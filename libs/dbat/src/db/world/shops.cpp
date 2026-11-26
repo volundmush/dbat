@@ -62,7 +62,7 @@ io::loaded<void> read_real(io::text_reader &in, shop_vnum vnum, float &x, std::s
    with no prototype is dropped, and an item type there isn't is logged and dropped. true if the list was full. */
 bool add_to_list(GameWorld *g, shop_vnum vnum, std::vector<shop_buy_data> &list, int type, int &val)
 {
-  if (val == NOTHING || val < 0)
+  if (val < 0)
     return false;
   if (type == LIST_TRADE && val >= NUM_ITEM_TYPES) {
     mud_log("SYSERR: Shop #{:d} buys item type {:d}, which doesn't exist; ignoring it.", vnum, val);
@@ -71,8 +71,8 @@ bool add_to_list(GameWorld *g, shop_vnum vnum, std::vector<shop_buy_data> &list,
   if (list.size() >= MAX_SHOP_OBJ)
     return true;
   if (type == LIST_PRODUCE && !obj_proto_of(g, obj_vnum{val}))
-    val = NOTHING;
-  if (val != NOTHING)
+    val = -1; /* dropped, as the caller sees */
+  if (val != -1)
     list.push_back({.type = val});
   return false;
 }

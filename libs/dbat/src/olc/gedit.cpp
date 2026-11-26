@@ -81,7 +81,7 @@ namespace {
     bool changed = false;
 
     void parse(GameWorld *g, struct descriptor_data *d, std::string_view line) override;
-    int help_context(const struct descriptor_data *d) const override;
+    std::optional<int> help_context(const struct descriptor_data *d) const override;
     void log_leaving(GameWorld *g, struct descriptor_data *d) const override { log_stops_editing(g, d, zone->number); }
 
     void edit_new();
@@ -267,10 +267,10 @@ namespace {
     menu(g, d);
   }
 
-  int guild_editor::help_context(const struct descriptor_data *) const
+  std::optional<int> guild_editor::help_context(const struct descriptor_data *) const
   {
     auto found = std::ranges::find(CONTEXTS, asking, &std::pair<mode, int>::first);
-    return found == std::end(CONTEXTS) ? NOTHING : found->second;
+    return found == std::end(CONTEXTS) ? std::nullopt : std::optional{found->second};
   }
 } // namespace
 
@@ -285,7 +285,7 @@ ACMD(do_oasis_gedit)
     return;
   }
 
-  IDXTYPE number = NOTHING;
+  std::optional<int> chosen; /* the number given, or from "save" */
   bool save      = false;
   if (!isdigit(buf1[0])) {
     if (!str_eq_nocase("save", buf1)) {
@@ -293,10 +293,11 @@ ACMD(do_oasis_gedit)
       return;
     }
     save = true;
-    if ((number = zone_to_save(g, ch, buf2)) == NOTHING)
+    if (!(chosen = zone_to_save(g, ch, buf2)))
       return;
   } else
-    number = parse_int(buf1);
+    chosen = parse_int(buf1);
+  const int number = *chosen;
 
   for (descriptor_data *dd : each_desc(g))
     if (desc_get_connected(dd) == CON_GEDIT && dd->olc && session_of<guild_editor>(dd).number == guild_vnum{number}) {

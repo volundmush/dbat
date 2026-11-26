@@ -18,7 +18,7 @@
 #include "dbat/utils.hpp"
 #include "dbat/olc/session.hpp"
 
-int olc_session::help_context(const struct descriptor_data *) const { return NOTHING; }
+std::optional<int> olc_session::help_context(const struct descriptor_data *) const { return std::nullopt; }
 
 void open_session(GameWorld *g, struct descriptor_data *d, std::unique_ptr<olc_session> session, std::string_view who)
 {
@@ -53,20 +53,22 @@ void log_stops_editing(GameWorld *g, struct descriptor_data *d, std::optional<zo
          raw_or_none(zone), raw_or_none(char_get_olc_zone(g, d->character)));
 }
 
-IDXTYPE zone_to_save(GameWorld *g, struct char_data *ch, std::string_view named, zone_vnum lowest_own)
+std::optional<int> zone_to_save(GameWorld *g, struct char_data *ch, std::string_view named, zone_vnum lowest_own)
 {
-  IDXTYPE number = NOTHING;
+  std::optional<int> number;
   if (is_number(named))
     number = parse_int(named);
   else if (auto own = char_get_olc_zone(g, ch); own && *own >= lowest_own)
     if (struct zone_data *zone = find_zone(g, *own))
       number = genolc_zone_bottom(g, zone); /* quirk: a room vnum, which the save then reads as a zone number */
-  if (number == NOTHING)
+  if (number == -1) /* quirk: a number that wraps to -1, as 4294967295 does, names none */
+    number.reset();
+  if (!number)
     send_to_char(g, ch, "Save which zone?\r\n");
   return number;
 }
 
-struct zone_data *zone_to_edit(GameWorld *g, struct char_data *ch, IDXTYPE number, bool by_zone_number)
+struct zone_data *zone_to_edit(GameWorld *g, struct char_data *ch, int number, bool by_zone_number)
 {
   struct zone_data *zone = by_zone_number ? find_zone(g, zone_vnum{number}) : find_zone_by_thing(g, number);
   if (zone == nullptr) {

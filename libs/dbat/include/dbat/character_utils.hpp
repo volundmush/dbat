@@ -74,6 +74,8 @@ std::optional<zone_vnum> char_get_olc_zone(GameWorld *g, const struct char_data 
 void char_set_olc_zone(GameWorld *g, struct char_data *ch, std::optional<zone_vnum> v);
 /* The character's aliases, newest first; null for one without player data */
 std::list<alias_data> *char_aliases(GameWorld *g, struct char_data *ch);
+/* The last teller's idnum, or NO_LAST_TELL */
+constexpr int32_t NO_LAST_TELL = -1;
 int32_t char_get_last_tell(GameWorld *g, const struct char_data *ch);
 void char_set_last_tell(GameWorld *g, struct char_data *ch, int32_t v);
 std::string_view char_get_host(GameWorld *g, const struct char_data *ch);

@@ -6,13 +6,16 @@
 #include "dbat/consts/zoneflags.hpp"
 
 /* structure for the reset commands */
+/* A zone command's argument that names nothing, as the zone file writes it */
+constexpr int NO_ARG = -1;
+
 struct reset_com {
   char command{}; /* current command                      */
 
   bool if_flag{}; /* if TRUE: exe only if preceding exe'd */
-  IDXTYPE arg1{}; /*                                      */
-  IDXTYPE arg2{}; /* Arguments to the command             */
-  IDXTYPE arg3{}; /*                                      */
+  int arg1{}; /*                                      */
+  int arg2{}; /* Arguments to the command: numbers of whatever family the command names */
+  int arg3{}; /*                                      */
   int arg4{};     /* room_max  default 0			*/
   int arg5{};     /* percentages variable                 */
   int line{};     /* line number this command appears on  */

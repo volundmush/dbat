@@ -157,7 +157,7 @@ namespace {
       else if (asking == mode::extra_descs)
         extra_descs.text_done(g, d);
     }
-    int help_context(const struct descriptor_data *d) const override;
+    std::optional<int> help_context(const struct descriptor_data *d) const override;
     void log_leaving(GameWorld *g, struct descriptor_data *d) const override { log_stops_editing(g, d, zone ? std::optional{zone->number} : std::nullopt); }
 
     void edit_new();
@@ -322,6 +322,8 @@ namespace {
   /* ---- the values, as each item type has them ---- */
 
   /* What a value asks of an item type: a prompt, a list to choose from, or another value instead */
+  constexpr int ANY_TYPE = -1; /* a question or range for every item type */
+
   struct value_question {
     int type;
     std::string_view prompt;
@@ -341,7 +343,7 @@ namespace {
     value_range otherwise;  /* the range of the types without one */
     int others;             /* the value the types without a question go on to; 0 for the main menu */
     int next;               /* the value asked after this one; 0 for the main menu */
-    int context;
+    std::optional<int> context{0}; /* its help, if it has one (the unused steps' 0, as the int was) */
   };
 
   constexpr auto VALUE_1 = std::to_array<value_question>({
@@ -452,7 +454,7 @@ namespace {
   });
 
   constexpr auto VALUE_5 = std::to_array<value_question>({
-      {NOTHING, "Enter object default quality percentage (100% MAX): "},
+      {ANY_TYPE, "Enter object default quality percentage (100% MAX): "},
   });
 
   /* The values asked for in turn: 1 to 4, the quality (5), 7 and 9. Value 2's answers are read by hand. */
@@ -460,15 +462,15 @@ namespace {
   {
     static const auto STEPS = std::to_array<value_step>({
         {},
-        {VALUE_1, RANGES_1, {NOTHING, INT_MIN, INT_MAX}, 5, 2, CONTEXT_OEDIT_VALUE_1},
+        {VALUE_1, RANGES_1, {ANY_TYPE, INT_MIN, INT_MAX}, 5, 2, CONTEXT_OEDIT_VALUE_1},
         {VALUE_2, {},       {},                          5, 3, CONTEXT_OEDIT_VALUE_2},
-        {VALUE_3, RANGES_3, {NOTHING, -32000, 60000},    5, 4, CONTEXT_OEDIT_VALUE_3},
-        {VALUE_4, RANGES_4, {NOTHING, -32000, 32000},    5, 5, CONTEXT_OEDIT_VALUE_4},
-        {VALUE_5, {},       {NOTHING, 1, 100},           0, 7, NOTHING              },
+        {VALUE_3, RANGES_3, {ANY_TYPE, -32000, 60000},    5, 4, CONTEXT_OEDIT_VALUE_3},
+        {VALUE_4, RANGES_4, {ANY_TYPE, -32000, 32000},    5, 5, CONTEXT_OEDIT_VALUE_4},
+        {VALUE_5, {},       {ANY_TYPE, 1, 100},           0, 7, std::nullopt              },
         {},
-        {VALUE_7, RANGES_7, {NOTHING, -32000, 32000},    9, 9, NOTHING              },
+        {VALUE_7, RANGES_7, {ANY_TYPE, -32000, 32000},    9, 9, std::nullopt              },
         {},
-        {VALUE_9, RANGES_9, {NOTHING, -32000, 32000},    0, 0, NOTHING              },
+        {VALUE_9, RANGES_9, {ANY_TYPE, -32000, 32000},    0, 0, std::nullopt              },
     });
     return &STEPS[n];
   }
@@ -887,7 +889,7 @@ namespace {
     asking               = mode::value;
     value_number         = n;
     const value_step &st = *step_of(n);
-    const int type       = n == 5 ? NOTHING : obj_get_type_flag(&obj);
+    const int type       = n == 5 ? ANY_TYPE : obj_get_type_flag(&obj);
     auto q               = std::ranges::find(st.questions, type, &value_question::type);
     if (q == st.questions.end())
       ask_value(g, d, st.others);
@@ -1082,7 +1084,7 @@ namespace {
     prompt_spellbook_menu(g, d);
   }
 
-  int object_editor::help_context(const struct descriptor_data *) const
+  std::optional<int> object_editor::help_context(const struct descriptor_data *) const
   {
     switch (asking) {
       case mode::main_menu: return CONTEXT_OEDIT_MAIN_MENU;
@@ -1100,7 +1102,7 @@ namespace {
       case mode::apply_mod: return CONTEXT_OEDIT_APPLYMOD;
       case mode::extra_descs: return extra_descs.help_context();
       case mode::script: return script.help_context();
-      default: return NOTHING;
+      default: return std::nullopt;
     }
   }
 } // namespace
@@ -1116,7 +1118,7 @@ ACMD(do_oasis_oedit)
     return;
   }
 
-  IDXTYPE number = NOTHING;
+  std::optional<int> chosen; /* the number given, or from "save" */
   bool save      = false;
   if (!isdigit(buf1[0])) {
     if (!str_eq_nocase("save", buf1)) {
@@ -1124,11 +1126,10 @@ ACMD(do_oasis_oedit)
       return;
     }
     save = true;
-    if ((number = zone_to_save(g, ch, buf2)) == NOTHING)
+    if (!(chosen = zone_to_save(g, ch, buf2)))
       return;
   }
-  if (number == NOTHING)
-    number = parse_int(buf1);
+  const int number = chosen ? *chosen : parse_int(buf1);
 
   for (descriptor_data *dd : each_desc(g))
     if (desc_get_connected(dd) == CON_OEDIT && dd->olc && session_of<object_editor>(dd).vnum == obj_vnum{number}) {

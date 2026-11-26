@@ -80,7 +80,7 @@ static void push(struct stack_data *stack, int pushval);
 static int top(struct stack_data *stack);
 static int pop(struct stack_data *stack);
 static void evaluate_operation(struct stack_data *ops, struct stack_data *vals);
-static int find_oper_num(char token);
+static std::optional<int> find_oper_num(char token);
 static bool evaluate_expression(struct obj_data *obj, std::string_view expr);
 static int trade_with(GameWorld *g, struct obj_data *item, struct shop_data *shop);
 static bool same_obj(struct obj_data *obj1, struct obj_data *obj2);
@@ -338,14 +338,14 @@ static void evaluate_operation(struct stack_data *ops, struct stack_data *vals)
   }
 }
 
-static int find_oper_num(char token)
+static std::optional<int> find_oper_num(char token) /* the operator token is, if it is one */
 {
   int oindex;
 
   for (oindex = 0; oindex <= MAX_OPER; oindex++)
     if (operator_str[oindex].contains(token))
       return (oindex);
-  return (NOTHING);
+  return std::nullopt;
 }
 
 static bool evaluate_expression(struct obj_data *obj, std::string_view expr)
@@ -363,9 +363,9 @@ static bool evaluate_expression(struct obj_data *obj, std::string_view expr)
     if (isspace(expr[at]))
       at++;
     else {
-      if ((temp = find_oper_num(expr[at])) == NOTHING) {
+      if (const std::optional<int> oper = find_oper_num(expr[at]); !oper) {
         size_t start = at;
-        while (at < expr.size() && !isspace(expr[at]) && find_oper_num(expr[at]) == NOTHING)
+        while (at < expr.size() && !isspace(expr[at]) && !find_oper_num(expr[at]))
           at++;
         std::string_view name = expr.substr(start, at - start);
         for (eindex = 0; std::cmp_less(eindex, flag_count<extra_flag>); eindex++)
@@ -376,6 +376,7 @@ static bool evaluate_expression(struct obj_data *obj, std::string_view expr)
         if (std::cmp_equal(eindex, flag_count<extra_flag>))
           push(&vals, isname(name, obj_get_name(obj)));
       } else {
+        temp = *oper;
         if (temp != OPER_OPEN_PAREN)
           while (top(&ops) > temp)
             evaluate_operation(&ops, &vals);

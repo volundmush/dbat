@@ -116,7 +116,7 @@ namespace {
 
     void parse(GameWorld *g, struct descriptor_data *d, std::string_view line) override;
     void text_done(GameWorld *g, struct descriptor_data *d, int) override { menu(g, d); }
-    int help_context(const struct descriptor_data *d) const override;
+    std::optional<int> help_context(const struct descriptor_data *d) const override;
     void log_leaving(GameWorld *g, struct descriptor_data *d) const override { log_stops_editing(g, d, zone->number); }
 
     void edit_new(GameWorld *g);
@@ -520,7 +520,7 @@ namespace {
     }
   }
 
-  int mob_editor::help_context(const struct descriptor_data *) const
+  std::optional<int> mob_editor::help_context(const struct descriptor_data *) const
   {
     switch (asking) {
       case mode::main_menu: return CONTEXT_MEDIT_MAIN_MENU;
@@ -534,7 +534,7 @@ namespace {
       case mode::position: return CONTEXT_MEDIT_POS;
       case mode::default_position: return CONTEXT_MEDIT_DEFAULT_POS;
       case mode::script: return script.help_context();
-      default: return NOTHING;
+      default: return std::nullopt;
     }
   }
 } // namespace
@@ -550,7 +550,7 @@ ACMD(do_oasis_medit)
     return;
   }
 
-  IDXTYPE number = NOBODY;
+  std::optional<int> chosen; /* the number given, or from "save" */
   bool save      = false;
   if (!isdigit(buf1[0])) {
     if (!str_eq_nocase("save", buf1)) {
@@ -558,11 +558,10 @@ ACMD(do_oasis_medit)
       return;
     }
     save = true;
-    if ((number = zone_to_save(g, ch, buf2)) == NOTHING)
+    if (!(chosen = zone_to_save(g, ch, buf2)))
       return;
   }
-  if (number == NOBODY)
-    number = parse_int(buf1);
+  const int number = chosen ? *chosen : parse_int(buf1);
 
   for (descriptor_data *dd : each_desc(g))
     if (desc_get_connected(dd) == CON_MEDIT && dd->olc && session_of<mob_editor>(dd).vnum == mob_vnum{number}) {

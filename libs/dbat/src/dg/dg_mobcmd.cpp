@@ -380,7 +380,7 @@ ACMD(do_mzoneecho)
 ACMD(do_mload)
 {
   std::string arg1, arg2;
-  IDXTYPE number = 0;
+  int number = 0;
   char_data *mob;
   obj_data *object;
   char_data *tch;

@@ -256,7 +256,7 @@ namespace {
     size_t step{};
 
     void parse(GameWorld *g, struct descriptor_data *d, std::string_view line) override;
-    int help_context(const struct descriptor_data *d) const override;
+    std::optional<int> help_context(const struct descriptor_data *d) const override;
     void log_leaving(GameWorld *g, struct descriptor_data *d) const override { log_stops_editing(g, d, zone->number); }
 
     reset_com &command() { return edit.cmd[editing]; }
@@ -742,7 +742,7 @@ namespace {
     }
   }
 
-  int zone_editor::help_context(const struct descriptor_data *) const
+  std::optional<int> zone_editor::help_context(const struct descriptor_data *) const
   {
     switch (asking) {
       case mode::main_menu: return CONTEXT_ZEDIT_MAIN_MENU;
@@ -756,7 +756,7 @@ namespace {
           case 1: return CONTEXT_ZEDIT_ARG1;
           case 2: return CONTEXT_ZEDIT_ARG2;
           case 3: return CONTEXT_ZEDIT_ARG3;
-          default: return NOTHING;
+          default: return std::nullopt;
         }
       case mode::zone_name: return CONTEXT_ZEDIT_ZONE_NAME;
       case mode::zone_life: return CONTEXT_ZEDIT_ZONE_LIFE;
@@ -766,7 +766,7 @@ namespace {
       case mode::confirm_save: return CONTEXT_ZEDIT_CONFIRM_SAVESTRING;
       case mode::global_name: return CONTEXT_ZEDIT_SARG1;
       case mode::global_value: return CONTEXT_ZEDIT_SARG2;
-      default: return NOTHING;
+      default: return std::nullopt;
     }
   }
 
@@ -789,14 +789,14 @@ ACMD(do_oasis_zedit)
   std::string buf1      = take_arg(rest);
   std::string buf2      = take_arg(rest);
 
-  IDXTYPE number = NOTHING;
+  std::optional<int> chosen; /* the number given, or from "save" */
   bool save      = false;
   if (buf1.empty()) /* the zone the builder is standing in */
-    number = raw_or_none(char_get_in_room(ch));
+    chosen = char_get_in_room(ch).transform([](room_vnum r) { return r.value; });
   else if (!isdigit(buf1[0])) {
     if (str_eq_nocase("save", buf1)) {
       save = true;
-      if ((number = zone_to_save(g, ch, buf2)) == NOTHING)
+      if (!(chosen = zone_to_save(g, ch, buf2)))
         return;
     } else if (char_get_admlevel(ch) >= ADMLVL_IMPL) {
       if (!str_eq_nocase("new", buf1) || skip_spaces(rest).empty())
@@ -804,8 +804,8 @@ ACMD(do_oasis_zedit)
       else {
         std::string bottom = take_arg(rest);
         std::string top    = take_arg(rest);
-        number             = parse_int(buf2);
-        new_zone(g, ch, zone_vnum{number < 0 ? -1 : number}, room_vnum{parse_int(bottom)}, room_vnum{parse_int(top)}); /* any negative, refused as -1 */
+        const int zone_number = parse_int(buf2);
+        new_zone(g, ch, zone_vnum{zone_number < 0 ? -1 : zone_number}, room_vnum{parse_int(bottom)}, room_vnum{parse_int(top)}); /* any negative, refused as -1 */
       }
       return;
     } else {
@@ -813,8 +813,7 @@ ACMD(do_oasis_zedit)
       return;
     }
   }
-  if (number == NOTHING)
-    number = parse_int(buf1);
+  const int number = chosen ? *chosen : parse_int(buf1);
 
   for (descriptor_data *dd : each_desc(g))
     if (desc_get_connected(dd) == CON_ZEDIT && dd->olc && session_of<zone_editor>(dd).room == room_vnum{number}) { /* quirk: after "save", the zone's number read as a room's */

@@ -778,7 +778,7 @@ void reset_char(GameWorld *g, struct char_data *ch)
   char_set_carry_items(ch, 0);
   char_set_time_logon(ch, game_now(g));
 
-  char_set_last_tell(g, ch, NOBODY);
+  char_set_last_tell(g, ch, NO_LAST_TELL);
 }
 
 /* clear ALL the working variables of a char; do NOT free any space alloc'ed */

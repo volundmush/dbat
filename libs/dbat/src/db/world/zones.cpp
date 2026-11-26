@@ -192,7 +192,7 @@ io::loaded<void> read_zone_file(GameWorld *g, io::text_reader &in)
 bool save_zone(GameWorld *g, struct zone_data *zone_num)
 {
   int arg4 = -1, arg5 = -1;
-  IDXTYPE arg1 = -1, arg2 = -1, arg3 = -1;
+  int arg1 = NO_ARG, arg2 = NO_ARG, arg3 = NO_ARG;
   std::string_view comment; /* the comment printed after the command: empty for none */
 
   if (!zone_num) {

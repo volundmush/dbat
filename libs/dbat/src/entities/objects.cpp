@@ -311,5 +311,5 @@ void clear_object(struct obj_data *obj)
 
   obj_set_item_number(obj, std::nullopt);
   obj_set_in_room(obj, std::nullopt);
-  obj_set_worn_on(obj, NOTHING);
+  obj_set_worn_on(obj, -1); /* worn nowhere */
 }

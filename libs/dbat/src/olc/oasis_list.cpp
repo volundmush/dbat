@@ -29,10 +29,10 @@ namespace {
   /* What a list command lists: the vnums of a zone, or the range typed (asked_min to asked_max) */
   struct listing {
     struct zone_data *zone{};
-    IDXTYPE asked_min = NOTHING, asked_max = NOTHING;
-    IDXTYPE bottom() const { return zone ? zone->bot : asked_min; }
-    IDXTYPE top() const { return zone ? zone->top : asked_max; }
-    bool holds(IDXTYPE vnum) const { return vnum >= bottom() && vnum <= top(); }
+    int asked_min = -1, asked_max = -1; /* the range typed; -1 when a zone is listed */
+    int bottom() const { return zone ? zone->bot : asked_min; }
+    int top() const { return zone ? zone->top : asked_max; }
+    bool holds(int vnum) const { return vnum >= bottom() && vnum <= top(); }
     template <typename Tag> bool holds(vnum<Tag> v) const { return holds(v.value); }
   };
 

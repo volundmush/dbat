@@ -136,7 +136,7 @@ void House_delete_file(std::optional<room_vnum> vnum)
  *  Functions for house administration (creation, deletion, etc.  *
  *****************************************************************/
 
-int find_house(GameWorld *g, std::optional<room_vnum> vnum)
+std::optional<int> find_house(GameWorld *g, std::optional<room_vnum> vnum)
 {
   int i;
 
@@ -144,7 +144,7 @@ int find_house(GameWorld *g, std::optional<room_vnum> vnum)
     if (g->house_control[i].vnum == vnum)
       return (i);
 
-  return (NOTHING);
+  return std::nullopt;
 }
 
 /* call from boot_db - will load control recs, load objs, set atrium bits; a record whose owner or room is gone,
@@ -169,7 +169,7 @@ io::loaded<void> House_boot(GameWorld *g)
       continue; /* owner no longer exists -- skip */
     if (!room_of(g, temp_house.vnum))
       continue; /* this vnum doesn't exist -- skip */
-    if (find_house(g, temp_house.vnum) != NOTHING)
+    if (find_house(g, temp_house.vnum))
       continue; /* this vnum is already a house -- skip */
 
     g->house_control[g->num_of_houses++] = temp_house;
@@ -257,7 +257,7 @@ static void hcontrol_build_house(GameWorld *g, struct char_data *ch, std::string
     send_to_char(g, ch, "No such room exists.\r\n");
     return;
   }
-  if ((find_house(g, virt_house)) != NOTHING) {
+  if (find_house(g, virt_house)) {
     send_to_char(g, ch, "House already exists.\r\n");
     return;
   }
@@ -308,32 +308,33 @@ static void hcontrol_build_house(GameWorld *g, struct char_data *ch, std::string
 
 static void hcontrol_destroy_house(GameWorld *g, struct char_data *ch, std::string_view arg)
 {
-  int i, j;
+  std::optional<int> i; /* the house, in g->house_control */
+  int j;
   std::optional<room_vnum> real_atrium, real_house;
 
   if (arg.empty()) {
     send_to_char(g, ch, "{}", HCONTROL_FORMAT);
     return;
   }
-  if ((i = find_house(g, room_vnum{parse_int(arg)})) == NOTHING) {
+  if (!(i = find_house(g, room_vnum{parse_int(arg)}))) {
     send_to_char(g, ch, "Unknown house.\r\n");
     return;
   }
-  if (!room_of(g, real_atrium = g->house_control[i].atrium))
-    mud_log("SYSERR: House {:d} had invalid atrium {:d}!", parse_int(arg), raw_or_none(g->house_control[i].atrium));
+  if (!room_of(g, real_atrium = g->house_control[*i].atrium))
+    mud_log("SYSERR: House {:d} had invalid atrium {:d}!", parse_int(arg), raw_or_none(g->house_control[*i].atrium));
   else
     room_set_flag(g, real_atrium, room_flag::atrium, false);
 
-  if (!room_of(g, real_house = g->house_control[i].vnum))
-    mud_log("SYSERR: House {:d} had invalid vnum {:d}!", parse_int(arg), raw_or_none(g->house_control[i].vnum));
+  if (!room_of(g, real_house = g->house_control[*i].vnum))
+    mud_log("SYSERR: House {:d} had invalid vnum {:d}!", parse_int(arg), raw_or_none(g->house_control[*i].vnum));
   else {
     room_set_flag(g, real_house, room_flag::house, false);
     room_set_flag(g, real_house, room_flag::house_crash, false);
   }
 
-  House_delete_file(g->house_control[i].vnum);
+  House_delete_file(g->house_control[*i].vnum);
 
-  for (j = i; j < g->num_of_houses - 1; j++)
+  for (j = *i; j < g->num_of_houses - 1; j++)
     g->house_control[j] = g->house_control[j + 1];
 
   g->num_of_houses--;
@@ -346,23 +347,23 @@ static void hcontrol_destroy_house(GameWorld *g, struct char_data *ch, std::stri
    * just in case the house we just deleted shared an atrium with another
    * house.  --JE 9/19/94
    */
-  for (i = 0; i < g->num_of_houses; i++)
-    if (room_of(g, real_atrium = g->house_control[i].atrium))
+  for (int k = 0; k < g->num_of_houses; k++)
+    if (room_of(g, real_atrium = g->house_control[k].atrium))
       room_set_flag(g, real_atrium, room_flag::atrium, true);
 }
 
 static void hcontrol_pay_house(GameWorld *g, struct char_data *ch, std::string_view arg)
 {
-  int i;
+  std::optional<int> i; /* the house, in g->house_control */
 
   if (arg.empty())
     send_to_char(g, ch, "{}", HCONTROL_FORMAT);
-  else if ((i = find_house(g, room_vnum{parse_int(arg)})) == NOTHING)
+  else if (!(i = find_house(g, room_vnum{parse_int(arg)})))
     send_to_char(g, ch, "Unknown house.\r\n");
   else {
     mudlog(g, LOG_NRM, MAX(ADMLVL_IMMORT, char_get_invis_level(g, ch)), true, "Payment for house {} collected by {}.", arg, char_get_name(ch));
 
-    g->house_control[i].last_payment = game_now(g);
+    g->house_control[*i].last_payment = game_now(g);
     House_save_control(g);
     send_to_char(g, ch, "Payment recorded.\r\n");
   }
@@ -393,39 +394,40 @@ ACMD(do_hcontrol)
 ACMD(do_house)
 {
   std::string arg;
-  int i, j, id;
+  std::optional<int> i; /* the house, in g->house_control */
+  int j, id;
 
   std::string_view rest = argument;
   arg                   = take_arg(rest);
 
   if (!room_flagged(g, char_get_in_room(ch), room_flag::house))
     send_to_char(g, ch, "You must be in your house to set guests.\r\n");
-  else if ((i = find_house(g, char_get_in_room(ch))) == NOTHING)
+  else if (!(i = find_house(g, char_get_in_room(ch))))
     send_to_char(g, ch, "Um.. this house seems to be screwed up.\r\n");
-  else if (char_get_idnum(ch) != g->house_control[i].owner)
+  else if (char_get_idnum(ch) != g->house_control[*i].owner)
     send_to_char(g, ch, "Only the primary owner can set guests.\r\n");
   else if (arg.empty())
-    House_list_guests(g, ch, i, false);
+    House_list_guests(g, ch, *i, false);
   else if ((id = get_id_by_name(g, arg)) < 0)
     send_to_char(g, ch, "No such player.\r\n");
   else if (id == char_get_idnum(ch))
     send_to_char(g, ch, "It's your house!\r\n");
   else {
-    for (j = 0; j < g->house_control[i].num_of_guests; j++)
-      if (g->house_control[i].guests[j] == id) {
-        for (; j < g->house_control[i].num_of_guests; j++)
-          g->house_control[i].guests[j] = g->house_control[i].guests[j + 1];
-        g->house_control[i].num_of_guests--;
+    for (j = 0; j < g->house_control[*i].num_of_guests; j++)
+      if (g->house_control[*i].guests[j] == id) {
+        for (; j < g->house_control[*i].num_of_guests; j++)
+          g->house_control[*i].guests[j] = g->house_control[*i].guests[j + 1];
+        g->house_control[*i].num_of_guests--;
         House_save_control(g);
         send_to_char(g, ch, "Guest deleted.\r\n");
         return;
       }
-    if (g->house_control[i].num_of_guests == MAX_GUESTS) {
+    if (g->house_control[*i].num_of_guests == MAX_GUESTS) {
       send_to_char(g, ch, "You have too many guests.\r\n");
       return;
     }
-    j                          = g->house_control[i].num_of_guests++;
-    g->house_control[i].guests[j] = id;
+    j                          = g->house_control[*i].num_of_guests++;
+    g->house_control[*i].guests[j] = id;
     House_save_control(g);
     send_to_char(g, ch, "Guest added.\r\n");
   }
@@ -447,20 +449,21 @@ void House_save_all(GameWorld *g)
 /* note: arg passed must be house vnum, so there. */
 bool House_can_enter(GameWorld *g, struct char_data *ch, std::optional<room_vnum> house)
 {
-  int i, j;
+  std::optional<int> i; /* the house, in g->house_control */
+  int j;
 
-  if (char_adm_flagged(ch, admin_flag::allhouses) || (i = find_house(g, house)) == NOTHING)
+  if (char_adm_flagged(ch, admin_flag::allhouses) || !(i = find_house(g, house)))
     return true;
 
-  switch (g->house_control[i].mode) {
+  switch (g->house_control[*i].mode) {
     case HOUSE_CLAN:
     case HOUSE_UNOWNED:
       return true;
     case HOUSE_PRIVATE:
-      if (char_get_idnum(ch) == g->house_control[i].owner)
+      if (char_get_idnum(ch) == g->house_control[*i].owner)
         return true;
-      for (j = 0; j < g->house_control[i].num_of_guests; j++)
-        if (char_get_idnum(ch) == g->house_control[i].guests[j])
+      for (j = 0; j < g->house_control[*i].num_of_guests; j++)
+        if (char_get_idnum(ch) == g->house_control[*i].guests[j])
           return true;
   }
 

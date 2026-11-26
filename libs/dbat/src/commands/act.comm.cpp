@@ -406,7 +406,7 @@ ACMD(do_reply)
     return;
   }
   std::string text(skip_spaces(argument));
-  if (char_get_last_tell(g, ch) == NOBODY) {
+  if (char_get_last_tell(g, ch) == NO_LAST_TELL) {
     send_to_char(g, ch, "You have nobody to reply to!\r\n");
     return;
   }

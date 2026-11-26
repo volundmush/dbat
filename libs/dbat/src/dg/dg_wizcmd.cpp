@@ -322,7 +322,7 @@ ACMD(do_attach)
   std::string arg, trig_name, targ_name, loc_name;
   int loc;
   trig_vnum tn;
-  IDXTYPE num_arg;
+  int num_arg;
   std::optional<room_vnum> rnum;
 
   std::string_view rest = argument;
@@ -483,7 +483,7 @@ ACMD(do_detach)
   struct room_data *room;
   std::string arg1, arg2, arg3;
   std::string *trigger = nullptr; /* arg2 or arg3 */
-  IDXTYPE num_arg;
+  int num_arg;
 
   std::string_view rest = argument;
   arg1                  = take_arg(rest);

@@ -75,7 +75,7 @@ io::loaded<void> House_boot(GameWorld *g);
 void House_save_all(GameWorld *g);
 bool House_can_enter(GameWorld *g, struct char_data *ch, std::optional<room_vnum> house);
 void hcontrol_list_houses(GameWorld *g, struct char_data *ch);
-int find_house(GameWorld *g, std::optional<room_vnum> vnum);         /* house.c */
+std::optional<int> find_house(GameWorld *g, std::optional<room_vnum> vnum); /* its index in g->house_control, if it's a house */
 void House_save_control(GameWorld *g);
 
 /* What etc/hcontrol holds: every house in it, before any is checked */

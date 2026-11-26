@@ -6,11 +6,6 @@
 
 #include "dbat/vnum.hpp"
 
-typedef int IDXTYPE;
-constexpr IDXTYPE NOTHING = -1; /* nil reference for objects	*/
-
-constexpr IDXTYPE NOBODY  = NOTHING;
-
 /* Various virtual (human-reference) number types. */
 using room_vnum = vnum<room_tag>;
 using obj_vnum = vnum<obj_tag>;

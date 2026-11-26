@@ -26,7 +26,7 @@ struct olc_session {
   virtual void text_done(GameWorld *g, struct descriptor_data *d, int action) {}
 
   /* The context help (a CONTEXT_* number) for what the editor is asking now, or NOTHING. */
-  virtual int help_context(const struct descriptor_data *d) const;
+  virtual std::optional<int> help_context(const struct descriptor_data *d) const;
 
   /* Logs the builder leaving the editor ("OLC: ... stops editing ..."). */
   virtual void log_leaving(GameWorld *g, struct descriptor_data *d) const = 0;
@@ -72,12 +72,12 @@ constexpr bool minus_without_digit(std::string_view line)
 void log_stops_editing(GameWorld *g, struct descriptor_data *d, std::optional<zone_vnum> zone);
 
 /* The number "<editor> save [zone]" saves: the zone named, else the bottom of the builder's own zone if it is at least
-   lowest_own; NOTHING, the builder asked "Save which zone?", for neither */
-IDXTYPE zone_to_save(GameWorld *g, struct char_data *ch, std::string_view named, zone_vnum lowest_own = zone_vnum{1});
+   lowest_own; none, the builder asked "Save which zone?", for neither */
+std::optional<int> zone_to_save(GameWorld *g, struct char_data *ch, std::string_view named, zone_vnum lowest_own = zone_vnum{1});
 
 /* The zone the builder is opening an editor in, found by zone number or by the vnum of something in it; null, the
    builder told why, if there is none or it isn't theirs to edit */
-struct zone_data *zone_to_edit(GameWorld *g, struct char_data *ch, IDXTYPE number, bool by_zone_number);
+struct zone_data *zone_to_edit(GameWorld *g, struct char_data *ch, int number, bool by_zone_number);
 
 /* "<editor> save": tells the builder ("Saving all <things> in zone N."), logs it ("... saves <info> for zone N."), and
    writes the zone's files of that kind */

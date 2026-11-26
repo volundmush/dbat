@@ -112,12 +112,12 @@ bool script_editor::parse(GameWorld *g, struct descriptor_data *d, std::string_v
   return true;
 }
 
-int script_editor::help_context() const
+std::optional<int> script_editor::help_context() const
 {
   switch (asking) {
     case mode::main_menu: return CONTEXT_SCRIPT_MAIN_MENU;
     case mode::new_trigger: return CONTEXT_SCRIPT_NEW_TRIGGER;
     case mode::delete_trigger: return CONTEXT_SCRIPT_DEL_TRIGGER;
   }
-  return NOTHING;
+  return std::nullopt;
 }

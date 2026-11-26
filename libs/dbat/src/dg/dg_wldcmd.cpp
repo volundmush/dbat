@@ -407,7 +407,7 @@ static WCMD(do_wpurge)
 /* loads a mobile or object into the room */
 static WCMD(do_wload)
 {
-  IDXTYPE number = 0;
+  int number = 0;
   char_data *mob;
   obj_data *object;
   char_data *tch;

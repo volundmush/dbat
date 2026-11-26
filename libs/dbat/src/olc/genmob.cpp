@@ -96,7 +96,7 @@ std::optional<mob_vnum> delete_mobile(GameWorld *g, std::optional<mob_vnum> aske
     for (cmd_no = 0; zone_get_cmd(g, zone, cmd_no)->command != 'S'; cmd_no++) {
       if (zone_get_cmd(g, zone, cmd_no)->command == 'M' && mob_vnum{zone_get_cmd(g, zone, cmd_no)->arg1} == refpt) {
         zone_get_cmd(g, zone, cmd_no)->command = '*';
-        zone_get_cmd(g, zone, cmd_no)->arg1    = NOTHING;
+        zone_get_cmd(g, zone, cmd_no)->arg1    = NO_ARG;
         changed                             = true;
       }
 

@@ -23,5 +23,5 @@ struct script_editor {
   bool parse(GameWorld *g, struct descriptor_data *d, std::string_view line);
 
   /* The context help for what is being asked (a CONTEXT_* number). */
-  int help_context() const;
+  std::optional<int> help_context() const;
 };

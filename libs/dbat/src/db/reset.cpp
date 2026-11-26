@@ -247,7 +247,7 @@ void reset_zone(GameWorld *g, struct zone_data *zone)
         case 'O': /* read an object */
           if ((obj_index_of(g, obj_vnum{ZCMD2.arg1})->number < ZCMD2.arg2) &&
               (rand_number(g, 1, 100) >= ZCMD2.arg5)) {
-            if (ZCMD2.arg3 != NOTHING) {
+            if (ZCMD2.arg3 != NO_ARG) {
               int room_max = 0;
               obj          = read_object(g, obj_vnum{ZCMD2.arg1});
 

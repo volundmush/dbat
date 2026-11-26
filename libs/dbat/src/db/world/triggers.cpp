@@ -86,7 +86,7 @@ bool save_triggers(GameWorld *g, struct zone_data *in_zone)
   zone_vnum zone = in_zone->number;
 
   io::text_writer out(str_format("{}{:d}.trg", TRG_PREFIX, zone));
-  for (IDXTYPE i = in_zone->bot; i <= in_zone->top; i++) {
+  for (int i = in_zone->bot; i <= in_zone->top; i++) {
     trig_index_data *rnum = find_trigger(g, trig_vnum{i});
     if (!rnum)
       continue;

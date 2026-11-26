@@ -81,10 +81,7 @@ ACMD(do_dig)
   }
 
   rawvnum = parse_int(sroom);
-  if (rawvnum == -1)
-    rvnum = std::nullopt;
-  else
-    rvnum = (room_vnum)rawvnum;
+  rvnum   = vnum_or_none<room_vnum>(rawvnum); /* -1 removes the exit */
   rrnum = rvnum;
   if ((dir = search_block(sdir, abbr_dirs, false)) < 0)
     dir = search_block(sdir, dirs, false);

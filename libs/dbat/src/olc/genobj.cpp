@@ -207,9 +207,9 @@ std::optional<obj_vnum> delete_object(GameWorld *g, std::optional<obj_vnum> vnum
           if (obj_vnum{zone_get_cmd(g, zone, cmd_no)->arg1} == rnum || obj_vnum{zone_get_cmd(g, zone, cmd_no)->arg3} == rnum) {
             zone_get_cmd(g, zone, cmd_no)->command = '*';
             if (obj_vnum{zone_get_cmd(g, zone, cmd_no)->arg1} == rnum)
-              zone_get_cmd(g, zone, cmd_no)->arg1 = NOTHING;
+              zone_get_cmd(g, zone, cmd_no)->arg1 = NO_ARG;
             if (obj_vnum{zone_get_cmd(g, zone, cmd_no)->arg3} == rnum)
-              zone_get_cmd(g, zone, cmd_no)->arg3 = NOTHING;
+              zone_get_cmd(g, zone, cmd_no)->arg3 = NO_ARG;
             changed = true;
           }
           break;
@@ -218,14 +218,14 @@ std::optional<obj_vnum> delete_object(GameWorld *g, std::optional<obj_vnum> vnum
         case 'E':
           if (obj_vnum{zone_get_cmd(g, zone, cmd_no)->arg1} == rnum) {
             zone_get_cmd(g, zone, cmd_no)->command = '*';
-            zone_get_cmd(g, zone, cmd_no)->arg1    = NOTHING;
+            zone_get_cmd(g, zone, cmd_no)->arg1    = NO_ARG;
             changed                             = true;
           }
           break;
         case 'R':
           if (obj_vnum{zone_get_cmd(g, zone, cmd_no)->arg2} == rnum) {
             zone_get_cmd(g, zone, cmd_no)->command = '*';
-            zone_get_cmd(g, zone, cmd_no)->arg2    = NOTHING;
+            zone_get_cmd(g, zone, cmd_no)->arg2    = NO_ARG;
             changed                             = true;
           }
           break;

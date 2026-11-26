@@ -98,7 +98,7 @@ ACMD(do_weather)
     send_to_char(g, ch, "You have no feeling about the weather at all.\r\n");
 }
 
-int search_help(GameWorld *g, std::string_view argument, int level)
+std::optional<int> search_help(GameWorld *g, std::string_view argument, int level)
 {
   int chk, bot, top, mid;
 
@@ -124,7 +124,7 @@ int search_help(GameWorld *g, std::string_view argument, int level)
     else
       top = mid - 1;
   }
-  return NOTHING;
+  return std::nullopt;
 }
 
 ACMD(do_help)
@@ -149,8 +149,8 @@ ACMD(do_help)
 
   std::ranges::replace(text, ' ', '-');
 
-  int mid = search_help(g, text.c_str(), char_get_admlevel(ch));
-  if (mid == NOTHING) {
+  std::optional<int> topic = search_help(g, text.c_str(), char_get_admlevel(ch));
+  if (!topic) {
     send_to_char(g, ch, "There is no help on that word.\r\n");
     if (char_get_admlevel(ch) < 3)
       mudlog(g, LOG_NRM, MAX(ADMLVL_IMPL, char_is_npc(ch) ? 0 : char_get_invis_level(g, ch)), true, "{} tried to get help on {}", char_get_name(ch), text);
@@ -168,15 +168,15 @@ ACMD(do_help)
     }
     return;
   }
-  if (g->help_table[mid].min_level > char_get_admlevel(ch)) {
+  if (g->help_table[*topic].min_level > char_get_admlevel(ch)) {
     send_to_char(g, ch, "There is no help on that word.\r\n");
     return;
   }
   std::string buf = "@b~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~@n\n";
-  buf += g->help_table[mid].entry;
+  buf += g->help_table[*topic].entry;
   buf += "@b~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~@n\n";
   if (char_get_admlevel(ch) > 0)
-    buf += str_format("@WHelp File Level@w: @D(@R{:d}@D)@n\n", g->help_table[mid].min_level);
+    buf += str_format("@WHelp File Level@w: @D(@R{:d}@D)@n\n", g->help_table[*topic].min_level);
   send_to_char(g, ch, buf);
 }
 

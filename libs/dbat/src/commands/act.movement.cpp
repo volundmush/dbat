@@ -1585,7 +1585,7 @@ static bool perform_enter_obj(GameWorld *g, struct char_data *ch, struct obj_dat
       obj_get_type_flag(obj) == ITEM_PORTAL) {
     if (obj_val_flagged(obj, container_flag::closed)) {
       send_to_char(g, ch, "But it's closed!\r\n");
-    } else if ((obj_get_value(obj, VAL_PORTAL_DEST) != NOTHING) &&
+    } else if (vnum_or_none<room_vnum>(obj_get_value(obj, VAL_PORTAL_DEST)).has_value() &&
                (room_of(g, room_vnum{obj_get_value(obj, VAL_PORTAL_DEST)}))) {
       if (obj_get_value(obj, VAL_PORTAL_DEST) >= 45000 && obj_get_value(obj, VAL_PORTAL_DEST) <= 45099) {
         bool filled = false;
@@ -1797,7 +1797,7 @@ static bool perform_leave_obj(GameWorld *g, struct char_data *ch, struct obj_dat
   if (obj_val_flagged(obj, container_flag::closed)) {
     send_to_char(g, ch, "But the way out is closed.\r\n");
   } else {
-    if (obj_get_value(obj, VAL_HATCH_DEST) != NOTHING)
+    if (vnum_or_none<room_vnum>(obj_get_value(obj, VAL_HATCH_DEST)).has_value())
       if ((could_move = do_simple_leave(g, ch, obj, need_specials_check)))
         for (char_data *fol : char_followers(g, ch))
           if ((char_get_in_room(fol) == was_in) &&

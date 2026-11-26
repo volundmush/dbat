@@ -150,7 +150,7 @@ namespace {
     /* reply */
     {"in the time chamber", "reply hello", false, SETUP(room_set_flag(g, ARENA, room_flag::hbtc, true);), false, 1},
     {"in the past", "reply hello", false, SETUP(room_set_flag(g, ARENA, room_flag::past, true);), false, 1},
-    {"told nothing", "reply hello", false, SETUP(char_set_last_tell(g, att, NOBODY);), false, 1},
+    {"told nothing", "reply hello", false, SETUP(char_set_last_tell(g, att, -1);), false, 1},
     {"told something", "reply", false, SETUP(char_set_last_tell(g, att, char_get_idnum(victim));), false, 1},
     {"told something", "reply hello", false, SETUP(accounts(att, victim); char_set_last_tell(g, att, char_get_idnum(victim));), false, 1},
     {"told something by someone gone", "reply hello", false, SETUP(char_set_last_tell(g, att, 999999);), false, 1},

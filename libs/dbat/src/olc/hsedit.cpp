@@ -186,8 +186,8 @@ namespace {
   /* Puts the house into the house control list, and flags its rooms */
   void house_editor::save(GameWorld *g, struct descriptor_data *d)
   {
-    if (int existing = find_house(g, number); existing != NOTHING)
-      g->house_control[existing] = house;
+    if (std::optional<int> existing = find_house(g, number))
+      g->house_control[*existing] = house;
     else if (int added = g->num_of_houses++; added < MAX_HOUSES) {
       g->house_control[added]      = house;
       g->house_control[added].vnum = number;
@@ -203,12 +203,13 @@ namespace {
 
   void house_editor::delete_house(GameWorld *g, struct descriptor_data *d)
   {
-    int i = find_house(g, house.vnum);
-    if (i == NOTHING) {
+    std::optional<int> found = find_house(g, house.vnum);
+    if (!found) {
       mudlog(g, LOG_BRF, ADMLVL_BUILDER, true, "SYSERR: hsedit: Invalid house vnum in hedit_delete_house\r\n");
       leave_olc(g, d);
       return;
     }
+    const int i = *found;
     if (std::optional<room_vnum> room = g->house_control[i].vnum; !room_of(g, room))
       mud_log("SYSERR: House {:d} had invalid vnum {:d}!", raw_or_none(house.vnum), raw_or_none(room));
     else
@@ -534,23 +535,22 @@ ACMD(do_oasis_hsedit)
   std::string_view rest = argument;
   std::string buf1      = take_arg(rest);
   std::string buf2      = take_arg(rest);
-  int number            = NOTHING; /* a house's room, or after "save" a zone's number */
+  std::optional<int> chosen; /* a house's room, or after "save" a zone's number */
   bool save             = false;
 
   /* If there aren't any arguments...grab the number of the current room... */
   if (buf1.empty())
-    number = raw_or_none(char_get_in_room(ch));
+    chosen = char_get_in_room(ch).transform([](room_vnum r) { return r.value; });
   else if (!isdigit(buf1[0])) {
     if (!str_eq_nocase("save", buf1)) {
       send_to_char(g, ch, "Yikes!  Stop that, someone will get hurt!\r\n");
       return;
     }
     save = true;
-    if ((number = zone_to_save(g, ch, buf2)) == NOTHING)
+    if (!(chosen = zone_to_save(g, ch, buf2)))
       return;
   }
-  if (number == NOTHING)
-    number = parse_int(buf1);
+  const int number = chosen ? *chosen : parse_int(buf1);
 
   /* Check that whatever it is isn't already being edited. */
   for (descriptor_data *dd : each_desc(g))
@@ -589,8 +589,8 @@ ACMD(do_oasis_hsedit)
   }
 
   editor.number = room_vnum{number};
-  if (int existing = find_house(g, editor.number); existing != NOTHING)
-    editor.house = g->house_control[existing];
+  if (std::optional<int> existing = find_house(g, editor.number))
+    editor.house = g->house_control[*existing];
   else if (g->num_of_houses >= MAX_HOUSES) {
     /* quirk: the session is left behind, though the builder isn't editing */
     send_to_char(g, ch, "MAX houses limit reached ({:d}) - Unable to create more.\r\n", MAX_HOUSES);

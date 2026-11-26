@@ -153,11 +153,12 @@ void index_boot(GameWorld *g, int mode)
 io::loaded<void> read_records(io::text_reader &in, std::string_view label,
                               const std::function<io::loaded<void>(io::text_reader &, int)> &read)
 {
-  int vnum = -1;
+  constexpr int NONE_READ = -1; /* before the first record; the errors print it so */
+  int vnum                = NONE_READ;
   for (;;) {
     std::optional<std::string_view> line = in.line();
     if (!line) {
-      if (vnum == -1)
+      if (vnum == NONE_READ) /* quirk: so is a file whose only record is #-1 */
         return std::unexpected(in.fail(str_format("the {} file is empty", label)));
       return std::unexpected(in.fail(str_format(
           "the file ends after {} #{:d}, where another or the '$' that ends the file was expected", label, vnum)));

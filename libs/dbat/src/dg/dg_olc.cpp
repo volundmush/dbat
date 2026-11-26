@@ -51,7 +51,7 @@ namespace {
       if (asking == mode::commands)
         menu(g, d);
     }
-    int help_context(const struct descriptor_data *d) const override;
+    std::optional<int> help_context(const struct descriptor_data *d) const override;
     void log_leaving(GameWorld *g, struct descriptor_data *d) const override { log_stops_editing(g, d, zone->number); }
 
     void edit_new();
@@ -278,7 +278,7 @@ namespace {
     write_to_output(g, d, save_triggers(g, zone) ? "Trigger saved to disk.\r\n" : "Could not write the trigger file; nothing was changed.\r\n");
   }
 
-  int trigger_editor::help_context(const struct descriptor_data *) const
+  std::optional<int> trigger_editor::help_context(const struct descriptor_data *) const
   {
     switch (asking) {
       case mode::main_menu: return CONTEXT_TRIGEDIT_MAIN_MENU;
@@ -289,9 +289,9 @@ namespace {
       case mode::commands: return CONTEXT_TRIGEDIT_COMMANDS;
       case mode::narg: return CONTEXT_TRIGEDIT_NARG;
       case mode::argument: return CONTEXT_TRIGEDIT_ARGUMENT;
-      case mode::copy: return NOTHING;
+      case mode::copy: return std::nullopt;
     }
-    return NOTHING;
+    return std::nullopt;
   }
 
   /* The start of a line of script, in either case */

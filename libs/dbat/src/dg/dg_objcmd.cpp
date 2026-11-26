@@ -456,7 +456,7 @@ static OCMD(do_oteleport)
 
 static OCMD(do_dgoload)
 {
-  IDXTYPE number = 0;
+  int number = 0;
   std::optional<room_vnum> room;
   char_data *mob;
   obj_data *object;

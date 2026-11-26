@@ -36,7 +36,7 @@ struct extra_desc_editor {
   /* The text editor writing the description has closed. */
   void text_done(GameWorld *g, struct descriptor_data *d) { menu(g, d); }
 
-  int help_context() const { return how->contexts[static_cast<int>(asking)]; }
+  std::optional<int> help_context() const { return how->contexts[static_cast<int>(asking)]; }
 
 private:
   void menu(GameWorld *g, struct descriptor_data *d);

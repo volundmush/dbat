@@ -39,7 +39,7 @@ namespace {
     GameWorld *g;
     mode asking = mode::confirm_edit;
     std::string keyword;          /* what the builder asked to edit */
-    int index = NOTHING;          /* the entry in g->help_table being edited, or NOTHING for a new one */
+    std::optional<int> index;     /* the entry in g->help_table being edited, none for a new one */
     help_index_element help{};    /* the entry as it's being edited */
     bool changed = false;
 
@@ -56,7 +56,7 @@ namespace {
     void menu(struct descriptor_data *d);
     void start(struct descriptor_data *d, help_index_element from);
     void ask_add(struct descriptor_data *d) { write_to_output(g, d, "Do you wish to add the '{}' help file? ", keyword); }
-    void ask_edit(struct descriptor_data *d) { write_to_output(g, d, "Do you wish to edit the '{}' help file? ", g->help_table[index].keywords); }
+    void ask_edit(struct descriptor_data *d) { write_to_output(g, d, "Do you wish to edit the '{}' help file? ", g->help_table[*index].keywords); }
     void next_match(struct descriptor_data *d);
     void save(struct descriptor_data *d);
     bool set_keywords(struct descriptor_data *d, std::string_view line);
@@ -95,12 +95,13 @@ namespace {
   void help_editor::next_match(struct descriptor_data *d)
   {
     /* quirk: only the entry straight after is looked at: any other ends the search */
-    index++;
-    if (index < std::ssize(g->help_table) && !is_abbrev(keyword.c_str(), g->help_table[index].keywords.c_str()))
-      index = g->help_table.size();
+    int next = *index + 1; /* from the entry the builder chose not to edit */
+    if (next < std::ssize(g->help_table) && !is_abbrev(keyword.c_str(), g->help_table[next].keywords.c_str()))
+      next = (int)g->help_table.size();
 
-    if (index >= std::ssize(g->help_table)) {
-      index = NOTHING; /* a new entry */
+    index = next;
+    if (next >= std::ssize(g->help_table)) {
+      index = std::nullopt; /* a new entry */
       ask_add(d);
       asking = mode::confirm_add;
     } else {
@@ -114,10 +115,10 @@ namespace {
   {
     write_to_output(g, d, "Help saved to disk.\r\n");
     send_to_imm(g, "@gHedit@D: @w{}@G has just edited and saved, @Y{}@G.@n", char_get_alias(d->character), help.keywords);
-    if (index == NOTHING)
+    if (!index)
       g->help_table.push_back(help);
     else
-      g->help_table[index] = help;
+      g->help_table[*index] = help;
     add_to_save_list(g, HEDIT_PERMISSION, SL_HLP);
     save_to_disk(g);
   }
@@ -174,7 +175,7 @@ namespace {
         switch (answer) {
           case 'y':
           case 'Y': {
-            help_index_element entry = g->help_table[index];
+            help_index_element entry = g->help_table[*index];
             if (entry.keywords.empty())
               entry.keywords = "undefined";
             if (entry.entry.empty())
@@ -317,7 +318,7 @@ ACMD(do_oasis_hedit)
   open_session(g, d, std::make_unique<help_editor>(g, arg), "do_oasis");
   help_editor &editor = session_of<help_editor>(d);
   editor.index        = search_help(g, arg.c_str(), ADMLVL_IMPL);
-  if (editor.index == NOTHING) {
+  if (!editor.index) {
     editor.ask_add(d);
     editor.asking = help_editor::mode::confirm_add;
   } else {
@@ -337,7 +338,7 @@ ACMD(do_helpcheck)
 
   for (int i = 1; g->complete_cmd_info[i].command != "\n"; i++) {
     if (g->complete_cmd_info[i].command_pointer != do_action && g->complete_cmd_info[i].minimum_level >= 0 &&
-        search_help(g, g->complete_cmd_info[i].command, ADMLVL_IMPL) == NOTHING)
+        !search_help(g, g->complete_cmd_info[i].command, ADMLVL_IMPL))
       buf += str_format("{:<20.20}{}", g->complete_cmd_info[i].command, (++count % 3 ? "" : "\r\n"));
   }
   if (count % 3)

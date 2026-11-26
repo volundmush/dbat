@@ -30,7 +30,7 @@ constexpr int FIND_HELP_CHAR = '*';
 bool context_help(GameWorld *g, struct descriptor_data *d, std::string_view arg)
 {
   constexpr size_t most = MAX_INPUT_LENGTH - 1; /* of the topic, as the line it was read into held */
-  int context           = NOTHING;
+  std::optional<int> context;
 
   /* skip if context help isn't wanted */
   if (!arg.starts_with(CONTEXT_HELP_STRING))
@@ -41,10 +41,10 @@ bool context_help(GameWorld *g, struct descriptor_data *d, std::string_view arg)
   topic = skip_spaces(topic);
 
   if (topic.empty())
-    context = d->olc ? d->olc->help_context(d) : NOTHING;
+    context = d->olc ? d->olc->help_context(d) : std::nullopt;
 
-  if (context != NOTHING && context < NUM_CONTEXTS && !g->context_help_list[context].empty()) {
-    std::string_view help = g->context_help_list[context];
+  if (context && *context < NUM_CONTEXTS && !g->context_help_list[*context].empty()) {
+    std::string_view help = g->context_help_list[*context];
     if (help.front() == FIND_HELP_CHAR)
       do_help(g, d->character, help.substr(1, most), 0, 0);
     else

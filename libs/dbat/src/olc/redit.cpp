@@ -69,7 +69,7 @@ namespace {
 
   using exit_setter = void (*)(room_direction_data &, int);
   /* Stores a number into one of an exit's int fields, any negative one as -1 */
-  template <int room_direction_data::*F> constexpr exit_setter set_int = [](room_direction_data &e, int n) { e.*F = n < 0 ? NOTHING : n; };
+  template <int room_direction_data::*F> constexpr exit_setter set_int = [](room_direction_data &e, int n) { e.*F = std::max(n, -1); }; /* any negative is -1 */
   template <std::optional<room_vnum> room_direction_data::*F> constexpr exit_setter set_room = [](room_direction_data &e, int n) { e.*F = n < 0 ? std::nullopt : std::optional{room_vnum{n}}; };
 
   /* A number of the exit menu's, any negative one meaning none */
@@ -77,18 +77,18 @@ namespace {
     char key;
     std::string_view prompt;
     exit_setter set;
-    int context;
+    std::optional<int> context; /* its help, if it has one */
   };
 
   constexpr auto EXIT_FIELDS = std::to_array<exit_field>({
       {'4', "Enter key number : ",                                         [](room_direction_data &e, int n) { e.key = n < 0 ? std::nullopt : std::optional{obj_vnum{n}}; }, CONTEXT_REDIT_EXIT_KEY},
-      {'7', "Enter lock DC number : ",                                     set_int<&room_direction_data::dclock>,        NOTHING               },
-      {'8', "Enter door search DC number : ",                              set_int<&room_direction_data::dchide>,        NOTHING               },
-      {'a', "Enter DC for skill required to pass through exit : ",         set_int<&room_direction_data::dcmove>,        NOTHING               },
-      {'b', "Enter the SAVE TYPE for failed skill checks : ",              set_int<&room_direction_data::failsavetype>,  NOTHING               },
-      {'c', "Enter the DC to beat for SAVE from failed skill checks : ",   set_int<&room_direction_data::dcfailsave>,    NOTHING               },
-      {'d', "Enter the room to send play to for minor save failure : ",    set_room<&room_direction_data::failroom>,     NOTHING               },
-      {'e', "Enter the room to send play to for major save failure : ",    set_room<&room_direction_data::totalfailroom>, NOTHING               },
+      {'7', "Enter lock DC number : ",                                     set_int<&room_direction_data::dclock>,        std::nullopt               },
+      {'8', "Enter door search DC number : ",                              set_int<&room_direction_data::dchide>,        std::nullopt               },
+      {'a', "Enter DC for skill required to pass through exit : ",         set_int<&room_direction_data::dcmove>,        std::nullopt               },
+      {'b', "Enter the SAVE TYPE for failed skill checks : ",              set_int<&room_direction_data::failsavetype>,  std::nullopt               },
+      {'c', "Enter the DC to beat for SAVE from failed skill checks : ",   set_int<&room_direction_data::dcfailsave>,    std::nullopt               },
+      {'d', "Enter the room to send play to for minor save failure : ",    set_room<&room_direction_data::failroom>,     std::nullopt               },
+      {'e', "Enter the room to send play to for major save failure : ",    set_room<&room_direction_data::totalfailroom>, std::nullopt               },
   });
 
   /* The main menu's choices only builders have: a mortal remodeling with a droid has the others */
@@ -147,7 +147,7 @@ namespace {
 
     void parse(GameWorld *g, struct descriptor_data *d, std::string_view line) override;
     void text_done(GameWorld *g, struct descriptor_data *d, int how) override;
-    int help_context(const struct descriptor_data *d) const override;
+    std::optional<int> help_context(const struct descriptor_data *d) const override;
     void log_leaving(GameWorld *g, struct descriptor_data *d) const override { log_stops_editing(g, d, zone->number); }
 
     void menu(GameWorld *g, struct descriptor_data *d);
@@ -505,7 +505,7 @@ namespace {
     }
   }
 
-  int room_editor::help_context(const struct descriptor_data *) const
+  std::optional<int> room_editor::help_context(const struct descriptor_data *) const
   {
     switch (asking) {
       case mode::main_menu: return CONTEXT_REDIT_MAIN_MENU;
@@ -523,9 +523,9 @@ namespace {
       case mode::extra_descs: return extra_descs.help_context();
       case mode::script: return script.help_context();
       case mode::exit_skill:
-      case mode::confirm_delete: return NOTHING;
+      case mode::confirm_delete: return std::nullopt;
     }
-    return NOTHING;
+    return std::nullopt;
   }
 } // namespace
 
@@ -570,21 +570,20 @@ ACMD(do_oasis_redit)
     extract_obj(g, droid);
   }
 
-  IDXTYPE number = NOTHING;
+  std::optional<int> chosen; /* the number given, or from "save" */
   bool save      = false;
   if (buf1.empty() || !builder)
-    number = raw_or_none(char_get_in_room(ch));
+    chosen = char_get_in_room(ch).transform([](room_vnum r) { return r.value; });
   else if (!isdigit(buf1[0])) {
     if (!str_eq_nocase("save", buf1)) {
       send_to_char(g, ch, "Yikes!  Stop that, someone will get hurt!\r\n");
       return;
     }
     save = true;
-    if ((number = zone_to_save(g, ch, buf2, zone_vnum{0})) == NOTHING)
+    if (!(chosen = zone_to_save(g, ch, buf2, zone_vnum{0})))
       return;
   }
-  if (number == NOTHING)
-    number = parse_int(buf1);
+  const int number = chosen ? *chosen : parse_int(buf1);
 
   for (descriptor_data *dd : each_desc(g))
     if (desc_get_connected(dd) == CON_REDIT && dd->olc && session_of<room_editor>(dd).vnum == room_vnum{number}) { /* quirk: after "save", the zone's number read as a room's */
