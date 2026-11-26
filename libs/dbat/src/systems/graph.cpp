@@ -28,13 +28,13 @@
 #include "dbat/game_world.hpp"
 
 /* local functions */
-static bool VALID_EDGE(GameWorld *g, room_vnum x, int y);
-static void bfs_enqueue(GameWorld *g, room_vnum room, int dir);
+static bool VALID_EDGE(GameWorld *g, std::optional<room_vnum> x, int y);
+static void bfs_enqueue(GameWorld *g, std::optional<room_vnum> room, int dir);
 static void bfs_dequeue(GameWorld *g);
 static void bfs_clear_queue(GameWorld *g);
 
 struct bfs_queue_struct {
-  room_vnum room{};
+  std::optional<room_vnum> room{};
   char dir{};
   struct bfs_queue_struct *next{};
 };
@@ -46,9 +46,9 @@ struct bfs_queue_struct {
 #define IS_MARKED(g, room) (room_flagged(g, room, room_flag::bfs_mark))
 #define IS_CLOSED(g, x, y) (room_exit_flagged(room_get_dir_option(g, (x), (y)), exit_flag::closed))
 
-static bool VALID_EDGE(GameWorld *g, room_vnum x, int y)
+static bool VALID_EDGE(GameWorld *g, std::optional<room_vnum> x, int y)
 {
-  if (room_get_dir_option(g, x, y) == nullptr || room_get_exit_to_room(g, x, y) == NOWHERE)
+  if (room_get_dir_option(g, x, y) == nullptr || !(room_get_exit_to_room(g, x, y)))
     return false;
   if (!CONFIG_TRACK_T_DOORS && IS_CLOSED(g, x, y))
     return false;
@@ -58,7 +58,7 @@ static bool VALID_EDGE(GameWorld *g, room_vnum x, int y)
   return true;
 }
 
-static void bfs_enqueue(GameWorld *g, room_vnum room, int dir)
+static void bfs_enqueue(GameWorld *g, std::optional<room_vnum> room, int dir)
 {
   struct bfs_queue_struct *curr;
 
@@ -97,12 +97,12 @@ static void bfs_clear_queue(GameWorld *g)
  * Intended usage: in mobile_activity, give a mob a dir to go if they're
  * tracking another mob or a PC.  Or, a 'track' skill for PCs.
  */
-int find_first_step(GameWorld *g, room_vnum src, room_vnum target)
+int find_first_step(GameWorld *g, std::optional<room_vnum> src, std::optional<room_vnum> target)
 {
   int curr_dir;
 
   if (!room_of(g, src) || !room_of(g, target)) {
-    mud_log("SYSERR: Illegal value {:d} or {:d} passed to find_first_step. ({})", src, target, __FILE__);
+    mud_log("SYSERR: Illegal value {:d} or {:d} passed to find_first_step. ({})", raw_or_none(src), raw_or_none(target), __FILE__);
     return (BFS_ERROR);
   }
   if (src == target)
@@ -200,42 +200,42 @@ ACMD(do_sradar)
 
   if (!noship) {
     if (str_eq_nocase(arg, "earth") || str_eq_nocase(arg, "Earth")) {
-      dir = find_first_step(g, obj_get_in_room(vehicle), 40979);
+      dir = find_first_step(g, obj_get_in_room(vehicle), room_vnum{40979});
       planet = "Earth";
     } else if (str_eq_nocase(arg, "frigid") || str_eq_nocase(arg, "Frigid")) {
-      dir = find_first_step(g, obj_get_in_room(vehicle), 30889);
+      dir = find_first_step(g, obj_get_in_room(vehicle), room_vnum{30889});
       planet = "Frigid";
     } else if (str_eq_nocase(arg, "konack") || str_eq_nocase(arg, "Konack")) {
-      dir = find_first_step(g, obj_get_in_room(vehicle), 27065);
+      dir = find_first_step(g, obj_get_in_room(vehicle), room_vnum{27065});
       planet = "Konack";
     } else if (str_eq_nocase(arg, "vegeta") || str_eq_nocase(arg, "Vegeta")) {
-      dir = find_first_step(g, obj_get_in_room(vehicle), 32365);
+      dir = find_first_step(g, obj_get_in_room(vehicle), room_vnum{32365});
       planet = "Vegeta";
     } else if (str_eq_nocase(arg, "aether") || str_eq_nocase(arg, "Aether")) {
-      dir = find_first_step(g, obj_get_in_room(vehicle), 41959);
+      dir = find_first_step(g, obj_get_in_room(vehicle), room_vnum{41959});
       planet = "Aether";
     } else if (str_eq_nocase(arg, "namek") || str_eq_nocase(arg, "Namek")) {
-      dir = find_first_step(g, obj_get_in_room(vehicle), 42880);
+      dir = find_first_step(g, obj_get_in_room(vehicle), room_vnum{42880});
       planet = "Namek";
-    } else if (str_eq_nocase(arg, "buoy1") && char_get_radar1(ch) <= 0) {
+    } else if (str_eq_nocase(arg, "buoy1") && char_get_radar1(ch) <= room_vnum{0}) {
       send_to_char(g, ch, "@wYou haven't launched that buoy.\r\n");
       return;
-    } else if (str_eq_nocase(arg, "buoy2") && char_get_radar2(ch) <= 0) {
+    } else if (str_eq_nocase(arg, "buoy2") && char_get_radar2(ch) <= room_vnum{0}) {
       send_to_char(g, ch, "@wYou haven't launched that buoy.\r\n");
       return;
-    } else if (str_eq_nocase(arg, "buoy3") && char_get_radar3(ch) <= 0) {
+    } else if (str_eq_nocase(arg, "buoy3") && char_get_radar3(ch) <= room_vnum{0}) {
       send_to_char(g, ch, "@wYou haven't launched that buoy.\r\n");
       return;
-    } else if (str_eq_nocase(arg, "buoy1") && char_get_radar1(ch) > 0) {
-      room_vnum rad = char_get_radar1(ch);
+    } else if (str_eq_nocase(arg, "buoy1") && char_get_radar1(ch) > room_vnum{0}) {
+      std::optional<room_vnum> rad = char_get_radar1(ch);
       dir           = find_first_step(g, obj_get_in_room(vehicle), rad);
       planet        = "Buoy One";
-    } else if (str_eq_nocase(arg, "buoy2") && char_get_radar2(ch) > 0) {
-      room_vnum rad = char_get_radar2(ch);
+    } else if (str_eq_nocase(arg, "buoy2") && char_get_radar2(ch) > room_vnum{0}) {
+      std::optional<room_vnum> rad = char_get_radar2(ch);
       dir           = find_first_step(g, obj_get_in_room(vehicle), rad);
       planet        = "Buoy Two";
-    } else if (str_eq_nocase(arg, "buoy3") && char_get_radar3(ch) > 0) {
-      room_vnum rad = char_get_radar3(ch);
+    } else if (str_eq_nocase(arg, "buoy3") && char_get_radar3(ch) > room_vnum{0}) {
+      std::optional<room_vnum> rad = char_get_radar3(ch);
       dir           = find_first_step(g, obj_get_in_room(vehicle), rad);
       planet        = "Buoy Three";
     } else {
@@ -246,42 +246,42 @@ ACMD(do_sradar)
 
   if (noship) {
     if (str_eq_nocase(arg, "earth") || str_eq_nocase(arg, "Earth")) {
-      dir = find_first_step(g, char_get_in_room(ch), 40979);
+      dir = find_first_step(g, char_get_in_room(ch), room_vnum{40979});
       planet = "Earth";
     } else if (str_eq_nocase(arg, "frigid") || str_eq_nocase(arg, "Frigid")) {
-      dir = find_first_step(g, char_get_in_room(ch), 30889);
+      dir = find_first_step(g, char_get_in_room(ch), room_vnum{30889});
       planet = "Frigid";
     } else if (str_eq_nocase(arg, "konack") || str_eq_nocase(arg, "Konack")) {
-      dir = find_first_step(g, char_get_in_room(ch), 27065);
+      dir = find_first_step(g, char_get_in_room(ch), room_vnum{27065});
       planet = "Konack";
     } else if (str_eq_nocase(arg, "vegeta") || str_eq_nocase(arg, "Vegeta")) {
-      dir = find_first_step(g, char_get_in_room(ch), 32365);
+      dir = find_first_step(g, char_get_in_room(ch), room_vnum{32365});
       planet = "Vegeta";
     } else if (str_eq_nocase(arg, "aether") || str_eq_nocase(arg, "Aether")) {
-      dir = find_first_step(g, char_get_in_room(ch), 41959);
+      dir = find_first_step(g, char_get_in_room(ch), room_vnum{41959});
       planet = "Aether";
     } else if (str_eq_nocase(arg, "namek") || str_eq_nocase(arg, "Namek")) {
-      dir = find_first_step(g, char_get_in_room(ch), 42880);
+      dir = find_first_step(g, char_get_in_room(ch), room_vnum{42880});
       planet = "Namek";
-    } else if (str_eq_nocase(arg, "buoy1") && char_get_radar1(ch) <= 0) {
+    } else if (str_eq_nocase(arg, "buoy1") && char_get_radar1(ch) <= room_vnum{0}) {
       send_to_char(g, ch, "@wYou haven't launched that buoy.\r\n");
       return;
-    } else if (str_eq_nocase(arg, "buoy2") && char_get_radar2(ch) <= 0) {
+    } else if (str_eq_nocase(arg, "buoy2") && char_get_radar2(ch) <= room_vnum{0}) {
       send_to_char(g, ch, "@wYou haven't launched that buoy.\r\n");
       return;
-    } else if (str_eq_nocase(arg, "buoy3") && char_get_radar3(ch) <= 0) {
+    } else if (str_eq_nocase(arg, "buoy3") && char_get_radar3(ch) <= room_vnum{0}) {
       send_to_char(g, ch, "@wYou haven't launched that buoy.\r\n");
       return;
-    } else if (str_eq_nocase(arg, "buoy1") && char_get_radar1(ch) > 0) {
-      room_vnum rad = char_get_radar1(ch);
+    } else if (str_eq_nocase(arg, "buoy1") && char_get_radar1(ch) > room_vnum{0}) {
+      std::optional<room_vnum> rad = char_get_radar1(ch);
       dir           = find_first_step(g, char_get_in_room(ch), rad);
       planet        = "Buoy One";
-    } else if (str_eq_nocase(arg, "buoy2") && char_get_radar2(ch) > 0) {
-      room_vnum rad = char_get_radar2(ch);
+    } else if (str_eq_nocase(arg, "buoy2") && char_get_radar2(ch) > room_vnum{0}) {
+      std::optional<room_vnum> rad = char_get_radar2(ch);
       dir           = find_first_step(g, char_get_in_room(ch), rad);
       planet        = "Buoy Two";
-    } else if (str_eq_nocase(arg, "buoy3") && char_get_radar3(ch) > 0) {
-      room_vnum rad = char_get_radar3(ch);
+    } else if (str_eq_nocase(arg, "buoy3") && char_get_radar3(ch) > room_vnum{0}) {
+      std::optional<room_vnum> rad = char_get_radar3(ch);
       dir           = find_first_step(g, char_get_in_room(ch), rad);
       planet        = "Buoy Three";
     } else {
@@ -309,7 +309,7 @@ ACMD(do_sradar)
 
 ACMD(do_radar)
 {
-  room_vnum room = 0;
+  room_vnum room{0};
   int dir, num = 0, fcount = 0; bool found = false, found2 = false;
 
   for (obj_data *obj2 : char_inventory(g, ch)) {
@@ -387,7 +387,7 @@ ACMD(do_radar)
         }
       }
       num += 1;
-      room += 1;
+      room.value += 1;
     }
     if (!found) {
       send_to_char(g, ch, "The radar didn't detect any dragonballs on the planet.\r\n");

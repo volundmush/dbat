@@ -275,7 +275,7 @@ bool save_zone(GameWorld *g, struct zone_data *zone_num)
         arg1    = cmd->arg1;
         arg2    = cmd->arg2;
         arg3    = cmd->arg3;
-        comment = room_get_name(g, cmd->arg1);
+        comment = room_get_name(g, room_vnum{cmd->arg1});
         break;
       case 'R':
         arg1    = cmd->arg1;

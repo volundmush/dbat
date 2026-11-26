@@ -116,7 +116,7 @@ void tech_handle_burn(GameWorld *g, char_data *ch, char_data *vict, int face)
   }
 }
 
-void tech_impact_scenery(GameWorld *g, char_data *ch, char_data *vict, room_vnum where, int lava, bool water_too)
+void tech_impact_scenery(GameWorld *g, char_data *ch, char_data *vict, std::optional<room_vnum> where, int lava, bool water_too)
 {
   struct scenery {
     std::string_view to_char{};

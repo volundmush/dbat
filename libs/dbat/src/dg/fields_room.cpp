@@ -32,11 +32,11 @@ result exit_field(const field_query &q, room_data *r)
   if (!q.has_arg() || str_eq_nocase(q.subfield, "bits"))
     return flag_mask_names(exit->exit_info);
   if (str_eq_nocase(q.subfield, "vnum"))
-    return number(exit->to_room);
+    return number(raw_or_none(exit->to_room));
   if (str_eq_nocase(q.subfield, "key"))
     return number(raw_or_none(exit->key));
   if (str_eq_nocase(q.subfield, "room"))
-    return exit->to_room != NOWHERE ? uid_text(exit->to_room + ROOM_ID_BASE) : "";
+    return exit->to_room.has_value() ? uid_text(exit->to_room->value + ROOM_ID_BASE) : "";
   return ""; /* quirk: any other argument gives nothing, and no warning */
 }
 
@@ -55,7 +55,7 @@ const auto room_fields = std::to_array<field<room_data>>({
      }},
     {"gravity", [](const field_query &, room_data *r) -> result { return number(room_get_gravity(r)); }},
     {"id", [](const field_query &q, room_data *r) -> result {
-       return room_of(q.g, room_get_number(r)) ? number(room_get_number(r) + ROOM_ID_BASE) : "";
+       return room_of(q.g, room_get_number(r)) ? number(room_get_number(r).value + ROOM_ID_BASE) : "";
      }},
     {"name", [](const field_query &, room_data *r) -> result { return str_format("{}", room_get_name(r)); }},
     {"people", [](const field_query &, room_data *r) -> result {
@@ -71,8 +71,8 @@ const auto room_fields = std::to_array<field<room_data>>({
     {"sector", [](const field_query &, room_data *r) -> result { return std::string(type_name(sector_types, room_get_sector_type(r))); }},
     {"vnum", [](const field_query &q, room_data *r) -> result {
        if (q.has_arg())
-         return number((int)(room_get_number(r) == parse_int(q.subfield)));
-       return number(room_get_number(r));
+         return number((int)(room_get_number(r) == room_vnum{parse_int(q.subfield)}));
+       return number(room_get_number(r).value);
      }},
     {"weather", [](const field_query &q, room_data *r) -> result {
        static constexpr auto sky_look = std::to_array<std::string_view>({"sunny", "cloudy", "rainy", "lightning"});
@@ -105,7 +105,7 @@ const variable *global_of(room_data *r, const std::string &name)
 std::string room_field(const field_query &q, room_data *r)
 {
   /* the void's fields are its global variables, which are the whole game's */
-  if (room_get_number(r) == 0) {
+  if (room_get_number(r) == room_vnum{0}) {
     if (!room_get_script(r)) {
       script_log(q.g, "Trigger: {}, Vnum {:d}, type {:d}. Trying to access Global var list of void. Apparently this has not been set up!",
                  q.trig ? q.trig->name.c_str() : "none", q.trig ? trig_get_vnum(q.g, q.trig).value : -1, q.type);

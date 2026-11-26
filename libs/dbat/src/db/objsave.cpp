@@ -575,7 +575,7 @@ static bool Crash_load_file(GameWorld *g, struct char_data *ch, io::text_reader 
     in.next();
 
   /* quirk: objects still waiting for a container that never came at the end of the file are lost */
-  bag_rows rows(g, ch, NOWHERE);
+  bag_rows rows(g, ch, std::nullopt);
   int num_objs = 0;
   io::loaded<void> read = read_object_records(g, in, record_kind::rent, [&](obj_data *temp, int locate) {
     num_objs++;

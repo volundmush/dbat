@@ -29,7 +29,7 @@ namespace {
   /* What a list command lists: the vnums of a zone, or the range typed (asked_min to asked_max) */
   struct listing {
     struct zone_data *zone{};
-    IDXTYPE asked_min = NOWHERE, asked_max = NOWHERE;
+    IDXTYPE asked_min = NOTHING, asked_max = NOTHING;
     IDXTYPE bottom() const { return zone ? zone->bot : asked_min; }
     IDXTYPE top() const { return zone ? zone->top : asked_max; }
     bool holds(IDXTYPE vnum) const { return vnum >= bottom() && vnum <= top(); }
@@ -103,7 +103,7 @@ ACMD(do_oasis_links)
 {
   struct zone_data *zrnum;
   zone_vnum zvnum;
-  room_vnum to_room;
+  std::optional<room_vnum> to_room;
   room_vnum first, last;
   int j;
   std::string arg;
@@ -124,19 +124,19 @@ ACMD(do_oasis_links)
     return;
   }
 
-  last  = zrnum->top;
-  first = zrnum->bot;
+  last  = room_vnum{zrnum->top};
+  first = room_vnum{zrnum->bot};
 
   send_to_char(g, ch, "Zone {:d} is linked to the following zones:\r\n", zvnum);
   for (room_vnum nr : g->rooms.vnums_in(first, last)) {
     for (j = 0; j < NUM_OF_DIRS; j++) {
       if (room_get_dir_option(g, nr, j)) {
         to_room = room_get_dir_option(g, nr, j)->to_room;
-        if (to_room != NOWHERE && (zrnum != room_get_zone(g, to_room)))
+        if (to_room.has_value() && (zrnum != room_get_zone(g, to_room)))
           send_to_char(g, ch, "{:>3d} {:<30} at {:>5d} ({:<5}) ---> {:>5d}\r\n",
                        room_get_zone(g, to_room)->number,
                        room_get_zone(g, to_room)->name,
-                       nr, dirs[j], to_room);
+                       nr, dirs[j], raw_or_none(to_room));
       }
     }
   }
@@ -147,13 +147,13 @@ namespace {
   {
     send_to_char(g, ch, "@nIndex VNum    Room Name                                Exits\r\n----- ------- ---------------------------------------- -----@n\r\n");
     int counter = 0;
-    for (room_vnum i : g->rooms.vnums_in(range.bottom(), range.top())) {
+    for (room_vnum i : g->rooms.vnums_in(room_vnum{range.bottom()}, room_vnum{range.top()})) {
       counter++;
       send_to_char(g, ch, "{:>4d}) [@g{:<5d}@n] @[1]{}@n {}", counter, i,
                    printf_width(room_get_name(g, i), count_color_chars(room_get_name(g, i)) + 44, true), !room_get_proto_script(g, i).empty() ? "[TRIG] " : "");
       for (int j = 0; j < NUM_OF_DIRS; j++) /* the exits out of the zone */
-        if (const room_direction_data *exit = room_get_dir_option(g, i, j); exit && exit->to_room != NOWHERE && room_get_zone(g, exit->to_room) != room_get_zone(g, i))
-          send_to_char(g, ch, "(@y{:d}@n)", exit->to_room);
+        if (const room_direction_data *exit = room_get_dir_option(g, i, j); exit && exit->to_room.has_value() && room_get_zone(g, exit->to_room) != room_get_zone(g, i))
+          send_to_char(g, ch, "(@y{:d}@n)", raw_or_none(exit->to_room));
       send_to_char(g, ch, "\r\n");
     }
     if (counter == 0)
@@ -256,7 +256,7 @@ void print_zone(GameWorld *g, struct char_data *ch, zone_vnum vnum)
     return;
   }
 
-  const room_vnum bottom = zone->bot, top = zone->top;
+  const int bottom{zone->bot}, top{zone->top};
   auto in_zone           = [&](auto v) { return vnum_range{bottom, top}.holds(v); };
   int rooms              = 0;
   g->rooms.visit([&](room_vnum, struct room_data *room) {

@@ -62,9 +62,9 @@ static void load_surface_map(GameWorld *g)
     exit(1);
   }
   for (auto &row : std::span(g->mapnums).first(MAP_ROWS + 1)) {
-    for (room_vnum &cell : std::span(row).first(MAP_COLS + 1)) {
-      room_vnum vnum_read;
-      cell = mapfile >> vnum_read && room_of(g, vnum_read) ? vnum_read : NOWHERE;
+    for (std::optional<room_vnum> &cell : std::span(row).first(MAP_COLS + 1)) {
+      int vnum_read;
+      cell = mapfile >> vnum_read && room_of(g, room_vnum{vnum_read}) ? std::optional{room_vnum{vnum_read}} : std::nullopt;
     }
   }
 }
@@ -170,11 +170,11 @@ void game_process_commands(GameWorld *g)
     if (d->character) {
       /* Reset the idle timer & pull char back from void if necessary */
       char_set_timer(d->character, 0);
-      if (desc_get_connected(d) == CON_PLAYING && char_get_was_in_room(d->character) != NOWHERE) {
-        if (char_get_in_room(d->character) != NOWHERE)
+      if (desc_get_connected(d) == CON_PLAYING && char_get_was_in_room(d->character).has_value()) {
+        if (char_get_in_room(d->character).has_value())
           char_from_room(g, d->character);
         char_to_room(g, d->character, char_get_was_in_room(d->character));
-        char_set_was_in_room(d->character, NOWHERE);
+        char_set_was_in_room(d->character, std::nullopt);
         act(g, "$n has returned.", true, d->character, nullptr, nullptr, act_to::room);
       }
       char_set_wait(d->character, 1);

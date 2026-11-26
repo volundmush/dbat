@@ -51,8 +51,8 @@ constexpr flag_set<house_flag> house_flags_from_number(long n)
 }
 
 struct house_control_rec {
-  room_vnum vnum{};          /* vnum of this house		*/
-  room_vnum atrium{};        /* vnum of atrium		*/
+  std::optional<room_vnum> vnum{room_vnum{0}}; /* vnum of this house, if any */
+  std::optional<room_vnum> atrium{room_vnum{0}}; /* vnum of atrium, if any */
   int16_t exit_num{};        /* direction of house's exit	*/
   time_t built_on{};         /* date this house was built	*/
   int mode{};                /* mode of ownership		*/
@@ -73,9 +73,9 @@ struct house_control_rec {
 /* Loads the houses at boot; an error if etc/hcontrol can't be read */
 io::loaded<void> House_boot(GameWorld *g);
 void House_save_all(GameWorld *g);
-bool House_can_enter(GameWorld *g, struct char_data *ch, room_vnum house);
+bool House_can_enter(GameWorld *g, struct char_data *ch, std::optional<room_vnum> house);
 void hcontrol_list_houses(GameWorld *g, struct char_data *ch);
-int find_house(GameWorld *g, room_vnum vnum);         /* house.c */
+int find_house(GameWorld *g, std::optional<room_vnum> vnum);         /* house.c */
 void House_save_control(GameWorld *g);
 
 /* What etc/hcontrol holds: every house in it, before any is checked */
@@ -85,7 +85,7 @@ struct house_control_file {
   bool converted{}; /* it was the old binary file */
 };
 io::loaded<house_control_file> read_house_control();
-void House_delete_file(room_vnum vnum); /* house.c */
+void House_delete_file(std::optional<room_vnum> vnum); /* house.c */
 
 ACMD(do_hcontrol);
 ACMD(do_house);

@@ -66,7 +66,7 @@ static struct char_data *fighter(GameWorld *g, const char *name, int admlevel, i
   char_set_basest(ch, 100000000);
   restore(g, ch, false);
   char_from_room(g, ch);
-  char_to_room(g, ch, 300);
+  char_to_room(g, ch, room_vnum{300});
   th_take_output(g, ch);
   return ch;
 }
@@ -311,9 +311,9 @@ static void check_staff_log_all_of_snet(void)
   obj_wear_set(scouter, wear_flag::eye, true);
   equip_char(g, ch, scouter, WEAR_EYE);
   char_from_room(g, far);
-  char_to_room(g, far, 301);
+  char_to_room(g, far, room_vnum{301});
   char_from_room(g, mortal);
-  char_to_room(g, mortal, 301);
+  char_to_room(g, mortal, room_vnum{301});
   do_snet(g, ch, ordinary.data(), 0, 0);
   do_snet(g, ch, broadcast.data(), 0, 0);
   do_snet(g, ch, call.data(), 0, 0);
@@ -491,7 +491,7 @@ static void check_mob_experience_at_impossible_levels(void)
     CHECK(char_get_level(mob) == atoi(levels[i])); /* or this checks nothing */
     CHECK(char_get_exp(mob) >= 0);
     CHECK(char_get_exp(mob) <= 20000000);
-    char_to_room(g, mob, 300);
+    char_to_room(g, mob, room_vnum{300});
     th_shutdown(g);
   }
 }

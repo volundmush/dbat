@@ -1116,7 +1116,7 @@ ACMD(do_oasis_oedit)
     return;
   }
 
-  IDXTYPE number = NOWHERE;
+  IDXTYPE number = NOTHING;
   bool save      = false;
   if (!isdigit(buf1[0])) {
     if (!str_eq_nocase("save", buf1)) {
@@ -1124,10 +1124,10 @@ ACMD(do_oasis_oedit)
       return;
     }
     save = true;
-    if ((number = zone_to_save(g, ch, buf2)) == NOWHERE)
+    if ((number = zone_to_save(g, ch, buf2)) == NOTHING)
       return;
   }
-  if (number == NOWHERE)
+  if (number == NOTHING)
     number = parse_int(buf1);
 
   for (descriptor_data *dd : each_desc(g))

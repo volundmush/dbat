@@ -229,7 +229,7 @@ ACMD(do_train)
   int gravity   = room_get_gravity(g, char_get_in_room(ch));
   int64_t total = weight * (gravity + 1);
   total += (gravity + 1) ^ 2; /* quirk: ^ is exclusive or, not a power */
-  if (char_get_in_room(ch) >= 6100 && char_get_in_room(ch) <= 6135)
+  if (char_get_in_room(ch) >= room_vnum{6100} && char_get_in_room(ch) <= room_vnum{6135})
     total += total * 0.15;
 
   bool sensei = char_get_in_room(ch) == sensei_location_id(char_get_class(ch));
@@ -300,7 +300,7 @@ ACMD(do_train)
   act(g, d.to_room, true, ch, nullptr, nullptr, act_to::room);
 
   plus = (plus + 75) * 2;
-  if (char_get_in_room(ch) >= 19800 && char_get_in_room(ch) <= 19899)
+  if (char_get_in_room(ch) >= room_vnum{19800} && char_get_in_room(ch) <= room_vnum{19899})
     plus *= 4;
   if (room_flagged(g, char_get_in_room(ch), room_flag::hbtc))
     plus *= 3;
@@ -533,21 +533,21 @@ bool in_rooms(struct char_data *ch, room_vnum lo, room_vnum hi)
  * workout_least. */
 template <class T> void place_bonus(GameWorld *g, struct char_data *ch, T &bonus, int workout_least)
 {
-  room_vnum room = char_get_in_room(ch);
+  std::optional<room_vnum> room = char_get_in_room(ch);
 
   if (room_flagged(g, room, room_flag::hbtc)) {
     send_to_char(g, ch, "@rThis place feels like it operates on a different time frame, it feels great...@n\r\n");
     bonus *= 10;
   } else if (room_flagged(g, room, room_flag::workout)) {
-    bonus *= in_rooms(ch, 19100, 19199) ? 10 : 5;
-  } else if (in_rooms(ch, 19800, 19899)) {
+    bonus *= in_rooms(ch, room_vnum{19100}, room_vnum{19199}) ? 10 : 5;
+  } else if (in_rooms(ch, room_vnum{19800}, room_vnum{19899})) {
     send_to_char(g, ch, "@rThis place feels like... Magic.@n\r\n");
     bonus *= 20;
   }
   if (bonus <= 0)
     bonus = room_flagged(g, room, room_flag::hbtc) ? 15 : 1;
   if (bonus <= workout_least && room_flagged(g, room, room_flag::workout))
-    bonus = in_rooms(ch, 19100, 19199) ? 12 : 6;
+    bonus = in_rooms(ch, room_vnum{19100}, room_vnum{19199}) ? 12 : 6;
 }
 
 /* How long one exercise takes, by the gravity: the first row it's within, or none past them */

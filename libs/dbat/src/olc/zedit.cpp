@@ -208,15 +208,15 @@ namespace {
   }
 
   /* The room a zone command acts on, or before (G, E, P) the one of the command before it */
-  room_vnum command_room(const reset_com &c, room_vnum before)
+  std::optional<room_vnum> command_room(const reset_com &c, std::optional<room_vnum> before)
   {
     switch (c.command) {
       case 'M':
       case 'O':
       case 'T':
-      case 'V': return c.arg3;
+      case 'V': return room_vnum{c.arg3};
       case 'D':
-      case 'R': return c.arg1;
+      case 'R': return room_vnum{c.arg1};
       default: return before;
     }
   }
@@ -288,7 +288,7 @@ namespace {
     edit.max_level = zone->max_level;
     edit.cmd       = empty_cmd_list();
 
-    room_vnum at = NOWHERE;
+    std::optional<room_vnum> at = std::nullopt;
     int count    = 0;
     for (int subcmd = 0; zone_get_cmd(g, zone, subcmd)->command != 'S'; subcmd++) {
       const reset_com &c = *zone_get_cmd(g, zone, subcmd);
@@ -369,7 +369,7 @@ namespace {
   {
     write_to_output(g, d, "\r\n");
     if (kind->room_first)
-      command().arg1 = room;
+      command().arg1 = room.value;
     step = 0;
     ask_step(g, d);
   }
@@ -407,7 +407,7 @@ namespace {
     }
     command().*ARGS[s.number] = s.kind->keep ? s.kind->keep(n) : n;
     if (s.number == 2 && kind->room_third)
-      command().arg3 = room;
+      command().arg3 = room.value;
     step++;
     ask_step(g, d);
   }
@@ -472,7 +472,7 @@ namespace {
     for (int vnum = genolc_zonep_bottom(zone); vnum <= zone->top; vnum++) {
       if (vnum >= bot && vnum <= top)
         continue;
-      std::string_view what = room_of(g, vnum)                ? "room"
+      std::string_view what = room_of(g, room_vnum{vnum})                ? "room"
                          : mob_proto_of(g, mob_vnum{vnum}) ? "mob"
                          : obj_proto_of(g, obj_vnum{vnum}) ? "object"
                          : find_trigger(g, trig_vnum{vnum}) ? "trigger"
@@ -789,14 +789,14 @@ ACMD(do_oasis_zedit)
   std::string buf1      = take_arg(rest);
   std::string buf2      = take_arg(rest);
 
-  IDXTYPE number = NOWHERE;
+  IDXTYPE number = NOTHING;
   bool save      = false;
   if (buf1.empty()) /* the zone the builder is standing in */
-    number = char_get_in_room(ch);
+    number = raw_or_none(char_get_in_room(ch));
   else if (!isdigit(buf1[0])) {
     if (str_eq_nocase("save", buf1)) {
       save = true;
-      if ((number = zone_to_save(g, ch, buf2)) == NOWHERE)
+      if ((number = zone_to_save(g, ch, buf2)) == NOTHING)
         return;
     } else if (char_get_admlevel(ch) >= ADMLVL_IMPL) {
       if (!str_eq_nocase("new", buf1) || skip_spaces(rest).empty())
@@ -805,7 +805,7 @@ ACMD(do_oasis_zedit)
         std::string bottom = take_arg(rest);
         std::string top    = take_arg(rest);
         number             = parse_int(buf2);
-        new_zone(g, ch, zone_vnum{number < 0 ? -1 : number}, parse_int(bottom), parse_int(top)); /* any negative, refused as -1 */
+        new_zone(g, ch, zone_vnum{number < 0 ? -1 : number}, room_vnum{parse_int(bottom)}, room_vnum{parse_int(top)}); /* any negative, refused as -1 */
       }
       return;
     } else {
@@ -813,11 +813,11 @@ ACMD(do_oasis_zedit)
       return;
     }
   }
-  if (number == NOWHERE)
+  if (number == NOTHING)
     number = parse_int(buf1);
 
   for (descriptor_data *dd : each_desc(g))
-    if (desc_get_connected(dd) == CON_ZEDIT && dd->olc && session_of<zone_editor>(dd).room == number) {
+    if (desc_get_connected(dd) == CON_ZEDIT && dd->olc && session_of<zone_editor>(dd).room == room_vnum{number}) { /* quirk: after "save", the zone's number read as a room's */
       send_to_char(g, ch, "That zone is currently being edited by {}.\r\n", char_pers(g, dd->character, ch));
       return;
     }
@@ -840,8 +840,8 @@ ACMD(do_oasis_zedit)
     return;
   }
 
-  editor.room = number;
-  if (!room_of(g, number)) {
+  editor.room = room_vnum{number};
+  if (!room_of(g, room_vnum{number})) {
     write_to_output(g, d, "That room does not exist.\r\n");
     d->olc.reset();
     return;

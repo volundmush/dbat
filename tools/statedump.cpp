@@ -105,8 +105,8 @@ void rooms(GameWorld *g)
     for (int d = 0; d < NUM_OF_DIRS; d++)
       if (const room_direction_data *e = r->dir_option[d].get())
         file_print(out, "  exit {:d} to {:d} key {:d} info {:d} dc {:d} {:d} {:d} {:d} save {:d} {:d} fail {:d} {:d} {} {}\n",
-                   d, e->to_room, raw_or_none(e->key), static_cast<int16_t>(e->exit_info.word(0)), e->dclock, e->dchide, e->dcskill, e->dcmove, e->failsavetype,
-                   e->dcfailsave, e->failroom, e->totalfailroom, text(e->keyword), text(e->general_description));
+                   d, raw_or_none(e->to_room), raw_or_none(e->key), static_cast<int16_t>(e->exit_info.word(0)), e->dclock, e->dchide, e->dcskill, e->dcmove, e->failsavetype,
+                   e->dcfailsave, raw_or_none(e->failroom), raw_or_none(e->totalfailroom), text(e->keyword), text(e->general_description));
     ex_descs(r->ex_description);
     scripts(r->proto_script);
     std::string here;
@@ -242,8 +242,8 @@ void tables(GameWorld *g)
       file_print(out, "top {:d} {} {:d}\n", i, text(g->topname[i]), (long long)g->toppoint[i]);
   file_print(out, "time {:d} {:d} {:d} {:d} era {:d} selfish {:d} dballs {:d} dragons {:d} {:d} {:d} {:d} {:d} {:d} {:d}\n",
              g->time_info.hours, g->time_info.day, g->time_info.month, g->time_info.year, g->ERAPLAYERS,
-             g->SELFISHMETER, g->dballtime, g->SHADOW_DRAGON1, g->SHADOW_DRAGON2, g->SHADOW_DRAGON3,
-             g->SHADOW_DRAGON4, g->SHADOW_DRAGON5, g->SHADOW_DRAGON6, g->SHADOW_DRAGON7);
+             g->SELFISHMETER, g->dballtime, raw_or_none(g->SHADOW_DRAGON1), raw_or_none(g->SHADOW_DRAGON2), raw_or_none(g->SHADOW_DRAGON3),
+             raw_or_none(g->SHADOW_DRAGON4), raw_or_none(g->SHADOW_DRAGON5), raw_or_none(g->SHADOW_DRAGON6), raw_or_none(g->SHADOW_DRAGON7));
   for (const auto &[name, s] : {std::pair<const char *, const std::string &>{"background", g->background},
                                 {"credits", g->credits}, {"handbook", g->handbook}, {"help", g->help},
                                 {"ihelp", g->ihelp}, {"immlist", g->immlist}, {"imotd", g->imotd}, {"info", g->info},
@@ -260,7 +260,7 @@ void houses(GameWorld *g)
     for (int j = 0; j < h.num_of_guests && j < MAX_GUESTS; j++)
       guests += str_format(" {:d}", h.guests[j]);
     file_print(out, "house {:d} atrium {:d} exit {:d} built {:d} mode {:d} owner {:d} paid {:d} bits {:d} by {:d} guests{}\n",
-               h.vnum, h.atrium, h.exit_num, (long long)h.built_on, h.mode, h.owner, (long long)h.last_payment,
+               raw_or_none(h.vnum), raw_or_none(h.atrium), h.exit_num, (long long)h.built_on, h.mode, h.owner, (long long)h.last_payment,
                house_flags_number(h.bitvector), h.builtby, guests);
   }
 }

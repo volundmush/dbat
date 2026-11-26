@@ -131,7 +131,7 @@ void resurrect(GameWorld *g, char_data *ch, int mode)
   char_aff_set(ch, aff_flag::spirit, false);
   char_plr_set(ch, player_flag::pdeath, false);
   char_from_room(g, ch);
-  if (char_get_droom(ch) != NOWHERE && char_get_droom(ch) != 0 && char_get_droom(ch) != 1) {
+  if (char_get_droom(ch).has_value() && char_get_droom(ch) != room_vnum{0} && char_get_droom(ch) != room_vnum{1}) {
     char_to_room(g, ch, char_get_droom(ch));
   } else {
     char_to_room(g, ch, sensei_start_room(ch->chclass));
@@ -200,7 +200,7 @@ void ghostify(GameWorld *g, char_data *ch)
   char_aff_set(ch, aff_flag::paralyze, false);
 }
 
-void teleport_to(GameWorld *g, char_data *ch, IDXTYPE rnum)
+void teleport_to(GameWorld *g, char_data *ch, room_vnum rnum)
 {
   char_from_room(g, ch);
   char_to_room(g, ch, rnum);
@@ -208,9 +208,9 @@ void teleport_to(GameWorld *g, char_data *ch, IDXTYPE rnum)
   update_pos(g, ch);
 }
 
-static bool in_room_range(GameWorld *g, char_data *ch, IDXTYPE low_rnum, IDXTYPE high_rnum)
+static bool in_room_range(GameWorld *g, char_data *ch, int low_rnum, int high_rnum)
 {
-  return char_get_in_room(ch) >= low_rnum && char_get_in_room(ch) <= high_rnum;
+  return char_get_in_room(ch) >= room_vnum{low_rnum} && char_get_in_room(ch) <= room_vnum{high_rnum};
 }
 
 bool in_past(GameWorld *g, char_data *ch)
@@ -2238,7 +2238,7 @@ bool roll_pursue(GameWorld *g, struct char_data *ch, struct char_data *vict)
   }
 
   if (skill > perc) {
-    room_vnum inroom = char_get_in_room(ch);
+    std::optional<room_vnum> inroom = char_get_in_room(ch);
     act(g, "@C$n@R pursues after the fleeing @c$N@R!@n", true, ch, nullptr, vict, act_to::notvict);
     char_from_room(g, ch);
     char_to_room(g, ch, char_get_in_room(vict));
@@ -2274,7 +2274,7 @@ bool roll_pursue(GameWorld *g, struct char_data *ch, struct char_data *vict)
 std::string_view sense_location(GameWorld *g, struct char_data *ch)
 {
   std::string_view message = ""; /* a place none of the cases name */
-  room_vnum roomnum = char_get_in_room(ch);
+  std::optional<room_vnum> roomnum = char_get_in_room(ch);
   int num           = zone_place(g, find_zone_by_thing(g, roomnum)); /* by place, as when zones were an array */
 
   switch (num) {
@@ -2286,7 +2286,7 @@ std::string_view sense_location(GameWorld *g, struct char_data *ch)
     case 5:
     case 6:
     case 7:
-      if (roomnum < 795)
+      if (roomnum < room_vnum{795})
         message = "Nexus City";
       else
         message = "South Ocean";
@@ -2295,36 +2295,36 @@ std::string_view sense_location(GameWorld *g, struct char_data *ch)
     case 9:
     case 10:
     case 11:
-      if (roomnum < 1133)
+      if (roomnum < room_vnum{1133})
         message = "South Ocean";
-      else if (roomnum < 1179)
+      else if (roomnum < room_vnum{1179})
         message = "Nexus Field";
       else
         message = "Cherry Blossom Mountain";
       break;
     case 12:
     case 13:
-      if (roomnum < 1287)
+      if (roomnum < room_vnum{1287})
         message = "Cherry Blossom Mountain";
       else
         message = "Sandy Desert";
       break;
     case 14:
-      if (roomnum < 1428)
+      if (roomnum < room_vnum{1428})
         message = "Sandy Desert";
-      else if (roomnum < 1484)
+      else if (roomnum < room_vnum{1484})
         message = "Northern Plains";
-      else if (roomnum < 1496)
+      else if (roomnum < room_vnum{1496})
         message = "Korin's Tower";
       else
         message = "Kami's Lookout";
       break;
     case 15:
-      if (roomnum < 1577)
+      if (roomnum < room_vnum{1577})
         message = "Kami's Lookout";
-      else if (roomnum < 1580)
+      else if (roomnum < room_vnum{1580})
         message = "Northern Plains";
-      else if (roomnum < 1589)
+      else if (roomnum < room_vnum{1589})
         message = "Kami's Lookout";
       else
         message = "Shadow Forest";
@@ -2334,7 +2334,7 @@ std::string_view sense_location(GameWorld *g, struct char_data *ch)
       break;
     case 17:
     case 18:
-      if (roomnum < 1715)
+      if (roomnum < room_vnum{1715})
         message = "Decrepit Area";
       else
         message = "Inside Cherry Blossom Mountain";
@@ -2343,15 +2343,15 @@ std::string_view sense_location(GameWorld *g, struct char_data *ch)
       message = "West City";
       break;
     case 20:
-      if (roomnum < 2012)
+      if (roomnum < room_vnum{2012})
         message = "West City";
-      else if (roomnum > 2070)
+      else if (roomnum > room_vnum{2070})
         message = "West City";
       else
         message = "Silver Mine";
       break;
     case 21:
-      if (roomnum < 2141)
+      if (roomnum < room_vnum{2141})
         message = "West City";
       else
         message = "Hercule Beach";
@@ -2361,24 +2361,24 @@ std::string_view sense_location(GameWorld *g, struct char_data *ch)
       break;
     case 23:
     case 24:
-      if (roomnum < 2334)
+      if (roomnum < room_vnum{2334})
         message = "Vegetos City";
-      else if (roomnum > 2462)
+      else if (roomnum > room_vnum{2462})
         message = "Vegetos City";
       else
         message = "Vegetos Palace";
       break;
     case 25:
     case 26:
-      if (roomnum < 2616)
+      if (roomnum < room_vnum{2616})
         message = "Blood Dunes";
       else
         message = "Ancestral Mountains";
       break;
     case 27:
-      if (roomnum < 2709)
+      if (roomnum < room_vnum{2709})
         message = "Ancestral Mountains";
-      else if (roomnum < 2736)
+      else if (roomnum < room_vnum{2736})
         message = "Destopa Swamp";
       else
         message = "Swamp Base";
@@ -2406,7 +2406,7 @@ std::string_view sense_location(GameWorld *g, struct char_data *ch)
       message = "Ice Crown City";
       break;
     case 43:
-      if (roomnum < 4351)
+      if (roomnum < room_vnum{4351})
         message = "Ice Highway";
       else
         message = "Topica Snowfield";
@@ -2423,9 +2423,9 @@ std::string_view sense_location(GameWorld *g, struct char_data *ch)
       message = "Slave City";
       break;
     case 49:
-      if (roomnum < 4915)
+      if (roomnum < room_vnum{4915})
         message = "Descent Down Icecrown";
-      else if (roomnum != 4915 && roomnum < 4994)
+      else if (roomnum != room_vnum{4915} && roomnum < room_vnum{4994})
         message = "Topica Snowfield";
       else
         message = "Ice Highway";
@@ -2434,9 +2434,9 @@ std::string_view sense_location(GameWorld *g, struct char_data *ch)
       message = "Mirror Shard Maze";
       break;
     case 51:
-      if (roomnum < 5150)
+      if (roomnum < room_vnum{5150})
         message = "Acturian Woods";
-      else if (roomnum < 5165)
+      else if (roomnum < room_vnum{5165})
         message = "Desolate Demesne";
       else
         message = "Chateau Ishran";
@@ -2469,7 +2469,7 @@ std::string_view sense_location(GameWorld *g, struct char_data *ch)
       message = "Great Oroist Temple";
       break;
     case 84:
-      if (roomnum < 8447)
+      if (roomnum < room_vnum{8447})
         message = "Elsthuan Forest";
       else
         message = "Mazori Farm";
@@ -2484,13 +2484,13 @@ std::string_view sense_location(GameWorld *g, struct char_data *ch)
       message = "Saint Alucia";
       break;
     case 88:
-      if (roomnum < 8847)
+      if (roomnum < room_vnum{8847})
         message = "Meridius Memorial";
       else
         message = "Battlefields";
       break;
     case 89:
-      if (roomnum < 8954)
+      if (roomnum < room_vnum{8954})
         message = "Desert of Illusion";
       else
         message = "Plains of Confusion";
@@ -2505,17 +2505,17 @@ std::string_view sense_location(GameWorld *g, struct char_data *ch)
       message = "Wetlands";
       break;
     case 98:
-      if (roomnum < 9855)
+      if (roomnum < room_vnum{9855})
         message = "Wetlands";
-      else if (roomnum < 9866)
+      else if (roomnum < room_vnum{9866})
         message = "Kerberos";
       else
         message = "Shaeras Mansion";
       break;
     case 99:
-      if (roomnum < 9907)
+      if (roomnum < room_vnum{9907})
         message = "Slavinos Ravine";
-      else if (roomnum < 9960)
+      else if (roomnum < room_vnum{9960})
         message = "Kerberos";
       else
         message = "Furian Citadel";
@@ -2539,9 +2539,9 @@ std::string_view sense_location(GameWorld *g, struct char_data *ch)
       message = "Namekian Wilderness";
       break;
     case 116:
-      if (roomnum < 11672)
+      if (roomnum < room_vnum{11672})
         message = "Senzu Village";
-      else if (roomnum > 11672 && roomnum < 11698)
+      else if (roomnum > room_vnum{11672} && roomnum < room_vnum{11698})
         message = "Senzu Village";
       else
         message = "Guru's House";
@@ -2555,7 +2555,7 @@ std::string_view sense_location(GameWorld *g, struct char_data *ch)
       message = "Haven City";
       break;
     case 121:
-      if (roomnum < 12103)
+      if (roomnum < room_vnum{12103})
         message = "Haven City";
       else
         message = "Serenity Lake";
@@ -2567,7 +2567,7 @@ std::string_view sense_location(GameWorld *g, struct char_data *ch)
       message = "Kaiju Forest";
       break;
     case 124:
-      if (roomnum < 12480)
+      if (roomnum < room_vnum{12480})
         message = "Ortusian Temple";
       else
         message = "Silent Glade";
@@ -2577,17 +2577,17 @@ std::string_view sense_location(GameWorld *g, struct char_data *ch)
       break;
     case 130:
     case 131:
-      if (roomnum < 13153)
+      if (roomnum < room_vnum{13153})
         message = "Satan City";
-      else if (roomnum == 13153)
+      else if (roomnum == room_vnum{13153})
         message = "West City";
-      else if (roomnum == 13154)
+      else if (roomnum == room_vnum{13154})
         message = "Nexus City";
       else
         message = "South Ocean";
       break;
     case 132:
-      if (roomnum < 13232)
+      if (roomnum < room_vnum{13232})
         message = "Frieza's Ship";
       else
         message = "Namekian Wilderness";
@@ -3623,7 +3623,7 @@ void add_follower(GameWorld *g, struct char_data *ch, struct char_data *leader)
   char_followers_slot(leader)->add(char_get_id(ch));
 
   act(g, "You now follow $N.", false, ch, nullptr, leader, act_to::actor);
-  if (char_get_in_room(ch) != NOWHERE && char_get_in_room(leader) != NOWHERE && char_can_see(g, leader, ch)) {
+  if (char_get_in_room(ch).has_value() && char_get_in_room(leader).has_value() && char_can_see(g, leader, ch)) {
     act(g, "$n starts following you.", true, ch, nullptr, leader, act_to::vict);
     act(g, "\r\n$n starts to follow $N.", true, ch, nullptr, leader, act_to::notvict);
   }
@@ -4337,35 +4337,35 @@ room_vnum sensei_location_id(int s_id)
 {
   switch (s_id) {
     case CLASS_ROSHI:
-      return 1131;
+      return room_vnum{1131};
     case CLASS_KABITO:
-      return 12098;
+      return room_vnum{12098};
     case CLASS_NAIL:
-      return 11683;
+      return room_vnum{11683};
     case CLASS_BARDOCK:
-      return 2267;
+      return room_vnum{2267};
     case CLASS_KRANE:
-      return 13012;
+      return room_vnum{13012};
     case CLASS_TAPION:
-      return 8233;
+      return room_vnum{8233};
     case CLASS_PICCOLO:
-      return 1662;
+      return room_vnum{1662};
     case CLASS_ANDSIX:
-      return 1714;
+      return room_vnum{1714};
     case CLASS_DABURA:
-      return 6487;
+      return room_vnum{6487};
     case CLASS_FRIEZA:
-      return 4283;
+      return room_vnum{4283};
     case CLASS_GINYU:
-      return 4290;
+      return room_vnum{4290};
     case CLASS_JINTO:
-      return 3499;
+      return room_vnum{3499};
     case CLASS_KURZAK:
-      return 16100;
+      return room_vnum{16100};
     case CLASS_TSUNA:
-      return 15009;
+      return room_vnum{15009};
     default:
-      return 300;
+      return room_vnum{300};
   }
 }
 
@@ -4373,35 +4373,35 @@ room_vnum sensei_start_room(int s_id)
 {
   switch (s_id) {
     case CLASS_ROSHI:
-      return 1130;
+      return room_vnum{1130};
     case CLASS_KABITO:
-      return 12098;
+      return room_vnum{12098};
     case CLASS_NAIL:
-      return 11683;
+      return room_vnum{11683};
     case CLASS_BARDOCK:
-      return 2268;
+      return room_vnum{2268};
     case CLASS_KRANE:
-      return 13009;
+      return room_vnum{13009};
     case CLASS_TAPION:
-      return 8231;
+      return room_vnum{8231};
     case CLASS_PICCOLO:
-      return 1659;
+      return room_vnum{1659};
     case CLASS_ANDSIX:
-      return 1713;
+      return room_vnum{1713};
     case CLASS_DABURA:
-      return 6486;
+      return room_vnum{6486};
     case CLASS_FRIEZA:
-      return 4282;
+      return room_vnum{4282};
     case CLASS_GINYU:
-      return 4289;
+      return room_vnum{4289};
     case CLASS_JINTO:
-      return 3499;
+      return room_vnum{3499};
     case CLASS_KURZAK:
-      return 16100;
+      return room_vnum{16100};
     case CLASS_TSUNA:
-      return 15009;
+      return room_vnum{15009};
     default:
-      return 300;
+      return room_vnum{300};
   }
 }
 
@@ -4729,7 +4729,7 @@ bool char_is_neutral(const struct char_data *ch)
 
 bool char_in_arena(GameWorld *g, const struct char_data *ch)
 {
-  return (char_get_in_room(ch) >= 17800 && char_get_in_room(ch) <= 17874);
+  return (char_get_in_room(ch) >= room_vnum{17800} && char_get_in_room(ch) <= room_vnum{17874});
 }
 
 static bool char_light_ok(GameWorld *g, const struct char_data *sub)
@@ -4837,7 +4837,7 @@ std::string_view obj_fname_for(GameWorld *g, const struct obj_data *obj, const s
 
 bool char_can_go(GameWorld *g, const struct char_data *ch, int door)
 {
-  return (char_get_exit(g, ch, door) && (char_get_exit(g, ch, door)->to_room != NOWHERE) && !char_get_exit(g, ch, door)->exit_info.test(exit_flag::closed));
+  return (char_get_exit(g, ch, door) && ((char_get_exit(g, ch, door)->to_room).has_value()) && !char_get_exit(g, ch, door)->exit_info.test(exit_flag::closed));
 }
 
 bool char_is_roshi(const struct char_data *ch)
@@ -5068,7 +5068,7 @@ static bool char_is_oozaru_race(const struct char_data *ch)
 bool char_ether_stream(GameWorld *g, const struct char_data *ch)
 {
   /* race_current_form() gets here for characters not in a room, such as saving during logout */
-  if (char_get_in_room(ch) == NOWHERE)
+  if (!char_get_in_room(ch))
     return false;
 
   return (room_flagged(g, char_get_in_room(ch), room_flag::earth) || room_flagged(g, char_get_in_room(ch), room_flag::aether) || room_flagged(g, char_get_in_room(ch), room_flag::namek) || room_planet_zenith(g, char_get_in_room(ch)));
@@ -5291,22 +5291,22 @@ flag_set<admin_flag> &char_get_admflags(struct char_data *ch)
   return ch->admflags;
 }
 
-room_vnum char_get_in_room(const struct char_data *ch)
+std::optional<room_vnum> char_get_in_room(const struct char_data *ch)
 {
   return ch->in_room;
 }
 
-void char_set_in_room(struct char_data *ch, room_vnum v)
+void char_set_in_room(struct char_data *ch, std::optional<room_vnum> v)
 {
   ch->in_room = v;
 }
 
-room_vnum char_get_was_in_room(const struct char_data *ch)
+std::optional<room_vnum> char_get_was_in_room(const struct char_data *ch)
 {
   return ch->was_in_room;
 }
 
-void char_set_was_in_room(struct char_data *ch, room_vnum v)
+void char_set_was_in_room(struct char_data *ch, std::optional<room_vnum> v)
 {
   ch->was_in_room = v;
 }
@@ -5491,12 +5491,12 @@ void char_set_distfea(struct char_data *ch, int8_t v)
   ch->distfea = v;
 }
 
-room_vnum char_get_hometown(const struct char_data *ch)
+std::optional<room_vnum> char_get_hometown(const struct char_data *ch)
 {
   return ch->hometown;
 }
 
-void char_set_hometown(struct char_data *ch, room_vnum v)
+void char_set_hometown(struct char_data *ch, std::optional<room_vnum> v)
 {
   ch->hometown = v;
 }
@@ -5749,12 +5749,12 @@ void char_set_max_ki(struct char_data *ch, int64_t v)
   ch->max_ki = v;
 }
 
-room_vnum char_get_droom(const struct char_data *ch)
+std::optional<room_vnum> char_get_droom(const struct char_data *ch)
 {
   return ch->droom;
 }
 
-void char_set_droom(struct char_data *ch, room_vnum v)
+void char_set_droom(struct char_data *ch, std::optional<room_vnum> v)
 {
   ch->droom = v;
 }
@@ -5939,32 +5939,32 @@ void char_set_aura(struct char_data *ch, int v)
   ch->aura = v;
 }
 
-room_vnum char_get_radar1(const struct char_data *ch)
+std::optional<room_vnum> char_get_radar1(const struct char_data *ch)
 {
   return ch->radar1;
 }
 
-void char_set_radar1(struct char_data *ch, room_vnum v)
+void char_set_radar1(struct char_data *ch, std::optional<room_vnum> v)
 {
   ch->radar1 = v;
 }
 
-room_vnum char_get_radar2(const struct char_data *ch)
+std::optional<room_vnum> char_get_radar2(const struct char_data *ch)
 {
   return ch->radar2;
 }
 
-void char_set_radar2(struct char_data *ch, room_vnum v)
+void char_set_radar2(struct char_data *ch, std::optional<room_vnum> v)
 {
   ch->radar2 = v;
 }
 
-room_vnum char_get_radar3(const struct char_data *ch)
+std::optional<room_vnum> char_get_radar3(const struct char_data *ch)
 {
   return ch->radar3;
 }
 
-void char_set_radar3(struct char_data *ch, room_vnum v)
+void char_set_radar3(struct char_data *ch, std::optional<room_vnum> v)
 {
   ch->radar3 = v;
 }
@@ -6549,12 +6549,12 @@ void char_set_absorbby(struct char_data *ch, struct char_data *v)
   ch->absorbby_uid = v ? char_get_id(v) : 0;
 }
 
-room_vnum char_get_listenroom(const struct char_data *ch)
+std::optional<room_vnum> char_get_listenroom(const struct char_data *ch)
 {
   return ch->listenroom;
 }
 
-void char_set_listenroom(struct char_data *ch, room_vnum v)
+void char_set_listenroom(struct char_data *ch, std::optional<room_vnum> v)
 {
   ch->listenroom = v;
 }
@@ -6925,13 +6925,13 @@ void char_set_conditions(GameWorld *g, struct char_data *ch, int i, int8_t v)
     ps->conditions[i] = v;
 }
 
-room_vnum char_get_load_room(GameWorld *g, const struct char_data *ch)
+std::optional<room_vnum> char_get_load_room(GameWorld *g, const struct char_data *ch)
 {
   struct player_special_data *ps = ps_of(g, ch, "load_room");
-  return ps ? ps->load_room : 0;
+  return ps ? ps->load_room : room_vnum{0};
 }
 
-void char_set_load_room(GameWorld *g, struct char_data *ch, room_vnum v)
+void char_set_load_room(GameWorld *g, struct char_data *ch, std::optional<room_vnum> v)
 {
   struct player_special_data *ps = ps_of(g, ch, "load_room");
   if (ps)

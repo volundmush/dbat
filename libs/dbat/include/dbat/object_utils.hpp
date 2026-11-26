@@ -112,8 +112,8 @@ bool obj_wear_flagged(const struct obj_data *obj, wear_flag part);
 std::string_view obj_get_short_description(const struct obj_data *obj);
 
 std::string_view obj_sana(const struct obj_data *obj);
-room_vnum obj_get_room_loaded(const struct obj_data *obj);
-void obj_set_room_loaded(struct obj_data *obj, room_vnum v);
+std::optional<room_vnum> obj_get_room_loaded(const struct obj_data *obj);
+void obj_set_room_loaded(struct obj_data *obj, std::optional<room_vnum> v);
 
 bool wearable_obj(struct obj_data *obj);
 void randomize_eq(GameWorld *g, struct obj_data *obj);
@@ -121,8 +121,8 @@ bool is_better(struct obj_data *object, struct obj_data *object2);
 
 int32_t obj_get_id(const struct obj_data *obj);
 void obj_set_id(struct obj_data *obj, int32_t v);
-room_vnum obj_get_in_room(const struct obj_data *obj);
-void obj_set_in_room(struct obj_data *obj, room_vnum v);
+std::optional<room_vnum> obj_get_in_room(const struct obj_data *obj);
+void obj_set_in_room(struct obj_data *obj, std::optional<room_vnum> v);
 struct room_direction_data *obj_get_exit(GameWorld *g, const struct obj_data *obj, int door);
 std::string_view money_desc(int amount);
 struct obj_data *create_money(GameWorld *g, int amount);

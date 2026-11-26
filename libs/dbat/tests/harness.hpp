@@ -6,6 +6,8 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <vector>
+#include <initializer_list>
 
 #include "dbat/consts/types.hpp"
 
@@ -19,6 +21,22 @@ template <typename F> void set_vnum_or_none(F &field, int raw)
     field = raw;
   else
     field = vnum_or_none<typename F::value_type>(raw);
+}
+/* No room, as either tree has it: -1 while room_vnum is an int, an empty optional once it is a vnum<Tag>. A room
+   field or getter compares equal to it when it holds none. */
+inline const auto NO_ROOM = [] {
+  if constexpr (std::is_same_v<room_vnum, int>)
+    return -1;
+  else
+    return std::optional<room_vnum>{};
+}();
+/* The rooms numbered, as either tree's room_vnum */
+inline std::vector<room_vnum> rooms_of(std::initializer_list<int> numbers)
+{
+  std::vector<room_vnum> rooms;
+  for (int n : numbers)
+    rooms.push_back(room_vnum{n});
+  return rooms;
 }
 
 /* The test sources are built against older trees too (tools/cmdcompare.py), so they reach a connection's account

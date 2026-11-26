@@ -674,7 +674,7 @@ static constexpr auto TOO_LOW = std::to_array<std::string_view>({
 bool special(GameWorld *g, struct char_data *ch, int cmd, std::string_view arg)
 {
   int j;
-  bool in_a_room = char_get_in_room(ch) != NOWHERE; /* forced or scripted commands can come from between rooms */
+  bool in_a_room = char_get_in_room(ch).has_value(); /* forced or scripted commands can come from between rooms */
 
   /* special in room? */
   if (in_a_room && room_get_spec(g, char_get_in_room(ch)) != nullptr)

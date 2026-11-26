@@ -69,12 +69,12 @@ std::string owner_text(GameWorld *g, owner_ptr go)
 {
   return std::visit(overloaded{[&](char_data *mob) {
                                  return str_format("mob '{}' #{:d} uid {:d} in room {:d}", char_get_name(mob),
-                                                   raw_or_none(char_get_mob_vnum(g, mob)), char_get_id(mob), char_get_in_room(mob));
+                                                   raw_or_none(char_get_mob_vnum(g, mob)), char_get_id(mob), raw_or_none(char_get_in_room(mob)));
                                },
                                [&](obj_data *obj) {
                                  return str_format("obj '{}' #{:d} uid {:d} in room {:d}",
                                                    obj_get_short_description(obj), raw_or_none(obj_get_vnum(g, obj)),
-                                                   obj_get_id(obj), obj_room(obj));
+                                                   obj_get_id(obj), raw_or_none(obj_room(obj)));
                                },
                                [&](room_data *room) {
                                  return str_format("room '{}' #{:d}", room_get_name(room), room_get_number(room));
@@ -323,7 +323,7 @@ ACMD(do_attach)
   int loc;
   trig_vnum tn;
   IDXTYPE num_arg;
-  room_vnum rnum;
+  std::optional<room_vnum> rnum;
 
   std::string_view rest = argument;
   arg                   = take_arg(rest);
@@ -401,9 +401,9 @@ ACMD(do_attach)
     else if (isdigit(targ_name[0]))
       rnum = find_target_room(g, ch, targ_name);
     else
-      rnum = NOWHERE;
+      rnum = std::nullopt;
 
-    if (rnum == NOWHERE) {
+    if (!rnum) {
       send_to_char(g, ch, "You need to supply a room number or . for current room.\r\n");
       return;
     }
@@ -416,7 +416,7 @@ ACMD(do_attach)
       return;
 
     send_to_char(g, ch, "Trigger {:d} ({}) attached to room {:d}.\r\n",
-                 tn, trig->name, rnum);
+                 tn, trig->name, raw_or_none(rnum));
   }
 
   else

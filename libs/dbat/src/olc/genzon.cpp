@@ -53,9 +53,9 @@ std::expected<zone_data *, std::string_view> create_new_zone(GameWorld *g, zone_
   /*
    * Make sure the zone does not exist.
    */
-  room_vnum room = vzone_num.value * 100; /* Old CircleMUD 100-zones. */
+  room_vnum room{vzone_num.value * 100}; /* Old CircleMUD 100-zones. */
   for (struct zone_data *i : g->zones.all())
-    if (genolc_zone_bottom(g, i) <= room && i->top >= room) {
+    if (genolc_zone_bottom(g, i) <= room.value && i->top >= room.value) {
       return std::unexpected("A zone already covers that area.\r\n");
     }
 
@@ -100,8 +100,8 @@ std::expected<zone_data *, std::string_view> create_new_zone(GameWorld *g, zone_
   zone->name          = "New Zone";
   zone->number        = vzone_num;
   zone->builders      = "None";
-  zone->bot           = bottom;
-  zone->top           = top;
+  zone->bot           = bottom.value;
+  zone->top           = top.value;
   zone->lifespan      = 30;
   zone->age           = 0;
   zone->reset_mode    = 2;
@@ -113,7 +113,7 @@ std::expected<zone_data *, std::string_view> create_new_zone(GameWorld *g, zone_
    */
   zone->cmd = empty_cmd_list();
 
-  for (room_vnum v = bottom; v <= top; v++) /* rooms already in its range now belong to it */
+  for (room_vnum v = bottom; v <= top; v.value++) /* rooms already in its range now belong to it */
     if (room_vnum r = v; room_of(g, r))
       room_set_zone(g, r, zone);
 
@@ -180,7 +180,7 @@ void create_world_index(GameWorld *g, zone_vnum znum, std::string_view type)
 void remove_room_zone_commands(GameWorld *g, struct zone_data *zone, room_vnum room_num)
 {
   int subcmd         = 0;
-  room_vnum cmd_room = -2;
+  room_vnum cmd_room{-2};
 
   /*
    * Delete all entries in zone_table that relate to this room so we
@@ -192,11 +192,11 @@ void remove_room_zone_commands(GameWorld *g, struct zone_data *zone, room_vnum r
       case 'O':
       case 'T':
       case 'V':
-        cmd_room = zone->cmd[subcmd].arg3;
+        cmd_room = room_vnum{zone->cmd[subcmd].arg3};
         break;
       case 'D':
       case 'R':
-        cmd_room = zone->cmd[subcmd].arg1;
+        cmd_room = room_vnum{zone->cmd[subcmd].arg1};
         break;
       default:
         break;

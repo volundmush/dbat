@@ -1659,8 +1659,8 @@ void huge_update(GameWorld *g)
   /* Checking the object list for any huge ki attacks */
   for (obj_data *k : each_obj(g)) { /* k may be extracted below */
     if (obj_get_aucter(k) > 0 && obj_get_aucTime(k) + 604800 <= game_now(g)) {
-      if (obj_get_in_room(k) && obj_get_in_room(k) == 80) {
-        room_vnum inroom = obj_get_in_room(k);
+      if (obj_get_in_room(k) != room_vnum{0} && obj_get_in_room(k) == room_vnum{80}) {
+        std::optional<room_vnum> inroom = obj_get_in_room(k);
         room_set_flag(g, inroom, room_flag::house_crash, false);
         extract_obj(g, k);
         continue;
@@ -2037,7 +2037,7 @@ void homing_update(GameWorld *g)
       struct char_data *vict = obj_get_target(g, k);
 
       if (obj_get_vnum(g, k) == obj_vnum{80}) { // Tsuihidan
-        if (obj_get_in_room(k) == NOWHERE) /* someone has picked it up, or it's inside something */
+        if (!obj_get_in_room(k)) /* someone has picked it up, or it's inside something */
           continue;
         if (obj_get_in_room(k) != char_get_in_room(vict)) {
           act(g, "@wThe $p@w pursues after you!@n", true, vict, k, nullptr, act_to::actor);
@@ -3403,7 +3403,7 @@ static void spar_gain(GameWorld *g, struct char_data *ch, struct char_data *vict
     }
 
     if (room_flagged(g, char_get_in_room(ch), room_flag::workout) || (room_flagged(g, char_get_in_room(ch), room_flag::hbtc))) {
-      if (char_get_in_room(ch) >= 19100 && char_get_in_room(ch) <= 19199) {
+      if (char_get_in_room(ch) >= room_vnum{19100} && char_get_in_room(ch) <= room_vnum{19199}) {
         gmult *= 1.75;
         pscost += 2;
       } else {
@@ -3504,7 +3504,7 @@ static void spar_gain(GameWorld *g, struct char_data *ch, struct char_data *vict
         gaincalc = gaincalc - (gaincalc * .20);
       }
       if (room_flagged(g, char_get_in_room(ch), room_flag::workout) || (room_flagged(g, char_get_in_room(ch), room_flag::hbtc))) {
-        if (char_get_in_room(ch) >= 19100 && char_get_in_room(ch) <= 19199) {
+        if (char_get_in_room(ch) >= room_vnum{19100} && char_get_in_room(ch) <= room_vnum{19199}) {
           gaincalc *= 1.5;
         } else {
           gaincalc *= 1.25;
@@ -3549,7 +3549,7 @@ static void spar_gain(GameWorld *g, struct char_data *ch, struct char_data *vict
     gravity = room_get_gravity(g, char_get_in_room(ch));
     gmult   = char_get_level(vict) * ((gravity / 5) + 6);
     if (room_flagged(g, char_get_in_room(vict), room_flag::workout) || (room_flagged(g, char_get_in_room(ch), room_flag::hbtc))) {
-      if (char_get_in_room(vict) >= 19100 && char_get_in_room(vict) <= 19199) {
+      if (char_get_in_room(vict) >= room_vnum{19100} && char_get_in_room(vict) <= room_vnum{19199}) {
         gmult *= 1.75;
       } else {
         gmult *= 1.25;
@@ -3619,7 +3619,7 @@ static void spar_gain(GameWorld *g, struct char_data *ch, struct char_data *vict
         gain = gain - (gain * .10);
       }
       if (room_flagged(g, char_get_in_room(ch), room_flag::workout) || (room_flagged(g, char_get_in_room(ch), room_flag::hbtc))) {
-        if (char_get_in_room(ch) >= 19100 && char_get_in_room(ch) <= 19199) {
+        if (char_get_in_room(ch) >= room_vnum{19100} && char_get_in_room(ch) <= room_vnum{19199}) {
           gain *= 1.5;
         } else {
           gain *= 1.25;
@@ -3697,7 +3697,7 @@ void hurt(GameWorld *g, int limb, int chance, struct char_data *ch, struct char_
 
   if (vict) {
 
-    if (char_get_in_room(vict) == 17875) {
+    if (char_get_in_room(vict) == room_vnum{17875}) {
       return;
     }
 
@@ -4158,10 +4158,10 @@ void hurt(GameWorld *g, int limb, int chance, struct char_data *ch, struct char_
       if (char_in_arena(g, vict)) {
         send_to_all(g, "@R{}@r manages to defeat @R{}@r in the Arena!@n\r\n", char_get_name(ch), char_get_name(vict));
         char_from_room(g, ch);
-        char_to_room(g, ch, 17875);
+        char_to_room(g, ch, room_vnum{17875});
         look_at_room(g, char_get_in_room(ch), ch, 0);
         char_from_room(g, vict);
-        char_to_room(g, vict, 17875);
+        char_to_room(g, vict, room_vnum{17875});
         setCurHealth(vict, 1);
         look_at_room(g, char_get_in_room(vict), vict, 0);
         if (char_get_fighting(g, vict)) {

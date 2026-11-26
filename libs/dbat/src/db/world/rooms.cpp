@@ -69,7 +69,7 @@ int door_number(const flag_set<exit_flag> &exit_info)
 
 io::loaded<void> read_exit(GameWorld *g, io::text_reader &in, room_vnum room, int dir)
 {
-  std::string what = str_format("room #{:d}, direction D{:d}", room + 1, dir); /* quirk: one past the room's vnum */
+  std::string what = str_format("room #{:d}, direction D{:d}", room.value + 1, dir); /* quirk: one past the room's vnum */
 
   room_direction_data *exit = new room_direction_data();
   room_set_dir_option(g, room, dir, exit);
@@ -90,15 +90,15 @@ io::loaded<void> read_exit(GameWorld *g, io::text_reader &in, room_vnum room, in
         room, dir)));
   exit->exit_info     = door_flags(n[0]);
   exit->key           = n[1] == 65535 ? std::nullopt : vnum_or_none<obj_vnum>(n[1]);
-  exit->to_room       = n[2] == -1 || n[2] == 65535 ? NOWHERE : n[2];
+  exit->to_room       = n[2] == 65535 ? std::nullopt : vnum_or_none<room_vnum>(n[2]);
   exit->dclock        = n[3];
   exit->dchide        = n[4];
   exit->dcskill       = n[5];
   exit->dcmove        = n[6];
   exit->failsavetype  = n[7];
   exit->dcfailsave    = n[8];
-  exit->failroom      = n[9];
-  exit->totalfailroom = n[10];
+  exit->failroom      = vnum_or_none<room_vnum>(n[9]);
+  exit->totalfailroom = vnum_or_none<room_vnum>(n[10]);
   return {};
 }
 
@@ -193,7 +193,7 @@ io::loaded<void> read_room(GameWorld *g, io::text_reader &in, room_vnum vnum)
 
 io::loaded<void> read_room_file(GameWorld *g, io::text_reader &in)
 {
-  return read_records(in, "world", [g](io::text_reader &r, int vnum) { return read_room(g, r, vnum); });
+  return read_records(in, "world", [g](io::text_reader &r, int vnum) { return read_room(g, r, room_vnum{vnum}); });
 }
 
 bool save_rooms(GameWorld *g, struct zone_data *zone_num)
@@ -207,7 +207,7 @@ bool save_rooms(GameWorld *g, struct zone_data *zone_num)
           genolc_zone_bottom(g, zone_num), zone_num->top);
 
   io::text_writer out(str_format("{}{:d}.wld", WLD_PREFIX, zone_num->number));
-  for (room_vnum i = genolc_zone_bottom(g, zone_num); i <= zone_num->top; i++) {
+  for (room_vnum i{genolc_zone_bottom(g, zone_num)}; i.value <= zone_num->top; i.value++) {
     room_data *room = room_of(g, i);
     if (!room)
       continue;
@@ -234,9 +234,9 @@ bool save_rooms(GameWorld *g, struct zone_data *zone_num)
                 "{}~\n"
                 "{:d} {:d} {:d} {:d} {:d} {:d} {:d} {:d} {:d} {:d} {:d}\n",
                 j, exit_text, exit_keyword(exit), door_number(exit->exit_info),
-                raw_or_none(exit->key), exit->to_room != NOWHERE ? exit->to_room : -1, exit->dclock,
-                exit->dchide, exit->dcskill, exit->dcmove, exit->failsavetype, exit->dcfailsave, exit->failroom,
-                exit->totalfailroom);
+                raw_or_none(exit->key), raw_or_none(exit->to_room), exit->dclock,
+                exit->dchide, exit->dcskill, exit->dcmove, exit->failsavetype, exit->dcfailsave, raw_or_none(exit->failroom),
+                raw_or_none(exit->totalfailroom));
     }
 
     for (const extra_descr_data &xdesc : room_get_ex_description(room)) {

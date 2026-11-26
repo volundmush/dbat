@@ -35,7 +35,7 @@ void write_object_record(GameWorld *g, io::text_writer &out, obj_data *obj, int 
    what it holds) */
 class bag_rows {
 public:
-  bag_rows(GameWorld *g, char_data *ch, room_vnum room) : g_(g), ch_(ch), room_(room) {}
+  bag_rows(GameWorld *g, char_data *ch, std::optional<room_vnum> room) : g_(g), ch_(ch), room_(room) {}
   /* obj, already worn, carried or in the room as it loaded, at locate */
   void place(obj_data *obj, int locate);
 
@@ -47,6 +47,6 @@ private:
 
   GameWorld *g_;
   char_data *ch_;
-  room_vnum room_;
+  std::optional<room_vnum> room_;
   std::array<std::vector<obj_data *>, MAX_BAG_ROWS> rows_; /* each list in file order */
 };

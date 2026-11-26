@@ -289,7 +289,7 @@ static void send_char_pos(GameWorld *g, struct char_data *ch, int dam)
  */
 bool valid_dg_target(GameWorld *g, struct char_data *ch, dg_gods gods)
 {
-  if (char_get_in_room(ch) == NOWHERE)
+  if (!char_get_in_room(ch))
     return false; /* on the way out of the game, such as someone who has just quit */
   if (char_is_npc(ch))
     return true; /* all npcs are allowed as targets */
@@ -375,7 +375,7 @@ bool dg_door_apply(GameWorld *g, room_data *rm, int dir, int field, std::string_
       newexit->keyword = value;
       break;
     case 5: /* room        */
-      if (room_of(g, to_room = parse_int(value)))
+      if (room_of(g, to_room = room_vnum{parse_int(value)}))
         newexit->to_room = to_room;
       else
         return false;

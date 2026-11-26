@@ -63,7 +63,7 @@ namespace {
 
     mode asking = mode::main_menu;
     struct zone_data *zone{};   /* the zone the house's room is in */
-    room_vnum number = NOWHERE; /* the house's room */
+    room_vnum number{}; /* the house's room, set before the editor opens */
     house_control_rec house{};  /* the house as it's being edited */
     bool changed = false;
 
@@ -114,7 +114,7 @@ namespace {
     clear_screen(g, d);
     send_to_char(g, d->character, "{}",
                  str_format("@D-- @RJamdog's House OLC Editor @D--\r\n@D--@g House number : @D[@c{:d}@D]     @gHouse zone: @D[@c{:d}@D]\r\n@g1@D)@g Owner       : @c{:d} -- {}\r\n@g2@D)@g Atrium      : @c{:d}\r\n@g3@D)@g Direction   : @c{}\r\n@g4@D)@g House Type  : @c{}\r\n@g5@D)@g Built on    : @c{}\r\n@g6@D)@g Payment     : @c{}\r\n@g7@D)@g Guests      : @c{}\r\n@g8@D)@g Flags       : @c{}\r\n@gX@D)@g Delete this house\r\n@gQ@D)@g Quit\r\n@gEnter choice : @n",
-                            number, zone->number, house.owner, player_name_or(g, house.owner, "(NOBODY)"), house.atrium,
+                            number, zone->number, house.owner, player_name_or(g, house.owner, "(NOBODY)"), raw_or_none(house.atrium),
                             house.exit_num >= 0 && house.exit_num <= 11 ? dirs[house.exit_num] : "NONE", house_types[house.mode],
                             menu_date(house.built_on, "Unknown"), menu_date(house.last_payment, "None"), list_guests(g, house),
                             flag_mask_names(house.bitvector)));
@@ -130,8 +130,8 @@ namespace {
 
   void house_editor::dir_menu(GameWorld *g, struct descriptor_data *d)
   {
-    mudlog(g, LOG_CMP, ADMLVL_BUILDER, true, "(LOG) hsedit_dir_menu: house vnum = {:d}", house.vnum);
-    if (house.vnum < 0 || !room_of(g, house.vnum)) {
+    mudlog(g, LOG_CMP, ADMLVL_BUILDER, true, "(LOG) hsedit_dir_menu: house vnum = {:d}", raw_or_none(house.vnum));
+    if (house.vnum < room_vnum{0} || !room_of(g, house.vnum)) {
       send_to_char(g, d->character, "WARNING: You cannot set an atium direction before selecting a valid room vnum\r\n(Press Enter)\r\n");
       asking = mode::no_vnum;
       return;
@@ -139,8 +139,8 @@ namespace {
     std::string menu;
     for (int dir = 0; dir < 12; dir++) {
       struct room_direction_data *exit = room_get_dir_option(g, house.vnum, dir);
-      room_vnum to                     = exit ? exit->to_room : NOWHERE;
-      menu += str_format("@g{:d}@D)@g {}: @D(@c{}@D)\r\n", dir + 1, atrium_directions[dir], to == NOWHERE ? "NO ROOM" : room_get_name(g, to));
+      std::optional<room_vnum> to      = exit ? exit->to_room : std::nullopt;
+      menu += str_format("@g{:d}@D)@g {}: @D(@c{}@D)\r\n", dir + 1, atrium_directions[dir], !to ? "NO ROOM" : room_get_name(g, to));
     }
     menu += "@gQ@D)@g Back to main menu\r\n@gEnter atrium direction : @n";
     asking = mode::dir_menu;
@@ -186,7 +186,7 @@ namespace {
   /* Puts the house into the house control list, and flags its rooms */
   void house_editor::save(GameWorld *g, struct descriptor_data *d)
   {
-    if (int existing = find_house(g, number); existing != NOWHERE)
+    if (int existing = find_house(g, number); existing != NOTHING)
       g->house_control[existing] = house;
     else if (int added = g->num_of_houses++; added < MAX_HOUSES) {
       g->house_control[added]      = house;
@@ -204,13 +204,13 @@ namespace {
   void house_editor::delete_house(GameWorld *g, struct descriptor_data *d)
   {
     int i = find_house(g, house.vnum);
-    if (i == NOWHERE) {
+    if (i == NOTHING) {
       mudlog(g, LOG_BRF, ADMLVL_BUILDER, true, "SYSERR: hsedit: Invalid house vnum in hedit_delete_house\r\n");
       leave_olc(g, d);
       return;
     }
-    if (room_vnum room = g->house_control[i].vnum; !room_of(g, room))
-      mud_log("SYSERR: House {:d} had invalid vnum {:d}!", house.vnum, room);
+    if (std::optional<room_vnum> room = g->house_control[i].vnum; !room_of(g, room))
+      mud_log("SYSERR: House {:d} had invalid vnum {:d}!", raw_or_none(house.vnum), raw_or_none(room));
     else
       room_set_flag(g, room, room_flag::bfs_mark, false); /* quirk: clears room_flag::bfs_mark, meant room_flag::house and room_flag::house_crash:
                                                          their numbers or-ed as bits, 11 | 12 is 15 */
@@ -359,7 +359,7 @@ namespace {
             return;
           case '2':
           case '3':
-            if (house.vnum == NOWHERE || !room_of(g, house.vnum)) {
+            if (!house.vnum || !room_of(g, house.vnum)) {
               send_to_char(g, d->character, "ERROR: Invalid house VNUM\r\n(Press Enter)\r\n");
               mudlog(g, LOG_NRM, answer == '2' ? ADMLVL_GRGOD : ADMLVL_BUILDER, true, "SYSERR: Invalid house VNUM in hsedit");
             } else if (answer == '2') {
@@ -429,19 +429,19 @@ namespace {
           menu(g, d);
           return;
         }
-        if (!room_of(g, number_given)) {
+        if (!room_of(g, room_vnum{number_given})) {
           send_to_char(g, d->character, "Room VNUM does not exist.\r\nEnter a valid room VNUM for this atrium (0 to exit) : ");
           return;
         }
         int exit_to = -1; /* the last direction leading there */
         for (int dir = 0; dir < 12; dir++)
-          if (struct room_direction_data *exit = room_get_dir_option(g, house.vnum, dir); exit && exit->to_room == number_given)
+          if (struct room_direction_data *exit = room_get_dir_option(g, house.vnum, dir); exit && exit->to_room == room_vnum{number_given})
             exit_to = dir;
         if (exit_to < 0) {
           send_to_char(g, d->character, "Atrium MUST be an adjoining room.\r\nEnter a valid room VNUM for this atrium (0 to exit) : ");
           return;
         }
-        house.atrium   = number_given;
+        house.atrium   = room_vnum{number_given};
         house.exit_num = exit_to;
         break;
       }
@@ -457,7 +457,7 @@ namespace {
           return;
         }
         struct room_direction_data *exit = room_get_dir_option(g, house.vnum, dir);
-        if (!exit || exit->to_room == NOWHERE) {
+        if (!exit || !exit->to_room) {
           send_to_char(g, d->character, !exit ? "You cannot set the atrium to a room that doesn't exist!\r\n" : "You cannot set the atrium to nowhere!\r\n");
           dir_menu(g, d);
           return;
@@ -534,27 +534,27 @@ ACMD(do_oasis_hsedit)
   std::string_view rest = argument;
   std::string buf1      = take_arg(rest);
   std::string buf2      = take_arg(rest);
-  room_vnum number      = NOWHERE;
+  int number            = NOTHING; /* a house's room, or after "save" a zone's number */
   bool save             = false;
 
   /* If there aren't any arguments...grab the number of the current room... */
   if (buf1.empty())
-    number = char_get_in_room(ch);
+    number = raw_or_none(char_get_in_room(ch));
   else if (!isdigit(buf1[0])) {
     if (!str_eq_nocase("save", buf1)) {
       send_to_char(g, ch, "Yikes!  Stop that, someone will get hurt!\r\n");
       return;
     }
     save = true;
-    if ((number = zone_to_save(g, ch, buf2)) == NOWHERE)
+    if ((number = zone_to_save(g, ch, buf2)) == NOTHING)
       return;
   }
-  if (number == NOWHERE)
+  if (number == NOTHING)
     number = parse_int(buf1);
 
   /* Check that whatever it is isn't already being edited. */
   for (descriptor_data *dd : each_desc(g))
-    if (desc_get_connected(dd) == CON_HSEDIT && dd->olc && session_of<house_editor>(dd).number == number) {
+    if (desc_get_connected(dd) == CON_HSEDIT && dd->olc && session_of<house_editor>(dd).number == room_vnum{number}) { /* quirk: after "save", the zone's number read as a room's */
       send_to_char(g, ch, "That house is currently being edited by {}.\r\n", char_pers(g, dd->character, ch));
       return;
     }
@@ -588,8 +588,8 @@ ACMD(do_oasis_hsedit)
     return;
   }
 
-  editor.number = number;
-  if (int existing = find_house(g, number); existing != NOWHERE)
+  editor.number = room_vnum{number};
+  if (int existing = find_house(g, editor.number); existing != NOTHING)
     editor.house = g->house_control[existing];
   else if (g->num_of_houses >= MAX_HOUSES) {
     /* quirk: the session is left behind, though the builder isn't editing */
@@ -597,7 +597,7 @@ ACMD(do_oasis_hsedit)
     mudlog(g, LOG_NRM, ADMLVL_BUILDER, true, "HSEDIT: MAX houses limit reached ({:d})\r\n", MAX_HOUSES);
     return;
   } else
-    editor.house = {.vnum = number, .exit_num = -1, .built_on = game_now(g), .mode = HOUSE_PRIVATE};
+    editor.house = {.vnum = editor.number, .exit_num = -1, .built_on = game_now(g), .mode = HOUSE_PRIVATE};
   editor.menu(g, d);
   begin_editing(g, d, CON_HSEDIT);
   mudlog(g, LOG_CMP, ADMLVL_BUILDER, true, "OLC: (hsedit) {} starts editing zone {:d} allowed zone {:d}", char_get_name(ch), editor.zone->number,

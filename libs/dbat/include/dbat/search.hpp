@@ -41,7 +41,7 @@ int get_number(std::string &name);
  * "N." comes off the front, and get_char_room_vis() capitalises it as it goes. A caller printing the name
  * afterwards prints what is left.
  */
-struct char_data *get_char_room(GameWorld *g, std::string &name, int *number, room_vnum room);
+struct char_data *get_char_room(GameWorld *g, std::string &name, int *number, std::optional<room_vnum> room);
 /* inroom: find_flag::char_room for the room only; anything else, or none, for anywhere */
 struct char_data *get_player_vis(GameWorld *g, struct char_data *ch, std::string &name, int *number, std::optional<find_flag> inroom);
 struct char_data *get_char_vis(GameWorld *g, struct char_data *ch, std::string &name, int *number, find_flag where);

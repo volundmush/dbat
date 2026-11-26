@@ -23,13 +23,13 @@ GameWorld *game_world_create(void)
   g->exp_multiplier = 1.0;
   g->max_mob_id     = MOB_ID_BASE;
   g->max_obj_id     = OBJ_ID_BASE;
-  g->SHADOW_DRAGON1 = -1;
-  g->SHADOW_DRAGON2 = -1;
-  g->SHADOW_DRAGON3 = -1;
-  g->SHADOW_DRAGON4 = -1;
-  g->SHADOW_DRAGON5 = -1;
-  g->SHADOW_DRAGON6 = -1;
-  g->SHADOW_DRAGON7 = -1;
+  g->SHADOW_DRAGON1 = std::nullopt;
+  g->SHADOW_DRAGON2 = std::nullopt;
+  g->SHADOW_DRAGON3 = std::nullopt;
+  g->SHADOW_DRAGON4 = std::nullopt;
+  g->SHADOW_DRAGON5 = std::nullopt;
+  g->SHADOW_DRAGON6 = std::nullopt;
+  g->SHADOW_DRAGON7 = std::nullopt;
   circle_srandom(g, DEFAULT_RNG_SEED);
   return g;
 }

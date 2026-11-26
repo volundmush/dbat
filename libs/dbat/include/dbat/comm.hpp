@@ -18,14 +18,14 @@ constexpr int MAX_QUEUED_INPUT       = 100; /* typed commands waiting to run bef
 #define COPYOVER_FILE "copyover.dat"
 
 /* messages.cpp */
-int arena_watch(GameWorld *g, struct char_data *ch);
+std::optional<room_vnum> arena_watch(GameWorld *g, struct char_data *ch);
 
 /* send_to_room(): the text as it is */
-void send_to_room(GameWorld *g, room_vnum room, std::string_view text);
+void send_to_room(GameWorld *g, std::optional<room_vnum> room, std::string_view text);
 /* send_to_room(): the text formatted as std::format does */
 template <class... Args>
   requires(sizeof...(Args) > 0)
-void send_to_room(GameWorld *g, room_vnum room, std::format_string<Args...> fmt, Args &&...args)
+void send_to_room(GameWorld *g, std::optional<room_vnum> room, std::format_string<Args...> fmt, Args &&...args)
 {
   send_to_room(g, room, str_format(fmt, std::forward<Args>(args)...));
 }

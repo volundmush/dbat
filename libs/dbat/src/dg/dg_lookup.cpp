@@ -215,7 +215,7 @@ room_data *find_room(GameWorld *g, long n)
   n -= ROOM_ID_BASE;
   if (n < 0)
     return nullptr;
-  rnum = (room_vnum)n;
+  rnum = room_vnum{static_cast<int>(n)};
 
   if (room_of(g, rnum))
     return room_of(g, rnum);
@@ -260,8 +260,8 @@ char_data *get_char_near_obj(GameWorld *g, obj_data *obj, std::string_view name)
     if (ch && valid_dg_target(g, ch, dg_gods::allow))
       return ch;
   } else {
-    room_vnum num;
-    if ((num = obj_room(obj)) != NOWHERE)
+    std::optional<room_vnum> num;
+    if (((num = obj_room(obj))).has_value())
       for (char_data *tch : room_people(g, num))
         if (isname(name, char_get_alias(tch)) &&
             valid_dg_target(g, tch, dg_gods::allow))
@@ -299,7 +299,7 @@ char_data *get_char_in_room(GameWorld *g, room_data *room, std::string_view name
 obj_data *get_obj_near_obj(GameWorld *g, obj_data *obj, std::string_view name)
 {
   obj_data *i = nullptr;
-  room_vnum rm;
+  std::optional<room_vnum> rm;
   long id;
 
   if (str_eq_nocase(name, "self") || str_eq_nocase(name, "me"))
@@ -326,7 +326,7 @@ obj_data *get_obj_near_obj(GameWorld *g, obj_data *obj, std::string_view name)
   else if (obj_get_carried_by(obj) &&
            (i = get_obj_in_list(g, name, char_get_inventory(obj_get_carried_by(obj)))))
     return i;
-  else if ((rm = obj_room(obj)) != NOWHERE) {
+  else if (((rm = obj_room(obj))).has_value()) {
     /* check the floor */
     if ((i = get_obj_in_list(g, name, room_get_contents(g, rm))))
       return i;
@@ -361,7 +361,7 @@ room_data *get_room(GameWorld *g, std::string_view name)
 
   if (name.starts_with(UID_CHAR))
     return find_room(g, parse_int(name.substr(1)));
-  else if (!room_of(g, nr = parse_int(name)))
+  else if (!room_of(g, nr = room_vnum{parse_int(name)}))
     return nullptr;
   else
     return room_of(g, nr);
@@ -435,7 +435,7 @@ char_data *get_char_by_room(GameWorld *g, room_data *room, std::string_view name
 obj_data *get_obj_by_obj(GameWorld *g, obj_data *obj, std::string_view name)
 {
   obj_data *i = nullptr;
-  room_vnum rm;
+  std::optional<room_vnum> rm;
 
   if (name.starts_with(UID_CHAR))
     return find_obj(g, parse_int(name.substr(1)));
@@ -456,7 +456,7 @@ obj_data *get_obj_by_obj(GameWorld *g, obj_data *obj, std::string_view name)
       (i = get_obj_in_list(g, name, char_get_inventory(obj_get_carried_by(obj)))))
     return i;
 
-  if (((rm = obj_room(obj)) != NOWHERE) &&
+  if ((((rm = obj_room(obj))).has_value()) &&
       (i = get_obj_in_list(g, name, room_get_contents(g, rm))))
     return i;
 

@@ -24,46 +24,46 @@
 #include "dbat/character_utils.hpp"
 #include "dbat/game_world.hpp"
 
-static room_vnum ship_land_location(GameWorld *g, struct char_data *ch, struct obj_data *vehicle, std::string_view arg);
+static std::optional<room_vnum> ship_land_location(GameWorld *g, struct char_data *ch, struct obj_data *vehicle, std::string_view arg);
 static void disp_ship_locations(GameWorld *g, struct char_data *ch, struct obj_data *vehicle);
 
 /* This shows the player what locations the planet has to land at. */
 static void disp_ship_locations(GameWorld *g, struct char_data *ch, struct obj_data *vehicle)
 {
-  if (obj_get_in_room(vehicle) == 50) { // Above Earth
+  if (obj_get_in_room(vehicle) == room_vnum{50}) { // Above Earth
     send_to_char(g, ch, "@D------------------[ @GEarth@D ]------------------@c\n");
     send_to_char(g, ch, "Nexus City, South Ocean, Nexus field, Cherry Blossom Mountain,\n");
     send_to_char(g, ch, "Sandy Desert, Northern Plains, Korin's Tower, Kami's Lookout,\n");
     send_to_char(g, ch, "Shadow Forest, Decrepit Area, West City, Hercule Beach, Satan City.\n");
     send_to_char(g, ch, "@D---------------------------------------------@n\n");
-  } else if (obj_get_in_room(vehicle) == 51) { // Above Frigid
+  } else if (obj_get_in_room(vehicle) == room_vnum{51}) { // Above Frigid
     send_to_char(g, ch, "@D------------------[ @CFrigid@D ]------------------@c\n");
     send_to_char(g, ch, "Ice Crown City, Ice Highway, Topica Snowfield, Glug's Volcano,\n");
     send_to_char(g, ch, "Platonic Sea, Slave City, Acturian Woods, Desolate Demesne,\n");
     send_to_char(g, ch, "Chateau Ishran, Wyrm Spine Mountain, Cloud Ruler Temple, Koltoan mine.\n");
     send_to_char(g, ch, "@D---------------------------------------------@n\n");
-  } else if (obj_get_in_room(vehicle) == 52) { // Above Konack
+  } else if (obj_get_in_room(vehicle) == room_vnum{52}) { // Above Konack
     send_to_char(g, ch, "@D------------------[ @MKonack@D ]------------------@c\n");
     send_to_char(g, ch, "Great Oroist Temple, Elzthuan Forest, Mazori Farm, Dres,\n");
     send_to_char(g, ch, "Colvian Farm, St Alucia, Meridius Memorial, Desert of Illusion,\n");
     send_to_char(g, ch, "Plains of Confusion, Turlon Fair, Wetlands, Kerberos,\n");
     send_to_char(g, ch, "Shaeras Mansion, Slavinus Ravine, Furian Citadel.\n");
     send_to_char(g, ch, "@D---------------------------------------------@n\n");
-  } else if (obj_get_in_room(vehicle) == 53) { // Above Vegeta
+  } else if (obj_get_in_room(vehicle) == room_vnum{53}) { // Above Vegeta
     send_to_char(g, ch, "@D------------------[ @YVegeta@D ]------------------@c\n");
     send_to_char(g, ch, "Vegetos City, Blood Dunes, Ancestral Mountains, Destopa Swamp,\n");
     send_to_char(g, ch, "Pride Forest, Pride tower, Ruby Cave.\n");
     send_to_char(g, ch, "@D---------------------------------------------@n\n");
-  } else if (obj_get_in_room(vehicle) == 198) { // Above Cerria
+  } else if (obj_get_in_room(vehicle) == room_vnum{198}) { // Above Cerria
     send_to_char(g, ch, "@D------------------[ @MCerria@D ]------------------@c\n");
     send_to_char(g, ch, "Cerria Colony, Fistarl Volcano, Crystalline Forest.\n");
     send_to_char(g, ch, "@D---------------------------------------------@n\n");
-  } else if (obj_get_in_room(vehicle) == 54) { // Above Namek
+  } else if (obj_get_in_room(vehicle) == room_vnum{54}) { // Above Namek
     send_to_char(g, ch, "@D------------------[ @gNamek@D ]------------------@c\n");
     send_to_char(g, ch, "Senzu Village, Guru's House, Crystalline Cave, Elder Village,\n");
     send_to_char(g, ch, "Frieza's Ship, Kakureta Village.\n");
     send_to_char(g, ch, "@D---------------------------------------------@n\n");
-  } else if (obj_get_in_room(vehicle) == 55) { // Above Aether
+  } else if (obj_get_in_room(vehicle) == room_vnum{55}) { // Above Aether
     send_to_char(g, ch, "@D------------------[ @BAether@D ]-----------------@c\n");
     send_to_char(g, ch, "Haven City, Serenity Lake, Kaiju Forest, Ortusian Temple,\n");
     send_to_char(g, ch, "Silent Glade.\n");
@@ -72,19 +72,19 @@ static void disp_ship_locations(GameWorld *g, struct char_data *ch, struct obj_d
     send_to_char(g, ch, "Haven City, Serenity Lake, Kaiju Forest, Ortusian Temple,\n");
     send_to_char(g, ch, "Silent Glade.\n");
     send_to_char(g, ch, "@D--------------------------------------------@n\n");
-  } else if (obj_get_in_room(vehicle) == 56) { // Above Yardrat
+  } else if (obj_get_in_room(vehicle) == room_vnum{56}) { // Above Yardrat
     send_to_char(g, ch, "@D-----------------[ @mYardrat@D ]-----------------@c\n");
     send_to_char(g, ch, "Yardra City, Jade Forest, Jade Cliffs, Mount Valaria.\n");
     send_to_char(g, ch, "@D-------------------------------------------@n\n");
-  } else if (obj_get_in_room(vehicle) == 57) { // Above Zennith
+  } else if (obj_get_in_room(vehicle) == room_vnum{57}) { // Above Zennith
     send_to_char(g, ch, "@D-----------------[ @CZennith@D ]-----------------@c\n");
     send_to_char(g, ch, "Utatlan City, Zenith Jungle, Ancient Castle.\n");
     send_to_char(g, ch, "@D-------------------------------------------@n\n");
-  } else if (obj_get_in_room(vehicle) == 58) { // Above Kanassa
+  } else if (obj_get_in_room(vehicle) == room_vnum{58}) { // Above Kanassa
     send_to_char(g, ch, "@D-----------------[ @CKanassa@D ]-----------------@c\n");
     send_to_char(g, ch, "Aquis City, Yunkai Pirate Base.\n");
     send_to_char(g, ch, "@D-------------------------------------------@n\n");
-  } else if (obj_get_in_room(vehicle) == 59) { // Above Arlia
+  } else if (obj_get_in_room(vehicle) == room_vnum{59}) { // Above Arlia
     send_to_char(g, ch, "@D------------------[ @MArlia@D ]------------------@c\n");
     send_to_char(g, ch, "Janacre, Arlian Wasteland, Arlia Mine, Kemabra Wastes.\n");
     send_to_char(g, ch, "@D---------------------------------------------@n\n");
@@ -93,298 +93,298 @@ static void disp_ship_locations(GameWorld *g, struct char_data *ch, struct obj_d
   }
 }
 
-static room_vnum ship_land_location(GameWorld *g, struct char_data *ch, struct obj_data *vehicle, std::string_view arg)
+static std::optional<room_vnum> ship_land_location(GameWorld *g, struct char_data *ch, struct obj_data *vehicle, std::string_view arg)
 {
-  room_vnum landspot = 50;
-  if (obj_get_in_room(vehicle) == 50) { // Above Earth
+  room_vnum landspot{50};
+  if (obj_get_in_room(vehicle) == room_vnum{50}) { // Above Earth
     if (str_eq_nocase(arg, "Nexus City")) {
-      landspot = 300;
-      landspot += rand_number(g, 0, 63);
+      landspot = room_vnum{300};
+      landspot.value += rand_number(g, 0, 63);
       return (landspot);
     }
     if (str_eq_nocase(arg, "South Ocean")) {
-      landspot = 800;
-      landspot += rand_number(g, 0, 99);
+      landspot = room_vnum{800};
+      landspot.value += rand_number(g, 0, 99);
       return (landspot);
     }
     if (str_eq_nocase(arg, "Nexus Field")) {
-      landspot = 1150;
-      landspot += rand_number(g, -16, 28);
+      landspot = room_vnum{1150};
+      landspot.value += rand_number(g, -16, 28);
       return (landspot);
     }
     if (str_eq_nocase(arg, "Cherry Blossom Mountain")) {
-      landspot = 1180;
-      landspot += rand_number(g, 0, 19);
+      landspot = room_vnum{1180};
+      landspot.value += rand_number(g, 0, 19);
       return (landspot);
     }
     if (str_eq_nocase(arg, "Sandy Desert")) {
-      landspot = 1287;
-      landspot += rand_number(g, 0, 64);
+      landspot = room_vnum{1287};
+      landspot.value += rand_number(g, 0, 64);
       return (landspot);
     }
     if (str_eq_nocase(arg, "Northern Plains")) {
-      landspot = 1428;
-      landspot += rand_number(g, 0, 55);
+      landspot = room_vnum{1428};
+      landspot.value += rand_number(g, 0, 55);
       return (landspot);
     }
     if (str_eq_nocase(arg, "Korin's Tower")) {
-      return (1456);
+      return (room_vnum{1456});
     }
     if (str_eq_nocase(arg, "Kami's Lookout")) {
-      landspot = 1506;
-      landspot += rand_number(g, 0, 30);
+      landspot = room_vnum{1506};
+      landspot.value += rand_number(g, 0, 30);
       return (landspot);
     }
     if (str_eq_nocase(arg, "Shadow Forest")) {
-      landspot = 1600;
-      landspot += rand_number(g, 0, 66);
+      landspot = room_vnum{1600};
+      landspot.value += rand_number(g, 0, 66);
       return (landspot);
     }
     if (str_eq_nocase(arg, "Decrepit Area")) {
-      return (1710);
+      return (room_vnum{1710});
     }
     if (str_eq_nocase(arg, "West City")) {
-      return (19510);
+      return (room_vnum{19510});
     }
     if (str_eq_nocase(arg, "Hercule Beach")) {
-      landspot = 2141;
-      landspot += rand_number(g, 0, 53);
+      landspot = room_vnum{2141};
+      landspot.value += rand_number(g, 0, 53);
       return (landspot);
     }
     if (str_eq_nocase(arg, "Satan City")) {
-      landspot = 1150;
-      landspot += rand_number(g, -16, 28);
+      landspot = room_vnum{1150};
+      landspot.value += rand_number(g, -16, 28);
       return (landspot);
-      return (13020);
+      return (room_vnum{13020});
     }
     send_to_char(g, ch, "You don't know where that made up place is, but decided to land anyway.");
-    return (300);
-  } else if (obj_get_in_room(vehicle) == 51) { // Above Frigid
+    return (room_vnum{300});
+  } else if (obj_get_in_room(vehicle) == room_vnum{51}) { // Above Frigid
     if (str_eq_nocase(arg, "Ice Crown City")) {
-      return (4264);
+      return (room_vnum{4264});
     }
     if (str_eq_nocase(arg, "Ice Highway")) {
-      return (4300);
+      return (room_vnum{4300});
     }
     if (str_eq_nocase(arg, "Topica Snowfield")) {
-      return (4351);
+      return (room_vnum{4351});
     }
     if (str_eq_nocase(arg, "Glug's Volcano")) {
-      return (4400);
+      return (room_vnum{4400});
     }
     if (str_eq_nocase(arg, "Platonic Sea")) {
-      return (4600);
+      return (room_vnum{4600});
     }
     if (str_eq_nocase(arg, "Slave City")) {
-      return (4800);
+      return (room_vnum{4800});
     }
     if (str_eq_nocase(arg, "Acturian Woods")) {
-      return (5100);
+      return (room_vnum{5100});
     }
     if (str_eq_nocase(arg, "Desolate Demesne")) {
-      return (5150);
+      return (room_vnum{5150});
     }
     if (str_eq_nocase(arg, "Chateau Ishran")) {
-      return (5165);
+      return (room_vnum{5165});
     }
     if (str_eq_nocase(arg, "Wyrm Spine Mountain")) {
-      return (5200);
+      return (room_vnum{5200});
     }
     if (str_eq_nocase(arg, "Cloud Ruler Temple")) {
-      return (5500);
+      return (room_vnum{5500});
     }
     if (str_eq_nocase(arg, "Koltoan Mine")) {
-      return (4944);
+      return (room_vnum{4944});
     }
     send_to_char(g, ch, "You don't know where that made up place is, but decided to land anyway.");
-    return (4264);
-  } else if (obj_get_in_room(vehicle) == 52) { // Above Konack
+    return (room_vnum{4264});
+  } else if (obj_get_in_room(vehicle) == room_vnum{52}) { // Above Konack
     if (str_eq_nocase(arg, "Tiranoc City")) {
-      return (8006);
+      return (room_vnum{8006});
     }
     if (str_eq_nocase(arg, "Great Oroist Temple")) {
-      return (8300);
+      return (room_vnum{8300});
     }
     if (str_eq_nocase(arg, "Elzthuan Forest")) {
-      return (8400);
+      return (room_vnum{8400});
     }
     if (str_eq_nocase(arg, "Mazori Farm")) {
-      return (8447);
+      return (room_vnum{8447});
     }
     if (str_eq_nocase(arg, "Dres")) {
-      return (8500);
+      return (room_vnum{8500});
     }
     if (str_eq_nocase(arg, "Colvian Farm")) {
-      return (8600);
+      return (room_vnum{8600});
     }
     if (str_eq_nocase(arg, "St Alucia")) {
-      return (8700);
+      return (room_vnum{8700});
     }
     if (str_eq_nocase(arg, "Meridius Memorial")) {
-      return (8800);
+      return (room_vnum{8800});
     }
     if (str_eq_nocase(arg, "Desert of Illusion")) {
-      return (8900);
+      return (room_vnum{8900});
     }
     if (str_eq_nocase(arg, "Plains of Confusion")) {
-      return (8954);
+      return (room_vnum{8954});
     }
     if (str_eq_nocase(arg, "Turlon Fair")) {
-      return (9200);
+      return (room_vnum{9200});
     }
     if (str_eq_nocase(arg, "Wetlands")) {
-      return (9700);
+      return (room_vnum{9700});
     }
     if (str_eq_nocase(arg, "Kerberos")) {
-      return (9855);
+      return (room_vnum{9855});
     }
     if (str_eq_nocase(arg, "Shaeras Mansion")) {
-      return (9864);
+      return (room_vnum{9864});
     }
     if (str_eq_nocase(arg, "Slavinus Ravine")) {
-      return (9900);
+      return (room_vnum{9900});
     }
     if (str_eq_nocase(arg, "Furian Citadel")) {
-      return (9949);
+      return (room_vnum{9949});
     }
     send_to_char(g, ch, "you don't know where that made up place is, but decided to land anyway.");
-    return (8006);
-  } else if (obj_get_in_room(vehicle) == 53) { // Above Vegeta
+    return (room_vnum{8006});
+  } else if (obj_get_in_room(vehicle) == room_vnum{53}) { // Above Vegeta
     if (str_eq_nocase(arg, "Vegetos City")) {
-      return (2226);
+      return (room_vnum{2226});
     }
     if (str_eq_nocase(arg, "Blood Dunes")) {
-      return (2600);
+      return (room_vnum{2600});
     }
     if (str_eq_nocase(arg, "Ancestral Mountains")) {
-      return (2616);
+      return (room_vnum{2616});
     }
     if (str_eq_nocase(arg, "Destopa Swamp")) {
-      return (2709);
+      return (room_vnum{2709});
     }
     if (str_eq_nocase(arg, "Pride forest")) {
-      return (2800);
+      return (room_vnum{2800});
     }
     if (str_eq_nocase(arg, "Pride Tower")) {
-      return (2899);
+      return (room_vnum{2899});
     }
     if (str_eq_nocase(arg, "Ruby Cave")) {
-      return (2615);
+      return (room_vnum{2615});
     }
     send_to_char(g, ch, "you don't know where that made up place is, but decided to land anyway.");
-    return (2226);
-  } else if (obj_get_in_room(vehicle) == 54) { // Above Namek
+    return (room_vnum{2226});
+  } else if (obj_get_in_room(vehicle) == room_vnum{54}) { // Above Namek
     if (str_eq_nocase(arg, "Senzu Village")) {
-      return (11600);
+      return (room_vnum{11600});
     }
     if (str_eq_nocase(arg, "Guru's House")) {
-      return (10182);
+      return (room_vnum{10182});
     }
     if (str_eq_nocase(arg, "Crystalline Cave")) {
-      return (10474);
+      return (room_vnum{10474});
     }
     if (str_eq_nocase(arg, "Elder Village")) {
-      return (13300);
+      return (room_vnum{13300});
     }
     if (str_eq_nocase(arg, "Frieza's Ship")) {
-      return (10203);
+      return (room_vnum{10203});
     }
     if (str_eq_nocase(arg, "Kakureta Village")) {
-      return (10922);
+      return (room_vnum{10922});
     }
     send_to_char(g, ch, "you don't know where that made up place is, but decided to land anyway.");
-    return (11600);
-  } else if (obj_get_in_room(vehicle) == 55) { // Above Aether
+    return (room_vnum{11600});
+  } else if (obj_get_in_room(vehicle) == room_vnum{55}) { // Above Aether
     if (str_eq_nocase(arg, "Haven City")) {
-      return (12010);
+      return (room_vnum{12010});
     }
     if (str_eq_nocase(arg, "Serenity Lake")) {
-      return (12103);
+      return (room_vnum{12103});
     }
     if (str_eq_nocase(arg, "Kaiju Forest")) {
-      return (12300);
+      return (room_vnum{12300});
     }
     if (str_eq_nocase(arg, "Ortusian Temple")) {
-      return (12400);
+      return (room_vnum{12400});
     }
     if (str_eq_nocase(arg, "Silent Glade")) {
-      return (12480);
+      return (room_vnum{12480});
     }
     send_to_char(g, ch, "you don't know where that made up place is, but decided to land anyway.");
-    return (12010);
-  } else if (obj_get_in_room(vehicle) == 56) { // Above Yardrat
+    return (room_vnum{12010});
+  } else if (obj_get_in_room(vehicle) == room_vnum{56}) { // Above Yardrat
     if (str_eq_nocase(arg, "Yardra City")) {
-      return (14008);
+      return (room_vnum{14008});
     }
     if (str_eq_nocase(arg, "Jade Forest")) {
-      return (14100);
+      return (room_vnum{14100});
     }
     if (str_eq_nocase(arg, "Jade Cliffs")) {
-      return (14200);
+      return (room_vnum{14200});
     }
     if (str_eq_nocase(arg, "Mount Valaria")) {
-      return (14300);
+      return (room_vnum{14300});
     }
     send_to_char(g, ch, "you don't know where that made up place is, but decided to land anyway.");
-    return (14008);
-  } else if (obj_get_in_room(vehicle) == 198) { // Above Cerria
+    return (room_vnum{14008});
+  } else if (obj_get_in_room(vehicle) == room_vnum{198}) { // Above Cerria
     if (str_eq_nocase(arg, "Cerria Colony")) {
-      return (17531);
+      return (room_vnum{17531});
     }
     if (str_eq_nocase(arg, "Crystalline Forest")) {
-      return (7950);
+      return (room_vnum{7950});
     }
     if (str_eq_nocase(arg, "Fistarl Volcano")) {
-      return (17420);
+      return (room_vnum{17420});
     }
     send_to_char(g, ch, "you don't know where that made up place is, but decided to land anyway.");
-    return (17531);
-  } else if (obj_get_in_room(vehicle) == 57) { // Above Zennith
+    return (room_vnum{17531});
+  } else if (obj_get_in_room(vehicle) == room_vnum{57}) { // Above Zennith
     if (str_eq_nocase(arg, "Utatlan City")) {
-      return (3412);
+      return (room_vnum{3412});
     }
     if (str_eq_nocase(arg, "Zenith Jungle")) {
-      return (3520);
+      return (room_vnum{3520});
     }
     if (str_eq_nocase(arg, "Ancient Castle")) {
-      return (19600);
+      return (room_vnum{19600});
     }
     send_to_char(g, ch, "you don't know where that made up place is, but decided to land anyway.");
-    return (3412);
-  } else if (obj_get_in_room(vehicle) == 58) { // Above Kanassa
+    return (room_vnum{3412});
+  } else if (obj_get_in_room(vehicle) == room_vnum{58}) { // Above Kanassa
     if (str_eq_nocase(arg, "Aquis City")) {
-      return (14904);
+      return (room_vnum{14904});
     }
     if (str_eq_nocase(arg, "Yunkai Pirate Base")) {
-      return (15655);
+      return (room_vnum{15655});
     }
     send_to_char(g, ch, "you don't know where that made up place is, but decided to land anyway.");
-    return (14904);
-  } else if (obj_get_in_room(vehicle) == 59) { // Above Arlia
+    return (room_vnum{14904});
+  } else if (obj_get_in_room(vehicle) == room_vnum{59}) { // Above Arlia
     if (str_eq_nocase(arg, "Janacre")) {
-      return (16009);
+      return (room_vnum{16009});
     }
     if (str_eq_nocase(arg, "Arlian Wasteland")) {
-      return (16544);
+      return (room_vnum{16544});
     }
     if (str_eq_nocase(arg, "Arlia Mine")) {
-      return (16600);
+      return (room_vnum{16600});
     }
     if (str_eq_nocase(arg, "Kemabra Wastes")) {
-      return (16816);
+      return (room_vnum{16816});
     }
     send_to_char(g, ch, "you don't know where that made up place is, but decided to land anyway.");
-    return (16009);
+    return (room_vnum{16009});
   }
   send_to_char(g, ch, "You are not above a planet!\r\n");
-  return (-1);
+  return std::nullopt;
 }
 
 struct obj_data *find_vehicle_by_vnum(GameWorld *g, obj_vnum vnum)
 {
 
   for (obj_data *i : each_obj(g))
-    if (obj_get_type_flag(i) == ITEM_VEHICLE && obj_get_in_room(i) != NOWHERE)
+    if (obj_get_type_flag(i) == ITEM_VEHICLE && obj_get_in_room(i).has_value())
       if (obj_get_vnum(g, i) == vnum)
         return i;
 
@@ -428,7 +428,7 @@ struct obj_data *find_control(GameWorld *g, struct char_data *ch)
 static void drive_into_vehicle(GameWorld *g, struct char_data *ch, struct obj_data *vehicle, std::string arg)
 {
   struct obj_data *vehicle_in_out;
-  room_vnum is_in, is_going_to;
+  std::optional<room_vnum> is_in, is_going_to;
   std::string buf;
 
   if (arg.empty()) {
@@ -440,7 +440,7 @@ static void drive_into_vehicle(GameWorld *g, struct char_data *ch, struct obj_da
   } else if (vehicle == vehicle_in_out) {
     send_to_char(g, ch, "@wMy, we are in a clever mood today, aren't we.\r\n");
   } else {
-    is_going_to = obj_get_value(vehicle_in_out, 0);
+    is_going_to = room_vnum{obj_get_value(vehicle_in_out, 0)};
     if (!room_flagged(g, is_going_to, room_flag::vehicle)) {
       send_to_char(g, ch, "@wThat ship can't carry other ships.");
     } else {
@@ -500,7 +500,7 @@ void drive_in_direction(GameWorld *g, struct char_data *ch, struct obj_data *veh
 {
   std::string buf;
 
-  if (!obj_get_exit(g, vehicle, dir) || obj_get_exit(g, vehicle, dir)->to_room == NOWHERE) {
+  if (!obj_get_exit(g, vehicle, dir) || !(obj_get_exit(g, vehicle, dir)->to_room)) {
     send_to_char(g, ch, "@wApparently {} doesn't exist there.\r\n", dirs[dir]);
   } else if (obj_get_exit(g, vehicle, dir)->exit_info.test(exit_flag::closed)) {
     /* But the door is closed */
@@ -514,7 +514,7 @@ void drive_in_direction(GameWorld *g, struct char_data *ch, struct obj_data *veh
     send_to_char(g, ch, "@wThe ship can't fit there!\r\n");
   } else {
     /* But nothing!  Let's go that way! */
-    room_vnum was_in, is_in;
+    std::optional<room_vnum> was_in, is_in;
 
     buf = str_format("{} @wflies {}.\n\r", obj_get_short_description(vehicle), dirs[dir]);
     send_to_room(g, obj_get_in_room(vehicle), buf);
@@ -535,9 +535,9 @@ void drive_in_direction(GameWorld *g, struct char_data *ch, struct obj_data *veh
       }
     }
 
-    for (obj_data *hatch : room_contents(g, obj_get_value(vehicle, 0))) {
+    for (obj_data *hatch : room_contents(g, room_vnum{obj_get_value(vehicle, 0)})) {
       if (obj_get_type_flag(hatch) == ITEM_HATCH) {
-        obj_set_value(hatch, 3, obj_get_in_room(vehicle));
+        obj_set_value(hatch, 3, raw_or_none(obj_get_in_room(vehicle)));
       }
     }
 
@@ -601,7 +601,7 @@ ACMD(do_warp)
     send_to_char(g, ch, "Syntax: shipwarp [ earth | vegeta | namek | konack | aether | frigid | buoy1 | buoy2 | buoy3 ]\r\n");
     return;
   }
-  if (room_flagged(g, !obj_get_in_room(vehicle), room_flag::space)) {
+  if (room_flagged(g, room_vnum{obj_get_in_room(vehicle) == room_vnum{0} ? 1 : 0}, room_flag::space)) { /* quirk: asks of room 1 or room 0, the negation of where the ship is */
     send_to_char(g, ch, "Your ship needs to be in space to utilize its Instant Travel Warp Accelerator.\r\n");
     return;
   }
@@ -610,7 +610,7 @@ ACMD(do_warp)
     return;
   }
   if (str_eq_nocase(arg, "earth")) {
-    if (obj_get_in_room(vehicle) == 40979 || obj_get_in_room(vehicle) == 50) {
+    if (obj_get_in_room(vehicle) == room_vnum{40979} || obj_get_in_room(vehicle) == room_vnum{50}) {
       send_to_char(g, ch, "Your ship is already there!\r\n");
       return;
     }
@@ -618,10 +618,10 @@ ACMD(do_warp)
     act(g, "@BA glow of blue light floods in through the window for an instant. You feel a strange shift as the light disappears and you find the ship in a new location!@n", true, ch, nullptr, nullptr, act_to::room);
     send_to_room(g, obj_get_in_room(vehicle), "{} @Bbegins to glow bright blue before disappearing in a flash of light!@n\r\n", obj_get_short_description(vehicle));
     obj_from_room(g, vehicle);
-    obj_to_room(g, vehicle, 40979);
+    obj_to_room(g, vehicle, room_vnum{40979});
     send_to_room(g, obj_get_in_room(vehicle), "@BSuddenly in a flash of blue light @n{} @B appears instantly!@n\r\n", obj_get_short_description(vehicle));
   } else if (str_eq_nocase(arg, "namek")) {
-    if (obj_get_in_room(vehicle) == 42880 || obj_get_in_room(vehicle) == 54) {
+    if (obj_get_in_room(vehicle) == room_vnum{42880} || obj_get_in_room(vehicle) == room_vnum{54}) {
       send_to_char(g, ch, "Your ship is already there!\r\n");
       return;
     }
@@ -629,10 +629,10 @@ ACMD(do_warp)
     act(g, "@BA glow of blue light floods in through the window for an instant. You feel a strange shift as the light disappears and you find the ship in a new location!@n", true, ch, nullptr, nullptr, act_to::room);
     send_to_room(g, obj_get_in_room(vehicle), "{} @Bbegins to glow bright blue before disappearing in a flash of light!@n\r\n", obj_get_short_description(vehicle));
     obj_from_room(g, vehicle);
-    obj_to_room(g, vehicle, 42880);
+    obj_to_room(g, vehicle, room_vnum{42880});
     send_to_room(g, obj_get_in_room(vehicle), "@BSuddenly in a flash of blue light @n{} @B appears instantly!@n\r\n", obj_get_short_description(vehicle));
   } else if (str_eq_nocase(arg, "frigid")) {
-    if (obj_get_in_room(vehicle) == 30889 || obj_get_in_room(vehicle) == 51) {
+    if (obj_get_in_room(vehicle) == room_vnum{30889} || obj_get_in_room(vehicle) == room_vnum{51}) {
       send_to_char(g, ch, "Your ship is already there!\r\n");
       return;
     }
@@ -640,10 +640,10 @@ ACMD(do_warp)
     act(g, "@BA glow of blue light floods in through the window for an instant. You feel a strange shift as the light disappears and you find the ship in a new location!@n", true, ch, nullptr, nullptr, act_to::room);
     send_to_room(g, obj_get_in_room(vehicle), "{} @Bbegins to glow bright blue before disappearing in a flash of light!@n\r\n", obj_get_short_description(vehicle));
     obj_from_room(g, vehicle);
-    obj_to_room(g, vehicle, 30889);
+    obj_to_room(g, vehicle, room_vnum{30889});
     send_to_room(g, obj_get_in_room(vehicle), "@BSuddenly in a flash of blue light @n{} @B appears instantly!@n\r\n", obj_get_short_description(vehicle));
   } else if (str_eq_nocase(arg, "konack")) {
-    if (obj_get_in_room(vehicle) == 27065 || obj_get_in_room(vehicle) == 52) {
+    if (obj_get_in_room(vehicle) == room_vnum{27065} || obj_get_in_room(vehicle) == room_vnum{52}) {
       send_to_char(g, ch, "Your ship is already there!\r\n");
       return;
     }
@@ -651,10 +651,10 @@ ACMD(do_warp)
     act(g, "@BA glow of blue light floods in through the window for an instant. You feel a strange shift as the light disappears and you find the ship in a new location!@n", true, ch, nullptr, nullptr, act_to::room);
     send_to_room(g, obj_get_in_room(vehicle), "{} @Bbegins to glow bright blue before disappearing in a flash of light!@n\r\n", obj_get_short_description(vehicle));
     obj_from_room(g, vehicle);
-    obj_to_room(g, vehicle, 27065);
+    obj_to_room(g, vehicle, room_vnum{27065});
     send_to_room(g, obj_get_in_room(vehicle), "@BSuddenly in a flash of blue light @n{} @B appears instantly!@n\r\n", obj_get_short_description(vehicle));
   } else if (str_eq_nocase(arg, "vegeta")) {
-    if (obj_get_in_room(vehicle) == 32365 || obj_get_in_room(vehicle) == 53) {
+    if (obj_get_in_room(vehicle) == room_vnum{32365} || obj_get_in_room(vehicle) == room_vnum{53}) {
       send_to_char(g, ch, "Your ship is already there!\r\n");
       return;
     }
@@ -662,10 +662,10 @@ ACMD(do_warp)
     act(g, "@BA glow of blue light floods in through the window for an instant. You feel a strange shift as the light disappears and you find the ship in a new location!@n", true, ch, nullptr, nullptr, act_to::room);
     send_to_room(g, obj_get_in_room(vehicle), "{} @Bbegins to glow bright blue before disappearing in a flash of light!@n\r\n", obj_get_short_description(vehicle));
     obj_from_room(g, vehicle);
-    obj_to_room(g, vehicle, 32365);
+    obj_to_room(g, vehicle, room_vnum{32365});
     send_to_room(g, obj_get_in_room(vehicle), "@BSuddenly in a flash of blue light @n{} @B appears instantly!@n\r\n", obj_get_short_description(vehicle));
   } else if (str_eq_nocase(arg, "aether")) {
-    if (obj_get_in_room(vehicle) == 41959 || obj_get_in_room(vehicle) == 55) {
+    if (obj_get_in_room(vehicle) == room_vnum{41959} || obj_get_in_room(vehicle) == room_vnum{55}) {
       send_to_char(g, ch, "Your ship is already there!\r\n");
       return;
     }
@@ -673,10 +673,10 @@ ACMD(do_warp)
     act(g, "@BA glow of blue light floods in through the window for an instant. You feel a strange shift as the light disappears and you find the ship in a new location!@n", true, ch, nullptr, nullptr, act_to::room);
     send_to_room(g, obj_get_in_room(vehicle), "{} @Bbegins to glow bright blue before disappearing in a flash of light!@n\r\n", obj_get_short_description(vehicle));
     obj_from_room(g, vehicle);
-    obj_to_room(g, vehicle, 41959);
+    obj_to_room(g, vehicle, room_vnum{41959});
     send_to_room(g, obj_get_in_room(vehicle), "@BSuddenly in a flash of blue light @n{} @B appears instantly!@n\r\n", obj_get_short_description(vehicle));
   } else if (str_eq_nocase(arg, "buoy1")) {
-    if (char_get_radar1(ch) <= 0) {
+    if (char_get_radar1(ch) <= room_vnum{0}) {
       send_to_char(g, ch, "You have not launched that buoy!\r\n");
       return;
     }
@@ -691,7 +691,7 @@ ACMD(do_warp)
     obj_to_room(g, vehicle, char_get_radar1(ch));
     send_to_room(g, obj_get_in_room(vehicle), "@BSuddenly in a flash of blue light @n{} @B appears instantly!@n\r\n", obj_get_short_description(vehicle));
   } else if (str_eq_nocase(arg, "buoy2")) {
-    if (char_get_radar2(ch) <= 0) {
+    if (char_get_radar2(ch) <= room_vnum{0}) {
       send_to_char(g, ch, "You have not launched that buoy!\r\n");
       return;
     }
@@ -706,7 +706,7 @@ ACMD(do_warp)
     obj_to_room(g, vehicle, char_get_radar2(ch));
     send_to_room(g, obj_get_in_room(vehicle), "@BSuddenly in a flash of blue light @n{} @B appears instantly!@n\r\n", obj_get_short_description(vehicle));
   } else if (str_eq_nocase(arg, "buoy3")) {
-    if (char_get_radar3(ch) <= 0) {
+    if (char_get_radar3(ch) <= room_vnum{0}) {
       send_to_char(g, ch, "You have not launched that buoy!\r\n");
       return;
     }
@@ -1024,7 +1024,7 @@ ACMD(do_drive)
           }
           return;
         }
-        room_vnum land_location = 50;
+        std::optional<room_vnum> land_location{room_vnum{50}};
         if (obj_get_vnum(g, vehicle) > obj_vnum{46099}) {
           if (!str_eq_nocase(arg2, "1") && !str_eq_nocase(arg2, "2") && !str_eq_nocase(arg2, "3") && !str_eq_nocase(arg2, "4")) {
             send_to_char(g, ch, "@wLand on which pad? 1, 2, 3 or 4?\r\n");
@@ -1040,74 +1040,74 @@ ACMD(do_drive)
         act(g, "@C$n @wmanipulates the ship controls.@n", false, ch, nullptr, nullptr, act_to::room);
         act(g, "@RThe ship rocks and shakes as it descends through the atmosphere!@n", false, ch, nullptr, nullptr, act_to::actor);
         act(g, "@RThe ship rocks and shakes as it descends through the atmosphere!@n", false, ch, nullptr, nullptr, act_to::room);
-        if (land_location <= 50) {
+        if (land_location <= room_vnum{50}) {
           act(g, "@wThe ship has landed.@n", false, ch, nullptr, nullptr, act_to::actor);
           act(g, "@wThe ship has landed.@n", false, ch, nullptr, nullptr, act_to::room);
         }
-        if (land_location > 50) {
+        if (land_location > room_vnum{50}) {
           act(g, "@wThe ship slams into the ground and forms a small crater!@n", false, ch, nullptr, nullptr, act_to::actor);
           act(g, "@wThe ship slams into the ground and forms a small crater!@n", false, ch, nullptr, nullptr, act_to::room);
           obj_from_room(g, vehicle);
-          obj_to_room(g, vehicle, land_location);
-        } else if (obj_get_in_room(vehicle) == 50) {
+          obj_to_room(g, vehicle, *land_location);
+        } else if (obj_get_in_room(vehicle) == room_vnum{50}) {
           if (str_eq_nocase(arg2, "1")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 409);
+            obj_to_room(g, vehicle, room_vnum{409});
           } else if (str_eq_nocase(arg2, "2")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 411);
+            obj_to_room(g, vehicle, room_vnum{411});
           } else if (str_eq_nocase(arg2, "3")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 412);
+            obj_to_room(g, vehicle, room_vnum{412});
           } else if (str_eq_nocase(arg2, "4")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 410);
+            obj_to_room(g, vehicle, room_vnum{410});
           } else if (str_eq_nocase(arg2, "4365")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 18904);
+            obj_to_room(g, vehicle, room_vnum{18904});
           } else if (str_eq_nocase(arg2, "6329")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 18925);
+            obj_to_room(g, vehicle, room_vnum{18925});
           } else if (str_eq_nocase(arg2, "1983")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 18995);
+            obj_to_room(g, vehicle, room_vnum{18995});
           } else {
             act(g, "@wLanding sequence aborted, improper coordinates.@n", false, ch, nullptr, nullptr, act_to::actor);
             act(g, "@wLanding sequence aborted, improper coordinates.@n", false, ch, nullptr, nullptr, act_to::room);
           }
         }
         /* For Zenith */
-        else if (obj_get_in_room(vehicle) == 57) {
+        else if (obj_get_in_room(vehicle) == room_vnum{57}) {
           obj_from_room(g, vehicle);
-          obj_to_room(g, vehicle, 3508);
+          obj_to_room(g, vehicle, room_vnum{3508});
         }
         /* For Cerria*/
-        else if (obj_get_in_room(vehicle) == 198) {
+        else if (obj_get_in_room(vehicle) == room_vnum{198}) {
           obj_from_room(g, vehicle);
-          obj_to_room(g, vehicle, 17420);
+          obj_to_room(g, vehicle, room_vnum{17420});
         }
         /* For Kanassa */
-        else if (obj_get_in_room(vehicle) == 58) {
+        else if (obj_get_in_room(vehicle) == room_vnum{58}) {
           obj_from_room(g, vehicle);
-          obj_to_room(g, vehicle, 14904);
+          obj_to_room(g, vehicle, room_vnum{14904});
         }
         /* For Vegeta */
-        else if (obj_get_in_room(vehicle) == 53) {
+        else if (obj_get_in_room(vehicle) == room_vnum{53}) {
           if (str_eq_nocase(arg2, "1")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 2319);
+            obj_to_room(g, vehicle, room_vnum{2319});
           } else if (str_eq_nocase(arg2, "2")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 2318);
+            obj_to_room(g, vehicle, room_vnum{2318});
           } else if (str_eq_nocase(arg2, "3")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 2320);
+            obj_to_room(g, vehicle, room_vnum{2320});
           } else if (str_eq_nocase(arg2, "4")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 2322);
+            obj_to_room(g, vehicle, room_vnum{2322});
           } else if (str_eq_nocase(arg2, "4126")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 18212);
+            obj_to_room(g, vehicle, room_vnum{18212});
           } else {
             act(g, "@wLanding sequence aborted, improper coordinates.@n", false, ch, nullptr, nullptr, act_to::actor);
             act(g, "@wLanding sequence aborted, improper coordinates.@n", false, ch, nullptr, nullptr, act_to::room);
@@ -1115,19 +1115,19 @@ ACMD(do_drive)
         }
 
         /* For Yardrat */
-        else if (obj_get_in_room(vehicle) == 56) {
+        else if (obj_get_in_room(vehicle) == room_vnum{56}) {
           if (str_eq_nocase(arg2, "1")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 14003);
+            obj_to_room(g, vehicle, room_vnum{14003});
           } else if (str_eq_nocase(arg2, "2")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 14004);
+            obj_to_room(g, vehicle, room_vnum{14004});
           } else if (str_eq_nocase(arg2, "3")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 14005);
+            obj_to_room(g, vehicle, room_vnum{14005});
           } else if (str_eq_nocase(arg2, "4")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 14006);
+            obj_to_room(g, vehicle, room_vnum{14006});
           } else {
             act(g, "@wLanding sequence aborted, improper coordinates.@n", false, ch, nullptr, nullptr, act_to::actor);
             act(g, "@wLanding sequence aborted, improper coordinates.@n", false, ch, nullptr, nullptr, act_to::room);
@@ -1135,19 +1135,19 @@ ACMD(do_drive)
         }
 
         /* For Aether */
-        else if (obj_get_in_room(vehicle) == 55) {
+        else if (obj_get_in_room(vehicle) == room_vnum{55}) {
           if (str_eq_nocase(arg2, "1")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 12003);
+            obj_to_room(g, vehicle, room_vnum{12003});
           } else if (str_eq_nocase(arg2, "2")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 12004);
+            obj_to_room(g, vehicle, room_vnum{12004});
           } else if (str_eq_nocase(arg2, "3")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 12006);
+            obj_to_room(g, vehicle, room_vnum{12006});
           } else if (str_eq_nocase(arg2, "4")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 12005);
+            obj_to_room(g, vehicle, room_vnum{12005});
           } else {
             act(g, "@wLanding sequence aborted, improper coordinates.@n", false, ch, nullptr, nullptr, act_to::actor);
             act(g, "@wLanding sequence aborted, improper coordinates.@n", false, ch, nullptr, nullptr, act_to::room);
@@ -1155,19 +1155,19 @@ ACMD(do_drive)
         }
 
         /* For Arlia */
-        else if (obj_get_in_room(vehicle) == 59) {
+        else if (obj_get_in_room(vehicle) == room_vnum{59}) {
           if (str_eq_nocase(arg2, "1")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 16065);
+            obj_to_room(g, vehicle, room_vnum{16065});
           } else if (str_eq_nocase(arg2, "2")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 16066);
+            obj_to_room(g, vehicle, room_vnum{16066});
           } else if (str_eq_nocase(arg2, "3")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 16067);
+            obj_to_room(g, vehicle, room_vnum{16067});
           } else if (str_eq_nocase(arg2, "4")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 16068);
+            obj_to_room(g, vehicle, room_vnum{16068});
           } else {
             act(g, "@wLanding sequence aborted, improper coordinates.@n", false, ch, nullptr, nullptr, act_to::actor);
             act(g, "@wLanding sequence aborted, improper coordinates.@n", false, ch, nullptr, nullptr, act_to::room);
@@ -1175,57 +1175,57 @@ ACMD(do_drive)
         }
 
         /* For Frigid */
-        else if (obj_get_in_room(vehicle) == 51) {
+        else if (obj_get_in_room(vehicle) == room_vnum{51}) {
           if (str_eq_nocase(arg2, "1")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 4264);
+            obj_to_room(g, vehicle, room_vnum{4264});
           } else if (str_eq_nocase(arg2, "2")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 4263);
+            obj_to_room(g, vehicle, room_vnum{4263});
           } else if (str_eq_nocase(arg2, "3")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 4261);
+            obj_to_room(g, vehicle, room_vnum{4261});
           } else if (str_eq_nocase(arg2, "4")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 4262);
+            obj_to_room(g, vehicle, room_vnum{4262});
           } else {
             act(g, "@wLanding sequence aborted, improper coordinates.@n", false, ch, nullptr, nullptr, act_to::actor);
             act(g, "@wLanding sequence aborted, improper coordinates.@n", false, ch, nullptr, nullptr, act_to::room);
           }
         }
         /* For Namek */
-        else if (obj_get_in_room(vehicle) == 54) {
+        else if (obj_get_in_room(vehicle) == room_vnum{54}) {
           if (str_eq_nocase(arg2, "1")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 11628);
+            obj_to_room(g, vehicle, room_vnum{11628});
           } else if (str_eq_nocase(arg2, "2")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 11629);
+            obj_to_room(g, vehicle, room_vnum{11629});
           } else if (str_eq_nocase(arg2, "3")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 11630);
+            obj_to_room(g, vehicle, room_vnum{11630});
           } else if (str_eq_nocase(arg2, "4")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 11627);
+            obj_to_room(g, vehicle, room_vnum{11627});
           } else {
             act(g, "@wLanding sequence aborted, improper coordinates.@n", false, ch, nullptr, nullptr, act_to::actor);
             act(g, "@wLanding sequence aborted, improper coordinates.@n", false, ch, nullptr, nullptr, act_to::room);
           }
         }
         /* For Konack */
-        else if (obj_get_in_room(vehicle) == 52) {
+        else if (obj_get_in_room(vehicle) == room_vnum{52}) {
           if (str_eq_nocase(arg2, "1")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 8195);
+            obj_to_room(g, vehicle, room_vnum{8195});
           } else if (str_eq_nocase(arg2, "2")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 8196);
+            obj_to_room(g, vehicle, room_vnum{8196});
           } else if (str_eq_nocase(arg2, "3")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 8197);
+            obj_to_room(g, vehicle, room_vnum{8197});
           } else if (str_eq_nocase(arg2, "4")) {
             obj_from_room(g, vehicle);
-            obj_to_room(g, vehicle, 8198);
+            obj_to_room(g, vehicle, room_vnum{8198});
           } else {
             act(g, "@wLanding sequence aborted, improper coordinates.@n", false, ch, nullptr, nullptr, act_to::actor);
             act(g, "@wLanding sequence aborted, improper coordinates.@n", false, ch, nullptr, nullptr, act_to::room);
@@ -1233,7 +1233,7 @@ ACMD(do_drive)
         } else {
           send_to_char(g, ch, "@wYou are not where you can land, you need to be in a planet's low orbit.@n\r\n");
         }
-        if (land_location <= 50) {
+        if (land_location <= room_vnum{50}) {
           buf3 = str_format("{} @wcomes in from above and slowly settles on the launch-pad.@n\r\n", obj_get_short_description(vehicle));
           look_at_room(g, obj_get_in_room(vehicle), ch, 0);
           send_to_room(g, obj_get_in_room(vehicle), buf3);
@@ -1248,7 +1248,7 @@ ACMD(do_drive)
         }
       } else if (str_eq_nocase(arg, "launch")) {
         int lnum       = 0;
-        room_vnum rnum = 0;
+        room_vnum rnum{0};
         if (room_flagged(g, obj_get_in_room(vehicle), room_flag::earth)) {
           lnum = 1;
         } else if (room_flagged(g, obj_get_in_room(vehicle), room_flag::frigid)) {
@@ -1283,37 +1283,37 @@ ACMD(do_drive)
         act(g, "@wThe ship has reached low orbit.@n", false, ch, nullptr, nullptr, act_to::room);
         send_to_room(g, obj_get_in_room(vehicle), "@R{} @Rshudders before blasting off into the sky!@n", obj_get_short_description(vehicle));
         if (lnum == 1) {
-          rnum = 50;
+          rnum = room_vnum{50};
         }
         if (lnum == 2) {
-          rnum = 51;
+          rnum = room_vnum{51};
         }
         if (lnum == 3) {
-          rnum = 52;
+          rnum = room_vnum{52};
         }
         if (lnum == 4) {
-          rnum = 53;
+          rnum = room_vnum{53};
         }
         if (lnum == 5) {
-          rnum = 54;
+          rnum = room_vnum{54};
         }
         if (lnum == 6) {
-          rnum = 55;
+          rnum = room_vnum{55};
         }
         if (lnum == 7) {
-          rnum = 56;
+          rnum = room_vnum{56};
         }
         if (lnum == 8) {
-          rnum = 57;
+          rnum = room_vnum{57};
         }
         if (lnum == 9) {
-          rnum = 58;
+          rnum = room_vnum{58};
         }
         if (lnum == 10) {
-          rnum = 59;
+          rnum = room_vnum{59};
         }
         if (lnum == 11) {
-          rnum = 198;
+          rnum = room_vnum{198};
         }
         if (obj_get_value(controls, 3) < 5) {
           obj_set_value(controls, 3, obj_get_value(controls, 3) + (1));
@@ -1345,29 +1345,29 @@ ACMD(do_drive)
           return;
         }
 
-        if (char_get_radar1(ch) > 0 && str_eq_nocase(arg2, "1")) {
+        if (char_get_radar1(ch) > room_vnum{0} && str_eq_nocase(arg2, "1")) {
           send_to_char(g, ch, "@wYou need to 'deactivate' that marker.\r\n");
           return;
         }
-        if (char_get_radar1(ch) <= 0 && str_eq_nocase(arg2, "1")) {
+        if (char_get_radar1(ch) <= room_vnum{0} && str_eq_nocase(arg2, "1")) {
           act(g, "@wYou enter a unique code and launch a marker buoy.@n\r\n", false, ch, nullptr, nullptr, act_to::actor);
           act(g, "@C$n@w manipulates the ship controls.@n\r\n", false, ch, nullptr, nullptr, act_to::room);
           char_set_radar1(ch, obj_get_in_room(vehicle));
         }
-        if (char_get_radar2(ch) > 0 && str_eq_nocase(arg2, "2")) {
+        if (char_get_radar2(ch) > room_vnum{0} && str_eq_nocase(arg2, "2")) {
           send_to_char(g, ch, "@wYou need to 'deactivate' that marker.\r\n");
           return;
         }
-        if (char_get_radar2(ch) <= 0 && str_eq_nocase(arg2, "2")) {
+        if (char_get_radar2(ch) <= room_vnum{0} && str_eq_nocase(arg2, "2")) {
           act(g, "@wYou enter a unique code and launch a marker buoy.@n\r\n", false, ch, nullptr, nullptr, act_to::actor);
           act(g, "@C$n@w manipulates the ship controls.@n\r\n", false, ch, nullptr, nullptr, act_to::room);
           char_set_radar2(ch, obj_get_in_room(vehicle));
         }
-        if (char_get_radar3(ch) > 0 && str_eq_nocase(arg2, "3")) {
+        if (char_get_radar3(ch) > room_vnum{0} && str_eq_nocase(arg2, "3")) {
           send_to_char(g, ch, "@wYou need to 'deactivate' that marker.\r\n");
           return;
         }
-        if (char_get_radar3(ch) <= 0 && str_eq_nocase(arg2, "3")) {
+        if (char_get_radar3(ch) <= room_vnum{0} && str_eq_nocase(arg2, "3")) {
           act(g, "@wYou enter a unique code and launch a marker buoy.@n\r\n", false, ch, nullptr, nullptr, act_to::actor);
           act(g, "@C$n@w manipulates the ship controls.@n\r\n", false, ch, nullptr, nullptr, act_to::room);
           char_set_radar3(ch, obj_get_in_room(vehicle));
@@ -1382,32 +1382,32 @@ ACMD(do_drive)
           return;
         }
 
-        if (char_get_radar1(ch) <= 0 && str_eq_nocase(arg2, "1")) {
+        if (char_get_radar1(ch) <= room_vnum{0} && str_eq_nocase(arg2, "1")) {
           send_to_char(g, ch, "@wYou haven't launched that buoy yet.\r\n");
           return;
         }
-        if (char_get_radar1(ch) > 0 && str_eq_nocase(arg2, "1")) {
+        if (char_get_radar1(ch) > room_vnum{0} && str_eq_nocase(arg2, "1")) {
           act(g, "@wYou enter buoy one's code and command it to deactivate.@n\r\n", false, ch, nullptr, nullptr, act_to::actor);
           act(g, "@C$n@w manipulates the ship controls.@n\r\n", false, ch, nullptr, nullptr, act_to::room);
-          char_set_radar1(ch, 0);
+          char_set_radar1(ch, room_vnum{0});
         }
-        if (char_get_radar2(ch) <= 0 && str_eq_nocase(arg2, "2")) {
+        if (char_get_radar2(ch) <= room_vnum{0} && str_eq_nocase(arg2, "2")) {
           send_to_char(g, ch, "@wYou haven't launched that buoy yet.\r\n");
           return;
         }
-        if (char_get_radar2(ch) > 0 && str_eq_nocase(arg2, "2")) {
+        if (char_get_radar2(ch) > room_vnum{0} && str_eq_nocase(arg2, "2")) {
           act(g, "@wYou enter buoy two's code and command it to deactivate.@n\r\n", false, ch, nullptr, nullptr, act_to::actor);
           act(g, "@C$n@w manipulates the ship controls.@n\r\n", false, ch, nullptr, nullptr, act_to::room);
-          char_set_radar2(ch, 0);
+          char_set_radar2(ch, room_vnum{0});
         }
-        if (char_get_radar3(ch) <= 0 && str_eq_nocase(arg2, "3")) {
+        if (char_get_radar3(ch) <= room_vnum{0} && str_eq_nocase(arg2, "3")) {
           send_to_char(g, ch, "@wYou haven't launched that buoy yet.\r\n");
           return;
         }
-        if (char_get_radar3(ch) > 0 && str_eq_nocase(arg2, "3")) {
+        if (char_get_radar3(ch) > room_vnum{0} && str_eq_nocase(arg2, "3")) {
           act(g, "@wYou enter buoy three's code and command it to deactivate.@n\r\n", false, ch, nullptr, nullptr, act_to::actor);
           act(g, "@C$n@w manipulates the ship controls.@n\r\n", false, ch, nullptr, nullptr, act_to::room);
-          char_set_radar3(ch, 0);
+          char_set_radar3(ch, room_vnum{0});
         }
       } else {
         send_to_char(g, ch, "@wThats not a valid direction.\r\n");

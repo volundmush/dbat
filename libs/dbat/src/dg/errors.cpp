@@ -34,7 +34,7 @@ static void find_actor(GameWorld *g, const trig_data *trig, struct dg_run_ctx &c
 
 void dg_ctx_begin(GameWorld *g, owner_ptr go, trig_data *trig)
 {
-  room_vnum room = NOWHERE;
+  std::optional<room_vnum> room = std::nullopt;
   struct dg_run_ctx &ctx = g->dg_ctx;
 
   ctx             = {};
@@ -63,15 +63,15 @@ void dg_ctx_begin(GameWorld *g, owner_ptr go, trig_data *trig)
                         },
                         [&](room_data *rm) {
                           ctx.owner_name = room_get_name(rm);
-                          ctx.owner_vnum = (long long)room_get_number(rm);
-                          ctx.owner_uid  = room_get_number(rm) + ROOM_ID_BASE;
+                          ctx.owner_vnum = (long long)room_get_number(rm).value;
+                          ctx.owner_uid  = room_get_number(rm).value + ROOM_ID_BASE;
                         }},
              go);
 
   if (ctx.owner_type == WLD_TRIGGER)
     ctx.room_vnum = ctx.owner_vnum;
   else if (room_of(g, room))
-    ctx.room_vnum = (long long)room;
+    ctx.room_vnum = (long long)room->value;
 }
 
 void dg_ctx_set_line(GameWorld *g, const dg::line &l)

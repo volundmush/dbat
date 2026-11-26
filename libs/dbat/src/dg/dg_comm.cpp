@@ -184,7 +184,7 @@ void send_to_zone(GameWorld *g, std::string_view messg, struct zone_data *zone)
 
   for (descriptor_data *i : each_desc(g))
     if (!i->connected && i->character && char_is_awake(i->character) &&
-        (char_get_in_room(i->character) != NOWHERE) &&
+        (char_get_in_room(i->character).has_value()) &&
         (room_get_zone(g, char_get_in_room(i->character)) == zone))
       write_to_output(g, i, "{}", messg);
 }

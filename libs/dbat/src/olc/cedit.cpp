@@ -52,7 +52,7 @@ enum cedit_type {
 
 /* Where an option is in a config_data, as the type it has there */
 template <class T> using config_field = T &(*)(struct config_data &);
-using any_config_field                = std::variant<config_field<bool>, config_field<int>, config_field<uint16_t>, config_field<float>, config_field<std::string>>;
+using any_config_field                = std::variant<config_field<bool>, config_field<int>, config_field<room_vnum>, config_field<std::optional<room_vnum>>, config_field<uint16_t>, config_field<float>, config_field<std::string>>;
 
 struct cedit_option {
   std::string_view key{};     /* config file key */
@@ -73,6 +73,20 @@ struct cedit_option {
   /* The option in c, as the type it is */
   template <class T> T &in(struct config_data &c) const { return std::get<config_field<T>>(field)(c); }
   bool is_string() const { return std::holds_alternative<config_field<std::string>>(field); }
+  /* A CT_ROOM option, which is a room or (a donation room) maybe none: none reads and writes as -1 */
+  int room_number(struct config_data &c) const
+  {
+    if (auto *f = std::get_if<config_field<std::optional<room_vnum>>>(&field))
+      return raw_or_none((*f)(c));
+    return in<room_vnum>(c).value;
+  }
+  void set_room(struct config_data &c, int n) const
+  {
+    if (auto *f = std::get_if<config_field<std::optional<room_vnum>>>(&field))
+      (*f)(c) = vnum_or_none<room_vnum>(n);
+    else
+      in<room_vnum>(c) = room_vnum{n};
+  }
 };
 
 /* Finds the field in a config_data; it won't compile unless the field has type T */
@@ -81,6 +95,7 @@ struct cedit_option {
 #define BOOL(f)       .type = CT_BOOL, .field = FIELD(f, bool)
 #define INT(f)        .type = CT_INT, .field = FIELD(f, int)
 #define ROOM(f)       .type = CT_ROOM, .field = FIELD(f, room_vnum)
+#define ROOM_OR_NONE(f) .type = CT_ROOM, .field = FIELD(f, std::optional<room_vnum>)
 #define METHOD(f)     .type = CT_METHOD, .field = FIELD(f, int)
 #define PORT(f)       .type = CT_PORT, .field = FIELD(f, uint16_t)
 #define FLOAT(f)      .type = CT_FLOAT, .field = FIELD(f, float)
@@ -191,11 +206,11 @@ static const auto cedit_options = std::to_array<cedit_option>({
      .comment = "* The virtual numbers of the donation rooms.  Note: Add donation rooms\n"
      "* sequentially (1 & 2 before 3). If you don't, you might not be able to\n"
      "* donate. Use -1 for 'no such room'.\n",
-     ROOM(room_nums.donation_room_1), .noblank = true, MENU('R', '1', "Donation Room #1    "),
+     ROOM_OR_NONE(room_nums.donation_room_1), .noblank = true, MENU('R', '1', "Donation Room #1    "),
      .prompt = "Enter the vnum for donation room #1 : "},
-    {.key = "donation_room_2", .comment = {}, ROOM(room_nums.donation_room_2), .noblank = true,
+    {.key = "donation_room_2", .comment = {}, ROOM_OR_NONE(room_nums.donation_room_2), .noblank = true,
      MENU('R', '2', "Donation Room #2    "), .prompt = "Enter the vnum for donation room #2 : "},
-    {.key = "donation_room_3", .comment = {}, ROOM(room_nums.donation_room_3),
+    {.key = "donation_room_3", .comment = {}, ROOM_OR_NONE(room_nums.donation_room_3),
      MENU('R', '3', "Donation Room #3    "), .prompt = "Enter the vnum for donation room #3 : "},
 
     /* Game operation options: menu O */
@@ -323,8 +338,8 @@ io::loaded<void> config_load_option(GameWorld *g, std::string_view tag, std::str
   struct config_data &c = g->config_info;
   switch (o->type) {
     case CT_BOOL: o->in<bool>(c) = io::c_atol(value) != 0; break; /* as atoi(), and the game only asked whether it was 0 */
+    case CT_ROOM: o->set_room(c, static_cast<int>(io::c_atol(value))); break; /* as atoi() */
     case CT_INT:
-    case CT_ROOM:
     case CT_METHOD: {
       int num = static_cast<int>(io::c_atol(value)); /* as atoi() */
       if (o->old_admlevel && num >= CONFIG_LEVEL_CAP)
@@ -374,8 +389,8 @@ bool save_config(GameWorld *g, struct zone_data *)
 
     switch (o.type) {
       case CT_BOOL: out.print("{} = {:d}\n", o.key, int(o.in<bool>(c))); break;
+      case CT_ROOM: out.print("{} = {:d}\n", o.key, o.room_number(c)); break;
       case CT_INT:
-      case CT_ROOM:
       case CT_METHOD: out.print("{} = {:d}\n", o.key, o.in<int>(c)); break;
       case CT_PORT: out.print("{} = {:d}\n", o.key, o.in<uint16_t>(c)); break;
       case CT_FLOAT: out.print("{} = {:.2f}\n", o.key, o.in<float>(c)); break;
@@ -464,8 +479,8 @@ namespace {
         else
           value = o.in<bool>(config) ? "Yes" : "No";
         break;
-      case CT_INT:
-      case CT_ROOM: value = str_format("{:d}", o.in<int>(config)); break;
+      case CT_INT: value = str_format("{:d}", o.in<int>(config)); break;
+      case CT_ROOM: value = str_format("{:d}", o.room_number(config)); break;
       case CT_METHOD: {
         const int v = o.in<int>(config);
         value       = str_format("{:d} \r\n   {}", v, v >= 0 && v < NUM_CREATION_METHODS ? creation_methods[v] : "<invalid>");
@@ -595,13 +610,15 @@ namespace {
           ask(g, d, o);
           return false;
         }
-        if (o.type == CT_ROOM && !room_of(g, *read)) {
+        if (o.type == CT_ROOM && !room_of(g, room_vnum{*read})) {
           write_to_output(g, d, "That room doesn't exist!\r\n");
           ask(g, d, o);
           return false;
         }
         if (o.type == CT_PORT)
           o.in<uint16_t>(config) = *read;
+        else if (o.type == CT_ROOM)
+          o.set_room(config, *read);
         else
           o.in<int>(config) = *read;
         return true;

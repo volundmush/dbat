@@ -54,8 +54,8 @@
 static void look_in_direction(GameWorld *g, struct char_data *ch, int dir);
 static void look_in_obj(GameWorld *g, struct char_data *ch, const std::string &arg);
 static void look_at_target(GameWorld *g, struct char_data *ch, std::string &arg, bool read);
-static void do_auto_exits(GameWorld *g, room_vnum target_room, struct char_data *ch, int exit_mode);
-static void do_auto_exits2(GameWorld *g, room_vnum target_room, struct char_data *ch);
+static void do_auto_exits(GameWorld *g, std::optional<room_vnum> target_room, struct char_data *ch, int exit_mode);
+static void do_auto_exits2(GameWorld *g, std::optional<room_vnum> target_room, struct char_data *ch);
 
 /* Portal appearance types */
 static constexpr auto portal_appearance_entries = std::to_array<std::string_view>({
@@ -191,13 +191,13 @@ namespace {
      keyword to name it by. */
   bool exit_seen_by_immortal(GameWorld *g, struct char_data *ch, struct room_direction_data *exit, const std::string &dir, int door, std::string &line)
   {
-    line = str_format("@c{:<9} @D- [@Y{:>5d}@D]@w {}.\r\n", dir, exit->to_room, room_get_name(g, exit->to_room));
+    line = str_format("@c{:<9} @D- [@Y{:>5d}@D]@w {}.\r\n", dir, raw_or_none(exit->to_room), room_get_name(g, exit->to_room));
     if (!exit->exit_info.test(exit_flag::isdoor) && !exit->exit_info.test(exit_flag::secret))
       return true;
     /* This exit has a door - tell all about it, if it has a keyword to name it by */
     if (exit_keyword(exit).empty()) {
       send_to_char(g, ch, "@RREPORT THIS ERROR IMMEADIATLY FOR DIRECTION {}@n\r\n", DIR_SHOUTED[door]);
-      mud_log("ERROR: {} found error direction {} at room {:d}", char_get_name(ch), DIR_SHOUTED[door], char_get_in_room(ch));
+      mud_log("ERROR: {} found error direction {} at room {:d}", char_get_name(ch), DIR_SHOUTED[door], raw_or_none(char_get_in_room(ch)));
       return false;
     }
     std::string argh = str_format("{} ", !str_eq_nocase(fname(exit_keyword(exit)), "undefined") ? fname(exit_keyword(exit)) : "opening");
@@ -220,12 +220,12 @@ namespace {
   }
 
   /* Which of ch's buoys float here */
-  void buoys_here(GameWorld *g, struct char_data *ch, room_vnum room)
+  void buoys_here(GameWorld *g, struct char_data *ch, std::optional<room_vnum> room)
   {
     int here = (char_get_radar1(ch) == room) + (char_get_radar2(ch) == room) + (char_get_radar3(ch) == room);
     if (here == 2)
       send_to_char(g, ch, "@CTwo of your buoys are floating here.@n\r\n");
-    else if (here == 3 && room != 0)
+    else if (here == 3 && room != room_vnum{0})
       send_to_char(g, ch, "@CAll three of your buoys are floating here. Why?@n\r\n");
     else if (char_get_radar1(ch) == room)
       send_to_char(g, ch, "@CYour @cBuoy #1@C is floating here.@n\r\n");
@@ -236,11 +236,11 @@ namespace {
   }
 } // namespace
 
-static void do_auto_exits(GameWorld *g, room_vnum target_room, struct char_data *ch, int exit_mode)
+static void do_auto_exits(GameWorld *g, std::optional<room_vnum> target_room, struct char_data *ch, int exit_mode)
 {
   if (exit_mode == EXIT_OFF)
     send_to_char(g, ch, "@D------------------------------------------------------------------------@n\r\n");
-  bool space = room_sect(g, target_room) == SECT_SPACE && target_room >= 20000;
+  bool space = room_sect(g, target_room) == SECT_SPACE && target_room >= room_vnum{20000};
   if (exit_mode == EXIT_NORMAL && !space && char_get_in_room(ch) == target_room) {
     /* Compass and Auto-map - Iovan 9-11-10 */
     send_to_char(g, ch, "@D------------------------------------------------------------------------@n\r\n");
@@ -283,7 +283,7 @@ static void do_auto_exits(GameWorld *g, room_vnum target_room, struct char_data 
   int door_found = 0;
   for (int door = 0; door < NUM_OF_DIRS; door++) {
     struct room_direction_data *exit = room_get_dir_option(g, target_room, door);
-    if (!exit || exit->to_room == NOWHERE)
+    if (!exit || !exit->to_room)
       continue;
     std::string dir(dirs[door]);
     CAP(dir);
@@ -314,13 +314,13 @@ static void do_auto_exits(GameWorld *g, room_vnum target_room, struct char_data 
   buoys_here(g, ch, target_room);
 }
 
-static void do_auto_exits2(GameWorld *g, room_vnum target_room, struct char_data *ch)
+static void do_auto_exits2(GameWorld *g, std::optional<room_vnum> target_room, struct char_data *ch)
 {
   send_to_char(g, ch, "\nExits: ");
   int shown = 0;
   for (int door = 0; door < NUM_OF_DIRS; door++) {
     struct room_direction_data *exit = room_get_dir_option(g, target_room, door);
-    if (!exit || exit->to_room == NOWHERE || room_exit_flagged(exit, exit_flag::closed))
+    if (!exit || !exit->to_room || room_exit_flagged(exit, exit_flag::closed))
       continue;
     send_to_char(g, ch, "{} ", abbr_dirs[door]);
     shown++;
@@ -364,10 +364,10 @@ ACMD(do_autoexit)
 }
 
 namespace {
-  template <room_flag Flag> bool room_is(GameWorld *g, room_vnum room) { return room_flagged(g, room, Flag); }
+  template <room_flag Flag> bool room_is(GameWorld *g, std::optional<room_vnum> room) { return room_flagged(g, room, Flag); }
 
   struct place_line {
-    bool (*is)(GameWorld *g, room_vnum room);
+    bool (*is)(GameWorld *g, std::optional<room_vnum> room);
     std::string_view says{};
   };
 
@@ -466,7 +466,7 @@ namespace {
     }
   }
 
-  void room_header(GameWorld *g, struct char_data *ch, room_vnum target_room)
+  void room_header(GameWorld *g, struct char_data *ch, std::optional<room_vnum> target_room)
   {
     bool decorated = !char_is_npc(ch) && !char_prf_flagged(g, ch, pref_flag::nodec);
     if (!char_is_npc(ch) && char_prf_flagged(g, ch, pref_flag::roomflags)) {
@@ -482,7 +482,7 @@ namespace {
           send_to_char(g, ch, " {:d}", trig_get_vnum(g, t));
         send_to_char(g, ch, "@D] ");
       }
-      send_to_char(g, ch, "@wFlags: {:<70}@w\r\n", str_format("@D[ @G{}@D] @wSector: @D[ @G{} @D] @wVnum: @D[@G{:>5d}@D]@n", flags, sector, target_room));
+      send_to_char(g, ch, "@wFlags: {:<70}@w\r\n", str_format("@D[ @G{}@D] @wSector: @D[ @G{} @D] @wVnum: @D[@G{:>5d}@D]@n", flags, sector, raw_or_none(target_room)));
       if (decorated)
         send_to_char(g, ch, "@wO----------------------------------------------------------------------O@n\r\n");
       return;
@@ -508,7 +508,7 @@ namespace {
       send_to_char(g, ch, "@wO----------------------------------------------------------------------O@n\r\n");
   }
 
-  void room_description(GameWorld *g, struct char_data *ch, room_vnum target_room)
+  void room_description(GameWorld *g, struct char_data *ch, std::optional<room_vnum> target_room)
   {
     int dmg  = room_get_dmg(g, target_room);
     int sect = room_sect(g, target_room);
@@ -532,7 +532,7 @@ namespace {
   }
 } // namespace
 
-void look_at_room(GameWorld *g, room_vnum target_room, struct char_data *ch, int ignore_brief)
+void look_at_room(GameWorld *g, std::optional<room_vnum> target_room, struct char_data *ch, int ignore_brief)
 {
   (void)ignore_brief;
   if (!char_get_desc(ch))
@@ -603,7 +603,7 @@ namespace {
       send_to_char(g, ch, "{}\r\n", appear < MAX_PORTAL_TYPES ? portal_appearance[appear] : "All you can see is the glow of the portal.");
       return;
     }
-    room_vnum portal_dest = obj_get_value(obj, VAL_PORTAL_DEST);
+    room_vnum portal_dest{obj_get_value(obj, VAL_PORTAL_DEST)};
     if (!room_of(g, portal_dest) || (room_is_dark(g, portal_dest) && !char_can_see_in_dark(g, ch) && !char_plr_flagged(ch, player_flag::auralight)))
       send_to_char(g, ch, "You see nothing but infinite darkness...\r\n");
     else
@@ -616,7 +616,7 @@ namespace {
       send_to_char(g, ch, "It is closed.\r\n");
       return;
     }
-    room_vnum inside = obj_get_value(obj, VAL_VEHICLE_ROOM);
+    room_vnum inside{obj_get_value(obj, VAL_VEHICLE_ROOM)};
     if (obj_get_value(obj, VAL_VEHICLE_APPEAR) >= 0 || !room_of(g, inside))
       send_to_char(g, ch, "You cannot see inside that.\r\n");
     else if (room_is_dark(g, inside) && !char_can_see_in_dark(g, ch) && !char_plr_flagged(ch, player_flag::auralight))
@@ -924,18 +924,18 @@ void look_out_window(GameWorld *g, struct char_data *ch, std::string_view arg)
     return;
   }
 
-  room_vnum target_room = NOWHERE;
+  std::optional<room_vnum> target_room = std::nullopt;
   if (obj_get_value(viewport, VAL_WINDOW_UNUSED1) >= 0) {
     /* We are looking out of a vehicle */
     if (struct obj_data *vehicle = find_vehicle_by_vnum(g, obj_vnum{obj_get_value(viewport, VAL_WINDOW_UNUSED1)}))
       target_room = obj_get_in_room(vehicle);
   } else if (obj_get_value(viewport, VAL_WINDOW_UNUSED4) >= 0) {
-    target_room = obj_get_value(viewport, VAL_WINDOW_UNUSED4);
+    target_room = room_vnum{obj_get_value(viewport, VAL_WINDOW_UNUSED4)};
   } else {
     /* the default "outside": the last way out to a room not indoors */
     for (int door = 0; door < NUM_OF_DIRS; door++) {
       struct room_direction_data *exit = char_get_exit(g, ch, door);
-      if (exit && exit->to_room != NOWHERE && !room_flagged(g, exit->to_room, room_flag::indoors))
+      if (exit && exit->to_room.has_value() && !room_flagged(g, exit->to_room, room_flag::indoors))
         target_room = exit->to_room;
     }
   }

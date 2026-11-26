@@ -84,6 +84,15 @@ public:
   bool number(long long &n);
   /* %d into a vnum of any family */
   template <typename Tag> bool number(vnum<Tag> &v) { return number(v.value); }
+  /* %d into a vnum or none: -1 is none */
+  template <typename Tag> bool number(std::optional<vnum<Tag>> &v)
+  {
+    int n = 0;
+    if (!number(n))
+      return false;
+    v = vnum_or_none<vnum<Tag>>(n);
+    return true;
+  }
   /* %s, or %<width>s: a word of up to width characters */
   bool word(std::string &w, size_t width = std::string_view::npos);
   /* " %<width>[^stops]": after the spaces, up to width characters none of which is one of stops */

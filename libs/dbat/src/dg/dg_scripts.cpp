@@ -419,7 +419,7 @@ static void process_detach(GameWorld *g, owner_ptr go, struct script_data *sc, t
 
 struct room_data *dg_room_of_obj(GameWorld *g, struct obj_data *obj)
 {
-  if (obj_get_in_room(obj) != NOWHERE) return room_of(g, obj_get_in_room(obj));
+  if (obj_get_in_room(obj).has_value()) return room_of(g, obj_get_in_room(obj));
   if (obj_get_carried_by(obj)) return room_of(g, char_get_in_room(obj_get_carried_by(obj)));
   if (obj_get_worn_by(obj)) return room_of(g, char_get_in_room(obj_get_worn_by(obj)));
   if (obj_get_in_obj(obj)) return (dg_room_of_obj(g, obj_get_in_obj(obj)));
@@ -496,7 +496,7 @@ static void makeuid_var(GameWorld *g, owner_ptr go, struct script_data *sc, trig
       if (o)
         uid = str_format("{:c}{:d}", as_char(UID_CHAR), obj_get_id(o));
     } else if (is_abbrev(arg, "room")) {
-      room_vnum r = NOWHERE;
+      std::optional<room_vnum> r = std::nullopt;
       switch (type) {
         case WLD_TRIGGER:
           r = room_get_number(std::get<room_data *>(go));
@@ -509,7 +509,7 @@ static void makeuid_var(GameWorld *g, owner_ptr go, struct script_data *sc, trig
           break;
       }
       if (room_of(g, r))
-        uid = str_format("{:c}{:d}", as_char(UID_CHAR), r + ROOM_ID_BASE);
+        uid = str_format("{:c}{:d}", as_char(UID_CHAR), r->value + ROOM_ID_BASE);
     } else {
       script_log(g, "Trigger: {}, VNum {:d}. makeuid syntax error: '{}'",
                  trig->name, trig_get_vnum(g, trig), cmd);

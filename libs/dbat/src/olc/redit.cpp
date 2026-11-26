@@ -70,6 +70,7 @@ namespace {
   using exit_setter = void (*)(room_direction_data &, int);
   /* Stores a number into one of an exit's int fields, any negative one as -1 */
   template <int room_direction_data::*F> constexpr exit_setter set_int = [](room_direction_data &e, int n) { e.*F = n < 0 ? NOTHING : n; };
+  template <std::optional<room_vnum> room_direction_data::*F> constexpr exit_setter set_room = [](room_direction_data &e, int n) { e.*F = n < 0 ? std::nullopt : std::optional{room_vnum{n}}; };
 
   /* A number of the exit menu's, any negative one meaning none */
   struct exit_field {
@@ -86,8 +87,8 @@ namespace {
       {'a', "Enter DC for skill required to pass through exit : ",         set_int<&room_direction_data::dcmove>,        NOTHING               },
       {'b', "Enter the SAVE TYPE for failed skill checks : ",              set_int<&room_direction_data::failsavetype>,  NOTHING               },
       {'c', "Enter the DC to beat for SAVE from failed skill checks : ",   set_int<&room_direction_data::dcfailsave>,    NOTHING               },
-      {'d', "Enter the room to send play to for minor save failure : ",    set_int<&room_direction_data::failroom>,      NOTHING               },
-      {'e', "Enter the room to send play to for major save failure : ",    set_int<&room_direction_data::totalfailroom>, NOTHING               },
+      {'d', "Enter the room to send play to for minor save failure : ",    set_room<&room_direction_data::failroom>,     NOTHING               },
+      {'e', "Enter the room to send play to for major save failure : ",    set_room<&room_direction_data::totalfailroom>, NOTHING               },
   });
 
   /* The main menu's choices only builders have: a mortal remodeling with a droid has the others */
@@ -177,9 +178,9 @@ namespace {
       std::string exits;
       for (size_t i = 0; i < std::size(EXITS) / 2; i++) {
         const exit_choice &left = EXITS[i], &right = EXITS[i + std::size(EXITS) / 2];
-        auto to = [&](const exit_choice &e) { return room.dir_option[e.dir] ? room.dir_option[e.dir]->to_room : NOWHERE; };
+        auto to = [&](const exit_choice &e) { return room.dir_option[e.dir] ? room.dir_option[e.dir]->to_room : std::nullopt; };
         exits += str_format("@g{:c}@n) Exit {:<6} : [@c{:>6d}@n],  @g{:c}@n) Exit {:<9} : [@c{:>6d}@n]\r\n", (char)toupper(left.key), left.label,
-                            to(left), (char)toupper(right.key), right.label, to(right));
+                            raw_or_none(to(left)), (char)toupper(right.key), right.label, raw_or_none(to(right)));
       }
       write_to_output(g, d,
                       "-- Room number : [@c{:d}@n]  \tRoom zone: [@c{:d}@n]\r\n@g1@n) Name        : @y{}\r\n@g2@n) Description :\r\n@y{}@g3@n) Room flags  : @c{}\r\n@g4@n) Sector type : @c{}\r\n{}@gH@n) Extra descriptions menu\r\n@gW@n) Copy Room\r\n@gX@n) Delete Room\r\n@gS@n) Script      : @c{}\r\n@gZ@n) Wiznet      :\r\n@gQ@n) Quit\r\nEnter choice : ",
@@ -215,9 +216,9 @@ namespace {
     clear_screen(g, d);
     write_to_output(g, d,
                     "@g1@n) Exit to     \t\t: @c{:d}\r\n@g2@n) Description \t\t:-\r\n@y{}\r\n@g3@n) Door name   \t\t: @y{}\r\n@g4@n) Key         \t\t: @c{:d}\r\n@g5@n) Door flags  \t\t: @c{}\r\n@g6@n) Purge exit.\r\n@g7@n) DC Lock\t\t: @c{:d}\r\n@g8@n) DC Hide     \t\t: @c{:d}\r\n@g9@n) DC Skill\t\t: @c{}\r\n@gA@n) DC Move\t\t: @c{:d}\r\n@gB@n) Skill Fail Save Type\t\t: @c{:d}\r\n@gC@n) DC Skill Save\t\t: @c{:d}\r\n@gD@n) Minor Fail Dest. Room\t: @c{:d}\r\n@gE@n) Major Fail Dest. Room\t: @c{:d}@n\r\nEnter choice, 0 to quit : ",
-                    e.to_room, !e.general_description.empty() ? e.general_description : "<NONE>", !e.keyword.empty() ? e.keyword : "<NONE>", raw_or_none(e.key),
+                    raw_or_none(e.to_room), !e.general_description.empty() ? e.general_description : "<NONE>", !e.keyword.empty() ? e.keyword : "<NONE>", raw_or_none(e.key),
                     flag_mask_names(e.exit_info), e.dclock, e.dchide, e.dcskill != 0 ? g->spell_info[e.dcskill].name : "<NONE>", e.dcmove,
-                    e.failsavetype, e.dcfailsave, e.failroom, e.totalfailroom);
+                    e.failsavetype, e.dcfailsave, raw_or_none(e.failroom), raw_or_none(e.totalfailroom));
     asking = mode::exit_menu;
   }
 
@@ -293,11 +294,11 @@ namespace {
         return;
 
       case mode::exit_number:
-        if (number != -1 && !room_of(g, number)) {
+        if (number != -1 && !room_of(g, room_vnum{number})) {
           write_to_output(g, d, "That room does not exist, try again : ");
           return;
         }
-        exit().to_room = number;
+        exit().to_room = vnum_or_none<room_vnum>(number);
         exit_menu(g, d);
         return;
 
@@ -569,24 +570,24 @@ ACMD(do_oasis_redit)
     extract_obj(g, droid);
   }
 
-  IDXTYPE number = NOWHERE;
+  IDXTYPE number = NOTHING;
   bool save      = false;
   if (buf1.empty() || !builder)
-    number = char_get_in_room(ch);
+    number = raw_or_none(char_get_in_room(ch));
   else if (!isdigit(buf1[0])) {
     if (!str_eq_nocase("save", buf1)) {
       send_to_char(g, ch, "Yikes!  Stop that, someone will get hurt!\r\n");
       return;
     }
     save = true;
-    if ((number = zone_to_save(g, ch, buf2, zone_vnum{0})) == NOWHERE)
+    if ((number = zone_to_save(g, ch, buf2, zone_vnum{0})) == NOTHING)
       return;
   }
-  if (number == NOWHERE)
+  if (number == NOTHING)
     number = parse_int(buf1);
 
   for (descriptor_data *dd : each_desc(g))
-    if (desc_get_connected(dd) == CON_REDIT && dd->olc && session_of<room_editor>(dd).vnum == number) {
+    if (desc_get_connected(dd) == CON_REDIT && dd->olc && session_of<room_editor>(dd).vnum == room_vnum{number}) { /* quirk: after "save", the zone's number read as a room's */
       send_to_char(g, ch, "That room is currently being edited by {}.\r\n", char_pers(g, dd->character, ch));
       return;
     }
@@ -613,8 +614,8 @@ ACMD(do_oasis_redit)
     return;
   }
 
-  editor.vnum = number;
-  if (struct room_data *existing = room_of(g, number)) {
+  editor.vnum = room_vnum{number};
+  if (struct room_data *existing = room_of(g, room_vnum{number})) {
     editor.room = *existing;
     /* quirk: a room without a name or description gets "undefined" */
     editor.room.name        = text_or_undefined(editor.room.name);
@@ -625,7 +626,7 @@ ACMD(do_oasis_redit)
   } else {
     editor.room.name        = "An unfinished room";
     editor.room.description = "You are in an unfinished room.\r\n";
-    editor.room.number      = NOWHERE;
+    editor.room.number      = room_vnum{0}; /* none until it is saved, which numbers it; delete_room refuses 0, as it did -1 */
   }
 
   editor.menu(g, d);

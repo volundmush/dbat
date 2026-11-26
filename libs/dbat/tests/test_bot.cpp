@@ -470,7 +470,7 @@ static const char *pick_word(GameWorld *g, const struct char_data *ch)
     case 0: {
       int count, chosen;
 
-      if (char_get_in_room(ch) == NOWHERE)
+      if (char_get_in_room(ch) == NO_ROOM)
         break;
       count  = count_members(room_people(g, char_get_in_room(ch)));
       chosen = bot_dice(count ? count : 1);
@@ -481,7 +481,7 @@ static const char *pick_word(GameWorld *g, const struct char_data *ch)
     }
     case 1: {
       int count, chosen;
-      const id_list &list = char_get_in_room(ch) != NOWHERE && bot_dice(2) ? room_get_contents(g, char_get_in_room(ch)) : char_get_inventory(ch);
+      const id_list &list = char_get_in_room(ch) != NO_ROOM && bot_dice(2) ? room_get_contents(g, char_get_in_room(ch)) : char_get_inventory(ch);
 
       count  = count_members(obj_list(g, list));
       chosen = bot_dice(count ? count : 1);
@@ -491,7 +491,7 @@ static const char *pick_word(GameWorld *g, const struct char_data *ch)
       break;
     }
     case 2:
-      snprintf(number.data(), sizeof(number), "%d", g->rooms.nth(bot_dice(g->rooms.size())));
+      snprintf(number.data(), sizeof(number), "%d", vnum_raw(g->rooms.nth(bot_dice(g->rooms.size()))));
       return number.data();
     case 3:
       snprintf(number.data(), sizeof(number), "%d", vnum_raw(nth_obj_vnum(g, bot_dice(g->obj_proto.size()))));
@@ -557,7 +557,7 @@ static void compose_builder_command(GameWorld *g, char *text, size_t size)
 
   switch (bot_dice(7)) {
     case 0:
-      snprintf(text, size, "%s %d", PICK(with_room), g->rooms.nth(bot_dice(g->rooms.size())));
+      snprintf(text, size, "%s %d", PICK(with_room), vnum_raw(g->rooms.nth(bot_dice(g->rooms.size()))));
       break;
     case 1:
       snprintf(text, size, "%s %d", PICK(with_object), vnum_raw(nth_obj_vnum(g, bot_dice(g->obj_proto.size()))));

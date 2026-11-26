@@ -7,7 +7,7 @@ constexpr int BFS_TO_FAR        = (-3);
 constexpr int BFS_NO_PATH       = (-4);
 
 // functions
-int find_first_step(GameWorld *g, room_vnum src, room_vnum target);
+int find_first_step(GameWorld *g, std::optional<room_vnum> src, std::optional<room_vnum> target);
 
 ACMD(do_track);
 ACMD(do_sradar);

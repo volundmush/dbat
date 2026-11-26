@@ -112,7 +112,7 @@ constexpr int NUM_TRADER_NAMES = NUM_TRADERS - 1;
 // functions
 bool shop_producing(GameWorld *g, struct obj_data *item, struct shop_data *shop);
 void assign_the_shopkeepers(GameWorld *g);
-bool ok_shop_room(GameWorld *g, struct shop_data *shop, room_vnum room);
+bool ok_shop_room(GameWorld *g, struct shop_data *shop, std::optional<room_vnum> room);
 void destroy_shops(GameWorld *g);
 void show_shops(GameWorld *g, struct char_data *ch, std::string_view arg);
 int count_shops(GameWorld *g, vnum_range range);

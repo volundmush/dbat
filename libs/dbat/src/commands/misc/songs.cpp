@@ -72,9 +72,9 @@ namespace {
     room_vnum room;
   };
   constexpr auto DESTINATIONS = std::to_array<destination>({
-    {SONG_TELEPORT_EARTH, "Earth", 300},        {SONG_TELEPORT_FRIGID, "Frigid", 4047},   {SONG_TELEPORT_VEGETA, "Vegeta", 2234},
-    {SONG_TELEPORT_NAMEK, "Namek", 10182},      {SONG_TELEPORT_ARLIA, "Arlia", 16087},    {SONG_TELEPORT_KANASSA, "Kanassa", 14910},
-    {SONG_TELEPORT_KONACK, "Konack", 8003},     {SONG_TELEPORT_AETHER, "Aether", 12025},
+    {SONG_TELEPORT_EARTH, "Earth", room_vnum{300}},        {SONG_TELEPORT_FRIGID, "Frigid", room_vnum{4047}},   {SONG_TELEPORT_VEGETA, "Vegeta", room_vnum{2234}},
+    {SONG_TELEPORT_NAMEK, "Namek", room_vnum{10182}},      {SONG_TELEPORT_ARLIA, "Arlia", room_vnum{16087}},    {SONG_TELEPORT_KANASSA, "Kanassa", room_vnum{14910}},
+    {SONG_TELEPORT_KONACK, "Konack", room_vnum{8003}},     {SONG_TELEPORT_AETHER, "Aether", room_vnum{12025}},
   });
 
   const destination *destination_of(int song)

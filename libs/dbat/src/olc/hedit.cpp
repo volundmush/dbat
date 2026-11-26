@@ -39,7 +39,7 @@ namespace {
     GameWorld *g;
     mode asking = mode::confirm_edit;
     std::string keyword;          /* what the builder asked to edit */
-    int index = NOWHERE;          /* the entry in g->help_table being edited, or NOWHERE for a new one */
+    int index = NOTHING;          /* the entry in g->help_table being edited, or NOTHING for a new one */
     help_index_element help{};    /* the entry as it's being edited */
     bool changed = false;
 
@@ -100,7 +100,7 @@ namespace {
       index = g->help_table.size();
 
     if (index >= std::ssize(g->help_table)) {
-      index = NOWHERE; /* a new entry */
+      index = NOTHING; /* a new entry */
       ask_add(d);
       asking = mode::confirm_add;
     } else {
@@ -114,7 +114,7 @@ namespace {
   {
     write_to_output(g, d, "Help saved to disk.\r\n");
     send_to_imm(g, "@gHedit@D: @w{}@G has just edited and saved, @Y{}@G.@n", char_get_alias(d->character), help.keywords);
-    if (index == NOWHERE)
+    if (index == NOTHING)
       g->help_table.push_back(help);
     else
       g->help_table[index] = help;
@@ -317,7 +317,7 @@ ACMD(do_oasis_hedit)
   open_session(g, d, std::make_unique<help_editor>(g, arg), "do_oasis");
   help_editor &editor = session_of<help_editor>(d);
   editor.index        = search_help(g, arg.c_str(), ADMLVL_IMPL);
-  if (editor.index == NOWHERE) {
+  if (editor.index == NOTHING) {
     editor.ask_add(d);
     editor.asking = help_editor::mode::confirm_add;
   } else {
@@ -337,7 +337,7 @@ ACMD(do_helpcheck)
 
   for (int i = 1; g->complete_cmd_info[i].command != "\n"; i++) {
     if (g->complete_cmd_info[i].command_pointer != do_action && g->complete_cmd_info[i].minimum_level >= 0 &&
-        search_help(g, g->complete_cmd_info[i].command, ADMLVL_IMPL) == NOWHERE)
+        search_help(g, g->complete_cmd_info[i].command, ADMLVL_IMPL) == NOTHING)
       buf += str_format("{:<20.20}{}", g->complete_cmd_info[i].command, (++count % 3 ? "" : "\r\n"));
   }
   if (count % 3)

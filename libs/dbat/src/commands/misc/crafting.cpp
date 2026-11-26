@@ -89,7 +89,7 @@ namespace {
 
   void catch_fish(GameWorld *g, struct char_data *ch, int quality)
   {
-    room_vnum here = char_get_in_room(ch);
+    std::optional<room_vnum> here = char_get_in_room(ch);
     bool fresh     = room_flagged(g, here, room_flag::fishfresh);
     obj_vnum num{1000};
     auto water     = std::ranges::find_if(FISHING_WATERS, [&](const fishing_water &w) { return w.fresh == fresh && room_flagged(g, here, w.planet); });
@@ -693,7 +693,7 @@ ACMD(do_restring)
   std::string arg       = take_arg(rest);
 
   descriptor_data *d = char_get_desc(ch);
-  if (!d || char_get_in_room(ch) < 178 || char_get_in_room(ch) > 184) /* the menu needs someone typing */
+  if (!d || char_get_in_room(ch) < room_vnum{178} || char_get_in_room(ch) > room_vnum{184}) /* the menu needs someone typing */
     return;
   if (char_get_gold(ch) < 5000) {
     send_to_char(g, ch, "You need at least 5,000 zenni to initiate an equipment restring.\r\n");
@@ -1197,7 +1197,7 @@ ACMD(do_spoil)
 
   struct obj_data *head = create_obj(g);
   obj_set_item_number(head, std::nullopt);
-  obj_set_in_room(head, NOWHERE);
+  obj_set_in_room(head, std::nullopt);
   std::string part(obj_get_name(obj));
   for (std::string_view word : {"headless", "corpse", "half", "burnt", "chunks", "beaten", "bloody"})
     search_replace(part, word, "");

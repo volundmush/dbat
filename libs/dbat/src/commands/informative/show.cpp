@@ -155,7 +155,7 @@ void show_obj_to_char(GameWorld *g, struct obj_data *obj, struct char_data *ch, 
      */
       if (obj_get_description(obj).starts_with('.') && (char_is_npc(ch) || !char_prf_flagged(g, ch, pref_flag::holylight)))
         return;
-      if (obj_get_type_flag(obj) == ITEM_VEHICLE && char_get_in_room(ch) == obj_get_value(obj, 0)) {
+      if (obj_get_type_flag(obj) == ITEM_VEHICLE && char_get_in_room(ch) == room_vnum{obj_get_value(obj, 0)}) {
         return;
       }
       if (obj_get_sitting(g, obj) && char_get_admlevel(ch) < 1) {
@@ -1011,7 +1011,7 @@ static void list_one_char(GameWorld *g, struct char_data *i, struct char_data *c
       }
     }
 
-    if (char_get_listenroom(i) > 0) {
+    if (char_get_listenroom(i) > room_vnum{0}) {
       std::string eaves = str_format("@w...$e is spying on everything to the @c{}@w.", dirs[char_get_eavesdir(i)]);
       act(g, eaves, true, i, nullptr, ch, act_to::vict);
     }
@@ -1312,7 +1312,7 @@ static void list_one_char(GameWorld *g, struct char_data *i, struct char_data *c
     send_to_char(g, ch, " @D(@RIDLE@D)");
   send_to_char(g, ch, "@n\r\n");
 
-  if (char_get_listenroom(i) > 0) {
+  if (char_get_listenroom(i) > room_vnum{0}) {
     std::string eaves = str_format("@w...$e is spying on everything to the @c{}@w.", dirs[char_get_eavesdir(i)]);
     act(g, eaves, true, i, nullptr, ch, act_to::vict);
   }

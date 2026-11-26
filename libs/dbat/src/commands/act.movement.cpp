@@ -105,12 +105,12 @@ namespace {
 /* This handles teleporting players with instant transmission or skills like it. */
 void handle_teleport(GameWorld *g, struct char_data *ch, struct char_data *tar, room_vnum location)
 {
-  if (location == 0 && tar == nullptr) {
+  if (location == room_vnum{0} && tar == nullptr) {
     mud_log("ERROR: handle_teleport called without a destination.");
     return;
   }
   char_from_room(g, ch);
-  char_to_room(g, ch, location != 0 ? location : char_get_in_room(tar));
+  char_to_room(g, ch, location != room_vnum{0} ? location : char_get_in_room(tar));
 
   act(g, "@w$n@w appears in an instant out of nowhere!@n", true, ch, nullptr, nullptr, act_to::room);
   /* Players held come along; mobs are let go of */
@@ -238,92 +238,92 @@ namespace {
   };
 
   constexpr auto EARTH = std::to_array<landing>({
-      {"Nexus City", 300}, {"South Ocean", 800}, {"Nexus Field", 1150}, {"Cherry Blossom Mountain", 1180}, {"Sandy Desert", 1287},
-      {"Northern Plains", 1428}, {"Korin's Tower", 1456}, {"Kami's Lookout", 1506}, {"Shadow Forest", 1636}, {"Decrepit Area", 1710},
-      {"West City", 19510}, {"Hercule Beach", 2141}, {"Satan City", 13020}});
+      {"Nexus City", room_vnum{300}}, {"South Ocean", room_vnum{800}}, {"Nexus Field", room_vnum{1150}}, {"Cherry Blossom Mountain", room_vnum{1180}}, {"Sandy Desert", room_vnum{1287}},
+      {"Northern Plains", room_vnum{1428}}, {"Korin's Tower", room_vnum{1456}}, {"Kami's Lookout", room_vnum{1506}}, {"Shadow Forest", room_vnum{1636}}, {"Decrepit Area", room_vnum{1710}},
+      {"West City", room_vnum{19510}}, {"Hercule Beach", room_vnum{2141}}, {"Satan City", room_vnum{13020}}});
   constexpr auto FRIGID = std::to_array<landing>({
-      {"Ice Crown City", 4264}, {"Ice Highway", 4300}, {"Topica Snowfield", 4351}, {"Glug's Volcano", 4400}, {"Platonic Sea", 4600},
-      {"Slave City", 4800}, {"Acturian Woods", 5100}, {"Desolate Demesne", 5150}, {"Chateau Ishran", 5165}, {"Wyrm Spine Mountain", 5200},
-      {"Cloud Ruler Temple", 5500}, {"Koltoan Mine", 4944}});
+      {"Ice Crown City", room_vnum{4264}}, {"Ice Highway", room_vnum{4300}}, {"Topica Snowfield", room_vnum{4351}}, {"Glug's Volcano", room_vnum{4400}}, {"Platonic Sea", room_vnum{4600}},
+      {"Slave City", room_vnum{4800}}, {"Acturian Woods", room_vnum{5100}}, {"Desolate Demesne", room_vnum{5150}}, {"Chateau Ishran", room_vnum{5165}}, {"Wyrm Spine Mountain", room_vnum{5200}},
+      {"Cloud Ruler Temple", room_vnum{5500}}, {"Koltoan Mine", room_vnum{4944}}});
   constexpr auto KONACK = std::to_array<landing>({
-      {"Tiranoc City", 8006}, {"Great Oroist Temple", 8300}, {"Elzthuan Forest", 8400}, {"Mazori Farm", 8447}, {"Dres", 8500},
-      {"Colvian Farm", 8600}, {"St Alucia", 8700}, {"Meridius Memorial", 8800}, {"Desert of Illusion", 8900}, {"Plains of Confusion", 8954},
-      {"Turlon Fair", 9200}, {"Wetlands", 9700}, {"Kerberos", 9855}, {"Shaeras Mansion", 9864}, {"Slavinus Ravine", 9900},
-      {"Furian Citadel", 9949}});
+      {"Tiranoc City", room_vnum{8006}}, {"Great Oroist Temple", room_vnum{8300}}, {"Elzthuan Forest", room_vnum{8400}}, {"Mazori Farm", room_vnum{8447}}, {"Dres", room_vnum{8500}},
+      {"Colvian Farm", room_vnum{8600}}, {"St Alucia", room_vnum{8700}}, {"Meridius Memorial", room_vnum{8800}}, {"Desert of Illusion", room_vnum{8900}}, {"Plains of Confusion", room_vnum{8954}},
+      {"Turlon Fair", room_vnum{9200}}, {"Wetlands", room_vnum{9700}}, {"Kerberos", room_vnum{9855}}, {"Shaeras Mansion", room_vnum{9864}}, {"Slavinus Ravine", room_vnum{9900}},
+      {"Furian Citadel", room_vnum{9949}}});
   constexpr auto VEGETA = std::to_array<landing>({
-      {"Vegetos City", 2226}, {"Blood Dunes", 2600}, {"Ancestral Mountains", 2616}, {"Destopa Swamp", 2709}, {"Pride forest", 2800},
-      {"Pride Tower", 2899}, {"Ruby Cave", 2615}});
+      {"Vegetos City", room_vnum{2226}}, {"Blood Dunes", room_vnum{2600}}, {"Ancestral Mountains", room_vnum{2616}}, {"Destopa Swamp", room_vnum{2709}}, {"Pride forest", room_vnum{2800}},
+      {"Pride Tower", room_vnum{2899}}, {"Ruby Cave", room_vnum{2615}}});
   constexpr auto NAMEK = std::to_array<landing>({
-      {"Senzu Village", 11600}, {"Guru's House", 10182}, {"Crystalline Cave", 10474}, {"Elder Village", 13300}, {"Frieza's Ship", 10203},
-      {"Kakureta Village", 10922}});
-  constexpr auto AETHER = std::to_array<landing>({{"Haven City", 12010}, {"Serenity Lake", 12103}, {"Kaiju Forest", 12300}, {"Ortusian Temple", 12400}, {"Silent Glade", 12480}});
-  constexpr auto YARDRAT = std::to_array<landing>({{"Yardra City", 14008}, {"Jade Forest", 14100}, {"Jade Cliffs", 14200}, {"Mount Valaria", 14300}});
-  constexpr auto CERRIA = std::to_array<landing>({{"Cerria Colony", 17531}, {"Crystalline Forest", 7950}, {"Fistarl Volcano", 17420}});
-  constexpr auto ZENNITH = std::to_array<landing>({{"Utatlan City", 3412}, {"Zenith Jungle", 3520}, {"Ancient Castle", 19600}});
-  constexpr auto KANASSA = std::to_array<landing>({{"Aquis City", 14904}, {"Yunkai Pirate Base", 15655}});
-  constexpr auto ARLIA = std::to_array<landing>({{"Janacre", 16009}, {"Arlian Wasteland", 16544}, {"Arlia Mine", 16600}});
+      {"Senzu Village", room_vnum{11600}}, {"Guru's House", room_vnum{10182}}, {"Crystalline Cave", room_vnum{10474}}, {"Elder Village", room_vnum{13300}}, {"Frieza's Ship", room_vnum{10203}},
+      {"Kakureta Village", room_vnum{10922}}});
+  constexpr auto AETHER = std::to_array<landing>({{"Haven City", room_vnum{12010}}, {"Serenity Lake", room_vnum{12103}}, {"Kaiju Forest", room_vnum{12300}}, {"Ortusian Temple", room_vnum{12400}}, {"Silent Glade", room_vnum{12480}}});
+  constexpr auto YARDRAT = std::to_array<landing>({{"Yardra City", room_vnum{14008}}, {"Jade Forest", room_vnum{14100}}, {"Jade Cliffs", room_vnum{14200}}, {"Mount Valaria", room_vnum{14300}}});
+  constexpr auto CERRIA = std::to_array<landing>({{"Cerria Colony", room_vnum{17531}}, {"Crystalline Forest", room_vnum{7950}}, {"Fistarl Volcano", room_vnum{17420}}});
+  constexpr auto ZENNITH = std::to_array<landing>({{"Utatlan City", room_vnum{3412}}, {"Zenith Jungle", room_vnum{3520}}, {"Ancient Castle", room_vnum{19600}}});
+  constexpr auto KANASSA = std::to_array<landing>({{"Aquis City", room_vnum{14904}}, {"Yunkai Pirate Base", room_vnum{15655}}});
+  constexpr auto ARLIA = std::to_array<landing>({{"Janacre", room_vnum{16009}}, {"Arlian Wasteland", room_vnum{16544}}, {"Arlia Mine", room_vnum{16600}}});
 
   constexpr std::string_view YOU_GUESS = "You don't know where that made up place is, but decided to land anyway.";
   constexpr std::string_view you_guess = "you don't know where that made up place is, but decided to land anyway.";
 
   const auto ORBITS = std::to_array<orbit>({
-      {50, EARTH, 300, YOU_GUESS,
+      {room_vnum{50}, EARTH, room_vnum{300}, YOU_GUESS,
        "@D------------------[ @GEarth@D ]------------------@c\n"
        "Nexus City, South Ocean, Nexus field, Cherry Blossom Mountain,\n"
        "Sandy Desert, Northern Plains, Korin's Tower, Kami's Lookout,\n"
        "Shadow Forest, Decrepit Area, West City, Hercule Beach, Satan City.\n"
        "@D---------------------------------------------@n\n"},
-      {51, FRIGID, 4264, YOU_GUESS,
+      {room_vnum{51}, FRIGID, room_vnum{4264}, YOU_GUESS,
        "@D------------------[ @CFrigid@D ]------------------@c\n"
        "Ice Crown City, Ice Highway, Topica Snowfield, Glug's Volcano,\n"
        "Platonic Sea, Slave City, Acturian Woods, Desolate Demesne,\n"
        "Chateau Ishran, Wyrm Spine Mountain, Cloud Ruler Temple, Koltoan mine.\n"
        "@D---------------------------------------------@n\n"},
-      {52, KONACK, 8006, you_guess,
+      {room_vnum{52}, KONACK, room_vnum{8006}, you_guess,
        "@D------------------[ @MKonack@D ]------------------@c\n"
        "Great Oroist Temple, Elzthuan Forest, Mazori Farm, Dres,\n"
        "Colvian Farm, St Alucia, Meridius Memorial, Desert of Illusion,\n"
        "Plains of Confusion, Turlon Fair, Wetlands, Kerberos,\n"
        "Shaeras Mansion, Slavinus Ravine, Furian Citadel.\n"
        "@D---------------------------------------------@n\n"},
-      {53, VEGETA, 2226, you_guess,
+      {room_vnum{53}, VEGETA, room_vnum{2226}, you_guess,
        "@D------------------[ @YVegeta@D ]------------------@c\n"
        "Vegetos City, Blood Dunes, Ancestral Mountains, Destopa Swamp,\n"
        "Pride Forest, Pride tower, Ruby Cave.\n"
        "@D---------------------------------------------@n\n"},
-      {54, NAMEK, 11600, you_guess,
+      {room_vnum{54}, NAMEK, room_vnum{11600}, you_guess,
        "@D------------------[ @gNamek@D ]------------------@c\n"
        "Senzu Village, Guru's House, Crystalline Cave, Elder Village,\n"
        "Frieza's Ship, Kakureta Village.\n"
        "@D---------------------------------------------@n\n"},
-      {55, AETHER, 12010, you_guess,
+      {room_vnum{55}, AETHER, room_vnum{12010}, you_guess,
        "@D------------------[ @BAether@D ]-----------------@c\n"
        "Haven City, Serenity Lake, Kaiju Forest, Ortusian Temple,\n"
        "Silent Glade.\n"
        "@D--------------------------------------------@n\n"},
-      {56, YARDRAT, 14008, you_guess,
+      {room_vnum{56}, YARDRAT, room_vnum{14008}, you_guess,
        "@D-----------------[ @mYardrat@D ]-----------------@c\n"
        "Yardra City, Jade Forest, Jade Cliffs, Mount Valaria.\n"
        "@D-------------------------------------------@n\n"},
-      {198, CERRIA, 17531, you_guess,
+      {room_vnum{198}, CERRIA, room_vnum{17531}, you_guess,
        "@D------------------[ @MCerria@D ]------------------@c\n"
        "Cerria Colony, Fistarl Volcano, Crystalline Forest.\n"
        "@D---------------------------------------------@n\n"},
-      {57, ZENNITH, 3412, you_guess,
+      {room_vnum{57}, ZENNITH, room_vnum{3412}, you_guess,
        "@D-----------------[ @CZennith@D ]-----------------@c\n"
        "Utatlan City, Zenith Jungle, Ancient Castle.\n"
        "@D-------------------------------------------@n\n"},
-      {58, KANASSA, 14904, you_guess,
+      {room_vnum{58}, KANASSA, room_vnum{14904}, you_guess,
        "@D-----------------[ @CKanassa@D ]-----------------@c\n"
        "Aquis City, Yunkai Pirate Base.\n"
        "@D-------------------------------------------@n\n"},
-      {59, ARLIA, 16009, you_guess,
+      {room_vnum{59}, ARLIA, room_vnum{16009}, you_guess,
        "@D------------------[ @MArlia@D ]------------------@c\n"
        "Janacre, Arlian Wasteland, Arlia Mine.\n"
        "@D---------------------------------------------@n\n"},
   });
 
-  const orbit *orbit_at(room_vnum room)
+  const orbit *orbit_at(std::optional<room_vnum> room)
   {
     auto o = std::ranges::find_if(ORBITS, [&](const orbit &row) { return row.above == room; });
     return o == std::end(ORBITS) ? nullptr : &*o;
@@ -360,7 +360,7 @@ ACMD(do_land)
   }
 
   room_vnum landing = land_location(g, ch, *o, argument);
-  room_vnum was_in  = char_get_in_room(ch);
+  std::optional<room_vnum> was_in  = char_get_in_room(ch);
   send_to_char(g, ch, "You descend through the upper atmosphere, and coming down through the clouds you land quickly on the ground below.\r\n");
   /* Where it will be, as sensed from there, told to those it leaves */
   char_from_room(g, ch);
@@ -435,7 +435,7 @@ bool do_simple_move(GameWorld *g, struct char_data *ch, int dir, bool need_speci
 {
   std::string buf2;
   std::string buf3;
-  room_vnum was_in = char_get_in_room(ch);
+  std::optional<room_vnum> was_in = char_get_in_room(ch);
   int need_movement;
   struct room_data *rm;
 
@@ -775,7 +775,7 @@ bool do_simple_move(GameWorld *g, struct char_data *ch, int dir, bool need_speci
 
 bool perform_move(GameWorld *g, struct char_data *ch, int dir, bool need_specials_check)
 {
-  room_vnum was_in;
+  std::optional<room_vnum> was_in;
 
   if (char_get_grappling(g, ch) || char_get_grappled(g, ch)) {
     send_to_char(g, ch, "You are grappling with someone!\r\n");
@@ -793,14 +793,14 @@ bool perform_move(GameWorld *g, struct char_data *ch, int dir, bool need_special
 
   if (ch == nullptr || dir < 0 || dir >= NUM_OF_DIRS)
     return false;
-  else if ((!char_get_exit(g, ch, dir) && !buildwalk(g, ch, dir)) || char_get_exit(g, ch, dir)->to_room == NOWHERE || (room_exit_flagged(char_get_exit(g, ch, dir), exit_flag::secret) && (room_exit_flagged(char_get_exit(g, ch, dir), exit_flag::closed))))
+  else if ((!char_get_exit(g, ch, dir) && !buildwalk(g, ch, dir)) || !(char_get_exit(g, ch, dir)->to_room) || (room_exit_flagged(char_get_exit(g, ch, dir), exit_flag::secret) && (room_exit_flagged(char_get_exit(g, ch, dir), exit_flag::closed))))
     send_to_char(g, ch, "Alas, you cannot go that way...\r\n");
   else if (room_exit_flagged(char_get_exit(g, ch, dir), exit_flag::closed)) {
     if (!exit_keyword(char_get_exit(g, ch, dir)).empty())
       send_to_char(g, ch, "The {} seems to be closed.\r\n", fname(exit_keyword(char_get_exit(g, ch, dir))));
     else
       send_to_char(g, ch, "It seems to be closed.\r\n");
-  } else if (char_get_exit(g, ch, dir)->to_room == 0 || char_get_exit(g, ch, dir)->to_room == 1) {
+  } else if (char_get_exit(g, ch, dir)->to_room == room_vnum{0} || char_get_exit(g, ch, dir)->to_room == room_vnum{1}) {
     send_to_char(g, ch, "Report this direction, it is illegal.\r\n");
   } else {
 
@@ -1038,16 +1038,16 @@ ACMD(do_move)
   if (!block_calc(g, ch)) {
     return;
   }
-  if (char_get_listenroom(ch) > 0) {
+  if (char_get_listenroom(ch) > room_vnum{0}) {
     send_to_char(g, ch, "You stop eavesdropping.\r\n");
-    char_set_listenroom(ch, 0);
+    char_set_listenroom(ch, room_vnum{0});
   }
   if (!char_is_npc(ch)) {
     if (char_prf_flagged(g, ch, pref_flag::arenawatch)) {
       char_prf_set(g, ch, pref_flag::arenawatch, false);
       char_set_arenawatch(ch, -1);
     }
-    if (char_get_in_room(ch) != NOWHERE && char_get_in_room(ch) != 0 && char_get_in_room(ch) != 1) {
+    if (char_get_in_room(ch).has_value() && char_get_in_room(ch) != room_vnum{0} && char_get_in_room(ch) != room_vnum{1}) {
       char_set_load_room(g, ch, char_get_in_room(ch));
     }
     slowed_by_gravity(g, ch);
@@ -1193,7 +1193,7 @@ namespace {
       flags.toggle(flag);
   }
 
-  void change_door(GameWorld *g, room_vnum room, struct obj_data *obj, int door, change how, container_flag cont_bit, exit_flag ex_bit)
+  void change_door(GameWorld *g, std::optional<room_vnum> room, struct obj_data *obj, int door, change how, container_flag cont_bit, exit_flag ex_bit)
   {
     if (obj) {
       flag_set<container_flag> flags = obj_container_flags(obj);
@@ -1229,7 +1229,7 @@ namespace {
       {change::set, container_flag::locked, exit_flag::locked, true, {}, {}, {}, {}, {}, {}},
   });
 
-  void send_to_room_of(GameWorld *g, room_vnum room, std::string_view fmt, struct obj_data *about)
+  void send_to_room_of(GameWorld *g, std::optional<room_vnum> room, std::string_view fmt, struct obj_data *about)
   {
     std::string_view desc = obj_get_short_description(about);
     send_to_room(g, room, std::vformat(fmt, std::make_format_args(desc)));
@@ -1238,8 +1238,8 @@ namespace {
 
 static void do_doorcmd(GameWorld *g, struct char_data *ch, struct obj_data *obj, int door, int scmd)
 {
-  room_vnum num                    = 0;
-  room_vnum other_room             = NOWHERE;
+  std::optional<room_vnum> num{0};
+  std::optional<room_vnum> other_room             = std::nullopt;
   struct room_direction_data *back = nullptr;
   struct obj_data *hatch = nullptr, *vehicle = nullptr;
 
@@ -1247,10 +1247,10 @@ static void do_doorcmd(GameWorld *g, struct char_data *ch, struct obj_data *obj,
   if (obj && obj_get_type_flag(obj) == ITEM_HATCH) {
     vehicle = find_vehicle_by_vnum(g, obj_vnum{obj_get_value(obj, VAL_HATCH_DEST)});
   } else if (obj && obj_get_type_flag(obj) == ITEM_VEHICLE) {
-    if (room_of(g, obj_get_value(obj, VAL_PORTAL_DEST))) {
+    if (room_of(g, room_vnum{obj_get_value(obj, VAL_PORTAL_DEST)})) {
       num = char_get_in_room(ch);
       char_from_room(g, ch);
-      char_to_room(g, ch, obj_get_value(obj, VAL_PORTAL_DEST));
+      char_to_room(g, ch, room_vnum{obj_get_value(obj, VAL_PORTAL_DEST)});
     }
     hatch = last_of(room_contents(g, char_get_in_room(ch)), [&](obj_data *item) { return obj_get_type_flag(item) == ITEM_HATCH; });
   }
@@ -1259,7 +1259,7 @@ static void do_doorcmd(GameWorld *g, struct char_data *ch, struct obj_data *obj,
     return;
 
   std::string buf = str_format("$n {}s ", cmd_door[scmd]);
-  if (!obj && ((other_room = char_get_exit(g, ch, door)->to_room) != NOWHERE)) {
+  if (!obj && (((other_room = char_get_exit(g, ch, door)->to_room)).has_value())) {
     if ((back = room_get_dir_option(g, other_room, rev_dir[door])) != nullptr)
       if (back->to_room != char_get_in_room(ch))
         back = nullptr;
@@ -1273,7 +1273,7 @@ static void do_doorcmd(GameWorld *g, struct char_data *ch, struct obj_data *obj,
     buf = "$n skillfully picks the lock on ";
   } else {
     const door_change &d = DOOR_CHANGES[scmd];
-    auto to              = [&](room_vnum room, struct obj_data *o) { change_door(g, room, o, door, d.how, d.cont_bit, d.ex_bit); };
+    auto to              = [&](std::optional<room_vnum> room, struct obj_data *o) { change_door(g, room, o, door, d.how, d.cont_bit, d.ex_bit); };
     if (obj && obj_get_type_flag(obj) == ITEM_HATCH && vehicle) {
       to(char_get_in_room(ch), vehicle);
       if (d.you.empty()) {
@@ -1298,7 +1298,7 @@ static void do_doorcmd(GameWorld *g, struct char_data *ch, struct obj_data *obj,
       } else if (obj_get_vnum(g, obj) > obj_vnum{19199}) {
         send_to_room(g, num, d.outside_ship[0]);
         send_to_room(g, obj_get_in_room(hatch), d.outside_ship[1]);
-        if (obj_get_in_room(obj) != NOWHERE && room_flagged(g, obj_get_in_room(obj), room_flag::space))
+        if (obj_get_in_room(obj).has_value() && room_flagged(g, obj_get_in_room(obj), room_flag::space))
           send_to_room(g, num, d.outside_ship[2]);
       } else {
         tell_both(g, ch, obj, d.you, d.they);
@@ -1319,7 +1319,7 @@ static void do_doorcmd(GameWorld *g, struct char_data *ch, struct obj_data *obj,
   std::string dbuf(obj ? std::string_view() : dirs[door]);
   const std::string_view keyword = obj ? std::string_view() : exit_keyword(char_get_exit(g, ch, door)); /* NUL-ended: a std::string field */
   buf += str_format("{}{}{}{}.", obj ? "" : "the ", obj ? "$p" : !keyword.empty() ? "$F" : "door", obj ? "" : " that leads ", dbuf);
-  if (!obj || obj_get_in_room(obj) != NOWHERE)
+  if (!obj || obj_get_in_room(obj).has_value())
     act(g, buf, false, ch, obj, keyword.empty() ? nullptr : keyword.data(), act_to::room);
 
   /* Notify the other room */
@@ -1445,7 +1445,7 @@ ACMD(do_gen_door)
  * The checks entering and leaving an object share. Returns the movement points it costs, or -1
  * (after telling ch why) when ch can't go.
  */
-static int portal_move_cost(GameWorld *g, struct char_data *ch, room_vnum dest_room, bool need_specials_check)
+static int portal_move_cost(GameWorld *g, struct char_data *ch, std::optional<room_vnum> dest_room, bool need_specials_check)
 {
   int need_movement;
 
@@ -1486,8 +1486,8 @@ static int portal_move_cost(GameWorld *g, struct char_data *ch, room_vnum dest_r
 
 static bool do_simple_enter(GameWorld *g, struct char_data *ch, struct obj_data *obj, bool need_specials_check)
 {
-  room_vnum dest_room = obj_get_value(obj, VAL_PORTAL_DEST);
-  room_vnum was_in    = char_get_in_room(ch);
+  room_vnum dest_room{obj_get_value(obj, VAL_PORTAL_DEST)};
+  std::optional<room_vnum> was_in    = char_get_in_room(ch);
   int need_movement   = 0;
 
   if ((need_movement = portal_move_cost(g, ch, dest_room, need_specials_check)) < 0)
@@ -1573,7 +1573,7 @@ static bool do_simple_enter(GameWorld *g, struct char_data *ch, struct obj_data 
 
 static bool perform_enter_obj(GameWorld *g, struct char_data *ch, struct obj_data *obj, bool need_specials_check)
 {
-  room_vnum was_in = char_get_in_room(ch);
+  std::optional<room_vnum> was_in = char_get_in_room(ch);
   bool could_move  = false;
 
   if (char_get_grappling(g, ch) || char_get_grappled(g, ch)) {
@@ -1585,11 +1585,11 @@ static bool perform_enter_obj(GameWorld *g, struct char_data *ch, struct obj_dat
       obj_get_type_flag(obj) == ITEM_PORTAL) {
     if (obj_val_flagged(obj, container_flag::closed)) {
       send_to_char(g, ch, "But it's closed!\r\n");
-    } else if ((obj_get_value(obj, VAL_PORTAL_DEST) != NOWHERE) &&
-               (room_of(g, obj_get_value(obj, VAL_PORTAL_DEST)))) {
+    } else if ((obj_get_value(obj, VAL_PORTAL_DEST) != NOTHING) &&
+               (room_of(g, room_vnum{obj_get_value(obj, VAL_PORTAL_DEST)}))) {
       if (obj_get_value(obj, VAL_PORTAL_DEST) >= 45000 && obj_get_value(obj, VAL_PORTAL_DEST) <= 45099) {
         bool filled = false;
-        for (char_data *tch : room_people(g, obj_get_value(obj, VAL_PORTAL_DEST))) {
+        for (char_data *tch : room_people(g, room_vnum{obj_get_value(obj, VAL_PORTAL_DEST)})) {
           if (tch) {
             filled = true;
           }
@@ -1656,7 +1656,7 @@ ACMD(do_enter)
     /* try to locate an entrance */
     for (door = 0; door < NUM_OF_DIRS; door++)
       if (char_get_exit(g, ch, door))
-        if (char_get_exit(g, ch, door)->to_room != NOWHERE)
+        if ((char_get_exit(g, ch, door)->to_room).has_value())
           if (!room_exit_flagged(char_get_exit(g, ch, door), exit_flag::closed) &&
               room_flagged(g, char_get_exit(g, ch, door)->to_room, room_flag::indoors))
             move_dir = door;
@@ -1670,7 +1670,7 @@ ACMD(do_enter)
 static bool do_simple_leave(GameWorld *g, struct char_data *ch, struct obj_data *obj, bool need_specials_check)
 
 {
-  room_vnum was_in = char_get_in_room(ch), dest_room = NOWHERE;
+  std::optional<room_vnum> was_in = char_get_in_room(ch), dest_room = std::nullopt;
   int need_movement        = 0;
   struct obj_data *vehicle = nullptr;
 
@@ -1689,13 +1689,13 @@ static bool do_simple_leave(GameWorld *g, struct char_data *ch, struct obj_data 
   }
 
   if (vehicle != nullptr) {
-    if ((dest_room = obj_get_in_room(vehicle)) == NOWHERE) {
+    if (!((dest_room = obj_get_in_room(vehicle)))) {
       send_to_char(g, ch, "That doesn't appear to lead anywhere.\r\n");
       return false;
     }
   }
   if (vehicle == nullptr) {
-    if (!room_of(g, dest_room = obj_get_value(obj, VAL_PORTAL_DEST))) {
+    if (!room_of(g, dest_room = room_vnum{obj_get_value(obj, VAL_PORTAL_DEST)})) {
       send_to_char(g, ch, "That doesn't appear to lead anywhere.\r\n");
       return false;
     }
@@ -1786,7 +1786,7 @@ static bool do_simple_leave(GameWorld *g, struct char_data *ch, struct obj_data 
 
 static bool perform_leave_obj(GameWorld *g, struct char_data *ch, struct obj_data *obj, bool need_specials_check)
 {
-  room_vnum was_in = char_get_in_room(ch);
+  std::optional<room_vnum> was_in = char_get_in_room(ch);
   bool could_move  = false;
 
   if (char_get_grappling(g, ch) || char_get_grappled(g, ch)) {
@@ -1797,7 +1797,7 @@ static bool perform_leave_obj(GameWorld *g, struct char_data *ch, struct obj_dat
   if (obj_val_flagged(obj, container_flag::closed)) {
     send_to_char(g, ch, "But the way out is closed.\r\n");
   } else {
-    if (obj_get_value(obj, VAL_HATCH_DEST) != NOWHERE)
+    if (obj_get_value(obj, VAL_HATCH_DEST) != NOTHING)
       if ((could_move = do_simple_leave(g, ch, obj, need_specials_check)))
         for (char_data *fol : char_followers(g, ch))
           if ((char_get_in_room(fol) == was_in) &&
@@ -1830,7 +1830,7 @@ ACMD(do_leave)
   else {
     for (door = 0; door < NUM_OF_DIRS; door++)
       if (char_get_exit(g, ch, door))
-        if (char_get_exit(g, ch, door)->to_room != NOWHERE)
+        if ((char_get_exit(g, ch, door)->to_room).has_value())
           if (!room_exit_flagged(char_get_exit(g, ch, door), exit_flag::closed) &&
               !room_flagged(g, char_get_exit(g, ch, door)->to_room, room_flag::indoors)) {
             perform_move(g, ch, door, true);
@@ -1842,7 +1842,7 @@ ACMD(do_leave)
 
 static void handle_fall(GameWorld *g, struct char_data *ch)
 {
-  room_vnum room = -1;
+  std::optional<room_vnum> room;
   while (char_get_exit(g, ch, 5) && room_sect(g, char_get_in_room(ch)) == SECT_FLYING) {
     room = char_get_exit(g, ch, 5)->to_room;
     char_from_room(g, ch);
@@ -1931,20 +1931,21 @@ namespace {
   /* By the planet's flag, the space above it, and the one room it can be left from if there is one */
   struct launch {
     room_flag planet;
-    room_vnum space, only_from;
+    room_vnum space;
+    std::optional<room_vnum> only_from;
   };
 
   constexpr auto LAUNCHES = std::to_array<launch>({
-      {room_flag::earth,   50,  NOWHERE},
-      {room_flag::cerria,  198, NOWHERE},
-      {room_flag::vegeta,  53,  NOWHERE},
-      {room_flag::kanassa, 58,  14904  },
-      {room_flag::frigid,  51,  NOWHERE},
-      {room_flag::konack,  52,  NOWHERE},
-      {room_flag::namek,   54,  NOWHERE},
-      {room_flag::aether,  55,  NOWHERE},
-      {room_flag::yardrat, 56,  NOWHERE},
-      {room_flag::arlia,   59,  NOWHERE},
+      {room_flag::earth,   room_vnum{50},  std::nullopt},
+      {room_flag::cerria,  room_vnum{198}, std::nullopt},
+      {room_flag::vegeta,  room_vnum{53},  std::nullopt},
+      {room_flag::kanassa, room_vnum{58},  room_vnum{14904}  },
+      {room_flag::frigid,  room_vnum{51},  std::nullopt},
+      {room_flag::konack,  room_vnum{52},  std::nullopt},
+      {room_flag::namek,   room_vnum{54},  std::nullopt},
+      {room_flag::aether,  room_vnum{55},  std::nullopt},
+      {room_flag::yardrat, room_vnum{56},  std::nullopt},
+      {room_flag::arlia,   room_vnum{59},  std::nullopt},
   });
 
   void fly_space(GameWorld *g, struct char_data *ch)
@@ -1961,17 +1962,17 @@ namespace {
       send_to_char(g, ch, "You are too busy fighting!");
       return;
     }
-    room_vnum here = char_get_in_room(ch);
+    std::optional<room_vnum> here = char_get_in_room(ch);
     auto from      = std::ranges::find_if(LAUNCHES, [&](const launch &l) { return room_flagged(g, here, l.planet); });
     if (from != std::end(LAUNCHES)) {
-      if (from->only_from != NOWHERE && here != from->only_from)
+      if (from->only_from.has_value() && here != from->only_from)
         send_to_char(g, ch, "You can only fly off the planet from the launchpad of Aquis.\r\n");
       else
         fly_to_space(g, ch, from->space);
       return;
     }
     if (room_planet_zenith(g, here)) {
-      fly_to_space(g, ch, 57);
+      fly_to_space(g, ch, room_vnum{57});
       return;
     }
     send_to_char(g, ch, "You are not on a planet.\r\n");

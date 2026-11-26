@@ -184,7 +184,7 @@ ASPELL(spell_locate_object)
 
     if (obj_get_carried_by(i))
       send_to_char(g, ch, " is being carried by {}.\r\n", char_pers(g, obj_get_carried_by(i), ch));
-    else if (obj_get_in_room(i) != NOWHERE)
+    else if (obj_get_in_room(i).has_value())
       send_to_char(g, ch, " is in {}.\r\n", room_get_name(g, obj_get_in_room(i)));
     else if (obj_get_in_obj(i))
       send_to_char(g, ch, " is in {}.\r\n", obj_get_short_description(obj_get_in_obj(i)));
@@ -431,7 +431,7 @@ ASPELL(spell_portal)
 
   /* create the portal */
   portal = read_object(g, portal_object);
-  obj_set_value(portal, VAL_PORTAL_DEST, char_get_in_room(victim));
+  obj_set_value(portal, VAL_PORTAL_DEST, raw_or_none(char_get_in_room(victim)));
   obj_set_value(portal, VAL_PORTAL_HEALTH, 100);
   obj_set_value(portal, VAL_PORTAL_MAXHEALTH, 100);
   obj_set_timer(portal, level / 10);
@@ -443,7 +443,7 @@ ASPELL(spell_portal)
       true, ch, nullptr, nullptr, act_to::actor);
   /* create the portal at the other end */
   tportal = read_object(g, portal_object);
-  obj_set_value(tportal, VAL_PORTAL_DEST, char_get_in_room(ch));
+  obj_set_value(tportal, VAL_PORTAL_DEST, raw_or_none(char_get_in_room(ch)));
   obj_set_value(tportal, VAL_PORTAL_HEALTH, 100);
   obj_set_value(tportal, VAL_PORTAL_MAXHEALTH, 100);
   obj_set_timer(tportal, level / 10);
@@ -458,7 +458,7 @@ ASPELL(spell_portal)
 ASPELL(art_abundant_step)
 {
   int steps = 0, i = 0, rep;
-  room_vnum r = char_get_in_room(ch), nextroom;
+  std::optional<room_vnum> r = char_get_in_room(ch), nextroom;
   int max     = 10 + char_get_class_ranks(ch, CLASS_KABITO) / 2;
   std::string_view p = arg;
 
@@ -503,7 +503,7 @@ ASPELL(art_abundant_step)
           break;
         }
         nextroom = room_get_dir_option(g, r, i)->to_room;
-        if (nextroom == NOWHERE)
+        if (!nextroom)
           break;
         r = nextroom;
       }

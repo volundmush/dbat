@@ -53,8 +53,8 @@ std::vector<house_control_rec> houses(std::string_view bytes)
   std::vector<house_control_rec> out;
   for (size_t at = 0; at + house_record_size <= bytes.size(); at += house_record_size) {
     house_control_rec h{};
-    h.vnum          = static_cast<room_vnum>(le(bytes, at + 0, 4));
-    h.atrium        = static_cast<room_vnum>(le(bytes, at + 4, 4));
+    h.vnum          = vnum_or_none<room_vnum>(static_cast<int>(le(bytes, at + 0, 4)));
+    h.atrium        = vnum_or_none<room_vnum>(static_cast<int>(le(bytes, at + 4, 4)));
     h.exit_num      = static_cast<int16_t>(le(bytes, at + 8, 2));
     h.built_on      = le(bytes, at + 16, 8);
     h.mode          = static_cast<int>(le(bytes, at + 24, 4));

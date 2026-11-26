@@ -67,9 +67,9 @@ static bool set_has(const struct pointer_set *set, const void *item)
   return set->count && bsearch(&item, set->items, set->count, sizeof(*set->items), compare_pointers);
 }
 
-static bool valid_room(const GameWorld *g, room_vnum room)
+static bool valid_room(const GameWorld *g, std::optional<room_vnum> room)
 {
-  return g->rooms.find(room) != nullptr;
+  return room && g->rooms.find(*room) != nullptr;
 }
 
 static void collect(GameWorld *g, struct audit *a)
@@ -92,8 +92,8 @@ static void audit_rooms(GameWorld *g, struct audit *a)
     for (int dir = 0; dir < NUM_OF_DIRS; dir++) {
       const struct room_direction_data *exit = room->dir_option[dir].get();
 
-      if (exit && exit->to_room != NOWHERE && !valid_room(g, exit->to_room))
-        problem(a, "room {:d}: exit {:d} leads to room {:d}, which doesn't exist", vnum, dir, exit->to_room);
+      if (exit && exit->to_room.has_value() && !valid_room(g, exit->to_room))
+        problem(a, "room {:d}: exit {:d} leads to room {:d}, which doesn't exist", vnum, dir, raw_or_none(exit->to_room));
     }
 
     bool missing = false;
@@ -105,7 +105,7 @@ static void audit_rooms(GameWorld *g, struct audit *a)
       if (!ch)
         missing = true;
       else if (char_get_in_room(ch) != vnum)
-        problem(a, "room {:d}: {} is listed here, but says room {:d}", vnum, char_get_name(ch), char_get_in_room(ch));
+        problem(a, "room {:d}: {} is listed here, but says room {:d}", vnum, char_get_name(ch), raw_or_none(char_get_in_room(ch)));
     });
     if (missing)
       problem(a, "room {:d}: a person here isn't in the game", vnum);
@@ -118,7 +118,7 @@ static void audit_rooms(GameWorld *g, struct audit *a)
       if (!obj)
         missing = true;
       else if (obj_get_in_room(obj) != vnum)
-        problem(a, "room {:d}: object {:d} is listed here, but says room {:d}", vnum, raw_or_none(obj_get_vnum(g, obj)), obj_get_in_room(obj));
+        problem(a, "room {:d}: object {:d} is listed here, but says room {:d}", vnum, raw_or_none(obj_get_vnum(g, obj)), raw_or_none(obj_get_in_room(obj)));
     });
     if (missing)
       problem(a, "room {:d}: an object here isn't in the game", vnum);
@@ -206,14 +206,14 @@ static void audit_character_values(GameWorld *g, struct audit *a, struct char_da
 static void audit_character(GameWorld *g, struct audit *a, struct char_data *ch)
 {
   std::string_view name = char_get_name(ch);
-  room_vnum room   = char_get_in_room(ch);
+  std::optional<room_vnum> room   = char_get_in_room(ch);
   struct char_data *other;
 
-  if (room != NOWHERE && !valid_room(g, room))
-    problem(a, "{}: in room index {:d}, which doesn't exist", name, room);
-  else if (room != NOWHERE) {
+  if (room.has_value() && !valid_room(g, room))
+    problem(a, "{}: in room index {:d}, which doesn't exist", name, raw_or_none(room));
+  else if (room.has_value()) {
     if (!room_get_people(g, room).contains(char_get_id(ch)))
-      problem(a, "{}: says room {:d}, but isn't listed there", name, room);
+      problem(a, "{}: says room {:d}, but isn't listed there", name, raw_or_none(room));
   }
 
   bool missing = false;
@@ -267,13 +267,13 @@ static bool list_has_object(const id_list &list, const struct obj_data *obj)
 static void audit_object_is_listed(GameWorld *g, struct audit *a, struct obj_data *obj)
 {
   const int vnum           = raw_or_none(obj_get_vnum(g, obj)); /* for the messages */
-  room_vnum room           = obj_get_in_room(obj);
+  std::optional<room_vnum> room           = obj_get_in_room(obj);
   struct char_data *owner  = obj_get_carried_by(obj);
   struct char_data *wearer = obj_get_worn_by(obj);
   struct obj_data *outer   = obj_get_in_obj(obj);
 
-  if (room != NOWHERE && valid_room(g, room) && !list_has_object(room_get_contents(g, room), obj))
-    problem(a, "object {:d}: says room {:d}, but isn't listed there", vnum, room);
+  if (room.has_value() && valid_room(g, room) && !list_has_object(room_get_contents(g, room), obj))
+    problem(a, "object {:d}: says room {:d}, but isn't listed there", vnum, raw_or_none(room));
   if (owner && set_has(&a->characters, owner) && !list_has_object(char_get_inventory(owner), obj))
     problem(a, "object {:d}: says {} carries it, but isn't in the inventory", vnum, char_get_name(owner));
   if (wearer && set_has(&a->characters, wearer) &&
@@ -286,13 +286,13 @@ static void audit_object_is_listed(GameWorld *g, struct audit *a, struct obj_dat
 static void audit_object(GameWorld *g, struct audit *a, struct obj_data *obj)
 {
   const int vnum = raw_or_none(obj_get_vnum(g, obj)); /* for the messages: -1 for one with no prototype */
-  int places    = (obj_get_in_room(obj) != NOWHERE) + (obj_get_carried_by(obj) != nullptr) +
+  int places    = (obj_get_in_room(obj).has_value()) + (obj_get_carried_by(obj) != nullptr) +
                (obj_get_worn_by(obj) != nullptr) + (obj_get_in_obj(obj) != nullptr);
 
   if (places > 1)
     problem(a, "object {:d}: is in {:d} places at once", vnum, places);
-  if (obj_get_in_room(obj) != NOWHERE && !valid_room(g, obj_get_in_room(obj)))
-    problem(a, "object {:d}: in room index {:d}, which doesn't exist", vnum, obj_get_in_room(obj));
+  if (obj_get_in_room(obj).has_value() && !valid_room(g, obj_get_in_room(obj)))
+    problem(a, "object {:d}: in room index {:d}, which doesn't exist", vnum, raw_or_none(obj_get_in_room(obj)));
   if (obj_get_carried_by(obj) && !set_has(&a->characters, obj_get_carried_by(obj)))
     problem(a, "object {:d}: carried by someone who isn't in the game", vnum);
   if (obj_get_worn_by(obj) && !set_has(&a->characters, obj_get_worn_by(obj)))

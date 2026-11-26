@@ -197,7 +197,7 @@ ACMD(do_say)
   std::string text(skip_spaces(argument));
 
   if (char_get_bonuses(ch, BONUS_MUTE) > 0) {
-    if (char_get_in_room(ch) > 160) {
+    if (char_get_in_room(ch) > room_vnum{160}) {
       send_to_char(g, ch, "You are mute and unable to talk though.\r\n");
       return;
     }

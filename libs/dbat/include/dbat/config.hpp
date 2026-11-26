@@ -61,9 +61,9 @@ struct room_numbers {
   room_vnum mortal_start_room{}; /* vnum of room that mortals enter at.  */
   room_vnum immort_start_room{}; /* vnum of room that immorts enter at.  */
   room_vnum frozen_start_room{}; /* vnum of room that frozen ppl enter.  */
-  room_vnum donation_room_1{};   /* vnum of donation room #1.            */
-  room_vnum donation_room_2{};   /* vnum of donation room #2.            */
-  room_vnum donation_room_3{};   /* vnum of donation room #3.	        */
+  std::optional<room_vnum> donation_room_1{room_vnum{0}}; /* vnum of donation room #1, if any */
+  std::optional<room_vnum> donation_room_2{room_vnum{0}}; /* vnum of donation room #2, if any */
+  std::optional<room_vnum> donation_room_3{room_vnum{0}}; /* vnum of donation room #3, if any */
 };
 
 /*
@@ -260,7 +260,7 @@ extern const std::array<pclean_criteria_data, 7> pclean_criteria;
 
 extern const room_vnum mortal_start_room, immort_start_room, frozen_start_room;
 
-extern const room_vnum donation_room_1, donation_room_2, donation_room_3;
+extern const std::optional<room_vnum> donation_room_1, donation_room_2, donation_room_3;
 
 extern const uint16_t DFLT_PORT;
 

@@ -786,10 +786,10 @@ namespace {
          return true;
        }},
       {"room", ADMLVL_IMPL, BOTH, NUMBER, [](setting &s) {
-         room_vnum rnum = s.value;
+         room_vnum rnum{static_cast<int>(s.value)};
          if (!room_of(s.g, rnum))
            return s.says("No room exists with that number.\r\n", false);
-         if (char_get_in_room(s.vict) != NOWHERE) /* Another Eric Green special. */
+         if (char_get_in_room(s.vict).has_value()) /* Another Eric Green special. */
            char_from_room(s.g, s.vict);
          char_to_room(s.g, s.vict, rnum);
          return true;
@@ -809,17 +809,17 @@ namespace {
       {"loadroom", ADMLVL_VICE, PC, MISC, [](setting &s) {
          if (str_eq_nocase(s.val, "off")) {
            char_plr_set(s.vict, player_flag::loadroom, false);
-           char_set_load_room(s.g, s.vict, NOWHERE);
+           char_set_load_room(s.g, s.vict, std::nullopt);
            return true;
          }
          if (!is_number(s.val))
            return s.says("Must be 'off' or a room's virtual number.\r\n", false);
-         room_vnum room = parse_int(s.val);
+         room_vnum room{parse_int(s.val)};
          if (!room_of(s.g, room))
            return s.says("That room does not exist!\r\n", false);
          char_plr_set(s.vict, player_flag::loadroom, true);
          char_set_load_room(s.g, s.vict, room);
-         send_to_char(s.g, s.ch, "{} will enter at room #{:d}.\r\n", char_get_name(s.vict), char_get_load_room(s.g, s.vict));
+         send_to_char(s.g, s.ch, "{} will enter at room #{:d}.\r\n", char_get_name(s.vict), raw_or_none(char_get_load_room(s.g, s.vict)));
          return true;
        }},
       {"color", ADMLVL_GOD, PC, BINARY, pref<pref_flag::color>},
@@ -897,7 +897,7 @@ namespace {
       {"basepl", ADMLVL_BUILDER, BOTH, NUMBER, [](setting &s) { char_set_basepl(s.vict, s.value); return s.logged("basepl"); }},
       {"baseki", ADMLVL_BUILDER, BOTH, NUMBER, [](setting &s) { char_set_baseki(s.vict, s.value); return s.logged("baseki"); }},
       {"basest", ADMLVL_BUILDER, BOTH, NUMBER, [](setting &s) { char_set_basest(s.vict, s.value); return s.logged("basest"); }},
-      {"droom", ADMLVL_GRGOD, BOTH, NUMBER, [](setting &s) { char_set_droom(s.vict, s.clamp(0, 20000)); return true; }},
+      {"droom", ADMLVL_GRGOD, BOTH, NUMBER, [](setting &s) { char_set_droom(s.vict, room_vnum{static_cast<int>(s.clamp(0, 20000))}); return true; }},
       {"absorbs", ADMLVL_GRGOD, BOTH, NUMBER, [](setting &s) { char_set_absorbs(s.vict, s.clamp(0, 3)); return s.logged("absorbs"); }},
       {"ugp", ADMLVL_GRGOD, BOTH, NUMBER, [](setting &s) { char_set_upgrade(s.vict, char_get_upgrade(s.vict) + s.clamp(1, 1000)); return s.logged("upgrade points"); }},
       {"aura", ADMLVL_IMMORT, BOTH, NUMBER, [](setting &s) { char_set_aura(s.vict, s.clamp(0, 8)); return s.logged("aura"); }},

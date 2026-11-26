@@ -10,7 +10,7 @@ void equip_char(GameWorld *g, struct char_data *ch, struct obj_data *obj, int po
 struct obj_data *unequip_char(GameWorld *g, struct char_data *ch, int pos);
 bool invalid_align(struct char_data *ch, struct obj_data *obj);
 
-void obj_to_room(GameWorld *g, struct obj_data *object, room_vnum room);
+void obj_to_room(GameWorld *g, struct obj_data *object, std::optional<room_vnum> room);
 void obj_from_room(GameWorld *g, struct obj_data *object);
 void obj_to_obj(GameWorld *g, struct obj_data *obj, struct obj_data *obj_to);
 void obj_from_obj(GameWorld *g, struct obj_data *obj);
@@ -20,4 +20,4 @@ void obj_to_char(GameWorld *g, struct obj_data *object, struct char_data *ch);
 
 struct char_data *get_char_num(GameWorld *g, mob_vnum nr);
 void char_from_room(GameWorld *g, struct char_data *ch);
-void char_to_room(GameWorld *g, struct char_data *ch, room_vnum room);
+void char_to_room(GameWorld *g, struct char_data *ch, std::optional<room_vnum> room);

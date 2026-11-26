@@ -227,7 +227,7 @@ const auto char_fields = std::to_array<field<char_data>>({
        return str_format("{}", position_types[char_get_position(c)]);
      }},
     {"prac", [](const field_query &q, char_data *c) -> result {
-       if (char_is_npc(c) && char_get_in_room(c) != NOWHERE)
+       if (char_is_npc(c) && char_get_in_room(c).has_value())
          send_to_room(q.g, char_get_in_room(c), "Error!: Report this trigger error to the coding authorities!\r\n");
        if (q.has_arg()) {
          int points = char_get_practice_points(q.g, c) + parse_int(q.subfield);
@@ -242,7 +242,7 @@ const auto char_fields = std::to_array<field<char_data>>({
      }},
     {"race", [](const field_query &, char_data *c) -> result { return str_format("{}", char_true_race_name(c)); }},
     {"room", [](const field_query &, char_data *c) -> result { /* in NOWHERE, the void; see dg_scripts.hpp */
-       return uid_text(char_get_in_room(c) != NOWHERE ? char_get_in_room(c) + ROOM_ID_BASE : ROOM_ID_BASE);
+       return uid_text(char_get_in_room(c).has_value() ? char_get_in_room(c)->value + ROOM_ID_BASE : ROOM_ID_BASE);
      }},
     {"rpp", [](const field_query &q, char_data *c) -> result {
        if (q.has_arg())

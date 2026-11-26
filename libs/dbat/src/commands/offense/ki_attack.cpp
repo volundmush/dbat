@@ -173,7 +173,7 @@ ki_outcome shoot_once(ki_shot &s, int prob, int perc, int pry, int blk, int dge,
       if (atk.guided) {
         hurt(g, 0, 0, s.ch, s.vict, nullptr, 0, 1);
       } else if (atk.parry_scatters) {
-        room_vnum here = char_get_in_room(s.ch);
+        std::optional<room_vnum> here = char_get_in_room(s.ch);
         if (room_get_dmg(g, here) <= atk.dodge_dmg_cap)
           room_set_dmg(g, here, room_get_dmg(g, here) + atk.dodge_dmg);
       }
@@ -196,7 +196,7 @@ ki_outcome shoot_once(ki_shot &s, int prob, int perc, int pry, int blk, int dge,
         if (!atk.dodge_explosion.empty())
           send_to_room(g, char_get_in_room(s.vict), atk.dodge_explosion);
         dodge_ki(g, s.ch, s.vict, atk.dodge_kind, dodge_damtype(atk), s.skill, atk.skill);
-        room_vnum here = char_get_in_room(s.ch);
+        std::optional<room_vnum> here = char_get_in_room(s.ch);
         if (room_get_dmg(g, here) <= atk.dodge_dmg_cap)
           room_set_dmg(g, here, room_get_dmg(g, here) + atk.dodge_dmg);
         if (atk.dodge_improves)

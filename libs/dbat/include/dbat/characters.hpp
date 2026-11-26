@@ -82,7 +82,7 @@ struct player_special_data {
   int wimp_level{};                        /* Below this # of hit points, flee!	*/
   int8_t freeze_level{};                   /* Level of god who froze char, if any	*/
   int16_t invis_level{};                   /* level of invisibility		*/
-  room_vnum load_room{};                   /* Which room to place char in		*/
+  std::optional<room_vnum> load_room{room_vnum{0}};                   /* Which room to place char in		*/
   std::map<uint16_t, skill_data> skills;   /* by skill id, only those with something set; NPCs have none */
   flag_set<pref_flag> pref;                /* preference flags for PC's.		*/
   flag_set<player_flag> player_flags;      /* PLR_ flags: only players have them */
@@ -138,8 +138,8 @@ struct char_data {
 
   int pfilepos{};          /* playerfile pos			*/
   std::optional<mob_vnum> nr{mob_vnum{0}}; /* Mob's prototype vnum, none for a player		*/
-  room_vnum in_room{};     /* Location (real room number)		*/
-  room_vnum was_in_room{}; /* location for linkdead people		*/
+  std::optional<room_vnum> in_room{room_vnum{0}};     /* Location, none when not in a room */
+  std::optional<room_vnum> was_in_room{room_vnum{0}}; /* location for linkdead people, if any */
   int wait{};              /* wait for how many loops		*/
 
   std::string name;        /* PC / NPC s name (kill ...  )		*/
@@ -158,7 +158,7 @@ struct char_data {
   int admlevel{};                       /* PC / NPC's admin level               */
   flag_set<admin_flag> admflags;        /* admin privs */
 
-  room_vnum hometown{};    /* PC Hometown / NPC spawn room         */
+  std::optional<room_vnum> hometown{room_vnum{0}};    /* PC Hometown / NPC spawn room         */
   struct time_data time{}; /* PC's AGE in days			*/
   uint8_t weight{};        /* PC / NPC's weight                    */
   uint8_t height{};        /* PC / NPC's height                    */
@@ -312,7 +312,7 @@ struct char_data {
   short fury{};
 
   // distance attention stuff
-  room_vnum listenroom{};
+  std::optional<room_vnum> listenroom{room_vnum{0}};
   int eavesdir{};
   int arenawatch{};
 
@@ -344,9 +344,9 @@ struct char_data {
 
   // spaceship piloting
   int ping{};
-  room_vnum radar1{};
-  room_vnum radar2{};
-  room_vnum radar3{};
+  std::optional<room_vnum> radar1{room_vnum{0}};
+  std::optional<room_vnum> radar2{room_vnum{0}};
+  std::optional<room_vnum> radar3{room_vnum{0}};
 
   // hoshijin stuff
   int starphase{};
@@ -368,7 +368,7 @@ struct char_data {
   // Death stuff
   int death_type{};
   int dcount{};
-  room_vnum droom{};
+  std::optional<room_vnum> droom{room_vnum{0}};
   time_t deathtime{};
 
   // Arlian molt advancement

@@ -30,14 +30,14 @@ void gravity_by_vnum(GameWorld *g, room_vnum room)
     int gravity;
   };
   static constexpr auto ranges = std::to_array<ranges_entry>({
-      {19800, 19899, 1000 },
-      {64000, 64006, 100  },
-      {64007, 64016, 300  },
-      {64017, 64030, 500  },
-      {64031, 64048, 1000 },
-      {64049, 64070, 5000 },
-      {64071, 64096, 10000},
-      {64097, 64097, 1000 },
+      {room_vnum{19800}, room_vnum{19899}, 1000 },
+      {room_vnum{64000}, room_vnum{64006}, 100  },
+      {room_vnum{64007}, room_vnum{64016}, 300  },
+      {room_vnum{64017}, room_vnum{64030}, 500  },
+      {room_vnum{64031}, room_vnum{64048}, 1000 },
+      {room_vnum{64049}, room_vnum{64070}, 5000 },
+      {room_vnum{64071}, room_vnum{64096}, 10000},
+      {room_vnum{64097}, room_vnum{64097}, 1000 },
   });
   for (const auto &r : ranges)
     if (room >= r.low && room <= r.high)

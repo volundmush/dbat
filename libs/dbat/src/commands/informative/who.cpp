@@ -340,7 +340,7 @@ static void perform_mortal_where(GameWorld *g, struct char_data *ch, const std::
       if (desc_get_connected(d) != CON_PLAYING || d->character == ch)
         continue;
       struct char_data *i = d->original ? d->original : d->character;
-      if (!i || char_get_in_room(i) == NOWHERE || !char_can_see(g, ch, i))
+      if (!i || !char_get_in_room(i) || !char_can_see(g, ch, i))
         continue;
       if (room_get_zone(g, char_get_in_room(ch)) != room_get_zone(g, char_get_in_room(i)))
         continue;
@@ -351,7 +351,7 @@ static void perform_mortal_where(GameWorld *g, struct char_data *ch, const std::
 
   /* only the first by that name */
   struct char_data *tch = find_first(each_char(g), [&](char_data *c) {
-    return char_get_in_room(c) != NOWHERE && c != ch && char_can_see(g, ch, c) &&
+    return char_get_in_room(c).has_value() && c != ch && char_can_see(g, ch, c) &&
            room_get_zone(g, char_get_in_room(c)) == room_get_zone(g, char_get_in_room(ch)) && isname(arg, char_get_alias(c));
   });
   if (!tch) {
@@ -371,12 +371,12 @@ static void print_object_location(GameWorld *g, int num, struct obj_data *obj, s
   if (obj_get_script(obj) && !obj_get_proto_script(obj).empty())
     send_to_char(g, ch, "[T{:d}]", obj_get_proto_script(obj).front());
 
-  if (obj_get_in_room(obj) != NOWHERE)
-    send_to_char(g, ch, "[{:>5d}] {}\r\n", obj_get_in_room(obj), room_get_name(g, obj_get_in_room(obj)));
+  if (obj_get_in_room(obj).has_value())
+    send_to_char(g, ch, "[{:>5d}] {}\r\n", raw_or_none(obj_get_in_room(obj)), room_get_name(g, obj_get_in_room(obj)));
   else if (obj_get_carried_by(obj))
-    send_to_char(g, ch, "carried by {} in room [{:d}]\r\n", char_pers(g, obj_get_carried_by(obj), ch), char_get_in_room(obj_get_carried_by(obj)));
+    send_to_char(g, ch, "carried by {} in room [{:d}]\r\n", char_pers(g, obj_get_carried_by(obj), ch), raw_or_none(char_get_in_room(obj_get_carried_by(obj))));
   else if (obj_get_worn_by(obj))
-    send_to_char(g, ch, "worn by {} in room [{:d}]\r\n", char_pers(g, obj_get_worn_by(obj), ch), char_get_in_room(obj_get_worn_by(obj)));
+    send_to_char(g, ch, "worn by {} in room [{:d}]\r\n", char_pers(g, obj_get_worn_by(obj), ch), raw_or_none(char_get_in_room(obj_get_worn_by(obj))));
   else if (obj_get_in_obj(obj)) {
     send_to_char(g, ch, "inside {}{}\r\n", obj_get_short_description(obj_get_in_obj(obj)), (recur ? ", which is" : " "));
     if (recur)
@@ -386,11 +386,11 @@ static void print_object_location(GameWorld *g, int num, struct obj_data *obj, s
 }
 
 namespace {
-  template <room_flag Flag> bool flagged(GameWorld *g, room_vnum room) { return room_flagged(g, room, Flag); }
+  template <room_flag Flag> bool flagged(GameWorld *g, std::optional<room_vnum> room) { return room_flagged(g, room, Flag); }
 
   struct planet {
     std::string_view name{};
-    bool (*has)(GameWorld *g, room_vnum room);
+    bool (*has)(GameWorld *g, std::optional<room_vnum> room);
   };
 
   /* The first that a room is on; failing them all, it's unknown. */
@@ -407,7 +407,7 @@ namespace {
       {"@cKanassa@n", flagged<room_flag::kanassa>},
   });
 
-  std::string_view planet_name(GameWorld *g, room_vnum room)
+  std::string_view planet_name(GameWorld *g, std::optional<room_vnum> room)
   {
     auto it = std::ranges::find_if(PLANETS, [&](const planet &p) { return p.has(g, room); });
     return it == std::end(PLANETS) ? "@RUNKOWN@n" : it->name;
@@ -423,13 +423,13 @@ static void perform_immort_where(GameWorld *g, struct char_data *ch, const std::
       if (!desc_is_playing(d))
         continue;
       struct char_data *i = d->original ? d->original : d->character;
-      if (!i || !char_can_see(g, ch, i) || char_get_in_room(i) == NOWHERE)
+      if (!i || !char_can_see(g, ch, i) || !char_get_in_room(i))
         continue;
       if (d->original)
-        send_to_char(g, ch, "{:<20} - [{:>5d}]   {} (in {})\r\n", char_get_name(i), char_get_in_room(d->character),
+        send_to_char(g, ch, "{:<20} - [{:>5d}]   {} (in {})\r\n", char_get_name(i), raw_or_none(char_get_in_room(d->character)),
                      room_get_name(g, char_get_in_room(d->character)), char_get_name(d->character));
       else
-        send_to_char(g, ch, "{:<20} - [{:>5d}]   {:<14} {}\r\n", char_get_name(i), char_get_in_room(i), planet_name(g, char_get_in_room(i)), room_get_name(g, char_get_in_room(i)));
+        send_to_char(g, ch, "{:<20} - [{:>5d}]   {:<14} {}\r\n", char_get_name(i), raw_or_none(char_get_in_room(i)), planet_name(g, char_get_in_room(i)), room_get_name(g, char_get_in_room(i)));
     }
     return;
   }
@@ -437,9 +437,9 @@ static void perform_immort_where(GameWorld *g, struct char_data *ch, const std::
   mudlog(g, LOG_NRM, MAX(ADMLVL_GRGOD, char_get_invis_level(g, ch)), true, "GODCMD: {} has checked where for the location of {}", char_get_name(ch), arg);
   int num = 0;
   for (char_data *tch : each_char(g)) {
-    if (!char_can_see(g, ch, tch) || char_get_in_room(tch) == NOWHERE || !isname(arg, char_get_alias(tch)))
+    if (!char_can_see(g, ch, tch) || !char_get_in_room(tch) || !isname(arg, char_get_alias(tch)))
       continue;
-    send_to_char(g, ch, "M{:>3d}. {:<25} - [{:>5d}] {:<25}", ++num, char_get_name(tch), char_get_in_room(tch), room_get_name(g, char_get_in_room(tch)));
+    send_to_char(g, ch, "M{:>3d}. {:<25} - [{:>5d}] {:<25}", ++num, char_get_name(tch), raw_or_none(char_get_in_room(tch)), room_get_name(g, char_get_in_room(tch)));
     if (char_is_npc(tch) && char_get_script(tch)) {
       if (!char_get_script(tch)->trig_list->next)
         send_to_char(g, ch, "[T{:>5d}] ", trig_get_vnum(g, char_get_script(tch)->trig_list));

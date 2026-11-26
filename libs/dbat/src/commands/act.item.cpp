@@ -75,7 +75,7 @@ namespace {
     return found;
   }
 
-  bool in_garden(GameWorld *g, room_vnum room)
+  bool in_garden(GameWorld *g, std::optional<room_vnum> room)
   {
     return room_flagged(g, room, room_flag::garden1) || room_flagged(g, room, room_flag::garden2);
   }
@@ -579,7 +579,7 @@ namespace {
 
   void pack_furniture(GameWorld *g, struct char_data *ch, struct obj_data *obj)
   {
-    room_vnum here = char_get_in_room(ch);
+    std::optional<room_vnum> here = char_get_in_room(ch);
     tell_both(g, ch, obj, "@CYou push a hidden button on $p@C and a cloud of smoke erupts and covers it. As the smoke clears a small capsule can be seen on the ground.@n",
               "@c$n@C pushes a hidden button on $p@C and a cloud of smokes erupts and covers it. As the smoke clears a small capsule can be seen on the ground.@n");
     if (obj_get_vnum(g, obj) == obj_vnum{11}) {
@@ -603,7 +603,7 @@ namespace {
     /* quirk: a house of 19000 to 19099 sells for nothing, and keeps what it holds */
     if (kind != std::end(HOUSES)) {
       money = kind->price;
-      for (room_vnum room = key.value; room < key.value + 4; room++) /* quirk: its key's vnum read as its first room's */
+      for (room_vnum room{key.value}; room.value < key.value + 4; room.value++) /* quirk: its key's vnum read as its first room's */
         while (room_get_contents(g, room))
           extract_obj(g, first_obj(g, room_get_contents(g, room)));
     }
@@ -667,8 +667,8 @@ int check_insidebag(GameWorld *g, struct obj_data *cont, double mult)
 
 int check_saveroom_count(GameWorld *g, struct char_data *ch, struct obj_data *cont)
 {
-  room_vnum room = char_get_in_room(ch);
-  if (room == NOWHERE || !room_flagged(g, room, room_flag::house))
+  std::optional<room_vnum> room = char_get_in_room(ch);
+  if (!room || !room_flagged(g, room, room_flag::house))
     return 0;
 
   int count = 0;
@@ -711,9 +711,9 @@ namespace {
   };
 
   constexpr auto HOUSE_SITES = std::to_array<house_site>({
-      {obj_vnum{4}, 18800, 4},
-      {obj_vnum{5}, 18900, 5},
-      {obj_vnum{6}, 19100, 5},
+      {obj_vnum{4}, room_vnum{18800}, 4},
+      {obj_vnum{5}, room_vnum{18900}, 5},
+      {obj_vnum{6}, room_vnum{19100}, 5},
   });
 
   bool is_house_capsule(GameWorld *g, struct obj_data *obj)
@@ -725,7 +725,7 @@ namespace {
   {
     auto unpacked = std::ranges::find_if(FURNITURE, [&](const unpacking &u) { return u.capsule == obj_get_vnum(g, capsule); });
     if (unpacked == std::end(FURNITURE)) {
-      send_to_imm(g, "ERROR: Furniture failed to deploy at {:d}.", char_get_in_room(ch));
+      send_to_imm(g, "ERROR: Furniture failed to deploy at {:d}.", raw_or_none(char_get_in_room(ch)));
       return;
     }
     struct obj_data *furniture = read_object(g, unpacked->furniture);
@@ -740,19 +740,19 @@ namespace {
     const house_site &site = *std::ranges::find_if(HOUSE_SITES, [&](const house_site &s) { return obj_get_vnum(g, capsule) == s.capsule; });
     auto is_door           = [&](obj_data *obj) { return obj_get_vnum(g, obj) == HOUSE_DOOR; };
 
-    for (room_vnum room = site.first; room < site.first + 99; room += site.apart) {
+    for (room_vnum room = site.first; room.value < site.first.value + 99; room.value += site.apart) {
       if (find_first(room_contents(g, room), is_door))
         continue;
       struct obj_data *door = read_object(g, HOUSE_DOOR);
-      obj_set_value(door, 6, char_get_in_room(ch));
-      obj_set_value(door, 0, room != 18800 ? room + 1 : 18802);
-      obj_set_value(door, 2, room);
+      obj_set_value(door, 6, raw_or_none(char_get_in_room(ch)));
+      obj_set_value(door, 0, room != room_vnum{18800} ? room.value + 1 : 18802);
+      obj_set_value(door, 2, room.value);
       obj_to_room(g, door, room);
-      obj_to_char(g, read_object(g, obj_vnum{room}), ch); /* its key; quirk: the object numbered as its first room */
+      obj_to_char(g, read_object(g, obj_vnum{room.value}), ch); /* its key; quirk: the object numbered as its first room */
       act_triple(g, {"@WYou click the capsule and toss it to the ground. A large cloud of smoke erupts from the capsule and after it clears a house is visible in its place!@n", {},
                      "@C$n@W clicks a capsule and then tosses it to the ground. A large cloud of smoke erupts from the capsule and after it clears a house is visible in its place!@n", true},
                  ch, nullptr, nullptr);
-      obj_to_room(g, read_object(g, HOUSE_FURNISHING), room + 1);
+      obj_to_room(g, read_object(g, HOUSE_FURNISHING), room_vnum{room.value + 1});
       extract_obj(g, capsule);
       return;
     }
@@ -764,7 +764,7 @@ ACMD(do_deploy)
 {
   std::string_view rest = argument;
   std::string arg       = take_arg(rest);
-  room_vnum here        = char_get_in_room(ch);
+  std::optional<room_vnum> here        = char_get_in_room(ch);
 
   if (arg.empty()) {
     struct obj_data *capsule = last_carried(g, ch, [&](obj_data *obj) { return is_house_capsule(g, obj); });
@@ -1063,7 +1063,7 @@ ACMD(do_auction)
 /* bid, at the auction house */
 
 namespace {
-  constexpr room_vnum AUCTION_HOUSE = 80;
+  constexpr room_vnum AUCTION_HOUSE = room_vnum{80};
   constexpr time_t BIDDING_TIME     = 86400;
 
   /* the player's name capitalised, leaving the player table's lowercase name alone, or "Nobody" */
@@ -1550,7 +1550,7 @@ namespace {
       act(g, "$p won't fit in $P.", false, ch, obj, cont, act_to::actor);
       return false;
     }
-    if (obj_extra_flagged(obj, extra_flag::nodrop) && obj_get_in_room(cont) != NOWHERE) {
+    if (obj_extra_flagged(obj, extra_flag::nodrop) && obj_get_in_room(cont).has_value()) {
       act(g, "You can't get $p out of your hand.", false, ch, obj, nullptr, act_to::actor);
       return false;
     }
@@ -1591,7 +1591,7 @@ namespace {
     /* What's put in a portal or a vehicle goes where it leads */
     if (obj_get_type_flag(cont) == ITEM_PORTAL || obj_get_type_flag(cont) == ITEM_VEHICLE) {
       obj_from_obj(g, obj);
-      obj_to_room(g, obj, obj_get_value(cont, VAL_CONTAINER_CAPACITY));
+      obj_to_room(g, obj, room_vnum{obj_get_value(cont, VAL_CONTAINER_CAPACITY)});
       if (obj_get_type_flag(cont) == ITEM_PORTAL) {
         act(g, "What? $U$p disappears from $P in a puff of smoke!", true, ch, obj, cont, act_to::room);
         act(g, "What? $U$p disappears from $P in a puff of smoke!", false, ch, obj, cont, act_to::actor);
@@ -1855,7 +1855,7 @@ namespace {
 
   void get_from_room(GameWorld *g, struct char_data *ch, std::string arg, int howmany)
   {
-    room_vnum here = char_get_in_room(ch);
+    std::optional<room_vnum> here = char_get_in_room(ch);
 
     /* Are they trying to take something in a room extra description? */
     if (find_exdesc(arg, room_get_ex_description(g, here)) != nullptr) {
@@ -2018,11 +2018,11 @@ namespace {
   {
     if (char_get_admlevel(ch) <= 0)
       return;
-    send_to_imm(g, "IMM DROP: {} dropped {} in room [{:d}]", char_get_name(ch), obj_get_short_description(obj), obj_get_in_room(obj));
-    log_imm_action(g, "IMM DROP: {} dropped {} in room [{:d}]", char_get_name(ch), obj_get_short_description(obj), obj_get_in_room(obj));
+    send_to_imm(g, "IMM DROP: {} dropped {} in room [{:d}]", char_get_name(ch), obj_get_short_description(obj), raw_or_none(obj_get_in_room(obj)));
+    log_imm_action(g, "IMM DROP: {} dropped {} in room [{:d}]", char_get_name(ch), obj_get_short_description(obj), raw_or_none(obj_get_in_room(obj)));
   }
 
-  void perform_drop_gold(GameWorld *g, struct char_data *ch, int amount, int8_t mode, room_vnum RDR)
+  void perform_drop_gold(GameWorld *g, struct char_data *ch, int amount, int8_t mode, std::optional<room_vnum> RDR)
   {
     if (amount <= 0) {
       send_to_char(g, ch, "Heh heh heh.. we are jolly funny today, eh?\r\n");
@@ -2060,7 +2060,7 @@ namespace {
   /* Whether a dragon ball may be let go of here, saying why not */
   bool can_drop_dragon_ball(GameWorld *g, struct char_data *ch, struct obj_data *obj, int8_t mode, std::string_view sname)
   {
-    room_vnum here = char_get_in_room(ch);
+    std::optional<room_vnum> here = char_get_in_room(ch);
     auto refuse    = [&](std::string_view where) {
       act(g, str_format("You can't {} $p {}!", sname, where), false, ch, obj, nullptr, act_to::actor);
       return false;
@@ -2086,7 +2086,7 @@ namespace {
     return true;
   }
 
-  void perform_drop(GameWorld *g, struct char_data *ch, struct obj_data *obj, int8_t mode, std::string_view sname, room_vnum RDR)
+  void perform_drop(GameWorld *g, struct char_data *ch, struct obj_data *obj, int8_t mode, std::string_view sname, std::optional<room_vnum> RDR)
   {
     if (!drop_otrigger(g, obj, ch))
       return;
@@ -2137,10 +2137,10 @@ namespace {
   }
 
   /* Where donations go: a donation room, or the junk, by a roll; false if there's nowhere */
-  bool donating(GameWorld *g, struct char_data *ch, int8_t &mode, room_vnum &RDR)
+  bool donating(GameWorld *g, struct char_data *ch, int8_t &mode, std::optional<room_vnum> &RDR)
   {
     /* fail + double chance for room 1 */
-    int num_don_rooms = (CONFIG_DON_ROOM_1 != NOWHERE) * 2 + (CONFIG_DON_ROOM_2 != NOWHERE) + (CONFIG_DON_ROOM_3 != NOWHERE) + 1;
+    int num_don_rooms = (CONFIG_DON_ROOM_1.has_value()) * 2 + (CONFIG_DON_ROOM_2.has_value()) + (CONFIG_DON_ROOM_3.has_value()) + 1;
     /* quirk: the roll is of more rooms than there may be, and past them it leaves room 0 */
     switch (rand_number(g, 0, num_don_rooms)) {
       case 0: mode = SCMD_JUNK; break;
@@ -2169,7 +2169,7 @@ ACMD(do_drop)
     return;
   }
 
-  room_vnum RDR     = 0;
+  std::optional<room_vnum> RDR{room_vnum{0}};
   int8_t mode       = SCMD_DROP;
   std::string_view sname = "drop";
   if (subcmd == SCMD_JUNK) {
@@ -2474,7 +2474,7 @@ void weight_change_object(GameWorld *g, struct obj_data *obj, int weight)
   struct obj_data *tmp_obj;
   struct char_data *tmp_ch;
 
-  if (obj_get_in_room(obj) != NOWHERE) {
+  if (obj_get_in_room(obj).has_value()) {
     obj_set_weight(obj, obj_get_weight(obj) + weight);
   } else if ((tmp_ch = obj_get_carried_by(obj))) {
     obj_from_char(g, obj);

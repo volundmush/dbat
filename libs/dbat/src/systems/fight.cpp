@@ -678,7 +678,7 @@ static void cleanup_arena_watch(GameWorld *g, struct char_data *ch)
 static void shadow_dragons_live(GameWorld *g)
 {
   bool value = false;
-  if (g->SHADOW_DRAGON1 != -1 || g->SHADOW_DRAGON2 != -1 || g->SHADOW_DRAGON3 != -1 || g->SHADOW_DRAGON4 != -1 || g->SHADOW_DRAGON5 != -1 || g->SHADOW_DRAGON6 != -1 || g->SHADOW_DRAGON7 != -1) {
+  if (g->SHADOW_DRAGON1.has_value() || g->SHADOW_DRAGON2.has_value() || g->SHADOW_DRAGON3.has_value() || g->SHADOW_DRAGON4.has_value() || g->SHADOW_DRAGON5.has_value() || g->SHADOW_DRAGON6.has_value() || g->SHADOW_DRAGON7.has_value()) {
     value = true;
   }
 
@@ -709,7 +709,7 @@ void remove_limb(GameWorld *g, struct char_data *vict, int num)
 
   body_part              = create_obj(g);
   obj_set_item_number(body_part, std::nullopt);
-  obj_set_in_room(body_part, NOWHERE);
+  obj_set_in_room(body_part, std::nullopt);
 
   switch (num) {
     case 0:
@@ -1499,7 +1499,7 @@ static void make_pcorpse(GameWorld *g, struct char_data *ch)
   corpse = create_obj(g);
 
   obj_set_item_number(corpse, std::nullopt);
-  obj_set_in_room(corpse, NOWHERE);
+  obj_set_in_room(corpse, std::nullopt);
 
   /* This handles how the corpse is viewed - Iovan */
   handle_corpse_condition(corpse, ch);
@@ -1659,7 +1659,7 @@ static void make_corpse(GameWorld *g, struct char_data *ch, struct char_data *tc
   corpse = create_obj(g);
 
   obj_set_item_number(corpse, std::nullopt);
-  obj_set_in_room(corpse, NOWHERE);
+  obj_set_in_room(corpse, std::nullopt);
 
   /* This handles how the corpse is viewed - Iovan */
   handle_corpse_condition(corpse, ch);
@@ -1880,7 +1880,7 @@ void raw_kill(GameWorld *g, struct char_data *ch, struct char_data *killer)
 
   if (killer && !char_is_npc(killer)) {
     if (!char_is_npc(killer) && !char_is_npc(ch)) {
-      send_to_imm(g, "[PK] {} killed {} at room [{:d}]\r\n", char_get_name(killer), char_get_name(ch), char_get_in_room(killer));
+      send_to_imm(g, "[PK] {} killed {} at room [{:d}]\r\n", char_get_name(killer), char_get_name(ch), raw_or_none(char_get_in_room(killer)));
     }
     if ((char_is_saiyan(killer) && rand_number(g, 1, 2) == 2) || !char_is_saiyan(killer)) {
       if (rand_number(g, 1, 6) >= 5 && (level_exp(killer, char_get_level(killer) + 1) - char_get_exp(killer) > 0 || char_get_level(killer) == 100)) {
@@ -1958,7 +1958,7 @@ void raw_kill(GameWorld *g, struct char_data *ch, struct char_data *killer)
     decCurHealthPercent(g, ch, 1, 0);
     if (char_is_shadow_dragon1(g, ch)) {
       struct obj_data *obj = nullptr;
-      g->SHADOW_DRAGON1       = -1;
+      g->SHADOW_DRAGON1       = std::nullopt;
       send_to_room(g, char_get_in_room(ch), "@YThe one star dragon ball falls to the ground!@n\r\n");
 
       obj = read_object(g, obj_vnum{20});
@@ -1966,7 +1966,7 @@ void raw_kill(GameWorld *g, struct char_data *ch, struct char_data *killer)
       shadowed = true;
     } else if (char_is_shadow_dragon2(g, ch)) {
       struct obj_data *obj = nullptr;
-      g->SHADOW_DRAGON2       = -1;
+      g->SHADOW_DRAGON2       = std::nullopt;
       send_to_room(g, char_get_in_room(ch), "@YThe two star dragon ball falls to the ground!@n\r\n");
 
       obj = read_object(g, obj_vnum{21});
@@ -1974,7 +1974,7 @@ void raw_kill(GameWorld *g, struct char_data *ch, struct char_data *killer)
       shadowed = true;
     } else if (char_is_shadow_dragon3(g, ch)) {
       struct obj_data *obj = nullptr;
-      g->SHADOW_DRAGON3       = -1;
+      g->SHADOW_DRAGON3       = std::nullopt;
       send_to_room(g, char_get_in_room(ch), "@YThe three star dragon ball falls to the ground!@n\r\n");
 
       obj = read_object(g, obj_vnum{22});
@@ -1982,7 +1982,7 @@ void raw_kill(GameWorld *g, struct char_data *ch, struct char_data *killer)
       shadowed = true;
     } else if (char_is_shadow_dragon4(g, ch)) {
       struct obj_data *obj = nullptr;
-      g->SHADOW_DRAGON4       = -1;
+      g->SHADOW_DRAGON4       = std::nullopt;
       send_to_room(g, char_get_in_room(ch), "@YThe four star dragon ball falls to the ground!@n\r\n");
 
       obj = read_object(g, obj_vnum{23});
@@ -1990,7 +1990,7 @@ void raw_kill(GameWorld *g, struct char_data *ch, struct char_data *killer)
       shadowed = true;
     } else if (char_is_shadow_dragon5(g, ch)) {
       struct obj_data *obj = nullptr;
-      g->SHADOW_DRAGON5       = -1;
+      g->SHADOW_DRAGON5       = std::nullopt;
       send_to_room(g, char_get_in_room(ch), "@YThe five star dragon ball falls to the ground!@n\r\n");
 
       obj = read_object(g, obj_vnum{24});
@@ -1998,7 +1998,7 @@ void raw_kill(GameWorld *g, struct char_data *ch, struct char_data *killer)
       shadowed = true;
     } else if (char_is_shadow_dragon6(g, ch)) {
       struct obj_data *obj = nullptr;
-      g->SHADOW_DRAGON6       = -1;
+      g->SHADOW_DRAGON6       = std::nullopt;
       send_to_room(g, char_get_in_room(ch), "@YThe six star dragon ball falls to the ground!@n\r\n");
 
       obj = read_object(g, obj_vnum{25});
@@ -2006,7 +2006,7 @@ void raw_kill(GameWorld *g, struct char_data *ch, struct char_data *killer)
       shadowed = true;
     } else if (char_is_shadow_dragon7(g, ch)) {
       struct obj_data *obj = nullptr;
-      g->SHADOW_DRAGON7       = -1;
+      g->SHADOW_DRAGON7       = std::nullopt;
       send_to_room(g, char_get_in_room(ch), "@YThe seven star dragon ball falls to the ground!@n\r\n");
 
       obj = read_object(g, obj_vnum{26});
@@ -2023,7 +2023,7 @@ void raw_kill(GameWorld *g, struct char_data *ch, struct char_data *killer)
     decCurHealthPercent(g, ch, 1, 0);
     extract_char(g, ch);
   } else {
-    if (!char_aff_flagged(ch, aff_flag::spirit) && !room_flagged(g, char_get_in_room(ch), room_flag::past) && (char_get_in_room(ch) < 17900 || char_get_in_room(ch) > 17999)) {
+    if (!char_aff_flagged(ch, aff_flag::spirit) && !room_flagged(g, char_get_in_room(ch), room_flag::past) && (char_get_in_room(ch) < room_vnum{17900} || char_get_in_room(ch) > room_vnum{17999})) {
       if (!char_plr_flagged(ch, player_flag::absorbed)) {
         make_pcorpse(g, ch);
         loadmap(g, ch);
@@ -2059,17 +2059,17 @@ void raw_kill(GameWorld *g, struct char_data *ch, struct char_data *killer)
             group_bonus(g, ch, 0);
           }
         }
-        teleport_to(g, ch, 6000);
+        teleport_to(g, ch, room_vnum{6000});
         break;
       case Northran:
         restore(g, ch, false);
-        teleport_to(g, ch, 17900);
+        teleport_to(g, ch, room_vnum{17900});
         android_lose = false;
         send_to_char(g, ch, "You wake up and realise that you didn't die, how or why are a mystery.\r\n");
         break;
       case Past:
         restore(g, ch, false);
-        teleport_to(g, ch, 1561);
+        teleport_to(g, ch, room_vnum{1561});
         android_lose = false;
         send_to_char(g, ch, "You wake up and realise that you died, but only in your mind.\r\n");
         break;
@@ -2167,12 +2167,12 @@ void die(GameWorld *g, struct char_data *ch, struct char_data *killer)
       send_to_all(g, "@R{}@r manages to defeat @R{}@r in the Arena!@n\r\n", char_get_name(killer), char_get_name(ch));
       final_combat_resolve(g, killer);
       final_combat_resolve(g, ch);
-      teleport_to(g, killer, 17875);
+      teleport_to(g, killer, room_vnum{17875});
     } else {
       send_to_all(g, "@R{}@r dies in the water of the Arena and is disqualified!@n\r\n", char_get_name(ch));
     }
     char_from_room(g, ch);
-    char_to_room(g, ch, 17875);
+    char_to_room(g, ch, room_vnum{17875});
     decCurHealthPercent(g, ch, 1, 1);
     look_at_room(g, char_get_in_room(ch), ch, 0);
     final_combat_resolve(g, ch);
@@ -2183,7 +2183,7 @@ void die(GameWorld *g, struct char_data *ch, struct char_data *killer)
   // it will leave a corpse.
 
   if (!char_aff_flagged(ch, aff_flag::spirit) && !room_flagged(g, char_get_in_room(ch), room_flag::past) && char_get_level(ch) > 8) {
-    if (char_get_in_room(ch) >= 2002 && char_get_in_room(ch) <= 2011) {
+    if (char_get_in_room(ch) >= room_vnum{2002} && char_get_in_room(ch) <= room_vnum{2011}) {
       char_set_deathtime(ch, game_now(g));
     } else if (room_flagged(g, char_get_in_room(ch), room_flag::al) || room_flagged(g, char_get_in_room(ch), room_flag::hell)) {
       send_to_char(g, ch, "Your soul is saved from destruction by King Yemma. Why? Who knows.\r\n");

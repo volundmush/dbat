@@ -174,14 +174,14 @@ static void log_dupe_objects(GameWorld *g, struct obj_data *obj1, struct obj_dat
          or_if_empty(obj_get_short_description(obj1), "<No name>"),
          raw_or_none(obj_get_vnum(g, obj1)), (long long)obj_get_generation(obj1), obj_get_unique_id(obj1));
   mudlog(g, LOG_BRF, ADMLVL_GOD, true, "DUPE: First: In room: {:d} ({}), In object: {}, Carried by: {}, Worn by: {}",
-         obj_get_in_room(obj1),
-         obj_get_in_room(obj1) == NOWHERE ? "Nowhere" : room_get_name(g, obj_get_in_room(obj1)),
+         raw_or_none(obj_get_in_room(obj1)),
+         !obj_get_in_room(obj1) ? "Nowhere" : room_get_name(g, obj_get_in_room(obj1)),
          obj_get_in_obj(obj1) ? obj_get_short_description(obj_get_in_obj(obj1)) : "None",
          obj_get_carried_by(obj1) ? char_get_name(obj_get_carried_by(obj1)) : "Nobody",
          obj_get_worn_by(obj1) ? char_get_name(obj_get_worn_by(obj1)) : "Nobody");
   mudlog(g, LOG_BRF, ADMLVL_GOD, true, "DUPE: Newer: In room: {:d} ({}), In object: {}, Carried by: {}, Worn by: {}",
-         obj_get_in_room(obj2),
-         obj_get_in_room(obj2) == NOWHERE ? "Nowhere" : room_get_name(g, obj_get_in_room(obj2)),
+         raw_or_none(obj_get_in_room(obj2)),
+         !obj_get_in_room(obj2) ? "Nowhere" : room_get_name(g, obj_get_in_room(obj2)),
          obj_get_in_obj(obj2) ? obj_get_short_description(obj_get_in_obj(obj2)) : "None",
          obj_get_carried_by(obj2) ? char_get_name(obj_get_carried_by(obj2)) : "Nobody",
          obj_get_worn_by(obj2) ? char_get_name(obj_get_worn_by(obj2)) : "Nobody");
@@ -266,7 +266,7 @@ struct obj_data *read_object(GameWorld *g, obj_vnum nr)
   obj = new obj_data();
   clear_object(obj);
   *obj = (*obj_proto_of(g, i));
-  obj_set_room_loaded(obj, NOWHERE);
+  obj_set_room_loaded(obj, std::nullopt);
 
   obj_index_of(g, i)->number++;
 
@@ -310,6 +310,6 @@ void clear_object(struct obj_data *obj)
   *obj = obj_data{}; /* each field's initial value: it holds containers, so it must never be memset */
 
   obj_set_item_number(obj, std::nullopt);
-  obj_set_in_room(obj, NOWHERE);
-  obj_set_worn_on(obj, NOWHERE);
+  obj_set_in_room(obj, std::nullopt);
+  obj_set_worn_on(obj, NOTHING);
 }

@@ -267,7 +267,7 @@ ACMD(do_arena)
     char_set_arenawatch(ch, -1);
     return;
   }
-  if (char_get_in_room(ch) != 17875) {
+  if (char_get_in_room(ch) != room_vnum{17875}) {
     send_to_char(g, ch, "You are not close enough to the arena floor to see it.\r\n");
     return;
   }
@@ -277,7 +277,7 @@ ACMD(do_arena)
       send_to_char(g, ch, "You are not even watching anyone in the arena.\r\n");
       return;
     }
-    if (arena_watch(g, ch) != NOWHERE)
+    if ((arena_watch(g, ch)).has_value())
       look_at_room(g, arena_watch(g, ch), ch, 0);
     return;
   }

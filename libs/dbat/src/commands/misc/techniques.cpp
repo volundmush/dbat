@@ -239,8 +239,8 @@ namespace {
     room_vnum room;
   };
   constexpr auto SHIMMER_PLACES = std::to_array<shimmer_place>({
-    {"planet-earth", 300},   {"planet-namek", 10222},  {"planet-frigid", 4017}, {"planet-vegeta", 2200},
-    {"planet-konack", 8006}, {"planet-aether", 12024}, {"afterlife", 6000},
+    {"planet-earth", room_vnum{300}},   {"planet-namek", room_vnum{10222}},  {"planet-frigid", room_vnum{4017}}, {"planet-vegeta", room_vnum{2200}},
+    {"planet-konack", room_vnum{8006}}, {"planet-aether", room_vnum{12024}}, {"afterlife", room_vnum{6000}},
   });
 
   void shimmer_usage(GameWorld *g, struct char_data *ch)
@@ -414,17 +414,17 @@ namespace {
     room_vnum room;
   };
   constexpr auto WARP_SEAS = std::to_array<warp_sea>({
-    {"earth", room_flag::earth, "You are already on Earth!\r\n", 850},
-    {"frigid", room_flag::frigid, "You are already on Frigid!\r\n", 4609},
-    {"kanassa", room_flag::kanassa, "You are already on Kanasssa!\r\n", 15100},
-    {"namek", room_flag::namek, "You are already on Namek!\r\n", 10904},
-    {"aether", room_flag::aether, "You are already on Aether!\r\n", 12252},
+    {"earth", room_flag::earth, "You are already on Earth!\r\n", room_vnum{850}},
+    {"frigid", room_flag::frigid, "You are already on Frigid!\r\n", room_vnum{4609}},
+    {"kanassa", room_flag::kanassa, "You are already on Kanasssa!\r\n", room_vnum{15100}},
+    {"namek", room_flag::namek, "You are already on Namek!\r\n", room_vnum{10904}},
+    {"aether", room_flag::aether, "You are already on Aether!\r\n", room_vnum{12252}},
   });
 
-  bool at_sea(GameWorld *g, room_vnum r)
+  bool at_sea(GameWorld *g, std::optional<room_vnum> r)
   {
-    return (r >= 4600 && r < 4700) || (r >= 795 && r < 1099) || (r >= 15100 && r < 15299) || (r >= 13155 && r < 13199) ||
-           (room_flagged(g, r, room_flag::namek) && room_sect(g, r) == SECT_WATER_NOSWIM) || (r >= 12103 && r < 12289);
+    return (r >= room_vnum{4600} && r < room_vnum{4700}) || (r >= room_vnum{795} && r < room_vnum{1099}) || (r >= room_vnum{15100} && r < room_vnum{15299}) || (r >= room_vnum{13155} && r < room_vnum{13199}) ||
+           (room_flagged(g, r, room_flag::namek) && room_sect(g, r) == SECT_WATER_NOSWIM) || (r >= room_vnum{12103} && r < room_vnum{12289});
   }
 
   /* The directions a glacial wall can block, and the side of the wall seen from the other room */
@@ -814,7 +814,7 @@ ACMD(do_scry)
 
 void ash_burn(GameWorld *g, struct char_data *ch)
 {
-  if (!ch || char_get_in_room(ch) == NOWHERE)
+  if (!ch || !char_get_in_room(ch))
     return;
   for (obj_data *obj : room_contents(g, char_get_in_room(ch))) {
     if (obj_get_vnum(g, obj) != obj_vnum{1306} || axion_dice(g, 0) <= char_get_aff_abils_con(ch))
@@ -1018,7 +1018,7 @@ ACMD(do_shimmer)
     send_to_char(g, ch, "You are inside a healing tank!\r\n");
     return;
   }
-  if (char_get_in_room(ch) >= 19800 && char_get_in_room(ch) <= 19899) {
+  if (char_get_in_room(ch) >= room_vnum{19800} && char_get_in_room(ch) <= room_vnum{19899}) {
     send_to_char(g, ch, "@rYou are in a pocket dimension!@n\r\n");
     return;
   }
@@ -1034,7 +1034,7 @@ ACMD(do_shimmer)
   }
 
   int perc = axion_dice(g, 0), skill = 100;
-  room_vnum location    = 0;
+  room_vnum location{0};
   struct char_data *tar = nullptr;
   auto place = std::ranges::find_if(SHIMMER_PLACES, [&](const shimmer_place &p) { return str_eq_nocase(arg, p.name); });
   if (place != std::end(SHIMMER_PLACES)) {
@@ -1095,7 +1095,7 @@ ACMD(do_shimmer)
               "@w$n@w body begins to fade away almost appearing ghost like, before a ripple passes through $s image and $e is gone in an instant!@n", true},
              ch, nullptr, tar);
   char_plr_set(ch, player_flag::transmission, true);
-  handle_teleport(g, ch, tar, 0);
+  handle_teleport(g, ch, tar, room_vnum{0});
 }
 
 ACMD(do_channel)
@@ -1147,7 +1147,7 @@ ACMD(do_hydromancy)
   int skill = char_get_skills_base(ch, SKILL_STYLE), chance = axion_dice(g, 0);
   int64_t cost = (getMaxKI(g, ch) / 12) - (char_get_aff_abils_intel(ch) * char_get_level(ch));
 
-  room_vnum here = char_get_in_room(ch);
+  std::optional<room_vnum> here = char_get_in_room(ch);
   if (room_get_geffect(g, here) >= 0 && room_sect(g, here) != SECT_WATER_SWIM && room_sect(g, here) != SECT_WATER_NOSWIM) {
     if (room_sect(g, here) != SECT_UNDERWATER)
       send_to_char(g, ch, "There is not sufficient water here.\r\n");
@@ -1548,7 +1548,7 @@ ACMD(do_obstruct)
     improve_skill(g, ch, SKILL_HYOGA_KABE, 0);
     return;
   }
-  room_vnum newroom = room_get_dir_option(g, char_get_in_room(ch), dir)->to_room;
+  std::optional<room_vnum> newroom = room_get_dir_option(g, char_get_in_room(ch), dir)->to_room;
   if (room_flagged(g, newroom, room_flag::peaceful)) {
     send_to_char(g, ch, "You can not block off a peaceful area.\r\n");
     return;
@@ -1601,7 +1601,7 @@ ACMD(do_dimizu)
 
   int skill = char_get_skill(ch, SKILL_DIMIZU);
   int prob  = axion_dice(g, 0);
-  room_vnum here = char_get_in_room(ch);
+  std::optional<room_vnum> here = char_get_in_room(ch);
 
   if (room_get_geffect(g, here) < 0) {
     act(g, "@CYou concentrate and distabilie the water, separating the hydrogen and oxygen. The gases dissipate quickly.", true, ch, nullptr, nullptr, act_to::actor);
@@ -1646,7 +1646,7 @@ ACMD(do_beacon)
     send_to_char(g, ch, "You are dead. You can not stake out a room to return to upon revival.\r\n");
     return;
   }
-  if (char_get_in_room(ch) >= 0 && char_get_in_room(ch) <= 14) {
+  if (char_get_in_room(ch) >= room_vnum{0} && char_get_in_room(ch) <= room_vnum{14}) {
     send_to_char(g, ch, "You can not stake out an immortal room to be revived in.\r\n");
     return;
   }

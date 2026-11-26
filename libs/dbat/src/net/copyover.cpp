@@ -73,7 +73,7 @@ struct folded_player {
 static void copyover_recover_player(GameWorld *g, const folded_player &p)
 {
   struct descriptor_data *d;
-  room_vnum set_loadroom;
+  std::optional<room_vnum> set_loadroom;
   int player_i;
   bool fOld = true;
   net::native_handle desc = p.socket;
@@ -209,14 +209,14 @@ static bool write_copyover_file(GameWorld *g)
 
   for (descriptor_data *d : each_desc(g)) {
     struct char_data *player = copyover_player(d);
-    room_vnum room           = 300;
+    room_vnum room{300};
 
     if (!player)
       continue;
-    if (char_get_in_room(player) > 1)
-      room = char_get_in_room(player);
-    else if (char_get_was_in_room(player) > 1)
-      room = char_get_was_in_room(player);
+    if (char_get_in_room(player) > room_vnum{1})
+      room = *char_get_in_room(player);
+    else if (char_get_was_in_room(player) > room_vnum{1})
+      room = *char_get_was_in_room(player);
     out.print("{:d} {} {} {:d} {}\n", d->sock.handle(), char_get_name(player), !d->host.empty() ? d->host.c_str() : "unknown", room,
                !d->acct.user.empty() ? d->acct.user.c_str() : "Empty");
   }

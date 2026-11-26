@@ -18,7 +18,7 @@ static bool open_logfile(const std::string &filename, FILE *stderr_fp, std::stri
 /* log a death trap hit */
 void log_death_trap(GameWorld *g, struct char_data *ch)
 {
-  mudlog(g, LOG_BRF, ADMLVL_IMMORT, true, "{} hit death trap #{:d} ({})", char_get_name(ch), char_get_in_room(ch), room_get_name(g, char_get_in_room(ch)));
+  mudlog(g, LOG_BRF, ADMLVL_IMMORT, true, "{} hit death trap #{:d} ({})", char_get_name(ch), raw_or_none(char_get_in_room(ch)), room_get_name(g, char_get_in_room(ch)));
 }
 
 /* New variable argument log() function.  Works the same as the old for

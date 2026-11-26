@@ -20,12 +20,12 @@ static void check_registered(GameWorld *g, const struct obj_data *obj, std::stri
 }
 
 /* put an object in a room */
-void obj_to_room(GameWorld *g, struct obj_data *object, room_vnum room)
+void obj_to_room(GameWorld *g, struct obj_data *object, std::optional<room_vnum> room)
 {
   struct obj_data *vehicle = nullptr;
 
   if (!object || !room_of(g, room))
-    mud_log("SYSERR: Illegal value(s) passed to obj_to_room. (Room #{:d}, obj {})", room, as_pointer((void *)object));
+    mud_log("SYSERR: Illegal value(s) passed to obj_to_room. (Room #{:d}, obj {})", raw_or_none(room), as_pointer((void *)object));
   else {
     if (room_flagged(g, room, room_flag::garden1) || room_flagged(g, room, room_flag::garden2)) {
       if (obj_get_type_flag(object) != ITEM_PLANT) {
@@ -34,7 +34,7 @@ void obj_to_room(GameWorld *g, struct obj_data *object, room_vnum room)
         return;
       }
     }
-    if (room == 80) {
+    if (room == room_vnum{80}) {
       auc_load(object);
     }
     check_registered(g, object, "obj_to_room");
@@ -49,15 +49,15 @@ void obj_to_room(GameWorld *g, struct obj_data *object, room_vnum room)
       if ((obj_get_vnum(g, object) <= obj_vnum{18999} && obj_get_vnum(g, object) >= obj_vnum{18800}) || (obj_get_vnum(g, object) <= obj_vnum{19199} && obj_get_vnum(g, object) >= obj_vnum{19100})) {
         obj_vnum hnum{obj_get_value(object, 0)};
         struct obj_data *house = read_object(g, hnum);
-        obj_to_room(g, house, obj_get_value(object, 6));
+        obj_to_room(g, house, room_vnum{obj_get_value(object, 6)});
         obj_set_container_flags(object, obj_container_flags(object) | container_flag::closed | container_flag::locked);
       }
     }
     if (obj_get_type_flag(object) == ITEM_HATCH && obj_get_value(object, 0) > 1 && obj_get_vnum(g, object) > obj_vnum{19199}) {
       if (!(vehicle = find_vehicle_by_vnum(g, obj_vnum{obj_get_value(object, VAL_HATCH_DEST)}))) {
-        if (room_of(g, obj_get_value(object, 3))) {
+        if (room_of(g, room_vnum{obj_get_value(object, 3)})) {
           vehicle = read_object(g, obj_vnum{obj_get_value(object, 0)});
-          obj_to_room(g, vehicle, obj_get_value(object, 3));
+          obj_to_room(g, vehicle, room_vnum{obj_get_value(object, 3)});
           if (!obj_get_action_description(object).empty()) {
             std::string nick;
             std::string nick2;
@@ -82,13 +82,13 @@ void obj_to_room(GameWorld *g, struct obj_data *object, room_vnum room)
     }
     if (obj_get_exit(g, object, 5) && (room_sect(g, obj_get_in_room(object)) == SECT_UNDERWATER || room_sect(g, obj_get_in_room(object)) == SECT_WATER_NOSWIM)) {
       act(g, "$p @Bsinks to deeper waters.@n", true, nullptr, object, nullptr, act_to::room);
-      room_vnum numb = obj_get_exit(g, object, 5)->to_room;
+      std::optional<room_vnum> numb = obj_get_exit(g, object, 5)->to_room;
       obj_from_room(g, object);
       obj_to_room(g, object, numb);
     }
     if (obj_get_exit(g, object, 5) && room_sect(g, obj_get_in_room(object)) == SECT_FLYING && (obj_get_vnum(g, object) < obj_vnum{80} || obj_get_vnum(g, object) > obj_vnum{83})) {
       act(g, "$p @Cfalls down.@n", true, nullptr, object, nullptr, act_to::room);
-      room_vnum numb = obj_get_exit(g, object, 5)->to_room;
+      std::optional<room_vnum> numb = obj_get_exit(g, object, 5)->to_room;
       obj_from_room(g, object);
       obj_to_room(g, object, numb);
       if (room_sect(g, obj_get_in_room(object)) != SECT_FLYING) {
@@ -108,9 +108,9 @@ void obj_to_room(GameWorld *g, struct obj_data *object, room_vnum room)
 /* Take an object from a room */
 void obj_from_room(GameWorld *g, struct obj_data *object)
 {
-  if (!object || obj_get_in_room(object) == NOWHERE) {
+  if (!object || !obj_get_in_room(object)) {
     mud_log("SYSERR: NULL object ({}) or obj not in a room ({:d}) passed to obj_from_room",
-            as_pointer((void *)object), obj_get_in_room(object));
+            as_pointer((void *)object), raw_or_none(obj_get_in_room(object)));
     return;
   }
 
@@ -131,7 +131,7 @@ void obj_from_room(GameWorld *g, struct obj_data *object)
 
   if (room_flagged(g, obj_get_in_room(object), room_flag::house))
     room_set_flag(g, obj_get_in_room(object), room_flag::house_crash, true);
-  obj_set_in_room(object, NOWHERE);
+  obj_set_in_room(object, std::nullopt);
 }
 
 /* put an object in an object (quaint)  */
@@ -161,7 +161,7 @@ void obj_to_obj(GameWorld *g, struct obj_data *obj, struct obj_data *obj_to)
     if (obj_get_carried_by(tmp_obj))
       char_set_carry_weight(obj_get_carried_by(tmp_obj), char_get_carry_weight(obj_get_carried_by(tmp_obj)) + (obj_get_weight(obj)));
   }
-  if (obj_get_in_room(obj_to) != NOWHERE && room_flagged(g, obj_get_in_room(obj_to), room_flag::house)) {
+  if (obj_get_in_room(obj_to).has_value() && room_flagged(g, obj_get_in_room(obj_to), room_flag::house)) {
     room_set_flag(g, obj_get_in_room(obj_to), room_flag::house_crash, true);
   }
 }
@@ -192,7 +192,7 @@ void obj_from_obj(GameWorld *g, struct obj_data *obj)
       char_set_carry_weight(obj_get_carried_by(temp), char_get_carry_weight(obj_get_carried_by(temp)) - (obj_get_weight(obj)));
   }
 
-  if (obj_get_in_room(obj_from) != NOWHERE && room_flagged(g, obj_get_in_room(obj_from), room_flag::house)) {
+  if (obj_get_in_room(obj_from).has_value() && room_flagged(g, obj_get_in_room(obj_from), room_flag::house)) {
     room_set_flag(g, obj_get_in_room(obj_from), room_flag::house_crash, true);
   }
 
@@ -204,7 +204,7 @@ void char_from_room(GameWorld *g, struct char_data *ch)
 {
   int i;
 
-  if (ch == nullptr || char_get_in_room(ch) == NOWHERE) {
+  if (ch == nullptr || !char_get_in_room(ch)) {
     mud_log("SYSERR: NULL character or NOWHERE in {}, char_from_room", __FILE__);
     return;
   }
@@ -224,16 +224,16 @@ void char_from_room(GameWorld *g, struct char_data *ch)
     room_set_light(g, char_get_in_room(ch), room_get_light(g, char_get_in_room(ch)) - 1);
 
   room_people_slot(g, char_get_in_room(ch))->remove(char_get_id(ch));
-  char_set_in_room(ch, NOWHERE);
+  char_set_in_room(ch, std::nullopt);
 }
 
 /* place a character in a room */
-void char_to_room(GameWorld *g, struct char_data *ch, room_vnum room)
+void char_to_room(GameWorld *g, struct char_data *ch, std::optional<room_vnum> room)
 {
   int i;
 
   if (ch == nullptr || !room_of(g, room))
-    mud_log("SYSERR: Illegal value(s) passed to char_to_room. (Room: {:d} Ch: {}", room, as_pointer((void *)ch));
+    mud_log("SYSERR: Illegal value(s) passed to char_to_room. (Room: {:d} Ch: {}", raw_or_none(room), as_pointer((void *)ch));
   else {
     if (char_by_id(g, char_get_id(ch)) != ch)
       mud_log("SYSERR: char_to_room: {} (id {:d}) isn't registered, so the room can't list them.", char_get_name(ch),
@@ -271,7 +271,7 @@ void obj_to_char(GameWorld *g, struct obj_data *object, struct char_data *ch)
     check_registered(g, object, "obj_to_char");
     char_inventory_slot(ch)->add(obj_get_id(object));
     obj_set_carried_by(object, ch);
-    obj_set_in_room(object, NOWHERE);
+    obj_set_in_room(object, std::nullopt);
     char_set_carry_weight(ch, char_get_carry_weight(ch) + (obj_get_weight(object)));
     char_set_carry_items(ch, char_get_carry_items(ch) + 1);
     if ((char_get_kaioken(ch) <= 0 && !char_aff_flagged(ch, aff_flag::metamorph)) && !obj_extra_flagged(object, extra_flag::throw_)) {
@@ -397,7 +397,7 @@ void equip_char(GameWorld *g, struct char_data *ch, struct obj_data *obj, int po
     mud_log("SYSERR: EQUIP: Obj is carried_by when equip.");
     return;
   }
-  if (obj_get_in_room(obj) != NOWHERE) {
+  if (obj_get_in_room(obj).has_value()) {
     mud_log("SYSERR: EQUIP: Obj is in_room when equip.");
     return;
   }
@@ -416,7 +416,7 @@ void equip_char(GameWorld *g, struct char_data *ch, struct obj_data *obj, int po
   if (obj_get_type_flag(obj) == ITEM_ARMOR)
     char_set_armor(ch, char_get_armor(ch) + (apply_ac(ch, pos)));
 
-  if (char_get_in_room(ch) != NOWHERE) {
+  if (char_get_in_room(ch).has_value()) {
     if (obj_get_type_flag(obj) == ITEM_LIGHT)
       if (obj_get_value(obj, VAL_LIGHT_HOURS)) /* if light is ON */
         room_set_light(g, char_get_in_room(ch), room_get_light(g, char_get_in_room(ch)) + 1);
@@ -449,7 +449,7 @@ struct obj_data *unequip_char(GameWorld *g, struct char_data *ch, int pos)
   if (obj_get_type_flag(obj) == ITEM_ARMOR)
     char_set_armor(ch, char_get_armor(ch) - (apply_ac(ch, pos)));
 
-  if (char_get_in_room(ch) != NOWHERE) {
+  if (char_get_in_room(ch).has_value()) {
     if (obj_get_type_flag(obj) == ITEM_LIGHT)
       if (obj_get_value(obj, VAL_LIGHT_HOURS)) /* if light is ON */
         room_set_light(g, char_get_in_room(ch), room_get_light(g, char_get_in_room(ch)) - 1);

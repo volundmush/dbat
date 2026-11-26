@@ -22,11 +22,11 @@
 *       Public routines for system-to-player-communication        *
 **************************************************************** */
 
-int arena_watch(GameWorld *g, struct char_data *ch)
+std::optional<room_vnum> arena_watch(GameWorld *g, struct char_data *ch)
 {
 
   bool found = false;
-  room_vnum room = NOWHERE;
+  std::optional<room_vnum> room = std::nullopt;
 
   for (descriptor_data *d : each_desc(g)) {
     if (desc_get_connected(d) != CON_PLAYING)
@@ -43,7 +43,7 @@ int arena_watch(GameWorld *g, struct char_data *ch)
   if (!found) {
     char_prf_set(g, ch, pref_flag::arenawatch, false);
     char_set_arenawatch(ch, -1);
-    return (NOWHERE);
+    return std::nullopt;
   }
   return (room);
 }
@@ -112,9 +112,9 @@ void send_to_planet(GameWorld *g, int type, room_flag planet, std::string_view t
   }
 }
 
-void send_to_room(GameWorld *g, room_vnum room, std::string_view text)
+void send_to_room(GameWorld *g, std::optional<room_vnum> room, std::string_view text)
 {
-  if (room == NOWHERE)
+  if (!room)
     return;
 
   for (char_data *i : room_people(g, room)) {
@@ -132,7 +132,7 @@ void send_to_room(GameWorld *g, room_vnum room, std::string_view text)
         write_to_output(g, d, "@c-----@CArena@c-----@n\r\n{}\r\n@c-----@CArena@c-----@n\r\n", text);
       }
     }
-    if (char_get_listenroom(d->character) > 0) {
+    if (char_get_listenroom(d->character) > room_vnum{0}) {
       int roll = rand_number(g, 1, 101);
       if (char_get_listenroom(d->character) == room && char_get_skill(d->character, SKILL_EAVESDROP) > roll) {
         write_to_output(g, d, "-----Eavesdrop-----\r\n{}\r\n-----Eavesdrop-----\r\n", text);
@@ -361,10 +361,10 @@ const std::string *act(GameWorld *g, std::string_view str, int hide_invisible, s
 
   /* ASSUMPTION: at this point we know type must be act_to::notvict or act_to::room */
 
-  room_vnum room;
-  if (ch && char_get_in_room(ch) != NOWHERE)
+  std::optional<room_vnum> room;
+  if (ch && char_get_in_room(ch).has_value())
     room = char_get_in_room(ch);
-  else if (obj && obj_get_in_room(obj) != NOWHERE)
+  else if (obj && obj_get_in_room(obj).has_value())
     room = obj_get_in_room(obj);
   else {
     return nullptr;
@@ -387,7 +387,7 @@ const std::string *act(GameWorld *g, std::string_view str, int hide_invisible, s
           }
         }
       }
-      if (char_get_listenroom(d->character) > 0) {
+      if (char_get_listenroom(d->character) > room_vnum{0}) {
         int roll = rand_number(g, 1, 101);
         if (!resskill || (roll_skill(g, d->character, resskill) >= dcval)) {
           if (ch != nullptr && char_get_listenroom(d->character) == char_get_in_room(ch) && char_get_skill(d->character, SKILL_EAVESDROP) > roll) {

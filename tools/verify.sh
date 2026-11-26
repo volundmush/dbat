@@ -62,7 +62,11 @@ for side in ref new; do
 done
 wait
 
-norm() { sed -E 's/^[A-Z][a-z]{2} +[0-9]+ [0-9:]+ :: //; s/0x[0-9a-f]+/0xADDR/g; s/on port [0-9]+/on port N/; /^PCLEAN:/d' "$1"; }
+# VERIFY_SIZES_MAY_DIFFER=1: the boot log's "N bytes in index, N bytes in prototypes" figures are masked, for a change
+# that grows a struct on purpose (compare the sizes themselves some other way).
+sizes=''
+[ -n "${VERIFY_SIZES_MAY_DIFFER:-}" ] && sizes='; s/[0-9]+ bytes in (index|prototypes)/N bytes in \1/g'
+norm() { sed -E "s/^[A-Z][a-z]{2} +[0-9]+ [0-9:]+ :: //; s/0x[0-9a-f]+/0xADDR/g; s/on port [0-9]+/on port N/; /^PCLEAN:/d$sizes" "$1"; }
 status=0
 for side in ref new; do echo "  $side: -c exit $(cat "$work/$side/check/check.rc"), $(grep -h ROUNDTRIP "$work/$side/run/boot.log" || echo 'ROUNDTRIP missing')"; done
 [ "$(cat "$work/ref/check/check.rc")" = "$(cat "$work/new/check/check.rc")" ] || { echo "FAIL: -c exit status differs"; status=1; }

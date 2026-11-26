@@ -285,7 +285,7 @@ ACMD(do_oasis_gedit)
     return;
   }
 
-  IDXTYPE number = NOWHERE;
+  IDXTYPE number = NOTHING;
   bool save      = false;
   if (!isdigit(buf1[0])) {
     if (!str_eq_nocase("save", buf1)) {
@@ -293,7 +293,7 @@ ACMD(do_oasis_gedit)
       return;
     }
     save = true;
-    if ((number = zone_to_save(g, ch, buf2)) == NOWHERE)
+    if ((number = zone_to_save(g, ch, buf2)) == NOTHING)
       return;
   } else
     number = parse_int(buf1);

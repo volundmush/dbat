@@ -9,17 +9,17 @@
 typedef int IDXTYPE;
 constexpr IDXTYPE NOTHING = -1; /* nil reference for objects	*/
 
-constexpr IDXTYPE NOWHERE = NOTHING;
 constexpr IDXTYPE NOBODY  = NOTHING;
 
 /* Various virtual (human-reference) number types. */
-typedef IDXTYPE room_vnum;
+using room_vnum = vnum<room_tag>;
 using obj_vnum = vnum<obj_tag>;
 using mob_vnum  = vnum<mob_tag>;
 using zone_vnum = vnum<zone_tag>;
 using shop_vnum = vnum<shop_tag>;
 using trig_vnum = vnum<trig_tag>;
 using guild_vnum = vnum<guild_tag>;
+
 
 /*
  * Bitvector type for 32 bit unsigned long bitvectors.

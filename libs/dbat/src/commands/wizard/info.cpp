@@ -165,7 +165,7 @@ ACMD(do_vnum)
 static void list_zone_commands_room(GameWorld *g, struct char_data *ch, room_vnum rvnum)
 {
   struct zone_data *zrnum = find_zone_by_thing(g, rvnum);
-  room_vnum rrnum = rvnum, cmd_room = NOWHERE;
+  std::optional<room_vnum> rrnum = rvnum, cmd_room = std::nullopt;
   int subcmd = 0, count = 0;
 
   if (zrnum == nullptr || !room_of(g, rrnum)) {
@@ -180,11 +180,11 @@ static void list_zone_commands_room(GameWorld *g, struct char_data *ch, room_vnu
       case 'O':
       case 'T':
       case 'V':
-        cmd_room = ZOCMD.arg3;
+        cmd_room = room_vnum{ZOCMD.arg3};
         break;
       case 'D':
       case 'R':
-        cmd_room = ZOCMD.arg1;
+        cmd_room = room_vnum{ZOCMD.arg1};
         break;
       default:
         break;
@@ -280,8 +280,8 @@ static void do_stat_room(GameWorld *g, struct char_data *ch)
 
   buf2 = type_name(sector_types, room_get_sector_type(rm));
   send_to_char(g, ch, "Zone: [{:>3d}], VNum: [@g{:>5d}@n], RNum: [{:>5d}], IDNum: [{:>5d}], Type: {}\r\n",
-               room_get_zone(rm)->number, room_get_number(rm), char_get_in_room(ch),
-               (long)room_get_number(rm) + ROOM_ID_BASE, buf2);
+               room_get_zone(rm)->number, room_get_number(rm), raw_or_none(char_get_in_room(ch)),
+               (long)room_get_number(rm).value + ROOM_ID_BASE, buf2);
 
   buf2 = flag_names(room_get_room_flags(rm));
   send_to_char(g, ch, "Room Damage: {:d}, Room Effect: {:d}\r\n", room_get_dmg(rm), room_get_geffect(rm));
@@ -337,10 +337,10 @@ static void do_stat_room(GameWorld *g, struct char_data *ch)
     if (!room_get_dir_option(rm, i))
       continue;
 
-    if (room_get_dir_option(rm, i)->to_room == NOWHERE)
+    if (!(room_get_dir_option(rm, i)->to_room))
       buf1 = " @cNONE@n";
     else
-      buf1 = str_format("@c{:>5d}@n", room_get_dir_option(rm, i)->to_room);
+      buf1 = str_format("@c{:>5d}@n", raw_or_none(room_get_dir_option(rm, i)->to_room));
 
     buf2 = flag_mask_names(room_get_dir_option(rm, i)->exit_info);
 
@@ -388,7 +388,7 @@ static void do_stat_object(GameWorld *g, struct char_data *ch, struct obj_data *
                obj_get_value(j, VAL_ALL_HEALTH), obj_get_value(j, VAL_ALL_MAXHEALTH));
 
   send_to_char(g, ch, "Object loaded in room: @y{:d}@n\r\n",
-               obj_get_room_loaded(j));
+               raw_or_none(obj_get_room_loaded(j)));
 
   send_to_char(g, ch, "Object Material: @y{}@n\r\n",
                material_names[obj_get_value(j, 7)]);
@@ -417,8 +417,8 @@ static void do_stat_object(GameWorld *g, struct char_data *ch, struct obj_data *
   send_to_char(g, ch, "Weight: {:d}, Value: {:d}, Cost/day: {:d}, Timer: {:d}, Min Level: {:d}\r\n",
                obj_get_weight(j), obj_get_cost(j), obj_get_cost_per_day(j), obj_get_timer(j), obj_get_level(j));
 
-  send_to_char(g, ch, "In room: {:d} ({}), ", obj_get_in_room(j),
-               obj_get_in_room(j) == NOWHERE ? "Nowhere" : room_get_name(g, obj_get_in_room(j)));
+  send_to_char(g, ch, "In room: {:d} ({}), ", raw_or_none(obj_get_in_room(j)),
+               !obj_get_in_room(j) ? "Nowhere" : room_get_name(g, obj_get_in_room(j)));
 
   /*
    * NOTE: In order to make it this far, we must already be able to see the
@@ -564,9 +564,9 @@ static void do_stat_character(GameWorld *g, struct char_data *ch, struct char_da
   buf = type_name(genders, char_get_sex(k));
   send_to_char(g, ch, "{} {} '{}'  IDNum: [{:>5d}], In room [{:>5d}], Loadroom : [{:>5d}]\r\n",
                buf, (!char_is_npc(k) ? "PC" : (!char_is_mob(g, k) ? "NPC" : "MOB")),
-               char_get_name(k), char_is_npc(k) ? char_get_id(k) : char_get_idnum(k), char_get_in_room(k), char_is_npc(k) ? char_get_hometown(k) : char_get_load_room(g, k));
+               char_get_name(k), char_is_npc(k) ? char_get_id(k) : char_get_idnum(k), raw_or_none(char_get_in_room(k)), char_is_npc(k) ? raw_or_none(char_get_hometown(k)) : raw_or_none(char_get_load_room(g, k)));
 
-  send_to_char(g, ch, "DROOM: [{:>5d}]\r\n", char_get_droom(k));
+  send_to_char(g, ch, "DROOM: [{:>5d}]\r\n", raw_or_none(char_get_droom(k)));
   if (char_is_mob(g, k)) {
     if (char_get_master_id(k) > -1)
       buf = str_format(", Master: {}", player_name_or(g, char_get_master_id(k), "")); /* none: "(null)", once */
@@ -605,7 +605,7 @@ static void do_stat_character(GameWorld *g, struct char_data *ch, struct char_da
       send_to_char(g, ch, "@RCharacter Deaths@D: @r{:d}@n\r\n", char_get_dcount(k));
     }
 
-    send_to_char(g, ch, "Hometown: [{:d}], Align: [{:>4d}]", char_get_hometown(k),
+    send_to_char(g, ch, "Hometown: [{:d}], Align: [{:>4d}]", raw_or_none(char_get_hometown(k)),
                  char_get_alignment(k));
 
     /*. Display OLC zone for immorts .*/
@@ -854,7 +854,7 @@ namespace {
       free_char(g, victim);
       return;
     }
-    char_to_room(g, victim, 0);
+    char_to_room(g, victim, room_vnum{0});
     if (char_get_admlevel(victim) > char_get_admlevel(ch))
       send_to_char(g, ch, "Sorry, you can't do that.\r\n");
     else
@@ -961,7 +961,7 @@ ACMD(do_vstat)
       return;
     }
     mob = read_mobile(g, r_num);
-    char_to_room(g, mob, 0);
+    char_to_room(g, mob, room_vnum{0});
     do_stat_character(g, ch, mob);
     extract_char(g, mob);
   } else if (is_abbrev(buf, "obj")) {
@@ -1028,7 +1028,7 @@ static std::string zone_summary(GameWorld *g, struct zone_data *zone, bool lista
                                   zone->reset_mode,
                                   zone->bot, zone->top);
 
-    j = (int)g->rooms.vnums_in(zone->bot, zone->top).size();
+    j = (int)g->rooms.vnums_in(room_vnum{zone->bot}, room_vnum{zone->top}).size();
     k = (int)g->obj_proto.vnums_in(obj_vnum{zone->bot}, obj_vnum{zone->top}).size();
     l = (int)g->mob_proto.vnums_in(mob_vnum{zone->bot}, mob_vnum{zone->top}).size();
 
@@ -1140,9 +1140,9 @@ namespace {
         auto *exit = room_get_dir_option(g, r, dir);
         if (!exit)
           continue;
-        if (exit->to_room == 0)
+        if (exit->to_room == room_vnum{0})
           buf += str_format("{:>2d}: (void   ) [{:>5d}] {}{} ({})\r\n", ++k, r, printf_width(room_get_name(g, r), count_color_chars(room_get_name(g, r)) + 40, true), QNRM, dirs[dir]);
-        if (exit->to_room == NOWHERE && exit_description(exit).empty())
+        if (!exit->to_room && exit_description(exit).empty())
           buf += str_format("{:>2d}: (Nowhere) [{:>5d}] {}{} ({})\r\n", ++k, r, printf_width(room_get_name(g, r), count_color_chars(room_get_name(g, r)) + 40, true), QNRM, dirs[dir]);
       }
     send_to_char(g, ch, buf);
@@ -1175,7 +1175,7 @@ namespace {
         continue;
       if (desc_get_connected(d) != CON_PLAYING || char_get_admlevel(ch) < char_get_admlevel(d->character))
         continue;
-      if (!char_can_see(g, ch, d->character) || char_get_in_room(d->character) == NOWHERE)
+      if (!char_can_see(g, ch, d->character) || !char_get_in_room(d->character))
         continue;
       count++;
       send_to_char(g, ch, "{:<10} - snooped by {}.\r\n", char_get_name(d->snooping->character), char_get_name(d->character));
@@ -1517,7 +1517,7 @@ ACMD(do_zcheck)
   struct zone_data *zrnum;
   struct obj_data *obj;
   struct char_data *mob = nullptr;
-  room_vnum exroom      = 0;
+  std::optional<room_vnum> exroom{0};
   int ac                = 0;
   int affs              = 0, tohit, todam, value;
   int j = 0, k = 0, l = 0, m = 0; bool found = false; /* found is used as a 'send now' flag*/
@@ -1739,7 +1739,7 @@ ACMD(do_zcheck)
         if (!room_get_dir_option(g, i, j))
           continue;
         exroom = room_get_dir_option(g, i, j)->to_room;
-        if (exroom == NOWHERE)
+        if (!exroom)
           continue;
         if (room_get_zone(g, exroom) == zrnum)
           continue;
@@ -1749,7 +1749,7 @@ ACMD(do_zcheck)
         for (k = 0; offlimit_zones[k] != -1; k++) {
           if (room_get_zone(g, exroom) == find_zone(g, zone_vnum{offlimit_zones[k]}) && (found = true))
             buf += str_format("- Exit {} cannot connect to {:d} (zone off limits).\r\n",
-                              dirs[j], exroom);
+                              dirs[j], raw_or_none(exroom));
         } /* for (k.. */
       } /* cycle directions */
 
@@ -1831,7 +1831,7 @@ static void mob_checkload(GameWorld *g, struct char_data *ch, mob_vnum mvnum)
       if (mob_vnum{ZCMD2.arg1} == mrnum) {
         send_to_char(g, ch, "  [{:>5d}] {} ({:d} MAX)\r\n",
                      ZCMD2.arg3,
-                     room_get_name(g, ZCMD2.arg3),
+                     room_get_name(g, room_vnum{ZCMD2.arg3}),
                      ZCMD2.arg2);
         count += 1;
       }
@@ -1845,8 +1845,8 @@ static void obj_checkload(GameWorld *g, struct char_data *ch, obj_vnum ovnum)
 {
   int cmd_no, count = 0;
   obj_vnum ornum       = ovnum;
-  room_vnum lastroom_v = 0;
-  room_vnum lastroom_r = 0;
+  room_vnum lastroom_v{0};
+  room_vnum lastroom_r{0};
   mob_vnum lastmob_r{};
 
   if (!obj_proto_of(g, ornum)) {
@@ -1861,13 +1861,13 @@ static void obj_checkload(GameWorld *g, struct char_data *ch, obj_vnum ovnum)
     for (cmd_no = 0; ZCMD2.command != 'S'; cmd_no++) {
       switch (ZCMD2.command) {
         case 'M':
-          lastroom_v = ZCMD2.arg3;
-          lastroom_r = ZCMD2.arg3;
+          lastroom_v = room_vnum{ZCMD2.arg3};
+          lastroom_r = room_vnum{ZCMD2.arg3};
           lastmob_r  = mob_vnum{ZCMD2.arg1};
           break;
         case 'O': /* read an object */
-          lastroom_v = ZCMD2.arg3;
-          lastroom_r = ZCMD2.arg3;
+          lastroom_v = room_vnum{ZCMD2.arg3};
+          lastroom_r = room_vnum{ZCMD2.arg3};
           if (obj_vnum{ZCMD2.arg1} == ornum) {
             send_to_char(g, ch, "  [{:>5d}] {} ({:d} Max)\r\n",
                          lastroom_v,
@@ -1908,8 +1908,8 @@ static void obj_checkload(GameWorld *g, struct char_data *ch, obj_vnum ovnum)
           }
           break;
         case 'R': /* rem obj from room */
-          lastroom_v = ZCMD2.arg1;
-          lastroom_r = ZCMD2.arg1;
+          lastroom_v = room_vnum{ZCMD2.arg1};
+          lastroom_r = room_vnum{ZCMD2.arg1};
           if (obj_vnum{ZCMD2.arg2} == ornum) {
             send_to_char(g, ch, "  [{:>5d}] {} (Removed from room)\r\n",
                          lastroom_v,
@@ -1929,8 +1929,8 @@ static void trg_checkload(GameWorld *g, struct char_data *ch, trig_vnum tvnum)
 {
   int cmd_no; bool found = false;
   trig_index_data *trnum = find_trigger(g, tvnum);
-  room_vnum lastroom_v = 0;
-  room_vnum lastroom_r     = 0;
+  room_vnum lastroom_v{0};
+  room_vnum lastroom_r{0};
   mob_vnum lastmob_r{};
   obj_vnum lastobj_r{0};
 
@@ -1947,13 +1947,13 @@ static void trg_checkload(GameWorld *g, struct char_data *ch, trig_vnum tvnum)
     for (cmd_no = 0; ZCMD2.command != 'S'; cmd_no++) {
       switch (ZCMD2.command) {
         case 'M':
-          lastroom_v = ZCMD2.arg3;
-          lastroom_r = ZCMD2.arg3;
+          lastroom_v = room_vnum{ZCMD2.arg3};
+          lastroom_r = room_vnum{ZCMD2.arg3};
           lastmob_r  = mob_vnum{ZCMD2.arg1};
           break;
         case 'O': /* read an object */
-          lastroom_v = ZCMD2.arg3;
-          lastroom_r = ZCMD2.arg3;
+          lastroom_v = room_vnum{ZCMD2.arg3};
+          lastroom_r = room_vnum{ZCMD2.arg3};
           lastobj_r  = obj_vnum{ZCMD2.arg1};
           break;
         case 'P': /* object to object */
@@ -1966,8 +1966,8 @@ static void trg_checkload(GameWorld *g, struct char_data *ch, trig_vnum tvnum)
           lastobj_r = obj_vnum{ZCMD2.arg1};
           break;
         case 'R': /* rem obj from room */
-          lastroom_v = 0;
-          lastroom_r = 0;
+          lastroom_v = room_vnum{0};
+          lastroom_r = room_vnum{0};
           lastobj_r  = obj_vnum{0};
           lastmob_r  = mob_vnum{0};
           break;

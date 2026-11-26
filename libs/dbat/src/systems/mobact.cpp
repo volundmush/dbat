@@ -40,7 +40,7 @@ static bool player_present(GameWorld *g, struct char_data *ch)
 
   bool found = false;
 
-  if (char_get_in_room(ch) == NOWHERE)
+  if (!char_get_in_room(ch))
     return false;
 
   for (char_data *vict : room_people(g, char_get_in_room(ch))) {

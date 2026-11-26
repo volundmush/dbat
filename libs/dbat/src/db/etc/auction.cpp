@@ -21,7 +21,7 @@
 void auc_save(GameWorld *g)
 {
   io::text_writer out(AUCTION_FILE);
-  for (obj_data *obj : room_contents(g, 80))
+  for (obj_data *obj : room_contents(g, room_vnum{80}))
     if (obj)
       /* an object no one put up (an imm's, say) has "(null)" for its seller, as printf wrote the null: an empty
          word would leave the line a field short */

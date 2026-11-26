@@ -133,31 +133,31 @@ ACMD(do_recall)
   }
   send_to_char(g, ch, "You disappear in a burst of light!\r\n");
   act(g, "$n disappears in a burst of light!", false, ch, nullptr, nullptr, act_to::room);
-  if (!room_of(g, 2))
+  if (!room_of(g, room_vnum{2}))
     return;
   char_from_room(g, ch);
-  char_to_room(g, ch, 2);
+  char_to_room(g, ch, room_vnum{2});
   look_at_room(g, char_get_in_room(ch), ch, 0);
   char_set_load_room(g, ch, char_get_in_room(ch));
 }
 
 /* take a string, and return a room vnum, or NOWHERE.. used for goto, at, etc.  -je 4/6/93 */
-room_vnum find_target_room(GameWorld *g, struct char_data *ch, std::string_view rawroomstr)
+std::optional<room_vnum> find_target_room(GameWorld *g, struct char_data *ch, std::string_view rawroomstr)
 {
-  room_vnum location = NOWHERE;
+  std::optional<room_vnum> location = std::nullopt;
   struct room_data *rm;
 
   std::string roomstr = take_arg(rawroomstr);
 
   if (roomstr.empty()) {
     send_to_char(g, ch, "You must supply a room number or name.\r\n");
-    return (NOWHERE);
+    return std::nullopt;
   }
 
   if (isdigit(roomstr[0]) && roomstr.find('.') == std::string::npos) {
-    if (!room_of(g, location = parse_int(roomstr))) {
+    if (!room_of(g, location = room_vnum{parse_int(roomstr)})) {
       send_to_char(g, ch, "No room exists with that number.\r\n");
-      return (NOWHERE);
+      return std::nullopt;
     }
   } else {
     struct char_data *target_mob;
@@ -167,27 +167,27 @@ room_vnum find_target_room(GameWorld *g, struct char_data *ch, std::string_view 
 
     num = get_number(mobobjstr);
     if ((target_mob = get_char_vis(g, ch, mobobjstr, &num, find_flag::char_world)) != nullptr) {
-      if ((location = char_get_in_room(target_mob)) == NOWHERE) {
+      if (!((location = char_get_in_room(target_mob)))) {
         send_to_char(g, ch, "That character is currently lost.\r\n");
-        return (NOWHERE);
+        return std::nullopt;
       }
     } else if ((target_obj = get_obj_vis(g, ch, mobobjstr, &num)) != nullptr) {
-      if (obj_get_in_room(target_obj) != NOWHERE)
+      if (obj_get_in_room(target_obj).has_value())
         location = obj_get_in_room(target_obj);
-      else if (obj_get_carried_by(target_obj) && char_get_in_room(obj_get_carried_by(target_obj)) != NOWHERE)
+      else if (obj_get_carried_by(target_obj) && char_get_in_room(obj_get_carried_by(target_obj)).has_value())
         location = char_get_in_room(obj_get_carried_by(target_obj));
-      else if (obj_get_worn_by(target_obj) && char_get_in_room(obj_get_worn_by(target_obj)) != NOWHERE)
+      else if (obj_get_worn_by(target_obj) && char_get_in_room(obj_get_worn_by(target_obj)).has_value())
         location = char_get_in_room(obj_get_worn_by(target_obj));
 
-      if (location == NOWHERE) {
+      if (!location) {
         send_to_char(g, ch, "That object is currently not in a room.\r\n");
-        return (NOWHERE);
+        return std::nullopt;
       }
     }
 
-    if (location == NOWHERE) {
+    if (!location) {
       send_to_char(g, ch, "Nothing exists by that name.\r\n");
-      return (NOWHERE);
+      return std::nullopt;
     }
   }
 
@@ -199,12 +199,12 @@ room_vnum find_target_room(GameWorld *g, struct char_data *ch, std::string_view 
 
   if ((!can_edit_zone(g, ch, room_get_zone(rm)) && char_get_admlevel(ch) < ADMLVL_GOD) && zone_flagged(g, room_get_zone(rm), zone_flag::quest)) {
     send_to_char(g, ch, "This target is in a quest zone.\r\n");
-    return (NOWHERE);
+    return std::nullopt;
   }
 
   if ((char_get_admlevel(ch) < ADMLVL_VICE) && zone_flagged(g, room_get_zone(rm), zone_flag::noimmort)) {
     send_to_char(g, ch, "This target is in a zone closed to all.\r\n");
-    return (NOWHERE);
+    return std::nullopt;
   }
 
   if (room_flagged(g, location, room_flag::godroom))
@@ -212,7 +212,7 @@ room_vnum find_target_room(GameWorld *g, struct char_data *ch, std::string_view 
   else
     return (location);
 
-  return (NOWHERE);
+  return std::nullopt;
 }
 
 ACMD(do_at)
@@ -229,11 +229,11 @@ ACMD(do_at)
     send_to_char(g, ch, "What do you want to do there?\r\n");
     return;
   }
-  room_vnum location = find_target_room(g, ch, buf);
-  if (location == NOWHERE)
+  std::optional<room_vnum> location = find_target_room(g, ch, buf);
+  if (!location)
     return;
 
-  room_vnum original_loc = char_get_in_room(ch);
+  std::optional<room_vnum> original_loc = char_get_in_room(ch);
   char_from_room(g, ch);
   char_to_room(g, ch, location);
   command_interpreter(g, ch, command);
@@ -245,8 +245,8 @@ ACMD(do_at)
 
 ACMD(do_goto)
 {
-  room_vnum location = find_target_room(g, ch, argument);
-  if (location == NOWHERE)
+  std::optional<room_vnum> location = find_target_room(g, ch, argument);
+  if (!location)
     return;
   if (char_plr_flagged(ch, player_flag::healt)) {
     send_to_char(g, ch, "They are inside a healing tank!\r\n");
@@ -326,8 +326,8 @@ ACMD(do_teleport)
     send_to_char(g, ch, refusal);
     return;
   }
-  room_vnum target = find_target_room(g, ch, buf2);
-  if (target == NOWHERE)
+  std::optional<room_vnum> target = find_target_room(g, ch, buf2);
+  if (!target)
     return;
   if (char_plr_flagged(victim, player_flag::healt)) {
     send_to_char(g, ch, "They are inside a healing tank!\r\n");
@@ -610,7 +610,7 @@ ACMD(do_force)
 
   send_to_char(g, ch, CONFIG_OK);
   if (str_eq_nocase("room", arg)) {
-    mudlog(g, LOG_NRM, log_level, true, "(GC) {} forced room {:d} to {}", char_get_name(ch), char_get_in_room(ch), to_force);
+    mudlog(g, LOG_NRM, log_level, true, "(GC) {} forced room {:d} to {}", char_get_name(ch), raw_or_none(char_get_in_room(ch)), to_force);
     for (char_data *tch : room_people(g, char_get_in_room(ch))) {
       if (!char_is_npc(tch) && char_get_admlevel(tch) >= char_get_admlevel(ch))
         continue;
@@ -711,7 +711,7 @@ ACMD(do_zpurge)
     send_to_char(g, ch, "You cannot purge that zone. Try {:d}.\r\n", raw_or_none(char_get_olc_zone(g, ch)));
     return;
   }
-  for (room_vnum room = genolc_zone_bottom(g, stored); room <= stored->top; room++) {
+  for (room_vnum room{genolc_zone_bottom(g, stored)}; room.value <= stored->top; room.value++) {
     if (!room_of(g, room))
       continue;
     for (char_data *mob : room_people(g, room))

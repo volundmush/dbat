@@ -400,12 +400,12 @@ namespace {
         products_menu(g, d);
         return;
       case mode::new_room:
-        if (n != NOWHERE && !room_of(g, n)) {
+        if (n != NOTHING && !room_of(g, room_vnum{n})) {
           write_to_output(g, d, "That room does not exist, try again : ");
           return;
         }
         if (n >= 0)
-          shop.in_room.push_back(n);
+          shop.in_room.push_back(room_vnum{n});
         rooms_menu(g, d);
         return;
       case mode::delete_room:
@@ -461,7 +461,7 @@ ACMD(do_oasis_sedit)
     return;
   }
 
-  IDXTYPE number = NOWHERE;
+  IDXTYPE number = NOTHING;
   bool save      = false;
   if (!isdigit(buf1[0])) {
     if (!str_eq_nocase("save", buf1)) {
@@ -469,7 +469,7 @@ ACMD(do_oasis_sedit)
       return;
     }
     save = true;
-    if ((number = zone_to_save(g, ch, buf2)) == NOWHERE)
+    if ((number = zone_to_save(g, ch, buf2)) == NOTHING)
       return;
   } else
     number = parse_int(buf1);

@@ -43,8 +43,8 @@ struct zone_data {
   std::string builders;                   /* namelist of builders allowed to modify this zone.		  */
   int lifespan{};                         /* how long between resets (minutes)  */
   int age{};                              /* current age of this zone (minutes) */
-  room_vnum bot{};                        /* starting room number for this zone */
-  room_vnum top{};                        /* upper limit for rooms in this zone */
+  int bot{};                              /* starting number for this zone: of its rooms, objects, mobs and the rest */
+  int top{};                              /* upper limit for the zone's numbers, of every family */
   int reset_mode{};                       /* conditions for reset (see below)   */
   int min_level{};                        /* Minimum level to enter zone        */
   int max_level{};                        /* Max Mortal level to enter zone     */

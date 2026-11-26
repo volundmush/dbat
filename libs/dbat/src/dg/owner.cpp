@@ -10,7 +10,7 @@ long owner_uid(const owner_ptr &go)
 {
   return std::visit(overloaded{[](char_data *ch) { return (long)char_get_id(ch); },
                                [](obj_data *obj) { return (long)obj_get_id(obj); },
-                               [](room_data *room) { return (long)room_get_number(room) + ROOM_ID_BASE; }},
+                               [](room_data *room) { return (long)room_get_number(room).value + ROOM_ID_BASE; }},
                     go);
 }
 
@@ -31,7 +31,7 @@ std::optional<owner_ptr> script_owner::resolve(GameWorld *g) const
         return owner_ptr{obj};
       break;
     case owner_kind::room:
-      if (room_data *room = room_of(g, (room_vnum)(id - ROOM_ID_BASE)))
+      if (room_data *room = room_of(g, room_vnum{static_cast<int>(id - ROOM_ID_BASE)}))
         return owner_ptr{room};
       break;
   }

@@ -17,7 +17,7 @@
 
 namespace {
 
-using time_field = std::variant<std::nullptr_t, time_t GameWorld::*, int GameWorld::*>;
+using time_field = std::variant<std::nullptr_t, time_t GameWorld::*, int GameWorld::*, std::optional<room_vnum> GameWorld::*>;
 
 /* nullptr is the beginning of the game's time */
 const auto time_fields = std::to_array<time_field>({
@@ -62,6 +62,12 @@ struct field_reader {
     if (in.number(n))
       g->*f = n;
   }
+  void operator()(std::optional<room_vnum> GameWorld::*f) const
+  {
+    int n = 0;
+    if (in.number(n))
+      g->*f = vnum_or_none<room_vnum>(n);
+  }
   void read(time_t &t) const
   {
     long long n = 0;
@@ -93,8 +99,10 @@ void save_mud_time(GameWorld *g, struct time_info_data *when)
       out.print("{:d}\n", static_cast<long long>(mud_time_to_secs(g, when)));
     else if (auto *t = std::get_if<time_t GameWorld::*>(&field))
       out.print("{:d}\n", static_cast<long long>(g->**t));
+    else if (auto *n = std::get_if<int GameWorld::*>(&field))
+      out.print("{:d}\n", g->**n);
     else
-      out.print("{:d}\n", g->*std::get<int GameWorld::*>(field));
+      out.print("{:d}\n", raw_or_none(g->*std::get<std::optional<room_vnum> GameWorld::*>(field)));
   }
   out.commit();
 }

@@ -212,9 +212,9 @@ static char_data *sweep_linkless_bodies(GameWorld *g, int id, char_data *target,
       continue;
     }
     /* we've found a duplicate - blow him away, dumping his eq in limbo. */
-    if (char_get_in_room(ch) != NOWHERE)
+    if (char_get_in_room(ch).has_value())
       char_from_room(g, ch);
-    char_to_room(g, ch, 1);
+    char_to_room(g, ch, room_vnum{1});
     extract_char(g, ch);
   }
   return target;
@@ -289,7 +289,7 @@ static bool perform_dupe_check(GameWorld *g, struct descriptor_data *d)
    frozen), else the Void. */
 static room_vnum start_room(GameWorld *g, struct char_data *ch)
 {
-  IDXTYPE load_room = char_get_load_room(g, ch);
+  std::optional<room_vnum> load_room = char_get_load_room(g, ch);
 
   /* If char was saved with NOWHERE, or the room is gone... */
   if (!room_of(g, load_room))
@@ -297,8 +297,8 @@ static room_vnum start_room(GameWorld *g, struct char_data *ch)
   if (char_plr_flagged(ch, player_flag::frozen))
     load_room = CONFIG_FROZEN_START;
   if (!room_of(g, load_room)) /* a builder deleted the start room */
-    load_room = 0;            /* The Void */
-  return load_room;
+    load_room = room_vnum{0};   /* The Void */
+  return *load_room;
 }
 
 /* Puts the player in the game and their start room, loads what they saved (returning Crash_load's result), and
@@ -432,9 +432,9 @@ int enter_player_game(GameWorld *g, struct descriptor_data *d)
 }
 
 /* A builder can delete any of the rooms that players get sent to, while the game is running. */
-static room_vnum room_or_void(GameWorld *g, room_vnum vnum)
+static room_vnum room_or_void(GameWorld *g, std::optional<room_vnum> vnum)
 {
-  return room_of(g, vnum) ? vnum : 0;
+  return room_of(g, vnum) ? *vnum : room_vnum{0};
 }
 
 /* RPP for everyone playing (not staff) not yet paid for this payout: 1 for a player count within 4 of the record, 2
@@ -958,12 +958,12 @@ static void state_rmotd(GameWorld *g, struct descriptor_data *d, std::string_vie
    Void if it's gone), else room 300; otherwise they look around where they are. */
 static void settle_entered_player(GameWorld *g, struct char_data *ch)
 {
-  if (char_get_in_room(ch) <= 1 && char_get_load_room(g, ch) != NOWHERE) {
+  if (char_get_in_room(ch) <= room_vnum{1} && (char_get_load_room(g, ch)).has_value()) {
     char_from_room(g, ch);
     char_to_room(g, ch, room_or_void(g, char_get_load_room(g, ch)));
-  } else if (char_get_in_room(ch) <= 1) {
+  } else if (char_get_in_room(ch) <= room_vnum{1}) {
     char_from_room(g, ch);
-    char_to_room(g, ch, room_or_void(g, 300));
+    char_to_room(g, ch, room_or_void(g, room_vnum{300}));
   } else {
     look_at_room(g, char_get_in_room(ch), ch, 0);
   }

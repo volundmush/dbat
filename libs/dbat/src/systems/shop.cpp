@@ -1167,7 +1167,7 @@ static void shopping_list(GameWorld *g, std::string_view arg, struct char_data *
   }
 }
 
-bool ok_shop_room(GameWorld *g, struct shop_data *shop, room_vnum room)
+bool ok_shop_room(GameWorld *g, struct shop_data *shop, std::optional<room_vnum> room)
 {
   return std::ranges::contains(shop_rooms(shop), room);
 }
@@ -1285,7 +1285,7 @@ static void list_all_shops(GameWorld *g, struct char_data *ch)
       buf1 = str_format("{:>6d}", mob_index_of(g, shop_get_keeper(shop))->vnum);
 
     buf += str_format("{:>3d}   {:>6d}   {:>6d}    {}   {:>3.2f}   {:>3.2f}    {}\r\n",
-                      number, shop_get_vnum(shop), shop_rooms(shop).empty() ? NOWHERE : shop_rooms(shop)[0], buf1,
+                      number, shop_get_vnum(shop), shop_rooms(shop).empty() ? -1 : shop_rooms(shop)[0].value, buf1,
                       shop_get_profit_sell(shop), shop_get_profit_buy(shop),
                       customer_string(g, shop, false));
   }

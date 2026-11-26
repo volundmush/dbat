@@ -30,7 +30,7 @@ void fly_zone(GameWorld *g, struct zone_data *zone, std::string_view messg, stru
     return;
 
   for (descriptor_data *i : each_desc(g)) {
-    if (!i->connected && i->character && char_is_awake(i->character) && char_is_outside(g, i->character) && (char_get_in_room(i->character) != NOWHERE) && (room_get_zone(g, char_get_in_room(i->character)) == zone) && i->character != ch) {
+    if (!i->connected && i->character && char_is_awake(i->character) && char_is_outside(g, i->character) && (char_get_in_room(i->character).has_value()) && (room_get_zone(g, char_get_in_room(i->character)) == zone) && i->character != ch) {
       if (char_plr_flagged(i->character, player_flag::disguised)) {
         write_to_output(g, i, "A disguised figure {}", messg);
       } else {

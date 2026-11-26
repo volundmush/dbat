@@ -223,11 +223,11 @@ ACMD(do_shuffle)
   /* quirk: everything in the case goes to room 48, but only the cards come back */
   for (obj_data *obj : obj_contents(g, *box)) {
     obj_from_obj(g, obj);
-    obj_to_room(g, obj, 48);
+    obj_to_room(g, obj, room_vnum{48});
   }
   /* Back in the case: each card a quarter of the time, round and round, until only one is left, which goes last. */
   while (count > 0) {
-    for (obj_data *card : room_contents(g, 48) | std::views::filter(is_card)) {
+    for (obj_data *card : room_contents(g, room_vnum{48}) | std::views::filter(is_card)) {
       if (count > 1 && rand_number(g, 1, 4) != 3)
         continue;
       if (count < 1)
@@ -390,7 +390,7 @@ namespace {
     const obj_vnum interior{raw_or_none(obj_get_vnum(g, ship)) + 1000}; /* quirk: 999 for a ship with no prototype */
     for (obj_data *k : each_obj(g) | std::views::filter([&](obj_data *o) { return obj_get_vnum(g, o) == interior; })) {
       extract_obj(g, k);
-      room_vnum was_in = obj_get_in_room(ship);
+      std::optional<room_vnum> was_in = obj_get_in_room(ship);
       obj_from_room(g, ship);
       obj_to_room(g, ship, was_in);
     }

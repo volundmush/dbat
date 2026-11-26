@@ -326,7 +326,7 @@ static void check_chained_field_on_a_short_variable(void)
   struct char_data *mob = read_mobile(g, mob_vnum{300});
   trig_data trig{};
 
-  char_to_room(g, mob, 300);
+  char_to_room(g, mob, room_vnum{300});
   add_char_uid_var(&trig, "x", mob, 0);
   add_char_uid_var(&trig, "actor", mob, 0);
   std::string want = var_subst(g, mob, nullptr, &trig, "%actor.id.strlen%");
@@ -341,7 +341,7 @@ static void check_variable_left_open_at_the_end(void)
   struct char_data *mob = read_mobile(g, mob_vnum{300});
   trig_data trig{};
 
-  char_to_room(g, mob, 300);
+  char_to_room(g, mob, room_vnum{300});
   add_char_uid_var(&trig, "actor", mob, 0);
   CHECK(var_subst(g, mob, nullptr, &trig, "hello %actor.name") ==
         std::string("hello ") + char_get_name(mob));
@@ -605,7 +605,7 @@ static void check_old_binary_houses_are_read(void)
   io::loaded<house_control_file> file = read_house_control();
   CHECK(file && file->converted && file->houses.size() == 1);
   const house_control_rec &h = file->houses[0];
-  CHECK(h.vnum == 300 && h.atrium == 301 && h.exit_num == -1 && h.built_on == 1000 && h.mode == 3);
+  CHECK(h.vnum == room_vnum{300} && h.atrium == room_vnum{301} && h.exit_num == -1 && h.built_on == 1000 && h.mode == 3);
   CHECK(h.owner == 42 && h.num_of_guests == MAX_GUESTS && h.guests[0] == 5 && h.last_payment == 2000);
   CHECK(house_flags_number(h.bitvector) == 6 && h.builtby == 77 && h.spare7 == 8);
 
@@ -659,7 +659,7 @@ static void check_house_records_past_their_limits(void)
 {
   GameWorld *g         = th_boot();
   struct char_data *ch = th_player(g, "Tester", ADMLVL_NONE);
-  room_vnum room       = char_get_in_room(ch);
+  std::optional<room_vnum> room = char_get_in_room(ch);
   std::string text     = "#350\n0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\nXAP\n~\n~\n.~\n~\n2 0 0 0 0 0 0 0\n";
 
   for (int i = 0; i < SPELLBOOK_SIZE + 5; i++)
@@ -951,7 +951,7 @@ static void check_auction_list_leaves_player_names_alone(void)
 
   equip_char(g, ch, read_object(g, obj_vnum{70}), WEAR_EYE); /* any scouter will do */
   struct obj_data *lot = read_object(g, obj_vnum{70});
-  obj_to_room(g, lot, 80); /* the auction house */
+  obj_to_room(g, lot, room_vnum{80}); /* the auction house */
   obj_set_aucter(lot, owner.id);
   obj_set_curBidder(lot, -1);
   obj_set_bid(lot, 100);
@@ -1550,15 +1550,15 @@ static void check_new_prototypes_leave_other_editors_alone(void)
   /* room 300's commands in the zone, in order: zedit's copy of them is saved back over them below */
   auto room_commands = [&](std::vector<int> &out) {
     struct zone_data *zone = find_zone_by_thing(g, 300);
-    room_vnum at           = NOWHERE;
+    std::optional<room_vnum> at;
     for (const reset_com &c : zone->cmd) {
       if (c.command == 'S')
         break;
       if (strchr("MOTV", c.command))
-        at = c.arg3;
+        at = room_vnum{c.arg3};
       else if (strchr("DR", c.command))
-        at = c.arg1;
-      if (at == 300)
+        at = room_vnum{c.arg1};
+      if (at == room_vnum{300})
         out.push_back(c.arg1 * 7 + c.arg3);
     }
   };
@@ -1583,7 +1583,7 @@ static void check_new_prototypes_leave_other_editors_alone(void)
   th_type(g, maker, "A new room");
   th_type(g, maker, "q");
   th_type(g, maker, "y");
-  CHECK(room_of(g, 306) != nullptr);
+  CHECK(room_of(g, room_vnum{306}) != nullptr);
 
   th_type(g, zoner, "l"); /* a change, so that zedit saves the room's commands */
   th_type(g, zoner, "30");
@@ -1649,7 +1649,7 @@ static void check_editor_saves_and_aborts(void)
   th_type(g, ch, "/a");
   th_type(g, ch, "q");
   th_type(g, ch, "y");
-  std::string_view description = room_get_description(g, 301);
+  std::string_view description = room_get_description(g, room_vnum{301});
   CHECK(description == "An inserted line.\r\nA fresh line.\r\n");
   th_shutdown(g);
 }
@@ -1692,7 +1692,7 @@ static void check_zone_range_keeps_what_is_in_it(void)
   th_type(g, ch, "y");
   CHECK(zone->bot == bot);
   CHECK(zone->top == top);
-  CHECK(room_of(g, 301));
+  CHECK(room_of(g, room_vnum{301}));
   th_shutdown(g);
 }
 
@@ -1941,7 +1941,7 @@ static void check_long_zone_echo(void)
   CHECK(mob != nullptr);
   char_to_room(g, mob, char_get_in_room(ch));
   std::string text(MAX_INPUT_LENGTH + 100, 'x');
-  std::string line = std::to_string(char_get_in_room(ch)) + " " + text + "END";
+  std::string line = std::to_string(raw_or_none(char_get_in_room(ch))) + " " + text + "END";
   do_mzoneecho(g, mob, line.data(), 0, 0);
   CHECK(saw(ch, "xxxEND"));
   CHECK_AUDIT(g);
@@ -1956,12 +1956,12 @@ static void check_mload_mob_into_a_room(void)
   struct char_data *ch  = th_player(g, "Tester", ADMLVL_NONE);
   struct char_data *mob = read_mobile(g, mob_vnum{300});
 
-  CHECK(mob != nullptr && room_of(g, 301) != nullptr);
+  CHECK(mob != nullptr && room_of(g, room_vnum{301}) != nullptr);
   char_to_room(g, mob, char_get_in_room(ch));
-  CHECK(char_get_in_room(ch) != 301);
+  CHECK(char_get_in_room(ch) != room_vnum{301});
   auto in_301 = [&]() {
     int n = 0;
-    for (char_data *tch : room_people(g, 301))
+    for (char_data *tch : room_people(g, room_vnum{301}))
       if (char_get_mob_vnum(g, tch) == mob_vnum{300})
         n++;
     return n;
@@ -2034,12 +2034,12 @@ static void check_sensing_keeps_no_copies(void)
   struct char_data *ch  = th_player(g, "Sensed", 0);
   struct char_data *tch = th_player(g, "Senser", 0);
 
-  room_set_flag(g, 300, room_flag::earth, true);
-  room_set_flag(g, 301, room_flag::earth, true);
+  room_set_flag(g, room_vnum{300}, room_flag::earth, true);
+  room_set_flag(g, room_vnum{301}, room_flag::earth, true);
   char_from_room(g, ch);
-  char_to_room(g, ch, 300);
+  char_to_room(g, ch, room_vnum{300});
   char_from_room(g, tch);
-  char_to_room(g, tch, 301);
+  char_to_room(g, tch, room_vnum{301});
   char_set_skills_base(tch, SKILL_SENSE, 50);
 
   send_to_sense(g, 1, "landing on the planet", ch);
@@ -2181,10 +2181,10 @@ static void check_exit_list_names_northwest(void)
   struct char_data *ch = th_player(g, "Wizard", ADMLVL_IMPL);
 
   auto *exit    = new room_direction_data();
-  exit->to_room = 301;
-  room_set_dir_option(g, 300, 6, exit);
+  exit->to_room = room_vnum{301};
+  room_set_dir_option(g, room_vnum{300}, 6, exit);
   char_from_room(g, ch);
-  char_to_room(g, ch, 300);
+  char_to_room(g, ch, room_vnum{300});
   th_type(g, ch, "exits");
   CHECK(saw(ch, "Northwest"));
   CHECK_AUDIT(g);
@@ -2371,7 +2371,7 @@ static void check_defending_someone_else_lets_go_of_the_first(void)
   CHECK_AUDIT(g);
   /* one defender at a time: a second takes over from the first, who may not be there to see it */
   char_from_room(g, ch);
-  char_to_room(g, ch, 301);
+  char_to_room(g, ch, room_vnum{301});
   th_take_output(g, ch);
   th_type(g, rival, "defend second");
   CHECK(saw(ch, "no longer defending"));
@@ -2594,7 +2594,7 @@ static void check_substituting_stops_at_the_longest_line(void)
   struct char_data *mob = read_mobile(g, mob_vnum{300});
   trig_data with{}, full{};
 
-  char_to_room(g, mob, 300);
+  char_to_room(g, mob, room_vnum{300});
   for (trig_data *t : {&with, &full}) {
     add_char_uid_var(t, "actor", mob, 0);
     add_var(t->var_list, "big", std::string(MAX_INPUT_LENGTH, 'x'), 0);
@@ -2845,8 +2845,8 @@ static void check_start_room_missing_from_the_world(void)
 
   th_before_boot(point_config_at_a_missing_room);
   g = th_boot(); /* used to refuse to start */
-  CHECK(g->r_mortal_start_room == 0);
-  CHECK(g->r_immort_start_room != NOWHERE);
+  CHECK(g->r_mortal_start_room == room_vnum{0});
+  CHECK(g->r_immort_start_room != room_vnum{-1});
   CHECK_AUDIT(g);
   th_shutdown(g);
 }
@@ -2956,7 +2956,7 @@ static void check_shadow_dragon_missing_from_the_world(void)
   th_before_boot(save_a_shadow_dragon_that_does_not_exist);
   g = th_boot();
   CHECK(!mob_proto_of(g, SHADOW_DRAGON1_VNUM)); /* or this checks nothing */
-  CHECK(g->SHADOW_DRAGON1 == -1);
+  CHECK(!g->SHADOW_DRAGON1);
   CHECK_AUDIT(g);
   th_shutdown(g);
 }
@@ -2970,7 +2970,7 @@ static void check_homing_ball_that_someone_is_carrying(void)
   struct obj_data *other   = read_object(g, obj_vnum{350});
 
   char_from_room(g, target);
-  char_to_room(g, target, 301);
+  char_to_room(g, target, room_vnum{301});
   obj_to_char(g, other, ch);
   obj_to_char(g, ball, ch);
   obj_set_kicharge(ball, 100);
@@ -2978,7 +2978,7 @@ static void check_homing_ball_that_someone_is_carrying(void)
   obj_set_target(ball, target);
   homing_update(g);
   CHECK(obj_get_carried_by(ball) == ch);
-  CHECK(obj_get_in_room(ball) == NOWHERE);
+  CHECK(!obj_get_in_room(ball));
   CHECK_AUDIT(g);
   th_shutdown(g);
 }

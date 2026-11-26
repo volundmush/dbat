@@ -151,13 +151,13 @@ SPECIAL(pet_shops)
 {
   std::string buf;
   std::string pet_name;
-  room_vnum pet_room;
+  std::optional<room_vnum> pet_room;
   struct char_data *pet;
 
   /* The pets wait in the room after this one. */
   {
-    struct room_data *next = g->rooms.after(char_get_in_room(ch));
-    pet_room               = next ? room_get_number(next) : NOWHERE;
+    struct room_data *next = g->rooms.after(char_get_in_room(ch).value_or(room_vnum{-1})); /* nowhere, as -1: before every room */
+    pet_room               = next ? std::optional{room_get_number(next)} : std::nullopt;
   }
 
   if (CMD_IS(g, "list")) {
@@ -223,7 +223,7 @@ SPECIAL(auction)
   bool found = false;
 
   /* Gross. */
-  auct_room = 80;
+  auct_room = room_vnum{80};
 
   if (CMD_IS(g, "cancel")) {
 

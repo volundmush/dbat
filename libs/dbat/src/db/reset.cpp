@@ -53,26 +53,26 @@ static bool prereset_gauntlet_zone(GameWorld *g)
   /* The mobs in the gauntlet are ALL reset here... */
   std::array<gauntlet_mob, NUM_GAUNTLET_ROOMS> gauntlet_mobs = {{
       /* room vnum   mob vnum */
-      {2403, mob_vnum{2400}},
-      {2405, mob_vnum{2401}},
-      {2407, mob_vnum{2402}},
-      {2409, mob_vnum{2403}},
-      {2411, mob_vnum{2404}},
-      {2413, mob_vnum{2405}},
-      {2415, mob_vnum{2406}},
-      {2417, mob_vnum{2407}},
-      {2419, mob_vnum{2408}},
-      {2421, mob_vnum{2409}},
-      {2423, mob_vnum{2410}},
-      {2425, mob_vnum{2411}},
-      {2427, mob_vnum{2412}},
-      {2429, mob_vnum{2413}},
-      {2431, mob_vnum{2414}},
-      {2433, mob_vnum{2415}},
-      {2435, mob_vnum{2416}},
-      {2437, mob_vnum{2417}},
-      {2439, mob_vnum{2418}},
-      {2441, mob_vnum{2419}}
+      {room_vnum{2403}, mob_vnum{2400}},
+      {room_vnum{2405}, mob_vnum{2401}},
+      {room_vnum{2407}, mob_vnum{2402}},
+      {room_vnum{2409}, mob_vnum{2403}},
+      {room_vnum{2411}, mob_vnum{2404}},
+      {room_vnum{2413}, mob_vnum{2405}},
+      {room_vnum{2415}, mob_vnum{2406}},
+      {room_vnum{2417}, mob_vnum{2407}},
+      {room_vnum{2419}, mob_vnum{2408}},
+      {room_vnum{2421}, mob_vnum{2409}},
+      {room_vnum{2423}, mob_vnum{2410}},
+      {room_vnum{2425}, mob_vnum{2411}},
+      {room_vnum{2427}, mob_vnum{2412}},
+      {room_vnum{2429}, mob_vnum{2413}},
+      {room_vnum{2431}, mob_vnum{2414}},
+      {room_vnum{2433}, mob_vnum{2415}},
+      {room_vnum{2435}, mob_vnum{2416}},
+      {room_vnum{2437}, mob_vnum{2417}},
+      {room_vnum{2439}, mob_vnum{2418}},
+      {room_vnum{2441}, mob_vnum{2419}}
   }};
 
   mud_log("Special Reset: zone {:d}: Resetting Gauntlet", RESET_GAUNTLET);
@@ -95,7 +95,7 @@ static bool prereset_gauntlet_zone(GameWorld *g)
       /* Mob isn't in the room, can we reset it? */
       if (num_players_in_room(g, gauntlet_mobs[i].vroom) == 0) {
         /* Yep - no players, reset this room only */
-        if (gauntlet_mobs[i].vmob != mob_vnum{0} && gauntlet_mobs[i].vroom) {
+        if (gauntlet_mobs[i].vmob != mob_vnum{0} && gauntlet_mobs[i].vroom != room_vnum{0}) {
           /* Load the correct mob */
           if ((mob = read_mobile(g, gauntlet_mobs[i].vmob)) != nullptr) {
             /* And put it in the room */
@@ -217,12 +217,12 @@ void reset_zone(GameWorld *g, struct zone_data *zone)
 
             if (ZCMD2.arg4 > 0) {
               for (char_data *i : each_char(g)) {
-                if ((char_get_hometown(i) == ZCMD2.arg3) && (char_get_mob_vnum(g, i) == char_get_mob_vnum(g, mob))) {
+                if ((char_get_hometown(i) == room_vnum{ZCMD2.arg3}) && (char_get_mob_vnum(g, i) == char_get_mob_vnum(g, mob))) {
                   room_max++;
                 }
               }
             }
-            char_to_room(g, mob, ZCMD2.arg3);
+            char_to_room(g, mob, room_vnum{ZCMD2.arg3});
 
             /* Get rid of it if room_max has been met, ignore room_max if zero */
 
@@ -233,7 +233,7 @@ void reset_zone(GameWorld *g, struct zone_data *zone)
             }
 
             /*  Set the mobs loadroom for room_max checks. */
-            char_set_hometown(mob, ZCMD2.arg3);
+            char_set_hometown(mob, vnum_or_none<room_vnum>(ZCMD2.arg3));
 
             load_mtrigger(g, mob);
             tmob     = mob;
@@ -247,7 +247,7 @@ void reset_zone(GameWorld *g, struct zone_data *zone)
         case 'O': /* read an object */
           if ((obj_index_of(g, obj_vnum{ZCMD2.arg1})->number < ZCMD2.arg2) &&
               (rand_number(g, 1, 100) >= ZCMD2.arg5)) {
-            if (ZCMD2.arg3 != NOWHERE) {
+            if (ZCMD2.arg3 != NOTHING) {
               int room_max = 0;
               obj          = read_object(g, obj_vnum{ZCMD2.arg1});
 
@@ -257,10 +257,10 @@ void reset_zone(GameWorld *g, struct zone_data *zone)
 
               if (ZCMD2.arg4 > 0) {
                 for (obj_data *k : each_obj(g)) {
-                  if (((obj_get_room_loaded(k) == ZCMD2.arg3) && (obj_get_vnum(g, k) == obj_get_vnum(g, obj))) || (obj_get_vnum(g, k) == obj_get_vnum(g, obj) && ZCMD2.arg3 == obj_get_in_room(k))) {
+                  if (((obj_get_room_loaded(k) == room_vnum{ZCMD2.arg3}) && (obj_get_vnum(g, k) == obj_get_vnum(g, obj))) || (obj_get_vnum(g, k) == obj_get_vnum(g, obj) && room_vnum{ZCMD2.arg3} == obj_get_in_room(k))) {
                     /*  For objects, lets not count them if they've been removed from the room */
                     /*  We'll let max_in_mud handle those. */
-                    if (obj_get_in_room(k) == NOWHERE || obj_get_in_room(k) != ZCMD2.arg3) {
+                    if (!obj_get_in_room(k) || obj_get_in_room(k) != room_vnum{ZCMD2.arg3}) {
                       continue;
                     }
                     room_max++;
@@ -269,7 +269,7 @@ void reset_zone(GameWorld *g, struct zone_data *zone)
               }
 
               add_unique_id(g, obj);
-              obj_to_room(g, obj, ZCMD2.arg3);
+              obj_to_room(g, obj, room_vnum{ZCMD2.arg3});
 
               /* Get rid of it if room_max has been met. */
 
@@ -280,7 +280,7 @@ void reset_zone(GameWorld *g, struct zone_data *zone)
 
               /* Set the loadroom for room_max checks */
 
-              obj_set_room_loaded(obj, ZCMD2.arg3);
+              obj_set_room_loaded(obj, vnum_or_none<room_vnum>(ZCMD2.arg3));
 
               last_cmd = true;
               tobj     = load_otrigger(g, obj) ? obj : nullptr;
@@ -288,7 +288,7 @@ void reset_zone(GameWorld *g, struct zone_data *zone)
             } else {
               obj = read_object(g, obj_vnum{ZCMD2.arg1});
               add_unique_id(g, obj);
-              obj_set_in_room(obj, NOWHERE);
+              obj_set_in_room(obj, std::nullopt);
               last_cmd = true;
               tobj     = obj;
               obj_load = true;
@@ -356,7 +356,7 @@ void reset_zone(GameWorld *g, struct zone_data *zone)
                 long id = obj_get_id(obj);
 
                 if (wear_otrigger(g, obj, mob, ZCMD2.arg3)) {
-                  obj_set_in_room(obj, NOWHERE);
+                  obj_set_in_room(obj, std::nullopt);
                   equip_char(g, mob, obj, ZCMD2.arg3);
                   tobj = obj;
                 } else if ((obj = find_obj(g, id))) { /* wear_otrigger also says no if it was purged */
@@ -372,7 +372,7 @@ void reset_zone(GameWorld *g, struct zone_data *zone)
           break;
 
         case 'R': /* rem obj from room */
-          if ((obj = get_obj_in_list_num(g, obj_vnum{ZCMD2.arg2}, room_get_contents(g, ZCMD2.arg1))) != nullptr)
+          if ((obj = get_obj_in_list_num(g, obj_vnum{ZCMD2.arg2}, room_get_contents(g, room_vnum{ZCMD2.arg1}))) != nullptr)
             extract_obj(g, obj);
           last_cmd = true;
           tmob     = nullptr;
@@ -381,22 +381,22 @@ void reset_zone(GameWorld *g, struct zone_data *zone)
 
         case 'D': /* set state of door */
           if (ZCMD2.arg2 < 0 || ZCMD2.arg2 >= NUM_OF_DIRS ||
-              (room_get_dir_option(g, ZCMD2.arg1, ZCMD2.arg2) == nullptr)) {
+              (room_get_dir_option(g, room_vnum{ZCMD2.arg1}, ZCMD2.arg2) == nullptr)) {
             ZONE_ERROR(g, "door does not exist, command disabled");
             ZCMD2.command = '*';
           } else
             switch (ZCMD2.arg3) {
               case 0:
-                room_get_dir_option(g, ZCMD2.arg1, ZCMD2.arg2)->exit_info.reset(exit_flag::locked);
-                room_get_dir_option(g, ZCMD2.arg1, ZCMD2.arg2)->exit_info.reset(exit_flag::closed);
+                room_get_dir_option(g, room_vnum{ZCMD2.arg1}, ZCMD2.arg2)->exit_info.reset(exit_flag::locked);
+                room_get_dir_option(g, room_vnum{ZCMD2.arg1}, ZCMD2.arg2)->exit_info.reset(exit_flag::closed);
                 break;
               case 1:
-                room_get_dir_option(g, ZCMD2.arg1, ZCMD2.arg2)->exit_info.set(exit_flag::closed);
-                room_get_dir_option(g, ZCMD2.arg1, ZCMD2.arg2)->exit_info.reset(exit_flag::locked);
+                room_get_dir_option(g, room_vnum{ZCMD2.arg1}, ZCMD2.arg2)->exit_info.set(exit_flag::closed);
+                room_get_dir_option(g, room_vnum{ZCMD2.arg1}, ZCMD2.arg2)->exit_info.reset(exit_flag::locked);
                 break;
               case 2:
-                room_get_dir_option(g, ZCMD2.arg1, ZCMD2.arg2)->exit_info.set(exit_flag::locked);
-                room_get_dir_option(g, ZCMD2.arg1, ZCMD2.arg2)->exit_info.set(exit_flag::closed);
+                room_get_dir_option(g, room_vnum{ZCMD2.arg1}, ZCMD2.arg2)->exit_info.set(exit_flag::locked);
+                room_get_dir_option(g, room_vnum{ZCMD2.arg1}, ZCMD2.arg2)->exit_info.set(exit_flag::closed);
                 break;
             }
           last_cmd = true;
@@ -412,12 +412,12 @@ void reset_zone(GameWorld *g, struct zone_data *zone)
             add_trigger(g, dg_ensure_script(obj_script_slot(tobj)), read_trigger(g, find_trigger(g, trig_vnum{ZCMD2.arg2})), -1);
             last_cmd = true;
           } else if (ZCMD2.arg1 == WLD_TRIGGER) {
-            if (!room_of(g, ZCMD2.arg3)) {
+            if (!room_of(g, room_vnum{ZCMD2.arg3})) {
               ZONE_ERROR(g, "Invalid room number in trigger assignment");
             }
-            if (!room_get_script(g, ZCMD2.arg3))
-              dg_ensure_script(room_script_slot(g, ZCMD2.arg3));
-            add_trigger(g, room_get_script(g, ZCMD2.arg3), read_trigger(g, find_trigger(g, trig_vnum{ZCMD2.arg2})), -1);
+            if (!room_get_script(g, room_vnum{ZCMD2.arg3}))
+              dg_ensure_script(room_script_slot(g, room_vnum{ZCMD2.arg3}));
+            add_trigger(g, room_get_script(g, room_vnum{ZCMD2.arg3}), read_trigger(g, find_trigger(g, trig_vnum{ZCMD2.arg2})), -1);
             last_cmd = true;
           }
 
@@ -439,13 +439,13 @@ void reset_zone(GameWorld *g, struct zone_data *zone)
                       ZCMD2.arg3);
             last_cmd = true;
           } else if (ZCMD2.arg1 == WLD_TRIGGER) {
-            if (!room_of(g, ZCMD2.arg3)) {
+            if (!room_of(g, room_vnum{ZCMD2.arg3})) {
               ZONE_ERROR(g, "Invalid room number in variable assignment");
             } else {
-              if (!(room_get_script(g, ZCMD2.arg3))) {
+              if (!(room_get_script(g, room_vnum{ZCMD2.arg3}))) {
                 ZONE_ERROR(g, "Attempt to give variable to scriptless object");
               } else
-                add_var(room_get_script(g, ZCMD2.arg3)->global_vars,
+                add_var(room_get_script(g, room_vnum{ZCMD2.arg3})->global_vars,
                         ZCMD2.sarg1, ZCMD2.sarg2, ZCMD2.arg2);
               last_cmd = true;
             }
@@ -462,8 +462,8 @@ void reset_zone(GameWorld *g, struct zone_data *zone)
     zone->age = 0;
 
     /* handle reset_wtrigger's */
-    rvnum = zone->bot;
-    while (rvnum <= zone->top) {
+    rvnum = room_vnum{zone->bot};
+    while (rvnum.value <= zone->top) {
       rrnum = rvnum;
       if (room_of(g, rrnum)) {
         reset_wtrigger(g, room_of(g, rrnum));
@@ -505,7 +505,7 @@ void reset_zone(GameWorld *g, struct zone_data *zone)
           room_set_geffect(g, rrnum, 0);
         }
       }
-      rvnum++;
+      rvnum.value++;
     }
   } else {
     /* even if reset is blocked, age should be reset */
@@ -521,7 +521,7 @@ bool is_empty(GameWorld *g, struct zone_data *zone_nr)
   for (descriptor_data *i : each_desc(g)) {
     if (desc_get_connected(i) != CON_PLAYING)
       continue;
-    if (char_get_in_room(i->character) == NOWHERE)
+    if (!char_get_in_room(i->character))
       continue;
     if (room_get_zone(g, char_get_in_room(i->character)) != zone_nr)
       continue;

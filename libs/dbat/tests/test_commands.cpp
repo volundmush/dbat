@@ -312,13 +312,13 @@ int main(int argc, char **argv)
   int new_failures = 0;
 
   verbose = only != nullptr;
-  place(g, victim, 301);
+  place(g, victim, room_vnum{301});
   for (size_t i = 0; i < num_players; i++) {
     std::array<char, 32> name;
 
     snprintf(name.data(), sizeof(name), "Tester%c", (char)('A' + i));
     players[i] = th_player(g, name.data(), levels[i]);
-    place(g, players[i], 301);
+    place(g, players[i], room_vnum{301});
     obj_to_char(g, read_object(g, obj_vnum{301}), players[i]);
     obj_to_char(g, read_object(g, obj_vnum{302}), players[i]);
     obj_to_char(g, read_object(g, obj_vnum{300}), players[i]);

@@ -688,7 +688,7 @@ ACMD(do_ingest)
   gainBaseST(ch, stam, true);
   gainBaseKI(ch, ki, true);
   if (!char_is_npc(vict) && !char_is_npc(ch)) {
-    send_to_imm(g, "[PK] {} killed {} at room [{:d}]\r\n", char_get_name(ch), char_get_name(vict), char_get_in_room(vict));
+    send_to_imm(g, "[PK] {} killed {} at room [{:d}]\r\n", char_get_name(ch), char_get_name(vict), raw_or_none(char_get_in_room(vict)));
     char_plr_set(vict, player_flag::absorbed, true);
   }
   send_to_char(g, ch, "@D[@mINGEST@D] @rPL@W: @D(@y{}@D) @cKi@W: @D(@y{}@D) @gSt@W: @D(@y{}@D)@n\r\n", add_commas(pl), add_commas(ki), add_commas(stam));

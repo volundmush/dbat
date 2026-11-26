@@ -124,7 +124,7 @@ int search_help(GameWorld *g, std::string_view argument, int level)
     else
       top = mid - 1;
   }
-  return NOWHERE;
+  return NOTHING;
 }
 
 ACMD(do_help)
@@ -150,7 +150,7 @@ ACMD(do_help)
   std::ranges::replace(text, ' ', '-');
 
   int mid = search_help(g, text.c_str(), char_get_admlevel(ch));
-  if (mid == NOWHERE) {
+  if (mid == NOTHING) {
     send_to_char(g, ch, "There is no help on that word.\r\n");
     if (char_get_admlevel(ch) < 3)
       mudlog(g, LOG_NRM, MAX(ADMLVL_IMPL, char_is_npc(ch) ? 0 : char_get_invis_level(g, ch)), true, "{} tried to get help on {}", char_get_name(ch), text);

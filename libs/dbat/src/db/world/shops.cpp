@@ -247,7 +247,7 @@ io::loaded<void> read_shop(GameWorld *g, io::text_reader &in, shop_vnum vnum)
   if (!rooms)
     return std::unexpected(rooms.error());
   for (const shop_buy_data &room : *rooms)
-    shop->in_room.push_back(room.type);
+    shop->in_room.push_back(room_vnum{room.type});
 
   if (io::loaded<void> r = read_number(in, vnum, shop->open1, "the hour it first opens"); !r)
     return r;

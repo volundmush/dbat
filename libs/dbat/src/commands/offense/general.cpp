@@ -178,7 +178,7 @@ ACMD(do_charge)
       char_set_charge(ch, char_get_charge(ch) + (1));
       char_plr_set(ch, player_flag::charge, true);
     }
-  } else if (amt < 1 && char_get_in_room(ch) != 1562) {
+  } else if (amt < 1 && char_get_in_room(ch) != room_vnum{1562}) {
     send_to_char(g, ch, "You have set it too low!\r\n");
     return;
   } else {

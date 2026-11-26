@@ -17,15 +17,15 @@ struct room_direction_data {
 
   flag_set<exit_flag> exit_info; /* Exit info			*/
   std::optional<obj_vnum> key{obj_vnum{0}}; /* the key's vnum, or none for no key */
-  room_vnum to_room{};       /* Where direction leads (NOWHERE)	*/
+  std::optional<room_vnum> to_room{room_vnum{0}}; /* Where direction leads, if anywhere */
   int dclock{};              /* DC to pick the lock			*/
   int dchide{};              /* DC to find hidden			*/
   int dcskill{};             /* Skill req. to move through exit	*/
   int dcmove{};              /* DC for skill to move through exit	*/
   int failsavetype{};        /* Saving Throw type on skill fail	*/
   int dcfailsave{};          /* DC to save against on fail		*/
-  room_vnum failroom{};      /* Room # to put char in when fail > 5  */
-  room_vnum totalfailroom{}; /* Room # if char fails save < 5	*/
+  std::optional<room_vnum> failroom{room_vnum{0}};      /* Room # to put char in when fail > 5, if any */
+  std::optional<room_vnum> totalfailroom{room_vnum{0}}; /* Room # if char fails save < 5, if any */
 };
 
 /* ================== Memory Structure for room ======================= */

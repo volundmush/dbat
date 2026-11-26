@@ -310,7 +310,7 @@ void kakusanha_damage(area_shot &s)
 /* The beams that catch no one slam into the ground */
 void kakusanha_impacts(area_shot &s)
 {
-  room_vnum here = char_get_in_room(s.ch);
+  std::optional<room_vnum> here = char_get_in_room(s.ch);
   int missed     = 5 - s.count;
 
   if (s.count >= 5 || room_flagged(s.g, here, room_flag::space))

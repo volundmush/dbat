@@ -79,15 +79,15 @@ void assign_objects(GameWorld *g)
 void assign_rooms(GameWorld *g)
 {
 
-  ASSIGNROOM(g, 5, dump);
-  ASSIGNROOM(g, 3, pet_shops);
-  ASSIGNROOM(g, 4, pet_shops);
-  ASSIGNROOM(g, 81, auction);
-  ASSIGNROOM(g, 82, auction);
-  ASSIGNROOM(g, 83, auction);
-  ASSIGNROOM(g, 84, auction);
-  ASSIGNROOM(g, 85, auction);
-  ASSIGNROOM(g, 86, auction);
+  ASSIGNROOM(g, room_vnum{5}, dump);
+  ASSIGNROOM(g, room_vnum{3}, pet_shops);
+  ASSIGNROOM(g, room_vnum{4}, pet_shops);
+  ASSIGNROOM(g, room_vnum{81}, auction);
+  ASSIGNROOM(g, room_vnum{82}, auction);
+  ASSIGNROOM(g, room_vnum{83}, auction);
+  ASSIGNROOM(g, room_vnum{84}, auction);
+  ASSIGNROOM(g, room_vnum{85}, auction);
+  ASSIGNROOM(g, room_vnum{86}, auction);
   /* Gauntlet rooms track how far a player progressed into zone  Jamdog - 13th Feb 2006 */
 
   if (CONFIG_DTS_ARE_DUMPS)

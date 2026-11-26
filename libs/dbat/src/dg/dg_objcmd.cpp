@@ -44,7 +44,7 @@ static void obj_log(GameWorld *g, obj_data *obj, std::format_string<Args...> fmt
 {
   obj_log(g, obj, str_format(fmt, std::forward<Args>(args)...));
 }
-static room_vnum find_obj_target_room(GameWorld *g, obj_data *obj, std::string_view rawroomstr);
+static std::optional<room_vnum> find_obj_target_room(GameWorld *g, obj_data *obj, std::string_view rawroomstr);
 static OCMD(do_oecho);
 static OCMD(do_oforce);
 static OCMD(do_ozoneecho);
@@ -80,9 +80,9 @@ static void obj_log(GameWorld *g, obj_data *obj, std::string_view text)
 }
 
 /* returns the real room number that the object or object's carrier is in */
-room_vnum obj_room(obj_data *obj)
+std::optional<room_vnum> obj_room(obj_data *obj)
 {
-  if (obj_get_in_room(obj) != NOWHERE)
+  if (obj_get_in_room(obj).has_value())
     return obj_get_in_room(obj);
   else if (obj_get_carried_by(obj))
     return char_get_in_room(obj_get_carried_by(obj));
@@ -91,36 +91,36 @@ room_vnum obj_room(obj_data *obj)
   else if (obj_get_in_obj(obj))
     return obj_room(obj_get_in_obj(obj));
   else
-    return NOWHERE;
+    return std::nullopt;
 }
 
 /* returns the real room number, or NOWHERE if not found or invalid */
-static room_vnum find_obj_target_room(GameWorld *g, obj_data *obj, std::string_view rawroomstr)
+static std::optional<room_vnum> find_obj_target_room(GameWorld *g, obj_data *obj, std::string_view rawroomstr)
 {
   room_vnum tmp;
-  room_vnum location;
+  std::optional<room_vnum> location;
   char_data *target_mob;
   obj_data *target_obj;
   std::string roomstr = take_arg(rawroomstr);
 
   if (roomstr.empty())
-    return NOWHERE;
+    return std::nullopt;
 
   if (isdigit(roomstr[0]) && roomstr.find('.') == std::string::npos) {
-    tmp = parse_int(roomstr);
+    tmp = room_vnum{parse_int(roomstr)};
     if (!room_of(g, location = tmp))
-      return NOWHERE;
+      return std::nullopt;
   }
 
   else if ((target_mob = get_char_by_obj(g, obj, roomstr)))
     location = char_get_in_room(target_mob);
   else if ((target_obj = get_obj_by_obj(g, obj, roomstr))) {
-    if (obj_get_in_room(target_obj) != NOWHERE)
+    if (obj_get_in_room(target_obj).has_value())
       location = obj_get_in_room(target_obj);
     else
-      return NOWHERE;
+      return std::nullopt;
   } else
-    return NOWHERE;
+    return std::nullopt;
 
   /* a room has been found.  Check for permission */
   if (room_flagged(g, location, room_flag::godroom) ||
@@ -128,7 +128,7 @@ static room_vnum find_obj_target_room(GameWorld *g, obj_data *obj, std::string_v
       room_flagged(g, location, ROOM_IMPROOM) ||
 #endif
       room_flagged(g, location, room_flag::private_))
-    return NOWHERE;
+    return std::nullopt;
 
   return location;
 }
@@ -137,13 +137,13 @@ static room_vnum find_obj_target_room(GameWorld *g, obj_data *obj, std::string_v
 
 static OCMD(do_oecho)
 {
-  room_vnum room;
+  std::optional<room_vnum> room;
   std::string_view text = skip_spaces(argument);
 
   if (text.empty())
     obj_log(g, obj, "oecho called with no args");
 
-  else if ((room = obj_room(obj)) != NOWHERE) {
+  else if (((room = obj_room(obj))).has_value()) {
     if (room_get_people(g, room)) {
       sub_write(g, text, first_char(g, room_get_people(g, room)), act_to::room);
       sub_write(g, text, first_char(g, room_get_people(g, room)), act_to::actor);
@@ -157,7 +157,7 @@ static OCMD(do_oecho)
 static OCMD(do_oforce)
 {
   char_data *ch;
-  room_vnum room;
+  std::optional<room_vnum> room;
   std::string_view line = argument; /* the command, as it is, spaces and all */
   std::string arg1      = take_arg(line);
 
@@ -167,7 +167,7 @@ static OCMD(do_oforce)
   }
 
   if (str_eq_nocase(arg1, "all")) {
-    if ((room = obj_room(obj)) == NOWHERE)
+    if (!((room = obj_room(obj))))
       obj_log(g, obj, "oforce called by object in NOWHERE");
     else {
       for (char_data *tch : room_people(g, room)) {
@@ -253,7 +253,7 @@ static OCMD(do_orecho)
   if (msg.empty() || start.empty() || finish.empty() || !is_number(start) || !is_number(finish))
     obj_log(g, obj, "orecho: too few args");
   else
-    send_to_range(g, parse_int(start), parse_int(finish), "{}\r\n", msg);
+    send_to_range(g, room_vnum{parse_int(start)}, room_vnum{parse_int(finish)}, "{}\r\n", msg);
 }
 
 /* set the object's timer value */
@@ -335,14 +335,14 @@ static OCMD(do_opurge)
   std::string arg;
   char_data *ch;
   obj_data *o;
-  room_vnum rm;
+  std::optional<room_vnum> rm;
 
   std::string_view rest = argument;
   arg                   = take_arg(rest);
 
   if (arg.empty()) {
     /* purge all */
-    if ((rm = obj_room(obj)) != NOWHERE) {
+    if (((rm = obj_room(obj))).has_value()) {
       for (char_data *tch : room_people(g, rm)) {
         if (char_is_npc(tch))
           extract_char(g, tch);
@@ -383,7 +383,7 @@ static OCMD(do_opurge)
    on their own.                             */
 static OCMD(do_ogoto)
 {
-  room_vnum target;
+  std::optional<room_vnum> target;
   std::string arg1;
 
   std::string_view rest = argument;
@@ -396,9 +396,9 @@ static OCMD(do_ogoto)
 
   target = find_obj_target_room(g, obj, arg1);
 
-  if (target == NOWHERE) {
+  if (!target) {
     obj_log(g, obj, "ogoto target is an invalid room");
-  } else if (obj_get_in_room(obj) == NOWHERE) {
+  } else if (!obj_get_in_room(obj)) {
     obj_log(g, obj, "ogoto tried to leave nowhere");
   } else {
     obj_from_room(g, obj);
@@ -409,7 +409,7 @@ static OCMD(do_ogoto)
 static OCMD(do_oteleport)
 {
   char_data *ch;
-  room_vnum target, rm;
+  std::optional<room_vnum> target, rm;
   std::string arg1, arg2;
 
   std::string_view rest = argument;
@@ -423,7 +423,7 @@ static OCMD(do_oteleport)
 
   target = find_obj_target_room(g, obj, arg2);
 
-  if (target == NOWHERE)
+  if (!target)
     obj_log(g, obj, "oteleport target is an invalid room");
 
   else if (str_eq_nocase(arg1, "all")) {
@@ -457,7 +457,7 @@ static OCMD(do_oteleport)
 static OCMD(do_dgoload)
 {
   IDXTYPE number = 0;
-  room_vnum room;
+  std::optional<room_vnum> room;
   char_data *mob;
   obj_data *object;
   char_data *tch;
@@ -472,18 +472,18 @@ static OCMD(do_dgoload)
     return;
   }
 
-  if ((room = obj_room(obj)) == NOWHERE) {
+  if (!((room = obj_room(obj)))) {
     obj_log(g, obj, "oload: object in NOWHERE trying to load");
     return;
   }
 
   /* load mob to target room - Jamie Nelson, April 13 2004 */
   if (is_abbrev(type, "mob")) {
-    room_vnum rnum;
+    std::optional<room_vnum> rnum;
     if (target.empty()) {
       rnum = room;
     } else {
-      if (!isdigit((unsigned char)target[0]) || !room_of(g, rnum = parse_int(target))) {
+      if (!isdigit((unsigned char)target[0]) || !room_of(g, rnum = room_vnum{parse_int(target)})) {
         obj_log(g, obj, "oload: room target vnum doesn't exist (loading mob vnum {:d} to room {})",
                 number, target);
         return;
@@ -582,7 +582,7 @@ static OCMD(do_odamage)
 
 static OCMD(do_oasound)
 {
-  room_vnum room;
+  std::optional<room_vnum> room;
   int door;
   std::string_view text = skip_spaces(argument);
 
@@ -591,14 +591,14 @@ static OCMD(do_oasound)
     return;
   }
 
-  if ((room = obj_room(obj)) == NOWHERE) {
+  if (!((room = obj_room(obj)))) {
     obj_log(g, obj, "oecho called by object in NOWHERE");
     return;
   }
 
   for (door = 0; door < NUM_OF_DIRS; door++) {
     const room_direction_data *exit = room_get_dir_option(g, room, door);
-    if (exit != nullptr && exit->to_room != NOWHERE && exit->to_room != room && room_get_people(g, exit->to_room)) {
+    if (exit != nullptr && exit->to_room.has_value() && exit->to_room != room && room_get_people(g, exit->to_room)) {
       sub_write(g, text, first_char(g, room_get_people(g, exit->to_room)), act_to::room);
       sub_write(g, text, first_char(g, room_get_people(g, exit->to_room)), act_to::actor);
     }
@@ -664,7 +664,7 @@ static OCMD(do_osetval)
 /* submitted by PurpleOnyx - tkhasi@shadowglen.com*/
 static OCMD(do_oat)
 {
-  room_vnum loc = NOWHERE;
+  std::optional<room_vnum> loc = std::nullopt;
   struct char_data *ch;
   struct obj_data *object;
   std::string_view command = argument;
@@ -682,7 +682,7 @@ static OCMD(do_oat)
   }
 
   if (isdigit((unsigned char)where[0]))
-    loc = parse_int(where);
+    loc = room_vnum{parse_int(where)};
   else if ((ch = get_char_by_obj(g, obj, where)))
     loc = char_get_in_room(ch);
 

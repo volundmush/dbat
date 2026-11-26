@@ -9,7 +9,7 @@
 #include "dbat/character_utils.hpp"
 #include "dbat/game_world.hpp"
 
-static bool room_is_valid(GameWorld *g, room_vnum rnum);
+static bool room_is_valid(GameWorld *g, std::optional<room_vnum> rnum);
 
 int num_pc_in_room(GameWorld *g, struct room_data *room)
 {
@@ -23,7 +23,7 @@ int num_pc_in_room(GameWorld *g, struct room_data *room)
 }
 
 /* Is there a campfire in the room? */
-int cook_element(GameWorld *g, room_vnum room)
+int cook_element(GameWorld *g, std::optional<room_vnum> room)
 {
   int found = false;
 
@@ -41,10 +41,10 @@ int cook_element(GameWorld *g, room_vnum room)
  *
  * Inside and City rooms are always lit.
  * Outside rooms are dark at sunset and night.  */
-bool room_is_dark(GameWorld *g, room_vnum room)
+bool room_is_dark(GameWorld *g, std::optional<room_vnum> room)
 {
   if (!room_is_valid(g, room)) {
-    mud_log("room_is_dark: Invalid room {:d}.", room);
+    mud_log("room_is_dark: Invalid room {:d}.", raw_or_none(room));
     return (false);
   }
 
@@ -84,37 +84,37 @@ bool room_is_dark(GameWorld *g, room_vnum room)
 
 /* Formerly macros in room_utils.hpp. */
 
-int room_sect(GameWorld *g, room_vnum room)
+int room_sect(GameWorld *g, std::optional<room_vnum> room)
 {
   return (room_is_valid(g, room) ? room_of(g, (room))->sector_type : SECT_INSIDE);
 }
 
-bool room_sunken(GameWorld *g, room_vnum room)
+bool room_sunken(GameWorld *g, std::optional<room_vnum> room)
 {
   return (room_get_geffect(g, room) < 0 || room_sect(g, room) == SECT_UNDERWATER);
 }
 
-bool room_is_light(GameWorld *g, room_vnum room)
+bool room_is_light(GameWorld *g, std::optional<room_vnum> room)
 {
   return (!room_is_dark(g, room));
 }
 
-static bool room_is_valid(GameWorld *g, room_vnum rnum)
+static bool room_is_valid(GameWorld *g, std::optional<room_vnum> rnum)
 {
   return room_of(g, rnum) != nullptr;
 }
 
-spec_proc_func room_get_spec(GameWorld *g, room_vnum room)
+spec_proc_func room_get_spec(GameWorld *g, std::optional<room_vnum> room)
 {
   return (room_is_valid(g, room) ? room_of(g, (room))->func : nullptr);
 }
 
-bool room_planet_zenith(GameWorld *g, room_vnum room)
+bool room_planet_zenith(GameWorld *g, std::optional<room_vnum> room)
 {
-  return ((room >= 3400 && room <= 3599) || (room >= 62900 && room <= 62999) || (room == 19600));
+  return ((room >= room_vnum{3400} && room <= room_vnum{3599}) || (room >= room_vnum{62900} && room <= room_vnum{62999}) || (room == room_vnum{19600}));
 }
 
-bool room_flagged(GameWorld *g, room_vnum loc, room_flag flag)
+bool room_flagged(GameWorld *g, std::optional<room_vnum> loc, room_flag flag)
 {
   struct room_data *r = room_of(g, loc);
   return r && room_flagged(r, flag);
@@ -127,60 +127,60 @@ bool room_exit_flagged(const struct room_direction_data *ex, exit_flag flag)
 
 /* Field accessors (formerly accessor macros). */
 
-int room_get_dmg(GameWorld *g, room_vnum room)
+int room_get_dmg(GameWorld *g, std::optional<room_vnum> room)
 {
   if (struct room_data *r = room_of(g, room))
     return r->dmg;
   return {};
 }
 
-void room_set_dmg(GameWorld *g, room_vnum room, int v)
+void room_set_dmg(GameWorld *g, std::optional<room_vnum> room, int v)
 {
   if (struct room_data *r = room_of(g, room))
     r->dmg = v;
 }
 
-int room_get_geffect(GameWorld *g, room_vnum room)
+int room_get_geffect(GameWorld *g, std::optional<room_vnum> room)
 {
   if (struct room_data *r = room_of(g, room))
     return r->geffect;
   return {};
 }
 
-void room_set_geffect(GameWorld *g, room_vnum room, int v)
+void room_set_geffect(GameWorld *g, std::optional<room_vnum> room, int v)
 {
   if (struct room_data *r = room_of(g, room))
     r->geffect = v;
 }
 
-int room_get_gravity(GameWorld *g, room_vnum room)
+int room_get_gravity(GameWorld *g, std::optional<room_vnum> room)
 {
   if (struct room_data *r = room_of(g, room))
     return r->gravity;
   return {};
 }
 
-void room_set_gravity(GameWorld *g, room_vnum room, int v)
+void room_set_gravity(GameWorld *g, std::optional<room_vnum> room, int v)
 {
   if (struct room_data *r = room_of(g, room))
     r->gravity = v;
 }
 
-flag_set<room_flag> *room_get_room_flags(GameWorld *g, room_vnum room)
+flag_set<room_flag> *room_get_room_flags(GameWorld *g, std::optional<room_vnum> room)
 {
   if (struct room_data *r = room_of(g, room))
     return &r->room_flags;
   return {};
 }
 
-struct room_direction_data *room_get_dir_option(GameWorld *g, room_vnum room, int i)
+struct room_direction_data *room_get_dir_option(GameWorld *g, std::optional<room_vnum> room, int i)
 {
   if (struct room_data *r = room_of(g, room))
     return r->dir_option[i].get();
   return {};
 }
 
-void room_set_dir_option(GameWorld *g, room_vnum room, int i, struct room_direction_data *v)
+void room_set_dir_option(GameWorld *g, std::optional<room_vnum> room, int i, struct room_direction_data *v)
 {
   if (struct room_data *r = room_of(g, room))
     r->dir_option[i].adopt(v);
@@ -224,16 +224,16 @@ bool room_toggle_flag(struct room_data *room, room_flag flag)
   return room->room_flags.test(flag);
 }
 
-void room_set_flag(GameWorld *g, room_vnum room, room_flag flag, bool on)
+void room_set_flag(GameWorld *g, std::optional<room_vnum> room, room_flag flag, bool on)
 {
   if (struct room_data *r = room_of(g, room))
     room_set_flag(r, flag, on);
 }
 
-room_vnum room_get_exit_to_room(GameWorld *g, room_vnum room, int dir)
+std::optional<room_vnum> room_get_exit_to_room(GameWorld *g, std::optional<room_vnum> room, int dir)
 {
   struct room_data *r = room_of(g, room);
-  return r && r->dir_option[dir] ? r->dir_option[dir]->to_room : NOWHERE;
+  return r && r->dir_option[dir] ? r->dir_option[dir]->to_room : std::nullopt;
 }
 
 const id_list &room_get_contents(const struct room_data *room)
@@ -242,7 +242,7 @@ const id_list &room_get_contents(const struct room_data *room)
 }
 
 /* A room that doesn't exist has nothing in it. */
-const id_list &room_get_contents(GameWorld *g, room_vnum room)
+const id_list &room_get_contents(GameWorld *g, std::optional<room_vnum> room)
 {
   static const id_list none;
   if (struct room_data *r = room_of(g, room))
@@ -260,14 +260,14 @@ void room_set_description(struct room_data *room, std::string_view v)
   room->description = v;
 }
 
-std::string_view room_get_description(GameWorld *g, room_vnum room)
+std::string_view room_get_description(GameWorld *g, std::optional<room_vnum> room)
 {
   if (struct room_data *r = room_of(g, room))
     return room_get_description(r);
   return {}; /* no such room reads as no description */
 }
 
-void room_set_description(GameWorld *g, room_vnum room, std::string_view v)
+void room_set_description(GameWorld *g, std::optional<room_vnum> room, std::string_view v)
 {
   if (struct room_data *r = room_of(g, room))
     r->description = v;
@@ -283,7 +283,7 @@ const ex_desc_list &room_get_ex_description(const struct room_data *room)
   return room->ex_description;
 }
 
-const ex_desc_list &room_get_ex_description(GameWorld *g, room_vnum room)
+const ex_desc_list &room_get_ex_description(GameWorld *g, std::optional<room_vnum> room)
 {
   static const ex_desc_list none;
   if (struct room_data *r = room_of(g, room))
@@ -296,7 +296,7 @@ spec_proc_func room_get_func(const struct room_data *room)
   return room->func;
 }
 
-void room_set_func(GameWorld *g, room_vnum room, spec_proc_func v)
+void room_set_func(GameWorld *g, std::optional<room_vnum> room, spec_proc_func v)
 {
   if (struct room_data *r = room_of(g, room))
     r->func = v;
@@ -312,14 +312,14 @@ int room_get_gravity(const struct room_data *room)
   return room->gravity;
 }
 
-int8_t room_get_light(GameWorld *g, room_vnum room)
+int8_t room_get_light(GameWorld *g, std::optional<room_vnum> room)
 {
   if (struct room_data *r = room_of(g, room))
     return r->light;
   return {};
 }
 
-void room_set_light(GameWorld *g, room_vnum room, int8_t v)
+void room_set_light(GameWorld *g, std::optional<room_vnum> room, int8_t v)
 {
   if (struct room_data *r = room_of(g, room))
     r->light = v;
@@ -335,14 +335,14 @@ void room_set_name(struct room_data *room, std::string_view v)
   room->name = v;
 }
 
-std::string_view room_get_name(GameWorld *g, room_vnum room)
+std::string_view room_get_name(GameWorld *g, std::optional<room_vnum> room)
 {
   if (struct room_data *r = room_of(g, room))
     return room_get_name(r);
   return {}; /* no such room reads as no name */
 }
 
-void room_set_name(GameWorld *g, room_vnum room, std::string_view v)
+void room_set_name(GameWorld *g, std::optional<room_vnum> room, std::string_view v)
 {
   if (struct room_data *r = room_of(g, room))
     r->name = v;
@@ -358,7 +358,7 @@ void room_set_number(struct room_data *room, room_vnum v)
   room->number = v;
 }
 
-void room_set_number(GameWorld *g, room_vnum room, room_vnum v)
+void room_set_number(GameWorld *g, std::optional<room_vnum> room, room_vnum v)
 {
   if (struct room_data *r = room_of(g, room))
     r->number = v;
@@ -370,7 +370,7 @@ const id_list &room_get_people(const struct room_data *room)
 }
 
 /* A room that doesn't exist has nothing in it. */
-const id_list &room_get_people(GameWorld *g, room_vnum room)
+const id_list &room_get_people(GameWorld *g, std::optional<room_vnum> room)
 {
   static const id_list none;
   if (struct room_data *r = room_of(g, room))
@@ -393,7 +393,7 @@ void room_set_proto_script(struct room_data *room, std::vector<trig_vnum> v)
   room->proto_script = std::move(v);
 }
 
-const std::vector<trig_vnum> &room_get_proto_script(GameWorld *g, room_vnum room)
+const std::vector<trig_vnum> &room_get_proto_script(GameWorld *g, std::optional<room_vnum> room)
 {
   static const std::vector<trig_vnum> none;
   if (struct room_data *r = room_of(g, room))
@@ -401,7 +401,7 @@ const std::vector<trig_vnum> &room_get_proto_script(GameWorld *g, room_vnum room
   return none;
 }
 
-void room_set_proto_script(GameWorld *g, room_vnum room, std::vector<trig_vnum> v)
+void room_set_proto_script(GameWorld *g, std::optional<room_vnum> room, std::vector<trig_vnum> v)
 {
   if (struct room_data *r = room_of(g, room))
     r->proto_script = std::move(v);
@@ -427,7 +427,7 @@ void room_set_script(struct room_data *room, struct script_data *v)
   room->script = v;
 }
 
-struct script_data *room_get_script(GameWorld *g, room_vnum room)
+struct script_data *room_get_script(GameWorld *g, std::optional<room_vnum> room)
 {
   if (struct room_data *r = room_of(g, room))
     return r->script;
@@ -444,20 +444,20 @@ void room_set_sector_type(struct room_data *room, int v)
   room->sector_type = v;
 }
 
-void room_set_sector_type(GameWorld *g, room_vnum room, int v)
+void room_set_sector_type(GameWorld *g, std::optional<room_vnum> room, int v)
 {
   if (struct room_data *r = room_of(g, room))
     r->sector_type = v;
 }
 
-int room_get_timed(GameWorld *g, room_vnum room)
+int room_get_timed(GameWorld *g, std::optional<room_vnum> room)
 {
   if (struct room_data *r = room_of(g, room))
     return r->timed;
   return {};
 }
 
-void room_set_timed(GameWorld *g, room_vnum room, int v)
+void room_set_timed(GameWorld *g, std::optional<room_vnum> room, int v)
 {
   if (struct room_data *r = room_of(g, room))
     r->timed = v;
@@ -473,14 +473,14 @@ void room_set_zone(struct room_data *room, struct zone_data *v)
   room->zone = v;
 }
 
-struct zone_data *room_get_zone(GameWorld *g, room_vnum room)
+struct zone_data *room_get_zone(GameWorld *g, std::optional<room_vnum> room)
 {
   if (struct room_data *r = room_of(g, room))
     return r->zone;
   return {};
 }
 
-void room_set_zone(GameWorld *g, room_vnum room, struct zone_data *v)
+void room_set_zone(GameWorld *g, std::optional<room_vnum> room, struct zone_data *v)
 {
   if (struct room_data *r = room_of(g, room))
     r->zone = v;
@@ -491,7 +491,7 @@ struct script_data **room_script_slot(struct room_data *room)
   return &room->script;
 }
 
-struct script_data **room_script_slot(GameWorld *g, room_vnum room)
+struct script_data **room_script_slot(GameWorld *g, std::optional<room_vnum> room)
 {
   struct room_data *r = room_of(g, room);
   return r ? &r->script : nullptr;
@@ -507,19 +507,19 @@ std::string *room_description_slot(struct room_data *room)
   return &room->description;
 }
 
-id_list *room_contents_slot(GameWorld *g, room_vnum room)
+id_list *room_contents_slot(GameWorld *g, std::optional<room_vnum> room)
 {
   struct room_data *r = room_of(g, room);
   return r ? &r->contents : nullptr;
 }
 
-id_list *room_people_slot(GameWorld *g, room_vnum room)
+id_list *room_people_slot(GameWorld *g, std::optional<room_vnum> room)
 {
   struct room_data *r = room_of(g, room);
   return r ? &r->people : nullptr;
 }
 
-struct room_data *room_of(GameWorld *g, room_vnum vnum)
+struct room_data *room_of(GameWorld *g, std::optional<room_vnum> vnum)
 {
-  return g->rooms.find(vnum);
+  return vnum ? g->rooms.find(*vnum) : nullptr;
 }

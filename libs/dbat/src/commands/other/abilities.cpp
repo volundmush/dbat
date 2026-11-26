@@ -714,7 +714,7 @@ namespace {
     gainBaseST(ch, stam, true);
     gainBaseKI(ch, ki, true);
     if (!char_is_npc(vict) && !char_is_npc(ch)) {
-      send_to_imm(g, "[PK] {} killed {} at room [{:d}]\r\n", char_get_name(ch), char_get_name(vict), char_get_in_room(vict));
+      send_to_imm(g, "[PK] {} killed {} at room [{:d}]\r\n", char_get_name(ch), char_get_name(vict), raw_or_none(char_get_in_room(vict)));
       char_plr_set(vict, player_flag::absorbed, true);
     }
     send_to_char(g, ch, "@D[@gABSORB@D] @rPL@W: @D(@y{}@D) @cKi@W: @D(@y{}@D) @gSt@W: @D(@y{}@D)@n\r\n", add_commas(pl), add_commas(ki), add_commas(stam));
@@ -1307,7 +1307,7 @@ struct planets_by_ki_entry {
     room_vnum room;
   };
 }
-  constexpr auto PLANETS_BY_KI = std::to_array<planets_by_ki_entry>({{"planet-earth", 300}, {"planet-namek", 10222}, {"planet-frigid", 4017}, {"planet-vegeta", 2200}, {"planet-konack", 8006}, {"planet-aether", 12024}});
+  constexpr auto PLANETS_BY_KI = std::to_array<planets_by_ki_entry>({{"planet-earth", room_vnum{300}}, {"planet-namek", room_vnum{10222}}, {"planet-frigid", room_vnum{4017}}, {"planet-vegeta", room_vnum{2200}}, {"planet-konack", room_vnum{8006}}, {"planet-aether", room_vnum{12024}}});
 
   constexpr std::string_view SELF_TRANSMISSION = "Moving to yourself would be kinda impossible wouldn't it? If not that then it would at least be pointless.\r\n";
 
@@ -1334,14 +1334,14 @@ struct planets_by_ki_entry {
   /* Why ch can't use instant transmission at all just now, if they can't */
   std::string_view cannot_transmit(GameWorld *g, struct char_data *ch)
   {
-    room_vnum room = char_get_in_room(ch);
+    std::optional<room_vnum> room = char_get_in_room(ch);
     if (!char_get_skill(ch, SKILL_SENSE) && !char_plr_flagged(ch, player_flag::sensem))
       return "You can't sense them to go to there!\r\n";
     if (char_plr_flagged(ch, player_flag::piloting))
       return "You are busy piloting a ship!\r\n";
     if (char_plr_flagged(ch, player_flag::healt))
       return "You are inside a healing tank!\r\n";
-    if (room >= 19800 && room <= 19899)
+    if (room >= room_vnum{19800} && room <= room_vnum{19899})
       return "@rYou are in a pocket dimension!@n\r\n";
     if (room_flagged(g, room, room_flag::rhell) || room_flagged(g, room, room_flag::al) || room_flagged(g, room, room_flag::hell))
       return "You can not leave where you are at!\r\n";
@@ -1379,7 +1379,7 @@ ACMD(do_instant)
   }
   int perc = axion_dice(g, 0);
 
-  room_vnum location     = 0;
+  room_vnum location{0};
   struct char_data *tar  = nullptr;
   auto planet = std::ranges::find_if(PLANETS_BY_KI, [&](const auto &p) { return str_eq_nocase(arg, p.name); });
   if (planet != std::end(PLANETS_BY_KI))
@@ -1418,7 +1418,7 @@ ACMD(do_instant)
   decCurKI(g, ch, cost, 0);
   act_triple(g, {"@wPlacing two fingers on your forehead you close your eyes and concentrate. Accelerating to such a speed that you move through the molecules of the universe faster than the speed of light. You stop as you arrive at $N@w!@n", "@w$n@w appears in an instant out of nowhere right next to you!@n", "@w$n@w places two fingers on $s forehead and disappears in an instant!@n", true}, ch, nullptr, tar);
   char_plr_set(ch, player_flag::transmission, true);
-  handle_teleport(g, ch, tar, 0);
+  handle_teleport(g, ch, tar, room_vnum{0});
   improve_skill(g, ch, SKILL_INSTANTT, 2);
 }
 
@@ -1662,7 +1662,7 @@ ACMD(do_aura)
     send_to_char(g, ch, "You don't have enough KI to do that.\r\n");
     return;
   }
-  if (char_get_in_room(ch) != NOWHERE)
+  if (char_get_in_room(ch).has_value())
     room_set_light(g, char_get_in_room(ch), room_get_light(g, char_get_in_room(ch)) + 1);
   reveal_hiding(g, ch, 0);
   decCurKIPercent(g, ch, .12, 0);

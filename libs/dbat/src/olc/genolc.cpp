@@ -190,12 +190,12 @@ ACMD(do_show_save_list)
       send_to_char(g, ch, " - Game configuration data.\r\n");
 }
 
-room_vnum genolc_zonep_bottom(struct zone_data *zone)
+int genolc_zonep_bottom(struct zone_data *zone)
 {
   return zone->bot;
 }
 
-room_vnum genolc_zone_bottom(GameWorld *g, struct zone_data *rznum)
+int genolc_zone_bottom(GameWorld *g, struct zone_data *rznum)
 {
   return rznum->bot;
 }

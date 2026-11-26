@@ -711,7 +711,7 @@ struct char_data *read_mobile(GameWorld *g, mob_vnum nr)
   char_set_time_maxage(mob, char_get_time_birth(mob) + max_age(mob));
   char_set_time_played(mob, 0);
   char_set_time_logon(mob, game_now(g));
-  char_set_hometown(mob, NOWHERE);
+  char_set_hometown(mob, std::nullopt);
 
   if (char_is_humanoid(mob)) {
     char_mob_set(mob, mob_flag::rarm, true);
@@ -769,7 +769,7 @@ void reset_char(GameWorld *g, struct char_data *ch)
 
   char_followers_slot(ch)->clear();
   char_set_master(ch, nullptr);
-  char_set_in_room(ch, NOWHERE);
+  char_set_in_room(ch, std::nullopt);
   char_inventory_slot(ch)->clear();
   char_set_fighting(ch, nullptr);
   char_set_position(ch, POS_STANDING);
@@ -786,10 +786,10 @@ void clear_char(struct char_data *ch)
 {
   *ch = char_data{}; /* each field's initial value: it holds containers, so it must never be memset */
 
-  char_set_in_room(ch, NOWHERE);
+  char_set_in_room(ch, std::nullopt);
   char_set_pfilepos(ch, -1);
   char_set_nr(ch, std::nullopt);
-  char_set_was_in_room(ch, NOWHERE);
+  char_set_was_in_room(ch, std::nullopt);
   char_set_position(ch, POS_STANDING);
   char_set_mob_specials_default_pos(ch, POS_STANDING);
 
@@ -838,7 +838,7 @@ void init_char(GameWorld *g, struct char_data *ch)
   char_set_time_maxage(ch, char_get_time_birth(ch) + max_age(ch));
   char_set_time_played(ch, 0);
 
-  char_set_hometown(ch, 1);
+  char_set_hometown(ch, room_vnum{1});
   char_set_armor(ch, 0);
 
   set_height_and_weight_by_race(g, ch);
@@ -862,7 +862,7 @@ void init_char(GameWorld *g, struct char_data *ch)
   for (i = 0; i < 3; i++)
     char_set_conditions(g, ch, i, (char_get_admlevel(ch) == ADMLVL_IMPL ? -1 : 24));
 
-  char_set_load_room(g, ch, NOWHERE);
+  char_set_load_room(g, ch, std::nullopt);
   char_set_speaking(ch, SKILL_LANG_COMMON);
   char_set_feat_points(g, ch, 1);
   // initialize plrobjs so it doesn't complain on startup.

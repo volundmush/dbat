@@ -554,7 +554,7 @@ void info_status(GameWorld *g, struct char_data *ch)
   send_to_char(g, ch, "         You have died {:d} times.\r\n", char_get_dcount(ch));
   if (char_plr_flagged(ch, player_flag::noshout))
     send_to_char(g, ch, "         You have been @rmuted@n on public channels.\r\n");
-  if (char_get_in_room(ch) == 9)
+  if (char_get_in_room(ch) == room_vnum{9})
     send_to_char(g, ch, "         You are in punishment hell, so sad....\r\n");
   if (!char_prf_flagged(g, ch, pref_flag::hints))
     send_to_char(g, ch, "         You have hints turned off.\r\n");

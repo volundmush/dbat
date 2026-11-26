@@ -116,7 +116,7 @@ static std::optional<obj_vnum> index_object(GameWorld *g, struct obj_data *obj, 
   obj_index_of(g, ornum)->func   = nullptr;
 
   copy_object_preserve(obj_proto_of(g, ornum), obj);
-  obj_set_in_room(obj_proto_of(g, ornum), NOWHERE);
+  obj_set_in_room(obj_proto_of(g, ornum), std::nullopt);
 
   return ornum;
 }
@@ -171,7 +171,7 @@ std::optional<obj_vnum> delete_object(GameWorld *g, std::optional<obj_vnum> vnum
       struct obj_data *content = first_obj(g, obj_get_contains(tmp));
 
       obj_from_obj(g, content);
-      if (obj_get_in_room(tmp) != NOWHERE)
+      if (obj_get_in_room(tmp).has_value())
         obj_to_room(g, content, obj_get_in_room(tmp));
       else if (obj_get_carried_by(tmp))
         obj_to_char(g, content, obj_get_carried_by(tmp));

@@ -93,6 +93,7 @@ struct pfile_writer {
   std::span<const affected_type> affects; /* as they were before they were taken off to save */
 
   template <class V> void number(std::string_view tag, V value) { out.print("{}: {:d}\n", tag, value); }
+  template <class V> void number(std::string_view tag, std::optional<V> value) { number(tag, raw_or_none(value)); } /* none as -1 */
   template <class V, class D> void unless(std::string_view tag, V value, D fallback)
   {
     if (value != fallback)
@@ -229,7 +230,7 @@ constexpr auto pfile_tags = std::to_array<pfile_tag>({
     {"Levl", [](R &r) { char_set_class_level(r.ch, r.as_int()); }, [](W &w, std::string_view t) { w.unless(t, char_get_class_level(w.ch), PFDEF_LEVEL); }},
     {"HitD", [](R &r) { char_set_race_level(r.ch, r.as_int()); }, [](W &w, std::string_view t) { w.unless(t, char_get_race_level(w.ch), PFDEF_LEVEL); }},
     {"LvlA", [](R &r) { char_set_level_adj(r.ch, r.as_int()); }, [](W &w, std::string_view t) { w.unless(t, char_get_level_adj(w.ch), PFDEF_LEVEL); }},
-    {"Home", [](R &r) { char_set_hometown(r.ch, r.as_int()); }, [](W &w, std::string_view t) { w.unless(t, char_get_hometown(w.ch), PFDEF_HOMETOWN); }},
+    {"Home", [](R &r) { char_set_hometown(r.ch, vnum_or_none<room_vnum>(r.as_int())); }, [](W &w, std::string_view t) { w.unless(t, char_get_hometown(w.ch), PFDEF_HOMETOWN); }},
     {"Id  ", [](R &r) { char_set_idnum(r.ch, static_cast<int32_t>(io::c_atol(r.value))); }, [](W &w, std::string_view t) { w.number(t, char_get_idnum(w.ch)); }},
     {"Brth", [](R &r) { char_set_time_birth(r.ch, r.as_llong()); }, [](W &w, std::string_view t) { w.number(t, static_cast<long long>(char_get_time_birth(w.ch))); }},
     {"Crtd", [](R &r) { char_set_time_created(r.ch, r.as_llong()); }, [](W &w, std::string_view t) { w.number(t, static_cast<long long>(char_get_time_created(w.ch))); }},
@@ -249,7 +250,7 @@ constexpr auto pfile_tags = std::to_array<pfile_tag>({
     {"PwrA", [](R &r) { char_set_powerattack(r.ch, r.as_int()); }, [](W &w, std::string_view t) { w.unless(t, char_get_powerattack(w.ch), PFDEF_POWERATT); }},
     {"Frez", [](R &r) { char_set_freeze_level(r.g, r.ch, r.as_int()); }, [](W &w, std::string_view t) { w.unless(t, char_get_freeze_level(w.g, w.ch), PFDEF_FREEZELEV); }},
     {"Invs", [](R &r) { char_set_invis_level(r.g, r.ch, r.as_int()); }, [](W &w, std::string_view t) { w.unless(t, char_get_invis_level(w.g, w.ch), PFDEF_INVISLEV); }},
-    {"Room", [](R &r) { char_set_load_room(r.g, r.ch, r.as_int()); }, [](W &w, std::string_view t) { w.unless(t, char_get_load_room(w.g, w.ch), PFDEF_LOADROOM); }},
+    {"Room", [](R &r) { char_set_load_room(r.g, r.ch, vnum_or_none<room_vnum>(r.as_int())); }, [](W &w, std::string_view t) { w.unless(t, char_get_load_room(w.g, w.ch), PFDEF_LOADROOM); }},
     {"Badp", [](R &r) { char_set_bad_pws(r.g, r.ch, r.as_int()); }, [](W &w, std::string_view t) { w.unless(t, char_get_bad_pws(w.g, w.ch), PFDEF_BADPWS); }},
     {"Tcos",
      [](R &r) {
@@ -315,7 +316,7 @@ constexpr auto pfile_tags = std::to_array<pfile_tag>({
     {"Bpl ", [](R &r) { char_set_basepl(r.ch, r.number64()); }, [](W &w, std::string_view t) { w.unless(t, getBasePL(w.ch), PFDEF_BASEPL); }},
     {"Bki ", [](R &r) { char_set_baseki(r.ch, r.number64()); }, [](W &w, std::string_view t) { w.unless(t, getBaseKI(w.ch), PFDEF_BASEKI); }},
     {"Bst ", [](R &r) { char_set_basest(r.ch, r.number64()); }, [](W &w, std::string_view t) { w.unless(t, getBaseST(w.ch), PFDEF_BASEST); }},
-    {"Droo", [](R &r) { char_set_droom(r.ch, r.as_int()); }, [](W &w, std::string_view t) { w.unless(t, char_get_droom(w.ch), PFDEF_DROOM); }},
+    {"Droo", [](R &r) { char_set_droom(r.ch, vnum_or_none<room_vnum>(r.as_int())); }, [](W &w, std::string_view t) { w.unless(t, char_get_droom(w.ch), PFDEF_DROOM); }},
     {"Hrl ", [](R &r) { char_set_hairl(r.ch, r.as_int()); }, [](W &w, std::string_view t) { w.unless(t, char_get_hairl(w.ch), PFDEF_HAIRL); }},
     {"Hrs ", [](R &r) { char_set_hairs(r.ch, r.as_int()); }, [](W &w, std::string_view t) { w.unless(t, char_get_hairs(w.ch), PFDEF_HAIRS); }},
     {"Hrc ", [](R &r) { char_set_hairc(r.ch, r.as_int()); }, [](W &w, std::string_view t) { w.unless(t, char_get_hairc(w.ch), PFDEF_HAIRC); }},
@@ -323,9 +324,9 @@ constexpr auto pfile_tags = std::to_array<pfile_tag>({
     {"Eye ", [](R &r) { char_set_eye(r.ch, r.as_int()); }, [](W &w, std::string_view t) { w.unless(t, char_get_eye(w.ch), PFDEF_EYE); }},
     {"Phas", [](R &r) { char_set_distfea(r.ch, r.as_int()); }, [](W &w, std::string_view t) { w.unless(t, char_get_distfea(w.ch), PFDEF_DISTFEA); }},
     {"Fury", [](R &r) { char_set_fury(r.ch, r.as_int()); }, [](W &w, std::string_view t) { w.unless(t, char_get_fury(w.ch), PFDEF_HAIRL); }},
-    {"Rad1", [](R &r) { char_set_radar1(r.ch, r.as_int()); }, [](W &w, std::string_view t) { w.unless(t, char_get_radar1(w.ch), PFDEF_RADAR1); }},
-    {"Rad2", [](R &r) { char_set_radar2(r.ch, r.as_int()); }, [](W &w, std::string_view t) { w.unless(t, char_get_radar2(w.ch), PFDEF_RADAR2); }},
-    {"Rad3", [](R &r) { char_set_radar3(r.ch, r.as_int()); }, [](W &w, std::string_view t) { w.unless(t, char_get_radar3(w.ch), PFDEF_RADAR3); }},
+    {"Rad1", [](R &r) { char_set_radar1(r.ch, vnum_or_none<room_vnum>(r.as_int())); }, [](W &w, std::string_view t) { w.unless(t, char_get_radar1(w.ch), PFDEF_RADAR1); }},
+    {"Rad2", [](R &r) { char_set_radar2(r.ch, vnum_or_none<room_vnum>(r.as_int())); }, [](W &w, std::string_view t) { w.unless(t, char_get_radar2(w.ch), PFDEF_RADAR2); }},
+    {"Rad3", [](R &r) { char_set_radar3(r.ch, vnum_or_none<room_vnum>(r.as_int())); }, [](W &w, std::string_view t) { w.unless(t, char_get_radar3(w.ch), PFDEF_RADAR3); }},
     {"Lpla", [](R &r) { char_set_lastpl(r.ch, r.as_llong()); }, [](W &w, std::string_view t) { w.unless(t, static_cast<long long>(char_get_lastpl(w.ch)), PFDEF_LPLAY); }},
     {"Lint", [](R &r) { char_set_lastint(r.ch, r.as_llong()); }, [](W &w, std::string_view t) { w.unless(t, static_cast<long long>(char_get_lastint(w.ch)), PFDEF_LPLAY); }},
     {"Deat", [](R &r) { char_set_deathtime(r.ch, r.as_llong()); }, [](W &w, std::string_view t) { w.unless(t, static_cast<long long>(char_get_deathtime(w.ch)), PFDEF_LPLAY); }},

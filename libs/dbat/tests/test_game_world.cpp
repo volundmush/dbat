@@ -45,12 +45,12 @@ static int failures = 0;
   } while (0)
 
 /* Rooms, one mob and object prototype, one zone and one shop, all numbered from first_vnum. */
-static GameWorld *make_world(room_vnum first_vnum, int count)
+static GameWorld *make_world(int first_vnum, int count)
 {
   GameWorld *g = game_world_create();
 
-  for (room_vnum r = first_vnum; r < first_vnum + count; r++)
-    room_set_number(g->rooms.emplace(r), r);
+  for (int r = first_vnum; r < first_vnum + count; r++)
+    room_set_number(g->rooms.emplace(room_vnum{r}), room_vnum{r});
 
   struct char_data *mob_proto = g->mob_proto.emplace(mob_vnum{first_vnum});
   clear_char(mob_proto);
@@ -98,23 +98,23 @@ static void check_starting_values(void)
   CHECK(g->exp_multiplier == 1.0f);
   CHECK(g->max_mob_id == MOB_ID_BASE);
   CHECK(g->max_obj_id == OBJ_ID_BASE);
-  CHECK(g->SHADOW_DRAGON1 == -1);
-  CHECK(g->SHADOW_DRAGON2 == -1);
-  CHECK(g->SHADOW_DRAGON3 == -1);
-  CHECK(g->SHADOW_DRAGON4 == -1);
-  CHECK(g->SHADOW_DRAGON5 == -1);
-  CHECK(g->SHADOW_DRAGON6 == -1);
-  CHECK(g->SHADOW_DRAGON7 == -1);
+  CHECK(!g->SHADOW_DRAGON1);
+  CHECK(!g->SHADOW_DRAGON2);
+  CHECK(!g->SHADOW_DRAGON3);
+  CHECK(!g->SHADOW_DRAGON4);
+  CHECK(!g->SHADOW_DRAGON5);
+  CHECK(!g->SHADOW_DRAGON6);
+  CHECK(!g->SHADOW_DRAGON7);
   game_world_destroy(g);
 }
 
 /* each world searches only its own tables */
 static void check_lookups(GameWorld *a, GameWorld *b)
 {
-  CHECK(room_of(a, 101) != nullptr);
-  CHECK(room_of(b, 101) == nullptr);
-  CHECK(room_of(b, 201) != nullptr);
-  CHECK(room_of(a, 201) == nullptr);
+  CHECK(room_of(a, room_vnum{101}) != nullptr);
+  CHECK(room_of(b, room_vnum{101}) == nullptr);
+  CHECK(room_of(b, room_vnum{201}) != nullptr);
+  CHECK(room_of(a, room_vnum{201}) == nullptr);
 
   CHECK(mob_proto_of(a, mob_vnum{100}) != nullptr);
   CHECK(mob_proto_of(b, mob_vnum{100}) == nullptr);
@@ -144,24 +144,24 @@ static void check_rooms(GameWorld *a, GameWorld *b)
   obj_set_id(obj, OBJ_ID_BASE);
   obj_register(a, obj);
 
-  char_to_room(a, ch, 101);
-  obj_to_room(a, obj, 102);
-  CHECK(char_get_in_room(ch) == 101);
-  CHECK(obj_get_in_room(obj) == 102);
-  CHECK(first_char(a, room_get_people(a, 101)) == ch);
-  CHECK(first_obj(a, room_get_contents(a, 102)) == obj);
-  CHECK(room_get_people(b, 201).empty());
-  CHECK(room_get_contents(a, 101).empty());
+  char_to_room(a, ch, room_vnum{101});
+  obj_to_room(a, obj, room_vnum{102});
+  CHECK(char_get_in_room(ch) == room_vnum{101});
+  CHECK(obj_get_in_room(obj) == room_vnum{102});
+  CHECK(first_char(a, room_get_people(a, room_vnum{101})) == ch);
+  CHECK(first_obj(a, room_get_contents(a, room_vnum{102})) == obj);
+  CHECK(room_get_people(b, room_vnum{201}).empty());
+  CHECK(room_get_contents(a, room_vnum{101}).empty());
 
   /* the room count is per world too: room 102 exists in A, but B has no room 202 */
   char_from_room(a, ch);
-  CHECK(room_get_people(a, 101).empty());
-  CHECK(char_get_in_room(ch) == NOWHERE);
-  char_to_room(b, ch, 202);
-  CHECK(char_get_in_room(ch) == NOWHERE);
-  char_to_room(a, ch, 102);
-  CHECK(first_char(a, room_get_people(a, 102)) == ch);
-  CHECK(room_get_people(b, 201).empty());
+  CHECK(room_get_people(a, room_vnum{101}).empty());
+  CHECK(!char_get_in_room(ch));
+  char_to_room(b, ch, room_vnum{202});
+  CHECK(!char_get_in_room(ch));
+  char_to_room(a, ch, room_vnum{102});
+  CHECK(first_char(a, room_get_people(a, room_vnum{102})) == ch);
+  CHECK(room_get_people(b, room_vnum{201}).empty());
 
   char_from_room(a, ch);
   obj_from_room(a, obj);
@@ -214,32 +214,32 @@ static void check_iteration(GameWorld *g)
   for (auto &m : mob)
     m = read_mobile(g, mob_vnum{100});
   for (int i = 0; i < 5; i++)
-    char_to_room(g, mob[i], 100); /* the list is newest first: 4 3 2 1 0 */
+    char_to_room(g, mob[i], room_vnum{100}); /* the list is newest first: 4 3 2 1 0 */
 
-  for (struct char_data *ch : room_people(g, 100)) {
+  for (struct char_data *ch : room_people(g, room_vnum{100})) {
     seen.push_back(ch);
     if (ch == mob[4]) {
       char_from_room(g, mob[2]);
-      char_to_room(g, mob[2], 101);                     /* moved away before its turn */
+      char_to_room(g, mob[2], room_vnum{101});                     /* moved away before its turn */
       char_unregister(g, mob[1]);                       /* destroyed before its turn */
-      char_to_room(g, mob[5], 100);                     /* added during the loop */
+      char_to_room(g, mob[5], room_vnum{100});                     /* added during the loop */
     }
   }
   CHECK((seen == std::vector<struct char_data *>{mob[4], mob[3], mob[0]}));
 
   int visits = 0;
-  CHECK(!room_people_each(g, 100, [&](struct char_data *) { return ++visits < 2; }));
+  CHECK(!room_people_each(g, room_vnum{100}, [&](struct char_data *) { return ++visits < 2; }));
   CHECK(visits == 2);
   visits = 0;
-  CHECK(room_people_each(g, 100, [&](struct char_data *) { visits++; }));
+  CHECK(room_people_each(g, room_vnum{100}, [&](struct char_data *) { visits++; }));
   CHECK(visits == 4); /* 5 4 3 0 */
 
   for (auto &o : obj) {
     o = read_object(g, obj_vnum{100});
-    obj_to_room(g, o, 102); /* 3 2 1 0 */
+    obj_to_room(g, o, room_vnum{102}); /* 3 2 1 0 */
   }
   std::vector<struct obj_data *> seen_obj;
-  for (struct obj_data *o : room_contents(g, 102)) {
+  for (struct obj_data *o : room_contents(g, room_vnum{102})) {
     seen_obj.push_back(o);
     if (o == obj[3]) {
       obj_from_room(g, obj[2]);
@@ -272,7 +272,7 @@ static void check_iteration(GameWorld *g)
     delete o;
   }
   for (auto &m : mob) {
-    if (char_get_in_room(m) != NOWHERE)
+    if (char_get_in_room(m).has_value())
       char_from_room(g, m);
     if (char_by_id(g, char_get_id(m)))
       char_unregister(g, m);
@@ -522,7 +522,7 @@ static void check_objects_off_the_ground(void)
   g   = make_world(11, 1);
   bag = read_object(g, obj_vnum{11});
   obj = read_object(g, obj_vnum{11});
-  obj_to_room(g, bag, 11);
+  obj_to_room(g, bag, room_vnum{11});
   obj_to_obj(g, obj, bag);
   obj_set_weight(obj, 7);
   obj_set_value(bag, VAL_ALL_HEALTH, 100);
@@ -538,14 +538,14 @@ static void check_objects_off_the_ground(void)
   obj_set_type_flag(obj, ITEM_VEHICLE);
   CHECK(find_vehicle_by_vnum(g, obj_vnum{600}) == nullptr);
   obj_from_char(g, obj);
-  obj_to_room(g, obj, 600);
+  obj_to_room(g, obj, room_vnum{600});
   CHECK(find_vehicle_by_vnum(g, obj_vnum{600}) == obj);
   extract_obj(g, obj);
   free_world(g);
 
   /* nobody is listening nowhere */
   g = make_world(700, 1);
-  send_to_room(g, NOWHERE, "unheard");
+  send_to_room(g, std::nullopt, "unheard");
   free_world(g);
 
   delete holder;

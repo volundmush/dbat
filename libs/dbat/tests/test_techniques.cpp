@@ -460,7 +460,7 @@ int main(int argc, char **argv)
   obj_to_room(g, cast.chest, ARENA);
   cast.android = th_player_as(g, "Andy", ADMLVL_NONE, RACE_ANDROID, CLASS_ANDSIX);
   char_set_class_level(cast.android, 20);
-  place(g, cast.android, 300);
+  place(g, cast.android, room_vnum{300});
   th_take_output(g, cast.android);
 
   for (int a = 0; a < (int)(attacks.size()); a++) {

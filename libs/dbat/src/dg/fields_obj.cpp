@@ -95,7 +95,7 @@ const auto obj_fields = std::to_array<field<obj_data>>({
      }},
     {"id", [](const field_query &, obj_data *o) -> result { return number(obj_get_id(o)); }},
     {"is_inroom", [](const field_query &, obj_data *o) -> result {
-       return obj_get_in_room(o) != NOWHERE ? uid_text(obj_get_in_room(o) + ROOM_ID_BASE) : "";
+       return obj_get_in_room(o).has_value() ? uid_text(obj_get_in_room(o)->value + ROOM_ID_BASE) : "";
      }},
     {"is_pc", [](const field_query &, obj_data *) -> result { return "-1"; }},
     {"itemflag", [](const field_query &q, obj_data *o) -> result {
@@ -116,7 +116,7 @@ const auto obj_fields = std::to_array<field<obj_data>>({
        return next ? uid_text(obj_get_id(next)) : "";
      }},
     {"room", [](const field_query &, obj_data *o) -> result {
-       return obj_room(o) != NOWHERE ? uid_text(obj_room(o) + ROOM_ID_BASE) : "";
+       return obj_room(o).has_value() ? uid_text(obj_room(o)->value + ROOM_ID_BASE) : "";
      }},
     {"setaffects", [](const field_query &q, obj_data *o) {
        return toggle_flag(q, obj_get_bitvector(o), o, obj_aff_toggle);

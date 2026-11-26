@@ -272,9 +272,9 @@ ACMD(do_eavesdrop)
   std::string_view rest = argument;
   std::string buf       = take_arg(rest);
 
-  if (char_get_listenroom(ch) > 0) {
+  if (char_get_listenroom(ch) > room_vnum{0}) {
     send_to_char(g, ch, "You stop eavesdropping.\r\n");
-    char_set_listenroom(ch, 0);
+    char_set_listenroom(ch, room_vnum{0});
     char_set_eavesdir(ch, -1);
     return;
   }
@@ -336,7 +336,7 @@ namespace {
   /* Where a scouter's message can't come from */
   std::string_view snet_blocked(GameWorld *g, struct char_data *ch)
   {
-    room_vnum room = char_get_in_room(ch);
+    std::optional<room_vnum> room = char_get_in_room(ch);
     if (room_flagged(g, room, room_flag::hbtc))
       return "This is a different dimension!\r\n";
     if (char_in_arena(g, ch))
@@ -345,7 +345,7 @@ namespace {
       return "This is the past, you can't talk on scouter net!\r\n";
     if (room_flagged(g, room, room_flag::hell))
       return "The fire eats your transmission!\r\n";
-    if (room >= 19800 && room <= 19899)
+    if (room >= room_vnum{19800} && room <= room_vnum{19899})
       return "Your signal will not be able to escape the walls of the pocket dimension.\r\n";
     return {};
   }
@@ -353,7 +353,7 @@ namespace {
   /* Whether a mortal with a scouter is where ch's message can reach them */
   bool snet_reaches(GameWorld *g, struct char_data *ch, struct descriptor_data *d)
   {
-    room_vnum from = char_get_in_room(ch), there = char_get_in_room(d->character);
+    std::optional<room_vnum> from = char_get_in_room(ch), there = char_get_in_room(d->character);
     if (desc_get_connected(d) != CON_PLAYING || there == from)
       return false;
     if (room_flagged(g, there, room_flag::hbtc) || room_flagged(g, there, room_flag::past))
@@ -363,7 +363,7 @@ namespace {
       return false;
     if (char_get_position(d->character) == POS_SLEEPING)
       return false;
-    return !(there >= 19800 && there <= 19899);
+    return !(there >= room_vnum{19800} && there <= room_vnum{19899});
   }
 } // namespace
 

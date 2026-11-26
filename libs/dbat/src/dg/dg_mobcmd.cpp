@@ -104,7 +104,7 @@ static bool mob_cmd_allowed(GameWorld *g, char_data *ch, bool check_charm)
 /* prints the argument to all the rooms aroud the mobile */
 ACMD(do_masound)
 {
-  room_vnum was_in_room;
+  std::optional<room_vnum> was_in_room;
   int door;
 
   if (!mob_cmd_allowed(g, ch, true))
@@ -122,7 +122,7 @@ ACMD(do_masound)
     struct room_direction_data *newexit;
 
     if (((newexit = room_get_dir_option(g, was_in_room, door)) != nullptr) &&
-        newexit->to_room != NOWHERE && newexit->to_room != was_in_room) {
+        newexit->to_room.has_value() && newexit->to_room != was_in_room) {
       char_set_in_room(ch, newexit->to_room);
       sub_write(g, text, ch, act_to::room);
     }
@@ -402,11 +402,11 @@ ACMD(do_mload)
 
   /* load mob to target room - Jamie Nelson, April 13 2004 */
   if (is_abbrev(arg1, "mob")) {
-    room_vnum rnum;
+    std::optional<room_vnum> rnum;
     if (target.empty()) {
       rnum = char_get_in_room(ch);
     } else {
-      if (!isdigit(target[0]) || !room_of(g, rnum = parse_int(target))) {
+      if (!isdigit(target[0]) || !room_of(g, rnum = room_vnum{parse_int(target)})) {
         mob_log(g, ch, "mload: room target vnum doesn't exist (loading mob vnum {:d} to room {})",
                 number, target.c_str());
         return;
@@ -544,7 +544,7 @@ ACMD(do_mpurge)
 ACMD(do_mgoto)
 {
   std::string arg;
-  room_vnum location;
+  std::optional<room_vnum> location;
 
   if (!mob_cmd_allowed(g, ch, true))
     return;
@@ -557,11 +557,11 @@ ACMD(do_mgoto)
     return;
   }
 
-  if ((location = find_target_room(g, ch, arg)) == NOWHERE && char_get_mob_vnum(g, ch) != mob_vnum{3}) {
+  if (!((location = find_target_room(g, ch, arg))) && char_get_mob_vnum(g, ch) != mob_vnum{3}) {
     mob_log(g, ch, "mgoto: invalid location");
     return;
   }
-  if ((location = find_target_room(g, ch, arg)) == NOWHERE) {
+  if (!((location = find_target_room(g, ch, arg)))) {
     return;
   }
 
@@ -576,7 +576,7 @@ ACMD(do_mgoto)
 /* lets the mobile do a command at another location. Very useful */
 ACMD(do_mat)
 {
-  room_vnum location, original;
+  std::optional<room_vnum> location, original;
 
   if (!mob_cmd_allowed(g, ch, true))
     return;
@@ -589,7 +589,7 @@ ACMD(do_mat)
     return;
   }
 
-  if ((location = find_target_room(g, ch, arg)) == NOWHERE) {
+  if (!((location = find_target_room(g, ch, arg)))) {
     mob_log(g, ch, "mat: invalid location");
     return;
   }
@@ -613,7 +613,7 @@ ACMD(do_mat)
 ACMD(do_mteleport)
 {
   std::string arg1, arg2;
-  room_vnum target;
+  std::optional<room_vnum> target;
   char_data *vict;
 
   if (!mob_cmd_allowed(g, ch, true))
@@ -630,7 +630,7 @@ ACMD(do_mteleport)
 
   target = find_target_room(g, ch, arg2);
 
-  if (target == NOWHERE) {
+  if (!target) {
     mob_log(g, ch, "mteleport target is an invalid room");
     return;
   }
@@ -1030,5 +1030,5 @@ ACMD(do_mrecho)
   if (msg.empty() || start.empty() || finish.empty() || !is_number(start) || !is_number(finish))
     mob_log(g, ch, "mrecho called with too few args");
   else
-    send_to_range(g, parse_int(start), parse_int(finish), "{}\r\n", msg);
+    send_to_range(g, room_vnum{parse_int(start)}, room_vnum{parse_int(finish)}, "{}\r\n", msg);
 }

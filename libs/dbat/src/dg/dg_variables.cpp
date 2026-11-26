@@ -190,13 +190,13 @@ const dg::variable *find_variable(struct script_data *sc, trig_data *trig, const
 
 std::string number(long long n) { return str_format("{:d}", n); }
 
-/* The room the owner is in, or NOWHERE */
-room_vnum owner_room(const owner_ptr &go)
+/* The room the owner is in, if any */
+std::optional<room_vnum> owner_room(const owner_ptr &go)
 {
   return std::visit(overloaded{
                         [](char_data *ch) { return char_get_in_room(ch); },
                         [](obj_data *obj) { return obj_room(obj); },
-                        [](room_data *room) { return room_get_number(room); },
+                        [](room_data *room) { return std::optional{room_get_number(room)}; },
                     },
                     go);
 }
@@ -276,7 +276,7 @@ struct special_variables_entry {
 }
 const auto special_variables = std::to_array<special_variables_entry>({
     {"global", [](const field_query &q) {
-       struct script_data *thescript = room_get_script(q.g, 0);
+       struct script_data *thescript = room_get_script(q.g, room_vnum{0});
        if (!thescript) {
          script_log(q.g, "Attempt to find global var. Apparently the void has no script.");
          return std::string();
@@ -285,8 +285,8 @@ const auto special_variables = std::to_array<special_variables_entry>({
        return vd ? vd->value : "";
      }},
     {"people", [](const field_query &q) {
-       room_vnum num = parse_int(q.field);
-       return number(num > 0 ? trgvar_in_room(q.g, num) : 0);
+       room_vnum num{parse_int(q.field)};
+       return number(num > room_vnum{0} ? trgvar_in_room(q.g, num) : 0);
      }},
     {"time", [](const field_query &q) {
        if (str_eq_nocase(q.field, "hour"))
@@ -304,7 +304,7 @@ const auto special_variables = std::to_array<special_variables_entry>({
          script_log(q.g, "findmob.vnum(mvnum) - illegal syntax");
          return std::string("0");
        }
-       room_vnum rrnum = parse_int(q.field);
+       room_vnum rrnum{parse_int(q.field)};
        if (!room_of(q.g, rrnum)) {
          script_log(q.g, "findmob.vnum(ovnum): No room with vnum {:d}", rrnum);
          return std::string("0");
@@ -321,7 +321,7 @@ const auto special_variables = std::to_array<special_variables_entry>({
          script_log(q.g, "findobj.vnum(ovnum) - illegal syntax");
          return std::string("0");
        }
-       room_vnum rrnum = parse_int(q.field);
+       room_vnum rrnum{parse_int(q.field)};
        if (!room_of(q.g, rrnum)) {
          script_log(q.g, "findobj.vnum(ovnum): No room with vnum {:d}", rrnum);
          return std::string("0");
@@ -350,7 +350,7 @@ found find_by_name(GameWorld *g, const owner_ptr &go, std::string_view name)
                             return o;
                           if (obj_data *o = get_obj_in_list(g, name, char_get_inventory(ch)))
                             return o;
-                          if (char_get_in_room(ch) != NOWHERE)
+                          if (char_get_in_room(ch).has_value())
                             if (char_data *c = get_char_in_room(g, room_of(g, char_get_in_room(ch)), name))
                               return c;
                           if (obj_data *o = get_obj_in_list(g, name, room_get_contents(g, char_get_in_room(ch))))

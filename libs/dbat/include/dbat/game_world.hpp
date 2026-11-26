@@ -148,11 +148,13 @@ struct GameWorld {
   long g_lNumAssemblies{};
 
   /* Dragon balls and wishes */
-  int SHENRON{}, DRAGONC{}, DRAGONR{}, dballtime{}, WISHTIME{};
+  int SHENRON{}, DRAGONC{}, dballtime{}, WISHTIME{};
+  std::optional<room_vnum> DRAGONR{room_vnum{0}}; /* where Shenron was summoned */
   zone_vnum DRAGONZ{};
   std::array<int, 2> WISH{};
   int32_t EDRAGON_uid{}; /* the summoned Shenron, by id */
-  int SHADOW_DRAGON1{}, SHADOW_DRAGON2{}, SHADOW_DRAGON3{}, SHADOW_DRAGON4{}, SHADOW_DRAGON5{}, SHADOW_DRAGON6{}, SHADOW_DRAGON7{};
+  std::optional<room_vnum> SHADOW_DRAGON1{room_vnum{0}}, SHADOW_DRAGON2{room_vnum{0}}, SHADOW_DRAGON3{room_vnum{0}}, SHADOW_DRAGON4{room_vnum{0}},
+      SHADOW_DRAGON5{room_vnum{0}}, SHADOW_DRAGON6{room_vnum{0}}, SHADOW_DRAGON7{room_vnum{0}}; /* where each is, none when not loaded */
 
   /* Other game events and counters */
   int ERAPLAYERS{}, HEDITS{}, HIGHPCOUNT{}, LASTNEWS{}, LASTPAYTYPE{}, MAJIN_ALLOWED{}, MOON_UP{}, PCOUNT{};
@@ -168,7 +170,7 @@ struct GameWorld {
 
   /* Pathfinding and map display */
   struct bfs_queue_struct *bfs_queue_head{}, *bfs_queue_tail{};
-  std::array<std::array<room_vnum, MAP_COLS + 1>, MAP_ROWS + 1> mapnums{};
+  std::array<std::array<std::optional<room_vnum>, MAP_COLS + 1>, MAP_ROWS + 1> mapnums{}; /* none where the map has no room */
 
   /* OLC and bookkeeping */
   std::vector<save_list_data> save_list; /* what OLC changed and hasn't saved, oldest first */

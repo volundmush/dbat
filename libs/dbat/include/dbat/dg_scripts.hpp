@@ -286,7 +286,7 @@ extern const name_table dg_door_fields; /* NUM_DOOR_FIELDS of them */
 bool dg_door_apply(GameWorld *g, room_data *rm, int dir, int field, std::string_view value);
 
 /* from dg_objcmd.c */
-room_vnum obj_room(obj_data *obj);
+std::optional<room_vnum> obj_room(obj_data *obj);
 
 /* player id's: 0 to PLAYER_ID_MAX - 1            */
 /* room id's: ROOM_ID_BASE to OBJ_ID_BASE - 1      */

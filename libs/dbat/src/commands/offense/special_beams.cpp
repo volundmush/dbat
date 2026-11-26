@@ -53,7 +53,7 @@ void honoo_burn(ki_shot &s)
 /* A honoo dries up some of the water flooding the room */
 void honoo_evaporate(ki_shot &s)
 {
-  room_vnum here = char_get_in_room(s.ch);
+  std::optional<room_vnum> here = char_get_in_room(s.ch);
 
   if (room_get_geffect(s.g, here) < -1) {
     send_to_room(s.g, here, "The water surrounding the area evaporates some!\r\n");

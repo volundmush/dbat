@@ -80,16 +80,16 @@ namespace {
   /* Why ch can't quit here, if they can't */
   std::string_view cannot_quit(GameWorld *g, struct char_data *ch)
   {
-    room_vnum room = char_get_in_room(ch);
+    std::optional<room_vnum> room = char_get_in_room(ch);
     if (room_flagged(g, room, room_flag::past))
       return "This is the past, you can't quit here!\r\n";
-    if (room >= 2002 && room <= 2011)
+    if (room >= room_vnum{2002} && room <= room_vnum{2011})
       return "You can't quit in the arena!\r\n";
-    if (room >= 101 && room <= 139)
+    if (room >= room_vnum{101} && room <= room_vnum{139})
       return "You can't quit in the mud school!\r\n";
-    if (room >= 19800 && room <= 19899)
+    if (room >= room_vnum{19800} && room <= room_vnum{19899})
       return "You can't quit in a pocket dimension!\r\n";
-    if (room == 2069)
+    if (room == room_vnum{2069})
       return "You can't quit here!\r\n";
     return {};
   }
@@ -97,8 +97,8 @@ namespace {
   /* Where ch loads back in next time, if not where they were: anywhere but the void, the past or a pocket dimension */
   void remember_load_room(GameWorld *g, struct char_data *ch)
   {
-    room_vnum room = char_get_in_room(ch);
-    if (room != NOWHERE && room != 0 && room != 1 && (room < 19800 || room > 19899))
+    std::optional<room_vnum> room = char_get_in_room(ch);
+    if (room.has_value() && room != room_vnum{0} && room != room_vnum{1} && (room < room_vnum{19800} || room > room_vnum{19899}))
       char_set_load_room(g, ch, room);
   }
 } // namespace
@@ -113,13 +113,13 @@ ACMD(do_quit)
   }
   if (char_get_mindlink(g, ch) && !char_get_linker(ch)) {
     send_to_char(g, ch, "@RYou feel like the mind that is linked with yours is preventing you from quiting!@n\r\n");
-    if (char_get_in_room(char_get_mindlink(g, ch)) != NOWHERE) {
+    if ((char_get_in_room(char_get_mindlink(g, ch))).has_value()) {
       look_at_room(g, char_get_in_room(char_get_mindlink(g, ch)), ch, 0);
       send_to_char(g, ch, "You get an impression of where this interference is originating from.\r\n");
     }
     return;
   }
-  if (char_get_in_room(ch) == 2070) {
+  if (char_get_in_room(ch) == room_vnum{2070}) {
     send_to_char(g, ch, "You can't quit here!\r\n");
     return;
   }
@@ -515,7 +515,7 @@ ACMD(do_gen_write)
     return;
   }
   std::string entry = str_format("@D[@WUser: @c{:<10}@D] [@WChar: @C{:<10}@D] [@WRoom: @G{:<4d}@D] [@WDate: @Y{:>6.6}@D]@b \n-----------@w\n{}\n@D-------------------------------@n\n",
-                                 char_get_user(ch), char_get_name(ch), char_get_in_room(ch), std::string_view(tmp).substr(4), text);
+                                 char_get_user(ch), char_get_name(ch), raw_or_none(char_get_in_room(ch)), std::string_view(tmp).substr(4), text);
   if (!io::append_file(std::string(filename), entry)) {
     perror("SYSERR: do_gen_write");
     send_to_char(g, ch, "Could not open the file.  Sorry.\r\n");

@@ -32,7 +32,7 @@
 /** Internal Functions                                                       **/
 /******************************************************************************/
 
-static room_vnum redit_find_new_vnum(GameWorld *g, struct zone_data *zone);
+static std::optional<room_vnum> redit_find_new_vnum(GameWorld *g, struct zone_data *zone);
 
 namespace {
   /*
@@ -62,8 +62,8 @@ namespace {
 ACMD(do_dig)
 {
   std::string sdir, sroom, new_room_name;
-  room_vnum rvnum = NOWHERE;
-  room_vnum rrnum = NOWHERE;
+  std::optional<room_vnum> rvnum = std::nullopt;
+  std::optional<room_vnum> rrnum = std::nullopt;
   struct zone_data *zone;
   int dir                   = 0, rawvnum;
   struct descriptor_data *d = char_get_desc(ch); /* will save us some typing */
@@ -82,7 +82,7 @@ ACMD(do_dig)
 
   rawvnum = parse_int(sroom);
   if (rawvnum == -1)
-    rvnum = NOWHERE;
+    rvnum = std::nullopt;
   else
     rvnum = (room_vnum)rawvnum;
   rrnum = rvnum;
@@ -103,14 +103,14 @@ ACMD(do_dig)
    * Lets not allow digging to limbo. 
    * After all, it'd just get us more errors on 'show errors'
    */
-  if (rvnum == 0) {
+  if (rvnum == room_vnum{0}) {
     send_to_char(g, ch, "The target exists, but you can't dig to limbo!\r\n");
     return;
   }
   /*
    * target room == -1 removes the exit 
    */
-  if (rvnum == NOTHING) {
+  if (!rvnum) {
     if (room_get_dir_option(g, char_get_in_room(ch), dir)) {
       room_set_dir_option(g, char_get_in_room(ch), dir, nullptr);
       add_to_save_list(g, room_get_zone(g, char_get_in_room(ch))->number, SL_WLD);
@@ -149,9 +149,9 @@ ACMD(do_dig)
     struct room_data room;
     room.name        = !new_room_name.empty() ? new_room_name : "An unfinished room";
     room.description = "You are in an unfinished room.\r\n";
-    redit_save_internally(g, room, rvnum, zone, {});
+    redit_save_internally(g, room, *rvnum, zone, {}); /* a number was given */
 
-    send_to_char(g, ch, "New room ({:d}) created.\r\n", rvnum);
+    send_to_char(g, ch, "New room ({:d}) created.\r\n", raw_or_none(rvnum));
     leave_olc(g, d);
     update_space(g);
     /* 
@@ -174,14 +174,14 @@ ACMD(do_dig)
   add_to_save_list(g, room_get_zone(g, char_get_in_room(ch))->number, SL_WLD);
   save_rooms(g, room_get_zone(g, rrnum));
   send_to_char(g, ch, "You make an exit {} to room {:d} ({}).\r\n",
-               dirs[dir], rvnum, room_get_name(g, rrnum));
+               dirs[dir], raw_or_none(rvnum), room_get_name(g, rrnum));
 
   /* 
    * check if we can dig from there to here. 
    */
   if (room_get_dir_option(g, rrnum, rev_dir[dir]))
     send_to_char(g, ch, "You cannot dig from {:d} to here. The target room already has an exit to the {}.\r\n",
-                 rvnum, dirs[rev_dir[dir]]);
+                 raw_or_none(rvnum), dirs[rev_dir[dir]]);
   else {
     {
       struct room_direction_data *new_exit;
@@ -198,8 +198,8 @@ ACMD(do_dig)
 
 ACMD(do_rcopy)
 {
-  room_vnum rvnum;
-  room_vnum rrnum;
+  std::optional<room_vnum> rvnum;
+  std::optional<room_vnum> rrnum;
   room_vnum trnum;
   room_vnum tvnum;
   struct zone_data *zone;
@@ -217,14 +217,14 @@ ACMD(do_rcopy)
   }
 
   if (arg2.empty()) {
-    tvnum = parse_int(arg);
+    tvnum = room_vnum{parse_int(arg)};
     rvnum = char_get_in_room(ch);
   } else {
-    rvnum = parse_int(arg2);
-    tvnum = parse_int(arg);
+    rvnum = room_vnum{parse_int(arg2)};
+    tvnum = room_vnum{parse_int(arg)};
   }
 
-  if (rvnum == 0 || tvnum == 0) {
+  if (rvnum == room_vnum{0} || tvnum == room_vnum{0}) {
     send_to_char(g, ch, "The void is fine as it is, try again.\r\n");
     return;
   }
@@ -241,7 +241,7 @@ ACMD(do_rcopy)
     return;
   }
   if (!room_of(g, rrnum)) {
-    send_to_char(g, ch, "Could not find target room: {:d}\r\n", rvnum);
+    send_to_char(g, ch, "Could not find target room: {:d}\r\n", raw_or_none(rvnum));
     return;
   }
 
@@ -264,10 +264,10 @@ ACMD(do_rcopy)
 
   /* Finally copy over room flags */
   *room_get_room_flags(g, rrnum) = *room_get_room_flags(g, trnum);
-  send_to_imm(g, "Log: {} has copied room [{:d}] to room [{:d}].", char_get_name(ch), tvnum, rvnum);
+  send_to_imm(g, "Log: {} has copied room [{:d}] to room [{:d}].", char_get_name(ch), tvnum, raw_or_none(rvnum));
   add_to_save_list(g, room_get_zone(g, rrnum)->number, SL_WLD);
   save_rooms(g, room_get_zone(g, rrnum));
-  send_to_char(g, ch, "Room [{:d}] copied to room [{:d}].\r\n", tvnum, rvnum);
+  send_to_char(g, ch, "Room [{:d}] copied to room [{:d}].\r\n", tvnum, raw_or_none(rvnum));
 }
 
 /****************************************************************************
@@ -275,29 +275,29 @@ ACMD(do_rcopy)
 ****************************************************************************/
 
 /* For buildwalk. Finds the next free vnum in the zone */
-static room_vnum redit_find_new_vnum(GameWorld *g, struct zone_data *zone)
+static std::optional<room_vnum> redit_find_new_vnum(GameWorld *g, struct zone_data *zone)
 {
-  room_vnum vnum = genolc_zone_bottom(g, zone);
+  room_vnum vnum{genolc_zone_bottom(g, zone)};
 
   if (!room_of(g, vnum))
-    return NOWHERE;
+    return std::nullopt;
 
   while (room_of(g, vnum))
-    vnum++;
-  return vnum > zone->top ? NOWHERE : vnum;
+    vnum.value++;
+  return vnum.value > zone->top ? std::nullopt : std::optional{vnum};
 }
 
 bool buildwalk(GameWorld *g, struct char_data *ch, int dir)
 {
-  room_vnum vnum;
-  room_vnum rnum;
+  std::optional<room_vnum> vnum;
+  std::optional<room_vnum> rnum;
 
   if (!char_is_npc(ch) && char_prf_flagged(g, ch, pref_flag::buildwalk) &&
       char_get_admlevel(ch) >= ADMLVL_IMMORT) {
 
     if (!can_edit_zone(g, ch, room_get_zone(g, char_get_in_room(ch)))) {
       send_cannot_edit(g, ch, room_get_zone(g, char_get_in_room(ch))->number);
-    } else if ((vnum = redit_find_new_vnum(g, room_get_zone(g, char_get_in_room(ch)))) == NOWHERE)
+    } else if (!((vnum = redit_find_new_vnum(g, room_get_zone(g, char_get_in_room(ch))))))
       send_to_char(g, ch, "No free vnums are available in this zone!\r\n");
     else {
       struct descriptor_data *d = char_get_desc(ch);
@@ -307,7 +307,7 @@ bool buildwalk(GameWorld *g, struct char_data *ch, int dir)
       struct room_data room;
       room.name        = "New BuildWalk Room";
       room.description = str_format("This unfinished room was created by {}.\r\n", char_get_name(ch));
-      redit_save_internally(g, room, vnum, zone, {});
+      redit_save_internally(g, room, *vnum, zone, {}); /* a free one was found */
 
       /* Link rooms */
       rnum = vnum;
@@ -323,7 +323,7 @@ bool buildwalk(GameWorld *g, struct char_data *ch, int dir)
       room_get_dir_option(g, rnum, rev_dir[dir])->to_room = char_get_in_room(ch);
 
       /* Report room creation to user */
-      send_to_char(g, ch, "@yRoom #{:d} created by BuildWalk.@n\r\n", vnum);
+      send_to_char(g, ch, "@yRoom #{:d} created by BuildWalk.@n\r\n", raw_or_none(vnum));
       leave_olc(g, d);
       update_space(g);
       return true;

@@ -299,7 +299,7 @@ static int64_t mana_gain(GameWorld *g, struct char_data *ch)
     }
   }
 
-  if (char_get_in_room(ch) != NOWHERE) {
+  if (char_get_in_room(ch).has_value()) {
     if (cook_element(g, char_get_in_room(ch)) == 1) {
       gain += (gain * 0.2);
     }
@@ -983,7 +983,7 @@ void gain_condition(GameWorld *g, struct char_data *ch, int condition, int value
     return;
   }
 
-  if (char_get_in_room(ch) <= 1) {
+  if (char_get_in_room(ch) <= room_vnum{1}) {
     return;
   }
 
@@ -1076,67 +1076,67 @@ static void check_idling(GameWorld *g, struct char_data *ch)
   }
   char_set_timer(ch, char_get_timer(ch) + 1);
   if (char_get_timer(ch) > CONFIG_IDLE_VOID) {
-    if (char_get_was_in_room(ch) == NOWHERE && char_get_in_room(ch) != NOWHERE) {
+    if (!char_get_was_in_room(ch) && char_get_in_room(ch).has_value()) {
       char_set_was_in_room(ch, char_get_in_room(ch));
       if (char_get_fighting(g, ch)) {
         stop_fighting(g, char_get_fighting(g, ch));
         stop_fighting(g, ch);
       }
-      if (char_get_in_room(ch) == 0 || char_get_in_room(ch) == 1) {
+      if (char_get_in_room(ch) == room_vnum{0} || char_get_in_room(ch) == room_vnum{1}) {
         char_set_load_room(g, ch, char_get_load_room(g, ch));
       }
-      if (!room_flagged(g, char_get_in_room(ch), room_flag::past) && (char_get_in_room(ch) < 19800 || char_get_in_room(ch) > 19899)) {
+      if (!room_flagged(g, char_get_in_room(ch), room_flag::past) && (char_get_in_room(ch) < room_vnum{19800} || char_get_in_room(ch) > room_vnum{19899})) {
         char_set_load_room(g, ch, char_get_in_room(ch));
       }
       if (room_flagged(g, char_get_in_room(ch), room_flag::past)) {
-        char_set_load_room(g, ch, 1561);
+        char_set_load_room(g, ch, room_vnum{1561});
       }
-      if (char_get_in_room(ch) >= 2002 && char_get_in_room(ch) <= 2011) {
-        char_set_load_room(g, ch, 1960);
+      if (char_get_in_room(ch) >= room_vnum{2002} && char_get_in_room(ch) <= room_vnum{2011}) {
+        char_set_load_room(g, ch, room_vnum{1960});
       }
-      if (char_get_in_room(ch) == 2069) {
-        char_set_load_room(g, ch, 2017);
+      if (char_get_in_room(ch) == room_vnum{2069}) {
+        char_set_load_room(g, ch, room_vnum{2017});
       }
-      if (char_get_in_room(ch) == 2070) {
-        char_set_load_room(g, ch, 2046);
+      if (char_get_in_room(ch) == room_vnum{2070}) {
+        char_set_load_room(g, ch, room_vnum{2046});
       }
-      if (char_get_in_room(ch) >= 101 && char_get_in_room(ch) <= 139) {
+      if (char_get_in_room(ch) >= room_vnum{101} && char_get_in_room(ch) <= room_vnum{139}) {
         if (char_get_level(ch) == 1) {
-          char_set_load_room(g, ch, 100);
+          char_set_load_room(g, ch, room_vnum{100});
           char_set_exp(ch, 0);
         } else {
           if (char_is_roshi(ch)) {
-            char_set_load_room(g, ch, 1130);
+            char_set_load_room(g, ch, room_vnum{1130});
           }
           if (char_is_kabito(ch)) {
-            char_set_load_room(g, ch, 12098);
+            char_set_load_room(g, ch, room_vnum{12098});
           }
           if (char_is_nail(ch)) {
-            char_set_load_room(g, ch, 11683);
+            char_set_load_room(g, ch, room_vnum{11683});
           }
           if (char_is_bardock(ch)) {
-            char_set_load_room(g, ch, 2268);
+            char_set_load_room(g, ch, room_vnum{2268});
           }
           if (char_is_krane(ch)) {
-            char_set_load_room(g, ch, 13009);
+            char_set_load_room(g, ch, room_vnum{13009});
           }
           if (char_is_tapion(ch)) {
-            char_set_load_room(g, ch, 8231);
+            char_set_load_room(g, ch, room_vnum{8231});
           }
           if (char_is_piccolo(ch)) {
-            char_set_load_room(g, ch, 1659);
+            char_set_load_room(g, ch, room_vnum{1659});
           }
           if (char_is_andsix(ch)) {
-            char_set_load_room(g, ch, 1713);
+            char_set_load_room(g, ch, room_vnum{1713});
           }
           if (char_is_dabura(ch)) {
-            char_set_load_room(g, ch, 6486);
+            char_set_load_room(g, ch, room_vnum{6486});
           }
           if (char_is_frieza(ch)) {
-            char_set_load_room(g, ch, 4282);
+            char_set_load_room(g, ch, room_vnum{4282});
           }
           if (char_is_ginyu(ch)) {
-            char_set_load_room(g, ch, 4289);
+            char_set_load_room(g, ch, room_vnum{4289});
           }
         }
       }
@@ -1144,11 +1144,11 @@ static void check_idling(GameWorld *g, struct char_data *ch)
       send_to_char(g, ch, "You have been idle, and are pulled into a void.\r\n");
       save_char(g, ch);
       char_from_room(g, ch);
-      char_to_room(g, ch, 1);
+      char_to_room(g, ch, room_vnum{1});
     } else if (char_get_timer(ch) > CONFIG_IDLE_RENT_TIME) {
-      if (char_get_in_room(ch) != NOWHERE) {
+      if (char_get_in_room(ch).has_value()) {
         char_from_room(g, ch);
-        char_to_room(g, ch, 3);
+        char_to_room(g, ch, room_vnum{3});
       }
       if (char_get_desc(ch)) {
         send_to_char(g, ch, "You are idle and are extracted safely from the game.\r\n");
@@ -1291,7 +1291,7 @@ static void point_update_characters(GameWorld *g)
   bool change = false;
   for (char_data *i : each_char(g)) {
 
-    if (!char_is_npc(i) && char_get_in_room(i) != NOWHERE) {
+    if (!char_is_npc(i) && char_get_in_room(i).has_value()) {
       if (room_flagged(g, char_get_in_room(i), room_flag::house)) {
         char_set_relax_count(i, char_get_relax_count(i) + (1));
       } else if (char_get_relax_count(i) >= 464) {
@@ -1546,7 +1546,7 @@ static void point_update_objects(GameWorld *g)
 
       diff = game_now(g) - obj_get_lload(j);
       if (diff > 240 && obj_get_lload(j) > 0) {
-        mud_log("No rent object ({}) extracted from room ({:d})", obj_get_short_description(j), obj_get_in_room(j));
+        mud_log("No rent object ({}) extracted from room ({:d})", obj_get_short_description(j), raw_or_none(obj_get_in_room(j)));
         extract_obj(g, j);
         continue;
       }
@@ -1554,7 +1554,7 @@ static void point_update_objects(GameWorld *g)
 
     if (obj_get_type_flag(j) == ITEM_HATCH) {
       if ((vehicle = find_vehicle_by_vnum(g, obj_vnum{obj_get_value(j, VAL_HATCH_DEST)}))) {
-        obj_set_value(j, 3, obj_get_in_room(vehicle));
+        obj_set_value(j, 3, raw_or_none(obj_get_in_room(vehicle)));
       }
     }
 
@@ -1565,25 +1565,25 @@ static void point_update_objects(GameWorld *g)
         obj_set_timer(j, obj_get_timer(j) - 1);
       if (!obj_get_name(j).contains("android") && !obj_get_name(j).contains("Android") && !obj_extra_flagged(j, extra_flag::buried)) {
         if (obj_get_timer(j) == 5) {
-          if ((obj_get_in_room(j) != NOWHERE) && (room_get_people(g, obj_get_in_room(j)))) {
+          if ((obj_get_in_room(j).has_value()) && (room_get_people(g, obj_get_in_room(j)))) {
             act(g, "@DFlies start to gather around $p@D.@n", true, first_char(g, room_get_people(g, obj_get_in_room(j))), j, nullptr, act_to::actor);
             act(g, "@DFlies start to gather around $p@D.@n", true, first_char(g, room_get_people(g, obj_get_in_room(j))), j, nullptr, act_to::room);
           }
         }
         if (obj_get_timer(j) == 3) {
-          if ((obj_get_in_room(j) != NOWHERE) && (room_get_people(g, obj_get_in_room(j)))) {
+          if ((obj_get_in_room(j).has_value()) && (room_get_people(g, obj_get_in_room(j)))) {
             act(g, "@DA cloud of flies has formed over $p@D.@n", true, first_char(g, room_get_people(g, obj_get_in_room(j))), j, nullptr, act_to::actor);
             act(g, "@DA cloud of flies has formed over $p@D.@n", true, first_char(g, room_get_people(g, obj_get_in_room(j))), j, nullptr, act_to::room);
           }
         }
         if (obj_get_timer(j) == 2) {
-          if ((obj_get_in_room(j) != NOWHERE) && (room_get_people(g, obj_get_in_room(j)))) {
+          if ((obj_get_in_room(j).has_value()) && (room_get_people(g, obj_get_in_room(j)))) {
             act(g, "@DMaggots can be seen crawling all over $p@D.@n", true, first_char(g, room_get_people(g, obj_get_in_room(j))), j, nullptr, act_to::actor);
             act(g, "@DMaggots can be seen crawling all over $p@D.@n", true, first_char(g, room_get_people(g, obj_get_in_room(j))), j, nullptr, act_to::room);
           }
         }
         if (obj_get_timer(j) == 1) {
-          if ((obj_get_in_room(j) != NOWHERE) && (room_get_people(g, obj_get_in_room(j)))) {
+          if ((obj_get_in_room(j).has_value()) && (room_get_people(g, obj_get_in_room(j)))) {
             act(g, "@DMaggots have nearly stripped $p of all its flesh@D.@n", true, first_char(g, room_get_people(g, obj_get_in_room(j))), j, nullptr, act_to::actor);
             act(g, "@DMaggots have nearly stripped $p of all its flesh@D.@n", true, first_char(g, room_get_people(g, obj_get_in_room(j))), j, nullptr, act_to::room);
           }
@@ -1594,7 +1594,7 @@ static void point_update_objects(GameWorld *g)
         if (obj_get_carried_by(j)) {
           if (!obj_get_name(j).contains("android")) {
             act(g, "$p decays in your hands.", false, obj_get_carried_by(j), j, nullptr, act_to::actor);
-            if ((obj_get_in_room(j) != NOWHERE) && (room_get_people(g, obj_get_in_room(j)))) {
+            if ((obj_get_in_room(j).has_value()) && (room_get_people(g, obj_get_in_room(j)))) {
               act(g, "A quivering horde of maggots consumes $p.",
                   true, first_char(g, room_get_people(g, obj_get_in_room(j))), j, nullptr, act_to::room);
               act(g, "A quivering horde of maggots consumes $p.",
@@ -1602,7 +1602,7 @@ static void point_update_objects(GameWorld *g)
             }
           } else {
             act(g, "$p decays in your hands.", false, obj_get_carried_by(j), j, nullptr, act_to::actor);
-            if ((obj_get_in_room(j) != NOWHERE) && (room_get_people(g, obj_get_in_room(j)))) {
+            if ((obj_get_in_room(j).has_value()) && (room_get_people(g, obj_get_in_room(j)))) {
               act(g, "$p breaks down completely into a pile of junk.",
                   true, first_char(g, room_get_people(g, obj_get_in_room(j))), j, nullptr, act_to::room);
               act(g, "$p breaks down completely into a pile of junk.",
@@ -1617,7 +1617,7 @@ static void point_update_objects(GameWorld *g)
             obj_to_obj(g, jj, obj_get_in_obj(j));
           else if (obj_get_carried_by(j))
             obj_to_room(g, jj, char_get_in_room(obj_get_carried_by(j)));
-          else if (obj_get_in_room(j) != NOWHERE)
+          else if (obj_get_in_room(j).has_value())
             obj_to_room(g, jj, obj_get_in_room(j));
           else
             core_dump();
@@ -1637,7 +1637,7 @@ static void point_update_objects(GameWorld *g)
         obj_set_timer(j, obj_get_timer(j) - 1);
 
       if (obj_get_timer(j) == 0) {
-        if (obj_get_in_room(j) != NOWHERE) {
+        if (obj_get_in_room(j).has_value()) {
           act(g, "A glowing portal fades from existence.",
               true, first_char(g, room_get_people(g, obj_get_in_room(j))), j, nullptr, act_to::room);
           act(g, "A glowing portal fades from existence.",
@@ -1651,7 +1651,7 @@ static void point_update_objects(GameWorld *g)
         obj_set_timer(j, obj_get_timer(j) - 1);
 
       if (obj_get_timer(j) == 0) {
-        if (obj_get_in_room(j) != NOWHERE) {
+        if (obj_get_in_room(j).has_value()) {
           act(g, "The $p@n settles to the ground and goes out.",
               true, first_char(g, room_get_people(g, obj_get_in_room(j))), j, nullptr, act_to::room);
           act(g, "A $p@n settles to the ground and goes out.",
@@ -1661,7 +1661,7 @@ static void point_update_objects(GameWorld *g)
         continue;
       }
     } else if (obj_extra_flagged(j, extra_flag::ice)) {
-      if (obj_get_vnum(g, j) == obj_vnum{79} && obj_get_in_room(j) != NOWHERE && rand_number(g, 1, 2) == 2) {
+      if (obj_get_vnum(g, j) == obj_vnum{79} && obj_get_in_room(j).has_value() && rand_number(g, 1, 2) == 2) {
         if (room_get_geffect(g, obj_get_in_room(j)) >= 1 && room_get_geffect(g, obj_get_in_room(j)) <= 5) {
           send_to_room(g, obj_get_in_room(j), "The heat from the lava melts a great deal of the glacial wall and the lava cools a bit in turn.\r\n");
           room_set_geffect(g, obj_get_in_room(j), room_get_geffect(g, obj_get_in_room(j)) - (1));
@@ -1692,7 +1692,7 @@ static void point_update_objects(GameWorld *g)
             extract_obj(g, j);
             continue;
           }
-        } else if (obj_get_in_room(j) != NOWHERE) {
+        } else if (obj_get_in_room(j).has_value()) {
           if (obj_get_weight(j) - (5 + (obj_get_weight(j) * 0.02)) > 0) {
             obj_set_weight(j, obj_get_weight(j) - (5 + (obj_get_weight(j) * 0.02)));
             send_to_room(g, obj_get_in_room(j), "{} @wmelts a little.\r\n", obj_get_short_description(j));
@@ -1738,7 +1738,7 @@ void timed_dt(GameWorld *g, struct char_data *ch)
       if (char_is_npc(vict))
         continue;
 
-      if (char_get_in_room(vict) == NOWHERE)
+      if (!char_get_in_room(vict))
         continue;
 
       if (!room_flagged(g, char_get_in_room(vict), room_flag::timed_dt))

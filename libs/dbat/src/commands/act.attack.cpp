@@ -1196,7 +1196,7 @@ void throw_object(GameWorld *g, struct char_data *ch, std::string_view argument,
                   struct char_data *vict, const std::string &how)
 {
   int64_t weight = obj_get_weight(obj);
-  room_vnum here = char_get_in_room(ch);
+  std::optional<room_vnum> here = char_get_in_room(ch);
 
   if ((getCurST(g, ch)) < ((getEffMaxPL(g, ch) / 200) + weight)) {
     send_to_char(g, ch, "You do not have enough stamina to do it...\r\n");

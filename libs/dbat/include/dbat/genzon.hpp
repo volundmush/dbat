@@ -22,6 +22,7 @@ void delete_zone_command(struct zone_data *zone, int pos);
 /* The zone whose numbers hold vnum, of any family */
 struct zone_data *find_zone_by_thing(GameWorld *g, int vnum);
 template <typename Tag> struct zone_data *find_zone_by_thing(GameWorld *g, vnum<Tag> v) { return find_zone_by_thing(g, v.value); }
+inline struct zone_data *find_zone_by_thing(GameWorld *g, std::optional<room_vnum> v) { return find_zone_by_thing(g, raw_or_none(v)); } /* none, as -1: no zone */
 
 /* Make delete_zone() */
 

@@ -112,7 +112,7 @@ static WCMD(do_weffect)
 
   num = parse_int(arg2);
 
-  nr     = num;
+  nr     = room_vnum{num};
   target = nr;
 
   if (str_eq_nocase(arg, "gravity")) { /* Set gravity */
@@ -159,7 +159,7 @@ static WCMD(do_wasound)
   for (door = 0; door < NUM_OF_DIRS; door++) {
     struct room_direction_data *newexit;
 
-    if ((newexit = room_get_dir_option(room, door)) && (newexit->to_room != NOWHERE) &&
+    if ((newexit = room_get_dir_option(room, door)) && (newexit->to_room.has_value()) &&
         room != room_of(g, newexit->to_room))
       act_to_room(g, text, room_of(g, newexit->to_room));
   }
@@ -234,7 +234,7 @@ static WCMD(do_wrecho)
   if (msg.empty() || start.empty() || finish.empty() || !is_number(start) || !is_number(finish))
     wld_log(g, room, "wrecho: too few args");
   else
-    send_to_range(g, parse_int(start), parse_int(finish), "{}\r\n", msg);
+    send_to_range(g, room_vnum{parse_int(start)}, room_vnum{parse_int(finish)}, "{}\r\n", msg);
 }
 
 static WCMD(do_wdoor)
@@ -286,7 +286,7 @@ static WCMD(do_wteleport)
     return;
   }
 
-  nr     = parse_int(arg2);
+  nr     = room_vnum{parse_int(arg2)};
   target = nr;
 
   if (!room_of(g, target))
@@ -428,7 +428,7 @@ static WCMD(do_wload)
     if (target.empty()) {
       rnum = room_get_number(room);
     } else {
-      if (!isdigit((unsigned char)target[0]) || !room_of(g, rnum = parse_int(target))) {
+      if (!isdigit((unsigned char)target[0]) || !room_of(g, rnum = room_vnum{parse_int(target)})) {
         wld_log(g, room, "wload: room target vnum doesn't exist (loading mob vnum {:d} to room {})", number, target);
         return;
       }
@@ -524,7 +524,7 @@ static WCMD(do_wdamage)
 
 static WCMD(do_wat)
 {
-  room_vnum loc = NOWHERE;
+  std::optional<room_vnum> loc = std::nullopt;
   struct char_data *ch;
   std::string_view command = argument;
   std::string where        = take_word(command);
@@ -541,7 +541,7 @@ static WCMD(do_wat)
   }
 
   if (isdigit((unsigned char)where[0])) {
-    loc = parse_int(where);
+    loc = room_vnum{parse_int(where)};
   } else if ((ch = get_char_by_room(g, room, where))) {
     loc = char_get_in_room(ch);
   }

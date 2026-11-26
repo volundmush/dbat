@@ -28,13 +28,13 @@ static bool copy_room_strings(struct room_data *dest, struct room_data *source);
  * This function will copy the strings so be sure you free your own
  * copies of the description, title, and such.
  */
-room_vnum add_room(GameWorld *g, struct room_data *room)
+std::optional<room_vnum> add_room(GameWorld *g, struct room_data *room)
 {
   struct room_data *slot;
   room_vnum vnum;
 
   if (room == nullptr)
-    return NOWHERE;
+    return std::nullopt;
 
   vnum = room_get_number(room);
   if ((slot = room_of(g, vnum))) {
@@ -65,7 +65,7 @@ bool delete_room(GameWorld *g, room_vnum vnum)
   int j;
   struct room_data *room;
 
-  if (vnum <= 0 || !(room = room_of(g, vnum))) /* Can't delete void yet. */
+  if (vnum <= room_vnum{0} || !(room = room_of(g, vnum))) /* Can't delete void yet. */
     return false;
 
   /* Everyone with nowhere else to go ends up here. */
@@ -81,11 +81,11 @@ bool delete_room(GameWorld *g, room_vnum vnum)
 
   if (g->r_immort_start_room == vnum) {
     mud_log("WARNING: GenOLC: delete_room: Deleting immortal start room!");
-    g->r_immort_start_room = 0; /* The Void */
+    g->r_immort_start_room = room_vnum{0}; /* The Void */
   }
   if (g->r_frozen_start_room == vnum) {
     mud_log("WARNING: GenOLC: delete_room: Deleting frozen start room!");
-    g->r_frozen_start_room = 0; /* The Void */
+    g->r_frozen_start_room = room_vnum{0}; /* The Void */
   }
 
   /*
@@ -94,11 +94,11 @@ bool delete_room(GameWorld *g, room_vnum vnum)
    */
   for (obj_data *obj : room_contents(g, vnum)) {
     obj_from_room(g, obj);
-    obj_to_room(g, obj, 0);
+    obj_to_room(g, obj, room_vnum{0});
   }
   for (char_data *ppl : room_people(g, vnum)) {
     char_from_room(g, ppl);
-    char_to_room(g, ppl, 0);
+    char_to_room(g, ppl, room_vnum{0});
   }
 
   free_room_strings(room);
@@ -118,7 +118,7 @@ bool delete_room(GameWorld *g, room_vnum vnum)
         room_set_dir_option(other, j, nullptr);
       } else {
         /* description is set, just point to nowhere */
-        exit->to_room = NOWHERE;
+        exit->to_room = std::nullopt;
       }
     }
 
@@ -130,12 +130,12 @@ bool delete_room(GameWorld *g, room_vnum vnum)
         case 'O':
         case 'T':
         case 'V':
-          if (zone_get_cmd(g, zone, j)->arg3 == vnum)
+          if (room_vnum{zone_get_cmd(g, zone, j)->arg3} == vnum)
             zone_get_cmd(g, zone, j)->command = '*'; /* Cancel command. */
           break;
         case 'D':
         case 'R':
-          if (zone_get_cmd(g, zone, j)->arg1 == vnum)
+          if (room_vnum{zone_get_cmd(g, zone, j)->arg1} == vnum)
             zone_get_cmd(g, zone, j)->command = '*'; /* Cancel command. */
           break;
         case 'G':
@@ -152,7 +152,7 @@ bool delete_room(GameWorld *g, room_vnum vnum)
   for (struct shop_data *shop : g->shops.all())
     for (j = 0; j < (int)shop_rooms(shop).size(); j++)
       if (shop_rooms(shop)[j] == vnum)
-        shop_rooms(shop)[j] = 0; /* set to the void */
+        shop_rooms(shop)[j] = room_vnum{0}; /* set to the void */
 
   g->rooms.take(vnum);
   return true;

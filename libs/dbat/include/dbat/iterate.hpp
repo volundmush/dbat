@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <ranges>
 #include <type_traits>
 #include <utility>
@@ -40,7 +41,7 @@ namespace dbat_iter {
 
 /* Where an object is. An object is still in the list being walked if this hasn't changed. */
 struct obj_place {
-  room_vnum room{};
+  std::optional<room_vnum> room{};
   long carried_by{}, worn_by{}, in_obj{};
   bool operator==(const obj_place &) const = default;
 };
@@ -120,7 +121,7 @@ template <typename T, typename Key, typename Resolve, typename Where> auto make_
 
 inline auto char_snapshot(GameWorld *g)
 {
-  return make_snapshot<char_data, room_vnum>([g](long id) { return char_by_id(g, id); },
+  return make_snapshot<char_data, std::optional<room_vnum>>([g](long id) { return char_by_id(g, id); },
                                              [](const char_data *ch) { return char_get_in_room(ch); });
 }
 
@@ -214,13 +215,13 @@ inline auto each_desc(GameWorld *g)
 }
 
 /* The characters in a room. */
-inline auto room_people(GameWorld *g, room_vnum room)
+inline auto room_people(GameWorld *g, std::optional<room_vnum> room)
 {
   return dbat_iter::chars_in_room_list(g, room_get_people(g, room));
 }
 
 /* The objects lying in a room. */
-inline auto room_contents(GameWorld *g, room_vnum room)
+inline auto room_contents(GameWorld *g, std::optional<room_vnum> room)
 {
   return dbat_iter::objs_in_content_list(g, room_get_contents(g, room));
 }
@@ -264,7 +265,7 @@ inline auto char_list(GameWorld *g, const id_list &list)
 /* The list obj is in: a room's contents, an inventory or a container's; null if it is in none (worn, or nowhere). */
 inline const id_list *list_of(GameWorld *g, const obj_data *obj)
 {
-  if (obj_get_in_room(obj) != NOWHERE)
+  if (obj_get_in_room(obj))
     return &room_get_contents(g, obj_get_in_room(obj));
   if (const char_data *carrier = obj_get_carried_by(obj))
     return &char_get_inventory(carrier);
@@ -363,12 +364,12 @@ template <typename Fn> bool char_iter_all(GameWorld *g, Fn &&fn) { return dbat_i
 template <typename Fn> bool obj_iter_all(GameWorld *g, Fn &&fn) { return dbat_iter::each(each_obj(g), fn); }
 template <typename Fn> bool desc_iter_all(GameWorld *g, Fn &&fn) { return dbat_iter::each(each_desc(g), fn); }
 template <typename Fn>
-bool room_people_each(GameWorld *g, room_vnum room, Fn &&fn)
+bool room_people_each(GameWorld *g, std::optional<room_vnum> room, Fn &&fn)
 {
   return dbat_iter::each(room_people(g, room), fn);
 }
 template <typename Fn>
-bool room_contents_each(GameWorld *g, room_vnum room, Fn &&fn)
+bool room_contents_each(GameWorld *g, std::optional<room_vnum> room, Fn &&fn)
 {
   return dbat_iter::each(room_contents(g, room), fn);
 }

@@ -558,7 +558,7 @@ ACMD(do_oasis_medit)
       return;
     }
     save = true;
-    if ((number = zone_to_save(g, ch, buf2)) == NOWHERE)
+    if ((number = zone_to_save(g, ch, buf2)) == NOTHING)
       return;
   }
   if (number == NOBODY)

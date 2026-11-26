@@ -158,7 +158,8 @@ namespace {
   {
     struct obj_data *home = here(g, {.name = "house", .vnum = vnum, .type = type});
     obj_vnum key          = vnum == obj_vnum{18802} ? obj_vnum{18800} : obj_vnum{vnum_raw(vnum) - 1};
-    for (room_vnum room = vnum_raw(key); room < vnum_raw(key) + 4; room++) {
+    for (int n = vnum_raw(key); n < vnum_raw(key) + 4; n++) {
+      const room_vnum room{n};
       room_stock(g, room);
       here(g, {.name = "furnishing"}, room);
     }
@@ -177,10 +178,11 @@ namespace {
 
   void sites(GameWorld *g, room_vnum first, int step, int taken)
   {
-    for (room_vnum room = first; room < first + 100; room += step) {
+    for (int n = vnum_raw(first); n < vnum_raw(first) + 100; n += step) {
+      const room_vnum room{n};
       room_stock(g, room);
-      room_stock(g, room + 1);
-      stock(g, {obj_vnum{room}});
+      room_stock(g, room_vnum{n + 1});
+      stock(g, {obj_vnum{n}});
       if (taken-- > 0)
         here(g, {.name = "door", .vnum = obj_vnum{18801}}, room);
     }
@@ -212,7 +214,7 @@ namespace {
   /* bid: something on auction in the auction house, owned and bid on so, put up `age` seconds ago */
   struct obj_data *lot(GameWorld *g, int32_t owner, int32_t bidder, int bid, time_t age, const made &m = {.name = "lot"})
   {
-    struct obj_data *obj = here(g, m, 80);
+    struct obj_data *obj = here(g, m, room_vnum{80});
     obj_set_aucter(obj, owner);
     obj_set_curBidder(obj, bidder);
     obj_set_bid(obj, bid);
@@ -227,7 +229,7 @@ namespace {
     lot(g, char_get_id(victim), char_get_id(att), 200, 60);
     lot(g, 99999, char_get_id(victim), 300, 90000);
     lot(g, char_get_id(victim), -1, 400, 90000);
-    here(g, {.name = "lot"}, 80); /* not auctioned */
+    here(g, {.name = "lot"}, room_vnum{80}); /* not auctioned */
     lot(g, char_get_id(victim), char_get_id(att), 500, 86400);
   }
 
@@ -412,12 +414,12 @@ namespace {
     {"with a capsule, at sea", "deploy", false, SETUP(capsule(g, att, obj_vnum{4}, 10, SECT_WATER_NOSWIM);), false, 1},
     {"with a capsule, on a lake", "deploy", false, SETUP(capsule(g, att, obj_vnum{4}, 10, SECT_WATER_SWIM);), false, 1},
     {"with a capsule, in space", "deploy", false, SETUP(capsule(g, att, obj_vnum{4}, 10, SECT_SPACE);), false, 1},
-    {"with a capsule", "deploy", false, SETUP(capsule(g, att, obj_vnum{4}); sites(g, 18800, 4, 0);), false, 1},
-    {"with a capsule, the first site taken", "deploy", false, SETUP(capsule(g, att, obj_vnum{4}); sites(g, 18800, 4, 1);), false, 1},
-    {"with a capsule, every site taken", "deploy", false, SETUP(capsule(g, att, obj_vnum{4}); sites(g, 18800, 4, 25);), false, 1},
-    {"with a big capsule", "deploy", false, SETUP(capsule(g, att, obj_vnum{5}); sites(g, 18900, 5, 1);), false, 1},
-    {"with a grand capsule", "deploy", false, SETUP(capsule(g, att, obj_vnum{6}); sites(g, 19100, 5, 0);), false, 1},
-    {"with two capsules", "deploy", false, SETUP(capsule(g, att, obj_vnum{6}); capsule(g, att, obj_vnum{4}); sites(g, 18800, 4, 0); sites(g, 19100, 5, 0);), false, 1},
+    {"with a capsule", "deploy", false, SETUP(capsule(g, att, obj_vnum{4}); sites(g, room_vnum{18800}, 4, 0);), false, 1},
+    {"with a capsule, the first site taken", "deploy", false, SETUP(capsule(g, att, obj_vnum{4}); sites(g, room_vnum{18800}, 4, 1);), false, 1},
+    {"with a capsule, every site taken", "deploy", false, SETUP(capsule(g, att, obj_vnum{4}); sites(g, room_vnum{18800}, 4, 25);), false, 1},
+    {"with a big capsule", "deploy", false, SETUP(capsule(g, att, obj_vnum{5}); sites(g, room_vnum{18900}, 5, 1);), false, 1},
+    {"with a grand capsule", "deploy", false, SETUP(capsule(g, att, obj_vnum{6}); sites(g, room_vnum{19100}, 5, 0);), false, 1},
+    {"with two capsules", "deploy", false, SETUP(capsule(g, att, obj_vnum{6}); capsule(g, att, obj_vnum{4}); sites(g, room_vnum{18800}, 4, 0); sites(g, room_vnum{19100}, 5, 0);), false, 1},
     {"", "deploy capsule", false, SETUP(), false, 1},
     {"with a rock", "deploy rock", false, SETUP(carry(g, att, {.name = "rock"});), false, 1},
     {"with a furniture capsule, outdoors", "deploy capsule", false, SETUP(furniture(g, att, obj_vnum{19080}, {});), false, 1},
@@ -475,8 +477,8 @@ namespace {
     {"selling a rock, asking about it", "auction", false, SETUP(rock(g, att); auction(g, att, "rock 10"); auction(g, att, "stats"); auction(g, att, "cancel");), false, 1},
     {"selling a rock, asked about by the poor", "auction", false, SETUP(rock(g, att); auction(g, att, "rock 10"); char_set_gold(victim, 499); auction(g, victim, "stats"); auction(g, att, "cancel");), false, 1},
     {"selling a rock, asked about", "auction", false, SETUP(rock(g, att); auction(g, att, "rock 10"); char_set_gold(victim, 500); auction(g, victim, "identify"); auction(g, att, "cancel");), false, 1},
-    {"selling a rock, heard in the past", "auction", false, SETUP(room_set_flag(g, 300, room_flag::past, true); away(g, victim); rock(g, att); auction(g, att, "rock 10"); auction(g, att, "cancel");), false, 1},
-    {"selling a rock, heard in the time chamber", "auction", false, SETUP(room_set_flag(g, 300, room_flag::hbtc, true); away(g, victim); rock(g, att); auction(g, att, "rock 10"); auction(g, att, "cancel");), false, 1},
+    {"selling a rock, heard in the past", "auction", false, SETUP(room_set_flag(g, room_vnum{300}, room_flag::past, true); away(g, victim); rock(g, att); auction(g, att, "rock 10"); auction(g, att, "cancel");), false, 1},
+    {"selling a rock, heard in the time chamber", "auction", false, SETUP(room_set_flag(g, room_vnum{300}, room_flag::hbtc, true); away(g, victim); rock(g, att); auction(g, att, "rock 10"); auction(g, att, "cancel");), false, 1},
 
     /* bid */
     {"", "bid", false, SETUP(), false, 1},
@@ -665,21 +667,21 @@ namespace {
     {"", "drop", false, SETUP(), false, 1},
     {"", "junk", false, SETUP(), false, 1},
     {"", "donate", false, SETUP(), false, 4},
-    {"with the donation rooms there", "donate", false, SETUP(CONFIG_DON_ROOM_1 = 300; CONFIG_DON_ROOM_2 = 300; CONFIG_DON_ROOM_3 = 300;), false, 8},
+    {"with the donation rooms there", "donate", false, SETUP(CONFIG_DON_ROOM_1 = room_vnum{300}; CONFIG_DON_ROOM_2 = room_vnum{300}; CONFIG_DON_ROOM_3 = room_vnum{300};), false, 8},
     {"", "drop 0 zenni", false, SETUP(), false, 1},
     {"", "drop 100 zenni", false, SETUP(), false, 1},
     {"with zenni", "drop 100 zenni", false, SETUP(char_set_gold(att, 1000);), false, 1},
     {"with zenni", "drop 100 gold", false, SETUP(char_set_gold(att, 1000);), false, 1},
     {"an immortal with zenni", "drop 100 zenni", false, SETUP(char_set_gold(att, 1000); admin_set(g, att, ADMLVL_IMMORT);), false, 1},
     {"with zenni", "junk 100 zenni", false, SETUP(char_set_gold(att, 1000);), false, 1},
-    {"with zenni, by the donation rooms", "donate 100 zenni", false, SETUP(char_set_gold(att, 1000); CONFIG_DON_ROOM_1 = 300;), false, 4},
+    {"with zenni, by the donation rooms", "donate 100 zenni", false, SETUP(char_set_gold(att, 1000); CONFIG_DON_ROOM_1 = room_vnum{300};), false, 4},
     {"with pebbles", "drop 0 pebble", false, SETUP(pebbles(g, att, 3);), false, 1},
     {"with pebbles", "drop 2", false, SETUP(pebbles(g, att, 3);), false, 1},
     {"with pebbles", "drop 2 rock", false, SETUP(pebbles(g, att, 3);), false, 1},
     {"with pebbles", "drop 2 pebble", false, SETUP(pebbles(g, att, 3);), false, 1},
     {"with pebbles, in a full house", "drop 2 pebble", false, SETUP(pebbles(g, att, 3); stuffed(g, 150);), false, 1},
     {"with pebbles", "junk all", false, SETUP(pebbles(g, att, 3);), false, 1},
-    {"with pebbles", "donate all", false, SETUP(pebbles(g, att, 3); CONFIG_DON_ROOM_1 = 300;), false, 1},
+    {"with pebbles", "donate all", false, SETUP(pebbles(g, att, 3); CONFIG_DON_ROOM_1 = room_vnum{300};), false, 1},
     {"empty-handed", "drop all", false, SETUP(bare(g, att);), false, 1},
     {"with this and that", "drop 2 pebble", false, SETUP(pebbles(g, att, 1); carry(g, att, {.name = "rock"}); pebbles(g, att, 1);), false, 1},
     {"with a bag of bags, at home", "drop bag", false, SETUP(stuffed(g, 0); inside(g, inside(g, bag(g, att), {.name = "pouch", .type = ITEM_CONTAINER, .values = {{0, 100}}}), {});), false, 1},
@@ -705,13 +707,13 @@ namespace {
     {"with a cursed pebble", "drop pebble", false, SETUP(carry(g, att, {.flags = {extra_flag::nodrop}});), false, 1},
     {"an immortal with a cursed pebble", "drop pebble", false, SETUP(carry(g, att, {.flags = {extra_flag::nodrop}}); admin_set(g, att, ADMLVL_IMMORT);), false, 1},
     {"with a keepsake", "junk pebble", false, SETUP(carry(g, att, {.flags = {extra_flag::nodonate}});), false, 1},
-    {"with a keepsake, by the donation rooms", "donate pebble", false, SETUP(carry(g, att, {.flags = {extra_flag::nodonate}}); CONFIG_DON_ROOM_1 = 300;), false, 4},
+    {"with a keepsake, by the donation rooms", "donate pebble", false, SETUP(carry(g, att, {.flags = {extra_flag::nodonate}}); CONFIG_DON_ROOM_1 = room_vnum{300};), false, 4},
     {"with a keepsake", "drop pebble", false, SETUP(carry(g, att, {.flags = {extra_flag::nodonate}});), false, 1},
     {"with a pebble, by lava", "drop pebble", false, SETUP(pebbles(g, att, 1); room_set_geffect(g, ARENA, 6);), false, 1},
     {"with a hard pebble, by lava", "drop pebble", false, SETUP(carry(g, att, {.flags = {extra_flag::unbreakable}}); room_set_geffect(g, ARENA, 6);), false, 1},
     {"an immortal with a hard pebble, by lava", "drop pebble", false, SETUP(carry(g, att, {.flags = {extra_flag::unbreakable}}); room_set_geffect(g, ARENA, 6); admin_set(g, att, ADMLVL_IMMORT);), false, 1},
     {"with a pebble", "junk pebble", false, SETUP(pebbles(g, att, 1);), false, 1},
-    {"with a pebble, by the donation rooms", "donate pebble", false, SETUP(pebbles(g, att, 1); CONFIG_DON_ROOM_1 = 300;), false, 4},
+    {"with a pebble, by the donation rooms", "donate pebble", false, SETUP(pebbles(g, att, 1); CONFIG_DON_ROOM_1 = room_vnum{300};), false, 4},
 
     /* give */
     {"armless", "give pebble namek", false, SETUP(armless(att); pebbles(g, att, 1);), false, 1},

@@ -23,8 +23,8 @@ struct obj_spellbook_spell {
 /* ================== Memory Structure for Objects ================== */
 struct obj_data {
   std::optional<obj_vnum> item_number{obj_vnum{0}}; /* its prototype, or none for a unique object */
-  room_vnum in_room{};     /* In what room -1 when conta/carr	*/
-  room_vnum room_loaded{}; /* Room loaded in, for room_max checks	*/
+  std::optional<room_vnum> in_room{room_vnum{0}};     /* In what room; none when contained or carried */
+  std::optional<room_vnum> room_loaded{room_vnum{0}}; /* Room loaded in, for room_max checks, if any */
 
   std::array<int, NUM_OBJ_VAL_POSITIONS> value{};      /* Values of the item (see list)    */
   int8_t type_flag{};                      /* Type of item                        */

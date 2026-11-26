@@ -63,7 +63,7 @@ namespace {
   {
     struct obj_data *obj = create_obj(g);
     set_vnum_or_none(obj->item_number, -1);
-    obj_set_in_room(obj, NOWHERE);
+    obj_set_in_room(obj, NO_ROOM);
     obj_set_name(obj, "head");
     obj_set_short_description(obj, "a bloody head");
     obj_set_type_flag(obj, ITEM_OTHER);
@@ -104,7 +104,7 @@ namespace {
 
   void key_exit(GameWorld *g, int key)
   {
-    exit_to(g, NORTH, 300);
+    exit_to(g, NORTH, room_vnum{300});
     set_vnum_or_none(room_get_dir_option(g, ARENA, NORTH)->key, key);
     room_get_dir_option(g, ARENA, NORTH)->keyword = "door";
   }
@@ -251,10 +251,10 @@ namespace {
     {"an immortal, something in a box", "goto bauble", false, SETUP(imm(g, att); struct obj_data *box = thing_here(g, "box", ITEM_CONTAINER); struct obj_data *b = read_object(g, obj_vnum{70}); obj_set_name(b, "bauble"); obj_to_obj(g, b, box);), false, 1},
     {"an immortal in a tank", "goto 300", false, SETUP(imm(g, att); char_plr_set(att, player_flag::healt, true);), false, 1},
     {"a builder, poofing", "goto 300", false, SETUP(imm(g, att, ADMLVL_BUILDER); char_get_player_specials(att)->poofin = "pops in."; char_get_player_specials(att)->poofout = "pops out.";), false, 1},
-    {"a builder, to a godroom", "goto 300", false, SETUP(imm(g, att, ADMLVL_BUILDER); room_set_flag(g, 300, room_flag::godroom, true);), false, 1},
-    {"a builder, to a quest zone", "goto 300", false, SETUP(imm(g, att, ADMLVL_BUILDER); flag_zone(g, 300, zone_flag::quest);), false, 1},
-    {"a builder, to a closed zone", "goto 300", false, SETUP(imm(g, att, ADMLVL_BUILDER); flag_zone(g, 300, zone_flag::noimmort);), false, 1},
-    {"a vice, to a closed zone", "goto 300", false, SETUP(imm(g, att, ADMLVL_VICE); flag_zone(g, 300, zone_flag::noimmort);), false, 1},
+    {"a builder, to a godroom", "goto 300", false, SETUP(imm(g, att, ADMLVL_BUILDER); room_set_flag(g, room_vnum{300}, room_flag::godroom, true);), false, 1},
+    {"a builder, to a quest zone", "goto 300", false, SETUP(imm(g, att, ADMLVL_BUILDER); flag_zone(g, room_vnum{300}, zone_flag::quest);), false, 1},
+    {"a builder, to a closed zone", "goto 300", false, SETUP(imm(g, att, ADMLVL_BUILDER); flag_zone(g, room_vnum{300}, zone_flag::noimmort);), false, 1},
+    {"a vice, to a closed zone", "goto 300", false, SETUP(imm(g, att, ADMLVL_VICE); flag_zone(g, room_vnum{300}, zone_flag::noimmort);), false, 1},
     {"an immortal", "at", false, SETUP(imm(g, att);), false, 1},
     {"an immortal", "at 300", false, SETUP(imm(g, att);), false, 1},
     {"an immortal", "at 99999 look", false, SETUP(imm(g, att);), false, 1},
@@ -465,7 +465,7 @@ namespace {
     {"an immortal", "stat file", false, SETUP(imm(g, att);), false, 1},
     {"an immortal", "stat file Victim", false, SETUP(imm(g, att);), false, 1},
     {"an immortal", "stat file Zorbexb", false, SETUP(imm(g, att);), false, 1},
-    {"an immortal", "stat file Andy", false, SETUP(imm(g, att); char_from_room(g, cast.android); char_to_room(g, cast.android, 300); char_set_invis_level(g, cast.android, 0);), false, 1},
+    {"an immortal", "stat file Andy", false, SETUP(imm(g, att); char_from_room(g, cast.android); char_to_room(g, cast.android, room_vnum{300}); char_set_invis_level(g, cast.android, 0);), false, 1},
     {"an immortal", "stat object", false, SETUP(imm(g, att);), false, 1},
     {"an immortal", "stat object nothing", false, SETUP(imm(g, att);), false, 1},
     {"an immortal", "stat object chest", false, SETUP(imm(g, att);), false, 1},
@@ -528,7 +528,7 @@ namespace {
     {"an immortal", "zcheck 0", false, SETUP(imm(g, att);), false, 1},
     {"an immortal, a room undescribed", "zcheck", false, SETUP(imm(g, att); room_set_description(g, ARENA, "");), false, 1},
     {"an immortal, a mob undescribed", "zcheck", false, SETUP(imm(g, att); char_set_ldesc(mob_proto_of(g, mob_vnum{310}), ""); char_set_alias(mob_proto_of(g, mob_vnum{310}), ""); char_set_sdesc(mob_proto_of(g, mob_vnum{310}), "");), false, 1},
-    {"an immortal, things amiss", "zcheck", false, SETUP(imm(g, att); struct char_data *m = mob_proto_of(g, mob_vnum{310}); char_set_alias(m, "mob unfinished"); char_set_sdesc(m, "the unfinished mob"); char_set_ldesc(m, "An unfinished mob stands here.\r\n"); char_set_ddesc(m, "It looks unfinished."); char_set_gold(m, 99999999); char_set_exp(m, 999999999); char_mob_set(m, mob_flag::spec, true); char_mob_set(m, mob_flag::aggressive, true); char_mob_set(m, mob_flag::aggr_good, true); char_aff_set(m, aff_flag::group, true); struct obj_data *o = obj_proto_of(g, obj_vnum{301}); obj_set_value(o, 3, 999); obj_set_value(o, 1, 50); obj_set_value(o, 2, 50); obj_set_cost(o, 0); obj_set_weight(o, 0); obj_set_level(o, 50); obj_set_action_description(o, "acts"); enchanted(o); described(&g->rooms.find(ARENA)->ex_description, "sign"); room_set_flag(g, ARENA, room_flag::atrium, true); exit_to(g, NORTH, 2);), false, 1},
+    {"an immortal, things amiss", "zcheck", false, SETUP(imm(g, att); struct char_data *m = mob_proto_of(g, mob_vnum{310}); char_set_alias(m, "mob unfinished"); char_set_sdesc(m, "the unfinished mob"); char_set_ldesc(m, "An unfinished mob stands here.\r\n"); char_set_ddesc(m, "It looks unfinished."); char_set_gold(m, 99999999); char_set_exp(m, 999999999); char_mob_set(m, mob_flag::spec, true); char_mob_set(m, mob_flag::aggressive, true); char_mob_set(m, mob_flag::aggr_good, true); char_aff_set(m, aff_flag::group, true); struct obj_data *o = obj_proto_of(g, obj_vnum{301}); obj_set_value(o, 3, 999); obj_set_value(o, 1, 50); obj_set_value(o, 2, 50); obj_set_cost(o, 0); obj_set_weight(o, 0); obj_set_level(o, 50); obj_set_action_description(o, "acts"); enchanted(o); described(&g->rooms.find(ARENA)->ex_description, "sign"); room_set_flag(g, ARENA, room_flag::atrium, true); exit_to(g, NORTH, room_vnum{2});), false, 1},
     {"an immortal", "checkload", false, SETUP(imm(g, att);), false, 1},
     {"an immortal", "checkload m x", false, SETUP(imm(g, att);), false, 1},
     {"an immortal", "checkload m 99999", false, SETUP(imm(g, att);), false, 1},

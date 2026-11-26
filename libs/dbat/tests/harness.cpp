@@ -34,7 +34,7 @@
 extern "C" void __gcov_dump(void);
 #endif
 
-constexpr room_vnum MAP_ROOM = 300;
+constexpr room_vnum MAP_ROOM = room_vnum{300};
 
 static std::array<char, PATH_MAX> temp_dir;
 static const char *world_source = nullptr;
@@ -71,11 +71,11 @@ static void write_surface_map(void)
 static void read_surface_map(GameWorld *g)
 {
   FILE *fl = fopen("surface.map", "r");
-  room_vnum vnum;
+  int vnum;
 
   for (int row = 0; row <= MAP_ROWS; row++)
     for (int col = 0; col <= MAP_COLS; col++)
-      g->mapnums[row][col] = fl && fscanf(fl, "%d", &vnum) == 1 && room_of(g, vnum) ? vnum : NOWHERE;
+      set_vnum_or_none(g->mapnums[row][col], fl && fscanf(fl, "%d", &vnum) == 1 && room_of(g, room_vnum{vnum}) ? vnum : -1);
   if (fl)
     fclose(fl);
 }
@@ -433,7 +433,8 @@ void th_write_case_record(GameWorld *g, struct char_data *const *chars, size_t n
     if (std::optional<std::string> path = player_path(NEW_OBJ_FILES, char_get_name(ch)))
       file_print(stdout, "== {} carries: {}", char_get_name(ch), saved_text(th_file_text(path->c_str()), full));
   }
-  for (room_vnum v = 300; v < 400; v++) {
+  for (int n = 300; n < 400; n++) {
+    const room_vnum v{n};
     if (!room_of(g, v))
       continue;
     std::string line;

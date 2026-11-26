@@ -72,7 +72,7 @@ constexpr bool minus_without_digit(std::string_view line)
 void log_stops_editing(GameWorld *g, struct descriptor_data *d, std::optional<zone_vnum> zone);
 
 /* The number "<editor> save [zone]" saves: the zone named, else the bottom of the builder's own zone if it is at least
-   lowest_own; NOWHERE, the builder asked "Save which zone?", for neither */
+   lowest_own; NOTHING, the builder asked "Save which zone?", for neither */
 IDXTYPE zone_to_save(GameWorld *g, struct char_data *ch, std::string_view named, zone_vnum lowest_own = zone_vnum{1});
 
 /* The zone the builder is opening an editor in, found by zone number or by the vnum of something in it; null, the

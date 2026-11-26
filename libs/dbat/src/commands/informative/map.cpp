@@ -49,7 +49,7 @@
 
 static double terrain_bonus(GameWorld *g, struct char_data *ch);
 using area_map = std::array<std::string, 9>; /* nine rows of nine */
-static void map_draw_room(GameWorld *g, area_map &map, int x, int y, room_vnum rnum, struct char_data *ch);
+static void map_draw_room(GameWorld *g, area_map &map, int x, int y, std::optional<room_vnum> rnum, struct char_data *ch);
 
 /* This is used to determine the terrain bonus for search_room - Iovan 12/16/2012*/
 static double terrain_bonus(GameWorld *g, struct char_data *ch)
@@ -177,7 +177,7 @@ namespace {
       {SECT_IMPORTANT,    '*', '*'},
   });
 
-  char room_glyph(GameWorld *g, room_vnum room)
+  char room_glyph(GameWorld *g, std::optional<room_vnum> room)
   {
     if (room_sunken(g, room))
       return '=';
@@ -189,11 +189,11 @@ namespace {
 } // namespace
 
 /* Draws the rooms around rnum, which is at x, y: a closed door ('8'), or the room it opens on. */
-static void map_draw_room(GameWorld *g, area_map &map, int x, int y, room_vnum rnum, struct char_data *)
+static void map_draw_room(GameWorld *g, area_map &map, int x, int y, std::optional<room_vnum> rnum, struct char_data *)
 {
   for (int door = 0; door < NUM_OF_DIRS; door++) {
     struct room_direction_data *exit = room_get_dir_option(g, rnum, door);
-    if (!exit || exit->to_room == NOWHERE || !MAP_STEPS[door])
+    if (!exit || !exit->to_room || !MAP_STEPS[door])
       continue;
     int row = y + MAP_STEPS[door]->dy, column = x + MAP_STEPS[door]->dx;
     if (room_exit_flagged(exit, exit_flag::closed)) {
@@ -300,7 +300,7 @@ void gen_map(GameWorld *g, struct char_data *ch, int num)
   map_draw_room(g, map, 4, 4, char_get_in_room(ch), ch);
   for (int door = 0; door < NUM_OF_DIRS; door++) {
     struct room_direction_data *exit = char_get_exit(g, ch, door);
-    if (exit && exit->to_room != NOWHERE && !room_exit_flagged(exit, exit_flag::closed) && MAP_STEPS[door])
+    if (exit && exit->to_room.has_value() && !room_exit_flagged(exit, exit_flag::closed) && MAP_STEPS[door])
       map_draw_room(g, map, 4 + MAP_STEPS[door]->dx, 4 + MAP_STEPS[door]->dy, exit->to_room, ch);
   }
 
@@ -323,7 +323,7 @@ void gen_map(GameWorld *g, struct char_data *ch, int num)
 
 namespace {
   /* What ch sees of a room scanned: its name, what's in it, and its lava. */
-  void scan_room(GameWorld *g, struct char_data *ch, room_vnum room, std::string_view far, std::string_view direction)
+  void scan_room(GameWorld *g, struct char_data *ch, std::optional<room_vnum> room, std::string_view far, std::string_view direction)
   {
     send_to_char(g, ch, "@w-----------------------------------------@n\r\n");
     send_to_char(g, ch, "          {}{}{}: {} {}\n\r", CCCYN(g, ch, C_NRM), far, direction,
@@ -372,7 +372,7 @@ ACMD(do_scan)
 
     /* and the room past it */
     struct room_direction_data *far = char_get_exit2(g, ch, i);
-    if (!far || !far->to_room || far->to_room == NOWHERE || far->exit_info.test(exit_flag::closed))
+    if (!far || far->to_room == room_vnum{0} || !far->to_room || far->exit_info.test(exit_flag::closed))
       continue;
     if (room_is_dark(g, far->to_room))
       send_to_char(g, ch, "{}<-> {}Far {}: Too dark to tell! {}<->{}\r\n", QMAG, QCYN, dirnames[i], QMAG, QNRM);

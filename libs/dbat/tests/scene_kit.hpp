@@ -45,7 +45,7 @@
 #include "dbat/game_world.hpp"
 #include "harness.hpp"
 
-constexpr room_vnum ARENA = 301; /* the training yard, with its dummies */
+constexpr room_vnum ARENA = room_vnum{301}; /* the training yard, with its dummies */
 
 struct scene_cast {
   struct char_data *helper;  /* another attacker, to defend the victim */
@@ -59,7 +59,7 @@ inline void clear_arena(GameWorld *g, struct char_data *a, struct char_data *b, 
   for (char_data *who : room_people(g, ARENA))
     if (who != a && who != b && who != c) {
       char_from_room(g, who);
-      char_to_room(g, who, 300);
+      char_to_room(g, who, room_vnum{300});
     }
 }
 
@@ -170,7 +170,7 @@ inline void with_sensei(GameWorld *g, struct char_data *att, bool paid = true)
 {
   char_set_class(att, CLASS_ASSASSIN);
   char_from_room(g, att);
-  char_to_room(g, att, 300);
+  char_to_room(g, att, room_vnum{300});
   char_set_gold(att, paid ? 8 : 7);
   char_set_practice_points(g, att, 1);
 }
@@ -248,7 +248,7 @@ inline void snooped(GameWorld *g, struct char_data *att, Then then)
 }
 
 /* ... with an exit from room 301 in `dir` to `to` */
-inline void exit_to(GameWorld *g, int dir, room_vnum to, const char *description = "")
+inline void exit_to(GameWorld *g, int dir, decltype(room_direction_data::to_room) to, const char *description = "")
 {
   auto *exit                = new room_direction_data();
   exit->to_room             = to;
@@ -393,7 +393,7 @@ template <std::same_as<container_flag>... F> int cont_value(F... flags)
 /* ... with a room in every direction from the arena, of this sector and ground effect, through exits like so */
 inline void surrounded(GameWorld *g, int sect, int geffect = 0, flag_set<exit_flag> exit_info = {}, const char *keyword = "door")
 {
-  static constexpr std::array<room_vnum, NUM_OF_DIRS> around = {{51, 52, 53, 54, 55, 56, 81, 82, 83, 84, 85, 86}};
+  static constexpr std::array<room_vnum, NUM_OF_DIRS> around = {{room_vnum{51}, room_vnum{52}, room_vnum{53}, room_vnum{54}, room_vnum{55}, room_vnum{56}, room_vnum{81}, room_vnum{82}, room_vnum{83}, room_vnum{84}, room_vnum{85}, room_vnum{86}}};
   for (int dir = 0; dir < NUM_OF_DIRS; dir++) {
     exit_to(g, dir, around[dir]);
     struct room_direction_data *exit = room_get_dir_option(g, ARENA, dir);
@@ -403,7 +403,7 @@ inline void surrounded(GameWorld *g, int sect, int geffect = 0, flag_set<exit_fl
     room_set_geffect(g, around[dir], geffect);
     /* and onward, for scanning */
     auto *far    = new room_direction_data();
-    far->to_room = 300;
+    far->to_room = room_vnum{300};
     room_set_dir_option(g, around[dir], dir, far);
   }
 }
@@ -438,7 +438,7 @@ inline struct obj_data *scouter_on(GameWorld *g, struct char_data *ch, std::opti
 inline void away(GameWorld *g, struct char_data *ch, int freq = -1)
 {
   char_from_room(g, ch);
-  char_to_room(g, ch, 300);
+  char_to_room(g, ch, room_vnum{300});
   if (freq >= 0)
     scouter_on(g, ch, std::nullopt, freq);
 }

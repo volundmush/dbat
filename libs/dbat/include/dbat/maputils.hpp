@@ -10,7 +10,7 @@ struct mapstruct {
 };
 typedef struct mapstruct MapStruct;
 
-void printmap(GameWorld *g, room_vnum rnum, struct char_data *ch, int type, std::optional<obj_vnum> vnum); /* vnum: the viewer's ship, if any */
+void printmap(GameWorld *g, std::optional<room_vnum> rnum, struct char_data *ch, int type, std::optional<obj_vnum> vnum); /* vnum: the viewer's ship, if any */
 
 void update_space(GameWorld *g);
 

@@ -38,14 +38,14 @@ void broken_update(GameWorld *g)
       } else if (health <= 99 && dice <= 3) {
         grav_change = true;
       }
-      if (grav_change == true && obj_get_in_room(k) != NOWHERE) {
+      if (grav_change == true && obj_get_in_room(k).has_value()) {
         room_set_gravity(g, obj_get_in_room(k), rand_gravity[grav_roll]);
         obj_set_weight(k, rand_gravity[grav_roll]);
         send_to_room(g, obj_get_in_room(k), "@RThe gravity generator malfunctions! The gravity level has changed!@n\r\n");
       }
     } /* End Gravity Section */
 
-    if (obj_get_vnum(g, k) == obj_vnum{3034} && obj_get_in_room(k) != NOWHERE) { /* ATM */
+    if (obj_get_vnum(g, k) == obj_vnum{3034} && obj_get_in_room(k).has_value()) { /* ATM */
       if (health <= 10) {
         send_to_room(g, obj_get_in_room(k), "@RThe ATM machine shoots smoking bills from its money slot. The bills burn up as they float through the air!@n\r\n");
       } else if (health <= 40 && dice <= 8) {

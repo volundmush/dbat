@@ -218,12 +218,12 @@ namespace {
 
   /* ---- The stage ----------------------------------------------------------------------------- */
 
-  room_vnum first_room_from(GameWorld *g, room_vnum lo, room_vnum hi)
+  int first_room_from(GameWorld *g, int lo, int hi) /* the vnum's number, -1 for none */
   {
-    for (room_vnum v = lo; v <= hi; v++)
-      if (room_of(g, v))
+    for (int v = lo; v <= hi; v++)
+      if (room_of(g, room_vnum{v}))
         return v;
-    return NOWHERE;
+    return -1;
   }
 
   int first_mob_from(GameWorld *g, int lo, int hi) /* the vnum's number, -1 for none */
@@ -453,12 +453,13 @@ namespace {
   bool set_stage(GameWorld *g, stage &s)
   {
     const trigger &t = s.t;
-    s.room           = in_zone_or_world(t.vnum, [&](int lo, int hi) { return first_room_from(g, lo, hi); });
-    if (s.room == NOWHERE)
+    const int found  = in_zone_or_world(t.vnum, [&](int lo, int hi) { return first_room_from(g, lo, hi); });
+    if (found < 0)
       return false;
-    room_vnum away = first_room_from(g, 0, 999999);
+    s.room = room_vnum{found};
+    room_vnum away{first_room_from(g, 0, 999999)};
     if (away == s.room)
-      away = first_room_from(g, s.room + 1, 999999);
+      away = room_vnum{first_room_from(g, vnum_raw(s.room) + 1, 999999)};
 
     struct char_data *builder = player_in(g, "Builder", ADMLVL_IMPL, s.room);
     std::string attach;

@@ -50,10 +50,34 @@ template <class T> bool read_number(T &field, io::fields &f)
   field = static_cast<T>(n);
   return true;
 }
+template <typename Tag> bool read_number(vnum<Tag> &field, io::fields &f)
+{
+  long long n = 0;
+  if (!f.number(n))
+    return false;
+  field = vnum<Tag>{static_cast<int>(n)};
+  return true;
+}
+template <typename Tag> bool read_number(std::optional<vnum<Tag>> &field, io::fields &f)
+{
+  long long n = 0;
+  if (!f.number(n))
+    return false;
+  field = vnum_or_none<vnum<Tag>>(static_cast<int>(n)); /* -1 is none */
+  return true;
+}
 
 template <class T> void write_number(io::text_writer &out, std::string_view tag, T value)
 {
   out.print("{}: {:d}\n", tag, static_cast<long long>(value));
+}
+template <typename Tag> void write_number(io::text_writer &out, std::string_view tag, vnum<Tag> value)
+{
+  write_number(out, tag, value.value);
+}
+template <typename Tag> void write_number(io::text_writer &out, std::string_view tag, std::optional<vnum<Tag>> value)
+{
+  write_number(out, tag, raw_or_none(value)); /* none as -1 */
 }
 
 long *spares(house_control_rec &h, int i)
@@ -138,10 +162,10 @@ static io::loaded<std::vector<house_control_rec>> read_hcontrol(io::text_reader 
     const house_field *field =
         std::ranges::find_if(house_fields, [&](const house_field &hf) { return tag == hf.tag; });
     if (colon == std::string_view::npos || field == std::end(house_fields))
-      return std::unexpected(in.fail(str_format("house #{:d}: '{}' isn't one of its fields", houses.back().vnum, *line)));
+      return std::unexpected(in.fail(str_format("house #{:d}: '{}' isn't one of its fields", raw_or_none(houses.back().vnum), *line)));
     io::fields f(line->substr(colon + 1));
     if (!field->read(houses.back(), f))
-      return std::unexpected(in.fail(str_format("house #{:d}: can't read its {}: '{}'", houses.back().vnum, field->tag, *line)));
+      return std::unexpected(in.fail(str_format("house #{:d}: can't read its {}: '{}'", raw_or_none(houses.back().vnum), field->tag, *line)));
   }
   return houses;
 }
@@ -175,7 +199,7 @@ void House_save_control(GameWorld *g)
   out.print("{}\n", hcontrol_header);
   for (int i = 0; i < g->num_of_houses; i++) {
     const house_control_rec &h = g->house_control[i];
-    out.print("#{:d}\n", h.vnum);
+    out.print("#{:d}\n", raw_or_none(h.vnum));
     for (const house_field &field : house_fields)
       field.write(h, out, field.tag);
   }

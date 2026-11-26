@@ -48,7 +48,7 @@ static void ping_ship(GameWorld *g, std::optional<obj_vnum> vnum, std::optional<
   }
 }
 
-static bool checkship(GameWorld *g, room_vnum rnum, std::optional<obj_vnum> vnum)
+static bool checkship(GameWorld *g, std::optional<room_vnum> rnum, std::optional<obj_vnum> vnum)
 {
   bool there = false;
 
@@ -64,7 +64,7 @@ static bool checkship(GameWorld *g, room_vnum rnum, std::optional<obj_vnum> vnum
   return there;
 }
 
-static std::string getmapchar(GameWorld *g, room_vnum rnum, struct char_data *ch, room_vnum start, std::optional<obj_vnum> vnum)
+static std::string getmapchar(GameWorld *g, std::optional<room_vnum> rnum, struct char_data *ch, std::optional<room_vnum> start, std::optional<obj_vnum> vnum)
 {
   std::string mapchar;
   bool there = false, enemy = false;
@@ -130,7 +130,7 @@ static std::string getmapchar(GameWorld *g, room_vnum rnum, struct char_data *ch
       mapchar = "@gNN";
     }
   } /* End Namek Character */
-  else if (rnum == 50772) {
+  else if (rnum == room_vnum{50772}) {
     if (there) {
       mapchar = "@cZ@RX";
     } else if (enemy) {
@@ -193,7 +193,7 @@ static std::string getmapchar(GameWorld *g, room_vnum rnum, struct char_data *ch
       mapchar = "@m&&";
     }
   } /* End Nebula Character */
-  else if (rnum == 38028) {
+  else if (rnum == room_vnum{38028}) {
     if (there) {
       mapchar = "@yQ@RX";
     } else if (enemy) {
@@ -257,7 +257,7 @@ static std::string getmapchar(GameWorld *g, room_vnum rnum, struct char_data *ch
   return mapchar;
 }
 
-static MapStruct findcoord(GameWorld *g, room_vnum rnum)
+static MapStruct findcoord(GameWorld *g, std::optional<room_vnum> rnum)
 {
   int x, y;
   MapStruct coords;
@@ -279,7 +279,7 @@ static MapStruct findcoord(GameWorld *g, room_vnum rnum)
   return coords;
 }
 
-void printmap(GameWorld *g, room_vnum rnum, struct char_data *ch, int type, std::optional<obj_vnum> vnum)
+void printmap(GameWorld *g, std::optional<room_vnum> rnum, struct char_data *ch, int type, std::optional<obj_vnum> vnum)
 {
   int x = 0, lasty = -1;
   int y = 0;
@@ -289,7 +289,7 @@ void printmap(GameWorld *g, room_vnum rnum, struct char_data *ch, int type, std:
   std::string buf2;
   MapStruct coord;
 
-  room_vnum start = rnum;
+  std::optional<room_vnum> start = rnum;
 
   coord = findcoord(g, rnum);
   buf   = "\n";
@@ -404,7 +404,7 @@ void update_space(GameWorld *g)
 {
   FILE *mapfile;
   int rowcounter, colcounter;
-  room_vnum vnum_read;
+  int vnum_read;
 
   mud_log("Updated Space Map. ");
 
@@ -416,7 +416,7 @@ void update_space(GameWorld *g)
 
   for (rowcounter = 0; rowcounter <= MAP_ROWS; rowcounter++) {
     for (colcounter = 0; colcounter <= MAP_COLS; colcounter++) {
-      g->mapnums[rowcounter][colcounter] = fscanf(mapfile, "%d", &vnum_read) == 1 && room_of(g, vnum_read) ? vnum_read : NOWHERE;
+      g->mapnums[rowcounter][colcounter] = fscanf(mapfile, "%d", &vnum_read) == 1 && room_of(g, room_vnum{vnum_read}) ? std::optional{room_vnum{vnum_read}} : std::nullopt;
     }
   }
 

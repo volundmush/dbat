@@ -34,7 +34,7 @@ static void grow_plants(GameWorld *g)
 {
 
   for (obj_data *k : each_obj(g)) {
-    if (obj_get_in_room(k) == NOWHERE) {
+    if (!obj_get_in_room(k)) {
       continue;
     }
     if (obj_get_carried_by(k) || obj_get_in_obj(k)) {

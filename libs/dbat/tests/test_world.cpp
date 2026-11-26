@@ -89,14 +89,14 @@ static bool saw(struct char_data *ch, const char *text)
 
 static void check_commands_reach_the_player(GameWorld *g, struct char_data *ch)
 {
-  place(g, ch, 300);
+  place(g, ch, room_vnum{300});
   th_take_output(g, ch);
   th_type(g, ch, "look");
   CHECK(saw(ch, "Town Square"));
   th_take_output(g, ch);
   th_type(g, ch, "north");
   CHECK(saw(ch, "Training Yard"));
-  CHECK(char_get_in_room(ch) == 301);
+  CHECK(char_get_in_room(ch) == room_vnum{301});
   th_take_output(g, ch);
   th_type(g, ch, "nosuchcommand");
   CHECK(!saw(ch, "Training Yard"));
@@ -188,7 +188,7 @@ static void check_audit_notices_damage(GameWorld *g, struct char_data *ch)
   struct obj_data *obj      = read_object(g, obj_vnum{301});
   struct obj_data *chest    = read_object(g, obj_vnum{300});
   struct char_data *stray   = &stray_char;
-  room_vnum room            = char_get_in_room(ch);
+  std::optional<room_vnum> room = char_get_in_room(ch);
   struct room_direction_data *exit;
 
   obj_to_char(g, obj, ch);
@@ -200,11 +200,11 @@ static void check_audit_notices_damage(GameWorld *g, struct char_data *ch)
   obj_register(g, obj);
   CHECK_AUDIT(g);
 
-  char_set_in_room(ch, room + 1);
+  char_set_in_room(ch, room_vnum{room->value + 1});
   CHECK_NOTICED(g);
   char_set_in_room(ch, room);
 
-  char_set_in_room(ch, g->rooms.nth(g->rooms.size() - 1) + 5); /* past the last room */
+  char_set_in_room(ch, room_vnum{g->rooms.nth(g->rooms.size() - 1).value + 5}); /* past the last room */
   CHECK_NOTICED(g);
   char_set_in_room(ch, room);
 
@@ -214,9 +214,9 @@ static void check_audit_notices_damage(GameWorld *g, struct char_data *ch)
 
   obj_set_in_room(obj, room);
   CHECK_NOTICED(g);
-  obj_set_in_room(obj, NOWHERE);
+  obj_set_in_room(obj, std::nullopt);
 
-  obj_set_in_room(chest, room + 1);
+  obj_set_in_room(chest, room_vnum{room->value + 1});
   CHECK_NOTICED(g);
   obj_set_in_room(chest, room);
 
@@ -238,9 +238,9 @@ static void check_audit_notices_damage(GameWorld *g, struct char_data *ch)
   exit = room_get_dir_option(g, room, SOUTH);
   CHECK(exit != nullptr);
   if (exit) {
-    room_vnum to = exit->to_room;
+    std::optional<room_vnum> to = exit->to_room;
 
-    exit->to_room = g->rooms.nth(g->rooms.size() - 1) + 5;
+    exit->to_room = room_vnum{g->rooms.nth(g->rooms.size() - 1).value + 5};
     CHECK_NOTICED(g);
     exit->to_room = to;
   }
@@ -257,8 +257,8 @@ static void check_extract_mid_fight(GameWorld *g, struct char_data *ch)
 {
   struct char_data *dummy;
 
-  place(g, ch, 301);
-  dummy = mob_in(g, 301, mob_vnum{300});
+  place(g, ch, room_vnum{301});
+  dummy = mob_in(g, room_vnum{301}, mob_vnum{300});
   CHECK(dummy != nullptr);
   if (!dummy)
     return;
@@ -278,7 +278,7 @@ static void check_extract_with_followers(GameWorld *g, struct char_data *ch)
   struct char_data *leader, *follower;
 
   reset_zone(g, find_zone(g, zone_vnum{3}));
-  place(g, ch, 301);
+  place(g, ch, room_vnum{301});
   leader   = read_mobile(g, mob_vnum{300});
   follower = read_mobile(g, mob_vnum{300});
   char_to_room(g, leader, char_get_in_room(ch));
@@ -299,14 +299,14 @@ static void check_extract_with_followers(GameWorld *g, struct char_data *ch)
 /* A greet trigger whose mob purges itself mid-script, while the player is still walking in. */
 static void check_script_purges_its_owner(GameWorld *g, struct char_data *ch)
 {
-  place(g, ch, 304);
+  place(g, ch, room_vnum{304});
   th_take_output(g, ch);
-  CHECK(mob_in(g, 305, mob_vnum{302}) != nullptr);
+  CHECK(mob_in(g, room_vnum{305}, mob_vnum{302}) != nullptr);
   th_type(g, ch, "east");
-  CHECK(char_get_in_room(ch) == 305);
+  CHECK(char_get_in_room(ch) == room_vnum{305});
   CHECK(saw(ch, "The stranger vanishes."));
   finish_extractions(g);
-  CHECK(mob_in(g, 305, mob_vnum{302}) == nullptr);
+  CHECK(mob_in(g, room_vnum{305}, mob_vnum{302}) == nullptr);
   CHECK_AUDIT(g);
   th_pulses(g, 20);
   CHECK_AUDIT(g);
@@ -314,10 +314,10 @@ static void check_script_purges_its_owner(GameWorld *g, struct char_data *ch)
 
 static void check_room_trigger_runs(GameWorld *g, struct char_data *ch)
 {
-  place(g, ch, 303);
+  place(g, ch, room_vnum{303});
   th_take_output(g, ch);
   th_type(g, ch, "east");
-  CHECK(char_get_in_room(ch) == 304);
+  CHECK(char_get_in_room(ch) == room_vnum{304});
   CHECK(saw(ch, "The floor hums."));
   CHECK_AUDIT(g);
 }
@@ -328,7 +328,7 @@ static void check_atm_in_a_container(GameWorld *g, struct char_data *ch)
   struct obj_data *atm   = read_object(g, obj_vnum{3034});
   struct obj_data *chest = read_object(g, obj_vnum{300});
 
-  place(g, ch, 300);
+  place(g, ch, room_vnum{300});
   obj_to_room(g, chest, char_get_in_room(ch));
   obj_to_obj(g, atm, chest);
   obj_set_value(atm, VAL_ALL_HEALTH, 5);
@@ -347,7 +347,7 @@ static void check_zone_reset(GameWorld *g)
   for (int i = 0; i < 3; i++)
     reset_zone(g, find_zone(g, zone_vnum{3}));
   /* nothing else loads this mob, and the zone command's limit is 1 */
-  for (char_data *ch : room_people(g, 303))
+  for (char_data *ch : room_people(g, room_vnum{303}))
     if (char_is_npc(ch) && char_get_mob_vnum(g, ch) == mob_vnum{331})
       masters++;
   CHECK(masters == 1);
@@ -358,8 +358,8 @@ static void check_shop(GameWorld *g, struct char_data *ch)
 {
   int gold;
 
-  CHECK(mob_in(g, 303, mob_vnum{301}) != nullptr);
-  place(g, ch, 303);
+  CHECK(mob_in(g, room_vnum{303}, mob_vnum{301}) != nullptr);
+  place(g, ch, room_vnum{303});
   char_set_gold(ch, 1000);
   th_take_output(g, ch);
   th_type(g, ch, "list");
@@ -443,7 +443,7 @@ static void check_iedit(GameWorld *g)
   struct obj_data *bread    = read_object(g, obj_vnum{302}); /* newer than the sword */
   int objects;
 
-  place(g, builder, 300);
+  place(g, builder, room_vnum{300});
   obj_to_char(g, sword, builder);
   obj_to_char(g, bread, builder);
   obj_to_room(g, chest, char_get_in_room(builder));
@@ -566,7 +566,7 @@ static void check_delete_object_prototype(GameWorld *g, struct char_data *ch)
   for (int i = 0; zone_get_cmd(g, find_zone(g, zone_vnum{3}), i)->command != 'S'; i++)
     zone_get_cmd(g, find_zone(g, zone_vnum{3}), i)->if_flag = 1;
 
-  place(g, ch, 301);
+  place(g, ch, room_vnum{301});
   in_room       = read_object(g, obj_vnum{300});
   carried       = read_object(g, obj_vnum{300});
   room_bread    = read_object(g, obj_vnum{302});
@@ -594,8 +594,8 @@ static void check_awkward_commands(GameWorld *g, struct char_data *ch)
   struct char_data *admin = th_player(g, "Admin", ADMLVL_IMPL);
   struct char_data *leaver = th_player(g, "Leaver", ADMLVL_NONE);
 
-  place(g, admin, 300);
-  place(g, ch, 300);
+  place(g, admin, room_vnum{300});
+  place(g, ch, room_vnum{300});
 
   char_set_skills_base(ch, SKILL_HAYASA, 1);
   th_type(g, ch, "hayasa");
@@ -682,7 +682,7 @@ static void check_affects_all_count_down(GameWorld *g, struct char_data *ch)
   struct affected_type short_lived = {.type = SPELL_SLEEP, .duration = 0, .location = APPLY_NONE};
   struct affected_type permanent = {.type = SPELL_SLEEP, .duration = -1, .location = APPLY_NONE};
 
-  place(g, ch, 301);
+  place(g, ch, room_vnum{301});
   char_to_room(g, ending, char_get_in_room(ch));
   char_to_room(g, other, char_get_in_room(ch));
 
@@ -779,7 +779,7 @@ static void check_timer_trigger_clears_the_room(GameWorld *g, struct char_data *
   long neighbour, purger;
   struct obj_data *obj;
 
-  place(g, ch, 302);
+  place(g, ch, room_vnum{302});
   obj = read_object(g, obj_vnum{350});
   obj_to_room(g, obj, char_get_in_room(ch));
   neighbour = obj_get_id(obj);
@@ -861,10 +861,10 @@ static void check_command_runs_for_nobody(GameWorld *g)
 /* Someone who has just quit is still in the lists for a moment, and used to be teleported back into a room. */
 static void check_scripts_ignore_whoever_has_left(GameWorld *g, struct char_data *ch)
 {
-  room_vnum room = char_get_in_room(ch);
+  std::optional<room_vnum> room = char_get_in_room(ch);
 
   CHECK(valid_dg_target(g, ch, dg_gods::allow));
-  char_set_in_room(ch, NOWHERE);
+  char_set_in_room(ch, std::nullopt);
   CHECK(!valid_dg_target(g, ch, dg_gods::allow));
   char_set_in_room(ch, room);
 }
@@ -895,10 +895,10 @@ static void check_login_without_a_start_room(GameWorld *g)
 {
   struct char_data *late;
 
-  CONFIG_MORTAL_START = 99999;
+  CONFIG_MORTAL_START = room_vnum{99999};
   CHECK(!room_of(g, CONFIG_MORTAL_START));
   late = th_player(g, "Latecomer", ADMLVL_NONE);
-  CHECK(char_get_in_room(late) == 0);
+  CHECK(char_get_in_room(late) == room_vnum{0});
   CHECK_AUDIT(g);
 }
 
@@ -907,7 +907,7 @@ static void leave_followers_for_shutdown(GameWorld *g, struct char_data *ch)
 {
   struct char_data *master = read_mobile(g, mob_vnum{300}); /* newer, so freed first */
 
-  place(g, ch, 301);
+  place(g, ch, room_vnum{301});
   char_to_room(g, master, char_get_in_room(ch));
   add_follower(g, ch, master);
   CHECK_AUDIT(g);

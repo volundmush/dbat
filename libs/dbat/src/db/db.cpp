@@ -337,7 +337,7 @@ static void check_start_rooms(GameWorld *g)
 {
   if (!room_of(g, g->r_mortal_start_room = CONFIG_MORTAL_START)) {
     mud_log("SYSERR:  Mortal start room does not exist.  Change mortal_start_room in lib/etc/config.");
-    g->r_mortal_start_room = 0; /* The Void */
+    g->r_mortal_start_room = room_vnum{0}; /* The Void */
   }
   if (!room_of(g, g->r_immort_start_room = CONFIG_IMMORTAL_START)) {
     if (!g->mini_mud)
@@ -358,7 +358,7 @@ static void renum_world(GameWorld *g)
     for (int door = 0; door < NUM_OF_DIRS; door++) {
       struct room_direction_data *exit = room_get_dir_option(room, door);
       if (exit && !room_of(g, exit->to_room))
-        exit->to_room = NOWHERE;
+        exit->to_room = std::nullopt;
     }
   });
 }
@@ -376,7 +376,7 @@ static void renum_world(GameWorld *g)
 static void renum_zone_table(GameWorld *g)
 {
   int cmd_no;
-  room_vnum a, b, c, olda, oldb, oldc;
+  int a, b, c, olda, oldb, oldc; /* the command's args, of whatever family */
   std::string buf;
 
   for (struct zone_data *zone : g->zones.all())
@@ -388,12 +388,12 @@ static void renum_zone_table(GameWorld *g)
       switch (ZCMD2.command) {
         case 'M':
           a = ZCMD2.arg1 = mob_proto_of(g, mob_vnum{ZCMD2.arg1}) ? ZCMD2.arg1 : NOBODY;
-          c = ZCMD2.arg3 = room_of(g, ZCMD2.arg3) ? ZCMD2.arg3 : NOWHERE;
+          c = ZCMD2.arg3 = room_of(g, room_vnum{ZCMD2.arg3}) ? ZCMD2.arg3 : NOTHING;
           break;
         case 'O':
           a = ZCMD2.arg1 = obj_proto_of(g, obj_vnum{ZCMD2.arg1}) ? ZCMD2.arg1 : NOTHING;
-          if (ZCMD2.arg3 != NOWHERE)
-            c = ZCMD2.arg3 = room_of(g, ZCMD2.arg3) ? ZCMD2.arg3 : NOWHERE;
+          if (ZCMD2.arg3 != NOTHING)
+            c = ZCMD2.arg3 = room_of(g, room_vnum{ZCMD2.arg3}) ? ZCMD2.arg3 : NOTHING;
           break;
         case 'G':
           a = ZCMD2.arg1 = obj_proto_of(g, obj_vnum{ZCMD2.arg1}) ? ZCMD2.arg1 : NOTHING;
@@ -406,24 +406,24 @@ static void renum_zone_table(GameWorld *g)
           c = ZCMD2.arg3 = obj_proto_of(g, obj_vnum{ZCMD2.arg3}) ? ZCMD2.arg3 : NOTHING;
           break;
         case 'D':
-          a = ZCMD2.arg1 = room_of(g, ZCMD2.arg1) ? ZCMD2.arg1 : NOWHERE;
+          a = ZCMD2.arg1 = room_of(g, room_vnum{ZCMD2.arg1}) ? ZCMD2.arg1 : NOTHING;
           break;
         case 'R': /* rem obj from room */
-          a = ZCMD2.arg1 = room_of(g, ZCMD2.arg1) ? ZCMD2.arg1 : NOWHERE;
+          a = ZCMD2.arg1 = room_of(g, room_vnum{ZCMD2.arg1}) ? ZCMD2.arg1 : NOTHING;
           b = ZCMD2.arg2 = obj_proto_of(g, obj_vnum{ZCMD2.arg2}) ? ZCMD2.arg2 : NOTHING;
           break;
         case 'T': /* a trigger: it keeps the vnum, so check that there is one */
           b = ZCMD2.arg2 = find_trigger(g, trig_vnum{ZCMD2.arg2}) ? ZCMD2.arg2 : NOTHING;
-          c = ZCMD2.arg3 = room_of(g, ZCMD2.arg3) ? ZCMD2.arg3 : NOWHERE;
+          c = ZCMD2.arg3 = room_of(g, room_vnum{ZCMD2.arg3}) ? ZCMD2.arg3 : NOTHING;
           break;
         case 'V': /* trigger variable assignment */
-          b = ZCMD2.arg3 = room_of(g, ZCMD2.arg3) ? ZCMD2.arg3 : NOWHERE;
+          b = ZCMD2.arg3 = room_of(g, room_vnum{ZCMD2.arg3}) ? ZCMD2.arg3 : NOTHING;
           break;
       }
-      if (a == NOWHERE || b == NOWHERE || c == NOWHERE) {
+      if (a == NOTHING || b == NOTHING || c == NOTHING) {
         if (!g->mini_mud) {
           buf = str_format("Invalid vnum {:d}, cmd disabled",
-                           a == NOWHERE ? olda : b == NOWHERE ? oldb
+                           a == NOTHING ? olda : b == NOTHING ? oldb
                                                               : oldc);
           log_zone_error(g, zone, cmd_no, buf.c_str());
         }

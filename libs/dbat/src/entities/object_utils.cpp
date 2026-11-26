@@ -807,12 +807,12 @@ std::string_view obj_get_short_description(const struct obj_data *obj)
   return obj->short_description; /* empty for none, as the files have it */
 }
 
-room_vnum obj_get_room_loaded(const struct obj_data *obj)
+std::optional<room_vnum> obj_get_room_loaded(const struct obj_data *obj)
 {
   return obj->room_loaded;
 }
 
-void obj_set_room_loaded(struct obj_data *obj, room_vnum v)
+void obj_set_room_loaded(struct obj_data *obj, std::optional<room_vnum> v)
 {
   obj->room_loaded = v;
 }
@@ -827,12 +827,12 @@ void obj_set_id(struct obj_data *obj, int32_t v)
   obj->id = v;
 }
 
-room_vnum obj_get_in_room(const struct obj_data *obj)
+std::optional<room_vnum> obj_get_in_room(const struct obj_data *obj)
 {
   return obj->in_room;
 }
 
-void obj_set_in_room(struct obj_data *obj, room_vnum v)
+void obj_set_in_room(struct obj_data *obj, std::optional<room_vnum> v)
 {
   obj->in_room = v;
 }

@@ -256,22 +256,22 @@ const bool selfdelete_fastwipe = true;
 /* ROOM NUMBERS */
 
 /* virtual number of room that mortals should enter at */
-const room_vnum mortal_start_room = 2;
+const room_vnum mortal_start_room{2};
 
 /* virtual number of room that immorts should enter at by default */
-const room_vnum immort_start_room = 2;
+const room_vnum immort_start_room{2};
 
 /* virtual number of room that frozen players should enter at */
-const room_vnum frozen_start_room = 2;
+const room_vnum frozen_start_room{2};
 
 /*
  * virtual numbers of donation rooms.  note: you must change code in
- * do_drop of act.item.c if you change the number of non-NOWHERE
+ * do_drop of act.item.c if you change the number of non-none
  * donation rooms.
  */
-const room_vnum donation_room_1 = 3063;
-const room_vnum donation_room_2 = NOWHERE; /* unused - room for expansion */
-const room_vnum donation_room_3 = NOWHERE; /* unused - room for expansion */
+const std::optional<room_vnum> donation_room_1{room_vnum{3063}};
+const std::optional<room_vnum> donation_room_2 = std::nullopt; /* unused - room for expansion */
+const std::optional<room_vnum> donation_room_3 = std::nullopt; /* unused - room for expansion */
 
 /****************************************************************************/
 /****************************************************************************/

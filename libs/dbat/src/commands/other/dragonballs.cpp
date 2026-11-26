@@ -55,18 +55,18 @@
 #include "other_internal.hpp"
 
 /* A dragon saved as being somewhere, when it or that room no longer exists, is forgotten. */
-static void load_shadow_dragon(GameWorld *g, int *room, mob_vnum vnum)
+static void load_shadow_dragon(GameWorld *g, std::optional<room_vnum> *room, mob_vnum vnum)
 {
   mob_vnum r_num;
   room_vnum r_room;
 
-  if (*room <= 0)
+  if (!*room || **room <= room_vnum{0})
     return;
   r_num  = vnum;
-  r_room = *room;
+  r_room = **room;
   if (!mob_proto_of(g, r_num) || !room_of(g, r_room)) {
-    mud_log("SYSERR: Can't put shadow dragon (mob {:d}) back in room {:d}: one of them doesn't exist.", vnum, *room);
-    *room = -1;
+    mud_log("SYSERR: Can't put shadow dragon (mob {:d}) back in room {:d}: one of them doesn't exist.", vnum, r_room);
+    *room = std::nullopt;
     return;
   }
   char_to_room(g, read_mobile(g, r_num), r_room);
@@ -152,7 +152,7 @@ void wishSYS(GameWorld *g)
       }
     } else {
       send_to_room(g, g->DRAGONR, "@RThe dragon balls suddenly begin to crack and darkness begins to pour out through the cracks! Shenron begins to turn pitch black slowly as the darkness escapes. Suddenly Shenron explodes out into the distance in seven parts. Each part taking a dragon ball with it!@n\r\n");
-      room_vnum num = rand_number(g, 200, 20000);
+      room_vnum num{rand_number(g, 200, 20000)};
       int place = 1; bool done = false;
       g->DRAGONC = 0;
       g->WISH[0] = 0;
@@ -164,12 +164,12 @@ void wishSYS(GameWorld *g)
               if (room_flagged(g, num, room_flag::earth) || room_flagged(g, num, room_flag::vegeta) || room_flagged(g, num, room_flag::frigid) || room_flagged(g, num, room_flag::aether) || room_flagged(g, num, room_flag::namek) || room_flagged(g, num, room_flag::konack) || room_flagged(g, num, room_flag::yardrat) || room_flagged(g, num, room_flag::yardrat)) {
                 g->SHADOW_DRAGON1 = num;
                 place          = 2;
-                num            = rand_number(g, 200, 20000);
+                num            = room_vnum{rand_number(g, 200, 20000)};
               } else {
-                num = rand_number(g, 200, 20000);
+                num = room_vnum{rand_number(g, 200, 20000)};
               }
             } else {
-              num = rand_number(g, 200, 20000);
+              num = room_vnum{rand_number(g, 200, 20000)};
             }
             break;
           case 2:
@@ -177,12 +177,12 @@ void wishSYS(GameWorld *g)
               if (room_flagged(g, num, room_flag::earth) || room_flagged(g, num, room_flag::vegeta) || room_flagged(g, num, room_flag::frigid) || room_flagged(g, num, room_flag::aether) || room_flagged(g, num, room_flag::namek) || room_flagged(g, num, room_flag::konack) || room_flagged(g, num, room_flag::yardrat) || room_flagged(g, num, room_flag::yardrat)) {
                 g->SHADOW_DRAGON2 = num;
                 place          = 3;
-                num            = rand_number(g, 200, 20000);
+                num            = room_vnum{rand_number(g, 200, 20000)};
               } else {
-                num = rand_number(g, 200, 20000);
+                num = room_vnum{rand_number(g, 200, 20000)};
               }
             } else {
-              num = rand_number(g, 200, 20000);
+              num = room_vnum{rand_number(g, 200, 20000)};
             }
             break;
           case 3:
@@ -190,12 +190,12 @@ void wishSYS(GameWorld *g)
               if (room_flagged(g, num, room_flag::earth) || room_flagged(g, num, room_flag::vegeta) || room_flagged(g, num, room_flag::frigid) || room_flagged(g, num, room_flag::aether) || room_flagged(g, num, room_flag::namek) || room_flagged(g, num, room_flag::konack) || room_flagged(g, num, room_flag::yardrat) || room_flagged(g, num, room_flag::yardrat)) {
                 g->SHADOW_DRAGON3 = num;
                 place          = 4;
-                num            = rand_number(g, 200, 20000);
+                num            = room_vnum{rand_number(g, 200, 20000)};
               } else {
-                num = rand_number(g, 200, 20000);
+                num = room_vnum{rand_number(g, 200, 20000)};
               }
             } else {
-              num = rand_number(g, 200, 20000);
+              num = room_vnum{rand_number(g, 200, 20000)};
             }
             break;
           case 4:
@@ -203,12 +203,12 @@ void wishSYS(GameWorld *g)
               if (room_flagged(g, num, room_flag::earth) || room_flagged(g, num, room_flag::vegeta) || room_flagged(g, num, room_flag::frigid) || room_flagged(g, num, room_flag::aether) || room_flagged(g, num, room_flag::namek) || room_flagged(g, num, room_flag::konack) || room_flagged(g, num, room_flag::yardrat) || room_flagged(g, num, room_flag::yardrat)) {
                 g->SHADOW_DRAGON4 = num;
                 place          = 5;
-                num            = rand_number(g, 200, 20000);
+                num            = room_vnum{rand_number(g, 200, 20000)};
               } else {
-                num = rand_number(g, 200, 20000);
+                num = room_vnum{rand_number(g, 200, 20000)};
               }
             } else {
-              num = rand_number(g, 200, 20000);
+              num = room_vnum{rand_number(g, 200, 20000)};
             }
             break;
           case 5:
@@ -216,12 +216,12 @@ void wishSYS(GameWorld *g)
               if (room_flagged(g, num, room_flag::earth) || room_flagged(g, num, room_flag::vegeta) || room_flagged(g, num, room_flag::frigid) || room_flagged(g, num, room_flag::aether) || room_flagged(g, num, room_flag::namek) || room_flagged(g, num, room_flag::konack) || room_flagged(g, num, room_flag::yardrat) || room_flagged(g, num, room_flag::yardrat)) {
                 g->SHADOW_DRAGON5 = num;
                 place          = 6;
-                num            = rand_number(g, 200, 20000);
+                num            = room_vnum{rand_number(g, 200, 20000)};
               } else {
-                num = rand_number(g, 200, 20000);
+                num = room_vnum{rand_number(g, 200, 20000)};
               }
             } else {
-              num = rand_number(g, 200, 20000);
+              num = room_vnum{rand_number(g, 200, 20000)};
             }
             break;
           case 6:
@@ -229,12 +229,12 @@ void wishSYS(GameWorld *g)
               if (room_flagged(g, num, room_flag::earth) || room_flagged(g, num, room_flag::vegeta) || room_flagged(g, num, room_flag::frigid) || room_flagged(g, num, room_flag::aether) || room_flagged(g, num, room_flag::namek) || room_flagged(g, num, room_flag::konack) || room_flagged(g, num, room_flag::yardrat) || room_flagged(g, num, room_flag::yardrat)) {
                 g->SHADOW_DRAGON6 = num;
                 place          = 7;
-                num            = rand_number(g, 200, 20000);
+                num            = room_vnum{rand_number(g, 200, 20000)};
               } else {
-                num = rand_number(g, 200, 20000);
+                num = room_vnum{rand_number(g, 200, 20000)};
               }
             } else {
-              num = rand_number(g, 200, 20000);
+              num = room_vnum{rand_number(g, 200, 20000)};
             }
             break;
           case 7:
@@ -242,12 +242,12 @@ void wishSYS(GameWorld *g)
               if (room_flagged(g, num, room_flag::earth) || room_flagged(g, num, room_flag::vegeta) || room_flagged(g, num, room_flag::frigid) || room_flagged(g, num, room_flag::aether) || room_flagged(g, num, room_flag::namek) || room_flagged(g, num, room_flag::konack) || room_flagged(g, num, room_flag::yardrat) || room_flagged(g, num, room_flag::yardrat)) {
                 g->SHADOW_DRAGON7 = num;
                 done           = true;
-                num            = rand_number(g, 200, 20000);
+                num            = room_vnum{rand_number(g, 200, 20000)};
               } else {
-                num = rand_number(g, 200, 20000);
+                num = room_vnum{rand_number(g, 200, 20000)};
               }
             } else {
-              num = rand_number(g, 200, 20000);
+              num = room_vnum{rand_number(g, 200, 20000)};
             }
             break;
         } /* End switch */
@@ -345,7 +345,7 @@ ACMD(do_summon)
   g->SHENRON = true;
   g->DRAGONC = 300;
   g->DRAGONR = char_get_in_room(ch);
-  send_to_imm(g, "Shenron summoned to room: {:d}\r\n", g->DRAGONR);
+  send_to_imm(g, "Shenron summoned to room: {:d}\r\n", raw_or_none(g->DRAGONR));
   if (struct zone_data *zone = find_zone_by_thing(g, g->DRAGONR))
     g->DRAGONZ = zone->number;
 
@@ -364,7 +364,7 @@ ACMD(do_summon)
     return;
   }
   struct char_data *mob = read_mobile(g, mob_vnum{21});
-  char_to_room(g, mob, 0);
+  char_to_room(g, mob, room_vnum{0});
   g->EDRAGON_uid = char_get_id(mob);
 }
 
@@ -468,11 +468,11 @@ namespace {
   void return_to_life(GameWorld *g, struct char_data *wch, bool zero_is_300)
   {
     if (!room_of(g, char_get_droom(wch)))
-      char_set_droom(wch, 300);
+      char_set_droom(wch, room_vnum{300});
     if (!room_of(g, char_get_droom(wch)))
       return;
     char_from_room(g, wch);
-    char_to_room(g, wch, zero_is_300 && char_get_droom(wch) <= 0 ? 300 : char_get_droom(wch));
+    char_to_room(g, wch, zero_is_300 && char_get_droom(wch) <= room_vnum{0} ? room_vnum{300} : char_get_droom(wch));
     look_at_room(g, char_get_in_room(wch), wch, 0);
     send_to_char(g, wch, "@wYou smile as the golden halo above your head disappears! You have returned to life where you had last died!@n\r\n");
     char_aff_set(wch, aff_flag::spirit, false);

@@ -55,13 +55,13 @@ void log_stops_editing(GameWorld *g, struct descriptor_data *d, std::optional<zo
 
 IDXTYPE zone_to_save(GameWorld *g, struct char_data *ch, std::string_view named, zone_vnum lowest_own)
 {
-  IDXTYPE number = NOWHERE;
+  IDXTYPE number = NOTHING;
   if (is_number(named))
     number = parse_int(named);
   else if (auto own = char_get_olc_zone(g, ch); own && *own >= lowest_own)
     if (struct zone_data *zone = find_zone(g, *own))
       number = genolc_zone_bottom(g, zone); /* quirk: a room vnum, which the save then reads as a zone number */
-  if (number == NOWHERE)
+  if (number == NOTHING)
     send_to_char(g, ch, "Save which zone?\r\n");
   return number;
 }

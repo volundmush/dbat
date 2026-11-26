@@ -25,7 +25,7 @@ void extract_char_final(GameWorld *g, struct char_data *ch)
   struct obj_data *obj;
   int i;
 
-  if (char_get_in_room(ch) == NOWHERE) {
+  if (!char_get_in_room(ch)) {
     mud_log("SYSERR: NOWHERE extracting char {}. ({}, extract_char_final)",
             char_get_name(ch), __FILE__);
     exit(1);
@@ -253,7 +253,7 @@ void extract_char(GameWorld *g, struct char_data *ch)
 
   for (char_data *fol : char_followers(g, ch)) {
     if (char_is_npc(fol) && char_aff_flagged(fol, aff_flag::charm) &&
-        (char_get_in_room(fol) == char_get_in_room(ch) || char_get_in_room(ch) == 1)) {
+        (char_get_in_room(fol) == char_get_in_room(ch) || char_get_in_room(ch) == room_vnum{1})) {
       /* transfer objects to char, if any */
       while (char_get_inventory(fol)) {
         obj = first_obj(g, char_get_inventory(fol));
@@ -283,7 +283,7 @@ void extract_obj(GameWorld *g, struct obj_data *obj)
   if (obj_get_worn_by(obj) != nullptr)
     if (unequip_char(g, obj_get_worn_by(obj), obj_get_worn_on(obj)) != obj)
       mud_log("SYSERR: Inconsistent worn_by and worn_on pointers!!");
-  if (obj_get_in_room(obj) != NOWHERE)
+  if (obj_get_in_room(obj).has_value())
     obj_from_room(g, obj);
   else if (obj_get_carried_by(obj))
     obj_from_char(g, obj);
