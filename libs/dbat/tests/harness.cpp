@@ -442,7 +442,7 @@ void th_write_case_record(GameWorld *g, struct char_data *const *chars, size_t n
                          getCurST(g, who), char_get_position(who), char_get_fighting(g, who) ? " fighting " : "",
                          char_get_fighting(g, who) ? char_get_name(char_get_fighting(g, who)) : "");
     for (obj_data *obj : room_contents(g, v))
-      line += str_format(" #{:d}", obj_get_vnum(g, obj));
+      line += str_format(" #{:d}", printed_vnum(obj_get_vnum(g, obj)));
     if (!line.empty())
       file_print(stdout, "== room {:d}:{}\n", v, line);
   }

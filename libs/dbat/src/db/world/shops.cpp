@@ -70,7 +70,7 @@ bool add_to_list(GameWorld *g, shop_vnum vnum, std::vector<shop_buy_data> &list,
   }
   if (list.size() >= MAX_SHOP_OBJ)
     return true;
-  if (type == LIST_PRODUCE && !obj_proto_of(g, val))
+  if (type == LIST_PRODUCE && !obj_proto_of(g, obj_vnum{val}))
     val = NOTHING;
   if (val != NOTHING)
     list.push_back({.type = val});
@@ -181,7 +181,7 @@ io::loaded<void> read_shop(GameWorld *g, io::text_reader &in, shop_vnum vnum)
   if (!products)
     return std::unexpected(products.error());
   for (const shop_buy_data &product : *products)
-    shop->producing.push_back(product.type);
+    shop->producing.push_back(obj_vnum{product.type});
 
   if (io::loaded<void> r = read_real(in, vnum, shop->profit_buy, "its buy profit"); !r)
     return r;

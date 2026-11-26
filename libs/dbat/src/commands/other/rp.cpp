@@ -144,7 +144,7 @@ namespace {
     if (short_of(g, ch, 6500, "Nice try but you don't have enough RPP for that.\r\n"))
       return 0;
     send_to_char(g, ch, "You now have an Excel House Capsule!\r\n");
-    obj_to_char(g, read_object(g, 6), ch);
+    obj_to_char(g, read_object(g, obj_vnum{6}), ch);
     return 6500;
   }
 

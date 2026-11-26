@@ -805,7 +805,7 @@ bool perform_move(GameWorld *g, struct char_data *ch, int dir, bool need_special
   } else {
 
     for (obj_data *wall : room_contents(g, char_get_in_room(ch))) {
-      if (obj_get_vnum(g, wall) == 79) {
+      if (obj_get_vnum(g, wall) == obj_vnum{79}) {
         if (obj_get_cost(wall) == dir) {
           send_to_char(g, ch, "That direction has a glacial wall blocking it.\r\n");
           return false;
@@ -969,7 +969,7 @@ ACMD(do_move)
     bool noship = false;
     if (!(controls = find_control(g, ch)) && char_get_admlevel(ch) < 1) {
       noship = true;
-    } else if (!(vehicle = find_vehicle_by_vnum(g, obj_get_value(controls, 0)))) {
+    } else if (!(vehicle = find_vehicle_by_vnum(g, obj_vnum{obj_get_value(controls, 0)}))) {
       noship = true;
     }
     if (noship) {
@@ -1136,11 +1136,11 @@ static int find_door(GameWorld *g, struct char_data *ch, std::string_view type, 
   }
 }
 
-static bool has_key(GameWorld *g, struct char_data *ch, obj_vnum key)
+static bool has_key(GameWorld *g, struct char_data *ch, std::optional<obj_vnum> key)
 {
   int i;
 
-  if (key == 1) {
+  if (key == obj_vnum{1}) {
     return true;
   }
 
@@ -1245,7 +1245,7 @@ static void do_doorcmd(GameWorld *g, struct char_data *ch, struct obj_data *obj,
 
   /* A hatch's ship, or a ship's hatch, which ch goes in to find */
   if (obj && obj_get_type_flag(obj) == ITEM_HATCH) {
-    vehicle = find_vehicle_by_vnum(g, obj_get_value(obj, VAL_HATCH_DEST));
+    vehicle = find_vehicle_by_vnum(g, obj_vnum{obj_get_value(obj, VAL_HATCH_DEST)});
   } else if (obj && obj_get_type_flag(obj) == ITEM_VEHICLE) {
     if (room_of(g, obj_get_value(obj, VAL_PORTAL_DEST))) {
       num = char_get_in_room(ch);
@@ -1278,7 +1278,7 @@ static void do_doorcmd(GameWorld *g, struct char_data *ch, struct obj_data *obj,
       to(char_get_in_room(ch), vehicle);
       if (d.you.empty()) {
         /* locks are silent */
-      } else if (obj_get_vnum(g, obj) > 19199) {
+      } else if (obj_get_vnum(g, obj) > obj_vnum{19199}) {
         send_to_room(g, char_get_in_room(ch), d.inside_ship[0]);
         send_to_room(g, obj_get_in_room(vehicle), d.inside_ship[1]);
         if (room_flagged(g, obj_get_in_room(vehicle), room_flag::space))
@@ -1295,7 +1295,7 @@ static void do_doorcmd(GameWorld *g, struct char_data *ch, struct obj_data *obj,
       char_to_room(g, ch, num);
       if (d.you.empty()) {
         /* locks are silent */
-      } else if (obj_get_vnum(g, obj) > 19199) {
+      } else if (obj_get_vnum(g, obj) > obj_vnum{19199}) {
         send_to_room(g, num, d.outside_ship[0]);
         send_to_room(g, obj_get_in_room(hatch), d.outside_ship[1]);
         if (obj_get_in_room(obj) != NOWHERE && room_flagged(g, obj_get_in_room(obj), room_flag::space))
@@ -1331,7 +1331,7 @@ static void do_doorcmd(GameWorld *g, struct char_data *ch, struct obj_data *obj,
                  exit_keyword(back).empty() ? "door" : fname(exit_keyword(back)), dbuf, cmd_door[scmd]);
 }
 
-static bool ok_pick(GameWorld *g, struct char_data *ch, obj_vnum keynum, int pickproof, int dclock, int scmd, struct obj_data *hatch)
+static bool ok_pick(GameWorld *g, struct char_data *ch, std::optional<obj_vnum> keynum, int pickproof, int dclock, int scmd, struct obj_data *hatch)
 {
   if (scmd != SCMD_PICK)
     return true;
@@ -1340,7 +1340,7 @@ static bool ok_pick(GameWorld *g, struct char_data *ch, obj_vnum keynum, int pic
     send_to_char(g, ch, "You have no idea how!\r\n");
     return false;
   }
-  if (!find_first(char_inventory(g, ch), [&](obj_data *obj) { return obj_get_vnum(g, obj) == 18 && !obj_extra_flagged(obj, extra_flag::broken) && !obj_extra_flagged(obj, extra_flag::forged); })) {
+  if (!find_first(char_inventory(g, ch), [&](obj_data *obj) { return obj_get_vnum(g, obj) == obj_vnum{18} && !obj_extra_flagged(obj, extra_flag::broken) && !obj_extra_flagged(obj, extra_flag::forged); })) {
     send_to_char(g, ch, "You need a lock picking kit.\r\n");
     return false;
   }
@@ -1352,7 +1352,7 @@ static bool ok_pick(GameWorld *g, struct char_data *ch, obj_vnum keynum, int pic
   if (dclock == 0)
     dclock = rand_number(g, 1, 101);
 
-  if (keynum == NOTHING) {
+  if (!keynum) {
     send_to_char(g, ch, "Odd - you can't seem to find a keyhole.\r\n");
   } else if (pickproof) {
     send_to_char(g, ch, "It resists your attempts to pick it.\r\n");
@@ -1409,7 +1409,7 @@ ACMD(do_gen_door)
   if (!obj && door < 0)
     return;
 
-  obj_vnum keynum = obj ? obj_get_value(obj, VAL_KEY_KEYCODE) : char_get_exit(g, ch, door)->key;
+  std::optional<obj_vnum> keynum = obj ? vnum_or_none<obj_vnum>(obj_get_value(obj, VAL_KEY_KEYCODE)) : char_get_exit(g, ch, door)->key;
   if (!(obj ? obj_get_value(obj, VAL_DOOR_DCLOCK) : char_get_exit(g, ch, door)->dclock)) {
     if (obj)
       obj_set_value(obj, VAL_DOOR_DCLOCK, 20);
@@ -1675,7 +1675,7 @@ static bool do_simple_leave(GameWorld *g, struct char_data *ch, struct obj_data 
   struct obj_data *vehicle = nullptr;
 
   if (obj_get_type_flag(obj) != ITEM_PORTAL) {
-    vehicle = find_vehicle_by_vnum(g, obj_get_value(obj, VAL_HATCH_DEST));
+    vehicle = find_vehicle_by_vnum(g, obj_vnum{obj_get_value(obj, VAL_HATCH_DEST)});
   }
 
   if (vehicle == nullptr && obj_get_type_flag(obj) != ITEM_PORTAL) {
@@ -2082,7 +2082,7 @@ namespace {
       send_to_char(g, ch, "That isn't here.\r\n");
       return nullptr;
     }
-    if (obj_get_vnum(g, seat) == 65) {
+    if (obj_get_vnum(g, seat) == obj_vnum{65}) {
       send_to_char(g, ch, "You can't get on that!\r\n");
       return nullptr;
     }

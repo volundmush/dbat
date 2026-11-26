@@ -118,7 +118,7 @@ static void audit_rooms(GameWorld *g, struct audit *a)
       if (!obj)
         missing = true;
       else if (obj_get_in_room(obj) != vnum)
-        problem(a, "room {:d}: object {:d} is listed here, but says room {:d}", vnum, obj_get_vnum(g, obj), obj_get_in_room(obj));
+        problem(a, "room {:d}: object {:d} is listed here, but says room {:d}", vnum, raw_or_none(obj_get_vnum(g, obj)), obj_get_in_room(obj));
     });
     if (missing)
       problem(a, "room {:d}: an object here isn't in the game", vnum);
@@ -172,7 +172,7 @@ static void audit_character_links(GameWorld *g, struct audit *a, struct char_dat
     if (!(seat = char_get_sits(g, ch)) || !set_has(&a->objects, seat))
       problem(a, "{}: sits on an object that isn't in the game", name);
     else if (obj_get_sitting(g, seat) != ch)
-      problem(a, "{}: sits on object {:d}, which says otherwise", name, obj_get_item_number(seat));
+      problem(a, "{}: sits on object {:d}, which says otherwise", name, raw_or_none(obj_get_item_number(seat)));
   }
 }
 
@@ -225,7 +225,7 @@ static void audit_character(GameWorld *g, struct audit *a, struct char_data *ch)
     if (!obj)
       missing = true;
     else if (obj_get_carried_by(obj) != ch)
-      problem(a, "{}: carries object {:d}, which doesn't say so", name, obj_get_vnum(g, obj));
+      problem(a, "{}: carries object {:d}, which doesn't say so", name, raw_or_none(obj_get_vnum(g, obj)));
   });
   if (missing)
     problem(a, "{}: carries an object that isn't in the game", name);
@@ -238,7 +238,7 @@ static void audit_character(GameWorld *g, struct audit *a, struct char_data *ch)
     if (!set_has(&a->objects, obj))
       problem(a, "{}: wears an object that isn't in the game", name);
     else if (obj_get_worn_by(obj) != ch || obj_get_worn_on(obj) != slot)
-      problem(a, "{}: wears object {:d} in slot {:d}, which doesn't say so", name, obj_get_vnum(g, obj), slot);
+      problem(a, "{}: wears object {:d} in slot {:d}, which doesn't say so", name, raw_or_none(obj_get_vnum(g, obj)), slot);
   }
 
   if ((other = char_get_fighting(g, ch)) && !set_has(&a->characters, other))
@@ -266,7 +266,7 @@ static bool list_has_object(const id_list &list, const struct obj_data *obj)
 /* The other direction from the room and character checks: an object must be listed where it says it is. */
 static void audit_object_is_listed(GameWorld *g, struct audit *a, struct obj_data *obj)
 {
-  obj_vnum vnum            = obj_get_vnum(g, obj);
+  const int vnum           = raw_or_none(obj_get_vnum(g, obj)); /* for the messages */
   room_vnum room           = obj_get_in_room(obj);
   struct char_data *owner  = obj_get_carried_by(obj);
   struct char_data *wearer = obj_get_worn_by(obj);
@@ -280,12 +280,12 @@ static void audit_object_is_listed(GameWorld *g, struct audit *a, struct obj_dat
       (obj_get_worn_on(obj) < 0 || obj_get_worn_on(obj) >= NUM_WEARS || char_get_equipment(wearer, obj_get_worn_on(obj)) != obj))
     problem(a, "object {:d}: says {} wears it, but isn't in that slot", vnum, char_get_name(wearer));
   if (outer && set_has(&a->objects, outer) && !list_has_object(obj_get_contains(outer), obj))
-    problem(a, "object {:d}: says it's inside object {:d}, but isn't listed there", vnum, obj_get_vnum(g, outer));
+    problem(a, "object {:d}: says it's inside object {:d}, but isn't listed there", vnum, raw_or_none(obj_get_vnum(g, outer)));
 }
 
 static void audit_object(GameWorld *g, struct audit *a, struct obj_data *obj)
 {
-  obj_vnum vnum = obj_get_vnum(g, obj);
+  const int vnum = raw_or_none(obj_get_vnum(g, obj)); /* for the messages: -1 for one with no prototype */
   int places    = (obj_get_in_room(obj) != NOWHERE) + (obj_get_carried_by(obj) != nullptr) +
                (obj_get_worn_by(obj) != nullptr) + (obj_get_in_obj(obj) != nullptr);
 
@@ -327,7 +327,7 @@ static void audit_object(GameWorld *g, struct audit *a, struct obj_data *obj)
     if (!inner)
       missing = true;
     else if (obj_get_in_obj(inner) != obj)
-      problem(a, "object {:d}: contains object {:d}, which doesn't say so", vnum, obj_get_vnum(g, inner));
+      problem(a, "object {:d}: contains object {:d}, which doesn't say so", vnum, raw_or_none(obj_get_vnum(g, inner)));
   });
   if (missing)
     problem(a, "object {:d}: contains an object that isn't in the game", vnum);
@@ -362,11 +362,11 @@ static void audit_index_counts(GameWorld *g, struct audit *a)
   size_t i = 0;
 
   g->objects.visit([&](long, const struct obj_data *obj) {
-    if (obj_get_item_number(obj) != NOTHING)
-      vnums.push_back(obj_get_item_number(obj));
+    if (const std::optional<obj_vnum> nr = obj_get_item_number(obj))
+      vnums.push_back(*nr);
   });
   std::sort(vnums.begin(), vnums.end());
-  g->obj_index.visit([&](obj_vnum r, const index_data *index) {
+  g->obj_index.visit([&](obj_vnum r, const obj_index_data *index) {
     int found = 0;
     for (; i < vnums.size() && vnums[i] < r; i++)
       problem(a, "object: prototype {:d} doesn't exist", vnums[i]);

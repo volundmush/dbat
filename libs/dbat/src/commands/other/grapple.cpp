@@ -596,9 +596,9 @@ namespace {
   std::string_view unstealable(GameWorld *g, struct obj_data *obj, bool worn)
   {
     constexpr std::string_view CANT = "You can't steal that!\r\n", KEYS = "No stealing keys!\r\n";
-    obj_vnum vnum = obj_get_vnum(g, obj);
+    std::optional<obj_vnum> vnum = obj_get_vnum(g, obj);
     /* quirk: only worn things are kept safe by these two ranges */
-    if (vnum >= 20000 || (worn && ((vnum >= 18800 && vnum <= 18999) || (vnum >= 19100 && vnum <= 19199))))
+    if (vnum >= obj_vnum{20000} || (worn && ((vnum >= obj_vnum{18800} && vnum <= obj_vnum{18999}) || (vnum >= obj_vnum{19100} && vnum <= obj_vnum{19199}))))
       return CANT;
     /* quirk: a worn key is called a key, a carried one that can't be stolen isn't */
     if (worn && obj_get_type_flag(obj) == ITEM_KEY)

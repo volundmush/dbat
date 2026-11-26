@@ -193,20 +193,20 @@ void show_obj_to_char(GameWorld *g, struct obj_data *obj, struct char_data *ch, 
         }
         return;
       }
-      if (obj_get_vnum(g, obj) == 11) {
+      if (obj_get_vnum(g, obj) == obj_vnum{11}) {
         send_to_char(g, ch, "@wA gravity generator, set to {}x gravity, is built here", add_commas(obj_get_weight(obj)));
-      } else if (obj_get_vnum(g, obj) == 79) {
+      } else if (obj_get_vnum(g, obj) == obj_vnum{79}) {
         send_to_char(g, ch, "@wA @cG@Cl@wa@cc@Ci@wa@cl @wW@ca@Cl@wl @D[@C{}@D]@w is blocking access to the @G{}@w direction", add_commas(obj_get_weight(obj)), dirs[obj_get_cost(obj)]);
       } else {
         send_to_char(g, ch, "@w");
         if (!char_is_npc(ch) && char_prf_flagged(g, ch, pref_flag::roomflags)) {
           if (obj_get_posted_to(g, obj) == nullptr) {
-            send_to_char(g, ch, "@D[@G{:d}@D]@w ", obj_get_vnum(g, obj));
+            send_to_char(g, ch, "@D[@G{:d}@D]@w ", raw_or_none(obj_get_vnum(g, obj)));
             if (obj_get_script(obj) && !obj_get_proto_script(obj).empty())
               send_to_char(g, ch, "@D[@wT{:d}@D]@w ", obj_get_proto_script(obj).front());
           } else {
             if (obj_get_posttype(obj) <= 0) {
-              send_to_char(g, ch, "@D[@G{:d}@D]@w ", obj_get_vnum(g, obj));
+              send_to_char(g, ch, "@D[@G{:d}@D]@w ", raw_or_none(obj_get_vnum(g, obj)));
               if (obj_get_script(obj) && !obj_get_proto_script(obj).empty())
                 send_to_char(g, ch, "@D[@wT{:d}@D]@w ", obj_get_proto_script(obj).front());
             }
@@ -225,9 +225,9 @@ void show_obj_to_char(GameWorld *g, struct obj_data *obj, struct char_data *ch, 
         }
 
         if (obj_get_type_flag(obj) == ITEM_VEHICLE) {
-          if (!obj_val_flagged(obj, container_flag::closed) && obj_get_vnum(g, obj) > 19199)
+          if (!obj_val_flagged(obj, container_flag::closed) && obj_get_vnum(g, obj) > obj_vnum{19199})
             send_to_char(g, ch, "\r\n@c...its outer hatch is open@n");
-          else if (!obj_val_flagged(obj, container_flag::closed) && obj_get_vnum(g, obj) <= 19199)
+          else if (!obj_val_flagged(obj, container_flag::closed) && obj_get_vnum(g, obj) <= obj_vnum{19199})
             send_to_char(g, ch, "\r\n@c...its door is open@n");
         }
         if (obj_get_type_flag(obj) == ITEM_CONTAINER && !obj_is_corpse(obj)) {
@@ -256,7 +256,7 @@ void show_obj_to_char(GameWorld *g, struct obj_data *obj, struct char_data *ch, 
 
     case SHOW_OBJ_SHORT:
       if (!char_is_npc(ch) && char_prf_flagged(g, ch, pref_flag::roomflags)) {
-        send_to_char(g, ch, "[{:d}] ", obj_get_vnum(g, obj));
+        send_to_char(g, ch, "[{:d}] ", raw_or_none(obj_get_vnum(g, obj)));
         if (obj_get_script(obj) && !obj_get_proto_script(obj).empty())
           send_to_char(g, ch, "[T{:d}] ", obj_get_proto_script(obj).front());
       }
@@ -271,7 +271,7 @@ void show_obj_to_char(GameWorld *g, struct obj_data *obj, struct char_data *ch, 
           send_to_char(g, ch, ", and it has been ate on.@n");
         }
       }
-      if (obj_get_vnum(g, obj) == 255) {
+      if (obj_get_vnum(g, obj) == obj_vnum{255}) {
         switch (obj_get_value(obj, 0)) {
           case 0:
           case 1:
@@ -301,10 +301,10 @@ void show_obj_to_char(GameWorld *g, struct obj_data *obj, struct char_data *ch, 
         }
       }
 
-      if (obj_get_vnum(g, obj) == 3424) {
+      if (obj_get_vnum(g, obj) == obj_vnum{3424}) {
         send_to_char(g, ch, " @D[@bInk Remaining@D: @w{:d}@D]@n", obj_get_value(obj, 6));
       }
-      if (obj_get_vnum(g, obj) == 3423) {
+      if (obj_get_vnum(g, obj) == obj_vnum{3423}) {
         send_to_char(g, ch, " @D[@B{:d}@D/@B24 Inks@D]@n", obj_get_value(obj, 6));
       }
       if (obj_extra_flagged(obj, extra_flag::throw_)) {
@@ -361,7 +361,7 @@ void show_obj_to_char(GameWorld *g, struct obj_data *obj, struct char_data *ch, 
           return;
 
         case ITEM_BOARD:
-          show_board(g, obj_get_vnum(g, obj), ch);
+          show_board(g, board_vnum_of(g, obj), ch);
           break;
 
         case ITEM_CONTROL:
@@ -414,7 +414,7 @@ void show_obj_to_char(GameWorld *g, struct obj_data *obj, struct char_data *ch, 
           break;
 
         case ITEM_VEHICLE:
-          if (obj_get_vnum(g, obj) > 19199) {
+          if (obj_get_vnum(g, obj) > obj_vnum{19199}) {
             send_to_char(g, ch, "@YSyntax@D: @CUnlock hatch\r\n");
             send_to_char(g, ch, "@YSyntax@D: @COpen hatch\r\n");
             send_to_char(g, ch, "@YSyntax@D: @CClose hatch\r\n");
@@ -428,7 +428,7 @@ void show_obj_to_char(GameWorld *g, struct obj_data *obj, struct char_data *ch, 
           break;
 
         case ITEM_HATCH:
-          if (obj_get_vnum(g, obj) > 19199) {
+          if (obj_get_vnum(g, obj) > obj_vnum{19199}) {
             send_to_char(g, ch, "@YSyntax@D: @CUnlock hatch\r\n");
             send_to_char(g, ch, "@YSyntax@D: @COpen hatch\r\n");
             send_to_char(g, ch, "@YSyntax@D: @CClose hatch\r\n");
@@ -615,7 +615,7 @@ bool show_obj_modifiers(GameWorld *g, struct obj_data *obj, struct char_data *ch
       if (!char_is_npc(ch) && obj_get_posted_to(g, obj) && obj_get_posttype(obj) <= 0) {
         struct obj_data *obj2 = obj_get_posted_to(g, obj);
         std::string dvnum;
-        dvnum = str_format("@D[@G{:d}@D] @w", obj_get_vnum(g, obj2));
+        dvnum = str_format("@D[@G{:d}@D] @w", raw_or_none(obj_get_vnum(g, obj2)));
         send_to_char(g, ch, "\n...{}{} has been posted to it.", char_prf_flagged(g, ch, pref_flag::roomflags) ? dvnum.c_str() : "", obj_get_short_description(obj2));
       }
     }
@@ -647,7 +647,7 @@ void list_obj_to_char(GameWorld *g, const id_list &list, struct char_data *ch, i
                ((!obj_extra_flagged(j, extra_flag::duplicate) && !obj_extra_flagged(i, extra_flag::duplicate)) || (obj_extra_flagged(j, extra_flag::duplicate) && obj_extra_flagged(i, extra_flag::duplicate))) &&
                (obj_get_posttype(j) == 0 && obj_get_posttype(i) == 0) &&
                (!obj_get_fellow_wall(g, j) && !obj_get_fellow_wall(g, i)) &&
-               ((obj_get_value(j, 0) == obj_get_value(i, 0) && obj_get_vnum(g, j) == 255 && obj_get_vnum(g, i) == 255) || (obj_get_vnum(g, j) != 255 && obj_get_vnum(g, i) != 255));
+               ((obj_get_value(j, 0) == obj_get_value(i, 0) && obj_get_vnum(g, j) == obj_vnum{255} && obj_get_vnum(g, i) == obj_vnum{255}) || (obj_get_vnum(g, j) != obj_vnum{255} && obj_get_vnum(g, i) != obj_vnum{255}));
       };
       /* an earlier copy has already been shown, with the count */
       if (find_first(obj_list(g, list), [&](obj_data *j) { return j == i || stacks(j); }) != i)

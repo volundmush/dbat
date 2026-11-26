@@ -421,7 +421,7 @@ SPECIAL(healtank)
   arg                   = take_arg(rest);
 
   for (obj_data *i : room_contents(g, char_get_in_room(ch))) {
-    if (obj_get_vnum(g, i) == 65) {
+    if (obj_get_vnum(g, i) == obj_vnum{65}) {
       htank = i;
     } else {
       continue;
@@ -640,7 +640,7 @@ SPECIAL(gravity)
   std::string_view rest = argument;
   arg                   = take_arg(rest);
   for (obj_data *i : room_contents(g, char_get_in_room(ch))) {
-    if (obj_get_vnum(g, i) == 11) {
+    if (obj_get_vnum(g, i) == obj_vnum{11}) {
       obj = i;
     } else {
       continue;
@@ -894,7 +894,7 @@ SPECIAL(bank)
   struct obj_data *obj = nullptr; /* an ATM here, if any: this also runs for a carried cashcard */
 
   for (obj_data *i : room_contents(g, char_get_in_room(ch))) {
-    if (obj_get_vnum(g, i) == 3034) {
+    if (obj_get_vnum(g, i) == obj_vnum{3034}) {
       obj = i;
     } else {
       continue;

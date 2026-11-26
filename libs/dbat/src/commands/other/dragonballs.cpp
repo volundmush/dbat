@@ -301,13 +301,18 @@ void wishSYS(GameWorld *g)
 
 namespace {
   /* The dragon balls are 20 to 26, one star to seven */
-  constexpr obj_vnum FIRST_DRAGON_BALL = 20, LAST_DRAGON_BALL = 26;
+  constexpr obj_vnum FIRST_DRAGON_BALL = obj_vnum{20}, LAST_DRAGON_BALL = obj_vnum{26};
 
-  bool is_dragon_ball(GameWorld *g, struct obj_data *obj)
+  /* Which dragon ball obj is, 0 for the one-star to 6 for the seven-star, if it is one */
+  std::optional<std::size_t> dragon_ball_index(GameWorld *g, struct obj_data *obj)
   {
-    obj_vnum vnum = obj_get_vnum(g, obj);
-    return vnum >= FIRST_DRAGON_BALL && vnum <= LAST_DRAGON_BALL;
+    std::optional<obj_vnum> vnum = obj_get_vnum(g, obj);
+    if (!vnum || *vnum < FIRST_DRAGON_BALL || *vnum > LAST_DRAGON_BALL)
+      return std::nullopt;
+    return static_cast<std::size_t>(vnum->value - FIRST_DRAGON_BALL.value);
   }
+
+  bool is_dragon_ball(GameWorld *g, struct obj_data *obj) { return dragon_ball_index(g, obj).has_value(); }
 } // namespace
 
 ACMD(do_summon)
@@ -327,8 +332,8 @@ ACMD(do_summon)
   /* all seven, and none of them fakes */
   std::array<bool, 7> held{};
   for (obj_data *obj : char_inventory(g, ch))
-    if (!obj_extra_flagged(obj, extra_flag::forged) && is_dragon_ball(g, obj))
-      held[obj_get_vnum(g, obj) - FIRST_DRAGON_BALL] = true;
+    if (std::optional<std::size_t> ball = dragon_ball_index(g, obj); ball && !obj_extra_flagged(obj, extra_flag::forged))
+      held[*ball] = true;
   if (!std::ranges::all_of(held, std::identity())) {
     send_to_char(g, ch, "@wYou do not have all the dragon balls and can not summon the dragon!@n\r\n");
     return;
@@ -347,9 +352,10 @@ ACMD(do_summon)
   /* the first of each ball carried is used up; quirk: a fake can be used up in place of the real one */
   std::array<bool, 7> used{};
   for (obj_data *obj : char_inventory(g, ch)) {
-    if (!is_dragon_ball(g, obj) || used[obj_get_vnum(g, obj) - FIRST_DRAGON_BALL])
+    std::optional<std::size_t> ball = dragon_ball_index(g, obj);
+    if (!ball || used[*ball])
       continue;
-    used[obj_get_vnum(g, obj) - FIRST_DRAGON_BALL] = true;
+    used[*ball] = true;
     obj_from_char(g, obj);
     extract_obj(g, obj);
   }
@@ -560,7 +566,7 @@ namespace {
   {
     GameWorld *g = w.g;
     for (int i = 0; i < 10; i++)
-      obj_to_char(g, read_object(g, 1), w.ch);
+      obj_to_char(g, read_object(g, obj_vnum{1}), w.ch);
     send_to_room(g, g->DRAGONR, "@wShenron says, '@CYour wish has been granted, {} now possesses 10 senzus!{}@w'@n\r\n", char_get_name(w.named[0]), second_wish(g));
     g->SELFISHMETER += 1;
     mudlog(g, LOG_NRM, ADMLVL_GOD, true, "Shenron: {} has made a senzu wish.", char_get_name(w.ch));

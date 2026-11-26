@@ -369,7 +369,7 @@ bool dg_door_apply(GameWorld *g, room_data *rm, int dir, int field, std::string_
       break;
     }
     case 3: /* key         */
-      newexit->key = parse_int(value);
+      newexit->key = vnum_or_none<obj_vnum>(parse_int(value));
       break;
     case 4: /* name        */
       newexit->keyword = value;

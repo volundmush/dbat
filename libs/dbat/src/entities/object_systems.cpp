@@ -27,7 +27,7 @@ void broken_update(GameWorld *g)
 
     health = obj_get_value(k, VAL_ALL_HEALTH); // Indicated the health of the object in question
 
-    if (obj_get_vnum(g, k) == 11) { /* Gravity Generator */
+    if (obj_get_vnum(g, k) == obj_vnum{11}) { /* Gravity Generator */
       grav_roll = rand_number(g, 0, 13);
       if (health <= 10) {
         grav_change = true;
@@ -45,7 +45,7 @@ void broken_update(GameWorld *g)
       }
     } /* End Gravity Section */
 
-    if (obj_get_vnum(g, k) == 3034 && obj_get_in_room(k) != NOWHERE) { /* ATM */
+    if (obj_get_vnum(g, k) == obj_vnum{3034} && obj_get_in_room(k) != NOWHERE) { /* ATM */
       if (health <= 10) {
         send_to_room(g, obj_get_in_room(k), "@RThe ATM machine shoots smoking bills from its money slot. The bills burn up as they float through the air!@n\r\n");
       } else if (health <= 40 && dice <= 8) {

@@ -34,7 +34,7 @@ result exit_field(const field_query &q, room_data *r)
   if (str_eq_nocase(q.subfield, "vnum"))
     return number(exit->to_room);
   if (str_eq_nocase(q.subfield, "key"))
-    return number(exit->key);
+    return number(raw_or_none(exit->key));
   if (str_eq_nocase(q.subfield, "room"))
     return exit->to_room != NOWHERE ? uid_text(exit->to_room + ROOM_ID_BASE) : "";
   return ""; /* quirk: any other argument gives nothing, and no warning */
@@ -46,7 +46,7 @@ const auto room_fields = std::to_array<field<room_data>>({
        if (!q.has_arg()) /* the newest thing there */
          return room_get_contents(r) ? uid_text(room_get_contents(r).newest()) : "";
        for (obj_data *obj : obj_list(q.g, room_get_contents(r)))
-         if (obj_get_vnum(q.g, obj) == parse_int(q.subfield))
+         if (raw_or_none(obj_get_vnum(q.g, obj)) == parse_int(q.subfield)) /* quirk: -1 matches an object with no prototype */
            return uid_text(obj_get_id(obj));
        return "";
      }},

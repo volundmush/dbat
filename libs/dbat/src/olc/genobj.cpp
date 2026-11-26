@@ -19,21 +19,21 @@
 #include "dbat/game_world.hpp"
 
 static bool copy_object_preserve(struct obj_data *to, struct obj_data *from);
-static obj_vnum index_object(GameWorld *g, struct obj_data *obj, obj_vnum ovnum, obj_vnum ornum);
+static std::optional<obj_vnum> index_object(GameWorld *g, struct obj_data *obj, obj_vnum ovnum, obj_vnum ornum);
 static int update_objects(GameWorld *g, struct obj_data *refobj);
 
 static bool copy_object_main(struct obj_data *to, struct obj_data *from, bool free_object);
 
-obj_vnum add_object(GameWorld *g, struct obj_data *newobj, obj_vnum ovnum)
+std::optional<obj_vnum> add_object(GameWorld *g, struct obj_data *newobj, obj_vnum ovnum)
 {
-  obj_vnum found          = NOTHING;
+  std::optional<obj_vnum> found;
   struct zone_data *rznum = find_zone_by_thing(g, ovnum);
 
   /*
    * Write object to internal tables.
    */
-  obj_set_item_number(newobj, obj_proto_of(g, ovnum) ? ovnum : NOTHING);
-  if (obj_get_item_number(newobj) != NOTHING) {
+  obj_set_item_number(newobj, obj_proto_of(g, ovnum) ? std::optional{ovnum} : std::nullopt);
+  if (obj_get_item_number(newobj)) {
     free_extracted_objects(g, ovnum); /* they share the trigger list copy_object() replaces */
     copy_object(g, obj_proto_of(g, obj_get_item_number(newobj)), newobj);
     update_objects(g, obj_proto_of(g, obj_get_item_number(newobj)));
@@ -105,10 +105,10 @@ static int update_objects(GameWorld *g, struct obj_data *refobj)
 
 /* ------------------------------------------------------------------------------------------------------------------------------ */
 
-static obj_vnum index_object(GameWorld *g, struct obj_data *obj, obj_vnum ovnum, obj_vnum ornum)
+static std::optional<obj_vnum> index_object(GameWorld *g, struct obj_data *obj, obj_vnum ovnum, obj_vnum ornum)
 {
-  if (obj == nullptr || ovnum < 0 || !obj_proto_of(g, ornum))
-    return NOWHERE;
+  if (obj == nullptr || ovnum.value < 0 || !obj_proto_of(g, ornum))
+    return std::nullopt;
 
   obj_set_item_number(obj, ornum);
   obj_index_of(g, ornum)->vnum   = ovnum;
@@ -148,20 +148,21 @@ static struct obj_data *first_object_of_proto(GameWorld *g, const struct obj_dat
   return nullptr;
 }
 
-obj_vnum delete_object(GameWorld *g, obj_vnum rnum)
+std::optional<obj_vnum> delete_object(GameWorld *g, std::optional<obj_vnum> vnum)
 {
   struct zone_data *zrnum;
   struct obj_data *obj, *tmp;
   int cmd_no;
 
-  if (rnum == NOTHING || !(obj = obj_proto_of(g, rnum)))
-    return NOTHING;
+  if (!vnum || !(obj = obj_proto_of(g, *vnum)))
+    return std::nullopt;
+  const obj_vnum rnum = *vnum;
 
-  zrnum = find_zone_by_thing(g, obj_get_vnum(g, obj));
+  zrnum = find_zone_by_thing(g, raw_or_none(obj_get_vnum(g, obj)));
   add_to_save_list(g, zrnum->number, SL_OBJ);
 
   /* This is something you might want to read about in the logs. */
-  mud_log("GenOLC: delete_object: Deleting object #{:d} ({}).", obj_get_vnum(g, obj), obj_get_short_description(obj));
+  mud_log("GenOLC: delete_object: Deleting object #{:d} ({}).", raw_or_none(obj_get_vnum(g, obj)), obj_get_short_description(obj));
 
   /* extract_obj() may free more than tmp, so start again from the top each time. */
   while ((tmp = first_object_of_proto(g, obj))) {
@@ -203,11 +204,11 @@ obj_vnum delete_object(GameWorld *g, obj_vnum rnum)
     for (cmd_no = 0; zone_get_cmd(g, zone, cmd_no)->command != 'S'; cmd_no++) {
       switch (zone_get_cmd(g, zone, cmd_no)->command) {
         case 'P': /* the object put, or what it's put in */
-          if (zone_get_cmd(g, zone, cmd_no)->arg1 == rnum || zone_get_cmd(g, zone, cmd_no)->arg3 == rnum) {
+          if (obj_vnum{zone_get_cmd(g, zone, cmd_no)->arg1} == rnum || obj_vnum{zone_get_cmd(g, zone, cmd_no)->arg3} == rnum) {
             zone_get_cmd(g, zone, cmd_no)->command = '*';
-            if (zone_get_cmd(g, zone, cmd_no)->arg1 == rnum)
+            if (obj_vnum{zone_get_cmd(g, zone, cmd_no)->arg1} == rnum)
               zone_get_cmd(g, zone, cmd_no)->arg1 = NOTHING;
-            if (zone_get_cmd(g, zone, cmd_no)->arg3 == rnum)
+            if (obj_vnum{zone_get_cmd(g, zone, cmd_no)->arg3} == rnum)
               zone_get_cmd(g, zone, cmd_no)->arg3 = NOTHING;
             changed = true;
           }
@@ -215,14 +216,14 @@ obj_vnum delete_object(GameWorld *g, obj_vnum rnum)
         case 'O':
         case 'G':
         case 'E':
-          if (zone_get_cmd(g, zone, cmd_no)->arg1 == rnum) {
+          if (obj_vnum{zone_get_cmd(g, zone, cmd_no)->arg1} == rnum) {
             zone_get_cmd(g, zone, cmd_no)->command = '*';
             zone_get_cmd(g, zone, cmd_no)->arg1    = NOTHING;
             changed                             = true;
           }
           break;
         case 'R':
-          if (zone_get_cmd(g, zone, cmd_no)->arg2 == rnum) {
+          if (obj_vnum{zone_get_cmd(g, zone, cmd_no)->arg2} == rnum) {
             zone_get_cmd(g, zone, cmd_no)->command = '*';
             zone_get_cmd(g, zone, cmd_no)->arg2    = NOTHING;
             changed                             = true;

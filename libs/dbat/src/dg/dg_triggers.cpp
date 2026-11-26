@@ -688,7 +688,7 @@ bool load_otrigger(GameWorld *g, obj_data *obj)
   if (r->owner_gone)
     return false;
   /* recursed beyond reasonable depth: make sure this object is the last one in the load chain */
-  if (r->value == SCRIPT_ERROR_CODE && obj_get_item_number(obj) != NOTHING)
+  if (r->value == SCRIPT_ERROR_CODE && obj_get_item_number(obj))
     obj_proto_script(obj_proto_of(g, obj_get_item_number(obj))).clear();
   return true;
 }

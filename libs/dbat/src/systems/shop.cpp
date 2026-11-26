@@ -450,7 +450,7 @@ static bool same_obj(struct obj_data *obj1, struct obj_data *obj2)
 
 bool shop_producing(GameWorld *g, struct obj_data *item, struct shop_data *shop)
 {
-  if (obj_get_item_number(item) == NOTHING)
+  if (!obj_get_item_number(item))
     return (false);
 
   for (obj_vnum product : shop_products(shop))
@@ -825,7 +825,7 @@ static void shopping_buy(GameWorld *g, std::string &arg, struct char_data *ch, s
     bought++;
     /* Test if producing shop ! */
     if (shop_producing(g, obj, shop)) {
-      obj = read_object(g, obj_get_item_number(obj));
+      obj = read_object(g, *obj_get_item_number(obj)); /* a product has a prototype */
       add_unique_id(g, obj);
     } else {
       obj_from_char(g, obj);
@@ -935,16 +935,15 @@ static struct obj_data *slide_obj(GameWorld *g, struct obj_data *obj, struct cha
    and information hiding is almost never used, it isn't that big a deal) -JF
 */
 {
-  IDXTYPE temp;
 
   if (shop_get_lastsort(shop) < char_get_carry_items(keeper))
     sort_keeper_objs(g, keeper, shop);
 
   /* Extract the object if it is identical to one produced */
   if (shop_producing(g, obj, shop)) {
-    temp = obj_get_item_number(obj);
+    const obj_vnum produced = *obj_get_item_number(obj); /* a product has a prototype */
     extract_obj(g, obj);
-    return (obj_proto_of(g, temp));
+    return (obj_proto_of(g, produced));
   }
   shop_set_lastsort(shop, shop_get_lastsort(shop) + 1);
   /* it goes just after the first copy of it, to keep them together, or first if there is none */
@@ -971,7 +970,7 @@ static void sort_keeper_objs(GameWorld *g, struct char_data *keeper, struct shop
     temp = taken.back();
     taken.pop_back();
     if (shop_producing(g, temp, shop) &&
-        !get_obj_in_list_num(g, obj_get_item_number(temp), char_get_inventory(keeper))) {
+        !get_obj_in_list_num(g, *obj_get_item_number(temp), char_get_inventory(keeper))) {
       obj_to_char(g, temp, keeper);
       shop_set_lastsort(shop, shop_get_lastsort(shop) + 1);
     } else

@@ -171,7 +171,7 @@ namespace {
       send_to_char(g, ch, "You are not sitting at a duel table.\r\n");
       return false;
     }
-    if (obj_get_vnum(g, char_get_sits(g, ch)) < 604 || obj_get_vnum(g, char_get_sits(g, ch)) > 607) {
+    if (obj_get_vnum(g, char_get_sits(g, ch)) < obj_vnum{604} || obj_get_vnum(g, char_get_sits(g, ch)) > obj_vnum{607}) {
       send_to_char(g, ch, "You need to be sitting at an official table to play.\r\n");
       return false;
     }
@@ -341,8 +341,8 @@ ACMD(do_post)
 
 ACMD(do_play)
 {
-  if (char_get_position(ch) != POS_SITTING || !char_get_sits(g, ch) || obj_get_vnum(g, char_get_sits(g, ch)) < 604 ||
-      obj_get_vnum(g, char_get_sits(g, ch)) > 607) {
+  if (char_get_position(ch) != POS_SITTING || !char_get_sits(g, ch) || obj_get_vnum(g, char_get_sits(g, ch)) < obj_vnum{604} ||
+      obj_get_vnum(g, char_get_sits(g, ch)) > obj_vnum{607}) {
     send_to_char(g, ch, "You need to be sitting at an official table to play.\r\n");
     return;
   }
@@ -358,7 +358,7 @@ ACMD(do_play)
     return;
 
   /* the seat's own table, 4 vnums below it: the last one in the room */
-  obj_vnum table_vnum    = obj_get_vnum(g, char_get_sits(g, ch)) - 4;
+  obj_vnum table_vnum{raw_or_none(obj_get_vnum(g, char_get_sits(g, ch))) - 4};
   struct obj_data *table = nullptr;
   for (obj_data *obj : room_contents(g, char_get_in_room(ch)) | std::views::filter([&](obj_data *o) { return obj_get_vnum(g, o) == table_vnum; }))
     table = obj;
@@ -376,7 +376,7 @@ ACMD(do_play)
 namespace {
   void nickname_ship(GameWorld *g, struct char_data *ch, std::string nick)
   {
-    struct obj_data *ship = find_first(room_contents(g, char_get_in_room(ch)), [&](obj_data *o) { return obj_get_vnum(g, o) >= 45000 && obj_get_vnum(g, o) <= 45999; });
+    struct obj_data *ship = find_first(room_contents(g, char_get_in_room(ch)), [&](obj_data *o) { return obj_get_vnum(g, o) >= obj_vnum{45000} && obj_get_vnum(g, o) <= obj_vnum{45999}; });
     if (!ship) {
       send_to_char(g, ch, "There's no ship here to nickname.\r\n");
       return;
@@ -387,7 +387,8 @@ namespace {
     }
     obj_set_action_description(ship, CAP(nick));
     /* its interior, 1000 vnums on: gone, and the ship put back to show its new name */
-    for (obj_data *k : each_obj(g) | std::views::filter([&](obj_data *o) { return obj_get_vnum(g, o) == obj_get_vnum(g, ship) + 1000; })) {
+    const obj_vnum interior{raw_or_none(obj_get_vnum(g, ship)) + 1000}; /* quirk: 999 for a ship with no prototype */
+    for (obj_data *k : each_obj(g) | std::views::filter([&](obj_data *o) { return obj_get_vnum(g, o) == interior; })) {
       extract_obj(g, k);
       room_vnum was_in = obj_get_in_room(ship);
       obj_from_room(g, ship);

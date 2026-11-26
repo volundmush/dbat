@@ -48,12 +48,12 @@ io::loaded<void> read_object_records(GameWorld *g, io::line_cursor &in, record_k
       continue;
     }
     obj_data *temp;
-    if (nr == NOTHING) { /* then it is unique */
+    if (nr == -1) { /* then it is unique */
       temp = create_obj(g);
-      obj_set_item_number(temp, NOTHING);
+      obj_set_item_number(temp, std::nullopt);
       if (kind == record_kind::rent)
         obj_set_size(temp, SIZE_MEDIUM);
-    } else if (nr < 0 || nr >= 999999 || !(temp = read_object(g, nr))) {
+    } else if (nr < 0 || nr >= 999999 || !(temp = read_object(g, obj_vnum{nr}))) {
       in.next();
       continue;
     }
@@ -157,7 +157,7 @@ io::loaded<void> read_object_records(GameWorld *g, io::line_cursor &in, record_k
             /* -1 is an object not yet given one; no real one is negative. */
             if (uid < -1) {
               mud_log("SYSERR: Object #{:d} has unique id {:d}, which can't be; giving it a new one.",
-                      obj_get_vnum(g, temp), uid);
+                      raw_or_none(obj_get_vnum(g, temp)), uid);
               uid = -1;
             }
             obj_set_unique_id(temp, uid);
@@ -206,7 +206,7 @@ void write_object_record(GameWorld *g, io::text_writer &out, obj_data *obj, int 
   std::array<std::string, 4> flags;
   for (int i = 0; i < 4; i++)
     flags[i] = flag_letters(obj_get_extra_flags(obj).word(static_cast<std::size_t>(i)));
-  out.print("#{:d}\n{:d}", obj_get_vnum(g, obj), locate);
+  out.print("#{:d}\n{:d}", raw_or_none(obj_get_vnum(g, obj)), locate);
   for (int i = 0; i < 8; i++)
     out.print(" {:d}", obj_get_value(obj, i));
   out.print(" {} {} {} {}", flags[0], flags[1], flags[2], flags[3]);

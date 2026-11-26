@@ -135,7 +135,7 @@ namespace {
           return;
         }
         /* quirk: whether the object exists isn't checked; the menu says ERROR for one that doesn't */
-        components.push_back({.bExtract = true, .bInRoom = false, .lVnum = number});
+        components.push_back({.bExtract = true, .bInRoom = false, .lVnum = obj_vnum{number}});
         menu(g, d);
         return;
 
@@ -194,15 +194,15 @@ ACMD(do_assedit)
     if (compare_nocase_n("new", buf, 3) == 0 && !buf.empty()) {
       if (!isdigit(buf2[0]))
         usage(g, d);
-      else if (!obj_proto_of(g, parse_int(buf2)))
+      else if (!obj_proto_of(g, obj_vnum{parse_int(buf2)}))
         send_to_char(g, d->character, "You need to create the assembly object before you can create the new assembly.\r\n");
       else {
-        assemblyCreate(g, parse_int(buf2), 0);
+        assemblyCreate(g, obj_vnum{parse_int(buf2)}, 0);
         send_to_char(g, d->character, "Assembly Created.\r\n");
         assemblySaveAssemblies(g);
       }
     } else if (compare_nocase_n("delete", buf, 6) == 0 && !buf.empty() && isdigit(buf2[0])) {
-      assemblyDestroy(g, parse_int(buf2));
+      assemblyDestroy(g, obj_vnum{parse_int(buf2)});
       send_to_char(g, d->character, "Assembly Deleted.\r\n");
       assemblySaveAssemblies(g);
     } else
@@ -213,7 +213,7 @@ ACMD(do_assedit)
   open_session(g, d, std::make_unique<assembly_editor>(), {});
   assembly_editor &editor = session_of<assembly_editor>(d);
 
-  ASSEMBLY *existing = assemblyGetAssemblyPtr(g, parse_int(buf));
+  ASSEMBLY *existing = assemblyGetAssemblyPtr(g, obj_vnum{parse_int(buf)});
   if (!existing) {
     send_to_char(g, d->character, "That assembly does not exist\r\n");
     leave_olc(g, d);

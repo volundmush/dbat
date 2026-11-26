@@ -708,7 +708,7 @@ void remove_limb(GameWorld *g, struct char_data *vict, int num)
   std::string buf2;
 
   body_part              = create_obj(g);
-  obj_set_item_number(body_part, NOTHING);
+  obj_set_item_number(body_part, std::nullopt);
   obj_set_in_room(body_part, NOWHERE);
 
   switch (num) {
@@ -1498,7 +1498,7 @@ static void make_pcorpse(GameWorld *g, struct char_data *ch)
 
   corpse = create_obj(g);
 
-  obj_set_item_number(corpse, NOTHING);
+  obj_set_item_number(corpse, std::nullopt);
   obj_set_in_room(corpse, NOWHERE);
 
   /* This handles how the corpse is viewed - Iovan */
@@ -1508,19 +1508,19 @@ static void make_pcorpse(GameWorld *g, struct char_data *ch)
     act(g, "@WSome ashes fall off the corpse.@n", true, ch, nullptr, nullptr, act_to::room);
     struct obj_data *ashes;
     if (rand_number(g, 1, 3) == 2) {
-      ashes = read_object(g, 1305);
+      ashes = read_object(g, obj_vnum{1305});
       obj_to_room(g, ashes, char_get_in_room(ch));
-      ashes = read_object(g, 1305);
+      ashes = read_object(g, obj_vnum{1305});
       obj_to_room(g, ashes, char_get_in_room(ch));
-      ashes = read_object(g, 1305);
+      ashes = read_object(g, obj_vnum{1305});
       obj_to_room(g, ashes, char_get_in_room(ch));
     } else if (rand_number(g, 1, 2) == 2) {
-      ashes = read_object(g, 1305);
+      ashes = read_object(g, obj_vnum{1305});
       obj_to_room(g, ashes, char_get_in_room(ch));
-      ashes = read_object(g, 1305);
+      ashes = read_object(g, obj_vnum{1305});
       obj_to_room(g, ashes, char_get_in_room(ch));
     } else {
-      ashes = read_object(g, 1305);
+      ashes = read_object(g, obj_vnum{1305});
       obj_to_room(g, ashes, char_get_in_room(ch));
     }
   }
@@ -1542,8 +1542,8 @@ static void make_pcorpse(GameWorld *g, struct char_data *ch)
 
   for (obj_data *obj : char_inventory(g, ch)) {
 
-    if (obj && obj_get_vnum(g, obj) < 19900 && obj_get_vnum(g, obj) != 17998) {
-      if ((obj_get_vnum(g, obj) >= 18800 && obj_get_vnum(g, obj) <= 18999) || (obj_get_vnum(g, obj) >= 19100 && obj_get_vnum(g, obj) <= 19199)) {
+    if (obj && obj_get_vnum(g, obj) < obj_vnum{19900} && obj_get_vnum(g, obj) != obj_vnum{17998}) {
+      if ((obj_get_vnum(g, obj) >= obj_vnum{18800} && obj_get_vnum(g, obj) <= obj_vnum{18999}) || (obj_get_vnum(g, obj) >= obj_vnum{19100} && obj_get_vnum(g, obj) <= obj_vnum{19199})) {
         continue;
       }
       obj_from_char(g, obj);
@@ -1658,7 +1658,7 @@ static void make_corpse(GameWorld *g, struct char_data *ch, struct char_data *tc
 
   corpse = create_obj(g);
 
-  obj_set_item_number(corpse, NOTHING);
+  obj_set_item_number(corpse, std::nullopt);
   obj_set_in_room(corpse, NOWHERE);
 
   /* This handles how the corpse is viewed - Iovan */
@@ -1668,19 +1668,19 @@ static void make_corpse(GameWorld *g, struct char_data *ch, struct char_data *tc
     act(g, "@WSome ashes fall off the corpse.@n", true, ch, nullptr, nullptr, act_to::room);
     struct obj_data *ashes;
     if (rand_number(g, 1, 3) == 2) {
-      ashes = read_object(g, 1305);
+      ashes = read_object(g, obj_vnum{1305});
       obj_to_room(g, ashes, char_get_in_room(ch));
-      ashes = read_object(g, 1305);
+      ashes = read_object(g, obj_vnum{1305});
       obj_to_room(g, ashes, char_get_in_room(ch));
-      ashes = read_object(g, 1305);
+      ashes = read_object(g, obj_vnum{1305});
       obj_to_room(g, ashes, char_get_in_room(ch));
     } else if (rand_number(g, 1, 2) == 2) {
-      ashes = read_object(g, 1305);
+      ashes = read_object(g, obj_vnum{1305});
       obj_to_room(g, ashes, char_get_in_room(ch));
-      ashes = read_object(g, 1305);
+      ashes = read_object(g, obj_vnum{1305});
       obj_to_room(g, ashes, char_get_in_room(ch));
     } else {
-      ashes = read_object(g, 1305);
+      ashes = read_object(g, obj_vnum{1305});
       obj_to_room(g, ashes, char_get_in_room(ch));
     }
   }
@@ -1691,7 +1691,7 @@ static void make_corpse(GameWorld *g, struct char_data *ch, struct char_data *tc
       int skill = char_get_skill(tch, SKILL_SURVIVAL);
       if (!char_is_humanoid(ch) && char_prf_flagged(g, tch, pref_flag::carve) && axion_dice(g, 0) < skill) {
         send_to_char(g, tch, "The choice edible meat is preserved because of your skill.\r\n");
-        meat = read_object(g, 1612);
+        meat = read_object(g, obj_vnum{1612});
         obj_to_char(g, meat, ch);
         std::string nick;
         std::string nick2;
@@ -1778,7 +1778,7 @@ static void loadmap(GameWorld *g, struct char_data *ch)
 {
   struct obj_data *obj;
   if (!char_is_npc(ch)) {
-    obj = read_object(g, 17);
+    obj = read_object(g, obj_vnum{17});
     obj_to_char(g, obj, ch);
   }
 }
@@ -1961,7 +1961,7 @@ void raw_kill(GameWorld *g, struct char_data *ch, struct char_data *killer)
       g->SHADOW_DRAGON1       = -1;
       send_to_room(g, char_get_in_room(ch), "@YThe one star dragon ball falls to the ground!@n\r\n");
 
-      obj = read_object(g, 20);
+      obj = read_object(g, obj_vnum{20});
       obj_to_room(g, obj, char_get_in_room(ch));
       shadowed = true;
     } else if (char_is_shadow_dragon2(g, ch)) {
@@ -1969,7 +1969,7 @@ void raw_kill(GameWorld *g, struct char_data *ch, struct char_data *killer)
       g->SHADOW_DRAGON2       = -1;
       send_to_room(g, char_get_in_room(ch), "@YThe two star dragon ball falls to the ground!@n\r\n");
 
-      obj = read_object(g, 21);
+      obj = read_object(g, obj_vnum{21});
       obj_to_room(g, obj, char_get_in_room(ch));
       shadowed = true;
     } else if (char_is_shadow_dragon3(g, ch)) {
@@ -1977,7 +1977,7 @@ void raw_kill(GameWorld *g, struct char_data *ch, struct char_data *killer)
       g->SHADOW_DRAGON3       = -1;
       send_to_room(g, char_get_in_room(ch), "@YThe three star dragon ball falls to the ground!@n\r\n");
 
-      obj = read_object(g, 22);
+      obj = read_object(g, obj_vnum{22});
       obj_to_room(g, obj, char_get_in_room(ch));
       shadowed = true;
     } else if (char_is_shadow_dragon4(g, ch)) {
@@ -1985,7 +1985,7 @@ void raw_kill(GameWorld *g, struct char_data *ch, struct char_data *killer)
       g->SHADOW_DRAGON4       = -1;
       send_to_room(g, char_get_in_room(ch), "@YThe four star dragon ball falls to the ground!@n\r\n");
 
-      obj = read_object(g, 23);
+      obj = read_object(g, obj_vnum{23});
       obj_to_room(g, obj, char_get_in_room(ch));
       shadowed = true;
     } else if (char_is_shadow_dragon5(g, ch)) {
@@ -1993,7 +1993,7 @@ void raw_kill(GameWorld *g, struct char_data *ch, struct char_data *killer)
       g->SHADOW_DRAGON5       = -1;
       send_to_room(g, char_get_in_room(ch), "@YThe five star dragon ball falls to the ground!@n\r\n");
 
-      obj = read_object(g, 24);
+      obj = read_object(g, obj_vnum{24});
       obj_to_room(g, obj, char_get_in_room(ch));
       shadowed = true;
     } else if (char_is_shadow_dragon6(g, ch)) {
@@ -2001,7 +2001,7 @@ void raw_kill(GameWorld *g, struct char_data *ch, struct char_data *killer)
       g->SHADOW_DRAGON6       = -1;
       send_to_room(g, char_get_in_room(ch), "@YThe six star dragon ball falls to the ground!@n\r\n");
 
-      obj = read_object(g, 25);
+      obj = read_object(g, obj_vnum{25});
       obj_to_room(g, obj, char_get_in_room(ch));
       shadowed = true;
     } else if (char_is_shadow_dragon7(g, ch)) {
@@ -2009,7 +2009,7 @@ void raw_kill(GameWorld *g, struct char_data *ch, struct char_data *killer)
       g->SHADOW_DRAGON7       = -1;
       send_to_room(g, char_get_in_room(ch), "@YThe seven star dragon ball falls to the ground!@n\r\n");
 
-      obj = read_object(g, 26);
+      obj = read_object(g, obj_vnum{26});
       obj_to_room(g, obj, char_get_in_room(ch));
       shadowed = true;
     }

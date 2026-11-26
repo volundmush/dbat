@@ -10,4 +10,4 @@ void finish_extractions(GameWorld *g);
 void extract_obj(GameWorld *g, struct obj_data *obj);
 /* Frees the extracted objects made from prototype vnum now, or all of them for NOTHING: for code about to change or
  * delete a prototype whose strings they share. */
-void free_extracted_objects(GameWorld *g, obj_vnum vnum);
+void free_extracted_objects(GameWorld *g, std::optional<obj_vnum> vnum);

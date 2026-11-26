@@ -99,7 +99,7 @@ static obj_vnum nth_obj_vnum(GameWorld *g, size_t n)
   for (obj_vnum vnum : g->obj_proto.vnums())
     if (n-- == 0)
       return vnum;
-  return NOTHING;
+  return obj_vnum{-1};
 }
 
 static const auto known_failures = std::to_array<const char *const>({
@@ -494,7 +494,7 @@ static const char *pick_word(GameWorld *g, const struct char_data *ch)
       snprintf(number.data(), sizeof(number), "%d", g->rooms.nth(bot_dice(g->rooms.size())));
       return number.data();
     case 3:
-      snprintf(number.data(), sizeof(number), "%d", nth_obj_vnum(g, bot_dice(g->obj_proto.size())));
+      snprintf(number.data(), sizeof(number), "%d", vnum_raw(nth_obj_vnum(g, bot_dice(g->obj_proto.size()))));
       return number.data();
     case 4:
       snprintf(number.data(), sizeof(number), "%d", vnum_raw(nth_mob_vnum(g, bot_dice(g->mob_proto.size()))));
@@ -560,7 +560,7 @@ static void compose_builder_command(GameWorld *g, char *text, size_t size)
       snprintf(text, size, "%s %d", PICK(with_room), g->rooms.nth(bot_dice(g->rooms.size())));
       break;
     case 1:
-      snprintf(text, size, "%s %d", PICK(with_object), nth_obj_vnum(g, bot_dice(g->obj_proto.size())));
+      snprintf(text, size, "%s %d", PICK(with_object), vnum_raw(nth_obj_vnum(g, bot_dice(g->obj_proto.size()))));
       break;
     case 2:
       snprintf(text, size, "%s %d", PICK(with_mob), vnum_raw(nth_mob_vnum(g, bot_dice(g->mob_proto.size()))));

@@ -245,11 +245,11 @@ void reset_zone(GameWorld *g, struct zone_data *zone)
           break;
 
         case 'O': /* read an object */
-          if ((obj_index_of(g, ZCMD2.arg1)->number < ZCMD2.arg2) &&
+          if ((obj_index_of(g, obj_vnum{ZCMD2.arg1})->number < ZCMD2.arg2) &&
               (rand_number(g, 1, 100) >= ZCMD2.arg5)) {
             if (ZCMD2.arg3 != NOWHERE) {
               int room_max = 0;
-              obj          = read_object(g, ZCMD2.arg1);
+              obj          = read_object(g, obj_vnum{ZCMD2.arg1});
 
               /* First find out how many obj of VNUM are in the mud with this rooms */
               /* VNUM as a load point for max from room checks. */
@@ -286,7 +286,7 @@ void reset_zone(GameWorld *g, struct zone_data *zone)
               tobj     = load_otrigger(g, obj) ? obj : nullptr;
               obj_load = true;
             } else {
-              obj = read_object(g, ZCMD2.arg1);
+              obj = read_object(g, obj_vnum{ZCMD2.arg1});
               add_unique_id(g, obj);
               obj_set_in_room(obj, NOWHERE);
               last_cmd = true;
@@ -299,10 +299,10 @@ void reset_zone(GameWorld *g, struct zone_data *zone)
           break;
 
         case 'P': /* object to object */
-          if ((obj_index_of(g, ZCMD2.arg1)->number < ZCMD2.arg2) &&
+          if ((obj_index_of(g, obj_vnum{ZCMD2.arg1})->number < ZCMD2.arg2) &&
               obj_load && (rand_number(g, 1, 100) >= ZCMD2.arg5)) {
-            obj = read_object(g, ZCMD2.arg1);
-            if (!(obj_to = get_obj_num(g, ZCMD2.arg3))) {
+            obj = read_object(g, obj_vnum{ZCMD2.arg1});
+            if (!(obj_to = get_obj_num(g, obj_vnum{ZCMD2.arg3}))) {
               ZONE_ERROR(g, "target obj not found, command disabled");
               ZCMD2.command = '*';
               break;
@@ -322,9 +322,9 @@ void reset_zone(GameWorld *g, struct zone_data *zone)
             ZCMD2.command = '*';
             break;
           }
-          if ((obj_index_of(g, ZCMD2.arg1)->number < ZCMD2.arg2) &&
+          if ((obj_index_of(g, obj_vnum{ZCMD2.arg1})->number < ZCMD2.arg2) &&
               mob_load && (rand_number(g, 1, 100) >= ZCMD2.arg5)) {
-            obj = read_object(g, ZCMD2.arg1);
+            obj = read_object(g, obj_vnum{ZCMD2.arg1});
             add_unique_id(g, obj);
             obj_to_char(g, obj, mob);
             if (char_get_mob_spec(g, mob) != shop_keeper) {
@@ -343,12 +343,12 @@ void reset_zone(GameWorld *g, struct zone_data *zone)
             ZCMD2.command = '*';
             break;
           }
-          if ((obj_index_of(g, ZCMD2.arg1)->number < ZCMD2.arg2) &&
+          if ((obj_index_of(g, obj_vnum{ZCMD2.arg1})->number < ZCMD2.arg2) &&
               mob_load && (rand_number(g, 1, 100) >= ZCMD2.arg5)) {
             if (ZCMD2.arg3 < 0 || ZCMD2.arg3 >= NUM_WEARS) {
               ZONE_ERROR(g, "invalid equipment pos number");
             } else {
-              obj = read_object(g, ZCMD2.arg1);
+              obj = read_object(g, obj_vnum{ZCMD2.arg1});
               add_unique_id(g, obj);
               obj_set_in_room(obj, char_get_in_room(mob));
               tobj = nullptr;
@@ -372,7 +372,7 @@ void reset_zone(GameWorld *g, struct zone_data *zone)
           break;
 
         case 'R': /* rem obj from room */
-          if ((obj = get_obj_in_list_num(g, ZCMD2.arg2, room_get_contents(g, ZCMD2.arg1))) != nullptr)
+          if ((obj = get_obj_in_list_num(g, obj_vnum{ZCMD2.arg2}, room_get_contents(g, ZCMD2.arg1))) != nullptr)
             extract_obj(g, obj);
           last_cmd = true;
           tmob     = nullptr;

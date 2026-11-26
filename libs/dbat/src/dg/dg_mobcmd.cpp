@@ -425,7 +425,7 @@ ACMD(do_mload)
   }
 
   else if (is_abbrev(arg1, "obj")) {
-    if ((object = read_object(g, number)) == nullptr) {
+    if ((object = read_object(g, obj_vnum{number})) == nullptr) {
       mob_log(g, ch, "mload: bad object vnum");
       return;
     }

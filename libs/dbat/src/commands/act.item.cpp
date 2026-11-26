@@ -82,7 +82,7 @@ namespace {
 
   bool is_dragon_ball(GameWorld *g, struct obj_data *obj)
   {
-    return obj_get_vnum(g, obj) >= 20 && obj_get_vnum(g, obj) <= 26;
+    return obj_get_vnum(g, obj) >= obj_vnum{20} && obj_get_vnum(g, obj) <= obj_vnum{26};
   }
 
   /* A message to ch and one to the rest of the room, about obj */
@@ -95,16 +95,16 @@ namespace {
 /* refuel */
 
 namespace {
-  constexpr obj_vnum FUEL_CANISTER = 17290;
+  constexpr obj_vnum FUEL_CANISTER{17290};
 
   /* How much fuel a ship holds, by its controls */
-  int fuel_capacity(obj_vnum controls)
+  int fuel_capacity(std::optional<obj_vnum> controls)
   {
-    if (controls >= 44000 && controls <= 44199)
+    if (controls >= obj_vnum{44000} && controls <= obj_vnum{44199})
       return 300;
-    if (controls >= 44200 && controls <= 44499)
+    if (controls >= obj_vnum{44200} && controls <= obj_vnum{44499})
       return 500;
-    if (controls >= 44200 && controls <= 44999)
+    if (controls >= obj_vnum{44200} && controls <= obj_vnum{44999})
       return 1000;
     return 0;
   }
@@ -141,18 +141,18 @@ struct harvest {
   bool kills; /* harvesting kills the plant */
 };
 static const auto harvests = std::to_array<harvest>({
-    {250,   1,     0,  false}, /* at most 2 */
-    {1129,  1131,  0,  true },
-    {17210, 17212, 2,  true },
-    {17211, 17213, 2,  true },
-    {17214, 17215, 1,  true },
-    {17216, 17217, 0,  true },
-    {17218, 17219, 14, true },
-    {17220, 17221, 0,  true }, /* a quarter */
-    {17222, 17223, 0,  true }, /* plus 1 to 3 */
-    {17224, 17225, 10, true },
-    {17226, 17227, -8, true },
-    {3702,  3703,  -2, true },
+    {obj_vnum{250},   obj_vnum{1},     0,  false}, /* at most 2 */
+    {obj_vnum{1129},  obj_vnum{1131},  0,  true },
+    {obj_vnum{17210}, obj_vnum{17212}, 2,  true },
+    {obj_vnum{17211}, obj_vnum{17213}, 2,  true },
+    {obj_vnum{17214}, obj_vnum{17215}, 1,  true },
+    {obj_vnum{17216}, obj_vnum{17217}, 0,  true },
+    {obj_vnum{17218}, obj_vnum{17219}, 14, true },
+    {obj_vnum{17220}, obj_vnum{17221}, 0,  true }, /* a quarter */
+    {obj_vnum{17222}, obj_vnum{17223}, 0,  true }, /* plus 1 to 3 */
+    {obj_vnum{17224}, obj_vnum{17225}, 10, true },
+    {obj_vnum{17226}, obj_vnum{17227}, -8, true },
+    {obj_vnum{3702},  obj_vnum{3703},  -2, true },
 });
 
 static const struct harvest *find_harvest(GameWorld *g, struct obj_data *plant)
@@ -211,14 +211,14 @@ static void harvest_plant(GameWorld *g, struct char_data *ch, struct obj_data *p
 
   const struct harvest *h = find_harvest(g, plant);
   if (!h) {
-    send_to_imm(g, "ERROR: Harvest plant called for illegitimate plant, VNUM {:d}.", obj_get_vnum(g, plant));
+    send_to_imm(g, "ERROR: Harvest plant called for illegitimate plant, VNUM {:d}.", raw_or_none(obj_get_vnum(g, plant)));
     return;
   }
-  if (h->plant == 250)
+  if (h->plant == obj_vnum{250})
     reward = MIN(reward, 2);
-  else if (h->plant == 17220)
+  else if (h->plant == obj_vnum{17220})
     reward -= reward * 0.75;
-  else if (h->plant == 17222)
+  else if (h->plant == obj_vnum{17222})
     reward += rand_number(g, 1, 3);
   reward += h->bonus;
   if (reward < 1) /* every harvest yields something */
@@ -244,7 +244,7 @@ static void harvest_plant(GameWorld *g, struct char_data *ch, struct obj_data *p
 }
 
 namespace {
-  constexpr obj_vnum GROW_WATER = 251, CLIPPERS = 253, SHOVEL = 254, SOIL = 255;
+  constexpr obj_vnum GROW_WATER = obj_vnum{251}, CLIPPERS = obj_vnum{253}, SHOVEL = obj_vnum{254}, SOIL = obj_vnum{255};
 
   /* The last carried of `vnum` that isn't forged, nor broken if it has to work. */
   struct obj_data *carried(GameWorld *g, struct char_data *ch, obj_vnum vnum, bool working)
@@ -553,7 +553,8 @@ namespace {
   /* The key to a house: the house before it, but for the first */
   obj_vnum house_key(GameWorld *g, struct obj_data *house)
   {
-    return obj_get_vnum(g, house) == 18802 ? 18800 : obj_get_vnum(g, house) - 1;
+    const std::optional<obj_vnum> vnum = obj_get_vnum(g, house);
+    return vnum == obj_vnum{18802} ? obj_vnum{18800} : obj_vnum{raw_or_none(vnum) - 1};
   }
 
   bool has_housekey(GameWorld *g, struct char_data *ch, struct obj_data *house)
@@ -571,9 +572,9 @@ namespace {
   };
 
   constexpr auto HOUSES = std::to_array<house_kind>({
-      {18800, 18899, 65000  },
-      {18900, 18999, 150000 },
-      {19100, 19199, 1000000},
+      {obj_vnum{18800}, obj_vnum{18899}, 65000  },
+      {obj_vnum{18900}, obj_vnum{18999}, 150000 },
+      {obj_vnum{19100}, obj_vnum{19199}, 1000000},
   });
 
   void pack_furniture(GameWorld *g, struct char_data *ch, struct obj_data *obj)
@@ -581,12 +582,12 @@ namespace {
     room_vnum here = char_get_in_room(ch);
     tell_both(g, ch, obj, "@CYou push a hidden button on $p@C and a cloud of smoke erupts and covers it. As the smoke clears a small capsule can be seen on the ground.@n",
               "@c$n@C pushes a hidden button on $p@C and a cloud of smokes erupts and covers it. As the smoke clears a small capsule can be seen on the ground.@n");
-    if (obj_get_vnum(g, obj) == 11) {
+    if (obj_get_vnum(g, obj) == obj_vnum{11}) {
       extract_obj(g, obj);
-      obj_to_room(g, read_object(g, 19085), here);
+      obj_to_room(g, read_object(g, obj_vnum{19085}), here);
       return;
     }
-    struct obj_data *packed = read_object(g, obj_get_vnum(g, obj) - 10);
+    struct obj_data *packed = read_object(g, obj_vnum{raw_or_none(obj_get_vnum(g, obj)) - 10});
     extract_obj(g, obj);
     obj_to_room(g, packed, here);
   }
@@ -595,13 +596,14 @@ namespace {
   {
     tell_both(g, ch, house, "@CYou push a hidden button on $p@C and a cloud of smoke erupts and covers it. As the smoke clears a pile of money can be seen on the ground!@n",
               "@c$n@C pushes a hidden button on $p@C and a cloud of smokes erupts and covers it. As the smoke clears a pile of money can be seen on the ground!@n");
-    obj_vnum vnum = obj_get_vnum(g, house), key = house_key(g, house);
+    std::optional<obj_vnum> vnum = obj_get_vnum(g, house);
+    obj_vnum key                 = house_key(g, house);
     auto kind     = std::ranges::find_if(HOUSES, [&](const house_kind &k) { return vnum >= k.lo && vnum <= k.hi; });
     int money     = 0;
     /* quirk: a house of 19000 to 19099 sells for nothing, and keeps what it holds */
     if (kind != std::end(HOUSES)) {
       money = kind->price;
-      for (room_vnum room = key; room < key + 4; room++)
+      for (room_vnum room = key.value; room < key.value + 4; room++) /* quirk: its key's vnum read as its first room's */
         while (room_get_contents(g, room))
           extract_obj(g, first_obj(g, room_get_contents(g, room)));
     }
@@ -627,13 +629,13 @@ ACMD(do_pack)
   if (reject(g, ch, found))
     return;
   struct obj_data *obj = *found;
-  obj_vnum vnum        = obj_get_vnum(g, obj);
+  std::optional<obj_vnum> vnum = obj_get_vnum(g, obj);
 
-  if ((vnum >= 19090 && vnum <= 19099) || vnum == 11) {
+  if ((vnum >= obj_vnum{19090} && vnum <= obj_vnum{19099}) || vnum == obj_vnum{11}) {
     pack_furniture(g, ch, obj);
     return;
   }
-  if (vnum < 18800 || vnum > 19199 || obj_get_type_flag(obj) != ITEM_VEHICLE) {
+  if (vnum < obj_vnum{18800} || vnum > obj_vnum{19199} || obj_get_type_flag(obj) != ITEM_VEHICLE) {
     send_to_char(g, ch, "That isn't something you can pack up!\r\n");
     return;
   }
@@ -686,7 +688,7 @@ int check_saveroom_count(GameWorld *g, struct char_data *ch, struct obj_data *co
 /* deploy */
 
 namespace {
-  constexpr obj_vnum HOUSE_DOOR = 18801, HOUSE_FURNISHING = 18803;
+  constexpr obj_vnum HOUSE_DOOR = obj_vnum{18801}, HOUSE_FURNISHING = obj_vnum{18803};
 
   /* What each furniture capsule unpacks into */
   struct unpacking {
@@ -694,11 +696,11 @@ namespace {
   };
 
   constexpr auto FURNITURE = std::to_array<unpacking>({
-      {19080, 19090},
-      {19081, 19091},
-      {19082, 19092},
-      {19083, 19093},
-      {19085, 11   },
+      {obj_vnum{19080}, obj_vnum{19090}},
+      {obj_vnum{19081}, obj_vnum{19091}},
+      {obj_vnum{19082}, obj_vnum{19092}},
+      {obj_vnum{19083}, obj_vnum{19093}},
+      {obj_vnum{19085}, obj_vnum{11}},
   });
 
   /* Where each house capsule's houses stand, and how many rooms apart */
@@ -709,9 +711,9 @@ namespace {
   };
 
   constexpr auto HOUSE_SITES = std::to_array<house_site>({
-      {4, 18800, 4},
-      {5, 18900, 5},
-      {6, 19100, 5},
+      {obj_vnum{4}, 18800, 4},
+      {obj_vnum{5}, 18900, 5},
+      {obj_vnum{6}, 19100, 5},
   });
 
   bool is_house_capsule(GameWorld *g, struct obj_data *obj)
@@ -746,7 +748,7 @@ namespace {
       obj_set_value(door, 0, room != 18800 ? room + 1 : 18802);
       obj_set_value(door, 2, room);
       obj_to_room(g, door, room);
-      obj_to_char(g, read_object(g, room), ch); /* its key */
+      obj_to_char(g, read_object(g, obj_vnum{room}), ch); /* its key; quirk: the object numbered as its first room */
       act_triple(g, {"@WYou click the capsule and toss it to the ground. A large cloud of smoke erupts from the capsule and after it clears a house is visible in its place!@n", {},
                      "@C$n@W clicks a capsule and then tosses it to the ground. A large cloud of smoke erupts from the capsule and after it clears a house is visible in its place!@n", true},
                  ch, nullptr, nullptr);
@@ -786,7 +788,7 @@ ACMD(do_deploy)
   auto found = find_carried(g, ch, arg, "Syntax: deploy (no argument for houses)\nSyntax: deploy (target) <-- For furniture\r\n");
   if (reject(g, ch, found))
     return;
-  if (obj_get_vnum(g, *found) < 19080 || obj_get_vnum(g, *found) > 19099) {
+  if (obj_get_vnum(g, *found) < obj_vnum{19080} || obj_get_vnum(g, *found) > obj_vnum{19099}) {
     send_to_char(g, ch, "That is not a furniture capsule!\r\n");
     return;
   }
@@ -1301,7 +1303,7 @@ ACMD(do_bid)
 /* build, and the other ways of assembling things */
 
 namespace {
-  constexpr obj_vnum TOOLKIT = 386, CAMPFIRE = 1611;
+  constexpr obj_vnum TOOLKIT = obj_vnum{386}, CAMPFIRE = obj_vnum{1611};
 
   /* What ch is making, and how it's said */
   struct making {
@@ -1309,7 +1311,7 @@ namespace {
     struct char_data *ch;
     std::string_view verb;
     const std::string &text;
-    obj_vnum vnum;
+    obj_vnum vnum{};
 
     void cant() const { send_to_char(g, ch, "You can't {} {} {}.\r\n", verb, AN(text), text); }
 
@@ -1397,11 +1399,13 @@ ACMD(do_assemble)
     send_to_char(g, ch, "What would you like to {}?\r\n", CMD_NAME);
     return;
   }
-  making m{g, ch, CMD_NAME, text, assemblyFindAssembly(g, text.c_str())};
-  if (m.vnum < 0 || assemblyGetType(g, m.vnum) != subcmd) {
+  making m{g, ch, CMD_NAME, text};
+  std::optional<obj_vnum> assembly = assemblyFindAssembly(g, text.c_str());
+  if (!assembly || assemblyGetType(g, *assembly) != subcmd) {
     m.cant();
     return;
   }
+  m.vnum = *assembly;
   if (!assemblyCheckComponents(g, m.vnum, ch, false)) {
     send_to_char(g, ch, "You haven't got all the things you need.\r\n");
     return;
@@ -1491,12 +1495,12 @@ ACMD(do_assemble)
 /* put */
 
 namespace {
-  bool is_duel_table(GameWorld *g, struct obj_data *obj) { return obj_get_vnum(g, obj) >= 600 && obj_get_vnum(g, obj) <= 603; }
+  bool is_duel_table(GameWorld *g, struct obj_data *obj) { return obj_get_vnum(g, obj) >= obj_vnum{600} && obj_get_vnum(g, obj) <= obj_vnum{603}; }
 
   bool is_card_case(GameWorld *g, struct obj_data *obj)
   {
-    obj_vnum vnum = obj_get_vnum(g, obj);
-    return vnum == 697 || vnum == 698 || vnum == 682 || vnum == 683 || vnum == 684 || obj_extra_flagged(obj, extra_flag::cardcase);
+    std::optional<obj_vnum> vnum = obj_get_vnum(g, obj);
+    return vnum == obj_vnum{697} || vnum == obj_vnum{698} || vnum == obj_vnum{682} || vnum == obj_vnum{683} || vnum == obj_vnum{684} || obj_extra_flagged(obj, extra_flag::cardcase);
   }
 
   /* Whether a sheath has room for one more weapon, saying why not */
@@ -1771,8 +1775,8 @@ namespace {
   bool at_another_table(GameWorld *g, struct char_data *ch, struct obj_data *cont)
   {
     struct obj_data *seat = char_get_sits(g, ch);
-    return seat && obj_get_vnum(g, seat) > 603 && obj_get_vnum(g, seat) < 608 && obj_get_vnum(g, seat) - 4 != obj_get_vnum(g, cont) &&
-           obj_get_vnum(g, cont) > 599 && obj_get_vnum(g, cont) < 604;
+    return seat && obj_get_vnum(g, seat) > obj_vnum{603} && obj_get_vnum(g, seat) < obj_vnum{608} && obj_vnum{raw_or_none(obj_get_vnum(g, seat)) - 4} != obj_get_vnum(g, cont) &&
+           obj_get_vnum(g, cont) > obj_vnum{599} && obj_get_vnum(g, cont) < obj_vnum{604};
   }
 
   void perform_get_from_container(GameWorld *g, struct char_data *ch, struct obj_data *obj, struct obj_data *cont, std::optional<find_flag> mode)
@@ -2090,7 +2094,7 @@ namespace {
       return;
     auto refuse = [&](const std::string &why) { act(g, why, false, ch, obj, nullptr, act_to::actor); };
 
-    if (obj_get_vnum(g, obj) == 17 || obj_get_vnum(g, obj) == 17998) {
+    if (obj_get_vnum(g, obj) == obj_vnum{17} || obj_get_vnum(g, obj) == obj_vnum{17998}) {
       refuse(str_format("You can't {} $p, it is grafted into your soul :P", sname));
       return;
     }
@@ -2573,7 +2577,7 @@ namespace {
   bool drinkable(GameWorld *g, struct char_data *ch, struct obj_data *temp, bool on_ground)
   {
     if (obj_get_type_flag(temp) != ITEM_DRINKCON && obj_get_type_flag(temp) != ITEM_FOUNTAIN) {
-      if (obj_get_vnum(g, temp) == 86 && !on_ground) { /* a ki potion */
+      if (obj_get_vnum(g, temp) == obj_vnum{86} && !on_ground) { /* a ki potion */
         act_triple(g, {"@wYou uncork the $p and tip it to your lips. Drinking it down you feel a warmth flow through your body and your ki returns to full strength .@n", {},
                        "@C$n@w uncorks the $p and tips it to $s lips. Drinking it down and then smiling.@n", true},
                    ch, temp, nullptr);
@@ -2581,7 +2585,7 @@ namespace {
         extract_obj(g, temp);
         restoreKI(ch, true);
         gain_condition(g, ch, THIRST, 8);
-      } else if (obj_get_vnum(g, temp) == 86) {
+      } else if (obj_get_vnum(g, temp) == obj_vnum{86}) {
         send_to_char(g, ch, "You need to pick that up first.\r\n");
       } else {
         send_to_char(g, ch, "You can't drink from that!\r\n");
@@ -2716,10 +2720,10 @@ namespace {
   };
 
   constexpr auto CANDIES = std::to_array<candy>({
-      {53, 0.033, 300000,  1200},
-      {93, 0.05,  500000,  1200},
-      {94, 0.1,   1200000, 1000},
-      {95, 0.1,   1500000, 900 },
+      {obj_vnum{53}, 0.033, 300000,  1200},
+      {obj_vnum{93}, 0.05,  500000,  1200},
+      {obj_vnum{94}, 0.1,   1200000, 1000},
+      {obj_vnum{95}, 0.1,   1500000, 900 },
   });
 
   void majin_gain(GameWorld *g, struct char_data *ch, const candy &c)
@@ -3449,7 +3453,7 @@ ACMD(do_remove)
     board = find_first(room_contents(g, char_get_in_room(ch)), is_board);
   int msg;
   if (board && isdigit(arg[0]) && (msg = parse_int(arg))) {
-    remove_board_msg(g, obj_get_vnum(g, board), ch, msg);
+    remove_board_msg(g, board_vnum_of(g, board), ch, msg);
     return;
   }
 

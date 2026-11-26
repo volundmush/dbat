@@ -43,8 +43,8 @@ namespace {
   static constexpr std::array<std::string_view, 7> CUSTOM_WEAPONS = {{"Not A Weapon", "Sword", "Dagger", "Spear", "Club", "Gun", "Brawling"}};
   constexpr std::array<int, 7> CUSTOM_DAMAGE = {{0, TYPE_SLASH, TYPE_PIERCE, TYPE_STAB, TYPE_CRUSH, TYPE_BLAST, TYPE_POUND}};
 
-  constexpr obj_vnum CUSTOM_ARMOR  = 20099;
-  constexpr obj_vnum CUSTOM_WEAPON = 20098;
+  constexpr obj_vnum CUSTOM_ARMOR{20099};
+  constexpr obj_vnum CUSTOM_WEAPON{20098};
 
   /* One of the order's texts: where it goes, and how long it may be */
   struct order_text {

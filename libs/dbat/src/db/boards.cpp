@@ -53,10 +53,10 @@ struct special_board {
   std::string_view label{};
 };
 static const auto special_boards = std::to_array<special_board>({
-    {3092, 0, &GameWorld::BOARDNEWMORT, false, "Mortal"    },
-    {3098, 1, &GameWorld::BOARDNEWIMM,  true,  "Immortal"  },
-    {3099, 3, &GameWorld::BOARDNEWDUO,  true,  "Punishment"},
-    {3090, 4, &GameWorld::BOARDNEWBUI,  true,  "Builder"   },
+    {obj_vnum{3092}, 0, &GameWorld::BOARDNEWMORT, false, "Mortal"    },
+    {obj_vnum{3098}, 1, &GameWorld::BOARDNEWIMM,  true,  "Immortal"  },
+    {obj_vnum{3099}, 3, &GameWorld::BOARDNEWDUO,  true,  "Punishment"},
+    {obj_vnum{3090}, 4, &GameWorld::BOARDNEWBUI,  true,  "Builder"   },
 });
 
 static const struct special_board *find_special_board(obj_vnum vnum)
@@ -430,7 +430,7 @@ void init_boards(GameWorld *g)
   for (const std::string &name : *names) {
     if (!is_number_name(until_nul(name)))
       continue;
-    io::loaded<struct board_info *> board = load_board(g, parse_int(name));
+    io::loaded<struct board_info *> board = load_board(g, obj_vnum{parse_int(name)});
     if (!board) {
       mud_log("SYSERR: {}", board.error().text());
       exit(1);
@@ -517,6 +517,11 @@ static struct board_info *locate_or_create_board(GameWorld *g, obj_vnum board_vn
     board = create_new_board(g, board_vnum);
   }
   return board;
+}
+
+obj_vnum board_vnum_of(GameWorld *g, const struct obj_data *obj)
+{
+  return obj_get_vnum(g, obj).value_or(obj_vnum{-1});
 }
 
 struct board_info *locate_board(GameWorld *g, obj_vnum board_vnum)
@@ -666,7 +671,7 @@ static void start_post(GameWorld *g, struct board_info *board, struct board_msg 
   board->num_messages = MAX(board->num_messages + 1, 1);
   add_message_head(board, msg);
   char_plr_set(ch, player_flag::writing, true);
-  string_write(char_get_desc(ch), &msg->data, MAX_MESSAGE_LENGTH, board->vnum + BOARD_MAGIC);
+  string_write(char_get_desc(ch), &msg->data, MAX_MESSAGE_LENGTH, board->vnum.value + BOARD_MAGIC);
   announce_new_post(g, board->vnum);
 }
 

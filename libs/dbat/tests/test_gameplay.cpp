@@ -108,12 +108,12 @@ static void check_song_of_shielding_costs_ki(void)
   bool shielded = false;
 
   /* the fixture has no instrument, and adding one would shift what bots pick from it: make one here */
-  struct obj_data *proto = g->obj_proto.emplace(8802);
-  copy_object(g, proto, obj_proto_of(g, 350));
+  struct obj_data *proto = g->obj_proto.emplace(obj_vnum{8802});
+  copy_object(g, proto, obj_proto_of(g, obj_vnum{350}));
   obj_set_proto_script(proto, {}); /* without the original's triggers */
-  obj_set_item_number(proto, 8802);
-  g->obj_index.emplace(8802)->vnum = 8802;
-  instrument                       = read_object(g, 8802);
+  obj_set_item_number(proto, obj_vnum{8802});
+  g->obj_index.emplace(obj_vnum{8802})->vnum = obj_vnum{8802};
+  instrument                       = read_object(g, obj_vnum{8802});
   obj_to_char(g, instrument, ch);
   char_set_skills_base(ch, SKILL_MYSTICMUSIC, 100);
   char_set_powerattack(ch, SONG_SHIELDING);
@@ -210,7 +210,7 @@ static void check_sacred_vial_stops_at_a_full_stomach(void)
   struct char_data *ch = fighter(g, "Drinker", ADMLVL_IMPL, RACE_HUMAN, CLASS_ROSHI);
   auto argument = std::to_array("item86");
 
-  obj_to_char(g, read_object(g, 86), ch);
+  obj_to_char(g, read_object(g, obj_vnum{86}), ch);
   char_set_conditions(g, ch, HUNGER, 40);
   char_set_conditions(g, ch, THIRST, 46);
   do_drink(g, ch, argument.data(), 0, 0);
@@ -303,7 +303,7 @@ static void check_staff_log_all_of_snet(void)
   struct char_data *nearby = fighter(g, "Nearby", ADMLVL_IMPL, RACE_HUMAN, CLASS_ROSHI);
   struct char_data *far = fighter(g, "Faraway", ADMLVL_IMPL, RACE_HUMAN, CLASS_ROSHI);
   struct char_data *mortal = fighter(g, "Mortal", ADMLVL_NONE, RACE_HUMAN, CLASS_ROSHI);
-  struct obj_data *scouter = read_object(g, 350);
+  struct obj_data *scouter = read_object(g, obj_vnum{350});
   auto ordinary = std::to_array("hello everyone");
   auto broadcast = std::to_array("* big news");
   auto call = std::to_array("#12345 just you");

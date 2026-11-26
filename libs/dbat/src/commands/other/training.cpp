@@ -810,7 +810,7 @@ ACMD(do_meditate)
     send_to_char(g, ch, syntax);
     return;
   }
-  if (obj_get_vnum(g, obj) == 79) {
+  if (obj_get_vnum(g, obj) == obj_vnum{79}) {
     send_to_char(g, ch, "It's frozen to the surface.\r\n");
     return;
   }

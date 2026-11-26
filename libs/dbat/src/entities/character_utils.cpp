@@ -970,7 +970,7 @@ void dispel_ash(GameWorld *g, struct char_data *ch)
   struct obj_data *ash = nullptr;
 
   for (obj_data *obj : room_contents(g, char_get_in_room(ch))) {
-    if (obj_get_vnum(g, obj) == 1306) {
+    if (obj_get_vnum(g, obj) == obj_vnum{1306}) {
       ash = obj;
     }
   }
@@ -3400,7 +3400,7 @@ void purge_homing(GameWorld *g, struct char_data *ch)
 {
 
   for (obj_data *obj : room_contents(g, char_get_in_room(ch))) {
-    if (obj_get_vnum(g, obj) == 80 || obj_get_vnum(g, obj) == 81) {
+    if (obj_get_vnum(g, obj) == obj_vnum{80} || obj_get_vnum(g, obj) == obj_vnum{81}) {
       if (obj_get_target(g, obj) == ch || obj_get_user(g, obj) == ch) {
         act(g, "$p @wloses its target and flies off into the distance.@n", true, nullptr, obj, nullptr, act_to::room);
         extract_obj(g, obj);
@@ -3941,7 +3941,7 @@ bool can_kill(GameWorld *g, struct char_data *ch, struct char_data *vict, struct
       send_to_char(g, ch, "This room just has such a peaceful, easy feeling...\r\n");
       return false;
     }
-    if (obj_extra_flagged(obj, extra_flag::unbreakable) && obj_get_vnum(g, obj) != 87 && obj_get_vnum(g, obj) != 80 && obj_get_vnum(g, obj) != 81 && obj_get_vnum(g, obj) != 82 && obj_get_vnum(g, obj) != 83) {
+    if (obj_extra_flagged(obj, extra_flag::unbreakable) && obj_get_vnum(g, obj) != obj_vnum{87} && obj_get_vnum(g, obj) != obj_vnum{80} && obj_get_vnum(g, obj) != obj_vnum{81} && obj_get_vnum(g, obj) != obj_vnum{82} && obj_get_vnum(g, obj) != obj_vnum{83}) {
       send_to_char(g, ch, "You can't hit that, it is protected by the immortals!\r\n");
       return false;
     }

@@ -16,7 +16,7 @@ static void check_registered(GameWorld *g, const struct obj_data *obj, std::stri
 {
   if (obj_by_id(g, obj_get_id(obj)) != obj)
     mud_log("SYSERR: {}: object {:d} (id {:d}) isn't registered, so it can't be listed there.", where,
-            obj_get_vnum(g, obj), obj_get_id(obj));
+            raw_or_none(obj_get_vnum(g, obj)), obj_get_id(obj));
 }
 
 /* put an object in a room */
@@ -42,30 +42,30 @@ void obj_to_room(GameWorld *g, struct obj_data *object, room_vnum room)
     obj_set_in_room(object, room);
     obj_set_carried_by(object, nullptr);
     obj_set_lload(object, game_now(g));
-    if (obj_get_type_flag(object) == ITEM_VEHICLE && !obj_extra_flagged(object, extra_flag::unbreakable) && obj_get_vnum(g, object) > 19199) {
+    if (obj_get_type_flag(object) == ITEM_VEHICLE && !obj_extra_flagged(object, extra_flag::unbreakable) && obj_get_vnum(g, object) > obj_vnum{19199}) {
       obj_extra_set(object, extra_flag::unbreakable, true);
     }
-    if (obj_get_type_flag(object) == ITEM_HATCH && obj_get_vnum(g, object) <= 19199) {
-      if ((obj_get_vnum(g, object) <= 18999 && obj_get_vnum(g, object) >= 18800) || (obj_get_vnum(g, object) <= 19199 && obj_get_vnum(g, object) >= 19100)) {
-        obj_vnum hnum          = obj_get_value(object, 0);
+    if (obj_get_type_flag(object) == ITEM_HATCH && obj_get_vnum(g, object) <= obj_vnum{19199}) {
+      if ((obj_get_vnum(g, object) <= obj_vnum{18999} && obj_get_vnum(g, object) >= obj_vnum{18800}) || (obj_get_vnum(g, object) <= obj_vnum{19199} && obj_get_vnum(g, object) >= obj_vnum{19100})) {
+        obj_vnum hnum{obj_get_value(object, 0)};
         struct obj_data *house = read_object(g, hnum);
         obj_to_room(g, house, obj_get_value(object, 6));
         obj_set_container_flags(object, obj_container_flags(object) | container_flag::closed | container_flag::locked);
       }
     }
-    if (obj_get_type_flag(object) == ITEM_HATCH && obj_get_value(object, 0) > 1 && obj_get_vnum(g, object) > 19199) {
-      if (!(vehicle = find_vehicle_by_vnum(g, obj_get_value(object, VAL_HATCH_DEST)))) {
+    if (obj_get_type_flag(object) == ITEM_HATCH && obj_get_value(object, 0) > 1 && obj_get_vnum(g, object) > obj_vnum{19199}) {
+      if (!(vehicle = find_vehicle_by_vnum(g, obj_vnum{obj_get_value(object, VAL_HATCH_DEST)}))) {
         if (room_of(g, obj_get_value(object, 3))) {
-          vehicle = read_object(g, obj_get_value(object, 0));
+          vehicle = read_object(g, obj_vnum{obj_get_value(object, 0)});
           obj_to_room(g, vehicle, obj_get_value(object, 3));
           if (!obj_get_action_description(object).empty()) {
             std::string nick;
             std::string nick2;
             std::string nick3;
-            if (obj_get_vnum(g, vehicle) <= 46099 && obj_get_vnum(g, vehicle) >= 46000) {
+            if (obj_get_vnum(g, vehicle) <= obj_vnum{46099} && obj_get_vnum(g, vehicle) >= obj_vnum{46000}) {
               nick  = str_format("Saiyan Pod {}", obj_get_action_description(object));
               nick2 = str_format("@wA @Ys@ya@Yi@yy@Ya@yn @Dp@Wo@Dd@w named @D(@C{}@D)@w", obj_get_action_description(object));
-            } else if (obj_get_vnum(g, vehicle) >= 46100 && obj_get_vnum(g, vehicle) <= 46199) {
+            } else if (obj_get_vnum(g, vehicle) >= obj_vnum{46100} && obj_get_vnum(g, vehicle) <= obj_vnum{46199}) {
               nick  = str_format("EDI Xenofighter MK. II {}", obj_get_action_description(object));
               nick2 = str_format("@wAn @YE@yD@YI @CX@ce@Wn@Do@Cf@ci@Wg@Dh@Wt@ce@Cr @RMK. II @wnamed @D(@C{}@D)@w", obj_get_action_description(object));
             }
@@ -76,7 +76,7 @@ void obj_to_room(GameWorld *g, struct obj_data *object, room_vnum room)
           }
           obj_set_container_flags(object, obj_container_flags(object) | container_flag::closed | container_flag::locked);
         } else {
-          mud_log("Hatch load: Hatch with no vehicle load room: #{:d}!", obj_get_vnum(g, object));
+          mud_log("Hatch load: Hatch with no vehicle load room: #{:d}!", raw_or_none(obj_get_vnum(g, object)));
         }
       }
     }
@@ -86,7 +86,7 @@ void obj_to_room(GameWorld *g, struct obj_data *object, room_vnum room)
       obj_from_room(g, object);
       obj_to_room(g, object, numb);
     }
-    if (obj_get_exit(g, object, 5) && room_sect(g, obj_get_in_room(object)) == SECT_FLYING && (obj_get_vnum(g, object) < 80 || obj_get_vnum(g, object) > 83)) {
+    if (obj_get_exit(g, object, 5) && room_sect(g, obj_get_in_room(object)) == SECT_FLYING && (obj_get_vnum(g, object) < obj_vnum{80} || obj_get_vnum(g, object) > obj_vnum{83})) {
       act(g, "$p @Cfalls down.@n", true, nullptr, object, nullptr, act_to::room);
       room_vnum numb = obj_get_exit(g, object, 5)->to_room;
       obj_from_room(g, object);
@@ -96,7 +96,7 @@ void obj_to_room(GameWorld *g, struct obj_data *object, room_vnum room)
       }
     }
     if (obj_get_value(object, 0) != 0) {
-      if (obj_get_vnum(g, object) == 16705 || obj_get_vnum(g, object) == 16706 || obj_get_vnum(g, object) == 16707) {
+      if (obj_get_vnum(g, object) == obj_vnum{16705} || obj_get_vnum(g, object) == obj_vnum{16706} || obj_get_vnum(g, object) == obj_vnum{16707}) {
         obj_set_level(object, obj_get_value(object, 0));
       }
     }
@@ -141,7 +141,7 @@ void obj_to_obj(GameWorld *g, struct obj_data *obj, struct obj_data *obj_to)
 
   if (!obj || !obj_to || obj == obj_to) {
     mud_log("SYSERR: NULL object ({}) or same source ({}) and target ({} VNUM: {:d}) obj passed to obj_to_obj.",
-            as_pointer((void *)obj), as_pointer((void *)obj), as_pointer((void *)obj_to), obj_to ? obj_get_vnum(g, obj_to) : -1);
+            as_pointer((void *)obj), as_pointer((void *)obj), as_pointer((void *)obj_to), raw_or_none(obj_get_vnum(g, obj_to)));
     return;
   }
 
@@ -286,7 +286,7 @@ void obj_to_char(GameWorld *g, struct obj_data *object, struct char_data *ch)
 
     /* set flag for crash-save system, but not on mobs! */
     if (obj_get_value(object, 0) != 0) {
-      if (obj_get_vnum(g, object) == 16705 || obj_get_vnum(g, object) == 16706 || obj_get_vnum(g, object) == 16707) {
+      if (obj_get_vnum(g, object) == obj_vnum{16705} || obj_get_vnum(g, object) == obj_vnum{16706} || obj_get_vnum(g, object) == obj_vnum{16707}) {
         obj_set_level(object, obj_get_value(object, 0));
       }
     }
@@ -325,7 +325,7 @@ void obj_from_char(GameWorld *g, struct obj_data *object)
   char_set_carry_items(obj_get_carried_by(object), char_get_carry_items(obj_get_carried_by(object)) - 1);
 
   if (obj_get_value(object, 0) != 0) {
-    if (obj_get_vnum(g, object) == 16705 || obj_get_vnum(g, object) == 16706 || obj_get_vnum(g, object) == 16707) {
+    if (obj_get_vnum(g, object) == obj_vnum{16705} || obj_get_vnum(g, object) == obj_vnum{16706} || obj_get_vnum(g, object) == obj_vnum{16707}) {
       obj_set_level(object, obj_get_value(object, 0));
     }
   }

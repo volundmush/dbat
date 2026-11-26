@@ -327,9 +327,9 @@ void Crash_listrent(GameWorld *g, struct char_data *ch, std::string_view name)
     if (!in.line().starts_with('#'))
       continue;
     io::fields(std::string_view(in.line()).substr(1)).number(nr);
-    if (nr != NOTHING) {
-      if (obj_proto_of(g, nr)) {
-        struct obj_data *obj = read_object(g, nr);
+    if (nr != -1) {
+      if (obj_proto_of(g, obj_vnum{nr})) {
+        struct obj_data *obj = read_object(g, obj_vnum{nr});
         buf += str_format("[{:>5d}] ({:>5d}au) {:<20}\r\n", nr, obj_get_cost_per_day(obj), obj_get_short_description(obj));
         extract_obj(g, obj);
       } else
@@ -438,7 +438,7 @@ static bool Crash_is_unrentable(struct obj_data *obj)
   if (!obj)
     return false;
   if (obj_extra_flagged(obj, extra_flag::norent) || obj_get_cost_per_day(obj) < 0 ||
-      (obj_get_item_number(obj) <= NOTHING &&
+      (raw_or_none(obj_get_item_number(obj)) <= -1 &&
        !obj_extra_flagged(obj, extra_flag::unique_save))) {
     return true;
   }
@@ -586,7 +586,7 @@ static bool Crash_load_file(GameWorld *g, struct char_data *ch, io::text_reader 
       if (obj_get_value(temp, 1) != 0)
         name_to_drinkcon(g, temp, obj_get_value(temp, 2));
     }
-    if (obj_get_vnum(g, temp) == 20099 || obj_get_vnum(g, temp) == 20098)
+    if (obj_get_vnum(g, temp) == obj_vnum{20099} || obj_get_vnum(g, temp) == obj_vnum{20098})
       if (obj_extra_flagged(temp, extra_flag::unbreakable))
         obj_extra_set(temp, extra_flag::unbreakable, false);
     auto_equip(g, ch, temp, locate);

@@ -319,9 +319,9 @@ int main(int argc, char **argv)
     snprintf(name.data(), sizeof(name), "Tester%c", (char)('A' + i));
     players[i] = th_player(g, name.data(), levels[i]);
     place(g, players[i], 301);
-    obj_to_char(g, read_object(g, 301), players[i]);
-    obj_to_char(g, read_object(g, 302), players[i]);
-    obj_to_char(g, read_object(g, 300), players[i]);
+    obj_to_char(g, read_object(g, obj_vnum{301}), players[i]);
+    obj_to_char(g, read_object(g, obj_vnum{302}), players[i]);
+    obj_to_char(g, read_object(g, obj_vnum{300}), players[i]);
   }
 
   if (transcript) {

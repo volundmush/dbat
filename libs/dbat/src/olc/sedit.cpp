@@ -387,12 +387,12 @@ namespace {
         namelist_menu(g, d);
         return;
       case mode::new_product:
-        if (n != NOTHING && !obj_proto_of(g, n)) {
+        if (n != -1 && !obj_proto_of(g, obj_vnum{n})) { /* -1 adds nothing */
           write_to_output(g, d, "That object does not exist, try again : ");
           return;
         }
         if (n > 0)
-          shop.producing.push_back(n);
+          shop.producing.push_back(obj_vnum{n});
         products_menu(g, d);
         return;
       case mode::delete_product:

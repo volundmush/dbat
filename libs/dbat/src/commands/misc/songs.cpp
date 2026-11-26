@@ -93,12 +93,12 @@ namespace {
     }
   }
 
-  /* The vnum of the last ocarina ch carries, or 0 */
-  obj_vnum held_instrument(GameWorld *g, struct char_data *ch)
+  /* The vnum of the last ocarina ch carries, if any */
+  std::optional<obj_vnum> held_instrument(GameWorld *g, struct char_data *ch)
   {
-    obj_vnum instrument = 0;
+    std::optional<obj_vnum> instrument;
     for (obj_data *obj : char_inventory(g, ch))
-      if (obj_vnum v = obj_get_vnum(g, obj); v == 8802 || v == 8807)
+      if (std::optional<obj_vnum> v = obj_get_vnum(g, obj); v == obj_vnum{8802} || v == obj_vnum{8807})
         instrument = v;
     return instrument;
   }
@@ -297,7 +297,7 @@ ACMD(do_song)
     return;
   }
 
-  obj_vnum instrument = held_instrument(g, ch);
+  std::optional<obj_vnum> instrument = held_instrument(g, ch);
   if (!instrument) {
     send_to_char(g, ch, "You do not have an instrument.\r\n");
     return;
@@ -329,7 +329,7 @@ ACMD(do_song)
 
   int64_t cost = getMaxKI(g, ch) * 0.01;
   cost *= t.cost;
-  if (instrument == 8802)
+  if (instrument == obj_vnum{8802})
     cost -= cost * 0.5;
 
   if (getCurKI(g, ch) < cost) {

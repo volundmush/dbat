@@ -91,7 +91,7 @@ namespace {
   }
 
   /* A mortal holding the remodeling droid, in a room that can be remodeled, or not */
-  void droid_only(GameWorld *g, struct char_data *ch) { obj_to_char(g, read_object(g, 19094), ch); }
+  void droid_only(GameWorld *g, struct char_data *ch) { obj_to_char(g, read_object(g, obj_vnum{19094}), ch); }
   void with_droid(GameWorld *g, struct char_data *ch)
   {
     droid_only(g, ch);

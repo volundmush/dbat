@@ -162,7 +162,7 @@ ACMD(do_sradar)
 
   if (!char_plr_flagged(ch, player_flag::piloting) && char_get_admlevel(ch) >= 1) {
     noship = true;
-  } else if (!(vehicle = find_vehicle_by_vnum(g, obj_get_value(controls, 0)))) {
+  } else if (!(vehicle = find_vehicle_by_vnum(g, obj_vnum{obj_get_value(controls, 0)}))) {
     send_to_char(g, ch, "@wYou can't find anything to pilot.\r\n");
     return;
   }
@@ -178,7 +178,7 @@ ACMD(do_sradar)
 
   if (arg.empty()) {
     if (char_get_admlevel(ch) >= 1 && noship) {
-      printmap(g, char_get_in_room(ch), ch, 0, -1);
+      printmap(g, char_get_in_room(ch), ch, 0, std::nullopt);
     } else {
       printmap(g, obj_get_in_room(vehicle), ch, 0, obj_get_vnum(g, vehicle));
     }
@@ -313,7 +313,7 @@ ACMD(do_radar)
   int dir, num = 0, fcount = 0; bool found = false, found2 = false;
 
   for (obj_data *obj2 : char_inventory(g, ch)) {
-    if (obj_get_vnum(g, obj2) == 12 && (!obj_extra_flagged(obj2, extra_flag::broken)) && (!obj_extra_flagged(obj2, extra_flag::forged))) {
+    if (obj_get_vnum(g, obj2) == obj_vnum{12} && (!obj_extra_flagged(obj2, extra_flag::broken)) && (!obj_extra_flagged(obj2, extra_flag::forged))) {
       found2 = true;
     }
   }
@@ -336,7 +336,7 @@ ACMD(do_radar)
           if (obj_extra_flagged(obj, extra_flag::forged)) {
             continue;
           }
-          if (obj_get_vnum(g, obj) == 20 || obj_get_vnum(g, obj) == 21 || obj_get_vnum(g, obj) == 22 || obj_get_vnum(g, obj) == 23 || obj_get_vnum(g, obj) == 24 || obj_get_vnum(g, obj) == 25 || obj_get_vnum(g, obj) == 26) {
+          if (obj_get_vnum(g, obj) == obj_vnum{20} || obj_get_vnum(g, obj) == obj_vnum{21} || obj_get_vnum(g, obj) == obj_vnum{22} || obj_get_vnum(g, obj) == obj_vnum{23} || obj_get_vnum(g, obj) == obj_vnum{24} || obj_get_vnum(g, obj) == obj_vnum{25} || obj_get_vnum(g, obj) == obj_vnum{26}) {
             dir = find_first_step(g, char_get_in_room(ch), obj_get_in_room(obj));
             fcount += 1;
             switch (dir) {
@@ -364,7 +364,7 @@ ACMD(do_radar)
             if (obj_extra_flagged(obj, extra_flag::forged)) {
               continue;
             }
-            if (obj_get_vnum(g, obj) == 20 || obj_get_vnum(g, obj) == 21 || obj_get_vnum(g, obj) == 22 || obj_get_vnum(g, obj) == 23 || obj_get_vnum(g, obj) == 24 || obj_get_vnum(g, obj) == 25 || obj_get_vnum(g, obj) == 26) {
+            if (obj_get_vnum(g, obj) == obj_vnum{20} || obj_get_vnum(g, obj) == obj_vnum{21} || obj_get_vnum(g, obj) == obj_vnum{22} || obj_get_vnum(g, obj) == obj_vnum{23} || obj_get_vnum(g, obj) == obj_vnum{24} || obj_get_vnum(g, obj) == obj_vnum{25} || obj_get_vnum(g, obj) == obj_vnum{26}) {
               dir = find_first_step(g, char_get_in_room(ch), char_get_in_room(tch));
               fcount += 1;
               switch (dir) {

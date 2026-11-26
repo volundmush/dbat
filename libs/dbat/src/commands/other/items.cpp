@@ -71,7 +71,7 @@ void boost_obj(GameWorld *g, struct obj_data *obj, struct char_data *ch)
   obj_set_level(obj, boost);
   obj_get_affected(obj)[0].location = 17;
   obj_get_affected(obj)[0].modifier += boost * level;
-  obj_get_affected(obj)[1].location = obj_get_vnum(g, obj) == 91 ? 1 : 3; /* pants */
+  obj_get_affected(obj)[1].location = obj_get_vnum(g, obj) == obj_vnum{91} ? 1 : 3; /* pants */
   obj_get_affected(obj)[1].modifier = boost / 20;
 }
 
@@ -187,17 +187,17 @@ constexpr int64_t cheap(int64_t max_ki, int skill) { return max_ki / (skill * 2)
 constexpr int64_t fifth(int64_t max_ki, int) { return max_ki / 5; }
 constexpr int64_t nearly_all(int64_t max_ki, int) { return max_ki - 1; }
 
-constexpr creation FOOD     = {.cost = [](int64_t max_ki, int skill) { return max_ki / std::max(skill / 2, 1); }, .vnums = {70, 1510, 1511, 1512}, .graded = true};
-constexpr creation WATER    = {.cost = cheap, .vnums = {71, 1513, 1514, 1515}, .graded = true};
-constexpr creation LIGHT    = {.cost = cheap, .vnums = {72}, .sized = true};
-constexpr creation BAG      = {.cost = cheap, .vnums = {319}};
-constexpr creation MATTRESS = {.cost = [](int64_t max_ki, int skill) { return max_ki / skill; }, .vnums = {16}, .cooldown = false};
-constexpr creation PANTS    = {.cost = fifth, .vnums = {91}, .boosted = true, .sized = true};
-constexpr creation GI       = {.cost = fifth, .vnums = {92}, .boosted = true, .sized = true};
-constexpr creation WRIST    = {.cost = fifth, .vnums = {1528}, .boosted = true, .sized = true};
-constexpr creation BOOTS    = {.cost = fifth, .vnums = {1532}, .boosted = true, .sized = true};
-constexpr creation SHURIKEN = {.cost = [](int64_t max_ki, int) { return max_ki / 4; }, .vnums = {19053}, .no_rent = true, .sized = true};
-constexpr creation KACHIN   = {.cost = nearly_all, .vnums = {87}, .on_floor = true, .sized = true};
+constexpr creation FOOD     = {.cost = [](int64_t max_ki, int skill) { return max_ki / std::max(skill / 2, 1); }, .vnums = {obj_vnum{70}, obj_vnum{1510}, obj_vnum{1511}, obj_vnum{1512}}, .graded = true};
+constexpr creation WATER    = {.cost = cheap, .vnums = {obj_vnum{71}, obj_vnum{1513}, obj_vnum{1514}, obj_vnum{1515}}, .graded = true};
+constexpr creation LIGHT    = {.cost = cheap, .vnums = {obj_vnum{72}}, .sized = true};
+constexpr creation BAG      = {.cost = cheap, .vnums = {obj_vnum{319}}};
+constexpr creation MATTRESS = {.cost = [](int64_t max_ki, int skill) { return max_ki / skill; }, .vnums = {obj_vnum{16}}, .cooldown = false};
+constexpr creation PANTS    = {.cost = fifth, .vnums = {obj_vnum{91}}, .boosted = true, .sized = true};
+constexpr creation GI       = {.cost = fifth, .vnums = {obj_vnum{92}}, .boosted = true, .sized = true};
+constexpr creation WRIST    = {.cost = fifth, .vnums = {obj_vnum{1528}}, .boosted = true, .sized = true};
+constexpr creation BOOTS    = {.cost = fifth, .vnums = {obj_vnum{1532}}, .boosted = true, .sized = true};
+constexpr creation SHURIKEN = {.cost = [](int64_t max_ki, int) { return max_ki / 4; }, .vnums = {obj_vnum{19053}}, .no_rent = true, .sized = true};
+constexpr creation KACHIN   = {.cost = nearly_all, .vnums = {obj_vnum{87}}, .on_floor = true, .sized = true};
 
 namespace {
 struct weapons_entry {
@@ -206,11 +206,11 @@ struct weapons_entry {
 };
 }
 constexpr auto WEAPONS = std::to_array<weapons_entry>({
-    {"sword", {90, 1516, 1517, 1518, 1519}},
-    {"dagger", {1536, 1537, 1538, 1539, 1540}},
-    {"club", {1541, 1542, 1543, 1544, 1545}},
-    {"spear", {1546, 1547, 1548, 1549, 1550}},
-    {"gun", {1551, 1552, 1553, 1554, 1555}},
+    {"sword", {obj_vnum{90}, obj_vnum{1516}, obj_vnum{1517}, obj_vnum{1518}, obj_vnum{1519}}},
+    {"dagger", {obj_vnum{1536}, obj_vnum{1537}, obj_vnum{1538}, obj_vnum{1539}, obj_vnum{1540}}},
+    {"club", {obj_vnum{1541}, obj_vnum{1542}, obj_vnum{1543}, obj_vnum{1544}, obj_vnum{1545}}},
+    {"spear", {obj_vnum{1546}, obj_vnum{1547}, obj_vnum{1548}, obj_vnum{1549}, obj_vnum{1550}}},
+    {"gun", {obj_vnum{1551}, obj_vnum{1552}, obj_vnum{1553}, obj_vnum{1554}, obj_vnum{1555}}},
 });
 
 void weapon(GameWorld *g, struct char_data *ch, form_request &req)
@@ -262,7 +262,7 @@ void clothesbeam(GameWorld *g, struct char_data *ch, form_request &req)
   }
 
   struct obj_data *obj = nullptr;
-  for (obj_vnum vnum : {92, 91, 1528, 1528, 1532}) { /* gi, pants, two wristbands, boots */
+  for (obj_vnum vnum : {obj_vnum{92}, obj_vnum{91}, obj_vnum{1528}, obj_vnum{1528}, obj_vnum{1532}}) { /* gi, pants, two wristbands, boots */
     obj = conjure(g, vnum);
     boost_obj(g, obj, ch);
     obj_to_char(g, obj, vict);
@@ -288,7 +288,7 @@ void elixir(GameWorld *g, struct char_data *ch, form_request &req)
     return;
   }
 
-  struct obj_data *obj = conjure(g, 86);
+  struct obj_data *obj = conjure(g, obj_vnum{86});
   obj_to_room(g, obj, char_get_in_room(ch));
   obj_set_size(obj, get_size(ch));
   created(g, ch, obj, cost);
@@ -319,7 +319,7 @@ void senzu(GameWorld *g, struct char_data *ch, form_request &req)
     return;
   }
 
-  struct obj_data *obj = conjure(g, 1);
+  struct obj_data *obj = conjure(g, obj_vnum{1});
   obj_to_char(g, obj, ch);
   created(g, ch, obj, cost);
   decCurHealth(g, ch, cost2, 0);
@@ -760,10 +760,10 @@ namespace {
   /* Why obj can't be forged, if it can't */
   std::string_view unforgeable(GameWorld *g, struct obj_data *obj)
   {
-    obj_vnum vnum = obj_get_vnum(g, obj);
-    if (vnum >= 60000 || vnum == 0)
+    std::optional<obj_vnum> vnum = obj_get_vnum(g, obj);
+    if (vnum >= obj_vnum{60000} || vnum == obj_vnum{0})
       return "You can not make a forgery of that! It's far too squishy....";
-    if ((vnum >= 18800 && vnum <= 18999) || (vnum >= 19080 && vnum <= 19199) || (vnum >= 4 && vnum <= 6))
+    if ((vnum >= obj_vnum{18800} && vnum <= obj_vnum{18999}) || (vnum >= obj_vnum{19080} && vnum <= obj_vnum{19199}) || (vnum >= obj_vnum{4} && vnum <= obj_vnum{6}))
       return "You can not make a forgery of that!\r\n";
     if (obj_extra_flagged(obj, extra_flag::protected_))
       return "You don't know where to begin with this work of ART.\r\n";
@@ -794,12 +794,12 @@ ACMD(do_forgery)
   if (reject(g, ch, found))
     return;
   struct obj_data *original = *found;
-  struct obj_data *kit      = usable_kit(g, ch, 19);
+  struct obj_data *kit      = usable_kit(g, ch, obj_vnum{19});
   if (!kit) {
     send_to_char(g, ch, "You need a forgery kit.\r\n");
     return;
   }
-  if (obj_get_vnum(g, original) == 19) {
+  if (obj_get_vnum(g, original) == obj_vnum{19}) {
     send_to_char(g, ch, "You can't duplicate a forgery kit.\r\n");
     return;
   }
@@ -831,7 +831,8 @@ ACMD(do_forgery)
     return;
   }
 
-  struct obj_data *fake = read_object(g, obj_get_vnum(g, original));
+  /* bug: one with no prototype (a corpse, say) reads no object, as -1 did, and the null crashes below; reported */
+  struct obj_data *fake = read_object(g, obj_get_vnum(g, original).value_or(obj_vnum{-1}));
   add_unique_id(g, fake);
   obj_extra_set(fake, extra_flag::forged, true);
   /* lighter than the real thing; weighed before it's carried, so the carrier counts what it really weighs */
@@ -984,7 +985,7 @@ namespace {
   /* use (medical supplies): each of these does its own thing; anything else isn't to be used */
   void use_supply(GameWorld *g, struct char_data *ch, struct obj_data *item)
   {
-    switch (obj_get_vnum(g, item)) {
+    switch (raw_or_none(obj_get_vnum(g, item))) {
       case 381: /* stamina injector */
         if (getCurST(g, ch) >= getMaxST(g, ch)) {
           send_to_char(g, ch, "Your stamina is full.\r\n");
@@ -1311,8 +1312,8 @@ ACMD(do_fix)
     }
   }
   /* custom gear takes an orb */
-  bool custom           = obj && (obj_get_vnum(g, obj) == 20099 || obj_get_vnum(g, obj) == 20098);
-  struct obj_data *kit  = usable_kit(g, ch, custom ? 13593 : 48);
+  bool custom           = obj && (obj_get_vnum(g, obj) == obj_vnum{20099} || obj_get_vnum(g, obj) == obj_vnum{20098});
+  struct obj_data *kit  = usable_kit(g, ch, obj_vnum{custom ? 13593 : 48});
   if (!kit) {
     send_to_char(g, ch, custom ? "You do not even have a Nano-tech Repair Orb.\r\n" : "You do not even have a repair kit.\r\n");
     return;

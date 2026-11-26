@@ -80,7 +80,7 @@ static void trg_checkload(GameWorld *g, struct char_data *ch, trig_vnum tvnum);
 ACMD(do_finddoor)
 {
   int d, num = 0;
-  obj_vnum vnum = NOTHING;
+  std::optional<obj_vnum> vnum;
   std::string arg;
   std::string buf;
   struct char_data *tmp_char;
@@ -92,7 +92,7 @@ ACMD(do_finddoor)
   if (arg.empty()) {
     send_to_char(g, ch, "Format: finddoor <obj/vnum>\r\n");
   } else if (is_number(arg)) {
-    vnum = parse_int(arg);
+    vnum = obj_vnum{parse_int(arg)};
     if (!obj_proto_of(g, vnum)) {
       send_to_char(g, ch, "There is no object with that vnum.\r\n");
       return;
@@ -107,12 +107,12 @@ ACMD(do_finddoor)
     else
       vnum = obj_get_vnum(g, obj);
   }
-  if (vnum != NOTHING) {
+  if (vnum) {
     buf = str_format("Doors unlocked by key [{:d}] {} are:\r\n",
-                     vnum, obj_get_short_description(obj));
+                     *vnum, obj_get_short_description(obj));
     for (room_vnum i : g->rooms.vnums()) {
       for (d = 0; d < NUM_OF_DIRS; d++) {
-        if (room_get_dir_option(g, i, d) && room_get_dir_option(g, i, d)->key &&
+        if (room_get_dir_option(g, i, d) && room_get_dir_option(g, i, d)->key != obj_vnum{0} && /* a key of 0 is passed over */
             room_get_dir_option(g, i, d)->key == vnum) {
           buf += str_format("[{:>3d}] Room {:d}, {} ({})\r\n",
                             ++num, i,
@@ -124,7 +124,7 @@ ACMD(do_finddoor)
       send_to_char(g, ch, buf);
     else
       send_to_char(g, ch, "No doors were found for key [{:d}] {}.\r\n",
-                   vnum, obj_get_short_description(obj));
+                   *vnum, obj_get_short_description(obj));
   }
 }
 
@@ -203,39 +203,39 @@ static void list_zone_commands_room(GameWorld *g, struct char_data *ch, room_vnu
         case 'G':
           send_to_char(g, ch, "{}Give it {}@y [@c{:d}@y], Max : {:d}, Chance : {:d}\r\n",
                        ZOCMD.if_flag ? " then " : "",
-                       obj_get_short_description(obj_proto_of(g, ZOCMD.arg1)),
-                       obj_index_of(g, ZOCMD.arg1)->vnum,
+                       obj_get_short_description(obj_proto_of(g, obj_vnum{ZOCMD.arg1})),
+                       obj_index_of(g, obj_vnum{ZOCMD.arg1})->vnum,
                        ZOCMD.arg2, ZOCMD.arg5);
           break;
         case 'O':
           send_to_char(g, ch, "{}Load {}@y [@c{:d}@y], Max : {:d}, MaxR : {:d}, Chance : {:d}\r\n",
                        ZOCMD.if_flag ? " then " : "",
-                       obj_get_short_description(obj_proto_of(g, ZOCMD.arg1)),
-                       obj_index_of(g, ZOCMD.arg1)->vnum,
+                       obj_get_short_description(obj_proto_of(g, obj_vnum{ZOCMD.arg1})),
+                       obj_index_of(g, obj_vnum{ZOCMD.arg1})->vnum,
                        ZOCMD.arg2, ZOCMD.arg4, ZOCMD.arg5);
           break;
         case 'E':
           send_to_char(g, ch, "{}Equip with {}@y [@c{:d}@y], {}, Max : {:d}, Chance : {:d}\r\n",
                        ZOCMD.if_flag ? " then " : "",
-                       obj_get_short_description(obj_proto_of(g, ZOCMD.arg1)),
-                       obj_index_of(g, ZOCMD.arg1)->vnum,
+                       obj_get_short_description(obj_proto_of(g, obj_vnum{ZOCMD.arg1})),
+                       obj_index_of(g, obj_vnum{ZOCMD.arg1})->vnum,
                        equipment_types[ZOCMD.arg3],
                        ZOCMD.arg2, ZOCMD.arg5);
           break;
         case 'P':
           send_to_char(g, ch, "{}Put {}@y [@c{:d}@y] in {}@y [@c{:d}@y], Max : {:d}, Chance : {:d}\r\n",
                        ZOCMD.if_flag ? " then " : "",
-                       obj_get_short_description(obj_proto_of(g, ZOCMD.arg1)),
-                       obj_index_of(g, ZOCMD.arg1)->vnum,
-                       obj_get_short_description(obj_proto_of(g, ZOCMD.arg3)),
-                       obj_index_of(g, ZOCMD.arg3)->vnum,
+                       obj_get_short_description(obj_proto_of(g, obj_vnum{ZOCMD.arg1})),
+                       obj_index_of(g, obj_vnum{ZOCMD.arg1})->vnum,
+                       obj_get_short_description(obj_proto_of(g, obj_vnum{ZOCMD.arg3})),
+                       obj_index_of(g, obj_vnum{ZOCMD.arg3})->vnum,
                        ZOCMD.arg2, ZOCMD.arg5);
           break;
         case 'R':
           send_to_char(g, ch, "{}Remove {}@y [@c{:d}@y] from room.\r\n",
                        ZOCMD.if_flag ? " then " : "",
-                       obj_get_short_description(obj_proto_of(g, ZOCMD.arg2)),
-                       obj_index_of(g, ZOCMD.arg2)->vnum);
+                       obj_get_short_description(obj_proto_of(g, obj_vnum{ZOCMD.arg2})),
+                       obj_index_of(g, obj_vnum{ZOCMD.arg2})->vnum);
           break;
         case 'D':
           send_to_char(g, ch, "{}Set door {} as {}.\r\n",
@@ -346,7 +346,7 @@ static void do_stat_room(GameWorld *g, struct char_data *ch)
 
     send_to_char(g, ch, "Exit @c{:<5}@n:  To: [{}], Key: [{:>5d}], Keywrd: {}, Type: {}\r\n  DC Lock: [{:>2d}], DC Hide: [{:>2d}], DC Skill: [{:>4}], DC Move: [{:>2d}]\r\n{}",
                  dirs[i], buf1,
-                 room_get_dir_option(rm, i)->key == NOTHING ? -1 : room_get_dir_option(rm, i)->key,
+                 raw_or_none(room_get_dir_option(rm, i)->key),
                  or_if_empty(exit_keyword(room_get_dir_option(rm, i)), "None"), buf2,
                  room_get_dir_option(rm, i)->dclock, room_get_dir_option(rm, i)->dchide,
                  room_get_dir_option(rm, i)->dcskill == 0 ? "None" : g->spell_info[room_get_dir_option(rm, i)->dcskill].name, room_get_dir_option(rm, i)->dcmove,
@@ -362,14 +362,14 @@ static void do_stat_room(GameWorld *g, struct char_data *ch)
 static void do_stat_object(GameWorld *g, struct char_data *ch, struct obj_data *j)
 {
   int i, found;
-  obj_vnum vnum;
+  int vnum; /* printed: -1 for one with no prototype */
   struct char_data *sitter;
   std::string buf;
 
-  vnum = obj_get_vnum(g, j);
+  vnum = raw_or_none(obj_get_vnum(g, j));
   if (obj_get_lload(j) > 0)
     send_to_char(g, ch, "LOADED DROPPED: [{}]\r\n", asctime_text(obj_get_lload(j)));
-  if (obj_get_vnum(g, j) == 65) {
+  if (obj_get_vnum(g, j) == obj_vnum{65}) {
     send_to_char(g, ch, "Healing Tank Charge Level: [{:d}]\r\n", obj_get_healcharge(j));
   }
   send_to_char(g, ch, "Name: '{}', Keywords: {}, Size: {}\r\n",
@@ -378,7 +378,7 @@ static void do_stat_object(GameWorld *g, struct char_data *ch, struct obj_data *
 
   buf = type_name(item_types, obj_get_type_flag(j));
   send_to_char(g, ch, "VNum: [@g{:>5d}@n], RNum: [{:>5d}], Idnum: [{:>5d}], Type: {}, SpecProc: {}\r\n",
-               vnum, obj_get_item_number(j), obj_get_id(j), buf, obj_get_spec(g, j) ? "Exists" : "None");
+               vnum, raw_or_none(obj_get_item_number(j)), obj_get_id(j), buf, obj_get_spec(g, j) ? "Exists" : "None");
 
   time_t generation = obj_get_generation(j);
   send_to_char(g, ch, "Generation time: @g{}@nUnique ID: @g{:d}@n\r\n",
@@ -968,7 +968,7 @@ ACMD(do_vstat)
     struct obj_data *obj;
     obj_vnum r_num;
 
-    if (!obj_proto_of(g, r_num = parse_int(buf2))) {
+    if (!obj_proto_of(g, r_num = obj_vnum{parse_int(buf2)})) {
       send_to_char(g, ch, "There is no object with that number.\r\n");
       return;
     }
@@ -1029,7 +1029,7 @@ static std::string zone_summary(GameWorld *g, struct zone_data *zone, bool lista
                                   zone->bot, zone->top);
 
     j = (int)g->rooms.vnums_in(zone->bot, zone->top).size();
-    k = (int)g->obj_proto.vnums_in(zone->bot, zone->top).size();
+    k = (int)g->obj_proto.vnums_in(obj_vnum{zone->bot}, obj_vnum{zone->top}).size();
     l = (int)g->mob_proto.vnums_in(mob_vnum{zone->bot}, mob_vnum{zone->top}).size();
 
     m = count_shops(g, {zone->bot, zone->top});
@@ -1192,7 +1192,7 @@ namespace {
 
   void show_uniques(GameWorld *g, struct char_data *ch, std::string &value)
   {
-    obj_vnum low = -1, high = 9999999;
+    int low = -1, high = 9999999; /* a range of vnums: -1 takes those with no prototype too */
     if (!value.empty() && io::scan_range(value, low, high) != 2) {
       if (io::scan_ints(until_nul(value), std::span<int>(&low, 1)) != 1) {
         send_to_char(g, ch, "Usage: show uniques, show uniques [vnum], or show uniques [low-high]\r\n");
@@ -1200,7 +1200,7 @@ namespace {
       }
       high = low;
     }
-    send_to_char(g, ch, sprintuniques(g, low, high));
+    send_to_char(g, ch, sprintuniques(g, obj_vnum{low}, obj_vnum{high}));
   }
 
   /* Everyone affected, newest first, or the one asked about; durations in `unit`. */
@@ -1723,7 +1723,7 @@ ACMD(do_zcheck)
         buf += "- has unformatted extra description\r\n";
       /*****ADDITIONAL OBJ CHECKS HERE*****/
       if (found) {
-        send_to_char(g, ch, "[{:>5d}] {:<30}: \r\n{}", obj_get_vnum(g, obj), obj_get_short_description(obj), buf);
+        send_to_char(g, ch, "[{:>5d}] {:<30}: \r\n{}", raw_or_none(obj_get_vnum(g, obj)), obj_get_short_description(obj), buf);
       }
       buf.clear();
       found = false;
@@ -1868,7 +1868,7 @@ static void obj_checkload(GameWorld *g, struct char_data *ch, obj_vnum ovnum)
         case 'O': /* read an object */
           lastroom_v = ZCMD2.arg3;
           lastroom_r = ZCMD2.arg3;
-          if (ZCMD2.arg1 == ornum) {
+          if (obj_vnum{ZCMD2.arg1} == ornum) {
             send_to_char(g, ch, "  [{:>5d}] {} ({:d} Max)\r\n",
                          lastroom_v,
                          room_get_name(g, lastroom_r),
@@ -1877,7 +1877,7 @@ static void obj_checkload(GameWorld *g, struct char_data *ch, obj_vnum ovnum)
           }
           break;
         case 'P': /* object to object */
-          if (ZCMD2.arg1 == ornum) {
+          if (obj_vnum{ZCMD2.arg1} == ornum) {
             send_to_char(g, ch, "  [{:>5d}] {} (Put in another object [{:d} Max])\r\n",
                          lastroom_v,
                          room_get_name(g, lastroom_r),
@@ -1886,7 +1886,7 @@ static void obj_checkload(GameWorld *g, struct char_data *ch, obj_vnum ovnum)
           }
           break;
         case 'G': /* obj_to_char */
-          if (ZCMD2.arg1 == ornum) {
+          if (obj_vnum{ZCMD2.arg1} == ornum) {
             send_to_char(g, ch, "  [{:>5d}] {} (Given to {} [{:d}][{:d} Max])\r\n",
                          lastroom_v,
                          room_get_name(g, lastroom_r),
@@ -1897,7 +1897,7 @@ static void obj_checkload(GameWorld *g, struct char_data *ch, obj_vnum ovnum)
           }
           break;
         case 'E': /* object to equipment list */
-          if (ZCMD2.arg1 == ornum) {
+          if (obj_vnum{ZCMD2.arg1} == ornum) {
             send_to_char(g, ch, "  [{:>5d}] {} (Equipped to {} [{:d}][{:d} Max])\r\n",
                          lastroom_v,
                          room_get_name(g, lastroom_r),
@@ -1910,7 +1910,7 @@ static void obj_checkload(GameWorld *g, struct char_data *ch, obj_vnum ovnum)
         case 'R': /* rem obj from room */
           lastroom_v = ZCMD2.arg1;
           lastroom_r = ZCMD2.arg1;
-          if (ZCMD2.arg2 == ornum) {
+          if (obj_vnum{ZCMD2.arg2} == ornum) {
             send_to_char(g, ch, "  [{:>5d}] {} (Removed from room)\r\n",
                          lastroom_v,
                          room_get_name(g, lastroom_r));
@@ -1932,7 +1932,7 @@ static void trg_checkload(GameWorld *g, struct char_data *ch, trig_vnum tvnum)
   room_vnum lastroom_v = 0;
   room_vnum lastroom_r     = 0;
   mob_vnum lastmob_r{};
-  obj_vnum lastobj_r       = 0;
+  obj_vnum lastobj_r{0};
 
   if (trnum == nullptr) {
     send_to_char(g, ch, "That trigger does not exist.\r\n");
@@ -1954,21 +1954,21 @@ static void trg_checkload(GameWorld *g, struct char_data *ch, trig_vnum tvnum)
         case 'O': /* read an object */
           lastroom_v = ZCMD2.arg3;
           lastroom_r = ZCMD2.arg3;
-          lastobj_r  = ZCMD2.arg1;
+          lastobj_r  = obj_vnum{ZCMD2.arg1};
           break;
         case 'P': /* object to object */
-          lastobj_r = ZCMD2.arg1;
+          lastobj_r = obj_vnum{ZCMD2.arg1};
           break;
         case 'G': /* obj_to_char */
-          lastobj_r = ZCMD2.arg1;
+          lastobj_r = obj_vnum{ZCMD2.arg1};
           break;
         case 'E': /* object to equipment list */
-          lastobj_r = ZCMD2.arg1;
+          lastobj_r = obj_vnum{ZCMD2.arg1};
           break;
         case 'R': /* rem obj from room */
           lastroom_v = 0;
           lastroom_r = 0;
-          lastobj_r  = 0;
+          lastobj_r  = obj_vnum{0};
           lastmob_r  = mob_vnum{0};
           break;
         case 'T': /* trigger to something */
@@ -2043,7 +2043,7 @@ ACMD(do_checkloadstatus)
   }
   switch (tolower(kind[0])) {
     case 'm': mob_checkload(g, ch, mob_vnum{parse_int(number)}); break;
-    case 'o': obj_checkload(g, ch, parse_int(number)); break;
+    case 'o': obj_checkload(g, ch, obj_vnum{parse_int(number)}); break;
     case 't': trg_checkload(g, ch, trig_vnum{parse_int(number)}); break;
     default: break;
   }
@@ -2056,7 +2056,7 @@ ACMD(do_checkloadstatus)
 ACMD(do_findkey)
 {
   int dir;
-  obj_vnum key;
+  std::optional<obj_vnum> key;
   std::string buf;
 
   std::string_view rest = argument;
@@ -2068,10 +2068,10 @@ ACMD(do_findkey)
              (dir = search_block(arg, abbr_dirs, false)) >= 0) {
     if (!char_get_exit(g, ch, dir)) {
       send_to_char(g, ch, "There's no exit in that direction!\r\n");
-    } else if ((key = char_get_exit(g, ch, dir)->key) == NOTHING || key == 0) {
+    } else if (!(key = char_get_exit(g, ch, dir)->key) || key == obj_vnum{0}) {
       send_to_char(g, ch, "There's no key for that exit.\r\n");
     } else {
-      buf = str_format("obj {:d}", key);
+      buf = str_format("obj {:d}", *key);
       do_checkloadstatus(g, ch, buf, 0, 0);
     }
   } else {

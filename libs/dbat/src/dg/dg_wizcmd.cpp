@@ -73,7 +73,7 @@ std::string owner_text(GameWorld *g, owner_ptr go)
                                },
                                [&](obj_data *obj) {
                                  return str_format("obj '{}' #{:d} uid {:d} in room {:d}",
-                                                   obj_get_short_description(obj), obj_get_vnum(g, obj),
+                                                   obj_get_short_description(obj), raw_or_none(obj_get_vnum(g, obj)),
                                                    obj_get_id(obj), obj_room(obj));
                                },
                                [&](room_data *room) {
@@ -370,10 +370,10 @@ ACMD(do_attach)
     object = get_obj_vis(g, ch, targ_name, nullptr);
     if (!object) { /* search room for one with this vnum */
       object = find_first(room_contents(g, char_get_in_room(ch)),
-                          [&](obj_data *o) { return obj_get_vnum(g, o) == num_arg; });
+                          [&](obj_data *o) { return raw_or_none(obj_get_vnum(g, o)) == num_arg; }); /* quirk: -1 finds an object with no prototype */
 
       if (!object) { /* search inventory for one with this vnum */
-        object = find_first(char_inventory(g, ch), [&](obj_data *o) { return obj_get_vnum(g, o) == num_arg; });
+        object = find_first(char_inventory(g, ch), [&](obj_data *o) { return raw_or_none(obj_get_vnum(g, o)) == num_arg; }); /* quirk: -1 finds an object with no prototype */
 
         if (!object) {
           send_to_char(g, ch, "That object does not exist.\r\n");
@@ -392,7 +392,7 @@ ACMD(do_attach)
     send_to_char(g, ch, "Trigger {:d} ({}) attached to {} [{:d}].\r\n",
                  tn, trig->name,
                  or_if_empty(obj_get_short_description(object), obj_get_name(object)),
-                 obj_get_vnum(g, object));
+                 raw_or_none(obj_get_vnum(g, object)));
   }
 
   else if (is_abbrev(arg, "room") || is_abbrev(arg, "wtr")) {
@@ -533,10 +533,10 @@ ACMD(do_detach)
       object = get_obj_vis(g, ch, arg2, nullptr);
       if (!object) { /* search room for one with this vnum */
         object = find_first(room_contents(g, char_get_in_room(ch)),
-                            [&](obj_data *o) { return obj_get_vnum(g, o) == num_arg; });
+                            [&](obj_data *o) { return raw_or_none(obj_get_vnum(g, o)) == num_arg; }); /* quirk: -1 finds an object with no prototype */
 
         if (!object) { /* search inventory for one with this vnum */
-          object = find_first(char_inventory(g, ch), [&](obj_data *o) { return obj_get_vnum(g, o) == num_arg; });
+          object = find_first(char_inventory(g, ch), [&](obj_data *o) { return raw_or_none(obj_get_vnum(g, o)) == num_arg; }); /* quirk: -1 finds an object with no prototype */
 
           if (!object) { /* give up */
             send_to_char(g, ch, "No such object around.\r\n");
@@ -586,7 +586,7 @@ ACMD(do_detach)
       if (!obj_get_script(object))
         send_to_char(g, ch, "That object doesn't have any triggers.\r\n");
 
-      else if (!can_edit_zone(g, ch, find_zone_by_thing(g, obj_get_vnum(g, object)))) {
+      else if (!can_edit_zone(g, ch, find_zone_by_thing(g, raw_or_none(obj_get_vnum(g, object))))) {
         send_to_char(g, ch, "You can only detach triggers in your own zone\r\n");
         return;
       } else

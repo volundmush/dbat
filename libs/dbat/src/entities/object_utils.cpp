@@ -395,7 +395,7 @@ struct obj_data *create_money(GameWorld *g, int amount)
   obj_wear_set(obj, wear_flag::take, true);
   obj_set_value(obj, VAL_MONEY_SIZE, amount);
   obj_set_cost(obj, amount);
-  obj->item_number = NOTHING;
+  obj->item_number = std::nullopt;
 
   return (obj);
 }
@@ -428,9 +428,9 @@ static bool obj_is_valid(const struct obj_data *obj)
   return obj != nullptr;
 }
 
-obj_vnum obj_get_vnum(GameWorld *g, const struct obj_data *obj)
+std::optional<obj_vnum> obj_get_vnum(GameWorld *g, const struct obj_data *obj)
 {
-  if (!obj_is_valid(obj)) return NOTHING;
+  if (!obj_is_valid(obj)) return std::nullopt;
   return obj->item_number; /* the prototype's vnum: a prototype goes only after every copy of it */
 }
 
@@ -465,7 +465,7 @@ bool obj_extra_flagged(const struct obj_data *obj, extra_flag flag)
 
 static bool obj_valid_rnum(GameWorld *g, const struct obj_data *obj)
 {
-  return obj_get_item_number(obj) != NOTHING && obj_proto_of(g, obj_get_item_number(obj));
+  return obj_proto_of(g, obj_get_item_number(obj)) != nullptr;
 }
 
 spec_proc_func obj_get_spec(GameWorld *g, const struct obj_data *obj)
@@ -792,12 +792,12 @@ void obj_set_size(struct obj_data *obj, int v)
   obj->size = v;
 }
 
-obj_vnum obj_get_item_number(const struct obj_data *obj)
+std::optional<obj_vnum> obj_get_item_number(const struct obj_data *obj)
 {
   return obj->item_number;
 }
 
-void obj_set_item_number(struct obj_data *obj, obj_vnum v)
+void obj_set_item_number(struct obj_data *obj, std::optional<obj_vnum> v)
 {
   obj->item_number = v;
 }
@@ -1049,7 +1049,17 @@ struct obj_data *obj_proto_of(GameWorld *g, obj_vnum vnum)
   return g->obj_proto.find(vnum);
 }
 
-index_data *obj_index_of(GameWorld *g, obj_vnum vnum)
+obj_index_data *obj_index_of(GameWorld *g, obj_vnum vnum)
 {
   return g->obj_index.find(vnum);
+}
+
+struct obj_data *obj_proto_of(GameWorld *g, std::optional<obj_vnum> vnum)
+{
+  return vnum ? obj_proto_of(g, *vnum) : nullptr;
+}
+
+obj_index_data *obj_index_of(GameWorld *g, std::optional<obj_vnum> vnum)
+{
+  return vnum ? obj_index_of(g, *vnum) : nullptr;
 }

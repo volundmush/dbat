@@ -275,11 +275,11 @@ namespace {
 
     struct obj_data *obj = nullptr;
     if (skill >= 100)
-      obj = read_object(g, 19058);
+      obj = read_object(g, obj_vnum{19058});
     else if (skill >= 50)
-      obj = read_object(g, 19057);
+      obj = read_object(g, obj_vnum{19057});
     else if (skill >= 1)
-      obj = read_object(g, 19056);
+      obj = read_object(g, obj_vnum{19056});
     if (!obj) {
       send_to_char(g, ch, "You fail to form an ice spike.\r\n");
       return;
@@ -817,7 +817,7 @@ void ash_burn(GameWorld *g, struct char_data *ch)
   if (!ch || char_get_in_room(ch) == NOWHERE)
     return;
   for (obj_data *obj : room_contents(g, char_get_in_room(ch))) {
-    if (obj_get_vnum(g, obj) != 1306 || axion_dice(g, 0) <= char_get_aff_abils_con(ch))
+    if (obj_get_vnum(g, obj) != obj_vnum{1306} || axion_dice(g, 0) <= char_get_aff_abils_con(ch))
       continue;
     if (!char_is_android(ch) && !char_is_demon(ch) && !char_is_icer(ch)) {
       reveal_hiding(g, ch, 0);
@@ -849,9 +849,9 @@ ACMD(do_ashcloud)
 
   struct obj_data *ash = nullptr; /* the last carried */
   for (obj_data *obj : char_inventory(g, ch))
-    if (obj_get_vnum(g, obj) == 1305)
+    if (obj_get_vnum(g, obj) == obj_vnum{1305})
       ash = obj;
-  if (std::ranges::any_of(room_contents(g, char_get_in_room(ch)), [&](obj_data *obj) { return obj_get_vnum(g, obj) == 1306; })) {
+  if (std::ranges::any_of(room_contents(g, char_get_in_room(ch)), [&](obj_data *obj) { return obj_get_vnum(g, obj) == obj_vnum{1306}; })) {
     send_to_char(g, ch, "You can not pile more ash into the air without causing it to clump together and settle.\r\n");
     return;
   }
@@ -893,7 +893,7 @@ ACMD(do_ashcloud)
   act(g, "@r$n@R takes a handful of ashes and $e breathes ki infused flames at the pile of ashes! The flames and ashes mix and fill the surrounding area with a hot burning ash!@n", true, ch, nullptr, nullptr, act_to::room);
   if (!size.aftershock.empty())
     send_to_room(g, char_get_in_room(ch), size.aftershock);
-  struct obj_data *cloud = read_object(g, 1306);
+  struct obj_data *cloud = read_object(g, obj_vnum{1306});
   obj_to_room(g, cloud, char_get_in_room(ch));
   extract_obj(g, ash);
   obj_set_timer(cloud, size.timer);
@@ -1113,7 +1113,7 @@ ACMD(do_channel)
   }
 
   auto rubies = char_inventory(g, ch);
-  auto ruby = std::ranges::find_if(rubies, [&](obj_data *obj) { return obj_get_vnum(g, obj) == 6600 && !obj_extra_flagged(obj, extra_flag::hot); });
+  auto ruby = std::ranges::find_if(rubies, [&](obj_data *obj) { return obj_get_vnum(g, obj) == obj_vnum{6600} && !obj_extra_flagged(obj, extra_flag::hot); });
   if (ruby == rubies.end()) {
     send_to_char(g, ch, "You do not have any uncharged blood rubies.\r\n");
     return;
@@ -1556,7 +1556,7 @@ ACMD(do_obstruct)
 
   /* A wall already there, facing this way, is melted instead */
   auto beyond = room_contents(g, newroom);
-  auto wall   = std::ranges::find_if(beyond, [&](obj_data *obj) { return obj_get_vnum(g, obj) == 79 && obj_get_cost(obj) == dir2; });
+  auto wall   = std::ranges::find_if(beyond, [&](obj_data *obj) { return obj_get_vnum(g, obj) == obj_vnum{79} && obj_get_cost(obj) == dir2; });
   if (wall != beyond.end()) {
     act(g, "@CYou place your hands on the glacial wall and concentrate. You unfreeze the wall and evaporate the water effortlessly.@n", true, ch, nullptr, nullptr, act_to::actor);
     act(g, "@c$n@C places $s hands on the glacial wall and concentrates. Suddenly the wall melts and then evaporates!@n", true, ch, nullptr, nullptr, act_to::room);
@@ -1565,9 +1565,9 @@ ACMD(do_obstruct)
     return;
   }
 
-  struct obj_data *far_side = read_object(g, 79);
+  struct obj_data *far_side = read_object(g, obj_vnum{79});
   obj_to_room(g, far_side, newroom);
-  struct obj_data *near_side = read_object(g, 79);
+  struct obj_data *near_side = read_object(g, obj_vnum{79});
   obj_to_room(g, near_side, char_get_in_room(ch));
 
   int64_t strength = (((char_get_aff_abils_intel(ch) * skill) * char_get_aff_abils_wis(ch)) * 20) + (getMaxKI(g, ch) * 0.001);

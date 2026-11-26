@@ -330,7 +330,7 @@ void check_eq(GameWorld *g, struct char_data *ch)
 namespace {
   bool has_scanner(GameWorld *g, struct char_data *ch)
   {
-    return std::ranges::any_of(char_inventory(g, ch), [&](obj_data *obj) { return obj_get_vnum(g, obj) == 13600; });
+    return std::ranges::any_of(char_inventory(g, ch), [&](obj_data *obj) { return obj_get_vnum(g, obj) == obj_vnum{13600}; });
   }
 
   /* Where a scouter's message can't come from */

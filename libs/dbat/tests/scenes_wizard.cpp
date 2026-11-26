@@ -62,7 +62,7 @@ namespace {
   struct obj_data *one_of_a_kind(GameWorld *g, struct char_data *att)
   {
     struct obj_data *obj = create_obj(g);
-    obj_set_item_number(obj, NOTHING);
+    set_vnum_or_none(obj->item_number, -1);
     obj_set_in_room(obj, NOWHERE);
     obj_set_name(obj, "head");
     obj_set_short_description(obj, "a bloody head");
@@ -102,10 +102,10 @@ namespace {
     zone_set_flag(room_get_zone(g, room), flag, true);
   }
 
-  void key_exit(GameWorld *g, obj_vnum key)
+  void key_exit(GameWorld *g, int key)
   {
     exit_to(g, NORTH, 300);
-    room_get_dir_option(g, ARENA, NORTH)->key     = key;
+    set_vnum_or_none(room_get_dir_option(g, ARENA, NORTH)->key, key);
     room_get_dir_option(g, ARENA, NORTH)->keyword = "door";
   }
 
@@ -248,7 +248,7 @@ namespace {
     {"an immortal", "goto nothing", false, SETUP(imm(g, att);), false, 1},
     {"an immortal, something carried elsewhere", "goto bauble", false, SETUP(imm(g, att); away(g, victim); holding(g, victim, "bauble");), false, 1},
     {"an immortal, something worn elsewhere", "goto bauble", false, SETUP(imm(g, att); away(g, victim); wearing(g, victim, "bauble", WEAR_FINGER_R);), false, 1},
-    {"an immortal, something in a box", "goto bauble", false, SETUP(imm(g, att); struct obj_data *box = thing_here(g, "box", ITEM_CONTAINER); struct obj_data *b = read_object(g, 70); obj_set_name(b, "bauble"); obj_to_obj(g, b, box);), false, 1},
+    {"an immortal, something in a box", "goto bauble", false, SETUP(imm(g, att); struct obj_data *box = thing_here(g, "box", ITEM_CONTAINER); struct obj_data *b = read_object(g, obj_vnum{70}); obj_set_name(b, "bauble"); obj_to_obj(g, b, box);), false, 1},
     {"an immortal in a tank", "goto 300", false, SETUP(imm(g, att); char_plr_set(att, player_flag::healt, true);), false, 1},
     {"a builder, poofing", "goto 300", false, SETUP(imm(g, att, ADMLVL_BUILDER); char_get_player_specials(att)->poofin = "pops in."; char_get_player_specials(att)->poofout = "pops out.";), false, 1},
     {"a builder, to a godroom", "goto 300", false, SETUP(imm(g, att, ADMLVL_BUILDER); room_set_flag(g, 300, room_flag::godroom, true);), false, 1},
@@ -312,7 +312,7 @@ namespace {
     {"an immortal", "load mob 99999", false, SETUP(imm(g, att);), false, 1},
     {"an immortal", "load mob 310", false, SETUP(imm(g, att);), false, 1},
     {"an immortal", "load mob 310 2", false, SETUP(imm(g, att);), false, 1},
-    {"an immortal", "purge", false, SETUP(imm(g, att); holding(g, cast.android, "bauble"); char_from_room(g, cast.android); char_to_room(g, cast.android, ARENA); struct char_data *mob = read_mobile(g, mob_vnum{310}); char_to_room(g, mob, ARENA); obj_to_char(g, read_object(g, 70), mob); equip_char(g, mob, read_object(g, 301), WEAR_WIELD1); obj_to_room(g, read_object(g, 70), ARENA);), false, 1},
+    {"an immortal", "purge", false, SETUP(imm(g, att); holding(g, cast.android, "bauble"); char_from_room(g, cast.android); char_to_room(g, cast.android, ARENA); struct char_data *mob = read_mobile(g, mob_vnum{310}); char_to_room(g, mob, ARENA); obj_to_char(g, read_object(g, obj_vnum{70}), mob); equip_char(g, mob, read_object(g, obj_vnum{301}), WEAR_WIELD1); obj_to_room(g, read_object(g, obj_vnum{70}), ARENA);), false, 1},
     {"an immortal", "purge Nobody", false, SETUP(imm(g, att);), false, 1},
     {"an immortal", "purge dummy", false, SETUP(imm(g, att);), false, 1},
     {"an immortal", "purge chest", false, SETUP(imm(g, att);), false, 1},
@@ -342,7 +342,7 @@ namespace {
     {"a builder", "raise Nobody", false, SETUP(imm(g, att, ADMLVL_BUILDER);), false, 1},
     {"a builder", "raise Victim", false, SETUP(imm(g, att, ADMLVL_BUILDER);), false, 1},
     {"a builder", "raise Victim", false, SETUP(imm(g, att, ADMLVL_BUILDER); the_dead(g, victim);), false, 1},
-    {"an immortal", "zpurge", false, SETUP(imm(g, att); obj_to_room(g, read_object(g, 70), ARENA);), false, 1},
+    {"an immortal", "zpurge", false, SETUP(imm(g, att); obj_to_room(g, read_object(g, obj_vnum{70}), ARENA);), false, 1},
     {"an immortal", "zpurge 3", false, SETUP(imm(g, att);), false, 1},
     {"an immortal", "zpurge 999", false, SETUP(imm(g, att);), false, 1},
     {"a builder", "zpurge 3", false, SETUP(imm(g, att, ADMLVL_BUILDER);), false, 1},
@@ -472,7 +472,7 @@ namespace {
     {"an immortal", "stat zone", false, SETUP(imm(g, att);), false, 1},
     {"an immortal", "stat zone 3", false, SETUP(imm(g, att);), false, 1},
     {"an immortal", "stat dummy", false, SETUP(imm(g, att);), false, 1},
-    {"an immortal", "stat chest", false, SETUP(imm(g, att); obj_to_obj(g, read_object(g, 70), cast.chest); seated_on(victim, cast.chest);), false, 1},
+    {"an immortal", "stat chest", false, SETUP(imm(g, att); obj_to_obj(g, read_object(g, obj_vnum{70}), cast.chest); seated_on(victim, cast.chest);), false, 1},
     {"an immortal", "stat Andy", false, SETUP(imm(g, att);), false, 1},
     {"an immortal", "stat nothing", false, SETUP(imm(g, att);), false, 1},
     {"an immortal", "stat thing", false, SETUP(imm(g, att); wearing(g, att, "thing", WEAR_FINGER_R);), false, 1},
@@ -490,7 +490,7 @@ namespace {
     {"an immortal", "stat thing", false, SETUP(imm(g, att); typed(g, att, ITEM_FOOD);), false, 1},
     {"an immortal", "stat thing", false, SETUP(imm(g, att); typed(g, att, ITEM_MONEY);), false, 1},
     {"an immortal", "stat thing", false, SETUP(imm(g, att); typed(g, att, ITEM_OTHER);), false, 1},
-    {"an immortal", "stat tank", false, SETUP(imm(g, att); holding_as(g, att, "tank", 65);), false, 1},
+    {"an immortal", "stat tank", false, SETUP(imm(g, att); holding_as(g, att, "tank", obj_vnum{65});), false, 1},
     {"an immortal", "vstat", false, SETUP(imm(g, att);), false, 1},
     {"an immortal", "vstat obj x", false, SETUP(imm(g, att);), false, 1},
     {"an immortal", "vstat obj 7x", false, SETUP(imm(g, att);), false, 1},
@@ -528,7 +528,7 @@ namespace {
     {"an immortal", "zcheck 0", false, SETUP(imm(g, att);), false, 1},
     {"an immortal, a room undescribed", "zcheck", false, SETUP(imm(g, att); room_set_description(g, ARENA, "");), false, 1},
     {"an immortal, a mob undescribed", "zcheck", false, SETUP(imm(g, att); char_set_ldesc(mob_proto_of(g, mob_vnum{310}), ""); char_set_alias(mob_proto_of(g, mob_vnum{310}), ""); char_set_sdesc(mob_proto_of(g, mob_vnum{310}), "");), false, 1},
-    {"an immortal, things amiss", "zcheck", false, SETUP(imm(g, att); struct char_data *m = mob_proto_of(g, mob_vnum{310}); char_set_alias(m, "mob unfinished"); char_set_sdesc(m, "the unfinished mob"); char_set_ldesc(m, "An unfinished mob stands here.\r\n"); char_set_ddesc(m, "It looks unfinished."); char_set_gold(m, 99999999); char_set_exp(m, 999999999); char_mob_set(m, mob_flag::spec, true); char_mob_set(m, mob_flag::aggressive, true); char_mob_set(m, mob_flag::aggr_good, true); char_aff_set(m, aff_flag::group, true); struct obj_data *o = obj_proto_of(g, 301); obj_set_value(o, 3, 999); obj_set_value(o, 1, 50); obj_set_value(o, 2, 50); obj_set_cost(o, 0); obj_set_weight(o, 0); obj_set_level(o, 50); obj_set_action_description(o, "acts"); enchanted(o); described(&g->rooms.find(ARENA)->ex_description, "sign"); room_set_flag(g, ARENA, room_flag::atrium, true); exit_to(g, NORTH, 2);), false, 1},
+    {"an immortal, things amiss", "zcheck", false, SETUP(imm(g, att); struct char_data *m = mob_proto_of(g, mob_vnum{310}); char_set_alias(m, "mob unfinished"); char_set_sdesc(m, "the unfinished mob"); char_set_ldesc(m, "An unfinished mob stands here.\r\n"); char_set_ddesc(m, "It looks unfinished."); char_set_gold(m, 99999999); char_set_exp(m, 999999999); char_mob_set(m, mob_flag::spec, true); char_mob_set(m, mob_flag::aggressive, true); char_mob_set(m, mob_flag::aggr_good, true); char_aff_set(m, aff_flag::group, true); struct obj_data *o = obj_proto_of(g, obj_vnum{301}); obj_set_value(o, 3, 999); obj_set_value(o, 1, 50); obj_set_value(o, 2, 50); obj_set_cost(o, 0); obj_set_weight(o, 0); obj_set_level(o, 50); obj_set_action_description(o, "acts"); enchanted(o); described(&g->rooms.find(ARENA)->ex_description, "sign"); room_set_flag(g, ARENA, room_flag::atrium, true); exit_to(g, NORTH, 2);), false, 1},
     {"an immortal", "checkload", false, SETUP(imm(g, att);), false, 1},
     {"an immortal", "checkload m x", false, SETUP(imm(g, att);), false, 1},
     {"an immortal", "checkload m 99999", false, SETUP(imm(g, att);), false, 1},
@@ -542,7 +542,7 @@ namespace {
     {"an immortal", "findkey", false, SETUP(imm(g, att);), false, 1},
     {"an immortal", "findkey sideways", false, SETUP(imm(g, att);), false, 1},
     {"an immortal", "findkey north", false, SETUP(imm(g, att);), false, 1},
-    {"an immortal", "findkey north", false, SETUP(imm(g, att); key_exit(g, NOTHING);), false, 1},
+    {"an immortal", "findkey north", false, SETUP(imm(g, att); key_exit(g, -1);), false, 1},
     {"an immortal", "findkey n", false, SETUP(imm(g, att); key_exit(g, 70);), false, 1},
     {"an immortal", "spells", false, SETUP(imm(g, att);), false, 1},
     {"an immortal", "audit", false, SETUP(imm(g, att);), false, 1},

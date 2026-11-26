@@ -203,7 +203,7 @@ int run_trigger(GameWorld *g, owner_ptr go, trig_data *trig, int mode, bool &own
                           },
                           [&](obj_data *obj) {
                             script_log(g, "It was attached to {} [{:d}]", obj_get_short_description(obj),
-                                       obj_get_vnum(g, obj));
+                                       raw_or_none(obj_get_vnum(g, obj)));
                           },
                           [&](room_data *room) {
                             script_log(g, "It was attached to {} [{:d}]", room_get_name(room), room_get_number(room));

@@ -386,7 +386,7 @@ void handle_disarm(GameWorld *g, struct char_data *ch, struct char_data *vict)
       act(g, "@y$N@Y manages to disarm @R$n@Y! The @w$p@Y falls from $s grasp!@n", true, ch, obj, vict, act_to::notvict);
       act(g, "@YYou manage to disarm @R$n@Y! The @w$p@Y falls from $s grasp!@n", true, ch, obj, vict, act_to::vict);
       perform_remove(g, ch, 16);
-      if (obj_get_vnum(g, obj) != 20098) {
+      if (obj_get_vnum(g, obj) != obj_vnum{20098}) {
         obj_from_char(g, obj);
         obj_to_room(g, obj, char_get_in_room(ch));
       }
@@ -406,7 +406,7 @@ void handle_disarm(GameWorld *g, struct char_data *ch, struct char_data *vict)
       act(g, "@y$N@Y manages to disarm @R$n@Y! The @w$p@Y falls from $s grasp!@n", true, ch, obj, vict, act_to::notvict);
       act(g, "@YYou manage to disarm @R$n@Y! The @w$p@Y falls from $s grasp!@n", true, ch, obj, vict, act_to::vict);
       perform_remove(g, ch, 17);
-      if (obj_get_vnum(g, obj) != 20098) {
+      if (obj_get_vnum(g, obj) != obj_vnum{20098}) {
         obj_from_char(g, obj);
         obj_to_room(g, obj, char_get_in_room(ch));
       }
@@ -617,7 +617,7 @@ bool check_ruby(GameWorld *g, struct char_data *ch)
   bool found = false;
 
   for (obj_data *obj : char_inventory(g, ch)) {
-    if (!found && obj_get_vnum(g, obj) == 6600) {
+    if (!found && obj_get_vnum(g, obj) == obj_vnum{6600}) {
       if (obj_extra_flagged(obj, extra_flag::hot)) {
         found = true;
         ruby  = obj;
@@ -1604,7 +1604,7 @@ static void damage_eq(GameWorld *g, struct char_data *vict, int location)
 
     int loss = rand_number(g, 2, 5);
 
-    if (obj_get_vnum(g, eq) == 20099 || obj_get_vnum(g, eq) == 20098)
+    if (obj_get_vnum(g, eq) == obj_vnum{20099} || obj_get_vnum(g, eq) == obj_vnum{20098})
       loss = 1;
 
     if (char_aff_flagged(vict, aff_flag::curse)) {
@@ -1669,7 +1669,7 @@ void huge_update(GameWorld *g)
     if (obj_get_kicharge(k) <= 0) {
       continue;
     }
-    if (obj_get_vnum(g, k) != 82 && obj_get_vnum(g, k) != 83) {
+    if (obj_get_vnum(g, k) != obj_vnum{82} && obj_get_vnum(g, k) != obj_vnum{83}) {
       continue;
     }
     if (obj_get_distance(k) <= 0) {
@@ -2029,14 +2029,14 @@ void homing_update(GameWorld *g)
       continue;
     }
 
-    if (obj_get_vnum(g, k) != 80 && obj_get_vnum(g, k) != 81 && obj_get_vnum(g, k) != 84) {
+    if (obj_get_vnum(g, k) != obj_vnum{80} && obj_get_vnum(g, k) != obj_vnum{81} && obj_get_vnum(g, k) != obj_vnum{84}) {
       continue;
     }
     if (obj_get_target(g, k) && obj_get_user(g, k)) {
       struct char_data *ch   = obj_get_user(g, k);
       struct char_data *vict = obj_get_target(g, k);
 
-      if (obj_get_vnum(g, k) == 80) { // Tsuihidan
+      if (obj_get_vnum(g, k) == obj_vnum{80}) { // Tsuihidan
         if (obj_get_in_room(k) == NOWHERE) /* someone has picked it up, or it's inside something */
           continue;
         if (obj_get_in_room(k) != char_get_in_room(vict)) {
@@ -2074,7 +2074,7 @@ void homing_update(GameWorld *g)
         extract_obj(g, k);
         continue;
         continue;
-      } else if (obj_get_vnum(g, k) == 81 || obj_get_vnum(g, k) == 84) { // Spirit Ball
+      } else if (obj_get_vnum(g, k) == obj_vnum{81} || obj_get_vnum(g, k) == obj_vnum{84}) { // Spirit Ball
         if (obj_get_in_room(k) != char_get_in_room(vict)) {
           act(g, "@wYou lose sight of @C$N@W and let $p@W fly away!@n", true, ch, k, vict, act_to::actor);
           act(g, "@wYou manage to escape @C$n's@W $p@W!@n", true, ch, k, vict, act_to::vict);
@@ -2086,13 +2086,13 @@ void homing_update(GameWorld *g)
         act(g, "@r$n@R moves $s hand and directs $p@R after YOU!@n", true, ch, k, vict, act_to::vict);
         act(g, "@r$n@R moves $s hand and directs $p@R after @r$N@R!@n", true, ch, k, vict, act_to::notvict);
         if (handle_parry(g, vict) < rand_number(g, 1, 140)) {
-          if (obj_get_vnum(g, k) != 84) {
+          if (obj_get_vnum(g, k) != obj_vnum{84}) {
             act(g, "@rThe $p@r slams into your body, exploding in a flash of bright light!@n", true, vict, k, nullptr, act_to::actor);
             act(g, "@rThe $p@r slams into @R$n's@r body, exploding in a flash of bright light!@n", true, vict, k, nullptr, act_to::room);
             int64_t dmg = obj_get_kicharge(k);
             extract_obj(g, k);
             hurt(g, 0, 0, ch, vict, nullptr, dmg, 1);
-          } else if (obj_get_vnum(g, k) == 84) {
+          } else if (obj_get_vnum(g, k) == obj_vnum{84}) {
             int64_t dmg = obj_get_kicharge(k);
             if (dmg > getEffMaxPL(g, vict) / 5 && (!char_is_majin(vict) && !char_is_bio(vict))) {
               act(g, "@R$N@r is cut in half by the attack!@n", true, ch, nullptr, vict, act_to::actor);
@@ -2575,14 +2575,14 @@ void dodge_ki(GameWorld *g, struct char_data *ch, struct char_data *vict, int ty
       act(g, "@RIt turns around at the last second and begins to pursue YOU!@n", true, ch, nullptr, vict, act_to::vict);
       act(g, "@RIt turns around at the last second and begins to pursue @r$N@R!@n", true, ch, nullptr, vict, act_to::notvict);
       struct obj_data *obj;
-      obj_vnum num = 0;
+      obj_vnum num{0};
 
       switch (skill2) {
         case 461:
-          num = 80;
+          num = obj_vnum{80};
           break;
         default:
-          num = 80;
+          num = obj_vnum{80};
           break;
       }
 
@@ -2619,17 +2619,17 @@ void dodge_ki(GameWorld *g, struct char_data *ch, struct char_data *vict, int ty
     act(g, "@W$n @Rturns it around and sends it back after YOU!@n", true, ch, nullptr, vict, act_to::vict);
     act(g, "@W$n @Rturns it around and sends it back after @r$N@R!@n", true, ch, nullptr, vict, act_to::notvict);
     struct obj_data *obj;
-    obj_vnum num = 0;
+    obj_vnum num{0};
 
     switch (skill2) {
       case 496:
-        num = 81;
+        num = obj_vnum{81};
         break;
       case 481:
-        num = 84;
+        num = obj_vnum{84};
         break;
       default:
-        num = 81;
+        num = obj_vnum{81};
         break;
     }
 
@@ -3397,7 +3397,7 @@ static void spar_gain(GameWorld *g, struct char_data *ch, struct char_data *vict
 
     if (char_get_equipment(ch, WEAR_SH)) {
       struct obj_data *obj = char_get_equipment(ch, WEAR_SH);
-      if (obj_get_vnum(g, obj) == 1127) {
+      if (obj_get_vnum(g, obj) == obj_vnum{1127}) {
         gmult *= 4;
       }
     }
@@ -4446,7 +4446,7 @@ void hurt(GameWorld *g, int limb, int chance, struct char_data *ch, struct char_
     if (obj_extra_flagged(obj, extra_flag::unbreakable)) {
       act(g, "$p@w seems unaffected.@n", true, ch, obj, nullptr, act_to::actor);
       act(g, "$p@w seems unaffected.@n", true, ch, obj, nullptr, act_to::room);
-    } else if (obj_get_vnum(g, obj) == 79) {
+    } else if (obj_get_vnum(g, obj) == obj_vnum{79}) {
       if (obj_get_weight(obj) - dmg > 0) {
         if (type <= 0) {
           if (char_aff_flagged(ch, aff_flag::infuse))

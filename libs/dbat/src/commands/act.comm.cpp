@@ -590,7 +590,7 @@ ACMD(do_write)
 {
   /* before we do anything, lets see if there's a board involved. */
   if (struct obj_data *board = board_at_hand(g, ch)) {
-    write_board_message(g, obj_get_vnum(g, board), ch, argument);
+    write_board_message(g, board_vnum_of(g, board), ch, argument);
     return;
   }
 
@@ -821,5 +821,5 @@ ACMD(do_respond)
     send_to_char(g, ch, "You must type the number of the message you wish to reply to.\r\n");
     return;
   }
-  board_respond(g, obj_get_vnum(g, board), ch, mnum);
+  board_respond(g, board_vnum_of(g, board), ch, mnum);
 }

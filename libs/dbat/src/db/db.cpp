@@ -96,7 +96,7 @@ io::loaded<void> boot_world(GameWorld *g)
 void destroy_db(GameWorld *g)
 {
   free_extracted_triggers(g);
-  free_extracted_objects(g, NOTHING); /* before the prototypes whose strings they share */
+  free_extracted_objects(g, std::nullopt); /* before the prototypes whose strings they share */
 
   /* Active Mobiles & Players */
   /* stop_follower() reads the master, so everyone must stop before anyone is freed */
@@ -391,26 +391,26 @@ static void renum_zone_table(GameWorld *g)
           c = ZCMD2.arg3 = room_of(g, ZCMD2.arg3) ? ZCMD2.arg3 : NOWHERE;
           break;
         case 'O':
-          a = ZCMD2.arg1 = obj_proto_of(g, ZCMD2.arg1) ? ZCMD2.arg1 : NOTHING;
+          a = ZCMD2.arg1 = obj_proto_of(g, obj_vnum{ZCMD2.arg1}) ? ZCMD2.arg1 : NOTHING;
           if (ZCMD2.arg3 != NOWHERE)
             c = ZCMD2.arg3 = room_of(g, ZCMD2.arg3) ? ZCMD2.arg3 : NOWHERE;
           break;
         case 'G':
-          a = ZCMD2.arg1 = obj_proto_of(g, ZCMD2.arg1) ? ZCMD2.arg1 : NOTHING;
+          a = ZCMD2.arg1 = obj_proto_of(g, obj_vnum{ZCMD2.arg1}) ? ZCMD2.arg1 : NOTHING;
           break;
         case 'E':
-          a = ZCMD2.arg1 = obj_proto_of(g, ZCMD2.arg1) ? ZCMD2.arg1 : NOTHING;
+          a = ZCMD2.arg1 = obj_proto_of(g, obj_vnum{ZCMD2.arg1}) ? ZCMD2.arg1 : NOTHING;
           break;
         case 'P':
-          a = ZCMD2.arg1 = obj_proto_of(g, ZCMD2.arg1) ? ZCMD2.arg1 : NOTHING;
-          c = ZCMD2.arg3 = obj_proto_of(g, ZCMD2.arg3) ? ZCMD2.arg3 : NOTHING;
+          a = ZCMD2.arg1 = obj_proto_of(g, obj_vnum{ZCMD2.arg1}) ? ZCMD2.arg1 : NOTHING;
+          c = ZCMD2.arg3 = obj_proto_of(g, obj_vnum{ZCMD2.arg3}) ? ZCMD2.arg3 : NOTHING;
           break;
         case 'D':
           a = ZCMD2.arg1 = room_of(g, ZCMD2.arg1) ? ZCMD2.arg1 : NOWHERE;
           break;
         case 'R': /* rem obj from room */
           a = ZCMD2.arg1 = room_of(g, ZCMD2.arg1) ? ZCMD2.arg1 : NOWHERE;
-          b = ZCMD2.arg2 = obj_proto_of(g, ZCMD2.arg2) ? ZCMD2.arg2 : NOTHING;
+          b = ZCMD2.arg2 = obj_proto_of(g, obj_vnum{ZCMD2.arg2}) ? ZCMD2.arg2 : NOTHING;
           break;
         case 'T': /* a trigger: it keeps the vnum, so check that there is one */
           b = ZCMD2.arg2 = find_trigger(g, trig_vnum{ZCMD2.arg2}) ? ZCMD2.arg2 : NOTHING;

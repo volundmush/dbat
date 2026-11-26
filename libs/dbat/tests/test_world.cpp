@@ -185,8 +185,8 @@ static void check_audit_notices_broken_links(GameWorld *g, struct char_data *ch,
 /* The audit is only worth trusting if it notices each kind of damage. */
 static void check_audit_notices_damage(GameWorld *g, struct char_data *ch)
 {
-  struct obj_data *obj      = read_object(g, 301);
-  struct obj_data *chest    = read_object(g, 300);
+  struct obj_data *obj      = read_object(g, obj_vnum{301});
+  struct obj_data *chest    = read_object(g, obj_vnum{300});
   struct char_data *stray   = &stray_char;
   room_vnum room            = char_get_in_room(ch);
   struct room_direction_data *exit;
@@ -325,8 +325,8 @@ static void check_room_trigger_runs(GameWorld *g, struct char_data *ch)
 /* The damaged-ATM messages used to send to rooms[-1] when the ATM was in a container. */
 static void check_atm_in_a_container(GameWorld *g, struct char_data *ch)
 {
-  struct obj_data *atm   = read_object(g, 3034);
-  struct obj_data *chest = read_object(g, 300);
+  struct obj_data *atm   = read_object(g, obj_vnum{3034});
+  struct obj_data *chest = read_object(g, obj_vnum{300});
 
   place(g, ch, 300);
   obj_to_room(g, chest, char_get_in_room(ch));
@@ -368,14 +368,14 @@ static void check_shop(GameWorld *g, struct char_data *ch)
 
   gold = char_get_gold(ch);
   th_type(g, ch, "buy bread");
-  CHECK(carried(g, ch, 302) != nullptr);
+  CHECK(carried(g, ch, obj_vnum{302}) != nullptr);
   CHECK(char_get_gold(ch) < gold);
   th_take_output(g, ch);
   CHECK_AUDIT(g);
 
   gold = char_get_gold(ch);
   th_type(g, ch, "sell bread");
-  CHECK(carried(g, ch, 302) == nullptr);
+  CHECK(carried(g, ch, obj_vnum{302}) == nullptr);
   CHECK(char_get_gold(ch) > gold);
   th_take_output(g, ch);
   CHECK_AUDIT(g);
@@ -438,9 +438,9 @@ static void check_admin_levels(GameWorld *g, struct char_data *ch)
 static void check_iedit(GameWorld *g)
 {
   struct char_data *builder = th_player(g, "Builder", ADMLVL_IMPL);
-  struct obj_data *chest    = read_object(g, 300);
-  struct obj_data *sword    = read_object(g, 301);
-  struct obj_data *bread    = read_object(g, 302); /* newer than the sword */
+  struct obj_data *chest    = read_object(g, obj_vnum{300});
+  struct obj_data *sword    = read_object(g, obj_vnum{301});
+  struct obj_data *bread    = read_object(g, obj_vnum{302}); /* newer than the sword */
   int objects;
 
   place(g, builder, 300);
@@ -463,7 +463,7 @@ static void check_iedit(GameWorld *g)
   CHECK(obj_get_short_description(sword) == "a renamed sword");
   CHECK(obj_get_in_obj(sword) == chest);
   CHECK(obj_get_carried_by(sword) == nullptr);
-  CHECK(obj_get_short_description(obj_proto_of(g, 301)) == "a plain sword");
+  CHECK(obj_get_short_description(obj_proto_of(g, obj_vnum{301})) == "a plain sword");
   CHECK(count_objects(g) == objects);
   CHECK_AUDIT(g);
 
@@ -534,7 +534,7 @@ static void check_new_guilds(GameWorld *g)
  * replaces; ASan catches it if that goes wrong. */
 static void check_deferred_free(GameWorld *g, struct char_data *ch)
 {
-  struct obj_data *sword = read_object(g, 301), *edit;
+  struct obj_data *sword = read_object(g, obj_vnum{301}), *edit;
   long id                = obj_get_id(sword);
 
   obj_to_char(g, sword, ch);
@@ -545,12 +545,12 @@ static void check_deferred_free(GameWorld *g, struct char_data *ch)
   CHECK_AUDIT(g);
 
   edit = new obj_data();
-  copy_object(g, edit, obj_proto_of(g, 301));
-  add_object(g, edit, 301);
+  copy_object(g, edit, obj_proto_of(g, obj_vnum{301}));
+  add_object(g, edit, obj_vnum{301});
   for (struct obj_data *waiting : g->extracted_objects)
-    CHECK(obj_get_item_number(waiting) != 301);
+    CHECK(obj_get_item_number(waiting) != obj_vnum{301});
   delete edit;
-  CHECK(obj_get_short_description(obj_proto_of(g, 301)) == "a plain sword");
+  CHECK(obj_get_short_description(obj_proto_of(g, obj_vnum{301})) == "a plain sword");
 
   finish_extractions(g);
   CHECK(g->extracted_objects.empty());
@@ -559,7 +559,7 @@ static void check_deferred_free(GameWorld *g, struct char_data *ch)
 
 static void check_delete_object_prototype(GameWorld *g, struct char_data *ch)
 {
-  obj_vnum chest_vnum = 300;
+  obj_vnum chest_vnum{300};
   struct obj_data *in_room, *carried, *room_bread, *carried_bread;
 
   /* no zone command may load the deleted prototype later */
@@ -567,10 +567,10 @@ static void check_delete_object_prototype(GameWorld *g, struct char_data *ch)
     zone_get_cmd(g, find_zone(g, zone_vnum{3}), i)->if_flag = 1;
 
   place(g, ch, 301);
-  in_room       = read_object(g, 300);
-  carried       = read_object(g, 300);
-  room_bread    = read_object(g, 302);
-  carried_bread = read_object(g, 302);
+  in_room       = read_object(g, obj_vnum{300});
+  carried       = read_object(g, obj_vnum{300});
+  room_bread    = read_object(g, obj_vnum{302});
+  carried_bread = read_object(g, obj_vnum{302});
   obj_to_room(g, in_room, char_get_in_room(ch));
   obj_to_char(g, carried, ch);
   obj_to_obj(g, room_bread, in_room);
@@ -578,7 +578,7 @@ static void check_delete_object_prototype(GameWorld *g, struct char_data *ch)
   CHECK_AUDIT(g);
 
   delete_object(g, chest_vnum);
-  CHECK(!obj_proto_of(g, 300));
+  CHECK(!obj_proto_of(g, obj_vnum{300}));
   CHECK(obj_get_in_room(room_bread) == char_get_in_room(ch));
   CHECK(obj_get_carried_by(carried_bread) == ch);
   CHECK_AUDIT(g);
@@ -718,12 +718,12 @@ static void check_affects_all_count_down(GameWorld *g, struct char_data *ch)
 static void check_script_loses_its_owner(GameWorld *g)
 {
   struct char_data *holder = th_player(g, "Holder", ADMLVL_NONE);
-  struct obj_data *zapper  = read_object(g, 351);
+  struct obj_data *zapper  = read_object(g, obj_vnum{351});
 
   obj_to_char(g, zapper, holder);
-  CHECK(count_objects_of(g, 351) == 1);
+  CHECK(count_objects_of(g, obj_vnum{351}) == 1);
   th_type(g, holder, "zap");
-  CHECK(count_objects_of(g, 351) == 0);
+  CHECK(count_objects_of(g, obj_vnum{351}) == 0);
   CHECK_AUDIT(g);
   th_pulses(g, 3);
   CHECK(g->extracted_triggers.empty());
@@ -734,11 +734,11 @@ static void check_script_loses_its_owner(GameWorld *g)
 static void check_random_trigger_purges_itself(GameWorld *g, struct char_data *ch)
 {
   for (int i = 0; i < 3; i++)
-    obj_to_room(g, read_object(g, 352), char_get_in_room(ch));
-  CHECK(count_objects_of(g, 352) == 3);
+    obj_to_room(g, read_object(g, obj_vnum{352}), char_get_in_room(ch));
+  CHECK(count_objects_of(g, obj_vnum{352}) == 3);
   script_trigger_check(g);
   th_pulses(g, 1);
-  CHECK(count_objects_of(g, 352) == 0);
+  CHECK(count_objects_of(g, obj_vnum{352}) == 0);
   CHECK_AUDIT(g);
 }
 
@@ -750,7 +750,7 @@ static void attach_trigger(GameWorld *g, struct script_data **slot, trig_vnum vn
 /* A plain object in ch's room that runs the given trigger. */
 static struct obj_data *object_with_trigger(GameWorld *g, struct char_data *ch, trig_vnum vnum)
 {
-  struct obj_data *obj = read_object(g, 350);
+  struct obj_data *obj = read_object(g, obj_vnum{350});
 
   obj_to_room(g, obj, char_get_in_room(ch));
   attach_trigger(g, obj_script_slot(obj), vnum);
@@ -780,7 +780,7 @@ static void check_timer_trigger_clears_the_room(GameWorld *g, struct char_data *
   struct obj_data *obj;
 
   place(g, ch, 302);
-  obj = read_object(g, 350);
+  obj = read_object(g, obj_vnum{350});
   obj_to_room(g, obj, char_get_in_room(ch));
   neighbour = obj_get_id(obj);
   obj = object_with_trigger(g, ch, trig_vnum{385}); /* newest first, so the neighbour comes next in the list */
@@ -815,7 +815,7 @@ static void check_load_trigger_purges_itself(GameWorld *g, struct char_data *ch)
 static void check_remove_trigger_on_a_dying_mob(GameWorld *g, struct char_data *ch)
 {
   struct char_data *mob = read_mobile(g, mob_vnum{300});
-  struct obj_data *obj  = read_object(g, 350);
+  struct obj_data *obj  = read_object(g, obj_vnum{350});
   long id               = obj_get_id(obj);
 
   char_to_room(g, mob, char_get_in_room(ch));
@@ -831,7 +831,7 @@ static void check_remove_trigger_on_a_dying_mob(GameWorld *g, struct char_data *
 static void check_receive_trigger_purges_the_gift(GameWorld *g, struct char_data *ch)
 {
   struct char_data *mob = read_mobile(g, mob_vnum{300});
-  struct obj_data *obj  = read_object(g, 350);
+  struct obj_data *obj  = read_object(g, obj_vnum{350});
   long id               = obj_get_id(obj);
 
   char_to_room(g, mob, char_get_in_room(ch));
@@ -872,8 +872,8 @@ static void check_scripts_ignore_whoever_has_left(GameWorld *g, struct char_data
 /* Changing an object's weight used to leave whoever carries it with the old total. */
 static void check_weight_changes_reach_the_carrier(GameWorld *g, struct char_data *ch)
 {
-  struct obj_data *chest = read_object(g, 325); /* a container: the wooden chest was deleted above */
-  struct obj_data *bread = read_object(g, 302);
+  struct obj_data *chest = read_object(g, obj_vnum{325}); /* a container: the wooden chest was deleted above */
+  struct obj_data *bread = read_object(g, obj_vnum{302});
   int64_t before;
 
   obj_to_obj(g, bread, chest);

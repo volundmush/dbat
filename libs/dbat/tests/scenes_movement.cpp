@@ -11,12 +11,12 @@
 
 namespace {
   /* ... the way south, to room 300, a door of these flags (and the way back too), named so, opened by this key */
-  struct room_direction_data *door_south(GameWorld *g, flag_set<exit_flag> flags, const char *keyword = "door", obj_vnum key = -1, bool back = true)
+  struct room_direction_data *door_south(GameWorld *g, flag_set<exit_flag> flags, const char *keyword = "door", int key = -1, bool back = true)
   {
     struct room_direction_data *exit = room_get_dir_option(g, ARENA, SOUTH);
     exit->exit_info                  = flags;
     exit->keyword                    = keyword;
-    exit->key                        = key;
+    set_vnum_or_none(exit->key, key);
     if (back) {
       auto *other    = new room_direction_data();
       other->to_room = ARENA;
@@ -59,10 +59,10 @@ namespace {
     char_set_dragged(victim, att);
   }
 
-  struct obj_data *thing_named(GameWorld *g, const char *name, int type, std::initializer_list<std::pair<int, int>> values = {}, obj_vnum vnum = 70)
+  struct obj_data *thing_named(GameWorld *g, const char *name, int type, std::initializer_list<std::pair<int, int>> values = {}, obj_vnum vnum = obj_vnum{70})
   {
     struct obj_data *obj = thing_here(g, name, type, values);
-    if (vnum != 70)
+    if (vnum != obj_vnum{70})
       renumber(g, obj, vnum);
     return obj;
   }
@@ -88,7 +88,7 @@ namespace {
   void picker(GameWorld *g, struct char_data *att, int skill = 100)
   {
     char_set_skills_base(att, SKILL_OPEN_LOCK, skill);
-    carries_as(g, att, 18, "kit");
+    carries_as(g, att, obj_vnum{18}, "kit");
   }
 
   /* ... carrying the key of this vnum */
@@ -101,14 +101,14 @@ namespace {
     int flags = cont_value(container_flag::closeable) | (closed ? cont_value(container_flag::closed) : 0) | (locked ? cont_value(container_flag::locked) : 0);
     room_stock(g, 81);
     struct obj_data *ship = thing_named(g, "ship", ITEM_VEHICLE, {{VAL_PORTAL_DEST, 81}, {VAL_CONTAINER_FLAGS, flags}, {VAL_KEY_KEYCODE, 1}}, vnum);
-    struct obj_data *hatch = read_object(g, 70);
+    struct obj_data *hatch = read_object(g, obj_vnum{70});
     obj_set_name(hatch, "hatch");
     obj_set_type_flag(hatch, ITEM_HATCH);
-    obj_set_value(hatch, VAL_HATCH_DEST, vnum);
+    obj_set_value(hatch, VAL_HATCH_DEST, vnum_raw(vnum));
     obj_set_value(hatch, VAL_HATCH_FLAGS, flags);
     obj_set_value(hatch, VAL_KEY_KEYCODE, 1);
-    if (vnum > 19199) /* a ship's hatch is numbered as ships are */
-      renumber(g, hatch, vnum + 1);
+    if (vnum_raw(vnum) > 19199) /* a ship's hatch is numbered as ships are */
+      renumber(g, hatch, obj_vnum{vnum_raw(vnum) + 1});
     obj_to_room(g, hatch, 81);
     if (in_space) {
       room_set_flag(g, ARENA, room_flag::space, true);
@@ -270,8 +270,8 @@ namespace {
     {"by a way to the void", "east", false, SETUP(char_set_charge(att, 0); exit_to(g, EAST, 0);), false, 1},
     {"by a way to limbo", "east", false, SETUP(char_set_charge(att, 0); exit_to(g, EAST, 1);), false, 1},
     {"by a way nowhere", "east", false, SETUP(char_set_charge(att, 0); exit_to(g, EAST, NOWHERE);), false, 1},
-    {"by a glacial wall", "south", false, SETUP(char_set_charge(att, 0); obj_set_cost(thing_named(g, "wall", ITEM_OTHER, {}, 79), SOUTH);), false, 1},
-    {"by a glacial wall the other way", "south", false, SETUP(char_set_charge(att, 0); obj_set_cost(thing_named(g, "wall", ITEM_OTHER, {}, 79), NORTH);), false, 1},
+    {"by a glacial wall", "south", false, SETUP(char_set_charge(att, 0); obj_set_cost(thing_named(g, "wall", ITEM_OTHER, {}, obj_vnum{79}), SOUTH);), false, 1},
+    {"by a glacial wall the other way", "south", false, SETUP(char_set_charge(att, 0); obj_set_cost(thing_named(g, "wall", ITEM_OTHER, {}, obj_vnum{79}), NORTH);), false, 1},
     {"followed", "south", false, SETUP(char_set_charge(att, 0); group(g, att, cast.helper);), false, 1},
     {"followed by a sleeper", "south", false, SETUP(char_set_charge(att, 0); group(g, att, cast.helper); asleep(cast.helper);), false, 1},
     {"in a flash, followed", "south", false, SETUP(char_set_charge(att, 0); add_follower(g, cast.helper, att); char_aff_set(att, aff_flag::zanzoken, true);), false, 1},
@@ -354,17 +354,17 @@ namespace {
     {"by a closed door", "close door", false, SETUP(door_south(g, exit_flag::isdoor | exit_flag::closed);), false, 1},
     {"by a locked door", "open door", false, SETUP(door_south(g, exit_flag::isdoor | exit_flag::closed | exit_flag::locked);), false, 1},
     {"by a locked door", "unlock door", false, SETUP(door_south(g, exit_flag::isdoor | exit_flag::closed | exit_flag::locked, "door", 72);), false, 1},
-    {"with the key, by a locked door", "unlock door", false, SETUP(door_south(g, exit_flag::isdoor | exit_flag::closed | exit_flag::locked, "door", 72); keyed(g, att, 72);), false, 1},
-    {"with the key worn, by a locked door", "unlock door", false, SETUP(door_south(g, exit_flag::isdoor | exit_flag::closed | exit_flag::locked, "door", 72); scouter_on(g, att); renumber(g, char_get_equipment(att, WEAR_EYE), 72);), false, 1},
+    {"with the key, by a locked door", "unlock door", false, SETUP(door_south(g, exit_flag::isdoor | exit_flag::closed | exit_flag::locked, "door", 72); keyed(g, att, obj_vnum{72});), false, 1},
+    {"with the key worn, by a locked door", "unlock door", false, SETUP(door_south(g, exit_flag::isdoor | exit_flag::closed | exit_flag::locked, "door", 72); scouter_on(g, att); renumber(g, char_get_equipment(att, WEAR_EYE), obj_vnum{72});), false, 1},
     {"by a door that needs no key", "unlock door", false, SETUP(door_south(g, exit_flag::isdoor | exit_flag::closed | exit_flag::locked, "door", 1);), false, 1},
     {"keyless, an implementor, by a locked door", "unlock door", false, SETUP(door_south(g, exit_flag::isdoor | exit_flag::closed | exit_flag::locked, "door", 72); admin_set(g, att, ADMLVL_IMPL);), false, 1},
     {"by a closed door", "unlock door", false, SETUP(door_south(g, exit_flag::isdoor | exit_flag::closed, "door", 72);), false, 1},
-    {"with the key, by a closed door", "lock door", false, SETUP(door_south(g, exit_flag::isdoor | exit_flag::closed, "door", 72); keyed(g, att, 72);), false, 1},
-    {"with the key, by a locked door", "lock door", false, SETUP(door_south(g, exit_flag::isdoor | exit_flag::closed | exit_flag::locked, "door", 72); keyed(g, att, 72);), false, 1},
+    {"with the key, by a closed door", "lock door", false, SETUP(door_south(g, exit_flag::isdoor | exit_flag::closed, "door", 72); keyed(g, att, obj_vnum{72});), false, 1},
+    {"with the key, by a locked door", "lock door", false, SETUP(door_south(g, exit_flag::isdoor | exit_flag::closed | exit_flag::locked, "door", 72); keyed(g, att, obj_vnum{72});), false, 1},
     {"by a wall", "open wall", false, SETUP(door_south(g, {}, "wall");), false, 1},
     {"unskilled, by a locked door", "pick door", false, SETUP(door_south(g, exit_flag::isdoor | exit_flag::closed | exit_flag::locked, "door", 72);), false, 1},
     {"skilled without a kit, by a locked door", "pick door", false, SETUP(door_south(g, exit_flag::isdoor | exit_flag::closed | exit_flag::locked, "door", 72); char_set_skills_base(att, SKILL_OPEN_LOCK, 100);), false, 1},
-    {"with a broken kit, by a locked door", "pick door", false, SETUP(door_south(g, exit_flag::isdoor | exit_flag::closed | exit_flag::locked, "door", 72); char_set_skills_base(att, SKILL_OPEN_LOCK, 100); obj_extra_set(carries_as(g, att, 18, "kit"), extra_flag::broken, true);), false, 1},
+    {"with a broken kit, by a locked door", "pick door", false, SETUP(door_south(g, exit_flag::isdoor | exit_flag::closed | exit_flag::locked, "door", 72); char_set_skills_base(att, SKILL_OPEN_LOCK, 100); obj_extra_set(carries_as(g, att, obj_vnum{18}, "kit"), extra_flag::broken, true);), false, 1},
     {"a picker, by a keyless lock", "pick door", false, SETUP(door_south(g, exit_flag::isdoor | exit_flag::closed | exit_flag::locked, "door", NOTHING); picker(g, att);), false, 1},
     {"a picker, by a pickproof lock", "pick door", false, SETUP(door_south(g, exit_flag::isdoor | exit_flag::closed | exit_flag::locked | exit_flag::pickproof, "door", 72); picker(g, att);), false, 1},
     {"a tired picker, by a locked door", "pick door", false, SETUP(door_south(g, exit_flag::isdoor | exit_flag::closed | exit_flag::locked, "door", 72); picker(g, att); tired(g, att, 0);), false, 1},
@@ -374,35 +374,35 @@ namespace {
     {"a picker, by an unlocked door", "pick door", false, SETUP(door_south(g, exit_flag::isdoor | exit_flag::closed, "door", 72); picker(g, att);), false, 1},
     {"with a closed bag", "open bag", false, SETUP(obj_set_value(holding(g, att, "bag", ITEM_CONTAINER), VAL_CONTAINER_FLAGS, cont_value(container_flag::closeable, container_flag::closed));), false, 1},
     {"with an open bag", "close bag", false, SETUP(obj_set_value(holding(g, att, "bag", ITEM_CONTAINER), VAL_CONTAINER_FLAGS, cont_value(container_flag::closeable));), false, 1},
-    {"with a locked bag", "unlock bag", false, SETUP(obj_set_value(holding(g, att, "bag", ITEM_CONTAINER), VAL_CONTAINER_FLAGS, cont_value(container_flag::closeable, container_flag::closed, container_flag::locked)); keyed(g, att, 0);), false, 1},
-    {"with a closed bag and its key", "lock bag", false, SETUP({ obj_data *b = holding(g, att, "bag", ITEM_CONTAINER); obj_set_value(b, VAL_CONTAINER_FLAGS, cont_value(container_flag::closeable, container_flag::closed)); obj_set_value(b, VAL_KEY_KEYCODE, 72); } keyed(g, att, 72);), false, 1},
+    {"with a locked bag", "unlock bag", false, SETUP(obj_set_value(holding(g, att, "bag", ITEM_CONTAINER), VAL_CONTAINER_FLAGS, cont_value(container_flag::closeable, container_flag::closed, container_flag::locked)); keyed(g, att, obj_vnum{0});), false, 1},
+    {"with a closed bag and its key", "lock bag", false, SETUP({ obj_data *b = holding(g, att, "bag", ITEM_CONTAINER); obj_set_value(b, VAL_CONTAINER_FLAGS, cont_value(container_flag::closeable, container_flag::closed)); obj_set_value(b, VAL_KEY_KEYCODE, 72); } keyed(g, att, obj_vnum{72});), false, 1},
     {"a picker, with a locked bag", "pick bag", false, SETUP({ obj_data *b = holding(g, att, "bag", ITEM_CONTAINER); obj_set_value(b, VAL_CONTAINER_FLAGS, cont_value(container_flag::closeable, container_flag::closed, container_flag::locked)); obj_set_value(b, VAL_KEY_KEYCODE, 72); } picker(g, att);), false, 4},
     {"by a closed chest", "open chest", false, SETUP(obj_set_value(cast.chest, VAL_CONTAINER_FLAGS, cont_value(container_flag::closeable, container_flag::closed));), false, 1},
     {"with a rock", "open rock", false, SETUP(holding(g, att, "rock");), false, 1},
     {"with an unclosable bag", "close bag", false, SETUP(holding(g, att, "bag", ITEM_CONTAINER);), false, 1},
 
     /* ship hatches and the ships they open from */
-    {"aboard a ship, by its hatch", "open hatch", false, SETUP(ship_at(g, att, 19250, true);), false, 1},
-    {"aboard a ship in space, by its hatch", "open hatch", false, SETUP(ship_at(g, att, 19250, true, true);), false, 1},
-    {"aboard a car, by its hatch", "open hatch", false, SETUP(ship_at(g, att, 19150, true);), false, 1},
-    {"aboard a ship, by its open hatch", "close hatch", false, SETUP(ship_at(g, att, 19250, true, false, false);), false, 1},
-    {"aboard a ship in space, by its open hatch", "close hatch", false, SETUP(ship_at(g, att, 19250, true, true, false);), false, 1},
-    {"aboard a car, by its open hatch", "close hatch", false, SETUP(ship_at(g, att, 19150, true, false, false);), false, 1},
-    {"aboard a ship, by its hatch", "lock hatch", false, SETUP(ship_at(g, att, 19250, true);), false, 1},
-    {"aboard a ship, by its locked hatch", "unlock hatch", false, SETUP(ship_at(g, att, 19250, true, false, true, true);), false, 1},
-    {"a picker aboard a ship, by its locked hatch", "pick hatch", false, SETUP(ship_at(g, att, 19250, true, false, true, true); picker(g, att);), false, 1},
-    {"by a ship", "open ship", false, SETUP(ship_at(g, att, 19250, false);), false, 1},
-    {"by a ship in space", "open ship", false, SETUP(ship_at(g, att, 19250, false, true);), false, 1},
-    {"by a car", "open ship", false, SETUP(ship_at(g, att, 19150, false);), false, 1},
-    {"by an open ship", "close ship", false, SETUP(ship_at(g, att, 19250, false, false, false);), false, 1},
-    {"by an open ship in space", "close ship", false, SETUP(ship_at(g, att, 19250, false, true, false);), false, 1},
-    {"by an open car", "close ship", false, SETUP(ship_at(g, att, 19150, false, false, false);), false, 1},
-    {"by a ship", "lock ship", false, SETUP(ship_at(g, att, 19250, false);), false, 1},
-    {"by a locked ship", "unlock ship", false, SETUP(ship_at(g, att, 19250, false, false, true, true);), false, 1},
-    {"a picker by a locked ship", "pick ship", false, SETUP(ship_at(g, att, 19250, false, false, true, true); picker(g, att);), false, 1},
-    {"aboard a ship, by its open hatch", "leave", false, SETUP(ship_at(g, att, 19250, true, false, false);), false, 1},
-    {"aboard a ship, by its closed hatch", "leave", false, SETUP(ship_at(g, att, 19250, true);), false, 1},
-    {"by an open ship", "enter ship", false, SETUP(ship_at(g, att, 19250, false, false, false);), false, 1},
+    {"aboard a ship, by its hatch", "open hatch", false, SETUP(ship_at(g, att, obj_vnum{19250}, true);), false, 1},
+    {"aboard a ship in space, by its hatch", "open hatch", false, SETUP(ship_at(g, att, obj_vnum{19250}, true, true);), false, 1},
+    {"aboard a car, by its hatch", "open hatch", false, SETUP(ship_at(g, att, obj_vnum{19150}, true);), false, 1},
+    {"aboard a ship, by its open hatch", "close hatch", false, SETUP(ship_at(g, att, obj_vnum{19250}, true, false, false);), false, 1},
+    {"aboard a ship in space, by its open hatch", "close hatch", false, SETUP(ship_at(g, att, obj_vnum{19250}, true, true, false);), false, 1},
+    {"aboard a car, by its open hatch", "close hatch", false, SETUP(ship_at(g, att, obj_vnum{19150}, true, false, false);), false, 1},
+    {"aboard a ship, by its hatch", "lock hatch", false, SETUP(ship_at(g, att, obj_vnum{19250}, true);), false, 1},
+    {"aboard a ship, by its locked hatch", "unlock hatch", false, SETUP(ship_at(g, att, obj_vnum{19250}, true, false, true, true);), false, 1},
+    {"a picker aboard a ship, by its locked hatch", "pick hatch", false, SETUP(ship_at(g, att, obj_vnum{19250}, true, false, true, true); picker(g, att);), false, 1},
+    {"by a ship", "open ship", false, SETUP(ship_at(g, att, obj_vnum{19250}, false);), false, 1},
+    {"by a ship in space", "open ship", false, SETUP(ship_at(g, att, obj_vnum{19250}, false, true);), false, 1},
+    {"by a car", "open ship", false, SETUP(ship_at(g, att, obj_vnum{19150}, false);), false, 1},
+    {"by an open ship", "close ship", false, SETUP(ship_at(g, att, obj_vnum{19250}, false, false, false);), false, 1},
+    {"by an open ship in space", "close ship", false, SETUP(ship_at(g, att, obj_vnum{19250}, false, true, false);), false, 1},
+    {"by an open car", "close ship", false, SETUP(ship_at(g, att, obj_vnum{19150}, false, false, false);), false, 1},
+    {"by a ship", "lock ship", false, SETUP(ship_at(g, att, obj_vnum{19250}, false);), false, 1},
+    {"by a locked ship", "unlock ship", false, SETUP(ship_at(g, att, obj_vnum{19250}, false, false, true, true);), false, 1},
+    {"a picker by a locked ship", "pick ship", false, SETUP(ship_at(g, att, obj_vnum{19250}, false, false, true, true); picker(g, att);), false, 1},
+    {"aboard a ship, by its open hatch", "leave", false, SETUP(ship_at(g, att, obj_vnum{19250}, true, false, false);), false, 1},
+    {"aboard a ship, by its closed hatch", "leave", false, SETUP(ship_at(g, att, obj_vnum{19250}, true);), false, 1},
+    {"by an open ship", "enter ship", false, SETUP(ship_at(g, att, obj_vnum{19250}, false, false, false);), false, 1},
 
     /* enter */
     {"", "enter", false, SETUP(), false, 1},
@@ -439,8 +439,8 @@ namespace {
     {"by a portal out to nowhere", "leave", false, SETUP(thing_named(g, "portal", ITEM_PORTAL, {{VAL_PORTAL_DEST, NOWHERE}});), false, 1},
     {"by a portal out to a gone room", "leave", false, SETUP(thing_named(g, "portal", ITEM_PORTAL, {{VAL_PORTAL_DEST, 31999}});), false, 1},
     {"by a hatch to no ship", "leave", false, SETUP(thing_named(g, "hatch", ITEM_HATCH, {{VAL_HATCH_DEST, 72}});), false, 1},
-    {"by a hatch", "leave", false, SETUP(thing_named(g, "hatch", ITEM_HATCH, {{VAL_HATCH_DEST, 71}}); obj_to_room(g, read_object(g, 71), 300); obj_set_action_description(first_obj(g, room_get_contents(g, ARENA)), "You climb out.");), false, 1},
-    {"by a hatch of a ship nowhere", "leave", false, SETUP(thing_named(g, "hatch", ITEM_HATCH, {{VAL_HATCH_DEST, 71}}); obj_to_char(g, read_object(g, 71), cast.android);), false, 1},
+    {"by a hatch", "leave", false, SETUP(thing_named(g, "hatch", ITEM_HATCH, {{VAL_HATCH_DEST, 71}}); obj_to_room(g, read_object(g, obj_vnum{71}), 300); obj_set_action_description(first_obj(g, room_get_contents(g, ARENA)), "You climb out.");), false, 1},
+    {"by a hatch of a ship nowhere", "leave", false, SETUP(thing_named(g, "hatch", ITEM_HATCH, {{VAL_HATCH_DEST, 71}}); obj_to_char(g, read_object(g, obj_vnum{71}), cast.android);), false, 1},
     {"followed, dragging and carrying, by a portal out", "leave", false, SETUP(thing_named(g, "portal", ITEM_PORTAL, {{VAL_PORTAL_DEST, 300}}); group(g, att, cast.helper); dragging(att, victim); seated_on(g, victim, ITEM_BED, POS_SLEEPING);), false, 1},
     {"carrying someone on a bed, by a portal out", "leave", false, SETUP(thing_named(g, "portal", ITEM_PORTAL, {{VAL_PORTAL_DEST, 300}}); carrying(g, att, victim); seated_on(g, victim, ITEM_BED, POS_SLEEPING);), false, 1},
     {"dragging the dummy, by a portal out", "leave", false, SETUP(thing_named(g, "portal", ITEM_PORTAL, {{VAL_PORTAL_DEST, 300}}); for (char_data *c : room_people(g, ARENA)) if (char_is_npc(c) && isname("dummy", char_get_alias(c))) { dragging(att, c); break; }), false, 1},
@@ -513,7 +513,7 @@ namespace {
     {"by a chair", "sit chair", false, SETUP(thing_named(g, "chair", ITEM_CHAIR);), false, 1},
     {"by a bed", "sit bed", false, SETUP(thing_named(g, "bed", ITEM_BED);), false, 1},
     {"by a rock", "sit rock", false, SETUP(thing_named(g, "rock", ITEM_OTHER);), false, 1},
-    {"by a spike", "sit spike", false, SETUP(thing_named(g, "spike", ITEM_CHAIR, {}, 65);), false, 1},
+    {"by a spike", "sit spike", false, SETUP(thing_named(g, "spike", ITEM_CHAIR, {}, obj_vnum{65});), false, 1},
     {"by a chair taken", "sit chair", false, SETUP({ obj_data *c = thing_named(g, "chair", ITEM_CHAIR); obj_set_sitting(c, victim); char_set_sits(victim, c); }), false, 1},
     {"by a tiny chair", "sit chair", false, SETUP(obj_set_size(thing_named(g, "chair", ITEM_CHAIR), SIZE_FINE); char_set_size(att, SIZE_HUGE);), false, 1},
     {"on a chair, by another", "sit chair", false, SETUP(seated_on(g, att, ITEM_CHAIR, POS_SITTING, "stool"); thing_named(g, "chair", ITEM_CHAIR);), false, 1},
@@ -543,7 +543,7 @@ namespace {
     {"", "rest bed", false, SETUP(), false, 1},
     {"by a bed", "rest bed", false, SETUP(thing_named(g, "bed", ITEM_BED);), false, 1},
     {"by a chair", "rest chair", false, SETUP(thing_named(g, "chair", ITEM_CHAIR);), false, 1},
-    {"by a spike", "rest spike", false, SETUP(thing_named(g, "spike", ITEM_BED, {}, 65);), false, 1},
+    {"by a spike", "rest spike", false, SETUP(thing_named(g, "spike", ITEM_BED, {}, obj_vnum{65});), false, 1},
     {"by a bed taken", "rest bed", false, SETUP({ obj_data *c = thing_named(g, "bed", ITEM_BED); obj_set_sitting(c, victim); char_set_sits(victim, c); }), false, 1},
     {"by a tiny bed", "rest bed", false, SETUP(obj_set_size(thing_named(g, "bed", ITEM_BED), SIZE_FINE); char_set_size(att, SIZE_HUGE);), false, 1},
     {"on a chair, by a bed", "rest bed", false, SETUP(seated_on(g, att, ITEM_CHAIR); thing_named(g, "bed", ITEM_BED);), false, 1},
@@ -579,7 +579,7 @@ namespace {
     {"by a bed", "sleep bed", false, SETUP(char_set_sleeptime(att, 0); thing_named(g, "bed", ITEM_BED);), false, 1},
     {"furious, by a bed", "sleep bed", false, SETUP(char_set_sleeptime(att, 0); thing_named(g, "bed", ITEM_BED); char_plr_set(att, player_flag::fury, true);), false, 1},
     {"by a chair", "sleep chair", false, SETUP(char_set_sleeptime(att, 0); thing_named(g, "chair", ITEM_CHAIR);), false, 1},
-    {"by a spike", "sleep spike", false, SETUP(char_set_sleeptime(att, 0); thing_named(g, "spike", ITEM_BED, {}, 65);), false, 1},
+    {"by a spike", "sleep spike", false, SETUP(char_set_sleeptime(att, 0); thing_named(g, "spike", ITEM_BED, {}, obj_vnum{65});), false, 1},
     {"by a bed taken", "sleep bed", false, SETUP(char_set_sleeptime(att, 0); { obj_data *c = thing_named(g, "bed", ITEM_BED); obj_set_sitting(c, victim); char_set_sits(victim, c); }), false, 1},
     {"by a tiny bed", "sleep bed", false, SETUP(char_set_sleeptime(att, 0); obj_set_size(thing_named(g, "bed", ITEM_BED), SIZE_FINE); char_set_size(att, SIZE_HUGE);), false, 1},
     {"on a chair, by a bed", "sleep bed", false, SETUP(char_set_sleeptime(att, 0); seated_on(g, att, ITEM_CHAIR); thing_named(g, "bed", ITEM_BED);), false, 1},

@@ -10,6 +10,6 @@ template <typename V> struct basic_index {
   struct trig_data *proto{}; /* for triggers... the trigger     */
 };
 
-using index_data      = basic_index<int>; /* an object's, while its vnums are ints */
+using obj_index_data  = basic_index<obj_vnum>;
 using mob_index_data  = basic_index<mob_vnum>;
 using trig_index_data = basic_index<trig_vnum>;

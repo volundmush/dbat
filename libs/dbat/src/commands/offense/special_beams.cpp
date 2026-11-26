@@ -88,7 +88,7 @@ bool honoo_at_object(ki_shot &s)
   GameWorld *g = s.g;
 
   s.dmg = damtype(g, s.ch, 21, s.skill, s.attperc) / 10;
-  if (obj_get_vnum(g, s.obj) == 79)
+  if (obj_get_vnum(g, s.obj) == obj_vnum{79})
     s.dmg *= 3;
   act(g, s.attack->obj_to_char, false, s.ch, s.obj, nullptr, act_to::actor);
   act(g, s.attack->obj_to_room, false, s.ch, s.obj, nullptr, act_to::room);

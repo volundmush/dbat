@@ -30,7 +30,7 @@ int cook_element(GameWorld *g, room_vnum room)
   for (obj_data *obj : room_contents(g, room)) {
     if (obj_get_type_flag(obj) == ITEM_CAMPFIRE) {
       found = 1;
-    } else if (obj_get_vnum(g, obj) == 19093) {
+    } else if (obj_get_vnum(g, obj) == obj_vnum{19093}) {
       found = 2;
     }
   }

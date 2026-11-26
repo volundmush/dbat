@@ -131,7 +131,7 @@ void mobile_activity(GameWorld *g)
       if (char_mob_flagged(ch, mob_flag::nokill)) {
         continue;
       }
-      if (obj_get_vnum(g, hugeatk) == 82 || obj_get_vnum(g, hugeatk) == 83) {
+      if (obj_get_vnum(g, hugeatk) == obj_vnum{82} || obj_get_vnum(g, hugeatk) == obj_vnum{83}) {
         if (obj_get_user(g, hugeatk) != nullptr) {
           act(g, "@W$n@R leaps at @C$N@R desperately!@n", true, ch, nullptr, obj_get_user(g, hugeatk), act_to::room);
           act(g, "@W$n@R leaps at YOU desperately!@n", true, ch, nullptr, obj_get_user(g, hugeatk), act_to::vict);

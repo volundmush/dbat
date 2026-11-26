@@ -544,7 +544,7 @@ namespace {
         return;
 
       case mode::copy:
-        if (struct obj_data *proto = obj_proto_of(g, n))
+        if (struct obj_data *proto = obj_proto_of(g, obj_vnum{n}))
           edit_copy_of(g, proto); /* quirk: which counts as a change */
         else
           write_to_output(g, d, "That object does not exist.\r\n");
@@ -553,7 +553,7 @@ namespace {
 
       case mode::confirm_delete:
         if (const std::optional<bool> sure = yes_or_no(line); sure == true) {
-          write_to_output(g, d, delete_object(g, obj_get_item_number(&obj)) != NOTHING ? "Object deleted.\r\n" : "Couldn't delete the object!\r\n");
+          write_to_output(g, d, delete_object(g, obj_get_item_number(&obj)) ? "Object deleted.\r\n" : "Couldn't delete the object!\r\n");
           leave_olc(g, d);
         } else if (sure == false)
           menu(g, d);
@@ -703,7 +703,7 @@ namespace {
     switch (first_char(line)) {
       case 'y':
       case 'Y':
-        if (add_object(g, &obj, vnum) == NOTHING)
+        if (!add_object(g, &obj, vnum))
           mud_log("oedit_save_internally: add_object failed.");
         else {
           obj_set_proto_script(obj_proto_of(g, vnum), script.triggers); /* for new copies */
@@ -723,10 +723,10 @@ namespace {
         } else
           write_to_output(g, d, "Object saved to memory.\r\n");
         if (obj_get_type_flag(&obj) == ITEM_BOARD) {
-          if (struct board_info *board = locate_board(g, obj_get_vnum(g, &obj)))
+          if (struct board_info *board = locate_board(g, vnum)) /* add_object gave the object this vnum */
             save_board(g, board);
           else
-            create_new_board(g, obj_get_vnum(g, &obj));
+            create_new_board(g, vnum);
         }
         leave_olc(g, d);
         return;
@@ -774,13 +774,13 @@ namespace {
     obj_set_id(live, obj_get_id(&was)); /* the same object still: whatever refers to it by id keeps it */
     obj_weight_changed(g, live, obj_get_weight(live) - obj_get_weight(&was));
 
-    if (obj_get_vnum(g, live) != NOTHING) {
-      copy_proto_script(obj_proto_of(g, obj_get_vnum(g, live)), live);
+    if (const std::optional<obj_vnum> proto = obj_get_vnum(g, live)) {
+      copy_proto_script(obj_proto_of(g, *proto), live);
       assign_triggers(g, live);
     }
     obj_extra_set(live, extra_flag::unique_save, true);
     mudlog(g, LOG_CMP, MAX(ADMLVL_BUILDER, char_get_invis_level(g, d->character)), true, "OLC: {} iedit a unique #{:d}", char_get_name(d->character),
-           obj_get_vnum(g, live));
+           raw_or_none(obj_get_vnum(g, live)));
     if (d->character) { /* quirk: without the leaving's log line */
       char_plr_set(d->character, player_flag::writing, false);
       desc_set_connected(d, CON_PLAYING);
@@ -1131,7 +1131,7 @@ ACMD(do_oasis_oedit)
     number = parse_int(buf1);
 
   for (descriptor_data *dd : each_desc(g))
-    if (desc_get_connected(dd) == CON_OEDIT && dd->olc && session_of<object_editor>(dd).vnum == number) {
+    if (desc_get_connected(dd) == CON_OEDIT && dd->olc && session_of<object_editor>(dd).vnum == obj_vnum{number}) {
       send_to_char(g, ch, "That object is currently being edited by {}.\r\n", char_pers(g, dd->character, ch));
       return;
     }
@@ -1151,8 +1151,8 @@ ACMD(do_oasis_oedit)
     return;
   }
 
-  editor.vnum = number;
-  if (struct obj_data *proto = obj_proto_of(g, number))
+  editor.vnum = obj_vnum{number};
+  if (struct obj_data *proto = obj_proto_of(g, editor.vnum))
     editor.edit_copy_of(g, proto);
   else
     editor.edit_new();

@@ -234,12 +234,12 @@ namespace {
     return -1;
   }
 
-  obj_vnum first_obj_from(GameWorld *g, obj_vnum lo, obj_vnum hi)
+  int first_obj_from(GameWorld *g, int lo, int hi)
   {
-    for (obj_vnum v = lo; v <= hi; v++)
-      if (obj_proto_of(g, v))
+    for (int v = lo; v <= hi; v++)
+      if (obj_proto_of(g, obj_vnum{v}))
         return v;
-    return NOTHING;
+    return -1;
   }
 
   /* --synthetic: its triggers all play in the fixture's own zone, which is the one they're written for */
@@ -472,8 +472,8 @@ namespace {
       th_type(g, builder, str_format("detach mob {:d} all", v).c_str());
       attach = str_format("attach mob {:d} {:d}", t.vnum, v);
     } else if (t.attach == OBJ_TRIGGER) {
-      obj_vnum v = in_zone_or_world(t.vnum, [&](int lo, int hi) { return first_obj_from(g, lo, hi); });
-      if (v == NOTHING)
+      obj_vnum v{in_zone_or_world(t.vnum, [&](int lo, int hi) { return first_obj_from(g, lo, hi); })};
+      if (v == obj_vnum{-1})
         return false;
       struct obj_data *obj = read_object(g, v);
       obj_to_char(g, obj, builder);
@@ -492,8 +492,8 @@ namespace {
 
     s.actor   = player_in(g, "Actor", 0, s.room);
     s.witness = player_in(g, "Witness", 0, s.room);
-    obj_vnum prop = first_obj_from(g, 0, 999999);
-    if (prop != NOTHING) {
+    obj_vnum prop{first_obj_from(g, 0, 999999)};
+    if (prop != obj_vnum{-1}) {
       s.prop = read_object(g, prop);
       obj_to_char(g, s.prop, s.actor);
     }
@@ -562,7 +562,7 @@ namespace {
     for (char_data *who : room_people(g, s.room))
       line += str_format(" {}", char_get_name(who));
     for (obj_data *obj : room_contents(g, s.room))
-      line += str_format(" #{:d}", obj_get_vnum(g, obj));
+      line += str_format(" #{:d}", printed_vnum(obj_get_vnum(g, obj)));
     file_print(stdout, "== stage room {:d}:{}\n", s.room, line);
     int chars = 0, objs = 0;
     for (char_data *ch : each_char(g)) {

@@ -58,10 +58,10 @@ static GameWorld *make_world(room_vnum first_vnum, int count)
   char_mob_set(mob_proto, mob_flag::isnpc, true);
   g->mob_index.emplace(mob_vnum{first_vnum})->vnum = mob_vnum{first_vnum};
 
-  struct obj_data *proto = g->obj_proto.emplace(first_vnum);
+  struct obj_data *proto = g->obj_proto.emplace(obj_vnum{first_vnum});
   clear_object(proto);
-  obj_set_item_number(proto, first_vnum);
-  g->obj_index.emplace(first_vnum)->vnum = first_vnum;
+  obj_set_item_number(proto, obj_vnum{first_vnum});
+  g->obj_index.emplace(obj_vnum{first_vnum})->vnum = obj_vnum{first_vnum};
 
   struct zone_data *zone = g->zones.emplace(zone_vnum{first_vnum / 100});
   zone->number           = zone_vnum{first_vnum / 100};
@@ -77,7 +77,7 @@ static GameWorld *make_world(room_vnum first_vnum, int count)
 
 static void free_world(GameWorld *g)
 {
-  free_extracted_objects(g, NOTHING); /* while their prototypes exist */
+  free_extracted_objects(g, std::nullopt); /* while their prototypes exist */
   g->zones.clear();
   g->obj_index.clear();
   g->obj_proto.clear();
@@ -118,8 +118,8 @@ static void check_lookups(GameWorld *a, GameWorld *b)
 
   CHECK(mob_proto_of(a, mob_vnum{100}) != nullptr);
   CHECK(mob_proto_of(b, mob_vnum{100}) == nullptr);
-  CHECK(obj_proto_of(b, 200) != nullptr);
-  CHECK(obj_proto_of(a, 200) == nullptr);
+  CHECK(obj_proto_of(b, obj_vnum{200}) != nullptr);
+  CHECK(obj_proto_of(a, obj_vnum{200}) == nullptr);
   CHECK(find_zone(a, zone_vnum{1}) != nullptr);
   CHECK(find_zone(b, zone_vnum{1}) == nullptr);
   CHECK(find_zone_by_thing(a, 150) == find_zone(a, zone_vnum{1}));
@@ -175,23 +175,23 @@ static void check_rooms(GameWorld *a, GameWorld *b)
 static void check_read_entities(GameWorld *a, GameWorld *b)
 {
   struct char_data *mob = read_mobile(a, mob_vnum{100});
-  struct obj_data *obj  = read_object(a, 100);
+  struct obj_data *obj  = read_object(a, obj_vnum{100});
 
   CHECK(mob != nullptr);
   CHECK(obj != nullptr);
   CHECK(a->characters.size() == 1 && a->characters.find(char_get_id(mob)) == mob);
   CHECK(a->objects.size() == 1 && a->objects.find(obj_get_id(obj)) == obj);
   CHECK(mob_index_of(a, mob_vnum{100})->number == 1);
-  CHECK(obj_index_of(a, 100)->number == 1);
+  CHECK(obj_index_of(a, obj_vnum{100})->number == 1);
   CHECK(char_get_mob_vnum(a, mob) == mob_vnum{100});
-  CHECK(obj_get_vnum(a, obj) == 100);
+  CHECK(obj_get_vnum(a, obj) == obj_vnum{100});
 
   CHECK(b->characters.empty());
   CHECK(b->objects.empty());
   CHECK(mob_index_of(b, mob_vnum{200})->number == 0);
-  CHECK(obj_index_of(b, 200)->number == 0);
+  CHECK(obj_index_of(b, obj_vnum{200})->number == 0);
   CHECK(read_mobile(b, mob_vnum{100}) == nullptr);
-  CHECK(read_object(b, 100) == nullptr);
+  CHECK(read_object(b, obj_vnum{100}) == nullptr);
 
   CHECK(find_char(a, char_get_id(mob)) == mob);
   CHECK(find_char(b, char_get_id(mob)) == nullptr);
@@ -235,7 +235,7 @@ static void check_iteration(GameWorld *g)
   CHECK(visits == 4); /* 5 4 3 0 */
 
   for (auto &o : obj) {
-    o = read_object(g, 100);
+    o = read_object(g, obj_vnum{100});
     obj_to_room(g, o, 102); /* 3 2 1 0 */
   }
   std::vector<struct obj_data *> seen_obj;
@@ -329,7 +329,7 @@ static void check_registry(GameWorld *g)
 static void check_references(GameWorld *g)
 {
   struct char_data *a = read_mobile(g, mob_vnum{100}), *b = read_mobile(g, mob_vnum{100});
-  struct obj_data *seat = read_object(g, 100);
+  struct obj_data *seat = read_object(g, obj_vnum{100});
 
   char_set_fighting(a, b);
   char_set_master(b, a);
@@ -520,8 +520,8 @@ static void check_objects_off_the_ground(void)
 
   /* a gravity generator in a container changes nothing */
   g   = make_world(11, 1);
-  bag = read_object(g, 11);
-  obj = read_object(g, 11);
+  bag = read_object(g, obj_vnum{11});
+  obj = read_object(g, obj_vnum{11});
   obj_to_room(g, bag, 11);
   obj_to_obj(g, obj, bag);
   obj_set_weight(obj, 7);
@@ -536,10 +536,10 @@ static void check_objects_off_the_ground(void)
   g   = make_world(600, 1);
   obj = carried_object(g, holder);
   obj_set_type_flag(obj, ITEM_VEHICLE);
-  CHECK(find_vehicle_by_vnum(g, 600) == nullptr);
+  CHECK(find_vehicle_by_vnum(g, obj_vnum{600}) == nullptr);
   obj_from_char(g, obj);
   obj_to_room(g, obj, 600);
-  CHECK(find_vehicle_by_vnum(g, 600) == obj);
+  CHECK(find_vehicle_by_vnum(g, obj_vnum{600}) == obj);
   extract_obj(g, obj);
   free_world(g);
 

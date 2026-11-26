@@ -238,7 +238,7 @@ void genki_gather(GameWorld *g, struct char_data *ch)
 const charged_ball GENOCIDE = {
     .skill        = SKILL_GENOCIDE,
     .damtype      = 41,
-    .vnum         = 83,
+    .vnum         = obj_vnum{83},
     .charge_bonus = true,
     .fail_to_char = "@WYou raise one arm above your head and pour your charged ki there. A large swirling pink ball of energy begins to form above your raised hand. You lose concentration and the ball of energy dissipates!@n",
     .fail_to_room = "@C$n@W raises one arm above $s head and pours $s charged ki there. A large swirling pink ball of energy begins to form above $s raised hand. @C$n@W loses concentration and the ball of energy dissipates!@n",
@@ -248,7 +248,7 @@ const charged_ball GENOCIDE = {
 const charged_ball GENKIDAMA = {
     .skill        = SKILL_GENKIDAMA,
     .damtype      = 40,
-    .vnum         = 82,
+    .vnum         = obj_vnum{82},
     .cooldown     = 10,
     .gather       = genki_gather,
     .fail_to_char = "@WYou raise both your arms upwards and begin to pool your charged ki there. You also start calling on the ki of all living beings in the vicinity who are willing to help. Your concentration wavers though and you waste the energy you have!@n",

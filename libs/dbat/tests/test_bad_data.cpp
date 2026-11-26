@@ -74,7 +74,7 @@
 
 static int failures = 0;
 
-constexpr int CONTAINER_VNUM = 300;
+constexpr obj_vnum CONTAINER_VNUM{300};
 
 /* so that the game refusing a file, with an exit of 1, can be told from a memory error */
 constexpr int MEMORY_ERROR = 99;
@@ -949,8 +949,8 @@ static void check_auction_list_leaves_player_names_alone(void)
   const player_index_element &owner = g->player_table[0];
   std::string before                = owner.name;
 
-  equip_char(g, ch, read_object(g, 70), WEAR_EYE); /* any scouter will do */
-  struct obj_data *lot = read_object(g, 70);
+  equip_char(g, ch, read_object(g, obj_vnum{70}), WEAR_EYE); /* any scouter will do */
+  struct obj_data *lot = read_object(g, obj_vnum{70});
   obj_to_room(g, lot, 80); /* the auction house */
   obj_set_aucter(lot, owner.id);
   obj_set_curBidder(lot, -1);
@@ -1494,7 +1494,7 @@ static void check_carrying_more_than_a_byte_can_count(void)
   int before = char_get_carry_items(ch);
 
   for (int i = 0; i < 300; i++)
-    obj_to_char(g, read_object(g, 350), ch);
+    obj_to_char(g, read_object(g, obj_vnum{350}), ch);
   CHECK(char_get_carry_items(ch) == before + 300);
   CHECK_AUDIT(g);
   th_shutdown(g);
@@ -1577,7 +1577,7 @@ static void check_new_prototypes_leave_other_editors_alone(void)
   th_type(g, maker, "newobj");
   th_type(g, maker, "q");
   th_type(g, maker, "y");
-  CHECK(obj_proto_of(g, 305) != nullptr);
+  CHECK(obj_proto_of(g, obj_vnum{305}) != nullptr);
   th_type(g, maker, "redit 306"); /* below rooms 310 and 311, which it names */
   th_type(g, maker, "1");
   th_type(g, maker, "A new room");
@@ -1616,8 +1616,8 @@ static void check_spellbook_edit_can_be_abandoned(void)
   th_type(g, ch, "0");
   th_type(g, ch, "q");
   th_type(g, ch, "y");
-  CHECK(obj_proto_of(g, 305) && obj_get_sbinfo(obj_proto_of(g, 305)));
-  CHECK(obj_proto_of(g, 305) && obj_get_sbinfo(obj_proto_of(g, 305)) && obj_get_sbinfo(obj_proto_of(g, 305))[0].spellname == spell);
+  CHECK(obj_proto_of(g, obj_vnum{305}) && obj_get_sbinfo(obj_proto_of(g, obj_vnum{305})));
+  CHECK(obj_proto_of(g, obj_vnum{305}) && obj_get_sbinfo(obj_proto_of(g, obj_vnum{305})) && obj_get_sbinfo(obj_proto_of(g, obj_vnum{305}))[0].spellname == spell);
 
   th_type(g, ch, "oedit 305");
   th_type(g, ch, "t");
@@ -1627,7 +1627,7 @@ static void check_spellbook_edit_can_be_abandoned(void)
   th_type(g, ch, "q");
   th_type(g, ch, "n");
   CHECK(desc_get_connected(char_get_desc(ch)) == CON_PLAYING);
-  CHECK(obj_get_sbinfo(obj_proto_of(g, 305)) && obj_get_sbinfo(obj_proto_of(g, 305))[0].spellname == spell);
+  CHECK(obj_get_sbinfo(obj_proto_of(g, obj_vnum{305})) && obj_get_sbinfo(obj_proto_of(g, obj_vnum{305}))[0].spellname == spell);
   th_shutdown(g);
 }
 
@@ -1833,7 +1833,7 @@ static void check_worn_container_that_cannot_go_back_on(void)
   GameWorld *g = th_boot();
   struct char_data *ch = th_player(g, "Tester", ADMLVL_NONE);
   struct obj_data *bag    = read_object(g, CONTAINER_VNUM);
-  struct obj_data *inside = read_object(g, 350);
+  struct obj_data *inside = read_object(g, obj_vnum{350});
 
   while (char_get_inventory(ch))
     extract_obj(g, first_obj(g, char_get_inventory(ch)));
@@ -1847,7 +1847,7 @@ static void check_worn_container_that_cannot_go_back_on(void)
   extract_obj(g, char_get_equipment(ch, WEAR_HEAD));
 
   /* now something else is on that spot, as can happen when a save has two things there */
-  equip_char(g, ch, read_object(g, 350), WEAR_HEAD);
+  equip_char(g, ch, read_object(g, obj_vnum{350}), WEAR_HEAD);
   Crash_load(g, ch);
 
   struct obj_data *back = nullptr;
@@ -1875,7 +1875,7 @@ static void check_get_all_from_all_containers(void)
     obj_set_name(bag, "satchel");
     obj_set_value(bag, VAL_CONTAINER_FLAGS, 0); /* open */
     for (int i = 0; i < 2; i++) {
-      struct obj_data *pebble = read_object(g, 350);
+      struct obj_data *pebble = read_object(g, obj_vnum{350});
       obj_set_name(pebble, "pebble");
       obj_to_obj(g, pebble, bag);
     }
@@ -1885,7 +1885,7 @@ static void check_get_all_from_all_containers(void)
 
   int loose = 0, left = 0;
   for (obj_data *obj : char_inventory(g, ch)) {
-    if (obj_get_vnum(g, obj) == 350)
+    if (obj_get_vnum(g, obj) == obj_vnum{350})
       loose++;
     else
       left += (int)obj_get_contains(obj).size();
@@ -1908,7 +1908,7 @@ static void check_mjunk_by_name(void)
   CHECK(mob != nullptr);
   char_to_room(g, mob, char_get_in_room(ch));
   for (const char *name : names) {
-    struct obj_data *obj = read_object(g, 350);
+    struct obj_data *obj = read_object(g, obj_vnum{350});
     obj_set_name(obj, name);
     obj_to_char(g, obj, mob);
   }
@@ -2010,16 +2010,16 @@ static void check_deleted_object_leaves_no_put_command(void)
   GameWorld *g           = th_boot();
   struct zone_data *zone = find_zone_by_thing(g, 350);
 
-  CHECK(zone != nullptr && obj_proto_of(g, 350) && obj_proto_of(g, CONTAINER_VNUM));
+  CHECK(zone != nullptr && obj_proto_of(g, obj_vnum{350}) && obj_proto_of(g, CONTAINER_VNUM));
   reset_com put;
   put.command = 'P';
   put.arg1    = 350;
   put.arg2    = 1;
-  put.arg3    = CONTAINER_VNUM;
+  put.arg3    = CONTAINER_VNUM.value;
   zone->cmd.insert(zone->cmd.end() - 1, put); /* before the closing 'S' */
   size_t at = zone->cmd.size() - 2;
 
-  CHECK(delete_object(g, 350) == 350);
+  CHECK(delete_object(g, obj_vnum{350}) == obj_vnum{350});
   CHECK(zone->cmd[at].command == '*');
   CHECK(save_zone(g, zone));
   CHECK_AUDIT(g);
@@ -2230,7 +2230,7 @@ static void check_message_about_an_object_with_no_description(void)
 {
   GameWorld *g = th_boot();
   struct char_data *ch = th_player(g, "Tester", ADMLVL_NONE);
-  struct obj_data *obj = read_object(g, 350);
+  struct obj_data *obj = read_object(g, obj_vnum{350});
   std::string description(obj_get_short_description(obj)); /* a copy: clearing the field invalidates the view */
 
   obj_set_short_description(obj, "");
@@ -2243,7 +2243,7 @@ static void check_message_about_an_object_with_no_description(void)
 /* Thing number 12 with no short description, in ch's room: each of these read through the null it gave */
 static struct obj_data *thing_with_no_short_description(GameWorld *g, struct char_data *ch)
 {
-  struct obj_data *obj = read_object(g, 350);
+  struct obj_data *obj = read_object(g, obj_vnum{350});
   obj_set_short_description(obj, "");
   obj_to_room(g, obj, char_get_in_room(ch));
   return obj;
@@ -2430,32 +2430,32 @@ static void check_board_post_saves_and_aborts(void)
 {
   GameWorld *g             = th_boot();
   struct char_data *ch     = th_player(g, "Writer", ADMLVL_IMPL);
-  struct board_info *board = create_new_board(g, 350);
+  struct board_info *board = create_new_board(g, obj_vnum{350});
 
   CHECK(board);
   if (!board) {
     th_shutdown(g);
     return;
   }
-  write_board_message(g, 350, ch, "A subject");
+  write_board_message(g, obj_vnum{350}, ch, "A subject");
   th_type(g, ch, "First post.");
   th_type(g, ch, "/s");
   CHECK(board->num_messages == 1);
 
-  write_board_message(g, 350, ch, "Thrown away");
+  write_board_message(g, obj_vnum{350}, ch, "Thrown away");
   th_type(g, ch, "Never mind.");
   th_type(g, ch, "/a");
   CHECK(saw(ch, "Post aborted."));
   CHECK(board->num_messages == 1);
 
-  board_respond(g, 350, ch, 1);
+  board_respond(g, obj_vnum{350}, ch, 1);
   th_type(g, ch, "A reply.");
   th_type(g, ch, "/s");
   CHECK(board->num_messages == 2);
 
   th_take_output(g, ch);
-  board_display_msg(g, 350, ch, 1);
-  board_display_msg(g, 350, ch, 2);
+  board_display_msg(g, obj_vnum{350}, ch, 1);
+  board_display_msg(g, obj_vnum{350}, ch, 2);
   CHECK(saw(ch, "First post.") && saw(ch, "A subject") && saw(ch, "Re: A subject") && saw(ch, "A reply."));
   CHECK(!saw(ch, "Never mind."));
   th_shutdown(g);
@@ -2698,7 +2698,7 @@ static void check_attached_trigger_shows_with_room_flags(void)
 {
   GameWorld *g          = th_boot();
   struct char_data *ch  = th_player(g, "Builder", ADMLVL_IMPL);
-  struct obj_data *obj  = read_object(g, 350);
+  struct obj_data *obj  = read_object(g, obj_vnum{350});
 
   obj_set_proto_script(obj, {}); /* as if its prototype had none */
   obj_to_room(g, obj, char_get_in_room(ch));
@@ -2810,7 +2810,7 @@ static void check_mob_given_armor_with_no_wear_slot(void)
   GameWorld *g = th_boot();
   struct char_data *ch = th_player(g, "Tester", ADMLVL_NONE);
   struct char_data *mob  = read_mobile(g, mob_vnum{300});
-  struct obj_data *armor = read_object(g, 350);
+  struct obj_data *armor = read_object(g, obj_vnum{350});
 
   CHECK(mob != nullptr);
   char_to_room(g, mob, char_get_in_room(ch));
@@ -2966,8 +2966,8 @@ static void check_homing_ball_that_someone_is_carrying(void)
   GameWorld *g = th_boot();
   struct char_data *ch = th_player(g, "Tester", ADMLVL_NONE);
   struct char_data *target = th_player(g, "Target", ADMLVL_NONE);
-  struct obj_data *ball    = read_object(g, 80);
-  struct obj_data *other   = read_object(g, 350);
+  struct obj_data *ball    = read_object(g, obj_vnum{80});
+  struct obj_data *other   = read_object(g, obj_vnum{350});
 
   char_from_room(g, target);
   char_to_room(g, target, 301);
@@ -2986,7 +2986,7 @@ static void check_homing_ball_that_someone_is_carrying(void)
 static void check_long_name_in_auction_file(void)
 {
   GameWorld *g = th_boot();
-  struct obj_data *obj = read_object(g, 350);
+  struct obj_data *obj = read_object(g, obj_vnum{350});
   std::array<char, 400> text;
   std::array<char, 201> name;
 

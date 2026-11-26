@@ -189,8 +189,8 @@ static const auto situations = std::to_array<situation>({
     {"spent",             "namek",   false, [](GameWorld *g, char_data *,    char_data *victim, int) { decCurST(g, victim, getCurST(g, victim), 0); }    },
     {"hands full",        "namek",   false, [](GameWorld *g, char_data *att, char_data *,       int) {
        if (!char_get_equipment(att, WEAR_WIELD1))
-         equip_char(g, att, read_object(g, 301), WEAR_WIELD1);
-       equip_char(g, att, read_object(g, 301), WEAR_WIELD2);
+         equip_char(g, att, read_object(g, obj_vnum{301}), WEAR_WIELD1);
+       equip_char(g, att, read_object(g, obj_vnum{301}), WEAR_WIELD2);
      }                                                          },
     {"regenerating",      "majin",   false, [](GameWorld *,  char_data *,    char_data *victim, int) {
        char_set_race(victim, RACE_MAJIN);
@@ -208,7 +208,7 @@ static const auto situations = std::to_array<situation>({
        char_set_charge(victim, getMaxKI(g, victim));
        char_aff_set(victim, aff_flag::sanctuary, true);
      }                                                    },
-    {"item 79",           "item79",  false, [](GameWorld *g, char_data *,    char_data *,       int) { obj_to_room(g, read_object(g, 79), ARENA); }      },
+    {"item 79",           "item79",  false, [](GameWorld *g, char_data *,    char_data *,       int) { obj_to_room(g, read_object(g, obj_vnum{79}), ARENA); }      },
     {"no legs",           "namek",   false, [](GameWorld *,  char_data *att, char_data *,       int) { char_set_limb_condition(att, 2, 0); char_set_limb_condition(att, 3, 0); }                                                 },
     {"broken leg",        "namek",   false, [](GameWorld *,  char_data *att, char_data *,       int) { char_set_limb_condition(att, 2, 3); char_set_limb_condition(att, 3, -1); }                                                 },
     {"broken left leg",   "namek",   false, [](GameWorld *,  char_data *att, char_data *,       int) { char_set_limb_condition(att, 2, -1); char_set_limb_condition(att, 3, 40); }                                                 },
@@ -452,11 +452,11 @@ int main(int argc, char **argv)
     char_set_class_level(att[i], 20);
     place(g, att[i], ARENA);
     if (attackers[i].armed)
-      equip_char(g, att[i], read_object(g, 301), WEAR_WIELD1);
+      equip_char(g, att[i], read_object(g, obj_vnum{301}), WEAR_WIELD1);
     th_take_output(g, att[i]);
   }
   th_take_output(g, victim);
-  cast.chest = read_object(g, 300); /* to aim at */
+  cast.chest = read_object(g, obj_vnum{300}); /* to aim at */
   obj_to_room(g, cast.chest, ARENA);
   cast.android = th_player_as(g, "Andy", ADMLVL_NONE, RACE_ANDROID, CLASS_ANDSIX);
   char_set_class_level(cast.android, 20);

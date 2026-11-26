@@ -251,7 +251,7 @@ static void do_auto_exits(GameWorld *g, room_vnum target_room, struct char_data 
   }
   if (exit_mode == EXIT_NORMAL && space) {
     send_to_char(g, ch, "@D------------------------------[@CRadar@D]---------------------------------@n\r\n");
-    printmap(g, target_room, ch, 1, -1);
+    printmap(g, target_room, ch, 1, std::nullopt);
     send_to_char(g, ch, "     @D[@wTurn autoexit complete on for directions instead of radar@D]@n\r\n");
     send_to_char(g, ch, "@D------------------------------------------------------------------------@n\r\n");
   }
@@ -580,9 +580,9 @@ static void look_in_direction(GameWorld *g, struct char_data *ch, int dir)
   }
   if (!exit_description(exit).empty()) {
     send_to_char(g, ch, "{}", exit_description(exit));
-  } else if (!find_first(char_inventory(g, ch), [&](obj_data *o) { return obj_get_vnum(g, o) == 17; })) {
+  } else if (!find_first(char_inventory(g, ch), [&](obj_data *o) { return obj_get_vnum(g, o) == obj_vnum{17}; })) {
     send_to_char(g, ch, "You were unable to discern anything about that direction. Try looking again...\r\n");
-    obj_to_char(g, read_object(g, 17), ch);
+    obj_to_char(g, read_object(g, obj_vnum{17}), ch);
   }
 
   if (room_exit_flagged(exit, exit_flag::isdoor) && !exit_keyword(exit).empty()) {
@@ -628,7 +628,7 @@ namespace {
   }
 
   /* The containers whose looking in is seen */
-  constexpr auto WATCHED_CONTAINERS = std::to_array<obj_vnum>({697, 698, 682, 683, 684});
+  constexpr auto WATCHED_CONTAINERS = std::to_array<obj_vnum>({obj_vnum{697}, obj_vnum{698}, obj_vnum{682}, obj_vnum{683}, obj_vnum{684}});
 
   void look_in_container(GameWorld *g, struct char_data *ch, struct obj_data *obj, std::optional<find_flag> bits)
   {
@@ -785,12 +785,12 @@ namespace {
     /* "read 5" or "read 4.mail": a period means a name */
     int msg = 1;
     if (isname(number, obj_get_name(obj))) {
-      show_board(g, obj_get_vnum(g, obj), ch);
+      show_board(g, board_vnum_of(g, obj), ch);
     } else if ((!isdigit(number[0]) || (!(msg = parse_int(number)))) || number.find('.') != std::string::npos) {
       std::string target = number + " " + std::string(rest);
       look_at(g, ch, target, false);
     } else {
-      board_display_msg(g, obj_get_vnum(g, obj), ch, msg);
+      board_display_msg(g, board_vnum_of(g, obj), ch, msg);
     }
   }
 } // namespace
@@ -859,7 +859,7 @@ static void look_at_target(GameWorld *g, struct char_data *ch, std::string &arg,
     if (!char_can_see_obj(g, ch, item) || (desc = find_exdesc(arg, obj_get_ex_description(item))) == nullptr || ++i != fnum)
       continue;
     if (obj_get_type_flag(item) == ITEM_BOARD) {
-      show_board(g, obj_get_vnum(g, item), ch);
+      show_board(g, board_vnum_of(g, item), ch);
     } else {
       send_to_char(g, ch, "{}", *desc);
       if (isname(arg, obj_get_name(item)))
@@ -873,7 +873,7 @@ static void look_at_target(GameWorld *g, struct char_data *ch, std::string &arg,
     if (!char_can_see_obj(g, ch, thing) || (desc = find_exdesc(arg, obj_get_ex_description(thing))) == nullptr || ++i != fnum)
       continue;
     if (obj_get_type_flag(thing) == ITEM_BOARD) {
-      show_board(g, obj_get_vnum(g, thing), ch);
+      show_board(g, board_vnum_of(g, thing), ch);
     } else {
       send_to_char(g, ch, "{}", *desc);
       tell_of_thing(g, ch, thing);
@@ -927,7 +927,7 @@ void look_out_window(GameWorld *g, struct char_data *ch, std::string_view arg)
   room_vnum target_room = NOWHERE;
   if (obj_get_value(viewport, VAL_WINDOW_UNUSED1) >= 0) {
     /* We are looking out of a vehicle */
-    if (struct obj_data *vehicle = find_vehicle_by_vnum(g, obj_get_value(viewport, VAL_WINDOW_UNUSED1)))
+    if (struct obj_data *vehicle = find_vehicle_by_vnum(g, obj_vnum{obj_get_value(viewport, VAL_WINDOW_UNUSED1)}))
       target_room = obj_get_in_room(vehicle);
   } else if (obj_get_value(viewport, VAL_WINDOW_UNUSED4) >= 0) {
     target_room = obj_get_value(viewport, VAL_WINDOW_UNUSED4);

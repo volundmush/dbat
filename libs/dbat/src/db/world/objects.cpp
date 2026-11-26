@@ -58,7 +58,7 @@ bool check_object_spell_number(GameWorld *g, obj_data *obj, int val)
 
   bool error = spell < 0 || spell >= SKILL_TABLE_SIZE || skill_type(g, spell) != skill_kind::spell;
   if (error)
-    mud_log("SYSERR: Object #{:d} ({}) has out of range spell #{:d}.", obj_get_vnum(g, obj),
+    mud_log("SYSERR: Object #{:d} ({}) has out of range spell #{:d}.", raw_or_none(obj_get_vnum(g, obj)),
             obj_get_short_description(obj), spell);
 
   if (g->scheck) /* spell names don't exist in syntax check mode */
@@ -67,7 +67,7 @@ bool check_object_spell_number(GameWorld *g, obj_data *obj, int val)
   std::string_view name = skill_name(g, spell);
   if (name.data() == unused_spellname.data() || str_eq_nocase("UNDEFINED", name)) { /* the table's own "!UNUSED!" */
     error = true;
-    mud_log("SYSERR: Object #{:d} ({}) uses '{}' spell #{:d}.", obj_get_vnum(g, obj), obj_get_short_description(obj),
+    mud_log("SYSERR: Object #{:d} ({}) uses '{}' spell #{:d}.", raw_or_none(obj_get_vnum(g, obj)), obj_get_short_description(obj),
             name, spell);
   }
   return error;
@@ -77,7 +77,7 @@ bool check_object_level(GameWorld *g, obj_data *obj, int val)
 {
   if (obj_get_value(obj, val) >= 0)
     return false;
-  mud_log("SYSERR: Object #{:d} ({}) has out of range level #{:d}.", obj_get_vnum(g, obj),
+  mud_log("SYSERR: Object #{:d} ({}) has out of range level #{:d}.", raw_or_none(obj_get_vnum(g, obj)),
           obj_get_short_description(obj), obj_get_value(obj, val));
   return true;
 }
@@ -85,17 +85,17 @@ bool check_object_level(GameWorld *g, obj_data *obj, int val)
 void check_object(GameWorld *g, obj_data *obj)
 {
   if (obj_get_weight(obj) < 0)
-    mud_log("SYSERR: Object #{:d} ({}) has negative weight ({:d}).", obj_get_vnum(g, obj),
+    mud_log("SYSERR: Object #{:d} ({}) has negative weight ({:d}).", raw_or_none(obj_get_vnum(g, obj)),
             obj_get_short_description(obj), obj_get_weight(obj));
   if (obj_get_cost_per_day(obj) < 0)
-    mud_log("SYSERR: Object #{:d} ({}) has negative cost/day ({:d}).", obj_get_vnum(g, obj),
+    mud_log("SYSERR: Object #{:d} ({}) has negative cost/day ({:d}).", raw_or_none(obj_get_vnum(g, obj)),
             obj_get_short_description(obj), obj_get_cost_per_day(obj));
 
   switch (obj_get_type_flag(obj)) {
     case ITEM_DRINKCON:
     case ITEM_FOUNTAIN:
       if (obj_get_value(obj, 0) > 0 && obj_get_value(obj, 1) > obj_get_value(obj, 0))
-        mud_log("SYSERR: Object #{:d} ({}) contains ({:d}) more than maximum ({:d}).", obj_get_vnum(g, obj),
+        mud_log("SYSERR: Object #{:d} ({}) contains ({:d}) more than maximum ({:d}).", raw_or_none(obj_get_vnum(g, obj)),
                 obj_get_short_description(obj), obj_get_value(obj, 1), obj_get_value(obj, 0));
       break;
     case ITEM_SCROLL:
@@ -110,7 +110,7 @@ void check_object(GameWorld *g, obj_data *obj)
       check_object_level(g, obj, 0);
       check_object_spell_number(g, obj, 3);
       if (obj_get_value(obj, 2) > obj_get_value(obj, 1))
-        mud_log("SYSERR: Object #{:d} ({}) has more charges ({:d}) than maximum ({:d}).", obj_get_vnum(g, obj),
+        mud_log("SYSERR: Object #{:d} ({}) has more charges ({:d}) than maximum ({:d}).", raw_or_none(obj_get_vnum(g, obj)),
                 obj_get_short_description(obj), obj_get_value(obj, 2), obj_get_value(obj, 1));
       break;
   }
@@ -137,7 +137,7 @@ io::loaded<void> read_object(GameWorld *g, io::text_reader &in, obj_vnum vnum)
     return std::unexpected(in.fail(str_format("object #{:d} is defined twice", vnum)));
   g->obj_index.emplace(vnum);
   g->obj_proto.emplace(vnum);
-  index_data *index = obj_index_of(g, vnum);
+  obj_index_data *index = obj_index_of(g, vnum);
   index->vnum       = vnum;
   index->number     = 0;
   index->func       = nullptr;
@@ -289,7 +289,7 @@ void write_object(GameWorld *g, io::text_writer &out, obj_data *obj)
 {
   std::string action(obj_get_action_description(obj));
   strip_cr(action);
-  out.print("#{:d}\n{}~\n{}~\n{}~\n{}~\n", obj_get_vnum(g, obj), or_if_empty(obj_get_name(obj), "undefined"),
+  out.print("#{:d}\n{}~\n{}~\n{}~\n{}~\n", raw_or_none(obj_get_vnum(g, obj)), or_if_empty(obj_get_name(obj), "undefined"),
             or_if_empty(obj_get_short_description(obj), "undefined"), or_if_empty(obj_get_description(obj), "undefined"), action);
 
   std::array<std::string, 12> flags;
@@ -334,7 +334,7 @@ void write_object(GameWorld *g, io::text_writer &out, obj_data *obj)
 
 io::loaded<void> read_object_file(GameWorld *g, io::text_reader &in)
 {
-  return read_records(in, "obj", [g](io::text_reader &r, int vnum) { return read_object(g, r, vnum); });
+  return read_records(in, "obj", [g](io::text_reader &r, int vnum) { return read_object(g, r, obj_vnum{vnum}); });
 }
 
 bool save_objects(GameWorld *g, struct zone_data *zone)
@@ -345,7 +345,7 @@ bool save_objects(GameWorld *g, struct zone_data *zone)
   }
 
   io::text_writer out(str_format("{}{:d}.obj", OBJ_PREFIX, zone->number));
-  for (obj_vnum vnum : g->obj_proto.vnums_in(genolc_zone_bottom(g, zone), zone->top))
+  for (obj_vnum vnum : g->obj_proto.vnums_in(obj_vnum{genolc_zone_bottom(g, zone)}, obj_vnum{zone->top}))
     if (obj_data *obj = obj_proto_of(g, vnum))
       write_object(g, out, obj);
   out.write("$~\n");

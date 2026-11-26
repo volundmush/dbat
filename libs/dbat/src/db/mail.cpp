@@ -225,7 +225,7 @@ static void postmaster_receive_mail(GameWorld *g, struct char_data *ch, struct c
   }
   while (has_mail(g, char_get_idnum(ch))) {
     obj              = create_obj(g);
-    obj_set_item_number(obj, NOTHING);
+    obj_set_item_number(obj, std::nullopt);
 
     obj_set_type_flag(obj, ITEM_NOTE);
     obj_get_wear_flags(obj) = {};

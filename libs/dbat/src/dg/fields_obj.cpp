@@ -150,8 +150,8 @@ const auto obj_fields = std::to_array<field<obj_data>>({
     {"val7", value_field<7>},
     {"vnum", [](const field_query &q, obj_data *o) -> result {
        if (q.has_arg())
-         return number((int)(obj_get_vnum(q.g, o) == parse_int(q.subfield)));
-       return number(obj_get_vnum(q.g, o));
+         return number((int)(raw_or_none(obj_get_vnum(q.g, o)) == parse_int(q.subfield))); /* quirk: -1 matches an object with no prototype */
+       return number(raw_or_none(obj_get_vnum(q.g, o)));
      }},
     {"weight", [](const field_query &q, obj_data *o) -> result {
        if (q.has_arg()) {

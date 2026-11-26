@@ -172,7 +172,7 @@ static void log_dupe_objects(GameWorld *g, struct obj_data *obj1, struct obj_dat
 {
   mudlog(g, LOG_BRF, ADMLVL_GOD, true, "DUPE: Dupe object found: {} [{:d}] [{:d}:{:d}]",
          or_if_empty(obj_get_short_description(obj1), "<No name>"),
-         obj_get_vnum(g, obj1), (long long)obj_get_generation(obj1), obj_get_unique_id(obj1));
+         raw_or_none(obj_get_vnum(g, obj1)), (long long)obj_get_generation(obj1), obj_get_unique_id(obj1));
   mudlog(g, LOG_BRF, ADMLVL_GOD, true, "DUPE: First: In room: {:d} ({}), In object: {}, Carried by: {}, Worn by: {}",
          obj_get_in_room(obj1),
          obj_get_in_room(obj1) == NOWHERE ? "Nowhere" : room_get_name(g, obj_get_in_room(obj1)),
@@ -220,13 +220,13 @@ std::string sprintuniques(GameWorld *g, obj_vnum low, obj_vnum high)
   for (int i = 0; i < NUM_OBJ_UNIQUE_POOLS; i++) {
     bool header = false;
     for (struct obj_unique_hash_elem *q = g->obj_unique_hash_pools[i]; q; q = q->next_e)
-      if (obj_get_vnum(g, q->obj) >= low && obj_get_vnum(g, q->obj) <= high) {
+      if (const int v = raw_or_none(obj_get_vnum(g, q->obj)); v >= low.value && v <= high.value) { /* raw: a low of -1 takes those with no prototype */
         if (!header) {
           header = true;
           str += str_format("|-Hash {:d}\r\n", i);
         }
         str += str_format("| |- [@g{:>6d}@n] - [@y{:>10d}:{:<19d}@n] - {}\r\n",
-                          obj_get_vnum(g, q->obj), (long long)q->generation, q->unique_id,
+                          raw_or_none(obj_get_vnum(g, q->obj)), (long long)q->generation, q->unique_id,
                           or_if_empty(obj_get_short_description(q->obj), "<Unknown>"));
       }
   }
@@ -278,7 +278,7 @@ struct obj_data *read_object(GameWorld *g, obj_vnum nr)
 
   copy_proto_script(obj_proto_of(g, i), obj);
   assign_triggers(g, obj);
-  if (obj_get_vnum(g, obj) == 65) {
+  if (obj_get_vnum(g, obj) == obj_vnum{65}) {
     obj_set_healcharge(obj, 20);
   }
   if (obj_get_type_flag(obj) == ITEM_FOOD) {
@@ -309,7 +309,7 @@ void clear_object(struct obj_data *obj)
 {
   *obj = obj_data{}; /* each field's initial value: it holds containers, so it must never be memset */
 
-  obj_set_item_number(obj, NOTHING);
+  obj_set_item_number(obj, std::nullopt);
   obj_set_in_room(obj, NOWHERE);
   obj_set_worn_on(obj, NOWHERE);
 }

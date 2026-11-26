@@ -50,7 +50,7 @@ void assemblyBootAssemblies(GameWorld *g)
     return;
   }
 
-  obj_vnum lVnum = NOTHING;
+  std::optional<obj_vnum> lVnum; /* the assembly being read, or none */
   while (std::optional<std::string_view> line = file->line()) {
     std::string_view rest = *line;
     std::string tag       = take_word(rest);
@@ -65,8 +65,8 @@ void assemblyBootAssemblies(GameWorld *g)
       if (!(f.number(part) && f.number(extract) && f.number(in_room))) {
         mud_log("SYSERR: bootAssemblies(): Invalid format in file {}, line {:d}: szTag={}, szLine={}.",
                 ASSEMBLIES_FILE, lineno, tag, rest);
-      } else if (!assemblyAddComponent(g, lVnum, part, extract, in_room)) {
-        mud_log("SYSERR: bootAssemblies(): Could not add component #{:d} to assembly #{:d}.", part, lVnum);
+      } else if (!lVnum || !assemblyAddComponent(g, *lVnum, obj_vnum{part}, extract, in_room)) {
+        mud_log("SYSERR: bootAssemblies(): Could not add component #{:d} to assembly #{:d}.", part, raw_or_none(lVnum));
       }
     } else if (str_eq_nocase(tag, "Vnum")) {
       std::string type;
@@ -76,17 +76,19 @@ void assemblyBootAssemblies(GameWorld *g)
         return w;
       };
       io::fields f(rest.substr(rest.starts_with('#') ? 1 : rest.size()));
-      int iType = -1;
-      if (!(f.number(lVnum) && f.word(type))) {
+      int iType = -1, raw = -1;
+      bool read = f.number(raw);
+      lVnum     = obj_vnum{raw};
+      if (!(read && f.word(type))) {
         mud_log("SYSERR: bootAssemblies(): Invalid format in file {}, line {:d}.", ASSEMBLIES_FILE, lineno);
-        lVnum = NOTHING;
+        lVnum = std::nullopt;
       } else if ((iType = search_block(type, AssemblyTypes, true)) < 0) {
         mud_log("SYSERR: bootAssemblies(): Invalid type '{}' for assembly vnum #{:d} at line {:d}.", lower_case(type),
-                lVnum, lineno);
-        lVnum = NOTHING;
-      } else if (!assemblyCreate(g, lVnum, iType)) {
-        mud_log("SYSERR: bootAssemblies(): Could not create assembly for vnum #{:d}, type {}.", lVnum, lower_case(type));
-        lVnum = NOTHING;
+                raw, lineno);
+        lVnum = std::nullopt;
+      } else if (!assemblyCreate(g, *lVnum, iType)) {
+        mud_log("SYSERR: bootAssemblies(): Could not create assembly for vnum #{:d}, type {}.", raw, lower_case(type));
+        lVnum = std::nullopt;
       }
     } else {
       mud_log("SYSERR: Invalid tag '{}' in file {}, line #{:d}.", tag, ASSEMBLIES_FILE, lineno);
@@ -115,7 +117,7 @@ void assemblyListToChar(GameWorld *g, struct char_data *pCharacter)
   std::string szAssmType;
   long i                            = 0; // Outer iterator.
   long j                            = 0; // Inner iterator.
-  obj_vnum lRnum                    = 0; // An object vnum, checked against obj_proto.
+  obj_vnum lRnum{0};                     // An object vnum, checked against obj_proto.
 
   if (pCharacter == nullptr) {
     mud_log("SYSERR: assemblyListAssembliesToChar(): NULL 'pCharacter'.");
@@ -145,7 +147,7 @@ void assemblyListToChar(GameWorld *g, struct char_data *pCharacter)
           mud_log("SYSERR: assemblyListToChar(): Invalid component vnum #{:d} in assembly for vnum #{:d}.",
                   g->g_pAssemblyTable[i].pComponents[j].lVnum, g->g_pAssemblyTable[i].lVnum);
         } else {
-          szBuffer = str_format(" {:>5d}: {:<20.20} Extract={:<3.3} InRoom={:<3.3}\r\n", +g->g_pAssemblyTable[i].pComponents[j].lVnum,
+          szBuffer = str_format(" {:>5d}: {:<20.20} Extract={:<3.3} InRoom={:<3.3}\r\n", g->g_pAssemblyTable[i].pComponents[j].lVnum,
                                 obj_get_short_description(obj_proto_of(g, lRnum)),
                                 (g->g_pAssemblyTable[i].pComponents[j].bExtract ? "Yes" : "No"),
                                 (g->g_pAssemblyTable[i].pComponents[j].bInRoom ? "Yes" : "No"));
@@ -200,7 +202,7 @@ bool assemblyCheckComponents(GameWorld *g, obj_vnum lVnum, struct char_data *pCh
 {
   bool bOk                             = true;
   long i                               = 0;
-  obj_vnum lRnum                       = 0;
+  obj_vnum lRnum{0};
   struct obj_data **ppComponentObjects = nullptr;
   ASSEMBLY *pAssembly                  = nullptr;
 
@@ -266,7 +268,7 @@ bool assemblyCreate(GameWorld *g, obj_vnum lVnum, int iAssembledType)
   long lTop                   = 0;
   ASSEMBLY *pNewAssemblyTable = nullptr;
 
-  if (lVnum < 0)
+  if (lVnum.value < 0)
     return (false);
   else if (iAssembledType < 0 || iAssembledType >= MAX_ASSM)
     return (false);
@@ -364,15 +366,15 @@ int assemblyGetType(GameWorld *g, obj_vnum lVnum)
   return ((int)pAssembly->uchAssemblyType);
 }
 
-obj_vnum assemblyFindAssembly(GameWorld *g, std::string_view pszAssemblyName)
+std::optional<obj_vnum> assemblyFindAssembly(GameWorld *g, std::string_view pszAssemblyName)
 {
-  long i         = 0;
-  obj_vnum lRnum = NOTHING;
+  long i = 0;
+  obj_vnum lRnum{0};
 
   if (g->g_pAssemblyTable == nullptr)
-    return (-1);
+    return std::nullopt;
   else if (pszAssemblyName.empty())
-    return (-1);
+    return std::nullopt;
 
   for (i = 0; i < g->g_lNumAssemblies; i++) {
     if (!obj_proto_of(g, lRnum = g->g_pAssemblyTable[i].lVnum))
@@ -381,7 +383,7 @@ obj_vnum assemblyFindAssembly(GameWorld *g, std::string_view pszAssemblyName)
       return (g->g_pAssemblyTable[i].lVnum);
   }
 
-  return (-1);
+  return std::nullopt;
 }
 
 static long assemblyGetAssemblyIndex(GameWorld *g, obj_vnum lVnum)

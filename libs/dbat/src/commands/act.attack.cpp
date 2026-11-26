@@ -1322,7 +1322,7 @@ void throw_object(GameWorld *g, struct char_data *ch, std::string_view argument,
   }
   if (char_get_preference(ch) == PREFERENCE_KI)
     damage -= damage * 0.20;
-  if (obj_get_vnum(g, obj) == 5899 || obj_get_vnum(g, obj) == 5898)
+  if (obj_get_vnum(g, obj) == obj_vnum{5899} || obj_get_vnum(g, obj) == obj_vnum{5898})
     damage *= 0.35;
   hurt(g, 0, 0, ch, vict, nullptr, damage, 0);
   obj_from_char(g, obj);

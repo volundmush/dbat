@@ -53,7 +53,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
   struct char_data *ch = th_player(g, "Fuzzy", ADMLVL_IMPL);
   char_set_rp(ch, 400);
   char_set_gold(ch, 100000);
-  obj_to_char(g, read_object(g, 301), ch); /* the sword iedit and rpp 14 work on */
+  obj_to_char(g, read_object(g, obj_vnum{301}), ch); /* the sword iedit and rpp 14 work on */
   th_type(g, ch, OPENERS[data[0] % std::size(OPENERS)]);
 
   size_t used = 1;

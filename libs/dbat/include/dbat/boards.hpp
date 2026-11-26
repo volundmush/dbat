@@ -44,6 +44,8 @@ struct board_info {
 void init_boards(GameWorld *g);
 struct board_info *create_new_board(GameWorld *g, obj_vnum board_vnum);
 struct board_info *locate_board(GameWorld *g, obj_vnum board_vnum);
+/* The vnum of a board object's board. quirk: one with no prototype is board -1, which is made if need be */
+obj_vnum board_vnum_of(GameWorld *g, const struct obj_data *obj);
 bool save_board(GameWorld *g, struct board_info *board);
 void clear_boards(GameWorld *g);
 

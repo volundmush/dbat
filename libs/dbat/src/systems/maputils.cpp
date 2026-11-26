@@ -21,13 +21,13 @@
 #include "dbat/game_world.hpp"
 
 
-static void ping_ship(GameWorld *g, obj_vnum vnum, obj_vnum vnum2)
+static void ping_ship(GameWorld *g, std::optional<obj_vnum> vnum, std::optional<obj_vnum> vnum2)
 {
 
   struct obj_data *controls = nullptr, *obj = nullptr;
   bool found = false;
 
-  if (vnum2 == -1) {
+  if (!vnum2) {
     return;
   }
 
@@ -36,7 +36,7 @@ static void ping_ship(GameWorld *g, obj_vnum vnum, obj_vnum vnum2)
       if (!(obj = find_control(g, tch))) {
         continue;
       }
-      if (obj_get_value(obj, 0) == vnum && vnum != vnum2) {
+      if (obj_get_value(obj, 0) == raw_or_none(vnum) && vnum != vnum2) {
         controls = obj;
         found    = true;
       }
@@ -48,7 +48,7 @@ static void ping_ship(GameWorld *g, obj_vnum vnum, obj_vnum vnum2)
   }
 }
 
-static bool checkship(GameWorld *g, room_vnum rnum, obj_vnum vnum)
+static bool checkship(GameWorld *g, room_vnum rnum, std::optional<obj_vnum> vnum)
 {
   bool there = false;
 
@@ -64,7 +64,7 @@ static bool checkship(GameWorld *g, room_vnum rnum, obj_vnum vnum)
   return there;
 }
 
-static std::string getmapchar(GameWorld *g, room_vnum rnum, struct char_data *ch, room_vnum start, obj_vnum vnum)
+static std::string getmapchar(GameWorld *g, room_vnum rnum, struct char_data *ch, room_vnum start, std::optional<obj_vnum> vnum)
 {
   std::string mapchar;
   bool there = false, enemy = false;
@@ -279,7 +279,7 @@ static MapStruct findcoord(GameWorld *g, room_vnum rnum)
   return coords;
 }
 
-void printmap(GameWorld *g, room_vnum rnum, struct char_data *ch, int type, obj_vnum vnum)
+void printmap(GameWorld *g, room_vnum rnum, struct char_data *ch, int type, std::optional<obj_vnum> vnum)
 {
   int x = 0, lasty = -1;
   int y = 0;

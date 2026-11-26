@@ -47,13 +47,13 @@ void report_rooms(GameWorld *, int count)
 void report_mobs(GameWorld *, int count)
 {
   mud_log("   {:d} mobs, {:d} bytes in index, {:d} bytes in prototypes.", count,
-          static_cast<int>(sizeof(index_data)) * count, static_cast<int>(sizeof(char_data)) * count);
+          static_cast<int>(sizeof(mob_index_data)) * count, static_cast<int>(sizeof(char_data)) * count);
 }
 
 void report_objects(GameWorld *, int count)
 {
   mud_log("   {:d} objs, {:d} bytes in index, {:d} bytes in prototypes.", count,
-          static_cast<int>(sizeof(index_data)) * count, static_cast<int>(sizeof(obj_data)) * count);
+          static_cast<int>(sizeof(obj_index_data)) * count, static_cast<int>(sizeof(obj_data)) * count);
 }
 
 void report_zones(GameWorld *, int count)

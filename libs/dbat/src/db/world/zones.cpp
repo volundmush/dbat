@@ -240,36 +240,36 @@ bool save_zone(GameWorld *g, struct zone_data *zone_num)
         comment = char_get_sdesc(mob_proto_of(g, mob_vnum{cmd->arg1}));
         break;
       case 'O':
-        arg1    = obj_index_of(g, cmd->arg1)->vnum;
+        arg1    = obj_index_of(g, obj_vnum{cmd->arg1})->vnum.value;
         arg2    = cmd->arg2;
         arg3    = cmd->arg3;
         arg4    = cmd->arg4;
         arg5    = cmd->arg5;
-        comment = obj_get_short_description(obj_proto_of(g, cmd->arg1));
+        comment = obj_get_short_description(obj_proto_of(g, obj_vnum{cmd->arg1}));
         break;
       case 'G':
-        arg1    = obj_index_of(g, cmd->arg1)->vnum;
+        arg1    = obj_index_of(g, obj_vnum{cmd->arg1})->vnum.value;
         arg2    = cmd->arg2;
         arg3    = -1;
         arg4    = -1;
         arg5    = cmd->arg5;
-        comment = obj_get_short_description(obj_proto_of(g, cmd->arg1));
+        comment = obj_get_short_description(obj_proto_of(g, obj_vnum{cmd->arg1}));
         break;
       case 'E':
-        arg1    = obj_index_of(g, cmd->arg1)->vnum;
+        arg1    = obj_index_of(g, obj_vnum{cmd->arg1})->vnum.value;
         arg2    = cmd->arg2;
         arg3    = cmd->arg3;
         arg4    = -1;
         arg5    = cmd->arg5;
-        comment = obj_get_short_description(obj_proto_of(g, cmd->arg1));
+        comment = obj_get_short_description(obj_proto_of(g, obj_vnum{cmd->arg1}));
         break;
       case 'P':
-        arg1    = obj_index_of(g, cmd->arg1)->vnum;
+        arg1    = obj_index_of(g, obj_vnum{cmd->arg1})->vnum.value;
         arg2    = cmd->arg2;
-        arg3    = obj_index_of(g, cmd->arg3)->vnum;
+        arg3    = obj_index_of(g, obj_vnum{cmd->arg3})->vnum.value;
         arg4    = -1;
         arg5    = cmd->arg5;
-        comment = obj_get_short_description(obj_proto_of(g, cmd->arg1));
+        comment = obj_get_short_description(obj_proto_of(g, obj_vnum{cmd->arg1}));
         break;
       case 'D':
         arg1    = cmd->arg1;
@@ -279,8 +279,8 @@ bool save_zone(GameWorld *g, struct zone_data *zone_num)
         break;
       case 'R':
         arg1    = cmd->arg1;
-        arg2    = obj_index_of(g, cmd->arg2)->vnum;
-        comment = obj_get_short_description(obj_proto_of(g, cmd->arg2));
+        arg2    = obj_index_of(g, obj_vnum{cmd->arg2})->vnum.value;
+        comment = obj_get_short_description(obj_proto_of(g, obj_vnum{cmd->arg2}));
         arg3    = -1;
         break;
       case 'T':

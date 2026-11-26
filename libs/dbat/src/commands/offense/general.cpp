@@ -448,7 +448,7 @@ ACMD(do_flee)
       }
 
       for (obj_data *wall : room_contents(g, char_get_in_room(ch))) {
-        if (obj_get_vnum(g, wall) == 79) {
+        if (obj_get_vnum(g, wall) == obj_vnum{79}) {
           if (obj_get_cost(wall) == attempt) {
             send_to_char(g, ch, "That direction has a glacial wall blocking it.\r\n");
             return;

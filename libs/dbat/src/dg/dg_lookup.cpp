@@ -89,7 +89,7 @@ obj_data *get_object_in_equip(GameWorld *g, char_data *ch, std::string_view name
         if (id == obj_get_id(obj))
           return (obj);
   } else if (is_number(name)) {
-    obj_vnum ovnum = parse_int(name);
+    obj_vnum ovnum{parse_int(name)};
     for (j = 0; j < NUM_WEARS; j++)
       if ((obj = char_get_equipment(ch, j)))
         if (obj_get_vnum(g, obj) == ovnum)

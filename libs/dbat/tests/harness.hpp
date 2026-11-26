@@ -2,10 +2,24 @@
 
 /* Runs a whole game inside a test: no sockets, no real data/ files. */
 #include <ctime>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <type_traits>
 
 #include "dbat/consts/types.hpp"
+
+/* A vnum as the game prints it, -1 for none: for a getter that gives an int on one tree and an optional on another */
+inline int printed_vnum(int v) { return v; }
+template <typename V> int printed_vnum(const std::optional<V> &v) { return v ? vnum_raw(*v) : -1; }
+/* Stores raw, -1 as none, into a field that is an int on one tree and an optional vnum on another */
+template <typename F> void set_vnum_or_none(F &field, int raw)
+{
+  if constexpr (std::is_same_v<F, int>)
+    field = raw;
+  else
+    field = vnum_or_none<typename F::value_type>(raw);
+}
 
 /* The test sources are built against older trees too (tools/cmdcompare.py), so they reach a connection's account
    through these, whichever way the tree keeps it: on the descriptor itself, or as its acct. */

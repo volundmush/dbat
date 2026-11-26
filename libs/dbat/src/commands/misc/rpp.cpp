@@ -79,21 +79,21 @@ namespace {
     int min_level;
     obj_vnum first;    /* the vnums handed over, first to last... */
     obj_vnum last;
-    obj_vnum doubled;  /* ...two of each from this one on; 0: none */
+    std::optional<obj_vnum> doubled; /* ...two of each from this one on, if any */
     int heavy;         /* the item's weight set to this; 0: as it is */
     bool bank_wording; /* quirk: the receipt says the RPP came from the Bank */
     bool crowded_receipt; /* quirk: carrying too many items sends the receipt instead */
   };
   constexpr auto RPP_STORE = std::to_array<rpp_item>({
-    {20, 26, 13, 50, 1110, 1119, 1117, 0, false, false},     /* Stardust Equipment Set */
-    {5, 2, 1, 40, 1120, 1120, 0, 0, true, false},            /* Platinum Masamune */
-    {5, 2, 1, 40, 1121, 1121, 0, 0, false, false},           /* Obsidian Dirk */
-    {5, 2, 1, 40, 1122, 1122, 0, 0, false, false},           /* Emerald Javelin */
-    {5, 2, 1, 40, 1123, 1123, 0, 0, false, true},            /* Ivory Cane */
-    {5, 2, 1, 40, 1124, 1124, 0, 0, false, false},           /* Hyper X65 Cannon */
-    {5, 2, 1, 40, 1125, 1125, 0, 0, false, false},           /* Jagged Rock */
-    {8, 10000000, 1, 0, 1126, 1126, 0, 10000000, false, false}, /* Kachin Mountain */
-    {15, 2, 1, 0, 1127, 1127, 0, 0, false, false},           /* Spar Booster */
+    {20, 26, 13, 50, obj_vnum{1110}, obj_vnum{1119}, obj_vnum{1117}, 0, false, false},     /* Stardust Equipment Set */
+    {5, 2, 1, 40, obj_vnum{1120}, obj_vnum{1120}, std::nullopt, 0, true, false},            /* Platinum Masamune */
+    {5, 2, 1, 40, obj_vnum{1121}, obj_vnum{1121}, std::nullopt, 0, false, false},           /* Obsidian Dirk */
+    {5, 2, 1, 40, obj_vnum{1122}, obj_vnum{1122}, std::nullopt, 0, false, false},           /* Emerald Javelin */
+    {5, 2, 1, 40, obj_vnum{1123}, obj_vnum{1123}, std::nullopt, 0, false, true},            /* Ivory Cane */
+    {5, 2, 1, 40, obj_vnum{1124}, obj_vnum{1124}, std::nullopt, 0, false, false},           /* Hyper X65 Cannon */
+    {5, 2, 1, 40, obj_vnum{1125}, obj_vnum{1125}, std::nullopt, 0, false, false},           /* Jagged Rock */
+    {8, 10000000, 1, 0, obj_vnum{1126}, obj_vnum{1126}, std::nullopt, 10000000, false, false}, /* Kachin Mountain */
+    {15, 2, 1, 0, obj_vnum{1127}, obj_vnum{1127}, std::nullopt, 0, false, false},           /* Spar Booster */
   });
 
   void receipt(GameWorld *g, struct char_data *ch, const rpp_item &item)
@@ -362,9 +362,10 @@ void handle_rpp_store(GameWorld *g, struct char_data *ch, int choice)
     return;
   }
 
-  for (obj_vnum vnum = item.first; vnum <= item.last; vnum++) {
+  for (int v = item.first.value; v <= item.last.value; v++) {
+    const obj_vnum vnum{v};
     hand_over(g, ch, vnum, item.heavy);
-    if (item.doubled && vnum >= item.doubled)
+    if (item.doubled && vnum >= *item.doubled)
       hand_over(g, ch, vnum, item.heavy);
   }
   char_set_rp(ch, char_get_rp(ch) - item.cost);

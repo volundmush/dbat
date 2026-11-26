@@ -52,7 +52,7 @@ namespace {
 
   struct obj_data *thing(GameWorld *g, struct char_data *ch, const char *name, int type)
   {
-    struct obj_data *obj = read_object(g, 70);
+    struct obj_data *obj = read_object(g, obj_vnum{70});
     obj_set_name(obj, name);
     obj_set_type_flag(obj, type);
     obj_to_char(g, obj, ch);
@@ -61,7 +61,7 @@ namespace {
 
   struct obj_data *held(GameWorld *g, struct char_data *ch, const char *name, int type)
   {
-    struct obj_data *obj = read_object(g, 70);
+    struct obj_data *obj = read_object(g, obj_vnum{70});
     obj_set_name(obj, name);
     obj_set_type_flag(obj, type);
     equip_char(g, ch, obj, WEAR_WIELD2);
@@ -70,7 +70,7 @@ namespace {
 
   void board_here(GameWorld *g)
   {
-    struct obj_data *obj = read_object(g, 70);
+    struct obj_data *obj = read_object(g, obj_vnum{70});
     obj_set_name(obj, "board");
     obj_set_type_flag(obj, ITEM_BOARD);
     obj_to_room(g, obj, ARENA);

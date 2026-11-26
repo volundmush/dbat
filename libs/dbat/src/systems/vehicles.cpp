@@ -469,7 +469,7 @@ static void drive_outof_vehicle(GameWorld *g, struct char_data *ch, struct obj_d
 
   if (!(hatch = get_obj_in_list_type(g, ITEM_HATCH, room_get_contents(g, obj_get_in_room(vehicle))))) {
     send_to_char(g, ch, "@wNowhere to pilot out of.\r\n");
-  } else if (!(vehicle_in_out = find_vehicle_by_vnum(g, obj_get_value(hatch, 0)))) {
+  } else if (!(vehicle_in_out = find_vehicle_by_vnum(g, obj_vnum{obj_get_value(hatch, 0)}))) {
     send_to_char(g, ch, "@wYou can't pilot out anywhere!\r\n");
   } else {
     buf = str_format("{} @wexits {}.\r\n", obj_get_short_description(vehicle),
@@ -589,7 +589,7 @@ ACMD(do_warp)
     send_to_char(g, ch, "@wYou have nothing to control here!\r\n");
     return;
   }
-  if (!(vehicle = find_vehicle_by_vnum(g, obj_get_value(controls, 0)))) {
+  if (!(vehicle = find_vehicle_by_vnum(g, obj_vnum{obj_get_value(controls, 0)}))) {
     send_to_char(g, ch, "@wYou can't find anything to pilot.\r\n");
     return;
   }
@@ -605,7 +605,7 @@ ACMD(do_warp)
     send_to_char(g, ch, "Your ship needs to be in space to utilize its Instant Travel Warp Accelerator.\r\n");
     return;
   }
-  if (obj_get_vnum(g, vehicle) != 18400) {
+  if (obj_get_vnum(g, vehicle) != obj_vnum{18400}) {
     send_to_char(g, ch, "Your ship is not outfitted with an Instant Travel Warp Accelerator.\r\n");
     return;
   }
@@ -810,7 +810,7 @@ ACMD(do_drive)
              invalid_race(ch, controls)) {
     act(g, "@wYou are zapped by $p@w and instantly step away from it.", false, ch, controls, nullptr, act_to::actor);
     act(g, "@w$n@w is zapped by $p@w and instantly steps away from it.", false, ch, controls, nullptr, act_to::room);
-  } else if (!(vehicle = find_vehicle_by_vnum(g, obj_get_value(controls, 0)))) {
+  } else if (!(vehicle = find_vehicle_by_vnum(g, obj_vnum{obj_get_value(controls, 0)}))) {
     send_to_char(g, ch, "@wYou can't find anything to pilot.\r\n");
   } else {
 
@@ -1015,7 +1015,7 @@ ACMD(do_drive)
       else if (str_eq_nocase(arg, "land")) {
 
         if (arg2.empty()) {
-          if (obj_get_vnum(g, vehicle) >= 46000 && obj_get_vnum(g, vehicle) <= 46099) {
+          if (obj_get_vnum(g, vehicle) >= obj_vnum{46000} && obj_get_vnum(g, vehicle) <= obj_vnum{46099}) {
             send_to_char(g, ch, "@wLand on which pad? 1, 2, 3 or 4?\r\n");
             send_to_char(g, ch, "@CSpecial Ship Ability@D: @wpilot land (area name)\n@GExample@D: @wpilot land Nexus City\r\n");
             disp_ship_locations(g, ch, vehicle);
@@ -1025,7 +1025,7 @@ ACMD(do_drive)
           return;
         }
         room_vnum land_location = 50;
-        if (obj_get_vnum(g, vehicle) > 46099) {
+        if (obj_get_vnum(g, vehicle) > obj_vnum{46099}) {
           if (!str_eq_nocase(arg2, "1") && !str_eq_nocase(arg2, "2") && !str_eq_nocase(arg2, "3") && !str_eq_nocase(arg2, "4")) {
             send_to_char(g, ch, "@wLand on which pad? 1, 2, 3 or 4?\r\n");
             return;

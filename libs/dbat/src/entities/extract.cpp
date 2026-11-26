@@ -291,7 +291,7 @@ void extract_obj(GameWorld *g, struct obj_data *obj)
     obj_from_obj(g, obj);
 
   /* Get rid of the contents of the object, as well. */
-  if (obj_get_fellow_wall(g, obj) && obj_get_vnum(g, obj) == 79) {
+  if (obj_get_fellow_wall(g, obj) && obj_get_vnum(g, obj) == obj_vnum{79}) {
     struct obj_data *trash;
     trash = obj_get_fellow_wall(g, obj);
     obj_set_fellow_wall(obj, nullptr);
@@ -321,8 +321,8 @@ void extract_obj(GameWorld *g, struct obj_data *obj)
 
   obj_unregister(g, obj);
 
-  if (obj_get_item_number(obj) != NOTHING)
-    (obj_index_of(g, obj_get_item_number(obj))->number)--;
+  if (const std::optional<obj_vnum> nr = obj_get_item_number(obj))
+    (obj_index_of(g, *nr)->number)--;
 
   if (obj_get_script(obj))
     extract_script(g, obj);
@@ -332,12 +332,12 @@ void extract_obj(GameWorld *g, struct obj_data *obj)
   g->extracted_objects.push_back(obj);
 }
 
-void free_extracted_objects(GameWorld *g, obj_vnum vnum)
+void free_extracted_objects(GameWorld *g, std::optional<obj_vnum> vnum)
 {
   std::vector<struct obj_data *> now, later;
 
   for (struct obj_data *obj : g->extracted_objects)
-    (vnum == NOTHING || obj_get_item_number(obj) == vnum ? now : later).push_back(obj);
+    (!vnum || obj_get_item_number(obj) == vnum ? now : later).push_back(obj);
   g->extracted_objects.swap(later);
   for (struct obj_data *obj : now)
     free_obj(g, obj);
@@ -347,7 +347,7 @@ void finish_extractions(GameWorld *g)
 {
   free_extracted_triggers(g);
   finish_character_extractions(g);
-  free_extracted_objects(g, NOTHING);
+  free_extracted_objects(g, std::nullopt);
 }
 
 static void finish_character_extractions(GameWorld *g)

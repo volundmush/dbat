@@ -191,7 +191,7 @@ const auto char_fields = std::to_array<field<char_data>>({
        if (!q.has_arg()) /* the newest thing carried */
          return char_get_inventory(c) ? uid_text(char_get_inventory(c).newest()) : "";
        for (obj_data *obj : char_inventory(q.g, c))
-         if (obj_get_vnum(q.g, obj) == parse_int(q.subfield))
+         if (raw_or_none(obj_get_vnum(q.g, obj)) == parse_int(q.subfield)) /* quirk: -1 matches an object with no prototype */
            return uid_text(obj_get_id(obj));
        return "";
      }},

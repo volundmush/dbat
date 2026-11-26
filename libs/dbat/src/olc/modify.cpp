@@ -172,7 +172,7 @@ static void playing_string_cleanup(GameWorld *g, struct descriptor_data *d, int 
 
   if (char_plr_flagged(d->character, player_flag::writing)) {
     if (d->mail_to >= BOARD_MAGIC) {
-      struct board_info *board = locate_board(g, d->mail_to - BOARD_MAGIC);
+      struct board_info *board = locate_board(g, obj_vnum{d->mail_to - BOARD_MAGIC});
 
       if (action == STRINGADD_ABORT) {
         if (board_discard_message(board, d->str))

@@ -98,7 +98,7 @@ int item_in_list(GameWorld *g, std::string_view item, const id_list &list)
       if (io::c_atol(item.substr(1)) == obj_get_id(i))
         count++;
     } else if (is_number(item)) { /* by vnum */
-      if (obj_get_vnum(g, i) == parse_int(item))
+      if (raw_or_none(obj_get_vnum(g, i)) == parse_int(item)) /* quirk: -1 matches an object with no prototype */
         count++;
     } else if (isname(item, obj_get_name(i)))
       count++;

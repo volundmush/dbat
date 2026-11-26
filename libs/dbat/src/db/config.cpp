@@ -413,7 +413,7 @@ const int min_wizlist_lev = ADMLVL_GOD;
  * you will get a core dump when casting.
  */
 
-const obj_vnum portal_object = 2;
+const obj_vnum portal_object{2};
 
 /* Initial points pool size for points pool based character creation. */
 const int initial_points = 20;

@@ -10,10 +10,10 @@
 
 namespace {
   /* ... knowing mystic music this well, carrying an ocarina of this vnum unless it's 0 */
-  void musician(GameWorld *g, struct char_data *att, int skill = 100, obj_vnum ocarina = 8807)
+  void musician(GameWorld *g, struct char_data *att, int skill = 100, obj_vnum ocarina = obj_vnum{8807})
   {
     char_set_skills_base(att, SKILL_MYSTICMUSIC, skill);
-    if (ocarina)
+    if (vnum_raw(ocarina) != 0)
       carries_as(g, att, ocarina, "ocarina");
   }
 
@@ -77,7 +77,7 @@ namespace {
   void named(struct char_data *att, const char *name) { char_set_pc_name(att, name); }
 
   /* ... a bundle of silk of this vnum */
-  struct obj_data *silk(GameWorld *g, struct char_data *att, obj_vnum vnum = 16703, bool forged = false)
+  struct obj_data *silk(GameWorld *g, struct char_data *att, obj_vnum vnum = obj_vnum{16703}, bool forged = false)
   {
     struct obj_data *obj = read_object(g, vnum);
     if (forged)
@@ -96,7 +96,7 @@ namespace {
       room_set_flag(g, ARENA, *planet, true);
     struct obj_data *pole = wearing(g, att, "pole", WEAR_WIELD2, ITEM_FISHPOLE);
     obj_set_value(pole, 0, bait);
-    stock(g, {1000, 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009, 1010, 1011, 1012, 1013, 1014, 1015});
+    stock(g, {obj_vnum{1000}, obj_vnum{1001}, obj_vnum{1002}, obj_vnum{1003}, obj_vnum{1004}, obj_vnum{1005}, obj_vnum{1006}, obj_vnum{1007}, obj_vnum{1008}, obj_vnum{1009}, obj_vnum{1010}, obj_vnum{1011}, obj_vnum{1012}, obj_vnum{1013}, obj_vnum{1014}, obj_vnum{1015}});
     return pole;
   }
 
@@ -114,9 +114,9 @@ namespace {
   void runic(GameWorld *g, struct char_data *att, int ink = 24, int skill = 100)
   {
     char_set_skills_base(att, SKILL_RUNIC, skill);
-    carries_as(g, att, 3427, "brush");
+    carries_as(g, att, obj_vnum{3427}, "brush");
     if (ink >= 0)
-      obj_set_value(holding_as(g, att, "bottle", 3424), 6, ink);
+      obj_set_value(holding_as(g, att, "bottle", obj_vnum{3424}), 6, ink);
   }
 
   /* ... a cook by a campfire, or a stove, with the ingredients of these vnums and the meals in stock */
@@ -124,15 +124,15 @@ namespace {
   {
     char_set_skills_base(att, SKILL_COOKING, skill);
     if (stove) {
-      struct obj_data *fire = read_object(g, 70);
-      renumber(g, fire, 19093);
+      struct obj_data *fire = read_object(g, obj_vnum{70});
+      renumber(g, fire, obj_vnum{19093});
       obj_to_room(g, fire, ARENA);
     } else {
       thing_here(g, "campfire", ITEM_CAMPFIRE);
     }
     for (obj_vnum vnum : ingredients)
       carries_as(g, att, vnum, "ingredient");
-    stock(g, {1220, 1221, 1222, 1223, 1224, 1225, 1226, 1227, 1228, 1229, 1230, 1231, 1232, 1233, 1234, 1235, 1236, 1237});
+    stock(g, {obj_vnum{1220}, obj_vnum{1221}, obj_vnum{1222}, obj_vnum{1223}, obj_vnum{1224}, obj_vnum{1225}, obj_vnum{1226}, obj_vnum{1227}, obj_vnum{1228}, obj_vnum{1229}, obj_vnum{1230}, obj_vnum{1231}, obj_vnum{1232}, obj_vnum{1233}, obj_vnum{1234}, obj_vnum{1235}, obj_vnum{1236}, obj_vnum{1237}});
   }
 
   /* ... dressed as a demon, at a lava flow, with a blood ruby */
@@ -141,7 +141,7 @@ namespace {
     char_set_race(att, RACE_DEMON);
     char_set_skills_base(att, SKILL_STYLE, 100);
     room_set_geffect(g, ARENA, 3);
-    struct obj_data *ruby = holding_as(g, att, "ruby", 6600);
+    struct obj_data *ruby = holding_as(g, att, "ruby", obj_vnum{6600});
     if (hot)
       obj_extra_set(ruby, extra_flag::hot, true);
   }
@@ -151,7 +151,7 @@ namespace {
     char_set_class(att, CLASS_TSUNA);
     char_set_skills_base(att, SKILL_STYLE, style);
     room_set_sector_type(g, ARENA, SECT_WATER_SWIM);
-    stock(g, {19056, 19057, 19058});
+    stock(g, {obj_vnum{19056}, obj_vnum{19057}, obj_vnum{19058}});
   }
 
   void at_sea(GameWorld *g, struct char_data *att, room_vnum where = 4600)
@@ -165,20 +165,20 @@ namespace {
     char_set_race(att, RACE_DEMON);
     char_set_aff_abils_intel(att, 100);
     spirited(att, 10000000);
-    holding_as(g, att, "ash", 1305);
+    holding_as(g, att, "ash", obj_vnum{1305});
   }
 
   const auto list = std::to_array<scene>({
     /* misc/songs.cpp: song, and the verses the pulse plays */
     {"unskilled", "song", false, SETUP(), false, 1},
-    {"a musician without an instrument", "song", false, SETUP(musician(g, att, 100, 0);), false, 1},
+    {"a musician without an instrument", "song", false, SETUP(musician(g, att, 100, obj_vnum{0});), false, 1},
     {"a musician", "song", false, SETUP(musician(g, att);), false, 1},
     {"a beginner", "song", false, SETUP(musician(g, att, 30);), false, 1},
     {"a middling musician", "song", false, SETUP(musician(g, att, 60);), false, 1},
     {"an able musician", "song", false, SETUP(musician(g, att, 85);), false, 1},
     {"a musician", "song nonsense", false, SETUP(musician(g, att);), false, 1},
     {"a musician", "song safety", false, SETUP(musician(g, att);), false, 1},
-    {"a musician with the great ocarina", "song safety", false, SETUP(musician(g, att, 100, 8802);), false, 1},
+    {"a musician with the great ocarina", "song safety", false, SETUP(musician(g, att, 100, obj_vnum{8802});), false, 1},
     {"a drained musician", "song safety", false, SETUP(musician(g, att); drained(g, att);), false, 1},
     {"a musician", "song shadow", false, SETUP(musician(g, att);), false, 1},
     {"a beginner", "song shadow", false, SETUP(musician(g, att, 30);), false, 1},
@@ -200,7 +200,7 @@ namespace {
     {"a musician", "song teleport konack", false, SETUP(musician(g, att);), false, 1},
     {"a musician", "song teleport aether", false, SETUP(musician(g, att);), false, 1},
     {"a musician playing", "song", false, SETUP(musician(g, att); char_set_powerattack(att, SONG_SAFETY);), false, 1},
-    {"playing, the instrument lost", "song", false, SETUP(musician(g, att, 100, 0); playing(g, att, SONG_SAFETY);), false, 1},
+    {"playing, the instrument lost", "song", false, SETUP(musician(g, att, 100, obj_vnum{0}); playing(g, att, SONG_SAFETY);), false, 1},
     {"a beginner playing", "song", false, SETUP(musician(g, att, 10); playing(g, att, SONG_SAFETY);), false, 2},
     {"playing the Song of Safety alone", "song", false, SETUP(musician(g, att); limbs_hurt(att); playing(g, att, SONG_SAFETY);), false, 2},
     {"playing the Song of Safety to the group", "song", false, SETUP(musician(g, att); group(g, att, victim); limbs_hurt(victim); playing(g, att, SONG_SAFETY);), false, 2},
@@ -238,7 +238,7 @@ namespace {
     {"choosing", "preference weapon", false, SETUP(), false, 1},
     {"choosing", "preference magic", false, SETUP(), false, 1},
     {"chosen already", "preference ki", false, SETUP(char_set_preference(att, PREFERENCE_H2H);), false, 1},
-    {"rich, at level 50", "rpp 12 1", false, SETUP(char_set_rp(att, 10000); char_set_class_level(att, 50); stock(g, {1110, 1111, 1112, 1113, 1114, 1115, 1116, 1117, 1118, 1119});), false, 1},
+    {"rich, at level 50", "rpp 12 1", false, SETUP(char_set_rp(att, 10000); char_set_class_level(att, 50); stock(g, {obj_vnum{1110}, obj_vnum{1111}, obj_vnum{1112}, obj_vnum{1113}, obj_vnum{1114}, obj_vnum{1115}, obj_vnum{1116}, obj_vnum{1117}, obj_vnum{1118}, obj_vnum{1119}});), false, 1},
     {"rich", "rpp 12 2", false, SETUP(char_set_rp(att, 10000); char_set_class_level(att, 50);), false, 1},
     {"rich", "rpp 12 3", false, SETUP(char_set_rp(att, 10000); char_set_class_level(att, 50);), false, 1},
     {"rich", "rpp 12 4", false, SETUP(char_set_rp(att, 10000); char_set_class_level(att, 50);), false, 1},
@@ -389,7 +389,7 @@ namespace {
     {"Galeos, practised, at level 100", "scry namek", false, SETUP(named(att, "Galeos"); char_set_practice_points(g, att, 3000); char_set_class_level(att, 100);), false, 1},
     {"a human", "ashcloud 1", false, SETUP(), false, 1},
     {"a demon", "ashcloud", false, SETUP(ashes(g, att);), false, 1},
-    {"a demon, by ash", "ashcloud 1", false, SETUP(ashes(g, att); obj_to_room(g, read_object(g, 1306), ARENA);), false, 1},
+    {"a demon, by ash", "ashcloud 1", false, SETUP(ashes(g, att); obj_to_room(g, read_object(g, obj_vnum{1306}), ARENA);), false, 1},
     {"a demon without ash", "ashcloud 1", false, SETUP(char_set_race(att, RACE_DEMON);), false, 1},
     {"a demon", "ashcloud 4", false, SETUP(ashes(g, att);), false, 1},
     {"a drained demon", "ashcloud 1", false, SETUP(ashes(g, att); drained(g, att);), false, 1},
@@ -400,9 +400,9 @@ namespace {
     {"a demon", "ashcloud 2", false, SETUP(ashes(g, att);), false, 2},
     {"a demon", "ashcloud 3", false, SETUP(ashes(g, att); char_set_aff_abils_con(att, 1);), false, 2},
     {"a demon, by the frail", "ashcloud 3", false, SETUP(ashes(g, att); char_set_aff_abils_con(victim, 1); char_set_aff_abils_con(cast.helper, 1);), false, 4},
-    {"in burning ash", "ashcloud", false, SETUP(struct obj_data *cloud = read_object(g, 1306); obj_set_cost(cloud, 2); obj_to_room(g, cloud, ARENA); char_set_aff_abils_con(att, 1); ash_burn(g, att);), false, 4},
-    {"in burning ash, eyes shut", "ashcloud", false, SETUP(struct obj_data *cloud = read_object(g, 1306); obj_to_room(g, cloud, ARENA); char_set_aff_abils_con(att, 1); char_plr_set(att, player_flag::eyec, true); ash_burn(g, att);), false, 1},
-    {"an icer in burning ash", "ashcloud", false, SETUP(struct obj_data *cloud = read_object(g, 1306); obj_to_room(g, cloud, ARENA); char_set_race(att, RACE_ICER); char_set_aff_abils_con(att, 1); ash_burn(g, att);), false, 1},
+    {"in burning ash", "ashcloud", false, SETUP(struct obj_data *cloud = read_object(g, obj_vnum{1306}); obj_set_cost(cloud, 2); obj_to_room(g, cloud, ARENA); char_set_aff_abils_con(att, 1); ash_burn(g, att);), false, 4},
+    {"in burning ash, eyes shut", "ashcloud", false, SETUP(struct obj_data *cloud = read_object(g, obj_vnum{1306}); obj_to_room(g, cloud, ARENA); char_set_aff_abils_con(att, 1); char_plr_set(att, player_flag::eyec, true); ash_burn(g, att);), false, 1},
+    {"an icer in burning ash", "ashcloud", false, SETUP(struct obj_data *cloud = read_object(g, obj_vnum{1306}); obj_to_room(g, cloud, ARENA); char_set_race(att, RACE_ICER); char_set_aff_abils_con(att, 1); ash_burn(g, att);), false, 1},
     {"unskilled", "healingglow", false, SETUP(), false, 1},
     {"a healer", "healingglow namek", false, SETUP(char_set_skills_base(att, SKILL_HEALGLOW, 50);), false, 1},
     {"a master healer", "healingglow nobody", false, SETUP(char_set_skills_base(att, SKILL_HEALGLOW, 100);), false, 1},
@@ -491,7 +491,7 @@ namespace {
     {"a novice", "hayasa", false, SETUP(char_set_skills_base(att, SKILL_HAYASA, 10);), false, 2},
     {"unskilled", "ensnare namek", false, SETUP(), false, 1},
     {"without silk", "ensnare namek", false, SETUP(char_set_skills_base(att, SKILL_ENSNARE, 100);), false, 1},
-    {"with forged silk", "ensnare namek", false, SETUP(char_set_skills_base(att, SKILL_ENSNARE, 100); silk(g, att, 16703, true);), false, 1},
+    {"with forged silk", "ensnare namek", false, SETUP(char_set_skills_base(att, SKILL_ENSNARE, 100); silk(g, att, obj_vnum{16703}, true);), false, 1},
     {"with silk", "ensnare", false, SETUP(char_set_skills_base(att, SKILL_ENSNARE, 100); silk(g, att);), false, 1},
     {"with silk", "ensnare nobody", false, SETUP(char_set_skills_base(att, SKILL_ENSNARE, 100); silk(g, att);), false, 1},
     {"with silk, the victim ensnared", "ensnare namek", false, SETUP(char_set_skills_base(att, SKILL_ENSNARE, 100); silk(g, att); char_aff_set(victim, aff_flag::ensnared, true);), false, 1},
@@ -558,8 +558,8 @@ namespace {
     {"able, by rooms", "hyoga u", false, SETUP(char_set_skills_base(att, SKILL_HYOGA_KABE, 100); surrounded(g, SECT_FIELD);), false, 1},
     {"able, by rooms", "hyoga d", false, SETUP(char_set_skills_base(att, SKILL_HYOGA_KABE, 100); surrounded(g, SECT_FIELD);), false, 1},
     {"able, by a peaceful room", "hyoga n", false, SETUP(char_set_skills_base(att, SKILL_HYOGA_KABE, 100); surrounded(g, SECT_FIELD); room_set_flag(g, 51, room_flag::peaceful, true);), false, 1},
-    {"able, by a wall", "hyoga n", false, SETUP(char_set_skills_base(att, SKILL_HYOGA_KABE, 100); surrounded(g, SECT_FIELD); struct obj_data *wall = read_object(g, 79); obj_set_cost(wall, SOUTH); obj_to_room(g, wall, 51);), false, 1},
-    {"able, by a wall the other way", "hyoga n", false, SETUP(char_set_skills_base(att, SKILL_HYOGA_KABE, 100); surrounded(g, SECT_FIELD); struct obj_data *wall = read_object(g, 79); obj_set_cost(wall, EAST); obj_to_room(g, wall, 51);), false, 1},
+    {"able, by a wall", "hyoga n", false, SETUP(char_set_skills_base(att, SKILL_HYOGA_KABE, 100); surrounded(g, SECT_FIELD); struct obj_data *wall = read_object(g, obj_vnum{79}); obj_set_cost(wall, SOUTH); obj_to_room(g, wall, 51);), false, 1},
+    {"able, by a wall the other way", "hyoga n", false, SETUP(char_set_skills_base(att, SKILL_HYOGA_KABE, 100); surrounded(g, SECT_FIELD); struct obj_data *wall = read_object(g, obj_vnum{79}); obj_set_cost(wall, EAST); obj_to_room(g, wall, 51);), false, 1},
     {"clumsy, by rooms", "hyoga n", false, SETUP(char_set_skills_base(att, SKILL_HYOGA_KABE, 20); spirited(att, 10000000); surrounded(g, SECT_FIELD);), false, 4},
     {"unskilled", "dimizu", false, SETUP(), false, 1},
     {"able, flooded", "dimizu", false, SETUP(char_set_skills_base(att, SKILL_DIMIZU, 100); room_set_geffect(g, ARENA, -3);), false, 1},
@@ -578,7 +578,7 @@ namespace {
     {"at the shop", "restring nothing", false, SETUP(moved(g, att, 180); char_set_gold(att, 6000);), false, 1},
     {"at the shop", "restring item70", false, SETUP(moved(g, att, 180); char_set_gold(att, 6000); holding(g, att, "item70");), false, 1},
     {"at the shop, with a custom piece", "restring item70", false, SETUP(moved(g, att, 180); char_set_gold(att, 6000); obj_extra_set(holding(g, att, "item70"), extra_flag::custom, true);), false, 1},
-    {"a mob at the shop restringing", "restring", false, SETUP(room_stock(g, 180); struct char_data *mob = read_mobile(g, mob_vnum{310}); char_to_room(g, mob, 180); char_set_gold(mob, 6000); obj_to_char(g, read_object(g, 70), mob); command_interpreter(g, mob, "restring item70");), false, 1},
+    {"a mob at the shop restringing", "restring", false, SETUP(room_stock(g, 180); struct char_data *mob = read_mobile(g, mob_vnum{310}); char_to_room(g, mob, 180); char_set_gold(mob, 6000); obj_to_char(g, read_object(g, obj_vnum{70}), mob); command_interpreter(g, mob, "restring item70");), false, 1},
     {"fishing", "fish", false, SETUP(), false, 1},
     {"fishing", "fish reel", false, SETUP(), false, 1},
     {"fishing already", "fish cast", false, SETUP(char_plr_set(att, player_flag::fishing, true);), false, 1},
@@ -624,28 +624,28 @@ namespace {
     {"unskilled", "extract plant", false, SETUP(), false, 1},
     {"an extractor", "extract", false, SETUP(char_set_skills_base(att, SKILL_EXTRACT, 100);), false, 1},
     {"an extractor", "extract combine", false, SETUP(char_set_skills_base(att, SKILL_EXTRACT, 100);), false, 1},
-    {"an extractor with one bottle", "extract combine bottle bottle2", false, SETUP(char_set_skills_base(att, SKILL_EXTRACT, 100); holding_as(g, att, "bottle", 3424);), false, 1},
-    {"an extractor with two things", "extract combine bottle jar", false, SETUP(char_set_skills_base(att, SKILL_EXTRACT, 100); holding(g, att, "bottle"); holding_as(g, att, "jar", 3424);), false, 1},
-    {"an extractor with a bottle and a thing", "extract combine bottle jar", false, SETUP(char_set_skills_base(att, SKILL_EXTRACT, 100); holding_as(g, att, "bottle", 3424); holding(g, att, "jar");), false, 1},
-    {"an extractor with an empty bottle", "extract combine bottle jar", false, SETUP(char_set_skills_base(att, SKILL_EXTRACT, 100); holding_as(g, att, "bottle", 3424); obj_set_value(holding_as(g, att, "jar", 3424), 6, 5);), false, 1},
-    {"an extractor with an empty jar", "extract combine bottle jar", false, SETUP(char_set_skills_base(att, SKILL_EXTRACT, 100); obj_set_value(holding_as(g, att, "bottle", 3424), 6, 5); holding_as(g, att, "jar", 3424);), false, 1},
-    {"an extractor, the bottle fuller", "extract combine bottle jar", false, SETUP(char_set_skills_base(att, SKILL_EXTRACT, 100); obj_set_value(holding_as(g, att, "bottle", 3424), 6, 20); obj_set_value(holding_as(g, att, "jar", 3424), 6, 10);), false, 1},
-    {"an extractor, the jar fuller", "extract combine bottle jar", false, SETUP(char_set_skills_base(att, SKILL_EXTRACT, 100); obj_set_value(holding_as(g, att, "bottle", 3424), 6, 5); obj_set_value(holding_as(g, att, "jar", 3424), 6, 10);), false, 1},
-    {"an extractor, the jar much fuller", "extract combine bottle jar", false, SETUP(char_set_skills_base(att, SKILL_EXTRACT, 100); obj_set_value(holding_as(g, att, "bottle", 3424), 6, 10); obj_set_value(holding_as(g, att, "jar", 3424), 6, 20);), false, 1},
+    {"an extractor with one bottle", "extract combine bottle bottle2", false, SETUP(char_set_skills_base(att, SKILL_EXTRACT, 100); holding_as(g, att, "bottle", obj_vnum{3424});), false, 1},
+    {"an extractor with two things", "extract combine bottle jar", false, SETUP(char_set_skills_base(att, SKILL_EXTRACT, 100); holding(g, att, "bottle"); holding_as(g, att, "jar", obj_vnum{3424});), false, 1},
+    {"an extractor with a bottle and a thing", "extract combine bottle jar", false, SETUP(char_set_skills_base(att, SKILL_EXTRACT, 100); holding_as(g, att, "bottle", obj_vnum{3424}); holding(g, att, "jar");), false, 1},
+    {"an extractor with an empty bottle", "extract combine bottle jar", false, SETUP(char_set_skills_base(att, SKILL_EXTRACT, 100); holding_as(g, att, "bottle", obj_vnum{3424}); obj_set_value(holding_as(g, att, "jar", obj_vnum{3424}), 6, 5);), false, 1},
+    {"an extractor with an empty jar", "extract combine bottle jar", false, SETUP(char_set_skills_base(att, SKILL_EXTRACT, 100); obj_set_value(holding_as(g, att, "bottle", obj_vnum{3424}), 6, 5); holding_as(g, att, "jar", obj_vnum{3424});), false, 1},
+    {"an extractor, the bottle fuller", "extract combine bottle jar", false, SETUP(char_set_skills_base(att, SKILL_EXTRACT, 100); obj_set_value(holding_as(g, att, "bottle", obj_vnum{3424}), 6, 20); obj_set_value(holding_as(g, att, "jar", obj_vnum{3424}), 6, 10);), false, 1},
+    {"an extractor, the jar fuller", "extract combine bottle jar", false, SETUP(char_set_skills_base(att, SKILL_EXTRACT, 100); obj_set_value(holding_as(g, att, "bottle", obj_vnum{3424}), 6, 5); obj_set_value(holding_as(g, att, "jar", obj_vnum{3424}), 6, 10);), false, 1},
+    {"an extractor, the jar much fuller", "extract combine bottle jar", false, SETUP(char_set_skills_base(att, SKILL_EXTRACT, 100); obj_set_value(holding_as(g, att, "bottle", obj_vnum{3424}), 6, 10); obj_set_value(holding_as(g, att, "jar", obj_vnum{3424}), 6, 20);), false, 1},
     {"an extractor", "extract plant", false, SETUP(char_set_skills_base(att, SKILL_EXTRACT, 100);), false, 1},
     {"an extractor with a stone", "extract plant", false, SETUP(char_set_skills_base(att, SKILL_EXTRACT, 100); holding(g, att, "plant");), false, 1},
-    {"an extractor with an unripe plant", "extract plant", false, SETUP(char_set_skills_base(att, SKILL_EXTRACT, 100); struct obj_data *p = holding_as(g, att, "plant", 3425); obj_set_value(p, VAL_MAXMATURE, 5); obj_set_value(p, VAL_MATURITY, 2);), false, 1},
-    {"an extractor with a plant", "extract plant", false, SETUP(char_set_skills_base(att, SKILL_EXTRACT, 100); holding_as(g, att, "plant", 3425);), false, 1},
-    {"a drained extractor with a plant", "extract plant", false, SETUP(char_set_skills_base(att, SKILL_EXTRACT, 100); holding_as(g, att, "plant", 3425); holding_as(g, att, "bottle", 3423); drained(g, att);), false, 1},
-    {"an extractor with a plant", "extract plant", false, SETUP(char_set_skills_base(att, SKILL_EXTRACT, 100); spirited(att, 10000000); holding_as(g, att, "plant", 3425); holding_as(g, att, "bottle", 3423);), false, 2},
-    {"an extractor with a plant, nearly full", "extract plant", false, SETUP(char_set_skills_base(att, SKILL_EXTRACT, 100); spirited(att, 10000000); holding_as(g, att, "plant", 3425); obj_set_value(holding_as(g, att, "bottle", 3423), 6, 22);), false, 2},
-    {"a clumsy extractor with a plant", "extract plant", false, SETUP(char_set_skills_base(att, SKILL_EXTRACT, 1); spirited(att, 10000000); holding_as(g, att, "plant", 3425); holding_as(g, att, "bottle", 3423);), false, 2},
+    {"an extractor with an unripe plant", "extract plant", false, SETUP(char_set_skills_base(att, SKILL_EXTRACT, 100); struct obj_data *p = holding_as(g, att, "plant", obj_vnum{3425}); obj_set_value(p, VAL_MAXMATURE, 5); obj_set_value(p, VAL_MATURITY, 2);), false, 1},
+    {"an extractor with a plant", "extract plant", false, SETUP(char_set_skills_base(att, SKILL_EXTRACT, 100); holding_as(g, att, "plant", obj_vnum{3425});), false, 1},
+    {"a drained extractor with a plant", "extract plant", false, SETUP(char_set_skills_base(att, SKILL_EXTRACT, 100); holding_as(g, att, "plant", obj_vnum{3425}); holding_as(g, att, "bottle", obj_vnum{3423}); drained(g, att);), false, 1},
+    {"an extractor with a plant", "extract plant", false, SETUP(char_set_skills_base(att, SKILL_EXTRACT, 100); spirited(att, 10000000); holding_as(g, att, "plant", obj_vnum{3425}); holding_as(g, att, "bottle", obj_vnum{3423});), false, 2},
+    {"an extractor with a plant, nearly full", "extract plant", false, SETUP(char_set_skills_base(att, SKILL_EXTRACT, 100); spirited(att, 10000000); holding_as(g, att, "plant", obj_vnum{3425}); obj_set_value(holding_as(g, att, "bottle", obj_vnum{3423}), 6, 22);), false, 2},
+    {"a clumsy extractor with a plant", "extract plant", false, SETUP(char_set_skills_base(att, SKILL_EXTRACT, 1); spirited(att, 10000000); holding_as(g, att, "plant", obj_vnum{3425}); holding_as(g, att, "bottle", obj_vnum{3423});), false, 2},
     {"unskilled", "runic namek kenaz", false, SETUP(), false, 1},
     {"a writer, fighting", "runic namek kenaz", true, SETUP(runic(g, att);), false, 1},
     {"a writer", "runic", false, SETUP(runic(g, att);), false, 1},
     {"a novice writer", "runic namek", false, SETUP(runic(g, att, 24, 10);), false, 1},
     {"a writer without ink", "runic namek kenaz", false, SETUP(runic(g, att, -1);), false, 1},
-    {"a writer without a brush", "runic namek kenaz", false, SETUP(char_set_skills_base(att, SKILL_RUNIC, 100); obj_set_value(holding_as(g, att, "bottle", 3424), 6, 10);), false, 1},
+    {"a writer without a brush", "runic namek kenaz", false, SETUP(char_set_skills_base(att, SKILL_RUNIC, 100); obj_set_value(holding_as(g, att, "bottle", obj_vnum{3424}), 6, 10);), false, 1},
     {"a writer", "runic nobody kenaz", false, SETUP(runic(g, att);), false, 1},
     {"a drained writer", "runic namek kenaz", false, SETUP(runic(g, att); drained(g, att);), false, 1},
     {"a clumsy writer", "runic namek kenaz", false, SETUP(runic(g, att, 24, 1);), false, 8},
@@ -720,15 +720,15 @@ namespace {
     {"a spinner", "silk knit", false, SETUP(char_set_skills_base(att, SKILL_SILK, 100);), false, 1},
     {"a spinner", "silk weave", false, SETUP(char_set_skills_base(att, SKILL_SILK, 100);), false, 1},
     {"a spinner without silk", "silk weave head", false, SETUP(char_set_skills_base(att, SKILL_SILK, 100);), false, 1},
-    {"a spinner with forged silk", "silk weave head", false, SETUP(char_set_skills_base(att, SKILL_SILK, 100); silk(g, att, 16703, true);), false, 1},
+    {"a spinner with forged silk", "silk weave head", false, SETUP(char_set_skills_base(att, SKILL_SILK, 100); silk(g, att, obj_vnum{16703}, true);), false, 1},
     {"a spinner", "silk weave scarf", false, SETUP(char_set_skills_base(att, SKILL_SILK, 100); silk(g, att);), false, 1},
     {"a clumsy spinner", "silk weave head", false, SETUP(char_set_skills_base(att, SKILL_SILK, 1); silk(g, att);), false, 2},
-    {"a spinner, the best silk", "silk weave head", false, SETUP(char_set_skills_base(att, SKILL_SILK, 100); silk(g, att, 16708);), false, 4},
-    {"a spinner, fine silk", "silk weave wrist", false, SETUP(char_set_skills_base(att, SKILL_SILK, 100); silk(g, att, 16700);), false, 4},
-    {"a spinner, great silk", "silk weave belt", false, SETUP(char_set_skills_base(att, SKILL_SILK, 100); silk(g, att, 16701);), false, 4},
-    {"a spinner, good silk", "silk weave head", false, SETUP(char_set_skills_base(att, SKILL_SILK, 100); silk(g, att, 16702);), false, 4},
-    {"a spinner, decent silk", "silk weave wrist", false, SETUP(char_set_skills_base(att, SKILL_SILK, 100); silk(g, att, 16703);), false, 4},
-    {"a spinner, poor silk", "silk weave belt", false, SETUP(char_set_skills_base(att, SKILL_SILK, 100); silk(g, att, 16704);), false, 4},
+    {"a spinner, the best silk", "silk weave head", false, SETUP(char_set_skills_base(att, SKILL_SILK, 100); silk(g, att, obj_vnum{16708});), false, 4},
+    {"a spinner, fine silk", "silk weave wrist", false, SETUP(char_set_skills_base(att, SKILL_SILK, 100); silk(g, att, obj_vnum{16700});), false, 4},
+    {"a spinner, great silk", "silk weave belt", false, SETUP(char_set_skills_base(att, SKILL_SILK, 100); silk(g, att, obj_vnum{16701});), false, 4},
+    {"a spinner, good silk", "silk weave head", false, SETUP(char_set_skills_base(att, SKILL_SILK, 100); silk(g, att, obj_vnum{16702});), false, 4},
+    {"a spinner, decent silk", "silk weave wrist", false, SETUP(char_set_skills_base(att, SKILL_SILK, 100); silk(g, att, obj_vnum{16703});), false, 4},
+    {"a spinner, poor silk", "silk weave belt", false, SETUP(char_set_skills_base(att, SKILL_SILK, 100); silk(g, att, obj_vnum{16704});), false, 4},
     {"a drained spinner", "silk bundle", false, SETUP(char_set_skills_base(att, SKILL_SILK, 100); drained(g, att);), false, 1},
     {"a master spinner", "silk bundle", false, SETUP(char_set_skills_base(att, SKILL_SILK, 100);), false, 4},
     {"a fine spinner", "silk bundle", false, SETUP(char_set_skills_base(att, SKILL_SILK, 95);), false, 4},

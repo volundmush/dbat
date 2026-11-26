@@ -68,7 +68,7 @@ inline void clear_arena(GameWorld *g, struct char_data *a, struct char_data *b, 
 inline struct obj_data *missile(GameWorld *g, struct char_data *att, int damtype = TYPE_SLASH - TYPE_HIT,
                                 int material = MATERIAL_STEEL, std::optional<extra_flag> flag = std::nullopt)
 {
-  struct obj_data *obj = read_object(g, 301);
+  struct obj_data *obj = read_object(g, obj_vnum{301});
 
   obj_set_value(obj, VAL_WEAPON_DAMTYPE, damtype);
   obj_set_value(obj, VAL_ALL_MATERIAL, material);
@@ -91,7 +91,7 @@ inline struct obj_data *wield(GameWorld *g, struct char_data *att, int damtype, 
 {
   if (char_get_equipment(att, pos))
     extract_obj(g, unequip_char(g, att, pos));
-  struct obj_data *obj = read_object(g, 301);
+  struct obj_data *obj = read_object(g, obj_vnum{301});
   obj_set_value(obj, VAL_WEAPON_DAMTYPE, damtype);
   if (flag)
     obj_extra_set(obj, *flag, true);
@@ -155,7 +155,7 @@ inline void creates(GameWorld *g, struct char_data *att, int skill, int concentr
    their power level */
 inline void trains(GameWorld *g, struct char_data *att, double share = 0.3)
 {
-  struct obj_data *obj = read_object(g, 70);
+  struct obj_data *obj = read_object(g, obj_vnum{70});
   obj_set_weight(obj, 1);
   obj_to_char(g, obj, att);
   char_set_class_level(att, 70);
@@ -189,7 +189,7 @@ inline void exercises(GameWorld *g, struct char_data *att, int gravity, int64_t 
 /* ... sitting by item70, of this weight, to meditate on */
 inline struct obj_data *to_lift(GameWorld *g, struct char_data *att, int64_t weight = 1)
 {
-  struct obj_data *obj = read_object(g, 70);
+  struct obj_data *obj = read_object(g, obj_vnum{70});
   obj_set_weight(obj, weight);
   obj_to_room(g, obj, char_get_in_room(att));
   char_set_position(att, POS_SITTING);
@@ -260,7 +260,7 @@ inline void exit_to(GameWorld *g, int dir, room_vnum to, const char *description
 /* Gives obj the vnum of something the fixture world doesn't have, with an index and a bare prototype made for it. */
 inline void renumber(GameWorld *g, struct obj_data *obj, obj_vnum vnum)
 {
-  index_data *index = g->obj_index.find(vnum);
+  auto *index = g->obj_index.find(vnum);
   if (!index) {
     index       = g->obj_index.emplace(vnum);
     index->vnum = vnum;
@@ -273,7 +273,7 @@ inline void renumber(GameWorld *g, struct obj_data *obj, obj_vnum vnum)
 
 inline struct obj_data *carries_as(GameWorld *g, struct char_data *att, obj_vnum vnum, const char *name = "item70 tool")
 {
-  struct obj_data *obj = read_object(g, 70);
+  struct obj_data *obj = read_object(g, obj_vnum{70});
   renumber(g, obj, vnum);
   obj_set_name(obj, name);
   obj_set_weight(obj, 1);
@@ -282,13 +282,13 @@ inline struct obj_data *carries_as(GameWorld *g, struct char_data *att, obj_vnum
 }
 
 /* ... a gardener of this skill, in a garden of the arena, by a seedling of this vnum planted there */
-inline struct obj_data *gardening(GameWorld *g, struct char_data *att, int skill, obj_vnum seedling = 250)
+inline struct obj_data *gardening(GameWorld *g, struct char_data *att, int skill, obj_vnum seedling = obj_vnum{250})
 {
   char_set_skills_base(att, SKILL_GARDENING, skill);
   room_set_flag(g, ARENA, room_flag::garden1, true);
-  if (seedling < 0)
+  if (vnum_raw(seedling) < 0)
     return nullptr;
-  struct obj_data *plant = read_object(g, 70);
+  struct obj_data *plant = read_object(g, obj_vnum{70});
   renumber(g, plant, seedling);
   obj_set_name(plant, "seedling");
   obj_set_type_flag(plant, ITEM_PLANT);
@@ -300,7 +300,7 @@ inline struct obj_data *gardening(GameWorld *g, struct char_data *att, int skill
 inline void planters(GameWorld *g, int count)
 {
   for (int i = 0; i < count; i++) {
-    struct obj_data *plant = read_object(g, 70);
+    struct obj_data *plant = read_object(g, obj_vnum{70});
     obj_set_type_flag(plant, ITEM_PLANT);
     obj_to_room(g, plant, ARENA);
   }
@@ -340,7 +340,7 @@ inline void others(GameWorld *g, struct char_data *att, Each each)
 /* ... holding item70 under another name, of another type */
 inline struct obj_data *holding(GameWorld *g, struct char_data *att, const char *name, int type = -1)
 {
-  struct obj_data *obj = read_object(g, 70);
+  struct obj_data *obj = read_object(g, obj_vnum{70});
   obj_set_name(obj, name);
   obj_set_weight(obj, 1);
   if (type >= 0)
@@ -352,19 +352,19 @@ inline struct obj_data *holding(GameWorld *g, struct char_data *att, const char 
 /* ... sitting at an official duel table (vnum 604), its own table (600) in the room, with a case of cards */
 inline struct obj_data *at_duel_table(GameWorld *g, struct char_data *att, int cards)
 {
-  struct obj_data *seat = read_object(g, 70);
-  renumber(g, seat, 604);
+  struct obj_data *seat = read_object(g, obj_vnum{70});
+  renumber(g, seat, obj_vnum{604});
   obj_to_room(g, seat, char_get_in_room(att));
   char_set_sits(att, seat);
   obj_set_sitting(seat, att);
   char_set_position(att, POS_SITTING);
-  struct obj_data *table = read_object(g, 70);
-  renumber(g, table, 600);
+  struct obj_data *table = read_object(g, obj_vnum{70});
+  renumber(g, table, obj_vnum{600});
   obj_set_name(table, "table");
   obj_to_room(g, table, char_get_in_room(att));
   struct obj_data *box = holding(g, att, "case");
   for (int i = 0; i < cards; i++) {
-    struct obj_data *card = read_object(g, 70);
+    struct obj_data *card = read_object(g, obj_vnum{70});
     obj_set_name(card, "card");
     obj_set_weight(card, 0);
     obj_extra_set(card, extra_flag::anti_hierophant, true);
@@ -411,7 +411,7 @@ inline void surrounded(GameWorld *g, int sect, int geffect = 0, flag_set<exit_fl
 /* ... and a thing in the room by that name, of this type, with these values */
 inline struct obj_data *thing_here(GameWorld *g, const char *name, int type, std::initializer_list<std::pair<int, int>> values = {})
 {
-  struct obj_data *obj = read_object(g, 70);
+  struct obj_data *obj = read_object(g, obj_vnum{70});
   obj_set_name(obj, name);
   obj_to_room(g, obj, ARENA);
   obj_set_type_flag(obj, type);
@@ -425,7 +425,7 @@ inline void described(ex_desc_list *list, const char *keyword) { list->push_back
 /* ... a scouter on ch's eye (item70), flagged as asked and tuned to freq */
 inline struct obj_data *scouter_on(GameWorld *g, struct char_data *ch, std::optional<extra_flag> flag = std::nullopt, int freq = 0)
 {
-  struct obj_data *obj = read_object(g, 70);
+  struct obj_data *obj = read_object(g, obj_vnum{70});
   obj_set_name(obj, "scouter");
   if (flag)
     obj_extra_set(obj, *flag, true);
@@ -497,7 +497,7 @@ inline struct obj_data *holding_as(GameWorld *g, struct char_data *att, const ch
 /* ... wearing item70, named so, where asked */
 inline struct obj_data *wearing(GameWorld *g, struct char_data *att, const char *name, int where, int type = -1)
 {
-  struct obj_data *obj = read_object(g, 70);
+  struct obj_data *obj = read_object(g, obj_vnum{70});
   obj_set_name(obj, name);
   if (type >= 0)
     obj_set_type_flag(obj, type);
@@ -520,8 +520,8 @@ inline void enchanted(struct obj_data *obj)
 /* ... with the medical supplies a construction kit makes in the world, which the fixture lacks */
 inline void medical_stock(GameWorld *g)
 {
-  for (obj_vnum vnum : {381, 382, 383, 385}) {
-    struct obj_data *spare = read_object(g, 70);
+  for (obj_vnum vnum : {obj_vnum{381}, obj_vnum{382}, obj_vnum{383}, obj_vnum{385}}) {
+    struct obj_data *spare = read_object(g, obj_vnum{70});
     renumber(g, spare, vnum);
     extract_obj(g, spare);
   }
@@ -531,7 +531,7 @@ inline void medical_stock(GameWorld *g)
 inline void dragon_balls(GameWorld *g, struct char_data *att, std::initializer_list<int> stars, int forged = 0)
 {
   for (int star : stars) {
-    struct obj_data *ball = holding_as(g, att, "ball", 19 + star);
+    struct obj_data *ball = holding_as(g, att, "ball", obj_vnum{19 + star});
     if (star == forged)
       obj_extra_set(ball, extra_flag::forged, true);
   }
@@ -543,7 +543,7 @@ inline void stock(GameWorld *g, std::initializer_list<obj_vnum> vnums)
   for (obj_vnum vnum : vnums) {
     if (g->obj_index.find(vnum))
       continue;
-    struct obj_data *spare = read_object(g, 70);
+    struct obj_data *spare = read_object(g, obj_vnum{70});
     renumber(g, spare, vnum);
     extract_obj(g, spare);
   }
@@ -582,7 +582,7 @@ inline void moved(GameWorld *g, struct char_data *ch, room_vnum to)
 /* ... carrying as much weight as can be carried */
 inline void laden(GameWorld *g, struct char_data *att)
 {
-  struct obj_data *rock = read_object(g, 70);
+  struct obj_data *rock = read_object(g, obj_vnum{70});
   obj_set_name(rock, "boulder");
   obj_set_weight(rock, getMaxCarryWeight(g, att) - char_get_carry_weight(att));
   obj_to_char(g, rock, att);

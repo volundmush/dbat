@@ -76,7 +76,7 @@ constexpr int SCMD_OECHOAROUND = 1;
 /* attaches object name and vnum to msg and sends it to script_log */
 static void obj_log(GameWorld *g, obj_data *obj, std::string_view text)
 {
-  script_log(g, "Obj ({}, VNum {:d}):: {}", obj_get_short_description(obj), obj_get_vnum(g, obj), text);
+  script_log(g, "Obj ({}, VNum {:d}):: {}", obj_get_short_description(obj), raw_or_none(obj_get_vnum(g, obj)), text);
 }
 
 /* returns the real room number that the object or object's carrier is in */
@@ -290,7 +290,7 @@ static OCMD(do_otransform)
   else if (!isdigit(arg[0]))
     obj_log(g, obj, "otransform: bad argument");
   else {
-    o = read_object(g, parse_int(arg));
+    o = read_object(g, obj_vnum{parse_int(arg)});
     if (o == nullptr) {
       obj_log(g, obj, "otransform: bad object vnum");
       return;
@@ -504,7 +504,7 @@ static OCMD(do_dgoload)
   }
 
   else if (is_abbrev(type, "obj")) {
-    if ((object = read_object(g, number)) == nullptr) {
+    if ((object = read_object(g, obj_vnum{number})) == nullptr) {
       obj_log(g, obj, "oload: bad object vnum");
       return;
     }
@@ -691,7 +691,7 @@ static OCMD(do_oat)
     return;
   }
 
-  if (!(object = read_object(g, obj_get_vnum(g, obj))))
+  if (!(object = read_object(g, obj_get_vnum(g, obj).value_or(obj_vnum{-1})))) /* none reads no object, as -1 did */
     return;
 
   add_unique_id(g, object);

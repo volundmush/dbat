@@ -2,6 +2,7 @@
 #include <array>
 #include <vector>
 #include <string>
+#include <optional>
 #include "dbat/registry.hpp"
 #include "dbat/consts/types.hpp"
 #include "dbat/consts/roomflags.hpp"
@@ -15,7 +16,7 @@ struct room_direction_data {
   std::string keyword;             /* for open/close; empty for none */
 
   flag_set<exit_flag> exit_info; /* Exit info			*/
-  obj_vnum key{};            /* Key's number (-1 for no key)		*/
+  std::optional<obj_vnum> key{obj_vnum{0}}; /* the key's vnum, or none for no key */
   room_vnum to_room{};       /* Where direction leads (NOWHERE)	*/
   int dclock{};              /* DC to pick the lock			*/
   int dchide{};              /* DC to find hidden			*/

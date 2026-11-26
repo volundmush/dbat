@@ -57,7 +57,7 @@ void dg_ctx_begin(GameWorld *g, owner_ptr go, trig_data *trig)
                         },
                         [&](obj_data *obj) {
                           ctx.owner_name = obj_get_short_description(obj);
-                          ctx.owner_vnum = (long long)obj_get_vnum(g, obj);
+                          ctx.owner_vnum = raw_or_none(obj_get_vnum(g, obj));
                           ctx.owner_uid  = obj_get_id(obj);
                           room           = obj_room(obj);
                         },

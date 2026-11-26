@@ -176,7 +176,7 @@ static bool wearing_stardust(GameWorld *g, struct char_data *ch)
   for (i = 1; i < NUM_WEARS; i++) {
     if (char_get_equipment(ch, i)) {
       struct obj_data *obj = char_get_equipment(ch, i);
-      switch (obj_get_vnum(g, obj)) {
+      switch (raw_or_none(obj_get_vnum(g, obj))) {
         case 1110:
         case 1111:
         case 1112:
@@ -262,10 +262,10 @@ static int64_t mana_gain(GameWorld *g, struct char_data *ch)
       case POS_SLEEPING:
         if (!char_get_sits(g, ch)) {
           gain *= 2;
-        } else if (obj_get_vnum(g, char_get_sits(g, ch)) == 19090) {
+        } else if (obj_get_vnum(g, char_get_sits(g, ch)) == obj_vnum{19090}) {
           gain *= 3;
           gain += gain * 0.1;
-        } else if (obj_get_vnum(g, char_get_sits(g, ch)) == 19092) {
+        } else if (obj_get_vnum(g, char_get_sits(g, ch)) == obj_vnum{19092}) {
           gain *= 3;
           gain += gain * 0.3;
         } else if (char_get_sits(g, ch) || char_is_arlian(ch)) {
@@ -275,10 +275,10 @@ static int64_t mana_gain(GameWorld *g, struct char_data *ch)
       case POS_RESTING:
         if (!char_get_sits(g, ch)) {
           gain += (gain / 2);
-        } else if (obj_get_vnum(g, char_get_sits(g, ch)) == 19090 && !char_is_arlian(ch)) {
+        } else if (obj_get_vnum(g, char_get_sits(g, ch)) == obj_vnum{19090} && !char_is_arlian(ch)) {
           gain *= 2;
           gain += gain * 0.1;
-        } else if (obj_get_vnum(g, char_get_sits(g, ch)) == 19092 && !char_is_arlian(ch)) {
+        } else if (obj_get_vnum(g, char_get_sits(g, ch)) == obj_vnum{19092} && !char_is_arlian(ch)) {
           gain *= 2;
           gain += gain * 0.3;
         } else if (char_get_sits(g, ch) || char_is_arlian(ch)) {
@@ -288,9 +288,9 @@ static int64_t mana_gain(GameWorld *g, struct char_data *ch)
       case POS_SITTING:
         if (!char_get_sits(g, ch)) {
           gain += (gain / 4);
-        } else if (obj_get_vnum(g, char_get_sits(g, ch)) == 19090) {
+        } else if (obj_get_vnum(g, char_get_sits(g, ch)) == obj_vnum{19090}) {
           gain += gain * 0.6;
-        } else if (obj_get_vnum(g, char_get_sits(g, ch)) == 19092) {
+        } else if (obj_get_vnum(g, char_get_sits(g, ch)) == obj_vnum{19092}) {
           gain += gain * 0.8;
         } else if (char_get_sits(g, ch) || char_is_arlian(ch)) {
           gain += gain * 0.5;
@@ -434,7 +434,7 @@ int64_t hit_gain(GameWorld *g, struct char_data *ch)
           gain *= 3;
         } else if (!char_get_sits(g, ch)) {
           gain *= 2;
-        } else if (obj_get_vnum(g, char_get_sits(g, ch)) == 19090) {
+        } else if (obj_get_vnum(g, char_get_sits(g, ch)) == obj_vnum{19090}) {
           gain *= 3;
           gain += gain * 0.1;
         } else if (char_get_sits(g, ch)) {
@@ -446,7 +446,7 @@ int64_t hit_gain(GameWorld *g, struct char_data *ch)
           gain += (gain / 2);
         } else if (char_is_android(ch) && char_plr_flagged(ch, player_flag::absorb)) {
           gain = gain * 1.5;
-        } else if (obj_get_vnum(g, char_get_sits(g, ch)) == 19090 && !char_is_arlian(ch)) {
+        } else if (obj_get_vnum(g, char_get_sits(g, ch)) == obj_vnum{19090} && !char_is_arlian(ch)) {
           gain += gain * 1.1;
         } else if (char_get_sits(g, ch) || char_is_arlian(ch)) {
           gain *= 2;
@@ -457,7 +457,7 @@ int64_t hit_gain(GameWorld *g, struct char_data *ch)
           gain += (gain / 4);
         } else if (char_is_android(ch) && char_plr_flagged(ch, player_flag::absorb)) {
           gain = gain * 0.5;
-        } else if (obj_get_vnum(g, char_get_sits(g, ch)) == 19090 && !char_is_arlian(ch)) {
+        } else if (obj_get_vnum(g, char_get_sits(g, ch)) == obj_vnum{19090} && !char_is_arlian(ch)) {
           gain += gain * 0.6;
         } else if (char_get_sits(g, ch) || char_is_arlian(ch)) {
           gain += (gain * 0.5);
@@ -564,10 +564,10 @@ static int64_t move_gain(GameWorld *g, struct char_data *ch)
       case POS_SLEEPING:
         if (!char_get_sits(g, ch)) {
           gain *= 2;
-        } else if (obj_get_vnum(g, char_get_sits(g, ch)) == 19090 && !char_is_arlian(ch)) {
+        } else if (obj_get_vnum(g, char_get_sits(g, ch)) == obj_vnum{19090} && !char_is_arlian(ch)) {
           gain *= 3;
           gain += gain * 0.1;
-        } else if (obj_get_vnum(g, char_get_sits(g, ch)) == 19091 && !char_is_arlian(ch)) {
+        } else if (obj_get_vnum(g, char_get_sits(g, ch)) == obj_vnum{19091} && !char_is_arlian(ch)) {
           gain *= 3;
           gain += gain * 0.3;
         } else if (char_get_sits(g, ch) || char_is_arlian(ch)) {
@@ -577,9 +577,9 @@ static int64_t move_gain(GameWorld *g, struct char_data *ch)
       case POS_RESTING:
         if (!char_get_sits(g, ch)) {
           gain += (gain / 2);
-        } else if (obj_get_vnum(g, char_get_sits(g, ch)) == 19090 && !char_is_arlian(ch)) {
+        } else if (obj_get_vnum(g, char_get_sits(g, ch)) == obj_vnum{19090} && !char_is_arlian(ch)) {
           gain += gain * 1.1;
-        } else if (obj_get_vnum(g, char_get_sits(g, ch)) == 19091 && !char_is_arlian(ch)) {
+        } else if (obj_get_vnum(g, char_get_sits(g, ch)) == obj_vnum{19091} && !char_is_arlian(ch)) {
           gain += gain * 1.3;
         } else if (char_get_sits(g, ch) || char_is_arlian(ch)) {
           gain += gain;
@@ -588,9 +588,9 @@ static int64_t move_gain(GameWorld *g, struct char_data *ch)
       case POS_SITTING:
         if (!char_get_sits(g, ch)) {
           gain += (gain / 4);
-        } else if (obj_get_vnum(g, char_get_sits(g, ch)) == 19090 && !char_is_arlian(ch)) {
+        } else if (obj_get_vnum(g, char_get_sits(g, ch)) == obj_vnum{19090} && !char_is_arlian(ch)) {
           gain += gain * 0.6;
-        } else if (obj_get_vnum(g, char_get_sits(g, ch)) == 19091 && !char_is_arlian(ch)) {
+        } else if (obj_get_vnum(g, char_get_sits(g, ch)) == obj_vnum{19091} && !char_is_arlian(ch)) {
           gain += gain * 0.8;
         } else if (char_get_sits(g, ch) || char_is_arlian(ch)) {
           gain += (gain / 2);
@@ -853,7 +853,7 @@ void gain_exp(GameWorld *g, struct char_data *ch, int64_t gain)
     gain = MIN(CONFIG_MAX_EXP_GAIN, gain); /* put a cap on the max gain per kill */
     if (char_get_equipment(ch, WEAR_SH)) {
       struct obj_data *obj = char_get_equipment(ch, WEAR_SH);
-      if (obj_get_vnum(g, obj) == 1127) {
+      if (obj_get_vnum(g, obj) == obj_vnum{1127}) {
         int64_t spar = gain;
         gain += gain * 2.5;
         spar = gain - spar;
@@ -1541,7 +1541,7 @@ static void point_update_objects(GameWorld *g)
   for (obj_data *j : each_obj(g)) {
 
     /* Let's get rid of dropped norent items. */
-    if (obj_extra_flagged(j, extra_flag::norent) && obj_get_worn_by(j) == nullptr && obj_get_carried_by(j) == nullptr && auction_obj(g) != j && obj_get_vnum(g, j) != 7200) {
+    if (obj_extra_flagged(j, extra_flag::norent) && obj_get_worn_by(j) == nullptr && obj_get_carried_by(j) == nullptr && auction_obj(g) != j && obj_get_vnum(g, j) != obj_vnum{7200}) {
       time_t diff = 0;
 
       diff = game_now(g) - obj_get_lload(j);
@@ -1553,7 +1553,7 @@ static void point_update_objects(GameWorld *g)
     }
 
     if (obj_get_type_flag(j) == ITEM_HATCH) {
-      if ((vehicle = find_vehicle_by_vnum(g, obj_get_value(j, VAL_HATCH_DEST)))) {
+      if ((vehicle = find_vehicle_by_vnum(g, obj_vnum{obj_get_value(j, VAL_HATCH_DEST)}))) {
         obj_set_value(j, 3, obj_get_in_room(vehicle));
       }
     }
@@ -1627,7 +1627,7 @@ static void point_update_objects(GameWorld *g)
       }
     }
 
-    if (obj_get_vnum(g, j) == 65) {
+    if (obj_get_vnum(g, j) == obj_vnum{65}) {
       if (obj_get_healcharge(j) < 20 && !obj_get_sitting(g, j)) {
         obj_set_healcharge(j, obj_get_healcharge(j) + (rand_number(g, 0, 1)));
       }
@@ -1646,7 +1646,7 @@ static void point_update_objects(GameWorld *g)
         extract_obj(g, j);
         continue;
       }
-    } else if (obj_get_vnum(g, j) == 1306) {
+    } else if (obj_get_vnum(g, j) == obj_vnum{1306}) {
       if (obj_get_timer(j) > 0)
         obj_set_timer(j, obj_get_timer(j) - 1);
 
@@ -1661,7 +1661,7 @@ static void point_update_objects(GameWorld *g)
         continue;
       }
     } else if (obj_extra_flagged(j, extra_flag::ice)) {
-      if (obj_get_vnum(g, j) == 79 && obj_get_in_room(j) != NOWHERE && rand_number(g, 1, 2) == 2) {
+      if (obj_get_vnum(g, j) == obj_vnum{79} && obj_get_in_room(j) != NOWHERE && rand_number(g, 1, 2) == 2) {
         if (room_get_geffect(g, obj_get_in_room(j)) >= 1 && room_get_geffect(g, obj_get_in_room(j)) <= 5) {
           send_to_room(g, obj_get_in_room(j), "The heat from the lava melts a great deal of the glacial wall and the lava cools a bit in turn.\r\n");
           room_set_geffect(g, obj_get_in_room(j), room_get_geffect(g, obj_get_in_room(j)) - (1));
@@ -1680,7 +1680,7 @@ static void point_update_objects(GameWorld *g)
           extract_obj(g, j);
           continue;
         }
-      } else if (obj_get_vnum(g, j) != 79) {
+      } else if (obj_get_vnum(g, j) != obj_vnum{79}) {
         if (obj_get_carried_by(j) && !obj_get_in_obj(j)) {
           int melt = 5 + (obj_get_weight(j) * 0.02);
           if (obj_get_weight(j) - (5 + (obj_get_weight(j) * 0.02)) > 0) {

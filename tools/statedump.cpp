@@ -105,14 +105,14 @@ void rooms(GameWorld *g)
     for (int d = 0; d < NUM_OF_DIRS; d++)
       if (const room_direction_data *e = r->dir_option[d].get())
         file_print(out, "  exit {:d} to {:d} key {:d} info {:d} dc {:d} {:d} {:d} {:d} save {:d} {:d} fail {:d} {:d} {} {}\n",
-                   d, e->to_room, e->key, static_cast<int16_t>(e->exit_info.word(0)), e->dclock, e->dchide, e->dcskill, e->dcmove, e->failsavetype,
+                   d, e->to_room, raw_or_none(e->key), static_cast<int16_t>(e->exit_info.word(0)), e->dclock, e->dchide, e->dcskill, e->dcmove, e->failsavetype,
                    e->dcfailsave, e->failroom, e->totalfailroom, text(e->keyword), text(e->general_description));
     ex_descs(r->ex_description);
     scripts(r->proto_script);
     std::string here;
     for (long id : r->contents.ids())
       if (obj_data *o = obj_by_id(g, id))
-        here += str_format(" o{:d}", obj_get_vnum(g, o));
+        here += str_format(" o{:d}", raw_or_none(obj_get_vnum(g, o)));
     for (long id : r->people.ids())
       if (char_data *c = char_by_id(g, id))
         here += str_format(" m{:d}", char_is_npc(c) ? raw_or_none(char_get_mob_vnum(g, c)) : -1);
@@ -157,7 +157,7 @@ void mobiles(GameWorld *g)
 void objects(GameWorld *g)
 {
   g->obj_proto.visit([&](obj_vnum vnum, struct obj_data *o) {
-    const index_data *ix = g->obj_index.find(vnum);
+    const auto *ix = g->obj_index.find(vnum);
     std::string values;
     for (int i = 0; i < NUM_OBJ_VAL_POSITIONS; i++)
       values += str_format(" {:d}", obj_get_value(o, i));

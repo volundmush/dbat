@@ -286,7 +286,7 @@ ACMD(do_candy)
   }
   act_triple(g, {"@cYou aim your forelock at @R$N@c and fire a beam of energy that envelopes $S entire body and changes $M into candy!@n", {}, "@C$n@c aims $s forelock at @R$N@c and fires a beam of energy that envelopes $S entire body and changes $M into candy!@n ", true}, ch, nullptr, vict);
   /* the better the candy, the stronger they were */
-  obj_vnum candy = vict_max >= ch_max * 1.5 ? 95 : vict_max >= ch_max ? 94 : vict_max >= ch_max * (char_get_level(ch) < 100 ? .5 : .1) ? 93 : 53;
+  obj_vnum candy{vict_max >= ch_max * 1.5 ? 95 : vict_max >= ch_max ? 94 : vict_max >= ch_max * (char_get_level(ch) < 100 ? .5 : .1) ? 93 : 53};
   send_to_char(g, ch, "You grab the candy as it falls.\r\n");
   obj_to_char(g, read_object(g, candy), ch);
   char_mob_set(vict, mob_flag::husk, true);
@@ -441,7 +441,7 @@ ACMD(do_implant)
     vict = *found;
   }
   struct obj_data *limb = find_first(char_inventory(g, ch), [&](obj_data *obj) {
-    return obj_get_vnum(g, obj) == 66 && !obj_extra_flagged(obj, extra_flag::broken) && !obj_extra_flagged(obj, extra_flag::forged);
+    return obj_get_vnum(g, obj) == obj_vnum{66} && !obj_extra_flagged(obj, extra_flag::broken) && !obj_extra_flagged(obj, extra_flag::forged);
   });
   if (!limb) {
     send_to_char(g, ch, "You do not have a cybernetic limb to implant.\r\n");
@@ -1516,19 +1516,19 @@ namespace {
     std::string_view failed, made, made_seen;
   };
   constexpr auto MEDICAL_PRODUCTS = std::to_array<medical_product>({
-      {"adrenex", 381, 65, 15,
+      {"adrenex", obj_vnum{381}, 65, 15,
        "@WYou unlock and open the TCX-M.E.C.K. case. The case hisses as its lid opens. As you begin to construct an Andrenex Adreneline Injector you screw up and end up breaking the water tight seal. The adreneline leaks out and is wasted.@n",
        "@WYou unlock and open the TCX-M.E.C.K. case. The case hisses as its lid opens. Your knowledge in basic medical devices and treatments helps you as you successfully construct an Adrenex Adreneline Injector@n",
        "@C$n@W holds a steel case up and opens it. The case hisses as its lid opens. @C$n@W wastes no time as $e reaches into the case and begins constructing something. A moment later $e holds up a completed Adrenex Adreneline Injector!@n"},
-      {"antitoxin", 383, 40, 5,
+      {"antitoxin", obj_vnum{383}, 40, 5,
        "@WYou unlock and open the TCX-M.E.C.K. case. The case hisses as its lid opens. As you complete the Antitoxin Injector you notice that you didn't seal the syringe properly and it all leaks out.@n",
        "@WYou unlock and open the TCX-M.E.C.K. case. The case hisses as its lid opens. Your knowledge in basic medical devices and treatments helps you as you successfully assemble the Antitoxin Injector.@n",
        "@C$n@W holds a steel case up and opens it. The case hisses as its lid opens. @C$n@W wastes no time as $e reaches into the case and begins constructing something. A moment later $e holds up a completed Antitoxin Injector!@n"},
-      {"salve", 382, 50, 10,
+      {"salve", obj_vnum{382}, 50, 10,
        "@WYou unlock and open the TCX-M.E.C.K. case. The case hisses as its lid opens. As you go to put the salve ingredients into the kit's salve compartment and set the temperature you accidentally set it too high. The salve is burned and ruined. Yes you managed to burn a burn salve.@n",
        "@WYou unlock and open the TCX-M.E.C.K. case. The case hisses as its lid opens. Your knowledge in basic medical devices and treatments helps you as you successfully boil a burn salve to perfection and it is automatically placed in a jar.@n",
        "@C$n@W holds a steel case up and opens it. The case hisses as its lid opens. @C$n@W wastes no time as $e reaches into the case and begins constructing something. A moment later $e holds up a jar of burn salve!@n"},
-      {"formula-82", 385, 40, 15,
+      {"formula-82", obj_vnum{385}, 40, 15,
        "@WYou unlock and open the TCX-M.E.C.K. case. The case hisses as its lid opens. As you complete a vial of Formula 82 you notice that you read the mixture measurements wrong. You dispose of the vile vial immediately.@n",
        "@WYou unlock and open the TCX-M.E.C.K. case. The case hisses as its lid opens. Your knowledge in basic medical devices and treatments helps you as you successfully assemble a vial of Formula 82.@n",
        "@C$n@W holds a steel case up and opens it. The case hisses as its lid opens. @C$n@W wastes no time as $e reaches into the case and begins constructing something. A moment later $e holds up a completed Vial of Formula 82!@n"},
@@ -1619,7 +1619,7 @@ ACMD(do_aid)
   auto product      = std::ranges::find_if(MEDICAL_PRODUCTS, [&](const auto &p) { return str_eq_nocase(arg, p.word); });
   bool constructing = product != std::end(MEDICAL_PRODUCTS);
   struct obj_data *supplies = find_first(char_inventory(g, ch), [&](obj_data *obj) {
-    return obj_get_vnum(g, obj) == (constructing ? 380 : 47) && !obj_extra_flagged(obj, extra_flag::broken) && !obj_extra_flagged(obj, extra_flag::forged);
+    return obj_get_vnum(g, obj) == obj_vnum{constructing ? 380 : 47} && !obj_extra_flagged(obj, extra_flag::broken) && !obj_extra_flagged(obj, extra_flag::forged);
   });
   if (!supplies) {
     send_to_char(g, ch, constructing ? "You need a TCX-Medical Equipment Construction Kit.\r\n" : "You need bandages to be able to use first aid.\r\n");

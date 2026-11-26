@@ -45,7 +45,7 @@ struct GameWorld {
   vnum_table<mob_index_data, mob_vnum> mob_index; /* mob prototypes, by vnum */
   vnum_table<char_data, mob_vnum> mob_proto;
   long max_mob_id{};
-  vnum_table<index_data, obj_vnum> obj_index; /* object prototypes, by vnum */
+  vnum_table<obj_index_data, obj_vnum> obj_index; /* object prototypes, by vnum */
   vnum_table<obj_data, obj_vnum> obj_proto;
   long max_obj_id{};
   struct obj_unique_hash_elem **obj_unique_hash_pools{};

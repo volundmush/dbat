@@ -68,11 +68,11 @@ void assign_mobiles(GameWorld *g)
 /* assign special procedures to objects */
 void assign_objects(GameWorld *g)
 {
-  ASSIGNOBJ(g, 3034, bank);   /* atm */
-  ASSIGNOBJ(g, 3036, bank);   /* cashcard */
-  ASSIGNOBJ(g, 11, gravity);  /* gravity generator */
-  ASSIGNOBJ(g, 65, healtank); /* Healing Tank */
-  ASSIGNOBJ(g, 3, augmenter); /* Augmenter 9001 */
+  ASSIGNOBJ(g, obj_vnum{3034}, bank);   /* atm */
+  ASSIGNOBJ(g, obj_vnum{3036}, bank);   /* cashcard */
+  ASSIGNOBJ(g, obj_vnum{11}, gravity);  /* gravity generator */
+  ASSIGNOBJ(g, obj_vnum{65}, healtank); /* Healing Tank */
+  ASSIGNOBJ(g, obj_vnum{3}, augmenter); /* Augmenter 9001 */
 }
 
 /* assign special procedures to rooms */

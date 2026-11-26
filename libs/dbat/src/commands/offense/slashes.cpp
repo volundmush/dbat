@@ -246,7 +246,7 @@ void phoenix_slash_settle(ki_shot &s, ki_outcome how)
 /* It does three times the damage to object 79 */
 bool phoenix_slash_at_object(ki_shot &s)
 {
-  if (obj_get_vnum(s.g, s.obj) != 79)
+  if (obj_get_vnum(s.g, s.obj) != obj_vnum{79})
     return false;
   s.dmg = damtype(s.g, s.ch, s.attack->damtype, s.skill, s.attperc);
   s.dmg /= 10;

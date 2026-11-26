@@ -13,7 +13,7 @@ namespace {
   /* item70 made into something else */
   struct made {
     const char *name                                  = "pebble";
-    obj_vnum vnum                                     = 70;
+    obj_vnum vnum                                     = obj_vnum{70};
     int type                                          = -1;
     int64_t weight                                    = 1;
     std::initializer_list<std::pair<int, int>> values = {};
@@ -23,8 +23,8 @@ namespace {
 
   struct obj_data *make(GameWorld *g, const made &m)
   {
-    struct obj_data *obj = read_object(g, 70);
-    if (m.vnum != 70)
+    struct obj_data *obj = read_object(g, obj_vnum{70});
+    if (m.vnum != obj_vnum{70})
       renumber(g, obj, m.vnum);
     obj_set_name(obj, m.name);
     obj_set_weight(obj, m.weight);
@@ -140,9 +140,9 @@ namespace {
     obj_set_value(p, VAL_MATURITY, 6);
     obj_set_value(p, VAL_MAXMATURE, 6);
     obj_set_value(p, VAL_SOILQ, soil);
-    obj_set_value(carries_as(g, att, 253), VAL_ALL_HEALTH, 5);
+    obj_set_value(carries_as(g, att, obj_vnum{253}), VAL_ALL_HEALTH, 5);
     if (stocked)
-      stock(g, {1131, 17212, 17213, 17215, 17217, 17219, 17221, 17223, 17225, 17227, 3703});
+      stock(g, {obj_vnum{1131}, obj_vnum{17212}, obj_vnum{17213}, obj_vnum{17215}, obj_vnum{17217}, obj_vnum{17219}, obj_vnum{17221}, obj_vnum{17223}, obj_vnum{17225}, obj_vnum{17227}, obj_vnum{3703}});
   }
 
   /* refuel: a ship's controls of this vnum, with this much fuel, and canisters of these weights */
@@ -150,15 +150,15 @@ namespace {
   {
     here(g, {.name = "controls", .vnum = controls, .type = ITEM_CONTROL, .values = {{2, fuel}}});
     for (int weight : canisters)
-      carry(g, att, {.name = "canister", .vnum = 17290, .weight = weight});
+      carry(g, att, {.name = "canister", .vnum = obj_vnum{17290}, .weight = weight});
   }
 
   /* pack: a house of this vnum, its rooms with something in each, and its key if asked */
   struct obj_data *house(GameWorld *g, struct char_data *att, obj_vnum vnum, bool keyed, int type = ITEM_VEHICLE)
   {
     struct obj_data *home = here(g, {.name = "house", .vnum = vnum, .type = type});
-    obj_vnum key          = vnum == 18802 ? 18800 : vnum - 1;
-    for (room_vnum room = key; room < key + 4; room++) {
+    obj_vnum key          = vnum == obj_vnum{18802} ? obj_vnum{18800} : obj_vnum{vnum_raw(vnum) - 1};
+    for (room_vnum room = vnum_raw(key); room < vnum_raw(key) + 4; room++) {
       room_stock(g, room);
       here(g, {.name = "furnishing"}, room);
     }
@@ -180,9 +180,9 @@ namespace {
     for (room_vnum room = first; room < first + 100; room += step) {
       room_stock(g, room);
       room_stock(g, room + 1);
-      stock(g, {room});
+      stock(g, {obj_vnum{room}});
       if (taken-- > 0)
-        here(g, {.name = "door", .vnum = 18801}, room);
+        here(g, {.name = "door", .vnum = obj_vnum{18801}}, room);
     }
   }
 
@@ -192,7 +192,7 @@ namespace {
     carry(g, att, {.name = "capsule", .vnum = vnum});
     for (room_flag flag : flags)
       room_set_flag(g, ARENA, flag, true);
-    stock(g, {19090, 19091, 19092, 19093, 11});
+    stock(g, {obj_vnum{19090}, obj_vnum{19091}, obj_vnum{19092}, obj_vnum{19093}, obj_vnum{11}});
   }
 
   /* auction: selling a rock for this much (said before the line, and the pulses of it played `calls` times) */
@@ -246,38 +246,38 @@ namespace {
   /* build: a toolkit of this health; the chest's parts; a campfire, and a beacon, to make */
   void toolkit(GameWorld *g, struct char_data *att, int health = 100)
   {
-    carry(g, att, {.name = "toolkit", .vnum = 386, .values = {{VAL_ALL_HEALTH, health}}});
+    carry(g, att, {.name = "toolkit", .vnum = obj_vnum{386}, .values = {{VAL_ALL_HEALTH, health}}});
   }
 
   void parts(GameWorld *g, struct char_data *att, int build = 100)
   {
-    obj_to_char(g, read_object(g, 301), att);
-    obj_to_char(g, read_object(g, 302), att);
+    obj_to_char(g, read_object(g, obj_vnum{301}), att);
+    obj_to_char(g, read_object(g, obj_vnum{302}), att);
     char_set_skills_base(att, SKILL_BUILD, build);
   }
 
   void named_proto(GameWorld *g, obj_vnum vnum, const char *name)
   {
-    stock(g, {vnum});
+    stock(g, {obj_vnum{vnum}});
     obj_set_name(obj_proto_of(g, vnum), name);
     obj_set_short_description(obj_proto_of(g, vnum), name);
   }
 
   void campfire(GameWorld *g, struct char_data *att, int survival = 50)
   {
-    named_proto(g, 1611, "campfire");
-    assemblyCreate(g, 1611, SCMD_BREW);
-    assemblyAddComponent(g, 1611, 302, true, false);
-    obj_to_char(g, read_object(g, 302), att);
+    named_proto(g, obj_vnum{1611}, "campfire");
+    assemblyCreate(g, obj_vnum{1611}, SCMD_BREW);
+    assemblyAddComponent(g, obj_vnum{1611}, obj_vnum{302}, true, false);
+    obj_to_char(g, read_object(g, obj_vnum{302}), att);
     char_set_skills_base(att, SKILL_SURVIVAL, survival);
   }
 
   void beacon(GameWorld *g, struct char_data *att, int build)
   {
-    named_proto(g, 5001, "signal beacon");
-    assemblyCreate(g, 5001, SCMD_BREW);
-    assemblyAddComponent(g, 5001, 301, true, false);
-    obj_to_char(g, read_object(g, 301), att);
+    named_proto(g, obj_vnum{5001}, "signal beacon");
+    assemblyCreate(g, obj_vnum{5001}, SCMD_BREW);
+    assemblyAddComponent(g, obj_vnum{5001}, obj_vnum{301}, true, false);
+    obj_to_char(g, read_object(g, obj_vnum{301}), att);
     char_set_skills_base(att, SKILL_BUILD, build);
   }
 
@@ -285,7 +285,7 @@ namespace {
   void truffle(GameWorld *g, struct char_data *att, int cost, int bonuses)
   {
     char_set_race(att, RACE_TRUFFLE);
-    struct obj_data *proto = obj_proto_of(g, 300);
+    struct obj_data *proto = obj_proto_of(g, obj_vnum{300});
     obj_set_cost(proto, cost);
     for (int i = 0; i < bonuses; i++) {
       obj_get_affected(proto)[i].location = APPLY_STR;
@@ -303,7 +303,7 @@ namespace {
   {
     struct obj_data *obj = make(g, {.name = "sheath", .type = ITEM_CONTAINER, .weight = holds, .values = {{0, 100}}, .flags = {extra_flag::sheath}});
     for (int i = 0; i < swords; i++)
-      obj_to_obj(g, read_object(g, 301), obj);
+      obj_to_obj(g, read_object(g, obj_vnum{301}), obj);
     obj_to_char(g, obj, att);
     return obj;
   }
@@ -362,74 +362,74 @@ namespace {
 
   const auto list = std::to_array<scene>({
     /* garden: what harvest_plant yields */
-    {"a master in rich soil, by ripe herbs", "garden seedling harvest", false, SETUP(ripe(g, att, 100, 250, 8);), false, 1},
-    {"a great gardener in good soil, by ripe herbs", "garden seedling harvest", false, SETUP(ripe(g, att, 90, 250, 5);), false, 2},
-    {"a good gardener in fair soil, by ripe herbs", "garden seedling harvest", false, SETUP(ripe(g, att, 80, 250, 3);), false, 2},
-    {"a decent gardener in poor soil, by ripe herbs", "garden seedling harvest", false, SETUP(ripe(g, att, 50, 250, 1);), false, 4},
-    {"a beginner in bare soil, by ripe herbs", "garden seedling harvest", false, SETUP(ripe(g, att, 40, 250, 0);), false, 6},
-    {"a novice, by ripe herbs", "garden seedling harvest", false, SETUP(ripe(g, att, 30, 250, 0);), false, 6},
-    {"a dabbler, by ripe herbs", "garden seedling harvest", false, SETUP(ripe(g, att, 20, 250, 0);), false, 8},
-    {"a master, by a ripe bush", "garden seedling harvest", false, SETUP(ripe(g, att, 100, 1129, 0);), false, 1},
-    {"a master, by a ripe vine", "garden seedling harvest", false, SETUP(ripe(g, att, 100, 17220, 0);), false, 2},
-    {"a master, by a ripe tree", "garden seedling harvest", false, SETUP(ripe(g, att, 100, 17222, 0);), false, 2},
-    {"a master, by a ripe weed", "garden seedling harvest", false, SETUP(ripe(g, att, 100, 17226, 0);), false, 1},
-    {"a dabbler, by a ripe weed", "garden seedling harvest", false, SETUP(ripe(g, att, 29, 17226, 0);), false, 8},
-    {"a master, by a ripe fern that bears nothing", "garden seedling harvest", false, SETUP(ripe(g, att, 100, 3702, 0, false);), false, 1},
+    {"a master in rich soil, by ripe herbs", "garden seedling harvest", false, SETUP(ripe(g, att, 100, obj_vnum{250}, 8);), false, 1},
+    {"a great gardener in good soil, by ripe herbs", "garden seedling harvest", false, SETUP(ripe(g, att, 90, obj_vnum{250}, 5);), false, 2},
+    {"a good gardener in fair soil, by ripe herbs", "garden seedling harvest", false, SETUP(ripe(g, att, 80, obj_vnum{250}, 3);), false, 2},
+    {"a decent gardener in poor soil, by ripe herbs", "garden seedling harvest", false, SETUP(ripe(g, att, 50, obj_vnum{250}, 1);), false, 4},
+    {"a beginner in bare soil, by ripe herbs", "garden seedling harvest", false, SETUP(ripe(g, att, 40, obj_vnum{250}, 0);), false, 6},
+    {"a novice, by ripe herbs", "garden seedling harvest", false, SETUP(ripe(g, att, 30, obj_vnum{250}, 0);), false, 6},
+    {"a dabbler, by ripe herbs", "garden seedling harvest", false, SETUP(ripe(g, att, 20, obj_vnum{250}, 0);), false, 8},
+    {"a master, by a ripe bush", "garden seedling harvest", false, SETUP(ripe(g, att, 100, obj_vnum{1129}, 0);), false, 1},
+    {"a master, by a ripe vine", "garden seedling harvest", false, SETUP(ripe(g, att, 100, obj_vnum{17220}, 0);), false, 2},
+    {"a master, by a ripe tree", "garden seedling harvest", false, SETUP(ripe(g, att, 100, obj_vnum{17222}, 0);), false, 2},
+    {"a master, by a ripe weed", "garden seedling harvest", false, SETUP(ripe(g, att, 100, obj_vnum{17226}, 0);), false, 1},
+    {"a dabbler, by a ripe weed", "garden seedling harvest", false, SETUP(ripe(g, att, 29, obj_vnum{17226}, 0);), false, 8},
+    {"a master, by a ripe fern that bears nothing", "garden seedling harvest", false, SETUP(ripe(g, att, 100, obj_vnum{3702}, 0, false);), false, 1},
 
     /* refuel */
     {"", "refuel", false, SETUP(), false, 1},
-    {"at the controls, without fuel", "refuel", false, SETUP(ship(g, att, 44000, 0);), false, 1},
-    {"at a small ship's full controls", "refuel", false, SETUP(ship(g, att, 44000, 300, {10});), false, 1},
-    {"at a small ship's controls", "refuel", false, SETUP(ship(g, att, 44100, 0, {10});), false, 1},
-    {"at a small ship's nearly full controls", "refuel", false, SETUP(ship(g, att, 44100, 290, {10});), false, 1},
-    {"at a middling ship's controls", "refuel", false, SETUP(ship(g, att, 44300, 0, {10});), false, 1},
-    {"at a big ship's controls", "refuel", false, SETUP(ship(g, att, 44600, 0, {10});), false, 1},
-    {"at an odd ship's controls", "refuel", false, SETUP(ship(g, att, 45000, 0, {10});), false, 1},
-    {"with two canisters", "refuel", false, SETUP(ship(g, att, 44000, 0, {1, 2});), false, 1},
+    {"at the controls, without fuel", "refuel", false, SETUP(ship(g, att, obj_vnum{44000}, 0);), false, 1},
+    {"at a small ship's full controls", "refuel", false, SETUP(ship(g, att, obj_vnum{44000}, 300, {10});), false, 1},
+    {"at a small ship's controls", "refuel", false, SETUP(ship(g, att, obj_vnum{44100}, 0, {10});), false, 1},
+    {"at a small ship's nearly full controls", "refuel", false, SETUP(ship(g, att, obj_vnum{44100}, 290, {10});), false, 1},
+    {"at a middling ship's controls", "refuel", false, SETUP(ship(g, att, obj_vnum{44300}, 0, {10});), false, 1},
+    {"at a big ship's controls", "refuel", false, SETUP(ship(g, att, obj_vnum{44600}, 0, {10});), false, 1},
+    {"at an odd ship's controls", "refuel", false, SETUP(ship(g, att, obj_vnum{45000}, 0, {10});), false, 1},
+    {"with two canisters", "refuel", false, SETUP(ship(g, att, obj_vnum{44000}, 0, {1, 2});), false, 1},
 
     /* pack */
     {"", "pack", false, SETUP(), false, 1},
     {"", "pack table", false, SETUP(), false, 1},
-    {"by a table", "pack table", false, SETUP(here(g, {.name = "table", .vnum = 19094}); stock(g, {19084});), false, 1},
-    {"by a table that packs into nothing", "pack table", false, SETUP(here(g, {.name = "table", .vnum = 19094});), false, 1},
-    {"by a cushion", "pack cushion", false, SETUP(here(g, {.name = "cushion", .vnum = 11});), false, 1},
-    {"by a house", "pack house", false, SETUP(house(g, att, 18850, true);), false, 1},
-    {"by a house", "pack house no", false, SETUP(house(g, att, 18850, true);), false, 1},
-    {"by a house, keyless", "pack house yes", false, SETUP(house(g, att, 18850, false); pebbles(g, att, 1);), false, 1},
-    {"by a house, with its key", "pack house yes", false, SETUP(house(g, att, 18850, true);), false, 1},
-    {"by the first house, with its key", "pack house yes", false, SETUP(house(g, att, 18802, true);), false, 1},
-    {"by a copied house, with its key", "pack house yes", false, SETUP(obj_extra_set(house(g, att, 18850, true), extra_flag::duplicate, true);), false, 1},
-    {"by a big house, with its key", "pack house yes", false, SETUP(house(g, att, 18950, true);), false, 1},
-    {"by a grand house, with its key", "pack house yes", false, SETUP(house(g, att, 19150, true);), false, 1},
-    {"by an odd house, with its key", "pack house yes", false, SETUP(house(g, att, 19050, true);), false, 1},
-    {"by a house that isn't a vehicle", "pack house yes", false, SETUP(house(g, att, 18850, true, ITEM_OTHER);), false, 1},
+    {"by a table", "pack table", false, SETUP(here(g, {.name = "table", .vnum = obj_vnum{19094}}); stock(g, {obj_vnum{19084}});), false, 1},
+    {"by a table that packs into nothing", "pack table", false, SETUP(here(g, {.name = "table", .vnum = obj_vnum{19094}});), false, 1},
+    {"by a cushion", "pack cushion", false, SETUP(here(g, {.name = "cushion", .vnum = obj_vnum{11}});), false, 1},
+    {"by a house", "pack house", false, SETUP(house(g, att, obj_vnum{18850}, true);), false, 1},
+    {"by a house", "pack house no", false, SETUP(house(g, att, obj_vnum{18850}, true);), false, 1},
+    {"by a house, keyless", "pack house yes", false, SETUP(house(g, att, obj_vnum{18850}, false); pebbles(g, att, 1);), false, 1},
+    {"by a house, with its key", "pack house yes", false, SETUP(house(g, att, obj_vnum{18850}, true);), false, 1},
+    {"by the first house, with its key", "pack house yes", false, SETUP(house(g, att, obj_vnum{18802}, true);), false, 1},
+    {"by a copied house, with its key", "pack house yes", false, SETUP(obj_extra_set(house(g, att, obj_vnum{18850}, true), extra_flag::duplicate, true);), false, 1},
+    {"by a big house, with its key", "pack house yes", false, SETUP(house(g, att, obj_vnum{18950}, true);), false, 1},
+    {"by a grand house, with its key", "pack house yes", false, SETUP(house(g, att, obj_vnum{19150}, true);), false, 1},
+    {"by an odd house, with its key", "pack house yes", false, SETUP(house(g, att, obj_vnum{19050}, true);), false, 1},
+    {"by a house that isn't a vehicle", "pack house yes", false, SETUP(house(g, att, obj_vnum{18850}, true, ITEM_OTHER);), false, 1},
     {"by a rock", "pack rock", false, SETUP(here(g, {.name = "rock"});), false, 1},
 
     /* deploy */
     {"", "deploy", false, SETUP(), false, 1},
-    {"with a capsule, short of rpp", "deploy", false, SETUP(capsule(g, att, 4, 9);), false, 1},
-    {"with a capsule, indoors", "deploy", false, SETUP(capsule(g, att, 4, 10, SECT_INSIDE);), false, 1},
-    {"with a capsule, at sea", "deploy", false, SETUP(capsule(g, att, 4, 10, SECT_WATER_NOSWIM);), false, 1},
-    {"with a capsule, on a lake", "deploy", false, SETUP(capsule(g, att, 4, 10, SECT_WATER_SWIM);), false, 1},
-    {"with a capsule, in space", "deploy", false, SETUP(capsule(g, att, 4, 10, SECT_SPACE);), false, 1},
-    {"with a capsule", "deploy", false, SETUP(capsule(g, att, 4); sites(g, 18800, 4, 0);), false, 1},
-    {"with a capsule, the first site taken", "deploy", false, SETUP(capsule(g, att, 4); sites(g, 18800, 4, 1);), false, 1},
-    {"with a capsule, every site taken", "deploy", false, SETUP(capsule(g, att, 4); sites(g, 18800, 4, 25);), false, 1},
-    {"with a big capsule", "deploy", false, SETUP(capsule(g, att, 5); sites(g, 18900, 5, 1);), false, 1},
-    {"with a grand capsule", "deploy", false, SETUP(capsule(g, att, 6); sites(g, 19100, 5, 0);), false, 1},
-    {"with two capsules", "deploy", false, SETUP(capsule(g, att, 6); capsule(g, att, 4); sites(g, 18800, 4, 0); sites(g, 19100, 5, 0);), false, 1},
+    {"with a capsule, short of rpp", "deploy", false, SETUP(capsule(g, att, obj_vnum{4}, 9);), false, 1},
+    {"with a capsule, indoors", "deploy", false, SETUP(capsule(g, att, obj_vnum{4}, 10, SECT_INSIDE);), false, 1},
+    {"with a capsule, at sea", "deploy", false, SETUP(capsule(g, att, obj_vnum{4}, 10, SECT_WATER_NOSWIM);), false, 1},
+    {"with a capsule, on a lake", "deploy", false, SETUP(capsule(g, att, obj_vnum{4}, 10, SECT_WATER_SWIM);), false, 1},
+    {"with a capsule, in space", "deploy", false, SETUP(capsule(g, att, obj_vnum{4}, 10, SECT_SPACE);), false, 1},
+    {"with a capsule", "deploy", false, SETUP(capsule(g, att, obj_vnum{4}); sites(g, 18800, 4, 0);), false, 1},
+    {"with a capsule, the first site taken", "deploy", false, SETUP(capsule(g, att, obj_vnum{4}); sites(g, 18800, 4, 1);), false, 1},
+    {"with a capsule, every site taken", "deploy", false, SETUP(capsule(g, att, obj_vnum{4}); sites(g, 18800, 4, 25);), false, 1},
+    {"with a big capsule", "deploy", false, SETUP(capsule(g, att, obj_vnum{5}); sites(g, 18900, 5, 1);), false, 1},
+    {"with a grand capsule", "deploy", false, SETUP(capsule(g, att, obj_vnum{6}); sites(g, 19100, 5, 0);), false, 1},
+    {"with two capsules", "deploy", false, SETUP(capsule(g, att, obj_vnum{6}); capsule(g, att, obj_vnum{4}); sites(g, 18800, 4, 0); sites(g, 19100, 5, 0);), false, 1},
     {"", "deploy capsule", false, SETUP(), false, 1},
     {"with a rock", "deploy rock", false, SETUP(carry(g, att, {.name = "rock"});), false, 1},
-    {"with a furniture capsule, outdoors", "deploy capsule", false, SETUP(furniture(g, att, 19080, {});), false, 1},
-    {"with a furniture capsule, on a ship", "deploy capsule", false, SETUP(furniture(g, att, 19080, {room_flag::house, room_flag::ship});), false, 1},
-    {"with a furniture capsule, in a garden", "deploy capsule", false, SETUP(furniture(g, att, 19080, {room_flag::house, room_flag::garden1});), false, 1},
-    {"with a furniture capsule, in a big garden", "deploy capsule", false, SETUP(furniture(g, att, 19080, {room_flag::house, room_flag::garden2});), false, 1},
-    {"with a bed capsule", "deploy capsule", false, SETUP(furniture(g, att, 19080);), false, 1},
-    {"with a chair capsule", "deploy capsule", false, SETUP(furniture(g, att, 19081);), false, 1},
-    {"with a table capsule", "deploy capsule", false, SETUP(furniture(g, att, 19082);), false, 1},
-    {"with a stove capsule", "deploy capsule", false, SETUP(furniture(g, att, 19083);), false, 1},
-    {"with a cushion capsule", "deploy capsule", false, SETUP(furniture(g, att, 19085);), false, 1},
-    {"with a broken furniture capsule", "deploy capsule", false, SETUP(furniture(g, att, 19084);), false, 1},
+    {"with a furniture capsule, outdoors", "deploy capsule", false, SETUP(furniture(g, att, obj_vnum{19080}, {});), false, 1},
+    {"with a furniture capsule, on a ship", "deploy capsule", false, SETUP(furniture(g, att, obj_vnum{19080}, {room_flag::house, room_flag::ship});), false, 1},
+    {"with a furniture capsule, in a garden", "deploy capsule", false, SETUP(furniture(g, att, obj_vnum{19080}, {room_flag::house, room_flag::garden1});), false, 1},
+    {"with a furniture capsule, in a big garden", "deploy capsule", false, SETUP(furniture(g, att, obj_vnum{19080}, {room_flag::house, room_flag::garden2});), false, 1},
+    {"with a bed capsule", "deploy capsule", false, SETUP(furniture(g, att, obj_vnum{19080});), false, 1},
+    {"with a chair capsule", "deploy capsule", false, SETUP(furniture(g, att, obj_vnum{19081});), false, 1},
+    {"with a table capsule", "deploy capsule", false, SETUP(furniture(g, att, obj_vnum{19082});), false, 1},
+    {"with a stove capsule", "deploy capsule", false, SETUP(furniture(g, att, obj_vnum{19083});), false, 1},
+    {"with a cushion capsule", "deploy capsule", false, SETUP(furniture(g, att, obj_vnum{19085});), false, 1},
+    {"with a broken furniture capsule", "deploy capsule", false, SETUP(furniture(g, att, obj_vnum{19084});), false, 1},
 
     /* twohand */
     {"absorbing", "twohand", false, SETUP(absorbed_by(victim, att);), false, 1},
@@ -525,7 +525,7 @@ namespace {
     {"", "build", false, SETUP(), false, 1},
     {"", "build nothing", false, SETUP(), false, 1},
     {"", "build chest", false, SETUP(), false, 1},
-    {"with the parts of a lamp", "build lamp", false, SETUP(named_proto(g, 5000, "lamp"); assemblyCreate(g, 5000, SCMD_BAKE); assemblyAddComponent(g, 5000, 301, true, false); parts(g, att);), false, 1},
+    {"with the parts of a lamp", "build lamp", false, SETUP(named_proto(g, obj_vnum{5000}, "lamp"); assemblyCreate(g, obj_vnum{5000}, SCMD_BAKE); assemblyAddComponent(g, obj_vnum{5000}, obj_vnum{301}, true, false); parts(g, att);), false, 1},
     {"with the parts, in space", "build chest", false, SETUP(parts(g, att); room_set_flag(g, ARENA, room_flag::space, true);), false, 1},
     {"with the parts, unskilled", "build chest", false, SETUP(parts(g, att, 0);), false, 2},
     {"with the parts, middling", "build chest", false, SETUP(parts(g, att, 50); toolkit(g, att);), false, 4},
@@ -577,10 +577,10 @@ namespace {
     {"with a sword and a full sheath", "put sword sheath", false, SETUP(missile(g, att); sheath(g, att, 1, 1);), false, 1},
     {"with a sword and a full double sheath", "put sword sheath", false, SETUP(missile(g, att); sheath(g, att, 2, 2);), false, 1},
     {"with a pebble and a bag that holds nothing", "put pebble bag", false, SETUP(pebbles(g, att, 1); bag(g, att, 0);), false, 1},
-    {"with a pebble, by a duel table", "put pebble table", false, SETUP(pebbles(g, att, 1); here(g, {.name = "table", .vnum = 601, .type = ITEM_CONTAINER, .values = {{0, 100}}});), false, 1},
+    {"with a pebble, by a duel table", "put pebble table", false, SETUP(pebbles(g, att, 1); here(g, {.name = "table", .vnum = obj_vnum{601}, .type = ITEM_CONTAINER, .values = {{0, 100}}});), false, 1},
     {"with a pebble and a card case", "put pebble case", false, SETUP(pebbles(g, att, 1); carry(g, att, {.name = "case", .type = ITEM_CONTAINER, .values = {{0, 100}}, .flags = {extra_flag::cardcase}});), false, 1},
-    {"with a pebble and a card binder", "put pebble binder", false, SETUP(pebbles(g, att, 1); carry(g, att, {.name = "binder", .vnum = 683, .type = ITEM_CONTAINER, .values = {{0, 100}}});), false, 1},
-    {"with a card and a card case", "put card case", false, SETUP(carry(g, att, {.name = "card", .flags = {extra_flag::anti_hierophant}}); carry(g, att, {.name = "case", .vnum = 697, .type = ITEM_CONTAINER, .values = {{0, 100}}});), false, 1},
+    {"with a pebble and a card binder", "put pebble binder", false, SETUP(pebbles(g, att, 1); carry(g, att, {.name = "binder", .vnum = obj_vnum{683}, .type = ITEM_CONTAINER, .values = {{0, 100}}});), false, 1},
+    {"with a card and a card case", "put card case", false, SETUP(carry(g, att, {.name = "card", .flags = {extra_flag::anti_hierophant}}); carry(g, att, {.name = "case", .vnum = obj_vnum{697}, .type = ITEM_CONTAINER, .values = {{0, 100}}});), false, 1},
     {"with a pebble and a small bag", "put pebble bag", false, SETUP(pebbles(g, att, 1); bag(g, att, 1);), false, 1},
     {"with a cursed pebble", "put pebble chest", false, SETUP(carry(g, att, {.flags = {extra_flag::nodrop}});), false, 1},
     {"with a cursed pebble and a bag", "put pebble bag", false, SETUP(carry(g, att, {.flags = {extra_flag::nodrop}}); bag(g, att);), false, 1},
@@ -647,7 +647,7 @@ namespace {
     {"with a sword in a sheath", "get sword sheath", false, SETUP(sheath(g, att, 1, 1);), false, 1},
     {"at a duel table", "get card case", false, SETUP(at_duel_table(g, att, 1);), false, 1},
     {"at a duel table", "get card table", false, SETUP({ obj_data *t = at_duel_table(g, att, 1); obj_set_type_flag(t, ITEM_CONTAINER); obj_set_value(t, 0, 100); inside(g, t, {.name = "card"}); }), false, 1},
-    {"by another duel table", "get card other", false, SETUP(at_duel_table(g, att, 1); inside(g, here(g, {.name = "other", .vnum = 601, .type = ITEM_CONTAINER, .values = {{0, 100}}}), {.name = "card"});), false, 1},
+    {"by another duel table", "get card other", false, SETUP(at_duel_table(g, att, 1); inside(g, here(g, {.name = "other", .vnum = obj_vnum{601}, .type = ITEM_CONTAINER, .values = {{0, 100}}}), {.name = "card"});), false, 1},
     {"with bags of pebbles", "get pebble all.bag", false, SETUP(inside(g, bag(g, att), {}); inside(g, bag(g, att), {}); here(g, {.name = "bag"});), false, 1},
     {"with bags of pebbles", "get all all", false, SETUP(inside(g, bag(g, att), {}); pebbles(g, att, 1); inside(g, cast.chest, {});), false, 1},
     {"with bags", "get pebble all.", false, SETUP(bag(g, att);), false, 1},
@@ -693,11 +693,11 @@ namespace {
     {"with a pebble", "drop pebble", false, SETUP(pebbles(g, att, 1);), false, 1},
     {"with a pebble, in a full house", "drop pebble", false, SETUP(pebbles(g, att, 1); stuffed(g, 150);), false, 1},
     {"an immortal with a pebble", "drop pebble", false, SETUP(pebbles(g, att, 1); admin_set(g, att, ADMLVL_IMMORT);), false, 1},
-    {"with a soul", "drop soul", false, SETUP(carry(g, att, {.name = "soul", .vnum = 17});), false, 1},
-    {"with another soul", "junk soul", false, SETUP(carry(g, att, {.name = "soul", .vnum = 17998});), false, 1},
+    {"with a soul", "drop soul", false, SETUP(carry(g, att, {.name = "soul", .vnum = obj_vnum{17}});), false, 1},
+    {"with another soul", "junk soul", false, SETUP(carry(g, att, {.name = "soul", .vnum = obj_vnum{17998}});), false, 1},
     {"with a dragon ball, in space", "drop ball", false, SETUP(dragon_balls(g, att, {1}); room_set_flag(g, ARENA, room_flag::space, true);), false, 1},
-    {"with a fleeting dragon ball", "drop ball", false, SETUP(obj_extra_set(holding_as(g, att, "ball", 22), extra_flag::norent, true);), false, 1},
-    {"with a fleeting dragon ball", "junk ball", false, SETUP(obj_extra_set(holding_as(g, att, "ball", 22), extra_flag::norent, true); room_set_flag(g, ARENA, room_flag::noinstant, true);), false, 1},
+    {"with a fleeting dragon ball", "drop ball", false, SETUP(obj_extra_set(holding_as(g, att, "ball", obj_vnum{22}), extra_flag::norent, true);), false, 1},
+    {"with a fleeting dragon ball", "junk ball", false, SETUP(obj_extra_set(holding_as(g, att, "ball", obj_vnum{22}), extra_flag::norent, true); room_set_flag(g, ARENA, room_flag::noinstant, true);), false, 1},
     {"with a dragon ball, in a protected place", "drop ball", false, SETUP(dragon_balls(g, att, {2}); room_set_flag(g, ARENA, room_flag::noinstant, true);), false, 1},
     {"with a dragon ball, on a ship", "drop ball", false, SETUP(dragon_balls(g, att, {4}); room_set_flag(g, ARENA, room_flag::ship, true);), false, 1},
     {"with a dragon ball, at home", "drop ball", false, SETUP(dragon_balls(g, att, {5}); room_set_flag(g, ARENA, room_flag::house, true);), false, 1},
@@ -784,8 +784,8 @@ namespace {
     {"watching the dummy drink", "drink", false, SETUP(command_interpreter(g, dummy(g), "drink");), false, 1},
     {"a wellspring, sunken", "drink", false, SETUP(thirsty(g, att); char_set_skills_base(att, SKILL_WELLSPRING, 50); room_set_geffect(g, ARENA, -1);), false, 1},
     {"", "drink flask", false, SETUP(thirsty(g, att);), false, 1},
-    {"with a potion", "drink potion", false, SETUP(thirsty(g, att); drained(g, att); carry(g, att, {.name = "potion", .vnum = 86});), false, 1},
-    {"by a potion", "drink potion", false, SETUP(thirsty(g, att); here(g, {.name = "potion", .vnum = 86});), false, 1},
+    {"with a potion", "drink potion", false, SETUP(thirsty(g, att); drained(g, att); carry(g, att, {.name = "potion", .vnum = obj_vnum{86}});), false, 1},
+    {"by a potion", "drink potion", false, SETUP(thirsty(g, att); here(g, {.name = "potion", .vnum = obj_vnum{86}});), false, 1},
     {"with a pebble", "drink pebble", false, SETUP(thirsty(g, att); pebbles(g, att, 1);), false, 1},
     {"by a flask", "drink flask", false, SETUP(thirsty(g, att); here(g, {.name = "flask", .type = ITEM_DRINKCON, .values = {{0, 10}, {1, 10}}});), false, 1},
     {"by a fountain", "drink fountain", false, SETUP(thirsty(g, att); here(g, {.name = "fountain", .type = ITEM_FOUNTAIN, .values = {{0, -1}, {1, 10}}});), false, 1},
@@ -832,13 +832,13 @@ namespace {
     {"with a fountain", "taste fountain", false, SETUP(conditions(g, att, 10, 20); carry(g, att, {.name = "fountain", .type = ITEM_FOUNTAIN, .values = {{0, -1}, {1, 10}}});), false, 1},
     {"with a flask", "eat flask", false, SETUP(conditions(g, att, 10, 20); flask(g, att);), false, 1},
     {"with a pebble", "eat pebble", false, SETUP(conditions(g, att, 10, 20); pebbles(g, att, 1);), false, 1},
-    {"a majin with a candy", "eat candy", false, SETUP(conditions(g, att, 10, 20); char_set_race(att, RACE_MAJIN); carry(g, att, {.name = "candy", .vnum = 53, .type = ITEM_FOOD});), false, 1},
-    {"a majin with a good candy", "eat candy", false, SETUP(conditions(g, att, 10, 20); char_set_race(att, RACE_MAJIN); carry(g, att, {.name = "candy", .vnum = 93, .type = ITEM_FOOD});), false, 1},
-    {"a majin with a better candy", "eat candy", false, SETUP(conditions(g, att, 10, 20); char_set_race(att, RACE_MAJIN); carry(g, att, {.name = "candy", .vnum = 94, .type = ITEM_FOOD});), false, 1},
-    {"a majin with the best candy", "eat candy", false, SETUP(conditions(g, att, 10, 20); char_set_race(att, RACE_MAJIN); carry(g, att, {.name = "candy", .vnum = 95, .type = ITEM_FOOD});), false, 1},
-    {"a majin with a fake candy", "eat candy", false, SETUP(conditions(g, att, 10, 20); char_set_race(att, RACE_MAJIN); carry(g, att, {.name = "candy", .vnum = 94, .type = ITEM_FOOD, .flags = {extra_flag::forged}});), false, 1},
-    {"with a candy", "eat candy", false, SETUP(conditions(g, att, 10, 20); carry(g, att, {.name = "candy", .vnum = 93, .type = ITEM_FOOD});), false, 1},
-    {"a majin at level 100 with a candy", "eat candy", false, SETUP(conditions(g, att, 10, 20); char_set_race(att, RACE_MAJIN); char_set_class_level(att, 100); carry(g, att, {.name = "candy", .vnum = 93, .type = ITEM_FOOD});), false, 1},
+    {"a majin with a candy", "eat candy", false, SETUP(conditions(g, att, 10, 20); char_set_race(att, RACE_MAJIN); carry(g, att, {.name = "candy", .vnum = obj_vnum{53}, .type = ITEM_FOOD});), false, 1},
+    {"a majin with a good candy", "eat candy", false, SETUP(conditions(g, att, 10, 20); char_set_race(att, RACE_MAJIN); carry(g, att, {.name = "candy", .vnum = obj_vnum{93}, .type = ITEM_FOOD});), false, 1},
+    {"a majin with a better candy", "eat candy", false, SETUP(conditions(g, att, 10, 20); char_set_race(att, RACE_MAJIN); carry(g, att, {.name = "candy", .vnum = obj_vnum{94}, .type = ITEM_FOOD});), false, 1},
+    {"a majin with the best candy", "eat candy", false, SETUP(conditions(g, att, 10, 20); char_set_race(att, RACE_MAJIN); carry(g, att, {.name = "candy", .vnum = obj_vnum{95}, .type = ITEM_FOOD});), false, 1},
+    {"a majin with a fake candy", "eat candy", false, SETUP(conditions(g, att, 10, 20); char_set_race(att, RACE_MAJIN); carry(g, att, {.name = "candy", .vnum = obj_vnum{94}, .type = ITEM_FOOD, .flags = {extra_flag::forged}});), false, 1},
+    {"with a candy", "eat candy", false, SETUP(conditions(g, att, 10, 20); carry(g, att, {.name = "candy", .vnum = obj_vnum{93}, .type = ITEM_FOOD});), false, 1},
+    {"a majin at level 100 with a candy", "eat candy", false, SETUP(conditions(g, att, 10, 20); char_set_race(att, RACE_MAJIN); char_set_class_level(att, 100); carry(g, att, {.name = "candy", .vnum = obj_vnum{93}, .type = ITEM_FOOD});), false, 1},
     {"full, with bread", "eat bread", false, SETUP(conditions(g, att, 48, 20); bread(g, att);), false, 1},
     {"a full majin, with bread", "eat bread", false, SETUP(conditions(g, att, 48, 20); char_set_race(att, RACE_MAJIN); bread(g, att);), false, 1},
     {"with bread", "eat bread", false, SETUP(conditions(g, att, 10, 20); bread(g, att);), false, 1},

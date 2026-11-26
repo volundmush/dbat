@@ -42,7 +42,7 @@
 #include "dbat/olc/limits.hpp"
 
 namespace {
-  constexpr obj_vnum REMODEL_DROID = 19094; /* the R.A.D. a mortal remodels a room with */
+  constexpr obj_vnum REMODEL_DROID{19094}; /* the R.A.D. a mortal remodels a room with */
 
   /* An exit of the main menu: the key choosing it, and how the menu names it */
   struct exit_choice {
@@ -67,23 +67,27 @@ namespace {
       {'g', OUTDIR,    "out"      },
   });
 
-  /* A number of the exit menu's, any negative one meaning none (-1) */
+  using exit_setter = void (*)(room_direction_data &, int);
+  /* Stores a number into one of an exit's int fields, any negative one as -1 */
+  template <int room_direction_data::*F> constexpr exit_setter set_int = [](room_direction_data &e, int n) { e.*F = n < 0 ? NOTHING : n; };
+
+  /* A number of the exit menu's, any negative one meaning none */
   struct exit_field {
     char key;
     std::string_view prompt;
-    int room_direction_data::*field;
+    exit_setter set;
     int context;
   };
 
   constexpr auto EXIT_FIELDS = std::to_array<exit_field>({
-      {'4', "Enter key number : ",                                         &room_direction_data::key,           CONTEXT_REDIT_EXIT_KEY},
-      {'7', "Enter lock DC number : ",                                     &room_direction_data::dclock,        NOTHING               },
-      {'8', "Enter door search DC number : ",                              &room_direction_data::dchide,        NOTHING               },
-      {'a', "Enter DC for skill required to pass through exit : ",         &room_direction_data::dcmove,        NOTHING               },
-      {'b', "Enter the SAVE TYPE for failed skill checks : ",              &room_direction_data::failsavetype,  NOTHING               },
-      {'c', "Enter the DC to beat for SAVE from failed skill checks : ",   &room_direction_data::dcfailsave,    NOTHING               },
-      {'d', "Enter the room to send play to for minor save failure : ",    &room_direction_data::failroom,      NOTHING               },
-      {'e', "Enter the room to send play to for major save failure : ",    &room_direction_data::totalfailroom, NOTHING               },
+      {'4', "Enter key number : ",                                         [](room_direction_data &e, int n) { e.key = n < 0 ? std::nullopt : std::optional{obj_vnum{n}}; }, CONTEXT_REDIT_EXIT_KEY},
+      {'7', "Enter lock DC number : ",                                     set_int<&room_direction_data::dclock>,        NOTHING               },
+      {'8', "Enter door search DC number : ",                              set_int<&room_direction_data::dchide>,        NOTHING               },
+      {'a', "Enter DC for skill required to pass through exit : ",         set_int<&room_direction_data::dcmove>,        NOTHING               },
+      {'b', "Enter the SAVE TYPE for failed skill checks : ",              set_int<&room_direction_data::failsavetype>,  NOTHING               },
+      {'c', "Enter the DC to beat for SAVE from failed skill checks : ",   set_int<&room_direction_data::dcfailsave>,    NOTHING               },
+      {'d', "Enter the room to send play to for minor save failure : ",    set_int<&room_direction_data::failroom>,      NOTHING               },
+      {'e', "Enter the room to send play to for major save failure : ",    set_int<&room_direction_data::totalfailroom>, NOTHING               },
   });
 
   /* The main menu's choices only builders have: a mortal remodeling with a droid has the others */
@@ -211,7 +215,7 @@ namespace {
     clear_screen(g, d);
     write_to_output(g, d,
                     "@g1@n) Exit to     \t\t: @c{:d}\r\n@g2@n) Description \t\t:-\r\n@y{}\r\n@g3@n) Door name   \t\t: @y{}\r\n@g4@n) Key         \t\t: @c{:d}\r\n@g5@n) Door flags  \t\t: @c{}\r\n@g6@n) Purge exit.\r\n@g7@n) DC Lock\t\t: @c{:d}\r\n@g8@n) DC Hide     \t\t: @c{:d}\r\n@g9@n) DC Skill\t\t: @c{}\r\n@gA@n) DC Move\t\t: @c{:d}\r\n@gB@n) Skill Fail Save Type\t\t: @c{:d}\r\n@gC@n) DC Skill Save\t\t: @c{:d}\r\n@gD@n) Minor Fail Dest. Room\t: @c{:d}\r\n@gE@n) Major Fail Dest. Room\t: @c{:d}@n\r\nEnter choice, 0 to quit : ",
-                    e.to_room, !e.general_description.empty() ? e.general_description : "<NONE>", !e.keyword.empty() ? e.keyword : "<NONE>", e.key,
+                    e.to_room, !e.general_description.empty() ? e.general_description : "<NONE>", !e.keyword.empty() ? e.keyword : "<NONE>", raw_or_none(e.key),
                     flag_mask_names(e.exit_info), e.dclock, e.dchide, e.dcskill != 0 ? g->spell_info[e.dcskill].name : "<NONE>", e.dcmove,
                     e.failsavetype, e.dcfailsave, e.failroom, e.totalfailroom);
     asking = mode::exit_menu;
@@ -315,7 +319,7 @@ namespace {
         return;
 
       case mode::exit_number_field:
-        exit().*field->field = number < 0 ? NOTHING : number;
+        field->set(exit(), number);
         exit_menu(g, d);
         return;
 

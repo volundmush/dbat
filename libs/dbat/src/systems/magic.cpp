@@ -673,7 +673,7 @@ void mag_creations(GameWorld *g, int level, struct char_data *ch, int spellnum)
 
   switch (spellnum) {
     case SPELL_CREATE_FOOD:
-      z = 10;
+      z = obj_vnum{10};
       break;
     default:
       send_to_char(g, ch, "Spell unimplemented, it would seem.\r\n");

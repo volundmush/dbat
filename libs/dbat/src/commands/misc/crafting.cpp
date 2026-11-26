@@ -81,21 +81,21 @@ namespace {
     obj_vnum first;
   };
   constexpr auto FISHING_WATERS = std::to_array<fishing_water>({
-    {true, room_flag::earth, 1000},
-    {true, room_flag::aether, 1012},
-    {false, room_flag::earth, 1004},
-    {false, room_flag::namek, 1008},
+    {true, room_flag::earth, obj_vnum{1000}},
+    {true, room_flag::aether, obj_vnum{1012}},
+    {false, room_flag::earth, obj_vnum{1004}},
+    {false, room_flag::namek, obj_vnum{1008}},
   });
 
   void catch_fish(GameWorld *g, struct char_data *ch, int quality)
   {
     room_vnum here = char_get_in_room(ch);
     bool fresh     = room_flagged(g, here, room_flag::fishfresh);
-    obj_vnum num   = 1000;
+    obj_vnum num{1000};
     auto water     = std::ranges::find_if(FISHING_WATERS, [&](const fishing_water &w) { return w.fresh == fresh && room_flagged(g, here, w.planet); });
     if (water != std::end(FISHING_WATERS)) {
       int roll = rand_number(g, 1, 10);
-      num      = water->first + (roll <= 4 ? 0 : roll <= 7 ? 1 : roll <= 9 ? 2 : 3);
+      num      = obj_vnum{water->first.value + (roll <= 4 ? 0 : roll <= 7 ? 1 : roll <= 9 ? 2 : 3)};
     }
 
     struct obj_data *fish = read_object(g, num);
@@ -316,7 +316,7 @@ namespace {
     if (reject(g, ch, found2))
       return;
     struct obj_data *obj = *found, *obj2 = *found2;
-    if (obj_get_vnum(g, obj) != 3424 || obj_get_vnum(g, obj2) != 3424) {
+    if (obj_get_vnum(g, obj) != obj_vnum{3424} || obj_get_vnum(g, obj2) != obj_vnum{3424}) {
       send_to_char(g, ch, "That is not an ink bottle!\r\n");
       return;
     }
@@ -345,7 +345,7 @@ namespace {
     }
     struct obj_data *bottle = nullptr; /* the last empty one carried */
     for (obj_data *item : char_inventory(g, ch))
-      if (obj_get_vnum(g, item) == 3423)
+      if (obj_get_vnum(g, item) == obj_vnum{3423})
         bottle = item;
     int64_t cost = (getMaxKI(g, ch) * 0.35) + 500;
     if (!bottle) {
@@ -373,7 +373,7 @@ namespace {
     extract_obj(g, obj);
     obj_set_value(bottle, 6, obj_get_value(bottle, 6) + rand_number(g, 4, 6));
     if (obj_get_value(bottle, 6) >= 24) { /* A full bottle is sealed with ki */
-      struct obj_data *filled = read_object(g, 3424);
+      struct obj_data *filled = read_object(g, obj_vnum{3424});
       extract_obj(g, bottle);
       obj_set_value(filled, 6, 24);
       obj_to_char(g, filled, ch);
@@ -458,7 +458,7 @@ namespace {
     obj_set_value(bottle, 6, obj_get_value(bottle, 6) - inkcost);
     if (obj_get_value(bottle, 6) <= 0) { /* The bottle is left empty */
       extract_obj(g, bottle);
-      obj_to_char(g, read_object(g, 3423), ch);
+      obj_to_char(g, read_object(g, obj_vnum{3423}), ch);
     }
   }
 
@@ -474,9 +474,9 @@ namespace {
     int level;
   };
   constexpr auto SILK_GRADES = std::to_array<silk_grade>({
-    {16708, 20, 4, 4, 4, 80}, {16700, 15, 3, 3, 4, 75}, {16701, 10, 3, 3, 3, 50}, {16702, 6, 2, 2, 2, 25}, {16703, 4, 1, 1, 1.5, 5},
+    {obj_vnum{16708}, 20, 4, 4, 4, 80}, {obj_vnum{16700}, 15, 3, 3, 4, 75}, {obj_vnum{16701}, 10, 3, 3, 3, 50}, {obj_vnum{16702}, 6, 2, 2, 2, 25}, {obj_vnum{16703}, 4, 1, 1, 1.5, 5},
   });
-  constexpr silk_grade PLAIN_SILK = {0, 1, 0, 0, 1, 0};
+  constexpr silk_grade PLAIN_SILK = {obj_vnum{0}, 1, 0, 0, 1, 0};
 
   /* What can be woven, and the word that picks it up */
   struct silk_piece {
@@ -485,9 +485,9 @@ namespace {
     std::string_view keyword{};
   };
   constexpr auto SILK_PIECES = std::to_array<silk_piece>({
-    {"head", 16705, "headsash"},
-    {"wrist", 16706, "wristband"},
-    {"belt", 16707, "belt"},
+    {"head", obj_vnum{16705}, "headsash"},
+    {"wrist", obj_vnum{16706}, "wristband"},
+    {"belt", obj_vnum{16707}, "belt"},
   });
 
   /* The bundles silk is spun into, best first, by the skill needed */
@@ -495,7 +495,7 @@ namespace {
     int min_skill;
     obj_vnum vnum;
   };
-  constexpr auto SILK_BUNDLES = std::to_array<silk_bundle>({{100, 16700}, {90, 16701}, {80, 16702}, {50, 16703}, {0, 16704}});
+  constexpr auto SILK_BUNDLES = std::to_array<silk_bundle>({{100, obj_vnum{16700}}, {90, obj_vnum{16701}}, {80, obj_vnum{16702}}, {50, obj_vnum{16703}}, {0, obj_vnum{16704}}});
 
   void weave_silk(GameWorld *g, struct char_data *ch, const std::string &what, int prob, int perc)
   {
@@ -560,7 +560,7 @@ namespace {
     int superoll = rand_number(g, 1, 100), skill = char_get_skill(ch, SKILL_SILK);
     int super_chance = !char_is_kurzak(ch) ? 0 : skill >= 100 ? 8 : skill >= 60 ? 6 : skill >= 40 ? 3 : 0;
     if (super_chance > superoll) {
-      struct obj_data *obj = read_object(g, 16708);
+      struct obj_data *obj = read_object(g, obj_vnum{16708});
       obj_to_room(g, obj, char_get_in_room(ch));
       act(g, "@YYou concentrate your ki into your silk sacs and begin to spit silk out of your mouth. You gently weave the silk and in no time at all you have a $p@Y piled at your feet!@n", true, ch, obj, nullptr, act_to::actor);
       send_to_char(g, ch, "@YIt's SUPER grand!@n\r\n");
@@ -668,7 +668,8 @@ namespace {
       needed[p.kind] += p.count;
 
     for (obj_data *obj : char_inventory(g, ch)) {
-      int k = obj_get_vnum(g, obj) == 0 ? -1 : ingredient_of(obj_get_vnum(g, obj));
+      const std::optional<obj_vnum> v = obj_get_vnum(g, obj);
+      int k                           = !v || v == obj_vnum{0} ? -1 : ingredient_of(*v);
       if (k < 0 || needed[k] <= 0)
         continue;
       needed[k] -= 1;
@@ -768,7 +769,7 @@ ACMD(do_extract)
   auto found = find_carried(g, ch, arg, "You do not have that item.\r\n");
   if (reject(g, ch, found))
     return;
-  if (obj_get_vnum(g, *found) != 3425) {
+  if (obj_get_vnum(g, *found) != obj_vnum{3425}) {
     send_to_char(g, ch, "That is not something you can extract from.\r\n");
     return;
   }
@@ -802,12 +803,12 @@ ACMD(do_runic)
   struct obj_data *bottle = nullptr;
   int amount              = 0;
   for (obj_data *obj : char_inventory(g, ch)) {
-    if (obj_get_vnum(g, obj) == 3424 && obj_get_value(obj, 6) > amount) {
+    if (obj_get_vnum(g, obj) == obj_vnum{3424} && obj_get_value(obj, 6) > amount) {
       bottle = obj;
       amount = obj_get_value(obj, 6);
     }
   }
-  bool brush = std::ranges::any_of(char_inventory(g, ch), [&](obj_data *obj) { return obj_get_vnum(g, obj) == 3427; });
+  bool brush = std::ranges::any_of(char_inventory(g, ch), [&](obj_data *obj) { return obj_get_vnum(g, obj) == obj_vnum{3427}; });
   if (!bottle) {
     send_to_char(g, ch, "You do not have a bottle with enough ink in it.\r\n");
     return;
@@ -1006,8 +1007,9 @@ ACMD(do_bury)
 /* This determines of an object is a suitable bundle of silk or not */
 bool valid_silk(GameWorld *g, struct obj_data *obj)
 {
-  constexpr auto BUNDLES = std::to_array<obj_vnum>({16700, 16701, 16702, 16703, 16704, 16708});
-  return std::ranges::find(BUNDLES, obj_get_vnum(g, obj)) != std::end(BUNDLES);
+  constexpr auto BUNDLES = std::to_array<obj_vnum>({obj_vnum{16700}, obj_vnum{16701}, obj_vnum{16702}, obj_vnum{16703}, obj_vnum{16704}, obj_vnum{16708}});
+  const std::optional<obj_vnum> vnum = obj_get_vnum(g, obj);
+  return vnum && std::ranges::find(BUNDLES, *vnum) != std::end(BUNDLES);
 }
 
 ACMD(do_silk)
@@ -1194,7 +1196,7 @@ ACMD(do_spoil)
   obj_set_value(obj, VAL_CORPSE_HEAD, 0);
 
   struct obj_data *head = create_obj(g);
-  obj_set_item_number(head, NOTHING);
+  obj_set_item_number(head, std::nullopt);
   obj_set_in_room(head, NOWHERE);
   std::string part(obj_get_name(obj));
   for (std::string_view word : {"headless", "corpse", "half", "burnt", "chunks", "beaten", "bloody"})

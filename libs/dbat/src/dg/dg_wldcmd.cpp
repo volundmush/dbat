@@ -446,7 +446,7 @@ static WCMD(do_wload)
   }
 
   else if (is_abbrev(type, "obj")) {
-    if ((object = read_object(g, number)) == nullptr) {
+    if ((object = read_object(g, obj_vnum{number})) == nullptr) {
       wld_log(g, room, "wload: bad object vnum");
       return;
     }

@@ -89,7 +89,7 @@ io::loaded<void> read_exit(GameWorld *g, io::text_reader &in, room_vnum room, in
         "room #{:d}, exit D{:d}: expected 11 numbers (door, key, to room, lock DC, hide DC, skill, move DC, save type, save DC, fail room, total fail room)",
         room, dir)));
   exit->exit_info     = door_flags(n[0]);
-  exit->key           = n[1] == -1 || n[1] == 65535 ? NOTHING : n[1];
+  exit->key           = n[1] == 65535 ? std::nullopt : vnum_or_none<obj_vnum>(n[1]);
   exit->to_room       = n[2] == -1 || n[2] == 65535 ? NOWHERE : n[2];
   exit->dclock        = n[3];
   exit->dchide        = n[4];
@@ -234,7 +234,7 @@ bool save_rooms(GameWorld *g, struct zone_data *zone_num)
                 "{}~\n"
                 "{:d} {:d} {:d} {:d} {:d} {:d} {:d} {:d} {:d} {:d} {:d}\n",
                 j, exit_text, exit_keyword(exit), door_number(exit->exit_info),
-                exit->key != NOTHING ? exit->key : -1, exit->to_room != NOWHERE ? exit->to_room : -1, exit->dclock,
+                raw_or_none(exit->key), exit->to_room != NOWHERE ? exit->to_room : -1, exit->dclock,
                 exit->dchide, exit->dcskill, exit->dcmove, exit->failsavetype, exit->dcfailsave, exit->failroom,
                 exit->totalfailroom);
     }

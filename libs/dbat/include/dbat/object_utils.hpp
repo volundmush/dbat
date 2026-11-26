@@ -15,10 +15,12 @@
 // Object Classification
 // =============================================================================
 
-obj_vnum obj_get_vnum(GameWorld *g, const struct obj_data *obj);
+std::optional<obj_vnum> obj_get_vnum(GameWorld *g, const struct obj_data *obj);
 /* The prototype, and its index entry, of the objects numbered vnum, or null. */
 struct obj_data *obj_proto_of(GameWorld *g, obj_vnum vnum);
-index_data *obj_index_of(GameWorld *g, obj_vnum vnum);
+obj_index_data *obj_index_of(GameWorld *g, obj_vnum vnum);
+struct obj_data *obj_proto_of(GameWorld *g, std::optional<obj_vnum> vnum);
+obj_index_data *obj_index_of(GameWorld *g, std::optional<obj_vnum> vnum);
 
 // =============================================================================
 // Misc
@@ -100,8 +102,8 @@ time_t obj_get_lload(const struct obj_data *obj);
 void obj_set_lload(struct obj_data *obj, time_t v);
 int obj_get_size(const struct obj_data *obj);
 void obj_set_size(struct obj_data *obj, int v);
-obj_vnum obj_get_item_number(const struct obj_data *obj);
-void obj_set_item_number(struct obj_data *obj, obj_vnum v);
+std::optional<obj_vnum> obj_get_item_number(const struct obj_data *obj);
+void obj_set_item_number(struct obj_data *obj, std::optional<obj_vnum> v);
 spec_proc_func obj_get_spec(GameWorld *g, const struct obj_data *obj);
 
 bool obj_is_corpse(const struct obj_data *obj);

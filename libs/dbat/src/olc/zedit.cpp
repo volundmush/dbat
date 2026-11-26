@@ -55,7 +55,7 @@ namespace {
       nullptr};
   constexpr arg_kind OBJ_VNUM = {
       [](GameWorld *g, descriptor_data *d) { say(g, d, "Input object vnum : "); },
-      [](GameWorld *g, int n) -> std::string_view { return obj_proto_of(g, n) ? std::string_view() : "That object does not exist, try again : "; },
+      [](GameWorld *g, int n) -> std::string_view { return obj_proto_of(g, obj_vnum{n}) ? std::string_view() : "That object does not exist, try again : "; },
       nullptr};
   constexpr arg_kind TRIGGER_TYPE = {
       [](GameWorld *g, descriptor_data *d) { say(g, d, "Input trigger type (0:mob, 1:obj, 2:room) :"); },
@@ -75,7 +75,7 @@ namespace {
       nullptr};
   constexpr arg_kind REMOVED_VNUM = {
       [](GameWorld *g, descriptor_data *d) { say(g, d, "Input object's vnum : "); },
-      [](GameWorld *g, int n) -> std::string_view { return obj_proto_of(g, n) ? std::string_view() : "That object does not exist, try again : "; },
+      [](GameWorld *g, int n) -> std::string_view { return obj_proto_of(g, obj_vnum{n}) ? std::string_view() : "That object does not exist, try again : "; },
       nullptr};
   constexpr arg_kind TRIGGER_VNUM = {
       [](GameWorld *g, descriptor_data *d) { say(g, d, "Enter the trigger VNum : "); },
@@ -101,7 +101,7 @@ namespace {
       nullptr};
   constexpr arg_kind CONTAINER = {
       [](GameWorld *g, descriptor_data *d) { say(g, d, "Virtual number of the container : "); },
-      [](GameWorld *g, int n) -> std::string_view { return obj_proto_of(g, n) ? std::string_view() : "That object does not exist, try again : "; },
+      [](GameWorld *g, int n) -> std::string_view { return obj_proto_of(g, obj_vnum{n}) ? std::string_view() : "That object does not exist, try again : "; },
       nullptr};
   constexpr arg_kind DOOR_STATE = {
       [](GameWorld *g, descriptor_data *d) { say(g, d, "0)  Door open\r\n1)  Door closed\r\n2)  Door locked\r\nEnter state of the door : "); },
@@ -171,25 +171,25 @@ namespace {
                         mob_index_of(g, mob_vnum{c.arg1})->vnum, c.arg2, c.arg4, c.arg5);
         break;
       case 'G':
-        write_to_output(g, d, "{}Give it {}@y [@c{:d}@y], Max : {:d}, Chance {:d}", then, obj_get_short_description(obj_proto_of(g, c.arg1)),
-                        obj_index_of(g, c.arg1)->vnum, c.arg2, c.arg5);
+        write_to_output(g, d, "{}Give it {}@y [@c{:d}@y], Max : {:d}, Chance {:d}", then, obj_get_short_description(obj_proto_of(g, obj_vnum{c.arg1})),
+                        obj_index_of(g, obj_vnum{c.arg1})->vnum, c.arg2, c.arg5);
         break;
       case 'O':
-        write_to_output(g, d, "{}Load {}@y [@c{:d}@y], Max : {:d}, MaxR {:d}, Chance {:d}", then, obj_get_short_description(obj_proto_of(g, c.arg1)),
-                        obj_index_of(g, c.arg1)->vnum, c.arg2, c.arg4, c.arg5);
+        write_to_output(g, d, "{}Load {}@y [@c{:d}@y], Max : {:d}, MaxR {:d}, Chance {:d}", then, obj_get_short_description(obj_proto_of(g, obj_vnum{c.arg1})),
+                        obj_index_of(g, obj_vnum{c.arg1})->vnum, c.arg2, c.arg4, c.arg5);
         break;
       case 'E':
-        write_to_output(g, d, "{}Equip with {}@y [@c{:d}@n], {}, Max : {:d}, Chance {:d}", then, obj_get_short_description(obj_proto_of(g, c.arg1)),
-                        obj_index_of(g, c.arg1)->vnum, equipment_types[c.arg3], c.arg2, c.arg5);
+        write_to_output(g, d, "{}Equip with {}@y [@c{:d}@n], {}, Max : {:d}, Chance {:d}", then, obj_get_short_description(obj_proto_of(g, obj_vnum{c.arg1})),
+                        obj_index_of(g, obj_vnum{c.arg1})->vnum, equipment_types[c.arg3], c.arg2, c.arg5);
         break;
       case 'P':
         write_to_output(g, d, "{}Put {}@y [@c{:d}@n] in {} [@c{:d}@n], Max : {:d}, % Chance {:d}", then,
-                        obj_get_short_description(obj_proto_of(g, c.arg1)), obj_index_of(g, c.arg1)->vnum,
-                        obj_get_short_description(obj_proto_of(g, c.arg3)), obj_index_of(g, c.arg3)->vnum, c.arg2, c.arg5);
+                        obj_get_short_description(obj_proto_of(g, obj_vnum{c.arg1})), obj_index_of(g, obj_vnum{c.arg1})->vnum,
+                        obj_get_short_description(obj_proto_of(g, obj_vnum{c.arg3})), obj_index_of(g, obj_vnum{c.arg3})->vnum, c.arg2, c.arg5);
         break;
       case 'R':
-        write_to_output(g, d, "{}Remove {}@y [@c{:d}@n] from room.", then, obj_get_short_description(obj_proto_of(g, c.arg2)),
-                        obj_index_of(g, c.arg2)->vnum);
+        write_to_output(g, d, "{}Remove {}@y [@c{:d}@n] from room.", then, obj_get_short_description(obj_proto_of(g, obj_vnum{c.arg2})),
+                        obj_index_of(g, obj_vnum{c.arg2})->vnum);
         break;
       case 'D':
         write_to_output(g, d, "{}Set door {}@y as {}.", then, dirs[c.arg2], c.arg3 ? ((c.arg3 == 1) ? "closed" : "locked") : "open");
@@ -474,7 +474,7 @@ namespace {
         continue;
       std::string_view what = room_of(g, vnum)                ? "room"
                          : mob_proto_of(g, mob_vnum{vnum}) ? "mob"
-                         : obj_proto_of(g, vnum)         ? "object"
+                         : obj_proto_of(g, obj_vnum{vnum}) ? "object"
                          : find_trigger(g, trig_vnum{vnum}) ? "trigger"
                          : find_shop(g, shop_vnum{vnum}) ? "shop"
                          : find_guild(g, guild_vnum{vnum}) ? "guild"

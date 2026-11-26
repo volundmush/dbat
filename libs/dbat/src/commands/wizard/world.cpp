@@ -115,7 +115,7 @@ ACMD(do_transobj)
   }
 
   /* Everyone gets a copy, made from its prototype */
-  obj_vnum num = obj_get_vnum(g, obj); /* quirk: for something with none, everyone is told of it but gets nothing */
+  obj_vnum num = obj_get_vnum(g, obj).value_or(obj_vnum{-1}); /* quirk: for something with none, everyone is told of it but gets nothing */
   act(g, "You send $p to everyone in the game.", true, ch, obj, nullptr, act_to::actor);
   for (descriptor_data *d : each_desc(g)) {
     if (!desc_is_playing(d) || char_is_npc(d->character) || d->character == ch)
@@ -504,7 +504,7 @@ ACMD(do_load)
     send_to_char(g, ch, "That'll have to be either 'obj' or 'mob'.\r\n");
     return;
   }
-  obj_vnum vnum = parse_int(number);
+  obj_vnum vnum{parse_int(number)};
   if (!obj_proto_of(g, vnum)) {
     send_to_char(g, ch, "There is no object with that number.\r\n");
     return;
