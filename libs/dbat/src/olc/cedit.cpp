@@ -390,8 +390,8 @@ bool save_config(GameWorld *g, struct zone_data *)
   if (!out.commit())
     return (false); /* still listed as unsaved */
 
-  if (in_save_list(g, NOWHERE, SL_CFG))
-    remove_from_save_list(g, NOWHERE, SL_CFG);
+  if (in_save_list(g, std::nullopt, SL_CFG))
+    remove_from_save_list(g, std::nullopt, SL_CFG);
 
   return (true);
 }
@@ -442,7 +442,7 @@ namespace {
     if (reassign)
       reassign_rooms(g);
 
-    add_to_save_list(g, NOWHERE, SL_CFG);
+    add_to_save_list(g, std::nullopt, SL_CFG);
   }
 
   void config_editor::menu(GameWorld *g, struct descriptor_data *d)

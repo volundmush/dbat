@@ -63,7 +63,7 @@ ACMD(do_oasis_list)
 
   if (subcmd == SCMD_OASIS_ZLIST) { /* special case */
     if (!smin.empty() && is_number(smin))
-      print_zone(g, ch, parse_int(smin));
+      print_zone(g, ch, zone_vnum{parse_int(smin)});
     else
       list_zones(g, ch);
     return;
@@ -73,7 +73,7 @@ ACMD(do_oasis_list)
   if (smin.empty() || smin[0] == '.')
     range.zone = room_get_zone(g, char_get_in_room(ch));
   else if (smax.empty()) {
-    if (!(range.zone = find_zone(g, parse_int(smin)))) {
+    if (!(range.zone = find_zone(g, zone_vnum{parse_int(smin)}))) {
       send_to_char(g, ch, "Sorry, there's no zone with that number\r\n");
       return;
     }
@@ -115,11 +115,11 @@ ACMD(do_oasis_links)
     zrnum = room_get_zone(g, char_get_in_room(ch));
     zvnum = zrnum->number;
   } else {
-    zvnum = parse_int(arg);
+    zvnum = zone_vnum{parse_int(arg)};
     zrnum = find_zone(g, zvnum);
   }
 
-  if (zrnum == nullptr || zvnum == NOWHERE) {
+  if (zrnum == nullptr || zvnum == zone_vnum{-1}) { /* quirk: a zone numbered -1 is found, then refused */
     send_to_char(g, ch, "No zone was found with that number.\n\r");
     return;
   }

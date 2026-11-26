@@ -433,7 +433,7 @@ static WCMD(do_wload)
         return;
       }
     }
-    if ((mob = read_mobile(g, number)) == nullptr) {
+    if ((mob = read_mobile(g, mob_vnum{number})) == nullptr) {
       wld_log(g, room, "mload: bad mob vnum");
       return;
     }

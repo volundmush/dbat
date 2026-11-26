@@ -51,7 +51,7 @@ void dg_ctx_begin(GameWorld *g, owner_ptr go, trig_data *trig)
 
   std::visit(overloaded{[&](char_data *ch) {
                           ctx.owner_name = char_get_name(ch);
-                          ctx.owner_vnum = (long long)char_get_mob_vnum(g, ch);
+                          ctx.owner_vnum = (long long)raw_or_none(char_get_mob_vnum(g, ch));
                           ctx.owner_uid  = char_get_id(ch);
                           room           = char_get_in_room(ch);
                         },

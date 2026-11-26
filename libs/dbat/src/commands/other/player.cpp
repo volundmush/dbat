@@ -568,7 +568,7 @@ namespace {
   void buildwalk_log(GameWorld *g, struct char_data *ch)
   {
     mudlog(g, LOG_CMP, char_get_level(ch), true, "OLC: {} turned buildwalk {}. Allowed zone {:d}",
-           char_get_name(ch), char_prf_flagged(g, ch, pref_flag::buildwalk) ? "on" : "off", char_get_olc_zone(g, ch));
+           char_get_name(ch), char_prf_flagged(g, ch, pref_flag::buildwalk) ? "on" : "off", raw_or_none(char_get_olc_zone(g, ch)));
   }
 
   bool cannot_hide(GameWorld *g, struct char_data *ch)

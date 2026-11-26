@@ -981,7 +981,7 @@ static void list_one_char(GameWorld *g, struct char_data *i, struct char_data *c
       " is standing here"});
 
   if (!char_is_npc(ch) && char_prf_flagged(g, ch, pref_flag::roomflags) && char_is_npc(i))
-    send_to_char(g, ch, "@D[@G{:d}@D]@w {}", char_get_mob_vnum(g, i), char_get_script(i) ? "[TRIG] " : "");
+    send_to_char(g, ch, "@D[@G{:d}@D]@w {}", raw_or_none(char_get_mob_vnum(g, i)), char_get_script(i) ? "[TRIG] " : "");
 
   if (char_is_npc(i) && !char_get_ldesc(i).empty() && char_get_position(i) == char_get_mob_specials_default_pos(i) && !char_get_fighting(g, i)) {
     send_to_char(g, ch, "{}", char_get_ldesc(i));

@@ -70,8 +70,7 @@ namespace {
     void parse(GameWorld *g, struct descriptor_data *d, std::string_view line) override;
     void log_leaving(GameWorld *g, struct descriptor_data *d) const override
     {
-      mudlog(g, LOG_BRF, ADMLVL_IMMORT, true, "OLC: {} stops editing zone {:d} allowed zone {:d}", char_get_name(d->character),
-             zone ? zone->number : NOWHERE, char_get_olc_zone(g, d->character));
+      log_stops_editing(g, d, zone ? std::optional{zone->number} : std::nullopt);
     }
 
     void menu(GameWorld *g, struct descriptor_data *d);
@@ -564,7 +563,7 @@ ACMD(do_oasis_hsedit)
   open_session(g, d, std::make_unique<house_editor>(), "do_oasis_hsedit");
   house_editor &editor = session_of<house_editor>(d);
 
-  editor.zone = save ? find_zone(g, number) : find_zone_by_thing(g, number);
+  editor.zone = save ? find_zone(g, zone_vnum{number}) : find_zone_by_thing(g, number);
   if (!editor.zone) {
     send_to_char(g, ch, "Sorry, there is no zone for that number!\r\n");
     d->olc.reset();
@@ -573,9 +572,9 @@ ACMD(do_oasis_hsedit)
 
   /* Everyone but IMPLs can only edit zones they have been assigned. */
   if (!can_edit_zone(g, ch, editor.zone)) {
-    send_to_char(g, ch, " You do not have permission to edit zone {:d}. Try zone {:d}.\r\n", editor.zone->number, char_get_olc_zone(g, ch));
+    send_to_char(g, ch, " You do not have permission to edit zone {:d}. Try zone {:d}.\r\n", editor.zone->number, raw_or_none(char_get_olc_zone(g, ch)));
     mudlog(g, LOG_BRF, ADMLVL_BUILDER, true, "OLC: {} tried to edit zone {:d} allowed zone {:d}", char_get_name(ch), editor.zone->number,
-           char_get_olc_zone(g, ch));
+           raw_or_none(char_get_olc_zone(g, ch)));
     d->olc.reset();
     return;
   }
@@ -602,5 +601,5 @@ ACMD(do_oasis_hsedit)
   editor.menu(g, d);
   begin_editing(g, d, CON_HSEDIT);
   mudlog(g, LOG_CMP, ADMLVL_BUILDER, true, "OLC: (hsedit) {} starts editing zone {:d} allowed zone {:d}", char_get_name(ch), editor.zone->number,
-         char_get_olc_zone(g, ch));
+         raw_or_none(char_get_olc_zone(g, ch)));
 }

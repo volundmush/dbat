@@ -204,7 +204,7 @@ struct char_data *read_mobile(GameWorld *g, mob_vnum nr)
     char_set_eye(mob, 1);
   }
 
-  if (char_get_mob_vnum(g, mob) >= 81 && char_get_mob_vnum(g, mob) <= 87) {
+  if (char_get_mob_vnum(g, mob) >= mob_vnum{81} && char_get_mob_vnum(g, mob) <= mob_vnum{87}) {
     dragon_level(g, mob);
   }
 
@@ -449,7 +449,7 @@ struct char_data *read_mobile(GameWorld *g, mob_vnum nr)
       char_set_basest(mob, getBaseST(mob) * 2);
     }
   }
-  if (char_get_mob_vnum(g, mob) == 2245) {
+  if (char_get_mob_vnum(g, mob) == mob_vnum{2245}) {
     char_set_basepl(mob, rand_number(g, 1, 4));
     char_set_baseki(mob, rand_number(g, 1, 4));
     char_set_basest(mob, rand_number(g, 1, 4));
@@ -729,7 +729,7 @@ struct char_data *read_mobile(GameWorld *g, mob_vnum nr)
   assign_triggers(g, mob);
   racial_body_parts(mob);
 
-  if (char_get_mob_vnum(g, mob) >= 800 && char_get_mob_vnum(g, mob) <= 805) {
+  if (char_get_mob_vnum(g, mob) >= mob_vnum{800} && char_get_mob_vnum(g, mob) <= mob_vnum{805}) {
     g->number_of_assassins += 1;
   }
 
@@ -788,7 +788,7 @@ void clear_char(struct char_data *ch)
 
   char_set_in_room(ch, NOWHERE);
   char_set_pfilepos(ch, -1);
-  char_set_nr(ch, NOBODY);
+  char_set_nr(ch, std::nullopt);
   char_set_was_in_room(ch, NOWHERE);
   char_set_position(ch, POS_STANDING);
   char_set_mob_specials_default_pos(ch, POS_STANDING);

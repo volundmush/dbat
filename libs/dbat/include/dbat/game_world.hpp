@@ -42,7 +42,7 @@ struct GameWorld {
   std::vector<struct obj_data *> extracted_objects; /* out of the game, waiting for finish_extractions() */
   id_table<char_data> affect_list;                  /* everyone with an affect to wear off, newest first */
   id_table<char_data> combat_list;                  /* everyone fighting, newest first */
-  vnum_table<index_data, mob_vnum> mob_index; /* mob prototypes, by vnum */
+  vnum_table<mob_index_data, mob_vnum> mob_index; /* mob prototypes, by vnum */
   vnum_table<char_data, mob_vnum> mob_proto;
   long max_mob_id{};
   vnum_table<index_data, obj_vnum> obj_index; /* object prototypes, by vnum */
@@ -148,7 +148,8 @@ struct GameWorld {
   long g_lNumAssemblies{};
 
   /* Dragon balls and wishes */
-  int SHENRON{}, DRAGONC{}, DRAGONR{}, DRAGONZ{}, dballtime{}, WISHTIME{};
+  int SHENRON{}, DRAGONC{}, DRAGONR{}, dballtime{}, WISHTIME{};
+  zone_vnum DRAGONZ{};
   std::array<int, 2> WISH{};
   int32_t EDRAGON_uid{}; /* the summoned Shenron, by id */
   int SHADOW_DRAGON1{}, SHADOW_DRAGON2{}, SHADOW_DRAGON3{}, SHADOW_DRAGON4{}, SHADOW_DRAGON5{}, SHADOW_DRAGON6{}, SHADOW_DRAGON7{};

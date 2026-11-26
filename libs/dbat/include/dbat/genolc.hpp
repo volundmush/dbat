@@ -10,8 +10,8 @@
 constexpr int STRING_TERMINATOR = '~';
 
 /* The save list's zones for the socials and the help, which have no zone of their own */
-constexpr zone_vnum AEDIT_PERMISSION = 999; /* arbitrary number higher than max zone vnum*/
-constexpr zone_vnum HEDIT_PERMISSION = 888; /* arbitrary number higher then max zone vnum*/
+constexpr zone_vnum AEDIT_PERMISSION{999}; /* arbitrary number higher than max zone vnum*/
+constexpr zone_vnum HEDIT_PERMISSION{888}; /* arbitrary number higher then max zone vnum*/
 
 
 /* Shop and guild messages are builder text used as a printf format: one %s for the customer's name, plus one %d
@@ -21,9 +21,10 @@ std::optional<std::string> npc_msg_format_problem(std::string_view msg, bool all
  * "(null)"), its %d the amount, and %% a % */
 std::string npc_message(std::string_view msg, std::string_view name, int amount = 0);
 
-bool remove_from_save_list(GameWorld *g, zone_vnum, int type);
-bool add_to_save_list(GameWorld *g, zone_vnum, int type);
-bool in_save_list(GameWorld *g, zone_vnum, int type);
+/* The zone is none for the game configuration (SL_CFG), which is never listed */
+bool remove_from_save_list(GameWorld *g, std::optional<zone_vnum>, int type);
+bool add_to_save_list(GameWorld *g, std::optional<zone_vnum>, int type);
+bool in_save_list(GameWorld *g, std::optional<zone_vnum>, int type);
 void strip_cr(std::string &text);
 bool save_all(GameWorld *g);
 /* text, or "undefined" for none, as OLC stores a name or description left empty */

@@ -489,7 +489,7 @@ static OCMD(do_dgoload)
         return;
       }
     }
-    if ((mob = read_mobile(g, number)) == nullptr) {
+    if ((mob = read_mobile(g, mob_vnum{number})) == nullptr) {
       obj_log(g, obj, "oload: bad mob vnum");
       return;
     }

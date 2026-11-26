@@ -47,10 +47,10 @@ void leave_olc(GameWorld *g, struct descriptor_data *d)
   d->olc.reset();
 }
 
-void log_stops_editing(GameWorld *g, struct descriptor_data *d, zone_vnum zone)
+void log_stops_editing(GameWorld *g, struct descriptor_data *d, std::optional<zone_vnum> zone)
 {
-  mudlog(g, LOG_BRF, ADMLVL_IMMORT, true, "OLC: {} stops editing zone {:d} allowed zone {:d}", char_get_name(d->character), zone,
-         char_get_olc_zone(g, d->character));
+  mudlog(g, LOG_BRF, ADMLVL_IMMORT, true, "OLC: {} stops editing zone {:d} allowed zone {:d}", char_get_name(d->character),
+         raw_or_none(zone), raw_or_none(char_get_olc_zone(g, d->character)));
 }
 
 IDXTYPE zone_to_save(GameWorld *g, struct char_data *ch, std::string_view named, zone_vnum lowest_own)
@@ -58,9 +58,9 @@ IDXTYPE zone_to_save(GameWorld *g, struct char_data *ch, std::string_view named,
   IDXTYPE number = NOWHERE;
   if (is_number(named))
     number = parse_int(named);
-  else if (char_get_olc_zone(g, ch) >= lowest_own)
-    if (struct zone_data *zone = find_zone(g, char_get_olc_zone(g, ch)))
-      number = genolc_zone_bottom(g, zone);
+  else if (auto own = char_get_olc_zone(g, ch); own && *own >= lowest_own)
+    if (struct zone_data *zone = find_zone(g, *own))
+      number = genolc_zone_bottom(g, zone); /* quirk: a room vnum, which the save then reads as a zone number */
   if (number == NOWHERE)
     send_to_char(g, ch, "Save which zone?\r\n");
   return number;
@@ -68,7 +68,7 @@ IDXTYPE zone_to_save(GameWorld *g, struct char_data *ch, std::string_view named,
 
 struct zone_data *zone_to_edit(GameWorld *g, struct char_data *ch, IDXTYPE number, bool by_zone_number)
 {
-  struct zone_data *zone = by_zone_number ? find_zone(g, number) : find_zone_by_thing(g, number);
+  struct zone_data *zone = by_zone_number ? find_zone(g, zone_vnum{number}) : find_zone_by_thing(g, number);
   if (zone == nullptr) {
     send_to_char(g, ch, "Sorry, there is no zone for that number!\r\n");
     return nullptr;

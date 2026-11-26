@@ -135,7 +135,7 @@ namespace {
   void shop_editor::edit_new()
   {
     shop               = {};
-    shop.keeper        = NOBODY;
+    shop.keeper        = std::nullopt;
     shop.close1        = 28;
     shop.profit_buy    = 1.0;
     shop.profit_sell   = 1.0;
@@ -224,10 +224,10 @@ namespace {
   void shop_editor::menu(GameWorld *g, struct descriptor_data *d)
   {
     clear_screen(g, d);
-    const bool keeper = shop.keeper != NOBODY;
+    const bool keeper = shop.keeper.has_value();
     write_to_output(g, d,
                     "-- Shop Number : [@c{:d}@n]\r\n@g0@n) Keeper      : [@c{:d}@n] @y{}\r\n@g1@n) Open 1      : @c{:>4d}@n          @g2@n) Close 1     : @c{:>4d}\r\n@g3@n) Open 2      : @c{:>4d}@n          @g4@n) Close 2     : @c{:>4d}\r\n@g5@n) Sell rate   : @c{:>1.2f}@n          @g6@n) Buy rate    : @c{:>1.2f}\r\n@g7@n) Keeper no item : @y{}\r\n@g8@n) Player no item : @y{}\r\n@g9@n) Keeper no cash : @y{}\r\n@gA@n) Player no cash : @y{}\r\n@gB@n) Keeper no buy  : @y{}\r\n@gC@n) Buy success    : @y{}\r\n@gD@n) Sell success   : @y{}\r\n@gE@n) No Trade With  : @c{}\r\n@gF@n) Shop flags     : @c{}\r\n@gR@n) Rooms Menu\r\n@gP@n) Products Menu\r\n@gT@n) Accept Types Menu\r\n@gW@n) Copy Shop\r\n@gQ@n) Quit\r\nEnter Choice : ",
-                    number, keeper ? mob_index_of(g, shop.keeper)->vnum : -1, keeper ? char_get_sdesc(mob_proto_of(g, shop.keeper)) : "None",
+                    number, keeper ? mob_index_of(g, shop.keeper)->vnum.value : -1, keeper ? char_get_sdesc(mob_proto_of(g, shop.keeper)) : "None",
                     shop.open1, shop.close1, shop.open2, shop.close2, shop.profit_buy, shop.profit_sell, shop.no_such_item1,
                     shop.no_such_item2, shop.missing_cash1, shop.missing_cash2, shop.do_not_buy, shop.message_buy, shop.message_sell,
                     flag_names(shop.with_who), flag_mask_names(shop.bitvector));
@@ -363,17 +363,20 @@ namespace {
         return;
       }
       case mode::keeper:
-        if (n != NOBODY && !mob_proto_of(g, n)) {
+      {
+        const std::optional<mob_vnum> keeper = vnum_or_none<mob_vnum>(n); /* -1 for none */
+        if (keeper && !mob_proto_of(g, *keeper)) {
           write_to_output(g, d, "That mobile does not exist, try again : ");
           return;
         }
-        shop.keeper = n;
-        if (n != NOBODY) { /* the keeper's own special goes behind the shop's */
-          auto *index = mob_index_of(g, n);
+        shop.keeper = keeper;
+        if (keeper) { /* the keeper's own special goes behind the shop's */
+          auto *index = mob_index_of(g, *keeper);
           shop.func   = index->func != shop_keeper ? index->func : nullptr;
           index->func = shop_keeper;
         }
         break;
+      }
       case mode::type_menu:
         new_type = LIMIT(n, 0, NUM_ITEM_TYPES - 1);
         write_to_output(g, d, "Enter namelist (return for none) :-\r\n] ");
@@ -500,5 +503,5 @@ ACMD(do_oasis_sedit)
   editor.menu(g, d);
   begin_editing(g, d, CON_SEDIT);
   mudlog(g, LOG_BRF, ADMLVL_IMMORT, true, "OLC: {} starts editing zone {:d} allowed zone {:d}", char_get_name(ch), editor.zone->number,
-         char_get_olc_zone(g, ch));
+         raw_or_none(char_get_olc_zone(g, ch)));
 }

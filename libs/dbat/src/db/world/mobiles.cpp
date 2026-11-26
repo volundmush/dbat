@@ -87,7 +87,7 @@ const auto especs = std::to_array<espec_field>({
      [](GameWorld *, char_data *mob, std::string_view, int n) { char_set_max_move(mob, std::clamp(n, 0, 99999)); }, nullptr},
     {"StrAdd",
      [](GameWorld *g, char_data *mob, std::string_view, int) {
-       mud_log("mob #{:d} trying to set StrAdd, rebalance its strength.", char_get_mob_vnum(g, mob));
+       mud_log("mob #{:d} trying to set StrAdd, rebalance its strength.", raw_or_none(char_get_mob_vnum(g, mob)));
      },
      nullptr},
     {"Affect",
@@ -220,7 +220,7 @@ io::loaded<void> read_mob(GameWorld *g, io::text_reader &in, mob_vnum vnum)
     return std::unexpected(in.fail(str_format("mob #{:d} is defined twice", vnum)));
   g->mob_index.emplace(vnum);
   g->mob_proto.emplace(vnum);
-  index_data *index = mob_index_of(g, vnum);
+  mob_index_data *index = mob_index_of(g, vnum);
   index->vnum       = vnum;
   index->number     = 0;
   index->func       = nullptr;
@@ -349,7 +349,7 @@ void check_mobile_strings(GameWorld *g, struct char_data *mob)
 
 io::loaded<void> read_mob_file(GameWorld *g, io::text_reader &in)
 {
-  return read_records(in, "mob", [g](io::text_reader &r, int vnum) { return read_mob(g, r, vnum); });
+  return read_records(in, "mob", [g](io::text_reader &r, int vnum) { return read_mob(g, r, mob_vnum{vnum}); });
 }
 
 bool save_mobiles(GameWorld *g, struct zone_data *zone)
@@ -360,7 +360,7 @@ bool save_mobiles(GameWorld *g, struct zone_data *zone)
   }
 
   io::text_writer out(str_format("{}{:d}.mob", MOB_PREFIX, zone->number));
-  for (mob_vnum vnum : g->mob_proto.vnums_in(genolc_zone_bottom(g, zone), zone->top))
+  for (mob_vnum vnum : g->mob_proto.vnums_in(mob_vnum{genolc_zone_bottom(g, zone)}, mob_vnum{zone->top}))
     if (char_data *mob = mob_proto_of(g, vnum))
       write_mob(g, out, vnum, mob);
   out.write("$\n");

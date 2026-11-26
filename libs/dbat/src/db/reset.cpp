@@ -24,9 +24,9 @@ bool pre_reset(GameWorld *g, zone_vnum znum)
   /* By default, a normal zone reset follows this function */
   bool ret_value = PERFORM_NORMAL_RESET;
 
-  switch (znum) {
+  switch (znum.value) {
     /* Gauntlet zone reset type determined by players in the zone */
-    case RESET_GAUNTLET:
+    case RESET_GAUNTLET.value:
       ret_value = prereset_gauntlet_zone(g);
       break;
 
@@ -40,7 +40,7 @@ bool pre_reset(GameWorld *g, zone_vnum znum)
 /* post_reset is called after a normal zone reset */
 void post_reset(zone_vnum znum)
 {
-  switch (znum) {
+  switch (znum.value) {
     default:
       break;
   }
@@ -53,26 +53,26 @@ static bool prereset_gauntlet_zone(GameWorld *g)
   /* The mobs in the gauntlet are ALL reset here... */
   std::array<gauntlet_mob, NUM_GAUNTLET_ROOMS> gauntlet_mobs = {{
       /* room vnum   mob vnum */
-      {2403, 2400},
-      {2405, 2401},
-      {2407, 2402},
-      {2409, 2403},
-      {2411, 2404},
-      {2413, 2405},
-      {2415, 2406},
-      {2417, 2407},
-      {2419, 2408},
-      {2421, 2409},
-      {2423, 2410},
-      {2425, 2411},
-      {2427, 2412},
-      {2429, 2413},
-      {2431, 2414},
-      {2433, 2415},
-      {2435, 2416},
-      {2437, 2417},
-      {2439, 2418},
-      {2441, 2419}
+      {2403, mob_vnum{2400}},
+      {2405, mob_vnum{2401}},
+      {2407, mob_vnum{2402}},
+      {2409, mob_vnum{2403}},
+      {2411, mob_vnum{2404}},
+      {2413, mob_vnum{2405}},
+      {2415, mob_vnum{2406}},
+      {2417, mob_vnum{2407}},
+      {2419, mob_vnum{2408}},
+      {2421, mob_vnum{2409}},
+      {2423, mob_vnum{2410}},
+      {2425, mob_vnum{2411}},
+      {2427, mob_vnum{2412}},
+      {2429, mob_vnum{2413}},
+      {2431, mob_vnum{2414}},
+      {2433, mob_vnum{2415}},
+      {2435, mob_vnum{2416}},
+      {2437, mob_vnum{2417}},
+      {2439, mob_vnum{2418}},
+      {2441, mob_vnum{2419}}
   }};
 
   mud_log("Special Reset: zone {:d}: Resetting Gauntlet", RESET_GAUNTLET);
@@ -95,7 +95,7 @@ static bool prereset_gauntlet_zone(GameWorld *g)
       /* Mob isn't in the room, can we reset it? */
       if (num_players_in_room(g, gauntlet_mobs[i].vroom) == 0) {
         /* Yep - no players, reset this room only */
-        if ((gauntlet_mobs[i].vmob) && (gauntlet_mobs[i].vroom)) {
+        if (gauntlet_mobs[i].vmob != mob_vnum{0} && gauntlet_mobs[i].vroom) {
           /* Load the correct mob */
           if ((mob = read_mobile(g, gauntlet_mobs[i].vmob)) != nullptr) {
             /* And put it in the room */
@@ -206,10 +206,10 @@ void reset_zone(GameWorld *g, struct zone_data *zone)
 
         case 'M': /* read a mobile */
 
-          if ((mob_index_of(g, ZCMD2.arg1)->number < ZCMD2.arg2) &&
+          if ((mob_index_of(g, mob_vnum{ZCMD2.arg1})->number < ZCMD2.arg2) &&
               (rand_number(g, 1, 100) >= ZCMD2.arg5)) {
             int room_max = 0;
-            mob          = read_mobile(g, ZCMD2.arg1);
+            mob          = read_mobile(g, mob_vnum{ZCMD2.arg1});
 
             /* First find out how many mobs of VNUM are in the mud with this rooms */
             /* VNUM as a load point for max from room checks. */

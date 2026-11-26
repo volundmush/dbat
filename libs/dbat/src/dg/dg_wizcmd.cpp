@@ -69,7 +69,7 @@ std::string owner_text(GameWorld *g, owner_ptr go)
 {
   return std::visit(overloaded{[&](char_data *mob) {
                                  return str_format("mob '{}' #{:d} uid {:d} in room {:d}", char_get_name(mob),
-                                                   char_get_mob_vnum(g, mob), char_get_id(mob), char_get_in_room(mob));
+                                                   raw_or_none(char_get_mob_vnum(g, mob)), char_get_id(mob), char_get_in_room(mob));
                                },
                                [&](obj_data *obj) {
                                  return str_format("obj '{}' #{:d} uid {:d} in room {:d}",
@@ -344,7 +344,7 @@ ACMD(do_attach)
     victim = get_char_vis(g, ch, targ_name, nullptr, find_flag::char_world);
     if (!victim) { /* search room for one with this vnum */
       victim = find_first(room_people(g, char_get_in_room(ch)),
-                          [&](char_data *v) { return char_get_mob_vnum(g, v) == num_arg; });
+                          [&](char_data *v) { return raw_or_none(char_get_mob_vnum(g, v)) == num_arg; }); /* quirk: -1 finds anyone not a mob */
 
       if (!victim) {
         send_to_char(g, ch, "That mob does not exist.\r\n");
@@ -363,7 +363,7 @@ ACMD(do_attach)
       return;
 
     send_to_char(g, ch, "Trigger {:d} ({}) attached to {} [{:d}].\r\n",
-                 tn, trig->name, char_get_sdesc(victim), char_get_mob_vnum(g, victim));
+                 tn, trig->name, char_get_sdesc(victim), raw_or_none(char_get_mob_vnum(g, victim)));
   }
 
   else if (is_abbrev(arg, "object") || is_abbrev(arg, "otr")) {
@@ -515,7 +515,7 @@ ACMD(do_detach)
       victim = get_char_vis(g, ch, arg2, nullptr, find_flag::char_world);
       if (!victim) { /* search room for one with this vnum */
         victim = find_first(room_people(g, char_get_in_room(ch)),
-                            [&](char_data *v) { return char_get_mob_vnum(g, v) == num_arg; });
+                            [&](char_data *v) { return raw_or_none(char_get_mob_vnum(g, v)) == num_arg; }); /* quirk: -1 finds anyone not a mob */
 
         if (!victim) {
           send_to_char(g, ch, "No such mobile around.\r\n");
@@ -575,7 +575,7 @@ ACMD(do_detach)
 
       else if (!char_get_script(victim))
         send_to_char(g, ch, "That mob doesn't have any triggers.\r\n");
-      else if (!can_edit_zone(g, ch, find_zone_by_thing(g, char_get_mob_vnum(g, victim)))) {
+      else if (!can_edit_zone(g, ch, find_zone_by_thing(g, raw_or_none(char_get_mob_vnum(g, victim))))) {
         send_to_char(g, ch, "You can only detach triggers in your own zone\r\n");
         return;
       } else

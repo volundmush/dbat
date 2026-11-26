@@ -99,7 +99,7 @@ void rooms(GameWorld *g)
 {
   g->rooms.visit([&](room_vnum vnum, const struct room_data *r) {
     file_print(out, "room {:d} zone {:d} sector {:d} flags {} light {:d} timed {:d} dmg {:d} gravity {:d} geffect {:d} func {:d}\n",
-               vnum, r->zone ? r->zone->number : -1, r->sector_type, bits(r->room_flags), r->light, r->timed, r->dmg,
+               vnum, r->zone ? r->zone->number.value : -1, r->sector_type, bits(r->room_flags), r->light, r->timed, r->dmg,
                r->gravity, r->geffect, r->func != nullptr);
     file_print(out, "  {} {}\n", text(r->name), text(r->description));
     for (int d = 0; d < NUM_OF_DIRS; d++)
@@ -115,7 +115,7 @@ void rooms(GameWorld *g)
         here += str_format(" o{:d}", obj_get_vnum(g, o));
     for (long id : r->people.ids())
       if (char_data *c = char_by_id(g, id))
-        here += str_format(" m{:d}", char_is_npc(c) ? char_get_mob_vnum(g, c) : -1);
+        here += str_format(" m{:d}", char_is_npc(c) ? raw_or_none(char_get_mob_vnum(g, c)) : -1);
     if (!here.empty())
       file_print(out, "  holds{}\n", here);
   });
@@ -124,7 +124,7 @@ void rooms(GameWorld *g)
 void mobiles(GameWorld *g)
 {
   g->mob_proto.visit([&](mob_vnum vnum, struct char_data *m) {
-    const index_data *ix = g->mob_index.find(vnum);
+    const mob_index_data *ix = g->mob_index.find(vnum);
     file_print(out, "mob {:d} func {:d} {} level {:d} race {:d} class {:d} sex {:d} size {:d} align {:d} pos {:d}/{:d}\n",
                vnum, ix && ix->func != nullptr, text(char_get_sdesc(m)), char_get_level(m), char_get_race(m),
                char_get_class(m), char_get_sex(m), char_get_size(m), char_get_alignment(m), char_get_position(m),

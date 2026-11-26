@@ -306,7 +306,7 @@ constexpr auto pfile_tags = std::to_array<pfile_tag>({
     {"Pole", [](R &r) { char_set_accuracy(r.ch, r.as_int()); }, [](W &w, std::string_view t) { w.unless(t, char_get_accuracy(w.ch), PFDEF_ACCURACY); }},
     {"Prff", [](R &r) { char_set_preference(r.ch, r.as_int()); }, [](W &w, std::string_view t) { w.unless(t, char_get_preference(w.ch), PFDEF_EYE); }},
     {"Spek", [](R &r) { char_set_speaking(r.ch, r.as_int()); }, [](W &w, std::string_view t) { w.unless(t, char_get_speaking(w.ch), PFDEF_SPEAKING); }},
-    {"Olc ", [](R &r) { char_set_olc_zone(r.g, r.ch, r.as_int()); }, [](W &w, std::string_view t) { w.unless(t, char_get_olc_zone(w.g, w.ch), PFDEF_OLC); }},
+    {"Olc ", [](R &r) { char_set_olc_zone(r.g, r.ch, vnum_or_none<zone_vnum>(r.as_int())); }, [](W &w, std::string_view t) { w.unless(t, raw_or_none(char_get_olc_zone(w.g, w.ch)), raw_or_none(PFDEF_OLC)); }},
     {"Gaun", [](R &r) { char_set_gauntlet(r.g, r.ch, r.as_int()); }, [](W &w, std::string_view t) { w.unless(t, char_get_gauntlet(w.g, w.ch), PFDEF_GAUNTLET); }},
     {"Geno", [](R &r) { char_set_genome(r.ch, 0, r.as_int()); }, [](W &w, std::string_view t) { w.unless(t, char_get_genome(w.ch, 0), PFDEF_EYE); }},
     {"Gen1", [](R &r) { char_set_genome(r.ch, 1, r.as_int()); }, [](W &w, std::string_view t) { w.unless(t, char_get_genome(w.ch, 1), PFDEF_EYE); }},

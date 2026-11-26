@@ -37,7 +37,7 @@ namespace {
     void parse(GameWorld *g, struct descriptor_data *d, std::string_view line) override;
     void log_leaving(GameWorld *g, struct descriptor_data *d) const override
     {
-      log_stops_editing(g, d, NOWHERE);
+      log_stops_editing(g, d, std::nullopt);
     }
 
     void menu(GameWorld *g, struct descriptor_data *d);

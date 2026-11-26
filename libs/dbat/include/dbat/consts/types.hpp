@@ -15,8 +15,8 @@ constexpr IDXTYPE NOBODY  = NOTHING;
 /* Various virtual (human-reference) number types. */
 typedef IDXTYPE room_vnum;
 typedef IDXTYPE obj_vnum;
-typedef IDXTYPE mob_vnum;
-typedef IDXTYPE zone_vnum;
+using mob_vnum  = vnum<mob_tag>;
+using zone_vnum = vnum<zone_tag>;
 using shop_vnum = vnum<shop_tag>;
 using trig_vnum = vnum<trig_tag>;
 using guild_vnum = vnum<guild_tag>;

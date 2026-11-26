@@ -334,7 +334,7 @@ ACMD(do_oasis_trigedit)
   editor.menu(g, d);
   begin_editing(g, d, CON_TRIGEDIT);
   mudlog(g, LOG_CMP, ADMLVL_IMMORT, true, "OLC: {} starts editing zone {:d} [trigger](allowed zone {:d})", char_get_name(ch), editor.zone->number,
-         char_get_olc_zone(g, ch));
+         raw_or_none(char_get_olc_zone(g, ch)));
 }
 
 /* Indents the script in the text editor by its blocks: false, leaving it as it was, for one that doesn't nest */

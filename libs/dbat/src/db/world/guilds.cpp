@@ -113,10 +113,12 @@ io::loaded<void> read_guild(GameWorld *g, io::text_reader &in, guild_vnum vnum, 
 
   if (io::loaded<void> r = read_number(in, vnum, guild->minlvl, "its minimum level"); !r)
     return r;
-  if (io::loaded<void> r = read_number(in, vnum, guild->gm, "its guildmaster's vnum"); !r)
+  int gm = 0;
+  if (io::loaded<void> r = read_number(in, vnum, gm, "its guildmaster's vnum"); !r)
     return r;
+  guild->gm = mob_vnum{gm};
   if (!mob_proto_of(g, guild_get_gm(guild)))
-    guild_set_gm(guild, NOBODY);
+    guild_set_gm(guild, std::nullopt);
   int first = static_cast<int>(guild->with_who.word(0));
   if (io::loaded<void> r = read_number(in, vnum, first, "with whom it won't trade"); !r)
     return r;
@@ -212,7 +214,7 @@ bool save_guilds(GameWorld *g, struct zone_data *zone)
     out.print("{}~\n{}~\n", or_if_empty(guild_get_no_such_skill(guild), "%s ERROR"),
               or_if_empty(guild_get_not_enough_gold(guild), "%s ERROR"));
     out.print("{:d}\n{:d}\n{:d}\n{:d}\n{:d}\n", guild_get_minlvl(guild),
-              guild_get_gm(guild) == NOBODY ? -1 : mob_index_of(g, guild_get_gm(guild))->vnum,
+              !guild_get_gm(guild) ? -1 : mob_index_of(g, guild_get_gm(guild))->vnum.value,
               static_cast<int>(guild_get_with_who(guild).word(0)), /* as signed, as always */
               guild_get_open(guild), guild_get_close(guild));
     for (std::size_t i = 1; i < FLAG_WORDS; i++)

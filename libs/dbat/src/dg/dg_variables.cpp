@@ -309,10 +309,10 @@ const auto special_variables = std::to_array<special_variables_entry>({
          script_log(q.g, "findmob.vnum(ovnum): No room with vnum {:d}", rrnum);
          return std::string("0");
        }
-       mob_vnum mvnum = parse_int(q.subfield);
+       int mvnum      = parse_int(q.subfield);
        int count      = 0;
        for (char_data *vict : room_people(q.g, rrnum))
-         if (char_get_mob_vnum(q.g, vict) == mvnum)
+         if (raw_or_none(char_get_mob_vnum(q.g, vict)) == mvnum) /* quirk: -1 counts everyone not a mob */
            count++;
        return number(count);
      }},

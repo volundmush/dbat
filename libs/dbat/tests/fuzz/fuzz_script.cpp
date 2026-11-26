@@ -74,7 +74,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
   ch = th_player(g, "Fuzzy", ADMLVL_NONE);
   if ((number = find_trigger(g, trig_vnum{399})) != nullptr) {
     if (attach_type == 0) {
-      struct char_data *mob = read_mobile(g, 300);
+      struct char_data *mob = read_mobile(g, mob_vnum{300});
 
       char_to_room(g, mob, char_get_in_room(ch));
       add_trigger(g, dg_ensure_script(char_script_slot(mob)), read_trigger(g, number), -1);

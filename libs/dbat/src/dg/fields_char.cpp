@@ -280,9 +280,9 @@ const auto char_fields = std::to_array<field<char_data>>({
      }},
     {"vnum", [](const field_query &q, char_data *c) -> result {
        if (q.has_arg())
-         return number(char_is_npc(c) ? (int)(char_get_mob_vnum(q.g, c) == parse_int(q.subfield)) : -1);
+         return number(char_is_npc(c) ? (int)(raw_or_none(char_get_mob_vnum(q.g, c)) == parse_int(q.subfield)) : -1);
        /* -1 for a player, which is deprecated: %actor.is_pc% says so --Welcor 09/03 */
-       return char_is_npc(c) ? number(char_get_mob_vnum(q.g, c)) : "-1";
+       return char_is_npc(c) ? number(raw_or_none(char_get_mob_vnum(q.g, c))) : "-1";
      }},
     {"weight", [](const field_query &, char_data *c) -> result { return number(char_get_weight(c)); }},
     {"wis", [](const field_query &q, char_data *c) { return ability(q, c, char_get_aff_abils_wis, char_set_aff_abils_wis); }},

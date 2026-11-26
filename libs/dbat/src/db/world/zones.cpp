@@ -232,12 +232,12 @@ bool save_zone(GameWorld *g, struct zone_data *zone_num)
     reset_com *cmd = zone_get_cmd(g, zone_num, subcmd);
     switch (cmd->command) {
       case 'M':
-        arg1    = mob_index_of(g, cmd->arg1)->vnum;
+        arg1    = mob_index_of(g, mob_vnum{cmd->arg1})->vnum.value;
         arg2    = cmd->arg2;
         arg3    = cmd->arg3;
         arg4    = cmd->arg4;
         arg5    = cmd->arg5;
-        comment = char_get_sdesc(mob_proto_of(g, cmd->arg1));
+        comment = char_get_sdesc(mob_proto_of(g, mob_vnum{cmd->arg1}));
         break;
       case 'O':
         arg1    = obj_index_of(g, cmd->arg1)->vnum;

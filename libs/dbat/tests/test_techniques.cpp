@@ -277,7 +277,7 @@ static void play(GameWorld *g, struct char_data *att, struct char_data *victim, 
 
   struct char_data *beast = nullptr;
   if (attacks[a].beast) { /* with no descriptor, it sees nothing and saves nothing: the rooms' record has it */
-    beast = att = read_mobile(g, 310);
+    beast = att = read_mobile(g, mob_vnum{310});
     char_to_room(g, att, ARENA);
   }
   auto chars = std::to_array<char_data *>({beast ? victim : att, victim});
@@ -374,7 +374,7 @@ static void play_scene(GameWorld *g, struct char_data *att, struct char_data *vi
   auto chars = std::to_array<char_data *>({att, victim, cast.helper});
 
   if (sc.by_mob) { /* with no descriptor, it sees nothing and saves nothing: the rooms' record has it */
-    att = read_mobile(g, 310);
+    att = read_mobile(g, mob_vnum{310});
     char_to_room(g, att, ARENA);
     chars[0] = victim; /* and the player it stands in for stays out of it */
     chars[1] = cast.helper;

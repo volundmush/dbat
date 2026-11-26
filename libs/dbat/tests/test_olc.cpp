@@ -71,8 +71,8 @@ namespace {
     return {name, std::move(lines), admlevel, setup};
   }
 
-  void zone_3(GameWorld *g, struct char_data *ch) { char_set_olc_zone(g, ch, 3); }
-  void zone_4(GameWorld *g, struct char_data *ch) { char_set_olc_zone(g, ch, 4); }
+  void zone_3(GameWorld *g, struct char_data *ch) { char_set_olc_zone(g, ch, zone_vnum{3}); }
+  void zone_4(GameWorld *g, struct char_data *ch) { char_set_olc_zone(g, ch, zone_vnum{4}); }
 
   /* Ten more players, Guesta to Guestj, to fill a house's guest list */
   void ten_players(GameWorld *g, struct char_data *)

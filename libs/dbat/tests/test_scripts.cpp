@@ -226,12 +226,12 @@ namespace {
     return NOWHERE;
   }
 
-  mob_vnum first_mob_from(GameWorld *g, mob_vnum lo, mob_vnum hi)
+  int first_mob_from(GameWorld *g, int lo, int hi) /* the vnum's number, -1 for none */
   {
-    for (mob_vnum v = lo; v <= hi; v++)
-      if (mob_proto_of(g, v))
-        return v;
-    return NOBODY;
+    for (int n = lo; n <= hi; n++)
+      if (mob_proto_of(g, mob_vnum{n}))
+        return n;
+    return -1;
   }
 
   obj_vnum first_obj_from(GameWorld *g, obj_vnum lo, obj_vnum hi)
@@ -463,8 +463,8 @@ namespace {
     struct char_data *builder = player_in(g, "Builder", ADMLVL_IMPL, s.room);
     std::string attach;
     if (t.attach == MOB_TRIGGER) {
-      mob_vnum v = in_zone_or_world(t.vnum, [&](int lo, int hi) { return first_mob_from(g, lo, hi); });
-      if (v == NOBODY)
+      mob_vnum v{in_zone_or_world(t.vnum, [&](int lo, int hi) { return first_mob_from(g, lo, hi); })};
+      if (v == mob_vnum{-1})
         return false;
       struct char_data *mob = read_mobile(g, v);
       char_to_room(g, mob, s.room);

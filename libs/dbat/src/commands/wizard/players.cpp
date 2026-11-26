@@ -859,11 +859,11 @@ namespace {
          else if (is_abbrev(s.val, "hedit"))
            char_set_olc_zone(s.g, s.vict, HEDIT_PERMISSION);
          else if (is_abbrev(s.val, "off"))
-           char_set_olc_zone(s.g, s.vict, NOWHERE);
+           char_set_olc_zone(s.g, s.vict, std::nullopt);
          else if (!is_number(s.val))
            return s.says("Value must be either 'socials', 'actions', 'hedit', 'off' or a zone number.\r\n", false);
          else
-           char_set_olc_zone(s.g, s.vict, parse_int(s.val));
+           char_set_olc_zone(s.g, s.vict, vnum_or_none<zone_vnum>(parse_int(s.val)));
          return true;
        }},
       {"race", ADMLVL_VICE, PC, MISC, [](setting &s) {

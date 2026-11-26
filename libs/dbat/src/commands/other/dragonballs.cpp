@@ -353,11 +353,11 @@ ACMD(do_summon)
     obj_from_char(g, obj);
     extract_obj(g, obj);
   }
-  if (!mob_proto_of(g, 21)) {
+  if (!mob_proto_of(g, mob_vnum{21})) {
     send_to_imm(g, "Shenron doesn't exist!");
     return;
   }
-  struct char_data *mob = read_mobile(g, 21);
+  struct char_data *mob = read_mobile(g, mob_vnum{21});
   char_to_room(g, mob, 0);
   g->EDRAGON_uid = char_get_id(mob);
 }

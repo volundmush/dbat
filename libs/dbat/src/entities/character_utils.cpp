@@ -2122,7 +2122,7 @@ void senseCreate(struct char_data *ch)
 int read_sense_memory(GameWorld *g, struct char_data *ch, struct char_data *vict)
 {
   bool known = false;
-  mob_vnum idnums = -1337;
+  int idnums = -1337; /* a player's id or a mob's vnum */
 
   /* Read Sense File */
   if (vict == nullptr) {
@@ -2146,7 +2146,7 @@ int read_sense_memory(GameWorld *g, struct char_data *ch, struct char_data *vict
     lines.next();
     io::scan_ints(until_nul(lines.line()), std::span<int>(&idnums, 1));
     if (char_is_npc(vict)) {
-      if (idnums == char_get_mob_vnum(g, vict)) {
+      if (idnums == raw_or_none(char_get_mob_vnum(g, vict))) {
         known = true;
       }
     } else {
@@ -2195,7 +2195,7 @@ void sense_memory_write(GameWorld *g, struct char_data *ch, struct char_data *vi
           out.print("{:d}\n", idnums[x]);
         }
       } else {
-        if (idnums[x] != char_get_mob_vnum(g, vict)) {
+        if (idnums[x] != raw_or_none(char_get_mob_vnum(g, vict))) {
           out.print("{:d}\n", idnums[x]);
         }
       }
@@ -2205,7 +2205,7 @@ void sense_memory_write(GameWorld *g, struct char_data *ch, struct char_data *vi
   if (!char_is_npc(vict)) {
     out.print("{:d}\n", char_get_id(vict));
   } else {
-    out.print("{:d}\n", char_get_mob_vnum(g, vict));
+    out.print("{:d}\n", raw_or_none(char_get_mob_vnum(g, vict)));
   }
 
   if (!out.commit())
@@ -4473,7 +4473,7 @@ bool char_is_npc(const struct char_data *ch)
 
 bool char_is_mob(GameWorld *g, const struct char_data *ch)
 {
-  return (char_is_npc(ch) && char_get_nr(ch) != NOBODY); /* a prototype goes only after every copy of it */
+  return (char_is_npc(ch) && char_get_nr(ch).has_value()); /* a prototype goes only after every copy of it */
 }
 
 bool char_mob_flagged(const struct char_data *ch, mob_flag flag)
@@ -4697,9 +4697,9 @@ spec_proc_func char_get_mob_spec(GameWorld *g, const struct char_data *ch)
   return (char_is_mob(g, ch) ? mob_index_of(g, (ch)->nr)->func : nullptr);
 }
 
-mob_vnum char_get_mob_vnum(GameWorld *g, const struct char_data *mob)
+std::optional<mob_vnum> char_get_mob_vnum(GameWorld *g, const struct char_data *mob)
 {
-  return (char_is_mob(g, mob) ? char_get_nr(mob) : NOBODY); /* nr is the prototype's vnum */
+  return (char_is_mob(g, mob) ? char_get_nr(mob) : std::nullopt); /* nr is the prototype's vnum */
 }
 
 bool char_is_awake(const struct char_data *ch)
@@ -6663,12 +6663,12 @@ void char_set_equipment(struct char_data *ch, int i, struct obj_data *v)
   ch->equipment[i] = v;
 }
 
-mob_vnum char_get_nr(const struct char_data *ch)
+std::optional<mob_vnum> char_get_nr(const struct char_data *ch)
 {
   return ch->nr;
 }
 
-void char_set_nr(struct char_data *ch, mob_vnum v)
+void char_set_nr(struct char_data *ch, std::optional<mob_vnum> v)
 {
   ch->nr = v;
 }
@@ -6818,7 +6818,7 @@ static struct player_special_data *ps_of(GameWorld *g, const struct char_data *c
 {
   if (ch->player_specials)
     return ch->player_specials.get();
-  mud_log("SYSERR: player-only field '{}' used on NPC {} (#{:d})", field, char_get_name(ch), char_get_mob_vnum(g, ch));
+  mud_log("SYSERR: player-only field '{}' used on NPC {} (#{:d})", field, char_get_name(ch), raw_or_none(char_get_mob_vnum(g, ch)));
   log_backtrace();
   return nullptr;
 }
@@ -7124,13 +7124,13 @@ void char_set_poofout(GameWorld *g, struct char_data *ch, std::string_view v)
     ps->poofout = v;
 }
 
-int char_get_olc_zone(GameWorld *g, const struct char_data *ch)
+std::optional<zone_vnum> char_get_olc_zone(GameWorld *g, const struct char_data *ch)
 {
   struct player_special_data *ps = ps_of(g, ch, "olc_zone");
-  return ps ? ps->olc_zone : 0;
+  return ps ? ps->olc_zone : zone_vnum{0};
 }
 
-void char_set_olc_zone(GameWorld *g, struct char_data *ch, zone_vnum v)
+void char_set_olc_zone(GameWorld *g, struct char_data *ch, std::optional<zone_vnum> v)
 {
   struct player_special_data *ps = ps_of(g, ch, "olc_zone");
   if (ps)
@@ -7815,7 +7815,11 @@ struct char_data *mob_proto_of(GameWorld *g, mob_vnum vnum)
   return g->mob_proto.find(vnum);
 }
 
-index_data *mob_index_of(GameWorld *g, mob_vnum vnum)
+mob_index_data *mob_index_of(GameWorld *g, mob_vnum vnum)
 {
   return g->mob_index.find(vnum);
 }
+
+struct char_data *mob_proto_of(GameWorld *g, std::optional<mob_vnum> vnum) { return vnum ? mob_proto_of(g, *vnum) : nullptr; }
+
+mob_index_data *mob_index_of(GameWorld *g, std::optional<mob_vnum> vnum) { return vnum ? mob_index_of(g, *vnum) : nullptr; }

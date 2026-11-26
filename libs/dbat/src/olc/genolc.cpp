@@ -141,39 +141,39 @@ void strip_cr(std::string &text)
 }
 
 namespace {
-  auto listed(GameWorld *g, zone_vnum zone, int type)
+  auto listed(GameWorld *g, std::optional<zone_vnum> zone, int type)
   {
     return std::ranges::find_if(g->save_list, [&](const save_list_data &item) { return item.zone == zone && item.type == type; });
   }
 } // namespace
 
-bool remove_from_save_list(GameWorld *g, zone_vnum zone, int type)
+bool remove_from_save_list(GameWorld *g, std::optional<zone_vnum> zone, int type)
 {
   auto item = listed(g, zone, type);
   if (item == g->save_list.end()) {
-    mud_log("SYSERR: remove_from_save_list: Saved item not found. ({:d}/{:d})", zone, type);
+    mud_log("SYSERR: remove_from_save_list: Saved item not found. ({:d}/{:d})", raw_or_none(zone), type);
     return false;
   }
   g->save_list.erase(item);
   return true;
 }
 
-bool add_to_save_list(GameWorld *g, zone_vnum zone, int type)
+bool add_to_save_list(GameWorld *g, std::optional<zone_vnum> zone, int type)
 {
   if (type == SL_CFG)
     return false;
 
-  if (!find_zone(g, zone) && zone != AEDIT_PERMISSION && zone != HEDIT_PERMISSION) {
-    mud_log("SYSERR: add_to_save_list: Invalid zone number passed. ({:d})", zone);
+  if ((!zone || !find_zone(g, *zone)) && zone != AEDIT_PERMISSION && zone != HEDIT_PERMISSION) {
+    mud_log("SYSERR: add_to_save_list: Invalid zone number passed. ({:d})", raw_or_none(zone));
     return false;
   }
   if (in_save_list(g, zone, type))
     return false;
-  g->save_list.push_back({.zone = zone, .type = type});
+  g->save_list.push_back({.zone = *zone, .type = type}); /* has one: checked above */
   return true;
 }
 
-bool in_save_list(GameWorld *g, zone_vnum zone, int type) { return listed(g, zone, type) != g->save_list.end(); }
+bool in_save_list(GameWorld *g, std::optional<zone_vnum> zone, int type) { return listed(g, zone, type) != g->save_list.end(); }
 
 /* Used from do_show(), ideally.  */
 ACMD(do_show_save_list)
@@ -195,7 +195,7 @@ room_vnum genolc_zonep_bottom(struct zone_data *zone)
   return zone->bot;
 }
 
-zone_vnum genolc_zone_bottom(GameWorld *g, struct zone_data *rznum)
+room_vnum genolc_zone_bottom(GameWorld *g, struct zone_data *rznum)
 {
   return rznum->bot;
 }

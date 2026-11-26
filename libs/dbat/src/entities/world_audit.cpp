@@ -378,24 +378,24 @@ static void audit_index_counts(GameWorld *g, struct audit *a)
   for (; i < vnums.size(); i++)
     problem(a, "object: prototype {:d} doesn't exist", vnums[i]);
 
-  vnums.clear();
+  std::vector<mob_vnum> mobs;
   i = 0;
   g->characters.visit([&](long, const struct char_data *ch) {
-    if (char_is_npc(ch) && char_get_nr(ch) != NOBODY)
-      vnums.push_back(char_get_nr(ch));
+    if (char_is_npc(ch) && char_get_nr(ch))
+      mobs.push_back(*char_get_nr(ch));
   });
-  std::sort(vnums.begin(), vnums.end());
-  g->mob_index.visit([&](mob_vnum r, const index_data *index) {
+  std::sort(mobs.begin(), mobs.end());
+  g->mob_index.visit([&](mob_vnum r, const mob_index_data *index) {
     int found = 0;
-    for (; i < vnums.size() && vnums[i] < r; i++)
-      problem(a, "mob: prototype {:d} doesn't exist", vnums[i]);
-    for (; i < vnums.size() && vnums[i] == r; i++)
+    for (; i < mobs.size() && mobs[i] < r; i++)
+      problem(a, "mob: prototype {:d} doesn't exist", mobs[i]);
+    for (; i < mobs.size() && mobs[i] == r; i++)
       found++;
     if (found != index->number)
       problem(a, "mob {:d}: {:d} exist, but the index counts {:d}", r, found, index->number);
   });
-  for (; i < vnums.size(); i++)
-    problem(a, "mob: prototype {:d} doesn't exist", vnums[i]);
+  for (; i < mobs.size(); i++)
+    problem(a, "mob: prototype {:d} doesn't exist", mobs[i]);
 }
 
 static bool held_by_a_connection(const GameWorld *g, const struct char_data *ch)

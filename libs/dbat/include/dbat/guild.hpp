@@ -24,7 +24,7 @@ struct guild_data {
   std::string no_such_skill{};          /* message when we don't teach that skill */
   std::string not_enough_gold{};        /* message when the student doesn't have enough gold */
   int minlvl{};                         /* Minumum level guildmaster will train */
-  mob_vnum gm{};                        /* GM's vnum */
+  std::optional<mob_vnum> gm{mob_vnum{0}}; /* GM's vnum, or none */
   flag_set<trade_flag> with_who;        /* whom we dislike */
   int open{}, close{};                    /* when we will train */
   SPECIAL(*func){};                     /* secondary spec_proc for the GM */

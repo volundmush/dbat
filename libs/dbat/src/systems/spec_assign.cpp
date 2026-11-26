@@ -62,7 +62,7 @@ static void ASSIGNROOM(GameWorld *g, room_vnum room, SPECIAL(fn))
 /* assign special procedures to mobiles */
 void assign_mobiles(GameWorld *g)
 {
-  ASSIGNMOB(g, 3010, postmaster);
+  ASSIGNMOB(g, mob_vnum{3010}, postmaster);
 }
 
 /* assign special procedures to objects */

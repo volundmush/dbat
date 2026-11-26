@@ -52,19 +52,19 @@ static GameWorld *make_world(room_vnum first_vnum, int count)
   for (room_vnum r = first_vnum; r < first_vnum + count; r++)
     room_set_number(g->rooms.emplace(r), r);
 
-  struct char_data *mob_proto = g->mob_proto.emplace(first_vnum);
+  struct char_data *mob_proto = g->mob_proto.emplace(mob_vnum{first_vnum});
   clear_char(mob_proto);
-  char_set_nr(mob_proto, first_vnum);
+  char_set_nr(mob_proto, mob_vnum{first_vnum});
   char_mob_set(mob_proto, mob_flag::isnpc, true);
-  g->mob_index.emplace(first_vnum)->vnum = first_vnum;
+  g->mob_index.emplace(mob_vnum{first_vnum})->vnum = mob_vnum{first_vnum};
 
   struct obj_data *proto = g->obj_proto.emplace(first_vnum);
   clear_object(proto);
   obj_set_item_number(proto, first_vnum);
   g->obj_index.emplace(first_vnum)->vnum = first_vnum;
 
-  struct zone_data *zone = g->zones.emplace(first_vnum / 100);
-  zone->number           = first_vnum / 100;
+  struct zone_data *zone = g->zones.emplace(zone_vnum{first_vnum / 100});
+  zone->number           = zone_vnum{first_vnum / 100};
   zone->bot              = first_vnum;
   zone->top              = first_vnum + 99;
   zone->cmd              = empty_cmd_list();
@@ -116,13 +116,13 @@ static void check_lookups(GameWorld *a, GameWorld *b)
   CHECK(room_of(b, 201) != nullptr);
   CHECK(room_of(a, 201) == nullptr);
 
-  CHECK(mob_proto_of(a, 100) != nullptr);
-  CHECK(mob_proto_of(b, 100) == nullptr);
+  CHECK(mob_proto_of(a, mob_vnum{100}) != nullptr);
+  CHECK(mob_proto_of(b, mob_vnum{100}) == nullptr);
   CHECK(obj_proto_of(b, 200) != nullptr);
   CHECK(obj_proto_of(a, 200) == nullptr);
-  CHECK(find_zone(a, 1) != nullptr);
-  CHECK(find_zone(b, 1) == nullptr);
-  CHECK(find_zone_by_thing(a, 150) == find_zone(a, 1));
+  CHECK(find_zone(a, zone_vnum{1}) != nullptr);
+  CHECK(find_zone(b, zone_vnum{1}) == nullptr);
+  CHECK(find_zone_by_thing(a, 150) == find_zone(a, zone_vnum{1}));
   CHECK(find_zone_by_thing(b, 150) == nullptr);
   CHECK(find_shop(a, shop_vnum{100}) != nullptr);
   CHECK(find_shop(b, shop_vnum{100}) == nullptr);
@@ -174,23 +174,23 @@ static void check_rooms(GameWorld *a, GameWorld *b)
 /* entities made from a prototype join only the world they were made in */
 static void check_read_entities(GameWorld *a, GameWorld *b)
 {
-  struct char_data *mob = read_mobile(a, 100);
+  struct char_data *mob = read_mobile(a, mob_vnum{100});
   struct obj_data *obj  = read_object(a, 100);
 
   CHECK(mob != nullptr);
   CHECK(obj != nullptr);
   CHECK(a->characters.size() == 1 && a->characters.find(char_get_id(mob)) == mob);
   CHECK(a->objects.size() == 1 && a->objects.find(obj_get_id(obj)) == obj);
-  CHECK(mob_index_of(a, 100)->number == 1);
+  CHECK(mob_index_of(a, mob_vnum{100})->number == 1);
   CHECK(obj_index_of(a, 100)->number == 1);
-  CHECK(char_get_mob_vnum(a, mob) == 100);
+  CHECK(char_get_mob_vnum(a, mob) == mob_vnum{100});
   CHECK(obj_get_vnum(a, obj) == 100);
 
   CHECK(b->characters.empty());
   CHECK(b->objects.empty());
-  CHECK(mob_index_of(b, 200)->number == 0);
+  CHECK(mob_index_of(b, mob_vnum{200})->number == 0);
   CHECK(obj_index_of(b, 200)->number == 0);
-  CHECK(read_mobile(b, 100) == nullptr);
+  CHECK(read_mobile(b, mob_vnum{100}) == nullptr);
   CHECK(read_object(b, 100) == nullptr);
 
   CHECK(find_char(a, char_get_id(mob)) == mob);
@@ -212,7 +212,7 @@ static void check_iteration(GameWorld *g)
   std::vector<struct char_data *> seen;
 
   for (auto &m : mob)
-    m = read_mobile(g, 100);
+    m = read_mobile(g, mob_vnum{100});
   for (int i = 0; i < 5; i++)
     char_to_room(g, mob[i], 100); /* the list is newest first: 4 3 2 1 0 */
 
@@ -310,7 +310,7 @@ static void check_id_table(void)
 /* Freeing a copy of a character, such as one loaded from its player file, leaves the one in the game registered */
 static void check_registry(GameWorld *g)
 {
-  struct char_data *mob  = read_mobile(g, 100);
+  struct char_data *mob  = read_mobile(g, mob_vnum{100});
   struct char_data *copy = new char_data();
 
   clear_char(copy);
@@ -321,14 +321,14 @@ static void check_registry(GameWorld *g)
   char_unregister(g, mob);
   CHECK(char_by_id(g, char_get_id(mob)) == nullptr);
   CHECK(g->characters.empty());
-  mob_index_of(g, 100)->number--;
+  mob_index_of(g, mob_vnum{100})->number--;
   delete mob;
 }
 
 /* References between entities are ids: one to something that has gone reads as nobody, not a dangling pointer */
 static void check_references(GameWorld *g)
 {
-  struct char_data *a = read_mobile(g, 100), *b = read_mobile(g, 100);
+  struct char_data *a = read_mobile(g, mob_vnum{100}), *b = read_mobile(g, mob_vnum{100});
   struct obj_data *seat = read_object(g, 100);
 
   char_set_fighting(a, b);
@@ -379,7 +379,7 @@ static void check_rng(GameWorld *a, GameWorld *b)
 static void check_random_color(GameWorld *a, GameWorld *b)
 {
   struct descriptor_data d{};
-  struct char_data *mob    = read_mobile(a, 100);
+  struct char_data *mob    = read_mobile(a, mob_vnum{100});
   unsigned long second;
 
   desc_discard_output(a, &d); /* an empty output buffer */
@@ -393,7 +393,7 @@ static void check_random_color(GameWorld *a, GameWorld *b)
   CHECK(circle_random(a) == second);
 
   char_unregister(a, mob);
-  mob_index_of(a, 100)->number--;
+  mob_index_of(a, mob_vnum{100})->number--;
   a->characters.clear();
   delete mob;
 }

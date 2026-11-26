@@ -4,6 +4,7 @@
 #include <deque>
 #include <list>
 #include <map>
+#include <optional>
 #include <string>
 #include "dbat/command.hpp"
 #include "dbat/affected.hpp"
@@ -91,7 +92,7 @@ struct player_special_data {
   // Only the character's own class in this array is used, to store PS/Practices.
   int practice_points{};                   /* Practice points available to the character */
   std::array<std::deque<std::string>, NUM_HIST> comm_hist; /* each channel's history, oldest first */
-  zone_vnum olc_zone{};                    /* Zone where OLC is permitted		*/
+  std::optional<zone_vnum> olc_zone{zone_vnum{0}}; /* Zone where OLC is permitted, or none		*/
   int speaking{};                          /* Language currently speaking		*/
 
   std::array<std::string, NUM_COLOR> color_choices; /* Choices for custom colors		*/
@@ -136,7 +137,7 @@ struct char_data {
   int32_t idnum{}; /* player's idnum; -1 for mobiles	*/
 
   int pfilepos{};          /* playerfile pos			*/
-  mob_vnum nr{};           /* Mob's prototype vnum			*/
+  std::optional<mob_vnum> nr{mob_vnum{0}}; /* Mob's prototype vnum, none for a player		*/
   room_vnum in_room{};     /* Location (real room number)		*/
   room_vnum was_in_room{}; /* location for linkdead people		*/
   int wait{};              /* wait for how many loops		*/

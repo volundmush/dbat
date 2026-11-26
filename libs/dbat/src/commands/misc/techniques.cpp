@@ -58,12 +58,12 @@ namespace {
   /* A multiform of ch's, here with them */
   bool is_clone_of(GameWorld *g, struct char_data *tch, struct char_data *ch)
   {
-    return tch != ch && char_is_npc(tch) && char_get_mob_vnum(g, tch) == 25 && char_get_original(g, tch) == ch;
+    return tch != ch && char_is_npc(tch) && char_get_mob_vnum(g, tch) == mob_vnum{25} && char_get_original(g, tch) == ch;
   }
 
   void generate_multiform(GameWorld *g, struct char_data *ch)
   {
-    constexpr mob_vnum CLONE = 25;
+    constexpr mob_vnum CLONE{25};
     if (!mob_proto_of(g, CLONE)) {
       send_to_imm(g, "Multiform Clone doesn't exist!");
       return;

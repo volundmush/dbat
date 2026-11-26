@@ -575,7 +575,7 @@ ACMD(do_oasis_redit)
       return;
     }
     save = true;
-    if ((number = zone_to_save(g, ch, buf2, 0)) == NOWHERE)
+    if ((number = zone_to_save(g, ch, buf2, zone_vnum{0})) == NOWHERE)
       return;
   }
   if (number == NOWHERE)
@@ -591,7 +591,7 @@ ACMD(do_oasis_redit)
   open_session(g, d, std::make_unique<room_editor>(), "do_oasis_redit");
   room_editor &editor = session_of<room_editor>(d);
 
-  editor.zone = save ? find_zone(g, number) : find_zone_by_thing(g, number);
+  editor.zone = save ? find_zone(g, zone_vnum{number}) : find_zone_by_thing(g, number);
   if (editor.zone == nullptr) {
     send_to_char(g, ch, "Sorry, there is no zone for that number!\r\n");
     d->olc.reset();
@@ -627,5 +627,5 @@ ACMD(do_oasis_redit)
   editor.menu(g, d);
   begin_editing(g, d, CON_REDIT);
   mudlog(g, LOG_BRF, ADMLVL_IMMORT, true, "OLC: {} starts editing zone {:d} allowed zone {:d}", char_get_name(ch), editor.zone->number,
-         char_get_olc_zone(g, ch));
+         raw_or_none(char_get_olc_zone(g, ch)));
 }

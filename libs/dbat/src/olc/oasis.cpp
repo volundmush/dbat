@@ -136,7 +136,7 @@ bool can_edit_zone(GameWorld *g, struct char_data *ch, struct zone_data *rnum)
     return (true);
 
   /* no access if you haven't been assigned a zone */
-  if (char_get_olc_zone(g, ch) == NOWHERE)
+  if (!char_get_olc_zone(g, ch))
     return false;
 
   /* no access if you're not at least LVL_BUILDER */
@@ -144,18 +144,18 @@ bool can_edit_zone(GameWorld *g, struct char_data *ch, struct zone_data *rnum)
     return false;
 
   /* always access if you're assigned to this zone */
-  if (find_zone(g, char_get_olc_zone(g, ch)) == rnum)
+  if (find_zone(g, *char_get_olc_zone(g, ch)) == rnum) /* has one: checked above */
     return true;
 
   return (false);
 }
 
-void send_cannot_edit(GameWorld *g, struct char_data *ch, zone_vnum zone)
+void send_cannot_edit(GameWorld *g, struct char_data *ch, std::optional<zone_vnum> zone)
 {
-  send_to_char(g, ch, "You do not have permission to edit zone {:d}.", zone);
-  if (char_get_olc_zone(g, ch) != NOWHERE)
-    send_to_char(g, ch, "  Try zone {:d}.", char_get_olc_zone(g, ch));
+  send_to_char(g, ch, "You do not have permission to edit zone {:d}.", raw_or_none(zone));
+  if (auto own = char_get_olc_zone(g, ch))
+    send_to_char(g, ch, "  Try zone {:d}.", *own);
   send_to_char(g, ch, "\r\n");
   mudlog(g, LOG_BRF, ADMLVL_IMPL, true, "OLC: {} tried to edit zone {:d} allowed zone {:d}",
-         char_get_name(ch), zone, char_get_olc_zone(g, ch));
+         char_get_name(ch), raw_or_none(zone), raw_or_none(char_get_olc_zone(g, ch)));
 }

@@ -84,7 +84,7 @@ void extract_char_final(GameWorld *g, struct char_data *ch)
     char_set_sits(ch, nullptr);
   }
 
-  if (char_is_npc(ch) && char_get_mob_vnum(g, ch) == 25) {
+  if (char_is_npc(ch) && char_get_mob_vnum(g, ch) == mob_vnum{25}) {
     if (char_get_original(g, ch)) {
       handle_multi_merge(g, ch);
     }
@@ -93,7 +93,7 @@ void extract_char_final(GameWorld *g, struct char_data *ch)
   if (!char_is_npc(ch) && char_get_clones(ch) > 0) {
     for (char_data *clone : each_char(g)) {
       if (char_is_npc(clone)) {
-        if (char_get_mob_vnum(g, clone) == 25) {
+        if (char_get_mob_vnum(g, clone) == mob_vnum{25}) {
           if (char_get_original(g, clone) == ch) {
             handle_multi_merge(g, clone);
           }
@@ -199,7 +199,7 @@ void extract_char_final(GameWorld *g, struct char_data *ch)
   char_from_room(g, ch);
 
   if (char_is_npc(ch)) {
-    if (index_data *index = mob_index_of(g, char_get_nr(ch))) /* prototyped, and still is */
+    if (mob_index_data *index = mob_index_of(g, char_get_nr(ch))) /* prototyped, and still is */
       index->number--;
     clearMemory(ch);
     if (char_get_script(ch))

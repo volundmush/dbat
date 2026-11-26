@@ -491,7 +491,7 @@ void load_mtrigger(GameWorld *g, char_data *ch)
 {
   auto r = fire(g, ch, mob_trig::load, ready_and_chance(g), no_vars, stop_at_first);
   /* recursed beyond reasonable depth: make sure this mob is the last one in the load chain */
-  if (r && r->value == SCRIPT_ERROR_CODE && char_get_nr(ch) != NOBODY)
+  if (r && r->value == SCRIPT_ERROR_CODE && char_get_nr(ch).has_value())
     char_proto_script(mob_proto_of(g, char_get_nr(ch))).clear();
 }
 

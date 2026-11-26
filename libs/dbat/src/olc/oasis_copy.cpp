@@ -96,7 +96,7 @@ ACMD(do_dig)
   }
   /* Make sure that the builder has access to the zone he's in. */
   if ((zone == nullptr) || !can_edit_zone(g, ch, zone)) {
-    send_cannot_edit(g, ch, zone ? zone->number : NOWHERE);
+    send_cannot_edit(g, ch, zone ? std::optional{zone->number} : std::nullopt);
     return;
   }
   /*
@@ -136,7 +136,7 @@ ACMD(do_dig)
     return;
   }
   if (!can_edit_zone(g, ch, zone)) {
-    send_cannot_edit(g, ch, zone ? zone->number : NOWHERE);
+    send_cannot_edit(g, ch, zone ? std::optional{zone->number} : std::nullopt);
     return;
   }
   /*
@@ -248,7 +248,7 @@ ACMD(do_rcopy)
   zone = room_get_zone(g, rrnum);
   if ((zone == nullptr) || !can_edit_zone(g, ch, zone)) {
     send_to_char(g, ch, "\r\n");
-    send_cannot_edit(g, ch, zone ? zone->number : NOWHERE);
+    send_cannot_edit(g, ch, zone ? std::optional{zone->number} : std::nullopt);
     return;
   }
 

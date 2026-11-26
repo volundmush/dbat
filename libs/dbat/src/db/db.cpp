@@ -387,7 +387,7 @@ static void renum_zone_table(GameWorld *g)
       oldc      = ZCMD2.arg3;
       switch (ZCMD2.command) {
         case 'M':
-          a = ZCMD2.arg1 = mob_proto_of(g, ZCMD2.arg1) ? ZCMD2.arg1 : NOBODY;
+          a = ZCMD2.arg1 = mob_proto_of(g, mob_vnum{ZCMD2.arg1}) ? ZCMD2.arg1 : NOBODY;
           c = ZCMD2.arg3 = room_of(g, ZCMD2.arg3) ? ZCMD2.arg3 : NOWHERE;
           break;
         case 'O':

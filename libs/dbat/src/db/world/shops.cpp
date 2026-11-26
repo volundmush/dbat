@@ -221,9 +221,9 @@ io::loaded<void> read_shop(GameWorld *g, io::text_reader &in, shop_vnum vnum)
         in.fail(str_format("shop #{:d}: expected its keeper's vnum, got '{}'", vnum, line.value_or(""))));
   if (scanned == 1)
     keeper = (keeper & 0xFFFF0000u) | static_cast<uint16_t>(io::c_atol(*line));
-  shop->keeper = static_cast<mob_vnum>(keeper);
+  shop->keeper = mob_vnum{static_cast<int>(keeper)};
   if (!mob_proto_of(g, shop_get_keeper(shop)))
-    shop_set_keeper(shop, NOBODY);
+    shop_set_keeper(shop, std::nullopt);
 
   /* with whom it won't trade: numbers, with anything but digits and '-' between them */
   std::string with_who(in.line().value_or(""));
@@ -330,7 +330,7 @@ bool save_shops(GameWorld *g, struct zone_data *zone)
               or_if_empty(shop_get_message_buy(shop), "%s Ke?! %d?"),
               or_if_empty(shop_get_message_sell(shop), "%s Ke?! %d?"), shop_get_temper(shop),
               static_cast<int>(shop_get_bitvector(shop).word(0)), /* as signed, as always */
-              shop_get_keeper(shop) == NOBODY ? -1 : mob_index_of(g, shop_get_keeper(shop))->vnum);
+              !shop_get_keeper(shop) ? -1 : mob_index_of(g, shop_get_keeper(shop))->vnum.value);
     for (std::size_t i = 0; i < FLAG_WORDS; i++)
       out.print("{}{:d}", i ? " " : "", static_cast<int>(shop_get_with_who(shop).word(i)));
     out.write("\n");

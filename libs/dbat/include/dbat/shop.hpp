@@ -49,7 +49,7 @@ struct shop_data {
   std::string message_sell{};           /* Message when player sells item	*/
   int temper1{};                        /* How does keeper react if no money	*/
   flag_set<shop_flag> bitvector;        /* Can attack? Use bank? Cast here?	*/
-  mob_vnum keeper{};                    /* The mobile who owns the shop (vnum)	*/
+  std::optional<mob_vnum> keeper{mob_vnum{0}}; /* The mobile who owns the shop (vnum), or none	*/
   flag_set<trade_flag> with_who;        /* whom the shop won't trade with */
   std::vector<room_vnum> in_room{};     /* Where is the shop?			*/
   int open1{}, open2{};                   /* When does the shop open?		*/

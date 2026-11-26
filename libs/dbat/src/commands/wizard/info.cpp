@@ -196,8 +196,8 @@ static void list_zone_commands_room(GameWorld *g, struct char_data *ch, room_vnu
         case 'M':
           send_to_char(g, ch, "{}Load {}@y [@c{:d}@y], MaxMud : {:d}, MaxR : {:d}, Chance : {:d}\r\n",
                        ZOCMD.if_flag ? " then " : "",
-                       char_get_sdesc(mob_proto_of(g, ZOCMD.arg1)),
-                       mob_index_of(g, ZOCMD.arg1)->vnum, ZOCMD.arg2,
+                       char_get_sdesc(mob_proto_of(g, mob_vnum{ZOCMD.arg1})),
+                       mob_index_of(g, mob_vnum{ZOCMD.arg1})->vnum, ZOCMD.arg2,
                        ZOCMD.arg4, ZOCMD.arg5);
           break;
         case 'G':
@@ -573,7 +573,7 @@ static void do_stat_character(GameWorld *g, struct char_data *ch, struct char_da
     else
       buf.clear();
     send_to_char(g, ch, "Keyword: {}, VNum: [{:>5d}], RNum: [{:>5d}]{}\r\n", char_get_alias(k),
-                 char_get_mob_vnum(g, k), char_get_nr(k), buf);
+                 raw_or_none(char_get_mob_vnum(g, k)), raw_or_none(char_get_nr(k)), buf);
   } else
 
     send_to_char(g, ch, "Title: {}\r\n", or_if_empty(char_get_raw_title(k), "<None>"));
@@ -614,10 +614,10 @@ static void do_stat_character(GameWorld *g, struct char_data *ch, struct char_da
         send_to_char(g, ch, ", OLC[@cActions@n]");
       else if (char_get_olc_zone(g, k) == HEDIT_PERMISSION)
         send_to_char(g, ch, ", OLC[@cHedit@n]");
-      else if (char_get_olc_zone(g, k) == NOWHERE)
+      else if (!char_get_olc_zone(g, k))
         send_to_char(g, ch, ", OLC[@cOFF@n]");
       else
-        send_to_char(g, ch, ", OLC: [@c{:d}@n]", char_get_olc_zone(g, k));
+        send_to_char(g, ch, ", OLC: [@c{:d}@n]", *char_get_olc_zone(g, k));
     }
     send_to_char(g, ch, "\r\n");
   }
@@ -879,7 +879,7 @@ namespace {
     if (name.empty())
       send_to_char(g, ch, "Stats on which zone?\r\n");
     else
-      print_zone(g, ch, parse_int(name));
+      print_zone(g, ch, zone_vnum{parse_int(name)});
   }
 
   void stat_room(GameWorld *g, struct char_data *ch, std::string &)
@@ -956,7 +956,7 @@ ACMD(do_vstat)
     struct char_data *mob;
     mob_vnum r_num;
 
-    if (!mob_proto_of(g, r_num = parse_int(buf2))) {
+    if (!mob_proto_of(g, r_num = mob_vnum{parse_int(buf2)})) {
       send_to_char(g, ch, "There is no monster with that number.\r\n");
       return;
     }
@@ -1030,7 +1030,7 @@ static std::string zone_summary(GameWorld *g, struct zone_data *zone, bool lista
 
     j = (int)g->rooms.vnums_in(zone->bot, zone->top).size();
     k = (int)g->obj_proto.vnums_in(zone->bot, zone->top).size();
-    l = (int)g->mob_proto.vnums_in(zone->bot, zone->top).size();
+    l = (int)g->mob_proto.vnums_in(mob_vnum{zone->bot}, mob_vnum{zone->top}).size();
 
     m = count_shops(g, {zone->bot, zone->top});
 
@@ -1054,7 +1054,7 @@ namespace {
     if (value == ".")
       buf = zone_summary(g, room_get_zone(g, char_get_in_room(ch)), true);
     else if (!value.empty() && is_number(value)) {
-      struct zone_data *zone = find_zone(g, parse_int(value));
+      struct zone_data *zone = find_zone(g, zone_vnum{parse_int(value)});
       if (!zone) {
         send_to_char(g, ch, "That is not a valid zone.\r\n");
         return;
@@ -1530,7 +1530,7 @@ ACMD(do_zcheck)
   if (zarg.empty() || zarg == ".")
     zrnum = room_get_zone(g, char_get_in_room(ch));
   else
-    zrnum = find_zone(g, parse_int(zarg));
+    zrnum = find_zone(g, zone_vnum{parse_int(zarg)});
 
   if (zrnum == nullptr) {
     send_to_char(g, ch, "Check what zone ?\r\n");
@@ -1608,7 +1608,7 @@ ACMD(do_zcheck)
       if (found) {
         send_to_char(g, ch,
                      "{}[{:>5d}]{} {:<30}: {}\r\n{}",
-                     CCCYN(g, ch, C_NRM), char_get_mob_vnum(g, mob),
+                     CCCYN(g, ch, C_NRM), raw_or_none(char_get_mob_vnum(g, mob)),
                      CCYEL(g, ch, C_NRM), char_get_name(mob),
                      CCNRM(g, ch, C_NRM), buf);
       }
@@ -1747,7 +1747,7 @@ ACMD(do_zcheck)
           continue;
 
         for (k = 0; offlimit_zones[k] != -1; k++) {
-          if (room_get_zone(g, exroom) == find_zone(g, offlimit_zones[k]) && (found = true))
+          if (room_get_zone(g, exroom) == find_zone(g, zone_vnum{offlimit_zones[k]}) && (found = true))
             buf += str_format("- Exit {} cannot connect to {:d} (zone off limits).\r\n",
                               dirs[j], exroom);
         } /* for (k.. */
@@ -1828,7 +1828,7 @@ static void mob_checkload(GameWorld *g, struct char_data *ch, mob_vnum mvnum)
         continue;
 
       /* read a mobile */
-      if (ZCMD2.arg1 == mrnum) {
+      if (mob_vnum{ZCMD2.arg1} == mrnum) {
         send_to_char(g, ch, "  [{:>5d}] {} ({:d} MAX)\r\n",
                      ZCMD2.arg3,
                      room_get_name(g, ZCMD2.arg3),
@@ -1847,7 +1847,7 @@ static void obj_checkload(GameWorld *g, struct char_data *ch, obj_vnum ovnum)
   obj_vnum ornum       = ovnum;
   room_vnum lastroom_v = 0;
   room_vnum lastroom_r = 0;
-  mob_vnum lastmob_r   = 0;
+  mob_vnum lastmob_r{};
 
   if (!obj_proto_of(g, ornum)) {
     send_to_char(g, ch, "That object does not exist.\r\n");
@@ -1863,7 +1863,7 @@ static void obj_checkload(GameWorld *g, struct char_data *ch, obj_vnum ovnum)
         case 'M':
           lastroom_v = ZCMD2.arg3;
           lastroom_r = ZCMD2.arg3;
-          lastmob_r  = ZCMD2.arg1;
+          lastmob_r  = mob_vnum{ZCMD2.arg1};
           break;
         case 'O': /* read an object */
           lastroom_v = ZCMD2.arg3;
@@ -1931,7 +1931,7 @@ static void trg_checkload(GameWorld *g, struct char_data *ch, trig_vnum tvnum)
   trig_index_data *trnum = find_trigger(g, tvnum);
   room_vnum lastroom_v = 0;
   room_vnum lastroom_r     = 0;
-  mob_vnum lastmob_r       = 0;
+  mob_vnum lastmob_r{};
   obj_vnum lastobj_r       = 0;
 
   if (trnum == nullptr) {
@@ -1949,7 +1949,7 @@ static void trg_checkload(GameWorld *g, struct char_data *ch, trig_vnum tvnum)
         case 'M':
           lastroom_v = ZCMD2.arg3;
           lastroom_r = ZCMD2.arg3;
-          lastmob_r  = ZCMD2.arg1;
+          lastmob_r  = mob_vnum{ZCMD2.arg1};
           break;
         case 'O': /* read an object */
           lastroom_v = ZCMD2.arg3;
@@ -1969,7 +1969,7 @@ static void trg_checkload(GameWorld *g, struct char_data *ch, trig_vnum tvnum)
           lastroom_v = 0;
           lastroom_r = 0;
           lastobj_r  = 0;
-          lastmob_r  = 0;
+          lastmob_r  = mob_vnum{0};
           break;
         case 'T': /* trigger to something */
           if (trig_vnum{ZCMD2.arg2} != tvnum)
@@ -2042,7 +2042,7 @@ ACMD(do_checkloadstatus)
     return;
   }
   switch (tolower(kind[0])) {
-    case 'm': mob_checkload(g, ch, parse_int(number)); break;
+    case 'm': mob_checkload(g, ch, mob_vnum{parse_int(number)}); break;
     case 'o': obj_checkload(g, ch, parse_int(number)); break;
     case 't': trg_checkload(g, ch, trig_vnum{parse_int(number)}); break;
     default: break;

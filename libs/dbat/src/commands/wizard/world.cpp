@@ -485,7 +485,7 @@ ACMD(do_load)
   int n = std::clamp(parse_int(amount), 1, 100);
 
   if (is_abbrev(kind, "mob")) {
-    mob_vnum vnum = parse_int(number);
+    mob_vnum vnum{parse_int(number)};
     if (!mob_proto_of(g, vnum)) {
       send_to_char(g, ch, "There is no monster with that number.\r\n");
       return;
@@ -649,9 +649,9 @@ ACMD(do_zreset)
     return;
   }
 
-  struct zone_data *zone = arg.empty() || arg[0] == '.' ? room_get_zone(g, char_get_in_room(ch)) : find_zone(g, parse_int(arg));
+  struct zone_data *zone = arg.empty() || arg[0] == '.' ? room_get_zone(g, char_get_in_room(ch)) : find_zone(g, zone_vnum{parse_int(arg)});
   if (!zone || (!can_edit_zone(g, ch, zone) && char_get_admlevel(ch) <= ADMLVL_IMMORT)) {
-    send_to_char(g, ch, "You do not have permission to reset this zone. Try {:d}.\r\n", char_get_olc_zone(g, ch));
+    send_to_char(g, ch, "You do not have permission to reset this zone. Try {:d}.\r\n", raw_or_none(char_get_olc_zone(g, ch)));
     return;
   }
   reset_zone(g, zone);
@@ -704,11 +704,11 @@ ACMD(do_zpurge)
 {
   std::string_view rest = argument;
   std::string arg       = take_arg(rest);
-  IDXTYPE zone          = arg.empty() ? room_get_zone(g, char_get_in_room(ch))->number : parse_int(arg);
+  zone_vnum zone        = arg.empty() ? room_get_zone(g, char_get_in_room(ch))->number : zone_vnum{parse_int(arg)};
   struct zone_data *stored = find_zone(g, zone);
 
   if (!stored || !can_edit_zone(g, ch, stored)) {
-    send_to_char(g, ch, "You cannot purge that zone. Try {:d}.\r\n", char_get_olc_zone(g, ch));
+    send_to_char(g, ch, "You cannot purge that zone. Try {:d}.\r\n", raw_or_none(char_get_olc_zone(g, ch)));
     return;
   }
   for (room_vnum room = genolc_zone_bottom(g, stored); room <= stored->top; room++) {

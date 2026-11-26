@@ -105,7 +105,7 @@ namespace {
   void guild_editor::edit_new()
   {
     guild                 = {};
-    guild.gm              = NOBODY;
+    guild.gm              = std::nullopt;
     guild.close           = 28;
     guild.charge          = 1.0;
     guild.no_such_skill   = guild_default_no_skill;
@@ -147,10 +147,10 @@ namespace {
   void guild_editor::menu(GameWorld *g, struct descriptor_data *d)
   {
     clear_screen(g, d);
-    const bool master = guild.gm != NOBODY;
+    const bool master = guild.gm.has_value();
     write_to_output(g, d,
                     "-- Guild Number: [@c{:d}@n]\r\n@g 0@n) Guild Master : [@c{:d}@n] @y{}\r\n@g 1@n) Doesn't know skill:\r\n @y{}\r\n@g 2@n) Player no gold:\r\n @y{}\r\n@g 3@n) Open   :  [@c{:d}@n]\r\n@g 4@n) Close  :  [@c{:d}@n]\r\n@g 5@n) Charge :  [@c{:>3.1f}@n]\r\n@g 6@n) Minlvl :  [@c{:d}@n]\r\n@g 7@n) Who to Train:  @c{}\r\n@g 8@n) Feats Menu\r\n@g 9@n) Skills Menu\r\n@g B@n) Languages Menu\r\n@g Q@n) Quit\r\nEnter Choice : ",
-                    number, master ? mob_index_of(g, guild.gm)->vnum : -1, master ? char_get_sdesc(mob_proto_of(g, guild.gm)) : "None",
+                    number, master ? mob_index_of(g, guild.gm)->vnum.value : -1, master ? char_get_sdesc(mob_proto_of(g, guild.gm)) : "None",
                     guild.no_such_skill, guild.not_enough_gold, guild.open, guild.close, guild.charge, guild.minlvl,
                     flag_names(guild.with_who));
     asking = mode::main_menu;
@@ -228,13 +228,13 @@ namespace {
           menu(g, d);
           return;
         }
-        if (!mob_proto_of(g, n)) {
+        if (!mob_proto_of(g, mob_vnum{n})) {
           write_to_output(g, d, "That mobile does not exist, try again : ");
           return;
         }
-        guild.gm = n;
+        guild.gm = mob_vnum{n};
         { /* the master's own special goes behind the guild's */
-          auto *index = mob_index_of(g, n);
+          auto *index = mob_index_of(g, mob_vnum{n});
           guild.func  = index->func != ::guild ? index->func : nullptr;
           index->func = ::guild;
         }
@@ -328,5 +328,5 @@ ACMD(do_oasis_gedit)
   editor.menu(g, d);
   begin_editing(g, d, CON_GEDIT);
   mudlog(g, LOG_BRF, ADMLVL_IMMORT, true, "OLC: {} starts editing zone {:d} allowed zone {:d}", char_get_name(ch), editor.zone->number,
-         char_get_olc_zone(g, ch));
+         raw_or_none(char_get_olc_zone(g, ch)));
 }

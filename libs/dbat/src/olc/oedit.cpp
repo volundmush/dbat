@@ -158,7 +158,7 @@ namespace {
         extra_descs.text_done(g, d);
     }
     int help_context(const struct descriptor_data *d) const override;
-    void log_leaving(GameWorld *g, struct descriptor_data *d) const override { log_stops_editing(g, d, zone ? zone->number : NOWHERE); }
+    void log_leaving(GameWorld *g, struct descriptor_data *d) const override { log_stops_editing(g, d, zone ? std::optional{zone->number} : std::nullopt); }
 
     void edit_new();
     void edit_copy_of(GameWorld *g, struct obj_data *proto);
@@ -1160,7 +1160,7 @@ ACMD(do_oasis_oedit)
   editor.menu(g, d);
   begin_editing(g, d, CON_OEDIT);
   mudlog(g, LOG_BRF, ADMLVL_IMMORT, true, "OLC: {} starts editing zone {:d} allowed zone {:d}", char_get_name(ch), editor.zone->number,
-         char_get_olc_zone(g, ch));
+         raw_or_none(char_get_olc_zone(g, ch)));
 }
 
 ACMD(do_iedit)

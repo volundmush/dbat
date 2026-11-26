@@ -1,4 +1,5 @@
 #pragma once
+#include <optional>
 #include <string_view>
 #include "dbat/consts/tradeflags.hpp"
 #include "dbat/consts/types.hpp"
@@ -8,8 +9,8 @@ struct guild_data;
 /* Field accessors for guilds. */
 guild_vnum guild_get_vnum(const struct guild_data *guild);
 void guild_set_vnum(struct guild_data *guild, guild_vnum v);
-mob_vnum guild_get_gm(const struct guild_data *guild);
-void guild_set_gm(struct guild_data *guild, mob_vnum v);
+std::optional<mob_vnum> guild_get_gm(const struct guild_data *guild);
+void guild_set_gm(struct guild_data *guild, std::optional<mob_vnum> v);
 int guild_get_open(const struct guild_data *guild);
 void guild_set_open(struct guild_data *guild, int v);
 int guild_get_close(const struct guild_data *guild);

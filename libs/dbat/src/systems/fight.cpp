@@ -254,7 +254,7 @@ static void mob_attack(GameWorld *g, struct char_data *ch, std::string_view buf)
   bool dragonpass = true;
 
   if (char_is_dragon(ch)) {
-    if (char_get_mob_vnum(g, ch) == 81 || char_get_mob_vnum(g, ch) == 82 || char_get_mob_vnum(g, ch) == 83 || char_get_mob_vnum(g, ch) == 84 || char_get_mob_vnum(g, ch) == 85 || char_get_mob_vnum(g, ch) == 86 || char_get_mob_vnum(g, ch) == 87) {
+    if (char_get_mob_vnum(g, ch) == mob_vnum{81} || char_get_mob_vnum(g, ch) == mob_vnum{82} || char_get_mob_vnum(g, ch) == mob_vnum{83} || char_get_mob_vnum(g, ch) == mob_vnum{84} || char_get_mob_vnum(g, ch) == mob_vnum{85} || char_get_mob_vnum(g, ch) == mob_vnum{86} || char_get_mob_vnum(g, ch) == mob_vnum{87}) {
       dragonpass = true;
       special    = rand_number(g, 40, 100);
     } else {
@@ -262,7 +262,7 @@ static void mob_attack(GameWorld *g, struct char_data *ch, std::string_view buf)
     }
   }
 
-  if (axion_dice(g, -10) > 90 && getCurHealthPercent(g, ch) <= .5 && !char_mob_flagged(ch, mob_flag::powerup) && char_get_mob_vnum(g, ch) != 25 &&
+  if (axion_dice(g, -10) > 90 && getCurHealthPercent(g, ch) <= .5 && !char_mob_flagged(ch, mob_flag::powerup) && char_get_mob_vnum(g, ch) != mob_vnum{25} &&
       !(char_is_android(ch) || char_is_animal(ch) || char_get_class(ch) == CLASS_NPC_COMMONER)) {
     do_powerup(g, ch, "", 0, 0);
     return;
@@ -643,7 +643,7 @@ static void mob_attack(GameWorld *g, struct char_data *ch, std::string_view buf)
   } else if (!char_is_humanoid(ch) || !dragonpass) { /* Is not a humanoid mob */
     if (char_is_serpent(ch) && rand_number(g, 1, 5) == 5) {
       do_strike(g, ch, buf, 0, 0);
-    } else if (char_is_dragon(ch) && rand_number(g, 1, 12) >= 10 && char_get_mob_vnum(g, ch) != 17917) {
+    } else if (char_is_dragon(ch) && rand_number(g, 1, 12) >= 10 && char_get_mob_vnum(g, ch) != mob_vnum{17917}) {
       do_breath(g, ch, buf, 0, 0);
     } else {
       if (rand_number(g, 1, 10) >= 7 && char_get_level(ch) >= 10) {
@@ -1806,7 +1806,7 @@ static void final_combat_resolve(GameWorld *g, struct char_data *ch)
   if (!char_is_npc(ch) && char_get_clones(ch) > 0) {
     for (char_data *clone : each_char(g)) {
       if (char_is_npc(clone)) {
-        if (char_get_mob_vnum(g, clone) == 25) {
+        if (char_get_mob_vnum(g, clone) == mob_vnum{25}) {
           if (char_get_original(g, clone) == ch) {
             handle_multi_merge(g, clone);
           }

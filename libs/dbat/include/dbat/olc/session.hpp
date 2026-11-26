@@ -69,11 +69,11 @@ constexpr bool minus_without_digit(std::string_view line)
 }
 
 /* The "OLC: ... stops editing zone ..." line most editors log when the builder leaves them */
-void log_stops_editing(GameWorld *g, struct descriptor_data *d, zone_vnum zone);
+void log_stops_editing(GameWorld *g, struct descriptor_data *d, std::optional<zone_vnum> zone);
 
 /* The number "<editor> save [zone]" saves: the zone named, else the bottom of the builder's own zone if it is at least
    lowest_own; NOWHERE, the builder asked "Save which zone?", for neither */
-IDXTYPE zone_to_save(GameWorld *g, struct char_data *ch, std::string_view named, zone_vnum lowest_own = 1);
+IDXTYPE zone_to_save(GameWorld *g, struct char_data *ch, std::string_view named, zone_vnum lowest_own = zone_vnum{1});
 
 /* The zone the builder is opening an editor in, found by zone number or by the vnum of something in it; null, the
    builder told why, if there is none or it isn't theirs to edit */
@@ -91,4 +91,4 @@ void clear_screen(GameWorld *g, struct descriptor_data *d);
 bool can_edit_zone(GameWorld *g, struct char_data *ch, struct zone_data *zone);
 
 /* Tells ch they may not edit the zone (and which they may), and logs the try */
-void send_cannot_edit(GameWorld *g, struct char_data *ch, zone_vnum zone);
+void send_cannot_edit(GameWorld *g, struct char_data *ch, std::optional<zone_vnum> zone);

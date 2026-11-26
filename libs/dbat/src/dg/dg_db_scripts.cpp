@@ -118,7 +118,7 @@ void dg_attach_proto_trigger(GameWorld *g, std::string_view line, owner_ptr prot
       case MOB_TRIGGER:
         mudlog(g, LOG_BRF, ADMLVL_BUILDER, true,
                "SYSERR: dg_read_trigger: Trigger vnum #{:d} asked for but non-existant! (mob: {} - {:d})",
-               vnum, char_get_name(std::get<char_data *>(proto)), char_get_mob_vnum(g, std::get<char_data *>(proto)));
+               vnum, char_get_name(std::get<char_data *>(proto)), raw_or_none(char_get_mob_vnum(g, std::get<char_data *>(proto))));
         break;
       case WLD_TRIGGER:
         mudlog(g, LOG_BRF, ADMLVL_BUILDER, true,

@@ -449,7 +449,7 @@ static void check_mob_experience_stops_at_zero(void)
 {
   GameWorld *g = th_boot();
   struct char_data *ch = fighter(g, "Killer", ADMLVL_NONE, RACE_HUMAN, CLASS_ROSHI);
-  struct char_data *mob = read_mobile(g, 302);
+  struct char_data *mob = read_mobile(g, mob_vnum{302});
   int64_t before = char_get_exp(ch);
 
   char_to_room(g, mob, char_get_in_room(ch));
@@ -487,7 +487,7 @@ static void check_mob_experience_at_impossible_levels(void)
     mob_level = levels[i];
     th_before_boot(change_mob_levels);
     g   = th_boot();
-    mob = read_mobile(g, 302);
+    mob = read_mobile(g, mob_vnum{302});
     CHECK(char_get_level(mob) == atoi(levels[i])); /* or this checks nothing */
     CHECK(char_get_exp(mob) >= 0);
     CHECK(char_get_exp(mob) <= 20000000);

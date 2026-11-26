@@ -258,7 +258,7 @@ static void check_extract_mid_fight(GameWorld *g, struct char_data *ch)
   struct char_data *dummy;
 
   place(g, ch, 301);
-  dummy = mob_in(g, 301, 300);
+  dummy = mob_in(g, 301, mob_vnum{300});
   CHECK(dummy != nullptr);
   if (!dummy)
     return;
@@ -277,10 +277,10 @@ static void check_extract_with_followers(GameWorld *g, struct char_data *ch)
 {
   struct char_data *leader, *follower;
 
-  reset_zone(g, find_zone(g, 3));
+  reset_zone(g, find_zone(g, zone_vnum{3}));
   place(g, ch, 301);
-  leader   = read_mobile(g, 300);
-  follower = read_mobile(g, 300);
+  leader   = read_mobile(g, mob_vnum{300});
+  follower = read_mobile(g, mob_vnum{300});
   char_to_room(g, leader, char_get_in_room(ch));
   char_to_room(g, follower, char_get_in_room(ch));
   add_follower(g, follower, leader);
@@ -301,12 +301,12 @@ static void check_script_purges_its_owner(GameWorld *g, struct char_data *ch)
 {
   place(g, ch, 304);
   th_take_output(g, ch);
-  CHECK(mob_in(g, 305, 302) != nullptr);
+  CHECK(mob_in(g, 305, mob_vnum{302}) != nullptr);
   th_type(g, ch, "east");
   CHECK(char_get_in_room(ch) == 305);
   CHECK(saw(ch, "The stranger vanishes."));
   finish_extractions(g);
-  CHECK(mob_in(g, 305, 302) == nullptr);
+  CHECK(mob_in(g, 305, mob_vnum{302}) == nullptr);
   CHECK_AUDIT(g);
   th_pulses(g, 20);
   CHECK_AUDIT(g);
@@ -345,10 +345,10 @@ static void check_zone_reset(GameWorld *g)
   int masters = 0;
 
   for (int i = 0; i < 3; i++)
-    reset_zone(g, find_zone(g, 3));
+    reset_zone(g, find_zone(g, zone_vnum{3}));
   /* nothing else loads this mob, and the zone command's limit is 1 */
   for (char_data *ch : room_people(g, 303))
-    if (char_is_npc(ch) && char_get_mob_vnum(g, ch) == 331)
+    if (char_is_npc(ch) && char_get_mob_vnum(g, ch) == mob_vnum{331})
       masters++;
   CHECK(masters == 1);
   CHECK_AUDIT(g);
@@ -358,7 +358,7 @@ static void check_shop(GameWorld *g, struct char_data *ch)
 {
   int gold;
 
-  CHECK(mob_in(g, 303, 301) != nullptr);
+  CHECK(mob_in(g, 303, mob_vnum{301}) != nullptr);
   place(g, ch, 303);
   char_set_gold(ch, 1000);
   th_take_output(g, ch);
@@ -563,8 +563,8 @@ static void check_delete_object_prototype(GameWorld *g, struct char_data *ch)
   struct obj_data *in_room, *carried, *room_bread, *carried_bread;
 
   /* no zone command may load the deleted prototype later */
-  for (int i = 0; zone_get_cmd(g, find_zone(g, 3), i)->command != 'S'; i++)
-    zone_get_cmd(g, find_zone(g, 3), i)->if_flag = 1;
+  for (int i = 0; zone_get_cmd(g, find_zone(g, zone_vnum{3}), i)->command != 'S'; i++)
+    zone_get_cmd(g, find_zone(g, zone_vnum{3}), i)->if_flag = 1;
 
   place(g, ch, 301);
   in_room       = read_object(g, 300);
@@ -610,7 +610,7 @@ static void check_awkward_commands(GameWorld *g, struct char_data *ch)
 
   /* an NPC has no scouter, and used to be assumed to have one */
   {
-    struct char_data *mob = read_mobile(g, 300);
+    struct char_data *mob = read_mobile(g, mob_vnum{300});
 
     char_to_room(g, mob, char_get_in_room(ch));
     command_interpreter(g, mob, "snet 5");
@@ -676,8 +676,8 @@ static void check_whois_with_affects(GameWorld *g, struct char_data *ch)
 /* The walk used to stop at whoever's last affect ended, so everyone after them missed the hour. */
 static void check_affects_all_count_down(GameWorld *g, struct char_data *ch)
 {
-  struct char_data *ending         = read_mobile(g, 300);
-  struct char_data *other          = read_mobile(g, 300);
+  struct char_data *ending         = read_mobile(g, mob_vnum{300});
+  struct char_data *other          = read_mobile(g, mob_vnum{300});
   struct affected_type lasting = {.type = SPELL_SLEEP, .duration = 3, .location = APPLY_NONE};
   struct affected_type short_lived = {.type = SPELL_SLEEP, .duration = 0, .location = APPLY_NONE};
   struct affected_type permanent = {.type = SPELL_SLEEP, .duration = -1, .location = APPLY_NONE};
@@ -814,7 +814,7 @@ static void check_load_trigger_purges_itself(GameWorld *g, struct char_data *ch)
 /* Taking the equipment off a dead mob used to carry on after the item's trigger had purged it. */
 static void check_remove_trigger_on_a_dying_mob(GameWorld *g, struct char_data *ch)
 {
-  struct char_data *mob = read_mobile(g, 300);
+  struct char_data *mob = read_mobile(g, mob_vnum{300});
   struct obj_data *obj  = read_object(g, 350);
   long id               = obj_get_id(obj);
 
@@ -830,7 +830,7 @@ static void check_remove_trigger_on_a_dying_mob(GameWorld *g, struct char_data *
 /* Real scripts do this all the time, and the object used to be read after it was gone. */
 static void check_receive_trigger_purges_the_gift(GameWorld *g, struct char_data *ch)
 {
-  struct char_data *mob = read_mobile(g, 300);
+  struct char_data *mob = read_mobile(g, mob_vnum{300});
   struct obj_data *obj  = read_object(g, 350);
   long id               = obj_get_id(obj);
 
@@ -905,7 +905,7 @@ static void check_login_without_a_start_room(GameWorld *g)
 /* A master freed before its follower used to be read by the follower's stop_follower(). */
 static void leave_followers_for_shutdown(GameWorld *g, struct char_data *ch)
 {
-  struct char_data *master = read_mobile(g, 300); /* newer, so freed first */
+  struct char_data *master = read_mobile(g, mob_vnum{300}); /* newer, so freed first */
 
   place(g, ch, 301);
   char_to_room(g, master, char_get_in_room(ch));

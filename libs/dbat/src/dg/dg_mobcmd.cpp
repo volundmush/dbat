@@ -74,7 +74,7 @@ static void mob_log(GameWorld *g, char_data *mob, std::format_string<Args...> fm
 /* attaches mob's name and vnum to msg and sends it to script_log */
 static void mob_log(GameWorld *g, char_data *mob, std::string_view text)
 {
-  script_log(g, "Mob ({}, VNum {:d}):: {}", char_get_sdesc(mob), char_get_mob_vnum(g, mob), text);
+  script_log(g, "Mob ({}, VNum {:d}):: {}", char_get_sdesc(mob), raw_or_none(char_get_mob_vnum(g, mob)), text);
 }
 
 /*
@@ -412,7 +412,7 @@ ACMD(do_mload)
         return;
       }
     }
-    if ((mob = read_mobile(g, number)) == nullptr) {
+    if ((mob = read_mobile(g, mob_vnum{number})) == nullptr) {
       mob_log(g, ch, "mload: bad mob vnum");
       return;
     }
@@ -557,7 +557,7 @@ ACMD(do_mgoto)
     return;
   }
 
-  if ((location = find_target_room(g, ch, arg)) == NOWHERE && char_get_mob_vnum(g, ch) != 3) {
+  if ((location = find_target_room(g, ch, arg)) == NOWHERE && char_get_mob_vnum(g, ch) != mob_vnum{3}) {
     mob_log(g, ch, "mgoto: invalid location");
     return;
   }
@@ -853,7 +853,7 @@ ACMD(do_mtransform)
   std::string arg;
   char_data *m, tmpmob;
   std::array<obj_data *, NUM_WEARS> obj;
-  mob_vnum this_rnum = char_get_nr(ch);
+  std::optional<mob_vnum> this_rnum = char_get_nr(ch);
   int pos;
 
   if (!mob_cmd_allowed(g, ch, true))
@@ -873,9 +873,9 @@ ACMD(do_mtransform)
     mob_log(g, ch, "mtransform: bad argument");
   else {
     if (isdigit(arg[0]))
-      m = read_mobile(g, parse_int(arg));
+      m = read_mobile(g, mob_vnum{parse_int(arg)});
     else {
-      m = read_mobile(g, parse_int(std::string_view(arg).substr(1)));
+      m = read_mobile(g, mob_vnum{parse_int(std::string_view(arg).substr(1))});
     }
     if (m == nullptr) {
       mob_log(g, ch, "mtransform: bad mobile vnum");

@@ -1,4 +1,5 @@
 #pragma once
+#include <optional>
 #include <vector>
 #include <deque>
 #include <span>
@@ -69,8 +70,8 @@ std::string_view char_get_poofin(GameWorld *g, const struct char_data *ch);
 void char_set_poofin(GameWorld *g, struct char_data *ch, std::string_view v);
 std::string_view char_get_poofout(GameWorld *g, const struct char_data *ch);
 void char_set_poofout(GameWorld *g, struct char_data *ch, std::string_view v);
-int char_get_olc_zone(GameWorld *g, const struct char_data *ch);
-void char_set_olc_zone(GameWorld *g, struct char_data *ch, zone_vnum v);
+std::optional<zone_vnum> char_get_olc_zone(GameWorld *g, const struct char_data *ch);
+void char_set_olc_zone(GameWorld *g, struct char_data *ch, std::optional<zone_vnum> v);
 /* The character's aliases, newest first; null for one without player data */
 std::list<alias_data> *char_aliases(GameWorld *g, struct char_data *ch);
 int32_t char_get_last_tell(GameWorld *g, const struct char_data *ch);
@@ -452,12 +453,14 @@ struct obj_data *char_get_equipment(const struct char_data *ch, int i);
 void char_set_equipment(struct char_data *ch, int i, struct obj_data *v);
 
 spec_proc_func char_get_mob_spec(GameWorld *g, const struct char_data *ch);
-mob_vnum char_get_nr(const struct char_data *ch);
-void char_set_nr(struct char_data *ch, mob_vnum v);
-mob_vnum char_get_mob_vnum(GameWorld *g, const struct char_data *mob);
-/* The prototype, and its index entry, of the mobs numbered vnum, or null. */
+std::optional<mob_vnum> char_get_nr(const struct char_data *ch);
+void char_set_nr(struct char_data *ch, std::optional<mob_vnum> v);
+std::optional<mob_vnum> char_get_mob_vnum(GameWorld *g, const struct char_data *mob);
+/* The prototype, and its index entry, of the mobs numbered vnum, or null (also for none). */
 struct char_data *mob_proto_of(GameWorld *g, mob_vnum vnum);
-index_data *mob_index_of(GameWorld *g, mob_vnum vnum);
+mob_index_data *mob_index_of(GameWorld *g, mob_vnum vnum);
+struct char_data *mob_proto_of(GameWorld *g, std::optional<mob_vnum> vnum);
+mob_index_data *mob_index_of(GameWorld *g, std::optional<mob_vnum> vnum);
 
 int8_t char_get_mob_specials_default_pos(const struct char_data *ch);
 void char_set_mob_specials_default_pos(struct char_data *ch, int8_t v);

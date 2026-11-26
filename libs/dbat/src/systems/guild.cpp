@@ -1156,7 +1156,7 @@ void assign_the_guilds(GameWorld *g)
   g->cmd_tell = find_command(g, "tell");
 
   for (struct guild_data *gdindex : g->guilds.all()) {
-    if (guild_get_gm(gdindex) == NOBODY)
+    if (!guild_get_gm(gdindex))
       continue;
 
     if (mob_index_of(g, guild_get_gm(gdindex))->func && mob_index_of(g, guild_get_gm(gdindex))->func != guild)
@@ -1188,7 +1188,7 @@ static void list_all_guilds(GameWorld *g, struct char_data *ch)
   std::string buf1;
 
   for (struct guild_data *gm_nr : g->guilds.all()) {
-    if (guild_get_gm(gm_nr) == NOBODY)
+    if (!guild_get_gm(gm_nr))
       buf1 = "<NONE>";
     else
       buf1 = str_format("{:>6d}", mob_index_of(g, guild_get_gm(gm_nr))->vnum);
@@ -1207,8 +1207,8 @@ static void list_detailed_guild(GameWorld *g, struct char_data *ch, struct guild
   std::string buf1;
   std::string buf2;
 
-  if (guild_get_gm(gm_nr) < NOBODY)
-    buf1 = "<NONE>";
+  if (const std::optional<mob_vnum> gm = guild_get_gm(gm_nr); gm && gm->value < -1)
+    buf1 = "<NONE>"; /* bug: never, and a guild with no master dies below (no index); reported */
   else
     buf1 = str_format("{:>6d}   ", mob_index_of(g, guild_get_gm(gm_nr))->vnum);
 
@@ -1275,8 +1275,8 @@ void list_guilds(GameWorld *g, struct char_data *ch, struct zone_data *rnum, vnu
       /************************************************************************/
 
       send_to_char(g, ch, " @c[@y{:d}@c]@y {}@n",
-                   (guild_get_gm(i) == NOBODY) ? -1 : mob_index_of(g, guild_get_gm(i))->vnum,
-                   (guild_get_gm(i) == NOBODY) ? "" : char_get_sdesc(mob_proto_of(g, guild_get_gm(i))));
+                   (!guild_get_gm(i)) ? -1 : mob_index_of(g, guild_get_gm(i))->vnum.value,
+                   (!guild_get_gm(i)) ? "" : char_get_sdesc(mob_proto_of(g, guild_get_gm(i))));
 
       send_to_char(g, ch, "\r\n");
     }

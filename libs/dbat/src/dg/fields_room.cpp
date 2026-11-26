@@ -79,7 +79,7 @@ const auto room_fields = std::to_array<field<room_data>>({
        return room_flagged(r, room_flag::indoors) ? "" : str_format("{}", sky_look[q.g->weather_info.sky]);
      }},
     {"zonename", [](const field_query &, room_data *r) -> result { return str_format("{}", room_get_zone(r)->name); }},
-    {"zonenumber", [](const field_query &, room_data *r) -> result { return number(room_get_zone(r)->number); }},
+    {"zonenumber", [](const field_query &, room_data *r) -> result { return number(room_get_zone(r)->number.value); }},
     {"north", exit_field<NORTH>},
     {"east", exit_field<EAST>},
     {"south", exit_field<SOUTH>},

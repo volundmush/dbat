@@ -6,7 +6,7 @@ constexpr int PERFORM_NORMAL_RESET = 0;
 constexpr int BLOCK_NORMAL_RESET   = 1;
 
 /* Zone virtual numbers used by reset.c */
-constexpr int RESET_GAUNTLET = 328;
+constexpr zone_vnum RESET_GAUNTLET{328};
 
 /* Miscellaneous defines */
 constexpr int NUM_GAUNTLET_ROOMS = 20;

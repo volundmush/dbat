@@ -437,7 +437,7 @@ void do_start(GameWorld *g, struct char_data *ch)
   }
   restoreVitals(ch, true);
 
-  char_get_player_specials(ch)->olc_zone = NOWHERE;
+  char_get_player_specials(ch)->olc_zone = std::nullopt;
   save_char(g, ch);
 }
 

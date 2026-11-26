@@ -199,7 +199,7 @@ int run_trigger(GameWorld *g, owner_ptr go, trig_data *trig, int mode, bool &own
   if (g->script_depth > MAX_SCRIPT_DEPTH) {
     script_log(g, "Trigger {:d} recursed beyond maximum allowed depth.", trig_get_vnum(g, trig));
     std::visit(overloaded{[&](char_data *ch) {
-                            script_log(g, "It was attached to {} [{:d}]", char_get_name(ch), char_get_mob_vnum(g, ch));
+                            script_log(g, "It was attached to {} [{:d}]", char_get_name(ch), raw_or_none(char_get_mob_vnum(g, ch)));
                           },
                           [&](obj_data *obj) {
                             script_log(g, "It was attached to {} [{:d}]", obj_get_short_description(obj),

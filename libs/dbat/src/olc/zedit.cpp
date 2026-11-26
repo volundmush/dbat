@@ -51,7 +51,7 @@ namespace {
 
   constexpr arg_kind MOB_VNUM = {
       [](GameWorld *g, descriptor_data *d) { say(g, d, "Input mob's vnum : "); },
-      [](GameWorld *g, int n) -> std::string_view { return mob_proto_of(g, n) ? std::string_view() : "That mobile does not exist, try again : "; },
+      [](GameWorld *g, int n) -> std::string_view { return mob_proto_of(g, mob_vnum{n}) ? std::string_view() : "That mobile does not exist, try again : "; },
       nullptr};
   constexpr arg_kind OBJ_VNUM = {
       [](GameWorld *g, descriptor_data *d) { say(g, d, "Input object vnum : "); },
@@ -167,8 +167,8 @@ namespace {
     std::string_view then = c.if_flag ? " then " : "";
     switch (c.command) {
       case 'M':
-        write_to_output(g, d, "{}Load {}@y [@c{:d}@y], Max : {:d}, MaxR {:d}, Chance {:d}", then, char_get_sdesc(mob_proto_of(g, c.arg1)),
-                        mob_index_of(g, c.arg1)->vnum, c.arg2, c.arg4, c.arg5);
+        write_to_output(g, d, "{}Load {}@y [@c{:d}@y], Max : {:d}, MaxR {:d}, Chance {:d}", then, char_get_sdesc(mob_proto_of(g, mob_vnum{c.arg1})),
+                        mob_index_of(g, mob_vnum{c.arg1})->vnum, c.arg2, c.arg4, c.arg5);
         break;
       case 'G':
         write_to_output(g, d, "{}Give it {}@y [@c{:d}@y], Max : {:d}, Chance {:d}", then, obj_get_short_description(obj_proto_of(g, c.arg1)),
@@ -473,7 +473,7 @@ namespace {
       if (vnum >= bot && vnum <= top)
         continue;
       std::string_view what = room_of(g, vnum)                ? "room"
-                         : mob_proto_of(g, vnum)         ? "mob"
+                         : mob_proto_of(g, mob_vnum{vnum}) ? "mob"
                          : obj_proto_of(g, vnum)         ? "object"
                          : find_trigger(g, trig_vnum{vnum}) ? "trigger"
                          : find_shop(g, shop_vnum{vnum}) ? "shop"
@@ -805,7 +805,7 @@ ACMD(do_oasis_zedit)
         std::string bottom = take_arg(rest);
         std::string top    = take_arg(rest);
         number             = parse_int(buf2);
-        new_zone(g, ch, number < 0 ? NOWHERE : number, parse_int(bottom), parse_int(top));
+        new_zone(g, ch, zone_vnum{number < 0 ? -1 : number}, parse_int(bottom), parse_int(top)); /* any negative, refused as -1 */
       }
       return;
     } else {
@@ -851,5 +851,5 @@ ACMD(do_oasis_zedit)
   editor.menu(g, d);
   begin_editing(g, d, CON_ZEDIT);
   mudlog(g, LOG_CMP, ADMLVL_IMMORT, true, "OLC: {} starts editing zone {:d} allowed zone {:d}", char_get_name(ch), editor.zone->number,
-         char_get_olc_zone(g, ch));
+         raw_or_none(char_get_olc_zone(g, ch)));
 }

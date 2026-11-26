@@ -29,9 +29,9 @@ static void extract_mobile_all(GameWorld *g, mob_vnum vnum);
 
 mob_vnum add_mobile(GameWorld *g, struct char_data *mob, mob_vnum vnum)
 {
-  mob_vnum rnum, found = false;
+  mob_vnum rnum = vnum;
 
-  if (mob_proto_of(g, rnum = vnum)) {
+  if (mob_proto_of(g, rnum)) {
     /* Copy over the mobile. */
     copy_mobile(g, mob_proto_of(g, rnum), mob);
     char_set_nr(mob_proto_of(g, rnum), rnum); /* medit's copy option can bring another mob's number */
@@ -47,18 +47,17 @@ mob_vnum add_mobile(GameWorld *g, struct char_data *mob, mob_vnum vnum)
   }
 
   struct char_data *proto  = g->mob_proto.emplace(vnum);
-  index_data *index = g->mob_index.emplace(vnum);
+  mob_index_data *index    = g->mob_index.emplace(vnum);
   *proto                   = *mob;
   char_set_nr(proto, vnum);
   index->vnum   = vnum;
   index->number = 0;
   index->func   = nullptr;
-  found         = vnum;
 
-  mud_log("GenOLC: add_mobile: Added mobile {:d} at index #{:d}.", vnum, found);
+  mud_log("GenOLC: add_mobile: Added mobile {:d} at index #{:d}.", vnum, vnum);
 
   add_to_save_list(g, find_zone_by_thing(g, vnum)->number, SL_MOB);
-  return found;
+  return vnum;
 }
 
 bool copy_mobile(GameWorld *g, struct char_data *to, struct char_data *from)
@@ -77,17 +76,16 @@ static void extract_mobile_all(GameWorld *g, mob_vnum vnum)
   }
 }
 
-mob_vnum delete_mobile(GameWorld *g, mob_vnum refpt)
+std::optional<mob_vnum> delete_mobile(GameWorld *g, std::optional<mob_vnum> asked)
 {
   int cmd_no;
-  mob_vnum vnum;
 
-  if (refpt == NOBODY || !mob_index_of(g, refpt)) {
-    mud_log("SYSERR: GenOLC: delete_mobile: Invalid rnum {:d}.", refpt);
-    return NOBODY;
+  if (!mob_index_of(g, asked)) {
+    mud_log("SYSERR: GenOLC: delete_mobile: Invalid rnum {:d}.", raw_or_none(asked));
+    return std::nullopt;
   }
 
-  vnum = refpt;
+  const mob_vnum refpt = *asked, vnum = refpt;
   extract_mobile_all(g, vnum);
 
   add_to_save_list(g, find_zone_by_thing(g, vnum)->number, SL_MOB);
@@ -96,7 +94,7 @@ mob_vnum delete_mobile(GameWorld *g, mob_vnum refpt)
   for (struct zone_data *zone : g->zones.all()) {
     bool changed = false;
     for (cmd_no = 0; zone_get_cmd(g, zone, cmd_no)->command != 'S'; cmd_no++) {
-      if (zone_get_cmd(g, zone, cmd_no)->command == 'M' && zone_get_cmd(g, zone, cmd_no)->arg1 == refpt) {
+      if (zone_get_cmd(g, zone, cmd_no)->command == 'M' && mob_vnum{zone_get_cmd(g, zone, cmd_no)->arg1} == refpt) {
         zone_get_cmd(g, zone, cmd_no)->command = '*';
         zone_get_cmd(g, zone, cmd_no)->arg1    = NOTHING;
         changed                             = true;
@@ -108,14 +106,14 @@ mob_vnum delete_mobile(GameWorld *g, mob_vnum refpt)
     }
   }
 
-  zone_vnum last_saved_zone = NOTHING;
+  std::optional<zone_vnum> last_saved_zone;
   /* Update shop keepers.  */
   for (struct shop_data *shop : g->shops.all()) {
     zone_vnum zvnum = find_zone_by_thing(g, shop_get_vnum(shop))->number;
     /* Find the shop for this keeper and reset it's keeper to
        * -1 to keep the shop so it could be assigned to someone else */
     if (shop_get_keeper(shop) == refpt) {
-      shop_set_keeper(shop, NOTHING);
+      shop_set_keeper(shop, std::nullopt);
       if (zvnum != last_saved_zone) {
         add_to_save_list(g, zvnum, SL_SHP);
         last_saved_zone = zvnum;
@@ -123,13 +121,13 @@ mob_vnum delete_mobile(GameWorld *g, mob_vnum refpt)
     }
   }
 
-  last_saved_zone = NOTHING;
+  last_saved_zone = std::nullopt;
   /* Update guild masters */
   for (struct guild_data *guild : g->guilds.all()) {
     /* Find the guild for this trainer and reset it's trainer to
        * -1 to keep the guild so it could be assigned to someone else */
     if (guild_get_gm(guild) == refpt) {
-      guild_set_gm(guild, NOTHING);
+      guild_set_gm(guild, std::nullopt);
       zone_vnum zvnum = find_zone_by_thing(g, guild_get_vnum(guild))->number;
       if (zvnum != last_saved_zone) {
         add_to_save_list(g, zvnum, SL_GLD);

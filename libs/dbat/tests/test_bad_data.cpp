@@ -323,7 +323,7 @@ static void check_script_variable_has_a_limit(void)
 static void check_chained_field_on_a_short_variable(void)
 {
   GameWorld *g          = th_boot();
-  struct char_data *mob = read_mobile(g, 300);
+  struct char_data *mob = read_mobile(g, mob_vnum{300});
   trig_data trig{};
 
   char_to_room(g, mob, 300);
@@ -338,7 +338,7 @@ static void check_chained_field_on_a_short_variable(void)
 static void check_variable_left_open_at_the_end(void)
 {
   GameWorld *g          = th_boot();
-  struct char_data *mob = read_mobile(g, 300);
+  struct char_data *mob = read_mobile(g, mob_vnum{300});
   trig_data trig{};
 
   char_to_room(g, mob, 300);
@@ -1504,7 +1504,7 @@ static void check_mob_memory_gets_forgotten(void)
 {
   GameWorld *g = th_boot();
   struct char_data *ch = th_player(g, "Tester", ADMLVL_NONE);
-  struct char_data *mob = read_mobile(g, 300);
+  struct char_data *mob = read_mobile(g, mob_vnum{300});
   struct script_memory *mem;
 
   char_to_room(g, mob, char_get_in_room(ch));
@@ -1571,7 +1571,7 @@ static void check_new_prototypes_leave_other_editors_alone(void)
   th_type(g, maker, "newmob");
   th_type(g, maker, "q");
   th_type(g, maker, "y");
-  CHECK(mob_proto_of(g, 305) != nullptr);
+  CHECK(mob_proto_of(g, mob_vnum{305}) != nullptr);
   th_type(g, maker, "oedit 305"); /* below object 3034, which it loads */
   th_type(g, maker, "1");
   th_type(g, maker, "newobj");
@@ -1678,7 +1678,7 @@ static void check_zone_range_keeps_what_is_in_it(void)
 {
   GameWorld *g = th_boot();
   struct char_data *ch = th_player(g, "Tester", ADMLVL_IMPL);
-  struct zone_data *zone = find_zone(g, 3);
+  struct zone_data *zone = find_zone(g, zone_vnum{3});
   int bot = zone->bot, top = zone->top;
 
   th_type(g, ch, "zedit 300");
@@ -1902,7 +1902,7 @@ static void check_mjunk_by_name(void)
 {
   GameWorld *g          = th_boot();
   struct char_data *ch  = th_player(g, "Tester", ADMLVL_NONE);
-  struct char_data *mob = read_mobile(g, 300);
+  struct char_data *mob = read_mobile(g, mob_vnum{300});
   const auto names = std::to_array<const char *>({"sword", "dagger", "pebble", "pebble"});
 
   CHECK(mob != nullptr);
@@ -1936,7 +1936,7 @@ static void check_long_zone_echo(void)
 {
   GameWorld *g          = th_boot();
   struct char_data *ch  = th_player(g, "Listener", ADMLVL_NONE);
-  struct char_data *mob = read_mobile(g, 300);
+  struct char_data *mob = read_mobile(g, mob_vnum{300});
 
   CHECK(mob != nullptr);
   char_to_room(g, mob, char_get_in_room(ch));
@@ -1954,7 +1954,7 @@ static void check_mload_mob_into_a_room(void)
 {
   GameWorld *g          = th_boot();
   struct char_data *ch  = th_player(g, "Tester", ADMLVL_NONE);
-  struct char_data *mob = read_mobile(g, 300);
+  struct char_data *mob = read_mobile(g, mob_vnum{300});
 
   CHECK(mob != nullptr && room_of(g, 301) != nullptr);
   char_to_room(g, mob, char_get_in_room(ch));
@@ -1962,7 +1962,7 @@ static void check_mload_mob_into_a_room(void)
   auto in_301 = [&]() {
     int n = 0;
     for (char_data *tch : room_people(g, 301))
-      if (char_get_mob_vnum(g, tch) == 300)
+      if (char_get_mob_vnum(g, tch) == mob_vnum{300})
         n++;
     return n;
   };
@@ -2108,7 +2108,7 @@ static void check_guildmaster_special_hears_the_command(void)
   struct guild_data *gild = find_first(g->guilds.all(), [&](guild_data *gd) { return mob_proto_of(g, guild_get_gm(gd)) != nullptr; });
 
   CHECK(gild != nullptr);
-  struct char_data *gm = read_mobile(g, guild_get_gm(gild));
+  struct char_data *gm = read_mobile(g, *guild_get_gm(gild));
   char_to_room(g, gm, char_get_in_room(ch));
   mob_index_of(g, guild_get_gm(gild))->func = guild;
   guild_set_func(gild, record_argument);
@@ -2300,7 +2300,7 @@ static void check_looking_at_a_sitting_mob_with_no_short_description(void)
 {
   GameWorld *g = th_boot();
   struct char_data *ch  = th_player(g, "Tester", ADMLVL_NONE);
-  struct char_data *mob = read_mobile(g, 300);
+  struct char_data *mob = read_mobile(g, mob_vnum{300});
 
   char_to_room(g, mob, char_get_in_room(ch));
   char_set_sdesc(mob, "");
@@ -2380,9 +2380,9 @@ static void check_letter_reaches_its_reader(void)
   GameWorld *g           = th_boot();
   struct char_data *ch   = th_player(g, "Writer", ADMLVL_NONE);
   struct char_data *rd   = th_player(g, "Reader", ADMLVL_NONE);
-  struct char_data *post = read_mobile(g, 300);
+  struct char_data *post = read_mobile(g, mob_vnum{300});
 
-  mob_index_of(g, 300)->func = postmaster;
+  mob_index_of(g, mob_vnum{300})->func = postmaster;
   char_to_room(g, post, char_get_in_room(ch));
   move_next_to(g, rd, ch);
   char_set_gold(ch, 1000);
@@ -2575,7 +2575,7 @@ static void check_scripts_compile_as_the_old_scan_read_them(void)
 static void check_substituting_stops_at_the_longest_line(void)
 {
   GameWorld *g          = th_boot();
-  struct char_data *mob = read_mobile(g, 300);
+  struct char_data *mob = read_mobile(g, mob_vnum{300});
   trig_data with{}, full{};
 
   char_to_room(g, mob, 300);
@@ -2718,7 +2718,7 @@ static void check_trigger_hot_reload(void)
 {
   GameWorld *g          = th_boot();
   struct char_data *ch  = th_player(g, "Builder", ADMLVL_IMPL);
-  struct char_data *mob = read_mobile(g, 300);
+  struct char_data *mob = read_mobile(g, mob_vnum{300});
   char_to_room(g, mob, char_get_in_room(ch));
 
   find_trigger(g, trig_vnum{312})->proto->program =
@@ -2793,7 +2793,7 @@ static void check_mob_given_armor_with_no_wear_slot(void)
 {
   GameWorld *g = th_boot();
   struct char_data *ch = th_player(g, "Tester", ADMLVL_NONE);
-  struct char_data *mob  = read_mobile(g, 300);
+  struct char_data *mob  = read_mobile(g, mob_vnum{300});
   struct obj_data *armor = read_object(g, 350);
 
   CHECK(mob != nullptr);
@@ -2901,13 +2901,13 @@ static void shop_with_negative_flags(void)
 static void check_shop_flags_spill_into_the_keeper(void)
 {
   GameWorld *g = th_boot();
-  CHECK(shop_get_keeper(*g->shops.all().begin()) == 301);
+  CHECK(shop_get_keeper(*g->shops.all().begin()) == mob_vnum{301});
   th_shutdown(g);
 
   th_before_boot(shop_with_negative_flags);
   g = th_boot();
   shop_data *shop = *g->shops.all().begin();
-  CHECK(shop_get_keeper(shop) == NOBODY);
+  CHECK(!shop_get_keeper(shop));
   CHECK(shop_get_bitvector(shop).word(0) == 0xFFFFFFFFu);
   th_shutdown(g);
 }

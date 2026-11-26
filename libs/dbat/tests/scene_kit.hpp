@@ -554,10 +554,10 @@ inline void mob_stock(GameWorld *g, mob_vnum vnum)
 {
   if (mob_proto_of(g, vnum))
     return;
-  index_data *index = g->mob_index.emplace(vnum);
+  auto *index              = g->mob_index.emplace(vnum);
   index->vnum              = vnum;
   struct char_data *proto  = g->mob_proto.emplace(vnum);
-  *proto                   = *mob_proto_of(g, 310);
+  *proto                   = *mob_proto_of(g, mob_vnum{310});
   char_set_nr(proto, vnum);
 }
 

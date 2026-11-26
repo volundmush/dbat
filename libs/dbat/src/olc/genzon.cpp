@@ -33,7 +33,7 @@ std::expected<zone_data *, std::string_view> create_new_zone(GameWorld *g, zone_
 {
   struct zone_data *zone;
 
-  if (vzone_num < 0) {
+  if (vzone_num.value < 0) {
     return std::unexpected("You can't make negative zones.\r\n");
   }
   if (bottom > top) {
@@ -46,14 +46,14 @@ std::expected<zone_data *, std::string_view> create_new_zone(GameWorld *g, zone_
    * are more complicated rules for that but it's not covered
    * here.
    */
-  if (vzone_num > 1000) {
+  if (vzone_num.value > 1000) {
     return std::unexpected("1000 is the highest zone allowed.\r\n");
   }
 
   /*
    * Make sure the zone does not exist.
    */
-  room_vnum room = vzone_num * 100; /* Old CircleMUD 100-zones. */
+  room_vnum room = vzone_num.value * 100; /* Old CircleMUD 100-zones. */
   for (struct zone_data *i : g->zones.all())
     if (genolc_zone_bottom(g, i) <= room && i->top >= room) {
       return std::unexpected("A zone already covers that area.\r\n");
@@ -67,7 +67,7 @@ std::expected<zone_data *, std::string_view> create_new_zone(GameWorld *g, zone_
     std::string_view log, error;
   };
   const auto files = std::to_array<new_file>({
-    {str_format("{}{:d}.zon", ZON_PREFIX, vzone_num), str_format("#{:d}\nNew Zone~\n{:d} 30 2\nS\n$\n", vzone_num, (vzone_num * 100) + 99),
+    {str_format("{}{:d}.zon", ZON_PREFIX, vzone_num), str_format("#{:d}\nNew Zone~\n{:d} 30 2\nS\n$\n", vzone_num, (vzone_num.value * 100) + 99),
      "SYSERR: OLC: Can't write new zone file.", "Could not write zone file.\r\n"},
     {str_format("{}{:d}.wld", WLD_PREFIX, vzone_num), str_format("#{:d}\nThe Beginning~\nNot much here.\n~\n{:d} 0 0\nS\n$\n", bottom, vzone_num),
      "SYSERR: OLC: Can't write new world file.", "Could not write world file.\r\n"},
@@ -152,7 +152,7 @@ void create_world_index(GameWorld *g, zone_vnum znum, std::string_view type)
    */
   const std::string entry = str_format("{:d}.{}", znum, type);
   bool found              = false;
-  zone_vnum num           = 0;
+  zone_vnum num{};
   while (std::optional<std::string_view> line = oldfile->line()) {
     std::string buf(*line);
     if (buf[0] == '$') {
@@ -161,7 +161,7 @@ void create_world_index(GameWorld *g, zone_vnum znum, std::string_view type)
       break;
     }
     if (!found) {
-      io::scan_ints(buf, std::span<int>(&num, 1)); /* a line that isn't a number keeps the last one's */
+      io::scan_ints(buf, std::span<int>(&num.value, 1)); /* a line that isn't a number keeps the last one's */
       if (num == znum) {
         found = true;
       } else if (num > znum) {

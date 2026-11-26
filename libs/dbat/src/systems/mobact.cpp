@@ -66,7 +66,7 @@ void mobile_activity(GameWorld *g)
     if (char_mob_flagged(ch, mob_flag::spec) && !g->no_specials) {
       if (mob_index_of(g, char_get_nr(ch))->func == nullptr) {
         mud_log("SYSERR: {} (#{:d}): Attempting to call non-existing mob function.",
-                char_get_name(ch), char_get_mob_vnum(g, ch));
+                char_get_name(ch), raw_or_none(char_get_mob_vnum(g, ch)));
         char_mob_set(ch, mob_flag::spec, false);
       } else {
         if ((mob_index_of(g, char_get_nr(ch))->func)(g, ch, ch, 0, ""))

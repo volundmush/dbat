@@ -237,7 +237,7 @@ namespace {
     char_reset_aff_abils(mob.get());
     char_mob_set(mob.get(), mob_flag::isnpc, true);
 
-    char_set_nr(mob.get(), NOBODY);
+    char_set_nr(mob.get(), std::nullopt);
     char_set_alias(mob.get(), "mob unfinished");
     char_set_sdesc(mob.get(), "the unfinished mob");
     char_set_ldesc(mob.get(), "An unfinished mob stands here.\r\n");
@@ -403,7 +403,7 @@ namespace {
         return;
 
       case mode::copy:
-        if (struct char_data *proto = mob_proto_of(g, n))
+        if (struct char_data *proto = mob_proto_of(g, mob_vnum{n}))
           edit_copy_of(g, proto);
         else
           write_to_output(g, d, "That mob does not exist.\r\n");
@@ -412,7 +412,7 @@ namespace {
 
       case mode::confirm_delete:
         if (const std::optional<bool> sure = yes_or_no(line); sure == true) {
-          write_to_output(g, d, delete_mobile(g, char_get_nr(mob.get())) != NOBODY ? "Mobile deleted.\r\n" : "Couldn't delete the mobile!\r\n");
+          write_to_output(g, d, delete_mobile(g, char_get_nr(mob.get())) ? "Mobile deleted.\r\n" : "Couldn't delete the mobile!\r\n");
           leave_olc(g, d);
         } else if (sure == false)
           menu(g, d);
@@ -434,7 +434,7 @@ namespace {
       return;
     }
     if (*save) {
-      if (add_mobile(g, mob.get(), vnum) == NOBODY)
+      if (add_mobile(g, mob.get(), vnum) == mob_vnum{-1}) /* add_mobile gives back the vnum: only ever for -1 */
         mud_log("medit_save_internally: add_mobile failed.");
       else {
         char_set_proto_script(mob_proto_of(g, vnum), script.triggers); /* for new copies */
@@ -565,7 +565,7 @@ ACMD(do_oasis_medit)
     number = parse_int(buf1);
 
   for (descriptor_data *dd : each_desc(g))
-    if (desc_get_connected(dd) == CON_MEDIT && dd->olc && session_of<mob_editor>(dd).vnum == number) {
+    if (desc_get_connected(dd) == CON_MEDIT && dd->olc && session_of<mob_editor>(dd).vnum == mob_vnum{number}) {
       send_to_char(g, ch, "That mobile is currently being edited by {}.\r\n", char_get_name(dd->character));
       return;
     }
@@ -585,8 +585,8 @@ ACMD(do_oasis_medit)
     return;
   }
 
-  editor.vnum = number;
-  if (struct char_data *proto = mob_proto_of(g, number))
+  editor.vnum = mob_vnum{number};
+  if (struct char_data *proto = mob_proto_of(g, editor.vnum))
     editor.edit_copy_of(g, proto);
   else
     editor.edit_new(g);
@@ -594,5 +594,5 @@ ACMD(do_oasis_medit)
   editor.menu(g, d);
   begin_editing(g, d, CON_MEDIT);
   mudlog(g, LOG_BRF, ADMLVL_IMMORT, true, "OLC: {} starts editing zone {:d} allowed zone {:d}", char_get_name(ch), editor.zone->number,
-         char_get_olc_zone(g, ch));
+         raw_or_none(char_get_olc_zone(g, ch)));
 }

@@ -186,7 +186,7 @@ SPECIAL(pet_shops)
     }
     char_set_gold(ch, char_get_gold(ch) - (PET_PRICE(pet)));
 
-    pet = read_mobile(g, char_get_nr(pet));
+    pet = read_mobile(g, char_get_nr(pet).value_or(mob_vnum{-1})); /* none reads no mob, as -1 did */
     char_set_exp(pet, 0);
     char_aff_set(pet, aff_flag::charm, true);
 

@@ -1245,7 +1245,7 @@ void assign_the_shopkeepers(GameWorld *g)
   g->cmd_puke  = find_command(g, "puke");
 
   for (struct shop_data *cindex : g->shops.all()) {
-    if (shop_get_keeper(cindex) == NOBODY)
+    if (!shop_get_keeper(cindex))
       continue;
 
     /* Having rshop_get_func() as 'shop_keeper' will cause infinite recursion. */
@@ -1280,7 +1280,7 @@ static void list_all_shops(GameWorld *g, struct char_data *ch)
   int number = 0;
   for (struct shop_data *shop : g->shops.all()) {
     number++;
-    if (shop_get_keeper(shop) == NOBODY)
+    if (!shop_get_keeper(shop))
       buf1 = "<NONE>";
     else
       buf1 = str_format("{:>6d}", mob_index_of(g, shop_get_keeper(shop))->vnum);
@@ -1339,13 +1339,13 @@ static void list_detailed_shop(GameWorld *g, struct char_data *ch, struct shop_d
     send_to_char(g, ch, "Rooms:      None!");
 
   send_to_char(g, ch, "\r\nShopkeeper: ");
-  if (shop_get_keeper(shop) != NOBODY) {
+  if (shop_get_keeper(shop).has_value()) {
     send_to_char(g, ch, "{} (#{:d}), Special Function: {}\r\n",
                  char_get_name(mob_proto_of(g, shop_get_keeper(shop))),
                  mob_index_of(g, shop_get_keeper(shop))->vnum,
                  YESNO(shop_get_func(shop)));
 
-    if ((k = get_char_num(g, shop_get_keeper(shop))))
+    if ((k = get_char_num(g, *shop_get_keeper(shop))))
       send_to_char(g, ch, "Coins:      [{:>9d}], Bank: [{:>9d}] (Total: {:d})\r\n",
                    char_get_gold(k), shop_get_bank(shop), char_get_gold(k) + shop_get_bank(shop));
   } else
