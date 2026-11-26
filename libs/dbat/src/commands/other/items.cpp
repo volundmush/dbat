@@ -761,6 +761,8 @@ namespace {
   std::string_view unforgeable(GameWorld *g, struct obj_data *obj)
   {
     std::optional<obj_vnum> vnum = obj_get_vnum(g, obj);
+    if (!vnum) /* a corpse, money or the like: there's no prototype to make the copy from */
+      return "You can not make a forgery of that!\r\n";
     if (vnum >= obj_vnum{60000} || vnum == obj_vnum{0})
       return "You can not make a forgery of that! It's far too squishy....";
     if ((vnum >= obj_vnum{18800} && vnum <= obj_vnum{18999}) || (vnum >= obj_vnum{19080} && vnum <= obj_vnum{19199}) || (vnum >= obj_vnum{4} && vnum <= obj_vnum{6}))
@@ -831,8 +833,7 @@ ACMD(do_forgery)
     return;
   }
 
-  /* bug: one with no prototype (a corpse, say) reads no object, as -1 did, and the null crashes below; reported */
-  struct obj_data *fake = read_object(g, obj_get_vnum(g, original).value_or(obj_vnum{-1}));
+  struct obj_data *fake = read_object(g, *obj_get_vnum(g, original)); /* unforgeable() refused one with no prototype */
   add_unique_id(g, fake);
   obj_extra_set(fake, extra_flag::forged, true);
   /* lighter than the real thing; weighed before it's carried, so the carrier counts what it really weighs */

@@ -2109,6 +2109,42 @@ static void check_guild_with_no_master(void)
   th_shutdown(g);
 }
 
+static bool kit_still_there(GameWorld *g, struct char_data *ch, struct obj_data *kit)
+{
+  return find_first(char_inventory(g, ch), [&](obj_data *o) { return o == kit; }) != nullptr;
+}
+
+/* Forging something with no prototype (a corpse, money) is refused: it read no object, and crashed on the null */
+static void check_forging_an_object_with_no_prototype(void)
+{
+  GameWorld *g         = th_boot();
+  struct char_data *ch = th_player(g, "Forger", ADMLVL_NONE);
+  char_set_skills_base(ch, SKILL_FORGERY, 100);
+
+  /* a forgery kit: object 19, which the fixture world doesn't have, made from object 70 */
+  struct obj_data *kit = read_object(g, obj_vnum{70});
+  auto *index          = g->obj_index.emplace(obj_vnum{19});
+  index->vnum          = obj_vnum{19};
+  obj_set_item_number(g->obj_proto.emplace(obj_vnum{19}), obj_vnum{19});
+  obj_index_of(g, obj_get_item_number(kit))->number--;
+  index->number++;
+  obj_set_item_number(kit, obj_vnum{19});
+  obj_set_name(kit, "kit");
+  obj_to_char(g, kit, ch);
+
+  struct obj_data *corpse = read_object(g, obj_vnum{70});
+  obj_index_of(g, obj_get_item_number(corpse))->number--;
+  obj_set_item_number(corpse, std::nullopt); /* as a corpse has none */
+  obj_set_name(corpse, "corpse");
+  obj_to_char(g, corpse, ch);
+
+  th_type(g, ch, "forgery corpse");
+  CHECK(saw(ch, "You can not make a forgery of that!\r\n"));
+  CHECK(kit_still_there(g, ch, kit));
+  CHECK_AUDIT(g);
+  th_shutdown(g);
+}
+
 /* A guildmaster's own special procedure is given what was typed, where it was given a buffer that was never filled */
 static std::string guildmaster_heard;
 static SPECIAL(record_argument)
@@ -3247,6 +3283,7 @@ static const auto checks = std::to_array<checks_entry>({
     {"act_split",                                   check_act_split                                  },
     {"asctime_text",                                check_asctime_text                               },
     {"guild_with_no_master",                        check_guild_with_no_master                       },
+    {"forging_an_object_with_no_prototype",         check_forging_an_object_with_no_prototype        },
     {"guildmaster_special_hears_the_command",       check_guildmaster_special_hears_the_command      },
     {"scan_range",                                  check_scan_range                                 },
     {"auction_list_leaves_player_names_alone",      check_auction_list_leaves_player_names_alone     },
