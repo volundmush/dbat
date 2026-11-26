@@ -52,6 +52,7 @@
 - Creating a zone with `zedit new` no longer moves the zone of another builder's open editor to the memory after it, when that zone happened to lie after the new one in memory: leftover renumbering from when zones were kept in an array, which could make the editor show garbage, or crash the game. [Volund]
 - Moving up the RPP top list when your account is listed twice in its bottom places no longer reads past the end of the list of places, which could crash the game; the last place is left empty. [Volund]
 - A guildmaster that also has a special procedure of its own is given what was typed to it, rather than whatever was left in memory, which it could misread or read past the end of. [Volund]
+- Showing a guild with no guildmaster (`game guilds <n>`) no longer crashes the game: the guildmaster is shown as `<NONE>`. [Volund]
 
 # 2.9.3
 - Fixing fireshield message to not get all mishmoshed. [Volund]

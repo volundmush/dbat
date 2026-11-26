@@ -1207,10 +1207,10 @@ static void list_detailed_guild(GameWorld *g, struct char_data *ch, struct guild
   std::string buf1;
   std::string buf2;
 
-  if (const std::optional<mob_vnum> gm = guild_get_gm(gm_nr); gm && gm->value < -1)
-    buf1 = "<NONE>"; /* bug: never, and a guild with no master dies below (no index); reported */
+  if (const mob_index_data *master = mob_index_of(g, guild_get_gm(gm_nr)))
+    buf1 = str_format("{:>6d}   ", master->vnum);
   else
-    buf1 = str_format("{:>6d}   ", mob_index_of(g, guild_get_gm(gm_nr))->vnum);
+    buf1 = "<NONE>"; /* a guild with no master, which this once dereferenced */
 
   buf = str_format(" Guild Master: {}\r\n", buf1);
   buf += str_format(" Hours: {:>4d} to {:>4d},  Surcharge: {:>5.2f}\r\n",

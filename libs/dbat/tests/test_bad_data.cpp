@@ -2093,6 +2093,22 @@ static void check_guild_with_no_customers(void)
   th_shutdown(g);
 }
 
+/* Showing a guild with no guildmaster says so, where it dereferenced the missing master's index */
+static void check_guild_with_no_master(void)
+{
+  GameWorld *g            = th_boot();
+  struct char_data *ch    = th_player(g, "Wizard", ADMLVL_IMPL);
+  struct guild_data *gild = find_first(g->guilds.all(), [](guild_data *) { return true; });
+
+  CHECK(gild != nullptr);
+  guild_set_gm(gild, std::nullopt);
+  std::string show = str_format("game guilds {:d}", guild_get_vnum(gild));
+  th_type(g, ch, show.c_str());
+  CHECK(saw(ch, " Guild Master: <NONE>\r\n"));
+  CHECK_AUDIT(g);
+  th_shutdown(g);
+}
+
 /* A guildmaster's own special procedure is given what was typed, where it was given a buffer that was never filled */
 static std::string guildmaster_heard;
 static SPECIAL(record_argument)
@@ -3230,6 +3246,7 @@ static const auto checks = std::to_array<checks_entry>({
     {"flag_sets",                                   check_flag_sets                                  },
     {"act_split",                                   check_act_split                                  },
     {"asctime_text",                                check_asctime_text                               },
+    {"guild_with_no_master",                        check_guild_with_no_master                       },
     {"guildmaster_special_hears_the_command",       check_guildmaster_special_hears_the_command      },
     {"scan_range",                                  check_scan_range                                 },
     {"auction_list_leaves_player_names_alone",      check_auction_list_leaves_player_names_alone     },
