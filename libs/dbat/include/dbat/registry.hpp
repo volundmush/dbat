@@ -6,6 +6,8 @@
 #include <memory>
 #include <vector>
 
+#include "dbat/vnum.hpp"
+
 /*
  * Entities numbered by vnum: shops, guilds, zones, rooms and prototypes. Each one stays at the same address until it is
  * erased, so a pointer to one can be kept, and they are visited in vnum order.
@@ -19,25 +21,29 @@ template <typename T, typename V> class vnum_table {
   /* The same entities by vnum, for lookups that cost one load: find() runs millions of times a minute, and a map is
    * slow in unoptimised builds. Vnums past DENSE_LIMIT are only in the map. */
   std::vector<T *> dense_;
-  static constexpr V DENSE_LIMIT = 1 << 20;
+  static constexpr int DENSE_LIMIT = 1 << 20;
 
   void index(V vnum, T *item)
   {
-    if (vnum < 0 || vnum >= DENSE_LIMIT)
+    int n = vnum_raw(vnum);
+    if (n < 0 || n >= DENSE_LIMIT)
       return;
-    if (static_cast<std::size_t>(vnum) >= dense_.size())
-      dense_.resize(static_cast<std::size_t>(vnum) + 1, nullptr);
-    dense_[static_cast<std::size_t>(vnum)] = item;
+    if (static_cast<std::size_t>(n) >= dense_.size())
+      dense_.resize(static_cast<std::size_t>(n) + 1, nullptr);
+    dense_[static_cast<std::size_t>(n)] = item;
   }
 
 public:
+  using key_type = V;
+
   /* The entity numbered vnum, or null. */
   T *find(V vnum) const
   {
-    auto i = static_cast<std::size_t>(vnum); /* a negative vnum becomes too large */
+    int n  = vnum_raw(vnum);
+    auto i = static_cast<std::size_t>(n); /* a negative vnum becomes too large */
     if (i < dense_.size())
       return dense_[i];
-    if (vnum >= 0 && vnum < DENSE_LIMIT)
+    if (n >= 0 && n < DENSE_LIMIT)
       return nullptr;
     auto it = items_.find(vnum);
     return it == items_.end() ? nullptr : it->second.get();

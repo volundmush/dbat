@@ -7,6 +7,9 @@
  */
 #include <array>
 #include <cctype>
+#include <climits>
+#include <concepts>
+#include <format>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -54,6 +57,8 @@
 #include "dbat/io/paths.hpp"
 #include "dbat/stringutils.hpp"
 #include "dbat/flag_set.hpp"
+#include "dbat/vnum.hpp"
+#include "dbat/vnum_lookup.hpp"
 #include "dbat/objsave.hpp"
 #include "dbat/relocate.hpp"
 #include "dbat/utils.hpp"
@@ -3131,6 +3136,68 @@ static void check_damaged_files_refuse_the_boot(void)
 }
 
 namespace {
+/* vnum<Tag>: prints as the int did with every spec, orders and hashes as the int, and only -1 is none */
+static void check_vnum_type(void)
+{
+  using v = vnum<room_tag>;
+  for (int n : {0, 1, 7, 300, 3001, -1, -2, 99999, INT_MAX, INT_MIN}) {
+    CHECK(std::format("{} {:d} {:5d} {:<6d}|{:+d}", v{n}, v{n}, v{n}, v{n}, v{n}) ==
+          std::format("{} {:d} {:5d} {:<6d}|{:+d}", n, n, n, n, n));
+    CHECK(std::hash<v>{}(v{n}) == std::hash<int>{}(n));
+    CHECK(raw_or_none(vnum_or_none<v>(n)) == n);
+    CHECK(vnum_or_none<v>(n).has_value() == (n != -1));
+    for (int m : {-2, -1, 0, 300, 3001})
+      CHECK(((v{n} <=> v{m}) == (n <=> m)) && ((v{n} == v{m}) == (n == m)));
+  }
+  CHECK(raw_or_none(std::optional<v>{}) == -1);
+  static_assert(!std::is_convertible_v<int, v> && !std::is_convertible_v<v, int>, "no implicit conversions");
+  static_assert(!std::is_convertible_v<vnum<obj_tag>, v> && !std::equality_comparable_with<vnum<obj_tag>, v>,
+                "families don't mix");
+  static_assert(sizeof(v) == sizeof(int));
+
+  /* lenient reads as atoi() does; strict wants only digits, as is_number() did (so "" is 0) */
+  for (std::string_view text : {"3001", "  42abc", "-7", "+5", "abc", "", "12 34"})
+    CHECK(parse_vnum<v>(text) == v{parse_int(text)});
+  CHECK(parse_vnum<v>("3001", vnum_parse::strict) == v{3001});
+  CHECK(parse_vnum<v>("", vnum_parse::strict) == v{0});
+  for (std::string_view text : {"abc", "-7", "+5", " 42", "42 ", "4a"})
+    CHECK(!parse_vnum<v>(text, vnum_parse::strict) &&
+          parse_vnum<v>(text, vnum_parse::strict).error().kind == lookup_failure::not_a_number);
+}
+
+/* find, require and parse_existing, for every family: one that exists, one that doesn't, text that isn't a number */
+template <typename Tag, typename Table> static void check_vnum_lookups_of(GameWorld *g, const Table &table)
+{
+  using v = vnum<Tag>;
+  CHECK(!table.empty());
+  v there{vnum_raw(table.nth(0))};
+  CHECK(find(g, there) == table.find(table.nth(0)));
+  CHECK(find(g, std::optional<v>{there}) == find(g, there) && !find(g, std::optional<v>{}));
+  CHECK(require(g, there) && *require(g, there) == find(g, there));
+  CHECK(*parse_existing<v>(g, std::format("{}", there), vnum_parse::strict) == find(g, there));
+
+  v missing{999999};
+  CHECK(!find(g, missing) && !find(g, v{-1}) && !find(g, v{-2}));
+  CHECK(!require(g, missing) && require(g, missing).error().kind == lookup_failure::none_such &&
+        require(g, missing).error().number == missing);
+  CHECK(parse_existing<v>(g, "999999").error().kind == lookup_failure::none_such);
+  CHECK(parse_existing<v>(g, "nothing", vnum_parse::strict).error().kind == lookup_failure::not_a_number);
+  CHECK(!vnum_traits<Tag>::noun.empty());
+}
+
+static void check_vnum_lookups(void)
+{
+  GameWorld *g = th_boot();
+  check_vnum_lookups_of<room_tag>(g, g->rooms);
+  check_vnum_lookups_of<obj_tag>(g, g->obj_proto);
+  check_vnum_lookups_of<mob_tag>(g, g->mob_proto);
+  check_vnum_lookups_of<zone_tag>(g, g->zones);
+  check_vnum_lookups_of<shop_tag>(g, g->shops);
+  check_vnum_lookups_of<guild_tag>(g, g->guilds);
+  check_vnum_lookups_of<trig_tag>(g, g->trig_index);
+  th_shutdown(g);
+}
+
 struct checks_entry {
   const char *name;
   void (*check)(void);
@@ -3246,6 +3313,8 @@ static const auto checks = std::to_array<checks_entry>({
     {"long_sense_memory",                           check_long_sense_memory                          },
     {"toplist_name_listed_twice_at_the_bottom",     check_toplist_name_listed_twice_at_the_bottom    },
     {"damaged_files_refuse_the_boot",               check_damaged_files_refuse_the_boot              },
+    {"vnum_type",                                   check_vnum_type                                  },
+    {"vnum_lookups",                                check_vnum_lookups                               },
 });
 
 int main(int argc, char **argv)
