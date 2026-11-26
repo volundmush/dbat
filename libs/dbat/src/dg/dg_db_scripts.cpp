@@ -39,9 +39,9 @@ static void trig_data_init(trig_data *this_data);
 /*
  * create a new trigger from a prototype, given its entry in the trigger index (or null).
  */
-trig_data *read_trigger(GameWorld *g, struct index_data *nr)
+trig_data *read_trigger(GameWorld *g, trig_index_data *nr)
 {
-  index_data *t_index;
+  trig_index_data *t_index;
   trig_data *trig;
 
   if ((t_index = nr) == nullptr)
@@ -84,7 +84,7 @@ void trig_data_copy(trig_data *this_data, const trig_data *trg)
     this_data->name = trg->name;
   else {
     this_data->name = "unnamed trigger";
-    mud_log("Trigger with no name! ({:d})", trg->index ? trg->index->vnum : NOTHING);
+    mud_log("Trigger with no name! ({:d})", trg->index ? trg->index->vnum.value : -1);
   }
   this_data->trigger_type = trg->trigger_type;
   this_data->program      = trg->program;
@@ -97,8 +97,8 @@ void dg_attach_proto_trigger(GameWorld *g, std::string_view line, owner_ptr prot
 {
   int type = owner_type(proto);
   std::string junk;
-  trig_vnum vnum = 0;
-  struct index_data *rnum;
+  trig_vnum vnum{};
+  trig_index_data *rnum;
   room_data *room;
 
   io::fields f(line);
@@ -166,7 +166,7 @@ void dg_attach_proto_trigger(GameWorld *g, std::string_view line, owner_ptr prot
 void assign_triggers(GameWorld *g, owner_ptr i)
 {
   for (trig_vnum vnum : proto_script_of(i)) {
-    struct index_data *rnum = find_trigger(g, vnum);
+    trig_index_data *rnum = find_trigger(g, vnum);
     if (rnum) {
       add_trigger(g, dg_ensure_script(script_slot(i)), read_trigger(g, rnum), -1);
       continue;

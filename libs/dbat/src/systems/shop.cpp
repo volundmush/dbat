@@ -1451,12 +1451,12 @@ void destroy_shops(GameWorld *g)
   g->shops.clear();
 }
 
-int count_shops(GameWorld *g, shop_vnum low, shop_vnum high)
+int count_shops(GameWorld *g, vnum_range range)
 {
   int j = 0;
 
   for (struct shop_data *shop : g->shops.all())
-    if (shop_get_vnum(shop) >= low && shop_get_vnum(shop) <= high)
+    if (range.holds(shop_get_vnum(shop)))
       j++;
   return j;
 }

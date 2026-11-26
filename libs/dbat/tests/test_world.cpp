@@ -491,40 +491,41 @@ static void check_iedit(GameWorld *g)
 /* Each of these used to read outside its table. */
 static void check_lookups_past_the_end(GameWorld *g)
 {
-  CHECK(count_shops(g, 300, 399) == 1);
-  CHECK(count_shops(g, 400, 99999) == 0);
-  CHECK(count_guilds(g, 0, 99999) == 1);
-  CHECK(count_guilds(g, 400, 99999) == 0);
+  CHECK(count_shops(g, {300, 399}) == 1);
+  CHECK(count_shops(g, {400, 99999}) == 0);
+  CHECK(count_guilds(g, {0, 99999}) == 1);
+  CHECK(count_guilds(g, {400, 99999}) == 0);
 }
 
 /* Inserting used to free uninitialized memory, or strings that a neighbouring guild was still using. */
 static void check_new_guilds(GameWorld *g)
 {
-  auto vnums = std::to_array<guild_vnum>({320, 310, 330}); /* the fixture already has 300 */
+  auto vnums = std::to_array<guild_vnum>({guild_vnum{320}, guild_vnum{310}, guild_vnum{330}}); /* the fixture already has 300 */
 
   for (size_t i = 0; i < vnums.size(); i++) {
     std::array<char, 32> message;
     struct guild_data guild{};
 
-    snprintf(message.data(), sizeof(message), "guild %d", vnums[i]);
+    snprintf(message.data(), sizeof(message), "guild %d", vnums[i].value);
     guild_set_vnum(&guild, vnums[i]);
     guild_set_no_such_skill(&guild, message.data());
     guild_set_not_enough_gold(&guild, message.data());
     add_guild(g, &guild);
   }
   CHECK(g->guilds.size() == 4);
-  for (guild_vnum v = 310; v <= 330; v += 10) {
+  for (int n = 310; n <= 330; n += 10) {
     std::array<char, 32> message;
+    guild_vnum v{n};
 
-    snprintf(message.data(), sizeof(message), "guild %d", v);
+    snprintf(message.data(), sizeof(message), "guild %d", n);
     CHECK(find_guild(g, v));
     if (find_guild(g, v)) {
       std::string_view no_such_skill = guild_get_no_such_skill(find_guild(g, v));
       CHECK(no_such_skill == message.data());
     }
   }
-  CHECK(guild_get_vnum(*g->guilds.all().begin()) == 300);
-  CHECK(count_guilds(g, 0, 99999) == 4);
+  CHECK(guild_get_vnum(*g->guilds.all().begin()) == guild_vnum{300});
+  CHECK(count_guilds(g, {0, 99999}) == 4);
 }
 
 /* Deleting a prototype used to read the object it had just freed, and to lose what its copies held. */
@@ -763,7 +764,7 @@ static void check_time_trigger_purges_itself(GameWorld *g, struct char_data *ch)
   int hours = g->time_info.hours;
 
   for (int i = 0; i < 3; i++)
-    ids[i] = obj_get_id(object_with_trigger(g, ch, 384));
+    ids[i] = obj_get_id(object_with_trigger(g, ch, trig_vnum{384}));
   g->time_info.hours = 5;
   check_time_triggers(g);
   g->time_info.hours = hours;
@@ -782,7 +783,7 @@ static void check_timer_trigger_clears_the_room(GameWorld *g, struct char_data *
   obj = read_object(g, 350);
   obj_to_room(g, obj, char_get_in_room(ch));
   neighbour = obj_get_id(obj);
-  obj = object_with_trigger(g, ch, 385); /* newest first, so the neighbour comes next in the list */
+  obj = object_with_trigger(g, ch, trig_vnum{385}); /* newest first, so the neighbour comes next in the list */
   purger = obj_get_id(obj);
   obj_set_timer(obj, 1);
   point_update(g);
@@ -795,7 +796,7 @@ static void check_timer_trigger_clears_the_room(GameWorld *g, struct char_data *
 /* The spell used to go on to work on the object it had just lost. */
 static void check_cast_trigger_purges_its_target(GameWorld *g, struct char_data *ch)
 {
-  struct obj_data *obj = object_with_trigger(g, ch, 386);
+  struct obj_data *obj = object_with_trigger(g, ch, trig_vnum{386});
 
   CHECK(!cast_otrigger(g, ch, obj, 1));
   CHECK_AUDIT(g);
@@ -804,7 +805,7 @@ static void check_cast_trigger_purges_its_target(GameWorld *g, struct char_data 
 /* A zone reset used to give variables to, or equip, an object that had purged itself as it loaded. */
 static void check_load_trigger_purges_itself(GameWorld *g, struct char_data *ch)
 {
-  struct obj_data *obj = object_with_trigger(g, ch, 387);
+  struct obj_data *obj = object_with_trigger(g, ch, trig_vnum{387});
 
   CHECK(!load_otrigger(g, obj));
   CHECK_AUDIT(g);
@@ -818,7 +819,7 @@ static void check_remove_trigger_on_a_dying_mob(GameWorld *g, struct char_data *
   long id               = obj_get_id(obj);
 
   char_to_room(g, mob, char_get_in_room(ch));
-  attach_trigger(g, obj_script_slot(obj), 388);
+  attach_trigger(g, obj_script_slot(obj), trig_vnum{388});
   equip_char(g, mob, obj, WEAR_FINGER_R);
   die(g, mob, nullptr);
   finish_extractions(g);
@@ -834,7 +835,7 @@ static void check_receive_trigger_purges_the_gift(GameWorld *g, struct char_data
   long id               = obj_get_id(obj);
 
   char_to_room(g, mob, char_get_in_room(ch));
-  attach_trigger(g, char_script_slot(mob), 389);
+  attach_trigger(g, char_script_slot(mob), trig_vnum{389});
   obj_to_char(g, obj, ch);
   CHECK(!receive_mtrigger(g, mob, ch, obj));
   CHECK(find_obj(g, id) == nullptr);
@@ -847,7 +848,7 @@ static void check_receive_trigger_purges_the_gift(GameWorld *g, struct char_data
 static void check_command_runs_for_nobody(GameWorld *g)
 {
   struct char_data *holder = th_player(g, "Quitter", ADMLVL_NONE);
-  struct obj_data *obj     = object_with_trigger(g, holder, 390);
+  struct obj_data *obj     = object_with_trigger(g, holder, trig_vnum{390});
 
   th_type(g, holder, "zop");
   CHECK(saw(holder, "Goodbye"));

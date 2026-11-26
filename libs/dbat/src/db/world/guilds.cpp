@@ -178,7 +178,7 @@ io::loaded<void> read_guild_file(GameWorld *g, io::text_reader &in)
       int vnum = 0;
       if (!io::fields(std::string_view(next).substr(1)).number(vnum))
         return std::unexpected(in.fail(str_format("expected a number after the '#', got '{}'", next)));
-      if (io::loaded<void> guild = read_guild(g, in, vnum, next); !guild)
+      if (io::loaded<void> guild = read_guild(g, in, guild_vnum{vnum}, next); !guild)
         return guild;
       continue;
     }
@@ -197,7 +197,7 @@ bool save_guilds(GameWorld *g, struct zone_data *zone)
   }
 
   io::text_writer out(str_format("{}{:d}.gld", GLD_PREFIX, zone->number));
-  for (guild_vnum vnum : g->guilds.vnums_in(genolc_zone_bottom(g, zone), zone->top)) {
+  for (guild_vnum vnum : g->guilds.vnums_in(guild_vnum{genolc_zone_bottom(g, zone)}, guild_vnum{zone->top})) {
     guild_data *guild = find_guild(g, vnum);
     if (!guild)
       continue;

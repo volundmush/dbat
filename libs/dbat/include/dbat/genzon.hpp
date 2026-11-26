@@ -19,7 +19,9 @@ void add_cmd_to_list(std::vector<reset_com> *list, const struct reset_com *newcm
 std::vector<reset_com> empty_cmd_list();
 bool new_command(struct zone_data *zone, int pos);
 void delete_zone_command(struct zone_data *zone, int pos);
-struct zone_data *find_zone_by_thing(GameWorld *g, room_vnum vznum);
+/* The zone whose numbers hold vnum, of any family */
+struct zone_data *find_zone_by_thing(GameWorld *g, int vnum);
+template <typename Tag> struct zone_data *find_zone_by_thing(GameWorld *g, vnum<Tag> v) { return find_zone_by_thing(g, v.value); }
 
 /* Make delete_zone() */
 

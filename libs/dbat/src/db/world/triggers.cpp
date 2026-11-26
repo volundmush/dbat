@@ -57,7 +57,7 @@ io::loaded<void> read_trigger(GameWorld *g, io::text_reader &in, trig_vnum vnum)
   }
 
   trig_data *trig                   = new trig_data();
-  std::unique_ptr<index_data> index = std::make_unique<index_data>();
+  std::unique_ptr<trig_index_data> index = std::make_unique<trig_index_data>();
   index->vnum                       = vnum;
   index->proto                      = trig;
   trig->index                       = index.get();
@@ -77,7 +77,7 @@ io::loaded<void> read_trigger(GameWorld *g, io::text_reader &in, trig_vnum vnum)
 
 io::loaded<void> read_trigger_file(GameWorld *g, io::text_reader &in)
 {
-  return read_records(in, "trg", [g](io::text_reader &r, int vnum) { return read_trigger(g, r, vnum); });
+  return read_records(in, "trg", [g](io::text_reader &r, int vnum) { return read_trigger(g, r, trig_vnum{vnum}); });
 }
 
 /* Writes every trigger of the zone to <zone>.trg. Returns false, having logged why, if it couldn't. */
@@ -87,7 +87,7 @@ bool save_triggers(GameWorld *g, struct zone_data *in_zone)
 
   io::text_writer out(str_format("{}{:d}.trg", TRG_PREFIX, zone));
   for (IDXTYPE i = in_zone->bot; i <= in_zone->top; i++) {
-    struct index_data *rnum = find_trigger(g, i);
+    trig_index_data *rnum = find_trigger(g, trig_vnum{i});
     if (!rnum)
       continue;
     trig_data *trig = rnum->proto;

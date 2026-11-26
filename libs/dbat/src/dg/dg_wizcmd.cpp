@@ -128,7 +128,7 @@ std::string run_text(GameWorld *g, const trig_data *t)
 }
 
 /* The live instances of the trigger with index rnum, up to a screenful */
-std::string instances_text(GameWorld *g, const index_data *rnum)
+std::string instances_text(GameWorld *g, const trig_index_data *rnum)
 {
   constexpr int most_shown = 50;
   int found                = 0;
@@ -286,7 +286,7 @@ namespace {
    if there's no such trigger */
 trig_data *attach_new(GameWorld *g, char_data *ch, owner_ptr go, trig_vnum tn, int loc)
 {
-  struct index_data *rn = find_trigger(g, tn);
+  trig_index_data *rn = find_trigger(g, tn);
   trig_data *trig;
   if (!rn || !(trig = read_trigger(g, rn))) {
     send_to_char(g, ch, "That trigger does not exist.\r\n");
@@ -337,7 +337,7 @@ ACMD(do_attach)
   }
 
   num_arg = parse_int(targ_name);
-  tn      = parse_int(trig_name);
+  tn      = trig_vnum{parse_int(trig_name)};
   loc     = !loc_name.empty() ? parse_int(loc_name) : -1;
 
   if (is_abbrev(arg, "mobile") || is_abbrev(arg, "mtr")) {
@@ -439,7 +439,7 @@ bool remove_trigger(GameWorld *g, struct script_data *sc, std::string_view name)
   /* "N.name" is the Nth trigger by that name, and a plain name the first; a number is the trigger in that place or
      with that vnum, whichever comes first (it was the place only, once) */
   bool by_name   = false;
-  mob_vnum num   = 0;
+  int num        = 0; /* a count, or a trigger's vnum */
   size_t dot     = name.find('.');
   std::string word(name);
   if (dot != std::string_view::npos || name.empty() || !isdigit(static_cast<unsigned char>(name[0]))) {
@@ -457,7 +457,7 @@ bool remove_trigger(GameWorld *g, struct script_data *sc, std::string_view name)
     if (by_name) {
       if (isname(word.c_str(), i->name.c_str()) && ++n >= num)
         break;
-    } else if (++n >= num || i->index->vnum == num)
+    } else if (++n >= num || i->index->vnum == trig_vnum{num})
       break;
   }
   if (!i)
@@ -660,13 +660,13 @@ ACMD(do_vdelete)
 }
 ACMD(do_tstat)
 {
-  struct index_data *rnum;
+  trig_index_data *rnum;
   std::string str;
 
   std::string_view rest = argument;
   str                   = take_word(rest);
   if (!str.empty()) {
-    rnum = find_trigger(g, parse_int(str));
+    rnum = find_trigger(g, trig_vnum{parse_int(str)});
     if (rnum == nullptr) {
       send_to_char(g, ch, "That vnum does not exist.\r\n");
       return;
@@ -685,7 +685,7 @@ ACMD(do_tcheck)
   std::string arg       = take_word(rest);
 
   if (!arg.empty()) {
-    const index_data *rnum = find_trigger(g, parse_int(arg));
+    const trig_index_data *rnum = find_trigger(g, trig_vnum{parse_int(arg)});
     if (!rnum) {
       send_to_char(g, ch, "That vnum does not exist.\r\n");
       return;
@@ -704,7 +704,7 @@ ACMD(do_tcheck)
 
   std::string out;
   int broken = 0;
-  g->trig_index.visit([&](trig_vnum vnum, const index_data *rnum) {
+  g->trig_index.visit([&](trig_vnum vnum, const trig_index_data *rnum) {
     const dg::program &prog = *rnum->proto->program;
     if (prog.runs())
       return;

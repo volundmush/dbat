@@ -182,7 +182,7 @@ void objects(GameWorld *g)
 
 void triggers(GameWorld *g)
 {
-  g->trig_index.visit([&](trig_vnum vnum, const index_data *ix) {
+  g->trig_index.visit([&](trig_vnum vnum, const trig_index_data *ix) {
     const trig_data *t = ix->proto;
     file_print(out, "trig {:d} {} attach {:d} types {:d} narg {:d} arg {} runs {:d} lines {:d}\n", vnum, text(t->name),
                t->attach_type, (long long)t->trigger_type, t->narg, text(t->arglist), t->program && t->program->runs(),

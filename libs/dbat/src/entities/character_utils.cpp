@@ -7815,7 +7815,7 @@ struct char_data *mob_proto_of(GameWorld *g, mob_vnum vnum)
   return g->mob_proto.find(vnum);
 }
 
-struct index_data *mob_index_of(GameWorld *g, mob_vnum vnum)
+index_data *mob_index_of(GameWorld *g, mob_vnum vnum)
 {
   return g->mob_index.find(vnum);
 }

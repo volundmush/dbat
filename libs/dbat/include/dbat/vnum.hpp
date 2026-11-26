@@ -34,6 +34,14 @@ struct shop_tag;
 struct trig_tag;
 struct guild_tag;
 
+/* The numbers from bot to top, as a zone holds them: the same range for every family's vnums */
+struct vnum_range {
+  int bot{}, top{};
+
+  template <typename Tag> constexpr bool holds(vnum<Tag> v) const { return v.value >= bot && v.value <= top; }
+  constexpr bool holds(int n) const { return n >= bot && n <= top; }
+};
+
 /* A vnum's number, for code that takes either an int or a vnum while the families convert */
 constexpr int vnum_raw(int v) { return v; }
 template <typename Tag> constexpr int vnum_raw(vnum<Tag> v) { return v.value; }

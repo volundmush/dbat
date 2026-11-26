@@ -4,6 +4,8 @@
 #include <cinttypes> /* PRId64 / SCNd64 for int64_t in printf and scanf */
 #include <string_view>
 
+#include "dbat/vnum.hpp"
+
 typedef int IDXTYPE;
 constexpr IDXTYPE NOTHING = -1; /* nil reference for objects	*/
 
@@ -15,9 +17,9 @@ typedef IDXTYPE room_vnum;
 typedef IDXTYPE obj_vnum;
 typedef IDXTYPE mob_vnum;
 typedef IDXTYPE zone_vnum;
-typedef IDXTYPE shop_vnum;
-typedef IDXTYPE trig_vnum;
-typedef IDXTYPE guild_vnum;
+using shop_vnum = vnum<shop_tag>;
+using trig_vnum = vnum<trig_tag>;
+using guild_vnum = vnum<guild_tag>;
 
 /*
  * Bitvector type for 32 bit unsigned long bitvectors.

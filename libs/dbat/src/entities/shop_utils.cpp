@@ -3,12 +3,12 @@
 #include "dbat/game_world.hpp"
 #include "dbat/stringutils.hpp"
 
-room_vnum shop_get_vnum(const struct shop_data *shop)
+shop_vnum shop_get_vnum(const struct shop_data *shop)
 {
   return shop->vnum;
 }
 
-void shop_set_vnum(struct shop_data *shop, room_vnum v)
+void shop_set_vnum(struct shop_data *shop, shop_vnum v)
 {
   shop->vnum = v;
 }

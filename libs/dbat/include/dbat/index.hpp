@@ -1,13 +1,14 @@
 #pragma once
 #include "dbat/consts/types.hpp"
 
-struct index_data {
-  mob_vnum vnum{}; /* virtual number of this mob/obj		*/
-  int number{};    /* number of existing units of this mob/obj	*/
+/* A prototype's entry in its index: a mob's, an object's or a trigger's, numbered by its family's vnum */
+template <typename V> struct basic_index {
+  V vnum{};       /* virtual number of this mob/obj/trigger */
+  int number{};   /* number of existing units of this mob/obj	*/
   SPECIAL(*func){};
 
   struct trig_data *proto{}; /* for triggers... the trigger     */
 };
 
-typedef struct index_data index_data;
-
+using index_data      = basic_index<int>; /* a mob's or an object's, while their vnums are ints */
+using trig_index_data = basic_index<trig_vnum>;

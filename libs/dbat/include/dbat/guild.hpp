@@ -18,7 +18,7 @@ extern const std::string_view guild_default_no_skill;
 extern const std::string_view guild_default_no_gold;
 
 struct guild_data {
-  room_vnum vnum{};                     /* number of the guild */
+  guild_vnum vnum{};                    /* number of the guild */
   std::array<bool, SKILL_TABLE_SIZE> skills{};      /* array to keep track of which feats things we'll train */
   float charge{};                       /* charge * skill level = how much we'll charge */
   std::string no_such_skill{};          /* message when we don't teach that skill */
@@ -42,7 +42,7 @@ int slot_count(struct char_data *ch);
 void show_guild(GameWorld *g, struct char_data *ch, std::string_view arg);
 void handle_ingest_learn(GameWorld *g, struct char_data *ch, struct char_data *vict);
 void list_skills(GameWorld *g, struct char_data *ch, std::string_view arg);
-int count_guilds(GameWorld *g, guild_vnum low, guild_vnum high);
+int count_guilds(GameWorld *g, vnum_range range);
 
 /*. External . */
 SPECIAL(guild);
@@ -50,7 +50,7 @@ SPECIAL(guild);
 /* Trade restriction flags (TRADE_*) on a guild_data. */
 bool guild_trade_toggle(struct guild_data *rec, trade_flag flag);
 void assign_the_guilds(GameWorld *g);
-void list_guilds(GameWorld *g, struct char_data *ch, struct zone_data *rnum, guild_vnum vmin, guild_vnum vmax);
+void list_guilds(GameWorld *g, struct char_data *ch, struct zone_data *rnum, vnum_range asked);
 void destroy_guilds(GameWorld *g);
 void sort_spells(GameWorld *g);
 

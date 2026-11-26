@@ -76,7 +76,7 @@ namespace {
   struct guild_editor final : olc_session {
     mode asking = mode::main_menu;
     struct zone_data *zone{};
-    guild_vnum number = NOTHING;
+    guild_vnum number{}; /* set before the editor is shown */
     guild_data guild{};
     bool changed = false;
 
@@ -299,7 +299,7 @@ ACMD(do_oasis_gedit)
     number = parse_int(buf1);
 
   for (descriptor_data *dd : each_desc(g))
-    if (desc_get_connected(dd) == CON_GEDIT && dd->olc && session_of<guild_editor>(dd).number == number) {
+    if (desc_get_connected(dd) == CON_GEDIT && dd->olc && session_of<guild_editor>(dd).number == guild_vnum{number}) {
       send_to_char(g, ch, "That guild is currently being edited by {}.\r\n", char_pers(g, dd->character, ch));
       return;
     }
@@ -319,8 +319,8 @@ ACMD(do_oasis_gedit)
     return;
   }
 
-  editor.number = number;
-  if (struct guild_data *existing = find_guild(g, number))
+  editor.number = guild_vnum{number};
+  if (struct guild_data *existing = find_guild(g, editor.number))
     editor.guild = *existing;
   else
     editor.edit_new();

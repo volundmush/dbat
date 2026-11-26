@@ -33,6 +33,7 @@ namespace {
     IDXTYPE bottom() const { return zone ? zone->bot : asked_min; }
     IDXTYPE top() const { return zone ? zone->top : asked_max; }
     bool holds(IDXTYPE vnum) const { return vnum >= bottom() && vnum <= top(); }
+    template <typename Tag> bool holds(vnum<Tag> v) const { return holds(v.value); }
   };
 
   void list_rooms(GameWorld *g, struct char_data *ch, const listing &range);
@@ -41,7 +42,7 @@ namespace {
   void list_shops(GameWorld *g, struct char_data *ch, const listing &range);
   void list_triggers(GameWorld *g, struct char_data *ch, const listing &range);
   void list_zones(GameWorld *g, struct char_data *ch);
-  void list_guilds_in(GameWorld *g, struct char_data *ch, const listing &range) { list_guilds(g, ch, range.zone, range.asked_min, range.asked_max); }
+  void list_guilds_in(GameWorld *g, struct char_data *ch, const listing &range) { list_guilds(g, ch, range.zone, {range.asked_min, range.asked_max}); }
 
   /* The list commands, by their subcommand */
   constexpr std::pair<int, void (*)(GameWorld *, struct char_data *, const listing &)> LISTS[] = {
@@ -228,7 +229,7 @@ namespace {
   {
     send_to_char(g, ch, "Index VNum    Trigger Name                        Type\r\n----- ------- -------------------------------------------------------\r\n");
     int counter = 0;
-    for (struct index_data *index : g->trig_index.all()) {
+    for (trig_index_data *index : g->trig_index.all()) {
       if (!range.holds(index->vnum))
         continue;
       const trig_data *trig = index->proto;
@@ -256,7 +257,7 @@ void print_zone(GameWorld *g, struct char_data *ch, zone_vnum vnum)
   }
 
   const room_vnum bottom = zone->bot, top = zone->top;
-  auto in_zone           = [&](IDXTYPE v) { return v >= bottom && v <= top; };
+  auto in_zone           = [&](auto v) { return vnum_range{bottom, top}.holds(v); };
   int rooms              = 0;
   g->rooms.visit([&](room_vnum, struct room_data *room) {
     if (room_get_zone(room) == zone)
@@ -265,7 +266,7 @@ void print_zone(GameWorld *g, struct char_data *ch, zone_vnum vnum)
   const auto mobiles  = std::ranges::count_if(g->mob_index.vnums(), in_zone);
   const auto objects  = std::ranges::count_if(g->obj_index.vnums(), in_zone);
   int triggers        = 0;
-  for (struct index_data *trig : g->trig_index.all())
+  for (trig_index_data *trig : g->trig_index.all())
     triggers += in_zone(trig->vnum);
 
   send_to_char(g, ch,
@@ -273,5 +274,5 @@ void print_zone(GameWorld *g, struct char_data *ch, zone_vnum vnum)
                zone->number, zone->name, zone->builders, zone->lifespan, zone->age, zone->bot, zone->top,
                zone->reset_mode ? ((zone->reset_mode == 1) ? "Reset when no players are in zone." : "Normal reset.") : "Never reset",
                zone->min_level, zone->max_level, flag_names(zone->zone_flags), rooms, objects, mobiles,
-               count_shops(g, bottom, top), triggers, count_guilds(g, bottom, top));
+               count_shops(g, {bottom, top}), triggers, count_guilds(g, {bottom, top}));
 }

@@ -152,8 +152,8 @@ static GameWorld *run_script(const char *script, struct char_data **player)
   th_before_boot(add_script_to_trigger_file);
   g  = th_boot();
   ch = th_player(g, "Tester", ADMLVL_NONE);
-  CHECK(find_trigger(g, 399) != nullptr);
-  add_trigger(g, dg_ensure_script(room_script_slot(room_of(g, char_get_in_room(ch)))), read_trigger(g, find_trigger(g, 399)), -1);
+  CHECK(find_trigger(g, trig_vnum{399}) != nullptr);
+  add_trigger(g, dg_ensure_script(room_script_slot(room_of(g, char_get_in_room(ch)))), read_trigger(g, find_trigger(g, trig_vnum{399})), -1);
   th_type(g, ch, "runit");
   th_pulses(g, 20);
   *player = ch;
@@ -2686,7 +2686,7 @@ static void check_attached_trigger_shows_with_room_flags(void)
 
   obj_set_proto_script(obj, {}); /* as if its prototype had none */
   obj_to_room(g, obj, char_get_in_room(ch));
-  add_trigger(g, dg_ensure_script(obj_script_slot(obj)), read_trigger(g, find_trigger(g, 312)), -1);
+  add_trigger(g, dg_ensure_script(obj_script_slot(obj)), read_trigger(g, find_trigger(g, trig_vnum{312})), -1);
   char_prf_set(g, ch, pref_flag::roomflags, true);
   th_take_output(g, ch);
   th_type(g, ch, "look"); /* this read the prototype's first trigger, which there isn't */
@@ -2700,13 +2700,13 @@ static void check_trigger_argument_can_be_cleared(void)
   GameWorld *g         = th_boot();
   struct char_data *ch = th_player(g, "Writer", ADMLVL_IMPL);
 
-  CHECK(find_trigger(g, 312)->proto->arglist == "dance");
+  CHECK(find_trigger(g, trig_vnum{312})->proto->arglist == "dance");
   th_type(g, ch, "trigedit 312");
   th_type(g, ch, "5");
   th_type(g, ch, ""); /* no argument at all */
   th_type(g, ch, "q");
   th_type(g, ch, "y");
-  CHECK(find_trigger(g, 312)->proto->arglist.empty());
+  CHECK(find_trigger(g, trig_vnum{312})->proto->arglist.empty());
   CHECK_AUDIT(g);
   th_shutdown(g);
 }
@@ -2721,9 +2721,9 @@ static void check_trigger_hot_reload(void)
   struct char_data *mob = read_mobile(g, 300);
   char_to_room(g, mob, char_get_in_room(ch));
 
-  find_trigger(g, 312)->proto->program =
+  find_trigger(g, trig_vnum{312})->proto->program =
       dg::lex("set word old\nwhile 1\n  wait 1\n  %echo% the %word% script\n  break\ndone", "* none");
-  trig_data *trig = read_trigger(g, find_trigger(g, 312));
+  trig_data *trig = read_trigger(g, find_trigger(g, trig_vnum{312}));
   add_trigger(g, dg_ensure_script(char_script_slot(mob)), trig, -1);
   script_driver(g, mob, trig, TRIG_NEW);
   CHECK(trig->wait_event != nullptr);
@@ -2744,7 +2744,7 @@ static void check_trigger_hot_reload(void)
   th_type(g, ch, "q");
   th_type(g, ch, "y");
   CHECK(trig->wait_event != nullptr && trig->run.prog != trig->program);
-  CHECK(trig->program == find_trigger(g, 312)->proto->program);
+  CHECK(trig->program == find_trigger(g, trig_vnum{312})->proto->program);
   th_take_output(g, ch);
   th_type(g, ch, "tstat 312");
   CHECK(strstr(th_output(ch), "on the script as it was before it was last saved") != nullptr);

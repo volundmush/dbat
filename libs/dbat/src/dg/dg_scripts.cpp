@@ -325,7 +325,7 @@ static void process_attach(GameWorld *g, owner_ptr go, struct script_data *sc, t
   char_data *c = nullptr;
   obj_data *o  = nullptr;
   room_data *r = nullptr;
-  struct index_data *trignum;
+  trig_index_data *trignum;
 
   std::string_view id_p = cmd;
   take_arg(id_p); /* "attach" */
@@ -345,7 +345,7 @@ static void process_attach(GameWorld *g, owner_ptr go, struct script_data *sc, t
   }
 
   /* locate and load the trigger specified */
-  trignum = find_trigger(g, parse_int(trignum_s));
+  trignum = find_trigger(g, trig_vnum{parse_int(trignum_s)});
   if (trignum == nullptr || !(newtrig = read_trigger(g, trignum))) {
     script_log(g, "Trigger: {}, VNum {:d}. attach invalid trigger: '{}'",
                trig->name, trig_get_vnum(g, trig), trignum_s);
@@ -855,7 +855,7 @@ command_result run_command(command_call &c)
 }
 
 /* The trigger index entry for vnum, or null. */
-struct index_data *find_trigger(GameWorld *g, trig_vnum vnum)
+trig_index_data *find_trigger(GameWorld *g, trig_vnum vnum)
 {
   return g->trig_index.find(vnum);
 }

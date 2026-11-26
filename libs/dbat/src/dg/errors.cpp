@@ -40,7 +40,7 @@ void dg_ctx_begin(GameWorld *g, owner_ptr go, trig_data *trig)
   ctx             = {};
   ctx.active      = true;
   ctx.owner_type  = owner_type(go);
-  ctx.trig_vnum   = (long long)trig_get_vnum(g, trig);
+  ctx.trig_vnum   = trig_get_vnum(g, trig).value;
   ctx.trig_name   = trig->name;
   ctx.instance_id = trig->id;
   ctx.room_vnum   = -1;

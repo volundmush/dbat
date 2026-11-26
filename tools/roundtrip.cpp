@@ -70,7 +70,7 @@ extern "C" long roundtrip_dump(GameWorld *g)
     ok      = save_rooms(g, z) && ok;
     ok      = save_shops(g, z) && ok;
     ok      = save_guilds(g, z) && ok;
-    if (!g->trig_index.vnums_in(genolc_zone_bottom(g, z), z->top).empty()) /* as on disk: no file for a zone without */
+    if (!g->trig_index.vnums_in(trig_vnum{genolc_zone_bottom(g, z)}, trig_vnum{z->top}).empty()) /* as on disk: no file for a zone without */
       ok = save_triggers(g, z) && ok;
     ok      = save_zone(g, z) && ok;
     zones += ok;

@@ -35,7 +35,7 @@ enum shop_message {
 extern const std::array<std::string_view, NUM_SHOP_MSGS> shop_default_msgs;
 
 struct shop_data {
-  room_vnum vnum{};                     /* Virtual number of this shop		*/
+  shop_vnum vnum{};                     /* Virtual number of this shop		*/
   std::vector<obj_vnum> producing{};    /* Which item to produce (virtual)	*/
   float profit_buy{};                   /* Factor to multiply cost with		*/
   float profit_sell{};                  /* Factor to multiply cost with		*/
@@ -115,7 +115,7 @@ void assign_the_shopkeepers(GameWorld *g);
 bool ok_shop_room(GameWorld *g, struct shop_data *shop, room_vnum room);
 void destroy_shops(GameWorld *g);
 void show_shops(GameWorld *g, struct char_data *ch, std::string_view arg);
-int count_shops(GameWorld *g, shop_vnum low, shop_vnum high);
+int count_shops(GameWorld *g, vnum_range range);
 
 // special
 SPECIAL(shop_keeper);

@@ -63,7 +63,7 @@ struct GameWorld {
   int cmd_say{}, cmd_tell{}, cmd_emote{}, cmd_slap{}, cmd_puke{};
 
   /* Scripts */
-  vnum_table<index_data, trig_vnum> trig_index; /* each entry holds its trigger as proto */
+  vnum_table<trig_index_data, trig_vnum> trig_index; /* each entry holds its trigger as proto */
   id_table<trig_data> triggers;                 /* every trigger attached to something */
   long max_trig_id{};                           /* the last id given to a trigger */
   std::vector<struct trig_data *> extracted_triggers; /* waiting for free_extracted_triggers() */

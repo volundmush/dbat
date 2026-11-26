@@ -260,7 +260,7 @@ inline void exit_to(GameWorld *g, int dir, room_vnum to, const char *description
 /* Gives obj the vnum of something the fixture world doesn't have, with an index and a bare prototype made for it. */
 inline void renumber(GameWorld *g, struct obj_data *obj, obj_vnum vnum)
 {
-  struct index_data *index = g->obj_index.find(vnum);
+  index_data *index = g->obj_index.find(vnum);
   if (!index) {
     index       = g->obj_index.emplace(vnum);
     index->vnum = vnum;
@@ -554,7 +554,7 @@ inline void mob_stock(GameWorld *g, mob_vnum vnum)
 {
   if (mob_proto_of(g, vnum))
     return;
-  struct index_data *index = g->mob_index.emplace(vnum);
+  index_data *index = g->mob_index.emplace(vnum);
   index->vnum              = vnum;
   struct char_data *proto  = g->mob_proto.emplace(vnum);
   *proto                   = *mob_proto_of(g, 310);

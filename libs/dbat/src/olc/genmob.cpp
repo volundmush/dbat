@@ -47,7 +47,7 @@ mob_vnum add_mobile(GameWorld *g, struct char_data *mob, mob_vnum vnum)
   }
 
   struct char_data *proto  = g->mob_proto.emplace(vnum);
-  struct index_data *index = g->mob_index.emplace(vnum);
+  index_data *index = g->mob_index.emplace(vnum);
   *proto                   = *mob;
   char_set_nr(proto, vnum);
   index->vnum   = vnum;

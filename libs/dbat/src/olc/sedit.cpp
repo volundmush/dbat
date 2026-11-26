@@ -96,7 +96,7 @@ namespace {
   struct shop_editor final : olc_session {
     mode asking = mode::main_menu;
     struct zone_data *zone{};
-    shop_vnum number = NOTHING;
+    shop_vnum number{}; /* set before the editor is shown */
     shop_data shop{};
     int new_type = 0; /* the item type of the namelist being added */
     bool changed = false;
@@ -424,7 +424,7 @@ namespace {
         }
         break;
       case mode::copy:
-        if (struct shop_data *source = find_shop(g, n))
+        if (struct shop_data *source = find_shop(g, shop_vnum{n}))
           shop = *source;
         else
           write_to_output(g, d, "That shop does not exist.\r\n");
@@ -472,7 +472,7 @@ ACMD(do_oasis_sedit)
     number = parse_int(buf1);
 
   for (descriptor_data *dd : each_desc(g))
-    if (desc_get_connected(dd) == CON_SEDIT && dd->olc && session_of<shop_editor>(dd).number == number) {
+    if (desc_get_connected(dd) == CON_SEDIT && dd->olc && session_of<shop_editor>(dd).number == shop_vnum{number}) {
       send_to_char(g, ch, "That shop is currently being edited by {}.\r\n", char_pers(g, dd->character, ch));
       return;
     }
@@ -491,8 +491,8 @@ ACMD(do_oasis_sedit)
     return;
   }
 
-  editor.number = number;
-  if (struct shop_data *existing = find_shop(g, number))
+  editor.number = shop_vnum{number};
+  if (struct shop_data *existing = find_shop(g, editor.number))
     editor.shop = *existing;
   else
     editor.edit_new();

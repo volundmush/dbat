@@ -69,7 +69,7 @@ static GameWorld *make_world(room_vnum first_vnum, int count)
   zone->top              = first_vnum + 99;
   zone->cmd              = empty_cmd_list();
 
-  g->shops.emplace(first_vnum)->vnum = first_vnum;
+  g->shops.emplace(shop_vnum{first_vnum})->vnum = shop_vnum{first_vnum};
 
   circle_srandom(g, 12345); /* an unseeded generator repeats one value forever */
   return g;
@@ -124,8 +124,8 @@ static void check_lookups(GameWorld *a, GameWorld *b)
   CHECK(find_zone(b, 1) == nullptr);
   CHECK(find_zone_by_thing(a, 150) == find_zone(a, 1));
   CHECK(find_zone_by_thing(b, 150) == nullptr);
-  CHECK(find_shop(a, 100) != nullptr);
-  CHECK(find_shop(b, 100) == nullptr);
+  CHECK(find_shop(a, shop_vnum{100}) != nullptr);
+  CHECK(find_shop(b, shop_vnum{100}) == nullptr);
 }
 
 /* a character and an object placed in A appear only in A */

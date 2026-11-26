@@ -406,10 +406,10 @@ void reset_zone(GameWorld *g, struct zone_data *zone)
 
         case 'T': /* trigger command */
           if (ZCMD2.arg1 == MOB_TRIGGER && tmob) {
-            add_trigger(g, dg_ensure_script(char_script_slot(tmob)), read_trigger(g, find_trigger(g, ZCMD2.arg2)), -1);
+            add_trigger(g, dg_ensure_script(char_script_slot(tmob)), read_trigger(g, find_trigger(g, trig_vnum{ZCMD2.arg2})), -1);
             last_cmd = true;
           } else if (ZCMD2.arg1 == OBJ_TRIGGER && tobj) {
-            add_trigger(g, dg_ensure_script(obj_script_slot(tobj)), read_trigger(g, find_trigger(g, ZCMD2.arg2)), -1);
+            add_trigger(g, dg_ensure_script(obj_script_slot(tobj)), read_trigger(g, find_trigger(g, trig_vnum{ZCMD2.arg2})), -1);
             last_cmd = true;
           } else if (ZCMD2.arg1 == WLD_TRIGGER) {
             if (!room_of(g, ZCMD2.arg3)) {
@@ -417,7 +417,7 @@ void reset_zone(GameWorld *g, struct zone_data *zone)
             }
             if (!room_get_script(g, ZCMD2.arg3))
               dg_ensure_script(room_script_slot(g, ZCMD2.arg3));
-            add_trigger(g, room_get_script(g, ZCMD2.arg3), read_trigger(g, find_trigger(g, ZCMD2.arg2)), -1);
+            add_trigger(g, room_get_script(g, ZCMD2.arg3), read_trigger(g, find_trigger(g, trig_vnum{ZCMD2.arg2})), -1);
             last_cmd = true;
           }
 

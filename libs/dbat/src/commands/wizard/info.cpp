@@ -246,7 +246,7 @@ static void list_zone_commands_room(GameWorld *g, struct char_data *ch, room_vnu
         case 'T':
           send_to_char(g, ch, "{}Attach trigger @c{}@y [@c{:d}@y] to {}\r\n",
                        ZOCMD.if_flag ? " then " : "",
-                       find_trigger(g, ZOCMD.arg2)->proto->name,
+                       find_trigger(g, trig_vnum{ZOCMD.arg2})->proto->name,
                        ZOCMD.arg2,
                        ((ZOCMD.arg1 == MOB_TRIGGER) ? "mobile" : ((ZOCMD.arg1 == OBJ_TRIGGER) ? "object" : ((ZOCMD.arg1 == WLD_TRIGGER) ? "room" : "????"))));
           break;
@@ -1032,11 +1032,11 @@ static std::string zone_summary(GameWorld *g, struct zone_data *zone, bool lista
     k = (int)g->obj_proto.vnums_in(zone->bot, zone->top).size();
     l = (int)g->mob_proto.vnums_in(zone->bot, zone->top).size();
 
-    m = count_shops(g, zone->bot, zone->top);
+    m = count_shops(g, {zone->bot, zone->top});
 
-    n = (int)g->trig_index.vnums_in(zone->bot, zone->top).size();
+    n = (int)g->trig_index.vnums_in(trig_vnum{zone->bot}, trig_vnum{zone->top}).size();
 
-    o = count_guilds(g, zone->bot, zone->top);
+    o = count_guilds(g, {zone->bot, zone->top});
 
     text += str_format("       Zone stats:\r\n       ---------------\r\n         Rooms:    {:>2d}\r\n         Objects:  {:>2d}\r\n         Mobiles:  {:>2d}\r\n         Shops:    {:>2d}\r\n         Triggers: {:>2d}\r\n         Guilds:   {:>2d}\r\n",
                        j, k, l, m, n, o);
@@ -1928,7 +1928,7 @@ static void obj_checkload(GameWorld *g, struct char_data *ch, obj_vnum ovnum)
 static void trg_checkload(GameWorld *g, struct char_data *ch, trig_vnum tvnum)
 {
   int cmd_no; bool found = false;
-  struct index_data *trnum = find_trigger(g, tvnum);
+  trig_index_data *trnum = find_trigger(g, tvnum);
   room_vnum lastroom_v = 0;
   room_vnum lastroom_r     = 0;
   mob_vnum lastmob_r       = 0;
@@ -1972,7 +1972,7 @@ static void trg_checkload(GameWorld *g, struct char_data *ch, trig_vnum tvnum)
           lastmob_r  = 0;
           break;
         case 'T': /* trigger to something */
-          if (ZCMD2.arg2 != tvnum)
+          if (trig_vnum{ZCMD2.arg2} != tvnum)
             break;
           if (ZCMD2.arg1 == MOB_TRIGGER) {
             send_to_char(g, ch, "mob [{:>5d}] {:<60} (zedit room {:>5d})\r\n",
@@ -2044,7 +2044,7 @@ ACMD(do_checkloadstatus)
   switch (tolower(kind[0])) {
     case 'm': mob_checkload(g, ch, parse_int(number)); break;
     case 'o': obj_checkload(g, ch, parse_int(number)); break;
-    case 't': trg_checkload(g, ch, parse_int(number)); break;
+    case 't': trg_checkload(g, ch, trig_vnum{parse_int(number)}); break;
     default: break;
   }
 }

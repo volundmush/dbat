@@ -79,7 +79,7 @@ namespace {
       nullptr};
   constexpr arg_kind TRIGGER_VNUM = {
       [](GameWorld *g, descriptor_data *d) { say(g, d, "Enter the trigger VNum : "); },
-      [](GameWorld *g, int n) -> std::string_view { return find_trigger(g, n) ? std::string_view() : "That trigger does not exist, try again : "; },
+      [](GameWorld *g, int n) -> std::string_view { return find_trigger(g, trig_vnum{n}) ? std::string_view() : "That trigger does not exist, try again : "; },
       nullptr};
   constexpr arg_kind CONTEXT = {
       [](GameWorld *g, descriptor_data *d) { say(g, d, "Global's context (0 for none) : "); },
@@ -195,7 +195,7 @@ namespace {
         write_to_output(g, d, "{}Set door {}@y as {}.", then, dirs[c.arg2], c.arg3 ? ((c.arg3 == 1) ? "closed" : "locked") : "open");
         break;
       case 'T':
-        write_to_output(g, d, "{}Attach trigger @c{}@y [@c{:d}@y] to {}, % Chance {:d}", then, find_trigger(g, c.arg2)->proto->name, c.arg2,
+        write_to_output(g, d, "{}Attach trigger @c{}@y [@c{:d}@y] to {}, % Chance {:d}", then, find_trigger(g, trig_vnum{c.arg2})->proto->name, c.arg2,
                         attached_to(c.arg1), c.arg5);
         break;
       case 'V':
@@ -475,9 +475,9 @@ namespace {
       std::string_view what = room_of(g, vnum)                ? "room"
                          : mob_proto_of(g, vnum)         ? "mob"
                          : obj_proto_of(g, vnum)         ? "object"
-                         : find_trigger(g, vnum)         ? "trigger"
-                         : find_shop(g, vnum)            ? "shop"
-                         : find_guild(g, vnum)           ? "guild"
+                         : find_trigger(g, trig_vnum{vnum}) ? "trigger"
+                         : find_shop(g, shop_vnum{vnum}) ? "shop"
+                         : find_guild(g, guild_vnum{vnum}) ? "guild"
                                                          : std::string_view();
       if (!what.empty()) {
         write_to_output(g, d, "That would leave {} {:d} outside the zone, and the next save would destroy it. Range not changed.\r\n", what, vnum);

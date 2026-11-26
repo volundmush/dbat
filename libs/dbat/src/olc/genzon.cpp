@@ -21,10 +21,10 @@
 static void remove_cmd_from_list(std::vector<reset_com> *list, int pos);
 
 /* The zone whose rooms include vznum, or null. */
-struct zone_data *find_zone_by_thing(GameWorld *g, room_vnum vznum)
+struct zone_data *find_zone_by_thing(GameWorld *g, int vnum)
 {
   for (struct zone_data *zone : g->zones.all())
-    if (vznum >= genolc_zone_bottom(g, zone) && vznum <= zone->top)
+    if (vnum >= genolc_zone_bottom(g, zone) && vnum <= zone->top)
       return zone;
   return nullptr;
 }

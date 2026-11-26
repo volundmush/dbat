@@ -574,14 +574,14 @@ static void compose_builder_command(GameWorld *g, char *text, size_t size)
     case 4:
       if (!g->shops.empty()) {
         int n = bot_dice(g->shops.size()); /* the nth shop, in vnum order */
-        snprintf(text, size, "sedit %d", shop_get_vnum(find_first(g->shops.all(), [&](shop_data *) { return n-- == 0; })));
+        snprintf(text, size, "sedit %d", vnum_raw(shop_get_vnum(find_first(g->shops.all(), [&](shop_data *) { return n-- == 0; }))));
         break;
       }
       [[fallthrough]];
     case 5:
       if (!g->trig_index.empty()) {
         int n = bot_dice(g->trig_index.size()); /* the nth trigger, in vnum order */
-        snprintf(text, size, "trigedit %d", find_first(g->trig_index.all(), [&](index_data *) { return n-- == 0; })->vnum);
+        snprintf(text, size, "trigedit %d", vnum_raw(find_first(g->trig_index.all(), [&](auto *) { return n-- == 0; })->vnum));
         break;
       }
       [[fallthrough]];

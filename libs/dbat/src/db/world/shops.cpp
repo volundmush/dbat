@@ -297,7 +297,7 @@ io::loaded<void> read_shop_file(GameWorld *g, io::text_reader &in)
       return std::unexpected(in.fail(str_format(
           "shop #{:d} comes before the \"" VERSION3_TAG "\" header; shops older than v3.0 aren't read any more", vnum)));
     context = str_format("shop #{:d} in shop file {}", vnum, in.name());
-    if (io::loaded<void> shop = read_shop(g, in, vnum); !shop)
+    if (io::loaded<void> shop = read_shop(g, in, shop_vnum{vnum}); !shop)
       return shop;
   }
 }
@@ -311,7 +311,7 @@ bool save_shops(GameWorld *g, struct zone_data *zone)
 
   io::text_writer out(str_format("{}{:d}.shp", SHP_PREFIX, zone->number));
   out.write("CircleMUD v3.0 Shop File~\n");
-  for (shop_vnum vnum : g->shops.vnums_in(genolc_zone_bottom(g, zone), zone->top)) {
+  for (shop_vnum vnum : g->shops.vnums_in(shop_vnum{genolc_zone_bottom(g, zone)}, shop_vnum{zone->top})) {
     shop_data *shop = find_shop(g, vnum);
     if (!shop)
       continue;

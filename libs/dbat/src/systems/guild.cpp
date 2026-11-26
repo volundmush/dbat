@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <memory>
 
+#include "dbat/vnum_lookup.hpp"
 #include "dbat/args.hpp"
 #include "dbat/iterate.hpp"
 #include "dbat/guild.hpp"
@@ -1234,43 +1235,25 @@ static void list_detailed_guild(GameWorld *g, struct char_data *ch, struct guild
 
 void show_guild(GameWorld *g, struct char_data *ch, std::string_view arg)
 {
-  struct guild_data *gm_nr;
-  room_vnum gm_num;
-
   if (arg.empty())
     list_all_guilds(g, ch);
-  else {
-    if (is_number(arg))
-      gm_num = parse_int(arg);
-    else
-      gm_num = -1;
-
-    if (gm_num > 0) {
-      gm_nr = g->guilds.find(gm_num);
-      if (!gm_nr) {
-        send_to_char(g, ch, "Illegal guild master number.\n\r");
-        return;
-      }
-      list_detailed_guild(g, ch, gm_nr);
+  else if (auto number = parse_vnum<guild_vnum>(arg, vnum_parse::strict); number && number->value > 0) {
+    auto guild = require(g, *number);
+    if (!guild) {
+      send_to_char(g, ch, "Illegal guild master number.\n\r");
+      return;
     }
+    list_detailed_guild(g, ch, *guild);
   }
 }
 
 /*
  * List all guilds in a zone.                              
  */
-void list_guilds(GameWorld *g, struct char_data *ch, struct zone_data *rnum, guild_vnum vmin, guild_vnum vmax)
+void list_guilds(GameWorld *g, struct char_data *ch, struct zone_data *rnum, vnum_range asked)
 {
-  IDXTYPE bottom, top;
-  int counter = 0;
-
-  if (rnum != nullptr) {
-    bottom = rnum->bot;
-    top    = rnum->top;
-  } else {
-    bottom = vmin;
-    top    = vmax;
-  }
+  vnum_range range = rnum ? vnum_range{rnum->bot, rnum->top} : asked;
+  int counter      = 0;
 
   /****************************************************************************/
   /** Store the header for the guild listing.                                **/
@@ -1282,7 +1265,7 @@ void list_guilds(GameWorld *g, struct char_data *ch, struct zone_data *rnum, gui
     return;
 
   for (struct guild_data *i : g->guilds.all()) {
-    if (guild_get_vnum(i) >= bottom && guild_get_vnum(i) <= top) {
+    if (range.holds(guild_get_vnum(i))) {
       counter++;
 
       send_to_char(g, ch, "@g{:>4d}@n) [@c{:<5d}@n]", counter, guild_get_vnum(i));
@@ -1308,12 +1291,12 @@ void destroy_guilds(GameWorld *g)
   g->guilds.clear();
 }
 
-int count_guilds(GameWorld *g, guild_vnum low, guild_vnum high)
+int count_guilds(GameWorld *g, vnum_range range)
 {
   int j = 0;
 
   for (struct guild_data *guild : g->guilds.all())
-    if (guild_get_vnum(guild) >= low && guild_get_vnum(guild) <= high)
+    if (range.holds(guild_get_vnum(guild)))
       j++;
   return j;
 }

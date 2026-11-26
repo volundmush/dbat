@@ -108,7 +108,7 @@ std::string room_field(const field_query &q, room_data *r)
   if (room_get_number(r) == 0) {
     if (!room_get_script(r)) {
       script_log(q.g, "Trigger: {}, Vnum {:d}, type {:d}. Trying to access Global var list of void. Apparently this has not been set up!",
-                 q.trig ? q.trig->name.c_str() : "none", q.trig ? trig_get_vnum(q.g, q.trig) : NOTHING, q.type);
+                 q.trig ? q.trig->name.c_str() : "none", q.trig ? trig_get_vnum(q.g, q.trig).value : -1, q.type);
       return "";
     }
     const variable *vd = global_of(r, q.field);

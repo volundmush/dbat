@@ -38,13 +38,13 @@ namespace {
   {
     const std::optional<int> first = scan_int(line);
     if (!first)
-      return {0, -1}; /* which aborts the entry */
+      return {0, trig_vnum{-1}}; /* which aborts the entry */
     if (line.starts_with(',')) {
       line.remove_prefix(1);
       if (const std::optional<int> second = scan_int(line))
-        return {*first, *second};
+        return {*first, trig_vnum{*second}};
     }
-    return {999, *first};
+    return {999, trig_vnum{*first}};
   }
 } // namespace
 
@@ -91,7 +91,7 @@ bool script_editor::parse(GameWorld *g, struct descriptor_data *d, std::string_v
 
     case mode::new_trigger: {
       const auto [pos, vnum] = position_and_vnum(line);
-      if (pos <= 0 || vnum == 0) /* this aborts a new trigger entry */
+      if (pos <= 0 || vnum == trig_vnum{0}) /* this aborts a new trigger entry */
         break;
       if (find_trigger(g, vnum) == nullptr) {
         write_to_output(g, d, "Invalid Trigger VNUM!\r\nPlease enter position, vnum   (ex: 1, 200):");

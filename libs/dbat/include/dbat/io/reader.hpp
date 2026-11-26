@@ -82,6 +82,8 @@ public:
   bool number(int &n);
   /* %lld: a number, held to a long long's range */
   bool number(long long &n);
+  /* %d into a vnum of any family */
+  template <typename Tag> bool number(vnum<Tag> &v) { return number(v.value); }
   /* %s, or %<width>s: a word of up to width characters */
   bool word(std::string &w, size_t width = std::string_view::npos);
   /* " %<width>[^stops]": after the spaces, up to width characters none of which is one of stops */

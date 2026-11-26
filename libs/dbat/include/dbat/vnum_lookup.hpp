@@ -56,7 +56,7 @@ template <> struct vnum_traits<guild_tag> {
   static auto &table(GameWorld *g) { return g->guilds; }
 };
 template <> struct vnum_traits<trig_tag> {
-  using entity                               = index_data; /* holding the trigger as its proto */
+  using entity                               = trig_index_data; /* holding the trigger as its proto */
   static constexpr std::string_view noun     = "trigger";
   static auto &table(GameWorld *g) { return g->trig_index; }
 };

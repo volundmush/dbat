@@ -1049,7 +1049,7 @@ struct obj_data *obj_proto_of(GameWorld *g, obj_vnum vnum)
   return g->obj_proto.find(vnum);
 }
 
-struct index_data *obj_index_of(GameWorld *g, obj_vnum vnum)
+index_data *obj_index_of(GameWorld *g, obj_vnum vnum)
 {
   return g->obj_index.find(vnum);
 }

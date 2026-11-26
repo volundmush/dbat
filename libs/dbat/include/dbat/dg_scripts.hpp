@@ -41,7 +41,7 @@ constexpr size_t MAX_DG_VAR_LENGTH = MAX_INPUT_LENGTH - 1;
 
 /* structure for triggers */
 struct trig_data {
-  struct index_data *index{};           /* its prototype's entry */
+  trig_index_data *index{};      /* its prototype's entry */
   uint8_t attach_type{};                /* mob/obj/wld intentions          */
   uint8_t data_type{};                  /* type of game_data for trig      */
   std::string name{};                   /* name of trigger                 */
@@ -236,7 +236,7 @@ struct run_result {
 
 /* Runs trig on go, from the top (TRIG_NEW) or from where it waited (TRIG_RESTART). */
 run_result script_driver(GameWorld *g, owner_ptr go, trig_data *trig, int mode);
-struct index_data *find_trigger(GameWorld *g, trig_vnum vnum);
+trig_index_data *find_trigger(GameWorld *g, trig_vnum vnum);
 obj_data *find_obj(GameWorld *g, long n);
 void process_eval(GameWorld *g, owner_ptr go, struct script_data *sc, trig_data *trig, std::string_view cmd);
 void read_saved_vars(struct char_data *ch);
@@ -246,7 +246,7 @@ long dg_new_obj_uid(GameWorld *g);
 void dg_log_uid_stats(GameWorld *g);
 
 /* from dg_db_scripts.c */
-trig_data *read_trigger(GameWorld *g, struct index_data *nr);
+trig_data *read_trigger(GameWorld *g, trig_index_data *nr);
 void trig_data_copy(trig_data *this_data, const trig_data *trg);
 /* A prototype's "T <vnum>" line, from its world file: the trigger goes on its script list */
 void dg_attach_proto_trigger(GameWorld *g, std::string_view line, owner_ptr proto);

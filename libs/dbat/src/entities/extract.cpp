@@ -199,7 +199,7 @@ void extract_char_final(GameWorld *g, struct char_data *ch)
   char_from_room(g, ch);
 
   if (char_is_npc(ch)) {
-    if (struct index_data *index = mob_index_of(g, char_get_nr(ch))) /* prototyped, and still is */
+    if (index_data *index = mob_index_of(g, char_get_nr(ch))) /* prototyped, and still is */
       index->number--;
     clearMemory(ch);
     if (char_get_script(ch))

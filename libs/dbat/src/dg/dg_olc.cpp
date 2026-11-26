@@ -55,7 +55,7 @@ namespace {
     void log_leaving(GameWorld *g, struct descriptor_data *d) const override { log_stops_editing(g, d, zone->number); }
 
     void edit_new();
-    void edit_copy_of(const struct index_data *index);
+    void edit_copy_of(const trig_index_data *index);
     void menu(GameWorld *g, struct descriptor_data *d);
     void types_menu(GameWorld *g, struct descriptor_data *d);
     void main_menu_choice(GameWorld *g, struct descriptor_data *d, std::string_view line);
@@ -72,7 +72,7 @@ namespace {
   }
 
   /* quirk: copying another trigger copies its index too, which saving then gives this trigger's prototype */
-  void trigger_editor::edit_copy_of(const struct index_data *index)
+  void trigger_editor::edit_copy_of(const trig_index_data *index)
   {
     trig_data_copy(&trig, index->proto);
     script  = trig.program->script(); /* read again when the trigger is saved */
@@ -231,7 +231,7 @@ namespace {
         break;
 
       case mode::copy:
-        if (struct index_data *index = find_trigger(g, parse_int(line)))
+        if (trig_index_data *index = find_trigger(g, trig_vnum{parse_int(line)}))
           edit_copy_of(index);
         else
           write_to_output(g, d, "That trigger does not exist.\r\n");
@@ -249,7 +249,7 @@ namespace {
   {
     trig.program = dg::lex(script, "* No script");
 
-    if (struct index_data *index = find_trigger(g, vnum)) {
+    if (trig_index_data *index = find_trigger(g, vnum)) {
       trig_data *proto = index->proto;
       trig_data_copy(proto, &trig);
 
@@ -267,7 +267,7 @@ namespace {
         }
       });
     } else {
-      struct index_data *added = g->trig_index.emplace(vnum);
+      trig_index_data *added = g->trig_index.emplace(vnum);
       trig.index               = added;
       added->vnum              = vnum;
       added->proto             = new trig_data();
@@ -308,7 +308,7 @@ ACMD(do_oasis_trigedit)
     send_to_char(g, ch, "Specify a trigger VNUM to edit.\r\n");
     return;
   }
-  const trig_vnum number = parse_int(argument);
+  const trig_vnum number{parse_int(argument)};
 
   for (descriptor_data *dd : each_desc(g))
     if (desc_get_connected(dd) == CON_TRIGEDIT && dd->olc && session_of<trigger_editor>(dd).vnum == number) {
@@ -320,13 +320,13 @@ ACMD(do_oasis_trigedit)
   open_session(g, d, std::make_unique<trigger_editor>(), "do_oasis_trigedit");
   trigger_editor &editor = session_of<trigger_editor>(d);
 
-  if (!(editor.zone = zone_to_edit(g, ch, number, false))) {
+  if (!(editor.zone = zone_to_edit(g, ch, number.value, false))) {
     d->olc.reset();
     return;
   }
 
   editor.vnum = number;
-  if (struct index_data *index = find_trigger(g, number))
+  if (trig_index_data *index = find_trigger(g, number))
     editor.edit_copy_of(index);
   else
     editor.edit_new();

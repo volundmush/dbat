@@ -160,7 +160,7 @@ std::string evaluate(GameWorld *g, const dg::expression &e, owner_ptr go, struct
 
   /* each operator or bracket goes one deeper; real scripts reach about 40, and the stack is finite */
   if (g->dg_eval_depth >= MAX_EVAL_DEPTH) {
-    script_log(g, "Trigger VNum {:d} has an expression nested too deeply.", trig ? trig_get_vnum(g, trig) : NOTHING);
+    script_log(g, "Trigger VNum {:d} has an expression nested too deeply.", trig ? trig_get_vnum(g, trig).value : -1);
     return result;
   }
   g->dg_eval_depth++;

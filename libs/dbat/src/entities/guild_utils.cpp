@@ -3,12 +3,12 @@
 #include "dbat/guild.hpp"
 #include "dbat/game_world.hpp"
 
-room_vnum guild_get_vnum(const struct guild_data *guild)
+guild_vnum guild_get_vnum(const struct guild_data *guild)
 {
   return guild->vnum;
 }
 
-void guild_set_vnum(struct guild_data *guild, room_vnum v)
+void guild_set_vnum(struct guild_data *guild, guild_vnum v)
 {
   guild->vnum = v;
 }

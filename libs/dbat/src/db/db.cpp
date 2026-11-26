@@ -148,7 +148,7 @@ void destroy_db(GameWorld *g)
   g->zones.clear(); /* their commands own their strings */
 
   /* Triggers */
-  for (struct index_data *entry : g->trig_index.all()) {
+  for (trig_index_data *entry : g->trig_index.all()) {
     if (entry->proto)
       free_trigger(g, entry->proto);
   }
@@ -413,7 +413,7 @@ static void renum_zone_table(GameWorld *g)
           b = ZCMD2.arg2 = obj_proto_of(g, ZCMD2.arg2) ? ZCMD2.arg2 : NOTHING;
           break;
         case 'T': /* a trigger: it keeps the vnum, so check that there is one */
-          b = ZCMD2.arg2 = find_trigger(g, ZCMD2.arg2) ? ZCMD2.arg2 : NOTHING;
+          b = ZCMD2.arg2 = find_trigger(g, trig_vnum{ZCMD2.arg2}) ? ZCMD2.arg2 : NOTHING;
           c = ZCMD2.arg3 = room_of(g, ZCMD2.arg3) ? ZCMD2.arg3 : NOWHERE;
           break;
         case 'V': /* trigger variable assignment */
