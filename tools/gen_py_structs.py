@@ -636,7 +636,7 @@ class Writer:
                 py = f.py or "object | None"
                 note = "" if f.py else f"  # {f.cxx}"
                 if f.narrow and f.py in ("int", "float"):
-                    note = f"  # {f.cxx}: a store wraps, as C's does"
+                    note = f"  # {f.cxx}: a store {'rounds' if f.narrow == 'float32' else 'wraps'}, as C's does"
                 name = py_name(f.name)
                 lines.append(f"    {name}: {py} = {self.default(f, dumped[f.name], s.name)}{note}")  # pyright: ignore[reportUnknownArgumentType]
             if not s.fields:

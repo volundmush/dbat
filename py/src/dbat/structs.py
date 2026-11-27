@@ -925,7 +925,7 @@ class game_data:
     enable_compression: bool = False
     enable_languages: bool = False
     all_items_unique: bool = False
-    exp_multiplier: float = 0.0  # float: a store wraps, as C's does
+    exp_multiplier: float = 0.0  # float: a store rounds, as C's does
 
     def __setattr__(self, name: str, value: Any) -> None:
         wrap = self._narrow.get(name)
@@ -1328,7 +1328,7 @@ class guild_data:
 
     vnum: guild_vnum = guild_vnum(0)
     skills: list[bool] = field(default_factory=lambda: [False] * 600)
-    charge: float = 0.0  # float: a store wraps, as C's does
+    charge: float = 0.0  # float: a store rounds, as C's does
     no_such_skill: str = ""
     not_enough_gold: str = ""
     minlvl: int = 0
@@ -1430,8 +1430,8 @@ class shop_data:
 
     vnum: shop_vnum = shop_vnum(0)
     producing: list[obj_vnum] = field(default_factory=lambda: [])
-    profit_buy: float = 0.0  # float: a store wraps, as C's does
-    profit_sell: float = 0.0  # float: a store wraps, as C's does
+    profit_buy: float = 0.0  # float: a store rounds, as C's does
+    profit_sell: float = 0.0  # float: a store rounds, as C's does
     type: list[shop_buy_data] = field(default_factory=lambda: [])
     no_such_item1: str = ""
     no_such_item2: str = ""
@@ -1617,7 +1617,7 @@ class GameWorld:
     rng_seed: int = 0
     pinned_time: int = 0
     config_info: config_data = field(default_factory=lambda: config_data())
-    exp_multiplier: float = 0.0  # float: a store wraps, as C's does
+    exp_multiplier: float = 0.0  # float: a store rounds, as C's does
     r_mortal_start_room: room_vnum = room_vnum(0)
     r_immort_start_room: room_vnum = room_vnum(0)
     r_frozen_start_room: room_vnum = room_vnum(0)

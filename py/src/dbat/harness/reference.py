@@ -21,9 +21,11 @@ from dbat.consts import CONFIG_FILE
 from dbat.db.db import boot_db
 from dbat.db.etc.config_file import load_config
 from dbat.db.etc.time_file import save_mud_time
+from dbat.db.world.guilds import save_guilds
 from dbat.db.world.mobiles import save_mobiles
 from dbat.db.world.objects import save_objects
 from dbat.db.world.rooms import save_rooms
+from dbat.db.world.shops import save_shops
 from dbat.db.world.triggers import save_triggers
 from dbat.db.world.zones import save_zone
 from dbat.entities.game_world import game_world_create
@@ -47,6 +49,10 @@ SAVED = [
     ("world/mob", "index"),
     ("world/obj", ".obj"),
     ("world/obj", "index"),
+    ("world/shp", ".shp"),
+    ("world/shp", "index"),
+    ("world/gld", ".gld"),
+    ("world/gld", "index"),
     ("world/trg", ".trg"),
     ("world/trg", "index"),
     ("world/wld", ".wld"),
@@ -87,13 +93,7 @@ def _no_house_flags_wld(text: str) -> str:
     return _ROOM_FLAGS.sub(strip, text)
 
 
-def _no_mob_func(lines: list[str]) -> list[str]:
-    """The mobiles section without whether each has a special procedure."""
-    return [re.sub(r"^(mob -?\d+ func )\d", r"\g<1>?", ln) for ln in lines]
-
-
 PENDING = {
-    "statedump mobiles": ("P2f", "shopkeepers' and guildmasters' special procedures", _no_mob_func),
     "statedump rooms": (
         "P2i",
         "houses flag their rooms (house, house_crash, atrium) and load their objects into them",
@@ -109,7 +109,8 @@ def roundtrip(g: GameWorld) -> None:
         save_mobiles(g, z)
         save_objects(g, z)
         save_rooms(g, z)
-        # shops and guilds: P2f
+        save_shops(g, z)
+        save_guilds(g, z)
         if g.trig_index.vnums_in(trig_vnum(z.bot), trig_vnum(z.top)):  # as on disk: no file for a zone without
             save_triggers(g, z)
         save_zone(g, z)

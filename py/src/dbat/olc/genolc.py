@@ -6,7 +6,7 @@ from dbat.structs import GameWorld, save_list_data, zone_data
 from dbat.util.log import mud_log
 from dbat.vnum import raw_or_none, zone_vnum
 
-__all__ = ["flag_letters", "genolc_zone_bottom", "in_save_list", "remove_from_save_list"]
+__all__ = ["flag_letters", "genolc_zone_bottom", "in_save_list", "npc_msg_format_problem", "remove_from_save_list"]
 
 _LETTERS = "abcdefghijklmnopqrstuvwxyzABCDEF"
 
@@ -39,3 +39,31 @@ def remove_from_save_list(g: GameWorld, zone: zone_vnum | None, type_: int) -> b
         return False
     g.save_list.remove(item)
     return True
+
+
+def npc_msg_format_problem(msg: str, allow_int: bool) -> str | None:
+    """What's wrong with msg as a format for npc_message(): one %s, and (if allow_int) one %d after it, and %%; None
+    if nothing is."""
+    ss = ds = 0
+    i = 0
+    while i < len(msg):
+        if msg[i] != "%":
+            i += 1
+            continue
+        i += 1
+        if i == len(msg):
+            return "a '%' at the very end"
+        if msg[i] == "s":
+            ss += 1
+        elif msg[i] == "d" and allow_int:
+            if ss == 0:
+                return "%d before %s"
+            ds += 1
+        elif msg[i] != "%":
+            return f"invalid format '%{msg[i]}'"
+        i += 1
+    if ss > 1:
+        return "more than one %s"
+    if ds > 1:
+        return "more than one %d"
+    return None

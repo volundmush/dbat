@@ -1434,6 +1434,28 @@ until P2f.
 
 Next: P2f, shops and guilds.
 
+*Then:* P2f is done. **On the real data, all 222 saved `.shp` and `.gld`
+files match the C++'s, and the shopkeepers' and guildmasters' special
+procedures are assigned as the C++ assigns them**: the mobiles' section
+matches with no mask now. Houses (P2i) are the only mask left.
+- `dbat.db.world.shops`: the v3.0 shop file. Its quirks are kept: the
+  flags' long spills its high 32 bits into the keeper's vnum, a line of
+  spaces reads as the number before it, and an item type can be named by
+  its type's name.
+- `dbat.db.world.guilds`, with its quirk: a with-whom line that is really
+  the next record is taken as that record.
+- `olc.genolc.npc_msg_format_problem`.
+- `systems.shop.assign_the_shopkeepers` and
+  `systems.guild.assign_the_guilds`, with the `shop_keeper` and `guild`
+  stubs. The commands they look up (`say`, `tell` and the rest) come with
+  the command table in P5; nothing saved or dumped reads them.
+- The boot now runs `boot_world` to the end, apart from the disabled
+  commands and the shadow dragons (P2g).
+
+Next: P2g, help, socials, text pages, levels, time, auction, toplist,
+bans, disabled commands, assemblies and context help; also the spells' and
+feats' tables, which `boot_db` builds before the world loads.
+
 Resource checks (§3) run from P3 on: memory with the full world loaded,
 compared with the C++ server.
 

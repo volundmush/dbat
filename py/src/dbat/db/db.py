@@ -5,8 +5,10 @@ from __future__ import annotations
 
 from dbat.consts import (
     ADMLVL_GOD,
+    DB_BOOT_GLD,
     DB_BOOT_MOB,
     DB_BOOT_OBJ,
+    DB_BOOT_SHP,
     DB_BOOT_TRG,
     DB_BOOT_WLD,
     DB_BOOT_ZON,
@@ -27,6 +29,8 @@ from dbat.db.world.boot import boot_index
 from dbat.dg.dg_scripts import find_trigger
 from dbat.entities.game_world import game_now
 from dbat.structs import GameWorld, zone_data
+from dbat.systems.guild import assign_the_guilds
+from dbat.systems.shop import assign_the_shopkeepers
 from dbat.systems.spec_assign import assign_mobiles, assign_objects, assign_rooms
 from dbat.systems.time import mud_time_passed
 from dbat.util.formatting import Char
@@ -50,12 +54,14 @@ def boot_db(g: GameWorld) -> None:
         mud_log("Assigning function pointers:")
         mud_log("   Mobiles.")
         assign_mobiles(g)
-        # shopkeepers: P2f
+        mud_log("   Shopkeepers.")
+        assign_the_shopkeepers(g)
         mud_log("   Objects.")
         assign_objects(g)
         mud_log("   Rooms.")
         assign_rooms(g)
-        # guildmasters: P2f
+        mud_log("   Guildmasters.")
+        assign_the_guilds(g)
     # the unique object hash, assemblies, sorting commands and spells, boards, bans, rent files, houses: P2g-P2i
 
 
@@ -128,7 +134,16 @@ def boot_world(g: GameWorld) -> None:
     mud_log("Renumbering zone table.")
     renum_zone_table(g)
 
-    # disabled: P2g; shops and guilds: P2f; shadow dragons: P2g
+    mud_log("Loading disabled commands list...")
+    # load_disabled(g): P2g
+
+    if not g.no_specials:
+        mud_log("Loading shops.")
+        boot_index(g, DB_BOOT_SHP)
+
+        mud_log("Loading guild masters.")
+        boot_index(g, DB_BOOT_GLD)
+    # shadow dragons, when SELFISHMETER >= 10: P2g
 
 
 def check_start_rooms(g: GameWorld) -> None:
