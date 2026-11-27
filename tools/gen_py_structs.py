@@ -64,7 +64,10 @@ FAMILIES = {f"{f}_tag": f"{f}_vnum" for f in ("room", "obj", "mob", "zone", "sho
 LISTS = {"array", "vector", "list", "deque"}
 # the Mapper's own, and vnum_range (ported by hand in dbat/vnum.py): not structs here
 # Types from the C++'s namespaces that have Python ports: their Python name, and its import
-PORTED = {"dg::program": ("program", "from dbat.dg.program import program")}
+PORTED = {
+    "dg::program": ("program", "from dbat.dg.program import program"),
+    "dg::var_store": ("var_store", "from dbat.dg.vars import var_store"),
+}
 
 # Pointers that hold an array made with new[] (and its length in another field), which are lists here: by
 # (struct, field), the Python type. They start empty, as the pointers start null.
@@ -73,6 +76,7 @@ ARRAYS = {
     ("GameWorld", "g_pAssemblyTable"): "list[assembly_data]",
     ("assembly_data", "pComponents"): "list[component_data]",
     ("GameWorld", "complete_cmd_info"): "list[command_info]",
+    ("GameWorld", "player_table"): "list[player_index_element]",
 }
 
 # The dumped kinds whose Python values can't be changed, so one may be shared (as a default, or repeated in a list)
@@ -542,6 +546,8 @@ class Writer:
             if base == "id_list":
                 return "id_list()"
             if base.startswith("id_table["):
+                return f"{base}()"
+            if base in {py for py, _ in PORTED.values()}:  # a ported type, made empty
                 return f"{base}()"
             if base.startswith("vnum_table["):
                 item = base.removeprefix("vnum_table[").removesuffix("]").split(", ", 1)[1]

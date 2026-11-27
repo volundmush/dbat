@@ -43,7 +43,7 @@ BUILD = ROOT / "build"
 # The constexpr types taken (gen_scene_constants.py's INTEGRAL, and size_t, string_view and vnums)
 TAKEN = re.compile(
     r"^(?:std::)?(?:int|long|unsigned|short|int\d+_t|uint\d+_t|size_t|bitvector_t|long long|char|bool|"
-    r"std::string_view|\w*vnum\w*)$"
+    r"std::string_view|\w*vnum\w*|std::optional<\w+_vnum>)$"
 )
 EXTERN = re.compile(r"^extern\s+const\s+(.+?)\s+([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)\s*;", re.M)
 # The extern types taken: those the dumper knows how to print

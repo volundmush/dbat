@@ -1378,7 +1378,8 @@ byte-identical too.
 - `[PROPOSED]` **One-line accessors aren't ported.** Where the C++ calls
   `room_set_name(g, vnum, x)` or `room_get_zone(room)`, the Python writes the
   field (`room.name = x`). Accessors with logic in them are ported as
-  functions under their C++ names.
+  functions under their C++ names. *(Superseded by the generated accessors
+  in P2h, below.)*
 - The real-data check takes 16 seconds. Most of that is loading 59,389
   rooms and dumping 502,604 lines; the resource checks (§3, from P3) will
   look at speed properly.
@@ -1491,6 +1492,45 @@ aren't in the dump, only in their saved files.
 
 Next: P2h, players: the pfile tag table, the player index, aliases, script
 variables, accounts and customs.
+
+*Then:* P2h is done. **On the real data, every saved player file matches the
+C++'s: the player index, all 95 `.plr`, 91 `.mem`, 40 `.alias` and 582
+`.usr` files.** Players deleted by the boot's clean-up are gone on both
+sides.
+- `dbat.db.players`: `index` (`build_player_index`, `save_player_index`,
+  `clean_pfiles` with the C++'s criteria table), `pfile` (`load_char`,
+  `save_char`, and the tag table of 155 rows, converted from the C++ by a
+  one-off script like the command table, with nine hand-written readers and
+  writers), `aliases`, `script_vars` and `accounts` (the account fields'
+  table). `net.accounts` has `load_account`, `userLoad` and `save_account`.
+  `boot_db` builds the player index and cleans the player files in the
+  C++'s order.
+- `[PROPOSED]` **Simple accessors are generated, not hand-written.**
+  `tools/gen_py_accessors.py` reads the `*_utils.cpp` files with libclang
+  and writes `dbat.entities.accessors`: 555 accessors whose bodies only read
+  or write a field, or a player-only field through `ps_of()`. Each one
+  narrows values to the C++'s parameter or return type and copies a
+  `flag_set`, as the C++ copies the value. Accessors with logic, and
+  overloads with different bodies, are ported by hand in
+  `entities.character_utils` and the rest. This replaces the earlier "no
+  accessors" proposal: the pfile table calls hundreds of them, and calling
+  them by their C++ names keeps the port checkable line by line.
+- `entities.affect` is complete: `affect_modify`, `affect_total`,
+  `affect_to_char` (it adds a copy, newest first, like `push_front`) and
+  `affect_remove` (it finds the affect by identity). Each save takes a
+  character's affects off and puts them back, which reverses their order.
+  The C++ roundtrip saves rented players twice, because `Crash_load` saves
+  first. Until P2i ports `Crash_load`, the harness makes that extra save
+  itself (`reference._crash_load_save`), reading only the rent file's
+  header.
+- Not needed yet, so not ported: the races' transformation tables (none of
+  the players checked reach them, and the code that would raises), the
+  customs files (written and shown only by commands, P5), and `equip_char`
+  and `unequip_char` (no player has equipment until rent files load in
+  P2i; they raise).
+
+Next: P2i, rent files (`Crash_load`, crashsave), houses (which removes the
+pending masks), mail and boards. Then the whole `statedump.txt` matches.
 
 Resource checks (§3) run from P3 on: memory with the full world loaded,
 compared with the C++ server.

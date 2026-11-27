@@ -14,6 +14,7 @@ from dbat.consts import (
     DB_BOOT_TRG,
     DB_BOOT_WLD,
     DB_BOOT_ZON,
+    LIB_PLROBJS,
     LOG_NRM,
     NO_ARG,
     NUM_OF_DIRS,
@@ -25,11 +26,13 @@ from dbat.consts import (
     SUN_LIGHT,
     SUN_RISE,
     SUN_SET,
+    auto_pwipe,
 )
 from dbat.db.context_help import boot_context_help
 from dbat.db.disabled import load_disabled
 from dbat.db.etc.bans import Read_Invalid_List, load_banned
 from dbat.db.etc.time_file import read_time_file
+from dbat.db.players.index import build_player_index, clean_pfiles
 from dbat.db.text.levels import load_levels
 from dbat.db.text.socials import read_socials
 from dbat.db.text.textfiles import load_text_pages
@@ -37,6 +40,7 @@ from dbat.db.world.boot import boot_index
 from dbat.dg.dg_scripts import find_trigger
 from dbat.entities.assemblies import assemblyBootAssemblies
 from dbat.entities.game_world import game_now
+from dbat.io.paths import ensure_directory
 from dbat.structs import GameWorld, zone_data
 from dbat.systems.guild import assign_the_guilds
 from dbat.systems.shop import assign_the_shopkeepers
@@ -74,8 +78,18 @@ def boot_db(g: GameWorld) -> None:
     boot_context_help(g)
 
     mud_log("Generating player index.")
-    # build_player_index(g), and ERAPLAYERS from it: P2h
-    # the CRASH directory, the mail system, cleaning out inactive players: P2h-P2i
+    build_player_index(g)
+    if g.ERAPLAYERS <= 0:
+        g.ERAPLAYERS = g.top_of_p_table + 1
+
+    ensure_directory(LIB_PLROBJS + "CRASH")
+
+    mud_log("Booting mail system.")
+    # scan_file(g), the mail file: P2i
+
+    if auto_pwipe:
+        mud_log("Cleaning out inactive players.")
+        clean_pfiles(g)
 
     mud_log("Loading social messages.")
     read_socials(g)

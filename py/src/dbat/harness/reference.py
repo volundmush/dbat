@@ -17,11 +17,16 @@ import shutil
 import sys
 from pathlib import Path
 
-from dbat.consts import CONFIG_FILE
+from dbat.consts import CONFIG_FILE, NEW_OBJ_FILES, RENT_RENTED, RENT_TIMEDOUT
 from dbat.db.db import boot_db
 from dbat.db.etc.auction import auc_save
 from dbat.db.etc.config_file import load_config
 from dbat.db.etc.time_file import save_mud_time
+from dbat.db.fileop import player_path
+from dbat.db.players.aliases import read_aliases, write_aliases
+from dbat.db.players.index import save_player_index
+from dbat.db.players.pfile import load_char, save_char
+from dbat.db.players.script_vars import read_saved_vars, save_char_vars
 from dbat.db.world.guilds import save_guilds
 from dbat.db.world.mobiles import save_mobiles
 from dbat.db.world.objects import save_objects
@@ -30,11 +35,15 @@ from dbat.db.world.shops import save_shops
 from dbat.db.world.triggers import save_triggers
 from dbat.db.world.zones import save_zone
 from dbat.entities.assemblies import assemblySaveAssemblies
+from dbat.entities.characters import clear_char
 from dbat.entities.game_world import game_world_create
 from dbat.harness.statedump import section_of, state_dump
 from dbat.io.files import read_text
+from dbat.io.load_error import load_error
+from dbat.io.reader import fields, line_cursor, text_reader
+from dbat.net.accounts import save_account, userLoad
 from dbat.olc.cedit import save_config
-from dbat.structs import GameWorld
+from dbat.structs import GameWorld, char_data, descriptor_data, player_special_data
 from dbat.util.log import set_logfile
 from dbat.util.rng import circle_srandom
 from dbat.vnum import trig_vnum
@@ -42,6 +51,15 @@ from dbat.vnum import trig_vnum
 __all__ = ["main", "run"]
 
 PINNED_TIME = 1800000000  # the clock, from the boot on, as tools/py_ref.sh and tools/roundtrip.cpp pin it
+
+# The saved trees of players' files, compared file by file both ways (a file one side deleted counts), by directory
+# and suffix, searched under the directory's buckets
+SAVED_TREES = [
+    ("plrfiles", ".plr"),
+    ("plrvars", ".mem"),
+    ("plralias", ".alias"),
+    ("user", ".usr"),
+]
 
 # The saved files the port writes so far, by directory and suffix
 SAVED = [
@@ -63,6 +81,7 @@ SAVED = [
     ("etc", "time"),
     ("etc", "auction"),
     ("etc", "assemblies"),
+    ("plrfiles", "index"),
 ]
 
 
@@ -107,8 +126,48 @@ PENDING = {
 }
 
 
+def _crash_load_save(g: GameWorld, pc: char_data) -> None:
+    """Until P2i ports Crash_load(): the save_char() it makes before loading any objects, for a player whose rent
+    file says they rented or timed out. It saves the character a second time, and each save turns the list of their
+    affects around (save_char() takes them off and puts them back on, newest first)."""
+    path = player_path(NEW_OBJ_FILES, pc.name)
+    if path is None:
+        return
+    for name in (path, path + ".bak"):  # the backup only if the file itself can't be read
+        try:
+            reader = text_reader.open(name)
+        except load_error:
+            continue
+        in_ = line_cursor(reader)
+        in_.next()
+        rentcode = fields(in_.line).number(0)
+        if rentcode in (RENT_RENTED, RENT_TIMEDOUT):
+            save_char(g, pc)
+        return
+
+
 def roundtrip(g: GameWorld) -> None:
-    """Saves what tools/roundtrip.cpp saves, as far as the savers are ported."""
+    """Saves what tools/roundtrip.cpp saves, as far as the savers are ported, in its order."""
+    for i in range(g.top_of_p_table + 1):  # every player, with their script variables and aliases
+        pc = char_data()
+        clear_char(pc)
+        pc.player_specials = player_special_data()
+        pos = load_char(g, g.player_table[i].name, pc)
+        if pos < 0:
+            continue
+        pc.pfilepos = pos  # save_char() skips characters without a player-file position
+        save_char(g, pc)
+        read_saved_vars(pc)
+        save_char_vars(g, pc)
+        read_aliases(g, pc)
+        write_aliases(g, pc)
+        _crash_load_save(g, pc)  # what they carry (Crash_load(), Crash_crashsave()): P2i
+    for _, _, names in os.walk("user"):  # every account, by its file's name
+        for name in names:
+            if name.endswith(".usr"):
+                d = descriptor_data()
+                userLoad(d, name.removesuffix(".usr"))
+                save_account(d)
     for z in g.zones.all():
         save_mobiles(g, z)
         save_objects(g, z)
@@ -122,6 +181,7 @@ def roundtrip(g: GameWorld) -> None:
     save_mud_time(g, g.time_info)
     auc_save(g)
     assemblySaveAssemblies(g)
+    save_player_index(g)
 
 
 def run(ref: Path, out: Path) -> tuple[list[str], bool]:
@@ -183,7 +243,30 @@ def run(ref: Path, out: Path) -> tuple[list[str], bool]:
         ok = ok and not differ
         report.append(f"{directory}/*{suffix}: {len(names) - len(differ)} of {len(names)} the same")
         report += [f"  differs: {directory}/{n}" for n in differ[:20]]
+    for directory, suffix in SAVED_TREES:
+        theirs_files = _tree(ref / "data" / directory, suffix)
+        ours_files = _tree(out / directory, suffix)
+        only_theirs = sorted(theirs_files - ours_files)
+        only_ours = sorted(ours_files - theirs_files)
+        differ = [
+            n
+            for n in sorted(theirs_files & ours_files)
+            if not filecmp.cmp(ref / "data" / directory / n, out / directory / n, shallow=False)
+        ]
+        ok = ok and not (only_theirs or only_ours or differ)
+        same = len(theirs_files & ours_files) - len(differ)
+        report.append(f"{directory}/**/*{suffix}: {same} of {len(theirs_files)} the same")
+        report += [f"  only the C++'s: {directory}/{n}" for n in only_theirs[:10]]
+        report += [f"  only ours: {directory}/{n}" for n in only_ours[:10]]
+        report += [f"  differs: {directory}/{n}" for n in differ[:20]]
     return report, ok
+
+
+def _tree(root: Path, suffix: str) -> set[str]:
+    """The files under root ending in suffix, by their paths under it."""
+    if not root.is_dir():
+        return set()
+    return {str(p.relative_to(root)) for p in root.rglob(f"*{suffix}") if p.is_file()}
 
 
 def main() -> int:

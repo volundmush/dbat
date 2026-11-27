@@ -38,6 +38,7 @@ from dbat.consts import (
     zone_flag,
 )
 from dbat.dg.program import program
+from dbat.dg.vars import var_store
 from dbat.flag_set import flag_set
 from dbat.registry import id_list, id_table, vnum_table
 from dbat.util.cfloat import float32
@@ -1125,7 +1126,7 @@ class trig_data:
     arglist: str = ""
     wait_event: event | None = None
     purged: bool = False
-    var_list: object | None = None  # dg::var_store
+    var_list: var_store = field(default_factory=lambda: var_store())
     next: trig_data | None = None
     id: int = 0
     extracted: bool = False
@@ -1142,7 +1143,7 @@ class script_data:
 
     types: int = 0
     trig_list: trig_data | None = None
-    global_vars: object | None = None  # dg::var_store
+    global_vars: var_store = field(default_factory=lambda: var_store())
     purged: bool = False
     context: int = 0
     next: script_data | None = None
@@ -1583,7 +1584,7 @@ class GameWorld:
     warned_mob_lookup: bool = False
     warned_obj_lookup: bool = False
     event_q: queue | None = None
-    player_table: player_index_element | None = None
+    player_table: list[player_index_element] = field(default_factory=lambda: [])
     top_of_p_table: int = 0
     top_of_p_file: int = 0
     top_idnum: int = 0

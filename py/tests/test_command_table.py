@@ -16,7 +16,7 @@ def test_same_length() -> None:
 
 @pytest.mark.parametrize("case", CASES, ids=lambda c: c.where)
 def test_entry(case: Case) -> None:
-    c = CMD_INFO[case.a[0]]
+    c = CMD_INFO[int(case.a[0])]
     got = [
         fixture(c.command),
         fixture(c.sort_as),

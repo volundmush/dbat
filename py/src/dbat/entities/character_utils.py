@@ -29,40 +29,69 @@ from dbat.consts import (
     SKILL_TABLE_SIZE,
     aff_flag,
     mob_flag,
+    player_flag,
+    pref_flag,
 )
-from dbat.structs import GameWorld, char_data, mob_index_data
+from dbat.entities.accessors import ps_of
+from dbat.flag_set import flag_set
+from dbat.structs import GameWorld, alias_data, char_data, mob_index_data, skill_data
 from dbat.util.cfloat import long_double_times
-from dbat.util.cint import cdiv, int64
+from dbat.util.cint import cdiv, int8, int64
 from dbat.vnum import mob_vnum
 lazy from dbat.systems.races import race_current_form
 
 __all__ = [
+    "char_aff_set",
+    "char_aliases",
     "char_by_id",
     "char_get_class",
     "char_get_level",
+    "char_get_mob_vnum",
+    "char_get_name",
     "char_get_original",
+    "char_get_player_flags",
+    "char_get_pref",
+    "char_get_racial_pref",
     "char_get_skills_base",
+    "char_get_skills_mod",
+    "char_get_skills_perf",
     "char_get_speaking",
+    "char_get_suppressed",
+    "char_get_user",
     "char_is_android",
+    "char_is_animal",
     "char_is_hoshijin",
     "char_is_human",
     "char_is_humanoid",
     "char_is_icer",
     "char_is_konatsu",
     "char_is_majin",
+    "char_is_mob",
     "char_is_npc",
     "char_is_saiyan",
+    "char_is_serpent",
     "char_is_truffle",
     "char_mob_set",
+    "char_plr_flagged",
     "char_reset_aff_abils",
+    "char_set_ki",
+    "char_set_skills_base",
+    "char_set_skills_mod",
+    "char_set_skills_perf",
     "char_set_speaking",
+    "char_set_suppressed",
+    "char_unlink_from_affect_list",
     "clampHealth",
     "getCurKI",
     "getCurPL",
     "getCurST",
+    "getEffBaseKI",
+    "getEffBasePL",
+    "getEffBaseST",
     "getEffMaxPL",
     "getMaxKI",
     "getMaxPL",
+    "getMaxPLTrans",
     "getMaxST",
     "mob_index_of",
     "mob_proto_of",
@@ -184,12 +213,122 @@ def char_reset_aff_abils(ch: char_data) -> None:
     ch.aff_abils = copy.copy(ch.real_abils)
 
 
+def _has_skills(ch: char_data, i: int) -> bool:
+    return not char_is_npc(ch) and ch.player_specials is not None and SKILL_FIRST <= i < SKILL_TABLE_SIZE
+
+
+def _skill_of(ch: char_data, i: int) -> skill_data:
+    """Skill i's values (a copy, as the C++ returns one), all 0 for one not set or an NPC."""
+    if not _has_skills(ch, i):
+        return skill_data()
+    assert ch.player_specials is not None
+    found = ch.player_specials.skills.get(i & 0xFFFF)
+    return copy.copy(found) if found is not None else skill_data()
+
+
+def _change_skill(ch: char_data, i: int, field: str, v: int) -> None:
+    """Changes skill i's field, dropping the skill once nothing is set."""
+    if not _has_skills(ch, i):
+        return
+    assert ch.player_specials is not None
+    skills = ch.player_specials.skills
+    key = i & 0xFFFF
+    s = skills.get(key)
+    if s is None:
+        s = skills[key] = skill_data()
+    setattr(s, field, v)
+    if not s.base and not s.mod and not s.perf:
+        del skills[key]
+
+
 def char_get_skills_base(ch: char_data, i: int) -> int:
-    """Skill i's base, 0 for an NPC or one not set."""
-    if char_is_npc(ch) or ch.player_specials is None or not SKILL_FIRST <= i < SKILL_TABLE_SIZE:
-        return 0
-    skill = ch.player_specials.skills.get(i & 0xFFFF)
-    return skill.base if skill is not None else 0
+    return _skill_of(ch, i).base
+
+
+def char_get_skills_mod(ch: char_data, i: int) -> int:
+    return _skill_of(ch, i).mod
+
+
+def char_get_skills_perf(ch: char_data, i: int) -> int:
+    return _skill_of(ch, i).perf
+
+
+def char_set_skills_base(ch: char_data, i: int, v: int) -> None:
+    _change_skill(ch, i, "base", int8(v))
+
+
+def char_set_skills_mod(ch: char_data, i: int, v: int) -> None:
+    _change_skill(ch, i, "mod", int8(v))
+
+
+def char_set_skills_perf(ch: char_data, i: int, v: int) -> None:
+    _change_skill(ch, i, "perf", int8(v))
+
+
+def char_get_name(ch: char_data) -> str:
+    """An NPC's short description, a PC's name."""
+    return ch.short_descr if char_is_npc(ch) else ch.name
+
+
+def char_get_user(ch: char_data) -> str:
+    """The account the character's connection is logged in to, or "NOUSER"."""
+    if ch.desc is not None and ch.desc.acct.user:
+        return ch.desc.acct.user
+    return "NOUSER"
+
+
+def char_plr_flagged(ch: char_data, flag: player_flag) -> bool:
+    return ch.player_specials is not None and ch.player_specials.player_flags.test(flag)
+
+
+def char_aff_set(ch: char_data, flag: aff_flag, on: bool) -> None:
+    ch.affected_by.set(flag, on)
+
+
+def char_get_player_flags(g: GameWorld, ch: char_data) -> flag_set[player_flag]:
+    """A PC's player flags; an NPC's read as none (and what's written to them is lost, as the C++'s static is)."""
+    ps = ps_of(g, ch, "player_flags")
+    return ps.player_flags if ps is not None else flag_set(player_flag)
+
+
+def char_get_pref(g: GameWorld, ch: char_data) -> flag_set[pref_flag]:
+    """A PC's preferences; an NPC's read as none (and what's written to them is lost)."""
+    ps = ps_of(g, ch, "pref")
+    return ps.pref if ps is not None else flag_set(pref_flag)
+
+
+def char_get_racial_pref(ch: char_data) -> int:
+    return ch.player_specials.racial_pref if ch.player_specials is not None else 0
+
+
+def char_aliases(g: GameWorld, ch: char_data) -> list[alias_data] | None:
+    ps = ps_of(g, ch, "aliases")
+    return ps.aliases if ps is not None else None
+
+
+def char_set_ki(ch: char_data, v: int) -> None:
+    """Does nothing: the C++'s is empty."""
+
+
+def char_get_suppressed(ch: char_data) -> int:
+    return 0
+
+
+def char_set_suppressed(ch: char_data, v: int) -> None:
+    """Does nothing: the C++'s is empty."""
+
+
+def char_is_mob(g: GameWorld, ch: char_data) -> bool:
+    """An NPC with a prototype (a prototype goes only after every copy of it)."""
+    return char_is_npc(ch) and ch.nr is not None
+
+
+def char_get_mob_vnum(g: GameWorld, mob: char_data) -> mob_vnum | None:
+    return mob.nr if char_is_mob(g, mob) else None
+
+
+def char_unlink_from_affect_list(g: GameWorld, ch: char_data) -> None:
+    g.affect_list.remove(ch.id, ch)
 
 
 def mob_proto_of(g: GameWorld, vnum: mob_vnum | None) -> char_data | None:

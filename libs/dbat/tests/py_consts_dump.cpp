@@ -3083,6 +3083,7 @@ int main()
   value("dbat/pfdefaults.hpp", "PFDEF_LPLAY", dump(PFDEF_LPLAY));
   value("dbat/pfdefaults.hpp", "PFDEF_BOARD", dump(PFDEF_BOARD));
   value("dbat/pfdefaults.hpp", "PFDEF_SPEAKING", dump(PFDEF_SPEAKING));
+  value("dbat/pfdefaults.hpp", "PFDEF_OLC", dump(PFDEF_OLC));
   value("dbat/pfdefaults.hpp", "PFDEF_FEAT_POINTS", dump(PFDEF_FEAT_POINTS));
   value("dbat/pfdefaults.hpp", "PFDEF_CRANK", dump(PFDEF_CRANK));
   value("dbat/pfdefaults.hpp", "PFDEF_ETHIC_ALIGNMENT", dump(PFDEF_ETHIC_ALIGNMENT));

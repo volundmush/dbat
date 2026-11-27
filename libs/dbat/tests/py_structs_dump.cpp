@@ -1205,7 +1205,7 @@ std::string dump_struct(const trig_data &x)
   out += std::string(out.size() > 1 ? "," : "") + "\"arglist\":" + dump(x.arglist);
   out += std::string(out.size() > 1 ? "," : "") + "\"wait_event\":" + dump(x.wait_event);
   out += std::string(out.size() > 1 ? "," : "") + "\"purged\":" + dump(x.purged);
-  out += std::string(out.size() > 1 ? "," : "") + "\"var_list\":" + std::string(R"({"t":"opaque"})");
+  out += std::string(out.size() > 1 ? "," : "") + "\"var_list\":" + dump(x.var_list);
   out += std::string(out.size() > 1 ? "," : "") + "\"next\":" + dump(x.next);
   out += std::string(out.size() > 1 ? "," : "") + "\"id\":" + dump(x.id);
   out += std::string(out.size() > 1 ? "," : "") + "\"extracted\":" + dump(x.extracted);
@@ -1219,7 +1219,7 @@ std::string dump_struct(const script_data &x)
   std::string out = "{";
   out += std::string(out.size() > 1 ? "," : "") + "\"types\":" + dump(x.types);
   out += std::string(out.size() > 1 ? "," : "") + "\"trig_list\":" + dump(x.trig_list);
-  out += std::string(out.size() > 1 ? "," : "") + "\"global_vars\":" + std::string(R"({"t":"opaque"})");
+  out += std::string(out.size() > 1 ? "," : "") + "\"global_vars\":" + dump(x.global_vars);
   out += std::string(out.size() > 1 ? "," : "") + "\"purged\":" + dump(x.purged);
   out += std::string(out.size() > 1 ? "," : "") + "\"context\":" + dump(x.context);
   out += std::string(out.size() > 1 ? "," : "") + "\"next\":" + dump(x.next);
