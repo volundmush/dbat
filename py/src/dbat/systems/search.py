@@ -1,11 +1,15 @@
-"""Finding things by name, as libs/dbat/src/systems/search.cpp: so far isname()."""
+"""Finding things, as libs/dbat/src/systems/search.cpp: so far isname() and finding objects by vnum."""
 
 from __future__ import annotations
 
+from dbat.entities.accessors import obj_by_id
+from dbat.registry import id_list
+from dbat.structs import GameWorld, obj_data
 from dbat.util.ctype import is_digit
 from dbat.util.stringutils import is_abbrev, parse_int, str_eq_nocase
+from dbat.vnum import obj_vnum
 
-__all__ = ["isname"]
+__all__ = ["get_obj_in_list_num", "get_obj_num", "isname"]
 
 
 def isname(str_: str, namelist: str) -> bool:
@@ -28,3 +32,20 @@ def isname(str_: str, namelist: str) -> bool:
         if end == len(namelist):
             return False
         start = end + 1
+
+
+def get_obj_in_list_num(g: GameWorld, num: obj_vnum, list_: id_list) -> obj_data | None:
+    """The first object of the list (newest first) of that vnum."""
+    for id_ in list_.ids():
+        i = obj_by_id(g, id_)
+        if i is not None and i.item_number == num:
+            return i
+    return None
+
+
+def get_obj_num(g: GameWorld, nr: obj_vnum) -> obj_data | None:
+    """The first object in the world (newest first) of that vnum."""
+    for _, i in g.objects.visit():
+        if i.item_number == nr:
+            return i
+    return None

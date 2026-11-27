@@ -4,6 +4,7 @@ steps not ported yet are listed where they go, so the order stays the C++'s."""
 from __future__ import annotations
 
 from dbat.commands.act_social import create_command_list
+from dbat.commands.other.dragonballs import load_shadow_dragons
 from dbat.consts import (
     ADMLVL_GOD,
     DB_BOOT_GLD,
@@ -37,6 +38,7 @@ from dbat.db.etc.time_file import read_time_file
 from dbat.db.house import House_boot
 from dbat.db.objsave import update_obj_file
 from dbat.db.players.index import build_player_index, clean_pfiles
+from dbat.db.reset import reset_zone
 from dbat.db.text.levels import load_levels
 from dbat.db.text.socials import read_socials
 from dbat.db.text.textfiles import load_text_pages
@@ -60,9 +62,10 @@ from dbat.vnum import mob_vnum, obj_vnum, room_vnum, trig_vnum
 __all__ = ["boot_db", "boot_world", "check_start_rooms", "renum_world", "renum_zone_table", "reset_time"]
 
 
-def boot_db(g: GameWorld) -> None:
-    """Loads the game, in the C++'s order, as far as it's ported (up to the zone resets, P3); load_error if a file
-    can't be loaded (the C++ logs it and exits)."""
+def boot_db(g: GameWorld, *, stop_at_first_reset: bool = False) -> None:
+    """Loads the game, in the C++'s order, and resets every zone; load_error if a file can't be loaded (the C++ logs
+    it and exits). stop_at_first_reset is for the harness: it stops where tools/py_ref.sh's file I/O reference (P2)
+    stops, with everything loaded and nothing reset yet."""
     mud_log("Boot db -- BEGIN.")
     mud_log("Resetting the game time:")
     reset_time(g)
@@ -148,6 +151,19 @@ def boot_db(g: GameWorld) -> None:
             mud_log("SYSERR: {}", e.text())
             raise SystemExit(1) from None
 
+    if stop_at_first_reset:
+        return
+
+    for i in g.zones.all():
+        mud_log("Resetting #{:d}: {} (rooms {:d}-{:d}).", i.number, i.name, i.bot, i.top)
+        reset_zone(g, i)
+
+    g.reset_q.clear()
+
+    g.boot_time = game_now(g)
+
+    mud_log("Boot db -- DONE.")
+
 
 def reset_time(g: GameWorld) -> None:
     """The game's time and weather, from etc/time and the clock."""
@@ -229,7 +245,7 @@ def boot_world(g: GameWorld) -> None:
         boot_index(g, DB_BOOT_GLD)
     if g.SELFISHMETER >= 10:
         mud_log("Loading Shadow Dragons.")
-        raise NotImplementedError("load_shadow_dragons(): putting mobs in the world is P3")
+        load_shadow_dragons(g)
 
 
 def check_start_rooms(g: GameWorld) -> None:

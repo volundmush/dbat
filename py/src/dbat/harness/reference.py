@@ -3,9 +3,10 @@
     python -m dbat.harness.reference REF OUT
 
 REF is what tools/py_ref.sh made: REF/orig, the data as it was, and REF/data, after the C++ booted it, wrote
-statedump.txt and saved every file back. This copies REF/orig to OUT, boots it as far as the port goes, writes its
-statedump.txt and saves the files whose savers are ported, then compares: each ported section of the dump, and
-each saved file. Exits 0 if all of it matches.
+statedump.txt and saved every file back; REF/mode says where it stopped (at the first zone reset, or after the boot
+and any further resets), and the port stops there too. This copies REF/orig to OUT, boots it, writes its
+statedump.txt and saves the files, then compares: each section of the dump, and each saved file. Exits 0 if all of
+it matches.
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ from dbat.db.players.aliases import read_aliases, write_aliases
 from dbat.db.players.index import save_player_index
 from dbat.db.players.pfile import load_char, save_char
 from dbat.db.players.script_vars import read_saved_vars, save_char_vars
+from dbat.db.reset import reset_zone
 from dbat.db.world.guilds import save_guilds
 from dbat.db.world.mobiles import save_mobiles
 from dbat.db.world.objects import save_objects
@@ -144,6 +146,23 @@ def roundtrip(g: GameWorld) -> None:
     House_save_control(g)
 
 
+def _mode(ref: Path) -> tuple[str, int]:
+    """Where tools/py_ref.sh stopped the C++ (its REF/mode file): "first-reset" (P2) or "boot", and how many times
+    every zone was reset again after the boot. A reference from before the file existed stopped at the first reset."""
+    try:
+        words = read_text(ref / "mode").split()
+    except FileNotFoundError:
+        return "first-reset", 0
+    return words[0], int(words[1])
+
+
+def reset_every_zone(g: GameWorld, n: int) -> None:
+    """tools/statedump.cpp's reset_every_zone(): every zone reset, in order, n times over."""
+    for _ in range(n):
+        for z in g.zones.all():
+            reset_zone(g, z)
+
+
 def run(ref: Path, out: Path) -> tuple[list[str], bool]:
     """Boots and saves a copy of ref/orig in out; a report of what matches the C++'s, and whether all of it does."""
     if out.exists():
@@ -159,7 +178,10 @@ def run(ref: Path, out: Path) -> tuple[list[str], bool]:
             load_config(g)
             circle_srandom(g, 12345)  # as tools/py_ref.sh pins them, when boot_db() starts
             g.pinned_time = PINNED_TIME
-            boot_db(g)
+            mode, resets = _mode(ref)
+            boot_db(g, stop_at_first_reset=mode == "first-reset")
+            if resets:
+                reset_every_zone(g, resets)
             sections = state_dump(g, "statedump.txt")
             roundtrip(g)
     finally:

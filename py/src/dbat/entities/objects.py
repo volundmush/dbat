@@ -3,10 +3,9 @@ spots duplicated ones."""
 
 from __future__ import annotations
 
-import copy
 import dataclasses
 
-from dbat.consts import ITEM_FOOD, SPELLBOOK_SIZE, VAL_FOOD_FOODVAL, extra_flag
+from dbat.consts import ADMLVL_GOD, ITEM_FOOD, LOG_BRF, SPELLBOOK_SIZE, VAL_FOOD_FOODVAL, extra_flag
 from dbat.dg.dg_db_scripts import assign_triggers
 from dbat.dg.dg_handler import copy_proto_script
 from dbat.dg.dg_lookup import dg_new_obj_uid, obj_register, obj_unregister
@@ -24,12 +23,13 @@ from dbat.entities.accessors import (
     obj_set_unique_id,
     obj_set_value,
 )
+from dbat.entities.character_utils import char_get_name
 from dbat.entities.game_world import game_now
 from dbat.structs import GameWorld, obj_data, obj_index_data, obj_spellbook_spell
-from dbat.util.log import mud_log
+from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import circle_random
-from dbat.value_semantics import reset
-from dbat.vnum import obj_vnum
+from dbat.value_semantics import assign, reset
+from dbat.vnum import obj_vnum, raw_or_none
 
 __all__ = [
     "add_unique_id",
@@ -44,6 +44,7 @@ __all__ = [
     "obj_proto_of",
     "obj_retire",
     "read_object",
+    "remove_unique_id",
 ]
 
 NUM_OBJ_UNIQUE_POOLS = 5000
@@ -96,9 +97,7 @@ _POINTERS = frozenset({"carried_by", "worn_by", "in_obj", "script"})
 def obj_assign(obj: obj_data, proto: obj_data) -> None:
     """`*obj = *proto`: every field copied by value (its lists, flags, affects, extra descriptions and spellbook are
     obj's own), but the pointers to other entities shared."""
-    for f in dataclasses.fields(proto):
-        v = getattr(proto, f.name)
-        setattr(obj, f.name, v if f.name in _POINTERS else copy.deepcopy(v))
+    assign(obj, proto, pointers=_POINTERS)
 
 
 def add_unique_id(g: GameWorld, obj: obj_data) -> None:
@@ -141,7 +140,31 @@ def obj_retire(g: GameWorld, obj: obj_data) -> None:
 
 
 def _log_dupe_objects(g: GameWorld, obj1: obj_data, obj2: obj_data) -> None:
-    raise NotImplementedError("logging a duplicated object (rooms' names, carriers): P3")
+    mudlog(
+        g,
+        LOG_BRF,
+        ADMLVL_GOD,
+        True,
+        "DUPE: Dupe object found: {} [{:d}] [{:d}:{:d}]",
+        obj1.short_description or "<No name>",
+        raw_or_none(obj_get_vnum(g, obj1)),
+        obj_get_generation(obj1),
+        obj_get_unique_id(obj1),
+    )
+    for which, o in (("First", obj1), ("Newer", obj2)):
+        room = g.rooms.find(o.in_room) if o.in_room is not None else None
+        mudlog(
+            g,
+            LOG_BRF,
+            ADMLVL_GOD,
+            True,
+            "DUPE: " + which + ": In room: {:d} ({}), In object: {}, Carried by: {}, Worn by: {}",
+            raw_or_none(o.in_room),
+            "Nowhere" if o.in_room is None else (room.name if room is not None else ""),
+            o.in_obj.short_description if o.in_obj is not None else "None",
+            char_get_name(o.carried_by) if o.carried_by is not None else "Nobody",
+            char_get_name(o.worn_by) if o.worn_by is not None else "Nobody",
+        )
 
 
 def check_unique_id(g: GameWorld, obj: obj_data | None) -> None:

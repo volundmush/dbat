@@ -18,7 +18,9 @@ from dbat.consts import (
 )
 from dbat.db.etc.hcontrol import house_flags_number
 from dbat.dg.dg_lookup import obj_by_id
+from dbat.dg.dg_scripts import trig_get_vnum
 from dbat.dg.program import program
+from dbat.entities.accessors import char_get_armor, char_get_cooldown
 from dbat.entities.character_utils import (
     char_by_id,
     char_get_class,
@@ -31,7 +33,7 @@ from dbat.entities.character_utils import (
 from dbat.entities.objects import obj_get_vnum
 from dbat.flag_set import FLAG_WORDS, flag_set
 from dbat.io.files import encode
-from dbat.structs import GameWorld, extra_descr_data
+from dbat.structs import GameWorld, extra_descr_data, script_data
 from dbat.util.cint import int16
 from dbat.util.formatting import str_format
 from dbat.vnum import raw_or_none, trig_vnum
@@ -407,6 +409,209 @@ def boards(g: GameWorld, out: TextIO) -> None:
         b = b.next
 
 
+def _ids(ids: list[int]) -> str:
+    return "".join(str_format(" {:d}", i) for i in ids)
+
+
+def _script_of(g: GameWorld, sc: script_data | None, out: TextIO) -> None:
+    """What a script attached to an instance holds: its triggers' vnums and its global variables, newest first."""
+    if sc is None:
+        return
+    vnums = ""
+    t = sc.trig_list
+    while t is not None:
+        vnums += str_format(" {:d}", trig_get_vnum(g, t))
+        t = t.next
+    out.write(str_format("  script types {:d} purged {:d} triggers{}\n", sc.types, int(sc.purged), vnums))
+    for v in sc.global_vars:
+        out.write(str_format("  var {} {} context {:d}\n", text(v.name), text(v.value), v.context))
+
+
+def world(g: GameWorld, out: TextIO) -> None:
+    """The world's counters: the RNG, the next ids, and how many instances each prototype has."""
+    out.write(
+        str_format(
+            "world seed {:d} mob_id {:d} obj_id {:d} trig_id {:d} assassins {:d} boot {:d} resets {:d}\n",
+            g.rng_seed,
+            g.max_mob_id,
+            g.max_obj_id,
+            g.max_trig_id,
+            g.number_of_assassins,
+            g.boot_time,
+            len(g.reset_q),
+        )
+    )
+    for vnum, ix in g.mob_index.visit():
+        if ix.number:
+            out.write(str_format("count mob {:d} {:d}\n", vnum, ix.number))
+    for vnum, oix in g.obj_index.visit():
+        if oix.number:
+            out.write(str_format("count obj {:d} {:d}\n", vnum, oix.number))
+    for vnum, tix in g.trig_index.visit():
+        if tix.number:
+            out.write(str_format("count trig {:d} {:d}\n", vnum, tix.number))
+
+
+def object_instances(g: GameWorld, out: TextIO) -> None:
+    """Every object, newest first: where it is and what it is now."""
+    for id_, o in g.objects.visit():
+        out.write(
+            str_format(
+                "object {:d} vnum {:d} room {:d} in {:d} carried {:d} worn {:d} on {:d} loaded {:d} {}\n",
+                id_,
+                raw_or_none(o.item_number),
+                raw_or_none(o.in_room),
+                o.in_obj.id if o.in_obj is not None else 0,
+                o.carried_by.id if o.carried_by is not None else 0,
+                o.worn_by.id if o.worn_by is not None else 0,
+                o.worn_on,
+                raw_or_none(o.room_loaded),
+                text(o.short_description),
+            )
+        )
+        out.write(
+            str_format(
+                "  type {:d} level {:d} weight {:d} cost {:d}/{:d} timer {:d} size {:d} unique {:d} generation {:d} "
+                "lload {:d} values{}\n",
+                o.type_flag,
+                o.level,
+                o.weight,
+                o.cost,
+                o.cost_per_day,
+                o.timer,
+                o.size,
+                o.unique_id,
+                o.generation,
+                o.lload,
+                _ids(o.value),
+            )
+        )
+        out.write(
+            str_format(
+                "  extra {} wear {} affects {} name {} desc {} healcharge {:d} foob {:d} posted {:d}/{:d}\n",
+                bits(o.extra_flags),  # pyright: ignore[reportArgumentType]
+                bits(o.wear_flags),  # pyright: ignore[reportArgumentType]
+                bits(o.bitvector),  # pyright: ignore[reportArgumentType]
+                text(o.name),
+                text(o.description),
+                o.healcharge,
+                o.foob,
+                o.posted_to_uid,
+                o.posttype,
+            )
+        )
+        for a in o.affected:
+            if a.location or a.modifier:
+                out.write(str_format("  apply {:d} {:d} {:d}\n", a.location, a.modifier, a.specific))
+        if o.contains:
+            out.write(f"  contains{_ids(o.contains.ids())}\n")
+        scripts(o.proto_script, out)
+        _script_of(g, o.script, out)
+
+
+def char_instances(g: GameWorld, out: TextIO) -> None:
+    """Every character, newest first."""
+    for id_, c in g.characters.visit():
+        out.write(
+            str_format(
+                "char {:d} vnum {:d} room {:d} home {:d} pos {:d} level {:d} race {:d} class {:d} sex {:d} size {:d} "
+                "align {:d} {}\n",
+                id_,
+                raw_or_none(c.nr),
+                raw_or_none(c.in_room),
+                raw_or_none(c.hometown),
+                c.position,
+                c.level,
+                c.race,
+                c.chclass,
+                c.sex,
+                c.size,
+                c.alignment,
+                text(c.short_descr),
+            )
+        )
+        out.write(
+            str_format(
+                "  base {:d} {:d} {:d} max {:d} {:d} {:d} {:d} health {} energy {} stamina {} life {} "
+                "suppression {:d}\n",
+                c.basepl,
+                c.baseki,
+                c.basest,
+                c.max_hit,
+                c.max_mana,
+                c.max_move,
+                c.max_ki,
+                c.health,
+                c.energy,
+                c.stamina,
+                c.life,
+                c.suppression,
+            )
+        )
+        out.write(
+            str_format(
+                "  gold {:d} exp {:d} looks {:d} {:d} {:d} {:d} {:d} height {:d} weight {:d} carry {:d} {:d} "
+                "lastpl {:d} timer {:d} cooldown {:d}\n",
+                c.gold,
+                c.exp,
+                c.hairl,
+                c.hairs,
+                c.hairc,
+                c.skin,
+                c.eye,
+                c.height,
+                c.weight,
+                c.carry_weight,
+                c.carry_items,
+                c.lastpl,
+                c.timer,
+                char_get_cooldown(c),
+            )
+        )
+        t, r, a = c.time, c.real_abils, c.aff_abils
+        out.write(
+            str_format(
+                "  time {:d} {:d} {:d} {:d} {:d} abils {:d} {:d} {:d} {:d} {:d} {:d} aff {:d} {:d} {:d} {:d} {:d} "
+                "{:d}\n",
+                t.birth,
+                t.created,
+                t.maxage,
+                t.logon,
+                t.played,
+                r.str,
+                r.intel,
+                r.wis,
+                r.dex,
+                r.con,
+                r.cha,
+                a.str,
+                a.intel,
+                a.wis,
+                a.dex,
+                a.con,
+                a.cha,
+            )
+        )
+        out.write(
+            str_format(
+                "  act {} affected {} body {} armor {:d}\n",
+                bits(c.mob_flags),  # pyright: ignore[reportArgumentType]
+                bits(c.affected_by),  # pyright: ignore[reportArgumentType]
+                bits(c.bodyparts),  # pyright: ignore[reportArgumentType]
+                char_get_armor(c),
+            )
+        )
+        eq = "".join(str_format(" {:d}={:d}", i, e.id) for i, e in enumerate(c.equipment) if e is not None)
+        if eq:
+            out.write(f"  equipment{eq}\n")
+        if c.carrying:
+            out.write(f"  carrying{_ids(c.carrying.ids())}\n")
+        for af in c.affected:
+            out.write(str_format("  affect {:d} {:d} {:d} {:d}\n", af.type, af.duration, af.modifier, af.location))
+        scripts(c.proto_script, out)
+        _script_of(g, c.script, out)
+
+
 # The sections in the order the C++ writes them, by the first word of their lines; those ported so far have a
 # writer. A section's indented lines belong to the line before them.
 SECTIONS: list[tuple[str, tuple[str, ...], Callable[[GameWorld, TextIO], None] | None]] = [
@@ -421,6 +626,9 @@ SECTIONS: list[tuple[str, tuple[str, ...], Callable[[GameWorld, TextIO], None] |
     ("houses", ("house",), houses),
     ("mail", ("letter",), mail),
     ("boards", ("board",), boards),
+    ("world", ("world", "count"), world),
+    ("objects instances", ("object",), object_instances),
+    ("characters", ("char",), char_instances),
 ]
 
 

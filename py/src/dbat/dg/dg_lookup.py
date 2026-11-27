@@ -3,15 +3,37 @@
 from __future__ import annotations
 
 from dbat.consts import MOB_ID_BASE, MOB_ID_MAX, OBJ_ID_BASE, OBJ_ID_MAX
-from dbat.entities.character_utils import char_by_id
-from dbat.structs import GameWorld, obj_data
+from dbat.entities.accessors import char_by_id, obj_by_id
+from dbat.structs import GameWorld, char_data, obj_data
 from dbat.util.log import mud_log
 
-__all__ = ["dg_new_mob_uid", "dg_new_obj_uid", "obj_by_id", "obj_register", "obj_unregister"]
+__all__ = [
+    "char_register",
+    "char_unregister",
+    "dg_new_mob_uid",
+    "dg_new_obj_uid",
+    "obj_by_id",
+    "obj_register",
+    "obj_unregister",
+]
 
 
-def obj_by_id(g: GameWorld, id_: int) -> obj_data | None:
-    return g.objects.find(id_)
+def char_register(g: GameWorld, ch: char_data) -> None:
+    """Never keep two entities under one id: the newcomer replaces the other, which can no longer be found."""
+    id_ = ch.id
+    if g.characters.add(id_, ch):
+        return
+    if g.characters.find(id_) is ch:
+        return
+    mud_log("SYSERR: char_register: uid {:d} already maps to another character; replacing it with this character.", id_)
+    other = g.characters.find(id_)
+    assert other is not None
+    g.characters.remove(id_, other)
+    g.characters.add(id_, ch)
+
+
+def char_unregister(g: GameWorld, ch: char_data) -> None:
+    g.characters.remove(ch.id, ch)
 
 
 def obj_register(g: GameWorld, obj: obj_data) -> None:

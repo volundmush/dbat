@@ -2,8 +2,12 @@
 
 Runs when DBAT_REF names one or more (separated by ":"), as:
 
-    tools/py_ref.sh libs/dbat/tests/fixtures/world $TMP/ref-fixture
-    DBAT_REF=$TMP/ref-fixture uv run pytest tests/test_reference.py
+    tools/py_ref.sh libs/dbat/tests/fixtures/world $TMP/ref-fixture               # stopped at the first reset (P2)
+    tools/py_ref.sh --boot libs/dbat/tests/fixtures/world $TMP/ref-boot           # after the whole boot (P3)
+    tools/py_ref.sh --boot --resets 2 libs/dbat/tests/fixtures/world $TMP/ref-r2  # and two more rounds of resets
+    DBAT_REF=$TMP/ref-fixture:$TMP/ref-boot:$TMP/ref-r2 uv run pytest tests/test_reference.py
+
+(Make one reference at a time: each runs a server, and they would all listen on the same port.)
 """
 
 from __future__ import annotations

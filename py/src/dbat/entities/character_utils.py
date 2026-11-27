@@ -33,11 +33,16 @@ from dbat.consts import (
     NUM_WEARS,
     RACE_ANDROID,
     RACE_ANIMAL,
+    RACE_BIO,
+    RACE_DEMON,
+    RACE_DRAGON,
+    RACE_HALFBREED,
     RACE_HOSHIJIN,
     RACE_HUMAN,
     RACE_ICER,
     RACE_KONATSU,
     RACE_MAJIN,
+    RACE_NAMEK,
     RACE_OGRE,
     RACE_SAIBA,
     RACE_SAIYAN,
@@ -53,27 +58,34 @@ from dbat.consts import (
     SKILL_LANG_COMMON,
     SKILL_TABLE_SIZE,
     aff_flag,
+    body_part,
     mob_flag,
     player_flag,
     pref_flag,
+    room_flag,
 )
-from dbat.entities.accessors import ps_of
-from dbat.flag_set import flag_set
+from dbat.entities.accessors import char_by_id, ps_of
+from dbat.entities.room_utils import room_flagged
+from dbat.flag_set import flag_from_index, flag_set
 from dbat.structs import GameWorld, alias_data, char_data, mob_index_data, skill_data
 from dbat.util.cfloat import long_double_times
 from dbat.util.cint import cdiv, int8, int64
 from dbat.util.formatting import Formattable, str_format
-from dbat.vnum import mob_vnum
+from dbat.vnum import mob_vnum, room_vnum
 lazy from dbat.systems.races import race_current_form
 
 __all__ = [
     "char_aff_flagged",
     "char_aff_set",
     "char_aliases",
+    "char_body_flagged",
+    "char_body_set",
     "char_by_id",
+    "char_ether_stream",
     "char_get_class",
     "char_get_class_ranks",
     "char_get_level",
+    "char_get_mob_spec",
     "char_get_mob_vnum",
     "char_get_name",
     "char_get_original",
@@ -90,8 +102,11 @@ __all__ = [
     "char_is_andsix",
     "char_is_animal",
     "char_is_bardock",
+    "char_is_bio",
     "char_is_blackguard",
     "char_is_dabura",
+    "char_is_demon",
+    "char_is_dragon",
     "char_is_dragon_disciple",
     "char_is_duelist",
     "char_is_dwarven_defender",
@@ -99,6 +114,7 @@ __all__ = [
     "char_is_evil",
     "char_is_ginyu",
     "char_is_good",
+    "char_is_halfbreed",
     "char_is_hierophant",
     "char_is_horizon_walker",
     "char_is_hoshijin",
@@ -115,6 +131,7 @@ __all__ = [
     "char_is_mob",
     "char_is_mystic_theurge",
     "char_is_nail",
+    "char_is_namek",
     "char_is_neutral",
     "char_is_npc",
     "char_is_piccolo",
@@ -126,9 +143,12 @@ __all__ = [
     "char_is_thaumaturgist",
     "char_is_truffle",
     "char_is_tsuna",
+    "char_mob_flagged",
     "char_mob_set",
     "char_plr_flagged",
     "char_plr_set",
+    "char_prf_flagged",
+    "char_prf_set",
     "char_reset_aff_abils",
     "char_set_ki",
     "char_set_skills_base",
@@ -154,6 +174,7 @@ __all__ = [
     "mob_index_of",
     "mob_proto_of",
     "race_get_size",
+    "room_planet_zenith",
     "send_to_char",
     "speednar",
 ]
@@ -173,10 +194,6 @@ def clampHealth(val: float) -> float:
 def char_is_npc(ch: char_data) -> bool:
     """No player_specials is what makes a character an NPC."""
     return ch.player_specials is None
-
-
-def char_by_id(g: GameWorld, id_: int) -> char_data | None:
-    return g.characters.find(id_)
 
 
 def char_get_original(g: GameWorld, ch: char_data) -> char_data | None:
@@ -657,3 +674,77 @@ def send_to_char(g: GameWorld, ch: char_data, fmt: str, *args: Formattable) -> i
     if ch.desc is not None and text:
         raise NotImplementedError("send_to_char() to a connected character: write_to_output() is P4")
     return 0
+
+
+def char_body_set(ch: char_data, where: int, on: bool) -> None:
+    part = flag_from_index(body_part, where)
+    if part is not None:
+        ch.bodyparts.set(part, on)
+
+
+def char_body_flagged(ch: char_data, where: int) -> bool:
+    part = flag_from_index(body_part, where)
+    return part is not None and ch.bodyparts.test(part)
+
+
+def char_mob_flagged(ch: char_data, flag: mob_flag) -> bool:
+    return char_is_npc(ch) and ch.mob_flags.test(flag)
+
+
+def char_is_halfbreed(ch: char_data) -> bool:
+    return ch.race == RACE_HALFBREED
+
+
+def char_is_namek(ch: char_data) -> bool:
+    return ch.race == RACE_NAMEK
+
+
+def char_is_dragon(ch: char_data) -> bool:
+    return ch.race == RACE_DRAGON
+
+
+def char_is_bio(ch: char_data) -> bool:
+    return ch.race == RACE_BIO
+
+
+def char_is_demon(ch: char_data) -> bool:
+    return ch.race == RACE_DEMON
+
+
+def char_prf_flagged(g: GameWorld, ch: char_data, flag: pref_flag) -> bool:
+    return char_get_pref(g, ch).test(flag)
+
+
+def char_prf_set(g: GameWorld, ch: char_data, flag: pref_flag, on: bool) -> None:
+    char_get_pref(g, ch).set(flag, on)
+
+
+def char_get_mob_spec(g: GameWorld, ch: char_data) -> object | None:
+    """The special procedure of ch's prototype, if ch is a mob."""
+    if not char_is_mob(g, ch):
+        return None
+    ix = mob_index_of(g, ch.nr)
+    assert ix is not None
+    return ix.func
+
+
+def room_planet_zenith(g: GameWorld, room: room_vnum | None) -> bool:
+    """(room_utils.cpp) Whether room is on Zenith."""
+    if room is None:
+        return False
+    v = room.value
+    return 3400 <= v <= 3599 or 62900 <= v <= 62999 or v == 19600
+
+
+def char_ether_stream(g: GameWorld, ch: char_data) -> bool:
+    """Whether ch is where the ether stream flows (Earth, Aether, Namek or Zenith)."""
+    # race_current_form() gets here for characters not in a room, such as saving during logout
+    if ch.in_room is None:
+        return False
+    r = ch.in_room
+    return (
+        room_flagged(g, r, room_flag.earth)
+        or room_flagged(g, r, room_flag.aether)
+        or room_flagged(g, r, room_flag.namek)
+        or room_planet_zenith(g, r)
+    )

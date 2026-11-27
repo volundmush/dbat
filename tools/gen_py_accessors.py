@@ -9,6 +9,8 @@ An accessor whose body is one of these shapes is written as a Python function of
   ps = ps_of(g, ch, "f"); return ps ? ps->a : <default>;     a player-only field read (an NPC's reads the default,
   ps = ps_of(g, ch, "f"); if (ps) return ps->a; return {};    logged)
   ps = ps_of(g, ch, "f"); if (ps) ps->a = v;                  a player-only field written (an NPC's isn't, logged)
+  return p->x_uid ? char_by_id(g, p->x_uid) : nullptr;       an entity held by its id (obj_by_id too)
+  p->x_uid = v ? char_get_id(v) : 0;                          and set (obj_get_id too)
 
 A value is narrowed to the function's own parameter or return type as C++ converts it (int8, uint8, int16, uint16,
 float32, bool): the fields narrow too (dbat.structs), so this only matters where the types differ. A flag_set given to
@@ -47,6 +49,8 @@ SHAPES = [
     ("ps_get", re.compile(rf"\{{ {PS} return ps \? ps -> ({PATH}) : (.+?) ; \}}")),
     ("ps_get_empty", re.compile(rf"\{{ {PS} if \( ps \) return ps -> ({PATH}) ; return \{{ \}} ; \}}")),
     ("ps_set", re.compile(rf"\{{ {PS} if \( ps \) ps -> ({PATH}) = (\w+) ; \}}")),
+    ("uid_get", re.compile(rf"\{{ return (\w+) -> ({PATH}) \? (char|obj)_by_id \( g , \1 -> \2 \) : nullptr ; \}}")),
+    ("uid_set", re.compile(rf"\{{ (\w+) -> ({PATH}) = (\w+) \? (?:char|obj)_get_id \( \3 \) : 0 ; \}}")),
 ]
 DEFAULTS = {"0": "0", "room_vnum { 0 }": "room_vnum(0)", "zone_vnum { 0 }": "zone_vnum(0)", "nullptr": "None"}
 
@@ -195,6 +199,14 @@ def make(c: ci.Cursor, text: str, mapper: structs.Mapper) -> Accessor | None:
                 f"ps = ps_of(g, {m[1]}, {m[2]!r})",
                 f"return {f'{wrap}({value})' if wrap else value} if ps is not None else {default}",
             ]
+        elif kind == "uid_get":
+            if m[1] not in args or "g" not in args:
+                return None
+            body = [f"return {m[3]}_by_id(g, {m[1]}.{path_py(m[2])}) if {m[1]}.{path_py(m[2])} else None"]
+        elif kind == "uid_set":
+            if m[1] not in args or m[3] != args[-1]:
+                return None
+            body = [f"{m[1]}.{path_py(m[2])} = {m[3]}.id if {m[3]} is not None else 0"]
         else:  # ps_set
             if m[1] not in args or m[4] != args[-1] or "g" not in args:
                 return None
@@ -226,6 +238,16 @@ from dbat.util.log import mud_log
 from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, raw_or_none, room_vnum, shop_vnum, trig_vnum, zone_vnum
 
 
+def char_by_id(g: GameWorld, id_: int) -> char_data | None:
+    """(dg_lookup.cpp) The character of that id, if there is one."""
+    return g.characters.find(id_)
+
+
+def obj_by_id(g: GameWorld, id_: int) -> obj_data | None:
+    """(dg_lookup.cpp) The object of that id, if there is one."""
+    return g.objects.find(id_)
+
+
 def ps_of(g: GameWorld, ch: char_data, field: str) -> player_special_data | None:
     """A PC's player_specials; for an NPC, logs which field was wanted and gives None. (The C++ logs a backtrace
     too.)"""
@@ -245,7 +267,7 @@ def write(made: list[Accessor]) -> None:
         for _, t in a.params:
             words |= set(re.findall(r"\w+", t))
         words |= set(re.findall(r"\w+", a.returns))
-    struct_names = sorted(words & set(dbat.structs.__all__) | {"GameWorld", "char_data", "player_special_data"})
+    struct_names = sorted(words & set(dbat.structs.__all__) | {"GameWorld", "char_data", "obj_data", "player_special_data"})
     enum_names = sorted(n for n in words if isinstance(getattr(dbat.consts, n, None), type))
     imports = [f"from dbat.structs import {', '.join(struct_names)}"]
     if "id_list" in words:

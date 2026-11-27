@@ -1575,8 +1575,69 @@ board messages and the waiting mail. The saved files are the 95 rent files
 Next: P3, the world: zone resets and the entity lifecycle, checked by the
 statedump after N resets.
 
-Resource checks (§3) run from P3 on: memory with the full world loaded,
-compared with the C++ server.
+**P3 plan** (`[PROPOSED]`):
+
+| Step | What | Done when |
+|---|---|---|
+| P3a | The reference after the boot: `py_ref.sh --boot [--resets N]`, scripts stubbed; the statedump gains the world's counters and every instance | The P2 references still match with the new sections |
+| P3b | Mobs: `read_mobile`, `char_to_room` | (with P3c) |
+| P3c | `reset_zone` and the trigger dispatch it fires; extraction | The boot reference matches |
+| P3d | N more resets; the leftover raise-until-P3 branches | The `--resets 2` reference matches |
+
+- `[PROPOSED]` **Scripts are stubbed until P4.** Zone resets fire load,
+  wear and reset triggers (90 of them in the real data), and the script
+  engine is P4. So the references run every script as if it were empty:
+  `py_ref.sh` patches `run_trigger()`'s first bytes in memory to return 1
+  at once, and the port's `dg.run._run_trigger` does the same. Which
+  triggers fire, and the chance rolls that decide it, are real and ported
+  (`dg.dg_triggers`, `dg.run.script_driver`). P4 removes both stubs, and
+  the same references, made again without the patch, then check the
+  scripts too. (The C++ is built with `-fno-inline`, so `run_trigger()` is
+  a function to patch. A breakpoint would do the same, but one hit inside a
+  function gdb calls abandons the call.)
+
+*Then:* P3 is done. **On both references, after the whole boot and after
+two more rounds of resetting every zone, the whole statedump matches the
+C++'s, and so does every saved file.** The statedump now ends with the
+RNG's seed, the next ids, each prototype's instance count, and every
+object and character instance with what it holds and wears. On the real
+data that is 5,874 mobs and 5,961 objects after the boot (634,688 lines
+after the two extra rounds).
+- `tools/py_ref.sh` takes `--boot` (stop when `boot_db()` returns) and
+  `--resets N` (then `reset_every_zone()`, a new helper in
+  `tools/statedump.cpp`). It writes `OUT/mode`, so that the harness stops
+  in the same place: `boot_db(stop_at_first_reset=True)` for the P2
+  references. Only one reference can be made at a time, since each runs a
+  server on the same port.
+- `entities.characters.read_mobile` (with `char_assign`: `*mob = *proto`
+  by value, sharing only the pointers, through the new
+  `value_semantics.assign`), `entities.relocate.char_to_room` and
+  `char_from_room`, `entities.extract` (`extract_obj`, `extract_char`,
+  `extract_char_final`, `finish_extractions`), `db.reset.reset_zone`,
+  `entities.object_utils.randomize_eq`, and the tail of `boot_db` (the
+  reset loop, `boot_time`).
+- `net.messages.act()` and `send_to_room()` go as far as finding who would
+  hear: a message that reaches someone (a descriptor, or a mob with an act
+  trigger) raises until P5 and P6. At boot nobody does.
+- The accessor generator learnt the uid shapes (`x_uid ? char_by_id(...)`,
+  and the setter), so 597 accessors are generated now.
+- Ported on the way: the auction file's objects (`auc_load`, and
+  `auc_save` with objects in room 80), the shadow dragons, the mob
+  `Affect` espec, duplicate-object logging and the Hoshijin's star phases.
+- Not in P3: `zone_update()`, which queues zones as they age, runs from the
+  main loop's pulses (P6). Fights, followers, grapples, drags, carrying and
+  descriptors raise wherever extraction would have to undo them (P5, P6).
+- **Resource baseline (§3), measured on the real data after the boot:**
+  the C++ server's RSS is 177 MB, after a 3-second boot (`-O1
+  -fno-inline`). The port's is 380 MB (2.1×), after a 20.5-second boot.
+  The profile puts most of the boot in reading rooms (`scan_ints`, about
+  12 s) and in `reset_zone`'s whole-world loops for the room maximums (as
+  the C++ does them, about 9 s). Neither needs fixing to stay faithful;
+  `[OPEN]` whether to speed them up now or in Step 2.
+
+Next: P4, the DgScripts engine, checked by the `test_scripts` transcripts;
+then the P3 references, made again without the script stub, must still
+match.
 
 ### 9.2 Step 2 phases
 

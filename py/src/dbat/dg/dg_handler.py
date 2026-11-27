@@ -1,10 +1,10 @@
-"""Scripts' bookkeeping, as libs/dbat/src/dg/dg_handler.cpp: so far what loading uses."""
+"""Scripts' bookkeeping, as libs/dbat/src/dg/dg_handler.cpp: so far what loading and extracting use."""
 
 from __future__ import annotations
 
-from dbat.structs import char_data, obj_data, room_data, script_data
+from dbat.structs import GameWorld, char_data, obj_data, room_data, script_data, trig_data
 
-__all__ = ["copy_proto_script", "dg_ensure_script"]
+__all__ = ["copy_proto_script", "dg_ensure_script", "extract_script", "extract_trigger", "free_extracted_triggers"]
 
 
 def dg_ensure_script(slot: script_data | None) -> script_data:
@@ -16,3 +16,40 @@ def dg_ensure_script(slot: script_data | None) -> script_data:
 def copy_proto_script(source: char_data | obj_data | room_data, dest: char_data | obj_data | room_data) -> None:
     """source and dest are of the same kind: dest gets a copy of source's proto_script."""
     dest.proto_script = list(source.proto_script)
+
+
+def extract_trigger(g: GameWorld, trig: trig_data) -> None:
+    """trig taken out of the game: freed now, or, if a script is running (it may be this trigger), once none is."""
+    if trig.wait_event is not None:
+        raise NotImplementedError("extracting a waiting trigger (event_cancel()): P4")
+    assert trig.index is not None
+    trig.index.number -= 1
+    g.triggers.remove(trig.id, trig)
+    # A running script may be this trigger, or be about to read it, so it can't go yet.
+    if g.script_depth > 0:
+        trig.extracted = True
+        g.extracted_triggers.append(trig)
+        return
+    # free_trigger(): its memory, which Python frees itself
+
+
+def free_extracted_triggers(g: GameWorld) -> None:
+    """Frees the triggers extract_trigger() left, once no script can be using them."""
+    if g.script_depth > 0:
+        return
+    g.extracted_triggers = []
+
+
+def extract_script(g: GameWorld, thing: char_data | obj_data | room_data) -> None:
+    """Removes all triggers from a mob, object or room."""
+    sc = thing.script
+    if sc is None:
+        return
+    thing.script = None
+    trig = sc.trig_list
+    while trig is not None:
+        next_trig = trig.next
+        trig.owner_gone = True
+        extract_trigger(g, trig)
+        trig = next_trig
+    sc.trig_list = None

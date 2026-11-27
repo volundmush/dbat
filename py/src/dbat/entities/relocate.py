@@ -1,5 +1,5 @@
-"""Moving objects about, as libs/dbat/src/entities/relocate.cpp: into and out of rooms, containers and inventories,
-and on and off characters. Ported so far: the objects' moves, and equipping (characters' moves come with P3)."""
+"""Moving things about, as libs/dbat/src/entities/relocate.cpp: objects into and out of rooms, containers and
+inventories, and on and off characters; characters into and out of rooms."""
 
 from __future__ import annotations
 
@@ -19,12 +19,15 @@ from dbat.consts import (
     VAL_CONTAINER_FLAGS,
     VAL_HATCH_DEST,
     VAL_LIGHT_HOURS,
+    act_to,
     aff_flag,
     container_flag,
     extra_flag,
     player_flag,
+    pref_flag,
     room_flag,
 )
+from dbat.db.etc.auction import auc_load
 from dbat.dg.dg_lookup import obj_by_id
 from dbat.entities.accessors import (
     char_get_armor,
@@ -60,14 +63,20 @@ from dbat.entities.accessors import (
 from dbat.entities.affect import affect_modify_ar, affect_total
 from dbat.entities.character_utils import (
     char_aff_flagged,
+    char_aff_set,
+    char_by_id,
     char_get_name,
     char_is_evil,
     char_is_good,
     char_is_neutral,
     char_is_npc,
+    char_plr_flagged,
     char_plr_set,
+    char_prf_flagged,
+    char_prf_set,
     getCurPL,
     getEffMaxPL,
+    send_to_char,
 )
 from dbat.entities.game_world import game_now
 from dbat.entities.objects import obj_get_vnum, read_object
@@ -82,6 +91,7 @@ from dbat.entities.room_utils import (
     room_set_light,
 )
 from dbat.flag_set import flag_set
+from dbat.net.messages import act, act_target, send_to_room
 from dbat.structs import GameWorld, char_data, obj_data, room_direction_data
 from dbat.systems.class_ import invalid_class
 from dbat.systems.races import invalid_race
@@ -91,6 +101,8 @@ from dbat.util.log import mud_log
 from dbat.vnum import obj_vnum, raw_or_none, room_vnum
 
 __all__ = [
+    "char_from_room",
+    "char_to_room",
     "equip_char",
     "find_vehicle_by_vnum",
     "invalid_align",
@@ -176,9 +188,21 @@ def obj_to_room(g: GameWorld, object_: obj_data | None, room: room_vnum | None) 
     if (room_flagged(g, room, room_flag.garden1) or room_flagged(g, room, room_flag.garden2)) and obj_get_type_flag(
         object_
     ) != ITEM_PLANT:
-        raise NotImplementedError("an object vaporized in a garden (send_to_room, extract_obj): P3")
+        from dbat.entities.extract import extract_obj
+
+        send_to_room(
+            g,
+            room,
+            str_format(
+                "{} @wDisappears in a puff of smoke! It seems the room was designed to vaporize anything not plant "
+                "related. Strange...@n\r\n",
+                object_.short_description,
+            ),
+        )
+        extract_obj(g, object_)
+        return
     if room == room_vnum(80):
-        raise NotImplementedError("an object put in the auction room (auc_load): P3")
+        auc_load(object_)
     _check_registered(g, object_, "obj_to_room")
     contents = room_contents_slot(g, room)
     assert contents is not None
@@ -233,17 +257,24 @@ def obj_to_room(g: GameWorld, object_: obj_data | None, room: room_vnum | None) 
                 )
             else:
                 mud_log("Hatch load: Hatch with no vehicle load room: #{:d}!", raw_or_none(obj_get_vnum(g, object_)))
-    if obj_get_exit(g, object_, 5) is not None and room_sect(g, obj_get_in_room(object_)) in (
-        SECT_UNDERWATER,
-        SECT_WATER_NOSWIM,
-    ):
-        raise NotImplementedError("an object sinking to deeper waters (act): P3")
+    down = obj_get_exit(g, object_, 5)
+    if down is not None and room_sect(g, obj_get_in_room(object_)) in (SECT_UNDERWATER, SECT_WATER_NOSWIM):
+        act(g, "$p @Bsinks to deeper waters.@n", True, None, object_, None, act_target(act_to.room))
+        numb = down.to_room
+        obj_from_room(g, object_)
+        obj_to_room(g, object_, numb)
+    down = obj_get_exit(g, object_, 5)
     if (
-        obj_get_exit(g, object_, 5) is not None
+        down is not None
         and room_sect(g, obj_get_in_room(object_)) == SECT_FLYING
         and (vnum is None or vnum.value < 80 or vnum.value > 83)
     ):
-        raise NotImplementedError("an object falling down (act): P3")
+        act(g, "$p @Cfalls down.@n", True, None, object_, None, act_target(act_to.room))
+        numb = down.to_room
+        obj_from_room(g, object_)
+        obj_to_room(g, object_, numb)
+        if room_sect(g, obj_get_in_room(object_)) != SECT_FLYING:
+            act(g, "$p @Cfalls down and smacks the ground.@n", True, None, object_, None, act_target(act_to.room))
     if obj_get_value(object_, 0) != 0 and vnum in (obj_vnum(16705), obj_vnum(16706), obj_vnum(16707)):
         obj_set_level(object_, obj_get_value(object_, 0))
     if room_flagged(g, room, room_flag.house):
@@ -260,8 +291,17 @@ def obj_from_room(g: GameWorld, object_: obj_data | None) -> None:
         )
         return
 
-    if obj_get_posted_to(g, object_) is not None and obj_get_in_obj(object_) is None:
-        raise NotImplementedError("an object posted to another coming loose (send_to_room): P3")
+    obj = obj_get_posted_to(g, object_)
+    if obj is not None and obj_get_in_obj(object_) is None:
+        if object_.posttype <= 0:
+            text = str_format("{}@W shakes loose from {}@W.@n\r\n", obj.short_description, object_.short_description)
+        else:
+            text = str_format("{}@W comes loose from {}@W.@n\r\n", object_.short_description, obj.short_description)
+        send_to_room(g, obj_get_in_room(obj), text)
+        obj_set_posted_to(obj, None)
+        obj.posttype = 0
+        obj_set_posted_to(object_, None)
+        object_.posttype = 0
 
     contents = room_contents_slot(g, obj_get_in_room(object_))
     assert contents is not None
@@ -349,10 +389,11 @@ def obj_to_char(g: GameWorld, object_: obj_data | None, ch: char_data | None) ->
         extra_flag.throw_
     ):
         pass
-    elif getCurPL(g, ch) > getEffMaxPL(g, ch) and (
-        char_get_kaioken(ch) > 0 or char_aff_flagged(ch, aff_flag.metamorph)
-    ):
-        raise NotImplementedError("the strain of an object's weight (send_to_char): P3")
+    elif getCurPL(g, ch) > getEffMaxPL(g, ch):
+        if char_get_kaioken(ch) > 0:
+            send_to_char(g, ch, "@RThe strain of the weight has reduced your kaioken somewhat!@n\n")
+        elif char_aff_flagged(ch, aff_flag.metamorph):
+            send_to_char(g, ch, "@RYour metamorphosis strains under the additional weight!@n\n")
 
     # set flag for crash-save system, but not on mobs!
     if obj_get_value(object_, 0) != 0 and obj_get_vnum(g, object_) in (
@@ -434,8 +475,8 @@ def equip_char(g: GameWorld, ch: char_data, obj: obj_data, pos: int) -> None:
         mud_log("SYSERR: EQUIP: Obj is in_room when equip.")
         return
     if invalid_align(ch, obj) or invalid_class(ch, obj) or invalid_race(ch, obj):
-        if ch.desc is not None or char_get_in_room(ch) is not None:
-            raise NotImplementedError("telling a character something prevents them wearing an object (act): P3")
+        act(g, "You stop wearing $p as something prevents you.", False, ch, obj, None, act_target(act_to.actor))
+        act(g, "$n stops wearing $p as something prevents $m.", False, ch, obj, None, act_target(act_to.room))
         # Changed to drop in inventory instead of the ground.
         obj_to_char(g, obj, ch)
         return
@@ -486,3 +527,59 @@ def unequip_char(g: GameWorld, ch: char_data, pos: int) -> obj_data:
 
     affect_total(g, ch)
     return obj
+
+
+def char_to_room(g: GameWorld, ch: char_data | None, room: room_vnum | None) -> None:
+    """Places a character in a room."""
+    if ch is None or room_of(g, room) is None:
+        mud_log("SYSERR: Illegal value(s) passed to char_to_room. (Room: {:d} Ch: {}", raw_or_none(room), "ch")
+        return
+    if char_by_id(g, ch.id) is not ch:
+        mud_log(
+            "SYSERR: char_to_room: {} (id {:d}) isn't registered, so the room can't list them.",
+            char_get_name(ch),
+            ch.id,
+        )
+    r = room_of(g, room)
+    assert r is not None
+    r.people.add(ch.id)
+    ch.in_room = room
+
+    for i in range(NUM_WEARS):
+        eq = char_get_equipment(ch, i)
+        if eq is not None and obj_get_type_flag(eq) == ITEM_LIGHT and obj_get_value(eq, VAL_LIGHT_HOURS):
+            room_set_light(g, room, room_get_light(g, room) + 1)
+
+    if char_plr_flagged(ch, player_flag.auralight):
+        room_set_light(g, room, room_get_light(g, room) + 1)
+
+    # Stop fighting now, if we left.
+    if ch.fighting_uid:
+        raise NotImplementedError("char_to_room() of a fighting character (stop_fighting()): P5")
+    if not char_is_npc(ch) and char_prf_flagged(g, ch, pref_flag.arenawatch):
+        char_prf_set(g, ch, pref_flag.arenawatch, False)
+        ch.arenawatch = -1
+
+
+def char_from_room(g: GameWorld, ch: char_data | None) -> None:
+    """Moves a character out of their room."""
+    if ch is None or ch.in_room is None:
+        mud_log("SYSERR: NULL character or NOWHERE in {}, char_from_room", "relocate.cpp")
+        return
+    if ch.fighting_uid:
+        raise NotImplementedError("char_from_room() of a fighting character (stop_fighting()): P5")
+    if char_aff_flagged(ch, aff_flag.pursuit):
+        char_aff_set(ch, aff_flag.pursuit, False)
+
+    for i in range(NUM_WEARS):
+        eq = char_get_equipment(ch, i)
+        if eq is not None and obj_get_type_flag(eq) == ITEM_LIGHT and obj_get_value(eq, VAL_LIGHT_HOURS):
+            room_set_light(g, ch.in_room, room_get_light(g, ch.in_room) - 1)
+
+    if char_plr_flagged(ch, player_flag.auralight):
+        room_set_light(g, ch.in_room, room_get_light(g, ch.in_room) - 1)
+
+    r = room_of(g, ch.in_room)
+    assert r is not None
+    r.people.remove(ch.id)
+    ch.in_room = None

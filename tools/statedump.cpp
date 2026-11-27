@@ -3,7 +3,8 @@
  * what the boot loaded that no save file shows, so that two builds can be compared on it. The save files themselves
  * are compared by roundtrip_dump(); this covers what is only read (help, socials, levels, bans, the mail file and the
  * rest), what the loaders work out or fix up (room gravity, mob stats, portal locks) and the state the zone resets
- * leave. Long texts are given by their length and a hash. */
+ * leave. Long texts are given by their length and a hash. The world's counters (the RNG seed, the next ids, each
+ * prototype's instance count) and every object and character instance come last, newest first. */
 #include <cstdio>
 #include <optional>
 #include <string>
@@ -23,6 +24,8 @@
 #include "dbat/object_utils.hpp"
 #include "dbat/room_utils.hpp"
 #include "dbat/game_world.hpp"
+#include "dbat/dg_scripts.hpp"
+#include "dbat/dg/vars.hpp"
 
 namespace {
 
@@ -282,6 +285,111 @@ void boards(GameWorld *g)
   }
 }
 
+/* What a script attached to an instance holds: its triggers' vnums and its global variables, newest first */
+void script_of(GameWorld *g, const script_data *sc)
+{
+  if (!sc)
+    return;
+  std::string s;
+  for (const trig_data *t = sc->trig_list; t; t = t->next)
+    s += str_format(" {:d}", trig_get_vnum(g, t));
+  file_print(out, "  script types {:d} purged {:d} triggers{}\n", (long long)sc->types, (int)sc->purged, s);
+  for (const dg::variable &v : sc->global_vars)
+    file_print(out, "  var {} {} context {:d}\n", text(v.name), text(v.value), v.context);
+}
+
+/* The world's counters: the RNG, the next ids, and how many instances each prototype has */
+void world(GameWorld *g)
+{
+  file_print(out, "world seed {:d} mob_id {:d} obj_id {:d} trig_id {:d} assassins {:d} boot {:d} resets {:d}\n",
+             (long long)g->rng_seed, (long long)g->max_mob_id, (long long)g->max_obj_id, (long long)g->max_trig_id,
+             g->number_of_assassins, (long long)g->boot_time, g->reset_q.size());
+  g->mob_index.visit([&](mob_vnum vnum, const mob_index_data *ix) {
+    if (ix->number)
+      file_print(out, "count mob {:d} {:d}\n", vnum, ix->number);
+  });
+  g->obj_index.visit([&](obj_vnum vnum, const obj_index_data *ix) {
+    if (ix->number)
+      file_print(out, "count obj {:d} {:d}\n", vnum, ix->number);
+  });
+  g->trig_index.visit([&](trig_vnum vnum, const trig_index_data *ix) {
+    if (ix->number)
+      file_print(out, "count trig {:d} {:d}\n", vnum, ix->number);
+  });
+}
+
+/* Every object, newest first: where it is and what it is now */
+void object_instances(GameWorld *g)
+{
+  g->objects.visit([&](long id, const obj_data *o) {
+    std::string values;
+    for (int i = 0; i < NUM_OBJ_VAL_POSITIONS; i++)
+      values += str_format(" {:d}", o->value[i]);
+    file_print(out, "object {:d} vnum {:d} room {:d} in {:d} carried {:d} worn {:d} on {:d} loaded {:d} {}\n", id,
+               raw_or_none(o->item_number), raw_or_none(o->in_room), o->in_obj ? (long)o->in_obj->id : 0L,
+               o->carried_by ? (long)o->carried_by->id : 0L, o->worn_by ? (long)o->worn_by->id : 0L, o->worn_on,
+               raw_or_none(o->room_loaded), text(o->short_description));
+    file_print(out, "  type {:d} level {:d} weight {:d} cost {:d}/{:d} timer {:d} size {:d} unique {:d} generation {:d} lload {:d} values{}\n",
+               o->type_flag, o->level, (long long)o->weight, o->cost, o->cost_per_day, o->timer, o->size,
+               (long long)o->unique_id, (long long)o->generation, (long long)o->lload, values);
+    file_print(out, "  extra {} wear {} affects {} name {} desc {} healcharge {:d} foob {:d} posted {:d}/{:d}\n",
+               bits(o->extra_flags), bits(o->wear_flags), bits(o->bitvector), text(o->name), text(o->description),
+               o->healcharge, o->foob, o->posted_to_uid, o->posttype);
+    for (int i = 0; i < MAX_OBJ_AFFECT; i++)
+      if (o->affected[i].location || o->affected[i].modifier)
+        file_print(out, "  apply {:d} {:d} {:d}\n", o->affected[i].location, o->affected[i].modifier,
+                   o->affected[i].specific);
+    if (!o->contains.empty()) {
+      std::string ids;
+      for (long c : o->contains.ids())
+        ids += str_format(" {:d}", c);
+      file_print(out, "  contains{}\n", ids);
+    }
+    scripts(o->proto_script);
+    script_of(g, o->script);
+  });
+}
+
+/* Every character, newest first */
+void char_instances(GameWorld *g)
+{
+  g->characters.visit([&](long id, const char_data *c) {
+    file_print(out, "char {:d} vnum {:d} room {:d} home {:d} pos {:d} level {:d} race {:d} class {:d} sex {:d} size {:d} align {:d} {}\n",
+               id, raw_or_none(c->nr), raw_or_none(c->in_room), raw_or_none(c->hometown), c->position, c->level,
+               c->race, c->chclass, c->sex, c->size, c->alignment, text(c->short_descr));
+    file_print(out, "  base {:d} {:d} {:d} max {:d} {:d} {:d} {:d} health {} energy {} stamina {} life {} suppression {:d}\n",
+               (long long)c->basepl, (long long)c->baseki, (long long)c->basest, (long long)c->max_hit,
+               (long long)c->max_mana, (long long)c->max_move, (long long)c->max_ki, c->health, c->energy, c->stamina,
+               c->life, (long long)c->suppression);
+    file_print(out, "  gold {:d} exp {:d} looks {:d} {:d} {:d} {:d} {:d} height {:d} weight {:d} carry {:d} {:d} lastpl {:d} timer {:d} cooldown {:d}\n",
+               c->gold, (long long)c->exp, c->hairl, c->hairs, c->hairc, c->skin, c->eye, c->height, c->weight,
+               c->carry_weight, c->carry_items, (long long)c->lastpl, c->timer, char_get_cooldown(c));
+    file_print(out, "  time {:d} {:d} {:d} {:d} {:d} abils {:d} {:d} {:d} {:d} {:d} {:d} aff {:d} {:d} {:d} {:d} {:d} {:d}\n",
+               (long long)c->time.birth, (long long)c->time.created, (long long)c->time.maxage,
+               (long long)c->time.logon, (long long)c->time.played, c->real_abils.str, c->real_abils.intel,
+               c->real_abils.wis, c->real_abils.dex, c->real_abils.con, c->real_abils.cha, c->aff_abils.str,
+               c->aff_abils.intel, c->aff_abils.wis, c->aff_abils.dex, c->aff_abils.con, c->aff_abils.cha);
+    file_print(out, "  act {} affected {} body {} armor {:d}\n", bits(c->mob_flags), bits(c->affected_by), bits(c->bodyparts),
+               char_get_armor(c));
+    std::string eq;
+    for (int i = 0; i < NUM_WEARS; i++)
+      if (c->equipment[i])
+        eq += str_format(" {:d}={:d}", i, c->equipment[i]->id);
+    if (!eq.empty())
+      file_print(out, "  equipment{}\n", eq);
+    if (!c->carrying.empty()) {
+      std::string ids;
+      for (long o : c->carrying.ids())
+        ids += str_format(" {:d}", o);
+      file_print(out, "  carrying{}\n", ids);
+    }
+    for (const affected_type &a : c->affected)
+      file_print(out, "  affect {:d} {:d} {:d} {:d}\n", a.type, a.duration, a.modifier, a.location);
+    scripts(c->proto_script);
+    script_of(g, c->script);
+  });
+}
+
 } // namespace
 
 extern "C" long state_dump(GameWorld *g)
@@ -299,7 +407,20 @@ extern "C" long state_dump(GameWorld *g)
   houses(g);
   mail(g);
   boards(g);
+  world(g);
+  object_instances(g);
+  char_instances(g);
   fclose(out);
   fprintf(stderr, "STATEDUMP written\n");
   return 0;
+}
+
+/* Resets every zone, in order, n times over (the reference for zone resets, PYTHON_PORT.md P3) */
+extern "C" long reset_every_zone(GameWorld *g, int n)
+{
+  for (int i = 0; i < n; i++)
+    for (struct zone_data *z : g->zones.all())
+      reset_zone(g, z);
+  fprintf(stderr, "RESET every zone %d times\n", n);
+  return n;
 }

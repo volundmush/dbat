@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import dataclasses
+
 from dbat.consts import (
     ADMLVL_IMMORT,
     NUM_RACES,
     NUM_SEX,
+    NUM_WEARS,
     RACE_ANDROID,
     RACE_BIO,
     RACE_HALFBREED,
@@ -24,7 +27,11 @@ from dbat.consts import (
     extra_flag,
     player_flag,
 )
+from dbat.entities.accessors import getBasePL
 from dbat.entities.character_utils import (
+    char_body_flagged,
+    char_body_set,
+    char_ether_stream,
     char_is_hoshijin,
     char_is_human,
     char_is_icer,
@@ -35,11 +42,18 @@ from dbat.entities.character_utils import (
 )
 from dbat.structs import GameWorld, char_data, obj_data, transform_bonus
 from dbat.systems.transformations import base_form, oozaru_form
-from dbat.util.cint import cdiv
+from dbat.util.cint import cdiv, int64
 from dbat.util.log import mud_log
 from dbat.util.rng import dice
 
-__all__ = ["get_size", "invalid_race", "race_current_form", "race_current_trans_tier", "set_height_and_weight_by_race"]
+__all__ = [
+    "get_size",
+    "invalid_race",
+    "race_current_form",
+    "race_current_trans_tier",
+    "racial_body_parts",
+    "set_height_and_weight_by_race",
+]
 
 # Taken from the SRD under OGL, converted into metric units: (heights (cm) by sex, heightdie: 2d(heightdie) added to
 # height, weights (kg) by sex, weightfac: the added height * weightfac/100 added to weight)
@@ -119,6 +133,9 @@ def race_current_trans_tier(ch: char_data) -> int:
             return i + 1
     return 0
 
+
+hoshi_birth = transform_bonus(bonus=0, mult=2, drain=0, flag=player_flag.trans1)
+hoshi_life = transform_bonus(bonus=0, mult=3, drain=0, flag=player_flag.trans2)
 
 # Transformation bonuses, indexed by tier (1-6); entry 0 is unused. Missing tiers are zeroed.
 MAX_TRANS_TIER = 6
@@ -256,9 +273,18 @@ def race_current_form(g: GameWorld, ch: char_data) -> transform_bonus:
     if _plr_flagged(ch, player_flag.oozaru):
         return oozaru_form
     if char_is_hoshijin(ch):
-        if ch.starphase in (1, 2):
-            raise NotImplementedError("the Hoshijin's birth and life phases (char_ether_stream()): P3")
-        return base_form
+        if ch.starphase == 1:  # birth phase
+            hoshi_form = dataclasses.replace(hoshi_birth)
+            bon_mult = 4.0
+        elif ch.starphase == 2:  # life phase
+            hoshi_form = dataclasses.replace(hoshi_life)
+            bon_mult = 8.0
+        else:  # 0, the death phase, or any other
+            return base_form
+        if char_ether_stream(g, ch):
+            bon_mult += 0.5
+        hoshi_form.bonus = int64(int((getBasePL(ch) * 0.1) * bon_mult))
+        return hoshi_form
     tier = race_current_trans_tier(ch)
     if not tier:
         return base_form
@@ -287,3 +313,40 @@ def invalid_race(ch: char_data, obj: obj_data) -> bool:
     if obj.extra_flags.test(extra_flag.only_saiyan) and not char_is_saiyan(ch):
         return True
     return obj.extra_flags.test(extra_flag.only_konatsu) and not char_is_konatsu(ch)
+
+
+# Each race's body parts, by wear position: 0 for a part it hasn't got (races.cpp)
+race_bodyparts: tuple[tuple[int, ...], ...] = (
+    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1),
+    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1),
+    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1),
+    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1),
+    (0, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1),
+    (0, 1, 1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1),
+    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+)
+
+
+def racial_body_parts(ch: char_data) -> None:
+    for i in range(1, NUM_WEARS):
+        if race_bodyparts[ch.race][i]:
+            char_body_set(ch, i, True)
+        elif char_body_flagged(ch, i):
+            char_body_set(ch, i, False)

@@ -31,6 +31,7 @@ from dbat.consts import (
     SIZE_UNDEFINED,
     SKILL_LANG_COMMON,
     SL_MOB,
+    aff_flag,
     mob_flag,
 )
 from dbat.db.world.boot import read_records
@@ -42,7 +43,9 @@ from dbat.db.world.load_rules import (
     not_dead_yet_cleared,
 )
 from dbat.dg.dg_db_scripts import dg_attach_proto_trigger
+from dbat.entities.affect import affect_checked_specific, affect_is_loadable, affect_to_char
 from dbat.entities.character_utils import (
+    char_get_name,
     char_mob_set,
     char_reset_aff_abils,
     char_set_speaking,
@@ -53,11 +56,12 @@ from dbat.entities.character_utils import (
     race_get_size,
 )
 from dbat.entities.characters import clear_char, mob_stats
+from dbat.flag_set import flag_from_index
 from dbat.io.reader import ascii_flags, c_atol, fields, scan_ints, text_reader
 from dbat.io.writer import text_writer
 from dbat.olc.genolc import flag_letters, genolc_zone_bottom, in_save_list, remove_from_save_list
 from dbat.olc.genzon import create_world_index
-from dbat.structs import GameWorld, char_data, zone_data
+from dbat.structs import GameWorld, affected_type, char_data, zone_data
 from dbat.systems.races import get_size, set_height_and_weight_by_race
 from dbat.util.cint import cdiv, int32
 from dbat.util.ctype import is_space, to_upper
@@ -81,7 +85,14 @@ def _affect(g: GameWorld, mob: char_data, value: str, number: int) -> None:
     scan_ints(value, n)
     if n[0] <= 0:
         return
-    raise NotImplementedError("a mob's Affect espec needs affect_to_char(), ported with the affects in P3")
+    af = affected_type(type=n[0], duration=n[1], modifier=n[2], location=n[3])
+    bit = flag_from_index(aff_flag, n[4])  # a number past the affects isn't loaded
+    af.bitvector = bit if bit is not None else aff_flag.dontuse
+    af.specific = affect_checked_specific(n[3], n[5])
+    if bit is not None and affect_is_loadable(af):
+        affect_to_char(g, mob, af)
+    else:
+        mud_log("SYSERR: mob {} has an impossible affect: {}", char_get_name(mob), value)
 
 
 def _str_add(g: GameWorld, mob: char_data, value: str, number: int) -> None:

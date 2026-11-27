@@ -44,6 +44,16 @@ from dbat.util.log import mud_log
 from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, raw_or_none, room_vnum, shop_vnum, trig_vnum, zone_vnum
 
 
+def char_by_id(g: GameWorld, id_: int) -> char_data | None:
+    """(dg_lookup.cpp) The character of that id, if there is one."""
+    return g.characters.find(id_)
+
+
+def obj_by_id(g: GameWorld, id_: int) -> obj_data | None:
+    """(dg_lookup.cpp) The object of that id, if there is one."""
+    return g.objects.find(id_)
+
+
 def ps_of(g: GameWorld, ch: char_data, field: str) -> player_special_data | None:
     """A PC's player_specials; for an NPC, logs which field was wanted and gives None. (The C++ logs a backtrace
     too.)"""
@@ -913,6 +923,14 @@ def char_set_carry_items(ch: char_data, v: int) -> None:
     ch.carry_items = v
 
 
+def char_get_fighting(g: GameWorld, ch: char_data) -> char_data | None:
+    return char_by_id(g, ch.fighting_uid) if ch.fighting_uid else None
+
+
+def char_set_fighting(ch: char_data, v: char_data | None) -> None:
+    ch.fighting_uid = v.id if v is not None else 0
+
+
 def char_get_combatexpertise(ch: char_data) -> int:
     return ch.combatexpertise
 
@@ -927,6 +945,22 @@ def char_get_alignment(ch: char_data) -> int:
 
 def char_set_alignment(ch: char_data, v: int) -> None:
     ch.alignment = v
+
+
+def char_get_sits(g: GameWorld, ch: char_data) -> obj_data | None:
+    return obj_by_id(g, ch.sits_uid) if ch.sits_uid else None
+
+
+def char_set_sits(ch: char_data, v: obj_data | None) -> None:
+    ch.sits_uid = v.id if v is not None else 0
+
+
+def char_get_mindlink(g: GameWorld, ch: char_data) -> char_data | None:
+    return char_by_id(g, ch.mindlink_uid) if ch.mindlink_uid else None
+
+
+def char_set_mindlink(ch: char_data, v: char_data | None) -> None:
+    ch.mindlink_uid = v.id if v is not None else 0
 
 
 def char_get_linker(ch: char_data) -> bool:
@@ -945,6 +979,38 @@ def char_set_lasthit(ch: char_data, v: int) -> None:
     ch.lasthit = v
 
 
+def char_get_drag(g: GameWorld, ch: char_data) -> char_data | None:
+    return char_by_id(g, ch.drag_uid) if ch.drag_uid else None
+
+
+def char_set_drag(ch: char_data, v: char_data | None) -> None:
+    ch.drag_uid = v.id if v is not None else 0
+
+
+def char_get_dragged(g: GameWorld, ch: char_data) -> char_data | None:
+    return char_by_id(g, ch.dragged_uid) if ch.dragged_uid else None
+
+
+def char_set_dragged(ch: char_data, v: char_data | None) -> None:
+    ch.dragged_uid = v.id if v is not None else 0
+
+
+def char_get_grappling(g: GameWorld, ch: char_data) -> char_data | None:
+    return char_by_id(g, ch.grappling_uid) if ch.grappling_uid else None
+
+
+def char_set_grappling(ch: char_data, v: char_data | None) -> None:
+    ch.grappling_uid = v.id if v is not None else 0
+
+
+def char_get_grappled(g: GameWorld, ch: char_data) -> char_data | None:
+    return char_by_id(g, ch.grappled_uid) if ch.grappled_uid else None
+
+
+def char_set_grappled(ch: char_data, v: char_data | None) -> None:
+    ch.grappled_uid = v.id if v is not None else 0
+
+
 def char_get_grap(ch: char_data) -> int:
     return ch.grap
 
@@ -953,12 +1019,68 @@ def char_set_grap(ch: char_data, v: int) -> None:
     ch.grap = v
 
 
+def char_get_original(g: GameWorld, ch: char_data) -> char_data | None:
+    return char_by_id(g, ch.original_uid) if ch.original_uid else None
+
+
+def char_set_original(ch: char_data, v: char_data | None) -> None:
+    ch.original_uid = v.id if v is not None else 0
+
+
 def char_get_clones(ch: char_data) -> int:
     return int16(ch.clones)
 
 
 def char_set_clones(ch: char_data, v: int) -> None:
     ch.clones = int16(v)
+
+
+def char_get_defender(g: GameWorld, ch: char_data) -> char_data | None:
+    return char_by_id(g, ch.defender_uid) if ch.defender_uid else None
+
+
+def char_set_defender(ch: char_data, v: char_data | None) -> None:
+    ch.defender_uid = v.id if v is not None else 0
+
+
+def char_get_defending(g: GameWorld, ch: char_data) -> char_data | None:
+    return char_by_id(g, ch.defending_uid) if ch.defending_uid else None
+
+
+def char_set_defending(ch: char_data, v: char_data | None) -> None:
+    ch.defending_uid = v.id if v is not None else 0
+
+
+def char_get_blocks(g: GameWorld, ch: char_data) -> char_data | None:
+    return char_by_id(g, ch.blocks_uid) if ch.blocks_uid else None
+
+
+def char_set_blocks(ch: char_data, v: char_data | None) -> None:
+    ch.blocks_uid = v.id if v is not None else 0
+
+
+def char_get_blocked(g: GameWorld, ch: char_data) -> char_data | None:
+    return char_by_id(g, ch.blocked_uid) if ch.blocked_uid else None
+
+
+def char_set_blocked(ch: char_data, v: char_data | None) -> None:
+    ch.blocked_uid = v.id if v is not None else 0
+
+
+def char_get_absorbing(g: GameWorld, ch: char_data) -> char_data | None:
+    return char_by_id(g, ch.absorbing_uid) if ch.absorbing_uid else None
+
+
+def char_set_absorbing(ch: char_data, v: char_data | None) -> None:
+    ch.absorbing_uid = v.id if v is not None else 0
+
+
+def char_get_absorbby(g: GameWorld, ch: char_data) -> char_data | None:
+    return char_by_id(g, ch.absorbby_uid) if ch.absorbby_uid else None
+
+
+def char_set_absorbby(ch: char_data, v: char_data | None) -> None:
+    ch.absorbby_uid = v.id if v is not None else 0
 
 
 def char_get_listenroom(ch: char_data) -> room_vnum | None:
@@ -1437,6 +1559,14 @@ def char_set_raw_lifebonus(ch: char_data, v: int) -> None:
     ch.lifebonus = v
 
 
+def char_get_master(g: GameWorld, ch: char_data) -> char_data | None:
+    return char_by_id(g, ch.master_uid) if ch.master_uid else None
+
+
+def char_set_master(ch: char_data, v: char_data | None) -> None:
+    ch.master_uid = v.id if v is not None else 0
+
+
 def char_get_master_id(ch: char_data) -> int:
     return ch.master_id
 
@@ -1483,6 +1613,14 @@ def char_get_mobcharge(ch: char_data) -> int:
 
 def char_set_mobcharge(ch: char_data, v: int) -> None:
     ch.mobcharge = v
+
+
+def char_get_poisonby(g: GameWorld, ch: char_data) -> char_data | None:
+    return char_by_id(g, ch.poisonby_uid) if ch.poisonby_uid else None
+
+
+def char_set_poisonby(ch: char_data, v: char_data | None) -> None:
+    ch.poisonby_uid = v.id if v is not None else 0
 
 
 def char_get_proto_script(ch: char_data) -> list[trig_vnum]:
@@ -1701,12 +1839,36 @@ def obj_set_timer(obj: obj_data, v: int) -> None:
     obj.timer = v
 
 
+def obj_get_sitting(g: GameWorld, obj: obj_data) -> char_data | None:
+    return char_by_id(g, obj.sitting_uid) if obj.sitting_uid else None
+
+
+def obj_set_sitting(obj: obj_data, v: char_data | None) -> None:
+    obj.sitting_uid = v.id if v is not None else 0
+
+
 def obj_get_posttype(obj: obj_data) -> int:
     return obj.posttype
 
 
 def obj_set_posttype(obj: obj_data, v: int) -> None:
     obj.posttype = v
+
+
+def obj_get_posted_to(g: GameWorld, obj: obj_data) -> obj_data | None:
+    return obj_by_id(g, obj.posted_to_uid) if obj.posted_to_uid else None
+
+
+def obj_set_posted_to(obj: obj_data, v: obj_data | None) -> None:
+    obj.posted_to_uid = v.id if v is not None else 0
+
+
+def obj_get_fellow_wall(g: GameWorld, obj: obj_data) -> obj_data | None:
+    return obj_by_id(g, obj.fellow_wall_uid) if obj.fellow_wall_uid else None
+
+
+def obj_set_fellow_wall(obj: obj_data, v: obj_data | None) -> None:
+    obj.fellow_wall_uid = v.id if v is not None else 0
 
 
 def obj_get_aucter(obj: obj_data) -> int:
@@ -1765,6 +1927,14 @@ def obj_set_foob(obj: obj_data, v: int) -> None:
     obj.foob = v
 
 
+def obj_get_target(g: GameWorld, obj: obj_data) -> char_data | None:
+    return char_by_id(g, obj.target_uid) if obj.target_uid else None
+
+
+def obj_set_target(obj: obj_data, v: char_data | None) -> None:
+    obj.target_uid = v.id if v is not None else 0
+
+
 def obj_get_kicharge(obj: obj_data) -> int:
     return obj.kicharge
 
@@ -1779,6 +1949,14 @@ def obj_get_kitype(obj: obj_data) -> int:
 
 def obj_set_kitype(obj: obj_data, v: int) -> None:
     obj.kitype = v
+
+
+def obj_get_user(g: GameWorld, obj: obj_data) -> char_data | None:
+    return char_by_id(g, obj.user_uid) if obj.user_uid else None
+
+
+def obj_set_user(obj: obj_data, v: char_data | None) -> None:
+    obj.user_uid = v.id if v is not None else 0
 
 
 def obj_get_distance(obj: obj_data) -> int:
