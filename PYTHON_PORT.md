@@ -1,0 +1,1106 @@
+# DBAT → Python Port: Design Document
+
+This is the shared, living description of the port of DBAT from C++ to Python:
+what we're building, what changes along the way, and what has been decided.
+Both Andrew and Claude edit this file. Git history is the record of who
+changed what.
+
+## How to use this document
+
+- **Status tags.** Every section or item carries one:
+  - `[DECIDED]`: agreed. Change it only by logging a new decision.
+  - `[PROPOSED]`: someone's suggestion, waiting for agreement.
+  - `[OPEN]`: a question with no answer yet.
+  - `[TODO]`: a placeholder for content still to be written.
+- **Decisions get logged.** When something moves to `[DECIDED]`, add a line to
+  the [Decision log](#decision-log) with the date and a one-line summary.
+- **Claude doesn't promote its own proposals.** Claude may add `[PROPOSED]` and
+  `[OPEN]` items freely, but only Andrew marks things `[DECIDED]`.
+- **Keep it current.** If the code and this document disagree, fix whichever one
+  is wrong. Don't leave the doc stale.
+
+---
+
+## 0. Strategy: two steps (`[PROPOSED]`, being explored)
+
+Doing the whole redesign in the same rewrite means everything changes at once,
+with nothing to compare the result against. So the port happens in two steps:
+
+1. **Step 1, the faithful port.** Translate the C++ server to Python, keeping
+   its architecture, behaviour, files and quirks. Each part is checked against
+   the C++ with the existing harness. This gets the game out of C++ without ever
+   losing the ability to prove it still works.
+2. **Step 2, the redesign, in Python.** Everything else in this document (§1-§7):
+   permanent IDs, persistence for everything, async, the portal, chargen over an
+   API, admin mode, then transformations and the rest. Each change is made with
+   the game running and tested, as the C++ refactors were.
+
+The portal (§6) works with either server, so it can be built during Step 1.
+
+### 0.1 Step 1 rules (`[PROPOSED]`)
+
+These suspend some of the §3 ground rules until Step 1 ends.
+
+| Rule | Step 1 | Step 2 (§3) |
+|---|---|---|
+| Architecture | Same as the C++: pulses, a single synchronous loop, the same data structures, CircleMUD-style entities | Redesigned (§4) |
+| Files | Read **and write** today's formats, byte for byte | Read the old formats, save JSON and sqlite |
+| RNG | **Identical sequence** (port `random.c` exactly) | Free |
+| Quirks | **Kept**, marked and listed, as the C++ refactors did | Fixed (§10) |
+| Output | The same bytes to the player | Typed messages |
+| Clean room | Yes: Python never links or embeds the C++ | Same |
+| Python | 3.15, third-party packages welcome | Same |
+
+**Translation conventions** to agree before writing code:
+- **C integer semantics.** C's `/` and `%` truncate toward zero, Python's floor
+  (`-7 / 2` is `-3` in C, `-7 // 2` is `-4` in Python). Measured with
+  clang-query over all 237 source files (2026-11-27):
+
+  | What | Sites | Real risk |
+  |---|---|---|
+  | Integer `/` and `%` | 773 (753 signed, 20 unsigned), plus 37 `/=` and `%=` | Every one needs `//` or a helper, because Python's `/` gives a float. That part is mechanical. |
+  | ...of which the dividend can plausibly be negative | **About 10.** Nearly all divide PL, KI, ST, gold, levels, skills or counts, which are never negative. The real cases: the height and weight differences in `items.cpp:624-635`, `player.cpp:281/289` (max PL minus carried weight), and **DG `eval` division** (`dg_eval.cpp`), whose operands come from scripts | The ones that matter |
+  | Signed overflow | 1,066 `int` `+`, `*` and `<<` sites | **None seen.** The ASan, fuzz and hunt builds run UBSan with no recovery, so an overflow would abort, and the hunts have found none |
+  | Deliberate wrapping | The RNG (`random.cpp`) and DG arithmetic (`wrap_add`, `wrap_sub`, `wrap_mul` and `wrap_div` wrap at 64 bits, and divide-by-zero gives 0) | Must be copied exactly |
+  | Unsigned subtraction | 94, nearly all `size_t` index and length arithmetic (`substr(a, b - a)`, `size() - 1`) | Low: these become slices. Watch for `size() - 1` on an empty string, which goes negative instead of wrapping |
+  | Float → integer conversion | 408, all reported as implicit | Python's `int()` truncates like C, but an implicit conversion isn't visible in the source. Without an explicit `int()` the Python value stays a float and spreads |
+
+  **DG `eval` division, checked script by script (2026-11-27).** The scripts
+  in `data/world/trg` divide in 65 lines across 32 triggers. (`/=` is DG's
+  "contains" operator, not division, so it was left out.) **None can divide a
+  negative number today.** Most divide max move, max hit, cost, bet or points.
+  The few that divide script variables are all non-negative:
+  - #17806 subtracts each threshold only after checking it's reached;
+  - #6016, #6017 and #6316 compute `%num% - %ctime%` only when
+    `%num% > %ctime%`;
+  - #62606 divides by 3d6;
+  - #19494 divides by `%random.10%`;
+  - #18605 and #16610 divide tips and levels.
+
+  So the different rounding is only a risk for *future* scripts, and truncation
+  is what builders used to C-style integer maths expect anyway.
+
+  `[DECIDED]` The rule (Andrew isn't keen, but accepted it): **signed integer
+  `/` and `%` always use `cdiv` and `cmod` in Step 1.** Andrew's note: a tiny
+  rounding difference isn't an issue in itself. If a developer finds one, it's
+  not a bug to agonise over, and Step 2 may simply switch to Python's
+  semantics. For game maths, the point isn't the gameplay, since being off by 1
+  in a value of millions doesn't matter. It's that Step 1's checks compare
+  output byte for byte, so every one-off difference would be a diff to track
+  down by hand. Step 2 can drop the helpers wherever floor division is fine. No site-by-site judgement is needed, and it's correct everywhere.
+  Plain `//` is used only where both sides are unsigned. DG arithmetic gets
+  `wrap64` helpers. Every implicit float → int conversion becomes an explicit
+  `int()`, with the clang-query list of all 408 as the checklist.
+- **Text encoding.** `[PROPOSED]` Andrew prefers **UTF-8 with
+  `errors="ignore"`**, since any unprintable or gibberish byte is an error
+  anyway. A scan of `data/` (2026-11-27) supports that:
+  - Of 4,011 text files, **4,005 are already valid UTF-8**, and in practice
+    plain ASCII.
+  - The other 6 hold 23 bad bytes, all of them junk:
+    - 4 `.cus` files (`isolani`, `naztheros`, `natalia`, `sorenthaz`) start with
+      4-12 bytes of uninitialised memory before the `@D--@RUser @GCustoms`
+      header. Their `…\xfd\x7f` endings look like leaked stack addresses. The
+      old C code that wrote them is gone; today's `customCreate()` is clean.
+    - `data/world/mob/0.mob` #25, the multiform clone's prototype, has
+      garbage keywords, short description and description. The game
+      overwrites them when it makes a clone, but they're still junk.
+    - `data/misc/socials.save` line 4627 has `#&%£@!`, with `£` as the
+      latin-1 byte `0xA3`.
+  - `[PROPOSED]` **Clean those 6 files in `data/` before Step 1 starts**, so
+    that both servers read the same thing and the byte-for-byte checks hold.
+    After that, UTF-8 is lossless on all the data. `errors="ignore"` stays as
+    the safety net for input from players.
+  - **Keep `\r` exactly as it is.** 309 files (pfiles, `plrobjs`, help, boards,
+    `plrmail`) store CRLF inside strings, because the game keeps text as
+    `\r\n` in memory. Python's default text mode turns `\r\n` into `\n`, so
+    every file must be opened with `newline=""` (or read as bytes and decoded),
+    or the byte-for-byte saves break.
+  - Not text: `data/etc/hcontrol.bak` and `plrmail.bak` (old binary formats;
+    the live `hcontrol` and `plrmail` are text), and five `.sqlite3` files
+    (`data/assets.sqlite3` and `data/state/state-2023…`). `[OPEN]` Andrew:
+    are these leftovers that can be deleted?
+- **Formatting.** A port of the game's `printf`- and `std::format`-style
+  output, checked against golden strings, so spacing and padding match.
+- **Constant tables** (flags, races, senseis, skills, messages): generate them
+  from the C++ headers with a script (clang is installed), rather than
+  retyping thousands of entries. The generated Python is checked in, and the
+  generator is then retired.
+
+### 0.2 Step 1 decisions
+
+- `[DECIDED]` **C++ development is frozen** while the experiment runs.
+- `[DECIDED]` **Oasis OLC is ported in Step 1** (milestone P7), so builders keep
+  an editor until admin mode replaces it in Step 2.
+- `[DECIDED]` **Copyover is ported in Step 1.** In Python it's `os.execv` with
+  the listening and connection sockets made inheritable, plus the same
+  `copyover.dat` handoff. It's Linux-only, as now.
+- `[DECIDED]` **Transcript scenes:** commands, techniques and scripts become
+  scene data that both harnesses read (§8.1, option a). Login and network
+  journeys are driven over sockets (option c).
+
+---
+
+## 1. Goals
+
+- `[DECIDED]` Convert the existing game (the C++ server in `libs/dbat` and
+  `apps/server`, about 147k lines) to Python.
+- `[DECIDED]` Use the port to change **chargen** (§5) and **networking** (§6)
+  deliberately, instead of reproducing them as they are.
+- `[TODO]` Other goals Andrew has in mind for the port.
+
+Background goals the port should make easier (from earlier discussions, not
+committed to as part of the port):
+- `[PROPOSED]` Richer transformations and rewards, driven by data.
+- `[PROPOSED]` Instanced rooms and zones (room identity separate from vnum; §4.1),
+  which unblocks better houses and ships ("objects which contain rooms").
+
+## 2. Non-goals
+
+- `[TODO]` Things we explicitly won't do during the port.
+
+## 3. Ground rules
+
+These are the rules for **Step 2**, the redesign. Step 1 suspends some of them
+(§0.1).
+
+- `[DECIDED]` **Clean-room rewrite.** The Python code never links or embeds the
+  C++ server. The C++ code (`libs/`, `apps/`) is reference material only.
+- `[DECIDED]` **Load the existing files, save as JSON.** The port must read
+  everything in `data/` as it is today, but it only ever *reads* the old
+  formats. Everything it saves is JSON.
+  - `[DECIDED]` **A migration tool.** The old-format readers live in a
+    separate importer (`dbat.legacy`) that turns the old files into the new
+    layout. The rest of the game only deals with the new format.
+  - `[DECIDED]` **For now, the JSON mirrors today's layout**: the same
+    directories and the same split into files, but `.json` files instead of the
+    flat files.
+  - `[DECIDED]` **SQL is likely later** (PostgreSQL or sqlite3), so migration is
+    a permanent tool, not a one-off. `[PROPOSED]` Build it as a pipeline:
+    readers (legacy flat files, JSON, later SQL) produce the same in-memory
+    models, and writers (JSON, later SQL) save them. Moving JSON to SQL is then
+    just another reader and writer pair. Each saved document carries a
+    `"schema": N` version, so later format changes can be upgraded step by
+    step.
+- `[DECIDED]` **Fix quirks where possible.** Every quirk we fix goes in §10 with
+  a one-line note on what changed.
+- `[DECIDED]` **The RNG sequence doesn't need to match** the C++ one.
+- `[DECIDED]` **Python 3.15.** Third-party packages are welcome. Each one
+  should earn its place, and the main ones get listed in §4.
+- `[DECIDED]` **Resource budget.** Python will use more RAM but probably not
+  much more CPU. That's fine, but avoid anything excessive.
+  - `[DECIDED]` Habits that keep it reasonable: `slots=True` dataclasses for
+    entities (rooms, objects and characters are numerous), interned or shared
+    strings for prototype text instead of copying it into every instance, and
+    no polling loops. Measure the C++ server's RSS with the full world loaded,
+    and use that as the baseline to compare the Python one against.
+
+## 4. Architecture overview
+
+- `[DECIDED]` **Package.** The Python code is the `dbat` package and its
+  submodules. See §4.0.
+- `[DECIDED]` **Entity model.** A superset of what exists: rooms, characters and
+  objects as before. Imported things keep their vnums and scripts. **Everything
+  gets a persistent ID.** Players are no longer special: a character keeps its
+  ID for ever. Today, a player's ID survives but their character's ID is lost
+  at logout. Offline players and their belongings are *deactivated*. See §4.1
+  and §4.2.
+- `[DECIDED]` **Main loop.** Asynchronous wherever possible. **Pulses are a
+  thing of the past.** Commands still need a way to be queued and throttled.
+  See §4.4.
+- `[DECIDED]` **DgScripts.** The engine is ported in its entirety, with every
+  existing script. It may be heavily optimised and reorganised, building on the
+  C++ rewrite (D0-D8). See §4.5.
+- `[DECIDED]` **Persistence.** Unlike today, *everything* in the game
+  simulation persists, and offline players can be deactivated or hidden. A few
+  things may break, and we'll deal with them as they come up. See §4.3.
+- `[DECIDED]` OLC is not ported. Admin mode (§7) replaces it.
+
+### 4.0 Package layout and tooling
+
+- `[DECIDED]` **Tooling:** uv (environment and dependencies), ruff (lint and
+  format), pyright (types), pytest (tests). Python 3.15.
+- `[DECIDED]` **On disk, for now:** a self-contained `py/` folder in this repository,
+  so the Python project's config doesn't mix with the C++ build:
+  ```
+  py/
+    pyproject.toml        # uv project; ruff, pyright and pytest config
+    src/dbat/             # the dbat package
+    tests/                # pytest: golden fixtures, the scene runner, round trips
+  ```
+- `[PROPOSED]` **Step 1 submodules mirror `libs/dbat/src/`**, so each Python
+  module has an obvious C++ counterpart to check against:
+  `dbat.util` (RNG, `cdiv`/`cmod`, formatting, strings), `dbat.consts`
+  (generated tables), `dbat.io`, `dbat.db`, `dbat.entities`, `dbat.systems`,
+  `dbat.dg`, `dbat.commands`, `dbat.net`, `dbat.olc`, and `dbat.harness` (the
+  Python scene runner, §8.1). Step 2 may reorganise them freely.
+
+### 4.1 Entity identity and persistence (`[PROPOSED]`)
+
+`[DECIDED]` Wanted: a central world that basically doesn't change, plus many
+things that can be instanced, using **IDs that are never reused**.
+
+**Every entity gets a permanent ID.** One global allocator hands out IDs to
+rooms, objects, characters, structures (ships, houses), and instances.
+- IDs only ever go up. An ID is never reused, even after its entity is
+  destroyed. Anything left pointing at an old ID (logs, audit entries, mapper
+  databases, mail) finds nothing, rather than finding the wrong thing.
+- The counter is saved so it survives restarts. So it doesn't need writing on
+  every allocation, the Server reserves IDs in blocks, for example 1,000 at a
+  time, and records the end of each block before using it. After a crash, the
+  rest of that block is skipped. Gaps are fine.
+- IDs stay below 2^53 so they're exact in JavaScript and JSON (`Number`). That
+  allows about 9×10^15 IDs, which can't run out.
+- This takes the place of DG UIDs: scripts refer to the same ID.
+
+**Vnum ranges are gone.**
+- `[DECIDED]` Zones no longer own a range of vnums. Today, zone 30 is
+  3000-3099, and anything in that range "belongs" to it. Instead:
+  - **A room belongs to its zone by a direct link**, through the zone's ID
+    (`room.zone = <zone id>`). Which zone a room is in is a field, not
+    arithmetic on numbers.
+  - **Prototypes don't belong to zones at all.** Object, mob and trigger
+    prototypes (§4.5) are keyed on their own, and any zone's content may use
+    any prototype.
+- `[PROPOSED]` **Prototype keys.** Imported prototypes keep their vnum as their
+  key (`dbat:3001`), so scripts and reset commands that name them keep
+  working. New prototypes may take any unused key: a number, or a readable
+  name such as `dbat:kame_house_door`. A key is only a unique name.
+- `[PROPOSED]` **Rooms are not templated.** A core-world room is just an entity
+  with an ID, its `room` data, and a zone. Imported rooms also keep their old
+  vnum as a **legacy alias** in a lookup table. About 5,000 script lines use
+  commands that take a room (`%at%` 4,052, `%teleport%` 517, `%door%` 238, plus
+  `mgoto`, `wdoor`, `wteleport` and `mteleport`), many of them with a literal
+  vnum such as `%teleport% %actor% 12900`. Zone reset commands name rooms by
+  vnum too. DG commands that
+  take a room accept a room ID (`}482113`), or a legacy vnum through the alias
+  table. New rooms need no vnum.
+- What follows from this:
+  - Zone resets work from the zone's own list of rooms, not a range.
+  - Builder permissions (§7) are granted per zone, not per vnum range.
+  - The `Room.Info` `area` field is the zone's name.
+  - `world_audit`-style checks of "is this vnum in its zone's range" no
+    longer apply.
+
+**Instances.**
+- **The core world:** the rooms from the zone files are created once, at
+  migration, and keep those IDs forever. The same room always has the same ID
+  across reboots. These rooms change only through admin mode (§7).
+- **Instanced content:** ships, houses, dungeon copies and the like are stamped
+  from *blueprints*, each a group of room descriptions and their exits, and
+  every stamp gets fresh IDs.
+  - `[PROPOSED]` A stamped room links to its **region**: a zone, or the
+    structure that contains it (a ship's or house's `interior`, §4.2), in the
+    same way core rooms link to their zone.
+  - A **persistent** instance, such as a house or a ship, is saved together
+    with its anchor object, and keeps its IDs for as long as it exists.
+  - A **temporary** instance, such as a dungeon run, has IDs too. Once it's
+    destroyed, they're simply never used again.
+- An instance remembers which blueprint it came from, so admins and scripts can
+  ask "which house is this?" without decoding ID ranges. The hard-coded vnum
+  ranges for houses (18800-19199) and ships (44000+) go away.
+- **Players aren't special.** A character is an entity like any other, and its
+  ID never changes. Today's split, where the player ID survives logout but the
+  character's ID doesn't, goes away.
+
+**Room.Info and mappers.**
+- The GMCP spec doesn't say what type `num` is, but in practice clients assume
+  an integer. Mudlet's mapper stores rooms by integer ID. For strings, Mudlet
+  offers `setRoomIDbyHash` and `getRoomIDbyHash`, but most mapper scripts
+  expect an integer `num`.
+- So: send the permanent integer ID as `num`, and add string fields alongside
+  it for anything else:
+  ```json
+  {"num": 482113, "name": "Kame House", "area": "Kame Island",
+   "template": "dbat:3001", "instance": null, "temporary": false,
+   "exits": {"n": 482114, "out": 7031}}
+  ```
+- Core-world rooms map once and stay mapped. A house or ship maps once and
+  stays mapped, because its IDs persist. A temporary instance sends
+  `"temporary": true`, so a smart client can keep it out of its permanent map.
+- A web client can use any of the fields. It isn't held to the GMCP
+  conventions.
+
+### 4.2 Entity model (`[PROPOSED]`)
+
+The three candidates are compared below, followed by my recommendation.
+
+| | Typed classes (like today) | Full ECS (esper, or our own) | MUSH-style database |
+|---|---|---|---|
+| Shape | `Room`, `Character`, `Object` classes with fields | An entity is only an ID. Data sits in component tables, and "systems" loop over the tables. | Everything is one generic "thing" with a type, a location, contents, and a bag of attributes |
+| Porting 147k lines of C++ | Easiest: `ch.hit` stays `ch.hit` | Hardest: every function becomes a query | Medium, but types are lost |
+| Composition (a ship is an object *with* an interior) | Awkward: inheritance or an optional field | Natural | Natural |
+| Persistence | One table or document per class | One table per component: fits SQL well | One table of things plus one of attributes: simple, but stringly typed |
+| Speed in Python | Good | ECS's speed comes from cache-friendly arrays in C, C++ or Rust. In Python the indirection costs time and gains nothing. | Good, but attribute lookups go through dicts |
+| Type checking (Pydantic, mypy) | Full | Full, per component | Little |
+
+**Recommendation: a hybrid. A single ID system like a MUSH, typed components
+like an ECS, and ordinary Python attributes so code reads like today's.**
+
+```python
+@dataclass(slots=True)
+class Entity:
+    id: int                      # permanent, global (§4.1)
+    kind: Kind                   # ROOM, CHARACTER, OBJECT (and later STRUCTURE...)
+    template: str | None         # prototype key ("dbat:3001") for mobs and objects; rooms: None
+    zone: int | None             # rooms: the ID of their zone (or structure)
+    location: int | None         # the containing entity's ID (room, container, carrier)
+    active: bool = True          # False while its owning player is offline
+    # components: None when absent, typed when present
+    room: RoomData | None = None
+    char: CharData | None = None       # stats, PL/KI/ST, race, sensei...
+    obj: ObjData | None = None
+    equipment: Equipment | None = None
+    interior: Interior | None = None   # a ship or house: it contains rooms
+    shop: Shop | None = None
+    scripts: ScriptData | None = None  # attached DG triggers, plus their variables
+    ...
+```
+
+- **One ID space and one containment model**, like a MUSH. Everything has a
+  `location`. The world keeps a reverse index from each location to its
+  contents, so a room's contents, an inventory, and a container's contents are
+  all the same operation. "Objects which contain rooms" (§1) is just an object
+  with an `interior` component.
+- **Components are typed dataclasses or Pydantic models.** Whether something
+  has a component is a matter of what it has, not what class it is. A mob that
+  runs a shop has `char` and `shop`. A cursed sword that talks has `obj` and
+  `scripts`.
+- **Ports stay readable.** `GET_HIT(ch)` becomes `ch.char.hit`. A thin,
+  per-kind facade (`Character(ent)`, which provides `.hit`) can make it read
+  exactly like today where that helps.
+- **Indexes rather than systems.** The world keeps sets such as "every entity
+  that is fighting", "every mob with AI", and "every active player". The code
+  that needs one iterates over it. That's the useful part of an ECS, without
+  the rest.
+- **Persistence follows the components** (§4.3). Each component is saved as
+  its own JSON field, or later its own SQL table.
+
+Prior art: Evennia (Python) already has a Portal/Server split and persistent
+"typeclassed" objects on Django. Its design is worth reading, but we wouldn't
+use it as a framework, since this port has its own data model and protocol.
+
+### 4.3 Persistence (`[PROPOSED]`)
+
+**The live world in memory is the authority. It's written behind to disk.**
+- Every entity, including rooms, mobs, objects on the floor, corpses, and
+  offline players, is saved with its ID and every component.
+- Changing a component marks its entity **dirty**. This is the same
+  dirty-marking §6.5 uses for clients, so one mechanism serves both. A
+  background task writes the dirty entities every few seconds as **one
+  transaction**, and again on shutdown. Serialising happens on the event loop.
+  Writing happens in a worker thread, because `sqlite3` blocks.
+- **Storage.** There are two kinds of data, and they suit different stores:
+  - *Authored content* (templates: zones, room, object and mob prototypes,
+    triggers, shops, help) is JSON files mirroring today's layout (§3). It's
+    edited through admin mode, and it's easy to diff and keep in git.
+  - *The running world* (every entity instance) suits a database better than
+    files. A file per room would mean hundreds of thousands of files, and
+    "everything persists" means they'd change all the time.
+    `[DECIDED]` Use **sqlite3 now**: it's in the standard library, it's a
+    single file, it has transactions, and it handles JSON well. The same writer
+    interface moves to PostgreSQL later (§3).
+- **Booting** loads the saved state. It no longer builds a fresh world from the
+  zone files. Only the very first boot (migration) builds the world from them.
+- **Zone resets on a world that persists.** Resets no longer recreate the
+  world. They top it up, following the zone's reset commands as now: if the
+  mob is missing, load it; if the object isn't in the room, put it there. Most
+  of the "few things that may break" are likely to be here, in content that
+  expects a fresh world at every boot.
+
+**Deactivating offline players.**
+- At logout, the character and everything it contains (inventory, equipment,
+  containers it carries, recursively) are marked `active = False`.
+- Inactive entities **stay in the database and keep their location**, but they
+  leave the live indexes. They don't show in rooms, scripts can't find them,
+  they get no regeneration, their timers don't run, and the "everything in
+  this room" lists don't include them.
+- At login they're reactivated in place, with the same IDs. If the place has
+  gone (a temporary instance was destroyed), they go to a fallback room
+  instead.
+- A character's equipment is part of the character, so there's no rent and no
+  crash-save, and the separate `plrobjs` files go away. The migration tool
+  imports them once.
+
+### 4.4 Main loop, time, and commands (`[PROPOSED]`)
+
+**asyncio at the edges. Game logic stays synchronous inside.**
+- The network, database writes, and timers are `async`.
+- **Game logic is ordinary synchronous functions.** A command, a combat round,
+  or a script step runs from start to finish without an `await`. While game
+  state is being changed, nothing else can run halfway through. That avoids a
+  whole class of race conditions, and it lets most of the C++ code port as
+  plain functions. The one deliberate exception is DG `wait` (§4.5).
+
+**A scheduler in place of pulses.** Today, every `PULSE_*` handler runs on a
+fixed beat. Instead, each thing schedules itself for when it is next due:
+- One central **scheduler**: a heap of (due time, callback), driven by asyncio.
+  This is cheaper than thousands of asyncio tasks, and easier to inspect
+  (`@timers`).
+- Examples: each fight has its own round timer. An affect expires at its own
+  time. A zone resets at its own interval. A mob's AI wakes on a timer it
+  chooses (more often in combat, rarely when no player is in the zone).
+  Regeneration ticks for each character. Corpses decay.
+- **Timers persist.** Anything scheduled for an entity is stored on the entity
+  as a due time, so it's rescheduled when the entity is loaded or reactivated.
+  `[DECIDED]` Timers **pause while their entity is offline** (inactive) or the
+  Server is down. In effect, they count down "time spent active", so a
+  10-minute affect is still active after a day offline. They're stored as
+  *time remaining* rather than a wall-clock due time.
+- **The clock is injectable.** Tests use a virtual clock and fast-forward
+  through combat rounds or resets instantly, with no real waiting.
+
+**Queueing and throttling commands.**
+- Each session has a **command queue**. Input is queued as it arrives, and a
+  scheduler entry for that character takes the next command when the
+  character is ready.
+- **"Ready" means two things:**
+  1. **Lag (the wait state).** A command can impose lag: a skill sets the
+     character's `ready_at` to now + 1.5s, as `WAIT_STATE` does today but in
+     seconds rather than pulses. Queued commands wait until then.
+  2. **A rate limit.** A token bucket per session, for example a burst of 10
+     and then 4 per second, stops input flooding. Going over it gets a
+     warning, then excess commands are dropped, then the session is
+     disconnected.
+- A few commands **skip the queue** when the character is lagged: `who`,
+  `score`, channels, and so on, with a per-command flag in the command table.
+  Today's equivalent behaviour is preserved where it exists.
+- Typing **`clear`** (or similar) empties the queue. That's useful when a
+  speedwalk goes wrong.
+- After each command or timer callback, sending output is **merged into one
+  flush** (`loop.call_soon`), so a single action produces one write and one
+  set of GMCP deltas (§6.5).
+
+### 4.5 DgScripts (`[PROPOSED]`)
+
+`[DECIDED]` The engine is ported in full, and all existing scripts (about
+55,000 lines in `data/world/trg`) run unchanged. The engine can be reorganised
+and optimised freely.
+
+- `[DECIDED]` **Prototype and state are separate.**
+  - A **trigger prototype** is authored content (a template, §4.1), keyed by
+    its vnum (`dbat:2701`). It holds the name, the attach type (mob, object or
+    room), the trigger types, `narg` and the argument list, the source lines,
+    and the compiled program. There is one of each, and it's edited through
+    admin mode (§7).
+  - A **trigger state** is one attachment of a prototype to an owner (a mob,
+    object or room). It's what waits to be triggered, and what carries a run
+    while it's running or waiting: the run state (frames, passes, locals, time
+    left to wait). It refers to its prototype by key, and it persists with its
+    owner.
+  - Each owner has **its own list** of trigger states. Prototypes and instances
+    never share a list, so the kind of bug known in the C++ (`proto_script`
+    trigger lists shared by pointer between prototypes and instances, which
+    leaks and leaves a dangling list) can't happen in the port.
+  - While a run is going, it holds on to the compiled program it started with.
+    If an admin edits the prototype mid-run, the run finishes on the old
+    version, as the C++ does with its `shared_ptr<const program>`. Only a run
+    resumed after a reboot meets the `program_hash` check described below.
+- `[DECIDED]` **The variable `context` is gone.** In the C++, a variable is
+  keyed by (context, name), but the context is always 0: no trigger in
+  `data/world/trg` uses the `context` command (checked 2026-11-26). In the port,
+  variables are simply **name → value**. The `context` command, if a script
+  ever uses it, is accepted and ignored, with a warning in the log, so old
+  content can't break.
+- **Compile once, run many times.** Each trigger's text is parsed once into a
+  tree (statements, `%var%` expansions, expressions) and cached. It's parsed
+  again only if the trigger is edited. Today the text is interpreted line by
+  line on every run.
+- **`wait` keeps an explicit run state, as the C++ rewrite does today.** The
+  C++ `dg::run_state` (`dg/run.hpp`) is a stack of frames: which block the run
+  is in (script body, if branch, while loop, switch) and the index of the next
+  node in each. On `wait`, the run state is kept, a timer is scheduled (§4.4),
+  and when it fires the interpreter carries on from the frames. The Python port
+  keeps this design. *(An earlier draft proposed Python generators instead. It
+  was dropped because a generator can't be saved, and waiting scripts must
+  survive reboots.)*
+- **Script state persists** along with everything else. Global variables are in
+  the entity's `scripts` component.
+- `[DECIDED]` **Waiting scripts survive reboots.** A waiting run is saved as
+  plain data:
+  ```json
+  {"prototype": "dbat:2701", "program_hash": "9f3c…",
+   "frames": [{"role": "script", "path": [], "next": 4},
+              {"role": "loop",   "path": [3], "next": 1}],
+   "passes": 12, "locals": {"count": "3"}, "remaining": 4.5}
+  ```
+  `path` is the route through the program tree to the block (indices instead
+  of the C++ pointers). `remaining` is the time left to wait, which pauses with
+  the owner (§4.4). The run resumes after a reboot, or when the owner is
+  reactivated.
+  - If the trigger was **edited** while a run was waiting (`program_hash`
+    differs), the frames could point at code that no longer exists, so the run
+    is cancelled and a note is logged.
+- **UIDs.** Today, a DG UID's *range* encodes its type: rooms are
+  `ROOM_ID_BASE` (1,050,000) + vnum, objects start at 1,300,000, and mobs at
+  2^30. They're written in scripts with the `}` prefix. With one global ID
+  space (§4.1), `}482113` is just the entity's ID, and its type is looked up
+  rather than decoded from the range. Scripts that do arithmetic on UIDs or
+  depend on the ranges need checking. The migration tool can scan the
+  triggers and list any that do.
+- **Verification.** Golden fixtures from the C++ engine: run each trigger's
+  expansions and expressions (`%actor.name%`, `%random%` excepted, math,
+  string functions) against a fixed world, and record the results. The Python
+  engine must give the same answers. This is allowed under the clean-room rule
+  (§3), because only the C++ output is used, never its code.
+- **Later, optionally:** translate hot triggers to Python functions. The parser
+  already produces the tree, so the interpreter can be swapped for generated
+  code without touching the scripts.
+
+## 5. Character creation (chargen)
+
+### 5.1 How it works today
+
+- Login and chargen live in `nanny.cpp`, `chargen.cpp` and `accounts.cpp`.
+  Together they're about 3,900 lines.
+- `con_states.hpp` is a registry of `CON_*` states, each with a prompt and a
+  parse handler. `enter_state()` moves between them.
+- Chargen is partly data already: the bonus/negative table, the questions table
+  and the appearance menus. B1 added a draft character and a step list.
+- Accounts own characters. The account file format is handled in
+  `accounts.cpp`.
+- `tests/test_login.cpp` (`dbat_test_login`) has transcripts of the current
+  flow.
+
+### 5.2 Desired changes
+
+- `[DECIDED]` The **Telnet Portal** (§6) handles everything before play for
+  telnet users: registering a user, logging into an account, chargen, and
+  entering the game as a character. Once the player is in the game, the portal
+  passes every command to the Server.
+- `[DECIDED]` **The Server owns the rules.** Accounts, characters, and the
+  chargen rules and data live on the Server and are exposed through the REST
+  API (§5.4). The portal's menus are a text front end for that API. A web client
+  is another front end for the same API.
+- `[DECIDED]` **Accounts own characters, and several can be active at once.**
+  A setting caps how many characters per account can be in the game at the
+  same time. **Accounts with `superuser_level > 0` are exempt from the cap**
+  and may have any number of characters in the game. Logins over the cap
+  are **refused with an explanation** (how many are active, what the cap is,
+  and which characters are in the game).
+- `[DECIDED]` **Admin authority is a `superuser_level` on the account** (not on
+  characters). It defaults to 0 (an
+  ordinary player), and a higher number means more authority. The maximum isn't
+  set yet. A GM logs in as a character and uses the **`@mantle`** command to take
+  on admin rights and act as an admin.
+  - `@mantle [level]` takes any level **≤ the account's `superuser_level`**.
+    It defaults to the maximum.
+  - Each time the mantle is taken or dropped, it **is logged for admins**.
+  - The mantle **ends at logout**.
+- `[DECIDED]` **Alts aren't allowed to interact, but the system doesn't block
+  it.** Using `drop`, `give` and other commands open to abuse gets logged so
+  staff can review it.
+- `[DECIDED]` **The alt audit log.** Log every transfer of items or money
+  between characters: give, drop and then a pickup by someone else, put into a
+  shared container, shops, banks, trades. Each entry records who, to whom, what,
+  where and when, plus whether the two characters share an **account** or an
+  **IP address**. Staff get a command to search it (`@audit`). Grouping and
+  combat between alts can be logged the same way. Treat "same IP" with care:
+  households and shared networks share one.
+- `[DECIDED]` **The "vaguely in-character questions" section is removed.**
+- `[DECIDED]` **Starting characters get rebalanced**, and what a new character
+  starts with should be data that can be tweaked somewhere.
+  `[DECIDED]` It lives in a file for now. `[PROPOSED]` A file under `data/`
+  (TOML or JSON) that the Server reads. It would hold, for each race and sensei: starting stats, PL/KI/ST,
+  skills, equipment and room, the race/sensei pairs that are allowed, and point
+  budgets. Admins could reload it without a restart. The REST schema (§5.4) is
+  generated from it, so the clients always match it.
+- `[DECIDED]` **A review screen at the end of chargen**, where the player sees
+  the whole character and can go back to any step before confirming.
+- `[DECIDED]` **Presentation depends on the client.** Over telnet, chargen
+  stays text menus. Other clients can make it much richer.
+- `[TODO]` Andrew: other changes to the chargen steps or choices.
+
+### 5.3 Open questions
+
+- `[OPEN]` What the permissions at each `superuser_level` actually are, and
+  what the maximum is.
+- `[OPEN]` Is the mantle visible to other players (a "(GM)" tag, the who list)?
+
+### 5.4 How chargen over a REST API works
+
+Nobody has written this down for DBAT yet, so here is the idea. It's a
+`[PROPOSED]` design.
+
+The Server keeps an unfinished character, a **draft**, for each account that's
+creating one. Clients never compute anything themselves. They ask the Server
+what the choices are, send it the player's picks, and display what comes back.
+
+```
+GET    /api/v1/chargen/schema          → steps, labels, help text, every option
+POST   /api/v1/chargen/drafts          → start a draft; returns {id, step, choices so far}
+GET    /api/v1/chargen/drafts/{id}     → the draft as it stands (this is the review screen)
+PATCH  /api/v1/chargen/drafts/{id}     → {"race": "saiyan"}; the Server checks it, then returns
+                                          the updated draft, the options still available
+                                          (e.g. the senseis allowed for that race) and the
+                                          derived stats
+DELETE /api/v1/chargen/drafts/{id}     → abandon it
+POST   /api/v1/chargen/drafts/{id}/finalize → validate everything and create the character
+```
+
+- If a pick is invalid, the PATCH is rejected with an error message. The portal
+  prints the message, and a web client shows it next to the field.
+- The draft lives on the Server, so a player could start on the web and finish
+  over telnet. A crashed client doesn't lose the draft.
+- The portal's text menus are just a loop: show the current step's options
+  from the draft, read a line, send a PATCH, print the result. The rules don't
+  live in the portal.
+- Registration and login work the same way: `POST /api/v1/accounts`,
+  `POST /api/v1/auth/login`, `GET /api/v1/accounts/me/characters`.
+
+## 6. Networking
+
+### 6.1 How it works today
+
+- There's a single synchronous poll loop behind a `net::platform` layer, with
+  POSIX and Winsock implementations.
+- There's no real telnet negotiation. Output is text with in-band colour codes
+  (`@W`, `@n`, `@C` and so on, tens of thousands of uses in code and content),
+  colourized per descriptor.
+- Copyover (hot reboot keeping connections open) works on Linux only.
+
+### 6.2 Desired design
+
+`[DECIDED]` The project is split into **two processes**:
+
+```
+ telnet client ──telnet──► Telnet Portal ──HTTP/2 / WebSocket──┐
+                                                                  ├──► Server
+ web client ─────────────────HTTP/2 / WebSocket / REST─────────┘
+                    (later: HTTP/3 + WebTransport on both links)
+```
+
+**Telnet Portal**
+- `[DECIDED]` Accepts "MUD Telnet" connections.
+- `[DECIDED]` Opens **one HTTP session to the Server for each telnet session**,
+  and passes the client's original IP address to the Server.
+- `[DECIDED]` Has its own command handling while the user isn't playing:
+  registration, account login, chargen, and entering the game as a character
+  (§5).
+- `[DECIDED]` During play, it passes every command to the Server.
+- `[DECIDED]` Telnet options: NAWS, TTYPE/MTTS, GMCP, and optional TLS. MXP,
+  Pueblo and MCCP are stretch goals and may never be done.
+
+**Server**
+- `[DECIDED]` Its external networking is HTTP/2 and WebSocket, plus a REST API.
+  The API's scope beyond accounts and chargen isn't decided yet.
+- `[DECIDED]` It moves to HTTP/3 and WebTransport as soon as the ecosystem
+  allows, because they work much better on mobile (connection migration, no
+  head-of-line blocking).
+- `[DECIDED]` It is largely agnostic of the protocol in use, but still knows
+  which one each session uses.
+- `[DECIDED]` It must know each session's original IP address. It accepts a
+  forwarded client IP **only from local processes on a local authorized list**.
+  For everyone else, it uses the address of the socket.
+- `[DECIDED]` A web client can speak HTTP and WebSocket to the Server directly,
+  without knowing or caring that the portal exists. To the Server, the portal is
+  just another client.
+- `[DECIDED]` Both processes use **asyncio**. The HTTP stack isn't chosen yet.
+
+**Typed messages and colour**
+- `[DECIDED]` **Typed messages.** The Server sends structured messages
+  (prompt and vitals, comms with sender and channel, room view, act() events,
+  plain text) instead of pre-rendered "MUD telnet" bytes. Messages are still
+  built for each viewer on the Server, so visibility checks stay there.
+- `[DECIDED]` **The client renders the colour.** The Server sends text with the
+  existing colour codes untouched. The portal turns them into ANSI, and a web
+  client turns them into HTML/CSS. The Server still understands the old codes,
+  because there is so much content that uses them, until something better
+  replaces them. It needs them for things like measuring visible text length,
+  stripping codes from names and logs, and controlling which codes players may
+  type.
+
+**HTTP/3 and WebTransport readiness** (checked 2026-11-26)
+- Browsers: WebTransport is Baseline as of March 2026. Safari 26.4 was the last
+  major browser to ship it, and it requires iOS/macOS 26.4 or later.
+- Python: `aioquic` supports QUIC, HTTP/3 and WebTransport. Hypercorn has
+  experimental HTTP/3 built on aioquic. Libraries for WebTransport alone exist
+  (`pywebtransport`, `webtransport-py`, `aiopquic`), but they're young.
+- `[PROPOSED]` Build on HTTP/2 and WebSocket first, but keep the Server's
+  session layer independent of the transport, so that adding WebTransport means
+  adding a transport adapter and nothing else.
+
+### 6.3 Session protocol (`[PROPOSED]`)
+
+`[DECIDED]` Messages are JSON. What follows is a proposal for their structure,
+versioning and authentication.
+
+**Envelope.** Every message, in both directions, is one JSON object:
+
+```json
+{"t": "room.view", "id": 1042, "re": 17, "d": { ... }, "text": "..."}
+```
+
+- `t` is the type, namespaced with dots: `text`, `prompt`, `char.vitals`,
+  `room.view`, `comm.channel`, `act`, `chargen.step`, `error`, `system.notice`.
+- `d` is the payload, whose shape depends on `t`.
+- `id` is optional; the sender's sequence number.
+- `re` is optional; the `id` of the message this one replies to, so commands
+  and results can be matched up.
+- `text` is optional: **the message already written as text, with colour
+  codes**. A client that doesn't know a type prints `text`. This lets us add
+  types without breaking older clients, and means the portal can show any
+  message as text even before it has a renderer for it.
+
+**Client → Server**, during play:
+```json
+{"t": "cmd", "id": 17, "d": {"line": "kamehameha goku"}}
+{"t": "gmcp", "d": {"package": "Core.Supports.Set", "data": [...]}}
+{"t": "client.info", "d": {"width": 100, "height": 40, "ttype": "Mudlet", "mtts": 2349}}
+```
+The portal turns NAWS and TTYPE/MTTS into `client.info`. A web client sends the
+same message itself.
+
+**Versioning**
+- The protocol version is chosen once, when the WebSocket opens, through the
+  subprotocol header (`Sec-WebSocket-Protocol: dbat.v1`). The Server picks the
+  newest version both sides support, or refuses the connection.
+- Inside a version, changes are **only additive**: new types, and new optional
+  fields in `d`. Clients ignore what they don't know. Renaming or removing
+  something, or changing what it means, requires `dbat.v2`.
+- The REST API is versioned by path (`/api/v1/...`) under the same rules.
+- `[DECIDED]` **Each message type is a Pydantic model**, kept in one place.
+  The Server, the portal, the docs and the JSON Schema for web clients are all
+  generated from those models.
+
+**Authentication** (JWT, as you suggested, with a few additions)
+- `POST /api/v1/auth/login` returns a short-lived **access JWT** (about 15
+  minutes) plus a **refresh token**. The refresh token is an opaque value
+  stored on the Server, so it can be revoked. JWTs alone can't be revoked
+  before they expire, which matters for bans, password changes and "log out
+  everywhere".
+- To play, the client asks for a **play ticket**:
+  `POST /api/v1/sessions {"character": 123}` returns a single-use ticket
+  that expires after about 30 seconds. The client opens the WebSocket and sends
+  `{"t": "auth", "d": {"ticket": "..."}}` as its first message. This step
+  exists because browsers can't set an `Authorization` header on a WebSocket,
+  and putting tokens in URLs leaks them into logs.
+- The Server checks the active-character cap (§5.2) when it issues a ticket.
+- The portal logs in the same way, using the account credentials the player
+  types. On top of that, it is allowed to forward an IP only because it is on
+  the local authorized list.
+
+### 6.4 Updates without copyover (`[PROPOSED]`)
+
+`[DECIDED]` Copyover goes away, but we need an equivalent for deploying
+updates. Proposal:
+
+- **Updating the Server.** An admin runs `reboot` (or the deploy tool asks the
+  Server over the admin API).
+  1. The Server warns everyone, stops accepting commands, saves the world and
+     every character, and sends each session `{"t": "system.restart"}` with a
+     **resume token** for each active character.
+  2. The Server exits, and the process supervisor (systemd or similar) starts
+     the new version.
+  3. The portal keeps the telnet sockets open. It shows something like "The
+     world shimmers...", holds the typed input, and keeps retrying the
+     connection. Once the Server is back, it reconnects each session with its
+     resume token, and the player lands where they stood. A web client does
+     the same thing in JavaScript.
+  4. A resume token is single-use and expires after a few minutes. If it's
+     lost, the player simply logs in again.
+- Downtime lasts as long as saving and loading take. Running old and new
+  servers side by side isn't worth it, because there is only one live world.
+- **Updating the Portal.** The portal is small and rarely changes. The plan is
+  to restart it, which disconnects the telnet players. A later option on Linux:
+  the old portal passes its sockets to the new one, the way copyover does today.
+- `[OPEN]` Should the same process also handle crash recovery? If the Server
+  crashes, the portal can't resume anyone in place, but it can hold the
+  connections and send players back to the login menu once the Server is up.
+
+### 6.5 Out-of-band data: GMCP and live state
+
+`[DECIDED]` Adopted as written below: the package registry, STATE and EVENT
+packages, dirty-marking, deltas sent at the output flush, subscriptions, and
+the portal translating to GMCP.
+
+**One registry, two kinds of package.** Each piece of out-of-band data is a
+*package* declared once on the Server:
+
+```python
+@package("char.vitals", gmcp="Char.Vitals", kind=STATE, max_rate=0.25)
+def char_vitals(session) -> dict:
+    ch = session.character
+    return {"hp": ch.hit, "maxhp": ch.max_hit, "ki": ch.mana, ...}
+
+@package("room.info", gmcp="Room.Info", kind=STATE)
+def room_info(session) -> dict: ...
+
+@package("comm.channel", gmcp="Comm.Channel.Text", kind=EVENT)
+class CommChannel(BaseModel):          # the shape of the payload
+    channel: str
+    sender: str
+    text: str                          # with colour codes
+```
+
+- A **STATE** package describes something that *is*: vitals, status, room,
+  inventory, group. The Server keeps the last value it sent each session and
+  sends again only when the value has changed.
+- An **EVENT** package describes something that *happened*: a channel message,
+  a death, a level gained. Game code emits it with
+  `session.emit("comm.channel", ...)` or `room.emit(...)`, and it is sent
+  straight away, never merged with others.
+- The same registry produces the documentation and the schema for §6.3, so
+  every package's shape is written down in one place.
+
+**Sending only what changed.** A STATE package isn't pushed each time a field
+changes, because HP can change ten times in one combat round.
+1. Game code marks a package as possibly stale with
+   `mark_dirty(ch, "char.vitals")`. Hooks on the relevant fields can do this
+   automatically, or the Server can mark everything on every flush to start
+   with.
+2. At the output flush after each action (§4.4), the Server rebuilds every
+   dirty package for every session that has **subscribed** to it, and compares
+   the result with the last value sent.
+3. If it differs, and the package's `max_rate` allows, the Server sends a
+   **delta** holding only the changed keys:
+   `{"t": "char.vitals", "d": {"hp": 812}}`. On subscribe and on resume it
+   sends the full value marked `"full": true`.
+
+That's simple and always correct. Rebuilding a small dict per player per flush
+costs little. If profiling ever says it isn't cheap enough, more precise dirty
+marking speeds it up without changing what gets sent.
+
+**Subscribing.** A session receives only the packages it asked for.
+- Telnet: the portal turns `Core.Supports.Set ["Char 1", "Room 1", ...]` into
+  `{"t": "client.supports", ...}` for the Server.
+- A web client sends `client.supports` itself.
+- Text-only clients subscribe to nothing, and the Server does no work for them.
+
+**Where GMCP happens.** The Server never handles GMCP itself (it's
+protocol-agnostic). It sends typed messages, and the **portal translates**
+them using the `gmcp=` names in the registry, which it fetches from the Server
+at startup. GMCP clients such as Mudlet usually expect the whole package
+rather than a delta, so the portal keeps the latest full state for each
+session, applies each delta to it, and sends the complete GMCP message. A web
+client applies the deltas itself.
+
+**From the client to the Server.** GMCP a client sends (for example
+`Char.Skills.Get` or custom client packages) reaches the Server as
+`{"t": "gmcp", ...}`. Handlers are registered the same way:
+`@gmcp_handler("Char.Skills.Get")`.
+
+**Initial set of packages:** `Core` (Hello, Supports, Ping), `Char.Vitals`,
+`Char.Status`, `Char.Base`, `Room.Info` (with exits and a room id usable by
+mappers), `Comm.Channel.Text`, `Char.Items` (later), `Group` (later). Where an
+IRE or Mudlet convention for a package exists, follow it so existing client
+scripts and mappers work.
+
+### 6.6 Open questions
+
+- `[OPEN]` The HTTP stack: Hypercorn and ASGI (with Starlette or FastAPI),
+  aiohttp, or raw aioquic and h2? It should be chosen with HTTP/3 and
+  WebTransport in mind.
+- `[OPEN]` What the REST API covers beyond accounts, chargen and admin mode
+  (§7): who's online, help files, character info?
+- Room IDs for mappers: answered by the proposal in §4.1.
+
+## 7. Admin mode (replaces Oasis OLC)
+
+### 7.1 Desired design
+
+- `[DECIDED]` **Oasis OLC is not ported.**
+- `[DECIDED]` Instead there is an **admin mode** for viewing and editing the
+  game. It's entered by an **account**, not a character.
+- `[DECIDED]` It doesn't need the polish players see. More detail and raw JSON
+  are fine.
+- `[DECIDED]` Ideally, admins use a **web client** for it rather than telnet
+  text menus.
+
+### 7.2 Proposal (`[PROPOSED]`)
+
+**It's the REST API.** Admin mode is a set of endpoints under
+`/api/v1/admin/...`, built on the same Pydantic models as everything else:
+
+```
+GET    /api/v1/admin/{kind}?zone=30&q=fountain   → list or search (rooms, objects, mobs,
+                                                     zones, shops, triggers, help,
+                                                     accounts, characters...)
+GET    /api/v1/admin/{kind}/{id}                  → the full JSON document
+GET    /api/v1/admin/{kind}/schema                → JSON Schema (from the Pydantic model)
+PATCH  /api/v1/admin/{kind}/{id}                  → change some fields; validated, then saved
+POST   /api/v1/admin/{kind}                       → create
+DELETE /api/v1/admin/{kind}/{id}                  → delete (with a check that nothing
+                                                     still refers to it)
+GET    /api/v1/admin/{kind}/{id}/history          → who changed what, and when
+```
+
+- **One generic editor instead of one per kind.** OLC needed a hand-written
+  menu system for each kind of thing. Here, the web admin client reads
+  `/schema` and draws a form from it. Ready-made libraries do this, such as
+  JSON Forms and react-jsonschema-form. Adding a field to a Pydantic model makes
+  it editable everywhere, with no editor code to write.
+- **Telnet still works, without menus.** For an admin on telnet, the portal's
+  admin mode offers a few generic commands over the same API:
+  `list rooms zone=30`, `show room 3001` (prints the JSON), `set room 3001
+  name "Kame House"`, `create`, `delete`, `history`. It's ugly but complete, and
+  it needs no work per kind of thing.
+- **Every change is audited.** Who made it, when, and a diff of before and after,
+  kept in the same audit store as the alt log (§5.2). It also gives an undo.
+- **Permissions by level.** Each endpoint, or each kind of thing, declares the
+  minimum `superuser_level` needed to read it and to write it. Admin mode checks
+  the account's level directly; `@mantle` is only for acting in the game as a
+  character.
+- **Prototypes versus live things (§4.1).** Editing a prototype changes what
+  *future* instances look like. Editing a live instance changes only that one.
+  Rooms have no prototype, so a room is simply edited in place.
+- **Zones are a containing thing.** A builder's permissions are per zone, and a
+  zone's editor lists the rooms linked to it, rather than a vnum range.
+- **Admin mode and play at the same time.** An admin can have admin mode open
+  in the browser while playing a character over telnet or the web. They're
+  separate sessions on the same account.
+
+### 7.3 Open questions
+
+- `[OPEN]` Where do edits go: live straight away, or into a draft that an
+  admin commits? Drafts fit the later move to SQL (one transaction per commit),
+  and let someone build a whole zone before players can see it.
+- `[OPEN]` The minimum levels for each kind of thing, once the permission
+  scheme (§5.3) exists.
+- `[OPEN]` DgScripts editing: a code editor in the web client (syntax
+  highlighting, a test run)? This depends on the scripting decision (§4).
+
+## 8. Verification strategy
+
+### 8.1 Step 1: parity with the C++ (`[PROPOSED]`)
+
+In Step 1 the Python must do *exactly* what the C++ does, so every check
+compares their output. The existing harness falls into two groups.
+
+**Checks whose output is already plain files: usable from Python as they are.**
+- `verify.sh`: `statedump.txt` (everything the boot loaded) and byte-identical
+  saves after loading and re-saving every player, account, zone and etc file,
+  with the RNG seed and the clock pinned. The Python writes the same
+  `statedump.txt` format, and its saves are compared byte for byte. **This
+  checks the whole file I/O and boot layer**, the first big milestone, before
+  any command runs.
+- Bot journals (`tests/corpus/`) are files. With the same RNG and the same
+  world, a Python replay must produce the same output fingerprints.
+
+**Checks defined in C++ code: the hard part.** `test_commands`,
+`test_techniques`, `test_scripts`, `test_login`, `test_olc` and the scene files
+(`scenes_*.cpp`) run *inside* the C++ process. They boot the fixture world,
+set up players, fork for each case, and write a transcript. The transcript is
+text, but the **cases are C++**. Options:
+- **(a) Turn the cases into data.** Write each scene as JSON or TOML: the setup
+  (players, levels, states, items, rooms), the inputs, the seed, and the clock.
+  Change the C++ harness to read them, and write a Python harness that reads
+  the same files and writes the same transcript format. One set of cases, two
+  runners. This is work in the C++ first, but it's the only option where the
+  two sides can't drift apart.
+- **(b) Port the scene code to Python by hand**, and compare its transcripts
+  with the C++ ones. That's faster to start, but the two sets of cases can
+  disagree without anyone noticing.
+- **(c) Drive both servers over sockets** with scripted sessions. Simple and
+  completely independent of language, but slower, and it can't fork for each
+  case or freeze the clock as precisely.
+
+`[DECIDED]` **(a) for commands, techniques and scripts, (c) for login and
+network journeys** (they already use real connections).
+
+Scale of (a), measured 2026-11-27: about **6,000 scenes** in `scenes_*.cpp`
+and the test files, whose `SETUP(...)` blocks use roughly **190 different
+helpers and setters** (`char_set_race`, `char_set_skills_base`,
+`char_set_admlevel`, `imm`, `exercises`, `carrying`, `seated_on`...). Those
+become a fixed vocabulary of setup actions, implemented in both harnesses. The
+conversion is scripted where possible, and it's checked by the C++ transcripts
+coming out unchanged. It's test code, so the C++ freeze doesn't cover it.
+
+**Golden fixtures for the foundations:** the RNG sequence, the C integer
+helpers, formatting, colour processing, `one_argument` and the other parsers,
+and DG expression evaluation. A small C++ program prints results for a fixed
+list of inputs, and the Python must match them all.
+
+### 8.2 Step 2: behaviour
+
+From Step 2 on, byte-for-byte parity with the C++ server is off the table: the
+RNG differs, quirks are fixed, and saves are JSON. Checks have to be about
+**behaviour**, not identical bytes. The Step 1 Python server becomes the
+reference, and the Step 1 tests become its regression suite.
+
+- `[PROPOSED]` **The importer is checked against the C++ loader.** For every file
+  in `data/`, the Python importer and the C++ server must agree on what was
+  loaded. A small C++ tool dumps the loaded world and players as JSON, and the
+  importer's output is diffed against it. This is the strongest check
+  available, because loading has nothing to do with randomness.
+- `[PROPOSED]` **The cmdcompare scenes become behaviour tests.** Scenes with no
+  randomness (look, inventory, movement, shops, help) should give the same text
+  apart from fixed quirks. Fights and anything else random get checked by their
+  outcomes (someone died, the experience landed in a range) rather than the
+  exact text.
+- `[PROPOSED]` **Dependency injection for the RNG**, so tests can force
+  particular rolls.
+- `[PROPOSED]` **Round trips**: load JSON → save JSON → identical JSON.
+- `[PROPOSED]` Chargen, the portal and the session protocol get their own tests,
+  written against §5 and §6.
+
+## 9. Phases
+
+### 9.1 Step 1 milestones (`[PROPOSED]`, draft)
+
+Each milestone ends with its checks passing (§8.1). The order goes from the
+bottom of the stack up, so every layer is proven before anything depends on it.
+
+| # | Milestone | Done when |
+|---|---|---|
+| P0 | Setup: the `py/` project and tooling (§4.0). C++ side, in this order (decided): the golden-fixture printer as a warm-up, then the scene cases as data (§8.1a) | C++ transcripts unchanged after the conversion. The Python harness reads the scene files and runs an empty case list |
+| P1 | Foundations: RNG, C integer helpers, formatting, colour codes, string utilities, the flag, enum and vnum types, generated constant tables | Golden fixtures match |
+| P2 | File I/O: every loader and saver (world, players, accounts, etc files, boards, houses) | `verify.sh`-equivalent: same `statedump.txt`, byte-identical saves |
+| P3 | World: the boot sequence, zone resets, the entity lifecycle (create, move, extract), the game world | The boot `statedump.txt` matches after N zone resets |
+| P4 | DgScripts engine | `test_scripts` transcripts match (fixture, synthetic, real world) |
+| P5 | Commands and systems, a directory at a time: informative, movement, items, comm, social, offense, fight and techniques, other, wizard | Each directory's command and technique transcripts match |
+| P6 | Network, nanny, chargen, accounts, main loop, pulses | Login journeys match. Bot journals replay with the same fingerprints |
+| P7 | OLC and copyover (§0.2) | `test_olc` transcripts match |
+| P8 | Cut-over: Python becomes the live server. The C++ is frozen as the reference | A trial run on a copy of the real data, then the switch |
+
+Resource checks (§3) run from P3 on: memory with the full world loaded,
+compared with the C++ server.
+
+### 9.2 Step 2 phases
+
+- `[TODO]` After P8. The portal may already exist by then (§0).
+
+## 10. Known quirks and traps
+
+- C-style integer semantics (truncating division, overflow, unsigned wrap) are
+  the main trap when translating game math.
+- Null versus empty strings: the C++ code mostly uses `string_view` now, but
+  check what each field means.
+- In the C RNG, seed 0 sticks at 2147483647 forever. (Irrelevant now that the
+  RNG doesn't need to match, but the importer shouldn't copy it.)
+- Quirks known from the C++ refactors, to fix in the port (§3): 15 flag mix-ups
+  from the flags plan, plus those in the strings, bools, arrays and vnums
+  plans. `[TODO]` Collect them here in one list.
+
+### Quirks fixed
+
+| Quirk | What the C++ did | What the port does |
+|---|---|---|
+
+## Decision log
+
+| Date | Decision |
+|---|---|
+| 2026-11-26 | Created this document. The target language for the port is Python. |
+| 2026-11-26 | Two processes: a Telnet Portal and a Server. The portal handles pre-play (registration, login, chargen, entering the game) and passes commands to the Server during play. |
+| 2026-11-26 | The Server speaks HTTP/2 and WebSocket plus a REST API, moving to HTTP/3 and WebTransport when the ecosystem allows. It is protocol-agnostic but knows each session's protocol and original IP. Web clients connect to it directly. |
+| 2026-11-26 | The Server owns account and chargen rules and exposes them over REST. Accounts own characters, with a configurable cap on how many are active at once (admin characters don't count). |
+| 2026-11-26 | Chargen: the questions section is removed, starting characters are rebalanced from data that can be tweaked, there's a review screen, and telnet keeps text menus while other clients can be richer. |
+| 2026-11-26 | Typed messages: yes. Clients turn the old colour codes into ANSI or HTML, and the Server still understands them. Copyover is removed, and an equivalent for deploying updates is needed. |
+| 2026-11-26 | Forwarded IPs are trusted only from local processes on an authorized list. One HTTP session per telnet session. JSON messages, with JWT authentication. Telnet: NAWS, TTYPE/MTTS, GMCP, optional TLS (MXP, Pueblo and MCCP are stretch goals). asyncio for both processes. |
+| 2026-11-26 | Ground rules: a clean-room rewrite in Python 3.15. Third-party packages welcome. Read the old `data/` files, save only JSON. Fix quirks where possible. The RNG needn't match. Avoid excessive resource use. |
+| 2026-11-26 | Admin authority is `superuser_level` (0 means an ordinary player; the maximum isn't set yet), taken up with `@mantle`. Logins over the cap are refused with an explanation. Alt interaction isn't allowed but isn't blocked; drop, give and similar commands are logged. Starting-character data lives in a file for now. |
+| 2026-11-26 | Migration tool decided, and permanent, because SQL (PostgreSQL or sqlite3) is likely later. For now, JSON mirrors the current layout. Resource habits adopted. |
+| 2026-11-26 | `superuser_level` is on accounts. Accounts with a level above 0 are exempt from the active-character cap. Alt audit log adopted. |
+| 2026-11-26 | GMCP and live state: send updates intelligently, from a registry of update types (design proposed in §6.5). |
+| 2026-11-26 | `@mantle [level]` takes any level up to the account's `superuser_level`, is logged for admins, and ends at logout. Message types are Pydantic models. The GMCP and live-state design (§6.5) is adopted. |
+| 2026-11-26 | Oasis OLC is not ported. An admin mode, entered by an account, replaces it: plain presentation, raw JSON is fine, ideally used from a web client. IDs are never reused, with a central world that stays put and many instanced things (design proposed in §4.1). |
+| 2026-11-26 | Architecture: the entity model is a superset of today's, with persistent IDs for everything, players included. Offline players and their belongings are deactivated. Async, no pulses, commands queued and throttled. DgScripts ported in full with every script, reorganised freely. Everything in the simulation persists. |
+| 2026-11-26 | Timers pause while their entity is offline or the Server is down. Waiting DG scripts survive reboots. sqlite3 for the running world. |
+| 2026-11-26 | DgScripts: a trigger prototype (lines, metadata, compiled program) is separate from a trigger state (an attachment to an owner, with its run state and a link to the prototype). The variable context is removed: variables are name → value. |
+| 2026-11-26 | Vnum ranges are gone. A room belongs to its zone by a direct link through the zone's ID. Prototypes aren't tied to zones. |
+| 2026-11-27 | Exploring a two-step strategy: a faithful port to Python first (same behaviour, files, RNG and quirks, checked against the C++), then the redesign in Python (§0). |
+| 2026-11-27 | Step 1 uses `cdiv` and `cmod` for signed integer `/` and `%`, so the byte-for-byte checks stay free of noise. A tiny rounding difference isn't an issue in itself, and Step 2 may drop the helpers. Old `.sqlite3` and `.bak` files deleted from `data/`. |
+| 2026-11-27 | Step 1: C++ development frozen during the experiment. Oasis OLC and copyover are ported in Step 1. |
+| 2026-11-27 | Transcript scenes for commands, techniques and scripts become data that both harnesses read. Login and network journeys are driven over sockets. |
+| 2026-11-27 | The Python code is the `dbat` package. Tooling: uv, ruff, pyright, pytest. P0 starts with the golden-fixture printer, then the scene-data conversion. |
+| 2026-11-27 | The Python project lives in `py/` for now, with the package at `py/src/dbat/`. |
