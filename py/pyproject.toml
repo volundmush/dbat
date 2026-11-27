@@ -15,6 +15,7 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "clang>=21,<22",
     "pyright>=1.1.414",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
@@ -26,6 +27,10 @@ target-version = "py315"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+# generated: a vnum default is a frozen value, safe to share
+"src/dbat/structs.py" = ["RUF009"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["dbat", "golden"]

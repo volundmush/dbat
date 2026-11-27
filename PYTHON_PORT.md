@@ -1236,7 +1236,7 @@ names, lookups and word patterns, and the name-table reads past the end.
 All of it matches: 7,610 pass, plus the 21 known byte-counting differences.
 **P1 is done.** Next: P2, file I/O.
 
-**P2 plan** (`[PROPOSED]`, 2026-11-27). The reference is
+**P2 plan** (`[DECIDED]`, 2026-11-27). The reference is
 `tools/py_ref.sh DATA OUT`. It boots the frozen C++ under gdb on a copy of
 DATA, with the RNG seed pinned to 12345 as `verify.sh` pins it, and stops at
 the first `reset_zone`. At that point everything has been loaded and nothing
@@ -1266,7 +1266,7 @@ steps mirror the C++ file I/O rewrite (F1–F9):
 
 `statedump.cpp` is ported a section at a time alongside, as the check.
 
-Translation conventions this brings in (`[PROPOSED]`):
+Translation conventions this brings in (`[DECIDED]`):
 - **Files are decoded with `surrogateescape`** (`dbat.io.files`). Valid
   UTF-8 becomes characters, and any other byte survives a load and save
   unchanged. Text from players is still decoded with `errors="ignore"`
@@ -1291,6 +1291,32 @@ Translation conventions this brings in (`[PROPOSED]`):
   player paths. All 517 match.
 - `gen_py_consts.py` now takes `#define`d string literals too (the path
   constants and ANSI pieces), so the hand-written `dbat.screen` is gone.
+
+*Then:* P2b is done.
+- `tools/gen_py_structs.py` writes `py/src/dbat/structs.py`: 78 dataclasses
+  with 936 fields, one for each plain-data struct at global scope in the
+  headers. That includes `GameWorld`, `char_data`, `obj_data`,
+  `room_data`, `zone_data`, and the aliases of `basic_index`
+  (`obj_index_data`, `mob_index_data`, `trig_index_data`).
+- libclang reads the fields and their types (the `clang` dev dependency,
+  on the system's libclang 21). A generated C++ dumper
+  (`libs/dbat/tests/py_structs_dump.cpp`, target `dbat_py_structs`)
+  default-constructs each struct and prints every field, so the compiler
+  supplies the defaults, nested structs' included.
+- Mutable defaults are factories, and repeated elements are separate
+  objects; a test checks that nothing is shared.
+- 8 fields are opaque (`object | None`): sockets and the DG engine's
+  internals, which arrive with P4 and P6.
+- Fields and enum members named like Python keywords, or Enum's own
+  `name` and `value`, get a `_` (`account.pass_`).
+- Classes with private state (`id_list`, `name_table`, `bag_rows`,
+  `act_target`, `olc_session`) are left to hand ports. `dbat.registry`
+  already has `vnum_table` (vnum order, a snapshot when a loop starts),
+  `id_table` and `id_list` (newest first).
+- `dbat.entities.game_world.game_world_create()` is ported.
+
+All in one module rather than one per header, since the structs point at
+each other. Next: P2c, zones, triggers and the index boot.
 
 Resource checks (§3) run from P3 on: memory with the full world loaded,
 compared with the C++ server.
@@ -1357,3 +1383,4 @@ compared with the C++ server.
 | 2026-11-27 | The Python code is the `dbat` package. Tooling: uv, ruff, pyright, pytest. P0 starts with the golden-fixture printer, then the scene-data conversion. |
 | 2026-11-27 | The Python project lives in `py/` for now, with the package at `py/src/dbat/`. |
 | 2026-11-27 | Text is characters, not bytes: the port works on UTF-8-decoded `str`, and non-UTF-8 input is invalid. The 21 fixture cases where the C++ counts bytes are known differences. |
+| 2026-11-27 | The P2 plan (P2a–P2i, checked against `tools/py_ref.sh`) and its conventions: files decoded with `surrogateescape`, `load_error` raised, output arguments returned, `float32()` for C++ floats. |

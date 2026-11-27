@@ -79,6 +79,11 @@ add_executable(dbat_py_consts tests/py_consts_dump.cpp)
 target_compile_options(dbat_py_consts PRIVATE ${DBAT_CXX_FLAGS})
 target_link_libraries(dbat_py_consts PRIVATE dbat::dbat)
 
+# Prints the structs' defaults for the Python port's dbat.structs: written by tools/gen_py_structs.py, which runs it
+add_executable(dbat_py_structs tests/py_structs_dump.cpp)
+target_compile_options(dbat_py_structs PRIVATE ${DBAT_CXX_FLAGS})
+target_link_libraries(dbat_py_structs PRIVATE dbat::dbat)
+
 add_library(dbat_test_harness STATIC tests/harness.cpp)
 target_compile_options(dbat_test_harness PRIVATE ${DBAT_CXX_FLAGS})
 target_compile_definitions(dbat_test_harness PRIVATE DBAT_TEST_FIXTURE="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/world")
