@@ -6,8 +6,9 @@ from typing import Final
 
 from dbat.name_table import name_table
 
-__all__ = ["MAX_DG_VAR_LENGTH", "NUM_DOOR_FIELDS", "PULSE_DG_SCRIPT", "dg_door_fields"]
+__all__ = ["DG_SCRIPT_VERSION", "MAX_DG_VAR_LENGTH", "NUM_DOOR_FIELDS", "PULSE_DG_SCRIPT", "dg_door_fields"]
 
+DG_SCRIPT_VERSION: Final = "DG Scripts 1.0.14"
 PULSE_DG_SCRIPT: Final = 130
 MAX_DG_VAR_LENGTH: Final = 16383
 NUM_DOOR_FIELDS: Final = 6

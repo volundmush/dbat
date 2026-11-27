@@ -1,0 +1,517 @@
+{"f":"scan_ints","a":["",3],"r":-1,"out":[-1,-1,-1]}
+{"f":"scan_range","a":[""],"r":-1,"low":-99,"high":-99}
+{"f":"fields","a":["","ddd"],"r":[null,null,null],"count":0,"rest":""}
+{"f":"fields","a":["","dsd"],"r":[null,null,null],"count":0,"rest":""}
+{"f":"fields","a":["","lls"],"r":[null,null,null],"count":0,"rest":""}
+{"f":"fields","a":["","w.-d"],"r":[null,false,null],"count":0,"rest":""}
+{"f":"fields","a":["","d.-d"],"r":[null,false,null],"count":0,"rest":""}
+{"f":"fields","a":["","uu"],"r":[null,null],"count":0,"rest":""}
+{"f":"fields","a":["","sss"],"r":[null,null,null],"count":0,"rest":""}
+{"f":"scan_ints","a":[" ",3],"r":-1,"out":[-1,-1,-1]}
+{"f":"scan_range","a":[" "],"r":-1,"low":-99,"high":-99}
+{"f":"fields","a":[" ","ddd"],"r":[null,null,null],"count":0,"rest":""}
+{"f":"fields","a":[" ","dsd"],"r":[null,null,null],"count":0,"rest":""}
+{"f":"fields","a":[" ","lls"],"r":[null,null,null],"count":0,"rest":""}
+{"f":"fields","a":[" ","w.-d"],"r":[null,false,null],"count":0,"rest":""}
+{"f":"fields","a":[" ","d.-d"],"r":[null,false,null],"count":0,"rest":""}
+{"f":"fields","a":[" ","uu"],"r":[null,null],"count":0,"rest":""}
+{"f":"fields","a":[" ","sss"],"r":[null,null,null],"count":0,"rest":""}
+{"f":"scan_ints","a":["0",3],"r":1,"out":[0,-1,-1]}
+{"f":"scan_range","a":["0"],"r":1,"low":0,"high":-99}
+{"f":"fields","a":["0","ddd"],"r":[0,null,null],"count":1,"rest":""}
+{"f":"fields","a":["0","dsd"],"r":[0,null,null],"count":1,"rest":""}
+{"f":"fields","a":["0","lls"],"r":[0,null,null],"count":1,"rest":""}
+{"f":"fields","a":["0","w.-d"],"r":["0",false,null],"count":1,"rest":""}
+{"f":"fields","a":["0","d.-d"],"r":[0,false,null],"count":1,"rest":""}
+{"f":"fields","a":["0","uu"],"r":["0",null],"count":1,"rest":""}
+{"f":"fields","a":["0","sss"],"r":["0",null,null],"count":1,"rest":""}
+{"f":"scan_ints","a":["42",3],"r":1,"out":[42,-1,-1]}
+{"f":"scan_range","a":["42"],"r":1,"low":42,"high":-99}
+{"f":"fields","a":["42","ddd"],"r":[42,null,null],"count":1,"rest":""}
+{"f":"fields","a":["42","dsd"],"r":[42,null,null],"count":1,"rest":""}
+{"f":"fields","a":["42","lls"],"r":[42,null,null],"count":1,"rest":""}
+{"f":"fields","a":["42","w.-d"],"r":["42",false,null],"count":1,"rest":""}
+{"f":"fields","a":["42","d.-d"],"r":[42,false,null],"count":1,"rest":""}
+{"f":"fields","a":["42","uu"],"r":["42",null],"count":1,"rest":""}
+{"f":"fields","a":["42","sss"],"r":["42",null,null],"count":1,"rest":""}
+{"f":"scan_ints","a":["-42",3],"r":1,"out":[-42,-1,-1]}
+{"f":"scan_range","a":["-42"],"r":1,"low":-42,"high":-99}
+{"f":"fields","a":["-42","ddd"],"r":[-42,null,null],"count":1,"rest":""}
+{"f":"fields","a":["-42","dsd"],"r":[-42,null,null],"count":1,"rest":""}
+{"f":"fields","a":["-42","lls"],"r":[-42,null,null],"count":1,"rest":""}
+{"f":"fields","a":["-42","w.-d"],"r":["-42",false,null],"count":1,"rest":""}
+{"f":"fields","a":["-42","d.-d"],"r":[-42,false,null],"count":1,"rest":""}
+{"f":"fields","a":["-42","uu"],"r":["-42",null],"count":1,"rest":""}
+{"f":"fields","a":["-42","sss"],"r":["-42",null,null],"count":1,"rest":""}
+{"f":"scan_ints","a":["+7",3],"r":1,"out":[7,-1,-1]}
+{"f":"scan_range","a":["+7"],"r":1,"low":7,"high":-99}
+{"f":"fields","a":["+7","ddd"],"r":[7,null,null],"count":1,"rest":""}
+{"f":"fields","a":["+7","dsd"],"r":[7,null,null],"count":1,"rest":""}
+{"f":"fields","a":["+7","lls"],"r":[7,null,null],"count":1,"rest":""}
+{"f":"fields","a":["+7","w.-d"],"r":["+7",false,null],"count":1,"rest":""}
+{"f":"fields","a":["+7","d.-d"],"r":[7,false,null],"count":1,"rest":""}
+{"f":"fields","a":["+7","uu"],"r":["+7",null],"count":1,"rest":""}
+{"f":"fields","a":["+7","sss"],"r":["+7",null,null],"count":1,"rest":""}
+{"f":"scan_ints","a":["  12 34",3],"r":2,"out":[12,34,-1]}
+{"f":"scan_range","a":["  12 34"],"r":1,"low":12,"high":-99}
+{"f":"fields","a":["  12 34","ddd"],"r":[12,34,null],"count":2,"rest":""}
+{"f":"fields","a":["  12 34","dsd"],"r":[12,"34",null],"count":2,"rest":""}
+{"f":"fields","a":["  12 34","lls"],"r":[12,34,null],"count":2,"rest":""}
+{"f":"fields","a":["  12 34","w.-d"],"r":["12",false,null],"count":1,"rest":" 34"}
+{"f":"fields","a":["  12 34","d.-d"],"r":[12,false,null],"count":1,"rest":" 34"}
+{"f":"fields","a":["  12 34","uu"],"r":["12","34"],"count":2,"rest":""}
+{"f":"fields","a":["  12 34","sss"],"r":["12","34",null],"count":2,"rest":""}
+{"f":"scan_ints","a":["1 2 3 4 5",3],"r":3,"out":[1,2,3]}
+{"f":"scan_range","a":["1 2 3 4 5"],"r":1,"low":1,"high":-99}
+{"f":"fields","a":["1 2 3 4 5","ddd"],"r":[1,2,3],"count":3,"rest":" 4 5"}
+{"f":"fields","a":["1 2 3 4 5","dsd"],"r":[1,"2",3],"count":3,"rest":" 4 5"}
+{"f":"fields","a":["1 2 3 4 5","lls"],"r":[1,2,"3"],"count":3,"rest":" 4 5"}
+{"f":"fields","a":["1 2 3 4 5","w.-d"],"r":["1",false,null],"count":1,"rest":" 2 3 4 5"}
+{"f":"fields","a":["1 2 3 4 5","d.-d"],"r":[1,false,null],"count":1,"rest":" 2 3 4 5"}
+{"f":"fields","a":["1 2 3 4 5","uu"],"r":["1","2"],"count":2,"rest":" 3 4 5"}
+{"f":"fields","a":["1 2 3 4 5","sss"],"r":["1","2","3"],"count":3,"rest":" 4 5"}
+{"f":"scan_ints","a":["12abc",3],"r":1,"out":[12,-1,-1]}
+{"f":"scan_range","a":["12abc"],"r":1,"low":12,"high":-99}
+{"f":"fields","a":["12abc","ddd"],"r":[12,null,null],"count":1,"rest":"abc"}
+{"f":"fields","a":["12abc","dsd"],"r":[12,"abc",null],"count":2,"rest":""}
+{"f":"fields","a":["12abc","lls"],"r":[12,null,null],"count":1,"rest":"abc"}
+{"f":"fields","a":["12abc","w.-d"],"r":["12a",false,null],"count":1,"rest":"bc"}
+{"f":"fields","a":["12abc","d.-d"],"r":[12,false,null],"count":1,"rest":"abc"}
+{"f":"fields","a":["12abc","uu"],"r":["12abc",null],"count":1,"rest":""}
+{"f":"fields","a":["12abc","sss"],"r":["12abc",null,null],"count":1,"rest":""}
+{"f":"scan_ints","a":["abc",3],"r":0,"out":[-1,-1,-1]}
+{"f":"scan_range","a":["abc"],"r":0,"low":-99,"high":-99}
+{"f":"fields","a":["abc","ddd"],"r":[null,null,null],"count":0,"rest":"abc"}
+{"f":"fields","a":["abc","dsd"],"r":[null,null,null],"count":0,"rest":"abc"}
+{"f":"fields","a":["abc","lls"],"r":[null,null,null],"count":0,"rest":"abc"}
+{"f":"fields","a":["abc","w.-d"],"r":["abc",false,null],"count":1,"rest":""}
+{"f":"fields","a":["abc","d.-d"],"r":[null,false,null],"count":0,"rest":"abc"}
+{"f":"fields","a":["abc","uu"],"r":["abc",null],"count":1,"rest":""}
+{"f":"fields","a":["abc","sss"],"r":["abc",null,null],"count":1,"rest":""}
+{"f":"scan_ints","a":["-",3],"r":0,"out":[-1,-1,-1]}
+{"f":"scan_range","a":["-"],"r":0,"low":-99,"high":-99}
+{"f":"fields","a":["-","ddd"],"r":[null,null,null],"count":0,"rest":"-"}
+{"f":"fields","a":["-","dsd"],"r":[null,null,null],"count":0,"rest":"-"}
+{"f":"fields","a":["-","lls"],"r":[null,null,null],"count":0,"rest":"-"}
+{"f":"fields","a":["-","w.-d"],"r":["-",false,null],"count":1,"rest":""}
+{"f":"fields","a":["-","d.-d"],"r":[null,false,null],"count":0,"rest":"-"}
+{"f":"fields","a":["-","uu"],"r":["-",null],"count":1,"rest":""}
+{"f":"fields","a":["-","sss"],"r":["-",null,null],"count":1,"rest":""}
+{"f":"scan_ints","a":["+",3],"r":0,"out":[-1,-1,-1]}
+{"f":"scan_range","a":["+"],"r":0,"low":-99,"high":-99}
+{"f":"fields","a":["+","ddd"],"r":[null,null,null],"count":0,"rest":"+"}
+{"f":"fields","a":["+","dsd"],"r":[null,null,null],"count":0,"rest":"+"}
+{"f":"fields","a":["+","lls"],"r":[null,null,null],"count":0,"rest":"+"}
+{"f":"fields","a":["+","w.-d"],"r":["+",false,null],"count":1,"rest":""}
+{"f":"fields","a":["+","d.-d"],"r":[null,false,null],"count":0,"rest":"+"}
+{"f":"fields","a":["+","uu"],"r":["+",null],"count":1,"rest":""}
+{"f":"fields","a":["+","sss"],"r":["+",null,null],"count":1,"rest":""}
+{"f":"scan_ints","a":["- 5",3],"r":0,"out":[-1,-1,-1]}
+{"f":"scan_range","a":["- 5"],"r":0,"low":-99,"high":-99}
+{"f":"fields","a":["- 5","ddd"],"r":[null,null,null],"count":0,"rest":"- 5"}
+{"f":"fields","a":["- 5","dsd"],"r":[null,null,null],"count":0,"rest":"- 5"}
+{"f":"fields","a":["- 5","lls"],"r":[null,null,null],"count":0,"rest":"- 5"}
+{"f":"fields","a":["- 5","w.-d"],"r":["-",false,null],"count":1,"rest":" 5"}
+{"f":"fields","a":["- 5","d.-d"],"r":[null,false,null],"count":0,"rest":"- 5"}
+{"f":"fields","a":["- 5","uu"],"r":["-","5"],"count":2,"rest":""}
+{"f":"fields","a":["- 5","sss"],"r":["-","5",null],"count":2,"rest":""}
+{"f":"scan_ints","a":["3-7",3],"r":2,"out":[3,-7,-1]}
+{"f":"scan_range","a":["3-7"],"r":2,"low":3,"high":7}
+{"f":"fields","a":["3-7","ddd"],"r":[3,-7,null],"count":2,"rest":""}
+{"f":"fields","a":["3-7","dsd"],"r":[3,"-7",null],"count":2,"rest":""}
+{"f":"fields","a":["3-7","lls"],"r":[3,-7,null],"count":2,"rest":""}
+{"f":"fields","a":["3-7","w.-d"],"r":["3-7",false,null],"count":1,"rest":""}
+{"f":"fields","a":["3-7","d.-d"],"r":[3,true,7],"count":2,"rest":""}
+{"f":"fields","a":["3-7","uu"],"r":["3-7",null],"count":1,"rest":""}
+{"f":"fields","a":["3-7","sss"],"r":["3-7",null,null],"count":1,"rest":""}
+{"f":"scan_ints","a":["-3--7",3],"r":1,"out":[-3,-1,-1]}
+{"f":"scan_range","a":["-3--7"],"r":2,"low":-3,"high":-7}
+{"f":"fields","a":["-3--7","ddd"],"r":[-3,null,null],"count":1,"rest":"--7"}
+{"f":"fields","a":["-3--7","dsd"],"r":[-3,"--7",null],"count":2,"rest":""}
+{"f":"fields","a":["-3--7","lls"],"r":[-3,null,null],"count":1,"rest":"--7"}
+{"f":"fields","a":["-3--7","w.-d"],"r":["-3-",true,7],"count":2,"rest":""}
+{"f":"fields","a":["-3--7","d.-d"],"r":[-3,true,-7],"count":2,"rest":""}
+{"f":"fields","a":["-3--7","uu"],"r":["-3--7",null],"count":1,"rest":""}
+{"f":"fields","a":["-3--7","sss"],"r":["-3--7",null,null],"count":1,"rest":""}
+{"f":"scan_ints","a":["3 - 7",3],"r":1,"out":[3,-1,-1]}
+{"f":"scan_range","a":["3 - 7"],"r":1,"low":3,"high":-99}
+{"f":"fields","a":["3 - 7","ddd"],"r":[3,null,null],"count":1,"rest":"- 7"}
+{"f":"fields","a":["3 - 7","dsd"],"r":[3,"-",7],"count":3,"rest":""}
+{"f":"fields","a":["3 - 7","lls"],"r":[3,null,null],"count":1,"rest":"- 7"}
+{"f":"fields","a":["3 - 7","w.-d"],"r":["3",false,null],"count":1,"rest":" - 7"}
+{"f":"fields","a":["3 - 7","d.-d"],"r":[3,false,null],"count":1,"rest":" - 7"}
+{"f":"fields","a":["3 - 7","uu"],"r":["3","-"],"count":2,"rest":" 7"}
+{"f":"fields","a":["3 - 7","sss"],"r":["3","-","7"],"count":3,"rest":""}
+{"f":"scan_ints","a":["99999999999999999999 1",3],"r":2,"out":[-1,1,-1]}
+{"f":"scan_range","a":["99999999999999999999 1"],"r":1,"low":-1,"high":-99}
+{"f":"fields","a":["99999999999999999999 1","ddd"],"r":[-1,1,null],"count":2,"rest":""}
+{"f":"fields","a":["99999999999999999999 1","dsd"],"r":[-1,"1",null],"count":2,"rest":""}
+{"f":"fields","a":["99999999999999999999 1","lls"],"r":[9223372036854775807,1,null],"count":2,"rest":""}
+{"f":"fields","a":["99999999999999999999 1","w.-d"],"r":["999",false,null],"count":1,"rest":"99999999999999999 1"}
+{"f":"fields","a":["99999999999999999999 1","d.-d"],"r":[-1,false,null],"count":1,"rest":" 1"}
+{"f":"fields","a":["99999999999999999999 1","uu"],"r":["99999999","99999999"],"count":2,"rest":"9999 1"}
+{"f":"fields","a":["99999999999999999999 1","sss"],"r":["99999999999999999999","1",null],"count":2,"rest":""}
+{"f":"scan_ints","a":["2147483648",3],"r":1,"out":[-2147483648,-1,-1]}
+{"f":"scan_range","a":["2147483648"],"r":1,"low":-2147483648,"high":-99}
+{"f":"fields","a":["2147483648","ddd"],"r":[-2147483648,null,null],"count":1,"rest":""}
+{"f":"fields","a":["2147483648","dsd"],"r":[-2147483648,null,null],"count":1,"rest":""}
+{"f":"fields","a":["2147483648","lls"],"r":[2147483648,null,null],"count":1,"rest":""}
+{"f":"fields","a":["2147483648","w.-d"],"r":["214",false,null],"count":1,"rest":"7483648"}
+{"f":"fields","a":["2147483648","d.-d"],"r":[-2147483648,false,null],"count":1,"rest":""}
+{"f":"fields","a":["2147483648","uu"],"r":["21474836","48"],"count":2,"rest":""}
+{"f":"fields","a":["2147483648","sss"],"r":["2147483648",null,null],"count":1,"rest":""}
+{"f":"scan_ints","a":["-2147483649",3],"r":1,"out":[2147483647,-1,-1]}
+{"f":"scan_range","a":["-2147483649"],"r":1,"low":2147483647,"high":-99}
+{"f":"fields","a":["-2147483649","ddd"],"r":[2147483647,null,null],"count":1,"rest":""}
+{"f":"fields","a":["-2147483649","dsd"],"r":[2147483647,null,null],"count":1,"rest":""}
+{"f":"fields","a":["-2147483649","lls"],"r":[-2147483649,null,null],"count":1,"rest":""}
+{"f":"fields","a":["-2147483649","w.-d"],"r":["-21",false,null],"count":1,"rest":"47483649"}
+{"f":"fields","a":["-2147483649","d.-d"],"r":[2147483647,false,null],"count":1,"rest":""}
+{"f":"fields","a":["-2147483649","uu"],"r":["-2147483","649"],"count":2,"rest":""}
+{"f":"fields","a":["-2147483649","sss"],"r":["-2147483649",null,null],"count":1,"rest":""}
+{"f":"scan_ints","a":["\u00099\u000d\u000a",3],"r":1,"out":[9,-1,-1]}
+{"f":"scan_range","a":["\u00099\u000d\u000a"],"r":1,"low":9,"high":-99}
+{"f":"fields","a":["\u00099\u000d\u000a","ddd"],"r":[9,null,null],"count":1,"rest":""}
+{"f":"fields","a":["\u00099\u000d\u000a","dsd"],"r":[9,null,null],"count":1,"rest":""}
+{"f":"fields","a":["\u00099\u000d\u000a","lls"],"r":[9,null,null],"count":1,"rest":""}
+{"f":"fields","a":["\u00099\u000d\u000a","w.-d"],"r":["9",false,null],"count":1,"rest":"\u000d\u000a"}
+{"f":"fields","a":["\u00099\u000d\u000a","d.-d"],"r":[9,false,null],"count":1,"rest":"\u000d\u000a"}
+{"f":"fields","a":["\u00099\u000d\u000a","uu"],"r":["9\u000d\u000a",null],"count":1,"rest":""}
+{"f":"fields","a":["\u00099\u000d\u000a","sss"],"r":["9",null,null],"count":1,"rest":""}
+{"f":"scan_ints","a":["5,6",3],"r":1,"out":[5,-1,-1]}
+{"f":"scan_range","a":["5,6"],"r":1,"low":5,"high":-99}
+{"f":"fields","a":["5,6","ddd"],"r":[5,null,null],"count":1,"rest":",6"}
+{"f":"fields","a":["5,6","dsd"],"r":[5,",6",null],"count":2,"rest":""}
+{"f":"fields","a":["5,6","lls"],"r":[5,null,null],"count":1,"rest":",6"}
+{"f":"fields","a":["5,6","w.-d"],"r":["5,6",false,null],"count":1,"rest":""}
+{"f":"fields","a":["5,6","d.-d"],"r":[5,false,null],"count":1,"rest":",6"}
+{"f":"fields","a":["5,6","uu"],"r":["5,6",null],"count":1,"rest":""}
+{"f":"fields","a":["5,6","sss"],"r":["5,6",null,null],"count":1,"rest":""}
+{"f":"scan_ints","a":["0x1f",3],"r":1,"out":[0,-1,-1]}
+{"f":"scan_range","a":["0x1f"],"r":1,"low":0,"high":-99}
+{"f":"fields","a":["0x1f","ddd"],"r":[0,null,null],"count":1,"rest":"x1f"}
+{"f":"fields","a":["0x1f","dsd"],"r":[0,"x1f",null],"count":2,"rest":""}
+{"f":"fields","a":["0x1f","lls"],"r":[0,null,null],"count":1,"rest":"x1f"}
+{"f":"fields","a":["0x1f","w.-d"],"r":["0x1",false,null],"count":1,"rest":"f"}
+{"f":"fields","a":["0x1f","d.-d"],"r":[0,false,null],"count":1,"rest":"x1f"}
+{"f":"fields","a":["0x1f","uu"],"r":["0x1f",null],"count":1,"rest":""}
+{"f":"fields","a":["0x1f","sss"],"r":["0x1f",null,null],"count":1,"rest":""}
+{"f":"scan_ints","a":["1.5 2",3],"r":1,"out":[1,-1,-1]}
+{"f":"scan_range","a":["1.5 2"],"r":1,"low":1,"high":-99}
+{"f":"fields","a":["1.5 2","ddd"],"r":[1,null,null],"count":1,"rest":".5 2"}
+{"f":"fields","a":["1.5 2","dsd"],"r":[1,".5",2],"count":3,"rest":""}
+{"f":"fields","a":["1.5 2","lls"],"r":[1,null,null],"count":1,"rest":".5 2"}
+{"f":"fields","a":["1.5 2","w.-d"],"r":["1.5",false,null],"count":1,"rest":" 2"}
+{"f":"fields","a":["1.5 2","d.-d"],"r":[1,false,null],"count":1,"rest":".5 2"}
+{"f":"fields","a":["1.5 2","uu"],"r":["1.5","2"],"count":2,"rest":""}
+{"f":"fields","a":["1.5 2","sss"],"r":["1.5","2",null],"count":2,"rest":""}
+{"f":"scan_ints","a":["7-",3],"r":1,"out":[7,-1,-1]}
+{"f":"scan_range","a":["7-"],"r":1,"low":7,"high":-99}
+{"f":"fields","a":["7-","ddd"],"r":[7,null,null],"count":1,"rest":"-"}
+{"f":"fields","a":["7-","dsd"],"r":[7,"-",null],"count":2,"rest":""}
+{"f":"fields","a":["7-","lls"],"r":[7,null,null],"count":1,"rest":"-"}
+{"f":"fields","a":["7-","w.-d"],"r":["7-",false,null],"count":1,"rest":""}
+{"f":"fields","a":["7-","d.-d"],"r":[7,true,null],"count":1,"rest":""}
+{"f":"fields","a":["7-","uu"],"r":["7-",null],"count":1,"rest":""}
+{"f":"fields","a":["7-","sss"],"r":["7-",null,null],"count":1,"rest":""}
+{"f":"scan_ints","a":["-1-",3],"r":1,"out":[-1,-1,-1]}
+{"f":"scan_range","a":["-1-"],"r":1,"low":-1,"high":-99}
+{"f":"fields","a":["-1-","ddd"],"r":[-1,null,null],"count":1,"rest":"-"}
+{"f":"fields","a":["-1-","dsd"],"r":[-1,"-",null],"count":2,"rest":""}
+{"f":"fields","a":["-1-","lls"],"r":[-1,null,null],"count":1,"rest":"-"}
+{"f":"fields","a":["-1-","w.-d"],"r":["-1-",false,null],"count":1,"rest":""}
+{"f":"fields","a":["-1-","d.-d"],"r":[-1,true,null],"count":1,"rest":""}
+{"f":"fields","a":["-1-","uu"],"r":["-1-",null],"count":1,"rest":""}
+{"f":"fields","a":["-1-","sss"],"r":["-1-",null,null],"count":1,"rest":""}
+{"f":"scan_ints","a":["\u00a05",3],"r":0,"out":[-1,-1,-1]}
+{"f":"scan_range","a":["\u00a05"],"r":0,"low":-99,"high":-99}
+{"f":"fields","a":["\u00a05","ddd"],"r":[null,null,null],"count":0,"rest":"\u00a05"}
+{"f":"fields","a":["\u00a05","dsd"],"r":[null,null,null],"count":0,"rest":"\u00a05"}
+{"f":"fields","a":["\u00a05","lls"],"r":[null,null,null],"count":0,"rest":"\u00a05"}
+{"f":"fields","a":["\u00a05","w.-d"],"r":["\u00a05",false,null],"count":1,"rest":""}
+{"f":"fields","a":["\u00a05","d.-d"],"r":[null,false,null],"count":0,"rest":"\u00a05"}
+{"f":"fields","a":["\u00a05","uu"],"r":["\u00a05",null],"count":1,"rest":""}
+{"f":"fields","a":["\u00a05","sss"],"r":["\u00a05",null,null],"count":1,"rest":""}
+{"f":"scan_float","a":[""],"r":-1,"x":-99}
+{"f":"scan_float","a":["  "],"r":-1,"x":-99}
+{"f":"scan_float","a":["1.5"],"r":1,"x":1.5}
+{"f":"scan_float","a":["-2.25"],"r":1,"x":-2.25}
+{"f":"scan_float","a":["+.5"],"r":1,"x":0.5}
+{"f":"scan_float","a":["."],"r":0,"x":-99}
+{"f":"scan_float","a":["1e3"],"r":1,"x":1000}
+{"f":"scan_float","a":["1e"],"r":0,"x":-99}
+{"f":"scan_float","a":["1e+"],"r":0,"x":-99}
+{"f":"scan_float","a":["1e+2x"],"r":1,"x":100}
+{"f":"scan_float","a":["1E-2"],"r":1,"x":0.009999999776482582}
+{"f":"scan_float","a":["0x"],"r":0,"x":-99}
+{"f":"scan_float","a":["0x1p3"],"r":1,"x":8}
+{"f":"scan_float","a":["0x1.8"],"r":1,"x":1.5}
+{"f":"scan_float","a":["0xg"],"r":0,"x":-99}
+{"f":"scan_float","a":["inf"],"r":1,"x":"inf"}
+{"f":"scan_float","a":["-Infinity"],"r":1,"x":"-inf"}
+{"f":"scan_float","a":["nan"],"r":1,"x":"nan"}
+{"f":"scan_float","a":["NAN(abc)"],"r":1,"x":"nan"}
+{"f":"scan_float","a":["1.1"],"r":1,"x":1.100000023841858}
+{"f":"scan_float","a":["0.1"],"r":1,"x":0.10000000149011612}
+{"f":"scan_float","a":["3.4028235e38"],"r":1,"x":3.4028234663852886e+38}
+{"f":"scan_float","a":["3.5e38"],"r":1,"x":"inf"}
+{"f":"scan_float","a":["1e-46"],"r":1,"x":0}
+{"f":"scan_float","a":["1.17549435e-38"],"r":1,"x":1.1754943508222875e-38}
+{"f":"scan_float","a":["abc"],"r":0,"x":-99}
+{"f":"scan_float","a":["12abc"],"r":1,"x":12}
+{"f":"scan_float","a":["  7"],"r":1,"x":7}
+{"f":"scan_float","a":["16777217"],"r":1,"x":16777216}
+{"f":"scan_float","a":["0.30000000000000004"],"r":1,"x":0.30000001192092896}
+{"f":"scan_float","a":["1.00000005960464477539"],"r":1,"x":1}
+{"f":"scan_float","a":["0X1P-149"],"r":1,"x":1.401298464324817e-45}
+{"f":"ascii_flags","a":["",0],"r":0}
+{"f":"ascii_flags","a":["",1],"r":0}
+{"f":"ascii_flags","a":["0",0],"r":0}
+{"f":"ascii_flags","a":["0",1],"r":0}
+{"f":"ascii_flags","a":["abc",0],"r":7}
+{"f":"ascii_flags","a":["abc",1],"r":14}
+{"f":"ascii_flags","a":["aA",0],"r":67108865}
+{"f":"ascii_flags","a":["aA",1],"r":67108866}
+{"f":"ascii_flags","a":["zF",0],"r":2181038080}
+{"f":"ascii_flags","a":["zF",1],"r":2214592512}
+{"f":"ascii_flags","a":["G",0],"r":0}
+{"f":"ascii_flags","a":["G",1],"r":0}
+{"f":"ascii_flags","a":["abGc",0],"r":7}
+{"f":"ascii_flags","a":["abGc",1],"r":14}
+{"f":"ascii_flags","a":["123",0],"r":123}
+{"f":"ascii_flags","a":["123",1],"r":123}
+{"f":"ascii_flags","a":["-1",0],"r":4294967295}
+{"f":"ascii_flags","a":["-1",1],"r":4294967295}
+{"f":"ascii_flags","a":["12a",0],"r":1}
+{"f":"ascii_flags","a":["12a",1],"r":2}
+{"f":"ascii_flags","a":["4294967296",0],"r":0}
+{"f":"ascii_flags","a":["4294967296",1],"r":0}
+{"f":"ascii_flags","a":["a-b",0],"r":3}
+{"f":"ascii_flags","a":["a-b",1],"r":6}
+{"f":"ascii_flags","a":["--",0],"r":0}
+{"f":"ascii_flags","a":["--",1],"r":0}
+{"f":"ascii_flags","a":["ABCDEF",0],"r":4227858432}
+{"f":"ascii_flags","a":["ABCDEF",1],"r":4227858432}
+{"f":"ascii_flags","a":["abcdefghijklmnopqrstuvwxyz",0],"r":67108863}
+{"f":"ascii_flags","a":["abcdefghijklmnopqrstuvwxyz",1],"r":134217726}
+{"f":"raw_lines","a":[""],"r":[],"lines":[]}
+{"f":"lines","a":[""],"r":[],"lines":[]}
+{"f":"tilde_strings","a":[""],"r":[],"error":null,"line":0}
+{"f":"peek_line_bytes","a":[""],"r":[-1,null,null],"pos":0,"line":0}
+{"f":"cursor","a":[""],"r":["<fail:>"],"eof":[true]}
+{"f":"fgets_pieces","a":["",4],"r":[],"chopped":[]}
+{"f":"fgets_pieces","a":["",256],"r":[],"chopped":[]}
+{"f":"raw_lines","a":["one line"],"r":["one line"],"lines":[1]}
+{"f":"lines","a":["one line"],"r":["one line"],"lines":[1]}
+{"f":"tilde_strings","a":["one line"],"r":[],"error":"f:1: the file ends inside a string, at or near here","line":1}
+{"f":"peek_line_bytes","a":["one line"],"r":[111,"one line",null],"pos":8,"line":1}
+{"f":"cursor","a":["one line"],"r":["one line","<fail:one line>"],"eof":[true,true]}
+{"f":"fgets_pieces","a":["one line",4],"r":["one"," li","ne"],"chopped":["on"," l","n"]}
+{"f":"fgets_pieces","a":["one line",256],"r":["one line"],"chopped":["one lin"]}
+{"f":"raw_lines","a":["one line\u000a"],"r":["one line\u000a"],"lines":[1]}
+{"f":"lines","a":["one line\u000a"],"r":["one line"],"lines":[1]}
+{"f":"tilde_strings","a":["one line\u000a"],"r":[],"error":"f:1: the file ends inside a string, at or near here","line":1}
+{"f":"peek_line_bytes","a":["one line\u000a"],"r":[111,"one line",null],"pos":9,"line":1}
+{"f":"cursor","a":["one line\u000a"],"r":["one line","<fail:one line>"],"eof":[false,true]}
+{"f":"fgets_pieces","a":["one line\u000a",4],"r":["one"," li","ne\u000a"],"chopped":["on"," l","ne"]}
+{"f":"fgets_pieces","a":["one line\u000a",256],"r":["one line\u000a"],"chopped":["one line"]}
+{"f":"raw_lines","a":["a\u000ab\u000a"],"r":["a\u000a","b\u000a"],"lines":[1,2]}
+{"f":"lines","a":["a\u000ab\u000a"],"r":["a","b"],"lines":[1,2]}
+{"f":"tilde_strings","a":["a\u000ab\u000a"],"r":[],"error":"f:2: the file ends inside a string, at or near here","line":2}
+{"f":"peek_line_bytes","a":["a\u000ab\u000a"],"r":[97,"a",null],"pos":2,"line":1}
+{"f":"cursor","a":["a\u000ab\u000a"],"r":["a","b","<fail:b>"],"eof":[false,false,true]}
+{"f":"fgets_pieces","a":["a\u000ab\u000a",4],"r":["a\u000a","b\u000a"],"chopped":["a","b"]}
+{"f":"fgets_pieces","a":["a\u000ab\u000a",256],"r":["a\u000a","b\u000a"],"chopped":["a","b"]}
+{"f":"raw_lines","a":["* comment\u000a\u000areal\u000a"],"r":["* comment\u000a","\u000a","real\u000a"],"lines":[1,2,3]}
+{"f":"lines","a":["* comment\u000a\u000areal\u000a"],"r":["real"],"lines":[3]}
+{"f":"tilde_strings","a":["* comment\u000a\u000areal\u000a"],"r":[],"error":"f:3: the file ends inside a string, at or near here","line":3}
+{"f":"peek_line_bytes","a":["* comment\u000a\u000areal\u000a"],"r":[42,"real",null],"pos":16,"line":3}
+{"f":"cursor","a":["* comment\u000a\u000areal\u000a"],"r":["real","<fail:real>"],"eof":[false,true]}
+{"f":"fgets_pieces","a":["* comment\u000a\u000areal\u000a",4],"r":["* c","omm","ent","\u000a","\u000a","rea","l\u000a"],"chopped":["* ","om","en","","","re","l"]}
+{"f":"fgets_pieces","a":["* comment\u000a\u000areal\u000a",256],"r":["* comment\u000a","\u000a","real\u000a"],"chopped":["* comment","","real"]}
+{"f":"raw_lines","a":["#3001\u000aname~\u000adesc\u000amore~\u000a"],"r":["#3001\u000a","name~\u000a","desc\u000a","more~\u000a"],"lines":[1,2,3,4]}
+{"f":"lines","a":["#3001\u000aname~\u000adesc\u000amore~\u000a"],"r":["#3001","name~","desc","more~"],"lines":[1,2,3,4]}
+{"f":"tilde_strings","a":["#3001\u000aname~\u000adesc\u000amore~\u000a"],"r":["#3001\u000d\u000aname","desc\u000d\u000amore"],"error":null,"line":4}
+{"f":"peek_line_bytes","a":["#3001\u000aname~\u000adesc\u000amore~\u000a"],"r":[35,"#3001","nam"],"pos":9,"line":2}
+{"f":"cursor","a":["#3001\u000aname~\u000adesc\u000amore~\u000a"],"r":["#3001","name~","desc","more~","<fail:more~>"],"eof":[false,false,false,false,true]}
+{"f":"fgets_pieces","a":["#3001\u000aname~\u000adesc\u000amore~\u000a",4],"r":["#30","01\u000a","nam","e~\u000a","des","c\u000a","mor","e~\u000a"],"chopped":["#3","01","na","e~","de","c","mo","e~"]}
+{"f":"fgets_pieces","a":["#3001\u000aname~\u000adesc\u000amore~\u000a",256],"r":["#3001\u000a","name~\u000a","desc\u000a","more~\u000a"],"chopped":["#3001","name~","desc","more~"]}
+{"f":"raw_lines","a":["string\u000d\u000a~\u000d\u000a"],"r":["string\u000d\u000a","~\u000d\u000a"],"lines":[1,2]}
+{"f":"lines","a":["string\u000d\u000a~\u000d\u000a"],"r":["string","~"],"lines":[1,2]}
+{"f":"tilde_strings","a":["string\u000d\u000a~\u000d\u000a"],"r":["string\u000d\u000a"],"error":null,"line":2}
+{"f":"peek_line_bytes","a":["string\u000d\u000a~\u000d\u000a"],"r":[115,"string","~\u000d\u000a"],"pos":11,"line":3}
+{"f":"cursor","a":["string\u000d\u000a~\u000d\u000a"],"r":["string","~","<fail:~>"],"eof":[false,false,true]}
+{"f":"fgets_pieces","a":["string\u000d\u000a~\u000d\u000a",4],"r":["str","ing","\u000d\u000a","~\u000d\u000a"],"chopped":["st","in","\u000d","~\u000d"]}
+{"f":"fgets_pieces","a":["string\u000d\u000a~\u000d\u000a",256],"r":["string\u000d\u000a","~\u000d\u000a"],"chopped":["string\u000d","~\u000d"]}
+{"f":"raw_lines","a":["no end"],"r":["no end"],"lines":[1]}
+{"f":"lines","a":["no end"],"r":["no end"],"lines":[1]}
+{"f":"tilde_strings","a":["no end"],"r":[],"error":"f:1: the file ends inside a string, at or near here","line":1}
+{"f":"peek_line_bytes","a":["no end"],"r":[110,"no end",null],"pos":6,"line":1}
+{"f":"cursor","a":["no end"],"r":["no end","<fail:no end>"],"eof":[true,true]}
+{"f":"fgets_pieces","a":["no end",4],"r":["no ","end"],"chopped":["no","en"]}
+{"f":"fgets_pieces","a":["no end",256],"r":["no end"],"chopped":["no en"]}
+{"f":"raw_lines","a":["x~ y~\u000az~\u000a"],"r":["x~ y~\u000a","z~\u000a"],"lines":[1,2]}
+{"f":"lines","a":["x~ y~\u000az~\u000a"],"r":["x~ y~","z~"],"lines":[1,2]}
+{"f":"tilde_strings","a":["x~ y~\u000az~\u000a"],"r":["x~ y","z"],"error":null,"line":2}
+{"f":"peek_line_bytes","a":["x~ y~\u000az~\u000a"],"r":[120,"x~ y~","z~\u000a"],"pos":9,"line":3}
+{"f":"cursor","a":["x~ y~\u000az~\u000a"],"r":["x~ y~","z~","<fail:z~>"],"eof":[false,false,true]}
+{"f":"fgets_pieces","a":["x~ y~\u000az~\u000a",4],"r":["x~ ","y~\u000a","z~\u000a"],"chopped":["x~","y~","z~"]}
+{"f":"fgets_pieces","a":["x~ y~\u000az~\u000a",256],"r":["x~ y~\u000a","z~\u000a"],"chopped":["x~ y~","z~"]}
+{"f":"raw_lines","a":["\u000d\u000a\u000d\u000a"],"r":["\u000d\u000a","\u000d\u000a"],"lines":[1,2]}
+{"f":"lines","a":["\u000d\u000a\u000d\u000a"],"r":[],"lines":[]}
+{"f":"tilde_strings","a":["\u000d\u000a\u000d\u000a"],"r":[],"error":"f:2: the file ends inside a string, at or near here","line":2}
+{"f":"peek_line_bytes","a":["\u000d\u000a\u000d\u000a"],"r":[-1,null,null],"pos":4,"line":0}
+{"f":"cursor","a":["\u000d\u000a\u000d\u000a"],"r":["<fail:>"],"eof":[true]}
+{"f":"fgets_pieces","a":["\u000d\u000a\u000d\u000a",4],"r":["\u000d\u000a","\u000d\u000a"],"chopped":["\u000d","\u000d"]}
+{"f":"fgets_pieces","a":["\u000d\u000a\u000d\u000a",256],"r":["\u000d\u000a","\u000d\u000a"],"chopped":["\u000d","\u000d"]}
+{"f":"raw_lines","a":["tab\u0009here\u000a"],"r":["tab\u0009here\u000a"],"lines":[1]}
+{"f":"lines","a":["tab\u0009here\u000a"],"r":["tab\u0009here"],"lines":[1]}
+{"f":"tilde_strings","a":["tab\u0009here\u000a"],"r":[],"error":"f:1: the file ends inside a string, at or near here","line":1}
+{"f":"peek_line_bytes","a":["tab\u0009here\u000a"],"r":[116,"tab\u0009here",null],"pos":9,"line":1}
+{"f":"cursor","a":["tab\u0009here\u000a"],"r":["tab\u0009here","<fail:tab\u0009here>"],"eof":[false,true]}
+{"f":"fgets_pieces","a":["tab\u0009here\u000a",4],"r":["tab","\u0009he","re\u000a"],"chopped":["ta","\u0009h","re"]}
+{"f":"fgets_pieces","a":["tab\u0009here\u000a",256],"r":["tab\u0009here\u000a"],"chopped":["tab\u0009here"]}
+{"f":"raw_lines","a":["word ~\u000a"],"r":["word ~\u000a"],"lines":[1]}
+{"f":"lines","a":["word ~\u000a"],"r":["word ~"],"lines":[1]}
+{"f":"tilde_strings","a":["word ~\u000a"],"r":["word "],"error":null,"line":1}
+{"f":"peek_line_bytes","a":["word ~\u000a"],"r":[119,"word ~",null],"pos":7,"line":1}
+{"f":"cursor","a":["word ~\u000a"],"r":["word ~","<fail:word ~>"],"eof":[false,true]}
+{"f":"fgets_pieces","a":["word ~\u000a",4],"r":["wor","d ~","\u000a"],"chopped":["wo","d ",""]}
+{"f":"fgets_pieces","a":["word ~\u000a",256],"r":["word ~\u000a"],"chopped":["word ~"]}
+{"f":"raw_lines","a":["~\u000a"],"r":["~\u000a"],"lines":[1]}
+{"f":"lines","a":["~\u000a"],"r":["~"],"lines":[1]}
+{"f":"tilde_strings","a":["~\u000a"],"r":[""],"error":null,"line":1}
+{"f":"peek_line_bytes","a":["~\u000a"],"r":[126,"~",null],"pos":2,"line":1}
+{"f":"cursor","a":["~\u000a"],"r":["~","<fail:~>"],"eof":[false,true]}
+{"f":"fgets_pieces","a":["~\u000a",4],"r":["~\u000a"],"chopped":["~"]}
+{"f":"fgets_pieces","a":["~\u000a",256],"r":["~\u000a"],"chopped":["~"]}
+{"f":"raw_lines","a":["a\u0000b\u000ac\u000a\u0000"],"r":["a\u0000b\u000a","c\u000a","\u0000"],"lines":[1,2,3]}
+{"f":"lines","a":["a\u0000b\u000ac\u000a\u0000"],"r":["a","c",""],"lines":[1,2,3]}
+{"f":"tilde_strings","a":["a\u0000b\u000ac\u000a\u0000"],"r":[],"error":"f:3: the file ends inside a string, at or near here","line":3}
+{"f":"peek_line_bytes","a":["a\u0000b\u000ac\u000a\u0000"],"r":[97,"a","c\u000a\u0000"],"pos":7,"line":3}
+{"f":"cursor","a":["a\u0000b\u000ac\u000a\u0000"],"r":["a","c","","<fail:>"],"eof":[false,false,true,true]}
+{"f":"fgets_pieces","a":["a\u0000b\u000ac\u000a\u0000",4],"r":["a\u0000b","\u000a","c\u000a","\u0000"],"chopped":["","","c",""]}
+{"f":"fgets_pieces","a":["a\u0000b\u000ac\u000a\u0000",256],"r":["a\u0000b\u000a","c\u000a","\u0000"],"chopped":["","c",""]}
+{"f":"raw_lines","a":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\u000ashort\u000a"],"r":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\u000a","short\u000a"],"lines":[1,2]}
+{"f":"lines","a":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\u000ashort\u000a"],"r":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","short"],"lines":[1,2]}
+{"f":"tilde_strings","a":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\u000ashort\u000a"],"r":[],"error":"f:2: the file ends inside a string, at or near here","line":2}
+{"f":"peek_line_bytes","a":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\u000ashort\u000a"],"r":[120,"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","sho"],"pos":304,"line":2}
+{"f":"cursor","a":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\u000ashort\u000a"],"r":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","short","<fail:short>"],"eof":[false,false,true]}
+{"f":"fgets_pieces","a":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\u000ashort\u000a",4],"r":["xxx","xxx","xxx","xxx","xxx","xxx","xxx","xxx","xxx","xxx","xxx","xxx","xxx","xxx","xxx","xxx","xxx","xxx","xxx","xxx"],"chopped":["xx","xx","xx","xx","xx","xx","xx","xx","xx","xx","xx","xx","xx","xx","xx","xx","xx","xx","xx","xx"]}
+{"f":"fgets_pieces","a":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\u000ashort\u000a",256],"r":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\u000a","short\u000a"],"chopped":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","short"]}
+{"f":"raw_lines","a":["  S 12\u000a$\u000a"],"r":["  S 12\u000a","$\u000a"],"lines":[1,2]}
+{"f":"lines","a":["  S 12\u000a$\u000a"],"r":["  S 12","$"],"lines":[1,2]}
+{"f":"tilde_strings","a":["  S 12\u000a$\u000a"],"r":[],"error":"f:2: the file ends inside a string, at or near here","line":2}
+{"f":"peek_line_bytes","a":["  S 12\u000a$\u000a"],"r":[83,"S 12",null],"pos":7,"line":1}
+{"f":"cursor","a":["  S 12\u000a$\u000a"],"r":["  S 12","$","<fail:$>"],"eof":[false,false,true]}
+{"f":"fgets_pieces","a":["  S 12\u000a$\u000a",4],"r":["  S"," 12","\u000a","$\u000a"],"chopped":["  "," 1","","$"]}
+{"f":"fgets_pieces","a":["  S 12\u000a$\u000a",256],"r":["  S 12\u000a","$\u000a"],"chopped":["  S 12","$"]}
+{"f":"raw_lines","a":["line\u000aunterminated~"],"r":["line\u000a","unterminated~"],"lines":[1,2]}
+{"f":"lines","a":["line\u000aunterminated~"],"r":["line","unterminated~"],"lines":[1,2]}
+{"f":"tilde_strings","a":["line\u000aunterminated~"],"r":["line\u000d\u000aunterminated"],"error":null,"line":2}
+{"f":"peek_line_bytes","a":["line\u000aunterminated~"],"r":[108,"line","unt"],"pos":8,"line":2}
+{"f":"cursor","a":["line\u000aunterminated~"],"r":["line","unterminated~","<fail:unterminated~>"],"eof":[false,true,true]}
+{"f":"fgets_pieces","a":["line\u000aunterminated~",4],"r":["lin","e\u000a","unt","erm","ina","ted","~"],"chopped":["li","e","un","er","in","te",""]}
+{"f":"fgets_pieces","a":["line\u000aunterminated~",256],"r":["line\u000a","unterminated~"],"chopped":["line","unterminated"]}
+{"f":"read_index","a":["1.zon\u000a2.zon\u000a$\u000a"],"r":["1.zon","2.zon"]}
+{"f":"read_index","a":["a b\u0009c\u000a$"],"r":["a","b","c"]}
+{"f":"read_index","a":["x\u000a"],"r":["x"]}
+{"f":"read_index","a":[""],"r":[]}
+{"f":"read_index","a":["  $\u000aafter\u000a"],"r":[]}
+{"f":"read_index","a":["1\u000a$tail\u000a2\u000a"],"r":["1"]}
+{"f":"player_file","a":[0,"Kelvarin"],"r":"plrobjs/K-O/kelvarin.new"}
+{"f":"player_file","a":[0,"goku"],"r":"plrobjs/F-J/goku.new"}
+{"f":"player_file","a":[0,"Zed"],"r":"plrobjs/U-Z/zed.new"}
+{"f":"player_file","a":[0,""],"r":null}
+{"f":"player_file","a":[0,"1abc"],"r":"plrobjs/ZZZ/1abc.new"}
+{"f":"player_file","a":[0,"Fable"],"r":"plrobjs/F-J/fable.new"}
+{"f":"player_file","a":[0,"Mira"],"r":"plrobjs/K-O/mira.new"}
+{"f":"player_file","a":[0,"{x}"],"r":"plrobjs/ZZZ/{x}.new"}
+{"f":"player_file","a":[2,"Kelvarin"],"r":"plralias/K-O/kelvarin.alias"}
+{"f":"player_file","a":[2,"goku"],"r":"plralias/F-J/goku.alias"}
+{"f":"player_file","a":[2,"Zed"],"r":"plralias/U-Z/zed.alias"}
+{"f":"player_file","a":[2,""],"r":null}
+{"f":"player_file","a":[2,"1abc"],"r":"plralias/ZZZ/1abc.alias"}
+{"f":"player_file","a":[2,"Fable"],"r":"plralias/F-J/fable.alias"}
+{"f":"player_file","a":[2,"Mira"],"r":"plralias/K-O/mira.alias"}
+{"f":"player_file","a":[2,"{x}"],"r":"plralias/ZZZ/{x}.alias"}
+{"f":"player_file","a":[1,"Kelvarin"],"r":"plrtext/K-O/kelvarin.text"}
+{"f":"player_file","a":[1,"goku"],"r":"plrtext/F-J/goku.text"}
+{"f":"player_file","a":[1,"Zed"],"r":"plrtext/U-Z/zed.text"}
+{"f":"player_file","a":[1,""],"r":null}
+{"f":"player_file","a":[1,"1abc"],"r":"plrtext/ZZZ/1abc.text"}
+{"f":"player_file","a":[1,"Fable"],"r":"plrtext/F-J/fable.text"}
+{"f":"player_file","a":[1,"Mira"],"r":"plrtext/K-O/mira.text"}
+{"f":"player_file","a":[1,"{x}"],"r":"plrtext/ZZZ/{x}.text"}
+{"f":"player_file","a":[3,"Kelvarin"],"r":"plrvars/K-O/kelvarin.mem"}
+{"f":"player_file","a":[3,"goku"],"r":"plrvars/F-J/goku.mem"}
+{"f":"player_file","a":[3,"Zed"],"r":"plrvars/U-Z/zed.mem"}
+{"f":"player_file","a":[3,""],"r":null}
+{"f":"player_file","a":[3,"1abc"],"r":"plrvars/ZZZ/1abc.mem"}
+{"f":"player_file","a":[3,"Fable"],"r":"plrvars/F-J/fable.mem"}
+{"f":"player_file","a":[3,"Mira"],"r":"plrvars/K-O/mira.mem"}
+{"f":"player_file","a":[3,"{x}"],"r":"plrvars/ZZZ/{x}.mem"}
+{"f":"player_file","a":[4,"Kelvarin"],"r":"plrobjs/K-O/kelvarin.new"}
+{"f":"player_file","a":[4,"goku"],"r":"plrobjs/F-J/goku.new"}
+{"f":"player_file","a":[4,"Zed"],"r":"plrobjs/U-Z/zed.new"}
+{"f":"player_file","a":[4,""],"r":null}
+{"f":"player_file","a":[4,"1abc"],"r":"plrobjs/ZZZ/1abc.new"}
+{"f":"player_file","a":[4,"Fable"],"r":"plrobjs/F-J/fable.new"}
+{"f":"player_file","a":[4,"Mira"],"r":"plrobjs/K-O/mira.new"}
+{"f":"player_file","a":[4,"{x}"],"r":"plrobjs/ZZZ/{x}.new"}
+{"f":"player_file","a":[5,"Kelvarin"],"r":"plrfiles/K-O/kelvarin.plr"}
+{"f":"player_file","a":[5,"goku"],"r":"plrfiles/F-J/goku.plr"}
+{"f":"player_file","a":[5,"Zed"],"r":"plrfiles/U-Z/zed.plr"}
+{"f":"player_file","a":[5,""],"r":null}
+{"f":"player_file","a":[5,"1abc"],"r":"plrfiles/ZZZ/1abc.plr"}
+{"f":"player_file","a":[5,"Fable"],"r":"plrfiles/F-J/fable.plr"}
+{"f":"player_file","a":[5,"Mira"],"r":"plrfiles/K-O/mira.plr"}
+{"f":"player_file","a":[5,"{x}"],"r":"plrfiles/ZZZ/{x}.plr"}
+{"f":"player_file","a":[6,"Kelvarin"],"r":"plrfiles/K-O/kelvarin.pet"}
+{"f":"player_file","a":[6,"goku"],"r":"plrfiles/F-J/goku.pet"}
+{"f":"player_file","a":[6,"Zed"],"r":"plrfiles/U-Z/zed.pet"}
+{"f":"player_file","a":[6,""],"r":null}
+{"f":"player_file","a":[6,"1abc"],"r":"plrfiles/ZZZ/1abc.pet"}
+{"f":"player_file","a":[6,"Fable"],"r":"plrfiles/F-J/fable.pet"}
+{"f":"player_file","a":[6,"Mira"],"r":"plrfiles/K-O/mira.pet"}
+{"f":"player_file","a":[6,"{x}"],"r":"plrfiles/ZZZ/{x}.pet"}
+{"f":"player_file","a":[8,"Kelvarin"],"r":"user/K-O/kelvarin.usr"}
+{"f":"player_file","a":[8,"goku"],"r":"user/F-J/goku.usr"}
+{"f":"player_file","a":[8,"Zed"],"r":"user/U-Z/zed.usr"}
+{"f":"player_file","a":[8,""],"r":null}
+{"f":"player_file","a":[8,"1abc"],"r":"user/ZZZ/1abc.usr"}
+{"f":"player_file","a":[8,"Fable"],"r":"user/F-J/fable.usr"}
+{"f":"player_file","a":[8,"Mira"],"r":"user/K-O/mira.usr"}
+{"f":"player_file","a":[8,"{x}"],"r":"user/ZZZ/{x}.usr"}
+{"f":"player_file","a":[9,"Kelvarin"],"r":"intro/K-O/kelvarin.itr"}
+{"f":"player_file","a":[9,"goku"],"r":"intro/F-J/goku.itr"}
+{"f":"player_file","a":[9,"Zed"],"r":"intro/U-Z/zed.itr"}
+{"f":"player_file","a":[9,""],"r":null}
+{"f":"player_file","a":[9,"1abc"],"r":"intro/ZZZ/1abc.itr"}
+{"f":"player_file","a":[9,"Fable"],"r":"intro/F-J/fable.itr"}
+{"f":"player_file","a":[9,"Mira"],"r":"intro/K-O/mira.itr"}
+{"f":"player_file","a":[9,"{x}"],"r":"intro/ZZZ/{x}.itr"}
+{"f":"player_file","a":[10,"Kelvarin"],"r":"sense/K-O/kelvarin.sen"}
+{"f":"player_file","a":[10,"goku"],"r":"sense/F-J/goku.sen"}
+{"f":"player_file","a":[10,"Zed"],"r":"sense/U-Z/zed.sen"}
+{"f":"player_file","a":[10,""],"r":null}
+{"f":"player_file","a":[10,"1abc"],"r":"sense/ZZZ/1abc.sen"}
+{"f":"player_file","a":[10,"Fable"],"r":"sense/F-J/fable.sen"}
+{"f":"player_file","a":[10,"Mira"],"r":"sense/K-O/mira.sen"}
+{"f":"player_file","a":[10,"{x}"],"r":"sense/ZZZ/{x}.sen"}
+{"f":"player_file","a":[11,"Kelvarin"],"r":"user/K-O/kelvarin.cus"}
+{"f":"player_file","a":[11,"goku"],"r":"user/F-J/goku.cus"}
+{"f":"player_file","a":[11,"Zed"],"r":"user/U-Z/zed.cus"}
+{"f":"player_file","a":[11,""],"r":null}
+{"f":"player_file","a":[11,"1abc"],"r":"user/ZZZ/1abc.cus"}
+{"f":"player_file","a":[11,"Fable"],"r":"user/F-J/fable.cus"}
+{"f":"player_file","a":[11,"Mira"],"r":"user/K-O/mira.cus"}
+{"f":"player_file","a":[11,"{x}"],"r":"user/ZZZ/{x}.cus"}
+{"f":"player_file","a":[99,"Kelvarin"],"r":null}
+{"f":"player_file","a":[99,"goku"],"r":null}
+{"f":"player_file","a":[99,"Zed"],"r":null}
+{"f":"player_file","a":[99,""],"r":null}
+{"f":"player_file","a":[99,"1abc"],"r":null}
+{"f":"player_file","a":[99,"Fable"],"r":null}
+{"f":"player_file","a":[99,"Mira"],"r":null}
+{"f":"player_file","a":[99,"{x}"],"r":null}

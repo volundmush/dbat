@@ -57,6 +57,7 @@
 #include "dbat/consts/time.hpp"
 #include "dbat/consts/tradeflags.hpp"
 #include "dbat/consts/triggers.hpp"
+#include "dbat/consts/version.hpp"
 #include "dbat/consts/weapons.hpp"
 #include "dbat/consts/weather.hpp"
 #include "dbat/consts/zoneflags.hpp"
@@ -2183,6 +2184,8 @@ int main()
   member("dbat/consts/triggers.hpp", "dg_gods", "refuse", dg_gods::refuse);
   member("dbat/consts/triggers.hpp", "dg_gods", "allow", dg_gods::allow);
   value("dbat/consts/triggers.hpp", "UID_CHAR", dump(UID_CHAR));
+  value("dbat/consts/version.hpp", "CWG_VERSION", dump(CWG_VERSION));
+  value("dbat/consts/version.hpp", "DBAT_VERSION", dump(DBAT_VERSION));
   value("dbat/consts/weapons.hpp", "WIELD_NONE", dump(WIELD_NONE));
   value("dbat/consts/weapons.hpp", "WIELD_LIGHT", dump(WIELD_LIGHT));
   value("dbat/consts/weapons.hpp", "WIELD_ONEHAND", dump(WIELD_ONEHAND));
@@ -2259,6 +2262,7 @@ int main()
   value("dbat/ban.hpp", "BAN_ALL", dump(BAN_ALL));
   value("dbat/ban.hpp", "BANNED_SITE_LENGTH", dump(BANNED_SITE_LENGTH));
   value("dbat/ban.hpp", "MAX_INVALID_NAMES", dump(MAX_INVALID_NAMES));
+  value("dbat/boards.hpp", "BOARD_DIRECTORY", dump(BOARD_DIRECTORY));
   value("dbat/boards.hpp", "MAX_MESSAGE_LENGTH", dump(MAX_MESSAGE_LENGTH));
   value("dbat/boards.hpp", "BOARD_MAGIC", dump(BOARD_MAGIC));
   value("dbat/boards.hpp", "CURRENT_BOARD_VER", dump(CURRENT_BOARD_VER));
@@ -2267,6 +2271,7 @@ int main()
   value("dbat/comm.hpp", "NUM_RESERVED_DESCS", dump(NUM_RESERVED_DESCS));
   value("dbat/comm.hpp", "MAX_CONNECTIONS_PER_IP", dump(MAX_CONNECTIONS_PER_IP));
   value("dbat/comm.hpp", "MAX_QUEUED_INPUT", dump(MAX_QUEUED_INPUT));
+  value("dbat/comm.hpp", "COPYOVER_FILE", dump(COPYOVER_FILE));
   member("dbat/comm.hpp", "act_to", "room", act_to::room);
   member("dbat/comm.hpp", "act_to", "vict", act_to::vict);
   member("dbat/comm.hpp", "act_to", "notvict", act_to::notvict);
@@ -2504,14 +2509,48 @@ int main()
   value("dbat/db.hpp", "DB_BOOT_HLP", dump(DB_BOOT_HLP));
   value("dbat/db.hpp", "DB_BOOT_TRG", dump(DB_BOOT_TRG));
   value("dbat/db.hpp", "DB_BOOT_GLD", dump(DB_BOOT_GLD));
+  value("dbat/db.hpp", "LIB_USER", dump(LIB_USER));
+  value("dbat/db.hpp", "LIB_INTRO", dump(LIB_INTRO));
+  value("dbat/db.hpp", "LIB_SENSE", dump(LIB_SENSE));
+  value("dbat/db.hpp", "LIB_WORLD", dump(LIB_WORLD));
+  value("dbat/db.hpp", "LIB_TEXT", dump(LIB_TEXT));
+  value("dbat/db.hpp", "LIB_TEXT_HELP", dump(LIB_TEXT_HELP));
+  value("dbat/db.hpp", "LIB_MISC", dump(LIB_MISC));
+  value("dbat/db.hpp", "LIB_ETC", dump(LIB_ETC));
+  value("dbat/db.hpp", "LIB_PLRTEXT", dump(LIB_PLRTEXT));
+  value("dbat/db.hpp", "LIB_PLROBJS", dump(LIB_PLROBJS));
+  value("dbat/db.hpp", "LIB_PLRVARS", dump(LIB_PLRVARS));
+  value("dbat/db.hpp", "LIB_PLRALIAS", dump(LIB_PLRALIAS));
+  value("dbat/db.hpp", "LIB_PLRFILES", dump(LIB_PLRFILES));
+  value("dbat/db.hpp", "LIB_HOUSE", dump(LIB_HOUSE));
+  value("dbat/db.hpp", "SLASH", dump(SLASH));
+  value("dbat/db.hpp", "SUF_OBJS", dump(SUF_OBJS));
+  value("dbat/db.hpp", "SUF_TEXT", dump(SUF_TEXT));
+  value("dbat/db.hpp", "SUF_ALIAS", dump(SUF_ALIAS));
+  value("dbat/db.hpp", "SUF_MEM", dump(SUF_MEM));
+  value("dbat/db.hpp", "SUF_PLR", dump(SUF_PLR));
+  value("dbat/db.hpp", "SUF_PET", dump(SUF_PET));
+  value("dbat/db.hpp", "SUF_USER", dump(SUF_USER));
+  value("dbat/db.hpp", "SUF_INTRO", dump(SUF_INTRO));
+  value("dbat/db.hpp", "SUF_SENSE", dump(SUF_SENSE));
+  value("dbat/db.hpp", "SUF_CUSTOM", dump(SUF_CUSTOM));
+  value("dbat/db.hpp", "FASTBOOT_FILE", dump(FASTBOOT_FILE));
+  value("dbat/db.hpp", "KILLSCRIPT_FILE", dump(KILLSCRIPT_FILE));
+  value("dbat/db.hpp", "PAUSE_FILE", dump(PAUSE_FILE));
+  value("dbat/db.hpp", "INDEX_FILE", dump(INDEX_FILE));
+  value("dbat/db.hpp", "MINDEX_FILE", dump(MINDEX_FILE));
+  value("dbat/db.hpp", "HELP_FILE", dump(HELP_FILE));
   value("dbat/db.hpp", "pindex_bits", dump(pindex_bits));
   member("dbat/db.hpp", "pindex_flag", "deleted", pindex_flag::deleted);
   member("dbat/db.hpp", "pindex_flag", "nodelete", pindex_flag::nodelete);
   member("dbat/db.hpp", "pindex_flag", "selfdelete", pindex_flag::selfdelete);
   member("dbat/db.hpp", "pindex_flag", "nowizlist", pindex_flag::nowizlist);
   member("dbat/db.hpp", "pindex_flag", "count_", pindex_flag::count_);
+  value("dbat/db.hpp", "DISABLED_FILE", dump(DISABLED_FILE));
+  value("dbat/db.hpp", "END_MARKER", dump(END_MARKER));
   value("dbat/dg_event.hpp", "NUM_EVENT_QUEUES", dump(NUM_EVENT_QUEUES));
   value("dbat/dg_olc.hpp", "NUM_TRIG_TYPE_FLAGS", dump(NUM_TRIG_TYPE_FLAGS));
+  value("dbat/dg_scripts.hpp", "DG_SCRIPT_VERSION", dump(DG_SCRIPT_VERSION));
   value("dbat/dg_scripts.hpp", "PULSE_DG_SCRIPT", dump(PULSE_DG_SCRIPT));
   value("dbat/dg_scripts.hpp", "MAX_DG_VAR_LENGTH", dump(MAX_DG_VAR_LENGTH));
   value("dbat/dg_scripts.hpp", "NUM_DOOR_FIELDS", dump(NUM_DOOR_FIELDS));
@@ -2697,6 +2736,12 @@ int main()
   value("dbat/fileop.hpp", "MAX_FILES", dump(MAX_FILES));
   value("dbat/flag_set.hpp", "FLAG_WORDS", dump(FLAG_WORDS));
   value("dbat/flag_set.hpp", "FLAG_BITS", dump(FLAG_BITS));
+  value("dbat/gengld.hpp", "MSG_TRAINER_NOT_OPEN", dump(MSG_TRAINER_NOT_OPEN));
+  value("dbat/gengld.hpp", "MSG_TRAINER_NO_SEE_CH", dump(MSG_TRAINER_NO_SEE_CH));
+  value("dbat/gengld.hpp", "MSG_TRAINER_DISLIKE_ALIGN", dump(MSG_TRAINER_DISLIKE_ALIGN));
+  value("dbat/gengld.hpp", "MSG_TRAINER_DISLIKE_CLASS", dump(MSG_TRAINER_DISLIKE_CLASS));
+  value("dbat/gengld.hpp", "MSG_TRAINER_DISLIKE_RACE", dump(MSG_TRAINER_DISLIKE_RACE));
+  value("dbat/gengld.hpp", "MSG_TRAINER_MINLVL", dump(MSG_TRAINER_MINLVL));
   value("dbat/gengld.hpp", "LEARNED_LEVEL", dump(LEARNED_LEVEL));
   value("dbat/gengld.hpp", "MAX_PER_PRAC", dump(MAX_PER_PRAC));
   value("dbat/gengld.hpp", "MIN_PER_PRAC", dump(MIN_PER_PRAC));
@@ -2999,13 +3044,47 @@ int main()
   value("dbat/reset.hpp", "BLOCK_NORMAL_RESET", dump(BLOCK_NORMAL_RESET));
   value("dbat/reset.hpp", "RESET_GAUNTLET", dump(RESET_GAUNTLET));
   value("dbat/reset.hpp", "NUM_GAUNTLET_ROOMS", dump(NUM_GAUNTLET_ROOMS));
+  value("dbat/screen.hpp", "KNRM", dump(KNRM));
+  value("dbat/screen.hpp", "KRED", dump(KRED));
+  value("dbat/screen.hpp", "KGRN", dump(KGRN));
+  value("dbat/screen.hpp", "KYEL", dump(KYEL));
+  value("dbat/screen.hpp", "KBLU", dump(KBLU));
+  value("dbat/screen.hpp", "KMAG", dump(KMAG));
+  value("dbat/screen.hpp", "KCYN", dump(KCYN));
+  value("dbat/screen.hpp", "KWHT", dump(KWHT));
+  value("dbat/screen.hpp", "KNUL", dump(KNUL));
   value("dbat/screen.hpp", "C_OFF", dump(C_OFF));
   value("dbat/screen.hpp", "C_ON", dump(C_ON));
   value("dbat/screen.hpp", "C_BRI", dump(C_BRI));
   value("dbat/screen.hpp", "C_NRM", dump(C_NRM));
   value("dbat/screen.hpp", "C_CMP", dump(C_CMP));
+  value("dbat/screen.hpp", "ANSISTART", dump(ANSISTART));
   value("dbat/screen.hpp", "ANSISEP", dump(ANSISEP));
+  value("dbat/screen.hpp", "ANSISEPSTR", dump(ANSISEPSTR));
   value("dbat/screen.hpp", "ANSIEND", dump(ANSIEND));
+  value("dbat/screen.hpp", "ANSIENDSTR", dump(ANSIENDSTR));
+  value("dbat/screen.hpp", "AA_NORMAL", dump(AA_NORMAL));
+  value("dbat/screen.hpp", "AA_BOLD", dump(AA_BOLD));
+  value("dbat/screen.hpp", "AA_UNDERLINE", dump(AA_UNDERLINE));
+  value("dbat/screen.hpp", "AA_BLINK", dump(AA_BLINK));
+  value("dbat/screen.hpp", "AA_REVERSE", dump(AA_REVERSE));
+  value("dbat/screen.hpp", "AA_INVIS", dump(AA_INVIS));
+  value("dbat/screen.hpp", "AF_BLACK", dump(AF_BLACK));
+  value("dbat/screen.hpp", "AF_RED", dump(AF_RED));
+  value("dbat/screen.hpp", "AF_GREEN", dump(AF_GREEN));
+  value("dbat/screen.hpp", "AF_YELLOW", dump(AF_YELLOW));
+  value("dbat/screen.hpp", "AF_BLUE", dump(AF_BLUE));
+  value("dbat/screen.hpp", "AF_MAGENTA", dump(AF_MAGENTA));
+  value("dbat/screen.hpp", "AF_CYAN", dump(AF_CYAN));
+  value("dbat/screen.hpp", "AF_WHITE", dump(AF_WHITE));
+  value("dbat/screen.hpp", "AB_BLACK", dump(AB_BLACK));
+  value("dbat/screen.hpp", "AB_RED", dump(AB_RED));
+  value("dbat/screen.hpp", "AB_GREEN", dump(AB_GREEN));
+  value("dbat/screen.hpp", "AB_YELLOW", dump(AB_YELLOW));
+  value("dbat/screen.hpp", "AB_BLUE", dump(AB_BLUE));
+  value("dbat/screen.hpp", "AB_MAGENTA", dump(AB_MAGENTA));
+  value("dbat/screen.hpp", "AB_CYAN", dump(AB_CYAN));
+  value("dbat/screen.hpp", "AB_WHITE", dump(AB_WHITE));
   value("dbat/search.hpp", "find_bits", dump(find_bits));
   member("dbat/search.hpp", "find_flag", "char_room", find_flag::char_room);
   member("dbat/search.hpp", "find_flag", "char_world", find_flag::char_world);
@@ -3033,6 +3112,7 @@ int main()
   value("dbat/ship.hpp", "SHIP_ARMORS", dump(SHIP_ARMORS));
   value("dbat/ship.hpp", "SHIP_EQUIP", dump(SHIP_EQUIP));
   value("dbat/shop.hpp", "shop_default_msgs", dump(shop_default_msgs));
+  value("dbat/shop.hpp", "VERSION3_TAG", dump(VERSION3_TAG));
   value("dbat/shop.hpp", "MAX_SHOP_OBJ", dump(MAX_SHOP_OBJ));
   value("dbat/shop.hpp", "OBJECT_DEAD", dump(OBJECT_DEAD));
   value("dbat/shop.hpp", "OBJECT_NOTOK", dump(OBJECT_NOTOK));
@@ -3049,6 +3129,17 @@ int main()
   value("dbat/shop.hpp", "MAX_OPER", dump(MAX_OPER));
   value("dbat/shop.hpp", "MIN_OUTSIDE_BANK", dump(MIN_OUTSIDE_BANK));
   value("dbat/shop.hpp", "MAX_OUTSIDE_BANK", dump(MAX_OUTSIDE_BANK));
+  value("dbat/shop.hpp", "MSG_NOT_OPEN_YET", dump(MSG_NOT_OPEN_YET));
+  value("dbat/shop.hpp", "MSG_NOT_REOPEN_YET", dump(MSG_NOT_REOPEN_YET));
+  value("dbat/shop.hpp", "MSG_CLOSED_FOR_DAY", dump(MSG_CLOSED_FOR_DAY));
+  value("dbat/shop.hpp", "MSG_NO_STEAL_HERE", dump(MSG_NO_STEAL_HERE));
+  value("dbat/shop.hpp", "MSG_NO_SEE_CHAR", dump(MSG_NO_SEE_CHAR));
+  value("dbat/shop.hpp", "MSG_NO_SELL_ALIGN", dump(MSG_NO_SELL_ALIGN));
+  value("dbat/shop.hpp", "MSG_NO_SELL_CLASS", dump(MSG_NO_SELL_CLASS));
+  value("dbat/shop.hpp", "MSG_NO_SELL_RACE", dump(MSG_NO_SELL_RACE));
+  value("dbat/shop.hpp", "MSG_NO_USED_WANDSTAFF", dump(MSG_NO_USED_WANDSTAFF));
+  value("dbat/shop.hpp", "MSG_CANT_KILL_KEEPER", dump(MSG_CANT_KILL_KEEPER));
+  value("dbat/shop.hpp", "MSG_NO_BUY_BROKEN", dump(MSG_NO_BUY_BROKEN));
   value("dbat/shop.hpp", "NUM_TRADER_NAMES", dump(NUM_TRADER_NAMES));
   value("dbat/spell_parser.hpp", "unused_spellname", dump(unused_spellname));
   value("dbat/spells.hpp", "DEFAULT_STAFF_LVL", dump(DEFAULT_STAFF_LVL));

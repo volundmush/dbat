@@ -2793,6 +2793,9 @@ from dbat.consts.other.ban import (
     MAX_INVALID_NAMES as MAX_INVALID_NAMES,
 )
 from dbat.consts.other.boards import (
+    BOARD_DIRECTORY as BOARD_DIRECTORY,
+)
+from dbat.consts.other.boards import (
     BOARD_MAGIC as BOARD_MAGIC,
 )
 from dbat.consts.other.boards import (
@@ -2806,6 +2809,9 @@ from dbat.consts.other.boards import (
 )
 from dbat.consts.other.character_utils import (
     NO_LAST_TELL as NO_LAST_TELL,
+)
+from dbat.consts.other.comm import (
+    COPYOVER_FILE as COPYOVER_FILE,
 )
 from dbat.consts.other.comm import (
     MAX_CONNECTIONS_PER_IP as MAX_CONNECTIONS_PER_IP,
@@ -3507,6 +3513,105 @@ from dbat.consts.other.db import (
     DB_BOOT_ZON as DB_BOOT_ZON,
 )
 from dbat.consts.other.db import (
+    DISABLED_FILE as DISABLED_FILE,
+)
+from dbat.consts.other.db import (
+    END_MARKER as END_MARKER,
+)
+from dbat.consts.other.db import (
+    FASTBOOT_FILE as FASTBOOT_FILE,
+)
+from dbat.consts.other.db import (
+    HELP_FILE as HELP_FILE,
+)
+from dbat.consts.other.db import (
+    INDEX_FILE as INDEX_FILE,
+)
+from dbat.consts.other.db import (
+    KILLSCRIPT_FILE as KILLSCRIPT_FILE,
+)
+from dbat.consts.other.db import (
+    LIB_ETC as LIB_ETC,
+)
+from dbat.consts.other.db import (
+    LIB_HOUSE as LIB_HOUSE,
+)
+from dbat.consts.other.db import (
+    LIB_INTRO as LIB_INTRO,
+)
+from dbat.consts.other.db import (
+    LIB_MISC as LIB_MISC,
+)
+from dbat.consts.other.db import (
+    LIB_PLRALIAS as LIB_PLRALIAS,
+)
+from dbat.consts.other.db import (
+    LIB_PLRFILES as LIB_PLRFILES,
+)
+from dbat.consts.other.db import (
+    LIB_PLROBJS as LIB_PLROBJS,
+)
+from dbat.consts.other.db import (
+    LIB_PLRTEXT as LIB_PLRTEXT,
+)
+from dbat.consts.other.db import (
+    LIB_PLRVARS as LIB_PLRVARS,
+)
+from dbat.consts.other.db import (
+    LIB_SENSE as LIB_SENSE,
+)
+from dbat.consts.other.db import (
+    LIB_TEXT as LIB_TEXT,
+)
+from dbat.consts.other.db import (
+    LIB_TEXT_HELP as LIB_TEXT_HELP,
+)
+from dbat.consts.other.db import (
+    LIB_USER as LIB_USER,
+)
+from dbat.consts.other.db import (
+    LIB_WORLD as LIB_WORLD,
+)
+from dbat.consts.other.db import (
+    MINDEX_FILE as MINDEX_FILE,
+)
+from dbat.consts.other.db import (
+    PAUSE_FILE as PAUSE_FILE,
+)
+from dbat.consts.other.db import (
+    SLASH as SLASH,
+)
+from dbat.consts.other.db import (
+    SUF_ALIAS as SUF_ALIAS,
+)
+from dbat.consts.other.db import (
+    SUF_CUSTOM as SUF_CUSTOM,
+)
+from dbat.consts.other.db import (
+    SUF_INTRO as SUF_INTRO,
+)
+from dbat.consts.other.db import (
+    SUF_MEM as SUF_MEM,
+)
+from dbat.consts.other.db import (
+    SUF_OBJS as SUF_OBJS,
+)
+from dbat.consts.other.db import (
+    SUF_PET as SUF_PET,
+)
+from dbat.consts.other.db import (
+    SUF_PLR as SUF_PLR,
+)
+from dbat.consts.other.db import (
+    SUF_SENSE as SUF_SENSE,
+)
+from dbat.consts.other.db import (
+    SUF_TEXT as SUF_TEXT,
+)
+from dbat.consts.other.db import (
+    SUF_USER as SUF_USER,
+)
+from dbat.consts.other.db import (
     pindex_bits as pindex_bits,
 )
 from dbat.consts.other.db import (
@@ -3517,6 +3622,9 @@ from dbat.consts.other.dg_event import (
 )
 from dbat.consts.other.dg_olc import (
     NUM_TRIG_TYPE_FLAGS as NUM_TRIG_TYPE_FLAGS,
+)
+from dbat.consts.other.dg_scripts import (
+    DG_SCRIPT_VERSION as DG_SCRIPT_VERSION,
 )
 from dbat.consts.other.dg_scripts import (
     MAX_DG_VAR_LENGTH as MAX_DG_VAR_LENGTH,
@@ -4081,6 +4189,24 @@ from dbat.consts.other.gengld import (
 )
 from dbat.consts.other.gengld import (
     MIN_PER_PRAC as MIN_PER_PRAC,
+)
+from dbat.consts.other.gengld import (
+    MSG_TRAINER_DISLIKE_ALIGN as MSG_TRAINER_DISLIKE_ALIGN,
+)
+from dbat.consts.other.gengld import (
+    MSG_TRAINER_DISLIKE_CLASS as MSG_TRAINER_DISLIKE_CLASS,
+)
+from dbat.consts.other.gengld import (
+    MSG_TRAINER_DISLIKE_RACE as MSG_TRAINER_DISLIKE_RACE,
+)
+from dbat.consts.other.gengld import (
+    MSG_TRAINER_MINLVL as MSG_TRAINER_MINLVL,
+)
+from dbat.consts.other.gengld import (
+    MSG_TRAINER_NO_SEE_CH as MSG_TRAINER_NO_SEE_CH,
+)
+from dbat.consts.other.gengld import (
+    MSG_TRAINER_NOT_OPEN as MSG_TRAINER_NOT_OPEN,
 )
 from dbat.consts.other.gengld import (
     PRAC_TYPE as PRAC_TYPE,
@@ -4956,10 +5082,85 @@ from dbat.consts.other.reset import (
     RESET_GAUNTLET as RESET_GAUNTLET,
 )
 from dbat.consts.other.screen import (
+    AA_BLINK as AA_BLINK,
+)
+from dbat.consts.other.screen import (
+    AA_BOLD as AA_BOLD,
+)
+from dbat.consts.other.screen import (
+    AA_INVIS as AA_INVIS,
+)
+from dbat.consts.other.screen import (
+    AA_NORMAL as AA_NORMAL,
+)
+from dbat.consts.other.screen import (
+    AA_REVERSE as AA_REVERSE,
+)
+from dbat.consts.other.screen import (
+    AA_UNDERLINE as AA_UNDERLINE,
+)
+from dbat.consts.other.screen import (
+    AB_BLACK as AB_BLACK,
+)
+from dbat.consts.other.screen import (
+    AB_BLUE as AB_BLUE,
+)
+from dbat.consts.other.screen import (
+    AB_CYAN as AB_CYAN,
+)
+from dbat.consts.other.screen import (
+    AB_GREEN as AB_GREEN,
+)
+from dbat.consts.other.screen import (
+    AB_MAGENTA as AB_MAGENTA,
+)
+from dbat.consts.other.screen import (
+    AB_RED as AB_RED,
+)
+from dbat.consts.other.screen import (
+    AB_WHITE as AB_WHITE,
+)
+from dbat.consts.other.screen import (
+    AB_YELLOW as AB_YELLOW,
+)
+from dbat.consts.other.screen import (
+    AF_BLACK as AF_BLACK,
+)
+from dbat.consts.other.screen import (
+    AF_BLUE as AF_BLUE,
+)
+from dbat.consts.other.screen import (
+    AF_CYAN as AF_CYAN,
+)
+from dbat.consts.other.screen import (
+    AF_GREEN as AF_GREEN,
+)
+from dbat.consts.other.screen import (
+    AF_MAGENTA as AF_MAGENTA,
+)
+from dbat.consts.other.screen import (
+    AF_RED as AF_RED,
+)
+from dbat.consts.other.screen import (
+    AF_WHITE as AF_WHITE,
+)
+from dbat.consts.other.screen import (
+    AF_YELLOW as AF_YELLOW,
+)
+from dbat.consts.other.screen import (
     ANSIEND as ANSIEND,
 )
 from dbat.consts.other.screen import (
+    ANSIENDSTR as ANSIENDSTR,
+)
+from dbat.consts.other.screen import (
     ANSISEP as ANSISEP,
+)
+from dbat.consts.other.screen import (
+    ANSISEPSTR as ANSISEPSTR,
+)
+from dbat.consts.other.screen import (
+    ANSISTART as ANSISTART,
 )
 from dbat.consts.other.screen import (
     C_BRI as C_BRI,
@@ -4975,6 +5176,33 @@ from dbat.consts.other.screen import (
 )
 from dbat.consts.other.screen import (
     C_ON as C_ON,
+)
+from dbat.consts.other.screen import (
+    KBLU as KBLU,
+)
+from dbat.consts.other.screen import (
+    KCYN as KCYN,
+)
+from dbat.consts.other.screen import (
+    KGRN as KGRN,
+)
+from dbat.consts.other.screen import (
+    KMAG as KMAG,
+)
+from dbat.consts.other.screen import (
+    KNRM as KNRM,
+)
+from dbat.consts.other.screen import (
+    KNUL as KNUL,
+)
+from dbat.consts.other.screen import (
+    KRED as KRED,
+)
+from dbat.consts.other.screen import (
+    KWHT as KWHT,
+)
+from dbat.consts.other.screen import (
+    KYEL as KYEL,
 )
 from dbat.consts.other.search import (
     find_bits as find_bits,
@@ -5052,6 +5280,39 @@ from dbat.consts.other.shop import (
     MIN_OUTSIDE_BANK as MIN_OUTSIDE_BANK,
 )
 from dbat.consts.other.shop import (
+    MSG_CANT_KILL_KEEPER as MSG_CANT_KILL_KEEPER,
+)
+from dbat.consts.other.shop import (
+    MSG_CLOSED_FOR_DAY as MSG_CLOSED_FOR_DAY,
+)
+from dbat.consts.other.shop import (
+    MSG_NO_BUY_BROKEN as MSG_NO_BUY_BROKEN,
+)
+from dbat.consts.other.shop import (
+    MSG_NO_SEE_CHAR as MSG_NO_SEE_CHAR,
+)
+from dbat.consts.other.shop import (
+    MSG_NO_SELL_ALIGN as MSG_NO_SELL_ALIGN,
+)
+from dbat.consts.other.shop import (
+    MSG_NO_SELL_CLASS as MSG_NO_SELL_CLASS,
+)
+from dbat.consts.other.shop import (
+    MSG_NO_SELL_RACE as MSG_NO_SELL_RACE,
+)
+from dbat.consts.other.shop import (
+    MSG_NO_STEAL_HERE as MSG_NO_STEAL_HERE,
+)
+from dbat.consts.other.shop import (
+    MSG_NO_USED_WANDSTAFF as MSG_NO_USED_WANDSTAFF,
+)
+from dbat.consts.other.shop import (
+    MSG_NOT_OPEN_YET as MSG_NOT_OPEN_YET,
+)
+from dbat.consts.other.shop import (
+    MSG_NOT_REOPEN_YET as MSG_NOT_REOPEN_YET,
+)
+from dbat.consts.other.shop import (
     NUM_TRADER_NAMES as NUM_TRADER_NAMES,
 )
 from dbat.consts.other.shop import (
@@ -5080,6 +5341,9 @@ from dbat.consts.other.shop import (
 )
 from dbat.consts.other.shop import (
     OPER_OR as OPER_OR,
+)
+from dbat.consts.other.shop import (
+    VERSION3_TAG as VERSION3_TAG,
 )
 from dbat.consts.other.shop import (
     shop_default_msgs as shop_default_msgs,
@@ -6979,6 +7243,12 @@ from dbat.consts.triggers import (
 )
 from dbat.consts.triggers import (
     wtrig_types as wtrig_types,
+)
+from dbat.consts.version import (
+    CWG_VERSION as CWG_VERSION,
+)
+from dbat.consts.version import (
+    DBAT_VERSION as DBAT_VERSION,
 )
 from dbat.consts.weapons import (
     CRIT_X2 as CRIT_X2,

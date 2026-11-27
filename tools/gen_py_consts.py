@@ -3,7 +3,7 @@
 tables"), from the C++ headers.
 
 The names are found here, with the patterns tools/gen_scene_constants.py uses: each integer, bool, string or vnum
-`constexpr` and `#define`d number (outside consts/, only those at the start of a line), each `enum class` at the
+`constexpr`, `#define`d number and `#define`d string literal (outside consts/, only those at the start of a line), each `enum class` at the
 start of a line and its members, each flag family's names (flag_traits), and each `extern const` table of a plain
 type (name tables, ints, bools, strings, vnums, and arrays of them). The values come from the compiler: this writes
 libs/dbat/tests/py_consts_dump.cpp, which prints every one as JSON, builds it (target dbat_py_consts), runs it and
@@ -51,6 +51,7 @@ EXTERN_TYPES = re.compile(
     r"^(?:name_table|int|bool|uint16_t|std::string_view|\w+_vnum|std::optional<\w+_vnum>|"
     r"std::array<(?:std::string_view|int|std::array<int,\s*\w+>),\s*[\w +]+>|std::span<const int>)$"
 )
+DEFINE_STRING = re.compile(r'^#define\s+([A-Z][A-Z0-9_]*)\s+"', re.M)  # a string literal
 TRAITS = re.compile(r"struct\s+flag_traits<(\w+)>\s*\{[^}]*?names\s*=\s*(\w+)\s*;", re.S)
 
 
@@ -96,6 +97,8 @@ def scan() -> list[Header]:
             if TAKEN.match(m.group(1).strip()):
                 add(m.start(), "value", m.group(2))
         for m in DEFINE.finditer(text):
+            add(m.start(), "value", m.group(1))
+        for m in DEFINE_STRING.finditer(text):
             add(m.start(), "value", m.group(1))
         for m in EXTERN.finditer(text):
             if EXTERN_TYPES.match(re.sub(r"\s+", " ", m.group(1)).replace("< ", "<")):

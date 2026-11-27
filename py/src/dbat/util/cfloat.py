@@ -1,0 +1,45 @@
+"""C's float: 32 bits (PYTHON_PORT.md §0). Python has only double, so a value the C++ keeps in a float is rounded
+to float32() wherever the C++ stores one. For +, -, * and / of two floats, rounding the double result is exactly what
+C gets (a double holds enough bits that rounding twice can't differ). Reading one from text must round once, from
+the exact decimal: strtof() does (dbat.io.reader.scan_float)."""
+
+from __future__ import annotations
+
+import math
+import struct
+from fractions import Fraction
+
+__all__ = ["FLT_MAX", "float32", "float32_of"]
+
+FLT_MAX = float.fromhex("0x1.fffffep+127")
+
+
+def float32(v: float) -> float:
+    """v stored in a float: rounded to nearest, ties to even; infinity past FLT_MAX's range."""
+    if math.isnan(v) or math.isinf(v):
+        return v
+    try:
+        return struct.unpack("f", struct.pack("f", v))[0]
+    except OverflowError:
+        return math.copysign(math.inf, v)
+
+
+def float32_of(exact: Fraction, negative: bool = False) -> float:
+    """The float nearest an exact value (ties to even), as strtof() rounds what it reads: once, from the exact
+    number, so never one unit off as rounding through a double can be."""
+    if exact == 0:
+        return -0.0 if negative else 0.0
+    assert exact > 0
+    e = exact.numerator.bit_length() - exact.denominator.bit_length()
+    if Fraction(2) ** e > exact:
+        e -= 1
+    # the spacing of floats near exact: 2^(e - 23) for normal ones, 2^-149 for subnormals
+    quantum = Fraction(2) ** max(e - 23, -149)
+    scaled = exact / quantum
+    n = math.floor(scaled)
+    rest = scaled - n
+    if rest > Fraction(1, 2) or (rest == Fraction(1, 2) and n % 2 == 1):
+        n += 1
+    value = n * quantum
+    result = math.inf if value > Fraction(FLT_MAX) else float(value)
+    return -result if negative else result

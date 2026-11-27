@@ -22,8 +22,7 @@ from typing import NamedTuple
 
 from dbat.consts.colors import COLOR_NORMAL, NUM_COLOR
 from dbat.consts.other.act_informative import default_color_choices
-from dbat.io.reader import c_atol
-from dbat.screen import (
+from dbat.consts.other.screen import (
     AA_BLINK,
     AA_BOLD,
     AA_NORMAL,
@@ -45,10 +44,11 @@ from dbat.screen import (
     AF_RED,
     AF_WHITE,
     AF_YELLOW,
-    ANSIEND,
-    ANSISEP,
+    ANSIENDSTR,
+    ANSISEPSTR,
     ANSISTART,
 )
+from dbat.io.reader import c_atol
 from dbat.util.cint import int32
 from dbat.util.ctype import is_digit
 from dbat.util.rng import HasRng, rand_number
@@ -59,22 +59,22 @@ __all__ = ["Colourized", "colourize"]
 # Each code and what it becomes: a replacement starting with a digit is the inside of an ANSI escape
 _CODES: dict[str, str] = {
     "@": "@",
-    "d": AA_NORMAL + ANSISEP + AF_BLACK,
-    "b": AA_NORMAL + ANSISEP + AF_BLUE,
-    "g": AA_NORMAL + ANSISEP + AF_GREEN,
-    "c": AA_NORMAL + ANSISEP + AF_CYAN,
-    "r": AA_NORMAL + ANSISEP + AF_RED,
-    "m": AA_NORMAL + ANSISEP + AF_MAGENTA,
-    "y": AA_NORMAL + ANSISEP + AF_YELLOW,
-    "w": AA_NORMAL + ANSISEP + AF_WHITE,
-    "D": AA_BOLD + ANSISEP + AF_BLACK,
-    "B": AA_BOLD + ANSISEP + AF_BLUE,
-    "G": AA_BOLD + ANSISEP + AF_GREEN,
-    "C": AA_BOLD + ANSISEP + AF_CYAN,
-    "R": AA_BOLD + ANSISEP + AF_RED,
-    "M": AA_BOLD + ANSISEP + AF_MAGENTA,
-    "Y": AA_BOLD + ANSISEP + AF_YELLOW,
-    "W": AA_BOLD + ANSISEP + AF_WHITE,
+    "d": AA_NORMAL + ANSISEPSTR + AF_BLACK,
+    "b": AA_NORMAL + ANSISEPSTR + AF_BLUE,
+    "g": AA_NORMAL + ANSISEPSTR + AF_GREEN,
+    "c": AA_NORMAL + ANSISEPSTR + AF_CYAN,
+    "r": AA_NORMAL + ANSISEPSTR + AF_RED,
+    "m": AA_NORMAL + ANSISEPSTR + AF_MAGENTA,
+    "y": AA_NORMAL + ANSISEPSTR + AF_YELLOW,
+    "w": AA_NORMAL + ANSISEPSTR + AF_WHITE,
+    "D": AA_BOLD + ANSISEPSTR + AF_BLACK,
+    "B": AA_BOLD + ANSISEPSTR + AF_BLUE,
+    "G": AA_BOLD + ANSISEPSTR + AF_GREEN,
+    "C": AA_BOLD + ANSISEPSTR + AF_CYAN,
+    "R": AA_BOLD + ANSISEPSTR + AF_RED,
+    "M": AA_BOLD + ANSISEPSTR + AF_MAGENTA,
+    "Y": AA_BOLD + ANSISEPSTR + AF_YELLOW,
+    "W": AA_BOLD + ANSISEPSTR + AF_WHITE,
     "0": AB_BLACK,
     "1": AB_BLUE,
     "2": AB_GREEN,
@@ -158,7 +158,7 @@ def colourize(g: HasRng, txt: str, parse: bool, choices: Sequence[str], maxlen: 
             replacement = _CODES.get(code, "")
         if replacement and size + len(replacement) + len(ANSISTART) + 1 < maxlen:
             # only substitute if there's room for the whole code
-            piece = ANSISTART + replacement + ANSIEND if is_digit(replacement[0]) else replacement
+            piece = ANSISTART + replacement + ANSIENDSTR if is_digit(replacement[0]) else replacement
             out.append(piece)
             size += len(piece)
         at += 1  # past the code, found or not (Welcor)

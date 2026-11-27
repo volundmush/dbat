@@ -6,11 +6,20 @@ from typing import Final
 
 from dbat.c_enum import c_enum
 
-__all__ = ["MAX_CONNECTIONS_PER_IP", "MAX_QUEUED_INPUT", "NUM_RESERVED_DESCS", "PAGE_WIDTH", "act_option", "act_to"]
+__all__ = [
+    "COPYOVER_FILE",
+    "MAX_CONNECTIONS_PER_IP",
+    "MAX_QUEUED_INPUT",
+    "NUM_RESERVED_DESCS",
+    "PAGE_WIDTH",
+    "act_option",
+    "act_to",
+]
 
 NUM_RESERVED_DESCS: Final = 8
 MAX_CONNECTIONS_PER_IP: Final = 10
 MAX_QUEUED_INPUT: Final = 100
+COPYOVER_FILE: Final = "copyover.dat"
 
 
 class act_to(c_enum):

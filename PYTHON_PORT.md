@@ -1236,6 +1236,62 @@ names, lookups and word patterns, and the name-table reads past the end.
 All of it matches: 7,610 pass, plus the 21 known byte-counting differences.
 **P1 is done.** Next: P2, file I/O.
 
+**P2 plan** (`[PROPOSED]`, 2026-11-27). The reference is
+`tools/py_ref.sh DATA OUT`. It boots the frozen C++ under gdb on a copy of
+DATA, with the RNG seed pinned to 12345 as `verify.sh` pins it, and stops at
+the first `reset_zone`. At that point everything has been loaded and nothing
+has been reset, since resets are P3. It writes `statedump.txt`
+(`tools/statedump.cpp`) and saves every file back (`tools/roundtrip.cpp`,
+with the clock pinned).
+
+Python boots `OUT/orig` the same way, and must produce the same
+`statedump.txt` and the same saved tree, compared file by file. On the real
+data that's 107 players, 584 accounts, 222 zones and 541,781 lines of
+state. The fixture world (`libs/dbat/tests/fixtures/world`) is the quick
+tier. Mob stats are rolled from the RNG as they load, so the Python must
+make every RNG call the C++ boot makes before them, in the same order. The
+steps mirror the C++ file I/O rewrite (F1–F9):
+
+| Step | What | Done when |
+|---|---|---|
+| P2a | The reference (`py_ref.sh`) and the `io` layer: `reader`, `writer`, `paths`, `load_error` and the file encoding | `io.jsonl` fixtures match |
+| P2b | The entity structs (`room_data`, `obj_data`, `char_data`, `zone_data` and the rest) generated from the headers, as the constants were, plus a `GameWorld` with the fields loading fills in | Every field is present, with its C++ default |
+| P2c | Zones, triggers and the index boot | Their saved files and statedump sections match |
+| P2d | Rooms, with the load rules (`load_rules.cpp`) | The same |
+| P2e | Mobs and objects: the RNG order before them, and the espec table | The same |
+| P2f | Shops and guilds | The same |
+| P2g | Help, socials, text pages, levels, config, time, auction, toplist, bans, disabled, assemblies, context help | The same |
+| P2h | Players: the pfile tag table, the player index, aliases, script variables, accounts and customs | The players' and accounts' files match |
+| P2i | Rent, houses, mail and boards | Every saved file and the whole `statedump.txt` match |
+
+`statedump.cpp` is ported a section at a time alongside, as the check.
+
+Translation conventions this brings in (`[PROPOSED]`):
+- **Files are decoded with `surrogateescape`** (`dbat.io.files`). Valid
+  UTF-8 becomes characters, and any other byte survives a load and save
+  unchanged. Text from players is still decoded with `errors="ignore"`
+  (P6), so the game never makes new junk, and the six junk files in §0 load
+  and save exactly as the C++ does. No data cleaning is needed for Step 1.
+- **`std::expected<T, load_error>` becomes "return T or raise
+  `load_error`."**
+- **An output argument becomes a return value, given the old value to
+  return when nothing is read:** `bot = f.number(bot)`, as
+  `io::fields::number(int &)` leaves the variable alone on failure.
+- **A C++ `float` is rounded with `float32()`** (`dbat.util.cfloat`)
+  wherever one is stored. Reading one from text rounds once, from the exact
+  decimal, as `strtof()` does (`float32_of`).
+
+**Progress.** *2026-11-27:* P2a is done.
+- `tools/py_ref.sh` works on both the fixture world and the real data.
+- `dbat.io` holds `files`, `load_error`, `reader` (`fields`, `text_reader`,
+  `line_cursor`, `scan_*`, `ascii_flags`, `read_index`), `writer` and
+  `paths`. `dbat.util` gains `log` and `cfloat`.
+- A new fixture area, `io.jsonl` (517 cases), runs the reader's rules over
+  number, float and flag texts and sample files, and covers index files and
+  player paths. All 517 match.
+- `gen_py_consts.py` now takes `#define`d string literals too (the path
+  constants and ANSI pieces), so the hand-written `dbat.screen` is gone.
+
 Resource checks (§3) run from P3 on: memory with the full world loaded,
 compared with the C++ server.
 

@@ -8,6 +8,8 @@
  *   args.jsonl     args.hpp: take_arg(), take_word(), take_quoted(), skip_spaces(), the fill and reserved words
  *   format.jsonl   every std::format spec the code uses, on values of each type, plus the printf_* helpers
  *   colour.jsonl   colourize(): @ codes to ANSI, or stripped
+ *   io.jsonl       io/reader.hpp and io/paths.hpp: sscanf()-style numbers, ranges and floats, flag letters, fields,
+ *                  text_reader and line_cursor over sample files, index files and player file paths
  *   flags.jsonl    flag_set.hpp on every flag family: names, lookups and the name lists of word patterns, and
  *                  name_table.hpp's reads past the end
  *
@@ -17,6 +19,7 @@
  * file does.
  */
 #include <cfloat>
+#include <cmath>
 #include <climits>
 #include <cstdint>
 #include <cstdio>
@@ -38,6 +41,8 @@
 #include "dbat/format.hpp"
 #include "dbat/game_world.hpp"
 #include "dbat/io/reader.hpp"
+#include "dbat/io/paths.hpp"
+#include "dbat/fileop.hpp"
 #include "dbat/random.hpp"
 #include "dbat/stringutils.hpp"
 #include "dbat/consts/adminflags.hpp"
@@ -91,8 +96,9 @@ std::string js(long long v) { return std::format("{}", v); }
 std::string js(unsigned v) { return std::format("{}", v); }
 std::string js(unsigned long v) { return std::format("{}", v); }
 std::string js(unsigned long long v) { return std::format("{}", v); }
-/* shortest round trip: Python's float() reads back the same double */
-std::string js(double v) { return std::format("{}", v); }
+/* shortest round trip: Python's float() reads back the same double; infinity and NaN, which JSON has no numbers for,
+   as the strings "inf", "-inf", "nan" and "-nan" */
+std::string js(double v) { return std::isfinite(v) ? std::format("{}", v) : "\"" + std::format("{}", v) + "\""; }
 
 template <class T> std::string js_list(const std::vector<T> &v)
 {
@@ -538,6 +544,171 @@ void flags(const std::filesystem::path &dir)
   std::printf("flags.jsonl: %zu cases\n", f.cases());
 }
 
+/* ---- io.jsonl ---- */
+
+const std::vector<std::string> NUMBER_TEXTS = {
+    "", " ", "0", "42", "-42", "+7", "  12 34", "1 2 3 4 5", "12abc", "abc", "-", "+", "- 5", "3-7", "-3--7", "3 - 7",
+    "99999999999999999999 1", "2147483648", "-2147483649", "\t9\r\n", "5,6", "0x1f", "1.5 2", "7-", "-1-", "\xa0" "5"};
+const std::vector<std::string> FLOAT_TEXTS = {
+    "", "  ", "1.5", "-2.25", "+.5", ".", "1e3", "1e", "1e+", "1e+2x", "1E-2", "0x", "0x1p3", "0x1.8", "0xg", "inf",
+    "-Infinity", "nan", "NAN(abc)", "1.1", "0.1", "3.4028235e38", "3.5e38", "1e-46", "1.17549435e-38", "abc", "12abc",
+    "  7", "16777217", "0.30000000000000004", "1.00000005960464477539", "0X1P-149"};
+const std::vector<std::string> FLAG_WORDS_TEXTS = {"", "0", "abc", "aA", "zF", "G", "abGc", "123", "-1", "12a", "4294967296",
+                                                   "a-b", "--", "ABCDEF", "abcdefghijklmnopqrstuvwxyz"};
+
+/* A field sequence, as a format string: d (int), l (long long), s (word), w3 (word of up to 3), u (until ' ~', up to
+   8), '.' then a character (a literal) */
+std::string run_fields(std::string_view text, std::string_view plan)
+{
+  io::fields f(text);
+  std::string out = "[";
+  bool first      = true;
+  auto add        = [&](const std::string &v) { out += (first ? "" : ",") + v; first = false; };
+  for (size_t i = 0; i < plan.size(); i++) {
+    char c = plan[i];
+    if (c == 'd') {
+      int n = -999;
+      add(f.number(n) ? js(n) : "null");
+    } else if (c == 'l') {
+      long long n = -999;
+      add(f.number(n) ? js(n) : "null");
+    } else if (c == 's') {
+      std::string w = "?";
+      add(f.word(w) ? js(w) : "null");
+    } else if (c == 'w') {
+      std::string w = "?";
+      add(f.word(w, 3) ? js(w) : "null");
+    } else if (c == 'u') {
+      std::string w = "?";
+      add(f.until(w, " ~", 8) ? js(w) : "null");
+    } else if (c == '.') {
+      add(js(f.literal(plan[++i])));
+    }
+  }
+  return out + "]" + ",\"count\":" + js(f.count()) + ",\"rest\":" + js(f.rest());
+}
+
+/* Sample files for text_reader: every way of reading them, step by step */
+const std::vector<std::string> FILES = {
+    "", "one line", "one line\n", "a\nb\n", "* comment\n\nreal\n", "#3001\nname~\ndesc\nmore~\n", "string\r\n~\r\n",
+    "no end", "x~ y~\nz~\n", "\r\n\r\n", "tab\there\n", "word ~\n", "~\n", std::string("a\0b\nc\n", 7),
+    std::string(300, 'x') + "\nshort\n", "  S 12\n$\n", "line\nunterminated~"};
+
+void io_cases(const std::filesystem::path &dir)
+{
+  fixture_file f(dir, "io.jsonl");
+  for (const std::string &t : NUMBER_TEXTS) {
+    std::array<int, 3> out{-1, -1, -1};
+    int read = io::scan_ints(t, out);
+    f.line("scan_ints", {js(t), js(3)}, js(read), ",\"out\":" + js_list(std::vector<int>(out.begin(), out.end())));
+    int low = -99, high = -99;
+    read = io::scan_range(t, low, high);
+    f.line("scan_range", {js(t)}, js(read), ",\"low\":" + js(low) + ",\"high\":" + js(high));
+    for (const char *plan : {"ddd", "dsd", "lls", "w.-d", "d.-d", "uu", "sss"})
+      f.line("fields", {js(t), js(plan)}, run_fields(t, plan));
+  }
+  for (const std::string &t : FLOAT_TEXTS) {
+    float x  = -99.0f;
+    int read = io::scan_float(t, x);
+    f.line("scan_float", {js(t)}, js(read), ",\"x\":" + js(static_cast<double>(x)));
+  }
+  for (const std::string &t : FLAG_WORDS_TEXTS)
+    for (int first : {0, 1})
+      f.line("ascii_flags", {js(t), js(first)}, js(io::ascii_flags(t, first, "golden")));
+
+  for (const std::string &t : FILES) {
+    /* raw_line() to the end */
+    {
+      io::text_reader in("f", t);
+      std::vector<std::string> got;
+      std::vector<int> lines;
+      while (auto raw = in.raw_line()) {
+        got.push_back(std::string(*raw));
+        lines.push_back(in.line_number());
+      }
+      f.line("raw_lines", {js(t)}, js_list(got), ",\"lines\":" + js_list(lines));
+    }
+    /* line() to the end */
+    {
+      io::text_reader in("f", t);
+      std::vector<std::string> got;
+      std::vector<int> lines;
+      while (auto l = in.line()) {
+        got.push_back(std::string(*l));
+        lines.push_back(in.line_number());
+      }
+      f.line("lines", {js(t)}, js_list(got), ",\"lines\":" + js_list(lines));
+    }
+    /* tilde_string() to the end, or the first error */
+    {
+      io::text_reader in("f", t);
+      std::vector<std::string> got;
+      std::string error = "null";
+      while (!in.at_end()) {
+        io::loaded<std::string> s = in.tilde_string("here");
+        if (!s) {
+          error = js(s.error().text());
+          break;
+        }
+        got.push_back(*s);
+      }
+      f.line("tilde_strings", {js(t)}, js_list(got), ",\"error\":" + error + ",\"line\":" + js(in.line_number()));
+    }
+    /* peek_letter(), then a line, then bytes(3) */
+    {
+      io::text_reader in("f", t);
+      int c = in.peek_letter();
+      auto l = in.line();
+      auto b = in.bytes(3);
+      f.line("peek_line_bytes", {js(t)},
+             "[" + js(c) + "," + (l ? js(*l) : std::string("null")) + "," + (b ? js(*b) : std::string("null")) + "]",
+             ",\"pos\":" + js(in.position()) + ",\"line\":" + js(in.line_number()));
+    }
+    /* line_cursor: next() until it fails (at most 10), with eof() after each */
+    {
+      io::text_reader in("f", t);
+      io::line_cursor cur(in);
+      std::vector<std::string> got;
+      std::vector<bool> eofs;
+      for (int i = 0; i < 10; i++) {
+        bool ok = cur.next();
+        got.push_back(ok ? cur.line() : "<fail:" + cur.line() + ">");
+        eofs.push_back(cur.eof());
+        if (!ok)
+          break;
+      }
+      f.line("cursor", {js(t)}, js_list(got), ",\"eof\":" + js_list(eofs));
+    }
+    for (size_t buffer : {size_t(4), size_t(256)}) {
+      std::string_view rest = t;
+      std::vector<std::string> pieces, chopped;
+      for (int i = 0; i < 20 && !rest.empty(); i++) {
+        std::string_view p = io::fgets_piece(rest, buffer);
+        pieces.push_back(std::string(p));
+        chopped.push_back(std::string(io::chopped_piece(p)));
+      }
+      f.line("fgets_pieces", {js(t), js(buffer)}, js_list(pieces), ",\"chopped\":" + js_list(chopped));
+    }
+  }
+
+  /* index files, written to a scratch file */
+  std::filesystem::path index = dir / "index.tmp";
+  for (std::string_view t : {"1.zon\n2.zon\n$\n", "a b\tc\n$", "x\n", "", "  $\nafter\n", "1\n$tail\n2\n"}) {
+    { std::ofstream(index, std::ios::binary) << t; }
+    io::loaded<std::vector<std::string>> got = io::read_index(index);
+    f.line("read_index", {js(t)}, got ? js_list(*got) : "null");
+  }
+  std::filesystem::remove(index);
+
+  for (int mode : {CRASH_FILE, ALIAS_FILE, ETEXT_FILE, SCRIPT_VARS_FILE, NEW_OBJ_FILES, PLR_FILE, PET_FILE, USER_FILE,
+                   INTRO_FILE, SENSE_FILE, CUSTOME_FILE, 99})
+    for (std::string_view name : {"Kelvarin", "goku", "Zed", "", "1abc", "Fable", "Mira", "{x}"}) {
+      std::optional<std::string> p = io::player_file(mode, name);
+      f.line("player_file", {js(mode), js(name)}, p ? js(*p) : "null");
+    }
+  std::printf("io.jsonl: %zu cases\n", f.cases());
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -557,5 +728,6 @@ int main(int argc, char **argv)
   format(dir);
   colour(dir);
   flags(dir);
+  io_cases(dir);
   return 0;
 }

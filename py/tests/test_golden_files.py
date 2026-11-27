@@ -40,6 +40,21 @@ EXPECTED_FUNCTIONS = {
         "name_table",
         "type_name",
     },
+    "io": {
+        "scan_ints",
+        "scan_range",
+        "fields",
+        "scan_float",
+        "ascii_flags",
+        "raw_lines",
+        "lines",
+        "tilde_strings",
+        "peek_line_bytes",
+        "cursor",
+        "fgets_pieces",
+        "read_index",
+        "player_file",
+    },
 }
 
 
