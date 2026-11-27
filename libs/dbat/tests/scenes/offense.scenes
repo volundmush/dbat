@@ -1,0 +1,563 @@
+# The scenes of scenes_offense.cpp, converted by tools/scenes_to_data.py. The format: tests/scene_lang.hpp.
+
+# attack: each kind of weapon (by damage type), in each hand
+scene "a sword" "attack namek"
+    wield(att, TYPE_SLASH - TYPE_HIT)
+scene "a dagger" "attack namek"
+    wield(att, TYPE_PIERCE - TYPE_HIT)
+scene "a club" "attack namek"
+    wield(att, TYPE_CRUSH - TYPE_HIT)
+scene "a spear" "attack namek"
+    wield(att, TYPE_STAB - TYPE_HIT)
+scene "a gun" "attack namek"
+    wield(att, TYPE_BLAST - TYPE_HIT)
+scene "a whip" "attack namek"
+    wield(att, TYPE_WHIP - TYPE_HIT)
+scene "an off-hand sword" "attack namek" seeds=12
+    off_hand(att, TYPE_SLASH - TYPE_HIT)
+scene "an off-hand dagger" "attack namek" seeds=12
+    off_hand(att, TYPE_PIERCE - TYPE_HIT)
+scene "an off-hand club" "attack namek" seeds=12
+    off_hand(att, TYPE_CRUSH - TYPE_HIT)
+scene "an off-hand spear" "attack namek" seeds=12
+    off_hand(att, TYPE_STAB - TYPE_HIT)
+scene "an off-hand gun" "attack namek" seeds=12
+    off_hand(att, TYPE_BLAST - TYPE_HIT)
+scene "an off-hand whip" "attack namek" seeds=12
+    off_hand(att, TYPE_WHIP - TYPE_HIT)
+scene "two swords" "attack namek" seeds=12
+    dual(att, TYPE_SLASH - TYPE_HIT)
+scene "and a dagger" "attack namek" seeds=12
+    dual(att, TYPE_PIERCE - TYPE_HIT)
+scene "and a club" "attack namek" seeds=12
+    dual(att, TYPE_CRUSH - TYPE_HIT)
+scene "and a spear" "attack namek" seeds=12
+    dual(att, TYPE_STAB - TYPE_HIT)
+scene "and a gun" "attack namek" seeds=12
+    dual(att, TYPE_BLAST - TYPE_HIT)
+    char_set_gold(att, 100)
+scene "and a gun, broke" "attack namek" seeds=12
+    dual(att, TYPE_BLAST - TYPE_HIT)
+    char_set_gold(att, 0)
+scene "and a whip" "attack namek" seeds=12
+    dual(att, TYPE_WHIP - TYPE_HIT)
+scene "two swords, fair" "attack namek" seeds=12
+    dual(att, TYPE_SLASH - TYPE_HIT, 50)
+scene "two swords, good" "attack namek" seeds=12
+    dual(att, TYPE_SLASH - TYPE_HIT, 75)
+scene "two swords, unlearned" "attack namek" seeds=12
+    dual(att, TYPE_SLASH - TYPE_HIT, 0)
+scene "two swords, defended" "attack namek" seeds=12
+    dual(att, TYPE_SLASH - TYPE_HIT)
+    defends(victim)
+scene "two swords, shielded" "attack namek" seeds=12
+    dual(att, TYPE_SLASH - TYPE_HIT)
+    fireshielded(victim)
+scene "two swords, fireproof" "attack namek" seeds=12
+    dual(att, TYPE_SLASH - TYPE_HIT)
+    fireshielded(victim)
+    char_set_bonuses(att, BONUS_FIREPROOF, 1)
+scene "two swords, right arm broken" "attack namek" seeds=12
+    dual(att, TYPE_SLASH - TYPE_HIT)
+    char_set_limb_condition(att, 0, 2)
+    char_set_limb_condition(att, 1, -1)
+scene "two swords, left arm broken" "attack namek" seeds=12
+    dual(att, TYPE_SLASH - TYPE_HIT)
+    char_set_limb_condition(att, 1, 4)
+    char_set_limb_condition(att, 0, -1)
+scene "two daggers, unseen" "attack namek" seeds=24
+    wield(att, TYPE_PIERCE - TYPE_HIT, WEAR_WIELD1, extra_flag::weaplvl5)
+    wield(att, TYPE_PIERCE - TYPE_HIT, WEAR_WIELD2)
+    char_set_skills_base(att, SKILL_DUALWIELD, 100)
+    char_set_skills_base(att, SKILL_DAGGER, 100)
+    char_set_skills_base(att, SKILL_MOVE_SILENTLY, 100)
+    char_set_skills_base(att, SKILL_SPOT, 100)
+scene "a sharp dagger" "attack namek"
+    wield(att, TYPE_PIERCE - TYPE_HIT, WEAR_WIELD1, extra_flag::weaplvl1)
+    char_set_skills_base(att, SKILL_DAGGER, 100)
+scene "a level 2 gun" "attack namek"
+    wield(att, TYPE_BLAST - TYPE_HIT, WEAR_WIELD1, extra_flag::weaplvl2)
+    char_set_gold(att, 100)
+scene "a level 3 gun" "attack namek"
+    wield(att, TYPE_BLAST - TYPE_HIT, WEAR_WIELD1, extra_flag::weaplvl3)
+    char_set_gold(att, 100)
+scene "a level 4 gun" "attack namek"
+    wield(att, TYPE_BLAST - TYPE_HIT, WEAR_WIELD1, extra_flag::weaplvl4)
+    char_set_gold(att, 100)
+scene "a level 5 gun" "attack namek"
+    wield(att, TYPE_BLAST - TYPE_HIT, WEAR_WIELD1, extra_flag::weaplvl5)
+    char_set_gold(att, 100)
+scene "a level 5 gun, broke" "attack namek"
+    wield(att, TYPE_BLAST - TYPE_HIT, WEAR_WIELD1, extra_flag::weaplvl5)
+    char_set_gold(att, 5)
+scene "a gun, two-handed" "attack namek"
+    wield(att, TYPE_BLAST - TYPE_HIT)
+    two_handed(att, 100)
+    char_set_skills_base(att, SKILL_GUN, 100)
+scene "a gun, defended" "attack namek"
+    wield(att, TYPE_BLAST - TYPE_HIT)
+    defends(victim)
+scene "a sword, two-handed" "attack namek"
+    wield(att, TYPE_SLASH - TYPE_HIT)
+    two_handed(att, 0)
+scene "a sword, two-handed fairly" "attack namek"
+    wield(att, TYPE_SLASH - TYPE_HIT)
+    two_handed(att, 50)
+scene "a sword, two-handed well" "attack namek"
+    wield(att, TYPE_SLASH - TYPE_HIT)
+    two_handed(att, 75)
+scene "a sword, two-handed masterfully" "attack namek" seeds=24
+    wield(att, TYPE_SLASH - TYPE_HIT)
+    two_handed(att, 100)
+    char_set_skills_base(att, SKILL_SWORD, 100)
+scene "a level 1 spear, two-handed" "attack namek"
+    wield(att, TYPE_STAB - TYPE_HIT, WEAR_WIELD1, extra_flag::weaplvl1)
+    two_handed(att, 50)
+scene "a level 2 spear, two-handed" "attack namek"
+    wield(att, TYPE_STAB - TYPE_HIT, WEAR_WIELD1, extra_flag::weaplvl2)
+    two_handed(att, 50)
+scene "a level 3 spear, two-handed" "attack namek"
+    wield(att, TYPE_STAB - TYPE_HIT, WEAR_WIELD1, extra_flag::weaplvl3)
+    two_handed(att, 50)
+scene "a level 4 spear, two-handed" "attack namek"
+    wield(att, TYPE_STAB - TYPE_HIT, WEAR_WIELD1, extra_flag::weaplvl4)
+    two_handed(att, 50)
+scene "a level 5 spear, two-handed" "attack namek"
+    wield(att, TYPE_STAB - TYPE_HIT, WEAR_WIELD1, extra_flag::weaplvl5)
+    two_handed(att, 50)
+scene "a spear, skilfully" "attack namek"
+    wield(att, TYPE_STAB - TYPE_HIT)
+    char_set_skills_base(att, SKILL_SPEAR, 60)
+scene "a spear, masterfully" "attack namek"
+    wield(att, TYPE_STAB - TYPE_HIT)
+    char_set_skills_base(att, SKILL_SPEAR, 100)
+scene "a whip, brawling" "attack namek" seeds=48
+    wield(att, TYPE_WHIP - TYPE_HIT)
+    char_set_skills_base(att, SKILL_BRAWL, 60)
+scene "a whip, brawling masterfully" "attack namek"
+    wield(att, TYPE_WHIP - TYPE_HIT)
+    char_set_skills_base(att, SKILL_BRAWL, 100)
+scene "and a whip, brawling masterfully" "attack namek" seeds=12
+    dual(att, TYPE_WHIP - TYPE_HIT)
+    char_set_skills_base(att, SKILL_BRAWL, 100)
+scene "a sword, as a konatsu" "attack namek"
+    wield(att, TYPE_SLASH - TYPE_HIT)
+    char_set_race(att, RACE_KONATSU)
+scene "two swords, soft" "attack namek" seeds=12
+    dual(att, TYPE_SLASH - TYPE_HIT)
+    char_set_bonuses(att, BONUS_SOFT, 1)
+scene "a sword, shielded" "attack namek"
+    wield(att, TYPE_SLASH - TYPE_HIT)
+    fireshielded(victim)
+scene "a sword, fireproof" "attack namek"
+    wield(att, TYPE_SLASH - TYPE_HIT)
+    fireshielded(victim)
+    char_set_bonuses(att, BONUS_FIREPROOF, 1)
+scene "an off-hand sword, shielded" "attack namek" seeds=12
+    off_hand(att, TYPE_SLASH - TYPE_HIT)
+    fireshielded(victim)
+scene "an off-hand sword, fireproof" "attack namek" seeds=12
+    off_hand(att, TYPE_SLASH - TYPE_HIT)
+    fireshielded(victim)
+    char_set_race(att, RACE_DEMON)
+scene "an off-hand sword, tired" "attack namek"
+    off_hand(att, TYPE_SLASH - TYPE_HIT)
+    decCurST(att, getCurST(att), 0)
+scene "an off-hand sword, as an android" "attack namek"
+    off_hand(att, TYPE_SLASH - TYPE_HIT)
+    char_set_race(att, RACE_ANDROID)
+scene "an off-hand sword, at a newbie" "attack namek"
+    off_hand(att, TYPE_SLASH - TYPE_HIT)
+    char_set_class_level(victim, 5)
+scene "an off-hand gun, at a newbie" "attack namek"
+    off_hand(att, TYPE_BLAST - TYPE_HIT)
+    char_set_class_level(victim, 5)
+scene "two swords, both zanzoken" "attack namek" seeds=12
+    dual(att, TYPE_SLASH - TYPE_HIT)
+    char_aff_set(victim, aff_flag::zanzoken, true)
+    char_aff_set(att, aff_flag::zanzoken, true)
+scene "a level 4 sword" "attack namek"
+    wield(att, TYPE_SLASH - TYPE_HIT, WEAR_WIELD1, extra_flag::weaplvl4)
+scene "and a level 3 sword" "attack namek" seeds=12
+    dual(att, TYPE_SLASH - TYPE_HIT)
+    obj_extra_set(char_get_equipment(att, WEAR_WIELD2), extra_flag::weaplvl3, true)
+scene "two swords, broken arms" "attack namek" seeds=12
+    dual(att, TYPE_SLASH - TYPE_HIT)
+    char_set_limb_condition(att, 0, -1)
+    char_set_limb_condition(att, 1, -1)
+scene "and a level 1 sword" "attack namek" seeds=12
+    dual(att, TYPE_SLASH - TYPE_HIT)
+    obj_extra_set(char_get_equipment(att, WEAR_WIELD2), extra_flag::weaplvl1, true)
+scene "and a level 2 sword" "attack namek" seeds=12
+    dual(att, TYPE_SLASH - TYPE_HIT)
+    obj_extra_set(char_get_equipment(att, WEAR_WIELD2), extra_flag::weaplvl2, true)
+scene "and a level 4 sword" "attack namek" seeds=12
+    dual(att, TYPE_SLASH - TYPE_HIT)
+    obj_extra_set(char_get_equipment(att, WEAR_WIELD2), extra_flag::weaplvl4, true)
+scene "and a level 5 sword" "attack namek" seeds=12
+    dual(att, TYPE_SLASH - TYPE_HIT)
+    obj_extra_set(char_get_equipment(att, WEAR_WIELD2), extra_flag::weaplvl5, true)
+scene "and a whip, brawling" "attack namek" seeds=24
+    dual(att, TYPE_WHIP - TYPE_HIT)
+    char_set_skills_base(att, SKILL_BRAWL, 60)
+scene "and a spear, skilfully" "attack namek" seeds=12
+    dual(att, TYPE_STAB - TYPE_HIT)
+    char_set_skills_base(att, SKILL_SPEAR, 60)
+scene "two swords, as a konatsu" "attack namek" seeds=12
+    dual(att, TYPE_SLASH - TYPE_HIT)
+    char_set_race(att, RACE_KONATSU)
+scene "two swords, dodged" "attack namek" seeds=24
+    dual(att, TYPE_SLASH - TYPE_HIT)
+    char_set_skills_base(victim, SKILL_DODGE, 100)
+scene "two swords, at the spent" "attack namek" seeds=12
+    dual(att, TYPE_SLASH - TYPE_HIT)
+    decCurST(victim, getCurST(victim), 0)
+scene "two swords, clumsily" "attack namek" seeds=24
+    dual(att, TYPE_SLASH - TYPE_HIT)
+    char_set_skills_base(att, SKILL_SWORD, 40)
+scene "a sword, at nobody" "attack"
+    wield(att, TYPE_SLASH - TYPE_HIT)
+scene "a sword, tired" "attack namek"
+    wield(att, TYPE_SLASH - TYPE_HIT)
+    decCurST(att, getCurST(att), 0)
+scene "a gun, at a newbie" "attack namek"
+    wield(att, TYPE_BLAST - TYPE_HIT)
+    char_set_class_level(victim, 5)
+scene "as an android" "attack namek" seeds=12
+    dual(att, TYPE_SLASH - TYPE_HIT)
+    char_set_race(att, RACE_ANDROID)
+scene "as a fighter" "attack namek" seeds=12
+    dual(att, TYPE_SLASH - TYPE_HIT)
+    char_set_preference(att, PREFERENCE_H2H)
+scene "a mob, two swords" "victim" by_mob seeds=24
+    dual(att, TYPE_SLASH - TYPE_HIT)
+    char_set_class_level(att, 45)
+
+# throw
+scene "nothing" "throw"
+scene "sparring" "throw sword namek"
+    missile(att)
+    char_plr_set(att, player_flag::spar, true)
+scene "empty handed" "throw sword namek"
+scene "at no one" "throw sword"
+    missile(att)
+scene "at the foe" "throw sword" fighting
+    missile(att)
+    throw_ready(att)
+scene "at the foe by default" "throw sword ghost" fighting
+    missile(att)
+    throw_ready(att)
+scene "beaten victim" "throw sword namek"
+    missile(att)
+    char_set_health(victim, 0)
+scene "newbie victim" "throw sword namek"
+    missile(att)
+    char_set_class_level(victim, 5)
+scene "defended" "throw sword namek"
+    missile(att)
+    throw_ready(att)
+    char_set_defender(victim, helper)
+    char_set_speedboost(helper, 100000)
+    char_set_defending(helper, victim)
+scene "tired" "throw sword namek"
+    missile(att)
+    decCurST(att, getCurST(att), 0)
+scene "broken sword" "throw sword namek"
+    missile(att, TYPE_SLASH - TYPE_HIT, MATERIAL_STEEL, extra_flag::broken)
+scene "heavy sword" "throw sword namek"
+    missile(att)
+    room_set_gravity(ARENA, 1000000000)
+scene "sword" "throw sword namek"
+    missile(att)
+    throw_ready(att)
+scene "swords" "throw sword namek"
+    for i in range(0, 4)
+        missile(att, TYPE_SLASH - TYPE_HIT, MATERIAL_STEEL, extra_flag::throw_)
+    throw_ready(att)
+scene "swords one at a time" "throw sword namek single"
+    for i in range(0, 4)
+        missile(att, TYPE_SLASH - TYPE_HIT, MATERIAL_STEEL, extra_flag::throw_)
+    throw_ready(att)
+scene "swords badly" "throw sword namek twice"
+    missile(att)
+    throw_ready(att)
+scene "clumsily" "throw sword namek"
+    for i in range(0, 3)
+        missile(att)
+    char_set_skills_base(att, SKILL_THROW, 1)
+scene "at a dodger" "throw sword namek"
+    for i in range(0, 3)
+        missile(att)
+    char_set_skills_base(victim, SKILL_DODGE, 100)
+scene "at a zanzoken" "throw sword namek"
+    missile(att)
+    throw_ready(att)
+    char_aff_set(victim, aff_flag::zanzoken, true)
+scene "a level 1 sword" "throw sword namek"
+    missile(att, TYPE_SLASH - TYPE_HIT, MATERIAL_STEEL, extra_flag::weaplvl1)
+    throw_ready(att)
+scene "a level 2 sword" "throw sword namek"
+    missile(att, TYPE_SLASH - TYPE_HIT, MATERIAL_STEEL, extra_flag::weaplvl2)
+    throw_ready(att)
+scene "a level 3 sword" "throw sword namek"
+    missile(att, TYPE_SLASH - TYPE_HIT, MATERIAL_STEEL, extra_flag::weaplvl3)
+    throw_ready(att)
+scene "a level 4 sword" "throw sword namek"
+    missile(att, TYPE_SLASH - TYPE_HIT, MATERIAL_STEEL, extra_flag::weaplvl4)
+    throw_ready(att)
+scene "a level 5 sword" "throw sword namek"
+    missile(att, TYPE_SLASH - TYPE_HIT, MATERIAL_STEEL, extra_flag::weaplvl5)
+    throw_ready(att)
+scene "a level 5 dart" "throw sword namek"
+    obj_extra_set(missile(att, TYPE_PIERCE - TYPE_HIT, MATERIAL_STEEL, extra_flag::weaplvl5), extra_flag::throw_, true)
+    throw_ready(att)
+scene "a spear" "throw sword namek"
+    missile(att, TYPE_PIERCE - TYPE_HIT)
+    throw_ready(att)
+scene "a hammer" "throw sword namek"
+    missile(att, TYPE_CRUSH - TYPE_HIT)
+    throw_ready(att)
+scene "a dagger" "throw sword namek"
+    missile(att, TYPE_STAB - TYPE_HIT)
+    throw_ready(att)
+scene "a gun" "throw sword namek"
+    missile(att, TYPE_BLAST - TYPE_HIT)
+    throw_ready(att)
+scene "a whip" "throw sword namek"
+    missile(att, TYPE_WHIP - TYPE_HIT)
+    throw_ready(att)
+scene "a rock" "throw sword namek"
+    obj_set_type_flag(missile(att, 0, MATERIAL_STONE), ITEM_OTHER)
+    throw_ready(att)
+scene "iron" "throw sword namek"
+    obj_set_type_flag(missile(att, 0, MATERIAL_IRON), ITEM_OTHER)
+    throw_ready(att)
+scene "mithril" "throw sword namek"
+    obj_set_type_flag(missile(att, 0, MATERIAL_MITHRIL), ITEM_OTHER)
+    throw_ready(att)
+scene "kachin" "throw sword namek"
+    obj_set_type_flag(missile(att, 0, MATERIAL_KACHIN), ITEM_OTHER)
+    throw_ready(att)
+scene "diamond" "throw sword namek"
+    obj_set_type_flag(missile(att, 0, MATERIAL_DIAMOND), ITEM_OTHER)
+    throw_ready(att)
+scene "energy" "throw sword namek"
+    obj_set_type_flag(missile(att, 0, MATERIAL_ENERGY), ITEM_OTHER)
+    throw_ready(att)
+scene "cloth" "throw sword namek"
+    obj_set_type_flag(missile(att, 0, MATERIAL_COTTON), ITEM_OTHER)
+    throw_ready(att)
+scene "an unbreakable one" "throw sword namek"
+    obj_set_type_flag(missile(att, 0, MATERIAL_COTTON, extra_flag::unbreakable), ITEM_OTHER)
+    throw_ready(att)
+scene "a worn one" "throw sword namek"
+    obj_set_value(missile(att), VAL_ALL_HEALTH, 1)
+    throw_ready(att)
+scene "a hot one" "throw sword namek"
+    missile(att, TYPE_SLASH - TYPE_HIT, MATERIAL_STEEL, extra_flag::hot)
+    throw_ready(att)
+scene "a hot one, fireproof" "throw sword namek"
+    missile(att, TYPE_SLASH - TYPE_HIT, MATERIAL_STEEL, extra_flag::hot)
+    throw_ready(att)
+    char_set_bonuses(victim, BONUS_FIREPROOF, 1)
+scene "an icy one" "throw sword namek"
+    missile(att, TYPE_SLASH - TYPE_HIT, MATERIAL_STEEL, extra_flag::ice)
+    throw_ready(att)
+    char_set_aff_abils_dex(att, 100)
+scene "an icy one at an icer" "throw sword icer"
+    missile(att, TYPE_SLASH - TYPE_HIT, MATERIAL_STEEL, extra_flag::ice)
+    throw_ready(att)
+    char_set_aff_abils_dex(att, 100)
+    char_set_race(victim, RACE_ICER)
+scene "an icy one at a demon" "throw sword demon"
+    missile(att, TYPE_SLASH - TYPE_HIT, MATERIAL_STEEL, extra_flag::ice)
+    char_set_skills_base(att, SKILL_THROW, 1)
+    char_set_race(victim, RACE_DEMON)
+scene "at a majin" "throw sword majin"
+    missile(att)
+    throw_ready(att)
+    char_set_aff_abils_dex(att, 100)
+    char_set_race(victim, RACE_MAJIN)
+scene "at an android" "throw sword android"
+    missile(att)
+    throw_ready(att)
+    char_set_aff_abils_dex(att, 100)
+    char_set_race(victim, RACE_ANDROID)
+scene "a dexterous throw" "throw sword namek"
+    missile(att)
+    throw_ready(att)
+    char_set_aff_abils_dex(att, 100)
+scene "as a thrower" "throw sword namek"
+    for i in range(0, 3)
+        missile(att, TYPE_SLASH - TYPE_HIT, MATERIAL_STEEL, extra_flag::throw_)
+    throw_ready(att)
+    char_set_preference(att, PREFERENCE_THROWING)
+scene "as a ki user" "throw sword namek"
+    missile(att)
+    throw_ready(att)
+    char_set_preference(att, PREFERENCE_KI)
+scene "energized" "throw sword namek"
+    missile(att)
+    throw_ready(att)
+    char_set_skills_base(att, SKILL_ENERGIZE, 50)
+    char_prf_set(att, pref_flag::energize, true)
+scene "energized, no ki" "throw sword namek"
+    missile(att)
+    throw_ready(att)
+    char_prf_set(att, pref_flag::energize, true)
+    decCurKI(att, getCurKI(att), 0)
+scene "the dummy" "throw dummy namek"
+    throw_ready(att)
+    char_set_speedboost(att, 100000)
+scene "the dummy clumsily" "throw dummy namek"
+    char_set_skills_base(att, SKILL_THROW, 30)
+    char_set_speedboost(att, 100000)
+scene "the dummy at a dodger" "throw dummy namek"
+    char_set_skills_base(att, SKILL_THROW, 60)
+    char_set_speedboost(att, 100000)
+    char_set_skills_base(victim, SKILL_DODGE, 100)
+scene "the dummy, slowly" "throw dummy namek"
+    throw_ready(att)
+scene "the dummy at itself" "throw dummy dummy"
+    throw_ready(att)
+scene "an unkillable dummy" "throw dummy namek"
+    throw_ready(att)
+    let dummy = "dummy"
+    char_mob_set(get_char_room_vis(att, dummy, nullptr), mob_flag::nokill, true)
+scene "the dummy, tired" "throw dummy namek"
+    throw_ready(att)
+    char_set_speedboost(att, 100000)
+    decCurST(att, getCurST(att), 0)
+scene "the dummy, heavily" "throw dummy namek"
+    throw_ready(att)
+    char_set_speedboost(att, 100000)
+    room_set_gravity(ARENA, 1000000000)
+
+# combine
+scene "alone" "combine kamehameha namek"
+scene "leader, no attack" "combine"
+    group(att, helper)
+scene "leader, no target" "combine kamehameha"
+    group(att, helper)
+scene "leader stops" "combine stop namek"
+    group(att, helper)
+scene "leader, no such" "combine kamekame namek"
+    group(att, helper)
+scene "leader, two words" "combine twin namek"
+    group(att, helper)
+scene "leader, unskilled" "combine kamehameha namek"
+    group(att, helper)
+    char_set_skills_base(att, SKILL_KAMEHAMEHA, 0)
+scene "leader, alone" "combine kamehameha namek"
+    group(att, helper)
+    char_set_skills_base(att, SKILL_KAMEHAMEHA, 50)
+scene "leader, low" "combine kamehameha namek"
+    group(att, helper)
+    char_set_skills_base(att, SKILL_KAMEHAMEHA, 50)
+    char_set_charge(att, 1)
+scene "leader, nobody" "combine kamehameha ghost"
+    group(att, helper)
+    char_set_skills_base(att, SKILL_KAMEHAMEHA, 50)
+scene "leader, at self" "combine kamehameha self"
+    group(att, helper)
+    char_set_skills_base(att, SKILL_KAMEHAMEHA, 50)
+scene "leader, combined" "combine kamehameha namek"
+    group(att, helper)
+    add_follower(android, att)
+    # not in the group
+    char_set_skills_base(att, SKILL_KAMEHAMEHA, 50)
+    char_set_skills_base(helper, SKILL_MASENKO, 50)
+    char_set_combine(helper, 2)
+    restoreVitals(helper, false)
+    char_set_charge(helper, getMaxKI(helper))
+scene "leader, spent helper" "combine kamehameha namek"
+    group(att, helper)
+    char_set_skills_base(att, SKILL_KAMEHAMEHA, 50)
+    char_set_combine(helper, 2)
+    char_set_charge(helper, 0)
+scene "follower stops" "combine stop"
+    group(helper, att)
+    group(helper, android)
+    char_set_combine(att, 0)
+scene "follower, unready" "combine stop"
+    group(helper, att)
+    char_set_combine(att, -1)
+scene "follower readies" "combine kamehameha"
+    group(helper, att)
+    group(helper, android)
+    char_set_skills_base(att, SKILL_KAMEHAMEHA, 50)
+scene "follower, low" "combine kamehameha"
+    group(helper, att)
+    char_set_skills_base(att, SKILL_KAMEHAMEHA, 50)
+    char_set_charge(att, 1)
+scene "follower, unskilled" "combine deathbeam"
+    group(helper, att)
+    char_set_skills_base(att, SKILL_DEATHBEAM, 0)
+
+# self destruct
+scene "dead" "selfdestruct"
+    char_aff_set(att, aff_flag::spirit, true)
+scene "newbie" "selfdestruct"
+    char_set_class_level(att, 5)
+scene "recovering" "selfdestruct"
+    char_set_con_sdcooldown(att, 10)
+scene "starting" "selfdestruct"
+    char_set_skills_base(att, SKILL_SELFD, 0)
+scene "calming" "selfdestruct"
+    char_plr_set(att, player_flag::selfd, true)
+scene "exploding" "selfdestruct"
+    char_plr_set(att, player_flag::selfd, true)
+    char_plr_set(att, player_flag::selfd2, true)
+scene "exploding, immortal" "selfdestruct"
+    char_plr_set(att, player_flag::selfd, true)
+    char_plr_set(att, player_flag::selfd2, true)
+    char_plr_set(att, player_flag::immortal, true)
+    char_set_skills_base(att, SKILL_SELFD, 60)
+scene "exploding near a newbie" "selfdestruct"
+    char_plr_set(att, player_flag::selfd, true)
+    char_plr_set(att, player_flag::selfd2, true)
+    char_set_class_level(victim, 5)
+scene "exploding on a newbie" "selfdestruct"
+    char_plr_set(att, player_flag::selfd, true)
+    char_plr_set(att, player_flag::selfd2, true)
+    char_set_grappling(att, victim)
+    char_set_grappled(victim, att)
+    char_set_grap(att, 3)
+    char_set_class_level(victim, 5)
+scene "exploding on one" "selfdestruct"
+    char_plr_set(att, player_flag::selfd, true)
+    char_plr_set(att, player_flag::selfd2, true)
+    char_set_grappling(att, victim)
+    char_set_grappled(victim, att)
+    char_set_grap(att, 3)
+scene "exploding on one, immortal" "selfdestruct"
+    char_plr_set(att, player_flag::selfd, true)
+    char_plr_set(att, player_flag::selfd2, true)
+    char_set_grappling(att, victim)
+    char_set_grappled(victim, att)
+    char_set_grap(att, 3)
+    char_plr_set(att, player_flag::immortal, true)
+    char_set_skills_base(att, SKILL_SELFD, 60)
+scene "exploding on one as a majin" "selfdestruct"
+    char_plr_set(att, player_flag::selfd, true)
+    char_plr_set(att, player_flag::selfd2, true)
+    char_set_grappling(att, victim)
+    char_set_grappled(victim, att)
+    char_set_grap(att, 3)
+    char_set_race(att, RACE_MAJIN)
+    restoreLF(att, false)
+
+# energize
+scene "not a thrower" "energize"
+scene "unfocused" "energize"
+    char_set_preference(att, PREFERENCE_THROWING)
+scene "focused" "energize"
+    char_set_preference(att, PREFERENCE_THROWING)
+    char_set_skills_base(att, SKILL_FOCUS, 30)
+scene "on" "energize"
+    char_set_preference(att, PREFERENCE_THROWING)
+    char_set_skills_base(att, SKILL_ENERGIZE, 30)
+scene "off" "energize"
+    char_set_preference(att, PREFERENCE_THROWING)
+    char_set_skills_base(att, SKILL_ENERGIZE, 30)
+    char_prf_set(att, pref_flag::energize, true)

@@ -1,0 +1,1099 @@
+# The scenes of scenes_wizard.cpp, converted by tools/scenes_to_data.py. The format: tests/scene_lang.hpp.
+
+# wizard/comm.cpp
+scene "a mob, reading" "news" by_mob seeds=1
+scene "reading" "news" seeds=1
+    news_file(NEWS)
+scene "reading" "news list" seeds=1
+    news_file(NEWS)
+scene "reading" "news 1" seeds=1
+    news_file(NEWS)
+scene "reading" "news 2" seeds=1
+    news_file(NEWS)
+scene "reading" "news 3" seeds=1
+    news_file(NEWS)
+scene "reading" "news 9" seeds=1
+    news_file(NEWS)
+scene "reading" "news latest" seeds=1
+    news_file(NEWS)
+scene "reading empty news" "news list" seeds=1
+    news_file("")
+scene "reading news without numbers" "news list" seeds=1
+    news_file("#x Nothing\nAt all.\n")
+scene "reading no news" "news list" seeds=1
+    remove("text/news")
+scene "a mortal" "newsedit Hello" seeds=1
+    news_file(NEWS)
+scene "an immortal" "newsedit" seeds=1
+    imm(att, ADMLVL_IMMORT)
+    news_file(NEWS)
+scene "an immortal" "newsedit A title that is far too long for the news file to take at all" seeds=1
+    imm(att, ADMLVL_IMMORT)
+    news_file(NEWS)
+scene "an immortal" "newsedit A #title" seeds=1
+    imm(att, ADMLVL_IMMORT)
+    news_file(NEWS)
+scene "an immortal" "newsedit Fresh news" seeds=1
+    imm(att, ADMLVL_IMMORT)
+    news_file(NEWS)
+scene "an immortal, the news empty" "newsedit Fresh news" seeds=1
+    imm(att, ADMLVL_IMMORT)
+    news_file("")
+scene "an immortal, the news unnumbered" "newsedit Fresh news" seeds=1
+    imm(att, ADMLVL_IMMORT)
+    news_file("#x Nothing\nAt all.\n")
+scene "an immortal, no news file" "newsedit Fresh news" seeds=1
+    imm(att, ADMLVL_IMMORT)
+    remove("text/news")
+scene "an immortal" "echo" seeds=1
+    imm(att)
+scene "an immortal" "echo The sky darkens." seeds=1
+    imm(att)
+scene "an immortal, not repeated" "echo The sky darkens." seeds=1
+    imm(att)
+    char_prf_set(att, pref_flag::norepeat, true)
+scene "emoting" "emote waves." seeds=1
+scene "emoting" "emote waves at *Victim &1hi&2 and # grins." seeds=1
+scene "emoting" "emote waves at *Nobody." seeds=1
+scene "smoting" "smote # waves at *Victim." seeds=1
+scene "smoting" "smote The wind blows at *Victim." seeds=1
+scene "smoting" "smote The wind blows at *Nobody." seeds=1
+scene "smoting" "smote # says &1hello&2." seeds=1
+scene "a mob, smoting" "smote The wind blows." by_mob seeds=1
+scene "an immortal" "send" seeds=1
+    imm(att)
+scene "an immortal" "send nobody hi" seeds=1
+    imm(att)
+scene "an immortal" "send Victim You feel watched." seeds=1
+    imm(att)
+scene "an immortal, not repeated" "send Victim You feel watched." seeds=1
+    imm(att)
+    char_prf_set(att, pref_flag::norepeat, true)
+scene "an immortal" "syslog" seeds=1
+    imm(att)
+scene "an immortal, logging" "syslog" seeds=1
+    imm(att)
+    char_prf_set(att, pref_flag::log2, true)
+scene "an immortal" "syslog brief" seeds=1
+    imm(att)
+scene "an immortal" "syslog normal" seeds=1
+    imm(att)
+scene "an immortal" "syslog complete" seeds=1
+    imm(att)
+scene "an immortal" "syslog off" seeds=1
+    imm(att)
+    char_prf_set(att, pref_flag::log1, true)
+scene "an immortal" "syslog loud" seeds=1
+    imm(att)
+scene "an immortal" "gecho" seeds=1
+    imm(att)
+scene "an immortal" "gecho The ground shakes $$." seeds=1
+    imm(att)
+scene "an immortal, not repeated" "gecho The ground shakes." seeds=1
+    imm(att)
+    char_prf_set(att, pref_flag::norepeat, true)
+scene "an immortal" "info" seeds=1
+    imm(att)
+scene "an immortal" "info Reboot soon." seeds=1
+    imm(att)
+scene "an immortal, not repeated" "info Reboot soon." seeds=1
+    imm(att)
+    char_prf_set(att, pref_flag::norepeat, true)
+scene "an immortal" "poofin arrives in a flash." seeds=1
+    imm(att)
+scene "an immortal" "poofout leaves in a flash." seeds=1
+    imm(att)
+scene "an immortal" "wiznet" seeds=1
+    imm(att)
+scene "an immortal" "wiznet Hello gods." seeds=1
+    imm(att)
+    imm(victim, ADMLVL_IMMORT)
+scene "an immortal, unseen" "wiznet Hello gods." seeds=1
+    imm(att)
+    imm(victim, ADMLVL_IMMORT)
+    char_set_invis_level(att, ADMLVL_IMPL)
+scene "an immortal, not repeated" "wiznet Hello gods." seeds=1
+    imm(att)
+    char_prf_set(att, pref_flag::norepeat, true)
+scene "an immortal, offline" "wiznet Hello gods." seeds=1
+    imm(att)
+    char_prf_set(att, pref_flag::nowiz, true)
+scene "an immortal" "wiznet #4 For the high." seeds=1
+    imm(att)
+    imm(victim, ADMLVL_VICE)
+    imm(helper, ADMLVL_IMMORT)
+scene "a low immortal" "wiznet #4 For the high." seeds=1
+    imm(att, ADMLVL_IMMORT)
+scene "an immortal" "wiznet #0 For all." seeds=1
+    imm(att)
+scene "an immortal" "wiznet #" seeds=1
+    imm(att)
+scene "an immortal" "wiznet #nothing" seeds=1
+    imm(att)
+scene "an immortal" "wiznet *waves." seeds=1
+    imm(att)
+scene "an immortal" "wiznet *4 waves." seeds=1
+    imm(att)
+scene "an immortal" "wiznet \\#hashed" seeds=1
+    imm(att)
+scene "an immortal, among others" "wiznet @" seeds=1
+    imm(att)
+    imm(victim, ADMLVL_IMMORT)
+    char_plr_set(victim, player_flag::writing, true)
+    imm(helper, ADMLVL_GOD)
+    char_prf_set(helper, pref_flag::nowiz, true)
+    char_plr_set(helper, player_flag::mailing, true)
+scene "an immortal, a writer by" "wiznet Hello gods." seeds=1
+    imm(att)
+    imm(victim, ADMLVL_IMMORT)
+    char_plr_set(victim, player_flag::writing, true)
+
+# wizard/server.cpp
+scene "an immortal" "lag" seeds=1
+    imm(att)
+scene "an immortal" "lag Victim 9" seeds=1
+    imm(att)
+scene "an immortal" "lag Victim 0" seeds=1
+    imm(att)
+scene "an immortal" "lag Victim 1" seeds=1
+    imm(att)
+scene "an immortal" "lag Victim 2" seeds=1
+    imm(att)
+scene "an immortal" "lag Victim 3" seeds=1
+    imm(att)
+scene "an immortal" "lag Victim 4" seeds=1
+    imm(att)
+scene "an immortal" "lag Victim 5" seeds=1
+    imm(att)
+scene "an immortal" "lag Nobody 3" seeds=1
+    imm(att)
+scene "a low immortal" "lag Victim 3" seeds=1
+    imm(att, ADMLVL_IMMORT)
+    imm(victim, ADMLVL_GOD)
+scene "an implementor" "shutdow" seeds=1
+    imm(att)
+scene "an implementor" "shutdown" seeds=1
+    imm(att)
+scene "an implementor" "shutdown reboot" seeds=1
+    imm(att)
+scene "an implementor" "shutdown die" seeds=1
+    imm(att)
+scene "an implementor" "shutdown now" seeds=1
+    imm(att)
+scene "an implementor" "shutdown pause" seeds=1
+    imm(att)
+scene "an implementor" "shutdown sideways" seeds=1
+    imm(att)
+scene "an implementor" "copyover help" seeds=1
+    imm(att)
+scene "an implementor" "copyover cancel" seeds=1
+    imm(att)
+scene "an implementor, a copyover coming" "copyover stop" seeds=1
+    imm(att)
+    world.copyover_timer = 500
+scene "an implementor" "copyover 0" seeds=1
+    imm(att)
+scene "an implementor" "copyover -5" seeds=1
+    imm(att)
+scene "an implementor" "copyover 45" seeds=1
+    imm(att)
+scene "an implementor" "copyover 60" seeds=1
+    imm(att)
+scene "an implementor" "copyover 120" seeds=1
+    imm(att)
+scene "an implementor" "copyover 90" seeds=1
+    imm(att)
+scene "an implementor, the clock at 121" "copyover help" seeds=1
+    imm(att)
+    world.copyover_timer = 121
+    copyover_check()
+scene "an implementor, the clock at 61" "copyover help" seeds=1
+    imm(att)
+    world.copyover_timer = 61
+    copyover_check()
+scene "an implementor, the clock at 75" "copyover help" seeds=1
+    imm(att)
+    world.copyover_timer = 75
+    copyover_check()
+scene "an implementor, the clock at 41" "copyover help" seeds=1
+    imm(att)
+    world.copyover_timer = 41
+    copyover_check()
+scene "an implementor, the clock at 36" "copyover help" seeds=1
+    imm(att)
+    world.copyover_timer = 36
+    copyover_check()
+scene "an implementor, the clock at 26" "copyover help" seeds=1
+    imm(att)
+    world.copyover_timer = 26
+    copyover_check()
+scene "an implementor, the clock at 24" "copyover help" seeds=1
+    imm(att)
+    world.copyover_timer = 24
+    copyover_check()
+scene "an implementor" "dc" seeds=1
+    imm(att)
+scene "an implementor" "dc 999" seeds=1
+    imm(att)
+scene "an implementor" "dc 1" seeds=1
+    imm(att)
+scene "an implementor" "dc 2" seeds=1
+    imm(att)
+scene "an implementor" "dc 3" seeds=1
+    imm(att)
+scene "an implementor, the others immortal" "dc 2" seeds=1
+    imm(att)
+    imm(victim)
+    imm(helper)
+    imm(android)
+scene "an implementor, the others closing" "dc 2" seeds=1
+    imm(att)
+    for d in each_desc()
+        if desc_character(d) != att
+            desc_set_connected(d, CON_DISCONNECT)
+scene "an implementor" "wizlock" seeds=1
+    imm(att)
+scene "an implementor, closed to new players" "wizlock" seeds=1
+    imm(att)
+    world.circle_restrict = 1
+scene "an implementor, closed below 50" "wizlock" seeds=1
+    imm(att)
+    world.circle_restrict = 50
+scene "an implementor" "wizlock 0" seeds=1
+    imm(att)
+scene "an implementor" "wizlock 1" seeds=1
+    imm(att)
+scene "an implementor" "wizlock 50" seeds=1
+    imm(att)
+scene "an implementor" "wizlock 101" seeds=1
+    imm(att)
+scene "an implementor" "wizlock 102" seeds=1
+    imm(att)
+scene "an implementor" "wizlock -1" seeds=1
+    imm(att)
+scene "an immortal" "saveall" seeds=1
+    imm(att, ADMLVL_IMMORT)
+scene "a builder" "saveall" seeds=1
+    imm(att, ADMLVL_BUILDER)
+
+# wizard/world.cpp
+scene "a mortal" "transo item70 Victim" seeds=1
+    holding(att, "item70")
+scene "an immortal" "transo" seeds=1
+    imm(att)
+scene "an immortal" "transo item70 Victim" seeds=1
+    imm(att)
+scene "an immortal" "transo item70 Nobody" seeds=1
+    imm(att)
+    holding(att, "item70")
+scene "an immortal" "transo item70 Victim" seeds=1
+    imm(att)
+    holding(att, "item70")
+    away(victim)
+scene "an immortal" "transo item70 all" seeds=1
+    imm(att)
+    holding(att, "item70")
+scene "an immortal, with something one of a kind" "transo head all" seeds=1
+    imm(att)
+    one_of_a_kind(att)
+scene "a mortal" "recall" seeds=1
+scene "an immortal" "recall" seeds=1
+    imm(att)
+scene "an immortal" "goto" seeds=1
+    imm(att)
+scene "an immortal" "goto 300" seeds=1
+    imm(att)
+scene "an immortal" "goto 99999" seeds=1
+    imm(att)
+scene "an immortal" "goto Victim" seeds=1
+    imm(att)
+    away(victim)
+scene "an immortal" "goto 2.chest" seeds=1
+    imm(att)
+scene "an immortal" "goto chest" seeds=1
+    imm(att)
+scene "an immortal" "goto nothing" seeds=1
+    imm(att)
+scene "an immortal, something carried elsewhere" "goto bauble" seeds=1
+    imm(att)
+    away(victim)
+    holding(victim, "bauble")
+scene "an immortal, something worn elsewhere" "goto bauble" seeds=1
+    imm(att)
+    away(victim)
+    wearing(victim, "bauble", WEAR_FINGER_R)
+scene "an immortal, something in a box" "goto bauble" seeds=1
+    imm(att)
+    let box = thing_here("box", ITEM_CONTAINER)
+    let b = read_object(70)
+    obj_set_name(b, "bauble")
+    obj_to_obj(b, box)
+scene "an immortal in a tank" "goto 300" seeds=1
+    imm(att)
+    char_plr_set(att, player_flag::healt, true)
+scene "a builder, poofing" "goto 300" seeds=1
+    imm(att, ADMLVL_BUILDER)
+    char_get_player_specials(att).poofin = "pops in."
+    char_get_player_specials(att).poofout = "pops out."
+scene "a builder, to a godroom" "goto 300" seeds=1
+    imm(att, ADMLVL_BUILDER)
+    room_set_flag(300, room_flag::godroom, true)
+scene "a builder, to a quest zone" "goto 300" seeds=1
+    imm(att, ADMLVL_BUILDER)
+    flag_zone(300, zone_flag::quest)
+scene "a builder, to a closed zone" "goto 300" seeds=1
+    imm(att, ADMLVL_BUILDER)
+    flag_zone(300, zone_flag::noimmort)
+scene "a vice, to a closed zone" "goto 300" seeds=1
+    imm(att, ADMLVL_VICE)
+    flag_zone(300, zone_flag::noimmort)
+scene "an immortal" "at" seeds=1
+    imm(att)
+scene "an immortal" "at 300" seeds=1
+    imm(att)
+scene "an immortal" "at 99999 look" seeds=1
+    imm(att)
+scene "an immortal" "at 300 look" seeds=1
+    imm(att)
+scene "an immortal" "at 300 goto 2" seeds=1
+    imm(att)
+scene "an immortal" "transfer" seeds=1
+    imm(att)
+scene "an immortal" "transfer Nobody" seeds=1
+    imm(att)
+scene "an immortal" "transfer self" seeds=1
+    imm(att)
+scene "an immortal" "transfer Victim" seeds=1
+    imm(att)
+    away(victim)
+scene "an immortal" "transfer dummy" seeds=1
+    imm(att, ADMLVL_IMMORT)
+scene "an immortal, the victim higher" "transfer Victim" seeds=1
+    imm(att, ADMLVL_IMMORT)
+    imm(victim, ADMLVL_GOD)
+    away(victim)
+scene "an immortal, the victim in a tank" "transfer Victim" seeds=1
+    imm(att)
+    away(victim)
+    char_plr_set(victim, player_flag::healt, true)
+scene "an immortal" "transfer all" seeds=1
+    imm(att, ADMLVL_IMMORT)
+scene "an implementor" "transfer all" seeds=1
+    imm(att)
+    away(victim)
+    away(helper)
+    imm(helper, ADMLVL_IMPL)
+scene "an immortal" "teleport" seeds=1
+    imm(att)
+scene "an immortal" "teleport Nobody 300" seeds=1
+    imm(att)
+scene "an immortal" "teleport self 300" seeds=1
+    imm(att)
+scene "an immortal, the victim higher" "teleport Victim 300" seeds=1
+    imm(att, ADMLVL_IMMORT)
+    imm(victim, ADMLVL_GOD)
+scene "an immortal" "teleport Victim" seeds=1
+    imm(att)
+scene "an immortal" "teleport Victim 99999" seeds=1
+    imm(att)
+scene "an immortal" "teleport Victim 300" seeds=1
+    imm(att)
+scene "an immortal, the victim in a tank" "teleport Victim 300" seeds=1
+    imm(att)
+    char_plr_set(victim, player_flag::healt, true)
+scene "an immortal" "snoop" seeds=1
+    imm(att)
+scene "an immortal, snooping" "snoop" seeds=1
+    imm(att)
+    char_get_desc(att).snooping = char_get_desc(victim)
+    char_get_desc(victim).snoop_by = char_get_desc(att)
+scene "an immortal" "snoop Nobody" seeds=1
+    imm(att)
+scene "an immortal" "snoop dummy" seeds=1
+    imm(att)
+scene "an immortal" "snoop self" seeds=1
+    imm(att)
+scene "an immortal" "snoop Victim" seeds=1
+    imm(att)
+scene "an immortal, snooping another" "snoop Victim" seeds=1
+    imm(att)
+    char_get_desc(att).snooping = char_get_desc(helper)
+    char_get_desc(helper).snoop_by = char_get_desc(att)
+scene "an immortal, the victim snooped" "snoop Victim" seeds=1
+    imm(att)
+    char_get_desc(helper).snooping = char_get_desc(victim)
+    char_get_desc(victim).snoop_by = char_get_desc(helper)
+scene "an immortal, snooped by the victim" "snoop Victim" seeds=1
+    imm(att)
+    char_get_desc(victim).snooping = char_get_desc(att)
+    char_get_desc(att).snoop_by = char_get_desc(victim)
+scene "an immortal, the victim higher" "snoop Victim" seeds=1
+    imm(att, ADMLVL_IMMORT)
+    imm(victim, ADMLVL_GOD)
+scene "an immortal" "switch" seeds=1
+    imm(att)
+scene "an immortal" "switch Nobody" seeds=1
+    imm(att)
+scene "an immortal" "switch self" seeds=1
+    imm(att)
+scene "an immortal" "switch Victim" seeds=1
+    imm(att)
+scene "an immortal" "switch dummy" seeds=1
+    imm(att)
+scene "an immortal, the dummy in a godroom" "switch dummy" seeds=1
+    imm(att, ADMLVL_GOD)
+    room_set_flag(ARENA, room_flag::godroom, true)
+scene "an immortal, by a body left behind" "switch Victim" seeds=1
+    imm(att)
+    char_get_desc(victim).character = nullptr
+    desc_set_connected(char_get_desc(victim), CON_CLOSE)
+    char_set_desc(victim, nullptr)
+scene "a god, by a body left behind" "switch Victim" seeds=1
+    imm(att, ADMLVL_GOD)
+    char_get_desc(victim).character = nullptr
+    desc_set_connected(char_get_desc(victim), CON_CLOSE)
+    char_set_desc(victim, nullptr)
+scene "an immortal" "return" seeds=1
+    imm(att)
+scene "an immortal, having been in the dummy" "return" seeds=1
+    imm(att)
+    do_switch(att, "dummy", 0, 0)
+    command_interpreter(the_dummy(), "return")
+scene "an immortal, having been in the dummy and switched again" "switch" seeds=1
+    imm(att)
+    do_switch(att, "dummy", 0, 0)
+    command_interpreter(the_dummy(), "switch Victim")
+    command_interpreter(the_dummy(), "return")
+scene "an immortal in the dummy, someone in their body" "return" seeds=1
+    imm(att)
+    do_switch(att, "dummy", 0, 0)
+    let d = char_get_desc(victim)
+    d.character = att
+    char_set_desc(att, d)
+    char_set_desc(victim, nullptr)
+scene "an immortal" "load" seeds=1
+    imm(att)
+scene "an immortal" "load obj x" seeds=1
+    imm(att)
+scene "an immortal" "load obj 7x" seeds=1
+    imm(att)
+scene "an immortal" "load obj 70 x" seeds=1
+    imm(att)
+scene "an immortal" "load thing 70" seeds=1
+    imm(att)
+scene "an immortal" "load obj 99999" seeds=1
+    imm(att)
+scene "an immortal" "load obj 70" seeds=1
+    imm(att)
+scene "an immortal" "load obj 70 3" seeds=1
+    imm(att)
+scene "an immortal" "load obj 70 0" seeds=1
+    imm(att)
+scene "an immortal" "load obj 70 500" seeds=1
+    imm(att)
+scene "an immortal" "load mob 99999" seeds=1
+    imm(att)
+scene "an immortal" "load mob 310" seeds=1
+    imm(att)
+scene "an immortal" "load mob 310 2" seeds=1
+    imm(att)
+scene "an immortal" "purge" seeds=1
+    imm(att)
+    holding(android, "bauble")
+    char_from_room(android)
+    char_to_room(android, ARENA)
+    let mob = read_mobile(310)
+    char_to_room(mob, ARENA)
+    obj_to_char(read_object(70), mob)
+    equip_char(mob, read_object(301), WEAR_WIELD1)
+    obj_to_room(read_object(70), ARENA)
+scene "an immortal" "purge Nobody" seeds=1
+    imm(att)
+scene "an immortal" "purge dummy" seeds=1
+    imm(att)
+scene "an immortal" "purge chest" seeds=1
+    imm(att)
+scene "an immortal" "purge Victim" seeds=1
+    imm(att)
+scene "an immortal, the victim away" "purge Victim" seeds=1
+    imm(att)
+    away(victim)
+scene "an immortal, the victim as high" "purge Victim" seeds=1
+    imm(att, ADMLVL_GOD)
+    imm(victim, ADMLVL_GOD)
+scene "an immortal" "force" seeds=1
+    imm(att)
+scene "an immortal" "force Victim" seeds=1
+    imm(att)
+scene "an immortal" "force Nobody say hi" seeds=1
+    imm(att)
+scene "an immortal" "force Victim say hi" seeds=1
+    imm(att)
+scene "an immortal" "force dummy say hi" seeds=1
+    imm(att)
+scene "an immortal, the victim as high" "force Victim say hi" seeds=1
+    imm(att, ADMLVL_GOD)
+    imm(victim, ADMLVL_GOD)
+scene "an immortal" "force room say hi" seeds=1
+    imm(att, ADMLVL_IMMORT)
+scene "an implementor" "force room say hi" seeds=1
+    imm(att)
+    imm(helper)
+scene "an implementor" "force all say hi" seeds=1
+    imm(att)
+    imm(helper)
+scene "an immortal" "zreset" seeds=1
+    imm(att)
+scene "an immortal" "zreset ." seeds=1
+    imm(att)
+scene "an immortal" "zreset 3" seeds=1
+    imm(att)
+scene "an immortal" "zreset 999" seeds=1
+    imm(att)
+scene "an immortal" "zreset 3" seeds=1
+    imm(att, ADMLVL_IMMORT)
+scene "an immortal" "zreset *" seeds=1
+    imm(att, ADMLVL_GOD)
+scene "an implementor" "zreset *" seeds=1
+    imm(att)
+scene "an immortal, by a fight" "peace" fighting seeds=1
+    imm(att)
+    set_fighting(victim, helper)
+    imm(android)
+    char_from_room(android)
+    char_to_room(android, ARENA)
+scene "a low immortal" "raise Victim" seeds=1
+    imm(att, ADMLVL_IMMORT)
+scene "a mob" "raise Victim" by_mob seeds=1
+scene "a builder" "raise" seeds=1
+    imm(att, ADMLVL_BUILDER)
+scene "a builder" "raise Nobody" seeds=1
+    imm(att, ADMLVL_BUILDER)
+scene "a builder" "raise Victim" seeds=1
+    imm(att, ADMLVL_BUILDER)
+scene "a builder" "raise Victim" seeds=1
+    imm(att, ADMLVL_BUILDER)
+    the_dead(victim)
+scene "an immortal" "zpurge" seeds=1
+    imm(att)
+    obj_to_room(read_object(70), ARENA)
+scene "an immortal" "zpurge 3" seeds=1
+    imm(att)
+scene "an immortal" "zpurge 999" seeds=1
+    imm(att)
+scene "a builder" "zpurge 3" seeds=1
+    imm(att, ADMLVL_BUILDER)
+
+# wizard/players.cpp
+scene "an immortal" "approve" seeds=1
+    imm(att)
+scene "an immortal" "approve Nobody" seeds=1
+    imm(att)
+scene "an immortal" "approve Victim" seeds=1
+    imm(att)
+scene "an immortal" "approve Victim" seeds=1
+    imm(att)
+    char_plr_set(victim, player_flag::biogr, true)
+scene "an immortal" "lockout" seeds=1
+    imm(att)
+    lockout_file({})
+scene "an immortal" "lockout iovan" seeds=1
+    imm(att)
+    lockout_file({})
+scene "an immortal" "lockout Samael" seeds=1
+    imm(att)
+    lockout_file({})
+scene "an immortal" "lockout list" seeds=1
+    imm(att)
+    lockout_file({}, -1)
+scene "an immortal" "lockout list" seeds=1
+    imm(att)
+    lockout_file({"Bob"})
+scene "an immortal" "lockout list" seeds=1
+    imm(att)
+    lockout_file({"Bob", "Carl", "Bob", "Dave", "Eve"})
+scene "an immortal" "lockout list" seeds=1
+    imm(att)
+    lockout_file({"Bob", "Carl", "Dave", "Eve"})
+scene "an immortal, no lockout file" "lockout bob" seeds=1
+    imm(att)
+    lockout_file({}, -1)
+scene "an immortal" "lockout bob" seeds=1
+    imm(att)
+    lockout_file({"Carl", "Carl", "Dave"})
+scene "an immortal" "lockout bob" seeds=1
+    imm(att)
+    lockout_file({"Bob", "Carl"})
+scene "an immortal" "lockout Victim" seeds=1
+    imm(att)
+    lockout_file({"Carl"})
+scene "an immortal, a long lockout list" "lockout bob" seeds=1
+    imm(att)
+    lockout_file({}, 600)
+scene "an immortal" "reward" seeds=1
+    imm(att)
+scene "an immortal" "reward someone 5" seeds=1
+    imm(att)
+scene "an immortal" "reward vicuser 0" seeds=1
+    imm(att)
+    account(victim, "vicuser")
+scene "an immortal" "reward vicuser 5" seeds=1
+    imm(att)
+    account(victim, "vicuser")
+scene "an immortal" "reward vicuser 50" seeds=1
+    imm(att)
+    account(victim, "vicuser")
+scene "an immortal" "reward vicuser -5" seeds=1
+    imm(att)
+    account(victim, "vicuser")
+scene "an immortal, the user away" "reward vicuser 5" seeds=1
+    imm(att)
+    account(victim, "vicuser", false)
+scene "an immortal, the user away" "reward vicuser -5" seeds=1
+    imm(att)
+    account(victim, "vicuser", false)
+scene "an immortal" "permission" seeds=1
+    imm(att)
+scene "an immortal" "permission unrestrict" seeds=1
+    imm(att)
+scene "an immortal" "permission unrestrict saiyan" seeds=1
+    imm(att)
+scene "an immortal" "permission unrestrict majin" seeds=1
+    imm(att)
+scene "an immortal" "permission unrestrict kai" seeds=1
+    imm(att)
+scene "an immortal" "permission restrict" seeds=1
+    imm(att)
+    world.MAJIN_ALLOWED = true
+scene "an immortal" "permission sideways" seeds=1
+    imm(att)
+scene "a god" "interest" seeds=1
+    imm(att, ADMLVL_GOD)
+scene "a greater god" "interest" seeds=1
+    imm(att, ADMLVL_GRGOD)
+scene "a greater god, interest started" "interest" seeds=1
+    imm(att, ADMLVL_GRGOD)
+    world.INTERESTTIME = game_now() + 500
+scene "an implementor" "advance" seeds=1
+    imm(att)
+scene "an implementor" "advance Nobody 5" seeds=1
+    imm(att)
+scene "an implementor" "advance dummy 5" seeds=1
+    imm(att)
+scene "an implementor" "advance Victim" seeds=1
+    imm(att)
+scene "an implementor" "advance Victim x" seeds=1
+    imm(att)
+scene "an implementor" "advance Victim demote" seeds=1
+    imm(att)
+scene "an implementor" "advance Victim 101" seeds=1
+    imm(att)
+scene "an implementor" "advance Victim 20" seeds=1
+    imm(att)
+scene "an implementor" "advance Victim 10" seeds=1
+    imm(att)
+scene "an implementor" "advance Victim 25" seeds=1
+    imm(att)
+scene "a god" "handout" seeds=1
+    imm(att, ADMLVL_BUILDER)
+scene "a god" "handout" seeds=1
+    imm(att, ADMLVL_GOD)
+    imm(helper, ADMLVL_IMMORT)
+scene "an immortal" "restore" seeds=1
+    imm(att)
+scene "an immortal" "restore all" seeds=1
+    imm(att)
+scene "an immortal" "restore Nobody" seeds=1
+    imm(att)
+scene "an immortal" "restore Victim" seeds=1
+    imm(att)
+    decCurKI(victim, getMaxKI(victim) / 2, 0)
+scene "an immortal" "restore self" seeds=1
+    imm(att, ADMLVL_IMMORT)
+scene "an immortal, the victim as high" "restore Victim" seeds=1
+    imm(att, ADMLVL_GOD)
+    imm(victim, ADMLVL_GOD)
+scene "a mob" "invis" by_mob seeds=1
+scene "an immortal" "invis" seeds=1
+    imm(att, ADMLVL_GOD)
+    imm(victim, ADMLVL_IMMORT)
+    imm(helper, ADMLVL_IMPL)
+scene "an invisible immortal" "invis" seeds=1
+    imm(att, ADMLVL_GOD)
+    char_set_invis_level(att, 3)
+scene "an immortal" "invis 2" seeds=1
+    imm(att, ADMLVL_GOD)
+    imm(victim, ADMLVL_IMMORT)
+    imm(helper, ADMLVL_BUILDER)
+scene "an invisible immortal" "invis 1" seeds=1
+    imm(att, ADMLVL_GOD)
+    char_set_invis_level(att, 3)
+    imm(victim, ADMLVL_IMMORT)
+    imm(helper, ADMLVL_BUILDER)
+scene "an immortal" "invis 0" seeds=1
+    imm(att, ADMLVL_GOD)
+    char_set_invis_level(att, 3)
+scene "an immortal" "invis 6" seeds=1
+    imm(att, ADMLVL_GOD)
+scene "an immortal" "reroll" seeds=1
+    imm(att)
+scene "an immortal" "reroll Nobody" seeds=1
+    imm(att)
+scene "an immortal" "reroll dummy" seeds=1
+    imm(att)
+scene "an immortal, the victim higher" "reroll Victim" seeds=1
+    imm(att, ADMLVL_IMMORT)
+    imm(victim, ADMLVL_GOD)
+scene "an immortal" "reroll Victim" seeds=1
+    imm(att)
+scene "an immortal" "notitle Victim" seeds=1
+    imm(att)
+scene "an immortal" "mute Victim" seeds=1
+    imm(att)
+scene "an immortal" "freeze Victim" seeds=1
+    imm(att)
+scene "an immortal" "freeze self" seeds=1
+    imm(att)
+scene "an immortal, the victim as high" "freeze Victim" seeds=1
+    imm(att, ADMLVL_GOD)
+    imm(victim, ADMLVL_GOD)
+scene "an immortal, the victim frozen" "freeze Victim" seeds=1
+    imm(att)
+    char_plr_set(victim, player_flag::frozen, true)
+scene "an immortal" "thaw Victim" seeds=1
+    imm(att)
+scene "an immortal, the victim frozen" "thaw Victim" seeds=1
+    imm(att)
+    char_plr_set(victim, player_flag::frozen, true)
+    char_set_freeze_level(victim, ADMLVL_GOD)
+scene "a builder, the victim frozen by a god" "thaw Victim" seeds=1
+    imm(att, ADMLVL_BUILDER)
+    char_plr_set(victim, player_flag::frozen, true)
+    char_set_freeze_level(victim, ADMLVL_GOD)
+scene "an immortal" "unaffect Victim" seeds=1
+    imm(att)
+scene "an immortal, the victim affected" "unaffect Victim" seeds=1
+    imm(att)
+    assign_affect(victim, aff_flag::hayasa, SKILL_HAYASA, 5, 0, 0, 0, 0, 0, 0)
+    char_aff_set(victim, aff_flag::flying, true)
+scene "an immortal" "chown" seeds=1
+    imm(att)
+scene "an immortal" "chown bauble" seeds=1
+    imm(att)
+scene "an immortal" "chown bauble Nobody" seeds=1
+    imm(att)
+scene "an immortal" "chown bauble self" seeds=1
+    imm(att)
+scene "an immortal, the victim higher" "chown bauble Victim" seeds=1
+    imm(att)
+    char_set_class_level(victim, 50)
+scene "an immortal" "chown bauble Victim" seeds=1
+    imm(att)
+    char_set_class_level(att, 50)
+scene "an immortal" "chown bauble Victim" seeds=1
+    imm(att)
+    char_set_class_level(att, 50)
+    holding(victim, "bauble")
+scene "an immortal" "chown bauble Victim" seeds=1
+    imm(att)
+    char_set_class_level(att, 50)
+    wearing(victim, "bauble", WEAR_FINGER_R)
+scene "an immortal, the victim blind" "chown bauble Victim" seeds=1
+    imm(att)
+    char_set_class_level(att, 50)
+    wearing(victim, "bauble", WEAR_FINGER_R)
+    char_aff_set(victim, aff_flag::blind, true)
+
+# wizard/info.cpp
+scene "an immortal" "finddoor" seeds=1
+    imm(att)
+scene "an immortal" "finddoor 99999" seeds=1
+    imm(att)
+scene "an immortal" "finddoor 70" seeds=1
+    imm(att)
+scene "an immortal" "finddoor 70" seeds=1
+    imm(att)
+    key_exit(70)
+scene "an immortal" "finddoor nothing" seeds=1
+    imm(att)
+scene "an immortal" "finddoor key" seeds=1
+    imm(att)
+    key_exit(70)
+    holding(att, "key")
+scene "an immortal" "vnum" seeds=1
+    imm(att)
+scene "an immortal" "vnum mob" seeds=1
+    imm(att)
+scene "an immortal" "vnum thing dummy" seeds=1
+    imm(att)
+scene "an immortal" "vnum mob dummy" seeds=1
+    imm(att)
+scene "an immortal" "vnum mob zzzz" seeds=1
+    imm(att)
+scene "an immortal" "vnum m steel" seeds=1
+    imm(att)
+scene "an immortal" "vnum obj item70" seeds=1
+    imm(att)
+scene "an immortal" "vnum obj zzzz" seeds=1
+    imm(att)
+scene "an immortal" "vnum mat zzzz" seeds=1
+    imm(att)
+scene "an immortal" "vnum wtype sword" seeds=1
+    imm(att)
+scene "an immortal" "vnum wtype zzzz" seeds=1
+    imm(att)
+scene "an immortal" "vnum atype light" seeds=1
+    imm(att)
+scene "an immortal" "vnum atype zzzz" seeds=1
+    imm(att)
+scene "an immortal" "stat" seeds=1
+    imm(att)
+scene "an immortal" "stat room" seeds=1
+    imm(att)
+    key_exit(70)
+    room_described(ARENA, "sign")
+    thing_here("box", ITEM_CONTAINER)
+scene "an immortal" "stat mob" seeds=1
+    imm(att)
+scene "an immortal" "stat mob Nobody" seeds=1
+    imm(att)
+scene "an immortal" "stat mob dummy" seeds=1
+    imm(att)
+scene "an immortal" "stat player" seeds=1
+    imm(att)
+scene "an immortal" "stat player Nobody" seeds=1
+    imm(att)
+scene "an immortal" "stat player Victim" seeds=1
+    imm(att)
+    group(victim, helper)
+    assign_affect(victim, aff_flag::hayasa, SKILL_HAYASA, 5, 0, 0, 0, 0, 0, 0)
+    char_set_bonuses(victim, 0, 1)
+    char_set_bonuses(victim, 20, 1)
+    seated_on(victim, chest)
+scene "an immortal" "stat player Victim" seeds=1
+    imm(att)
+    imm(victim, ADMLVL_BUILDER)
+scene "an immortal" "stat file" seeds=1
+    imm(att)
+scene "an immortal" "stat file Victim" seeds=1
+    imm(att)
+scene "an immortal" "stat file Zorbexb" seeds=1
+    imm(att)
+scene "an immortal" "stat file Andy" seeds=1
+    imm(att)
+    char_from_room(android)
+    char_to_room(android, 300)
+    char_set_invis_level(android, 0)
+scene "an immortal" "stat object" seeds=1
+    imm(att)
+scene "an immortal" "stat object nothing" seeds=1
+    imm(att)
+scene "an immortal" "stat object chest" seeds=1
+    imm(att)
+scene "an immortal" "stat zone" seeds=1
+    imm(att)
+scene "an immortal" "stat zone 3" seeds=1
+    imm(att)
+scene "an immortal" "stat dummy" seeds=1
+    imm(att)
+scene "an immortal" "stat chest" seeds=1
+    imm(att)
+    obj_to_obj(read_object(70), chest)
+    seated_on(victim, chest)
+scene "an immortal" "stat Andy" seeds=1
+    imm(att)
+scene "an immortal" "stat nothing" seeds=1
+    imm(att)
+scene "an immortal" "stat thing" seeds=1
+    imm(att)
+    wearing(att, "thing", WEAR_FINGER_R)
+scene "an immortal" "stat thing" seeds=1
+    imm(att)
+    enchanted(typed(att, ITEM_LIGHT))
+    obj_set_lload(holding(att, "other"), 5)
+scene "an immortal" "stat thing" seeds=1
+    imm(att)
+    obj_set_value(typed(att, ITEM_LIGHT), VAL_LIGHT_HOURS, -1)
+scene "an immortal" "stat thing" seeds=1
+    imm(att)
+    typed(att, ITEM_SCROLL)
+scene "an immortal" "stat thing" seeds=1
+    imm(att)
+    typed(att, ITEM_POTION)
+scene "an immortal" "stat thing" seeds=1
+    imm(att)
+    typed(att, ITEM_WAND)
+scene "an immortal" "stat thing" seeds=1
+    imm(att)
+    typed(att, ITEM_WEAPON)
+scene "an immortal" "stat thing" seeds=1
+    imm(att)
+    typed(att, ITEM_ARMOR)
+scene "an immortal" "stat thing" seeds=1
+    imm(att)
+    typed(att, ITEM_TRAP)
+scene "an immortal" "stat thing" seeds=1
+    imm(att)
+    typed(att, ITEM_DRINKCON)
+scene "an immortal" "stat thing" seeds=1
+    imm(att)
+    typed(att, ITEM_NOTE)
+scene "an immortal" "stat thing" seeds=1
+    imm(att)
+    typed(att, ITEM_KEY)
+scene "an immortal" "stat thing" seeds=1
+    imm(att)
+    typed(att, ITEM_FOOD)
+scene "an immortal" "stat thing" seeds=1
+    imm(att)
+    typed(att, ITEM_MONEY)
+scene "an immortal" "stat thing" seeds=1
+    imm(att)
+    typed(att, ITEM_OTHER)
+scene "an immortal" "stat tank" seeds=1
+    imm(att)
+    holding_as(att, "tank", 65)
+scene "an immortal" "vstat" seeds=1
+    imm(att)
+scene "an immortal" "vstat obj x" seeds=1
+    imm(att)
+scene "an immortal" "vstat obj 7x" seeds=1
+    imm(att)
+scene "an immortal" "vstat obj 99999" seeds=1
+    imm(att)
+scene "an immortal" "vstat obj 70" seeds=1
+    imm(att)
+scene "an immortal" "vstat mob 99999" seeds=1
+    imm(att)
+scene "an immortal" "vstat mob 310" seeds=1
+    imm(att)
+scene "an immortal" "vstat thing 70" seeds=1
+    imm(att)
+scene "an immortal" "date" seeds=1
+    imm(att)
+scene "an immortal" "uptime" seeds=1
+    imm(att)
+scene "an immortal, up a day" "uptime" seeds=1
+    imm(att)
+    world.boot_time = game_now() - 86400 - 3725
+scene "an immortal, up days" "uptime" seeds=1
+    imm(att)
+    world.boot_time = game_now() - 3 * 86400
+scene "an immortal" "last" seeds=1
+    imm(att)
+scene "an immortal" "last Zorbexb" seeds=1
+    imm(att)
+scene "an immortal" "last Victim" seeds=1
+    imm(att)
+scene "an immortal, the victim higher" "last Victim" seeds=1
+    imm(att, ADMLVL_GOD)
+    imm(victim, ADMLVL_VICE)
+    save_char(victim)
+scene "an immortal" "players" seeds=1
+    imm(att)
+scene "an immortal" "players 1-50" seeds=1
+    imm(att)
+scene "an immortal" "players 20" seeds=1
+    imm(att)
+scene "an immortal" "players -l 1-10" seeds=1
+    imm(att)
+scene "an immortal" "players -n Victim" seeds=1
+    imm(att)
+scene "an immortal" "players -i" seeds=1
+    imm(att)
+scene "an immortal" "players -m" seeds=1
+    imm(att)
+scene "an immortal" "players -d 0-5" seeds=1
+    imm(att)
+scene "an immortal" "players -d 5" seeds=1
+    imm(att)
+scene "an immortal" "players -h 0-5" seeds=1
+    imm(att)
+scene "an immortal" "players -h 5" seeds=1
+    imm(att)
+scene "an immortal" "players -x" seeds=1
+    imm(att)
+scene "an immortal" "players -" seeds=1
+    imm(att)
+scene "an immortal" "players abc" seeds=1
+    imm(att)
+scene "an immortal, a player deleted" "players" seeds=1
+    imm(att)
+    pindex_set_flag(player_index(0), pindex_flag::deleted, true)
+scene "an immortal" "zcheck" seeds=1
+    imm(att)
+scene "an immortal" "zcheck ." seeds=1
+    imm(att)
+scene "an immortal" "zcheck 999" seeds=1
+    imm(att)
+scene "an immortal" "zcheck 0" seeds=1
+    imm(att)
+scene "an immortal, a room undescribed" "zcheck" seeds=1
+    imm(att)
+    room_set_description(ARENA, "")
+scene "an immortal, a mob undescribed" "zcheck" seeds=1
+    imm(att)
+    char_set_ldesc(mob_proto_of(310), "")
+    char_set_alias(mob_proto_of(310), "")
+    char_set_sdesc(mob_proto_of(310), "")
+scene "an immortal, things amiss" "zcheck" seeds=1
+    imm(att)
+    let m = mob_proto_of(310)
+    char_set_alias(m, "mob unfinished")
+    char_set_sdesc(m, "the unfinished mob")
+    char_set_ldesc(m, "An unfinished mob stands here.\r\n")
+    char_set_ddesc(m, "It looks unfinished.")
+    char_set_gold(m, 99999999)
+    char_set_exp(m, 999999999)
+    char_mob_set(m, mob_flag::spec, true)
+    char_mob_set(m, mob_flag::aggressive, true)
+    char_mob_set(m, mob_flag::aggr_good, true)
+    char_aff_set(m, aff_flag::group, true)
+    let o = obj_proto_of(301)
+    obj_set_value(o, 3, 999)
+    obj_set_value(o, 1, 50)
+    obj_set_value(o, 2, 50)
+    obj_set_cost(o, 0)
+    obj_set_weight(o, 0)
+    obj_set_level(o, 50)
+    obj_set_action_description(o, "acts")
+    enchanted(o)
+    room_described(ARENA, "sign")
+    room_set_flag(ARENA, room_flag::atrium, true)
+    exit_to(NORTH, 2)
+scene "an immortal" "checkload" seeds=1
+    imm(att)
+scene "an immortal" "checkload m x" seeds=1
+    imm(att)
+scene "an immortal" "checkload m 99999" seeds=1
+    imm(att)
+scene "an immortal" "checkload m 310" seeds=1
+    imm(att)
+scene "an immortal" "checkload o 99999" seeds=1
+    imm(att)
+scene "an immortal" "checkload o 70" seeds=1
+    imm(att)
+scene "an immortal" "checkload o 300" seeds=1
+    imm(att)
+scene "an immortal" "checkload t 99999" seeds=1
+    imm(att)
+scene "an immortal" "checkload t 300" seeds=1
+    imm(att)
+scene "an immortal" "checkload x 5" seeds=1
+    imm(att)
+scene "an immortal" "findkey" seeds=1
+    imm(att)
+scene "an immortal" "findkey sideways" seeds=1
+    imm(att)
+scene "an immortal" "findkey north" seeds=1
+    imm(att)
+scene "an immortal" "findkey north" seeds=1
+    imm(att)
+    key_exit(-1)
+scene "an immortal" "findkey n" seeds=1
+    imm(att)
+    key_exit(70)
+scene "an immortal" "spells" seeds=1
+    imm(att)
+scene "an immortal" "audit" seeds=1
+    imm(att)

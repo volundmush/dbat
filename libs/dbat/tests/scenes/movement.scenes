@@ -1,0 +1,1559 @@
+# The scenes of scenes_movement.cpp, converted by tools/scenes_to_data.py. The format: tests/scene_lang.hpp.
+
+# carry
+scene "dragging someone" "carry namek" seeds=1
+    dragging(att, victim)
+scene "piloting" "carry namek" seeds=1
+    char_plr_set(att, player_flag::piloting, true)
+scene "a good soul, carrying someone" "carry" seeds=1
+    carrying(att, victim)
+    char_set_alignment(att, 100)
+scene "carrying someone" "carry" seeds=1
+    carrying(att, victim)
+    char_set_alignment(att, 0)
+scene "" "carry" seeds=1
+scene "" "carry nobody" seeds=1
+scene "" "carry dummy" seeds=1
+scene "by someone carried" "carry namek" seeds=1
+    carrying(helper, victim)
+scene "" "carry namek" seeds=1
+scene "by a heavy sleeper" "carry namek" seeds=1
+    asleep(victim)
+    laden(victim)
+scene "by a sleeper" "carry namek" seeds=1
+    asleep(victim)
+scene "by a sleeper on a bed" "carry namek" seeds=1
+    seated_on(victim, ITEM_BED, POS_SLEEPING)
+scene "carrying someone, knocked loose" "look" seeds=1
+    carrying(att, victim)
+    carry_drop(att, 2)
+scene "carrying someone, who leaves" "look" seeds=1
+    carrying(att, victim)
+    carry_drop(att, 3)
+scene "carrying someone, put down oddly" "look" seeds=1
+    carrying(att, victim)
+    carry_drop(att, 7)
+
+# teleporting, called as the techniques that use it do
+scene "teleporting nowhere" "look" seeds=1
+    handle_teleport(att, nullptr, 0)
+scene "teleporting to a room, dragging and grappling players" "look" seeds=1
+    dragging(att, victim)
+    grappled_by(helper, att, 3)
+    handle_teleport(att, nullptr, 300)
+scene "teleporting to someone, carrying a player" "look" seeds=1
+    carrying(att, victim)
+    away(helper)
+    handle_teleport(att, helper, 0)
+scene "teleporting, grappled by a player" "look" seeds=1
+    grappled_by(att, helper, 3)
+    handle_teleport(att, nullptr, 300)
+scene "teleporting, dragging and grappling mobs" "look" seeds=1
+    let d = nullptr
+    for c in room_people(ARENA)
+        if char_is_npc(c)
+            d = c
+            break
+    if d
+        dragging(att, d)
+        grappled_by(d, att, 3)
+    handle_teleport(att, nullptr, 300)
+scene "teleporting, grappled by a mob" "look" seeds=1
+    let d = nullptr
+    for c in room_people(ARENA)
+        if char_is_npc(c)
+            d = c
+            break
+    if d
+        grappled_by(att, d, 3)
+    handle_teleport(att, nullptr, 300)
+
+# land
+scene "" "land" seeds=1
+scene "" "land Nexus City" seeds=1
+scene "above Earth" "land" seeds=1
+    orbiting(att, 50, {})
+scene "above Earth" "land Nexus City" seeds=1
+    orbiting(att, 50, {})
+scene "above Earth" "land kami's lookout" seeds=1
+    orbiting(att, 50, {1506})
+scene "above Earth" "land Atlantis" seeds=1
+    orbiting(att, 50, {})
+scene "above Frigid" "land" seeds=1
+    orbiting(att, 51, {})
+scene "above Frigid" "land Koltoan Mine" seeds=1
+    orbiting(att, 51, {4944})
+scene "above Frigid" "land Atlantis" seeds=1
+    orbiting(att, 51, {4264})
+scene "above Konack" "land" seeds=1
+    orbiting(att, 52, {})
+scene "above Konack" "land Furian Citadel" seeds=1
+    orbiting(att, 52, {9949})
+scene "above Konack" "land Atlantis" seeds=1
+    orbiting(att, 52, {8006})
+scene "above Vegeta" "land" seeds=1
+    orbiting(att, 53, {})
+scene "above Vegeta" "land Pride Forest" seeds=1
+    orbiting(att, 53, {2800})
+scene "above Vegeta" "land Atlantis" seeds=1
+    orbiting(att, 53, {2226})
+scene "above Namek" "land" seeds=1
+    orbiting(att, 54, {})
+scene "above Namek" "land Kakureta Village" seeds=1
+    orbiting(att, 54, {10922})
+scene "above Namek" "land Atlantis" seeds=1
+    orbiting(att, 54, {11600})
+scene "above Aether" "land" seeds=1
+    orbiting(att, 55, {})
+scene "above Aether" "land Silent Glade" seeds=1
+    orbiting(att, 55, {12480})
+scene "above Aether" "land Atlantis" seeds=1
+    orbiting(att, 55, {12010})
+scene "above Yardrat" "land" seeds=1
+    orbiting(att, 56, {})
+scene "above Yardrat" "land Mount Valaria" seeds=1
+    orbiting(att, 56, {14300})
+scene "above Yardrat" "land Atlantis" seeds=1
+    orbiting(att, 56, {14008})
+scene "above Zennith" "land" seeds=1
+    orbiting(att, 57, {})
+scene "above Zennith" "land Ancient Castle" seeds=1
+    orbiting(att, 57, {19600})
+scene "above Zennith" "land Atlantis" seeds=1
+    orbiting(att, 57, {3412})
+scene "above Kanassa" "land" seeds=1
+    orbiting(att, 58, {})
+scene "above Kanassa" "land Yunkai Pirate Base" seeds=1
+    orbiting(att, 58, {15655})
+scene "above Kanassa" "land Atlantis" seeds=1
+    orbiting(att, 58, {14904})
+scene "above Arlia" "land" seeds=1
+    orbiting(att, 59, {})
+scene "above Arlia" "land Arlia Mine" seeds=1
+    orbiting(att, 59, {16600})
+scene "above Arlia" "land Atlantis" seeds=1
+    orbiting(att, 59, {16009})
+scene "above Cerria" "land" seeds=1
+    orbiting(att, 198, {})
+scene "above Cerria" "land Fistarl Volcano" seeds=1
+    orbiting(att, 198, {17420})
+scene "above Cerria" "land Atlantis" seeds=1
+    orbiting(att, 198, {17531})
+scene "landing everywhere from 50" "look" seeds=1
+    for r in {300, 800, 1150, 1180, 1287, 1428, 1456, 1506, 1636, 1710, 19510, 2141, 13020}
+        room_stock(r)
+    moved(att, 50)
+    do_land(att, "Nexus City", 0, 0)
+    moved(att, 50)
+    do_land(att, "South Ocean", 0, 0)
+    moved(att, 50)
+    do_land(att, "Nexus Field", 0, 0)
+    moved(att, 50)
+    do_land(att, "Cherry Blossom Mountain", 0, 0)
+    moved(att, 50)
+    do_land(att, "Sandy Desert", 0, 0)
+    moved(att, 50)
+    do_land(att, "Northern Plains", 0, 0)
+    moved(att, 50)
+    do_land(att, "Korin's Tower", 0, 0)
+    moved(att, 50)
+    do_land(att, "Kami's Lookout", 0, 0)
+    moved(att, 50)
+    do_land(att, "Shadow Forest", 0, 0)
+    moved(att, 50)
+    do_land(att, "Decrepit Area", 0, 0)
+    moved(att, 50)
+    do_land(att, "West City", 0, 0)
+    moved(att, 50)
+    do_land(att, "Hercule Beach", 0, 0)
+    moved(att, 50)
+    do_land(att, "Satan City", 0, 0)
+scene "landing everywhere from 51" "look" seeds=1
+    for r in {4264, 4300, 4351, 4400, 4600, 4800, 5100, 5150, 5165, 5200, 5500, 4944}
+        room_stock(r)
+    moved(att, 51)
+    do_land(att, "Ice Crown City", 0, 0)
+    moved(att, 51)
+    do_land(att, "Ice Highway", 0, 0)
+    moved(att, 51)
+    do_land(att, "Topica Snowfield", 0, 0)
+    moved(att, 51)
+    do_land(att, "Glug's Volcano", 0, 0)
+    moved(att, 51)
+    do_land(att, "Platonic Sea", 0, 0)
+    moved(att, 51)
+    do_land(att, "Slave City", 0, 0)
+    moved(att, 51)
+    do_land(att, "Acturian Woods", 0, 0)
+    moved(att, 51)
+    do_land(att, "Desolate Demesne", 0, 0)
+    moved(att, 51)
+    do_land(att, "Chateau Ishran", 0, 0)
+    moved(att, 51)
+    do_land(att, "Wyrm Spine Mountain", 0, 0)
+    moved(att, 51)
+    do_land(att, "Cloud Ruler Temple", 0, 0)
+    moved(att, 51)
+    do_land(att, "Koltoan Mine", 0, 0)
+scene "landing everywhere from 52" "look" seeds=1
+    for r in {8006, 8300, 8400, 8447, 8500, 8600, 8700, 8800, 8900, 8954, 9200, 9700, 9855, 9864, 9900, 9949}
+        room_stock(r)
+    moved(att, 52)
+    do_land(att, "Tiranoc City", 0, 0)
+    moved(att, 52)
+    do_land(att, "Great Oroist Temple", 0, 0)
+    moved(att, 52)
+    do_land(att, "Elzthuan Forest", 0, 0)
+    moved(att, 52)
+    do_land(att, "Mazori Farm", 0, 0)
+    moved(att, 52)
+    do_land(att, "Dres", 0, 0)
+    moved(att, 52)
+    do_land(att, "Colvian Farm", 0, 0)
+    moved(att, 52)
+    do_land(att, "St Alucia", 0, 0)
+    moved(att, 52)
+    do_land(att, "Meridius Memorial", 0, 0)
+    moved(att, 52)
+    do_land(att, "Desert of Illusion", 0, 0)
+    moved(att, 52)
+    do_land(att, "Plains of Confusion", 0, 0)
+    moved(att, 52)
+    do_land(att, "Turlon Fair", 0, 0)
+    moved(att, 52)
+    do_land(att, "Wetlands", 0, 0)
+    moved(att, 52)
+    do_land(att, "Kerberos", 0, 0)
+    moved(att, 52)
+    do_land(att, "Shaeras Mansion", 0, 0)
+    moved(att, 52)
+    do_land(att, "Slavinus Ravine", 0, 0)
+    moved(att, 52)
+    do_land(att, "Furian Citadel", 0, 0)
+scene "landing everywhere from 53" "look" seeds=1
+    for r in {2226, 2600, 2616, 2709, 2800, 2899, 2615}
+        room_stock(r)
+    moved(att, 53)
+    do_land(att, "Vegetos City", 0, 0)
+    moved(att, 53)
+    do_land(att, "Blood Dunes", 0, 0)
+    moved(att, 53)
+    do_land(att, "Ancestral Mountains", 0, 0)
+    moved(att, 53)
+    do_land(att, "Destopa Swamp", 0, 0)
+    moved(att, 53)
+    do_land(att, "Pride forest", 0, 0)
+    moved(att, 53)
+    do_land(att, "Pride Tower", 0, 0)
+    moved(att, 53)
+    do_land(att, "Ruby Cave", 0, 0)
+scene "landing everywhere from 54" "look" seeds=1
+    for r in {11600, 10182, 10474, 13300, 10203, 10922}
+        room_stock(r)
+    moved(att, 54)
+    do_land(att, "Senzu Village", 0, 0)
+    moved(att, 54)
+    do_land(att, "Guru's House", 0, 0)
+    moved(att, 54)
+    do_land(att, "Crystalline Cave", 0, 0)
+    moved(att, 54)
+    do_land(att, "Elder Village", 0, 0)
+    moved(att, 54)
+    do_land(att, "Frieza's Ship", 0, 0)
+    moved(att, 54)
+    do_land(att, "Kakureta Village", 0, 0)
+scene "landing everywhere from 55" "look" seeds=1
+    for r in {12010, 12103, 12300, 12400, 12480}
+        room_stock(r)
+    moved(att, 55)
+    do_land(att, "Haven City", 0, 0)
+    moved(att, 55)
+    do_land(att, "Serenity Lake", 0, 0)
+    moved(att, 55)
+    do_land(att, "Kaiju Forest", 0, 0)
+    moved(att, 55)
+    do_land(att, "Ortusian Temple", 0, 0)
+    moved(att, 55)
+    do_land(att, "Silent Glade", 0, 0)
+scene "landing everywhere from 56" "look" seeds=1
+    for r in {14008, 14100, 14200, 14300}
+        room_stock(r)
+    moved(att, 56)
+    do_land(att, "Yardra City", 0, 0)
+    moved(att, 56)
+    do_land(att, "Jade Forest", 0, 0)
+    moved(att, 56)
+    do_land(att, "Jade Cliffs", 0, 0)
+    moved(att, 56)
+    do_land(att, "Mount Valaria", 0, 0)
+scene "landing everywhere from 198" "look" seeds=1
+    for r in {17531, 7950, 17420}
+        room_stock(r)
+    moved(att, 198)
+    do_land(att, "Cerria Colony", 0, 0)
+    moved(att, 198)
+    do_land(att, "Crystalline Forest", 0, 0)
+    moved(att, 198)
+    do_land(att, "Fistarl Volcano", 0, 0)
+scene "landing everywhere from 57" "look" seeds=1
+    for r in {3412, 3520, 19600}
+        room_stock(r)
+    moved(att, 57)
+    do_land(att, "Utatlan City", 0, 0)
+    moved(att, 57)
+    do_land(att, "Zenith Jungle", 0, 0)
+    moved(att, 57)
+    do_land(att, "Ancient Castle", 0, 0)
+scene "landing everywhere from 58" "look" seeds=1
+    for r in {14904, 15655}
+        room_stock(r)
+    moved(att, 58)
+    do_land(att, "Aquis City", 0, 0)
+    moved(att, 58)
+    do_land(att, "Yunkai Pirate Base", 0, 0)
+scene "landing everywhere from 59" "look" seeds=1
+    for r in {16009, 16544, 16600}
+        room_stock(r)
+    moved(att, 59)
+    do_land(att, "Janacre", 0, 0)
+    moved(att, 59)
+    do_land(att, "Arlian Wasteland", 0, 0)
+    moved(att, 59)
+    do_land(att, "Arlia Mine", 0, 0)
+
+# walking: do_move
+scene "about to blow up" "south" seeds=1
+    char_plr_set(att, player_flag::selfd, true)
+scene "liquefied" "south" seeds=1
+    char_aff_set(att, aff_flag::liquefied, true)
+scene "fully charged" "south" seeds=1
+    char_set_charge(att, getMaxKI(att))
+scene "half charged" "south" seeds=1
+    char_set_charge(att, getMaxKI(att) * 0.505)
+scene "half charged, concentrating" "south" seeds=1
+    char_set_charge(att, getMaxKI(att) * 0.505)
+    char_set_skills_base(att, SKILL_CONCENTRATION, 100)
+scene "well charged" "south" seeds=1
+    char_set_charge(att, getMaxKI(att) * 0.45)
+scene "well charged, concentrating" "south" seeds=1
+    char_set_charge(att, getMaxKI(att) * 0.45)
+    char_set_skills_base(att, SKILL_CONCENTRATION, 80)
+scene "a third charged" "south" seeds=1
+    char_set_charge(att, getMaxKI(att) * 0.35)
+scene "a quarter charged" "south" seeds=1
+    char_set_charge(att, getMaxKI(att) * 0.25)
+scene "a quarter charged, concentrating" "south" seeds=1
+    char_set_charge(att, getMaxKI(att) * 0.25)
+    char_set_skills_base(att, SKILL_CONCENTRATION, 60)
+scene "uncharged" "south" seeds=1
+    char_set_charge(att, 0)
+scene "drunk" "south" seeds=4
+    char_set_charge(att, 0)
+    char_set_conditions(att, DRUNK, 12)
+scene "fighting" "south" fighting seeds=2
+    char_set_charge(att, 0)
+scene "piloting nothing" "south" seeds=1
+    char_set_charge(att, 0)
+    char_plr_set(att, player_flag::piloting, true)
+scene "in a healing tank" "south" seeds=1
+    char_set_charge(att, 0)
+    char_plr_set(att, player_flag::healt, true)
+scene "controlling an attack" "south" seeds=1
+    char_set_charge(att, 0)
+    let ball = thing_named("ball", ITEM_OTHER)
+    obj_set_kicharge(ball, 10)
+    obj_set_user(ball, att)
+scene "limbless" "south" seeds=1
+    char_set_charge(att, 0)
+    limbs(att, 0, 0, 0, 0)
+scene "absorbing" "south" seeds=1
+    char_set_charge(att, 0)
+    absorbed_by(victim, att)
+scene "being absorbed" "south" seeds=6
+    char_set_charge(att, 0)
+    absorbed_by(att, victim)
+    char_set_skills_base(victim, SKILL_ABSORB, 50)
+scene "eavesdropping" "south" seeds=1
+    char_set_charge(att, 0)
+    char_set_listenroom(att, 300)
+scene "watching the arena" "south" seeds=1
+    char_set_charge(att, 0)
+    char_prf_set(att, pref_flag::arenawatch, true)
+scene "in the space between" "south" seeds=1
+    char_set_charge(att, 0)
+    room_set_flag(ARENA, room_flag::space, true)
+scene "in gravity 10" "south" seeds=1
+    char_set_charge(att, 0)
+    room_set_gravity(ARENA, 10)
+scene "a bardock pupil in gravity 10" "south" seeds=1
+    char_set_charge(att, 0)
+    room_set_gravity(ARENA, 10)
+    char_set_class(att, CLASS_BARDOCK)
+scene "in gravity 20" "south" seeds=1
+    char_set_charge(att, 0)
+    room_set_gravity(ARENA, 20)
+scene "in gravity 30" "south" seeds=1
+    char_set_charge(att, 0)
+    room_set_gravity(ARENA, 30)
+scene "in gravity 40" "south" seeds=1
+    char_set_charge(att, 0)
+    room_set_gravity(ARENA, 40)
+scene "in gravity 50" "south" seeds=1
+    char_set_charge(att, 0)
+    room_set_gravity(ARENA, 50)
+scene "in gravity 100" "south" seeds=1
+    char_set_charge(att, 0)
+    room_set_gravity(ARENA, 100)
+scene "in gravity 200" "south" seeds=1
+    char_set_charge(att, 0)
+    room_set_gravity(ARENA, 200)
+scene "in gravity 300" "south" seeds=1
+    char_set_charge(att, 0)
+    room_set_gravity(ARENA, 300)
+scene "in gravity 400" "south" seeds=1
+    char_set_charge(att, 0)
+    room_set_gravity(ARENA, 400)
+scene "in gravity 500" "south" seeds=1
+    char_set_charge(att, 0)
+    room_set_gravity(ARENA, 500)
+scene "in gravity 1000" "south" seeds=1
+    char_set_charge(att, 0)
+    room_set_gravity(ARENA, 1000)
+scene "in gravity 5000" "south" seeds=1
+    char_set_charge(att, 0)
+    room_set_gravity(ARENA, 5000)
+scene "in gravity 10000" "south" seeds=1
+    char_set_charge(att, 0)
+    room_set_gravity(ARENA, 10000)
+scene "in gravity 15" "south" seeds=1
+    char_set_charge(att, 0)
+    room_set_gravity(ARENA, 15)
+scene "legless, with a worn left arm" "south" seeds=2
+    char_set_charge(att, 0)
+    limbs(att, 0, 30, 0, 0)
+scene "legless, with a ruined left arm" "south" seeds=2
+    char_set_charge(att, 0)
+    limbs(att, 0, 3, 0, 0)
+scene "legless, with a worn right arm" "south" seeds=2
+    char_set_charge(att, 0)
+    limbs(att, 30, 0, 0, 0)
+scene "legless, with a ruined right arm" "south" seeds=2
+    char_set_charge(att, 0)
+    limbs(att, 3, 0, 0, 0)
+scene "legless, with worn arms" "south" seeds=2
+    char_set_charge(att, 0)
+    limbs(att, 30, 30, 0, 0)
+scene "legless, with ruined arms" "south" seeds=2
+    char_set_charge(att, 0)
+    limbs(att, 3, 3, 0, 0)
+scene "legless, with good arms" "south" seeds=1
+    char_set_charge(att, 0)
+    limbs(att, 90, 90, 0, 0)
+scene "on a worn left leg" "south" seeds=2
+    char_set_charge(att, 0)
+    limbs(att, 90, 90, 0, 30)
+scene "on a ruined left leg" "south" seeds=2
+    char_set_charge(att, 0)
+    limbs(att, 90, 90, 0, 3)
+scene "on a worn right leg" "south" seeds=2
+    char_set_charge(att, 0)
+    limbs(att, 90, 90, 30, 0)
+scene "on a ruined right leg" "south" seeds=2
+    char_set_charge(att, 0)
+    limbs(att, 90, 90, 3, 0)
+scene "on a good right leg" "south" seeds=1
+    char_set_charge(att, 0)
+    limbs(att, 90, 90, 90, 0)
+scene "flying, legless" "south" seeds=1
+    char_set_charge(att, 0)
+    limbs(att, 90, 90, 0, 0)
+    flying(att)
+scene "resting" "south" seeds=1
+    char_set_charge(att, 0)
+    char_set_position(att, POS_RESTING)
+scene "resting on a bed" "south" seeds=1
+    char_set_charge(att, 0)
+    seated_on(att, ITEM_BED, POS_RESTING)
+scene "sitting" "south" seeds=1
+    char_set_charge(att, 0)
+    char_set_position(att, POS_SITTING)
+scene "sitting on a chair" "south" seeds=1
+    char_set_charge(att, 0)
+    seated_on(att, ITEM_CHAIR)
+scene "in character" "south" seeds=1
+    char_set_charge(att, 0)
+    char_set_rdisplay(att, "is here, smiling")
+scene "in no character" "south" seeds=1
+    char_set_charge(att, 0)
+    char_set_rdisplay(att, "Empty")
+scene "watching the dummy go" "look" seeds=1
+    for c in room_people(ARENA)
+        if char_is_npc(c) && isname("dummy", char_get_alias(c))
+            do_move(c, "", 0, SCMD_SOUTH)
+            break
+
+# walking: perform_move
+scene "" "north" seeds=1
+    char_set_charge(att, 0)
+scene "by a hidden door" "south" seeds=1
+    char_set_charge(att, 0)
+    door_south(exit_flag::isdoor | exit_flag::closed | exit_flag::secret)
+scene "by a closed door" "south" seeds=1
+    char_set_charge(att, 0)
+    door_south(exit_flag::isdoor | exit_flag::closed)
+scene "by a closed nameless door" "south" seeds=1
+    char_set_charge(att, 0)
+    door_south(exit_flag::isdoor | exit_flag::closed, "")
+scene "by a way to the void" "east" seeds=1
+    char_set_charge(att, 0)
+    exit_to(EAST, 0)
+scene "by a way to limbo" "east" seeds=1
+    char_set_charge(att, 0)
+    exit_to(EAST, 1)
+scene "by a way nowhere" "east" seeds=1
+    char_set_charge(att, 0)
+    exit_to(EAST, NO_ROOM)
+scene "by a glacial wall" "south" seeds=1
+    char_set_charge(att, 0)
+    obj_set_cost(thing_named("wall", ITEM_OTHER, {}, 79), SOUTH)
+scene "by a glacial wall the other way" "south" seeds=1
+    char_set_charge(att, 0)
+    obj_set_cost(thing_named("wall", ITEM_OTHER, {}, 79), NORTH)
+scene "followed" "south" seeds=1
+    char_set_charge(att, 0)
+    group(att, helper)
+scene "followed by a sleeper" "south" seeds=1
+    char_set_charge(att, 0)
+    group(att, helper)
+    asleep(helper)
+scene "in a flash, followed" "south" seeds=1
+    char_set_charge(att, 0)
+    add_follower(helper, att)
+    char_aff_set(att, aff_flag::zanzoken, true)
+scene "in a flash, followed in a flash" "south" seeds=1
+    char_set_charge(att, 0)
+    add_follower(helper, att)
+    char_aff_set(att, aff_flag::zanzoken, true)
+    char_aff_set(helper, aff_flag::zanzoken, true)
+scene "in a flash, followed by the group" "south" seeds=1
+    char_set_charge(att, 0)
+    group(att, helper)
+    char_aff_set(att, aff_flag::zanzoken, true)
+scene "sneaking" "south" seeds=4
+    char_set_charge(att, 0)
+    char_aff_set(att, aff_flag::sneak, true)
+    char_set_skills_base(att, SKILL_MOVE_SILENTLY, 50)
+scene "sneaking clumsily" "south" seeds=4
+    char_set_charge(att, 0)
+    char_aff_set(att, aff_flag::sneak, true)
+scene "sneaking clumsily, without slots" "south" seeds=1
+    char_set_charge(att, 0)
+    char_aff_set(att, aff_flag::sneak, true)
+    char_set_skill_slots(att, 0)
+scene "hiding" "south" seeds=2
+    char_set_charge(att, 0)
+    char_aff_set(att, aff_flag::hide, true)
+    char_set_skills_base(att, SKILL_HIDE, 50)
+
+# walking: do_simple_move
+scene "charmed by the dummy" "south" seeds=1
+    char_set_charge(att, 0)
+    for c in room_people(ARENA)
+        if char_is_npc(c) && isname("dummy", char_get_alias(c))
+            add_follower(att, c)
+            break
+    char_aff_set(att, aff_flag::charm, true)
+scene "in the sky, flightless" "east" seeds=1
+    char_set_charge(att, 0)
+    room_to(EAST, 81)
+    room_set_sector_type(ARENA, SECT_FLYING)
+    exit_to(DOWN, 300)
+scene "flightless, below the sky" "up" seeds=1
+    char_set_charge(att, 0)
+    room_to(UP, 81, SECT_FLYING)
+scene "flying, below the sky" "up" seeds=1
+    char_set_charge(att, 0)
+    room_to(UP, 81, SECT_FLYING)
+    flying(att)
+    focused(att)
+scene "flying spent, below the sky" "up" seeds=1
+    char_set_charge(att, 0)
+    room_to(UP, 81, SECT_FLYING)
+    flying(att)
+    drained(att)
+scene "an android flying, below the sky" "up" seeds=1
+    char_set_charge(att, 0)
+    room_to(UP, 81, SECT_FLYING)
+    flying(att)
+    char_set_race(att, RACE_ANDROID)
+scene "with a flying charm, below the sky" "up" seeds=1
+    char_set_charge(att, 0)
+    room_to(UP, 81, SECT_FLYING)
+    obj_aff_set(holding(att, "feather"), aff_flag::flying, true)
+scene "walking anywhere, below the sky" "up" seeds=1
+    char_set_charge(att, 0)
+    room_to(UP, 81, SECT_FLYING)
+    admin_set(att, ADMLVL_IMPL)
+scene "by the sea" "east" seeds=1
+    char_set_charge(att, 0)
+    room_to(EAST, 81, SECT_WATER_NOSWIM)
+scene "tired, by the sea" "east" seeds=1
+    char_set_charge(att, 0)
+    room_to(EAST, 81, SECT_WATER_NOSWIM)
+    laden(att)
+    tired(att, 0)
+scene "a kanassan, by the sea" "east" seeds=1
+    char_set_charge(att, 0)
+    room_to(EAST, 81, SECT_WATER_NOSWIM)
+    char_set_race(att, RACE_KANASSAN)
+scene "an icer, by the sea" "east" seeds=1
+    char_set_charge(att, 0)
+    room_to(EAST, 81, SECT_WATER_NOSWIM)
+    char_set_race(att, RACE_ICER)
+scene "flying, by the sea" "east" seeds=1
+    char_set_charge(att, 0)
+    room_to(EAST, 81, SECT_WATER_NOSWIM)
+    flying(att)
+    focused(att)
+scene "in space" "east" seeds=1
+    char_set_charge(att, 0)
+    room_to(EAST, 81)
+    room_set_flag(ARENA, room_flag::space, true)
+    admin_set(att, ADMLVL_IMMORT)
+scene "spent, in space" "east" seeds=1
+    char_set_charge(att, 0)
+    room_to(EAST, 81)
+    room_set_flag(ARENA, room_flag::space, true)
+    admin_set(att, ADMLVL_IMMORT)
+    drained(att)
+scene "an android in space" "east" seeds=1
+    char_set_charge(att, 0)
+    room_to(EAST, 81)
+    room_set_flag(ARENA, room_flag::space, true)
+    char_set_race(att, RACE_ANDROID)
+    admin_set(att, ADMLVL_IMMORT)
+scene "by deep water" "east" seeds=1
+    char_set_charge(att, 0)
+    room_to(EAST, 81, SECT_UNDERWATER)
+scene "breathless, by deep water" "east" seeds=1
+    char_set_charge(att, 0)
+    room_to(EAST, 81, SECT_UNDERWATER)
+    drained(att)
+scene "breathless and hurt, by deep water" "east" seeds=1
+    char_set_charge(att, 0)
+    room_to(EAST, 81, SECT_UNDERWATER)
+    drained(att)
+    decCurHealthPercent(att, 0.97, 1)
+scene "a gilled majin, by deep water" "east" seeds=1
+    char_set_charge(att, 0)
+    room_to(EAST, 81, SECT_UNDERWATER)
+    char_set_race(att, RACE_MAJIN)
+    drained(att)
+scene "a tsuna's student, by deep water" "east" seeds=1
+    char_set_charge(att, 0)
+    room_to(EAST, 81, SECT_UNDERWATER)
+    char_set_class(att, CLASS_TSUNA)
+    group(att, helper)
+scene "a beginner" "south" seeds=1
+    char_set_charge(att, 0)
+    char_set_class_level(att, 1)
+scene "exhausted" "south" seeds=1
+    char_set_charge(att, 0)
+    room_set_gravity(ARENA, 15)
+    tired(att, 0)
+scene "exhausted, following" "south" seeds=1
+    char_set_charge(helper, 0)
+    room_set_gravity(ARENA, 15)
+    add_follower(att, helper)
+    tired(att, 0)
+    command_interpreter(helper, "south")
+scene "flying unskilled" "south" seeds=1
+    char_set_charge(att, 0)
+    flying(att)
+    focused(att, 0)
+scene "flying, concentrating" "south" seeds=1
+    char_set_charge(att, 0)
+    flying(att)
+    char_set_skills_base(att, SKILL_CONCENTRATION, 50)
+scene "flying, focused" "south" seeds=1
+    char_set_charge(att, 0)
+    flying(att)
+    focused(att)
+scene "flying, focused and concentrating" "south" seeds=1
+    char_set_charge(att, 0)
+    flying(att)
+    focused(att)
+    char_set_skills_base(att, SKILL_CONCENTRATION, 50)
+scene "flying, spent" "south" seeds=1
+    char_set_charge(att, 0)
+    flying(att)
+    drained(att)
+scene "by a hard way" "south" seeds=1
+    char_set_charge(att, 0)
+    let e = room_get_dir_option(ARENA, SOUTH)
+    e.dcskill = SKILL_SURVIVAL
+    e.dcmove = 500
+scene "by a hard way, flying" "south" seeds=1
+    char_set_charge(att, 0)
+    flying(att)
+    focused(att)
+    let e = room_get_dir_option(ARENA, SOUTH)
+    e.dcskill = SKILL_SURVIVAL
+    e.dcmove = 500
+scene "by a way a skill eases" "south" seeds=1
+    char_set_charge(att, 0)
+    let e = room_get_dir_option(ARENA, SOUTH)
+    e.dcskill = SKILL_SURVIVAL
+    e.dcmove = -50
+scene "in an atrium" "south" seeds=1
+    char_set_charge(att, 0)
+    room_set_flag(ARENA, room_flag::atrium, true)
+scene "by a tunnel" "south" seeds=1
+    char_set_charge(att, 0)
+    room_set_flag(300, room_flag::tunnel, true)
+    world.config_info.play.tunnel_size = 1
+    away(victim)
+scene "by a wide tunnel" "south" seeds=1
+    char_set_charge(att, 0)
+    room_set_flag(300, room_flag::tunnel, true)
+    world.config_info.play.tunnel_size = 1
+    away(victim)
+    world.config_info.play.tunnel_size = 2
+    away(helper)
+scene "by a god's room" "south" seeds=1
+    char_set_charge(att, 0)
+    room_set_flag(300, room_flag::godroom, true)
+scene "by a zone for the seasoned" "east" seeds=1
+    char_set_charge(att, 0)
+    room_to(EAST, 1960)
+    room_get_zone(1960).min_level = 50
+scene "by a zone for beginners" "east" seeds=1
+    char_set_charge(att, 0)
+    room_to(EAST, 1960)
+    room_get_zone(1960).max_level = 10
+scene "by a closed zone" "east" seeds=1
+    char_set_charge(att, 0)
+    room_to(EAST, 1960)
+    zone_set_flag(room_get_zone(1960), zone_flag::closed, true)
+scene "an immortal, by a zone closed to all" "east" seeds=1
+    char_set_charge(att, 0)
+    room_to(EAST, 1960)
+    zone_set_flag(room_get_zone(1960), zone_flag::noimmort, true)
+    admin_set(att, ADMLVL_IMMORT)
+scene "an immortal, by a quest zone" "east" seeds=1
+    char_set_charge(att, 0)
+    room_to(EAST, 1960)
+    zone_set_flag(room_get_zone(1960), zone_flag::quest, true)
+    admin_set(att, ADMLVL_IMMORT)
+scene "flying" "south" seeds=1
+    char_set_charge(att, 0)
+    flying(att)
+    focused(att)
+scene "dragging someone" "south" seeds=1
+    char_set_charge(att, 0)
+    dragging(att, victim)
+    asleep(victim)
+scene "dragging someone on a bed" "south" seeds=1
+    char_set_charge(att, 0)
+    dragging(att, victim)
+    seated_on(victim, ITEM_BED, POS_SLEEPING)
+scene "dragging someone knocked out" "south" seeds=1
+    char_set_charge(att, 0)
+    dragging(att, victim)
+    char_aff_set(victim, aff_flag::knocked, true)
+scene "dragging the dummy" "south" seeds=1
+    char_set_charge(att, 0)
+    for c in room_people(ARENA)
+        if char_is_npc(c) && isname("dummy", char_get_alias(c))
+            dragging(att, c)
+            break
+scene "carrying someone" "south" seeds=1
+    char_set_charge(att, 0)
+    carrying(att, victim)
+scene "carrying someone knocked out" "south" seeds=1
+    char_set_charge(att, 0)
+    carrying(att, victim)
+    char_aff_set(victim, aff_flag::knocked, true)
+scene "into another zone" "east" seeds=1
+    char_set_charge(att, 0)
+    room_to(EAST, 1960)
+scene "by lava" "east" seeds=1
+    char_set_charge(att, 0)
+    room_to(EAST, 81)
+    room_set_geffect(81, 6)
+scene "hurt, by lava" "east" seeds=1
+    char_set_charge(att, 0)
+    room_to(EAST, 81)
+    room_set_geffect(81, 6)
+    decCurHealthPercent(att, 0.97, 1)
+scene "a demon, by lava" "east" seeds=1
+    char_set_charge(att, 0)
+    room_to(EAST, 81)
+    room_set_geffect(81, 6)
+    char_set_race(att, RACE_DEMON)
+scene "dragging someone, by lava" "east" seeds=1
+    char_set_charge(att, 0)
+    room_to(EAST, 81)
+    room_set_geffect(81, 6)
+    dragging(att, victim)
+    asleep(victim)
+scene "dragging someone hurt, by lava" "east" seeds=1
+    char_set_charge(att, 0)
+    room_to(EAST, 81)
+    room_set_geffect(81, 6)
+    dragging(att, victim)
+    asleep(victim)
+    decCurHealthPercent(victim, 1, 0)
+scene "fighting, by a way" "east" fighting seeds=4
+    char_set_charge(att, 0)
+    room_to(EAST, 81)
+    char_set_class_level(att, 100)
+
+# doors
+scene "" "open" seeds=1
+scene "" "open door" seeds=1
+scene "" "open door sideways" seeds=1
+scene "" "open door east" seeds=1
+scene "by a gate" "open door south" seeds=1
+    door_south(exit_flag::isdoor | exit_flag::closed, "gate")
+scene "by a nameless door" "open door south" seeds=1
+    door_south(exit_flag::isdoor | exit_flag::closed, "")
+scene "by a closed door" "open door" seeds=1
+    door_south(exit_flag::isdoor | exit_flag::closed)
+scene "by a closed door" "open door s" seeds=1
+    door_south(exit_flag::isdoor | exit_flag::closed)
+scene "by a closed door alone" "open door" seeds=1
+    door_south(exit_flag::isdoor | exit_flag::closed, "door", -1, false)
+scene "by an open door" "open door" seeds=1
+    door_south(exit_flag::isdoor)
+scene "by an open door" "close door" seeds=1
+    door_south(exit_flag::isdoor)
+scene "by a closed door" "close door" seeds=1
+    door_south(exit_flag::isdoor | exit_flag::closed)
+scene "by a locked door" "open door" seeds=1
+    door_south(exit_flag::isdoor | exit_flag::closed | exit_flag::locked)
+scene "by a locked door" "unlock door" seeds=1
+    door_south(exit_flag::isdoor | exit_flag::closed | exit_flag::locked, "door", 72)
+scene "with the key, by a locked door" "unlock door" seeds=1
+    door_south(exit_flag::isdoor | exit_flag::closed | exit_flag::locked, "door", 72)
+    keyed(att, 72)
+scene "with the key worn, by a locked door" "unlock door" seeds=1
+    door_south(exit_flag::isdoor | exit_flag::closed | exit_flag::locked, "door", 72)
+    scouter_on(att)
+    renumber(char_get_equipment(att, WEAR_EYE), 72)
+scene "by a door that needs no key" "unlock door" seeds=1
+    door_south(exit_flag::isdoor | exit_flag::closed | exit_flag::locked, "door", 1)
+scene "keyless, an implementor, by a locked door" "unlock door" seeds=1
+    door_south(exit_flag::isdoor | exit_flag::closed | exit_flag::locked, "door", 72)
+    admin_set(att, ADMLVL_IMPL)
+scene "by a closed door" "unlock door" seeds=1
+    door_south(exit_flag::isdoor | exit_flag::closed, "door", 72)
+scene "with the key, by a closed door" "lock door" seeds=1
+    door_south(exit_flag::isdoor | exit_flag::closed, "door", 72)
+    keyed(att, 72)
+scene "with the key, by a locked door" "lock door" seeds=1
+    door_south(exit_flag::isdoor | exit_flag::closed | exit_flag::locked, "door", 72)
+    keyed(att, 72)
+scene "by a wall" "open wall" seeds=1
+    door_south({}, "wall")
+scene "unskilled, by a locked door" "pick door" seeds=1
+    door_south(exit_flag::isdoor | exit_flag::closed | exit_flag::locked, "door", 72)
+scene "skilled without a kit, by a locked door" "pick door" seeds=1
+    door_south(exit_flag::isdoor | exit_flag::closed | exit_flag::locked, "door", 72)
+    char_set_skills_base(att, SKILL_OPEN_LOCK, 100)
+scene "with a broken kit, by a locked door" "pick door" seeds=1
+    door_south(exit_flag::isdoor | exit_flag::closed | exit_flag::locked, "door", 72)
+    char_set_skills_base(att, SKILL_OPEN_LOCK, 100)
+    obj_extra_set(carries_as(att, 18, "kit"), extra_flag::broken, true)
+scene "a picker, by a keyless lock" "pick door" seeds=1
+    door_south(exit_flag::isdoor | exit_flag::closed | exit_flag::locked, "door", -1)
+    picker(att)
+scene "a picker, by a pickproof lock" "pick door" seeds=1
+    door_south(exit_flag::isdoor | exit_flag::closed | exit_flag::locked | exit_flag::pickproof, "door", 72)
+    picker(att)
+scene "a tired picker, by a locked door" "pick door" seeds=1
+    door_south(exit_flag::isdoor | exit_flag::closed | exit_flag::locked, "door", 72)
+    picker(att)
+    tired(att, 0)
+scene "a picker, by a locked door" "pick door" seeds=4
+    door_south(exit_flag::isdoor | exit_flag::closed | exit_flag::locked, "door", 72)
+    picker(att)
+scene "a poor picker, by a locked door" "pick door" seeds=2
+    door_south(exit_flag::isdoor | exit_flag::closed | exit_flag::locked, "door", 72)
+    picker(att, 1)
+scene "a picker, by a hard lock" "pick door" seeds=2
+    door_south(exit_flag::isdoor | exit_flag::closed | exit_flag::locked, "door", 72).dclock = 1
+    picker(att)
+scene "a picker, by an unlocked door" "pick door" seeds=1
+    door_south(exit_flag::isdoor | exit_flag::closed, "door", 72)
+    picker(att)
+scene "with a closed bag" "open bag" seeds=1
+    obj_set_value(holding(att, "bag", ITEM_CONTAINER), VAL_CONTAINER_FLAGS, cont_value(container_flag::closeable, container_flag::closed))
+scene "with an open bag" "close bag" seeds=1
+    obj_set_value(holding(att, "bag", ITEM_CONTAINER), VAL_CONTAINER_FLAGS, cont_value(container_flag::closeable))
+scene "with a locked bag" "unlock bag" seeds=1
+    obj_set_value(holding(att, "bag", ITEM_CONTAINER), VAL_CONTAINER_FLAGS, cont_value(container_flag::closeable, container_flag::closed, container_flag::locked))
+    keyed(att, 0)
+scene "with a closed bag and its key" "lock bag" seeds=1
+    let b = holding(att, "bag", ITEM_CONTAINER)
+    obj_set_value(b, VAL_CONTAINER_FLAGS, cont_value(container_flag::closeable, container_flag::closed))
+    obj_set_value(b, VAL_KEY_KEYCODE, 72)
+    keyed(att, 72)
+scene "a picker, with a locked bag" "pick bag" seeds=4
+    let b = holding(att, "bag", ITEM_CONTAINER)
+    obj_set_value(b, VAL_CONTAINER_FLAGS, cont_value(container_flag::closeable, container_flag::closed, container_flag::locked))
+    obj_set_value(b, VAL_KEY_KEYCODE, 72)
+    picker(att)
+scene "by a closed chest" "open chest" seeds=1
+    obj_set_value(chest, VAL_CONTAINER_FLAGS, cont_value(container_flag::closeable, container_flag::closed))
+scene "with a rock" "open rock" seeds=1
+    holding(att, "rock")
+scene "with an unclosable bag" "close bag" seeds=1
+    holding(att, "bag", ITEM_CONTAINER)
+
+# ship hatches and the ships they open from
+scene "aboard a ship, by its hatch" "open hatch" seeds=1
+    ship_at(att, 19250, true)
+scene "aboard a ship in space, by its hatch" "open hatch" seeds=1
+    ship_at(att, 19250, true, true)
+scene "aboard a car, by its hatch" "open hatch" seeds=1
+    ship_at(att, 19150, true)
+scene "aboard a ship, by its open hatch" "close hatch" seeds=1
+    ship_at(att, 19250, true, false, false)
+scene "aboard a ship in space, by its open hatch" "close hatch" seeds=1
+    ship_at(att, 19250, true, true, false)
+scene "aboard a car, by its open hatch" "close hatch" seeds=1
+    ship_at(att, 19150, true, false, false)
+scene "aboard a ship, by its hatch" "lock hatch" seeds=1
+    ship_at(att, 19250, true)
+scene "aboard a ship, by its locked hatch" "unlock hatch" seeds=1
+    ship_at(att, 19250, true, false, true, true)
+scene "a picker aboard a ship, by its locked hatch" "pick hatch" seeds=1
+    ship_at(att, 19250, true, false, true, true)
+    picker(att)
+scene "by a ship" "open ship" seeds=1
+    ship_at(att, 19250, false)
+scene "by a ship in space" "open ship" seeds=1
+    ship_at(att, 19250, false, true)
+scene "by a car" "open ship" seeds=1
+    ship_at(att, 19150, false)
+scene "by an open ship" "close ship" seeds=1
+    ship_at(att, 19250, false, false, false)
+scene "by an open ship in space" "close ship" seeds=1
+    ship_at(att, 19250, false, true, false)
+scene "by an open car" "close ship" seeds=1
+    ship_at(att, 19150, false, false, false)
+scene "by a ship" "lock ship" seeds=1
+    ship_at(att, 19250, false)
+scene "by a locked ship" "unlock ship" seeds=1
+    ship_at(att, 19250, false, false, true, true)
+scene "a picker by a locked ship" "pick ship" seeds=1
+    ship_at(att, 19250, false, false, true, true)
+    picker(att)
+scene "aboard a ship, by its open hatch" "leave" seeds=1
+    ship_at(att, 19250, true, false, false)
+scene "aboard a ship, by its closed hatch" "leave" seeds=1
+    ship_at(att, 19250, true)
+scene "by an open ship" "enter ship" seeds=1
+    ship_at(att, 19250, false, false, false)
+
+# enter
+scene "" "enter" seeds=1
+scene "indoors" "enter" seeds=1
+    room_set_flag(ARENA, room_flag::indoors, true)
+scene "by a way in" "enter" seeds=1
+    room_set_flag(300, room_flag::indoors, true)
+scene "by a closed way in" "enter" seeds=1
+    room_set_flag(300, room_flag::indoors, true)
+    door_south(exit_flag::isdoor | exit_flag::closed)
+scene "" "enter hut" seeds=1
+scene "by a hut's door" "enter hut" seeds=1
+    door_south(exit_flag::isdoor, "hut door")
+scene "by a portal" "enter portal" seeds=1
+    thing_named("portal", ITEM_PORTAL, {{VAL_PORTAL_DEST, 300}})
+scene "with a portal" "enter portal" seeds=1
+    obj_set_value(holding(att, "portal", ITEM_PORTAL), VAL_PORTAL_DEST, 300)
+scene "wearing a portal" "enter portal" seeds=1
+    obj_set_type_flag(scouter_on(att), ITEM_PORTAL)
+    obj_set_name(char_get_equipment(att, WEAR_EYE), "portal")
+    obj_set_value(char_get_equipment(att, WEAR_EYE), VAL_PORTAL_DEST, 300)
+scene "by a closed portal" "enter portal" seeds=1
+    thing_named("portal", ITEM_PORTAL, {{VAL_PORTAL_DEST, 300}, {VAL_CONTAINER_FLAGS, cont_value(container_flag::closed)}})
+scene "by a portal to nowhere" "enter portal" seeds=1
+    thing_named("portal", ITEM_PORTAL, {{VAL_PORTAL_DEST, -1}})
+scene "by a portal to a gone room" "enter portal" seeds=1
+    thing_named("portal", ITEM_PORTAL, {{VAL_PORTAL_DEST, 31999}})
+scene "by a rock" "enter rock" seeds=1
+    thing_named("rock", ITEM_OTHER)
+scene "by a pod" "enter pod" seeds=1
+    room_stock(45001)
+    thing_named("pod", ITEM_VEHICLE, {{VAL_PORTAL_DEST, 45001}})
+scene "by a full pod" "enter pod" seeds=1
+    room_stock(45001)
+    thing_named("pod", ITEM_VEHICLE, {{VAL_PORTAL_DEST, 45001}})
+    moved(victim, 45001)
+scene "followed, by a portal" "enter portal" seeds=1
+    thing_named("portal", ITEM_PORTAL, {{VAL_PORTAL_DEST, 300}})
+    group(att, helper)
+scene "dragging and carrying, by a portal" "enter portal" seeds=1
+    thing_named("portal", ITEM_PORTAL, {{VAL_PORTAL_DEST, 300}})
+    dragging(att, victim)
+    asleep(victim)
+    carrying(att, helper)
+    seated_on(victim, ITEM_BED, POS_SLEEPING)
+scene "dragging the dummy, by a portal" "enter portal" seeds=1
+    thing_named("portal", ITEM_PORTAL, {{VAL_PORTAL_DEST, 300}})
+    for c in room_people(ARENA)
+        if char_is_npc(c) && isname("dummy", char_get_alias(c))
+            dragging(att, c)
+            break
+scene "exhausted, by a portal" "enter portal" seeds=1
+    thing_named("portal", ITEM_PORTAL, {{VAL_PORTAL_DEST, 300}})
+    room_set_gravity(ARENA, 15)
+    tired(att, 0)
+scene "charmed, by a portal" "enter portal" seeds=1
+    thing_named("portal", ITEM_PORTAL, {{VAL_PORTAL_DEST, 300}})
+    add_follower(att, victim)
+    char_aff_set(att, aff_flag::charm, true)
+scene "by a portal to a god's room" "enter portal" seeds=1
+    thing_named("portal", ITEM_PORTAL, {{VAL_PORTAL_DEST, 300}})
+    room_set_flag(300, room_flag::godroom, true)
+scene "by a portal to a tunnel" "enter portal" seeds=1
+    thing_named("portal", ITEM_PORTAL, {{VAL_PORTAL_DEST, 300}})
+    room_set_flag(300, room_flag::tunnel, true)
+    world.config_info.play.tunnel_size = 1
+    away(victim)
+scene "in an atrium, by a portal" "enter portal" seeds=1
+    thing_named("portal", ITEM_PORTAL, {{VAL_PORTAL_DEST, 300}})
+    room_set_flag(ARENA, room_flag::atrium, true)
+
+# leave
+scene "in a healing tank" "leave" seeds=1
+    char_plr_set(att, player_flag::healt, true)
+scene "outside" "leave" seeds=1
+    room_set_sector_type(ARENA, SECT_FIELD)
+scene "indoors" "leave" seeds=1
+    room_set_flag(ARENA, room_flag::indoors, true)
+    room_set_flag(300, room_flag::indoors, true)
+scene "indoors, by a way out" "leave" seeds=1
+    room_set_flag(ARENA, room_flag::indoors, true)
+scene "by a portal out" "leave" seeds=1
+    thing_named("portal", ITEM_PORTAL, {{VAL_PORTAL_DEST, 300}})
+scene "by a closed portal out" "leave" seeds=1
+    thing_named("portal", ITEM_PORTAL, {{VAL_PORTAL_DEST, 300}, {VAL_CONTAINER_FLAGS, cont_value(container_flag::closed)}})
+scene "by a portal out to nowhere" "leave" seeds=1
+    thing_named("portal", ITEM_PORTAL, {{VAL_PORTAL_DEST, -1}})
+scene "by a portal out to a gone room" "leave" seeds=1
+    thing_named("portal", ITEM_PORTAL, {{VAL_PORTAL_DEST, 31999}})
+scene "by a hatch to no ship" "leave" seeds=1
+    thing_named("hatch", ITEM_HATCH, {{VAL_HATCH_DEST, 72}})
+scene "by a hatch" "leave" seeds=1
+    thing_named("hatch", ITEM_HATCH, {{VAL_HATCH_DEST, 71}})
+    obj_to_room(read_object(71), 300)
+    obj_set_action_description(first_obj_in(ARENA), "You climb out.")
+scene "by a hatch of a ship nowhere" "leave" seeds=1
+    thing_named("hatch", ITEM_HATCH, {{VAL_HATCH_DEST, 71}})
+    obj_to_char(read_object(71), android)
+scene "followed, dragging and carrying, by a portal out" "leave" seeds=1
+    thing_named("portal", ITEM_PORTAL, {{VAL_PORTAL_DEST, 300}})
+    group(att, helper)
+    dragging(att, victim)
+    seated_on(victim, ITEM_BED, POS_SLEEPING)
+scene "carrying someone on a bed, by a portal out" "leave" seeds=1
+    thing_named("portal", ITEM_PORTAL, {{VAL_PORTAL_DEST, 300}})
+    carrying(att, victim)
+    seated_on(victim, ITEM_BED, POS_SLEEPING)
+scene "dragging the dummy, by a portal out" "leave" seeds=1
+    thing_named("portal", ITEM_PORTAL, {{VAL_PORTAL_DEST, 300}})
+    for c in room_people(ARENA)
+        if char_is_npc(c) && isname("dummy", char_get_alias(c))
+            dragging(att, c)
+            break
+scene "exhausted, by a portal out" "leave" seeds=1
+    thing_named("portal", ITEM_PORTAL, {{VAL_PORTAL_DEST, 300}})
+    room_set_gravity(ARENA, 15)
+    tired(att, 0)
+
+# fly
+scene "absorbing" "fly" seeds=1
+    absorbed_by(victim, att)
+scene "in a healing tank" "fly" seeds=1
+    char_plr_set(att, player_flag::healt, true)
+scene "piloting" "fly" seeds=1
+    char_plr_set(att, player_flag::piloting, true)
+scene "unfocused" "fly" seeds=1
+    focused(att, 10)
+scene "an android" "fly" seeds=1
+    char_set_race(att, RACE_ANDROID)
+scene "focused, flying" "fly" seeds=1
+    focused(att)
+    flying(att)
+scene "focused, flying in the sky" "fly" seeds=1
+    focused(att)
+    flying(att)
+    room_set_sector_type(ARENA, SECT_FLYING)
+    exit_to(DOWN, 300)
+scene "focused, flying in the sky above the sea" "fly" seeds=1
+    focused(att)
+    flying(att)
+    room_set_sector_type(ARENA, SECT_FLYING)
+    room_to(DOWN, 81, SECT_WATER_NOSWIM)
+    laden(att)
+scene "focused, flying in the sky above the sea, hurt" "fly" seeds=1
+    focused(att)
+    flying(att)
+    room_set_sector_type(ARENA, SECT_FLYING)
+    room_to(DOWN, 81, SECT_WATER_NOSWIM)
+    decCurHealthPercent(att, 0.8, 1)
+scene "focused, flying in the sky, carrying someone" "fly" seeds=1
+    focused(att)
+    flying(att)
+    room_set_sector_type(ARENA, SECT_FLYING)
+    exit_to(DOWN, 300)
+    carrying(att, victim)
+scene "focused, flying in space" "fly" seeds=1
+    focused(att)
+    flying(att)
+    room_set_sector_type(ARENA, SECT_SPACE)
+scene "focused, spent" "fly" seeds=1
+    focused(att)
+    drained(att)
+scene "focused" "fly" seeds=1
+    focused(att)
+scene "focused, seated" "fly" seeds=1
+    focused(att)
+    seated_on(att, ITEM_CHAIR)
+scene "focused" "fly high" seeds=1
+    focused(att)
+scene "focused, spent" "fly high" seeds=1
+    focused(att)
+    drained(att)
+scene "focused, resting" "fly high" seeds=1
+    focused(att)
+    seated_on(att, ITEM_BED, POS_RESTING)
+scene "focused" "fly sideways" seeds=1
+    focused(att)
+scene "focused, indoors" "fly space" seeds=1
+    room_set_sector_type(ARENA, SECT_FIELD)
+    focused(att)
+    room_set_flag(ARENA, room_flag::indoors, true)
+scene "focused, weary" "fly space" seeds=1
+    room_set_sector_type(ARENA, SECT_FIELD)
+    focused(att)
+    decCurKI(att, getMaxKI(att) * 0.95, 0)
+scene "focused, fighting" "fly space" fighting seeds=1
+    room_set_sector_type(ARENA, SECT_FIELD)
+    focused(att)
+scene "focused, off any planet" "fly space" seeds=1
+    room_set_sector_type(ARENA, SECT_FIELD)
+    focused(att)
+scene "focused, on Earth" "fly space" seeds=1
+    room_set_sector_type(ARENA, SECT_FIELD)
+    focused(att)
+    room_set_flag(ARENA, room_flag::earth, true)
+scene "focused, on Earth, blocked" "fly space" seeds=1
+    room_set_sector_type(ARENA, SECT_FIELD)
+    focused(att)
+    room_set_flag(ARENA, room_flag::earth, true)
+    char_set_blocked(att, victim)
+    char_set_blocks(victim, att)
+scene "an android, on Earth" "fly space" seeds=1
+    room_set_sector_type(ARENA, SECT_FIELD)
+    char_set_race(att, RACE_ANDROID)
+    room_set_flag(ARENA, room_flag::earth, true)
+scene "focused, on Cerria" "fly space" seeds=1
+    room_set_sector_type(ARENA, SECT_FIELD)
+    focused(att)
+    room_set_flag(ARENA, room_flag::cerria, true)
+scene "focused, on Vegeta" "fly space" seeds=1
+    room_set_sector_type(ARENA, SECT_FIELD)
+    focused(att)
+    room_set_flag(ARENA, room_flag::vegeta, true)
+scene "focused, on Kanassa" "fly space" seeds=1
+    room_set_sector_type(ARENA, SECT_FIELD)
+    focused(att)
+    room_set_flag(ARENA, room_flag::kanassa, true)
+scene "focused, at Aquis's launchpad" "fly space" seeds=1
+    focused(att)
+    moved(att, 14904)
+    room_set_sector_type(14904, SECT_FIELD)
+    room_set_flag(14904, room_flag::kanassa, true)
+scene "focused, on Frigid" "fly space" seeds=1
+    room_set_sector_type(ARENA, SECT_FIELD)
+    focused(att)
+    room_set_flag(ARENA, room_flag::frigid, true)
+scene "focused, on Konack" "fly space" seeds=1
+    room_set_sector_type(ARENA, SECT_FIELD)
+    focused(att)
+    room_set_flag(ARENA, room_flag::konack, true)
+scene "focused, on Namek" "fly space" seeds=1
+    room_set_sector_type(ARENA, SECT_FIELD)
+    focused(att)
+    room_set_flag(ARENA, room_flag::namek, true)
+scene "focused, on Aether" "fly space" seeds=1
+    room_set_sector_type(ARENA, SECT_FIELD)
+    focused(att)
+    room_set_flag(ARENA, room_flag::aether, true)
+scene "focused, on Yardrat" "fly space" seeds=1
+    room_set_sector_type(ARENA, SECT_FIELD)
+    focused(att)
+    room_set_flag(ARENA, room_flag::yardrat, true)
+scene "focused, on Arlia" "fly space" seeds=1
+    room_set_sector_type(ARENA, SECT_FIELD)
+    focused(att)
+    room_set_flag(ARENA, room_flag::arlia, true)
+scene "focused, on Zennith" "fly space" seeds=1
+    focused(att)
+    moved(att, 3412)
+    room_set_sector_type(3412, SECT_FIELD)
+
+# stand
+scene "knocked out" "stand" seeds=1
+    char_aff_set(att, aff_flag::knocked, true)
+scene "legless" "stand" seeds=1
+    limbs(att, 90, 90, 0, 0)
+scene "piloting" "stand" seeds=1
+    char_plr_set(att, player_flag::piloting, true)
+scene "" "stand" seeds=1
+scene "sitting" "stand" seeds=1
+    char_set_position(att, POS_SITTING)
+scene "sitting, fighting" "stand" fighting seeds=1
+    char_set_position(att, POS_SITTING)
+scene "sitting on a chair" "stand" seeds=1
+    seated_on(att, ITEM_CHAIR)
+scene "sitting on a cushion" "stand" seeds=1
+    seated_on(att, ITEM_OTHER, POS_SITTING, "cushion")
+scene "laden, sitting on a cushion" "stand" seeds=1
+    laden(att)
+    seated_on(att, ITEM_OTHER, POS_SITTING, "cushion")
+scene "resting" "stand" seeds=1
+    char_set_position(att, POS_RESTING)
+scene "resting on a chair" "stand" seeds=1
+    seated_on(att, ITEM_CHAIR, POS_RESTING)
+scene "resting on a fixed bed" "stand" seeds=1
+    obj_wear_set(seated_on(att, ITEM_BED, POS_RESTING), wear_flag::take, false)
+scene "floating" "stand" seeds=1
+    char_set_position(att, POS_FIGHTING)
+scene "watching the dummy stand" "stand" seeds=1
+    for c in room_people(ARENA)
+        if char_is_npc(c) && isname("dummy", char_get_alias(c))
+            char_set_position(c, POS_SLEEPING)
+            do_stand(c, "", 0, 0)
+            break
+
+# sit
+scene "piloting" "sit" seeds=1
+    char_plr_set(att, player_flag::piloting, true)
+scene "in a healing tank" "sit" seeds=1
+    char_plr_set(att, player_flag::healt, true)
+scene "dragging someone" "sit" seeds=1
+    dragging(att, victim)
+    asleep(victim)
+scene "carrying someone" "sit" seeds=1
+    carrying(att, victim)
+scene "flying" "sit" seeds=1
+    flying(att)
+    focused(att)
+scene "" "sit" seeds=1
+scene "resting" "sit" seeds=1
+    char_set_position(att, POS_RESTING)
+scene "fighting" "sit" fighting seeds=1
+    char_set_position(att, POS_FIGHTING)
+scene "" "sit chair" seeds=1
+scene "by a chair" "sit chair" seeds=1
+    thing_named("chair", ITEM_CHAIR)
+scene "by a bed" "sit bed" seeds=1
+    thing_named("bed", ITEM_BED)
+scene "by a rock" "sit rock" seeds=1
+    thing_named("rock", ITEM_OTHER)
+scene "by a spike" "sit spike" seeds=1
+    thing_named("spike", ITEM_CHAIR, {}, 65)
+scene "by a chair taken" "sit chair" seeds=1
+    let c = thing_named("chair", ITEM_CHAIR)
+    obj_set_sitting(c, victim)
+    char_set_sits(victim, c)
+scene "by a tiny chair" "sit chair" seeds=1
+    obj_set_size(thing_named("chair", ITEM_CHAIR), SIZE_FINE)
+    char_set_size(att, SIZE_HUGE)
+scene "on a chair, by another" "sit chair" seeds=1
+    seated_on(att, ITEM_CHAIR, POS_SITTING, "stool")
+    thing_named("chair", ITEM_CHAIR)
+scene "resting, by a chair" "sit chair" seeds=1
+    char_set_position(att, POS_RESTING)
+    thing_named("chair", ITEM_CHAIR)
+scene "fighting, by a chair" "sit chair" fighting seeds=1
+    char_set_position(att, POS_FIGHTING)
+    thing_named("chair", ITEM_CHAIR)
+scene "sitting, by a chair" "sit chair" seeds=1
+    char_set_position(att, POS_SITTING)
+    thing_named("chair", ITEM_CHAIR)
+scene "watching the dummy sit" "sit" seeds=1
+    for c in room_people(ARENA)
+        if char_is_npc(c) && isname("dummy", char_get_alias(c))
+            char_set_position(c, POS_SLEEPING)
+            do_sit(c, "", 0, 0)
+            char_set_position(c, POS_STUNNED)
+            do_sit(c, "", 0, 0)
+            thing_named("chair", ITEM_CHAIR)
+            char_set_position(c, POS_SLEEPING)
+            do_sit(c, "chair", 0, 0)
+            char_set_position(c, POS_STUNNED)
+            do_sit(c, "chair", 0, 0)
+            break
+
+# rest
+scene "piloting" "rest" seeds=1
+    char_plr_set(att, player_flag::piloting, true)
+scene "at sea" "rest" seeds=1
+    room_set_sector_type(ARENA, SECT_WATER_NOSWIM)
+scene "in a healing tank" "rest" seeds=1
+    char_plr_set(att, player_flag::healt, true)
+scene "behind a barrier" "rest" seeds=1
+    char_aff_set(att, aff_flag::sanctuary, true)
+    char_set_skills_base(att, SKILL_BARRIER, 50)
+scene "sanctified" "rest" seeds=1
+    char_aff_set(att, aff_flag::sanctuary, true)
+scene "fighting" "rest" fighting seeds=1
+scene "fighting, unfought" "rest" seeds=1
+    char_set_position(att, POS_FIGHTING)
+scene "fighting, unfought, by a bed" "rest bed" seeds=1
+    char_set_position(att, POS_FIGHTING)
+    thing_named("bed", ITEM_BED)
+scene "in kaioken" "rest" seeds=1
+    char_set_kaioken(att, 2)
+scene "dragging someone" "rest" seeds=1
+    dragging(att, victim)
+    asleep(victim)
+scene "carrying someone" "rest" seeds=1
+    carrying(att, victim)
+scene "flying" "rest" seeds=1
+    flying(att)
+    focused(att)
+scene "" "rest" seeds=1
+scene "sitting" "rest" seeds=1
+    char_set_position(att, POS_SITTING)
+scene "resting" "rest" seeds=1
+    char_set_position(att, POS_RESTING)
+scene "on a chair" "rest" seeds=1
+    seated_on(att, ITEM_CHAIR)
+scene "on a bed" "rest" seeds=1
+    seated_on(att, ITEM_BED)
+scene "" "rest bed" seeds=1
+scene "by a bed" "rest bed" seeds=1
+    thing_named("bed", ITEM_BED)
+scene "by a chair" "rest chair" seeds=1
+    thing_named("chair", ITEM_CHAIR)
+scene "by a spike" "rest spike" seeds=1
+    thing_named("spike", ITEM_BED, {}, 65)
+scene "by a bed taken" "rest bed" seeds=1
+    let c = thing_named("bed", ITEM_BED)
+    obj_set_sitting(c, victim)
+    char_set_sits(victim, c)
+scene "by a tiny bed" "rest bed" seeds=1
+    obj_set_size(thing_named("bed", ITEM_BED), SIZE_FINE)
+    char_set_size(att, SIZE_HUGE)
+scene "on a chair, by a bed" "rest bed" seeds=1
+    seated_on(att, ITEM_CHAIR)
+    thing_named("bed", ITEM_BED)
+scene "sitting, by a bed" "rest bed" seeds=1
+    char_set_position(att, POS_SITTING)
+    thing_named("bed", ITEM_BED)
+scene "resting, by a bed" "rest bed" seeds=1
+    char_set_position(att, POS_RESTING)
+    thing_named("bed", ITEM_BED)
+scene "watching the dummy rest" "rest" seeds=1
+    for c in room_people(ARENA)
+        if char_is_npc(c) && isname("dummy", char_get_alias(c))
+            thing_named("bed", ITEM_BED)
+            for pos in {POS_SLEEPING, POS_STUNNED}
+                char_set_position(c, pos)
+                do_rest(c, "", 0, 0)
+                char_set_position(c, pos)
+                do_rest(c, "bed", 0, 0)
+            char_set_position(c, POS_FIGHTING)
+            do_rest(c, "bed", 0, 0)
+            break
+
+# sleep
+scene "watching the arena" "sleep" seeds=1
+    char_set_sleeptime(att, 0)
+    char_prf_set(att, pref_flag::arenawatch, true)
+scene "an insomniac" "sleep" seeds=1
+    char_set_sleeptime(att, 0)
+    char_set_bonuses(att, BONUS_INSOMNIAC, 1)
+scene "at sea" "sleep" seeds=1
+    char_set_sleeptime(att, 0)
+    room_set_sector_type(ARENA, SECT_WATER_NOSWIM)
+scene "piloting" "sleep" seeds=1
+    char_set_sleeptime(att, 0)
+    char_plr_set(att, player_flag::piloting, true)
+scene "fighting" "sleep" fighting seeds=1
+    char_set_sleeptime(att, 0)
+scene "fighting, unfought" "sleep" seeds=1
+    char_set_sleeptime(att, 0)
+    char_set_position(att, POS_FIGHTING)
+scene "fighting, unfought, by a bed" "sleep bed" seeds=1
+    char_set_sleeptime(att, 0)
+    char_set_position(att, POS_FIGHTING)
+    thing_named("bed", ITEM_BED)
+scene "asleep" "sleep" seeds=1
+    char_set_sleeptime(att, 0)
+    asleep(att)
+scene "asleep, by a bed" "sleep bed" seeds=1
+    char_set_sleeptime(att, 0)
+    asleep(att)
+    thing_named("bed", ITEM_BED)
+scene "in a healing tank" "sleep" seeds=1
+    char_set_sleeptime(att, 0)
+    char_plr_set(att, player_flag::healt, true)
+scene "powering up" "sleep" seeds=1
+    char_set_sleeptime(att, 0)
+    char_plr_set(att, player_flag::powerup, true)
+scene "behind a barrier" "sleep" seeds=1
+    char_set_sleeptime(att, 0)
+    char_aff_set(att, aff_flag::sanctuary, true)
+    char_set_skills_base(att, SKILL_BARRIER, 50)
+scene "sanctified" "sleep" seeds=1
+    char_set_sleeptime(att, 0)
+    char_aff_set(att, aff_flag::sanctuary, true)
+scene "in kaioken" "sleep" seeds=1
+    char_set_sleeptime(att, 0)
+    char_set_kaioken(att, 2)
+scene "rested" "sleep" seeds=1
+    char_set_sleeptime(att, 5)
+scene "dragging someone" "sleep" seeds=1
+    char_set_sleeptime(att, 0)
+    dragging(att, victim)
+    asleep(victim)
+scene "carrying someone" "sleep" seeds=1
+    char_set_sleeptime(att, 0)
+    carrying(att, victim)
+scene "flying" "sleep" seeds=1
+    char_set_sleeptime(att, 0)
+    flying(att)
+    focused(att)
+scene "" "sleep" seeds=1
+    char_set_sleeptime(att, 0)
+scene "furious" "sleep" seeds=1
+    char_set_sleeptime(att, 0)
+    char_plr_set(att, player_flag::fury, true)
+scene "resting" "sleep" seeds=1
+    char_set_sleeptime(att, 0)
+    char_set_position(att, POS_RESTING)
+scene "on a chair" "sleep" seeds=1
+    char_set_sleeptime(att, 0)
+    seated_on(att, ITEM_CHAIR)
+scene "on a bed" "sleep" seeds=1
+    char_set_sleeptime(att, 0)
+    seated_on(att, ITEM_BED)
+scene "" "sleep bed" seeds=1
+    char_set_sleeptime(att, 0)
+scene "by a bed" "sleep bed" seeds=1
+    char_set_sleeptime(att, 0)
+    thing_named("bed", ITEM_BED)
+scene "furious, by a bed" "sleep bed" seeds=1
+    char_set_sleeptime(att, 0)
+    thing_named("bed", ITEM_BED)
+    char_plr_set(att, player_flag::fury, true)
+scene "by a chair" "sleep chair" seeds=1
+    char_set_sleeptime(att, 0)
+    thing_named("chair", ITEM_CHAIR)
+scene "by a spike" "sleep spike" seeds=1
+    char_set_sleeptime(att, 0)
+    thing_named("spike", ITEM_BED, {}, 65)
+scene "by a bed taken" "sleep bed" seeds=1
+    char_set_sleeptime(att, 0)
+    let c = thing_named("bed", ITEM_BED)
+    obj_set_sitting(c, victim)
+    char_set_sits(victim, c)
+scene "by a tiny bed" "sleep bed" seeds=1
+    char_set_sleeptime(att, 0)
+    obj_set_size(thing_named("bed", ITEM_BED), SIZE_FINE)
+    char_set_size(att, SIZE_HUGE)
+scene "on a chair, by a bed" "sleep bed" seeds=1
+    char_set_sleeptime(att, 0)
+    seated_on(att, ITEM_CHAIR)
+    thing_named("bed", ITEM_BED)
+scene "sitting, by a bed" "sleep bed" seeds=1
+    char_set_sleeptime(att, 0)
+    char_set_position(att, POS_SITTING)
+    thing_named("bed", ITEM_BED)
+scene "watching the dummy sleep" "sleep" seeds=1
+    char_set_sleeptime(att, 0)
+    for c in room_people(ARENA)
+        if char_is_npc(c) && isname("dummy", char_get_alias(c))
+            char_set_sleeptime(c, 0)
+            thing_named("bed", ITEM_BED)
+            for pos in {POS_SLEEPING, POS_STUNNED, POS_FIGHTING}
+                char_set_position(c, pos)
+                do_sleep(c, "", 0, 0)
+                char_set_position(c, pos)
+                do_sleep(c, "bed", 0, 0)
+            break
+
+# wake
+scene "knocked out" "wake" seeds=1
+    char_aff_set(att, aff_flag::knocked, true)
+scene "a late sleeper, asleep" "wake" seeds=1
+    char_set_bonuses(att, BONUS_LATE, 1)
+    asleep(att)
+scene "asleep" "wake namek" seeds=1
+    asleep(att)
+scene "" "wake nobody" seeds=1
+scene "" "wake self" seeds=1
+scene "" "wake namek" seeds=1
+scene "by a sleeper spelled" "wake namek" seeds=1
+    asleep(victim)
+    char_aff_set(victim, aff_flag::sleep, true)
+scene "by someone dying" "wake namek" seeds=1
+    char_set_position(victim, POS_STUNNED)
+scene "by someone knocked out" "wake namek" seeds=1
+    asleep(victim)
+    char_aff_set(victim, aff_flag::knocked, true)
+scene "a late sleeper, by a sleeper" "wake namek" seeds=1
+    asleep(victim)
+    char_set_bonuses(att, BONUS_LATE, 1)
+scene "by a sleeper" "wake namek" seeds=1
+    asleep(victim)
+scene "by a sleeper dragged" "wake namek" seeds=1
+    dragging(helper, victim)
+    asleep(victim)
+scene "by a sleeper carried gently" "wake namek" seeds=1
+    carrying(helper, victim)
+    char_set_alignment(helper, 100)
+scene "by a sleeper carried roughly" "wake namek" seeds=1
+    carrying(helper, victim)
+    char_set_alignment(helper, -100)
+scene "spelled asleep" "wake" seeds=1
+    asleep(att)
+    char_aff_set(att, aff_flag::sleep, true)
+scene "asleep" "wake" seeds=1
+    asleep(att)
+scene "asleep, dragged" "wake" seeds=1
+    asleep(att)
+    dragging(victim, att)
+scene "asleep, carried gently" "wake" seeds=1
+    carrying(victim, att)
+    char_set_alignment(victim, 100)
+scene "asleep, carried roughly" "wake" seeds=1
+    carrying(victim, att)
+    char_set_alignment(victim, -100)
+
+# follow
+scene "in a healing tank" "follow namek" seeds=1
+    char_plr_set(att, player_flag::healt, true)
+scene "" "follow" seeds=1
+scene "" "follow nobody" seeds=1
+scene "" "follow namek" seeds=1
+scene "following" "follow namek" seeds=1
+    add_follower(att, victim)
+scene "charmed" "follow dummy" seeds=1
+    add_follower(att, victim)
+    char_aff_set(att, aff_flag::charm, true)
+scene "" "follow self" seeds=1
+scene "following" "follow self" seeds=1
+    add_follower(att, victim)
+scene "followed" "follow namek" seeds=1
+    add_follower(victim, att)
+scene "following another" "follow namek" seeds=1
+    add_follower(att, helper)

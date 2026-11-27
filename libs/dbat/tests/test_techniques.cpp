@@ -247,10 +247,17 @@ static const std::vector<scene> &all_scenes()
 {
   static const std::vector<scene> all_of_them = [] {
     std::vector<scene> all;
-    for (std::span<const scene> part : {SCENES_OFFENSE, SCENES_DISPATCHERS, SCENES_INFORMATIVE, SCENES_ITEMS_WIZARD, SCENES_OTHER, SCENES_MISC, SCENES_WIZARD, SCENES_ITEMS, SCENES_COMM, SCENES_MOVEMENT})
-      all.insert(all.end(), part.begin(), part.end());
-    /* the parts converted to data (PYTHON_PORT.md §8.1), in tests/scenes/ */
-    for (const char *part : {"social"}) {
+    /* the parts in order: those converted to data (PYTHON_PORT.md §8.1) from tests/scenes/PART.scenes, the rest from
+       their scenes_PART.cpp */
+    for (const auto &[part, list] : std::initializer_list<std::pair<const char *, std::span<const scene>>>{
+             {"offense", {}}, {"dispatchers", {}}, {"informative", {}},
+             {"items_wizard", {}}, {"other", {}}, {"misc", {}},
+             {"wizard", {}}, {"items", {}}, {"comm", {}}, {"movement", {}},
+             {"social", {}}}) {
+      if (!list.empty()) {
+        all.insert(all.end(), list.begin(), list.end());
+        continue;
+      }
       std::vector<scene> loaded = scene_lang::load_scenes(std::string(DBAT_TEST_SCENES "/") + part + ".scenes");
       all.insert(all.end(), loaded.begin(), loaded.end());
     }

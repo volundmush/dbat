@@ -1,0 +1,869 @@
+# The scenes of scenes_items_wizard.cpp, converted by tools/scenes_to_data.py. The format: tests/scene_lang.hpp.
+
+scene "unskilled" "garden" seeds=2
+    char_set_skills_base(att, SKILL_GARDENING, 0)
+    char_set_skill_slots(att, 200)
+scene "unskilled, no slots" "garden" seeds=1
+    char_set_skills_base(att, SKILL_GARDENING, 0)
+    char_set_skill_slots(att, 0)
+scene "skilled" "garden" seeds=1
+    char_set_skills_base(att, SKILL_GARDENING, 50)
+scene "skilled" "garden seedling" seeds=1
+    char_set_skills_base(att, SKILL_GARDENING, 50)
+scene "skilled" "garden COLLECT" seeds=1
+    char_set_skills_base(att, SKILL_GARDENING, 50)
+scene "skilled, with a shovel" "garden collect" seeds=1
+    char_set_skills_base(att, SKILL_GARDENING, 50)
+    carries_as(att, 254)
+scene "skilled, with a broken shovel, in a forest" "garden collect" seeds=1
+    char_set_skills_base(att, SKILL_GARDENING, 50)
+    room_set_sector_type(ARENA, SECT_FOREST)
+    obj_extra_set(carries_as(att, 254), extra_flag::broken, true)
+scene "skilled, with a forged shovel, in a forest" "garden collect" seeds=1
+    char_set_skills_base(att, SKILL_GARDENING, 50)
+    room_set_sector_type(ARENA, SECT_FOREST)
+    obj_extra_set(carries_as(att, 254), extra_flag::forged, true)
+scene "skilled, with a shovel, SECT_FOREST" "garden collect" seeds=2
+    char_set_skills_base(att, SKILL_GARDENING, 50)
+    room_set_sector_type(ARENA, SECT_FOREST)
+    carries_as(att, 254)
+scene "skilled, with a shovel, SECT_FIELD" "garden collect" seeds=2
+    char_set_skills_base(att, SKILL_GARDENING, 50)
+    room_set_sector_type(ARENA, SECT_FIELD)
+    carries_as(att, 254)
+scene "skilled, with a shovel, SECT_MOUNTAIN" "garden collect" seeds=2
+    char_set_skills_base(att, SKILL_GARDENING, 50)
+    room_set_sector_type(ARENA, SECT_MOUNTAIN)
+    carries_as(att, 254)
+scene "skilled, with a shovel, SECT_HILLS" "garden collect" seeds=2
+    char_set_skills_base(att, SKILL_GARDENING, 50)
+    room_set_sector_type(ARENA, SECT_HILLS)
+    carries_as(att, 254)
+scene "skilled, with a shovel, on fertile ground" "garden collect" seeds=1
+    char_set_skills_base(att, SKILL_GARDENING, 50)
+    room_set_sector_type(ARENA, SECT_FOREST)
+    carries_as(att, 254)
+    room_set_flag(ARENA, room_flag::fertile1, true)
+scene "skilled, with a shovel, on good ground" "garden collect" seeds=2
+    char_set_skills_base(att, SKILL_GARDENING, 50)
+    room_set_sector_type(ARENA, SECT_FOREST)
+    carries_as(att, 254)
+    room_set_flag(ARENA, room_flag::fertile2, true)
+scene "skilled, out of a garden" "garden seedling water" seeds=1
+    char_set_skills_base(att, SKILL_GARDENING, 50)
+scene "in a garden, no plant" "garden seedling water" seeds=1
+    gardening(att, 50, -1)
+scene "in a garden, no plant" "garden seedling plant" seeds=1
+    gardening(att, 50, -1)
+scene "in the other garden" "garden seedling prune" seeds=1
+    gardening(att, 50)
+    room_set_flag(ARENA, room_flag::garden1, false)
+    room_set_flag(ARENA, room_flag::garden2, true)
+scene "in a garden, exhausted" "garden seedling water" seeds=1
+    gardening(att, 50)
+    decCurST(att, getCurST(att), 0)
+scene "in a garden" "garden seedling prune" seeds=1
+    gardening(att, 50)
+scene "in a garden, no water" "garden seedling water" seeds=1
+    gardening(att, 100)
+scene "in a garden, forged water" "garden seedling water" seeds=1
+    gardening(att, 100)
+    obj_extra_set(carries_as(att, 251), extra_flag::forged, true)
+scene "expert, plant full" "garden seedling water" seeds=1
+    obj_set_value(gardening(att, 100), VAL_WATERLEVEL, 500)
+    carries_as(att, 251)
+scene "clumsy, plant full" "garden seedling water" seeds=1
+    obj_set_value(gardening(att, 1), VAL_WATERLEVEL, 500)
+    carries_as(att, 251)
+scene "expert, plant dead" "garden seedling water" seeds=1
+    obj_set_value(gardening(att, 100), VAL_WATERLEVEL, -10)
+    carries_as(att, 251)
+scene "clumsy, plant dead" "garden seedling water" seeds=1
+    obj_set_value(gardening(att, 1), VAL_WATERLEVEL, -10)
+    carries_as(att, 251)
+scene "expert, plant dry" "garden seedling water" seeds=1
+    obj_set_value(gardening(att, 100), VAL_WATERLEVEL, 0)
+    carries_as(att, 251)
+scene "clumsy, plant dry" "garden seedling water" seeds=1
+    obj_set_value(gardening(att, 1), VAL_WATERLEVEL, 0)
+    carries_as(att, 251)
+scene "expert, plant at 275" "garden seedling water" seeds=1
+    obj_set_value(gardening(att, 100), VAL_WATERLEVEL, 275)
+    carries_as(att, 251)
+scene "clumsy, plant at 275" "garden seedling water" seeds=1
+    obj_set_value(gardening(att, 1), VAL_WATERLEVEL, 275)
+    carries_as(att, 251)
+scene "expert, plant at 300" "garden seedling water" seeds=1
+    obj_set_value(gardening(att, 100), VAL_WATERLEVEL, 300)
+    carries_as(att, 251)
+scene "clumsy, plant at 300" "garden seedling water" seeds=1
+    obj_set_value(gardening(att, 1), VAL_WATERLEVEL, 300)
+    carries_as(att, 251)
+scene "clumsy, plant at 460" "garden seedling water" seeds=1
+    obj_set_value(gardening(att, 1), VAL_WATERLEVEL, 460)
+    carries_as(att, 251)
+scene "clumsy, plant at 480" "garden seedling water" seeds=1
+    obj_set_value(gardening(att, 1), VAL_WATERLEVEL, 480)
+    carries_as(att, 251)
+scene "expert, no clippers" "garden seedling harvest" seeds=1
+    let p = gardening(att, 100, 250)
+    obj_set_value(p, VAL_MATURITY, 6)
+    obj_set_value(p, VAL_MAXMATURE, 6)
+scene "expert, broken clippers" "garden seedling harvest" seeds=1
+    let p = gardening(att, 100, 250)
+    obj_set_value(p, VAL_MATURITY, 6)
+    obj_set_value(p, VAL_MAXMATURE, 6)
+    obj_extra_set(carries_as(att, 253), extra_flag::broken, true)
+scene "expert, unharvestable" "garden seedling harvest" seeds=1
+    let p = gardening(att, 100, 70)
+    obj_set_value(p, VAL_MATURITY, 6)
+    obj_set_value(p, VAL_MAXMATURE, 6)
+    carries_as(att, 253)
+scene "expert, dead plant" "garden seedling harvest" seeds=1
+    let p = gardening(att, 100, 250)
+    obj_set_value(p, VAL_MATURITY, 6)
+    obj_set_value(p, VAL_MAXMATURE, 6)
+    obj_set_value(p, VAL_WATERLEVEL, -10)
+    carries_as(att, 253)
+scene "expert, young plant" "garden seedling harvest" seeds=1
+    let p = gardening(att, 100, 250)
+    obj_set_value(p, VAL_MATURITY, 6)
+    obj_set_value(p, VAL_MAXMATURE, 6)
+    obj_set_value(p, VAL_MATURITY, 2)
+    carries_as(att, 253)
+scene "clumsy" "garden seedling harvest" seeds=1
+    let p = gardening(att, 1, 250)
+    obj_set_value(p, VAL_MATURITY, 6)
+    obj_set_value(p, VAL_MAXMATURE, 6)
+    carries_as(att, 253)
+scene "expert, dull clippers" "garden seedling harvest" seeds=1
+    let p = gardening(att, 100, 250)
+    obj_set_value(p, VAL_MATURITY, 6)
+    obj_set_value(p, VAL_MAXMATURE, 6)
+    obj_set_value(carries_as(att, 253), VAL_ALL_HEALTH, 1)
+scene "expert" "garden seedling harvest" seeds=2
+    let p = gardening(att, 100, 250)
+    obj_set_value(p, VAL_MATURITY, 6)
+    obj_set_value(p, VAL_MAXMATURE, 6)
+    obj_set_value(carries_as(att, 253), VAL_ALL_HEALTH, 5)
+scene "expert, no shovel" "garden seedling dig" seeds=1
+    gardening(att, 100)
+scene "expert" "garden seedling dig" seeds=1
+    gardening(att, 100)
+    carries_as(att, 254)
+scene "expert, no shovel" "garden seedling plant" seeds=1
+    gardening(att, 100, -1)
+    obj_set_type_flag(carries_as(att, 250, "seedling"), ITEM_PLANT)
+scene "expert, no soil" "garden seedling plant" seeds=1
+    gardening(att, 100, -1)
+    obj_set_type_flag(carries_as(att, 250, "seedling"), ITEM_PLANT)
+    carries_as(att, 254)
+scene "expert, forged soil" "garden seedling plant" seeds=1
+    gardening(att, 100, -1)
+    obj_set_type_flag(carries_as(att, 250, "seedling"), ITEM_PLANT)
+    carries_as(att, 254)
+    let soil = read_object(255)
+    obj_extra_set(soil, extra_flag::forged, true)
+    obj_to_char(soil, att)
+scene "expert, soil of 0" "garden seedling plant" seeds=1
+    gardening(att, 100, -1)
+    obj_set_type_flag(carries_as(att, 250, "seedling"), ITEM_PLANT)
+    carries_as(att, 254)
+    let soil = read_object(255)
+    obj_set_value(soil, 0, 0)
+    obj_to_char(soil, att)
+scene "expert, soil of 1" "garden seedling plant" seeds=1
+    gardening(att, 100, -1)
+    obj_set_type_flag(carries_as(att, 250, "seedling"), ITEM_PLANT)
+    carries_as(att, 254)
+    let soil = read_object(255)
+    obj_set_value(soil, 0, 1)
+    obj_to_char(soil, att)
+scene "expert, soil of 2" "garden seedling plant" seeds=1
+    gardening(att, 100, -1)
+    obj_set_type_flag(carries_as(att, 250, "seedling"), ITEM_PLANT)
+    carries_as(att, 254)
+    let soil = read_object(255)
+    obj_set_value(soil, 0, 2)
+    obj_to_char(soil, att)
+scene "expert, soil of 3" "garden seedling plant" seeds=1
+    gardening(att, 100, -1)
+    obj_set_type_flag(carries_as(att, 250, "seedling"), ITEM_PLANT)
+    carries_as(att, 254)
+    let soil = read_object(255)
+    obj_set_value(soil, 0, 3)
+    obj_to_char(soil, att)
+scene "expert, soil of 4" "garden seedling plant" seeds=1
+    gardening(att, 100, -1)
+    obj_set_type_flag(carries_as(att, 250, "seedling"), ITEM_PLANT)
+    carries_as(att, 254)
+    let soil = read_object(255)
+    obj_set_value(soil, 0, 4)
+    obj_to_char(soil, att)
+scene "expert, soil of 5" "garden seedling plant" seeds=1
+    gardening(att, 100, -1)
+    obj_set_type_flag(carries_as(att, 250, "seedling"), ITEM_PLANT)
+    carries_as(att, 254)
+    let soil = read_object(255)
+    obj_set_value(soil, 0, 5)
+    obj_to_char(soil, att)
+scene "expert, soil of 6" "garden seedling plant" seeds=1
+    gardening(att, 100, -1)
+    obj_set_type_flag(carries_as(att, 250, "seedling"), ITEM_PLANT)
+    carries_as(att, 254)
+    let soil = read_object(255)
+    obj_set_value(soil, 0, 6)
+    obj_to_char(soil, att)
+scene "expert, soil of 7" "garden seedling plant" seeds=1
+    gardening(att, 100, -1)
+    obj_set_type_flag(carries_as(att, 250, "seedling"), ITEM_PLANT)
+    carries_as(att, 254)
+    let soil = read_object(255)
+    obj_set_value(soil, 0, 7)
+    obj_to_char(soil, att)
+scene "expert, soil of 8" "garden seedling plant" seeds=1
+    gardening(att, 100, -1)
+    obj_set_type_flag(carries_as(att, 250, "seedling"), ITEM_PLANT)
+    carries_as(att, 254)
+    let soil = read_object(255)
+    obj_set_value(soil, 0, 8)
+    obj_to_char(soil, att)
+scene "clumsy" "garden seedling plant" seeds=1
+    gardening(att, 1, -1)
+    obj_set_type_flag(carries_as(att, 250, "seedling"), ITEM_PLANT)
+    carries_as(att, 254)
+    obj_to_char(read_object(255), att)
+scene "expert, planters full" "garden seedling plant" seeds=1
+    gardening(att, 100, -1)
+    obj_set_type_flag(carries_as(att, 250, "seedling"), ITEM_PLANT)
+    carries_as(att, 254)
+    obj_to_char(read_object(255), att)
+    room_set_flag(ARENA, room_flag::house, true)
+    planters(8)
+scene "expert, big garden, 8 planted" "garden seedling plant" seeds=1
+    gardening(att, 100, -1)
+    obj_set_type_flag(carries_as(att, 250, "seedling"), ITEM_PLANT)
+    room_set_flag(ARENA, room_flag::garden1, false)
+    room_set_flag(ARENA, room_flag::garden2, true)
+    carries_as(att, 254)
+    obj_to_char(read_object(255), att)
+    room_set_flag(ARENA, room_flag::house, true)
+    planters(8)
+scene "expert, big garden full" "garden seedling plant" seeds=1
+    gardening(att, 100, -1)
+    obj_set_type_flag(carries_as(att, 250, "seedling"), ITEM_PLANT)
+    room_set_flag(ARENA, room_flag::garden1, false)
+    room_set_flag(ARENA, room_flag::garden2, true)
+    carries_as(att, 254)
+    obj_to_char(read_object(255), att)
+    room_set_flag(ARENA, room_flag::house, true)
+    planters(20)
+scene "expert, unpickable" "garden seedling pick" seeds=1
+    let p = gardening(att, 100, 250)
+    obj_set_value(p, VAL_MATURITY, 6)
+    obj_set_value(p, VAL_MAXMATURE, 6)
+scene "expert, young" "garden seedling pick" seeds=1
+    let p = gardening(att, 100, 250)
+    obj_set_value(p, VAL_MATURITY, 6)
+    obj_set_value(p, VAL_MAXMATURE, 6)
+    obj_extra_set(p, extra_flag::mature, true)
+    obj_set_value(p, VAL_MATURITY, 2)
+scene "clumsy" "garden seedling pick" seeds=1
+    let p = gardening(att, 1, 250)
+    obj_set_value(p, VAL_MATURITY, 6)
+    obj_set_value(p, VAL_MAXMATURE, 6)
+    obj_extra_set(p, extra_flag::mature, true)
+scene "expert" "garden seedling pick" seeds=1
+    let p = gardening(att, 100, 250)
+    obj_set_value(p, VAL_MATURITY, 6)
+    obj_set_value(p, VAL_MAXMATURE, 6)
+    obj_extra_set(p, extra_flag::mature, true)
+scene "implementor" "set" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla maxpl 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla maxpl -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla maxpl 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla maxki 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla maxki -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla maxki 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla maxst 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla maxst -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla maxst 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla pl 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla pl -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla pl 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla ki 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla ki -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla ki 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla sta 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla sta -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla sta 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla align 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla align -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla align 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla str 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla str -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla str 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla stradd 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla stradd -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla stradd 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla int 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla int -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla int 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla wis 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla wis -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla wis 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla dex 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla dex -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla dex 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla con 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla con -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla con 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla cha 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla cha -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla cha 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla ac 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla ac -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla ac 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla zenni 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla zenni -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla zenni 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla bank 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla bank -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla bank 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla exp 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla exp -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla exp 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla accuracy 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla accuracy -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla accuracy 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla damage 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla damage -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla damage 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla invis 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla invis -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla invis 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla practices 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla practices -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla practices 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla lessons 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla lessons -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla lessons 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla level 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla level -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla level 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla room 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla room -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla room 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla idnum 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla idnum -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla idnum 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla age 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla age -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla age 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla height 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla height -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla height 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla weight 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla weight -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla weight 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla trains 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla trains -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla trains 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla feats 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla feats -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla feats 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla ethic 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla ethic -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla ethic 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla unused1 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla unused1 -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla unused1 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla unused2 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla unused2 -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla unused2 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla adminlevel 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla adminlevel -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla adminlevel 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla hairl 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla hairl -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla hairl 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla hairs 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla hairs -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla hairs 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla hairc 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla hairc -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla hairc 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla skin 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla skin -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla skin 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla eye 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla eye -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla eye 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla basepl 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla basepl -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla basepl 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla baseki 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla baseki -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla baseki 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla basest 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla basest -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla basest 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla droom 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla droom -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla droom 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla absorbs 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla absorbs -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla absorbs 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla ugp 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla ugp -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla ugp 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla aura 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla aura -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla aura 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla trp 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla trp -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla trp 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla boost 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla boost -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla boost 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla deaths 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla deaths -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla deaths 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla phase 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla phase -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla phase 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla racial 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla racial -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla racial 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla slots 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla slots -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla slots 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla tclass 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla tclass -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla tclass 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla clones 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla clones -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla clones 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla armor 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla armor -99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla armor 99999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla brief on" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla brief off" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla brief maybe" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla invstart on" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla invstart off" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla invstart maybe" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla nosummon on" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla nosummon off" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla nosummon maybe" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla nohassle on" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla nohassle off" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla nohassle maybe" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla frozen on" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla frozen off" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla frozen maybe" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla killer on" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla killer off" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla killer maybe" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla thief on" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla thief off" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla thief maybe" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla roomflag on" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla roomflag off" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla roomflag maybe" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla siteok on" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla siteok off" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla siteok maybe" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla deleted on" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla deleted off" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla deleted maybe" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla nowizlist on" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla nowizlist off" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla nowizlist maybe" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla quest on" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla quest off" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla quest maybe" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla color on" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla color off" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla color maybe" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla nodelete on" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla nodelete off" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla nodelete maybe" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla multi on" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla multi off" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla multi maybe" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla feature on" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla feature off" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla feature maybe" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla title the Brave" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla title " seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla drunk off" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla drunk 30" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla drunk 99" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla drunk x" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla hunger off" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla hunger 12" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla thirst off" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla thirst 12" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla level 50" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla level 101" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla room 300" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla room 999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla class Roshi" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla class xyz" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla loadroom off" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla loadroom 300" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla loadroom 99999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla loadroom abc" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla passwd secret" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla sex male" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla sex female" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla sex neutral" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla sex xyz" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla age 1" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla age 30" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla age 30000" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla olc socials" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla olc actions" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla olc hedit" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla olc off" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla olc 3" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla olc xyz" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla race human" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla race namek" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla race xyz" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla user bob" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla adminlevel 3" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla adminlevel 9" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla adminlevel 0" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Nobody str 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set player Sayla str 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set player dummy str 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set mob dummy str 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set dummy str 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set dummy level 150" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set dummy brief on" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set dummy bank 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set file Sayla str 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set file Nobody str 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set file Sayla phase 1" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla xyzzy 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla stra 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla s 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set Sayla hu 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set me frozen on" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set me frozen off" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set me invis 3" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set PLAYER Sayla zenni 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "set MOB dummy zenni 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor, Sayla saved as one" "set file Sayla str 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    for c in room_people(char_get_in_room(att))
+        if !char_is_npc(c) && char_get_name(c) == "Sayla"
+            char_set_admlevel(c, ADMLVL_IMPL)
+            save_char(c)
+scene "god" "set Sayla ac 5" seeds=1
+    char_set_admlevel(att, ADMLVL_GOD)
+scene "vice" "set Sayla nohassle on" seeds=1
+    char_set_admlevel(att, ADMLVL_VICE)
+scene "vice" "set me nohassle on" seeds=1
+    char_set_admlevel(att, ADMLVL_VICE)
+scene "vice, among equals" "set Sayla str 5" seeds=1
+    char_set_admlevel(att, ADMLVL_VICE)
+    for c in room_people(char_get_in_room(att))
+        if !char_is_npc(c) && c != att
+            char_set_admlevel(c, ADMLVL_VICE)
+scene "implementor, among implementors" "set Sayla adminlevel 3" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    for c in room_people(char_get_in_room(att))
+        if !char_is_npc(c)
+            char_set_admlevel(c, ADMLVL_IMPL)
+scene "implementor, unleveled" "set me practices 50" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    char_set_class_level(att, 0)
+scene "implementor without an id" "set Sayla idnum 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    char_set_idnum(att, 0)
+scene "implementor number 1" "set Sayla passwd secret" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    char_set_idnum(att, 1)

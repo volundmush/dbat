@@ -1,0 +1,4082 @@
+# The scenes of scenes_other.cpp, converted by tools/scenes_to_data.py. The format: tests/scene_lang.hpp.
+
+# other/scouter.cpp: telepathy, eavesdrop, snet, scouter
+scene "unskilled" "telepathy namek hi" seeds=1
+    char_set_skills_base(att, SKILL_TELEPATHY, 0)
+scene "a telepath" "telepathy" seeds=1
+    telepath(att, victim)
+scene "a drained telepath" "telepathy namek hi" seeds=1
+    telepath(att, victim)
+    decCurKI(att, getCurKI(att), 0)
+scene "a telepath" "telepathy far" seeds=1
+    telepath(att, victim)
+scene "a telepath" "telepathy far self" seeds=1
+    telepath(att, victim)
+scene "a telepath" "telepathy far dummy" seeds=1
+    telepath(att, victim)
+scene "a telepath" "telepathy far namek" seeds=1
+    telepath(att, victim)
+scene "a telepath" "telepathy far android" seeds=1
+    telepath(att, victim)
+scene "a telepath" "telepathy far nobody" seeds=1
+    telepath(att, victim)
+scene "a telepath, below an immortal" "telepathy far namek" seeds=1
+    telepath(att, victim)
+    char_set_admlevel(victim, 1)
+scene "a shocked telepath" "telepathy far namek" seeds=1
+    telepath(att, victim)
+    char_aff_set(att, aff_flag::shocked, true)
+scene "a telepath, against a stronger one" "telepathy far namek" seeds=1
+    telepath(att, victim)
+    char_set_skills_base(victim, SKILL_TELEPATHY, 100)
+    char_set_aff_abils_intel(victim, 100)
+scene "a telepath, beside the victim" "telepathy far namek" seeds=1
+    telepath(att, victim, false)
+scene "a telepath, the victim blind" "telepathy far namek" seeds=1
+    telepath(att, victim)
+    char_aff_set(victim, aff_flag::blind, true)
+scene "a telepath, the victim's eyes closed" "telepathy far namek" seeds=1
+    telepath(att, victim)
+    char_plr_set(victim, player_flag::eyec, true)
+scene "a telepath, the victim cleverer" "telepathy far namek" seeds=1
+    telepath(att, victim)
+    char_set_skills_base(victim, SKILL_TELEPATHY, 0)
+    char_set_aff_abils_intel(att, 5)
+    char_set_aff_abils_intel(victim, 50)
+scene "a telepath, the victim duller" "telepathy far namek" seeds=1
+    telepath(att, victim)
+    char_set_aff_abils_intel(att, 50)
+    char_set_aff_abils_intel(victim, 5)
+scene "a linked telepath" "telepathy link" seeds=1
+    telepath(att, victim)
+    char_set_mindlink(att, victim)
+    char_set_mindlink(victim, att)
+    char_set_linker(att, 1)
+scene "a telepath" "telepathy link" seeds=1
+    telepath(att, victim)
+scene "a telepath" "telepathy link self" seeds=1
+    telepath(att, victim)
+scene "a telepath" "telepathy link dummy" seeds=1
+    telepath(att, victim)
+scene "a telepath" "telepathy link android" seeds=1
+    telepath(att, victim)
+scene "a telepath" "telepathy link nobody" seeds=1
+    telepath(att, victim)
+scene "a telepath, the victim telepathic" "telepathy link namek" seeds=1
+    telepath(att, victim)
+    char_set_skills_base(victim, SKILL_TELEPATHY, 10)
+scene "a telepath, the victim linked to another" "telepathy link namek" seeds=1
+    telepath(att, victim)
+    char_set_skills_base(victim, SKILL_TELEPATHY, 0)
+    char_set_mindlink(victim, helper)
+scene "a weak telepath, the victim clever" "telepathy link namek" seeds=4
+    char_set_skills_base(att, SKILL_TELEPATHY, 1)
+    away(victim)
+    char_set_aff_abils_intel(victim, 100)
+scene "a telepath" "telepathy link namek" seeds=2
+    telepath(att, victim)
+scene "a telepath" "telepathy read" seeds=1
+    telepath(att, victim, false)
+scene "a telepath" "telepathy read self" seeds=1
+    telepath(att, victim, false)
+scene "a telepath" "telepathy read nobody" seeds=1
+    telepath(att, victim, false)
+scene "a telepath" "telepathy read dummy" seeds=1
+    telepath(att, victim, false)
+scene "a telepath, an android by" "telepathy read android" seeds=1
+    telepath(att, victim, false)
+    char_from_room(android)
+    char_to_room(android, ARENA)
+scene "a clumsy telepath" "telepathy read namek" seeds=8
+    char_set_skills_base(att, SKILL_TELEPATHY, 1)
+scene "a clumsy telepath, already shocked" "telepathy read namek" seeds=4
+    char_set_skills_base(att, SKILL_TELEPATHY, 1)
+    char_aff_set(att, aff_flag::shocked, true)
+scene "a telepath, the victim as able" "telepathy read namek" seeds=4
+    telepath(att, victim, false)
+    char_set_skills_base(victim, SKILL_TELEPATHY, 100)
+scene "a telepath, the victim of alignment 1000" "telepathy read namek" seeds=1
+    telepath(att, victim, false)
+    char_set_alignment(victim, 1000)
+scene "a telepath, the victim of alignment 800" "telepathy read namek" seeds=1
+    telepath(att, victim, false)
+    char_set_alignment(victim, 800)
+scene "a telepath, the victim of alignment 600" "telepathy read namek" seeds=1
+    telepath(att, victim, false)
+    char_set_alignment(victim, 600)
+scene "a telepath, the victim of alignment 300" "telepathy read namek" seeds=1
+    telepath(att, victim, false)
+    char_set_alignment(victim, 300)
+scene "a telepath, the victim of alignment 150" "telepathy read namek" seeds=1
+    telepath(att, victim, false)
+    char_set_alignment(victim, 150)
+scene "a telepath, the victim of alignment 75" "telepathy read namek" seeds=1
+    telepath(att, victim, false)
+    char_set_alignment(victim, 75)
+scene "a telepath, the victim of alignment 0" "telepathy read namek" seeds=1
+    telepath(att, victim, false)
+    char_set_alignment(victim, 0)
+scene "a telepath, the victim of alignment -75" "telepathy read namek" seeds=1
+    telepath(att, victim, false)
+    char_set_alignment(victim, -75)
+scene "a telepath, the victim of alignment -200" "telepathy read namek" seeds=1
+    telepath(att, victim, false)
+    char_set_alignment(victim, -200)
+scene "a telepath, the victim of alignment -600" "telepathy read namek" seeds=1
+    telepath(att, victim, false)
+    char_set_alignment(victim, -600)
+scene "a telepath, the victim of alignment -750" "telepathy read namek" seeds=1
+    telepath(att, victim, false)
+    char_set_alignment(victim, -750)
+scene "a telepath, the victim of alignment -800" "telepathy read namek" seeds=1
+    telepath(att, victim, false)
+    char_set_alignment(victim, -800)
+scene "a telepath, the victim of alignment -1000" "telepathy read namek" seeds=1
+    telepath(att, victim, false)
+    char_set_alignment(victim, -1000)
+scene "a linked telepath" "telepathy hello there" seeds=1
+    telepath(att, victim)
+    char_set_mindlink(att, victim)
+    char_set_mindlink(victim, att)
+scene "a telepath" "telepathy nobody hi" seeds=1
+    telepath(att, victim)
+scene "a telepath" "telepathy self hi" seeds=1
+    telepath(att, victim)
+scene "a telepath" "telepathy android hi" seeds=1
+    telepath(att, victim)
+scene "a telepath" "telepathy namek hello there" seeds=1
+    telepath(att, victim)
+scene "a telepath" "telepathy dummy hi" seeds=1
+    telepath(att, victim)
+scene "an immortal telepath, to an immortal" "telepathy namek hi" seeds=1
+    telepath(att, victim)
+    char_set_admlevel(att, 1)
+    char_set_admlevel(victim, 1)
+scene "listening already" "eavesdrop north" seeds=1
+    char_set_listenroom(att, 300)
+    char_set_eavesdir(att, NORTH)
+scene "an eavesdropper" "eavesdrop" seeds=1
+    char_set_skills_base(att, SKILL_EAVESDROP, 100)
+scene "an eavesdropper" "eavesdrop sideways" seeds=1
+    char_set_skills_base(att, SKILL_EAVESDROP, 100)
+scene "an eavesdropper" "eavesdrop north" seeds=1
+    char_set_skills_base(att, SKILL_EAVESDROP, 100)
+scene "unskilled" "eavesdrop north" seeds=1
+    exit_to(NORTH, 300)
+scene "an eavesdropper, by a closed door" "eavesdrop north" seeds=1
+    char_set_skills_base(att, SKILL_EAVESDROP, 100)
+    exit_to(NORTH, 300)
+    room_get_dir_option(ARENA, NORTH).exit_info = exit_flag::isdoor | exit_flag::closed
+    room_get_dir_option(ARENA, NORTH).keyword = "door"
+scene "an eavesdropper, by a closed door with no name" "eavesdrop north" seeds=1
+    char_set_skills_base(att, SKILL_EAVESDROP, 100)
+    exit_to(NORTH, 300)
+    room_get_dir_option(ARENA, NORTH).exit_info = exit_flag::isdoor | exit_flag::closed
+    room_get_dir_option(ARENA, NORTH).keyword = ""
+scene "an eavesdropper, by an exit" "eavesdrop north" seeds=1
+    char_set_skills_base(att, SKILL_EAVESDROP, 100)
+    exit_to(NORTH, 300)
+scene "an eavesdropper, by an exit" "eavesdrop n" seeds=1
+    char_set_skills_base(att, SKILL_EAVESDROP, 100)
+    exit_to(NORTH, 300)
+scene "in a room flagged ROOM_HBTC" "snet hello" seeds=1
+    scouter_on(att)
+    room_set_flag(ARENA, room_flag::hbtc, true)
+scene "in a room flagged ROOM_PAST" "snet hello" seeds=1
+    scouter_on(att)
+    room_set_flag(ARENA, room_flag::past, true)
+scene "in a room flagged ROOM_HELL" "snet hello" seeds=1
+    scouter_on(att)
+    room_set_flag(ARENA, room_flag::hell, true)
+scene "without a scouter" "snet hello" seeds=1
+scene "with a scouter" "snet" seeds=1
+    scouter_on(att)
+scene "with a scouter" "snet check" seeds=1
+    scouter_on(att)
+scene "with a scouter" "snet 5" seeds=1
+    scouter_on(att)
+scene "with a scouter" "snet 5000" seeds=1
+    scouter_on(att)
+scene "with a scouter" "snet #" seeds=1
+    scouter_on(att)
+scene "with a scouter" "snet #abc" seeds=1
+    scouter_on(att)
+scene "with a scouter" "snet #-5" seeds=1
+    scouter_on(att)
+scene "with a scouter" "snet #1 hello" seeds=1
+    scouter_on(att)
+scene "with a scouter" "snet hello there" seeds=1
+    scouter_on(att)
+scene "with a scouter" "snet * hello there" seeds=1
+    scouter_on(att)
+scene "with a scouter" "snet *" seeds=1
+    scouter_on(att)
+scene "with a scouter" "snet hello" seeds=1
+    scouter_on(att)
+scene "muted, with a scouter" "snet hello" seeds=1
+    scouter_on(att)
+    char_set_bonuses(att, BONUS_MUTE, 1)
+scene "muted, with a scouter" "snet 5" seeds=1
+    scouter_on(att)
+    char_set_bonuses(att, BONUS_MUTE, 1)
+scene "with a scouter and a voice" "snet hello there" seeds=1
+    scouter_on(att)
+    char_set_voice(att, "A deep voice")
+scene "with listeners by" "snet hello there" seeds=1
+    scouter_on(att, std::nullopt, 7)
+    away(victim, 7)
+    away(helper, 3)
+    away(android)
+scene "with listeners by" "snet * hello there" seeds=1
+    scouter_on(att, std::nullopt, 7)
+    away(victim, 7)
+    away(helper, 3)
+    away(android)
+scene "with listeners by" "snet *" seeds=1
+    scouter_on(att, std::nullopt, 7)
+    away(victim, 7)
+    away(helper, 3)
+    away(android)
+scene "with listeners by" "snet #1 hi" seeds=1
+    scouter_on(att, std::nullopt, 7)
+    away(victim, 7)
+    away(helper, 3)
+    away(android)
+scene "with listeners by" "snet hello" seeds=1
+    scouter_on(att, std::nullopt, 7)
+    away(victim, 7)
+    away(helper, 3)
+    away(android)
+scene "with an immortal listening" "snet hello there" seeds=1
+    scouter_on(att, std::nullopt, 7)
+    char_set_admlevel(victim, 1)
+scene "with an immortal listening" "snet * hello there" seeds=1
+    scouter_on(att, std::nullopt, 7)
+    char_set_admlevel(victim, 1)
+scene "with an immortal listening" "snet #1 hello there" seeds=1
+    scouter_on(att, std::nullopt, 7)
+    char_set_admlevel(victim, 1)
+scene "with an immortal listening" "snet #1" seeds=1
+    scouter_on(att, std::nullopt, 7)
+    char_set_admlevel(victim, 1)
+scene "with a listener, tuned to nothing" "snet hello there" seeds=1
+    scouter_on(att)
+    away(victim, 0)
+scene "with a listener with a scanner" "snet hello there" seeds=1
+    scouter_on(att, std::nullopt, 7)
+    away(victim, 7)
+    carries_as(victim, 13600)
+scene "with a listener with a scanner" "snet * hello there" seeds=1
+    scouter_on(att, std::nullopt, 7)
+    away(victim, 7)
+    carries_as(victim, 13600)
+scene "with listeners by" "snet #99 hi" seeds=1
+    scouter_on(att, std::nullopt, 7)
+    away(victim, 7)
+    away(helper, 3)
+scene "with a listener with a scanner" "snet #1 hi" seeds=1
+    scouter_on(att, std::nullopt, 7)
+    away(victim, 7)
+    carries_as(victim, 13600)
+scene "with a listener asleep" "snet hello there" seeds=1
+    scouter_on(att, std::nullopt, 7)
+    away(victim, 7)
+    char_set_position(victim, POS_SLEEPING)
+scene "with a listener in a room flagged ROOM_HBTC" "snet hello there" seeds=1
+    scouter_on(att, std::nullopt, 7)
+    away(victim, 7)
+    room_set_flag(300, room_flag::hbtc, true)
+scene "with a listener in a room flagged ROOM_PAST" "snet hello there" seeds=1
+    scouter_on(att, std::nullopt, 7)
+    away(victim, 7)
+    room_set_flag(300, room_flag::past, true)
+scene "with a listener in a room flagged ROOM_RHELL" "snet hello there" seeds=1
+    scouter_on(att, std::nullopt, 7)
+    away(victim, 7)
+    room_set_flag(300, room_flag::rhell, true)
+scene "with a listener in a room flagged ROOM_AL" "snet hello there" seeds=1
+    scouter_on(att, std::nullopt, 7)
+    away(victim, 7)
+    room_set_flag(300, room_flag::al, true)
+scene "in a room flagged ROOM_RHELL, with a listener there too" "snet hello there" seeds=1
+    scouter_on(att, std::nullopt, 7)
+    away(victim, 7)
+    room_set_flag(300, room_flag::rhell, true)
+    room_set_flag(ARENA, room_flag::rhell, true)
+scene "in a room flagged ROOM_RHELL, with a listener elsewhere" "snet hello there" seeds=1
+    scouter_on(att, std::nullopt, 7)
+    away(victim, 7)
+    room_set_flag(ARENA, room_flag::rhell, true)
+scene "in a room flagged ROOM_RHELL, with a listener elsewhere" "snet * hello there" seeds=1
+    scouter_on(att, std::nullopt, 7)
+    away(victim, 7)
+    room_set_flag(ARENA, room_flag::rhell, true)
+scene "in a room flagged ROOM_AL, with a listener there too" "snet hello there" seeds=1
+    scouter_on(att, std::nullopt, 7)
+    away(victim, 7)
+    room_set_flag(300, room_flag::al, true)
+    room_set_flag(ARENA, room_flag::al, true)
+scene "in a room flagged ROOM_AL, with a listener elsewhere" "snet hello there" seeds=1
+    scouter_on(att, std::nullopt, 7)
+    away(victim, 7)
+    room_set_flag(ARENA, room_flag::al, true)
+scene "in a room flagged ROOM_AL, with a listener elsewhere" "snet * hello there" seeds=1
+    scouter_on(att, std::nullopt, 7)
+    away(victim, 7)
+    room_set_flag(ARENA, room_flag::al, true)
+scene "without arms" "scouter namek" seeds=1
+    scouter_on(att)
+    char_set_limb_condition(att, 0, 0)
+    char_set_limb_condition(att, 1, 0)
+scene "without a scouter" "scouter namek" seeds=1
+scene "with a scouter" "scouter" seeds=1
+    scouter_on(att)
+scene "with a scouter" "scouter scan" seeds=1
+    scouter_on(att)
+scene "with a scouter" "scouter nobody" seeds=1
+    scouter_on(att)
+scene "with a scouter" "scouter namek" seeds=1
+    scouter_on(att)
+scene "with a scouter" "scouter dummy" seeds=2
+    scouter_on(att)
+scene "with a scouter" "scouter self" seeds=1
+    scouter_on(att)
+scene "with a scouter, an android by" "scouter android" seeds=1
+    scouter_on(att)
+    char_from_room(android)
+    char_to_room(android, ARENA)
+scene "with a ITEM_BSCOUTER, against a weak victim" "scouter namek" seeds=1
+    scouter_on(att, extra_flag::bscouter)
+    char_set_basepl(victim, 100000)
+    restoreVitals(victim, false)
+scene "with a ITEM_BSCOUTER, on earth, by a weak victim" "scouter scan" seeds=1
+    scouter_on(att, extra_flag::bscouter)
+    room_set_flag(ARENA, room_flag::earth, true)
+    room_set_flag(300, room_flag::earth, true)
+    away(victim)
+    char_set_basepl(victim, 100000)
+    restoreVitals(victim, false)
+scene "with a ITEM_BSCOUTER, against a middling victim" "scouter namek" seeds=1
+    scouter_on(att, extra_flag::bscouter)
+    char_set_basepl(victim, 200000)
+    restoreVitals(victim, false)
+scene "with a ITEM_BSCOUTER, on earth, by a middling victim" "scouter scan" seeds=1
+    scouter_on(att, extra_flag::bscouter)
+    room_set_flag(ARENA, room_flag::earth, true)
+    room_set_flag(300, room_flag::earth, true)
+    away(victim)
+    char_set_basepl(victim, 200000)
+    restoreVitals(victim, false)
+scene "with a ITEM_BSCOUTER, against a strong victim" "scouter namek" seeds=1
+    scouter_on(att, extra_flag::bscouter)
+    char_set_basepl(victim, 6000000)
+    restoreVitals(victim, false)
+scene "with a ITEM_BSCOUTER, on earth, by a strong victim" "scouter scan" seeds=1
+    scouter_on(att, extra_flag::bscouter)
+    room_set_flag(ARENA, room_flag::earth, true)
+    room_set_flag(300, room_flag::earth, true)
+    away(victim)
+    char_set_basepl(victim, 6000000)
+    restoreVitals(victim, false)
+scene "with a ITEM_BSCOUTER, against a mighty victim" "scouter namek" seeds=1
+    scouter_on(att, extra_flag::bscouter)
+    char_set_basepl(victim, 20000000)
+    restoreVitals(victim, false)
+scene "with a ITEM_BSCOUTER, on earth, by a mighty victim" "scouter scan" seeds=1
+    scouter_on(att, extra_flag::bscouter)
+    room_set_flag(ARENA, room_flag::earth, true)
+    room_set_flag(300, room_flag::earth, true)
+    away(victim)
+    char_set_basepl(victim, 20000000)
+    restoreVitals(victim, false)
+scene "with a ITEM_MSCOUTER, against a weak victim" "scouter namek" seeds=1
+    scouter_on(att, extra_flag::mscouter)
+    char_set_basepl(victim, 100000)
+    restoreVitals(victim, false)
+scene "with a ITEM_MSCOUTER, on earth, by a weak victim" "scouter scan" seeds=1
+    scouter_on(att, extra_flag::mscouter)
+    room_set_flag(ARENA, room_flag::earth, true)
+    room_set_flag(300, room_flag::earth, true)
+    away(victim)
+    char_set_basepl(victim, 100000)
+    restoreVitals(victim, false)
+scene "with a ITEM_MSCOUTER, against a middling victim" "scouter namek" seeds=1
+    scouter_on(att, extra_flag::mscouter)
+    char_set_basepl(victim, 200000)
+    restoreVitals(victim, false)
+scene "with a ITEM_MSCOUTER, on earth, by a middling victim" "scouter scan" seeds=1
+    scouter_on(att, extra_flag::mscouter)
+    room_set_flag(ARENA, room_flag::earth, true)
+    room_set_flag(300, room_flag::earth, true)
+    away(victim)
+    char_set_basepl(victim, 200000)
+    restoreVitals(victim, false)
+scene "with a ITEM_MSCOUTER, against a strong victim" "scouter namek" seeds=1
+    scouter_on(att, extra_flag::mscouter)
+    char_set_basepl(victim, 6000000)
+    restoreVitals(victim, false)
+scene "with a ITEM_MSCOUTER, on earth, by a strong victim" "scouter scan" seeds=1
+    scouter_on(att, extra_flag::mscouter)
+    room_set_flag(ARENA, room_flag::earth, true)
+    room_set_flag(300, room_flag::earth, true)
+    away(victim)
+    char_set_basepl(victim, 6000000)
+    restoreVitals(victim, false)
+scene "with a ITEM_MSCOUTER, against a mighty victim" "scouter namek" seeds=1
+    scouter_on(att, extra_flag::mscouter)
+    char_set_basepl(victim, 20000000)
+    restoreVitals(victim, false)
+scene "with a ITEM_MSCOUTER, on earth, by a mighty victim" "scouter scan" seeds=1
+    scouter_on(att, extra_flag::mscouter)
+    room_set_flag(ARENA, room_flag::earth, true)
+    room_set_flag(300, room_flag::earth, true)
+    away(victim)
+    char_set_basepl(victim, 20000000)
+    restoreVitals(victim, false)
+scene "with a ITEM_ASCOUTER, against a weak victim" "scouter namek" seeds=1
+    scouter_on(att, extra_flag::ascouter)
+    char_set_basepl(victim, 100000)
+    restoreVitals(victim, false)
+scene "with a ITEM_ASCOUTER, on earth, by a weak victim" "scouter scan" seeds=1
+    scouter_on(att, extra_flag::ascouter)
+    room_set_flag(ARENA, room_flag::earth, true)
+    room_set_flag(300, room_flag::earth, true)
+    away(victim)
+    char_set_basepl(victim, 100000)
+    restoreVitals(victim, false)
+scene "with a ITEM_ASCOUTER, against a middling victim" "scouter namek" seeds=1
+    scouter_on(att, extra_flag::ascouter)
+    char_set_basepl(victim, 200000)
+    restoreVitals(victim, false)
+scene "with a ITEM_ASCOUTER, on earth, by a middling victim" "scouter scan" seeds=1
+    scouter_on(att, extra_flag::ascouter)
+    room_set_flag(ARENA, room_flag::earth, true)
+    room_set_flag(300, room_flag::earth, true)
+    away(victim)
+    char_set_basepl(victim, 200000)
+    restoreVitals(victim, false)
+scene "with a ITEM_ASCOUTER, against a strong victim" "scouter namek" seeds=1
+    scouter_on(att, extra_flag::ascouter)
+    char_set_basepl(victim, 6000000)
+    restoreVitals(victim, false)
+scene "with a ITEM_ASCOUTER, on earth, by a strong victim" "scouter scan" seeds=1
+    scouter_on(att, extra_flag::ascouter)
+    room_set_flag(ARENA, room_flag::earth, true)
+    room_set_flag(300, room_flag::earth, true)
+    away(victim)
+    char_set_basepl(victim, 6000000)
+    restoreVitals(victim, false)
+scene "with a ITEM_ASCOUTER, against a mighty victim" "scouter namek" seeds=1
+    scouter_on(att, extra_flag::ascouter)
+    char_set_basepl(victim, 20000000)
+    restoreVitals(victim, false)
+scene "with a ITEM_ASCOUTER, on earth, by a mighty victim" "scouter scan" seeds=1
+    scouter_on(att, extra_flag::ascouter)
+    room_set_flag(ARENA, room_flag::earth, true)
+    room_set_flag(300, room_flag::earth, true)
+    away(victim)
+    char_set_basepl(victim, 20000000)
+    restoreVitals(victim, false)
+scene "with a scouter, the victim at 0/16 stamina" "scouter namek" seeds=1
+    scouter_on(att)
+    tired(victim, 0)
+scene "with a scouter, the victim at 2/16 stamina" "scouter namek" seeds=1
+    scouter_on(att)
+    tired(victim, 2)
+scene "with a scouter, the victim at 6/16 stamina" "scouter namek" seeds=1
+    scouter_on(att)
+    tired(victim, 6)
+scene "with a scouter, the victim at 10/16 stamina" "scouter namek" seeds=1
+    scouter_on(att)
+    tired(victim, 10)
+scene "with a scouter, the victim at 13/16 stamina" "scouter namek" seeds=1
+    scouter_on(att)
+    tired(victim, 13)
+scene "with a scouter, the victim at 15/16 stamina" "scouter namek" seeds=1
+    scouter_on(att)
+    tired(victim, 15)
+scene "with a scouter, the victim at 16/16 stamina" "scouter namek" seeds=1
+    scouter_on(att)
+    tired(victim, 16)
+scene "with a scouter, the victim AFF_ZANZOKEN" "scouter namek" seeds=1
+    scouter_on(att)
+    char_aff_set(victim, aff_flag::zanzoken, true)
+scene "with a scouter, the victim AFF_HASS" "scouter namek" seeds=1
+    scouter_on(att)
+    char_aff_set(victim, aff_flag::hass, true)
+scene "with a scouter, the victim AFF_HEALGLOW" "scouter namek" seeds=1
+    scouter_on(att)
+    char_aff_set(victim, aff_flag::healglow, true)
+scene "with a scouter, the victim AFF_POISON" "scouter namek" seeds=1
+    scouter_on(att)
+    char_aff_set(victim, aff_flag::poison, true)
+scene "with a scouter, the victim about to explode" "scouter namek" seeds=1
+    scouter_on(att)
+    char_plr_set(victim, player_flag::selfd, true)
+scene "with a scouter, the victim with everything" "scouter namek" seeds=1
+    scouter_on(att)
+    char_aff_set(victim, aff_flag::zanzoken, true)
+    char_aff_set(victim, aff_flag::hass, true)
+    char_aff_set(victim, aff_flag::healglow, true)
+    char_aff_set(victim, aff_flag::poison, true)
+    char_plr_set(victim, player_flag::selfd, true)
+scene "with a scouter, on earth, the victim away" "scouter scan" seeds=1
+    scouter_on(att)
+    room_set_flag(ARENA, room_flag::earth, true)
+    room_set_flag(300, room_flag::earth, true)
+    away(victim)
+scene "with a scouter, on earth, the victim away past an exit" "scouter scan" seeds=1
+    scouter_on(att)
+    room_set_flag(ARENA, room_flag::earth, true)
+    room_set_flag(300, room_flag::earth, true)
+    away(victim)
+    exit_to(NORTH, 300)
+scene "with a scouter, on earth, everyone here" "scouter scan" seeds=1
+    scouter_on(att)
+    room_set_flag(ARENA, room_flag::earth, true)
+scene "with a scouter, on earth, an android away" "scouter scan" seeds=1
+    scouter_on(att)
+    room_set_flag(ARENA, room_flag::earth, true)
+    room_set_flag(300, room_flag::earth, true)
+scene "with a scouter, on earth, the victim on namek" "scouter scan" seeds=1
+    scouter_on(att)
+    room_set_flag(ARENA, room_flag::earth, true)
+    room_set_flag(300, room_flag::namek, true)
+    away(victim)
+
+# other/grapple.cpp: grapple, trip, rip, drag, stop, escape, block, steal
+scene "unskilled" "grapple namek hold" seeds=1
+    char_set_skills_base(att, SKILL_GRAPPLE, 0)
+scene "a grappler, playing a song" "grapple namek hold" seeds=1
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    char_set_powerattack(att, 1)
+scene "a grappler, wielding two-handed" "grapple namek hold" seeds=1
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    char_plr_set(att, player_flag::thandw, true)
+scene "a grappler, absorbing" "grapple namek hold" seeds=1
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    absorbed_by(victim, att)
+scene "a grappler, being absorbed" "grapple namek hold" seeds=1
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    absorbed_by(att, victim)
+scene "a grappler, grappling" "grapple namek hold" seeds=1
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    grappled_by(victim, att)
+scene "a grappler, grappled" "grapple namek hold" seeds=1
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    grappled_by(att, victim)
+scene "a grappler without arms" "grapple namek hold" seeds=1
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    char_set_limb_condition(att, 0, 0)
+    char_set_limb_condition(att, 1, 0)
+scene "a grappler" "grapple" seeds=1
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+scene "a grappler" "grapple namek" seeds=1
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+scene "a grappler" "grapple nobody hold" seeds=1
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+scene "a grappler" "grapple namek punch" seeds=1
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+scene "a grappler" "grapple self hold" seeds=1
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+scene "a grappler, fighting" "grapple nobody hold" fighting seeds=1
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    empowered(att, 1000000000)
+scene "a grappler, somewhere peaceful" "grapple namek hold" seeds=1
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    room_set_flag(ARENA, room_flag::peaceful, true)
+scene "a grappler, the victim knocked out" "grapple namek hold" seeds=1
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    char_aff_set(victim, aff_flag::knocked, true)
+scene "a grappler, the victim grappled by another" "grapple namek hold" seeds=1
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    grappled_by(victim, helper)
+scene "a grappler, the victim absorbed by another" "grapple namek hold" seeds=1
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    absorbed_by(victim, helper)
+scene "a grappler, the victim absorbing another" "grapple namek hold" seeds=1
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    absorbed_by(helper, victim)
+scene "a tired grappler" "grapple namek hold" seeds=1
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    decCurST(att, getCurST(att), 0)
+scene "a grappler, the victim prepared with zanzoken" "grapple namek hold" seeds=1
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    empowered(att, 1000000000)
+    char_aff_set(victim, aff_flag::zanzoken, true)
+scene "a grappler, both prepared with zanzoken" "grapple namek hold" seeds=6
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    empowered(att, 1000000000)
+    char_aff_set(victim, aff_flag::zanzoken, true)
+    char_aff_set(att, aff_flag::zanzoken, true)
+scene "a fast grappler, both prepared with zanzoken" "grapple namek hold" seeds=1
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    empowered(att, 1000000000)
+    char_aff_set(victim, aff_flag::zanzoken, true)
+    char_aff_set(att, aff_flag::zanzoken, true)
+    char_set_speedboost(att, 100000)
+scene "a grappler, the victim an icer" "grapple namek hold" seeds=8
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    empowered(att, 1000000000)
+    char_set_race(victim, RACE_ICER)
+scene "a grappler, the victim asleep with zanzoken" "grapple namek hold" seeds=1
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    empowered(att, 1000000000)
+    char_aff_set(victim, aff_flag::zanzoken, true)
+    char_set_position(victim, POS_SLEEPING)
+scene "a grappler, the victim spent with zanzoken" "grapple namek hold" seeds=1
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    empowered(att, 1000000000)
+    char_aff_set(victim, aff_flag::zanzoken, true)
+    decCurST(victim, getCurST(victim), 0)
+scene "a grappler, much faster" "grapple namek hold" seeds=2
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    empowered(att, 1000000000)
+    char_set_speedboost(att, 100000)
+scene "a grappler, a little faster" "grapple namek hold" seeds=2
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    empowered(att, 1000000000)
+    char_set_speedboost(att, char_get_speedi(victim) * 0.5 + 1)
+scene "a grappler, much slower" "grapple namek hold" seeds=2
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    empowered(att, 1000000000)
+    char_set_speedboost(victim, 100000)
+scene "a grappler, a little slower" "grapple namek hold" seeds=2
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    empowered(att, 1000000000)
+    char_set_speedboost(victim, char_get_speedi(att) * 0.5 + 1)
+scene "a grappler, the victim far stronger" "grapple namek hold" seeds=1
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    empowered(victim, 1000000000)
+scene "a grappler, the victim a little stronger" "grapple namek hold" seeds=8
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    empowered(att, 1000000)
+    empowered(victim, 1500000)
+scene "a clumsy grappler" "grapple namek hold" seeds=2
+    char_set_skills_base(att, SKILL_GRAPPLE, 1)
+    empowered(att, 1000000000)
+scene "a strong grappler" "grapple namek hold" seeds=2
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    empowered(att, 1000000000)
+scene "a strong grappler" "grapple namek choke" seeds=2
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    empowered(att, 1000000000)
+scene "a strong grappler" "grapple namek grab" seeds=2
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    empowered(att, 1000000000)
+scene "a strong grappler" "grapple namek wrap" seeds=2
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    empowered(att, 1000000000)
+scene "a strong grappler" "grapple namek HOLD" seeds=2
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    empowered(att, 1000000000)
+scene "a strong grappler, the victim armless" "grapple namek grab" seeds=1
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    empowered(att, 1000000000)
+    char_set_limb_condition(victim, 0, 0)
+    char_set_limb_condition(victim, 1, 0)
+scene "a strong grappler, the victim wielding two-handed" "grapple namek grab" seeds=1
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    empowered(att, 1000000000)
+    char_plr_set(victim, player_flag::thandw, true)
+scene "a strong majin grappler" "grapple namek wrap" seeds=2
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    empowered(att, 1000000000)
+    char_set_race(att, RACE_MAJIN)
+scene "a strong grappler" "grapple dummy choke" seeds=1
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    empowered(att, 1000000000)
+scene "unskilled" "trip namek" seeds=1
+    char_set_skills_base(att, SKILL_TRIP, 0)
+scene "a tired tripper" "trip namek" seeds=1
+    char_set_skills_base(att, SKILL_TRIP, 100)
+    decCurST(att, getCurST(att), 0)
+scene "a tripper" "trip" seeds=1
+    char_set_skills_base(att, SKILL_TRIP, 100)
+scene "a tripper" "trip nobody" seeds=1
+    char_set_skills_base(att, SKILL_TRIP, 100)
+scene "a tripper" "trip self" seeds=1
+    char_set_skills_base(att, SKILL_TRIP, 100)
+scene "a tripper, fighting" "trip" fighting seeds=2
+    char_set_skills_base(att, SKILL_TRIP, 100)
+scene "a tripper, fighting" "trip nobody" fighting seeds=2
+    char_set_skills_base(att, SKILL_TRIP, 100)
+scene "a tripper, fighting someone gone" "trip" fighting seeds=1
+    char_set_skills_base(att, SKILL_TRIP, 100)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_from_room(d)
+    char_to_room(d, 300)
+scene "a tripper, somewhere peaceful" "trip namek" seeds=1
+    char_set_skills_base(att, SKILL_TRIP, 100)
+    room_set_flag(ARENA, room_flag::peaceful, true)
+scene "a tripper, the victim flying" "trip namek" seeds=1
+    char_set_skills_base(att, SKILL_TRIP, 100)
+    char_aff_set(victim, aff_flag::flying, true)
+    char_aff_set(att, aff_flag::flying, true)
+scene "a tripper, the victim sitting" "trip namek" seeds=1
+    char_set_skills_base(att, SKILL_TRIP, 100)
+    char_set_position(victim, POS_SITTING)
+scene "a tripper, the victim in a healing tank" "trip namek" seeds=1
+    char_set_skills_base(att, SKILL_TRIP, 100)
+    char_plr_set(victim, player_flag::healt, true)
+scene "a tripper, much faster" "trip namek" seeds=4
+    char_set_skills_base(att, SKILL_TRIP, 100)
+    char_set_speedboost(att, 100000)
+scene "a tripper, a little faster" "trip namek" seeds=4
+    char_set_skills_base(att, SKILL_TRIP, 100)
+    char_set_speedboost(att, char_get_speedi(victim) * 0.5 + 1)
+scene "a tripper, much slower" "trip namek" seeds=4
+    char_set_skills_base(att, SKILL_TRIP, 100)
+    char_set_speedboost(victim, 100000)
+scene "a tripper, a little slower" "trip namek" seeds=4
+    char_set_skills_base(att, SKILL_TRIP, 100)
+    char_set_speedboost(victim, char_get_speedi(att) * 0.5 + 1)
+scene "a tripper, the victim prepared with zanzoken" "trip namek" seeds=1
+    char_set_skills_base(att, SKILL_TRIP, 100)
+    char_aff_set(victim, aff_flag::zanzoken, true)
+scene "a tripper, both prepared with zanzoken" "trip namek" seeds=6
+    char_set_skills_base(att, SKILL_TRIP, 100)
+    char_aff_set(victim, aff_flag::zanzoken, true)
+    char_aff_set(att, aff_flag::zanzoken, true)
+scene "a tripper, the victim an icer" "trip namek" seeds=8
+    char_set_skills_base(att, SKILL_TRIP, 100)
+    char_set_race(victim, RACE_ICER)
+scene "a tripper" "trip namek" seeds=8
+    char_set_skills_base(att, SKILL_TRIP, 100)
+scene "a clumsy tripper" "trip namek" seeds=4
+    char_set_skills_base(att, SKILL_TRIP, 1)
+scene "a tripper, fighting another" "trip namek" seeds=8
+    char_set_skills_base(att, SKILL_TRIP, 100)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    set_fighting(att, d)
+    set_fighting(victim, d)
+scene "a tripper" "trip dummy" seeds=4
+    char_set_skills_base(att, SKILL_TRIP, 100)
+scene "plainly" "rip" seeds=1
+scene "plainly" "rip nobody" seeds=1
+scene "plainly" "rip namek" seeds=1
+scene "by a tailed victim, tired" "rip namek" seeds=1
+    char_plr_set(victim, player_flag::tail, true)
+    decCurST(att, getCurST(att), 0)
+scene "by a tailed victim, faster and stronger" "rip namek" seeds=1
+    char_plr_set(victim, player_flag::tail, true)
+    char_set_speedboost(att, 100000)
+    empowered(att, 1000000000)
+scene "by a tailed victim, faster" "rip namek" seeds=1
+    char_plr_set(victim, player_flag::tail, true)
+    char_set_speedboost(att, 100000)
+    empowered(victim, 1000000000)
+scene "by a tailed victim, slower" "rip namek" seeds=1
+    char_plr_set(victim, player_flag::tail, true)
+    char_set_speedboost(victim, 100000)
+scene "by a victim with a saiyan tail, faster and stronger" "rip namek" seeds=1
+    char_plr_set(victim, player_flag::stail, true)
+    char_set_speedboost(att, 100000)
+    empowered(att, 1000000000)
+scene "tailed" "rip self" seeds=1
+    char_plr_set(att, player_flag::tail, true)
+scene "tailed" "rip self" seeds=1
+    char_plr_set(att, player_flag::stail, true)
+scene "tailed, asleep" "rip self" seeds=1
+    char_plr_set(att, player_flag::tail, true)
+    char_set_position(att, POS_SLEEPING)
+scene "dragging already" "drag namek" seeds=1
+    char_set_drag(att, victim)
+    char_set_dragged(victim, att)
+scene "piloting" "drag namek" seeds=1
+    char_plr_set(att, player_flag::piloting, true)
+scene "carrying someone" "drag namek" seeds=1
+    char_set_carrying(att, helper)
+    char_set_carried_by(helper, att)
+scene "plainly" "drag" seeds=1
+scene "fighting" "drag namek" fighting seeds=1
+scene "in the water" "drag namek" seeds=1
+    room_set_sector_type(ARENA, SECT_WATER_SWIM)
+scene "in deep water" "drag namek" seeds=1
+    room_set_sector_type(ARENA, SECT_WATER_NOSWIM)
+scene "plainly" "drag nobody" seeds=1
+scene "plainly" "drag self" seeds=1
+scene "plainly" "drag namek" seeds=1
+scene "plainly" "drag dummy" seeds=1
+scene "the victim dragged already" "drag namek" seeds=1
+    char_set_dragged(victim, helper)
+    char_set_drag(helper, victim)
+scene "an unkillable dummy" "drag dummy" seeds=1
+    let dummy = "dummy"
+    char_mob_set(get_char_room_vis(att, dummy, nullptr), mob_flag::nokill, true)
+scene "the dummy asleep" "drag dummy" seeds=3
+    let dummy = "dummy"
+    char_set_position(get_char_room_vis(att, dummy, nullptr), POS_SLEEPING)
+scene "the victim asleep" "drag namek" seeds=3
+    char_set_position(victim, POS_SLEEPING)
+scene "the victim asleep, knocked out" "drag namek" seeds=1
+    char_set_position(victim, POS_SLEEPING)
+    char_aff_set(victim, aff_flag::knocked, true)
+scene "the victim asleep, by magic" "drag namek" seeds=1
+    char_set_position(victim, POS_SLEEPING)
+    char_aff_set(victim, aff_flag::sleep, true)
+scene "the victim asleep, laden" "drag namek" seeds=1
+    char_set_position(victim, POS_SLEEPING)
+    for i in range(0, 20)
+        let o = read_object(70)
+        obj_set_weight(o, 100000)
+        obj_to_char(o, victim)
+scene "plainly" "stop" seeds=1
+scene "fighting" "stop" fighting seeds=1
+scene "free" "escape" seeds=1
+scene "grappled, far stronger" "escape" seeds=4
+    grappled_by(att, helper)
+    empowered(att, 50000000)
+    empowered(helper, 100000000)
+    empowered(att, 1000000000)
+scene "absorbed, far stronger" "escape" seeds=4
+    absorbed_by(att, helper)
+    empowered(helper, 100000000)
+    empowered(att, 1000000000)
+scene "grappled, much stronger" "escape" seeds=4
+    grappled_by(att, helper)
+    empowered(att, 50000000)
+    empowered(helper, 100000000)
+    empowered(att, 400000000)
+scene "absorbed, much stronger" "escape" seeds=4
+    absorbed_by(att, helper)
+    empowered(helper, 100000000)
+    empowered(att, 400000000)
+scene "grappled, stronger" "escape" seeds=4
+    grappled_by(att, helper)
+    empowered(att, 50000000)
+    empowered(helper, 100000000)
+    empowered(att, 150000000)
+scene "absorbed, stronger" "escape" seeds=4
+    absorbed_by(att, helper)
+    empowered(helper, 100000000)
+    empowered(att, 150000000)
+scene "grappled, a little stronger" "escape" seeds=4
+    grappled_by(att, helper)
+    empowered(att, 50000000)
+    empowered(helper, 100000000)
+    empowered(att, 60000000)
+scene "absorbed, a little stronger" "escape" seeds=4
+    absorbed_by(att, helper)
+    empowered(helper, 100000000)
+    empowered(att, 60000000)
+scene "grappled, far weaker" "escape" seeds=4
+    grappled_by(att, helper)
+    empowered(att, 50000000)
+    empowered(helper, 100000000)
+    empowered(att, 100)
+scene "absorbed, far weaker" "escape" seeds=4
+    absorbed_by(att, helper)
+    empowered(helper, 100000000)
+    empowered(att, 100)
+scene "grappled, weaker" "escape" seeds=4
+    grappled_by(att, helper)
+    empowered(att, 50000000)
+    empowered(helper, 100000000)
+    empowered(att, 1000000)
+scene "absorbed, weaker" "escape" seeds=4
+    absorbed_by(att, helper)
+    empowered(helper, 100000000)
+    empowered(att, 1000000)
+scene "grappled, about as strong" "escape" seeds=4
+    grappled_by(att, helper)
+    empowered(helper, 100000000)
+    empowered(att, 90000000)
+scene "wrapped by a majin" "escape" seeds=4
+    grappled_by(att, helper, 4)
+    char_set_skills_base(helper, SKILL_GRAPPLE, 1)
+scene "grappled by the skilled" "escape" seeds=8
+    grappled_by(att, helper)
+    char_set_skills_base(helper, SKILL_GRAPPLE, 100)
+    empowered(helper, 100000000)
+scene "absorbed by the skilled" "escape" seeds=8
+    absorbed_by(att, helper)
+    char_set_skills_base(helper, SKILL_ABSORB, 100)
+    empowered(helper, 100000000)
+scene "grappled by the skilled, worn out" "escape" seeds=8
+    grappled_by(att, helper)
+    char_set_skills_base(helper, SKILL_GRAPPLE, 100)
+    empowered(helper, 100000000)
+    empowered(att, 1000000000)
+    decCurHealth(helper, getCurPL(helper) - 1, 0)
+scene "absorbed by the skilled, worn out" "escape" seeds=8
+    absorbed_by(att, helper)
+    char_set_skills_base(helper, SKILL_ABSORB, 100)
+    empowered(helper, 100000000)
+    empowered(att, 1000000000)
+    decCurHealth(helper, getCurPL(helper) - 1, 0)
+scene "plainly" "block" seeds=1
+scene "blocking" "block" seeds=1
+    char_set_blocks(att, victim)
+    char_set_blocked(victim, att)
+scene "blocking" "block namek" seeds=1
+    char_set_blocks(att, victim)
+    char_set_blocked(victim, att)
+scene "blocking another" "block namek" seeds=1
+    char_set_blocks(att, helper)
+    char_set_blocked(helper, att)
+scene "plainly" "block nobody" seeds=1
+scene "plainly" "block self" seeds=1
+scene "plainly" "block namek" seeds=1
+scene "plainly" "block dummy" seeds=1
+scene "the victim blocked by another" "block namek" seeds=1
+    char_set_blocks(helper, victim)
+    char_set_blocked(victim, helper)
+scene "unskilled, with room to learn" "steal zenni namek" seeds=1
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 0)
+    char_set_skill_slots(att, 100)
+scene "unskilled, with no room to learn" "steal zenni namek" seeds=1
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 0)
+    char_set_skill_slots(att, 0)
+scene "a thief, playing a song" "steal zenni namek" seeds=1
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    char_set_powerattack(att, 1)
+scene "a thief" "steal" seeds=1
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+scene "a thief" "steal zenni" seeds=1
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+scene "a thief" "steal zenni nobody" seeds=1
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+scene "a thief" "steal zenni self" seeds=1
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+scene "a thief, somewhere peaceful" "steal zenni namek" seeds=1
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    room_set_flag(ARENA, room_flag::peaceful, true)
+scene "a novice thief" "steal zenni namek" seeds=1
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    char_set_class_level(att, 5)
+scene "a thief, by an unkillable dummy" "steal zenni dummy" seeds=1
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    let dummy = "dummy"
+    char_mob_set(get_char_room_vis(att, dummy, nullptr), mob_flag::nokill, true)
+scene "a tired thief" "steal zenni namek" seeds=1
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    decCurST(att, getCurST(att), 0)
+scene "a thief, the victim with 0 zenni" "steal zenni namek" seeds=6
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    char_set_gold(victim, 0)
+scene "a thief, the victim asleep with 0 zenni" "steal zenni namek" seeds=6
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    char_set_gold(victim, 0)
+    char_set_position(victim, POS_SLEEPING)
+scene "a thief, the victim with 1 zenni" "steal zenni namek" seeds=6
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    char_set_gold(victim, 1)
+scene "a thief, the victim asleep with 1 zenni" "steal zenni namek" seeds=6
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    char_set_gold(victim, 1)
+    char_set_position(victim, POS_SLEEPING)
+scene "a thief, the victim with 50 zenni" "steal zenni namek" seeds=6
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    char_set_gold(victim, 50)
+scene "a thief, the victim asleep with 50 zenni" "steal zenni namek" seeds=6
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    char_set_gold(victim, 50)
+    char_set_position(victim, POS_SLEEPING)
+scene "a thief, the victim with 5000 zenni" "steal zenni namek" seeds=6
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    char_set_gold(victim, 5000)
+scene "a thief, the victim asleep with 5000 zenni" "steal zenni namek" seeds=6
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    char_set_gold(victim, 5000)
+    char_set_position(victim, POS_SLEEPING)
+scene "a thief with full pockets" "steal zenni namek" seeds=3
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    char_set_gold(victim, 5000)
+    char_set_gold(att, char_gold_carry(att))
+    char_set_position(victim, POS_SLEEPING)
+scene "a clumsy thief" "steal zenni namek" seeds=6
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 1)
+    char_set_gold(victim, 500)
+scene "a clumsy thief, the victim watchful" "steal zenni namek" seeds=6
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 1)
+    char_set_gold(victim, 500)
+    char_set_skills_base(victim, SKILL_SPOT, 100)
+scene "a clumsy thief" "steal zenni dummy" seeds=6
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 1)
+    let dummy = "dummy"
+    char_set_gold(get_char_room_vis(att, dummy, nullptr), 500)
+scene "a thief" "steal zenni dummy" seeds=6
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    let dummy = "dummy"
+    char_set_gold(get_char_room_vis(att, dummy, nullptr), 500)
+scene "a thief, the victim at POS_SITTING" "steal zenni namek" seeds=4
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    char_set_gold(victim, 500)
+    char_set_position(victim, POS_SITTING)
+scene "a thief, the victim at POS_RESTING" "steal zenni namek" seeds=4
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    char_set_gold(victim, 500)
+    char_set_position(victim, POS_RESTING)
+scene "a thief" "steal loot namek" seeds=6
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    holding(victim, "loot")
+scene "a thief, the victim asleep" "steal loot namek" seeds=6
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    holding(victim, "loot")
+    char_set_position(victim, POS_SLEEPING)
+scene "a clumsy thief" "steal loot namek" seeds=6
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 1)
+    holding(victim, "loot")
+scene "a clumsy thief" "steal loot dummy" seeds=6
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 1)
+    let dummy = "dummy"
+    holding(get_char_room_vis(att, dummy, nullptr), "loot")
+scene "a thief" "steal loot dummy" seeds=6
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    let dummy = "dummy"
+    holding(get_char_room_vis(att, dummy, nullptr), "loot")
+scene "a thief, by a numbered item" "steal loot namek" seeds=1
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    renumber(holding(victim, "loot"), 20001)
+scene "a thief, by a key" "steal loot namek" seeds=1
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    holding(victim, "loot", ITEM_KEY)
+scene "a thief, by something unstealable" "steal loot namek" seeds=1
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    obj_extra_set(holding(victim, "loot"), extra_flag::nosteal, true)
+scene "a thief, by something heavy" "steal loot namek" seeds=1
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    let o = holding(victim, "loot")
+    obj_from_char(o)
+    obj_set_weight(o, 100000000)
+    obj_to_char(o, victim)
+scene "a thief, hands full" "steal loot namek" seeds=1
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    holding(victim, "loot")
+    for i in range(0, 100)
+        holding(att, "junk")
+scene "a thief" "steal nothing namek" seeds=1
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+scene "a thief, by worn loot" "steal loot namek" seeds=1
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    let o = read_object(70)
+    obj_set_name(o, "loot")
+    equip_char(victim, o, WEAR_FINGER_R)
+scene "a thief, by worn loot, the victim asleep" "steal loot namek" seeds=6
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    let o = read_object(70)
+    obj_set_name(o, "loot")
+    equip_char(victim, o, WEAR_FINGER_R)
+    char_set_position(victim, POS_SLEEPING)
+scene "a clumsy thief, by worn loot, the victim asleep" "steal loot namek" seeds=6
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 1)
+    let o = read_object(70)
+    obj_set_name(o, "loot")
+    equip_char(victim, o, WEAR_FINGER_R)
+    char_set_position(victim, POS_SLEEPING)
+scene "a clumsy thief, by worn loot, the dummy asleep" "steal loot dummy" seeds=6
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 1)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    let o = read_object(70)
+    obj_set_name(o, "loot")
+    equip_char(d, o, WEAR_FINGER_R)
+    char_set_position(d, POS_SLEEPING)
+scene "a thief, by worn loot numbered 20001, the victim asleep" "steal loot namek" seeds=1
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    let o = read_object(70)
+    obj_set_name(o, "loot")
+    equip_char(victim, o, WEAR_FINGER_R)
+    renumber(o, 20001)
+    char_set_position(victim, POS_SLEEPING)
+scene "a thief, by worn loot numbered 18850, the victim asleep" "steal loot namek" seeds=1
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    let o = read_object(70)
+    obj_set_name(o, "loot")
+    equip_char(victim, o, WEAR_FINGER_R)
+    renumber(o, 18850)
+    char_set_position(victim, POS_SLEEPING)
+scene "a thief, by worn loot numbered 19150, the victim asleep" "steal loot namek" seeds=1
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    let o = read_object(70)
+    obj_set_name(o, "loot")
+    equip_char(victim, o, WEAR_FINGER_R)
+    renumber(o, 19150)
+    char_set_position(victim, POS_SLEEPING)
+scene "a thief, by a worn key, the victim asleep" "steal loot namek" seeds=1
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    let o = read_object(70)
+    obj_set_name(o, "loot")
+    equip_char(victim, o, WEAR_FINGER_R)
+    obj_set_type_flag(o, ITEM_KEY)
+    char_set_position(victim, POS_SLEEPING)
+scene "a thief, by worn unstealable loot, the victim asleep" "steal loot namek" seeds=1
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    let o = read_object(70)
+    obj_set_name(o, "loot")
+    equip_char(victim, o, WEAR_FINGER_R)
+    obj_extra_set(o, extra_flag::nosteal, true)
+    char_set_position(victim, POS_SLEEPING)
+scene "a thief, by heavy worn loot, the victim asleep" "steal loot namek" seeds=1
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    let o = read_object(70)
+    obj_set_name(o, "loot")
+    obj_set_weight(o, 100000000)
+    equip_char(victim, o, WEAR_FINGER_R)
+    char_set_position(victim, POS_SLEEPING)
+scene "a thief, hands full, by worn loot, the victim asleep" "steal loot namek" seeds=1
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    let o = read_object(70)
+    obj_set_name(o, "loot")
+    equip_char(victim, o, WEAR_FINGER_R)
+    char_set_position(victim, POS_SLEEPING)
+    for i in range(0, 100)
+        holding(att, "junk")
+
+# other/items.cpp: recharge, repair, upgrade, ingest, plant, forgery, appraise, disguise, use, wimpy, compare, break, fix
+scene "plainly" "recharge" seeds=1
+scene "a repair model, cooling down" "recharge" seeds=1
+    repair_model(att)
+    char_set_con_cooldown(att, 5)
+scene "an android, not of the repair model" "recharge" seeds=1
+    char_set_race(att, RACE_ANDROID)
+scene "a repair model, without ki" "recharge" seeds=1
+    repair_model(att)
+    decCurST(att, getCurST(att) / 2, 0)
+    decCurKI(att, getCurKI(att), 0)
+scene "a repair model, rested" "recharge" seeds=1
+    repair_model(att)
+scene "a repair model, tired" "recharge" seeds=1
+    repair_model(att)
+    decCurST(att, getCurST(att) / 2, 0)
+scene "a repair model, nearly rested" "recharge" seeds=1
+    repair_model(att)
+    decCurST(att, getMaxST(att) / 100, 0)
+scene "plainly" "repair" seeds=1
+scene "a repair model, cooling down" "repair" seeds=1
+    repair_model(att)
+    char_set_con_cooldown(att, 5)
+scene "an android, not of the repair model" "repair" seeds=1
+    char_set_race(att, RACE_ANDROID)
+scene "a repair model, tired" "repair" seeds=1
+    repair_model(att)
+    decCurHealth(att, getCurPL(att) / 2, 0)
+    decCurST(att, getCurST(att), 0)
+scene "a repair model, whole" "repair" seeds=1
+    repair_model(att)
+scene "a repair model, hurt" "repair" seeds=3
+    repair_model(att)
+    decCurHealth(att, getCurPL(att) / 2, 0)
+scene "a repair model, barely hurt" "repair" seeds=3
+    repair_model(att)
+    decCurHealth(att, getCurPL(att) / 200, 0)
+scene "a healing repair model, hurt" "repair" seeds=1
+    repair_model(att)
+    char_set_bonuses(att, BONUS_HEALER, 1)
+    decCurHealth(att, getCurPL(att) / 2, 0)
+scene "a repair model, hurt, in worn gear" "repair" seeds=3
+    repair_model(att)
+    decCurHealth(att, getCurPL(att) / 2, 0)
+    obj_set_value(wearing(att, "helm", WEAR_HEAD), VAL_ALL_HEALTH, 50)
+    let o = wearing(att, "boots", WEAR_FEET)
+    obj_set_value(o, VAL_ALL_HEALTH, 90)
+    obj_extra_set(o, extra_flag::broken, true)
+    obj_set_value(wearing(att, "ring", WEAR_FINGER_R), VAL_ALL_HEALTH, 100)
+scene "plainly" "upgrade" seeds=1
+scene "an android" "upgrade" seeds=1
+    char_set_race(att, RACE_ANDROID)
+scene "an absorbing android" "upgrade" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::absorb, true)
+scene "an android" "upgrade augment powerlevel" seeds=1
+    char_set_race(att, RACE_ANDROID)
+scene "an android of level 80" "upgrade augment powerlevel" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 80)
+scene "an android of level 80 with a kit" "upgrade augment powerlevel" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 80)
+    empowered(att, 5000000000)
+    holding(att, "Augmentation")
+scene "an android of level 80 with a kit" "upgrade augment ki" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 80)
+    empowered(att, 5000000000)
+    holding(att, "Augmentation")
+scene "an android of level 80 with a kit" "upgrade augment stamina" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 80)
+    empowered(att, 5000000000)
+    holding(att, "Augmentation")
+scene "an android of level 80 with a kit" "upgrade augment charm" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 80)
+    empowered(att, 5000000000)
+    holding(att, "Augmentation")
+scene "an android of level 85" "upgrade augment powerlevel" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 85)
+scene "an android of level 85 with a kit" "upgrade augment powerlevel" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 85)
+    empowered(att, 5000000000)
+    holding(att, "Augmentation")
+scene "an android of level 85 with a kit" "upgrade augment ki" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 85)
+    empowered(att, 5000000000)
+    holding(att, "Augmentation")
+scene "an android of level 85 with a kit" "upgrade augment stamina" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 85)
+    empowered(att, 5000000000)
+    holding(att, "Augmentation")
+scene "an android of level 85 with a kit" "upgrade augment charm" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 85)
+    empowered(att, 5000000000)
+    holding(att, "Augmentation")
+scene "an android of level 95" "upgrade augment powerlevel" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 95)
+scene "an android of level 95 with a kit" "upgrade augment powerlevel" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 95)
+    empowered(att, 5000000000)
+    holding(att, "Augmentation")
+scene "an android of level 95 with a kit" "upgrade augment ki" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 95)
+    empowered(att, 5000000000)
+    holding(att, "Augmentation")
+scene "an android of level 95 with a kit" "upgrade augment stamina" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 95)
+    empowered(att, 5000000000)
+    holding(att, "Augmentation")
+scene "an android of level 95 with a kit" "upgrade augment charm" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 95)
+    empowered(att, 5000000000)
+    holding(att, "Augmentation")
+scene "an android of level 100" "upgrade augment powerlevel" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 100)
+scene "an android of level 100 with a kit" "upgrade augment powerlevel" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 100)
+    empowered(att, 5000000000)
+    holding(att, "Augmentation")
+scene "an android of level 100 with a kit" "upgrade augment ki" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 100)
+    empowered(att, 5000000000)
+    holding(att, "Augmentation")
+scene "an android of level 100 with a kit" "upgrade augment stamina" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 100)
+    empowered(att, 5000000000)
+    holding(att, "Augmentation")
+scene "an android of level 100 with a kit" "upgrade augment charm" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 100)
+    empowered(att, 5000000000)
+    holding(att, "Augmentation")
+scene "an absorbing android" "upgrade powerlevel 5" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::absorb, true)
+scene "an android with points" "upgrade powerlevel" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_upgrade(att, 100000)
+scene "an android with points" "upgrade ki 0" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_upgrade(att, 100000)
+scene "an android with points" "upgrade stamina 1001" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_upgrade(att, 100000)
+scene "an android with points" "upgrade charm 5" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_upgrade(att, 100000)
+scene "an android with points" "upgrade charm" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_upgrade(att, 100000)
+scene "an android with points" "upgrade ki abc" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_upgrade(att, 100000)
+scene "an android of level 10 with points" "upgrade powerlevel 3" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 10)
+    char_set_upgrade(att, 100000)
+scene "an android of level 10 with points" "upgrade ki 3" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 10)
+    char_set_upgrade(att, 100000)
+scene "an android of level 10 with points" "upgrade stamina 3" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 10)
+    char_set_upgrade(att, 100000)
+scene "an android of level 30 with points" "upgrade powerlevel 3" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 30)
+    char_set_upgrade(att, 100000)
+scene "an android of level 30 with points" "upgrade ki 3" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 30)
+    char_set_upgrade(att, 100000)
+scene "an android of level 30 with points" "upgrade stamina 3" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 30)
+    char_set_upgrade(att, 100000)
+scene "an android of level 55 with points" "upgrade powerlevel 3" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 55)
+    char_set_upgrade(att, 100000)
+scene "an android of level 55 with points" "upgrade ki 3" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 55)
+    char_set_upgrade(att, 100000)
+scene "an android of level 55 with points" "upgrade stamina 3" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 55)
+    char_set_upgrade(att, 100000)
+scene "an android of level 65 with points" "upgrade powerlevel 3" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 65)
+    char_set_upgrade(att, 100000)
+scene "an android of level 65 with points" "upgrade ki 3" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 65)
+    char_set_upgrade(att, 100000)
+scene "an android of level 65 with points" "upgrade stamina 3" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 65)
+    char_set_upgrade(att, 100000)
+scene "an android of level 75 with points" "upgrade powerlevel 3" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 75)
+    char_set_upgrade(att, 100000)
+scene "an android of level 75 with points" "upgrade ki 3" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 75)
+    char_set_upgrade(att, 100000)
+scene "an android of level 75 with points" "upgrade stamina 3" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 75)
+    char_set_upgrade(att, 100000)
+scene "an android of level 85 with points" "upgrade powerlevel 3" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 85)
+    char_set_upgrade(att, 100000)
+scene "an android of level 85 with points" "upgrade ki 3" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 85)
+    char_set_upgrade(att, 100000)
+scene "an android of level 85 with points" "upgrade stamina 3" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 85)
+    char_set_upgrade(att, 100000)
+scene "an android of level 95 with points" "upgrade powerlevel 3" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 95)
+    char_set_upgrade(att, 100000)
+scene "an android of level 95 with points" "upgrade ki 3" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 95)
+    char_set_upgrade(att, 100000)
+scene "an android of level 95 with points" "upgrade stamina 3" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 95)
+    char_set_upgrade(att, 100000)
+scene "an android without points" "upgrade powerlevel 3" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_upgrade(att, 10)
+scene "an android with points, near the softcap" "upgrade powerlevel 1000" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 95)
+    char_set_upgrade(att, 1000000)
+scene "an android at the softcap" "upgrade powerlevel 1" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_class_level(att, 2)
+    empowered(att, 100000000000)
+scene "plainly" "ingest namek" seeds=1
+scene "a majin" "ingest" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    empowered(att, 1000000000)
+scene "a majin" "ingest nobody" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    empowered(att, 1000000000)
+scene "a majin" "ingest self" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    empowered(att, 1000000000)
+scene "a majin, somewhere peaceful" "ingest namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    empowered(att, 1000000000)
+    room_set_flag(ARENA, room_flag::peaceful, true)
+scene "a majin, the victim absorbed by another" "ingest namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    empowered(att, 1000000000)
+    absorbed_by(victim, helper)
+scene "a full majin" "ingest namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    empowered(att, 1000000000)
+    char_set_absorbs(att, 4)
+scene "a young majin" "ingest namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    empowered(att, 1000000000)
+    char_set_class_level(att, 20)
+scene "a majin of level 80, having ingested 3" "ingest namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    empowered(att, 1000000000)
+    char_set_class_level(att, 80)
+    char_set_absorbs(att, 3)
+scene "a majin of level 60, having ingested 2" "ingest namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    empowered(att, 1000000000)
+    char_set_class_level(att, 60)
+    char_set_absorbs(att, 2)
+scene "a majin of level 30, having ingested 1" "ingest namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    empowered(att, 1000000000)
+    char_set_class_level(att, 30)
+    char_set_absorbs(att, 1)
+scene "a majin of level 80, having ingested 2" "ingest namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    empowered(att, 1000000000)
+    char_set_class_level(att, 80)
+    char_set_absorbs(att, 2)
+scene "a majin of level 60, having ingested 1" "ingest namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    empowered(att, 1000000000)
+    char_set_class_level(att, 60)
+    char_set_absorbs(att, 1)
+scene "a majin of level 30, having ingested 0" "ingest namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    empowered(att, 1000000000)
+    char_set_class_level(att, 30)
+    char_set_absorbs(att, 0)
+scene "a weak majin" "ingest namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    empowered(att, 1000000000)
+    empowered(att, 10)
+    empowered(victim, 1000000)
+scene "a majin, the victim behind a barrier" "ingest namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    empowered(att, 1000000000)
+    char_aff_set(victim, aff_flag::sanctuary, true)
+scene "a majin, the victim prepared with zanzoken" "ingest namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    empowered(att, 1000000000)
+    char_aff_set(victim, aff_flag::zanzoken, true)
+scene "a majin, the victim spent with zanzoken" "ingest namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    empowered(att, 1000000000)
+    char_aff_set(victim, aff_flag::zanzoken, true)
+    decCurST(victim, getCurST(victim), 0)
+scene "a majin, the victim asleep with zanzoken" "ingest namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    empowered(att, 1000000000)
+    char_aff_set(victim, aff_flag::zanzoken, true)
+    char_set_position(victim, POS_SLEEPING)
+scene "a majin" "ingest namek" seeds=12
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    empowered(att, 1000000000)
+scene "a majin, the victim the same size" "ingest namek" seeds=12
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    empowered(att, 1000000000)
+    char_set_height(att, char_get_height(victim))
+    char_set_weight(att, char_get_weight(victim))
+scene "a majin, the victim bigger" "ingest namek" seeds=12
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    empowered(att, 1000000000)
+    char_set_height(att, 50)
+    char_set_weight(att, 30)
+    char_set_height(victim, 250)
+    char_set_weight(victim, 200)
+scene "a majin" "ingest dummy" seeds=6
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    empowered(att, 1000000000)
+scene "somewhere peaceful" "plant thing namek" seeds=1
+    room_set_flag(ARENA, room_flag::peaceful, true)
+scene "plainly" "plant" seeds=1
+scene "plainly" "plant thing nobody" seeds=1
+scene "plainly" "plant thing self" seeds=1
+scene "plainly" "plant thing namek" seeds=1
+scene "by an unkillable dummy" "plant thing dummy" seeds=1
+    holding(att, "thing")
+    let dummy = "dummy"
+    char_mob_set(get_char_room_vis(att, dummy, nullptr), mob_flag::nokill, true)
+scene "an immortal, by an unkillable dummy" "plant thing dummy" seeds=1
+    char_set_admlevel(att, 1)
+    holding(att, "thing")
+    let dummy = "dummy"
+    char_mob_set(get_char_room_vis(att, dummy, nullptr), mob_flag::nokill, true)
+scene "deft, with a thing" "plant thing namek" seeds=8
+    holding(att, "thing")
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+scene "clumsy, with a thing" "plant thing namek" seeds=8
+    holding(att, "thing")
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 1)
+scene "deft, with a thing, the victim watchful" "plant thing namek" seeds=8
+    holding(att, "thing")
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    char_set_skills_base(victim, SKILL_SPOT, 100)
+scene "deft, with a thing, the victim stunned" "plant thing namek" seeds=4
+    holding(att, "thing")
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    char_set_skills_base(victim, SKILL_SPOT, 100)
+    char_set_position(victim, POS_STUNNED)
+scene "deft, with a thing, the victim protected" "plant thing namek" seeds=4
+    holding(att, "thing")
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    char_adm_set(victim, admin_flag::nosteal, true)
+scene "an immortal, deft, with a thing, the victim protected" "plant thing namek" seeds=4
+    holding(att, "thing")
+    char_set_admlevel(att, 5)
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+    char_adm_set(victim, admin_flag::nosteal, true)
+scene "deft, with a heavy thing" "plant thing namek" seeds=4
+    let o = holding(att, "thing")
+    obj_from_char(o)
+    obj_set_weight(o, 100000000)
+    obj_to_char(o, att)
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 100)
+scene "unskilled" "forgery thing" seeds=1
+    holding(att, "thing")
+scene "a forger" "forgery" seeds=1
+    char_set_skills_base(att, SKILL_FORGERY, 100)
+    holding(att, "thing")
+scene "a forger" "forgery nothing" seeds=1
+    char_set_skills_base(att, SKILL_FORGERY, 100)
+    holding(att, "thing")
+scene "a forger" "forgery thing" seeds=1
+    char_set_skills_base(att, SKILL_FORGERY, 100)
+    holding(att, "thing")
+scene "a forger with a broken kit" "forgery thing" seeds=1
+    char_set_skills_base(att, SKILL_FORGERY, 100)
+    holding(att, "thing")
+    obj_extra_set(holding_as(att, "kit", 19), extra_flag::broken, true)
+scene "a forger with a forged kit" "forgery thing" seeds=1
+    char_set_skills_base(att, SKILL_FORGERY, 100)
+    holding(att, "thing")
+    obj_extra_set(holding_as(att, "kit", 19), extra_flag::forged, true)
+scene "a forger with a kit" "forgery kit" seeds=1
+    char_set_skills_base(att, SKILL_FORGERY, 100)
+    holding_as(att, "kit", 19)
+scene "a forger with a kit, by a forgery" "forgery thing" seeds=1
+    char_set_skills_base(att, SKILL_FORGERY, 100)
+    holding_as(att, "kit", 19)
+    obj_extra_set(holding(att, "thing"), extra_flag::forged, true)
+scene "a forger with a kit, by something broken" "forgery thing" seeds=1
+    char_set_skills_base(att, SKILL_FORGERY, 100)
+    holding_as(att, "kit", 19)
+    obj_extra_set(holding(att, "thing"), extra_flag::broken, true)
+scene "a forger with a kit, by item 60001" "forgery thing" seeds=1
+    char_set_skills_base(att, SKILL_FORGERY, 100)
+    holding_as(att, "kit", 19)
+    holding_as(att, "thing", 60001)
+scene "a forger with a kit, by item 0" "forgery thing" seeds=1
+    char_set_skills_base(att, SKILL_FORGERY, 100)
+    holding_as(att, "kit", 19)
+    holding_as(att, "thing", 0)
+scene "a forger with a kit, by item 18850" "forgery thing" seeds=1
+    char_set_skills_base(att, SKILL_FORGERY, 100)
+    holding_as(att, "kit", 19)
+    holding_as(att, "thing", 18850)
+scene "a forger with a kit, by item 19090" "forgery thing" seeds=1
+    char_set_skills_base(att, SKILL_FORGERY, 100)
+    holding_as(att, "kit", 19)
+    holding_as(att, "thing", 19090)
+scene "a forger with a kit, by item 5" "forgery thing" seeds=1
+    char_set_skills_base(att, SKILL_FORGERY, 100)
+    holding_as(att, "kit", 19)
+    holding_as(att, "thing", 5)
+scene "a forger with a kit, by a work of art" "forgery thing" seeds=1
+    char_set_skills_base(att, SKILL_FORGERY, 100)
+    holding_as(att, "kit", 19)
+    obj_extra_set(holding(att, "thing"), extra_flag::protected_, true)
+scene "a forger with a kit" "forgery thing" seeds=3
+    char_set_skills_base(att, SKILL_FORGERY, 100)
+    holding_as(att, "kit", 19)
+    holding(att, "thing")
+scene "a clumsy forger with a kit" "forgery thing" seeds=12
+    char_set_skills_base(att, SKILL_FORGERY, 1)
+    holding_as(att, "kit", 19)
+    holding(att, "thing")
+scene "unskilled" "appraise thing" seeds=1
+    holding(att, "thing")
+scene "an appraiser" "appraise" seeds=1
+    char_set_skills_base(att, SKILL_APPRAISE, 100)
+    holding(att, "thing")
+scene "an appraiser" "appraise nothing" seeds=1
+    char_set_skills_base(att, SKILL_APPRAISE, 100)
+    holding(att, "thing")
+scene "an appraiser" "appraise thing" seeds=1
+    char_set_skills_base(att, SKILL_APPRAISE, 100)
+    holding(att, "thing")
+scene "a clumsy appraiser" "appraise thing" seeds=4
+    char_set_skills_base(att, SKILL_APPRAISE, 1)
+    holding(att, "thing")
+scene "an appraiser, by something broken" "appraise thing" seeds=1
+    char_set_skills_base(att, SKILL_APPRAISE, 100)
+    obj_extra_set(holding(att, "thing"), extra_flag::broken, true)
+scene "an appraiser, by a forgery" "appraise thing" seeds=1
+    char_set_skills_base(att, SKILL_APPRAISE, 100)
+    obj_extra_set(holding(att, "thing"), extra_flag::forged, true)
+scene "an appraiser, by a custom weapon" "appraise thing" seeds=1
+    char_set_skills_base(att, SKILL_APPRAISE, 100)
+    obj_extra_set(holding(att, "thing", ITEM_WEAPON), extra_flag::custom, true)
+scene "an appraiser, by a weapon" "appraise thing" seeds=1
+    char_set_skills_base(att, SKILL_APPRAISE, 100)
+    holding(att, "thing", ITEM_WEAPON)
+scene "an appraiser, by a weapon of level 1" "appraise thing" seeds=1
+    char_set_skills_base(att, SKILL_APPRAISE, 100)
+    obj_extra_set(holding(att, "thing", ITEM_WEAPON), extra_flag::weaplvl1, true)
+scene "an appraiser, by a weapon of level 2" "appraise thing" seeds=1
+    char_set_skills_base(att, SKILL_APPRAISE, 100)
+    obj_extra_set(holding(att, "thing", ITEM_WEAPON), extra_flag::weaplvl2, true)
+scene "an appraiser, by a weapon of level 3" "appraise thing" seeds=1
+    char_set_skills_base(att, SKILL_APPRAISE, 100)
+    obj_extra_set(holding(att, "thing", ITEM_WEAPON), extra_flag::weaplvl3, true)
+scene "an appraiser, by a weapon of level 4" "appraise thing" seeds=1
+    char_set_skills_base(att, SKILL_APPRAISE, 100)
+    obj_extra_set(holding(att, "thing", ITEM_WEAPON), extra_flag::weaplvl4, true)
+scene "an appraiser, by a weapon of level 5" "appraise thing" seeds=1
+    char_set_skills_base(att, SKILL_APPRAISE, 100)
+    obj_extra_set(holding(att, "thing", ITEM_WEAPON), extra_flag::weaplvl5, true)
+scene "an appraiser, by something with one empty slot" "appraise thing" seeds=1
+    char_set_skills_base(att, SKILL_APPRAISE, 100)
+    let o = holding(att, "thing")
+    for f in {extra_flag::slot1}
+        obj_extra_set(o, f, true)
+scene "an appraiser, by something with one filled slot" "appraise thing" seeds=1
+    char_set_skills_base(att, SKILL_APPRAISE, 100)
+    let o = holding(att, "thing")
+    for f in {extra_flag::slot1, extra_flag::slots_filled}
+        obj_extra_set(o, f, true)
+scene "an appraiser, by something with two empty slots" "appraise thing" seeds=1
+    char_set_skills_base(att, SKILL_APPRAISE, 100)
+    let o = holding(att, "thing")
+    for f in {extra_flag::slot2}
+        obj_extra_set(o, f, true)
+scene "an appraiser, by something with two slots, one filled" "appraise thing" seeds=1
+    char_set_skills_base(att, SKILL_APPRAISE, 100)
+    let o = holding(att, "thing")
+    for f in {extra_flag::slot2, extra_flag::slot_one}
+        obj_extra_set(o, f, true)
+scene "an appraiser, by something with two filled slots" "appraise thing" seeds=1
+    char_set_skills_base(att, SKILL_APPRAISE, 100)
+    let o = holding(att, "thing")
+    for f in {extra_flag::slot2, extra_flag::slots_filled}
+        obj_extra_set(o, f, true)
+scene "an appraiser, by something with two slots, filled and one" "appraise thing" seeds=1
+    char_set_skills_base(att, SKILL_APPRAISE, 100)
+    let o = holding(att, "thing")
+    for f in {extra_flag::slot2, extra_flag::slot_one, extra_flag::slots_filled}
+        obj_extra_set(o, f, true)
+scene "an appraiser, by something enchanted" "appraise thing" seeds=1
+    char_set_skills_base(att, SKILL_APPRAISE, 100)
+    enchanted(holding(att, "thing"))
+scene "disguised" "disguise" seeds=1
+    char_plr_set(att, player_flag::disguised, true)
+scene "unskilled" "disguise" seeds=1
+scene "a master of disguise, bareheaded" "disguise" seeds=1
+    char_set_skills_base(att, SKILL_DISGUISE, 100)
+scene "a master of disguise, in a hat" "disguise" seeds=3
+    char_set_skills_base(att, SKILL_DISGUISE, 100)
+    wearing(att, "hat", WEAR_HEAD)
+scene "a novice of disguise, in a hat" "disguise" seeds=3
+    char_set_skills_base(att, SKILL_DISGUISE, 1)
+    wearing(att, "hat", WEAR_HEAD)
+scene "plainly" "use" seeds=1
+scene "plainly" "use nothing" seeds=1
+scene "plainly" "swallow" seeds=1
+scene "plainly" "swallow nothing" seeds=1
+scene "with a thing" "swallow thing" seeds=1
+    holding(att, "thing")
+scene "with a bean" "swallow bean" seeds=1
+    holding(att, "bean", ITEM_POTION)
+scene "an android, with a bean" "swallow bean" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    holding(att, "bean", ITEM_POTION)
+scene "with a forged bean" "swallow bean" seeds=1
+    obj_extra_set(holding(att, "bean", ITEM_POTION), extra_flag::forged, true)
+scene "an android, with a forged bean" "swallow bean" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    obj_extra_set(holding(att, "bean", ITEM_POTION), extra_flag::forged, true)
+scene "with a broken bean" "swallow bean" seeds=1
+    obj_extra_set(holding(att, "bean", ITEM_POTION), extra_flag::broken, true)
+scene "an android, with a broken bean" "swallow bean" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    obj_extra_set(holding(att, "bean", ITEM_POTION), extra_flag::broken, true)
+scene "with a scroll" "use scroll" seeds=1
+    holding(att, "scroll", ITEM_SCROLL)
+scene "an android, with a thing" "use thing" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    holding(att, "thing")
+scene "with a thing" "use thing" seeds=1
+    holding(att, "thing")
+scene "rested, with an injector" "use injector" seeds=1
+    holding_as(att, "injector", 381)
+scene "tired, with an injector" "use injector" seeds=1
+    decCurST(att, getCurST(att) / 2, 0)
+    holding_as(att, "injector", 381)
+scene "tired, with first aid and an injector" "use injector" seeds=1
+    decCurST(att, getCurST(att) / 2, 0)
+    char_set_skills_base(att, SKILL_FIRST_AID, 10)
+    holding_as(att, "injector", 381)
+scene "unburned, with salve" "use salve" seeds=1
+    holding_as(att, "salve", 382)
+scene "burned, with salve" "use salve" seeds=1
+    char_aff_set(att, aff_flag::burned, true)
+    holding_as(att, "salve", 382)
+scene "unpoisoned, with antitoxin" "use antitoxin" seeds=1
+    holding_as(att, "antitoxin", 383)
+scene "poisoned, with antitoxin" "use antitoxin" seeds=1
+    char_aff_set(att, aff_flag::poison, true)
+    holding_as(att, "antitoxin", 383)
+scene "whole, with a vial" "use vial" seeds=1
+    holding_as(att, "vial", 385)
+scene "blind and hurt, with a vial" "use vial" seeds=2
+    holding_as(att, "vial", 385)
+    char_aff_set(att, aff_flag::blind, true)
+    decCurHealth(att, getCurPL(att) / 2, 0)
+scene "drained, with a vial" "use vial" seeds=2
+    holding_as(att, "vial", 385)
+    decCurKI(att, getCurKI(att) / 2, 0)
+scene "tired, with a vial" "use vial" seeds=2
+    holding_as(att, "vial", 385)
+    decCurST(att, getCurST(att) / 2, 0)
+scene "drained of ki, with a vial" "use vial" seeds=2
+    holding_as(att, "vial", 385)
+    decCurKI(att, getCurKI(att), 0)
+    decCurST(att, 1, 0)
+scene "plainly" "wimpy" seeds=1
+scene "plainly" "wimpy abc" seeds=1
+scene "plainly" "wimpy 0" seeds=1
+scene "plainly" "wimpy -5" seeds=1
+scene "plainly" "wimpy 5" seeds=1
+scene "plainly" "wimpy 99999999999" seeds=1
+scene "plainly" "wimpy 2000000000" seeds=1
+scene "a wimp" "wimpy" seeds=1
+    char_set_wimp_level(att, 5)
+scene "a strong wimp" "wimpy 1000" seeds=1
+    empowered(att, 1000000)
+scene "a strong wimp" "wimpy 900000" seeds=1
+    empowered(att, 1000000)
+scene "with a thing" "compare" seeds=1
+    holding(att, "thing")
+scene "with a thing" "compare thing" seeds=1
+    holding(att, "thing")
+scene "with a thing" "compare thing nothing" seeds=1
+    holding(att, "thing")
+scene "with a thing" "compare thing thing" seeds=1
+    holding(att, "thing")
+scene "with a thing and a sword" "compare thing sword" seeds=1
+    holding(att, "thing")
+    holding(att, "sword", ITEM_WEAPON)
+scene "with two things" "compare thing 2.thing" seeds=1
+    holding(att, "thing")
+    holding(att, "thing")
+scene "with armour 2 and 2" "compare thing 2.thing" seeds=1
+    obj_set_value(holding(att, "thing", ITEM_ARMOR), VAL_ARMOR_APPLYAC, 2)
+    obj_set_value(holding(att, "thing", ITEM_ARMOR), VAL_ARMOR_APPLYAC, 2)
+scene "with weapons 2 and 2" "compare thing 2.thing" seeds=1
+    let a = holding(att, "thing", ITEM_WEAPON)
+    obj_set_value(a, VAL_WEAPON_DAMSIZE, 2)
+    obj_set_value(a, VAL_WEAPON_DAMDICE, 2)
+    let b = holding(att, "thing", ITEM_WEAPON)
+    obj_set_value(b, VAL_WEAPON_DAMSIZE, 2)
+    obj_set_value(b, VAL_WEAPON_DAMDICE, 2)
+scene "with armour 3 and 1" "compare thing 2.thing" seeds=1
+    obj_set_value(holding(att, "thing", ITEM_ARMOR), VAL_ARMOR_APPLYAC, 3)
+    obj_set_value(holding(att, "thing", ITEM_ARMOR), VAL_ARMOR_APPLYAC, 1)
+scene "with weapons 3 and 1" "compare thing 2.thing" seeds=1
+    let a = holding(att, "thing", ITEM_WEAPON)
+    obj_set_value(a, VAL_WEAPON_DAMSIZE, 3)
+    obj_set_value(a, VAL_WEAPON_DAMDICE, 2)
+    let b = holding(att, "thing", ITEM_WEAPON)
+    obj_set_value(b, VAL_WEAPON_DAMSIZE, 1)
+    obj_set_value(b, VAL_WEAPON_DAMDICE, 2)
+scene "with armour 1 and 3" "compare thing 2.thing" seeds=1
+    obj_set_value(holding(att, "thing", ITEM_ARMOR), VAL_ARMOR_APPLYAC, 1)
+    obj_set_value(holding(att, "thing", ITEM_ARMOR), VAL_ARMOR_APPLYAC, 3)
+scene "with weapons 1 and 3" "compare thing 2.thing" seeds=1
+    let a = holding(att, "thing", ITEM_WEAPON)
+    obj_set_value(a, VAL_WEAPON_DAMSIZE, 1)
+    obj_set_value(a, VAL_WEAPON_DAMDICE, 2)
+    let b = holding(att, "thing", ITEM_WEAPON)
+    obj_set_value(b, VAL_WEAPON_DAMSIZE, 3)
+    obj_set_value(b, VAL_WEAPON_DAMDICE, 2)
+scene "wearing a hat, with a hat" "compare hat 2.hat" seeds=1
+    holding(att, "hat", ITEM_ARMOR)
+    wearing(att, "hat", WEAR_HEAD, ITEM_ARMOR)
+scene "an immortal, with a thing" "break" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+    holding(att, "thing")
+scene "an immortal, with a thing" "break nothing" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+    holding(att, "thing")
+scene "an immortal, with a thing" "break thing" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+    holding(att, "thing")
+scene "an immortal, with a broken thing" "break thing" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+    obj_extra_set(holding(att, "thing"), extra_flag::broken, true)
+scene "an immortal, wearing a hat" "break hat" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+    wearing(att, "hat", WEAR_HEAD)
+scene "unskilled" "fix thing" seeds=1
+    obj_set_value(holding(att, "thing"), VAL_ALL_HEALTH, 50)
+scene "a fixer, with a thing" "fix" seeds=1
+    char_set_skills_base(att, SKILL_REPAIR, 100)
+    holding(att, "thing")
+scene "a fixer, with a thing" "fix self" seeds=1
+    char_set_skills_base(att, SKILL_REPAIR, 100)
+    holding(att, "thing")
+scene "a fixer, with a thing" "fix nothing" seeds=1
+    char_set_skills_base(att, SKILL_REPAIR, 100)
+    holding(att, "thing")
+scene "a fixer, with a thing" "fix thing" seeds=1
+    char_set_skills_base(att, SKILL_REPAIR, 100)
+    holding(att, "thing")
+scene "an android fixer" "fix self" seeds=1
+    char_set_skills_base(att, SKILL_REPAIR, 100)
+    char_set_race(att, RACE_ANDROID)
+scene "a fixer, with a damaged thing" "fix thing" seeds=1
+    char_set_skills_base(att, SKILL_REPAIR, 100)
+    obj_set_value(holding(att, "thing"), VAL_ALL_HEALTH, 50)
+scene "a fixer, with a damaged forgery" "fix thing" seeds=1
+    char_set_skills_base(att, SKILL_REPAIR, 100)
+    holding_as(att, "kit", 48)
+    let o = holding(att, "thing")
+    obj_set_value(o, VAL_ALL_HEALTH, 50)
+    obj_extra_set(o, extra_flag::forged, true)
+scene "a fixer with a kit, by something damaged of MATERIAL_ORGANIC" "fix thing" seeds=1
+    char_set_skills_base(att, SKILL_REPAIR, 100)
+    holding_as(att, "kit", 48)
+    let o = holding(att, "thing")
+    obj_set_value(o, VAL_ALL_HEALTH, 50)
+    obj_set_value(o, VAL_ALL_MATERIAL, MATERIAL_ORGANIC)
+scene "a fixer with a kit, by something damaged of MATERIAL_FOOD" "fix thing" seeds=1
+    char_set_skills_base(att, SKILL_REPAIR, 100)
+    holding_as(att, "kit", 48)
+    let o = holding(att, "thing")
+    obj_set_value(o, VAL_ALL_HEALTH, 50)
+    obj_set_value(o, VAL_ALL_MATERIAL, MATERIAL_FOOD)
+scene "a fixer with a kit, by something damaged of MATERIAL_PAPER" "fix thing" seeds=1
+    char_set_skills_base(att, SKILL_REPAIR, 100)
+    holding_as(att, "kit", 48)
+    let o = holding(att, "thing")
+    obj_set_value(o, VAL_ALL_HEALTH, 50)
+    obj_set_value(o, VAL_ALL_MATERIAL, MATERIAL_PAPER)
+scene "a fixer with a kit, by something damaged of MATERIAL_LIQUID" "fix thing" seeds=1
+    char_set_skills_base(att, SKILL_REPAIR, 100)
+    holding_as(att, "kit", 48)
+    let o = holding(att, "thing")
+    obj_set_value(o, VAL_ALL_HEALTH, 50)
+    obj_set_value(o, VAL_ALL_MATERIAL, MATERIAL_LIQUID)
+scene "a fixer with a kit, by something damaged of MATERIAL_STEEL" "fix thing" seeds=1
+    char_set_skills_base(att, SKILL_REPAIR, 100)
+    holding_as(att, "kit", 48)
+    let o = holding(att, "thing")
+    obj_set_value(o, VAL_ALL_HEALTH, 50)
+    obj_set_value(o, VAL_ALL_MATERIAL, MATERIAL_STEEL)
+scene "a fixer, by damaged custom gear" "fix thing" seeds=1
+    char_set_skills_base(att, SKILL_REPAIR, 100)
+    let o = holding_as(att, "thing", 20099)
+    obj_set_value(o, VAL_ALL_HEALTH, 50)
+scene "a fixer with a kit, by damaged custom gear" "fix thing" seeds=1
+    char_set_skills_base(att, SKILL_REPAIR, 100)
+    holding_as(att, "kit", 48)
+    let o = holding_as(att, "thing", 20098)
+    obj_set_value(o, VAL_ALL_HEALTH, 50)
+scene "a fixer with an orb, by damaged custom gear" "fix thing" seeds=1
+    char_set_skills_base(att, SKILL_REPAIR, 100)
+    holding_as(att, "orb", 13593)
+    let o = holding_as(att, "thing", 20098)
+    obj_set_value(o, VAL_ALL_HEALTH, 50)
+scene "a fixer with a broken kit" "fix thing" seeds=1
+    char_set_skills_base(att, SKILL_REPAIR, 100)
+    obj_set_value(holding(att, "thing"), VAL_ALL_HEALTH, 50)
+    obj_extra_set(holding_as(att, "kit", 48), extra_flag::broken, true)
+scene "a fixer with a kit" "fix thing" seeds=3
+    char_set_skills_base(att, SKILL_REPAIR, 100)
+    holding_as(att, "kit", 48)
+    obj_set_value(holding(att, "thing"), VAL_ALL_HEALTH, 50)
+scene "a fixer with a kit, by something broken" "fix thing" seeds=3
+    char_set_skills_base(att, SKILL_REPAIR, 100)
+    holding_as(att, "kit", 48)
+    let o = holding(att, "thing")
+    obj_set_value(o, VAL_ALL_HEALTH, 10)
+    obj_extra_set(o, extra_flag::broken, true)
+scene "a novice fixer with a kit" "fix thing" seeds=6
+    char_set_skills_base(att, SKILL_REPAIR, 20)
+    holding_as(att, "kit", 48)
+    obj_set_value(holding(att, "thing"), VAL_ALL_HEALTH, 50)
+scene "a fixer with a kit, by damaged gear on the floor" "fix thing" seeds=3
+    char_set_skills_base(att, SKILL_REPAIR, 100)
+    holding_as(att, "kit", 48)
+    obj_set_value(thing_here("thing", ITEM_OTHER), VAL_ALL_HEALTH, 50)
+scene "a fixer with a kit, having learned, by damaged gear on the floor" "fix thing" seeds=6
+    char_set_skills_base(att, SKILL_REPAIR, 100)
+    holding_as(att, "kit", 48)
+    char_plr_set(att, player_flag::replearn, true)
+    obj_set_value(thing_here("thing", ITEM_OTHER), VAL_ALL_HEALTH, 50)
+scene "a veteran fixer with a kit, by damaged gear on the floor" "fix thing" seeds=2
+    char_set_skills_base(att, SKILL_REPAIR, 100)
+    holding_as(att, "kit", 48)
+    char_set_class_level(att, 100)
+    obj_set_value(thing_here("thing", ITEM_OTHER), VAL_ALL_HEALTH, 50)
+scene "an android fixer with a kit, whole" "fix self" seeds=1
+    char_set_skills_base(att, SKILL_REPAIR, 100)
+    char_set_race(att, RACE_ANDROID)
+    holding_as(att, "kit", 48)
+scene "an android fixer with a kit, hurt" "fix self" seeds=3
+    char_set_skills_base(att, SKILL_REPAIR, 100)
+    char_set_race(att, RACE_ANDROID)
+    holding_as(att, "kit", 48)
+    decCurHealth(att, getCurPL(att) / 2, 0)
+scene "an android fixer with a kit, barely hurt" "fix self" seeds=3
+    char_set_skills_base(att, SKILL_REPAIR, 100)
+    char_set_race(att, RACE_ANDROID)
+    holding_as(att, "kit", 48)
+    decCurHealth(att, getCurPL(att) / 100, 0)
+scene "a novice android fixer with a kit, hurt" "fix self" seeds=6
+    char_set_skills_base(att, SKILL_REPAIR, 5)
+    char_set_race(att, RACE_ANDROID)
+    holding_as(att, "kit", 48)
+    decCurHealth(att, getCurPL(att) / 2, 0)
+
+# other/rp.cpp: commune, pose, think
+scene "unskilled" "commune" seeds=1
+scene "a communer, rested" "commune" seeds=1
+    char_set_skills_base(att, SKILL_COMMUNE, 100)
+scene "a communer, tired" "commune" seeds=2
+    char_set_skills_base(att, SKILL_COMMUNE, 100)
+    decCurST(att, getCurST(att) / 2, 0)
+scene "a communer, tired and drained" "commune" seeds=1
+    char_set_skills_base(att, SKILL_COMMUNE, 100)
+    decCurST(att, getCurST(att) / 2, 0)
+    decCurKI(att, getCurKI(att), 0)
+scene "a clumsy communer, tired" "commune" seeds=3
+    char_set_skills_base(att, SKILL_COMMUNE, 1)
+    decCurST(att, getCurST(att) / 2, 0)
+scene "unskilled" "pose" seeds=1
+scene "a poser, exhausted" "pose" seeds=1
+    char_set_skills_base(att, SKILL_POSE, 100)
+    decCurST(att, getCurST(att), 0)
+scene "a poser, posed" "pose" seeds=1
+    char_set_skills_base(att, SKILL_POSE, 100)
+    assign_affect(att, aff_flag::special_pose, SKILL_POSE, -1, 8, 0, 0, 8, 0, 0)
+scene "a poser, fighting" "pose" seeds=1
+    char_set_skills_base(att, SKILL_POSE, 100)
+    let dummy = "dummy"
+    set_fighting(att, get_char_room_vis(att, dummy, nullptr))
+scene "a strong wimpy poser" "pose" seeds=1
+    char_set_skills_base(att, SKILL_POSE, 100)
+    char_set_real_abils_str(att, 65)
+    char_set_bonuses(att, BONUS_WIMP, 1)
+scene "an agile clumsy poser" "pose" seeds=1
+    char_set_skills_base(att, SKILL_POSE, 100)
+    char_set_real_abils_dex(att, 65)
+    char_set_bonuses(att, BONUS_CLUMSY, 1)
+scene "a weak wimpy poser" "pose" seeds=2
+    char_set_skills_base(att, SKILL_POSE, 100)
+    char_set_real_abils_str(att, 20)
+    char_set_bonuses(att, BONUS_WIMP, 1)
+    char_set_real_abils_dex(att, 20)
+    char_set_bonuses(att, BONUS_CLUMSY, 1)
+scene "a poser" "pose" seeds=8
+    char_set_skills_base(att, SKILL_POSE, 100)
+scene "a clumsy poser" "pose" seeds=3
+    char_set_skills_base(att, SKILL_POSE, 1)
+scene "plainly" "think hello" seeds=1
+scene "a telepath" "think hello" seeds=1
+    char_set_skills_base(att, SKILL_TELEPATHY, 10)
+scene "linked" "think" seeds=1
+    char_set_mindlink(att, victim)
+    char_set_mindlink(victim, att)
+scene "linked" "think hello there" seeds=1
+    char_set_mindlink(att, victim)
+    char_set_mindlink(victim, att)
+scene "an immortal, linked to an immortal" "think hello there" seeds=1
+    char_set_admlevel(att, 1)
+    char_set_admlevel(victim, 1)
+    char_set_mindlink(att, victim)
+    char_set_mindlink(victim, att)
+
+# other/: more, for what the first went without
+scene "a telepath, the victim untalented and linked" "telepathy link namek" seeds=2
+    telepath(att, victim)
+    char_set_skills_base(victim, SKILL_TELEPATHY, 0)
+scene "a weak telepath, the victim untalented and clever" "telepathy link namek" seeds=4
+    char_set_skills_base(att, SKILL_TELEPATHY, 1)
+    away(victim)
+    char_set_skills_base(victim, SKILL_TELEPATHY, 0)
+    char_set_aff_abils_intel(victim, 100)
+scene "with a scouter, on earth, the victim in room 9" "scouter scan" seeds=1
+    scouter_on(att)
+    room_set_flag(ARENA, room_flag::earth, true)
+    room_set_flag(9, room_flag::earth, true)
+    char_from_room(victim)
+    char_to_room(victim, 9)
+scene "with a scouter, on earth, the victim in room 198" "scouter scan" seeds=1
+    scouter_on(att)
+    room_set_flag(ARENA, room_flag::earth, true)
+    room_set_flag(198, room_flag::earth, true)
+    char_from_room(victim)
+    char_to_room(victim, 198)
+scene "with a scouter, on earth, the victim in room 48" "scouter scan" seeds=1
+    scouter_on(att)
+    room_set_flag(ARENA, room_flag::earth, true)
+    room_set_flag(48, room_flag::earth, true)
+    char_from_room(victim)
+    char_to_room(victim, 48)
+scene "with a scouter, on earth, the victim in room 0" "scouter scan" seeds=1
+    scouter_on(att)
+    room_set_flag(ARENA, room_flag::earth, true)
+    room_set_flag(0, room_flag::earth, true)
+    char_from_room(victim)
+    char_to_room(victim, 0)
+scene "asleep, by a tailed victim" "rip namek" seeds=1
+    char_plr_set(victim, player_flag::tail, true)
+    char_set_position(att, POS_SLEEPING)
+scene "asleep and tired, by a tailed victim" "rip namek" seeds=1
+    char_plr_set(victim, player_flag::tail, true)
+    char_set_position(att, POS_SLEEPING)
+    decCurST(att, getCurST(att), 0)
+scene "grappled, much weaker" "escape" seeds=4
+    grappled_by(att, helper)
+    empowered(helper, 100000000)
+    empowered(att, 15000000)
+scene "absorbed, much weaker" "escape" seeds=4
+    absorbed_by(att, helper)
+    empowered(helper, 100000000)
+    empowered(att, 15000000)
+scene "grappled, weaker by half" "escape" seeds=4
+    grappled_by(att, helper)
+    empowered(helper, 100000000)
+    empowered(att, 40000000)
+scene "absorbed, weaker by half" "escape" seeds=4
+    absorbed_by(att, helper)
+    empowered(helper, 100000000)
+    empowered(att, 40000000)
+scene "grappled by the skilled, asleep" "escape" seeds=8
+    grappled_by(att, helper)
+    char_set_skills_base(helper, SKILL_GRAPPLE, 100)
+    empowered(helper, 100000000000)
+    char_set_position(helper, POS_SLEEPING)
+scene "absorbed by the skilled, asleep" "escape" seeds=8
+    absorbed_by(att, helper)
+    char_set_skills_base(helper, SKILL_ABSORB, 100)
+    empowered(helper, 100000000000)
+    char_set_position(helper, POS_SLEEPING)
+scene "a slow grappler, both prepared with zanzoken" "grapple namek hold" seeds=1
+    char_set_skills_base(att, SKILL_GRAPPLE, 100)
+    empowered(att, 1000000000)
+    char_aff_set(victim, aff_flag::zanzoken, true)
+    char_aff_set(att, aff_flag::zanzoken, true)
+    char_set_speedboost(victim, 100000)
+scene "a slow tripper, both prepared with zanzoken" "trip namek" seeds=1
+    char_set_skills_base(att, SKILL_TRIP, 100)
+    char_aff_set(victim, aff_flag::zanzoken, true)
+    char_aff_set(att, aff_flag::zanzoken, true)
+    char_set_speedboost(victim, 100000)
+scene "a middling thief" "steal zenni dummy" seeds=16
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 40)
+    let dummy = "dummy"
+    char_set_gold(get_char_room_vis(att, dummy, nullptr), 5000)
+scene "a middling thief" "steal loot dummy" seeds=16
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 40)
+    let dummy = "dummy"
+    holding(get_char_room_vis(att, dummy, nullptr), "loot")
+scene "a middling thief" "steal zenni namek" seeds=8
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 40)
+    char_set_gold(victim, 5000)
+scene "a repair model, hurt and drained" "repair" seeds=6
+    repair_model(att)
+    decCurHealth(att, getCurPL(att) / 2, 0)
+    decCurKI(att, getCurKI(att) / 2, 0)
+scene "an android without points" "upgrade ki 3" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_upgrade(att, 10)
+scene "an android without points" "upgrade stamina 3" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_upgrade(att, 10)
+scene "a bigger majin" "ingest namek" seeds=12
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    empowered(att, 1000000000)
+    char_set_height(att, 250)
+    char_set_weight(att, 200)
+    char_set_height(victim, 50)
+    char_set_weight(victim, 30)
+scene "clumsy, with a thing, the victim stunned" "plant thing namek" seeds=4
+    holding(att, "thing")
+    char_set_skills_base(att, SKILL_SLEIGHT_OF_HAND, 1)
+    char_set_position(victim, POS_STUNNED)
+scene "a middling android fixer with a kit, hurt" "fix self" seeds=6
+    char_set_skills_base(att, SKILL_REPAIR, 30)
+    char_set_race(att, RACE_ANDROID)
+    holding_as(att, "kit", 48)
+    decCurHealth(att, getCurPL(att) / 2, 0)
+
+# other/abilities.cpp
+scene "unmajinized" "will" seeds=1
+scene "majinized at level 20, with 50 PS and none experience" "will" seeds=1
+    char_set_majinize(att, 5)
+    char_set_class_level(att, 20)
+    char_set_practice_points(att, 50)
+    char_set_exp(att, 0)
+scene "majinized at level 20, with 500 PS and none experience" "will" seeds=4
+    char_set_majinize(att, 5)
+    char_set_class_level(att, 20)
+    char_set_practice_points(att, 500)
+    char_set_exp(att, 0)
+scene "majinized at level 100, with 150 PS and none experience" "will" seeds=1
+    char_set_majinize(att, 5)
+    char_set_class_level(att, 100)
+    char_set_practice_points(att, 150)
+    char_set_exp(att, 0)
+scene "majinized at level 20, with 500 PS and enough experience" "will" seeds=4
+    char_set_majinize(att, 5)
+    char_set_class_level(att, 20)
+    char_set_practice_points(att, 500)
+    char_set_exp(att, level_exp(att, 21))
+scene "majinized at level 100, with 500 PS and none experience" "will" seeds=4
+    char_set_majinize(att, 5)
+    char_set_class_level(att, 100)
+    char_set_practice_points(att, 500)
+    char_set_exp(att, 0)
+scene "unskilled" "infuse" seeds=1
+scene "infusing" "infuse" seeds=1
+    char_set_skills_base(att, SKILL_INFUSE, 50)
+    char_aff_set(att, aff_flag::infuse, true)
+scene "drained" "infuse" seeds=1
+    char_set_skills_base(att, SKILL_INFUSE, 50)
+    decCurKI(att, getCurKI(att), 0)
+scene "plainly" "infuse" seeds=1
+    char_set_skills_base(att, SKILL_INFUSE, 50)
+scene "unskilled" "paralyze namek" seeds=1
+scene "a paralyzer" "paralyze" seeds=1
+    char_set_skills_base(att, SKILL_PARALYZE, 100)
+scene "a paralyzer" "paralyze nobody" seeds=1
+    char_set_skills_base(att, SKILL_PARALYZE, 100)
+scene "a paralyzer" "paralyze namek" seeds=2
+    char_set_skills_base(att, SKILL_PARALYZE, 100)
+scene "a paralyzer without arms" "paralyze namek" seeds=1
+    char_set_skills_base(att, SKILL_PARALYZE, 100)
+    char_set_limb_condition(att, 0, 0)
+    char_set_limb_condition(att, 1, 0)
+scene "a paralyzer, somewhere peaceful" "paralyze namek" seeds=1
+    char_set_skills_base(att, SKILL_PARALYZE, 100)
+    room_set_flag(ARENA, room_flag::peaceful, true)
+scene "a paralyzer, the victim paralyzed" "paralyze namek" seeds=1
+    char_set_skills_base(att, SKILL_PARALYZE, 100)
+    char_aff_set(victim, aff_flag::para, true)
+scene "a drained paralyzer" "paralyze namek" seeds=1
+    char_set_skills_base(att, SKILL_PARALYZE, 100)
+    decCurKI(att, getCurKI(att), 0)
+scene "a paralyzer, the victim an insomniac" "paralyze namek" seeds=1
+    char_set_skills_base(att, SKILL_PARALYZE, 100)
+    char_set_bonuses(victim, BONUS_INSOMNIAC, 1)
+scene "a paralyzer, the victim faster" "paralyze namek" seeds=4
+    char_set_skills_base(att, SKILL_PARALYZE, 100)
+    char_set_speedboost(victim, 100000)
+scene "a paralyzer, the victim a little faster" "paralyze namek" seeds=4
+    char_set_skills_base(att, SKILL_PARALYZE, 100)
+    char_set_speedboost(victim, char_get_speedi(att) * 0.6 + 1)
+scene "a clumsy paralyzer" "paralyze namek" seeds=2
+    char_set_skills_base(att, SKILL_PARALYZE, 1)
+scene "unskilled" "taisha" seeds=1
+scene "a healer, in an aura" "taisha" seeds=1
+    char_set_skills_base(att, SKILL_TAISHA, 100)
+    room_set_flag(ARENA, room_flag::aura, true)
+scene "a healer, in gravity" "taisha" seeds=1
+    char_set_skills_base(att, SKILL_TAISHA, 100)
+    room_set_gravity(ARENA, 10)
+scene "a drained healer" "taisha" seeds=1
+    char_set_skills_base(att, SKILL_TAISHA, 100)
+    decCurKI(att, getCurKI(att), 0)
+scene "a healer" "taisha" seeds=2
+    char_set_skills_base(att, SKILL_TAISHA, 100)
+scene "a clumsy healer" "taisha" seeds=2
+    char_set_skills_base(att, SKILL_TAISHA, 1)
+scene "unskilled" "kuraiiro 5" seeds=1
+scene "full of ki" "kuraiiro 5" seeds=1
+    char_set_skills_base(att, SKILL_KURA, 60)
+scene "half drained" "kuraiiro" seeds=1
+    char_set_skills_base(att, SKILL_KURA, 60)
+    decCurKI(att, getCurKI(att) / 2, 0)
+scene "half drained" "kuraiiro 80" seeds=1
+    char_set_skills_base(att, SKILL_KURA, 60)
+    decCurKI(att, getCurKI(att) / 2, 0)
+scene "half drained" "kuraiiro 0" seeds=1
+    char_set_skills_base(att, SKILL_KURA, 60)
+    decCurKI(att, getCurKI(att) / 2, 0)
+scene "half drained" "kuraiiro 30" seeds=4
+    char_set_skills_base(att, SKILL_KURA, 60)
+    decCurKI(att, getCurKI(att) / 2, 0)
+scene "half drained and tired" "kuraiiro 30" seeds=1
+    char_set_skills_base(att, SKILL_KURA, 60)
+    decCurKI(att, getCurKI(att) / 2, 0)
+    decCurST(att, getCurST(att), 0)
+scene "plainly" "candy dummy" seeds=1
+scene "a majin" "candy" seeds=1
+    char_set_race(att, RACE_MAJIN)
+scene "a majin" "candy nobody" seeds=1
+    char_set_race(att, RACE_MAJIN)
+scene "a majin" "candy namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+scene "a majin" "candy dummy" seeds=1
+    char_set_race(att, RACE_MAJIN)
+scene "a majin, somewhere peaceful" "candy dummy" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    room_set_flag(ARENA, room_flag::peaceful, true)
+scene "a majin of level 50, by a weak dummy" "candy dummy" seeds=6
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 50)
+    empowered(att, 1000000)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, 10)
+    restoreVitals(d, false)
+scene "a majin of level 100, by a weak dummy" "candy dummy" seeds=6
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    empowered(att, 1000000)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, 10)
+    restoreVitals(d, false)
+scene "a majin of level 50, by a middling dummy" "candy dummy" seeds=6
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 50)
+    empowered(att, 1000000)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, 100000)
+    restoreVitals(d, false)
+scene "a majin of level 100, by a middling dummy" "candy dummy" seeds=6
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    empowered(att, 1000000)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, 100000)
+    restoreVitals(d, false)
+scene "a majin of level 50, by a strong dummy" "candy dummy" seeds=6
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 50)
+    empowered(att, 1000000)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, 100000000)
+    restoreVitals(d, false)
+scene "a majin of level 100, by a strong dummy" "candy dummy" seeds=6
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    empowered(att, 1000000)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, 100000000)
+    restoreVitals(d, false)
+scene "a majin of level 50, by a dummy 0.12 as strong" "candy dummy" seeds=6
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 50)
+    empowered(att, 1000000)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, getMaxPLTrans(att) * 0.12)
+    restoreVitals(d, false)
+scene "a majin of level 100, by a dummy 0.12 as strong" "candy dummy" seeds=6
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    empowered(att, 1000000)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, getMaxPLTrans(att) * 0.12)
+    restoreVitals(d, false)
+scene "a majin of level 50, by a dummy 0.3 as strong" "candy dummy" seeds=6
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 50)
+    empowered(att, 1000000)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, getMaxPLTrans(att) * 0.3)
+    restoreVitals(d, false)
+scene "a majin of level 100, by a dummy 0.3 as strong" "candy dummy" seeds=6
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    empowered(att, 1000000)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, getMaxPLTrans(att) * 0.3)
+    restoreVitals(d, false)
+scene "a majin of level 50, by a dummy 0.7 as strong" "candy dummy" seeds=6
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 50)
+    empowered(att, 1000000)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, getMaxPLTrans(att) * 0.7)
+    restoreVitals(d, false)
+scene "a majin of level 100, by a dummy 0.7 as strong" "candy dummy" seeds=6
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    empowered(att, 1000000)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, getMaxPLTrans(att) * 0.7)
+    restoreVitals(d, false)
+scene "a majin of level 50, by a dummy 1.2 as strong" "candy dummy" seeds=6
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 50)
+    empowered(att, 1000000)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, getMaxPLTrans(att) * 1.2)
+    restoreVitals(d, false)
+scene "a majin of level 100, by a dummy 1.2 as strong" "candy dummy" seeds=6
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    empowered(att, 1000000)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, getMaxPLTrans(att) * 1.2)
+    restoreVitals(d, false)
+scene "a majin of level 50, by a dummy 1.7 as strong" "candy dummy" seeds=6
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 50)
+    empowered(att, 1000000)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, getMaxPLTrans(att) * 1.7)
+    restoreVitals(d, false)
+scene "a majin of level 100, by a dummy 1.7 as strong" "candy dummy" seeds=6
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    empowered(att, 1000000)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, getMaxPLTrans(att) * 1.7)
+    restoreVitals(d, false)
+scene "a drained majin, by a dummy" "candy dummy" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    empowered(att, 1000000)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, 700000)
+    restoreVitals(d, false)
+    decCurKI(att, getCurKI(att), 0)
+scene "plainly" "future namek" seeds=1
+scene "a kanassan" "future" seeds=1
+    char_set_race(att, RACE_KANASSAN)
+    char_set_practice_points(att, 500)
+scene "a kanassan" "future nobody" seeds=1
+    char_set_race(att, RACE_KANASSAN)
+    char_set_practice_points(att, 500)
+scene "a kanassan" "future dummy" seeds=1
+    char_set_race(att, RACE_KANASSAN)
+    char_set_practice_points(att, 500)
+scene "a kanassan" "future namek" seeds=1
+    char_set_race(att, RACE_KANASSAN)
+    char_set_practice_points(att, 500)
+scene "a kanassan" "future self" seeds=1
+    char_set_race(att, RACE_KANASSAN)
+    char_set_practice_points(att, 500)
+scene "a kanassan, the victim foreseeing" "future namek" seeds=1
+    char_set_race(att, RACE_KANASSAN)
+    char_set_practice_points(att, 500)
+    char_aff_set(victim, aff_flag::future, true)
+scene "a drained kanassan" "future namek" seeds=1
+    char_set_race(att, RACE_KANASSAN)
+    char_set_practice_points(att, 500)
+    decCurKI(att, getCurKI(att), 0)
+scene "a kanassan without PS" "future namek" seeds=1
+    char_set_race(att, RACE_KANASSAN)
+    char_set_practice_points(att, 50)
+scene "a kanassan, the victim slow and fast" "future namek" seeds=1
+    char_set_race(att, RACE_KANASSAN)
+    char_set_practice_points(att, 500)
+    char_set_real_abils_cha(victim, 68)
+    char_set_bonuses(victim, BONUS_SLOW, 1)
+scene "a kanassan, the victim dull and clever" "future namek" seeds=1
+    char_set_race(att, RACE_KANASSAN)
+    char_set_practice_points(att, 500)
+    char_set_real_abils_intel(victim, 69)
+    char_set_bonuses(victim, BONUS_DULL, 1)
+scene "a slow fast kanassan" "future self" seeds=1
+    char_set_race(att, RACE_KANASSAN)
+    char_set_practice_points(att, 500)
+    char_set_real_abils_cha(att, 68)
+    char_set_bonuses(att, BONUS_SLOW, 1)
+scene "a dull clever kanassan" "future self" seeds=1
+    char_set_race(att, RACE_KANASSAN)
+    char_set_practice_points(att, 500)
+    char_set_real_abils_intel(att, 69)
+    char_set_bonuses(att, BONUS_DULL, 1)
+scene "an android" "suppress 50" seeds=1
+    char_set_race(att, RACE_ANDROID)
+scene "arrogant" "suppress 50" seeds=1
+    char_set_bonuses(att, BONUS_ARROGANT, 1)
+scene "powering up" "suppress 50" seeds=1
+    char_plr_set(att, player_flag::powerup, true)
+scene "in kaioken" "suppress 50" seeds=1
+    char_set_kaioken(att, 3)
+scene "plainly" "suppress" seeds=1
+scene "plainly" "suppress release" seeds=1
+scene "plainly" "suppress 0" seeds=1
+scene "plainly" "suppress 100" seeds=1
+scene "plainly" "suppress 50" seeds=1
+scene "plainly" "suppress abc" seeds=1
+scene "suppressed" "suppress release" seeds=1
+    char_set_suppression(att, 30)
+scene "suppressed" "suppress 50" seeds=1
+    char_set_suppression(att, 30)
+scene "unskilled" "hasshuken" seeds=1
+scene "tired" "hasshuken" seeds=1
+    char_set_skills_base(att, SKILL_HASSHUKEN, 100)
+    decCurST(att, getCurST(att), 0)
+scene "skilled" "hasshuken" seeds=2
+    char_set_skills_base(att, SKILL_HASSHUKEN, 100)
+scene "clumsy" "hasshuken" seeds=2
+    char_set_skills_base(att, SKILL_HASSHUKEN, 1)
+scene "without arms" "implant rarm" seeds=1
+    char_set_limb_condition(att, 0, 0)
+    char_set_limb_condition(att, 1, 0)
+scene "plainly" "implant" seeds=1
+scene "plainly" "implant rarm nobody" seeds=1
+scene "without a limb" "implant rarm" seeds=1
+scene "with a broken limb" "implant rarm" seeds=1
+    obj_extra_set(holding_as(att, "limb", 66), extra_flag::broken, true)
+scene "with a limb" "implant tail" seeds=1
+    holding_as(att, "limb", 66)
+scene "with a limb, whole" "implant rarm" seeds=1
+    holding_as(att, "limb", 66)
+scene "with a limb, whole" "implant rarm namek" seeds=1
+    holding_as(att, "limb", 66)
+scene "with a limb, missing one" "implant rarm" seeds=1
+    holding_as(att, "limb", 66)
+    char_set_limb_condition(att, 1, 0)
+scene "with a limb, the victim missing one" "implant rarm namek" seeds=1
+    holding_as(att, "limb", 66)
+    char_set_limb_condition(victim, 0, 0)
+scene "with a limb, whole" "implant larm" seeds=1
+    holding_as(att, "limb", 66)
+scene "with a limb, whole" "implant larm namek" seeds=1
+    holding_as(att, "limb", 66)
+scene "with a limb, missing one" "implant larm" seeds=1
+    holding_as(att, "limb", 66)
+    char_set_limb_condition(att, 0, 0)
+scene "with a limb, the victim missing one" "implant larm namek" seeds=1
+    holding_as(att, "limb", 66)
+    char_set_limb_condition(victim, 1, 0)
+scene "with a limb, whole" "implant rleg" seeds=1
+    holding_as(att, "limb", 66)
+scene "with a limb, whole" "implant rleg namek" seeds=1
+    holding_as(att, "limb", 66)
+scene "with a limb, missing one" "implant rleg" seeds=1
+    holding_as(att, "limb", 66)
+    char_set_limb_condition(att, 2, 0)
+scene "with a limb, the victim missing one" "implant rleg namek" seeds=1
+    holding_as(att, "limb", 66)
+    char_set_limb_condition(victim, 2, 0)
+scene "with a limb, whole" "implant lleg" seeds=1
+    holding_as(att, "limb", 66)
+scene "with a limb, whole" "implant lleg namek" seeds=1
+    holding_as(att, "limb", 66)
+scene "with a limb, missing one" "implant lleg" seeds=1
+    holding_as(att, "limb", 66)
+    char_set_limb_condition(att, 3, 0)
+scene "with a limb, the victim missing one" "implant lleg namek" seeds=1
+    holding_as(att, "limb", 66)
+    char_set_limb_condition(victim, 3, 0)
+scene "plainly" "fury" seeds=1
+scene "a furious halfbreed" "fury" seeds=1
+    char_set_race(att, RACE_HALFBREED)
+    char_plr_set(att, player_flag::fury, true)
+scene "a calm halfbreed" "fury" seeds=1
+    char_set_race(att, RACE_HALFBREED)
+    char_set_fury(att, 50)
+scene "an angry halfbreed" "fury" seeds=1
+    char_set_race(att, RACE_HALFBREED)
+    char_set_fury(att, 100)
+scene "an angry halfbreed" "fury attack" seeds=1
+    char_set_race(att, RACE_HALFBREED)
+    char_set_fury(att, 100)
+scene "an angry halfbreed" "fury rage" seeds=1
+    char_set_race(att, RACE_HALFBREED)
+    char_set_fury(att, 100)
+scene "an angry hurt halfbreed" "fury" seeds=1
+    char_set_race(att, RACE_HALFBREED)
+    char_set_fury(att, 100)
+    decCurHealth(att, getCurPL(att) / 2, 0)
+scene "an angry hurt halfbreed, short of life" "fury" seeds=1
+    char_set_race(att, RACE_HALFBREED)
+    char_set_fury(att, 100)
+    decCurHealth(att, getCurPL(att) / 2, 0)
+    decCurLF(att, getCurLF(att) * 0.9, 0)
+scene "plainly" "majinize namek" seeds=1
+scene "a majin" "majinize" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_boosts(att, 1)
+    empowered(att, 1000000000)
+scene "a majin" "majinize nobody" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_boosts(att, 1)
+    empowered(att, 1000000000)
+scene "a majin" "majinize dummy" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_boosts(att, 1)
+    empowered(att, 1000000000)
+scene "a majin" "majinize self" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_boosts(att, 1)
+    empowered(att, 1000000000)
+scene "a majin" "majinize namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_boosts(att, 1)
+    empowered(att, 1000000000)
+scene "a majin, the victim's potential released" "majinize namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_boosts(att, 1)
+    empowered(att, 1000000000)
+    char_plr_set(victim, player_flag::pr, true)
+scene "a majin, the victim majinized by another" "majinize namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_boosts(att, 1)
+    empowered(att, 1000000000)
+    char_set_majinize(victim, 99999)
+scene "a majin, the victim following" "majinize namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_boosts(att, 1)
+    empowered(att, 1000000000)
+    add_follower(victim, att)
+scene "a majin, the victim following and opposed" "majinize namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_boosts(att, 1)
+    empowered(att, 1000000000)
+    add_follower(victim, att)
+    char_set_alignment(att, 1000)
+    char_set_alignment(victim, -1000)
+scene "a weak majin, the victim following" "majinize namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_boosts(att, 1)
+    empowered(att, 10)
+    add_follower(victim, att)
+scene "a majin, the victim following and majinized by them" "majinize namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_boosts(att, 1)
+    empowered(att, 1000000000)
+    add_follower(victim, att)
+    char_set_majinize(victim, char_get_id(att))
+scene "a majin, the victim following and majinized by them, measured" "majinize namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_boosts(att, 1)
+    empowered(att, 1000000000)
+    add_follower(victim, att)
+    char_set_majinize(victim, char_get_id(att))
+    char_set_majinizer(victim, 1000)
+scene "a spent majin of level 10, the victim following" "majinize namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_boosts(att, 0)
+    empowered(att, 1000000000)
+    char_set_class_level(att, 10)
+    add_follower(victim, att)
+scene "a spent majin of level 30, the victim following" "majinize namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_boosts(att, 0)
+    empowered(att, 1000000000)
+    char_set_class_level(att, 30)
+    add_follower(victim, att)
+scene "a spent majin of level 60, the victim following" "majinize namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_boosts(att, 0)
+    empowered(att, 1000000000)
+    char_set_class_level(att, 60)
+    add_follower(victim, att)
+scene "a spent majin of level 80, the victim following" "majinize namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_boosts(att, 0)
+    empowered(att, 1000000000)
+    char_set_class_level(att, 80)
+    add_follower(victim, att)
+scene "a spent majin of level 100, the victim following" "majinize namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_boosts(att, 0)
+    empowered(att, 1000000000)
+    char_set_class_level(att, 100)
+    add_follower(victim, att)
+scene "unskilled" "spit namek" seeds=1
+scene "fighting" "spit namek" fighting seeds=1
+    char_set_skills_base(att, SKILL_SPIT, 100)
+scene "a spitter" "spit" seeds=1
+    char_set_skills_base(att, SKILL_SPIT, 100)
+scene "a spitter" "spit nobody" seeds=1
+    char_set_skills_base(att, SKILL_SPIT, 100)
+scene "a spitter" "spit namek" seeds=2
+    char_set_skills_base(att, SKILL_SPIT, 100)
+scene "a spitter" "stone namek" seeds=2
+    char_set_skills_base(att, SKILL_SPIT, 100)
+scene "a spitter, somewhere peaceful" "spit namek" seeds=1
+    char_set_skills_base(att, SKILL_SPIT, 100)
+    room_set_flag(ARENA, room_flag::peaceful, true)
+scene "a spitter, the victim stone" "spit namek" seeds=1
+    char_set_skills_base(att, SKILL_SPIT, 100)
+    char_aff_set(victim, aff_flag::paralyze, true)
+scene "a spitter, the victim fighting" "spit namek" seeds=1
+    char_set_skills_base(att, SKILL_SPIT, 100)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    set_fighting(victim, d)
+scene "a drained spitter" "spit namek" seeds=1
+    char_set_skills_base(att, SKILL_SPIT, 100)
+    decCurKI(att, getCurKI(att), 0)
+scene "a clumsy spitter" "spit namek" seeds=2
+    char_set_skills_base(att, SKILL_SPIT, 1)
+scene "a spitter, the victim prepared with zanzoken" "spit namek" seeds=1
+    char_set_skills_base(att, SKILL_SPIT, 100)
+    char_aff_set(victim, aff_flag::zanzoken, true)
+scene "unskilled" "absorb namek" seeds=1
+scene "a skilled human" "absorb namek" seeds=1
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+scene "a tailless bio" "absorb swallow namek" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_plr_set(att, player_flag::tail, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    char_set_absorbs(att, 3)
+    char_plr_set(att, player_flag::tail, false)
+scene "an armless android" "absorb namek" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::absorb, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    char_set_limb_condition(att, 0, 0)
+    char_set_limb_condition(att, 1, 0)
+scene "a fighting bio" "absorb swallow namek" fighting seeds=1
+    char_set_race(att, RACE_BIO)
+    char_plr_set(att, player_flag::tail, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    char_set_absorbs(att, 3)
+scene "a grappled android" "absorb namek" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::absorb, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    grappled_by(att, helper)
+scene "a grappling android" "absorb namek" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::absorb, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    grappled_by(helper, att)
+scene "an absorbing android" "absorb namek" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::absorb, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    absorbed_by(victim, att)
+scene "an android absorbing a dummy" "absorb" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::absorb, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    absorbed_by(d, att)
+scene "an android" "absorb" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::absorb, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+scene "an android" "absorb nobody" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::absorb, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+scene "an android" "absorb namek" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::absorb, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+scene "an android" "absorb self" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::absorb, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+scene "an android, not of the absorbing model" "absorb namek" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::absorb, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    char_plr_set(att, player_flag::absorb, false)
+scene "an android, the victim behind a barrier" "absorb namek" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::absorb, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    char_aff_set(victim, aff_flag::sanctuary, true)
+scene "an android, somewhere peaceful" "absorb namek" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::absorb, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    room_set_flag(ARENA, room_flag::peaceful, true)
+scene "an android, the victim absorbed by another" "absorb namek" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::absorb, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    absorbed_by(victim, helper)
+scene "a weak android" "absorb namek" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::absorb, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    empowered(att, 10)
+scene "a strong android" "absorb namek" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::absorb, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    empowered(att, 100000000000)
+scene "an android, the victim drained" "absorb namek" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::absorb, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    decCurST(victim, getCurST(victim), 0)
+    decCurKI(victim, getCurKI(victim), 0)
+scene "a strong android" "absorb dummy" seeds=3
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::absorb, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    empowered(att, 1000000)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, 1000000)
+    restoreVitals(d, false)
+scene "a clumsy android" "absorb dummy" seeds=9
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::absorb, true)
+    char_set_skills_base(att, SKILL_ABSORB, 1)
+    empowered(att, 1000000)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, 1000000)
+    restoreVitals(d, false)
+scene "a clumsy android" "absorb namek" seeds=3
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::absorb, true)
+    char_set_skills_base(att, SKILL_ABSORB, 1)
+scene "a bio" "absorb" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_plr_set(att, player_flag::tail, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    char_set_absorbs(att, 3)
+scene "a bio" "absorb swallow" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_plr_set(att, player_flag::tail, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    char_set_absorbs(att, 3)
+scene "a bio" "absorb swallow nobody" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_plr_set(att, player_flag::tail, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    char_set_absorbs(att, 3)
+scene "a bio" "absorb chew namek" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_plr_set(att, player_flag::tail, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    char_set_absorbs(att, 3)
+scene "a bio" "absorb swallow namek" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_plr_set(att, player_flag::tail, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    char_set_absorbs(att, 3)
+scene "a bio" "absorb extract namek" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_plr_set(att, player_flag::tail, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    char_set_absorbs(att, 3)
+scene "a bio" "absorb extract dummy" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_plr_set(att, player_flag::tail, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    char_set_absorbs(att, 3)
+scene "a strong bio" "absorb swallow namek" seeds=4
+    char_set_race(att, RACE_BIO)
+    char_plr_set(att, player_flag::tail, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    char_set_absorbs(att, 3)
+    empowered(att, 1000000000)
+scene "a full strong bio" "absorb swallow namek" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_plr_set(att, player_flag::tail, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    char_set_absorbs(att, 3)
+    empowered(att, 1000000000)
+    char_set_absorbs(att, 0)
+scene "a strong bio, the victim absorbed by another" "absorb swallow namek" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_plr_set(att, player_flag::tail, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    char_set_absorbs(att, 3)
+    empowered(att, 1000000000)
+    absorbed_by(victim, helper)
+scene "a strong bio, somewhere peaceful" "absorb swallow namek" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_plr_set(att, player_flag::tail, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    char_set_absorbs(att, 3)
+    empowered(att, 1000000000)
+    room_set_flag(ARENA, room_flag::peaceful, true)
+scene "a clumsy strong bio" "absorb swallow namek" seeds=3
+    char_set_race(att, RACE_BIO)
+    char_plr_set(att, player_flag::tail, true)
+    char_set_skills_base(att, SKILL_ABSORB, 1)
+    char_set_absorbs(att, 3)
+    empowered(att, 1000000000)
+scene "a bio, by a worthless dummy" "absorb extract dummy" seeds=6
+    char_set_race(att, RACE_BIO)
+    char_plr_set(att, player_flag::tail, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    char_set_absorbs(att, 3)
+    empowered(att, 1000000)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, 100)
+    restoreVitals(d, false)
+scene "a bio, by a middling dummy" "absorb extract dummy" seeds=6
+    char_set_race(att, RACE_BIO)
+    char_plr_set(att, player_flag::tail, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    char_set_absorbs(att, 3)
+    empowered(att, 1000000)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, 500000)
+    restoreVitals(d, false)
+scene "a bio, by a stronger dummy" "absorb extract dummy" seeds=6
+    char_set_race(att, RACE_BIO)
+    char_plr_set(att, player_flag::tail, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    char_set_absorbs(att, 3)
+    empowered(att, 1000000)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, 5000000)
+    restoreVitals(d, false)
+scene "a bio, by a middling dummy of level 110" "absorb extract dummy" seeds=6
+    char_set_race(att, RACE_BIO)
+    char_plr_set(att, player_flag::tail, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    char_set_absorbs(att, 3)
+    empowered(att, 1000000)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, 500000)
+    restoreVitals(d, false)
+    char_set_class_level(d, 110)
+scene "a bio, by a middling dummy absorbed by another" "absorb extract dummy" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_plr_set(att, player_flag::tail, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    char_set_absorbs(att, 3)
+    empowered(att, 1000000)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, 500000)
+    restoreVitals(d, false)
+    absorbed_by(d, helper)
+scene "a bio at the softcap, by a middling dummy" "absorb extract dummy" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_plr_set(att, player_flag::tail, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    char_set_absorbs(att, 3)
+    char_set_class_level(att, 2)
+    empowered(att, 1000000000)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, 500000000)
+    restoreVitals(d, false)
+scene "a strong bio" "absorb extract namek" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_plr_set(att, player_flag::tail, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    char_set_absorbs(att, 3)
+    empowered(att, 1000000000)
+scene "unskilled" "regenerate 50" seeds=1
+scene "a regenerator, whole" "regenerate" seeds=1
+    char_set_skills_base(att, SKILL_REGENERATE, 100)
+scene "a regenerator, whole" "regenerate 50" seeds=1
+    char_set_skills_base(att, SKILL_REGENERATE, 100)
+scene "a suppressed regenerator, hurt" "regenerate" seeds=1
+    char_set_skills_base(att, SKILL_REGENERATE, 100)
+    char_set_suppression(att, 40)
+    decCurHealth(att, getCurPL(att) / 2, 0)
+scene "a suppressed regenerator, hurt but over it" "regenerate 20" seeds=1
+    char_set_skills_base(att, SKILL_REGENERATE, 100)
+    char_set_suppression(att, 40)
+    decCurHealth(att, getCurPL(att) / 2, 0)
+scene "a suppressed regenerator, badly hurt" "regenerate 50" seeds=1
+    char_set_skills_base(att, SKILL_REGENERATE, 100)
+    char_set_suppression(att, 40)
+    decCurHealth(att, getCurPL(att) * 0.9, 0)
+scene "a suppressed regenerator, badly hurt" "regenerate 30" seeds=1
+    char_set_skills_base(att, SKILL_REGENERATE, 100)
+    char_set_suppression(att, 40)
+    decCurHealth(att, getCurPL(att) * 0.9, 0)
+scene "a regenerator, hurt" "regenerate 0" seeds=1
+    char_set_skills_base(att, SKILL_REGENERATE, 100)
+    decCurHealth(att, getCurPL(att) * 0.9, 0)
+scene "a regenerator, hurt" "regenerate 150" seeds=1
+    char_set_skills_base(att, SKILL_REGENERATE, 100)
+    decCurHealth(att, getCurPL(att) * 0.9, 0)
+scene "a regenerator, hurt" "regenerate 90" seeds=1
+    char_set_skills_base(att, SKILL_REGENERATE, 100)
+    decCurHealth(att, getCurPL(att) * 0.9, 0)
+scene "a regenerator, hurt" "regenerate 5" seeds=1
+    char_set_skills_base(att, SKILL_REGENERATE, 100)
+    decCurHealth(att, getCurPL(att) * 0.9, 0)
+scene "a regenerator, hurt" "regenerate 20" seeds=1
+    char_set_skills_base(att, SKILL_REGENERATE, 100)
+    decCurHealth(att, getCurPL(att) * 0.9, 0)
+scene "a regenerator, hurt" "regenerate 40" seeds=1
+    char_set_skills_base(att, SKILL_REGENERATE, 100)
+    decCurHealth(att, getCurPL(att) * 0.9, 0)
+scene "a regenerator, hurt" "regenerate 80" seeds=1
+    char_set_skills_base(att, SKILL_REGENERATE, 100)
+    decCurHealth(att, getCurPL(att) * 0.9, 0)
+scene "a regenerator, hurt" "regenerate 100" seeds=1
+    char_set_skills_base(att, SKILL_REGENERATE, 100)
+    decCurHealth(att, getCurPL(att) * 0.9, 0)
+scene "a clumsy regenerator, hurt" "regenerate 50" seeds=1
+    char_set_skills_base(att, SKILL_REGENERATE, 30)
+    decCurHealth(att, getCurPL(att) / 2, 0)
+scene "a regenerator, hurt and drained" "regenerate 50" seeds=1
+    char_set_skills_base(att, SKILL_REGENERATE, 100)
+    decCurHealth(att, getCurPL(att) / 2, 0)
+    decCurKI(att, getCurKI(att), 0)
+scene "a regenerator, hurt and short of life" "regenerate 50" seeds=1
+    char_set_skills_base(att, SKILL_REGENERATE, 100)
+    decCurHealth(att, getCurPL(att) / 2, 0)
+    decCurLF(att, getCurLF(att), 0)
+scene "a bio regenerator, hurt, burned and broken" "regenerate 50" seeds=1
+    char_set_skills_base(att, SKILL_REGENERATE, 100)
+    char_set_race(att, RACE_BIO)
+    char_aff_set(att, aff_flag::burned, true)
+    decCurHealth(att, getCurPL(att) / 2, 0)
+    char_set_limb_condition(att, 0, 0)
+    char_set_limb_condition(att, 1, 0)
+    char_set_limb_condition(att, 2, 0)
+    char_set_limb_condition(att, 3, 0)
+scene "a regenerator, hurt with broken limbs" "regenerate 50" seeds=1
+    char_set_skills_base(att, SKILL_REGENERATE, 100)
+    decCurHealth(att, getCurPL(att) / 2, 0)
+    for l in range(0, 4)
+        char_set_limb_condition(att, l, 20)
+scene "unskilled" "kaioken 3" seeds=1
+scene "corrupt" "kaioken 3" seeds=1
+    char_set_skills_base(att, SKILL_KAIOKEN, 100)
+    char_set_alignment(att, -100)
+scene "in a healing tank" "kaioken 3" seeds=1
+    char_set_skills_base(att, SKILL_KAIOKEN, 100)
+    char_plr_set(att, player_flag::healt, true)
+scene "plainly" "kaioken" seeds=1
+    char_set_skills_base(att, SKILL_KAIOKEN, 100)
+scene "plainly" "kaioken 30" seeds=1
+    char_set_skills_base(att, SKILL_KAIOKEN, 100)
+scene "plainly" "kaioken -1" seeds=1
+    char_set_skills_base(att, SKILL_KAIOKEN, 100)
+scene "plainly" "kaioken 0" seeds=1
+    char_set_skills_base(att, SKILL_KAIOKEN, 100)
+scene "plainly" "kaioken 3" seeds=2
+    char_set_skills_base(att, SKILL_KAIOKEN, 100)
+scene "plainly" "kaioken 10" seeds=2
+    char_set_skills_base(att, SKILL_KAIOKEN, 100)
+scene "plainly" "kaioken 20" seeds=1
+    char_set_skills_base(att, SKILL_KAIOKEN, 100)
+scene "in kaioken" "kaioken 0" seeds=1
+    char_set_skills_base(att, SKILL_KAIOKEN, 100)
+    char_set_kaioken(att, 3)
+scene "in kaioken" "kaioken 3" seeds=1
+    char_set_skills_base(att, SKILL_KAIOKEN, 100)
+    char_set_kaioken(att, 3)
+scene "in kaioken" "kaioken 2" seeds=1
+    char_set_skills_base(att, SKILL_KAIOKEN, 100)
+    char_set_kaioken(att, 3)
+scene "transformed" "kaioken 10" seeds=1
+    char_set_skills_base(att, SKILL_KAIOKEN, 100)
+    char_plr_set(att, player_flag::trans1, true)
+scene "a shining hoshijin" "kaioken 10" seeds=1
+    char_set_skills_base(att, SKILL_KAIOKEN, 100)
+    char_set_race(att, RACE_HOSHIJIN)
+    char_set_starphase(att, 1)
+scene "drained" "kaioken 10" seeds=1
+    char_set_skills_base(att, SKILL_KAIOKEN, 100)
+    decCurKI(att, getCurKI(att), 0)
+scene "strong" "kaioken 20" seeds=2
+    char_set_skills_base(att, SKILL_KAIOKEN, 100)
+    empowered(att, 1000000000)
+scene "clumsy" "kaioken 10" seeds=3
+    char_set_skills_base(att, SKILL_KAIOKEN, 5)
+scene "unskilled" "zanzoken" seeds=1
+scene "prepared" "zanzoken" seeds=1
+    char_set_skills_base(att, SKILL_ZANZOKEN, 50)
+    char_aff_set(att, aff_flag::zanzoken, true)
+scene "grappling" "zanzoken" seeds=1
+    char_set_skills_base(att, SKILL_ZANZOKEN, 50)
+    grappled_by(victim, att)
+scene "of skill 100" "zanzoken" seeds=3
+    char_set_skills_base(att, SKILL_ZANZOKEN, 100)
+scene "of skill 60" "zanzoken" seeds=3
+    char_set_skills_base(att, SKILL_ZANZOKEN, 60)
+scene "of skill 30" "zanzoken" seeds=3
+    char_set_skills_base(att, SKILL_ZANZOKEN, 30)
+scene "of skill 10" "zanzoken" seeds=3
+    char_set_skills_base(att, SKILL_ZANZOKEN, 10)
+scene "drained" "zanzoken" seeds=1
+    char_set_skills_base(att, SKILL_ZANZOKEN, 100)
+    decCurKI(att, getCurKI(att), 0)
+scene "plainly" "closeeyes" seeds=1
+scene "eyes closed" "closeeyes" seeds=1
+    char_plr_set(att, player_flag::eyec, true)
+scene "unskilled" "solarflare" seeds=1
+scene "armless" "solarflare" seeds=1
+    char_set_skills_base(att, SKILL_SOLARF, 100)
+    char_set_limb_condition(att, 0, 0)
+    char_set_limb_condition(att, 1, 0)
+scene "of skill 100" "solarflare" seeds=3
+    char_set_skills_base(att, SKILL_SOLARF, 100)
+scene "of skill 60" "solarflare" seeds=3
+    char_set_skills_base(att, SKILL_SOLARF, 60)
+scene "of skill 30" "solarflare" seeds=3
+    char_set_skills_base(att, SKILL_SOLARF, 30)
+scene "of skill 10" "solarflare" seeds=3
+    char_set_skills_base(att, SKILL_SOLARF, 10)
+scene "drained" "solarflare" seeds=1
+    char_set_skills_base(att, SKILL_SOLARF, 100)
+    decCurKI(att, getCurKI(att), 0)
+scene "skilled, the room various" "solarflare" seeds=2
+    char_set_skills_base(att, SKILL_SOLARF, 100)
+    char_plr_set(victim, player_flag::eyec, true)
+    char_aff_set(helper, aff_flag::blind, true)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_position(d, POS_SLEEPING)
+scene "unskilled" "heal namek" seeds=1
+scene "armless" "heal namek" seeds=1
+    char_set_skills_base(att, SKILL_HEAL, 100)
+    char_set_limb_condition(att, 0, 0)
+    char_set_limb_condition(att, 1, 0)
+scene "a healer" "heal" seeds=1
+    char_set_skills_base(att, SKILL_HEAL, 100)
+scene "a healer" "heal nobody" seeds=1
+    char_set_skills_base(att, SKILL_HEAL, 100)
+scene "a healer" "heal namek" seeds=1
+    char_set_skills_base(att, SKILL_HEAL, 100)
+scene "a healer" "heal self" seeds=1
+    char_set_skills_base(att, SKILL_HEAL, 100)
+scene "a healer of skill 100, the victim hurt" "heal namek" seeds=3
+    char_set_skills_base(att, SKILL_HEAL, 100)
+    decCurHealth(victim, getCurPL(victim) / 2, 0)
+scene "a healer of skill 95, the victim hurt" "heal namek" seeds=3
+    char_set_skills_base(att, SKILL_HEAL, 95)
+    decCurHealth(victim, getCurPL(victim) / 2, 0)
+scene "a healer of skill 80, the victim hurt" "heal namek" seeds=3
+    char_set_skills_base(att, SKILL_HEAL, 80)
+    decCurHealth(victim, getCurPL(victim) / 2, 0)
+scene "a healer of skill 60, the victim hurt" "heal namek" seeds=3
+    char_set_skills_base(att, SKILL_HEAL, 60)
+    decCurHealth(victim, getCurPL(victim) / 2, 0)
+scene "a healer of skill 30, the victim hurt" "heal namek" seeds=3
+    char_set_skills_base(att, SKILL_HEAL, 30)
+    decCurHealth(victim, getCurPL(victim) / 2, 0)
+scene "a healer of skill 10, the victim hurt" "heal namek" seeds=3
+    char_set_skills_base(att, SKILL_HEAL, 10)
+    decCurHealth(victim, getCurPL(victim) / 2, 0)
+scene "a healer, hurt" "heal self" seeds=3
+    char_set_skills_base(att, SKILL_HEAL, 100)
+    decCurHealth(att, getCurPL(att) / 2, 0)
+scene "a clumsy healer, hurt" "heal self" seeds=3
+    char_set_skills_base(att, SKILL_HEAL, 1)
+    decCurHealth(att, getCurPL(att) / 2, 0)
+scene "a drained healer, the victim hurt" "heal namek" seeds=1
+    char_set_skills_base(att, SKILL_HEAL, 100)
+    decCurKI(att, getCurKI(att), 0)
+    decCurHealth(victim, getCurPL(victim) / 2, 0)
+scene "a healer, the victim suppressed and hurt" "heal namek" seeds=1
+    char_set_skills_base(att, SKILL_HEAL, 100)
+    char_set_suppression(victim, 30)
+    decCurHealth(victim, getCurPL(victim) / 2, 0)
+scene "a healer, the victim suppressed and badly hurt" "heal namek" seeds=1
+    char_set_skills_base(att, SKILL_HEAL, 100)
+    char_set_suppression(victim, 30)
+    decCurHealth(victim, getCurPL(victim) * 0.9, 0)
+scene "a healer of nail's of skill 100, the victim hurt" "heal namek" seeds=2
+    char_set_class(att, CLASS_NAIL)
+    char_set_race(att, RACE_NAMEK)
+    char_set_skills_base(att, SKILL_HEAL, 100)
+    decCurHealth(victim, getCurPL(victim) / 2, 0)
+scene "a healer of nail's of skill 70, the victim hurt" "heal namek" seeds=2
+    char_set_class(att, CLASS_NAIL)
+    char_set_race(att, RACE_NAMEK)
+    char_set_skills_base(att, SKILL_HEAL, 70)
+    decCurHealth(victim, getCurPL(victim) / 2, 0)
+scene "a healer of nail's of skill 50, the victim hurt" "heal namek" seeds=2
+    char_set_class(att, CLASS_NAIL)
+    char_set_race(att, RACE_NAMEK)
+    char_set_skills_base(att, SKILL_HEAL, 50)
+    decCurHealth(victim, getCurPL(victim) / 2, 0)
+scene "a healer of nail's of skill 30, the victim hurt" "heal namek" seeds=2
+    char_set_class(att, CLASS_NAIL)
+    char_set_race(att, RACE_NAMEK)
+    char_set_skills_base(att, SKILL_HEAL, 30)
+    decCurHealth(victim, getCurPL(victim) / 2, 0)
+scene "a healer of nail's, hurt" "heal self" seeds=2
+    char_set_class(att, CLASS_NAIL)
+    char_set_race(att, RACE_NAMEK)
+    char_set_skills_base(att, SKILL_HEAL, 100)
+    decCurHealth(att, getCurPL(att) / 2, 0)
+scene "a gifted healer, the victim in a bad way" "heal namek" seeds=2
+    char_set_skills_base(att, SKILL_HEAL, 100)
+    char_set_bonuses(att, BONUS_HEALER, 1)
+    decCurHealth(victim, getCurPL(victim) / 2, 0)
+    char_aff_set(victim, aff_flag::burned, true)
+    assign_affect(victim, aff_flag::hydrozap, 0, 2, 0, 0, 0, 0, 0, 0)
+    decCurLF(victim, getCurLF(victim) * 0.8, 0)
+    char_set_limb_condition(victim, 0, 0)
+scene "a healer, the saiyan hurt" "heal Sayla" seeds=1
+    char_set_skills_base(att, SKILL_HEAL, 100)
+    char_aff_set(att, aff_flag::detect_invis, true)
+    for c in room_people(ARENA)
+        if !char_is_npc(c) && c != att
+            decCurHealth(c, getCurPL(c) / 2, 0)
+scene "a healer of nail's, leading the victim" "heal namek" seeds=9
+    char_set_class(att, CLASS_NAIL)
+    char_set_race(att, RACE_NAMEK)
+    char_set_skills_base(att, SKILL_HEAL, 100)
+    add_follower(victim, att)
+    decCurHealth(victim, getCurPL(victim) / 2, 0)
+scene "unskilled" "barrier 20" seeds=1
+scene "a barrier maker" "barrier" seeds=1
+    char_set_skills_base(att, SKILL_BARRIER, 100)
+scene "a barrier maker" "barrier release" seeds=1
+    char_set_skills_base(att, SKILL_BARRIER, 100)
+scene "a barrier maker" "barrier 0" seeds=1
+    char_set_skills_base(att, SKILL_BARRIER, 100)
+scene "a barrier maker" "barrier 80" seeds=1
+    char_set_skills_base(att, SKILL_BARRIER, 100)
+scene "a barrier maker" "barrier 20" seeds=2
+    char_set_skills_base(att, SKILL_BARRIER, 100)
+scene "a barrier maker" "barrier 101" seeds=1
+    char_set_skills_base(att, SKILL_BARRIER, 100)
+scene "shielded" "barrier release" seeds=1
+    char_set_skills_base(att, SKILL_BARRIER, 100)
+    char_aff_set(att, aff_flag::sanctuary, true)
+    char_set_barrier(att, 100)
+scene "shielded" "barrier 20" seeds=1
+    char_set_skills_base(att, SKILL_BARRIER, 100)
+    char_aff_set(att, aff_flag::sanctuary, true)
+scene "cooling down" "barrier 20" seeds=1
+    char_set_skills_base(att, SKILL_BARRIER, 100)
+    char_set_con_cooldown(att, 5)
+scene "uncharged" "barrier 20" seeds=1
+    char_set_skills_base(att, SKILL_BARRIER, 100)
+    char_set_charge(att, 0)
+scene "a middling barrier maker" "barrier 60" seeds=1
+    char_set_skills_base(att, SKILL_BARRIER, 50)
+scene "a clumsy barrier maker" "barrier 5" seeds=4
+    char_set_skills_base(att, SKILL_BARRIER, 10)
+scene "a water barrier maker" "barrier 20" seeds=2
+    char_set_skills_base(att, SKILL_AQUA_BARRIER, 100)
+scene "a clumsy water barrier maker" "barrier 5" seeds=4
+    char_set_skills_base(att, SKILL_AQUA_BARRIER, 10)
+scene "watching the arena" "instant namek" seeds=1
+    char_prf_set(att, pref_flag::arenawatch, true)
+scene "unskilled" "instant namek" seeds=1
+scene "unable to sense" "instant namek" seeds=1
+    char_set_skills_base(att, SKILL_INSTANTT, 100)
+scene "piloting" "instant namek" seeds=1
+    char_set_skills_base(att, SKILL_INSTANTT, 100)
+    char_set_skills_base(att, SKILL_SENSE, 50)
+    char_plr_set(att, player_flag::piloting, true)
+scene "in a healing tank" "instant namek" seeds=1
+    char_set_skills_base(att, SKILL_INSTANTT, 100)
+    char_set_skills_base(att, SKILL_SENSE, 50)
+    char_plr_set(att, player_flag::healt, true)
+scene "in a room flagged ROOM_RHELL" "instant namek" seeds=1
+    char_set_skills_base(att, SKILL_INSTANTT, 100)
+    char_set_skills_base(att, SKILL_SENSE, 50)
+    room_set_flag(ARENA, room_flag::rhell, true)
+scene "in a room flagged ROOM_AL" "instant namek" seeds=1
+    char_set_skills_base(att, SKILL_INSTANTT, 100)
+    char_set_skills_base(att, SKILL_SENSE, 50)
+    room_set_flag(ARENA, room_flag::al, true)
+scene "in a room flagged ROOM_HELL" "instant namek" seeds=1
+    char_set_skills_base(att, SKILL_INSTANTT, 100)
+    char_set_skills_base(att, SKILL_SENSE, 50)
+    room_set_flag(ARENA, room_flag::hell, true)
+scene "a teleporter" "instant" seeds=1
+    char_set_skills_base(att, SKILL_INSTANTT, 100)
+    char_set_skills_base(att, SKILL_SENSE, 50)
+scene "a teleporter" "instant nobody" seeds=1
+    char_set_skills_base(att, SKILL_INSTANTT, 100)
+    char_set_skills_base(att, SKILL_SENSE, 50)
+scene "a teleporter" "instant planet-earth" seeds=1
+    char_set_skills_base(att, SKILL_INSTANTT, 100)
+    char_set_skills_base(att, SKILL_SENSE, 50)
+scene "a teleporter" "instant PLANET-NAMEK" seeds=1
+    char_set_skills_base(att, SKILL_INSTANTT, 100)
+    char_set_skills_base(att, SKILL_SENSE, 50)
+scene "a teleporter" "instant self" seeds=1
+    char_set_skills_base(att, SKILL_INSTANTT, 100)
+    char_set_skills_base(att, SKILL_SENSE, 50)
+scene "a teleporter" "instant namek" seeds=1
+    char_set_skills_base(att, SKILL_INSTANTT, 100)
+    char_set_skills_base(att, SKILL_SENSE, 50)
+scene "a teleporter" "instant dummy" seeds=1
+    char_set_skills_base(att, SKILL_INSTANTT, 100)
+    char_set_skills_base(att, SKILL_SENSE, 50)
+scene "a teleporter" "instant android" seeds=1
+    char_set_skills_base(att, SKILL_INSTANTT, 100)
+    char_set_skills_base(att, SKILL_SENSE, 50)
+scene "a teleporter of skill 60" "instant planet-earth" seeds=3
+    char_set_skills_base(att, SKILL_INSTANTT, 60)
+    char_set_skills_base(att, SKILL_SENSE, 50)
+scene "a teleporter of skill 40" "instant planet-earth" seeds=3
+    char_set_skills_base(att, SKILL_INSTANTT, 40)
+    char_set_skills_base(att, SKILL_SENSE, 50)
+scene "a teleporter of skill 25" "instant planet-earth" seeds=3
+    char_set_skills_base(att, SKILL_INSTANTT, 25)
+    char_set_skills_base(att, SKILL_SENSE, 50)
+scene "a teleporter of skill 10" "instant planet-earth" seeds=3
+    char_set_skills_base(att, SKILL_INSTANTT, 10)
+    char_set_skills_base(att, SKILL_SENSE, 50)
+scene "a drained teleporter" "instant planet-earth" seeds=1
+    char_set_skills_base(att, SKILL_INSTANTT, 100)
+    char_set_skills_base(att, SKILL_SENSE, 50)
+    decCurKI(att, getCurKI(att), 0)
+scene "a teleporter, fighting" "instant planet-earth" fighting seeds=4
+    char_set_skills_base(att, SKILL_INSTANTT, 100)
+    char_set_skills_base(att, SKILL_SENSE, 50)
+scene "a teleporter, fighting" "instant self" fighting seeds=4
+    char_set_skills_base(att, SKILL_INSTANTT, 100)
+    char_set_skills_base(att, SKILL_SENSE, 50)
+scene "a teleporter who knows the victim" "instant namek" seeds=1
+    char_set_skills_base(att, SKILL_INSTANTT, 100)
+    char_set_skills_base(att, SKILL_SENSE, 50)
+    sense_memory_write(att, victim)
+    away(victim)
+scene "a teleporter, grappling the victim" "instant namek" seeds=1
+    char_set_skills_base(att, SKILL_INSTANTT, 100)
+    char_set_skills_base(att, SKILL_SENSE, 50)
+    sense_memory_write(att, victim)
+    grappled_by(victim, att)
+scene "a teleporter who knows the victim, an immortal" "instant namek" seeds=1
+    char_set_skills_base(att, SKILL_INSTANTT, 100)
+    char_set_skills_base(att, SKILL_SENSE, 50)
+    sense_memory_write(att, victim)
+    away(victim)
+    char_set_admlevel(victim, 1)
+scene "a mighty teleporter who knows the victim" "instant namek" seeds=1
+    char_set_skills_base(att, SKILL_INSTANTT, 100)
+    char_set_skills_base(att, SKILL_SENSE, 50)
+    sense_memory_write(att, victim)
+    away(victim)
+    empowered(att, 100000000000)
+scene "a teleporter who knows the victim, there flagged ROOM_AL" "instant namek" seeds=1
+    char_set_skills_base(att, SKILL_INSTANTT, 100)
+    char_set_skills_base(att, SKILL_SENSE, 50)
+    sense_memory_write(att, victim)
+    away(victim)
+    room_set_flag(300, room_flag::al, true)
+scene "a teleporter who knows the victim, there flagged ROOM_RHELL" "instant namek" seeds=1
+    char_set_skills_base(att, SKILL_INSTANTT, 100)
+    char_set_skills_base(att, SKILL_SENSE, 50)
+    sense_memory_write(att, victim)
+    away(victim)
+    room_set_flag(300, room_flag::rhell, true)
+scene "a teleporter who knows the victim, there flagged ROOM_NOINSTANT" "instant namek" seeds=1
+    char_set_skills_base(att, SKILL_INSTANTT, 100)
+    char_set_skills_base(att, SKILL_SENSE, 50)
+    sense_memory_write(att, victim)
+    away(victim)
+    room_set_flag(300, room_flag::noinstant, true)
+scene "a teleporter who knows the android" "instant android" seeds=1
+    char_set_skills_base(att, SKILL_INSTANTT, 100)
+    char_set_skills_base(att, SKILL_SENSE, 50)
+    sense_memory_write(att, android)
+scene "a human, weak" "transform" seeds=1
+    char_set_basepl(att, 100)
+scene "a human" "transform" seeds=1
+    empowered(att, 1000000)
+scene "a human" "transform first" seeds=1
+    empowered(att, 1000000)
+scene "a human" "transform revert" seeds=1
+    empowered(att, 1000000)
+scene "a mighty human" "transform first" seeds=1
+    empowered(att, 100000000000)
+scene "a mighty transformed human" "transform revert" seeds=1
+    empowered(att, 100000000000)
+    char_plr_set(att, player_flag::trans1, true)
+scene "a mighty transformed human" "transform revert first" seeds=1
+    empowered(att, 100000000000)
+    char_plr_set(att, player_flag::trans1, true)
+scene "a mighty transformed human" "transform first" seeds=1
+    empowered(att, 100000000000)
+    char_plr_set(att, player_flag::trans1, true)
+scene "a mighty tired human" "transform first" seeds=1
+    empowered(att, 100000000000)
+    decCurST(att, getCurST(att), 0)
+scene "a mighty transformed human, charged" "transform revert" seeds=1
+    empowered(att, 100000000000)
+    char_plr_set(att, player_flag::trans1, true)
+    char_set_charge(att, 100)
+scene "a mighty human, in kaioken" "transform first" seeds=1
+    empowered(att, 100000000000)
+    char_set_kaioken(att, 3)
+scene "a mighty human" "transform second" seeds=1
+    empowered(att, 100000000000)
+scene "a mighty human" "transform nothing" seeds=1
+    empowered(att, 100000000000)
+scene "a mighty android" "transform revert" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    empowered(att, 100000000000)
+scene "a namek" "transform" seeds=1
+    char_set_race(att, RACE_NAMEK)
+scene "plainly" "aid" seeds=1
+scene "without bandages" "aid heal namek" seeds=1
+    char_set_skills_base(att, SKILL_FIRST_AID, 100)
+scene "without a kit" "aid salve" seeds=1
+    char_set_skills_base(att, SKILL_FIRST_AID, 100)
+scene "with broken bandages" "aid heal namek" seeds=1
+    char_set_skills_base(att, SKILL_FIRST_AID, 100)
+    obj_extra_set(holding_as(att, "bandages", 47), extra_flag::broken, true)
+scene "with bandages" "aid heal" seeds=1
+    char_set_skills_base(att, SKILL_FIRST_AID, 100)
+    holding_as(att, "bandages", 47)
+scene "with bandages" "aid heal nobody" seeds=1
+    char_set_skills_base(att, SKILL_FIRST_AID, 100)
+    holding_as(att, "bandages", 47)
+scene "with bandages" "aid heal dummy" seeds=1
+    char_set_skills_base(att, SKILL_FIRST_AID, 100)
+    holding_as(att, "bandages", 47)
+scene "with bandages" "aid heal android" seeds=1
+    char_set_skills_base(att, SKILL_FIRST_AID, 100)
+    holding_as(att, "bandages", 47)
+scene "with bandages" "aid heal namek" seeds=1
+    char_set_skills_base(att, SKILL_FIRST_AID, 100)
+    holding_as(att, "bandages", 47)
+scene "with bandages" "aid heal self" seeds=1
+    char_set_skills_base(att, SKILL_FIRST_AID, 100)
+    holding_as(att, "bandages", 47)
+scene "with bandages, an android by" "aid heal android" seeds=1
+    char_set_skills_base(att, SKILL_FIRST_AID, 100)
+    holding_as(att, "bandages", 47)
+    char_from_room(android)
+    char_to_room(android, ARENA)
+scene "with bandages, the victim hurt" "aid heal namek" seeds=3
+    char_set_skills_base(att, SKILL_FIRST_AID, 100)
+    holding_as(att, "bandages", 47)
+    decCurHealth(victim, getCurPL(victim) / 2, 0)
+scene "with bandages, hurt" "aid heal self" seeds=2
+    char_set_skills_base(att, SKILL_FIRST_AID, 100)
+    holding_as(att, "bandages", 47)
+    decCurHealth(att, getCurPL(att) / 2, 0)
+scene "clumsy, with bandages, the victim hurt" "aid heal namek" seeds=3
+    char_set_skills_base(att, SKILL_FIRST_AID, 1)
+    holding_as(att, "bandages", 47)
+    decCurHealth(victim, getCurPL(victim) / 2, 0)
+scene "clumsy, with bandages, hurt" "aid heal self" seeds=3
+    char_set_skills_base(att, SKILL_FIRST_AID, 1)
+    holding_as(att, "bandages", 47)
+    decCurHealth(att, getCurPL(att) / 2, 0)
+scene "gifted, with bandages, the victim hurt" "aid heal namek" seeds=1
+    char_set_skills_base(att, SKILL_FIRST_AID, 100)
+    holding_as(att, "bandages", 47)
+    char_set_bonuses(att, BONUS_HEALER, 1)
+    decCurHealth(victim, getCurPL(victim) / 2, 0)
+scene "with bandages, the victim bandaged" "aid heal namek" seeds=1
+    char_set_skills_base(att, SKILL_FIRST_AID, 100)
+    holding_as(att, "bandages", 47)
+    char_plr_set(victim, player_flag::bandaged, true)
+scene "with bandages, the victim dead" "aid heal namek" seeds=1
+    char_set_skills_base(att, SKILL_FIRST_AID, 100)
+    holding_as(att, "bandages", 47)
+    char_aff_set(victim, aff_flag::spirit, true)
+scene "with bandages, the victim dead and bandaged" "aid heal namek" seeds=1
+    char_set_skills_base(att, SKILL_FIRST_AID, 100)
+    holding_as(att, "bandages", 47)
+    char_aff_set(victim, aff_flag::spirit, true)
+    char_plr_set(victim, player_flag::bandaged, true)
+scene "with a kit" "aid adrenex" seeds=4
+    char_set_skills_base(att, SKILL_FIRST_AID, 100)
+    holding_as(att, "kit", 380)
+    medical_stock()
+scene "a novice, with a kit" "aid adrenex" seeds=1
+    char_set_skills_base(att, SKILL_FIRST_AID, 30)
+    holding_as(att, "kit", 380)
+    medical_stock()
+scene "a middling medic, with a kit" "aid adrenex" seeds=6
+    char_set_skills_base(att, SKILL_FIRST_AID, 70)
+    holding_as(att, "kit", 380)
+    medical_stock()
+scene "with a kit" "aid antitoxin" seeds=4
+    char_set_skills_base(att, SKILL_FIRST_AID, 100)
+    holding_as(att, "kit", 380)
+    medical_stock()
+scene "a novice, with a kit" "aid antitoxin" seeds=1
+    char_set_skills_base(att, SKILL_FIRST_AID, 30)
+    holding_as(att, "kit", 380)
+    medical_stock()
+scene "a middling medic, with a kit" "aid antitoxin" seeds=6
+    char_set_skills_base(att, SKILL_FIRST_AID, 70)
+    holding_as(att, "kit", 380)
+    medical_stock()
+scene "with a kit" "aid salve" seeds=4
+    char_set_skills_base(att, SKILL_FIRST_AID, 100)
+    holding_as(att, "kit", 380)
+    medical_stock()
+scene "a novice, with a kit" "aid salve" seeds=1
+    char_set_skills_base(att, SKILL_FIRST_AID, 30)
+    holding_as(att, "kit", 380)
+    medical_stock()
+scene "a middling medic, with a kit" "aid salve" seeds=6
+    char_set_skills_base(att, SKILL_FIRST_AID, 70)
+    holding_as(att, "kit", 380)
+    medical_stock()
+scene "with a kit" "aid formula-82" seeds=4
+    char_set_skills_base(att, SKILL_FIRST_AID, 100)
+    holding_as(att, "kit", 380)
+    medical_stock()
+scene "a novice, with a kit" "aid formula-82" seeds=1
+    char_set_skills_base(att, SKILL_FIRST_AID, 30)
+    holding_as(att, "kit", 380)
+    medical_stock()
+scene "a middling medic, with a kit" "aid formula-82" seeds=6
+    char_set_skills_base(att, SKILL_FIRST_AID, 70)
+    holding_as(att, "kit", 380)
+    medical_stock()
+scene "plainly" "aura" seeds=1
+scene "charging" "aura light" seeds=1
+    char_set_charge(att, 100)
+scene "powering up" "aura light" seeds=1
+    char_set_charge(att, 0)
+    char_plr_set(att, player_flag::powerup, true)
+scene "unskilled" "aura light" seeds=1
+    char_set_charge(att, 0)
+scene "skilled" "aura light" seeds=1
+    char_set_skills_base(att, SKILL_FOCUS, 80)
+    char_set_skills_base(att, SKILL_CONCENTRATION, 80)
+    char_set_charge(att, 0)
+scene "skilled" "aura dark" seeds=1
+    char_set_skills_base(att, SKILL_FOCUS, 80)
+    char_set_skills_base(att, SKILL_CONCENTRATION, 80)
+    char_set_charge(att, 0)
+scene "skilled" "aura LIGHT" seeds=1
+    char_set_skills_base(att, SKILL_FOCUS, 80)
+    char_set_skills_base(att, SKILL_CONCENTRATION, 80)
+    char_set_charge(att, 0)
+scene "skilled, shining" "aura light" seeds=1
+    char_set_skills_base(att, SKILL_FOCUS, 80)
+    char_set_skills_base(att, SKILL_CONCENTRATION, 80)
+    char_set_charge(att, 0)
+    char_plr_set(att, player_flag::auralight, true)
+    room_set_light(ARENA, 1)
+scene "skilled, drained" "aura light" seeds=1
+    char_set_skills_base(att, SKILL_FOCUS, 80)
+    char_set_skills_base(att, SKILL_CONCENTRATION, 80)
+    char_set_charge(att, 0)
+    decCurKI(att, getCurKI(att), 0)
+scene "skilled, of another aura" "aura light" seeds=1
+    char_set_skills_base(att, SKILL_FOCUS, 80)
+    char_set_skills_base(att, SKILL_CONCENTRATION, 80)
+    char_set_charge(att, 0)
+    char_set_aura(att, 3)
+scene "a poser, posing bare" "pose" seeds=1
+    char_set_skills_base(att, SKILL_POSE, 100)
+    assign_affect(att, aff_flag::special_pose, SKILL_POSE, -1, 0, 0, 0, 0, 0, 0)
+scene "a practised android fixer with a kit, hurt" "fix self" seeds=6
+    char_set_skills_base(att, SKILL_REPAIR, 60)
+    char_set_race(att, RACE_ANDROID)
+    holding_as(att, "kit", 48)
+    decCurHealth(att, getCurPL(att) / 2, 0)
+
+# other/player.cpp
+scene "plainly" "spar" seeds=1
+scene "sparring" "spar" seeds=1
+    char_plr_set(att, player_flag::spar, true)
+scene "in the past" "quit" seeds=1
+    room_set_flag(ARENA, room_flag::past, true)
+scene "linked to" "quit" seeds=1
+    char_set_mindlink(att, victim)
+    char_set_linker(att, 0)
+scene "linked to someone nowhere" "quit" seeds=1
+    char_set_mindlink(att, victim)
+    char_set_linker(att, 0)
+    char_from_room(victim)
+scene "the linker" "quit" seeds=1
+    char_set_mindlink(att, victim)
+    char_set_linker(att, 1)
+    char_set_position(att, POS_FIGHTING)
+scene "carrying a dragon ball" "quit" seeds=1
+    holding_as(att, "ball", 20)
+scene "plainly" "qui" seeds=1
+scene "fighting" "quit" seeds=1
+    char_set_position(att, POS_FIGHTING)
+scene "plainly" "save" seeds=1
+scene "an immortal" "save" seeds=1
+    char_set_admlevel(att, 1)
+scene "in room 1" "save" seeds=1
+    char_from_room(att)
+    char_to_room(att, 1)
+scene "plainly" "auction" seeds=1
+scene "plainly" "practice" seeds=1
+scene "plainly" "practice punch" seeds=1
+scene "plainly" "skills" seeds=1
+scene "plainly" "skills punch" seeds=1
+scene "plainly" "visible" seeds=1
+scene "invisible" "visible" seeds=1
+    char_aff_set(att, aff_flag::invisible, true)
+scene "an immortal" "visible" seeds=1
+    char_set_admlevel(att, 1)
+scene "plainly" "title" seeds=1
+scene "plainly" "title the Great" seeds=1
+scene "plainly" "title (the) Great" seeds=1
+scene "plainly" "title xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" seeds=1
+scene "untitleable" "title the Great" seeds=1
+    char_plr_set(att, player_flag::notitle, true)
+scene "a loner" "group" seeds=1
+    char_set_bonuses(att, BONUS_LONER, 1)
+scene "plainly" "group" seeds=1
+scene "plainly" "group all" seeds=1
+scene "plainly" "group namek" seeds=1
+scene "plainly" "group nobody" seeds=1
+scene "plainly" "group self" seeds=1
+scene "following" "group namek" seeds=1
+    add_follower(att, victim)
+scene "led by them" "group namek" seeds=1
+    add_follower(victim, att)
+scene "led by them" "group self" seeds=1
+    add_follower(victim, att)
+scene "leading a group" "group namek" seeds=1
+    group(att, victim)
+scene "leading a group" "group" seeds=1
+    group(att, victim)
+scene "leading a group, the leader low" "group" seeds=1
+    group(att, victim)
+    decCurHealth(att, getCurPL(att) * 0.95, 0)
+scene "leading a group, the follower low" "group" seeds=1
+    group(att, victim)
+    decCurHealth(victim, getCurPL(victim) * 0.95, 0)
+scene "leading a group, the leader laden and low" "group" seeds=1
+    group(att, victim)
+    for i in range(0, 20)
+        let o = read_object(70)
+        obj_set_weight(o, 5000000)
+        obj_to_char(o, att)
+    decCurHealth(att, getCurPL(att) * 0.92, 0)
+scene "in a group" "group" seeds=1
+    group(victim, att)
+scene "in a group, among others" "group" seeds=1
+    group(victim, att)
+    group(victim, helper)
+    add_follower(android, victim)
+scene "leading followers" "group all" seeds=1
+    add_follower(victim, att)
+    add_follower(helper, att)
+scene "leading followers, one a loner" "group all" seeds=1
+    add_follower(victim, att)
+    add_follower(helper, att)
+    char_set_bonuses(victim, BONUS_LONER, 1)
+scene "leading a group" "group all" seeds=1
+    group(att, victim)
+scene "leading a group and another follower" "group all" seeds=1
+    group(att, victim)
+    add_follower(helper, att)
+scene "plainly" "ungroup" seeds=1
+scene "plainly" "ungroup namek" seeds=1
+scene "plainly" "ungroup nobody" seeds=1
+scene "leading a group" "ungroup" seeds=1
+    group(att, victim)
+    group(att, helper)
+    char_aff_set(helper, aff_flag::charm, true)
+    add_follower(android, att)
+scene "leading a group" "ungroup namek" seeds=1
+    group(att, victim)
+scene "leading a charmed group" "ungroup namek" seeds=1
+    group(att, victim)
+    char_aff_set(victim, aff_flag::charm, true)
+scene "leading" "ungroup namek" seeds=1
+    add_follower(victim, att)
+scene "in a group" "ungroup" seeds=1
+    group(victim, att)
+scene "with zenni" "split" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+    char_set_gold(att, 1000)
+scene "with zenni" "split abc" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+    char_set_gold(att, 1000)
+scene "with zenni" "split 0" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+    char_set_gold(att, 1000)
+scene "with zenni" "split 100" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+    char_set_gold(att, 1000)
+scene "with zenni" "split 999999999" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+    char_set_gold(att, 1000)
+scene "leading a group, with zenni" "split 100" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+    char_set_gold(att, 1000)
+    group(att, victim)
+scene "leading a group, with zenni" "split 101" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+    char_set_gold(att, 1000)
+    group(att, victim)
+    group(att, helper)
+scene "leading a group, with zenni" "split 1" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+    char_set_gold(att, 1000)
+    group(att, victim)
+scene "in a group, with zenni" "split 100" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+    char_set_gold(att, 1000)
+    group(victim, att)
+    group(victim, helper)
+scene "in a group away from the leader, with zenni" "split 100" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+    char_set_gold(att, 1000)
+    group(victim, att)
+    group(victim, helper)
+    away(victim)
+scene "leading a group with a dummy, with zenni" "split 100" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+    char_set_gold(att, 1000)
+    let dummy = "dummy"
+    group(att, get_char_room_vis(att, dummy, nullptr))
+    group(att, victim)
+scene "plainly" "prompt" seeds=1
+scene "plainly" "prompt on" seeds=1
+scene "plainly" "prompt all" seeds=1
+scene "plainly" "prompt off" seeds=1
+scene "plainly" "prompt NONE" seeds=1
+scene "plainly" "prompt pk" seeds=1
+scene "plainly" "prompt pktshglmc" seeds=1
+scene "plainly" "prompt f" seeds=1
+scene "plainly" "prompt px" seeds=1
+scene "plainly" "display p" seeds=1
+scene "a halfbreed" "prompt f" seeds=1
+    char_set_race(att, RACE_HALFBREED)
+scene "plainly" "bug" seeds=1
+scene "plainly" "bug it broke" seeds=1
+scene "plainly" "typo a typo" seeds=1
+scene "plainly" "report an idea" seeds=1
+scene "plainly" "file" seeds=1
+scene "an implementor" "file" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "plainly" "file nosuch" seeds=1
+scene "an implementor" "file nosuch" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "plainly" "file bug" seeds=1
+scene "an implementor" "file bug" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "plainly" "file bug 3" seeds=1
+scene "an implementor" "file bug 3" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "plainly" "file syslog 2" seeds=1
+scene "an implementor" "file syslog 2" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "plainly" "file todo" seeds=1
+scene "an implementor" "file todo" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "plainly" "file n" seeds=1
+scene "an implementor" "file n" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "an implementor of level 100" "file" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    char_set_class_level(att, 100)
+
+# other/dragonballs.cpp and training.cpp: summon, potential
+scene "off earth" "summon" seeds=1
+    dragon_balls(att, {1, 2, 3, 4, 5, 6, 7})
+scene "on earth, somewhere peaceful" "summon" seeds=1
+    room_set_flag(ARENA, room_flag::earth, true)
+    room_set_sector_type(ARENA, SECT_FIELD)
+    room_set_flag(ARENA, room_flag::peaceful, true)
+    dragon_balls(att, {1, 2, 3, 4, 5, 6, 7})
+scene "on earth, somewhere protected" "summon" seeds=1
+    room_set_flag(ARENA, room_flag::earth, true)
+    room_set_sector_type(ARENA, SECT_FIELD)
+    room_set_flag(ARENA, room_flag::noinstant, true)
+    dragon_balls(att, {1, 2, 3, 4, 5, 6, 7})
+scene "on earth, inside" "summon" seeds=1
+    room_set_flag(ARENA, room_flag::earth, true)
+    room_set_sector_type(ARENA, SECT_INSIDE)
+    dragon_balls(att, {1, 2, 3, 4, 5, 6, 7})
+scene "on earth, without balls" "summon" seeds=1
+    room_set_flag(ARENA, room_flag::earth, true)
+    room_set_sector_type(ARENA, SECT_FIELD)
+scene "on earth, with six balls" "summon" seeds=1
+    room_set_flag(ARENA, room_flag::earth, true)
+    room_set_sector_type(ARENA, SECT_FIELD)
+    dragon_balls(att, {1, 2, 3, 4, 5, 6})
+scene "on earth, with six balls and a second one star" "summon" seeds=1
+    room_set_flag(ARENA, room_flag::earth, true)
+    room_set_sector_type(ARENA, SECT_FIELD)
+    dragon_balls(att, {1, 1, 2, 3, 4, 5, 6})
+scene "on earth, with a forged seven star" "summon" seeds=1
+    room_set_flag(ARENA, room_flag::earth, true)
+    room_set_sector_type(ARENA, SECT_FIELD)
+    dragon_balls(att, {1, 2, 3, 4, 5, 6, 7}, 7)
+scene "on earth, with all seven and a forged one star first" "summon" seeds=1
+    room_set_flag(ARENA, room_flag::earth, true)
+    room_set_sector_type(ARENA, SECT_FIELD)
+    dragon_balls(att, {1}, 1)
+    dragon_balls(att, {1, 2, 3, 4, 5, 6, 7})
+scene "on earth, with all seven" "summon" seeds=1
+    room_set_flag(ARENA, room_flag::earth, true)
+    room_set_sector_type(ARENA, SECT_FIELD)
+    dragon_balls(att, {1, 2, 3, 4, 5, 6, 7})
+scene "on earth, with all seven, from an unknown zone" "summon" seeds=1
+    room_set_flag(ARENA, room_flag::earth, true)
+    room_set_sector_type(ARENA, SECT_FIELD)
+    dragon_balls(att, {1, 2, 3, 4, 5, 6, 7})
+    char_from_room(att)
+    char_to_room(att, 1)
+    room_set_flag(1, room_flag::earth, true)
+    room_set_sector_type(1, SECT_FIELD)
+scene "carrying a forged dragon ball" "quit" seeds=1
+    dragon_balls(att, {3}, 3)
+scene "unskilled" "potential namek" seeds=1
+scene "a releaser" "potential" seeds=1
+    char_set_skills_base(att, SKILL_POTENTIAL, 80)
+    char_set_boosts(att, 2)
+scene "a releaser" "potential nobody" seeds=1
+    char_set_skills_base(att, SKILL_POTENTIAL, 80)
+    char_set_boosts(att, 2)
+scene "a releaser" "potential dummy" seeds=1
+    char_set_skills_base(att, SKILL_POTENTIAL, 80)
+    char_set_boosts(att, 2)
+scene "a releaser" "potential self" seeds=1
+    char_set_skills_base(att, SKILL_POTENTIAL, 80)
+    char_set_boosts(att, 2)
+scene "a releaser" "potential namek" seeds=1
+    char_set_skills_base(att, SKILL_POTENTIAL, 80)
+    char_set_boosts(att, 2)
+scene "a spent releaser" "potential namek" seeds=1
+    char_set_skills_base(att, SKILL_POTENTIAL, 80)
+    char_set_boosts(att, 0)
+scene "a releaser, the victim released" "potential namek" seeds=1
+    char_set_skills_base(att, SKILL_POTENTIAL, 80)
+    char_set_boosts(att, 2)
+    char_plr_set(victim, player_flag::pr, true)
+scene "a releaser, by an android" "potential android" seeds=1
+    char_set_skills_base(att, SKILL_POTENTIAL, 80)
+    char_set_boosts(att, 2)
+    char_from_room(android)
+    char_to_room(android, ARENA)
+scene "a releaser, the victim majinized" "potential namek" seeds=1
+    char_set_skills_base(att, SKILL_POTENTIAL, 80)
+    char_set_boosts(att, 2)
+    char_set_majinize(victim, 5)
+scene "a releaser, the victim a majin" "potential majin" seeds=1
+    char_set_skills_base(att, SKILL_POTENTIAL, 80)
+    char_set_boosts(att, 2)
+    char_set_race(victim, RACE_MAJIN)
+scene "a releaser, the victim a halfbreed" "potential halfbreed" seeds=1
+    char_set_skills_base(att, SKILL_POTENTIAL, 80)
+    char_set_boosts(att, 2)
+    char_set_race(victim, RACE_HALFBREED)
+
+# other/abilities.cpp, more
+scene "a majin of level 50 with ki, by a dummy 0.12 as strong" "candy dummy" seeds=6
+    char_set_race(att, RACE_MAJIN)
+    empowered(att, 1000000)
+    char_set_baseki(att, 100000000)
+    restoreVitals(att, false)
+    char_set_class_level(att, 50)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, getMaxPLTrans(att) * 0.12)
+    restoreVitals(d, false)
+scene "a majin of level 100 with ki, by a dummy 0.12 as strong" "candy dummy" seeds=6
+    char_set_race(att, RACE_MAJIN)
+    empowered(att, 1000000)
+    char_set_baseki(att, 100000000)
+    restoreVitals(att, false)
+    char_set_class_level(att, 100)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, getMaxPLTrans(att) * 0.12)
+    restoreVitals(d, false)
+scene "a majin of level 50 with ki, by a dummy 0.3 as strong" "candy dummy" seeds=6
+    char_set_race(att, RACE_MAJIN)
+    empowered(att, 1000000)
+    char_set_baseki(att, 100000000)
+    restoreVitals(att, false)
+    char_set_class_level(att, 50)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, getMaxPLTrans(att) * 0.3)
+    restoreVitals(d, false)
+scene "a majin of level 100 with ki, by a dummy 0.3 as strong" "candy dummy" seeds=6
+    char_set_race(att, RACE_MAJIN)
+    empowered(att, 1000000)
+    char_set_baseki(att, 100000000)
+    restoreVitals(att, false)
+    char_set_class_level(att, 100)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, getMaxPLTrans(att) * 0.3)
+    restoreVitals(d, false)
+scene "a majin of level 50 with ki, by a dummy 0.7 as strong" "candy dummy" seeds=6
+    char_set_race(att, RACE_MAJIN)
+    empowered(att, 1000000)
+    char_set_baseki(att, 100000000)
+    restoreVitals(att, false)
+    char_set_class_level(att, 50)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, getMaxPLTrans(att) * 0.7)
+    restoreVitals(d, false)
+scene "a majin of level 100 with ki, by a dummy 0.7 as strong" "candy dummy" seeds=6
+    char_set_race(att, RACE_MAJIN)
+    empowered(att, 1000000)
+    char_set_baseki(att, 100000000)
+    restoreVitals(att, false)
+    char_set_class_level(att, 100)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, getMaxPLTrans(att) * 0.7)
+    restoreVitals(d, false)
+scene "a majin of level 50 with ki, by a dummy 1.2 as strong" "candy dummy" seeds=6
+    char_set_race(att, RACE_MAJIN)
+    empowered(att, 1000000)
+    char_set_baseki(att, 100000000)
+    restoreVitals(att, false)
+    char_set_class_level(att, 50)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, getMaxPLTrans(att) * 1.2)
+    restoreVitals(d, false)
+scene "a majin of level 100 with ki, by a dummy 1.2 as strong" "candy dummy" seeds=6
+    char_set_race(att, RACE_MAJIN)
+    empowered(att, 1000000)
+    char_set_baseki(att, 100000000)
+    restoreVitals(att, false)
+    char_set_class_level(att, 100)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, getMaxPLTrans(att) * 1.2)
+    restoreVitals(d, false)
+scene "a majin of level 50 with ki, by a dummy 1.7 as strong" "candy dummy" seeds=6
+    char_set_race(att, RACE_MAJIN)
+    empowered(att, 1000000)
+    char_set_baseki(att, 100000000)
+    restoreVitals(att, false)
+    char_set_class_level(att, 50)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, getMaxPLTrans(att) * 1.7)
+    restoreVitals(d, false)
+scene "a majin of level 100 with ki, by a dummy 1.7 as strong" "candy dummy" seeds=6
+    char_set_race(att, RACE_MAJIN)
+    empowered(att, 1000000)
+    char_set_baseki(att, 100000000)
+    restoreVitals(att, false)
+    char_set_class_level(att, 100)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, getMaxPLTrans(att) * 1.7)
+    restoreVitals(d, false)
+scene "a majin of level 50 with ki, by a dummy 2.5 as strong" "candy dummy" seeds=6
+    char_set_race(att, RACE_MAJIN)
+    empowered(att, 1000000)
+    char_set_baseki(att, 100000000)
+    restoreVitals(att, false)
+    char_set_class_level(att, 50)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, getMaxPLTrans(att) * 2.5)
+    restoreVitals(d, false)
+scene "a majin of level 100 with ki, by a dummy 2.5 as strong" "candy dummy" seeds=6
+    char_set_race(att, RACE_MAJIN)
+    empowered(att, 1000000)
+    char_set_baseki(att, 100000000)
+    restoreVitals(att, false)
+    char_set_class_level(att, 100)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, getMaxPLTrans(att) * 2.5)
+    restoreVitals(d, false)
+scene "a weak regenerator, hurt" "regenerate 5" seeds=1
+    char_set_skills_base(att, SKILL_REGENERATE, 100)
+    empowered(att, 2000)
+    incCurLF(att, getMaxLF(att), true)
+    decCurHealth(att, getCurPL(att) * 0.9, 0)
+scene "a weak regenerator, hurt" "regenerate 15" seeds=1
+    char_set_skills_base(att, SKILL_REGENERATE, 100)
+    empowered(att, 2000)
+    incCurLF(att, getMaxLF(att), true)
+    decCurHealth(att, getCurPL(att) * 0.9, 0)
+scene "a weak regenerator, hurt" "regenerate 30" seeds=1
+    char_set_skills_base(att, SKILL_REGENERATE, 100)
+    empowered(att, 2000)
+    incCurLF(att, getMaxLF(att), true)
+    decCurHealth(att, getCurPL(att) * 0.9, 0)
+scene "a weak regenerator, hurt" "regenerate 60" seeds=1
+    char_set_skills_base(att, SKILL_REGENERATE, 100)
+    empowered(att, 2000)
+    incCurLF(att, getMaxLF(att), true)
+    decCurHealth(att, getCurPL(att) * 0.9, 0)
+scene "a weak regenerator, hurt" "regenerate 100" seeds=1
+    char_set_skills_base(att, SKILL_REGENERATE, 100)
+    empowered(att, 2000)
+    incCurLF(att, getMaxLF(att), true)
+    decCurHealth(att, getCurPL(att) * 0.9, 0)
+scene "a weak regenerator, a little hurt" "regenerate 100" seeds=1
+    char_set_skills_base(att, SKILL_REGENERATE, 100)
+    empowered(att, 2000)
+    incCurLF(att, getMaxLF(att), true)
+    decCurHealth(att, getCurPL(att) * 0.3, 0)
+scene "a weak suppressed regenerator, badly hurt" "regenerate 30" seeds=1
+    char_set_skills_base(att, SKILL_REGENERATE, 100)
+    empowered(att, 2000)
+    incCurLF(att, getMaxLF(att), true)
+    char_set_suppression(att, 40)
+    decCurHealth(att, getCurPL(att) * 0.9, 0)
+scene "a weak bio regenerator, hurt, burned and broken" "regenerate 50" seeds=1
+    char_set_skills_base(att, SKILL_REGENERATE, 100)
+    empowered(att, 2000)
+    incCurLF(att, getMaxLF(att), true)
+    char_set_race(att, RACE_BIO)
+    char_aff_set(att, aff_flag::burned, true)
+    decCurHealth(att, getCurPL(att) * 0.9, 0)
+    for l in range(0, 4)
+        char_set_limb_condition(att, l, 0)
+scene "a weak regenerator, hurt with broken limbs" "regenerate 50" seeds=1
+    char_set_skills_base(att, SKILL_REGENERATE, 100)
+    empowered(att, 2000)
+    incCurLF(att, getMaxLF(att), true)
+    decCurHealth(att, getCurPL(att) * 0.9, 0)
+    for l in range(0, 4)
+        char_set_limb_condition(att, l, 20)
+scene "with a limb, missing the right arm" "implant rarm" seeds=1
+    holding_as(att, "limb", 66)
+    char_set_limb_condition(att, 0, 0)
+scene "with a limb, missing the left arm" "implant larm" seeds=1
+    holding_as(att, "limb", 66)
+    char_set_limb_condition(att, 1, 0)
+scene "an angry hurt halfbreed, full of life" "fury" seeds=1
+    char_set_race(att, RACE_HALFBREED)
+    char_set_fury(att, 100)
+    decCurHealth(att, getCurPL(att) / 2, 0)
+    incCurLF(att, getMaxLF(att), true)
+scene "a middling spitter" "spit namek" seeds=6
+    char_set_skills_base(att, SKILL_SPIT, 20)
+scene "an android as strong, the victim drained" "absorb namek" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::absorb, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    empowered(att, getBasePL(victim))
+    decCurST(victim, getCurST(victim), 0)
+    decCurKI(victim, getCurKI(victim), 0)
+scene "a bio, by the victim half as strong" "absorb extract namek" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_plr_set(att, player_flag::tail, true)
+    char_set_skills_base(att, SKILL_ABSORB, 100)
+    char_set_absorbs(att, 3)
+    empowered(att, 1000000)
+    empowered(victim, 500000)
+scene "a middling bio, by a middling dummy" "absorb extract dummy" seeds=8
+    char_set_race(att, RACE_BIO)
+    char_plr_set(att, player_flag::tail, true)
+    char_set_skills_base(att, SKILL_ABSORB, 50)
+    char_set_absorbs(att, 3)
+    empowered(att, 1000000)
+    let dummy = "dummy"
+    let d = get_char_room_vis(att, dummy, nullptr)
+    char_set_basepl(d, 500000)
+    restoreVitals(d, false)
+scene "a healer, the icer victim tailless and hurt" "heal namek" seeds=1
+    char_set_skills_base(att, SKILL_HEAL, 100)
+    char_set_race(victim, RACE_ICER)
+    char_plr_set(victim, player_flag::tail, false)
+    decCurHealth(victim, getCurPL(victim) / 2, 0)
+scene "a healer, the saiyan victim tailless and hurt" "heal namek" seeds=1
+    char_set_skills_base(att, SKILL_HEAL, 100)
+    char_set_race(victim, RACE_SAIYAN)
+    char_plr_set(victim, player_flag::stail, false)
+    decCurHealth(victim, getCurPL(victim) / 2, 0)
+scene "a gifted healer, hurt" "heal self" seeds=1
+    char_set_skills_base(att, SKILL_HEAL, 100)
+    char_set_bonuses(att, BONUS_HEALER, 1)
+    decCurHealth(att, getCurPL(att) / 2, 0)
+scene "a healer of nail's of skill 70, hurt" "heal self" seeds=3
+    char_set_class(att, CLASS_NAIL)
+    char_set_race(att, RACE_NAMEK)
+    char_set_skills_base(att, SKILL_HEAL, 70)
+    decCurHealth(att, getCurPL(att) / 2, 0)
+scene "a healer of nail's of skill 50, hurt" "heal self" seeds=3
+    char_set_class(att, CLASS_NAIL)
+    char_set_race(att, RACE_NAMEK)
+    char_set_skills_base(att, SKILL_HEAL, 50)
+    decCurHealth(att, getCurPL(att) / 2, 0)
+scene "a healer of nail's of skill 30, hurt" "heal self" seeds=3
+    char_set_class(att, CLASS_NAIL)
+    char_set_race(att, RACE_NAMEK)
+    char_set_skills_base(att, SKILL_HEAL, 30)
+    decCurHealth(att, getCurPL(att) / 2, 0)
+scene "a tailless icer healer, hurt" "heal self" seeds=1
+    char_set_skills_base(att, SKILL_HEAL, 100)
+    char_set_race(att, RACE_ICER)
+    char_plr_set(att, player_flag::tail, false)
+    decCurHealth(att, getCurPL(att) / 2, 0)
+scene "a tailless saiyan healer, hurt" "heal self" seeds=1
+    char_set_skills_base(att, SKILL_HEAL, 100)
+    char_set_race(att, RACE_SAIYAN)
+    char_plr_set(att, player_flag::stail, false)
+    decCurHealth(att, getCurPL(att) / 2, 0)
+scene "a teleporter" "instant planet-frigid" seeds=1
+    char_set_skills_base(att, SKILL_INSTANTT, 100)
+    char_set_skills_base(att, SKILL_SENSE, 50)
+scene "a teleporter" "instant planet-vegeta" seeds=1
+    char_set_skills_base(att, SKILL_INSTANTT, 100)
+    char_set_skills_base(att, SKILL_SENSE, 50)
+scene "a teleporter" "instant planet-konack" seeds=1
+    char_set_skills_base(att, SKILL_INSTANTT, 100)
+    char_set_skills_base(att, SKILL_SENSE, 50)
+scene "a teleporter" "instant planet-aether" seeds=1
+    char_set_skills_base(att, SKILL_INSTANTT, 100)
+    char_set_skills_base(att, SKILL_SENSE, 50)
+scene "a mighty human with RPP" "transform first" seeds=1
+    empowered(att, 100000000000)
+    char_set_rp(att, 50)
+scene "a mighty human with RPP" "transform second" seeds=1
+    empowered(att, 100000000000)
+    char_set_rp(att, 50)
+scene "a mighty human with RPP" "transform third" seeds=1
+    empowered(att, 100000000000)
+    char_set_rp(att, 50)
+scene "a mighty human with RPP" "transform revert first" seeds=1
+    empowered(att, 100000000000)
+    char_set_rp(att, 50)
+scene "a mighty transformed human with RPP" "transform second" seeds=1
+    empowered(att, 100000000000)
+    char_set_rp(att, 50)
+    char_plr_set(att, player_flag::trans1, true)
+scene "a mighty saiyan with RPP" "transform first" seeds=1
+    empowered(att, 100000000000)
+    char_set_rp(att, 50)
+    char_set_race(att, RACE_SAIYAN)
+scene "a mighty icer with RPP" "transform first" seeds=1
+    empowered(att, 100000000000)
+    char_set_rp(att, 50)
+    char_set_race(att, RACE_ICER)
+scene "an immortal" "file todo" seeds=1
+    char_set_admlevel(att, 1)
+scene "an immortal" "file none" seeds=1
+    char_set_admlevel(att, 1)

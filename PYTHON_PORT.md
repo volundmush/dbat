@@ -1020,41 +1020,57 @@ become a fixed vocabulary of setup actions, implemented in both harnesses. The
 conversion is scripted where possible, and it's checked by the C++ transcripts
 coming out unchanged. It's test code, so the C++ freeze doesn't cover it.
 
-**The scene format (built and piloted 2026-11-27).** Scene files live in
-`libs/dbat/tests/scenes/PART.scenes`. The format is documented in
-`tests/scene_lang.hpp`:
+**The scene format (done 2026-11-27).** All 6,175 `test_techniques` scenes
+are data, in 11 files under `libs/dbat/tests/scenes/PART.scenes`. The format
+is documented in `tests/scene_lang.hpp`:
 ```
-# gemote, and ooc's *
-scene "by a sleeper" "gemote nod namek" seeds=1
-    char_set_position(victim, POS_SLEEPING)
-    nod().min_victim_position = POS_STANDING
+scene "implementor, with a snoop of another" "who" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    let a = nullptr
+    let b = nullptr
+    for c in others_of(att)
+        if char_is_npc(c) || !char_get_desc(c)
+            continue
+        if !a
+            a = c
+        elif !b
+            b = c
+    if a && b && !is_snooped(b)
+        char_get_desc(a).snooping = char_get_desc(b)
+        char_get_desc(b).snoop_by = char_get_desc(a)
 ```
-- **Setups:** each statement is a call, `let x = …`, or `x.field = …`. The
-  GameWorld argument is implicit. Calls go to the game's functions by their C++
-  names. Constants and enum members are spelled as in C++
-  (`aff_flag::zanzoken`).
+- **Setups:**
+  - **Statements:** calls (the GameWorld argument is implicit), `let`,
+    reassigning a local, field writes (`x.field = …`, `world.time_info.day = …`),
+    and `for`, `if`, `elif`, `else`, `break` and `continue` with indented blocks.
+  - **Expressions:** C's operators, plus lists `{a, b}`, records
+    `{.name = "case"}` for struct parameters, and flags joined with `|`.
+  - **Names:** calls go to the game's functions by their C++ names. Constants
+    and enum members are spelled as in C++ (`aff_flag::zanzoken`).
+  - **Ranges:** a loop over one of the game's ranges (`room_people()` and the
+    like) walks it by the range's own rules: a snapshot, skipping whoever has
+    gone. The interpreter keeps the real range, not a copy of its pointers.
 - **C++ side:**
-  - `tests/scene_lang.cpp` is the parser and interpreter.
-  - `tests/scene_bindings.cpp` is the registry of what scenes may call. It uses
-    template-deduced bindings: one line per function, with defaults given
-    explicitly.
-  - `tests/scene_constants.cpp` holds every constant in `consts/`, written by
-    `tools/gen_scene_constants.py` (1,269 constants and 670 enum members).
-  - Each scene file's own helpers stay in its `scenes_PART.cpp`, registered by
-    `register_PART()`.
-- **Python side:** `dbat.harness.scenes` parses the same files.
-- **Conversion:** `tools/scenes_to_data.py PART` translates a file's list
-  mechanically from git `HEAD`, and lists any setup it can't translate.
-- **Pilot:** `scenes_social.cpp` (48 scenes) was converted. The full
-  `test_techniques` transcript, **309,292 cases, is byte-identical** to the
-  baseline built from the unchanged tests.
-- **What's left:** the other 10 files. After the converter learned the
-  short-entry and explicit-lambda forms, **234 setups** still need a named
-  helper first (loops, lambdas, `if`, casts): offense 5, dispatchers 43,
-  informative 110, items_wizard 3, other 14, wizard 18, items 8, comm 8,
-  movement 25, misc 0. Most repeat a few patterns ("every ability at N",
-  "skills 400-559 at 100"). Binding the ~405 functions the setups call is a
-  line each.
+  - `tests/scene_lang.cpp` is the parser and interpreter. Every name, function,
+    argument count and field is checked when a file loads.
+  - `tests/scene_bindings.cpp` is the registry of shared functions, kit helpers
+    and fields. Bindings are template-deduced, one line each, with defaults
+    given explicitly.
+  - `tests/scene_constants.cpp` comes from `tools/gen_scene_constants.py`: 2,161
+    constants and 762 enum members from the game's headers.
+  - Each file's own helpers stay in its `scenes_PART.cpp`, registered by
+    `register_PART()`. They are scoped to that file: two files had different
+    helpers with the same name (`account`, `seated_on`).
+  - `scene_kit.hpp` gained a few helpers where the C++ used a lambda or reached
+    into a struct (`others_of`, `snoop_first`, `first_named`, `fresh_affect`…).
+    The C++ list of scenes is gone.
+- **Python side:** `dbat.harness.scenes` parses all 11 files into the same
+  structure, and its tests check that it reads all 6,175 scenes.
+- **Conversion:** `tools/scenes_to_data.py` did it mechanically from
+  `6b543189`, the last commit with the C++ lists. That commit was also the
+  baseline.
+- **Proof:** the full `test_techniques` transcript (**309,292 cases**) is
+  **byte-identical** to the baseline's, after each step and at the end.
 - **Baseline crashes:** the unchanged `HEAD` has 34 deterministic segfaults
   (exit -11) in `test_techniques`. They come from 10 scenes, each run by every
   attacker: `dc 1`/`dc 2`/`dc 3` by an implementor, `return` with someone in
@@ -1116,9 +1132,12 @@ colour 520. `tools/golden.sh` regenerates them, and `--check` confirms
 they're current. The output is identical in the debug and ASan/UBSan builds.
 The `py/` project is set up (uv, ruff, pyright strict, pytest), with a
 fixture loader (`py/tests/golden.py`) and checks that the files are well
-formed. *Later on 2026-11-27:* the scene format and both readers are built, and
-`scenes_social.cpp` is converted with an identical transcript (§8.1). Next:
-helpers for the 234 structured setups, then converting the other 10 files.
+formed. *Later on 2026-11-27:* all 6,175 `test_techniques` scenes are data, read by
+both C++ and Python, and the full transcript is byte-identical (§8.1). Still
+in P0: the other drivers. `test_commands` builds its cases from tables
+(arguments × admin levels × four states), `test_scripts` from the world's own
+triggers, and `test_olc` and `test_login` from scripted journeys. Their tables
+and state setups need the same treatment, or a Python twin of each driver.
 
 Resource checks (§3) run from P3 on: memory with the full world loaded,
 compared with the C++ server.

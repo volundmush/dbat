@@ -53,11 +53,136 @@
 #include "dbat/consts/weapons.hpp"
 #include "dbat/consts/weather.hpp"
 #include "dbat/consts/zoneflags.hpp"
+#include "dbat/account.hpp"
+#include "dbat/act.attack.hpp"
+#include "dbat/act.comm.hpp"
+#include "dbat/act.informative.hpp"
+#include "dbat/act.item.hpp"
+#include "dbat/act.misc.hpp"
+#include "dbat/act.movement.hpp"
+#include "dbat/act.offensive.hpp"
+#include "dbat/act.other.hpp"
+#include "dbat/act.social.hpp"
+#include "dbat/act.wizard.hpp"
+#include "dbat/aedit.hpp"
+#include "dbat/affect.hpp"
+#include "dbat/affected.hpp"
+#include "dbat/alias.hpp"
+#include "dbat/args.hpp"
+#include "dbat/arrays.hpp"
+#include "dbat/assedit.hpp"
+#include "dbat/assemblies.hpp"
+#include "dbat/auction.hpp"
+#include "dbat/ban.hpp"
+#include "dbat/boards.hpp"
+#include "dbat/broadcast.hpp"
+#include "dbat/cedit.hpp"
+#include "dbat/character_utils.hpp"
+#include "dbat/characters.hpp"
+#include "dbat/chargen_draft.hpp"
+#include "dbat/class.hpp"
+#include "dbat/cmdargs.hpp"
+#include "dbat/combat.hpp"
+#include "dbat/comm.hpp"
+#include "dbat/command.hpp"
+#include "dbat/con_states.hpp"
+#include "dbat/config.hpp"
+#include "dbat/context_help.hpp"
+#include "dbat/copyover.hpp"
+#include "dbat/db.hpp"
+#include "dbat/descriptor.hpp"
+#include "dbat/descriptor_utils.hpp"
+#include "dbat/dg_event.hpp"
+#include "dbat/dg_olc.hpp"
+#include "dbat/dg_scripts.hpp"
+#include "dbat/disabled.hpp"
+#include "dbat/extract.hpp"
+#include "dbat/extradesc.hpp"
+#include "dbat/feats.hpp"
+#include "dbat/fight.hpp"
+#include "dbat/fileop.hpp"
+#include "dbat/flag_set.hpp"
+#include "dbat/format.hpp"
+#include "dbat/game_world.hpp"
+#include "dbat/gengld.hpp"
+#include "dbat/genmob.hpp"
+#include "dbat/genobj.hpp"
+#include "dbat/genolc.hpp"
+#include "dbat/genshp.hpp"
+#include "dbat/genwld.hpp"
+#include "dbat/genzon.hpp"
+#include "dbat/graph.hpp"
+#include "dbat/guild.hpp"
+#include "dbat/guild_utils.hpp"
+#include "dbat/handler.hpp"
+#include "dbat/hedit.hpp"
+#include "dbat/help.hpp"
+#include "dbat/house.hpp"
+#include "dbat/hsedit.hpp"
+#include "dbat/improved-edit.hpp"
+#include "dbat/index.hpp"
+#include "dbat/interpreter.hpp"
+#include "dbat/iterate.hpp"
+#include "dbat/local_limits.hpp"
+#include "dbat/log.hpp"
+#include "dbat/magic.hpp"
+#include "dbat/mail.hpp"
+#include "dbat/maputils.hpp"
+#include "dbat/medit.hpp"
+#include "dbat/mobact.hpp"
+#include "dbat/modify.hpp"
+#include "dbat/name_table.hpp"
+#include "dbat/oasis_copy.hpp"
+#include "dbat/oasis_delete.hpp"
+#include "dbat/obj_edit.hpp"
+#include "dbat/object_records.hpp"
+#include "dbat/object_systems.hpp"
+#include "dbat/object_utils.hpp"
+#include "dbat/objects.hpp"
+#include "dbat/objsave.hpp"
+#include "dbat/pfdefaults.hpp"
+#include "dbat/players.hpp"
+#include "dbat/races.hpp"
+#include "dbat/random.hpp"
+#include "dbat/registry.hpp"
+#include "dbat/relocate.hpp"
+#include "dbat/reset.hpp"
+#include "dbat/room_utils.hpp"
+#include "dbat/rooms.hpp"
+#include "dbat/screen.hpp"
+#include "dbat/search.hpp"
+#include "dbat/sedit.hpp"
+#include "dbat/ship.hpp"
+#include "dbat/shop.hpp"
+#include "dbat/shop_utils.hpp"
+#include "dbat/social.hpp"
+#include "dbat/spec_assign.hpp"
+#include "dbat/spec_procs.hpp"
+#include "dbat/spell_parser.hpp"
+#include "dbat/spells.hpp"
+#include "dbat/statedit.hpp"
+#include "dbat/stringutils.hpp"
+#include "dbat/techniques.hpp"
+#include "dbat/tedit.hpp"
+#include "dbat/text_files.hpp"
+#include "dbat/time.hpp"
+#include "dbat/transformations.hpp"
+#include "dbat/utils.hpp"
+#include "dbat/vehicles.hpp"
+#include "dbat/vnum.hpp"
+#include "dbat/vnum_lookup.hpp"
+#include "dbat/weather.hpp"
+#include "dbat/world_audit.hpp"
+#include "dbat/world_files.hpp"
+#include "dbat/zone_utils.hpp"
+#include "dbat/zones.hpp"
 
 namespace scene_lang {
 
 void register_constants(registry &r)
 {
+  r.constant("ABIL_LAY_HANDS", to_value(ABIL_LAY_HANDS));
+  r.constant("ABIL_TURNING", to_value(ABIL_TURNING));
   r.constant("ADMLVL_BUILDER", to_value(ADMLVL_BUILDER));
   r.constant("ADMLVL_FREEZE", to_value(ADMLVL_FREEZE));
   r.constant("ADMLVL_GOD", to_value(ADMLVL_GOD));
@@ -66,6 +191,13 @@ void register_constants(registry &r)
   r.constant("ADMLVL_IMPL", to_value(ADMLVL_IMPL));
   r.constant("ADMLVL_NONE", to_value(ADMLVL_NONE));
   r.constant("ADMLVL_VICE", to_value(ADMLVL_VICE));
+  r.constant("AEDIT_PERMISSION", to_value(AEDIT_PERMISSION));
+  r.constant("ALIAS_COMPLEX", to_value(ALIAS_COMPLEX));
+  r.constant("ALIAS_FILE", to_value(ALIAS_FILE));
+  r.constant("ALIAS_GLOB_CHAR", to_value(ALIAS_GLOB_CHAR));
+  r.constant("ALIAS_SEP_CHAR", to_value(ALIAS_SEP_CHAR));
+  r.constant("ALIAS_SIMPLE", to_value(ALIAS_SIMPLE));
+  r.constant("ALIAS_VAR_CHAR", to_value(ALIAS_VAR_CHAR));
   r.constant("ALIGN_CROOK", to_value(ALIGN_CROOK));
   r.constant("ALIGN_DOGOOD", to_value(ALIGN_DOGOOD));
   r.constant("ALIGN_HERO", to_value(ALIGN_HERO));
@@ -75,6 +207,8 @@ void register_constants(registry &r)
   r.constant("ALIGN_TERRIBLE", to_value(ALIGN_TERRIBLE));
   r.constant("ALIGN_VALIANT", to_value(ALIGN_VALIANT));
   r.constant("ALIGN_VILLAIN", to_value(ALIGN_VILLAIN));
+  r.constant("ANSIEND", to_value(ANSIEND));
+  r.constant("ANSISEP", to_value(ANSISEP));
   r.constant("APPLY_AC", to_value(APPLY_AC));
   r.constant("APPLY_ACCURACY", to_value(APPLY_ACCURACY));
   r.constant("APPLY_AGE", to_value(APPLY_AGE));
@@ -121,6 +255,16 @@ void register_constants(registry &r)
   r.constant("APPLY_UNUSED4", to_value(APPLY_UNUSED4));
   r.constant("APPLY_WILL", to_value(APPLY_WILL));
   r.constant("APPLY_WIS", to_value(APPLY_WIS));
+  r.constant("ARMOR_TYPE_HEAVY", to_value(ARMOR_TYPE_HEAVY));
+  r.constant("ARMOR_TYPE_LIGHT", to_value(ARMOR_TYPE_LIGHT));
+  r.constant("ARMOR_TYPE_MEDIUM", to_value(ARMOR_TYPE_MEDIUM));
+  r.constant("ARMOR_TYPE_SHIELD", to_value(ARMOR_TYPE_SHIELD));
+  r.constant("ARMOR_TYPE_UNDEFINED", to_value(ARMOR_TYPE_UNDEFINED));
+  r.constant("ART_ABUNDANT_STEP", to_value(ART_ABUNDANT_STEP));
+  r.constant("ART_EMPTY_BODY", to_value(ART_EMPTY_BODY));
+  r.constant("ART_QUIVERING_PALM", to_value(ART_QUIVERING_PALM));
+  r.constant("ART_STUNNING_FIST", to_value(ART_STUNNING_FIST));
+  r.constant("ART_WHOLENESS_OF_BODY", to_value(ART_WHOLENESS_OF_BODY));
   r.constant("ASSM_ASSEMBLE", to_value(ASSM_ASSEMBLE));
   r.constant("ASSM_BAKE", to_value(ASSM_BAKE));
   r.constant("ASSM_BREW", to_value(ASSM_BREW));
@@ -152,6 +296,19 @@ void register_constants(registry &r)
   r.constant("AURA_RED", to_value(AURA_RED));
   r.constant("AURA_WHITE", to_value(AURA_WHITE));
   r.constant("AURA_YELLOW", to_value(AURA_YELLOW));
+  r.constant("BANNED_SITE_LENGTH", to_value(BANNED_SITE_LENGTH));
+  r.constant("BAN_ALL", to_value(BAN_ALL));
+  r.constant("BAN_NEW", to_value(BAN_NEW));
+  r.constant("BAN_NOT", to_value(BAN_NOT));
+  r.constant("BAN_SELECT", to_value(BAN_SELECT));
+  r.constant("BASE_DC", to_value(BASE_DC));
+  r.constant("BFS_ALREADY_THERE", to_value(BFS_ALREADY_THERE));
+  r.constant("BFS_ERROR", to_value(BFS_ERROR));
+  r.constant("BFS_NO_PATH", to_value(BFS_NO_PATH));
+  r.constant("BFS_TO_FAR", to_value(BFS_TO_FAR));
+  r.constant("BLOCK_NORMAL_RESET", to_value(BLOCK_NORMAL_RESET));
+  r.constant("BOARD_MAGIC", to_value(BOARD_MAGIC));
+  r.constant("BOARD_MEMORY_SLOTS", to_value(BOARD_MEMORY_SLOTS));
   r.constant("BONUS_ACCURATE", to_value(BONUS_ACCURATE));
   r.constant("BONUS_AGILE", to_value(BONUS_AGILE));
   r.constant("BONUS_ARROGANT", to_value(BONUS_ARROGANT));
@@ -204,6 +361,13 @@ void register_constants(registry &r)
   r.constant("BONUS_UNFOCUSED", to_value(BONUS_UNFOCUSED));
   r.constant("BONUS_WALL", to_value(BONUS_WALL));
   r.constant("BONUS_WIMP", to_value(BONUS_WIMP));
+  r.constant("CAST_POTION", to_value(CAST_POTION));
+  r.constant("CAST_SCROLL", to_value(CAST_SCROLL));
+  r.constant("CAST_SPELL", to_value(CAST_SPELL));
+  r.constant("CAST_STAFF", to_value(CAST_STAFF));
+  r.constant("CAST_STRIKE", to_value(CAST_STRIKE));
+  r.constant("CAST_UNDEFINED", to_value(CAST_UNDEFINED));
+  r.constant("CAST_WAND", to_value(CAST_WAND));
   r.constant("CEDIT_CREATION_METHOD_1", to_value(CEDIT_CREATION_METHOD_1));
   r.constant("CEDIT_CREATION_METHOD_2", to_value(CEDIT_CREATION_METHOD_2));
   r.constant("CEDIT_CREATION_METHOD_3", to_value(CEDIT_CREATION_METHOD_3));
@@ -266,6 +430,145 @@ void register_constants(registry &r)
   r.constant("COLOR_TELL", to_value(COLOR_TELL));
   r.constant("COLOR_YOUHIT", to_value(COLOR_YOUHIT));
   r.constant("COLOR_YOUSAY", to_value(COLOR_YOUSAY));
+  r.constant("CONTEXT_GEDIT_CHARGE", to_value(CONTEXT_GEDIT_CHARGE));
+  r.constant("CONTEXT_GEDIT_CLOSE", to_value(CONTEXT_GEDIT_CLOSE));
+  r.constant("CONTEXT_GEDIT_CONFIRM_SAVESTRING", to_value(CONTEXT_GEDIT_CONFIRM_SAVESTRING));
+  r.constant("CONTEXT_GEDIT_MAIN_MENU", to_value(CONTEXT_GEDIT_MAIN_MENU));
+  r.constant("CONTEXT_GEDIT_MINLVL", to_value(CONTEXT_GEDIT_MINLVL));
+  r.constant("CONTEXT_GEDIT_NO_CASH", to_value(CONTEXT_GEDIT_NO_CASH));
+  r.constant("CONTEXT_GEDIT_NO_SKILL", to_value(CONTEXT_GEDIT_NO_SKILL));
+  r.constant("CONTEXT_GEDIT_NO_TRAIN", to_value(CONTEXT_GEDIT_NO_TRAIN));
+  r.constant("CONTEXT_GEDIT_NUMERICAL_RESPONSE", to_value(CONTEXT_GEDIT_NUMERICAL_RESPONSE));
+  r.constant("CONTEXT_GEDIT_OPEN", to_value(CONTEXT_GEDIT_OPEN));
+  r.constant("CONTEXT_GEDIT_SELECT_LANGS", to_value(CONTEXT_GEDIT_SELECT_LANGS));
+  r.constant("CONTEXT_GEDIT_SELECT_SKILLS", to_value(CONTEXT_GEDIT_SELECT_SKILLS));
+  r.constant("CONTEXT_GEDIT_SELECT_SPELLS", to_value(CONTEXT_GEDIT_SELECT_SPELLS));
+  r.constant("CONTEXT_GEDIT_SELECT_WPS", to_value(CONTEXT_GEDIT_SELECT_WPS));
+  r.constant("CONTEXT_GEDIT_TRAINER", to_value(CONTEXT_GEDIT_TRAINER));
+  r.constant("CONTEXT_MEDIT_AC", to_value(CONTEXT_MEDIT_AC));
+  r.constant("CONTEXT_MEDIT_ACCURACY", to_value(CONTEXT_MEDIT_ACCURACY));
+  r.constant("CONTEXT_MEDIT_ADD_HP", to_value(CONTEXT_MEDIT_ADD_HP));
+  r.constant("CONTEXT_MEDIT_AFF_FLAGS", to_value(CONTEXT_MEDIT_AFF_FLAGS));
+  r.constant("CONTEXT_MEDIT_ALIAS", to_value(CONTEXT_MEDIT_ALIAS));
+  r.constant("CONTEXT_MEDIT_ALIGNMENT", to_value(CONTEXT_MEDIT_ALIGNMENT));
+  r.constant("CONTEXT_MEDIT_ATTACK", to_value(CONTEXT_MEDIT_ATTACK));
+  r.constant("CONTEXT_MEDIT_CONFIRM_SAVESTRING", to_value(CONTEXT_MEDIT_CONFIRM_SAVESTRING));
+  r.constant("CONTEXT_MEDIT_DAMAGE", to_value(CONTEXT_MEDIT_DAMAGE));
+  r.constant("CONTEXT_MEDIT_DEFAULT_POS", to_value(CONTEXT_MEDIT_DEFAULT_POS));
+  r.constant("CONTEXT_MEDIT_D_DESC", to_value(CONTEXT_MEDIT_D_DESC));
+  r.constant("CONTEXT_MEDIT_EXP", to_value(CONTEXT_MEDIT_EXP));
+  r.constant("CONTEXT_MEDIT_GOLD", to_value(CONTEXT_MEDIT_GOLD));
+  r.constant("CONTEXT_MEDIT_LEVEL", to_value(CONTEXT_MEDIT_LEVEL));
+  r.constant("CONTEXT_MEDIT_L_DESC", to_value(CONTEXT_MEDIT_L_DESC));
+  r.constant("CONTEXT_MEDIT_MAIN_MENU", to_value(CONTEXT_MEDIT_MAIN_MENU));
+  r.constant("CONTEXT_MEDIT_NDD", to_value(CONTEXT_MEDIT_NDD));
+  r.constant("CONTEXT_MEDIT_NPC_FLAGS", to_value(CONTEXT_MEDIT_NPC_FLAGS));
+  r.constant("CONTEXT_MEDIT_NUM_HP_DICE", to_value(CONTEXT_MEDIT_NUM_HP_DICE));
+  r.constant("CONTEXT_MEDIT_POS", to_value(CONTEXT_MEDIT_POS));
+  r.constant("CONTEXT_MEDIT_SDD", to_value(CONTEXT_MEDIT_SDD));
+  r.constant("CONTEXT_MEDIT_SEX", to_value(CONTEXT_MEDIT_SEX));
+  r.constant("CONTEXT_MEDIT_SIZE_HP_DICE", to_value(CONTEXT_MEDIT_SIZE_HP_DICE));
+  r.constant("CONTEXT_MEDIT_S_DESC", to_value(CONTEXT_MEDIT_S_DESC));
+  r.constant("CONTEXT_OEDIT_ACTDESC", to_value(CONTEXT_OEDIT_ACTDESC));
+  r.constant("CONTEXT_OEDIT_APPLY", to_value(CONTEXT_OEDIT_APPLY));
+  r.constant("CONTEXT_OEDIT_APPLYMOD", to_value(CONTEXT_OEDIT_APPLYMOD));
+  r.constant("CONTEXT_OEDIT_CONFIRM_SAVEDB", to_value(CONTEXT_OEDIT_CONFIRM_SAVEDB));
+  r.constant("CONTEXT_OEDIT_CONFIRM_SAVESTRING", to_value(CONTEXT_OEDIT_CONFIRM_SAVESTRING));
+  r.constant("CONTEXT_OEDIT_COST", to_value(CONTEXT_OEDIT_COST));
+  r.constant("CONTEXT_OEDIT_COSTPERDAY", to_value(CONTEXT_OEDIT_COSTPERDAY));
+  r.constant("CONTEXT_OEDIT_EDIT_NAMELIST", to_value(CONTEXT_OEDIT_EDIT_NAMELIST));
+  r.constant("CONTEXT_OEDIT_EXTRADESC_DESCRIPTION", to_value(CONTEXT_OEDIT_EXTRADESC_DESCRIPTION));
+  r.constant("CONTEXT_OEDIT_EXTRADESC_KEY", to_value(CONTEXT_OEDIT_EXTRADESC_KEY));
+  r.constant("CONTEXT_OEDIT_EXTRADESC_MENU", to_value(CONTEXT_OEDIT_EXTRADESC_MENU));
+  r.constant("CONTEXT_OEDIT_EXTRAS", to_value(CONTEXT_OEDIT_EXTRAS));
+  r.constant("CONTEXT_OEDIT_LEVEL", to_value(CONTEXT_OEDIT_LEVEL));
+  r.constant("CONTEXT_OEDIT_LONGDESC", to_value(CONTEXT_OEDIT_LONGDESC));
+  r.constant("CONTEXT_OEDIT_MAIN_MENU", to_value(CONTEXT_OEDIT_MAIN_MENU));
+  r.constant("CONTEXT_OEDIT_PERM", to_value(CONTEXT_OEDIT_PERM));
+  r.constant("CONTEXT_OEDIT_PROMPT_APPLY", to_value(CONTEXT_OEDIT_PROMPT_APPLY));
+  r.constant("CONTEXT_OEDIT_SHORTDESC", to_value(CONTEXT_OEDIT_SHORTDESC));
+  r.constant("CONTEXT_OEDIT_TIMER", to_value(CONTEXT_OEDIT_TIMER));
+  r.constant("CONTEXT_OEDIT_TYPE", to_value(CONTEXT_OEDIT_TYPE));
+  r.constant("CONTEXT_OEDIT_VALUE_1", to_value(CONTEXT_OEDIT_VALUE_1));
+  r.constant("CONTEXT_OEDIT_VALUE_2", to_value(CONTEXT_OEDIT_VALUE_2));
+  r.constant("CONTEXT_OEDIT_VALUE_3", to_value(CONTEXT_OEDIT_VALUE_3));
+  r.constant("CONTEXT_OEDIT_VALUE_4", to_value(CONTEXT_OEDIT_VALUE_4));
+  r.constant("CONTEXT_OEDIT_WEAR", to_value(CONTEXT_OEDIT_WEAR));
+  r.constant("CONTEXT_OEDIT_WEIGHT", to_value(CONTEXT_OEDIT_WEIGHT));
+  r.constant("CONTEXT_REDIT_CONFIRM_SAVEDB", to_value(CONTEXT_REDIT_CONFIRM_SAVEDB));
+  r.constant("CONTEXT_REDIT_CONFIRM_SAVESTRING", to_value(CONTEXT_REDIT_CONFIRM_SAVESTRING));
+  r.constant("CONTEXT_REDIT_DESC", to_value(CONTEXT_REDIT_DESC));
+  r.constant("CONTEXT_REDIT_EXIT_DESCRIPTION", to_value(CONTEXT_REDIT_EXIT_DESCRIPTION));
+  r.constant("CONTEXT_REDIT_EXIT_DOORFLAGS", to_value(CONTEXT_REDIT_EXIT_DOORFLAGS));
+  r.constant("CONTEXT_REDIT_EXIT_KEY", to_value(CONTEXT_REDIT_EXIT_KEY));
+  r.constant("CONTEXT_REDIT_EXIT_KEYWORD", to_value(CONTEXT_REDIT_EXIT_KEYWORD));
+  r.constant("CONTEXT_REDIT_EXIT_MENU", to_value(CONTEXT_REDIT_EXIT_MENU));
+  r.constant("CONTEXT_REDIT_EXIT_NUMBER", to_value(CONTEXT_REDIT_EXIT_NUMBER));
+  r.constant("CONTEXT_REDIT_EXTRADESC_DESCRIPTION", to_value(CONTEXT_REDIT_EXTRADESC_DESCRIPTION));
+  r.constant("CONTEXT_REDIT_EXTRADESC_KEY", to_value(CONTEXT_REDIT_EXTRADESC_KEY));
+  r.constant("CONTEXT_REDIT_EXTRADESC_MENU", to_value(CONTEXT_REDIT_EXTRADESC_MENU));
+  r.constant("CONTEXT_REDIT_FLAGS", to_value(CONTEXT_REDIT_FLAGS));
+  r.constant("CONTEXT_REDIT_MAIN_MENU", to_value(CONTEXT_REDIT_MAIN_MENU));
+  r.constant("CONTEXT_REDIT_NAME", to_value(CONTEXT_REDIT_NAME));
+  r.constant("CONTEXT_REDIT_SECTOR", to_value(CONTEXT_REDIT_SECTOR));
+  r.constant("CONTEXT_SCRIPT_DEL_TRIGGER", to_value(CONTEXT_SCRIPT_DEL_TRIGGER));
+  r.constant("CONTEXT_SCRIPT_MAIN_MENU", to_value(CONTEXT_SCRIPT_MAIN_MENU));
+  r.constant("CONTEXT_SCRIPT_NEW_TRIGGER", to_value(CONTEXT_SCRIPT_NEW_TRIGGER));
+  r.constant("CONTEXT_SEDIT_BUY", to_value(CONTEXT_SEDIT_BUY));
+  r.constant("CONTEXT_SEDIT_BUY_PROFIT", to_value(CONTEXT_SEDIT_BUY_PROFIT));
+  r.constant("CONTEXT_SEDIT_CLOSE1", to_value(CONTEXT_SEDIT_CLOSE1));
+  r.constant("CONTEXT_SEDIT_CLOSE2", to_value(CONTEXT_SEDIT_CLOSE2));
+  r.constant("CONTEXT_SEDIT_CONFIRM_SAVESTRING", to_value(CONTEXT_SEDIT_CONFIRM_SAVESTRING));
+  r.constant("CONTEXT_SEDIT_DELETE_PRODUCT", to_value(CONTEXT_SEDIT_DELETE_PRODUCT));
+  r.constant("CONTEXT_SEDIT_DELETE_ROOM", to_value(CONTEXT_SEDIT_DELETE_ROOM));
+  r.constant("CONTEXT_SEDIT_DELETE_TYPE", to_value(CONTEXT_SEDIT_DELETE_TYPE));
+  r.constant("CONTEXT_SEDIT_KEEPER", to_value(CONTEXT_SEDIT_KEEPER));
+  r.constant("CONTEXT_SEDIT_MAIN_MENU", to_value(CONTEXT_SEDIT_MAIN_MENU));
+  r.constant("CONTEXT_SEDIT_NAMELIST", to_value(CONTEXT_SEDIT_NAMELIST));
+  r.constant("CONTEXT_SEDIT_NAMELIST_MENU", to_value(CONTEXT_SEDIT_NAMELIST_MENU));
+  r.constant("CONTEXT_SEDIT_NEW_PRODUCT", to_value(CONTEXT_SEDIT_NEW_PRODUCT));
+  r.constant("CONTEXT_SEDIT_NEW_ROOM", to_value(CONTEXT_SEDIT_NEW_ROOM));
+  r.constant("CONTEXT_SEDIT_NOBUY", to_value(CONTEXT_SEDIT_NOBUY));
+  r.constant("CONTEXT_SEDIT_NOCASH1", to_value(CONTEXT_SEDIT_NOCASH1));
+  r.constant("CONTEXT_SEDIT_NOCASH2", to_value(CONTEXT_SEDIT_NOCASH2));
+  r.constant("CONTEXT_SEDIT_NOITEM1", to_value(CONTEXT_SEDIT_NOITEM1));
+  r.constant("CONTEXT_SEDIT_NOITEM2", to_value(CONTEXT_SEDIT_NOITEM2));
+  r.constant("CONTEXT_SEDIT_NOTRADE", to_value(CONTEXT_SEDIT_NOTRADE));
+  r.constant("CONTEXT_SEDIT_OPEN1", to_value(CONTEXT_SEDIT_OPEN1));
+  r.constant("CONTEXT_SEDIT_OPEN2", to_value(CONTEXT_SEDIT_OPEN2));
+  r.constant("CONTEXT_SEDIT_PRODUCTS_MENU", to_value(CONTEXT_SEDIT_PRODUCTS_MENU));
+  r.constant("CONTEXT_SEDIT_ROOMS_MENU", to_value(CONTEXT_SEDIT_ROOMS_MENU));
+  r.constant("CONTEXT_SEDIT_SELL", to_value(CONTEXT_SEDIT_SELL));
+  r.constant("CONTEXT_SEDIT_SELL_PROFIT", to_value(CONTEXT_SEDIT_SELL_PROFIT));
+  r.constant("CONTEXT_SEDIT_SHOP_FLAGS", to_value(CONTEXT_SEDIT_SHOP_FLAGS));
+  r.constant("CONTEXT_SEDIT_TYPE_MENU", to_value(CONTEXT_SEDIT_TYPE_MENU));
+  r.constant("CONTEXT_TRIGEDIT_ARGUMENT", to_value(CONTEXT_TRIGEDIT_ARGUMENT));
+  r.constant("CONTEXT_TRIGEDIT_COMMANDS", to_value(CONTEXT_TRIGEDIT_COMMANDS));
+  r.constant("CONTEXT_TRIGEDIT_CONFIRM_SAVESTRING", to_value(CONTEXT_TRIGEDIT_CONFIRM_SAVESTRING));
+  r.constant("CONTEXT_TRIGEDIT_INTENDED", to_value(CONTEXT_TRIGEDIT_INTENDED));
+  r.constant("CONTEXT_TRIGEDIT_MAIN_MENU", to_value(CONTEXT_TRIGEDIT_MAIN_MENU));
+  r.constant("CONTEXT_TRIGEDIT_NAME", to_value(CONTEXT_TRIGEDIT_NAME));
+  r.constant("CONTEXT_TRIGEDIT_NARG", to_value(CONTEXT_TRIGEDIT_NARG));
+  r.constant("CONTEXT_TRIGEDIT_TRIGTYPE", to_value(CONTEXT_TRIGEDIT_TRIGTYPE));
+  r.constant("CONTEXT_TRIGEDIT_TYPES", to_value(CONTEXT_TRIGEDIT_TYPES));
+  r.constant("CONTEXT_ZEDIT_ARG1", to_value(CONTEXT_ZEDIT_ARG1));
+  r.constant("CONTEXT_ZEDIT_ARG2", to_value(CONTEXT_ZEDIT_ARG2));
+  r.constant("CONTEXT_ZEDIT_ARG3", to_value(CONTEXT_ZEDIT_ARG3));
+  r.constant("CONTEXT_ZEDIT_ARG4", to_value(CONTEXT_ZEDIT_ARG4));
+  r.constant("CONTEXT_ZEDIT_CHANGE_ENTRY", to_value(CONTEXT_ZEDIT_CHANGE_ENTRY));
+  r.constant("CONTEXT_ZEDIT_COMMAND_TYPE", to_value(CONTEXT_ZEDIT_COMMAND_TYPE));
+  r.constant("CONTEXT_ZEDIT_CONFIRM_SAVESTRING", to_value(CONTEXT_ZEDIT_CONFIRM_SAVESTRING));
+  r.constant("CONTEXT_ZEDIT_DELETE_ENTRY", to_value(CONTEXT_ZEDIT_DELETE_ENTRY));
+  r.constant("CONTEXT_ZEDIT_IF_FLAG", to_value(CONTEXT_ZEDIT_IF_FLAG));
+  r.constant("CONTEXT_ZEDIT_MAIN_MENU", to_value(CONTEXT_ZEDIT_MAIN_MENU));
+  r.constant("CONTEXT_ZEDIT_NEW_ENTRY", to_value(CONTEXT_ZEDIT_NEW_ENTRY));
+  r.constant("CONTEXT_ZEDIT_SARG1", to_value(CONTEXT_ZEDIT_SARG1));
+  r.constant("CONTEXT_ZEDIT_SARG2", to_value(CONTEXT_ZEDIT_SARG2));
+  r.constant("CONTEXT_ZEDIT_ZONE_BOT", to_value(CONTEXT_ZEDIT_ZONE_BOT));
+  r.constant("CONTEXT_ZEDIT_ZONE_LIFE", to_value(CONTEXT_ZEDIT_ZONE_LIFE));
+  r.constant("CONTEXT_ZEDIT_ZONE_NAME", to_value(CONTEXT_ZEDIT_ZONE_NAME));
+  r.constant("CONTEXT_ZEDIT_ZONE_RESET", to_value(CONTEXT_ZEDIT_ZONE_RESET));
+  r.constant("CONTEXT_ZEDIT_ZONE_TOP", to_value(CONTEXT_ZEDIT_ZONE_TOP));
   r.constant("CON_AEDIT", to_value(CON_AEDIT));
   r.constant("CON_ALIGN", to_value(CON_ALIGN));
   r.constant("CON_ALPHA", to_value(CON_ALPHA));
@@ -339,10 +642,32 @@ void register_constants(registry &r)
   r.constant("CON_USER_CONF", to_value(CON_USER_CONF));
   r.constant("CON_USER_TITLE", to_value(CON_USER_TITLE));
   r.constant("CON_ZEDIT", to_value(CON_ZEDIT));
+  r.constant("CRASH_FILE", to_value(CRASH_FILE));
   r.constant("CRIT_X2", to_value(CRIT_X2));
   r.constant("CRIT_X3", to_value(CRIT_X3));
   r.constant("CRIT_X4", to_value(CRIT_X4));
+  r.constant("CRYO_FACTOR", to_value(CRYO_FACTOR));
+  r.constant("CURRENT_BOARD_VER", to_value(CURRENT_BOARD_VER));
+  r.constant("CUR_WORLD_VERSION", to_value(CUR_WORLD_VERSION));
+  r.constant("CUR_ZONE_VERSION", to_value(CUR_ZONE_VERSION));
+  r.constant("CUSTOME_FILE", to_value(CUSTOME_FILE));
+  r.constant("C_BRI", to_value(C_BRI));
+  r.constant("C_CMP", to_value(C_CMP));
+  r.constant("C_NRM", to_value(C_NRM));
+  r.constant("C_OFF", to_value(C_OFF));
+  r.constant("C_ON", to_value(C_ON));
+  r.constant("DB_BOOT_GLD", to_value(DB_BOOT_GLD));
+  r.constant("DB_BOOT_HLP", to_value(DB_BOOT_HLP));
+  r.constant("DB_BOOT_MOB", to_value(DB_BOOT_MOB));
+  r.constant("DB_BOOT_OBJ", to_value(DB_BOOT_OBJ));
+  r.constant("DB_BOOT_SHP", to_value(DB_BOOT_SHP));
+  r.constant("DB_BOOT_TRG", to_value(DB_BOOT_TRG));
+  r.constant("DB_BOOT_WLD", to_value(DB_BOOT_WLD));
+  r.constant("DB_BOOT_ZON", to_value(DB_BOOT_ZON));
+  r.constant("DEFAULT_STAFF_LVL", to_value(DEFAULT_STAFF_LVL));
+  r.constant("DEFAULT_WAND_LVL", to_value(DEFAULT_WAND_LVL));
   r.constant("DEITY_UNDEFINED", to_value(DEITY_UNDEFINED));
+  r.constant("DG_CASTER_PROXY", to_value(DG_CASTER_PROXY));
   r.constant("DG_SPELL_LEVEL", to_value(DG_SPELL_LEVEL));
   r.constant("DISTFEA_EYE", to_value(DISTFEA_EYE));
   r.constant("DISTFEA_HAIR", to_value(DISTFEA_HAIR));
@@ -394,6 +719,7 @@ void register_constants(registry &r)
   r.constant("DTYPE_PULP", to_value(DTYPE_PULP));
   r.constant("DTYPE_VAPOR", to_value(DTYPE_VAPOR));
   r.constant("EAST", to_value(EAST));
+  r.constant("ETEXT_FILE", to_value(ETEXT_FILE));
   r.constant("EXDSCR_LENGTH", to_value(EXDSCR_LENGTH));
   r.constant("EXIT_COMPLETE", to_value(EXIT_COMPLETE));
   r.constant("EXIT_NA", to_value(EXIT_NA));
@@ -412,6 +738,136 @@ void register_constants(registry &r)
   r.constant("EYE_PURPLE", to_value(EYE_PURPLE));
   r.constant("EYE_RED", to_value(EYE_RED));
   r.constant("EYE_UNDEFINED", to_value(EYE_UNDEFINED));
+  r.constant("FEAT_ACROBATIC", to_value(FEAT_ACROBATIC));
+  r.constant("FEAT_AGILE", to_value(FEAT_AGILE));
+  r.constant("FEAT_ALERTNESS", to_value(FEAT_ALERTNESS));
+  r.constant("FEAT_ANIMAL_AFFINITY", to_value(FEAT_ANIMAL_AFFINITY));
+  r.constant("FEAT_ARMOR_PROFICIENCY_HEAVY", to_value(FEAT_ARMOR_PROFICIENCY_HEAVY));
+  r.constant("FEAT_ARMOR_PROFICIENCY_LIGHT", to_value(FEAT_ARMOR_PROFICIENCY_LIGHT));
+  r.constant("FEAT_ARMOR_PROFICIENCY_MEDIUM", to_value(FEAT_ARMOR_PROFICIENCY_MEDIUM));
+  r.constant("FEAT_ARMOR_PROFICIENCY_SHIELD", to_value(FEAT_ARMOR_PROFICIENCY_SHIELD));
+  r.constant("FEAT_ARMOR_PROFICIENCY_TOWER_SHIELD", to_value(FEAT_ARMOR_PROFICIENCY_TOWER_SHIELD));
+  r.constant("FEAT_ATHLETIC", to_value(FEAT_ATHLETIC));
+  r.constant("FEAT_AUGMENT_SUMMONING", to_value(FEAT_AUGMENT_SUMMONING));
+  r.constant("FEAT_BLIND_FIGHT", to_value(FEAT_BLIND_FIGHT));
+  r.constant("FEAT_BREW_POTION", to_value(FEAT_BREW_POTION));
+  r.constant("FEAT_CLEAVE", to_value(FEAT_CLEAVE));
+  r.constant("FEAT_COMBAT_CASTING", to_value(FEAT_COMBAT_CASTING));
+  r.constant("FEAT_COMBAT_EXPERTISE", to_value(FEAT_COMBAT_EXPERTISE));
+  r.constant("FEAT_COMBAT_REFLEXES", to_value(FEAT_COMBAT_REFLEXES));
+  r.constant("FEAT_CRAFT_MAGICAL_ARMS_AND_ARMOR", to_value(FEAT_CRAFT_MAGICAL_ARMS_AND_ARMOR));
+  r.constant("FEAT_CRAFT_ROD", to_value(FEAT_CRAFT_ROD));
+  r.constant("FEAT_CRAFT_STAFF", to_value(FEAT_CRAFT_STAFF));
+  r.constant("FEAT_CRAFT_WAND", to_value(FEAT_CRAFT_WAND));
+  r.constant("FEAT_CRAFT_WONDEROUS_ITEM", to_value(FEAT_CRAFT_WONDEROUS_ITEM));
+  r.constant("FEAT_CRIPPLING_STRIKE", to_value(FEAT_CRIPPLING_STRIKE));
+  r.constant("FEAT_DECEITFUL", to_value(FEAT_DECEITFUL));
+  r.constant("FEAT_DEFENSIVE_ROLL", to_value(FEAT_DEFENSIVE_ROLL));
+  r.constant("FEAT_DEFLECT_ARROWS", to_value(FEAT_DEFLECT_ARROWS));
+  r.constant("FEAT_DEFT_HANDS", to_value(FEAT_DEFT_HANDS));
+  r.constant("FEAT_DIEHARD", to_value(FEAT_DIEHARD));
+  r.constant("FEAT_DILIGENT", to_value(FEAT_DILIGENT));
+  r.constant("FEAT_DODGE", to_value(FEAT_DODGE));
+  r.constant("FEAT_EMPOWER_SPELL", to_value(FEAT_EMPOWER_SPELL));
+  r.constant("FEAT_ENDURANCE", to_value(FEAT_ENDURANCE));
+  r.constant("FEAT_ENLARGE_SPELL", to_value(FEAT_ENLARGE_SPELL));
+  r.constant("FEAT_ESCHEW_MATERIALS", to_value(FEAT_ESCHEW_MATERIALS));
+  r.constant("FEAT_EVASION", to_value(FEAT_EVASION));
+  r.constant("FEAT_EXOTIC_WEAPON_PROFICIENCY", to_value(FEAT_EXOTIC_WEAPON_PROFICIENCY));
+  r.constant("FEAT_EXPERTISE", to_value(FEAT_EXPERTISE));
+  r.constant("FEAT_EXTEND_SPELL", to_value(FEAT_EXTEND_SPELL));
+  r.constant("FEAT_EXTRA_TURNING", to_value(FEAT_EXTRA_TURNING));
+  r.constant("FEAT_FAR_SHOT", to_value(FEAT_FAR_SHOT));
+  r.constant("FEAT_FORGE_RING", to_value(FEAT_FORGE_RING));
+  r.constant("FEAT_GREATER_SPELL_FOCUS", to_value(FEAT_GREATER_SPELL_FOCUS));
+  r.constant("FEAT_GREATER_SPELL_PENETRATION", to_value(FEAT_GREATER_SPELL_PENETRATION));
+  r.constant("FEAT_GREATER_TWO_WEAPON_FIGHTING", to_value(FEAT_GREATER_TWO_WEAPON_FIGHTING));
+  r.constant("FEAT_GREATER_WEAPON_FOCUS", to_value(FEAT_GREATER_WEAPON_FOCUS));
+  r.constant("FEAT_GREATER_WEAPON_SPECIALIZATION", to_value(FEAT_GREATER_WEAPON_SPECIALIZATION));
+  r.constant("FEAT_GREAT_CLEAVE", to_value(FEAT_GREAT_CLEAVE));
+  r.constant("FEAT_GREAT_FORTITUDE", to_value(FEAT_GREAT_FORTITUDE));
+  r.constant("FEAT_HEIGHTEN_SPELL", to_value(FEAT_HEIGHTEN_SPELL));
+  r.constant("FEAT_IMPROVED_BULL_RUSH", to_value(FEAT_IMPROVED_BULL_RUSH));
+  r.constant("FEAT_IMPROVED_COUNTERSPELL", to_value(FEAT_IMPROVED_COUNTERSPELL));
+  r.constant("FEAT_IMPROVED_CRITICAL", to_value(FEAT_IMPROVED_CRITICAL));
+  r.constant("FEAT_IMPROVED_DISARM", to_value(FEAT_IMPROVED_DISARM));
+  r.constant("FEAT_IMPROVED_EVASION", to_value(FEAT_IMPROVED_EVASION));
+  r.constant("FEAT_IMPROVED_FAMILIAR", to_value(FEAT_IMPROVED_FAMILIAR));
+  r.constant("FEAT_IMPROVED_FEINT", to_value(FEAT_IMPROVED_FEINT));
+  r.constant("FEAT_IMPROVED_GRAPPLE", to_value(FEAT_IMPROVED_GRAPPLE));
+  r.constant("FEAT_IMPROVED_INITIATIVE", to_value(FEAT_IMPROVED_INITIATIVE));
+  r.constant("FEAT_IMPROVED_OVERRUN", to_value(FEAT_IMPROVED_OVERRUN));
+  r.constant("FEAT_IMPROVED_PRECISE_SHOT", to_value(FEAT_IMPROVED_PRECISE_SHOT));
+  r.constant("FEAT_IMPROVED_SHIELD_BASH", to_value(FEAT_IMPROVED_SHIELD_BASH));
+  r.constant("FEAT_IMPROVED_SUNDER", to_value(FEAT_IMPROVED_SUNDER));
+  r.constant("FEAT_IMPROVED_TRIP", to_value(FEAT_IMPROVED_TRIP));
+  r.constant("FEAT_IMPROVED_TURNING", to_value(FEAT_IMPROVED_TURNING));
+  r.constant("FEAT_IMPROVED_TWO_WEAPON_FIGHTING", to_value(FEAT_IMPROVED_TWO_WEAPON_FIGHTING));
+  r.constant("FEAT_IMPROVED_UNARMED_STRIKE", to_value(FEAT_IMPROVED_UNARMED_STRIKE));
+  r.constant("FEAT_INVESTIGATOR", to_value(FEAT_INVESTIGATOR));
+  r.constant("FEAT_IRON_WILL", to_value(FEAT_IRON_WILL));
+  r.constant("FEAT_KI_STRIKE", to_value(FEAT_KI_STRIKE));
+  r.constant("FEAT_LEADERSHIP", to_value(FEAT_LEADERSHIP));
+  r.constant("FEAT_LIGHTNING_REFLEXES", to_value(FEAT_LIGHTNING_REFLEXES));
+  r.constant("FEAT_MAGICAL_APTITUDE", to_value(FEAT_MAGICAL_APTITUDE));
+  r.constant("FEAT_MANYSHOT", to_value(FEAT_MANYSHOT));
+  r.constant("FEAT_MARTIAL_WEAPON_PROFICIENCY", to_value(FEAT_MARTIAL_WEAPON_PROFICIENCY));
+  r.constant("FEAT_MAXIMIZE_SPELL", to_value(FEAT_MAXIMIZE_SPELL));
+  r.constant("FEAT_MOBILITY", to_value(FEAT_MOBILITY));
+  r.constant("FEAT_MOUNTED_ARCHERY", to_value(FEAT_MOUNTED_ARCHERY));
+  r.constant("FEAT_MOUNTED_COMBAT", to_value(FEAT_MOUNTED_COMBAT));
+  r.constant("FEAT_NATURAL_SPELL", to_value(FEAT_NATURAL_SPELL));
+  r.constant("FEAT_NEGOTIATOR", to_value(FEAT_NEGOTIATOR));
+  r.constant("FEAT_NIMBLE_FINGERS", to_value(FEAT_NIMBLE_FINGERS));
+  r.constant("FEAT_OPPORTUNIST", to_value(FEAT_OPPORTUNIST));
+  r.constant("FEAT_PERSUASIVE", to_value(FEAT_PERSUASIVE));
+  r.constant("FEAT_POINT_BLANK_SHOT", to_value(FEAT_POINT_BLANK_SHOT));
+  r.constant("FEAT_POWER_ATTACK", to_value(FEAT_POWER_ATTACK));
+  r.constant("FEAT_PRECISE_SHOT", to_value(FEAT_PRECISE_SHOT));
+  r.constant("FEAT_QUICKEN_SPELL", to_value(FEAT_QUICKEN_SPELL));
+  r.constant("FEAT_QUICK_DRAW", to_value(FEAT_QUICK_DRAW));
+  r.constant("FEAT_RAPID_RELOAD", to_value(FEAT_RAPID_RELOAD));
+  r.constant("FEAT_RAPID_SHOT", to_value(FEAT_RAPID_SHOT));
+  r.constant("FEAT_RIDE_BY_ATTACK", to_value(FEAT_RIDE_BY_ATTACK));
+  r.constant("FEAT_RUN", to_value(FEAT_RUN));
+  r.constant("FEAT_SCRIBE_SCROLL", to_value(FEAT_SCRIBE_SCROLL));
+  r.constant("FEAT_SELF_SUFFICIENT", to_value(FEAT_SELF_SUFFICIENT));
+  r.constant("FEAT_SENSE", to_value(FEAT_SENSE));
+  r.constant("FEAT_SHIELD_PROFICIENCY", to_value(FEAT_SHIELD_PROFICIENCY));
+  r.constant("FEAT_SHOT_ON_THE_RUN", to_value(FEAT_SHOT_ON_THE_RUN));
+  r.constant("FEAT_SILENT_SPELL", to_value(FEAT_SILENT_SPELL));
+  r.constant("FEAT_SIMPLE_WEAPON_PROFICIENCY", to_value(FEAT_SIMPLE_WEAPON_PROFICIENCY));
+  r.constant("FEAT_SKILL_FOCUS", to_value(FEAT_SKILL_FOCUS));
+  r.constant("FEAT_SKILL_MASTERY", to_value(FEAT_SKILL_MASTERY));
+  r.constant("FEAT_SLIPPERY_MIND", to_value(FEAT_SLIPPERY_MIND));
+  r.constant("FEAT_SNATCH_ARROWS", to_value(FEAT_SNATCH_ARROWS));
+  r.constant("FEAT_SNEAK_ATTACK", to_value(FEAT_SNEAK_ATTACK));
+  r.constant("FEAT_SPELL_FOCUS", to_value(FEAT_SPELL_FOCUS));
+  r.constant("FEAT_SPELL_MASTERY", to_value(FEAT_SPELL_MASTERY));
+  r.constant("FEAT_SPELL_PENETRATION", to_value(FEAT_SPELL_PENETRATION));
+  r.constant("FEAT_SPIRITED_CHARGE", to_value(FEAT_SPIRITED_CHARGE));
+  r.constant("FEAT_SPRING_ATTACK", to_value(FEAT_SPRING_ATTACK));
+  r.constant("FEAT_STEALTHY", to_value(FEAT_STEALTHY));
+  r.constant("FEAT_STILL_SPELL", to_value(FEAT_STILL_SPELL));
+  r.constant("FEAT_STUNNING_FIST", to_value(FEAT_STUNNING_FIST));
+  r.constant("FEAT_SUNDER", to_value(FEAT_SUNDER));
+  r.constant("FEAT_TOUGHNESS", to_value(FEAT_TOUGHNESS));
+  r.constant("FEAT_TRACK", to_value(FEAT_TRACK));
+  r.constant("FEAT_TRAMPLE", to_value(FEAT_TRAMPLE));
+  r.constant("FEAT_TWO_WEAPON_DEFENSE", to_value(FEAT_TWO_WEAPON_DEFENSE));
+  r.constant("FEAT_TWO_WEAPON_FIGHTING", to_value(FEAT_TWO_WEAPON_FIGHTING));
+  r.constant("FEAT_UNDEFINED", to_value(FEAT_UNDEFINED));
+  r.constant("FEAT_WEAPON_FINESSE", to_value(FEAT_WEAPON_FINESSE));
+  r.constant("FEAT_WEAPON_FOCUS", to_value(FEAT_WEAPON_FOCUS));
+  r.constant("FEAT_WEAPON_PROFICIENCY_BASTARD_SWORD", to_value(FEAT_WEAPON_PROFICIENCY_BASTARD_SWORD));
+  r.constant("FEAT_WEAPON_PROFICIENCY_DRUID", to_value(FEAT_WEAPON_PROFICIENCY_DRUID));
+  r.constant("FEAT_WEAPON_PROFICIENCY_ELF", to_value(FEAT_WEAPON_PROFICIENCY_ELF));
+  r.constant("FEAT_WEAPON_PROFICIENCY_MONK", to_value(FEAT_WEAPON_PROFICIENCY_MONK));
+  r.constant("FEAT_WEAPON_PROFICIENCY_ROGUE", to_value(FEAT_WEAPON_PROFICIENCY_ROGUE));
+  r.constant("FEAT_WEAPON_PROFICIENCY_WIZARD", to_value(FEAT_WEAPON_PROFICIENCY_WIZARD));
+  r.constant("FEAT_WEAPON_SPECIALIZATION", to_value(FEAT_WEAPON_SPECIALIZATION));
+  r.constant("FEAT_WHIRLWIND_ATTACK", to_value(FEAT_WHIRLWIND_ATTACK));
+  r.constant("FEAT_WIDEN_SPELL", to_value(FEAT_WIDEN_SPELL));
   r.constant("FISH_BITE", to_value(FISH_BITE));
   r.constant("FISH_HOOKED", to_value(FISH_HOOKED));
   r.constant("FISH_NOFISH", to_value(FISH_NOFISH));
@@ -451,20 +907,32 @@ void register_constants(registry &r)
   r.constant("HAIRS_SPIKY", to_value(HAIRS_SPIKY));
   r.constant("HAIRS_UNDEFINED", to_value(HAIRS_UNDEFINED));
   r.constant("HAIRS_UNEVEN", to_value(HAIRS_UNEVEN));
+  r.constant("HEDIT_PERMISSION", to_value(HEDIT_PERMISSION));
   r.constant("HISTORY_SIZE", to_value(HISTORY_SIZE));
   r.constant("HIST_ALL", to_value(HIST_ALL));
   r.constant("HIST_AUCTION", to_value(HIST_AUCTION));
   r.constant("HIST_GOSSIP", to_value(HIST_GOSSIP));
   r.constant("HIST_GRATS", to_value(HIST_GRATS));
   r.constant("HIST_HOLLER", to_value(HIST_HOLLER));
+  r.constant("HIST_LENGTH", to_value(HIST_LENGTH));
   r.constant("HIST_SAY", to_value(HIST_SAY));
   r.constant("HIST_SHOUT", to_value(HIST_SHOUT));
   r.constant("HIST_SNET", to_value(HIST_SNET));
   r.constant("HIST_TELL", to_value(HIST_TELL));
   r.constant("HIST_WIZNET", to_value(HIST_WIZNET));
   r.constant("HOST_LENGTH", to_value(HOST_LENGTH));
+  r.constant("HOUSE_CLAN", to_value(HOUSE_CLAN));
+  r.constant("HOUSE_GOD", to_value(HOUSE_GOD));
+  r.constant("HOUSE_NUM_FLAGS", to_value(HOUSE_NUM_FLAGS));
+  r.constant("HOUSE_PRIVATE", to_value(HOUSE_PRIVATE));
+  r.constant("HOUSE_UNOWNED", to_value(HOUSE_UNOWNED));
+  r.constant("HRANK_ANY", to_value(HRANK_ANY));
+  r.constant("HRANK_ARCANE", to_value(HRANK_ARCANE));
+  r.constant("HRANK_CASTER", to_value(HRANK_CASTER));
+  r.constant("HRANK_DIVINE", to_value(HRANK_DIVINE));
   r.constant("HUNGER", to_value(HUNGER));
   r.constant("INDIR", to_value(INDIR));
+  r.constant("INTRO_FILE", to_value(INTRO_FILE));
   r.constant("ITEM_ARMOR", to_value(ITEM_ARMOR));
   r.constant("ITEM_BED", to_value(ITEM_BED));
   r.constant("ITEM_BOARD", to_value(ITEM_BOARD));
@@ -502,6 +970,7 @@ void register_constants(registry &r)
   r.constant("ITEM_WORN", to_value(ITEM_WORN));
   r.constant("ITEM_YUM", to_value(ITEM_YUM));
   r.constant("LARGE_BUFSIZE", to_value(LARGE_BUFSIZE));
+  r.constant("LEARNED_LEVEL", to_value(LEARNED_LEVEL));
   r.constant("LEGACY_MOB_ID_BASE", to_value(LEGACY_MOB_ID_BASE));
   r.constant("LIQ_ALE", to_value(LIQ_ALE));
   r.constant("LIQ_BEER", to_value(LIQ_BEER));
@@ -519,7 +988,13 @@ void register_constants(registry &r)
   r.constant("LIQ_WATER", to_value(LIQ_WATER));
   r.constant("LIQ_WHISKY", to_value(LIQ_WHISKY));
   r.constant("LIQ_WINE", to_value(LIQ_WINE));
+  r.constant("LIST_PRODUCE", to_value(LIST_PRODUCE));
+  r.constant("LIST_ROOM", to_value(LIST_ROOM));
+  r.constant("LIST_TRADE", to_value(LIST_TRADE));
+  r.constant("LOC_INVENTORY", to_value(LOC_INVENTORY));
   r.constant("LVL_EPICSTART", to_value(LVL_EPICSTART));
+  r.constant("MAP_COLS", to_value(MAP_COLS));
+  r.constant("MAP_ROWS", to_value(MAP_ROWS));
   r.constant("MATERIAL_ADAMANTINE", to_value(MATERIAL_ADAMANTINE));
   r.constant("MATERIAL_BONE", to_value(MATERIAL_BONE));
   r.constant("MATERIAL_BRASS", to_value(MATERIAL_BRASS));
@@ -567,41 +1042,85 @@ void register_constants(registry &r)
   r.constant("MATERIAL_WAX", to_value(MATERIAL_WAX));
   r.constant("MATERIAL_WOOD", to_value(MATERIAL_WOOD));
   r.constant("MATERIAL_WOOL", to_value(MATERIAL_WOOL));
+  r.constant("MAX_ACCOUNT_SLOTS", to_value(MAX_ACCOUNT_SLOTS));
   r.constant("MAX_AFFECT", to_value(MAX_AFFECT));
   r.constant("MAX_ARMOR_TYPES", to_value(MAX_ARMOR_TYPES));
   r.constant("MAX_ASSM", to_value(MAX_ASSM));
+  r.constant("MAX_BAG_ROWS", to_value(MAX_BAG_ROWS));
   r.constant("MAX_BONUSES", to_value(MAX_BONUSES));
   r.constant("MAX_CMD_LENGTH", to_value(MAX_CMD_LENGTH));
+  r.constant("MAX_CONNECTIONS_PER_IP", to_value(MAX_CONNECTIONS_PER_IP));
   r.constant("MAX_CRIT_TYPE", to_value(MAX_CRIT_TYPE));
+  r.constant("MAX_DG_VAR_LENGTH", to_value(MAX_DG_VAR_LENGTH));
   r.constant("MAX_FEATS", to_value(MAX_FEATS));
+  r.constant("MAX_FILES", to_value(MAX_FILES));
+  r.constant("MAX_GUESTS", to_value(MAX_GUESTS));
   r.constant("MAX_HELP_ENTRY", to_value(MAX_HELP_ENTRY));
   r.constant("MAX_HELP_KEYWORDS", to_value(MAX_HELP_KEYWORDS));
+  r.constant("MAX_HOUSES", to_value(MAX_HOUSES));
   r.constant("MAX_INPUT_LENGTH", to_value(MAX_INPUT_LENGTH));
+  r.constant("MAX_INVALID_NAMES", to_value(MAX_INVALID_NAMES));
+  r.constant("MAX_LANGUAGES", to_value(MAX_LANGUAGES));
+  r.constant("MAX_MAIL_SIZE", to_value(MAX_MAIL_SIZE));
   r.constant("MAX_MEM", to_value(MAX_MEM));
   r.constant("MAX_MESSAGES", to_value(MAX_MESSAGES));
+  r.constant("MAX_MESSAGE_LENGTH", to_value(MAX_MESSAGE_LENGTH));
   r.constant("MAX_NAME_LENGTH", to_value(MAX_NAME_LENGTH));
   r.constant("MAX_NOTE_LENGTH", to_value(MAX_NOTE_LENGTH));
   r.constant("MAX_OBJ_AFFECT", to_value(MAX_OBJ_AFFECT));
+  r.constant("MAX_OPER", to_value(MAX_OPER));
+  r.constant("MAX_OUTSIDE_BANK", to_value(MAX_OUTSIDE_BANK));
   r.constant("MAX_PERSONALITIES", to_value(MAX_PERSONALITIES));
+  r.constant("MAX_PER_PRAC", to_value(MAX_PER_PRAC));
+  r.constant("MAX_PORTAL_TYPES", to_value(MAX_PORTAL_TYPES));
   r.constant("MAX_PROMPT_LENGTH", to_value(MAX_PROMPT_LENGTH));
   r.constant("MAX_PWD_LENGTH", to_value(MAX_PWD_LENGTH));
+  r.constant("MAX_QUEUED_INPUT", to_value(MAX_QUEUED_INPUT));
   r.constant("MAX_RAW_INPUT_LENGTH", to_value(MAX_RAW_INPUT_LENGTH));
   r.constant("MAX_SCRIPT_DEPTH", to_value(MAX_SCRIPT_DEPTH));
   r.constant("MAX_SENSEI", to_value(MAX_SENSEI));
+  r.constant("MAX_SHOP_OBJ", to_value(MAX_SHOP_OBJ));
   r.constant("MAX_SKILLS", to_value(MAX_SKILLS));
   r.constant("MAX_SOCK_BUF", to_value(MAX_SOCK_BUF));
+  r.constant("MAX_SPELLS", to_value(MAX_SPELLS));
   r.constant("MAX_SPELL_LEVEL", to_value(MAX_SPELL_LEVEL));
   r.constant("MAX_STRING_LENGTH", to_value(MAX_STRING_LENGTH));
   r.constant("MAX_TITLE_LENGTH", to_value(MAX_TITLE_LENGTH));
   r.constant("MAX_TONGUE", to_value(MAX_TONGUE));
   r.constant("MAX_WEAPON_TYPES", to_value(MAX_WEAPON_TYPES));
+  r.constant("MEAL_APPLEPLUM", to_value(MEAL_APPLEPLUM));
+  r.constant("MEAL_BEST_FISH", to_value(MEAL_BEST_FISH));
+  r.constant("MEAL_BREAD", to_value(MEAL_BREAD));
+  r.constant("MEAL_CARAMBOLA_BREAD", to_value(MEAL_CARAMBOLA_BREAD));
+  r.constant("MEAL_CHILI_SOUP", to_value(MEAL_CHILI_SOUP));
+  r.constant("MEAL_COOKED_RICE", to_value(MEAL_COOKED_RICE));
+  r.constant("MEAL_FBERRY_MUFFIN", to_value(MEAL_FBERRY_MUFFIN));
+  r.constant("MEAL_GOOD_FISH", to_value(MEAL_GOOD_FISH));
+  r.constant("MEAL_GREAT_FISH", to_value(MEAL_GREAT_FISH));
   r.constant("MEAL_LAST", to_value(MEAL_LAST));
+  r.constant("MEAL_MEAT_STEW", to_value(MEAL_MEAT_STEW));
+  r.constant("MEAL_NORM_FISH", to_value(MEAL_NORM_FISH));
+  r.constant("MEAL_POTATO_SOUP", to_value(MEAL_POTATO_SOUP));
+  r.constant("MEAL_ROAST", to_value(MEAL_ROAST));
+  r.constant("MEAL_SALAD", to_value(MEAL_SALAD));
+  r.constant("MEAL_START", to_value(MEAL_START));
+  r.constant("MEAL_STEAK", to_value(MEAL_STEAK));
+  r.constant("MEAL_SUSHI", to_value(MEAL_SUSHI));
+  r.constant("MEAL_TOMATO_SOUP", to_value(MEAL_TOMATO_SOUP));
+  r.constant("MEAL_VEGETABLE_SOUP", to_value(MEAL_VEGETABLE_SOUP));
+  r.constant("MIN_LANGUAGES", to_value(MIN_LANGUAGES));
+  r.constant("MIN_MAIL_LEVEL", to_value(MIN_MAIL_LEVEL));
+  r.constant("MIN_OUTSIDE_BANK", to_value(MIN_OUTSIDE_BANK));
+  r.constant("MIN_PER_PRAC", to_value(MIN_PER_PRAC));
   r.constant("MOB_ID_BASE", to_value(MOB_ID_BASE));
   r.constant("MOB_ID_MAX", to_value(MOB_ID_MAX));
   r.constant("MOB_TRIGGER", to_value(MOB_TRIGGER));
+  r.constant("NEW_OBJ_FILES", to_value(NEW_OBJ_FILES));
   r.constant("NORTH", to_value(NORTH));
   r.constant("NORTHEAST", to_value(NORTHEAST));
   r.constant("NORTHWEST", to_value(NORTHWEST));
+  r.constant("NO_ARG", to_value(NO_ARG));
+  r.constant("NO_LAST_TELL", to_value(NO_LAST_TELL));
   r.constant("NUM_ALIGNS", to_value(NUM_ALIGNS));
   r.constant("NUM_APPLIES", to_value(NUM_APPLIES));
   r.constant("NUM_ATTACK_NAMES", to_value(NUM_ATTACK_NAMES));
@@ -611,15 +1130,20 @@ void register_constants(registry &r)
   r.constant("NUM_COLOR", to_value(NUM_COLOR));
   r.constant("NUM_CONDITIONS", to_value(NUM_CONDITIONS));
   r.constant("NUM_CONFIG_SECTIONS", to_value(NUM_CONFIG_SECTIONS));
+  r.constant("NUM_CONTEXTS", to_value(NUM_CONTEXTS));
   r.constant("NUM_CON_TYPES", to_value(NUM_CON_TYPES));
   r.constant("NUM_CREATION_METHODS", to_value(NUM_CREATION_METHODS));
   r.constant("NUM_CRIT_TYPES", to_value(NUM_CRIT_TYPES));
   r.constant("NUM_DEITIES", to_value(NUM_DEITIES));
   r.constant("NUM_DOMAINS", to_value(NUM_DOMAINS));
   r.constant("NUM_DOOR_CMD", to_value(NUM_DOOR_CMD));
+  r.constant("NUM_DOOR_FIELDS", to_value(NUM_DOOR_FIELDS));
+  r.constant("NUM_EVENT_QUEUES", to_value(NUM_EVENT_QUEUES));
   r.constant("NUM_FEATS_DEFINED", to_value(NUM_FEATS_DEFINED));
   r.constant("NUM_FULLNESS", to_value(NUM_FULLNESS));
+  r.constant("NUM_GAUNTLET_ROOMS", to_value(NUM_GAUNTLET_ROOMS));
   r.constant("NUM_HIST", to_value(NUM_HIST));
+  r.constant("NUM_HOUSE_TYPES", to_value(NUM_HOUSE_TYPES));
   r.constant("NUM_ITEM_TYPES", to_value(NUM_ITEM_TYPES));
   r.constant("NUM_LIQ_TYPES", to_value(NUM_LIQ_TYPES));
   r.constant("NUM_MATERIALS", to_value(NUM_MATERIALS));
@@ -630,6 +1154,7 @@ void register_constants(registry &r)
   r.constant("NUM_POSITIONS", to_value(NUM_POSITIONS));
   r.constant("NUM_PRESTIGE_CLASSES", to_value(NUM_PRESTIGE_CLASSES));
   r.constant("NUM_RACES", to_value(NUM_RACES));
+  r.constant("NUM_RESERVED_DESCS", to_value(NUM_RESERVED_DESCS));
   r.constant("NUM_ROOM_SECTORS", to_value(NUM_ROOM_SECTORS));
   r.constant("NUM_SCHOOLS", to_value(NUM_SCHOOLS));
   r.constant("NUM_SEX", to_value(NUM_SEX));
@@ -637,15 +1162,99 @@ void register_constants(registry &r)
   r.constant("NUM_SIZES", to_value(NUM_SIZES));
   r.constant("NUM_SONG_NAMES", to_value(NUM_SONG_NAMES));
   r.constant("NUM_TRADERS", to_value(NUM_TRADERS));
+  r.constant("NUM_TRADER_NAMES", to_value(NUM_TRADER_NAMES));
+  r.constant("NUM_TRIG_TYPE_FLAGS", to_value(NUM_TRIG_TYPE_FLAGS));
   r.constant("NUM_WEARS", to_value(NUM_WEARS));
   r.constant("NUM_WEEK_DAYS", to_value(NUM_WEEK_DAYS));
   r.constant("NUM_WIELD_NAMES", to_value(NUM_WIELD_NAMES));
+  r.constant("OBJECT_DEAD", to_value(OBJECT_DEAD));
+  r.constant("OBJECT_NOTOK", to_value(OBJECT_NOTOK));
+  r.constant("OBJECT_NOVAL", to_value(OBJECT_NOVAL));
+  r.constant("OBJECT_OK", to_value(OBJECT_OK));
   r.constant("OBJ_ID_BASE", to_value(OBJ_ID_BASE));
   r.constant("OBJ_ID_MAX", to_value(OBJ_ID_MAX));
   r.constant("OBJ_TRIGGER", to_value(OBJ_TRIGGER));
+  r.constant("OPER_AND", to_value(OPER_AND));
+  r.constant("OPER_CLOSE_PAREN", to_value(OPER_CLOSE_PAREN));
+  r.constant("OPER_NOT", to_value(OPER_NOT));
+  r.constant("OPER_OPEN_PAREN", to_value(OPER_OPEN_PAREN));
+  r.constant("OPER_OR", to_value(OPER_OR));
   r.constant("OPT_USEC", to_value(OPT_USEC));
   r.constant("OUTDIR", to_value(OUTDIR));
+  r.constant("PAGE_WIDTH", to_value(PAGE_WIDTH));
   r.constant("PASSES_PER_SEC", to_value(PASSES_PER_SEC));
+  r.constant("PERFORM_NORMAL_RESET", to_value(PERFORM_NORMAL_RESET));
+  r.constant("PET_FILE", to_value(PET_FILE));
+  r.constant("PFDEF_AC", to_value(PFDEF_AC));
+  r.constant("PFDEF_ACCURACY", to_value(PFDEF_ACCURACY));
+  r.constant("PFDEF_AFFFLAGS", to_value(PFDEF_AFFFLAGS));
+  r.constant("PFDEF_ALIGNMENT", to_value(PFDEF_ALIGNMENT));
+  r.constant("PFDEF_BADPWS", to_value(PFDEF_BADPWS));
+  r.constant("PFDEF_BANK", to_value(PFDEF_BANK));
+  r.constant("PFDEF_BASEKI", to_value(PFDEF_BASEKI));
+  r.constant("PFDEF_BASEPL", to_value(PFDEF_BASEPL));
+  r.constant("PFDEF_BASEST", to_value(PFDEF_BASEST));
+  r.constant("PFDEF_BOARD", to_value(PFDEF_BOARD));
+  r.constant("PFDEF_CHA", to_value(PFDEF_CHA));
+  r.constant("PFDEF_CLASS", to_value(PFDEF_CLASS));
+  r.constant("PFDEF_COMBATEXP", to_value(PFDEF_COMBATEXP));
+  r.constant("PFDEF_CON", to_value(PFDEF_CON));
+  r.constant("PFDEF_CONDITION", to_value(PFDEF_CONDITION));
+  r.constant("PFDEF_CRANK", to_value(PFDEF_CRANK));
+  r.constant("PFDEF_DAMAGE", to_value(PFDEF_DAMAGE));
+  r.constant("PFDEF_DEX", to_value(PFDEF_DEX));
+  r.constant("PFDEF_DISTFEA", to_value(PFDEF_DISTFEA));
+  r.constant("PFDEF_DROOM", to_value(PFDEF_DROOM));
+  r.constant("PFDEF_DRUNK", to_value(PFDEF_DRUNK));
+  r.constant("PFDEF_ETHIC_ALIGNMENT", to_value(PFDEF_ETHIC_ALIGNMENT));
+  r.constant("PFDEF_EXP", to_value(PFDEF_EXP));
+  r.constant("PFDEF_EYE", to_value(PFDEF_EYE));
+  r.constant("PFDEF_FEAT_POINTS", to_value(PFDEF_FEAT_POINTS));
+  r.constant("PFDEF_FREEZELEV", to_value(PFDEF_FREEZELEV));
+  r.constant("PFDEF_GAUNTLET", to_value(PFDEF_GAUNTLET));
+  r.constant("PFDEF_GOLD", to_value(PFDEF_GOLD));
+  r.constant("PFDEF_HAIRC", to_value(PFDEF_HAIRC));
+  r.constant("PFDEF_HAIRL", to_value(PFDEF_HAIRL));
+  r.constant("PFDEF_HAIRS", to_value(PFDEF_HAIRS));
+  r.constant("PFDEF_HEIGHT", to_value(PFDEF_HEIGHT));
+  r.constant("PFDEF_HIT", to_value(PFDEF_HIT));
+  r.constant("PFDEF_HOMETOWN", to_value(PFDEF_HOMETOWN));
+  r.constant("PFDEF_HUNGER", to_value(PFDEF_HUNGER));
+  r.constant("PFDEF_INT", to_value(PFDEF_INT));
+  r.constant("PFDEF_INTRO", to_value(PFDEF_INTRO));
+  r.constant("PFDEF_INVISLEV", to_value(PFDEF_INVISLEV));
+  r.constant("PFDEF_KI", to_value(PFDEF_KI));
+  r.constant("PFDEF_LEVEL", to_value(PFDEF_LEVEL));
+  r.constant("PFDEF_LOADROOM", to_value(PFDEF_LOADROOM));
+  r.constant("PFDEF_LPLAY", to_value(PFDEF_LPLAY));
+  r.constant("PFDEF_MANA", to_value(PFDEF_MANA));
+  r.constant("PFDEF_MAXHIT", to_value(PFDEF_MAXHIT));
+  r.constant("PFDEF_MAXKI", to_value(PFDEF_MAXKI));
+  r.constant("PFDEF_MAXMANA", to_value(PFDEF_MAXMANA));
+  r.constant("PFDEF_MAXMOVE", to_value(PFDEF_MAXMOVE));
+  r.constant("PFDEF_MOVE", to_value(PFDEF_MOVE));
+  r.constant("PFDEF_MURDER", to_value(PFDEF_MURDER));
+  r.constant("PFDEF_OLC", to_value(PFDEF_OLC));
+  r.constant("PFDEF_PLRFLAGS", to_value(PFDEF_PLRFLAGS));
+  r.constant("PFDEF_POWERATT", to_value(PFDEF_POWERATT));
+  r.constant("PFDEF_PRACTICES", to_value(PFDEF_PRACTICES));
+  r.constant("PFDEF_PREFFLAGS", to_value(PFDEF_PREFFLAGS));
+  r.constant("PFDEF_RACE", to_value(PFDEF_RACE));
+  r.constant("PFDEF_RADAR1", to_value(PFDEF_RADAR1));
+  r.constant("PFDEF_RADAR2", to_value(PFDEF_RADAR2));
+  r.constant("PFDEF_RADAR3", to_value(PFDEF_RADAR3));
+  r.constant("PFDEF_SAVETHROW", to_value(PFDEF_SAVETHROW));
+  r.constant("PFDEF_SEX", to_value(PFDEF_SEX));
+  r.constant("PFDEF_SHIP", to_value(PFDEF_SHIP));
+  r.constant("PFDEF_SHIPROOM", to_value(PFDEF_SHIPROOM));
+  r.constant("PFDEF_SIZE", to_value(PFDEF_SIZE));
+  r.constant("PFDEF_SKIN", to_value(PFDEF_SKIN));
+  r.constant("PFDEF_SPEAKING", to_value(PFDEF_SPEAKING));
+  r.constant("PFDEF_STR", to_value(PFDEF_STR));
+  r.constant("PFDEF_THIRST", to_value(PFDEF_THIRST));
+  r.constant("PFDEF_WEIGHT", to_value(PFDEF_WEIGHT));
+  r.constant("PFDEF_WIMPLEV", to_value(PFDEF_WIMPLEV));
+  r.constant("PFDEF_WIS", to_value(PFDEF_WIS));
   r.constant("PHASE_BRAVERY", to_value(PHASE_BRAVERY));
   r.constant("PHASE_DOMINANCE", to_value(PHASE_DOMINANCE));
   r.constant("PHASE_GUARDIAN", to_value(PHASE_GUARDIAN));
@@ -654,6 +1263,7 @@ void register_constants(registry &r)
   r.constant("PHASE_PURITY", to_value(PHASE_PURITY));
   r.constant("PHASE_STRENGTH", to_value(PHASE_STRENGTH));
   r.constant("PLAYER_ID_MAX", to_value(PLAYER_ID_MAX));
+  r.constant("PLR_FILE", to_value(PLR_FILE));
   r.constant("POS_DEAD", to_value(POS_DEAD));
   r.constant("POS_FIGHTING", to_value(POS_FIGHTING));
   r.constant("POS_INCAP", to_value(POS_INCAP));
@@ -663,6 +1273,7 @@ void register_constants(registry &r)
   r.constant("POS_SLEEPING", to_value(POS_SLEEPING));
   r.constant("POS_STANDING", to_value(POS_STANDING));
   r.constant("POS_STUNNED", to_value(POS_STUNNED));
+  r.constant("PRAC_TYPE", to_value(PRAC_TYPE));
   r.constant("PREFERENCE_H2H", to_value(PREFERENCE_H2H));
   r.constant("PREFERENCE_KI", to_value(PREFERENCE_KI));
   r.constant("PREFERENCE_THROWING", to_value(PREFERENCE_THROWING));
@@ -687,6 +1298,7 @@ void register_constants(registry &r)
   r.constant("PULSE_CD7", to_value(PULSE_CD7));
   r.constant("PULSE_CD8", to_value(PULSE_CD8));
   r.constant("PULSE_CD9", to_value(PULSE_CD9));
+  r.constant("PULSE_DG_SCRIPT", to_value(PULSE_DG_SCRIPT));
   r.constant("RACE_ANDROID", to_value(RACE_ANDROID));
   r.constant("RACE_ANIMAL", to_value(RACE_ANIMAL));
   r.constant("RACE_ARLIAN", to_value(RACE_ARLIAN));
@@ -712,6 +1324,40 @@ void register_constants(registry &r)
   r.constant("RACE_TRUFFLE", to_value(RACE_TRUFFLE));
   r.constant("RACE_UNDEFINED", to_value(RACE_UNDEFINED));
   r.constant("RACE_YARDRATIAN", to_value(RACE_YARDRATIAN));
+  r.constant("RCP_APPLEPLUM", to_value(RCP_APPLEPLUM));
+  r.constant("RCP_BLACKBASS", to_value(RCP_BLACKBASS));
+  r.constant("RCP_BLUECATFISH", to_value(RCP_BLUECATFISH));
+  r.constant("RCP_BROWNMUSH", to_value(RCP_BROWNMUSH));
+  r.constant("RCP_CARAMBOLA", to_value(RCP_CARAMBOLA));
+  r.constant("RCP_CARROT", to_value(RCP_CARROT));
+  r.constant("RCP_CHILIPEPPER", to_value(RCP_CHILIPEPPER));
+  r.constant("RCP_COBIA", to_value(RCP_COBIA));
+  r.constant("RCP_CUCUMBER", to_value(RCP_CUCUMBER));
+  r.constant("RCP_FLOUNDER", to_value(RCP_FLOUNDER));
+  r.constant("RCP_FLOUR", to_value(RCP_FLOUR));
+  r.constant("RCP_FOUSTAFI", to_value(RCP_FOUSTAFI));
+  r.constant("RCP_FROZENBERRY", to_value(RCP_FROZENBERRY));
+  r.constant("RCP_GARLIC", to_value(RCP_GARLIC));
+  r.constant("RCP_GOOD_MEAT", to_value(RCP_GOOD_MEAT));
+  r.constant("RCP_GRAVELREBOI", to_value(RCP_GRAVELREBOI));
+  r.constant("RCP_GREENBEAN", to_value(RCP_GREENBEAN));
+  r.constant("RCP_GUSBLAT", to_value(RCP_GUSBLAT));
+  r.constant("RCP_LETTUCE", to_value(RCP_LETTUCE));
+  r.constant("RCP_NARRI", to_value(RCP_NARRI));
+  r.constant("RCP_NORMAL_MEAT", to_value(RCP_NORMAL_MEAT));
+  r.constant("RCP_ONION", to_value(RCP_ONION));
+  r.constant("RCP_POTATO", to_value(RCP_POTATO));
+  r.constant("RCP_REPEEIL", to_value(RCP_REPEEIL));
+  r.constant("RCP_RICE", to_value(RCP_RICE));
+  r.constant("RCP_SHADEEEL", to_value(RCP_SHADEEEL));
+  r.constant("RCP_SHADOWFISH", to_value(RCP_SHADOWFISH));
+  r.constant("RCP_SILVEREEL", to_value(RCP_SILVEREEL));
+  r.constant("RCP_SILVERTROUT", to_value(RCP_SILVERTROUT));
+  r.constant("RCP_STRIPEDBASS", to_value(RCP_STRIPEDBASS));
+  r.constant("RCP_TAMBOR", to_value(RCP_TAMBOR));
+  r.constant("RCP_TOMATO", to_value(RCP_TOMATO));
+  r.constant("RCP_VALBISH", to_value(RCP_VALBISH));
+  r.constant("RCP_VOOSPIKE", to_value(RCP_VOOSPIKE));
   r.constant("READ_SIZE", to_value(READ_SIZE));
   r.constant("RECIPE_APPLEPLUM", to_value(RECIPE_APPLEPLUM));
   r.constant("RECIPE_BREAD", to_value(RECIPE_BREAD));
@@ -733,11 +1379,21 @@ void register_constants(registry &r)
   r.constant("RECIPE_VEGETABLE_SOUP", to_value(RECIPE_VEGETABLE_SOUP));
   r.constant("RENT_CRASH", to_value(RENT_CRASH));
   r.constant("RENT_CRYO", to_value(RENT_CRYO));
+  r.constant("RENT_FACTOR", to_value(RENT_FACTOR));
   r.constant("RENT_FORCED", to_value(RENT_FORCED));
   r.constant("RENT_RENTED", to_value(RENT_RENTED));
   r.constant("RENT_TIMEDOUT", to_value(RENT_TIMEDOUT));
   r.constant("RENT_UNDEF", to_value(RENT_UNDEF));
+  r.constant("RESET_GAUNTLET", to_value(RESET_GAUNTLET));
   r.constant("ROOM_ID_BASE", to_value(ROOM_ID_BASE));
+  r.constant("SAVING_FORTITUDE", to_value(SAVING_FORTITUDE));
+  r.constant("SAVING_OBJ_BREATH", to_value(SAVING_OBJ_BREATH));
+  r.constant("SAVING_OBJ_COLD", to_value(SAVING_OBJ_COLD));
+  r.constant("SAVING_OBJ_HEAT", to_value(SAVING_OBJ_HEAT));
+  r.constant("SAVING_OBJ_IMPACT", to_value(SAVING_OBJ_IMPACT));
+  r.constant("SAVING_OBJ_SPELL", to_value(SAVING_OBJ_SPELL));
+  r.constant("SAVING_REFLEX", to_value(SAVING_REFLEX));
+  r.constant("SAVING_WILL", to_value(SAVING_WILL));
   r.constant("SCHOOL_ABJURATION", to_value(SCHOOL_ABJURATION));
   r.constant("SCHOOL_CONJURATION", to_value(SCHOOL_CONJURATION));
   r.constant("SCHOOL_DIVINATION", to_value(SCHOOL_DIVINATION));
@@ -748,7 +1404,182 @@ void register_constants(registry &r)
   r.constant("SCHOOL_TRANSMUTATION", to_value(SCHOOL_TRANSMUTATION));
   r.constant("SCHOOL_UNDEFINED", to_value(SCHOOL_UNDEFINED));
   r.constant("SCHOOL_UNIVERSAL", to_value(SCHOOL_UNIVERSAL));
+  r.constant("SCMD_AFK", to_value(SCMD_AFK));
+  r.constant("SCMD_ART", to_value(SCMD_ART));
+  r.constant("SCMD_ASK", to_value(SCMD_ASK));
+  r.constant("SCMD_ASSEMBLE", to_value(SCMD_ASSEMBLE));
+  r.constant("SCMD_AUCTION", to_value(SCMD_AUCTION));
+  r.constant("SCMD_AUTOASSIST", to_value(SCMD_AUTOASSIST));
+  r.constant("SCMD_AUTOEXIT", to_value(SCMD_AUTOEXIT));
+  r.constant("SCMD_AUTOGOLD", to_value(SCMD_AUTOGOLD));
+  r.constant("SCMD_AUTOLOOT", to_value(SCMD_AUTOLOOT));
+  r.constant("SCMD_AUTOMEM", to_value(SCMD_AUTOMEM));
+  r.constant("SCMD_AUTOSAC", to_value(SCMD_AUTOSAC));
+  r.constant("SCMD_AUTOSPLIT", to_value(SCMD_AUTOSPLIT));
+  r.constant("SCMD_BAKE", to_value(SCMD_BAKE));
+  r.constant("SCMD_BREW", to_value(SCMD_BREW));
+  r.constant("SCMD_BRIEF", to_value(SCMD_BRIEF));
+  r.constant("SCMD_BUG", to_value(SCMD_BUG));
+  r.constant("SCMD_BUILDWALK", to_value(SCMD_BUILDWALK));
+  r.constant("SCMD_CARVE", to_value(SCMD_CARVE));
+  r.constant("SCMD_CAST", to_value(SCMD_CAST));
+  r.constant("SCMD_CLEAR", to_value(SCMD_CLEAR));
+  r.constant("SCMD_CLOSE", to_value(SCMD_CLOSE));
+  r.constant("SCMD_CLS", to_value(SCMD_CLS));
+  r.constant("SCMD_COMBATEXP", to_value(SCMD_COMBATEXP));
+  r.constant("SCMD_COMMANDS", to_value(SCMD_COMMANDS));
+  r.constant("SCMD_COMPACT", to_value(SCMD_COMPACT));
+  r.constant("SCMD_CRAFT", to_value(SCMD_CRAFT));
+  r.constant("SCMD_CREDITS", to_value(SCMD_CREDITS));
+  r.constant("SCMD_DATE", to_value(SCMD_DATE));
+  r.constant("SCMD_DEAF", to_value(SCMD_DEAF));
+  r.constant("SCMD_DONATE", to_value(SCMD_DONATE));
+  r.constant("SCMD_DOWN", to_value(SCMD_DOWN));
+  r.constant("SCMD_DRINK", to_value(SCMD_DRINK));
+  r.constant("SCMD_DROP", to_value(SCMD_DROP));
+  r.constant("SCMD_EAST", to_value(SCMD_EAST));
+  r.constant("SCMD_EAT", to_value(SCMD_EAT));
+  r.constant("SCMD_ECHO", to_value(SCMD_ECHO));
+  r.constant("SCMD_EMOTE", to_value(SCMD_EMOTE));
+  r.constant("SCMD_FILL", to_value(SCMD_FILL));
+  r.constant("SCMD_FLETCH", to_value(SCMD_FLETCH));
+  r.constant("SCMD_FORGE", to_value(SCMD_FORGE));
+  r.constant("SCMD_FORGET", to_value(SCMD_FORGET));
+  r.constant("SCMD_FREEZE", to_value(SCMD_FREEZE));
+  r.constant("SCMD_GEMOTE", to_value(SCMD_GEMOTE));
+  r.constant("SCMD_GHEALTH", to_value(SCMD_GHEALTH));
+  r.constant("SCMD_GLIST", to_value(SCMD_GLIST));
+  r.constant("SCMD_GOSSIP", to_value(SCMD_GOSSIP));
+  r.constant("SCMD_GRATZ", to_value(SCMD_GRATZ));
+  r.constant("SCMD_HANDBOOK", to_value(SCMD_HANDBOOK));
+  r.constant("SCMD_HIDE", to_value(SCMD_HIDE));
+  r.constant("SCMD_HINTS", to_value(SCMD_HINTS));
+  r.constant("SCMD_HIT", to_value(SCMD_HIT));
+  r.constant("SCMD_HOLLER", to_value(SCMD_HOLLER));
+  r.constant("SCMD_HOLYLIGHT", to_value(SCMD_HOLYLIGHT));
+  r.constant("SCMD_IDEA", to_value(SCMD_IDEA));
+  r.constant("SCMD_IHEALTH", to_value(SCMD_IHEALTH));
+  r.constant("SCMD_IMMLIST", to_value(SCMD_IMMLIST));
+  r.constant("SCMD_IMOTD", to_value(SCMD_IMOTD));
+  r.constant("SCMD_IN", to_value(SCMD_IN));
+  r.constant("SCMD_INFO", to_value(SCMD_INFO));
+  r.constant("SCMD_INSTRUCT", to_value(SCMD_INSTRUCT));
+  r.constant("SCMD_JUNK", to_value(SCMD_JUNK));
+  r.constant("SCMD_KNIT", to_value(SCMD_KNIT));
+  r.constant("SCMD_LKEEP", to_value(SCMD_LKEEP));
+  r.constant("SCMD_LOCK", to_value(SCMD_LOCK));
+  r.constant("SCMD_LOOK", to_value(SCMD_LOOK));
+  r.constant("SCMD_MAKE", to_value(SCMD_MAKE));
+  r.constant("SCMD_MEDIT", to_value(SCMD_MEDIT));
+  r.constant("SCMD_MEMORIZE", to_value(SCMD_MEMORIZE));
+  r.constant("SCMD_MIX", to_value(SCMD_MIX));
+  r.constant("SCMD_MLIST", to_value(SCMD_MLIST));
+  r.constant("SCMD_MOTD", to_value(SCMD_MOTD));
+  r.constant("SCMD_MURDER", to_value(SCMD_MURDER));
+  r.constant("SCMD_NE", to_value(SCMD_NE));
+  r.constant("SCMD_NEWS", to_value(SCMD_NEWS));
+  r.constant("SCMD_NMWARN", to_value(SCMD_NMWARN));
+  r.constant("SCMD_NOAUCTION", to_value(SCMD_NOAUCTION));
+  r.constant("SCMD_NOCOMPRESS", to_value(SCMD_NOCOMPRESS));
+  r.constant("SCMD_NODEC", to_value(SCMD_NODEC));
+  r.constant("SCMD_NOEQSEE", to_value(SCMD_NOEQSEE));
+  r.constant("SCMD_NOGIVE", to_value(SCMD_NOGIVE));
+  r.constant("SCMD_NOGOSSIP", to_value(SCMD_NOGOSSIP));
+  r.constant("SCMD_NOGRATZ", to_value(SCMD_NOGRATZ));
+  r.constant("SCMD_NOHASSLE", to_value(SCMD_NOHASSLE));
+  r.constant("SCMD_NOMUSIC", to_value(SCMD_NOMUSIC));
+  r.constant("SCMD_NOPARRY", to_value(SCMD_NOPARRY));
+  r.constant("SCMD_NOREPEAT", to_value(SCMD_NOREPEAT));
+  r.constant("SCMD_NORTH", to_value(SCMD_NORTH));
+  r.constant("SCMD_NOSUMMON", to_value(SCMD_NOSUMMON));
+  r.constant("SCMD_NOTELL", to_value(SCMD_NOTELL));
+  r.constant("SCMD_NOTITLE", to_value(SCMD_NOTITLE));
+  r.constant("SCMD_NOWIZ", to_value(SCMD_NOWIZ));
+  r.constant("SCMD_NW", to_value(SCMD_NW));
+  r.constant("SCMD_OASIS_AEDIT", to_value(SCMD_OASIS_AEDIT));
+  r.constant("SCMD_OASIS_CEDIT", to_value(SCMD_OASIS_CEDIT));
+  r.constant("SCMD_OASIS_GEDIT", to_value(SCMD_OASIS_GEDIT));
+  r.constant("SCMD_OASIS_GLIST", to_value(SCMD_OASIS_GLIST));
+  r.constant("SCMD_OASIS_HEDIT", to_value(SCMD_OASIS_HEDIT));
+  r.constant("SCMD_OASIS_HSEDIT", to_value(SCMD_OASIS_HSEDIT));
+  r.constant("SCMD_OASIS_LINKS", to_value(SCMD_OASIS_LINKS));
+  r.constant("SCMD_OASIS_MEDIT", to_value(SCMD_OASIS_MEDIT));
+  r.constant("SCMD_OASIS_MLIST", to_value(SCMD_OASIS_MLIST));
+  r.constant("SCMD_OASIS_OEDIT", to_value(SCMD_OASIS_OEDIT));
+  r.constant("SCMD_OASIS_OLIST", to_value(SCMD_OASIS_OLIST));
+  r.constant("SCMD_OASIS_REDIT", to_value(SCMD_OASIS_REDIT));
+  r.constant("SCMD_OASIS_RLIST", to_value(SCMD_OASIS_RLIST));
+  r.constant("SCMD_OASIS_SEDIT", to_value(SCMD_OASIS_SEDIT));
+  r.constant("SCMD_OASIS_SLIST", to_value(SCMD_OASIS_SLIST));
+  r.constant("SCMD_OASIS_TLIST", to_value(SCMD_OASIS_TLIST));
+  r.constant("SCMD_OASIS_TRIGEDIT", to_value(SCMD_OASIS_TRIGEDIT));
+  r.constant("SCMD_OASIS_ZEDIT", to_value(SCMD_OASIS_ZEDIT));
+  r.constant("SCMD_OASIS_ZLIST", to_value(SCMD_OASIS_ZLIST));
+  r.constant("SCMD_OEDIT", to_value(SCMD_OEDIT));
+  r.constant("SCMD_OLC_SAVEINFO", to_value(SCMD_OLC_SAVEINFO));
+  r.constant("SCMD_OLIST", to_value(SCMD_OLIST));
+  r.constant("SCMD_OPEN", to_value(SCMD_OPEN));
+  r.constant("SCMD_OUT", to_value(SCMD_OUT));
+  r.constant("SCMD_PARDON", to_value(SCMD_PARDON));
+  r.constant("SCMD_PICK", to_value(SCMD_PICK));
+  r.constant("SCMD_POLICIES", to_value(SCMD_POLICIES));
+  r.constant("SCMD_POOFIN", to_value(SCMD_POOFIN));
+  r.constant("SCMD_POOFOUT", to_value(SCMD_POOFOUT));
+  r.constant("SCMD_POUR", to_value(SCMD_POUR));
+  r.constant("SCMD_POWERATT", to_value(SCMD_POWERATT));
+  r.constant("SCMD_QECHO", to_value(SCMD_QECHO));
+  r.constant("SCMD_QSAY", to_value(SCMD_QSAY));
+  r.constant("SCMD_QUAFF", to_value(SCMD_QUAFF));
+  r.constant("SCMD_QUEST", to_value(SCMD_QUEST));
+  r.constant("SCMD_QUI", to_value(SCMD_QUI));
+  r.constant("SCMD_QUIT", to_value(SCMD_QUIT));
+  r.constant("SCMD_READ", to_value(SCMD_READ));
+  r.constant("SCMD_RECITE", to_value(SCMD_RECITE));
+  r.constant("SCMD_REDIT", to_value(SCMD_REDIT));
+  r.constant("SCMD_REROLL", to_value(SCMD_REROLL));
+  r.constant("SCMD_RLIST", to_value(SCMD_RLIST));
+  r.constant("SCMD_ROOMFLAGS", to_value(SCMD_ROOMFLAGS));
+  r.constant("SCMD_SE", to_value(SCMD_SE));
+  r.constant("SCMD_SEARCH", to_value(SCMD_SEARCH));
+  r.constant("SCMD_SHOUT", to_value(SCMD_SHOUT));
+  r.constant("SCMD_SHUTDOW", to_value(SCMD_SHUTDOW));
+  r.constant("SCMD_SHUTDOWN", to_value(SCMD_SHUTDOWN));
+  r.constant("SCMD_SIP", to_value(SCMD_SIP));
+  r.constant("SCMD_SLIST", to_value(SCMD_SLIST));
+  r.constant("SCMD_SLOWNS", to_value(SCMD_SLOWNS));
+  r.constant("SCMD_SMOTE", to_value(SCMD_SMOTE));
+  r.constant("SCMD_SNEAK", to_value(SCMD_SNEAK));
+  r.constant("SCMD_SOCIALS", to_value(SCMD_SOCIALS));
+  r.constant("SCMD_SOUTH", to_value(SCMD_SOUTH));
+  r.constant("SCMD_SQUELCH", to_value(SCMD_SQUELCH));
+  r.constant("SCMD_STOP", to_value(SCMD_STOP));
+  r.constant("SCMD_SW", to_value(SCMD_SW));
+  r.constant("SCMD_TASTE", to_value(SCMD_TASTE));
+  r.constant("SCMD_TEDIT", to_value(SCMD_TEDIT));
+  r.constant("SCMD_TEST", to_value(SCMD_TEST));
+  r.constant("SCMD_THATCH", to_value(SCMD_THATCH));
+  r.constant("SCMD_THAW", to_value(SCMD_THAW));
+  r.constant("SCMD_TLIST", to_value(SCMD_TLIST));
+  r.constant("SCMD_TRACK", to_value(SCMD_TRACK));
+  r.constant("SCMD_TYPO", to_value(SCMD_TYPO));
+  r.constant("SCMD_UNAFFECT", to_value(SCMD_UNAFFECT));
+  r.constant("SCMD_UNLOCK", to_value(SCMD_UNLOCK));
+  r.constant("SCMD_UP", to_value(SCMD_UP));
+  r.constant("SCMD_UPTIME", to_value(SCMD_UPTIME));
+  r.constant("SCMD_USE", to_value(SCMD_USE));
+  r.constant("SCMD_VERSION", to_value(SCMD_VERSION));
+  r.constant("SCMD_VIEWORDER", to_value(SCMD_VIEWORDER));
+  r.constant("SCMD_WEAVE", to_value(SCMD_WEAVE));
+  r.constant("SCMD_WEST", to_value(SCMD_WEST));
+  r.constant("SCMD_WHEN_SLOT", to_value(SCMD_WHEN_SLOT));
+  r.constant("SCMD_WHISPER", to_value(SCMD_WHISPER));
+  r.constant("SCMD_WHOAMI", to_value(SCMD_WHOAMI));
+  r.constant("SCMD_WHOHIDE", to_value(SCMD_WHOHIDE));
+  r.constant("SCMD_WIMPY", to_value(SCMD_WIMPY));
+  r.constant("SCMD_WIZHELP", to_value(SCMD_WIZHELP));
+  r.constant("SCMD_WIZLIST", to_value(SCMD_WIZLIST));
   r.constant("SCRIPT_ERROR_CODE", to_value(SCRIPT_ERROR_CODE));
+  r.constant("SCRIPT_VARS_FILE", to_value(SCRIPT_VARS_FILE));
   r.constant("SECS_PER_MUD_DAY", to_value(SECS_PER_MUD_DAY));
   r.constant("SECS_PER_MUD_HOUR", to_value(SECS_PER_MUD_HOUR));
   r.constant("SECS_PER_MUD_MONTH", to_value(SECS_PER_MUD_MONTH));
@@ -804,11 +1635,37 @@ void register_constants(registry &r)
   r.constant("SENSEI_THAUMATURGIST", to_value(SENSEI_THAUMATURGIST));
   r.constant("SENSEI_TSUNA", to_value(SENSEI_TSUNA));
   r.constant("SENSEI_UNDEFINED", to_value(SENSEI_UNDEFINED));
+  r.constant("SENSE_FILE", to_value(SENSE_FILE));
   r.constant("SEX_FEMALE", to_value(SEX_FEMALE));
   r.constant("SEX_MALE", to_value(SEX_MALE));
   r.constant("SEX_NEUTRAL", to_value(SEX_NEUTRAL));
   r.constant("SFEAT_MAX", to_value(SFEAT_MAX));
   r.constant("SG_MIN", to_value(SG_MIN));
+  r.constant("SHADOW_DRAGON1_VNUM", to_value(SHADOW_DRAGON1_VNUM));
+  r.constant("SHADOW_DRAGON2_VNUM", to_value(SHADOW_DRAGON2_VNUM));
+  r.constant("SHADOW_DRAGON3_VNUM", to_value(SHADOW_DRAGON3_VNUM));
+  r.constant("SHADOW_DRAGON4_VNUM", to_value(SHADOW_DRAGON4_VNUM));
+  r.constant("SHADOW_DRAGON5_VNUM", to_value(SHADOW_DRAGON5_VNUM));
+  r.constant("SHADOW_DRAGON6_VNUM", to_value(SHADOW_DRAGON6_VNUM));
+  r.constant("SHADOW_DRAGON7_VNUM", to_value(SHADOW_DRAGON7_VNUM));
+  r.constant("SHIP_ARMOR", to_value(SHIP_ARMOR));
+  r.constant("SHIP_ARMORS", to_value(SHIP_ARMORS));
+  r.constant("SHIP_CLASSES", to_value(SHIP_CLASSES));
+  r.constant("SHIP_EQUIP", to_value(SHIP_EQUIP));
+  r.constant("SHIP_EQUIPM", to_value(SHIP_EQUIPM));
+  r.constant("SHIP_EXTRAS", to_value(SHIP_EXTRAS));
+  r.constant("SHIP_MAIN", to_value(SHIP_MAIN));
+  r.constant("SHIP_NAME", to_value(SHIP_NAME));
+  r.constant("SHIP_PACKAGES", to_value(SHIP_PACKAGES));
+  r.constant("SHIP_QUIT", to_value(SHIP_QUIT));
+  r.constant("SHIP_SHIELD", to_value(SHIP_SHIELD));
+  r.constant("SHIP_SHIELDS", to_value(SHIP_SHIELDS));
+  r.constant("SHIP_SIZE", to_value(SHIP_SIZE));
+  r.constant("SHIP_TECH", to_value(SHIP_TECH));
+  r.constant("SHIP_WEAPON", to_value(SHIP_WEAPON));
+  r.constant("SHOW_OBJ_ACTION", to_value(SHOW_OBJ_ACTION));
+  r.constant("SHOW_OBJ_LONG", to_value(SHOW_OBJ_LONG));
+  r.constant("SHOW_OBJ_SHORT", to_value(SHOW_OBJ_SHORT));
   r.constant("SIZE_COLOSSAL", to_value(SIZE_COLOSSAL));
   r.constant("SIZE_DIMINUTIVE", to_value(SIZE_DIMINUTIVE));
   r.constant("SIZE_FINE", to_value(SIZE_FINE));
@@ -904,6 +1761,14 @@ void register_constants(registry &r)
   r.constant("SKILL_KOTEIRU", to_value(SKILL_KOTEIRU));
   r.constant("SKILL_KOUSENGAN", to_value(SKILL_KOUSENGAN));
   r.constant("SKILL_KURA", to_value(SKILL_KURA));
+  r.constant("SKILL_LANG_COMMON", to_value(SKILL_LANG_COMMON));
+  r.constant("SKILL_LANG_DRACONIC", to_value(SKILL_LANG_DRACONIC));
+  r.constant("SKILL_LANG_DRUIDIC", to_value(SKILL_LANG_DRUIDIC));
+  r.constant("SKILL_LANG_DWARVEN", to_value(SKILL_LANG_DWARVEN));
+  r.constant("SKILL_LANG_ELVEN", to_value(SKILL_LANG_ELVEN));
+  r.constant("SKILL_LANG_GNOME", to_value(SKILL_LANG_GNOME));
+  r.constant("SKILL_LANG_HALFLING", to_value(SKILL_LANG_HALFLING));
+  r.constant("SKILL_LANG_ORC", to_value(SKILL_LANG_ORC));
   r.constant("SKILL_LIGHTGRENADE", to_value(SKILL_LIGHTGRENADE));
   r.constant("SKILL_LISTEN", to_value(SKILL_LISTEN));
   r.constant("SKILL_MALICE", to_value(SKILL_MALICE));
@@ -971,6 +1836,7 @@ void register_constants(registry &r)
   r.constant("SKILL_WARP", to_value(SKILL_WARP));
   r.constant("SKILL_WELLSPRING", to_value(SKILL_WELLSPRING));
   r.constant("SKILL_WITHER", to_value(SKILL_WITHER));
+  r.constant("SKILL_WP_UNARMED", to_value(SKILL_WP_UNARMED));
   r.constant("SKILL_WRAZOR", to_value(SKILL_WRAZOR));
   r.constant("SKILL_WSPIKE", to_value(SKILL_WSPIKE));
   r.constant("SKILL_YOIK", to_value(SKILL_YOIK));
@@ -989,10 +1855,24 @@ void register_constants(registry &r)
   r.constant("SKIN_UNDEFINED", to_value(SKIN_UNDEFINED));
   r.constant("SKIN_WHITE", to_value(SKIN_WHITE));
   r.constant("SKIN_YELLOW", to_value(SKIN_YELLOW));
+  r.constant("SKLEARN_BOOL", to_value(SKLEARN_BOOL));
+  r.constant("SKLEARN_CANT", to_value(SKLEARN_CANT));
+  r.constant("SKLEARN_CLASS", to_value(SKLEARN_CLASS));
+  r.constant("SKLEARN_CROSSCLASS", to_value(SKLEARN_CROSSCLASS));
   r.constant("SKY_CLOUDLESS", to_value(SKY_CLOUDLESS));
   r.constant("SKY_CLOUDY", to_value(SKY_CLOUDY));
   r.constant("SKY_LIGHTNING", to_value(SKY_LIGHTNING));
   r.constant("SKY_RAINING", to_value(SKY_RAINING));
+  r.constant("SL_ACT", to_value(SL_ACT));
+  r.constant("SL_CFG", to_value(SL_CFG));
+  r.constant("SL_GLD", to_value(SL_GLD));
+  r.constant("SL_HLP", to_value(SL_HLP));
+  r.constant("SL_MAX", to_value(SL_MAX));
+  r.constant("SL_MOB", to_value(SL_MOB));
+  r.constant("SL_OBJ", to_value(SL_OBJ));
+  r.constant("SL_SHP", to_value(SL_SHP));
+  r.constant("SL_WLD", to_value(SL_WLD));
+  r.constant("SL_ZON", to_value(SL_ZON));
   r.constant("SMALL_BUFSIZE", to_value(SMALL_BUFSIZE));
   r.constant("SONG_SAFETY", to_value(SONG_SAFETY));
   r.constant("SONG_SHADOW_STITCH", to_value(SONG_SHADOW_STITCH));
@@ -1009,6 +1889,60 @@ void register_constants(registry &r)
   r.constant("SOUTHEAST", to_value(SOUTHEAST));
   r.constant("SOUTHWEST", to_value(SOUTHWEST));
   r.constant("SPELLBOOK_SIZE", to_value(SPELLBOOK_SIZE));
+  r.constant("SPELL_ACID_BREATH", to_value(SPELL_ACID_BREATH));
+  r.constant("SPELL_ACID_SPLASH", to_value(SPELL_ACID_SPLASH));
+  r.constant("SPELL_ANIMAL_GROWTH", to_value(SPELL_ANIMAL_GROWTH));
+  r.constant("SPELL_ANIMATE_DEAD", to_value(SPELL_ANIMATE_DEAD));
+  r.constant("SPELL_BALEFUL_POLYMORPH", to_value(SPELL_BALEFUL_POLYMORPH));
+  r.constant("SPELL_BANE", to_value(SPELL_BANE));
+  r.constant("SPELL_BESTOW_CURSE", to_value(SPELL_BESTOW_CURSE));
+  r.constant("SPELL_BLESS", to_value(SPELL_BLESS));
+  r.constant("SPELL_BLINDNESS", to_value(SPELL_BLINDNESS));
+  r.constant("SPELL_BULL_STRENGTH", to_value(SPELL_BULL_STRENGTH));
+  r.constant("SPELL_BURNING_HANDS", to_value(SPELL_BURNING_HANDS));
+  r.constant("SPELL_CALL_LIGHTNING", to_value(SPELL_CALL_LIGHTNING));
+  r.constant("SPELL_CHARM", to_value(SPELL_CHARM));
+  r.constant("SPELL_CHILL_TOUCH", to_value(SPELL_CHILL_TOUCH));
+  r.constant("SPELL_CLOUDKILL", to_value(SPELL_CLOUDKILL));
+  r.constant("SPELL_COLOR_SPRAY", to_value(SPELL_COLOR_SPRAY));
+  r.constant("SPELL_CONE_OF_COLD", to_value(SPELL_CONE_OF_COLD));
+  r.constant("SPELL_CONTROL_WEATHER", to_value(SPELL_CONTROL_WEATHER));
+  r.constant("SPELL_CREATE_FOOD", to_value(SPELL_CREATE_FOOD));
+  r.constant("SPELL_CREATE_WATER", to_value(SPELL_CREATE_WATER));
+  r.constant("SPELL_CURE_CRITIC", to_value(SPELL_CURE_CRITIC));
+  r.constant("SPELL_CURE_LIGHT", to_value(SPELL_CURE_LIGHT));
+  r.constant("SPELL_DARKVISION", to_value(SPELL_DARKVISION));
+  r.constant("SPELL_DAZE", to_value(SPELL_DAZE));
+  r.constant("SPELL_DETECT_ALIGN", to_value(SPELL_DETECT_ALIGN));
+  r.constant("SPELL_DETECT_MAGIC", to_value(SPELL_DETECT_MAGIC));
+  r.constant("SPELL_DETECT_POISON", to_value(SPELL_DETECT_POISON));
+  r.constant("SPELL_DG_AFFECT", to_value(SPELL_DG_AFFECT));
+  r.constant("SPELL_DISPEL_EVIL", to_value(SPELL_DISPEL_EVIL));
+  r.constant("SPELL_DISPEL_GOOD", to_value(SPELL_DISPEL_GOOD));
+  r.constant("SPELL_DISRUPT_UNDEAD", to_value(SPELL_DISRUPT_UNDEAD));
+  r.constant("SPELL_EARTHQUAKE", to_value(SPELL_EARTHQUAKE));
+  r.constant("SPELL_ENCHANT_WEAPON", to_value(SPELL_ENCHANT_WEAPON));
+  r.constant("SPELL_ENERGY_DRAIN", to_value(SPELL_ENERGY_DRAIN));
+  r.constant("SPELL_FAERIE_FIRE", to_value(SPELL_FAERIE_FIRE));
+  r.constant("SPELL_FEAR", to_value(SPELL_FEAR));
+  r.constant("SPELL_FIREBALL", to_value(SPELL_FIREBALL));
+  r.constant("SPELL_FIRE_BREATH", to_value(SPELL_FIRE_BREATH));
+  r.constant("SPELL_FIRE_SHIELD", to_value(SPELL_FIRE_SHIELD));
+  r.constant("SPELL_FLARE", to_value(SPELL_FLARE));
+  r.constant("SPELL_FROST_BREATH", to_value(SPELL_FROST_BREATH));
+  r.constant("SPELL_GAS_BREATH", to_value(SPELL_GAS_BREATH));
+  r.constant("SPELL_GROUP_ARMOR", to_value(SPELL_GROUP_ARMOR));
+  r.constant("SPELL_GROUP_RECALL", to_value(SPELL_GROUP_RECALL));
+  r.constant("SPELL_HARM", to_value(SPELL_HARM));
+  r.constant("SPELL_HAYASA", to_value(SPELL_HAYASA));
+  r.constant("SPELL_HEAL", to_value(SPELL_HEAL));
+  r.constant("SPELL_HOLD_MONSTER", to_value(SPELL_HOLD_MONSTER));
+  r.constant("SPELL_ICE_STORM", to_value(SPELL_ICE_STORM));
+  r.constant("SPELL_IDENTIFY", to_value(SPELL_IDENTIFY));
+  r.constant("SPELL_INFLICT_CRITIC", to_value(SPELL_INFLICT_CRITIC));
+  r.constant("SPELL_INFLICT_LIGHT", to_value(SPELL_INFLICT_LIGHT));
+  r.constant("SPELL_INVISIBLE", to_value(SPELL_INVISIBLE));
+  r.constant("SPELL_LESSER_GLOBE_OF_INVUL", to_value(SPELL_LESSER_GLOBE_OF_INVUL));
   r.constant("SPELL_LEVEL_0", to_value(SPELL_LEVEL_0));
   r.constant("SPELL_LEVEL_1", to_value(SPELL_LEVEL_1));
   r.constant("SPELL_LEVEL_2", to_value(SPELL_LEVEL_2));
@@ -1019,6 +1953,58 @@ void register_constants(registry &r)
   r.constant("SPELL_LEVEL_7", to_value(SPELL_LEVEL_7));
   r.constant("SPELL_LEVEL_8", to_value(SPELL_LEVEL_8));
   r.constant("SPELL_LEVEL_9", to_value(SPELL_LEVEL_9));
+  r.constant("SPELL_LIGHTNING_BOLT", to_value(SPELL_LIGHTNING_BOLT));
+  r.constant("SPELL_LIGHTNING_BREATH", to_value(SPELL_LIGHTNING_BREATH));
+  r.constant("SPELL_LOCATE_OBJECT", to_value(SPELL_LOCATE_OBJECT));
+  r.constant("SPELL_MAGE_ARMOR", to_value(SPELL_MAGE_ARMOR));
+  r.constant("SPELL_MAGIC_MISSILE", to_value(SPELL_MAGIC_MISSILE));
+  r.constant("SPELL_MAJOR_CREATION", to_value(SPELL_MAJOR_CREATION));
+  r.constant("SPELL_MASS_HEAL", to_value(SPELL_MASS_HEAL));
+  r.constant("SPELL_MINOR_CREATION", to_value(SPELL_MINOR_CREATION));
+  r.constant("SPELL_NEUTRALIZE_POISON", to_value(SPELL_NEUTRALIZE_POISON));
+  r.constant("SPELL_PARALYZE", to_value(SPELL_PARALYZE));
+  r.constant("SPELL_PASSWALL", to_value(SPELL_PASSWALL));
+  r.constant("SPELL_POISON", to_value(SPELL_POISON));
+  r.constant("SPELL_PORTAL", to_value(SPELL_PORTAL));
+  r.constant("SPELL_PROT_FROM_EVIL", to_value(SPELL_PROT_FROM_EVIL));
+  r.constant("SPELL_RAY_OF_FROST", to_value(SPELL_RAY_OF_FROST));
+  r.constant("SPELL_REMOVE_BLINDNESS", to_value(SPELL_REMOVE_BLINDNESS));
+  r.constant("SPELL_REMOVE_CURSE", to_value(SPELL_REMOVE_CURSE));
+  r.constant("SPELL_RESERVED_DBC", to_value(SPELL_RESERVED_DBC));
+  r.constant("SPELL_RESISTANCE", to_value(SPELL_RESISTANCE));
+  r.constant("SPELL_SANCTUARY", to_value(SPELL_SANCTUARY));
+  r.constant("SPELL_SEE_INVIS", to_value(SPELL_SEE_INVIS));
+  r.constant("SPELL_SENSE_LIFE", to_value(SPELL_SENSE_LIFE));
+  r.constant("SPELL_SENSU", to_value(SPELL_SENSU));
+  r.constant("SPELL_SHOCKING_GRASP", to_value(SPELL_SHOCKING_GRASP));
+  r.constant("SPELL_SHOUT", to_value(SPELL_SHOUT));
+  r.constant("SPELL_SLEEP", to_value(SPELL_SLEEP));
+  r.constant("SPELL_STONESKIN", to_value(SPELL_STONESKIN));
+  r.constant("SPELL_SUMMON", to_value(SPELL_SUMMON));
+  r.constant("SPELL_SUMMON_MONSTER_I", to_value(SPELL_SUMMON_MONSTER_I));
+  r.constant("SPELL_SUMMON_MONSTER_II", to_value(SPELL_SUMMON_MONSTER_II));
+  r.constant("SPELL_SUMMON_MONSTER_III", to_value(SPELL_SUMMON_MONSTER_III));
+  r.constant("SPELL_SUMMON_MONSTER_IV", to_value(SPELL_SUMMON_MONSTER_IV));
+  r.constant("SPELL_SUMMON_MONSTER_IX", to_value(SPELL_SUMMON_MONSTER_IX));
+  r.constant("SPELL_SUMMON_MONSTER_V", to_value(SPELL_SUMMON_MONSTER_V));
+  r.constant("SPELL_SUMMON_MONSTER_VI", to_value(SPELL_SUMMON_MONSTER_VI));
+  r.constant("SPELL_SUMMON_MONSTER_VII", to_value(SPELL_SUMMON_MONSTER_VII));
+  r.constant("SPELL_SUMMON_MONSTER_VIII", to_value(SPELL_SUMMON_MONSTER_VIII));
+  r.constant("SPELL_TELEPORT", to_value(SPELL_TELEPORT));
+  r.constant("SPELL_TYPE_POTION", to_value(SPELL_TYPE_POTION));
+  r.constant("SPELL_TYPE_SCROLL", to_value(SPELL_TYPE_SCROLL));
+  r.constant("SPELL_TYPE_SPELL", to_value(SPELL_TYPE_SPELL));
+  r.constant("SPELL_TYPE_STAFF", to_value(SPELL_TYPE_STAFF));
+  r.constant("SPELL_TYPE_WAND", to_value(SPELL_TYPE_WAND));
+  r.constant("SPELL_VENTRILOQUATE", to_value(SPELL_VENTRILOQUATE));
+  r.constant("SPELL_WATERWALK", to_value(SPELL_WATERWALK));
+  r.constant("SPELL_WORD_OF_RECALL", to_value(SPELL_WORD_OF_RECALL));
+  r.constant("STAMP_PRICE", to_value(STAMP_PRICE));
+  r.constant("STRINGADD_ABORT", to_value(STRINGADD_ABORT));
+  r.constant("STRINGADD_ACTION", to_value(STRINGADD_ACTION));
+  r.constant("STRINGADD_OK", to_value(STRINGADD_OK));
+  r.constant("STRINGADD_SAVE", to_value(STRINGADD_SAVE));
+  r.constant("STRING_TERMINATOR", to_value(STRING_TERMINATOR));
   r.constant("SUN_DARK", to_value(SUN_DARK));
   r.constant("SUN_LIGHT", to_value(SUN_LIGHT));
   r.constant("SUN_RISE", to_value(SUN_RISE));
@@ -1041,9 +2027,11 @@ void register_constants(registry &r)
   r.constant("TYPE_STING", to_value(TYPE_STING));
   r.constant("TYPE_SUFFERING", to_value(TYPE_SUFFERING));
   r.constant("TYPE_THRASH", to_value(TYPE_THRASH));
+  r.constant("TYPE_UNDEFINED", to_value(TYPE_UNDEFINED));
   r.constant("TYPE_WHIP", to_value(TYPE_WHIP));
   r.constant("UID_CHAR", to_value(UID_CHAR));
   r.constant("UP", to_value(UP));
+  r.constant("USER_FILE", to_value(USER_FILE));
   r.constant("VAL_ALL_HEALTH", to_value(VAL_ALL_HEALTH));
   r.constant("VAL_ALL_MATERIAL", to_value(VAL_ALL_MATERIAL));
   r.constant("VAL_ALL_MAXHEALTH", to_value(VAL_ALL_MAXHEALTH));
@@ -1298,6 +2286,33 @@ void register_constants(registry &r)
   r.constant("VAL_WORN_UNUSED3", to_value(VAL_WORN_UNUSED3));
   r.constant("VAL_WORN_UNUSED4", to_value(VAL_WORN_UNUSED4));
   r.constant("VAL_WORN_UNUSED7", to_value(VAL_WORN_UNUSED7));
+  r.constant("WEAPON_TYPE_AXE", to_value(WEAPON_TYPE_AXE));
+  r.constant("WEAPON_TYPE_BASTARD_SWORD", to_value(WEAPON_TYPE_BASTARD_SWORD));
+  r.constant("WEAPON_TYPE_CLUB", to_value(WEAPON_TYPE_CLUB));
+  r.constant("WEAPON_TYPE_CROSSBOW", to_value(WEAPON_TYPE_CROSSBOW));
+  r.constant("WEAPON_TYPE_DAGGER", to_value(WEAPON_TYPE_DAGGER));
+  r.constant("WEAPON_TYPE_DOUBLE_WEAPON", to_value(WEAPON_TYPE_DOUBLE_WEAPON));
+  r.constant("WEAPON_TYPE_FLAIL", to_value(WEAPON_TYPE_FLAIL));
+  r.constant("WEAPON_TYPE_GREATSWORD", to_value(WEAPON_TYPE_GREATSWORD));
+  r.constant("WEAPON_TYPE_HAMMER", to_value(WEAPON_TYPE_HAMMER));
+  r.constant("WEAPON_TYPE_LANCE", to_value(WEAPON_TYPE_LANCE));
+  r.constant("WEAPON_TYPE_LONGBOW", to_value(WEAPON_TYPE_LONGBOW));
+  r.constant("WEAPON_TYPE_LONGSWORD", to_value(WEAPON_TYPE_LONGSWORD));
+  r.constant("WEAPON_TYPE_MACE", to_value(WEAPON_TYPE_MACE));
+  r.constant("WEAPON_TYPE_MONK_WEAPON", to_value(WEAPON_TYPE_MONK_WEAPON));
+  r.constant("WEAPON_TYPE_POLEARM", to_value(WEAPON_TYPE_POLEARM));
+  r.constant("WEAPON_TYPE_RAPIER", to_value(WEAPON_TYPE_RAPIER));
+  r.constant("WEAPON_TYPE_SCIMITAR", to_value(WEAPON_TYPE_SCIMITAR));
+  r.constant("WEAPON_TYPE_SHORTBOW", to_value(WEAPON_TYPE_SHORTBOW));
+  r.constant("WEAPON_TYPE_SHORTSWORD", to_value(WEAPON_TYPE_SHORTSWORD));
+  r.constant("WEAPON_TYPE_SICKLE", to_value(WEAPON_TYPE_SICKLE));
+  r.constant("WEAPON_TYPE_SLING", to_value(WEAPON_TYPE_SLING));
+  r.constant("WEAPON_TYPE_SPEAR", to_value(WEAPON_TYPE_SPEAR));
+  r.constant("WEAPON_TYPE_STAFF", to_value(WEAPON_TYPE_STAFF));
+  r.constant("WEAPON_TYPE_THROWN", to_value(WEAPON_TYPE_THROWN));
+  r.constant("WEAPON_TYPE_UNARMED", to_value(WEAPON_TYPE_UNARMED));
+  r.constant("WEAPON_TYPE_UNDEFINED", to_value(WEAPON_TYPE_UNDEFINED));
+  r.constant("WEAPON_TYPE_WHIP", to_value(WEAPON_TYPE_WHIP));
   r.constant("WEAR_ABOUT", to_value(WEAR_ABOUT));
   r.constant("WEAR_ARMS", to_value(WEAR_ARMS));
   r.constant("WEAR_BACKPACK", to_value(WEAR_BACKPACK));
@@ -1327,6 +2342,8 @@ void register_constants(registry &r)
   r.constant("WIELD_ONEHAND", to_value(WIELD_ONEHAND));
   r.constant("WIELD_TWOHAND", to_value(WIELD_TWOHAND));
   r.constant("WLD_TRIGGER", to_value(WLD_TRIGGER));
+  r.enum_constant("act_option::even_asleep", act_option::even_asleep);
+  r.enum_constant("act_to::room", act_to::room);
   r.enum_constant("admin_flag::tellall", admin_flag::tellall);
   r.enum_constant("admin_flag::seeinv", admin_flag::seeinv);
   r.enum_constant("admin_flag::seesecret", admin_flag::seesecret);
@@ -1560,6 +2577,56 @@ void register_constants(registry &r)
   r.enum_constant("extra_flag::nopickup", extra_flag::nopickup);
   r.enum_constant("extra_flag::nosteal", extra_flag::nosteal);
   r.enum_constant("extra_flag::count_", extra_flag::count_);
+  r.enum_constant("find_dots::indiv", find_dots::indiv);
+  r.enum_constant("find_flag::char_room", find_flag::char_room);
+  r.enum_constant("find_flag::char_world", find_flag::char_world);
+  r.enum_constant("find_flag::obj_inv", find_flag::obj_inv);
+  r.enum_constant("find_flag::obj_room", find_flag::obj_room);
+  r.enum_constant("find_flag::obj_world", find_flag::obj_world);
+  r.enum_constant("find_flag::obj_equip", find_flag::obj_equip);
+  r.enum_constant("find_flag::count_", find_flag::count_);
+  r.enum_constant("house_flag::noguests", house_flag::noguests);
+  r.enum_constant("house_flag::free", house_flag::free);
+  r.enum_constant("house_flag::noimms", house_flag::noimms);
+  r.enum_constant("house_flag::imponly", house_flag::imponly);
+  r.enum_constant("house_flag::rentfree", house_flag::rentfree);
+  r.enum_constant("house_flag::savenorent", house_flag::savenorent);
+  r.enum_constant("house_flag::nosave", house_flag::nosave);
+  r.enum_constant("house_flag::count_", house_flag::count_);
+  r.enum_constant("lookup_failure::not_a_number", lookup_failure::not_a_number);
+  r.enum_constant("mag_component::divine_focus", mag_component::divine_focus);
+  r.enum_constant("mag_component::exp_cost", mag_component::exp_cost);
+  r.enum_constant("mag_component::focus", mag_component::focus);
+  r.enum_constant("mag_component::material", mag_component::material);
+  r.enum_constant("mag_component::somatic", mag_component::somatic);
+  r.enum_constant("mag_component::verbal", mag_component::verbal);
+  r.enum_constant("mag_component::count_", mag_component::count_);
+  r.enum_constant("mag_routine::damage", mag_routine::damage);
+  r.enum_constant("mag_routine::affects", mag_routine::affects);
+  r.enum_constant("mag_routine::unaffects", mag_routine::unaffects);
+  r.enum_constant("mag_routine::points", mag_routine::points);
+  r.enum_constant("mag_routine::alter_objs", mag_routine::alter_objs);
+  r.enum_constant("mag_routine::groups", mag_routine::groups);
+  r.enum_constant("mag_routine::masses", mag_routine::masses);
+  r.enum_constant("mag_routine::areas", mag_routine::areas);
+  r.enum_constant("mag_routine::summons", mag_routine::summons);
+  r.enum_constant("mag_routine::creations", mag_routine::creations);
+  r.enum_constant("mag_routine::manual", mag_routine::manual);
+  r.enum_constant("mag_routine::affectsv", mag_routine::affectsv);
+  r.enum_constant("mag_routine::action_free", mag_routine::action_free);
+  r.enum_constant("mag_routine::action_partial", mag_routine::action_partial);
+  r.enum_constant("mag_routine::action_full", mag_routine::action_full);
+  r.enum_constant("mag_routine::nextstrike", mag_routine::nextstrike);
+  r.enum_constant("mag_routine::touch_melee", mag_routine::touch_melee);
+  r.enum_constant("mag_routine::touch_ranged", mag_routine::touch_ranged);
+  r.enum_constant("mag_routine::count_", mag_routine::count_);
+  r.enum_constant("mag_save::fort", mag_save::fort);
+  r.enum_constant("mag_save::reflex", mag_save::reflex);
+  r.enum_constant("mag_save::will", mag_save::will);
+  r.enum_constant("mag_save::half", mag_save::half);
+  r.enum_constant("mag_save::none", mag_save::none);
+  r.enum_constant("mag_save::partial", mag_save::partial);
+  r.enum_constant("mag_save::count_", mag_save::count_);
   r.enum_constant("mob_flag::spec", mob_flag::spec);
   r.enum_constant("mob_flag::sentinel", mob_flag::sentinel);
   r.enum_constant("mob_flag::noscavenger", mob_flag::noscavenger);
@@ -1635,6 +2702,11 @@ void register_constants(registry &r)
   r.enum_constant("ocmd_where::inven", ocmd_where::inven);
   r.enum_constant("ocmd_where::room", ocmd_where::room);
   r.enum_constant("ocmd_where::count_", ocmd_where::count_);
+  r.enum_constant("pindex_flag::deleted", pindex_flag::deleted);
+  r.enum_constant("pindex_flag::nodelete", pindex_flag::nodelete);
+  r.enum_constant("pindex_flag::selfdelete", pindex_flag::selfdelete);
+  r.enum_constant("pindex_flag::nowizlist", pindex_flag::nowizlist);
+  r.enum_constant("pindex_flag::count_", pindex_flag::count_);
   r.enum_constant("player_flag::killer", player_flag::killer);
   r.enum_constant("player_flag::thief", player_flag::thief);
   r.enum_constant("player_flag::frozen", player_flag::frozen);
@@ -1777,6 +2849,7 @@ void register_constants(registry &r)
   r.enum_constant("pref_flag::ihealth", pref_flag::ihealth);
   r.enum_constant("pref_flag::energize", pref_flag::energize);
   r.enum_constant("pref_flag::count_", pref_flag::count_);
+  r.enum_constant("record_kind::rent", record_kind::rent);
   r.enum_constant("room_flag::dark", room_flag::dark);
   r.enum_constant("room_flag::death", room_flag::death);
   r.enum_constant("room_flag::nomob", room_flag::nomob);
@@ -1848,6 +2921,39 @@ void register_constants(registry &r)
   r.enum_constant("shop_flag::bank_money", shop_flag::bank_money);
   r.enum_constant("shop_flag::allow_steal", shop_flag::allow_steal);
   r.enum_constant("shop_flag::count_", shop_flag::count_);
+  r.enum_constant("skill_flag::needtrain", skill_flag::needtrain);
+  r.enum_constant("skill_flag::strmod", skill_flag::strmod);
+  r.enum_constant("skill_flag::dexmod", skill_flag::dexmod);
+  r.enum_constant("skill_flag::conmod", skill_flag::conmod);
+  r.enum_constant("skill_flag::intmod", skill_flag::intmod);
+  r.enum_constant("skill_flag::wismod", skill_flag::wismod);
+  r.enum_constant("skill_flag::chamod", skill_flag::chamod);
+  r.enum_constant("skill_flag::armorbad", skill_flag::armorbad);
+  r.enum_constant("skill_flag::armorall", skill_flag::armorall);
+  r.enum_constant("skill_flag::tier1", skill_flag::tier1);
+  r.enum_constant("skill_flag::tier2", skill_flag::tier2);
+  r.enum_constant("skill_flag::tier3", skill_flag::tier3);
+  r.enum_constant("skill_flag::tier4", skill_flag::tier4);
+  r.enum_constant("skill_flag::tier5", skill_flag::tier5);
+  r.enum_constant("skill_flag::count_", skill_flag::count_);
+  r.enum_constant("skill_kind::spell", skill_kind::spell);
+  r.enum_constant("skill_kind::skill", skill_kind::skill);
+  r.enum_constant("skill_kind::lang", skill_kind::lang);
+  r.enum_constant("skill_kind::weapon", skill_kind::weapon);
+  r.enum_constant("skill_kind::art", skill_kind::art);
+  r.enum_constant("skill_kind::count_", skill_kind::count_);
+  r.enum_constant("spell_target::ignore", spell_target::ignore);
+  r.enum_constant("spell_target::char_room", spell_target::char_room);
+  r.enum_constant("spell_target::char_world", spell_target::char_world);
+  r.enum_constant("spell_target::fight_self", spell_target::fight_self);
+  r.enum_constant("spell_target::fight_vict", spell_target::fight_vict);
+  r.enum_constant("spell_target::self_only", spell_target::self_only);
+  r.enum_constant("spell_target::not_self", spell_target::not_self);
+  r.enum_constant("spell_target::obj_inv", spell_target::obj_inv);
+  r.enum_constant("spell_target::obj_room", spell_target::obj_room);
+  r.enum_constant("spell_target::obj_world", spell_target::obj_world);
+  r.enum_constant("spell_target::obj_equip", spell_target::obj_equip);
+  r.enum_constant("spell_target::count_", spell_target::count_);
   r.enum_constant("trade_flag::nogood", trade_flag::nogood);
   r.enum_constant("trade_flag::noevil", trade_flag::noevil);
   r.enum_constant("trade_flag::noneutral", trade_flag::noneutral);
@@ -1928,6 +3034,7 @@ void register_constants(registry &r)
   r.enum_constant("trade_flag::nothaumaturgist", trade_flag::nothaumaturgist);
   r.enum_constant("trade_flag::nobroken", trade_flag::nobroken);
   r.enum_constant("trade_flag::count_", trade_flag::count_);
+  r.enum_constant("vnum_parse::lenient", vnum_parse::lenient);
   r.enum_constant("wear_flag::take", wear_flag::take);
   r.enum_constant("wear_flag::finger", wear_flag::finger);
   r.enum_constant("wear_flag::neck", wear_flag::neck);

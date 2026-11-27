@@ -1,0 +1,3502 @@
+# The scenes of scenes_informative.cpp, converted by tools/scenes_to_data.py. The format: tests/scene_lang.hpp.
+
+scene "with only a restricted entry" "help qqq" seeds=1
+    restricted_help_table()
+scene "implementor, with modifiers" "game affect Hugo" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    let af = fresh_affect()
+    af.type = 1
+    af.duration = 3
+    af.modifier = 2
+    af.location = APPLY_STR
+    affect_to_char(att, af)
+    af.bitvector = aff_flag::flying
+    affect_to_char(att, af)
+    af.modifier = 0
+    affect_to_char(att, af)
+scene "mimicking a namek" "mimic" seeds=1
+    char_set_skills_base(att, SKILL_MIMIC, 100)
+    char_set_mimic(att, RACE_NAMEK)
+scene "mimicking a namek" "mimic stop" seeds=1
+    char_set_skills_base(att, SKILL_MIMIC, 100)
+    char_set_mimic(att, RACE_NAMEK)
+scene "mimicking a namek" "mimic namek" seeds=1
+    char_set_skills_base(att, SKILL_MIMIC, 100)
+    char_set_mimic(att, RACE_NAMEK)
+scene "mimicking badly" "mimic saiyan" seeds=3
+    char_set_skills_base(att, SKILL_MIMIC, 1)
+scene "mimicking, kiless" "mimic saiyan" seeds=1
+    char_set_skills_base(att, SKILL_MIMIC, 1)
+    decCurKI(att, getCurKI(att), 0)
+scene "big namek, twice" "kyodaika" seeds=1
+    char_set_race(att, RACE_NAMEK)
+    th_type(att, "kyodaika")
+scene "at another table" "shuffle" seeds=1
+    let seat = read_object(70)
+    obj_to_room(seat, ARENA)
+    char_set_sits(att, seat)
+    obj_set_sitting(seat, att)
+    char_set_position(att, POS_SITTING)
+scene "at another table" "play card" seeds=1
+    let seat = read_object(70)
+    obj_to_room(seat, ARENA)
+    char_set_sits(att, seat)
+    obj_set_sitting(seat, att)
+    char_set_position(att, POS_SITTING)
+scene "at a duel table without a case" "shuffle" seeds=1
+    at_duel_table(att, 0)
+    extract_obj(first_named(char_inventory(att), "case"))
+scene "at a duel table, cards and a stone" "shuffle" seeds=2
+    at_duel_table(att, 3)
+    let box = first_named(char_inventory(att), "case")
+    obj_to_obj(read_object(70), box)
+scene "with a note, in a field" "post note" seeds=1
+    holding(att, "note", ITEM_NOTE)
+    room_set_sector_type(ARENA, SECT_FIELD)
+scene "by a ship" "nickname ship @rSwift" seeds=1
+    let ship = read_object(70)
+    renumber(ship, 45000)
+    obj_to_room(ship, ARENA)
+scene "holding a sword" "showoff sword namek" seeds=1
+    holding(att, "sword")
+scene "plainly" "dub namek Pal" seeds=1
+scene "plainly" "dub self Pal" seeds=1
+scene "having dubbed" "dub namek Bob" seeds=1
+    th_type(att, "dub namek Pal")
+scene "at level 1" "consider namek" seeds=1
+    char_set_class_level(att, 1)
+    char_set_class_level(victim, 10)
+scene "at level 4" "consider namek" seeds=1
+    char_set_class_level(att, 4)
+    char_set_class_level(victim, 10)
+scene "at level 6" "consider namek" seeds=1
+    char_set_class_level(att, 6)
+    char_set_class_level(victim, 10)
+scene "at level 8" "consider namek" seeds=1
+    char_set_class_level(att, 8)
+    char_set_class_level(victim, 10)
+scene "at level 9" "consider namek" seeds=1
+    char_set_class_level(att, 9)
+    char_set_class_level(victim, 10)
+scene "at level 10" "consider namek" seeds=1
+    char_set_class_level(att, 10)
+    char_set_class_level(victim, 10)
+scene "at level 11" "consider namek" seeds=1
+    char_set_class_level(att, 11)
+    char_set_class_level(victim, 10)
+scene "at level 12" "consider namek" seeds=1
+    char_set_class_level(att, 12)
+    char_set_class_level(victim, 10)
+scene "at level 13" "consider namek" seeds=1
+    char_set_class_level(att, 13)
+    char_set_class_level(victim, 10)
+scene "at level 15" "consider namek" seeds=1
+    char_set_class_level(att, 15)
+    char_set_class_level(victim, 10)
+scene "at level 20" "consider namek" seeds=1
+    char_set_class_level(att, 20)
+    char_set_class_level(victim, 10)
+scene "at level 40" "consider namek" seeds=1
+    char_set_class_level(att, 40)
+    char_set_class_level(victim, 10)
+scene "at level 100" "consider namek" seeds=1
+    char_set_class_level(att, 100)
+    char_set_class_level(victim, 10)
+scene "below the victim" "commands namek" seeds=1
+    char_set_class_level(att, 1)
+    char_set_class_level(victim, 100)
+scene "plainly" "commands namek" seeds=1
+scene "autoexit off" "look" seeds=1
+    char_prf_set(att, pref_flag::autoexit, false)
+scene "immortal, amid secret openings" "exits" seeds=1
+    char_set_admlevel(att, 5)
+    surrounded(SECT_FIELD, 0, exit_flag::secret)
+scene "by a window onto the dark" "look through window" seeds=1
+    thing_here("window", ITEM_WINDOW, {{VAL_WINDOW_UNUSED1, -1}, {VAL_WINDOW_UNUSED4, 300}})
+    room_set_flag(300, room_flag::dark, true)
+scene "by a window onto a vehicle" "look through window" seeds=1
+    thing_here("window", ITEM_WINDOW, {{VAL_WINDOW_UNUSED1, 5000}, {VAL_WINDOW_UNUSED4, -1}})
+    let v = read_object(70)
+    renumber(v, 5000)
+    obj_set_type_flag(v, ITEM_VEHICLE)
+    obj_to_room(v, 300)
+scene "with a way inside" "look inside" seeds=1
+    exit_to(INDIR, 300)
+scene "with a way inside" "search inside" seeds=1
+    exit_to(INDIR, 300)
+scene "plainly" "search towards north" seeds=1
+    exit_to(NORTH, 300)
+scene "north undescribed, without 17" "look north" seeds=1
+    exit_to(NORTH, 300)
+    for o in char_inventory(att)
+        if obj_get_vnum(o) == 17
+            extract_obj(o)
+scene "a keen searcher, by buried things" "search" seeds=3
+    char_set_skills_base(att, SKILL_SEARCH, 100)
+    char_set_skills_base(att, SKILL_SPOT, 100)
+    char_set_skills_base(att, SKILL_LISTEN, 100)
+    for i in range(0, 4)
+        obj_extra_set(thing_here("thing", ITEM_OTHER), extra_flag::buried, true)
+scene "amid fields, lava beyond" "scan" seeds=1
+    surrounded(SECT_FIELD)
+    room_set_geffect(300, 3)
+scene "amid fields, much lava beyond" "scan" seeds=1
+    surrounded(SECT_FIELD)
+    room_set_geffect(300, 7)
+scene "a master of all" "perfect masenko 1" seeds=1
+    for i in range(400, 560)
+        char_set_skills_base(att, i, 100)
+scene "a master of all" "perfect galik 1" seeds=1
+    for i in range(400, 560)
+        char_set_skills_base(att, i, 100)
+scene "a master of all" "perfect psychic 1" seeds=1
+    for i in range(400, 560)
+        char_set_skills_base(att, i, 100)
+scene "a master of all" "perfect twin 1" seeds=1
+    for i in range(400, 560)
+        char_set_skills_base(att, i, 100)
+scene "a master of all" "perfect honoo 1" seeds=1
+    for i in range(400, 560)
+        char_set_skills_base(att, i, 100)
+scene "a master of all" "perfect flash 1" seeds=1
+    for i in range(400, 560)
+        char_set_skills_base(att, i, 100)
+scene "a master of all" "perfect deathbeam 1" seeds=1
+    for i in range(400, 560)
+        char_set_skills_base(att, i, 100)
+scene "a master of all" "perfect crusher 1" seeds=1
+    for i in range(400, 560)
+        char_set_skills_base(att, i, 100)
+scene "a master of all" "perfect dodonpa 1" seeds=1
+    for i in range(400, 560)
+        char_set_skills_base(att, i, 100)
+scene "a master of all" "perfect spikes 1" seeds=1
+    for i in range(400, 560)
+        char_set_skills_base(att, i, 100)
+scene "a master of all" "perfect starnova 1" seeds=1
+    for i in range(400, 560)
+        char_set_skills_base(att, i, 100)
+scene "master" "perfect kam 1" seeds=1
+    char_set_skills_base(att, SKILL_KAMEHAMEHA, 100)
+scene "implementor, with a snoop of another" "who" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    let a = nullptr
+    let b = nullptr
+    for c in others_of(att)
+        if char_is_npc(c) || !char_get_desc(c)
+            continue
+        if !a
+            a = c
+        elif !b
+            b = c
+    if a && b && !is_snooped(b)
+        char_get_desc(a).snooping = char_get_desc(b)
+        char_get_desc(b).snoop_by = char_get_desc(a)
+scene "holy, among the invisible" "who" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    char_prf_set(att, pref_flag::holylight, true)
+    for c in others_of(att)
+        if !char_is_npc(c)
+            char_aff_set(c, aff_flag::invisible, true)
+scene "implementor, with a hostless one" "users" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    for c in others_of(att)
+        if !char_is_npc(c) && char_get_desc(c)
+            clear_host(char_get_desc(c))
+scene "immortal, with others elsewhere" "where" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+    for c in others_of(att)
+        if !char_is_npc(c)
+            char_from_room(c)
+            char_to_room(c, 5)
+scene "immortal, with others away" "where namek" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+    char_from_room(victim)
+    char_to_room(victim, 5)
+scene "immortal" "where Blade" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+scene "implementor, with a lost thing" "where item70" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    read_object(70)
+scene "hair length 0" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairl(att, 0)
+scene "hair length 1" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairl(att, 1)
+scene "hair length 2" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairl(att, 2)
+scene "hair length 3" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairl(att, 3)
+scene "hair length 4" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairl(att, 4)
+scene "hair style 0" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairs(att, 0)
+scene "hair style 1" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairs(att, 1)
+scene "hair style 2" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairs(att, 2)
+scene "hair style 3" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairs(att, 3)
+scene "hair style 4" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairs(att, 4)
+scene "hair style 5" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairs(att, 5)
+scene "hair style 6" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairs(att, 6)
+scene "hair style 7" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairs(att, 7)
+scene "hair style 8" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairs(att, 8)
+scene "hair style 9" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairs(att, 9)
+scene "hair style 10" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairs(att, 10)
+scene "hair style 11" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairs(att, 11)
+scene "hair colour 0" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairc(att, 0)
+scene "hair colour 1" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairc(att, 1)
+scene "hair colour 2" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairc(att, 2)
+scene "hair colour 3" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairc(att, 3)
+scene "hair colour 4" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairc(att, 4)
+scene "hair colour 5" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairc(att, 5)
+scene "hair colour 6" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairc(att, 6)
+scene "hair colour 7" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairc(att, 7)
+scene "hair colour 8" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairc(att, 8)
+scene "hair colour 9" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairc(att, 9)
+scene "hair colour 10" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairc(att, 10)
+scene "hair colour 11" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairc(att, 11)
+scene "hair colour 12" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairc(att, 12)
+scene "hair colour 13" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairc(att, 13)
+scene "an arlian woman, wings 0" "status" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_sex(att, SEX_FEMALE)
+    char_set_hairc(att, 0)
+scene "an arlian woman, wings 1" "status" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_sex(att, SEX_FEMALE)
+    char_set_hairc(att, 1)
+scene "an arlian woman, wings 2" "status" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_sex(att, SEX_FEMALE)
+    char_set_hairc(att, 2)
+scene "an arlian woman, wings 3" "status" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_sex(att, SEX_FEMALE)
+    char_set_hairc(att, 3)
+scene "an arlian woman, wings 4" "status" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_sex(att, SEX_FEMALE)
+    char_set_hairc(att, 4)
+scene "an arlian woman, wings 5" "status" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_sex(att, SEX_FEMALE)
+    char_set_hairc(att, 5)
+scene "an arlian woman, wings 6" "status" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_sex(att, SEX_FEMALE)
+    char_set_hairc(att, 6)
+scene "an arlian woman, wings 7" "status" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_sex(att, SEX_FEMALE)
+    char_set_hairc(att, 7)
+scene "an arlian woman, wings 8" "status" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_sex(att, SEX_FEMALE)
+    char_set_hairc(att, 8)
+scene "an arlian woman, wings 9" "status" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_sex(att, SEX_FEMALE)
+    char_set_hairc(att, 9)
+scene "an arlian woman, wings 10" "status" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_sex(att, SEX_FEMALE)
+    char_set_hairc(att, 10)
+scene "an arlian woman, wings 11" "status" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_sex(att, SEX_FEMALE)
+    char_set_hairc(att, 11)
+scene "an arlian woman, wings 12" "status" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_sex(att, SEX_FEMALE)
+    char_set_hairc(att, 12)
+scene "an arlian woman, wings 13" "status" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_sex(att, SEX_FEMALE)
+    char_set_hairc(att, 13)
+scene "eyes 0" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_eye(att, 0)
+scene "eyes 1" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_eye(att, 1)
+scene "eyes 2" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_eye(att, 2)
+scene "eyes 3" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_eye(att, 3)
+scene "eyes 4" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_eye(att, 4)
+scene "eyes 5" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_eye(att, 5)
+scene "eyes 6" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_eye(att, 6)
+scene "eyes 7" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_eye(att, 7)
+scene "eyes 8" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_eye(att, 8)
+scene "eyes 9" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_eye(att, 9)
+scene "eyes 10" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_eye(att, 10)
+scene "eyes 11" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_eye(att, 11)
+scene "skin 0" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_skin(att, 0)
+scene "skin 1" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_skin(att, 1)
+scene "skin 2" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_skin(att, 2)
+scene "skin 3" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_skin(att, 3)
+scene "skin 4" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_skin(att, 4)
+scene "skin 5" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_skin(att, 5)
+scene "skin 6" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_skin(att, 6)
+scene "skin 7" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_skin(att, 7)
+scene "skin 8" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_skin(att, 8)
+scene "skin 9" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_skin(att, 9)
+scene "skin 10" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_skin(att, 10)
+scene "skin 11" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_skin(att, 11)
+scene "a saiyan in PLR_TRANS1, hair 0" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_plr_set(att, player_flag::trans1, true)
+    char_set_hairl(att, 0)
+scene "a saiyan in PLR_TRANS1, hair 1" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_plr_set(att, player_flag::trans1, true)
+    char_set_hairl(att, 1)
+scene "a saiyan in PLR_TRANS1, hair 2" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_plr_set(att, player_flag::trans1, true)
+    char_set_hairl(att, 2)
+scene "a saiyan in PLR_TRANS1, hair 3" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_plr_set(att, player_flag::trans1, true)
+    char_set_hairl(att, 3)
+scene "a saiyan in PLR_TRANS1, hair 4" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_plr_set(att, player_flag::trans1, true)
+    char_set_hairl(att, 4)
+scene "a saiyan in PLR_TRANS2, hair 0" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_plr_set(att, player_flag::trans2, true)
+    char_set_hairl(att, 0)
+scene "a saiyan in PLR_TRANS2, hair 1" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_plr_set(att, player_flag::trans2, true)
+    char_set_hairl(att, 1)
+scene "a saiyan in PLR_TRANS2, hair 2" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_plr_set(att, player_flag::trans2, true)
+    char_set_hairl(att, 2)
+scene "a saiyan in PLR_TRANS2, hair 3" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_plr_set(att, player_flag::trans2, true)
+    char_set_hairl(att, 3)
+scene "a saiyan in PLR_TRANS2, hair 4" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_plr_set(att, player_flag::trans2, true)
+    char_set_hairl(att, 4)
+scene "disguised, skin 0, looked at" "look namek" seeds=1
+    char_plr_set(victim, player_flag::disguised, true)
+    char_set_skin(victim, 0)
+scene "disguised, skin 1, looked at" "look namek" seeds=1
+    char_plr_set(victim, player_flag::disguised, true)
+    char_set_skin(victim, 1)
+scene "disguised, skin 2, looked at" "look namek" seeds=1
+    char_plr_set(victim, player_flag::disguised, true)
+    char_set_skin(victim, 2)
+scene "disguised, skin 3, looked at" "look namek" seeds=1
+    char_plr_set(victim, player_flag::disguised, true)
+    char_set_skin(victim, 3)
+scene "disguised, skin 4, looked at" "look namek" seeds=1
+    char_plr_set(victim, player_flag::disguised, true)
+    char_set_skin(victim, 4)
+scene "disguised, skin 5, looked at" "look namek" seeds=1
+    char_plr_set(victim, player_flag::disguised, true)
+    char_set_skin(victim, 5)
+scene "disguised, skin 6, looked at" "look namek" seeds=1
+    char_plr_set(victim, player_flag::disguised, true)
+    char_set_skin(victim, 6)
+scene "disguised, skin 7, looked at" "look namek" seeds=1
+    char_plr_set(victim, player_flag::disguised, true)
+    char_set_skin(victim, 7)
+scene "disguised, skin 8, looked at" "look namek" seeds=1
+    char_plr_set(victim, player_flag::disguised, true)
+    char_set_skin(victim, 8)
+scene "disguised, skin 9, looked at" "look namek" seeds=1
+    char_plr_set(victim, player_flag::disguised, true)
+    char_set_skin(victim, 9)
+scene "disguised, skin 10, looked at" "look namek" seeds=1
+    char_plr_set(victim, player_flag::disguised, true)
+    char_set_skin(victim, 10)
+scene "disguised, skin 11, looked at" "look namek" seeds=1
+    char_plr_set(victim, player_flag::disguised, true)
+    char_set_skin(victim, 11)
+scene "amid SECT_INSIDE, 0 lava" "map" seeds=1
+    surrounded(SECT_INSIDE, 0)
+scene "amid SECT_INSIDE, 3 lava" "map" seeds=1
+    surrounded(SECT_INSIDE, 3)
+scene "amid SECT_INSIDE" "look" seeds=1
+    char_prf_set(att, pref_flag::autoexit, true)
+    char_prf_set(att, pref_flag::full_exit, false)
+    surrounded(SECT_INSIDE, 3)
+scene "amid SECT_FIELD, 0 lava" "map" seeds=1
+    surrounded(SECT_FIELD, 0)
+scene "amid SECT_FIELD, 3 lava" "map" seeds=1
+    surrounded(SECT_FIELD, 3)
+scene "amid SECT_FIELD" "look" seeds=1
+    char_prf_set(att, pref_flag::autoexit, true)
+    char_prf_set(att, pref_flag::full_exit, false)
+    surrounded(SECT_FIELD, 3)
+scene "amid SECT_DESERT, 0 lava" "map" seeds=1
+    surrounded(SECT_DESERT, 0)
+scene "amid SECT_DESERT, 3 lava" "map" seeds=1
+    surrounded(SECT_DESERT, 3)
+scene "amid SECT_DESERT" "look" seeds=1
+    char_prf_set(att, pref_flag::autoexit, true)
+    char_prf_set(att, pref_flag::full_exit, false)
+    surrounded(SECT_DESERT, 3)
+scene "amid SECT_CITY, 0 lava" "map" seeds=1
+    surrounded(SECT_CITY, 0)
+scene "amid SECT_CITY, 3 lava" "map" seeds=1
+    surrounded(SECT_CITY, 3)
+scene "amid SECT_CITY" "look" seeds=1
+    char_prf_set(att, pref_flag::autoexit, true)
+    char_prf_set(att, pref_flag::full_exit, false)
+    surrounded(SECT_CITY, 3)
+scene "amid SECT_FOREST, 0 lava" "map" seeds=1
+    surrounded(SECT_FOREST, 0)
+scene "amid SECT_FOREST, 3 lava" "map" seeds=1
+    surrounded(SECT_FOREST, 3)
+scene "amid SECT_FOREST" "look" seeds=1
+    char_prf_set(att, pref_flag::autoexit, true)
+    char_prf_set(att, pref_flag::full_exit, false)
+    surrounded(SECT_FOREST, 3)
+scene "amid SECT_MOUNTAIN, 0 lava" "map" seeds=1
+    surrounded(SECT_MOUNTAIN, 0)
+scene "amid SECT_MOUNTAIN, 3 lava" "map" seeds=1
+    surrounded(SECT_MOUNTAIN, 3)
+scene "amid SECT_MOUNTAIN" "look" seeds=1
+    char_prf_set(att, pref_flag::autoexit, true)
+    char_prf_set(att, pref_flag::full_exit, false)
+    surrounded(SECT_MOUNTAIN, 3)
+scene "amid SECT_HILLS, 0 lava" "map" seeds=1
+    surrounded(SECT_HILLS, 0)
+scene "amid SECT_HILLS, 3 lava" "map" seeds=1
+    surrounded(SECT_HILLS, 3)
+scene "amid SECT_HILLS" "look" seeds=1
+    char_prf_set(att, pref_flag::autoexit, true)
+    char_prf_set(att, pref_flag::full_exit, false)
+    surrounded(SECT_HILLS, 3)
+scene "amid SECT_FLYING, 0 lava" "map" seeds=1
+    surrounded(SECT_FLYING, 0)
+scene "amid SECT_FLYING, 3 lava" "map" seeds=1
+    surrounded(SECT_FLYING, 3)
+scene "amid SECT_FLYING" "look" seeds=1
+    char_prf_set(att, pref_flag::autoexit, true)
+    char_prf_set(att, pref_flag::full_exit, false)
+    surrounded(SECT_FLYING, 3)
+scene "amid SECT_WATER_NOSWIM, 0 lava" "map" seeds=1
+    surrounded(SECT_WATER_NOSWIM, 0)
+scene "amid SECT_WATER_NOSWIM, 3 lava" "map" seeds=1
+    surrounded(SECT_WATER_NOSWIM, 3)
+scene "amid SECT_WATER_NOSWIM" "look" seeds=1
+    char_prf_set(att, pref_flag::autoexit, true)
+    char_prf_set(att, pref_flag::full_exit, false)
+    surrounded(SECT_WATER_NOSWIM, 3)
+scene "amid SECT_WATER_SWIM, 0 lava" "map" seeds=1
+    surrounded(SECT_WATER_SWIM, 0)
+scene "amid SECT_WATER_SWIM, 3 lava" "map" seeds=1
+    surrounded(SECT_WATER_SWIM, 3)
+scene "amid SECT_WATER_SWIM" "look" seeds=1
+    char_prf_set(att, pref_flag::autoexit, true)
+    char_prf_set(att, pref_flag::full_exit, false)
+    surrounded(SECT_WATER_SWIM, 3)
+scene "amid SECT_SHOP, 0 lava" "map" seeds=1
+    surrounded(SECT_SHOP, 0)
+scene "amid SECT_SHOP, 3 lava" "map" seeds=1
+    surrounded(SECT_SHOP, 3)
+scene "amid SECT_SHOP" "look" seeds=1
+    char_prf_set(att, pref_flag::autoexit, true)
+    char_prf_set(att, pref_flag::full_exit, false)
+    surrounded(SECT_SHOP, 3)
+scene "amid SECT_IMPORTANT, 0 lava" "map" seeds=1
+    surrounded(SECT_IMPORTANT, 0)
+scene "amid SECT_IMPORTANT, 3 lava" "map" seeds=1
+    surrounded(SECT_IMPORTANT, 3)
+scene "amid SECT_IMPORTANT" "look" seeds=1
+    char_prf_set(att, pref_flag::autoexit, true)
+    char_prf_set(att, pref_flag::full_exit, false)
+    surrounded(SECT_IMPORTANT, 3)
+scene "amid SECT_SPACE, 0 lava" "map" seeds=1
+    surrounded(SECT_SPACE, 0)
+scene "amid SECT_SPACE, 3 lava" "map" seeds=1
+    surrounded(SECT_SPACE, 3)
+scene "amid SECT_SPACE" "look" seeds=1
+    char_prf_set(att, pref_flag::autoexit, true)
+    char_prf_set(att, pref_flag::full_exit, false)
+    surrounded(SECT_SPACE, 3)
+scene "amid SECT_UNDERWATER, 0 lava" "map" seeds=1
+    surrounded(SECT_UNDERWATER, 0)
+scene "amid SECT_UNDERWATER, 3 lava" "map" seeds=1
+    surrounded(SECT_UNDERWATER, 3)
+scene "amid SECT_UNDERWATER" "look" seeds=1
+    char_prf_set(att, pref_flag::autoexit, true)
+    char_prf_set(att, pref_flag::full_exit, false)
+    surrounded(SECT_UNDERWATER, 3)
+scene "amid water" "map" seeds=1
+    surrounded(SECT_FIELD, -1)
+scene "amid closed doors" "map" seeds=1
+    surrounded(SECT_FIELD, 0, exit_flag::isdoor | exit_flag::closed)
+scene "amid closed doors" "look" seeds=1
+    char_prf_set(att, pref_flag::autoexit, true)
+    char_prf_set(att, pref_flag::full_exit, false)
+    surrounded(SECT_FIELD, 0, exit_flag::isdoor | exit_flag::closed)
+scene "amid closed doors" "exits" seeds=1
+    surrounded(SECT_FIELD, 0, exit_flag::isdoor | exit_flag::closed)
+scene "immortal, amid closed doors" "exits" seeds=1
+    char_set_admlevel(att, 5)
+    surrounded(SECT_FIELD, 0, exit_flag::isdoor | exit_flag::closed)
+scene "amid closed doors, nodec" "exits" seeds=1
+    char_prf_set(att, pref_flag::nodec, true)
+    surrounded(SECT_FIELD, 0, exit_flag::isdoor | exit_flag::closed)
+scene "amid secret doors" "map" seeds=1
+    surrounded(SECT_FIELD, 0, exit_flag::isdoor | exit_flag::closed | exit_flag::secret)
+scene "amid secret doors" "look" seeds=1
+    char_prf_set(att, pref_flag::autoexit, true)
+    char_prf_set(att, pref_flag::full_exit, false)
+    surrounded(SECT_FIELD, 0, exit_flag::isdoor | exit_flag::closed | exit_flag::secret)
+scene "amid secret doors" "exits" seeds=1
+    surrounded(SECT_FIELD, 0, exit_flag::isdoor | exit_flag::closed | exit_flag::secret)
+scene "immortal, amid secret doors" "exits" seeds=1
+    char_set_admlevel(att, 5)
+    surrounded(SECT_FIELD, 0, exit_flag::isdoor | exit_flag::closed | exit_flag::secret)
+scene "amid secret doors, nodec" "exits" seeds=1
+    char_prf_set(att, pref_flag::nodec, true)
+    surrounded(SECT_FIELD, 0, exit_flag::isdoor | exit_flag::closed | exit_flag::secret)
+scene "amid locked doors" "map" seeds=1
+    surrounded(SECT_FIELD, 0, exit_flag::isdoor | exit_flag::closed | exit_flag::locked | exit_flag::pickproof)
+scene "amid locked doors" "look" seeds=1
+    char_prf_set(att, pref_flag::autoexit, true)
+    char_prf_set(att, pref_flag::full_exit, false)
+    surrounded(SECT_FIELD, 0, exit_flag::isdoor | exit_flag::closed | exit_flag::locked | exit_flag::pickproof)
+scene "amid locked doors" "exits" seeds=1
+    surrounded(SECT_FIELD, 0, exit_flag::isdoor | exit_flag::closed | exit_flag::locked | exit_flag::pickproof)
+scene "immortal, amid locked doors" "exits" seeds=1
+    char_set_admlevel(att, 5)
+    surrounded(SECT_FIELD, 0, exit_flag::isdoor | exit_flag::closed | exit_flag::locked | exit_flag::pickproof)
+scene "amid locked doors, nodec" "exits" seeds=1
+    char_prf_set(att, pref_flag::nodec, true)
+    surrounded(SECT_FIELD, 0, exit_flag::isdoor | exit_flag::closed | exit_flag::locked | exit_flag::pickproof)
+scene "amid open doors" "map" seeds=1
+    surrounded(SECT_FIELD, 0, exit_flag::isdoor)
+scene "amid open doors" "look" seeds=1
+    char_prf_set(att, pref_flag::autoexit, true)
+    char_prf_set(att, pref_flag::full_exit, false)
+    surrounded(SECT_FIELD, 0, exit_flag::isdoor)
+scene "amid open doors" "exits" seeds=1
+    surrounded(SECT_FIELD, 0, exit_flag::isdoor)
+scene "immortal, amid open doors" "exits" seeds=1
+    char_set_admlevel(att, 5)
+    surrounded(SECT_FIELD, 0, exit_flag::isdoor)
+scene "amid open doors, nodec" "exits" seeds=1
+    char_prf_set(att, pref_flag::nodec, true)
+    surrounded(SECT_FIELD, 0, exit_flag::isdoor)
+scene "amid open secret doors" "map" seeds=1
+    surrounded(SECT_FIELD, 0, exit_flag::isdoor | exit_flag::secret)
+scene "amid open secret doors" "look" seeds=1
+    char_prf_set(att, pref_flag::autoexit, true)
+    char_prf_set(att, pref_flag::full_exit, false)
+    surrounded(SECT_FIELD, 0, exit_flag::isdoor | exit_flag::secret)
+scene "amid open secret doors" "exits" seeds=1
+    surrounded(SECT_FIELD, 0, exit_flag::isdoor | exit_flag::secret)
+scene "immortal, amid open secret doors" "exits" seeds=1
+    char_set_admlevel(att, 5)
+    surrounded(SECT_FIELD, 0, exit_flag::isdoor | exit_flag::secret)
+scene "amid open secret doors, nodec" "exits" seeds=1
+    char_prf_set(att, pref_flag::nodec, true)
+    surrounded(SECT_FIELD, 0, exit_flag::isdoor | exit_flag::secret)
+scene "immortal, amid doors called 'doors'" "exits" seeds=1
+    char_set_admlevel(att, 5)
+    surrounded(SECT_FIELD, 0, exit_flag::isdoor, "doors")
+scene "immortal, amid doors called 'undefined'" "exits" seeds=1
+    char_set_admlevel(att, 5)
+    surrounded(SECT_FIELD, 0, exit_flag::isdoor, "undefined")
+scene "immortal, amid doors called ''" "exits" seeds=1
+    char_set_admlevel(att, 5)
+    surrounded(SECT_FIELD, 0, exit_flag::isdoor, "")
+scene "amid closed doors, shown closed" "exits" seeds=1
+    world.config_info.play.disp_closed_doors = 1
+    surrounded(SECT_FIELD, 0, exit_flag::isdoor | exit_flag::closed)
+scene "amid closed doors, shown closed, unnamed" "exits" seeds=1
+    world.config_info.play.disp_closed_doors = 1
+    surrounded(SECT_FIELD, 0, exit_flag::isdoor | exit_flag::closed, "")
+scene "amid dark rooms" "exits" seeds=1
+    surrounded(SECT_FIELD)
+    for r in {51, 52, 53, 54, 55, 56, 81, 82, 83, 84, 85, 86}
+        room_set_flag(r, room_flag::dark, true)
+scene "amid dark rooms, with a light" "exits" seeds=1
+    surrounded(SECT_FIELD)
+    for r in {51, 52, 53, 54, 55, 56, 81, 82, 83, 84, 85, 86}
+        room_set_flag(r, room_flag::dark, true)
+    let l = read_object(70)
+    obj_set_type_flag(l, ITEM_LIGHT)
+    obj_set_value(l, VAL_LIGHT_HOURS, 5)
+    equip_char(att, l, WEAR_EYE)
+scene "amid dark rooms, glowing" "exits" seeds=1
+    surrounded(SECT_FIELD)
+    for r in {51, 52, 53, 54, 55, 56, 81, 82, 83, 84, 85, 86}
+        room_set_flag(r, room_flag::dark, true)
+    char_plr_set(att, player_flag::auralight, true)
+scene "with no exits" "exits" seeds=1
+    for d in range(0, NUM_OF_DIRS)
+        room_set_dir_option(ARENA, d, nullptr)
+scene "blind" "exits" seeds=1
+    char_aff_set(att, aff_flag::blind, true)
+scene "eyes closed" "exits" seeds=1
+    char_plr_set(att, player_flag::eyec, true)
+scene "in the dark" "exits" seeds=1
+    room_set_flag(ARENA, room_flag::dark, true)
+scene "in a house " "exits" seeds=1
+    room_set_flag(ARENA, room_flag::house, true)
+scene "in a house" "look" seeds=1
+    room_set_flag(ARENA, room_flag::house, true)
+scene "in a house ROOM_GARDEN1" "exits" seeds=1
+    room_set_flag(ARENA, room_flag::house, true)
+    room_set_flag(ARENA, room_flag::garden1, true)
+scene "in ROOM_GARDEN1" "look" seeds=1
+    room_set_flag(ARENA, room_flag::garden1, true)
+scene "in a house ROOM_GARDEN2" "exits" seeds=1
+    room_set_flag(ARENA, room_flag::house, true)
+    room_set_flag(ARENA, room_flag::garden2, true)
+scene "in ROOM_GARDEN2" "look" seeds=1
+    room_set_flag(ARENA, room_flag::garden2, true)
+scene "with buoys (1, 0, 0)" "exits" seeds=1
+    char_set_radar1(att, ARENA)
+    char_set_radar2(att, 0)
+    char_set_radar3(att, 0)
+scene "with buoys (0, 1, 0)" "exits" seeds=1
+    char_set_radar1(att, 0)
+    char_set_radar2(att, ARENA)
+    char_set_radar3(att, 0)
+scene "with buoys (0, 0, 1)" "exits" seeds=1
+    char_set_radar1(att, 0)
+    char_set_radar2(att, 0)
+    char_set_radar3(att, ARENA)
+scene "with buoys (1, 1, 0)" "exits" seeds=1
+    char_set_radar1(att, ARENA)
+    char_set_radar2(att, ARENA)
+    char_set_radar3(att, 0)
+scene "with buoys (1, 0, 1)" "exits" seeds=1
+    char_set_radar1(att, ARENA)
+    char_set_radar2(att, 0)
+    char_set_radar3(att, ARENA)
+scene "with buoys (0, 1, 1)" "exits" seeds=1
+    char_set_radar1(att, 0)
+    char_set_radar2(att, ARENA)
+    char_set_radar3(att, ARENA)
+scene "with buoys (1, 1, 1)" "exits" seeds=1
+    char_set_radar1(att, ARENA)
+    char_set_radar2(att, ARENA)
+    char_set_radar3(att, ARENA)
+scene "with all buoys in room 0" "exits" seeds=1
+    char_from_room(att)
+    char_to_room(att, 0)
+    char_set_radar1(att, 0)
+    char_set_radar2(att, 0)
+    char_set_radar3(att, 0)
+scene "plainly" "autoexit" seeds=1
+scene "plainly" "autoexit off" seeds=1
+scene "plainly" "autoexit normal" seeds=1
+scene "plainly" "autoexit complete" seeds=1
+scene "plainly" "autoexit n/a" seeds=1
+scene "plainly" "autoexit xyz" seeds=1
+scene "with room flags shown" "look" seeds=1
+    char_prf_set(att, pref_flag::roomflags, true)
+scene "with room flags shown, nodec" "look" seeds=1
+    char_prf_set(att, pref_flag::roomflags, true)
+    char_prf_set(att, pref_flag::nodec, true)
+scene "on ROOM_EARTH" "look" seeds=1
+    room_set_flag(ARENA, room_flag::earth, true)
+scene "on ROOM_CERRIA" "look" seeds=1
+    room_set_flag(ARENA, room_flag::cerria, true)
+scene "on ROOM_AETHER" "look" seeds=1
+    room_set_flag(ARENA, room_flag::aether, true)
+scene "on ROOM_FRIGID" "look" seeds=1
+    room_set_flag(ARENA, room_flag::frigid, true)
+scene "on ROOM_SPACE" "look" seeds=1
+    room_set_flag(ARENA, room_flag::space, true)
+scene "on ROOM_VEGETA" "look" seeds=1
+    room_set_flag(ARENA, room_flag::vegeta, true)
+scene "on ROOM_NAMEK" "look" seeds=1
+    room_set_flag(ARENA, room_flag::namek, true)
+scene "on ROOM_KONACK" "look" seeds=1
+    room_set_flag(ARENA, room_flag::konack, true)
+scene "on ROOM_NEO" "look" seeds=1
+    room_set_flag(ARENA, room_flag::neo, true)
+scene "on ROOM_AL" "look" seeds=1
+    room_set_flag(ARENA, room_flag::al, true)
+scene "on ROOM_HELL" "look" seeds=1
+    room_set_flag(ARENA, room_flag::hell, true)
+scene "on ROOM_RHELL" "look" seeds=1
+    room_set_flag(ARENA, room_flag::rhell, true)
+scene "on ROOM_YARDRAT" "look" seeds=1
+    room_set_flag(ARENA, room_flag::yardrat, true)
+scene "on ROOM_KANASSA" "look" seeds=1
+    room_set_flag(ARENA, room_flag::kanassa, true)
+scene "on ROOM_ARLIA" "look" seeds=1
+    room_set_flag(ARENA, room_flag::arlia, true)
+scene "on ROOM_REGEN" "look" seeds=1
+    room_set_flag(ARENA, room_flag::regen, true)
+scene "on ROOM_AURA" "look" seeds=1
+    room_set_flag(ARENA, room_flag::aura, true)
+scene "on ROOM_HBTC" "look" seeds=1
+    room_set_flag(ARENA, room_flag::hbtc, true)
+scene "at gravity 10" "look" seeds=1
+    room_set_gravity(ARENA, 10)
+scene "at gravity 20" "look" seeds=1
+    room_set_gravity(ARENA, 20)
+scene "at gravity 30" "look" seeds=1
+    room_set_gravity(ARENA, 30)
+scene "at gravity 40" "look" seeds=1
+    room_set_gravity(ARENA, 40)
+scene "at gravity 50" "look" seeds=1
+    room_set_gravity(ARENA, 50)
+scene "at gravity 100" "look" seeds=1
+    room_set_gravity(ARENA, 100)
+scene "at gravity 200" "look" seeds=1
+    room_set_gravity(ARENA, 200)
+scene "at gravity 300" "look" seeds=1
+    room_set_gravity(ARENA, 300)
+scene "at gravity 400" "look" seeds=1
+    room_set_gravity(ARENA, 400)
+scene "at gravity 500" "look" seeds=1
+    room_set_gravity(ARENA, 500)
+scene "at gravity 1000" "look" seeds=1
+    room_set_gravity(ARENA, 1000)
+scene "at gravity 5000" "look" seeds=1
+    room_set_gravity(ARENA, 5000)
+scene "at gravity 10000" "look" seeds=1
+    room_set_gravity(ARENA, 10000)
+scene "at gravity 7" "look" seeds=1
+    room_set_gravity(ARENA, 7)
+scene "briefly" "look" seeds=1
+    char_prf_set(att, pref_flag::brief, true)
+scene "briefly, in a death room" "look" seeds=1
+    char_prf_set(att, pref_flag::brief, true)
+    room_set_flag(ARENA, room_flag::death, true)
+scene "in SECT_INSIDE damaged 1" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_INSIDE)
+    room_set_dmg(ARENA, 1)
+scene "in SECT_INSIDE damaged 3" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_INSIDE)
+    room_set_dmg(ARENA, 3)
+scene "in SECT_INSIDE damaged 5" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_INSIDE)
+    room_set_dmg(ARENA, 5)
+scene "in SECT_INSIDE damaged 8" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_INSIDE)
+    room_set_dmg(ARENA, 8)
+scene "in SECT_INSIDE damaged 15" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_INSIDE)
+    room_set_dmg(ARENA, 15)
+scene "in SECT_INSIDE damaged 25" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_INSIDE)
+    room_set_dmg(ARENA, 25)
+scene "in SECT_INSIDE damaged 40" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_INSIDE)
+    room_set_dmg(ARENA, 40)
+scene "in SECT_INSIDE damaged 60" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_INSIDE)
+    room_set_dmg(ARENA, 60)
+scene "in SECT_INSIDE damaged 90" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_INSIDE)
+    room_set_dmg(ARENA, 90)
+scene "in SECT_INSIDE damaged 100" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_INSIDE)
+    room_set_dmg(ARENA, 100)
+scene "in SECT_CITY damaged 1" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_CITY)
+    room_set_dmg(ARENA, 1)
+scene "in SECT_CITY damaged 3" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_CITY)
+    room_set_dmg(ARENA, 3)
+scene "in SECT_CITY damaged 5" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_CITY)
+    room_set_dmg(ARENA, 5)
+scene "in SECT_CITY damaged 8" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_CITY)
+    room_set_dmg(ARENA, 8)
+scene "in SECT_CITY damaged 15" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_CITY)
+    room_set_dmg(ARENA, 15)
+scene "in SECT_CITY damaged 25" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_CITY)
+    room_set_dmg(ARENA, 25)
+scene "in SECT_CITY damaged 40" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_CITY)
+    room_set_dmg(ARENA, 40)
+scene "in SECT_CITY damaged 60" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_CITY)
+    room_set_dmg(ARENA, 60)
+scene "in SECT_CITY damaged 90" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_CITY)
+    room_set_dmg(ARENA, 90)
+scene "in SECT_CITY damaged 100" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_CITY)
+    room_set_dmg(ARENA, 100)
+scene "in SECT_FOREST damaged 1" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_FOREST)
+    room_set_dmg(ARENA, 1)
+scene "in SECT_FOREST damaged 3" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_FOREST)
+    room_set_dmg(ARENA, 3)
+scene "in SECT_FOREST damaged 5" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_FOREST)
+    room_set_dmg(ARENA, 5)
+scene "in SECT_FOREST damaged 8" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_FOREST)
+    room_set_dmg(ARENA, 8)
+scene "in SECT_FOREST damaged 15" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_FOREST)
+    room_set_dmg(ARENA, 15)
+scene "in SECT_FOREST damaged 25" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_FOREST)
+    room_set_dmg(ARENA, 25)
+scene "in SECT_FOREST damaged 40" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_FOREST)
+    room_set_dmg(ARENA, 40)
+scene "in SECT_FOREST damaged 60" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_FOREST)
+    room_set_dmg(ARENA, 60)
+scene "in SECT_FOREST damaged 90" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_FOREST)
+    room_set_dmg(ARENA, 90)
+scene "in SECT_FOREST damaged 100" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_FOREST)
+    room_set_dmg(ARENA, 100)
+scene "in SECT_MOUNTAIN damaged 1" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_MOUNTAIN)
+    room_set_dmg(ARENA, 1)
+scene "in SECT_MOUNTAIN damaged 3" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_MOUNTAIN)
+    room_set_dmg(ARENA, 3)
+scene "in SECT_MOUNTAIN damaged 5" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_MOUNTAIN)
+    room_set_dmg(ARENA, 5)
+scene "in SECT_MOUNTAIN damaged 8" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_MOUNTAIN)
+    room_set_dmg(ARENA, 8)
+scene "in SECT_MOUNTAIN damaged 15" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_MOUNTAIN)
+    room_set_dmg(ARENA, 15)
+scene "in SECT_MOUNTAIN damaged 25" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_MOUNTAIN)
+    room_set_dmg(ARENA, 25)
+scene "in SECT_MOUNTAIN damaged 40" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_MOUNTAIN)
+    room_set_dmg(ARENA, 40)
+scene "in SECT_MOUNTAIN damaged 60" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_MOUNTAIN)
+    room_set_dmg(ARENA, 60)
+scene "in SECT_MOUNTAIN damaged 90" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_MOUNTAIN)
+    room_set_dmg(ARENA, 90)
+scene "in SECT_MOUNTAIN damaged 100" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_MOUNTAIN)
+    room_set_dmg(ARENA, 100)
+scene "in SECT_WATER_SWIM damaged 1" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_WATER_SWIM)
+    room_set_dmg(ARENA, 1)
+scene "in SECT_WATER_SWIM damaged 3" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_WATER_SWIM)
+    room_set_dmg(ARENA, 3)
+scene "in SECT_WATER_SWIM damaged 5" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_WATER_SWIM)
+    room_set_dmg(ARENA, 5)
+scene "in SECT_WATER_SWIM damaged 8" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_WATER_SWIM)
+    room_set_dmg(ARENA, 8)
+scene "in SECT_WATER_SWIM damaged 15" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_WATER_SWIM)
+    room_set_dmg(ARENA, 15)
+scene "in SECT_WATER_SWIM damaged 25" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_WATER_SWIM)
+    room_set_dmg(ARENA, 25)
+scene "in SECT_WATER_SWIM damaged 40" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_WATER_SWIM)
+    room_set_dmg(ARENA, 40)
+scene "in SECT_WATER_SWIM damaged 60" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_WATER_SWIM)
+    room_set_dmg(ARENA, 60)
+scene "in SECT_WATER_SWIM damaged 90" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_WATER_SWIM)
+    room_set_dmg(ARENA, 90)
+scene "in SECT_WATER_SWIM damaged 100" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_WATER_SWIM)
+    room_set_dmg(ARENA, 100)
+scene "in SECT_FLYING damaged 1" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_FLYING)
+    room_set_dmg(ARENA, 1)
+scene "in SECT_FLYING damaged 3" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_FLYING)
+    room_set_dmg(ARENA, 3)
+scene "in SECT_FLYING damaged 5" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_FLYING)
+    room_set_dmg(ARENA, 5)
+scene "in SECT_FLYING damaged 8" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_FLYING)
+    room_set_dmg(ARENA, 8)
+scene "in SECT_FLYING damaged 15" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_FLYING)
+    room_set_dmg(ARENA, 15)
+scene "in SECT_FLYING damaged 25" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_FLYING)
+    room_set_dmg(ARENA, 25)
+scene "in SECT_FLYING damaged 40" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_FLYING)
+    room_set_dmg(ARENA, 40)
+scene "in SECT_FLYING damaged 60" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_FLYING)
+    room_set_dmg(ARENA, 60)
+scene "in SECT_FLYING damaged 90" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_FLYING)
+    room_set_dmg(ARENA, 90)
+scene "in SECT_FLYING damaged 100" "look" seeds=1
+    room_set_sector_type(ARENA, SECT_FLYING)
+    room_set_dmg(ARENA, 100)
+scene "with ground effect 3" "look" seeds=1
+    room_set_geffect(ARENA, 3)
+scene "with ground effect 7" "look" seeds=1
+    room_set_geffect(ARENA, 7)
+scene "with ground effect -1" "look" seeds=1
+    room_set_geffect(ARENA, -1)
+scene "nodec" "look" seeds=1
+    char_prf_set(att, pref_flag::nodec, true)
+scene "sleeping" "look" seeds=1
+    char_set_position(att, POS_SLEEPING)
+scene "stunned" "look" seeds=1
+    char_set_position(att, POS_STUNNED)
+scene "blind" "look" seeds=1
+    char_aff_set(att, aff_flag::blind, true)
+scene "eyes closed" "look" seeds=1
+    char_plr_set(att, player_flag::eyec, true)
+scene "in the dark" "look" seeds=1
+    room_set_flag(ARENA, room_flag::dark, true)
+scene "Sayla a RACE_HUMAN, look 0" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairl(att, 0)
+    char_set_hairs(att, 0)
+    char_set_hairc(att, 0)
+    char_set_eye(att, 0)
+    char_set_skin(att, 0)
+scene "Sayla a RACE_HUMAN, look 1" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairl(att, 1)
+    char_set_hairs(att, 2)
+    char_set_hairc(att, 2)
+    char_set_eye(att, 2)
+    char_set_skin(att, 2)
+scene "Sayla a RACE_HUMAN, look 2" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairl(att, 2)
+    char_set_hairs(att, 4)
+    char_set_hairc(att, 4)
+    char_set_eye(att, 4)
+    char_set_skin(att, 4)
+scene "Sayla a RACE_HUMAN, look 3" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairl(att, 3)
+    char_set_hairs(att, 6)
+    char_set_hairc(att, 6)
+    char_set_eye(att, 6)
+    char_set_skin(att, 6)
+scene "Sayla a RACE_HUMAN, look 4" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairl(att, 4)
+    char_set_hairs(att, 8)
+    char_set_hairc(att, 8)
+    char_set_eye(att, 8)
+    char_set_skin(att, 8)
+scene "Sayla a RACE_HUMAN, look 5" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairl(att, 5)
+    char_set_hairs(att, 10)
+    char_set_hairc(att, 10)
+    char_set_eye(att, 10)
+    char_set_skin(att, 10)
+scene "Sayla a RACE_HUMAN, colour 6" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairs(att, 6)
+    char_set_hairc(att, 6)
+    char_set_eye(att, 6)
+    char_set_skin(att, 6)
+scene "Sayla a RACE_HUMAN, colour 8" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairs(att, 8)
+    char_set_hairc(att, 8)
+    char_set_eye(att, 8)
+    char_set_skin(att, 8)
+scene "Sayla a RACE_HUMAN, colour 10" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairs(att, 10)
+    char_set_hairc(att, 10)
+    char_set_eye(att, 10)
+    char_set_skin(att, 10)
+scene "Sayla a RACE_HUMAN, colour 12" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairs(att, 12)
+    char_set_hairc(att, 12)
+    char_set_eye(att, 12)
+    char_set_skin(att, 12)
+scene "Sayla a RACE_HUMAN, colour 14" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_set_hairs(att, 14)
+    char_set_hairc(att, 14)
+    char_set_eye(att, 14)
+    char_set_skin(att, 14)
+scene "Sayla a RACE_SAIYAN, look 0" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_set_hairl(att, 0)
+    char_set_hairs(att, 0)
+    char_set_hairc(att, 0)
+    char_set_eye(att, 0)
+    char_set_skin(att, 0)
+scene "Sayla a RACE_SAIYAN, look 1" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_set_hairl(att, 1)
+    char_set_hairs(att, 2)
+    char_set_hairc(att, 2)
+    char_set_eye(att, 2)
+    char_set_skin(att, 2)
+scene "Sayla a RACE_SAIYAN, look 2" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_set_hairl(att, 2)
+    char_set_hairs(att, 4)
+    char_set_hairc(att, 4)
+    char_set_eye(att, 4)
+    char_set_skin(att, 4)
+scene "Sayla a RACE_SAIYAN, look 3" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_set_hairl(att, 3)
+    char_set_hairs(att, 6)
+    char_set_hairc(att, 6)
+    char_set_eye(att, 6)
+    char_set_skin(att, 6)
+scene "Sayla a RACE_SAIYAN, look 4" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_set_hairl(att, 4)
+    char_set_hairs(att, 8)
+    char_set_hairc(att, 8)
+    char_set_eye(att, 8)
+    char_set_skin(att, 8)
+scene "Sayla a RACE_SAIYAN, look 5" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_set_hairl(att, 5)
+    char_set_hairs(att, 10)
+    char_set_hairc(att, 10)
+    char_set_eye(att, 10)
+    char_set_skin(att, 10)
+scene "Sayla a RACE_SAIYAN, colour 6" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_set_hairs(att, 6)
+    char_set_hairc(att, 6)
+    char_set_eye(att, 6)
+    char_set_skin(att, 6)
+scene "Sayla a RACE_SAIYAN, colour 8" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_set_hairs(att, 8)
+    char_set_hairc(att, 8)
+    char_set_eye(att, 8)
+    char_set_skin(att, 8)
+scene "Sayla a RACE_SAIYAN, colour 10" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_set_hairs(att, 10)
+    char_set_hairc(att, 10)
+    char_set_eye(att, 10)
+    char_set_skin(att, 10)
+scene "Sayla a RACE_SAIYAN, colour 12" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_set_hairs(att, 12)
+    char_set_hairc(att, 12)
+    char_set_eye(att, 12)
+    char_set_skin(att, 12)
+scene "Sayla a RACE_SAIYAN, colour 14" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_set_hairs(att, 14)
+    char_set_hairc(att, 14)
+    char_set_eye(att, 14)
+    char_set_skin(att, 14)
+scene "Sayla a RACE_DEMON, look 0" "status" seeds=1
+    char_set_race(att, RACE_DEMON)
+    char_set_hairl(att, 0)
+    char_set_hairs(att, 0)
+    char_set_hairc(att, 0)
+    char_set_eye(att, 0)
+    char_set_skin(att, 0)
+scene "Sayla a RACE_DEMON, look 1" "status" seeds=1
+    char_set_race(att, RACE_DEMON)
+    char_set_hairl(att, 1)
+    char_set_hairs(att, 2)
+    char_set_hairc(att, 2)
+    char_set_eye(att, 2)
+    char_set_skin(att, 2)
+scene "Sayla a RACE_DEMON, look 2" "status" seeds=1
+    char_set_race(att, RACE_DEMON)
+    char_set_hairl(att, 2)
+    char_set_hairs(att, 4)
+    char_set_hairc(att, 4)
+    char_set_eye(att, 4)
+    char_set_skin(att, 4)
+scene "Sayla a RACE_DEMON, look 3" "status" seeds=1
+    char_set_race(att, RACE_DEMON)
+    char_set_hairl(att, 3)
+    char_set_hairs(att, 6)
+    char_set_hairc(att, 6)
+    char_set_eye(att, 6)
+    char_set_skin(att, 6)
+scene "Sayla a RACE_DEMON, look 4" "status" seeds=1
+    char_set_race(att, RACE_DEMON)
+    char_set_hairl(att, 4)
+    char_set_hairs(att, 8)
+    char_set_hairc(att, 8)
+    char_set_eye(att, 8)
+    char_set_skin(att, 8)
+scene "Sayla a RACE_DEMON, look 5" "status" seeds=1
+    char_set_race(att, RACE_DEMON)
+    char_set_hairl(att, 5)
+    char_set_hairs(att, 10)
+    char_set_hairc(att, 10)
+    char_set_eye(att, 10)
+    char_set_skin(att, 10)
+scene "Sayla a RACE_DEMON, colour 6" "status" seeds=1
+    char_set_race(att, RACE_DEMON)
+    char_set_hairs(att, 6)
+    char_set_hairc(att, 6)
+    char_set_eye(att, 6)
+    char_set_skin(att, 6)
+scene "Sayla a RACE_DEMON, colour 8" "status" seeds=1
+    char_set_race(att, RACE_DEMON)
+    char_set_hairs(att, 8)
+    char_set_hairc(att, 8)
+    char_set_eye(att, 8)
+    char_set_skin(att, 8)
+scene "Sayla a RACE_DEMON, colour 10" "status" seeds=1
+    char_set_race(att, RACE_DEMON)
+    char_set_hairs(att, 10)
+    char_set_hairc(att, 10)
+    char_set_eye(att, 10)
+    char_set_skin(att, 10)
+scene "Sayla a RACE_DEMON, colour 12" "status" seeds=1
+    char_set_race(att, RACE_DEMON)
+    char_set_hairs(att, 12)
+    char_set_hairc(att, 12)
+    char_set_eye(att, 12)
+    char_set_skin(att, 12)
+scene "Sayla a RACE_DEMON, colour 14" "status" seeds=1
+    char_set_race(att, RACE_DEMON)
+    char_set_hairs(att, 14)
+    char_set_hairc(att, 14)
+    char_set_eye(att, 14)
+    char_set_skin(att, 14)
+scene "Sayla a RACE_ICER, look 0" "status" seeds=1
+    char_set_race(att, RACE_ICER)
+    char_set_hairl(att, 0)
+    char_set_hairs(att, 0)
+    char_set_hairc(att, 0)
+    char_set_eye(att, 0)
+    char_set_skin(att, 0)
+scene "Sayla a RACE_ICER, look 1" "status" seeds=1
+    char_set_race(att, RACE_ICER)
+    char_set_hairl(att, 1)
+    char_set_hairs(att, 2)
+    char_set_hairc(att, 2)
+    char_set_eye(att, 2)
+    char_set_skin(att, 2)
+scene "Sayla a RACE_ICER, look 2" "status" seeds=1
+    char_set_race(att, RACE_ICER)
+    char_set_hairl(att, 2)
+    char_set_hairs(att, 4)
+    char_set_hairc(att, 4)
+    char_set_eye(att, 4)
+    char_set_skin(att, 4)
+scene "Sayla a RACE_ICER, look 3" "status" seeds=1
+    char_set_race(att, RACE_ICER)
+    char_set_hairl(att, 3)
+    char_set_hairs(att, 6)
+    char_set_hairc(att, 6)
+    char_set_eye(att, 6)
+    char_set_skin(att, 6)
+scene "Sayla a RACE_ICER, look 4" "status" seeds=1
+    char_set_race(att, RACE_ICER)
+    char_set_hairl(att, 4)
+    char_set_hairs(att, 8)
+    char_set_hairc(att, 8)
+    char_set_eye(att, 8)
+    char_set_skin(att, 8)
+scene "Sayla a RACE_ICER, look 5" "status" seeds=1
+    char_set_race(att, RACE_ICER)
+    char_set_hairl(att, 5)
+    char_set_hairs(att, 10)
+    char_set_hairc(att, 10)
+    char_set_eye(att, 10)
+    char_set_skin(att, 10)
+scene "Sayla a RACE_ICER, colour 6" "status" seeds=1
+    char_set_race(att, RACE_ICER)
+    char_set_hairs(att, 6)
+    char_set_hairc(att, 6)
+    char_set_eye(att, 6)
+    char_set_skin(att, 6)
+scene "Sayla a RACE_ICER, colour 8" "status" seeds=1
+    char_set_race(att, RACE_ICER)
+    char_set_hairs(att, 8)
+    char_set_hairc(att, 8)
+    char_set_eye(att, 8)
+    char_set_skin(att, 8)
+scene "Sayla a RACE_ICER, colour 10" "status" seeds=1
+    char_set_race(att, RACE_ICER)
+    char_set_hairs(att, 10)
+    char_set_hairc(att, 10)
+    char_set_eye(att, 10)
+    char_set_skin(att, 10)
+scene "Sayla a RACE_ICER, colour 12" "status" seeds=1
+    char_set_race(att, RACE_ICER)
+    char_set_hairs(att, 12)
+    char_set_hairc(att, 12)
+    char_set_eye(att, 12)
+    char_set_skin(att, 12)
+scene "Sayla a RACE_ICER, colour 14" "status" seeds=1
+    char_set_race(att, RACE_ICER)
+    char_set_hairs(att, 14)
+    char_set_hairc(att, 14)
+    char_set_eye(att, 14)
+    char_set_skin(att, 14)
+scene "Sayla a RACE_NAMEK, look 0" "status" seeds=1
+    char_set_race(att, RACE_NAMEK)
+    char_set_hairl(att, 0)
+    char_set_hairs(att, 0)
+    char_set_hairc(att, 0)
+    char_set_eye(att, 0)
+    char_set_skin(att, 0)
+scene "Sayla a RACE_NAMEK, look 1" "status" seeds=1
+    char_set_race(att, RACE_NAMEK)
+    char_set_hairl(att, 1)
+    char_set_hairs(att, 2)
+    char_set_hairc(att, 2)
+    char_set_eye(att, 2)
+    char_set_skin(att, 2)
+scene "Sayla a RACE_NAMEK, look 2" "status" seeds=1
+    char_set_race(att, RACE_NAMEK)
+    char_set_hairl(att, 2)
+    char_set_hairs(att, 4)
+    char_set_hairc(att, 4)
+    char_set_eye(att, 4)
+    char_set_skin(att, 4)
+scene "Sayla a RACE_NAMEK, look 3" "status" seeds=1
+    char_set_race(att, RACE_NAMEK)
+    char_set_hairl(att, 3)
+    char_set_hairs(att, 6)
+    char_set_hairc(att, 6)
+    char_set_eye(att, 6)
+    char_set_skin(att, 6)
+scene "Sayla a RACE_NAMEK, look 4" "status" seeds=1
+    char_set_race(att, RACE_NAMEK)
+    char_set_hairl(att, 4)
+    char_set_hairs(att, 8)
+    char_set_hairc(att, 8)
+    char_set_eye(att, 8)
+    char_set_skin(att, 8)
+scene "Sayla a RACE_NAMEK, look 5" "status" seeds=1
+    char_set_race(att, RACE_NAMEK)
+    char_set_hairl(att, 5)
+    char_set_hairs(att, 10)
+    char_set_hairc(att, 10)
+    char_set_eye(att, 10)
+    char_set_skin(att, 10)
+scene "Sayla a RACE_NAMEK, colour 6" "status" seeds=1
+    char_set_race(att, RACE_NAMEK)
+    char_set_hairs(att, 6)
+    char_set_hairc(att, 6)
+    char_set_eye(att, 6)
+    char_set_skin(att, 6)
+scene "Sayla a RACE_NAMEK, colour 8" "status" seeds=1
+    char_set_race(att, RACE_NAMEK)
+    char_set_hairs(att, 8)
+    char_set_hairc(att, 8)
+    char_set_eye(att, 8)
+    char_set_skin(att, 8)
+scene "Sayla a RACE_NAMEK, colour 10" "status" seeds=1
+    char_set_race(att, RACE_NAMEK)
+    char_set_hairs(att, 10)
+    char_set_hairc(att, 10)
+    char_set_eye(att, 10)
+    char_set_skin(att, 10)
+scene "Sayla a RACE_NAMEK, colour 12" "status" seeds=1
+    char_set_race(att, RACE_NAMEK)
+    char_set_hairs(att, 12)
+    char_set_hairc(att, 12)
+    char_set_eye(att, 12)
+    char_set_skin(att, 12)
+scene "Sayla a RACE_NAMEK, colour 14" "status" seeds=1
+    char_set_race(att, RACE_NAMEK)
+    char_set_hairs(att, 14)
+    char_set_hairc(att, 14)
+    char_set_eye(att, 14)
+    char_set_skin(att, 14)
+scene "Sayla a RACE_ARLIAN, look 0" "status" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_hairl(att, 0)
+    char_set_hairs(att, 0)
+    char_set_hairc(att, 0)
+    char_set_eye(att, 0)
+    char_set_skin(att, 0)
+scene "Sayla a RACE_ARLIAN, look 1" "status" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_hairl(att, 1)
+    char_set_hairs(att, 2)
+    char_set_hairc(att, 2)
+    char_set_eye(att, 2)
+    char_set_skin(att, 2)
+scene "Sayla a RACE_ARLIAN, look 2" "status" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_hairl(att, 2)
+    char_set_hairs(att, 4)
+    char_set_hairc(att, 4)
+    char_set_eye(att, 4)
+    char_set_skin(att, 4)
+scene "Sayla a RACE_ARLIAN, look 3" "status" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_hairl(att, 3)
+    char_set_hairs(att, 6)
+    char_set_hairc(att, 6)
+    char_set_eye(att, 6)
+    char_set_skin(att, 6)
+scene "Sayla a RACE_ARLIAN, look 4" "status" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_hairl(att, 4)
+    char_set_hairs(att, 8)
+    char_set_hairc(att, 8)
+    char_set_eye(att, 8)
+    char_set_skin(att, 8)
+scene "Sayla a RACE_ARLIAN, look 5" "status" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_hairl(att, 5)
+    char_set_hairs(att, 10)
+    char_set_hairc(att, 10)
+    char_set_eye(att, 10)
+    char_set_skin(att, 10)
+scene "Sayla a RACE_ARLIAN, colour 6" "status" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_hairs(att, 6)
+    char_set_hairc(att, 6)
+    char_set_eye(att, 6)
+    char_set_skin(att, 6)
+scene "Sayla a RACE_ARLIAN, colour 8" "status" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_hairs(att, 8)
+    char_set_hairc(att, 8)
+    char_set_eye(att, 8)
+    char_set_skin(att, 8)
+scene "Sayla a RACE_ARLIAN, colour 10" "status" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_hairs(att, 10)
+    char_set_hairc(att, 10)
+    char_set_eye(att, 10)
+    char_set_skin(att, 10)
+scene "Sayla a RACE_ARLIAN, colour 12" "status" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_hairs(att, 12)
+    char_set_hairc(att, 12)
+    char_set_eye(att, 12)
+    char_set_skin(att, 12)
+scene "Sayla a RACE_ARLIAN, colour 14" "status" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_hairs(att, 14)
+    char_set_hairc(att, 14)
+    char_set_eye(att, 14)
+    char_set_skin(att, 14)
+scene "Sayla a RACE_MAJIN, look 0" "status" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_hairl(att, 0)
+    char_set_hairs(att, 0)
+    char_set_hairc(att, 0)
+    char_set_eye(att, 0)
+    char_set_skin(att, 0)
+scene "Sayla a RACE_MAJIN, look 1" "status" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_hairl(att, 1)
+    char_set_hairs(att, 2)
+    char_set_hairc(att, 2)
+    char_set_eye(att, 2)
+    char_set_skin(att, 2)
+scene "Sayla a RACE_MAJIN, look 2" "status" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_hairl(att, 2)
+    char_set_hairs(att, 4)
+    char_set_hairc(att, 4)
+    char_set_eye(att, 4)
+    char_set_skin(att, 4)
+scene "Sayla a RACE_MAJIN, look 3" "status" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_hairl(att, 3)
+    char_set_hairs(att, 6)
+    char_set_hairc(att, 6)
+    char_set_eye(att, 6)
+    char_set_skin(att, 6)
+scene "Sayla a RACE_MAJIN, look 4" "status" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_hairl(att, 4)
+    char_set_hairs(att, 8)
+    char_set_hairc(att, 8)
+    char_set_eye(att, 8)
+    char_set_skin(att, 8)
+scene "Sayla a RACE_MAJIN, look 5" "status" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_hairl(att, 5)
+    char_set_hairs(att, 10)
+    char_set_hairc(att, 10)
+    char_set_eye(att, 10)
+    char_set_skin(att, 10)
+scene "Sayla a RACE_MAJIN, colour 6" "status" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_hairs(att, 6)
+    char_set_hairc(att, 6)
+    char_set_eye(att, 6)
+    char_set_skin(att, 6)
+scene "Sayla a RACE_MAJIN, colour 8" "status" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_hairs(att, 8)
+    char_set_hairc(att, 8)
+    char_set_eye(att, 8)
+    char_set_skin(att, 8)
+scene "Sayla a RACE_MAJIN, colour 10" "status" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_hairs(att, 10)
+    char_set_hairc(att, 10)
+    char_set_eye(att, 10)
+    char_set_skin(att, 10)
+scene "Sayla a RACE_MAJIN, colour 12" "status" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_hairs(att, 12)
+    char_set_hairc(att, 12)
+    char_set_eye(att, 12)
+    char_set_skin(att, 12)
+scene "Sayla a RACE_MAJIN, colour 14" "status" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_hairs(att, 14)
+    char_set_hairc(att, 14)
+    char_set_eye(att, 14)
+    char_set_skin(att, 14)
+scene "Sayla a RACE_ANDROID, look 0" "status" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_hairl(att, 0)
+    char_set_hairs(att, 0)
+    char_set_hairc(att, 0)
+    char_set_eye(att, 0)
+    char_set_skin(att, 0)
+scene "Sayla a RACE_ANDROID, look 1" "status" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_hairl(att, 1)
+    char_set_hairs(att, 2)
+    char_set_hairc(att, 2)
+    char_set_eye(att, 2)
+    char_set_skin(att, 2)
+scene "Sayla a RACE_ANDROID, look 2" "status" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_hairl(att, 2)
+    char_set_hairs(att, 4)
+    char_set_hairc(att, 4)
+    char_set_eye(att, 4)
+    char_set_skin(att, 4)
+scene "Sayla a RACE_ANDROID, look 3" "status" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_hairl(att, 3)
+    char_set_hairs(att, 6)
+    char_set_hairc(att, 6)
+    char_set_eye(att, 6)
+    char_set_skin(att, 6)
+scene "Sayla a RACE_ANDROID, look 4" "status" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_hairl(att, 4)
+    char_set_hairs(att, 8)
+    char_set_hairc(att, 8)
+    char_set_eye(att, 8)
+    char_set_skin(att, 8)
+scene "Sayla a RACE_ANDROID, look 5" "status" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_hairl(att, 5)
+    char_set_hairs(att, 10)
+    char_set_hairc(att, 10)
+    char_set_eye(att, 10)
+    char_set_skin(att, 10)
+scene "Sayla a RACE_ANDROID, colour 6" "status" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_hairs(att, 6)
+    char_set_hairc(att, 6)
+    char_set_eye(att, 6)
+    char_set_skin(att, 6)
+scene "Sayla a RACE_ANDROID, colour 8" "status" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_hairs(att, 8)
+    char_set_hairc(att, 8)
+    char_set_eye(att, 8)
+    char_set_skin(att, 8)
+scene "Sayla a RACE_ANDROID, colour 10" "status" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_hairs(att, 10)
+    char_set_hairc(att, 10)
+    char_set_eye(att, 10)
+    char_set_skin(att, 10)
+scene "Sayla a RACE_ANDROID, colour 12" "status" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_hairs(att, 12)
+    char_set_hairc(att, 12)
+    char_set_eye(att, 12)
+    char_set_skin(att, 12)
+scene "Sayla a RACE_ANDROID, colour 14" "status" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_set_hairs(att, 14)
+    char_set_hairc(att, 14)
+    char_set_eye(att, 14)
+    char_set_skin(att, 14)
+scene "Sayla a RACE_KAI, look 0" "status" seeds=1
+    char_set_race(att, RACE_KAI)
+    char_set_hairl(att, 0)
+    char_set_hairs(att, 0)
+    char_set_hairc(att, 0)
+    char_set_eye(att, 0)
+    char_set_skin(att, 0)
+scene "Sayla a RACE_KAI, look 1" "status" seeds=1
+    char_set_race(att, RACE_KAI)
+    char_set_hairl(att, 1)
+    char_set_hairs(att, 2)
+    char_set_hairc(att, 2)
+    char_set_eye(att, 2)
+    char_set_skin(att, 2)
+scene "Sayla a RACE_KAI, look 2" "status" seeds=1
+    char_set_race(att, RACE_KAI)
+    char_set_hairl(att, 2)
+    char_set_hairs(att, 4)
+    char_set_hairc(att, 4)
+    char_set_eye(att, 4)
+    char_set_skin(att, 4)
+scene "Sayla a RACE_KAI, look 3" "status" seeds=1
+    char_set_race(att, RACE_KAI)
+    char_set_hairl(att, 3)
+    char_set_hairs(att, 6)
+    char_set_hairc(att, 6)
+    char_set_eye(att, 6)
+    char_set_skin(att, 6)
+scene "Sayla a RACE_KAI, look 4" "status" seeds=1
+    char_set_race(att, RACE_KAI)
+    char_set_hairl(att, 4)
+    char_set_hairs(att, 8)
+    char_set_hairc(att, 8)
+    char_set_eye(att, 8)
+    char_set_skin(att, 8)
+scene "Sayla a RACE_KAI, look 5" "status" seeds=1
+    char_set_race(att, RACE_KAI)
+    char_set_hairl(att, 5)
+    char_set_hairs(att, 10)
+    char_set_hairc(att, 10)
+    char_set_eye(att, 10)
+    char_set_skin(att, 10)
+scene "Sayla a RACE_KAI, colour 6" "status" seeds=1
+    char_set_race(att, RACE_KAI)
+    char_set_hairs(att, 6)
+    char_set_hairc(att, 6)
+    char_set_eye(att, 6)
+    char_set_skin(att, 6)
+scene "Sayla a RACE_KAI, colour 8" "status" seeds=1
+    char_set_race(att, RACE_KAI)
+    char_set_hairs(att, 8)
+    char_set_hairc(att, 8)
+    char_set_eye(att, 8)
+    char_set_skin(att, 8)
+scene "Sayla a RACE_KAI, colour 10" "status" seeds=1
+    char_set_race(att, RACE_KAI)
+    char_set_hairs(att, 10)
+    char_set_hairc(att, 10)
+    char_set_eye(att, 10)
+    char_set_skin(att, 10)
+scene "Sayla a RACE_KAI, colour 12" "status" seeds=1
+    char_set_race(att, RACE_KAI)
+    char_set_hairs(att, 12)
+    char_set_hairc(att, 12)
+    char_set_eye(att, 12)
+    char_set_skin(att, 12)
+scene "Sayla a RACE_KAI, colour 14" "status" seeds=1
+    char_set_race(att, RACE_KAI)
+    char_set_hairs(att, 14)
+    char_set_hairc(att, 14)
+    char_set_eye(att, 14)
+    char_set_skin(att, 14)
+scene "Sayla a RACE_HALFBREED, look 0" "status" seeds=1
+    char_set_race(att, RACE_HALFBREED)
+    char_set_hairl(att, 0)
+    char_set_hairs(att, 0)
+    char_set_hairc(att, 0)
+    char_set_eye(att, 0)
+    char_set_skin(att, 0)
+scene "Sayla a RACE_HALFBREED, look 1" "status" seeds=1
+    char_set_race(att, RACE_HALFBREED)
+    char_set_hairl(att, 1)
+    char_set_hairs(att, 2)
+    char_set_hairc(att, 2)
+    char_set_eye(att, 2)
+    char_set_skin(att, 2)
+scene "Sayla a RACE_HALFBREED, look 2" "status" seeds=1
+    char_set_race(att, RACE_HALFBREED)
+    char_set_hairl(att, 2)
+    char_set_hairs(att, 4)
+    char_set_hairc(att, 4)
+    char_set_eye(att, 4)
+    char_set_skin(att, 4)
+scene "Sayla a RACE_HALFBREED, look 3" "status" seeds=1
+    char_set_race(att, RACE_HALFBREED)
+    char_set_hairl(att, 3)
+    char_set_hairs(att, 6)
+    char_set_hairc(att, 6)
+    char_set_eye(att, 6)
+    char_set_skin(att, 6)
+scene "Sayla a RACE_HALFBREED, look 4" "status" seeds=1
+    char_set_race(att, RACE_HALFBREED)
+    char_set_hairl(att, 4)
+    char_set_hairs(att, 8)
+    char_set_hairc(att, 8)
+    char_set_eye(att, 8)
+    char_set_skin(att, 8)
+scene "Sayla a RACE_HALFBREED, look 5" "status" seeds=1
+    char_set_race(att, RACE_HALFBREED)
+    char_set_hairl(att, 5)
+    char_set_hairs(att, 10)
+    char_set_hairc(att, 10)
+    char_set_eye(att, 10)
+    char_set_skin(att, 10)
+scene "Sayla a RACE_HALFBREED, colour 6" "status" seeds=1
+    char_set_race(att, RACE_HALFBREED)
+    char_set_hairs(att, 6)
+    char_set_hairc(att, 6)
+    char_set_eye(att, 6)
+    char_set_skin(att, 6)
+scene "Sayla a RACE_HALFBREED, colour 8" "status" seeds=1
+    char_set_race(att, RACE_HALFBREED)
+    char_set_hairs(att, 8)
+    char_set_hairc(att, 8)
+    char_set_eye(att, 8)
+    char_set_skin(att, 8)
+scene "Sayla a RACE_HALFBREED, colour 10" "status" seeds=1
+    char_set_race(att, RACE_HALFBREED)
+    char_set_hairs(att, 10)
+    char_set_hairc(att, 10)
+    char_set_eye(att, 10)
+    char_set_skin(att, 10)
+scene "Sayla a RACE_HALFBREED, colour 12" "status" seeds=1
+    char_set_race(att, RACE_HALFBREED)
+    char_set_hairs(att, 12)
+    char_set_hairc(att, 12)
+    char_set_eye(att, 12)
+    char_set_skin(att, 12)
+scene "Sayla a RACE_HALFBREED, colour 14" "status" seeds=1
+    char_set_race(att, RACE_HALFBREED)
+    char_set_hairs(att, 14)
+    char_set_hairc(att, 14)
+    char_set_eye(att, 14)
+    char_set_skin(att, 14)
+scene "Sayla a saiyan in PLR_TRANS1" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_plr_set(att, player_flag::trans1, true)
+scene "Sayla a saiyan in PLR_TRANS2" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_plr_set(att, player_flag::trans2, true)
+scene "Sayla a saiyan in PLR_TRANS3" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_plr_set(att, player_flag::trans3, true)
+scene "Sayla a saiyan in PLR_TRANS4" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_plr_set(att, player_flag::trans4, true)
+scene "Sayla a saiyan in PLR_OOZARU" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_plr_set(att, player_flag::oozaru, true)
+scene "Sayla an arlian woman" "status" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_sex(att, SEX_FEMALE)
+    char_set_hairc(att, 3)
+scene "Sayla a majinized human" "status" seeds=1
+    char_set_majinize(att, 1)
+scene "Sayla disguised" "look namek" seeds=1
+    char_plr_set(victim, player_flag::disguised, true)
+    char_set_skin(victim, 4)
+scene "Sayla disguised, skin 0" "look namek" seeds=1
+    char_plr_set(victim, player_flag::disguised, true)
+    char_set_skin(victim, 0)
+scene "Sayla disguised, skin 1" "look namek" seeds=1
+    char_plr_set(victim, player_flag::disguised, true)
+    char_set_skin(victim, 1)
+scene "Sayla disguised, skin 2" "look namek" seeds=1
+    char_plr_set(victim, player_flag::disguised, true)
+    char_set_skin(victim, 2)
+scene "Sayla disguised, skin 3" "look namek" seeds=1
+    char_plr_set(victim, player_flag::disguised, true)
+    char_set_skin(victim, 3)
+scene "Sayla disguised, skin 4" "look namek" seeds=1
+    char_plr_set(victim, player_flag::disguised, true)
+    char_set_skin(victim, 4)
+scene "Sayla disguised, skin 5" "look namek" seeds=1
+    char_plr_set(victim, player_flag::disguised, true)
+    char_set_skin(victim, 5)
+scene "Sayla disguised, skin 6" "look namek" seeds=1
+    char_plr_set(victim, player_flag::disguised, true)
+    char_set_skin(victim, 6)
+scene "Sayla disguised, skin 7" "look namek" seeds=1
+    char_plr_set(victim, player_flag::disguised, true)
+    char_set_skin(victim, 7)
+scene "Sayla disguised, skin 8" "look namek" seeds=1
+    char_plr_set(victim, player_flag::disguised, true)
+    char_set_skin(victim, 8)
+scene "Sayla disguised, skin 9" "look namek" seeds=1
+    char_plr_set(victim, player_flag::disguised, true)
+    char_set_skin(victim, 9)
+scene "Sayla disguised, skin 10" "look namek" seeds=1
+    char_plr_set(victim, player_flag::disguised, true)
+    char_set_skin(victim, 10)
+scene "Sayla disguised, skin 11" "look namek" seeds=1
+    char_plr_set(victim, player_flag::disguised, true)
+    char_set_skin(victim, 11)
+scene "Sayla a RACE_HUMAN " "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+scene "Sayla a RACE_HUMAN PLR_TRANS1" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_plr_set(att, player_flag::trans1, true)
+scene "Sayla a RACE_HUMAN PLR_TRANS2" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_plr_set(att, player_flag::trans2, true)
+scene "Sayla a RACE_HUMAN PLR_TRANS3" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_plr_set(att, player_flag::trans3, true)
+scene "Sayla a RACE_HUMAN PLR_TRANS4" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_plr_set(att, player_flag::trans4, true)
+scene "Sayla a RACE_HUMAN PLR_TRANS5" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_plr_set(att, player_flag::trans5, true)
+scene "Sayla a RACE_HUMAN PLR_TRANS6" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_plr_set(att, player_flag::trans6, true)
+scene "Sayla a RACE_HOSHIJIN " "status" seeds=1
+    char_set_race(att, RACE_HOSHIJIN)
+scene "Sayla a RACE_HOSHIJIN PLR_TRANS1" "status" seeds=1
+    char_set_race(att, RACE_HOSHIJIN)
+    char_plr_set(att, player_flag::trans1, true)
+scene "Sayla a RACE_HOSHIJIN PLR_TRANS2" "status" seeds=1
+    char_set_race(att, RACE_HOSHIJIN)
+    char_plr_set(att, player_flag::trans2, true)
+scene "Sayla a RACE_HOSHIJIN PLR_TRANS3" "status" seeds=1
+    char_set_race(att, RACE_HOSHIJIN)
+    char_plr_set(att, player_flag::trans3, true)
+scene "Sayla a RACE_HOSHIJIN PLR_TRANS4" "status" seeds=1
+    char_set_race(att, RACE_HOSHIJIN)
+    char_plr_set(att, player_flag::trans4, true)
+scene "Sayla a RACE_HOSHIJIN PLR_TRANS5" "status" seeds=1
+    char_set_race(att, RACE_HOSHIJIN)
+    char_plr_set(att, player_flag::trans5, true)
+scene "Sayla a RACE_HOSHIJIN PLR_TRANS6" "status" seeds=1
+    char_set_race(att, RACE_HOSHIJIN)
+    char_plr_set(att, player_flag::trans6, true)
+scene "Sayla a RACE_SAIYAN " "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+scene "Sayla a RACE_SAIYAN PLR_TRANS1" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_plr_set(att, player_flag::trans1, true)
+scene "Sayla a RACE_SAIYAN PLR_TRANS2" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_plr_set(att, player_flag::trans2, true)
+scene "Sayla a RACE_SAIYAN PLR_TRANS3" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_plr_set(att, player_flag::trans3, true)
+scene "Sayla a RACE_SAIYAN PLR_TRANS4" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_plr_set(att, player_flag::trans4, true)
+scene "Sayla a RACE_SAIYAN PLR_TRANS5" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_plr_set(att, player_flag::trans5, true)
+scene "Sayla a RACE_SAIYAN PLR_TRANS6" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_plr_set(att, player_flag::trans6, true)
+scene "Sayla a RACE_HALFBREED " "status" seeds=1
+    char_set_race(att, RACE_HALFBREED)
+scene "Sayla a RACE_HALFBREED PLR_TRANS1" "status" seeds=1
+    char_set_race(att, RACE_HALFBREED)
+    char_plr_set(att, player_flag::trans1, true)
+scene "Sayla a RACE_HALFBREED PLR_TRANS2" "status" seeds=1
+    char_set_race(att, RACE_HALFBREED)
+    char_plr_set(att, player_flag::trans2, true)
+scene "Sayla a RACE_HALFBREED PLR_TRANS3" "status" seeds=1
+    char_set_race(att, RACE_HALFBREED)
+    char_plr_set(att, player_flag::trans3, true)
+scene "Sayla a RACE_HALFBREED PLR_TRANS4" "status" seeds=1
+    char_set_race(att, RACE_HALFBREED)
+    char_plr_set(att, player_flag::trans4, true)
+scene "Sayla a RACE_HALFBREED PLR_TRANS5" "status" seeds=1
+    char_set_race(att, RACE_HALFBREED)
+    char_plr_set(att, player_flag::trans5, true)
+scene "Sayla a RACE_HALFBREED PLR_TRANS6" "status" seeds=1
+    char_set_race(att, RACE_HALFBREED)
+    char_plr_set(att, player_flag::trans6, true)
+scene "Sayla a RACE_NAMEK " "status" seeds=1
+    char_set_race(att, RACE_NAMEK)
+scene "Sayla a RACE_NAMEK PLR_TRANS1" "status" seeds=1
+    char_set_race(att, RACE_NAMEK)
+    char_plr_set(att, player_flag::trans1, true)
+scene "Sayla a RACE_NAMEK PLR_TRANS2" "status" seeds=1
+    char_set_race(att, RACE_NAMEK)
+    char_plr_set(att, player_flag::trans2, true)
+scene "Sayla a RACE_NAMEK PLR_TRANS3" "status" seeds=1
+    char_set_race(att, RACE_NAMEK)
+    char_plr_set(att, player_flag::trans3, true)
+scene "Sayla a RACE_NAMEK PLR_TRANS4" "status" seeds=1
+    char_set_race(att, RACE_NAMEK)
+    char_plr_set(att, player_flag::trans4, true)
+scene "Sayla a RACE_NAMEK PLR_TRANS5" "status" seeds=1
+    char_set_race(att, RACE_NAMEK)
+    char_plr_set(att, player_flag::trans5, true)
+scene "Sayla a RACE_NAMEK PLR_TRANS6" "status" seeds=1
+    char_set_race(att, RACE_NAMEK)
+    char_plr_set(att, player_flag::trans6, true)
+scene "Sayla a RACE_ICER " "status" seeds=1
+    char_set_race(att, RACE_ICER)
+scene "Sayla a RACE_ICER PLR_TRANS1" "status" seeds=1
+    char_set_race(att, RACE_ICER)
+    char_plr_set(att, player_flag::trans1, true)
+scene "Sayla a RACE_ICER PLR_TRANS2" "status" seeds=1
+    char_set_race(att, RACE_ICER)
+    char_plr_set(att, player_flag::trans2, true)
+scene "Sayla a RACE_ICER PLR_TRANS3" "status" seeds=1
+    char_set_race(att, RACE_ICER)
+    char_plr_set(att, player_flag::trans3, true)
+scene "Sayla a RACE_ICER PLR_TRANS4" "status" seeds=1
+    char_set_race(att, RACE_ICER)
+    char_plr_set(att, player_flag::trans4, true)
+scene "Sayla a RACE_ICER PLR_TRANS5" "status" seeds=1
+    char_set_race(att, RACE_ICER)
+    char_plr_set(att, player_flag::trans5, true)
+scene "Sayla a RACE_ICER PLR_TRANS6" "status" seeds=1
+    char_set_race(att, RACE_ICER)
+    char_plr_set(att, player_flag::trans6, true)
+scene "Sayla a RACE_KONATSU " "status" seeds=1
+    char_set_race(att, RACE_KONATSU)
+scene "Sayla a RACE_KONATSU PLR_TRANS1" "status" seeds=1
+    char_set_race(att, RACE_KONATSU)
+    char_plr_set(att, player_flag::trans1, true)
+scene "Sayla a RACE_KONATSU PLR_TRANS2" "status" seeds=1
+    char_set_race(att, RACE_KONATSU)
+    char_plr_set(att, player_flag::trans2, true)
+scene "Sayla a RACE_KONATSU PLR_TRANS3" "status" seeds=1
+    char_set_race(att, RACE_KONATSU)
+    char_plr_set(att, player_flag::trans3, true)
+scene "Sayla a RACE_KONATSU PLR_TRANS4" "status" seeds=1
+    char_set_race(att, RACE_KONATSU)
+    char_plr_set(att, player_flag::trans4, true)
+scene "Sayla a RACE_KONATSU PLR_TRANS5" "status" seeds=1
+    char_set_race(att, RACE_KONATSU)
+    char_plr_set(att, player_flag::trans5, true)
+scene "Sayla a RACE_KONATSU PLR_TRANS6" "status" seeds=1
+    char_set_race(att, RACE_KONATSU)
+    char_plr_set(att, player_flag::trans6, true)
+scene "Sayla a RACE_MUTANT " "status" seeds=1
+    char_set_race(att, RACE_MUTANT)
+scene "Sayla a RACE_MUTANT PLR_TRANS1" "status" seeds=1
+    char_set_race(att, RACE_MUTANT)
+    char_plr_set(att, player_flag::trans1, true)
+scene "Sayla a RACE_MUTANT PLR_TRANS2" "status" seeds=1
+    char_set_race(att, RACE_MUTANT)
+    char_plr_set(att, player_flag::trans2, true)
+scene "Sayla a RACE_MUTANT PLR_TRANS3" "status" seeds=1
+    char_set_race(att, RACE_MUTANT)
+    char_plr_set(att, player_flag::trans3, true)
+scene "Sayla a RACE_MUTANT PLR_TRANS4" "status" seeds=1
+    char_set_race(att, RACE_MUTANT)
+    char_plr_set(att, player_flag::trans4, true)
+scene "Sayla a RACE_MUTANT PLR_TRANS5" "status" seeds=1
+    char_set_race(att, RACE_MUTANT)
+    char_plr_set(att, player_flag::trans5, true)
+scene "Sayla a RACE_MUTANT PLR_TRANS6" "status" seeds=1
+    char_set_race(att, RACE_MUTANT)
+    char_plr_set(att, player_flag::trans6, true)
+scene "Sayla a RACE_BIO " "status" seeds=1
+    char_set_race(att, RACE_BIO)
+scene "Sayla a RACE_BIO PLR_TRANS1" "status" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_plr_set(att, player_flag::trans1, true)
+scene "Sayla a RACE_BIO PLR_TRANS2" "status" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_plr_set(att, player_flag::trans2, true)
+scene "Sayla a RACE_BIO PLR_TRANS3" "status" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_plr_set(att, player_flag::trans3, true)
+scene "Sayla a RACE_BIO PLR_TRANS4" "status" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_plr_set(att, player_flag::trans4, true)
+scene "Sayla a RACE_BIO PLR_TRANS5" "status" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_plr_set(att, player_flag::trans5, true)
+scene "Sayla a RACE_BIO PLR_TRANS6" "status" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_plr_set(att, player_flag::trans6, true)
+scene "Sayla a RACE_ANDROID " "status" seeds=1
+    char_set_race(att, RACE_ANDROID)
+scene "Sayla a RACE_ANDROID PLR_TRANS1" "status" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::trans1, true)
+scene "Sayla a RACE_ANDROID PLR_TRANS2" "status" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::trans2, true)
+scene "Sayla a RACE_ANDROID PLR_TRANS3" "status" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::trans3, true)
+scene "Sayla a RACE_ANDROID PLR_TRANS4" "status" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::trans4, true)
+scene "Sayla a RACE_ANDROID PLR_TRANS5" "status" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::trans5, true)
+scene "Sayla a RACE_ANDROID PLR_TRANS6" "status" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::trans6, true)
+scene "Sayla a RACE_MAJIN " "status" seeds=1
+    char_set_race(att, RACE_MAJIN)
+scene "Sayla a RACE_MAJIN PLR_TRANS1" "status" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_plr_set(att, player_flag::trans1, true)
+scene "Sayla a RACE_MAJIN PLR_TRANS2" "status" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_plr_set(att, player_flag::trans2, true)
+scene "Sayla a RACE_MAJIN PLR_TRANS3" "status" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_plr_set(att, player_flag::trans3, true)
+scene "Sayla a RACE_MAJIN PLR_TRANS4" "status" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_plr_set(att, player_flag::trans4, true)
+scene "Sayla a RACE_MAJIN PLR_TRANS5" "status" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_plr_set(att, player_flag::trans5, true)
+scene "Sayla a RACE_MAJIN PLR_TRANS6" "status" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_plr_set(att, player_flag::trans6, true)
+scene "Sayla a RACE_TRUFFLE " "status" seeds=1
+    char_set_race(att, RACE_TRUFFLE)
+scene "Sayla a RACE_TRUFFLE PLR_TRANS1" "status" seeds=1
+    char_set_race(att, RACE_TRUFFLE)
+    char_plr_set(att, player_flag::trans1, true)
+scene "Sayla a RACE_TRUFFLE PLR_TRANS2" "status" seeds=1
+    char_set_race(att, RACE_TRUFFLE)
+    char_plr_set(att, player_flag::trans2, true)
+scene "Sayla a RACE_TRUFFLE PLR_TRANS3" "status" seeds=1
+    char_set_race(att, RACE_TRUFFLE)
+    char_plr_set(att, player_flag::trans3, true)
+scene "Sayla a RACE_TRUFFLE PLR_TRANS4" "status" seeds=1
+    char_set_race(att, RACE_TRUFFLE)
+    char_plr_set(att, player_flag::trans4, true)
+scene "Sayla a RACE_TRUFFLE PLR_TRANS5" "status" seeds=1
+    char_set_race(att, RACE_TRUFFLE)
+    char_plr_set(att, player_flag::trans5, true)
+scene "Sayla a RACE_TRUFFLE PLR_TRANS6" "status" seeds=1
+    char_set_race(att, RACE_TRUFFLE)
+    char_plr_set(att, player_flag::trans6, true)
+scene "Sayla a RACE_KAI " "status" seeds=1
+    char_set_race(att, RACE_KAI)
+scene "Sayla a RACE_KAI PLR_TRANS1" "status" seeds=1
+    char_set_race(att, RACE_KAI)
+    char_plr_set(att, player_flag::trans1, true)
+scene "Sayla a RACE_KAI PLR_TRANS2" "status" seeds=1
+    char_set_race(att, RACE_KAI)
+    char_plr_set(att, player_flag::trans2, true)
+scene "Sayla a RACE_KAI PLR_TRANS3" "status" seeds=1
+    char_set_race(att, RACE_KAI)
+    char_plr_set(att, player_flag::trans3, true)
+scene "Sayla a RACE_KAI PLR_TRANS4" "status" seeds=1
+    char_set_race(att, RACE_KAI)
+    char_plr_set(att, player_flag::trans4, true)
+scene "Sayla a RACE_KAI PLR_TRANS5" "status" seeds=1
+    char_set_race(att, RACE_KAI)
+    char_plr_set(att, player_flag::trans5, true)
+scene "Sayla a RACE_KAI PLR_TRANS6" "status" seeds=1
+    char_set_race(att, RACE_KAI)
+    char_plr_set(att, player_flag::trans6, true)
+scene "Sayla a RACE_DEMON " "status" seeds=1
+    char_set_race(att, RACE_DEMON)
+scene "Sayla a RACE_DEMON PLR_TRANS1" "status" seeds=1
+    char_set_race(att, RACE_DEMON)
+    char_plr_set(att, player_flag::trans1, true)
+scene "Sayla a RACE_DEMON PLR_TRANS2" "status" seeds=1
+    char_set_race(att, RACE_DEMON)
+    char_plr_set(att, player_flag::trans2, true)
+scene "Sayla a RACE_DEMON PLR_TRANS3" "status" seeds=1
+    char_set_race(att, RACE_DEMON)
+    char_plr_set(att, player_flag::trans3, true)
+scene "Sayla a RACE_DEMON PLR_TRANS4" "status" seeds=1
+    char_set_race(att, RACE_DEMON)
+    char_plr_set(att, player_flag::trans4, true)
+scene "Sayla a RACE_DEMON PLR_TRANS5" "status" seeds=1
+    char_set_race(att, RACE_DEMON)
+    char_plr_set(att, player_flag::trans5, true)
+scene "Sayla a RACE_DEMON PLR_TRANS6" "status" seeds=1
+    char_set_race(att, RACE_DEMON)
+    char_plr_set(att, player_flag::trans6, true)
+scene "Sayla a full powered saiyan" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_plr_set(att, player_flag::trans1, true)
+    char_plr_set(att, player_flag::fpssj, true)
+scene "Sayla a legendary saiyan" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_plr_set(att, player_flag::lssj, true)
+scene "Sayla a legendary saiyan PLR_TRANS1" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_plr_set(att, player_flag::lssj, true)
+    char_plr_set(att, player_flag::trans1, true)
+scene "Sayla a legendary saiyan PLR_TRANS2" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_plr_set(att, player_flag::lssj, true)
+    char_plr_set(att, player_flag::trans2, true)
+scene "Sayla a legendary saiyan PLR_OOZARU" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_plr_set(att, player_flag::lssj, true)
+    char_plr_set(att, player_flag::oozaru, true)
+scene "Sayla a full powered legend" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_plr_set(att, player_flag::lssj, true)
+    char_plr_set(att, player_flag::trans1, true)
+    char_plr_set(att, player_flag::fpssj, true)
+scene "Sayla an oozaru" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_plr_set(att, player_flag::oozaru, true)
+scene "Sayla a hoshijin in phase 1" "status" seeds=1
+    char_set_race(att, RACE_HOSHIJIN)
+    char_set_starphase(att, 1)
+scene "a hoshijin in phase 1" "status" seeds=1
+    char_set_race(att, RACE_HOSHIJIN)
+    char_set_starphase(att, 1)
+    char_set_mimic(att, RACE_HUMAN)
+scene "Sayla a hoshijin in phase 2" "status" seeds=1
+    char_set_race(att, RACE_HOSHIJIN)
+    char_set_starphase(att, 2)
+scene "a hoshijin in phase 2" "status" seeds=1
+    char_set_race(att, RACE_HOSHIJIN)
+    char_set_starphase(att, 2)
+    char_set_mimic(att, RACE_HUMAN)
+scene "Sayla a hoshijin in phase 3" "status" seeds=1
+    char_set_race(att, RACE_HOSHIJIN)
+    char_set_starphase(att, 3)
+scene "a hoshijin in phase 3" "status" seeds=1
+    char_set_race(att, RACE_HOSHIJIN)
+    char_set_starphase(att, 3)
+    char_set_mimic(att, RACE_HUMAN)
+scene "Sayla a mimicking hoshijin" "look namek" seeds=1
+    char_set_race(victim, RACE_HOSHIJIN)
+    char_set_starphase(victim, 1)
+    char_set_mimic(victim, RACE_HUMAN)
+scene "with nothing north" "look north" seeds=1
+    room_set_dir_option(ARENA, NORTH, nullptr)
+scene "north described" "look north" seeds=1
+    exit_to(NORTH, 300, "A path.\r\n")
+scene "north undescribed" "look north" seeds=1
+    exit_to(NORTH, 300)
+scene "north undescribed, holding 17" "look north" seeds=1
+    exit_to(NORTH, 300)
+    obj_to_char(read_object(17), att)
+scene "north through closed doors" "look north" seeds=1
+    exit_to(NORTH, 300)
+    room_get_dir_option(ARENA, NORTH).exit_info = exit_flag::isdoor | exit_flag::closed
+    room_get_dir_option(ARENA, NORTH).keyword = "door"
+scene "searching north through closed doors" "search north" seeds=1
+    exit_to(NORTH, 300)
+    room_get_dir_option(ARENA, NORTH).exit_info = exit_flag::isdoor | exit_flag::closed
+    room_get_dir_option(ARENA, NORTH).keyword = "door"
+    char_set_skills_base(att, SKILL_SEARCH, 100)
+scene "north through secret doors" "look north" seeds=1
+    exit_to(NORTH, 300)
+    room_get_dir_option(ARENA, NORTH).exit_info = exit_flag::isdoor | exit_flag::closed | exit_flag::secret
+    room_get_dir_option(ARENA, NORTH).keyword = "door"
+scene "searching north through secret doors" "search north" seeds=1
+    exit_to(NORTH, 300)
+    room_get_dir_option(ARENA, NORTH).exit_info = exit_flag::isdoor | exit_flag::closed | exit_flag::secret
+    room_get_dir_option(ARENA, NORTH).keyword = "door"
+    char_set_skills_base(att, SKILL_SEARCH, 100)
+scene "north through locked doors" "look north" seeds=1
+    exit_to(NORTH, 300)
+    room_get_dir_option(ARENA, NORTH).exit_info = exit_flag::isdoor | exit_flag::closed | exit_flag::locked | exit_flag::pickproof
+    room_get_dir_option(ARENA, NORTH).keyword = "door"
+scene "searching north through locked doors" "search north" seeds=1
+    exit_to(NORTH, 300)
+    room_get_dir_option(ARENA, NORTH).exit_info = exit_flag::isdoor | exit_flag::closed | exit_flag::locked | exit_flag::pickproof
+    room_get_dir_option(ARENA, NORTH).keyword = "door"
+    char_set_skills_base(att, SKILL_SEARCH, 100)
+scene "north through open doors" "look north" seeds=1
+    exit_to(NORTH, 300)
+    room_get_dir_option(ARENA, NORTH).exit_info = exit_flag::isdoor
+    room_get_dir_option(ARENA, NORTH).keyword = "door"
+scene "searching north through open doors" "search north" seeds=1
+    exit_to(NORTH, 300)
+    room_get_dir_option(ARENA, NORTH).exit_info = exit_flag::isdoor
+    room_get_dir_option(ARENA, NORTH).keyword = "door"
+    char_set_skills_base(att, SKILL_SEARCH, 100)
+scene "north through open secret doors" "look north" seeds=1
+    exit_to(NORTH, 300)
+    room_get_dir_option(ARENA, NORTH).exit_info = exit_flag::isdoor | exit_flag::secret
+    room_get_dir_option(ARENA, NORTH).keyword = "door"
+scene "searching north through open secret doors" "search north" seeds=1
+    exit_to(NORTH, 300)
+    room_get_dir_option(ARENA, NORTH).exit_info = exit_flag::isdoor | exit_flag::secret
+    room_get_dir_option(ARENA, NORTH).keyword = "door"
+    char_set_skills_base(att, SKILL_SEARCH, 100)
+scene "searching north, described" "search north" seeds=1
+    exit_to(NORTH, 300, "A path.\r\n")
+scene "searching north, unskilled human" "search north" seeds=1
+    exit_to(NORTH, 300)
+    room_get_dir_option(ARENA, NORTH).exit_info = exit_flag::isdoor | exit_flag::secret
+    room_get_dir_option(ARENA, NORTH).keyword = "door"
+    char_set_race(att, RACE_HUMAN)
+scene "searching north, halfbreed" "search north" seeds=1
+    exit_to(NORTH, 300)
+    char_set_race(att, RACE_HALFBREED)
+scene "searching nowhere" "search north" seeds=1
+    room_set_dir_option(ARENA, NORTH, nullptr)
+scene "by a portal appearing -1 to 300" "look in portal" seeds=1
+    thing_here("portal", ITEM_PORTAL, {{VAL_PORTAL_APPEAR, -1}, {VAL_PORTAL_DEST, 300}})
+scene "by a portal appearing -1 to 99999" "look in portal" seeds=1
+    thing_here("portal", ITEM_PORTAL, {{VAL_PORTAL_APPEAR, -1}, {VAL_PORTAL_DEST, 99999}})
+scene "by a portal appearing -1 to 51" "look in portal" seeds=1
+    thing_here("portal", ITEM_PORTAL, {{VAL_PORTAL_APPEAR, -1}, {VAL_PORTAL_DEST, 51}})
+    room_set_flag(51, room_flag::dark, true)
+scene "by a portal appearing 0 to 0" "look in portal" seeds=1
+    thing_here("portal", ITEM_PORTAL, {{VAL_PORTAL_APPEAR, 0}, {VAL_PORTAL_DEST, 0}})
+scene "by a portal appearing 3 to 0" "look in portal" seeds=1
+    thing_here("portal", ITEM_PORTAL, {{VAL_PORTAL_APPEAR, 3}, {VAL_PORTAL_DEST, 0}})
+scene "by a portal appearing 5 to 0" "look in portal" seeds=1
+    thing_here("portal", ITEM_PORTAL, {{VAL_PORTAL_APPEAR, 5}, {VAL_PORTAL_DEST, 0}})
+scene "by a portal appearing 9 to 0" "look in portal" seeds=1
+    thing_here("portal", ITEM_PORTAL, {{VAL_PORTAL_APPEAR, 9}, {VAL_PORTAL_DEST, 0}})
+scene "by a closeable portal" "look in portal" seeds=1
+    thing_here("portal", ITEM_PORTAL, {{VAL_CONTAINER_FLAGS, cont_value(container_flag::closeable)}})
+scene "by a closed portal" "look in portal" seeds=1
+    thing_here("portal", ITEM_PORTAL, {{VAL_CONTAINER_FLAGS, cont_value(container_flag::closeable, container_flag::closed)}})
+scene "by a vehicle 0" "look in vehicle" seeds=1
+    thing_here("vehicle", ITEM_VEHICLE, {{VAL_VEHICLE_ROOM, 300}, {VAL_VEHICLE_APPEAR, -1}, {VAL_CONTAINER_FLAGS, 0}})
+scene "by a vehicle 1" "look in vehicle" seeds=1
+    thing_here("vehicle", ITEM_VEHICLE, {{VAL_VEHICLE_ROOM, 99999}, {VAL_VEHICLE_APPEAR, -1}, {VAL_CONTAINER_FLAGS, 0}})
+scene "by a vehicle 2" "look in vehicle" seeds=1
+    thing_here("vehicle", ITEM_VEHICLE, {{VAL_VEHICLE_ROOM, 51}, {VAL_VEHICLE_APPEAR, -1}, {VAL_CONTAINER_FLAGS, 0}})
+    room_set_flag(51, room_flag::dark, true)
+scene "by a vehicle 3" "look in vehicle" seeds=1
+    thing_here("vehicle", ITEM_VEHICLE, {{VAL_VEHICLE_ROOM, 300}, {VAL_VEHICLE_APPEAR, 2}, {VAL_CONTAINER_FLAGS, 0}})
+scene "by a vehicle 4" "look in vehicle" seeds=1
+    thing_here("vehicle", ITEM_VEHICLE, {{VAL_VEHICLE_ROOM, 300}, {VAL_VEHICLE_APPEAR, -1}, {VAL_CONTAINER_FLAGS, cont_value(container_flag::closed)}})
+scene "by a window" "look in window" seeds=1
+    thing_here("window", ITEM_WINDOW, {{VAL_WINDOW_UNUSED1, -1}, {VAL_WINDOW_UNUSED4, 300}})
+scene "by a box" "look in box" seeds=1
+    thing_here("box", ITEM_CONTAINER)
+scene "by a closed box" "look in box" seeds=1
+    thing_here("box", ITEM_CONTAINER, {{VAL_CONTAINER_FLAGS, cont_value(container_flag::closed)}})
+scene "by a watched box" "look in box" seeds=1
+    let b = thing_here("box", ITEM_CONTAINER)
+    renumber(b, 697)
+scene "holding a box" "look in box" seeds=1
+    holding(att, "box", ITEM_CONTAINER)
+scene "wearing a box" "look in box" seeds=1
+    let b = read_object(70)
+    obj_set_name(b, "box")
+    obj_set_type_flag(b, ITEM_CONTAINER)
+    equip_char(att, b, WEAR_BACKPACK)
+scene "holding a flask 0/0" "look in flask" seeds=1
+    let f = holding(att, "flask", ITEM_DRINKCON)
+    obj_set_value(f, VAL_DRINKCON_CAPACITY, 0)
+    obj_set_value(f, VAL_DRINKCON_HOWFULL, 0)
+scene "holding a flask 5/-1" "look in flask" seeds=1
+    let f = holding(att, "flask", ITEM_DRINKCON)
+    obj_set_value(f, VAL_DRINKCON_CAPACITY, -1)
+    obj_set_value(f, VAL_DRINKCON_HOWFULL, 5)
+scene "holding a flask 20/10" "look in flask" seeds=1
+    let f = holding(att, "flask", ITEM_DRINKCON)
+    obj_set_value(f, VAL_DRINKCON_CAPACITY, 10)
+    obj_set_value(f, VAL_DRINKCON_HOWFULL, 20)
+scene "holding a flask 10/10" "look in flask" seeds=1
+    let f = holding(att, "flask", ITEM_DRINKCON)
+    obj_set_value(f, VAL_DRINKCON_CAPACITY, 10)
+    obj_set_value(f, VAL_DRINKCON_HOWFULL, 10)
+scene "holding a flask 9/10" "look in flask" seeds=1
+    let f = holding(att, "flask", ITEM_DRINKCON)
+    obj_set_value(f, VAL_DRINKCON_CAPACITY, 10)
+    obj_set_value(f, VAL_DRINKCON_HOWFULL, 9)
+scene "holding a flask 6/10" "look in flask" seeds=1
+    let f = holding(att, "flask", ITEM_DRINKCON)
+    obj_set_value(f, VAL_DRINKCON_CAPACITY, 10)
+    obj_set_value(f, VAL_DRINKCON_HOWFULL, 6)
+scene "holding a flask 3/10" "look in flask" seeds=1
+    let f = holding(att, "flask", ITEM_DRINKCON)
+    obj_set_value(f, VAL_DRINKCON_CAPACITY, 10)
+    obj_set_value(f, VAL_DRINKCON_HOWFULL, 3)
+scene "holding a flask 1/10" "look in flask" seeds=1
+    let f = holding(att, "flask", ITEM_DRINKCON)
+    obj_set_value(f, VAL_DRINKCON_CAPACITY, 10)
+    obj_set_value(f, VAL_DRINKCON_HOWFULL, 1)
+scene "holding a flask 0/10" "look in flask" seeds=1
+    let f = holding(att, "flask", ITEM_DRINKCON)
+    obj_set_value(f, VAL_DRINKCON_CAPACITY, 10)
+    obj_set_value(f, VAL_DRINKCON_HOWFULL, 0)
+scene "by a fountain" "look in fountain" seeds=1
+    thing_here("fountain", ITEM_FOUNTAIN, {{VAL_DRINKCON_CAPACITY, 10}, {VAL_DRINKCON_HOWFULL, 10}})
+scene "with things" "look in sword" seeds=1
+    holding(att, "sword")
+    holding(att, "box", ITEM_CONTAINER)
+    let f = holding(att, "flask", ITEM_DRINKCON)
+    obj_set_value(f, VAL_DRINKCON_CAPACITY, 10)
+    obj_set_value(f, VAL_DRINKCON_HOWFULL, 5)
+scene "with things" "look in" seeds=1
+    holding(att, "sword")
+    holding(att, "box", ITEM_CONTAINER)
+    let f = holding(att, "flask", ITEM_DRINKCON)
+    obj_set_value(f, VAL_DRINKCON_CAPACITY, 10)
+    obj_set_value(f, VAL_DRINKCON_HOWFULL, 5)
+scene "with things" "look in nothing" seeds=1
+    holding(att, "sword")
+    holding(att, "box", ITEM_CONTAINER)
+    let f = holding(att, "flask", ITEM_DRINKCON)
+    obj_set_value(f, VAL_DRINKCON_CAPACITY, 10)
+    obj_set_value(f, VAL_DRINKCON_HOWFULL, 5)
+scene "with things" "look into box" seeds=1
+    holding(att, "sword")
+    holding(att, "box", ITEM_CONTAINER)
+    let f = holding(att, "flask", ITEM_DRINKCON)
+    obj_set_value(f, VAL_DRINKCON_CAPACITY, 10)
+    obj_set_value(f, VAL_DRINKCON_HOWFULL, 5)
+scene "with things" "look onto box" seeds=1
+    holding(att, "sword")
+    holding(att, "box", ITEM_CONTAINER)
+    let f = holding(att, "flask", ITEM_DRINKCON)
+    obj_set_value(f, VAL_DRINKCON_CAPACITY, 10)
+    obj_set_value(f, VAL_DRINKCON_HOWFULL, 5)
+scene "with things" "examine box" seeds=1
+    holding(att, "sword")
+    holding(att, "box", ITEM_CONTAINER)
+    let f = holding(att, "flask", ITEM_DRINKCON)
+    obj_set_value(f, VAL_DRINKCON_CAPACITY, 10)
+    obj_set_value(f, VAL_DRINKCON_HOWFULL, 5)
+scene "with things" "examine flask" seeds=1
+    holding(att, "sword")
+    holding(att, "box", ITEM_CONTAINER)
+    let f = holding(att, "flask", ITEM_DRINKCON)
+    obj_set_value(f, VAL_DRINKCON_CAPACITY, 10)
+    obj_set_value(f, VAL_DRINKCON_HOWFULL, 5)
+scene "with things" "examine sword" seeds=1
+    holding(att, "sword")
+    holding(att, "box", ITEM_CONTAINER)
+    let f = holding(att, "flask", ITEM_DRINKCON)
+    obj_set_value(f, VAL_DRINKCON_CAPACITY, 10)
+    obj_set_value(f, VAL_DRINKCON_HOWFULL, 5)
+scene "with things" "examine" seeds=1
+    holding(att, "sword")
+    holding(att, "box", ITEM_CONTAINER)
+    let f = holding(att, "flask", ITEM_DRINKCON)
+    obj_set_value(f, VAL_DRINKCON_CAPACITY, 10)
+    obj_set_value(f, VAL_DRINKCON_HOWFULL, 5)
+scene "by a window -1/-1" "look through window" seeds=1
+    thing_here("window", ITEM_WINDOW, {{VAL_WINDOW_UNUSED1, -1}, {VAL_WINDOW_UNUSED4, -1}})
+scene "by a window -1/-1, outside" "look outside" seeds=1
+    thing_here("window", ITEM_WINDOW, {{VAL_WINDOW_UNUSED1, -1}, {VAL_WINDOW_UNUSED4, -1}})
+    room_set_dir_option(ARENA, OUTDIR, nullptr)
+scene "by a window -1/300" "look through window" seeds=1
+    thing_here("window", ITEM_WINDOW, {{VAL_WINDOW_UNUSED1, -1}, {VAL_WINDOW_UNUSED4, 300}})
+scene "by a window -1/300, outside" "look outside" seeds=1
+    thing_here("window", ITEM_WINDOW, {{VAL_WINDOW_UNUSED1, -1}, {VAL_WINDOW_UNUSED4, 300}})
+    room_set_dir_option(ARENA, OUTDIR, nullptr)
+scene "by a window -1/99999" "look through window" seeds=1
+    thing_here("window", ITEM_WINDOW, {{VAL_WINDOW_UNUSED1, -1}, {VAL_WINDOW_UNUSED4, 99999}})
+scene "by a window -1/99999, outside" "look outside" seeds=1
+    thing_here("window", ITEM_WINDOW, {{VAL_WINDOW_UNUSED1, -1}, {VAL_WINDOW_UNUSED4, 99999}})
+    room_set_dir_option(ARENA, OUTDIR, nullptr)
+scene "by a window 5/0" "look through window" seeds=1
+    thing_here("window", ITEM_WINDOW, {{VAL_WINDOW_UNUSED1, 5}, {VAL_WINDOW_UNUSED4, 0}})
+scene "by a window 5/0, outside" "look outside" seeds=1
+    thing_here("window", ITEM_WINDOW, {{VAL_WINDOW_UNUSED1, 5}, {VAL_WINDOW_UNUSED4, 0}})
+    room_set_dir_option(ARENA, OUTDIR, nullptr)
+scene "by a described window" "look through window" seeds=1
+    let w = thing_here("window", ITEM_WINDOW, {{VAL_WINDOW_UNUSED1, -1}, {VAL_WINDOW_UNUSED4, 300}})
+    obj_set_action_description(w, "You peer out.")
+scene "by a closed window" "look through window" seeds=1
+    thing_here("window", ITEM_WINDOW, {{VAL_CONTAINER_FLAGS, cont_value(container_flag::closeable, container_flag::closed)}})
+scene "by a sword" "look through sword" seeds=1
+    thing_here("sword", ITEM_WEAPON)
+scene "by nothing" "look through nothing" seeds=1
+scene "outside" "look outside" seeds=1
+    room_set_flag(ARENA, room_flag::indoors, false)
+    room_set_sector_type(ARENA, SECT_FIELD)
+    room_set_dir_option(ARENA, OUTDIR, nullptr)
+scene "inside, windowless" "look outside" seeds=1
+    room_set_flag(ARENA, room_flag::indoors, true)
+    room_set_dir_option(ARENA, OUTDIR, nullptr)
+scene "by a window, out to the default" "look outside" seeds=1
+    room_set_flag(ARENA, room_flag::indoors, true)
+    room_set_dir_option(ARENA, OUTDIR, nullptr)
+    thing_here("window", ITEM_WINDOW, {{VAL_WINDOW_UNUSED1, -1}, {VAL_WINDOW_UNUSED4, -1}})
+    exit_to(NORTH, 300)
+scene "by a statue" "look at statue" seeds=1
+    described(room_ex_description_slot(room_of(ARENA)), "statue")
+scene "by a statue" "look statue" seeds=1
+    described(room_ex_description_slot(room_of(ARENA)), "statue")
+scene "by a statue" "look at 2.statue" seeds=1
+    described(room_ex_description_slot(room_of(ARENA)), "statue")
+scene "by a statue" "look at 0.statue" seeds=1
+    described(room_ex_description_slot(room_of(ARENA)), "statue")
+scene "by a statue" "look around" seeds=1
+    described(room_ex_description_slot(room_of(ARENA)), "statue")
+scene "by a statue" "look at Sayla" seeds=1
+    described(room_ex_description_slot(room_of(ARENA)), "statue")
+scene "by a statue" "look at" seeds=1
+    described(room_ex_description_slot(room_of(ARENA)), "statue")
+scene "by a statue" "search statue" seeds=1
+    described(room_ex_description_slot(room_of(ARENA)), "statue")
+scene "by a statue" "search at statue" seeds=1
+    described(room_ex_description_slot(room_of(ARENA)), "statue")
+scene "by a statue" "look towards north" seeds=1
+    described(room_ex_description_slot(room_of(ARENA)), "statue")
+scene "by a statue" "look towards nowhere" seeds=1
+    described(room_ex_description_slot(room_of(ARENA)), "statue")
+scene "by a statue" "look inside" seeds=1
+    described(room_ex_description_slot(room_of(ARENA)), "statue")
+scene "by a statue" "search inside" seeds=1
+    described(room_ex_description_slot(room_of(ARENA)), "statue")
+scene "by a statue" "look dummy" seeds=1
+    described(room_ex_description_slot(room_of(ARENA)), "statue")
+scene "hidden, by a statue" "look at Sayla" seeds=1
+    char_aff_set(att, aff_flag::hide, true)
+scene "by nothing to look around at" "look around" seeds=1
+scene "holding a described ITEM_WEAPON" "look at thing" seeds=1
+    let o = holding(att, "thing", ITEM_WEAPON)
+    described(obj_ex_description_slot(o), "thing")
+scene "wearing a described ITEM_WEAPON" "look at thing" seeds=1
+    let o = read_object(70)
+    obj_set_name(o, "thing")
+    obj_set_type_flag(o, ITEM_WEAPON)
+    described(obj_ex_description_slot(o), "thing")
+    equip_char(att, o, WEAR_EYE)
+scene "holding something described ITEM_WEAPON" "look at feature" seeds=1
+    let o = holding(att, "thing", ITEM_WEAPON)
+    described(obj_ex_description_slot(o), "feature")
+scene "holding a described ITEM_SPELLBOOK" "look at thing" seeds=1
+    let o = holding(att, "thing", ITEM_SPELLBOOK)
+    described(obj_ex_description_slot(o), "thing")
+scene "wearing a described ITEM_SPELLBOOK" "look at thing" seeds=1
+    let o = read_object(70)
+    obj_set_name(o, "thing")
+    obj_set_type_flag(o, ITEM_SPELLBOOK)
+    described(obj_ex_description_slot(o), "thing")
+    equip_char(att, o, WEAR_EYE)
+scene "holding something described ITEM_SPELLBOOK" "look at feature" seeds=1
+    let o = holding(att, "thing", ITEM_SPELLBOOK)
+    described(obj_ex_description_slot(o), "feature")
+scene "holding a described ITEM_SCROLL" "look at thing" seeds=1
+    let o = holding(att, "thing", ITEM_SCROLL)
+    described(obj_ex_description_slot(o), "thing")
+scene "wearing a described ITEM_SCROLL" "look at thing" seeds=1
+    let o = read_object(70)
+    obj_set_name(o, "thing")
+    obj_set_type_flag(o, ITEM_SCROLL)
+    described(obj_ex_description_slot(o), "thing")
+    equip_char(att, o, WEAR_EYE)
+scene "holding something described ITEM_SCROLL" "look at feature" seeds=1
+    let o = holding(att, "thing", ITEM_SCROLL)
+    described(obj_ex_description_slot(o), "feature")
+scene "holding a described ITEM_OTHER" "look at thing" seeds=1
+    let o = holding(att, "thing", ITEM_OTHER)
+    described(obj_ex_description_slot(o), "thing")
+scene "wearing a described ITEM_OTHER" "look at thing" seeds=1
+    let o = read_object(70)
+    obj_set_name(o, "thing")
+    obj_set_type_flag(o, ITEM_OTHER)
+    described(obj_ex_description_slot(o), "thing")
+    equip_char(att, o, WEAR_EYE)
+scene "holding something described ITEM_OTHER" "look at feature" seeds=1
+    let o = holding(att, "thing", ITEM_OTHER)
+    described(obj_ex_description_slot(o), "feature")
+scene "wearing something described" "look at feature" seeds=1
+    let o = read_object(70)
+    obj_set_name(o, "thing")
+    described(obj_ex_description_slot(o), "feature")
+    equip_char(att, o, WEAR_EYE)
+scene "holding a described board" "look at board" seeds=1
+    let o = holding(att, "board", ITEM_BOARD)
+    described(obj_ex_description_slot(o), "board")
+scene "by a described ITEM_VEHICLE" "look at thing" seeds=1
+    let o = thing_here("thing", ITEM_OTHER, {{VAL_WINDOW_UNUSED1, -1}, {VAL_WINDOW_UNUSED4, 300}, {2, 150}})
+    obj_set_type_flag(o, ITEM_VEHICLE)
+    described(obj_ex_description_slot(o), "thing")
+scene "by a described ITEM_WINDOW" "look at thing" seeds=1
+    let o = thing_here("thing", ITEM_OTHER, {{VAL_WINDOW_UNUSED1, -1}, {VAL_WINDOW_UNUSED4, 300}, {2, 150}})
+    obj_set_type_flag(o, ITEM_WINDOW)
+    described(obj_ex_description_slot(o), "thing")
+scene "by a described ITEM_CONTROL" "look at thing" seeds=1
+    let o = thing_here("thing", ITEM_OTHER, {{VAL_WINDOW_UNUSED1, -1}, {VAL_WINDOW_UNUSED4, 300}, {2, 150}})
+    obj_set_type_flag(o, ITEM_CONTROL)
+    described(obj_ex_description_slot(o), "thing")
+scene "by a described ITEM_WEAPON" "look at thing" seeds=1
+    let o = thing_here("thing", ITEM_OTHER, {{VAL_WEAPON_SKILL, 1}, {VAL_WINDOW_UNUSED4, 300}, {2, 150}})
+    obj_set_type_flag(o, ITEM_WEAPON)
+    described(obj_ex_description_slot(o), "thing")
+scene "by a described ITEM_BOARD" "look at thing" seeds=1
+    let o = thing_here("thing", ITEM_OTHER, {{VAL_WINDOW_UNUSED1, -1}, {VAL_WINDOW_UNUSED4, 300}, {2, 150}})
+    obj_set_type_flag(o, ITEM_BOARD)
+    described(obj_ex_description_slot(o), "thing")
+scene "by a described ITEM_OTHER" "look at thing" seeds=1
+    let o = thing_here("thing", ITEM_OTHER, {{VAL_WINDOW_UNUSED1, -1}, {VAL_WINDOW_UNUSED4, 300}, {2, 150}})
+    obj_set_type_flag(o, ITEM_OTHER)
+    described(obj_ex_description_slot(o), "thing")
+scene "by a described hatch" "look at thing" seeds=1
+    let o = thing_here("thing", ITEM_OTHER)
+    obj_set_type_flag(o, ITEM_HATCH)
+    described(obj_ex_description_slot(o), "thing")
+scene "by controls with 50 fuel" "look at thing" seeds=1
+    let o = thing_here("thing", ITEM_CONTROL, {{2, 50}})
+    described(obj_ex_description_slot(o), "thing")
+scene "by controls with 250 fuel" "look at thing" seeds=1
+    let o = thing_here("thing", ITEM_CONTROL, {{2, 250}})
+    described(obj_ex_description_slot(o), "thing")
+scene "by an undescribed thing" "look at thing" seeds=1
+    thing_here("thing", ITEM_OTHER)
+scene "by a board" "read board" seeds=1
+    thing_here("board", ITEM_BOARD)
+scene "holding a board" "read" seeds=1
+    holding(att, "board", ITEM_BOARD)
+scene "holding a board" "read 1" seeds=1
+    holding(att, "board", ITEM_BOARD)
+scene "holding a board" "read board" seeds=1
+    holding(att, "board", ITEM_BOARD)
+scene "holding a board" "read 2.board" seeds=1
+    holding(att, "board", ITEM_BOARD)
+scene "holding a board" "read xyz" seeds=1
+    holding(att, "board", ITEM_BOARD)
+scene "holding a board" "read 0" seeds=1
+    holding(att, "board", ITEM_BOARD)
+scene "without a board" "read 1" seeds=1
+scene "among hiders in SECT_FOREST" "search" seeds=2
+    room_set_sector_type(ARENA, SECT_FOREST)
+    for c in others_of(att)
+        char_aff_set(c, aff_flag::hide, true)
+scene "among hiders in SECT_SPACE" "search" seeds=2
+    room_set_sector_type(ARENA, SECT_SPACE)
+    for c in others_of(att)
+        char_aff_set(c, aff_flag::hide, true)
+scene "among hiders in SECT_WATER_NOSWIM" "search" seeds=2
+    room_set_sector_type(ARENA, SECT_WATER_NOSWIM)
+    for c in others_of(att)
+        char_aff_set(c, aff_flag::hide, true)
+scene "among hiders in SECT_MOUNTAIN" "search" seeds=2
+    room_set_sector_type(ARENA, SECT_MOUNTAIN)
+    for c in others_of(att)
+        char_aff_set(c, aff_flag::hide, true)
+scene "among hiders in SECT_CITY" "search" seeds=2
+    room_set_sector_type(ARENA, SECT_CITY)
+    for c in others_of(att)
+        char_aff_set(c, aff_flag::hide, true)
+scene "among hiders in space" "search" seeds=1
+    room_set_flag(ARENA, room_flag::space, true)
+    for c in others_of(att)
+        char_aff_set(c, aff_flag::hide, true)
+scene "sensing, among suppressed liquid hiders" "search" seeds=1
+    char_set_skills_base(att, SKILL_SENSE, 50)
+    for c in others_of(att)
+        char_aff_set(c, aff_flag::hide, true)
+        char_aff_set(c, aff_flag::liquefied, true)
+        char_set_suppression(c, 50)
+scene "a keen mutant, among mutant hiders" "search" seeds=1
+    char_set_race(att, RACE_MUTANT)
+    char_set_genome(att, 0, 4)
+    for c in others_of(att)
+        char_aff_set(c, aff_flag::hide, true)
+        if !char_is_npc(c)
+            char_set_race(c, RACE_MUTANT)
+            char_set_genome(c, 0, 5)
+scene "a keen searcher, among hiders" "search" seeds=1
+    char_set_skills_base(att, SKILL_SEARCH, 100)
+    char_set_skills_base(att, SKILL_SPOT, 100)
+    for c in others_of(att)
+        char_aff_set(c, aff_flag::hide, true)
+scene "by buried things" "search" seeds=3
+    for i in range(0, 4)
+        obj_extra_set(thing_here("thing", ITEM_OTHER), extra_flag::buried, true)
+scene "exhausted" "search" seeds=1
+    decCurST(att, getCurST(att), 0)
+scene "amid fields" "scan" seeds=1
+    surrounded(SECT_FIELD, 3)
+scene "amid lava" "scan" seeds=1
+    surrounded(SECT_FIELD, 7)
+scene "amid dark rooms" "scan" seeds=1
+    surrounded(SECT_FIELD)
+    for r in {51, 52, 53, 54, 55, 56, 81, 82, 83, 84, 85, 86}
+        room_set_flag(r, room_flag::dark, true)
+scene "in the dark" "scan" seeds=1
+    surrounded(SECT_FIELD)
+    room_set_flag(ARENA, room_flag::dark, true)
+scene "amid closed doors" "scan" seeds=1
+    surrounded(SECT_FIELD, 0, exit_flag::isdoor | exit_flag::closed)
+scene "blind" "scan" seeds=1
+    char_aff_set(att, aff_flag::blind, true)
+scene "eyes closed" "scan" seeds=1
+    char_plr_set(att, player_flag::eyec, true)
+scene "asleep" "scan" seeds=1
+    char_set_position(att, POS_SLEEPING)
+scene "stunned" "scan" seeds=1
+    char_set_position(att, POS_STUNNED)
+scene "amid fields, the far rooms dark" "scan" seeds=1
+    surrounded(SECT_FIELD)
+    room_set_flag(300, room_flag::dark, true)
+scene "amid fields, the far doors closed" "scan" seeds=1
+    surrounded(SECT_FIELD)
+    for r in {51, 52, 53, 54, 55, 56, 81, 82, 83, 84, 85, 86}
+        for d in range(0, NUM_OF_DIRS)
+            let e = room_get_dir_option(r, d)
+            if e
+                e.exit_info = exit_flag::isdoor | exit_flag::closed
+scene "day 0" "time" seeds=1
+    world.time_info.day = 0
+scene "day 1" "time" seeds=1
+    world.time_info.day = 1
+scene "day 2" "time" seeds=1
+    world.time_info.day = 2
+scene "day 3" "time" seeds=1
+    world.time_info.day = 3
+scene "day 10" "time" seeds=1
+    world.time_info.day = 10
+scene "day 11" "time" seeds=1
+    world.time_info.day = 11
+scene "day 12" "time" seeds=1
+    world.time_info.day = 12
+scene "day 20" "time" seeds=1
+    world.time_info.day = 20
+scene "day 21" "time" seeds=1
+    world.time_info.day = 21
+scene "day 22" "time" seeds=1
+    world.time_info.day = 22
+scene "day 29" "time" seeds=1
+    world.time_info.day = 29
+scene "outside, sky 0" "weather" seeds=1
+    room_set_flag(ARENA, room_flag::indoors, false)
+    room_set_sector_type(ARENA, SECT_FIELD)
+    world.weather_info.sky = 0
+    world.weather_info.change = 0 - 2
+scene "outside, sky 1" "weather" seeds=1
+    room_set_flag(ARENA, room_flag::indoors, false)
+    room_set_sector_type(ARENA, SECT_FIELD)
+    world.weather_info.sky = 1
+    world.weather_info.change = 1 - 2
+scene "outside, sky 2" "weather" seeds=1
+    room_set_flag(ARENA, room_flag::indoors, false)
+    room_set_sector_type(ARENA, SECT_FIELD)
+    world.weather_info.sky = 2
+    world.weather_info.change = 2 - 2
+scene "outside, sky 3" "weather" seeds=1
+    room_set_flag(ARENA, room_flag::indoors, false)
+    room_set_sector_type(ARENA, SECT_FIELD)
+    world.weather_info.sky = 3
+    world.weather_info.change = 3 - 2
+scene "outside, knowing weather" "weather" seeds=1
+    room_set_flag(ARENA, room_flag::indoors, false)
+    room_set_sector_type(ARENA, SECT_FIELD)
+    char_adm_set(att, admin_flag::knowweather, true)
+scene "inside" "weather" seeds=1
+    room_set_flag(ARENA, room_flag::indoors, true)
+scene "plainly" "help" seeds=1
+scene "plainly" "help fixture" seeds=1
+scene "plainly" "help FIXT" seeds=1
+scene "plainly" "help fixtuer" seeds=1
+scene "plainly" "help fxture" seeds=1
+scene "plainly" "help zzz" seeds=1
+scene "plainly" "help fixture help" seeds=1
+scene "immortal" "help fixture" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+scene "without help" "help fixture" seeds=1
+    clear_help_table()
+scene "with a longer table" "help fixture" seeds=1
+    longer_help_table()
+scene "immortal, with a longer table" "help fixture" seeds=1
+    longer_help_table()
+    char_set_admlevel(att, 5)
+scene "with a longer table" "help fixtureb" seeds=1
+    longer_help_table()
+scene "immortal, with a longer table" "help fixtureb" seeds=1
+    longer_help_table()
+    char_set_admlevel(att, 5)
+scene "with a longer table" "help fixturec" seeds=1
+    longer_help_table()
+scene "immortal, with a longer table" "help fixturec" seeds=1
+    longer_help_table()
+    char_set_admlevel(att, 5)
+scene "with a longer table" "help fixturex" seeds=1
+    longer_help_table()
+scene "immortal, with a longer table" "help fixturex" seeds=1
+    longer_help_table()
+    char_set_admlevel(att, 5)
+scene "with a longer table" "help aaa" seeds=1
+    longer_help_table()
+scene "immortal, with a longer table" "help aaa" seeds=1
+    longer_help_table()
+    char_set_admlevel(att, 5)
+scene "with a longer table" "help zzz" seeds=1
+    longer_help_table()
+scene "immortal, with a longer table" "help zzz" seeds=1
+    longer_help_table()
+    char_set_admlevel(att, 5)
+scene "with a longer table" "help fix" seeds=1
+    longer_help_table()
+scene "immortal, with a longer table" "help fix" seeds=1
+    longer_help_table()
+    char_set_admlevel(att, 5)
+scene "plainly" "color off" seeds=1
+scene "plainly" "color on" seeds=1
+scene "plainly" "color purple" seeds=1
+scene "plainly" "color" seeds=1
+scene "plainly" "color OFF" seeds=1
+scene "immortal, wimpy" "toggle" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+    char_set_wimp_level(att, 5)
+scene "compressing" "toggle" seeds=1
+    world.config_info.play.enable_compression = 1
+scene "plainly" "commands Sayla" seeds=1
+scene "plainly" "commands dummy" seeds=1
+scene "plainly" "commands Nobody" seeds=1
+scene "plainly" "commands" seeds=1
+scene "below Sayla" "commands Sayla" seeds=1
+    char_set_class_level(att, 1)
+    let s = player_named(att, "Sayla")
+    if s
+        char_set_class_level(s, 100)
+scene "immortal" "wizhelp" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "plainly" "socials" seeds=1
+scene "with a full history" "history say" seeds=1
+    for i in range(0, 101)
+        add_history(att, "a line\r\n", HIST_SAY)
+scene "with no history" "history say" seeds=1
+scene "mortal" "history xyz" seeds=1
+scene "immortal" "history xyz" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+scene "mortal" "history" seeds=1
+scene "plainly" "who" seeds=1
+scene "implementor" "who" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "among hiders" "who" seeds=1
+    for c in others_of(att)
+        if !char_is_npc(c)
+            char_prf_set(c, pref_flag::hide, true)
+scene "one among hiders" "who" seeds=1
+    let first = true
+    for c in others_of(att)
+        if !char_is_npc(c)
+            char_prf_set(c, pref_flag::hide, !first)
+            first = false
+scene "immortal among hiders" "who" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+    for c in others_of(att)
+        if !char_is_npc(c)
+            char_prf_set(c, pref_flag::hide, true)
+scene "blind" "who" seeds=1
+    char_aff_set(att, aff_flag::blind, true)
+scene "alone in sight" "who" seeds=1
+    for c in others_of(att)
+        if !char_is_npc(c)
+            char_aff_set(c, aff_flag::invisible, true)
+scene "among the flagged" "who" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    for c in others_of(att)
+        if char_is_npc(c)
+            continue
+        char_prf_set(c, pref_flag::deaf, true)
+        char_prf_set(c, pref_flag::notell, true)
+        char_prf_set(c, pref_flag::nogoss, true)
+        char_prf_set(c, pref_flag::hide, true)
+        char_prf_set(c, pref_flag::buildwalk, true)
+        char_prf_set(c, pref_flag::afk, true)
+        char_prf_set(c, pref_flag::nowiz, true)
+        char_plr_set(c, player_flag::noshout, true)
+        char_plr_set(c, player_flag::fishing, true)
+        char_plr_set(c, player_flag::mailing, true)
+scene "among the writing" "who" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    for c in others_of(att)
+        if !char_is_npc(c)
+            char_plr_set(c, player_flag::writing, true)
+scene "among the invisible" "who" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    for c in others_of(att)
+        if !char_is_npc(c)
+            char_aff_set(c, aff_flag::invisible, true)
+            char_set_invis_level(c, 0)
+    let s = player_named(att, "Sayla")
+    if s
+        char_set_invis_level(s, 2)
+scene "among immortals" "who" seeds=1
+    for c in others_of(att)
+        if !char_is_npc(c)
+            char_set_admlevel(c, ADMLVL_GOD)
+scene "by one in CON_OEDIT" "who" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    let done = false
+    for c in others_of(att)
+        if !done && !char_is_npc(c) && char_get_desc(c)
+            desc_set_connected(char_get_desc(c), CON_OEDIT)
+            done = true
+scene "by one in CON_MEDIT" "who" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    let done = false
+    for c in others_of(att)
+        if !done && !char_is_npc(c) && char_get_desc(c)
+            desc_set_connected(char_get_desc(c), CON_MEDIT)
+            done = true
+scene "by one in CON_ZEDIT" "who" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    let done = false
+    for c in others_of(att)
+        if !done && !char_is_npc(c) && char_get_desc(c)
+            desc_set_connected(char_get_desc(c), CON_ZEDIT)
+            done = true
+scene "by one in CON_SEDIT" "who" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    let done = false
+    for c in others_of(att)
+        if !done && !char_is_npc(c) && char_get_desc(c)
+            desc_set_connected(char_get_desc(c), CON_SEDIT)
+            done = true
+scene "by one in CON_REDIT" "who" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    let done = false
+    for c in others_of(att)
+        if !done && !char_is_npc(c) && char_get_desc(c)
+            desc_set_connected(char_get_desc(c), CON_REDIT)
+            done = true
+scene "by one in CON_TEDIT" "who" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    let done = false
+    for c in others_of(att)
+        if !done && !char_is_npc(c) && char_get_desc(c)
+            desc_set_connected(char_get_desc(c), CON_TEDIT)
+            done = true
+scene "by one in CON_TRIGEDIT" "who" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    let done = false
+    for c in others_of(att)
+        if !done && !char_is_npc(c) && char_get_desc(c)
+            desc_set_connected(char_get_desc(c), CON_TRIGEDIT)
+            done = true
+scene "by one in CON_AEDIT" "who" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    let done = false
+    for c in others_of(att)
+        if !done && !char_is_npc(c) && char_get_desc(c)
+            desc_set_connected(char_get_desc(c), CON_AEDIT)
+            done = true
+scene "by one in CON_CEDIT" "who" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    let done = false
+    for c in others_of(att)
+        if !done && !char_is_npc(c) && char_get_desc(c)
+            desc_set_connected(char_get_desc(c), CON_CEDIT)
+            done = true
+scene "by one in CON_HEDIT" "who" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    let done = false
+    for c in others_of(att)
+        if !done && !char_is_npc(c) && char_get_desc(c)
+            desc_set_connected(char_get_desc(c), CON_HEDIT)
+            done = true
+scene "implementor, with a snoop" "who" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    snoop_first(att)
+scene "wizlocked" "who" seeds=1
+    world.circle_restrict = 50
+scene "locked to immortals" "who" seeds=1
+    world.circle_restrict = 101
+scene "implementor" "users" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "users -o" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "users -k" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "users -p" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "users -d" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "users -l 1-50" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "users -n Sayla" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "users -h nowhere" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "users -x" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "users foo" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "users -" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "immortal, among hiders" "users" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+    for c in others_of(att)
+        if !char_is_npc(c)
+            char_prf_set(c, pref_flag::hide, true)
+            char_set_invis_level(c, 5)
+scene "implementor, with one at a menu" "users" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    let s = player_named(att, "Sayla")
+    if s && char_get_desc(s)
+        desc_set_connected(char_get_desc(s), CON_POBJ)
+scene "implementor, among outlaws" "users -o" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    let s = player_named(att, "Sayla")
+    if s
+        char_plr_set(s, player_flag::killer, true)
+scene "immortal" "where" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+scene "implementor" "where" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "immortal" "where Sayla" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+scene "implementor" "where Sayla" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "immortal" "where dummy" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+scene "implementor" "where dummy" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "immortal" "where Nobody" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+scene "implementor" "where Nobody" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "where item70" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    holding(att, "item70")
+    equip_char(att, read_object(70), WEAR_EYE)
+    let box = read_object(70)
+    obj_set_type_flag(box, ITEM_CONTAINER)
+    obj_to_room(box, ARENA)
+    obj_to_obj(read_object(70), box)
+scene "implementor" "where chest" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor, on ROOM_EARTH" "where" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    room_set_flag(ARENA, room_flag::earth, true)
+scene "implementor, on ROOM_FRIGID" "where" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    room_set_flag(ARENA, room_flag::frigid, true)
+scene "implementor, on ROOM_VEGETA" "where" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    room_set_flag(ARENA, room_flag::vegeta, true)
+scene "implementor, on ROOM_KONACK" "where" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    room_set_flag(ARENA, room_flag::konack, true)
+scene "implementor, on ROOM_NAMEK" "where" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    room_set_flag(ARENA, room_flag::namek, true)
+scene "implementor, on ROOM_AETHER" "where" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    room_set_flag(ARENA, room_flag::aether, true)
+scene "implementor, on ROOM_ARLIA" "where" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    room_set_flag(ARENA, room_flag::arlia, true)
+scene "implementor, on ROOM_YARDRAT" "where" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    room_set_flag(ARENA, room_flag::yardrat, true)
+scene "implementor, on ROOM_KANASSA" "where" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    room_set_flag(ARENA, room_flag::kanassa, true)
+scene "plainly" "whois" seeds=1
+scene "plainly" "whois Sayla" seeds=1
+scene "plainly" "whois Nobody" seeds=1
+scene "asking of an immortal" "whois Sayla" seeds=1
+    let s = player_named(att, "Sayla")
+    if s
+        char_set_admlevel(s, ADMLVL_GOD)
+        save_char(s)
+scene "plainly" "finger" seeds=1
+scene "plainly" "finger zorbexb" seeds=1
+scene "plainly" "finger nobody" seeds=1
+scene "arlian" "evolve" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_moltlevel(att, 60)
+    char_set_moltexp(att, 1000000000000)
+scene "arlian" "evolve pl" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_moltlevel(att, 60)
+    char_set_moltexp(att, 1000000000000)
+scene "arlian" "evolve powerlevel" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_moltlevel(att, 60)
+    char_set_moltexp(att, 1000000000000)
+scene "arlian" "evolve ki" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_moltlevel(att, 60)
+    char_set_moltexp(att, 1000000000000)
+scene "arlian" "evolve st" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_moltlevel(att, 60)
+    char_set_moltexp(att, 1000000000000)
+scene "arlian" "evolve stamina" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_moltlevel(att, 60)
+    char_set_moltexp(att, 1000000000000)
+scene "arlian" "evolve xyz" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_moltlevel(att, 60)
+    char_set_moltexp(att, 1000000000000)
+scene "arlian, unbased" "evolve pl" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_moltlevel(att, 60)
+    char_set_moltexp(att, 1000000000000)
+    char_set_basepl(att, 0)
+scene "arlian, unbased" "evolve ki" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_moltlevel(att, 60)
+    char_set_moltexp(att, 1000000000000)
+    char_set_baseki(att, 0)
+scene "arlian, unbased" "evolve st" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_moltlevel(att, 60)
+    char_set_moltexp(att, 1000000000000)
+    char_set_basest(att, 0)
+scene "arlian, poor" "evolve pl" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_moltlevel(att, 60)
+    char_set_moltexp(att, 1000000000000)
+    char_set_moltexp(att, 0)
+scene "arlian, unevolved" "evolve pl" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_moltlevel(att, 0)
+scene "arlian, poor" "evolve ki" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_moltlevel(att, 60)
+    char_set_moltexp(att, 1000000000000)
+    char_set_moltexp(att, 0)
+scene "arlian, unevolved" "evolve ki" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_moltlevel(att, 0)
+scene "arlian, poor" "evolve st" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_moltlevel(att, 60)
+    char_set_moltexp(att, 1000000000000)
+    char_set_moltexp(att, 0)
+scene "arlian, unevolved" "evolve st" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_moltlevel(att, 0)
+scene "not an arlian" "evolve" seeds=1
+scene "master" "perfect" seeds=1
+    char_set_skills_base(att, SKILL_KAMEHAMEHA, 100)
+    char_set_skills_base(att, SKILL_FIRST_AID, 100)
+scene "master" "perfect kamehameha" seeds=1
+    char_set_skills_base(att, SKILL_KAMEHAMEHA, 100)
+    char_set_skills_base(att, SKILL_FIRST_AID, 100)
+scene "master" "perfect kame 1" seeds=1
+    char_set_skills_base(att, SKILL_KAMEHAMEHA, 100)
+    char_set_skills_base(att, SKILL_FIRST_AID, 100)
+scene "master" "perfect zzzz 1" seeds=1
+    char_set_skills_base(att, SKILL_KAMEHAMEHA, 100)
+    char_set_skills_base(att, SKILL_FIRST_AID, 100)
+scene "master" "perfect kamehameha 0" seeds=1
+    char_set_skills_base(att, SKILL_KAMEHAMEHA, 100)
+    char_set_skills_base(att, SKILL_FIRST_AID, 100)
+scene "master" "perfect kamehameha 4" seeds=1
+    char_set_skills_base(att, SKILL_KAMEHAMEHA, 100)
+    char_set_skills_base(att, SKILL_FIRST_AID, 100)
+scene "master" "perfect kamehameha 1" seeds=1
+    char_set_skills_base(att, SKILL_KAMEHAMEHA, 100)
+    char_set_skills_base(att, SKILL_FIRST_AID, 100)
+scene "master" "perfect kamehameha 2" seeds=1
+    char_set_skills_base(att, SKILL_KAMEHAMEHA, 100)
+    char_set_skills_base(att, SKILL_FIRST_AID, 100)
+scene "master" "perfect kamehameha 3" seeds=1
+    char_set_skills_base(att, SKILL_KAMEHAMEHA, 100)
+    char_set_skills_base(att, SKILL_FIRST_AID, 100)
+scene "master" "perfect first 1" seeds=1
+    char_set_skills_base(att, SKILL_KAMEHAMEHA, 100)
+    char_set_skills_base(att, SKILL_FIRST_AID, 100)
+scene "unskilled" "perfect kamehameha 1" seeds=1
+    char_set_skills_base(att, SKILL_KAMEHAMEHA, 0)
+scene "learning" "perfect kamehameha 1" seeds=1
+    char_set_skills_base(att, SKILL_KAMEHAMEHA, 50)
+scene "perfected" "perfect kamehameha 1" seeds=1
+    char_set_skills_base(att, SKILL_KAMEHAMEHA, 100)
+    char_set_skills_perf(att, SKILL_KAMEHAMEHA, 2)
+scene "immortal" "perfect kamehameha 1" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+    char_set_skills_base(att, SKILL_KAMEHAMEHA, 100)
+scene "with 0" "gold" seeds=1
+    char_set_gold(att, 0)
+scene "with 1" "gold" seeds=1
+    char_set_gold(att, 1)
+scene "with 500" "gold" seeds=1
+    char_set_gold(att, 500)
+scene "plainly" "score" seeds=1
+scene "plainly" "score personal" seeds=1
+scene "plainly" "score Health" seeds=1
+scene "plainly" "score stat" seeds=1
+scene "plainly" "score other" seeds=1
+scene "plainly" "score x" seeds=1
+scene "android " "score personal" seeds=1
+    char_set_race(att, RACE_ANDROID)
+scene "android PLR_ABSORB" "score personal" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::absorb, true)
+scene "android PLR_REPAIR" "score personal" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::repair, true)
+scene "android PLR_SENSEM" "score personal" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::sensem, true)
+scene "android PLR_TRANS1" "score personal" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::trans1, true)
+scene "android PLR_TRANS2" "score personal" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::trans2, true)
+scene "android PLR_TRANS3" "score personal" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::trans3, true)
+scene "android PLR_TRANS4" "score personal" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::trans4, true)
+scene "android PLR_TRANS5" "score personal" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::trans5, true)
+scene "android PLR_TRANS6" "score personal" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::trans6, true)
+scene "arlian, at level 100" "score other" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_class_level(att, 100)
+scene "lifeless" "score health" seeds=1
+    decCurLF(att, getCurLF(att), 0)
+scene "robbed" "inventory" seeds=1
+    char_plr_set(att, player_flag::stolen, true)
+scene "dressed" "equipment" seeds=1
+    equip_char(att, read_object(70), WEAR_EYE)
+    let sheath = read_object(70)
+    obj_extra_set(sheath, extra_flag::sheath, true)
+    obj_to_obj(read_object(70), sheath)
+    equip_char(att, sheath, WEAR_BACKPACK)
+    let blade = read_object(70)
+    obj_extra_set(blade, extra_flag::sheath, true)
+    obj_to_obj(read_object(70), blade)
+    equip_char(att, blade, WEAR_WIELD1)
+    let dim = read_object(70)
+    obj_extra_set(dim, extra_flag::invisible, true)
+    equip_char(att, dim, WEAR_FINGER_R)
+scene "two-handed" "equipment" seeds=1
+    equip_char(att, read_object(70), WEAR_WIELD1)
+    char_plr_set(att, player_flag::thandw, true)
+scene "legless" "equipment" seeds=1
+    char_plr_set(att, player_flag::thandw, true)
+scene "at level 1" "consider Sayla" seeds=1
+    char_set_class_level(att, 1)
+    let s = player_named(att, "Sayla")
+    if s
+        char_set_class_level(s, 10)
+scene "at level 4" "consider Sayla" seeds=1
+    char_set_class_level(att, 4)
+    let s = player_named(att, "Sayla")
+    if s
+        char_set_class_level(s, 10)
+scene "at level 6" "consider Sayla" seeds=1
+    char_set_class_level(att, 6)
+    let s = player_named(att, "Sayla")
+    if s
+        char_set_class_level(s, 10)
+scene "at level 8" "consider Sayla" seeds=1
+    char_set_class_level(att, 8)
+    let s = player_named(att, "Sayla")
+    if s
+        char_set_class_level(s, 10)
+scene "at level 9" "consider Sayla" seeds=1
+    char_set_class_level(att, 9)
+    let s = player_named(att, "Sayla")
+    if s
+        char_set_class_level(s, 10)
+scene "at level 10" "consider Sayla" seeds=1
+    char_set_class_level(att, 10)
+    let s = player_named(att, "Sayla")
+    if s
+        char_set_class_level(s, 10)
+scene "at level 11" "consider Sayla" seeds=1
+    char_set_class_level(att, 11)
+    let s = player_named(att, "Sayla")
+    if s
+        char_set_class_level(s, 10)
+scene "at level 12" "consider Sayla" seeds=1
+    char_set_class_level(att, 12)
+    let s = player_named(att, "Sayla")
+    if s
+        char_set_class_level(s, 10)
+scene "at level 13" "consider Sayla" seeds=1
+    char_set_class_level(att, 13)
+    let s = player_named(att, "Sayla")
+    if s
+        char_set_class_level(s, 10)
+scene "at level 15" "consider Sayla" seeds=1
+    char_set_class_level(att, 15)
+    let s = player_named(att, "Sayla")
+    if s
+        char_set_class_level(s, 10)
+scene "at level 20" "consider Sayla" seeds=1
+    char_set_class_level(att, 20)
+    let s = player_named(att, "Sayla")
+    if s
+        char_set_class_level(s, 10)
+scene "at level 40" "consider Sayla" seeds=1
+    char_set_class_level(att, 40)
+    let s = player_named(att, "Sayla")
+    if s
+        char_set_class_level(s, 10)
+scene "at level 100" "consider Sayla" seeds=1
+    char_set_class_level(att, 100)
+    let s = player_named(att, "Sayla")
+    if s
+        char_set_class_level(s, 10)
+scene "plainly" "consider me" seeds=1
+scene "plainly" "consider Nobody" seeds=1
+scene "plainly" "consider" seeds=1
+scene "plainly" "diagnose" seeds=1
+scene "plainly" "diagnose Sayla" seeds=1
+scene "plainly" "diagnose Nobody" seeds=1
+scene "plainly" "diagnose namek" seeds=1
+scene "fighting" "diagnose" seeds=1
+scene "mimicking" "mimic" seeds=1
+    char_set_skills_base(att, SKILL_MIMIC, 100)
+scene "mimicking" "mimic stop" seeds=1
+    char_set_skills_base(att, SKILL_MIMIC, 100)
+scene "mimicking" "mimic human" seeds=1
+    char_set_skills_base(att, SKILL_MIMIC, 100)
+scene "mimicking" "mimic namek" seeds=1
+    char_set_skills_base(att, SKILL_MIMIC, 100)
+scene "mimicking" "mimic saiyan" seeds=1
+    char_set_skills_base(att, SKILL_MIMIC, 100)
+scene "mimicking" "mimic xyz" seeds=1
+    char_set_skills_base(att, SKILL_MIMIC, 100)
+scene "already mimicking" "mimic human" seeds=1
+    char_set_skills_base(att, SKILL_MIMIC, 100)
+    char_set_mimic(att, RACE_HUMAN)
+scene "already mimicking" "mimic stop" seeds=1
+    char_set_skills_base(att, SKILL_MIMIC, 100)
+    char_set_mimic(att, RACE_HUMAN)
+scene "already mimicking" "mimic" seeds=1
+    char_set_skills_base(att, SKILL_MIMIC, 100)
+    char_set_mimic(att, RACE_HUMAN)
+scene "mimicking badly" "mimic human" seeds=3
+    char_set_skills_base(att, SKILL_MIMIC, 1)
+scene "mimicking, kiless" "mimic human" seeds=1
+    char_set_skills_base(att, SKILL_MIMIC, 1)
+    decCurKI(att, getCurKI(att), 0)
+scene "unable" "mimic human" seeds=1
+    char_set_skills_base(att, SKILL_MIMIC, 0)
+scene "namek" "kyodaika" seeds=1
+    char_set_race(att, RACE_NAMEK)
+scene "big namek" "kyodaika" seeds=1
+    char_set_race(att, RACE_NAMEK)
+    assign_affect(att, aff_flag::kyodaika, 0, -1, 5, 0, 0, 0, 0, -2)
+scene "not a namek" "kyodaika" seeds=1
+scene "at a duel table" "table" seeds=1
+    at_duel_table(att, 3)
+    let t = first_vnum(room_contents(ARENA), 600)
+    let c = read_object(70)
+    obj_set_name(c, "card")
+    obj_to_obj(c, t)
+scene "at a duel table" "table table" seeds=1
+    at_duel_table(att, 3)
+    let t = first_vnum(room_contents(ARENA), 600)
+    let c = read_object(70)
+    obj_set_name(c, "card")
+    obj_to_obj(c, t)
+scene "at a duel table" "table table card" seeds=1
+    at_duel_table(att, 3)
+    let t = first_vnum(room_contents(ARENA), 600)
+    let c = read_object(70)
+    obj_set_name(c, "card")
+    obj_to_obj(c, t)
+scene "at a duel table" "table nothing card" seeds=1
+    at_duel_table(att, 3)
+    let t = first_vnum(room_contents(ARENA), 600)
+    let c = read_object(70)
+    obj_set_name(c, "card")
+    obj_to_obj(c, t)
+scene "at a duel table" "table table nothing" seeds=1
+    at_duel_table(att, 3)
+    let t = first_vnum(room_contents(ARENA), 600)
+    let c = read_object(70)
+    obj_set_name(c, "card")
+    obj_to_obj(c, t)
+scene "at a duel table, 0 cards" "draw" seeds=1
+    at_duel_table(att, 0)
+scene "at a duel table, 0 cards" "shuffle" seeds=2
+    at_duel_table(att, 0)
+scene "at a duel table, 1 cards" "draw" seeds=1
+    at_duel_table(att, 1)
+scene "at a duel table, 1 cards" "shuffle" seeds=2
+    at_duel_table(att, 1)
+scene "at a duel table, 3 cards" "draw" seeds=1
+    at_duel_table(att, 3)
+scene "at a duel table, 3 cards" "shuffle" seeds=2
+    at_duel_table(att, 3)
+scene "not sitting" "draw" seeds=1
+scene "not sitting" "shuffle" seeds=1
+scene "not sitting" "play card" seeds=1
+scene "at another table" "draw" seeds=1
+    let seat = read_object(70)
+    obj_to_room(seat, ARENA)
+    char_set_sits(att, seat)
+    obj_set_sitting(seat, att)
+    char_set_position(att, POS_SITTING)
+scene "at a duel table without a case" "draw" seeds=1
+    at_duel_table(att, 0)
+    extract_obj(first_named(char_inventory(att), "case"))
+scene "holding cards" "hand" seeds=1
+    for i in range(0, 3)
+        let c = holding(att, "card")
+        obj_extra_set(c, extra_flag::anti_hierophant, true)
+scene "holding many cards" "hand" seeds=1
+    for i in range(0, 9)
+        let c = holding(att, "card")
+        obj_extra_set(c, extra_flag::anti_hierophant, true)
+scene "holding no cards" "hand" seeds=1
+scene "holding cards" "hand look" seeds=1
+    for i in range(0, 3)
+        let c = holding(att, "card")
+        obj_extra_set(c, extra_flag::anti_hierophant, true)
+scene "holding many cards" "hand look" seeds=1
+    for i in range(0, 9)
+        let c = holding(att, "card")
+        obj_extra_set(c, extra_flag::anti_hierophant, true)
+scene "holding no cards" "hand look" seeds=1
+scene "holding cards" "hand show" seeds=1
+    for i in range(0, 3)
+        let c = holding(att, "card")
+        obj_extra_set(c, extra_flag::anti_hierophant, true)
+scene "holding many cards" "hand show" seeds=1
+    for i in range(0, 9)
+        let c = holding(att, "card")
+        obj_extra_set(c, extra_flag::anti_hierophant, true)
+scene "holding no cards" "hand show" seeds=1
+scene "holding cards" "hand xyz" seeds=1
+    for i in range(0, 3)
+        let c = holding(att, "card")
+        obj_extra_set(c, extra_flag::anti_hierophant, true)
+scene "holding many cards" "hand xyz" seeds=1
+    for i in range(0, 9)
+        let c = holding(att, "card")
+        obj_extra_set(c, extra_flag::anti_hierophant, true)
+scene "holding no cards" "hand xyz" seeds=1
+scene "at a duel table" "play" seeds=1
+    at_duel_table(att, 0)
+    let c = holding(att, "card")
+    obj_extra_set(c, extra_flag::anti_hierophant, true)
+scene "at a duel table" "play card" seeds=1
+    at_duel_table(att, 0)
+    let c = holding(att, "card")
+    obj_extra_set(c, extra_flag::anti_hierophant, true)
+scene "at a duel table" "play nothing" seeds=1
+    at_duel_table(att, 0)
+    let c = holding(att, "card")
+    obj_extra_set(c, extra_flag::anti_hierophant, true)
+scene "at a duel table without its table" "play card" seeds=1
+    at_duel_table(att, 0)
+    extract_obj(first_vnum(room_contents(ARENA), 600))
+    holding(att, "card")
+scene "standing at a duel table" "play card" seeds=1
+    at_duel_table(att, 0)
+    char_set_position(att, POS_STANDING)
+scene "with a note" "post" seeds=1
+    holding(att, "note", ITEM_NOTE)
+    holding(att, "sword")
+scene "with a note" "post note" seeds=1
+    holding(att, "note", ITEM_NOTE)
+    holding(att, "sword")
+scene "with a note" "post nothing" seeds=1
+    holding(att, "note", ITEM_NOTE)
+    holding(att, "sword")
+scene "with a note" "post sword" seeds=1
+    holding(att, "note", ITEM_NOTE)
+    holding(att, "sword")
+scene "with a note" "post note chest" seeds=1
+    holding(att, "note", ITEM_NOTE)
+    holding(att, "sword")
+scene "with a note" "post note nothing" seeds=1
+    holding(att, "note", ITEM_NOTE)
+    holding(att, "sword")
+scene "with a note, in a city" "post note" seeds=1
+    holding(att, "note", ITEM_NOTE)
+    room_set_sector_type(ARENA, SECT_CITY)
+scene "with a note, inside" "post note" seeds=1
+    holding(att, "note", ITEM_NOTE)
+    room_set_sector_type(ARENA, SECT_INSIDE)
+scene "with a note, in a garden" "post note" seeds=1
+    holding(att, "note", ITEM_NOTE)
+    room_set_flag(ARENA, room_flag::garden1, true)
+scene "with a note, by a board" "post note board" seeds=1
+    holding(att, "note", ITEM_NOTE)
+    let b = read_object(70)
+    obj_set_name(b, "board")
+    obj_set_type_flag(b, ITEM_BOARD)
+    obj_to_room(b, ARENA)
+scene "with a note, by a posted chest" "post note chest" seeds=1
+    holding(att, "note", ITEM_NOTE)
+    let other = holding(att, "other", ITEM_NOTE)
+    obj_from_char(other)
+    obj_to_room(other, ARENA)
+    for o in room_contents(ARENA)
+        if isname("chest", obj_get_name(o))
+            obj_set_posted_to(o, other)
+            obj_set_posted_to(other, o)
+            break
+scene "holding a sword" "nickname" seeds=1
+    holding(att, "sword")
+scene "holding a sword" "nickname sword" seeds=1
+    holding(att, "sword")
+scene "holding a sword" "nickname sword Blade" seeds=1
+    holding(att, "sword")
+scene "holding a sword" "nickname sword averyveryverylongnickname" seeds=1
+    holding(att, "sword")
+scene "holding a sword" "nickname nothing Blade" seeds=1
+    holding(att, "sword")
+scene "holding a sword" "nickname ship Swift" seeds=1
+    holding(att, "sword")
+scene "holding a sword" "nickname ship @RSwift" seeds=1
+    holding(att, "sword")
+scene "holding a nicknamed sword" "nickname sword Again" seeds=1
+    obj_set_short_description(holding(att, "sword"), "a sword nicknamed (Old)")
+scene "holding a corpse" "nickname corpse Bob" seeds=1
+    holding(att, "corpse")
+scene "by a ship" "nickname ship Swift" seeds=1
+    let ship = read_object(70)
+    renumber(ship, 45000)
+    obj_to_room(ship, ARENA)
+    let inside = read_object(70)
+    renumber(inside, 46000)
+    obj_to_room(inside, 5)
+scene "holding a sword" "showoff" seeds=1
+    holding(att, "sword")
+scene "holding a sword" "showoff sword" seeds=1
+    holding(att, "sword")
+scene "holding a sword" "showoff sword Sayla" seeds=1
+    holding(att, "sword")
+scene "holding a sword" "showoff sword Nobody" seeds=1
+    holding(att, "sword")
+scene "holding a sword" "showoff nothing Sayla" seeds=1
+    holding(att, "sword")
+scene "holding a sword" "showoff sword dummy" seeds=1
+    holding(att, "sword")
+scene "plainly" "dub" seeds=1
+scene "plainly" "dub Sayla" seeds=1
+scene "plainly" "dub Sayla ab" seeds=1
+scene "plainly" "dub Sayla averyveryverylongname" seeds=1
+scene "plainly" "dub Sayla B@d" seeds=1
+scene "plainly" "dub Nobody Pal" seeds=1
+scene "plainly" "dub me Pal" seeds=1
+scene "plainly" "dub dummy Pal" seeds=1
+scene "plainly" "dub Sayla Pal" seeds=1
+scene "with RPP" "exchange" seeds=1
+    char_set_rp(att, 10)
+scene "with RPP" "exchange zorbexb" seeds=1
+    char_set_rp(att, 10)
+scene "with RPP" "exchange zorbexb 0" seeds=1
+    char_set_rp(att, 10)
+scene "with RPP" "exchange zorbexb 5" seeds=1
+    char_set_rp(att, 10)
+scene "with RPP" "exchange zorbexb 500" seeds=1
+    char_set_rp(att, 10)
+scene "with RPP" "exchange nobody 5" seeds=1
+    char_set_rp(att, 10)
+scene "plainly" "rdisplay" seeds=1
+scene "plainly" "rdisplay a fine display" seeds=1
+scene "with 25 places" "toplist" seeds=1
+    toplist_of(25)
+scene "with 7 places" "toplist" seeds=1
+    toplist_of(7)
+scene "with 30 places" "toplist" seeds=1
+    toplist_of(30)
+scene "without the file" "toplist" seeds=1
+    toplist_of(-1)

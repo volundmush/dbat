@@ -1,0 +1,3334 @@
+# The scenes of scenes_dispatchers.cpp, converted by tools/scenes_to_data.py. The format: tests/scene_lang.hpp.
+
+# focus: each buff on the user and on another, and the rest
+scene "nothing" "focus"
+    focuses(att, 70)
+scene "something unknown" "focus nothing"
+    focuses(att, 70)
+scene "in a healing tank" "focus tough"
+    focuses(att, 70)
+    char_plr_set(att, player_flag::healt, true)
+scene "cursed" "focus tough"
+    focuses(att, 70)
+    char_aff_set(att, aff_flag::curse, true)
+scene "tough, on themselves" "focus tough" seeds=12
+    focuses(att, 70)
+scene "tough, on another" "focus tough namek" seeds=12
+    focuses(att, 70)
+scene "tough, unknown" "focus tough"
+scene "tough, on no one" "focus tough ghost"
+    focuses(att, 70)
+scene "tough, on themselves by name" "focus tough self"
+    focuses(att, 70)
+scene "tough, on a mob" "focus tough dummy"
+    focuses(att, 70)
+scene "tough, had" "focus tough"
+    focuses(att, 70)
+    char_aff_set(att, aff_flag::stoneskin, true)
+scene "tough, had by another" "focus tough namek"
+    focuses(att, 70)
+    char_aff_set(victim, aff_flag::stoneskin, true)
+scene "tough, without the ki" "focus tough"
+    focuses(att, 70)
+    drained(att)
+scene "tough, on another without the ki" "focus tough namek"
+    focuses(att, 70)
+    drained(att)
+scene "might, on themselves" "focus might" seeds=12
+    focuses(att, 70)
+scene "might, on another" "focus might namek" seeds=12
+    focuses(att, 70)
+scene "might, unknown" "focus might"
+scene "might, on no one" "focus might ghost"
+    focuses(att, 70)
+scene "might, on themselves by name" "focus might self"
+    focuses(att, 70)
+scene "might, on a mob" "focus might dummy"
+    focuses(att, 70)
+scene "might, had" "focus might"
+    focuses(att, 70)
+    char_aff_set(att, aff_flag::might, true)
+scene "might, had by another" "focus might namek"
+    focuses(att, 70)
+    char_aff_set(victim, aff_flag::might, true)
+scene "might, without the ki" "focus might"
+    focuses(att, 70)
+    drained(att)
+scene "might, on another without the ki" "focus might namek"
+    focuses(att, 70)
+    drained(att)
+scene "enlighten, on themselves" "focus enlighten" seeds=12
+    focuses(att, 70)
+scene "enlighten, on another" "focus enlighten namek" seeds=12
+    focuses(att, 70)
+scene "enlighten, unknown" "focus enlighten"
+scene "enlighten, on no one" "focus enlighten ghost"
+    focuses(att, 70)
+scene "enlighten, on themselves by name" "focus enlighten self"
+    focuses(att, 70)
+scene "enlighten, on a mob" "focus enlighten dummy"
+    focuses(att, 70)
+scene "enlighten, had" "focus enlighten"
+    focuses(att, 70)
+    char_aff_set(att, aff_flag::enlighten, true)
+scene "enlighten, had by another" "focus enlighten namek"
+    focuses(att, 70)
+    char_aff_set(victim, aff_flag::enlighten, true)
+scene "enlighten, without the ki" "focus enlighten"
+    focuses(att, 70)
+    drained(att)
+scene "enlighten, on another without the ki" "focus enlighten namek"
+    focuses(att, 70)
+    drained(att)
+scene "genius, on themselves" "focus genius" seeds=12
+    focuses(att, 70)
+scene "genius, on another" "focus genius namek" seeds=12
+    focuses(att, 70)
+scene "genius, unknown" "focus genius"
+scene "genius, on no one" "focus genius ghost"
+    focuses(att, 70)
+scene "genius, on themselves by name" "focus genius self"
+    focuses(att, 70)
+scene "genius, on a mob" "focus genius dummy"
+    focuses(att, 70)
+scene "genius, had" "focus genius"
+    focuses(att, 70)
+    char_aff_set(att, aff_flag::genius, true)
+scene "genius, had by another" "focus genius namek"
+    focuses(att, 70)
+    char_aff_set(victim, aff_flag::genius, true)
+scene "genius, without the ki" "focus genius"
+    focuses(att, 70)
+    drained(att)
+scene "genius, on another without the ki" "focus genius namek"
+    focuses(att, 70)
+    drained(att)
+scene "flex, on themselves" "focus flex" seeds=12
+    focuses(att, 70)
+scene "flex, on another" "focus flex namek" seeds=12
+    focuses(att, 70)
+scene "flex, unknown" "focus flex"
+scene "flex, on no one" "focus flex ghost"
+    focuses(att, 70)
+scene "flex, on themselves by name" "focus flex self"
+    focuses(att, 70)
+scene "flex, on a mob" "focus flex dummy"
+    focuses(att, 70)
+scene "flex, had" "focus flex"
+    focuses(att, 70)
+    char_aff_set(att, aff_flag::flex, true)
+scene "flex, had by another" "focus flex namek"
+    focuses(att, 70)
+    char_aff_set(victim, aff_flag::flex, true)
+scene "flex, without the ki" "focus flex"
+    focuses(att, 70)
+    drained(att)
+scene "flex, on another without the ki" "focus flex namek"
+    focuses(att, 70)
+    drained(att)
+scene "bless, on themselves" "focus bless" seeds=12
+    focuses(att, 70)
+scene "bless, on another" "focus bless namek" seeds=12
+    focuses(att, 70)
+scene "bless, unknown" "focus bless"
+scene "bless, on no one" "focus bless ghost"
+    focuses(att, 70)
+scene "bless, on themselves by name" "focus bless self"
+    focuses(att, 70)
+scene "bless, on a mob" "focus bless dummy"
+    focuses(att, 70)
+scene "bless, had" "focus bless"
+    focuses(att, 70)
+    char_aff_set(att, aff_flag::bless, true)
+scene "bless, had by another" "focus bless namek"
+    focuses(att, 70)
+    char_aff_set(victim, aff_flag::bless, true)
+scene "bless, without the ki" "focus bless"
+    focuses(att, 70)
+    drained(att)
+scene "bless, on another without the ki" "focus bless namek"
+    focuses(att, 70)
+    drained(att)
+scene "curse, on themselves, failing" "focus curse"
+    focuses(att, 1)
+scene "curse, on themselves" "focus curse" seeds=12
+    focuses(att, 70)
+scene "curse, on themselves, blessed" "focus curse" seeds=8
+    focuses(att, 100)
+    char_aff_set(att, aff_flag::bless, true)
+scene "curse, on another" "focus curse namek" seeds=12
+    focuses(att, 70)
+scene "curse, unknown" "focus curse"
+scene "curse, on no one" "focus curse ghost"
+    focuses(att, 70)
+scene "curse, on themselves by name" "focus curse self"
+    focuses(att, 70)
+scene "curse, on a mob" "focus curse dummy"
+    focuses(att, 70)
+scene "curse, had by another" "focus curse namek"
+    focuses(att, 70)
+    char_aff_set(victim, aff_flag::curse, true)
+scene "curse, without the ki" "focus curse"
+    focuses(att, 70)
+    drained(att)
+scene "curse, on another without the ki" "focus curse namek"
+    focuses(att, 70)
+    drained(att)
+scene "might, BONUS_WIMP str 55 on themselves" "focus might"
+    focuses(att, 70)
+    char_set_bonuses(att, BONUS_WIMP, 1)
+    char_set_aff_abils_str(att, 55)
+scene "might, BONUS_WIMP str 69 on themselves" "focus might"
+    focuses(att, 70)
+    char_set_bonuses(att, BONUS_WIMP, 1)
+    char_set_aff_abils_str(att, 69)
+scene "might, BONUS_WIMP str 55 on another" "focus might namek"
+    focuses(att, 70)
+    char_set_bonuses(victim, BONUS_WIMP, 1)
+    char_set_aff_abils_str(victim, 55)
+scene "might, BONUS_WIMP str 69 on another" "focus might namek"
+    focuses(att, 70)
+    char_set_bonuses(victim, BONUS_WIMP, 1)
+    char_set_aff_abils_str(victim, 69)
+scene "might, BONUS_FRAIL str 55 on themselves" "focus might"
+    focuses(att, 70)
+    char_set_bonuses(att, BONUS_FRAIL, 1)
+    char_set_aff_abils_str(att, 55)
+scene "might, BONUS_FRAIL str 69 on themselves" "focus might"
+    focuses(att, 70)
+    char_set_bonuses(att, BONUS_FRAIL, 1)
+    char_set_aff_abils_str(att, 69)
+scene "might, BONUS_FRAIL str 55 on another" "focus might namek"
+    focuses(att, 70)
+    char_set_bonuses(victim, BONUS_FRAIL, 1)
+    char_set_aff_abils_str(victim, 55)
+scene "might, BONUS_FRAIL str 69 on another" "focus might namek"
+    focuses(att, 70)
+    char_set_bonuses(victim, BONUS_FRAIL, 1)
+    char_set_aff_abils_str(victim, 69)
+scene "might, BONUS_FRAIL con 55 on themselves" "focus might"
+    focuses(att, 70)
+    char_set_bonuses(att, BONUS_FRAIL, 1)
+    char_set_aff_abils_con(att, 55)
+scene "might, BONUS_FRAIL con 69 on themselves" "focus might"
+    focuses(att, 70)
+    char_set_bonuses(att, BONUS_FRAIL, 1)
+    char_set_aff_abils_con(att, 69)
+scene "might, BONUS_FRAIL con 55 on another" "focus might namek"
+    focuses(att, 70)
+    char_set_bonuses(victim, BONUS_FRAIL, 1)
+    char_set_aff_abils_con(victim, 55)
+scene "might, BONUS_FRAIL con 69 on another" "focus might namek"
+    focuses(att, 70)
+    char_set_bonuses(victim, BONUS_FRAIL, 1)
+    char_set_aff_abils_con(victim, 69)
+scene "enlighten, BONUS_FOOLISH wis 55 on themselves" "focus enlighten"
+    focuses(att, 70)
+    char_set_bonuses(att, BONUS_FOOLISH, 1)
+    char_set_aff_abils_wis(att, 55)
+scene "enlighten, BONUS_FOOLISH wis 69 on themselves" "focus enlighten"
+    focuses(att, 70)
+    char_set_bonuses(att, BONUS_FOOLISH, 1)
+    char_set_aff_abils_wis(att, 69)
+scene "enlighten, BONUS_FOOLISH wis 55 on another" "focus enlighten namek"
+    focuses(att, 70)
+    char_set_bonuses(victim, BONUS_FOOLISH, 1)
+    char_set_aff_abils_wis(victim, 55)
+scene "enlighten, BONUS_FOOLISH wis 69 on another" "focus enlighten namek"
+    focuses(att, 70)
+    char_set_bonuses(victim, BONUS_FOOLISH, 1)
+    char_set_aff_abils_wis(victim, 69)
+scene "genius, BONUS_DULL intel 55 on themselves" "focus genius"
+    focuses(att, 70)
+    char_set_bonuses(att, BONUS_DULL, 1)
+    char_set_aff_abils_intel(att, 55)
+scene "genius, BONUS_DULL intel 69 on themselves" "focus genius"
+    focuses(att, 70)
+    char_set_bonuses(att, BONUS_DULL, 1)
+    char_set_aff_abils_intel(att, 69)
+scene "genius, BONUS_DULL intel 55 on another" "focus genius namek"
+    focuses(att, 70)
+    char_set_bonuses(victim, BONUS_DULL, 1)
+    char_set_aff_abils_intel(victim, 55)
+scene "genius, BONUS_DULL intel 69 on another" "focus genius namek"
+    focuses(att, 70)
+    char_set_bonuses(victim, BONUS_DULL, 1)
+    char_set_aff_abils_intel(victim, 69)
+scene "flex, BONUS_CLUMSY dex 55 on themselves" "focus flex"
+    focuses(att, 70)
+    char_set_bonuses(att, BONUS_CLUMSY, 1)
+    char_set_aff_abils_dex(att, 55)
+scene "flex, BONUS_CLUMSY dex 69 on themselves" "focus flex"
+    focuses(att, 70)
+    char_set_bonuses(att, BONUS_CLUMSY, 1)
+    char_set_aff_abils_dex(att, 69)
+scene "flex, BONUS_CLUMSY dex 55 on another" "focus flex namek"
+    focuses(att, 70)
+    char_set_bonuses(victim, BONUS_CLUMSY, 1)
+    char_set_aff_abils_dex(victim, 55)
+scene "flex, BONUS_CLUMSY dex 69 on another" "focus flex namek"
+    focuses(att, 70)
+    char_set_bonuses(victim, BONUS_CLUMSY, 1)
+    char_set_aff_abils_dex(victim, 69)
+scene "enlighten by a jinto at 100" "focus enlighten" seeds=24
+    focuses(att, 100)
+    char_set_class(att, CLASS_JINTO)
+    char_set_practice_points(att, 100)
+scene "enlighten another by a jinto at 100" "focus enlighten namek" seeds=24
+    focuses(att, 100)
+    char_set_class(att, CLASS_JINTO)
+    char_set_practice_points(att, 100)
+scene "enlighten by a jinto at 60" "focus enlighten" seeds=24
+    focuses(att, 60)
+    char_set_class(att, CLASS_JINTO)
+    char_set_practice_points(att, 100)
+scene "enlighten another by a jinto at 60" "focus enlighten namek" seeds=24
+    focuses(att, 60)
+    char_set_class(att, CLASS_JINTO)
+    char_set_practice_points(att, 100)
+scene "enlighten by a jinto at 45" "focus enlighten" seeds=48
+    focuses(att, 45)
+    char_set_class(att, CLASS_JINTO)
+    char_set_practice_points(att, 100)
+scene "enlighten another by a jinto at 45" "focus enlighten namek" seeds=48
+    focuses(att, 45)
+    char_set_class(att, CLASS_JINTO)
+    char_set_practice_points(att, 100)
+scene "enlighten by a jinto at 30" "focus enlighten" seeds=12
+    focuses(att, 30)
+    char_set_class(att, CLASS_JINTO)
+    char_set_practice_points(att, 100)
+scene "enlighten another by a jinto at 30" "focus enlighten namek" seeds=12
+    focuses(att, 30)
+    char_set_class(att, CLASS_JINTO)
+    char_set_practice_points(att, 100)
+scene "enlighten by an unpractised jinto" "focus enlighten" seeds=12
+    focuses(att, 100)
+    char_set_class(att, CLASS_JINTO)
+    char_set_practice_points(att, 10)
+scene "genius by a grouped kai" "focus genius namek" seeds=24
+    focuses(att, 70)
+    char_set_race(att, RACE_KAI)
+    group(att, victim)
+scene "genius by a kai following" "focus genius namek" seeds=12
+    focuses(att, 70)
+    char_set_race(att, RACE_KAI)
+    group(victim, att)
+scene "genius by a kai, ungrouped" "focus genius namek" seeds=12
+    focuses(att, 70)
+    char_set_race(att, RACE_KAI)
+scene "genius by a fellow follower" "focus genius namek" seeds=12
+    focuses(att, 70)
+    char_set_race(att, RACE_KAI)
+    group(helper, att)
+    group(helper, victim)
+scene "flex by a grouped kai" "focus flex namek" seeds=24
+    focuses(att, 70)
+    char_set_race(att, RACE_KAI)
+    group(att, victim)
+scene "flex by a kai following" "focus flex namek" seeds=12
+    focuses(att, 70)
+    char_set_race(att, RACE_KAI)
+    group(victim, att)
+scene "flex by a kai, ungrouped" "focus flex namek" seeds=12
+    focuses(att, 70)
+    char_set_race(att, RACE_KAI)
+scene "flex by a fellow follower" "focus flex namek" seeds=12
+    focuses(att, 70)
+    char_set_race(att, RACE_KAI)
+    group(helper, att)
+    group(helper, victim)
+scene "bless by a grouped kai" "focus bless namek" seeds=24
+    focuses(att, 70)
+    char_set_race(att, RACE_KAI)
+    group(att, victim)
+scene "bless by a kai following" "focus bless namek" seeds=12
+    focuses(att, 70)
+    char_set_race(att, RACE_KAI)
+    group(victim, att)
+scene "bless by a kai, ungrouped" "focus bless namek" seeds=12
+    focuses(att, 70)
+    char_set_race(att, RACE_KAI)
+scene "bless by a fellow follower" "focus bless namek" seeds=12
+    focuses(att, 70)
+    char_set_race(att, RACE_KAI)
+    group(helper, att)
+    group(helper, victim)
+scene "bless by a kabito" "focus bless" seeds=12
+    focuses(att, 70)
+    char_set_class(att, CLASS_KABITO)
+scene "bless another by a kabito" "focus bless namek" seeds=12
+    focuses(att, 70)
+    char_set_class(att, CLASS_KABITO)
+scene "bless a cursed one" "focus bless namek" seeds=12
+    focuses(att, 70)
+    char_aff_set(victim, aff_flag::curse, true)
+scene "curse a blessed one" "focus curse namek" seeds=12
+    focuses(att, 70)
+    char_aff_set(victim, aff_flag::bless, true)
+scene "curse, as a demon" "focus curse"
+    focuses(att, 70)
+    char_set_race(att, RACE_DEMON)
+scene "curse a demon" "focus curse demon"
+    focuses(att, 70)
+    char_set_race(victim, RACE_DEMON)
+scene "wither" "focus wither namek" seeds=12
+    focuses(att, 70)
+scene "wither, unknown" "focus wither namek"
+scene "wither no one" "focus wither ghost"
+    focuses(att, 70)
+scene "wither a newbie" "focus wither namek"
+    focuses(att, 70)
+    char_set_class_level(victim, 5)
+scene "wither themselves" "focus wither self"
+    focuses(att, 70)
+scene "wither a mob" "focus wither dummy"
+    focuses(att, 70)
+scene "wither the withered" "focus wither namek"
+    focuses(att, 70)
+    assign_affect(victim, aff_flag::wither, SKILL_WITHER, -1, -3, 0, 0, 0, 0, -3)
+scene "wither without the ki" "focus wither namek"
+    focuses(att, 70)
+    drained(att)
+scene "yoik" "focus yoik namek" seeds=24
+    focuses(att, 70)
+scene "yoikominminken" "focus yoikominminken namek" seeds=12
+    focuses(att, 100)
+scene "yoik, unknown" "focus yoik namek"
+scene "yoik no one" "focus yoik ghost"
+    focuses(att, 70)
+scene "yoik a newbie" "focus yoik namek"
+    focuses(att, 70)
+    char_set_class_level(victim, 5)
+scene "yoik a mob" "focus yoik dummy" seeds=12
+    focuses(att, 100)
+scene "yoik the sleeping" "focus yoik namek"
+    focuses(att, 70)
+    char_aff_set(victim, aff_flag::sleep, true)
+scene "yoik closed eyes" "focus yoik namek"
+    focuses(att, 70)
+    char_plr_set(victim, player_flag::eyec, true)
+scene "yoik the blind" "focus yoik namek"
+    focuses(att, 70)
+    char_aff_set(victim, aff_flag::blind, true)
+scene "yoik an insomniac" "focus yoik namek"
+    focuses(att, 70)
+    char_set_bonuses(victim, BONUS_INSOMNIAC, 1)
+scene "yoik the flying" "focus yoik namek" seeds=12
+    focuses(att, 100)
+    char_aff_set(victim, aff_flag::flying, true)
+    char_set_altitude(victim, 1)
+    char_aff_set(att, aff_flag::flying, true)
+    char_set_altitude(att, 1)
+scene "yoik without the ki" "focus yoik namek"
+    focuses(att, 70)
+    drained(att)
+scene "vigor, tired" "focus vigor" seeds=12
+    focuses(att, 70)
+    decCurST(att, getMaxST(att) / 2, 0)
+scene "vigor, rested" "focus vigor" seeds=12
+    focuses(att, 70)
+scene "vigor, as a healer" "focus vigor"
+    focuses(att, 100)
+    decCurST(att, getMaxST(att) / 2, 0)
+    char_set_bonuses(att, BONUS_HEALER, 1)
+scene "vigor, unknown" "focus vigor"
+scene "vigor without the ki" "focus vigor"
+    focuses(att, 70)
+    drained(att)
+scene "vigor another, tired" "focus vigor namek" seeds=12
+    focuses(att, 70)
+    decCurST(victim, getMaxST(victim) / 2, 0)
+scene "vigor another, rested" "focus vigor namek"
+    focuses(att, 70)
+scene "vigor another, as a healer" "focus vigor namek"
+    focuses(att, 100)
+    decCurST(victim, getMaxST(victim) / 2, 0)
+    char_set_bonuses(att, BONUS_HEALER, 1)
+scene "vigor no one" "focus vigor ghost"
+    focuses(att, 70)
+scene "vigor a newbie" "focus vigor namek"
+    focuses(att, 70)
+    char_set_class_level(victim, 5)
+scene "vigor a mob" "focus vigor dummy"
+    focuses(att, 70)
+scene "vigor another without the ki" "focus vigor namek"
+    focuses(att, 70)
+    drained(att)
+scene "cure, poisoned" "focus cure" seeds=12
+    focuses(att, 70)
+    char_aff_set(att, aff_flag::poison, true)
+scene "cure, well" "focus cure"
+    focuses(att, 70)
+scene "cure, unknown" "focus cure"
+scene "cure without the ki" "focus cure"
+    focuses(att, 70)
+    char_aff_set(att, aff_flag::poison, true)
+    drained(att)
+scene "cure another, poisoned" "focus cure namek" seeds=12
+    focuses(att, 70)
+    char_aff_set(victim, aff_flag::poison, true)
+scene "cure another, well" "focus cure namek"
+    focuses(att, 70)
+scene "cure themselves by name" "focus cure self"
+    focuses(att, 70)
+scene "cure no one" "focus cure ghost"
+    focuses(att, 70)
+scene "cure a mob" "focus cure dummy"
+    focuses(att, 70)
+scene "cure another without the ki" "focus cure namek"
+    focuses(att, 70)
+    char_aff_set(victim, aff_flag::poison, true)
+    drained(att)
+scene "poison" "focus poison namek" seeds=12
+    focuses(att, 70)
+scene "poison, unknown" "focus poison namek"
+scene "poison no one" "focus poison ghost"
+    focuses(att, 70)
+scene "poison themselves" "focus poison self"
+    focuses(att, 70)
+scene "poison a mob" "focus poison dummy" seeds=8
+    focuses(att, 100)
+scene "poison an immune mob" "focus poison dummy"
+    focuses(att, 100)
+    let d = "dummy"
+    char_mob_set(get_char_room_vis(att, d, nullptr), mob_flag::nopoison, true)
+scene "poison the poisoned" "focus poison namek"
+    focuses(att, 70)
+    char_aff_set(victim, aff_flag::poison, true)
+scene "poison a mutant" "focus poison mutant" seeds=8
+    focuses(att, 100)
+    char_set_race(victim, RACE_MUTANT)
+    char_set_genome(victim, 0, 7)
+scene "poison a mutant without the genome" "focus poison mutant" seeds=8
+    focuses(att, 100)
+    char_set_race(victim, RACE_MUTANT)
+    char_set_genome(victim, 0, 0)
+    char_set_genome(victim, 1, 0)
+scene "poison one charging" "focus poison namek" seeds=8
+    focuses(att, 100)
+    char_set_charge(victim, getMaxKI(victim) / 10)
+scene "poison without the ki" "focus poison namek"
+    focuses(att, 70)
+    drained(att)
+scene "the menu at 1" "create" seeds=1
+    creates(att, 1)
+scene "the menu at 19" "create" seeds=1
+    creates(att, 19)
+scene "the menu at 20" "create" seeds=1
+    creates(att, 20)
+scene "the menu at 29" "create" seeds=1
+    creates(att, 29)
+scene "the menu at 30" "create" seeds=1
+    creates(att, 30)
+scene "the menu at 40" "create" seeds=1
+    creates(att, 40)
+scene "the menu at 50" "create" seeds=1
+    creates(att, 50)
+scene "the menu at 60" "create" seeds=1
+    creates(att, 60)
+scene "the menu at 70" "create" seeds=1
+    creates(att, 70)
+scene "the menu at 80" "create" seeds=1
+    creates(att, 80)
+scene "the menu at 90" "create" seeds=1
+    creates(att, 90)
+scene "the menu at 100" "create" seeds=1
+    creates(att, 100)
+scene "the menu, hidden" "create" seeds=1
+    creates(att, 100)
+    char_aff_set(att, aff_flag::hide, true)
+scene "unknown" "create food" seeds=1
+    creates(att, 0)
+scene "something unknown" "create nothing" seeds=1
+    creates(att, 100)
+scene "something unknown, hidden" "create nothing" seeds=1
+    creates(att, 100)
+    char_aff_set(att, aff_flag::hide, true)
+scene "in capitals" "create Food" seeds=1
+    creates(att, 100)
+scene "light, below the skill" "create light" seeds=1
+    creates(att, 19, 0, 100)
+scene "bag, below the skill" "create bag" seeds=1
+    creates(att, 29, 0, 100)
+scene "mattress, below the skill" "create mattress" seeds=1
+    creates(att, 39, 0, 100)
+scene "weapon, below the skill" "create weapon sword" seeds=1
+    creates(att, 49, 0, 100)
+scene "pants, below the skill" "create pants" seeds=1
+    creates(att, 49, 0, 100)
+scene "gi, below the skill" "create gi" seeds=1
+    creates(att, 49, 0, 100)
+scene "wristband, below the skill" "create wristband" seeds=1
+    creates(att, 49, 0, 100)
+scene "boots, below the skill" "create boots" seeds=1
+    creates(att, 49, 0, 100)
+scene "clothesbeam, below the skill" "create clothesbeam namek" seeds=1
+    creates(att, 59, 0, 100)
+scene "shuriken, below the skill" "create shuriken" seeds=1
+    creates(att, 69, 0, 100)
+scene "senzu, below the skill" "create senzu" seeds=1
+    creates(att, 79, 0, 100)
+scene "kachin, below the skill" "create kachin" seeds=1
+    creates(att, 89, 0, 100)
+scene "elixir, below the skill" "create elixir" seeds=1
+    creates(att, 99, 0, 100)
+scene "food, without the ki" "create food" seeds=1
+    creates(att, 100, 0, 100)
+    add_follower(victim, att)
+    drained(att)
+scene "water, without the ki" "create water" seeds=1
+    creates(att, 100, 0, 100)
+    add_follower(victim, att)
+    drained(att)
+scene "light, without the ki" "create light" seeds=1
+    creates(att, 100, 0, 100)
+    add_follower(victim, att)
+    drained(att)
+scene "bag, without the ki" "create bag" seeds=1
+    creates(att, 100, 0, 100)
+    add_follower(victim, att)
+    drained(att)
+scene "mattress, without the ki" "create mattress" seeds=1
+    creates(att, 100, 0, 100)
+    add_follower(victim, att)
+    drained(att)
+scene "weapon, without the ki" "create weapon sword" seeds=1
+    creates(att, 100, 0, 100)
+    add_follower(victim, att)
+    drained(att)
+scene "pants, without the ki" "create pants" seeds=1
+    creates(att, 100, 0, 100)
+    add_follower(victim, att)
+    drained(att)
+scene "gi, without the ki" "create gi" seeds=1
+    creates(att, 100, 0, 100)
+    add_follower(victim, att)
+    drained(att)
+scene "wristband, without the ki" "create wristband" seeds=1
+    creates(att, 100, 0, 100)
+    add_follower(victim, att)
+    drained(att)
+scene "boots, without the ki" "create boots" seeds=1
+    creates(att, 100, 0, 100)
+    add_follower(victim, att)
+    drained(att)
+scene "clothesbeam, without the ki" "create clothesbeam namek" seeds=1
+    creates(att, 100, 0, 100)
+    add_follower(victim, att)
+    drained(att)
+scene "shuriken, without the ki" "create shuriken" seeds=1
+    creates(att, 100, 0, 100)
+    add_follower(victim, att)
+    drained(att)
+scene "senzu, without the ki" "create senzu" seeds=1
+    creates(att, 100, 0, 100)
+    add_follower(victim, att)
+    drained(att)
+scene "kachin, without the ki" "create kachin" seeds=1
+    creates(att, 100, 0, 100)
+    add_follower(victim, att)
+    drained(att)
+scene "elixir, without the ki" "create elixir" seeds=1
+    creates(att, 100, 0, 100)
+    add_follower(victim, att)
+    drained(att)
+scene "food, hidden" "create food" seeds=1
+    creates(att, 50)
+    char_aff_set(att, aff_flag::hide, true)
+scene "food" "create food" seeds=1
+    creates(att, 1)
+scene "food at 20" "create food" seeds=1
+    creates(att, 20)
+scene "food mid, unskilled" "create food mid" seeds=1
+    creates(att, 49)
+scene "food mid" "create food mid" seeds=1
+    creates(att, 50)
+scene "food high, unskilled" "create food high" seeds=1
+    creates(att, 74)
+scene "food high" "create food high" seeds=1
+    creates(att, 75)
+scene "food highest, unskilled" "create food highest" seeds=1
+    creates(att, 99)
+scene "food highest" "create food highest" seeds=1
+    creates(att, 100)
+scene "food HIGH" "create food HIGH" seeds=1
+    creates(att, 100)
+scene "food of no grade" "create food junk" seeds=1
+    creates(att, 100)
+scene "water" "create water" seeds=1
+    creates(att, 1)
+scene "water at 20" "create water" seeds=1
+    creates(att, 20)
+scene "water mid, unskilled" "create water mid" seeds=1
+    creates(att, 49)
+scene "water mid" "create water mid" seeds=1
+    creates(att, 50)
+scene "water high, unskilled" "create water high" seeds=1
+    creates(att, 74)
+scene "water high" "create water high" seeds=1
+    creates(att, 75)
+scene "water highest, unskilled" "create water highest" seeds=1
+    creates(att, 99)
+scene "water highest" "create water highest" seeds=1
+    creates(att, 100)
+scene "water HIGH" "create water HIGH" seeds=1
+    creates(att, 100)
+scene "water of no grade" "create water junk" seeds=1
+    creates(att, 100)
+scene "light" "create light" seeds=1
+    creates(att, 20)
+scene "light at 100" "create light" seeds=1
+    creates(att, 100, 100)
+scene "bag" "create bag" seeds=1
+    creates(att, 30)
+scene "bag at 100" "create bag" seeds=1
+    creates(att, 100, 100)
+scene "mattress" "create mattress" seeds=1
+    creates(att, 40)
+scene "mattress at 100" "create mattress" seeds=1
+    creates(att, 100, 100)
+scene "shuriken" "create shuriken" seeds=1
+    creates(att, 70)
+scene "shuriken at 100" "create shuriken" seeds=1
+    creates(att, 100, 100)
+scene "kachin" "create kachin" seeds=1
+    creates(att, 90)
+scene "kachin at 100" "create kachin" seeds=1
+    creates(att, 100, 100)
+scene "gi, concentrating at 19" "create gi" seeds=1
+    creates(att, 50, 19)
+scene "gi, concentrating at 20" "create gi" seeds=1
+    creates(att, 50, 20)
+scene "gi, concentrating at 30" "create gi" seeds=1
+    creates(att, 50, 30)
+scene "gi, concentrating at 40" "create gi" seeds=1
+    creates(att, 50, 40)
+scene "gi, concentrating at 50" "create gi" seeds=1
+    creates(att, 50, 50)
+scene "gi, concentrating at 60" "create gi" seeds=1
+    creates(att, 50, 60)
+scene "gi, concentrating at 70" "create gi" seeds=1
+    creates(att, 50, 70)
+scene "gi, concentrating at 80" "create gi" seeds=1
+    creates(att, 50, 80)
+scene "gi, concentrating at 90" "create gi" seeds=1
+    creates(att, 50, 90)
+scene "gi, concentrating at 99" "create gi" seeds=1
+    creates(att, 50, 99)
+scene "gi, concentrating at 100" "create gi" seeds=1
+    creates(att, 50, 100)
+scene "gi at level 1" "create gi" seeds=1
+    creates(att, 50)
+    char_set_class_level(att, 1)
+scene "gi at level 29" "create gi" seeds=1
+    creates(att, 50)
+    char_set_class_level(att, 29)
+scene "gi at level 30" "create gi" seeds=1
+    creates(att, 50)
+    char_set_class_level(att, 30)
+scene "gi at level 45" "create gi" seeds=1
+    creates(att, 50)
+    char_set_class_level(att, 45)
+scene "gi at level 55" "create gi" seeds=1
+    creates(att, 50)
+    char_set_class_level(att, 55)
+scene "gi at level 65" "create gi" seeds=1
+    creates(att, 50)
+    char_set_class_level(att, 65)
+scene "gi at level 75" "create gi" seeds=1
+    creates(att, 50)
+    char_set_class_level(att, 75)
+scene "gi at level 85" "create gi" seeds=1
+    creates(att, 50)
+    char_set_class_level(att, 85)
+scene "gi at level 99" "create gi" seeds=1
+    creates(att, 50)
+    char_set_class_level(att, 99)
+scene "gi at level 100" "create gi" seeds=1
+    creates(att, 50)
+    char_set_class_level(att, 100)
+scene "gi at level 120" "create gi" seeds=1
+    creates(att, 50)
+    char_set_class_level(att, 120)
+scene "pants" "create pants" seeds=1
+    creates(att, 50)
+scene "pants at level 45" "create pants" seeds=1
+    creates(att, 50)
+    char_set_class_level(att, 45)
+scene "wristband" "create wristband" seeds=1
+    creates(att, 50)
+scene "wristband at level 45" "create wristband" seeds=1
+    creates(att, 50)
+    char_set_class_level(att, 45)
+scene "boots" "create boots" seeds=1
+    creates(att, 50)
+scene "boots at level 45" "create boots" seeds=1
+    creates(att, 50)
+    char_set_class_level(att, 45)
+scene "weapon of no kind" "create weapon" seeds=1
+    creates(att, 100)
+scene "weapon of an unknown kind" "create weapon axe" seeds=1
+    creates(att, 100)
+scene "weapon of an unknown kind, graded" "create weapon axe high" seeds=1
+    creates(att, 100)
+scene "a sword" "create weapon sword" seeds=1
+    creates(att, 50)
+scene "a sword, mid" "create weapon sword mid" seeds=1
+    creates(att, 50)
+scene "a sword, high" "create weapon sword high" seeds=1
+    creates(att, 50)
+scene "a sword, higher" "create weapon sword higher" seeds=1
+    creates(att, 75)
+scene "a sword, highest" "create weapon sword highest" seeds=1
+    creates(att, 100)
+scene "a dagger" "create weapon dagger" seeds=1
+    creates(att, 50)
+scene "a dagger, mid" "create weapon dagger mid" seeds=1
+    creates(att, 50)
+scene "a dagger, high" "create weapon dagger high" seeds=1
+    creates(att, 50)
+scene "a dagger, higher" "create weapon dagger higher" seeds=1
+    creates(att, 75)
+scene "a dagger, highest" "create weapon dagger highest" seeds=1
+    creates(att, 100)
+scene "a club" "create weapon club" seeds=1
+    creates(att, 50)
+scene "a club, mid" "create weapon club mid" seeds=1
+    creates(att, 50)
+scene "a club, high" "create weapon club high" seeds=1
+    creates(att, 50)
+scene "a club, higher" "create weapon club higher" seeds=1
+    creates(att, 75)
+scene "a club, highest" "create weapon club highest" seeds=1
+    creates(att, 100)
+scene "a spear" "create weapon spear" seeds=1
+    creates(att, 50)
+scene "a spear, mid" "create weapon spear mid" seeds=1
+    creates(att, 50)
+scene "a spear, high" "create weapon spear high" seeds=1
+    creates(att, 50)
+scene "a spear, higher" "create weapon spear higher" seeds=1
+    creates(att, 75)
+scene "a spear, highest" "create weapon spear highest" seeds=1
+    creates(att, 100)
+scene "a gun" "create weapon gun" seeds=1
+    creates(att, 50)
+scene "a gun, mid" "create weapon gun mid" seeds=1
+    creates(att, 50)
+scene "a gun, high" "create weapon gun high" seeds=1
+    creates(att, 50)
+scene "a gun, higher" "create weapon gun higher" seeds=1
+    creates(att, 75)
+scene "a gun, highest" "create weapon gun highest" seeds=1
+    creates(att, 100)
+scene "a sword, higher, unskilled" "create weapon sword higher" seeds=1
+    creates(att, 74)
+scene "a sword, highest, unskilled" "create weapon sword highest" seeds=1
+    creates(att, 99)
+scene "a sword, mid, at 50" "create weapon sword mid" seeds=1
+    creates(att, 50)
+scene "a DAGGER, Highest" "create weapon DAGGER Highest" seeds=1
+    creates(att, 100)
+scene "a sword, high and more" "create weapon sword high extra" seeds=1
+    creates(att, 100)
+scene "a sword of no grade" "create weapon sword junk" seeds=1
+    creates(att, 100)
+scene "clothesbeam on no one named" "create clothesbeam" seeds=1
+    creates(att, 60)
+scene "clothesbeam on no one" "create clothesbeam ghost" seeds=1
+    creates(att, 60)
+scene "clothesbeam on one not following" "create clothesbeam namek" seeds=1
+    creates(att, 60)
+scene "clothesbeam on a follower" "create clothesbeam namek" seeds=1
+    creates(att, 60)
+    add_follower(victim, att)
+scene "clothesbeam on a follower, at level 45" "create clothesbeam namek" seeds=1
+    creates(att, 60)
+    add_follower(victim, att)
+    char_set_class_level(att, 45)
+scene "clothesbeam on themselves" "create clothesbeam self" seeds=1
+    creates(att, 60)
+scene "elixir" "create elixir" seeds=1
+    creates(att, 100, 0, 20)
+scene "elixir, concentrating" "create elixir" seeds=1
+    creates(att, 100, 100, 10)
+scene "elixir without the practices" "create elixir" seeds=1
+    creates(att, 100, 0, 9)
+scene "elixir, hurt" "create elixir" seeds=1
+    creates(att, 100, 0, 20)
+    decCurHealth(att, 1, 0)
+scene "senzu" "create senzu" seeds=1
+    creates(att, 80, 100, 60)
+scene "senzu without the practices" "create senzu" seeds=1
+    creates(att, 100, 0, 49)
+scene "senzu, hurt" "create senzu" seeds=1
+    creates(att, 100, 0, 60)
+    decCurHealth(att, 1, 0)
+scene "senzu, tired" "create senzu" seeds=1
+    creates(att, 100, 0, 60)
+    decCurST(att, 1, 0)
+scene "senzu, short of ki" "create senzu" seeds=1
+    creates(att, 100, 0, 60)
+    decCurKI(att, 1, 0)
+scene "the status" "train" seeds=1
+    trains(att)
+scene "the status, with progress" "train" seeds=1
+    trains(att)
+    char_set_trainstr(att, 12345)
+    char_set_traincon(att, 7)
+scene "the status, capped" "train" seeds=1
+    trains(att)
+    char_set_real_abils_str(att, 80)
+    char_set_real_abils_wis(att, 80)
+scene "the status, as a human" "train" seeds=1
+    trains(att)
+    char_set_race(att, RACE_HUMAN)
+scene "the status, as a kanassan" "train" seeds=1
+    trains(att)
+    char_set_race(att, RACE_KANASSAN)
+scene "the status, as a halfbreed" "train" seeds=1
+    trains(att)
+    char_set_race(att, RACE_HALFBREED)
+scene "the status, as a truffle" "train" seeds=1
+    trains(att)
+    char_set_race(att, RACE_TRUFFLE)
+scene "weighted down" "train str" seeds=1
+    trains(att)
+    let rock = read_object(70)
+    obj_set_weight(rock, 2000000000)
+    obj_to_char(rock, att)
+scene "something unknown" "train luck" seeds=1
+    trains(att)
+scene "something unknown, with a sensei" "train luck" seeds=1
+    with_sensei(att)
+    trains(att)
+scene "with a sensei, unpaid" "train str" seeds=1
+    with_sensei(att, false)
+    trains(att)
+scene "with a sensei, without practices" "train str" seeds=1
+    with_sensei(att)
+    char_set_practice_points(att, 0)
+    trains(att)
+scene "with a sensei, at level 5" "train str" seeds=1
+    with_sensei(att)
+    trains(att, 0.001)
+    char_set_class_level(att, 5)
+scene "with a sensei, at level 10" "train str" seeds=1
+    with_sensei(att)
+    trains(att, 0.001)
+    char_set_class_level(att, 10)
+scene "with a sensei, at level 20" "train str" seeds=1
+    with_sensei(att)
+    trains(att, 0.001)
+    char_set_class_level(att, 20)
+scene "with a sensei, at level 40" "train str" seeds=1
+    with_sensei(att)
+    trains(att, 0.001)
+    char_set_class_level(att, 40)
+scene "with a sensei, at level 80" "train str" seeds=1
+    with_sensei(att)
+    trains(att, 0.001)
+    char_set_class_level(att, 80)
+scene "with a sensei, at level 100" "train str" seeds=1
+    with_sensei(att)
+    trains(att, 0.001)
+    char_set_class_level(att, 100)
+scene "str" "train str" seeds=4
+    trains(att)
+scene "str, improving" "train str" seeds=1
+    trains(att)
+    char_set_trainstr(att, 99999)
+    char_set_trainspd(att, 99999)
+    char_set_traincon(att, 99999)
+    char_set_trainint(att, 99999)
+    char_set_trainwis(att, 99999)
+    char_set_trainagl(att, 99999)
+scene "str, maxed" "train str" seeds=1
+    trains(att)
+    char_set_real_abils_str(att, 80)
+    char_set_real_abils_cha(att, 80)
+    char_set_real_abils_con(att, 80)
+    char_set_real_abils_intel(att, 80)
+    char_set_real_abils_wis(att, 80)
+    char_set_real_abils_dex(att, 80)
+scene "spd" "train spd" seeds=4
+    trains(att)
+scene "spd, improving" "train spd" seeds=1
+    trains(att)
+    char_set_trainstr(att, 99999)
+    char_set_trainspd(att, 99999)
+    char_set_traincon(att, 99999)
+    char_set_trainint(att, 99999)
+    char_set_trainwis(att, 99999)
+    char_set_trainagl(att, 99999)
+scene "spd, maxed" "train spd" seeds=1
+    trains(att)
+    char_set_real_abils_str(att, 80)
+    char_set_real_abils_cha(att, 80)
+    char_set_real_abils_con(att, 80)
+    char_set_real_abils_intel(att, 80)
+    char_set_real_abils_wis(att, 80)
+    char_set_real_abils_dex(att, 80)
+scene "con" "train con" seeds=4
+    trains(att)
+scene "con, improving" "train con" seeds=1
+    trains(att)
+    char_set_trainstr(att, 99999)
+    char_set_trainspd(att, 99999)
+    char_set_traincon(att, 99999)
+    char_set_trainint(att, 99999)
+    char_set_trainwis(att, 99999)
+    char_set_trainagl(att, 99999)
+scene "con, maxed" "train con" seeds=1
+    trains(att)
+    char_set_real_abils_str(att, 80)
+    char_set_real_abils_cha(att, 80)
+    char_set_real_abils_con(att, 80)
+    char_set_real_abils_intel(att, 80)
+    char_set_real_abils_wis(att, 80)
+    char_set_real_abils_dex(att, 80)
+scene "int" "train int" seeds=4
+    trains(att)
+scene "int, improving" "train int" seeds=1
+    trains(att)
+    char_set_trainstr(att, 99999)
+    char_set_trainspd(att, 99999)
+    char_set_traincon(att, 99999)
+    char_set_trainint(att, 99999)
+    char_set_trainwis(att, 99999)
+    char_set_trainagl(att, 99999)
+scene "int, maxed" "train int" seeds=1
+    trains(att)
+    char_set_real_abils_str(att, 80)
+    char_set_real_abils_cha(att, 80)
+    char_set_real_abils_con(att, 80)
+    char_set_real_abils_intel(att, 80)
+    char_set_real_abils_wis(att, 80)
+    char_set_real_abils_dex(att, 80)
+scene "wis" "train wis" seeds=4
+    trains(att)
+scene "wis, improving" "train wis" seeds=1
+    trains(att)
+    char_set_trainstr(att, 99999)
+    char_set_trainspd(att, 99999)
+    char_set_traincon(att, 99999)
+    char_set_trainint(att, 99999)
+    char_set_trainwis(att, 99999)
+    char_set_trainagl(att, 99999)
+scene "wis, maxed" "train wis" seeds=1
+    trains(att)
+    char_set_real_abils_str(att, 80)
+    char_set_real_abils_cha(att, 80)
+    char_set_real_abils_con(att, 80)
+    char_set_real_abils_intel(att, 80)
+    char_set_real_abils_wis(att, 80)
+    char_set_real_abils_dex(att, 80)
+scene "agl" "train agl" seeds=4
+    trains(att)
+scene "agl, improving" "train agl" seeds=1
+    trains(att)
+    char_set_trainstr(att, 99999)
+    char_set_trainspd(att, 99999)
+    char_set_traincon(att, 99999)
+    char_set_trainint(att, 99999)
+    char_set_trainwis(att, 99999)
+    char_set_trainagl(att, 99999)
+scene "agl, maxed" "train agl" seeds=1
+    trains(att)
+    char_set_real_abils_str(att, 80)
+    char_set_real_abils_cha(att, 80)
+    char_set_real_abils_con(att, 80)
+    char_set_real_abils_intel(att, 80)
+    char_set_real_abils_wis(att, 80)
+    char_set_real_abils_dex(att, 80)
+scene "STR" "train STR" seeds=1
+    trains(att)
+scene "str, improving as a human" "train str" seeds=1
+    trains(att)
+    char_set_race(att, RACE_HUMAN)
+    char_set_trainstr(att, 18000)
+    char_set_traincon(att, 18000)
+    char_set_trainint(att, 18000)
+    char_set_trainagl(att, 18000)
+scene "con, improving as a human" "train con" seeds=1
+    trains(att)
+    char_set_race(att, RACE_HUMAN)
+    char_set_trainstr(att, 18000)
+    char_set_traincon(att, 18000)
+    char_set_trainint(att, 18000)
+    char_set_trainagl(att, 18000)
+scene "int, improving as a human" "train int" seeds=1
+    trains(att)
+    char_set_race(att, RACE_HUMAN)
+    char_set_trainstr(att, 18000)
+    char_set_traincon(att, 18000)
+    char_set_trainint(att, 18000)
+    char_set_trainagl(att, 18000)
+scene "agl, improving as a human" "train agl" seeds=1
+    trains(att)
+    char_set_race(att, RACE_HUMAN)
+    char_set_trainstr(att, 18000)
+    char_set_traincon(att, 18000)
+    char_set_trainint(att, 18000)
+    char_set_trainagl(att, 18000)
+scene "str, improving as a kanassan" "train str" seeds=1
+    trains(att)
+    char_set_race(att, RACE_KANASSAN)
+    char_set_trainstr(att, 18000)
+    char_set_traincon(att, 18000)
+    char_set_trainint(att, 18000)
+    char_set_trainagl(att, 18000)
+scene "con, improving as a kanassan" "train con" seeds=1
+    trains(att)
+    char_set_race(att, RACE_KANASSAN)
+    char_set_trainstr(att, 18000)
+    char_set_traincon(att, 18000)
+    char_set_trainint(att, 18000)
+    char_set_trainagl(att, 18000)
+scene "int, improving as a kanassan" "train int" seeds=1
+    trains(att)
+    char_set_race(att, RACE_KANASSAN)
+    char_set_trainstr(att, 18000)
+    char_set_traincon(att, 18000)
+    char_set_trainint(att, 18000)
+    char_set_trainagl(att, 18000)
+scene "agl, improving as a kanassan" "train agl" seeds=1
+    trains(att)
+    char_set_race(att, RACE_KANASSAN)
+    char_set_trainstr(att, 18000)
+    char_set_traincon(att, 18000)
+    char_set_trainint(att, 18000)
+    char_set_trainagl(att, 18000)
+scene "str, improving as a halfbreed" "train str" seeds=1
+    trains(att)
+    char_set_race(att, RACE_HALFBREED)
+    char_set_trainstr(att, 18000)
+    char_set_traincon(att, 18000)
+    char_set_trainint(att, 18000)
+    char_set_trainagl(att, 18000)
+scene "con, improving as a halfbreed" "train con" seeds=1
+    trains(att)
+    char_set_race(att, RACE_HALFBREED)
+    char_set_trainstr(att, 18000)
+    char_set_traincon(att, 18000)
+    char_set_trainint(att, 18000)
+    char_set_trainagl(att, 18000)
+scene "int, improving as a halfbreed" "train int" seeds=1
+    trains(att)
+    char_set_race(att, RACE_HALFBREED)
+    char_set_trainstr(att, 18000)
+    char_set_traincon(att, 18000)
+    char_set_trainint(att, 18000)
+    char_set_trainagl(att, 18000)
+scene "agl, improving as a halfbreed" "train agl" seeds=1
+    trains(att)
+    char_set_race(att, RACE_HALFBREED)
+    char_set_trainstr(att, 18000)
+    char_set_traincon(att, 18000)
+    char_set_trainint(att, 18000)
+    char_set_trainagl(att, 18000)
+scene "str, improving as a truffle" "train str" seeds=1
+    trains(att)
+    char_set_race(att, RACE_TRUFFLE)
+    char_set_trainstr(att, 18000)
+    char_set_traincon(att, 18000)
+    char_set_trainint(att, 18000)
+    char_set_trainagl(att, 18000)
+scene "con, improving as a truffle" "train con" seeds=1
+    trains(att)
+    char_set_race(att, RACE_TRUFFLE)
+    char_set_trainstr(att, 18000)
+    char_set_traincon(att, 18000)
+    char_set_trainint(att, 18000)
+    char_set_trainagl(att, 18000)
+scene "int, improving as a truffle" "train int" seeds=1
+    trains(att)
+    char_set_race(att, RACE_TRUFFLE)
+    char_set_trainstr(att, 18000)
+    char_set_traincon(att, 18000)
+    char_set_trainint(att, 18000)
+    char_set_trainagl(att, 18000)
+scene "agl, improving as a truffle" "train agl" seeds=1
+    trains(att)
+    char_set_race(att, RACE_TRUFFLE)
+    char_set_trainstr(att, 18000)
+    char_set_traincon(att, 18000)
+    char_set_trainint(att, 18000)
+    char_set_trainagl(att, 18000)
+scene "str, flawed at 70" "train str" seeds=1
+    trains(att)
+    char_set_bonuses(att, BONUS_WIMP, 1)
+    char_set_real_abils_str(att, 70)
+    char_set_real_abils_cha(att, 70)
+    char_set_real_abils_con(att, 70)
+    char_set_real_abils_intel(att, 70)
+    char_set_real_abils_wis(att, 70)
+    char_set_real_abils_dex(att, 70)
+scene "spd, flawed at 70" "train spd" seeds=1
+    trains(att)
+    char_set_bonuses(att, BONUS_SLOW, 1)
+    char_set_real_abils_str(att, 70)
+    char_set_real_abils_cha(att, 70)
+    char_set_real_abils_con(att, 70)
+    char_set_real_abils_intel(att, 70)
+    char_set_real_abils_wis(att, 70)
+    char_set_real_abils_dex(att, 70)
+scene "con, flawed at 70" "train con" seeds=1
+    trains(att)
+    char_set_bonuses(att, BONUS_FRAIL, 1)
+    char_set_real_abils_str(att, 70)
+    char_set_real_abils_cha(att, 70)
+    char_set_real_abils_con(att, 70)
+    char_set_real_abils_intel(att, 70)
+    char_set_real_abils_wis(att, 70)
+    char_set_real_abils_dex(att, 70)
+scene "int, flawed at 70" "train int" seeds=1
+    trains(att)
+    char_set_bonuses(att, BONUS_DULL, 1)
+    char_set_real_abils_str(att, 70)
+    char_set_real_abils_cha(att, 70)
+    char_set_real_abils_con(att, 70)
+    char_set_real_abils_intel(att, 70)
+    char_set_real_abils_wis(att, 70)
+    char_set_real_abils_dex(att, 70)
+scene "wis, flawed at 70" "train wis" seeds=1
+    trains(att)
+    char_set_bonuses(att, BONUS_FOOLISH, 1)
+    char_set_real_abils_str(att, 70)
+    char_set_real_abils_cha(att, 70)
+    char_set_real_abils_con(att, 70)
+    char_set_real_abils_intel(att, 70)
+    char_set_real_abils_wis(att, 70)
+    char_set_real_abils_dex(att, 70)
+scene "agl, flawed at 70" "train agl" seeds=1
+    trains(att)
+    char_set_bonuses(att, BONUS_CLUMSY, 1)
+    char_set_real_abils_str(att, 70)
+    char_set_real_abils_cha(att, 70)
+    char_set_real_abils_con(att, 70)
+    char_set_real_abils_intel(att, 70)
+    char_set_real_abils_wis(att, 70)
+    char_set_real_abils_dex(att, 70)
+scene "str, flawed at 69" "train str" seeds=1
+    trains(att)
+    char_set_bonuses(att, BONUS_WIMP, 1)
+    char_set_real_abils_str(att, 69)
+scene "str at level 20, at 20" "train str" seeds=1
+    trains(att)
+    char_set_class_level(att, 20)
+    char_set_real_abils_str(att, 20)
+scene "str at level 21, at 20" "train str" seeds=1
+    trains(att)
+    char_set_class_level(att, 21)
+    char_set_real_abils_str(att, 20)
+scene "str at level 40, at 40" "train str" seeds=1
+    trains(att)
+    char_set_class_level(att, 40)
+    char_set_real_abils_str(att, 40)
+scene "str at level 41, at 40" "train str" seeds=1
+    trains(att)
+    char_set_class_level(att, 41)
+    char_set_real_abils_str(att, 40)
+scene "str at level 60, at 60" "train str" seeds=1
+    trains(att)
+    char_set_class_level(att, 60)
+    char_set_real_abils_str(att, 60)
+scene "str at level 61, at 60" "train str" seeds=1
+    trains(att)
+    char_set_class_level(att, 61)
+    char_set_real_abils_str(att, 60)
+scene "str, tired" "train str" seeds=1
+    trains(att)
+    decCurST(att, getMaxST(att), 0)
+scene "int, without the ki" "train int" seeds=1
+    trains(att)
+    drained(att)
+scene "str, with a share of 0" "train str" seeds=1
+    trains(att, 0)
+scene "str, with a share of 0.05" "train str" seeds=1
+    trains(att, 0.05)
+scene "int, with a share of 0.05" "train int" seeds=1
+    trains(att, 0.05)
+scene "str, with a share of 0.08" "train str" seeds=1
+    trains(att, 0.08)
+scene "int, with a share of 0.08" "train int" seeds=1
+    trains(att, 0.08)
+scene "str, with a share of 0.15" "train str" seeds=1
+    trains(att, 0.15)
+scene "int, with a share of 0.15" "train int" seeds=1
+    trains(att, 0.15)
+scene "int, with a share of 0" "train int" seeds=1
+    trains(att, 0)
+scene "str, with a share of 0.1" "train str" seeds=1
+    trains(att, 0.1)
+scene "int, with a share of 0.1" "train int" seeds=1
+    trains(att, 0.1)
+scene "str, with a share of 0.2" "train str" seeds=1
+    trains(att, 0.2)
+scene "int, with a share of 0.2" "train int" seeds=1
+    trains(att, 0.2)
+scene "str, with a share of 0.4" "train str" seeds=1
+    trains(att, 0.4)
+scene "int, with a share of 0.4" "train int" seeds=1
+    trains(att, 0.4)
+scene "str, with a share of 0.7" "train str" seeds=1
+    trains(att, 0.7)
+scene "int, with a share of 0.7" "train int" seeds=1
+    trains(att, 0.7)
+scene "str, with a share of 1.5" "train str" seeds=1
+    trains(att, 1.5)
+scene "int, with a share of 1.5" "train int" seeds=1
+    trains(att, 1.5)
+scene "str, with a share of 3" "train str" seeds=1
+    trains(att, 3)
+scene "int, with a share of 3" "train int" seeds=1
+    trains(att, 3)
+scene "str, relaxed 115 times" "train str" seeds=1
+    trains(att)
+    char_set_relax_count(att, 115)
+scene "str, relaxed 116 times" "train str" seeds=1
+    trains(att)
+    char_set_relax_count(att, 116)
+scene "str, relaxed 232 times" "train str" seeds=1
+    trains(att)
+    char_set_relax_count(att, 232)
+scene "str, relaxed 464 times" "train str" seeds=1
+    trains(att)
+    char_set_relax_count(att, 464)
+scene "str, brawny" "train str" seeds=1
+    trains(att)
+    char_set_bonuses(att, BONUS_BRAWNY, 1)
+scene "spd, quick" "train spd" seeds=1
+    trains(att)
+    char_set_bonuses(att, BONUS_QUICK, 1)
+scene "con, sturdy" "train con" seeds=1
+    trains(att)
+    char_set_bonuses(att, BONUS_STURDY, 1)
+scene "int, scholarly" "train int" seeds=1
+    trains(att)
+    char_set_bonuses(att, BONUS_SCHOLARLY, 1)
+scene "wis, sage" "train wis" seeds=1
+    trains(att)
+    char_set_bonuses(att, BONUS_SAGE, 1)
+scene "agl, agile" "train agl" seeds=1
+    trains(att)
+    char_set_bonuses(att, BONUS_AGILE, 1)
+scene "str, hardworker" "train str" seeds=1
+    trains(att)
+    char_set_bonuses(att, BONUS_HARDWORKER, 1)
+scene "str, loner" "train str" seeds=1
+    trains(att)
+    char_set_bonuses(att, BONUS_LONER, 1)
+scene "int, hardworker" "train int" seeds=1
+    trains(att)
+    char_set_bonuses(att, BONUS_HARDWORKER, 1)
+scene "str, in the time chamber" "train str" seeds=1
+    trains(att)
+    room_set_flag(char_get_in_room(att), room_flag::hbtc, true)
+scene "str, with a sensei" "train str" seeds=4
+    with_sensei(att)
+    trains(att)
+scene "int, with a sensei" "train int" seeds=1
+    with_sensei(att)
+    trains(att)
+scene "str, improving with a sensei" "train str" seeds=1
+    with_sensei(att)
+    trains(att)
+    char_set_trainstr(att, 99999)
+scene "str, hidden" "train str" seeds=1
+    trains(att)
+    char_aff_set(att, aff_flag::hide, true)
+scene "str, improving as Nail's namek" "train str" seeds=1
+    trains(att)
+    char_set_class(att, CLASS_PICCOLO)
+    char_set_race(att, RACE_NAMEK)
+    char_set_exp(att, 0)
+    char_set_trainstr(att, 99999)
+scene "str, improving as Nail's namek, past the level" "train str" seeds=1
+    trains(att)
+    char_set_class(att, CLASS_PICCOLO)
+    char_set_race(att, RACE_NAMEK)
+    char_set_exp(att, 4000000000000)
+    char_set_trainstr(att, 99999)
+scene "str, improving as Piccolo's saiyan" "train str" seeds=1
+    trains(att)
+    char_set_class(att, CLASS_PICCOLO)
+    char_set_race(att, RACE_SAIYAN)
+    char_set_exp(att, 0)
+    char_set_trainstr(att, 99999)
+scene "in hell" "situp" seeds=1
+    exercises(att, 10)
+    room_set_flag(char_get_in_room(att), room_flag::hell, true)
+scene "fishing" "situp" seeds=1
+    exercises(att, 10)
+    char_plr_set(att, player_flag::fishing, true)
+scene "dragging" "situp" seeds=1
+    exercises(att, 10)
+    char_set_drag(att, victim)
+    char_set_dragged(victim, att)
+scene "carrying" "situp" seeds=1
+    exercises(att, 10)
+    char_set_carrying(att, victim)
+    char_set_carried_by(victim, att)
+scene "dragging and fishing" "situp" seeds=1
+    exercises(att, 10)
+    char_set_drag(att, victim)
+    char_set_dragged(victim, att)
+    char_plr_set(att, player_flag::fishing, true)
+scene "as an android" "situp" seeds=1
+    exercises(att, 10)
+    char_set_race(att, RACE_ANDROID)
+scene "as a majin" "situp" seeds=1
+    exercises(att, 10)
+    char_set_race(att, RACE_MAJIN)
+scene "ensnared" "situp" seeds=4
+    exercises(att, 0)
+    char_aff_set(att, aff_flag::ensnared, true)
+scene "with no legs" "situp" seeds=1
+    exercises(att, 0)
+    char_set_limb_condition(att, 2, 0)
+    char_set_limb_condition(att, 3, 0)
+scene "with no arms" "pushup" seeds=1
+    exercises(att, 0)
+    char_set_limb_condition(att, 0, 0)
+    char_set_limb_condition(att, 1, 0)
+scene "tired" "situp" seeds=1
+    exercises(att, 10)
+    decCurST(att, getMaxST(att), 0)
+scene "sparring" "situp" seeds=1
+    exercises(att, 0)
+    char_plr_set(att, player_flag::spar, true)
+scene "fighting" "situp" fighting seeds=1
+    exercises(att, 0)
+scene "flying" "situp" seeds=1
+    exercises(att, 0)
+    char_aff_set(att, aff_flag::flying, true)
+scene "in gravity 0" "situp" seeds=2
+    exercises(att, 0, 1000000000)
+scene "in gravity 5" "situp" seeds=2
+    exercises(att, 5, 1000000000)
+scene "in gravity 10" "situp" seeds=2
+    exercises(att, 10, 1000000000)
+scene "in gravity 20" "situp" seeds=2
+    exercises(att, 20, 1000000000)
+scene "in gravity 30" "situp" seeds=2
+    exercises(att, 30, 1000000000)
+scene "in gravity 40" "situp" seeds=2
+    exercises(att, 40, 1000000000)
+scene "in gravity 50" "situp" seeds=2
+    exercises(att, 50, 1000000000)
+scene "in gravity 100" "situp" seeds=2
+    exercises(att, 100, 1000000000)
+scene "in gravity 200" "situp" seeds=2
+    exercises(att, 200, 1000000000)
+scene "in gravity 300" "situp" seeds=2
+    exercises(att, 300, 1000000000)
+scene "in gravity 400" "situp" seeds=2
+    exercises(att, 400, 1000000000)
+scene "in gravity 500" "situp" seeds=2
+    exercises(att, 500, 1000000000)
+scene "in gravity 1000" "situp" seeds=2
+    exercises(att, 1000, 1000000000)
+scene "in gravity 5000" "situp" seeds=2
+    exercises(att, 5000, 1000000000)
+scene "in gravity 10000" "situp" seeds=2
+    exercises(att, 10000, 1000000000)
+scene "in gravity 20000" "situp" seeds=2
+    exercises(att, 20000, 1000000000)
+scene "in gravity 10, with 0 more" "situp" seeds=1
+    exercises(att, 10, 0)
+scene "in gravity 0, with 0 more" "situp" seeds=1
+    exercises(att, 0, 0)
+scene "in gravity 10, with 2000 more" "situp" seeds=1
+    exercises(att, 10, 2000)
+scene "in gravity 0, with 2000 more" "situp" seeds=1
+    exercises(att, 0, 2000)
+scene "in gravity 10, with 5000 more" "situp" seeds=1
+    exercises(att, 10, 5000)
+scene "in gravity 0, with 5000 more" "situp" seeds=1
+    exercises(att, 0, 5000)
+scene "in gravity 10, with 10000 more" "situp" seeds=1
+    exercises(att, 10, 10000)
+scene "in gravity 0, with 10000 more" "situp" seeds=1
+    exercises(att, 0, 10000)
+scene "in gravity 10, with 18000 more" "situp" seeds=1
+    exercises(att, 10, 18000)
+scene "in gravity 0, with 18000 more" "situp" seeds=1
+    exercises(att, 0, 18000)
+scene "in gravity 10, with 30000 more" "situp" seeds=1
+    exercises(att, 10, 30000)
+scene "in gravity 0, with 30000 more" "situp" seeds=1
+    exercises(att, 0, 30000)
+scene "in gravity 10, with 50000 more" "situp" seeds=1
+    exercises(att, 10, 50000)
+scene "in gravity 0, with 50000 more" "situp" seeds=1
+    exercises(att, 0, 50000)
+scene "in gravity 10, with 100000 more" "situp" seeds=1
+    exercises(att, 10, 100000)
+scene "in gravity 0, with 100000 more" "situp" seeds=1
+    exercises(att, 0, 100000)
+scene "in gravity 10, with 1000000 more" "situp" seeds=1
+    exercises(att, 10, 1000000)
+scene "in gravity 0, with 1000000 more" "situp" seeds=1
+    exercises(att, 0, 1000000)
+scene "relaxed 116 times" "situp" seeds=1
+    exercises(att, 10, 1000000000)
+    char_set_relax_count(att, 116)
+scene "relaxed 232 times" "situp" seeds=1
+    exercises(att, 10, 1000000000)
+    char_set_relax_count(att, 232)
+scene "relaxed 464 times" "situp" seeds=1
+    exercises(att, 10, 1000000000)
+    char_set_relax_count(att, 464)
+scene "hardworker" "situp" seeds=1
+    exercises(att, 10, 10000)
+    char_set_bonuses(att, BONUS_HARDWORKER, 1)
+scene "slacker" "situp" seeds=1
+    exercises(att, 10, 10000)
+    char_set_bonuses(att, BONUS_SLACKER, 1)
+scene "loner" "situp" seeds=1
+    exercises(att, 10, 10000)
+    char_set_bonuses(att, BONUS_LONER, 1)
+scene "as a namek" "situp" seeds=1
+    exercises(att, 10, 10000)
+    char_set_race(att, RACE_NAMEK)
+scene "as a human" "situp" seeds=1
+    exercises(att, 10, 10000)
+    char_set_race(att, RACE_HUMAN)
+scene "as Bardock's, in gravity 10" "situp" seeds=1
+    exercises(att, 10, 10000)
+    char_set_class(att, CLASS_BARDOCK)
+scene "as Bardock's, in gravity 20" "situp" seeds=1
+    exercises(att, 20, 10000)
+    char_set_class(att, CLASS_BARDOCK)
+scene "in the time chamber" "situp" seeds=1
+    exercises(att, 10, 10000)
+    room_set_flag(char_get_in_room(att), room_flag::hbtc, true)
+scene "in the time chamber, at no gain" "situp" seeds=1
+    exercises(att, 5, 10000)
+    room_set_flag(char_get_in_room(att), room_flag::hbtc, true)
+scene "in a workout room" "situp" seeds=1
+    exercises(att, 10, 10000)
+    room_set_flag(char_get_in_room(att), room_flag::workout, true)
+scene "in a workout room, at no gain" "situp" seeds=1
+    exercises(att, 5, 10000)
+    room_set_flag(char_get_in_room(att), room_flag::workout, true)
+scene "at level 1" "situp" seeds=1
+    exercises(att, 10, 10000)
+    char_set_class_level(att, 1)
+scene "at level 100" "situp" seeds=1
+    exercises(att, 10, 10000)
+    char_set_class_level(att, 100)
+scene "at the soft cap" "situp" seeds=1
+    exercises(att, 10, 100000000000)
+    char_set_class_level(att, 1)
+scene "in hell" "pushup" seeds=1
+    exercises(att, 10)
+    room_set_flag(char_get_in_room(att), room_flag::hell, true)
+scene "fishing" "pushup" seeds=1
+    exercises(att, 10)
+    char_plr_set(att, player_flag::fishing, true)
+scene "dragging" "pushup" seeds=1
+    exercises(att, 10)
+    char_set_drag(att, victim)
+    char_set_dragged(victim, att)
+scene "carrying" "pushup" seeds=1
+    exercises(att, 10)
+    char_set_carrying(att, victim)
+    char_set_carried_by(victim, att)
+scene "dragging and fishing" "pushup" seeds=1
+    exercises(att, 10)
+    char_set_drag(att, victim)
+    char_set_dragged(victim, att)
+    char_plr_set(att, player_flag::fishing, true)
+scene "as an android" "pushup" seeds=1
+    exercises(att, 10)
+    char_set_race(att, RACE_ANDROID)
+scene "as a majin" "pushup" seeds=1
+    exercises(att, 10)
+    char_set_race(att, RACE_MAJIN)
+scene "ensnared" "pushup" seeds=4
+    exercises(att, 0)
+    char_aff_set(att, aff_flag::ensnared, true)
+scene "tired" "pushup" seeds=1
+    exercises(att, 10)
+    decCurST(att, getMaxST(att), 0)
+scene "sparring" "pushup" seeds=1
+    exercises(att, 0)
+    char_plr_set(att, player_flag::spar, true)
+scene "fighting" "pushup" fighting seeds=1
+    exercises(att, 0)
+scene "flying" "pushup" seeds=1
+    exercises(att, 0)
+    char_aff_set(att, aff_flag::flying, true)
+scene "in gravity 0" "pushup" seeds=2
+    exercises(att, 0, 1000000000)
+scene "in gravity 5" "pushup" seeds=2
+    exercises(att, 5, 1000000000)
+scene "in gravity 10" "pushup" seeds=2
+    exercises(att, 10, 1000000000)
+scene "in gravity 20" "pushup" seeds=2
+    exercises(att, 20, 1000000000)
+scene "in gravity 30" "pushup" seeds=2
+    exercises(att, 30, 1000000000)
+scene "in gravity 40" "pushup" seeds=2
+    exercises(att, 40, 1000000000)
+scene "in gravity 50" "pushup" seeds=2
+    exercises(att, 50, 1000000000)
+scene "in gravity 100" "pushup" seeds=2
+    exercises(att, 100, 1000000000)
+scene "in gravity 200" "pushup" seeds=2
+    exercises(att, 200, 1000000000)
+scene "in gravity 300" "pushup" seeds=2
+    exercises(att, 300, 1000000000)
+scene "in gravity 400" "pushup" seeds=2
+    exercises(att, 400, 1000000000)
+scene "in gravity 500" "pushup" seeds=2
+    exercises(att, 500, 1000000000)
+scene "in gravity 1000" "pushup" seeds=2
+    exercises(att, 1000, 1000000000)
+scene "in gravity 5000" "pushup" seeds=2
+    exercises(att, 5000, 1000000000)
+scene "in gravity 10000" "pushup" seeds=2
+    exercises(att, 10000, 1000000000)
+scene "in gravity 20000" "pushup" seeds=2
+    exercises(att, 20000, 1000000000)
+scene "in gravity 10, with 0 more" "pushup" seeds=1
+    exercises(att, 10, 0)
+scene "in gravity 0, with 0 more" "pushup" seeds=1
+    exercises(att, 0, 0)
+scene "in gravity 10, with 2000 more" "pushup" seeds=1
+    exercises(att, 10, 2000)
+scene "in gravity 0, with 2000 more" "pushup" seeds=1
+    exercises(att, 0, 2000)
+scene "in gravity 10, with 5000 more" "pushup" seeds=1
+    exercises(att, 10, 5000)
+scene "in gravity 0, with 5000 more" "pushup" seeds=1
+    exercises(att, 0, 5000)
+scene "in gravity 10, with 10000 more" "pushup" seeds=1
+    exercises(att, 10, 10000)
+scene "in gravity 0, with 10000 more" "pushup" seeds=1
+    exercises(att, 0, 10000)
+scene "in gravity 10, with 18000 more" "pushup" seeds=1
+    exercises(att, 10, 18000)
+scene "in gravity 0, with 18000 more" "pushup" seeds=1
+    exercises(att, 0, 18000)
+scene "in gravity 10, with 30000 more" "pushup" seeds=1
+    exercises(att, 10, 30000)
+scene "in gravity 0, with 30000 more" "pushup" seeds=1
+    exercises(att, 0, 30000)
+scene "in gravity 10, with 50000 more" "pushup" seeds=1
+    exercises(att, 10, 50000)
+scene "in gravity 0, with 50000 more" "pushup" seeds=1
+    exercises(att, 0, 50000)
+scene "in gravity 10, with 100000 more" "pushup" seeds=1
+    exercises(att, 10, 100000)
+scene "in gravity 0, with 100000 more" "pushup" seeds=1
+    exercises(att, 0, 100000)
+scene "in gravity 10, with 1000000 more" "pushup" seeds=1
+    exercises(att, 10, 1000000)
+scene "in gravity 0, with 1000000 more" "pushup" seeds=1
+    exercises(att, 0, 1000000)
+scene "relaxed 116 times" "pushup" seeds=1
+    exercises(att, 10, 1000000000)
+    char_set_relax_count(att, 116)
+scene "relaxed 232 times" "pushup" seeds=1
+    exercises(att, 10, 1000000000)
+    char_set_relax_count(att, 232)
+scene "relaxed 464 times" "pushup" seeds=1
+    exercises(att, 10, 1000000000)
+    char_set_relax_count(att, 464)
+scene "hardworker" "pushup" seeds=1
+    exercises(att, 10, 10000)
+    char_set_bonuses(att, BONUS_HARDWORKER, 1)
+scene "slacker" "pushup" seeds=1
+    exercises(att, 10, 10000)
+    char_set_bonuses(att, BONUS_SLACKER, 1)
+scene "loner" "pushup" seeds=1
+    exercises(att, 10, 10000)
+    char_set_bonuses(att, BONUS_LONER, 1)
+scene "as a namek" "pushup" seeds=1
+    exercises(att, 10, 10000)
+    char_set_race(att, RACE_NAMEK)
+scene "as a human" "pushup" seeds=1
+    exercises(att, 10, 10000)
+    char_set_race(att, RACE_HUMAN)
+scene "as Bardock's, in gravity 10" "pushup" seeds=1
+    exercises(att, 10, 10000)
+    char_set_class(att, CLASS_BARDOCK)
+scene "as Bardock's, in gravity 20" "pushup" seeds=1
+    exercises(att, 20, 10000)
+    char_set_class(att, CLASS_BARDOCK)
+scene "in the time chamber" "pushup" seeds=1
+    exercises(att, 10, 10000)
+    room_set_flag(char_get_in_room(att), room_flag::hbtc, true)
+scene "in the time chamber, at no gain" "pushup" seeds=1
+    exercises(att, 5, 10000)
+    room_set_flag(char_get_in_room(att), room_flag::hbtc, true)
+scene "in a workout room" "pushup" seeds=1
+    exercises(att, 10, 10000)
+    room_set_flag(char_get_in_room(att), room_flag::workout, true)
+scene "in a workout room, at no gain" "pushup" seeds=1
+    exercises(att, 5, 10000)
+    room_set_flag(char_get_in_room(att), room_flag::workout, true)
+scene "at level 1" "pushup" seeds=1
+    exercises(att, 10, 10000)
+    char_set_class_level(att, 1)
+scene "at level 100" "pushup" seeds=1
+    exercises(att, 10, 10000)
+    char_set_class_level(att, 100)
+scene "at the soft cap" "pushup" seeds=1
+    exercises(att, 10, 100000000000)
+    char_set_class_level(att, 1)
+scene "in hell" "meditate item70" seeds=1
+    exercises(att, 10)
+    to_lift(att)
+    room_set_flag(char_get_in_room(att), room_flag::hell, true)
+scene "fishing" "meditate item70" seeds=1
+    exercises(att, 10)
+    to_lift(att)
+    char_plr_set(att, player_flag::fishing, true)
+scene "as an android" "meditate item70" seeds=1
+    exercises(att, 10)
+    to_lift(att)
+    char_set_race(att, RACE_ANDROID)
+scene "as an arlian" "meditate item70" seeds=1
+    exercises(att, 10)
+    to_lift(att)
+    char_set_race(att, RACE_ARLIAN)
+scene "carrying" "meditate item70" seeds=1
+    exercises(att, 10)
+    to_lift(att)
+    char_set_carrying(att, victim)
+    char_set_carried_by(victim, att)
+scene "dragging" "meditate item70" seeds=1
+    exercises(att, 10)
+    to_lift(att)
+    char_set_drag(att, victim)
+    char_set_dragged(victim, att)
+scene "carrying and dragging" "meditate item70" seeds=1
+    exercises(att, 10)
+    to_lift(att)
+    char_set_carrying(att, victim)
+    char_set_carried_by(victim, att)
+    char_set_drag(att, victim)
+    char_set_dragged(victim, att)
+scene "sparring" "meditate item70" seeds=1
+    exercises(att, 10)
+    to_lift(att)
+    char_plr_set(att, player_flag::spar, true)
+scene "fighting" "meditate item70" fighting seeds=1
+    exercises(att, 10)
+    to_lift(att)
+scene "standing" "meditate item70" seeds=1
+    exercises(att, 10)
+scene "nothing" "meditate" seeds=1
+    exercises(att, 10)
+    to_lift(att)
+scene "something not here" "meditate rock" seeds=1
+    exercises(att, 10)
+    to_lift(att)
+scene "the frozen" "meditate item79" seeds=1
+    exercises(att, 10)
+    to_lift(att)
+    obj_to_room(read_object(79), char_get_in_room(att))
+scene "without the ki" "meditate item70" seeds=1
+    exercises(att, 10)
+    to_lift(att)
+    drained(att)
+scene "expanding without the practices" "meditate expand" seeds=1
+    exercises(att, 10)
+    to_lift(att)
+    char_set_practice_points(att, 3499)
+scene "expanding" "meditate expand" seeds=1
+    exercises(att, 10)
+    to_lift(att)
+    char_set_practice_points(att, 3500)
+scene "expanding as a saiyan" "meditate EXPAND" seeds=1
+    exercises(att, 10)
+    to_lift(att)
+    char_set_race(att, RACE_SAIYAN)
+    char_set_practice_points(att, 3500)
+scene "expanding as a saiyan, with the practices" "meditate expand" seeds=1
+    exercises(att, 10)
+    to_lift(att)
+    char_set_race(att, RACE_SAIYAN)
+    char_set_practice_points(att, 7000)
+scene "expanding at 59 slots, with memory 0" "meditate expand" seeds=1
+    exercises(att, 10)
+    to_lift(att)
+    char_set_practice_points(att, 7000)
+    char_set_skill_slots(att, 59)
+    char_set_bonuses(att, BONUS_GMEMORY, 0)
+scene "expanding at 60 slots, with memory 0" "meditate expand" seeds=1
+    exercises(att, 10)
+    to_lift(att)
+    char_set_practice_points(att, 7000)
+    char_set_skill_slots(att, 60)
+    char_set_bonuses(att, BONUS_GMEMORY, 0)
+scene "expanding at 60 slots, with memory 1" "meditate expand" seeds=1
+    exercises(att, 10)
+    to_lift(att)
+    char_set_practice_points(att, 7000)
+    char_set_skill_slots(att, 60)
+    char_set_bonuses(att, BONUS_GMEMORY, 1)
+scene "expanding at 64 slots, with memory 1" "meditate expand" seeds=1
+    exercises(att, 10)
+    to_lift(att)
+    char_set_practice_points(att, 7000)
+    char_set_skill_slots(att, 64)
+    char_set_bonuses(att, BONUS_GMEMORY, 1)
+scene "expanding at 65 slots, with memory 1" "meditate expand" seeds=1
+    exercises(att, 10)
+    to_lift(att)
+    char_set_practice_points(att, 7000)
+    char_set_skill_slots(att, 65)
+    char_set_bonuses(att, BONUS_GMEMORY, 1)
+scene "expanding at 65 slots, with memory 2" "meditate expand" seeds=1
+    exercises(att, 10)
+    to_lift(att)
+    char_set_practice_points(att, 7000)
+    char_set_skill_slots(att, 65)
+    char_set_bonuses(att, BONUS_GMEMORY, 2)
+scene "breaking no link" "meditate break" seeds=1
+    exercises(att, 10)
+    to_lift(att)
+scene "breaking their own link" "meditate break" seeds=1
+    exercises(att, 10)
+    to_lift(att)
+    char_set_mindlink(att, victim)
+    char_set_mindlink(victim, att)
+    char_set_linker(att, 1)
+scene "breaking a link without the ki" "meditate break" seeds=1
+    exercises(att, 10)
+    to_lift(att)
+    char_set_mindlink(att, victim)
+    char_set_mindlink(victim, att)
+    char_set_linker(victim, 1)
+    drained(att)
+scene "breaking a link" "meditate break" seeds=12
+    exercises(att, 10)
+    to_lift(att)
+    char_set_mindlink(att, victim)
+    char_set_mindlink(victim, att)
+    char_set_linker(victim, 1)
+scene "breaking a link, sharp" "meditate break" seeds=12
+    exercises(att, 10)
+    to_lift(att)
+    char_set_mindlink(att, victim)
+    char_set_mindlink(victim, att)
+    char_set_linker(victim, 1)
+    char_set_aff_abils_intel(att, 100)
+    char_set_aff_abils_intel(victim, 5)
+scene "breaking a link, dull" "meditate break" seeds=4
+    exercises(att, 10)
+    to_lift(att)
+    char_set_mindlink(att, victim)
+    char_set_mindlink(victim, att)
+    char_set_linker(victim, 1)
+    char_set_aff_abils_intel(att, 5)
+    char_set_aff_abils_intel(victim, 100)
+    char_set_skills_base(victim, SKILL_TELEPATHY, 100)
+scene "breaking a link, sharp, with them shocked" "meditate break" seeds=4
+    exercises(att, 10)
+    to_lift(att)
+    char_set_mindlink(att, victim)
+    char_set_mindlink(victim, att)
+    char_set_linker(victim, 1)
+    char_set_aff_abils_intel(att, 100)
+    char_set_aff_abils_intel(victim, 5)
+    char_aff_set(victim, aff_flag::shocked, true)
+scene "in gravity 0" "meditate item70" seeds=2
+    exercises(att, 0, 1000000000)
+    to_lift(att)
+scene "in gravity 5" "meditate item70" seeds=2
+    exercises(att, 5, 1000000000)
+    to_lift(att)
+scene "in gravity 10" "meditate item70" seeds=2
+    exercises(att, 10, 1000000000)
+    to_lift(att)
+scene "in gravity 20" "meditate item70" seeds=2
+    exercises(att, 20, 1000000000)
+    to_lift(att)
+scene "in gravity 30" "meditate item70" seeds=2
+    exercises(att, 30, 1000000000)
+    to_lift(att)
+scene "in gravity 40" "meditate item70" seeds=2
+    exercises(att, 40, 1000000000)
+    to_lift(att)
+scene "in gravity 50" "meditate item70" seeds=2
+    exercises(att, 50, 1000000000)
+    to_lift(att)
+scene "in gravity 100" "meditate item70" seeds=2
+    exercises(att, 100, 1000000000)
+    to_lift(att)
+scene "in gravity 200" "meditate item70" seeds=2
+    exercises(att, 200, 1000000000)
+    to_lift(att)
+scene "in gravity 300" "meditate item70" seeds=2
+    exercises(att, 300, 1000000000)
+    to_lift(att)
+scene "in gravity 400" "meditate item70" seeds=2
+    exercises(att, 400, 1000000000)
+    to_lift(att)
+scene "in gravity 500" "meditate item70" seeds=2
+    exercises(att, 500, 1000000000)
+    to_lift(att)
+scene "in gravity 1000" "meditate item70" seeds=2
+    exercises(att, 1000, 1000000000)
+    to_lift(att)
+scene "in gravity 5000" "meditate item70" seeds=2
+    exercises(att, 5000, 1000000000)
+    to_lift(att)
+scene "in gravity 10000" "meditate item70" seeds=2
+    exercises(att, 10000, 1000000000)
+    to_lift(att)
+scene "in gravity 20000" "meditate item70" seeds=2
+    exercises(att, 20000, 1000000000)
+    to_lift(att)
+scene "in gravity 10, with 0 more" "meditate item70" seeds=1
+    exercises(att, 10, 0)
+    to_lift(att)
+scene "in gravity 10, with 2000 more" "meditate item70" seeds=1
+    exercises(att, 10, 2000)
+    to_lift(att)
+scene "in gravity 10, with 5000 more" "meditate item70" seeds=1
+    exercises(att, 10, 5000)
+    to_lift(att)
+scene "in gravity 10, with 10000 more" "meditate item70" seeds=1
+    exercises(att, 10, 10000)
+    to_lift(att)
+scene "in gravity 10, with 18000 more" "meditate item70" seeds=1
+    exercises(att, 10, 18000)
+    to_lift(att)
+scene "in gravity 10, with 30000 more" "meditate item70" seeds=1
+    exercises(att, 10, 30000)
+    to_lift(att)
+scene "in gravity 10, with 50000 more" "meditate item70" seeds=1
+    exercises(att, 10, 50000)
+    to_lift(att)
+scene "in gravity 10, with 100000 more" "meditate item70" seeds=1
+    exercises(att, 10, 100000)
+    to_lift(att)
+scene "in gravity 10, with 1000000 more" "meditate item70" seeds=1
+    exercises(att, 10, 1000000)
+    to_lift(att)
+scene "lifting 0" "meditate item70" seeds=1
+    exercises(att, 0, 1000000000)
+    to_lift(att, 0)
+scene "lifting 0 in gravity 10" "meditate item70" seeds=1
+    exercises(att, 10, 1000000000)
+    to_lift(att, 0)
+scene "lifting 499" "meditate item70" seeds=1
+    exercises(att, 0, 1000000000)
+    to_lift(att, 499)
+scene "lifting 499 in gravity 10" "meditate item70" seeds=1
+    exercises(att, 10, 1000000000)
+    to_lift(att, 499)
+scene "lifting 500" "meditate item70" seeds=1
+    exercises(att, 0, 1000000000)
+    to_lift(att, 500)
+scene "lifting 500 in gravity 10" "meditate item70" seeds=1
+    exercises(att, 10, 1000000000)
+    to_lift(att, 500)
+scene "lifting 5000" "meditate item70" seeds=1
+    exercises(att, 0, 1000000000)
+    to_lift(att, 5000)
+scene "lifting 5000 in gravity 10" "meditate item70" seeds=1
+    exercises(att, 10, 1000000000)
+    to_lift(att, 5000)
+scene "lifting 100000" "meditate item70" seeds=1
+    exercises(att, 0, 1000000000)
+    to_lift(att, 100000)
+scene "lifting 100000 in gravity 10" "meditate item70" seeds=1
+    exercises(att, 10, 1000000000)
+    to_lift(att, 100000)
+scene "lifting one sitting on it" "meditate item70" seeds=1
+    exercises(att, 10, 1000000000)
+    let obj = to_lift(att)
+    obj_set_sitting(obj, victim)
+    char_set_sits(victim, obj)
+    char_set_position(victim, POS_SITTING)
+scene "relaxed 116 times" "meditate item70" seeds=1
+    exercises(att, 10, 1000000000)
+    to_lift(att)
+    char_set_relax_count(att, 116)
+scene "relaxed 232 times" "meditate item70" seeds=1
+    exercises(att, 10, 1000000000)
+    to_lift(att)
+    char_set_relax_count(att, 232)
+scene "relaxed 464 times" "meditate item70" seeds=1
+    exercises(att, 10, 1000000000)
+    to_lift(att)
+    char_set_relax_count(att, 464)
+scene "hardworker" "meditate item70" seeds=1
+    exercises(att, 10, 10000)
+    to_lift(att)
+    char_set_bonuses(att, BONUS_HARDWORKER, 1)
+scene "slacker" "meditate item70" seeds=1
+    exercises(att, 10, 10000)
+    to_lift(att)
+    char_set_bonuses(att, BONUS_SLACKER, 1)
+scene "loner" "meditate item70" seeds=1
+    exercises(att, 10, 10000)
+    to_lift(att)
+    char_set_bonuses(att, BONUS_LONER, 1)
+scene "as a namek" "meditate item70" seeds=1
+    exercises(att, 10, 10000)
+    to_lift(att)
+    char_set_race(att, RACE_NAMEK)
+scene "as a demon" "meditate item70" seeds=12
+    exercises(att, 10, 10000)
+    to_lift(att)
+    char_set_race(att, RACE_DEMON)
+scene "as a demon, at no gain" "meditate item70" seeds=8
+    exercises(att, 5, 10000)
+    to_lift(att)
+    char_set_race(att, RACE_DEMON)
+scene "as Bardock's, in gravity 10" "meditate item70" seeds=1
+    exercises(att, 10, 10000)
+    to_lift(att)
+    char_set_class(att, CLASS_BARDOCK)
+scene "in the time chamber" "meditate item70" seeds=1
+    exercises(att, 10, 10000)
+    to_lift(att)
+    room_set_flag(char_get_in_room(att), room_flag::hbtc, true)
+scene "in the time chamber, at no gain" "meditate item70" seeds=1
+    exercises(att, 5, 10000)
+    to_lift(att)
+    room_set_flag(char_get_in_room(att), room_flag::hbtc, true)
+scene "in a workout room" "meditate item70" seeds=1
+    exercises(att, 10, 10000)
+    to_lift(att)
+    room_set_flag(char_get_in_room(att), room_flag::workout, true)
+scene "in a workout room, at no gain" "meditate item70" seeds=1
+    exercises(att, 5, 10000)
+    to_lift(att)
+    room_set_flag(char_get_in_room(att), room_flag::workout, true)
+scene "at the soft cap" "meditate item70" seeds=1
+    exercises(att, 10, 100000000000)
+    to_lift(att)
+    char_set_class_level(att, 1)
+scene "at level 100" "meditate item70" seeds=1
+    exercises(att, 10, 10000)
+    to_lift(att)
+    char_set_class_level(att, 100)
+scene "plainly" "status" seeds=1
+scene "traits" "status traits" seeds=1
+scene "TRAITS" "status TRAITS" seeds=1
+scene "something else" "status luck" seeds=1
+scene "traits, with some" "status traits" seeds=1
+    char_set_bonuses(att, BONUS_THRIFTY, 1)
+    char_set_bonuses(att, BONUS_GMEMORY, 1)
+    char_set_bonuses(att, BONUS_SOFT, 1)
+    char_set_bonuses(att, BONUS_BMEMORY, 1)
+    char_set_bonuses(att, BONUS_LEECH, 1)
+    char_set_bonuses(att, BONUS_INTOLERANT, 1)
+scene "traits, with only negatives" "status traits" seeds=1
+    for i in range(0, 52)
+        char_set_bonuses(att, i, 0)
+    char_set_bonuses(att, BONUS_LONER, 1)
+scene "traits, with none" "status traits" seeds=1
+    for i in range(0, 52)
+        char_set_bonuses(att, i, 0)
+scene "without a head" "status" seeds=1
+    char_plr_set(att, player_flag::head, false)
+scene "with a head" "status" seeds=1
+    char_plr_set(att, player_flag::head, true)
+scene "limbs at 100" "status" seeds=1
+    for i in range(0, 4)
+        char_set_limb_condition(att, i, 100)
+scene "cybernetic limbs at 100" "status" seeds=1
+    for i in range(0, 4)
+        char_set_limb_condition(att, i, 100)
+    for f in {player_flag::crarm, player_flag::clarm, player_flag::crleg, player_flag::clleg}
+        char_plr_set(att, f, true)
+scene "limbs at 50" "status" seeds=1
+    for i in range(0, 4)
+        char_set_limb_condition(att, i, 50)
+scene "cybernetic limbs at 50" "status" seeds=1
+    for i in range(0, 4)
+        char_set_limb_condition(att, i, 50)
+    for f in {player_flag::crarm, player_flag::clarm, player_flag::crleg, player_flag::clleg}
+        char_plr_set(att, f, true)
+scene "limbs at 49" "status" seeds=1
+    for i in range(0, 4)
+        char_set_limb_condition(att, i, 49)
+scene "cybernetic limbs at 49" "status" seeds=1
+    for i in range(0, 4)
+        char_set_limb_condition(att, i, 49)
+    for f in {player_flag::crarm, player_flag::clarm, player_flag::crleg, player_flag::clleg}
+        char_plr_set(att, f, true)
+scene "limbs at 1" "status" seeds=1
+    for i in range(0, 4)
+        char_set_limb_condition(att, i, 1)
+scene "cybernetic limbs at 1" "status" seeds=1
+    for i in range(0, 4)
+        char_set_limb_condition(att, i, 1)
+    for f in {player_flag::crarm, player_flag::clarm, player_flag::crleg, player_flag::clleg}
+        char_plr_set(att, f, true)
+scene "limbs at 0" "status" seeds=1
+    for i in range(0, 4)
+        char_set_limb_condition(att, i, 0)
+scene "cybernetic limbs at 0" "status" seeds=1
+    for i in range(0, 4)
+        char_set_limb_condition(att, i, 0)
+    for f in {player_flag::crarm, player_flag::clarm, player_flag::crleg, player_flag::clleg}
+        char_plr_set(att, f, true)
+scene "limbs at -5" "status" seeds=1
+    for i in range(0, 4)
+        char_set_limb_condition(att, i, -5)
+scene "cybernetic limbs at -5" "status" seeds=1
+    for i in range(0, 4)
+        char_set_limb_condition(att, i, -5)
+    for f in {player_flag::crarm, player_flag::clarm, player_flag::crleg, player_flag::clleg}
+        char_plr_set(att, f, true)
+scene "a cybernetic left arm" "status" seeds=1
+    char_plr_set(att, player_flag::clarm, true)
+scene "a cybernetic left arm and right leg" "status" seeds=1
+    char_plr_set(att, player_flag::clarm, true)
+    char_plr_set(att, player_flag::crleg, true)
+scene "a cybernetic right leg" "status" seeds=1
+    char_plr_set(att, player_flag::crleg, true)
+scene "a cybernetic left arm, limbs at 30" "status" seeds=1
+    for i in range(0, 4)
+        char_set_limb_condition(att, i, 30)
+    char_plr_set(att, player_flag::clarm, true)
+scene "as a saiyan with a tail" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_plr_set(att, player_flag::stail, true)
+scene "as a saiyan without a tail" "status" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_plr_set(att, player_flag::stail, false)
+    char_plr_set(att, player_flag::tail, false)
+scene "as a halfbreed with a tail" "status" seeds=1
+    char_set_race(att, RACE_HALFBREED)
+    char_plr_set(att, player_flag::stail, true)
+scene "as a halfbreed without a tail" "status" seeds=1
+    char_set_race(att, RACE_HALFBREED)
+    char_plr_set(att, player_flag::stail, false)
+    char_plr_set(att, player_flag::tail, false)
+scene "as a icer with a tail" "status" seeds=1
+    char_set_race(att, RACE_ICER)
+    char_plr_set(att, player_flag::tail, true)
+scene "as a icer without a tail" "status" seeds=1
+    char_set_race(att, RACE_ICER)
+    char_plr_set(att, player_flag::stail, false)
+    char_plr_set(att, player_flag::tail, false)
+scene "as a bio with a tail" "status" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_plr_set(att, player_flag::tail, true)
+scene "as a bio without a tail" "status" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_plr_set(att, player_flag::stail, false)
+    char_plr_set(att, player_flag::tail, false)
+scene "as a human with a tail" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_plr_set(att, player_flag::tail, true)
+scene "as a human without a tail" "status" seeds=1
+    char_set_race(att, RACE_HUMAN)
+    char_plr_set(att, player_flag::stail, false)
+    char_plr_set(att, player_flag::tail, false)
+scene "hunger and thirst at -1" "status" seeds=1
+    char_set_conditions(att, HUNGER, -1)
+    char_set_conditions(att, THIRST, -1)
+scene "hunger and thirst at 0" "status" seeds=1
+    char_set_conditions(att, HUNGER, 0)
+    char_set_conditions(att, THIRST, 0)
+scene "hunger and thirst at 1" "status" seeds=1
+    char_set_conditions(att, HUNGER, 1)
+    char_set_conditions(att, THIRST, 1)
+scene "hunger and thirst at 2" "status" seeds=1
+    char_set_conditions(att, HUNGER, 2)
+    char_set_conditions(att, THIRST, 2)
+scene "hunger and thirst at 4" "status" seeds=1
+    char_set_conditions(att, HUNGER, 4)
+    char_set_conditions(att, THIRST, 4)
+scene "hunger and thirst at 5" "status" seeds=1
+    char_set_conditions(att, HUNGER, 5)
+    char_set_conditions(att, THIRST, 5)
+scene "hunger and thirst at 9" "status" seeds=1
+    char_set_conditions(att, HUNGER, 9)
+    char_set_conditions(att, THIRST, 9)
+scene "hunger and thirst at 10" "status" seeds=1
+    char_set_conditions(att, HUNGER, 10)
+    char_set_conditions(att, THIRST, 10)
+scene "hunger and thirst at 14" "status" seeds=1
+    char_set_conditions(att, HUNGER, 14)
+    char_set_conditions(att, THIRST, 14)
+scene "hunger and thirst at 15" "status" seeds=1
+    char_set_conditions(att, HUNGER, 15)
+    char_set_conditions(att, THIRST, 15)
+scene "hunger and thirst at 20" "status" seeds=1
+    char_set_conditions(att, HUNGER, 20)
+    char_set_conditions(att, THIRST, 20)
+scene "hunger and thirst at 21" "status" seeds=1
+    char_set_conditions(att, HUNGER, 21)
+    char_set_conditions(att, THIRST, 21)
+scene "hunger and thirst at 29" "status" seeds=1
+    char_set_conditions(att, HUNGER, 29)
+    char_set_conditions(att, THIRST, 29)
+scene "hunger and thirst at 30" "status" seeds=1
+    char_set_conditions(att, HUNGER, 30)
+    char_set_conditions(att, THIRST, 30)
+scene "hunger and thirst at 39" "status" seeds=1
+    char_set_conditions(att, HUNGER, 39)
+    char_set_conditions(att, THIRST, 39)
+scene "hunger and thirst at 40" "status" seeds=1
+    char_set_conditions(att, HUNGER, 40)
+    char_set_conditions(att, THIRST, 40)
+scene "hunger and thirst at 47" "status" seeds=1
+    char_set_conditions(att, HUNGER, 47)
+    char_set_conditions(att, THIRST, 47)
+scene "hunger and thirst at 48" "status" seeds=1
+    char_set_conditions(att, HUNGER, 48)
+    char_set_conditions(att, THIRST, 48)
+scene "drunk at 0" "status" seeds=1
+    char_set_conditions(att, DRUNK, 0)
+scene "drunk at 1" "status" seeds=1
+    char_set_conditions(att, DRUNK, 1)
+scene "drunk at 4" "status" seeds=1
+    char_set_conditions(att, DRUNK, 4)
+scene "drunk at 5" "status" seeds=1
+    char_set_conditions(att, DRUNK, 5)
+scene "drunk at 10" "status" seeds=1
+    char_set_conditions(att, DRUNK, 10)
+scene "drunk at 11" "status" seeds=1
+    char_set_conditions(att, DRUNK, 11)
+scene "drunk at 15" "status" seeds=1
+    char_set_conditions(att, DRUNK, 15)
+scene "drunk at 16" "status" seeds=1
+    char_set_conditions(att, DRUNK, 16)
+scene "muted, hintless, hidden" "status" seeds=1
+    char_plr_set(att, player_flag::noshout, true)
+    char_prf_set(att, pref_flag::hints, false)
+    char_prf_set(att, pref_flag::hide, true)
+scene "with hints" "status" seeds=1
+    char_prf_set(att, pref_flag::hints, true)
+scene "in punishment hell" "status" seeds=1
+    char_from_room(att)
+    char_to_room(att, 9)
+scene "behind on the news" "status" seeds=1
+    world.NEWSUPDATE = 1000
+    char_set_lastpl(att, 1)
+scene "with a voice" "status" seeds=1
+    char_set_voice(att, "gravelly")
+scene "most distinct by eye" "status" seeds=1
+    char_set_distfea(att, DISTFEA_EYE)
+scene "most distinct by hair" "status" seeds=1
+    char_set_distfea(att, DISTFEA_HAIR)
+scene "most distinct by skin" "status" seeds=1
+    char_set_distfea(att, DISTFEA_SKIN)
+scene "most distinct by height" "status" seeds=1
+    char_set_distfea(att, DISTFEA_HEIGHT)
+scene "most distinct by weight" "status" seeds=1
+    char_set_distfea(att, DISTFEA_WEIGHT)
+scene "most distinct by hair, as a demon" "status" seeds=1
+    char_set_distfea(att, DISTFEA_HAIR)
+    char_set_race(att, RACE_DEMON)
+scene "most distinct by hair, as a majin" "status" seeds=1
+    char_set_distfea(att, DISTFEA_HAIR)
+    char_set_race(att, RACE_MAJIN)
+scene "most distinct by hair, as a icer" "status" seeds=1
+    char_set_distfea(att, DISTFEA_HAIR)
+    char_set_race(att, RACE_ICER)
+scene "most distinct by hair, as a namek" "status" seeds=1
+    char_set_distfea(att, DISTFEA_HAIR)
+    char_set_race(att, RACE_NAMEK)
+scene "most distinct by hair, as a human" "status" seeds=1
+    char_set_distfea(att, DISTFEA_HAIR)
+    char_set_race(att, RACE_HUMAN)
+scene "preferring 0" "status" seeds=1
+    char_set_preference(att, 0)
+scene "preferring 1" "status" seeds=1
+    char_set_preference(att, 1)
+scene "preferring 2" "status" seeds=1
+    char_set_preference(att, 2)
+scene "preferring 3" "status" seeds=1
+    char_set_preference(att, 3)
+scene "preferring 4" "status" seeds=1
+    char_set_preference(att, 4)
+scene "preferring 5" "status" seeds=1
+    char_set_preference(att, 5)
+scene "with a scouter" "status" seeds=1
+    equip_char(att, read_object(70), WEAR_EYE)
+scene "with a tuned scouter" "status" seeds=1
+    let s = read_object(70)
+    obj_set_scoutfreq(s, 7)
+    equip_char(att, s, WEAR_EYE)
+scene "charged, kaioken, barriered, aflame, suppressed" "status" seeds=1
+    char_set_charge(att, 12345)
+    char_set_kaioken(att, 3)
+    char_aff_set(att, aff_flag::sanctuary, true)
+    char_set_barrier(att, 4321)
+    char_aff_set(att, aff_flag::fireshield, true)
+    char_set_suppression(att, 50)
+scene "uncharged" "status" seeds=1
+    char_set_charge(att, 0)
+scene "as a majin" "status" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_absorbs(att, 3)
+scene "as a bio-android" "status" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_set_absorbs(att, 2)
+scene "as an android" "status" seeds=1
+    char_set_race(att, RACE_ANDROID)
+scene "as an absorbing android" "status" seeds=1
+    char_set_race(att, RACE_ANDROID)
+    char_plr_set(att, player_flag::absorb, true)
+scene "at level 100" "status" seeds=1
+    char_set_class_level(att, 100)
+scene "forgetting, 0 along" "status" seeds=1
+    char_set_forgeting(att, SKILL_KAMEHAMEHA)
+    char_set_forgetcount(att, 0)
+scene "forgetting, 1 along" "status" seeds=1
+    char_set_forgeting(att, SKILL_KAMEHAMEHA)
+    char_set_forgetcount(att, 1)
+scene "forgetting, 2 along" "status" seeds=1
+    char_set_forgeting(att, SKILL_KAMEHAMEHA)
+    char_set_forgetcount(att, 2)
+scene "forgetting, 3 along" "status" seeds=1
+    char_set_forgeting(att, SKILL_KAMEHAMEHA)
+    char_set_forgetcount(att, 3)
+scene "forgetting, 4 along" "status" seeds=1
+    char_set_forgeting(att, SKILL_KAMEHAMEHA)
+    char_set_forgetcount(att, 4)
+scene "forgetting, 5 along" "status" seeds=1
+    char_set_forgeting(att, SKILL_KAMEHAMEHA)
+    char_set_forgetcount(att, 5)
+scene "with daggers" "status" seeds=1
+    char_set_skills_base(att, SKILL_DAGGER, 50)
+scene "with daggers, cooling" "status" seeds=1
+    char_set_skills_base(att, SKILL_DAGGER, 50)
+    char_set_backstabcool(att, 3)
+scene "with a feature and a display" "status" seeds=1
+    char_set_feature(att, "a scar")
+    char_set_rdisplay(att, "is lounging")
+scene "with an empty display" "status" seeds=1
+    char_set_rdisplay(att, "Empty")
+scene "as an insomniac" "status" seeds=1
+    char_set_bonuses(att, BONUS_INSOMNIAC, 1)
+scene "slept -1" "status" seeds=1
+    char_set_sleeptime(att, -1)
+scene "slept -1, asleep" "status" seeds=1
+    char_set_sleeptime(att, -1)
+    char_set_position(att, POS_SLEEPING)
+scene "slept 0" "status" seeds=1
+    char_set_sleeptime(att, 0)
+scene "slept 0, asleep" "status" seeds=1
+    char_set_sleeptime(att, 0)
+    char_set_position(att, POS_SLEEPING)
+scene "slept 1" "status" seeds=1
+    char_set_sleeptime(att, 1)
+scene "slept 1, asleep" "status" seeds=1
+    char_set_sleeptime(att, 1)
+    char_set_position(att, POS_SLEEPING)
+scene "slept 2" "status" seeds=1
+    char_set_sleeptime(att, 2)
+scene "slept 2, asleep" "status" seeds=1
+    char_set_sleeptime(att, 2)
+    char_set_position(att, POS_SLEEPING)
+scene "slept 3" "status" seeds=1
+    char_set_sleeptime(att, 3)
+scene "slept 3, asleep" "status" seeds=1
+    char_set_sleeptime(att, 3)
+    char_set_position(att, POS_SLEEPING)
+scene "slept 4" "status" seeds=1
+    char_set_sleeptime(att, 4)
+scene "slept 4, asleep" "status" seeds=1
+    char_set_sleeptime(att, 4)
+    char_set_position(att, POS_SLEEPING)
+scene "slept 5" "status" seeds=1
+    char_set_sleeptime(att, 5)
+scene "slept 5, asleep" "status" seeds=1
+    char_set_sleeptime(att, 5)
+    char_set_position(att, POS_SLEEPING)
+scene "slept 6" "status" seeds=1
+    char_set_sleeptime(att, 6)
+scene "slept 6, asleep" "status" seeds=1
+    char_set_sleeptime(att, 6)
+    char_set_position(att, POS_SLEEPING)
+scene "slept 7" "status" seeds=1
+    char_set_sleeptime(att, 7)
+scene "slept 7, asleep" "status" seeds=1
+    char_set_sleeptime(att, 7)
+    char_set_position(att, POS_SLEEPING)
+scene "relaxed 116" "status" seeds=1
+    char_set_relax_count(att, 116)
+scene "relaxed 117" "status" seeds=1
+    char_set_relax_count(att, 117)
+scene "relaxed 232" "status" seeds=1
+    char_set_relax_count(att, 232)
+scene "relaxed 233" "status" seeds=1
+    char_set_relax_count(att, 233)
+scene "relaxed 464" "status" seeds=1
+    char_set_relax_count(att, 464)
+scene "relaxed 465" "status" seeds=1
+    char_set_relax_count(att, 465)
+scene "mimicking" "status" seeds=1
+    char_set_mimic(att, RACE_ICER + 1)
+scene "as a mutant of genome 0" "status" seeds=1
+    char_set_race(att, RACE_MUTANT)
+    char_set_genome(att, 0, 0)
+    char_set_genome(att, 1, 3)
+scene "as a bio-android of genome 0" "status" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_set_genome(att, 0, 0)
+    char_set_genome(att, 1, 5)
+scene "as a mutant of genome 1" "status" seeds=1
+    char_set_race(att, RACE_MUTANT)
+    char_set_genome(att, 0, 1)
+    char_set_genome(att, 1, 4)
+scene "as a bio-android of genome 1" "status" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_set_genome(att, 0, 1)
+    char_set_genome(att, 1, 6)
+scene "as a mutant of genome 2" "status" seeds=1
+    char_set_race(att, RACE_MUTANT)
+    char_set_genome(att, 0, 2)
+    char_set_genome(att, 1, 5)
+scene "as a bio-android of genome 2" "status" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_set_genome(att, 0, 2)
+    char_set_genome(att, 1, 7)
+scene "as a mutant of genome 3" "status" seeds=1
+    char_set_race(att, RACE_MUTANT)
+    char_set_genome(att, 0, 3)
+    char_set_genome(att, 1, 6)
+scene "as a bio-android of genome 3" "status" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_set_genome(att, 0, 3)
+    char_set_genome(att, 1, 8)
+scene "as a mutant of genome 4" "status" seeds=1
+    char_set_race(att, RACE_MUTANT)
+    char_set_genome(att, 0, 4)
+    char_set_genome(att, 1, 7)
+scene "as a bio-android of genome 4" "status" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_set_genome(att, 0, 4)
+    char_set_genome(att, 1, 9)
+scene "as a mutant of genome 5" "status" seeds=1
+    char_set_race(att, RACE_MUTANT)
+    char_set_genome(att, 0, 5)
+    char_set_genome(att, 1, 8)
+scene "as a bio-android of genome 5" "status" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_set_genome(att, 0, 5)
+    char_set_genome(att, 1, 0)
+scene "as a mutant of genome 6" "status" seeds=1
+    char_set_race(att, RACE_MUTANT)
+    char_set_genome(att, 0, 6)
+    char_set_genome(att, 1, 9)
+scene "as a bio-android of genome 6" "status" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_set_genome(att, 0, 6)
+    char_set_genome(att, 1, 1)
+scene "as a mutant of genome 7" "status" seeds=1
+    char_set_race(att, RACE_MUTANT)
+    char_set_genome(att, 0, 7)
+    char_set_genome(att, 1, 10)
+scene "as a bio-android of genome 7" "status" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_set_genome(att, 0, 7)
+    char_set_genome(att, 1, 2)
+scene "as a mutant of genome 8" "status" seeds=1
+    char_set_race(att, RACE_MUTANT)
+    char_set_genome(att, 0, 8)
+    char_set_genome(att, 1, 11)
+scene "as a bio-android of genome 8" "status" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_set_genome(att, 0, 8)
+    char_set_genome(att, 1, 3)
+scene "as a mutant of genome 9" "status" seeds=1
+    char_set_race(att, RACE_MUTANT)
+    char_set_genome(att, 0, 9)
+    char_set_genome(att, 1, 0)
+scene "as a bio-android of genome 9" "status" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_set_genome(att, 0, 9)
+    char_set_genome(att, 1, 4)
+scene "as a mutant of genome 10" "status" seeds=1
+    char_set_race(att, RACE_MUTANT)
+    char_set_genome(att, 0, 10)
+    char_set_genome(att, 1, 1)
+scene "as a bio-android of genome 10" "status" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_set_genome(att, 0, 10)
+    char_set_genome(att, 1, 5)
+scene "as a mutant of genome 11" "status" seeds=1
+    char_set_race(att, RACE_MUTANT)
+    char_set_genome(att, 0, 11)
+    char_set_genome(att, 1, 2)
+scene "as a bio-android of genome 11" "status" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_set_genome(att, 0, 11)
+    char_set_genome(att, 1, 6)
+scene "not parrying" "status" seeds=1
+    char_prf_set(att, pref_flag::noparry, true)
+scene "in position dead" "status" seeds=1
+    char_set_position(att, POS_DEAD)
+scene "in position mortallyw" "status" seeds=1
+    char_set_position(att, POS_MORTALLYW)
+scene "in position incap" "status" seeds=1
+    char_set_position(att, POS_INCAP)
+scene "in position stunned" "status" seeds=1
+    char_set_position(att, POS_STUNNED)
+scene "in position sleeping" "status" seeds=1
+    char_set_position(att, POS_SLEEPING)
+scene "in position resting" "status" seeds=1
+    char_set_position(att, POS_RESTING)
+scene "in position sitting" "status" seeds=1
+    char_set_position(att, POS_SITTING)
+scene "in position fighting" "status" seeds=1
+    char_set_position(att, POS_FIGHTING)
+scene "in position standing" "status" seeds=1
+    char_set_position(att, POS_STANDING)
+scene "fighting someone" "status" fighting seeds=1
+scene "in a group" "status" seeds=1
+    group(att, victim)
+    char_set_combatexpertise(att, 1234)
+scene "with plr eyec" "status" seeds=1
+    char_plr_set(att, player_flag::eyec, true)
+scene "with aff sneak" "status" seeds=1
+    char_aff_set(att, aff_flag::sneak, true)
+scene "with plr disguised" "status" seeds=1
+    char_plr_set(att, player_flag::disguised, true)
+scene "with aff flying" "status" seeds=1
+    char_aff_set(att, aff_flag::flying, true)
+scene "with plr piloting" "status" seeds=1
+    char_plr_set(att, player_flag::piloting, true)
+scene "with aff zanzoken" "status" seeds=1
+    char_aff_set(att, aff_flag::zanzoken, true)
+scene "with aff hass" "status" seeds=1
+    char_aff_set(att, aff_flag::hass, true)
+scene "with aff infuse" "status" seeds=1
+    char_aff_set(att, aff_flag::infuse, true)
+scene "with plr tailhide" "status" seeds=1
+    char_plr_set(att, player_flag::tailhide, true)
+scene "with plr nogrow" "status" seeds=1
+    char_plr_set(att, player_flag::nogrow, true)
+scene "with aff knocked" "status" seeds=1
+    char_aff_set(att, aff_flag::knocked, true)
+scene "with aff invisible" "status" seeds=1
+    char_aff_set(att, aff_flag::invisible, true)
+scene "with aff detect_invis" "status" seeds=1
+    char_aff_set(att, aff_flag::detect_invis, true)
+scene "with aff mbreak" "status" seeds=1
+    char_aff_set(att, aff_flag::mbreak, true)
+scene "with aff wither" "status" seeds=1
+    char_aff_set(att, aff_flag::wither, true)
+scene "with aff shocked" "status" seeds=1
+    char_aff_set(att, aff_flag::shocked, true)
+scene "with aff charm" "status" seeds=1
+    char_aff_set(att, aff_flag::charm, true)
+scene "with aff infravision" "status" seeds=1
+    char_aff_set(att, aff_flag::infravision, true)
+scene "with aff detect_align" "status" seeds=1
+    char_aff_set(att, aff_flag::detect_align, true)
+scene "with aff detect_magic" "status" seeds=1
+    char_aff_set(att, aff_flag::detect_magic, true)
+scene "with aff spirit" "status" seeds=1
+    char_aff_set(att, aff_flag::spirit, true)
+scene "with aff ethereal" "status" seeds=1
+    char_aff_set(att, aff_flag::ethereal, true)
+scene "with plr fishing" "status" seeds=1
+    char_plr_set(att, player_flag::fishing, true)
+scene "with plr auralight" "status" seeds=1
+    char_plr_set(att, player_flag::auralight, true)
+scene "summonable and refusing gifts" "status" seeds=1
+    char_prf_set(att, pref_flag::summonable, true)
+    char_prf_set(att, pref_flag::nogive, true)
+scene "posing and zapped" "status" seeds=1
+    assign_affect(att, aff_flag::special_pose, SKILL_POSE, 3, 0, 0, 0, 0, 0, 0)
+    assign_affect(att, aff_flag::hydrozap, SKILL_KAMEHAMEHA, 3, 0, 0, 0, 0, 0, 0)
+scene "mage armored" "status" seeds=1
+    assign_affect(att, aff_flag::dontuse, SPELL_MAGE_ARMOR, 3, 0, 0, 0, 0, 0, 0)
+scene "playing a song" "status" seeds=1
+    char_set_powerattack(att, 2)
+scene "augmented" "status" seeds=1
+    char_set_regen(att, 10)
+    char_set_asb(att, 5)
+    char_set_raw_lifebonus(att, 20)
+    char_set_accuracy(att, 7)
+scene "diminished" "status" seeds=1
+    char_set_regen(att, -10)
+    char_set_asb(att, -5)
+    char_set_raw_lifebonus(att, -20)
+scene "under runic" "status" seeds=1
+    lasting(att, "runic")
+scene "under punch" "status" seeds=1
+    lasting(att, "punch")
+scene "under knee" "status" seeds=1
+    lasting(att, "knee")
+scene "under slam" "status" seeds=1
+    lasting(att, "slam")
+scene "under heeldrop" "status" seeds=1
+    lasting(att, "heeldrop")
+scene "under special beam cannon" "status" seeds=1
+    lasting(att, "special beam cannon")
+scene "under might" "status" seeds=1
+    lasting(att, "might")
+scene "under flex" "status" seeds=1
+    lasting(att, "flex")
+scene "under bless" "status" seeds=1
+    lasting(att, "bless")
+scene "under curse" "status" seeds=1
+    lasting(att, "curse")
+scene "under healing glow" "status" seeds=1
+    lasting(att, "healing glow")
+scene "under genius" "status" seeds=1
+    lasting(att, "genius")
+scene "under enlighten" "status" seeds=1
+    lasting(att, "enlighten")
+scene "under yoikominminken" "status" seeds=1
+    lasting(att, "yoikominminken")
+scene "under solar flare" "status" seeds=1
+    lasting(att, "solar flare")
+scene "under spirit control" "status" seeds=1
+    lasting(att, "spirit control")
+scene "under !UNUSED!" "status" seeds=1
+    lasting(att, "!UNUSED!")
+scene "under tough skin" "status" seeds=1
+    lasting(att, "tough skin")
+scene "under poison" "status" seeds=1
+    lasting(att, "poison")
+scene "under warp pool" "status" seeds=1
+    lasting(att, "warp pool")
+scene "under dark metamorphosis" "status" seeds=1
+    lasting(att, "dark metamorphosis")
+scene "under hayasa" "status" seeds=1
+    lasting(att, "hayasa")
+scene "under kamehameha" "status" seeds=1
+    lasting(att, "kamehameha")
+scene "under might twice and flex" "status" seeds=1
+    lasting(att, "might")
+    lasting(att, "might")
+    lasting(att, "flex")
+    lasting(att, "might")
+scene "aura 3, died twice" "status" seeds=1
+    char_set_aura(att, 3)
+    char_set_dcount(att, 2)
+scene "off" "brief" seeds=1
+scene "on" "brief" seeds=1
+    char_prf_set(att, pref_flag::brief, true)
+scene "off" "compact" seeds=1
+scene "on" "compact" seeds=1
+    char_prf_set(att, pref_flag::compact, true)
+scene "off" "notell" seeds=1
+scene "on" "notell" seeds=1
+    char_prf_set(att, pref_flag::notell, true)
+scene "off" "nonewbie" seeds=1
+scene "on" "nonewbie" seeds=1
+    char_prf_set(att, pref_flag::noauct, true)
+scene "off" "noshout" seeds=1
+scene "on" "noshout" seeds=1
+    char_prf_set(att, pref_flag::deaf, true)
+scene "off" "noooc" seeds=1
+scene "on" "noooc" seeds=1
+    char_prf_set(att, pref_flag::nogoss, true)
+scene "off" "nograts" seeds=1
+scene "on" "nograts" seeds=1
+    char_prf_set(att, pref_flag::nogratz, true)
+scene "off" "nosummon" seeds=1
+scene "on" "nosummon" seeds=1
+    char_prf_set(att, pref_flag::summonable, true)
+scene "off" "autogold" seeds=1
+scene "on" "autogold" seeds=1
+    char_prf_set(att, pref_flag::autogold, true)
+scene "off" "autoloot" seeds=1
+scene "on" "autoloot" seeds=1
+    char_prf_set(att, pref_flag::autoloot, true)
+scene "off" "carve" seeds=1
+scene "on" "carve" seeds=1
+    char_prf_set(att, pref_flag::carve, true)
+scene "off" "health" seeds=1
+scene "on" "health" seeds=1
+    char_prf_set(att, pref_flag::ghealth, true)
+scene "off" "hints" seeds=1
+scene "on" "hints" seeds=1
+    char_prf_set(att, pref_flag::hints, true)
+scene "off" "ihealth" seeds=1
+scene "on" "ihealth" seeds=1
+    char_prf_set(att, pref_flag::ihealth, true)
+scene "off" "instruct" seeds=1
+scene "on" "instruct" seeds=1
+    char_prf_set(att, pref_flag::instruct, true)
+scene "off" "lkeep" seeds=1
+scene "on" "lkeep" seeds=1
+    char_prf_set(att, pref_flag::lkeep, true)
+scene "off" "noeq" seeds=1
+scene "on" "noeq" seeds=1
+    char_prf_set(att, pref_flag::noeqsee, true)
+scene "off" "nolin" seeds=1
+scene "on" "nolin" seeds=1
+    char_prf_set(att, pref_flag::nodec, true)
+scene "off" "nomusic" seeds=1
+scene "on" "nomusic" seeds=1
+    char_prf_set(att, pref_flag::nomusic, true)
+scene "off" "nogive" seeds=1
+scene "on" "nogive" seeds=1
+    char_prf_set(att, pref_flag::nogive, true)
+scene "off" "nomail" seeds=1
+scene "on" "nomail" seeds=1
+    char_prf_set(att, pref_flag::nmwarn, true)
+scene "off" "noparry" seeds=1
+scene "on" "noparry" seeds=1
+    char_prf_set(att, pref_flag::noparry, true)
+scene "off" "norepeat" seeds=1
+scene "on" "norepeat" seeds=1
+    char_prf_set(att, pref_flag::norepeat, true)
+scene "off" "vieworder" seeds=1
+scene "on" "vieworder" seeds=1
+    char_prf_set(att, pref_flag::vieworder, true)
+scene "off" "whohide" seeds=1
+scene "on" "whohide" seeds=1
+    char_prf_set(att, pref_flag::hide, true)
+scene "off, immortal" "nohassle" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "on, immortal" "nohassle" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    char_prf_set(att, pref_flag::nohassle, true)
+scene "off, immortal" "nowiz" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "on, immortal" "nowiz" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    char_prf_set(att, pref_flag::nowiz, true)
+scene "off, immortal" "roomflags" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "on, immortal" "roomflags" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    char_prf_set(att, pref_flag::roomflags, true)
+scene "off, immortal" "holylight" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "on, immortal" "holylight" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    char_prf_set(att, pref_flag::holylight, true)
+scene "off, immortal" "autosplit" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "on, immortal" "autosplit" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    char_prf_set(att, pref_flag::autosplit, true)
+scene "off, immortal" "clsolc" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "on, immortal" "clsolc" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    char_prf_set(att, pref_flag::cls, true)
+scene "off, immortal" "buildwalk" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "on, immortal" "buildwalk" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    char_prf_set(att, pref_flag::buildwalk, true)
+scene "mortal" "nohassle" seeds=1
+scene "implementor" "slowns" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "trackthru" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "builder" "test" seeds=1
+    char_set_admlevel(att, ADMLVL_BUILDER)
+scene "builder, testing" "test" seeds=1
+    char_set_admlevel(att, ADMLVL_BUILDER)
+    char_prf_set(att, pref_flag::test, true)
+scene "off" "afk" seeds=1
+scene "on" "afk" seeds=1
+    char_prf_set(att, pref_flag::afk, true)
+scene "allowed" "nocompress" seeds=1
+    world.config_info.play.enable_compression = 1
+scene "allowed, on" "nocompress" seeds=1
+    world.config_info.play.enable_compression = 1
+    char_prf_set(att, pref_flag::nocompress, true)
+scene "disabled" "nocompress" seeds=1
+    world.config_info.play.enable_compression = 0
+scene "off" "sneak" seeds=1
+scene "on" "sneak" seeds=1
+    char_aff_set(att, aff_flag::sneak, true)
+scene "charged" "hide" seeds=1
+scene "charged, ki user" "hide" seeds=1
+    char_set_preference(att, PREFERENCE_KI)
+scene "slightly charged, ki user" "hide" seeds=1
+    char_set_preference(att, PREFERENCE_KI)
+    char_set_charge(att, 1)
+    char_set_skills_base(att, SKILL_HIDE, 50)
+scene "slightly charged" "hide" seeds=1
+    char_set_preference(att, PREFERENCE_H2H)
+    char_set_charge(att, 1)
+    char_set_skills_base(att, SKILL_HIDE, 50)
+scene "powering up" "hide" seeds=1
+    char_set_charge(att, 0)
+    char_plr_set(att, player_flag::powerup, true)
+scene "flying" "hide" seeds=1
+    char_set_charge(att, 0)
+    char_aff_set(att, aff_flag::flying, true)
+scene "in a healing tank" "hide" seeds=1
+    char_set_charge(att, 0)
+    char_plr_set(att, player_flag::healt, true)
+scene "skilled" "hide" seeds=1
+    char_set_charge(att, 0)
+    char_set_skills_base(att, SKILL_HIDE, 50)
+scene "skilled, hidden" "hide" seeds=1
+    char_set_charge(att, 0)
+    char_set_skills_base(att, SKILL_HIDE, 50)
+    char_aff_set(att, aff_flag::hide, true)
+scene "unskilled" "hide" seeds=3
+    char_set_charge(att, 0)
+    char_set_skills_base(att, SKILL_HIDE, 0)
+    char_set_skill_slots(att, 200)
+scene "unskilled, no slots" "hide" seeds=1
+    char_set_charge(att, 0)
+    char_set_skills_base(att, SKILL_HIDE, 0)
+    char_set_skill_slots(att, 0)
+scene "menu" "rpp" seeds=1
+scene "menu at level 80" "rpp" seeds=1
+    char_set_class_level(att, 80)
+scene "off the menu" "rpp 0" seeds=1
+scene "off the menu" "rpp 16" seeds=1
+scene "off the menu" "rpp x" seeds=1
+scene "off the menu" "rpp -3" seeds=1
+scene "without RPP" "rpp 1" seeds=1
+    char_set_rp(att, 0)
+scene "without RPP" "rpp 3" seeds=1
+    char_set_rp(att, 0)
+scene "without RPP" "rpp 5" seeds=1
+    char_set_rp(att, 0)
+scene "without RPP" "rpp 7" seeds=1
+    char_set_rp(att, 0)
+scene "without RPP" "rpp 9" seeds=1
+    char_set_rp(att, 0)
+scene "without RPP" "rpp 11" seeds=1
+    char_set_rp(att, 0)
+scene "without RPP" "rpp 15" seeds=1
+    char_set_rp(att, 0)
+scene "rich" "rpp 1" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 2" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 8" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 3" seeds=1
+    char_set_rp(att, 10000)
+scene "short of RPP" "rpp 4" seeds=1
+    char_set_rp(att, 0)
+scene "short of RPP" "rpp 6" seeds=1
+    char_set_rp(att, 0)
+scene "short of RPP" "rpp 10" seeds=1
+    char_set_rp(att, 0)
+scene "short of RPP" "rpp 14" seeds=1
+    char_set_rp(att, 0)
+scene "no choice" "rpp 4" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 4 evil" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 4 sorta-evil" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 4 NEUTRAL" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 4 sorta-good" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 4 good" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 4 chaotic" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 5" seeds=1
+    char_set_rp(att, 10000)
+scene "no choice" "rpp 6" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 6 str" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 6 con" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 6 int" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 6 wis" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 6 spd" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 6 AGL" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 6 cha" seeds=1
+    char_set_rp(att, 10000)
+scene "capped by a trait" "rpp 6 str" seeds=1
+    char_set_rp(att, 10000)
+    char_set_bonuses(att, BONUS_WIMP, 1)
+    char_set_real_abils_str(att, 70)
+scene "trait, below 70" "rpp 6 str" seeds=1
+    char_set_rp(att, 10000)
+    char_set_bonuses(att, BONUS_WIMP, 1)
+    char_set_real_abils_str(att, 69)
+scene "at 100" "rpp 6 str" seeds=1
+    char_set_rp(att, 10000)
+    char_set_real_abils_str(att, 100)
+    affect_total(att)
+scene "capped by a trait" "rpp 6 con" seeds=1
+    char_set_rp(att, 10000)
+    char_set_bonuses(att, BONUS_FRAIL, 1)
+    char_set_real_abils_con(att, 70)
+scene "trait, below 70" "rpp 6 con" seeds=1
+    char_set_rp(att, 10000)
+    char_set_bonuses(att, BONUS_FRAIL, 1)
+    char_set_real_abils_con(att, 69)
+scene "at 100" "rpp 6 con" seeds=1
+    char_set_rp(att, 10000)
+    char_set_real_abils_con(att, 100)
+    affect_total(att)
+scene "capped by a trait" "rpp 6 int" seeds=1
+    char_set_rp(att, 10000)
+    char_set_bonuses(att, BONUS_DULL, 1)
+    char_set_real_abils_intel(att, 70)
+scene "trait, below 70" "rpp 6 int" seeds=1
+    char_set_rp(att, 10000)
+    char_set_bonuses(att, BONUS_DULL, 1)
+    char_set_real_abils_intel(att, 69)
+scene "at 100" "rpp 6 int" seeds=1
+    char_set_rp(att, 10000)
+    char_set_real_abils_intel(att, 100)
+    affect_total(att)
+scene "capped by a trait" "rpp 6 wis" seeds=1
+    char_set_rp(att, 10000)
+    char_set_bonuses(att, BONUS_FOOLISH, 1)
+    char_set_real_abils_wis(att, 70)
+scene "trait, below 70" "rpp 6 wis" seeds=1
+    char_set_rp(att, 10000)
+    char_set_bonuses(att, BONUS_FOOLISH, 1)
+    char_set_real_abils_wis(att, 69)
+scene "at 100" "rpp 6 wis" seeds=1
+    char_set_rp(att, 10000)
+    char_set_real_abils_wis(att, 100)
+    affect_total(att)
+scene "capped by a trait" "rpp 6 spd" seeds=1
+    char_set_rp(att, 10000)
+    char_set_bonuses(att, BONUS_SLOW, 1)
+    char_set_real_abils_cha(att, 70)
+scene "trait, below 70" "rpp 6 spd" seeds=1
+    char_set_rp(att, 10000)
+    char_set_bonuses(att, BONUS_SLOW, 1)
+    char_set_real_abils_cha(att, 69)
+scene "at 100" "rpp 6 spd" seeds=1
+    char_set_rp(att, 10000)
+    char_set_real_abils_cha(att, 100)
+    affect_total(att)
+scene "capped by a trait" "rpp 6 agl" seeds=1
+    char_set_rp(att, 10000)
+    char_set_bonuses(att, BONUS_CLUMSY, 1)
+    char_set_real_abils_dex(att, 70)
+scene "trait, below 70" "rpp 6 agl" seeds=1
+    char_set_rp(att, 10000)
+    char_set_bonuses(att, BONUS_CLUMSY, 1)
+    char_set_real_abils_dex(att, 69)
+scene "at 100" "rpp 6 agl" seeds=1
+    char_set_rp(att, 10000)
+    char_set_real_abils_dex(att, 100)
+    affect_total(att)
+scene "rich" "rpp 7" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 9" seeds=1
+    char_set_rp(att, 10000)
+scene "rich, level 80" "rpp 9" seeds=1
+    char_set_rp(att, 10000)
+    char_set_class_level(att, 80)
+scene "level 100" "rpp 9" seeds=1
+    char_set_rp(att, 10000)
+    char_set_class_level(att, 100)
+scene "past the next level" "rpp 9" seeds=1
+    char_set_rp(att, 10000)
+    char_set_exp(att, level_exp(att, char_get_level(att) + 1) + 1)
+scene "level 80, 2 RPP" "rpp 9" seeds=1
+    char_set_class_level(att, 80)
+    char_set_rp(att, 2)
+scene "no choice" "rpp 10" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 10 white" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 10 blue" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 10 red" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 10 green" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 10 pink" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 10 purple" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 10 yellow" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 10 black" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 10 Orange" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 10 grey" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 11" seeds=1
+    char_set_rp(att, 10000)
+scene "level 100" "rpp 11" seeds=1
+    char_set_rp(att, 10000)
+    char_set_class_level(att, 100)
+scene "arlian" "rpp 11" seeds=1
+    char_set_rp(att, 10000)
+    char_set_race(att, RACE_ARLIAN)
+scene "above the softcap" "rpp 11" seeds=1
+    char_set_rp(att, 10000)
+    char_set_basepl(att, 1000000000000)
+    char_set_baseki(att, 1000000000000)
+    char_set_basest(att, 1000000000000)
+scene "above only in pl" "rpp 11" seeds=1
+    char_set_rp(att, 10000)
+    char_set_basepl(att, 1000000000000)
+scene "rich" "rpp 12" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 12 0" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 12 x" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 12 1" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 12 99" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 13" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 13 something" seeds=1
+    char_set_rp(att, 10000)
+scene "nothing named" "rpp 14 item70" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 14" seeds=1
+    char_set_rp(att, 10000)
+scene "carrying it" "rpp 14 item70" seeds=1
+    char_set_rp(att, 10000)
+    obj_to_char(read_object(70), att)
+scene "carrying a custom one" "rpp 14 item70" seeds=1
+    char_set_rp(att, 10000)
+    let o = read_object(70)
+    obj_extra_set(o, extra_flag::custom, true)
+    obj_to_char(o, att)
+scene "rich" "rpp 15" seeds=1
+    char_set_rp(att, 10000)
+scene "at 60 slots" "rpp 15" seeds=1
+    char_set_rp(att, 10000)
+    char_set_skill_slots(att, 60)
+scene "at 60 slots, good memory" "rpp 15" seeds=1
+    char_set_rp(att, 10000)
+    char_set_skill_slots(att, 60)
+    char_set_bonuses(att, BONUS_GMEMORY, 1)
+scene "at 65 slots, good memory" "rpp 15" seeds=1
+    char_set_rp(att, 10000)
+    char_set_skill_slots(att, 65)
+    char_set_bonuses(att, BONUS_GMEMORY, 1)
+scene "plainly" "say hello there" seeds=1
+scene "plainly" "say hello there!" seeds=1
+scene "plainly" "say hello there?" seeds=1
+scene "nothing" "say" seeds=1
+scene "mute" "say hello" seeds=1
+    char_set_bonuses(att, BONUS_MUTE, 1)
+scene "mute, at MUD school" "say hello" seeds=1
+    char_set_bonuses(att, BONUS_MUTE, 1)
+    char_from_room(att)
+    char_to_room(att, 50)
+scene "with norepeat" "say hello" seeds=1
+    char_prf_set(att, pref_flag::norepeat, true)
+scene "to someone" "say to Sayla hello" seeds=1
+scene "to someone" "say to Hugo hello" seeds=1
+scene "to someone" "say to Victim hello" seeds=1
+scene "to someone" "say to namek hello" seeds=1
+scene "to someone" "say to dummy hello" seeds=1
+scene "to someone" "say hello to Icor and to Blade " seeds=1
+scene "to Shenron, wishless" "say knowledge for me" seeds=1
+    before_shenron(att, victim)
+scene "to Shenron, naming no one" "say I wish for knowledge" seeds=1
+    before_shenron(att, victim)
+scene "to Shenron elsewhere" "say I wish myself knowledge" seeds=1
+    before_shenron(att, victim)
+    world.DRAGONR = 0
+scene "to Shenron gone" "say I wish myself knowledge" seeds=1
+    before_shenron(att, victim)
+    char_from_room(victim)
+    char_to_room(victim, 302)
+scene "to Shenron, with no dragon" "say I wish myself knowledge" seeds=1
+    before_shenron(att, victim)
+    world.EDRAGON_uid = -1
+scene "to Shenron unsummoned" "say I wish myself knowledge" seeds=1
+    before_shenron(att, victim)
+    world.SHENRON = false
+scene "to Shenron, with norepeat" "say I wish myself knowledge" seeds=1
+    before_shenron(att, victim)
+    char_prf_set(att, pref_flag::norepeat, true)
+scene "to Shenron" "say I wish myself knowledge" seeds=3
+    before_shenron(att, victim)
+scene "to Shenron" "say I wish myself speed" seeds=1
+    before_shenron(att, victim)
+scene "to Shenron" "say I wish myself tough" seeds=1
+    before_shenron(att, victim)
+scene "to Shenron" "say I wish myself strength" seeds=1
+    before_shenron(att, victim)
+scene "to Shenron" "say I wish myself intelligence" seeds=1
+    before_shenron(att, victim)
+scene "to Shenron" "say I wish myself wisdom" seeds=1
+    before_shenron(att, victim)
+scene "to Shenron" "say I wish myself agility" seeds=1
+    before_shenron(att, victim)
+scene "to Shenron" "say I wish myself constitution" seeds=1
+    before_shenron(att, victim)
+scene "to Shenron" "say I wish myself skill" seeds=3
+    before_shenron(att, victim)
+scene "to Shenron" "say I wish myself power" seeds=1
+    before_shenron(att, victim)
+scene "to Shenron" "say I wish myself money" seeds=1
+    before_shenron(att, victim)
+scene "to Shenron" "say I wish myself immunity" seeds=1
+    before_shenron(att, victim)
+scene "to Shenron" "say I wish myself vitality" seeds=1
+    before_shenron(att, victim)
+scene "to Shenron" "say I wish myself senzu" seeds=1
+    before_shenron(att, victim)
+scene "to Shenron" "say I wish myself roleplay" seeds=1
+    before_shenron(att, victim)
+scene "to Shenron" "say I wish myself to be a mortal" seeds=1
+    before_shenron(att, victim)
+scene "to Shenron" "say I wish myself to be immortal" seeds=1
+    before_shenron(att, victim)
+scene "to Shenron" "say I wish myself cake" seeds=1
+    before_shenron(att, victim)
+scene "to Shenron" "say I wish myself power and money" seeds=1
+    before_shenron(att, victim)
+scene "to Shenron" "say I wish myself vitality and a cake" seeds=1
+    before_shenron(att, victim)
+scene "to Shenron, second wish" "say I wish myself money" seeds=1
+    before_shenron(att, victim, 1)
+scene "to Shenron, second wish" "say I wish myself to be immortal" seeds=1
+    before_shenron(att, victim, 1)
+scene "to Shenron, wishes spent" "say I wish myself to be immortal" seeds=1
+    before_shenron(att, victim, 2)
+scene "to Shenron, at 95" "say I wish myself speed" seeds=1
+    before_shenron(att, victim)
+    char_set_real_abils_cha(att, 95)
+scene "to Shenron, at 95" "say I wish myself strength" seeds=1
+    before_shenron(att, victim)
+    char_set_real_abils_str(att, 95)
+scene "to Shenron, at 95" "say I wish myself intelligence" seeds=1
+    before_shenron(att, victim)
+    char_set_real_abils_intel(att, 95)
+scene "to Shenron, at 95" "say I wish myself wisdom" seeds=1
+    before_shenron(att, victim)
+    char_set_real_abils_wis(att, 95)
+scene "to Shenron, at 95" "say I wish myself agility" seeds=1
+    before_shenron(att, victim)
+    char_set_real_abils_dex(att, 95)
+scene "to Shenron, at 95" "say I wish myself constitution" seeds=1
+    before_shenron(att, victim)
+    char_set_real_abils_con(att, 95)
+scene "to Shenron, an immortal" "say I wish myself to be a mortal" seeds=1
+    before_shenron(att, victim)
+    char_plr_set(att, player_flag::immortal, true)
+scene "to Shenron, naming Sayla" "say I wish Sayla had money" seeds=1
+    before_shenron(att, victim)
+scene "to Shenron, naming all" "say I wish Hugo, Sayla, Icor and Blade had money" seeds=1
+    before_shenron(att, victim)
+scene "to Shenron, alive" "say I wish myself revive" seeds=1
+    before_shenron(att, victim)
+scene "to Shenron, dead" "say I wish myself revive" seeds=1
+    before_shenron(att, victim)
+    the_dead(att)
+scene "to Shenron, dead in room 0" "say I wish myself revive" seeds=1
+    before_shenron(att, victim)
+    the_dead(att)
+    char_set_droom(att, 0)
+scene "to Shenron, dead nowhere" "say I wish myself revive" seeds=1
+    before_shenron(att, victim)
+    the_dead(att)
+    char_set_droom(att, 19100)
+scene "to Shenron, all dead" "say I wish Hugo and Sayla would revive" seeds=1
+    before_shenron(att, victim)
+    the_dead(att)
+scene "to Shenron, Hugo alive" "say I wish Hugo and Sayla would revive" seeds=1
+    before_shenron(att, victim)
+    the_dead(att, "Hugo")
+scene "to Shenron, Sayla alive" "say I wish Hugo and Sayla would revive" seeds=1
+    before_shenron(att, victim)
+    the_dead(att, "Sayla")
+scene "to Shenron, all dead" "say I wish Icor and Blade would revive" seeds=1
+    before_shenron(att, victim)
+    the_dead(att)
+scene "to Shenron, Icor alive" "say I wish Icor and Blade would revive" seeds=1
+    before_shenron(att, victim)
+    the_dead(att, "Icor")
+scene "to Shenron, Blade alive" "say I wish Icor and Blade would revive" seeds=1
+    before_shenron(att, victim)
+    the_dead(att, "Blade")
+scene "to Shenron, all dead" "say I wish Hugo, Sayla and Icor would revive" seeds=1
+    before_shenron(att, victim)
+    the_dead(att)
+scene "to Shenron, Hugo alive" "say I wish Hugo, Sayla and Icor would revive" seeds=1
+    before_shenron(att, victim)
+    the_dead(att, "Hugo")
+scene "to Shenron, Sayla alive" "say I wish Hugo, Sayla and Icor would revive" seeds=1
+    before_shenron(att, victim)
+    the_dead(att, "Sayla")
+scene "to Shenron, Icor alive" "say I wish Hugo, Sayla and Icor would revive" seeds=1
+    before_shenron(att, victim)
+    the_dead(att, "Icor")
+scene "to Shenron, all dead" "say I wish Sayla, Icor and Blade would revive" seeds=1
+    before_shenron(att, victim)
+    the_dead(att)
+scene "to Shenron, Sayla alive" "say I wish Sayla, Icor and Blade would revive" seeds=1
+    before_shenron(att, victim)
+    the_dead(att, "Sayla")
+scene "to Shenron, Icor alive" "say I wish Sayla, Icor and Blade would revive" seeds=1
+    before_shenron(att, victim)
+    the_dead(att, "Icor")
+scene "to Shenron, Blade alive" "say I wish Sayla, Icor and Blade would revive" seeds=1
+    before_shenron(att, victim)
+    the_dead(att, "Blade")
+scene "to Shenron, all dead in room 0" "say I wish Hugo and Sayla would revive" seeds=1
+    before_shenron(att, victim)
+    the_dead(att)
+    for c in room_people(char_get_in_room(att))
+        if !char_is_npc(c)
+            char_set_droom(c, 0)
+scene "to Shenron, all dead nowhere" "say I wish Hugo, Sayla and Icor would revive" seeds=1
+    before_shenron(att, victim)
+    the_dead(att)
+    for c in room_people(char_get_in_room(att))
+        if !char_is_npc(c)
+            char_set_droom(c, 19100)
+scene "to Shenron, two dead nowhere" "say I wish Hugo and Sayla would revive" seeds=1
+    before_shenron(att, victim)
+    the_dead(att)
+    for c in room_people(char_get_in_room(att))
+        if !char_is_npc(c)
+            char_set_droom(c, 19100)
+scene "to Shenron, Sayla at a menu" "say I wish Hugo and Sayla had money" seeds=1
+    before_shenron(att, victim)
+    for c in room_people(char_get_in_room(att))
+        if c != att && char_get_name(c) == "Sayla" && char_get_desc(c)
+            desc_set_connected(char_get_desc(c), CON_POBJ)
+scene "implementor" "game" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "immortal" "game" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+scene "implementor" "game zones" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game zones ." seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game zones 3" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game zones 77" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game zones abc" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game player" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game player Sayla" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game player Nobody" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game rent" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game rent Sayla" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game stats" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game errors" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game death" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game godrooms" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game shops" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game houses" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game snoop" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game assemblies" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game guilds" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game levels" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game uniques" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game uniques 5" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game uniques 1-100" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game uniques 5-" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game uniques x" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game affect" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game affect Sayla" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game affect Nobody" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game affectv" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game affectv Sayla" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game n" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game nothing" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game xyz" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game z" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game a" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "implementor" "game aff" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+scene "immortal" "game errors" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+scene "immortal" "game player Sayla" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+scene "immortal" "game rent Sayla" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+scene "immortal" "game snoop" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+scene "immortal" "game uniques" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+scene "immortal" "game affect" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+scene "immortal" "game stats" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+scene "immortal" "game zones" seeds=1
+    char_set_admlevel(att, ADMLVL_IMMORT)
+scene "implementor, affected" "game affect" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    lasting(att, "might")
+    lasting(att, "flex")
+scene "implementor, affected" "game affectv Hugo" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    lasting(att, "might")
+    lasting(att, "zanzoken")
+scene "implementor, with a snoop" "game snoop" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    snoop_first(att)
+scene "greater god, snooped by a higher one" "game snoop" seeds=1
+    char_set_admlevel(att, ADMLVL_GRGOD)
+    let c = snoop_first(att)
+    if c
+        char_set_admlevel(c, ADMLVL_IMPL)
+scene "greater god, snooped by an unseen one" "game snoop" seeds=1
+    char_set_admlevel(att, ADMLVL_GRGOD)
+    let c = snoop_first(att)
+    if c
+        char_set_admlevel(c, ADMLVL_GRGOD)
+        char_set_invis_level(c, ADMLVL_IMPL)
+scene "implementor, snooped from a menu" "game snoop" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    let c = snoop_first(att)
+    if c
+        desc_set_connected(char_get_desc(c), CON_POBJ)
+scene "implementor, with errant exits" "game errors" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    exit_to(10, 0)
+    exit_to(11, NO_ROOM)
+    exit_to(9, NO_ROOM, "A wall.")
+scene "implementor, with a death trap" "game death" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    room_set_flag(5, room_flag::death, true)
+scene "implementor, with a godroom" "game godrooms" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    room_set_flag(5, room_flag::godroom, true)
+    room_set_flag(6, room_flag::godroom, true)
+scene "implementor, multiclassing" "game player Sayla" seeds=1
+    char_set_admlevel(att, ADMLVL_IMPL)
+    world.config_info.advance.allow_multiclass = 1

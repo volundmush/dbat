@@ -6,6 +6,7 @@
 #include <type_traits>
 #include <cstdio>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <vector>
 #include <cstdlib>
@@ -29,6 +30,7 @@
 #include "dbat/consts/roomflags.hpp"
 #include "dbat/consts/sectortypes.hpp"
 #include "dbat/object_utils.hpp"
+#include "dbat/players.hpp"
 #include "dbat/relocate.hpp"
 #include "dbat/room_utils.hpp"
 #include "dbat/consts/races.hpp"
@@ -411,7 +413,7 @@ inline void surrounded(GameWorld *g, int sect, int geffect = 0, flag_set<exit_fl
 }
 
 /* ... and a thing in the room by that name, of this type, with these values */
-inline struct obj_data *thing_here(GameWorld *g, const char *name, int type, std::initializer_list<std::pair<int, int>> values = {})
+inline struct obj_data *thing_here(GameWorld *g, const char *name, int type, std::vector<std::pair<int, int>> values = {})
 {
   struct obj_data *obj = read_object(g, obj_vnum{70});
   obj_set_name(obj, name);
@@ -530,7 +532,7 @@ inline void medical_stock(GameWorld *g)
 }
 
 /* ... carrying dragon balls: those of these stars, forged where asked */
-inline void dragon_balls(GameWorld *g, struct char_data *att, std::initializer_list<int> stars, int forged = 0)
+inline void dragon_balls(GameWorld *g, struct char_data *att, std::vector<int> stars, int forged = 0)
 {
   for (int star : stars) {
     struct obj_data *ball = holding_as(g, att, "ball", obj_vnum{19 + star});
@@ -540,7 +542,7 @@ inline void dragon_balls(GameWorld *g, struct char_data *att, std::initializer_l
 }
 
 /* ... with prototypes for these vnums, which the fixture lacks */
-inline void stock(GameWorld *g, std::initializer_list<obj_vnum> vnums)
+inline void stock(GameWorld *g, std::vector<obj_vnum> vnums)
 {
   for (obj_vnum vnum : vnums) {
     if (g->obj_index.find(vnum))
@@ -597,6 +599,59 @@ inline void crowded(GameWorld *g, struct char_data *att)
     holding(g, att, "pebble");
 }
 
+/* For the scene files (PYTHON_PORT.md §8.1): what their translations of the setups above call, where C++ had a
+   lambda or reached into a struct */
+
+/* everyone in att's room but att, walked as room_people() is: others() as a list for a for */
+inline auto others_of(GameWorld *g, struct char_data *att)
+{
+  return room_people(g, char_get_in_room(att)) | std::views::filter([att](char_data *c) { return c != att; });
+}
+
+/* snooped() with no `then`: the snooper, or nullptr */
+inline struct char_data *snoop_first(GameWorld *g, struct char_data *att)
+{
+  struct char_data *found = nullptr;
+  snooped(g, att, [&](struct char_data *c) {
+    if (!found)
+      found = c;
+  });
+  return found;
+}
+
+/* the first of list whose name list has name, or whose vnum is vnum: find_first() with those predicates */
+inline struct obj_data *first_named(const std::vector<obj_data *> &list, const char *name)
+{
+  for (obj_data *o : list)
+    if (isname(name, obj_get_name(o)))
+      return o;
+  return nullptr;
+}
+
+inline struct obj_data *first_vnum(GameWorld *g, const std::vector<obj_data *> &list, obj_vnum vnum)
+{
+  for (obj_data *o : list)
+    if (obj_get_vnum(g, o) == vnum)
+      return o;
+  return nullptr;
+}
+
+inline bool is_snooped(struct char_data *ch) { return char_get_desc(ch)->snoop_by != nullptr; }
+inline struct char_data *desc_character(struct descriptor_data *d) { return d->character; }
+inline void clear_help_table(GameWorld *g) { g->help_table.clear(); }
+inline void room_described(GameWorld *g, room_vnum room, const char *keyword) { described(&g->rooms.find(room)->ex_description, keyword); }
+inline player_index_element *player_index(GameWorld *g, int i) { return &g->player_table[static_cast<size_t>(i)]; }
+/* an affected_type of the scene's own, cleared, for its fields to be set and then given to affect_to_char() */
+inline affected_type *fresh_affect()
+{
+  static affected_type af;
+  af = affected_type{};
+  return &af;
+}
+inline struct obj_data *first_obj_in(GameWorld *g, room_vnum room) { return first_obj(g, room_get_contents(g, room)); }
+inline struct obj_data *first_carried(GameWorld *g, struct char_data *ch) { return first_obj(g, char_get_inventory(ch)); }
+inline obj_affected_type *affect_of(struct obj_data *obj, int i) { return &obj_get_affected(obj)[static_cast<size_t>(i)]; }
+
 #define SETUP(body) [](GameWorld *g, char_data *att, char_data *victim) { (void)g; (void)att; (void)victim; body }
 
 inline void fireshielded(struct char_data *victim)
@@ -624,13 +679,3 @@ struct scene {
 };
 
 /* The scenes, a file of them for each part of the commands, in the order they run */
-extern const std::span<const scene> SCENES_OFFENSE;
-extern const std::span<const scene> SCENES_DISPATCHERS;
-extern const std::span<const scene> SCENES_INFORMATIVE;
-extern const std::span<const scene> SCENES_ITEMS_WIZARD;
-extern const std::span<const scene> SCENES_OTHER;
-extern const std::span<const scene> SCENES_MISC;
-extern const std::span<const scene> SCENES_WIZARD;
-extern const std::span<const scene> SCENES_ITEMS;
-extern const std::span<const scene> SCENES_COMM;
-extern const std::span<const scene> SCENES_MOVEMENT;

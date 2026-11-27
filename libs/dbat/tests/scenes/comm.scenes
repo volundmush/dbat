@@ -1,0 +1,389 @@
+# The scenes of scenes_comm.cpp, converted by tools/scenes_to_data.py. The format: tests/scene_lang.hpp.
+
+# voice
+scene "mute" "voice gravelly" seeds=1
+    char_set_bonuses(att, BONUS_MUTE, 1)
+scene "" "voice" seeds=1
+scene "" "voice a voice so long that it goes on and on and on past the seventy five characters allowed" seeds=1
+scene "" "voice @Rred" seeds=1
+scene "" "voice gravelly" seeds=1
+scene "voiced already, without rpp" "voice gravelly" seeds=1
+    char_set_voice(att, "squeaky")
+    char_set_rp(att, 0)
+scene "voiced already" "voice gravelly" seeds=1
+    char_set_voice(att, "squeaky")
+    char_set_rp(att, 3)
+
+# languages and speak
+scene "where all understand" "languages" seeds=1
+    languages_off()
+scene "" "languages" seeds=1
+scene "knowing elven and dwarven" "languages" seeds=1
+    speaks(att, SKILL_LANG_ELVEN)
+    char_set_skills_base(att, SKILL_LANG_DWARVEN, 10)
+scene "knowing elven" "speak elven" seeds=1
+    char_set_skills_base(att, SKILL_LANG_ELVEN, 50)
+scene "knowing elven" "speak dwarven" seeds=1
+    char_set_skills_base(att, SKILL_LANG_ELVEN, 50)
+scene "knowing elven" "speak klingon" seeds=1
+    char_set_skills_base(att, SKILL_LANG_ELVEN, 50)
+scene "knowing draconic" "speak draconic" seeds=1
+    char_set_skills_base(att, SKILL_LANG_DRACONIC, 50)
+
+# osay
+scene "" "osay" seeds=1
+scene "" "osay hello there" seeds=1
+scene "hidden" "osay hello there" seeds=1
+    prefers(att, pref_flag::hide)
+scene "an immortal" "osay hello there" seeds=1
+    admin_set(att, ADMLVL_IMMORT)
+
+# gsay and gtell
+scene "" "gsay hello" seeds=1
+scene "grouped, in the arena" "gsay hello" seeds=1
+    party(att, victim)
+    moved(att, 17800)
+scene "leading a group" "gsay" seeds=1
+    party(att, victim)
+scene "leading a group" "gsay hello there friends" seeds=2
+    party(att, victim)
+scene "leading a group, one asleep" "gtell hello there friends" seeds=1
+    party(att, victim, true)
+scene "leading a group, without repeats" "gsay hello there friends" seeds=1
+    party(att, victim)
+    prefers(att, pref_flag::norepeat)
+scene "in a group" "gsay hello there friends" seeds=2
+    group(victim, att)
+    group(victim, helper)
+scene "in a group, the leader asleep" "gsay hello there friends" seeds=1
+    group(victim, att)
+    group(victim, helper)
+    char_set_position(victim, POS_SLEEPING)
+scene "in a group, speaking elven" "gsay hello there friends" seeds=2
+    group(victim, att)
+    group(victim, helper)
+    speaks(att, SKILL_LANG_ELVEN)
+    char_set_skills_base(victim, SKILL_LANG_ELVEN, 50)
+scene "leading a group, speaking elven" "gsay hello there friends" seeds=2
+    party(att, victim)
+    speaks(att, SKILL_LANG_ELVEN)
+    char_set_skills_base(victim, SKILL_LANG_ELVEN, 50)
+scene "leading a group, where all understand" "gsay hello there friends" seeds=1
+    party(att, victim)
+    languages_off()
+scene "leading a group, one asleep, where all understand" "gsay hello there friends" seeds=1
+    party(att, victim, true)
+    languages_off()
+scene "in a group, where all understand" "gsay hello there friends" seeds=1
+    group(victim, att)
+    group(victim, helper)
+    languages_off()
+scene "leading the dummy" "gsay hello there" seeds=1
+    for c in room_people(ARENA)
+        if char_is_npc(c) && isname("dummy", char_get_alias(c))
+            group(att, c)
+            break
+
+# tell
+scene "" "tell" seeds=1
+scene "" "tell namek" seeds=1
+scene "" "tell nobody hello" seeds=1
+    accounts(att, victim)
+scene "" "tell namek hello" seeds=2
+    accounts(att, victim)
+scene "" "tell nam hello" seeds=1
+    accounts(att, victim)
+scene "" "tell me hello" seeds=1
+    accounts(att, victim)
+scene "" "tell victim hello" seeds=1
+    accounts(att, victim)
+scene "" "tell victim hello" seeds=1
+    accounts(att, victim)
+    admin_set(victim, ADMLVL_IMMORT)
+scene "a beginner" "tell namek hello" seeds=1
+    accounts(att, victim)
+    char_set_class_level(att, 2)
+scene "a beginner" "tell namek hello" seeds=1
+    accounts(att, victim)
+    char_set_class_level(att, 2)
+    admin_set(victim, ADMLVL_IMMORT)
+scene "away" "tell namek hello" seeds=1
+    accounts(att, victim)
+    prefers(att, pref_flag::afk)
+scene "" "tell namek hello, are you away?" seeds=1
+    accounts(att, victim)
+    prefers(victim, pref_flag::afk)
+scene "an immortal" "tell namek hello, are you away?" seeds=1
+    accounts(att, victim)
+    prefers(victim, pref_flag::afk)
+    admin_set(att, ADMLVL_IMMORT)
+scene "" "tell namek hello, beginner" seeds=1
+    accounts(att, victim)
+    char_set_class_level(victim, 2)
+scene "refusing tells" "tell namek hello" seeds=1
+    accounts(att, victim)
+    prefers(att, pref_flag::notell)
+scene "in a soundproof room" "tell namek hello" seeds=1
+    accounts(att, victim)
+    room_set_flag(ARENA, room_flag::soundproof, true)
+    away(victim)
+scene "" "tell namek hello, writer" seeds=1
+    accounts(att, victim)
+    char_plr_set(victim, player_flag::writing, true)
+scene "" "tell namek hello, refuser" seeds=1
+    accounts(att, victim)
+    prefers(victim, pref_flag::notell)
+scene "" "tell namek hello, in there" seeds=1
+    accounts(att, victim)
+    away(victim)
+    room_set_flag(300, room_flag::soundproof, true)
+scene "without repeats" "tell namek hello" seeds=1
+    accounts(att, victim)
+    prefers(att, pref_flag::norepeat)
+scene "where all understand" "tell namek hello" seeds=1
+    accounts(att, victim)
+    languages_off()
+scene "an immortal, where all understand" "tell namek hello" seeds=1
+    accounts(att, victim)
+    languages_off()
+    admin_set(att, ADMLVL_IMMORT)
+scene "where all understand" "tell victim hello" seeds=1
+    accounts(att, victim)
+    languages_off()
+    admin_set(victim, ADMLVL_IMMORT)
+scene "an implementor" "tell namek hello" seeds=1
+    accounts(att, victim)
+    admin_set(att, ADMLVL_IMPL)
+scene "speaking elven" "tell namek hello" seeds=1
+    accounts(att, victim)
+    speaks(att, SKILL_LANG_ELVEN)
+scene "speaking elven, unseen" "tell namek hello" seeds=1
+    accounts(att, victim)
+    speaks(att, SKILL_LANG_ELVEN)
+    char_set_skills_base(victim, SKILL_LANG_ELVEN, 50)
+    char_aff_set(att, aff_flag::invisible, true)
+scene "watching the dummy tell" "tell" seeds=1
+    accounts(att, victim)
+    for c in room_people(ARENA)
+        if char_is_npc(c) && isname("dummy", char_get_alias(c))
+            command_interpreter(c, "tell victim hello")
+            command_interpreter(c, "tell nobody hello")
+            break
+scene "watching the dummy tell, where all understand" "tell" seeds=1
+    accounts(att, victim)
+    languages_off()
+    for c in room_people(ARENA)
+        if char_is_npc(c) && isname("dummy", char_get_alias(c))
+            command_interpreter(c, "tell victim hello")
+            break
+
+# reply
+scene "in the time chamber" "reply hello" seeds=1
+    room_set_flag(ARENA, room_flag::hbtc, true)
+scene "in the past" "reply hello" seeds=1
+    room_set_flag(ARENA, room_flag::past, true)
+scene "told nothing" "reply hello" seeds=1
+    char_set_last_tell(att, -1)
+scene "told something" "reply" seeds=1
+    char_set_last_tell(att, char_get_idnum(victim))
+scene "told something" "reply hello" seeds=1
+    accounts(att, victim)
+    char_set_last_tell(att, char_get_idnum(victim))
+scene "told something by someone gone" "reply hello" seeds=1
+    char_set_last_tell(att, 999999)
+scene "told something, away" "reply hello" seeds=1
+    char_set_last_tell(att, char_get_idnum(victim))
+    prefers(att, pref_flag::afk)
+scene "told something" "tell namek hi" seeds=1
+    accounts(att, victim)
+    command_interpreter(victim, "tell me hello")
+    command_interpreter(att, "reply hi yourself")
+
+# whisper and ask
+scene "mute" "whisper namek hello" seeds=1
+    char_set_bonuses(att, BONUS_MUTE, 1)
+scene "" "whisper" seeds=1
+scene "" "ask namek" seeds=1
+scene "" "whisper nobody hello" seeds=1
+scene "" "whisper self hello" seeds=1
+scene "" "whisper namek hello there" seeds=1
+scene "" "ask namek are you there?" seeds=1
+scene "without repeats" "ask namek are you there?" seeds=1
+    prefers(att, pref_flag::norepeat)
+scene "where all understand" "whisper namek hello there" seeds=1
+    languages_off()
+scene "speaking elven" "whisper namek hello there" seeds=1
+    speaks(att, SKILL_LANG_ELVEN)
+scene "overheard keenly" "whisper namek the password is swordfish, keep it quiet" seeds=4
+    char_set_skills_base(helper, SKILL_LISTEN, 100)
+    char_set_skills_base(victim, SKILL_LISTEN, 100)
+scene "overheard well" "whisper namek the password is swordfish, keep it quiet" seeds=8
+    char_set_skills_base(helper, SKILL_LISTEN, 85)
+scene "overheard somewhat" "whisper namek the password is swordfish, keep it quiet" seeds=8
+    char_set_skills_base(helper, SKILL_LISTEN, 60)
+scene "overheard poorly" "whisper namek the password is swordfish, keep it quiet" seeds=12
+    char_set_skills_base(helper, SKILL_LISTEN, 35)
+scene "overheard barely" "whisper namek the password is swordfish, keep it quiet" seeds=12
+    char_set_skills_base(helper, SKILL_LISTEN, 10)
+scene "overheard by all" "whisper namek ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz" seeds=12
+    listeners(victim, 30)
+    for c in room_people(ARENA)
+        if !char_is_npc(c)
+            char_set_skills_base(c, SKILL_LISTEN, 30)
+
+# write
+scene "by a board" "write hello" seeds=1
+    board_here()
+scene "" "write" seeds=1
+scene "" "write paper pen" seeds=1
+scene "with paper" "write paper pen" seeds=1
+    thing(att, "paper", ITEM_NOTE)
+scene "with paper and a pen" "write paper pen" seeds=1
+    thing(att, "paper", ITEM_NOTE)
+    thing(att, "pen", ITEM_PEN)
+scene "with paper and a stick" "write paper stick" seeds=1
+    thing(att, "paper", ITEM_NOTE)
+    thing(att, "stick", ITEM_OTHER)
+scene "with a rock and a pen" "write rock pen" seeds=1
+    thing(att, "rock", ITEM_OTHER)
+    thing(att, "pen", ITEM_PEN)
+scene "with written paper and a pen" "write paper pen" seeds=1
+    obj_set_action_description(thing(att, "paper", ITEM_NOTE), "Old words.\r\n")
+    thing(att, "pen", ITEM_PEN)
+scene "" "write paper" seeds=1
+scene "with a rock" "write rock" seeds=1
+    thing(att, "rock", ITEM_OTHER)
+scene "with paper" "write paper" seeds=1
+    thing(att, "paper", ITEM_NOTE)
+scene "with paper, holding a pen" "write paper" seeds=1
+    thing(att, "paper", ITEM_NOTE)
+    held(att, "pen", ITEM_PEN)
+scene "with paper, holding an unseen pen" "write paper" seeds=1
+    thing(att, "paper", ITEM_NOTE)
+    obj_extra_set(held(att, "pen", ITEM_PEN), extra_flag::invisible, true)
+scene "with paper, holding a stick" "write paper" seeds=1
+    thing(att, "paper", ITEM_NOTE)
+    held(att, "stick", ITEM_OTHER)
+scene "with a pen, holding paper" "write pen" seeds=1
+    thing(att, "pen", ITEM_PEN)
+    held(att, "paper", ITEM_NOTE)
+scene "with a pen, holding a rock" "write pen" seeds=1
+    thing(att, "pen", ITEM_PEN)
+    held(att, "rock", ITEM_OTHER)
+scene "watching the dummy write" "write" seeds=1
+    for c in room_people(ARENA)
+        if char_is_npc(c) && isname("dummy", char_get_alias(c))
+            do_write(c, "paper pen", 0, 0)
+            break
+
+# page
+scene "a builder" "page" seeds=1
+    admin_set(att, ADMLVL_BUILDER)
+scene "a builder" "page nobody hello" seeds=1
+    admin_set(att, ADMLVL_BUILDER)
+scene "a builder" "page namek hello" seeds=1
+    admin_set(att, ADMLVL_BUILDER)
+scene "a builder, without repeats" "page namek hello" seeds=1
+    admin_set(att, ADMLVL_BUILDER)
+    prefers(att, pref_flag::norepeat)
+scene "a builder" "page all hello" seeds=1
+    admin_set(att, ADMLVL_BUILDER)
+scene "an implementor" "page all hello" seeds=1
+    admin_set(att, ADMLVL_IMPL)
+scene "watching the dummy page" "page" seeds=1
+    admin_set(att, ADMLVL_BUILDER)
+    for c in room_people(ARENA)
+        if char_is_npc(c) && isname("dummy", char_get_alias(c))
+            do_page(c, "namek hello", 0, 0)
+            break
+
+# the channels: music, shout, ooc, newbie, grats and gemote
+scene "silenced" "ooc hello" seeds=1
+    char_plr_set(att, player_flag::noshout, true)
+scene "silenced" "gemote waves" seeds=1
+    char_plr_set(att, player_flag::noshout, true)
+scene "in a soundproof room" "shout hello" seeds=1
+    room_set_flag(ARENA, room_flag::soundproof, true)
+scene "mute" "shout hello" seeds=1
+    char_set_bonuses(att, BONUS_MUTE, 1)
+scene "mute" "ooc hello" seeds=1
+    char_set_bonuses(att, BONUS_MUTE, 1)
+scene "" "ooc *waves" seeds=1
+scene "" "gemote waves" seeds=1
+scene "" "gemote :waves" seeds=1
+scene "too young" "ooc hello" seeds=1
+    world.config_info.play.level_can_shout = 30
+scene "off the channel" "ooc hello" seeds=1
+    prefers(att, pref_flag::nogoss)
+scene "deaf" "shout hello" seeds=1
+    prefers(att, pref_flag::deaf)
+scene "" "ooc" seeds=1
+scene "" "ooc hello $$ everyone" seeds=2
+scene "" "music la la la" seeds=1
+scene "" "newbie how do I play?" seeds=1
+scene "" "grats well done" seeds=1
+scene "" "shout hello" seeds=2
+    away(victim)
+scene "with one asleep" "shout hello" seeds=1
+    char_set_position(victim, POS_SLEEPING)
+scene "with one far away" "shout hello" seeds=1
+    moved(victim, 1960)
+scene "without repeats" "ooc hello" seeds=1
+    prefers(att, pref_flag::norepeat)
+scene "with some off the channel" "ooc hello" seeds=1
+    prefers(victim, pref_flag::nogoss)
+scene "with some writing" "ooc hello" seeds=1
+    char_plr_set(victim, player_flag::writing, true)
+scene "with some in a soundproof room" "ooc hello" seeds=1
+    away(victim)
+    room_set_flag(300, room_flag::soundproof, true)
+scene "speaking dwarven" "ooc hello there" seeds=2
+    speaks(att, SKILL_LANG_DWARVEN)
+scene "speaking elven" "ooc hello there" seeds=2
+    speaks(att, SKILL_LANG_ELVEN)
+    char_set_skills_base(victim, SKILL_LANG_ELVEN, 50)
+scene "an immortal" "ooc hello" seeds=1
+    admin_set(att, ADMLVL_IMMORT)
+scene "where all understand" "ooc hello" seeds=1
+    languages_off()
+scene "where all understand" "shout hello" seeds=1
+    languages_off()
+    away(victim)
+scene "an immortal, where all understand" "ooc hello" seeds=1
+    languages_off()
+    admin_set(att, ADMLVL_IMMORT)
+scene "hidden, where all understand" "ooc hello" seeds=1
+    languages_off()
+    prefers(att, pref_flag::hide)
+    admin_set(victim, ADMLVL_IMMORT)
+scene "where all understand, before an immortal" "ooc hello" seeds=1
+    languages_off()
+    admin_set(victim, ADMLVL_IMMORT)
+scene "spamming" "ooc hello" seeds=1
+    char_set_spam(att, 2)
+scene "spamming on" "ooc hello" seeds=1
+    char_set_spam(att, 3)
+scene "an immortal, spamming on" "ooc hello" seeds=1
+    char_set_spam(att, 3)
+    admin_set(att, ADMLVL_IMMORT)
+scene "watching the dummy ooc" "ooc" seeds=1
+    for c in room_people(ARENA)
+        if char_is_npc(c) && isname("dummy", char_get_alias(c))
+            do_gen_comm(c, "hello", 0, SCMD_GOSSIP)
+            break
+
+# respond
+scene "" "respond 1" seeds=1
+scene "by a board" "respond" seeds=1
+    board_here()
+scene "by a board" "respond first" seeds=1
+    board_here()
+scene "by a board" "respond 0" seeds=1
+    board_here()
+scene "by a board" "respond 1" seeds=1
+    board_here()
+scene "watching the dummy respond" "respond" seeds=1
+    for c in room_people(ARENA)
+        if char_is_npc(c) && isname("dummy", char_get_alias(c))
+            do_respond(c, "1", 0, 0)
+            break

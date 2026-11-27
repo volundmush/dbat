@@ -1,0 +1,1646 @@
+# The scenes of scenes_items.cpp, converted by tools/scenes_to_data.py. The format: tests/scene_lang.hpp.
+
+# garden: what harvest_plant yields
+scene "a master in rich soil, by ripe herbs" "garden seedling harvest" seeds=1
+    ripe(att, 100, 250, 8)
+scene "a great gardener in good soil, by ripe herbs" "garden seedling harvest" seeds=2
+    ripe(att, 90, 250, 5)
+scene "a good gardener in fair soil, by ripe herbs" "garden seedling harvest" seeds=2
+    ripe(att, 80, 250, 3)
+scene "a decent gardener in poor soil, by ripe herbs" "garden seedling harvest" seeds=4
+    ripe(att, 50, 250, 1)
+scene "a beginner in bare soil, by ripe herbs" "garden seedling harvest" seeds=6
+    ripe(att, 40, 250, 0)
+scene "a novice, by ripe herbs" "garden seedling harvest" seeds=6
+    ripe(att, 30, 250, 0)
+scene "a dabbler, by ripe herbs" "garden seedling harvest" seeds=8
+    ripe(att, 20, 250, 0)
+scene "a master, by a ripe bush" "garden seedling harvest" seeds=1
+    ripe(att, 100, 1129, 0)
+scene "a master, by a ripe vine" "garden seedling harvest" seeds=2
+    ripe(att, 100, 17220, 0)
+scene "a master, by a ripe tree" "garden seedling harvest" seeds=2
+    ripe(att, 100, 17222, 0)
+scene "a master, by a ripe weed" "garden seedling harvest" seeds=1
+    ripe(att, 100, 17226, 0)
+scene "a dabbler, by a ripe weed" "garden seedling harvest" seeds=8
+    ripe(att, 29, 17226, 0)
+scene "a master, by a ripe fern that bears nothing" "garden seedling harvest" seeds=1
+    ripe(att, 100, 3702, 0, false)
+
+# refuel
+scene "" "refuel" seeds=1
+scene "at the controls, without fuel" "refuel" seeds=1
+    ship(att, 44000, 0)
+scene "at a small ship's full controls" "refuel" seeds=1
+    ship(att, 44000, 300, {10})
+scene "at a small ship's controls" "refuel" seeds=1
+    ship(att, 44100, 0, {10})
+scene "at a small ship's nearly full controls" "refuel" seeds=1
+    ship(att, 44100, 290, {10})
+scene "at a middling ship's controls" "refuel" seeds=1
+    ship(att, 44300, 0, {10})
+scene "at a big ship's controls" "refuel" seeds=1
+    ship(att, 44600, 0, {10})
+scene "at an odd ship's controls" "refuel" seeds=1
+    ship(att, 45000, 0, {10})
+scene "with two canisters" "refuel" seeds=1
+    ship(att, 44000, 0, {1, 2})
+
+# pack
+scene "" "pack" seeds=1
+scene "" "pack table" seeds=1
+scene "by a table" "pack table" seeds=1
+    here({.name = "table", .vnum = 19094})
+    stock({19084})
+scene "by a table that packs into nothing" "pack table" seeds=1
+    here({.name = "table", .vnum = 19094})
+scene "by a cushion" "pack cushion" seeds=1
+    here({.name = "cushion", .vnum = 11})
+scene "by a house" "pack house" seeds=1
+    house(att, 18850, true)
+scene "by a house" "pack house no" seeds=1
+    house(att, 18850, true)
+scene "by a house, keyless" "pack house yes" seeds=1
+    house(att, 18850, false)
+    pebbles(att, 1)
+scene "by a house, with its key" "pack house yes" seeds=1
+    house(att, 18850, true)
+scene "by the first house, with its key" "pack house yes" seeds=1
+    house(att, 18802, true)
+scene "by a copied house, with its key" "pack house yes" seeds=1
+    obj_extra_set(house(att, 18850, true), extra_flag::duplicate, true)
+scene "by a big house, with its key" "pack house yes" seeds=1
+    house(att, 18950, true)
+scene "by a grand house, with its key" "pack house yes" seeds=1
+    house(att, 19150, true)
+scene "by an odd house, with its key" "pack house yes" seeds=1
+    house(att, 19050, true)
+scene "by a house that isn't a vehicle" "pack house yes" seeds=1
+    house(att, 18850, true, ITEM_OTHER)
+scene "by a rock" "pack rock" seeds=1
+    here({.name = "rock"})
+
+# deploy
+scene "" "deploy" seeds=1
+scene "with a capsule, short of rpp" "deploy" seeds=1
+    capsule(att, 4, 9)
+scene "with a capsule, indoors" "deploy" seeds=1
+    capsule(att, 4, 10, SECT_INSIDE)
+scene "with a capsule, at sea" "deploy" seeds=1
+    capsule(att, 4, 10, SECT_WATER_NOSWIM)
+scene "with a capsule, on a lake" "deploy" seeds=1
+    capsule(att, 4, 10, SECT_WATER_SWIM)
+scene "with a capsule, in space" "deploy" seeds=1
+    capsule(att, 4, 10, SECT_SPACE)
+scene "with a capsule" "deploy" seeds=1
+    capsule(att, 4)
+    sites(18800, 4, 0)
+scene "with a capsule, the first site taken" "deploy" seeds=1
+    capsule(att, 4)
+    sites(18800, 4, 1)
+scene "with a capsule, every site taken" "deploy" seeds=1
+    capsule(att, 4)
+    sites(18800, 4, 25)
+scene "with a big capsule" "deploy" seeds=1
+    capsule(att, 5)
+    sites(18900, 5, 1)
+scene "with a grand capsule" "deploy" seeds=1
+    capsule(att, 6)
+    sites(19100, 5, 0)
+scene "with two capsules" "deploy" seeds=1
+    capsule(att, 6)
+    capsule(att, 4)
+    sites(18800, 4, 0)
+    sites(19100, 5, 0)
+scene "" "deploy capsule" seeds=1
+scene "with a rock" "deploy rock" seeds=1
+    carry(att, {.name = "rock"})
+scene "with a furniture capsule, outdoors" "deploy capsule" seeds=1
+    furniture(att, 19080, {})
+scene "with a furniture capsule, on a ship" "deploy capsule" seeds=1
+    furniture(att, 19080, {room_flag::house, room_flag::ship})
+scene "with a furniture capsule, in a garden" "deploy capsule" seeds=1
+    furniture(att, 19080, {room_flag::house, room_flag::garden1})
+scene "with a furniture capsule, in a big garden" "deploy capsule" seeds=1
+    furniture(att, 19080, {room_flag::house, room_flag::garden2})
+scene "with a bed capsule" "deploy capsule" seeds=1
+    furniture(att, 19080)
+scene "with a chair capsule" "deploy capsule" seeds=1
+    furniture(att, 19081)
+scene "with a table capsule" "deploy capsule" seeds=1
+    furniture(att, 19082)
+scene "with a stove capsule" "deploy capsule" seeds=1
+    furniture(att, 19083)
+scene "with a cushion capsule" "deploy capsule" seeds=1
+    furniture(att, 19085)
+scene "with a broken furniture capsule" "deploy capsule" seeds=1
+    furniture(att, 19084)
+
+# twohand
+scene "absorbing" "twohand" seeds=1
+    absorbed_by(victim, att)
+scene "absorbed" "twohand" seeds=1
+    absorbed_by(att, victim)
+scene "unarmed" "twohand" seeds=1
+    unarmed(att)
+scene "armed, and holding something" "twohand" seeds=1
+    dual(att, TYPE_SLASH - TYPE_HIT)
+scene "armed, with an arm lost" "twohand" seeds=1
+    wield(att, TYPE_SLASH - TYPE_HIT)
+    char_set_limb_condition(att, 0, 0)
+scene "armed, with the other arm lost" "twohand" seeds=1
+    wield(att, TYPE_SLASH - TYPE_HIT)
+    char_set_limb_condition(att, 1, 0)
+scene "armed" "twohand" seeds=1
+    wield(att, TYPE_SLASH - TYPE_HIT)
+scene "two-handing" "twohand" seeds=1
+    wield(att, TYPE_SLASH - TYPE_HIT)
+    two_handed(att, 50)
+scene "two-handing nothing, armless" "twohand" seeds=1
+    unarmed(att)
+    two_handed(att, 50)
+    armless(att)
+
+# auction: there's no such command, so the setup calls it
+scene "in the time chamber" "auction" seeds=1
+    room_set_flag(ARENA, room_flag::hbtc, true)
+    rock(att)
+    auction(att, "rock 10")
+scene "in the past" "auction" seeds=1
+    room_set_flag(ARENA, room_flag::past, true)
+    rock(att)
+    auction(att, "rock 10")
+scene "hidden" "auction" seeds=1
+    char_prf_set(att, pref_flag::hide, true)
+    rock(att)
+    auction(att, "rock 10")
+scene "asking for nothing" "auction" seeds=1
+    auction(att, "")
+scene "cancelling nothing" "auction" seeds=1
+    auction(att, "cancel")
+scene "stopping nothing" "auction" seeds=1
+    auction(att, "stop")
+scene "asking about nothing" "auction" seeds=1
+    auction(att, "stats")
+scene "identifying nothing" "auction" seeds=1
+    auction(att, "identify")
+scene "selling what isn't there" "auction" seeds=1
+    auction(att, "rock 10")
+scene "selling an item" "auction" seeds=1
+    rock(att)
+    auction(att, "item 10")
+scene "selling a rock, at no price" "auction" seeds=1
+    rock(att)
+    auction(att, "rock")
+scene "selling a rock, for nothing" "auction" seeds=1
+    rock(att)
+    auction(att, "rock 0")
+scene "selling an unsellable rock" "auction" seeds=1
+    rock(att, {extra_flag::nosell})
+    auction(att, "rock 10")
+scene "selling a corpse" "auction" seeds=1
+    obj_set_value(rock(att), VAL_CONTAINER_CORPSE, 1)
+    auction(att, "rock 10")
+scene "selling a rock, unbought" "auction" seeds=1
+    rock(att)
+    auction(att, "rock 10")
+    calls(5)
+scene "selling a rock, bought" "auction" seeds=1
+    rock(att)
+    auction(att, "rock 10")
+    auction_set_buyer(victim)
+    world.curbid = 20
+    calls(5)
+scene "selling a rock, bought, the seller rich" "auction" seeds=1
+    rock(att)
+    char_set_gold(att, char_gold_carry(att) - 5)
+    auction(att, "rock 10")
+    auction_set_buyer(victim)
+    calls(5)
+scene "selling a rock, lost on offer" "auction" seeds=1
+    rock(att)
+    auction(att, "rock 10")
+    extract_obj(auction_obj())
+    calls(1)
+scene "selling a rock, lost going once" "auction" seeds=1
+    rock(att)
+    auction(att, "rock 10")
+    calls(1)
+    extract_obj(auction_obj())
+    calls(1)
+scene "selling a rock, lost going twice" "auction" seeds=1
+    rock(att)
+    auction(att, "rock 10")
+    calls(2)
+    extract_obj(auction_obj())
+    calls(1)
+scene "selling a rock, lost at the last call" "auction" seeds=1
+    rock(att)
+    auction(att, "rock 10")
+    calls(3)
+    extract_obj(auction_obj())
+    calls(1)
+scene "selling a rock, lost, then cancelling" "auction" seeds=1
+    rock(att)
+    auction(att, "rock 10")
+    extract_obj(auction_obj())
+    auction(att, "cancel")
+scene "selling a rock while another sells" "auction" seeds=1
+    rock(victim)
+    auction(victim, "rock 10")
+    rock(att)
+    auction(att, "rock 15")
+    calls(5)
+scene "selling a rock, then cancelling" "auction" seeds=1
+    rock(att)
+    auction(att, "rock 10")
+    auction(att, "cancel")
+scene "selling a rock, bid on, then cancelling" "auction" seeds=1
+    rock(att)
+    auction(att, "rock 10")
+    auction_set_buyer(victim)
+    world.curbid = 20
+    auction(att, "stop")
+scene "selling a rock, cancelled by another" "auction" seeds=1
+    rock(att)
+    auction(att, "rock 10")
+    auction(victim, "cancel")
+    calls(5)
+scene "selling a rock, cancelled by a god" "auction" seeds=1
+    rock(att)
+    auction(att, "rock 10")
+    admin_set(victim, ADMLVL_IMPL)
+    auction(victim, "cancel")
+scene "selling a rock, then quitting" "auction" seeds=1
+    rock(att)
+    auction(att, "rock 10")
+    stop_auction(AUC_QUIT_CANCEL, nullptr)
+scene "selling a rock, cancelled oddly" "auction" seeds=1
+    rock(att)
+    auction(att, "rock 10")
+    stop_auction(AUC_SOLD, att)
+    auction(att, "cancel")
+scene "selling a rock, asking about it" "auction" seeds=1
+    rock(att)
+    auction(att, "rock 10")
+    auction(att, "stats")
+    auction(att, "cancel")
+scene "selling a rock, asked about by the poor" "auction" seeds=1
+    rock(att)
+    auction(att, "rock 10")
+    char_set_gold(victim, 499)
+    auction(victim, "stats")
+    auction(att, "cancel")
+scene "selling a rock, asked about" "auction" seeds=1
+    rock(att)
+    auction(att, "rock 10")
+    char_set_gold(victim, 500)
+    auction(victim, "identify")
+    auction(att, "cancel")
+scene "selling a rock, heard in the past" "auction" seeds=1
+    room_set_flag(300, room_flag::past, true)
+    away(victim)
+    rock(att)
+    auction(att, "rock 10")
+    auction(att, "cancel")
+scene "selling a rock, heard in the time chamber" "auction" seeds=1
+    room_set_flag(300, room_flag::hbtc, true)
+    away(victim)
+    rock(att)
+    auction(att, "rock 10")
+    auction(att, "cancel")
+
+# bid
+scene "" "bid" seeds=1
+scene "with a scouter, in the time chamber" "bid" seeds=1
+    bidder(att)
+    room_set_flag(ARENA, room_flag::hbtc, true)
+scene "with a scouter, in the past" "bid" seeds=1
+    bidder(att)
+    room_set_flag(ARENA, room_flag::past, true)
+scene "with a scouter" "bid" seeds=1
+    bidder(att)
+scene "with a scouter" "bid list" seeds=1
+    bidder(att)
+scene "with a scouter, lots up" "bid list" seeds=1
+    bidder(att)
+    lots(att, victim)
+scene "with a scouter, lots up" "bid appraise" seeds=1
+    bidder(att)
+    lots(att, victim)
+scene "with a scouter, lots up" "bid appraise 99" seeds=1
+    bidder(att)
+    lots(att, victim)
+scene "with a scouter, lots up" "bid appraise -1" seeds=1
+    bidder(att)
+    lots(att, victim)
+scene "with a scouter, lots up" "bid appraise 0" seeds=1
+    bidder(att)
+    lots(att, victim)
+scene "with a scouter, lots up" "bid appraise 6" seeds=1
+    bidder(att)
+    lots(att, victim)
+scene "unskilled, lots up" "bid appraise 1" seeds=1
+    bidder(att)
+    lots(att, victim)
+scene "a poor appraiser, lots up" "bid appraise 1" seeds=1
+    appraiser(att, 1)
+    lots(att, victim)
+scene "an appraiser, lots up" "bid appraise 3" seeds=1
+    appraiser(att)
+    lots(att, victim)
+scene "an appraiser, a worn lot" "bid appraise 1" seeds=1
+    appraiser(att)
+    obj_set_value(lot(99999, -1, 10, 60), VAL_ALL_HEALTH, 60)
+scene "an appraiser, a battered lot" "bid appraise 1" seeds=1
+    appraiser(att)
+    obj_set_value(lot(99999, -1, 10, 60), VAL_ALL_HEALTH, 10)
+scene "an appraiser, a ruined lot" "bid appraise 1" seeds=1
+    appraiser(att)
+    obj_set_value(lot(99999, -1, 10, 60), VAL_ALL_HEALTH, 0)
+scene "an appraiser, an enchanted lot" "bid appraise 1" seeds=1
+    appraiser(att)
+    enchanted(lot(99999, -1, 10, 60, {.name = "lot", .wear = {wear_flag::finger, wear_flag::neck}}))
+scene "an appraiser, a plain weapon" "bid appraise 1" seeds=1
+    appraiser(att)
+    lot(99999, -1, 10, 60, {.name = "lot", .type = ITEM_WEAPON})
+scene "an appraiser, a weapon of the first grade" "bid appraise 1" seeds=1
+    appraiser(att)
+    lot(99999, -1, 10, 60, {.name = "lot", .type = ITEM_WEAPON, .flags = {extra_flag::weaplvl1}})
+scene "an appraiser, a weapon of the second grade" "bid appraise 1" seeds=1
+    appraiser(att)
+    lot(99999, -1, 10, 60, {.name = "lot", .type = ITEM_WEAPON, .flags = {extra_flag::weaplvl2}})
+scene "an appraiser, a weapon of the third grade" "bid appraise 1" seeds=1
+    appraiser(att)
+    lot(99999, -1, 10, 60, {.name = "lot", .type = ITEM_WEAPON, .flags = {extra_flag::weaplvl3}})
+scene "an appraiser, a weapon of the fourth grade" "bid appraise 1" seeds=1
+    appraiser(att)
+    lot(99999, -1, 10, 60, {.name = "lot", .type = ITEM_WEAPON, .flags = {extra_flag::weaplvl4}})
+scene "an appraiser, a weapon of the fifth grade" "bid appraise 1" seeds=1
+    appraiser(att)
+    lot(99999, -1, 10, 60, {.name = "lot", .type = ITEM_WEAPON, .flags = {extra_flag::weaplvl5}})
+scene "a middling appraiser, lots up" "bid appraise 2" seeds=4
+    appraiser(att, 50)
+    lots(att, victim)
+scene "with a scouter, lots up" "bid 1" seeds=1
+    bidder(att)
+    lots(att, victim)
+scene "with a scouter, lots up" "bid 99 10" seeds=1
+    bidder(att)
+    lots(att, victim)
+scene "with a scouter, lots up" "bid -1 10" seeds=1
+    bidder(att)
+    lots(att, victim)
+scene "with a scouter, lots up" "bid 0 10" seeds=1
+    bidder(att)
+    lots(att, victim)
+scene "with a scouter, lots up" "bid 2 1000" seeds=1
+    bidder(att)
+    lots(att, victim)
+scene "with a scouter, by your own lot" "bid 1 1000" seeds=1
+    bidder(att)
+    lot(char_get_id(att), -1, 10, 60)
+scene "with a scouter, by your top bid" "bid 1 1000" seeds=1
+    bidder(att)
+    lot(99999, char_get_id(att), 100, 60)
+scene "watching the dummy bid" "bid" seeds=1
+    command_interpreter(dummy(), "bid list")
+scene "with a scouter, by a lot bid on" "bid 1 105" seeds=1
+    bidder(att)
+    lot(99999, char_get_id(victim), 100, 60)
+scene "with a scouter, by a lot bid on" "bid 1 111" seeds=1
+    bidder(att)
+    lot(99999, char_get_id(victim), 100, 60)
+scene "with a scouter, by a lot" "bid 1 50" seeds=1
+    bidder(att)
+    lot(99999, -1, 100, 60)
+scene "with a scouter, by a lot" "bid 1 100" seeds=1
+    bidder(att)
+    lot(99999, -1, 100, 60)
+scene "poor, with a scouter, by a lot" "bid 1 100" seeds=1
+    bidder(att, 10)
+    lot(99999, -1, 100, 60)
+scene "with a scouter, by a closed lot" "bid 1 100" seeds=1
+    bidder(att)
+    lot(99999, -1, 100, 90000)
+scene "with a scouter, among bidders" "bid 1 100" seeds=1
+    bidder(att)
+    scouter_on(victim)
+    lot(99999, -1, 100, 60)
+scene "with a scouter, among bidders, lots up" "bid 4 1000" seeds=1
+    bidder(att)
+    scouter_on(victim)
+    lots(att, victim)
+
+# build
+scene "" "build" seeds=1
+scene "" "build nothing" seeds=1
+scene "" "build chest" seeds=1
+scene "with the parts of a lamp" "build lamp" seeds=1
+    named_proto(5000, "lamp")
+    assemblyCreate(5000, SCMD_BAKE)
+    assemblyAddComponent(5000, 301, true, false)
+    parts(att)
+scene "with the parts, in space" "build chest" seeds=1
+    parts(att)
+    room_set_flag(ARENA, room_flag::space, true)
+scene "with the parts, unskilled" "build chest" seeds=2
+    parts(att, 0)
+scene "with the parts, middling" "build chest" seeds=4
+    parts(att, 50)
+    toolkit(att)
+scene "with the parts and a toolkit" "build chest" seeds=8
+    parts(att)
+    toolkit(att)
+scene "with the parts and two toolkits" "build chest" seeds=1
+    parts(att)
+    toolkit(att)
+    toolkit(att)
+scene "a survivor with the parts" "build chest" seeds=4
+    parts(att)
+    toolkit(att)
+    char_set_skills_base(att, SKILL_SURVIVAL, 95)
+scene "with the parts and a broken toolkit" "build chest" seeds=2
+    parts(att)
+    toolkit(att, 0)
+scene "with the parts, dim" "build chest" seeds=8
+    parts(att)
+    toolkit(att)
+    char_set_real_abils_intel(att, 1)
+    affect_total(att)
+scene "with the parts, at sea" "build chest" seeds=1
+    parts(att)
+    room_set_sector_type(ARENA, SECT_WATER_NOSWIM)
+scene "with the parts, underwater" "build chest" seeds=1
+    parts(att)
+    room_set_geffect(ARENA, -1)
+scene "a truffle with the parts" "build chest" seeds=8
+    parts(att)
+    toolkit(att)
+    truffle(att, 100, 0)
+scene "a truffle with the parts of something good" "build chest" seeds=8
+    parts(att)
+    toolkit(att)
+    truffle(att, 1000, 1)
+scene "a truffle with the parts of something fine" "build chest" seeds=8
+    parts(att)
+    toolkit(att)
+    truffle(att, 1000, 6)
+scene "a truffle at level 100" "build chest" seeds=8
+    parts(att)
+    toolkit(att)
+    truffle(att, 1000, 1)
+    char_set_class_level(att, 100)
+scene "a novice truffle" "build chest" seeds=8
+    parts(att, 50)
+    toolkit(att)
+    truffle(att, 1000, 1)
+scene "with a beacon's parts, unskilled" "build signal" seeds=1
+    beacon(att, 60)
+scene "with a beacon's parts" "build signal" seeds=2
+    beacon(att, 100)
+    toolkit(att)
+scene "without survival, by wood" "build campfire" seeds=1
+    campfire(att, 0)
+scene "by wood" "build campfire" seeds=8
+    campfire(att)
+    toolkit(att)
+scene "by wood, without tools" "build campfire" seeds=4
+    campfire(att)
+scene "a survivor, by wood" "build campfire" seeds=8
+    campfire(att, 95)
+    toolkit(att)
+scene "by wood, with a worn toolkit" "build campfire" seeds=8
+    campfire(att, 5)
+    toolkit(att, 1)
+scene "by wood, at sea" "build campfire" seeds=2
+    campfire(att, 95)
+    room_set_sector_type(ARENA, SECT_WATER_NOSWIM)
+
+# put
+scene "armless" "put pebble bag" seeds=1
+    armless(att)
+    pebbles(att, 1)
+    bag(att)
+scene "" "put" seeds=1
+scene "" "put pebble all.bag" seeds=1
+scene "" "put pebble" seeds=1
+scene "" "put all" seeds=1
+scene "" "put pebble bag" seeds=1
+scene "with a pebble" "put pebble pebble" seeds=1
+    pebbles(att, 1)
+scene "with a closed bag" "put pebble bag" seeds=1
+    pebbles(att, 1)
+    bag(att, 100, {}, cont_value(container_flag::closed))
+scene "with a bag" "put pebble bag" seeds=1
+    bag(att)
+scene "with a bag" "put bag bag" seeds=1
+    bag(att)
+scene "with two bags" "put 2.bag bag" seeds=1
+    bag(att)
+    bag(att)
+scene "with two bags" "put 2 bag bag" seeds=1
+    bag(att)
+    bag(att)
+scene "with pebbles and a bag" "put pebble bag" seeds=1
+    bag(att)
+    pebbles(att, 3)
+scene "with pebbles and a bag" "put 2 pebble bag" seeds=1
+    bag(att)
+    pebbles(att, 3)
+scene "with pebbles and a bag" "put all bag" seeds=1
+    bag(att)
+    pebbles(att, 3)
+scene "with pebbles and a bag" "put all.pebble bag" seeds=1
+    bag(att)
+    pebbles(att, 3)
+scene "with pebbles and a bag" "put all.rock bag" seeds=1
+    bag(att)
+    pebbles(att, 3)
+scene "with a bag" "put all bag" seeds=1
+    bag(att)
+scene "bare, with a bag" "put all bag" seeds=1
+    bare(att)
+    bag(att)
+scene "with a pebble" "put pebble chest" seeds=1
+    pebbles(att, 1)
+scene "with a pebble and a forged bag" "put pebble bag" seeds=1
+    pebbles(att, 1)
+    bag(att, 100, {extra_flag::forged})
+scene "with a pebble and a sheath" "put pebble sheath" seeds=1
+    pebbles(att, 1)
+    sheath(att, 1, 0)
+scene "with a sword and a sheath" "put sword sheath" seeds=1
+    missile(att)
+    sheath(att, 1, 0)
+scene "with a sword and a full sheath" "put sword sheath" seeds=1
+    missile(att)
+    sheath(att, 1, 1)
+scene "with a sword and a full double sheath" "put sword sheath" seeds=1
+    missile(att)
+    sheath(att, 2, 2)
+scene "with a pebble and a bag that holds nothing" "put pebble bag" seeds=1
+    pebbles(att, 1)
+    bag(att, 0)
+scene "with a pebble, by a duel table" "put pebble table" seeds=1
+    pebbles(att, 1)
+    here({.name = "table", .vnum = 601, .type = ITEM_CONTAINER, .values = {{0, 100}}})
+scene "with a pebble and a card case" "put pebble case" seeds=1
+    pebbles(att, 1)
+    carry(att, {.name = "case", .type = ITEM_CONTAINER, .values = {{0, 100}}, .flags = {extra_flag::cardcase}})
+scene "with a pebble and a card binder" "put pebble binder" seeds=1
+    pebbles(att, 1)
+    carry(att, {.name = "binder", .vnum = 683, .type = ITEM_CONTAINER, .values = {{0, 100}}})
+scene "with a card and a card case" "put card case" seeds=1
+    carry(att, {.name = "card", .flags = {extra_flag::anti_hierophant}})
+    carry(att, {.name = "case", .vnum = 697, .type = ITEM_CONTAINER, .values = {{0, 100}}})
+scene "with a pebble and a small bag" "put pebble bag" seeds=1
+    pebbles(att, 1)
+    bag(att, 1)
+scene "with a cursed pebble" "put pebble chest" seeds=1
+    carry(att, {.flags = {extra_flag::nodrop}})
+scene "with a cursed pebble and a bag" "put pebble bag" seeds=1
+    carry(att, {.flags = {extra_flag::nodrop}})
+    bag(att)
+scene "with a cursed pebble and a cursed bag" "put pebble bag" seeds=1
+    carry(att, {.flags = {extra_flag::nodrop}})
+    bag(att, 100, {extra_flag::nodrop})
+scene "with a dragon ball and a bag" "put ball bag" seeds=1
+    dragon_balls(att, {3})
+    bag(att)
+scene "with a fleeting pebble and a bag" "put pebble bag" seeds=1
+    carry(att, {.flags = {extra_flag::norent}})
+    bag(att)
+scene "with a pebble, in a full house" "put pebble chest" seeds=1
+    pebbles(att, 1)
+    stuffed(150)
+scene "with a pebble and a bag, in a full house" "put pebble bag" seeds=1
+    pebbles(att, 1)
+    bag(att)
+    stuffed(150)
+scene "with a pebble, by a portal" "put pebble portal" seeds=1
+    pebbles(att, 1)
+    here({.name = "portal", .type = ITEM_PORTAL, .values = {{0, 300}}})
+scene "with a pebble, by a closed portal" "put pebble portal" seeds=1
+    pebbles(att, 1)
+    here({.name = "portal", .type = ITEM_PORTAL, .values = {{0, 300}, {1, cont_value(container_flag::closed)}}})
+scene "with a pebble, by a vehicle" "put pebble car" seeds=1
+    pebbles(att, 1)
+    here({.name = "car", .type = ITEM_VEHICLE, .values = {{0, 300}}})
+
+# get
+scene "armless" "get pebble" seeds=1
+    armless(att)
+    here({})
+scene "" "get" seeds=1
+scene "" "get pebble" seeds=1
+scene "by a pebble" "get pebble" seeds=1
+    here({})
+scene "by a pebble" "take pebble" seeds=1
+    here({})
+scene "by pebbles" "get 2 pebble" seeds=1
+    here({})
+    here({})
+    here({})
+scene "by pebbles" "get all" seeds=1
+    here({})
+    here({})
+    here({})
+scene "by pebbles" "get all.pebble" seeds=1
+    here({})
+    here({})
+    here({})
+scene "by pebbles" "get all." seeds=1
+    here({})
+scene "by pebbles" "get all.rock" seeds=1
+    here({})
+scene "in an empty room" "get all" seeds=1
+    swept()
+scene "by a sign" "get sign" seeds=1
+    described(room_ex_description_slot(room_of(ARENA)), "sign")
+scene "by a sign and a signpost" "get sig" seeds=1
+    described(room_ex_description_slot(room_of(ARENA)), "signpost")
+    here({.name = "sig"})
+scene "by a fixed pebble" "get pebble" seeds=1
+    obj_wear_set(here({}), wear_flag::take, false)
+scene "crowded, by a stone" "get stone" seeds=1
+    crowded(att)
+    here({.name = "stone"})
+scene "laden, by a pebble" "get stone" seeds=1
+    laden(att)
+    here({.name = "stone"})
+scene "in heavy gravity, by a pebble" "get pebble" seeds=1
+    room_set_gravity(ARENA, getMaxCarryWeight(att))
+    here({})
+scene "by an occupied seat" "get seat" seeds=1
+    let seat = here({.name = "seat"})
+    char_set_sits(victim, seat)
+    obj_set_sitting(seat, victim)
+scene "by a buried pebble" "get pebble" seeds=1
+    here({.flags = {extra_flag::buried}})
+scene "in a garden, by a sprout" "get sprout" seeds=1
+    room_set_flag(ARENA, room_flag::garden1, true)
+    here({.name = "sprout", .type = ITEM_PLANT})
+scene "in a big garden, by a sprout" "get sprout" seeds=1
+    room_set_flag(ARENA, room_flag::garden2, true)
+    here({.name = "sprout", .type = ITEM_PLANT})
+scene "by a hot pebble" "get pebble" seeds=1
+    here({.flags = {extra_flag::hot}})
+scene "fireproof, by a hot pebble" "get pebble" seeds=1
+    char_set_bonuses(att, BONUS_FIREPROOF, 1)
+    here({.flags = {extra_flag::hot}})
+scene "fireprone, by a hot pebble" "get pebble" seeds=1
+    char_set_bonuses(att, BONUS_FIREPRONE, 1)
+    here({.flags = {extra_flag::hot}})
+scene "a demon, by a hot pebble" "get pebble" seeds=1
+    char_set_race(att, RACE_DEMON)
+    here({.flags = {extra_flag::hot}})
+scene "by a zenni" "get zenni" seeds=1
+    zenni_here(1)
+scene "by zenni" "get zenni" seeds=1
+    zenni_here(100)
+scene "rich, by zenni" "get zenni" seeds=1
+    char_set_gold(att, char_gold_carry(att) - 10)
+    zenni_here(100)
+scene "grouped, splitting, by zenni" "get zenni" seeds=1
+    group(att, helper)
+    char_prf_set(att, pref_flag::autosplit, true)
+    zenni_here(100)
+scene "grouped, not splitting, by zenni" "get zenni" seeds=1
+    group(att, helper)
+    zenni_here(100)
+scene "with a bag" "get pebble bag" seeds=1
+    inside(bag(att), {})
+scene "with a bag" "get nothing bag" seeds=1
+    inside(bag(att), {})
+scene "with a bag" "get pebble nothing" seeds=1
+    inside(bag(att), {})
+scene "with a pebble" "get pebble pebble" seeds=1
+    pebbles(att, 1)
+scene "by a car" "get pebble car" seeds=1
+    here({.name = "car", .type = ITEM_VEHICLE})
+scene "by a portal" "get pebble portal" seeds=1
+    here({.name = "portal", .type = ITEM_PORTAL})
+scene "by a closeable portal" "get pebble portal" seeds=1
+    here({.name = "portal", .type = ITEM_PORTAL, .values = {{1, cont_value(container_flag::closeable)}}})
+scene "with a closed bag" "get pebble bag" seeds=1
+    inside(bag(att, 100, {}, cont_value(container_flag::closed)), {})
+scene "by a pebble in the chest" "get pebble chest" seeds=1
+    inside(chest, {})
+scene "by a fixed pebble in the chest" "get pebble chest" seeds=1
+    obj_wear_set(inside(chest, {}), wear_flag::take, false)
+scene "with a bag of pebbles" "get 2 pebble bag" seeds=1
+    let b = bag(att)
+    for i in range(0, 3)
+        inside(b, {})
+scene "with a bag of pebbles" "get all bag" seeds=1
+    let b = bag(att)
+    for i in range(0, 3)
+        inside(b, {})
+scene "with a bag of pebbles" "get all.pebble bag" seeds=1
+    let b = bag(att)
+    for i in range(0, 3)
+        inside(b, {})
+scene "with a bag of pebbles" "get all. bag" seeds=1
+    inside(bag(att), {})
+scene "with a bag of pebbles" "get all.rock bag" seeds=1
+    inside(bag(att), {})
+scene "with an empty bag" "get all bag" seeds=1
+    bag(att)
+scene "crowded, with a bag" "get pebble bag" seeds=1
+    inside(bag(att), {})
+    crowded(att)
+scene "with a hot pebble in a bag" "get pebble bag" seeds=1
+    inside(bag(att), {.flags = {extra_flag::hot}})
+scene "fireprone, with a hot pebble in a bag" "get pebble bag" seeds=1
+    char_set_bonuses(att, BONUS_FIREPRONE, 1)
+    inside(bag(att), {.flags = {extra_flag::hot}})
+scene "with zenni in a bag" "get zenni bag" seeds=1
+    obj_to_obj(create_money(50), bag(att))
+scene "with a sword in a sheath" "get sword sheath" seeds=1
+    sheath(att, 1, 1)
+scene "at a duel table" "get card case" seeds=1
+    at_duel_table(att, 1)
+scene "at a duel table" "get card table" seeds=1
+    let t = at_duel_table(att, 1)
+    obj_set_type_flag(t, ITEM_CONTAINER)
+    obj_set_value(t, 0, 100)
+    inside(t, {.name = "card"})
+scene "by another duel table" "get card other" seeds=1
+    at_duel_table(att, 1)
+    inside(here({.name = "other", .vnum = 601, .type = ITEM_CONTAINER, .values = {{0, 100}}}), {.name = "card"})
+scene "with bags of pebbles" "get pebble all.bag" seeds=1
+    inside(bag(att), {})
+    inside(bag(att), {})
+    here({.name = "bag"})
+scene "with bags of pebbles" "get all all" seeds=1
+    inside(bag(att), {})
+    pebbles(att, 1)
+    inside(chest, {})
+scene "with bags" "get pebble all." seeds=1
+    bag(att)
+scene "" "get pebble all.bag" seeds=1
+scene "in an empty room" "get pebble all" seeds=1
+    swept()
+scene "with a bag that holds nothing" "get pebble all.bag" seeds=1
+    carry(att, {.name = "bag"})
+scene "with a bag of this and that" "get 2 pebble bag" seeds=1
+    let b = bag(att)
+    inside(b, {})
+    inside(b, {.name = "rock"})
+    inside(b, {})
+scene "watching the dummy take a pebble" "get" seeds=1
+    here({})
+    command_interpreter(dummy(), "get pebble")
+scene "watching the dummy take a pebble from its bag" "get" seeds=1
+    let d = dummy()
+    inside(bag(d), {})
+    command_interpreter(d, "get pebble bag")
+
+# drop, junk and donate
+scene "armless" "drop pebble" seeds=1
+    armless(att)
+    pebbles(att, 1)
+scene "in a garden" "drop pebble" seeds=1
+    room_set_flag(ARENA, room_flag::garden1, true)
+    pebbles(att, 1)
+scene "in a big garden" "drop pebble" seeds=1
+    room_set_flag(ARENA, room_flag::garden2, true)
+    pebbles(att, 1)
+scene "" "drop" seeds=1
+scene "" "junk" seeds=1
+scene "" "donate" seeds=4
+scene "with the donation rooms there" "donate" seeds=8
+    world.config_info.room_nums.donation_room_1 = 300
+    world.config_info.room_nums.donation_room_2 = 300
+    world.config_info.room_nums.donation_room_3 = 300
+scene "" "drop 0 zenni" seeds=1
+scene "" "drop 100 zenni" seeds=1
+scene "with zenni" "drop 100 zenni" seeds=1
+    char_set_gold(att, 1000)
+scene "with zenni" "drop 100 gold" seeds=1
+    char_set_gold(att, 1000)
+scene "an immortal with zenni" "drop 100 zenni" seeds=1
+    char_set_gold(att, 1000)
+    admin_set(att, ADMLVL_IMMORT)
+scene "with zenni" "junk 100 zenni" seeds=1
+    char_set_gold(att, 1000)
+scene "with zenni, by the donation rooms" "donate 100 zenni" seeds=4
+    char_set_gold(att, 1000)
+    world.config_info.room_nums.donation_room_1 = 300
+scene "with pebbles" "drop 0 pebble" seeds=1
+    pebbles(att, 3)
+scene "with pebbles" "drop 2" seeds=1
+    pebbles(att, 3)
+scene "with pebbles" "drop 2 rock" seeds=1
+    pebbles(att, 3)
+scene "with pebbles" "drop 2 pebble" seeds=1
+    pebbles(att, 3)
+scene "with pebbles, in a full house" "drop 2 pebble" seeds=1
+    pebbles(att, 3)
+    stuffed(150)
+scene "with pebbles" "junk all" seeds=1
+    pebbles(att, 3)
+scene "with pebbles" "donate all" seeds=1
+    pebbles(att, 3)
+    world.config_info.room_nums.donation_room_1 = 300
+scene "empty-handed" "drop all" seeds=1
+    bare(att)
+scene "with this and that" "drop 2 pebble" seeds=1
+    pebbles(att, 1)
+    carry(att, {.name = "rock"})
+    pebbles(att, 1)
+scene "with a bag of bags, at home" "drop bag" seeds=1
+    stuffed(0)
+    inside(inside(bag(att), {.name = "pouch", .type = ITEM_CONTAINER, .values = {{0, 100}}}), {})
+scene "with pebbles" "drop all" seeds=1
+    pebbles(att, 3)
+scene "with pebbles, in a nearly full house" "drop all" seeds=1
+    pebbles(att, 3)
+    stuffed(149)
+scene "with pebbles" "drop all.pebble" seeds=1
+    pebbles(att, 3)
+    carry(att, {.name = "rock"})
+scene "with pebbles, in a nearly full house" "drop all.pebble" seeds=1
+    pebbles(att, 3)
+    stuffed(149)
+scene "with pebbles" "drop all." seeds=1
+    pebbles(att, 3)
+scene "with pebbles" "drop all.rock" seeds=1
+    pebbles(att, 3)
+scene "" "drop pebble" seeds=1
+scene "with a pebble" "drop pebble" seeds=1
+    pebbles(att, 1)
+scene "with a pebble, in a full house" "drop pebble" seeds=1
+    pebbles(att, 1)
+    stuffed(150)
+scene "an immortal with a pebble" "drop pebble" seeds=1
+    pebbles(att, 1)
+    admin_set(att, ADMLVL_IMMORT)
+scene "with a soul" "drop soul" seeds=1
+    carry(att, {.name = "soul", .vnum = 17})
+scene "with another soul" "junk soul" seeds=1
+    carry(att, {.name = "soul", .vnum = 17998})
+scene "with a dragon ball, in space" "drop ball" seeds=1
+    dragon_balls(att, {1})
+    room_set_flag(ARENA, room_flag::space, true)
+scene "with a fleeting dragon ball" "drop ball" seeds=1
+    obj_extra_set(holding_as(att, "ball", 22), extra_flag::norent, true)
+scene "with a fleeting dragon ball" "junk ball" seeds=1
+    obj_extra_set(holding_as(att, "ball", 22), extra_flag::norent, true)
+    room_set_flag(ARENA, room_flag::noinstant, true)
+scene "with a dragon ball, in a protected place" "drop ball" seeds=1
+    dragon_balls(att, {2})
+    room_set_flag(ARENA, room_flag::noinstant, true)
+scene "with a dragon ball, on a ship" "drop ball" seeds=1
+    dragon_balls(att, {4})
+    room_set_flag(ARENA, room_flag::ship, true)
+scene "with a dragon ball, at home" "drop ball" seeds=1
+    dragon_balls(att, {5})
+    room_set_flag(ARENA, room_flag::house, true)
+scene "with a dragon ball" "drop ball" seeds=1
+    dragon_balls(att, {7})
+scene "with a cursed pebble" "drop pebble" seeds=1
+    carry(att, {.flags = {extra_flag::nodrop}})
+scene "an immortal with a cursed pebble" "drop pebble" seeds=1
+    carry(att, {.flags = {extra_flag::nodrop}})
+    admin_set(att, ADMLVL_IMMORT)
+scene "with a keepsake" "junk pebble" seeds=1
+    carry(att, {.flags = {extra_flag::nodonate}})
+scene "with a keepsake, by the donation rooms" "donate pebble" seeds=4
+    carry(att, {.flags = {extra_flag::nodonate}})
+    world.config_info.room_nums.donation_room_1 = 300
+scene "with a keepsake" "drop pebble" seeds=1
+    carry(att, {.flags = {extra_flag::nodonate}})
+scene "with a pebble, by lava" "drop pebble" seeds=1
+    pebbles(att, 1)
+    room_set_geffect(ARENA, 6)
+scene "with a hard pebble, by lava" "drop pebble" seeds=1
+    carry(att, {.flags = {extra_flag::unbreakable}})
+    room_set_geffect(ARENA, 6)
+scene "an immortal with a hard pebble, by lava" "drop pebble" seeds=1
+    carry(att, {.flags = {extra_flag::unbreakable}})
+    room_set_geffect(ARENA, 6)
+    admin_set(att, ADMLVL_IMMORT)
+scene "with a pebble" "junk pebble" seeds=1
+    pebbles(att, 1)
+scene "with a pebble, by the donation rooms" "donate pebble" seeds=4
+    pebbles(att, 1)
+    world.config_info.room_nums.donation_room_1 = 300
+
+# give
+scene "armless" "give pebble namek" seeds=1
+    armless(att)
+    pebbles(att, 1)
+scene "" "give" seeds=1
+scene "" "give 10 zenni" seeds=1
+scene "" "give 10 zenni nobody" seeds=1
+scene "" "give 10 zenni self" seeds=1
+scene "" "give 0 zenni namek" seeds=1
+scene "poor" "give 10 zenni namek" seeds=1
+    char_set_gold(att, 0)
+scene "with zenni" "give 10 zenni namek" seeds=1
+    char_set_gold(att, 1000)
+scene "with zenni" "give 10 gold namek" seeds=1
+    char_set_gold(att, 1000)
+scene "with zenni, to the rich" "give 10 zenni namek" seeds=1
+    char_set_gold(att, 1000)
+    char_set_gold(victim, char_gold_carry(victim))
+scene "an immortal with zenni" "give 10 zenni namek" seeds=1
+    char_set_gold(att, 1000)
+    admin_set(att, ADMLVL_IMMORT)
+scene "an implementor" "give 10 zenni namek" seeds=1
+    admin_set(att, ADMLVL_IMPL)
+scene "an immortal with zenni" "give 10 zenni dummy" seeds=1
+    char_set_gold(att, 1000)
+    admin_set(att, ADMLVL_IMMORT)
+scene "with pebbles" "give 2" seeds=1
+    pebbles(att, 3)
+scene "with pebbles" "give 2 pebble" seeds=1
+    pebbles(att, 3)
+scene "with pebbles" "give 2 rock namek" seeds=1
+    pebbles(att, 3)
+scene "with pebbles" "give 2 pebble namek" seeds=1
+    pebbles(att, 3)
+scene "an immortal with pebbles" "give 2 pebble namek" seeds=1
+    pebbles(att, 3)
+    admin_set(att, ADMLVL_IMMORT)
+scene "" "give pebble" seeds=1
+scene "" "give pebble namek" seeds=1
+scene "with a pebble" "give pebble namek" seeds=1
+    pebbles(att, 1)
+scene "an immortal with a pebble" "give pebble namek" seeds=1
+    pebbles(att, 1)
+    admin_set(att, ADMLVL_IMMORT)
+scene "empty-handed" "give all namek" seeds=1
+    bare(att)
+scene "with this and that" "give 2 pebble namek" seeds=1
+    pebbles(att, 1)
+    carry(att, {.name = "rock"})
+    pebbles(att, 1)
+scene "watching the dummy give to the crowded" "give" seeds=1
+    let d = dummy()
+    carry(d, {})
+    crowded(victim)
+    command_interpreter(d, "give pebble namek")
+scene "watching the dummy give to the laden" "give" seeds=1
+    let d = dummy()
+    carry(d, {})
+    laden(victim)
+    command_interpreter(d, "give pebble namek")
+scene "watching the dummy give in heavy gravity" "give" seeds=1
+    let d = dummy()
+    carry(d, {})
+    room_set_gravity(ARENA, getMaxCarryWeight(victim))
+    command_interpreter(d, "give pebble namek")
+scene "watching the dummy give to no one" "give" seeds=1
+    let d = dummy()
+    carry(d, {})
+    command_interpreter(d, "give pebble nobody")
+scene "with pebbles" "give all namek" seeds=1
+    pebbles(att, 3)
+scene "an immortal with pebbles" "give all.pebble namek" seeds=1
+    pebbles(att, 3)
+    carry(att, {.name = "rock"})
+    admin_set(att, ADMLVL_IMMORT)
+scene "with pebbles" "give all. namek" seeds=1
+    pebbles(att, 3)
+scene "with a cursed pebble" "give pebble namek" seeds=1
+    carry(att, {.flags = {extra_flag::nodrop}})
+scene "with a pebble, to the crowded" "give pebble namek" seeds=1
+    pebbles(att, 1)
+    crowded(victim)
+scene "with a forged pebble" "give pebble dummy" seeds=1
+    carry(att, {.flags = {extra_flag::forged}})
+scene "with a forged pebble" "give pebble namek" seeds=1
+    carry(att, {.flags = {extra_flag::forged}})
+scene "with a pebble, to the laden" "give pebble namek" seeds=1
+    pebbles(att, 1)
+    laden(victim)
+scene "with a pebble, in heavy gravity" "give pebble namek" seeds=1
+    pebbles(att, 1)
+    room_set_gravity(ARENA, getMaxCarryWeight(victim))
+scene "with a pebble, to the unwilling" "give pebble namek" seeds=1
+    pebbles(att, 1)
+    char_prf_set(victim, pref_flag::nogive, true)
+scene "with a pebble, to an unwilling dummy" "give pebble dummy" seeds=1
+    pebbles(att, 1)
+scene "with a hot pebble" "give pebble namek" seeds=1
+    carry(att, {.flags = {extra_flag::hot}})
+scene "with a hot pebble, to the fireproof" "give pebble namek" seeds=1
+    carry(att, {.flags = {extra_flag::hot}})
+    char_set_bonuses(victim, BONUS_FIREPROOF, 1)
+scene "with a hot pebble, to the fireprone" "give pebble namek" seeds=1
+    carry(att, {.flags = {extra_flag::hot}})
+    char_set_bonuses(victim, BONUS_FIREPRONE, 1)
+scene "with a hot pebble, to a demon" "give pebble namek" seeds=1
+    carry(att, {.flags = {extra_flag::hot}})
+    char_set_race(victim, RACE_DEMON)
+
+# drink and sip
+scene "an android" "drink" seeds=1
+    char_set_race(att, RACE_ANDROID)
+scene "never thirsty" "drink" seeds=1
+    thirsty(att, -1)
+scene "in a healing tank" "drink" seeds=1
+    thirsty(att)
+    char_plr_set(att, player_flag::healt, true)
+scene "starving" "drink" seeds=1
+    thirsty(att, 10, 0)
+scene "a starving namek" "drink" seeds=1
+    thirsty(att, 10, 0)
+    char_set_race(att, RACE_NAMEK)
+scene "a starving mutant" "drink" seeds=1
+    thirsty(att, 10, 0)
+    char_set_genome(att, 0, 3)
+scene "a starving mutant of the other kind" "drink" seeds=1
+    thirsty(att, 10, 0)
+    char_set_genome(att, 1, 3)
+scene "starving and parched" "drink" seeds=1
+    thirsty(att, 1, 0)
+scene "" "drink" seeds=1
+    thirsty(att)
+scene "at a lake" "drink" seeds=1
+    thirsty(att)
+    room_set_sector_type(ARENA, SECT_WATER_SWIM)
+scene "at sea" "drink" seeds=1
+    thirsty(att)
+    room_set_sector_type(ARENA, SECT_WATER_NOSWIM)
+scene "underwater" "drink" seeds=1
+    thirsty(att)
+    room_set_sector_type(ARENA, SECT_UNDERWATER)
+scene "sunken" "drink" seeds=1
+    thirsty(att)
+    room_set_geffect(ARENA, -1)
+scene "quenched, at a lake" "drink" seeds=1
+    thirsty(att, 47)
+    room_set_sector_type(ARENA, SECT_WATER_SWIM)
+scene "quenched, sunken" "drink" seeds=1
+    thirsty(att, 47)
+    room_set_geffect(ARENA, -1)
+scene "a spent wellspring, at a lake" "drink" seeds=1
+    thirsty(att)
+    wellspring(att)
+    room_set_sector_type(ARENA, SECT_WATER_SWIM)
+scene "a spent wellspring, at a lake" "sip" seeds=1
+    thirsty(att)
+    wellspring(att)
+    room_set_sector_type(ARENA, SECT_WATER_SWIM)
+scene "a spent wellspring, quenched, at a lake" "drink" seeds=1
+    thirsty(att, 31)
+    wellspring(att)
+    room_set_sector_type(ARENA, SECT_WATER_SWIM)
+scene "a wellspring, at a lake" "drink" seeds=1
+    thirsty(att)
+    char_set_skills_base(att, SKILL_WELLSPRING, 50)
+    room_set_sector_type(ARENA, SECT_WATER_SWIM)
+scene "a spent wellspring, sunken" "drink" seeds=1
+    thirsty(att)
+    wellspring(att)
+    room_set_geffect(ARENA, -1)
+scene "a nearly full wellspring, sunken" "drink" seeds=1
+    thirsty(att)
+    wellspring(att, false)
+    room_set_geffect(ARENA, -1)
+scene "a deep spent wellspring, sunken" "drink" seeds=1
+    thirsty(att)
+    wellspring(att, true, true)
+    room_set_geffect(ARENA, -1)
+scene "watching the dummy drink" "drink" seeds=1
+    command_interpreter(dummy(), "drink")
+scene "a wellspring, sunken" "drink" seeds=1
+    thirsty(att)
+    char_set_skills_base(att, SKILL_WELLSPRING, 50)
+    room_set_geffect(ARENA, -1)
+scene "" "drink flask" seeds=1
+    thirsty(att)
+scene "with a potion" "drink potion" seeds=1
+    thirsty(att)
+    drained(att)
+    carry(att, {.name = "potion", .vnum = 86})
+scene "by a potion" "drink potion" seeds=1
+    thirsty(att)
+    here({.name = "potion", .vnum = 86})
+scene "with a pebble" "drink pebble" seeds=1
+    thirsty(att)
+    pebbles(att, 1)
+scene "by a flask" "drink flask" seeds=1
+    thirsty(att)
+    here({.name = "flask", .type = ITEM_DRINKCON, .values = {{0, 10}, {1, 10}}})
+scene "by a fountain" "drink fountain" seeds=1
+    thirsty(att)
+    here({.name = "fountain", .type = ITEM_FOUNTAIN, .values = {{0, -1}, {1, 10}}})
+scene "with a broken flask" "drink flask" seeds=1
+    thirsty(att)
+    flask(att, LIQ_WATER, 10, 10, {extra_flag::broken})
+scene "with a fake flask" "drink flask" seeds=1
+    thirsty(att)
+    flask(att, LIQ_WATER, 10, 10, {extra_flag::forged})
+scene "drunk, with a flask" "drink flask" seeds=1
+    thirsty(att, 10, 20, 11)
+    flask(att)
+scene "drunk and parched, with a flask" "drink flask" seeds=1
+    thirsty(att, 0, 20, 11)
+    flask(att)
+scene "with an empty flask" "drink flask" seeds=1
+    thirsty(att)
+    flask(att, LIQ_WATER, 0)
+scene "with a flask" "drink flask" seeds=1
+    thirsty(att)
+    flask(att)
+scene "refreshed, with a flask" "drink flask" seeds=1
+    thirsty(att)
+    char_set_foodr(att, 2)
+    flask(att)
+scene "with a flask" "sip flask" seeds=1
+    thirsty(att)
+    flask(att)
+scene "with a poisoned flask" "sip flask" seeds=1
+    thirsty(att)
+    flask(att, LIQ_WATER, 10, 10, {}, 1)
+scene "with a poisoned flask" "drink flask" seeds=1
+    thirsty(att)
+    flask(att, LIQ_WATER, 10, 10, {}, 1)
+scene "a mutant with a poisoned flask" "drink flask" seeds=1
+    thirsty(att)
+    char_set_race(att, RACE_MUTANT)
+    char_set_genome(att, 0, 7)
+    flask(att, LIQ_WATER, 10, 10, {}, 1)
+scene "a mutant of the other kind with a poisoned flask" "drink flask" seeds=1
+    thirsty(att)
+    char_set_race(att, RACE_MUTANT)
+    char_set_genome(att, 1, 7)
+    flask(att, LIQ_WATER, 10, 10, {}, 1)
+scene "a plain mutant with a poisoned flask" "drink flask" seeds=1
+    thirsty(att)
+    char_set_race(att, RACE_MUTANT)
+    flask(att, LIQ_WATER, 10, 10, {}, 1)
+scene "with a nearly empty flask" "drink flask" seeds=1
+    thirsty(att)
+    flask(att, LIQ_WATER, 2)
+scene "with a nearly empty poisoned flask" "drink flask" seeds=1
+    thirsty(att)
+    flask(att, LIQ_WATER, 3, 10, {}, 1)
+scene "with a bottomless flask" "drink flask" seeds=1
+    thirsty(att)
+    flask(att, LIQ_WATER, 10, -1)
+scene "with a light flask" "drink flask" seeds=1
+    thirsty(att)
+    carry(att, {.name = "flask", .type = ITEM_DRINKCON, .weight = 2, .values = {{0, 10}, {1, 10}}})
+scene "with a described flask" "drink flask" seeds=1
+    thirsty(att)
+    obj_set_action_description(flask(att), "The water is cold.")
+scene "with a flask of beer" "drink flask" seeds=1
+    thirsty(att, 10, 20, 9)
+    flask(att, LIQ_BEER)
+scene "nearly quenched, with a flask" "drink flask" seeds=1
+    thirsty(att, 46)
+    flask(att)
+scene "a spent wellspring, with a flask" "drink flask" seeds=1
+    thirsty(att)
+    wellspring(att)
+    flask(att)
+scene "a deep spent wellspring, with a flask" "drink flask" seeds=1
+    thirsty(att)
+    wellspring(att, true, true)
+    flask(att)
+scene "with the last of a flask of water" "drink flask" seeds=1
+    thirsty(att)
+    flask(att, LIQ_WATER, 2, 10, {}, 0, "flask water")
+scene "a nearly full wellspring, with a flask" "drink flask" seeds=1
+    thirsty(att)
+    wellspring(att, false)
+    flask(att)
+scene "a spent wellspring, with a flask of beer" "drink flask" seeds=1
+    thirsty(att)
+    wellspring(att)
+    flask(att, LIQ_BEER)
+scene "a spent wellspring, with a flask of the 14th" "drink flask" seeds=1
+    thirsty(att)
+    wellspring(att)
+    flask(att, 14)
+scene "a spent wellspring, with a flask of the 15th" "drink flask" seeds=1
+    thirsty(att)
+    wellspring(att)
+    flask(att, 15)
+scene "a spent wellspring, with a flask" "sip flask" seeds=1
+    thirsty(att)
+    wellspring(att)
+    flask(att)
+scene "a quenched spent wellspring, with a flask" "drink flask" seeds=1
+    thirsty(att, 31)
+    wellspring(att)
+    flask(att)
+
+# eat and taste
+scene "an android" "eat bread" seeds=1
+    char_set_race(att, RACE_ANDROID)
+scene "never hungry" "eat bread" seeds=1
+    conditions(att, -1, 20)
+scene "in a healing tank" "eat bread" seeds=1
+    conditions(att, 10, 20)
+    char_plr_set(att, player_flag::healt, true)
+scene "poisoned" "eat bread" seeds=1
+    conditions(att, 10, 20)
+    char_aff_set(att, aff_flag::poison, true)
+scene "" "eat" seeds=1
+    conditions(att, 10, 20)
+scene "" "eat bread" seeds=1
+    conditions(att, 10, 20)
+scene "parched, with bread" "eat bread" seeds=1
+    conditions(att, 10, 1)
+    bread(att)
+scene "parched and starving, with bread" "eat bread" seeds=1
+    conditions(att, 1, 1)
+    bread(att)
+scene "with a flask" "taste flask" seeds=1
+    conditions(att, 10, 20)
+    flask(att)
+scene "with a fountain" "taste fountain" seeds=1
+    conditions(att, 10, 20)
+    carry(att, {.name = "fountain", .type = ITEM_FOUNTAIN, .values = {{0, -1}, {1, 10}}})
+scene "with a flask" "eat flask" seeds=1
+    conditions(att, 10, 20)
+    flask(att)
+scene "with a pebble" "eat pebble" seeds=1
+    conditions(att, 10, 20)
+    pebbles(att, 1)
+scene "a majin with a candy" "eat candy" seeds=1
+    conditions(att, 10, 20)
+    char_set_race(att, RACE_MAJIN)
+    carry(att, {.name = "candy", .vnum = 53, .type = ITEM_FOOD})
+scene "a majin with a good candy" "eat candy" seeds=1
+    conditions(att, 10, 20)
+    char_set_race(att, RACE_MAJIN)
+    carry(att, {.name = "candy", .vnum = 93, .type = ITEM_FOOD})
+scene "a majin with a better candy" "eat candy" seeds=1
+    conditions(att, 10, 20)
+    char_set_race(att, RACE_MAJIN)
+    carry(att, {.name = "candy", .vnum = 94, .type = ITEM_FOOD})
+scene "a majin with the best candy" "eat candy" seeds=1
+    conditions(att, 10, 20)
+    char_set_race(att, RACE_MAJIN)
+    carry(att, {.name = "candy", .vnum = 95, .type = ITEM_FOOD})
+scene "a majin with a fake candy" "eat candy" seeds=1
+    conditions(att, 10, 20)
+    char_set_race(att, RACE_MAJIN)
+    carry(att, {.name = "candy", .vnum = 94, .type = ITEM_FOOD, .flags = {extra_flag::forged}})
+scene "with a candy" "eat candy" seeds=1
+    conditions(att, 10, 20)
+    carry(att, {.name = "candy", .vnum = 93, .type = ITEM_FOOD})
+scene "a majin at level 100 with a candy" "eat candy" seeds=1
+    conditions(att, 10, 20)
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    carry(att, {.name = "candy", .vnum = 93, .type = ITEM_FOOD})
+scene "full, with bread" "eat bread" seeds=1
+    conditions(att, 48, 20)
+    bread(att)
+scene "a full majin, with bread" "eat bread" seeds=1
+    conditions(att, 48, 20)
+    char_set_race(att, RACE_MAJIN)
+    bread(att)
+scene "with bread" "eat bread" seeds=1
+    conditions(att, 10, 20)
+    bread(att)
+scene "hurt, with bread" "eat bread" seeds=1
+    conditions(att, 10, 20)
+    decCurHealthPercent(att, 0.5, 1)
+    bread(att)
+scene "hurt, with a big loaf" "eat bread" seeds=1
+    conditions(att, 10, 20)
+    decCurHealthPercent(att, 0.5, 1)
+    bread(att, 10, {}, 0, ITEM_FOOD, 6)
+scene "hurt, with a treat" "eat bread" seeds=1
+    conditions(att, 10, 20)
+    decCurHealthPercent(att, 0.5, 1)
+    bread(att, 10, {}, 0, ITEM_YUM)
+scene "hurt, with a sweet loaf" "eat bread" seeds=1
+    conditions(att, 10, 20)
+    decCurHealthPercent(att, 0.5, 1)
+    bread(att, 10, {extra_flag::only_wizard})
+    # as eating reads it: extra flag 33, meant as type YUM
+scene "watching the dummy eat" "eat" seeds=1
+    command_interpreter(dummy(), "eat bread")
+scene "refreshed, with bread" "eat bread" seeds=1
+    conditions(att, 10, 20)
+    char_set_foodr(att, 2)
+    bread(att)
+scene "with a described loaf" "eat bread" seeds=1
+    conditions(att, 10, 20)
+    obj_set_action_description(bread(att), "It is stale.")
+scene "nearly full, with bread" "eat bread" seeds=1
+    conditions(att, 40, 20)
+    bread(att)
+scene "a nearly full majin, with bread" "eat bread" seeds=1
+    conditions(att, 40, 20)
+    char_set_race(att, RACE_MAJIN)
+    bread(att)
+scene "with the last bite" "eat bread" seeds=1
+    conditions(att, 10, 20)
+    bread(att, 1)
+scene "with spent bread" "eat bread" seeds=1
+    conditions(att, 10, 20)
+    bread(att, 0)
+scene "with poisoned bread" "eat bread" seeds=1
+    conditions(att, 10, 20)
+    bread(att, 10, {}, 1)
+scene "an immortal with poisoned bread" "eat bread" seeds=1
+    conditions(att, 10, 20)
+    admin_set(att, ADMLVL_IMPL)
+    bread(att, 10, {}, 1)
+scene "with bread" "taste bread" seeds=1
+    conditions(att, 10, 20)
+    bread(att)
+scene "with poisoned bread" "taste bread" seeds=1
+    conditions(att, 10, 20)
+    bread(att, 10, {}, 1)
+scene "with the last bite" "taste bread" seeds=1
+    conditions(att, 10, 20)
+    bread(att, 1)
+
+# pour and fill
+scene "" "pour" seeds=1
+scene "" "pour flask" seeds=1
+scene "with a pebble" "pour pebble out" seeds=1
+    pebbles(att, 1)
+scene "with an empty flask" "pour flask out" seeds=1
+    flask(att, LIQ_WATER, 0)
+scene "with a flask" "pour flask" seeds=1
+    flask(att)
+scene "with a flask" "pour flask out" seeds=1
+    flask(att)
+scene "with a flask of water" "pour flask out" seeds=1
+    flask(att, LIQ_WATER, 10, 10, {}, 0, "flask water")
+scene "with a flask of something unknown" "pour flask out" seeds=1
+    flask(att, 99)
+scene "with a bottomless flask" "pour flask out" seeds=1
+    flask(att, LIQ_WATER, 10, -1)
+scene "with a flask" "pour flask jug" seeds=1
+    flask(att)
+scene "with a flask and a pebble" "pour flask pebble" seeds=1
+    flask(att)
+    pebbles(att, 1)
+scene "with a flask" "pour flask flask" seeds=1
+    flask(att)
+scene "with a flask and a jug of beer" "pour flask jug" seeds=1
+    flask(att)
+    flask(att, LIQ_BEER, 5, 20, {}, 0, "jug")
+scene "with a flask and a full jug" "pour flask jug" seeds=1
+    flask(att)
+    flask(att, LIQ_WATER, 20, 20, {}, 0, "jug")
+scene "with a flask and a bottomless jug" "pour flask jug" seeds=1
+    flask(att)
+    flask(att, LIQ_WATER, 0, -1, {}, 0, "jug")
+scene "with a flask and an empty jug" "pour flask jug" seeds=1
+    flask(att)
+    flask(att, LIQ_BEER, 0, 20, {}, 0, "jug")
+scene "with a flask and a half-full jug" "pour flask jug" seeds=1
+    flask(att)
+    flask(att, LIQ_WATER, 15, 20, {}, 0, "jug")
+scene "with a bottomless flask and a jug" "pour flask jug" seeds=1
+    flask(att, LIQ_WATER, 10, -1)
+    flask(att, LIQ_WATER, 5, 20, {}, 0, "jug")
+scene "with a poisoned flask and a jug" "pour flask jug" seeds=1
+    flask(att, LIQ_WATER, 10, 10, {}, 1)
+    flask(att, LIQ_WATER, 0, 20, {}, 0, "jug")
+scene "with a flask and a fountain" "pour flask fountain" seeds=1
+    flask(att)
+    carry(att, {.name = "fountain", .type = ITEM_FOUNTAIN, .values = {{0, 50}, {1, 0}}})
+scene "" "fill" seeds=1
+scene "" "fill jug" seeds=1
+scene "with a pebble" "fill pebble" seeds=1
+    pebbles(att, 1)
+scene "with a jug" "fill jug" seeds=1
+    flask(att, LIQ_WATER, 0, 20, {}, 0, "jug")
+scene "with a jug" "fill jug fountain" seeds=1
+    flask(att, LIQ_WATER, 0, 20, {}, 0, "jug")
+scene "with a jug, by a rock" "fill jug rock" seeds=1
+    flask(att, LIQ_WATER, 0, 20, {}, 0, "jug")
+    here({.name = "rock"})
+scene "with a jug, by a broken fountain" "fill jug fountain" seeds=1
+    flask(att, LIQ_WATER, 0, 20, {}, 0, "jug")
+    here({.name = "fountain", .type = ITEM_FOUNTAIN, .values = {{0, -1}, {1, 10}}, .flags = {extra_flag::broken}})
+scene "with a jug, by a broken rock" "fill jug rock" seeds=1
+    flask(att, LIQ_WATER, 0, 20, {}, 0, "jug")
+    here({.name = "rock", .values = {{1, 5}}, .flags = {extra_flag::broken}})
+scene "with a jug, by a dry fountain" "fill jug fountain" seeds=1
+    flask(att, LIQ_WATER, 0, 20, {}, 0, "jug")
+    here({.name = "fountain", .type = ITEM_FOUNTAIN, .values = {{0, -1}, {1, 0}}})
+scene "with a jug, by a fountain" "fill jug fountain" seeds=1
+    flask(att, LIQ_WATER, 0, 20, {}, 0, "jug")
+    here({.name = "fountain", .type = ITEM_FOUNTAIN, .values = {{0, -1}, {1, 10}}})
+scene "with a jug, by a small fountain" "fill jug fountain" seeds=1
+    flask(att, LIQ_WATER, 0, 20, {}, 0, "jug")
+    here({.name = "fountain", .type = ITEM_FOUNTAIN, .values = {{0, 50}, {1, 10}}})
+
+# wear
+scene "" "wear" seeds=1
+scene "" "wear all.ring finger" seeds=1
+scene "empty-handed" "wear all" seeds=1
+    unarmed(att)
+scene "with a wardrobe" "wear all" seeds=1
+    wardrobe(att)
+scene "with rings beyond them" "wear all" seeds=1
+    wearable(att, "ring", wear_flag::finger, {}, 50)
+    wearable(att, "ring", wear_flag::finger, {extra_flag::broken})
+    wearable(att, "ring", wear_flag::finger, {extra_flag::forged})
+scene "with armor beyond them" "wear all" seeds=1
+    wearable(att, "plate", wear_flag::body, {}, 0, ITEM_ARMOR)
+    obj_set_value(first_carried(att), VAL_ARMOR_SKILL, 0)
+scene "with rings" "wear all.ring" seeds=1
+    wearable(att, "ring", wear_flag::finger)
+    wearable(att, "ring", wear_flag::finger)
+    wearable(att, "ring", wear_flag::finger)
+    pebbles(att, 1)
+scene "with rings" "wear all." seeds=1
+    wearable(att, "ring", wear_flag::finger)
+scene "with rings" "wear all.band" seeds=1
+    wearable(att, "ring", wear_flag::finger)
+scene "with a ring beyond them" "wear all.ring" seeds=1
+    wearable(att, "ring", wear_flag::finger, {}, 50)
+scene "with pebbles" "wear all.pebble" seeds=1
+    pebbles(att, 2)
+scene "with plates of armor" "wear all.plate" seeds=1
+    wearable(att, "plate", wear_flag::body, {}, 0, ITEM_ARMOR)
+    obj_set_value(first_carried(att), VAL_ARMOR_SKILL, 0)
+scene "" "wear ring" seeds=1
+scene "with a broken ring" "wear ring" seeds=1
+    wearable(att, "ring", wear_flag::finger, {extra_flag::broken})
+scene "with a fake ring" "wear ring" seeds=1
+    wearable(att, "ring", wear_flag::finger, {extra_flag::forged})
+scene "with a ring beyond them" "wear ring" seeds=1
+    wearable(att, "ring", wear_flag::finger, {}, 50)
+scene "with a ring" "wear ring" seeds=1
+    wearable(att, "ring", wear_flag::finger)
+scene "with a ring" "wear ring finger" seeds=1
+    wearable(att, "ring", wear_flag::finger)
+scene "with a ring" "wear ring elbow" seeds=1
+    wearable(att, "ring", wear_flag::finger)
+scene "with a ring" "wear ring ELBOW" seeds=1
+    wearable(att, "ring", wear_flag::finger)
+scene "with a ring" "wear ring !elbow" seeds=1
+    wearable(att, "ring", wear_flag::finger)
+scene "with a ring" "wear ring body" seeds=1
+    wearable(att, "ring", wear_flag::finger)
+scene "with a pebble" "wear pebble" seeds=1
+    pebbles(att, 1)
+scene "with a plate of armor" "wear plate" seeds=1
+    wearable(att, "plate", wear_flag::body, {}, 0, ITEM_ARMOR)
+    obj_set_value(first_carried(att), VAL_ARMOR_SKILL, 0)
+scene "with a ring, without fingers" "wear ring" seeds=1
+    wearable(att, "ring", wear_flag::finger)
+    char_body_set(att, WEAR_FINGER_R, false)
+scene "with a ring, without fingers" "wear ring finger" seeds=1
+    wearable(att, "ring", wear_flag::finger)
+    char_body_set(att, WEAR_FINGER_R, false)
+scene "wearing a ring, with another" "wear ring" seeds=1
+    worn(att, {.name = "band", .wear = {wear_flag::finger}}, WEAR_FINGER_R)
+    wearable(att, "ring", wear_flag::finger)
+scene "wearing two rings, with another" "wear ring" seeds=1
+    worn(att, {.name = "band", .wear = {wear_flag::finger}}, WEAR_FINGER_R)
+    worn(att, {.name = "band", .wear = {wear_flag::finger}}, WEAR_FINGER_L)
+    wearable(att, "ring", wear_flag::finger)
+scene "wearing a hat, with another" "wear hat" seeds=1
+    worn(att, {.name = "cap", .wear = {wear_flag::head}}, WEAR_HEAD)
+    wearable(att, "hat", wear_flag::head)
+scene "armed, with a great sword" "wield sword" seeds=1
+    wield(att, TYPE_SLASH - TYPE_HIT)
+    wearable(att, "sword", wear_flag::wield, {extra_flag::two_handed}, 0, ITEM_WEAPON)
+scene "with a great sword" "wield sword" seeds=1
+    unarmed(att)
+    wearable(att, "sword", wear_flag::wield, {extra_flag::two_handed}, 0, ITEM_WEAPON)
+scene "two-handing, with a shield" "wear shield" seeds=1
+    wield(att, TYPE_SLASH - TYPE_HIT)
+    two_handed(att, 50)
+    wearable(att, "shield", wear_flag::shield)
+scene "holding a great sword, with a shield" "wear shield" seeds=1
+    unarmed(att)
+    equip_char(att, make({.name = "claymore", .type = ITEM_WEAPON, .flags = {extra_flag::two_handed}, .wear = {wear_flag::wield}}), WEAR_WIELD1)
+    wearable(att, "shield", wear_flag::shield)
+scene "armed, with a custom sword" "wield blade" seeds=1
+    unarmed(att)
+    wearable(att, "blade", wear_flag::wield, {extra_flag::custom}, 0, ITEM_WEAPON)
+scene "a novice, with a custom sword" "wield blade" seeds=1
+    unarmed(att)
+    char_set_class_level(att, 19)
+    wearable(att, "blade", wear_flag::wield, {extra_flag::custom}, 0, ITEM_WEAPON)
+
+# wield, and grab or hold
+scene "" "wield" seeds=1
+scene "" "wield blade" seeds=1
+scene "with a pebble" "wield pebble" seeds=1
+    pebbles(att, 1)
+scene "with a heavy blade" "wield blade" seeds=1
+    unarmed(att)
+    carry(att, {.name = "blade", .type = ITEM_WEAPON, .weight = getEffMaxPL(att) / 200 + char_get_aff_abils_str(att) * 50 + 1, .wear = {wear_flag::wield}})
+scene "holding a great sword in the off hand, with a blade" "wield blade" seeds=1
+    unarmed(att)
+    equip_char(att, make({.name = "claymore", .type = ITEM_WEAPON, .flags = {extra_flag::two_handed}, .wear = {wear_flag::wield}}), WEAR_WIELD2)
+    wearable(att, "blade", wear_flag::wield, {}, 0, ITEM_WEAPON)
+scene "with a broken blade" "wield blade" seeds=1
+    unarmed(att)
+    wearable(att, "blade", wear_flag::wield, {extra_flag::broken}, 0, ITEM_WEAPON)
+scene "with a fake blade" "wield blade" seeds=1
+    unarmed(att)
+    wearable(att, "blade", wear_flag::wield, {extra_flag::forged}, 0, ITEM_WEAPON)
+scene "with a blade beyond them" "wield blade" seeds=1
+    unarmed(att)
+    wearable(att, "blade", wear_flag::wield, {}, 50, ITEM_WEAPON)
+scene "two-handing, with a blade" "wield blade" seeds=1
+    wield(att, TYPE_SLASH - TYPE_HIT)
+    two_handed(att, 50)
+    wearable(att, "blade", wear_flag::wield, {}, 0, ITEM_WEAPON)
+scene "with a blade" "wield blade" seeds=1
+    unarmed(att)
+    wearable(att, "blade", wear_flag::wield, {}, 0, ITEM_WEAPON)
+scene "armed, with a blade" "wield blade" seeds=1
+    wield(att, TYPE_SLASH - TYPE_HIT)
+    wearable(att, "blade", wear_flag::wield, {}, 0, ITEM_WEAPON)
+scene "dual wielding, with a blade" "wield blade" seeds=1
+    dual(att, TYPE_SLASH - TYPE_HIT)
+    wearable(att, "blade", wear_flag::wield, {}, 0, ITEM_WEAPON)
+scene "with wieldable armor" "wield plate" seeds=1
+    unarmed(att)
+    wearable(att, "plate", wear_flag::wield, {}, 0, ITEM_ARMOR)
+    obj_set_value(first_carried(att), VAL_WEAPON_SKILL, SKILL_SWORD)
+scene "" "hold" seeds=1
+scene "" "grab torch" seeds=1
+scene "with a torch beyond them" "hold torch" seeds=1
+    wearable(att, "torch", wear_flag::hold, {}, 50, ITEM_LIGHT)
+scene "two-handing, with a torch" "hold torch" seeds=1
+    wield(att, TYPE_SLASH - TYPE_HIT)
+    two_handed(att, 50)
+    wearable(att, "torch", wear_flag::hold, {}, 0, ITEM_LIGHT)
+scene "with a torch" "hold torch" seeds=1
+    obj_set_value(wearable(att, "torch", wear_flag::hold, {}, 0, ITEM_LIGHT), VAL_LIGHT_HOURS, 5)
+scene "with an everlasting torch" "hold torch" seeds=1
+    obj_set_value(wearable(att, "torch", wear_flag::hold, {}, 0, ITEM_LIGHT), VAL_LIGHT_HOURS, -1)
+scene "with a burnt torch" "hold torch" seeds=1
+    wearable(att, "torch", wear_flag::hold, {}, 0, ITEM_LIGHT)
+scene "holding something, with a torch" "hold torch" seeds=1
+    dual(att, TYPE_SLASH - TYPE_HIT)
+    obj_set_value(wearable(att, "torch", wear_flag::hold, {}, 0, ITEM_LIGHT), VAL_LIGHT_HOURS, 5)
+scene "with a pebble" "hold pebble" seeds=1
+    pebbles(att, 1)
+scene "with a charm" "hold charm" seeds=1
+    wearable(att, "charm", wear_flag::hold)
+scene "with a wand" "hold wand" seeds=1
+    carry(att, {.name = "wand", .type = ITEM_WAND})
+scene "with a staff" "hold staff" seeds=1
+    carry(att, {.name = "staff", .type = ITEM_STAFF})
+scene "with a scroll" "hold scroll" seeds=1
+    carry(att, {.name = "scroll", .type = ITEM_SCROLL})
+scene "with a potion" "hold potion" seeds=1
+    carry(att, {.name = "potion", .type = ITEM_POTION})
+
+# remove
+scene "" "remove" seeds=1
+scene "by a board" "remove 1" seeds=1
+    here({.name = "board", .type = ITEM_BOARD})
+scene "with a board" "remove 1" seeds=1
+    carry(att, {.name = "board", .type = ITEM_BOARD})
+scene "by a board" "remove 0" seeds=1
+    here({.name = "board", .type = ITEM_BOARD})
+scene "by a board" "remove ring" seeds=1
+    here({.name = "board", .type = ITEM_BOARD})
+    worn(att, {.name = "ring", .wear = {wear_flag::finger}}, WEAR_FINGER_R)
+scene "naked" "remove all" seeds=1
+    unarmed(att)
+scene "wearing rings" "remove all" seeds=1
+    worn(att, {.name = "ring", .wear = {wear_flag::finger}}, WEAR_FINGER_R)
+    worn(att, {.name = "ring", .wear = {wear_flag::finger}}, WEAR_FINGER_L)
+scene "wearing rings" "remove all.ring" seeds=1
+    worn(att, {.name = "ring", .wear = {wear_flag::finger}}, WEAR_FINGER_R)
+    worn(att, {.name = "hat", .wear = {wear_flag::head}}, WEAR_HEAD)
+scene "wearing rings" "remove all." seeds=1
+    worn(att, {.name = "ring", .wear = {wear_flag::finger}}, WEAR_FINGER_R)
+scene "wearing rings" "remove all.band" seeds=1
+    worn(att, {.name = "ring", .wear = {wear_flag::finger}}, WEAR_FINGER_R)
+scene "" "remove ring" seeds=1
+scene "wearing a ring" "remove ring" seeds=1
+    worn(att, {.name = "ring", .wear = {wear_flag::finger}}, WEAR_FINGER_R)
+scene "wearing a cursed ring" "remove ring" seeds=1
+    worn(att, {.name = "ring", .flags = {extra_flag::nodrop}, .wear = {wear_flag::finger}}, WEAR_FINGER_R)
+scene "an immortal wearing a cursed ring" "remove ring" seeds=1
+    admin_set(att, ADMLVL_IMMORT)
+    worn(att, {.name = "ring", .flags = {extra_flag::nodrop}, .wear = {wear_flag::finger}}, WEAR_FINGER_R)
+scene "crowded, wearing a ring" "remove ring" seeds=1
+    worn(att, {.name = "ring", .wear = {wear_flag::finger}}, WEAR_FINGER_R)
+    crowded(att)
+scene "wearing a ring of strength" "remove ring" seeds=1
+    let r = make({.name = "ring", .wear = {wear_flag::finger}})
+    affect_of(r, 0).location = APPLY_STR
+    affect_of(r, 0).modifier = 20
+    equip_char(att, r, WEAR_FINGER_R)
+    restoreVitals(att, false)
+scene "wearing a ring of might" "remove ring" seeds=1
+    let r = make({.name = "ring", .wear = {wear_flag::finger}})
+    affect_of(r, 0).location = APPLY_HIT
+    affect_of(r, 0).modifier = 50000
+    equip_char(att, r, WEAR_FINGER_R)
+    restoreVitals(att, false)
+scene "two-handing" "remove sword" seeds=1
+    wield(att, TYPE_SLASH - TYPE_HIT)
+    two_handed(att, 50)

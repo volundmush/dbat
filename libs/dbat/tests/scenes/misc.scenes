@@ -1,0 +1,1708 @@
+# The scenes of scenes_misc.cpp, converted by tools/scenes_to_data.py. The format: tests/scene_lang.hpp.
+
+# misc/songs.cpp: song, and the verses the pulse plays
+scene "unskilled" "song" seeds=1
+scene "a musician without an instrument" "song" seeds=1
+    musician(att, 100, 0)
+scene "a musician" "song" seeds=1
+    musician(att)
+scene "a beginner" "song" seeds=1
+    musician(att, 30)
+scene "a middling musician" "song" seeds=1
+    musician(att, 60)
+scene "an able musician" "song" seeds=1
+    musician(att, 85)
+scene "a musician" "song nonsense" seeds=1
+    musician(att)
+scene "a musician" "song safety" seeds=1
+    musician(att)
+scene "a musician with the great ocarina" "song safety" seeds=1
+    musician(att, 100, 8802)
+scene "a drained musician" "song safety" seeds=1
+    musician(att)
+    drained(att)
+scene "a musician" "song shadow" seeds=1
+    musician(att)
+scene "a beginner" "song shadow" seeds=1
+    musician(att, 30)
+scene "a drained musician" "song shadow" seeds=1
+    musician(att)
+    drained(att)
+scene "a musician" "song shielding" seeds=1
+    musician(att)
+scene "an able musician" "song shielding" seeds=1
+    musician(att, 85)
+scene "a drained musician" "song shielding" seeds=1
+    musician(att)
+    drained(att)
+scene "a musician" "song teleport" seeds=1
+    musician(att)
+scene "a middling musician" "song teleport earth" seeds=1
+    musician(att, 60)
+scene "a drained musician" "song teleport earth" seeds=1
+    musician(att)
+    drained(att)
+scene "a dead musician" "song teleport earth" seeds=1
+    musician(att)
+    char_aff_set(att, aff_flag::spirit, true)
+scene "a musician" "song teleport mars" seeds=1
+    musician(att)
+scene "a musician" "song teleport earth" seeds=1
+    musician(att)
+scene "a musician" "song teleport frigid" seeds=1
+    musician(att)
+scene "a musician" "song teleport vegeta" seeds=1
+    musician(att)
+scene "a musician" "song teleport namek" seeds=1
+    musician(att)
+scene "a musician" "song teleport arlia" seeds=1
+    musician(att)
+scene "a musician" "song teleport kanassa" seeds=1
+    musician(att)
+scene "a musician" "song teleport konack" seeds=1
+    musician(att)
+scene "a musician" "song teleport aether" seeds=1
+    musician(att)
+scene "a musician playing" "song" seeds=1
+    musician(att)
+    char_set_powerattack(att, SONG_SAFETY)
+scene "playing, the instrument lost" "song" seeds=1
+    musician(att, 100, 0)
+    playing(att, SONG_SAFETY)
+scene "a beginner playing" "song" seeds=2
+    musician(att, 10)
+    playing(att, SONG_SAFETY)
+scene "playing the Song of Safety alone" "song" seeds=2
+    musician(att)
+    limbs_hurt(att)
+    playing(att, SONG_SAFETY)
+scene "playing the Song of Safety to the group" "song" seeds=2
+    musician(att)
+    group(att, victim)
+    limbs_hurt(victim)
+    playing(att, SONG_SAFETY)
+scene "playing the Song of Safety, the right arm whole" "song" seeds=1
+    musician(att)
+    group(att, victim)
+    limbs_hurt(victim, 100)
+    playing(att, SONG_SAFETY)
+scene "playing the Song of Safety, the right arm badly hurt" "song" seeds=1
+    musician(att)
+    group(att, victim)
+    limbs_hurt(victim, 50)
+    char_set_limb_condition(victim, 1, 95)
+    playing(att, SONG_SAFETY)
+scene "playing the Song of Safety to a leader" "song" seeds=1
+    musician(att)
+    group(victim, att)
+    playing(att, SONG_SAFETY)
+scene "playing the Song of Safety, drained" "song" seeds=1
+    musician(att)
+    group(att, victim)
+    drained(att)
+    playing(att, SONG_SAFETY)
+scene "playing the Shadow Stitch Minuet" "song" seeds=2
+    musician(att)
+    playing(att, SONG_SHADOW_STITCH)
+scene "playing the Shadow Stitch Minuet among followers" "song" seeds=2
+    musician(att)
+    group(helper, att)
+    group(helper, victim)
+    playing(att, SONG_SHADOW_STITCH)
+scene "playing the Shadow Stitch Minuet, following ungrouped" "song" seeds=1
+    musician(att)
+    add_follower(att, helper)
+    add_follower(victim, helper)
+    playing(att, SONG_SHADOW_STITCH)
+scene "playing the Shadow Stitch Minuet, grouped apart" "song" seeds=1
+    musician(att)
+    group(helper, att)
+    group(victim, android)
+    playing(att, SONG_SHADOW_STITCH)
+scene "playing the Shadow Stitch Minuet, following another group" "song" seeds=2
+    musician(att)
+    group(helper, att)
+    group(android, victim)
+    playing(att, SONG_SHADOW_STITCH)
+scene "playing the Shadow Stitch Minuet, drained" "song" seeds=1
+    musician(att)
+    drained(att)
+    playing(att, SONG_SHADOW_STITCH)
+scene "playing the Song of Shielding" "song" seeds=2
+    musician(att)
+    group(att, victim)
+    playing(att, SONG_SHIELDING)
+scene "playing the Song of Shielding, the victim shielded" "song" seeds=1
+    musician(att)
+    group(att, victim)
+    char_set_barrier(victim, getMaxKI(victim))
+    char_aff_set(victim, aff_flag::sanctuary, true)
+    playing(att, SONG_SHIELDING)
+scene "playing the Song of Shielding, drained" "song" seeds=1
+    musician(att)
+    group(att, victim)
+    drained(att)
+    playing(att, SONG_SHIELDING)
+scene "playing the melody to Earth" "song" seeds=2
+    musician(att)
+    group(att, victim)
+    playing(att, SONG_TELEPORT_EARTH)
+scene "playing the melody to Vegeta" "song" seeds=1
+    musician(att)
+    group(att, victim)
+    playing(att, SONG_TELEPORT_VEGETA)
+scene "playing the melody to Frigid" "song" seeds=1
+    musician(att)
+    group(att, victim)
+    playing(att, SONG_TELEPORT_FRIGID)
+scene "playing the melody to Konack" "song" seeds=1
+    musician(att)
+    group(att, victim)
+    playing(att, SONG_TELEPORT_KONACK)
+scene "playing the melody to Namek" "song" seeds=1
+    musician(att)
+    group(att, victim)
+    playing(att, SONG_TELEPORT_NAMEK)
+scene "playing the melody to Arlia" "song" seeds=1
+    musician(att)
+    group(att, victim)
+    playing(att, SONG_TELEPORT_ARLIA)
+scene "playing the melody to Aether" "song" seeds=1
+    musician(att)
+    group(att, victim)
+    playing(att, SONG_TELEPORT_AETHER)
+scene "playing the melody to Kanassa" "song" seeds=1
+    musician(att)
+    group(att, victim)
+    playing(att, SONG_TELEPORT_KANASSA)
+scene "playing the melody to Earth, ungrouped" "song" seeds=1
+    musician(att)
+    playing(att, SONG_TELEPORT_EARTH)
+scene "playing an unknown song" "song" seeds=1
+    musician(att)
+    playing(att, 12)
+
+# misc/rpp.cpp: preference, the RPP store and feature, instill, arena
+scene "choosing" "preference" seeds=1
+scene "choosing" "preference throw" seeds=1
+scene "choosing, a thrower" "preference throw" seeds=1
+    char_set_skills_base(att, SKILL_THROW, 95)
+scene "choosing, a master thrower" "preference throw" seeds=1
+    char_set_skills_base(att, SKILL_THROW, 100)
+scene "choosing" "preference hand" seeds=1
+scene "choosing" "preference ki" seeds=1
+scene "choosing" "preference weapon" seeds=1
+scene "choosing" "preference magic" seeds=1
+scene "chosen already" "preference ki" seeds=1
+    char_set_preference(att, PREFERENCE_H2H)
+scene "rich, at level 50" "rpp 12 1" seeds=1
+    char_set_rp(att, 10000)
+    char_set_class_level(att, 50)
+    stock({1110, 1111, 1112, 1113, 1114, 1115, 1116, 1117, 1118, 1119})
+scene "rich" "rpp 12 2" seeds=1
+    char_set_rp(att, 10000)
+    char_set_class_level(att, 50)
+scene "rich" "rpp 12 3" seeds=1
+    char_set_rp(att, 10000)
+    char_set_class_level(att, 50)
+scene "rich" "rpp 12 4" seeds=1
+    char_set_rp(att, 10000)
+    char_set_class_level(att, 50)
+scene "rich" "rpp 12 5" seeds=1
+    char_set_rp(att, 10000)
+    char_set_class_level(att, 50)
+scene "rich" "rpp 12 6" seeds=1
+    char_set_rp(att, 10000)
+    char_set_class_level(att, 50)
+scene "rich" "rpp 12 7" seeds=1
+    char_set_rp(att, 10000)
+    char_set_class_level(att, 50)
+scene "rich" "rpp 12 8" seeds=1
+    char_set_rp(att, 10000)
+scene "rich and mighty" "rpp 12 8" seeds=1
+    char_set_rp(att, 10000)
+    empowered(att, 100000000000)
+scene "rich" "rpp 12 9" seeds=1
+    char_set_rp(att, 10000)
+scene "rich" "rpp 12 10" seeds=1
+    char_set_rp(att, 10000)
+scene "poor" "rpp 12 9" seeds=1
+    char_set_rp(att, 3)
+scene "rich, at level 30" "rpp 12 1" seeds=1
+    char_set_rp(att, 10000)
+    char_set_class_level(att, 30)
+scene "rich, at level 30" "rpp 12 4" seeds=1
+    char_set_rp(att, 10000)
+    char_set_class_level(att, 30)
+scene "rich, laden" "rpp 12 1" seeds=1
+    char_set_rp(att, 10000)
+    laden(att)
+scene "rich, laden" "rpp 12 9" seeds=1
+    char_set_rp(att, 10000)
+    laden(att)
+scene "rich, crowded" "rpp 12 1" seeds=1
+    char_set_rp(att, 10000)
+    crowded(att)
+scene "rich, crowded" "rpp 12 5" seeds=1
+    char_set_rp(att, 10000)
+    crowded(att)
+scene "rich, crowded" "rpp 12 6" seeds=1
+    char_set_rp(att, 10000)
+    crowded(att)
+scene "rich, crowded" "rpp 12 8" seeds=1
+    char_set_rp(att, 10000)
+    crowded(att)
+    empowered(att, 100000000000)
+scene "rich, crowded" "rpp 12 9" seeds=1
+    char_set_rp(att, 10000)
+    crowded(att)
+scene "rich, laden" "rpp 12 2" seeds=1
+    char_set_rp(att, 10000)
+    char_set_class_level(att, 50)
+    laden(att)
+scene "rich, crowded" "rpp 12 2" seeds=1
+    char_set_rp(att, 10000)
+    char_set_class_level(att, 50)
+    crowded(att)
+scene "rich, at level 30" "rpp 12 2" seeds=1
+    char_set_rp(att, 10000)
+    char_set_class_level(att, 30)
+scene "rich, laden" "rpp 12 3" seeds=1
+    char_set_rp(att, 10000)
+    char_set_class_level(att, 50)
+    laden(att)
+scene "rich, crowded" "rpp 12 3" seeds=1
+    char_set_rp(att, 10000)
+    char_set_class_level(att, 50)
+    crowded(att)
+scene "rich, at level 30" "rpp 12 3" seeds=1
+    char_set_rp(att, 10000)
+    char_set_class_level(att, 30)
+scene "rich, laden" "rpp 12 4" seeds=1
+    char_set_rp(att, 10000)
+    char_set_class_level(att, 50)
+    laden(att)
+scene "rich, crowded" "rpp 12 4" seeds=1
+    char_set_rp(att, 10000)
+    char_set_class_level(att, 50)
+    crowded(att)
+scene "rich, at level 30" "rpp 12 4" seeds=1
+    char_set_rp(att, 10000)
+    char_set_class_level(att, 30)
+scene "rich, laden" "rpp 12 5" seeds=1
+    char_set_rp(att, 10000)
+    char_set_class_level(att, 50)
+    laden(att)
+scene "rich, crowded" "rpp 12 5" seeds=1
+    char_set_rp(att, 10000)
+    char_set_class_level(att, 50)
+    crowded(att)
+scene "rich, at level 30" "rpp 12 5" seeds=1
+    char_set_rp(att, 10000)
+    char_set_class_level(att, 30)
+scene "rich, laden" "rpp 12 6" seeds=1
+    char_set_rp(att, 10000)
+    char_set_class_level(att, 50)
+    laden(att)
+scene "rich, crowded" "rpp 12 6" seeds=1
+    char_set_rp(att, 10000)
+    char_set_class_level(att, 50)
+    crowded(att)
+scene "rich, at level 30" "rpp 12 6" seeds=1
+    char_set_rp(att, 10000)
+    char_set_class_level(att, 30)
+scene "rich, laden" "rpp 12 7" seeds=1
+    char_set_rp(att, 10000)
+    char_set_class_level(att, 50)
+    laden(att)
+scene "rich, crowded" "rpp 12 7" seeds=1
+    char_set_rp(att, 10000)
+    char_set_class_level(att, 50)
+    crowded(att)
+scene "rich, at level 30" "rpp 12 7" seeds=1
+    char_set_rp(att, 10000)
+    char_set_class_level(att, 30)
+scene "banked" "rpp 13 a long red scar" seeds=1
+    char_set_rbank(att, 10)
+scene "banked, the feature set" "rpp 13 a long red scar" seeds=1
+    char_set_rbank(att, 10)
+    char_set_feature(att, "...He has a mole.")
+scene "banked, a woman" "rpp 13 a long red scar" seeds=1
+    char_set_rbank(att, 10)
+    char_set_sex(att, SEX_FEMALE)
+scene "banked, neither" "rpp 13 a long red scar" seeds=1
+    char_set_rbank(att, 10)
+    char_set_sex(att, SEX_NEUTRAL)
+scene "unbanked" "rpp 13 a long red scar" seeds=1
+    char_set_rbank(att, 1)
+scene "banked" "rpp 13 a very long description that goes on and on and on well past sixty letters" seeds=1
+    char_set_rbank(att, 10)
+scene "instilling" "instill" seeds=1
+scene "instilling" "instill token" seeds=1
+    token(att)
+scene "instilling without the token" "instill token ring" seeds=1
+    ring(att, {extra_flag::slot1})
+scene "instilling into nothing" "instill token ring" seeds=1
+    token(att)
+scene "instilling a plain thing" "instill token ring" seeds=1
+    token(att, APPLY_STR, std::nullopt)
+    ring(att, {extra_flag::slot1})
+scene "instilling a forgery" "instill token ring" seeds=1
+    obj_extra_set(token(att), extra_flag::forged, true)
+    ring(att, {extra_flag::slot1})
+scene "instilling into a plain thing" "instill token ring" seeds=1
+    token(att)
+    holding(att, "ring")
+scene "instilling into a ring without slots" "instill token ring" seeds=1
+    token(att)
+    ring(att, {})
+scene "instilling into a filled ring" "instill token ring" seeds=1
+    token(att)
+    ring(att, {extra_flag::slot1, extra_flag::slots_filled})
+scene "instilling into a full ring" "instill token ring" seeds=1
+    token(att, APPLY_STR)
+    ring(att, {extra_flag::slot1}, {APPLY_DEX, APPLY_CON, APPLY_INT, APPLY_WIS, APPLY_CHA, APPLY_AGE})
+scene "instilling into a full ring of the stat" "instill token ring" seeds=1
+    token(att, APPLY_CON)
+    ring(att, {extra_flag::slot1}, {APPLY_DEX, APPLY_STR, APPLY_INT, APPLY_WIS, APPLY_CHA, APPLY_CON})
+scene "instilling into a ring of one slot" "instill token ring" seeds=1
+    token(att)
+    ring(att, {extra_flag::slot1}, {APPLY_DEX})
+scene "instilling into a ring of two slots" "instill token ring" seeds=1
+    token(att)
+    ring(att, {extra_flag::slot2}, {APPLY_DEX, APPLY_STR})
+scene "instilling into a ring of two slots, one filled" "instill token ring" seeds=1
+    token(att)
+    ring(att, {extra_flag::slot2, extra_flag::slot_one}, {APPLY_DEX, APPLY_INT, APPLY_WIS})
+scene "instilling into a ring of the stat" "instill token ring" seeds=1
+    token(att, APPLY_DEX)
+    ring(att, {extra_flag::slot1}, {APPLY_DEX})
+scene "instilling into a bare ring" "instill token ring" seeds=1
+    token(att)
+    ring(att, {extra_flag::slot1})
+scene "instilling into a ring of five stats" "instill token ring" seeds=1
+    token(att)
+    ring(att, {extra_flag::slot1}, {APPLY_DEX, APPLY_CON, APPLY_INT, APPLY_WIS, APPLY_CHA})
+scene "instilling into a ring of five stats, the last its" "instill token ring" seeds=1
+    token(att, APPLY_CHA)
+    ring(att, {extra_flag::slot1}, {APPLY_DEX, APPLY_CON, APPLY_INT, APPLY_WIS, APPLY_CHA})
+scene "a fighter" "arena" seeds=1
+    moved(att, 17850)
+scene "a spectator" "arena" seeds=1
+scene "a spectator" "arena stop" seeds=1
+    char_prf_set(att, pref_flag::arenawatch, true)
+scene "far from the arena" "arena look" seeds=1
+scene "at the arena" "arena look" seeds=1
+    moved(att, 17875)
+scene "at the arena, watching no one" "arena look" seeds=1
+    moved(att, 17875)
+    char_prf_set(att, pref_flag::arenawatch, true)
+    char_set_arenawatch(att, -5)
+scene "at the arena, watching a fighter" "arena look" seeds=1
+    moved(att, 17875)
+    moved(victim, 17850)
+    char_prf_set(att, pref_flag::arenawatch, true)
+    char_set_arenawatch(att, char_get_idnum(victim))
+scene "at the empty arena" "arena scan" seeds=1
+    moved(att, 17875)
+scene "at the arena, a fighter in it" "arena scan" seeds=1
+    moved(att, 17875)
+    moved(victim, 17850)
+scene "at the arena" "arena -3" seeds=1
+    moved(att, 17875)
+scene "at the arena" "arena 99999" seeds=1
+    moved(att, 17875)
+    moved(victim, 17850)
+scene "at the arena, a fighter in it" "arena 1" seeds=1
+    moved(att, 17875)
+    moved(victim, 17850)
+    char_set_idnum(victim, 1)
+
+# misc/techniques.cpp
+scene "unskilled" "spiritcontrol" seeds=1
+scene "in control" "spiritcontrol" seeds=1
+    char_set_skills_base(att, SKILL_SPIRITCONTROL, 50)
+    char_aff_set(att, aff_flag::spiritcontrol, true)
+scene "tired" "spiritcontrol" seeds=1
+    char_set_skills_base(att, SKILL_SPIRITCONTROL, 50)
+    tired(att, 0)
+scene "able" "spiritcontrol" seeds=1
+    char_set_skills_base(att, SKILL_SPIRITCONTROL, 50)
+scene "hiding a tail" "tailhide" seeds=1
+scene "a saiyan, hiding a tail" "tailhide" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+scene "a halfbreed, showing a tail" "tailhide" seeds=1
+    char_set_race(att, RACE_HALFBREED)
+    char_plr_set(att, player_flag::tailhide, true)
+scene "stopping a tail" "nogrow" seeds=1
+scene "a saiyan, stopping a tail" "nogrow" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+scene "a saiyan, growing a tail" "nogrow" seeds=1
+    char_set_race(att, RACE_SAIYAN)
+    char_plr_set(att, player_flag::nogrow, true)
+scene "unskilled" "multiform split" seeds=1
+scene "able" "multiform" seeds=1
+    char_set_skills_base(att, SKILL_MULTIFORM, 100)
+scene "able" "multiform merge" seeds=1
+    char_set_skills_base(att, SKILL_MULTIFORM, 100)
+scene "able, a clone by" "multiform merge" seeds=1
+    char_set_skills_base(att, SKILL_MULTIFORM, 100)
+    mob_stock(25)
+    let clone = read_mobile(25)
+    char_set_original(clone, att)
+    char_to_room(clone, ARENA)
+scene "able, without the clone" "multiform split" seeds=2
+    char_set_skills_base(att, SKILL_MULTIFORM, 100)
+scene "able" "multiform split" seeds=4
+    char_set_skills_base(att, SKILL_MULTIFORM, 100)
+    mob_stock(25)
+scene "able, described" "multiform split" seeds=2
+    char_set_skills_base(att, SKILL_MULTIFORM, 100)
+    mob_stock(25)
+    char_set_ddesc(att, "A tall one.")
+scene "able, fighting" "multiform split" fighting seeds=2
+    char_set_skills_base(att, SKILL_MULTIFORM, 100)
+    mob_stock(25)
+scene "clumsy" "multiform split" seeds=2
+    char_set_skills_base(att, SKILL_MULTIFORM, 5)
+    mob_stock(25)
+scene "able, drained" "multiform split" seeds=1
+    char_set_skills_base(att, SKILL_MULTIFORM, 100)
+    drained(att)
+scene "able, tired" "multiform split" seeds=1
+    char_set_skills_base(att, SKILL_MULTIFORM, 100)
+    tired(att, 0)
+scene "a male" "moondust" seeds=1
+scene "an arlian woman alone" "moondust" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_sex(att, SEX_FEMALE)
+scene "an arlian woman, tired" "moondust" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_sex(att, SEX_FEMALE)
+    group(att, victim)
+    tired(att, 0)
+scene "an arlian woman, grouped" "moondust" seeds=2
+    char_set_race(att, RACE_ARLIAN)
+    char_set_sex(att, SEX_FEMALE)
+    group(att, victim)
+    group(att, helper)
+    char_set_aff_abils_wis(att, 100)
+scene "an arlian woman, following" "moondust" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_sex(att, SEX_FEMALE)
+    group(victim, att)
+    char_set_aff_abils_wis(att, 100)
+scene "a dull arlian woman, hurt" "moondust" seeds=4
+    char_set_race(att, RACE_ARLIAN)
+    char_set_sex(att, SEX_FEMALE)
+    group(att, victim)
+    char_set_aff_abils_wis(att, 1)
+    decCurHealth(att, getMaxPL(att) / 2, 1)
+scene "a human" "shell" seeds=1
+scene "an arlian woman" "shell" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_sex(att, SEX_FEMALE)
+scene "an arlian, shelled" "shell" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_aff_set(att, aff_flag::shell, true)
+scene "an arlian, tired" "shell" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    tired(att, 1)
+scene "an arlian" "shell" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    char_set_aff_abils_con(att, 100)
+scene "a weak arlian" "shell" seeds=2
+    char_set_race(att, RACE_ARLIAN)
+    char_set_aff_abils_con(att, 1)
+scene "a human" "liquefy" seeds=1
+scene "a majin, liquid" "liquefy" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_aff_set(att, aff_flag::liquefied, true)
+scene "a majin" "liquefy" seeds=1
+    char_set_race(att, RACE_MAJIN)
+scene "a drained majin" "liquefy hide" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    drained(att)
+scene "a majin" "liquefy melt" seeds=1
+    char_set_race(att, RACE_MAJIN)
+scene "a majin, holding on" "liquefy hide" seeds=2
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    grappled_by(victim, att)
+    char_set_drag(att, helper)
+    char_set_dragged(helper, att)
+scene "a majin, held" "liquefy hide" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    grappled_by(att, victim)
+scene "a novice majin" "liquefy hide" seeds=2
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 1)
+scene "a majin" "liquefy explode" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    grappled_by(victim, att)
+scene "a majin, short of ki" "liquefy explode namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    decCurKI(att, getMaxKI(att) * 0.95, 0)
+scene "a mighty majin, short of ki" "liquefy explode namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    spirited(att, 10000000)
+    decCurKI(att, getMaxKI(att) * 0.95, 0)
+scene "a majin, held and dragging" "liquefy explode nobody" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    grappled_by(att, victim)
+    char_set_drag(att, helper)
+    char_set_dragged(helper, att)
+scene "a majin" "liquefy explode nobody" seeds=1
+    char_set_race(att, RACE_MAJIN)
+scene "a majin, the victim a newbie" "liquefy explode namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(victim, 1)
+scene "a novice majin" "liquefy explode namek" seeds=2
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 1)
+scene "a majin, slower" "liquefy explode namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    char_set_aff_abils_dex(victim, 100)
+    char_set_aff_abils_dex(att, 1)
+scene "a majin, weaker" "liquefy explode namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    char_set_aff_abils_dex(att, 100)
+    char_set_aff_abils_dex(victim, 1)
+    empowered(victim, 100000000)
+scene "a majin, mightier" "liquefy explode namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    char_set_aff_abils_dex(att, 100)
+    char_set_aff_abils_dex(victim, 1)
+    empowered(att, 100000000)
+scene "a majin, mightier, grouped" "liquefy explode namek" seeds=1
+    char_set_race(att, RACE_MAJIN)
+    char_set_class_level(att, 100)
+    char_set_aff_abils_dex(att, 100)
+    char_set_aff_abils_dex(victim, 1)
+    empowered(att, 100000000)
+    group(att, helper)
+scene "setting it" "life" seeds=1
+scene "setting it" "life 50" seeds=1
+scene "setting it" "life 150" seeds=1
+scene "setting it" "life 0" seeds=1
+scene "defending no one" "defend" seeds=1
+scene "defending the victim" "defend" seeds=1
+    char_set_defending(att, victim)
+    char_set_defender(victim, att)
+scene "defending" "defend nobody" seeds=1
+scene "defending" "defend self" seeds=1
+scene "defending" "defend namek" seeds=1
+scene "defending the victim already" "defend namek" seeds=1
+    char_set_defending(att, victim)
+    char_set_defender(victim, att)
+scene "defending another, the victim defended" "defend namek" seeds=1
+    char_set_defending(att, helper)
+    char_set_defender(helper, att)
+    char_set_defending(android, victim)
+    char_set_defender(victim, android)
+scene "not Galeos" "scry namek" seeds=1
+scene "Galeos" "scry" seeds=1
+    named(att, "Galeos")
+scene "Galeos" "scry nobody" seeds=1
+    named(att, "Galeos")
+scene "Galeos" "scry self" seeds=1
+    named(att, "Galeos")
+scene "Galeos" "scry dummy" seeds=1
+    named(att, "Galeos")
+scene "Galeos, unpractised" "scry namek" seeds=1
+    named(att, "Galeos")
+scene "Galeos, practised" "scry namek" seeds=1
+    named(att, "Galeos")
+    char_set_practice_points(att, 3000)
+scene "Galeos, practised, ready to level" "scry namek" seeds=1
+    named(att, "Galeos")
+    char_set_practice_points(att, 3000)
+    char_set_exp(att, level_exp(att, char_get_level(att) + 1) + 5)
+scene "Galeos, practised, at level 100" "scry namek" seeds=1
+    named(att, "Galeos")
+    char_set_practice_points(att, 3000)
+    char_set_class_level(att, 100)
+scene "a human" "ashcloud 1" seeds=1
+scene "a demon" "ashcloud" seeds=1
+    ashes(att)
+scene "a demon, by ash" "ashcloud 1" seeds=1
+    ashes(att)
+    obj_to_room(read_object(1306), ARENA)
+scene "a demon without ash" "ashcloud 1" seeds=1
+    char_set_race(att, RACE_DEMON)
+scene "a demon" "ashcloud 4" seeds=1
+    ashes(att)
+scene "a drained demon" "ashcloud 1" seeds=1
+    ashes(att)
+    drained(att)
+scene "a demon, in water" "ashcloud 1" seeds=1
+    ashes(att)
+    room_set_sector_type(ARENA, SECT_UNDERWATER)
+scene "a demon, in space" "ashcloud 1" seeds=1
+    ashes(att)
+    room_set_sector_type(ARENA, SECT_SPACE)
+scene "a dull demon" "ashcloud 1" seeds=2
+    ashes(att)
+    char_set_aff_abils_intel(att, 1)
+scene "a demon" "ashcloud 1" seeds=2
+    ashes(att)
+scene "a demon" "ashcloud 2" seeds=2
+    ashes(att)
+scene "a demon" "ashcloud 3" seeds=2
+    ashes(att)
+    char_set_aff_abils_con(att, 1)
+scene "a demon, by the frail" "ashcloud 3" seeds=4
+    ashes(att)
+    char_set_aff_abils_con(victim, 1)
+    char_set_aff_abils_con(helper, 1)
+scene "in burning ash" "ashcloud" seeds=4
+    let cloud = read_object(1306)
+    obj_set_cost(cloud, 2)
+    obj_to_room(cloud, ARENA)
+    char_set_aff_abils_con(att, 1)
+    ash_burn(att)
+scene "in burning ash, eyes shut" "ashcloud" seeds=1
+    let cloud = read_object(1306)
+    obj_to_room(cloud, ARENA)
+    char_set_aff_abils_con(att, 1)
+    char_plr_set(att, player_flag::eyec, true)
+    ash_burn(att)
+scene "an icer in burning ash" "ashcloud" seeds=1
+    let cloud = read_object(1306)
+    obj_to_room(cloud, ARENA)
+    char_set_race(att, RACE_ICER)
+    char_set_aff_abils_con(att, 1)
+    ash_burn(att)
+scene "unskilled" "healingglow" seeds=1
+scene "a healer" "healingglow namek" seeds=1
+    char_set_skills_base(att, SKILL_HEALGLOW, 50)
+scene "a master healer" "healingglow nobody" seeds=1
+    char_set_skills_base(att, SKILL_HEALGLOW, 100)
+scene "a healer, glowing" "healingglow" seeds=1
+    char_set_skills_base(att, SKILL_HEALGLOW, 50)
+    char_aff_set(att, aff_flag::healglow, true)
+scene "a master healer, the victim glowing" "healingglow namek" seeds=1
+    char_set_skills_base(att, SKILL_HEALGLOW, 100)
+    char_aff_set(victim, aff_flag::healglow, true)
+scene "a healer, fighting" "healingglow" fighting seeds=1
+    char_set_skills_base(att, SKILL_HEALGLOW, 50)
+scene "a master healer, the victim fighting" "healingglow namek" seeds=1
+    char_set_skills_base(att, SKILL_HEALGLOW, 100)
+    set_fighting(victim, helper)
+scene "a drained healer" "healingglow" seeds=1
+    char_set_skills_base(att, SKILL_HEALGLOW, 50)
+    drained(att)
+scene "a healer" "healingglow" seeds=1
+    char_set_skills_base(att, SKILL_HEALGLOW, 50)
+scene "a poor healer" "healingglow" seeds=1
+    char_set_skills_base(att, SKILL_HEALGLOW, 5)
+scene "a master healer" "healingglow namek" seeds=4
+    char_set_skills_base(att, SKILL_HEALGLOW, 100)
+scene "unskilled" "metamorph" seeds=1
+scene "a saint" "metamorph" seeds=1
+    char_set_skills_base(att, SKILL_METAMORPH, 50)
+    char_set_alignment(att, 500)
+scene "dark already" "metamorph" seeds=1
+    char_set_skills_base(att, SKILL_METAMORPH, 50)
+    char_aff_set(att, aff_flag::metamorph, true)
+scene "drained" "metamorph" seeds=1
+    char_set_skills_base(att, SKILL_METAMORPH, 50)
+    drained(att)
+scene "wise" "metamorph" seeds=2
+    char_set_skills_base(att, SKILL_METAMORPH, 50)
+    char_set_aff_abils_wis(att, 40)
+scene "very wise" "metamorph" seeds=1
+    char_set_skills_base(att, SKILL_METAMORPH, 50)
+    char_set_aff_abils_wis(att, 60)
+scene "foolish" "metamorph" seeds=4
+    char_set_skills_base(att, SKILL_METAMORPH, 50)
+    char_set_aff_abils_wis(att, 5)
+scene "not Anubis, watching the arena" "shimmer earth" seeds=1
+    char_prf_set(att, pref_flag::arenawatch, true)
+scene "Anubis, piloting" "shimmer namek" seeds=1
+    named(att, "Anubis")
+    char_plr_set(att, player_flag::piloting, true)
+scene "Anubis, in a tank" "shimmer namek" seeds=1
+    named(att, "Anubis")
+    char_plr_set(att, player_flag::healt, true)
+scene "Anubis, in a pocket dimension" "shimmer namek" seeds=1
+    named(att, "Anubis")
+    moved(att, 19810)
+scene "Anubis" "shimmer" seeds=1
+    named(att, "Anubis")
+scene "Anubis, drained" "shimmer namek" seeds=1
+    named(att, "Anubis")
+    drained(att)
+scene "Anubis" "shimmer nobody" seeds=1
+    named(att, "Anubis")
+scene "Anubis" "shimmer self" seeds=2
+    named(att, "Anubis")
+scene "Anubis" "shimmer planet-earth" seeds=1
+    named(att, "Anubis")
+scene "Anubis" "shimmer planet-konack" seeds=1
+    named(att, "Anubis")
+scene "Anubis" "shimmer afterlife" seeds=1
+    named(att, "Anubis")
+scene "Anubis" "shimmer planet-namek" seeds=1
+    named(att, "Anubis")
+    room_stock(10222)
+scene "Anubis" "shimmer planet-frigid" seeds=1
+    named(att, "Anubis")
+    room_stock(4017)
+scene "Anubis" "shimmer planet-vegeta" seeds=1
+    named(att, "Anubis")
+    room_stock(2200)
+scene "Anubis" "shimmer planet-aether" seeds=1
+    named(att, "Anubis")
+    room_stock(12024)
+scene "Anubis, fighting" "shimmer self" fighting seeds=4
+    named(att, "Anubis")
+scene "Anubis, fighting" "shimmer planet-earth" fighting seeds=4
+    named(att, "Anubis")
+scene "Anubis, fighting" "shimmer namek" fighting seeds=4
+    named(att, "Anubis")
+    away(victim)
+scene "Anubis, the victim away" "shimmer namek" seeds=1
+    named(att, "Anubis")
+    away(victim)
+scene "Anubis, grappling the victim" "shimmer namek" seeds=1
+    named(att, "Anubis")
+    grappled_by(victim, att)
+scene "Anubis, the victim immortal" "shimmer namek" seeds=1
+    named(att, "Anubis")
+    away(victim)
+    char_set_admlevel(victim, 1)
+scene "Anubis, the victim protected" "shimmer namek" seeds=1
+    named(att, "Anubis")
+    away(victim)
+    room_set_flag(300, room_flag::noinstant, true)
+scene "Anubis, grappling the dead" "shimmer namek" seeds=1
+    named(att, "Anubis")
+    away(victim)
+    grappled_by(helper, att)
+    char_aff_set(helper, aff_flag::spirit, true)
+scene "Anubis, dragging the dead" "shimmer namek" seeds=1
+    named(att, "Anubis")
+    away(victim)
+    char_set_drag(att, helper)
+    char_set_dragged(helper, att)
+    char_aff_set(helper, aff_flag::spirit, true)
+scene "Anubis, held by the dead" "shimmer namek" seeds=1
+    named(att, "Anubis")
+    away(victim)
+    grappled_by(att, helper)
+    char_aff_set(helper, aff_flag::spirit, true)
+scene "a human" "channel" seeds=1
+scene "a demon, drained" "channel" seeds=1
+    ruby_ready(att)
+    drained(att)
+scene "a demon without a ruby" "channel" seeds=1
+    char_set_race(att, RACE_DEMON)
+    char_set_skills_base(att, SKILL_STYLE, 100)
+scene "a demon with a hot ruby" "channel" seeds=1
+    ruby_ready(att, true)
+scene "a demon, away from lava" "channel" seeds=1
+    ruby_ready(att)
+    room_set_geffect(ARENA, 0)
+scene "a demon" "channel" seeds=2
+    ruby_ready(att)
+scene "a clumsy demon" "channel" seeds=4
+    ruby_ready(att)
+    char_set_skills_base(att, SKILL_STYLE, 40)
+scene "a human" "hydromancy" seeds=1
+scene "a tsuna, on land" "hydromancy" seeds=1
+    tsuna(att)
+    room_set_sector_type(ARENA, SECT_FIELD)
+scene "a tsuna, underwater" "hydromancy" seeds=1
+    tsuna(att)
+    room_set_sector_type(ARENA, SECT_UNDERWATER)
+scene "a tsuna, flooded" "hydromancy" seeds=1
+    tsuna(att)
+    room_set_sector_type(ARENA, SECT_FIELD)
+    room_set_geffect(ARENA, -3)
+scene "a drained tsuna" "hydromancy spike" seeds=1
+    tsuna(att)
+    drained(att)
+scene "a clever tsuna, drained" "hydromancy spike" seeds=1
+    tsuna(att)
+    char_set_aff_abils_intel(att, 100)
+    char_set_class_level(att, 100)
+    drained(att)
+scene "a tsuna, concentrating" "hydromancy spike" seeds=1
+    tsuna(att)
+    char_set_con_cooldown(att, 5)
+scene "a tsuna" "hydromancy" seeds=1
+    tsuna(att)
+scene "a tsuna" "hydromancy rain" seeds=1
+    tsuna(att)
+scene "a tsuna" "hydromancy spike" seeds=2
+    tsuna(att)
+scene "a tsuna, laden" "hydromancy spike" seeds=1
+    tsuna(att)
+    laden(att)
+scene "a middling tsuna" "hydromancy spike" seeds=2
+    tsuna(att, 60)
+scene "a poor tsuna" "hydromancy spike" seeds=4
+    tsuna(att, 10)
+scene "a tsuna" "hydromancy flood" seeds=1
+    tsuna(att)
+scene "a tsuna" "hydromancy flood north" seeds=1
+    tsuna(att)
+scene "a tsuna, by rooms" "hydromancy flood north" seeds=4
+    tsuna(att)
+    surrounded(SECT_FIELD)
+    char_set_race(helper, RACE_KANASSAN)
+    char_aff_set(att, aff_flag::flying, true)
+scene "a tsuna, by rooms, the victim balanced" "hydromancy flood north" seeds=2
+    tsuna(att)
+    surrounded(SECT_FIELD)
+    char_set_skills_base(victim, SKILL_BALANCE, 100)
+scene "a tsuna, by rooms, the victim a newbie" "hydromancy flood north" seeds=1
+    tsuna(att)
+    surrounded(SECT_FIELD)
+    char_set_class_level(victim, 1)
+scene "a poor tsuna, by rooms" "hydromancy flood north" seeds=4
+    tsuna(att, 10)
+    surrounded(SECT_FIELD)
+scene "not Levanthoth" "kanso namek" seeds=1
+scene "Levanthoth" "kanso nobody" seeds=1
+    named(att, "Levanthoth")
+scene "Levanthoth, an android by" "kanso android" seeds=1
+    named(att, "Levanthoth")
+    char_from_room(android)
+    char_to_room(android, ARENA)
+scene "Levanthoth, the victim a newbie" "kanso namek" seeds=1
+    named(att, "Levanthoth")
+    char_set_class_level(victim, 1)
+scene "Levanthoth, drained" "kanso namek" seeds=1
+    named(att, "Levanthoth")
+    char_set_aff_abils_intel(att, 50)
+    drained(att)
+scene "Levanthoth, dull" "kanso namek" seeds=2
+    named(att, "Levanthoth")
+    char_set_aff_abils_intel(att, 5)
+scene "Levanthoth, clever" "kanso namek" seeds=4
+    named(att, "Levanthoth")
+    char_set_aff_abils_intel(att, 100)
+    char_set_aff_abils_wis(att, 100)
+    char_set_conditions(att, THIRST, 47)
+scene "Levanthoth, clever, both a little thirsty" "kanso namek" seeds=2
+    named(att, "Levanthoth")
+    char_set_aff_abils_intel(att, 100)
+    char_set_conditions(att, THIRST, 10)
+    char_set_conditions(victim, THIRST, 24)
+scene "Levanthoth, clever, the victim parched" "kanso namek" seeds=2
+    named(att, "Levanthoth")
+    char_set_aff_abils_intel(att, 100)
+    char_set_conditions(victim, THIRST, 0)
+    char_aff_set(victim, aff_flag::para, true)
+scene "unskilled" "hayasa" seeds=1
+scene "fast already" "hayasa" seeds=1
+    char_set_skills_base(att, SKILL_HAYASA, 50)
+    char_aff_set(att, aff_flag::hayasa, true)
+scene "drained" "hayasa" seeds=1
+    char_set_skills_base(att, SKILL_HAYASA, 50)
+    drained(att)
+scene "a master" "hayasa" seeds=2
+    char_set_skills_base(att, SKILL_HAYASA, 100)
+scene "an expert" "hayasa" seeds=2
+    char_set_skills_base(att, SKILL_HAYASA, 85)
+scene "able" "hayasa" seeds=2
+    char_set_skills_base(att, SKILL_HAYASA, 60)
+scene "middling" "hayasa" seeds=2
+    char_set_skills_base(att, SKILL_HAYASA, 30)
+scene "a novice" "hayasa" seeds=2
+    char_set_skills_base(att, SKILL_HAYASA, 10)
+scene "unskilled" "ensnare namek" seeds=1
+scene "without silk" "ensnare namek" seeds=1
+    char_set_skills_base(att, SKILL_ENSNARE, 100)
+scene "with forged silk" "ensnare namek" seeds=1
+    char_set_skills_base(att, SKILL_ENSNARE, 100)
+    silk(att, 16703, true)
+scene "with silk" "ensnare" seeds=1
+    char_set_skills_base(att, SKILL_ENSNARE, 100)
+    silk(att)
+scene "with silk" "ensnare nobody" seeds=1
+    char_set_skills_base(att, SKILL_ENSNARE, 100)
+    silk(att)
+scene "with silk, the victim ensnared" "ensnare namek" seeds=1
+    char_set_skills_base(att, SKILL_ENSNARE, 100)
+    silk(att)
+    char_aff_set(victim, aff_flag::ensnared, true)
+scene "with silk, the victim armless" "ensnare namek" seeds=1
+    char_set_skills_base(att, SKILL_ENSNARE, 100)
+    silk(att)
+    char_set_limb_condition(victim, 0, 0)
+    char_set_limb_condition(victim, 1, 0)
+scene "clumsy, with silk" "ensnare namek" seeds=2
+    char_set_skills_base(att, SKILL_ENSNARE, 1)
+    silk(att)
+scene "with silk" "ensnare namek" seeds=4
+    char_set_skills_base(att, SKILL_ENSNARE, 100)
+    silk(att)
+scene "with silk, the victim zanzoken" "ensnare namek" seeds=1
+    char_set_skills_base(att, SKILL_ENSNARE, 100)
+    silk(att)
+    char_aff_set(victim, aff_flag::zanzoken, true)
+scene "with silk, both zanzoken" "ensnare namek" seeds=4
+    char_set_skills_base(att, SKILL_ENSNARE, 100)
+    silk(att)
+    char_aff_set(victim, aff_flag::zanzoken, true)
+    char_aff_set(att, aff_flag::zanzoken, true)
+scene "with silk, zanzoken" "ensnare namek" seeds=1
+    char_set_skills_base(att, SKILL_ENSNARE, 100)
+    silk(att)
+    char_aff_set(att, aff_flag::zanzoken, true)
+scene "a human" "adrenaline pl 10" seeds=1
+scene "a bio of arlian genes" "adrenaline" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_set_genome(att, 1, 6)
+scene "a bio of other genes" "adrenaline pl 10" seeds=1
+    char_set_race(att, RACE_BIO)
+    char_set_genome(att, 0, 2)
+    char_set_genome(att, 1, 3)
+scene "an arlian" "adrenaline pl 200" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+scene "an arlian, tired" "adrenaline pl 50" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    tired(att, 0)
+scene "an arlian, hurt" "adrenaline pl 10" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    decCurHealth(att, getMaxPL(att) / 2, 1)
+scene "an arlian" "adrenaline pl 10" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+scene "an arlian, spent" "adrenaline ki 10" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+    decCurKI(att, getMaxKI(att) / 2, 0)
+scene "an arlian" "adrenaline ki 10" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+scene "an arlian" "adrenaline st 10" seeds=1
+    char_set_race(att, RACE_ARLIAN)
+scene "unskilled" "fireshield" seeds=1
+scene "shielded" "fireshield" seeds=1
+    fireshielded(att)
+scene "in a barrier" "fireshield" seeds=1
+    char_set_skills_base(att, SKILL_FIRESHIELD, 80)
+    char_aff_set(att, aff_flag::sanctuary, true)
+scene "underwater" "fireshield" seeds=1
+    char_set_skills_base(att, SKILL_FIRESHIELD, 80)
+    room_set_sector_type(ARENA, SECT_UNDERWATER)
+scene "drained" "fireshield" seeds=1
+    char_set_skills_base(att, SKILL_FIRESHIELD, 80)
+    drained(att)
+scene "able" "fireshield" seeds=2
+    char_set_skills_base(att, SKILL_FIRESHIELD, 100)
+scene "clumsy" "fireshield" seeds=2
+    char_set_skills_base(att, SKILL_FIRESHIELD, 5)
+scene "unskilled" "warppool earth" seeds=1
+scene "grappling" "warppool earth" seeds=1
+    char_set_skills_base(att, SKILL_WARP, 100)
+    grappled_by(victim, att)
+scene "absorbing" "warppool earth" seeds=1
+    char_set_skills_base(att, SKILL_WARP, 100)
+    absorbed_by(victim, att)
+scene "sitting" "warppool earth" seeds=1
+    char_set_skills_base(att, SKILL_WARP, 100)
+    seated(att)
+scene "able" "warppool" seeds=1
+    char_set_skills_base(att, SKILL_WARP, 100)
+scene "drained" "warppool earth" seeds=1
+    char_set_skills_base(att, SKILL_WARP, 100)
+    drained(att)
+scene "on land" "warppool earth" seeds=1
+    char_set_skills_base(att, SKILL_WARP, 100)
+scene "at sea by Frigid" "warppool earth" seeds=2
+    at_sea(att, 4600)
+scene "at sea by Earth" "warppool earth" seeds=1
+    at_sea(att, 850)
+    room_set_flag(850, room_flag::earth, true)
+scene "at sea by Earth" "warppool frigid" seeds=1
+    at_sea(att, 850)
+    room_set_flag(4609, room_flag::frigid, true)
+scene "at sea by Kanassa" "warppool kanassa" seeds=1
+    at_sea(att, 15100)
+    room_set_flag(15100, room_flag::kanassa, true)
+scene "at sea by Kanassa" "warppool namek" seeds=1
+    at_sea(att, 15100)
+scene "at sea by Namek" "warppool namek" seeds=1
+    at_sea(att, ARENA)
+    room_set_flag(ARENA, room_flag::namek, true)
+    room_set_sector_type(ARENA, SECT_WATER_NOSWIM)
+scene "at sea by Aether" "warppool aether" seeds=1
+    at_sea(att, 12252)
+    room_set_flag(12252, room_flag::aether, true)
+scene "at sea by Aether" "warppool kanassa" seeds=1
+    at_sea(att, 12252)
+scene "at sea by Frigid" "warppool frigid" seeds=1
+    at_sea(att, 4609)
+    room_set_flag(4609, room_flag::frigid, true)
+scene "at sea by Frigid" "warppool aether" seeds=1
+    at_sea(att, 4609)
+scene "at sea" "warppool mars" seeds=1
+    at_sea(att, 13155)
+scene "clumsy at sea" "warppool namek" seeds=2
+    at_sea(att, 4600)
+    char_set_skills_base(att, SKILL_WARP, 1)
+scene "unskilled" "hyoga north" seeds=1
+scene "able, in peace" "hyoga north" seeds=1
+    char_set_skills_base(att, SKILL_HYOGA_KABE, 100)
+    room_set_flag(ARENA, room_flag::peaceful, true)
+scene "able, in space" "hyoga north" seeds=1
+    char_set_skills_base(att, SKILL_HYOGA_KABE, 100)
+    room_set_sector_type(ARENA, SECT_SPACE)
+scene "able, in the air" "hyoga north" seeds=1
+    char_set_skills_base(att, SKILL_HYOGA_KABE, 100)
+    room_set_sector_type(ARENA, SECT_FLYING)
+scene "able" "hyoga" seeds=1
+    char_set_skills_base(att, SKILL_HYOGA_KABE, 100)
+scene "able, drained" "hyoga north" seeds=1
+    char_set_skills_base(att, SKILL_HYOGA_KABE, 100)
+    drained(att)
+scene "able" "hyoga sideways" seeds=1
+    char_set_skills_base(att, SKILL_HYOGA_KABE, 100)
+scene "able" "hyoga N" seeds=1
+    char_set_skills_base(att, SKILL_HYOGA_KABE, 100)
+scene "able, by rooms" "hyoga n" seeds=2
+    char_set_skills_base(att, SKILL_HYOGA_KABE, 100)
+    surrounded(SECT_FIELD)
+scene "able, by rooms" "hyoga sw" seeds=1
+    char_set_skills_base(att, SKILL_HYOGA_KABE, 100)
+    surrounded(SECT_FIELD)
+    char_set_aff_abils_intel(att, 100)
+    char_set_aff_abils_wis(att, 100)
+scene "able, by rooms" "hyoga i" seeds=1
+    char_set_skills_base(att, SKILL_HYOGA_KABE, 100)
+    surrounded(SECT_FIELD)
+    char_set_aff_abils_intel(att, 30)
+    char_set_aff_abils_wis(att, 30)
+scene "able, by rooms" "hyoga O" seeds=1
+    char_set_skills_base(att, SKILL_HYOGA_KABE, 100)
+    surrounded(SECT_FIELD)
+    char_set_aff_abils_intel(att, 20)
+    char_set_aff_abils_wis(att, 15)
+scene "able, by rooms" "hyoga se" seeds=1
+    char_set_skills_base(att, SKILL_HYOGA_KABE, 100)
+    surrounded(SECT_FIELD)
+    char_set_aff_abils_intel(att, 12)
+    char_set_aff_abils_wis(att, 10)
+scene "able, by rooms" "hyoga ne" seeds=1
+    char_set_skills_base(att, SKILL_HYOGA_KABE, 100)
+    surrounded(SECT_FIELD)
+    char_set_aff_abils_intel(att, 8)
+    char_set_aff_abils_wis(att, 8)
+scene "able, by rooms" "hyoga nw" seeds=1
+    char_set_skills_base(att, SKILL_HYOGA_KABE, 100)
+    surrounded(SECT_FIELD)
+    char_set_aff_abils_intel(att, 1)
+    char_set_aff_abils_wis(att, 1)
+scene "able, by rooms" "hyoga e" seeds=1
+    char_set_skills_base(att, SKILL_HYOGA_KABE, 100)
+    surrounded(SECT_FIELD)
+scene "able, by rooms" "hyoga s" seeds=1
+    char_set_skills_base(att, SKILL_HYOGA_KABE, 100)
+    surrounded(SECT_FIELD)
+scene "able, by rooms" "hyoga w" seeds=1
+    char_set_skills_base(att, SKILL_HYOGA_KABE, 100)
+    surrounded(SECT_FIELD)
+scene "able, by rooms" "hyoga u" seeds=1
+    char_set_skills_base(att, SKILL_HYOGA_KABE, 100)
+    surrounded(SECT_FIELD)
+scene "able, by rooms" "hyoga d" seeds=1
+    char_set_skills_base(att, SKILL_HYOGA_KABE, 100)
+    surrounded(SECT_FIELD)
+scene "able, by a peaceful room" "hyoga n" seeds=1
+    char_set_skills_base(att, SKILL_HYOGA_KABE, 100)
+    surrounded(SECT_FIELD)
+    room_set_flag(51, room_flag::peaceful, true)
+scene "able, by a wall" "hyoga n" seeds=1
+    char_set_skills_base(att, SKILL_HYOGA_KABE, 100)
+    surrounded(SECT_FIELD)
+    let wall = read_object(79)
+    obj_set_cost(wall, SOUTH)
+    obj_to_room(wall, 51)
+scene "able, by a wall the other way" "hyoga n" seeds=1
+    char_set_skills_base(att, SKILL_HYOGA_KABE, 100)
+    surrounded(SECT_FIELD)
+    let wall = read_object(79)
+    obj_set_cost(wall, EAST)
+    obj_to_room(wall, 51)
+scene "clumsy, by rooms" "hyoga n" seeds=4
+    char_set_skills_base(att, SKILL_HYOGA_KABE, 20)
+    spirited(att, 10000000)
+    surrounded(SECT_FIELD)
+scene "unskilled" "dimizu" seeds=1
+scene "able, flooded" "dimizu" seeds=1
+    char_set_skills_base(att, SKILL_DIMIZU, 100)
+    room_set_geffect(ARENA, -3)
+scene "able, underwater" "dimizu" seeds=1
+    char_set_skills_base(att, SKILL_DIMIZU, 100)
+    room_set_sector_type(ARENA, SECT_UNDERWATER)
+scene "able, in space" "dimizu" seeds=1
+    char_set_skills_base(att, SKILL_DIMIZU, 100)
+    room_set_flag(ARENA, room_flag::space, true)
+scene "able, drained" "dimizu" seeds=1
+    char_set_skills_base(att, SKILL_DIMIZU, 100)
+    drained(att)
+scene "able" "dimizu" seeds=2
+    char_set_skills_base(att, SKILL_DIMIZU, 100)
+scene "clumsy" "dimizu" seeds=2
+    char_set_skills_base(att, SKILL_DIMIZU, 1)
+scene "dead" "stake" seeds=1
+    char_aff_set(att, aff_flag::spirit, true)
+scene "in an immortal room" "stake" seeds=1
+    moved(att, 5)
+scene "alive" "stake" seeds=1
+
+# misc/crafting.cpp
+scene "away from the shop" "restring item70" seeds=1
+scene "at the shop, poor" "restring item70" seeds=1
+    moved(att, 180)
+scene "at the shop" "restring nothing" seeds=1
+    moved(att, 180)
+    char_set_gold(att, 6000)
+scene "at the shop" "restring item70" seeds=1
+    moved(att, 180)
+    char_set_gold(att, 6000)
+    holding(att, "item70")
+scene "at the shop, with a custom piece" "restring item70" seeds=1
+    moved(att, 180)
+    char_set_gold(att, 6000)
+    obj_extra_set(holding(att, "item70"), extra_flag::custom, true)
+scene "a mob at the shop restringing" "restring" seeds=1
+    room_stock(180)
+    let mob = read_mobile(310)
+    char_to_room(mob, 180)
+    char_set_gold(mob, 6000)
+    obj_to_char(read_object(70), mob)
+    command_interpreter(mob, "restring item70")
+scene "fishing" "fish" seeds=1
+scene "fishing" "fish reel" seeds=1
+scene "fishing already" "fish cast" seeds=1
+    char_plr_set(att, player_flag::fishing, true)
+scene "away from water" "fish cast" seeds=1
+scene "by water, flying" "fish cast" seeds=1
+    angler(att)
+    char_aff_set(att, aff_flag::flying, true)
+scene "by water, fighting" "fish cast" fighting seeds=1
+    angler(att)
+scene "by water without a pole" "fish cast" seeds=1
+    room_set_flag(ARENA, room_flag::fishing, true)
+scene "by water with a stick" "fish cast" seeds=1
+    room_set_flag(ARENA, room_flag::fishing, true)
+    wearing(att, "stick", WEAR_WIELD2, ITEM_OTHER)
+scene "by water, unbaited" "fish cast" seeds=1
+    angler(att, 0)
+scene "by water" "fish cast" seeds=1
+    angler(att)
+scene "not fishing" "fish hook" seeds=1
+scene "fishing, nothing biting" "fish hook" seeds=1
+    char_plr_set(att, player_flag::fishing, true)
+    char_set_fishstate(att, FISH_NOFISH)
+scene "fishing, reeling" "fish hook" seeds=1
+    char_plr_set(att, player_flag::fishing, true)
+    char_set_fishstate(att, FISH_REELING)
+scene "fishing, hooked" "fish hook" seeds=1
+    char_plr_set(att, player_flag::fishing, true)
+    char_set_fishstate(att, FISH_HOOKED)
+scene "fishing, a bite" "fish hook" seeds=4
+    char_plr_set(att, player_flag::fishing, true)
+    char_set_fishstate(att, FISH_BITE)
+    char_set_accuracy(att, 60)
+scene "without a pole" "fish apply worm" seeds=1
+scene "with a stick" "fish apply worm" seeds=1
+    wearing(att, "stick", WEAR_WIELD2, ITEM_OTHER)
+scene "with a baited pole" "fish apply worm" seeds=1
+    angler(att)
+scene "with a pole" "fish apply" seeds=1
+    angler(att, 0)
+scene "with a pole" "fish apply worm" seeds=1
+    angler(att, 0)
+scene "with a pole and a stone" "fish apply worm" seeds=1
+    angler(att, 0)
+    holding(att, "worm")
+scene "with a pole and bait" "fish apply worm" seeds=1
+    angler(att, 0)
+    obj_set_cost(holding(att, "worm", ITEM_FISHBAIT), 7)
+scene "not fishing" "fish stop" seeds=1
+scene "fishing" "fish stop" seeds=1
+    char_plr_set(att, player_flag::fishing, true)
+scene "fishing out of water" "fish stop" seeds=1
+    fishing(att, FISH_NOFISH, 40)
+scene "fishing without a pole" "fish stop" seeds=1
+    room_set_flag(ARENA, room_flag::fishing, true)
+    fishing(att, FISH_NOFISH, 40)
+scene "fishing, waiting" "fish stop" seeds=8
+    angler(att)
+    fishing(att, FISH_NOFISH, 40)
+scene "fishing in the sea, waiting" "fish stop" seeds=8
+    angler(att, 5, false)
+    fishing(att, FISH_NOFISH, 40)
+scene "fishing, a bite" "fish stop" seeds=6
+    angler(att)
+    fishing(att, FISH_BITE, 40)
+scene "fishing, hooked" "fish stop" seeds=6
+    angler(att)
+    fishing(att, FISH_HOOKED, 40)
+scene "fishing, reeling" "fish stop" seeds=8
+    angler(att)
+    fishing(att, FISH_REELING, 40, 90)
+scene "fishing, reeling, middling" "fish stop" seeds=4
+    angler(att)
+    fishing(att, FISH_REELING, 2, 50)
+scene "fishing, reeling, poor" "fish stop" seeds=4
+    angler(att)
+    fishing(att, FISH_REELING, 2, 10)
+scene "fishing, reeling, a long while" "fish stop" seeds=200
+    angler(att)
+    fishing(att, FISH_REELING, 40, 90)
+scene "fishing in earth's fresh water, landing it, unstocked" "fish stop" seeds=1
+    room_set_flag(ARENA, room_flag::fishing, true)
+    room_set_flag(ARENA, room_flag::fishfresh, true)
+    room_set_flag(ARENA, room_flag::earth, true)
+    obj_set_value(wearing(att, "pole", WEAR_WIELD2, ITEM_FISHPOLE), 0, 5)
+    fishing(att, FISH_REELING, 0, 100)
+scene "fishing in earth's fresh water, landing it" "fish stop" seeds=6
+    angler(att)
+    fishing(att, FISH_REELING, 0, 100)
+scene "fishing in earth's fresh water, landing it clumsily" "fish stop" seeds=6
+    angler(att, 0)
+    fishing(att, FISH_REELING, 0, 50)
+scene "fishing in earth's fresh water, landing it badly" "fish stop" seeds=6
+    angler(att, 0)
+    fishing(att, FISH_REELING, 0, 1)
+scene "fishing in aether's fresh water, landing it" "fish stop" seeds=4
+    angler(att, 200, true, room_flag::aether)
+    fishing(att, FISH_REELING, 0, 100)
+scene "fishing in earth's sea, landing it" "fish stop" seeds=4
+    angler(att, 100, false)
+    fishing(att, FISH_REELING, 0, 100)
+scene "fishing in namek's sea, landing it" "fish stop" seeds=4
+    angler(att, 100, false, room_flag::namek)
+    fishing(att, FISH_REELING, 0, 100)
+scene "fishing nowhere in particular, landing it" "fish stop" seeds=2
+    angler(att, 5, false, std::nullopt)
+    fishing(att, FISH_REELING, 0, 100)
+scene "unskilled" "extract plant" seeds=1
+scene "an extractor" "extract" seeds=1
+    char_set_skills_base(att, SKILL_EXTRACT, 100)
+scene "an extractor" "extract combine" seeds=1
+    char_set_skills_base(att, SKILL_EXTRACT, 100)
+scene "an extractor with one bottle" "extract combine bottle bottle2" seeds=1
+    char_set_skills_base(att, SKILL_EXTRACT, 100)
+    holding_as(att, "bottle", 3424)
+scene "an extractor with two things" "extract combine bottle jar" seeds=1
+    char_set_skills_base(att, SKILL_EXTRACT, 100)
+    holding(att, "bottle")
+    holding_as(att, "jar", 3424)
+scene "an extractor with a bottle and a thing" "extract combine bottle jar" seeds=1
+    char_set_skills_base(att, SKILL_EXTRACT, 100)
+    holding_as(att, "bottle", 3424)
+    holding(att, "jar")
+scene "an extractor with an empty bottle" "extract combine bottle jar" seeds=1
+    char_set_skills_base(att, SKILL_EXTRACT, 100)
+    holding_as(att, "bottle", 3424)
+    obj_set_value(holding_as(att, "jar", 3424), 6, 5)
+scene "an extractor with an empty jar" "extract combine bottle jar" seeds=1
+    char_set_skills_base(att, SKILL_EXTRACT, 100)
+    obj_set_value(holding_as(att, "bottle", 3424), 6, 5)
+    holding_as(att, "jar", 3424)
+scene "an extractor, the bottle fuller" "extract combine bottle jar" seeds=1
+    char_set_skills_base(att, SKILL_EXTRACT, 100)
+    obj_set_value(holding_as(att, "bottle", 3424), 6, 20)
+    obj_set_value(holding_as(att, "jar", 3424), 6, 10)
+scene "an extractor, the jar fuller" "extract combine bottle jar" seeds=1
+    char_set_skills_base(att, SKILL_EXTRACT, 100)
+    obj_set_value(holding_as(att, "bottle", 3424), 6, 5)
+    obj_set_value(holding_as(att, "jar", 3424), 6, 10)
+scene "an extractor, the jar much fuller" "extract combine bottle jar" seeds=1
+    char_set_skills_base(att, SKILL_EXTRACT, 100)
+    obj_set_value(holding_as(att, "bottle", 3424), 6, 10)
+    obj_set_value(holding_as(att, "jar", 3424), 6, 20)
+scene "an extractor" "extract plant" seeds=1
+    char_set_skills_base(att, SKILL_EXTRACT, 100)
+scene "an extractor with a stone" "extract plant" seeds=1
+    char_set_skills_base(att, SKILL_EXTRACT, 100)
+    holding(att, "plant")
+scene "an extractor with an unripe plant" "extract plant" seeds=1
+    char_set_skills_base(att, SKILL_EXTRACT, 100)
+    let p = holding_as(att, "plant", 3425)
+    obj_set_value(p, VAL_MAXMATURE, 5)
+    obj_set_value(p, VAL_MATURITY, 2)
+scene "an extractor with a plant" "extract plant" seeds=1
+    char_set_skills_base(att, SKILL_EXTRACT, 100)
+    holding_as(att, "plant", 3425)
+scene "a drained extractor with a plant" "extract plant" seeds=1
+    char_set_skills_base(att, SKILL_EXTRACT, 100)
+    holding_as(att, "plant", 3425)
+    holding_as(att, "bottle", 3423)
+    drained(att)
+scene "an extractor with a plant" "extract plant" seeds=2
+    char_set_skills_base(att, SKILL_EXTRACT, 100)
+    spirited(att, 10000000)
+    holding_as(att, "plant", 3425)
+    holding_as(att, "bottle", 3423)
+scene "an extractor with a plant, nearly full" "extract plant" seeds=2
+    char_set_skills_base(att, SKILL_EXTRACT, 100)
+    spirited(att, 10000000)
+    holding_as(att, "plant", 3425)
+    obj_set_value(holding_as(att, "bottle", 3423), 6, 22)
+scene "a clumsy extractor with a plant" "extract plant" seeds=2
+    char_set_skills_base(att, SKILL_EXTRACT, 1)
+    spirited(att, 10000000)
+    holding_as(att, "plant", 3425)
+    holding_as(att, "bottle", 3423)
+scene "unskilled" "runic namek kenaz" seeds=1
+scene "a writer, fighting" "runic namek kenaz" fighting seeds=1
+    runic(att)
+scene "a writer" "runic" seeds=1
+    runic(att)
+scene "a novice writer" "runic namek" seeds=1
+    runic(att, 24, 10)
+scene "a writer without ink" "runic namek kenaz" seeds=1
+    runic(att, -1)
+scene "a writer without a brush" "runic namek kenaz" seeds=1
+    char_set_skills_base(att, SKILL_RUNIC, 100)
+    obj_set_value(holding_as(att, "bottle", 3424), 6, 10)
+scene "a writer" "runic nobody kenaz" seeds=1
+    runic(att)
+scene "a drained writer" "runic namek kenaz" seeds=1
+    runic(att)
+    drained(att)
+scene "a clumsy writer" "runic namek kenaz" seeds=8
+    runic(att, 24, 1)
+scene "a writer" "runic namek nauthiz" seeds=1
+    runic(att)
+scene "a novice writer" "runic namek nauthiz" seeds=1
+    runic(att, 24, 30)
+scene "a hoshijin writer" "runic self kenaz" seeds=1
+    runic(att)
+    char_set_race(att, RACE_HOSHIJIN)
+scene "a writer" "runic self kenaz" seeds=1
+    runic(att)
+scene "a writer, short of ink" "runic namek kenaz" seeds=1
+    runic(att, 3)
+scene "a writer" "runic namek Kenaz" seeds=1
+    runic(att)
+scene "a writer, short of ink" "runic self algiz" seeds=1
+    runic(att, 3)
+scene "a writer" "runic self algiz" seeds=1
+    runic(att)
+scene "a writer" "runic namek algiz" seeds=1
+    runic(att, 4)
+scene "a writer, short of ink" "runic self oagaz" seeds=1
+    runic(att, 3)
+scene "a writer" "runic self oagaz" seeds=1
+    runic(att, 5)
+scene "a writer" "runic namek oagaz" seeds=1
+    runic(att)
+scene "a writer, short of ink" "runic self laguz" seeds=1
+    runic(att, 3)
+scene "a writer" "runic self laguz" seeds=1
+    runic(att)
+scene "a writer" "runic namek laguz" seeds=1
+    runic(att)
+scene "a writer, short of ink" "runic self wunjo" seeds=1
+    runic(att, 3)
+scene "a writer" "runic self wunjo" seeds=1
+    runic(att)
+scene "a writer" "runic namek wunjo" seeds=1
+    runic(att)
+scene "a writer, short of ink" "runic self purisaz" seeds=1
+    runic(att, 3)
+scene "a writer" "runic self purisaz" seeds=1
+    runic(att)
+scene "a writer" "runic namek purisaz" seeds=1
+    runic(att)
+scene "a novice writer" "runic namek purisaz" seeds=4
+    runic(att, 24, 10)
+    char_set_race(att, RACE_HOSHIJIN)
+scene "a novice writer" "runic self purisaz" seeds=4
+    runic(att, 24, 10)
+    char_set_race(att, RACE_HOSHIJIN)
+scene "a writer, short of ink" "runic self gebo" seeds=1
+    runic(att, 5)
+scene "a writer" "runic self gebo" seeds=1
+    runic(att, 12)
+scene "a writer" "runic namek gebo" seeds=1
+    runic(att)
+scene "a writer, the bottle emptied" "runic self kenaz" seeds=1
+    runic(att, 3)
+scene "a writer, the bottle emptied" "runic namek kenaz" seeds=1
+    runic(att, 3)
+scene "a writer, the bottle emptied" "runic self algiz" seeds=1
+    runic(att, 4)
+scene "a writer, the bottle emptied" "runic namek algiz" seeds=1
+    runic(att, 4)
+scene "a writer, the bottle emptied" "runic self oagaz" seeds=1
+    runic(att, 5)
+scene "a writer, the bottle emptied" "runic namek oagaz" seeds=1
+    runic(att, 5)
+scene "a writer, the bottle emptied" "runic self laguz" seeds=1
+    runic(att, 6)
+scene "a writer, the bottle emptied" "runic namek laguz" seeds=1
+    runic(att, 6)
+scene "a writer, the bottle emptied" "runic self wunjo" seeds=1
+    runic(att, 6)
+scene "a writer, the bottle emptied" "runic namek wunjo" seeds=1
+    runic(att, 6)
+scene "a writer, the bottle emptied" "runic self purisaz" seeds=1
+    runic(att, 6)
+scene "a writer, the bottle emptied" "runic namek purisaz" seeds=1
+    runic(att, 6)
+scene "a writer, the bottle emptied" "runic self gebo" seeds=1
+    runic(att, 12)
+scene "a writer, the bottle emptied" "runic namek gebo" seeds=1
+    runic(att, 12)
+scene "a clumsy writer, nearly out of ink" "runic namek kenaz" seeds=8
+    runic(att, 1, 1)
+scene "unskilled" "resize item70 small" seeds=1
+scene "a builder" "resize item70 small" seeds=1
+    char_set_skills_base(att, SKILL_BUILD, 50)
+scene "a master builder" "resize item70" seeds=1
+    char_set_skills_base(att, SKILL_BUILD, 100)
+scene "a master builder" "resize ring small" seeds=1
+    char_set_skills_base(att, SKILL_BUILD, 100)
+scene "a master builder" "resize ring small" seeds=1
+    char_set_skills_base(att, SKILL_BUILD, 100)
+    holding(att, "ring")
+scene "a tired master builder" "resize ring small" seeds=1
+    char_set_skills_base(att, SKILL_BUILD, 100)
+    ring(att, {})
+    tired(att, 0)
+scene "a master builder" "resize ring small" seeds=1
+    char_set_skills_base(att, SKILL_BUILD, 100)
+    obj_set_size(ring(att, {}), SIZE_MEDIUM)
+scene "a master builder" "resize ring small" seeds=1
+    char_set_skills_base(att, SKILL_BUILD, 100)
+    obj_set_size(ring(att, {}), SIZE_SMALL)
+scene "a master builder" "resize ring medium" seeds=1
+    char_set_skills_base(att, SKILL_BUILD, 100)
+    obj_set_size(ring(att, {}), SIZE_SMALL)
+scene "a master builder" "resize ring medium" seeds=1
+    char_set_skills_base(att, SKILL_BUILD, 100)
+    obj_set_size(ring(att, {}), SIZE_MEDIUM)
+scene "a master builder" "resize ring large" seeds=1
+    char_set_skills_base(att, SKILL_BUILD, 100)
+    ring(att, {})
+scene "armless" "dig" seeds=1
+    char_set_limb_condition(att, 0, 0)
+    char_set_limb_condition(att, 1, 0)
+scene "grappling" "dig" seeds=1
+    grappled_by(victim, att)
+scene "absorbing" "dig" seeds=1
+    absorbed_by(victim, att)
+scene "digging" "dig" seeds=1
+scene "on stone" "dig bury item70" seeds=1
+    room_set_sector_type(ARENA, SECT_CITY)
+scene "on a field" "dig bury" seeds=1
+    room_set_sector_type(ARENA, SECT_FIELD)
+scene "on a field" "dig bury stone" seeds=1
+    room_set_sector_type(ARENA, SECT_FIELD)
+scene "on a field" "dig bury stone" seeds=1
+    room_set_sector_type(ARENA, SECT_FIELD)
+    holding(att, "stone")
+scene "in a desert" "dig bury stone" seeds=1
+    room_set_sector_type(ARENA, SECT_DESERT)
+    holding(att, "stone")
+scene "on a hill, by a buried thing" "dig bury stone" seeds=1
+    room_set_sector_type(ARENA, SECT_HILLS)
+    holding(att, "stone")
+    obj_extra_set(thing_here("box", ITEM_OTHER), extra_flag::buried, true)
+scene "in a forest" "dig uncover" seeds=1
+    room_set_sector_type(ARENA, SECT_FOREST)
+scene "in a forest, by a buried thing" "dig uncover" seeds=1
+    room_set_sector_type(ARENA, SECT_FOREST)
+    obj_extra_set(thing_here("box", ITEM_OTHER), extra_flag::buried, true)
+scene "in a desert, by a buried thing" "dig uncover" seeds=1
+    room_set_sector_type(ARENA, SECT_DESERT)
+    obj_extra_set(thing_here("box", ITEM_OTHER), extra_flag::buried, true)
+scene "on a mountain" "dig around" seeds=1
+    room_set_sector_type(ARENA, SECT_MOUNTAIN)
+scene "unskilled" "silk" seeds=1
+scene "a spinner" "silk" seeds=1
+    char_set_skills_base(att, SKILL_SILK, 100)
+scene "a spinner" "silk knit" seeds=1
+    char_set_skills_base(att, SKILL_SILK, 100)
+scene "a spinner" "silk weave" seeds=1
+    char_set_skills_base(att, SKILL_SILK, 100)
+scene "a spinner without silk" "silk weave head" seeds=1
+    char_set_skills_base(att, SKILL_SILK, 100)
+scene "a spinner with forged silk" "silk weave head" seeds=1
+    char_set_skills_base(att, SKILL_SILK, 100)
+    silk(att, 16703, true)
+scene "a spinner" "silk weave scarf" seeds=1
+    char_set_skills_base(att, SKILL_SILK, 100)
+    silk(att)
+scene "a clumsy spinner" "silk weave head" seeds=2
+    char_set_skills_base(att, SKILL_SILK, 1)
+    silk(att)
+scene "a spinner, the best silk" "silk weave head" seeds=4
+    char_set_skills_base(att, SKILL_SILK, 100)
+    silk(att, 16708)
+scene "a spinner, fine silk" "silk weave wrist" seeds=4
+    char_set_skills_base(att, SKILL_SILK, 100)
+    silk(att, 16700)
+scene "a spinner, great silk" "silk weave belt" seeds=4
+    char_set_skills_base(att, SKILL_SILK, 100)
+    silk(att, 16701)
+scene "a spinner, good silk" "silk weave head" seeds=4
+    char_set_skills_base(att, SKILL_SILK, 100)
+    silk(att, 16702)
+scene "a spinner, decent silk" "silk weave wrist" seeds=4
+    char_set_skills_base(att, SKILL_SILK, 100)
+    silk(att, 16703)
+scene "a spinner, poor silk" "silk weave belt" seeds=4
+    char_set_skills_base(att, SKILL_SILK, 100)
+    silk(att, 16704)
+scene "a drained spinner" "silk bundle" seeds=1
+    char_set_skills_base(att, SKILL_SILK, 100)
+    drained(att)
+scene "a master spinner" "silk bundle" seeds=4
+    char_set_skills_base(att, SKILL_SILK, 100)
+scene "a fine spinner" "silk bundle" seeds=4
+    char_set_skills_base(att, SKILL_SILK, 95)
+scene "a good spinner" "silk bundle" seeds=4
+    char_set_skills_base(att, SKILL_SILK, 85)
+scene "a decent spinner" "silk bundle" seeds=4
+    char_set_skills_base(att, SKILL_SILK, 60)
+scene "a poor spinner" "silk bundle" seeds=4
+    char_set_skills_base(att, SKILL_SILK, 30)
+scene "a kurzak master spinner" "silk bundle" seeds=16
+    char_set_class(att, CLASS_KURZAK)
+    char_set_skills_base(att, SKILL_SILK, 100)
+scene "a kurzak good spinner" "silk bundle" seeds=16
+    char_set_class(att, CLASS_KURZAK)
+    char_set_skills_base(att, SKILL_SILK, 70)
+scene "a kurzak decent spinner" "silk bundle" seeds=16
+    char_set_class(att, CLASS_KURZAK)
+    char_set_skills_base(att, SKILL_SILK, 45)
+scene "a kurzak poor spinner" "silk bundle" seeds=2
+    char_set_class(att, CLASS_KURZAK)
+    char_set_skills_base(att, SKILL_SILK, 20)
+scene "away from a fire" "cook" seeds=1
+scene "unskilled, by a fire" "cook" seeds=1
+    thing_here("campfire", ITEM_CAMPFIRE)
+scene "a cook" "cook" seeds=1
+    cook(att, {})
+scene "a cook" "cook 0" seeds=1
+    cook(att, {})
+scene "a cook" "cook 18" seeds=1
+    cook(att, {})
+scene "a cook without anything" "cook 4" seeds=1
+    cook(att, {})
+scene "a cook without anything" "cook 5" seeds=1
+    cook(att, {})
+scene "a cook without anything" "cook 6" seeds=1
+    cook(att, {})
+scene "a cook without anything" "cook 7" seeds=1
+    cook(att, {})
+scene "a cook without anything" "cook 8" seeds=1
+    cook(att, {})
+scene "a cook without anything" "cook 9" seeds=1
+    cook(att, {})
+scene "a cook without anything" "cook 10" seeds=1
+    cook(att, {})
+scene "a cook without anything" "cook 12" seeds=1
+    cook(att, {})
+scene "a cook without anything" "cook 14" seeds=1
+    cook(att, {})
+scene "a cook without anything" "cook 15" seeds=1
+    cook(att, {})
+scene "a cook without anything" "cook 16" seeds=1
+    cook(att, {})
+scene "a cook without anything" "cook 17" seeds=1
+    cook(att, {})
+scene "a cook with half of it" "cook 6" seeds=1
+    cook(att, {RCP_CHILIPEPPER, RCP_TOMATO, RCP_TOMATO})
+scene "a cook with too much" "cook 2" seeds=1
+    cook(att, {RCP_TOMATO, RCP_TOMATO, RCP_TOMATO, RCP_POTATO})
+scene "a cook" "cook 1" seeds=2
+    cook(att, {RCP_NORMAL_MEAT})
+scene "a cook" "cook 2" seeds=1
+    cook(att, {RCP_TOMATO, RCP_TOMATO}, true)
+scene "a cook over a fire" "cook 2" seeds=1
+    cook(att, {RCP_TOMATO, RCP_TOMATO})
+scene "a cook" "cook 3" seeds=1
+    cook(att, {RCP_POTATO, RCP_POTATO}, true)
+scene "a cook" "cook 4" seeds=1
+    cook(att, {RCP_POTATO, RCP_TOMATO, RCP_CARROT, RCP_GREENBEAN, RCP_ONION}, true)
+scene "a cook" "cook 5" seeds=1
+    cook(att, {RCP_NORMAL_MEAT, RCP_POTATO, RCP_TOMATO, RCP_GARLIC}, true)
+scene "a cook" "cook 6" seeds=1
+    cook(att, {RCP_NORMAL_MEAT, RCP_CHILIPEPPER, RCP_CHILIPEPPER, RCP_CHILIPEPPER, RCP_CHILIPEPPER, RCP_TOMATO, RCP_TOMATO}, true)
+scene "a cook" "cook 7" seeds=1
+    cook(att, {RCP_FLOUNDER})
+scene "a cook" "cook 8" seeds=1
+    cook(att, {RCP_VALBISH})
+scene "a cook" "cook 9" seeds=1
+    cook(att, {RCP_SHADOWFISH})
+scene "a cook" "cook 10" seeds=1
+    cook(att, {RCP_TAMBOR})
+scene "a cook" "cook 11" seeds=1
+    cook(att, {RCP_RICE}, true)
+scene "a cook" "cook 12" seeds=1
+    cook(att, {RCP_RICE, RCP_NARRI}, true)
+scene "a cook" "cook 13" seeds=1
+    cook(att, {RCP_FLOUR}, true)
+scene "a cook" "cook 14" seeds=1
+    cook(att, {RCP_TOMATO, RCP_CUCUMBER, RCP_CARROT, RCP_LETTUCE}, true)
+scene "a cook" "cook 15" seeds=1
+    cook(att, {RCP_FLOUR, RCP_APPLEPLUM}, true)
+scene "a cook" "cook 16" seeds=1
+    cook(att, {RCP_FLOUR, RCP_FROZENBERRY}, true)
+scene "a cook" "cook 17" seeds=1
+    cook(att, {RCP_FLOUR, RCP_CARAMBOLA}, true)
+scene "a cook of recipes" "cook 1" seeds=1
+    cook(att, {RCP_NORMAL_MEAT})
+    char_set_bonuses(att, BONUS_RECIPE, 1)
+scene "a clumsy cook" "cook 1" seeds=2
+    cook(att, {RCP_NORMAL_MEAT}, false, 1)
+scene "feeding" "feed" seeds=1
+scene "feeding" "feed nobody senzu" seeds=1
+scene "feeding, an android by" "feed android senzu" seeds=1
+    char_from_room(android)
+    char_to_room(android, ARENA)
+scene "feeding without a bean" "feed namek senzu" seeds=1
+scene "feeding a stone" "feed namek senzu" seeds=1
+    holding(att, "senzu")
+scene "feeding a fake bean" "feed namek senzu" seeds=1
+    obj_extra_set(holding(att, "senzu", ITEM_POTION), extra_flag::forged, true)
+scene "feeding a broken bean" "feed namek senzu" seeds=1
+    obj_extra_set(holding(att, "senzu", ITEM_POTION), extra_flag::broken, true)
+scene "feeding the fighting" "feed namek senzu" seeds=1
+    holding(att, "senzu", ITEM_POTION)
+    set_fighting(victim, helper)
+scene "feeding a stranger" "feed namek senzu" seeds=1
+    holding(att, "senzu", ITEM_POTION)
+scene "feeding a follower, ungrouped" "feed namek senzu" seeds=1
+    holding(att, "senzu", ITEM_POTION)
+    add_follower(victim, att)
+scene "feeding another's follower" "feed namek senzu" seeds=1
+    holding(att, "senzu", ITEM_POTION)
+    group(helper, victim)
+    char_aff_set(att, aff_flag::group, true)
+scene "feeding the group" "feed namek senzu" seeds=1
+    holding(att, "senzu", ITEM_POTION)
+    group(att, victim)
+scene "decapitating" "decapitate" seeds=1
+scene "decapitating" "decapitate corpse" seeds=1
+scene "decapitating a headless corpse" "decapitate corpse" seeds=1
+    thing_here("headless corpse", ITEM_CONTAINER, {{VAL_CORPSE_HEAD, 0}})
+scene "decapitating by hand" "decapitate corpse" seeds=1
+    thing_here("corpse burnt bloody Bob", ITEM_CONTAINER, {{VAL_CORPSE_HEAD, 1}})
+scene "decapitating with a blade" "decapitate corpse" seeds=1
+    wield(att, TYPE_PIERCE - TYPE_HIT)
+    thing_here("corpse Bob", ITEM_CONTAINER, {{VAL_CORPSE_HEAD, 1}})
+scene "decapitating with a club" "decapitate corpse" seeds=1
+    wield(att, TYPE_BLUDGEON - TYPE_HIT)
+    thing_here("corpse Bob", ITEM_CONTAINER, {{VAL_CORPSE_HEAD, 1}})
+scene "decapitating with a dagger in the other hand" "decapitate corpse" seeds=1
+    off_hand(att, TYPE_STAB - TYPE_HIT)
+    thing_here("corpse Bob", ITEM_CONTAINER, {{VAL_CORPSE_HEAD, 1}})
+scene "decapitating with a club in the other hand" "decapitate corpse" seeds=1
+    off_hand(att, TYPE_BLUDGEON - TYPE_HIT)
+    thing_here("corpse Bob", ITEM_CONTAINER, {{VAL_CORPSE_HEAD, 1}})
