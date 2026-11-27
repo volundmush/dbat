@@ -10,6 +10,8 @@
  *   colour.jsonl   colourize(): @ codes to ANSI, or stripped
  *   io.jsonl       io/reader.hpp and io/paths.hpp: sscanf()-style numbers, ranges and floats, flag letters, fields,
  *                  text_reader and line_cursor over sample files, index files and player file paths
+ *   dg.jsonl       dg/program.hpp and dg/expr.hpp: each script's lines, errors and tree, for edge cases and every
+ *                  trigger in tests/scripts
  *   flags.jsonl    flag_set.hpp on every flag family: names, lookups and the name lists of word patterns, and
  *                  name_table.hpp's reads past the end
  *
@@ -18,6 +20,7 @@
  * byte b back as chr(b). Needs no data/ files and no world. The C++ is frozen, so the fixtures only change if this
  * file does.
  */
+#include <algorithm>
 #include <cfloat>
 #include <cmath>
 #include <climits>
@@ -34,6 +37,8 @@
 #include <string_view>
 #include <tuple>
 #include <utility>
+#include <variant>
+#include <memory>
 #include <vector>
 
 #include "dbat/args.hpp"
@@ -41,6 +46,7 @@
 #include "dbat/format.hpp"
 #include "dbat/game_world.hpp"
 #include "dbat/io/reader.hpp"
+#include "dbat/dg/program.hpp"
 #include "dbat/io/paths.hpp"
 #include "dbat/fileop.hpp"
 #include "dbat/random.hpp"
@@ -709,6 +715,137 @@ void io_cases(const std::filesystem::path &dir)
   std::printf("io.jsonl: %zu cases\n", f.cases());
 }
 
+/* ---- dg.jsonl ---- */
+
+std::string dg_template(const dg::text_template &t);
+
+std::string dg_var(const dg::var_ref &r)
+{
+  std::string chain = "[";
+  for (size_t i = 0; i < r.chain.size(); i++)
+    chain += (i ? "," : "") + std::string("[") + js(r.chain[i].subfield_so_far) + "," + js(r.chain[i].next_field) + "]";
+  return "{\"v\":" + js(r.name) + ",\"f\":" + js(r.field) + ",\"c\":" + chain + "],\"s\":" + dg_template(r.subfield) + "}";
+}
+
+std::string dg_template(const dg::text_template &t)
+{
+  std::string out = "[";
+  for (size_t i = 0; i < t.pieces.size(); i++) {
+    out += i ? "," : "";
+    if (const std::string *text = std::get_if<std::string>(&t.pieces[i].what))
+      out += js(*text);
+    else
+      out += dg_var(std::get<dg::var_ref>(t.pieces[i].what));
+  }
+  return out + "]";
+}
+
+std::string dg_expr(const dg::expression &e)
+{
+  using k = dg::expression::kind;
+  std::string ops = "[";
+  for (size_t i = 0; i < e.operands.size(); i++)
+    ops += (i ? "," : "") + dg_expr(e.operands[i]);
+  ops += "]";
+  if (e.what == k::text)
+    return "{\"k\":\"text\",\"t\":" + dg_template(e.text) + "}";
+  if (e.what == k::group)
+    return "{\"k\":\"group\",\"o\":" + ops + "}";
+  return "{\"k\":\"op\",\"op\":" + js(e.op) + ",\"o\":" + ops + "}";
+}
+
+std::string dg_block(const dg::block &b)
+{
+  std::string out = "[";
+  for (size_t i = 0; i < b.size(); i++) {
+    out += i ? "," : "";
+    std::visit(
+        [&](const auto &n) {
+          using T = std::decay_t<decltype(n)>;
+          if constexpr (std::is_same_v<T, dg::command_node>)
+            out += std::format(R"({{"n":"cmd","l":{},"t":)", n.line) + dg_template(n.command) + "}";
+          else if constexpr (std::is_same_v<T, dg::if_node>) {
+            std::string br = "[";
+            for (size_t j = 0; j < n.branches.size(); j++) {
+              const auto &x = n.branches[j];
+              br += (j ? "," : "") + std::format(R"({{"l":{},"tests":{},"c":)", x.line, x.tests) + dg_expr(x.condition) +
+                    ",\"b\":" + dg_block(x.body) + "}";
+            }
+            out += "{\"n\":\"if\",\"br\":" + br + "],\"end\":" + std::to_string(n.end) + "}";
+          } else if constexpr (std::is_same_v<T, dg::while_node>)
+            out += std::format(R"({{"n":"while","l":{},"c":)", n.line) + dg_expr(n.condition) + ",\"b\":" + dg_block(n.body) +
+                   ",\"done\":" + std::to_string(n.done) + "}";
+          else if constexpr (std::is_same_v<T, dg::switch_node>) {
+            std::string labels = "[";
+            for (size_t j = 0; j < n.labels.size(); j++)
+              labels += (j ? "," : "") + std::format(R"([{},{},{},{}])", n.labels[j].line, n.labels[j].is_default,
+                                                     js(n.labels[j].value), n.labels[j].at);
+            out += std::format(R"({{"n":"switch","l":{},"c":)", n.line) + dg_expr(n.subject) + ",\"b\":" + dg_block(n.body) +
+                   ",\"labels\":" + labels + "],\"done\":" + std::to_string(n.done) + "}";
+          } else
+            out += std::format(R"({{"n":"break","l":{}}})", n.line);
+        },
+        b[i].what);
+  }
+  return out + "]";
+}
+
+void dg_case(fixture_file &f, std::string_view script, std::string_view if_empty)
+{
+  std::shared_ptr<const dg::program> p = dg::lex(script, if_empty);
+  std::string lines = "[";
+  for (size_t i = 0; i < p->lines.size(); i++) {
+    const dg::line &l = p->lines[i];
+    lines += (i ? "," : "") + std::format("[{},{},{},{},{},{},{}]", l.number, js(l.text), l.indent, static_cast<int>(l.kw),
+                                          l.arg, js(l.argument()), js(dg::keyword_name(l.kw)));
+  }
+  std::string errors = "[";
+  for (size_t i = 0; i < p->errors.size(); i++)
+    errors += (i ? "," : "") + std::format("[{},{}]", p->errors[i].line, js(p->errors[i].message));
+  f.line("lex", {js(script), js(if_empty)}, dg_block(p->body),
+         ",\"lines\":" + lines + "],\"errors\":" + errors + "],\"script\":" + js(p->script()));
+}
+
+void dg_cases(const std::filesystem::path &dir)
+{
+  fixture_file f(dir, "dg.jsonl");
+  for (std::string_view script :
+       {"", "\r\n\r\n", "say hi", "  say hi  \r\n\tsay there\r\n", "* comment\nsay x", "if %x% == 1\n say y\nend",
+        "If(%x%)\nelse\nEND", "if\nend", "else\n", "end", "done", "break", "while 1\nbreak\ndone", "while %a% < 3\n eval a %a% + 1\n done",
+        "switch %x%\ncase 1\n say one\n break\ndefault\n say other\ndone", "case 2", "switch %y%\n if 1\n case 3\n end\ndone",
+        "if 1\nelseif\nelse x\nend y", "if 1", "while 1", "switch 1", "ending", "if%x%", "iffy 1", "wait 5 s", "wait until 14:30",
+        "wait UNTIL 14:30", "wait -5", "wait +5 s", "wait until -3", "wait   7", "wait soon", "wait %t%", "wait", "WAIT 3", "%echo% %actor.name% says %self.room.vnum%",
+        "%a.b.c.d%", "%x.y(1,2)%", "%x.y(%z.w(3)%)%", "%%literal%%", "trailing %", "%unclosed", "%a.b(c%", "%a(.b%",
+        "eval x (1 + 2) * 3", "if (%a% && (%b% || %c%)) == 1\nend", "if \"a || b\" == %x%\nend", "if !%x%\nend",
+        "if %x% /= foo\nend", "if (unclosed\nend", "if (\nend", "if a \\\" b\nend", "if 1 - - 2\nend", "if   \nend",
+        "set x 1\r\nset y 2\n\n\nsay %x%%y%", "\tif 1\t\n\tend\t", "else if 1\nend", "if 1\nelse\nelse\nend"})
+    dg_case(f, script, "* Empty script");
+  dg_case(f, "", "* No script");
+
+  /* every trigger in tests/scripts, as the trigger loader reads it */
+  std::vector<std::filesystem::path> files;
+  for (const auto &entry : std::filesystem::directory_iterator(DBAT_GOLDEN_SCRIPTS))
+    if (entry.path().extension() == ".trg")
+      files.push_back(entry.path());
+  std::ranges::sort(files); /* the directory's own order isn't fixed */
+  for (const std::filesystem::path &file : files) {
+    io::loaded<io::text_reader> in = io::text_reader::open(file);
+    while (in) {
+      std::optional<std::string_view> head = in->line();
+      if (!head || head->starts_with('$'))
+        break;
+      std::string what = std::string(*head);
+      if (!in->tilde_string(what) || !in->line() || !in->tilde_string(what))
+        break;
+      io::loaded<std::string> script = in->tilde_string(what);
+      if (!script)
+        break;
+      dg_case(f, *script, "* Empty script");
+    }
+  }
+  std::printf("dg.jsonl: %zu cases\n", f.cases());
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -729,5 +866,6 @@ int main(int argc, char **argv)
   colour(dir);
   flags(dir);
   io_cases(dir);
+  dg_cases(dir);
   return 0;
 }

@@ -35,12 +35,14 @@ from dbat.consts import (
     wear_flag,
     zone_flag,
 )
+from dbat.dg.program import program
 from dbat.flag_set import flag_set
 from dbat.registry import id_list, id_table, vnum_table
 from dbat.util.formatting import Char
 from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, room_vnum, shop_vnum, trig_vnum, zone_vnum
 
 __all__ = [
+    "SIZEOF",
     "GameWorld",
     "abil_data",
     "account",
@@ -120,6 +122,88 @@ __all__ = [
     "weather_data",
     "zone_data",
 ]
+
+# Each struct's sizeof() in the C++ (64-bit Linux), for the boot's logs of how much memory records take
+SIZEOF: dict[str, int] = {
+    "account": 280,
+    "extra_descr_data": 64,
+    "obj_affected_type": 12,
+    "affected_type": 20,
+    "assembly_data": 32,
+    "component_data": 8,
+    "ban_list_element": 88,
+    "board_msg": 120,
+    "board_memory": 48,
+    "board_info": 2456,
+    "aging_data": 48,
+    "command_info": 56,
+    "alias_data": 72,
+    "time_data": 40,
+    "pclean_criteria_data": 8,
+    "abil_data": 6,
+    "skill_data": 3,
+    "player_special_data": 1632,
+    "mob_special_data": 32,
+    "char_data": 1800,
+    "transform_bonus": 112,
+    "transforms_available": 16,
+    "weather_data": 16,
+    "time_info_data": 16,
+    "chargen_draft": 52,
+    "pobj_order": 152,
+    "txt_line": 40,
+    "txt_q": 88,
+    "output_buffer": 40,
+    "descriptor_data": 1216,
+    "act_msgs": 56,
+    "con_state": 32,
+    "game_data": 168,
+    "crash_save_data": 28,
+    "room_numbers": 36,
+    "game_operation": 224,
+    "autowiz_data": 8,
+    "tick_data": 36,
+    "advance_data": 2,
+    "creation_data": 4,
+    "config_data": 544,
+    "event": 32,
+    "queue": 160,
+    "q_element": 32,
+    "script_owner": 16,
+    "reset_com": 96,
+    "zone_data": 144,
+    "trig_data": 224,
+    "script_data": 64,
+    "wait_event_data": 24,
+    "script_memory": 48,
+    "run_result": 8,
+    "dg_run_ctx": 200,
+    "disabled_data": 56,
+    "feat_info": 24,
+    "spell_info_type": 432,
+    "attack_hit_type": 32,
+    "help_index_element": 72,
+    "room_direction_data": 136,
+    "room_data": 336,
+    "guild_data": 976,
+    "obj_spellbook_spell": 8,
+    "obj_data": 640,
+    "shop_buy_data": 40,
+    "shop_data": 392,
+    "stack_data": 404,
+    "house_control_rec": 216,
+    "house_control_file": 32,
+    "mail_letter": 56,
+    "mapstruct": 8,
+    "save_list_data": 8,
+    "GameWorld": 815912,
+    "player_index_element": 88,
+    "gauntlet_mob": 8,
+    "social_messg": 608,
+    "obj_index_data": 24,
+    "mob_index_data": 24,
+    "trig_index_data": 24,
+}
 
 
 @dataclass(slots=True, eq=False)
@@ -926,7 +1010,7 @@ class trig_data:
     data_type: int = 0
     name: str = ""
     trigger_type: int = 0
-    program: object | None = None  # std::shared_ptr<const dg::program>
+    program: program | None = None
     run: object | None = None  # dg::run_state
     refusal_logged: bool = False
     narg: int = 0

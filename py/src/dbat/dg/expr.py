@@ -1,0 +1,261 @@
+"""Compiling templates and expressions from a script's text, as libs/dbat/src/dg/expr.cpp.
+
+Both are compiled from the text as written, and give what the old engine got by scanning that text each time it
+ran, quirks and all: the compiler makes every choice the old scan made from the text alone, and leaves to the run
+only what depended on the values (see the chain in var_ref).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from dataclasses import field as dc_field  # var_ref has a field called field
+from enum import Enum
+
+from dbat.util.ctype import is_alpha, is_digit, is_space
+
+__all__ = [
+    "compile_expression",
+    "compile_template",
+    "expression",
+    "matching_quote",
+    "max_expression_depth",
+    "text_template",
+    "var_ref",
+]
+
+max_expression_depth = 200  # how deeply an expression's operators and brackets may nest
+
+
+@dataclass(slots=True)
+class link:
+    """One link of a chain, %name.a.b%: the subfield text read so far, as written, and the field the following
+    lookup reads if this one gives something."""
+
+    subfield_so_far: str = ""
+    next_field: str = ""
+
+
+@dataclass(slots=True)
+class var_ref:
+    """A %variable%, with its field and the field's (subfield) if there are any: %name.field(subfield)%.
+
+    A chain, %name.a.b.c%, is looked up a link at a time: name.a, and if that gives something, the result is worked
+    out as an expression into the local variable tmpvr (quirk), and the next link looks at tmpvr.b, and so on. A
+    link that gives nothing leaves the variable and the field as they were (quirk). Each link also passes the
+    subfield text read so far, unsubstituted (quirk)."""
+
+    name: str = ""
+    field: str = ""  # "" for a plain %name%
+    chain: list[link] = dc_field(default_factory=list[link])
+    subfield: text_template = dc_field(default_factory=lambda: text_template())  # every subfield, run together (quirk)
+
+
+@dataclass(slots=True)
+class text_template:
+    """Text with %variables% in it: each piece is text copied as it is ("%%" already one "%"), or a variable."""
+
+    pieces: list[str | var_ref] = dc_field(default_factory=list[str | var_ref])
+
+
+class kind(Enum):
+    text = 0
+    group = 1
+    op = 2
+
+
+@dataclass(slots=True)
+class expression:
+    """lhs op rhs, a bracketed expression, or text."""
+
+    what: kind = kind.text
+    op: str = ""  # for op: one of || && == != <= >= < > /= - + / * !
+    text: text_template = dc_field(default_factory=text_template)  # for text
+    operands: list[expression] = dc_field(default_factory=list["expression"])  # a group's one, or an op's two
+
+
+class _template_reader:
+    """Reads a template the way the old substitution scanned it. The scan cut its copy of the text into names and
+    fields by writing a NUL at each ".", "(" and ")" it passed and at the "%" closing each variable; cut marks those
+    places, and a name or field is the text from its start to the next of them."""
+
+    def __init__(self, text: str) -> None:
+        self.s = text
+        self.cut = [False] * (len(text) + 1)
+        self.pending: list[tuple[int, int, int | None]] = []  # (start, which variable, a link's next field or None)
+        self.paren_count = 0  # quirk: not reset between variables, so an unclosed "(" carries into the next
+        self.refs = 0
+
+    def read(self) -> text_template:
+        t = text_template()
+        s = self.s
+        literal: list[str] = []
+        p = 0
+        while p < len(s):
+            while p < len(s) and s[p] != "%":
+                literal.append(s[p])
+                p += 1
+            if p >= len(s):
+                break
+            p += 1  # past the "%"
+            if p < len(s) and s[p] == "%":
+                literal.append(s[p])
+                p += 1
+                continue
+            if p >= len(s):
+                break  # a lone "%" at the end is dropped
+            if literal:
+                t.pieces.append("".join(literal))
+            literal = []
+            ref, p = self.read_variable(p)
+            t.pieces.append(ref)
+        if literal:
+            t.pieces.append("".join(literal))
+
+        # the names and fields could only be read once every cut is known
+        refs = [piece for piece in t.pieces if isinstance(piece, var_ref)]
+        for start, ref, which in self.pending:
+            if which is None:
+                refs[ref].field = self.text_from(start)
+            else:
+                refs[ref].chain[which].next_field = self.text_from(start)
+        return t
+
+    def text_from(self, start: int) -> str:
+        end = start
+        while end < len(self.s) and not self.cut[end]:
+            end += 1
+        return self.s[start:end]
+
+    def read_variable(self, p: int) -> tuple[var_ref, int]:
+        """The variable starting at s[p], after its "%", and where it ends: past its closing "%"."""
+        s = self.s
+        r = var_ref()
+        subfield: list[str] = []
+        ref = self.refs
+        self.refs += 1
+        start = p
+        while p < len(s) and s[p] != "%" and s[p] != ".":
+            p += 1
+        r.name = s[start:p]
+        field_at = p
+        if p < len(s) and s[p] == ".":
+            self.cut[p] = True
+            p += 1
+            dots = 0
+            field_at = p
+            while p < len(s) and (s[p] != "%" or self.paren_count > 0 or dots):
+                if dots > 0:  # the character after a "." starts the next link, and is not looked at (quirk)
+                    self.pending.append((p, ref, len(r.chain)))
+                    r.chain.append(link("".join(subfield), ""))
+                    dots = 0
+                elif s[p] == "(":
+                    self.cut[p] = True
+                    self.paren_count += 1
+                elif s[p] == ")":
+                    self.cut[p] = True
+                    self.paren_count -= 1
+                elif self.paren_count > 0:
+                    subfield.append(s[p])
+                elif s[p] == ".":
+                    self.cut[p] = True
+                    dots += 1
+                p += 1
+        self.pending.append((field_at, ref, None))
+        if p < len(s):
+            self.cut[p] = True
+        p += 1  # past the closing "%", or the end of an unclosed variable
+        if subfield:
+            r.subfield = _template_reader("".join(subfield)).read()
+        return r, p
+
+
+_OPERATORS = ("||", "&&", "==", "!=", "<=", ">=", "<", ">", "/=", "-", "+", "/", "*", "!")
+
+
+def _is_alnum(c: str) -> bool:
+    return is_alpha(c) or is_digit(c)
+
+
+def matching_quote(text: str, at: int) -> int:
+    """Where the quote starting at text[at] ends: its closing quote, or the last character if it has none; a
+    backslash escapes the character after it."""
+    p = at + 1
+    while p < len(text) and text[p] != '"':
+        if text[p] == "\\":
+            p += 1
+        p += 1
+    return p if p < len(text) else len(text) - 1
+
+
+def _matching_paren(text: str, at: int) -> int:
+    """Where the bracket at text[at] closes: its ")", or the last character if it never does."""
+    p = at + 1
+    depth = 1
+    while p < len(text) and depth:
+        if text[p] == "(":
+            depth += 1
+        elif text[p] == ")":
+            depth -= 1
+        elif text[p] == '"':
+            p = matching_quote(text, p)
+        p += 1
+    return p - 1
+
+
+def _next_token(text: str, p: int) -> int:
+    """Where the part of an expression starting at text[p] ends: a bracketed or quoted part, a run of letters,
+    digits and spaces, or one character."""
+    if text[p] == "(":
+        return _matching_paren(text, p) + 1
+    if text[p] == '"':
+        return matching_quote(text, p) + 1
+    if _is_alnum(text[p]):
+        p += 1
+        while p < len(text) and (_is_alnum(text[p]) or is_space(text[p])):
+            p += 1
+        return p
+    return p + 1
+
+
+def _compile(text: str, depth_left: int) -> expression:
+    e = expression()
+    i = 0
+    while i < len(text) and is_space(text[i]):
+        i += 1
+    text = text[i:]
+    if depth_left <= 0:
+        return e  # never read: the evaluator stops before it
+
+    # the operators by priority, outside brackets and quotes; the first found splits the text in two
+    for op in _OPERATORS:
+        p = 0
+        while p < len(text):
+            if text.startswith(op, p):
+                e.what = kind.op
+                e.op = op
+                e.operands.append(_compile(text[:p], depth_left - 1))
+                e.operands.append(_compile(text[p + len(op) :], depth_left - 1))
+                return e
+            p = _next_token(text, p)
+
+    if text.startswith("("):  # anything after the closing bracket is ignored (quirk)
+        close = _matching_paren(text, 0)
+        e.what = kind.group
+        # quirk: without a ")" the last character is dropped as though it were one
+        e.operands.append(_compile(text[1:close] if close else "", depth_left - 1))
+        return e
+
+    e.what = kind.text
+    e.text = compile_template(text)
+    return e
+
+
+def compile_template(text: str) -> text_template:
+    """text, as written, compiled into a template."""
+    return _template_reader(text).read()
+
+
+def compile_expression(text: str, max_depth: int) -> expression:
+    """text, as written, compiled into an expression. Deeper than max_depth, what is left is empty text: running it
+    hits the evaluator's own limit, which logs it."""
+    return _compile(text, max_depth)

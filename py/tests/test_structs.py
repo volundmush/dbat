@@ -13,7 +13,7 @@ from dbat.entities.game_world import game_world_create
 from dbat.registry import id_list, id_table, vnum_table
 from dbat.vnum import obj_vnum, room_vnum
 
-ALL = [getattr(structs, n) for n in structs.__all__]
+ALL = [c for n in structs.__all__ if isinstance(c := getattr(structs, n), type)]
 
 
 def mutable(x: object) -> bool:

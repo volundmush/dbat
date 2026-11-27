@@ -20,7 +20,7 @@ import pytest
 
 GOLDEN = Path(__file__).parent / "golden"
 
-AREAS = ("rng", "cint", "strings", "args", "format", "colour", "flags", "io")
+AREAS = ("rng", "cint", "strings", "args", "format", "colour", "flags", "io", "dg")
 
 
 @dataclass(frozen=True, slots=True)

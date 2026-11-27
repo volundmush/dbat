@@ -23,6 +23,7 @@ __all__ = [
     "MSG_NO_SELL_RACE",
     "MSG_NO_STEAL_HERE",
     "MSG_NO_USED_WANDSTAFF",
+    "NUM_SHOP_MSGS",
     "NUM_TRADER_NAMES",
     "OBJECT_DEAD",
     "OBJECT_NOTOK",
@@ -33,10 +34,25 @@ __all__ = [
     "OPER_NOT",
     "OPER_OPEN_PAREN",
     "OPER_OR",
+    "SHOP_MSG_BUY",
+    "SHOP_MSG_NOBUY",
+    "SHOP_MSG_NOCASH1",
+    "SHOP_MSG_NOCASH2",
+    "SHOP_MSG_NOITEM1",
+    "SHOP_MSG_NOITEM2",
+    "SHOP_MSG_SELL",
     "VERSION3_TAG",
     "shop_default_msgs",
 ]
 
+NUM_SHOP_MSGS: Final = 7
+SHOP_MSG_BUY: Final = 5
+SHOP_MSG_NOBUY: Final = 2
+SHOP_MSG_NOCASH1: Final = 3
+SHOP_MSG_NOCASH2: Final = 4
+SHOP_MSG_NOITEM1: Final = 0
+SHOP_MSG_NOITEM2: Final = 1
+SHOP_MSG_SELL: Final = 6
 shop_default_msgs: Final = (
     "%s Sorry, I don't stock that item.",
     "%s You don't seem to have that.",

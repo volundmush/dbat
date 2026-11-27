@@ -3489,6 +3489,33 @@ from dbat.consts.other.context_help import (
     NUM_CONTEXTS as NUM_CONTEXTS,
 )
 from dbat.consts.other.db import (
+    ASSEMBLIES_FILE as ASSEMBLIES_FILE,
+)
+from dbat.consts.other.db import (
+    AUCTION_FILE as AUCTION_FILE,
+)
+from dbat.consts.other.db import (
+    BACKGROUND_FILE as BACKGROUND_FILE,
+)
+from dbat.consts.other.db import (
+    BAN_FILE as BAN_FILE,
+)
+from dbat.consts.other.db import (
+    BUG_FILE as BUG_FILE,
+)
+from dbat.consts.other.db import (
+    CONFIG_FILE as CONFIG_FILE,
+)
+from dbat.consts.other.db import (
+    CONTEXT_HELP_FILE as CONTEXT_HELP_FILE,
+)
+from dbat.consts.other.db import (
+    CREDITS_FILE as CREDITS_FILE,
+)
+from dbat.consts.other.db import (
+    CUSTOM_FILE as CUSTOM_FILE,
+)
+from dbat.consts.other.db import (
     DB_BOOT_GLD as DB_BOOT_GLD,
 )
 from dbat.consts.other.db import (
@@ -3522,13 +3549,52 @@ from dbat.consts.other.db import (
     FASTBOOT_FILE as FASTBOOT_FILE,
 )
 from dbat.consts.other.db import (
+    GLD_PREFIX as GLD_PREFIX,
+)
+from dbat.consts.other.db import (
+    GREETANSI_FILE as GREETANSI_FILE,
+)
+from dbat.consts.other.db import (
+    GREETINGS_FILE as GREETINGS_FILE,
+)
+from dbat.consts.other.db import (
+    HANDBOOK_FILE as HANDBOOK_FILE,
+)
+from dbat.consts.other.db import (
+    HCONTROL_FILE as HCONTROL_FILE,
+)
+from dbat.consts.other.db import (
     HELP_FILE as HELP_FILE,
+)
+from dbat.consts.other.db import (
+    HELP_PAGE_FILE as HELP_PAGE_FILE,
+)
+from dbat.consts.other.db import (
+    HLP_PREFIX as HLP_PREFIX,
+)
+from dbat.consts.other.db import (
+    IDEA_FILE as IDEA_FILE,
+)
+from dbat.consts.other.db import (
+    IHELP_PAGE_FILE as IHELP_PAGE_FILE,
+)
+from dbat.consts.other.db import (
+    IMMLIST_FILE as IMMLIST_FILE,
+)
+from dbat.consts.other.db import (
+    IMOTD_FILE as IMOTD_FILE,
 )
 from dbat.consts.other.db import (
     INDEX_FILE as INDEX_FILE,
 )
 from dbat.consts.other.db import (
+    INFO_FILE as INFO_FILE,
+)
+from dbat.consts.other.db import (
     KILLSCRIPT_FILE as KILLSCRIPT_FILE,
+)
+from dbat.consts.other.db import (
+    LEVEL_CONFIG as LEVEL_CONFIG,
 )
 from dbat.consts.other.db import (
     LIB_ETC as LIB_ETC,
@@ -3573,13 +3639,49 @@ from dbat.consts.other.db import (
     LIB_WORLD as LIB_WORLD,
 )
 from dbat.consts.other.db import (
+    MAIL_FILE as MAIL_FILE,
+)
+from dbat.consts.other.db import (
+    MESS_FILE as MESS_FILE,
+)
+from dbat.consts.other.db import (
     MINDEX_FILE as MINDEX_FILE,
+)
+from dbat.consts.other.db import (
+    MOB_PREFIX as MOB_PREFIX,
+)
+from dbat.consts.other.db import (
+    MOTD_FILE as MOTD_FILE,
+)
+from dbat.consts.other.db import (
+    NEWS_FILE as NEWS_FILE,
+)
+from dbat.consts.other.db import (
+    OBJ_PREFIX as OBJ_PREFIX,
 )
 from dbat.consts.other.db import (
     PAUSE_FILE as PAUSE_FILE,
 )
 from dbat.consts.other.db import (
+    PLAYER_FILE as PLAYER_FILE,
+)
+from dbat.consts.other.db import (
+    POLICIES_FILE as POLICIES_FILE,
+)
+from dbat.consts.other.db import (
+    REQUEST_FILE as REQUEST_FILE,
+)
+from dbat.consts.other.db import (
+    SHP_PREFIX as SHP_PREFIX,
+)
+from dbat.consts.other.db import (
     SLASH as SLASH,
+)
+from dbat.consts.other.db import (
+    SOCMESS_FILE as SOCMESS_FILE,
+)
+from dbat.consts.other.db import (
+    SOCMESS_FILE_NEW as SOCMESS_FILE_NEW,
 )
 from dbat.consts.other.db import (
     SUF_ALIAS as SUF_ALIAS,
@@ -3610,6 +3712,27 @@ from dbat.consts.other.db import (
 )
 from dbat.consts.other.db import (
     SUF_USER as SUF_USER,
+)
+from dbat.consts.other.db import (
+    TIME_FILE as TIME_FILE,
+)
+from dbat.consts.other.db import (
+    TRG_PREFIX as TRG_PREFIX,
+)
+from dbat.consts.other.db import (
+    TYPO_FILE as TYPO_FILE,
+)
+from dbat.consts.other.db import (
+    WIZLIST_FILE as WIZLIST_FILE,
+)
+from dbat.consts.other.db import (
+    WLD_PREFIX as WLD_PREFIX,
+)
+from dbat.consts.other.db import (
+    XNAME_FILE as XNAME_FILE,
+)
+from dbat.consts.other.db import (
+    ZON_PREFIX as ZON_PREFIX,
 )
 from dbat.consts.other.db import (
     pindex_bits as pindex_bits,
@@ -4832,6 +4955,18 @@ from dbat.consts.other.interpreter import (
 from dbat.consts.other.interpreter import (
     SCMD_WIZLIST as SCMD_WIZLIST,
 )
+from dbat.consts.other.log import (
+    LOG_BRF as LOG_BRF,
+)
+from dbat.consts.other.log import (
+    LOG_CMP as LOG_CMP,
+)
+from dbat.consts.other.log import (
+    LOG_NRM as LOG_NRM,
+)
+from dbat.consts.other.log import (
+    LOG_OFF as LOG_OFF,
+)
 from dbat.consts.other.mail import (
     MAX_MAIL_SIZE as MAX_MAIL_SIZE,
 )
@@ -5313,6 +5448,9 @@ from dbat.consts.other.shop import (
     MSG_NOT_REOPEN_YET as MSG_NOT_REOPEN_YET,
 )
 from dbat.consts.other.shop import (
+    NUM_SHOP_MSGS as NUM_SHOP_MSGS,
+)
+from dbat.consts.other.shop import (
     NUM_TRADER_NAMES as NUM_TRADER_NAMES,
 )
 from dbat.consts.other.shop import (
@@ -5341,6 +5479,27 @@ from dbat.consts.other.shop import (
 )
 from dbat.consts.other.shop import (
     OPER_OR as OPER_OR,
+)
+from dbat.consts.other.shop import (
+    SHOP_MSG_BUY as SHOP_MSG_BUY,
+)
+from dbat.consts.other.shop import (
+    SHOP_MSG_NOBUY as SHOP_MSG_NOBUY,
+)
+from dbat.consts.other.shop import (
+    SHOP_MSG_NOCASH1 as SHOP_MSG_NOCASH1,
+)
+from dbat.consts.other.shop import (
+    SHOP_MSG_NOCASH2 as SHOP_MSG_NOCASH2,
+)
+from dbat.consts.other.shop import (
+    SHOP_MSG_NOITEM1 as SHOP_MSG_NOITEM1,
+)
+from dbat.consts.other.shop import (
+    SHOP_MSG_NOITEM2 as SHOP_MSG_NOITEM2,
+)
+from dbat.consts.other.shop import (
+    SHOP_MSG_SELL as SHOP_MSG_SELL,
 )
 from dbat.consts.other.shop import (
     VERSION3_TAG as VERSION3_TAG,

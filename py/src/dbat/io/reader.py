@@ -399,6 +399,12 @@ class text_reader:
         except OSError:
             raise load_error(path, 0, "can't be opened") from None
 
+    def copy(self) -> text_reader:
+        """Another reader of the same text, at the same place (the C++ copies one to read ahead)."""
+        out = text_reader(self.name, self.text)
+        out._pos, out._line, out._newlines = self._pos, self._line, self._newlines
+        return out
+
     @property
     def line_number(self) -> int:
         """The line the last one read was on, from 1; 0 before any."""

@@ -54,6 +54,12 @@ class Char:
         if not 0 <= self.code <= 255:
             raise ValueError(f"not a char: {self.code}")
 
+    @classmethod
+    def of(cls, c: str) -> Char:
+        """The char of a one-character str (a byte escape stands for its byte): Char.of("S")."""
+        code = ord(c)
+        return cls(code - 0xDC00 if 0xDC80 <= code <= 0xDCFF else code)
+
     @property
     def value(self) -> int:
         """The number it holds, as a signed char."""

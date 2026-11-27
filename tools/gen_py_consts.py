@@ -3,7 +3,7 @@
 tables"), from the C++ headers.
 
 The names are found here, with the patterns tools/gen_scene_constants.py uses: each integer, bool, string or vnum
-`constexpr`, `#define`d number and `#define`d string literal (outside consts/, only those at the start of a line), each `enum class` at the
+`constexpr`, `#define`d number and `#define`d string (literals and string macros joined), plain enum member (outside consts/, only those at the start of a line), each `enum class` at the
 start of a line and its members, each flag family's names (flag_traits), and each `extern const` table of a plain
 type (name tables, ints, bools, strings, vnums, and arrays of them). The values come from the compiler: this writes
 libs/dbat/tests/py_consts_dump.cpp, which prints every one as JSON, builds it (target dbat_py_consts), runs it and
@@ -51,7 +51,9 @@ EXTERN_TYPES = re.compile(
     r"^(?:name_table|int|bool|uint16_t|std::string_view|\w+_vnum|std::optional<\w+_vnum>|"
     r"std::array<(?:std::string_view|int|std::array<int,\s*\w+>),\s*[\w +]+>|std::span<const int>)$"
 )
-DEFINE_STRING = re.compile(r'^#define\s+([A-Z][A-Z0-9_]*)\s+"', re.M)  # a string literal
+# a string: literals and the names of other string macros, joined ("world/" "zon" SLASH), with one literal at least
+DEFINE_STRING = re.compile(r'^#define\s+([A-Z][A-Z0-9_]*)[ \t]+((?:[A-Z][A-Z0-9_]*|"(?:[^"\\\n]|\\.)*")(?:[ \t]+|$))+', re.M)
+PLAIN_ENUM = re.compile(r"^enum\s+(\w+)\s*(?::\s*[\w:]+)?\s*\{(.*?)\};", re.M | re.S)  # unscoped: its members are names
 TRAITS = re.compile(r"struct\s+flag_traits<(\w+)>\s*\{[^}]*?names\s*=\s*(\w+)\s*;", re.S)
 
 
@@ -99,7 +101,11 @@ def scan() -> list[Header]:
         for m in DEFINE.finditer(text):
             add(m.start(), "value", m.group(1))
         for m in DEFINE_STRING.finditer(text):
-            add(m.start(), "value", m.group(1))
+            if '"' in m.group(0):
+                add(m.start(), "value", m.group(1))
+        for m in PLAIN_ENUM.finditer(text):
+            for member in members_of(m.group(2)):
+                add(m.start(), "value", member)
         for m in EXTERN.finditer(text):
             if EXTERN_TYPES.match(re.sub(r"\s+", " ", m.group(1)).replace("< ", "<")):
                 for name in re.split(r"\s*,\s*", m.group(2)):
@@ -174,6 +180,8 @@ template <class T> std::string dump(const T &x)
     return std::format(R"({{"t":"char","v":{}}})", static_cast<int>(x));
   else if constexpr (std::is_integral_v<T>)
     return std::format(R"({{"t":"int","v":{}}})", x);
+  else if constexpr (std::is_enum_v<T>) /* a plain enum's member */
+    return std::format(R"({{"t":"int","v":{}}})", static_cast<long long>(x));
   else if constexpr (std::is_floating_point_v<T>)
     return std::format(R"({{"t":"float","v":{}}})", x);
   else if constexpr (std::is_convertible_v<T, std::string_view> && !std::is_same_v<T, name_table>)

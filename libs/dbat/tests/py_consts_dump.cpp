@@ -85,6 +85,7 @@
 #include "dbat/house.hpp"
 #include "dbat/improved-edit.hpp"
 #include "dbat/interpreter.hpp"
+#include "dbat/log.hpp"
 #include "dbat/mail.hpp"
 #include "dbat/maputils.hpp"
 #include "dbat/object_records.hpp"
@@ -142,6 +143,8 @@ template <class T> std::string dump(const T &x)
     return std::format(R"({{"t":"char","v":{}}})", static_cast<int>(x));
   else if constexpr (std::is_integral_v<T>)
     return std::format(R"({{"t":"int","v":{}}})", x);
+  else if constexpr (std::is_enum_v<T>) /* a plain enum's member */
+    return std::format(R"({{"t":"int","v":{}}})", static_cast<long long>(x));
   else if constexpr (std::is_floating_point_v<T>)
     return std::format(R"({{"t":"float","v":{}}})", x);
   else if constexpr (std::is_convertible_v<T, std::string_view> && !std::is_same_v<T, name_table>)
@@ -2539,7 +2542,48 @@ int main()
   value("dbat/db.hpp", "PAUSE_FILE", dump(PAUSE_FILE));
   value("dbat/db.hpp", "INDEX_FILE", dump(INDEX_FILE));
   value("dbat/db.hpp", "MINDEX_FILE", dump(MINDEX_FILE));
+  value("dbat/db.hpp", "WLD_PREFIX", dump(WLD_PREFIX));
+  value("dbat/db.hpp", "MOB_PREFIX", dump(MOB_PREFIX));
+  value("dbat/db.hpp", "OBJ_PREFIX", dump(OBJ_PREFIX));
+  value("dbat/db.hpp", "ZON_PREFIX", dump(ZON_PREFIX));
+  value("dbat/db.hpp", "SHP_PREFIX", dump(SHP_PREFIX));
+  value("dbat/db.hpp", "HLP_PREFIX", dump(HLP_PREFIX));
+  value("dbat/db.hpp", "TRG_PREFIX", dump(TRG_PREFIX));
+  value("dbat/db.hpp", "GLD_PREFIX", dump(GLD_PREFIX));
+  value("dbat/db.hpp", "CREDITS_FILE", dump(CREDITS_FILE));
+  value("dbat/db.hpp", "NEWS_FILE", dump(NEWS_FILE));
+  value("dbat/db.hpp", "MOTD_FILE", dump(MOTD_FILE));
+  value("dbat/db.hpp", "IMOTD_FILE", dump(IMOTD_FILE));
+  value("dbat/db.hpp", "GREETINGS_FILE", dump(GREETINGS_FILE));
+  value("dbat/db.hpp", "GREETANSI_FILE", dump(GREETANSI_FILE));
+  value("dbat/db.hpp", "HELP_PAGE_FILE", dump(HELP_PAGE_FILE));
+  value("dbat/db.hpp", "CONTEXT_HELP_FILE", dump(CONTEXT_HELP_FILE));
+  value("dbat/db.hpp", "INFO_FILE", dump(INFO_FILE));
+  value("dbat/db.hpp", "WIZLIST_FILE", dump(WIZLIST_FILE));
+  value("dbat/db.hpp", "IMMLIST_FILE", dump(IMMLIST_FILE));
+  value("dbat/db.hpp", "BACKGROUND_FILE", dump(BACKGROUND_FILE));
+  value("dbat/db.hpp", "POLICIES_FILE", dump(POLICIES_FILE));
+  value("dbat/db.hpp", "HANDBOOK_FILE", dump(HANDBOOK_FILE));
+  value("dbat/db.hpp", "IHELP_PAGE_FILE", dump(IHELP_PAGE_FILE));
   value("dbat/db.hpp", "HELP_FILE", dump(HELP_FILE));
+  value("dbat/db.hpp", "IDEA_FILE", dump(IDEA_FILE));
+  value("dbat/db.hpp", "TYPO_FILE", dump(TYPO_FILE));
+  value("dbat/db.hpp", "BUG_FILE", dump(BUG_FILE));
+  value("dbat/db.hpp", "REQUEST_FILE", dump(REQUEST_FILE));
+  value("dbat/db.hpp", "CUSTOM_FILE", dump(CUSTOM_FILE));
+  value("dbat/db.hpp", "MESS_FILE", dump(MESS_FILE));
+  value("dbat/db.hpp", "SOCMESS_FILE", dump(SOCMESS_FILE));
+  value("dbat/db.hpp", "SOCMESS_FILE_NEW", dump(SOCMESS_FILE_NEW));
+  value("dbat/db.hpp", "XNAME_FILE", dump(XNAME_FILE));
+  value("dbat/db.hpp", "CONFIG_FILE", dump(CONFIG_FILE));
+  value("dbat/db.hpp", "PLAYER_FILE", dump(PLAYER_FILE));
+  value("dbat/db.hpp", "MAIL_FILE", dump(MAIL_FILE));
+  value("dbat/db.hpp", "BAN_FILE", dump(BAN_FILE));
+  value("dbat/db.hpp", "HCONTROL_FILE", dump(HCONTROL_FILE));
+  value("dbat/db.hpp", "TIME_FILE", dump(TIME_FILE));
+  value("dbat/db.hpp", "AUCTION_FILE", dump(AUCTION_FILE));
+  value("dbat/db.hpp", "ASSEMBLIES_FILE", dump(ASSEMBLIES_FILE));
+  value("dbat/db.hpp", "LEVEL_CONFIG", dump(LEVEL_CONFIG));
   value("dbat/db.hpp", "pindex_bits", dump(pindex_bits));
   member("dbat/db.hpp", "pindex_flag", "deleted", pindex_flag::deleted);
   member("dbat/db.hpp", "pindex_flag", "nodelete", pindex_flag::nodelete);
@@ -2960,6 +3004,10 @@ int main()
   value("dbat/interpreter.hpp", "SCMD_REDIT", dump(SCMD_REDIT));
   value("dbat/interpreter.hpp", "SCMD_OEDIT", dump(SCMD_OEDIT));
   value("dbat/interpreter.hpp", "SCMD_MEDIT", dump(SCMD_MEDIT));
+  value("dbat/log.hpp", "LOG_BRF", dump(LOG_BRF));
+  value("dbat/log.hpp", "LOG_CMP", dump(LOG_CMP));
+  value("dbat/log.hpp", "LOG_NRM", dump(LOG_NRM));
+  value("dbat/log.hpp", "LOG_OFF", dump(LOG_OFF));
   value("dbat/mail.hpp", "MIN_MAIL_LEVEL", dump(MIN_MAIL_LEVEL));
   value("dbat/mail.hpp", "STAMP_PRICE", dump(STAMP_PRICE));
   value("dbat/mail.hpp", "MAX_MAIL_SIZE", dump(MAX_MAIL_SIZE));
@@ -3111,6 +3159,14 @@ int main()
   value("dbat/ship.hpp", "SHIP_EXTRAS", dump(SHIP_EXTRAS));
   value("dbat/ship.hpp", "SHIP_ARMORS", dump(SHIP_ARMORS));
   value("dbat/ship.hpp", "SHIP_EQUIP", dump(SHIP_EQUIP));
+  value("dbat/shop.hpp", "NUM_SHOP_MSGS", dump(NUM_SHOP_MSGS));
+  value("dbat/shop.hpp", "SHOP_MSG_BUY", dump(SHOP_MSG_BUY));
+  value("dbat/shop.hpp", "SHOP_MSG_NOBUY", dump(SHOP_MSG_NOBUY));
+  value("dbat/shop.hpp", "SHOP_MSG_NOCASH1", dump(SHOP_MSG_NOCASH1));
+  value("dbat/shop.hpp", "SHOP_MSG_NOCASH2", dump(SHOP_MSG_NOCASH2));
+  value("dbat/shop.hpp", "SHOP_MSG_NOITEM1", dump(SHOP_MSG_NOITEM1));
+  value("dbat/shop.hpp", "SHOP_MSG_NOITEM2", dump(SHOP_MSG_NOITEM2));
+  value("dbat/shop.hpp", "SHOP_MSG_SELL", dump(SHOP_MSG_SELL));
   value("dbat/shop.hpp", "shop_default_msgs", dump(shop_default_msgs));
   value("dbat/shop.hpp", "VERSION3_TAG", dump(VERSION3_TAG));
   value("dbat/shop.hpp", "MAX_SHOP_OBJ", dump(MAX_SHOP_OBJ));

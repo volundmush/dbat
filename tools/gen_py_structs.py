@@ -20,6 +20,7 @@ The types, C++ to Python:
   std::map                          dict
   id_list, id_table, vnum_table     dbat.registry's
   another struct                    that dataclass, made with its own defaults (and any the C++ changes)
+  a namespace's type with a port     its port (PORTED: dg::program)
   anything else                     object | None, always None: it belongs to code not ported yet (the DG
                                     engine's internals, sockets, std::variant and std::function fields)
 
@@ -59,6 +60,9 @@ FLOATS = {TK.FLOAT, TK.DOUBLE, TK.LONGDOUBLE}
 FAMILIES = {f"{f}_tag": f"{f}_vnum" for f in ("room", "obj", "mob", "zone", "shop", "trig", "guild")}
 LISTS = {"array", "vector", "list", "deque"}
 # the Mapper's own, and vnum_range (ported by hand in dbat/vnum.py): not structs here
+# Types from the C++'s namespaces that have Python ports: their Python name, and its import
+PORTED = {"dg::program": ("program", "from dbat.dg.program import program")}
+
 # The dumped kinds whose Python values can't be changed, so one may be shared (as a default, or repeated in a list)
 IMMUTABLE = {"none", "opaque", "bool", "int", "char", "float", "str", "enum", "vnum"}
 ENUM_ATTRS = {"name", "value"}  # Enum's own: a member of that name gets a "_" after it
@@ -222,12 +226,15 @@ class Mapper:
             if name == "map":
                 key, value = self.py(args[0], owner), self.py(args[1], owner)
                 return None if key is None or value is None else f"dict[{key}, {value}]"
+            if name == "shared_ptr":
+                inner = self.ported(args[0])
+                return None if inner is None else f"{inner} | None"
             if name == "unique_ptr":
                 inner = self.py(args[0], owner)
                 return None if inner is None else f"{inner} | None"
             return None
         if parent.kind != ci.CursorKind.TRANSLATION_UNIT:
-            return None
+            return self.ported(t)
         if name == "vnum":
             return FAMILIES[args[0].get_declaration().spelling]
         if name == "flag_set":
@@ -248,6 +255,18 @@ class Mapper:
         if name in self.structs:
             return name
         return None
+
+
+    def ported(self, t: ci.Type) -> str | None:
+        """A type from a namespace that has a Python port (PORTED), or None."""
+        decl = t.get_canonical().get_declaration()
+        parts: list[str] = []
+        c = decl
+        while c is not None and c.kind != ci.CursorKind.TRANSLATION_UNIT:
+            parts.append(c.spelling)
+            c = c.semantic_parent
+        found = PORTED.get("::".join(reversed(parts)))
+        return found[0] if found else None
 
 
 def scan() -> dict[str, Struct]:
@@ -409,7 +428,11 @@ def write_dumper(structs: dict[str, Struct]) -> None:
             + "\n".join(parts)
             + f'\n  return R"({{"t":"struct","s":"{s.name}","v":)" + out + "}}}}";\n}}\n'
         )
-    main = [f'  std::printf("%s\\n", dump(*new {s.name}()).c_str());' for s in structs.values()]
+    main = [
+        f'  std::printf("%s\\n", (dump(*new {s.name}()).substr(0, dump(*new {s.name}()).size() - 1) + ",\\"size\\":" + '
+        f"std::to_string(sizeof({s.name})) + \"}}\").c_str());"
+        for s in structs.values()
+    ]
     includes = "\n".join(f'#include "{h.relative_to(INCLUDE).as_posix()}"' for h in all_headers())
     text = (
         DUMP_HEAD.replace("%INCLUDES%", includes)
@@ -548,11 +571,15 @@ class Writer:
             "from dbat.c_enum import c_enum",
             "from dbat.consts import " + ", ".join(sorted(self.enums_used())),
             "from dbat.flag_set import flag_set",
+            *sorted({imp for _, imp in PORTED.values()}),
             "from dbat.registry import id_list, id_table, vnum_table",
             "from dbat.util.formatting import Char",
             "from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, room_vnum, shop_vnum, trig_vnum, zone_vnum",
             "",
-            "__all__ = [" + ", ".join(f'"{n}"' for n in sorted(self.structs)) + "]",
+            "__all__ = [" + ", ".join(f'"{n}"' for n in sorted([*self.structs, "SIZEOF"])) + "]",
+            "",
+            "# Each struct's sizeof() in the C++ (64-bit Linux), for the boot's logs of how much memory records take",
+            "SIZEOF: dict[str, int] = {" + ", ".join(f'"{n}": {self.dumped[n]["size"]}' for n in self.structs) + "}",
             "",
         ]
         for s in self.structs.values():

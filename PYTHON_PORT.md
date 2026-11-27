@@ -1318,6 +1318,38 @@ Translation conventions this brings in (`[DECIDED]`):
 All in one module rather than one per header, since the structs point at
 each other. Next: P2c, zones, triggers and the index boot.
 
+*Then:* P2c is done. **On the real data, the zones' and triggers'
+statedump sections match the C++'s (13,111 and 1,831 lines), and all 185
+saved `.trg` files and the trigger index are byte-identical.** The fixture
+world matches too.
+- `dbat.db.world.boot`: `boot_index`, `read_records` and the record count.
+- `dbat.db.world.zones`: `read_zone_file`. Saving zones waits for P2e,
+  since the saved comments name mobs, objects and rooms.
+- `dbat.db.world.triggers`: `read_trigger_file` and `save_triggers`.
+- `dbat.db.db.boot_world`, as far as it's ported, with the remaining steps
+  listed in their places.
+- Pieces of `olc/genolc`, `olc/genzon`, `dg/dg_scripts` and
+  `entities/zone_utils`.
+- **The DG compiler's front end comes forward from P4**, because loading a
+  trigger compiles it: `dbat.dg.expr` (templates and expressions) and
+  `dbat.dg.program` (the lexer and the strict parser). A new fixture area,
+  `dg.jsonl` (200 cases), checks each script's lines, errors and whole
+  tree: edge cases, plus every trigger in `libs/dbat/tests/scripts`.
+- **The check:** `python -m dbat.harness.reference REF OUT` boots a copy
+  of `REF/orig` as far as the port goes. It writes the ported sections of
+  `statedump.txt` (`dbat.harness.statedump`) and saves what's ported, then
+  compares them with the C++'s output in `REF/data`.
+  `tests/test_reference.py` runs it when `DBAT_REF` names one or more
+  references. It takes 2 seconds on the real data.
+- Generator additions: `gen_py_consts.py` takes plain enums' members and
+  string macros joined from others (`ZON_PREFIX`). `gen_py_structs.py`
+  writes each struct's `SIZEOF` (the boot logs it), and types
+  `trig_data.program` as the ported `program` (`PORTED`).
+- Python 3.15's `lazy` imports break import cycles: `util.log` →
+  `stringutils`, and the boot's kinds table → each kind's reader.
+
+Next: P2d, rooms and the load rules.
+
 Resource checks (§3) run from P3 on: memory with the full world loaded,
 compared with the C++ server.
 

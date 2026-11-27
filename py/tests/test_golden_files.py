@@ -40,6 +40,7 @@ EXPECTED_FUNCTIONS = {
         "name_table",
         "type_name",
     },
+    "dg": {"lex"},
     "io": {
         "scan_ints",
         "scan_range",
