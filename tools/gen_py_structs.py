@@ -9,7 +9,9 @@ which default-constructs each struct (`new T()`, as the game makes them) and pri
 (target dbat_py_structs), runs it and writes the module.
 
 The types, C++ to Python:
-  integers, bool, float, double     int, bool, float (a C++ float is rounded with float32() where it's stored)
+  integers, bool, float, double     int, bool, float; a store into an 8- or 16-bit integer or a float wraps or
+                                    rounds as C's does (the class's __setattr__: int8, uint8, int16, uint16,
+                                    float32)
   char                              Char
   std::string, std::string_view     str
   an enum class                     its dbat.consts enum (or a nested one, for an enum inside a struct)
@@ -95,6 +97,7 @@ class Field:
     name: str
     py: str | None  # the Python type, or None for an opaque one
     cxx: str  # the C++ type, for the comment
+    narrow: str | None = None  # the function a store goes through (uint8, float32...), for a narrow type
 
 
 @dataclass
@@ -108,6 +111,24 @@ class Struct:
 def all_headers() -> list[pathlib.Path]:
     dbat = INCLUDE / "dbat"
     return sorted(dbat.glob("*.hpp")) + sorted((dbat / "consts").glob("*.hpp"))
+
+
+# The narrow types, whose stores the dataclasses make wrap as C's do (the 32- and 64-bit ones are never seen to
+# overflow: UBSan runs on the C++ with no recovery), by clang's kind
+NARROWING = {
+    TK.SCHAR: "int8",
+    TK.UCHAR: "uint8",
+    TK.SHORT: "int16",
+    TK.USHORT: "uint16",
+    TK.FLOAT: "float32",
+}
+
+
+def narrowing(t: ci.Type) -> str | None:
+    t = t.get_canonical()
+    if t.kind == TK.CHAR_S and t.spelling not in ("char", "const char", "volatile char"):
+        return "int8"
+    return NARROWING.get(t.kind)
 
 
 def ours(c: ci.Cursor) -> bool:
@@ -279,11 +300,13 @@ def scan() -> dict[str, Struct]:
         s = Struct(name, pathlib.Path(cur.location.file.name).relative_to(INCLUDE).as_posix())
         if name in templates:  # the instantiation's fields, with the template's parameters filled in
             for f in templates[name].get_fields():
-                s.fields.append(Field(f.spelling, mapper.py(f.type, cur), f.type.spelling))
+                s.fields.append(Field(f.spelling, mapper.py(f.type, cur), f.type.spelling, narrowing(f.type)))
         else:
             for child in cur.get_children():
                 if child.kind == ci.CursorKind.FIELD_DECL:
-                    s.fields.append(Field(child.spelling, mapper.py(child.type, cur), child.type.spelling))
+                    s.fields.append(
+                        Field(child.spelling, mapper.py(child.type, cur), child.type.spelling, narrowing(child.type))
+                    )
                 elif child.kind == ci.CursorKind.ENUM_DECL and child.is_definition():
                     s.enums[child.spelling] = [(e.spelling, e.enum_value) for e in child.get_children()]
         out[name] = s
@@ -458,6 +481,11 @@ def run_dumper() -> dict[str, dict[str, object]]:
     return dumped
 
 
+def py_name(name: str) -> str:
+    """A field's name in Python: a keyword gets a "_" after it, as dbat.consts does (pass_)."""
+    return name + "_" if keyword.iskeyword(name) else name
+
+
 def text(s: str) -> str:
     return s.encode("latin-1").decode("utf-8", "surrogateescape")
 
@@ -566,13 +594,17 @@ class Writer:
             "",
             "from __future__ import annotations",
             "",
+            "from collections.abc import Callable",
             "from dataclasses import dataclass, field",
+            "from typing import Any, ClassVar",
             "",
             "from dbat.c_enum import c_enum",
             "from dbat.consts import " + ", ".join(sorted(self.enums_used())),
             "from dbat.flag_set import flag_set",
             *sorted({imp for _, imp in PORTED.values()}),
             "from dbat.registry import id_list, id_table, vnum_table",
+            "from dbat.util.cfloat import float32",
+            "from dbat.util.cint import int8, int16, uint8, uint16",
             "from dbat.util.formatting import Char",
             "from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, room_vnum, shop_vnum, trig_vnum, zone_vnum",
             "",
@@ -592,13 +624,30 @@ class Writer:
                     f"        {m + '_' if keyword.iskeyword(m) or m in ENUM_ATTRS else m} = {v}" for m, v in members
                 ]
                 lines.append("")
+            narrow = [f for f in s.fields if f.narrow and f.py in ("int", "float")]
+            if narrow:
+                lines.append(
+                    "    _narrow: ClassVar[dict[str, Callable[[Any], Any]]] = {"
+                    + ", ".join(f'"{py_name(f.name)}": {f.narrow}' for f in narrow)
+                    + "}"
+                )
+                lines.append("")
             for f in s.fields:
                 py = f.py or "object | None"
                 note = "" if f.py else f"  # {f.cxx}"
-                name = f.name + "_" if keyword.iskeyword(f.name) else f.name  # as dbat.consts does (pass_)
+                if f.narrow and f.py in ("int", "float"):
+                    note = f"  # {f.cxx}: a store wraps, as C's does"
+                name = py_name(f.name)
                 lines.append(f"    {name}: {py} = {self.default(f, dumped[f.name], s.name)}{note}")  # pyright: ignore[reportUnknownArgumentType]
             if not s.fields:
                 lines.append("    pass")
+            if narrow:
+                lines += [
+                    "",
+                    "    def __setattr__(self, name: str, value: Any) -> None:",
+                    "        wrap = self._narrow.get(name)",
+                    "        object.__setattr__(self, name, value if wrap is None else wrap(value))",
+                ]
         return "\n".join(lines) + "\n"
 
 

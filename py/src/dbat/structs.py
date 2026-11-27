@@ -9,7 +9,9 @@ semantics")."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import Any, ClassVar
 
 from dbat.c_enum import c_enum
 from dbat.consts import (
@@ -38,6 +40,8 @@ from dbat.consts import (
 from dbat.dg.program import program
 from dbat.flag_set import flag_set
 from dbat.registry import id_list, id_table, vnum_table
+from dbat.util.cfloat import float32
+from dbat.util.cint import int8, int16, uint8, uint16
 from dbat.util.formatting import Char
 from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, room_vnum, shop_vnum, trig_vnum, zone_vnum
 
@@ -242,22 +246,34 @@ class obj_affected_type:
 class affected_type:
     """dbat/affected.hpp"""
 
-    type: int = 0
-    duration: int = 0
+    _narrow: ClassVar[dict[str, Callable[[Any], Any]]] = {"type": int16, "duration": int16}
+
+    type: int = 0  # int16_t: a store wraps, as C's does
+    duration: int = 0  # int16_t: a store wraps, as C's does
     modifier: int = 0
     location: int = 0
     specific: int = 0
     bitvector: aff_flag = aff_flag(0)
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        wrap = self._narrow.get(name)
+        object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
 class assembly_data:
     """dbat/assemblies.hpp"""
 
+    _narrow: ClassVar[dict[str, Callable[[Any], Any]]] = {"uchAssemblyType": uint8}
+
     lVnum: obj_vnum = obj_vnum(0)
     lNumComponents: int = 0
-    uchAssemblyType: int = 0
+    uchAssemblyType: int = 0  # unsigned char: a store wraps, as C's does
     pComponents: component_data | None = None
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        wrap = self._narrow.get(name)
+        object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
@@ -332,13 +348,23 @@ class aging_data:
 class command_info:
     """dbat/command.hpp"""
 
+    _narrow: ClassVar[dict[str, Callable[[Any], Any]]] = {
+        "minimum_position": int8,
+        "minimum_level": int16,
+        "minimum_admlevel": int16,
+    }
+
     command: str = ""
     sort_as: str = ""
-    minimum_position: int = 0
+    minimum_position: int = 0  # int8_t: a store wraps, as C's does
     command_pointer: object | None = None
-    minimum_level: int = 0
-    minimum_admlevel: int = 0
+    minimum_level: int = 0  # int16_t: a store wraps, as C's does
+    minimum_admlevel: int = 0  # int16_t: a store wraps, as C's does
     subcmd: int = 0
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        wrap = self._narrow.get(name)
+        object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
@@ -373,26 +399,47 @@ class pclean_criteria_data:
 class abil_data:
     """dbat/characters.hpp"""
 
-    str: int = 0
-    intel: int = 0
-    wis: int = 0
-    dex: int = 0
-    con: int = 0
-    cha: int = 0
+    _narrow: ClassVar[dict[str, Callable[[Any], Any]]] = {
+        "str": int8,
+        "intel": int8,
+        "wis": int8,
+        "dex": int8,
+        "con": int8,
+        "cha": int8,
+    }
+
+    str: int = 0  # int8_t: a store wraps, as C's does
+    intel: int = 0  # int8_t: a store wraps, as C's does
+    wis: int = 0  # int8_t: a store wraps, as C's does
+    dex: int = 0  # int8_t: a store wraps, as C's does
+    con: int = 0  # int8_t: a store wraps, as C's does
+    cha: int = 0  # int8_t: a store wraps, as C's does
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        wrap = self._narrow.get(name)
+        object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
 class skill_data:
     """dbat/characters.hpp"""
 
-    base: int = 0
-    mod: int = 0
-    perf: int = 0
+    _narrow: ClassVar[dict[str, Callable[[Any], Any]]] = {"base": int8, "mod": int8, "perf": int8}
+
+    base: int = 0  # int8_t: a store wraps, as C's does
+    mod: int = 0  # int8_t: a store wraps, as C's does
+    perf: int = 0  # int8_t: a store wraps, as C's does
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        wrap = self._narrow.get(name)
+        object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
 class player_special_data:
     """dbat/characters.hpp"""
+
+    _narrow: ClassVar[dict[str, Callable[[Any], Any]]] = {"freeze_level": int8, "invis_level": int16, "bad_pws": uint8}
 
     poofin: str = ""
     poofout: str = ""
@@ -402,13 +449,13 @@ class player_special_data:
     last_olc_mode: int = 0
     host: str = ""
     wimp_level: int = 0
-    freeze_level: int = 0
-    invis_level: int = 0
+    freeze_level: int = 0  # int8_t: a store wraps, as C's does
+    invis_level: int = 0  # int16_t: a store wraps, as C's does
     load_room: room_vnum | None = room_vnum(0)
     skills: dict[int, skill_data] = field(default_factory=lambda: {})
     pref: flag_set[pref_flag] = field(default_factory=lambda: flag_set(pref_flag))
     player_flags: flag_set[player_flag] = field(default_factory=lambda: flag_set(player_flag))
-    bad_pws: int = 0
+    bad_pws: int = 0  # uint8_t: a store wraps, as C's does
     conditions: list[int] = field(default_factory=lambda: [0] * 3)
     practice_points: int = 0
     comm_hist: list[list[str]] = field(default_factory=lambda: [[] for _ in range(10)])
@@ -430,22 +477,53 @@ class player_special_data:
     ability_trains: int = 0
     feat_points: int = 0
 
+    def __setattr__(self, name: str, value: Any) -> None:
+        wrap = self._narrow.get(name)
+        object.__setattr__(self, name, value if wrap is None else wrap(value))
+
 
 @dataclass(slots=True, eq=False)
 class mob_special_data:
     """dbat/characters.hpp"""
 
+    _narrow: ClassVar[dict[str, Callable[[Any], Any]]] = {
+        "attack_type": int8,
+        "default_pos": int8,
+        "damnodice": int8,
+        "damsizedice": int8,
+    }
+
     memory: id_list = field(default_factory=lambda: id_list())
     newitem: int = 0
-    attack_type: int = 0
-    default_pos: int = 0
-    damnodice: int = 0
-    damsizedice: int = 0
+    attack_type: int = 0  # int8_t: a store wraps, as C's does
+    default_pos: int = 0  # int8_t: a store wraps, as C's does
+    damnodice: int = 0  # int8_t: a store wraps, as C's does
+    damsizedice: int = 0  # int8_t: a store wraps, as C's does
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        wrap = self._narrow.get(name)
+        object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
 class char_data:
     """dbat/characters.hpp"""
+
+    _narrow: ClassVar[dict[str, Callable[[Any], Any]]] = {
+        "sex": int8,
+        "weight": uint8,
+        "height": uint8,
+        "hairl": int8,
+        "hairs": int8,
+        "hairc": int8,
+        "skin": int8,
+        "eye": int8,
+        "distfea": int8,
+        "position": int8,
+        "song": int16,
+        "fury": int16,
+        "clones": int16,
+    }
 
     id: int = 0
     idnum: int = 0
@@ -460,22 +538,22 @@ class char_data:
     description: str = ""
     title: str = ""
     size: int = 0
-    sex: int = 0
+    sex: int = 0  # int8_t: a store wraps, as C's does
     race: int = 0
     chclass: int = 0
     admlevel: int = 0
     admflags: flag_set[admin_flag] = field(default_factory=lambda: flag_set(admin_flag))
     hometown: room_vnum | None = room_vnum(0)
     time: time_data = field(default_factory=lambda: time_data())
-    weight: int = 0
-    height: int = 0
+    weight: int = 0  # uint8_t: a store wraps, as C's does
+    height: int = 0  # uint8_t: a store wraps, as C's does
     alignment: int = 0
-    hairl: int = 0
-    hairs: int = 0
-    hairc: int = 0
-    skin: int = 0
-    eye: int = 0
-    distfea: int = 0
+    hairl: int = 0  # int8_t: a store wraps, as C's does
+    hairs: int = 0  # int8_t: a store wraps, as C's does
+    hairc: int = 0  # int8_t: a store wraps, as C's does
+    skin: int = 0  # int8_t: a store wraps, as C's does
+    eye: int = 0  # int8_t: a store wraps, as C's does
+    distfea: int = 0  # int8_t: a store wraps, as C's does
     aura: int = 0
     feature: str = ""
     rdisplay: str = ""
@@ -498,7 +576,7 @@ class char_data:
     master_uid: int = 0
     master_id: int = 0
     fighting_uid: int = 0
-    position: int = 0
+    position: int = 0  # int8_t: a store wraps, as C's does
     timer: int = 0
     sits_uid: int = 0
     blocks_uid: int = 0
@@ -516,7 +594,7 @@ class char_data:
     forgetcount: int = 0
     mob_flags: flag_set[mob_flag] = field(default_factory=lambda: flag_set(mob_flag))
     affected_by: flag_set[aff_flag] = field(default_factory=lambda: flag_set(aff_flag))
-    song: int = 0
+    song: int = 0  # short: a store wraps, as C's does
     powerattack: int = 0
     combatexpertise: int = 0
     gold: int = 0
@@ -554,7 +632,7 @@ class char_data:
     overf: bool = False
     tail_growth: int = 0
     rage_meter: int = 0
-    fury: int = 0
+    fury: int = 0  # short: a store wraps, as C's does
     listenroom: room_vnum | None = room_vnum(0)
     eavesdir: int = 0
     arenawatch: int = 0
@@ -619,8 +697,12 @@ class char_data:
     asb: int = 0
     regen: int = 0
     original_uid: int = 0
-    clones: int = 0
+    clones: int = 0  # short: a store wraps, as C's does
     relax_count: int = 0
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        wrap = self._narrow.get(name)
+        object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
@@ -660,10 +742,16 @@ class weather_data:
 class time_info_data:
     """dbat/weather.hpp"""
 
+    _narrow: ClassVar[dict[str, Callable[[Any], Any]]] = {"year": int16}
+
     hours: int = 0
     day: int = 0
     month: int = 0
-    year: int = 0
+    year: int = 0  # int16_t: a store wraps, as C's does
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        wrap = self._narrow.get(name)
+        object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
@@ -735,10 +823,12 @@ class output_buffer:
 class descriptor_data:
     """dbat/descriptor.hpp"""
 
+    _narrow: ClassVar[dict[str, Callable[[Any], Any]]] = {"bad_pws": int8, "idle_tics": int8}
+
     sock: object | None = None  # net::socket
     host: str = ""
-    bad_pws: int = 0
-    idle_tics: int = 0
+    bad_pws: int = 0  # int8_t: a store wraps, as C's does
+    idle_tics: int = 0  # int8_t: a store wraps, as C's does
     connected: int = 0
     desc_num: int = 0
     login_time: int = 0
@@ -776,6 +866,10 @@ class descriptor_data:
     shipweap: int = 0
     title: str = ""
 
+    def __setattr__(self, name: str, value: Any) -> None:
+        wrap = self._narrow.get(name)
+        object.__setattr__(self, name, value if wrap is None else wrap(value))
+
 
 @dataclass(slots=True, eq=False)
 class act_msgs:
@@ -800,6 +894,8 @@ class con_state:
 @dataclass(slots=True, eq=False)
 class game_data:
     """dbat/config.hpp"""
+
+    _narrow: ClassVar[dict[str, Callable[[Any], Any]]] = {"exp_multiplier": float32}
 
     pk_allowed: bool = False
     pt_allowed: bool = False
@@ -829,7 +925,11 @@ class game_data:
     enable_compression: bool = False
     enable_languages: bool = False
     all_items_unique: bool = False
-    exp_multiplier: float = 0.0
+    exp_multiplier: float = 0.0  # float: a store wraps, as C's does
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        wrap = self._narrow.get(name)
+        object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
@@ -861,7 +961,9 @@ class room_numbers:
 class game_operation:
     """dbat/config.hpp"""
 
-    DFLT_PORT: int = 0
+    _narrow: ClassVar[dict[str, Callable[[Any], Any]]] = {"DFLT_PORT": uint16}
+
+    DFLT_PORT: int = 0  # uint16_t: a store wraps, as C's does
     DFLT_IP: str = ""
     DFLT_DIR: str = ""
     LOGNAME: str = ""
@@ -876,6 +978,10 @@ class game_operation:
     WELC_MESSG: str = ""
     START_MESSG: str = ""
     imc_enabled: int = 0
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        wrap = self._narrow.get(name)
+        object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
@@ -1005,9 +1111,11 @@ class zone_data:
 class trig_data:
     """dbat/dg_scripts.hpp"""
 
+    _narrow: ClassVar[dict[str, Callable[[Any], Any]]] = {"attach_type": uint8, "data_type": uint8}
+
     index: trig_index_data | None = None
-    attach_type: int = 0
-    data_type: int = 0
+    attach_type: int = 0  # uint8_t: a store wraps, as C's does
+    data_type: int = 0  # uint8_t: a store wraps, as C's does
     name: str = ""
     trigger_type: int = 0
     program: program | None = None
@@ -1022,6 +1130,10 @@ class trig_data:
     id: int = 0
     extracted: bool = False
     owner_gone: bool = False
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        wrap = self._narrow.get(name)
+        object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
@@ -1084,11 +1196,17 @@ class dg_run_ctx:
 class disabled_data:
     """dbat/disabled.hpp"""
 
+    _narrow: ClassVar[dict[str, Callable[[Any], Any]]] = {"level": int16}
+
     next: disabled_data | None = None
     command: command_info | None = None
     disabled_by: str = ""
-    level: int = 0
+    level: int = 0  # int16_t: a store wraps, as C's does
     subcmd: int = 0
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        wrap = self._narrow.get(name)
+        object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
@@ -1105,7 +1223,9 @@ class feat_info:
 class spell_info_type:
     """dbat/spells.hpp"""
 
-    min_position: int = 0
+    _narrow: ClassVar[dict[str, Callable[[Any], Any]]] = {"min_position": int8}
+
+    min_position: int = 0  # int8_t: a store wraps, as C's does
     mana_min: int = 0
     mana_max: int = 0
     mana_change: int = 0
@@ -1127,6 +1247,10 @@ class spell_info_type:
     spell_level: int = 0
     school: int = 0
     domain: int = 0
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        wrap = self._narrow.get(name)
+        object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
@@ -1170,6 +1294,8 @@ class room_direction_data:
 class room_data:
     """dbat/rooms.hpp"""
 
+    _narrow: ClassVar[dict[str, Callable[[Any], Any]]] = {"light": int8}
+
     number: room_vnum = room_vnum(0)
     zone: zone_data | None = None
     sector_type: int = 0
@@ -1180,7 +1306,7 @@ class room_data:
     room_flags: flag_set[room_flag] = field(default_factory=lambda: flag_set(room_flag))
     proto_script: list[trig_vnum] = field(default_factory=lambda: [])
     script: script_data | None = None
-    light: int = 0
+    light: int = 0  # int8_t: a store wraps, as C's does
     func: object | None = None
     contents: id_list = field(default_factory=lambda: id_list())
     people: id_list = field(default_factory=lambda: id_list())
@@ -1189,14 +1315,20 @@ class room_data:
     gravity: int = 0
     geffect: int = 0
 
+    def __setattr__(self, name: str, value: Any) -> None:
+        wrap = self._narrow.get(name)
+        object.__setattr__(self, name, value if wrap is None else wrap(value))
+
 
 @dataclass(slots=True, eq=False)
 class guild_data:
     """dbat/guild.hpp"""
 
+    _narrow: ClassVar[dict[str, Callable[[Any], Any]]] = {"charge": float32}
+
     vnum: guild_vnum = guild_vnum(0)
     skills: list[bool] = field(default_factory=lambda: [False] * 600)
-    charge: float = 0.0
+    charge: float = 0.0  # float: a store wraps, as C's does
     no_such_skill: str = ""
     not_enough_gold: str = ""
     minlvl: int = 0
@@ -1206,6 +1338,10 @@ class guild_data:
     close: int = 0
     func: object | None = None
     feats: list[bool] = field(default_factory=lambda: [False] * 252)
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        wrap = self._narrow.get(name)
+        object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
@@ -1220,11 +1356,13 @@ class obj_spellbook_spell:
 class obj_data:
     """dbat/objects.hpp"""
 
+    _narrow: ClassVar[dict[str, Callable[[Any], Any]]] = {"type_flag": int8, "worn_on": int16}
+
     item_number: obj_vnum | None = obj_vnum(0)
     in_room: room_vnum | None = room_vnum(0)
     room_loaded: room_vnum | None = room_vnum(0)
     value: list[int] = field(default_factory=lambda: [0] * 16)
-    type_flag: int = 0
+    type_flag: int = 0  # int8_t: a store wraps, as C's does
     level: int = 0
     wear_flags: flag_set[wear_flag] = field(default_factory=lambda: flag_set(wear_flag))
     extra_flags: flag_set[extra_flag] = field(default_factory=lambda: flag_set(extra_flag))
@@ -1241,7 +1379,7 @@ class obj_data:
     ex_description: list[extra_descr_data] = field(default_factory=lambda: [])
     carried_by: char_data | None = None
     worn_by: char_data | None = None
-    worn_on: int = 0
+    worn_on: int = 0  # int16_t: a store wraps, as C's does
     in_obj: obj_data | None = None
     contains: id_list = field(default_factory=lambda: id_list())
     id: int = 0
@@ -1271,6 +1409,10 @@ class obj_data:
     cost_per_day: int = 0
     sbinfo: list[obj_spellbook_spell] | None = None
 
+    def __setattr__(self, name: str, value: Any) -> None:
+        wrap = self._narrow.get(name)
+        object.__setattr__(self, name, value if wrap is None else wrap(value))
+
 
 @dataclass(slots=True, eq=False)
 class shop_buy_data:
@@ -1284,10 +1426,12 @@ class shop_buy_data:
 class shop_data:
     """dbat/shop.hpp"""
 
+    _narrow: ClassVar[dict[str, Callable[[Any], Any]]] = {"profit_buy": float32, "profit_sell": float32}
+
     vnum: shop_vnum = shop_vnum(0)
     producing: list[obj_vnum] = field(default_factory=lambda: [])
-    profit_buy: float = 0.0
-    profit_sell: float = 0.0
+    profit_buy: float = 0.0  # float: a store wraps, as C's does
+    profit_sell: float = 0.0  # float: a store wraps, as C's does
     type: list[shop_buy_data] = field(default_factory=lambda: [])
     no_such_item1: str = ""
     no_such_item2: str = ""
@@ -1309,6 +1453,10 @@ class shop_data:
     lastsort: int = 0
     func: object | None = None
 
+    def __setattr__(self, name: str, value: Any) -> None:
+        wrap = self._narrow.get(name)
+        object.__setattr__(self, name, value if wrap is None else wrap(value))
+
 
 @dataclass(slots=True, eq=False)
 class stack_data:
@@ -1322,9 +1470,11 @@ class stack_data:
 class house_control_rec:
     """dbat/house.hpp"""
 
+    _narrow: ClassVar[dict[str, Callable[[Any], Any]]] = {"exit_num": int16}
+
     vnum: room_vnum | None = room_vnum(0)
     atrium: room_vnum | None = room_vnum(0)
-    exit_num: int = 0
+    exit_num: int = 0  # int16_t: a store wraps, as C's does
     built_on: int = 0
     mode: int = 0
     owner: int = 0
@@ -1339,6 +1489,10 @@ class house_control_rec:
     spare5: int = 0
     spare6: int = 0
     spare7: int = 0
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        wrap = self._narrow.get(name)
+        object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
@@ -1379,6 +1533,8 @@ class save_list_data:
 @dataclass(slots=True, eq=False)
 class GameWorld:
     """dbat/game_world.hpp"""
+
+    _narrow: ClassVar[dict[str, Callable[[Any], Any]]] = {"port": uint16, "exp_multiplier": float32}
 
     rooms: vnum_table[room_vnum, room_data] = field(default_factory=lambda: vnum_table[room_vnum, room_data](room_data))
     characters: id_table[char_data] = field(default_factory=lambda: id_table[char_data]())
@@ -1438,7 +1594,7 @@ class GameWorld:
     buf_switches: int = 0
     max_players: int = 0
     listener: object | None = None  # net::socket
-    port: int = 0
+    port: int = 0  # uint16_t: a store wraps, as C's does
     fCopyOver: bool = False
     launch_args: list[str] = field(default_factory=lambda: [])
     launch_dir: str = ""
@@ -1461,7 +1617,7 @@ class GameWorld:
     rng_seed: int = 0
     pinned_time: int = 0
     config_info: config_data = field(default_factory=lambda: config_data())
-    exp_multiplier: float = 0.0
+    exp_multiplier: float = 0.0  # float: a store wraps, as C's does
     r_mortal_start_room: room_vnum = room_vnum(0)
     r_immort_start_room: room_vnum = room_vnum(0)
     r_frozen_start_room: room_vnum = room_vnum(0)
@@ -1554,6 +1710,10 @@ class GameWorld:
     save_list: list[save_list_data] = field(default_factory=lambda: [])
     extractions_pending: int = 0
     zone_update_timer: int = 0
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        wrap = self._narrow.get(name)
+        object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)

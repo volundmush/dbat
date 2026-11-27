@@ -1,5 +1,5 @@
 """The zone files, world/zon/<zone>.zon, as libs/dbat/src/db/world/zones.cpp: a zone's header and its reset
-commands. (Saving comes with mobs, objects and rooms, which the saved comments name: P2e.)
+commands.
 
   @Version: 2
   #<zone>
@@ -14,14 +14,20 @@ commands. (Saving comes with mobs, objects and rooms, which the saved comments n
 
 from __future__ import annotations
 
+from dbat.consts import ADMLVL_BUILDER, CUR_ZONE_VERSION, LOG_BRF, NO_ARG, SL_ZON, ZON_PREFIX
+from dbat.dg.dg_scripts import find_trigger
+from dbat.entities.character_utils import mob_index_of, mob_proto_of
 from dbat.io.reader import ascii_flags, fields, scan_ints, text_reader
+from dbat.io.writer import text_writer
+from dbat.olc.genolc import flag_letters, genolc_zone_bottom, in_save_list, remove_from_save_list
+from dbat.olc.genzon import create_world_index
 from dbat.structs import GameWorld, reset_com, zone_data
 from dbat.util.args import skip_spaces
 from dbat.util.formatting import Char
-from dbat.util.log import mud_log
-from dbat.vnum import zone_vnum
+from dbat.util.log import mud_log, mudlog
+from dbat.vnum import mob_vnum, obj_vnum, room_vnum, trig_vnum, zone_vnum
 
-__all__ = ["read_zone_file"]
+__all__ = ["read_zone_file", "save_zone"]
 
 _LONG_COMMANDS = "MOEPDTVG"  # the letters of the commands that take more than four numbers
 
@@ -174,3 +180,99 @@ def read_zone_file(g: GameWorld, reader: text_reader) -> None:
     if g.zones.find(zone.number) is not None:
         raise reader.fail(f"zone #{n:d} is defined twice")
     g.zones.insert(zone.number, zone)
+
+
+def _obj(g: GameWorld, n: int) -> tuple[int, str]:
+    """An object's vnum and short description, for a saved command (the C++ assumes it exists: renum_zone_table()
+    disabled any command whose didn't)."""
+    index = g.obj_index.find(obj_vnum(n))
+    proto = g.obj_proto.find(obj_vnum(n))
+    assert index is not None and proto is not None
+    return index.vnum.value, proto.short_description
+
+
+def save_zone(g: GameWorld, zone: zone_data | None) -> bool:
+    """Writes the zone's header and reset commands to <zone>.zon; False, having logged why, if it couldn't."""
+    if zone is None:
+        mud_log("SYSERR: no zone given.")
+        return False
+    out = text_writer(f"{ZON_PREFIX}{zone.number.value:d}.zon")
+    out.print("@Version: {:d}\n", CUR_ZONE_VERSION)
+    words = zone.zone_flags.words()
+    out.print(
+        "#{:d}\n{}~\n{}~\n{:d} {:d} {:d} {:d} {} {} {} {} {:d} {:d}\n",
+        zone.number,
+        zone.builders or "None.",
+        zone.name or "undefined",
+        genolc_zone_bottom(g, zone),
+        zone.top,
+        zone.lifespan,
+        zone.reset_mode,
+        *(flag_letters(w) for w in words),
+        zone.min_level,
+        zone.max_level,
+    )
+    # quirk: D and R leave arg4 and arg5 as the command before them set them
+    arg1 = arg2 = arg3 = NO_ARG
+    arg4 = arg5 = -1
+    for cmd in zone.cmd:
+        letter = str(cmd.command)
+        if letter == "S":
+            break
+        comment = ""
+        match letter:
+            case "M":
+                index = mob_index_of(g, mob_vnum(cmd.arg1))
+                proto = mob_proto_of(g, mob_vnum(cmd.arg1))
+                assert index is not None and proto is not None
+                arg1, arg2, arg3, arg4, arg5 = index.vnum.value, cmd.arg2, cmd.arg3, cmd.arg4, cmd.arg5
+                comment = proto.short_descr
+            case "O":
+                arg1, comment = _obj(g, cmd.arg1)
+                arg2, arg3, arg4, arg5 = cmd.arg2, cmd.arg3, cmd.arg4, cmd.arg5
+            case "G":
+                arg1, comment = _obj(g, cmd.arg1)
+                arg2, arg3, arg4, arg5 = cmd.arg2, -1, -1, cmd.arg5
+            case "E":
+                arg1, comment = _obj(g, cmd.arg1)
+                arg2, arg3, arg4, arg5 = cmd.arg2, cmd.arg3, -1, cmd.arg5
+            case "P":
+                arg1, comment = _obj(g, cmd.arg1)
+                arg3 = _obj(g, cmd.arg3)[0]
+                arg2, arg4, arg5 = cmd.arg2, -1, cmd.arg5
+            case "D":
+                arg1, arg2, arg3 = cmd.arg1, cmd.arg2, cmd.arg3
+                room = g.rooms.find(room_vnum(cmd.arg1))
+                comment = room.name if room is not None else ""
+            case "R":
+                arg1 = cmd.arg1
+                arg2, comment = _obj(g, cmd.arg2)
+                arg3 = -1
+            case "T":
+                arg1, arg2, arg3, arg4, arg5 = cmd.arg1, cmd.arg2, cmd.arg3, -1, cmd.arg5  # type, vnum, room
+                trig = find_trigger(g, trig_vnum(arg2))
+                assert trig is not None and trig.proto is not None
+                comment = trig.proto.name
+            case "V":
+                arg1, arg2, arg3, arg4, arg5 = cmd.arg1, cmd.arg2, cmd.arg3, -1, cmd.arg5  # type, context, room
+            case "*":  # invalid commands are replaced with "*"
+                continue
+            case _:
+                mudlog(g, LOG_BRF, ADMLVL_BUILDER, True,
+                       "SYSERR: OLC: z_save_to_disk(): Unknown cmd '{:c}' - NOT saving", cmd.command)  # fmt: skip
+                continue
+        if letter != "V":
+            out.print("{:c} {:d} {:d} {:d} {:d} {:d} {:d} \t({})\n", cmd.command, int(cmd.if_flag), arg1, arg2, arg3,
+                      arg4, arg5, comment)  # fmt: skip
+        else:
+            out.print("{:c} {:d} {:d} {:d} {:d} {:d} {:d} {} {}\n", cmd.command, int(cmd.if_flag), arg1, arg2, arg3,
+                      arg4, arg5, cmd.sarg1, cmd.sarg2)  # fmt: skip
+    out.write("S\n$\n")
+    if not out.commit():
+        mudlog(g, LOG_BRF, ADMLVL_BUILDER, True, "SYSERR: OLC: save_zones:  Can't write zone {:d}.", zone.number)
+        return False
+    if in_save_list(g, zone.number, SL_ZON):
+        remove_from_save_list(g, zone.number, SL_ZON)
+        create_world_index(g, zone.number, "zon")
+        mud_log("GenOLC: save_zone: Saving zone '{}'", out.path)
+    return True

@@ -12,11 +12,15 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.consts import (
+    DB_BOOT_MOB,
+    DB_BOOT_OBJ,
     DB_BOOT_TRG,
     DB_BOOT_WLD,
     DB_BOOT_ZON,
     INDEX_FILE,
     MINDEX_FILE,
+    MOB_PREFIX,
+    OBJ_PREFIX,
     TRG_PREFIX,
     WLD_PREFIX,
     ZON_PREFIX,
@@ -25,6 +29,8 @@ from dbat.io.load_error import load_error
 from dbat.io.reader import fields, read_index, text_reader
 from dbat.structs import SIZEOF, GameWorld
 from dbat.util.log import mud_log
+lazy from dbat.db.world.mobiles import read_mob_file
+lazy from dbat.db.world.objects import read_object_file
 lazy from dbat.db.world.rooms import read_room_file
 lazy from dbat.db.world.triggers import read_trigger_file
 lazy from dbat.db.world.zones import read_zone_file
@@ -56,6 +62,16 @@ def _report_rooms(g: GameWorld, count: int) -> None:
     mud_log("   {:d} rooms, {:d} bytes.", count, SIZEOF["room_data"] * count)
 
 
+def _report_mobs(g: GameWorld, count: int) -> None:
+    mud_log("   {:d} mobs, {:d} bytes in index, {:d} bytes in prototypes.", count, SIZEOF["mob_index_data"] * count,
+            SIZEOF["char_data"] * count)  # fmt: skip
+
+
+def _report_objects(g: GameWorld, count: int) -> None:
+    mud_log("   {:d} objs, {:d} bytes in index, {:d} bytes in prototypes.", count, SIZEOF["obj_index_data"] * count,
+            SIZEOF["obj_data"] * count)  # fmt: skip
+
+
 def _report_zones(g: GameWorld, count: int) -> None:
     mud_log("   {:d} zones, {:d} bytes.", count, SIZEOF["zone_data"] * count)
 
@@ -77,6 +93,8 @@ def _kinds() -> list[_kind]:
         _kind(DB_BOOT_ZON, ZON_PREFIX, _count_one, _report_zones, False, read_zone_file, None),
         _kind(DB_BOOT_TRG, TRG_PREFIX, count_hash_records, None, False, read_trigger_file, None),
         _kind(DB_BOOT_WLD, WLD_PREFIX, count_hash_records, _report_rooms, False, read_room_file, None),
+        _kind(DB_BOOT_MOB, MOB_PREFIX, count_hash_records, _report_mobs, False, read_mob_file, None),
+        _kind(DB_BOOT_OBJ, OBJ_PREFIX, count_hash_records, _report_objects, False, read_object_file, None),
     ]
 
 

@@ -3,13 +3,100 @@ steps not ported yet are listed where they go, so the order stays the C++'s."""
 
 from __future__ import annotations
 
-from dbat.consts import DB_BOOT_TRG, DB_BOOT_WLD, DB_BOOT_ZON, NUM_OF_DIRS
+from dbat.consts import (
+    ADMLVL_GOD,
+    DB_BOOT_MOB,
+    DB_BOOT_OBJ,
+    DB_BOOT_TRG,
+    DB_BOOT_WLD,
+    DB_BOOT_ZON,
+    LOG_NRM,
+    NO_ARG,
+    NUM_OF_DIRS,
+    SKY_CLOUDLESS,
+    SKY_CLOUDY,
+    SKY_LIGHTNING,
+    SKY_RAINING,
+    SUN_DARK,
+    SUN_LIGHT,
+    SUN_RISE,
+    SUN_SET,
+)
+from dbat.db.etc.time_file import read_time_file
 from dbat.db.world.boot import boot_index
-from dbat.structs import GameWorld
-from dbat.util.log import mud_log
-from dbat.vnum import room_vnum
+from dbat.dg.dg_scripts import find_trigger
+from dbat.entities.game_world import game_now
+from dbat.structs import GameWorld, zone_data
+from dbat.systems.spec_assign import assign_mobiles, assign_objects, assign_rooms
+from dbat.systems.time import mud_time_passed
+from dbat.util.formatting import Char
+from dbat.util.log import mud_log, mudlog
+from dbat.util.rng import dice
+from dbat.vnum import mob_vnum, obj_vnum, room_vnum, trig_vnum
 
-__all__ = ["boot_world"]
+__all__ = ["boot_db", "boot_world", "check_start_rooms", "renum_world", "renum_zone_table", "reset_time"]
+
+
+def boot_db(g: GameWorld) -> None:
+    """Loads the game, in the C++'s order, as far as it's ported (up to the zone resets, P3); load_error if a file
+    can't be loaded (the C++ logs it and exits)."""
+    mud_log("Boot db -- BEGIN.")
+    mud_log("Resetting the game time:")
+    reset_time(g)
+    # load_text_pages(g), mag_assign_spells(g), assign_feats(g): P2g
+    boot_world(g)
+    # help, context help, the player index, mail, pfile cleaning, socials, the command list: P2g-P2i
+    if not g.no_specials:
+        mud_log("Assigning function pointers:")
+        mud_log("   Mobiles.")
+        assign_mobiles(g)
+        # shopkeepers: P2f
+        mud_log("   Objects.")
+        assign_objects(g)
+        mud_log("   Rooms.")
+        assign_rooms(g)
+        # guildmasters: P2f
+    # the unique object hash, assemblies, sorting commands and spells, boards, bans, rent files, houses: P2g-P2i
+
+
+def reset_time(g: GameWorld) -> None:
+    """The game's time and weather, from etc/time and the clock."""
+    beginning_of_time = read_time_file(g, 0)
+    if g.dballtime == 0:
+        g.dballtime = 604800
+    if beginning_of_time == 0:
+        beginning_of_time = 650336715
+    g.time_info = mud_time_passed(game_now(g), beginning_of_time)
+
+    hours = g.time_info.hours
+    w = g.weather_info
+    if hours <= 4:
+        w.sunlight = SUN_DARK
+    elif hours == 5:
+        w.sunlight = SUN_RISE
+    elif hours <= 20:
+        w.sunlight = SUN_LIGHT
+    elif hours == 21:
+        w.sunlight = SUN_SET
+    else:
+        w.sunlight = SUN_DARK
+    mud_log("   Current Gametime: {:d}H {:d}D {:d}M {:d}Y.", g.time_info.hours, g.time_info.day, g.time_info.month,
+            g.time_info.year)  # fmt: skip
+
+    w.pressure = 960
+    if 7 <= g.time_info.month <= 12:
+        w.pressure += dice(g, 1, 50)
+    else:
+        w.pressure += dice(g, 1, 80)
+    w.change = 0
+    if w.pressure <= 980:
+        w.sky = SKY_LIGHTNING
+    elif w.pressure <= 1000:
+        w.sky = SKY_RAINING
+    elif w.pressure <= 1020:
+        w.sky = SKY_CLOUDY
+    else:
+        w.sky = SKY_CLOUDLESS
 
 
 def boot_world(g: GameWorld) -> None:
@@ -32,7 +119,16 @@ def boot_world(g: GameWorld) -> None:
     mud_log("Checking start rooms.")
     check_start_rooms(g)
 
-    # mobs, objects, renum_zone_table: P2e; disabled: P2g; shops and guilds: P2f; shadow dragons: P2g
+    mud_log("Loading mobs and generating index.")
+    boot_index(g, DB_BOOT_MOB)
+
+    mud_log("Loading objs and generating index.")
+    boot_index(g, DB_BOOT_OBJ)
+
+    mud_log("Renumbering zone table.")
+    renum_zone_table(g)
+
+    # disabled: P2g; shops and guilds: P2f; shadow dragons: P2g
 
 
 def check_start_rooms(g: GameWorld) -> None:
@@ -60,3 +156,62 @@ def renum_world(g: GameWorld) -> None:
             exit_ = room.dir_option[door]
             if exit_ is not None and exit_.to_room is not None and g.rooms.find(exit_.to_room) is None:
                 exit_.to_room = None
+
+
+def log_zone_error(g: GameWorld, zone: zone_data, cmd_no: int, message: str) -> None:
+    """(reset.cpp)"""
+    mudlog(g, LOG_NRM, ADMLVL_GOD, True, "SYSERR: zone file: {}", message)
+    cmd = zone.cmd[cmd_no]
+    mudlog(g, LOG_NRM, ADMLVL_GOD, True, "SYSERR: ...offending cmd: '{:c}' cmd in zone #{:d}, line {:d}",
+           cmd.command, zone.number, cmd.line)  # fmt: skip
+
+
+def renum_zone_table(g: GameWorld) -> None:
+    """Each reset command whose mob, object, room or trigger doesn't exist is disabled (made "*")."""
+
+    def mob(n: int) -> int:
+        return n if g.mob_proto.find(mob_vnum(n)) is not None else NO_ARG
+
+    def obj(n: int) -> int:
+        return n if g.obj_proto.find(obj_vnum(n)) is not None else NO_ARG
+
+    def room(n: int) -> int:
+        return n if g.rooms.find(room_vnum(n)) is not None else NO_ARG
+
+    for zone in g.zones.all():
+        cmd_no = 0
+        while str(zone.cmd[cmd_no].command) != "S":
+            c = zone.cmd[cmd_no]
+            a = b = cc = 0
+            olda, oldb, oldc = c.arg1, c.arg2, c.arg3
+            match str(c.command):
+                case "M":
+                    a = c.arg1 = mob(c.arg1)
+                    cc = c.arg3 = room(c.arg3)
+                case "O":
+                    a = c.arg1 = obj(c.arg1)
+                    if c.arg3 != NO_ARG:
+                        cc = c.arg3 = room(c.arg3)
+                case "G" | "E":
+                    a = c.arg1 = obj(c.arg1)
+                case "P":
+                    a = c.arg1 = obj(c.arg1)
+                    cc = c.arg3 = obj(c.arg3)
+                case "D":
+                    a = c.arg1 = room(c.arg1)
+                case "R":  # remove an object from a room
+                    a = c.arg1 = room(c.arg1)
+                    b = c.arg2 = obj(c.arg2)
+                case "T":  # a trigger: it keeps the vnum, so check that there is one
+                    b = c.arg2 = c.arg2 if find_trigger(g, trig_vnum(c.arg2)) is not None else NO_ARG
+                    cc = c.arg3 = room(c.arg3)
+                case "V":  # a trigger variable
+                    b = c.arg3 = room(c.arg3)
+                case _:
+                    pass
+            if NO_ARG in (a, b, cc):
+                if not g.mini_mud:
+                    bad = olda if a == NO_ARG else oldb if b == NO_ARG else oldc
+                    log_zone_error(g, zone, cmd_no, f"Invalid vnum {bad:d}, cmd disabled")
+                c.command = Char.of("*")
+            cmd_no += 1

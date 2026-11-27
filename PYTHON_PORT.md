@@ -1385,6 +1385,55 @@ byte-identical too.
 
 Next: P2e, mobs and objects, with every RNG call the boot makes before them.
 
+*Then:* P2e is done. **On the real data, the mobiles' (9,913 lines) and
+objects' (11,168 lines) statedump sections match the C++'s, and so do all
+222 saved `.mob`, `.obj` and `.zon` files and `etc/time`.** The mobs'
+abilities, heights and weights come from the RNG as they load, so the RNG
+order matches too. Shopkeepers' and guildmasters' procedures are masked
+until P2f.
+- `dbat.db.world.mobiles` (the espec table, `read_mob_file`,
+  `save_mobiles`) and `dbat.db.world.objects` (`read_object_file`,
+  `save_objects`). `zones.save_zone`, and `db.renum_zone_table`.
+- The rest of the load rules. `dbat.entities.characters` (`clear_char`,
+  `mob_stats`), `character_utils` (the race checks, levels, and current
+  PL, KI and stamina through the forms), `objects` (`clear_object`) and
+  `affect.affect_checked_specific`. `dbat.systems.races` (heights and
+  weights, sizes, `race_current_form`), `transformations.base_form`, and
+  `spec_assign`'s mobs and objects.
+- `db.boot_db`, in the C++'s order as far as it's ported. **`reset_time`
+  rolls the weather (`dice(1, 50 or 80)`) before anything loads.** That
+  was the one RNG call the first attempt was missing, found by lining the
+  C++'s first mob's abilities up against the seed's sequence. Also
+  `dbat.db.etc.time_file` (`read_time_file`, `save_mud_time`) and
+  `dbat.systems.time`.
+- **The clock is pinned from the start of the boot** (1,800,000,000, as
+  `roundtrip.cpp` pins it later), on both sides. The game time and the
+  weather die come from the clock, so an unpinned reference differs from
+  run to run. `tools/py_ref.sh` now sets `pinned_time` at `boot_db`.
+- **Narrow fields wrap as C's do.** A store into a struct's 8- or 16-bit
+  integer field (`int8`, `uint8`, `int16`, `uint16`) or `float` field
+  (`float32`) goes through a generated `__setattr__` that narrows it, so
+  `abil_data.str = 200` is -56, as the espec quirk needs. libclang
+  checked all 162 one-line setters: each takes exactly its field's type,
+  so narrowing at the field is the C++'s behaviour, and writing the field
+  directly stays faithful. The generated fields are commented with their
+  C++ types.
+- **A `long double` is emulated exactly.** A form's `mult` is a
+  `long double`, so `(bonus + base) * mult` is worked out in 80 bits,
+  where a Python float would lose an int64 power level's low bits.
+  `cfloat.long_double_times` rounds the exact product to 64 significant
+  bits.
+- `value_semantics.reset`: `*x = T{}`, for `clear_char` and
+  `clear_object`.
+- What isn't reached by today's data fails loudly rather than guessing.
+  The `Affect` espec (no mob has one) needs `affect_to_char`, which comes
+  with the affects in P3. The forms' tables (oozaru, the Hoshijin phases,
+  the races' transformations) come with players in P2h. The checks of
+  objects' spell numbers need the spells' table, and they only log
+  (P2g).
+
+Next: P2f, shops and guilds.
+
 Resource checks (§3) run from P3 on: memory with the full world loaded,
 compared with the C++ server.
 

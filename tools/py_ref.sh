@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # py_ref.sh DATA OUT: the C++ reference for the Python port's file I/O (PYTHON_PORT.md, milestone P2).
 #
-# Copies DATA to OUT/data, boots the C++ server on it under gdb with the RNG seed pinned (12345, as verify.sh does),
-# and stops it at the first zone reset: everything has been loaded, and nothing has been reset yet (resets are P3).
-# There it writes OUT/data/statedump.txt (tools/statedump.cpp) and saves every file back (tools/roundtrip.cpp, with
+# Copies DATA to OUT/data, boots the C++ server on it under gdb with the RNG seed pinned (12345, as verify.sh does)
+# and the clock pinned (1800000000, as tools/roundtrip.cpp pins it, from the start of boot_db() on: the game's time
+# and the weather it rolls come from the clock), and stops it at the first zone reset: everything has been loaded,
+# and nothing has been reset yet (resets are P3). There it writes OUT/data/statedump.txt (tools/statedump.cpp) and saves every file back (tools/roundtrip.cpp, with
 # the clock pinned), then kills the server. OUT/orig is the untouched copy, for the Python side to load.
 #
 # The Python port boots OUT/orig the same way and must write the same statedump.txt and the same saved files
-# (py/tests/test_io_reference.py). The server is built once into build/py-ref; the C++ is frozen, so it only needs
+# (py/tests/test_reference.py, dbat.harness.reference). The server is built once into build/py-ref; the C++ is frozen, so it only needs
 # building again if that changes (delete build/py-ref). Never point DATA at the live data: it isn't changed, but OUT
 # is a full copy of it.
 set -euo pipefail
@@ -29,6 +30,7 @@ handle SIGPIPE nostop noprint pass
 break boot_db
 run -d data 4196 > boot.log 2>&1
 call (void)circle_srandom(g, 12345)
+set var g->pinned_time = 1800000000
 break reset_zone
 continue
 call (long)state_dump(g)

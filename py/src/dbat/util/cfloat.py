@@ -9,7 +9,7 @@ import math
 import struct
 from fractions import Fraction
 
-__all__ = ["FLT_MAX", "float32", "float32_of"]
+__all__ = ["FLT_MAX", "float32", "float32_of", "long_double_times"]
 
 FLT_MAX = float.fromhex("0x1.fffffep+127")
 
@@ -43,3 +43,29 @@ def float32_of(exact: Fraction, negative: bool = False) -> float:
     value = n * quantum
     result = math.inf if value > Fraction(FLT_MAX) else float(value)
     return -result if negative else result
+
+
+def _round_bits(exact: Fraction, bits: int) -> Fraction:
+    """exact rounded to `bits` significant bits, to nearest, ties to even (no exponent limits: an 80-bit long
+    double's range is far past any value the game makes)."""
+    if exact == 0:
+        return exact
+    negative = exact < 0
+    a = -exact if negative else exact
+    e = a.numerator.bit_length() - a.denominator.bit_length()
+    if Fraction(2) ** e > a:
+        e -= 1
+    quantum = Fraction(2) ** (e - bits + 1)
+    scaled = a / quantum
+    n = math.floor(scaled)
+    rest = scaled - n
+    if rest > Fraction(1, 2) or (rest == Fraction(1, 2) and n % 2 == 1):
+        n += 1
+    r = n * quantum
+    return -r if negative else r
+
+
+def long_double_times(a: int, m: float) -> Fraction:
+    """a * m as x86-64's long double works it out: a and m held exactly (64 significant bits hold any int64), the
+    product rounded to 64 significant bits. Convert to an integer with int(), which truncates as C does."""
+    return _round_bits(Fraction(a) * Fraction(m), 64)

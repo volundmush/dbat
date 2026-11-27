@@ -18,29 +18,41 @@ import sys
 from pathlib import Path
 
 from dbat.consts import CONFIG_FILE
-from dbat.db.db import boot_world
+from dbat.db.db import boot_db
 from dbat.db.etc.config_file import load_config
+from dbat.db.etc.time_file import save_mud_time
+from dbat.db.world.mobiles import save_mobiles
+from dbat.db.world.objects import save_objects
 from dbat.db.world.rooms import save_rooms
 from dbat.db.world.triggers import save_triggers
+from dbat.db.world.zones import save_zone
 from dbat.entities.game_world import game_world_create
 from dbat.harness.statedump import section_of, state_dump
 from dbat.io.files import read_text
 from dbat.olc.cedit import save_config
 from dbat.structs import GameWorld
-from dbat.systems.spec_assign import assign_rooms
 from dbat.util.log import set_logfile
 from dbat.util.rng import circle_srandom
 from dbat.vnum import trig_vnum
 
 __all__ = ["main", "run"]
 
+PINNED_TIME = 1800000000  # the clock, from the boot on, as tools/py_ref.sh and tools/roundtrip.cpp pin it
+
 # The saved files the port writes so far, by directory and suffix
 SAVED = [
+    ("world/zon", ".zon"),
+    ("world/zon", "index"),
+    ("world/mob", ".mob"),
+    ("world/mob", "index"),
+    ("world/obj", ".obj"),
+    ("world/obj", "index"),
     ("world/trg", ".trg"),
     ("world/trg", "index"),
     ("world/wld", ".wld"),
     ("world/wld", "index"),
     ("etc", "config"),
+    ("etc", "time"),
 ]
 
 
@@ -75,7 +87,13 @@ def _no_house_flags_wld(text: str) -> str:
     return _ROOM_FLAGS.sub(strip, text)
 
 
+def _no_mob_func(lines: list[str]) -> list[str]:
+    """The mobiles section without whether each has a special procedure."""
+    return [re.sub(r"^(mob -?\d+ func )\d", r"\g<1>?", ln) for ln in lines]
+
+
 PENDING = {
+    "statedump mobiles": ("P2f", "shopkeepers' and guildmasters' special procedures", _no_mob_func),
     "statedump rooms": (
         "P2i",
         "houses flag their rooms (house, house_crash, atrium) and load their objects into them",
@@ -88,10 +106,15 @@ PENDING = {
 def roundtrip(g: GameWorld) -> None:
     """Saves what tools/roundtrip.cpp saves, as far as the savers are ported."""
     for z in g.zones.all():
+        save_mobiles(g, z)
+        save_objects(g, z)
         save_rooms(g, z)
+        # shops and guilds: P2f
         if g.trig_index.vnums_in(trig_vnum(z.bot), trig_vnum(z.top)):  # as on disk: no file for a zone without
             save_triggers(g, z)
+        save_zone(g, z)
     save_config(g, None)
+    save_mud_time(g, g.time_info)
 
 
 def run(ref: Path, out: Path) -> tuple[list[str], bool]:
@@ -107,9 +130,9 @@ def run(ref: Path, out: Path) -> tuple[list[str], bool]:
             g = game_world_create()
             g.config_info.CONFFILE = CONFIG_FILE  # main(): the config, before the boot
             load_config(g)
-            circle_srandom(g, 12345)
-            boot_world(g)
-            assign_rooms(g)  # boot_db(): after the world, with the other special procedures (P2e on)
+            circle_srandom(g, 12345)  # as tools/py_ref.sh pins them, when boot_db() starts
+            g.pinned_time = PINNED_TIME
+            boot_db(g)
             sections = state_dump(g, "statedump.txt")
             roundtrip(g)
     finally:
