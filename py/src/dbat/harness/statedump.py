@@ -6,7 +6,15 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TextIO
 
-from dbat.consts import MAX_OBJ_AFFECT, NUM_OBJ_VAL_POSITIONS, SKILL_TABLE_SIZE, SPELLBOOK_SIZE
+from dbat.consts import (
+    MAX_OBJ_AFFECT,
+    NUM_CLASSES,
+    NUM_CONTEXTS,
+    NUM_OBJ_VAL_POSITIONS,
+    SAVING_WILL,
+    SKILL_TABLE_SIZE,
+    SPELLBOOK_SIZE,
+)
 from dbat.dg.program import program
 from dbat.entities.character_utils import char_get_class, char_get_level, char_get_skills_base, char_get_speaking
 from dbat.flag_set import FLAG_WORDS, flag_set
@@ -250,6 +258,93 @@ def triggers(g: GameWorld, out: TextIO) -> None:
         )
 
 
+def help_(g: GameWorld, out: TextIO) -> None:
+    for h in g.help_table:
+        out.write(f"help {text(h.keywords)} dup {h.duplicate:d} level {h.min_level:d} {text(h.entry)}\n")
+    for i in range(NUM_CONTEXTS):
+        if g.context_help_list[i]:
+            out.write(f"context {i:d} {text(g.context_help_list[i])}\n")
+
+
+_SOCIAL_MESSAGES = (
+    "char_no_arg",
+    "others_no_arg",
+    "char_found",
+    "others_found",
+    "vict_found",
+    "char_body_found",
+    "others_body_found",
+    "vict_body_found",
+    "not_found",
+    "char_auto",
+    "others_auto",
+    "char_obj_found",
+    "others_obj_found",
+)
+
+
+def socials(g: GameWorld, out: TextIO) -> None:
+    for i in range(g.top_of_socialt + 1):
+        s = g.soc_mess_list[i]
+        out.write(
+            f"social {s.act_nr:d} {text(s.command)} as {text(s.sort_as)} hide {s.hide:d} "
+            f"pos {s.min_victim_position:d}/{s.min_char_position:d} level {s.min_level_char:d}\n"
+        )
+        for name in _SOCIAL_MESSAGES:
+            m = getattr(s, name)
+            out.write(f"  {'(null)' if m is None else text(m)}\n")
+
+
+def tables(g: GameWorld, out: TextIO) -> None:
+    out.write(f"levels {text(g.level_version)} {g.level_vernum:d}\n")
+    for sv in range(SAVING_WILL + 1):
+        out.write(f"  saves {sv:d}" + "".join(f" {g.save_classes[sv][c]:d}" for c in range(NUM_CLASSES)) + "\n")
+    out.write("  basehit" + "".join(f" {g.basehit_classes[c]:d}" for c in range(NUM_CLASSES)) + "\n")
+    b = g.ban_list
+    while b is not None:
+        out.write(f"ban {text(b.site)} type {b.type:d} date {b.date:d} by {text(b.name)}\n")
+        b = b.next
+    for name in g.invalid_list:
+        out.write(f"invalid {text(name)}\n")
+    d = g.disabled_first
+    while d is not None:
+        command = text(d.command.command) if d.command is not None else "(null)"
+        out.write(f"disabled {command} sub {d.subcmd:d} by {text(d.disabled_by)} level {d.level:d}\n")
+        d = d.next
+    for i in range(g.g_lNumAssemblies):
+        a = g.g_pAssemblyTable[i]
+        out.write(f"assembly {a.lVnum.value:d} type {a.uchAssemblyType:d} components {a.lNumComponents:d}\n")
+    for i in range(25):
+        if g.topname[i]:  # none before the toplist loads, which is after the dump
+            out.write(f"top {i:d} {text(g.topname[i])} {g.toppoint[i]:d}\n")
+    t = g.time_info
+    dragons = " ".join(
+        f"{raw_or_none(getattr(g, f'SHADOW_DRAGON{n}')):d}"
+        for n in range(1, 8)  # pyright: ignore[reportUnknownArgumentType]
+    )
+    out.write(
+        f"time {t.hours:d} {t.day:d} {t.month:d} {t.year:d} era {g.ERAPLAYERS:d} selfish {g.SELFISHMETER:d} "
+        f"dballs {g.dballtime:d} dragons {dragons}\n"
+    )
+    for name, field in (
+        ("background", "background"),
+        ("credits", "credits"),
+        ("handbook", "handbook"),
+        ("help", "help"),
+        ("ihelp", "ihelp"),
+        ("immlist", "immlist"),
+        ("imotd", "imotd"),
+        ("info", "info"),
+        ("motd", "motd"),
+        ("news", "news"),
+        ("policies", "policies"),
+        ("wizlist", "wizlist"),
+        ("greetansi", "GREETANSI"),
+        ("greetings", "GREETINGS"),
+    ):
+        out.write(f"text {name} {text(getattr(g, field))}\n")
+
+
 # The sections in the order the C++ writes them, by the first word of their lines; those ported so far have a
 # writer. A section's indented lines belong to the line before them.
 SECTIONS: list[tuple[str, tuple[str, ...], Callable[[GameWorld, TextIO], None] | None]] = [
@@ -258,9 +353,9 @@ SECTIONS: list[tuple[str, tuple[str, ...], Callable[[GameWorld, TextIO], None] |
     ("mobiles", ("mob",), mobiles),
     ("objects", ("obj",), objects),
     ("triggers", ("trig",), triggers),
-    ("help", ("help", "context"), None),
-    ("socials", ("social",), None),
-    ("tables", ("levels", "ban", "invalid", "disabled", "assembly", "top", "time", "text"), None),
+    ("help", ("help", "context"), help_),
+    ("socials", ("social",), socials),
+    ("tables", ("levels", "ban", "invalid", "disabled", "assembly", "top", "time", "text"), tables),
     ("houses", ("house",), None),
     ("mail", ("letter",), None),
     ("boards", ("board",), None),

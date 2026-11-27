@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 from dbat.consts import (
     DB_BOOT_GLD,
+    DB_BOOT_HLP,
     DB_BOOT_MOB,
     DB_BOOT_OBJ,
     DB_BOOT_SHP,
@@ -20,6 +21,7 @@ from dbat.consts import (
     DB_BOOT_WLD,
     DB_BOOT_ZON,
     GLD_PREFIX,
+    HLP_PREFIX,
     INDEX_FILE,
     MINDEX_FILE,
     MOB_PREFIX,
@@ -33,6 +35,7 @@ from dbat.io.load_error import load_error
 from dbat.io.reader import fields, read_index, text_reader
 from dbat.structs import SIZEOF, GameWorld
 from dbat.util.log import mud_log
+lazy from dbat.db.text.help import count_help_keywords, read_help_file, sort_help
 lazy from dbat.db.world.guilds import read_guild_file
 lazy from dbat.db.world.mobiles import read_mob_file
 lazy from dbat.db.world.objects import read_object_file
@@ -78,6 +81,10 @@ def _report_objects(g: GameWorld, count: int) -> None:
             SIZEOF["obj_data"] * count)  # fmt: skip
 
 
+def _report_help(g: GameWorld, count: int) -> None:
+    mud_log("   {:d} entries, {:d} bytes.", count, SIZEOF["help_index_element"] * count)
+
+
 def _report_zones(g: GameWorld, count: int) -> None:
     mud_log("   {:d} zones, {:d} bytes.", count, SIZEOF["zone_data"] * count)
 
@@ -103,6 +110,7 @@ def _kinds() -> list[_kind]:
         _kind(DB_BOOT_OBJ, OBJ_PREFIX, count_hash_records, _report_objects, False, read_object_file, None),
         _kind(DB_BOOT_SHP, SHP_PREFIX, count_hash_records, None, True, read_shop_file, None),
         _kind(DB_BOOT_GLD, GLD_PREFIX, count_hash_records, None, True, read_guild_file, None),
+        _kind(DB_BOOT_HLP, HLP_PREFIX, count_help_keywords, _report_help, False, read_help_file, sort_help),
     ]
 
 

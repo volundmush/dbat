@@ -23,6 +23,7 @@ The types, C++ to Python:
   id_list, id_table, vnum_table     dbat.registry's
   another struct                    that dataclass, made with its own defaults (and any the C++ changes)
   a namespace's type with a port     its port (PORTED: dg::program)
+  a pointer to an array from new[]   a list (ARRAYS: the socials, the assemblies and their components)
   anything else                     object | None, always None: it belongs to code not ported yet (the DG
                                     engine's internals, sockets, std::variant and std::function fields)
 
@@ -64,6 +65,15 @@ LISTS = {"array", "vector", "list", "deque"}
 # the Mapper's own, and vnum_range (ported by hand in dbat/vnum.py): not structs here
 # Types from the C++'s namespaces that have Python ports: their Python name, and its import
 PORTED = {"dg::program": ("program", "from dbat.dg.program import program")}
+
+# Pointers that hold an array made with new[] (and its length in another field), which are lists here: by
+# (struct, field), the Python type. They start empty, as the pointers start null.
+ARRAYS = {
+    ("GameWorld", "soc_mess_list"): "list[social_messg]",
+    ("GameWorld", "g_pAssemblyTable"): "list[assembly_data]",
+    ("assembly_data", "pComponents"): "list[component_data]",
+    ("GameWorld", "complete_cmd_info"): "list[command_info]",
+}
 
 # The dumped kinds whose Python values can't be changed, so one may be shared (as a default, or repeated in a list)
 IMMUTABLE = {"none", "opaque", "bool", "int", "char", "float", "str", "enum", "vnum"}
@@ -566,6 +576,9 @@ class Writer:
 
     def default(self, f: Field, v: dict[str, object], owner: str) -> str:
         """The dataclass field's default: a value, or a factory for anything mutable."""
+        if (owner, f.name) in ARRAYS:
+            assert v["t"] == "none", f"{owner}.{f.name} doesn't start null"
+            return "field(default_factory=lambda: [])"
         if f.py is None:
             return "None"
         source = self.value(f.py, v, owner)
@@ -633,7 +646,7 @@ class Writer:
                 )
                 lines.append("")
             for f in s.fields:
-                py = f.py or "object | None"
+                py = ARRAYS.get((s.name, f.name)) or f.py or "object | None"
                 note = "" if f.py else f"  # {f.cxx}"
                 if f.narrow and f.py in ("int", "float"):
                     note = f"  # {f.cxx}: a store {'rounds' if f.narrow == 'float32' else 'wraps'}, as C's does"

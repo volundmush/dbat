@@ -19,6 +19,7 @@ from pathlib import Path
 
 from dbat.consts import CONFIG_FILE
 from dbat.db.db import boot_db
+from dbat.db.etc.auction import auc_save
 from dbat.db.etc.config_file import load_config
 from dbat.db.etc.time_file import save_mud_time
 from dbat.db.world.guilds import save_guilds
@@ -28,6 +29,7 @@ from dbat.db.world.rooms import save_rooms
 from dbat.db.world.shops import save_shops
 from dbat.db.world.triggers import save_triggers
 from dbat.db.world.zones import save_zone
+from dbat.entities.assemblies import assemblySaveAssemblies
 from dbat.entities.game_world import game_world_create
 from dbat.harness.statedump import section_of, state_dump
 from dbat.io.files import read_text
@@ -59,6 +61,8 @@ SAVED = [
     ("world/wld", "index"),
     ("etc", "config"),
     ("etc", "time"),
+    ("etc", "auction"),
+    ("etc", "assemblies"),
 ]
 
 
@@ -116,6 +120,8 @@ def roundtrip(g: GameWorld) -> None:
         save_zone(g, z)
     save_config(g, None)
     save_mud_time(g, g.time_info)
+    auc_save(g)
+    assemblySaveAssemblies(g)
 
 
 def run(ref: Path, out: Path) -> tuple[list[str], bool]:

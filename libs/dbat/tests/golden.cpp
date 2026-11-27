@@ -12,6 +12,8 @@
  *                  text_reader and line_cursor over sample files, index files and player file paths
  *   dg.jsonl       dg/program.hpp and dg/expr.hpp: each script's lines, errors and tree, for edge cases and every
  *                  trigger in tests/scripts
+ *   commands.jsonl the command table: each entry's name, sort, minimum position, whether it has a function, minimum
+ *                  levels and subcommand
  *   flags.jsonl    flag_set.hpp on every flag family: names, lookups and the name lists of word patterns, and
  *                  name_table.hpp's reads past the end
  *
@@ -46,6 +48,8 @@
 #include "dbat/format.hpp"
 #include "dbat/game_world.hpp"
 #include "dbat/io/reader.hpp"
+#include "dbat/interpreter.hpp"
+#include "dbat/command.hpp"
 #include "dbat/dg/program.hpp"
 #include "dbat/io/paths.hpp"
 #include "dbat/fileop.hpp"
@@ -846,6 +850,21 @@ void dg_cases(const std::filesystem::path &dir)
   std::printf("dg.jsonl: %zu cases\n", f.cases());
 }
 
+/* ---- commands.jsonl ---- */
+
+void commands(const std::filesystem::path &dir)
+{
+  fixture_file f(dir, "commands.jsonl");
+  for (std::size_t i = 0; i < cmd_info.size(); i++) {
+    const command_info &c = cmd_info[i];
+    f.line("cmd_info", {js(i)},
+           "[" + js(c.command) + "," + js(c.sort_as) + "," + js(static_cast<int>(c.minimum_position)) + "," +
+               js(c.command_pointer != nullptr) + "," + js(static_cast<int>(c.minimum_level)) + "," +
+               js(static_cast<int>(c.minimum_admlevel)) + "," + js(c.subcmd) + "]");
+  }
+  std::printf("commands.jsonl: %zu cases\n", f.cases());
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -867,5 +886,6 @@ int main(int argc, char **argv)
   flags(dir);
   io_cases(dir);
   dg_cases(dir);
+  commands(dir);
   return 0;
 }

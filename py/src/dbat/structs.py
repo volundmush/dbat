@@ -269,7 +269,7 @@ class assembly_data:
     lVnum: obj_vnum = obj_vnum(0)
     lNumComponents: int = 0
     uchAssemblyType: int = 0  # unsigned char: a store wraps, as C's does
-    pComponents: component_data | None = None
+    pComponents: list[component_data] = field(default_factory=lambda: [])
 
     def __setattr__(self, name: str, value: Any) -> None:
         wrap = self._narrow.get(name)
@@ -1625,14 +1625,14 @@ class GameWorld:
     level_vernum: int = 0
     save_classes: list[list[int]] = field(default_factory=lambda: [[0] * 31 for _ in range(3)])
     basehit_classes: list[int] = field(default_factory=lambda: [0] * 31)
-    complete_cmd_info: command_info | None = None
+    complete_cmd_info: list[command_info] = field(default_factory=lambda: [])
     cmd_sort_info: object | None = None
     spell_info: list[spell_info_type] = field(default_factory=lambda: [spell_info_type() for _ in range(600)])
     spell_sort_info: list[int] = field(default_factory=lambda: [0] * 600)
     feat_list: list[feat_info] = field(default_factory=lambda: [feat_info() for _ in range(252)])
     feat_sort_info: list[int] = field(default_factory=lambda: [0] * 750)
     disabled_first: disabled_data | None = None
-    soc_mess_list: social_messg | None = None
+    soc_mess_list: list[social_messg] = field(default_factory=lambda: [])
     top_of_socialt: int = 0
     background: str = ""
     credits: str = ""
@@ -1661,7 +1661,7 @@ class GameWorld:
     num_of_houses: int = 0
     ban_list: ban_list_element | None = None
     invalid_list: list[str] = field(default_factory=lambda: [])
-    g_pAssemblyTable: assembly_data | None = None
+    g_pAssemblyTable: list[assembly_data] = field(default_factory=lambda: [])
     g_lNumAssemblies: int = 0
     SHENRON: int = 0
     DRAGONC: int = 0

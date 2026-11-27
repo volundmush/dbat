@@ -3,9 +3,11 @@ steps not ported yet are listed where they go, so the order stays the C++'s."""
 
 from __future__ import annotations
 
+from dbat.commands.act_social import create_command_list
 from dbat.consts import (
     ADMLVL_GOD,
     DB_BOOT_GLD,
+    DB_BOOT_HLP,
     DB_BOOT_MOB,
     DB_BOOT_OBJ,
     DB_BOOT_SHP,
@@ -24,9 +26,16 @@ from dbat.consts import (
     SUN_RISE,
     SUN_SET,
 )
+from dbat.db.context_help import boot_context_help
+from dbat.db.disabled import load_disabled
+from dbat.db.etc.bans import Read_Invalid_List, load_banned
 from dbat.db.etc.time_file import read_time_file
+from dbat.db.text.levels import load_levels
+from dbat.db.text.socials import read_socials
+from dbat.db.text.textfiles import load_text_pages
 from dbat.db.world.boot import boot_index
 from dbat.dg.dg_scripts import find_trigger
+from dbat.entities.assemblies import assemblyBootAssemblies
 from dbat.entities.game_world import game_now
 from dbat.structs import GameWorld, zone_data
 from dbat.systems.guild import assign_the_guilds
@@ -47,11 +56,35 @@ def boot_db(g: GameWorld) -> None:
     mud_log("Boot db -- BEGIN.")
     mud_log("Resetting the game time:")
     reset_time(g)
-    # load_text_pages(g), mag_assign_spells(g), assign_feats(g): P2g
+
+    mud_log("Reading news, credits, help, ihelp, bground, info & motds.")
+    load_text_pages(g)
+
+    mud_log("Loading spell definitions.")
+    # mag_assign_spells(g): the spells' table, with the spells (P5); nothing loaded or saved before then reads it
+    mud_log("Loading feats.")
+    # assign_feats(g): the feats' table, likewise
+
     boot_world(g)
-    # help, context help, the player index, mail, pfile cleaning, socials, the command list: P2g-P2i
+
+    mud_log("Loading help entries.")
+    boot_index(g, DB_BOOT_HLP)
+
+    mud_log("Setting up context sensitive help system for OLC")
+    boot_context_help(g)
+
+    mud_log("Generating player index.")
+    # build_player_index(g), and ERAPLAYERS from it: P2h
+    # the CRASH directory, the mail system, cleaning out inactive players: P2h-P2i
+
+    mud_log("Loading social messages.")
+    read_socials(g)
+
+    mud_log("Building command list.")
+    create_command_list(g)
+
+    mud_log("Assigning function pointers:")
     if not g.no_specials:
-        mud_log("Assigning function pointers:")
         mud_log("   Mobiles.")
         assign_mobiles(g)
         mud_log("   Shopkeepers.")
@@ -62,7 +95,24 @@ def boot_db(g: GameWorld) -> None:
         assign_rooms(g)
         mud_log("   Guildmasters.")
         assign_the_guilds(g)
-    # the unique object hash, assemblies, sorting commands and spells, boards, bans, rent files, houses: P2g-P2i
+
+    mud_log("Init Object Unique Hash")
+    # init_obj_unique_hash(g): with objects' instances, P3
+
+    mud_log("Booting assembled objects.")
+    assemblyBootAssemblies(g)
+
+    mud_log("Sorting command list and spells.")
+    # sort_commands, sort_spells, sort_feats: with the commands and spells (P5)
+
+    mud_log("Booting boards system.")
+    # init_boards(g): P2i
+
+    mud_log("Reading banned site and invalid-name list.")
+    load_banned(g)
+    Read_Invalid_List(g)
+
+    # deleting timed-out crash and rent files, booting houses: P2h-P2i
 
 
 def reset_time(g: GameWorld) -> None:
@@ -108,7 +158,7 @@ def reset_time(g: GameWorld) -> None:
 def boot_world(g: GameWorld) -> None:
     """Loads the world's files; load_error if one can't be."""
     mud_log("Loading level tables.")
-    # load_levels(g): P2g
+    load_levels(g)
 
     mud_log("Loading zone table.")
     boot_index(g, DB_BOOT_ZON)
@@ -135,7 +185,7 @@ def boot_world(g: GameWorld) -> None:
     renum_zone_table(g)
 
     mud_log("Loading disabled commands list...")
-    # load_disabled(g): P2g
+    load_disabled(g)
 
     if not g.no_specials:
         mud_log("Loading shops.")
@@ -143,7 +193,9 @@ def boot_world(g: GameWorld) -> None:
 
         mud_log("Loading guild masters.")
         boot_index(g, DB_BOOT_GLD)
-    # shadow dragons, when SELFISHMETER >= 10: P2g
+    if g.SELFISHMETER >= 10:
+        mud_log("Loading Shadow Dragons.")
+        raise NotImplementedError("load_shadow_dragons(): putting mobs in the world is P3")
 
 
 def check_start_rooms(g: GameWorld) -> None:

@@ -1456,6 +1456,42 @@ Next: P2g, help, socials, text pages, levels, time, auction, toplist,
 bans, disabled commands, assemblies and context help; also the spells' and
 feats' tables, which `boot_db` builds before the world loads.
 
+*Then:* P2g is done. **On the real data, the help (1,265 lines), socials
+(1,246) and tables (171) sections of the statedump match the C++'s:** the
+levels, saves, bans, invalid names, disabled commands, assemblies, the time
+and dragons, and every text page. The saved `etc/auction` and
+`etc/assemblies` are byte-identical too. Every section of the dump is now
+ported except houses, mail and boards (P2i). Players and accounts (P2h)
+aren't in the dump, only in their saved files.
+- `dbat.db.text`: `textfiles` (the 14 pages), `levels`, `help` (with the
+  boot's count and stable sort) and `socials` (read with `fscanf`'s rules).
+  Also `db.context_help`, `db.disabled`, `db.etc.bans` (bans and invalid
+  names), `db.etc.auction.auc_save` and `entities.assemblies` (the table's
+  binary searches ported with C's division).
+- **The command table comes forward from P5**, because socials are numbered
+  after it (`act_nr`) and disabled commands are looked up in it.
+  `dbat.commands.command.CMD_INFO`, with 535 entries, was converted from the
+  C++ by a one-off script. A new fixture area, `commands.jsonl`, checks
+  every entry against the C++'s. Each command's function is named, and
+  `acmd(name)` gives a stub that refuses to run until P5.
+  `commands.act_social.create_command_list` sorts the socials and merges
+  them in.
+- `gen_py_structs.py` gains `ARRAYS`: pointers to arrays made with `new[]`
+  become lists (the socials, the assemblies and their components,
+  `complete_cmd_info`).
+- `boot_db` follows the C++'s order through the end of the bans. What's
+  left is in its place: the player index (P2h), mail, boards, rent files
+  and houses (P2i).
+- Not needed yet, so not ported: the spells' and feats' tables
+  (`mag_assign_spells`, `assign_feats`). Nothing loaded, saved or dumped
+  reads them, so they come with the spells in P5; the objects' spell-number
+  checks only log, and wait for them. The shadow dragons, loaded only when
+  `SELFISHMETER >= 10`, raise until P3 (it's 5 in the real data). The
+  toplist loads after the dump.
+
+Next: P2h, players: the pfile tag table, the player index, aliases, script
+variables, accounts and customs.
+
 Resource checks (§3) run from P3 on: memory with the full world loaded,
 compared with the C++ server.
 

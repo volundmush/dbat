@@ -41,6 +41,7 @@ EXPECTED_FUNCTIONS = {
         "type_name",
     },
     "dg": {"lex"},
+    "commands": {"cmd_info"},
     "io": {
         "scan_ints",
         "scan_range",
