@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from dbat.commands.informative.rp import readIntro
-from dbat.consts import ITEM_LIGHT, NUM_WEARS, find_flag
+from dbat.consts import ITEM_LIGHT, NUM_WEARS, find_dots, find_flag
 from dbat.entities.accessors import char_by_id, obj_by_id
 from dbat.entities.character_utils import char_can_see, char_can_see_obj, char_is_npc, get_i_name, juggleRaceName
 from dbat.entities.room_utils import room_of
@@ -21,6 +21,7 @@ from dbat.util.stringutils import CAP, is_abbrev, is_number, parse_int, str_eq_n
 from dbat.vnum import obj_vnum, room_vnum
 
 __all__ = [
+    "find_all_dots",
     "get_char_room_vis",
     "get_char_vis",
     "get_char_world_vis",
@@ -350,3 +351,12 @@ def is_name(str_: str, namelist: str) -> bool:
         if _char_at(namelist, n) == "\0":
             return False
         n += 1  # first char of new name
+
+
+def find_all_dots(arg: str) -> tuple[find_dots, str]:
+    """ "all", "all.name" or one: which, and arg with any "all." taken off."""
+    if arg == "all":
+        return find_dots.all, arg
+    if arg.startswith("all."):
+        return find_dots.alldot, arg[4:]
+    return find_dots.indiv, arg

@@ -8,6 +8,7 @@ from dbat.dg.expr import compile_expression, expression, kind, max_expression_de
 from dbat.io.reader import c_atoll
 from dbat.util.cint import int64
 from dbat.util.ctype import is_digit, is_space
+from dbat.util.formatting import str_format
 from dbat.util.stringutils import compare_nocase
 
 if TYPE_CHECKING:
@@ -68,7 +69,8 @@ def eval_op(op: str, lhs_text: str, rhs_text: str) -> str:
     if op == "==":
         return _bool(c_atoll(lhs) == c_atoll(rhs)) if nums else _bool(not compare_nocase(lhs, rhs))
     if op == "!=":
-        return _bool(c_atoll(lhs) != c_atoll(rhs)) if nums else _bool(compare_nocase(lhs, rhs) != 0)
+        # quirk: two texts give the comparison itself, so -1 when lhs sorts first
+        return _bool(c_atoll(lhs) != c_atoll(rhs)) if nums else str_format("{:d}", compare_nocase(lhs, rhs))
     if op == "<=":
         return _bool(c_atoll(lhs) <= c_atoll(rhs)) if nums else _bool(compare_nocase(lhs, rhs) <= 0)
     if op == ">=":

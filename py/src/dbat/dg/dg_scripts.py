@@ -671,12 +671,18 @@ def _halt(_: command_call) -> command_result:
     return command_result.halt
 
 
-def _dg_cast(_: command_call) -> command_result:
-    raise NotImplementedError("the DG command dg_cast (dg_misc.cpp): P4c")
+def _dg_cast(c: command_call) -> command_result:
+    from dbat.dg.dg_misc import do_dg_cast
+
+    do_dg_cast(c.g, c.go, c.sc, c.trig, c.cmd)
+    return command_result.next
 
 
-def _dg_affect(_: command_call) -> command_result:
-    raise NotImplementedError("the DG command dg_affect (dg_misc.cpp): P4c")
+def _dg_affect(c: command_call) -> command_result:
+    from dbat.dg.dg_misc import do_dg_affect
+
+    do_dg_affect(c.g, c.go, c.sc, c.trig, c.cmd)
+    return command_result.next
 
 
 def _global(c: command_call) -> command_result:
@@ -773,9 +779,13 @@ def run_command(c: command_call) -> command_result:
     if isinstance(c.go, char_data):
         command_interpreter(c.g, c.go, c.cmd)
     elif isinstance(c.go, obj_data):
-        raise NotImplementedError("an object's script command (obj_command_interpreter()): P4c")
+        from dbat.dg.dg_objcmd import obj_command_interpreter
+
+        obj_command_interpreter(c.g, c.go, c.cmd)
     else:
-        raise NotImplementedError("a room's script command (wld_command_interpreter()): P4c")
+        from dbat.dg.dg_wldcmd import wld_command_interpreter
+
+        wld_command_interpreter(c.g, c.go, c.cmd)
     if c.g.dg_owner_purged:
         c.runner.gone[0] = True
         return command_result.stop

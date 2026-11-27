@@ -198,3 +198,8 @@ def asctime_text(when: int) -> str:
     t = time.localtime(when)
     day = _DAYS[(t.tm_wday + 1) % 7]  # Python counts from Monday, C from Sunday
     return f"{day} {_MONTHS[t.tm_mon - 1]}{t.tm_mday:3d} {t.tm_hour:02d}:{t.tm_min:02d}:{t.tm_sec:02d} {t.tm_year:d}"
+
+
+def AN(s: str) -> str:
+    """The article for s: "an" before a vowel (and for nothing, quirk), else "a"."""
+    return "an" if not s or s[0] == "\0" or s[0] in "aeiouAEIOU" else "a"

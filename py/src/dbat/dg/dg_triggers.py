@@ -218,9 +218,11 @@ def _set_direction(t: trig_data, dir_: int, coming_from: bool) -> None:
 
 
 def _set_spell(g: GameWorld, t: trig_data, spellnum: int) -> None:
-    """Sets %spell% and %spellname%. (The spells' names come with the spells' table, P5.)"""
+    """Sets %spell% and %spellname%."""
+    from dbat.systems.spell_parser import skill_name
+
     add_var(t.var_list, "spell", str_format("{:d}", spellnum), 0)
-    raise NotImplementedError("a spell's name for a cast trigger (the spells' table): P5")
+    add_var(t.var_list, "spellname", skill_name(g, spellnum), 0)
 
 
 def _has_text(g: GameWorld, t: trig_data, what: str) -> bool:

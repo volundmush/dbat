@@ -1744,13 +1744,50 @@ stubbed there, as in the C++).
 - If the boot reaches something unported, the harness reports every case
   as pending, instead of crashing.
 
-`[PROPOSED]` P4b and P4c are checked together, starting with the room
+`[DECIDED]` P4b and P4c are checked together, starting with the room
 commands so that the boot gets through.
 
-Next: P4c, the script commands: `dg_comm` (`sub_write`, `send_to_zone`),
-the rooms' commands first (the boot needs `wecho`), then the objects' and
-mobs' commands, `dg_misc` (`dg_cast`, `dg_affect`, the door fields,
-`script_damage`), and `act()` whole.
+*Then:* P4b, P4c and P4d are done. **Against the real transcripts (scripts
+run), no case differs: the fixture has 51 the same and 22 pending, the
+synthetic set 172 and 42, the real data 1,143 and 688.** Every pending case
+waits on P5: the game's commands (`say` alone holds 435 of the real data's),
+fights, a spell's effect on a target, and the fields that need the game's
+rules. P4d's done-when is met as well: its dispatchers came in P4a, and its
+random and time checks in P4b.
+- Ported for P4c:
+  - `dg/dg_wldcmd.py`, `dg/dg_objcmd.py` and `dg/dg_mobcmd.py`: every
+    room, object and mob command. The mob commands are game commands, and
+    register in `commands.command.PORTED`. `mkill`'s attacks raise for P5.
+  - `dg/dg_comm.py`: `sub_write` and `send_to_zone`.
+  - `dg/dg_misc.py`: `dg_cast`, `dg_affect`, `script_damage` (a death
+    raises for P5) and the door fields.
+  - `net/messages.py`: `act()` whole, with `perform_act` and its `$` codes,
+    the arena watchers and the eavesdroppers; plus `send_to_range`. Spotting
+    rolls (`roll_skill`) and a gmote's history raise for P5.
+  - `entities/iterate.py`, the twin of `iterate.hpp`. Its ranges take a
+    snapshot by id and pass over a member that has gone, or moved from where
+    it was, as the C++'s do.
+  - `systems/spell_parser.py`: the spells' table, generated one for one from
+    the C++'s 255 `spello()` and `skillo()` calls and now loaded at boot,
+    plus `find_skill_num`, `skill_name` and `call_magic`. The spells'
+    routines (`systems/magic.py`) go as far as returning when they have no
+    target, which is all a targetless `dg_cast` reaches; their effects
+    raise for P5.
+  - Around them: `char_pers` and the pronouns, `is_empty` with players,
+    `update_pos`, `stop_fighting`, `decCurHealth`, `affect_from_char`,
+    `circle_follow`, `find_all_dots`.
+- **A P4b bug the synthetic set caught:** `!=` on two texts gives the
+  comparison itself (-1 when the left sorts first), not 0 or 1. It's kept as
+  a quirk.
+- **The C++ finders change the name they're given**, as `search.py`
+  describes. So in the mob commands each name is one `search_target`, its
+  count reset before each search, and the logs show the name as the
+  searches left it.
+- `tests/test_scripts.py` runs the real transcripts as well as the stubbed
+  ones.
+
+Next: P5, the game's commands and rules, which the pending cases are
+waiting on.
 
 ### 9.2 Step 2 phases
 
@@ -1817,3 +1854,4 @@ mobs' commands, `dg_misc` (`dg_cast`, `dg_affect`, the door fields,
 | 2026-11-27 | The P2 plan (P2a–P2i, checked against `tools/py_ref.sh`) and its conventions: files decoded with `surrogateescape`, `load_error` raised, output arguments returned, `float32()` for C++ floats. |
 | 2026-11-27 | Anything that helps line-by-line checks against the C++ is good in step 1. So simple accessors are generated under their C++ names (`tools/gen_py_accessors.py`), replacing the "no accessors" proposal. |
 | 2026-11-27 | The P4 plan: `test_scripts` checked case by case, a case reaching an unported game command counted as pending (P5); P4a–P4d, with what the driver needs of players, output and the interpreter brought forward. |
+| 2026-11-27 | P4b and P4c checked together, the rooms' commands first, since the boot runs a room's script. |

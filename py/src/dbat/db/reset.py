@@ -386,8 +386,25 @@ def reset_zone(g: GameWorld, zone: zone_data) -> None:
 
 
 def is_empty(g: GameWorld, zone_nr: zone_data | None) -> bool:
-    """For zone_update(): whether the zone is free of players (an immortal with nohassle on doesn't count). Players
-    are found by their descriptors, which come with networking."""
-    if g.descriptors.size():
-        raise NotImplementedError("is_empty() with descriptors (players connected): P6")
+    """For zone_update() and the random triggers: whether the zone is free of players (an immortal with nohassle on
+    doesn't count; one with it off counts as present, added for testing zone reset triggers - Welcor)."""
+    from dbat.consts import ADMLVL_IMMORT, CON_PLAYING, pref_flag
+    from dbat.entities.character_utils import char_is_npc, char_prf_flagged
+    from dbat.entities.iterate import each_desc
+
+    for i in each_desc(g):
+        if i.connected != CON_PLAYING:
+            continue
+        ch = i.character
+        assert ch is not None
+        if ch.in_room is None:
+            continue
+        r = room_of(g, ch.in_room)
+        if (r.zone if r is not None else None) is not zone_nr:
+            continue
+        if char_is_npc(ch):
+            continue  # immortal switched into a mob
+        if ch.admlevel >= ADMLVL_IMMORT and char_prf_flagged(g, ch, pref_flag.nohassle):
+            continue
+        return False
     return True

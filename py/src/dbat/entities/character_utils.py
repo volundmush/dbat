@@ -59,6 +59,7 @@ from dbat.consts import (
     RACE_SPIRIT,
     RACE_TRUFFLE,
     SENSE_FILE,
+    SEX_MALE,
     SIZE_FINE,
     SIZE_LARGE,
     SIZE_MEDIUM,
@@ -94,6 +95,7 @@ lazy from dbat.systems.races import race_current_form
 __all__ = [
     "MOON_TIMECHECK",
     "admin_set",
+    "char_adm_flagged",
     "char_aff_flagged",
     "char_aff_set",
     "char_aliases",
@@ -122,6 +124,10 @@ __all__ = [
     "char_get_user",
     "char_has_genome",
     "char_has_moon",
+    "char_hmhr",
+    "char_hshr",
+    "char_hssh",
+    "char_in_arena",
     "char_is_android",
     "char_is_andsix",
     "char_is_animal",
@@ -174,9 +180,11 @@ __all__ = [
     "char_is_transformed",
     "char_is_truffle",
     "char_is_tsuna",
+    "char_mafe",
     "char_mob_flagged",
     "char_mob_set",
     "char_moon_ok",
+    "char_pers",
     "char_plr_flagged",
     "char_plr_set",
     "char_prf_flagged",
@@ -188,8 +196,11 @@ __all__ = [
     "char_set_skills_perf",
     "char_set_speaking",
     "char_set_suppressed",
+    "char_true_race_name",
     "char_unlink_from_affect_list",
+    "circle_follow",
     "clampHealth",
+    "decCurHealth",
     "gainBaseKI",
     "gainBasePL",
     "gainBaseST",
@@ -207,12 +218,18 @@ __all__ = [
     "getMaxPLTrans",
     "getMaxST",
     "get_i_name",
+    "incCurHealthPercent",
+    "incCurKIPercent",
+    "incCurSTPercent",
+    "introd_calc",
     "isFullHealth",
     "isFullKI",
     "isFullST",
     "juggleRaceName",
     "mob_index_of",
     "mob_proto_of",
+    "obj_fname_for",
+    "obj_shortdesc_for",
     "race_get_size",
     "read_sense_memory",
     "restoreHealth",
@@ -1149,3 +1166,144 @@ def get_i_name(ch: char_data, vict: char_data | None) -> str:
         if str_eq_nocase(char_get_name(vict), filler):
             known = scrap[:49]  # as it fit in the name returned
     return known if known is not None else juggleRaceName(vict, True)
+
+
+def char_in_arena(g: GameWorld, ch: char_data) -> bool:
+    return ch.in_room is not None and 17800 <= ch.in_room.value <= 17874
+
+
+def char_hshr(ch: char_data) -> str:
+    return ("his" if ch.sex == SEX_MALE else "her") if ch.sex else "its"
+
+
+def char_hssh(ch: char_data) -> str:
+    return ("he" if ch.sex == SEX_MALE else "she") if ch.sex else "it"
+
+
+def char_hmhr(ch: char_data) -> str:
+    return ("him" if ch.sex == SEX_MALE else "her") if ch.sex else "it"
+
+
+def char_mafe(ch: char_data) -> str:
+    return ("male" if ch.sex == SEX_MALE else "female") if ch.sex else "questionably gendered"
+
+
+def char_true_race_name(ch: char_data) -> str:
+    return pc_race_types[ch.race]
+
+
+def introd_calc(ch: char_data) -> str:
+    """How ch looks to someone it hasn't been introduced to: "a male saiyan"."""
+    from dbat.util.stringutils import AN
+
+    if char_is_npc(ch):  # How the hell...
+        return "IAMERROR"
+    sex = char_mafe(ch)
+    race = juggleRaceName(ch, True)
+    if char_is_halfbreed(ch):
+        if char_get_racial_pref(ch) == 1:
+            race = "human"
+        elif char_get_racial_pref(ch) == 2:
+            race = "saiyan"
+    elif char_is_android(ch):
+        if char_get_racial_pref(ch) == 1:
+            race = "android"
+        elif char_get_racial_pref(ch) == 2:
+            race = "human"
+        elif char_get_racial_pref(ch) == 3:
+            race = "robotic-humanoid"
+    return str_format("{} {} {}", AN(sex), sex, race)
+
+
+def char_pers(g: GameWorld, ch: char_data, vict: char_data) -> str:
+    """What vict sees ch as: its true race through a disguise, Someone, how it looks before an introduction, the
+    name vict knows it by, or its name."""
+    from dbat.commands.informative.rp import readIntro
+
+    disguised = char_plr_flagged(ch, player_flag.disguised)
+    if disguised and not (vict.admlevel > 0 or char_is_npc(vict)):
+        return char_true_race_name(ch)
+    if not char_can_see(g, vict, ch):
+        return "Someone"
+    introd = (
+        vict is ch
+        or readIntro(vict, ch) == 1
+        or (char_is_npc(ch) or char_is_npc(vict) or (vict.admlevel > 0 or ch.admlevel > 0))
+    )
+    if not introd:
+        return introd_calc(ch)
+    iswiz = ch is vict or ch.admlevel > 0 or vict.admlevel > 0 or char_is_npc(vict) or char_is_npc(ch)
+    if not iswiz:
+        return get_i_name(vict, ch)
+    return char_get_name(ch)  # empty for a mob with no short description
+
+
+def obj_shortdesc_for(g: GameWorld, obj: obj_data, vict: char_data) -> str:
+    return obj.short_description if char_can_see_obj(g, vict, obj) else "something"
+
+
+def obj_fname_for(g: GameWorld, obj: obj_data, vict: char_data) -> str:
+    from dbat.util.stringutils import fname
+
+    return fname(obj.name) if char_can_see_obj(g, vict, obj) else "something"
+
+
+def char_adm_flagged(ch: char_data, flag: admin_flag) -> bool:
+    return ch.admflags.test(flag)
+
+
+def decCurHealth(g: GameWorld, ch: char_data, amt: int, floor: int) -> int:
+    """ch's health down by amt (as a part of their effective max PL), not below floor; their PL after."""
+    fl = 0.0
+    eff = float(getEffMaxPL(g, ch))
+    if floor > 0:
+        fl = 0.0 if eff == 0.0 else float(floor) / eff
+    loss = 0.0 if eff == 0.0 else float(abs(amt)) / eff
+    newhealth = ch.health - loss
+    if newhealth != newhealth:
+        newhealth = 0.0
+    ch.health = fl if fl > newhealth else newhealth  # MAX(): the second when they're equal
+    ch.health = clampHealth(ch.health)
+    return getCurPL(g, ch)
+
+
+def circle_follow(g: GameWorld, ch: char_data, victim: char_data) -> bool:
+    """Whether ch following victim would make a circle."""
+    from dbat.entities.accessors import char_get_master
+
+    k: char_data | None = victim
+    while k is not None:
+        if k is ch:
+            return True
+        k = char_get_master(g, k)
+    return False
+
+
+def _min1(x: float) -> float:
+    """MIN(1.0, x): x unless 1.0 is less (so NaN stays NaN)."""
+    return 1.0 if x > 1.0 else x
+
+
+def incCurHealthPercent(g: GameWorld, ch: char_data, amt: float, limit_max: bool) -> int:
+    ch.health += abs(amt)
+    if limit_max:
+        ch.health = _min1(ch.health)
+    if ch.health != ch.health:
+        ch.health = 0.0
+    return getCurPL(g, ch)
+
+
+def incCurKIPercent(g: GameWorld, ch: char_data, amt: float, limit_max: bool) -> int:
+    if limit_max:
+        ch.energy = _min1(ch.energy + abs(amt))
+    else:
+        ch.energy += abs(amt)
+    return getCurKI(g, ch)
+
+
+def incCurSTPercent(g: GameWorld, ch: char_data, amt: float, limit_max: bool) -> int:
+    if limit_max:
+        ch.stamina = _min1(ch.stamina + abs(amt))
+    else:
+        ch.stamina += abs(amt)
+    return getMaxST(g, ch)

@@ -79,6 +79,7 @@ from dbat.util.log import mud_log
 
 __all__ = [
     "affect_checked_specific",
+    "affect_from_char",
     "affect_is_loadable",
     "affect_modify",
     "affect_modify_ar",
@@ -265,3 +266,10 @@ def affect_remove(g: GameWorld, ch: char_data, af: affected_type) -> None:
     affect_total(g, ch)
     if not ch.affected:
         char_unlink_from_affect_list(g, ch)
+
+
+def affect_from_char(g: GameWorld, ch: char_data, type_: int) -> None:
+    """Calls affect_remove() with every affect of ch's of spelltype type_."""
+    for hjp in list(ch.affected):
+        if hjp.type == type_:
+            affect_remove(g, ch, hjp)

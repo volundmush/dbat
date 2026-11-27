@@ -7,7 +7,7 @@ from dbat.consts import extra_flag, wear_flag
 from dbat.structs import GameWorld, obj_data
 from dbat.util.rng import rand_number
 
-__all__ = ["randomize_eq", "wearable_obj"]
+__all__ = ["obj_sana", "randomize_eq", "wearable_obj"]
 
 _WEARABLE = (wear_flag.finger, wear_flag.neck, wear_flag.body, wear_flag.head, wear_flag.legs, wear_flag.feet,
              wear_flag.hands, wear_flag.arms, wear_flag.shield, wear_flag.about, wear_flag.waist, wear_flag.wrist,
@@ -77,3 +77,9 @@ def randomize_eq(g: GameWorld, obj: obj_data) -> None:
         obj.extra_flags.set(extra_flag.slot2, True)
     elif dice >= 7:
         obj.extra_flags.set(extra_flag.slot1, True)
+
+
+def obj_sana(obj: obj_data) -> str:
+    """The article for obj's name: "an" before a vowel (quirk: and for no name, where strchr() found its '\\0')."""
+    first = obj.name[0] if obj.name else "\0"
+    return "an" if first == "\0" or first in "aeiouAEIOU" else "a"

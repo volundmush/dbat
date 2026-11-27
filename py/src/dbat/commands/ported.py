@@ -4,6 +4,7 @@ entries to find when they run. A command joins this list when it is ported."""
 from __future__ import annotations
 
 from dbat.commands.command import PORTED
+from dbat.dg import dg_mobcmd  # noqa: F401  # pyright: ignore[reportUnusedImport] - its commands register themselves
 from dbat.dg.dg_wizcmd import do_attach, do_detach
 
 PORTED.update(
