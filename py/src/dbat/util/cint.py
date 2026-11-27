@@ -21,6 +21,7 @@ __all__ = [
     "cdiv",
     "cmod",
     "int8",
+    "int16",
     "int32",
     "int64",
     "uint32",
@@ -50,6 +51,11 @@ def cmod(a: int, b: int) -> int:
 def int8(v: int) -> int:
     """v stored in a (signed) char: its low 8 bits, two's complement."""
     return (v + 0x80) % 0x100 - 0x80
+
+
+def int16(v: int) -> int:
+    """v stored in an int16_t: its low 16 bits, two's complement."""
+    return (v + 0x8000) % 0x10000 - 0x8000
 
 
 def int32(v: int) -> int:

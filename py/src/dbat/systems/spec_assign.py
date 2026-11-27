@@ -1,0 +1,36 @@
+"""Assigning special procedures to rooms, mobs and objects, as libs/dbat/src/systems/spec_assign.cpp (rooms so far:
+mobs and objects come with their prototypes, P2e)."""
+
+from __future__ import annotations
+
+from dbat.consts import room_flag
+from dbat.structs import GameWorld
+from dbat.systems.spec_procs import SPECIAL, auction, dump, pet_shops
+from dbat.util.log import mud_log
+from dbat.vnum import room_vnum
+
+__all__ = ["assign_rooms"]
+
+
+def _assign_room(g: GameWorld, room: room_vnum, fn: SPECIAL) -> None:
+    r = g.rooms.find(room)
+    if r is not None:
+        r.func = fn
+    elif not g.mini_mud:
+        mud_log("SYSERR: Attempt to assign spec to non-existant room #{:d}", room)
+
+
+def assign_rooms(g: GameWorld) -> None:
+    """Special procedures to rooms."""
+    _assign_room(g, room_vnum(5), dump)
+    _assign_room(g, room_vnum(3), pet_shops)
+    _assign_room(g, room_vnum(4), pet_shops)
+    for n in range(81, 87):
+        _assign_room(g, room_vnum(n), auction)
+    # Gauntlet rooms track how far a player progressed into zone  Jamdog - 13th Feb 2006
+
+    if g.config_info.play.dts_are_dumps:
+        for i in g.rooms.vnums():
+            r = g.rooms.find(i)
+            if r is not None and r.room_flags.test(room_flag.death):
+                r.func = dump

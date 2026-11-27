@@ -16,11 +16,11 @@ from dbat.consts import (
 from dbat.io.load_error import load_error
 from dbat.io.reader import scan_ints, text_reader
 from dbat.io.writer import text_writer
-from dbat.structs import GameWorld
+from dbat.structs import GameWorld, zone_data
 from dbat.util.log import mudlog
-from dbat.vnum import zone_vnum
+from dbat.vnum import raw_or_none, vnum, zone_vnum
 
-__all__ = ["create_world_index"]
+__all__ = ["create_world_index", "find_zone_by_thing"]
 
 _PREFIXES = {
     "z": ZON_PREFIX,
@@ -63,3 +63,12 @@ def create_world_index(g: GameWorld, znum: zone_vnum, type_: str) -> None:
                 newfile.write(f"{entry}\n")
         newfile.write(f"{line}\n")
     newfile.commit()  # out with the old, in with the new
+
+
+def find_zone_by_thing(g: GameWorld, vnum: int | vnum | None) -> zone_data | None:
+    """The first zone, in vnum order, whose range holds vnum (a room's, an object's or a mob's); None for none."""
+    n = raw_or_none(vnum) if not isinstance(vnum, int) else vnum
+    for _, zone in g.zones.visit():  # no snapshot: nothing changes the zones meanwhile
+        if zone.bot <= n <= zone.top:
+            return zone
+    return None

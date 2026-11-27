@@ -1350,6 +1350,41 @@ world matches too.
 
 Next: P2d, rooms and the load rules.
 
+*Then:* P2d is done. **On the real data, the rooms' section (502,604 lines)
+and all 222 saved `.wld` files match the C++'s**, apart from what houses do
+to rooms as they load. Houses are P2i, so the harness masks those effects,
+says so in its report, and compares everything else strictly. The config,
+which rooms depend on, comes forward from P2g, and the saved `etc/config` is
+byte-identical too.
+- `dbat.db.world.rooms`: `read_room_file` and `save_rooms`.
+- `dbat.db.world.load_rules`: the rooms' rules.
+- `dbat.db.db`: `renum_world` and `check_start_rooms`.
+- `dbat.db.etc.config_file`: `load_default_config` and `load_config`.
+  `dbat.olc.cedit` has the 70-row `CEDIT_OPTIONS` table,
+  `config_load_option` and `save_config`; the table was converted from the
+  C++ by a one-off script.
+- `dbat.systems.spec_assign.assign_rooms`, with the special procedures as
+  named stubs (`dbat.systems.spec_procs`) that refuse to run until P5. The
+  state dump sees which rooms have one.
+- A room's triggers are attached at load: `dg_db_scripts`
+  (`dg_attach_proto_trigger`, `read_trigger`, `trig_data_copy`),
+  `dg_wizcmd.add_trigger` and `dg_handler.dg_ensure_script`.
+- `reader.c_strtod` (rounded exactly) and `cint.int16`.
+- **The pending masks.** `dbat.harness.reference.PENDING` maps a section or
+  directory to the step that will make it match, what that step changes,
+  and a function that takes just that out on both sides. Today that's
+  houses' room flags (`house`, `house_crash`, `atrium`) and the objects they
+  put in rooms. A mask is deleted when its step lands.
+- `[PROPOSED]` **One-line accessors aren't ported.** Where the C++ calls
+  `room_set_name(g, vnum, x)` or `room_get_zone(room)`, the Python writes the
+  field (`room.name = x`). Accessors with logic in them are ported as
+  functions under their C++ names.
+- The real-data check takes 16 seconds. Most of that is loading 59,389
+  rooms and dumping 502,604 lines; the resource checks (§3, from P3) will
+  look at speed properly.
+
+Next: P2e, mobs and objects, with every RNG call the boot makes before them.
+
 Resource checks (§3) run from P3 on: memory with the full world loaded,
 compared with the C++ server.
 

@@ -32,6 +32,7 @@ __all__ = [
     "ascii_flags",
     "c_atol",
     "c_atoll",
+    "c_strtod",
     "chopped_piece",
     "fgets_piece",
     "fields",
@@ -46,6 +47,10 @@ __all__ = [
 ]
 
 
+_DIGITS = re.compile(r"[0-9]*")  # is_digit()'s, ASCII only
+_SPACES = re.compile(r"[ \t\n\v\f\r]*")  # is_space()'s, the C locale's
+
+
 def _read_signed(text: str, at: int) -> tuple[int, int]:
     """The number at text[at:] after a sign, as strtol() (or strtoll()) reads one into 64 bits: past the range, the
     largest of that sign. Returns it and where it ended."""
@@ -54,8 +59,7 @@ def _read_signed(text: str, at: int) -> tuple[int, int]:
         negative = text[at] == "-"
         at += 1
     start = at
-    while at < len(text) and is_digit(text[at]):
-        at += 1
+    at = _DIGITS.match(text, at).end()  # type: ignore[union-attr] - it always matches, if only nothing
     magnitude = int(text[start:at]) if at > start else 0
     if negative:
         return max(-magnitude, INT64_MIN), at
@@ -128,8 +132,7 @@ def scan_ints(text: str, out: MutableSequence[int]) -> int:
     at = 0
     read = 0
     for i in range(len(out)):
-        while at < len(text) and is_space(text[at]):
-            at += 1
+        at = _SPACES.match(text, at).end()  # type: ignore[union-attr]
         if at >= len(text):
             return read if read else -1  # the text ran out: sscanf() says EOF if nothing was read
         digits = at + (1 if text[at] in "+-" else 0)
@@ -195,6 +198,33 @@ def _strtof(text: str) -> tuple[float, int]:
         return float32_of(value, negative), m.end()
     value = Fraction(m.group("dm")) * Fraction(10) ** int(m.group("de") or "0")
     return float32_of(value, negative), m.end()
+
+
+def c_strtod(text: str) -> float:
+    """text as strtod(text, nullptr) reads it: leading spaces, then the longest number that starts it, rounded once to
+    a double; 0.0 if there is none."""
+    at = 0
+    while at < len(text) and is_space(text[at]):
+        at += 1
+    m = _FLOAT.match(text, at)
+    if not m:
+        return 0.0
+    negative = text[at] == "-"
+    if m.group("inf"):
+        return float("-inf") if negative else float("inf")
+    if m.group("nan"):
+        return float("nan")
+    if m.group("hm") is not None:
+        whole, _, frac = m.group("hm").partition(".")
+        value = Fraction(int(whole or "0", 16)) + (Fraction(int(frac, 16), 16 ** len(frac)) if frac else 0)
+        value *= Fraction(2) ** int(m.group("he") or "0")
+    else:
+        value = Fraction(m.group("dm")) * Fraction(10) ** int(m.group("de") or "0")
+    try:
+        result = float(value)  # exact rounding, as strtod() rounds
+    except OverflowError:
+        result = float("inf")
+    return -result if negative else result
 
 
 def scan_float(text: str, x: float) -> tuple[int, float]:

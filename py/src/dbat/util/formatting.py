@@ -359,7 +359,12 @@ def str_format(fmt: str, *args: Formattable) -> str:
     for i, (text, spec) in enumerate(parts):
         out.append(text)
         if spec is not None:
-            out.append(format_value(spec, args[i]))
+            v = args[i]
+            t = type(v)
+            if (t is int and spec in ("", "d")) or (t is str and not spec):  # the common fields, quickly
+                out.append(str(v))
+            else:
+                out.append(format_value(spec, v))
     return "".join(out)
 
 

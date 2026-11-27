@@ -9,8 +9,10 @@ from typing import TextIO
 from dbat.dg.program import program
 from dbat.flag_set import FLAG_WORDS, flag_set
 from dbat.io.files import encode
-from dbat.structs import GameWorld
+from dbat.structs import GameWorld, extra_descr_data
+from dbat.util.cint import int16
 from dbat.util.formatting import str_format
+from dbat.vnum import raw_or_none, trig_vnum
 
 __all__ = ["SECTIONS", "section_of", "state_dump"]
 
@@ -66,6 +68,66 @@ def zones(g: GameWorld, out: TextIO) -> None:
             )
 
 
+def ex_descs(descs: list[extra_descr_data], out: TextIO) -> None:
+    for e in descs:
+        out.write(f"  extra {text(e.keyword)} {text(e.description)}\n")
+
+
+def scripts(protos: list[trig_vnum], out: TextIO) -> None:
+    if protos:
+        out.write("  triggers" + "".join(f" {t.value:d}" for t in protos) + "\n")
+
+
+def rooms(g: GameWorld, out: TextIO) -> None:
+    for vnum, r in g.rooms.visit():
+        out.write(
+            str_format(
+                "room {:d} zone {:d} sector {:d} flags {} light {:d} timed {:d} dmg {:d} gravity {:d} geffect {:d} "
+                "func {:d}\n",
+                vnum,
+                r.zone.number.value if r.zone is not None else -1,
+                r.sector_type,
+                bits(r.room_flags),  # pyright: ignore[reportArgumentType]
+                r.light,
+                r.timed,
+                r.dmg,
+                r.gravity,
+                r.geffect,
+                int(r.func is not None),
+            )
+        )
+        out.write(f"  {text(r.name)} {text(r.description)}\n")
+        for d, e in enumerate(r.dir_option):
+            if e is not None:
+                out.write(
+                    str_format(
+                        "  exit {:d} to {:d} key {:d} info {:d} dc {:d} {:d} {:d} {:d} save {:d} {:d} "
+                        "fail {:d} {:d} {} {}\n",
+                        d,
+                        raw_or_none(e.to_room),
+                        raw_or_none(e.key),
+                        int16(e.exit_info.word(0)),
+                        e.dclock,
+                        e.dchide,
+                        e.dcskill,
+                        e.dcmove,
+                        e.failsavetype,
+                        e.dcfailsave,
+                        raw_or_none(e.failroom),
+                        raw_or_none(e.totalfailroom),
+                        text(e.keyword),
+                        text(e.general_description),
+                    )
+                )
+        ex_descs(r.ex_description, out)
+        scripts(r.proto_script, out)
+        here = ""  # what the room holds: nothing before the zone resets (P3)
+        if r.contents or r.people:
+            raise NotImplementedError("a room that holds something: the state dump of objects and characters is P3")
+        if here:
+            out.write(f"  holds{here}\n")
+
+
 def triggers(g: GameWorld, out: TextIO) -> None:
     for vnum, ix in g.trig_index.visit():
         t = ix.proto
@@ -91,7 +153,7 @@ def triggers(g: GameWorld, out: TextIO) -> None:
 # writer. A section's indented lines belong to the line before them.
 SECTIONS: list[tuple[str, tuple[str, ...], Callable[[GameWorld, TextIO], None] | None]] = [
     ("zones", ("zone",), zones),
-    ("rooms", ("room",), None),
+    ("rooms", ("room",), rooms),
     ("mobiles", ("mob",), None),
     ("objects", ("obj",), None),
     ("triggers", ("trig",), triggers),
