@@ -29,6 +29,17 @@ EXPECTED_FUNCTIONS = {
     },
     "args": {"take_arg", "take_word", "take_quoted", "skip_spaces", "is_fill_word", "is_reserved_word"},
     "colour": {"colourize"},
+    "flags": {
+        "flag_count",
+        "flag_name",
+        "flag_names",
+        "flag_mask_names",
+        "flags",
+        "flag_by_name",
+        "flag_from_index",
+        "name_table",
+        "type_name",
+    },
 }
 
 

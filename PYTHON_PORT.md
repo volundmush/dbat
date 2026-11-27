@@ -130,16 +130,67 @@ These suspend some of the §3 ground rules until Step 1 ends.
   Python's `str.isspace()`, `str.lower()` and the like follow Unicode
   (`"\xa0".isspace()` is `True`). The port uses ASCII-only helpers. The
   fixtures include `\xa0` and `\x85` inputs to catch it.
-- `[OPEN]` **Bytes or characters?** The C++ counts *bytes*: the widths and
+- `[DECIDED]` **Bytes or characters?** The C++ counts *bytes*: the widths and
   precisions in `{:<20.20}`, `count_color_chars`, and `colourize`'s `maxlen`.
   If the Python decodes text as UTF-8, `"über"` is 4 characters but 5 bytes,
   so padding and truncation differ for non-ASCII text. Today's data is all
   ASCII (§0.1), so this only affects player input. The fixtures include UTF-8
   and latin-1 cases so either choice gets checked.
+
+  **Finding (2026-11-27, P1):** `std::format` doesn't count bytes after all.
+  libstdc++ counts valid UTF-8 as characters: `{:<8.8}` pads `"über"` to 8
+  characters (9 bytes), and `{:<3.3}` keeps `"übe"`. Invalid bytes count one
+  each. So Python `str` widths match the C++'s format output exactly. Only
+  two places really count bytes. `colourize`'s `maxlen` and `wanted` come
+  out one higher per extra UTF-8 byte, and with a tiny `maxlen` the C++ cuts
+  `"ü"` in half, which leaves broken UTF-8. `compare_nocase_n` with an `n`
+  that ends inside a character is the other. They make up 21 of the 6,051
+  fixture cases.
+
+  `[DECIDED]` **Characters, not bytes** (Andrew, 2026-11-27): "Uses of
+  weird strings are invalid and everything should be UTF-8." The port works
+  on `str` throughout. Those 21 cases are known differences, marked as strict
+  expected failures (`BYTES_NOT_CHARACTERS` in `py/tests/golden.py`), so a
+  change that made them pass would be noticed. The
+  fixtures hand the port each invalid byte as a surrogate escape
+  (`surrogateescape`), so it counts as one character, as `std::format`
+  counts it. A C++ `char` from 0x80 up prints the same way
+  (`formatting.byte_char`).
 - **Constant tables** (flags, races, senseis, skills, messages): generate them
   from the C++ headers with a script (clang is installed), rather than
   retyping thousands of entries. The generated Python is checked in, and the
   generator is then retired.
+
+  **Done (2026-11-27, P1):** `tools/gen_py_consts.py` writes
+  `py/src/dbat/consts/`. It finds the names in the headers, writes a C++
+  dumper (`libs/dbat/tests/py_consts_dump.cpp`, target `dbat_py_consts`) so
+  that the compiler supplies every value, and writes 88 modules from the
+  dumper's output:
+  - 2,316 values;
+  - 35 enums, 27 of them flag families with their name tables registered;
+  - all 72 `name_table`s and the other plain-typed `extern const` tables,
+    such as `rev_dir`, `drink_aff`, `default_color_choices` and `config.hpp`'s
+    values.
+
+  `dbat.consts.<name>` is `consts/<name>.hpp`, `dbat.consts.other.<name>` is
+  `dbat/<name>.hpp`, and `dbat.consts` re-exports all of it. Tables of
+  structs (`cmd_info`, `attack_hit_text`, the transformations' bonuses,
+  `pclean_criteria`) aren't generated. They come in with the code that
+  defines their types.
+- `[PROPOSED]` **Names stay the C++'s in Step 1**, so the two code bases can
+  be read side by side and grepped across: `CAP`, `take_arg`,
+  `room_flag.dark`, `room_bits`, `flag_set`. A Python keyword gets a `_`
+  after it (`mob_trig.global_`), as the C++ already does for its own
+  (`private_`). Step 2 renames freely.
+- **Value semantics.** A C++ `flag_set`, `std::array` or struct is copied on
+  assignment, but in Python `a = b.flags` *shares* the object. Where the C++
+  copies a value and then changes the copy, the port must call `.copy()`.
+  Watch for it in every struct port.
+- **Enums hold any number.** `static_cast<E>(n)` is valid C++ for an `n` no
+  member has (`mob_trig` has a gap at 18, and flag sets hand such bits
+  back). Python's `IntEnum` raises `ValueError`, so the generated enums
+  derive from `dbat.c_enum.c_enum`, which makes an unnamed member
+  (`mob_trig(18)`).
 
 ### 0.2 Step 1 decisions
 
@@ -1133,7 +1184,7 @@ bottom of the stack up, so every layer is proven before anything depends on it.
 | # | Milestone | Done when |
 |---|---|---|
 | P0 (done) | Setup: the `py/` project and tooling (§4.0). C++ side, in this order (decided): the golden-fixture printer as a warm-up, then the scene cases as data (§8.1a) | C++ transcripts unchanged after the conversion. The Python harness reads the scene files and runs an empty case list |
-| P1 | Foundations: RNG, C integer helpers, formatting, colour codes, string utilities, the flag, enum and vnum types, generated constant tables | Golden fixtures match |
+| P1 (done) | Foundations: RNG, C integer helpers, formatting, colour codes, string utilities, the flag, enum and vnum types, generated constant tables | Golden fixtures match |
 | P2 | File I/O: every loader and saver (world, players, accounts, etc files, boards, houses) | `verify.sh`-equivalent: same `statedump.txt`, byte-identical saves |
 | P3 | World: the boot sequence, zone resets, the entity lifecycle (create, move, extract), the game world | The boot `statedump.txt` matches after N zone resets |
 | P4 | DgScripts engine | `test_scripts` transcripts match (fixture, synthetic, real world) |
@@ -1154,7 +1205,36 @@ both C++ and Python, and the full transcript is byte-identical (§8.1).
 *Then:* the command, technique, login and OLC grids are data too, each
 transcript byte-identical. **P0's C++ side is done.** The Python side reads
 every scene and grid file. Running cases waits for the ported game (P1 on).
-Next: P1, the foundations against the golden fixtures.
+*Then (P1):* the foundations are ported and match the fixtures: 5,952
+cases pass, and the 21 byte-counting ones are marked (§0, "Bytes or
+characters?").
+- `dbat.util.cint`: `cdiv`, `cmod`, `int8`, `int32`, `uint32`, `int64`,
+  `uint64`.
+- `dbat.util.ctype`: C-locale character classes.
+- `dbat.util.rng`: the Park-Miller generator, with the seed folding copied.
+- `dbat.util.stringutils` and `dbat.util.args`: the take functions return
+  `(word, rest)`.
+- `dbat.util.formatting`: `str_format`, a `std::format` port with
+  grapheme-cluster widths, plus the `printf_*` helpers and `Char`.
+- `dbat.io.reader`: `c_atol`.
+- `dbat.net.colour`: `colourize`.
+- `dbat.screen`.
+
+The printer had recorded the seed from *before* each RNG call, because C++
+doesn't fix the order a call's arguments are worked out in. That's fixed
+and the fixtures regenerated (only `rng.jsonl` changed).
+*Then:* the types and tables.
+- `dbat.flag_set`: `flag_set`, `flag_family` and the name functions.
+- `dbat.vnum`: one class per family. They never compare equal across
+  families, and `str_format` prints them as numbers.
+- `dbat.name_table`: reads past the end give `"\n"`, and `type_name`.
+- `dbat.c_enum`.
+- `dbat.consts`, generated (§0, "Constant tables").
+
+A new fixture area, `flags.jsonl` (1,655 cases), runs every flag family's
+names, lookups and word patterns, and the name-table reads past the end.
+All of it matches: 7,610 pass, plus the 21 known byte-counting differences.
+**P1 is done.** Next: P2, file I/O.
 
 Resource checks (§3) run from P3 on: memory with the full world loaded,
 compared with the C++ server.
@@ -1220,3 +1300,4 @@ compared with the C++ server.
 | 2026-11-27 | Transcript scenes for commands, techniques and scripts become data that both harnesses read. Login and network journeys are driven over sockets. |
 | 2026-11-27 | The Python code is the `dbat` package. Tooling: uv, ruff, pyright, pytest. P0 starts with the golden-fixture printer, then the scene-data conversion. |
 | 2026-11-27 | The Python project lives in `py/` for now, with the package at `py/src/dbat/`. |
+| 2026-11-27 | Text is characters, not bytes: the port works on UTF-8-decoded `str`, and non-UTF-8 input is invalid. The 21 fixture cases where the C++ counts bytes are known differences. |

@@ -8,6 +8,8 @@
  *   args.jsonl     args.hpp: take_arg(), take_word(), take_quoted(), skip_spaces(), the fill and reserved words
  *   format.jsonl   every std::format spec the code uses, on values of each type, plus the printf_* helpers
  *   colour.jsonl   colourize(): @ codes to ANSI, or stripped
+ *   flags.jsonl    flag_set.hpp on every flag family: names, lookups and the name lists of word patterns, and
+ *                  name_table.hpp's reads past the end
  *
  * Each line is one case: {"f": what was called, "a": its arguments, "r": the result, ...}. Strings are byte strings:
  * each byte is written as the code point of the same number (bytes from 0x80 as \u0080..ÿ), so Python reads a
@@ -38,6 +40,24 @@
 #include "dbat/io/reader.hpp"
 #include "dbat/random.hpp"
 #include "dbat/stringutils.hpp"
+#include "dbat/consts/adminflags.hpp"
+#include "dbat/consts/affflags.hpp"
+#include "dbat/consts/directions.hpp"
+#include "dbat/consts/exitflags.hpp"
+#include "dbat/consts/itemdata.hpp"
+#include "dbat/consts/mobflags.hpp"
+#include "dbat/consts/playerflags.hpp"
+#include "dbat/consts/prefflags.hpp"
+#include "dbat/consts/roomflags.hpp"
+#include "dbat/consts/sectortypes.hpp"
+#include "dbat/consts/shopflags.hpp"
+#include "dbat/consts/tradeflags.hpp"
+#include "dbat/consts/triggers.hpp"
+#include "dbat/consts/zoneflags.hpp"
+#include "dbat/db.hpp"
+#include "dbat/house.hpp"
+#include "dbat/search.hpp"
+#include "dbat/spells.hpp"
 
 #include "../src/net/comm_internal.hpp"
 
@@ -128,31 +148,34 @@ void rng(const std::filesystem::path &dir)
     f.line("circle_random", {js(seed), js(25)}, js_list(seq));
   }
 
-  /* calls in a row from one seed, each with the seed after it, so a Python generator can follow along */
-  auto after = [&] { return ",\"seed\":" + js(g->rng_seed); };
+  /* calls in a row from one seed, each with the seed after it, so a Python generator can follow along. The result
+     is made before the line, since C++ doesn't fix the order a call's arguments are worked out in. */
+  auto line = [&](std::string_view fn, std::initializer_list<std::string> args, const std::string &result) {
+    f.line(fn, args, result, ",\"seed\":" + js(g->rng_seed));
+  };
   circle_srandom(g, 42);
   for (auto [from, to] : std::initializer_list<std::pair<int, int>>{
            {1, 10}, {10, 1}, {0, 0}, {-5, 5}, {5, -5}, {-100, -1}, {0, 13}, {1, 100}, {1, 101}, {0, 1},
            {INT_MIN, INT_MAX}, {INT_MAX, INT_MIN}, {INT_MIN, INT_MIN}, {INT_MAX - 1, INT_MAX}, {-1, 0}, {1, 60}})
     for (int rep = 0; rep < 3; rep++)
-      f.line("rand_number", {js(from), js(to)}, js(rand_number(g, from, to)), after());
+      line("rand_number", {js(from), js(to)}, js(rand_number(g, from, to)));
 
   for (auto [from, to] : std::initializer_list<std::pair<int64_t, int64_t>>{
            {1, 10}, {-5, 5}, {0, 1000000000000LL}, {-1000000000000LL, 0}, {1000000000000LL, 1},
            {-(1LL << 61), 1LL << 61}, {LLONG_MIN / 4, LLONG_MAX / 4}, {7, 7}})  /* wider ranges overflow to - from + 1 */
     for (int rep = 0; rep < 3; rep++)
-      f.line("large_rand", {js(static_cast<long long>(from)), js(static_cast<long long>(to))},
-             js(static_cast<long long>(large_rand(g, from, to))), after());
+      line("large_rand", {js(static_cast<long long>(from)), js(static_cast<long long>(to))},
+           js(static_cast<long long>(large_rand(g, from, to))));
 
   for (auto [num, size] : std::initializer_list<std::pair<int, int>>{{1, 6}, {3, 6}, {2, 20}, {10, 1}, {0, 6}, {3, 0}, {-1, 6}, {3, -6}, {100, 100}})
-    f.line("dice", {js(num), js(size)}, js(dice(g, num, size)), after());
+    line("dice", {js(num), js(size)}, js(dice(g, num, size)));
 
   for (int adjust : {0, 10, -10, -50, -200, 200, INT_MIN / 2})
     for (int rep = 0; rep < 3; rep++)
-      f.line("axion_dice", {js(adjust)}, js(axion_dice(g, adjust)), after());
+      line("axion_dice", {js(adjust)}, js(axion_dice(g, adjust)));
 
   for (auto [num, add] : std::initializer_list<std::pair<int, int>>{{100, 0}, {100, 5}, {0, 0}, {19, 0}, {20, 3}, {-25, 0}, {-100, 10}, {1000, -1}})
-    f.line("roll_aff_duration", {js(num), js(add)}, js(roll_aff_duration(g, num, add)), after());
+    line("roll_aff_duration", {js(num), js(add)}, js(roll_aff_duration(g, num, add)));
 
   game_world_destroy(g);
   std::printf("rng.jsonl: %zu cases\n", f.cases());
@@ -430,6 +453,91 @@ void colour(const std::filesystem::path &dir)
   std::printf("colour.jsonl: %zu cases\n", f.cases());
 }
 
+/* ---- flags.jsonl ---- */
+
+/* Patterns of the four words a flag set is saved as: none, the first bit, word 0 full, bits in each word, every bit,
+   and bits past most families' flags */
+constexpr std::array<std::array<bitvector_t, FLAG_WORDS>, 7> PATTERNS = {{
+    {0, 0, 0, 0},
+    {1, 0, 0, 0},
+    {0xffffffffU, 0, 0, 0},
+    {0x5, 0x80000000U, 1, 0},
+    {0xffffffffU, 0xffffffffU, 0xffffffffU, 0xffffffffU},
+    {0, 0, 0, 0x80000000U},
+    {0x80000000U, 0x10, 0, 0},
+}};
+
+template <flag_family E> void family(fixture_file &f, std::string_view name)
+{
+  const std::string fam = js(name);
+  const name_table &names = flag_traits<E>::names;
+  f.line("flag_count", {fam}, js(flag_count<E>));
+  for (std::size_t i = 0; i < flag_count<E>; i++)
+    f.line("flag_name", {fam, js(i)}, js(flag_name(static_cast<E>(i))));
+  for (const auto &words : PATTERNS) {
+    flag_set<E> set = flag_set<E>::from_words(words);
+    std::vector<bitvector_t> w(words.begin(), words.end());
+    std::vector<int> set_flags;
+    for (E e : set.flags())
+      set_flags.push_back(static_cast<int>(std::to_underlying(e)));
+    f.line("flag_names", {fam, js_list(w)}, js(flag_names(set)));
+    f.line("flag_mask_names", {fam, js_list(w)}, js(flag_mask_names(set)));
+    f.line("flags", {fam, js_list(w)}, js_list(set_flags));
+  }
+  std::vector<std::string> lookups = {"", "nonexistent", std::string(names[0]), to_lower(names[0]),
+                                      std::string(names[flag_count<E> - 1])};
+  for (const std::string &n : lookups) {
+    std::optional<E> e = flag_by_name<E>(n);
+    f.line("flag_by_name", {fam, js(n)}, e ? js(static_cast<int>(std::to_underlying(*e))) : "null");
+  }
+  for (long long i : {-1LL, 0LL, static_cast<long long>(flag_count<E>) - 1, static_cast<long long>(flag_count<E>), 200LL}) {
+    std::optional<E> e = flag_from_index<E>(i);
+    f.line("flag_from_index", {fam, js(i)}, e ? js(static_cast<int>(std::to_underlying(*e))) : "null");
+  }
+}
+
+void flags(const std::filesystem::path &dir)
+{
+  fixture_file f(dir, "flags.jsonl");
+  family<player_flag>(f, "player_flag");
+  family<zone_flag>(f, "zone_flag");
+  family<shop_flag>(f, "shop_flag");
+  family<admin_flag>(f, "admin_flag");
+  family<body_part>(f, "body_part");
+  family<wear_flag>(f, "wear_flag");
+  family<extra_flag>(f, "extra_flag");
+  family<container_flag>(f, "container_flag");
+  family<mob_trig>(f, "mob_trig");
+  family<obj_trig>(f, "obj_trig");
+  family<wld_trig>(f, "wld_trig");
+  family<ocmd_where>(f, "ocmd_where");
+  family<mob_flag>(f, "mob_flag");
+  family<aff_flag>(f, "aff_flag");
+  family<exit_flag>(f, "exit_flag");
+  family<mag_routine>(f, "mag_routine");
+  family<mag_save>(f, "mag_save");
+  family<mag_component>(f, "mag_component");
+  family<spell_target>(f, "spell_target");
+  family<skill_kind>(f, "skill_kind");
+  family<skill_flag>(f, "skill_flag");
+  family<house_flag>(f, "house_flag");
+  family<pref_flag>(f, "pref_flag");
+  family<pindex_flag>(f, "pindex_flag");
+  family<room_flag>(f, "room_flag");
+  family<find_flag>(f, "find_flag");
+  family<trade_flag>(f, "trade_flag");
+  /* name_table past its end, and type_name() on either side of it */
+  for (auto [name, table] : std::initializer_list<std::pair<const char *, const name_table *>>{
+           {"dirs", &dirs}, {"sector_types", &sector_types}, {"equipment_types", &equipment_types}, {"room_bits", &room_bits}}) {
+    const long long size = static_cast<long long>(table->size());
+    for (long long i : {-1LL, 0LL, size - 1, size, size + 1, 1000LL}) {
+      f.line("name_table", {js(name), js(i)}, js((*table)[static_cast<std::size_t>(i)]));
+      f.line("type_name", {js(name), js(i)}, js(type_name(*table, static_cast<int>(i))));
+    }
+  }
+  std::printf("flags.jsonl: %zu cases\n", f.cases());
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -448,5 +556,6 @@ int main(int argc, char **argv)
   args(dir);
   format(dir);
   colour(dir);
+  flags(dir);
   return 0;
 }

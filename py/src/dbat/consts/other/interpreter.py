@@ -1,0 +1,357 @@
+"""Generated from dbat/interpreter.hpp by tools/gen_py_consts.py: don't edit."""
+
+from __future__ import annotations
+
+from typing import Final
+
+__all__ = [
+    "SCMD_AFK",
+    "SCMD_ART",
+    "SCMD_ASK",
+    "SCMD_ASSEMBLE",
+    "SCMD_AUCTION",
+    "SCMD_AUTOASSIST",
+    "SCMD_AUTOEXIT",
+    "SCMD_AUTOGOLD",
+    "SCMD_AUTOLOOT",
+    "SCMD_AUTOMEM",
+    "SCMD_AUTOSAC",
+    "SCMD_AUTOSPLIT",
+    "SCMD_BAKE",
+    "SCMD_BREW",
+    "SCMD_BRIEF",
+    "SCMD_BUG",
+    "SCMD_BUILDWALK",
+    "SCMD_CARVE",
+    "SCMD_CAST",
+    "SCMD_CLEAR",
+    "SCMD_CLOSE",
+    "SCMD_CLS",
+    "SCMD_COMBATEXP",
+    "SCMD_COMMANDS",
+    "SCMD_COMPACT",
+    "SCMD_CRAFT",
+    "SCMD_CREDITS",
+    "SCMD_DATE",
+    "SCMD_DEAF",
+    "SCMD_DONATE",
+    "SCMD_DOWN",
+    "SCMD_DRINK",
+    "SCMD_DROP",
+    "SCMD_EAST",
+    "SCMD_EAT",
+    "SCMD_ECHO",
+    "SCMD_EMOTE",
+    "SCMD_FILL",
+    "SCMD_FLETCH",
+    "SCMD_FORGE",
+    "SCMD_FORGET",
+    "SCMD_FREEZE",
+    "SCMD_GEMOTE",
+    "SCMD_GHEALTH",
+    "SCMD_GLIST",
+    "SCMD_GOSSIP",
+    "SCMD_GRATZ",
+    "SCMD_HANDBOOK",
+    "SCMD_HIDE",
+    "SCMD_HINTS",
+    "SCMD_HIT",
+    "SCMD_HOLLER",
+    "SCMD_HOLYLIGHT",
+    "SCMD_IDEA",
+    "SCMD_IHEALTH",
+    "SCMD_IMMLIST",
+    "SCMD_IMOTD",
+    "SCMD_IN",
+    "SCMD_INFO",
+    "SCMD_INSTRUCT",
+    "SCMD_JUNK",
+    "SCMD_KNIT",
+    "SCMD_LKEEP",
+    "SCMD_LOCK",
+    "SCMD_LOOK",
+    "SCMD_MAKE",
+    "SCMD_MEDIT",
+    "SCMD_MEMORIZE",
+    "SCMD_MIX",
+    "SCMD_MLIST",
+    "SCMD_MOTD",
+    "SCMD_MURDER",
+    "SCMD_NE",
+    "SCMD_NEWS",
+    "SCMD_NMWARN",
+    "SCMD_NOAUCTION",
+    "SCMD_NOCOMPRESS",
+    "SCMD_NODEC",
+    "SCMD_NOEQSEE",
+    "SCMD_NOGIVE",
+    "SCMD_NOGOSSIP",
+    "SCMD_NOGRATZ",
+    "SCMD_NOHASSLE",
+    "SCMD_NOMUSIC",
+    "SCMD_NOPARRY",
+    "SCMD_NOREPEAT",
+    "SCMD_NORTH",
+    "SCMD_NOSUMMON",
+    "SCMD_NOTELL",
+    "SCMD_NOTITLE",
+    "SCMD_NOWIZ",
+    "SCMD_NW",
+    "SCMD_OASIS_AEDIT",
+    "SCMD_OASIS_CEDIT",
+    "SCMD_OASIS_GEDIT",
+    "SCMD_OASIS_GLIST",
+    "SCMD_OASIS_HEDIT",
+    "SCMD_OASIS_HSEDIT",
+    "SCMD_OASIS_LINKS",
+    "SCMD_OASIS_MEDIT",
+    "SCMD_OASIS_MLIST",
+    "SCMD_OASIS_OEDIT",
+    "SCMD_OASIS_OLIST",
+    "SCMD_OASIS_REDIT",
+    "SCMD_OASIS_RLIST",
+    "SCMD_OASIS_SEDIT",
+    "SCMD_OASIS_SLIST",
+    "SCMD_OASIS_TLIST",
+    "SCMD_OASIS_TRIGEDIT",
+    "SCMD_OASIS_ZEDIT",
+    "SCMD_OASIS_ZLIST",
+    "SCMD_OEDIT",
+    "SCMD_OLC_SAVEINFO",
+    "SCMD_OLIST",
+    "SCMD_OPEN",
+    "SCMD_OUT",
+    "SCMD_PARDON",
+    "SCMD_PICK",
+    "SCMD_POLICIES",
+    "SCMD_POOFIN",
+    "SCMD_POOFOUT",
+    "SCMD_POUR",
+    "SCMD_POWERATT",
+    "SCMD_QECHO",
+    "SCMD_QSAY",
+    "SCMD_QUAFF",
+    "SCMD_QUEST",
+    "SCMD_QUI",
+    "SCMD_QUIT",
+    "SCMD_READ",
+    "SCMD_RECITE",
+    "SCMD_REDIT",
+    "SCMD_REROLL",
+    "SCMD_RLIST",
+    "SCMD_ROOMFLAGS",
+    "SCMD_SE",
+    "SCMD_SEARCH",
+    "SCMD_SHOUT",
+    "SCMD_SHUTDOW",
+    "SCMD_SHUTDOWN",
+    "SCMD_SIP",
+    "SCMD_SLIST",
+    "SCMD_SLOWNS",
+    "SCMD_SMOTE",
+    "SCMD_SNEAK",
+    "SCMD_SOCIALS",
+    "SCMD_SOUTH",
+    "SCMD_SQUELCH",
+    "SCMD_STOP",
+    "SCMD_SW",
+    "SCMD_TASTE",
+    "SCMD_TEDIT",
+    "SCMD_TEST",
+    "SCMD_THATCH",
+    "SCMD_THAW",
+    "SCMD_TLIST",
+    "SCMD_TRACK",
+    "SCMD_TYPO",
+    "SCMD_UNAFFECT",
+    "SCMD_UNLOCK",
+    "SCMD_UP",
+    "SCMD_UPTIME",
+    "SCMD_USE",
+    "SCMD_VERSION",
+    "SCMD_VIEWORDER",
+    "SCMD_WEAVE",
+    "SCMD_WEST",
+    "SCMD_WHEN_SLOT",
+    "SCMD_WHISPER",
+    "SCMD_WHOAMI",
+    "SCMD_WHOHIDE",
+    "SCMD_WIMPY",
+    "SCMD_WIZHELP",
+    "SCMD_WIZLIST",
+]
+
+SCMD_NORTH: Final = 1
+SCMD_EAST: Final = 2
+SCMD_SOUTH: Final = 3
+SCMD_WEST: Final = 4
+SCMD_UP: Final = 5
+SCMD_DOWN: Final = 6
+SCMD_NW: Final = 7
+SCMD_NE: Final = 8
+SCMD_SE: Final = 9
+SCMD_SW: Final = 10
+SCMD_IN: Final = 11
+SCMD_OUT: Final = 12
+SCMD_INFO: Final = 0
+SCMD_HANDBOOK: Final = 1
+SCMD_CREDITS: Final = 2
+SCMD_NEWS: Final = 3
+SCMD_WIZLIST: Final = 4
+SCMD_POLICIES: Final = 5
+SCMD_VERSION: Final = 6
+SCMD_IMMLIST: Final = 7
+SCMD_MOTD: Final = 8
+SCMD_IMOTD: Final = 9
+SCMD_CLEAR: Final = 10
+SCMD_WHOAMI: Final = 11
+SCMD_NOSUMMON: Final = 0
+SCMD_NOHASSLE: Final = 1
+SCMD_BRIEF: Final = 2
+SCMD_COMPACT: Final = 3
+SCMD_NOTELL: Final = 4
+SCMD_NOAUCTION: Final = 5
+SCMD_DEAF: Final = 6
+SCMD_NOGOSSIP: Final = 7
+SCMD_NOGRATZ: Final = 8
+SCMD_NOWIZ: Final = 9
+SCMD_QUEST: Final = 10
+SCMD_ROOMFLAGS: Final = 11
+SCMD_NOREPEAT: Final = 12
+SCMD_HOLYLIGHT: Final = 13
+SCMD_SLOWNS: Final = 14
+SCMD_AUTOEXIT: Final = 15
+SCMD_TRACK: Final = 16
+SCMD_BUILDWALK: Final = 17
+SCMD_AFK: Final = 18
+SCMD_AUTOASSIST: Final = 19
+SCMD_AUTOLOOT: Final = 20
+SCMD_AUTOGOLD: Final = 21
+SCMD_CLS: Final = 22
+SCMD_AUTOSPLIT: Final = 23
+SCMD_AUTOSAC: Final = 24
+SCMD_SNEAK: Final = 25
+SCMD_HIDE: Final = 26
+SCMD_AUTOMEM: Final = 27
+SCMD_VIEWORDER: Final = 28
+SCMD_NOCOMPRESS: Final = 29
+SCMD_TEST: Final = 30
+SCMD_WHOHIDE: Final = 31
+SCMD_NMWARN: Final = 32
+SCMD_HINTS: Final = 33
+SCMD_NODEC: Final = 34
+SCMD_NOEQSEE: Final = 35
+SCMD_NOMUSIC: Final = 36
+SCMD_NOPARRY: Final = 37
+SCMD_LKEEP: Final = 38
+SCMD_CARVE: Final = 39
+SCMD_NOGIVE: Final = 40
+SCMD_INSTRUCT: Final = 41
+SCMD_GHEALTH: Final = 42
+SCMD_IHEALTH: Final = 43
+SCMD_REROLL: Final = 0
+SCMD_PARDON: Final = 1
+SCMD_NOTITLE: Final = 2
+SCMD_SQUELCH: Final = 3
+SCMD_FREEZE: Final = 4
+SCMD_THAW: Final = 5
+SCMD_UNAFFECT: Final = 6
+SCMD_WHISPER: Final = 0
+SCMD_ASK: Final = 1
+SCMD_HOLLER: Final = 0
+SCMD_SHOUT: Final = 1
+SCMD_GOSSIP: Final = 2
+SCMD_AUCTION: Final = 3
+SCMD_GRATZ: Final = 4
+SCMD_GEMOTE: Final = 5
+SCMD_SHUTDOW: Final = 0
+SCMD_SHUTDOWN: Final = 1
+SCMD_QUI: Final = 0
+SCMD_QUIT: Final = 1
+SCMD_DATE: Final = 0
+SCMD_UPTIME: Final = 1
+SCMD_COMMANDS: Final = 0
+SCMD_SOCIALS: Final = 1
+SCMD_WIZHELP: Final = 2
+SCMD_DROP: Final = 0
+SCMD_JUNK: Final = 1
+SCMD_DONATE: Final = 2
+SCMD_BUG: Final = 0
+SCMD_TYPO: Final = 1
+SCMD_IDEA: Final = 2
+SCMD_LOOK: Final = 0
+SCMD_READ: Final = 1
+SCMD_SEARCH: Final = 2
+SCMD_QSAY: Final = 0
+SCMD_QECHO: Final = 1
+SCMD_POUR: Final = 0
+SCMD_FILL: Final = 1
+SCMD_POOFIN: Final = 0
+SCMD_POOFOUT: Final = 1
+SCMD_HIT: Final = 0
+SCMD_MURDER: Final = 1
+SCMD_EAT: Final = 0
+SCMD_TASTE: Final = 1
+SCMD_DRINK: Final = 2
+SCMD_SIP: Final = 3
+SCMD_USE: Final = 0
+SCMD_QUAFF: Final = 1
+SCMD_RECITE: Final = 2
+SCMD_ECHO: Final = 0
+SCMD_EMOTE: Final = 1
+SCMD_SMOTE: Final = 2
+SCMD_OPEN: Final = 0
+SCMD_CLOSE: Final = 1
+SCMD_UNLOCK: Final = 2
+SCMD_LOCK: Final = 3
+SCMD_PICK: Final = 4
+SCMD_OASIS_REDIT: Final = 0
+SCMD_OASIS_OEDIT: Final = 1
+SCMD_OASIS_ZEDIT: Final = 2
+SCMD_OASIS_MEDIT: Final = 3
+SCMD_OASIS_SEDIT: Final = 4
+SCMD_OASIS_CEDIT: Final = 5
+SCMD_OLC_SAVEINFO: Final = 7
+SCMD_OASIS_RLIST: Final = 8
+SCMD_OASIS_MLIST: Final = 9
+SCMD_OASIS_OLIST: Final = 10
+SCMD_OASIS_SLIST: Final = 11
+SCMD_OASIS_ZLIST: Final = 12
+SCMD_OASIS_TRIGEDIT: Final = 13
+SCMD_OASIS_AEDIT: Final = 14
+SCMD_OASIS_TLIST: Final = 15
+SCMD_OASIS_LINKS: Final = 16
+SCMD_OASIS_GEDIT: Final = 17
+SCMD_OASIS_GLIST: Final = 18
+SCMD_OASIS_HEDIT: Final = 19
+SCMD_OASIS_HSEDIT: Final = 20
+SCMD_RLIST: Final = 0
+SCMD_OLIST: Final = 1
+SCMD_MLIST: Final = 2
+SCMD_TLIST: Final = 3
+SCMD_SLIST: Final = 4
+SCMD_GLIST: Final = 5
+SCMD_MAKE: Final = 0
+SCMD_BAKE: Final = 1
+SCMD_BREW: Final = 2
+SCMD_ASSEMBLE: Final = 3
+SCMD_CRAFT: Final = 4
+SCMD_FLETCH: Final = 5
+SCMD_KNIT: Final = 6
+SCMD_MIX: Final = 7
+SCMD_THATCH: Final = 8
+SCMD_WEAVE: Final = 9
+SCMD_FORGE: Final = 10
+SCMD_MEMORIZE: Final = 1
+SCMD_FORGET: Final = 2
+SCMD_STOP: Final = 3
+SCMD_WHEN_SLOT: Final = 4
+SCMD_WIMPY: Final = 0
+SCMD_POWERATT: Final = 1
+SCMD_COMBATEXP: Final = 2
+SCMD_CAST: Final = 0
+SCMD_ART: Final = 1
+SCMD_TEDIT: Final = 0
+SCMD_REDIT: Final = 1
+SCMD_OEDIT: Final = 2
+SCMD_MEDIT: Final = 3
