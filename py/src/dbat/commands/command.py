@@ -1,7 +1,7 @@
 """The command table, as libs/dbat/src/commands/command.cpp (converted from the C++'s table by a one-off script).
 
-Each command's function is named, and found by acmd(): until the commands are ported (P5), each is a stub that
-refuses to run. The rules of the table:
+Each command's function is named, and found by acmd(): the ported ones register themselves (@ported), and the rest
+refuse to run until the commands are ported (P5). The rules of the table:
   - the first entry whose name starts with the word, and whose minimum level and admin level the character meets,
     is the one that runs, so a shorter or more common command must come before longer ones it should win
     abbreviations against (the directions first, "i" before "inventory");
@@ -164,7 +164,7 @@ from dbat.structs import command_info
 if TYPE_CHECKING:
     from dbat.structs import GameWorld, char_data
 
-__all__ = ["ACMD", "CMD_INFO", "acmd"]
+__all__ = ["ACMD", "CMD_INFO", "PORTED", "acmd", "ported"]
 
 # ACMD(name): void name(GameWorld *g, char_data *ch, std::string_view argument, int cmd, int subcmd)
 type ACMD = Callable[[GameWorld, char_data, str, int, int], None]
@@ -172,13 +172,37 @@ type ACMD = Callable[[GameWorld, char_data, str, int, int], None]
 _COMMANDS: dict[str, ACMD] = {}
 
 
+# The command functions ported so far, by name: each module of them registers its own with @ported("do_x"), and
+# dbat.commands.ported imports them all.
+PORTED: dict[str, ACMD] = {}
+
+
+def ported(name: str) -> Callable[[ACMD], ACMD]:
+    """Registers a ported command function under its C++ name."""
+
+    def register(f: ACMD) -> ACMD:
+        PORTED[name] = f
+        return f
+
+    return register
+
+
 def acmd(name: str) -> ACMD:
-    """The command function called name: a stub that refuses to run, until the commands are ported (P5)."""
+    """The command function called name. The table holds one per name, which runs the ported function when there is
+    one (looked up when it runs, so that ported modules can come in after the table), and refuses to run otherwise:
+    the rest of the commands are ported with P5."""
     found = _COMMANDS.get(name)
     if found is None:
 
         def command(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-            raise NotImplementedError(f"the command {name} is ported with the commands (P5)")
+            from dbat.commands import ported as _ported
+
+            del _ported
+
+            real = PORTED.get(name)
+            if real is None:
+                raise NotImplementedError(f"the command {name} is ported with the commands (P5)")
+            real(g, ch, argument, cmd, subcmd)
 
         command.__name__ = command.__qualname__ = name
         found = _COMMANDS[name] = command

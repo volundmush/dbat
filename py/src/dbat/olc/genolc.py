@@ -2,11 +2,19 @@
 
 from __future__ import annotations
 
-from dbat.structs import GameWorld, save_list_data, zone_data
+from dbat.consts import ADMLVL_BUILDER, ADMLVL_GRGOD
+from dbat.structs import GameWorld, char_data, save_list_data, zone_data
 from dbat.util.log import mud_log
 from dbat.vnum import raw_or_none, zone_vnum
 
-__all__ = ["flag_letters", "genolc_zone_bottom", "in_save_list", "npc_msg_format_problem", "remove_from_save_list"]
+__all__ = [
+    "can_edit_zone",
+    "flag_letters",
+    "genolc_zone_bottom",
+    "in_save_list",
+    "npc_msg_format_problem",
+    "remove_from_save_list",
+]
 
 _LETTERS = "abcdefghijklmnopqrstuvwxyzABCDEF"
 
@@ -67,3 +75,29 @@ def npc_msg_format_problem(msg: str, allow_int: bool) -> str | None:
     if ds > 1:
         return "more than one %d"
     return None
+
+
+def can_edit_zone(g: GameWorld, ch: char_data, rnum: zone_data | None) -> bool:
+    """(oasis.cpp) Whether ch may edit the zone: a high enough admin, one of its builders, or its assigned builder."""
+    from dbat.entities.accessors import char_get_olc_zone
+    from dbat.entities.character_utils import char_get_name, char_is_npc
+    from dbat.systems.search import is_name
+
+    # no access if called with bad arguments
+    if ch.desc is None or char_is_npc(ch) or rnum is None:
+        return False
+    # always access if ch is high enough level
+    if ch.admlevel >= ADMLVL_GRGOD:
+        return True
+    # always access if a player helped build the zone in the first place
+    if is_name(char_get_name(ch), rnum.builders):
+        return True
+    zone = char_get_olc_zone(g, ch)
+    # no access if you haven't been assigned a zone
+    if zone is None:
+        return False
+    # no access if you're not at least LVL_BUILDER
+    if ch.admlevel < ADMLVL_BUILDER:
+        return False
+    # always access if you're assigned to this zone
+    return g.zones.find(zone) is rnum

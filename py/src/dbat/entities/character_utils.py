@@ -6,6 +6,7 @@ from __future__ import annotations
 import copy
 
 from dbat.consts import (
+    ADMLVL_IMMORT,
     CLASS_ANDSIX,
     CLASS_BARDOCK,
     CLASS_BLACKGUARD,
@@ -30,9 +31,14 @@ from dbat.consts import (
     CLASS_TAPION,
     CLASS_THAUMATURGIST,
     CLASS_TSUNA,
+    CON_PLAYING,
+    INTRO_FILE,
+    LOG_BRF,
     NUM_WEARS,
+    POS_SLEEPING,
     RACE_ANDROID,
     RACE_ANIMAL,
+    RACE_ARLIAN,
     RACE_BIO,
     RACE_DEMON,
     RACE_DRAGON,
@@ -40,8 +46,11 @@ from dbat.consts import (
     RACE_HOSHIJIN,
     RACE_HUMAN,
     RACE_ICER,
+    RACE_KAI,
+    RACE_KANASSAN,
     RACE_KONATSU,
     RACE_MAJIN,
+    RACE_MUTANT,
     RACE_NAMEK,
     RACE_OGRE,
     RACE_SAIBA,
@@ -49,6 +58,7 @@ from dbat.consts import (
     RACE_SERPENT,
     RACE_SPIRIT,
     RACE_TRUFFLE,
+    SENSE_FILE,
     SIZE_FINE,
     SIZE_LARGE,
     SIZE_MEDIUM,
@@ -57,30 +67,41 @@ from dbat.consts import (
     SKILL_FIRST,
     SKILL_LANG_COMMON,
     SKILL_TABLE_SIZE,
+    admin_flag,
+    admin_level_names,
     aff_flag,
     body_part,
+    extra_flag,
     mob_flag,
+    pc_race_types,
     player_flag,
     pref_flag,
+    race_names,
     room_flag,
 )
-from dbat.entities.accessors import char_by_id, ps_of
-from dbat.entities.room_utils import room_flagged
+from dbat.entities.accessors import char_by_id, char_get_invis_level, char_set_conditions, ps_of
+from dbat.entities.room_utils import room_flagged, room_is_light
 from dbat.flag_set import flag_from_index, flag_set
-from dbat.structs import GameWorld, alias_data, char_data, mob_index_data, skill_data
+from dbat.structs import GameWorld, alias_data, char_data, mob_index_data, obj_data, skill_data
 from dbat.util.cfloat import long_double_times
 from dbat.util.cint import cdiv, int8, int64
 from dbat.util.formatting import Formattable, str_format
-from dbat.vnum import mob_vnum, room_vnum
+from dbat.util.log import mud_log, mudlog
+from dbat.util.stringutils import str_eq_nocase
+from dbat.vnum import mob_vnum, raw_or_none, room_vnum
 lazy from dbat.systems.races import race_current_form
 
 __all__ = [
+    "MOON_TIMECHECK",
+    "admin_set",
     "char_aff_flagged",
     "char_aff_set",
     "char_aliases",
     "char_body_flagged",
     "char_body_set",
     "char_by_id",
+    "char_can_see",
+    "char_can_see_obj",
     "char_ether_stream",
     "char_get_class",
     "char_get_class_ranks",
@@ -92,19 +113,25 @@ __all__ = [
     "char_get_player_flags",
     "char_get_pref",
     "char_get_racial_pref",
+    "char_get_skill",
     "char_get_skills_base",
     "char_get_skills_mod",
     "char_get_skills_perf",
     "char_get_speaking",
     "char_get_suppressed",
     "char_get_user",
+    "char_has_genome",
+    "char_has_moon",
     "char_is_android",
     "char_is_andsix",
     "char_is_animal",
+    "char_is_arlian",
+    "char_is_awake",
     "char_is_bardock",
     "char_is_bio",
     "char_is_blackguard",
     "char_is_dabura",
+    "char_is_dead",
     "char_is_demon",
     "char_is_dragon",
     "char_is_dragon_disciple",
@@ -123,12 +150,15 @@ __all__ = [
     "char_is_icer",
     "char_is_jinto",
     "char_is_kabito",
+    "char_is_kai",
+    "char_is_kanassan",
     "char_is_konatsu",
     "char_is_krane",
     "char_is_kurzak",
     "char_is_loremaster",
     "char_is_majin",
     "char_is_mob",
+    "char_is_mutant",
     "char_is_mystic_theurge",
     "char_is_nail",
     "char_is_namek",
@@ -141,10 +171,12 @@ __all__ = [
     "char_is_shadowdancer",
     "char_is_tapion",
     "char_is_thaumaturgist",
+    "char_is_transformed",
     "char_is_truffle",
     "char_is_tsuna",
     "char_mob_flagged",
     "char_mob_set",
+    "char_moon_ok",
     "char_plr_flagged",
     "char_plr_set",
     "char_prf_flagged",
@@ -158,6 +190,9 @@ __all__ = [
     "char_set_suppressed",
     "char_unlink_from_affect_list",
     "clampHealth",
+    "gainBaseKI",
+    "gainBasePL",
+    "gainBaseST",
     "getCurCarriedWeight",
     "getCurKI",
     "getCurPL",
@@ -171,11 +206,23 @@ __all__ = [
     "getMaxPL",
     "getMaxPLTrans",
     "getMaxST",
+    "get_i_name",
+    "isFullHealth",
+    "isFullKI",
+    "isFullST",
+    "juggleRaceName",
     "mob_index_of",
     "mob_proto_of",
     "race_get_size",
+    "read_sense_memory",
+    "restoreHealth",
+    "restoreKI",
+    "restoreST",
+    "restoreVitals",
     "room_planet_zenith",
     "send_to_char",
+    "send_to_imm",
+    "senseCreate",
     "speednar",
 ]
 
@@ -672,8 +719,14 @@ def send_to_char(g: GameWorld, ch: char_data, fmt: str, *args: Formattable) -> i
     descriptor. Writing to a descriptor is networking (P4)."""
     text = str_format(fmt, *args) if args else fmt
     if ch.desc is not None and text:
-        raise NotImplementedError("send_to_char() to a connected character: write_to_output() is P4")
+        from dbat.net.output import write_to_output
+
+        return write_to_output(g, ch.desc, text)
     return 0
+
+
+def char_get_skill(ch: char_data, i: int) -> int:
+    return char_get_skills_base(ch, i) + char_get_skills_mod(ch, i)
 
 
 def char_body_set(ch: char_data, where: int, on: bool) -> None:
@@ -748,3 +801,351 @@ def char_ether_stream(g: GameWorld, ch: char_data) -> bool:
         or room_flagged(g, r, room_flag.namek)
         or room_planet_zenith(g, r)
     )
+
+
+def gainBasePL(ch: char_data, amt: int, trans_mult: bool) -> int:
+    ch.basepl = ch.basepl + amt
+    return ch.basepl
+
+
+def gainBaseKI(ch: char_data, amt: int, trans_mult: bool) -> int:
+    ch.baseki = ch.baseki + amt
+    return ch.baseki
+
+
+def gainBaseST(ch: char_data, amt: int, trans_mult: bool) -> int:
+    ch.basest = ch.basest + amt
+    return ch.basest
+
+
+def isFullHealth(ch: char_data) -> bool:
+    return ch.health >= 1.0
+
+
+def isFullKI(ch: char_data) -> bool:
+    return ch.energy >= 1.0
+
+
+def isFullST(ch: char_data) -> bool:
+    return ch.stamina >= 1
+
+
+def restoreHealth(ch: char_data, announce: bool) -> None:
+    if not isFullHealth(ch):
+        ch.health = 1
+
+
+def restoreKI(ch: char_data, announce: bool) -> None:
+    if not isFullKI(ch):
+        ch.energy = 1
+
+
+def restoreST(ch: char_data, announce: bool) -> None:
+    if not isFullST(ch):
+        ch.stamina = 1
+
+
+def restoreVitals(ch: char_data, announce: bool) -> None:
+    restoreHealth(ch, announce)
+    restoreKI(ch, announce)
+    restoreST(ch, announce)
+
+
+def char_has_genome(ch: char_data, i: int) -> bool:
+    return ch.genome[0] == i or ch.genome[1] == i
+
+
+def MOON_TIMECHECK(g: GameWorld) -> bool:
+    """Whether the moon is up: from 21:00 on day 20 until 04:00 on day 22."""
+    t = g.time_info
+    if t.day == 20:
+        return t.hours >= 21
+    if t.day == 21:
+        return t.hours < 4 or t.hours >= 21
+    if t.day == 22:
+        return t.hours < 4
+    return False
+
+
+def char_has_moon(g: GameWorld, ch: char_data) -> bool:
+    r = ch.in_room
+    return (
+        room_flagged(g, r, room_flag.vegeta)
+        or room_flagged(g, r, room_flag.earth)
+        or room_flagged(g, r, room_flag.frigid)
+        or room_flagged(g, r, room_flag.aether)
+    )
+
+
+def char_is_transformed(ch: char_data) -> bool:
+    return any(
+        char_plr_flagged(ch, f)
+        for f in (
+            player_flag.trans1,
+            player_flag.trans2,
+            player_flag.trans3,
+            player_flag.trans4,
+            player_flag.trans5,
+            player_flag.trans6,
+            player_flag.oozaru,
+        )
+    )
+
+
+def _char_oozaru_ok(ch: char_data) -> bool:
+    return (
+        (char_is_saiyan(ch) or char_is_halfbreed(ch))
+        and char_plr_flagged(ch, player_flag.stail)
+        and not (char_is_transformed(ch))
+    )
+
+
+def char_moon_ok(g: GameWorld, ch: char_data) -> bool:
+    return char_has_moon(g, ch) and MOON_TIMECHECK(g) and _char_oozaru_ok(ch)
+
+
+# The admin flags each level gives on promotion to it, and takes away on demotion from it
+_DEFAULT_ADMIN_FLAGS: tuple[tuple[admin_flag, ...], ...] = (
+    (),  # mortal
+    (admin_flag.seeinv, admin_flag.seesecret, admin_flag.fullwhere, admin_flag.nopoison, admin_flag.walkanywhere,
+     admin_flag.nodamage, admin_flag.nosteal),  # immortal
+    (),  # builder
+    (admin_flag.allshops, admin_flag.tellall, admin_flag.knowweather, admin_flag.money, admin_flag.eatanything,
+     admin_flag.nokeys),  # god
+    (),  # vice
+    (admin_flag.transall, admin_flag.forcemass, admin_flag.allhouses),  # greater god
+    (admin_flag.switchmortal, admin_flag.instantkill, admin_flag.cedit),  # implementor
+)  # fmt: skip
+
+
+def admin_set(g: GameWorld, ch: char_data, value: int) -> None:
+    """ch promoted or demoted to admin level value, a level at a time, with each level's flags."""
+    from dbat.systems.local_limits import run_autowiz
+
+    orig = ch.admlevel
+    if ch.admlevel == value:
+        return
+    if ch.admlevel < value:  # Promotion
+        mudlog(g, LOG_BRF, max(ADMLVL_IMMORT, char_get_invis_level(g, ch)), True, "{} promoted from {} to {}",
+               char_get_name(ch), admin_level_names[ch.admlevel], admin_level_names[value])  # fmt: skip
+        while ch.admlevel < value:
+            ch.admlevel += 1
+            for f in _DEFAULT_ADMIN_FLAGS[ch.admlevel]:
+                ch.admflags.set(f, True)
+        run_autowiz(g)
+        if orig < ADMLVL_IMMORT <= value:
+            for f in (pref_flag.log2, pref_flag.holylight, pref_flag.roomflags, pref_flag.autoexit):
+                char_prf_set(g, ch, f, True)
+        if ch.admlevel >= ADMLVL_IMMORT:
+            for i in range(3):
+                char_set_conditions(g, ch, i, -1)
+            char_prf_set(g, ch, pref_flag.holylight, True)
+        return
+    # Demotion
+    mudlog(g, LOG_BRF, max(ADMLVL_IMMORT, char_get_invis_level(g, ch)), True, "{} demoted from {} to {}",
+           char_get_name(ch), admin_level_names[ch.admlevel], admin_level_names[value])  # fmt: skip
+    while ch.admlevel > value:
+        for f in _DEFAULT_ADMIN_FLAGS[ch.admlevel]:
+            ch.admflags.set(f, False)
+        ch.admlevel -= 1
+    run_autowiz(g)
+    if orig >= ADMLVL_IMMORT > value:
+        for f in (pref_flag.log1, pref_flag.log2, pref_flag.nohassle, pref_flag.holylight, pref_flag.roomflags):
+            char_prf_set(g, ch, f, False)
+
+
+def send_to_imm(g: GameWorld, text: str) -> None:
+    """(broadcast.cpp) text to the immortals playing who log, and to the log."""
+    if not text:
+        return
+    from dbat.net.output import write_to_output
+
+    for _, i in g.descriptors.visit():
+        c = i.character
+        if i.connected != CON_PLAYING or c is None:
+            continue
+        if c.admlevel == 0 or not char_prf_flagged(g, c, pref_flag.log2) or char_plr_flagged(c, player_flag.writing):
+            continue
+        write_to_output(g, i, "@g[ Log: ")
+        write_to_output(g, i, text)
+        write_to_output(g, i, " ]@n\n")
+    mud_log("{}", text)
+
+
+def char_is_kai(ch: char_data) -> bool:
+    return ch.race == RACE_KAI
+
+
+def char_is_kanassan(ch: char_data) -> bool:
+    return ch.race == RACE_KANASSAN
+
+
+def char_is_arlian(ch: char_data) -> bool:
+    return ch.race == RACE_ARLIAN
+
+
+def char_is_mutant(ch: char_data) -> bool:
+    return ch.race == RACE_MUTANT
+
+
+def senseCreate(ch: char_data) -> None:
+    from dbat.db.fileop import player_path
+    from dbat.io.writer import text_writer
+
+    path = player_path(SENSE_FILE, char_get_name(ch))
+    if path is None:
+        return
+    out = text_writer(path, True)
+    out.write("0\n")
+    if not out.commit():
+        mud_log("ERROR: could not save sense memory of, {}, to filename, {}.", char_get_name(ch), path)
+
+
+def read_sense_memory(g: GameWorld, ch: char_data, vict: char_data | None) -> int:
+    """Whether ch has sensed vict before (1) or not (0), or has no sense file (2)."""
+    from dbat.db.fileop import player_path
+    from dbat.io.load_error import load_error
+    from dbat.io.reader import line_cursor, scan_ints, text_reader
+
+    if vict is None:
+        mud_log("Noone.")
+        return 0
+    path = player_path(SENSE_FILE, char_get_name(ch))
+    if path is None:
+        senseCreate(ch)
+        return 2
+    try:
+        file = text_reader.open(path)
+    except load_error:
+        return 2
+    if vict is ch:
+        return 0
+    known = False
+    idnums = [-1337]  # a player's id or a mob's vnum
+    lines = line_cursor(file)
+    while not lines.eof:
+        lines.next()
+        scan_ints(lines.line.split("\0", 1)[0], idnums)
+        if char_is_npc(vict):
+            if idnums[0] == raw_or_none(char_get_mob_vnum(g, vict)):
+                known = True
+        elif idnums[0] == vict.id:
+            known = True
+    return 1 if known else 0
+
+
+def _char_light_ok(g: GameWorld, sub: char_data) -> bool:
+    return (
+        not char_aff_flagged(sub, aff_flag.blind)
+        and not char_plr_flagged(sub, player_flag.eyec)
+        and (
+            room_is_light(g, sub.in_room)
+            or char_aff_flagged(sub, aff_flag.infravision)
+            or (char_is_mutant(sub) and char_has_genome(sub, 4))
+            or char_plr_flagged(sub, player_flag.auralight)
+        )
+    )
+
+
+def _char_invis_ok(sub: char_data, obj: char_data) -> bool:
+    return not char_aff_flagged(obj, aff_flag.invisible) or char_aff_flagged(sub, aff_flag.detect_invis)
+
+
+def _char_mort_can_see(g: GameWorld, sub: char_data, obj: char_data) -> bool:
+    return _char_light_ok(g, sub) and _char_invis_ok(sub, obj)
+
+
+def _char_imm_can_see(g: GameWorld, sub: char_data, obj: char_data) -> bool:
+    return _char_mort_can_see(g, sub, obj) or (not char_is_npc(sub) and char_prf_flagged(g, sub, pref_flag.holylight))
+
+
+def char_can_see(g: GameWorld, sub: char_data, obj: char_data) -> bool:
+    """Whether sub can see obj: itself always; otherwise by obj's invisibility level, the light, and hiding."""
+    return sub is obj or (
+        sub.admlevel >= (0 if char_is_npc(obj) else char_get_invis_level(g, obj))
+        and _char_imm_can_see(g, sub, obj)
+        and (not char_aff_flagged(obj, aff_flag.hide) or sub.admlevel > 0)
+    )
+
+
+def char_is_awake(ch: char_data) -> bool:
+    return ch.position > POS_SLEEPING
+
+
+def char_is_dead(ch: char_data) -> bool:
+    return char_plr_flagged(ch, player_flag.notdeadyet) or char_mob_flagged(ch, mob_flag.notdeadyet)
+
+
+def _char_invis_ok_obj(sub: char_data, obj: obj_data) -> bool:
+    return not obj.extra_flags.test(extra_flag.invisible) or char_aff_flagged(sub, aff_flag.detect_invis)
+
+
+def _char_can_see_obj_carrier(g: GameWorld, sub: char_data, obj: obj_data) -> bool:
+    return (obj.carried_by is None or char_can_see(g, sub, obj.carried_by)) and (
+        obj.worn_by is None or char_can_see(g, sub, obj.worn_by)
+    )
+
+
+def char_can_see_obj(g: GameWorld, sub: char_data, obj: obj_data) -> bool:
+    mort = (
+        (_char_light_ok(g, sub) or obj.carried_by is sub or obj.worn_by is not None)
+        and _char_invis_ok_obj(sub, obj)
+        and _char_can_see_obj_carrier(g, sub, obj)
+    )
+    return mort or (not char_is_npc(sub) and char_prf_flagged(g, sub, pref_flag.holylight))
+
+
+def juggleRaceName(ch: char_data, capitalized: bool) -> str:
+    """The race ch seems to be: a Hoshijin's mimicked one, a halfbreed's or android's chosen look, a Saiyan with a
+    hidden tail as a human."""
+    apparent = ch.race
+    if apparent == RACE_HOSHIJIN:
+        if ch.mimic > -1:
+            apparent = ch.mimic
+    elif apparent == RACE_HALFBREED:
+        pref = char_get_racial_pref(ch)
+        if pref == 1:
+            apparent = RACE_HUMAN
+        elif pref == 2:
+            apparent = RACE_SAIYAN
+    elif apparent == RACE_ANDROID:
+        pref = char_get_racial_pref(ch)
+        if pref == 2:
+            apparent = RACE_HUMAN
+        elif pref == 3:
+            return "Robotic-Humanoid" if capitalized else "robotic-humanoid"
+    elif apparent == RACE_SAIYAN and char_plr_flagged(ch, player_flag.tailhide):
+        apparent = RACE_HUMAN
+    return pc_race_types[apparent] if capitalized else race_names[apparent]
+
+
+def get_i_name(ch: char_data, vict: char_data | None) -> str:
+    """What ch knows vict as, by their introductions file: the last line naming vict (quirk: a line short of a word
+    keeps the last line's, as sscanf() left them), or vict's apparent race."""
+    from dbat.db.fileop import player_path
+    from dbat.io.load_error import load_error
+    from dbat.io.reader import fields, line_cursor, text_reader
+
+    if vict is None or vict is ch:
+        return ""
+    if char_is_npc(ch) or char_is_npc(vict):
+        return juggleRaceName(vict, True)
+    path = player_path(INTRO_FILE, char_get_name(ch))
+    if path is None:
+        return juggleRaceName(vict, True)
+    try:
+        file = text_reader.open(path)
+    except load_error:
+        return juggleRaceName(vict, True)
+    filler = scrap = ""
+    known: str | None = None
+    lines = line_cursor(file)
+    while not lines.eof:
+        lines.next()
+        f = fields(lines.line)
+        filler = f.word(filler, 49)
+        if f.count == 1:
+            scrap = f.word(scrap, 99)
+        if str_eq_nocase(char_get_name(vict), filler):
+            known = scrap[:49]  # as it fit in the name returned
+    return known if known is not None else juggleRaceName(vict, True)

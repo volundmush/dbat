@@ -1,0 +1,14 @@
+"""Registers every ported command function under its C++ name (dbat.commands.command.PORTED), for the command table's
+entries to find when they run. A command joins this list when it is ported."""
+
+from __future__ import annotations
+
+from dbat.commands.command import PORTED
+from dbat.dg.dg_wizcmd import do_attach, do_detach
+
+PORTED.update(
+    {
+        "do_attach": do_attach,
+        "do_detach": do_detach,
+    }
+)

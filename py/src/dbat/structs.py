@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from dbat.c_enum import c_enum
 from dbat.consts import (
@@ -256,9 +256,11 @@ class affected_type:
     specific: int = 0
     bitvector: aff_flag = aff_flag(0)
 
-    def __setattr__(self, name: str, value: Any) -> None:
-        wrap = self._narrow.get(name)
-        object.__setattr__(self, name, value if wrap is None else wrap(value))
+    if not TYPE_CHECKING:  # so that the checker still checks the names of the fields assigned
+
+        def __setattr__(self, name: str, value: Any) -> None:
+            wrap = self._narrow.get(name)
+            object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
@@ -272,9 +274,11 @@ class assembly_data:
     uchAssemblyType: int = 0  # unsigned char: a store wraps, as C's does
     pComponents: list[component_data] = field(default_factory=lambda: [])
 
-    def __setattr__(self, name: str, value: Any) -> None:
-        wrap = self._narrow.get(name)
-        object.__setattr__(self, name, value if wrap is None else wrap(value))
+    if not TYPE_CHECKING:  # so that the checker still checks the names of the fields assigned
+
+        def __setattr__(self, name: str, value: Any) -> None:
+            wrap = self._narrow.get(name)
+            object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
@@ -363,9 +367,11 @@ class command_info:
     minimum_admlevel: int = 0  # int16_t: a store wraps, as C's does
     subcmd: int = 0
 
-    def __setattr__(self, name: str, value: Any) -> None:
-        wrap = self._narrow.get(name)
-        object.__setattr__(self, name, value if wrap is None else wrap(value))
+    if not TYPE_CHECKING:  # so that the checker still checks the names of the fields assigned
+
+        def __setattr__(self, name: str, value: Any) -> None:
+            wrap = self._narrow.get(name)
+            object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
@@ -416,9 +422,11 @@ class abil_data:
     con: int = 0  # int8_t: a store wraps, as C's does
     cha: int = 0  # int8_t: a store wraps, as C's does
 
-    def __setattr__(self, name: str, value: Any) -> None:
-        wrap = self._narrow.get(name)
-        object.__setattr__(self, name, value if wrap is None else wrap(value))
+    if not TYPE_CHECKING:  # so that the checker still checks the names of the fields assigned
+
+        def __setattr__(self, name: str, value: Any) -> None:
+            wrap = self._narrow.get(name)
+            object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
@@ -431,9 +439,11 @@ class skill_data:
     mod: int = 0  # int8_t: a store wraps, as C's does
     perf: int = 0  # int8_t: a store wraps, as C's does
 
-    def __setattr__(self, name: str, value: Any) -> None:
-        wrap = self._narrow.get(name)
-        object.__setattr__(self, name, value if wrap is None else wrap(value))
+    if not TYPE_CHECKING:  # so that the checker still checks the names of the fields assigned
+
+        def __setattr__(self, name: str, value: Any) -> None:
+            wrap = self._narrow.get(name)
+            object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
@@ -478,9 +488,11 @@ class player_special_data:
     ability_trains: int = 0
     feat_points: int = 0
 
-    def __setattr__(self, name: str, value: Any) -> None:
-        wrap = self._narrow.get(name)
-        object.__setattr__(self, name, value if wrap is None else wrap(value))
+    if not TYPE_CHECKING:  # so that the checker still checks the names of the fields assigned
+
+        def __setattr__(self, name: str, value: Any) -> None:
+            wrap = self._narrow.get(name)
+            object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
@@ -501,9 +513,11 @@ class mob_special_data:
     damnodice: int = 0  # int8_t: a store wraps, as C's does
     damsizedice: int = 0  # int8_t: a store wraps, as C's does
 
-    def __setattr__(self, name: str, value: Any) -> None:
-        wrap = self._narrow.get(name)
-        object.__setattr__(self, name, value if wrap is None else wrap(value))
+    if not TYPE_CHECKING:  # so that the checker still checks the names of the fields assigned
+
+        def __setattr__(self, name: str, value: Any) -> None:
+            wrap = self._narrow.get(name)
+            object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
@@ -701,9 +715,11 @@ class char_data:
     clones: int = 0  # short: a store wraps, as C's does
     relax_count: int = 0
 
-    def __setattr__(self, name: str, value: Any) -> None:
-        wrap = self._narrow.get(name)
-        object.__setattr__(self, name, value if wrap is None else wrap(value))
+    if not TYPE_CHECKING:  # so that the checker still checks the names of the fields assigned
+
+        def __setattr__(self, name: str, value: Any) -> None:
+            wrap = self._narrow.get(name)
+            object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
@@ -750,9 +766,11 @@ class time_info_data:
     month: int = 0
     year: int = 0  # int16_t: a store wraps, as C's does
 
-    def __setattr__(self, name: str, value: Any) -> None:
-        wrap = self._narrow.get(name)
-        object.__setattr__(self, name, value if wrap is None else wrap(value))
+    if not TYPE_CHECKING:  # so that the checker still checks the names of the fields assigned
+
+        def __setattr__(self, name: str, value: Any) -> None:
+            wrap = self._narrow.get(name)
+            object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
@@ -867,9 +885,11 @@ class descriptor_data:
     shipweap: int = 0
     title: str = ""
 
-    def __setattr__(self, name: str, value: Any) -> None:
-        wrap = self._narrow.get(name)
-        object.__setattr__(self, name, value if wrap is None else wrap(value))
+    if not TYPE_CHECKING:  # so that the checker still checks the names of the fields assigned
+
+        def __setattr__(self, name: str, value: Any) -> None:
+            wrap = self._narrow.get(name)
+            object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
@@ -928,9 +948,11 @@ class game_data:
     all_items_unique: bool = False
     exp_multiplier: float = 0.0  # float: a store rounds, as C's does
 
-    def __setattr__(self, name: str, value: Any) -> None:
-        wrap = self._narrow.get(name)
-        object.__setattr__(self, name, value if wrap is None else wrap(value))
+    if not TYPE_CHECKING:  # so that the checker still checks the names of the fields assigned
+
+        def __setattr__(self, name: str, value: Any) -> None:
+            wrap = self._narrow.get(name)
+            object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
@@ -980,9 +1002,11 @@ class game_operation:
     START_MESSG: str = ""
     imc_enabled: int = 0
 
-    def __setattr__(self, name: str, value: Any) -> None:
-        wrap = self._narrow.get(name)
-        object.__setattr__(self, name, value if wrap is None else wrap(value))
+    if not TYPE_CHECKING:  # so that the checker still checks the names of the fields assigned
+
+        def __setattr__(self, name: str, value: Any) -> None:
+            wrap = self._narrow.get(name)
+            object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
@@ -1132,9 +1156,11 @@ class trig_data:
     extracted: bool = False
     owner_gone: bool = False
 
-    def __setattr__(self, name: str, value: Any) -> None:
-        wrap = self._narrow.get(name)
-        object.__setattr__(self, name, value if wrap is None else wrap(value))
+    if not TYPE_CHECKING:  # so that the checker still checks the names of the fields assigned
+
+        def __setattr__(self, name: str, value: Any) -> None:
+            wrap = self._narrow.get(name)
+            object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
@@ -1205,9 +1231,11 @@ class disabled_data:
     level: int = 0  # int16_t: a store wraps, as C's does
     subcmd: int = 0
 
-    def __setattr__(self, name: str, value: Any) -> None:
-        wrap = self._narrow.get(name)
-        object.__setattr__(self, name, value if wrap is None else wrap(value))
+    if not TYPE_CHECKING:  # so that the checker still checks the names of the fields assigned
+
+        def __setattr__(self, name: str, value: Any) -> None:
+            wrap = self._narrow.get(name)
+            object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
@@ -1249,9 +1277,11 @@ class spell_info_type:
     school: int = 0
     domain: int = 0
 
-    def __setattr__(self, name: str, value: Any) -> None:
-        wrap = self._narrow.get(name)
-        object.__setattr__(self, name, value if wrap is None else wrap(value))
+    if not TYPE_CHECKING:  # so that the checker still checks the names of the fields assigned
+
+        def __setattr__(self, name: str, value: Any) -> None:
+            wrap = self._narrow.get(name)
+            object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
@@ -1316,9 +1346,11 @@ class room_data:
     gravity: int = 0
     geffect: int = 0
 
-    def __setattr__(self, name: str, value: Any) -> None:
-        wrap = self._narrow.get(name)
-        object.__setattr__(self, name, value if wrap is None else wrap(value))
+    if not TYPE_CHECKING:  # so that the checker still checks the names of the fields assigned
+
+        def __setattr__(self, name: str, value: Any) -> None:
+            wrap = self._narrow.get(name)
+            object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
@@ -1340,9 +1372,11 @@ class guild_data:
     func: object | None = None
     feats: list[bool] = field(default_factory=lambda: [False] * 252)
 
-    def __setattr__(self, name: str, value: Any) -> None:
-        wrap = self._narrow.get(name)
-        object.__setattr__(self, name, value if wrap is None else wrap(value))
+    if not TYPE_CHECKING:  # so that the checker still checks the names of the fields assigned
+
+        def __setattr__(self, name: str, value: Any) -> None:
+            wrap = self._narrow.get(name)
+            object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
@@ -1410,9 +1444,11 @@ class obj_data:
     cost_per_day: int = 0
     sbinfo: list[obj_spellbook_spell] | None = None
 
-    def __setattr__(self, name: str, value: Any) -> None:
-        wrap = self._narrow.get(name)
-        object.__setattr__(self, name, value if wrap is None else wrap(value))
+    if not TYPE_CHECKING:  # so that the checker still checks the names of the fields assigned
+
+        def __setattr__(self, name: str, value: Any) -> None:
+            wrap = self._narrow.get(name)
+            object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
@@ -1454,9 +1490,11 @@ class shop_data:
     lastsort: int = 0
     func: object | None = None
 
-    def __setattr__(self, name: str, value: Any) -> None:
-        wrap = self._narrow.get(name)
-        object.__setattr__(self, name, value if wrap is None else wrap(value))
+    if not TYPE_CHECKING:  # so that the checker still checks the names of the fields assigned
+
+        def __setattr__(self, name: str, value: Any) -> None:
+            wrap = self._narrow.get(name)
+            object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
@@ -1491,9 +1529,11 @@ class house_control_rec:
     spare6: int = 0
     spare7: int = 0
 
-    def __setattr__(self, name: str, value: Any) -> None:
-        wrap = self._narrow.get(name)
-        object.__setattr__(self, name, value if wrap is None else wrap(value))
+    if not TYPE_CHECKING:  # so that the checker still checks the names of the fields assigned
+
+        def __setattr__(self, name: str, value: Any) -> None:
+            wrap = self._narrow.get(name)
+            object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
@@ -1712,9 +1752,11 @@ class GameWorld:
     extractions_pending: int = 0
     zone_update_timer: int = 0
 
-    def __setattr__(self, name: str, value: Any) -> None:
-        wrap = self._narrow.get(name)
-        object.__setattr__(self, name, value if wrap is None else wrap(value))
+    if not TYPE_CHECKING:  # so that the checker still checks the names of the fields assigned
+
+        def __setattr__(self, name: str, value: Any) -> None:
+            wrap = self._narrow.get(name)
+            object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)

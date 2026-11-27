@@ -4,17 +4,30 @@ this is the vnum one."""
 
 from __future__ import annotations
 
-from dbat.consts import SECT_INSIDE, room_flag
+from dbat.consts import (
+    ITEM_CAMPFIRE,
+    SECT_CITY,
+    SECT_IMPORTANT,
+    SECT_INSIDE,
+    SECT_SHOP,
+    SECT_SPACE,
+    SUN_DARK,
+    SUN_SET,
+    room_flag,
+)
 from dbat.registry import id_list
 from dbat.structs import GameWorld, room_data, room_direction_data
 from dbat.util.cint import int8
-from dbat.vnum import room_vnum
+from dbat.vnum import obj_vnum, raw_or_none, room_vnum
 
 __all__ = [
+    "cook_element",
     "room_contents_slot",
     "room_flagged",
     "room_get_dir_option",
     "room_get_light",
+    "room_is_dark",
+    "room_is_light",
     "room_of",
     "room_sect",
     "room_set_flag",
@@ -61,3 +74,47 @@ def room_set_light(g: GameWorld, room: room_vnum | None, v: int) -> None:
 def room_get_dir_option(g: GameWorld, room: room_vnum | None, i: int) -> room_direction_data | None:
     r = room_of(g, room)
     return r.dir_option[i] if r is not None else None
+
+
+def cook_element(g: GameWorld, room: room_vnum | None) -> int:
+    """A campfire in the room (1), or the grill (2, object 19093): the last of them found, newest first."""
+    found = 0
+    r = room_of(g, room)
+    if r is None:
+        return 0
+    for id_ in r.contents.ids():
+        obj = g.objects.find(id_)
+        if obj is None:
+            continue
+        if obj.type_flag == ITEM_CAMPFIRE:
+            found = 1
+        elif obj.item_number == obj_vnum(19093):
+            found = 2
+    return found
+
+
+def room_is_dark(g: GameWorld, room: room_vnum | None) -> bool:
+    r = room_of(g, room)
+    if r is None:
+        from dbat.util.log import mud_log
+
+        mud_log("room_is_dark: Invalid room {:d}.", raw_or_none(room))
+        return False
+    if r.light:
+        return False
+    if cook_element(g, room):
+        return False
+    flags = r.room_flags
+    if flags.test(room_flag.noinstant):
+        return flags.test(room_flag.dark)
+    if flags.test(room_flag.dark):
+        return True
+    if flags.test(room_flag.indoors):
+        return False
+    if r.sector_type in (SECT_INSIDE, SECT_CITY, SECT_IMPORTANT, SECT_SHOP, SECT_SPACE):
+        return False
+    return g.weather_info.sunlight in (SUN_SET, SUN_DARK)
+
+
+def room_is_light(g: GameWorld, room: room_vnum | None) -> bool:
+    return not room_is_dark(g, room)

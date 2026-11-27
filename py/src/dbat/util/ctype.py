@@ -4,7 +4,7 @@ code uses these instead (PYTHON_PORT.md §0, "Character classes")."""
 
 from __future__ import annotations
 
-__all__ = ["is_alpha", "is_digit", "is_space", "lower", "to_lower", "to_upper", "upper"]
+__all__ = ["is_alpha", "is_digit", "is_punct", "is_space", "lower", "to_lower", "to_upper", "upper"]
 
 _SPACES = frozenset(" \t\n\v\f\r")
 _LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
@@ -24,6 +24,11 @@ def is_digit(c: str) -> bool:
 def is_alpha(c: str) -> bool:
     """isalpha(): A to Z or a to z."""
     return "a" <= c <= "z" or "A" <= c <= "Z"
+
+
+def is_punct(c: str) -> bool:
+    """ispunct(): a printable character that is neither a letter, a digit nor a space."""
+    return len(c) == 1 and "!" <= c <= "~" and not is_alpha(c) and not is_digit(c)
 
 
 def to_lower(c: str) -> str:

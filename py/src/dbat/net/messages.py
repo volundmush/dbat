@@ -1,18 +1,22 @@
 """Messages to players, as libs/dbat/src/net/messages.cpp: so far send_to_room() and act() as far as a zone reset
-uses them. Writing to a descriptor is networking (P6), and act()'s message itself (perform_act(): the $ codes, act
-triggers) comes with the commands (P5): until then a message that would reach someone raises, and one that reaches
-nobody (as every message does at boot, where only mobs without act triggers are about) does nothing, as in the
-C++."""
+uses them. send_to_room() writes to descriptors' output buffers (sending them is networking, P6). act()'s message
+itself (perform_act(): the $ codes, act triggers) comes with the commands (P5): until then an act() that would reach
+someone raises, and one that reaches nobody (as at boot, where only mobs without act triggers are about) does
+nothing, as in the C++."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from dbat.consts import CON_PLAYING, POS_SLEEPING, act_to, mob_trig, player_flag
+from dbat.consts import CON_PLAYING, POS_SLEEPING, SKILL_EAVESDROP, act_to, mob_trig, player_flag, pref_flag
 from dbat.entities.accessors import char_by_id
+from dbat.entities.character_utils import char_get_skill
 from dbat.entities.room_utils import room_of
 from dbat.flag_set import flag_set
+from dbat.net.output import write_to_output
 from dbat.structs import GameWorld, char_data, obj_data
+from dbat.util.formatting import str_format
+from dbat.util.rng import rand_number
 from dbat.vnum import room_vnum
 
 __all__ = ["act", "act_target", "send_to_room", "sendok"]
@@ -27,10 +31,17 @@ def send_to_room(g: GameWorld, room: room_vnum | None, text: str) -> None:
         for id_ in r.people.ids():
             i = char_by_id(g, id_)
             if i is not None and i.desc is not None:
-                raise NotImplementedError("send_to_room() to a connected character: write_to_output() is P6")
+                write_to_output(g, i.desc, text)
     for _, d in g.descriptors.visit():
-        if d.connected == CON_PLAYING:
-            raise NotImplementedError("send_to_room() with players connected (arena watchers, eavesdroppers): P6")
+        if d.connected != CON_PLAYING or d.character is None:
+            continue
+        ch = d.character
+        if ch.player_specials is not None and ch.player_specials.pref.test(pref_flag.arenawatch):
+            raise NotImplementedError("send_to_room() with an arena watcher (arena_watch()): P5")
+        if ch.listenroom is not None and ch.listenroom.value > 0:
+            roll = rand_number(g, 1, 101)
+            if ch.listenroom == room and char_get_skill(ch, SKILL_EAVESDROP) > roll:
+                write_to_output(g, d, str_format("-----Eavesdrop-----\r\n{}\r\n-----Eavesdrop-----\r\n", text))
 
 
 @dataclass(frozen=True, slots=True)

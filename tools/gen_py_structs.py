@@ -615,7 +615,7 @@ class Writer:
             "",
             "from collections.abc import Callable",
             "from dataclasses import dataclass, field",
-            "from typing import Any, ClassVar",
+            "from typing import TYPE_CHECKING, Any, ClassVar",
             "",
             "from dbat.c_enum import c_enum",
             "from dbat.consts import " + ", ".join(sorted(self.enums_used())),
@@ -663,9 +663,11 @@ class Writer:
             if narrow:
                 lines += [
                     "",
-                    "    def __setattr__(self, name: str, value: Any) -> None:",
-                    "        wrap = self._narrow.get(name)",
-                    "        object.__setattr__(self, name, value if wrap is None else wrap(value))",
+                    "    if not TYPE_CHECKING:  # so that the checker still checks the names of the fields assigned",
+                    "",
+                    "        def __setattr__(self, name: str, value: Any) -> None:",
+                    "            wrap = self._narrow.get(name)",
+                    "            object.__setattr__(self, name, value if wrap is None else wrap(value))",
                 ]
         return "\n".join(lines) + "\n"
 

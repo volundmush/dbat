@@ -1639,6 +1639,79 @@ Next: P4, the DgScripts engine, checked by the `test_scripts` transcripts;
 then the P3 references, made again without the script stub, must still
 match.
 
+**P4 plan** (`[DECIDED]`, 2026-11-27). `test_scripts` runs each trigger
+(73 in the fixture, 214 with the synthetic ones, 1,831 in the real data) on
+a stand-in owner with two players, Actor and Witness, beside it. Its record
+of a case holds what the players saw, their saved files (as hashes) and the
+room. So even a case whose script does nothing needs things the plan put
+later:
+- players made as the C++ makes them (`init_char`, `enter_player_game`,
+  `do_start`, `admin_set`), and descriptors to collect their output (P6);
+- the command interpreter, because the driver types `attach` and `detach`
+  as an implementor (P5);
+- and the real scripts call game commands through the interpreter: `say`
+  3,325 times, `emote` 752, `give` 381, socials, movement, techniques.
+
+So P4 is checked case by case. A case whose run reaches a game command
+that isn't ported yet counts as **pending (P5)**, not as a failure. The
+report gives how many cases match, how many are pending, and the first
+difference of each one that fails. P4 is done when no case fails; P5 then
+turns the pending ones into matches.
+
+| Step | What | Done when |
+|---|---|---|
+| P4a | `dbat.harness.scripts`, the Python twin of the driver, with what an empty case needs: the boot as `th_boot_at` has it (zone commands stripped, the synthetic triggers added), players, descriptor output, the interpreter as far as `attach` and `detach`, and the case record | Every case's setup and record match where its triggers don't fire |
+| P4b | The engine: run state, control flow, `wait` and the event queue, variables and `var_subst`, `eval` | The synthetic cases that test the language match |
+| P4c | The script commands (`%send%`, `%echo%`, `%load%`, `%purge%`, `%force%`, `%teleport%` and the rest) and the variable fields of characters, objects and rooms | The fixture's cases match or are pending |
+| P4d | Every dispatcher, and the random and time checks | No case fails, on all three transcripts |
+
+*Then:* P4a is done. **Against transcripts made with scripts stubbed
+(`tools/scripts_ref.sh`), no case differs: the fixture has 59 the same and
+14 pending, the synthetic set 188 and 26, the real data 1,646 and 185.**
+What a stubbed transcript checks is everything the driver does but the
+engine: the boot as the test harness has it, the players made through
+character creation's steps, the implementor's `detach` and `attach`
+through the interpreter, every dispatcher, and the record (output, saved
+files as hashes, rooms, the log).
+- `tools/scripts_ref.sh` runs `dbat_test_scripts` (a debug build) under
+  gdb with `run_trigger()` patched, as `py_ref.sh` does. The forked cases
+  inherit the patch.
+- `dbat.harness.th` is the twin of `harness.cpp` (`th_boot_at`,
+  `th_player_as`, `th_type`, `th_write_case_record` and the rest), and
+  `dbat.harness.scripts` the twin of `test_scripts.cpp`. Each case runs in
+  a forked process, as in the C++. `tests/test_scripts.py` runs the
+  transcripts that `DBAT_SCRIPTS` names.
+- Ported for it:
+  - players: `init_char`, `do_start` (with `advance_level`),
+    `enter_player_game` (`place_player`, `reset_session_state`,
+    `apply_race`, and the intro, sense and customs files), `admin_set`;
+  - output: the descriptors' output buffers (`write_to_output`), and
+    `mudlog` to the immortals online;
+  - input: the input queue and `game_process_commands`;
+  - commands: `command_interpreter` with `special()`, `command_pass` and
+    the disabled commands; `attach`, `detach` and `remove_trigger`; the
+    search functions (`get_char_vis` and the rest, with their by-reference
+    name and count as a `search_target`); visibility (`char_can_see`,
+    `room_is_dark`);
+  - every trigger dispatcher (`dg_triggers.cpp` whole, which brings
+    P4d's dispatch forward);
+  - the shopkeepers' and guildmasters' special procedures, as far as
+    telling whether a command is theirs.
+- The command table's entries look up a ported function when they run
+  (`commands.command.PORTED`, filled by `commands.ported`), so commands are
+  ported one at a time without touching the table.
+- **A generator fix:** the structs with narrowing defined `__setattr__`,
+  and pyright then accepted an assignment to any attribute name, so a typo
+  (`player_specials.rage_meter` for the character's own `rage_meter`) went
+  unnoticed. `__setattr__` is now defined only outside type checking. No
+  other such typo turned up.
+- Pending, as planned: the random and time checks (P4d), and what reaches
+  the game's fights, equipment slots, spells' names and arena (P5).
+
+Next: P4b, the engine: the run state and `wait` (with the event queue),
+variables and `var_subst`, `eval`, and the language's own commands. Its
+cases are checked against the real transcripts.
+
 ### 9.2 Step 2 phases
 
 - `[TODO]` After P8. The portal may already exist by then (§0).
@@ -1703,3 +1776,4 @@ match.
 | 2026-11-27 | Text is characters, not bytes: the port works on UTF-8-decoded `str`, and non-UTF-8 input is invalid. The 21 fixture cases where the C++ counts bytes are known differences. |
 | 2026-11-27 | The P2 plan (P2a–P2i, checked against `tools/py_ref.sh`) and its conventions: files decoded with `surrogateescape`, `load_error` raised, output arguments returned, `float32()` for C++ floats. |
 | 2026-11-27 | Anything that helps line-by-line checks against the C++ is good in step 1. So simple accessors are generated under their C++ names (`tools/gen_py_accessors.py`), replacing the "no accessors" proposal. |
+| 2026-11-27 | The P4 plan: `test_scripts` checked case by case, a case reaching an unported game command counted as pending (P5); P4a–P4d, with what the driver needs of players, output and the interpreter brought forward. |

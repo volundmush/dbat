@@ -18,6 +18,7 @@ from dbat.consts import (
     ADMLVL_GOD,
     ADMLVL_IMMORT,
     CLASS_ROSHI,
+    CON_PLAYING,
     DRUNK,
     HUNGER,
     LOG_NRM,
@@ -1395,8 +1396,17 @@ def save_char(g: GameWorld, ch: char_data) -> None:
     """Writes the vital data of a player to the player file, and updates their entry in the player index."""
     if char_is_npc(ch) or ch.pfilepos < 0:
         return
-    if ch.desc is not None:
-        raise NotImplementedError("save_char() of a connected player: the connection's part comes with P6")
+    # If ch->desc is not null, then we need to update some session data before saving.
+    d = ch.desc
+    if d is not None:
+        if d.host:
+            host = char_get_host(g, ch)
+            if not host or host == d.host:  # quirk: sets what is there
+                char_set_host(g, ch, d.host)
+        # We only update the time.played and time.logon if the character is playing.
+        if d.connected == CON_PLAYING:
+            ch.time.played = ch.time.played + (game_now(g) - ch.time.logon)
+            ch.time.logon = game_now(g)
 
     fname = player_path(PLR_FILE, char_get_name(ch))
     if fname is None:
@@ -1404,6 +1414,10 @@ def save_char(g: GameWorld, ch: char_data) -> None:
 
     if char_get_trp(ch) < char_get_rp(ch):
         char_set_trp(ch, char_get_rp(ch))
+    if d is not None and d.acct.user:
+        from dbat.net.accounts import save_account
+
+        save_account(d)
 
     # remove affects from eq and spells (from char_to_store)
     char_eq: list[obj_data | None] = []

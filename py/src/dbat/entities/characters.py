@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from dbat.consts import (
+    ADMLVL_IMPL,
+    ADMLVL_NONE,
     CLASS_NPC_COMMONER,
     CLASS_SHADOWDANCER,
     CON_AEDIT,
@@ -23,15 +25,21 @@ from dbat.consts import (
     CON_TEDIT,
     CON_TRIGEDIT,
     CON_ZEDIT,
+    NO_LAST_TELL,
+    NUM_WEARS,
     POS_STANDING,
     SEX_MALE,
     SIZE_UNDEFINED,
+    SKILL_LANG_COMMON,
+    SKILL_TABLE_SIZE,
+    aff_flag,
     mob_flag,
 )
 from dbat.dg.dg_db_scripts import assign_triggers
 from dbat.dg.dg_handler import copy_proto_script
 from dbat.dg.dg_lookup import char_register, dg_new_mob_uid
 from dbat.entities.accessors import (
+    char_get_admlevel,
     char_get_exp,
     char_get_gold,
     char_get_sex,
@@ -40,21 +48,27 @@ from dbat.entities.accessors import (
     char_set_absorbby,
     char_set_absorbing,
     char_set_absorbs,
+    char_set_armor,
     char_set_baseki,
     char_set_basepl,
     char_set_basest,
     char_set_blocked,
     char_set_blocks,
+    char_set_conditions,
     char_set_cooldown,
     char_set_exp,
     char_set_eye,
+    char_set_feat_points,
     char_set_gold,
     char_set_hairc,
     char_set_hairl,
     char_set_hairs,
     char_set_hometown,
     char_set_id,
+    char_set_idnum,
+    char_set_last_tell,
     char_set_lastpl,
+    char_set_load_room,
     char_set_race_level,
     char_set_sits,
     char_set_skin,
@@ -68,9 +82,11 @@ from dbat.entities.accessors import (
     getBaseST,
 )
 from dbat.entities.character_utils import (
+    admin_set,
     char_get_class,
     char_get_level,
     char_get_mob_vnum,
+    char_get_name,
     char_is_android,
     char_is_bio,
     char_is_demon,
@@ -87,20 +103,24 @@ from dbat.entities.character_utils import (
     char_is_truffle,
     char_mob_flagged,
     char_mob_set,
+    char_set_skills_base,
+    char_set_skills_mod,
+    char_set_speaking,
     mob_index_of,
     mob_proto_of,
 )
 from dbat.entities.game_world import game_now
-from dbat.structs import GameWorld, char_data, descriptor_data
+from dbat.flag_set import flag_set
+from dbat.structs import GameWorld, char_data, descriptor_data, player_special_data
 from dbat.systems.class_ import birth_age, max_age
-from dbat.systems.races import racial_body_parts
+from dbat.systems.races import racial_body_parts, set_height_and_weight_by_race
 from dbat.util.cint import cdiv, int32, int64
 from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
 from dbat.value_semantics import assign, reset
-from dbat.vnum import mob_vnum
+from dbat.vnum import mob_vnum, room_vnum
 
-__all__ = ["char_assign", "clear_char", "mob_stats", "read_mobile"]
+__all__ = ["char_assign", "clear_char", "init_char", "mob_stats", "read_mobile", "reset_char"]
 
 
 def clear_char(ch: char_data) -> None:
@@ -456,3 +476,85 @@ def read_mobile(g: GameWorld, nr: mob_vnum) -> char_data | None:
         g.number_of_assassins += 1
 
     return mob
+
+
+def reset_char(g: GameWorld, ch: char_data) -> None:
+    """A character as it enters the game: nowhere, holding and following nothing, standing."""
+    for i in range(NUM_WEARS):
+        ch.equipment[i] = None
+    ch.followers.clear()
+    ch.master_uid = 0
+    ch.in_room = None
+    ch.carrying.clear()
+    ch.fighting_uid = 0
+    ch.position = POS_STANDING
+    ch.mob_specials.default_pos = POS_STANDING
+    ch.carry_weight = 0
+    ch.carry_items = 0
+    ch.time.logon = game_now(g)
+    char_set_last_tell(g, ch, NO_LAST_TELL)
+
+
+def init_char(g: GameWorld, ch: char_data) -> None:
+    """A new player's starting state, as character creation leaves it."""
+    from dbat.db.objsave import Crash_crashsave
+    from dbat.db.players.index import get_ptable_by_name
+    from dbat.systems.local_limits import set_title
+
+    # create a player_special structure
+    if ch.player_specials is None:
+        ch.player_specials = player_special_data()
+
+    ch.admlevel = ADMLVL_NONE
+    char_set_absorbs(ch, 0)
+    char_set_absorbing(ch, None)
+    char_set_absorbby(ch, None)
+    char_set_sits(ch, None)
+    char_set_blocked(ch, None)
+    char_set_blocks(ch, None)
+
+    # If this is our first player make him LVL_IMPL.
+    if g.top_of_p_table == 0:
+        admin_set(g, ch, ADMLVL_IMPL)
+        # The implementor never goes through do_start().
+        char_set_baseki(ch, 1000)
+        char_set_basepl(ch, 1000)
+        char_set_basest(ch, 1000)
+
+    set_title(g, ch, "")
+    ch.short_descr = ""
+    ch.long_descr = ""
+    ch.description = ""
+
+    ch.time.created = game_now(g)
+    ch.time.logon = ch.time.created
+    ch.time.maxage = ch.time.birth + max_age(ch)
+    ch.time.played = 0
+
+    ch.hometown = room_vnum(1)
+    char_set_armor(ch, 0)
+
+    set_height_and_weight_by_race(g, ch)
+
+    i = get_ptable_by_name(g, char_get_name(ch))
+    if i != -1:
+        g.top_idnum += 1
+        char_set_idnum(ch, g.top_idnum)
+        g.player_table[i].id = ch.idnum
+    else:
+        mud_log("SYSERR: init_char: Character '{}' not found in player table.", char_get_name(ch))
+
+    for i in range(SKILL_TABLE_SIZE):
+        char_set_skills_base(ch, i, 0 if char_get_admlevel(ch) < ADMLVL_IMPL else 100)
+        char_set_skills_mod(ch, i, 0)
+
+    ch.affected_by = flag_set(aff_flag)
+
+    for i in range(3):
+        char_set_conditions(g, ch, i, -1 if char_get_admlevel(ch) == ADMLVL_IMPL else 24)
+
+    char_set_load_room(g, ch, None)
+    char_set_speaking(ch, SKILL_LANG_COMMON)
+    char_set_feat_points(g, ch, 1)
+    # initialize plrobjs so it doesn't complain on startup.
+    Crash_crashsave(g, ch)

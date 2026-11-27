@@ -1,0 +1,314 @@
+"""The test harness, as libs/dbat/tests/harness.cpp: a whole game run inside a test, with no sockets, on a copy of a
+world in a temp directory. The names are the C++'s (th_boot_at(), th_player(), th_type() and the rest), so that the
+drivers built on it (dbat.harness.scripts) read as the C++ ones do."""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import tempfile
+from collections.abc import Callable
+from pathlib import Path
+
+from dbat.consts import (
+    CLASS_ROSHI,
+    CON_PLAYING,
+    CONFIG_FILE,
+    MAP_COLS,
+    MAP_ROWS,
+    MAX_INPUT_LENGTH,
+    NEW_OBJ_FILES,
+    PLR_FILE,
+    RACE_HUMAN,
+)
+from dbat.db.db import boot_db
+from dbat.db.etc.config_file import load_config
+from dbat.db.etc.toplist import topLoad
+from dbat.db.fileop import player_path
+from dbat.db.objsave import Crash_crashsave
+from dbat.db.players.index import create_entry, save_player_index
+from dbat.db.players.pfile import save_char
+from dbat.dg.dg_event import event_init
+from dbat.entities.accessors import char_get_fighting
+from dbat.entities.character_utils import admin_set, char_get_level, char_get_name, getCurKI, getCurPL, getCurST
+from dbat.entities.characters import clear_char, init_char
+from dbat.entities.game_world import game_now, game_world_create
+from dbat.entities.room_utils import room_of
+from dbat.io.files import read_text
+from dbat.net.connection import add_descriptor, desc_discard_output, desc_output, desc_rewrite_output
+from dbat.net.game_loop import game_process_commands
+from dbat.net.input import write_to_q
+from dbat.net.nanny import enter_player_game
+from dbat.structs import GameWorld, char_data, descriptor_data, player_special_data
+from dbat.systems.class_ import birth_age, do_start
+from dbat.util.formatting import str_format
+from dbat.util.log import set_logfile
+from dbat.vnum import room_vnum
+
+__all__ = [
+    "FIXTURE",
+    "th_before_boot",
+    "th_boot_at",
+    "th_file_text",
+    "th_flush_log",
+    "th_mask_script_context",
+    "th_output",
+    "th_player",
+    "th_player_as",
+    "th_shutdown",
+    "th_take_output",
+    "th_type",
+    "th_use_world",
+    "th_write_case_record",
+]
+
+FIXTURE = Path(__file__).resolve().parents[4] / "libs/dbat/tests/fixtures/world"
+MAP_ROOM = room_vnum(300)
+
+_world_source: Path | None = None
+_before_boot: Callable[[], None] | None = None
+_temp_dir: str | None = None
+_logfile = None
+
+
+def th_use_world(directory: str | Path | None) -> None:
+    """Where th_boot_at() copies its world from, instead of the fixture (None for the fixture again). The directory is
+    only ever read."""
+    global _world_source
+    _world_source = Path(directory) if directory is not None else None
+
+
+def th_before_boot(hook: Callable[[], None]) -> None:
+    """Called once by the next boot, after copying the world and before reading any of it."""
+    global _before_boot
+    _before_boot = hook
+
+
+def _write_surface_map() -> None:
+    """The real one is 240KB of real rooms, so write one that's all the same room."""
+    with open("surface.map", "w", encoding="utf-8") as fl:
+        for _ in range(MAP_ROWS + 1):
+            fl.write("".join(str_format("{:d} ", MAP_ROOM) for _ in range(MAP_COLS + 1)) + "\n")
+
+
+def _read_surface_map(g: GameWorld) -> None:
+    """As init_game() does."""
+    try:
+        words = read_text("surface.map").split()
+    except OSError:
+        words = []
+    at = 0
+    for row in range(MAP_ROWS + 1):
+        for col in range(MAP_COLS + 1):
+            v = None
+            if at < len(words):
+                n = int(words[at])
+                at += 1
+                if room_of(g, room_vnum(n)) is not None:
+                    v = room_vnum(n)
+            g.mapnums[row][col] = v
+
+
+def th_boot_at(when: int) -> GameWorld:
+    """Copies the world to a temp directory, enters it, and boots a game there, with the clock pinned to when."""
+    global _temp_dir, _before_boot, _logfile
+    _temp_dir = tempfile.mkdtemp(prefix="dbat-test.")
+    # in a directory called data, because the game opens ../data/surface.map
+    data_dir = os.path.join(_temp_dir, "data")
+    os.mkdir(data_dir)
+    if _world_source is not None:
+        # these two are large, and the game doesn't read them
+        subprocess.run(
+            f"tar -C '{_world_source}' --exclude=./assets.sqlite3 --exclude=./state -cf - . "
+            f"| tar -C '{data_dir}' -xf -",
+            shell=True,
+            check=True,
+        )
+    else:
+        shutil.copytree(FIXTURE, data_dir, dirs_exist_ok=True, symlinks=True)
+    os.chdir(data_dir)
+    if _world_source is None:
+        _write_surface_map()
+    if _before_boot is not None:
+        _before_boot()
+        _before_boot = None
+
+    _logfile = open("test.log", "w", encoding="utf-8", errors="surrogateescape")  # noqa: SIM115 (open while the game is)
+    set_logfile(_logfile)
+    g = game_world_create()
+    g.pinned_time = when
+    g.config_info.CONFFILE = CONFIG_FILE
+    load_config(g)
+    g.no_rent_check = 1
+    event_init(g)
+    boot_db(g)
+    topLoad(g)
+    _read_surface_map(g)
+    return g
+
+
+def th_shutdown(g: GameWorld) -> None:
+    """Removes the temp directory (the game itself goes with the process)."""
+    if _logfile is not None:
+        _logfile.close()
+    os.chdir("/")
+    if _temp_dir is not None and not os.environ.get("TH_KEEP"):
+        shutil.rmtree(_temp_dir, ignore_errors=True)
+
+
+def _new_test_descriptor(g: GameWorld) -> descriptor_data:
+    d = add_descriptor(g, None, "test")
+    d.connected = CON_PLAYING  # as it was made: the caller puts the player in the game
+    d.acct.user = d.acct.pass_ = d.acct.email = "Test"
+    d.acct.slots = ["Empty"] * len(d.acct.slots)
+    d.acct.customfile = True
+    return d
+
+
+def th_player(g: GameWorld, name: str, admlevel: int) -> char_data:
+    """Logs a new player in, the way character creation and the menus do."""
+    return th_player_as(g, name, admlevel, RACE_HUMAN, CLASS_ROSHI)
+
+
+def th_player_as(g: GameWorld, name: str, admlevel: int, race: int, sensei: int) -> char_data:
+    d = _new_test_descriptor(g)
+    ch = char_data()
+    clear_char(ch)
+    ch.player_specials = player_special_data()
+    ch.desc = d
+    d.character = ch
+    ch.name = name
+    ch.race = race
+    ch.chclass = sensei
+    ch.pfilepos = create_entry(g, ch.name)
+    init_char(g, ch)
+    ch.time.birth = game_now(g) - birth_age(g, ch)  # what the first load would do anyway
+    save_char(g, ch)
+    save_player_index(g)
+
+    enter_player_game(g, d)
+    d.connected = CON_PLAYING
+    if char_get_level(ch) == 0:
+        do_start(g, ch)
+    admin_set(g, ch, admlevel)
+    th_take_output(g, ch)
+    return ch
+
+
+def th_type(g: GameWorld, ch: char_data, line: str) -> None:
+    """Queues a line of input for ch and runs it, as if it had just been typed."""
+    d = ch.desc
+    assert d is not None
+    write_to_q(line[: MAX_INPUT_LENGTH - 1], d.input, False)  # process_input() never lets a longer line through
+    if d.character is not None:
+        d.character.wait = 0
+    game_process_commands(g)
+
+
+def th_mask_script_context(text: str) -> str:
+    """A script error's context ("[trig #...]") as " [trig ...]": each engine writes it its own way, so comparisons
+    between builds leave it out."""
+    mark, masked = " [trig #", " [trig ...]"
+    out: list[str] = []
+    at = 0
+    while True:
+        found = text.find(mark, at)
+        if found == -1:
+            out.append(text[at:])
+            return "".join(out)
+        line_end = text.find("\n", found)
+        if line_end == -1:
+            line_end = len(text)
+        if line_end > found and text[line_end - 1] == "\r":
+            line_end -= 1
+        # a builder's copy is wrapped in "[ ... ]", which stays
+        wrapper = text[:line_end].rfind(" ]")
+        end = wrapper if wrapper != -1 and wrapper > found else line_end
+        out.append(text[at:found])
+        out.append(masked)
+        at = end
+
+
+def th_output(ch: char_data) -> str:
+    """What ch has been sent since it was last taken, its script errors' context masked."""
+    d = ch.desc
+    assert d is not None
+    if " [trig #" in desc_output(d):
+        desc_rewrite_output(d, th_mask_script_context(desc_output(d)))
+    return desc_output(d)
+
+
+def th_take_output(g: GameWorld, ch: char_data) -> None:
+    assert ch.desc is not None
+    desc_discard_output(g, ch.desc)
+
+
+def th_file_text(path: str) -> str:
+    """The whole of a file, or nothing if it can't be read."""
+    try:
+        return read_text(path)
+    except OSError:
+        return ""
+
+
+def _saved_text(text: str, full: bool) -> str:
+    """text, or unless full only a hash of it."""
+    if full:
+        return text
+    from dbat.io.files import encode
+
+    data = encode(text)
+    h = 14695981039346656037
+    for c in data:
+        h = ((h ^ c) * 1099511628211) & 0xFFFFFFFFFFFFFFFF
+    return str_format("{:d} bytes, hash {:x}\n", len(data), h)
+
+
+def th_write_case_record(g: GameWorld, chars: list[char_data], full: bool) -> str:
+    """For a transcript of cases: the generator's state, what each of chars was sent, the files each saves (as a hash
+    of each unless full), and who and what is in the fixture's rooms."""
+    out = [str_format("rng {:d}\n", g.rng_seed)]
+    for ch in chars:
+        out.append(str_format("== {} sees:\n{}\n", char_get_name(ch), th_output(ch)))
+        Crash_crashsave(g, ch)
+        save_char(g, ch)
+        path = player_path(PLR_FILE, char_get_name(ch))
+        if path is not None:
+            out.append(str_format("== {} saved: {}", char_get_name(ch), _saved_text(th_file_text(path), full)))
+        path = player_path(NEW_OBJ_FILES, char_get_name(ch))
+        if path is not None:
+            out.append(str_format("== {} carries: {}", char_get_name(ch), _saved_text(th_file_text(path), full)))
+    for n in range(300, 400):
+        v = room_vnum(n)
+        r = room_of(g, v)
+        if r is None:
+            continue
+        line = ""
+        for id_ in r.people.ids():
+            who = g.characters.find(id_)
+            if who is None:
+                continue
+            fighting = char_get_fighting(g, who)
+            line += str_format(
+                " {}({:d}/{:d}/{:d} pos {:d}{}{})",
+                char_get_name(who),
+                getCurPL(g, who),
+                getCurKI(g, who),
+                getCurST(g, who),
+                who.position,
+                " fighting " if fighting is not None else "",
+                char_get_name(fighting) if fighting is not None else "",
+            )
+        for id_ in r.contents.ids():
+            obj = g.objects.find(id_)
+            if obj is not None:
+                line += str_format(" #{:d}", obj.item_number.value if obj.item_number is not None else -1)
+        if line:
+            out.append(str_format("== room {:d}:{}\n", v, line))
+    return "".join(out)
+
+
+def th_flush_log() -> None:
+    if _logfile is not None:
+        _logfile.flush()
