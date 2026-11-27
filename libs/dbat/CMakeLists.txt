@@ -101,8 +101,10 @@ add_test(NAME commands COMMAND dbat_test_commands)
 set_tests_properties(commands PROPERTIES LABELS slow TIMEOUT 3600)
 
 add_executable(dbat_test_techniques tests/test_techniques.cpp tests/scenes_offense.cpp tests/scenes_dispatchers.cpp
-               tests/scenes_informative.cpp tests/scenes_items_wizard.cpp tests/scenes_other.cpp tests/scenes_misc.cpp tests/scenes_wizard.cpp tests/scenes_items.cpp tests/scenes_comm.cpp tests/scenes_movement.cpp tests/scenes_social.cpp)
+               tests/scenes_informative.cpp tests/scenes_items_wizard.cpp tests/scenes_other.cpp tests/scenes_misc.cpp tests/scenes_wizard.cpp tests/scenes_items.cpp tests/scenes_comm.cpp tests/scenes_movement.cpp tests/scenes_social.cpp
+               tests/scene_lang.cpp tests/scene_bindings.cpp tests/scene_constants.cpp)
 target_compile_options(dbat_test_techniques PRIVATE ${DBAT_CXX_FLAGS})
+target_compile_definitions(dbat_test_techniques PRIVATE DBAT_TEST_SCENES="${CMAKE_CURRENT_SOURCE_DIR}/tests/scenes")
 target_link_libraries(dbat_test_techniques PRIVATE dbat_test_harness)
 # in shards, so that ctest -j runs them side by side (under ASan the whole run takes over an hour)
 foreach(shard RANGE 3)

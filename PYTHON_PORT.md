@@ -1020,6 +1020,48 @@ become a fixed vocabulary of setup actions, implemented in both harnesses. The
 conversion is scripted where possible, and it's checked by the C++ transcripts
 coming out unchanged. It's test code, so the C++ freeze doesn't cover it.
 
+**The scene format (built and piloted 2026-11-27).** Scene files live in
+`libs/dbat/tests/scenes/PART.scenes`. The format is documented in
+`tests/scene_lang.hpp`:
+```
+# gemote, and ooc's *
+scene "by a sleeper" "gemote nod namek" seeds=1
+    char_set_position(victim, POS_SLEEPING)
+    nod().min_victim_position = POS_STANDING
+```
+- **Setups:** each statement is a call, `let x = …`, or `x.field = …`. The
+  GameWorld argument is implicit. Calls go to the game's functions by their C++
+  names. Constants and enum members are spelled as in C++
+  (`aff_flag::zanzoken`).
+- **C++ side:**
+  - `tests/scene_lang.cpp` is the parser and interpreter.
+  - `tests/scene_bindings.cpp` is the registry of what scenes may call. It uses
+    template-deduced bindings: one line per function, with defaults given
+    explicitly.
+  - `tests/scene_constants.cpp` holds every constant in `consts/`, written by
+    `tools/gen_scene_constants.py` (1,269 constants and 670 enum members).
+  - Each scene file's own helpers stay in its `scenes_PART.cpp`, registered by
+    `register_PART()`.
+- **Python side:** `dbat.harness.scenes` parses the same files.
+- **Conversion:** `tools/scenes_to_data.py PART` translates a file's list
+  mechanically from git `HEAD`, and lists any setup it can't translate.
+- **Pilot:** `scenes_social.cpp` (48 scenes) was converted. The full
+  `test_techniques` transcript, **309,292 cases, is byte-identical** to the
+  baseline built from the unchanged tests.
+- **What's left:** the other 10 files. After the converter learned the
+  short-entry and explicit-lambda forms, **234 setups** still need a named
+  helper first (loops, lambdas, `if`, casts): offense 5, dispatchers 43,
+  informative 110, items_wizard 3, other 14, wizard 18, items 8, comm 8,
+  movement 25, misc 0. Most repeat a few patterns ("every ability at N",
+  "skills 400-559 at 100"). Binding the ~405 functions the setups call is a
+  line each.
+- **Baseline crashes:** the unchanged `HEAD` has 34 deterministic segfaults
+  (exit -11) in `test_techniques`. They come from 10 scenes, each run by every
+  attacker: `dc 1`/`dc 2`/`dc 3` by an implementor, `return` with someone in
+  the body, `purge Victim` by an immortal, and `switch` into the dummy or into
+  a body left behind. The transcripts record them, so the comparison holds,
+  but they're real bugs in the game.
+
 **Golden fixtures for the foundations:** the RNG sequence, the C integer
 helpers, formatting, colour processing, `one_argument` and the other parsers,
 and DG expression evaluation. A small C++ program prints results for a fixed
@@ -1074,7 +1116,9 @@ colour 520. `tools/golden.sh` regenerates them, and `--check` confirms
 they're current. The output is identical in the debug and ASan/UBSan builds.
 The `py/` project is set up (uv, ruff, pyright strict, pytest), with a
 fixture loader (`py/tests/golden.py`) and checks that the files are well
-formed. Next: the scene cases as data (§8.1a).
+formed. *Later on 2026-11-27:* the scene format and both readers are built, and
+`scenes_social.cpp` is converted with an identical transcript (§8.1). Next:
+helpers for the 234 structured setups, then converting the other 10 files.
 
 Resource checks (§3) run from P3 on: memory with the full world loaded,
 compared with the C++ server.

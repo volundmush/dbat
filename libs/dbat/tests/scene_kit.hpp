@@ -1,6 +1,8 @@
 #pragma once
 /* What the scenes of test_techniques share: the helpers that set them up, and the scene itself. */
 #include <array>
+#include <functional>
+#include <string>
 #include <type_traits>
 #include <cstdio>
 #include <optional>
@@ -613,10 +615,10 @@ inline void throw_ready(struct char_data *att)
  * self destruct. Each is tried by every attacker, with a few seeds; cast.helper is another attacker.
  */
 struct scene {
-  const char *name;
-  const char *line; /* what the attacker types; "namek" is the victim */
+  std::string name;
+  std::string line; /* what the attacker types; "namek" is the victim */
   bool fighting;    /* fighting the dummy when it starts */
-  void (*setup)(GameWorld *g, struct char_data *att, struct char_data *victim);
+  std::function<void(GameWorld *g, struct char_data *att, struct char_data *victim)> setup;
   bool by_mob;      /* a critter makes it in the attacker's place, by do_attack() (mobs only fight so) */
   int seeds;        /* if not SCENE_SEEDS */
 };
@@ -632,4 +634,3 @@ extern const std::span<const scene> SCENES_WIZARD;
 extern const std::span<const scene> SCENES_ITEMS;
 extern const std::span<const scene> SCENES_COMM;
 extern const std::span<const scene> SCENES_MOVEMENT;
-extern const std::span<const scene> SCENES_SOCIAL;

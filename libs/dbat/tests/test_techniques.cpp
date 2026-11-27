@@ -49,6 +49,7 @@
 #include "dbat/game_world.hpp"
 #include "harness.hpp"
 #include "scene_kit.hpp"
+#include "scene_lang.hpp"
 
 constexpr time_t TRANSCRIPT_TIME = 1800000000;
 constexpr int CASE_SECONDS       = 10;
@@ -240,13 +241,23 @@ static const auto situations = std::to_array<situation>({
 });
 constexpr int SITUATION_SEEDS = 3;
 
-/* All the scenes, in order */
-static const std::vector<scene> scenes = [] {
-  std::vector<scene> all;
-  for (std::span<const scene> part : {SCENES_OFFENSE, SCENES_DISPATCHERS, SCENES_INFORMATIVE, SCENES_ITEMS_WIZARD, SCENES_OTHER, SCENES_MISC, SCENES_WIZARD, SCENES_ITEMS, SCENES_COMM, SCENES_MOVEMENT, SCENES_SOCIAL})
-    all.insert(all.end(), part.begin(), part.end());
-  return all;
-}();
+/* All the scenes, in order. Built on first use: the scene files' lists are built when the program starts, in an
+   order between files that isn't known, so they mustn't be copied before main(). */
+static const std::vector<scene> &all_scenes()
+{
+  static const std::vector<scene> all_of_them = [] {
+    std::vector<scene> all;
+    for (std::span<const scene> part : {SCENES_OFFENSE, SCENES_DISPATCHERS, SCENES_INFORMATIVE, SCENES_ITEMS_WIZARD, SCENES_OTHER, SCENES_MISC, SCENES_WIZARD, SCENES_ITEMS, SCENES_COMM, SCENES_MOVEMENT})
+      all.insert(all.end(), part.begin(), part.end());
+    /* the parts converted to data (PYTHON_PORT.md §8.1), in tests/scenes/ */
+    for (const char *part : {"social"}) {
+      std::vector<scene> loaded = scene_lang::load_scenes(std::string(DBAT_TEST_SCENES "/") + part + ".scenes");
+      all.insert(all.end(), loaded.begin(), loaded.end());
+    }
+    return all;
+  }();
+  return all_of_them;
+}
 constexpr int SCENE_SEEDS = 4;
 
 static FILE *transcript = nullptr;
@@ -394,7 +405,7 @@ static void play_scene(GameWorld *g, struct char_data *att, struct char_data *vi
   if (sc.by_mob)
     do_attack(g, att, sc.line, 0, 0);
   else
-    th_type(g, att, sc.line);
+    th_type(g, att, sc.line.c_str());
   th_pulses(g, 1);
   if (world_audit(g, audit_problem, nullptr))
     th_exit(3);
@@ -482,6 +493,7 @@ int main(int argc, char **argv)
             run_case(g, att[who], victim, a, 75, perf, 0, sit.target, "", &sit, seed);
           }
   }
+  const std::vector<scene> &scenes = all_scenes();
   constexpr int n_attacks = attacks.size();
   for (int i = 0; i < (int)scenes.size(); i++) {
     std::string_view command = scenes[i].by_mob ? "attack" : std::string_view(scenes[i].line).substr(0, std::string_view(scenes[i].line).find(' '));

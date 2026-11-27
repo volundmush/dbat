@@ -1,0 +1,104 @@
+# The scenes of scenes_social.cpp, converted by tools/scenes_to_data.py. The format: tests/scene_lang.hpp.
+
+# nod
+scene "" "nod" seeds=1
+scene "" "nod namek" seeds=1
+scene "" "nod namek head" seeds=1
+scene "with nods of body parts" "nod namek head" seeds=1
+    bodily()
+scene "with nods of body parts" "nod namek" seeds=1
+    bodily()
+scene "" "nod self" seeds=1
+scene "without a nod to oneself" "nod self" seeds=1
+    without("char_auto")
+scene "" "nod nobody" seeds=1
+scene "without a nod to no one" "nod nobody" seeds=1
+    without("not_found")
+scene "" "nod chest" seeds=1
+scene "with a pebble" "nod pebble" seeds=1
+    holding(att, "pebble")
+scene "without nods at things" "nod chest" seeds=1
+    without("char_obj_found")
+scene "without nods at anyone" "nod namek" seeds=1
+    without("char_found")
+scene "by a sleeper" "nod namek" seeds=1
+    char_set_position(victim, POS_SLEEPING)
+    nod().min_victim_position = POS_STANDING
+scene "by a sleeper, with nods of body parts" "nod namek head" seeds=1
+    bodily()
+    char_set_position(victim, POS_SLEEPING)
+    nod().min_victim_position = POS_STANDING
+
+# gemote, and ooc's *
+scene "" "gemote nod" seeds=1
+scene "" "gemote nod namek" seeds=1
+scene "" "gemote nod self" seeds=1
+scene "" "gemote nod nobody" seeds=1
+scene "by a sleeper" "gemote nod namek" seeds=1
+    char_set_position(victim, POS_SLEEPING)
+    nod().min_victim_position = POS_STANDING
+scene "without a nod to the room" "gemote nod" seeds=1
+    nod().others_no_arg = ""
+scene "without a nod to oneself seen" "gemote nod self" seeds=1
+    without("others_auto")
+scene "without nods at anyone" "gemote nod namek" seeds=1
+    without("char_found")
+scene "in a soundproof room" "gemote nod" seeds=1
+    room_set_flag(ARENA, room_flag::soundproof, true)
+    do_gmote(att, "nod", 0, 1)
+scene "" "gemote waves happily" seeds=1
+scene "an immortal" "gemote waves happily" seeds=1
+    admin_set(att, ADMLVL_IMMORT)
+scene "" "ooc *nod namek" seeds=1
+scene "" "gemote no" seeds=1
+
+# insult, called by the setup
+scene "insulting" "look" seeds=1
+    do_insult(att, "", 0, 0)
+    do_insult(att, "nobody", 0, 0)
+    do_insult(att, "self", 0, 0)
+scene "a man insulting a man" "look" seeds=6
+    sexes(att, victim, SEX_MALE, SEX_MALE)
+    do_insult(att, "namek", 0, 0)
+scene "a man insulting a woman" "look" seeds=6
+    sexes(att, victim, SEX_MALE, SEX_FEMALE)
+    do_insult(att, "namek", 0, 0)
+scene "a woman insulting a man" "look" seeds=6
+    sexes(att, victim, SEX_FEMALE, SEX_MALE)
+    do_insult(att, "namek", 0, 0)
+scene "a woman insulting a woman" "look" seeds=6
+    sexes(att, victim, SEX_FEMALE, SEX_FEMALE)
+    do_insult(att, "namek", 0, 0)
+
+# command_interpreter's checks of the one typing (command.cpp)
+scene "liquefied" "south" seeds=1
+    char_aff_set(att, aff_flag::liquefied, true)
+scene "liquefied" "look" seeds=1
+    char_aff_set(att, aff_flag::liquefied, true)
+scene "liquefied" "ingest" seeds=1
+    char_aff_set(att, aff_flag::liquefied, true)
+scene "petrified" "south" seeds=1
+    assign_affect(att, aff_flag::paralyze, 0, 5, 0, 0, 0, 0, 0, 0)
+scene "petrified" "score" seeds=1
+    assign_affect(att, aff_flag::paralyze, 0, 5, 0, 0, 0, 0, 0, 0)
+scene "petrified" "ingest" seeds=1
+    assign_affect(att, aff_flag::paralyze, 0, 5, 0, 0, 0, 0, 0, 0)
+scene "frozen in ice" "south" seeds=1
+    assign_affect(att, aff_flag::frozen, 0, 5, 0, 0, 0, 0, 0, 0)
+scene "frozen in ice" "status" seeds=1
+    assign_affect(att, aff_flag::frozen, 0, 5, 0, 0, 0, 0, 0, 0)
+scene "paralysed" "south" seeds=6
+    assign_affect(att, aff_flag::para, 0, 5, 0, 0, 0, 0, 0, 0)
+scene "paralysed" "osay hi" seeds=4
+    assign_affect(att, aff_flag::para, 0, 5, 0, 0, 0, 0, 0, 0)
+scene "an immortal, petrified" "south" seeds=1
+    admin_set(att, ADMLVL_IMMORT)
+    assign_affect(att, aff_flag::paralyze, 0, 5, 0, 0, 0, 0, 0, 0)
+scene "asleep" "carry namek" seeds=1
+    char_set_position(att, POS_SLEEPING)
+scene "resting" "carry namek" seeds=1
+    char_set_position(att, POS_RESTING)
+scene "sitting" "carry namek" seeds=1
+    char_set_position(att, POS_SITTING)
+scene "stunned" "carry namek" seeds=1
+    char_set_position(att, POS_STUNNED)
