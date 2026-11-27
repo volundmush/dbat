@@ -19,11 +19,13 @@ from dbat.harness.scenes import (
     Record,
     SetLocal,
     Unary,
+    load_entries,
     load_scenes,
 )
 
 SCENES = Path(__file__).resolve().parents[2] / "libs/dbat/tests/scenes"
 FILES = sorted(SCENES.glob("*.scenes"))
+GRIDS = sorted(SCENES.glob("*.grid"))
 
 
 def test_there_are_scene_files() -> None:
@@ -92,3 +94,30 @@ def test_records_and_flags() -> None:
     assert isinstance(door, Assign)
     assert door.expr == Binary("|", Name("exit_flag::isdoor"), Name("exit_flag::closed"))
     assert isinstance(ListOf(()), ListOf)
+
+
+def kinds(path: Path) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for e in load_entries(path):
+        out[e.kind] = out.get(e.kind, 0) + 1
+    return out
+
+
+def test_the_grids() -> None:
+    """The other drivers' grids, as many of each as the C++ runs (its transcripts are checked against the original)."""
+    assert [p.name for p in GRIDS] == ["commands.grid", "login.grid", "olc.grid", "techniques.grid"]
+    assert kinds(SCENES / "commands.grid") == {"skip": 2, "level": 3, "state": 4, "argument": 19}
+    t = kinds(SCENES / "techniques.grid")
+    assert (t["attack"], t["attacker"], t["situation"], t["target"], t["charge"]) == (66, 4, 53, 4, 2)
+    assert kinds(SCENES / "login.grid")["journey"] == 210
+    assert kinds(SCENES / "olc.grid")["journey"] == 291
+
+
+def test_grid_words() -> None:
+    attacks = [e for e in load_entries(SCENES / "techniques.grid", ("skill",)) if e.kind == "attack"]
+    breath = next(e for e in attacks if e.words[0] == "breath")
+    assert breath.words == ["breath", 0, Name("beast")]
+    olc = load_entries(SCENES / "olc.grid")
+    assert any(e.options.get("level") == Name("ADMLVL_BUILDER") for e in olc)
+    unskilled = next(e for e in load_entries(SCENES / "techniques.grid", ("skill",)) if e.words[:1] == ["unskilled"])
+    assert isinstance(unskilled.setup[0], If)

@@ -1,0 +1,239 @@
+# test_techniques (PYTHON_PORT.md §8.1): each attack, by each attacker, at each skill level, perfection, defence,
+# target and charge, with a few seeds; then each situation with every attack, attacker and perfection; then the
+# scenes (*.scenes). The format: tests/scene_lang.hpp.
+
+# The attacks: the command, the skill it trains (0 for none), and its flags. area: it catches everyone, and takes
+# no target. beast: only mobs make it, when they fight, by do_COMMAND; a critter makes it in the attacker's place.
+attack "barrage" SKILL_PBARRAGE
+attack "scatter" SKILL_SCATTER
+attack "kakusanha" SKILL_KAKUSANHA area
+attack "renzokou" SKILL_RENZO
+attack "tsuihidan" SKILL_TSUIHIDAN
+attack "galikgun" SKILL_GALIKGUN
+attack "finalflash" SKILL_FINALFLASH
+attack "tribeam" SKILL_TRIBEAM
+attack "dualbeam" SKILL_DUALBEAM
+attack "dodonpa" SKILL_DODONPA
+attack "masenko" SKILL_MASENKO
+attack "kamehameha" SKILL_KAMEHAMEHA
+attack "beam" SKILL_BEAM
+attack "genocide" SKILL_GENOCIDE
+attack "genkidama" SKILL_GENKIDAMA
+attack "spiritball" SKILL_SPIRITBALL
+attack "deathball" SKILL_DEATHBALL
+attack "hellspear" SKILL_HELLSPEAR area
+attack "crusher" SKILL_CRUSHER
+attack "blessedhammer" SKILL_BLESSEDHAMMER
+attack "kiball" SKILL_KIBALL
+attack "eraser" SKILL_ERASER
+attack "bigbang" SKILL_BIGBANG
+attack "balefire" SKILL_BALEFIRE
+attack "hellflash" SKILL_HELLFLASH
+attack "bakuhatsuha" SKILL_BAKUHATSUHA area
+attack "shogekiha" SKILL_SHOGEKIHA
+attack "kiblast" SKILL_KIBLAST
+attack "uppercut" SKILL_UPPERCUT
+attack "roundhouse" SKILL_ROUNDHOUSE
+attack "elbow" SKILL_ELBOW
+attack "kick" SKILL_KICK
+attack "knee" SKILL_KNEE
+attack "punch" SKILL_PUNCH
+attack "rogafufuken" SKILL_ROGAFUFUKEN
+attack "heeldrop" SKILL_HEELDROP
+attack "slam" SKILL_SLAM
+attack "tailwhip" SKILL_TAILWHIP
+attack "twinslash" SKILL_TSLASH
+attack "phoenix" SKILL_PSLASH
+attack "darkness" SKILL_DDSLASH
+attack "kienzan" SKILL_KIENZAN
+attack "honoo" SKILL_HONOO
+attack "psychic" SKILL_PSYBLAST
+attack "sbc" SKILL_SBC
+attack "kousengan" SKILL_KOUSENGAN
+attack "deathbeam" SKILL_DEATHBEAM
+attack "light" SKILL_LIGHTGRENADE
+attack "sunder" SKILL_SUNDER
+attack "zen" SKILL_ZEN
+attack "malice" SKILL_MALICE
+attack "nova" SKILL_STARNOVA area
+attack "headbutt" SKILL_HEADBUTT
+attack "bash" SKILL_BASH
+attack "seishou" SKILL_SEISHOU
+attack "waterrazor" SKILL_WRAZOR
+attack "waterspikes" SKILL_WSPIKE
+attack "koteiru" SKILL_KOTEIRU
+attack "hspiral" SKILL_HSPIRAL
+attack "spiral" SKILL_SPIRAL
+attack "starbreaker" SKILL_BREAKER
+attack "bite" 0
+attack "attack" 0
+attack "breath" 0 beast
+attack "ram" 0 beast
+attack "strike" 0 beast
+
+# Who attacks: race and sensei decide what some attacks can do. armed: wields the fixture's sword, for the slashes
+attacker "Hugo" RACE_HUMAN CLASS_ROSHI
+attacker "Sayla" RACE_SAIYAN CLASS_BARDOCK
+attacker "Icor" RACE_ICER CLASS_FRIEZA
+attacker "Blade" RACE_HUMAN CLASS_TAPION armed
+
+# The target, typed after the command; "" means none, while fighting the dummy (players know each other by race)
+target "namek"
+target "dummy"
+target "chest"
+target ""
+
+# The share of the charge to use, after the target: all of it kills, a little often doesn't
+charge ""
+charge "5"
+
+# The attacker's skill levels, and the victim's block, dodge and parry
+skill_level 35
+skill_level 75
+skill_level 100
+defence 0
+defence 100
+
+perfections 4
+seeds 2
+situation_seeds 3
+scene_seeds 4
+
+# Situations the grid never sets up, each tried with every attack, attacker and perfection: the checks before an
+# attack, and the ways out of one. Each setup has `skill`, the skill of the attack (0 for none).
+situation "unskilled" "namek"
+    if skill
+        char_set_skills_base(att, skill, 0)
+situation "no target" ""
+situation "low charge" "namek"
+    char_set_charge(att, 1)
+situation "no ki" "namek"
+    decCurKI(att, getCurKI(att), 0)
+situation "heavy gravity" "namek"
+    room_set_gravity(ARENA, 10)
+situation "no arms" "namek"
+    char_set_limb_condition(att, 0, 0)
+    char_set_limb_condition(att, 1, 0)
+situation "defended" "namek"
+    char_set_defender(victim, helper)
+    char_set_speedboost(helper, 100000)
+    # fast enough to get there
+    char_set_defending(helper, victim)
+situation "zanzoken" "namek"
+    char_aff_set(victim, aff_flag::zanzoken, true)
+situation "both zanzoken" "namek"
+    char_aff_set(victim, aff_flag::zanzoken, true)
+    char_aff_set(att, aff_flag::zanzoken, true)
+situation "android" "android"
+    char_from_room(android)
+    char_to_room(android, ARENA)
+    char_set_skills_base(android, SKILL_ABSORB, 100)
+situation "clumsy" "namek"
+    if skill
+        char_set_skills_base(att, skill, 1)
+situation "broken" "chest"
+    obj_extra_set(chest, extra_flag::broken, true)
+situation "peaceful" "namek"
+    room_set_flag(ARENA, room_flag::peaceful, true)
+situation "asleep" "namek"
+    char_aff_set(victim, aff_flag::zanzoken, true)
+    char_set_position(victim, POS_SLEEPING)
+situation "spent" "namek"
+    decCurST(victim, getCurST(victim), 0)
+situation "hands full" "namek"
+    if !char_get_equipment(att, WEAR_WIELD1)
+        equip_char(att, read_object(301), WEAR_WIELD1)
+    equip_char(att, read_object(301), WEAR_WIELD2)
+situation "regenerating" "majin"
+    char_set_race(victim, RACE_MAJIN)
+    char_set_skills_base(victim, SKILL_REGENERATE, 100)
+situation "fighting" "dummy" fighting
+situation "soft" "namek"
+    char_set_bonuses(att, BONUS_SOFT, 1)
+situation "middling" "namek"
+    if skill
+        char_set_skills_base(att, skill, 60)
+situation "piccolo's student" "namek"
+    char_set_class(att, CLASS_PICCOLO)
+    char_set_skills_base(att, SKILL_STYLE, 75)
+situation "nail's student" "namek"
+    char_set_class(att, CLASS_NAIL)
+situation "fireproof" "namek"
+    char_set_bonuses(victim, BONUS_FIREPROOF, 1)
+    room_set_geffect(ARENA, -2)
+situation "fire-prone" "namek"
+    char_set_bonuses(victim, BONUS_FIREPRONE, 1)
+    room_set_geffect(ARENA, -1)
+    # the last of a flood
+    char_set_charge(victim, getMaxKI(victim))
+    char_aff_set(victim, aff_flag::sanctuary, true)
+situation "item 79" "item79"
+    obj_to_room(read_object(79), ARENA)
+situation "no legs" "namek"
+    char_set_limb_condition(att, 2, 0)
+    char_set_limb_condition(att, 3, 0)
+situation "broken leg" "namek"
+    char_set_limb_condition(att, 2, 3)
+    char_set_limb_condition(att, 3, -1)
+situation "broken left leg" "namek"
+    char_set_limb_condition(att, 2, -1)
+    char_set_limb_condition(att, 3, 40)
+situation "kabito's student" "namek"
+    char_set_class(att, CLASS_KABITO)
+    char_set_skills_base(att, SKILL_STYLE, 75)
+situation "exhausted" "namek"
+    decCurST(att, getCurST(att), 0)
+situation "no venom" "namek"
+    char_set_genome(att, 1, 0)
+situation "outdoors" "namek"
+    room_set_sector_type(ARENA, SECT_FIELD)
+situation "underwater" "namek"
+    room_set_sector_type(ARENA, SECT_UNDERWATER)
+situation "in the water" "namek"
+    room_set_sector_type(ARENA, SECT_WATER_SWIM)
+situation "in space" "namek"
+    room_set_flag(ARENA, room_flag::space, true)
+situation "kurzak's student" "namek"
+    char_set_class(att, CLASS_KURZAK)
+    char_set_skills_base(att, SKILL_STYLE, 75)
+situation "evening" "namek"
+    world.time_info.hours = 18
+situation "molted" "namek"
+    char_set_moltlevel(att, 150)
+situation "aqua barrier" "namek"
+    char_aff_set(att, aff_flag::sanctuary, true)
+    char_set_skills_base(att, SKILL_AQUA_BARRIER, 100)
+situation "veteran" "namek"
+    char_set_class_level(att, 100)
+situation "novice" "namek"
+    char_set_class_level(att, 1)
+situation "grouped" "namek"
+    add_follower(victim, att)
+    char_aff_set(victim, aff_flag::group, true)
+situation "fellow follower" "namek"
+    add_follower(att, helper)
+    add_follower(victim, helper)
+    char_aff_set(victim, aff_flag::group, true)
+situation "grouped alone" "namek"
+    char_aff_set(victim, aff_flag::group, true)
+situation "just us" "namek"
+    clear_arena(att, victim, helper)
+situation "one on one" "namek"
+    clear_arena(att, victim)
+situation "one on one outdoors" "namek"
+    clear_arena(att, victim)
+    room_set_sector_type(ARENA, SECT_FIELD)
+situation "one on one underwater" "namek"
+    clear_arena(att, victim)
+    room_set_sector_type(ARENA, SECT_UNDERWATER)
+situation "one on one in the water" "namek"
+    clear_arena(att, victim)
+    room_set_sector_type(ARENA, SECT_WATER_SWIM)
+situation "alone" ""
+    clear_arena(att, att)
+situation "newbie victim" "namek"
+    char_set_class_level(victim, 5)
+situation "dead victim" "namek"
+    char_aff_set(victim, aff_flag::spirit, true)
+situation "hiding" "namek"
+    char_aff_set(att, aff_flag::hide, true)

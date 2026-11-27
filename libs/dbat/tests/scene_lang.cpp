@@ -4,6 +4,7 @@
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
+#include <algorithm>
 #include <format>
 #include <filesystem>
 #include <fstream>
@@ -768,32 +769,6 @@ flow run_block(const block &b, frame &f, const program &p)
   return flow::next;
 }
 
-/* the quoted strings and words of a header line */
-std::vector<std::string> header_words(std::string_view text, const std::string &where)
-{
-  std::vector<std::string> out;
-  size_t i = 0;
-  while (i < text.size()) {
-    if (isspace(static_cast<unsigned char>(text[i]))) {
-      i++;
-      continue;
-    }
-    if (text[i] == '"') {
-      locals_map none;
-      parser p(text.substr(i), where, none);
-      out.push_back(p.header_string());
-      i += p.consumed();
-    } else {
-      size_t j = i;
-      while (j < text.size() && !isspace(static_cast<unsigned char>(text[j])))
-        j++;
-      out.emplace_back(text.substr(i, j - i));
-      i = j;
-    }
-  }
-  return out;
-}
-
 struct setup_line {
   size_t indent;
   std::string text;
@@ -846,28 +821,85 @@ block read_block(const std::vector<setup_line> &lines, size_t &i, size_t indent,
 
 } // namespace
 
-std::vector<scene> load_scenes(const std::string &path)
+namespace {
+
+/* a header's words: "quoted" strings, and the rest as written */
+struct header_word {
+  bool quoted;
+  std::string text;
+};
+
+std::vector<header_word> header_tokens(std::string_view text, const std::string &where)
+{
+  std::vector<header_word> out;
+  size_t i = 0;
+  while (i < text.size()) {
+    if (isspace(static_cast<unsigned char>(text[i]))) {
+      i++;
+      continue;
+    }
+    if (text[i] == '"') {
+      locals_map none;
+      parser p(text.substr(i), where, none);
+      out.push_back({true, p.header_string()});
+      i += p.consumed();
+    } else {
+      size_t j = i;
+      while (j < text.size() && !isspace(static_cast<unsigned char>(text[j])))
+        j++;
+      out.push_back({false, std::string(text.substr(i, j - i))});
+      i = j;
+    }
+  }
+  return out;
+}
+
+/* a word of a header as a value: a string, a number, or a constant; nullopt if it is none of those (a flag) */
+std::optional<value> header_value(const header_word &w)
+{
+  if (w.quoted)
+    return value(w.text);
+  const std::string &t = w.text;
+  if (!t.empty() && (isdigit(static_cast<unsigned char>(t[0])) || (t[0] == '-' && t.size() > 1 && isdigit(static_cast<unsigned char>(t[1]))))) {
+    if (t.find('.') != std::string::npos)
+      return value(std::strtod(t.c_str(), nullptr));
+    return value(std::strtoll(t.c_str(), nullptr, 10));
+  }
+  if (t == "true" || t == "false")
+    return value(t == "true");
+  if (const value *v = scenes_registry().find_constant(t))
+    return *v;
+  return std::nullopt;
+}
+
+} // namespace
+
+std::vector<entry> load_entries(const std::string &path, const std::vector<std::string> &inputs)
 {
   std::ifstream in(path, std::ios::binary);
   if (!in)
     fail("can't read " + path);
-  std::vector<scene> out;
+  std::vector<entry> out;
   std::vector<setup_line> lines;
   const std::string part = std::filesystem::path(path).stem().string();
-  std::string where_scene;
   auto finish = [&] {
     if (lines.empty())
       return;
     auto prog   = std::make_shared<program>();
-    prog->where = where_scene;
+    prog->where = out.back().where;
     locals_map locals;
+    for (const std::string &input : inputs) /* the driver's inputs, as the first locals */
+      locals.try_emplace(input, locals.size());
     size_t i         = 0;
     prog->statements = read_block(lines, i, lines[0].indent, locals, part);
     prog->locals     = locals.size();
-    out.back().setup = [prog](GameWorld *g, char_data *att, char_data *victim) {
+    out.back().setup = [prog](GameWorld *g, char_data *att, char_data *victim, std::span<const value> given) {
       frame f{g, att, victim, std::vector<value>(prog->locals)};
+      for (size_t k = 0; k < given.size() && k < f.locals.size(); k++)
+        f.locals[k] = given[k];
       run_block(prog->statements, f, *prog);
     };
+    out.back().has_setup = true;
     lines.clear();
   };
   std::string text;
@@ -880,29 +912,75 @@ std::vector<scene> load_scenes(const std::string &path)
       continue;
     if (first == 0) {
       finish();
-      std::vector<std::string> words = header_words(text, where);
-      if (words.size() < 3 || words[0] != "scene")
-        fail(where + ": wanted scene \"name\" \"line\" [fighting] [by_mob] [seeds=N]");
-      scene sc{words[1], words[2], false, [](GameWorld *, char_data *, char_data *) {}, false, 0};
-      for (size_t i = 3; i < words.size(); i++) {
-        if (words[i] == "fighting")
-          sc.fighting = true;
-        else if (words[i] == "by_mob")
-          sc.by_mob = true;
-        else if (words[i].starts_with("seeds="))
-          sc.seeds = std::atoi(words[i].c_str() + 6);
-        else
-          fail(where + ": unknown flag " + words[i]);
+      std::vector<header_word> words = header_tokens(text, where);
+      entry e;
+      e.kind  = words[0].text;
+      e.where = where;
+      e.setup = [](GameWorld *, char_data *, char_data *, std::span<const value>) {};
+      for (size_t k = 1; k < words.size(); k++) {
+        const header_word &w = words[k];
+        if (size_t eq = w.text.find('='); !w.quoted && eq != std::string::npos && eq > 0) {
+          header_word v{false, w.text.substr(eq + 1)};
+          if (v.text.size() >= 2 && v.text.front() == '"' && v.text.back() == '"')
+            v = {true, v.text.substr(1, v.text.size() - 2)};
+          std::optional<value> val = header_value(v);
+          if (!val)
+            fail(where + ": the option " + w.text + " has no value the registry knows");
+          e.options[w.text.substr(0, eq)] = *val;
+        } else if (std::optional<value> val = header_value(w)) {
+          e.args.push_back(*val);
+        } else {
+          e.flags.insert(w.text);
+        }
       }
-      out.push_back(std::move(sc));
-      where_scene = path + ": scene \"" + words[1] + "\" \"" + words[2] + "\"";
+      out.push_back(std::move(e));
       continue;
     }
     if (out.empty())
-      fail(where + ": a setup line before any scene");
+      fail(where + ": a setup line before any entry");
     lines.push_back({first, text.substr(first), n, where});
   }
   finish();
+  return out;
+}
+
+std::string entry::string_arg(size_t i) const
+{
+  if (i >= args.size() || !std::holds_alternative<std::string>(args[i]))
+    fail(where + std::format(": {} wants a string as its argument {}", kind, i + 1));
+  return std::get<std::string>(args[i]);
+}
+
+long long entry::int_arg(size_t i) const
+{
+  if (i >= args.size())
+    fail(where + std::format(": {} wants an integer as its argument {}", kind, i + 1));
+  return as_integer<long long>(args[i]);
+}
+
+void entry::only_flags(std::initializer_list<std::string_view> allowed) const
+{
+  for (const std::string &f : flags)
+    if (std::ranges::find(allowed, std::string_view(f)) == allowed.end())
+      fail(where + ": " + kind + " has no flag " + f);
+}
+
+std::vector<scene> load_scenes(const std::string &path)
+{
+  std::vector<scene> out;
+  for (entry &e : load_entries(path)) {
+    if (e.kind != "scene" || e.args.size() != 2)
+      fail(e.where + ": wanted scene \"name\" \"line\" [fighting] [by_mob] [seeds=N]");
+    e.only_flags({"fighting", "by_mob"});
+    scene sc{e.string_arg(0), e.string_arg(1), e.flags.contains("fighting"), nullptr, e.flags.contains("by_mob"), 0};
+    if (auto it = e.options.find("seeds"); it != e.options.end())
+      sc.seeds = static_cast<int>(as_integer<long long>(it->second));
+    if (e.has_setup)
+      sc.setup = [setup = e.setup](GameWorld *g, char_data *att, char_data *victim) { setup(g, att, victim, {}); };
+    else
+      sc.setup = [](GameWorld *, char_data *, char_data *) {};
+    out.push_back(std::move(sc));
+  }
   return out;
 }
 

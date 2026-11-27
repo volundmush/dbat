@@ -1071,6 +1071,23 @@ scene "implementor, with a snoop of another" "who" seeds=1
   baseline.
 - **Proof:** the full `test_techniques` transcript (**309,292 cases**) is
   **byte-identical** to the baseline's, after each step and at the end.
+- **The other drivers' grids are data too** (`tests/scenes/*.grid`, same
+  format, read by both C++ and Python):
+
+  | File | Holds | Cases (all byte-identical to the baseline) |
+  |---|---|---|
+  | `commands.grid` | skipped commands, tester levels, 4 states (as setups), 19 arguments | 121,296 |
+  | `techniques.grid` | 66 attacks, 4 attackers, targets, charges, levels, defences, seeds, 53 situations (setups with a `skill` input) | (part of the 309,292) |
+  | `login.grid` | 210 journeys: lines, answers by state, setups | 210 |
+  | `olc.grid` | 291 journeys: lines, the builder's level, setups | 291 |
+
+  `test_scripts` needed nothing: its cases are the world's own triggers, and
+  its synthetic ones in `tests/scripts/` were already data. Its driver logic
+  gets a Python twin with the script engine.
+- **ASan found a bug in the interpreter** that the debug build hid: a
+  `std::vector<const char *>` argument pointed into strings from a temporary
+  copy of the list. It's fixed, and all four drivers then ran clean under ASan
+  (431,089 cases, no failures).
 - **Baseline crashes:** the unchanged `HEAD` has 34 deterministic segfaults
   (exit -11) in `test_techniques`. They come from 10 scenes, each run by every
   attacker: `dc 1`/`dc 2`/`dc 3` by an implementor, `return` with someone in
@@ -1115,7 +1132,7 @@ bottom of the stack up, so every layer is proven before anything depends on it.
 
 | # | Milestone | Done when |
 |---|---|---|
-| P0 (in progress) | Setup: the `py/` project and tooling (§4.0). C++ side, in this order (decided): the golden-fixture printer as a warm-up, then the scene cases as data (§8.1a) | C++ transcripts unchanged after the conversion. The Python harness reads the scene files and runs an empty case list |
+| P0 (done) | Setup: the `py/` project and tooling (§4.0). C++ side, in this order (decided): the golden-fixture printer as a warm-up, then the scene cases as data (§8.1a) | C++ transcripts unchanged after the conversion. The Python harness reads the scene files and runs an empty case list |
 | P1 | Foundations: RNG, C integer helpers, formatting, colour codes, string utilities, the flag, enum and vnum types, generated constant tables | Golden fixtures match |
 | P2 | File I/O: every loader and saver (world, players, accounts, etc files, boards, houses) | `verify.sh`-equivalent: same `statedump.txt`, byte-identical saves |
 | P3 | World: the boot sequence, zone resets, the entity lifecycle (create, move, extract), the game world | The boot `statedump.txt` matches after N zone resets |
@@ -1133,11 +1150,11 @@ they're current. The output is identical in the debug and ASan/UBSan builds.
 The `py/` project is set up (uv, ruff, pyright strict, pytest), with a
 fixture loader (`py/tests/golden.py`) and checks that the files are well
 formed. *Later on 2026-11-27:* all 6,175 `test_techniques` scenes are data, read by
-both C++ and Python, and the full transcript is byte-identical (§8.1). Still
-in P0: the other drivers. `test_commands` builds its cases from tables
-(arguments × admin levels × four states), `test_scripts` from the world's own
-triggers, and `test_olc` and `test_login` from scripted journeys. Their tables
-and state setups need the same treatment, or a Python twin of each driver.
+both C++ and Python, and the full transcript is byte-identical (§8.1).
+*Then:* the command, technique, login and OLC grids are data too, each
+transcript byte-identical. **P0's C++ side is done.** The Python side reads
+every scene and grid file. Running cases waits for the ported game (P1 on).
+Next: P1, the foundations against the golden fixtures.
 
 Resource checks (§3) run from P3 on: memory with the full world loaded,
 compared with the C++ server.

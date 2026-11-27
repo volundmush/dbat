@@ -54,192 +54,74 @@
 constexpr time_t TRANSCRIPT_TIME = 1800000000;
 constexpr int CASE_SECONDS       = 10;
 
+/* The grid, from tests/scenes/techniques.grid (PYTHON_PORT.md §8.1), which the Python port's harness reads too: the
+   attacks, the attackers, the targets, charges, skill levels and defences, how many perfections and seeds, and the
+   situations */
 namespace {
 struct attacks_entry {
-  const char *command;
-  int skill;  /* 0 for none */
-  void (*beast)(GameWorld *, struct char_data *, std::string_view, int, int); /* only mobs make it, when they fight, by this: a critter makes it in the attacker's place */
-  bool area;  /* it catches everyone, and takes no target: just the charge */
+  std::string command;
+  int skill;                        /* 0 for none */
+  const scene_lang::function *beast; /* only mobs make it, when they fight, by do_COMMAND: a critter makes it in the attacker's place */
+  bool area;                        /* it catches everyone, and takes no target: just the charge */
 };
-}
-static const auto attacks = std::to_array<attacks_entry>({
-    {"barrage",       SKILL_PBARRAGE     },
-    {"scatter",       SKILL_SCATTER      },
-    {"kakusanha",     SKILL_KAKUSANHA, nullptr, true},
-    {"renzokou",      SKILL_RENZO        },
-    {"tsuihidan",     SKILL_TSUIHIDAN    },
-    {"galikgun",      SKILL_GALIKGUN     },
-    {"finalflash",    SKILL_FINALFLASH   },
-    {"tribeam",       SKILL_TRIBEAM      },
-    {"dualbeam",      SKILL_DUALBEAM     },
-    {"dodonpa",       SKILL_DODONPA      },
-    {"masenko",       SKILL_MASENKO      },
-    {"kamehameha",    SKILL_KAMEHAMEHA   },
-    {"beam",          SKILL_BEAM         },
-    {"genocide",      SKILL_GENOCIDE     },
-    {"genkidama",     SKILL_GENKIDAMA    },
-    {"spiritball",    SKILL_SPIRITBALL   },
-    {"deathball",     SKILL_DEATHBALL    },
-    {"hellspear",     SKILL_HELLSPEAR, nullptr, true},
-    {"crusher",       SKILL_CRUSHER      },
-    {"blessedhammer", SKILL_BLESSEDHAMMER},
-    {"kiball",        SKILL_KIBALL       },
-    {"eraser",        SKILL_ERASER       },
-    {"bigbang",       SKILL_BIGBANG      },
-    {"balefire",      SKILL_BALEFIRE     },
-    {"hellflash",     SKILL_HELLFLASH    },
-    {"bakuhatsuha",   SKILL_BAKUHATSUHA, nullptr, true},
-    {"shogekiha",     SKILL_SHOGEKIHA    },
-    {"kiblast",       SKILL_KIBLAST      },
-    {"uppercut",      SKILL_UPPERCUT     },
-    {"roundhouse",    SKILL_ROUNDHOUSE   },
-    {"elbow",         SKILL_ELBOW        },
-    {"kick",          SKILL_KICK         },
-    {"knee",          SKILL_KNEE         },
-    {"punch",         SKILL_PUNCH        },
-    {"rogafufuken",   SKILL_ROGAFUFUKEN  },
-    {"heeldrop",      SKILL_HEELDROP     },
-    {"slam",          SKILL_SLAM         },
-    {"tailwhip",      SKILL_TAILWHIP     },
-    {"twinslash",     SKILL_TSLASH       },
-    {"phoenix",       SKILL_PSLASH       },
-    {"darkness",      SKILL_DDSLASH      },
-    {"kienzan",       SKILL_KIENZAN      },
-    {"honoo",         SKILL_HONOO        },
-    {"psychic",       SKILL_PSYBLAST     },
-    {"sbc",           SKILL_SBC          },
-    {"kousengan",     SKILL_KOUSENGAN    },
-    {"deathbeam",     SKILL_DEATHBEAM    },
-    {"light",         SKILL_LIGHTGRENADE },
-    {"sunder",        SKILL_SUNDER       },
-    {"zen",           SKILL_ZEN          },
-    {"malice",        SKILL_MALICE       },
-    {"nova",          SKILL_STARNOVA, nullptr, true},
-    {"headbutt",      SKILL_HEADBUTT     },
-    {"bash",          SKILL_BASH         },
-    {"seishou",       SKILL_SEISHOU      },
-    {"waterrazor",    SKILL_WRAZOR       },
-    {"waterspikes",   SKILL_WSPIKE       },
-    {"koteiru",       SKILL_KOTEIRU      },
-    {"hspiral",       SKILL_HSPIRAL      },
-    {"spiral",        SKILL_SPIRAL       },
-    {"starbreaker",   SKILL_BREAKER      },
-    {"bite",          0                  },
-    {"attack",        0                  },
-    {"breath",        0,                  do_breath},
-    {"ram",           0,                  do_ram},
-    {"strike",        0,                  do_strike},
-});
-
-/* who attacks: race and sensei decide what some attacks can do */
-namespace {
 struct attackers_entry {
-  const char *name;
+  std::string name;
   int race, sensei;
   bool armed; /* wields the fixture's sword, for the slashes */
 };
-}
-static const auto attackers = std::to_array<attackers_entry>({
-    {"Hugo",  RACE_HUMAN,  CLASS_ROSHI,   false},
-    {"Sayla", RACE_SAIYAN, CLASS_BARDOCK, false},
-    {"Icor",  RACE_ICER,   CLASS_FRIEZA,  false},
-    {"Blade", RACE_HUMAN,  CLASS_TAPION,  true },
-});
-
-/* the target, typed after the command; empty means none, while fighting the dummy */
-static const auto targets = std::to_array<const char *const>({"namek", "dummy", "chest", ""}); /* players know each other by race */
-
-/* the share of the charge to use, after the target: all of it kills, a little often doesn't */
-static const auto charges = std::to_array<const char *const>({"", "5"});
-
-static const auto skill_levels = std::to_array<int>({35, 75, 100});
-static const auto defences = std::to_array<int>({0, 100}); /* the victim's block, dodge and parry */
-constexpr int PERFECTIONS       = 4;
-constexpr int SEEDS             = 2;
-
-/* Who else is about, for the situations below */
-
-/* Everyone leaves the arena but a, b and c */
-
-/*
- * Situations the grid never sets up, each tried with every attack, attacker and perfection: the checks before an
- * attack, and the ways out of one (a defender, zanzoken, an android's absorbing, a clean miss).
- */
+/* Situations the grid never sets up, each tried with every attack, attacker and perfection */
 struct situation {
-  const char *name;
-  const char *target; /* "" for none */
+  std::string name;
+  std::string target; /* "" for none */
   bool fighting;      /* fighting the dummy when it starts */
-  void (*setup)(GameWorld *g, struct char_data *att, struct char_data *victim, int skill);
+  std::function<void(GameWorld *, char_data *, char_data *, std::span<const scene_lang::value>)> setup; /* given the attack's skill */
 };
-static const auto situations = std::to_array<situation>({
-    {"unskilled",         "namek",   false, [](GameWorld *,  char_data *att, char_data *,       int skill) { if (skill) char_set_skills_base(att, skill, 0); }                                           },
-    {"no target",         "",        false, [](GameWorld *,  char_data *,    char_data *,       int) {}                                                  },
-    {"low charge",        "namek",   false, [](GameWorld *,  char_data *att, char_data *,       int) { char_set_charge(att, 1); }                        },
-    {"no ki",             "namek",   false, [](GameWorld *g, char_data *att, char_data *,       int) { decCurKI(g, att, getCurKI(g, att), 0); }          },
-    {"heavy gravity",     "namek",   false, [](GameWorld *g, char_data *,    char_data *,       int) { room_set_gravity(g, ARENA, 10); }                 },
-    {"no arms",           "namek",   false, [](GameWorld *,  char_data *att, char_data *,       int) { char_set_limb_condition(att, 0, 0); char_set_limb_condition(att, 1, 0); }                                                 },
-    {"defended",          "namek",   false, [](GameWorld *,  char_data *,    char_data *victim, int) { char_set_defender(victim, cast.helper);
-       char_set_speedboost(cast.helper, 100000); /* fast enough to get there */ char_set_defending(cast.helper, victim); }         },
-    {"zanzoken",          "namek",   false, [](GameWorld *,  char_data *,    char_data *victim, int) { char_aff_set(victim, aff_flag::zanzoken, true); }       },
-    {"both zanzoken",     "namek",   false, [](GameWorld *,  char_data *att, char_data *victim, int) { char_aff_set(victim, aff_flag::zanzoken, true); char_aff_set(att, aff_flag::zanzoken, true); }                                                 },
-    {"android",           "android", false, [](GameWorld *g, char_data *,    char_data *,       int) { char_from_room(g, cast.android); char_to_room(g, cast.android, ARENA); char_set_skills_base(cast.android, SKILL_ABSORB, 100); }                                                 },
-    {"clumsy",            "namek",   false, [](GameWorld *,  char_data *att, char_data *,       int skill) { if (skill) char_set_skills_base(att, skill, 1); }                                           },
-    {"broken",            "chest",   false, [](GameWorld *,  char_data *,    char_data *,       int) { obj_extra_set(cast.chest, extra_flag::broken, true); }   },
-    {"peaceful",          "namek",   false, [](GameWorld *g, char_data *,    char_data *,       int) { room_set_flag(g, ARENA, room_flag::peaceful, true); }   },
-    {"asleep",            "namek",   false, [](GameWorld *,  char_data *,    char_data *victim, int) { char_aff_set(victim, aff_flag::zanzoken, true); char_set_position(victim, POS_SLEEPING); }                                                 },
-    {"spent",             "namek",   false, [](GameWorld *g, char_data *,    char_data *victim, int) { decCurST(g, victim, getCurST(g, victim), 0); }    },
-    {"hands full",        "namek",   false, [](GameWorld *g, char_data *att, char_data *,       int) {
-       if (!char_get_equipment(att, WEAR_WIELD1))
-         equip_char(g, att, read_object(g, obj_vnum{301}), WEAR_WIELD1);
-       equip_char(g, att, read_object(g, obj_vnum{301}), WEAR_WIELD2);
-     }                                                          },
-    {"regenerating",      "majin",   false, [](GameWorld *,  char_data *,    char_data *victim, int) {
-       char_set_race(victim, RACE_MAJIN);
-       char_set_skills_base(victim, SKILL_REGENERATE, 100);
-     }                                                    },
-    {"fighting",          "dummy",   true,  [](GameWorld *,  char_data *,    char_data *,       int) {}                                                  },
-    {"soft",              "namek",   false, [](GameWorld *,  char_data *att, char_data *,       int) { char_set_bonuses(att, BONUS_SOFT, 1); }           },
-    {"middling",          "namek",   false, [](GameWorld *,  char_data *att, char_data *,       int skill) { if (skill) char_set_skills_base(att, skill, 60); }                                           },
-    {"piccolo's student", "namek",   false, [](GameWorld *,  char_data *att, char_data *,       int) { char_set_class(att, CLASS_PICCOLO); char_set_skills_base(att, SKILL_STYLE, 75); }                                                 },
-    {"nail's student",    "namek",   false, [](GameWorld *,  char_data *att, char_data *,       int) { char_set_class(att, CLASS_NAIL); }                },
-    {"fireproof",         "namek",   false, [](GameWorld *g, char_data *,    char_data *victim, int) { char_set_bonuses(victim, BONUS_FIREPROOF, 1); room_set_geffect(g, ARENA, -2); }                                                 },
-    {"fire-prone",        "namek",   false, [](GameWorld *g, char_data *,    char_data *victim, int) {
-       char_set_bonuses(victim, BONUS_FIREPRONE, 1);
-       room_set_geffect(g, ARENA, -1); /* the last of a flood */
-       char_set_charge(victim, getMaxKI(g, victim));
-       char_aff_set(victim, aff_flag::sanctuary, true);
-     }                                                    },
-    {"item 79",           "item79",  false, [](GameWorld *g, char_data *,    char_data *,       int) { obj_to_room(g, read_object(g, obj_vnum{79}), ARENA); }      },
-    {"no legs",           "namek",   false, [](GameWorld *,  char_data *att, char_data *,       int) { char_set_limb_condition(att, 2, 0); char_set_limb_condition(att, 3, 0); }                                                 },
-    {"broken leg",        "namek",   false, [](GameWorld *,  char_data *att, char_data *,       int) { char_set_limb_condition(att, 2, 3); char_set_limb_condition(att, 3, -1); }                                                 },
-    {"broken left leg",   "namek",   false, [](GameWorld *,  char_data *att, char_data *,       int) { char_set_limb_condition(att, 2, -1); char_set_limb_condition(att, 3, 40); }                                                 },
-    {"kabito's student",  "namek",   false, [](GameWorld *,  char_data *att, char_data *,       int) { char_set_class(att, CLASS_KABITO); char_set_skills_base(att, SKILL_STYLE, 75); }                                                 },
-    {"exhausted",         "namek",   false, [](GameWorld *g, char_data *att, char_data *,       int) { decCurST(g, att, getCurST(g, att), 0); }          },
-    {"no venom",          "namek",   false, [](GameWorld *,  char_data *att, char_data *,       int) { char_set_genome(att, 1, 0); }                     },
-    {"outdoors",          "namek",   false, [](GameWorld *g, char_data *,    char_data *,       int) { room_set_sector_type(g, ARENA, SECT_FIELD); }     },
-    {"underwater",        "namek",   false, [](GameWorld *g, char_data *,    char_data *,       int) { room_set_sector_type(g, ARENA, SECT_UNDERWATER); }},
-    {"in the water",      "namek",   false, [](GameWorld *g, char_data *,    char_data *,       int) { room_set_sector_type(g, ARENA, SECT_WATER_SWIM); }},
-    {"in space",          "namek",   false, [](GameWorld *g, char_data *,    char_data *,       int) { room_set_flag(g, ARENA, room_flag::space, true); }      },
-    {"kurzak's student",  "namek",   false, [](GameWorld *,  char_data *att, char_data *,       int) { char_set_class(att, CLASS_KURZAK); char_set_skills_base(att, SKILL_STYLE, 75); }                                                 },
-    {"evening",           "namek",   false, [](GameWorld *g, char_data *,    char_data *,       int) { g->time_info.hours = 18; }                        },
-    {"molted",            "namek",   false, [](GameWorld *,  char_data *att, char_data *,       int) { char_set_moltlevel(att, 150); }                   },
-    {"aqua barrier",      "namek",   false, [](GameWorld *,  char_data *att, char_data *,       int) { char_aff_set(att, aff_flag::sanctuary, true); char_set_skills_base(att, SKILL_AQUA_BARRIER, 100); }                                                 },
-    {"veteran",           "namek",   false, [](GameWorld *,  char_data *att, char_data *,       int) { char_set_class_level(att, 100); }                 },
-    {"novice",            "namek",   false, [](GameWorld *,  char_data *att, char_data *,       int) { char_set_class_level(att, 1); }                   },
-    {"grouped",           "namek",   false, [](GameWorld *g, char_data *att, char_data *victim, int) { add_follower(g, victim, att); char_aff_set(victim, aff_flag::group, true); }                                                 },
-    {"fellow follower",   "namek",   false, [](GameWorld *g, char_data *att, char_data *victim, int) { add_follower(g, att, cast.helper); add_follower(g, victim, cast.helper); char_aff_set(victim, aff_flag::group, true); }                                                 },
-    {"grouped alone",     "namek",   false, [](GameWorld *,  char_data *,    char_data *victim, int) { char_aff_set(victim, aff_flag::group, true); }           },
-    {"just us",           "namek",   false, [](GameWorld *g, char_data *att, char_data *victim, int) { clear_arena(g, att, victim, cast.helper); }          },
-    {"one on one",        "namek",   false, [](GameWorld *g, char_data *att, char_data *victim, int) { clear_arena(g, att, victim); }                       },
-    {"one on one outdoors", "namek", false, [](GameWorld *g, char_data *att, char_data *victim, int) { clear_arena(g, att, victim); room_set_sector_type(g, ARENA, SECT_FIELD); }      },
-    {"one on one underwater", "namek", false, [](GameWorld *g, char_data *att, char_data *victim, int) { clear_arena(g, att, victim); room_set_sector_type(g, ARENA, SECT_UNDERWATER); } },
-    {"one on one in the water", "namek", false, [](GameWorld *g, char_data *att, char_data *victim, int) { clear_arena(g, att, victim); room_set_sector_type(g, ARENA, SECT_WATER_SWIM); } },
-    {"alone",             "",        false, [](GameWorld *g, char_data *att, char_data *,       int) { clear_arena(g, att, att); }                          },
-    {"newbie victim",     "namek",   false, [](GameWorld *,  char_data *,    char_data *victim, int) { char_set_class_level(victim, 5); }                 },
-    {"dead victim",       "namek",   false, [](GameWorld *,  char_data *,    char_data *victim, int) { char_aff_set(victim, aff_flag::spirit, true); }          },
-    {"hiding",            "namek",   false, [](GameWorld *,  char_data *att, char_data *,       int) { char_aff_set(att, aff_flag::hide, true); }              },
-});
-constexpr int SITUATION_SEEDS = 3;
+} // namespace
+static std::vector<attacks_entry> attacks;
+static std::vector<attackers_entry> attackers;
+static std::vector<std::string> targets, charges;
+static std::vector<int> skill_levels, defences;
+static std::vector<situation> situations;
+static int PERFECTIONS = 0, SEEDS = 0, SITUATION_SEEDS = 0, SCENE_SEEDS = 0;
+
+static void load_grid()
+{
+  for (scene_lang::entry &e : scene_lang::load_entries(DBAT_TEST_SCENES "/techniques.grid", {"skill"})) {
+    if (e.kind == "attack") {
+      e.only_flags({"area", "beast"});
+      const scene_lang::function *beast = nullptr;
+      if (e.flags.contains("beast") && !(beast = scene_lang::scenes_registry().find_function("do_" + e.string_arg(0))))
+        scene_lang::fail(e.where + ": no do_" + e.string_arg(0) + " is bound");
+      attacks.push_back({e.string_arg(0), static_cast<int>(e.int_arg(1)), beast, e.flags.contains("area")});
+    } else if (e.kind == "attacker") {
+      e.only_flags({"armed"});
+      attackers.push_back({e.string_arg(0), static_cast<int>(e.int_arg(1)), static_cast<int>(e.int_arg(2)), e.flags.contains("armed")});
+    } else if (e.kind == "situation") {
+      e.only_flags({"fighting"});
+      situations.push_back({e.string_arg(0), e.string_arg(1), e.flags.contains("fighting"), e.setup});
+    } else {
+      e.only_flags({});
+      if (e.kind == "target")
+        targets.push_back(e.string_arg(0));
+      else if (e.kind == "charge")
+        charges.push_back(e.string_arg(0));
+      else if (e.kind == "skill_level")
+        skill_levels.push_back(static_cast<int>(e.int_arg(0)));
+      else if (e.kind == "defence")
+        defences.push_back(static_cast<int>(e.int_arg(0)));
+      else if (e.kind == "perfections")
+        PERFECTIONS = static_cast<int>(e.int_arg(0));
+      else if (e.kind == "seeds")
+        SEEDS = static_cast<int>(e.int_arg(0));
+      else if (e.kind == "situation_seeds")
+        SITUATION_SEEDS = static_cast<int>(e.int_arg(0));
+      else if (e.kind == "scene_seeds")
+        SCENE_SEEDS = static_cast<int>(e.int_arg(0));
+      else
+        scene_lang::fail(e.where + ": techniques.grid has no " + e.kind);
+    }
+  }
+}
 
 /* All the scenes, in order. Built on first use: the scene files' lists are built when the program starts, in an
    order between files that isn't known, so they mustn't be copied before main(). */
@@ -265,7 +147,6 @@ static const std::vector<scene> &all_scenes()
   }();
   return all_of_them;
 }
-constexpr int SCENE_SEEDS = 4;
 
 static FILE *transcript = nullptr;
 static bool full_saves  = false;
@@ -312,12 +193,12 @@ static void play(GameWorld *g, struct char_data *att, struct char_data *victim, 
   restoreVitals(att, false);
   restoreVitals(victim, false);
   char_set_charge(att, getMaxKI(g, att));
-  if (!strcmp(attacks[a].command, "bite")) { /* only mutants with the venom genome bite */
+  if (attacks[a].command == "bite") { /* only mutants with the venom genome bite */
     char_set_race(att, RACE_MUTANT);
     char_set_genome(att, 1, 7);
   }
   if (sit)
-    sit->setup(g, att, victim, attacks[a].skill);
+    sit->setup(g, att, victim, std::array<scene_lang::value, 1>{scene_lang::value(static_cast<long long>(attacks[a].skill))});
   if ((sit ? sit->fighting : !*target) && dummy) {
     set_fighting(g, att, dummy);
     set_fighting(g, dummy, att);
@@ -328,7 +209,8 @@ static void play(GameWorld *g, struct char_data *att, struct char_data *victim, 
     target = "victim";
   std::string line = str_format("{} {} {}", attacks[a].command, target, charge);
   if (beast)
-    attacks[a].beast(g, att, str_format("{} {}", target, charge), 0, 0);
+    attacks[a].beast->call(g, std::array<scene_lang::value, 4>{scene_lang::to_value(att), scene_lang::value(str_format("{} {}", target, charge)),
+                                                           scene_lang::value(0LL), scene_lang::value(0LL)});
   else
     th_type(g, att, line.c_str());
   th_pulses(g, 1);
@@ -379,7 +261,7 @@ static void run_case(GameWorld *g, struct char_data *att, struct char_data *vict
 {
   std::string what = str_format("{} {} {} by {} at skill {:d} perfection {:d} against defence {:d}{}{}, seed {:d}",
                                 attacks[a].command, target, charge, char_get_name(att), level, perf, defence,
-                                sit ? ", " : "", sit ? sit->name : "", seed);
+                                sit ? ", " : "", sit ? sit->name : std::string(), seed);
 
   fork_case(what, [&](unsigned long s) { play(g, att, victim, a, level, perf, defence, target, charge, sit, s); });
 }
@@ -457,16 +339,17 @@ int main(int argc, char **argv)
       return 2;
   }
   const char *only = argc > arg ? argv[arg] : nullptr;
+  load_grid();
 
   GameWorld *g                 = th_boot_at(TRANSCRIPT_TIME);
   struct char_data *victim     = th_player_as(g, "Victim", ADMLVL_NONE, RACE_NAMEK, CLASS_PICCOLO);
-  constexpr size_t n_attackers = attackers.size();
-  std::array<char_data *, n_attackers> att;
+  const size_t n_attackers = attackers.size();
+  std::vector<char_data *> att(n_attackers);
 
   char_set_class_level(victim, 20); /* past the newbie shield */
   place(g, victim, ARENA);
   for (size_t i = 0; i < n_attackers; i++) {
-    att[i] = th_player_as(g, attackers[i].name, ADMLVL_NONE, attackers[i].race, attackers[i].sensei);
+    att[i] = th_player_as(g, attackers[i].name.c_str(), ADMLVL_NONE, attackers[i].race, attackers[i].sensei);
     char_set_class_level(att[i], 20);
     place(g, att[i], ARENA);
     if (attackers[i].armed)
@@ -482,26 +365,26 @@ int main(int argc, char **argv)
   th_take_output(g, cast.android);
 
   for (int a = 0; a < (int)(attacks.size()); a++) {
-    if (a % shards != shard || (only && strcmp(only, attacks[a].command)))
+    if (a % shards != shard || (only && attacks[a].command != only))
       continue;
     for (size_t who = 0; who < n_attackers; who++)
       for (int level : skill_levels)
         for (int perf = 0; perf < PERFECTIONS; perf++)
           for (int defence : defences)
-            for (const char *target : targets)
-              for (const char *charge : charges)
+            for (const std::string &target : targets)
+              for (const std::string &charge : charges)
                 for (int seed = 0; seed < SEEDS; seed++)
-                  run_case(g, att[who], victim, a, level, perf, defence, target, charge, nullptr, seed);
+                  run_case(g, att[who], victim, a, level, perf, defence, target.c_str(), charge.c_str(), nullptr, seed);
     for (const struct situation &sit : situations)
       for (size_t who = 0; who < n_attackers; who++)
         for (int perf = 0; perf < PERFECTIONS; perf++)
           for (int seed = 0; seed < SITUATION_SEEDS; seed++) {
             cast.helper = att[(who + 1) % n_attackers];
-            run_case(g, att[who], victim, a, 75, perf, 0, sit.target, "", &sit, seed);
+            run_case(g, att[who], victim, a, 75, perf, 0, sit.target.c_str(), "", &sit, seed);
           }
   }
   const std::vector<scene> &scenes = all_scenes();
-  constexpr int n_attacks = attacks.size();
+  const int n_attacks = static_cast<int>(attacks.size());
   for (int i = 0; i < (int)scenes.size(); i++) {
     std::string_view command = scenes[i].by_mob ? "attack" : std::string_view(scenes[i].line).substr(0, std::string_view(scenes[i].line).find(' '));
     if ((n_attacks + i) % shards != shard || (only && command != only))

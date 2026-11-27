@@ -3,7 +3,11 @@
  * Each case forks from one booted game, so one crash can't hide another or spoil later cases.
  * test_commands [command]   runs one command only, and shows the sanitizer's whole report.
  */
+#include <algorithm>
 #include <array>
+#include <functional>
+#include <span>
+#include <vector>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -27,46 +31,39 @@
 #include "dbat/game_world.hpp"
 
 #include "harness.hpp"
+#include "scene_lang.hpp"
 
-static const auto skipped = std::to_array<const char *const>({
-    "copyover", /* replaces the process */
-    "shutdown", /* ends the game on purpose */
-});
+/* The grid: the commands skipped, the known failures, the testers' levels, the states and the arguments, all in
+   tests/scenes/commands.grid (PYTHON_PORT.md §8.1), which the Python port's harness reads too */
+struct state_entry {
+  std::string name;
+  std::function<void(GameWorld *, char_data *, char_data *, std::span<const scene_lang::value>)> setup;
+};
+struct command_grid {
+  std::vector<std::string> skipped, known_failures, arguments;
+  std::vector<int> levels;
+  std::vector<state_entry> states;
+};
+static command_grid grid;
 
-/*
- * Commands with a failure nobody has fixed yet. They still run and still get reported, but don't
- * fail the test, so a new failure stands out. Remove a command from here when it's fixed.
- */
-static const auto known_failures = std::to_array<const char *const>({
-    "", /* none at the moment */
-});
-
-static const auto arguments = std::to_array<const char *const>({
-    "",
-    "xyzzy",
-    "dummy",
-    "victim",
-    "chest",
-    "sword",
-    "self",
-    "all",
-    "-1",
-    "0",
-    "3",
-    "300",
-    "3034",
-    "99999999999999999999",
-    "dummy xyzzy -1",
-    "victim 1 2 3",
-    "sword chest",
-    "%s%s%n$n$N@x",
-    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-});
-
-enum state { STANDING, SLEEPING, FIGHTING, DEAD, NUM_STATES };
-static const std::array<const char *const, NUM_STATES> state_names = {{"standing", "sleeping", "fighting", "dead"}};
-
-static constexpr auto levels = std::to_array<int>({ADMLVL_NONE, ADMLVL_GOD, ADMLVL_IMPL});
+static void load_grid()
+{
+  for (scene_lang::entry &e : scene_lang::load_entries(DBAT_TEST_SCENES "/commands.grid")) {
+    e.only_flags({});
+    if (e.kind == "skip")
+      grid.skipped.push_back(e.string_arg(0));
+    else if (e.kind == "known_failure")
+      grid.known_failures.push_back(e.string_arg(0));
+    else if (e.kind == "level")
+      grid.levels.push_back(static_cast<int>(e.int_arg(0)));
+    else if (e.kind == "state")
+      grid.states.push_back({e.string_arg(0), e.setup});
+    else if (e.kind == "argument")
+      grid.arguments.push_back(e.string_arg(0));
+    else
+      scene_lang::fail(e.where + ": commands.grid has no " + e.kind);
+  }
+}
 
 constexpr int CASE_SECONDS   = 10;
 constexpr int MAX_SIGNATURES = 500;
@@ -94,10 +91,7 @@ static bool verbose       = false;
 
 static bool is_known_failure(const char *command)
 {
-  for (size_t i = 0; i < known_failures.size(); i++)
-    if (!strcmp(command, known_failures[i]))
-      return true;
-  return false;
+  return std::ranges::find(grid.known_failures, std::string_view(command)) != grid.known_failures.end();
 }
 
 static void record(const char *text, const char *example, bool known)
@@ -157,29 +151,9 @@ static void audit_problem(void *, const char *problem)
   file_print(stdout, "AUDIT: {}\n", problem);
 }
 
-static void play_case(GameWorld *g, struct char_data *ch, struct char_data *victim, enum state state, const char *line)
+static void play_case(GameWorld *g, struct char_data *ch, struct char_data *victim, size_t state, const char *line)
 {
-  std::string name        = "dummy";
-  struct char_data *dummy = get_char_room_vis(g, ch, name, nullptr);
-
-  switch (state) {
-    case STANDING:
-    case NUM_STATES:
-      break;
-    case SLEEPING:
-      char_set_position(ch, POS_SLEEPING);
-      break;
-    case FIGHTING:
-      if (dummy) {
-        set_fighting(g, ch, dummy);
-        set_fighting(g, dummy, ch);
-      }
-      break;
-    case DEAD:
-      char_set_position(ch, POS_DEAD);
-      break;
-  }
-  (void)victim;
+  grid.states[state].setup(g, ch, victim, {});
   th_type(g, ch, line);
   th_pulses(g, 3);
   if (world_audit(g, audit_problem, nullptr)) {
@@ -198,7 +172,7 @@ static unsigned long seed_for(const char *command, size_t player, int state, siz
   return h % 2147483646UL + 1; /* the generator needs 1 .. 2^31-2 */
 }
 
-static void run_case(GameWorld *g, struct char_data *ch, struct char_data *victim, enum state state,
+static void run_case(GameWorld *g, struct char_data *ch, struct char_data *victim, size_t state,
                      const char *command, const char *argument)
 {
   std::array<char, 512> line;
@@ -208,7 +182,7 @@ static void run_case(GameWorld *g, struct char_data *ch, struct char_data *victi
   pid_t pid;
 
   snprintf(line.data(), sizeof(line), "%s %s", command, argument);
-  snprintf(example.data(), sizeof(example), "'%s' level %d %s", line.data(), char_get_admlevel(ch), state_names[state]);
+  snprintf(example.data(), sizeof(example), "'%s' level %d %s", line.data(), char_get_admlevel(ch), grid.states[state].name.c_str());
   snprintf(report.data(), sizeof(report), "case-%ld.txt", (long)getpid());
   cases++;
   fflush(nullptr);
@@ -259,10 +233,7 @@ static void run_case(GameWorld *g, struct char_data *ch, struct char_data *victi
 
 static bool is_skipped(const char *command)
 {
-  for (size_t i = 0; i < skipped.size(); i++)
-    if (!strcmp(command, skipped[i]))
-      return true;
-  return false;
+  return std::ranges::find(grid.skipped, std::string_view(command)) != grid.skipped.end();
 }
 
 static void place(GameWorld *g, struct char_data *ch, room_vnum vnum)
@@ -304,9 +275,10 @@ int main(int argc, char **argv)
     arg += 2;
   }
 
+  load_grid();
   GameWorld *g             = transcript ? th_boot_at(TRANSCRIPT_TIME) : th_boot();
   struct char_data *victim = th_player(g, "Victim", ADMLVL_NONE);
-  std::array<char_data *, levels.size()> players;
+  std::vector<char_data *> players(grid.levels.size());
   const char *only         = argc > arg ? argv[arg] : nullptr;
   const size_t num_players = players.size();
   int new_failures = 0;
@@ -317,7 +289,7 @@ int main(int argc, char **argv)
     std::array<char, 32> name;
 
     snprintf(name.data(), sizeof(name), "Tester%c", (char)('A' + i));
-    players[i] = th_player(g, name.data(), levels[i]);
+    players[i] = th_player(g, name.data(), grid.levels[i]);
     place(g, players[i], room_vnum{301});
     obj_to_char(g, read_object(g, obj_vnum{301}), players[i]);
     obj_to_char(g, read_object(g, obj_vnum{302}), players[i]);
@@ -338,10 +310,10 @@ int main(int argc, char **argv)
     if (is_skipped(command) || !strcmp(command, "RESERVED") || (only && strcmp(only, command)) || c % shards != shard)
       continue;
     for (size_t p = 0; p < num_players; p++)
-      for (int s = 0; s < NUM_STATES; s++)
-        for (size_t a = 0; a < arguments.size(); a++) {
-          case_seed = seed_for(command, p, s, a);
-          run_case(g, players[p], victim, (enum state)s, command, arguments[a]);
+      for (size_t s = 0; s < grid.states.size(); s++)
+        for (size_t a = 0; a < grid.arguments.size(); a++) {
+          case_seed = seed_for(command, p, static_cast<int>(s), a);
+          run_case(g, players[p], victim, s, command, grid.arguments[a].c_str());
         }
   }
   if (transcript)

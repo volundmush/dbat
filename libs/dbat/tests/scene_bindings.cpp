@@ -430,6 +430,9 @@ void register_game(registry &r)
   r.bind<static_cast<int (*)(const char *)>(::remove)>("remove");
   r.bind<static_cast<void (*)(GameWorld *, std::optional<room_vnum>, std::string_view)>(room_set_description)>("room_set_description");
   r.bind<do_switch>("do_switch");
+  r.bind<do_breath>("do_breath");
+  r.bind<do_ram>("do_ram");
+  r.bind<do_strike>("do_strike");
   r.bind<assemblyAddComponent>("assemblyAddComponent");
   r.bind<assemblyCreate>("assemblyCreate");
   r.bind<auction_obj>("auction_obj");
@@ -468,6 +471,7 @@ void register_world(registry &r)
   WORLD_FIELD(copyover_timer);
   WORLD_FIELD(curbid);
   WORLD_FIELD(time_info.day);
+  WORLD_FIELD(time_info.hours);
   WORLD_FIELD(weather_info.change);
   WORLD_FIELD(weather_info.sky);
 }
@@ -517,6 +521,7 @@ void register_kit(registry &r)
   r.bind<affect_of>("affect_of");
   r.bind<first_obj_in>("first_obj_in");
   r.bind<first_carried>("first_carried");
+  r.bind<clear_arena>("clear_arena", value{});
   r.bind<fresh_affect>("fresh_affect");
   r.bind<th_type>("th_type");
   /* cont_value(flag, ...): any number of container flags */

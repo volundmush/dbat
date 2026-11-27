@@ -21,7 +21,8 @@ def bound(part: str) -> set[str]:
     """What PART's scenes can call already: the shared bindings, and PART's own (another file's are scoped to it)."""
     names = set()
     for f in [TESTS / "scene_bindings.cpp", TESTS / f"scenes_{part}.cpp"]:
-        names |= set(BOUND.findall(f.read_text()))
+        if f.exists():
+            names |= set(BOUND.findall(f.read_text()))
     return names
 
 
@@ -69,11 +70,14 @@ def binding(name: str, params: str) -> str:
 
 def main() -> None:
     part = sys.argv[1]
-    scenes = (TESTS / "scenes" / f"{part}.scenes").read_text()
+    path = TESTS / "scenes" / (part if part.endswith(".grid") else f"{part}.scenes")
+    part = part.removesuffix(".grid")
+    scenes = path.read_text()
     code = "\n".join(ln for ln in scenes.splitlines() if ln.startswith((" ", "\t")))
     code = re.sub(r'"(?:[^"\\]|\\.)*"', '""', code)
     callees = sorted(set(CALL.findall(code)) - bound(part))
-    sources = {f"scenes_{part}.cpp": (TESTS / f"scenes_{part}.cpp").read_text(), "scene_kit.hpp": (TESTS / "scene_kit.hpp").read_text()}
+    own = TESTS / f"scenes_{part}.cpp"
+    sources = {f"scenes_{part}.cpp": own.read_text() if own.exists() else "", "scene_kit.hpp": (TESTS / "scene_kit.hpp").read_text()}
     sources |= {str(p.relative_to(INCLUDE)): p.read_text(errors="replace") for p in INCLUDE.rglob("*.hpp")}
     for name in callees:
         found = [(where, d) for where, text in sources.items() for d in declarations(name, text)]

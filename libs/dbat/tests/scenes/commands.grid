@@ -1,0 +1,48 @@
+# test_commands (PYTHON_PORT.md §8.1): every command in the game's table, typed by each tester (one at each level
+# below), in each state, followed by each argument. The format: tests/scene_lang.hpp. In a state's setup, att is
+# the tester and victim is Victim.
+
+# Commands that aren't run: copyover replaces the process, and shutdown ends the game on purpose
+skip "copyover"
+skip "shutdown"
+
+# Commands with a failure nobody has fixed yet: they still run and are reported, but don't fail the test, so a new
+# failure stands out. Take one out when it's fixed. (None at the moment.)
+
+# The testers' admin levels: TesterA, TesterB, TesterC
+level ADMLVL_NONE
+level ADMLVL_GOD
+level ADMLVL_IMPL
+
+# The states, each set up before the line is typed
+state "standing"
+state "sleeping"
+    char_set_position(att, POS_SLEEPING)
+state "fighting"
+    let dummy = get_char_room_vis(att, "dummy", nullptr)
+    if dummy
+        set_fighting(att, dummy)
+        set_fighting(dummy, att)
+state "dead"
+    char_set_position(att, POS_DEAD)
+
+# The arguments, each typed after the command and a space
+argument ""
+argument "xyzzy"
+argument "dummy"
+argument "victim"
+argument "chest"
+argument "sword"
+argument "self"
+argument "all"
+argument "-1"
+argument "0"
+argument "3"
+argument "300"
+argument "3034"
+argument "99999999999999999999"
+argument "dummy xyzzy -1"
+argument "victim 1 2 3"
+argument "sword chest"
+argument "%s%s%n$n$N@x"
+argument "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"

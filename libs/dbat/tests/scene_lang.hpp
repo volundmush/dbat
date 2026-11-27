@@ -3,11 +3,16 @@
  * Scenes as data (PYTHON_PORT.md §8.1): the scene files in tests/scenes/ are read by this, and by the Python port's
  * harness (py/src/dbat/harness/scenes.py), so both run the same cases.
  *
- * A scene file is lines. Blank lines and lines starting with '#' are ignored. A scene starts with a header:
+ * A data file is lines. Blank lines and lines starting with '#' are ignored. An entry starts with a header at the
+ * start of a line: its kind, then its arguments ("strings", numbers and constants), its flags (other bare words)
+ * and its options (name=value). The scene files (*.scenes) hold scenes:
  *
  *   scene "name" "what the attacker types" [fighting] [by_mob] [seeds=N]
  *
- * and its setup follows on indented lines, one statement to a line. A for, if, elif or else takes the more indented
+ * and the other drivers' grids (*.grid: commands, techniques, login, olc) hold their own kinds of entry, described
+ * at the top of each.
+ *
+ * An entry's setup, if it has one, follows on indented lines, one statement to a line. A for, if, elif or else takes the more indented
  * lines after it as its block:
  *
  *   char_set_position(victim, POS_SLEEPING)        a call (the GameWorld is passed for you, never written)
@@ -38,6 +43,7 @@
 #include <memory>
 #include <optional>
 #include <ranges>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -162,12 +168,23 @@ template <class T> T from_value(const value &v)
       return std::nullopt;
     return from_value<typename U::value_type>(v);
   } else if constexpr (is_vector<U>::value) {
+    /* from the list's own items, not a copy: a const char * element points into its value */
     U out;
+    if (auto *l = std::get_if<list_value>(&v); l && l->items) {
+      for (const value &item : *l->items)
+        out.push_back(from_value<typename U::value_type>(item));
+      return out;
+    }
+    if constexpr (std::is_same_v<typename U::value_type, const char *>)
+      fail("a list of strings was wanted, not " + describe(v)); /* a range's would be gone before they are used */
     for (const value &item : as_list(v))
       out.push_back(from_value<typename U::value_type>(item));
     return out;
   } else if constexpr (is_pair<U>::value) {
-    const std::vector<value> &items = as_list(v);
+    auto *l = std::get_if<list_value>(&v);
+    if (!l || !l->items)
+      fail("a pair {a, b} was wanted, not " + describe(v));
+    const std::vector<value> &items = *l->items; /* its own items, so a string element stays alive */
     if (items.size() != 2)
       fail("a pair {a, b} was wanted, not a list of " + std::to_string(items.size()));
     return U{from_value<typename U::first_type>(items[0]), from_value<typename U::second_type>(items[1])};
@@ -410,7 +427,29 @@ void register_items_wizard(registry &r);
 void register_offense(registry &r);
 void register_misc(registry &r);
 
-/* The scenes of one file, in order, checked against the registry */
+/* An entry of a data file: a header (its kind, then its arguments: "strings", numbers and constants; its flags:
+   other bare words; and its options: name=value), and the setup on the indented lines after it, if any. A scene is
+   the entry `scene "name" "line" [fighting] [by_mob] [seeds=N]`; the other drivers' grids are entries too. */
+struct entry {
+  std::string kind;
+  std::vector<value> args;
+  std::set<std::string, std::less<>> flags;
+  std::map<std::string, value, std::less<>> options;
+  bool has_setup = false;
+  /* runs the setup, the driver's inputs (load_entries' inputs, in order) given */
+  std::function<void(GameWorld *g, char_data *att, char_data *victim, std::span<const value> inputs)> setup;
+  std::string where;
+
+  std::string string_arg(size_t i) const;
+  long long int_arg(size_t i) const;
+  void only_flags(std::initializer_list<std::string_view> allowed) const;
+};
+
+/* The entries of one file, in order, checked against the registry. inputs are names the setups may use, given
+   when each is run (a situation's skill). */
+std::vector<entry> load_entries(const std::string &path, const std::vector<std::string> &inputs = {});
+
+/* The scenes of one file, in order */
 std::vector<scene> load_scenes(const std::string &path);
 
 } // namespace scene_lang

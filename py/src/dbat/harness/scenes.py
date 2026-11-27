@@ -420,25 +420,6 @@ class _Parser:
         return "".join(out)
 
 
-def _header_words(text: str, where: str) -> list[str]:
-    words: list[str] = []
-    i = 0
-    while i < len(text):
-        if text[i] in " \t":
-            i += 1
-        elif text[i] == '"':
-            p = _Parser(text[i:], where, set())
-            words.append(p.string())
-            i += p.pos
-        else:
-            j = i
-            while j < len(text) and text[j] not in " \t":
-                j += 1
-            words.append(text[i:j])
-            i = j
-    return words
-
-
 @dataclass(frozen=True, slots=True)
 class _Line:
     indent: int
@@ -500,14 +481,74 @@ def _block(lines: list[_Line], i: int, indent: int, locals_: set[str]) -> tuple[
     return out, i
 
 
-def load_scenes(path: Path) -> list[Scene]:
-    """The scenes of one file, in order."""
-    scenes: list[Scene] = []
+type Word = str | int | float | bool | Name
+
+
+@dataclass(slots=True)
+class Entry:
+    """An entry of a data file: its kind, then its words ("strings", numbers, and bare names: a bare name is a
+    constant if one is called that, else a flag, which the registry decides), its options (name=value), and its setup,
+    if it has indented lines."""
+
+    kind: str
+    words: list[Word] = field(default_factory=list[Word])
+    options: dict[str, Word] = field(default_factory=dict[str, Word])
+    setup: list[Statement] = field(default_factory=list[Statement])
+    where: str = ""
+
+    def names(self) -> set[str]:
+        """The bare names among its words: its flags, and any constants."""
+        return {w.name for w in self.words if isinstance(w, Name)}
+
+
+def _word(text: str, quoted: bool) -> Word:
+    if quoted:
+        return text
+    if text in ("true", "false"):
+        return text == "true"
+    body = text[1:] if text.startswith("-") else text
+    if body[:1].isdigit():
+        return float(text) if "." in text else int(text)
+    return Name(text)
+
+
+def _header(text: str, where: str) -> tuple[str, list[Word], dict[str, Word]]:
+    words: list[Word] = []
+    options: dict[str, Word] = {}
+    raw: list[tuple[str, bool]] = []
+    i = 0
+    while i < len(text):
+        if text[i] in " \t":
+            i += 1
+        elif text[i] == '"':
+            p = _Parser(text[i:], where, set())
+            raw.append((p.string(), True))
+            i += p.pos
+        else:
+            j = i
+            while j < len(text) and text[j] not in " \t":
+                j += 1
+            raw.append((text[i:j], False))
+            i = j
+    kind = raw[0][0]
+    for t, quoted in raw[1:]:
+        if not quoted and "=" in t and not t.startswith("="):
+            name, value = t.split("=", 1)
+            is_string = len(value) >= 2 and value[0] == value[-1] == '"'
+            options[name] = _word(value[1:-1] if is_string else value, is_string)
+        else:
+            words.append(_word(t, quoted))
+    return kind, words, options
+
+
+def load_entries(path: Path, inputs: tuple[str, ...] = ()) -> list[Entry]:
+    """The entries of one file, in order. inputs are names the setups may use, given when each is run."""
+    entries: list[Entry] = []
     lines: list[_Line] = []
 
     def finish() -> None:
         if lines:
-            scenes[-1].setup, _ = _block(lines, 0, lines[0].indent, set())
+            entries[-1].setup, _ = _block(lines, 0, lines[0].indent, set(inputs))
             lines.clear()
 
     # latin-1: one character per byte, as the C++ reads it
@@ -520,23 +561,28 @@ def load_scenes(path: Path) -> list[Scene]:
                 continue
             if len(stripped) == len(text):  # a header starts the line
                 finish()
-                words = _header_words(text, where)
-                if len(words) < 3 or words[0] != "scene":
-                    raise SceneError(f'{where}: wanted scene "name" "line" [fighting] [by_mob] [seeds=N]')
-                sc = Scene(words[1], words[2], where=where)
-                for flag in words[3:]:
-                    if flag == "fighting":
-                        sc.fighting = True
-                    elif flag == "by_mob":
-                        sc.by_mob = True
-                    elif flag.startswith("seeds="):
-                        sc.seeds = int(flag[6:])
-                    else:
-                        raise SceneError(f"{where}: unknown flag {flag}")
-                scenes.append(sc)
+                kind, words, options = _header(text, where)
+                entries.append(Entry(kind, words, options, where=where))
                 continue
-            if not scenes:
-                raise SceneError(f"{where}: a setup line before any scene")
+            if not entries:
+                raise SceneError(f"{where}: a setup line before any entry")
             lines.append(_Line(len(text) - len(stripped), stripped, n, where))
     finish()
+    return entries
+
+
+def load_scenes(path: Path) -> list[Scene]:
+    """The scenes of one file, in order."""
+    scenes: list[Scene] = []
+    for e in load_entries(path):
+        strings = [w for w in e.words if isinstance(w, str)]
+        flags = e.names()
+        if e.kind != "scene" or len(strings) != 2 or len(e.words) != 2 + len(flags):
+            raise SceneError(f'{e.where}: wanted scene "name" "line" [fighting] [by_mob] [seeds=N]')
+        if flags - {"fighting", "by_mob"}:
+            raise SceneError(f"{e.where}: unknown flag {sorted(flags - {'fighting', 'by_mob'})[0]}")
+        seeds = e.options.get("seeds", 0)
+        if not isinstance(seeds, int) or set(e.options) - {"seeds"}:
+            raise SceneError(f"{e.where}: unknown option")
+        scenes.append(Scene(strings[0], strings[1], "fighting" in flags, "by_mob" in flags, seeds, e.setup, e.where))
     return scenes
