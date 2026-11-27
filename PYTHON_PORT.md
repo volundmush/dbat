@@ -120,7 +120,22 @@ These suspend some of the §3 ground rules until Step 1 ends.
     (`data/assets.sqlite3` and `data/state/state-2023…`). `[OPEN]` Andrew:
     are these leftovers that can be deleted?
 - **Formatting.** A port of the game's `printf`- and `std::format`-style
-  output, checked against golden strings, so spacing and padding match.
+  output, checked against golden strings, so spacing and padding match. The
+  fixtures (`py/tests/golden/format.jsonl`) apply all 96 specs the C++ uses
+  to ints, int64s, unsigned values, doubles, strings, chars and bools. Known
+  differences from Python's `format()`: `{}` on a double gives `100`, not
+  `100.0`; a bool gives `true` or `false`; a `char` prints as a character.
+- **Character classes.** The C++ `isspace`, `isdigit`, `tolower` and friends
+  run in the C locale, where no byte from 0x80 up is a space, digit or letter.
+  Python's `str.isspace()`, `str.lower()` and the like follow Unicode
+  (`"\xa0".isspace()` is `True`). The port uses ASCII-only helpers. The
+  fixtures include `\xa0` and `\x85` inputs to catch it.
+- `[OPEN]` **Bytes or characters?** The C++ counts *bytes*: the widths and
+  precisions in `{:<20.20}`, `count_color_chars`, and `colourize`'s `maxlen`.
+  If the Python decodes text as UTF-8, `"über"` is 4 characters but 5 bytes,
+  so padding and truncation differ for non-ASCII text. Today's data is all
+  ASCII (§0.1), so this only affects player input. The fixtures include UTF-8
+  and latin-1 cases so either choice gets checked.
 - **Constant tables** (flags, races, senseis, skills, messages): generate them
   from the C++ headers with a script (clang is installed), rather than
   retyping thousands of entries. The generated Python is checked in, and the
@@ -1042,7 +1057,7 @@ bottom of the stack up, so every layer is proven before anything depends on it.
 
 | # | Milestone | Done when |
 |---|---|---|
-| P0 | Setup: the `py/` project and tooling (§4.0). C++ side, in this order (decided): the golden-fixture printer as a warm-up, then the scene cases as data (§8.1a) | C++ transcripts unchanged after the conversion. The Python harness reads the scene files and runs an empty case list |
+| P0 (in progress) | Setup: the `py/` project and tooling (§4.0). C++ side, in this order (decided): the golden-fixture printer as a warm-up, then the scene cases as data (§8.1a) | C++ transcripts unchanged after the conversion. The Python harness reads the scene files and runs an empty case list |
 | P1 | Foundations: RNG, C integer helpers, formatting, colour codes, string utilities, the flag, enum and vnum types, generated constant tables | Golden fixtures match |
 | P2 | File I/O: every loader and saver (world, players, accounts, etc files, boards, houses) | `verify.sh`-equivalent: same `statedump.txt`, byte-identical saves |
 | P3 | World: the boot sequence, zone resets, the entity lifecycle (create, move, extract), the game world | The boot `statedump.txt` matches after N zone resets |
@@ -1051,6 +1066,15 @@ bottom of the stack up, so every layer is proven before anything depends on it.
 | P6 | Network, nanny, chargen, accounts, main loop, pulses | Login journeys match. Bot journals replay with the same fingerprints |
 | P7 | OLC and copyover (§0.2) | `test_olc` transcripts match |
 | P8 | Cut-over: Python becomes the live server. The C++ is frozen as the reference | A trial run on a copy of the real data, then the switch |
+
+**Progress.** *2026-11-27:* the golden-fixture printer is done.
+`libs/dbat/tests/golden.cpp` (`dbat_golden`) writes 6,051 cases to
+`py/tests/golden/`: rng 123, cint 449, strings 877, args 124, format 3,958,
+colour 520. `tools/golden.sh` regenerates them, and `--check` confirms
+they're current. The output is identical in the debug and ASan/UBSan builds.
+The `py/` project is set up (uv, ruff, pyright strict, pytest), with a
+fixture loader (`py/tests/golden.py`) and checks that the files are well
+formed. Next: the scene cases as data (§8.1a).
 
 Resource checks (§3) run from P3 on: memory with the full world loaded,
 compared with the C++ server.
@@ -1070,6 +1094,18 @@ compared with the C++ server.
 - Quirks known from the C++ refactors, to fix in the port (§3): 15 flag mix-ups
   from the flags plan, plus those in the strings, bools, arrays and vnums
   plans. `[TODO]` Collect them here in one list.
+
+- **`search_replace()` loops for ever if the replacement contains the search
+  text** (`stringutils.cpp:128`). It searches on from `pos - (find.size() - 1)`,
+  which doesn't move past its own replacement, so `("aaa", "a", "aa")` never
+  ends. Found by the golden-fixture printer (2026-11-27). None of today's
+  callers can trigger it: the map's glyph table and the whisper code were
+  written to avoid it. But `%echoaround%`/`mechoaround` (name → `$n`) and emote
+  markup (name → `$N`) would hang the server on a name of exactly `$`, `n`,
+  `$n`, `N` or `$N`. A mob's short description could be one of those. Step 1
+  has to decide what the port does here, since a hang can't usefully be
+  copied. Suggestion: replace left to right without rescanning the
+  replacement, which gives identical results for every input that terminates.
 
 ### Quirks fixed
 

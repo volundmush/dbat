@@ -69,6 +69,11 @@ target_compile_options(dbat_test_io PRIVATE ${DBAT_CXX_FLAGS})
 target_link_libraries(dbat_test_io PRIVATE dbat::dbat)
 add_test(NAME io COMMAND dbat_test_io)
 
+# Golden fixtures for the Python port (PYTHON_PORT.md): tools/golden.sh writes them to py/tests/golden/
+add_executable(dbat_golden tests/golden.cpp)
+target_compile_options(dbat_golden PRIVATE ${DBAT_CXX_FLAGS})
+target_link_libraries(dbat_golden PRIVATE dbat::dbat)
+
 add_library(dbat_test_harness STATIC tests/harness.cpp)
 target_compile_options(dbat_test_harness PRIVATE ${DBAT_CXX_FLAGS})
 target_compile_definitions(dbat_test_harness PRIVATE DBAT_TEST_FIXTURE="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/world")

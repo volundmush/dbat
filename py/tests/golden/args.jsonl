@@ -1,0 +1,124 @@
+{"f":"take_arg","a":[""],"r":[""],"rest":[""]}
+{"f":"take_arg","a":["   "],"r":[""],"rest":[""]}
+{"f":"take_arg","a":["look"],"r":["look"],"rest":[""]}
+{"f":"take_arg","a":["get sword"],"r":["get","sword"],"rest":[" sword",""]}
+{"f":"take_arg","a":["get the sword from the bag"],"r":["get","sword","bag"],"rest":[" the sword from the bag"," from the bag",""]}
+{"f":"take_arg","a":["put sword in bag"],"r":["put","sword","bag"],"rest":[" sword in bag"," in bag",""]}
+{"f":"take_arg","a":["GIVE 10 Gold TO goku"],"r":["give","10","gold","goku"],"rest":[" 10 Gold TO goku"," Gold TO goku"," TO goku",""]}
+{"f":"take_arg","a":["  kill   goku  "],"r":["kill","goku",""],"rest":["   goku  ","  ",""]}
+{"f":"take_arg","a":["say hello there"],"r":["say","hello","there"],"rest":[" hello there"," there",""]}
+{"f":"take_arg","a":["\"two words\" next"],"r":["\"two","words\"","next"],"rest":[" words\" next"," next",""]}
+{"f":"take_arg","a":["\"unclosed"],"r":["\"unclosed"],"rest":[""]}
+{"f":"take_arg","a":["\"\" empty"],"r":["\"\"","empty"],"rest":[" empty",""]}
+{"f":"take_arg","a":["into into into x"],"r":["x"],"rest":[""]}
+{"f":"take_arg","a":["at the to on"],"r":[""],"rest":[""]}
+{"f":"take_arg","a":["tell goku \"hi\""],"r":["tell","goku","\"hi\""],"rest":[" goku \"hi\""," \"hi\"",""]}
+{"f":"take_arg","a":["\u0009get\u0009all.sword\u000d"],"r":["get","all.sword",""],"rest":["\u0009all.sword\u000d","\u000d",""]}
+{"f":"take_arg","a":["\u00a0spaced"],"r":["\u00a0spaced"],"rest":[""]}
+{"f":"take_arg","a":["get\u00a0sword"],"r":["get\u00a0sword"],"rest":[""]}
+{"f":"take_arg","a":["1.sword 2.goku"],"r":["1.sword","2.goku"],"rest":[" 2.goku",""]}
+{"f":"take_arg","a":["a an self me all"],"r":["a","an","self","me","all"],"rest":[" an self me all"," self me all"," me all"," all",""]}
+{"f":"take_word","a":[""],"r":[""],"rest":[""]}
+{"f":"take_word","a":["   "],"r":[""],"rest":[""]}
+{"f":"take_word","a":["look"],"r":["look"],"rest":[""]}
+{"f":"take_word","a":["get sword"],"r":["get","sword"],"rest":[" sword",""]}
+{"f":"take_word","a":["get the sword from the bag"],"r":["get","the","sword","from","the","bag"],"rest":[" the sword from the bag"," sword from the bag"," from the bag"," the bag"," bag",""]}
+{"f":"take_word","a":["put sword in bag"],"r":["put","sword","in","bag"],"rest":[" sword in bag"," in bag"," bag",""]}
+{"f":"take_word","a":["GIVE 10 Gold TO goku"],"r":["give","10","gold","to","goku"],"rest":[" 10 Gold TO goku"," Gold TO goku"," TO goku"," goku",""]}
+{"f":"take_word","a":["  kill   goku  "],"r":["kill","goku",""],"rest":["   goku  ","  ",""]}
+{"f":"take_word","a":["say hello there"],"r":["say","hello","there"],"rest":[" hello there"," there",""]}
+{"f":"take_word","a":["\"two words\" next"],"r":["\"two","words\"","next"],"rest":[" words\" next"," next",""]}
+{"f":"take_word","a":["\"unclosed"],"r":["\"unclosed"],"rest":[""]}
+{"f":"take_word","a":["\"\" empty"],"r":["\"\"","empty"],"rest":[" empty",""]}
+{"f":"take_word","a":["into into into x"],"r":["into","into","into","x"],"rest":[" into into x"," into x"," x",""]}
+{"f":"take_word","a":["at the to on"],"r":["at","the","to","on"],"rest":[" the to on"," to on"," on",""]}
+{"f":"take_word","a":["tell goku \"hi\""],"r":["tell","goku","\"hi\""],"rest":[" goku \"hi\""," \"hi\"",""]}
+{"f":"take_word","a":["\u0009get\u0009all.sword\u000d"],"r":["get","all.sword",""],"rest":["\u0009all.sword\u000d","\u000d",""]}
+{"f":"take_word","a":["\u00a0spaced"],"r":["\u00a0spaced"],"rest":[""]}
+{"f":"take_word","a":["get\u00a0sword"],"r":["get\u00a0sword"],"rest":[""]}
+{"f":"take_word","a":["1.sword 2.goku"],"r":["1.sword","2.goku"],"rest":[" 2.goku",""]}
+{"f":"take_word","a":["a an self me all"],"r":["a","an","self","me","all"],"rest":[" an self me all"," self me all"," me all"," all",""]}
+{"f":"take_quoted","a":[""],"r":[""],"rest":[""]}
+{"f":"take_quoted","a":["   "],"r":[""],"rest":[""]}
+{"f":"take_quoted","a":["look"],"r":["look"],"rest":[""]}
+{"f":"take_quoted","a":["get sword"],"r":["get","sword"],"rest":[" sword",""]}
+{"f":"take_quoted","a":["get the sword from the bag"],"r":["get","the","sword","from","the","bag"],"rest":[" the sword from the bag"," sword from the bag"," from the bag"," the bag"," bag",""]}
+{"f":"take_quoted","a":["put sword in bag"],"r":["put","sword","in","bag"],"rest":[" sword in bag"," in bag"," bag",""]}
+{"f":"take_quoted","a":["GIVE 10 Gold TO goku"],"r":["give","10","gold","to","goku"],"rest":[" 10 Gold TO goku"," Gold TO goku"," TO goku"," goku",""]}
+{"f":"take_quoted","a":["  kill   goku  "],"r":["kill","goku",""],"rest":["   goku  ","  ",""]}
+{"f":"take_quoted","a":["say hello there"],"r":["say","hello","there"],"rest":[" hello there"," there",""]}
+{"f":"take_quoted","a":["\"two words\" next"],"r":["two words","next"],"rest":[" next",""]}
+{"f":"take_quoted","a":["\"unclosed"],"r":["unclosed"],"rest":[""]}
+{"f":"take_quoted","a":["\"\" empty"],"r":["","empty"],"rest":[" empty",""]}
+{"f":"take_quoted","a":["into into into x"],"r":["into","into","into","x"],"rest":[" into into x"," into x"," x",""]}
+{"f":"take_quoted","a":["at the to on"],"r":["at","the","to","on"],"rest":[" the to on"," to on"," on",""]}
+{"f":"take_quoted","a":["tell goku \"hi\""],"r":["tell","goku","hi"],"rest":[" goku \"hi\""," \"hi\"",""]}
+{"f":"take_quoted","a":["\u0009get\u0009all.sword\u000d"],"r":["get","all.sword",""],"rest":["\u0009all.sword\u000d","\u000d",""]}
+{"f":"take_quoted","a":["\u00a0spaced"],"r":["\u00a0spaced"],"rest":[""]}
+{"f":"take_quoted","a":["get\u00a0sword"],"r":["get\u00a0sword"],"rest":[""]}
+{"f":"take_quoted","a":["1.sword 2.goku"],"r":["1.sword","2.goku"],"rest":[" 2.goku",""]}
+{"f":"take_quoted","a":["a an self me all"],"r":["a","an","self","me","all"],"rest":[" an self me all"," self me all"," me all"," all",""]}
+{"f":"skip_spaces","a":[""],"r":""}
+{"f":"skip_spaces","a":["   "],"r":""}
+{"f":"skip_spaces","a":["look"],"r":"look"}
+{"f":"skip_spaces","a":["get sword"],"r":"get sword"}
+{"f":"skip_spaces","a":["get the sword from the bag"],"r":"get the sword from the bag"}
+{"f":"skip_spaces","a":["put sword in bag"],"r":"put sword in bag"}
+{"f":"skip_spaces","a":["GIVE 10 Gold TO goku"],"r":"GIVE 10 Gold TO goku"}
+{"f":"skip_spaces","a":["  kill   goku  "],"r":"kill   goku  "}
+{"f":"skip_spaces","a":["say hello there"],"r":"say hello there"}
+{"f":"skip_spaces","a":["\"two words\" next"],"r":"\"two words\" next"}
+{"f":"skip_spaces","a":["\"unclosed"],"r":"\"unclosed"}
+{"f":"skip_spaces","a":["\"\" empty"],"r":"\"\" empty"}
+{"f":"skip_spaces","a":["into into into x"],"r":"into into into x"}
+{"f":"skip_spaces","a":["at the to on"],"r":"at the to on"}
+{"f":"skip_spaces","a":["tell goku \"hi\""],"r":"tell goku \"hi\""}
+{"f":"skip_spaces","a":["\u0009get\u0009all.sword\u000d"],"r":"get\u0009all.sword\u000d"}
+{"f":"skip_spaces","a":["\u00a0spaced"],"r":"\u00a0spaced"}
+{"f":"skip_spaces","a":["get\u00a0sword"],"r":"get\u00a0sword"}
+{"f":"skip_spaces","a":["1.sword 2.goku"],"r":"1.sword 2.goku"}
+{"f":"skip_spaces","a":["a an self me all"],"r":"a an self me all"}
+{"f":"is_fill_word","a":["in"],"r":true}
+{"f":"is_reserved_word","a":["in"],"r":false}
+{"f":"is_fill_word","a":["IN"],"r":true}
+{"f":"is_reserved_word","a":["IN"],"r":false}
+{"f":"is_fill_word","a":["into"],"r":true}
+{"f":"is_reserved_word","a":["into"],"r":false}
+{"f":"is_fill_word","a":["from"],"r":true}
+{"f":"is_reserved_word","a":["from"],"r":false}
+{"f":"is_fill_word","a":["with"],"r":true}
+{"f":"is_reserved_word","a":["with"],"r":false}
+{"f":"is_fill_word","a":["the"],"r":true}
+{"f":"is_reserved_word","a":["the"],"r":false}
+{"f":"is_fill_word","a":["on"],"r":true}
+{"f":"is_reserved_word","a":["on"],"r":false}
+{"f":"is_fill_word","a":["at"],"r":true}
+{"f":"is_reserved_word","a":["at"],"r":false}
+{"f":"is_fill_word","a":["to"],"r":true}
+{"f":"is_reserved_word","a":["to"],"r":false}
+{"f":"is_fill_word","a":[""],"r":false}
+{"f":"is_reserved_word","a":[""],"r":false}
+{"f":"is_fill_word","a":["a"],"r":false}
+{"f":"is_reserved_word","a":["a"],"r":true}
+{"f":"is_fill_word","a":["an"],"r":false}
+{"f":"is_reserved_word","a":["an"],"r":true}
+{"f":"is_fill_word","a":["self"],"r":false}
+{"f":"is_reserved_word","a":["self"],"r":true}
+{"f":"is_fill_word","a":["me"],"r":false}
+{"f":"is_reserved_word","a":["me"],"r":true}
+{"f":"is_fill_word","a":["all"],"r":false}
+{"f":"is_reserved_word","a":["all"],"r":true}
+{"f":"is_fill_word","a":["room"],"r":false}
+{"f":"is_reserved_word","a":["room"],"r":true}
+{"f":"is_fill_word","a":["someone"],"r":false}
+{"f":"is_reserved_word","a":["someone"],"r":true}
+{"f":"is_fill_word","a":["something"],"r":false}
+{"f":"is_reserved_word","a":["something"],"r":true}
+{"f":"is_fill_word","a":["Someone"],"r":false}
+{"f":"is_reserved_word","a":["Someone"],"r":true}
+{"f":"is_fill_word","a":["sword"],"r":false}
+{"f":"is_reserved_word","a":["sword"],"r":false}
+{"f":"is_fill_word","a":["int"],"r":false}
+{"f":"is_reserved_word","a":["int"],"r":false}
+{"f":"is_fill_word","a":["th"],"r":false}
+{"f":"is_reserved_word","a":["th"],"r":false}
