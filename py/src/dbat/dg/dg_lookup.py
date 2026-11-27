@@ -82,3 +82,11 @@ def dg_new_mob_uid(g: GameWorld) -> int:
 
 def dg_new_obj_uid(g: GameWorld) -> int:
     return _next_uid(g, "max_obj_id", OBJ_ID_BASE, OBJ_ID_MAX, "object")
+
+
+def str_str(cs: str, ct: str) -> bool:
+    """Whether ct is in cs, ignoring case. quirk: after a partial match the search goes on from where it failed, not
+    from the next character."""
+    from dbat.dg.dg_triggers import find_nocase
+
+    return find_nocase(cs, ct) != -1

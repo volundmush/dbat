@@ -1,12 +1,14 @@
 """Every trigger in a world, each run on its own, as libs/dbat/tests/test_scripts.cpp runs them, and compared with its
 transcript (PYTHON_PORT.md §9.1, P4):
 
-    python -m dbat.harness.scripts TRANSCRIPT [--world DIR | --synthetic] [VNUM-PREFIX]
+    python -m dbat.harness.scripts TRANSCRIPT [--world DIR | --synthetic] [--stubbed] [VNUM-PREFIX]
 
-TRANSCRIPT is what `dbat_test_scripts --transcript FILE` wrote, with the same options. Each case is run in a process
-of its own (forked after the boot, as the C++ forks), and is the same, different, or pending: it reached something the
-port doesn't have yet (NotImplementedError), and comes back when that is ported (P5 for the game's commands). The
-report gives the counts and each different case's first different line; it exits 0 if none is different.
+TRANSCRIPT is what `dbat_test_scripts --transcript FILE` wrote, with the same options; --stubbed is for one that
+tools/scripts_ref.sh made, with every script run as if it were empty (dbat.dg.run.stubbed). Each case is run in a
+process of its own (forked after the boot, as the C++ forks), and is the same, different, or pending: it reached
+something the port doesn't have yet (NotImplementedError), and comes back when that is ported (P5 for the game's
+commands). The report gives the counts and each different case's first different line; it exits 0 if none is
+different.
 
 What a case does is the C++ driver's, line for line: the trigger goes on a stand-in owner of its kind with every other
 trigger taken off, where players called Actor and Witness stand; each of its types is fired through the game's own
@@ -30,8 +32,10 @@ from dbat.consts import (
     MOB_TRIGGER,
     NEW_OBJ_FILES,
     OBJ_TRIGGER,
+    PASSES_PER_SEC,
     PLR_FILE,
     SCRIPT_VARS_FILE,
+    SECS_PER_MUD_DAY,
     mob_trig,
     obj_trig,
     ocmd_where,
@@ -40,7 +44,9 @@ from dbat.consts import (
 from dbat.db.fileop import player_path
 from dbat.db.players.script_vars import save_char_vars
 from dbat.dg import dg_triggers as T
-from dbat.dg.dg_event import queue_empty
+from dbat.dg import run as dg_run
+from dbat.dg.dg_event import event_process, queue_empty
+from dbat.dg.dg_scripts import check_time_triggers, script_trigger_check
 from dbat.entities.character_utils import char_get_name
 from dbat.entities.characters import read_mobile
 from dbat.entities.objects import read_object
@@ -235,11 +241,32 @@ def _player_in(g: GameWorld, name: str, admlevel: int, room: room_vnum) -> char_
 # ---- Running the queue --------------------------------------------------------------------------------------------
 
 
+MAX_EVENTS = 400  # events run after one firing
+MAX_WAIT = 2 * SECS_PER_MUD_DAY * PASSES_PER_SEC  # two game days of pulses
+
+
+def _next_due(g: GameWorld) -> int:
+    assert g.event_q is not None
+    due = -1
+    for head in g.event_q.head:
+        if head is not None and (due < 0 or head.key < due):
+            due = head.key
+    return due
+
+
 def _run_queue(g: GameWorld, out: list[str]) -> None:
-    """Runs the waiting scripts as their waits come due, until none waits or a limit is reached. (Events come with the
-    engine, P4b: until then the queue is always empty.)"""
+    """Runs the waiting scripts as their waits come due, until none waits or a limit is reached."""
+    start = g.pulse
+    n = 0
+    while n < MAX_EVENTS and not queue_empty(g):
+        due = _next_due(g)
+        if due > start + MAX_WAIT:
+            break
+        g.pulse = max(g.pulse, due)
+        event_process(g)
+        n += 1
     if not queue_empty(g):
-        raise NotImplementedError("running the event queue (event_process()): P4b")
+        out.append(str_format("(still waiting after {:d} events, {:d} pulses)\n", n, g.pulse - start))
 
 
 # ---- Firing -------------------------------------------------------------------------------------------------------
@@ -511,9 +538,13 @@ def play(g: GameWorld, t: trigger) -> str:
         _run_queue(g, out)
     # and as the game's own pulse finds random and time triggers
     if (t.types & _bit(mob_trig.random)) and _owner_here(g, s):
-        raise NotImplementedError("the random check (script_trigger_check()): P4d")
+        out.append("-- the random check\n")
+        script_trigger_check(g)
+        _run_queue(g, out)
     if (t.types & _bit(mob_trig.time)) and _owner_here(g, s):
-        raise NotImplementedError("the time check (check_time_triggers()): P4d")
+        out.append("-- the time check\n")
+        check_time_triggers(g)
+        _run_queue(g, out)
 
     assert s.actor is not None and s.witness is not None
     out.append(th.th_write_case_record(g, [s.actor, s.witness], False))
@@ -588,15 +619,22 @@ def _read_transcript(path: str) -> dict[int, tuple[int, str]]:
     return cases
 
 
-def run(transcript: str, world: str | None, synthetic: bool, only: str | None) -> tuple[list[str], bool]:
+def run(
+    transcript: str, world: str | None, synthetic: bool, only: str | None, stubbed: bool = False
+) -> tuple[list[str], bool]:
     global synthetic_zone, saved_variables
+    dg_run.stubbed = stubbed
     theirs = _read_transcript(os.path.abspath(transcript))
     th.th_use_world(os.path.abspath(world) if world else None)
     synthetic_zone = 3 if synthetic else -1
     saved_variables = synthetic
     th.th_before_boot(add_synthetic_triggers if synthetic else strip_zone_commands)
     here = os.getcwd()
-    g = th.th_boot_at(TRANSCRIPT_TIME)
+    try:
+        g = th.th_boot_at(TRANSCRIPT_TIME)
+    except NotImplementedError as e:  # the boot's own triggers reached something not yet ported
+        os.chdir(here)
+        return [f"every case pending: the boot reached {e}"], True
     try:
         # The stopped clock can come before a world's own saved game time, which leaves the day and month negative;
         # the same afternoon everywhere, then, as the fixture has.
@@ -640,6 +678,7 @@ def main() -> int:
     args = sys.argv[1:]
     world = None
     synthetic = False
+    stubbed = False
     while len(args) > 1 and args[1].startswith("--"):
         if args[1] == "--world":
             world = args[2]
@@ -647,13 +686,16 @@ def main() -> int:
         elif args[1] == "--synthetic":
             synthetic = True
             del args[1]
+        elif args[1] == "--stubbed":
+            stubbed = True
+            del args[1]
         else:
             print(__doc__, file=sys.stderr)
             return 2
     if not args:
         print(__doc__, file=sys.stderr)
         return 2
-    report, ok = run(args[0], world, synthetic, args[1] if len(args) > 1 else None)
+    report, ok = run(args[0], world, synthetic, args[1] if len(args) > 1 else None, stubbed)
     print("\n".join(report))
     return 0 if ok else 1
 

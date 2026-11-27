@@ -60,6 +60,13 @@ class var_store:
         self._vars.remove(v)
         return True
 
+    def erase_variable(self, v: variable) -> None:
+        """Removes this one, which find() gave."""
+        for i, mine in enumerate(self._vars):
+            if mine is v:
+                del self._vars[i]
+                return
+
     def empty(self) -> bool:
         return not self._vars
 

@@ -35,5 +35,5 @@ def test_no_case_differs(name: str, world: str | None, synthetic: bool) -> None:
     path = Path(DIR) / name
     if not path.exists():
         pytest.skip(f"no {path}")
-    report, ok = run(str(path), world, synthetic, None)
+    report, ok = run(str(path), world, synthetic, None, stubbed=True)
     assert ok, "\n".join(report)

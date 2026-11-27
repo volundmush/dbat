@@ -11,8 +11,6 @@ from dbat.consts import (
     ADMLVL_IMMORT,
     NUM_OF_DIRS,
     NUM_WEARS,
-    OBJ_ID_BASE,
-    OBJ_ID_MAX,
     SCRIPT_ERROR_CODE,
     TRIG_NEW,
     UID_CHAR,
@@ -205,13 +203,10 @@ def valid_dg_target(g: GameWorld, ch: char_data, gods: dg_gods) -> bool:
 
 
 def find_obj(g: GameWorld, n: int) -> obj_data | None:
-    """(dg_lookup.cpp) The object of UID n."""
-    if n < OBJ_ID_BASE or n > OBJ_ID_MAX:
-        return None
-    obj = obj_by_id(g, n)
-    if obj is None:
-        raise NotImplementedError("logging an object's id that isn't found (dg_context()): P4b")
-    return obj
+    """(dg_lookup.cpp) The object of UID n: dbat.dg.dg_find.find_obj()."""
+    from dbat.dg.dg_find import find_obj as found
+
+    return found(g, n)
 
 
 def _set_direction(t: trig_data, dir_: int, coming_from: bool) -> None:

@@ -39,6 +39,7 @@ from dbat.db.world.rooms import save_rooms
 from dbat.db.world.shops import save_shops
 from dbat.db.world.triggers import save_triggers
 from dbat.db.world.zones import save_zone
+from dbat.dg import run as dg_run
 from dbat.entities.assemblies import assemblySaveAssemblies
 from dbat.entities.characters import clear_char
 from dbat.entities.game_world import game_world_create
@@ -173,6 +174,7 @@ def run(ref: Path, out: Path) -> tuple[list[str], bool]:
     try:
         with open("boot.log", "w", encoding="utf-8") as log:
             set_logfile(log)
+            dg_run.stubbed = True  # tools/py_ref.sh patches the C++'s run_trigger() to return 1
             g = game_world_create()
             g.config_info.CONFFILE = CONFIG_FILE  # main(): the config, before the boot
             load_config(g)

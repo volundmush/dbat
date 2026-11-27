@@ -1708,9 +1708,49 @@ files as hashes, rooms, the log).
 - Pending, as planned: the random and time checks (P4d), and what reaches
   the game's fights, equipment slots, spells' names and arena (P5).
 
-Next: P4b, the engine: the run state and `wait` (with the event queue),
-variables and `var_subst`, `eval`, and the language's own commands. Its
-cases are checked against the real transcripts.
+*Then:* P4b's code is in, but **its check has to wait for P4c.** Every
+script in the fixture and the synthetic set uses the owner's commands
+(`%echo%` and the rest). The fixture's room reset trigger 365 also fires
+during the boot and runs `wecho` there. So against the unstubbed
+transcripts the boot itself stops at a room command, and no case runs yet.
+The stubbed transcripts and every reference still match (scripts are
+stubbed there, as in the C++).
+- Ported:
+  - `dg/run.py`: the runner (frames for the script, an if's branch, a
+    while's body and a switch's cases), the 40-pass rest and the
+    5,000-pass limit, `script_driver` with `g.dg_ctx`, and
+    `run_state.next_line`/`opened_at` for tstat;
+  - `dg/dg_event.py`: the event queue whole (ten lists by key);
+  - `dg/dg_scripts.py`: the DG commands (`set`, `eval`, `wait`, `global`,
+    `context`, `remote`, `rdelete`, `return`, `unset`, `extract`,
+    `dg_letter`, `makeuid`, `attach`, `detach`, `halt`, `nop`, `version`),
+    the waits, and the random and time checks (P4d's, brought forward);
+  - `dg/dg_variables.py`, `dg/dg_eval.py` and `dg/fields.py`: `var_subst`,
+    the special variables, the text fields, eval with its wrapping int64
+    arithmetic, and the character, object and room fields;
+  - `dg/dg_find.py`: the rest of `dg_lookup.cpp` and `owner.cpp`;
+  - `dg/errors.py`: the script error context and `script_log`.
+- Still raising, for P4c: `dg_cast`, `dg_affect`, and the objects' and
+  rooms' command interpreters. The fields that need the game's rules
+  (`hitp`, `mana`, `move` and `exp` with an argument, `skill`, `skillset`,
+  `tnl`) raise for P5.
+- **The stub is now a switch.** `dbat.dg.run.stubbed` makes `_run_trigger`
+  return 1 at once, as the patched C++ does. `dbat.harness.reference` sets
+  it, and `dbat.harness.scripts --stubbed` (used by `tests/test_scripts.py`)
+  sets it for the stubbed transcripts.
+- The harness's `_run_queue` is the C++'s: up to 400 events or two game
+  days, then "(still waiting after ...)". It also runs the random and time
+  checks as the C++ driver does.
+- If the boot reaches something unported, the harness reports every case
+  as pending, instead of crashing.
+
+`[PROPOSED]` P4b and P4c are checked together, starting with the room
+commands so that the boot gets through.
+
+Next: P4c, the script commands: `dg_comm` (`sub_write`, `send_to_zone`),
+the rooms' commands first (the boot needs `wecho`), then the objects' and
+mobs' commands, `dg_misc` (`dg_cast`, `dg_affect`, the door fields,
+`script_damage`), and `act()` whole.
 
 ### 9.2 Step 2 phases
 

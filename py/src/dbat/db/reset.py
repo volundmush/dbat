@@ -385,7 +385,7 @@ def reset_zone(g: GameWorld, zone: zone_data) -> None:
     post_reset(zone.number)
 
 
-def is_empty(g: GameWorld, zone_nr: zone_data) -> bool:
+def is_empty(g: GameWorld, zone_nr: zone_data | None) -> bool:
     """For zone_update(): whether the zone is free of players (an immortal with nohassle on doesn't count). Players
     are found by their descriptors, which come with networking."""
     if g.descriptors.size():
