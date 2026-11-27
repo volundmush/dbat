@@ -28,6 +28,7 @@ __all__ = [
     "clean_pfiles",
     "create_entry",
     "get_id_by_name",
+    "get_name_by_id",
     "get_ptable_by_name",
     "remove_player",
     "save_player_index",
@@ -118,6 +119,13 @@ def get_ptable_by_name(g: GameWorld, name: str) -> int:
         if str_eq_nocase(g.player_table[i].name, name):
             return i
     return -1
+
+
+def get_name_by_id(g: GameWorld, id_: int) -> str | None:
+    for i in range(g.top_of_p_table + 1):
+        if g.player_table[i].id == id_:
+            return g.player_table[i].name
+    return None
 
 
 def get_id_by_name(g: GameWorld, name: str) -> int:

@@ -12,17 +12,20 @@ from __future__ import annotations
 
 import filecmp
 import os
-import re
 import shutil
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
-from dbat.consts import CONFIG_FILE, NEW_OBJ_FILES, RENT_RENTED, RENT_TIMEDOUT
+from dbat.consts import CONFIG_FILE
+from dbat.db.boards import save_board
 from dbat.db.db import boot_db
 from dbat.db.etc.auction import auc_save
 from dbat.db.etc.config_file import load_config
+from dbat.db.etc.hcontrol import House_save_control
 from dbat.db.etc.time_file import save_mud_time
-from dbat.db.fileop import player_path
+from dbat.db.house import House_save_all
+from dbat.db.objsave import Crash_crashsave, Crash_load
 from dbat.db.players.aliases import read_aliases, write_aliases
 from dbat.db.players.index import save_player_index
 from dbat.db.players.pfile import load_char, save_char
@@ -39,8 +42,6 @@ from dbat.entities.characters import clear_char
 from dbat.entities.game_world import game_world_create
 from dbat.harness.statedump import section_of, state_dump
 from dbat.io.files import read_text
-from dbat.io.load_error import load_error
-from dbat.io.reader import fields, line_cursor, text_reader
 from dbat.net.accounts import save_account, userLoad
 from dbat.olc.cedit import save_config
 from dbat.structs import GameWorld, char_data, descriptor_data, player_special_data
@@ -59,6 +60,11 @@ SAVED_TREES = [
     ("plrvars", ".mem"),
     ("plralias", ".alias"),
     ("user", ".usr"),
+    ("etc/boards", ""),
+    ("plrobjs", ".new"),
+    ("plrobjs", ".bak"),
+    ("house", ".house"),
+    ("house", ".bak"),
 ]
 
 # The saved files the port writes so far, by directory and suffix
@@ -78,6 +84,9 @@ SAVED = [
     ("world/wld", ".wld"),
     ("world/wld", "index"),
     ("etc", "config"),
+    ("etc", "plrmail"),
+    ("etc", "hcontrol"),
+    ("etc", "hcontrol.bak"),
     ("etc", "time"),
     ("etc", "auction"),
     ("etc", "assemblies"),
@@ -86,64 +95,8 @@ SAVED = [
 
 
 # What the port doesn't load yet shows in what it does: until a step is ported, its effects are masked on both sides
-# of the comparison, and the report says so. Each is (the step, what it changes, the masking).
-_ROOM_FLAGS = re.compile(r"^(\d+) (\S+) (\S+ \S+ \S+ -?\d+)$", re.M)  # a .wld room's zone, flags and sector line
-
-
-_HOUSE_BITS = (1 << 11) | (1 << 12) | (1 << 13)  # room_flag house, house_crash and atrium: letters l, m and n
-
-
-def _no_house_flags_dump(lines: list[str]) -> list[str]:
-    """The rooms section without the flags houses set (house, house_crash, atrium) and what rooms hold."""
-    out: list[str] = []
-    for ln in lines:
-        if ln.startswith("  holds"):
-            continue
-        if ln.startswith("room "):
-            words = ln.split(" ")
-            first, rest = words[7].split(",", 1)
-            words[7] = f"{int(first) & ~_HOUSE_BITS},{rest}"
-            ln = " ".join(words)
-        out.append(ln)
-    return out
-
-
-def _no_house_flags_wld(text: str) -> str:
-    def strip(m: re.Match[str]) -> str:
-        letters = m[2] if m[2].isdigit() else "".join(c for c in m[2] if c not in "lmn")
-        return f"{m[1]} {letters or '0'} {m[3]}"
-
-    return _ROOM_FLAGS.sub(strip, text)
-
-
-PENDING = {
-    "statedump rooms": (
-        "P2i",
-        "houses flag their rooms (house, house_crash, atrium) and load their objects into them",
-        _no_house_flags_dump,
-    ),
-    "world/wld": ("P2i", "the flags houses set on their rooms (house, house_crash, atrium)", _no_house_flags_wld),
-}
-
-
-def _crash_load_save(g: GameWorld, pc: char_data) -> None:
-    """Until P2i ports Crash_load(): the save_char() it makes before loading any objects, for a player whose rent
-    file says they rented or timed out. It saves the character a second time, and each save turns the list of their
-    affects around (save_char() takes them off and puts them back on, newest first)."""
-    path = player_path(NEW_OBJ_FILES, pc.name)
-    if path is None:
-        return
-    for name in (path, path + ".bak"):  # the backup only if the file itself can't be read
-        try:
-            reader = text_reader.open(name)
-        except load_error:
-            continue
-        in_ = line_cursor(reader)
-        in_.next()
-        rentcode = fields(in_.line).number(0)
-        if rentcode in (RENT_RENTED, RENT_TIMEDOUT):
-            save_char(g, pc)
-        return
+# of the comparison, and the report says so. Each is (the step, what it changes, the masking). None are left.
+PENDING: dict[str, tuple[str, str, Callable[..., object]]] = {}
 
 
 def roundtrip(g: GameWorld) -> None:
@@ -161,7 +114,8 @@ def roundtrip(g: GameWorld) -> None:
         save_char_vars(g, pc)
         read_aliases(g, pc)
         write_aliases(g, pc)
-        _crash_load_save(g, pc)  # what they carry (Crash_load(), Crash_crashsave()): P2i
+        if Crash_load(g, pc) >= 0:  # and what they carry, in a file of its own
+            Crash_crashsave(g, pc)
     for _, _, names in os.walk("user"):  # every account, by its file's name
         for name in names:
             if name.endswith(".usr"):
@@ -182,6 +136,12 @@ def roundtrip(g: GameWorld) -> None:
     auc_save(g)
     assemblySaveAssemblies(g)
     save_player_index(g)
+    b = g.bboards
+    while b is not None:
+        save_board(g, b)
+        b = b.next
+    House_save_all(g)
+    House_save_control(g)
 
 
 def run(ref: Path, out: Path) -> tuple[list[str], bool]:

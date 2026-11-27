@@ -6,6 +6,31 @@ from __future__ import annotations
 import copy
 
 from dbat.consts import (
+    CLASS_ANDSIX,
+    CLASS_BARDOCK,
+    CLASS_BLACKGUARD,
+    CLASS_DABURA,
+    CLASS_DRAGON_DISCIPLE,
+    CLASS_DUELIST,
+    CLASS_DWARVEN_DEFENDER,
+    CLASS_ELDRITCH_KNIGHT,
+    CLASS_GINYU,
+    CLASS_HIEROPHANT,
+    CLASS_HORIZON_WALKER,
+    CLASS_JINTO,
+    CLASS_KABITO,
+    CLASS_KRANE,
+    CLASS_KURZAK,
+    CLASS_LOREMASTER,
+    CLASS_MYSTIC_THEURGE,
+    CLASS_NAIL,
+    CLASS_PICCOLO,
+    CLASS_ROSHI,
+    CLASS_SHADOWDANCER,
+    CLASS_TAPION,
+    CLASS_THAUMATURGIST,
+    CLASS_TSUNA,
+    NUM_WEARS,
     RACE_ANDROID,
     RACE_ANIMAL,
     RACE_HOSHIJIN,
@@ -37,14 +62,17 @@ from dbat.flag_set import flag_set
 from dbat.structs import GameWorld, alias_data, char_data, mob_index_data, skill_data
 from dbat.util.cfloat import long_double_times
 from dbat.util.cint import cdiv, int8, int64
+from dbat.util.formatting import Formattable, str_format
 from dbat.vnum import mob_vnum
 lazy from dbat.systems.races import race_current_form
 
 __all__ = [
+    "char_aff_flagged",
     "char_aff_set",
     "char_aliases",
     "char_by_id",
     "char_get_class",
+    "char_get_class_ranks",
     "char_get_level",
     "char_get_mob_vnum",
     "char_get_name",
@@ -59,20 +87,48 @@ __all__ = [
     "char_get_suppressed",
     "char_get_user",
     "char_is_android",
+    "char_is_andsix",
     "char_is_animal",
+    "char_is_bardock",
+    "char_is_blackguard",
+    "char_is_dabura",
+    "char_is_dragon_disciple",
+    "char_is_duelist",
+    "char_is_dwarven_defender",
+    "char_is_eldritch_knight",
+    "char_is_evil",
+    "char_is_ginyu",
+    "char_is_good",
+    "char_is_hierophant",
+    "char_is_horizon_walker",
     "char_is_hoshijin",
     "char_is_human",
     "char_is_humanoid",
     "char_is_icer",
+    "char_is_jinto",
+    "char_is_kabito",
     "char_is_konatsu",
+    "char_is_krane",
+    "char_is_kurzak",
+    "char_is_loremaster",
     "char_is_majin",
     "char_is_mob",
+    "char_is_mystic_theurge",
+    "char_is_nail",
+    "char_is_neutral",
     "char_is_npc",
+    "char_is_piccolo",
+    "char_is_roshi",
     "char_is_saiyan",
     "char_is_serpent",
+    "char_is_shadowdancer",
+    "char_is_tapion",
+    "char_is_thaumaturgist",
     "char_is_truffle",
+    "char_is_tsuna",
     "char_mob_set",
     "char_plr_flagged",
+    "char_plr_set",
     "char_reset_aff_abils",
     "char_set_ki",
     "char_set_skills_base",
@@ -82,6 +138,7 @@ __all__ = [
     "char_set_suppressed",
     "char_unlink_from_affect_list",
     "clampHealth",
+    "getCurCarriedWeight",
     "getCurKI",
     "getCurPL",
     "getCurST",
@@ -89,6 +146,7 @@ __all__ = [
     "getEffBasePL",
     "getEffBaseST",
     "getEffMaxPL",
+    "getMaxCarryWeight",
     "getMaxKI",
     "getMaxPL",
     "getMaxPLTrans",
@@ -96,6 +154,8 @@ __all__ = [
     "mob_index_of",
     "mob_proto_of",
     "race_get_size",
+    "send_to_char",
+    "speednar",
 ]
 
 
@@ -375,11 +435,46 @@ def getMaxPL(g: GameWorld, ch: char_data) -> int:
     return total
 
 
+def getMaxCarryWeight(g: GameWorld, ch: char_data) -> int:
+    return max(1, cdiv(getMaxPL(g, ch), 200) + ch.aff_abils.str * 50)
+
+
+def _getCurGearWeight(ch: char_data) -> int:
+    total_weight = 0
+    for i in range(NUM_WEARS):
+        eq = ch.equipment[i]
+        if eq is not None:
+            total_weight += eq.weight
+    return total_weight
+
+
+def getCurCarriedWeight(ch: char_data) -> int:
+    return _getCurGearWeight(ch) + ch.carry_weight
+
+
+# speednar()'s steps: the share of what ch can carry that they carry, down to the step at or below it
+_SPEEDNAR_STEPS = (0.95, 0.90, 0.85, 0.80, 0.75, 0.70, 0.65, 0.60, 0.55, 0.50, 0.45, 0.40, 0.35, 0.30, 0.25, 0.20,
+                   0.15, 0.10, 0.05, 0.01)  # fmt: skip
+
+
+def speednar(g: GameWorld, ch: char_data) -> float:
+    """How much of their power ch's load takes away: 1.0 at what they can carry, in steps of 0.05 below it."""
+    carried = getCurCarriedWeight(ch)
+    can_carry = getMaxCarryWeight(g, ch)
+    if carried >= can_carry:
+        return 1.0
+    for step in _SPEEDNAR_STEPS:
+        if carried >= can_carry * step:
+            return step
+    return 0.0
+
+
 def getEffMaxPL(g: GameWorld, ch: char_data) -> int:
     maxpl = getMaxPL(g, ch)
     if char_is_npc(ch):
         return maxpl
-    raise NotImplementedError("a player's speednar(): P2h")
+    snar = speednar(g, ch)
+    return int64(int(maxpl * (1.0 - snar)))
 
 
 def getCurPL(g: GameWorld, ch: char_data) -> int:
@@ -431,3 +526,134 @@ def getMaxST(g: GameWorld, ch: char_data) -> int:
 
 def getCurST(g: GameWorld, ch: char_data) -> int:
     return int64(int(getMaxST(g, ch) * clampHealth(ch.stamina)))
+
+
+def char_get_class_ranks(ch: char_data, whichclass: int) -> int:
+    """quirk: every class's ranks are the character's level."""
+    return char_get_level(ch)
+
+
+def char_aff_flagged(ch: char_data, flag: aff_flag) -> bool:
+    return ch.affected_by.test(flag)
+
+
+def char_plr_set(ch: char_data, flag: player_flag, on: bool) -> None:
+    if ch.player_specials is not None:
+        ch.player_specials.player_flags.set(flag, on)
+
+
+def char_is_good(ch: char_data) -> bool:
+    return ch.alignment >= 50
+
+
+def char_is_evil(ch: char_data) -> bool:
+    return ch.alignment <= -50
+
+
+def char_is_neutral(ch: char_data) -> bool:
+    return not char_is_good(ch) and not char_is_evil(ch)
+
+
+def char_is_andsix(ch: char_data) -> bool:
+    return char_get_class(ch) == CLASS_ANDSIX
+
+
+def char_is_bardock(ch: char_data) -> bool:
+    return char_get_class(ch) == CLASS_BARDOCK
+
+
+def char_is_dabura(ch: char_data) -> bool:
+    return char_get_class(ch) == CLASS_DABURA
+
+
+def char_is_ginyu(ch: char_data) -> bool:
+    return char_get_class(ch) == CLASS_GINYU
+
+
+def char_is_jinto(ch: char_data) -> bool:
+    return char_get_class(ch) == CLASS_JINTO
+
+
+def char_is_kabito(ch: char_data) -> bool:
+    return char_get_class(ch) == CLASS_KABITO
+
+
+def char_is_krane(ch: char_data) -> bool:
+    return char_get_class(ch) == CLASS_KRANE
+
+
+def char_is_kurzak(ch: char_data) -> bool:
+    return char_get_class(ch) == CLASS_KURZAK
+
+
+def char_is_nail(ch: char_data) -> bool:
+    return char_get_class(ch) == CLASS_NAIL
+
+
+def char_is_piccolo(ch: char_data) -> bool:
+    return char_get_class(ch) == CLASS_PICCOLO
+
+
+def char_is_roshi(ch: char_data) -> bool:
+    return char_get_class(ch) == CLASS_ROSHI
+
+
+def char_is_tapion(ch: char_data) -> bool:
+    return char_get_class(ch) == CLASS_TAPION
+
+
+def char_is_tsuna(ch: char_data) -> bool:
+    return char_get_class(ch) == CLASS_TSUNA
+
+
+def char_is_blackguard(ch: char_data) -> bool:
+    return char_get_class_ranks(ch, CLASS_BLACKGUARD) > 0
+
+
+def char_is_dragon_disciple(ch: char_data) -> bool:
+    return char_get_class_ranks(ch, CLASS_DRAGON_DISCIPLE) > 0
+
+
+def char_is_duelist(ch: char_data) -> bool:
+    return char_get_class_ranks(ch, CLASS_DUELIST) > 0
+
+
+def char_is_dwarven_defender(ch: char_data) -> bool:
+    return char_get_class_ranks(ch, CLASS_DWARVEN_DEFENDER) > 0
+
+
+def char_is_eldritch_knight(ch: char_data) -> bool:
+    return char_get_class_ranks(ch, CLASS_ELDRITCH_KNIGHT) > 0
+
+
+def char_is_hierophant(ch: char_data) -> bool:
+    return char_get_class_ranks(ch, CLASS_HIEROPHANT) > 0
+
+
+def char_is_horizon_walker(ch: char_data) -> bool:
+    return char_get_class_ranks(ch, CLASS_HORIZON_WALKER) > 0
+
+
+def char_is_loremaster(ch: char_data) -> bool:
+    return char_get_class_ranks(ch, CLASS_LOREMASTER) > 0
+
+
+def char_is_mystic_theurge(ch: char_data) -> bool:
+    return char_get_class_ranks(ch, CLASS_MYSTIC_THEURGE) > 0
+
+
+def char_is_shadowdancer(ch: char_data) -> bool:
+    return char_get_class_ranks(ch, CLASS_SHADOWDANCER) > 0
+
+
+def char_is_thaumaturgist(ch: char_data) -> bool:
+    return char_get_class_ranks(ch, CLASS_THAUMATURGIST) > 0
+
+
+def send_to_char(g: GameWorld, ch: char_data, fmt: str, *args: Formattable) -> int:
+    """Sends ch the text (formatted as str_format() formats it, if there are args): nothing for a character with no
+    descriptor. Writing to a descriptor is networking (P4)."""
+    text = str_format(fmt, *args) if args else fmt
+    if ch.desc is not None and text:
+        raise NotImplementedError("send_to_char() to a connected character: write_to_output() is P4")
+    return 0

@@ -19,7 +19,7 @@ from fractions import Fraction
 from typing import Self
 
 from dbat.consts.maximums import READ_SIZE
-from dbat.io.files import read_text
+from dbat.io.files import decode, encode, read_text
 from dbat.io.load_error import load_error
 from dbat.util.cfloat import float32_of
 from dbat.util.cint import INT64_MAX, INT64_MIN, int32, uint32
@@ -461,10 +461,16 @@ class text_reader:
         return raw
 
     def bytes(self, n: int) -> str | None:
-        """The next n characters as they are, line ends and all, or None if the file has fewer left."""
-        if n > len(self.text) - self._pos:
+        """The next n bytes of the file as they are, line ends and all, or None if the file has fewer left. A length
+        a file holds counts bytes: the C++ writes the same file. (A length that ends inside a character can't be
+        read as characters, and counts as cut short.)"""
+        out = self.text[self._pos : self._pos + n]  # n characters are at least n bytes
+        data = encode(out)
+        if len(data) < n:
             return None
-        out = self.text[self._pos : self._pos + n]
+        out = decode(data[:n])
+        if encode(out) != data[:n] or not self.text.startswith(out, self._pos):
+            return None
         self._newlines += out.count("\n")
         self._line = self._newlines + 1
         self._pos += n

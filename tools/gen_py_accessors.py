@@ -140,8 +140,13 @@ def ptype(t: ci.Type, mapper: structs.Mapper, nullable: bool = False) -> str | N
 
 def make(c: ci.Cursor, text: str, mapper: structs.Mapper) -> Accessor | None:
     params: list[tuple[str, str]] = []
-    for p in c.get_arguments():
-        pt = ptype(p.type, mapper)
+    arguments = list(c.get_arguments())
+    for n, p in enumerate(arguments):
+        # a setter's value may be null (nullptr to clear a pointer); the entities it's given never are
+        pt = ptype(p.type, mapper, nullable=n == len(arguments) - 1 and c.spelling.startswith(("char_set_", "obj_set_",
+                                                                                               "room_set_", "zone_set_",
+                                                                                               "shop_set_",
+                                                                                               "guild_set_")))
         if pt is None or not p.spelling:
             return None
         params.append((p.spelling, pt))

@@ -1505,7 +1505,7 @@ sides.
   table). `net.accounts` has `load_account`, `userLoad` and `save_account`.
   `boot_db` builds the player index and cleans the player files in the
   C++'s order.
-- `[PROPOSED]` **Simple accessors are generated, not hand-written.**
+- `[DECIDED]` **Simple accessors are generated, not hand-written.**
   `tools/gen_py_accessors.py` reads the `*_utils.cpp` files with libclang
   and writes `dbat.entities.accessors`: 555 accessors whose bodies only read
   or write a field, or a player-only field through `ps_of()`. Each one
@@ -1531,6 +1531,49 @@ sides.
 
 Next: P2i, rent files (`Crash_load`, crashsave), houses (which removes the
 pending masks), mail and boards. Then the whole `statedump.txt` matches.
+
+*Then:* P2i is done, and so is P2. **On both references the whole
+`statedump.txt` matches the C++'s, every section, with no masks left
+(`reference.PENDING` is empty). So does every file the C++ saves.** On the
+real data that is 502,604 room lines with the houses' flags and objects, 49
+board messages and the waiting mail. The saved files are the 95 rent files
+(`.new`), 129 rent backups, 530 house files, 240 house backups,
+`etc/hcontrol` and its backup, the 12 board files and `etc/plrmail`.
+- **Object instances come forward from P3.** Houses load objects into rooms
+  at boot, and rent files load them onto players. The new modules:
+  - `entities.objects`: `create_obj`, `read_object` (`obj_assign` copies the
+    prototype by value and shares only its pointers) and the unique-id hash.
+  - `dg.dg_lookup`: uids and registration; `assign_triggers`.
+  - `entities.relocate`: the obj_to/obj_from family, `equip_char` and
+    `unequip_char`.
+  - `entities.room_utils`: the room accessors that take a vnum.
+- `db.players.object_records` holds the record reader and writer shared by
+  rent and house files, and `bag_rows`, which refills containers as they
+  load. `db.objsave` covers `Crash_load`, crash-saving, `auto_equip` and the
+  boot's clean-up of timed-out files. `db.house` and `db.etc.hcontrol` cover
+  houses, `db.boards` boards (load and save), and `db.etc.mail_file` the
+  mail file.
+- The races' transformation tables and `speednar()` are ported: carrying
+  things asks for a player's power level. P2h's harness stand-in for
+  `Crash_load`'s extra save is gone, since the real one runs now.
+- **A length stored in a file counts bytes**, as the C++ writes it: the mail
+  file's letter lengths. `text_reader.bytes(n)` reads n UTF-8 bytes. This
+  fits the "characters, not bytes" decision: text is `str` in memory, and
+  only a file's own byte counts stay bytes, so the C++ can still read what
+  the port writes.
+- Found on the way: a new object's unique id is a single `circle_random()`.
+  The C++ has a branch that combines two calls, but it only runs where a
+  `long long` is bigger than a `long`, which isn't the case on Linux.
+- Generated setters now accept `None` for a pointer, since the C++ passes
+  nullptr to clear one (`gen_py_accessors.py`).
+- Not needed yet, so they raise until P3: the rare `obj_to_room` branches
+  (garden rooms, the auction room, objects sinking or falling, which need
+  `act()` and `extract_obj`), duplicate-object logging, and the Hoshijin's
+  star phases. The old binary mail and hcontrol formats raise too (an empty
+  file converts to nothing, as in the C++); no data uses them.
+
+Next: P3, the world: zone resets and the entity lifecycle, checked by the
+statedump after N resets.
 
 Resource checks (§3) run from P3 on: memory with the full world loaded,
 compared with the C++ server.
@@ -1598,3 +1641,4 @@ compared with the C++ server.
 | 2026-11-27 | The Python project lives in `py/` for now, with the package at `py/src/dbat/`. |
 | 2026-11-27 | Text is characters, not bytes: the port works on UTF-8-decoded `str`, and non-UTF-8 input is invalid. The 21 fixture cases where the C++ counts bytes are known differences. |
 | 2026-11-27 | The P2 plan (P2a–P2i, checked against `tools/py_ref.sh`) and its conventions: files decoded with `surrogateescape`, `load_error` raised, output arguments returned, `float32()` for C++ floats. |
+| 2026-11-27 | Anything that helps line-by-line checks against the C++ is good in step 1. So simple accessors are generated under their C++ names (`tools/gen_py_accessors.py`), replacing the "no accessors" proposal. |

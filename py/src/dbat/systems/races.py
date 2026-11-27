@@ -2,15 +2,44 @@
 
 from __future__ import annotations
 
-from dbat.consts import NUM_RACES, NUM_SEX, RACE_UNDEFINED, SEX_NEUTRAL, SIZE_UNDEFINED, player_flag
-from dbat.entities.character_utils import char_is_hoshijin, char_is_npc, race_get_size
-from dbat.structs import GameWorld, char_data, transform_bonus
-from dbat.systems.transformations import base_form
+from dbat.consts import (
+    ADMLVL_IMMORT,
+    NUM_RACES,
+    NUM_SEX,
+    RACE_ANDROID,
+    RACE_BIO,
+    RACE_HALFBREED,
+    RACE_HUMAN,
+    RACE_ICER,
+    RACE_KAI,
+    RACE_KONATSU,
+    RACE_MAJIN,
+    RACE_MUTANT,
+    RACE_NAMEK,
+    RACE_SAIYAN,
+    RACE_TRUFFLE,
+    RACE_UNDEFINED,
+    SEX_NEUTRAL,
+    SIZE_UNDEFINED,
+    extra_flag,
+    player_flag,
+)
+from dbat.entities.character_utils import (
+    char_is_hoshijin,
+    char_is_human,
+    char_is_icer,
+    char_is_konatsu,
+    char_is_npc,
+    char_is_saiyan,
+    race_get_size,
+)
+from dbat.structs import GameWorld, char_data, obj_data, transform_bonus
+from dbat.systems.transformations import base_form, oozaru_form
 from dbat.util.cint import cdiv
 from dbat.util.log import mud_log
 from dbat.util.rng import dice
 
-__all__ = ["get_size", "race_current_form", "race_current_trans_tier", "set_height_and_weight_by_race"]
+__all__ = ["get_size", "invalid_race", "race_current_form", "race_current_trans_tier", "set_height_and_weight_by_race"]
 
 # Taken from the SRD under OGL, converted into metric units: (heights (cm) by sex, heightdie: 2d(heightdie) added to
 # height, weights (kg) by sex, weightfac: the added height * weightfac/100 added to weight)
@@ -91,15 +120,170 @@ def race_current_trans_tier(ch: char_data) -> int:
     return 0
 
 
+# Transformation bonuses, indexed by tier (1-6); entry 0 is unused. Missing tiers are zeroed.
+MAX_TRANS_TIER = 6
+
+
+def _table(*rows: tuple[int, float, float, player_flag]) -> list[transform_bonus]:
+    """A race's forms, by tier: entry 0 and those past the rows given are all zeroes."""
+    out = [transform_bonus() for _ in range(MAX_TRANS_TIER + 1)]
+    for tier, (bonus, mult, drain, flag) in enumerate(rows, 1):
+        out[tier] = transform_bonus(bonus=bonus, mult=mult, drain=drain, flag=flag)
+    return out
+
+
+human_trans_bonus = _table(
+    (1000000, 2.0, 0.1, player_flag.trans1),
+    (12000000, 3.0, 0.2, player_flag.trans2),
+    (50000000, 4.0, 0.2, player_flag.trans3),
+    (270000000, 4.5, 0.2, player_flag.trans4),
+)
+
+saiyan_trans_bonus = _table(
+    (800000, 2.0, 0.1, player_flag.trans1),
+    (20000000, 3.0, 0.2, player_flag.trans2),
+    (80000000, 4.0, 0.2, player_flag.trans3),
+    (182000000, 5.5, 0.2, player_flag.trans4),
+)
+
+namekian_trans_bonus = _table(
+    (200000, 2.0, 0.1, player_flag.trans1),
+    (4000000, 3.0, 0.2, player_flag.trans2),
+    (65000000, 4.0, 0.2, player_flag.trans3),
+    (230000000, 4.5, 0.2, player_flag.trans4),
+)
+
+konatsu_trans_bonus = _table(
+    (1000000, 2.0, 0.1, player_flag.trans1),
+    (56000000, 4.0, 0.2, player_flag.trans2),
+    (290000000, 5.0, 0.2, player_flag.trans3),
+)
+
+icer_trans_bonus = _table(
+    (400000, 2.0, 0.1, player_flag.trans1),
+    (7000000, 3.0, 0.2, player_flag.trans2),
+    (45000000, 4.0, 0.2, player_flag.trans3),
+    (200000000, 5.0, 0.2, player_flag.trans4),
+)
+
+saiyan_trans_bonus_legendary = _table(
+    (800000, 2.0, 0.1, player_flag.trans1),
+    (185000000, 5.5, 0.0, player_flag.trans2),
+)
+
+truffle_trans_bonus = _table(
+    (1300000, 3.0, 0.1, player_flag.trans1),
+    (80000000, 4.0, 0.2, player_flag.trans2),
+    (300000000, 5.0, 0.2, player_flag.trans3),
+)
+
+kai_trans_bonus = _table(
+    (1100000, 3.0, 0.1, player_flag.trans1),
+    (115000000, 4.0, 0.2, player_flag.trans2),
+    (270000000, 5.0, 0.2, player_flag.trans3),
+)
+
+halfbreed_trans_bonus = _table(
+    (900000, 2.0, 0.1, player_flag.trans1),
+    (16500000, 4.0, 0.2, player_flag.trans2),
+    (240000000, 5.0, 0.2, player_flag.trans3),
+)
+
+mutant_trans_bonus = _table(
+    (100000, 2.0, 0.1, player_flag.trans1),
+    (8500000, 3.0, 0.2, player_flag.trans2),
+    (80000000, 4.0, 0.2, player_flag.trans3),
+)
+
+majin_trans_bonus = _table(
+    (1250000, 2.0, 0.0, player_flag.trans1),
+    (15000000, 3.0, 0.0, player_flag.trans2),
+    (340000000, 4.5, 0.0, player_flag.trans3),
+)
+
+bio_trans_bonus = _table(
+    (1000000, 2.0, 0.0, player_flag.trans1),
+    (8000000, 3.0, 0.0, player_flag.trans2),
+    (70000000, 3.5, 0.0, player_flag.trans3),
+    (400000000, 4.0, 0.0, player_flag.trans4),
+)
+
+android_trans_bonus_sense = _table(
+    (12500000, 1.0, 0.0, player_flag.trans1),
+    (50000000, 1.0, 0.0, player_flag.trans2),
+    (312000000, 1.0, 0.0, player_flag.trans3),
+    (2500000000, 1.0, 0.0, player_flag.trans4),
+    (5000000000, 1.0, 0.0, player_flag.trans5),
+    (10000000000, 1.0, 0.0, player_flag.trans6),
+)
+
+android_trans_bonus = _table(
+    (5000000, 1.0, 0.0, player_flag.trans1),
+    (20000000, 1.0, 0.0, player_flag.trans2),
+    (125000000, 1.0, 0.0, player_flag.trans3),
+    (1000000000, 1.0, 0.0, player_flag.trans4),
+    (2500000000, 1.0, 0.0, player_flag.trans5),
+    (5000000000, 1.0, 0.0, player_flag.trans6),
+)
+
+
+def race_trans_table(ch: char_data) -> list[transform_bonus]:
+    """The race's forms by tier; none for a race without them."""
+    race = ch.race
+    if race == RACE_ANDROID:
+        return android_trans_bonus_sense if _plr_flagged(ch, player_flag.sensem) else android_trans_bonus
+    if race == RACE_SAIYAN:
+        return saiyan_trans_bonus_legendary if _plr_flagged(ch, player_flag.lssj) else saiyan_trans_bonus
+    return _TRANS_TABLES.get(race, [])
+
+
+_TRANS_TABLES = {
+    RACE_HUMAN: human_trans_bonus,
+    RACE_NAMEK: namekian_trans_bonus,
+    RACE_ICER: icer_trans_bonus,
+    RACE_KONATSU: konatsu_trans_bonus,
+    RACE_MUTANT: mutant_trans_bonus,
+    RACE_HALFBREED: halfbreed_trans_bonus,
+    RACE_BIO: bio_trans_bonus,
+    RACE_MAJIN: majin_trans_bonus,
+    RACE_KAI: kai_trans_bonus,
+    RACE_TRUFFLE: truffle_trans_bonus,
+}
+
+
 def race_current_form(g: GameWorld, ch: char_data) -> transform_bonus:
-    """The form ch is in: its bonus, multiplier and drain. Only the base form so far: the others' tables come with
-    players (P2h), and asking for one before then is an error, not a wrong answer."""
+    """The form ch is in: its bonus, multiplier and drain."""
     if _plr_flagged(ch, player_flag.oozaru):
-        raise NotImplementedError("oozaru_form: P2h")
+        return oozaru_form
     if char_is_hoshijin(ch):
         if ch.starphase in (1, 2):
-            raise NotImplementedError("the Hoshijin's birth and life phases: P2h")
+            raise NotImplementedError("the Hoshijin's birth and life phases (char_ether_stream()): P3")
         return base_form
-    if not race_current_trans_tier(ch):
+    tier = race_current_trans_tier(ch)
+    if not tier:
         return base_form
-    raise NotImplementedError("the races' transformation tables: P2h")
+    table = race_trans_table(ch)
+    if not table:
+        return base_form
+    return table[tier]
+
+
+def invalid_race(ch: char_data, obj: obj_data) -> bool:
+    """Whether obj is barred to ch's race, by its anti- and only- flags (never for an immortal)."""
+    if ch.admlevel >= ADMLVL_IMMORT:
+        return False
+    if obj.extra_flags.test(extra_flag.anti_human) and char_is_human(ch):
+        return True
+    if obj.extra_flags.test(extra_flag.anti_saiyan) and char_is_saiyan(ch):
+        return True
+    if obj.extra_flags.test(extra_flag.anti_icer) and char_is_icer(ch):
+        return True
+    if obj.extra_flags.test(extra_flag.anti_konatsu) and char_is_konatsu(ch):
+        return True
+    if obj.extra_flags.test(extra_flag.only_human) and not char_is_human(ch):
+        return True
+    if obj.extra_flags.test(extra_flag.only_icer) and not char_is_icer(ch):
+        return True
+    if obj.extra_flags.test(extra_flag.only_saiyan) and not char_is_saiyan(ch):
+        return True
+    return obj.extra_flags.test(extra_flag.only_konatsu) and not char_is_konatsu(ch)

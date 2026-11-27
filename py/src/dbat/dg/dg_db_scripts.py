@@ -11,7 +11,7 @@ from dbat.structs import GameWorld, char_data, obj_data, room_data, trig_data, t
 from dbat.util.log import mud_log, mudlog
 from dbat.vnum import raw_or_none, trig_vnum
 
-__all__ = ["dg_attach_proto_trigger", "owner_type", "read_trigger", "trig_data_copy"]
+__all__ = ["assign_triggers", "dg_attach_proto_trigger", "owner_type", "read_trigger", "trig_data_copy"]
 
 type owner_ptr = char_data | obj_data | room_data
 
@@ -93,3 +93,27 @@ def dg_attach_proto_trigger(g: GameWorld, line: str, proto: owner_ptr) -> None:
         assert trig is not None
         proto.script = dg_ensure_script(proto.script)
         add_trigger(g, proto.script, trig, -1)
+
+
+def assign_triggers(g: GameWorld, i: owner_ptr) -> None:
+    """A new instance's triggers, from its proto_script: each attached, or logged if it no longer exists."""
+    for vnum in i.proto_script:
+        rnum = find_trigger(g, vnum)
+        if rnum is not None:
+            trig = read_trigger(g, rnum)
+            assert trig is not None
+            i.script = dg_ensure_script(i.script)
+            add_trigger(g, i.script, trig, -1)
+            continue
+        if isinstance(i, char_data):
+            index = g.mob_index.find(i.nr) if i.nr is not None else None
+            assert index is not None
+            mudlog(g, LOG_BRF, ADMLVL_BUILDER, True, "SYSERR: trigger #{:d} non-existant, for mob #{:d}",
+                   vnum, index.vnum)  # fmt: skip
+        elif isinstance(i, obj_data):
+            oindex = g.obj_index.find(i.item_number) if i.item_number is not None else None
+            assert oindex is not None
+            mud_log("SYSERR: trigger #{:d} non-existant, for obj #{:d}", vnum, oindex.vnum)
+        else:
+            mudlog(g, LOG_BRF, ADMLVL_BUILDER, True, "SYSERR: trigger #{:d} non-existant, for room #{:d}",
+                   vnum, i.number)  # fmt: skip

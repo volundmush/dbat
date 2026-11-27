@@ -7,6 +7,7 @@ from collections.abc import Callable
 from typing import TextIO
 
 from dbat.consts import (
+    MAX_GUESTS,
     MAX_OBJ_AFFECT,
     NUM_CLASSES,
     NUM_CONTEXTS,
@@ -15,8 +16,19 @@ from dbat.consts import (
     SKILL_TABLE_SIZE,
     SPELLBOOK_SIZE,
 )
+from dbat.db.etc.hcontrol import house_flags_number
+from dbat.dg.dg_lookup import obj_by_id
 from dbat.dg.program import program
-from dbat.entities.character_utils import char_get_class, char_get_level, char_get_skills_base, char_get_speaking
+from dbat.entities.character_utils import (
+    char_by_id,
+    char_get_class,
+    char_get_level,
+    char_get_mob_vnum,
+    char_get_skills_base,
+    char_get_speaking,
+    char_is_npc,
+)
+from dbat.entities.objects import obj_get_vnum
 from dbat.flag_set import FLAG_WORDS, flag_set
 from dbat.io.files import encode
 from dbat.structs import GameWorld, extra_descr_data
@@ -131,9 +143,15 @@ def rooms(g: GameWorld, out: TextIO) -> None:
                 )
         ex_descs(r.ex_description, out)
         scripts(r.proto_script, out)
-        here = ""  # what the room holds: nothing before the zone resets (P3)
-        if r.contents or r.people:
-            raise NotImplementedError("a room that holds something: the state dump of objects and characters is P3")
+        here = ""
+        for id_ in r.contents.ids():
+            o = obj_by_id(g, id_)
+            if o is not None:
+                here += str_format(" o{:d}", raw_or_none(obj_get_vnum(g, o)))
+        for id_ in r.people.ids():
+            c = char_by_id(g, id_)
+            if c is not None:
+                here += str_format(" m{:d}", raw_or_none(char_get_mob_vnum(g, c)) if char_is_npc(c) else -1)
         if here:
             out.write(f"  holds{here}\n")
 
@@ -345,6 +363,50 @@ def tables(g: GameWorld, out: TextIO) -> None:
         out.write(f"text {name} {text(getattr(g, field))}\n")
 
 
+def houses(g: GameWorld, out: TextIO) -> None:
+    for i in range(g.num_of_houses):
+        h = g.house_control[i]
+        guests = "".join(str_format(" {:d}", h.guests[j]) for j in range(min(h.num_of_guests, MAX_GUESTS)))
+        out.write(
+            str_format(
+                "house {:d} atrium {:d} exit {:d} built {:d} mode {:d} owner {:d} paid {:d} bits {:d} by {:d} "
+                "guests{}\n",
+                raw_or_none(h.vnum),
+                raw_or_none(h.atrium),
+                h.exit_num,
+                h.built_on,
+                h.mode,
+                h.owner,
+                h.last_payment,
+                house_flags_number(h.bitvector),  # pyright: ignore[reportArgumentType]
+                h.builtby,
+                guests,
+            )
+        )
+
+
+def mail(g: GameWorld, out: TextIO) -> None:
+    """The letters waiting, in the order they will be received."""
+    for m in g.mail:
+        out.write(str_format("letter to {:d} from {:d} at {:d} {}\n", m.to, m.from_, m.time, text(m.text)))
+
+
+def boards(g: GameWorld, out: TextIO) -> None:
+    b = g.bboards
+    while b is not None:
+        n = 0
+        m = b.messages
+        while m is not None:
+            out.write(
+                str_format(
+                    "board {:d} message {:d} at {:d} {} {}\n", b.vnum, n, m.timestamp, text(m.subject), text(m.data)
+                )
+            )
+            n += 1
+            m = m.next
+        b = b.next
+
+
 # The sections in the order the C++ writes them, by the first word of their lines; those ported so far have a
 # writer. A section's indented lines belong to the line before them.
 SECTIONS: list[tuple[str, tuple[str, ...], Callable[[GameWorld, TextIO], None] | None]] = [
@@ -356,9 +418,9 @@ SECTIONS: list[tuple[str, tuple[str, ...], Callable[[GameWorld, TextIO], None] |
     ("help", ("help", "context"), help_),
     ("socials", ("social",), socials),
     ("tables", ("levels", "ban", "invalid", "disabled", "assembly", "top", "time", "text"), tables),
-    ("houses", ("house",), None),
-    ("mail", ("letter",), None),
-    ("boards", ("board",), None),
+    ("houses", ("house",), houses),
+    ("mail", ("letter",), mail),
+    ("boards", ("board",), boards),
 ]
 
 

@@ -1,0 +1,195 @@
+"""Houses, as libs/dbat/src/db/house.cpp: booting them (their control records, and the objects left in them) and
+crash-saving what is in them. (The house commands are P5.)
+
+A house file (house/<vnum>.house) holds the objects' records (dbat.db.players.object_records), with no header.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import os
+
+from dbat.consts import HCONTROL_FILE, LIB_HOUSE, MAX_HOUSES, extra_flag, room_flag
+from dbat.db.etc.hcontrol import House_save_control, read_house_control
+from dbat.db.players.index import get_name_by_id
+from dbat.db.players.object_records import bag_rows, read_object_records, record_kind, write_object_record
+from dbat.dg.dg_lookup import obj_by_id
+from dbat.entities.accessors import obj_get_contains, obj_get_in_obj, obj_get_weight, obj_set_weight
+from dbat.entities.relocate import obj_to_room
+from dbat.entities.room_utils import room_of, room_set_flag
+from dbat.io.load_error import load_error
+from dbat.io.paths import why_unreadable
+from dbat.io.reader import line_cursor, text_reader
+from dbat.io.writer import text_writer
+from dbat.registry import id_list
+from dbat.structs import GameWorld, house_control_rec, obj_data
+from dbat.util.log import mud_log
+from dbat.value_semantics import reset
+from dbat.vnum import raw_or_none, room_vnum
+
+__all__ = ["House_boot", "House_delete_file", "House_save_all", "find_house"]
+
+
+def House_get_filename(vnum: room_vnum | None) -> str | None:
+    if vnum is None:
+        return None
+    return f"{LIB_HOUSE}{vnum.value}.house"
+
+
+def House_save(g: GameWorld, list_: id_list, out: text_writer, location: int) -> None:
+    """Saves all objects for a house (recursive; the first call must be followed by House_restore_weight())."""
+    saved: list[obj_data] = []
+    ids = list_.ids()
+
+    # Newest first, an object that isn't to be rented is passed over, but only one at a time: the one after it is
+    # saved whatever it is. That is how the old recursion along the list behaved, and what the house files hold.
+    i = 0
+    while i < len(ids):
+        obj = obj_by_id(g, ids[i])
+        if obj is not None and obj.extra_flags.test(extra_flag.norent) and i + 1 < len(ids):
+            i += 1
+            obj = obj_by_id(g, ids[i])
+        elif obj is not None and obj.extra_flags.test(extra_flag.norent):
+            obj = None
+        if obj is not None:
+            saved.append(obj)
+        i += 1
+
+    # Oldest first, each after what it contains.
+    for obj in reversed(saved):
+        House_save(g, obj_get_contains(obj), out, min(0, location) - 1)
+        write_object_record(g, out, obj, location)
+        tmp = obj_get_in_obj(obj)
+        while tmp is not None:
+            obj_set_weight(tmp, obj_get_weight(tmp) - obj_get_weight(obj))
+            tmp = obj_get_in_obj(tmp)
+
+
+def House_restore_weight(g: GameWorld, list_: id_list) -> None:
+    """Restores the weight of containers after House_save() has changed them for saving."""
+    for id_ in list_.ids():
+        obj = obj_by_id(g, id_)
+        if obj is not None:
+            House_restore_weight(g, obj_get_contains(obj))
+            outer = obj_get_in_obj(obj)
+            if outer is not None:
+                obj_set_weight(outer, obj_get_weight(outer) + obj_get_weight(obj))
+
+
+def House_crashsave(g: GameWorld, vnum: room_vnum | None) -> None:
+    """Saves all objects in a house."""
+    room = room_of(g, vnum)
+    if room is None:
+        return
+    path = House_get_filename(vnum)
+    if path is None:
+        return
+    out = text_writer(path, True)
+    House_save(g, room.contents, out, 0)
+    saved = out.commit()
+    House_restore_weight(g, room.contents)
+    if saved:  # otherwise leave it flagged so the next pass tries again
+        room_set_flag(g, vnum, room_flag.house_crash, False)
+
+
+def House_delete_file(vnum: room_vnum | None) -> None:
+    """Deletes a house's save file."""
+    path = House_get_filename(vnum)
+    if path is None:
+        return
+    if not os.path.exists(path):
+        return
+    try:
+        os.remove(path)
+    except OSError as e:
+        mud_log("SYSERR: Error deleting house file #{:d}. (2): {}", raw_or_none(vnum), e.strerror or str(e))
+
+
+def find_house(g: GameWorld, vnum: room_vnum | None) -> int | None:
+    for i in range(g.num_of_houses):
+        if g.house_control[i].vnum == vnum:
+            return i
+    return None
+
+
+def House_boot(g: GameWorld) -> None:
+    """From boot_db: loads the control records, the houses' objects, and sets their rooms' flags. A record whose
+    owner or room is gone, or whose room is a house already, is dropped. load_error if the control file is broken."""
+    for h in g.house_control:
+        reset(h)
+
+    file = read_house_control()
+    if file.missing:
+        mud_log("   No houses to load. File '{}' does not exist.", HCONTROL_FILE)
+        return
+
+    for temp_house in file.houses:
+        if g.num_of_houses >= MAX_HOUSES:
+            break
+        if get_name_by_id(g, temp_house.owner) is None:
+            continue  # owner no longer exists -- skip
+        if room_of(g, temp_house.vnum) is None:
+            continue  # this vnum doesn't exist -- skip
+        if find_house(g, temp_house.vnum) is not None:
+            continue  # this vnum is already a house -- skip
+
+        _assign(g.house_control[g.num_of_houses], temp_house)
+        g.num_of_houses += 1
+        room_set_flag(g, temp_house.vnum, room_flag.house, True)
+        House_load(g, temp_house.vnum)
+
+    House_save_control(g)  # keeps what it held as etc/hcontrol.bak
+    if file.converted:
+        mud_log(
+            "Converted {} from the old binary format ({:d} houses); the old file is kept as {}.bak",
+            HCONTROL_FILE,
+            len(file.houses),
+            HCONTROL_FILE,
+        )
+
+
+def _assign(h: house_control_rec, other: house_control_rec) -> None:
+    """`h = other`, by value."""
+    for f in dataclasses.fields(other):
+        name = f.name
+        v = getattr(other, name)
+        if name == "guests":
+            v = list(v)
+        elif name == "bitvector":
+            v = v.copy()
+        setattr(h, name, v)
+
+
+def House_save_all(g: GameWorld) -> None:
+    for i in range(g.num_of_houses):
+        if room_of(g, g.house_control[i].vnum) is not None:
+            House_crashsave(g, g.house_control[i].vnum)
+
+
+def House_load(g: GameWorld, rvnum: room_vnum | None) -> bool:
+    if room_of(g, rvnum) is None:
+        return False
+    path = House_get_filename(rvnum)
+    if path is None:
+        return False
+    try:
+        file = text_reader.open(path)
+    except load_error:
+        if os.path.exists(path):  # if it fails, NOT because of no file
+            mud_log("SYSERR: READING HOUSE FILE {} (5): {}", path, why_unreadable(path))
+        return False
+
+    in_ = line_cursor(file)
+    in_.next()
+    rows = bag_rows(g, None, rvnum)
+
+    def loaded(temp: obj_data, locate: int) -> None:
+        obj_to_room(g, temp, rvnum)
+        rows.place(temp, locate)
+
+    try:
+        read_object_records(g, in_, record_kind.house, loaded)
+    except load_error as e:
+        mud_log("SYSERR: {}", e.text())
+        return False
+    return True

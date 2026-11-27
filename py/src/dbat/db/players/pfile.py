@@ -346,8 +346,8 @@ from dbat.entities.character_utils import (
     char_set_suppressed,
 )
 from dbat.entities.game_world import game_now
+from dbat.entities.relocate import equip_char, unequip_char
 from dbat.flag_set import flag_from_index, flag_set
-from dbat.handler import equip_char, unequip_char
 from dbat.io.load_error import load_error
 from dbat.io.reader import ascii_flags, c_atol, c_atoll, fields, text_reader
 from dbat.io.writer import text_writer

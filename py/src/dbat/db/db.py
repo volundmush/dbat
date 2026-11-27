@@ -28,10 +28,14 @@ from dbat.consts import (
     SUN_SET,
     auto_pwipe,
 )
+from dbat.db.boards import init_boards
 from dbat.db.context_help import boot_context_help
 from dbat.db.disabled import load_disabled
 from dbat.db.etc.bans import Read_Invalid_List, load_banned
+from dbat.db.etc.mail_file import scan_file
 from dbat.db.etc.time_file import read_time_file
+from dbat.db.house import House_boot
+from dbat.db.objsave import update_obj_file
 from dbat.db.players.index import build_player_index, clean_pfiles
 from dbat.db.text.levels import load_levels
 from dbat.db.text.socials import read_socials
@@ -40,6 +44,8 @@ from dbat.db.world.boot import boot_index
 from dbat.dg.dg_scripts import find_trigger
 from dbat.entities.assemblies import assemblyBootAssemblies
 from dbat.entities.game_world import game_now
+from dbat.entities.objects import init_obj_unique_hash
+from dbat.io.load_error import load_error
 from dbat.io.paths import ensure_directory
 from dbat.structs import GameWorld, zone_data
 from dbat.systems.guild import assign_the_guilds
@@ -85,7 +91,9 @@ def boot_db(g: GameWorld) -> None:
     ensure_directory(LIB_PLROBJS + "CRASH")
 
     mud_log("Booting mail system.")
-    # scan_file(g), the mail file: P2i
+    if not scan_file(g):
+        mud_log("    Mail boot failed -- Mail system disabled")
+        g.no_mail = 1
 
     if auto_pwipe:
         mud_log("Cleaning out inactive players.")
@@ -111,7 +119,7 @@ def boot_db(g: GameWorld) -> None:
         assign_the_guilds(g)
 
     mud_log("Init Object Unique Hash")
-    # init_obj_unique_hash(g): with objects' instances, P3
+    init_obj_unique_hash(g)
 
     mud_log("Booting assembled objects.")
     assemblyBootAssemblies(g)
@@ -120,13 +128,25 @@ def boot_db(g: GameWorld) -> None:
     # sort_commands, sort_spells, sort_feats: with the commands and spells (P5)
 
     mud_log("Booting boards system.")
-    # init_boards(g): P2i
+    init_boards(g)
 
     mud_log("Reading banned site and invalid-name list.")
     load_banned(g)
     Read_Invalid_List(g)
 
-    # deleting timed-out crash and rent files, booting houses: P2h-P2i
+    if not g.no_rent_check:
+        mud_log("Deleting timed-out crash and rent files:")
+        update_obj_file(g)
+        mud_log("   Done.")
+
+    # Moved here so the object limit code works. -gg 6/24/98
+    if not g.mini_mud:
+        mud_log("Booting houses.")
+        try:
+            House_boot(g)
+        except load_error as e:
+            mud_log("SYSERR: {}", e.text())
+            raise SystemExit(1) from None
 
 
 def reset_time(g: GameWorld) -> None:

@@ -1001,7 +1001,7 @@ def char_get_equipment(ch: char_data, i: int) -> obj_data | None:
     return ch.equipment[i]
 
 
-def char_set_equipment(ch: char_data, i: int, v: obj_data) -> None:
+def char_set_equipment(ch: char_data, i: int, v: obj_data | None) -> None:
     ch.equipment[i] = v
 
 
@@ -1397,7 +1397,7 @@ def char_get_desc(ch: char_data) -> descriptor_data | None:
     return ch.desc
 
 
-def char_set_desc(ch: char_data, v: descriptor_data) -> None:
+def char_set_desc(ch: char_data, v: descriptor_data | None) -> None:
     ch.desc = v
 
 
@@ -1469,7 +1469,7 @@ def char_get_memory(ch: char_data) -> script_memory | None:
     return ch.memory
 
 
-def char_set_memory(ch: char_data, v: script_memory) -> None:
+def char_set_memory(ch: char_data, v: script_memory | None) -> None:
     ch.memory = v
 
 
@@ -1549,7 +1549,7 @@ def char_get_script(ch: char_data) -> script_data | None:
     return ch.script
 
 
-def char_set_script(ch: char_data, v: script_data) -> None:
+def char_set_script(ch: char_data, v: script_data | None) -> None:
     ch.script = v
 
 
@@ -1869,7 +1869,7 @@ def obj_get_carried_by(obj: obj_data) -> char_data | None:
     return obj.carried_by
 
 
-def obj_set_carried_by(obj: obj_data, v: char_data) -> None:
+def obj_set_carried_by(obj: obj_data, v: char_data | None) -> None:
     obj.carried_by = v
 
 
@@ -1901,7 +1901,7 @@ def obj_get_in_obj(obj: obj_data) -> obj_data | None:
     return obj.in_obj
 
 
-def obj_set_in_obj(obj: obj_data, v: obj_data) -> None:
+def obj_set_in_obj(obj: obj_data, v: obj_data | None) -> None:
     obj.in_obj = v
 
 
@@ -1925,7 +1925,7 @@ def obj_get_script(obj: obj_data) -> script_data | None:
     return obj.script
 
 
-def obj_set_script(obj: obj_data, v: script_data) -> None:
+def obj_set_script(obj: obj_data, v: script_data | None) -> None:
     obj.script = v
 
 
@@ -1945,7 +1945,7 @@ def obj_get_worn_by(obj: obj_data) -> char_data | None:
     return obj.worn_by
 
 
-def obj_set_worn_by(obj: obj_data, v: char_data) -> None:
+def obj_set_worn_by(obj: obj_data, v: char_data | None) -> None:
     obj.worn_by = v
 
 
@@ -2033,7 +2033,7 @@ def room_get_script(room: room_data) -> script_data | None:
     return room.script
 
 
-def room_set_script(room: room_data, v: script_data) -> None:
+def room_set_script(room: room_data, v: script_data | None) -> None:
     room.script = v
 
 
@@ -2049,7 +2049,7 @@ def room_get_zone(room: room_data) -> zone_data | None:
     return room.zone
 
 
-def room_set_zone(room: room_data, v: zone_data) -> None:
+def room_set_zone(room: room_data, v: zone_data | None) -> None:
     room.zone = v
 
 
