@@ -2145,6 +2145,45 @@ differs in any driver:**
   (P5h).
 - **Next in P5f:** misc: songs, crafting, techniques.
 
+*Then:* P5f is done: the last of it, `commands/misc/`. **No case differs
+in any driver:**
+
+| Driver | Same, after part 2 | Same, now |
+|---|---|---|
+| `test_commands` | 71,795 | 74,873 |
+| `test_techniques` | 26,285 | 30,163 |
+| `test_scripts`, real data | none differ | none differ (not counted) |
+| `test_scripts`, synthetic | 189 | 190 |
+
+- **Ported**, a module per C++ file:
+  - `commands/misc/songs.py`: song (the ocarina's four tunes and the
+    Teleportation Melody's eight destinations), and `handle_songs`, now
+    in the heartbeat; `grouped_with`.
+  - `commands/misc/crafting.py`: restring, fish (cast, hook, apply,
+    stop) and `fish_update`, extract and combine (ink), runic (the seven
+    runes), resize, bury (dig), silk (weave and bundle), cook (the 17
+    dishes), feed, spoil.
+  - `commands/misc/techniques.py`: spiritcontrol, tailhide, nogrow,
+    multiform, moondust, shell, liquefy, lifeforce, defend, scry,
+    ashcloud, healglow, metamorph, shimmer, channel, hydromancy, kanso,
+    hayasa, ensnare, adrenaline, fireshield, warppool, obstruct, dimizu,
+    beacon; `ash_burn`, `handle_multi_merge`.
+- **Around them:**
+  - `extract_char_final` now lets followers go (`die_follower`) and
+    merges multiforms back (`handle_multi_merge`), as the C++ does; both
+    used to raise.
+  - `getPercentOfMaxKI`, `gainBaseAllPercent`.
+- `fish_update` and `ash_burn` are ported, but the heartbeat calls them
+  from the same beat as `base_update`, which stays in P6 with the rest of
+  the per-player upkeep.
+- **Still raising:**
+  - restringing (the custom object editor, P6);
+  - feeding a senzu (its spell, P5h);
+  - what fighting does on the way (P5h): liquefy's explosion, being swept
+    away by a flood (`hurt`), the gains of a kill.
+
+Next: P5g, the wizard commands.
+
 
 ### 9.2 Step 2 phases
 

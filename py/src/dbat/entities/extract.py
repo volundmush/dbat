@@ -62,8 +62,10 @@ from dbat.entities.character_utils import (
     char_plr_flagged,
     char_plr_set,
     char_unlink_from_affect_list,
+    die_follower,
     mob_index_of,
 )
+from dbat.entities.iterate import each_char
 from dbat.entities.objects import obj_get_vnum, obj_index_of, obj_retire, remove_unique_id
 from dbat.entities.relocate import (
     char_from_room,
@@ -80,6 +82,7 @@ from dbat.net.messages import act, act_target
 from dbat.structs import GameWorld, char_data, obj_data
 from dbat.util.log import mud_log
 from dbat.vnum import mob_vnum, obj_vnum
+lazy from dbat.commands.misc.techniques import handle_multi_merge
 
 __all__ = ["extract_char", "extract_char_final", "extract_obj", "finish_extractions", "free_char", "free_obj"]
 
@@ -193,7 +196,7 @@ def extract_char_final(g: GameWorld, ch: char_data) -> None:
 
     # On with the character's assets...
     if ch.followers or char_get_master(g, ch) is not None:
-        raise NotImplementedError("extracting a character with followers or a master (die_follower()): P5")
+        die_follower(g, ch)
 
     chair = char_get_sits(g, ch)
     if chair is not None:
@@ -201,9 +204,11 @@ def extract_char_final(g: GameWorld, ch: char_data) -> None:
         char_set_sits(ch, None)
 
     if char_is_npc(ch) and char_get_mob_vnum(g, ch) == mob_vnum(25) and char_get_original(g, ch) is not None:
-        raise NotImplementedError("extracting a multiform clone (handle_multi_merge()): P5")
+        handle_multi_merge(g, ch)
     if not char_is_npc(ch) and ch.clones > 0:
-        raise NotImplementedError("extracting a player with clones (handle_multi_merge()): P5")
+        for clone in each_char(g):
+            if char_is_npc(clone) and char_get_mob_vnum(g, clone) == mob_vnum(25) and char_get_original(g, clone) is ch:
+                handle_multi_merge(g, clone)
 
     _purge_homing(g, ch)
 

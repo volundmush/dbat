@@ -351,6 +351,7 @@ __all__ = [
     "decCurSTPercent",
     "die_follower",
     "disp_align",
+    "gainBaseAllPercent",
     "gainBaseKI",
     "gainBasePL",
     "gainBasePLPercent",
@@ -372,6 +373,7 @@ __all__ = [
     "getMaxPL",
     "getMaxPLTrans",
     "getMaxST",
+    "getPercentOfMaxKI",
     "get_i_name",
     "get_measure",
     "has_group",
@@ -1781,6 +1783,10 @@ def decCurLFPercent(g: GameWorld, ch: char_data, amt: float, floor: int) -> int:
     return getCurLF(g, ch)
 
 
+def getPercentOfMaxKI(g: GameWorld, ch: char_data, amt: float) -> int:
+    return int64(int(getMaxKI(g, ch) * abs(amt)))
+
+
 def getMaxHealth(g: GameWorld, ch: char_data) -> int:
     return getMaxPL(g, ch)
 
@@ -1792,6 +1798,13 @@ def loseBasePL(ch: char_data, amt: int, trans_mult: bool) -> int:
 
 def gainBasePLPercent(ch: char_data, amt: float, trans_mult: bool) -> int:
     return gainBasePL(ch, int(ch.basepl * amt), trans_mult)
+
+
+def gainBaseAllPercent(ch: char_data, amt: float, trans_mult: bool) -> None:
+    """ch's base PL, ki and stamina each up by a share of itself."""
+    gainBasePL(ch, int(ch.basepl * amt), trans_mult)
+    gainBaseKI(ch, int(ch.baseki * amt), trans_mult)
+    gainBaseST(ch, int(ch.basest * amt), trans_mult)
 
 
 def apply_kaioken(g: GameWorld, ch: char_data, times: int, announce: bool) -> None:

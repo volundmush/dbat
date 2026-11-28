@@ -155,6 +155,12 @@ def _wish_sys(g: GameWorld) -> None:
     wishSYS(g)
 
 
+def _handle_songs(g: GameWorld) -> None:
+    from dbat.commands.misc.songs import handle_songs
+
+    handle_songs(g)
+
+
 def _check_auction(g: GameWorld) -> None:
     from dbat.commands.act_item import check_auction
 
@@ -182,7 +188,7 @@ _HEARTBEAT: tuple[_beat, ...] = (
     _beat(lambda g: PULSE_1SEC * 60, _unported("check_idle_menu", "P6")),
     _beat(lambda g: PULSE_1SEC * 60 * 60, _unported("dg_log_uid_stats", "P6")),  # 1 hour
     _beat(lambda g: PULSE_2SEC, _unported("base_update and fish_update", "P6")),
-    _beat(lambda g: PULSE_1SEC * 15, _unported("handle_songs", "P5")),
+    _beat(lambda g: PULSE_1SEC * 15, _handle_songs),
     _beat(lambda g: PULSE_1SEC, _wish_sys),
     _beat(lambda g: _ticks(g).pulse_mobile * PASSES_PER_SEC, _unported("mobile_activity", "P5")),
     _beat(lambda g: PULSE_AUCTION, _check_auction),
