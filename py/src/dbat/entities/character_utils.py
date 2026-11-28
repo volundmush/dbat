@@ -86,6 +86,8 @@ from dbat.consts import (
     SKILL_LANG_COMMON,
     SKILL_POSE,
     SKILL_TABLE_SIZE,
+    SKILL_WARP,
+    SPELL_POISON,
     WEAR_WIELD1,
     WEAR_WIELD2,
     act_to,
@@ -121,6 +123,7 @@ from dbat.entities.accessors import (
     char_get_blocked,
     char_get_bonuses,
     char_get_carry_weight,
+    char_get_droom,
     char_get_equipment,
     char_get_fighting,
     char_get_genome,
@@ -137,6 +140,7 @@ from dbat.entities.accessors import (
     char_get_moltlevel,
     char_get_position,
     char_get_powerattack,
+    char_get_practice_points,
     char_get_speedboost,
     char_get_transclass,
     char_set_altitude,
@@ -144,8 +148,12 @@ from dbat.entities.accessors import (
     char_set_blocks,
     char_set_combatexpertise,
     char_set_conditions,
+    char_set_deathtime,
     char_set_kaioken,
+    char_set_limb_condition,
     char_set_master,
+    char_set_position,
+    char_set_practice_points,
     char_set_tail_growth,
     char_set_wait,
     getBaseKI,
@@ -165,12 +173,13 @@ from dbat.structs import (
     room_direction_data,
     skill_data,
     time_info_data,
+    zone_data,
 )
 from dbat.util.cfloat import long_double_times
 from dbat.util.cint import cdiv, int8, int32, int64, nn
 from dbat.util.formatting import Formattable, str_format
 from dbat.util.log import mud_log, mudlog
-from dbat.util.rng import rand_number
+from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import str_eq_nocase, until_nul
 from dbat.vnum import mob_vnum, obj_vnum, opt_gt, opt_lt, raw_or_none, room_vnum, zone_vnum
 lazy from dbat.systems.races import race_current_form
@@ -202,6 +211,7 @@ __all__ = [
     "char_class_abbr",
     "char_ether_stream",
     "char_exit_level",
+    "char_gain_tail",
     "char_get_age_years",
     "char_get_bank_interest",
     "char_get_blessbonus",
@@ -341,6 +351,7 @@ __all__ = [
     "check_skill",
     "circle_follow",
     "clampHealth",
+    "cureStatusKnockedOut",
     "decCurHealth",
     "decCurHealthPercent",
     "decCurKI",
@@ -351,6 +362,7 @@ __all__ = [
     "decCurSTPercent",
     "die_follower",
     "disp_align",
+    "find_zone",
     "gainBaseAllPercent",
     "gainBaseKI",
     "gainBasePL",
@@ -410,10 +422,14 @@ __all__ = [
     "read_sense_memory",
     "remove_affect",
     "remove_kaioken",
+    "restore",
     "restoreHealth",
     "restoreKI",
+    "restoreLF",
     "restoreST",
     "restoreVitals",
+    "restore_by",
+    "resurrect",
     "reveal_hiding",
     "room_planet_zenith",
     "send_to_char",
@@ -421,6 +437,7 @@ __all__ = [
     "senseCreate",
     "sense_location",
     "sensei_location_id",
+    "sensei_start_room",
     "speednar",
     "stop_follower",
     "trans_req",
@@ -3287,6 +3304,161 @@ def trans_req(ch: char_data, trans: int) -> int:
             elif char_get_transclass(ch) == 3:
                 requirement = 1150000000
     return requirement
+
+
+def char_gain_tail(g: GameWorld, ch: char_data, announce: bool) -> None:
+    """ch's tail back, if their race has one and they lack it (a saiyan's, under a full moon, makes an oozaru)."""
+    from dbat.systems.weather import oozaru_transform
+
+    if char_has_tail(ch):
+        return
+    if ch.race in (RACE_ICER, RACE_BIO):
+        char_plr_set(ch, player_flag.tail, True)
+    elif ch.race in (RACE_SAIYAN, RACE_HALFBREED):
+        char_plr_set(ch, player_flag.stail, True)
+        if char_moon_ok(g, ch):
+            oozaru_transform(g, ch)
+
+
+def cureStatusKnockedOut(g: GameWorld, ch: char_data, announce: bool) -> None:
+    from dbat.commands.act_movement import carry_drop
+    from dbat.net.messages import act, act_target
+
+    if char_aff_flagged(ch, aff_flag.knocked):
+        if announce:
+            act(g, "@W$n@W is no longer senseless, and wakes up.@n", False, ch, None, None, act_target(act_to.room))
+            send_to_char(g, ch, "You are no longer knocked out, and wake up!@n\r\n")
+        carrier = char_get_carried_by(g, ch)
+        if carrier is not None:
+            carry_drop(g, carrier, 0 if char_get_alignment(carrier) > 50 else 1)
+        char_aff_set(ch, aff_flag.knocked, False)
+        char_set_position(ch, POS_SITTING)
+
+
+def _cureStatusBurn(g: GameWorld, ch: char_data, announce: bool) -> None:
+    from dbat.net.messages import act, act_target
+
+    if char_aff_flagged(ch, aff_flag.burned):
+        if announce:
+            send_to_char(g, ch, "Your burns are healed now.\r\n")
+            act(g, "$n@w's burns are now healed.@n", True, ch, None, None, act_target(act_to.room))
+        char_aff_set(ch, aff_flag.burned, False)
+
+
+def _cureStatusPoison(g: GameWorld, ch: char_data, announce: bool) -> None:
+    """(quirk: said whether or not ch was poisoned)"""
+    from dbat.entities.affect import affect_from_char
+    from dbat.net.messages import act, act_target
+
+    act(g, "@C$n@W suddenly looks a lot better!@b", False, ch, None, None, act_target(act_to.notvict))
+    affect_from_char(g, ch, SPELL_POISON)
+
+
+_LIMB_NAMES = ("", "right arm", "left arm", "right leg", "left leg")
+
+
+def _restoreLimbs(g: GameWorld, ch: char_data, announce: bool) -> None:
+    for limb in range(1, 5):
+        if announce:
+            if char_get_limb_condition(ch, limb - 1) <= 0:
+                send_to_char(g, ch, "Your {} grows back!\r\n", _LIMB_NAMES[limb])
+            elif char_get_limb_condition(ch, limb - 1) < 50:
+                send_to_char(g, ch, "Your {} is no longer broken!\r\n", _LIMB_NAMES[limb])
+        char_set_limb_condition(ch, limb - 1, 100)
+    char_gain_tail(g, ch, announce)
+
+
+def _restoreStatus(g: GameWorld, ch: char_data, announce: bool) -> None:
+    cureStatusKnockedOut(g, ch, announce)
+    _cureStatusBurn(g, ch, announce)
+    _cureStatusPoison(g, ch, announce)
+
+
+def restoreLF(ch: char_data, announce: bool) -> None:
+    if not ch.life >= 1.0:
+        ch.life = 1
+
+
+def restore(g: GameWorld, ch: char_data, announce: bool) -> None:
+    """ch whole again: vitals, limbs (and tail), status, life force."""
+    restoreVitals(ch, announce)
+    _restoreLimbs(g, ch, announce)
+    _restoreStatus(g, ch, announce)
+    restoreLF(ch, announce)
+
+
+def restore_by(g: GameWorld, ch: char_data, healer: char_data) -> None:
+    from dbat.net.messages import act, act_target
+
+    restore(g, ch, True)
+    act(g, "You have been fully healed by $N!", False, ch, None, healer, act_target(act_to.actor, even_asleep=True))
+
+
+# Where a sensei's students start, by class
+_SENSEI_START_ROOMS = {CLASS_ROSHI: 1130, CLASS_KABITO: 12098, CLASS_NAIL: 11683, CLASS_BARDOCK: 2268, CLASS_KRANE: 13009,
+                       CLASS_TAPION: 8231, CLASS_PICCOLO: 1659, CLASS_ANDSIX: 1713, CLASS_DABURA: 6486,
+                       CLASS_FRIEZA: 4282, CLASS_GINYU: 4289, CLASS_JINTO: 3499, CLASS_KURZAK: 16100,
+                       CLASS_TSUNA: 15009}  # fmt: skip
+
+
+def sensei_start_room(s_id: int) -> room_vnum:
+    return room_vnum(_SENSEI_START_ROOMS.get(s_id, 300))
+
+
+def resurrect(g: GameWorld, ch: char_data, mode: int) -> None:
+    """A dead player back among the living: mode 1 an immortal's raising, others leave them weakened (0 for 40 hours,
+    2 for 50, any other for 100)."""
+    from dbat.commands.informative.look import look_at_room
+    from dbat.entities.relocate import char_from_room, char_to_room
+    from dbat.net.messages import act, act_target
+
+    restore(g, ch, True)
+    char_aff_set(ch, aff_flag.ethereal, False)
+    char_aff_set(ch, aff_flag.spirit, False)
+    char_plr_set(ch, player_flag.pdeath, False)
+    char_from_room(g, ch)
+    droom = char_get_droom(ch)
+    if droom is not None and droom != room_vnum(0) and droom != room_vnum(1):
+        char_to_room(g, ch, droom)
+    else:
+        char_to_room(g, ch, sensei_start_room(ch.chclass))
+    look_at_room(g, char_get_in_room(ch), ch, 0)
+
+    dur = 100
+    if mode == 1:
+        return
+    if mode == 0:
+        dur = 40
+    elif mode == 2:
+        dur = 50
+
+    if char_get_level(ch) > 9:
+        losschance = axion_dice(g, 0)
+        send_to_char(
+            g,
+            ch,
+            "@RThe the strain of this type of revival has caused you to be in a weakened state for a few hours (Game time)! Strength, constitution, wisdom, intelligence, speed, and agility have been reduced by a fifth for the duration.@n\r\n",
+        )
+        str_ = -1 * cdiv(ch.real_abils.str, 5)
+        intel = -1 * cdiv(ch.real_abils.intel, 5)
+        wis = -1 * cdiv(ch.real_abils.wis, 5)
+        spd = -1 * cdiv(ch.real_abils.cha, 5)
+        con = -1 * cdiv(ch.real_abils.con, 5)
+        agl = -1 * cdiv(ch.real_abils.dex, 5)
+        assign_affect(g, ch, aff_flag.weakened_state, SKILL_WARP, dur, str_, con, intel, agl, wis, spd)
+        if losschance >= 100:
+            psloss = rand_number(g, 100, 300)
+            char_set_practice_points(g, ch, char_get_practice_points(g, ch) - psloss)
+            send_to_char(g, ch, "@R...and a loss of @r{:d}@R PS!@n", psloss)
+            if char_get_practice_points(g, ch) < 0:
+                char_set_practice_points(g, ch, 0)
+    char_set_deathtime(ch, 0)
+    act(g, "$n's body forms in a pool of @Bblue light@n.", True, ch, None, None, act_target(act_to.room))
+
+
+def find_zone(g: GameWorld, vnum: zone_vnum) -> zone_data | None:
+    """(zones.cpp)"""
+    return g.zones.find(vnum)
 
 
 def know_skill(g: GameWorld, ch: char_data, skill: int) -> bool:

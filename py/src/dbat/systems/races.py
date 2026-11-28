@@ -94,6 +94,7 @@ __all__ = [
     "race_echo_revert",
     "race_echo_transform",
     "race_exists",
+    "race_find",
     "race_find_form",
     "race_flag_to_tier",
     "race_has_noisy_transformations",
@@ -1940,3 +1941,15 @@ def race_echo_revert(g: GameWorld, ch: char_data, tier: int) -> None:
             act(g, "@wYou revert from @CMystic @GFirst@w.@n", True, ch, None, None, act_target(act_to.actor))
             act(g, "@w$n@w reverts from @CMystic @GFirst.@n", True, ch, None, None, act_target(act_to.room))
             return
+
+
+def race_find(arg: str, sex: int, pc_only: bool) -> int:
+    """The race named arg that may have sex (and be played, if pc_only), or RACE_UNDEFINED."""
+    for r in range(NUM_RACES):
+        if pc_only and not race_is_playable(r):
+            continue
+        if not race_valid_sex(r, sex):
+            continue
+        if str_eq_nocase(arg, _RACE_DISPLAY_NAMES[r]):
+            return r
+    return RACE_UNDEFINED

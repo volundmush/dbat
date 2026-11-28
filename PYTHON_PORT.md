@@ -2182,7 +2182,49 @@ in any driver:**
   - what fighting does on the way (P5h): liquefy's explosion, being swept
     away by a flood (`hurt`), the gains of a kill.
 
-Next: P5g, the wizard commands.
+*Then:* P5g's first part is done: `commands/wizard/` but `info.cpp`.
+**No case differs in any driver:**
+
+| Driver | Same, after P5f | Same, now |
+|---|---|---|
+| `test_commands` | 74,873 | 79,850 |
+| `test_techniques` | 30,163 | 32,387 |
+| `test_scripts`, real data | none differ | none differ (not counted) |
+| `test_scripts`, synthetic | 190 | 191 |
+
+- **Ported**, a module per C++ file:
+  - `commands/wizard/comm.py`: news, newsedit, echo (emote, smote), send,
+    syslog, gecho, ginfo, poofset, wiznet.
+  - `commands/wizard/server.py`: lag, shutdown, copyover (its timer and
+    notices; `net/copyover.py` has `game_info`), dc, wizlock, saveall,
+    wizupdate.
+  - `commands/wizard/world.py`: transobj, recall, at, goto, trans,
+    teleport, snoop (`snoop_check`), switch, return, load, purge, force,
+    zreset, peace, raise, zpurge.
+  - `commands/wizard/players.py`: approve, reward, permission, interest,
+    hell (lockout), advance, handout, restore, invis, wizutil (reroll,
+    pardon, notitle, squelch, freeze, thaw, unaffect), set (its 89
+    fields), chown.
+- **Around them:** `restore`, `restore_by` and their parts (limbs and
+  tail, status, life force), `resurrect`, `sensei_start_room`,
+  `find_zone`; `gain_exp_regardless`; `sensei_exists`, `sensei_name`,
+  `sensei_find`, `race_find`.
+- **Caught by the drivers:** `set <player> idnum` with a value past an
+  int: the C++ setter takes an `int32_t`, so the value wraps. The
+  generated accessors narrow only int8, uint8, int16, uint16 and float32
+  (by design), so the port wraps it where `do_set` calls the setter.
+- **The C++ crashes** in 36 cases of `switch`, `purge` and `dc` (SIGSEGV);
+  the harness counts those Python runs as "known". Each command rewires
+  a descriptor (switching bodies, cutting a purged player's link, closing
+  a connection), and the C++ test harness tearing such a case down is the
+  likely cause. Python runs them to the end.
+- **Still raising:**
+  - running a copyover and saving the world's OLC files (`saveall`),
+    writing news (the text editor): P6;
+  - advancing a player, which gains them levels (P5i).
+- **Next in P5g:** `info.cpp`: stat (and the DG script stats), vstat,
+  varstat, show, plist, zcheck, checkload, finddoor, vnum, date, last,
+  findkey, spells, audit.
 
 
 ### 9.2 Step 2 phases

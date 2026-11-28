@@ -48,6 +48,7 @@ from dbat.vnum import opt_le
 __all__ = [
     "gain_condition",
     "gain_exp",
+    "gain_exp_regardless",
     "gain_level",
     "run_autowiz",
     "set_title",
@@ -243,4 +244,19 @@ def gain_level(g: GameWorld, ch: char_data, whichclass: int) -> None:
         whichclass = char_get_class(ch)
     if char_get_level(ch) < 100 and char_get_exp(ch) >= level_exp(ch, char_get_level(ch) + 1):
         char_set_class_level(ch, char_get_class_level(ch) + 1)
+        raise NotImplementedError("gaining a level (advance_level()): P5i")
+
+
+def gain_exp_regardless(g: GameWorld, ch: char_data, gain: int) -> None:
+    """Experience gained (or lost) past any cap: a player rising as many levels as it makes (which raises until
+    levelling is ported, P5i)."""
+    gain = int(gain * float(g.config_info.play.exp_multiplier))
+    char_set_exp(ch, char_get_exp(ch) + gain)
+    if char_get_exp(ch) < 0:
+        char_set_exp(ch, 0)
+    if (
+        not char_is_npc(ch)
+        and char_get_level(ch) < g.config_info.play.level_cap - 1
+        and char_get_exp(ch) >= level_exp(ch, char_get_level(ch) + 1)
+    ):
         raise NotImplementedError("gaining a level (advance_level()): P5i")

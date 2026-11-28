@@ -17,6 +17,22 @@ from dbat.consts import (
     BONUS_SLOW,
     BONUS_STURDY,
     BONUS_WIMP,
+    CLASS_ANDSIX,
+    CLASS_BARDOCK,
+    CLASS_DABURA,
+    CLASS_FRIEZA,
+    CLASS_GINYU,
+    CLASS_JINTO,
+    CLASS_KABITO,
+    CLASS_KRANE,
+    CLASS_KURZAK,
+    CLASS_NAIL,
+    CLASS_NPC_COMMONER,
+    CLASS_PICCOLO,
+    CLASS_ROSHI,
+    CLASS_TAPION,
+    CLASS_TSUNA,
+    CLASS_UNDEFINED,
     DRUNK,
     HUNGER,
     LVL_EPICSTART,
@@ -158,7 +174,7 @@ from dbat.util.cint import cdiv, cmod, int8, int32, int64
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import dice, rand_number
-from dbat.util.stringutils import add_commas
+from dbat.util.stringutils import add_commas, str_eq_nocase
 from dbat.vnum import obj_vnum
 
 __all__ = [
@@ -171,6 +187,9 @@ __all__ = [
     "invalid_class",
     "level_exp",
     "max_age",
+    "sensei_exists",
+    "sensei_find",
+    "sensei_name",
 ]
 
 
@@ -822,3 +841,24 @@ def highest_skill_value(level: int, type_: int) -> int:
     if level >= 1:
         return level + 25
     return 0
+
+
+_SENSEI_NAMES = {CLASS_ROSHI: "Roshi", CLASS_PICCOLO: "Piccolo", CLASS_KRANE: "Krane", CLASS_NAIL: "Nail",
+                 CLASS_BARDOCK: "Bardock", CLASS_GINYU: "Ginyu", CLASS_FRIEZA: "Frieza", CLASS_TAPION: "Tapion",
+                 CLASS_ANDSIX: "Android 16", CLASS_DABURA: "Dabura", CLASS_KABITO: "Kibito", CLASS_JINTO: "Jinto",
+                 CLASS_TSUNA: "Tsuna", CLASS_KURZAK: "Kurzak", CLASS_NPC_COMMONER: "Commoner"}  # fmt: skip
+
+
+def sensei_exists(s: int) -> bool:
+    return s in _SENSEI_NAMES
+
+
+def sensei_name(s: int) -> str:
+    return _SENSEI_NAMES.get(s, "Unknown")
+
+
+def sensei_find(arg: str) -> int:
+    """The class whose sensei is named arg, or CLASS_UNDEFINED."""
+    return next(
+        (s for s in range(NUM_CLASSES) if sensei_exists(s) and str_eq_nocase(arg, sensei_name(s))), CLASS_UNDEFINED
+    )
