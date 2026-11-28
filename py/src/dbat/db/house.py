@@ -9,12 +9,23 @@ from __future__ import annotations
 import dataclasses
 import os
 
-from dbat.consts import HCONTROL_FILE, LIB_HOUSE, MAX_HOUSES, extra_flag, room_flag
+from dbat.consts import (
+    HCONTROL_FILE,
+    HOUSE_CLAN,
+    HOUSE_PRIVATE,
+    HOUSE_UNOWNED,
+    LIB_HOUSE,
+    MAX_HOUSES,
+    admin_flag,
+    extra_flag,
+    room_flag,
+)
 from dbat.db.etc.hcontrol import House_save_control, read_house_control
 from dbat.db.players.index import get_name_by_id
 from dbat.db.players.object_records import bag_rows, read_object_records, record_kind, write_object_record
 from dbat.dg.dg_lookup import obj_by_id
-from dbat.entities.accessors import obj_get_contains, obj_get_in_obj, obj_get_weight, obj_set_weight
+from dbat.entities.accessors import char_get_idnum, obj_get_contains, obj_get_in_obj, obj_get_weight, obj_set_weight
+from dbat.entities.character_utils import char_adm_flagged
 from dbat.entities.relocate import obj_to_room
 from dbat.entities.room_utils import room_of, room_set_flag
 from dbat.io.load_error import load_error
@@ -22,12 +33,18 @@ from dbat.io.paths import why_unreadable
 from dbat.io.reader import line_cursor, text_reader
 from dbat.io.writer import text_writer
 from dbat.registry import id_list
-from dbat.structs import GameWorld, house_control_rec, obj_data
+from dbat.structs import GameWorld, char_data, house_control_rec, obj_data
 from dbat.util.log import mud_log
 from dbat.value_semantics import reset
 from dbat.vnum import raw_or_none, room_vnum
 
-__all__ = ["House_boot", "House_delete_file", "House_save_all", "find_house"]
+__all__ = [
+    "House_boot",
+    "House_can_enter",
+    "House_delete_file",
+    "House_save_all",
+    "find_house",
+]
 
 
 def House_get_filename(vnum: room_vnum | None) -> str | None:
@@ -193,3 +210,16 @@ def House_load(g: GameWorld, rvnum: room_vnum | None) -> bool:
         mud_log("SYSERR: {}", e.text())
         return False
     return True
+
+
+def House_can_enter(g: GameWorld, ch: char_data, house: room_vnum | None) -> bool:
+    """Whether ch may enter the house: anyone, unless it is private and ch neither owns it nor is a guest."""
+    i = find_house(g, house)
+    if char_adm_flagged(ch, admin_flag.allhouses) or i is None:
+        return True
+    h = g.house_control[i]
+    if h.mode in (HOUSE_CLAN, HOUSE_UNOWNED):
+        return True
+    if h.mode == HOUSE_PRIVATE:
+        return char_get_idnum(ch) == h.owner or char_get_idnum(ch) in h.guests[: h.num_of_guests]
+    return False

@@ -1,6 +1,8 @@
 """Item commands, as libs/dbat/src/commands/act.item.cpp: so far the naming of drink containers, which loading rent
 files uses, and counting what a house room holds. (The commands themselves are P5e.)"""
 
+# ruff: noqa: E501 - made from the C++ one for one
+
 from __future__ import annotations
 
 from dbat.consts import (
@@ -9,19 +11,45 @@ from dbat.consts import (
     ITEM_FOUNTAIN,
     NUM_LIQ_TYPES,
     VAL_DRINKCON_LIQUID,
+    WEAR_ABOUT,
+    WEAR_ARMS,
+    WEAR_BACKPACK,
+    WEAR_BODY,
+    WEAR_EAR_R,
+    WEAR_EYE,
+    WEAR_FEET,
+    WEAR_FINGER_R,
+    WEAR_HANDS,
+    WEAR_HEAD,
+    WEAR_LEGS,
+    WEAR_NECK_1,
+    WEAR_SH,
+    WEAR_WAIST,
+    WEAR_WIELD2,
+    WEAR_WRIST_R,
     drinknames,
     extra_flag,
     room_flag,
+    wear_flag,
 )
 from dbat.entities.accessors import obj_get_type_flag, obj_get_value, obj_set_name
+from dbat.entities.character_utils import char_body_flagged, send_to_char
 from dbat.entities.iterate import obj_contents, room_contents
+from dbat.entities.object_utils import obj_wear_flagged
 from dbat.entities.room_utils import room_flagged
 from dbat.structs import GameWorld, char_data, obj_data
 from dbat.systems.search import isname
+from dbat.util.ctype import lower
 from dbat.util.formatting import str_format
-from dbat.util.stringutils import str_eq_nocase
+from dbat.util.stringutils import search_block, str_eq_nocase
 
-__all__ = ["check_insidebag", "check_saveroom_count", "name_from_drinkcon", "name_to_drinkcon"]
+__all__ = [
+    "check_insidebag",
+    "check_saveroom_count",
+    "find_eq_pos",
+    "name_from_drinkcon",
+    "name_to_drinkcon",
+]
 
 
 def name_from_drinkcon(g: GameWorld, obj: obj_data | None) -> None:
@@ -90,3 +118,46 @@ def check_saveroom_count(g: GameWorld, ch: char_data, cont: obj_data | None) -> 
             count += check_insidebag(g, cont, 0.5)
         count += 1
     return count
+
+
+# The words for the places a thing can be worn, as wear names them: by WEAR_*
+_WEAR_KEYWORDS = (
+    "!RESERVED!", "finger", "!RESERVED!", "neck", "!RESERVED!", "body", "head", "legs", "feet", "hands", "arms", "shield",
+    "about", "waist", "wrist", "!RESERVED!", "!RESERVED!", "!RESERVED!", "back", "ear", "\r!RESERVED!", "shoulders", "scouter",
+)  # fmt: skip
+
+# Where a thing goes when no place is named: the first of these its wear flags and the body allow
+_NATURAL_PLACES: tuple[tuple[wear_flag, int], ...] = (
+    (wear_flag.finger, WEAR_FINGER_R),
+    (wear_flag.neck, WEAR_NECK_1),
+    (wear_flag.body, WEAR_BODY),
+    (wear_flag.head, WEAR_HEAD),
+    (wear_flag.legs, WEAR_LEGS),
+    (wear_flag.feet, WEAR_FEET),
+    (wear_flag.hands, WEAR_HANDS),
+    (wear_flag.arms, WEAR_ARMS),
+    (wear_flag.shield, WEAR_WIELD2),
+    (wear_flag.about, WEAR_ABOUT),
+    (wear_flag.waist, WEAR_WAIST),
+    (wear_flag.wrist, WEAR_WRIST_R),
+    (wear_flag.hold, WEAR_WIELD2),
+    (wear_flag.pack, WEAR_BACKPACK),
+    (wear_flag.ear, WEAR_EAR_R),
+    (wear_flag.sh, WEAR_SH),
+    (wear_flag.eye, WEAR_EYE),
+)
+
+
+def find_eq_pos(g: GameWorld, ch: char_data, obj: obj_data, arg: str) -> int:
+    """Where obj would be worn: at the place named, or else the first its flags and ch's body allow; -1 for none."""
+    if not arg:
+        return next(
+            (where for flag, where in _NATURAL_PLACES if obj_wear_flagged(obj, flag) and char_body_flagged(ch, where)),
+            -1,
+        )
+    where = search_block(arg, _WEAR_KEYWORDS, False)
+    if where < 0:
+        # lowercased, unless it starts with '!' (which search_block() refuses before lowercasing)
+        said = arg if arg[:1] == "!" else lower(arg)
+        send_to_char(g, ch, "'{}'?  What part of your body is THAT?\r\n", said)
+    return where

@@ -1,7 +1,7 @@
 """Character accessors with logic in them, as libs/dbat/src/entities/character_utils.cpp: so far what loading and
 saving use. (One-line accessors aren't ported: the field is read or written, PYTHON_PORT.md §9.1.)"""
 
-# ruff: noqa: E501, SIM102 - made from the C++ one for one
+# ruff: noqa: E501, SIM102, SIM108 - made from the C++ one for one
 
 from __future__ import annotations
 
@@ -24,6 +24,7 @@ from dbat.consts import (
     CLASS_DUELIST,
     CLASS_DWARVEN_DEFENDER,
     CLASS_ELDRITCH_KNIGHT,
+    CLASS_FRIEZA,
     CLASS_GINYU,
     CLASS_HIEROPHANT,
     CLASS_HORIZON_WALKER,
@@ -40,10 +41,12 @@ from dbat.consts import (
     CLASS_TAPION,
     CLASS_THAUMATURGIST,
     CLASS_TSUNA,
+    CON_MENU,
     CON_PLAYING,
     INTRO_FILE,
     LOG_BRF,
     NUM_WEARS,
+    POS_SITTING,
     POS_SLEEPING,
     RACE_ANDROID,
     RACE_ANIMAL,
@@ -74,10 +77,12 @@ from dbat.consts import (
     SIZE_MEDIUM,
     SIZE_SMALL,
     SIZE_TINY,
+    SKILL_ESCAPE_ARTIST,
     SKILL_FIRST,
     SKILL_LANG_COMMON,
     SKILL_POSE,
     SKILL_TABLE_SIZE,
+    act_to,
     admin_flag,
     admin_level_names,
     aff_flag,
@@ -95,21 +100,31 @@ from dbat.consts import (
 )
 from dbat.entities.accessors import (
     char_by_id,
+    char_get_admlevel,
     char_get_aff_abils_cha,
     char_get_aff_abils_con,
     char_get_aff_abils_dex,
     char_get_alignment,
+    char_get_altitude,
     char_get_bank_gold,
     char_get_blesslvl,
+    char_get_blocked,
     char_get_genome,
     char_get_grappled,
     char_get_grappling,
+    char_get_in_room,
     char_get_invis_level,
     char_get_kaioken,
     char_get_master,
     char_get_moltlevel,
+    char_get_position,
     char_get_speedboost,
+    char_set_altitude,
+    char_set_blocked,
+    char_set_blocks,
+    char_set_combatexpertise,
     char_set_conditions,
+    char_set_master,
     getBasePL,
     ps_of,
 )
@@ -130,16 +145,19 @@ from dbat.util.cfloat import long_double_times
 from dbat.util.cint import cdiv, int8, int32, int64
 from dbat.util.formatting import Formattable, str_format
 from dbat.util.log import mud_log, mudlog
+from dbat.util.rng import rand_number
 from dbat.util.stringutils import str_eq_nocase
-from dbat.vnum import mob_vnum, raw_or_none, room_vnum
+from dbat.vnum import mob_vnum, opt_gt, opt_lt, raw_or_none, room_vnum
 lazy from dbat.systems.races import race_current_form
 
 __all__ = [
     "MOON_TIMECHECK",
+    "add_follower",
     "admin_set",
     "age",
     "align_name",
     "assign_affect",
+    "block_calc",
     "char_adm_flagged",
     "char_aff_flagged",
     "char_aff_set",
@@ -161,6 +179,7 @@ __all__ = [
     "char_get_carrying",
     "char_get_class",
     "char_get_class_ranks",
+    "char_get_equipment_array",
     "char_get_exit",
     "char_get_exit2",
     "char_get_level",
@@ -218,6 +237,7 @@ __all__ = [
     "char_is_eldritch_knight",
     "char_is_evil",
     "char_is_female",
+    "char_is_frieza",
     "char_is_ginyu",
     "char_is_good",
     "char_is_halfbreed",
@@ -280,6 +300,7 @@ __all__ = [
     "circle_follow",
     "clampHealth",
     "decCurHealth",
+    "decCurHealthPercent",
     "decCurKI",
     "decCurST",
     "decCurSTPercent",
@@ -288,6 +309,7 @@ __all__ = [
     "gainBasePL",
     "gainBaseST",
     "getCurCarriedWeight",
+    "getCurHealth",
     "getCurKI",
     "getCurLF",
     "getCurPL",
@@ -308,6 +330,7 @@ __all__ = [
     "improve_skill",
     "incCurHealthPercent",
     "incCurKIPercent",
+    "incCurLFPercent",
     "incCurSTPercent",
     "introd_calc",
     "isFullHealth",
@@ -321,6 +344,7 @@ __all__ = [
     "molt_threshold",
     "obj_fname_for",
     "obj_shortdesc_for",
+    "planet_check",
     "race_get_size",
     "read_sense_memory",
     "remove_affect",
@@ -333,7 +357,9 @@ __all__ = [
     "send_to_char",
     "send_to_imm",
     "senseCreate",
+    "sense_location",
     "speednar",
+    "stop_follower",
 ]
 
 
@@ -770,6 +796,10 @@ def char_is_piccolo(ch: char_data) -> bool:
 
 def char_is_roshi(ch: char_data) -> bool:
     return char_get_class(ch) == CLASS_ROSHI
+
+
+def char_is_frieza(ch: char_data) -> bool:
+    return char_get_class(ch) == CLASS_FRIEZA
 
 
 def char_is_tapion(ch: char_data) -> bool:
@@ -1981,3 +2011,445 @@ def assign_affect(
     for modifier, location in changes:
         af = affected_type(type=skill, duration=dur, modifier=modifier, location=location, bitvector=flag)
         affect_join(g, ch, af, False, False, False, False)
+
+
+def getCurHealth(g: GameWorld, ch: char_data) -> int:
+    return getCurPL(g, ch)
+
+
+def decCurHealthPercent(g: GameWorld, ch: char_data, amt: float, floor: int) -> int:
+    """ch's health down by amt (a share of the whole), not below floor; their health after."""
+    fl = 0.0
+    if floor > 0:
+        eff = float(getEffMaxPL(g, ch))
+        fl = 0.0 if eff == 0.0 else float(floor) / eff
+    newhealth = ch.health - abs(amt)
+    if newhealth != newhealth:  # fixnan()
+        newhealth = 0.0
+    ch.health = clampHealth(fl if fl > newhealth else newhealth)  # MAX(): the second when they're equal
+    return getCurHealth(g, ch)
+
+
+def incCurLFPercent(g: GameWorld, ch: char_data, amt: float, limit_max: bool) -> int:
+    if limit_max:
+        ch.life = min(1.0, ch.life + abs(amt))
+    else:
+        ch.life += abs(amt)
+    return getCurLF(g, ch)
+
+
+def char_get_equipment_array(ch: char_data) -> list[obj_data | None]:
+    return ch.equipment
+
+
+def stop_follower(g: GameWorld, ch: char_data) -> None:
+    """Called when stop following persons, or stopping charm. This will NOT do if a character quits/dies!!"""
+    from dbat.net.messages import act, act_target
+
+    master = char_get_master(g, ch)
+    if master is None:
+        mud_log("SYSERR: Assertion failed at stop_follower()!")  # the C++'s core_dump()
+        return
+
+    act(g, "You stop following $N.", False, ch, None, master, act_target(act_to.actor))
+    act(g, "$n stops following $N.", True, ch, None, master, act_target(act_to.notvict))
+    if not (char_is_dead(master) or (master.desc is not None and master.desc.connected == CON_MENU)):
+        act(g, "$n stops following you.", True, ch, None, master, act_target(act_to.vict))
+
+    if has_group(g, ch):
+        char_set_combatexpertise(ch, 0)
+
+    master.followers.remove(ch.id)
+    char_set_master(ch, None)
+
+
+def add_follower(g: GameWorld, ch: char_data, leader: char_data) -> None:
+    """ch follows leader. Do NOT call this before having checked if a circle of followers will arise."""
+    from dbat.net.messages import act, act_target
+
+    if char_get_master(g, ch) is not None:
+        mud_log("SYSERR: Assertion failed at add_follower()!")  # the C++'s core_dump()
+        return
+
+    char_set_master(ch, leader)
+    leader.followers.add(ch.id)
+
+    act(g, "You now follow $N.", False, ch, None, leader, act_target(act_to.actor))
+    if ch.in_room is not None and leader.in_room is not None and char_can_see(g, leader, ch):
+        act(g, "$n starts following you.", True, ch, None, leader, act_target(act_to.vict))
+        act(g, "\r\n$n starts to follow $N.", True, ch, None, leader, act_target(act_to.notvict))
+
+
+def _escapes(g: GameWorld, ch: char_data, blocker: char_data, how: str) -> None:
+    from dbat.net.messages import act, act_target
+
+    act(g, f"$n proves $s great skill and escapes from $N{how}!", True, ch, None, blocker, act_target(act_to.notvict))
+    act(
+        g,
+        f"$n proves $s great skill and escapes from {'your attempted block' if how else 'you'}!",
+        True,
+        ch,
+        None,
+        blocker,
+        act_target(act_to.vict),
+    )
+    act(
+        g,
+        f"Using your great skill you manage to escape from $N{how}!",
+        True,
+        ch,
+        None,
+        blocker,
+        act_target(act_to.actor),
+    )
+    char_set_blocked(ch, None)
+    char_set_blocks(blocker, None)
+
+
+def block_calc(g: GameWorld, ch: char_data) -> bool:
+    """Whether ch gets past whoever blocks their way (saying so either way)."""
+    from dbat.net.messages import act, act_target
+
+    blocker = char_get_blocked(g, ch)
+    if blocker is None:
+        return True
+
+    if char_get_speedi(g, ch) < char_get_speedi(g, blocker) and char_get_position(blocker) > POS_SITTING:
+        if not char_aff_flagged(blocker, aff_flag.blind) and not char_plr_flagged(blocker, player_flag.eyec):
+            minimum = min(char_get_aff_abils_cha(blocker) + rand_number(g, 5, 20), 100)
+            escape = char_get_skill(ch, SKILL_ESCAPE_ARTIST)
+            if not escape or (escape and escape < rand_number(g, minimum, 120)):
+                act(g, "$n tries to leave, but can't outrun $N!", True, ch, None, blocker, act_target(act_to.notvict))
+                act(g, "$n tries to leave, but can't outrun you!", True, ch, None, blocker, act_target(act_to.vict))
+                act(g, "You try to leave, but can't outrun $N!", True, ch, None, blocker, act_target(act_to.actor))
+                if (
+                    char_aff_flagged(ch, aff_flag.flying)
+                    and not char_aff_flagged(blocker, aff_flag.flying)
+                    and char_get_altitude(ch) == 1
+                ):
+                    send_to_char(g, blocker, "You're now floating in the air.\r\n")
+                    char_aff_set(blocker, aff_flag.flying, True)
+                    char_set_altitude(blocker, char_get_altitude(ch))
+                elif (
+                    char_aff_flagged(ch, aff_flag.flying)
+                    and not char_aff_flagged(blocker, aff_flag.flying)
+                    and char_get_altitude(ch) == 2
+                ):
+                    send_to_char(g, blocker, "You're now floating high in the sky.\r\n")
+                    char_aff_set(blocker, aff_flag.flying, True)
+                    char_set_altitude(blocker, char_get_altitude(ch))
+                return False
+        _escapes(g, ch, blocker, "'s attempted block")
+    elif char_get_position(blocker) <= POS_SITTING:
+        _escapes(g, ch, blocker, "")
+    else:
+        _escapes(g, ch, blocker, "'s attempted block")
+    return True
+
+
+def planet_check(g: GameWorld, ch: char_data | None, vict: char_data | None) -> bool:
+    """Whether ch and vict (not an immortal) are on the same planet."""
+    from dbat.entities.room_utils import room_flagged
+
+    if ch is None:
+        mud_log("ERROR: planet_check called without ch!")
+        return False
+    if vict is None:
+        mud_log("ERROR: planet_check called without vict!")
+        return False
+    if char_get_admlevel(vict) > 0:
+        return False
+    here, there = ch.in_room, vict.in_room
+    for flag in (
+        room_flag.earth,
+        room_flag.frigid,
+        room_flag.namek,
+        room_flag.vegeta,
+        room_flag.aether,
+        room_flag.konack,
+    ):
+        if room_flagged(g, here, flag) and room_flagged(g, there, flag):
+            return True
+    if room_planet_zenith(g, here) and room_planet_zenith(g, there):
+        return True
+    return any(
+        room_flagged(g, here, flag) and room_flagged(g, there, flag)
+        for flag in (
+            room_flag.kanassa,
+            room_flag.yardrat,
+            room_flag.al,
+            room_flag.hell,
+            room_flag.arlia,
+            room_flag.neo,
+            room_flag.cerria,
+        )
+    )
+
+
+def sense_location(g: GameWorld, ch: char_data) -> str:
+    """The name of the place where ch is, by its zone (and room), as a sense or a scouter tells it."""
+    from dbat.entities.zone_utils import zone_place
+    from dbat.olc.genzon import find_zone_by_thing
+
+    message: str = ""  # a place none of the cases name
+    roomnum = char_get_in_room(ch)
+    num = zone_place(g, find_zone_by_thing(g, roomnum))
+    if num == 2:
+        message = "East of Nexus City"
+    elif num in (3, 4, 5, 6, 7):
+        if opt_lt(roomnum, room_vnum(795)):
+            message = "Nexus City"
+        else:
+            message = "South Ocean"
+    elif num in (8, 9, 10, 11):
+        if opt_lt(roomnum, room_vnum(1133)):
+            message = "South Ocean"
+        elif opt_lt(roomnum, room_vnum(1179)):
+            message = "Nexus Field"
+        else:
+            message = "Cherry Blossom Mountain"
+    elif num in (12, 13):
+        if opt_lt(roomnum, room_vnum(1287)):
+            message = "Cherry Blossom Mountain"
+        else:
+            message = "Sandy Desert"
+    elif num == 14:
+        if opt_lt(roomnum, room_vnum(1428)):
+            message = "Sandy Desert"
+        elif opt_lt(roomnum, room_vnum(1484)):
+            message = "Northern Plains"
+        elif opt_lt(roomnum, room_vnum(1496)):
+            message = "Korin's Tower"
+        else:
+            message = "Kami's Lookout"
+    elif num == 15:
+        if opt_lt(roomnum, room_vnum(1577)):
+            message = "Kami's Lookout"
+        elif opt_lt(roomnum, room_vnum(1580)):
+            message = "Northern Plains"
+        elif opt_lt(roomnum, room_vnum(1589)):
+            message = "Kami's Lookout"
+        else:
+            message = "Shadow Forest"
+    elif num == 16:
+        message = "Shadow Forest"
+    elif num in (17, 18):
+        if opt_lt(roomnum, room_vnum(1715)):
+            message = "Decrepit Area"
+        else:
+            message = "Inside Cherry Blossom Mountain"
+    elif num == 19:
+        message = "West City"
+    elif num == 20:
+        if opt_lt(roomnum, room_vnum(2012)) or opt_gt(roomnum, room_vnum(2070)):
+            message = "West City"
+        else:
+            message = "Silver Mine"
+    elif num == 21:
+        if opt_lt(roomnum, room_vnum(2141)):
+            message = "West City"
+        else:
+            message = "Hercule Beach"
+    elif num == 22:
+        message = "Vegetos City"
+    elif num in (23, 24):
+        if opt_lt(roomnum, room_vnum(2334)) or opt_gt(roomnum, room_vnum(2462)):
+            message = "Vegetos City"
+        else:
+            message = "Vegetos Palace"
+    elif num in (25, 26):
+        if opt_lt(roomnum, room_vnum(2616)):
+            message = "Blood Dunes"
+        else:
+            message = "Ancestral Mountains"
+    elif num == 27:
+        if opt_lt(roomnum, room_vnum(2709)):
+            message = "Ancestral Mountains"
+        elif opt_lt(roomnum, room_vnum(2736)):
+            message = "Destopa Swamp"
+        else:
+            message = "Swamp Base"
+    elif num == 28:
+        message = "Pride Forest"
+    elif num in (29, 30, 31):
+        message = "Pride Tower"
+    elif num == 32:
+        message = "Ruby Cave"
+    elif num == 34:
+        message = "Utatlan City"
+    elif num == 35:
+        message = "Zenith Jungle"
+    elif num in (40, 41, 42):
+        message = "Ice Crown City"
+    elif num == 43:
+        if opt_lt(roomnum, room_vnum(4351)):
+            message = "Ice Highway"
+        else:
+            message = "Topica Snowfield"
+    elif num in (44, 45):
+        message = "Glug's Volcano"
+    elif num in (46, 47):
+        message = "Platonic Sea"
+    elif num == 48:
+        message = "Slave City"
+    elif num == 49:
+        if opt_lt(roomnum, room_vnum(4915)):
+            message = "Descent Down Icecrown"
+        elif roomnum != room_vnum(4915) and opt_lt(roomnum, room_vnum(4994)):
+            message = "Topica Snowfield"
+        else:
+            message = "Ice Highway"
+    elif num == 50:
+        message = "Mirror Shard Maze"
+    elif num == 51:
+        if opt_lt(roomnum, room_vnum(5150)):
+            message = "Acturian Woods"
+        elif opt_lt(roomnum, room_vnum(5165)):
+            message = "Desolate Demesne"
+        else:
+            message = "Chateau Ishran"
+    elif num == 52:
+        message = "Wyrm Spine Mountain"
+    elif num in (53, 54):
+        message = "Aromina Hunting Preserve"
+    elif num == 55:
+        message = "Cloud Ruler Temple"
+    elif num == 56:
+        message = "Koltoan Mine"
+    elif num == 78:
+        message = "Orium Cave"
+    elif num == 79:
+        message = "Crystalline Forest"
+    elif num in (80, 81, 82):
+        message = "Tiranoc City"
+    elif num == 83:
+        message = "Great Oroist Temple"
+    elif num == 84:
+        if opt_lt(roomnum, room_vnum(8447)):
+            message = "Elsthuan Forest"
+        else:
+            message = "Mazori Farm"
+    elif num == 85:
+        message = "Dres"
+    elif num == 86:
+        message = "Colvian Farm"
+    elif num == 87:
+        message = "Saint Alucia"
+    elif num == 88:
+        if opt_lt(roomnum, room_vnum(8847)):
+            message = "Meridius Memorial"
+        else:
+            message = "Battlefields"
+    elif num == 89:
+        if opt_lt(roomnum, room_vnum(8954)):
+            message = "Desert of Illusion"
+        else:
+            message = "Plains of Confusion"
+    elif num == 90:
+        message = "Shadowlas Temple"
+    elif num == 92:
+        message = "Turlon Fair"
+    elif num == 97:
+        message = "Wetlands"
+    elif num == 98:
+        if opt_lt(roomnum, room_vnum(9855)):
+            message = "Wetlands"
+        elif opt_lt(roomnum, room_vnum(9866)):
+            message = "Kerberos"
+        else:
+            message = "Shaeras Mansion"
+    elif num == 99:
+        if opt_lt(roomnum, room_vnum(9907)):
+            message = "Slavinos Ravine"
+        elif opt_lt(roomnum, room_vnum(9960)):
+            message = "Kerberos"
+        else:
+            message = "Furian Citadel"
+    elif num in (100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115):
+        message = "Namekian Wilderness"
+    elif num == 116:
+        if opt_lt(roomnum, room_vnum(11672)) or (
+            opt_gt(roomnum, room_vnum(11672)) and opt_lt(roomnum, room_vnum(11698))
+        ):
+            message = "Senzu Village"
+        else:
+            message = "Guru's House"
+    elif num in (117, 118, 119):
+        message = "Crystalline Cave"
+    elif num == 120:
+        message = "Haven City"
+    elif num == 121:
+        if opt_lt(roomnum, room_vnum(12103)):
+            message = "Haven City"
+        else:
+            message = "Serenity Lake"
+    elif num == 122:
+        message = "Serenity Lake"
+    elif num == 123:
+        message = "Kaiju Forest"
+    elif num == 124:
+        if opt_lt(roomnum, room_vnum(12480)):
+            message = "Ortusian Temple"
+        else:
+            message = "Silent Glade"
+    elif num == 125:
+        message = "Near Serenity Lake"
+    elif num in (130, 131):
+        if opt_lt(roomnum, room_vnum(13153)):
+            message = "Satan City"
+        elif roomnum == room_vnum(13153):
+            message = "West City"
+        elif roomnum == room_vnum(13154):
+            message = "Nexus City"
+        else:
+            message = "South Ocean"
+    elif num == 132:
+        if opt_lt(roomnum, room_vnum(13232)):
+            message = "Frieza's Ship"
+        else:
+            message = "Namekian Wilderness"
+    elif num == 133:
+        message = "Elder Village"
+    elif num == 134:
+        message = "Satan City"
+    elif num == 140:
+        message = "Yardra City"
+    elif num == 141:
+        message = "Jade Forest"
+    elif num == 142:
+        message = "Jade Cliff"
+    elif num == 143:
+        message = "Mount Valaria"
+    elif num in (149, 150):
+        message = "Aquis City"
+    elif num in (151, 152, 153):
+        message = "Kanassan Ocean"
+    elif num == 154:
+        message = "Kakureta Village"
+    elif num == 155:
+        message = "Captured Aether City"
+    elif num == 156:
+        message = "Yunkai Pirate Base"
+    elif num in (160, 161):
+        message = "Janacre"
+    elif num == 165:
+        message = "Arlian Wasteland"
+    elif num == 166:
+        message = "Arlian Mine"
+    elif num == 167:
+        message = "Kilnak Caverns"
+    elif num == 168:
+        message = "Kemabra Wastes"
+    elif num == 169:
+        message = "Dark of Arlia"
+    elif num == 174:
+        message = "Fistarl Volcano"
+    elif num in (175, 176):
+        message = "Cerria Colony"
+    elif num == 182:
+        message = "Below Tiranoc"
+    elif num == 196:
+        message = "Ancient Castle"
+    else:
+        message = "Unknown."
+    return message

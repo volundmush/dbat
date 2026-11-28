@@ -1963,7 +1963,46 @@ commands' pending cases and 28,800 of the techniques'.
 - **Still raising:** reading a board (`show_board`, `board_display_msg`,
   P5e), and `improve_skill`'s level gain at level 100 (`gain_exp`, P5h).
 
-Next: P5d, movement.
+*Then:* P5d is done. **No case differs in any driver:**
+
+| Driver | Same, after P5c | Same, now |
+|---|---|---|
+| `test_commands` | 50,122 | 53,656 |
+| `test_techniques` | 5,792 | 7,654 |
+| `test_scripts`, real data | 1,544 | 1,575 |
+| `test_scripts`, synthetic | 185 | 185 |
+
+- **Ported:** `commands/act_movement.py`, all of `act.movement.cpp`:
+  walking (`do_move`, `perform_move`, `do_simple_move` with its checks:
+  flight, swimming, breath under water, stamina, skill exits, houses,
+  tunnels, zone levels, lava, death traps), doors (open, close, lock,
+  unlock, pick; ship hatches), enter and leave, fly and land, carrying,
+  and stand, sit, rest, sleep, wake and follow; `handle_teleport`.
+- **Around it:**
+  - `systems/broadcast.py`: `fly_zone`, `send_to_sense`, `send_to_scouter`.
+  - `sense_location` (where a sense or scouter places someone),
+    `planet_check`, `block_calc`, `add_follower` and `stop_follower`,
+    `decCurHealthPercent`, `incCurLFPercent`.
+  - `group_bonus` and `death_cry` (fight), `timed_dt` (limits),
+    `drive_in_direction` (vehicles), `House_can_enter`, `slot_count`,
+    `find_eq_pos`, `log_death_trap`, and small accessors: rooms' timer,
+    gravity and effect by vnum, `num_pc_in_room`, exit, object and zone
+    flags.
+  - `extract_char` now lets go of whom the character grapples, carries
+    or drags, as the C++ does; these used to raise.
+  - `add_follower` being ported moved 7,724 technique cases past it.
+- **Still raising:**
+  - what fighting does on the way, which comes with P5h: dying (drowning,
+    lava), being pursued, a mob dragged waking to fight, and fleeing from
+    a fight (`do_flee`, called through the command table, so it works as
+    soon as it is ported);
+  - buildwalk making a room, which needs OLC's redit.
+- **Caught by the drivers:** `{:c}` given a string (C++ formats a char;
+  the port passes the capital as text), and a sensei test reached
+  through `getattr` that didn't exist (`char_is_frieza`). That one hid
+  from pyright, so the port now uses a table of functions.
+
+Next: P5e, items, shops and guilds.
 
 ### 9.2 Step 2 phases
 
@@ -2014,6 +2053,16 @@ Traps met while porting the commands (P5):
   with a comment saying why. A module-level name that is missing (an
   `act_msgs(...)` table built at import) breaks every module that imports
   it, so check `python -c "import dbat.commands.ported"` after a new module.
+- **Two functions, one name.** The C++ overloads accessors such as
+  `room_get_zone`, `room_get_gravity` and `room_get_geffect` (a room, or
+  a world and a vnum). The port has one in `accessors` and one in
+  `room_utils`. `fix_imports` can pick the wrong one, which pyright
+  reports as a wrong argument count, so check which one was imported.
+- **No `getattr` for names.** A name looked up as a string isn't checked
+  by pyright; a missing one only shows when a case reaches it.
+- **Large literal unions.** A variable given more than about 100 string
+  literals (`sense_location`) has an unknown type to pyright unless it
+  is annotated `str`.
 
 ### Quirks fixed
 

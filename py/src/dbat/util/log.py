@@ -4,12 +4,20 @@ from __future__ import annotations
 
 import sys
 import time
-from typing import TextIO
+from typing import TYPE_CHECKING, TextIO
 
 from dbat.util.formatting import Formattable, str_format
+
+if TYPE_CHECKING:
+    from dbat.structs import GameWorld, char_data
 lazy from dbat.util.stringutils import asctime_text  # lazy: stringutils needs dbat.io.reader, which logs
 
-__all__ = ["mud_log", "mudlog", "set_logfile"]
+__all__ = [
+    "log_death_trap",
+    "mud_log",
+    "mudlog",
+    "set_logfile",
+]
 
 _logfile: TextIO = sys.stderr
 
@@ -52,3 +60,22 @@ def mudlog(g: object, type_: int, level: int, file: bool, text: str, *args: Form
         if type_ > (1 if ps.pref.test(pref_flag.log1) else 0) + (2 if ps.pref.test(pref_flag.log2) else 0):
             continue
         send_to_char(g, ch, "@g[ {} ]\r\n@n", text)
+
+
+def log_death_trap(g: GameWorld, ch: char_data) -> None:
+    """A death trap hit, logged."""
+    from dbat.consts import ADMLVL_IMMORT, LOG_BRF
+    from dbat.entities.character_utils import char_get_name
+    from dbat.entities.room_utils import room_get_name
+    from dbat.vnum import raw_or_none
+
+    mudlog(
+        g,
+        LOG_BRF,
+        ADMLVL_IMMORT,
+        True,
+        "{} hit death trap #{:d} ({})",
+        char_get_name(ch),
+        raw_or_none(ch.in_room),
+        room_get_name(g, ch.in_room),
+    )

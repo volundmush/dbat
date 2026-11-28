@@ -31,6 +31,11 @@ from dbat.entities.accessors import (
     char_set_blocks,
     char_set_defender,
     char_set_defending,
+    char_set_drag,
+    char_set_dragged,
+    char_set_grap,
+    char_set_grappled,
+    char_set_grappling,
     char_set_mindlink,
     char_set_poisonby,
     char_set_sits,
@@ -46,6 +51,8 @@ from dbat.entities.accessors import (
 )
 from dbat.entities.affect import affect_remove
 from dbat.entities.character_utils import (
+    char_get_carried_by,
+    char_get_carrying,
     char_get_mob_vnum,
     char_get_name,
     char_get_original,
@@ -205,16 +212,42 @@ def extract_char_final(g: GameWorld, ch: char_data) -> None:
         char_set_mindlink(mind, None)
         char_set_mindlink(ch, None)
 
-    if char_get_grappling(g, ch) is not None or char_get_grappled(g, ch) is not None:
-        raise NotImplementedError("extracting a grappling character: P5")
-    if ch.player_specials is not None and (ch.player_specials.carrying_uid or ch.player_specials.carried_by_uid):
-        raise NotImplementedError("extracting a carrying or carried character (carry_drop()): P5")
+    from dbat.commands.act_movement import carry_drop
+    from dbat.net.messages import act, act_target
+
+    if (grappling := char_get_grappling(g, ch)) is not None:
+        act(g, "@WYou stop grappling with @C$N@W!@n", True, ch, None, grappling, act_target(act_to.actor))
+        act(g, "@C$n@W stops grappling with @c$N@W!@n", True, ch, None, grappling, act_target(act_to.room))
+        char_set_grap(grappling, -1)
+        char_set_grappled(grappling, None)
+        char_set_grappling(ch, None)
+        char_set_grap(ch, -1)
+    if (grappled := char_get_grappled(g, ch)) is not None:
+        act(g, "@WYou stop being grappled with by @C$N@W!@n", True, ch, None, grappled, act_target(act_to.actor))
+        act(g, "@C$n@W stops being grappled with by @c$N@W!@n", True, ch, None, grappled, act_target(act_to.room))
+        char_set_grap(grappled, -1)
+        char_set_grappling(grappled, None)
+        char_set_grappled(ch, None)
+        char_set_grap(ch, -1)
+
+    if char_get_carrying(g, ch) is not None:
+        carry_drop(g, ch, 3)
+    if (carrier := char_get_carried_by(g, ch)) is not None:
+        carry_drop(g, carrier, 3)
 
     if char_get_poisonby(g, ch) is not None:
         char_set_poisonby(ch, None)
 
-    if char_get_drag(g, ch) is not None or char_get_dragged(g, ch) is not None:
-        raise NotImplementedError("extracting a dragging or dragged character: P5")
+    if (drag := char_get_drag(g, ch)) is not None:
+        act(g, "@WYou stop dragging @C$N@W!@n", True, ch, None, drag, act_target(act_to.actor))
+        act(g, "@C$n@W stops dragging @c$N@W!@n", True, ch, None, drag, act_target(act_to.room))
+        char_set_dragged(drag, None)
+        char_set_drag(ch, None)
+    if (dragger := char_get_dragged(g, ch)) is not None:
+        act(g, "@WYou stop being dragged by @C$N@W!@n", True, ch, None, dragger, act_target(act_to.actor))
+        act(g, "@C$n@W stops being dragged by @c$N@W!@n", True, ch, None, dragger, act_target(act_to.room))
+        char_set_drag(dragger, None)
+        char_set_dragged(ch, None)
 
     if (defender := char_get_defender(g, ch)) is not None:
         char_set_defending(defender, None)

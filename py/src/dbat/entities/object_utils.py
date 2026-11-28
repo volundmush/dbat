@@ -9,6 +9,7 @@ from dbat.structs import GameWorld, obj_data, obj_spellbook_spell
 from dbat.util.rng import rand_number
 
 __all__ = [
+    "obj_aff_flagged",
     "obj_aff_set",
     "obj_container_flags",
     "obj_extra_flagged",
@@ -17,6 +18,7 @@ __all__ = [
     "obj_is_corpse",
     "obj_sana",
     "obj_val_flagged",
+    "obj_wear_flagged",
     "randomize_eq",
     "wearable_obj",
 ]
@@ -131,3 +133,11 @@ def obj_container_flags(obj: obj_data) -> flag_set[container_flag]:
 
 def obj_val_flagged(obj: obj_data, flag: container_flag) -> bool:
     return obj_container_flags(obj).test(flag)
+
+
+def obj_aff_flagged(obj: obj_data, flag: aff_flag) -> bool:
+    return obj.bitvector.test(flag)
+
+
+def obj_wear_flagged(obj: obj_data, part: wear_flag) -> bool:
+    return obj.wear_flags.test(part)
