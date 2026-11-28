@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from dbat.vnum import room_vnum
 
 __all__ = [
+    "char_followers",
     "char_inventory",
     "char_list",
     "each_char",
@@ -137,3 +138,20 @@ def first_obj(g: GameWorld, list_: id_list) -> obj_data | None:
 
 def first_char(g: GameWorld, list_: id_list) -> char_data | None:
     return char_by_id(g, list_.newest()) if list_ else None
+
+
+def char_followers(g: GameWorld, ch: char_data) -> Iterator[char_data]:
+    """The characters following ch; one who has stopped following ch by their turn is passed over."""
+
+    def master_id(f: char_data) -> int:
+        from dbat.entities.accessors import char_get_master
+
+        m = char_get_master(g, f)
+        return m.id if m is not None else 0
+
+    entries: list[tuple[int, int]] = []
+    for id_ in ch.followers.ids():
+        f = char_by_id(g, id_)
+        if f is not None:
+            entries.append((id_, master_id(f)))
+    return _walk(entries, lambda id_: char_by_id(g, id_), master_id)

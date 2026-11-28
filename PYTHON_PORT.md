@@ -1883,7 +1883,39 @@ commands' pending cases and 28,800 of the techniques'.
   34 in `test_techniques`, they're the same bugs reached from two drivers.
   They're still pending in Python, so none is compared yet.
 
-Next: P5b, communication and socials.
+*Then:* P5b is done. **No case differs in any driver:**
+
+| Driver | Same, after P5a | Same, now |
+|---|---|---|
+| `test_commands` | 39,387 | 42,294 |
+| `test_techniques` | 156 | 1,048 |
+| `test_scripts`, real data | 1,143 | 1,506 |
+| `test_scripts`, synthetic | 172 | 178 |
+
+- **Ported:**
+  - `commands/act_comm.py`, all of `act.comm.cpp`: say, osay, gsay,
+    tell, reply, whisper and ask, page, voice, languages, and the
+    channels (music, shout, ooc, newbie, grats, gemote).
+  - `commands/act_social.py`: the socials (`do_action`), gmote and
+    insult.
+  - `entities/mob_talk.py`: `mob_talk` and `mob_respond`, the mobs
+    answering hello, spar, goodbye and train. Its 280 lines came from a
+    narrow converter of the C++'s switch-and-act shape, and were reviewed
+    by hand.
+  - Around them: `add_history`, `act_triple`, `send_to_all`,
+    `char_followers`, and `act()`'s gmote branch.
+- **Where the C++ changes the text it's given,** one listener after another
+  (the garbling of an unknown tongue, the letters a whisper loses), the
+  text is held in a one-item list, so the change piles up as it does there.
+  These are quirks, kept.
+- **Still raising:**
+  - writing on a board, and responding to one (P5e);
+  - writing a note, which needs the text editor (P6);
+  - Shenron granting a wish (P5f). Whether he hears one is ported.
+- `echo` (98 of the real scripts' pending cases) is a wizard command, so it
+  comes with P5g.
+
+Next: P5c, informative.
 
 ### 9.2 Step 2 phases
 

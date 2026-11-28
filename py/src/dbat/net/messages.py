@@ -1,6 +1,6 @@
 """Messages to players, as libs/dbat/src/net/messages.cpp: send_to_room(), send_to_range() and act(). They write to
 descriptors' output buffers (sending them is networking, P6). What needs the game's rules raises until P5: an act()
-resisted by spotting (roll_skill()), a gmote's history, and send_to_room()'s arena watchers."""
+resisted by spotting (roll_skill()) and send_to_room()'s arena watchers."""
 
 from __future__ import annotations
 
@@ -33,7 +33,18 @@ from dbat.util.formatting import str_format
 from dbat.util.rng import rand_number
 from dbat.vnum import room_vnum
 
-__all__ = ["act", "act_target", "arena_watch", "send_to_range", "send_to_room", "sendok"]
+__all__ = [
+    "act",
+    "act_msgs",
+    "act_target",
+    "act_triple",
+    "act_triple_vict_last",
+    "arena_watch",
+    "send_to_all",
+    "send_to_range",
+    "send_to_room",
+    "sendok",
+]
 
 
 def send_to_room(g: GameWorld, room: room_vnum | None, text: str) -> None:
@@ -318,9 +329,13 @@ def act(
                 and not (c.player_specials is not None and c.player_specials.player_flags.test(player_flag.writing))
                 and not room_flagged(g, c.in_room, room_flag.soundproof)
             ):
+                from dbat.commands.informative.help import add_history
+                from dbat.consts import HIST_GOSSIP
+
                 buf = str_format("@y{}@n", str_)
                 _perform_act(g, buf, ch, obj, vict_obj, c)
-                raise NotImplementedError("a gmote's history (add_history()): P5")
+                buf2 = str_format("{}\r\n", buf)
+                add_history(g, c, buf2, HIST_GOSSIP)
         return _last_act_message(g)
 
     # ASSUMPTION: at this point we know type must be act_to.notvict or act_to.room
@@ -367,3 +382,38 @@ def act(
             continue
         _perform_act(g, str_, ch, obj, vict_obj, to)
     return _last_act_message(g)
+
+
+def send_to_all(g: GameWorld, text: str) -> None:
+    """text to everyone playing."""
+    from dbat.entities.iterate import each_desc
+
+    for i in each_desc(g):
+        if i.connected != CON_PLAYING:
+            continue
+        write_to_output(g, i, text)
+
+
+@dataclass(frozen=True, slots=True)
+class act_msgs:
+    """act_triple()'s messages: to ch, to vict, to the rest of the room."""
+
+    to_char: str = ""
+    to_vict: str = ""
+    to_room: str = ""
+    hide: bool = False
+
+
+def act_triple(g: GameWorld, m: act_msgs, ch: char_data | None, obj: obj_data | None, vict: char_data | None) -> None:
+    """act() of each of m in turn: to ch, to vict, then to the rest of the room."""
+    act(g, m.to_char, m.hide, ch, obj, vict, act_target(act_to.actor))
+    act(g, m.to_vict, m.hide, ch, obj, vict, act_target(act_to.vict))
+    act(g, m.to_room, m.hide, ch, obj, vict, act_target(act_to.notvict))
+
+
+def act_triple_vict_last(g: GameWorld, m: act_msgs, ch: char_data | None, obj: obj_data | None,
+                         vict: char_data | None) -> None:  # fmt: skip
+    """... or to ch, to the rest of the room, then to vict."""
+    act(g, m.to_char, m.hide, ch, obj, vict, act_target(act_to.actor))
+    act(g, m.to_room, m.hide, ch, obj, vict, act_target(act_to.notvict))
+    act(g, m.to_vict, m.hide, ch, obj, vict, act_target(act_to.vict))

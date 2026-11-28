@@ -17,7 +17,7 @@ from dbat.entities.character_utils import mob_proto_of
 from dbat.entities.characters import read_mobile
 from dbat.entities.relocate import char_to_room
 from dbat.entities.room_utils import room_of
-from dbat.structs import GameWorld
+from dbat.structs import GameWorld, char_data
 from dbat.util.log import mud_log
 from dbat.vnum import mob_vnum
 
@@ -51,3 +51,28 @@ def load_shadow_dragons(g: GameWorld) -> None:
     for field, vnum in _DRAGONS:
         _load_shadow_dragon(g, field, vnum)
     save_mud_time(g, g.time_info)
+
+
+def shenron_hears(g: GameWorld, ch: char_data, text: str) -> bool:
+    """Whether what ch said goes on to be heard as speech: Shenron, summoned where ch is, takes a wish naming someone
+    (quirk: then nothing else hears it, not even the speech triggers). The wishes themselves are P5f."""
+    from dbat.consts import CON_PLAYING
+    from dbat.entities.accessors import char_by_id
+    from dbat.entities.character_utils import char_get_name
+    from dbat.entities.iterate import each_desc
+
+    if not g.SHENRON or ch.in_room != g.DRAGONR:
+        return True
+    dragon = char_by_id(g, g.EDRAGON_uid)
+    if dragon is None or dragon.in_room != g.DRAGONR or "wish" not in text:
+        return True
+    named: list[char_data] = []
+    for d in each_desc(g):
+        if d.connected != CON_PLAYING or d.character is None or char_get_name(d.character) not in text:
+            continue
+        named.append(d.character)
+    if not named and "myself" in text:
+        named.append(ch)
+    if not named:
+        return False
+    raise NotImplementedError("Shenron granting a wish (dragonballs.cpp's WISHES): P5f")
