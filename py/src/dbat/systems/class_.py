@@ -71,6 +71,7 @@ from dbat.consts import (
     SKILL_THROW,
     THIRST,
     aff_flag,
+    class_names,
     extra_flag,
     player_flag,
     pref_flag,
@@ -181,6 +182,7 @@ __all__ = [
     "ability_mod_value",
     "advance_level",
     "birth_age",
+    "class_desc_str",
     "dex_mod_capped",
     "do_start",
     "highest_skill_value",
@@ -862,3 +864,48 @@ def sensei_find(arg: str) -> int:
     return next(
         (s for s in range(NUM_CLASSES) if sensei_exists(s) and str_eq_nocase(arg, sensei_name(s))), CLASS_UNDEFINED
     )
+
+
+_SENSEI_ABBRS = {CLASS_ROSHI: "Ro", CLASS_PICCOLO: "Pi", CLASS_KRANE: "Kr", CLASS_NAIL: "Na", CLASS_BARDOCK: "Ba",
+                 CLASS_GINYU: "Gi", CLASS_FRIEZA: "Fr", CLASS_TAPION: "Ta", CLASS_ANDSIX: "16", CLASS_DABURA: "Da",
+                 CLASS_KABITO: "Ki", CLASS_JINTO: "Ji", CLASS_TSUNA: "Ts", CLASS_KURZAK: "Kurzak",
+                 CLASS_NPC_COMMONER: "--"}  # fmt: skip
+
+
+def _sensei_abbr(s: int) -> str:
+    return _SENSEI_ABBRS.get(s, "??")
+
+
+def class_desc_str(ch: char_data, howlong: int, wantthe: bool) -> str:
+    """ch's classes and ranks: howlong 0 just the main class, 1 abbreviated, 2 in full."""
+    from dbat.entities.character_utils import char_class_abbr, char_get_class_ranks, char_get_level, char_is_npc
+
+    if char_is_npc(ch):
+        return str_format("{}{:d}", char_class_abbr(ch), char_get_level(ch))
+    out = "the " if wantthe else ""
+    if howlong:
+        buf = buf2 = buf3 = ""
+        if howlong == 2:
+            buf3 = " "
+            if ch.level >= LVL_EPICSTART:
+                out += "Epic "
+        # (the C++ sorts the classes by rank here too, and then doesn't use the order)
+        for sen in range(NUM_CLASSES):
+            if not sensei_exists(sen):
+                continue
+            out += str_format(
+                "{}{}{}{}{}{:d}",
+                buf,
+                buf2,
+                buf,
+                sensei_name(sen) if howlong == 2 else _sensei_abbr(sen),
+                buf3,
+                char_get_class_ranks(ch, sen),
+            )
+            buf2 = "/"
+            if howlong == 2:
+                buf = " "
+        return out
+    rank = char_get_class_ranks(ch, ch.chclass)
+    out += str_format("{}{:d}{}", class_names[ch.chclass], rank, "" if char_get_level(ch) == rank else "+")
+    return out

@@ -4,8 +4,24 @@ spots duplicated ones."""
 from __future__ import annotations
 
 import dataclasses
+from collections.abc import Callable
 
-from dbat.consts import ADMLVL_GOD, ITEM_FOOD, LOG_BRF, SPELLBOOK_SIZE, VAL_FOOD_FOODVAL, extra_flag
+from dbat.consts import (
+    ADMLVL_GOD,
+    ITEM_ARMOR,
+    ITEM_FOOD,
+    ITEM_WEAPON,
+    LOG_BRF,
+    SPELLBOOK_SIZE,
+    VAL_ALL_MATERIAL,
+    VAL_ARMOR_SKILL,
+    VAL_FOOD_FOODVAL,
+    VAL_WEAPON_SKILL,
+    armor_type,
+    extra_flag,
+    material_names,
+    weapon_type,
+)
 from dbat.dg.dg_db_scripts import assign_triggers
 from dbat.dg.dg_handler import copy_proto_script
 from dbat.dg.dg_lookup import dg_new_obj_uid, obj_register, obj_unregister
@@ -25,7 +41,9 @@ from dbat.entities.accessors import (
 )
 from dbat.entities.character_utils import char_get_name
 from dbat.entities.game_world import game_now
-from dbat.structs import GameWorld, obj_data, obj_index_data, obj_spellbook_spell
+from dbat.structs import GameWorld, char_data, obj_data, obj_index_data, obj_spellbook_spell
+from dbat.util.cint import nn
+from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import circle_random
 from dbat.value_semantics import assign, reset
@@ -45,6 +63,11 @@ __all__ = [
     "obj_retire",
     "read_object",
     "remove_unique_id",
+    "sprintuniques",
+    "vnum_armortype",
+    "vnum_material",
+    "vnum_object",
+    "vnum_weapontype",
 ]
 
 NUM_OBJ_UNIQUE_POOLS = 5000
@@ -233,3 +256,78 @@ def clear_object(obj: obj_data) -> None:
     obj_set_item_number(obj, None)
     obj.in_room = None
     obj.worn_on = -1  # worn nowhere
+
+
+def _vnum_listing(g: GameWorld, ch: char_data, matches: Callable[[obj_data], bool]) -> int:
+    """The object prototypes that match, listed to ch; how many there were."""
+    from dbat.entities.character_utils import send_to_char
+
+    found = 0
+    for nr in g.obj_proto.vnums():
+        proto = nn(obj_proto_of(g, nr))
+        if matches(proto):
+            found += 1
+            send_to_char(
+                g,
+                ch,
+                "{:>3d}. [{:>5d}] {:<40} {}\r\n",
+                found,
+                raw_or_none(nn(obj_index_of(g, nr)).vnum),
+                proto.short_description,
+                "[TRIG]" if proto.proto_script else "",
+            )
+    return found
+
+
+def vnum_object(g: GameWorld, searchname: str, ch: char_data) -> int:
+    from dbat.systems.search import isname
+
+    return _vnum_listing(g, ch, lambda o: isname(searchname, o.name))
+
+
+def vnum_material(g: GameWorld, searchname: str, ch: char_data) -> int:
+    from dbat.systems.search import isname
+
+    return _vnum_listing(g, ch, lambda o: isname(searchname, material_names[o.value[VAL_ALL_MATERIAL]]))
+
+
+def vnum_weapontype(g: GameWorld, searchname: str, ch: char_data) -> int:
+    from dbat.systems.search import isname
+
+    return _vnum_listing(
+        g, ch, lambda o: o.type_flag == ITEM_WEAPON and isname(searchname, weapon_type[o.value[VAL_WEAPON_SKILL]])
+    )
+
+
+def vnum_armortype(g: GameWorld, searchname: str, ch: char_data) -> int:
+    from dbat.systems.search import isname
+
+    return _vnum_listing(
+        g, ch, lambda o: o.type_flag == ITEM_ARMOR and isname(searchname, armor_type[o.value[VAL_ARMOR_SKILL]])
+    )
+
+
+def sprintuniques(g: GameWorld, low: obj_vnum, high: obj_vnum) -> str:
+    """The unique objects of vnums low to high, by hash pool (show uniques)."""
+    pools = _pools(g) if g.obj_unique_hash_pools is not None else []
+    if not any(pools):
+        return "No objects in unique hash.\r\n"
+    out = str_format("Unique object hashes (vnums {:d} - {:d})\r\n", low.value, high.value)
+    for i in range(NUM_OBJ_UNIQUE_POOLS):
+        header = False
+        q = pools[i]
+        while q is not None:
+            v = raw_or_none(obj_get_vnum(g, q.obj))
+            if low.value <= v <= high.value:
+                if not header:
+                    header = True
+                    out += str_format("|-Hash {:d}\r\n", i)
+                out += str_format(
+                    "| |- [@g{:>6d}@n] - [@y{:>10d}:{:<19d}@n] - {}\r\n",
+                    v,
+                    q.generation,
+                    q.unique_id,
+                    nn(q.obj).short_description or "<Unknown>",
+                )
+            q = q.next_e
+    return out

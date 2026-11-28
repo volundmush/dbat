@@ -21,6 +21,7 @@ from dbat.structs import GameWorld, assembly_data, char_data, component_data, ob
 from dbat.util.args import skip_spaces, take_word
 from dbat.util.cint import cdiv
 from dbat.util.ctype import lower
+from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import search_block, str_eq_nocase
 from dbat.vnum import obj_vnum, raw_or_none
@@ -33,6 +34,7 @@ __all__ = [
     "assemblyFindAssembly",
     "assemblyGetAssemblyPtr",
     "assemblyGetType",
+    "assemblyListToChar",
     "assemblySaveAssemblies",
 ]
 
@@ -239,3 +241,57 @@ def assemblyFindAssembly(g: GameWorld, pszAssemblyName: str) -> obj_vnum | None:
         elif isname(pszAssemblyName, proto.name):
             return a.lVnum
     return None
+
+
+def assemblyListToChar(g: GameWorld, pCharacter: char_data | None) -> None:
+    """Every assembly and its components (show assemblies)."""
+    from dbat.entities.character_utils import send_to_char
+    from dbat.entities.objects import obj_proto_of
+
+    if pCharacter is None:
+        mud_log("SYSERR: assemblyListAssembliesToChar(): NULL 'pCharacter'.")
+        return
+    if not g.g_pAssemblyTable:
+        send_to_char(g, pCharacter, "No assemblies exist.\r\n")
+        return
+
+    send_to_char(g, pCharacter, "The following assemblies exists:\r\n")
+    for i in range(g.g_lNumAssemblies):
+        a = g.g_pAssemblyTable[i]
+        proto = obj_proto_of(g, a.lVnum)
+        if proto is None:
+            send_to_char(g, pCharacter, "[-----] ***RESERVED***\r\n")
+            mud_log("SYSERR: assemblyListToChar(): Invalid vnum #{:d} in assembly table.", raw_or_none(a.lVnum))
+            continue
+        send_to_char(
+            g,
+            pCharacter,
+            str_format(
+                "[{:>5d}] {} ({})\r\n",
+                raw_or_none(a.lVnum),
+                proto.short_description,
+                type_name(AssemblyTypes, a.uchAssemblyType),
+            ),
+        )
+        for j in range(a.lNumComponents):
+            c = a.pComponents[j]
+            part = obj_proto_of(g, c.lVnum)
+            if part is None:
+                send_to_char(g, pCharacter, " -----: ***RESERVED***\r\n")
+                mud_log(
+                    "SYSERR: assemblyListToChar(): Invalid component vnum #{:d} in assembly for vnum #{:d}.",
+                    raw_or_none(c.lVnum),
+                    raw_or_none(a.lVnum),
+                )
+            else:
+                send_to_char(
+                    g,
+                    pCharacter,
+                    str_format(
+                        " {:>5d}: {:<20.20} Extract={:<3.3} InRoom={:<3.3}\r\n",
+                        raw_or_none(c.lVnum),
+                        part.short_description,
+                        "Yes" if c.bExtract else "No",
+                        "Yes" if c.bInRoom else "No",
+                    ),
+                )

@@ -114,13 +114,21 @@ from dbat.flag_set import flag_set
 from dbat.structs import GameWorld, char_data, descriptor_data, player_special_data
 from dbat.systems.class_ import birth_age, max_age
 from dbat.systems.races import racial_body_parts, set_height_and_weight_by_race
-from dbat.util.cint import cdiv, int32, int64
+from dbat.util.cint import cdiv, int32, int64, nn
 from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
 from dbat.value_semantics import assign, reset
-from dbat.vnum import mob_vnum, room_vnum
+from dbat.vnum import mob_vnum, raw_or_none, room_vnum
 
-__all__ = ["char_assign", "clear_char", "init_char", "mob_stats", "read_mobile", "reset_char"]
+__all__ = [
+    "char_assign",
+    "clear_char",
+    "init_char",
+    "mob_stats",
+    "read_mobile",
+    "reset_char",
+    "vnum_mobile",
+]
 
 
 def clear_char(ch: char_data) -> None:
@@ -558,3 +566,25 @@ def init_char(g: GameWorld, ch: char_data) -> None:
     char_set_feat_points(g, ch, 1)
     # initialize plrobjs so it doesn't complain on startup.
     Crash_crashsave(g, ch)
+
+
+def vnum_mobile(g: GameWorld, searchname: str, ch: char_data) -> int:
+    """The mob prototypes whose aliases searchname names, listed to ch; how many there were."""
+    from dbat.entities.character_utils import send_to_char
+    from dbat.systems.search import isname
+
+    found = 0
+    for nr in g.mob_proto.vnums():
+        proto = nn(mob_proto_of(g, nr))
+        if isname(searchname, proto.name):
+            found += 1
+            send_to_char(
+                g,
+                ch,
+                "{:>3d}. [{:>5d}] {:<40} {}\r\n",
+                found,
+                raw_or_none(nn(mob_index_of(g, nr)).vnum),
+                proto.short_descr,
+                "[TRIG]" if proto.proto_script else "",
+            )
+    return found

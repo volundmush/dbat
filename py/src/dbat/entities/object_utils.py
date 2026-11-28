@@ -38,6 +38,7 @@ __all__ = [
     "obj_extra_flagged",
     "obj_extra_set",
     "obj_get_sbinfo",
+    "obj_get_spec",
     "obj_is_corpse",
     "obj_sana",
     "obj_val_flagged",
@@ -253,3 +254,13 @@ def is_better(obj: obj_data, obj2: obj_data) -> bool:
         value1 = int32((1 + obj_get_value(obj, VAL_WEAPON_DAMSIZE)) * obj_get_value(obj, VAL_WEAPON_DAMDICE))
         value2 = int32((1 + obj_get_value(obj2, VAL_WEAPON_DAMSIZE)) * obj_get_value(obj2, VAL_WEAPON_DAMDICE))
     return value1 > value2
+
+
+def obj_get_spec(g: GameWorld, obj: obj_data) -> object | None:
+    """The special procedure of obj's prototype, if it has one."""
+    from dbat.entities.objects import obj_index_of, obj_proto_of
+
+    if obj_proto_of(g, obj.item_number) is None:
+        return None
+    ix = obj_index_of(g, obj.item_number)
+    return ix.func if ix is not None else None

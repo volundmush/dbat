@@ -2226,6 +2226,42 @@ in any driver:**
   varstat, show, plist, zcheck, checkload, finddoor, vnum, date, last,
   findkey, spells, audit.
 
+*Then:* P5g is done: the last of it, `info.cpp`. **No case differs in any
+driver:**
+
+| Driver | Same, after part 1 | Same, now |
+|---|---|---|
+| `test_commands` | 79,850 | 81,427 |
+| `test_techniques` | 32,387 | 33,055 |
+| `test_scripts`, real data | none differ | none differ (not counted) |
+| `test_scripts`, synthetic | 191 | 191 |
+
+- **Ported:** `commands/wizard/info.py`: finddoor, vnum, stat (room, mob,
+  player, file, object, zone, and anything by name), varstat, vstat,
+  date (and uptime), last, show (its 17 fields), plist, zcheck,
+  checkload, findkey, spells, audit.
+- **Around it:**
+  - the DG script stats (`do_sstat_room`, `_object`, `_character`,
+    `find_uid_name`, `trig_type_names`) in `dg/dg_wizcmd.py`;
+  - `print_zone`, in a new `olc/oasis_list.py` (the list commands come
+    with OLC, P6);
+  - the listings `vnum` and `show` print: `vnum_mobile`, `vnum_object`,
+    `vnum_material`, `vnum_weapontype`, `vnum_armortype`,
+    `sprintuniques`, `assemblyListToChar`, `hcontrol_list_houses`,
+    `Crash_listrent`;
+  - `real_time_passed`, `obj_get_spec`, `class_desc_str`.
+- The trait names stat prints come from chargen, which is P6, so
+  `info.py` keeps its own copy of the 52 names, in the same order.
+- **Quirks kept:**
+  - zcheck's money limit reads the last mob it checked (the C++ macro
+    names `mob`), so a zone with money but no mobs crashes the C++, and
+    the port raises;
+  - zcheck's flag checks read one flag where several were meant (noted
+    in the C++);
+  - a room's "illegal bits" line doesn't set the "send now" flag, so it
+    waits to be printed with the next room that has a problem.
+- **Next:** P5h: fighting, spells, mobact.
+
 
 ### 9.2 Step 2 phases
 

@@ -25,7 +25,7 @@ from dbat.db.players.index import get_name_by_id
 from dbat.db.players.object_records import bag_rows, read_object_records, record_kind, write_object_record
 from dbat.dg.dg_lookup import obj_by_id
 from dbat.entities.accessors import char_get_idnum, obj_get_contains, obj_get_in_obj, obj_get_weight, obj_set_weight
-from dbat.entities.character_utils import char_adm_flagged
+from dbat.entities.character_utils import char_adm_flagged, send_to_char
 from dbat.entities.relocate import obj_to_room
 from dbat.entities.room_utils import room_of, room_set_flag
 from dbat.io.load_error import load_error
@@ -35,6 +35,7 @@ from dbat.io.writer import text_writer
 from dbat.registry import id_list
 from dbat.structs import GameWorld, char_data, house_control_rec, obj_data
 from dbat.util.log import mud_log
+from dbat.util.stringutils import CAP, asctime_text, upper_first
 from dbat.value_semantics import reset
 from dbat.vnum import raw_or_none, room_vnum
 
@@ -44,6 +45,7 @@ __all__ = [
     "House_delete_file",
     "House_save_all",
     "find_house",
+    "hcontrol_list_houses",
 ]
 
 
@@ -223,3 +225,53 @@ def House_can_enter(g: GameWorld, ch: char_data, house: room_vnum | None) -> boo
     if h.mode == HOUSE_PRIVATE:
         return char_get_idnum(ch) == h.owner or char_get_idnum(ch) in h.guests[: h.num_of_guests]
     return False
+
+
+def _House_list_guests(g: GameWorld, ch: char_data, i: int, quiet: bool) -> None:
+    house = g.house_control[i]
+    if house.num_of_guests == 0:
+        if not quiet:
+            send_to_char(g, ch, "  Guests: None\r\n")
+        return
+
+    send_to_char(g, ch, "  Guests: ")
+    num_printed = 0
+    for j in range(house.num_of_guests):
+        temp = get_name_by_id(g, house.guests[j])  # Avoid <UNDEF>. -gg 6/21/98
+        if temp is None:
+            continue
+        num_printed += 1
+        send_to_char(g, ch, "{} ", upper_first(temp))
+    if num_printed == 0:
+        send_to_char(g, ch, "all dead")
+    send_to_char(g, ch, "\r\n")
+
+
+def hcontrol_list_houses(g: GameWorld, ch: char_data) -> None:
+    if not g.num_of_houses:
+        send_to_char(g, ch, "No houses have been defined.\r\n")
+        return
+
+    send_to_char(
+        g,
+        ch,
+        "Address  Atrium  Build Date  Guests  Owner        Last Paymt\r\n-------  ------  ----------  ------  ------------ ----------\r\n",  # noqa: E501
+    )
+    for i in range(g.num_of_houses):
+        house = g.house_control[i]
+        temp = get_name_by_id(g, house.owner)
+        if temp is None:
+            continue
+        built_on = asctime_text(house.built_on)[:10] if house.built_on else "Unknown"
+        last_pay = asctime_text(house.last_payment)[:10] if house.last_payment else "None"
+        send_to_char(
+            g,
+            ch,
+            "{:>7d} {:<10}    {:>2d}    {:<12} {}\r\n",
+            raw_or_none(house.vnum),
+            built_on,
+            house.num_of_guests,
+            CAP(temp),
+            last_pay,
+        )
+        _House_list_guests(g, ch, i, True)

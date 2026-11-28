@@ -64,7 +64,9 @@ from dbat.entities.accessors import (
     char_get_inventory,
     char_get_invis_level,
     obj_get_contains,
+    obj_get_cost_per_day,
     obj_get_in_obj,
+    obj_get_short_description,
     obj_get_type_flag,
     obj_get_value,
     obj_get_weight,
@@ -73,7 +75,7 @@ from dbat.entities.accessors import (
 from dbat.entities.character_utils import char_get_level, char_get_name, char_is_npc, char_plr_set, send_to_char
 from dbat.entities.game_world import game_now
 from dbat.entities.object_utils import obj_extra_flagged
-from dbat.entities.objects import add_unique_id, check_unique_id, obj_get_vnum
+from dbat.entities.objects import add_unique_id, check_unique_id, obj_get_vnum, obj_proto_of, read_object
 from dbat.entities.relocate import equip_char, invalid_align, obj_to_char
 from dbat.io.load_error import load_error
 from dbat.io.paths import why_unreadable
@@ -82,6 +84,8 @@ from dbat.io.writer import text_writer
 from dbat.registry import id_list
 from dbat.structs import GameWorld, char_data, obj_data
 from dbat.systems.class_ import invalid_class
+from dbat.util.cint import nn
+from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.vnum import obj_vnum, raw_or_none
 
@@ -89,6 +93,7 @@ __all__ = [
     "Crash_crashsave",
     "Crash_delete_crashfile",
     "Crash_delete_file",
+    "Crash_listrent",
     "Crash_load",
     "Crash_rentsave",
     "delete_inv_backup",
@@ -539,3 +544,68 @@ def Crash_rentsave(g: GameWorld, ch: char_data, cost: int) -> None:
         if ch.equipment[j] is not None:
             _Crash_extract_objs(g, ch.equipment[j])
     _Crash_extract_from(g, ch.carrying.ids(), False)
+
+
+def Crash_listrent(g: GameWorld, ch: char_data, name: str) -> None:
+    """What name's rent file holds (show rent): its kind, then each object and what it costs."""
+    from dbat.entities.extract import extract_obj
+
+    file, path = open_rent_file(name, "", 0)
+    if file is None:
+        send_to_char(g, ch, "{} has no rent file.\r\n", name)
+        return
+    send_to_char(g, ch, "{}\r\n", path or "")
+
+    lines = line_cursor(file)
+    lines.next()
+    code = read_rent_header(lines.line, -1).rentcode
+    if code == RENT_RENTED:
+        send_to_char(g, ch, "Rent\r\n")
+    elif code == RENT_CRASH:
+        send_to_char(g, ch, "Crash\r\n")
+    elif code == RENT_CRYO:
+        send_to_char(g, ch, "Cryo\r\n")
+    elif code in (RENT_TIMEDOUT, RENT_FORCED):
+        send_to_char(g, ch, "TimedOut\r\n")
+    else:
+        send_to_char(g, ch, "Undef\r\n")
+
+    # quirk: the last line is looked at twice, as while (!feof()) read it
+    buf = ""
+    nr = 0
+    t = [0] * 5
+    while not lines.eof:
+        lines.next()
+        if not lines.line.startswith("#"):
+            continue
+        nr = fields(lines.line[1:]).number(nr)
+        if nr != -1:
+            if obj_proto_of(g, obj_vnum(nr)) is not None:
+                obj = nn(read_object(g, obj_vnum(nr)))
+                buf += str_format(
+                    "[{:>5d}] ({:>5d}au) {:<20}\r\n", nr, obj_get_cost_per_day(obj), obj_get_short_description(obj)
+                )
+                extract_obj(g, obj)
+            else:
+                buf += str_format("[-----] NONEXISTANT OBJECT #{:d}\r\n", nr)
+            continue
+        # a unique item: past its values and XAP lines, its name, its short description kept, its long and action
+        # descriptions, then the line whose fifth number is shown as its cost (quirk: it is a wear flags word)
+        lines.next()
+        lines.next()
+        strings: list[str] = []
+        try:
+            for _ in range(4):
+                strings.append(lines.string("a listed rent file's object"))
+        except load_error as e:
+            mud_log("SYSERR: {}", e.text())
+            break
+        lines.next()
+        f = fields(lines.line)
+        for i in range(5):
+            v = f.number(t[i])
+            if f.count != i + 1:
+                break
+            t[i] = v
+        buf += str_format("[{:>5d}] ({:>5d}au) {:<20}\r\n", nr, t[4], strings[1] or "(null)")
+    send_to_char(g, ch, buf)
