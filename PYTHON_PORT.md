@@ -2466,6 +2466,46 @@ the commands of P5i's next two parts, and P6's.
   points up to where an editor opens, which is P7's), then tracking,
   radar and vehicles.
 
+*Then:* P5i's second part is done: the wizard and OLC commands. **No case
+differs in any driver:**
+
+| Driver | Same, after part 1 | Same, now |
+|---|---|---|
+| `test_commands` | 114,131 | 119,614 |
+| `test_techniques` | 309,207 | 309,211 |
+| `test_scripts`, synthetic | 214 | 214 |
+
+Of the commands driver's 1,666 pending cases, 798 are the third part's
+commands (track, radar, sradar, drive, warp); the rest wait on P6 (the
+text editor, extracting a connected character) or P7 (an OLC editor).
+
+- **Ported:**
+  - `olc/oasis.py`: `do_oasis` and every editor's command: redit, oedit,
+    iedit, medit, zedit, sedit, gedit, hedit, hsedit, aedit, trigedit,
+    cedit, assedit, tedit; with astat, hindex, helpcheck. Each does its
+    own checks and its saving; where the C++ opens an editor's session,
+    a placeholder session is opened, a refusal after it takes it away
+    again (as the C++ does), and going on to edit raises for P7.
+    `zedit new` (making a zone's files) raises for P7 too.
+  - The list commands (rlist, olist, mlist, tlist, slist, glist, zlist)
+    and links; dig and rcopy (digging to a room that doesn't exist yet
+    needs redit, P7); `save_all()`, so saveall and show_save_list work.
+  - dg's vdelete, tstat (with the live instances and where each run is)
+    and tcheck; ban and unban; disable; skillset; reboot; alias, and
+    alias expansion in the game loop; house and hcontrol.
+- **Caught by the drivers:** helpcheck treated a help entry found at
+  index 0 as none found (the C++ tests an optional); the test world's
+  help table has one entry, so every case differed. Fixed.
+- **Harness:** `DBAT_MAX_REPORTED` sets how many differing cases each
+  shard reports (50 by default).
+- **Quirks kept** (noted in the code): iedit with no argument says so
+  and searches all the same; after "save", redit, zedit and hsedit read
+  the zone's number as a room's when checking who else edits it; gedit
+  save finds the zone holding the number, not the zone of that number;
+  hedit's refusal of two named builders can never apply; a full
+  hsedit house list leaves the session behind.
+- **Next in P5i:** tracking, radar and vehicles.
+
 
 ### 9.2 Step 2 phases
 

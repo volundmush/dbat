@@ -4,7 +4,6 @@ few do. Hooks the C++ hands an int to change give the new value back."""
 
 # ruff: noqa: E501 - made from the C++ one for one
 
-
 from __future__ import annotations
 
 import enum

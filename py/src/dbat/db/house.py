@@ -10,40 +10,58 @@ import dataclasses
 import os
 
 from dbat.consts import (
+    ADMLVL_IMMORT,
     HCONTROL_FILE,
     HOUSE_CLAN,
     HOUSE_PRIVATE,
     HOUSE_UNOWNED,
     LIB_HOUSE,
+    LOG_NRM,
+    MAX_GUESTS,
     MAX_HOUSES,
+    abbr_dirs,
     admin_flag,
+    dirs,
     extra_flag,
     room_flag,
 )
 from dbat.db.etc.hcontrol import House_save_control, read_house_control
-from dbat.db.players.index import get_name_by_id
+from dbat.db.players.index import get_id_by_name, get_name_by_id
 from dbat.db.players.object_records import bag_rows, read_object_records, record_kind, write_object_record
 from dbat.dg.dg_lookup import obj_by_id
-from dbat.entities.accessors import char_get_idnum, obj_get_contains, obj_get_in_obj, obj_get_weight, obj_set_weight
-from dbat.entities.character_utils import char_adm_flagged, send_to_char
+from dbat.entities.accessors import (
+    char_get_idnum,
+    char_get_in_room,
+    char_get_invis_level,
+    obj_get_contains,
+    obj_get_in_obj,
+    obj_get_weight,
+    obj_set_weight,
+)
+from dbat.entities.character_utils import char_adm_flagged, char_get_name, send_to_char
+from dbat.entities.game_world import game_now
 from dbat.entities.relocate import obj_to_room
-from dbat.entities.room_utils import room_of, room_set_flag
+from dbat.entities.room_utils import room_flagged, room_get_dir_option, room_of, room_set_flag
 from dbat.io.load_error import load_error
 from dbat.io.paths import why_unreadable
 from dbat.io.reader import line_cursor, text_reader
 from dbat.io.writer import text_writer
 from dbat.registry import id_list
 from dbat.structs import GameWorld, char_data, house_control_rec, obj_data
-from dbat.util.log import mud_log
-from dbat.util.stringutils import CAP, asctime_text, upper_first
+from dbat.util.args import skip_spaces, take_arg, take_word
+from dbat.util.log import mud_log, mudlog
+from dbat.util.stringutils import CAP, asctime_text, is_abbrev, parse_int, search_block, upper_first
 from dbat.value_semantics import reset
 from dbat.vnum import raw_or_none, room_vnum
 
 __all__ = [
+    "HCONTROL_FORMAT",
     "House_boot",
     "House_can_enter",
     "House_delete_file",
     "House_save_all",
+    "do_hcontrol",
+    "do_house",
     "find_house",
     "hcontrol_list_houses",
 ]
@@ -275,3 +293,186 @@ def hcontrol_list_houses(g: GameWorld, ch: char_data) -> None:
             last_pay,
         )
         _House_list_guests(g, ch, i, True)
+
+
+# "House Control" functions
+
+HCONTROL_FORMAT = (
+    "Usage: hcontrol build <house vnum> <exit direction> <player name>\r\n"
+    "       hcontrol destroy <house vnum>\r\n"
+    "       hcontrol pay <house vnum>\r\n"
+    "       hcontrol show\r\n"
+)
+
+
+def _hcontrol_build_house(g: GameWorld, ch: char_data, arg: str) -> None:
+    if g.num_of_houses >= MAX_HOUSES:
+        send_to_char(g, ch, "Max houses already defined.\r\n")
+        return
+
+    # first arg: house's vnum
+    arg1, arg = take_arg(arg)
+    if not arg1:
+        send_to_char(g, ch, HCONTROL_FORMAT)
+        return
+    virt_house = room_vnum(parse_int(arg1))
+    real_house = virt_house
+    if room_of(g, real_house) is None:
+        send_to_char(g, ch, "No such room exists.\r\n")
+        return
+    if find_house(g, virt_house) is not None:
+        send_to_char(g, ch, "House already exists.\r\n")
+        return
+
+    # second arg: direction of house's exit
+    arg1, arg = take_arg(arg)
+    if not arg1:
+        send_to_char(g, ch, HCONTROL_FORMAT)
+        return
+    exit_num = search_block(arg1, dirs, False)
+    if exit_num < 0:
+        exit_num = search_block(arg1, abbr_dirs, False)
+    if exit_num < 0:
+        send_to_char(g, ch, "'{}' is not a valid direction.\r\n", arg1)
+        return
+    exit_ = room_get_dir_option(g, real_house, exit_num)
+    if exit_ is None or exit_.to_room is None:
+        send_to_char(g, ch, "There is no exit {} from room {:d}.\r\n", dirs[exit_num], virt_house)
+        return
+
+    # third arg: player's name
+    arg1, arg = take_arg(arg)
+    if not arg1:
+        send_to_char(g, ch, HCONTROL_FORMAT)
+        return
+    owner = get_id_by_name(g, arg1)
+    if owner < 0:
+        send_to_char(g, ch, "Unknown player '{}'.\r\n", arg1)
+        return
+
+    temp_house = house_control_rec()
+    temp_house.mode = HOUSE_PRIVATE
+    temp_house.vnum = virt_house
+    temp_house.exit_num = exit_num
+    temp_house.built_on = game_now(g)
+    temp_house.last_payment = 0
+    temp_house.owner = owner
+    temp_house.num_of_guests = 0
+
+    _assign(g.house_control[g.num_of_houses], temp_house)
+    g.num_of_houses += 1
+
+    room_set_flag(g, real_house, room_flag.house, True)
+    House_crashsave(g, virt_house)
+
+    send_to_char(g, ch, "House built.  Mazel tov!\r\n")
+    House_save_control(g)
+
+
+def _hcontrol_destroy_house(g: GameWorld, ch: char_data, arg: str) -> None:
+    if not arg:
+        send_to_char(g, ch, HCONTROL_FORMAT)
+        return
+    i = find_house(g, room_vnum(parse_int(arg)))
+    if i is None:
+        send_to_char(g, ch, "Unknown house.\r\n")
+        return
+    real_atrium = g.house_control[i].atrium
+    if room_of(g, real_atrium) is None:
+        mud_log("SYSERR: House {:d} had invalid atrium {:d}!", parse_int(arg), raw_or_none(real_atrium))
+    else:
+        room_set_flag(g, real_atrium, room_flag.atrium, False)
+
+    real_house = g.house_control[i].vnum
+    if room_of(g, real_house) is None:
+        mud_log("SYSERR: House {:d} had invalid vnum {:d}!", parse_int(arg), raw_or_none(real_house))
+    else:
+        room_set_flag(g, real_house, room_flag.house, False)
+        room_set_flag(g, real_house, room_flag.house_crash, False)
+
+    House_delete_file(g.house_control[i].vnum)
+
+    for j in range(i, g.num_of_houses - 1):
+        _assign(g.house_control[j], g.house_control[j + 1])
+    g.num_of_houses -= 1
+
+    send_to_char(g, ch, "House deleted.\r\n")
+    House_save_control(g)
+
+    # Now, reset the room_flag.atrium flag on all existing houses' atriums, just in case the house we just deleted
+    # shared an atrium with another house. --JE 9/19/94
+    for k in range(g.num_of_houses):
+        real_atrium = g.house_control[k].atrium
+        if room_of(g, real_atrium) is not None:
+            room_set_flag(g, real_atrium, room_flag.atrium, True)
+
+
+def _hcontrol_pay_house(g: GameWorld, ch: char_data, arg: str) -> None:
+    if not arg:
+        send_to_char(g, ch, HCONTROL_FORMAT)
+        return
+    i = find_house(g, room_vnum(parse_int(arg)))
+    if i is None:
+        send_to_char(g, ch, "Unknown house.\r\n")
+        return
+    mudlog(g, LOG_NRM, max(ADMLVL_IMMORT, char_get_invis_level(g, ch)), True, "Payment for house {} collected by {}.",
+           arg, char_get_name(ch))  # fmt: skip
+    g.house_control[i].last_payment = game_now(g)
+    House_save_control(g)
+    send_to_char(g, ch, "Payment recorded.\r\n")
+
+
+def do_hcontrol(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+    """The hcontrol command itself, used by imms to create/destroy houses."""
+    arg1, rest = take_word(argument)
+    arg2 = skip_spaces(rest)
+
+    if is_abbrev(arg1, "build"):
+        _hcontrol_build_house(g, ch, arg2)
+    elif is_abbrev(arg1, "destroy"):
+        _hcontrol_destroy_house(g, ch, arg2)
+    elif is_abbrev(arg1, "pay"):
+        _hcontrol_pay_house(g, ch, arg2)
+    elif is_abbrev(arg1, "show"):
+        hcontrol_list_houses(g, ch)
+    else:
+        send_to_char(g, ch, HCONTROL_FORMAT)
+
+
+def do_house(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+    arg, _ = take_arg(argument)
+
+    if not room_flagged(g, char_get_in_room(ch), room_flag.house):
+        send_to_char(g, ch, "You must be in your house to set guests.\r\n")
+        return
+    i = find_house(g, char_get_in_room(ch))
+    if i is None:
+        send_to_char(g, ch, "Um.. this house seems to be screwed up.\r\n")
+        return
+    house = g.house_control[i]
+    if char_get_idnum(ch) != house.owner:
+        send_to_char(g, ch, "Only the primary owner can set guests.\r\n")
+    elif not arg:
+        _House_list_guests(g, ch, i, False)
+    elif (id_ := get_id_by_name(g, arg)) < 0:
+        send_to_char(g, ch, "No such player.\r\n")
+    elif id_ == char_get_idnum(ch):
+        send_to_char(g, ch, "It's your house!\r\n")
+    else:
+        for j in range(house.num_of_guests):
+            if house.guests[j] == id_:
+                for k in range(j, house.num_of_guests):
+                    # quirk: the last guest's place takes what's past the array, which no one reads
+                    house.guests[k] = house.guests[k + 1] if k + 1 < MAX_GUESTS else 0
+                house.num_of_guests -= 1
+                House_save_control(g)
+                send_to_char(g, ch, "Guest deleted.\r\n")
+                return
+        if house.num_of_guests == MAX_GUESTS:
+            send_to_char(g, ch, "You have too many guests.\r\n")
+            return
+        j = house.num_of_guests
+        house.num_of_guests += 1
+        house.guests[j] = id_
+        House_save_control(g)
+        send_to_char(g, ch, "Guest added.\r\n")

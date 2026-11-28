@@ -1,7 +1,6 @@
 """The general offense commands, as libs/dbat/src/commands/offense/general.cpp: charge, powerup, rescue, assist, kill,
 flee."""
 
-
 from __future__ import annotations
 
 from dbat.commands.act_movement import do_simple_move

@@ -2,7 +2,6 @@
 
 # ruff: noqa: E501, SIM102 - made from the C++ one for one
 
-
 from __future__ import annotations
 
 from dbat.commands.act_movement import do_simple_move

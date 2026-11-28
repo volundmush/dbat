@@ -2,18 +2,41 @@
 
 from __future__ import annotations
 
-from dbat.consts import ADMLVL_BUILDER, ADMLVL_GRGOD
+from collections.abc import Callable
+
+from dbat.consts import (
+    ADMLVL_BUILDER,
+    ADMLVL_GRGOD,
+    AEDIT_PERMISSION,
+    HEDIT_PERMISSION,
+    SL_ACT,
+    SL_CFG,
+    SL_GLD,
+    SL_HLP,
+    SL_MAX,
+    SL_MOB,
+    SL_OBJ,
+    SL_SHP,
+    SL_WLD,
+    SL_ZON,
+)
+from dbat.entities.character_utils import find_zone, send_to_char
 from dbat.structs import GameWorld, char_data, save_list_data, zone_data
+from dbat.util.cint import nn
 from dbat.util.log import mud_log
 from dbat.vnum import raw_or_none, zone_vnum
 
 __all__ = [
+    "add_to_save_list",
     "can_edit_zone",
+    "do_show_save_list",
     "flag_letters",
     "genolc_zone_bottom",
     "in_save_list",
     "npc_msg_format_problem",
     "remove_from_save_list",
+    "save_all",
+    "text_or_undefined",
 ]
 
 _LETTERS = "abcdefghijklmnopqrstuvwxyzABCDEF"
@@ -101,3 +124,74 @@ def can_edit_zone(g: GameWorld, ch: char_data, rnum: zone_data | None) -> bool:
         return False
     # always access if you're assigned to this zone
     return g.zones.find(zone) is rnum
+
+
+def text_or_undefined(text: str) -> str:
+    return text if text else "undefined"
+
+
+def _save_types() -> dict[int, tuple[Callable[[GameWorld, zone_data | None], bool] | None, str]]:
+    """Each kind of save, by its SL_ number: (what writes it, if anything can, and what it's called)."""
+    from dbat.db.world.guilds import save_guilds
+    from dbat.db.world.mobiles import save_mobiles
+    from dbat.db.world.objects import save_objects
+    from dbat.db.world.rooms import save_rooms
+    from dbat.db.world.shops import save_shops
+    from dbat.db.world.zones import save_zone
+    from dbat.olc.cedit import save_config
+
+    return {
+        SL_MOB: (save_mobiles, "mobile"),
+        SL_OBJ: (save_objects, "object"),
+        SL_SHP: (save_shops, "shop"),
+        SL_WLD: (save_rooms, "room"),
+        SL_ZON: (save_zone, "zone"),
+        SL_CFG: (save_config, "config"),
+        SL_GLD: (save_guilds, "guild"),
+        SL_ACT: (None, "social"),
+        SL_HLP: (None, "help"),
+    }
+
+
+def save_all(g: GameWorld) -> bool:
+    """Writes out everything listed as unsaved. Original use: to be called at shutdown time."""
+    types = _save_types()
+    # each save takes its zone and kind off the list, newest first
+    while g.save_list:
+        item = g.save_list[-1]
+        if item.type < 0 or item.type > SL_MAX:
+            if item.type == SL_ACT:
+                mud_log("Actions not saved - can not autosave. Use 'aedit save'.")
+            elif item.type == SL_HLP:
+                mud_log("Help not saved - can not autosave. Use 'hedit save'.")
+            else:
+                mud_log("SYSERR: GenOLC: Invalid save type {:d} in save list.\n", item.type)
+            g.save_list.pop()  # it can't be saved from here
+        elif not nn(types[item.type][0])(g, find_zone(g, item.zone)):
+            g.save_list.pop()  # Fatal error, skip this one.
+    return True
+
+
+def add_to_save_list(g: GameWorld, zone: zone_vnum | None, type_: int) -> bool:
+    if type_ == SL_CFG:
+        return False
+    if (zone is None or find_zone(g, zone) is None) and zone != AEDIT_PERMISSION and zone != HEDIT_PERMISSION:
+        mud_log("SYSERR: add_to_save_list: Invalid zone number passed. ({:d})", raw_or_none(zone))
+        return False
+    if in_save_list(g, zone, type_):
+        return False
+    g.save_list.append(save_list_data(zone=nn(zone), type=type_))  # has one: checked above
+    return True
+
+
+def do_show_save_list(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+    if not g.save_list:
+        send_to_char(g, ch, "All world files are up to date.\r\n")
+        return
+    send_to_char(g, ch, "The following files need saving:\r\n")
+    types = _save_types()
+    for item in reversed(g.save_list):  # newest first
+        if item.type != SL_CFG:
+            send_to_char(g, ch, " - {} data for zone {:d}.\r\n", types[item.type][1], item.zone)
+        else:
+            send_to_char(g, ch, " - Game configuration data.\r\n")

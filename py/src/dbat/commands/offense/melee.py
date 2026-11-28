@@ -1,6 +1,5 @@
 """The basic strikes, as libs/dbat/src/commands/offense/melee.cpp: uppercut, roundhouse, elbow, kick, knee, punch."""
 
-
 from __future__ import annotations
 
 from dbat.commands.command import ported

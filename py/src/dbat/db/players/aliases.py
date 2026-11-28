@@ -15,19 +15,31 @@ from __future__ import annotations
 
 import os
 
-from dbat.consts import ALIAS_FILE, MAX_STRING_LENGTH
+from dbat.consts import (
+    ALIAS_COMPLEX,
+    ALIAS_FILE,
+    ALIAS_GLOB_CHAR,
+    ALIAS_SEP_CHAR,
+    ALIAS_SIMPLE,
+    ALIAS_VAR_CHAR,
+    MAX_INPUT_LENGTH,
+    MAX_RAW_INPUT_LENGTH,
+    MAX_STRING_LENGTH,
+)
 from dbat.db.fileop import player_path
-from dbat.entities.character_utils import char_aliases, char_get_name
+from dbat.entities.character_utils import char_aliases, char_get_name, char_is_npc, send_to_char
 from dbat.io.load_error import load_error
 from dbat.io.paths import why_unreadable
 from dbat.io.reader import fields, text_reader
 from dbat.io.writer import text_writer
-from dbat.structs import GameWorld, alias_data, char_data
+from dbat.net.input import write_to_q
+from dbat.structs import GameWorld, alias_data, char_data, txt_q
+from dbat.util.args import take_word
 from dbat.util.ctype import is_space
 from dbat.util.log import mud_log
-from dbat.util.stringutils import until_nul
+from dbat.util.stringutils import delete_doubledollar, str_eq_nocase, until_nul
 
-__all__ = ["delete_aliases", "read_aliases", "write_aliases"]
+__all__ = ["delete_aliases", "do_alias", "find_alias", "perform_complex_alias", "read_aliases", "write_aliases"]
 
 
 class _alias_reader:
@@ -121,3 +133,97 @@ def delete_aliases(charname: str) -> None:
     fn = player_path(ALIAS_FILE, charname)
     if fn is not None and os.path.exists(fn):
         os.remove(fn)
+
+
+def find_alias(aliases: list[alias_data], s: str) -> alias_data | None:
+    """(command.cpp) The alias named s exactly."""
+    return next((a for a in aliases if a.alias == s), None)
+
+
+def do_alias(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+    aliases = char_aliases(g, ch) if not char_is_npc(ch) else None
+    if aliases is None:
+        return
+
+    arg, repl = take_word(argument)  # the rest of the line, from the space after the alias
+
+    if not arg:  # no argument specified -- list currently defined aliases
+        send_to_char(g, ch, "Currently defined aliases:\r\n")
+        if not aliases:
+            send_to_char(g, ch, " None.\r\n")
+        else:
+            for each in aliases:
+                send_to_char(g, ch, "{:<15} {}\r\n", each.alias, each.replacement)
+        return
+
+    # otherwise, add or remove aliases: is this an alias we've already defined?
+    a = find_alias(aliases, arg)
+    had = a is not None
+    if had:
+        aliases[:] = [each for each in aliases if each is not a]
+    # if no replacement string is specified, assume we want to delete
+    if not repl:
+        send_to_char(g, ch, "Alias deleted.\r\n" if had else "No such alias.\r\n")
+        return
+    # otherwise, either add or redefine an alias
+    if str_eq_nocase(arg, "alias"):
+        send_to_char(g, ch, "You can't alias 'alias'.\r\n")
+        return
+    repl = delete_doubledollar(repl)
+    complex_ = chr(ALIAS_SEP_CHAR) in repl or chr(ALIAS_VAR_CHAR) in repl
+    aliases.insert(0, alias_data(alias=arg, replacement=repl, type=ALIAS_COMPLEX if complex_ else ALIAS_SIMPLE))
+    send_to_char(g, ch, "Alias added.\r\n")
+
+
+# Valid numeric replacements are only $1 .. $9 (makes parsing a little easier, and it's not that much of a limitation
+# anyway.) Also valid is "$*", which stands for the entire original line after the alias. ";" is used to delimit
+# commands.
+NUM_TOKENS = 9
+
+
+def perform_complex_alias(input_q: txt_q, orig: str, a: alias_data) -> None:
+    """The alias's lines, put at the front of the input queue: each at most MAX_RAW_INPUT_LENGTH - 1 long as it is
+    built, then queued cut to a command's length."""
+    temp_queue = txt_q()
+    line = ""
+
+    def append(more: str) -> None:
+        nonlocal line
+        line += more[: max(0, MAX_RAW_INPUT_LENGTH - 1 - len(line))]
+
+    def queue() -> None:
+        write_to_q(line[: MAX_INPUT_LENGTH - 1], temp_queue, True)
+
+    # First, parse the original string: its words, split at spaces
+    words = orig[: MAX_RAW_INPUT_LENGTH - 1]
+    tokens = [w for w in words.split(" ") if w][:NUM_TOKENS]
+
+    # now parse the alias
+    rep = a.replacement
+    i = 0
+    while i < len(rep):
+        c = rep[i]
+        if c == chr(ALIAS_SEP_CHAR):
+            queue()
+            line = ""
+        elif c == chr(ALIAS_VAR_CHAR):
+            i += 1
+            if i == len(rep):  # a '$' at the very end: keep it
+                append("$")
+                break
+            c = rep[i]
+            if c >= "1" and ord(c) - ord("1") < len(tokens):
+                append(tokens[ord(c) - ord("1")])
+            elif c == chr(ALIAS_GLOB_CHAR):
+                append(orig)
+            else:
+                append(c)
+                if c == "$":  # redouble $ for act safety
+                    append("$")
+        else:
+            append(c)
+        i += 1
+    queue()
+
+    # push our temp_queue on to the _front_ of the input queue
+    input_q.lines[0:0] = temp_queue.lines

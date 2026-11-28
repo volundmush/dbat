@@ -5,7 +5,6 @@ be hit."""
 
 # ruff: noqa: E501 - made from the C++ one for one
 
-
 from __future__ import annotations
 
 import enum

@@ -17,13 +17,39 @@ from dbat.commands.offense import special_beams  # noqa: F401  # pyright: ignore
 from dbat.commands.other import abilities, dragonballs, focus, grapple, items, player, scouter, training  # noqa: F401  # pyright: ignore[reportUnusedImport] - they register themselves
 from dbat.commands.other import rp as other_rp  # noqa: F401  # pyright: ignore[reportUnusedImport] - its commands register themselves
 from dbat.commands.wizard import comm, info, players, server, world  # noqa: F401  # pyright: ignore[reportUnusedImport] - they register themselves
+from dbat.db import disabled, house
+from dbat.db.etc import bans
+from dbat.db.players import aliases
+from dbat.db.text import textfiles
 from dbat.dg import dg_mobcmd  # noqa: F401  # pyright: ignore[reportUnusedImport] - its commands register themselves
-from dbat.dg.dg_wizcmd import do_attach, do_detach
+from dbat.dg.dg_wizcmd import do_attach, do_detach, do_tcheck, do_tstat, do_vdelete
+from dbat.olc import genolc, modify, oasis, oasis_copy
 from dbat.systems import guild  # noqa: F401  # pyright: ignore[reportUnusedImport] - its commands register themselves
 
 PORTED.update(
     {
         "do_attach": do_attach,
         "do_detach": do_detach,
+        "do_vdelete": do_vdelete,
+        "do_tstat": do_tstat,
+        "do_tcheck": do_tcheck,
+        "do_oasis": oasis.do_oasis,
+        "do_iedit": oasis.do_iedit,
+        "do_assedit": oasis.do_assedit,
+        "do_tedit": oasis.do_tedit,
+        "do_astat": oasis.do_astat,
+        "do_hindex": oasis.do_hindex,
+        "do_helpcheck": oasis.do_helpcheck,
+        "do_ban": bans.do_ban,
+        "do_unban": bans.do_unban,
+        "do_disable": disabled.do_disable,
+        "do_show_save_list": genolc.do_show_save_list,
+        "do_skillset": modify.do_skillset,
+        "do_reboot": textfiles.do_reboot,
+        "do_alias": aliases.do_alias,
+        "do_house": house.do_house,
+        "do_hcontrol": house.do_hcontrol,
+        "do_dig": oasis_copy.do_dig,
+        "do_rcopy": oasis_copy.do_rcopy,
     }
 )

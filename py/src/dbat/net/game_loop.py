@@ -9,7 +9,9 @@ from dataclasses import dataclass
 
 from dbat.commands.command_interpreter import command_interpreter
 from dbat.consts import (
+    ALIAS_SIMPLE,
     CON_PLAYING,
+    MAX_INPUT_LENGTH,
     PASSES_PER_SEC,
     PULSE_1SEC,
     PULSE_2SEC,
@@ -18,11 +20,13 @@ from dbat.consts import (
     SECS_PER_MUD_HOUR,
     act_to,
 )
+from dbat.db.players.aliases import find_alias, perform_complex_alias
 from dbat.entities.character_utils import char_aliases
 from dbat.entities.relocate import char_from_room, char_to_room
 from dbat.net.input import get_from_q
 from dbat.net.messages import act, act_target
 from dbat.structs import GameWorld, descriptor_data
+from dbat.util.args import take_word
 
 __all__ = ["game_finish_descriptors", "game_heartbeat", "game_process_commands", "perform_alias"]
 
@@ -36,7 +40,19 @@ def perform_alias(g: GameWorld, d: descriptor_data, line: str) -> tuple[bool, st
     aliases = char_aliases(g, ch)
     if not aliases:  # bail out immediately if the guy doesn't have any aliases
         return False, line
-    raise NotImplementedError("a player's aliases (find_alias(), perform_complex_alias()): P5")
+    # find the alias we're supposed to match
+    first_arg, rest = take_word(line)
+    # bail out if it's null
+    if not first_arg:
+        return False, line
+    # if the first arg is not an alias, return without doing anything
+    a = find_alias(aliases, first_arg)
+    if a is None:
+        return False, line
+    if a.type == ALIAS_SIMPLE:
+        return False, a.replacement[: MAX_INPUT_LENGTH - 1]
+    perform_complex_alias(d.input, rest, a)
+    return True, line
 
 
 def game_process_commands(g: GameWorld) -> None:

@@ -31,6 +31,7 @@ __all__ = [
     "assemblyBootAssemblies",
     "assemblyCheckComponents",
     "assemblyCreate",
+    "assemblyDestroy",
     "assemblyFindAssembly",
     "assemblyGetAssemblyPtr",
     "assemblyGetType",
@@ -295,3 +296,14 @@ def assemblyListToChar(g: GameWorld, pCharacter: char_data | None) -> None:
                         "Yes" if c.bInRoom else "No",
                     ),
                 )
+
+
+def assemblyDestroy(g: GameWorld, v: obj_vnum) -> bool:
+    """Takes v's assembly out of the table; False, and logged, if it has none."""
+    i = _get_index(g, v) if g.g_pAssemblyTable else -1
+    if i < 0:
+        mud_log(str_format("SYSERR: assemblyDestroy(): Invalid 'lVnum' #{:d}.", v))
+        return False
+    del g.g_pAssemblyTable[i]
+    g.g_lNumAssemblies -= 1
+    return True

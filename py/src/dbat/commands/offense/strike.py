@@ -4,7 +4,6 @@ charged ki, a parry of one is a counterblow, and a hit can be burned by a fire s
 
 # ruff: noqa: SIM102 - made from the C++ one for one
 
-
 from __future__ import annotations
 
 import enum

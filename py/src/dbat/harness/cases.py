@@ -106,7 +106,7 @@ class Tally:
     reasons: dict[str, int] = field(default_factory=dict[str, int])
     crashes: dict[str, list[Any]] = field(default_factory=dict[str, list[Any]])  # error -> [count, an example]
     report: list[str] = field(default_factory=list[str])
-    max_reported: int = 50
+    max_reported: int = field(default_factory=lambda: int(os.environ.get("DBAT_MAX_REPORTED", "50")))  # per shard
 
     def add(self, what: str, ours: Outcome, theirs: tuple[int, str] | None) -> None:
         if ours.status.startswith("pending"):

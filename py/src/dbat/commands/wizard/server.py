@@ -26,6 +26,7 @@ from dbat.entities.iterate import each_desc
 from dbat.io.paths import touch
 from dbat.net.copyover import execute_copyover, game_info
 from dbat.net.messages import send_to_all
+from dbat.olc.genolc import save_all
 from dbat.structs import GameWorld, char_data
 from dbat.systems.local_limits import run_autowiz
 from dbat.util.args import take_arg
@@ -33,6 +34,7 @@ from dbat.util.cint import cdiv, cmod
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import is_abbrev, parse_int, str_eq_nocase
+lazy from dbat.db.house import House_save_all
 
 __all__ = ["do_copyover", "do_dc", "do_lag", "do_saveall", "do_shutdown", "do_wizlock", "do_wizupdate"]
 
@@ -227,7 +229,9 @@ def do_saveall(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     if char_get_admlevel(ch) < ADMLVL_BUILDER:
         send_to_char(g, ch, "You are not holy enough to use this privelege.\n\r")
     else:
-        raise NotImplementedError("saving the world's OLC files (save_all()): P6")
+        save_all(g)
+        House_save_all(g)
+        send_to_char(g, ch, "World and house files saved.\n\r")
 
 
 @ported("do_wizupdate")

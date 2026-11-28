@@ -1,18 +1,30 @@
 """The script commands for immortals, as libs/dbat/src/dg/dg_wizcmd.cpp: add_trigger(), which loading uses, and attach
 and detach. (Their imports are made where they run: the loaders import this module.)"""
 
+# ruff: noqa: E501 - made from the C++ one for one
+
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 from dbat.consts import OBJ_TRIGGER, UID_CHAR, WLD_TRIGGER, mob_trig, obj_trig, wld_trig
-from dbat.structs import GameWorld, char_data, flag_set, obj_data, room_data, script_data, trig_data
+from dbat.structs import GameWorld, char_data, flag_set, obj_data, room_data, script_data, trig_data, trig_index_data
+from dbat.util.args import take_arg, take_word
 from dbat.util.cint import nn
 from dbat.util.formatting import str_format
+from dbat.util.log import mud_log
+from dbat.util.stringutils import is_abbrev, parse_int
 from dbat.vnum import raw_or_none, trig_vnum
 lazy from dbat.dg.dg_event import event_time
-lazy from dbat.dg.dg_find import get_char, get_obj
-lazy from dbat.dg.dg_scripts import trig_get_vnum
+lazy from dbat.dg.dg_find import find_char, find_obj, find_room, get_char, get_obj
+lazy from dbat.dg.dg_scripts import find_trigger, trig_get_vnum
+lazy from dbat.dg.errors import obj_room
+lazy from dbat.dg.program import keyword_name
 lazy from dbat.dg.run import run_state
-lazy from dbat.entities.character_utils import send_to_char
+lazy from dbat.entities.accessors import char_get_id, char_get_in_room, obj_get_id, obj_get_short_description
+lazy from dbat.entities.character_utils import char_get_mob_vnum, char_get_name, send_to_char
+lazy from dbat.entities.iterate import each_char, each_obj
+lazy from dbat.entities.objects import obj_get_vnum
 lazy from dbat.flag_set import flag_mask_names
 
 __all__ = [
@@ -22,6 +34,9 @@ __all__ = [
     "do_sstat_character",
     "do_sstat_object",
     "do_sstat_room",
+    "do_tcheck",
+    "do_tstat",
+    "do_vdelete",
     "find_uid_name",
     "remove_trigger",
     "trig_type_names",
@@ -448,3 +463,203 @@ def do_sstat_character(g: GameWorld, ch: char_data, k: char_data) -> None:
         send_to_char(g, ch, "  None.\r\n")
         return
     _script_stat(g, ch, k.script)
+
+
+def _do_stat_trigger(g: GameWorld, ch: char_data, trig: trig_data | None) -> None:
+    if trig is None:
+        mud_log("SYSERR: NULL trigger passed to do_stat_trigger.")
+        return
+
+    vnum = nn(trig_get_vnum(g, trig))
+    sb = str_format("Name: '@y{}@n',  VNum: [@g{:>5d}@n], RNum: [{:>5d}]\r\n", trig.name, vnum,
+                    g.trig_index.place(vnum))  # fmt: skip
+
+    if trig.attach_type == OBJ_TRIGGER:
+        sb += "Trigger Intended Assignment: Objects\r\n"
+    elif trig.attach_type == WLD_TRIGGER:
+        sb += "Trigger Intended Assignment: Rooms\r\n"
+    else:
+        sb += "Trigger Intended Assignment: Mobiles\r\n"
+    buf = trig_type_names(trig.attach_type, trig.trigger_type)
+
+    sb += str_format("Trigger Type: {}, Numeric Arg: {:d}, Arg list: {}\r\n", buf, trig.narg, trig.arglist or "None")
+    sb += "Commands:\r\n"
+
+    prog = nn(trig.program)
+    for ln in prog.lines:
+        sb += str_format("{}\r\n", ln.text)
+
+    if not prog.runs():
+        sb += "@RIt does not run: its script has errors.@n\r\n"
+        for e in prog.errors:
+            sb += str_format("  line {:d}: {}\r\n", prog.lines[e.line].number, e.message)
+
+    send_to_char(g, ch, sb)
+
+
+def _owner_text(g: GameWorld, go: char_data | obj_data | room_data) -> str:
+    """What a script is on, for builders, as the error context names it."""
+    if isinstance(go, char_data):
+        return str_format("mob '{}' #{:d} uid {:d} in room {:d}", char_get_name(go), raw_or_none(char_get_mob_vnum(g, go)),
+                          char_get_id(go), raw_or_none(char_get_in_room(go)))  # fmt: skip
+    if isinstance(go, obj_data):
+        return str_format("obj '{}' #{:d} uid {:d} in room {:d}", obj_get_short_description(go),
+                          raw_or_none(obj_get_vnum(g, go)), obj_get_id(go), raw_or_none(obj_room(go)))  # fmt: skip
+    return str_format("room '{}' #{:d}", go.name, go.number)
+
+
+def _each_script(g: GameWorld) -> Iterator[tuple[char_data | obj_data | room_data, script_data]]:
+    """Each thing in the game with a script, and the script."""
+    for mob in each_char(g):
+        if mob.script is not None:
+            yield mob, mob.script
+    for obj in each_obj(g):
+        if obj.script is not None:
+            yield obj, obj.script
+    for _, room in g.rooms.visit():
+        if room.script is not None:
+            yield room, room.script
+
+
+def _run_text(g: GameWorld, t: trig_data) -> str:
+    """Where an instance's run is: idle, or what it is doing, the line it carries on at and the blocks it is inside."""
+    run = t.run
+    if not isinstance(run, run_state) or not run.running():
+        return "idle\r\n"
+
+    out = "running"
+    if t.wait_event is not None:
+        left = event_time(g, t.wait_event)
+        out = str_format("waiting, {:d} pulse{} left", left, "" if left == 1 else "s")
+    if run.prog is not t.program:
+        out += ", on the script as it was before it was last saved"
+    at = run.next_line()
+    if at is not None:
+        out += str_format("\r\n      at line {:d}: {}", at.number, at.body())
+    else:
+        out += "\r\n      at the end of the script"
+
+    inside = ""
+    for f in run.frames:
+        opened = run.opened_at(f)
+        if opened is not None:
+            inside += str_format("{}{} at line {:d}", ", in " if inside else "", keyword_name(opened.kw), opened.number)
+    if inside:
+        out += "\r\n      inside " + inside
+    return out + "\r\n"
+
+
+def _instances_text(g: GameWorld, rnum: trig_index_data) -> str:
+    """The live instances of the trigger with index rnum, up to a screenful."""
+    most_shown = 50
+    found = 0
+    out = ""
+    for go, sc in _each_script(g):
+        t = sc.trig_list
+        while t is not None:
+            if t.index is rnum:
+                found += 1
+                if found <= most_shown:
+                    out += str_format("  #{:d} on {}: {}", t.id, _owner_text(g, go), _run_text(g, t))
+            t = t.next
+
+    if not found:
+        return "Live instances: none\r\n"
+    if found > most_shown:
+        out += str_format("  ... and {:d} more\r\n", found - most_shown)
+    return str_format("Live instances: {:d}\r\n", found) + out
+
+
+def do_vdelete(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+    """named vdelete so people didn't think it was to delete rooms"""
+    var, rest = take_arg(argument)
+    uid_s, rest = take_arg(rest)
+
+    if not var or not uid_s:
+        send_to_char(g, ch, "Usage: vdelete { <variablename> | * | all } <id>\r\n")
+        return
+
+    # find the target script from the uid number
+    uid = parse_int(uid_s)
+    if uid <= 0:
+        send_to_char(g, ch, "vdelete: illegal id specified.\r\n")
+        return
+
+    room = find_room(g, uid)
+    if room is not None:
+        sc_remote = room.script
+    elif (mob := find_char(g, uid)) is not None:
+        sc_remote = mob.script
+    elif (obj := find_obj(g, uid)) is not None:
+        sc_remote = obj.script
+    else:
+        send_to_char(g, ch, "vdelete: cannot resolve specified id.\r\n")
+        return
+
+    if sc_remote is None:
+        send_to_char(g, ch, "That id represents no global variables.(1)\r\n")
+        return
+    if sc_remote.global_vars.empty():
+        send_to_char(g, ch, "That id represents no global variables.(2)\r\n")
+        return
+    if var[0] == "*" or is_abbrev(var, "all"):
+        sc_remote.global_vars.clear()
+        send_to_char(g, ch, "All variables deleted from that id.\r\n")
+        return
+    if not sc_remote.global_vars.erase(var):
+        send_to_char(g, ch, "That variable cannot be located.\r\n")
+        return
+    send_to_char(g, ch, "Deleted.\r\n")
+
+
+def do_tstat(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+    s, _ = take_word(argument)
+    if s:
+        rnum = find_trigger(g, trig_vnum(parse_int(s)))
+        if rnum is None:
+            send_to_char(g, ch, "That vnum does not exist.\r\n")
+            return
+        _do_stat_trigger(g, ch, rnum.proto)
+        send_to_char(g, ch, _instances_text(g, rnum))
+    else:
+        send_to_char(g, ch, "Usage: tstat <vnum>\r\n")
+
+
+def do_tcheck(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+    """tcheck: the triggers whose scripts do not compile, and so never run; or with a vnum, all of one's errors"""
+    arg, _ = take_word(argument)
+
+    if arg:
+        rnum = find_trigger(g, trig_vnum(parse_int(arg)))
+        if rnum is None:
+            send_to_char(g, ch, "That vnum does not exist.\r\n")
+            return
+        proto = nn(rnum.proto)
+        prog = nn(proto.program)
+        if prog.runs():
+            send_to_char(g, ch, "Trigger #{:d} compiles.\r\n", rnum.vnum)
+            return
+        out = str_format("Trigger #{:d} '{}' does not run:\r\n", rnum.vnum, proto.name)
+        for e in prog.errors:
+            out += str_format("  line {:d}: {}\r\n", prog.lines[e.line].number, e.message)
+        send_to_char(g, ch, out)
+        return
+
+    out = ""
+    broken = 0
+    for vnum, rnum in g.trig_index.visit():
+        proto = nn(rnum.proto)
+        prog = nn(proto.program)
+        if prog.runs():
+            continue
+        broken += 1
+        first = prog.errors[0]
+        out += str_format("  #{:<6d} {:<30} line {:d}: {}{}\r\n", vnum, proto.name, prog.lines[first.line].number,
+                          first.message,
+                          str_format(" (and {:d} more)", len(prog.errors) - 1) if len(prog.errors) > 1 else "")  # fmt: skip
+
+    if not broken:
+        send_to_char(g, ch, "Every trigger compiles.\r\n")
+        return
+    send_to_char(g, ch, "{:d} of {:d} triggers do not compile, and never run:\r\n{}Use tcheck <vnum> for all of one's errors.\r\n",
+                 broken, g.trig_index.size(), out)  # fmt: skip
