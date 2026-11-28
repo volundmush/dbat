@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 from dbat.entities.accessors import char_by_id, obj_by_id
 from dbat.registry import id_list
+from dbat.structs import id_table
 
 if TYPE_CHECKING:
     from dbat.structs import GameWorld, char_data, descriptor_data, obj_data, room_data
@@ -22,8 +23,10 @@ __all__ = [
     "char_inventory",
     "char_list",
     "char_list_from",
+    "each_affected",
     "each_char",
     "each_desc",
+    "each_fighting",
     "each_obj",
     "first_char",
     "first_obj",
@@ -189,3 +192,17 @@ def char_list_from(g: GameWorld, list_: id_list, start: char_data | None) -> Ite
         if ch is not None:
             entries.append((id_, ch.in_room))
     return _walk(entries, lambda id_: char_by_id(g, id_), lambda ch: ch.in_room)
+
+
+def _each_member_of(list_: id_table[char_data]) -> Iterator[char_data]:
+    """The characters in a list of them (the fighting, the affected), found through the list itself: a player at the
+    menu is unregistered, but their affects still wear off."""
+    return _walk([(id_, 0) for id_, _ in list_.visit()], list_.find, lambda _: 0)
+
+
+def each_fighting(g: GameWorld) -> Iterator[char_data]:
+    return _each_member_of(g.combat_list)
+
+
+def each_affected(g: GameWorld) -> Iterator[char_data]:
+    return _each_member_of(g.affect_list)

@@ -65,7 +65,7 @@ from dbat.entities.character_utils import (
     die_follower,
     mob_index_of,
 )
-from dbat.entities.iterate import each_char
+from dbat.entities.iterate import each_char, each_fighting
 from dbat.entities.objects import obj_get_vnum, obj_index_of, obj_retire, remove_unique_id
 from dbat.entities.relocate import (
     char_from_room,
@@ -80,6 +80,7 @@ from dbat.entities.relocate import (
 from dbat.entities.room_utils import room_of
 from dbat.net.messages import act, act_target
 from dbat.structs import GameWorld, char_data, obj_data
+from dbat.systems.fight import stop_fighting
 from dbat.util.log import mud_log
 from dbat.vnum import mob_vnum, obj_vnum
 lazy from dbat.commands.misc.techniques import handle_multi_merge
@@ -286,8 +287,12 @@ def extract_char_final(g: GameWorld, ch: char_data) -> None:
         if ch.equipment[i] is not None:
             obj_to_room(g, unequip_char(g, ch, i), ch.in_room)
 
-    if char_get_fighting(g, ch) is not None or g.combat_list.size():
-        raise NotImplementedError("extracting a character while anyone fights (stop_fighting()): P5")
+    if char_get_fighting(g, ch) is not None:
+        stop_fighting(g, ch)
+
+    for k in each_fighting(g):
+        if char_get_fighting(g, k) is ch:
+            stop_fighting(g, k)
 
     char_from_room(g, ch)
 

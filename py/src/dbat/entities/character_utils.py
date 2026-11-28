@@ -17,6 +17,8 @@ from dbat.consts import (
     APPLY_STR,
     APPLY_WIS,
     BONUS_COWARD,
+    BONUS_HARDWORKER,
+    BONUS_SLACKER,
     CLASS_ANDSIX,
     CLASS_ASSASSIN,
     CLASS_BARDOCK,
@@ -50,6 +52,8 @@ from dbat.consts import (
     NUM_WEARS,
     POS_SITTING,
     POS_SLEEPING,
+    POS_STANDING,
+    PREFERENCE_H2H,
     PULSE_1SEC,
     RACE_ANDROID,
     RACE_ANIMAL,
@@ -76,6 +80,13 @@ from dbat.consts import (
     RACE_YARDRATIAN,
     SENSE_FILE,
     SEX_MALE,
+    SHADOW_DRAGON1_VNUM,
+    SHADOW_DRAGON2_VNUM,
+    SHADOW_DRAGON3_VNUM,
+    SHADOW_DRAGON4_VNUM,
+    SHADOW_DRAGON5_VNUM,
+    SHADOW_DRAGON6_VNUM,
+    SHADOW_DRAGON7_VNUM,
     SIZE_FINE,
     SIZE_LARGE,
     SIZE_MEDIUM,
@@ -85,6 +96,7 @@ from dbat.consts import (
     SKILL_FIRST,
     SKILL_LANG_COMMON,
     SKILL_POSE,
+    SKILL_PURSUIT,
     SKILL_TABLE_SIZE,
     SKILL_WARP,
     SPELL_POISON,
@@ -116,6 +128,7 @@ from dbat.entities.accessors import (
     char_get_aff_abils_cha,
     char_get_aff_abils_con,
     char_get_aff_abils_dex,
+    char_get_aff_abils_intel,
     char_get_alignment,
     char_get_altitude,
     char_get_bank_gold,
@@ -141,6 +154,7 @@ from dbat.entities.accessors import (
     char_get_position,
     char_get_powerattack,
     char_get_practice_points,
+    char_get_preference,
     char_get_speedboost,
     char_get_transclass,
     char_set_altitude,
@@ -159,6 +173,8 @@ from dbat.entities.accessors import (
     getBaseKI,
     getBasePL,
     getBaseST,
+    obj_get_target,
+    obj_get_user,
     ps_of,
 )
 from dbat.entities.room_utils import room_flagged, room_is_light
@@ -176,12 +192,13 @@ from dbat.structs import (
     zone_data,
 )
 from dbat.util.cfloat import long_double_times
-from dbat.util.cint import cdiv, int8, int32, int64, nn
+from dbat.util.cint import cdiv, int8, int32, int64, nn, uint16
 from dbat.util.formatting import Formattable, str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import axion_dice, rand_number
-from dbat.util.stringutils import str_eq_nocase, until_nul
+from dbat.util.stringutils import add_commas, str_eq_nocase, until_nul
 from dbat.vnum import mob_vnum, obj_vnum, opt_gt, opt_lt, raw_or_none, room_vnum, zone_vnum
+lazy from dbat.net.messages import act, act_target
 lazy from dbat.systems.races import race_current_form
 
 __all__ = [
@@ -193,6 +210,7 @@ __all__ = [
     "apply_kaioken",
     "assign_affect",
     "block_calc",
+    "calcGravCost",
     "can_kill",
     "char_adm_flagged",
     "char_aff_flagged",
@@ -307,6 +325,7 @@ __all__ = [
     "char_is_nail",
     "char_is_namek",
     "char_is_neutral",
+    "char_is_nonptrans",
     "char_is_npc",
     "char_is_ogre",
     "char_is_outside",
@@ -315,12 +334,20 @@ __all__ = [
     "char_is_saiba",
     "char_is_saiyan",
     "char_is_serpent",
+    "char_is_shadow_dragon1",
+    "char_is_shadow_dragon2",
+    "char_is_shadow_dragon3",
+    "char_is_shadow_dragon4",
+    "char_is_shadow_dragon5",
+    "char_is_shadow_dragon6",
+    "char_is_shadow_dragon7",
     "char_is_shadowdancer",
     "char_is_tapion",
     "char_is_thaumaturgist",
     "char_is_transformed",
     "char_is_truffle",
     "char_is_tsuna",
+    "char_is_weighted",
     "char_is_yardratian",
     "char_lose_tail",
     "char_mafe",
@@ -348,6 +375,7 @@ __all__ = [
     "char_set_suppressed",
     "char_true_race_name",
     "char_unlink_from_affect_list",
+    "check_points",
     "check_skill",
     "circle_follow",
     "clampHealth",
@@ -362,14 +390,17 @@ __all__ = [
     "decCurSTPercent",
     "die_follower",
     "disp_align",
+    "dispel_ash",
     "find_zone",
     "gainBaseAllPercent",
     "gainBaseKI",
     "gainBasePL",
     "gainBasePLPercent",
     "gainBaseST",
+    "gear_exp",
     "getCurCarriedWeight",
     "getCurHealth",
+    "getCurHealthPercent",
     "getCurKI",
     "getCurLF",
     "getCurPL",
@@ -388,8 +419,13 @@ __all__ = [
     "getPercentOfMaxKI",
     "get_i_name",
     "get_measure",
+    "ghostify",
+    "handle_evolution",
+    "handle_speed",
     "has_group",
     "improve_skill",
+    "in_northran",
+    "in_past",
     "incCurHealth",
     "incCurHealthPercent",
     "incCurKI",
@@ -404,6 +440,7 @@ __all__ = [
     "isFullKI",
     "isFullST",
     "is_affected",
+    "is_newbie",
     "is_soft_cap",
     "is_sparring",
     "juggleRaceName",
@@ -416,8 +453,10 @@ __all__ = [
     "null_affect",
     "obj_fname_for",
     "obj_shortdesc_for",
+    "pcost",
     "planet_check",
     "playing_song",
+    "purge_homing",
     "race_get_size",
     "read_sense_memory",
     "remove_affect",
@@ -431,15 +470,20 @@ __all__ = [
     "restore_by",
     "resurrect",
     "reveal_hiding",
+    "roll_pursue",
     "room_planet_zenith",
+    "sec_roll_check",
     "send_to_char",
     "send_to_imm",
     "senseCreate",
     "sense_location",
+    "sense_memory_write",
     "sensei_location_id",
     "sensei_start_room",
+    "setCurHealth",
     "speednar",
     "stop_follower",
+    "teleport_to",
     "trans_req",
 ]
 
@@ -3545,3 +3589,528 @@ def char_class_abbr(ch: char_data) -> str:
 
 def char_race_abbr(ch: char_data) -> str:
     return race_abbrevs[ch.race]
+
+
+def ghostify(g: GameWorld, ch: char_data) -> None:
+    restore(g, ch, True)
+    char_aff_set(ch, aff_flag.spirit, True)
+    char_aff_set(ch, aff_flag.ethereal, True)
+
+    if not char_prf_flagged(g, ch, pref_flag.lkeep):
+        if char_plr_flagged(ch, player_flag.clleg):
+            char_plr_set(ch, player_flag.clleg, False)
+        if char_plr_flagged(ch, player_flag.crleg):
+            char_plr_set(ch, player_flag.crleg, False)
+        if char_plr_flagged(ch, player_flag.crarm):
+            char_plr_set(ch, player_flag.crarm, False)
+        if char_plr_flagged(ch, player_flag.clarm):
+            char_plr_set(ch, player_flag.clarm, False)
+
+    char_aff_set(ch, aff_flag.knocked, False)
+    char_aff_set(ch, aff_flag.sleep, False)
+    char_aff_set(ch, aff_flag.paralyze, False)
+
+
+def teleport_to(g: GameWorld, ch: char_data, rnum: room_vnum | None) -> None:
+    from dbat.commands.informative.look import look_at_room
+    from dbat.entities.relocate import char_from_room, char_to_room
+    from dbat.systems.fight import update_pos
+
+    char_from_room(g, ch)
+    char_to_room(g, ch, rnum)
+    look_at_room(g, ch.in_room, ch, 0)
+    update_pos(g, ch)
+
+
+def _in_room_range(g: GameWorld, ch: char_data, low_rnum: int, high_rnum: int) -> bool:
+    return ch.in_room is not None and room_vnum(low_rnum) <= ch.in_room <= room_vnum(high_rnum)
+
+
+def in_past(g: GameWorld, ch: char_data) -> bool:
+    from dbat.entities.room_utils import room_flagged
+
+    return room_flagged(g, ch.in_room, room_flag.past)
+
+
+def is_newbie(ch: char_data) -> bool:
+    return char_get_level(ch) < 9
+
+
+def in_northran(g: GameWorld, ch: char_data) -> bool:
+    return _in_room_range(g, ch, 17900, 17999)
+
+
+def _getCurPLPercent(g: GameWorld, ch: char_data) -> float:
+    return float(getCurPL(g, ch)) / float(getMaxPL(g, ch))
+
+
+def getCurHealthPercent(g: GameWorld, ch: char_data) -> float:
+    return _getCurPLPercent(g, ch)
+
+
+def dispel_ash(g: GameWorld, ch: char_data) -> None:
+    from dbat.entities.extract import extract_obj
+    from dbat.entities.iterate import room_contents
+    from dbat.entities.objects import obj_get_vnum
+
+    ash = None
+    for obj in room_contents(g, ch.in_room):
+        if obj_get_vnum(g, obj) == obj_vnum(1306):
+            ash = obj
+
+    if ash is not None:
+        roll = axion_dice(g, 0)
+        bonus = {3: 0, 2: 10, 1: 20}.get(ash.cost)
+        if bonus is not None and char_get_aff_abils_intel(ch) + bonus > roll:
+            act(
+                g,
+                "@GYou clear the air with the shockwaves of your power!@n",
+                True,
+                ch,
+                ash,
+                None,
+                act_target(act_to.actor),
+            )
+            act(
+                g,
+                "@C$n@G clears the air with the shockwaves of $s power!@n",
+                True,
+                ch,
+                ash,
+                None,
+                act_target(act_to.room),
+            )
+            extract_obj(g, ash)
+
+
+def sec_roll_check(g: GameWorld, ch: char_data) -> bool:
+    figure = int(10 + char_get_level(ch) * 1.6)
+
+    chance = axion_dice(g, 0) + axion_dice(g, 0) + rand_number(g, 0, 20)
+
+    return figure >= chance
+
+
+def gear_exp(g: GameWorld, ch: char_data, exp: int) -> int:
+    if char_is_npc(ch):
+        return 0
+
+    ratio = 2 * speednar(g, ch)
+    ratio += 1.0
+    return int64(int(exp * ratio))
+
+
+def purge_homing(g: GameWorld, ch: char_data) -> None:
+    from dbat.entities.extract import extract_obj
+    from dbat.entities.iterate import room_contents
+    from dbat.entities.objects import obj_get_vnum
+
+    for obj in room_contents(g, ch.in_room):
+        if obj_get_vnum(g, obj) in (obj_vnum(80), obj_vnum(81)):
+            if obj_get_target(g, obj) is ch or obj_get_user(g, obj) is ch:
+                act(
+                    g,
+                    "$p @wloses its target and flies off into the distance.@n",
+                    True,
+                    None,
+                    obj,
+                    None,
+                    act_target(act_to.room),
+                )
+                extract_obj(g, obj)
+                continue
+
+
+def _char_is_shadow_dragon(g: GameWorld, ch: char_data, vnum: mob_vnum) -> bool:
+    return char_is_npc(ch) and char_get_mob_vnum(g, ch) == vnum
+
+
+def char_is_shadow_dragon1(g: GameWorld, ch: char_data) -> bool:
+    return _char_is_shadow_dragon(g, ch, SHADOW_DRAGON1_VNUM)
+
+
+def char_is_shadow_dragon2(g: GameWorld, ch: char_data) -> bool:
+    return _char_is_shadow_dragon(g, ch, SHADOW_DRAGON2_VNUM)
+
+
+def char_is_shadow_dragon3(g: GameWorld, ch: char_data) -> bool:
+    return _char_is_shadow_dragon(g, ch, SHADOW_DRAGON3_VNUM)
+
+
+def char_is_shadow_dragon4(g: GameWorld, ch: char_data) -> bool:
+    return _char_is_shadow_dragon(g, ch, SHADOW_DRAGON4_VNUM)
+
+
+def char_is_shadow_dragon5(g: GameWorld, ch: char_data) -> bool:
+    return _char_is_shadow_dragon(g, ch, SHADOW_DRAGON5_VNUM)
+
+
+def char_is_shadow_dragon6(g: GameWorld, ch: char_data) -> bool:
+    return _char_is_shadow_dragon(g, ch, SHADOW_DRAGON6_VNUM)
+
+
+def char_is_shadow_dragon7(g: GameWorld, ch: char_data) -> bool:
+    return _char_is_shadow_dragon(g, ch, SHADOW_DRAGON7_VNUM)
+
+
+def _char_is_fullpssj(ch: char_data) -> bool:
+    return (
+        (char_is_saiyan(ch) or char_is_halfbreed(ch))
+        and char_plr_flagged(ch, player_flag.fpssj)
+        and char_plr_flagged(ch, player_flag.trans1)
+    )
+
+
+def char_is_nonptrans(ch: char_data) -> bool:
+    return (
+        char_is_human(ch)
+        or ((char_is_saiyan(ch) or char_is_halfbreed(ch)) and not _char_is_fullpssj(ch) and not char_plr_flagged(ch, player_flag.lssj) and not char_plr_flagged(ch, player_flag.oozaru))
+        or char_is_namek(ch) or char_is_mutant(ch) or char_is_icer(ch) or char_is_kai(ch) or char_is_konatsu(ch)
+        or char_is_demon(ch) or char_is_kanassan(ch)
+    )  # fmt: skip
+
+
+def char_is_weighted(g: GameWorld, ch: char_data) -> bool:
+    """Always false (quirk): it compares the effective max PL with itself."""
+    return getEffMaxPL(g, ch) < getEffMaxPL(g, ch)
+
+
+def roll_pursue(g: GameWorld, ch: char_data | None, vict: char_data | None) -> bool:
+    from dbat.entities.iterate import char_followers
+    from dbat.entities.relocate import char_from_room, char_to_room
+    from dbat.entities.room_utils import room_flagged
+    from dbat.systems.fight import stop_fighting
+
+    perc = axion_dice(g, 0)
+
+    if ch is None or vict is None:
+        return False
+
+    if not char_is_npc(ch):
+        skill = char_get_skill(ch, SKILL_PURSUIT)
+    elif char_is_npc(ch) and not char_mob_flagged(ch, mob_flag.sentinel):
+        skill = char_get_level(ch)
+        if room_flagged(g, vict.in_room, room_flag.nomob):
+            skill = -1
+    else:
+        skill = -1
+
+    if not char_is_npc(vict):
+        if char_is_npc(ch) and vict.desc is None:
+            skill = -1
+
+    if skill > perc:
+        inroom = ch.in_room
+        act(g, "@C$n@R pursues after the fleeing @c$N@R!@n", True, ch, None, vict, act_target(act_to.notvict))
+        char_from_room(g, ch)
+        char_to_room(g, ch, vict.in_room)
+        act(g, "@GYou pursue right after @c$N@G!@n", True, ch, None, vict, act_target(act_to.actor))
+        act(g, "@C$n@R pursues after you!@n", True, ch, None, vict, act_target(act_to.vict))
+        act(g, "@C$n@R pursues after the fleeing @c$N@R!@n", True, ch, None, vict, act_target(act_to.notvict))
+
+        if ch.followers:
+            for fol in char_followers(g, ch):
+                if (
+                    fol.in_room == inroom and fol.position >= POS_STANDING
+                    and (not char_aff_flagged(ch, aff_flag.zanzoken) or (char_aff_flagged(ch, aff_flag.group) and char_aff_flagged(fol, aff_flag.group)))
+                ):  # fmt: skip
+                    act(g, "You follow $N.", True, fol, None, ch, act_target(act_to.actor))
+                    act(g, "$n follows after $N.", True, fol, None, ch, act_target(act_to.notvict))
+                    act(g, "$n follows after you.", True, fol, None, ch, act_target(act_to.vict))
+                    char_from_room(g, fol)
+                    char_to_room(g, fol, ch.in_room)
+        char_aff_set(vict, aff_flag.pursuit, False)
+        return True
+    send_to_char(g, ch, "@RYou fail to pursue after them!@n\r\n")
+    if char_get_fighting(g, ch) is not None:
+        stop_fighting(g, ch)
+    if char_get_fighting(g, vict) is not None:
+        stop_fighting(g, vict)
+    return False
+
+
+def sense_memory_write(g: GameWorld, ch: char_data, vict: char_data) -> None:
+    """This writes a player's sense memory to file: vict, remembered last."""
+    from dbat.db.fileop import player_path
+    from dbat.io.load_error import load_error
+    from dbat.io.reader import line_cursor, scan_ints, text_reader
+    from dbat.io.writer import text_writer
+
+    id_sample = [0]
+
+    # Read Sense File
+    path = player_path(SENSE_FILE, char_get_name(ch))
+    if path is None:
+        senseCreate(ch)
+        return
+    try:
+        file = text_reader.open(path)
+    except load_error:
+        return
+    # At least 498 ids are read, the last one standing in for those past the end (quirk); a file of more lines than
+    # that is read whole, where the old fixed list ran past its end
+    idnums: list[int] = []
+    lines = line_cursor(file)
+    while not lines.eof or len(idnums) < 498:
+        lines.next()
+        scan_ints(lines.line.split("\0", 1)[0], id_sample)
+        idnums.append(id_sample[0])
+
+    # Write Sense File
+    remembered = raw_or_none(char_get_mob_vnum(g, vict)) if char_is_npc(vict) else vict.id
+    out = text_writer(path, True)
+    for x in range(len(idnums)):
+        if (x == 0 or idnums[x - 1] != idnums[x]) and idnums[x] != remembered:
+            out.print("{:d}\n", idnums[x])
+
+    out.print("{:d}\n", remembered)
+
+    if not out.commit():
+        mud_log("ERROR: could not save sense memory file, {}, to filename, {}.", char_get_name(ch), path)
+
+
+# The PL a player needs to bear each gravity, as uint16_t (quirk: the C++ truncates the table's thresholds to 16 bits;
+# a gravity not in the table needs 0)
+_GRAV_THRESHOLDS = {
+    10: 5000, 20: 20000, 30: 50000, 40: 100000, 50: 200000, 100: 400000, 200: 1000000, 300: 5000000, 400: 8000000,
+    500: 15000000, 1000: 25000000, 5000: 100000000, 10000: 200000000,
+}  # fmt: skip
+
+
+def _sensei_grav_tolerance(s_id: int) -> int:
+    return 10 if s_id == CLASS_BARDOCK else 0
+
+
+def _can_tolerate_gravity(g: GameWorld, ch: char_data, grav: int) -> bool:
+    if char_is_npc(ch):
+        return True
+    tolerance = max(0, _sensei_grav_tolerance(ch.chclass))
+    if tolerance >= grav:
+        return True
+    return getMaxPL(g, ch) >= uint16(_GRAV_THRESHOLDS.get(grav, 0))
+
+
+def calcGravCost(g: GameWorld, ch: char_data, num: int) -> bool:
+    from dbat.entities.room_utils import room_get_gravity
+
+    cost = 0
+    if not _can_tolerate_gravity(g, ch, room_get_gravity(g, ch.in_room)):
+        cost = room_get_gravity(g, ch.in_room) ^ 2  # (quirk: a bitwise xor, meant a square)
+
+    if not num:
+        if cost:
+            send_to_char(g, ch, "You sweat bullets straining against the current gravity.\r\n")
+        if getCurST(g, ch) > cost:
+            decCurST(g, ch, cost, 0)
+            return True
+        decCurST(g, ch, cost, 0)
+        return False
+    return getCurST(g, ch) > cost + num
+
+
+_CHARGE_NEEDED = (49, 44, 39, 34, 29, 24, 19, 14, 9, 4)
+
+
+def check_points(g: GameWorld, ch: char_data, ki: int, st: int) -> bool:
+    """Whether they have enough stamina or charged ki to preform the skill"""
+    if char_get_preference(ch) == PREFERENCE_H2H and ch.charge >= getMaxKI(g, ch) * 0.1:
+        st = int(st - st * 0.5)
+
+    fail = False
+    if char_is_npc(ch):
+        if getCurKI(g, ch) < ki:
+            send_to_char(g, ch, "You do not have enough ki!\r\n")
+            fail = True
+        if getCurST(g, ch) < st:
+            send_to_char(g, ch, "You do not have enough stamina!\r\n")
+            fail = True
+    else:
+        if not calcGravCost(g, ch, st) and ki <= 0:
+            send_to_char(g, ch, "You do not have enough stamina to perform it in this gravity!\r\n")
+            return False
+        if ch.charge < ki:
+            send_to_char(g, ch, "You do not have enough ki charged.\r\n")
+            perc = int(getMaxKI(g, ch) * 0.01)
+            for times in _CHARGE_NEEDED:
+                if ki >= perc * times:
+                    send_to_char(g, ch, str_format("You need at least {:d} percent charged.\r\n", times + 1))
+                    break
+            else:
+                if ki >= 1:
+                    send_to_char(g, ch, "You need at least 1 percent charged.\r\n")
+            fail = True
+        if char_is_nonptrans(ch):
+            if char_plr_flagged(ch, player_flag.trans1):
+                st = int(st - st * 0.2)
+            elif char_plr_flagged(ch, player_flag.trans2):
+                st = int(st - st * 0.4)
+            elif char_plr_flagged(ch, player_flag.trans3):
+                st = int(st - st * 0.6)
+            elif char_plr_flagged(ch, player_flag.trans4):
+                st = int(st - st * 0.8)
+        if getCurST(g, ch) < st:
+            send_to_char(g, ch, "You do not have enough stamina.\r\n@C{}@n needed.\r\n", add_commas(st))
+            fail = True
+    return not fail
+
+
+def pcost(g: GameWorld, ch: char_data, ki: float, st: int) -> None:
+    """Subtract the stamina or ki required"""
+    if char_get_level(ch) > 1 and not char_is_npc(ch):
+        if ki == 0:
+            before = int32(getCurST(g, ch))  # (an int in the C++: the stamina is cut to 32 bits)
+            if calcGravCost(g, ch, 0):
+                if before > getCurST(g, ch):
+                    send_to_char(g, ch, "You exert more stamina in this gravity.\r\n")
+        if ch.charge <= getMaxKI(g, ch) * ki:
+            ch.charge = 0
+        if ch.charge > getMaxKI(g, ch) * ki:
+            ch.charge = int(ch.charge - getMaxKI(g, ch) * ki)
+        if ch.charge < 0:
+            ch.charge = 0
+        if ch.kaioken > 0:
+            st += cdiv(st, 20) * ch.kaioken
+        if char_aff_flagged(ch, aff_flag.hass):
+            st = int(st + st * 0.3)
+        if not char_is_npc(ch) and char_get_bonuses(ch, BONUS_HARDWORKER) > 0:
+            st = int(st - st * 0.25)
+        elif not char_is_npc(ch) and char_get_bonuses(ch, BONUS_SLACKER) > 0:
+            st = int(st + st * 0.25)
+        if char_is_icer(ch):
+            for flag, mult in (
+                (player_flag.trans1, 1.05),
+                (player_flag.trans2, 1.1),
+                (player_flag.trans3, 1.15),
+                (player_flag.trans4, 1.20),
+            ):
+                if char_plr_flagged(ch, flag):
+                    st = int(st * mult)
+                    break
+        if char_get_preference(ch) == PREFERENCE_H2H and ch.charge >= getMaxKI(g, ch) * 0.1:
+            st = int(st - st * 0.5)
+            ch.charge -= st
+            if ch.charge < 0:
+                ch.charge = 0
+        if char_is_nonptrans(ch):
+            for flag, cut in (
+                (player_flag.trans1, 0.2),
+                (player_flag.trans2, 0.4),
+                (player_flag.trans3, 0.6),
+                (player_flag.trans4, 0.8),
+            ):
+                if char_plr_flagged(ch, flag):
+                    st = int(st - st * cut)
+                    break
+        decCurST(g, ch, st, 0)
+    if char_is_npc(ch):
+        decCurKI(g, ch, int(ki), 0)
+        decCurST(g, ch, st, 0)
+
+
+def _armor_evolve(ch: char_data) -> int:
+    molt = ch.moltlevel
+    for most, value in ((5, 8), (10, 12), (20, 15), (30, 20), (40, 30), (50, 50), (75, 100), (100, 150), (500, 200)):
+        if molt <= most:
+            return value
+    return 220
+
+
+def handle_evolution(g: GameWorld, ch: char_data, dmg: int) -> None:
+    # Reject NPCs and non-arlians
+    if char_is_npc(ch) or not char_is_arlian(ch):
+        return
+
+    moltgain = int(dmg * 0.5)
+    level = char_get_level(ch)
+    if level == 100:
+        moltgain += 100000
+    elif level >= 90:
+        moltgain += level * 1000
+    elif level >= 75:
+        moltgain += level * 500
+    elif level >= 50:
+        moltgain += level * 250
+    elif level >= 10:
+        moltgain += level * 50
+
+    ch.moltexp += moltgain
+
+    if char_aff_flagged(ch, aff_flag.spirit):
+        send_to_char(
+            g,
+            ch,
+            "You are dead and all evolution experience is reduced. Gains are divided by 100 or reduced to a minimum of 1.\r\n",
+        )
+        moltgain = cdiv(moltgain, 100)  # (after it was added: quirk)
+
+    if ch.moltexp > molt_threshold(ch):
+        if ch.moltlevel <= level * 2 or level >= 100:
+            ch.moltexp = 0
+            ch.moltlevel += 1
+            rand1 = 0.02
+            rand2 = 0.03
+            if rand_number(g, 1, 4) == 3:
+                rand1 += 0.02
+                rand2 += 0.02
+            elif rand_number(g, 1, 4) >= 3:
+                rand1 += 0.01
+                rand2 += 0.01
+            plgain = int(getBasePL(ch) * rand1)
+            stamgain = int(getBaseST(ch) * rand2)
+            armorgain = _armor_evolve(ch)
+            gainBasePL(ch, plgain, False)
+            gainBaseST(ch, stamgain, False)
+            ch.armor += armorgain
+            if ch.armor > 50000:
+                ch.armor = 50000
+            act(
+                g,
+                "@gYour @De@Wx@wo@Ds@Wk@we@Dl@We@wt@Do@Wn@g begins to crack. You quickly shed it and reveal a stronger version that was growing beneath it! At the same time you feel your adrenal sacs to be more efficient@n",
+                True,
+                ch,
+                None,
+                None,
+                act_target(act_to.actor),
+            )
+            act(
+                g,
+                "@G$n's@g @De@Wx@wo@Ds@Wk@we@Dl@We@wt@Do@Wn@g begins to crack. Suddenly $e sheds the damaged @De@Wx@wo@Ds@Wk@we@Dl@We@wt@Do@Wn and reveals a stronger version that had been growing underneath!@n",
+                True,
+                ch,
+                None,
+                None,
+                act_target(act_to.room),
+            )
+            send_to_char(g, ch, "@D[@RPL@W: @G+{}@D] [@gStamina@W: @G+{}@D] [@wArmor Index@W: @G+{}@D]@n\r\n",
+                         add_commas(plgain), add_commas(stamgain), "50k CAP" if ch.armor >= 50000 else add_commas(armorgain))  # fmt: skip
+        else:
+            send_to_char(
+                g,
+                ch,
+                "@gYou are unable to evolve while your evolution level is higher than twice your character level.@n\r\n",
+            )
+
+
+def handle_speed(g: GameWorld, ch: char_data | None, vict: char_data | None) -> int:
+    if ch is None or vict is None:  # Ruh roh
+        return 0
+
+    mine, theirs = char_get_speedi(g, ch), char_get_speedi(g, vict)
+    if mine > theirs * 4:
+        return 15
+    if mine > theirs * 2:
+        return 10
+    if mine > theirs:
+        return 5
+    if mine * 4 < theirs:
+        return -15
+    if mine * 2 < theirs:
+        return -10
+    if mine < theirs:
+        return -5
+    return 0
+
+
+def setCurHealth(ch: char_data, amt: int) -> int:
+    """Changes nothing: the legacy hit field this stored into no longer exists."""
+    return max(0, abs(amt))

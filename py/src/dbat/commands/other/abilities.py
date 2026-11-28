@@ -9,7 +9,6 @@ Starting a fight (set_fighting) or a death (die) raises until fighting is ported
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import NoReturn
 
 from dbat.commands.act_movement import handle_teleport
 from dbat.commands.cmdargs import find_char, reject
@@ -195,6 +194,7 @@ from dbat.olc.genzon import find_zone_by_thing
 from dbat.structs import GameWorld, affected_type, char_data, obj_data, obj_vnum, room_vnum
 from dbat.systems.broadcast import send_to_scouter, send_to_sense
 from dbat.systems.class_ import level_exp
+from dbat.systems.fight import die, set_fighting
 from dbat.systems.races import (
     race_can_revert,
     race_can_transform,
@@ -244,14 +244,6 @@ __all__ = [
     "do_willpower",
     "do_zanzoken",
 ]
-
-
-def _set_fighting(g: GameWorld, ch: char_data, vict: char_data | None) -> NoReturn:
-    raise NotImplementedError("the game's set_fighting(): P5h")
-
-
-def _die(g: GameWorld, ch: char_data, killer: char_data | None) -> NoReturn:
-    raise NotImplementedError("dying (die()): P5h")
 
 
 @ported("do_willpower")
@@ -591,9 +583,9 @@ def do_candy(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
             vict,
         )
         if not char_get_fighting(g, ch):
-            _set_fighting(g, ch, vict)
+            set_fighting(g, ch, vict)
         if not char_get_fighting(g, vict):
-            _set_fighting(g, vict, ch)
+            set_fighting(g, vict, ch)
         char_set_wait(ch, PULSE_3SEC)
         return
     act_triple(
@@ -621,7 +613,7 @@ def do_candy(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     send_to_char(g, ch, "You grab the candy as it falls.\r\n")
     obj_to_char(g, nn(read_object(g, candy)), ch)
     char_mob_set(vict, mob_flag.husk, True)
-    _die(g, vict, ch)
+    die(g, vict, ch)
 
 
 @ported("do_future")
@@ -1130,9 +1122,9 @@ _ABSORB_AVOIDED = act_msgs(
 
 def _fight_each_other(g: GameWorld, ch: char_data, vict: char_data) -> None:
     if not char_get_fighting(g, ch):
-        _set_fighting(g, ch, vict)
+        set_fighting(g, ch, vict)
     if not char_get_fighting(g, vict):
-        _set_fighting(g, vict, ch)
+        set_fighting(g, vict, ch)
 
 
 def _android_absorb(g: GameWorld, ch: char_data, vict: char_data) -> None:
@@ -1239,7 +1231,7 @@ def _bio_swallow(g: GameWorld, ch: char_data, vict: char_data) -> None:
         add_commas(stam),
     )
     improve_skill(g, ch, SKILL_ABSORB, 1)
-    _die(g, vict, None)
+    die(g, vict, None)
 
 
 def _bio_extract(g: GameWorld, ch: char_data, vict: char_data) -> None:
@@ -1303,7 +1295,7 @@ def _bio_extract(g: GameWorld, ch: char_data, vict: char_data) -> None:
     improve_skill(g, ch, SKILL_ABSORB, 0)
     char_set_wait(ch, PULSE_4SEC)
     char_mob_set(vict, mob_flag.husk, True)
-    _die(g, vict, ch)
+    die(g, vict, ch)
 
 
 @ported("do_absorb")
@@ -1347,7 +1339,7 @@ def do_absorb(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
             drained,
         )
         if char_is_npc(drained) and not char_get_fighting(g, drained):
-            _set_fighting(g, drained, ch)
+            set_fighting(g, drained, ch)
         char_set_absorbby(drained, None)
         char_set_absorbing(ch, None)
 

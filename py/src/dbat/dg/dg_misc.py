@@ -5,7 +5,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from dbat.consts import LOG_BRF
+from dbat.entities.character_utils import char_get_name, char_is_npc
+from dbat.entities.room_utils import room_get_name
 from dbat.structs import GameWorld, char_data, obj_data, room_data, script_data, trig_data
+from dbat.systems.fight import die
+from dbat.util.log import mudlog
 
 if TYPE_CHECKING:
     from dbat.dg.dg_db_scripts import owner_ptr
@@ -266,7 +271,11 @@ def script_damage(g: GameWorld, vict: char_data, dam: int) -> None:
     update_pos(g, vict)
     _send_char_pos(g, vict, dam)
     if vict.position == POS_DEAD:
-        raise NotImplementedError("a script's damage killing someone (die()): P5")
+        if not char_is_npc(vict):
+            mudlog(
+                g, LOG_BRF, 0, True, "{} killed by script at {}", char_get_name(vict), room_get_name(g, vict.in_room)
+            )
+        die(g, vict, None)
 
 
 def dg_door_apply(g: GameWorld, rm: room_data, dir_: int, field: int, value: str) -> bool:

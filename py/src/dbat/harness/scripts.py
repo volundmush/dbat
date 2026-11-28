@@ -56,6 +56,7 @@ from dbat.flag_set import flag_set
 from dbat.harness import th
 from dbat.io.reader import ascii_flags
 from dbat.structs import GameWorld, char_data, obj_data
+from dbat.systems.fight import set_fighting
 from dbat.util.formatting import str_format
 from dbat.util.rng import circle_srandom
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum
@@ -338,8 +339,14 @@ def _fire_mob(g: GameWorld, s: stage, type_: int) -> str:
         return str_format("{:d}", int(T.entry_mtrigger(g, mob)))
     if type_ == _bit(mob_trig.receive):
         return str_format("{:d}", int(T.receive_mtrigger(g, mob, s.actor, s.prop))) if s.prop else "no prop"
-    if type_ in (_bit(mob_trig.fight), _bit(mob_trig.hitprcnt)):
-        raise NotImplementedError("a fight for a fight trigger (set_fighting()): P5")
+    if type_ == _bit(mob_trig.fight):
+        set_fighting(g, mob, s.actor)
+        T.fight_mtrigger(g, mob)
+        return "ran"
+    if type_ == _bit(mob_trig.hitprcnt):
+        set_fighting(g, mob, s.actor)
+        T.hitprcnt_mtrigger(g, mob)
+        return "ran"
     if type_ == _bit(mob_trig.bribe):
         T.bribe_mtrigger(g, mob, s.actor, max(s.t.narg, 1))
         return "ran"

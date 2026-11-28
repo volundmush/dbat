@@ -155,6 +155,7 @@ from dbat.io.writer import append_file
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.net.output import write_to_output
 from dbat.structs import GameWorld, char_data, room_vnum
+from dbat.systems.fight import die
 from dbat.systems.guild import list_skills, slot_count
 from dbat.systems.local_limits import set_title
 from dbat.systems.search import get_char_vis, search_target
@@ -264,7 +265,7 @@ def do_quit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         send_to_char(g, ch, "No way!  You're fighting for your life!\r\n")
     elif char_get_position(ch) < POS_STUNNED:
         send_to_char(g, ch, "You die before your time...\r\n")
-        raise NotImplementedError("dying (die()): P5h")
+        die(g, ch, None)
     else:
         act(g, "$n has left the game.", True, ch, None, None, act_target(act_to.room))
         mudlog(

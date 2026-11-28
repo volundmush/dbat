@@ -205,6 +205,7 @@ from dbat.entities.character_utils import (
     getMaxST,
     improve_skill,
     reveal_hiding,
+    roll_pursue,
     room_planet_zenith,
     send_to_char,
     sense_location,
@@ -260,7 +261,7 @@ from dbat.structs import (
     room_vnum,
 )
 from dbat.systems.broadcast import fly_zone, send_to_scouter, send_to_sense
-from dbat.systems.fight import death_cry, group_bonus
+from dbat.systems.fight import death_cry, die, group_bonus, set_fighting
 from dbat.systems.guild import slot_count
 from dbat.systems.local_limits import timed_dt
 from dbat.systems.races import get_size
@@ -304,18 +305,6 @@ __all__ = [
     "has_o2",
     "perform_move",
 ]
-
-
-def _die(g: GameWorld, ch: char_data) -> None:
-    raise NotImplementedError("dying (die()): P5h")
-
-
-def _set_fighting(g: GameWorld, ch: char_data, vict: char_data) -> None:
-    raise NotImplementedError("the game's set_fighting(): P5h")
-
-
-def _roll_pursue(g: GameWorld, ch: char_data, vict: char_data) -> None:
-    raise NotImplementedError("pursuing one who flees (roll_pursue()): P5h")
 
 
 def _tell_both(g: GameWorld, ch: char_data, to_char: str, to_room: str, obj: obj_data | None = None) -> None:
@@ -789,7 +778,7 @@ def do_simple_move(g: GameWorld, ch: char_data, dir_: int, need_specials_check: 
                 decCurHealth(g, ch, cdiv(getMaxPL(g, ch), 20), 0)
             if getCurPL(g, ch) < cdiv(getEffMaxPL(g, ch), 20):
                 send_to_char(g, ch, "@rYou drown!@n\r\n")
-                _die(g, ch)
+                die(g, ch, None)
                 return False
         elif not has_o2(ch):
             send_to_char(g, ch, "@CYou hold your breath!@n\r\n")
@@ -959,7 +948,7 @@ def do_simple_move(g: GameWorld, ch: char_data, dir_: int, need_specials_check: 
             and room_sect(g, there) != SECT_WATER_NOSWIM
             and room_get_geffect(g, there) == 0
         ):
-            _roll_pursue(g, fighting, ch)
+            roll_pursue(g, fighting, ch)
         char_aff_set(ch, aff_flag.pursuit, False)
     drag = char_get_drag(g, ch)
     if drag is not None:
@@ -969,7 +958,7 @@ def do_simple_move(g: GameWorld, ch: char_data, dir_: int, need_specials_check: 
         if _feels_moved(g, drag):
             send_to_char(g, drag, "You feel your sleeping body being moved.\r\n")
             if char_is_npc(drag) and char_get_fighting(g, drag) is None:
-                _set_fighting(g, drag, ch)
+                set_fighting(g, drag, ch)
     carrying = char_get_carrying(g, ch)
     if carrying is not None:
         act(g, "@wYou carry @C$N@w with you.@n", True, ch, None, carrying, act_target(act_to.actor))
@@ -1010,7 +999,7 @@ def do_simple_move(g: GameWorld, ch: char_data, dir_: int, need_specials_check: 
             if getCurPL(g, ch) <= 0:
                 act(g, "@rYou have burned to death!@n", True, ch, None, None, act_target(act_to.actor))
                 act(g, "@R$n@r has burned to death!@n", True, ch, None, None, act_target(act_to.room))
-                _die(g, ch)
+                die(g, ch, None)
         drag = char_get_drag(g, ch)
         if drag is not None and not char_is_demon(drag):
             act(g, "@R$N@r gets burned!@n", True, ch, None, drag, act_target(act_to.actor))
@@ -1019,7 +1008,7 @@ def do_simple_move(g: GameWorld, ch: char_data, dir_: int, need_specials_check: 
             if getCurPL(g, drag) < 0:
                 act(g, "@rYou have burned to death!@n", True, drag, None, None, act_target(act_to.actor))
                 act(g, "@R$n@r has burned to death!@n", True, drag, None, None, act_target(act_to.room))
-                _die(g, drag)
+                die(g, drag, None)
 
     if room_flagged(g, ch.in_room, room_flag.timed_dt) and not char_adm_flagged(ch, admin_flag.walkanywhere):
         timed_dt(g, None)
@@ -1827,7 +1816,7 @@ def _bring_held(g: GameWorld, ch: char_data, drag_wakes_first: bool) -> None:
             if _feels_moved(g, drag):
                 send_to_char(g, drag, "You feel your sleeping body being moved.\r\n")
                 if char_is_npc(drag) and char_get_fighting(g, drag) is None:
-                    _set_fighting(g, drag, ch)
+                    set_fighting(g, drag, ch)
 
         if drag_wakes_first:
             wakes()
@@ -2134,7 +2123,7 @@ def _handle_fall(g: GameWorld, ch: char_data) -> None:
         if getCurPL(g, ch) - cdiv(getEffMaxPL(g, ch), 3) <= 0:
             act(g, "@rYou drown!@n", True, ch, None, None, act_target(act_to.actor))
             act(g, "@R$n@r drowns!@n", True, ch, None, None, act_target(act_to.room))
-            _die(g, ch)
+            die(g, ch, None)
             decCurHealthPercent(g, ch, 1, 1)
         else:
             decCurHealthPercent(g, ch, 0.33, 0)

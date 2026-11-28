@@ -2262,6 +2262,69 @@ driver:**
     waits to be printed with the next room that has a problem.
 - **Next:** P5h: fighting, spells, mobact.
 
+*Then:* P5h's first two parts are done: `fight.cpp` and `combat.cpp`, the
+machinery every attack runs on. The attack commands themselves come next,
+so the techniques driver's pending cases (about 275,000, all attacks)
+barely move yet. **No case differs in any driver:**
+
+| Driver | Same, after P5g | Same, now |
+|---|---|---|
+| `test_commands` | 81,427 | 104,767 |
+| `test_techniques` | 33,055 | 34,673 |
+| `test_scripts`, real data | none differ | none differ (not counted) |
+| `test_scripts`, synthetic | 191 | 194 |
+
+- **Ported:**
+  - `systems/fight.py`, the rest of `fight.cpp`: `set_fighting`,
+    `appear`, the violence round (`fight_stack`) and what a mob does in it
+    (`mob_attack`), the corpses, `raw_kill`, `die`, `group_gain`,
+    `solo_gain`, `impact_sound`, `mutant_limb_regen`.
+  - `systems/combat.py`, all of `combat.cpp`: `hurt`, `damtype`, the
+    defenses (parry, block, dodge, `handle_defense`), `dodge_ki`,
+    `parry_ki`, combos, `handle_cooldown`, `handle_multihit`,
+    `combine_attacks`, the limb and equipment damage, the spar and saiyan
+    gains, `handle_spiral`, the death messages, and the heartbeat's
+    `huge_update` and `homing_update`.
+  - `systems/techniques.py` (`techniques.cpp`): zanzoken, position,
+    charge, targeting, burns, scenery, fire shields, absorbing.
+  - Around them: `check_points`, `pcost`, `calcGravCost`, `ghostify`,
+    `teleport_to`, `roll_pursue`, `sense_memory_write`,
+    `handle_evolution`, `handle_speed`, `each_fighting`,
+    `object_list_new_owner`, `send_to_worlds`, and `remember` (in a new
+    `systems/mobact.py`).
+- **Every stub that raised for fighting now calls the real thing:**
+  starting a fight, dying, a kill's gains, pursuit, `char_from_room` and
+  `char_to_room` of a fighter, extracting during a fight, a script's
+  damage killing, liquefy, hydromancy's flood, a hold's struggle.
+- **Out-parameters:** the C++ functions that fill ints through pointers
+  give them back as a tuple: `handle_defense` returns (pry, blk, dge),
+  and `tech_handle_posmodifier`, `tech_handle_charge` and
+  `tech_handle_targeting` likewise.
+- **Long doubles:** `calc_critical` returns a float, and the damage it
+  multiplies goes through `long_double_times`, as the C++'s
+  `int64_t *= long double` does. A share of the charge is
+  `long_double_div`, rounded to a double.
+- **Caught by the drivers:** a technique case ("leave by Icor, dragging
+  the dummy") differed once set_fighting let it run. In a shard, player
+  files persist from case to case. The instant transmission scenes call
+  `sense_memory_write` in their setup, so later cases in the C++ find
+  Icor's sense of the victim; Python had no `sense_memory_write`, so
+  those scenes went pending and the later case missed the line. Porting
+  it fixed both. The bisection that found it needed the C++ driver to run
+  several commands at once: `dbat_test_techniques` now takes a list,
+  `instant,leave` (test tooling only).
+- **Quirks kept:** among many noted in the code:
+  - `hurt_limb` always removes the left arm, and the right arm checks one
+    flag but clears another;
+  - `cut_limb` sets a lost right arm or leg's condition to 100;
+  - `calcGravCost` squares the gravity with `^` (a xor);
+  - `char_is_weighted` compares a value with itself, so it is never true;
+  - the gravity thresholds are cut to 16 bits;
+  - `pcost` keeps the stamina in an int.
+- **Next in P5h:** the attack commands (`act.attack.cpp` and the
+  `offense` directory: the strike, ki and area attack engines and their
+  tables); then magic, spells and `mobact`.
+
 
 ### 9.2 Step 2 phases
 

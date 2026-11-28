@@ -1,7 +1,7 @@
 """Grappling and other physical actions, as libs/dbat/src/commands/other/grapple.cpp (split from act.other.c):
 grapple, trip, rip, drag, stop, escape, block and steal.
 
-Whatever starts a fight (set_fighting) or hurts someone (hurt) raises until fighting is ported (P5h)."""
+Whatever hurts someone (hurt) raises until fighting is ported (P5h)."""
 
 # ruff: noqa: E501 - made from the C++ one for one
 
@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import NoReturn
 
 from dbat.commands.cmdargs import find_char, reject
 from dbat.commands.command import ported
@@ -126,7 +125,8 @@ from dbat.entities.relocate import obj_from_char, obj_to_char, unequip_char
 from dbat.entities.room_utils import room_sect
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.structs import GameWorld, char_data, obj_data, obj_vnum
-from dbat.systems.fight import stop_fighting
+from dbat.systems.combat import hurt
+from dbat.systems.fight import set_fighting, stop_fighting
 from dbat.systems.guild import slot_count
 from dbat.systems.search import get_char_vis, get_obj_in_list_vis, isname, search_target
 from dbat.util.args import take_arg
@@ -138,10 +138,6 @@ from dbat.util.stringutils import add_commas, str_eq_nocase
 from dbat.vnum import opt_ge, opt_le
 
 __all__ = ["do_block", "do_drag", "do_escape", "do_grapple", "do_rip", "do_steal", "do_stop", "do_trip"]
-
-
-def _set_fighting(g: GameWorld, ch: char_data, vict: char_data) -> NoReturn:
-    raise NotImplementedError("the game's set_fighting(): P5h")
 
 
 def _speed_modifier(g: GameWorld, ch: char_data, vict: char_data) -> int:
@@ -468,9 +464,9 @@ def do_trip(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         decCurST(g, ch, cost, 0)
         char_set_wait(ch, PULSE_4SEC)
         if char_get_fighting(g, ch) is not vict:
-            _set_fighting(g, ch, vict)
+            set_fighting(g, ch, vict)
         if char_get_fighting(g, vict) is not ch:
-            _set_fighting(g, vict, ch)
+            set_fighting(g, vict, ch)
         return
     act_triple(
         g,
@@ -489,9 +485,9 @@ def do_trip(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     char_set_position(vict, POS_SITTING)
     char_set_wait(ch, PULSE_4SEC)
     if char_get_fighting(g, ch) is None:
-        _set_fighting(g, ch, vict)
+        set_fighting(g, ch, vict)
     if char_get_fighting(g, vict) is None:
-        _set_fighting(g, vict, ch)
+        set_fighting(g, vict, ch)
 
 
 @ported("do_rip")
@@ -633,7 +629,7 @@ def do_drag(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
             vict,
         )
         if char_is_npc(vict) and not char_get_fighting(g, vict):
-            _set_fighting(g, vict, ch)
+            set_fighting(g, vict, ch)
         return
     if char_get_pc_weight(g, vict) + char_get_carry_weight(vict) > getMaxCarryWeight(g, ch):
         act(
@@ -672,7 +668,7 @@ def do_drag(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     ):
         send_to_char(g, vict, "You feel your sleeping body being moved.\r\n")
         if char_is_npc(vict) and not char_get_fighting(g, vict):
-            _set_fighting(g, vict, ch)
+            set_fighting(g, vict, ch)
 
 
 @ported("do_stop")
@@ -719,15 +715,20 @@ def _struggle(
     """After a failed try, a one in three chance of hurting the holder enough to break free if it knocks them out"""
     _tell_of_hold(g, _STRUGGLES, holder, ch)
     if rand_number(g, 1, 3) == 3:
-        raise NotImplementedError("hurting someone (hurt()): P5h")
+        hurt(g, 0, 0, ch, holder, None, int(getEffMaxPL(g, ch) * 0.025), 0)
+        # the blow can end the hold itself, knocking out or killing the holder; it used to crash here then
+        still = holder_now()
+        if still is not None and still.position == POS_SLEEPING:
+            _tell_of_hold(g, _BROKE_LOOSE, still, ch)
+            release(still)
     char_set_wait(ch, PULSE_2SEC)
 
 
 def _fight_back(g: GameWorld, ch: char_data, holder: char_data) -> None:
     if char_get_fighting(g, ch) is None:
-        _set_fighting(g, ch, holder)
+        set_fighting(g, ch, holder)
     if char_get_fighting(g, holder) is None:
-        _set_fighting(g, holder, ch)
+        set_fighting(g, holder, ch)
 
 
 @ported("do_escape")
@@ -898,7 +899,7 @@ def _caught_stealing(g: GameWorld, ch: char_data, vict: char_data, stands: bool)
     if char_is_npc(vict):
         if stands:
             char_set_position(vict, POS_STANDING)
-        _set_fighting(g, vict, ch)
+        set_fighting(g, vict, ch)
     improve_skill(g, ch, SKILL_SLEIGHT_OF_HAND, 2)
     improve_skill(g, vict, SKILL_SPOT, 1)
 
@@ -956,7 +957,7 @@ def _steal_zenni(g: GameWorld, ch: char_data, vict: char_data, prob: int, perc: 
         act(g, "@R$n@r just stole zenni from @R$N@r!@n", True, ch, None, vict, act_target(act_to.room))
         send_to_char(g, vict, "You feel like something may be missing...\r\n")
         if char_is_npc(vict) and rand_number(g, 1, 3) == 3:
-            _set_fighting(g, vict, ch)
+            set_fighting(g, vict, ch)
         improve_skill(g, vict, SKILL_SPOT, 1)
     improve_skill(g, ch, SKILL_SLEIGHT_OF_HAND, 1)
 
@@ -1040,7 +1041,7 @@ def _steal_carried(g: GameWorld, ch: char_data, vict: char_data, obj: obj_data, 
         act(g, "@R$n@r just stole $p@r from @R$N@r!@n", True, ch, obj, vict, act_target(act_to.room))
         send_to_char(g, vict, "You feel like something may be missing...\r\n")
         if char_is_npc(vict) and rand_number(g, 1, 3) == 3:
-            _set_fighting(g, vict, ch)
+            set_fighting(g, vict, ch)
         improve_skill(g, vict, SKILL_SPOT, 1)
     improve_skill(g, ch, SKILL_SLEIGHT_OF_HAND, 1)
 
@@ -1131,7 +1132,7 @@ def do_steal(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         )
         char_set_wait(ch, PULSE_3SEC)
         if char_is_npc(vict):
-            _set_fighting(g, vict, ch)
+            set_fighting(g, vict, ch)
         improve_skill(g, vict, SKILL_SPOT, 1)
         return
     if str_eq_nocase(arg, "zenni"):

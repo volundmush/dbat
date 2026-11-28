@@ -169,6 +169,7 @@ from dbat.name_table import type_name
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.structs import GameWorld, char_data, flag_set, obj_data, obj_vnum
 from dbat.systems.class_ import level_exp
+from dbat.systems.fight import die
 from dbat.systems.guild import handle_ingest_learn
 from dbat.systems.local_limits import gain_exp
 from dbat.systems.races import get_size
@@ -876,7 +877,7 @@ def do_ingest(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     )
     _takes_after(g, ch, vict)
     handle_ingest_learn(g, ch, vict)
-    raise NotImplementedError("dying (die()): P5h")
+    die(g, vict, None)
 
 
 @ported("do_plant")

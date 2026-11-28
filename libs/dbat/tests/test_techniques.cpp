@@ -339,6 +339,19 @@ int main(int argc, char **argv)
       return 2;
   }
   const char *only = argc > arg ? argv[arg] : nullptr;
+  /* COMMAND may be a list, by commas: "instant,leave" runs both, in the shard's order */
+  auto chosen = [only](std::string_view command) {
+    std::string_view rest = only;
+    while (!rest.empty()) {
+      size_t comma = rest.find(',');
+      if (rest.substr(0, comma) == command)
+        return true;
+      if (comma == std::string_view::npos)
+        break;
+      rest.remove_prefix(comma + 1);
+    }
+    return false;
+  };
   load_grid();
 
   GameWorld *g                 = th_boot_at(TRANSCRIPT_TIME);
@@ -365,7 +378,7 @@ int main(int argc, char **argv)
   th_take_output(g, cast.android);
 
   for (int a = 0; a < (int)(attacks.size()); a++) {
-    if (a % shards != shard || (only && attacks[a].command != only))
+    if (a % shards != shard || (only && !chosen(attacks[a].command)))
       continue;
     for (size_t who = 0; who < n_attackers; who++)
       for (int level : skill_levels)
@@ -387,7 +400,7 @@ int main(int argc, char **argv)
   const int n_attacks = static_cast<int>(attacks.size());
   for (int i = 0; i < (int)scenes.size(); i++) {
     std::string_view command = scenes[i].by_mob ? "attack" : std::string_view(scenes[i].line).substr(0, std::string_view(scenes[i].line).find(' '));
-    if ((n_attacks + i) % shards != shard || (only && command != only))
+    if ((n_attacks + i) % shards != shard || (only && !chosen(command)))
       continue;
     for (size_t who = 0; who < n_attackers; who++)
       for (int seed = 0; seed < (scenes[i].seeds ? scenes[i].seeds : SCENE_SEEDS); seed++) {

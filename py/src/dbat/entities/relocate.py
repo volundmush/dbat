@@ -34,6 +34,7 @@ from dbat.entities.accessors import (
     char_get_carry_items,
     char_get_carry_weight,
     char_get_equipment,
+    char_get_fighting,
     char_get_in_room,
     char_get_kaioken,
     char_set_armor,
@@ -92,7 +93,7 @@ from dbat.entities.room_utils import (
 )
 from dbat.flag_set import flag_set
 from dbat.net.messages import act, act_target, send_to_room
-from dbat.structs import GameWorld, char_data, obj_data, room_direction_data
+from dbat.structs import GameWorld, char_data, id_list, obj_data, room_direction_data
 from dbat.systems.class_ import invalid_class
 from dbat.systems.races import invalid_race
 from dbat.util.cint import int32
@@ -116,6 +117,7 @@ __all__ = [
     "obj_to_obj",
     "obj_to_room",
     "obj_weight_changed",
+    "object_list_new_owner",
     "unequip_char",
 ]
 
@@ -531,6 +533,8 @@ def unequip_char(g: GameWorld, ch: char_data, pos: int) -> obj_data:
 
 def char_to_room(g: GameWorld, ch: char_data | None, room: room_vnum | None) -> None:
     """Places a character in a room."""
+    from dbat.systems.fight import stop_fighting
+
     if ch is None or room_of(g, room) is None:
         mud_log("SYSERR: Illegal value(s) passed to char_to_room. (Room: {:d} Ch: {}", raw_or_none(room), "ch")
         return
@@ -554,8 +558,10 @@ def char_to_room(g: GameWorld, ch: char_data | None, room: room_vnum | None) -> 
         room_set_light(g, room, room_get_light(g, room) + 1)
 
     # Stop fighting now, if we left.
-    if ch.fighting_uid:
-        raise NotImplementedError("char_to_room() of a fighting character (stop_fighting()): P5")
+    foe = char_get_fighting(g, ch)
+    if foe is not None and ch.in_room != foe.in_room and not char_aff_flagged(ch, aff_flag.pursuit):
+        stop_fighting(g, foe)
+        stop_fighting(g, ch)
     if not char_is_npc(ch) and char_prf_flagged(g, ch, pref_flag.arenawatch):
         char_prf_set(g, ch, pref_flag.arenawatch, False)
         ch.arenawatch = -1
@@ -563,12 +569,14 @@ def char_to_room(g: GameWorld, ch: char_data | None, room: room_vnum | None) -> 
 
 def char_from_room(g: GameWorld, ch: char_data | None) -> None:
     """Moves a character out of their room."""
+    from dbat.systems.fight import stop_fighting
+
     if ch is None or ch.in_room is None:
         mud_log("SYSERR: NULL character or NOWHERE in {}, char_from_room", "relocate.cpp")
         return
-    if ch.fighting_uid:
-        raise NotImplementedError("char_from_room() of a fighting character (stop_fighting()): P5")
-    if char_aff_flagged(ch, aff_flag.pursuit):
+    if char_get_fighting(g, ch) is not None and not char_aff_flagged(ch, aff_flag.pursuit):
+        stop_fighting(g, ch)
+    if char_aff_flagged(ch, aff_flag.pursuit) and char_get_fighting(g, ch) is None:
         char_aff_set(ch, aff_flag.pursuit, False)
 
     for i in range(NUM_WEARS):
@@ -583,3 +591,12 @@ def char_from_room(g: GameWorld, ch: char_data | None) -> None:
     assert r is not None
     r.people.remove(ch.id)
     ch.in_room = None
+
+
+def object_list_new_owner(g: GameWorld, list_: id_list, ch: char_data | None) -> None:
+    """Set all carried_by to point to new owner"""
+    for id_ in list_.ids():
+        obj = obj_by_id(g, id_)
+        if obj is not None:
+            object_list_new_owner(g, obj.contains, ch)
+            obj.carried_by = ch

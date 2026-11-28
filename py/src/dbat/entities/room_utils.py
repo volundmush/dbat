@@ -29,6 +29,7 @@ __all__ = [
     "room_exit_flagged",
     "room_flagged",
     "room_get_dir_option",
+    "room_get_dmg",
     "room_get_geffect",
     "room_get_gravity",
     "room_get_light",
@@ -41,6 +42,7 @@ __all__ = [
     "room_sect",
     "room_set_description",
     "room_set_dir_option",
+    "room_set_dmg",
     "room_set_flag",
     "room_set_geffect",
     "room_set_gravity",
@@ -223,3 +225,14 @@ def room_ex_description(g: GameWorld, room: room_vnum | None) -> list[extra_desc
     """(room_get_ex_description(g, room)) The room's extra descriptions; none for no room."""
     r = room_of(g, room)
     return r.ex_description if r is not None else []
+
+
+def room_get_dmg(g: GameWorld, room: room_vnum | None) -> int:
+    r = room_of(g, room)
+    return r.dmg if r is not None else 0
+
+
+def room_set_dmg(g: GameWorld, room: room_vnum | None, v: int) -> None:
+    r = room_of(g, room)
+    if r is not None:
+        r.dmg = v

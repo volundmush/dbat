@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import dataclasses
 from dataclasses import dataclass
-from typing import NoReturn
 
 from dbat.commands.act_movement import do_simple_move, handle_teleport
 from dbat.commands.cmdargs import find_char, reject
@@ -234,6 +233,8 @@ from dbat.entities.room_utils import (
 from dbat.net.messages import act, act_msgs, act_target, act_triple, send_to_room
 from dbat.structs import GameWorld, affected_type, char_data, mob_vnum, obj_vnum, room_vnum
 from dbat.systems.class_ import level_exp
+from dbat.systems.combat import handle_cooldown, hurt
+from dbat.systems.fight import die, group_gain, set_fighting, solo_gain
 from dbat.systems.search import get_char_vis, search_target
 from dbat.util.args import take_arg
 from dbat.util.cint import cdiv, nn
@@ -271,14 +272,6 @@ __all__ = [
     "do_warppool",
     "handle_multi_merge",
 ]
-
-
-def _set_fighting(g: GameWorld, ch: char_data, vict: char_data) -> NoReturn:
-    raise NotImplementedError("the game's set_fighting(): P5h")
-
-
-def _hurt() -> NoReturn:
-    raise NotImplementedError("hurting someone (hurt()): P5h")
 
 
 def _is_clone_of(g: GameWorld, tch: char_data, ch: char_data) -> bool:
@@ -427,9 +420,9 @@ def _liquefy_explode(g: GameWorld, ch: char_data, target: str) -> None:
         )
         decCurKI(g, ch, int(_liquefy_cost(g, ch)), 0)
         if not char_get_fighting(g, ch):
-            _set_fighting(g, ch, vict)
+            set_fighting(g, ch, vict)
         if not char_get_fighting(g, vict):
-            _set_fighting(g, vict, ch)
+            set_fighting(g, vict, ch)
         char_set_wait(ch, PULSE_3SEC)
         return
     if getCurPL(g, ch) < getCurPL(g, vict) * 2:
@@ -446,7 +439,10 @@ def _liquefy_explode(g: GameWorld, ch: char_data, target: str) -> None:
             vict,
         )
         decCurKI(g, ch, int(_liquefy_cost(g, ch)), 0)
-        _hurt()
+        dmg = int(getEffMaxPL(g, ch) * 0.08)
+        hurt(g, 0, 0, ch, vict, None, dmg, 0)
+        char_set_wait(ch, PULSE_3SEC)
+        return
     act_triple(
         g,
         act_msgs(
@@ -460,7 +456,14 @@ def _liquefy_explode(g: GameWorld, ch: char_data, target: str) -> None:
         vict,
     )
     decCurKI(g, ch, int(_liquefy_cost(g, ch)), 0)
-    raise NotImplementedError("a kill's gains (group_gain(), solo_gain()) and dying (die()): P5h")
+    if char_aff_flagged(ch, aff_flag.group):
+        group_gain(g, ch, vict)
+    else:
+        solo_gain(g, ch, vict)
+    die(g, vict, ch)
+    char_aff_set(ch, aff_flag.liquefied, True)
+    ch.wait = PULSE_3SEC
+    handle_cooldown(g, ch, 9)
 
 
 # How much ki each size of ash cloud takes, and how long it hangs: (intel_mult, ki_share, timer, thickness, aftershock)
@@ -634,7 +637,7 @@ def _flood_over(g: GameWorld, ch: char_data, vict: char_data, dir_: int, cost: i
             act_target(act_to.room),
         )
         do_simple_move(g, vict, dir_, True)
-        _hurt()
+        hurt(g, 0, 0, ch, vict, None, cost * 4, 1)
 
 
 def _hydromancy_flood(g: GameWorld, ch: char_data, where: str, skill: int, chance: int, cost: int) -> None:

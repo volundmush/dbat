@@ -18,6 +18,7 @@ from dbat.entities.character_utils import (
     planet_check,
     read_sense_memory,
     room_planet_zenith,
+    send_to_char,
     sense_location,
 )
 from dbat.entities.iterate import each_desc
@@ -29,7 +30,12 @@ from dbat.util.cint import nn
 from dbat.util.formatting import str_format
 from dbat.util.stringutils import add_commas
 
-__all__ = ["fly_zone", "send_to_scouter", "send_to_sense"]
+__all__ = [
+    "fly_zone",
+    "send_to_scouter",
+    "send_to_sense",
+    "send_to_worlds",
+]
 
 
 def fly_zone(g: GameWorld, zone: zone_data, messg: str, ch: char_data) -> None:
@@ -254,3 +260,39 @@ def send_to_scouter(g: GameWorld, messg: str, ch: char_data, num: int, type_: in
                         "@D[Blip@D]@w {} at... @G{}. @RPL@D:@Y {}@n\r\n\r\n", messg, blah, add_commas(getCurPL(g, ch))
                     ),
                 )
+
+
+# The planets whose people feel a powerup on their own planet
+_QUAKE_PLANETS = (
+    room_flag.earth, room_flag.vegeta, None, room_flag.namek, room_flag.konack, room_flag.yardrat, room_flag.frigid,
+    room_flag.kanassa, room_flag.arlia, room_flag.aether,
+)  # fmt: skip
+
+
+def send_to_worlds(g: GameWorld, ch: char_data) -> None:
+    pl = getEffMaxPL(g, ch)
+    if pl > 2000000000:
+        message = "@RThe whole planet begins to quake violently as if the world is ending!@n\r\n"
+    elif pl > 1000000000:
+        message = "@RThe whole planet begins to quake violently with a thunderous roar!@n\r\n"
+    elif pl > 500000000:
+        message = "@RThe whole planet begins to quake violently!@n\r\n"
+    elif pl > 100000000:
+        message = "@RThe whole planet rumbles and shakes!@n\r\n"
+    elif pl > 50000000:
+        message = "@RThe whole planet rumbles faintly!@n\r\n"
+    else:
+        return
+
+    for i in each_desc(g):
+        if i.connected != CON_PLAYING:
+            continue
+        who = nn(i.character)
+        for planet in _QUAKE_PLANETS:
+            if planet is None:  # zenith, which is a room's planet some other way
+                same = room_planet_zenith(g, who.in_room) and room_planet_zenith(g, ch.in_room)
+            else:
+                same = room_flagged(g, who.in_room, planet) and room_flagged(g, ch.in_room, planet)
+            if same:
+                send_to_char(g, who, message)
+                break

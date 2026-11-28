@@ -91,6 +91,7 @@ from dbat.entities.character_utils import (
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.structs import GameWorld, char_data
 from dbat.systems.class_ import level_exp
+from dbat.systems.fight import set_fighting
 from dbat.systems.search import get_char_vis, search_target
 from dbat.util.args import take_arg
 from dbat.util.cint import cdiv, nn
@@ -984,7 +985,7 @@ def _poison(g: GameWorld, ch: char_data, name: str) -> None:
         vict,
     )
     if char_is_npc(vict):
-        raise NotImplementedError("the game's set_fighting(): P5h")
+        set_fighting(g, vict, ch)
     if char_is_mutant(vict) and (char_get_genome(vict, 0) == 7 or char_get_genome(vict, 1) == 7):
         act_triple(
             g,
