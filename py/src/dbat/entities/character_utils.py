@@ -203,6 +203,7 @@ from dbat.structs import (
     char_data,
     mob_index_data,
     obj_data,
+    player_special_data,
     room_direction_data,
     skill_data,
     time_info_data,
@@ -232,6 +233,7 @@ __all__ = [
     "can_kill",
     "chance_to_hit",
     "char_adm_flagged",
+    "char_adm_set",
     "char_aff_flagged",
     "char_aff_set",
     "char_aff_toggle",
@@ -271,6 +273,7 @@ __all__ = [
     "char_get_pc_height",
     "char_get_pc_weight",
     "char_get_player_flags",
+    "char_get_player_specials",
     "char_get_posebonus",
     "char_get_poself",
     "char_get_pref",
@@ -4241,3 +4244,11 @@ def char_can_get_obj(g: GameWorld, ch: char_data, obj: obj_data) -> bool:
         and _char_can_carry_obj(g, ch, obj)
         and char_can_see_obj(g, ch, obj)
     )
+
+
+def char_adm_set(ch: char_data, flag: admin_flag, on: bool) -> None:
+    ch.admflags.set(flag, on)
+
+
+def char_get_player_specials(ch: char_data) -> player_special_data | None:
+    return ch.player_specials

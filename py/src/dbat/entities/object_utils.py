@@ -35,6 +35,7 @@ __all__ = [
     "obj_aff_flagged",
     "obj_aff_set",
     "obj_container_flags",
+    "obj_ex_description_slot",
     "obj_extra_flagged",
     "obj_extra_set",
     "obj_extra_toggle",
@@ -270,3 +271,8 @@ def obj_get_spec(g: GameWorld, obj: obj_data) -> object | None:
 def obj_extra_toggle(obj: obj_data, flag: extra_flag) -> bool:
     obj.extra_flags.toggle(flag)
     return obj.extra_flags.test(flag)
+
+
+def obj_ex_description_slot(obj: obj_data) -> list[extra_descr_data]:
+    """The object's extra descriptions, the list itself."""
+    return obj.ex_description

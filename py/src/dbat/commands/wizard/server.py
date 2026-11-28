@@ -24,7 +24,7 @@ from dbat.entities.accessors import char_get_admlevel, char_set_wait
 from dbat.entities.character_utils import char_can_see, char_get_name, send_to_char
 from dbat.entities.iterate import each_desc
 from dbat.io.paths import touch
-from dbat.net.copyover import game_info
+from dbat.net.copyover import execute_copyover, game_info
 from dbat.net.messages import send_to_all
 from dbat.structs import GameWorld, char_data
 from dbat.systems.local_limits import run_autowiz
@@ -103,7 +103,8 @@ def do_copyover(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
     """(c) 1996-97 Erwin S. Andreasen <erwin@pip.dknet.dk>"""
     arg, _ = take_arg(argument)
     if not arg:
-        raise NotImplementedError("running a copyover (execute_copyover()): P6")
+        execute_copyover(g)
+        return
     if is_abbrev(arg, "cancel") or is_abbrev(arg, "stop"):
         if not g.copyover_timer:
             send_to_char(g, ch, "A timed copyover has not been started!\r\n")

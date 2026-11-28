@@ -2420,6 +2420,52 @@ affects or a magic item now pass. No case is pending on P5h any more.
   points, bans, houses, aliases) and the postmaster, the bank and extra
   descriptions.
 
+*Then:* P5i's first part is done: the pieces that weren't commands. **No
+case differs in any driver, and the scripts driver has none pending:**
+
+| Driver | Same, after P5h | Same, now |
+|---|---|---|
+| `test_commands` | 114,115 | 114,131 |
+| `test_techniques` | 308,707 | 309,207 |
+| `test_scripts`, real data | none differ | none differ (not counted) |
+| `test_scripts`, synthetic | 208 (6 pending) | 214 (none pending) |
+
+Every case still pending in the techniques driver waits on P6 (sockets,
+the text editor, restringing). The commands driver's pending cases are
+the commands of P5i's next two parts, and P6's.
+
+- **Ported:**
+  - Levelling: `gain_level()` and `gain_exp_regardless()` call
+    `advance_level()` (already ported with chargen).
+  - Mudmail (`db/mail.py`, from `mail.cpp`): storing and reading letters
+    and the postmaster. Writing a letter opens the text editor, which
+    still raises for P6.
+  - The other special procedures: dump, pet shops, auction, healing
+    tanks, the augmenter, gravity generators, banks (and
+    `num_players_in_room()`, `check_mob_in_room()`). The gravity
+    generator's sixteen near-identical branches became a table;
+    `rIntro()` and `get_char_room()` came with them.
+  - Small pieces the scenes call: the extra description slots,
+    `char_adm_set()`, `zone_set_flag()`, `pindex_set_flag()`,
+    `desc_set_connected()`, `char_get_player_specials()`.
+  - `copyover_check()`, the timed copyover's countdown (the copyover
+    itself is P6's); act()'s spotting of a sneaking actor; extracting a
+    trigger that is waiting; `mkill`'s attack; the script fields
+    `%hitp%`, `%mana%`, `%move%` with an argument, `%skill%`,
+    `%skillset%` and `%tnl%`.
+- **A harness bug, found and fixed:** the Python scene interpreter
+  converted a list argument into a new list, so a setup adding an extra
+  description to a room or object added it to a copy. The C++ passes the
+  list itself. 116 cases differed until the harness passed a list that
+  needs no conversion as itself.
+- **Quirks kept:** a bank wire to an offline player leaves the loaded
+  character unfreed when the account has no user; removing a guest from
+  a full house guest list reads past the list's end (noted in the code;
+  the slot read is never used).
+- **Next in P5i:** the wizard and OLC commands (the editors' entry
+  points up to where an editor opens, which is P7's), then tracking,
+  radar and vehicles.
+
 
 ### 9.2 Step 2 phases
 

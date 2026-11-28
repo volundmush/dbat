@@ -3,13 +3,16 @@ player uses."""
 
 from __future__ import annotations
 
-from dbat.consts import ADMLVL_IMMORT, DRUNK, HUNGER, THIRST, WEAR_SH, act_to, aff_flag, player_flag, room_flag
+from dbat.consts import ADMLVL_IMMORT, DRUNK, HUNGER, LOG_BRF, THIRST, WEAR_SH, act_to, aff_flag, player_flag, room_flag
+from dbat.db.players.aliases import write_aliases
+from dbat.db.players.pfile import save_char
 from dbat.entities.accessors import (
     char_get_admlevel,
     char_get_class_level,
     char_get_conditions,
     char_get_equipment,
     char_get_exp,
+    char_get_invis_level,
     char_get_linker,
     char_get_mindlink,
     char_set_class_level,
@@ -20,6 +23,7 @@ from dbat.entities.character_utils import (
     char_aff_flagged,
     char_get_class,
     char_get_level,
+    char_get_name,
     char_in_arena,
     char_is_android,
     char_is_demon,
@@ -37,10 +41,10 @@ from dbat.entities.iterate import each_char, room_people
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.room_utils import room_flagged, room_get_timed, room_set_timed
 from dbat.structs import GameWorld, char_data, obj_vnum, room_vnum
-from dbat.systems.class_ import level_exp
+from dbat.systems.class_ import advance_level, level_exp
 from dbat.systems.fight import death_cry
 from dbat.util.cint import int32, nn
-from dbat.util.log import log_death_trap
+from dbat.util.log import log_death_trap, mudlog
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import add_commas
 from dbat.vnum import opt_le
@@ -244,19 +248,39 @@ def gain_level(g: GameWorld, ch: char_data, whichclass: int) -> None:
         whichclass = char_get_class(ch)
     if char_get_level(ch) < 100 and char_get_exp(ch) >= level_exp(ch, char_get_level(ch) + 1):
         char_set_class_level(ch, char_get_class_level(ch) + 1)
-        raise NotImplementedError("gaining a level (advance_level()): P5i")
+        advance_level(g, ch, whichclass)
+        mudlog(g, LOG_BRF, max(ADMLVL_IMMORT, char_get_invis_level(g, ch)), True, "{} advanced level to level {:d}.",
+               char_get_name(ch), char_get_level(ch))  # fmt: skip
+        send_to_char(g, ch, "You rise a level!\r\n")
+        char_set_exp(ch, char_get_exp(ch) - level_exp(ch, char_get_level(ch)))
+        write_aliases(g, ch)
+        save_char(g, ch)
 
 
 def gain_exp_regardless(g: GameWorld, ch: char_data, gain: int) -> None:
-    """Experience gained (or lost) past any cap: a player rising as many levels as it makes (which raises until
-    levelling is ported, P5i)."""
+    """Experience gained (or lost) past any cap: a player rising as many levels as it makes."""
+    is_altered = False
+    num_levels = 0
+
     gain = int(gain * float(g.config_info.play.exp_multiplier))
     char_set_exp(ch, char_get_exp(ch) + gain)
     if char_get_exp(ch) < 0:
         char_set_exp(ch, 0)
-    if (
-        not char_is_npc(ch)
-        and char_get_level(ch) < g.config_info.play.level_cap - 1
-        and char_get_exp(ch) >= level_exp(ch, char_get_level(ch) + 1)
-    ):
-        raise NotImplementedError("gaining a level (advance_level()): P5i")
+
+    if not char_is_npc(ch):
+        while char_get_level(ch) < g.config_info.play.level_cap - 1 and char_get_exp(ch) >= level_exp(
+            ch, char_get_level(ch) + 1
+        ):
+            char_set_class_level(ch, char_get_class_level(ch) + 1)
+            num_levels += 1
+            advance_level(g, ch, char_get_class(ch))
+            is_altered = True
+
+        if is_altered:
+            mudlog(g, LOG_BRF, max(ADMLVL_IMMORT, char_get_invis_level(g, ch)), True,
+                   "{} advanced {:d} level{} to level {:d}.", char_get_name(ch), num_levels,
+                   "" if num_levels == 1 else "s", char_get_level(ch))  # fmt: skip
+            if num_levels == 1:
+                send_to_char(g, ch, "You rise a level!\r\n")
+            else:
+                send_to_char(g, ch, "You rise {:d} levels!\r\n", num_levels)

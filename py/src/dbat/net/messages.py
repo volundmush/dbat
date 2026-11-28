@@ -251,7 +251,9 @@ def _perform_act(g: GameWorld, orig: str, ch: char_data | None, obj: obj_data | 
 
 
 def _roll_skill(g: GameWorld, ch: char_data, snum: int) -> int:
-    raise NotImplementedError("act() resisted by spotting a sneaking or hiding actor (roll_skill()): P5")
+    from dbat.systems.spells import roll_skill
+
+    return roll_skill(g, ch, snum)
 
 
 def _last_act_message(g: GameWorld) -> str | None:

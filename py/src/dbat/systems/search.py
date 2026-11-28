@@ -10,8 +10,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from dbat.consts import ITEM_LIGHT, NUM_WEARS, find_dots, find_flag
-from dbat.entities.accessors import char_by_id, obj_by_id
+from dbat.entities.accessors import char_by_id, char_get_alias, obj_by_id
 from dbat.entities.character_utils import char_can_see, char_can_see_obj, char_is_npc, get_i_name, juggleRaceName
+from dbat.entities.iterate import room_people
 from dbat.entities.room_utils import room_of
 from dbat.flag_set import flag_set
 from dbat.registry import id_list
@@ -23,6 +24,7 @@ from dbat.vnum import obj_vnum, room_vnum
 __all__ = [
     "find_all_dots",
     "generic_find",
+    "get_char_room",
     "get_char_room_vis",
     "get_char_vis",
     "get_char_world_vis",
@@ -409,3 +411,18 @@ def generic_find(g: GameWorld, arg: str, where: flag_set[find_flag], ch: char_da
         if obj is not None:
             return find_flag.obj_world, None, obj
     return None, None, None
+
+
+def get_char_room(g: GameWorld, t: search_target, room: room_vnum | None) -> char_data | None:
+    """The t.number-th character in room whose alias has t.name, seen or not."""
+    number = _count(t)
+    if number == 0:
+        return None
+    for i in room_people(g, room):
+        if not t.number:
+            break
+        if isname(t.name, char_get_alias(i)):
+            t.number -= 1
+            if t.number == 0:
+                return i
+    return None

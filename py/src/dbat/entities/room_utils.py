@@ -26,6 +26,7 @@ __all__ = [
     "num_pc_in_room",
     "room_contents_slot",
     "room_ex_description",
+    "room_ex_description_slot",
     "room_exit_flagged",
     "room_flagged",
     "room_get_dir_option",
@@ -236,3 +237,8 @@ def room_set_dmg(g: GameWorld, room: room_vnum | None, v: int) -> None:
     r = room_of(g, room)
     if r is not None:
         r.dmg = v
+
+
+def room_ex_description_slot(room: room_data) -> list[extra_descr_data]:
+    """The room's extra descriptions, the list itself."""
+    return room.ex_description

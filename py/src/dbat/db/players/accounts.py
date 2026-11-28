@@ -8,26 +8,20 @@ to the field after it too, and an empty one gives the first field an empty line.
 
 from __future__ import annotations
 
-from dbat.consts import CUSTOME_FILE, READ_SIZE, USER_FILE
+from dbat.consts import CUSTOME_FILE, INTRO_FILE, READ_SIZE, USER_FILE
 from dbat.db.fileop import player_path
-from dbat.entities.character_utils import send_to_char
+from dbat.entities.character_utils import char_get_name, char_is_npc, send_to_char
 from dbat.io.load_error import load_error
 from dbat.io.reader import fields, text_reader
 from dbat.io.writer import text_writer
 from dbat.net.output import write_to_output
-from dbat.structs import GameWorld, account, descriptor_data
+from dbat.structs import GameWorld, account, char_data, descriptor_data
 from dbat.util.cint import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import str_eq_nocase
 
-__all__ = [
-    "ACCOUNT_FIELDS",
-    "customRead",
-    "readUserIndex",
-    "read_account_file",
-    "write_account",
-]
+__all__ = ["ACCOUNT_FIELDS", "customRead", "rIntro", "readUserIndex", "read_account_file", "write_account"]
 
 # The fields of an account, in the order the file has them: (its name in account, its kind)
 ACCOUNT_FIELDS: tuple[tuple[str, str], ...] = (
@@ -165,3 +159,29 @@ def customRead(g: GameWorld, d: descriptor_data, type_: int, name: str) -> None:
         send_to_char(g, nn(d.character), buf)
     else:
         write_to_output(g, d, buf)
+
+
+def rIntro(ch: char_data, arg: str) -> str:
+    """For transfering money or doing things with an offline player: whose name ch knows by arg, or "NOTHING"."""
+    name = "NOTHING"
+    if char_is_npc(ch):
+        return name
+    path = player_path(INTRO_FILE, char_get_name(ch))
+    if path is None:
+        return name
+    try:
+        reader = text_reader.open(path)
+    except load_error:
+        return name
+
+    # quirk: as read_account_file(), the last line is read twice; and a line of one word keeps the last line's second
+    r = _getline_reader(reader.text)
+    line = filler = scrap = ""
+    while r.good():
+        line = r.next_line(line)
+        f = fields(line)
+        filler = f.word(filler, 49)
+        scrap = f.word(scrap, 99)
+        if str_eq_nocase(arg, scrap):
+            name = filler
+    return name

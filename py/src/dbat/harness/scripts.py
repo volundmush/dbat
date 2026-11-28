@@ -25,6 +25,7 @@ import sys
 import traceback
 from dataclasses import dataclass, field
 
+from dbat.commands.act_item import find_eq_pos
 from dbat.consts import (
     ADMLVL_IMPL,
     ALIAS_FILE,
@@ -507,7 +508,7 @@ def _set_stage(g: GameWorld, s: stage, out: list[str]) -> bool:
         )
         pos = -1
         if commanded:
-            raise NotImplementedError("where an object goes on (find_eq_pos()): P5")
+            pos = find_eq_pos(g, s.actor, obj, "")
         if pos >= 0:
             equip_char(g, s.actor, obj, pos)
         elif carried:

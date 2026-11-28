@@ -8,7 +8,14 @@ from dbat.entities.game_world import game_now
 from dbat.net.output import reset_output
 from dbat.structs import GameWorld, descriptor_data
 
-__all__ = ["add_descriptor", "desc_discard_output", "desc_output", "desc_rewrite_output", "init_descriptor"]
+__all__ = [
+    "add_descriptor",
+    "desc_discard_output",
+    "desc_output",
+    "desc_rewrite_output",
+    "desc_set_connected",
+    "init_descriptor",
+]
 
 
 def init_descriptor(g: GameWorld, newd: descriptor_data, sock: object | None) -> None:
@@ -44,3 +51,7 @@ def desc_discard_output(g: GameWorld, d: descriptor_data) -> None:
 
 def desc_rewrite_output(d: descriptor_data, text: str) -> None:
     d.out.text = text
+
+
+def desc_set_connected(d: descriptor_data, v: int) -> None:
+    d.connected = v

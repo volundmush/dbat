@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dbat.dg.dg_event import event_cancel
 from dbat.structs import GameWorld, char_data, obj_data, room_data, script_data, trig_data
 
 __all__ = ["copy_proto_script", "dg_ensure_script", "extract_script", "extract_trigger", "free_extracted_triggers"]
@@ -21,7 +22,8 @@ def copy_proto_script(source: char_data | obj_data | room_data, dest: char_data 
 def extract_trigger(g: GameWorld, trig: trig_data) -> None:
     """trig taken out of the game: freed now, or, if a script is running (it may be this trigger), once none is."""
     if trig.wait_event is not None:
-        raise NotImplementedError("extracting a waiting trigger (event_cancel()): P4")
+        event_cancel(g, trig.wait_event)
+        trig.wait_event = None
     assert trig.index is not None
     trig.index.number -= 1
     g.triggers.remove(trig.id, trig)

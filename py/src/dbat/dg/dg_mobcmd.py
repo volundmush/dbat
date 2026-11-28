@@ -8,7 +8,7 @@ the name as the searches left it."""
 
 from __future__ import annotations
 
-from dbat.commands.command import ported
+from dbat.commands.command import acmd, ported
 from dbat.consts import (
     ADMLVL_IMPL,
     ITEM_CONTAINER,
@@ -24,7 +24,14 @@ from dbat.consts import (
 )
 from dbat.dg.dg_find import can_wear_on_pos, find_eq_pos_script, get_char, get_obj, get_room
 from dbat.dg.errors import script_log
-from dbat.entities.character_utils import char_aff_flagged, char_get_mob_vnum, char_is_npc, send_to_char
+from dbat.entities.character_utils import (
+    char_aff_flagged,
+    char_get_mob_vnum,
+    char_get_name,
+    char_is_humanoid,
+    char_is_npc,
+    send_to_char,
+)
 from dbat.entities.iterate import char_inventory, each_desc, room_contents, room_people
 from dbat.entities.room_utils import room_of
 from dbat.structs import GameWorld, char_data, script_memory
@@ -40,6 +47,7 @@ from dbat.systems.search import (
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.ctype import is_digit
 from dbat.util.formatting import Char, str_format
+from dbat.util.rng import rand_number
 from dbat.util.stringutils import is_abbrev, is_number, parse_int, search_block, str_eq_nocase
 from dbat.vnum import mob_vnum, obj_vnum, raw_or_none, room_vnum
 
@@ -177,7 +185,14 @@ def do_mkill(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if not char_is_npc(victim) and char_prf_flagged(g, victim, pref_flag.nohassle):
         _mob_log(g, ch, "mkill: target has nohassle on")
         return
-    raise NotImplementedError("mkill's attack (do_punch(), do_kick() and the rest): P5")
+    buf = char_get_name(victim)
+    if char_is_humanoid(ch):
+        attack = ("do_punch", "do_kick", "do_elbow", "do_knee", "do_kick", "do_punch", "do_punch")[
+            rand_number(g, 1, 7) - 1
+        ]
+    else:
+        attack = "do_bite"
+    acmd(attack)(g, ch, buf, 0, 0)
 
 
 @ported("do_mjunk")

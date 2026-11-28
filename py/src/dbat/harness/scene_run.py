@@ -269,7 +269,13 @@ def convert(v: Any, a: Any, where: str) -> Any:
         return flag_set(family, [convert(x, family, where) for x in flags])
     if origin is list or a is list:
         item = typing.get_args(a)[0] if typing.get_args(a) else Any
-        return [convert(x, item, where) for x in as_list(v)]
+        items = [convert(x, item, where) for x in as_list(v)]
+        # a list that needs nothing converted is passed as itself, as the C++ passes a pointer to it (a slot)
+        if isinstance(v, list):
+            original: list[Any] = v  # pyright: ignore[reportUnknownVariableType]
+            if all(x is y for x, y in zip(items, original, strict=True)):
+                return original
+        return items
     if origin is tuple:
         args = typing.get_args(a)
         items = as_list(v)
