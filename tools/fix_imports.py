@@ -22,15 +22,28 @@ def undefined(path: str) -> set[str]:
     return {re.search(r"`(\w+)`", d["message"])[1] for d in json.loads(res.stdout or "[]")}  # type: ignore[index]
 
 
+# Names that two modules have, and the one to import from: structs.py's copy of a header's struct is dead weight
+PREFERRED = {"act_msgs": "dbat.net.messages"}
+
+
 def where(name: str) -> str | None:
     import dbat.structs as structs
     import dbat.vnum as vnums
 
-    if hasattr(consts, name):
+    def ours(mod: object) -> bool:
+        """Whether mod has name as its own, not something it imported from elsewhere (dataclass, Callable...)."""
+        if not hasattr(mod, name):
+            return False
+        origin = getattr(getattr(mod, name), "__module__", None)
+        return not isinstance(origin, str) or origin.startswith("dbat")
+
+    if name in PREFERRED:
+        return PREFERRED[name]
+    if ours(consts):
         return "dbat.consts"
-    if hasattr(structs, name) and isinstance(getattr(structs, name), type):
+    if ours(structs) and isinstance(getattr(structs, name), type):
         return STRUCTS
-    if hasattr(vnums, name):
+    if ours(vnums):
         return "dbat.vnum"
     fn = _index().get(name)
     return fn.__module__ if fn is not None else None

@@ -5,6 +5,8 @@ files uses, and counting what a house room holds. (The commands themselves are P
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from dbat.commands.cmdargs import find_carried, find_in_room, reject
 from dbat.commands.command import acmd, ported
 from dbat.commands.informative.look import find_exdesc
@@ -306,7 +308,6 @@ from dbat.flag_set import flag_names
 from dbat.name_table import type_name
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.structs import (
-    Callable,
     GameWorld,
     affected_type,
     char_data,

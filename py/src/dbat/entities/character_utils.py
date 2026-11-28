@@ -16,6 +16,7 @@ from dbat.consts import (
     APPLY_NONE,
     APPLY_STR,
     APPLY_WIS,
+    BONUS_COWARD,
     CLASS_ANDSIX,
     CLASS_ASSASSIN,
     CLASS_BARDOCK,
@@ -90,18 +91,22 @@ from dbat.consts import (
     aff_flag,
     alignments,
     body_part,
+    class_abbrevs,
     extra_flag,
     mob_flag,
     pc_class_types,
     pc_race_types,
     player_flag,
     pref_flag,
+    race_abbrevs,
     race_names,
     room_flag,
     sensei_style,
 )
 from dbat.entities.accessors import (
     char_by_id,
+    char_get_absorbby,
+    char_get_absorbing,
     char_get_admlevel,
     char_get_aff_abils_cha,
     char_get_aff_abils_con,
@@ -111,14 +116,19 @@ from dbat.entities.accessors import (
     char_get_bank_gold,
     char_get_blesslvl,
     char_get_blocked,
+    char_get_bonuses,
+    char_get_carry_weight,
+    char_get_fighting,
     char_get_genome,
     char_get_grap,
     char_get_grappled,
     char_get_grappling,
+    char_get_id,
     char_get_in_room,
     char_get_invis_level,
     char_get_kaioken,
     char_get_limb_condition,
+    char_get_majinize,
     char_get_master,
     char_get_moltlevel,
     char_get_position,
@@ -148,12 +158,12 @@ from dbat.structs import (
     time_info_data,
 )
 from dbat.util.cfloat import long_double_times
-from dbat.util.cint import cdiv, int8, int32, int64
+from dbat.util.cint import cdiv, int8, int32, int64, nn
 from dbat.util.formatting import Formattable, str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import str_eq_nocase
-from dbat.vnum import mob_vnum, opt_gt, opt_lt, raw_or_none, room_vnum
+from dbat.vnum import mob_vnum, obj_vnum, opt_gt, opt_lt, raw_or_none, room_vnum, zone_vnum
 lazy from dbat.systems.races import race_current_form
 
 __all__ = [
@@ -164,9 +174,11 @@ __all__ = [
     "align_name",
     "assign_affect",
     "block_calc",
+    "can_kill",
     "char_adm_flagged",
     "char_aff_flagged",
     "char_aff_set",
+    "char_aff_toggle",
     "char_aliases",
     "char_body_flagged",
     "char_body_set",
@@ -177,6 +189,7 @@ __all__ = [
     "char_can_see",
     "char_can_see_in_dark",
     "char_can_see_obj",
+    "char_class_abbr",
     "char_ether_stream",
     "char_exit_level",
     "char_get_age_years",
@@ -226,6 +239,7 @@ __all__ = [
     "char_hshr",
     "char_hssh",
     "char_in_arena",
+    "char_in_zone",
     "char_is_affected",
     "char_is_android",
     "char_is_andsix",
@@ -294,8 +308,11 @@ __all__ = [
     "char_pers",
     "char_plr_flagged",
     "char_plr_set",
+    "char_plr_toggle",
     "char_prf_flagged",
     "char_prf_set",
+    "char_prf_toggle",
+    "char_race_abbr",
     "char_reset_aff_abils",
     "char_sensei_name",
     "char_sensei_style",
@@ -316,6 +333,7 @@ __all__ = [
     "decCurKI",
     "decCurST",
     "decCurSTPercent",
+    "die_follower",
     "disp_align",
     "gainBaseKI",
     "gainBasePL",
@@ -340,9 +358,11 @@ __all__ = [
     "get_measure",
     "has_group",
     "improve_skill",
+    "incCurHealth",
     "incCurHealthPercent",
     "incCurKI",
     "incCurKIPercent",
+    "incCurLF",
     "incCurLFPercent",
     "incCurST",
     "incCurSTPercent",
@@ -354,9 +374,11 @@ __all__ = [
     "is_soft_cap",
     "is_sparring",
     "juggleRaceName",
+    "know_skill",
     "mob_index_of",
     "mob_proto_of",
     "molt_threshold",
+    "null_affect",
     "obj_fname_for",
     "obj_shortdesc_for",
     "planet_check",
@@ -1994,6 +2016,163 @@ def remove_affect(g: GameWorld, ch: char_data, flag: aff_flag) -> None:
             affect_remove(g, ch, af)
 
 
+def null_affect(g: GameWorld, ch: char_data, flag: aff_flag) -> None:
+    """Every affect on ch that sets flag and changes nothing, taken off."""
+    from dbat.entities.affect import affect_remove
+
+    for af in list(ch.affected):
+        if af.location == APPLY_NONE and af.bitvector == flag:
+            affect_remove(g, ch, af)
+
+
+def can_kill(g: GameWorld, ch: char_data, vict: char_data | None, obj: obj_data | None, num: int) -> bool:
+    """Whether ch may attack vict (or obj), telling them why not. num: 0 a melee attack, 2 a ki one (which the
+    afterlife allows), 3 a tier 4 or area one (which a spiral can't stop)."""
+    from dbat.entities.object_utils import obj_extra_flagged
+    from dbat.entities.objects import obj_get_vnum
+    from dbat.net.messages import act, act_target
+
+    # Target Related
+    if not char_is_npc(ch) and char_plr_flagged(ch, player_flag.healt):
+        send_to_char(g, ch, "You are inside a healing tank!\r\n")
+        return False
+    if char_get_carry_weight(ch) > getMaxCarryWeight(g, ch):
+        send_to_char(g, ch, "You are weighted down too much!\r\n")
+        return False
+    if vict is not None:
+        if getCurPL(g, vict) <= 0 and char_get_fighting(g, vict):
+            return False
+        if room_flagged(g, char_get_in_room(ch), room_flag.peaceful):
+            send_to_char(g, ch, "This room just has such a peaceful, easy feeling...\r\n")
+            return False
+        if vict is ch:
+            send_to_char(g, ch, "That's insane, don't hurt yourself. Hurt others! That's the key to life ^_^\r\n")
+            return False
+        if vict.gooptime > 0:
+            send_to_char(g, ch, "It seems like it'll be hard to kill them right now...\r\n")
+            return False
+        if char_get_carrying(g, ch):
+            send_to_char(g, ch, "You are too busy protecting the person on your shoulder!\r\n")
+            return False
+        if char_get_carried_by(g, vict):
+            send_to_char(g, ch, "They are being protected by someone else!\r\n")
+            return False
+        if char_aff_flagged(vict, aff_flag.paralyze):
+            send_to_char(g, ch, "They are a statue, just leave them alone...\r\n")
+            return False
+        if char_mob_flagged(vict, mob_flag.nokill):
+            send_to_char(g, ch, "But they are not to be killed!\r\n")
+            return False
+        if char_get_majinize(ch) == char_get_id(vict):
+            send_to_char(g, ch, "You can not harm your master!\r\n")
+            return False
+        if (char_get_bonuses(ch, BONUS_COWARD) > 0
+                and float(getEffMaxPL(g, vict)) > float(getEffMaxPL(g, ch)) + (getEffMaxPL(g, ch) * 0.5)
+                and not char_get_fighting(g, ch)):  # fmt: skip
+            send_to_char(
+                g, ch, "You are too cowardly to start anything with someone so much stronger than yourself!\r\n"
+            )
+            return False
+        if char_get_majinize(vict) == char_get_id(ch):
+            send_to_char(g, ch, "You can not harm your servant.\r\n")
+            return False
+        if ((char_get_grappling(g, ch) and char_get_grap(ch) != 3)
+                or (char_get_grappled(g, ch) and char_get_grap(ch) in (1, 4))):  # fmt: skip
+            send_to_char(g, ch, "You are too busy grappling!{}\r\n",
+                         " Try 'escape'!" if char_get_grappled(g, ch) is not None else "")  # fmt: skip
+            return False
+        if char_get_grappling(g, ch) and char_get_grappling(g, ch) is not vict:
+            send_to_char(g, ch, "You can't reach that far in your current position!\r\n")
+            return False
+        if char_get_grappled(g, ch) and char_get_grappled(g, ch) is not vict:
+            send_to_char(g, ch, "You can't reach that far in your current position!\r\n")
+            return False
+        if (not char_is_npc(ch) and not char_is_npc(vict) and char_aff_flagged(ch, aff_flag.spirit)
+                and (not is_sparring(ch) or not is_sparring(vict)) and num != 2):  # fmt: skip
+            send_to_char(g, ch, "You can not fight other players in AL/Hell.\r\n")
+            return False
+        if (char_get_level(vict) <= 8 and not char_is_npc(ch) and not char_is_npc(vict)
+                and (not is_sparring(ch) or not is_sparring(vict))):  # fmt: skip
+            send_to_char(g, ch, "Newbie Shield Protects them!\r\n")
+            return False
+        if (char_get_level(ch) <= 8 and not char_is_npc(ch) and not char_is_npc(vict)
+                and (not is_sparring(ch) or not is_sparring(vict))):  # fmt: skip
+            send_to_char(g, ch, "Newbie Shield Protects you until level 8.\r\n")
+            return False
+        if char_plr_flagged(vict, player_flag.spiral) and num != 3:
+            send_to_char(
+                g,
+                ch,
+                "Due to the nature of their current technique anything less than a Tier 4 or AOE attack will not work on them.\r\n",
+            )
+            return False
+        absorbing = char_get_absorbing(g, ch)
+        if absorbing is not None:
+            send_to_char(g, ch, "You are too busy absorbing {}!\r\n", char_get_name(absorbing))
+            return False
+        absorbby = char_get_absorbby(g, ch)
+        if absorbby is not None:
+            send_to_char(g, ch, "You are too busy being absorbed by {}!\r\n", char_get_name(absorbby))
+            return False
+        if char_get_altitude(vict) != char_get_altitude(ch) and char_is_namek(ch):
+            act(g, "@GYou stretch your limbs toward @g$N@G in an attempt to hit $M!@n", True, ch, None, vict,
+                act_target(act_to.actor))  # fmt: skip
+            act(g, "@g$n@G stretches $s limbs toward @RYOU@G in an attempt to land a hit!@n", True, ch, None, vict,
+                act_target(act_to.vict))  # fmt: skip
+            act(g, "@g$n@G stretches $s limbs toward @g$N@G in an attempt to hit $M!@n", True, ch, None, vict,
+                act_target(act_to.notvict))  # fmt: skip
+            return True
+        if char_aff_flagged(ch, aff_flag.flying) and not char_aff_flagged(vict, aff_flag.flying) and num == 0:
+            send_to_char(g, ch, "You are too far above them.\r\n")
+            return False
+        if not char_aff_flagged(ch, aff_flag.flying) and char_aff_flagged(vict, aff_flag.flying) and num == 0:
+            send_to_char(g, ch, "They are too far above you.\r\n")
+            return False
+        if (
+            not char_is_npc(ch)
+            and char_get_altitude(ch) > char_get_altitude(vict)
+            and not char_is_npc(vict)
+            and num == 0
+        ):
+            if char_get_altitude(vict) < 0:
+                char_set_altitude(vict, char_get_altitude(ch))
+                return True
+            send_to_char(g, ch, "You are too far above them.\r\n")
+            return False
+        if (
+            not char_is_npc(ch)
+            and char_get_altitude(ch) < char_get_altitude(vict)
+            and not char_is_npc(vict)
+            and num == 0
+        ):
+            if char_get_altitude(vict) > 2:
+                char_set_altitude(vict, char_get_altitude(ch))
+                return True
+            send_to_char(g, ch, "They are too far above you.\r\n")
+            return False
+        return True
+    if obj is not None:
+        if room_flagged(g, char_get_in_room(ch), room_flag.peaceful):
+            send_to_char(g, ch, "This room just has such a peaceful, easy feeling...\r\n")
+            return False
+        if obj_extra_flagged(obj, extra_flag.unbreakable) and obj_get_vnum(g, obj) not in _BREAKABLE_UNBREAKABLES:
+            send_to_char(g, ch, "You can't hit that, it is protected by the immortals!\r\n")
+            return False
+        if char_aff_flagged(ch, aff_flag.flying):
+            send_to_char(g, ch, "You are too far above it.\r\n")
+            return False
+        if obj_extra_flagged(obj, extra_flag.broken):
+            send_to_char(g, ch, "It is already broken!\r\n")
+            return False
+        return True
+    send_to_char(g, ch, "Error: Report to imm.")
+    return False
+
+
+# The unbreakable things can_kill() lets be hit all the same
+_BREAKABLE_UNBREAKABLES = (obj_vnum(87), obj_vnum(80), obj_vnum(81), obj_vnum(82), obj_vnum(83))
+
+
 def assign_affect(
     g: GameWorld,
     ch: char_data,
@@ -2508,6 +2687,32 @@ def incCurST(g: GameWorld, ch: char_data, amt: int, limit_max: bool) -> int:
     return getCurST(g, ch)
 
 
+def incCurHealth(g: GameWorld, ch: char_data, amt: int, limit_max: bool) -> int:
+    """ch's health up by amt (as a part of their effective max PL); their PL after."""
+    ch.health = _inc_share(ch.health, amt, limit_max, getEffMaxPL(g, ch))
+    return getCurPL(g, ch)
+
+
+def incCurLF(g: GameWorld, ch: char_data, amt: int, limit_max: bool) -> int:
+    ch.life = _inc_share(ch.life, amt, limit_max, getMaxLF(g, ch))
+    return getCurLF(g, ch)
+
+
+def char_in_zone(g: GameWorld, ch: char_data) -> zone_vnum:
+    """The number of the zone ch is in (who must be in a room)."""
+    from dbat.entities.room_utils import room_get_zone
+
+    return nn(room_get_zone(g, char_get_in_room(ch))).number
+
+
+def know_skill(g: GameWorld, ch: char_data, skill: int) -> bool:
+    """Whether ch has skill, telling them they don't."""
+    if char_get_skill(ch, skill) > 0:
+        return True
+    send_to_char(g, ch, "You do not know how to perform {}.\r\n", g.spell_info[skill].name)
+    return False
+
+
 def is_soft_cap(ch: char_data, type_: int, mult: float) -> bool:
     """Whether ch has reached the soft cap of their level for a power (type 0 PL, 1 ki, 2 stamina), or for all of
     them together, as their race caps; always for an NPC, never at level 100."""
@@ -2547,3 +2752,40 @@ def char_is_yardratian(ch: char_data) -> bool:
 
 def char_can_grand_master(ch: char_data) -> bool:
     return char_is_human(ch)
+
+
+def die_follower(g: GameWorld, ch: char_data) -> None:
+    """Called when a character that follows/is followed dies."""
+    from dbat.entities.iterate import char_followers
+
+    if char_get_master(g, ch) is not None:
+        stop_follower(g, ch)
+    for fol in char_followers(g, ch):
+        stop_follower(g, fol)
+
+
+def char_plr_toggle(ch: char_data, flag: player_flag) -> bool:
+    if ch.player_specials is None:
+        return False
+    flags = ch.player_specials.player_flags
+    flags.toggle(flag)
+    return flags.test(flag)
+
+
+def char_prf_toggle(g: GameWorld, ch: char_data, flag: pref_flag) -> bool:
+    pref = char_get_pref(g, ch)
+    pref.toggle(flag)
+    return pref.test(flag)
+
+
+def char_aff_toggle(ch: char_data, flag: aff_flag) -> bool:
+    ch.affected_by.toggle(flag)
+    return ch.affected_by.test(flag)
+
+
+def char_class_abbr(ch: char_data) -> str:
+    return class_abbrevs[ch.chclass]
+
+
+def char_race_abbr(ch: char_data) -> str:
+    return race_abbrevs[ch.race]

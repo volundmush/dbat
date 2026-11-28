@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from dbat.commands.command import acmd, ported
 from dbat.consts import (
     BONUS_MASOCHISTIC,
@@ -180,7 +182,7 @@ from dbat.entities.character_utils import (
 from dbat.flag_set import flag_from_index
 from dbat.net.accounts import save_account
 from dbat.net.messages import act, act_target
-from dbat.structs import Callable, GameWorld, char_data, flag_set, guild_data, guild_vnum, zone_data
+from dbat.structs import GameWorld, char_data, flag_set, guild_data, guild_vnum, zone_data
 from dbat.systems.class_ import highest_skill_value, level_exp
 from dbat.systems.feats import feat_is_available
 from dbat.systems.local_limits import gain_exp, gain_level

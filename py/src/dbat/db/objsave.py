@@ -72,6 +72,7 @@ from dbat.entities.accessors import (
 )
 from dbat.entities.character_utils import char_get_level, char_get_name, char_is_npc, char_plr_set, send_to_char
 from dbat.entities.game_world import game_now
+from dbat.entities.object_utils import obj_extra_flagged
 from dbat.entities.objects import add_unique_id, check_unique_id, obj_get_vnum
 from dbat.entities.relocate import equip_char, invalid_align, obj_to_char
 from dbat.io.load_error import load_error
@@ -82,13 +83,14 @@ from dbat.registry import id_list
 from dbat.structs import GameWorld, char_data, obj_data
 from dbat.systems.class_ import invalid_class
 from dbat.util.log import mud_log, mudlog
-from dbat.vnum import obj_vnum
+from dbat.vnum import obj_vnum, raw_or_none
 
 __all__ = [
     "Crash_crashsave",
     "Crash_delete_crashfile",
     "Crash_delete_file",
     "Crash_load",
+    "Crash_rentsave",
     "delete_inv_backup",
     "read_rent_header",
     "update_obj_file",
@@ -466,3 +468,74 @@ def Crash_load_file(g: GameWorld, ch: char_data, file: text_reader) -> int:
     )
 
     return orig_rent_code not in (RENT_RENTED, RENT_CRYO)
+
+
+def _Crash_is_unrentable(obj: obj_data | None) -> bool:
+    if obj is None:
+        return False
+    return (
+        obj_extra_flagged(obj, extra_flag.norent)
+        or obj.cost_per_day < 0
+        or (raw_or_none(obj.item_number) <= -1 and not obj_extra_flagged(obj, extra_flag.unique_save))
+    )
+
+
+def _Crash_extract_from(g: GameWorld, ids: list[int], unrentable_only: bool) -> None:
+    """The objects of ids, each after what it contains and after the later ones, as the C++'s recursion along the list
+    does: every one's contents first, in order, then the objects from the last back (all, or the unrentable)."""
+    from dbat.entities.extract import extract_obj
+
+    objs: list[obj_data | None] = []
+    for id_ in ids:
+        obj = obj_by_id(g, id_)
+        if obj is not None:
+            _Crash_extract_from(g, obj.contains.ids(), unrentable_only)
+        objs.append(obj)
+    for obj in reversed(objs):
+        if obj is not None and (not unrentable_only or _Crash_is_unrentable(obj)):
+            extract_obj(g, obj)
+
+
+def _Crash_extract_objs(g: GameWorld, obj: obj_data | None) -> None:
+    """Extracts obj after what it contains."""
+    from dbat.entities.extract import extract_obj
+
+    if obj is not None:
+        _Crash_extract_from(g, obj.contains.ids(), False)
+        extract_obj(g, obj)
+
+
+def _Crash_extract_norents(g: GameWorld, obj: obj_data | None) -> None:
+    from dbat.entities.extract import extract_obj
+
+    if obj is not None:
+        _Crash_extract_from(g, obj.contains.ids(), True)
+        if _Crash_is_unrentable(obj):
+            extract_obj(g, obj)
+
+
+def _Crash_extract_norent_eq(g: GameWorld, ch: char_data) -> None:
+    from dbat.entities.relocate import obj_to_char, unequip_char
+
+    for j in range(NUM_WEARS):
+        worn = ch.equipment[j]
+        if worn is None:
+            continue
+        if _Crash_is_unrentable(worn):
+            obj_to_char(g, unequip_char(g, ch, j), ch)
+        else:
+            _Crash_extract_norents(g, worn)
+
+
+def Crash_rentsave(g: GameWorld, ch: char_data, cost: int) -> None:
+    """ch's things saved as they rent (or quit), the unrentable thrown away first, and then all taken from the game."""
+    if char_is_npc(ch):
+        return
+    _Crash_extract_norent_eq(g, ch)
+    _Crash_extract_from(g, ch.carrying.ids(), True)
+    if not Crash_write_safe_file(g, ch, RENT_RENTED, cost, "rentsave"):
+        return
+    for j in range(NUM_WEARS):
+        if ch.equipment[j] is not None:
+            _Crash_extract_objs(g, ch.equipment[j])
+    _Crash_extract_from(g, ch.carrying.ids(), False)

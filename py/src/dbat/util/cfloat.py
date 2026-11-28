@@ -9,7 +9,7 @@ import math
 import struct
 from fractions import Fraction
 
-__all__ = ["FLT_MAX", "float32", "float32_of", "long_double_times"]
+__all__ = ["FLT_MAX", "float32", "float32_of", "long_double_div", "long_double_times"]
 
 FLT_MAX = float.fromhex("0x1.fffffep+127")
 
@@ -65,7 +65,13 @@ def _round_bits(exact: Fraction, bits: int) -> Fraction:
     return -r if negative else r
 
 
-def long_double_times(a: int, m: float) -> Fraction:
-    """a * m as x86-64's long double works it out: a and m held exactly (64 significant bits hold any int64), the
-    product rounded to 64 significant bits. Convert to an integer with int(), which truncates as C does."""
+def long_double_times(a: int | Fraction, m: float | Fraction) -> Fraction:
+    """a * m as x86-64's long double works it out: a and m held exactly (64 significant bits hold any int64, and a
+    Fraction is a long double already), the product rounded to 64 significant bits. Convert to an integer with
+    int(), which truncates as C does."""
     return _round_bits(Fraction(a) * Fraction(m), 64)
+
+
+def long_double_div(a: int, b: int) -> Fraction:
+    """(long double)a / (long double)b, rounded to 64 significant bits (b is not 0)."""
+    return _round_bits(Fraction(a, b), 64)

@@ -149,6 +149,12 @@ def _autosave(g: GameWorld) -> None:
         raise NotImplementedError("the heartbeat's autosave (Crash_save_all(), House_save_all()): P6")
 
 
+def _wish_sys(g: GameWorld) -> None:
+    from dbat.commands.other.dragonballs import wishSYS
+
+    wishSYS(g)
+
+
 def _check_auction(g: GameWorld) -> None:
     from dbat.commands.act_item import check_auction
 
@@ -177,7 +183,7 @@ _HEARTBEAT: tuple[_beat, ...] = (
     _beat(lambda g: PULSE_1SEC * 60 * 60, _unported("dg_log_uid_stats", "P6")),  # 1 hour
     _beat(lambda g: PULSE_2SEC, _unported("base_update and fish_update", "P6")),
     _beat(lambda g: PULSE_1SEC * 15, _unported("handle_songs", "P5")),
-    _beat(lambda g: PULSE_1SEC, _unported("wishSYS", "P5")),
+    _beat(lambda g: PULSE_1SEC, _wish_sys),
     _beat(lambda g: _ticks(g).pulse_mobile * PASSES_PER_SEC, _unported("mobile_activity", "P5")),
     _beat(lambda g: PULSE_AUCTION, _check_auction),
     _beat(lambda g: _ticks(g).pulse_idlepwd * PASSES_PER_SEC // 15, _unported("fight_stack", "P5")),  # 1 second

@@ -24,6 +24,7 @@ from dbat.consts import (
 )
 from dbat.entities.accessors import char_by_id
 from dbat.entities.character_utils import char_get_skill
+from dbat.entities.iterate import each_desc
 from dbat.entities.room_utils import room_of
 from dbat.flag_set import flag_set
 from dbat.net.output import write_to_output
@@ -41,6 +42,7 @@ __all__ = [
     "act_triple_vict_last",
     "arena_watch",
     "send_to_all",
+    "send_to_planet",
     "send_to_range",
     "send_to_room",
     "sendok",
@@ -417,3 +419,22 @@ def act_triple_vict_last(g: GameWorld, m: act_msgs, ch: char_data | None, obj: o
     act(g, m.to_char, m.hide, ch, obj, vict, act_target(act_to.actor))
     act(g, m.to_room, m.hide, ch, obj, vict, act_target(act_to.notvict))
     act(g, m.to_vict, m.hide, ch, obj, vict, act_target(act_to.vict))
+
+
+def send_to_planet(g: GameWorld, type_: int, planet: room_flag, text: str) -> None:
+    """text to everyone awake on the planet (type 0), or to those outside there who spot it."""
+    from dbat.entities.character_utils import char_get_skill, char_is_awake, char_is_outside
+    from dbat.entities.room_utils import room_flagged
+    from dbat.net.output import write_to_output
+    from dbat.util.rng import axion_dice
+
+    if not text:
+        return
+    for i in each_desc(g):
+        tch = i.character
+        if i.connected != CON_PLAYING or tch is None:
+            continue
+        if not char_is_awake(tch) or not room_flagged(g, tch.in_room, planet):
+            continue
+        if type_ == 0 or (char_is_outside(g, tch) and char_get_skill(tch, SKILL_SPOT) >= axion_dice(g, -5)):
+            write_to_output(g, i, text)

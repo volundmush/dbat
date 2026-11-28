@@ -2047,7 +2047,60 @@ commands' pending cases and 28,800 of the techniques'.
 - **The harness** now shows, when a case differs only in the RNG's final
   state, the first line of text where it parted.
 
-Next: P5f, other and misc.
+*Then:* P5f's first part is done: `commands/other/` but grapple, training
+and abilities, and `misc/rpp.cpp`. **No case differs in any driver:**
+
+| Driver | Same, after P5e | Same, now |
+|---|---|---|
+| `test_commands` | 56,335 | 69,027 |
+| `test_techniques` | 10,674 | 20,539 |
+| `test_scripts`, real data | 1,637 | none differ (not counted) |
+| `test_scripts`, synthetic | 186 | 189 |
+
+- **Ported**, a module per C++ file:
+  - `commands/other/player.py`: spar, quit, save, practice and skills,
+    visible, title, group and ungroup, split, display (the prompt),
+    bug/typo/idea, the toggles, file.
+  - `commands/other/dragonballs.py`: summon, and Shenron in the heartbeat
+    (`wishSYS`): his arrival, the wishes and their boons, and the balls
+    scattering after.
+  - `commands/other/rp.py`: rpp (the rewards menu), commune, pose, think,
+    the hints, and `log_custom`.
+  - `commands/misc/rpp.py`: preference, instill, arena, the RPP store and
+    the extra feature.
+  - `commands/other/scouter.py`: telepathy (far, link, read, or a
+    message), eavesdrop, snet, scouter (a reading, or a scan of the
+    planet), and `check_eq`.
+  - `commands/other/focus.py`: focus, its buffs and curses as a table of
+    `_focus_buff`s, and wither, yoikominminken, vigor, cure and poison.
+  - `commands/other/items.py`: create (form), recharge, srepair, upgrade
+    and augment, ingest, plant, forgery, appraise, disguise, use, value
+    (wimpy), compare, break, fix.
+- **Around them:**
+  - `systems/graph.py`: `find_first_step`, the BFS a scouter's scan uses
+    (and track and mob hunting, later). The rooms it walks keep their
+    `bfs_mark`, as the C++'s do.
+  - `can_kill` (character_utils), the checks before any attack: focus
+    and ingest use it, and with it the technique cases matching nearly doubled.
+  - `know_skill`, `null_affect`, `incCurLF`, `incCurHealth`,
+    `char_in_zone`; `die_follower`, the `char_*_toggle`s and class and
+    race abbreviations; `send_to_planet`; `Crash_rentsave` and what it
+    takes off a character.
+  - `util/cfloat.py`: `long_double_div`. A scouter's stamina reading is
+    a `long double` percentage, so the quotient and the product are each
+    rounded to 64 bits, as `long_double_times` does.
+  - `tools/fix_imports.py` now passes over a name a module only imports
+    (`dataclass`, `Callable`), and prefers `dbat.net.messages` for
+    `act_msgs`.
+- **Still raising:**
+  - starting a fight (`set_fighting`) and dying: quitting while
+    unconscious, poisoning an NPC, a majin's ingesting (P5h);
+  - a magic item's spell (`mag_objectmagic`, P5h);
+  - custom equipment and restringing from rpp, which open the custom
+    object editor (P6).
+- **Next in P5f:** grapple, training and abilities; then misc (songs,
+  crafting, techniques).
+
 
 ### 9.2 Step 2 phases
 
