@@ -47,6 +47,7 @@ from dbat.consts import (
     CLASS_TSUNA,
     CON_MENU,
     CON_PLAYING,
+    DRUNK,
     INTRO_FILE,
     LOG_BRF,
     NUM_WEARS,
@@ -69,6 +70,7 @@ from dbat.consts import (
     RACE_KANASSAN,
     RACE_KONATSU,
     RACE_MAJIN,
+    RACE_MECHANICAL,
     RACE_MUTANT,
     RACE_NAMEK,
     RACE_OGRE,
@@ -92,12 +94,21 @@ from dbat.consts import (
     SIZE_MEDIUM,
     SIZE_SMALL,
     SIZE_TINY,
+    SKILL_ELBOW,
     SKILL_ESCAPE_ARTIST,
     SKILL_FIRST,
+    SKILL_HEELDROP,
+    SKILL_KICK,
+    SKILL_KNEE,
     SKILL_LANG_COMMON,
     SKILL_POSE,
+    SKILL_PUNCH,
     SKILL_PURSUIT,
+    SKILL_ROUNDHOUSE,
+    SKILL_SLAM,
+    SKILL_STYLE,
     SKILL_TABLE_SIZE,
+    SKILL_UPPERCUT,
     SKILL_WARP,
     SPELL_POISON,
     WEAR_WIELD1,
@@ -136,6 +147,7 @@ from dbat.entities.accessors import (
     char_get_blocked,
     char_get_bonuses,
     char_get_carry_weight,
+    char_get_conditions,
     char_get_droom,
     char_get_equipment,
     char_get_fighting,
@@ -211,7 +223,9 @@ __all__ = [
     "assign_affect",
     "block_calc",
     "calcGravCost",
+    "can_grav",
     "can_kill",
+    "chance_to_hit",
     "char_adm_flagged",
     "char_aff_flagged",
     "char_aff_set",
@@ -319,6 +333,7 @@ __all__ = [
     "char_is_loremaster",
     "char_is_majin",
     "char_is_male",
+    "char_is_mechanical",
     "char_is_mob",
     "char_is_mutant",
     "char_is_mystic_theurge",
@@ -454,6 +469,7 @@ __all__ = [
     "obj_fname_for",
     "obj_shortdesc_for",
     "pcost",
+    "physical_cost",
     "planet_check",
     "playing_song",
     "purge_homing",
@@ -481,6 +497,7 @@ __all__ = [
     "sensei_location_id",
     "sensei_start_room",
     "setCurHealth",
+    "setStatusKnockedOut",
     "speednar",
     "stop_follower",
     "teleport_to",
@@ -4114,3 +4131,87 @@ def handle_speed(g: GameWorld, ch: char_data | None, vict: char_data | None) -> 
 def setCurHealth(ch: char_data, amt: int) -> int:
     """Changes nothing: the legacy hit field this stored into no longer exists."""
     return max(0, abs(amt))
+
+
+# What each strike costs in stamina, as a 1/this share of the max PL
+_PHYSICAL_COSTS = {
+    SKILL_PUNCH: 500, SKILL_KICK: 350, SKILL_ELBOW: 400, SKILL_KNEE: 300, SKILL_UPPERCUT: 200, SKILL_ROUNDHOUSE: 150,
+    SKILL_HEELDROP: 80, SKILL_SLAM: 90,
+}  # fmt: skip
+
+
+def physical_cost(g: GameWorld, ch: char_data, skill: int) -> int:
+    share = _PHYSICAL_COSTS.get(skill)
+    result = cdiv(getEffMaxPL(g, ch), share) if share is not None else 0
+
+    cou1 = 1 + rand_number(g, 1, 20)
+    cou2 = cou1 + rand_number(g, 1, 6)
+
+    result += rand_number(g, cou1, cou2)
+
+    style = char_get_skills_base(ch, SKILL_STYLE)
+    if style >= 100:
+        result = int(result - result * 0.4)
+    elif style >= 75:
+        if char_is_tsuna(ch):
+            result = int(result - result * 0.40)
+        elif char_is_tapion(ch) and skill in (SKILL_PUNCH, SKILL_KICK):
+            result = int(result - result * 0.35)
+        elif char_is_jinto(ch):
+            result = int(result - result * (0.45 if char_get_skills_base(ch, skill) >= 100 else 0.25))
+        else:
+            result = int(result - result * 0.25)
+    elif style >= 50:
+        result = int(result - result * 0.25)
+
+    if char_is_android(ch):
+        result = int(result * 0.25)
+
+    return result
+
+
+# The PL a fighter needs to move in each gravity (a bardock or an npc in 10 needs none)
+_GRAV_NEEDS = {
+    10: 5000, 20: 20000, 30: 50000, 40: 100000, 50: 200000, 100: 400000, 200: 1000000, 300: 5000000, 400: 8000000,
+    500: 15000000, 1000: 25000000, 5000: 100000000, 10000: 200000000,
+}  # fmt: skip
+
+
+def can_grav(g: GameWorld, ch: char_data) -> bool:
+    """Gravity Related"""
+    from dbat.entities.room_utils import room_get_gravity
+
+    grav = room_get_gravity(g, ch.in_room)
+    need = _GRAV_NEEDS.get(grav)
+    if (
+        need is not None
+        and getEffMaxPL(g, ch) < need
+        and (grav != 10 or (not char_is_bardock(ch) and not char_is_npc(ch)))
+    ):
+        send_to_char(g, ch, "You are hardly able to move in this gravity!\r\n")
+        return False
+    return True
+
+
+def chance_to_hit(g: GameWorld, ch: char_data) -> int:
+    num = axion_dice(g, 0)
+
+    if char_is_npc(ch):
+        return num
+
+    if char_get_conditions(g, ch, DRUNK) > 4:
+        num += char_get_conditions(g, ch, DRUNK)
+
+    return num
+
+
+def setStatusKnockedOut(ch: char_data) -> None:
+    char_aff_set(ch, aff_flag.knocked, True)
+    if char_aff_flagged(ch, aff_flag.flying):
+        char_aff_set(ch, aff_flag.flying, False)
+        ch.altitude = 0
+    ch.position = POS_SLEEPING
+
+
+def char_is_mechanical(ch: char_data) -> bool:
+    return ch.race == RACE_MECHANICAL

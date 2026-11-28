@@ -37,6 +37,7 @@ __all__ = [
     "obj_container_flags",
     "obj_extra_flagged",
     "obj_extra_set",
+    "obj_extra_toggle",
     "obj_get_sbinfo",
     "obj_get_spec",
     "obj_is_corpse",
@@ -264,3 +265,8 @@ def obj_get_spec(g: GameWorld, obj: obj_data) -> object | None:
         return None
     ix = obj_index_of(g, obj.item_number)
     return ix.func if ix is not None else None
+
+
+def obj_extra_toggle(obj: obj_data, flag: extra_flag) -> bool:
+    obj.extra_flags.toggle(flag)
+    return obj.extra_flags.test(flag)

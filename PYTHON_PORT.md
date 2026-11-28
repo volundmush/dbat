@@ -2325,6 +2325,53 @@ barely move yet. **No case differs in any driver:**
   `offense` directory: the strike, ki and area attack engines and their
   tables); then magic, spells and `mobact`.
 
+*Then:* P5h's third part is done: the attacks. **No case differs in any
+driver:**
+
+| Driver | Same, after part 2 | Same, now |
+|---|---|---|
+| `test_commands` | 104,767 | 114,115 |
+| `test_techniques` | 34,673 | 308,659 |
+| `test_scripts`, real data | none differ | none differ (not counted) |
+| `test_scripts`, synthetic | 194 | 194 |
+
+The techniques driver is nearly done: 625 cases are pending, none on an
+attack (postmasters, auctions, extra descriptions and other P5i pieces,
+and P6's editor and sockets).
+
+- **Ported:**
+  - `commands/offense/`, the engines: `strike.py` (`perform_strike`),
+    `ki_attack.py` (`perform_ki_attack`), `area.py`
+    (`perform_area_attack`), each attack a frozen dataclass of messages
+    and hooks, as the C++'s `strike_attack`, `ki_attack` and
+    `area_attack` are.
+  - Their tables and hooks: `melee.py`, `melee_special.py`, `slashes.py`,
+    `beams.py`, `special_beams.py`, `kiballs.py`, `kiblasts.py`,
+    `barrages.py`; weapon attacks (`attack.py`) and charge, powerup,
+    rescue, assist, kill and flee (`general.py`).
+  - `commands/act_attack.py` (`act.attack.cpp`): the attacks it defines
+    with the engines, the beasts' attacks, light grenade, energize,
+    combine, throw, self destruct, spiral.
+  - Around them: `physical_cost`, `can_grav`, `chance_to_hit`,
+    `setStatusKnockedOut`, `char_is_mechanical`, `obj_extra_toggle`, and
+    combat's `handle_defender` and `handle_disarm`.
+- **How:** the tables were converted from the C++'s designated
+  initializers by a script; the hooks and the commands written by hand or
+  checked line by line against the C++. A second script checked that
+  every string of each C++ file is in its Python module (it is, for all
+  eleven). Hooks that take an int by reference (`steady`, `defend`) give
+  the new value back.
+- **Caught by the drivers:** koteiru aimed at an object crashed, in its
+  hook run after paying, which also runs for objects: it read the victim
+  before seeing that there was none (the C++ checks first). Water razor's
+  hook had the same fault. 432 cases, all fixed.
+- **Quirks kept** (noted in the code): light grenade's "DGE" line left
+  from debugging; a gun in the off hand alone is free; combine looks the
+  attack up by the first name in it, so two-word attacks are never
+  found; self destruct dies before its flags are cleared; flee reads the
+  skill of whoever the fleer absorbs when someone absorbs the fleer.
+- **Next in P5h:** magic, spells and `mobact`.
+
 
 ### 9.2 Step 2 phases
 

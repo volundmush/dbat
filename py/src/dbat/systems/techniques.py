@@ -239,7 +239,7 @@ _INSIDE = (
 
 
 def tech_impact_scenery(
-    g: GameWorld, ch: char_data, vict: char_data, where: room_vnum | None, lava: int, water_too: bool = False
+    g: GameWorld, ch: char_data, vict: char_data | None, where: room_vnum | None, lava: int, water_too: bool = False
 ) -> None:
     def show(sc: tuple[str, str]) -> None:
         if not sc[0]:

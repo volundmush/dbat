@@ -165,6 +165,7 @@ from dbat.entities.accessors import (
     char_get_combo,
     char_get_conditions,
     char_get_death_type,
+    char_get_defender,
     char_get_equipment,
     char_get_exp,
     char_get_fighting,
@@ -370,7 +371,9 @@ __all__ = [
     "dodge_ki",
     "gun_dam",
     "handle_cooldown",
+    "handle_defender",
     "handle_defense",
+    "handle_disarm",
     "handle_dodge",
     "handle_knockdown",
     "handle_multihit",
@@ -7065,3 +7068,226 @@ def _spar_gain(g: GameWorld, ch: char_data | None, vict: char_data | None, type_
                     "@RYou need at least {:d} Practice Sessions in order to gain while sparring here.@n\r\n",
                     pscost,
                 )
+
+
+def handle_defender(g: GameWorld, vict: char_data, ch: char_data) -> bool:
+    """Whether vict's defender steps in to take the attack aimed at them."""
+    result = False
+
+    defender = char_get_defender(g, vict)
+    if defender is not None:
+        defnum = int((char_get_speedi(g, defender) * 0.01) * rand_number(g, -10, 10))
+        chnum = int((char_get_speedi(g, ch) * 0.01) * rand_number(g, -5, 10))
+        if (
+            char_get_speedi(g, defender) + defnum > char_get_speedi(g, ch) + chnum
+            and defender.in_room == vict.in_room
+            and defender.position > POS_SITTING
+        ):
+            act(
+                g,
+                "@YYou move to and manage to intercept the attack aimed at @y$N@Y!@n",
+                True,
+                defender,
+                None,
+                vict,
+                act_target(act_to.actor),
+            )
+            act(
+                g,
+                "@y$n@Y moves to and manages to intercept the attack aimed at YOU!@n",
+                True,
+                defender,
+                None,
+                vict,
+                act_target(act_to.vict),
+            )
+            act(
+                g,
+                "@y$n@Y moves to and manages to intercept the attack aimed at @y$N@Y!@n",
+                True,
+                defender,
+                None,
+                vict,
+                act_target(act_to.notvict),
+            )
+            result = True
+        elif defender.in_room == vict.in_room and defender.position > POS_SITTING:
+            act(
+                g,
+                "@YYou move to intercept the attack aimed at @y$N@Y, but just not fast enough!@n",
+                True,
+                defender,
+                None,
+                vict,
+                act_target(act_to.actor),
+            )
+            act(
+                g,
+                "@y$n@Y moves to intercept the attack aimed at YOU, but $e wasn't fast enough!@n",
+                True,
+                defender,
+                None,
+                vict,
+                act_target(act_to.vict),
+            )
+            act(
+                g,
+                "@y$n@Y moves to intercept the attack aimed at @y$N@Y, but $e wasn't fast enough!@n",
+                True,
+                defender,
+                None,
+                vict,
+                act_target(act_to.notvict),
+            )
+
+    return result
+
+
+def handle_disarm(g: GameWorld, ch: char_data, vict: char_data) -> None:
+    roll1 = rand_number(g, -10, 10)
+    roll2 = rand_number(g, -10, 10)
+    handled = False
+    roll1 += char_get_aff_abils_str(ch) + char_get_aff_abils_dex(ch)
+    roll2 += char_get_aff_abils_str(vict) + char_get_aff_abils_dex(vict)
+
+    if not char_is_npc(ch) and char_plr_flagged(ch, player_flag.thandw):
+        roll1 += 5
+
+    if rand_number(g, 1, 100) <= 50 and not char_is_konatsu(ch):
+        roll1 = -500
+    elif rand_number(g, 1, 100) <= 75:
+        roll1 = int(roll1 * 1.5)
+
+    if char_is_konatsu(vict):
+        roll1 = int(roll1 * 0.75)
+
+    if char_get_skill(ch, SKILL_HANDLING) >= axion_dice(g, 10):
+        handled = True
+
+    if roll1 < roll2:
+        wield1 = char_get_equipment(ch, WEAR_WIELD1)
+        wield2 = char_get_equipment(ch, WEAR_WIELD2)
+        if wield1 is not None and not handled:
+            obj = wield1
+            act(
+                g,
+                "@y$N@Y manages to disarm you! The @w$p@Y falls from your grasp!@n",
+                True,
+                ch,
+                obj,
+                vict,
+                act_target(act_to.actor),
+            )
+            act(
+                g,
+                "@y$N@Y manages to disarm @R$n@Y! The @w$p@Y falls from $s grasp!@n",
+                True,
+                ch,
+                obj,
+                vict,
+                act_target(act_to.notvict),
+            )
+            act(
+                g,
+                "@YYou manage to disarm @R$n@Y! The @w$p@Y falls from $s grasp!@n",
+                True,
+                ch,
+                obj,
+                vict,
+                act_target(act_to.vict),
+            )
+            perform_remove(g, ch, 16)
+            if obj_get_vnum(g, obj) != obj_vnum(20098):
+                obj_from_char(g, obj)
+                obj_to_room(g, obj, ch.in_room)
+        elif wield1 is not None and handled:
+            obj = wield1
+            act(
+                g,
+                "@y$N@Y almosts disarms you, but your handling of @w$p@Y saves it from slipping from your grasp!@n",
+                True,
+                ch,
+                obj,
+                vict,
+                act_target(act_to.actor),
+            )
+            act(
+                g,
+                "@y$N@Y almost disarms @R$n@Y, but $s handling of @w$p@Y saves it from slipping from $s grasp!@n",
+                True,
+                ch,
+                obj,
+                vict,
+                act_target(act_to.notvict),
+            )
+            act(
+                g,
+                "@YYou almost disarm @R$n@Y, but $s handling of @w$p@Y saves it from slipping from $s grasp!@n",
+                True,
+                ch,
+                obj,
+                vict,
+                act_target(act_to.vict),
+            )
+        elif wield2 is not None and handled:
+            obj = wield2
+            act(
+                g,
+                "@y$N@Y almosts disarms you, but your handling of @w$p@Y saves it from slipping from your grasp!@n",
+                True,
+                ch,
+                obj,
+                vict,
+                act_target(act_to.actor),
+            )
+            act(
+                g,
+                "@y$N@Y almost disarms @R$n@Y, but $s handling of @w$p@Y saves it from slipping from $s grasp!@n",
+                True,
+                ch,
+                obj,
+                vict,
+                act_target(act_to.notvict),
+            )
+            act(
+                g,
+                "@YYou almost disarm @R$n@Y, but $s handling of @w$p@Y saves it from slipping from $s grasp!@n",
+                True,
+                ch,
+                obj,
+                vict,
+                act_target(act_to.vict),
+            )
+        elif wield2 is not None:
+            obj = wield2
+            act(
+                g,
+                "@y$N@Y manages to disarm you! The @w$p@Y falls from your grasp!@n",
+                True,
+                ch,
+                obj,
+                vict,
+                act_target(act_to.actor),
+            )
+            act(
+                g,
+                "@y$N@Y manages to disarm @R$n@Y! The @w$p@Y falls from $s grasp!@n",
+                True,
+                ch,
+                obj,
+                vict,
+                act_target(act_to.notvict),
+            )
+            act(
+                g,
+                "@YYou manage to disarm @R$n@Y! The @w$p@Y falls from $s grasp!@n",
+                True,
+                ch,
+                obj,
+                vict,
+                act_target(act_to.vict),
+            )
+            perform_remove(g, ch, 17)
+            if obj_get_vnum(g, obj) != obj_vnum(20098):
+                obj_from_char(g, obj)
+                obj_to_room(g, obj, ch.in_room)
