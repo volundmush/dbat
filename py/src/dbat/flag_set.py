@@ -205,7 +205,7 @@ def flag_by_name[E: flag_family](family: type[E], name: str) -> E | None:
     return None
 
 
-def flag_names(s: flag_set[flag_family]) -> str:
+def flag_names[E: flag_family](s: flag_set[E]) -> str:
     """The names of the flags set, each followed by a space but the last ("None " if there are none), those with no
     name left out: what sprintbitarray() gave."""
     names = _names(s.family)
@@ -213,7 +213,7 @@ def flag_names(s: flag_set[flag_family]) -> str:
     return " ".join(out) if out else "None "
 
 
-def flag_mask_names(s: flag_set[flag_family]) -> str:
+def flag_mask_names[E: flag_family](s: flag_set[E]) -> str:
     """What sprintbit() gave, for the single-word families: the names of word 0's bits, each followed by a space but
     the last ("None " if none are set), a bit past the names as UNDEFINED."""
     names = _names(s.family)

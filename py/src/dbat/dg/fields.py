@@ -322,7 +322,10 @@ def _move(q: field_query, c: char_data) -> str:
 
 def _exp(q: field_query, c: char_data) -> str:
     if q.has_arg():
-        _p5("exp")  # gain_exp()
+        from dbat.io.reader import c_atoll
+        from dbat.systems.local_limits import gain_exp
+
+        gain_exp(q.g, c, min(c_atoll(q.subfield), 2100000000))
     return _number(c.exp)
 
 

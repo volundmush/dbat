@@ -50,8 +50,8 @@ postmaster = _not_ported("postmaster")
 
 
 def shop_keeper(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) -> bool:
-    """(shop.cpp) A shopkeeper's commands: buying, selling, valuing, listing, appraising, and stealing. Ported as far
-    as telling whether the command is one of them; the shopping itself comes with the commands (P5)."""
+    """(shop.cpp) A shopkeeper's commands: buying, selling, valuing, listing, appraising, and stealing (systems.shop
+    does them)."""
     from dbat.entities.character_utils import char_is_awake
     from dbat.structs import char_data as _char_data
 
@@ -70,14 +70,13 @@ def shop_keeper(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str
         return False
     if not char_is_awake(keeper):
         return False
-    if g.complete_cmd_info[cmd].command in ("steal", "buy", "sell", "value", "list", "appraise"):
-        raise NotImplementedError("shopping (shopping_buy() and the rest): P5")
-    return False
+    from dbat.systems.shop import shop_command  # shop assigns this as the keepers' procedure
+
+    return shop_command(g, ch, keeper, shop, cmd, argument)
 
 
 def guild(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) -> bool:
-    """(guild.cpp) A guildmaster's commands: practice, gain, forget, study, grand. Ported as far as telling whether the
-    command is one of them; the training itself comes with the commands (P5)."""
+    """(guild.cpp) A guildmaster's commands: practice, gain, forget, study, grand (systems.guild does them)."""
     from dbat.entities.character_utils import char_is_awake
     from dbat.structs import char_data as _char_data
 
@@ -91,6 +90,6 @@ def guild(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) -> b
     # Is the GM able to train?
     if not char_is_awake(keeper):
         return False
-    if g.complete_cmd_info[cmd].command not in ("practice", "gain", "forget", "study", "grand"):
-        return False
-    raise NotImplementedError("training at a guild (is_guild_ok(), handle_practice() and the rest): P5")
+    from dbat.systems.guild import guild_command  # guild assigns this as the masters' procedure
+
+    return guild_command(g, ch, keeper, guild_nr, cmd, argument)

@@ -17,7 +17,7 @@ from dbat.consts import (
     room_flag,
 )
 from dbat.registry import id_list
-from dbat.structs import GameWorld, room_data, room_direction_data, zone_data
+from dbat.structs import GameWorld, extra_descr_data, room_data, room_direction_data, zone_data
 from dbat.util.cint import int8
 from dbat.vnum import obj_vnum, raw_or_none, room_vnum
 
@@ -25,6 +25,7 @@ __all__ = [
     "cook_element",
     "num_pc_in_room",
     "room_contents_slot",
+    "room_ex_description",
     "room_exit_flagged",
     "room_flagged",
     "room_get_dir_option",
@@ -216,3 +217,9 @@ def room_get_geffect(g: GameWorld, room: room_vnum | None) -> int:
 def room_get_gravity(g: GameWorld, room: room_vnum | None) -> int:
     r = room_of(g, room)
     return r.gravity if r is not None else 0
+
+
+def room_ex_description(g: GameWorld, room: room_vnum | None) -> list[extra_descr_data]:
+    """(room_get_ex_description(g, room)) The room's extra descriptions; none for no room."""
+    r = room_of(g, room)
+    return r.ex_description if r is not None else []

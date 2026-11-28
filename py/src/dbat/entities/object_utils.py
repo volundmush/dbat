@@ -3,12 +3,35 @@ generated: dbat.entities.accessors)."""
 
 from __future__ import annotations
 
-from dbat.consts import aff_flag, container_flag, extra_flag, wear_flag
+from dbat.consts import (
+    ITEM_ARMOR,
+    ITEM_MONEY,
+    ITEM_WEAPON,
+    MATERIAL_GOLD,
+    VAL_ALL_HEALTH,
+    VAL_ALL_MAXHEALTH,
+    VAL_ARMOR_APPLYAC,
+    VAL_MONEY_SIZE,
+    VAL_WEAPON_DAMDICE,
+    VAL_WEAPON_DAMSIZE,
+    aff_flag,
+    container_flag,
+    extra_flag,
+    wear_flag,
+)
+from dbat.entities.accessors import obj_get_type_flag, obj_get_value, obj_set_cost, obj_set_type_flag, obj_set_value
 from dbat.flag_set import flag_set
-from dbat.structs import GameWorld, obj_data, obj_spellbook_spell
+from dbat.structs import GameWorld, extra_descr_data, obj_data, obj_spellbook_spell
+from dbat.util.cint import cdiv, int32
+from dbat.util.formatting import str_format
+from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
+from dbat.util.stringutils import CAP
 
 __all__ = [
+    "create_money",
+    "is_better",
+    "money_desc",
     "obj_aff_flagged",
     "obj_aff_set",
     "obj_container_flags",
@@ -19,6 +42,7 @@ __all__ = [
     "obj_sana",
     "obj_val_flagged",
     "obj_wear_flagged",
+    "obj_wear_set",
     "randomize_eq",
     "wearable_obj",
 ]
@@ -141,3 +165,91 @@ def obj_aff_flagged(obj: obj_data, flag: aff_flag) -> bool:
 
 def obj_wear_flagged(obj: obj_data, part: wear_flag) -> bool:
     return obj.wear_flags.test(part)
+
+
+# The words for a pile of money, by how much it is at most
+_PILES: tuple[tuple[int, str], ...] = (
+    (1, "a single zenni"),
+    (10, "a tiny pile of zenni"),
+    (20, "a handful of zenni"),
+    (75, "a little pile of zenni"),
+    (150, "a small pile of zenni"),
+    (250, "a pile of zenni"),
+    (500, "a big pile of zenni"),
+    (1000, "a large heap of zenni"),
+    (5000, "a huge mound of zenni"),
+    (10000, "an enormous mound of zenni"),
+    (15000, "a small mountain of zenni"),
+    (20000, "a mountain of zenni"),
+    (25000, "a huge mountain of zenni"),
+    (50000, "an enormous mountain of zenni"),
+)
+
+
+def money_desc(amount: int) -> str:
+    if amount <= 0:
+        mud_log("SYSERR: Try to create negative or 0 money ({:d}).", amount)
+        return ""  # every caller has checked amount > 0 already
+    return next((desc for limit, desc in _PILES if amount <= limit), "an absolutely colossal mountain of zenni")
+
+
+def create_money(g: GameWorld, amount: int) -> obj_data | None:
+    """A pile of so much money, made from nothing (no prototype)."""
+    from dbat.entities.objects import create_obj
+
+    if amount <= 0:
+        mud_log("SYSERR: Try to create negative or 0 money. ({:d})", amount)
+        return None
+    obj = create_obj(g)
+    descr = extra_descr_data()
+
+    obj.name = "zenni money"
+    descr.keyword = "zenni money"
+    if amount == 1:
+        obj.short_description = "a single zenni"
+        obj.description = "One miserable zenni is lying here"
+        descr.description = "It's just one miserable little zenni."
+    else:
+        obj.short_description = money_desc(amount)
+        obj.description = CAP(str_format("{} is lying here", money_desc(amount)))
+        if amount < 10:
+            descr.description = str_format("There is {:d} zenni.", amount)
+        elif amount < 100:
+            descr.description = str_format("There is about {:d} zenni.", 10 * cdiv(amount, 10))
+        elif amount < 1000:
+            descr.description = str_format("It looks to be about {:d} zenni.", 100 * cdiv(amount, 100))
+        elif amount < 100000:
+            descr.description = str_format(
+                "You guess there is, maybe, {:d} zenni.",
+                1000 * (cdiv(amount, 1000) + rand_number(g, 0, cdiv(amount, 1000))),
+            )
+        else:
+            descr.description = "There are is LOT of zenni."
+
+    obj.ex_description = [descr]
+    obj_set_type_flag(obj, ITEM_MONEY)
+    obj_set_value(obj, 7, MATERIAL_GOLD)
+    obj_set_value(obj, VAL_ALL_MAXHEALTH, 100)
+    obj_set_value(obj, VAL_ALL_HEALTH, 100)
+    obj.wear_flags = flag_set(wear_flag)
+    obj_wear_set(obj, wear_flag.take, True)
+    obj_set_value(obj, VAL_MONEY_SIZE, amount)
+    obj_set_cost(obj, amount)
+    obj.item_number = None
+    return obj
+
+
+def obj_wear_set(obj: obj_data, part: wear_flag, on: bool) -> None:
+    obj.wear_flags.set(part, on)
+
+
+def is_better(obj: obj_data, obj2: obj_data) -> bool:
+    """Whether obj is better armour (by its AC) or a better weapon (by its dice) than obj2."""
+    value1 = value2 = 0
+    if obj_get_type_flag(obj) == ITEM_ARMOR:
+        value1 = obj_get_value(obj, VAL_ARMOR_APPLYAC)
+        value2 = obj_get_value(obj2, VAL_ARMOR_APPLYAC)
+    elif obj_get_type_flag(obj) == ITEM_WEAPON:
+        value1 = int32((1 + obj_get_value(obj, VAL_WEAPON_DAMSIZE)) * obj_get_value(obj, VAL_WEAPON_DAMDICE))
+        value2 = int32((1 + obj_get_value(obj2, VAL_WEAPON_DAMSIZE)) * obj_get_value(obj2, VAL_WEAPON_DAMDICE))
+    return value1 > value2

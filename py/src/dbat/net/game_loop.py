@@ -149,6 +149,18 @@ def _autosave(g: GameWorld) -> None:
         raise NotImplementedError("the heartbeat's autosave (Crash_save_all(), House_save_all()): P6")
 
 
+def _check_auction(g: GameWorld) -> None:
+    from dbat.commands.act_item import check_auction
+
+    check_auction(g)
+
+
+def _timed_dt(g: GameWorld) -> None:
+    from dbat.systems.local_limits import timed_dt
+
+    timed_dt(g, None)
+
+
 def _timesave(g: GameWorld) -> None:
     from dbat.db.etc.time_file import save_mud_time
 
@@ -167,7 +179,7 @@ _HEARTBEAT: tuple[_beat, ...] = (
     _beat(lambda g: PULSE_1SEC * 15, _unported("handle_songs", "P5")),
     _beat(lambda g: PULSE_1SEC, _unported("wishSYS", "P5")),
     _beat(lambda g: _ticks(g).pulse_mobile * PASSES_PER_SEC, _unported("mobile_activity", "P5")),
-    _beat(lambda g: PULSE_AUCTION, _unported("check_auction", "P5")),
+    _beat(lambda g: PULSE_AUCTION, _check_auction),
     _beat(lambda g: _ticks(g).pulse_idlepwd * PASSES_PER_SEC // 15, _unported("fight_stack", "P5")),  # 1 second
     _beat(
         lambda g: (_ticks(g).pulse_idlepwd * PASSES_PER_SEC // 15) * 2,
@@ -179,7 +191,7 @@ _HEARTBEAT: tuple[_beat, ...] = (
     _beat(lambda g: _ticks(g).pulse_autosave * PASSES_PER_SEC, _autosave, lambda g: g.config_info.csd.auto_save),
     _beat(lambda g: _ticks(g).pulse_sanity * 300 * PASSES_PER_SEC, _unported("record_usage", "P6")),
     _beat(lambda g: _ticks(g).pulse_timesave * 900 * PASSES_PER_SEC, _timesave),
-    _beat(lambda g: 30 * PASSES_PER_SEC, _unported("timed_dt", "P5")),
+    _beat(lambda g: 30 * PASSES_PER_SEC, _timed_dt),
     _beat(lambda g: 1, _finish_extractions),  # Every pulse! Don't want them to stink the place up...
 )
 

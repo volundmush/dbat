@@ -76,6 +76,7 @@ from dbat.consts import (
     exit_flag,
     player_flag,
 )
+from dbat.db.boards import board_display_msg, board_vnum_of, show_board
 from dbat.entities.character_utils import char_can_see_in_dark, char_get_name, char_plr_flagged, send_to_char
 from dbat.entities.room_utils import room_is_dark
 from dbat.name_table import name_table
@@ -878,11 +879,11 @@ def _read_board(g: GameWorld, ch: char_data, arg: str) -> None:
         return
     # "read 5" or "read 4.mail": a period means a name
     if isname(number, obj.name):
-        raise NotImplementedError("a board's messages (show_board()): P5e")
-    if not is_digit(number[0]) or not parse_int(number) or "." in number:
+        show_board(g, board_vnum_of(g, obj), ch)
+    elif not is_digit(number[0]) or not parse_int(number) or "." in number:
         _look_at_target(g, ch, number + " " + rest, False)
     else:
-        raise NotImplementedError("a board's message (board_display_msg()): P5e")
+        board_display_msg(g, board_vnum_of(g, obj), ch, parse_int(number))
 
 
 def _look_at_target(g: GameWorld, ch: char_data, arg: str, cmread: bool) -> None:
@@ -966,10 +967,11 @@ def _look_at_target(g: GameWorld, ch: char_data, arg: str, cmread: bool) -> None
         if i != fnum:
             continue
         if item.type_flag == c.ITEM_BOARD:
-            raise NotImplementedError("a board's messages (show_board()): P5e")
-        send_to_char(g, ch, "{}", desc)
-        if isname(arg, item.name):
-            _tell_of_item(g, ch, item, True)
+            show_board(g, board_vnum_of(g, item), ch)
+        else:
+            send_to_char(g, ch, "{}", desc)
+            if isname(arg, item.name):
+                _tell_of_item(g, ch, item, True)
         found = True
     for thing in room_contents(g, ch.in_room):
         if found:
@@ -983,9 +985,10 @@ def _look_at_target(g: GameWorld, ch: char_data, arg: str, cmread: bool) -> None
         if i != fnum:
             continue
         if thing.type_flag == c.ITEM_BOARD:
-            raise NotImplementedError("a board's messages (show_board()): P5e")
-        send_to_char(g, ch, "{}", desc)
-        _tell_of_thing(g, ch, thing)
+            show_board(g, board_vnum_of(g, thing), ch)
+        else:
+            send_to_char(g, ch, "{}", desc)
+            _tell_of_thing(g, ch, thing)
         found = True
 
     # If an object was found back in generic_find

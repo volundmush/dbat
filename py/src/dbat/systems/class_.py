@@ -167,6 +167,7 @@ __all__ = [
     "birth_age",
     "dex_mod_capped",
     "do_start",
+    "highest_skill_value",
     "invalid_class",
     "level_exp",
     "max_age",
@@ -808,3 +809,16 @@ def dex_mod_capped(ch: char_data) -> int:
     if armor is not None and armor.type_flag == ITEM_ARMOR:
         mod = min(mod, armor.value[VAL_ARMOR_MAXDEXMOD])
     return mod
+
+
+def highest_skill_value(level: int, type_: int) -> int:
+    """The most a skill can be practiced to at a level."""
+    if level >= 60:
+        return 100
+    if level >= 20:
+        return level + 40
+    if level >= 10:
+        return level + 30
+    if level >= 1:
+        return level + 25
+    return 0

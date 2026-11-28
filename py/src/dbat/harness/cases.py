@@ -8,8 +8,10 @@ or pending (it reached code not yet ported), or a crash of the port's own.
 
 from __future__ import annotations
 
+import io
 import os
 import re
+import sys
 import traceback
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -33,6 +35,18 @@ class Outcome:
     text: str
 
 
+class _Into(io.TextIOBase):
+    """A text stream that appends what is written to a list."""
+
+    def __init__(self, out: list[str]) -> None:
+        super().__init__()
+        self._out = out
+
+    def write(self, s: str) -> int:
+        self._out.append(s)
+        return len(s)
+
+
 def fork_case(play: Callable[[list[str]], None]) -> Outcome:
     """Runs play(out) in a forked process; what it appends to out is what the case wrote."""
     r, w = os.pipe()
@@ -41,6 +55,8 @@ def fork_case(play: Callable[[list[str]], None]) -> Outcome:
         os.close(r)
         out: list[str] = []
         code = 0
+        # what the case prints goes in its record, as the C++ driver points stdout and stderr at the case's report
+        sys.stdout = sys.stderr = _Into(out)
         try:
             play(out)
             status = "ok"
@@ -122,6 +138,11 @@ class Tally:
         self._note(f"{what}: differs at line {i + 1}")
         self._note(f"  C++:    {a[i] if i < len(a) else '(none)'!r}")
         self._note(f"  Python: {b[i] if i < len(b) else '(none)'!r}")
+        if i < len(a) and a[i].startswith("rng "):  # the RNG ended elsewhere: where did the text first part?
+            j = next((k for k, (x, y) in enumerate(zip(a, b, strict=False)) if k > i and x != y), None)
+            if j is not None:
+                self._note(f"  then at line {j + 1}, C++:    {a[j]!r}")
+                self._note(f"  then at line {j + 1}, Python: {b[j]!r}")
 
     def _note(self, line: str) -> None:
         if len(self.report) < self.max_reported:

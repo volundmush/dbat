@@ -14,14 +14,17 @@ from dbat.dg.dg_lookup import char_register
 from dbat.entities.accessors import (
     char_get_conditions,
     char_get_load_room,
+    char_get_master,
     char_set_conditions,
     char_set_invis_level,
 )
 from dbat.entities.character_utils import (
+    add_follower,
     char_aff_flagged,
     char_aff_set,
     char_get_level,
     char_get_skill,
+    char_get_speedcalc,
     char_has_genome,
     char_is_android,
     char_is_bio,
@@ -29,14 +32,17 @@ from dbat.entities.character_utils import (
     char_is_icer,
     char_is_mutant,
     char_is_namek,
+    char_is_npc,
     char_moon_ok,
     char_plr_flagged,
     char_plr_set,
     char_set_skills_base,
+    circle_follow,
     read_sense_memory,
     senseCreate,
 )
 from dbat.entities.characters import reset_char
+from dbat.entities.iterate import each_char
 from dbat.entities.relocate import char_to_room
 from dbat.entities.room_utils import room_of
 from dbat.io.writer import text_writer
@@ -93,14 +99,15 @@ def place_player(g: GameWorld, d: descriptor_data) -> int:
     assert ch.player_specials is not None
     ch.player_specials.host = d.host
     read_saved_vars(ch)
-    for _, check in list(g.characters.visit()):
+    for check in each_char(g):
         if (
-            not check.master_uid
-            and check.player_specials is None
+            char_get_master(g, check) is None
+            and char_is_npc(check)
             and check.master_id == ch.idnum
             and char_aff_flagged(check, aff_flag.charm)
+            and not circle_follow(g, check, ch)
         ):
-            raise NotImplementedError("a charmed follower waiting for a player (add_follower()): P5")
+            add_follower(g, check, ch)
     save_char(g, ch)
     return load_result
 
@@ -135,9 +142,7 @@ def reset_session_state(g: GameWorld, ch: char_data) -> None:
     ch.rage_meter = 0
     if not ch.affected and char_aff_flagged(ch, aff_flag.healglow):
         char_aff_set(ch, aff_flag.healglow, False)
-    if char_aff_flagged(ch, aff_flag.hayasa):
-        raise NotImplementedError("a player entering with hayasa (char_get_speedcalc()): P5")
-    ch.speedboost = 0
+    ch.speedboost = int(char_get_speedcalc(g, ch) * 0.5) if char_aff_flagged(ch, aff_flag.hayasa) else 0
     if ch.trp < ch.rp:
         ch.trp = ch.rp
     if char_is_namek(ch) and char_get_conditions(g, ch, HUNGER) >= 0:

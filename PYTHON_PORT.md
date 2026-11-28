@@ -2002,7 +2002,52 @@ commands' pending cases and 28,800 of the techniques'.
   through `getattr` that didn't exist (`char_is_frieza`). That one hid
   from pyright, so the port now uses a table of functions.
 
-Next: P5e, items, shops and guilds.
+*Then:* P5e is done. **No case differs in any driver:**
+
+| Driver | Same, after P5d | Same, now |
+|---|---|---|
+| `test_commands` | 53,656 | 56,335 |
+| `test_techniques` | 7,654 | 10,674 |
+| `test_scripts`, real data | 1,575 | 1,637 |
+| `test_scripts`, synthetic | 185 | 186 |
+
+- **Ported:**
+  - `commands/act_item.py`, all of `act.item.cpp`:
+    - get, put, drop (junk, donate), give;
+    - wear, wield, grab, remove;
+    - drink (sip), eat (taste), pour (fill);
+    - garden, pack, deploy, refuel, twohand;
+    - assemble (build and the rest), bid, auction (`check_auction`, now
+      in the heartbeat).
+  - `systems/shop.py`, all of `shop.cpp`: buy, sell, value, list and
+    appraise at a shopkeeper, the keyword expressions a shop buys by, the
+    prices (in C++'s single precision), and `show_shops`.
+  - `systems/guild.py`, all of `guild.cpp` but levelling: practice,
+    gain, forget, study, grand; teach; the skill lists; `show_guild` and
+    `list_guilds`.
+  - `db/boards.py`: reading and removing a board's messages, the login
+    notices, and writing up to the text editor.
+- **Around them:**
+  - `gain_exp` and `gain_condition`;
+  - `create_money`, `money_desc`, `is_better`, `item_check`;
+  - the assemblies' component checks;
+  - `incCurKI`, `incCurST`, `is_soft_cap`;
+  - `log_imm_action`, `player_name_or`, `char_has_arms`;
+  - `timed_dt` in the heartbeat; `assign_feats` at boot (the feats' names
+    were empty, which the auction's appraisal showed).
+  - The nanny's charmed followers and hayasa speed, which used to raise.
+- **Still raising:**
+  - gaining a level (`advance_level()`, 517 lines of class rules), P5i;
+  - writing a board message or a note: the text editor, P6.
+- **Caught by the drivers:**
+  - The C++ driver captures each case's stderr, so `log_imm_action`'s
+    "Can't stat()" line is part of the transcript. The Python harness now
+    points `sys.stdout` and `sys.stderr` at the case's record.
+  - `MIN()` is a macro: a majin's candy rolls its gain twice (§10).
+- **The harness** now shows, when a case differs only in the RNG's final
+  state, the first line of text where it parted.
+
+Next: P5f, other and misc.
 
 ### 9.2 Step 2 phases
 
@@ -2060,6 +2105,18 @@ Traps met while porting the commands (P5):
   reports as a wrong argument count, so check which one was imported.
 - **No `getattr` for names.** A name looked up as a string isn't checked
   by pyright; a missing one only shows when a case reaches it.
+- **`MIN()` and `MAX()` are macros.** `((a) < (b) ? (a) : (b))` evaluates
+  the winning argument twice. With a roll inside (a majin's candy:
+  `MIN(most, base + rand_number(...))`), the C++ rolls twice and uses the
+  second. Only that one call in the C++ has a side effect inside the
+  macro; the port spells out both rolls.
+- **A finder's name.** `get_obj_in_list_vis()` with no count takes a
+  "2." off the name it's handed, and later uses of the name in the C++
+  see it without. The port reads `t.name` back from the `search_target`
+  after the call.
+- **`int * float` is single precision.** A shop's price is its cost times
+  a C `float`, so the int is made a float and the product rounded to one
+  (`float32()` both), before anything else is done in double.
 - **Large literal unions.** A variable given more than about 100 string
   literals (`sense_location`) has an unknown type to pyright unless it
   is annotated `str`.

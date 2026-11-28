@@ -92,6 +92,7 @@ from dbat.consts import (
     wear_where,
     wield_names,
 )
+from dbat.db.boards import board_vnum_of, show_board
 from dbat.entities.accessors import (
     char_get_absorbby,
     char_get_absorbing,
@@ -504,7 +505,7 @@ def show_obj_to_char(g: GameWorld, obj: obj_data, ch: char_data, mode: int) -> N
                 send_to_char(g, ch, "There appears to be nothing written on it.\r\n")
             return
         elif _sw5 == ITEM_BOARD:
-            raise NotImplementedError("a board's messages (show_board()): P5e")
+            show_board(g, board_vnum_of(g, obj), ch)
         elif _sw5 == ITEM_CONTROL:
             send_to_char(
                 g,

@@ -17,6 +17,7 @@ from dbat.consts import (
     APPLY_STR,
     APPLY_WIS,
     CLASS_ANDSIX,
+    CLASS_ASSASSIN,
     CLASS_BARDOCK,
     CLASS_BLACKGUARD,
     CLASS_DABURA,
@@ -70,6 +71,7 @@ from dbat.consts import (
     RACE_SERPENT,
     RACE_SPIRIT,
     RACE_TRUFFLE,
+    RACE_YARDRATIAN,
     SENSE_FILE,
     SEX_MALE,
     SIZE_FINE,
@@ -110,11 +112,13 @@ from dbat.entities.accessors import (
     char_get_blesslvl,
     char_get_blocked,
     char_get_genome,
+    char_get_grap,
     char_get_grappled,
     char_get_grappling,
     char_get_in_room,
     char_get_invis_level,
     char_get_kaioken,
+    char_get_limb_condition,
     char_get_master,
     char_get_moltlevel,
     char_get_position,
@@ -125,7 +129,9 @@ from dbat.entities.accessors import (
     char_set_combatexpertise,
     char_set_conditions,
     char_set_master,
+    getBaseKI,
     getBasePL,
+    getBaseST,
     ps_of,
 )
 from dbat.entities.room_utils import room_flagged, room_is_light
@@ -167,6 +173,7 @@ __all__ = [
     "char_by_id",
     "char_can_carry_n",
     "char_can_go",
+    "char_can_grand_master",
     "char_can_see",
     "char_can_see_in_dark",
     "char_can_see_obj",
@@ -212,6 +219,7 @@ __all__ = [
     "char_get_title",
     "char_get_user",
     "char_gold_carry",
+    "char_has_arms",
     "char_has_genome",
     "char_has_moon",
     "char_hmhr",
@@ -223,6 +231,7 @@ __all__ = [
     "char_is_andsix",
     "char_is_animal",
     "char_is_arlian",
+    "char_is_assassin",
     "char_is_awake",
     "char_is_bardock",
     "char_is_bio",
@@ -264,9 +273,11 @@ __all__ = [
     "char_is_namek",
     "char_is_neutral",
     "char_is_npc",
+    "char_is_ogre",
     "char_is_outside",
     "char_is_piccolo",
     "char_is_roshi",
+    "char_is_saiba",
     "char_is_saiyan",
     "char_is_serpent",
     "char_is_shadowdancer",
@@ -275,6 +286,7 @@ __all__ = [
     "char_is_transformed",
     "char_is_truffle",
     "char_is_tsuna",
+    "char_is_yardratian",
     "char_mafe",
     "char_mob_flagged",
     "char_mob_set",
@@ -329,14 +341,17 @@ __all__ = [
     "has_group",
     "improve_skill",
     "incCurHealthPercent",
+    "incCurKI",
     "incCurKIPercent",
     "incCurLFPercent",
+    "incCurST",
     "incCurSTPercent",
     "introd_calc",
     "isFullHealth",
     "isFullKI",
     "isFullST",
     "is_affected",
+    "is_soft_cap",
     "is_sparring",
     "juggleRaceName",
     "mob_index_of",
@@ -1635,7 +1650,9 @@ def improve_skill(g: GameWorld, ch: char_data, skill: int, num: int) -> None:
             if char_get_level(ch) < 100:
                 ch.exp = ch.exp + cdiv(level_exp(ch, char_get_level(ch) + 1), 20)
             else:
-                raise NotImplementedError("experience from mastering a skill at level 100 (gain_exp()): P5h")
+                from dbat.systems.local_limits import gain_exp
+
+                gain_exp(g, ch, 5000000)
 
 
 def char_get_exit(g: GameWorld, ch: char_data, door: int) -> room_direction_data | None:
@@ -2453,3 +2470,80 @@ def sense_location(g: GameWorld, ch: char_data) -> str:
     else:
         message = "Unknown."
     return message
+
+
+def char_has_arms(g: GameWorld, ch: char_data) -> bool:
+    """Whether ch has an arm to use (an NPC's, a sound one, or a cybernetic one), and isn't held so it can't."""
+    arms = (
+        (char_is_npc(ch) and (char_mob_flagged(ch, mob_flag.larm) or char_mob_flagged(ch, mob_flag.rarm)))
+        or char_get_limb_condition(ch, 0) > 0
+        or char_get_limb_condition(ch, 1) > 0
+        or char_plr_flagged(ch, player_flag.crarm)
+        or char_plr_flagged(ch, player_flag.clarm)
+    )
+    grappling, grappled = char_get_grappling(g, ch), char_get_grappled(g, ch)
+    free = (
+        (grappling is None and grappled is None)
+        or (grappling is not None and char_get_grap(ch) == 3)
+        or (grappled is not None and char_get_grap(ch) != 1 and char_get_grap(ch) != 4)
+    )
+    return arms and free
+
+
+def _inc_share(current: float, amt: int, limit_max: bool, most: int) -> float:
+    """incCur*()'s new share of most: current more amt's share, held to 1 if limit_max, and to 0 to 1."""
+    new = current + (0.0 if most == 0 else float(abs(amt)) / float(most))
+    if new != new:
+        new = 0.0
+    return clampHealth(_min1(new) if limit_max else new)
+
+
+def incCurKI(g: GameWorld, ch: char_data, amt: int, limit_max: bool) -> int:
+    ch.energy = _inc_share(ch.energy, amt, limit_max, getMaxKI(g, ch))
+    return getCurKI(g, ch)
+
+
+def incCurST(g: GameWorld, ch: char_data, amt: int, limit_max: bool) -> int:
+    ch.stamina = _inc_share(ch.stamina, amt, limit_max, getMaxST(g, ch))
+    return getCurST(g, ch)
+
+
+def is_soft_cap(ch: char_data, type_: int, mult: float) -> bool:
+    """Whether ch has reached the soft cap of their level for a power (type 0 PL, 1 ki, 2 stamina), or for all of
+    them together, as their race caps; always for an NPC, never at level 100."""
+    from dbat.systems.races import SOFTCAP_FIXED, SOFTCAP_VARIABLE, calc_soft_cap, race_soft_cap_type
+
+    if char_is_npc(ch):
+        return True
+    if ch.level >= 100:
+        return False
+    cur_cap = calc_soft_cap(ch) * mult
+    against = 0
+    kind = race_soft_cap_type(ch)
+    if kind == SOFTCAP_FIXED:
+        against = (getBasePL(ch), getBaseKI(ch), getBaseST(ch))[type_] if 0 <= type_ <= 2 else 0
+    elif kind == SOFTCAP_VARIABLE:
+        against = getBasePL(ch) + getBaseKI(ch) + getBaseST(ch)
+        if char_is_android(ch) and type_ > 0:
+            cur_cap += type_
+    return against >= cur_cap
+
+
+def char_is_assassin(ch: char_data) -> bool:
+    return char_get_class_ranks(ch, CLASS_ASSASSIN) > 0
+
+
+def char_is_saiba(ch: char_data) -> bool:
+    return ch.race == RACE_SAIBA
+
+
+def char_is_ogre(ch: char_data) -> bool:
+    return ch.race == RACE_OGRE
+
+
+def char_is_yardratian(ch: char_data) -> bool:
+    return ch.race == RACE_YARDRATIAN
+
+
+def char_can_grand_master(ch: char_data) -> bool:
+    return char_is_human(ch)

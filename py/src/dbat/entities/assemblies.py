@@ -12,11 +12,12 @@ with a blank line between assemblies.
 from __future__ import annotations
 
 from dbat.consts import ASSEMBLIES_FILE, MAX_ASSM, AssemblyTypes
+from dbat.entities.objects import obj_proto_of
 from dbat.io.load_error import load_error
 from dbat.io.reader import fields, text_reader
 from dbat.io.writer import text_writer
 from dbat.name_table import type_name
-from dbat.structs import GameWorld, assembly_data, component_data
+from dbat.structs import GameWorld, assembly_data, char_data, component_data, obj_data
 from dbat.util.args import skip_spaces, take_word
 from dbat.util.cint import cdiv
 from dbat.util.ctype import lower
@@ -27,8 +28,11 @@ from dbat.vnum import obj_vnum, raw_or_none
 __all__ = [
     "assemblyAddComponent",
     "assemblyBootAssemblies",
+    "assemblyCheckComponents",
     "assemblyCreate",
+    "assemblyFindAssembly",
     "assemblyGetAssemblyPtr",
+    "assemblyGetType",
     "assemblySaveAssemblies",
 ]
 
@@ -159,3 +163,79 @@ def assemblySaveAssemblies(g: GameWorld) -> None:
         if i < g.g_lNumAssemblies - 1:
             out.write("\n")
     out.commit()
+
+
+def assemblyCheckComponents(g: GameWorld, lVnum: obj_vnum, pCharacter: char_data | None, extract_yes: bool) -> bool:
+    """Whether pCharacter has every part of the assembly (carried, or in the room where it may be); the parts used
+    up are extracted if extract_yes and all are there, the rest put back where they were."""
+    from dbat.entities.extract import extract_obj
+    from dbat.entities.relocate import obj_from_char, obj_from_room, obj_to_char, obj_to_room
+    from dbat.entities.room_utils import room_contents_slot
+    from dbat.registry import id_list
+    from dbat.systems.search import get_obj_in_list_num
+
+    if pCharacter is None:
+        mud_log("SYSERR: NULL assemblyCheckComponents(): 'pCharacter'.")
+        return False
+    assembly = assemblyGetAssemblyPtr(g, lVnum)
+    if assembly is None:
+        mud_log("SYSERR: NULL assemblyCheckComponents(): Invalid 'lVnum' #{:d}.", raw_or_none(lVnum))
+        return False
+    if not assembly.pComponents or assembly.lNumComponents <= 0:
+        return False
+
+    found: list[obj_data | None] = [None] * assembly.lNumComponents
+    ok = True
+    for i in range(assembly.lNumComponents):
+        if not ok:
+            break
+        part = assembly.pComponents[i]
+        if obj_proto_of(g, part.lVnum) is None:
+            ok = False
+        elif part.bInRoom:
+            found[i] = get_obj_in_list_num(g, part.lVnum, room_contents_slot(g, pCharacter.in_room) or id_list())
+            if found[i] is None:
+                ok = False
+            else:
+                obj_from_room(g, found[i])
+        else:
+            found[i] = get_obj_in_list_num(g, part.lVnum, pCharacter.carrying)
+            if found[i] is None:
+                ok = False
+            else:
+                obj_from_char(g, found[i])
+
+    for i, obj in enumerate(found):
+        if obj is None:
+            continue
+        part = assembly.pComponents[i]
+        if part.bExtract and ok and extract_yes:
+            extract_obj(g, obj)
+        elif part.bInRoom:
+            obj_to_room(g, obj, pCharacter.in_room)
+        else:
+            obj_to_char(g, obj, pCharacter)
+    return ok
+
+
+def assemblyGetType(g: GameWorld, lVnum: obj_vnum) -> int:
+    assembly = assemblyGetAssemblyPtr(g, lVnum)
+    if assembly is None:
+        mud_log("SYSERR: assemblyGetType(): Invalid 'lVnum' #{:d}.", raw_or_none(lVnum))
+        return -1
+    return assembly.uchAssemblyType
+
+
+def assemblyFindAssembly(g: GameWorld, pszAssemblyName: str) -> obj_vnum | None:
+    """The first assembly whose object is named so."""
+    from dbat.systems.search import isname
+
+    if not g.g_pAssemblyTable or not pszAssemblyName:
+        return None
+    for a in g.g_pAssemblyTable[: g.g_lNumAssemblies]:
+        proto = obj_proto_of(g, a.lVnum)
+        if proto is None:
+            mud_log("SYSERR: assemblyFindAssembly(): Invalid vnum #{:d} in assembly table.", raw_or_none(a.lVnum))
+        elif isname(pszAssemblyName, proto.name):
+            return a.lVnum
+    return None

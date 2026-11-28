@@ -30,6 +30,7 @@ __all__ = [
     "get_id_by_name",
     "get_name_by_id",
     "get_ptable_by_name",
+    "player_name_or",
     "remove_player",
     "save_player_index",
 ]
@@ -165,3 +166,9 @@ def clean_pfiles(g: GameWorld) -> None:
             if p.level <= level and game_now(g) - p.last >= days * SECS_PER_REAL_DAY:
                 remove_player(g, i)
                 break
+
+
+def player_name_or(g: GameWorld, id_: int, otherwise: str) -> str:
+    """(players.cpp) The name of the player of that idnum, or otherwise."""
+    name = get_name_by_id(g, id_)
+    return name if name is not None else otherwise

@@ -1,5 +1,5 @@
-"""Bulletin boards' files, as libs/dbat/src/db/boards.cpp: loading them at boot and saving them. (Reading, writing
-and removing messages are commands, P5.)
+"""Bulletin boards, as libs/dbat/src/db/boards.cpp: their files, loaded at boot and saved; reading, removing and
+starting to write messages. (Writing the text needs the editor, P6.)
 
 Any ITEM_BOARD object is a board; its file etc/boards/<vnum> is created the first time it is looked at:
 
@@ -14,6 +14,8 @@ Any ITEM_BOARD object is a board; its file etc/boards/<vnum> is created the firs
   S<slot> <reader> <timestamp>      a message someone has read, in one of BOARD_MEMORY_SLOTS lists
 """
 
+# ruff: noqa: E501 - made from the C++ one for one
+
 from __future__ import annotations
 
 import contextlib
@@ -27,26 +29,61 @@ from dbat.consts import (
     VAL_BOARD_ERASE,
     VAL_BOARD_READ,
     VAL_BOARD_WRITE,
+    act_to,
+    extra_flag,
+    player_flag,
+    pref_flag,
 )
 from dbat.db.players.index import get_id_by_name
-from dbat.entities.accessors import obj_get_value
+from dbat.db.players.pfile import save_char
+from dbat.entities.accessors import (
+    char_get_admlevel,
+    char_get_desc,
+    char_get_lboard,
+    char_set_lboard,
+    obj_get_short_description,
+    obj_get_value,
+)
+from dbat.entities.character_utils import (
+    char_get_name,
+    char_is_npc,
+    char_plr_flagged,
+    char_plr_set,
+    char_prf_flagged,
+    send_to_char,
+    send_to_imm,
+)
+from dbat.entities.characters import desc_is_playing
+from dbat.entities.game_world import game_now
+from dbat.entities.iterate import each_desc
+from dbat.entities.object_utils import obj_extra_flagged
 from dbat.io.files import encode
 from dbat.io.load_error import load_error
 from dbat.io.paths import ensure_directory, list_directory
 from dbat.io.reader import fields, text_reader
 from dbat.io.writer import text_writer
-from dbat.structs import GameWorld, board_info, board_memory, board_msg, obj_data
-from dbat.util.cint import cmod
+from dbat.net.messages import act, act_target
+from dbat.net.output import write_to_output
+from dbat.structs import GameWorld, board_info, board_memory, board_msg, char_data, obj_data
+from dbat.util.args import skip_spaces
+from dbat.util.cint import cmod, nn
+from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
-from dbat.util.stringutils import parse_int
-from dbat.vnum import obj_vnum
+from dbat.util.stringutils import CAP, asctime_text, delete_doubledollar, parse_int, until_nul
+from dbat.vnum import obj_vnum, raw_or_none
 
 __all__ = [
+    "board_display_msg",
+    "board_login_notices",
+    "board_respond",
     "board_vnum_of",
     "create_new_board",
     "init_boards",
     "locate_board",
+    "remove_board_msg",
     "save_board",
+    "show_board",
+    "write_board_message",
 ]
 
 _SPACES = " \t\n\r\v\f"
@@ -378,3 +415,364 @@ def board_vnum_of(g: GameWorld, obj: obj_data) -> obj_vnum:
 
     v = obj_get_vnum(g, obj)
     return v if v is not None else obj_vnum(-1)
+
+
+# Boards whose new posts are announced, and whose last visit is kept in the player's lboard[]: the vnum, the place in
+# lboard[], where in GameWorld the time of the newest post is kept, whether only admins are told, and its label.
+_SPECIAL_BOARDS: tuple[tuple[obj_vnum, int, str, bool, str], ...] = (
+    (obj_vnum(3092), 0, "BOARDNEWMORT", False, "Mortal"),
+    (obj_vnum(3098), 1, "BOARDNEWIMM", True, "Immortal"),
+    (obj_vnum(3099), 3, "BOARDNEWDUO", True, "Punishment"),
+    (obj_vnum(3090), 4, "BOARDNEWBUI", True, "Builder"),
+)
+
+
+def _find_special_board(vnum: obj_vnum) -> tuple[obj_vnum, int, str, bool, str] | None:
+    return next((sb for sb in _SPECIAL_BOARDS if sb[0] == vnum), None)
+
+
+def _mark_board_visited(g: GameWorld, ch: char_data, vnum: obj_vnum) -> None:
+    """Records that ch has just looked at a special board."""
+    sb = _find_special_board(vnum)
+    if sb is not None:
+        char_set_lboard(ch, sb[1], game_now(g))
+
+
+def _announce_new_post(g: GameWorld, vnum: obj_vnum) -> None:
+    """Records a new post on a special board and tells everyone who hasn't seen it yet."""
+    from dbat.db.etc.time_file import save_mud_time
+
+    sb = _find_special_board(vnum)
+    if sb is not None:
+        setattr(g, sb[2], game_now(g))
+    save_mud_time(g, g.time_info)
+    if sb is None:
+        return
+    _, lboard, newest, admin_only, label = sb
+    for d in each_desc(g):
+        if not desc_is_playing(d):
+            continue
+        tch = nn(d.character)
+        if char_plr_flagged(tch, player_flag.writing):
+            continue
+        if admin_only and char_get_admlevel(tch) < 1:
+            continue
+        if getattr(g, newest) > char_get_lboard(tch, lboard):
+            send_to_char(g, tch, "\r\n@GThere is a new {} Board Post.@n\r\n", label)
+
+
+def board_login_notices(g: GameWorld, ch: char_data) -> None:
+    """The new posts ch is told of as they come into the game."""
+    admin = char_get_admlevel(ch) >= 1
+    if admin and char_get_lboard(ch, 1) < g.BOARDNEWIMM:
+        send_to_char(g, ch, "\r\n@GMake sure to check the immortal board, there is a new post there.@n\r\n")
+    if admin and char_get_lboard(ch, 2) < g.BOARDNEWCOD:
+        send_to_char(g, ch, "\r\n@GMake sure to check the request file, it has been updated.@n\r\n")
+    if admin and char_get_lboard(ch, 4) < g.BOARDNEWBUI:
+        send_to_char(g, ch, "\r\n@GMake sure to check the builder board, there is a new post there.@n\r\n")
+    if admin and char_get_lboard(ch, 3) < g.BOARDNEWDUO:
+        send_to_char(g, ch, "\r\n@GMake sure to check punishment board, there is a new post there.@n\r\n")
+    if char_get_lboard(ch, 0) < g.BOARDNEWMORT:
+        send_to_char(g, ch, "\r\n@GThere is a new bulletin board post.@n\r\n")
+
+
+def _add_message_head(board: board_info, msg: board_msg) -> None:
+    msg.prev = None
+    msg.next = board.messages
+    if board.messages is not None:
+        board.messages.prev = msg
+    board.messages = msg
+
+
+def _unlink_message(board: board_info, msg: board_msg) -> None:
+    """REMOVE_FROM_DOUBLE_LIST(): the head is unlinked from its next; any other from the one before it, if found."""
+    if msg is board.messages:
+        board.messages = msg.next
+        if board.messages is not None:
+            board.messages.prev = None
+        return
+    temp = board.messages
+    while temp is not None and temp.next is not msg:
+        temp = temp.next
+    if temp is not None:
+        temp.next = msg.next
+        if msg.next is not None:
+            msg.next.prev = temp
+
+
+def _nth_message(board: board_info, n: int, from_oldest: bool) -> board_msg | None:
+    """The n'th message (1-based), counted from the newest, or from the oldest if from_oldest."""
+    msg = board.messages
+    if n < 1 or msg is None:
+        return None
+    if from_oldest:
+        while msg.next is not None:
+            msg = msg.next
+    while msg is not None and n != 1:
+        msg = msg.prev if from_oldest else msg.next
+        n -= 1
+    return msg
+
+
+def _new_message(g: GameWorld, ch: char_data, subject: str) -> board_msg:
+    return board_msg(name=char_get_name(ch), timestamp=game_now(g), subject=subject)
+
+
+def _has_read(g: GameWorld, board: board_info, msg: board_msg, ch: char_data) -> bool:
+    mem = board.memory[memory_slot(g, msg)]
+    while mem is not None:
+        if mem.name == char_get_name(ch) and mem.timestamp == msg.timestamp:
+            return True
+        mem = mem.next
+    return False
+
+
+def _mark_read(g: GameWorld, board: board_info, msg: board_msg, ch: char_data) -> bool:
+    """Records that ch has read msg. Returns True if that is new."""
+    if _has_read(g, board, msg, ch):
+        return False
+    slot = memory_slot(g, msg)
+    board.memory[slot] = board_memory(name=char_get_name(ch), timestamp=msg.timestamp, next=board.memory[slot])
+    return True
+
+
+def _locate_or_create_board(g: GameWorld, board_vnum: obj_vnum) -> board_info | None:
+    board = locate_board(g, board_vnum)
+    if board is None:
+        mud_log("Creating new board - board #{:d}", raw_or_none(board_vnum))
+        board = create_new_board(g, board_vnum)
+    return board
+
+
+_USAGE = (
+    "     @D[@GX@D] means you have read the message, @D[@RX@D] means you have not.\r\n"
+    "     @WUsage@D:@CREAD@D/@cREMOVE @D<@Wmessg #@D>@W, @CRESPOND @D<@Wmessg #@D>@W, @CWRITE @D<@Wheader@D>@W.@n\r\n"
+    "     @CVieworder@W, this changes the order in which posts are listed to you.@n\r\n"
+)
+
+
+def _send_board_banner(g: GameWorld, ch: char_data, obj: obj_data | None, board_vnum: obj_vnum) -> None:
+    if obj is None:
+        mud_log("SYSERR: DEFUNCT BOARD VNUM {:d}.", raw_or_none(board_vnum))
+        send_to_char(g, ch, "@W                  This is a bulletin board.\r\n")
+        send_to_char(g, ch, "@rO@b============================================================================@rO@n\n")
+        send_to_char(g, ch, _USAGE)
+        return
+    send_to_char(g, ch, "@W                  This is the {:>20}\r\n", obj_get_short_description(obj))
+    send_to_char(
+        g,
+        ch,
+        "@rO@b============================================================================@rO@n\n"
+        + _USAGE
+        + "     @D----------------------------------------------------------------\n",
+    )
+
+
+def show_board(g: GameWorld, board_vnum: obj_vnum, ch: char_data) -> None:
+    """The list of a board's messages, newest first (or oldest, by ch's view order)."""
+    oldest_first = char_prf_flagged(g, ch, pref_flag.vieworder)
+
+    if char_is_npc(ch):
+        send_to_char(g, ch, "Gosh.. now .. if only mobs could read.. you'd be doing good.\r\n")
+        return
+    board = _locate_or_create_board(g, board_vnum)
+    if board is None:
+        send_to_char(g, ch, "Error: Your board could not be found. Please report.\n")
+        return
+    if char_get_admlevel(ch) < board.read_lvl:
+        send_to_char(g, ch, "You try but fail to understand the holy words.\r\n")
+        return
+
+    obj = board_proto(g, board_vnum)
+    _send_board_banner(g, ch, obj, board_vnum)
+
+    if not board.num_messages or board.messages is None:
+        send_to_char(g, ch, "                  @WThe board is empty.@n\r\n")
+        return
+    one = board.num_messages == 1
+    send_to_char(
+        g,
+        ch,
+        "                  @WThere {} {:d} {} on the board.@n\r\n",
+        "is" if one else "are",
+        board.num_messages,
+        "message" if one else "messages",
+    )
+
+    count = 0
+    msg = _nth_message(board, 1, oldest_first)
+    while msg is not None:
+        count += 1
+        send_to_char(
+            g,
+            ch,
+            "@D[{}] (@C{:>2d}@D) : @W{:>6.10} @D(@G{:<10}@D) ::@w {:<45}\r\n",
+            "@GX@D" if _has_read(g, board, msg, ch) else "@RX@D",
+            count,
+            asctime_text(msg.timestamp),
+            CAP(msg.name),
+            msg.subject,
+        )
+        msg = msg.prev if oldest_first else msg.next
+    send_to_char(g, ch, "@rO@b============================================================================@rO@n\n")
+
+    if obj is not None:
+        _mark_board_visited(g, ch, board_vnum)
+    save_char(g, ch)
+
+
+def board_display_msg(g: GameWorld, board_vnum: obj_vnum, ch: char_data, arg: int) -> None:
+    """A board's message, by its number."""
+    if char_is_npc(ch):
+        send_to_char(g, ch, "Silly mob - reading is for pcs!\r\n")
+        return
+    board = _locate_or_create_board(g, board_vnum)
+    if board is None:
+        send_to_char(g, ch, "Error: Your board could not be found. Please report.\n")
+        return
+    if char_get_admlevel(ch) < board.read_lvl:
+        send_to_char(g, ch, "You try but fail to understand the holy words.\r\n")
+        return
+    if board.messages is None:
+        send_to_char(g, ch, "The board is empty!\r\n")
+        return
+    if board_proto(g, board_vnum) is None:
+        send_to_imm(g, str_format("Error with {:d} board, object doesn't exist.", raw_or_none(board_vnum)))
+
+    if arg < 1:
+        send_to_char(g, ch, "You must specify the (positive) number of the message to be read!\r\n")
+        return
+    msg = _nth_message(board, arg, char_prf_flagged(g, ch, pref_flag.vieworder))
+    if msg is None:
+        send_to_char(g, ch, "That message exists only in your imagination.\r\n")
+        return
+
+    added = _mark_read(g, board, msg, ch)
+    send_to_char(
+        g,
+        ch,
+        "@r_____________________________________________________________________________@n\r\n\r\n@gMessage @W[@Y{:>2d}@W] @D: @c{:>6.10} @D(@C{}@D)\r\n@GTopic        @D: @w{}\r\n@r-------------------------------------------------------------------------@n\r\n\r\n{}\n@r_____________________________________________________________________________@n\r\n",
+        arg,
+        asctime_text(msg.timestamp),
+        CAP(msg.name),
+        msg.subject,
+        until_nul(msg.data) if msg.data else "Looks like this message is empty.",
+    )
+
+    if board_proto(g, board_vnum) is not None:
+        _mark_board_visited(g, ch, board_vnum)
+    # really it's not so important to save after each view even if something WAS updated
+    if added:
+        save_board(g, board)
+
+
+def _start_post(g: GameWorld, board: board_info, msg: board_msg, ch: char_data) -> None:
+    """Shared by write and respond: puts msg on the board and opens the editor on its text."""
+    board.num_messages = max(board.num_messages + 1, 1)
+    _add_message_head(board, msg)
+    char_plr_set(ch, player_flag.writing, True)
+    raise NotImplementedError("writing a board's message (string_write(), the text editor): P6")
+    _announce_new_post(g, board.vnum)  # after the editor is opened  # pyright: ignore[reportUnreachable]
+
+
+def write_board_message(g: GameWorld, board_vnum: obj_vnum, ch: char_data, arg: str) -> None:
+    """A new message begun on the board, with the subject given."""
+    if char_is_npc(ch):
+        send_to_char(g, ch, "Orwellian police thwart your attempt at free speech.\r\n")
+        return
+    if char_get_desc(ch) is None:
+        return
+    board = locate_board(g, board_vnum)
+    if board is None:
+        send_to_char(g, ch, "Error: Your board could not be found. Please report.\n")
+        mud_log("Error in write_board_msg - board #{:d}", raw_or_none(board_vnum))
+        return
+    if char_get_admlevel(ch) < board.write_lvl:
+        send_to_char(g, ch, "You are not holy enough to write on this board.\r\n")
+        return
+
+    subject = skip_spaces(arg)
+    if len(subject) > 45:
+        send_to_char(g, ch, "Your subject can only be 45 characters long(including colorcode).\r\n")
+        return
+    act(g, "@C$n@w starts writing on the board.@n", True, ch, None, None, act_target(act_to.room))
+    subject = delete_doubledollar(subject)
+
+    send_to_char(g, ch, "Write your message.  (/s saves /h for help)\r\n")
+    _start_post(g, board, _new_message(g, ch, until_nul(subject) if subject else "No Subject"), ch)
+
+
+def board_respond(g: GameWorld, board_vnum: obj_vnum, ch: char_data, mnum: int) -> None:
+    """A new message begun on the board, quoting the one numbered so."""
+    if char_get_desc(ch) is None:
+        return
+    board = locate_board(g, board_vnum)
+    if board is None:
+        send_to_char(g, ch, "Error: Your board could not be found. Please report.\n")
+        mud_log("Error in board_respond - board #{:d}", raw_or_none(board_vnum))
+        return
+    if char_get_admlevel(ch) < board.write_lvl:
+        send_to_char(g, ch, "You are not holy enough to write on this board.\r\n")
+        return
+    if char_get_admlevel(ch) < board.read_lvl:
+        send_to_char(g, ch, "You are not holy enough to respond to this board.\r\n")
+        return
+    if char_prf_flagged(g, ch, pref_flag.vieworder):
+        mnum = (board.num_messages - mnum) + 1
+    other = _nth_message(board, mnum, False) if 1 <= mnum <= board.num_messages else None
+    if other is None:
+        send_to_char(g, ch, "You can only respond to an actual message.\r\n")
+        return
+
+    # a subject longer than a board file line can hold would not load back
+    msg = _new_message(g, ch, until_nul(str_format("Re: {}", other.subject)))
+
+    send_to_char(g, ch, "Write your message.  (/s saves /h for help)\r\n\r\n")
+    act(g, "@C$n@w starts writing on the board.@n", True, ch, None, None, act_target(act_to.room))
+
+    msg.data = str_format(
+        "\t@D------- @cQuoted message @D-------@w\r\n{}\t@D   ------- @cEnd Quote @D-------@w\r\n", other.data
+    )
+    write_to_output(g, nn(char_get_desc(ch)), msg.data)
+    _start_post(g, board, msg, ch)
+
+
+def remove_board_msg(g: GameWorld, board_vnum: obj_vnum, ch: char_data, arg: int) -> None:
+    """A board's message, by its number, taken off: one's own, or anyone's for those allowed."""
+    if char_is_npc(ch):
+        send_to_char(g, ch, "Nuts.. looks like you forgot your eraser back in mobland...\r\n")
+        return
+    board = locate_board(g, board_vnum)
+    if board is None:
+        send_to_char(g, ch, "Error: Your board could not be found. Please report.\n")
+        mud_log("Error in Board_remove_msg - board #{:d}", raw_or_none(board_vnum))
+        return
+    if arg < 1:
+        send_to_char(g, ch, "You must specify the (positive) number of the message to be read!\r\n")
+        return
+    if char_prf_flagged(g, ch, pref_flag.vieworder):
+        arg = board.num_messages - arg + 1
+    msg = _nth_message(board, arg, False)
+    if msg is None:
+        send_to_char(g, ch, "That message exists only in your imagination.\r\n")
+        return
+    obj = board_proto(g, board_vnum)
+    if obj is None:
+        mud_log("Board doesn't exists! Weird.")
+        return
+    if (
+        not obj_extra_flagged(obj, extra_flag.cboard)
+        and char_get_admlevel(ch) < board.remove_lvl
+        and msg.name != char_get_name(ch)
+    ):
+        send_to_char(g, ch, "You can't remove other people's messages.\r\n")
+        return
+    if message_being_written(g, msg):
+        send_to_char(g, ch, "At least wait until the author is finished before removing it!\r\n")
+        return
+
+    _unlink_message(board, msg)
+    board.num_messages -= 1
+    send_to_char(g, ch, "Message removed.\r\n")
+    act(g, str_format("$n just removed message {:d}.", arg), False, ch, None, None, act_target(act_to.room))
+    save_board(g, board)

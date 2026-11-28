@@ -77,7 +77,9 @@ def boot_db(g: GameWorld, *, stop_at_first_reset: bool = False) -> None:
     mud_log("Loading spell definitions.")
     mag_assign_spells(g)
     mud_log("Loading feats.")
-    # assign_feats(g): the feats' table, likewise
+    from dbat.systems.feats import assign_feats
+
+    assign_feats(g)
 
     boot_world(g)
 

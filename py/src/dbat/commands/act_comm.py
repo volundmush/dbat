@@ -43,6 +43,7 @@ from dbat.consts import (
     pref_flag,
     room_flag,
 )
+from dbat.db.boards import board_respond, board_vnum_of, write_board_message
 from dbat.entities.accessors import (
     char_get_bonuses,
     char_get_last_tell,
@@ -643,7 +644,8 @@ def do_write(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     # before we do anything, lets see if there's a board involved.
     board = _board_at_hand(g, ch)
     if board is not None:
-        raise NotImplementedError("writing on a board (write_board_message()): P5e")
+        write_board_message(g, board_vnum_of(g, board), ch, argument)
+        return
     papername, rest = take_arg(argument)
     penname, rest = take_arg(rest)
     if ch.desc is None:
@@ -893,4 +895,4 @@ def do_respond(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     if not is_digit(number[0]) or not parse_int(number):
         send_to_char(g, ch, "You must type the number of the message you wish to reply to.\r\n")
         return
-    raise NotImplementedError("responding to a board's message (board_respond()): P5e")
+    board_respond(g, board_vnum_of(g, board), ch, parse_int(number))
