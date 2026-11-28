@@ -2101,6 +2101,50 @@ and abilities, and `misc/rpp.cpp`. **No case differs in any driver:**
 - **Next in P5f:** grapple, training and abilities; then misc (songs,
   crafting, techniques).
 
+*Then:* P5f's second part is done: the rest of `commands/other/`. **No case
+differs in any driver:**
+
+| Driver | Same, after part 1 | Same, now |
+|---|---|---|
+| `test_commands` | 69,027 | 71,795 |
+| `test_techniques` | 20,539 | 26,285 |
+| `test_scripts`, real data | none differ | none differ (not counted) |
+| `test_scripts`, synthetic | 189 | 189 |
+
+- **Ported**, a module per C++ file:
+  - `commands/other/grapple.py`: grapple, trip, rip, drag, stop, escape,
+    block, steal.
+  - `commands/other/training.py`: train, potential, situp, pushup,
+    meditate. (`base_update`, the heartbeat's player upkeep in the same
+    C++ file, stays with the rest of the heartbeat in P6.)
+  - `commands/other/abilities.py`: willpower, infuse, paralyze, taisha,
+    kuraiiro, candy, future, suppress, hasshuken, implant, fury, majinize,
+    spit, absorb, regenerate, kaioken, zanzoken, eyec, solar flare, heal,
+    barrier, instant transmission, transform, aid, aura.
+- **Around them:**
+  - The forms (`systems/races.py`): `race_display_forms`,
+    `race_echo_transform` and `race_echo_revert` (every race's messages),
+    the form names, `race_find_form`, `race_flag_to_tier`, the RPP and PS
+    unlock costs (`race_check_trans_unlock`); `trans_req`, the base PL
+    each form needs by transformation class (character_utils).
+  - `limb_ok`, `init_skill`, `check_skill`, `playing_song`,
+    `sensei_location_id`; tails (`char_has_tail`, `char_lose_tail`) and
+    `remove_limb` (fight.py); `apply_kaioken`, `remove_kaioken`,
+    `getMaxHealth`, `decCurKIPercent`, `decCurLF`, `decCurLFPercent`,
+    `loseBasePL`, `gainBasePLPercent`.
+- **Kept as the C++ has them:**
+  - training's `^` (exclusive or, not a power), a sensei's 8 zenni and
+    1 PS, situps in an `int` and meditation in an `int64_t` (their sums
+    wrap at those widths);
+  - stealing runs the give and receive triggers and then goes on with the
+    object as it was: a trigger that purges it leaves the C++ reading
+    freed memory, and the port a stale object. A fix awaits the user.
+- **Still raising:** starting a fight (`set_fighting`): trip, drag,
+  escape, being caught stealing, a dodged candy beam, absorbing; a hold's
+  struggle (`hurt`); and dying: candy, a bio-android's swallow and extract
+  (P5h).
+- **Next in P5f:** misc: songs, crafting, techniques.
+
 
 ### 9.2 Step 2 phases
 

@@ -50,6 +50,7 @@ from dbat.consts import (
     NUM_WEARS,
     POS_SITTING,
     POS_SLEEPING,
+    PULSE_1SEC,
     RACE_ANDROID,
     RACE_ANIMAL,
     RACE_ARLIAN,
@@ -85,6 +86,8 @@ from dbat.consts import (
     SKILL_LANG_COMMON,
     SKILL_POSE,
     SKILL_TABLE_SIZE,
+    WEAR_WIELD1,
+    WEAR_WIELD2,
     act_to,
     admin_flag,
     admin_level_names,
@@ -118,6 +121,7 @@ from dbat.entities.accessors import (
     char_get_blocked,
     char_get_bonuses,
     char_get_carry_weight,
+    char_get_equipment,
     char_get_fighting,
     char_get_genome,
     char_get_grap,
@@ -132,13 +136,18 @@ from dbat.entities.accessors import (
     char_get_master,
     char_get_moltlevel,
     char_get_position,
+    char_get_powerattack,
     char_get_speedboost,
+    char_get_transclass,
     char_set_altitude,
     char_set_blocked,
     char_set_blocks,
     char_set_combatexpertise,
     char_set_conditions,
+    char_set_kaioken,
     char_set_master,
+    char_set_tail_growth,
+    char_set_wait,
     getBaseKI,
     getBasePL,
     getBaseST,
@@ -162,7 +171,7 @@ from dbat.util.cint import cdiv, int8, int32, int64, nn
 from dbat.util.formatting import Formattable, str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import rand_number
-from dbat.util.stringutils import str_eq_nocase
+from dbat.util.stringutils import str_eq_nocase, until_nul
 from dbat.vnum import mob_vnum, obj_vnum, opt_gt, opt_lt, raw_or_none, room_vnum, zone_vnum
 lazy from dbat.systems.races import race_current_form
 
@@ -172,6 +181,7 @@ __all__ = [
     "admin_set",
     "age",
     "align_name",
+    "apply_kaioken",
     "assign_affect",
     "block_calc",
     "can_kill",
@@ -235,6 +245,7 @@ __all__ = [
     "char_has_arms",
     "char_has_genome",
     "char_has_moon",
+    "char_has_tail",
     "char_hmhr",
     "char_hshr",
     "char_hssh",
@@ -301,6 +312,7 @@ __all__ = [
     "char_is_truffle",
     "char_is_tsuna",
     "char_is_yardratian",
+    "char_lose_tail",
     "char_mafe",
     "char_mob_flagged",
     "char_mob_set",
@@ -326,17 +338,22 @@ __all__ = [
     "char_set_suppressed",
     "char_true_race_name",
     "char_unlink_from_affect_list",
+    "check_skill",
     "circle_follow",
     "clampHealth",
     "decCurHealth",
     "decCurHealthPercent",
     "decCurKI",
+    "decCurKIPercent",
+    "decCurLF",
+    "decCurLFPercent",
     "decCurST",
     "decCurSTPercent",
     "die_follower",
     "disp_align",
     "gainBaseKI",
     "gainBasePL",
+    "gainBasePLPercent",
     "gainBaseST",
     "getCurCarriedWeight",
     "getCurHealth",
@@ -349,6 +366,7 @@ __all__ = [
     "getEffBaseST",
     "getEffMaxPL",
     "getMaxCarryWeight",
+    "getMaxHealth",
     "getMaxKI",
     "getMaxLF",
     "getMaxPL",
@@ -366,6 +384,7 @@ __all__ = [
     "incCurLFPercent",
     "incCurST",
     "incCurSTPercent",
+    "init_skill",
     "introd_calc",
     "isFullHealth",
     "isFullKI",
@@ -375,6 +394,8 @@ __all__ = [
     "is_sparring",
     "juggleRaceName",
     "know_skill",
+    "limb_ok",
+    "loseBasePL",
     "mob_index_of",
     "mob_proto_of",
     "molt_threshold",
@@ -382,9 +403,11 @@ __all__ = [
     "obj_fname_for",
     "obj_shortdesc_for",
     "planet_check",
+    "playing_song",
     "race_get_size",
     "read_sense_memory",
     "remove_affect",
+    "remove_kaioken",
     "restoreHealth",
     "restoreKI",
     "restoreST",
@@ -395,8 +418,10 @@ __all__ = [
     "send_to_imm",
     "senseCreate",
     "sense_location",
+    "sensei_location_id",
     "speednar",
     "stop_follower",
+    "trans_req",
 ]
 
 
@@ -1729,6 +1754,72 @@ def char_can_go(g: GameWorld, ch: char_data, door: int) -> bool:
     return exit_ is not None and exit_.to_room is not None and not exit_.exit_info.test(exit_flag.closed)
 
 
+def decCurKIPercent(g: GameWorld, ch: char_data, amt: float, floor: int) -> int:
+    """ch's ki down by a share (not held to 0 to 1, unlike decCurKI()); a debugging line for one player kept."""
+    if str_eq_nocase(until_nul(ch.name), "Wayland"):
+        send_to_char(g, ch, "decCurKIPercent called with: {:f}\r\n", amt)
+    fl = 0.0
+    if floor > 0:
+        fl = float(floor) / float(getMaxKI(g, ch))
+    new = ch.energy - abs(amt)
+    ch.energy = fl if fl > new else new
+    return getCurKI(g, ch)
+
+
+def decCurLF(g: GameWorld, ch: char_data, amt: int, floor: int) -> int:
+    ch.life = _dec_share(ch.life, amt, floor, getMaxLF(g, ch))
+    return getCurLF(g, ch)
+
+
+def decCurLFPercent(g: GameWorld, ch: char_data, amt: float, floor: int) -> int:
+    """ch's life force down by a share (not held to 0 to 1)."""
+    fl = 0.0
+    if floor > 0:
+        fl = float(floor) / float(getMaxLF(g, ch))
+    new = ch.life - abs(amt)
+    ch.life = fl if fl > new else new
+    return getCurLF(g, ch)
+
+
+def getMaxHealth(g: GameWorld, ch: char_data) -> int:
+    return getMaxPL(g, ch)
+
+
+def loseBasePL(ch: char_data, amt: int, trans_mult: bool) -> int:
+    ch.basepl = max(1, ch.basepl - amt)
+    return ch.basepl
+
+
+def gainBasePLPercent(ch: char_data, amt: float, trans_mult: bool) -> int:
+    return gainBasePL(ch, int(ch.basepl * amt), trans_mult)
+
+
+def apply_kaioken(g: GameWorld, ch: char_data, times: int, announce: bool) -> None:
+    from dbat.net.messages import act, act_target
+
+    char_set_kaioken(ch, times)
+    char_plr_set(ch, player_flag.powerup, False)
+    if announce:
+        send_to_char(g, ch, "@rA dark red aura bursts up around your body as you achieve Kaioken x {:d}!@n\r\n", times)
+        act(g, "@rA dark red aura bursts up around @R$n@r as they achieve a level of Kaioken!@n", True, ch, None, None,
+            act_target(act_to.room))  # fmt: skip
+
+
+def remove_kaioken(g: GameWorld, ch: char_data, announce: int) -> None:
+    """ch out of kaioken, if in it: announce 1 dropping out, 2 losing focus, else nothing said."""
+    from dbat.net.messages import act, act_target
+
+    if not char_get_kaioken(ch):
+        return
+    char_set_kaioken(ch, 0)
+    if announce == 1:
+        send_to_char(g, ch, "You drop out of kaioken.\r\n")
+        act(g, "$n@w drops out of kaioken.@n", True, ch, None, None, act_target(act_to.room))
+    elif announce == 2:
+        send_to_char(g, ch, "You lose focus and your kaioken disappears.\r\n")
+        act(g, "$n loses focus and $s kaioken aura disappears.", True, ch, None, None, act_target(act_to.room))
+
+
 def decCurSTPercent(g: GameWorld, ch: char_data, amt: float, floor: int) -> int:
     """ch's stamina down by a share (not held to 0 to 1, unlike decCurST())."""
     fl = 0.0
@@ -2669,6 +2760,70 @@ def char_has_arms(g: GameWorld, ch: char_data) -> bool:
     return arms and free
 
 
+def _char_has_legs(g: GameWorld, ch: char_data) -> bool:
+    """Whether ch has a leg to use, and isn't held so it can't (unlike an arm, a wrap leaves the legs free)."""
+    legs = (
+        (char_is_npc(ch) and (char_mob_flagged(ch, mob_flag.lleg) or char_mob_flagged(ch, mob_flag.rleg)))
+        or char_get_limb_condition(ch, 2) > 0
+        or char_get_limb_condition(ch, 3) > 0
+        or char_plr_flagged(ch, player_flag.crleg)
+        or char_plr_flagged(ch, player_flag.clleg)
+    )
+    grappling, grappled = char_get_grappling(g, ch), char_get_grappled(g, ch)
+    free = (
+        (grappling is None and grappled is None)
+        or (grappling is not None and char_get_grap(ch) == 3)
+        or (grappled is not None and char_get_grap(ch) != 1)
+    )
+    return legs and free
+
+
+def limb_ok(g: GameWorld, ch: char_data, type_: int) -> bool:
+    """Whether ch can use their arms (type_ 0) or legs (more than 0) just now, telling them why not."""
+    from dbat.net.messages import act, act_target
+
+    if char_is_npc(ch):
+        return not (char_aff_flagged(ch, aff_flag.ensnared) and rand_number(g, 1, 100) <= 90)
+    if char_get_grappling(g, ch) and char_get_grap(ch) != 3:
+        send_to_char(g, ch, "You are too busy grappling!\r\n")
+        return False
+    if char_get_grappled(g, ch) and char_get_grap(ch) in (1, 4):
+        send_to_char(g, ch, "You are unable to move while in this hold! Try using 'escape' to get out of it!\r\n")
+        return False
+    if playing_song(g, ch):
+        return False
+    if type_ == 0:
+        if not char_has_arms(g, ch):
+            send_to_char(g, ch, "You have no available arms!\r\n")
+            return False
+        if char_aff_flagged(ch, aff_flag.ensnared) and rand_number(g, 1, 100) <= 90:
+            send_to_char(g, ch, "You are unable to move your arms while bound by this strong silk!\r\n")
+            char_set_wait(ch, PULSE_1SEC)
+            return False
+        if char_aff_flagged(ch, aff_flag.ensnared):
+            act(g, "You manage to break the silk ensnaring your arms!", True, ch, None, None, act_target(act_to.actor))
+            act(g, "$n manages to break the silk ensnaring $s arms!", True, ch, None, None, act_target(act_to.room))
+            char_aff_set(ch, aff_flag.ensnared, False)
+        if char_get_equipment(ch, WEAR_WIELD1) and char_get_equipment(ch, WEAR_WIELD2):
+            send_to_char(g, ch, "Your hands are full!\r\n")
+            return False
+    elif type_ > 0 and not _char_has_legs(g, ch):
+        send_to_char(g, ch, "You have no working legs!\r\n")
+        return False
+    return True
+
+
+# A sensei's room, by class
+_SENSEI_ROOMS = {CLASS_ROSHI: 1131, CLASS_KABITO: 12098, CLASS_NAIL: 11683, CLASS_BARDOCK: 2267, CLASS_KRANE: 13012,
+                 CLASS_TAPION: 8233, CLASS_PICCOLO: 1662, CLASS_ANDSIX: 1714, CLASS_DABURA: 6487, CLASS_FRIEZA: 4283,
+                 CLASS_GINYU: 4290, CLASS_JINTO: 3499, CLASS_KURZAK: 16100, CLASS_TSUNA: 15009}  # fmt: skip
+
+
+def sensei_location_id(s_id: int) -> room_vnum:
+    """Where the sensei of class s_id teaches (300 for none)."""
+    return room_vnum(_SENSEI_ROOMS.get(s_id, 300))
+
+
 def _inc_share(current: float, amt: int, limit_max: bool, most: int) -> float:
     """incCur*()'s new share of most: current more amt's share, held to 1 if limit_max, and to 0 to 1."""
     new = current + (0.0 if most == 0 else float(abs(amt)) / float(most))
@@ -2703,6 +2858,422 @@ def char_in_zone(g: GameWorld, ch: char_data) -> zone_vnum:
     from dbat.entities.room_utils import room_get_zone
 
     return nn(room_get_zone(g, char_get_in_room(ch))).number
+
+
+def check_skill(g: GameWorld, ch: char_data, skill: int) -> bool:
+    """Whether they know the skill they are trying to use (an NPC always does)"""
+    return not (not know_skill(g, ch, skill) and not char_is_npc(ch))
+
+
+def playing_song(g: GameWorld, ch: char_data) -> bool:
+    """Whether ch is playing a song, telling them so."""
+    if char_get_powerattack(ch) > 0:
+        send_to_char(g, ch, "You are currently playing a song! Enter the song command in order to stop!\r\n")
+        return True
+    return False
+
+
+# An NPC's skill at anything, by the first level bound it's within
+_NPC_SKILLS = ((10, 30, 50), (20, 45, 65), (30, 55, 70), (50, 65, 80), (70, 75, 90), (80, 85, 100), (90, 90, 100),
+               (100, 95, 100), (110, 95, 105))  # fmt: skip
+
+
+def init_skill(g: GameWorld, ch: char_data, snum: int) -> int:
+    """ch's skill at snum for a try at it: a player's own (up to 118), or an NPC's roll by level."""
+    if not char_is_npc(ch):
+        skill = char_get_skill(ch, snum)
+        if char_plr_flagged(ch, player_flag.transmission):
+            skill += 4
+        return min(skill, 118)
+    level = char_get_level(ch)
+    low, high = next(((lo, hi) for most, lo, hi in _NPC_SKILLS if level <= most), (100, 110))
+    return rand_number(g, low, high)
+
+
+def _race_has_tail(r_id: int) -> bool:
+    return r_id in (RACE_ICER, RACE_BIO, RACE_SAIYAN, RACE_HALFBREED)
+
+
+def char_has_tail(ch: char_data) -> bool:
+    if not _race_has_tail(ch.race):
+        return False
+    if ch.race in (RACE_ICER, RACE_BIO):
+        return char_plr_flagged(ch, player_flag.tail)
+    return char_plr_flagged(ch, player_flag.stail)
+
+
+def char_lose_tail(g: GameWorld, ch: char_data) -> None:
+    """ch's tail, if they have one, off: left lying in the room, an oozaru reverting."""
+    from dbat.systems.fight import remove_limb
+    from dbat.systems.weather import oozaru_revert
+
+    if not char_has_tail(ch):
+        return
+    if ch.race in (RACE_ICER, RACE_BIO):
+        char_plr_set(ch, player_flag.tail, False)
+        remove_limb(g, ch, 6)
+        char_set_tail_growth(ch, 0)
+    elif ch.race in (RACE_SAIYAN, RACE_HALFBREED):
+        char_plr_set(ch, player_flag.stail, False)
+        remove_limb(g, ch, 5)
+        if char_plr_flagged(ch, player_flag.oozaru):
+            oozaru_revert(g, ch)
+        char_set_tail_growth(ch, 0)
+
+
+def trans_req(ch: char_data, trans: int) -> int:
+    """The base PL ch's race needs for its form of tier trans, by their transformation class (0 for none)."""
+    requirement: int = 0
+    if char_is_human(ch):
+        _sw1 = trans
+        if _sw1 == 1:
+            if char_get_transclass(ch) == 1:
+                requirement = 1500000
+            elif char_get_transclass(ch) == 2:
+                requirement = 1800000
+            elif char_get_transclass(ch) == 3:
+                requirement = 2100000
+        elif _sw1 == 2:
+            if char_get_transclass(ch) == 1:
+                requirement = 37500000
+            elif char_get_transclass(ch) == 2:
+                requirement = 35000000
+            elif char_get_transclass(ch) == 3:
+                requirement = 32500000
+        elif _sw1 == 3:
+            if char_get_transclass(ch) == 1:
+                requirement = 200000000
+            elif char_get_transclass(ch) == 2:
+                requirement = 190000000
+            elif char_get_transclass(ch) == 3:
+                requirement = 185000000
+        elif _sw1 == 4:
+            if char_get_transclass(ch) == 1:
+                requirement = 1400000000
+            elif char_get_transclass(ch) == 2:
+                requirement = 1200000000
+            elif char_get_transclass(ch) == 3:
+                requirement = 1100000000
+    if char_is_halfbreed(ch):
+        _sw2 = trans
+        if _sw2 == 1:
+            if char_get_transclass(ch) == 1:
+                requirement = 1500000
+            elif char_get_transclass(ch) == 2:
+                requirement = 1400000
+            elif char_get_transclass(ch) == 3:
+                requirement = 1200000
+        elif _sw2 == 2:
+            if char_get_transclass(ch) == 1:
+                requirement = 60000000
+            elif char_get_transclass(ch) == 2:
+                requirement = 55000000
+            elif char_get_transclass(ch) == 3:
+                requirement = 50000000
+        elif _sw2 == 3:
+            if char_get_transclass(ch) == 1:
+                requirement = 1200000000
+            elif char_get_transclass(ch) == 2:
+                requirement = 1050000000
+            elif char_get_transclass(ch) == 3:
+                requirement = 950000000
+    if char_is_saiyan(ch):
+        if char_plr_flagged(ch, player_flag.lssj):
+            _sw3 = trans
+            if _sw3 == 1:
+                if char_get_transclass(ch) == 1:
+                    requirement = 600000
+                elif char_get_transclass(ch) == 2:
+                    requirement = 500000
+                elif char_get_transclass(ch) == 3:
+                    requirement = 450000
+            elif _sw3 == 2:
+                if char_get_transclass(ch) == 1:
+                    requirement = 300000000
+                elif char_get_transclass(ch) == 2:
+                    requirement = 250000000
+                elif char_get_transclass(ch) == 3:
+                    requirement = 225000000
+        else:
+            _sw4 = trans
+            if _sw4 == 1:
+                if char_get_transclass(ch) == 1:
+                    requirement = 1400000
+                elif char_get_transclass(ch) == 2:
+                    requirement = 1200000
+                elif char_get_transclass(ch) == 3:
+                    requirement = 1100000
+            elif _sw4 == 2:
+                if char_get_transclass(ch) == 1:
+                    requirement = 60000000
+                elif char_get_transclass(ch) == 2:
+                    requirement = 55000000
+                elif char_get_transclass(ch) == 3:
+                    requirement = 50000000
+            elif _sw4 == 3:
+                if char_get_transclass(ch) == 1:
+                    requirement = 160000000
+                elif char_get_transclass(ch) == 2:
+                    requirement = 150000000
+                elif char_get_transclass(ch) == 3:
+                    requirement = 140000000
+            elif _sw4 == 4:
+                if char_get_transclass(ch) == 1:
+                    requirement = 1800000000
+                elif char_get_transclass(ch) == 2:
+                    requirement = 1625000000
+                elif char_get_transclass(ch) == 3:
+                    requirement = 1400000000
+    if char_is_namek(ch):
+        _sw5 = trans
+        if _sw5 == 1:
+            if char_get_transclass(ch) == 1:
+                requirement = 400000
+            elif char_get_transclass(ch) == 2:
+                requirement = 360000
+            elif char_get_transclass(ch) == 3:
+                requirement = 335000
+        elif _sw5 == 2:
+            if char_get_transclass(ch) == 1:
+                requirement = 10000000
+            elif char_get_transclass(ch) == 2:
+                requirement = 9500000
+            elif char_get_transclass(ch) == 3:
+                requirement = 8000000
+        elif _sw5 == 3:
+            if char_get_transclass(ch) == 1:
+                requirement = 240000000
+            elif char_get_transclass(ch) == 2:
+                requirement = 220000000
+            elif char_get_transclass(ch) == 3:
+                requirement = 200000000
+        elif _sw5 == 4:
+            if char_get_transclass(ch) == 1:
+                requirement = 950000000
+            elif char_get_transclass(ch) == 2:
+                requirement = 900000000
+            elif char_get_transclass(ch) == 3:
+                requirement = 875000000
+    if char_is_icer(ch):
+        _sw6 = trans
+        if _sw6 == 1:
+            if char_get_transclass(ch) == 1:
+                requirement = 550000
+            elif char_get_transclass(ch) == 2:
+                requirement = 500000
+            elif char_get_transclass(ch) == 3:
+                requirement = 450000
+        elif _sw6 == 2:
+            if char_get_transclass(ch) == 1:
+                requirement = 20000000
+            elif char_get_transclass(ch) == 2:
+                requirement = 17500000
+            elif char_get_transclass(ch) == 3:
+                requirement = 15000000
+        elif _sw6 == 3:
+            if char_get_transclass(ch) == 1:
+                requirement = 180000000
+            elif char_get_transclass(ch) == 2:
+                requirement = 150000000
+            elif char_get_transclass(ch) == 3:
+                requirement = 125000000
+        elif _sw6 == 4:
+            if char_get_transclass(ch) == 1:
+                requirement = 880000000
+            elif char_get_transclass(ch) == 2:
+                requirement = 850000000
+            elif char_get_transclass(ch) == 3:
+                requirement = 820000000
+    if char_is_majin(ch):
+        _sw7 = trans
+        if _sw7 == 1:
+            if char_get_transclass(ch) == 1:
+                requirement = 2400000
+            elif char_get_transclass(ch) == 2:
+                requirement = 2200000
+            elif char_get_transclass(ch) == 3:
+                requirement = 2000000
+        elif _sw7 == 2:
+            if char_get_transclass(ch) == 1:
+                requirement = 50000000
+            elif char_get_transclass(ch) == 2:
+                requirement = 45000000
+            elif char_get_transclass(ch) == 3:
+                requirement = 40000000
+        elif _sw7 == 3:
+            if char_get_transclass(ch) == 1:
+                requirement = 1800000000
+            elif char_get_transclass(ch) == 2:
+                requirement = 1550000000
+            elif char_get_transclass(ch) == 3:
+                requirement = 1300000000
+    if char_is_truffle(ch):
+        _sw8 = trans
+        if _sw8 == 1:
+            if char_get_transclass(ch) == 1:
+                requirement = 3800000
+            elif char_get_transclass(ch) == 2:
+                requirement = 3600000
+            elif char_get_transclass(ch) == 3:
+                requirement = 3500000
+        elif _sw8 == 2:
+            if char_get_transclass(ch) == 1:
+                requirement = 400000000
+            elif char_get_transclass(ch) == 2:
+                requirement = 300000000
+            elif char_get_transclass(ch) == 3:
+                requirement = 200000000
+        elif _sw8 == 3:
+            if char_get_transclass(ch) == 1:
+                requirement = 1550000000
+            elif char_get_transclass(ch) == 2:
+                requirement = 1450000000
+            elif char_get_transclass(ch) == 3:
+                requirement = 1250000000
+    if char_is_mutant(ch):
+        _sw9 = trans
+        if _sw9 == 1:
+            if char_get_transclass(ch) == 1:
+                requirement = 200000
+            elif char_get_transclass(ch) == 2:
+                requirement = 180000
+            elif char_get_transclass(ch) == 3:
+                requirement = 160000
+        elif _sw9 == 2:
+            if char_get_transclass(ch) == 1:
+                requirement = 30000000
+            elif char_get_transclass(ch) == 2:
+                requirement = 27500000
+            elif char_get_transclass(ch) == 3:
+                requirement = 25000000
+        elif _sw9 == 3:
+            if char_get_transclass(ch) == 1:
+                requirement = 750000000
+            elif char_get_transclass(ch) == 2:
+                requirement = 700000000
+            elif char_get_transclass(ch) == 3:
+                requirement = 675000000
+    if char_is_kai(ch):
+        _sw10 = trans
+        if _sw10 == 1:
+            if char_get_transclass(ch) == 1:
+                requirement = 3250000
+            elif char_get_transclass(ch) == 2:
+                requirement = 3000000
+            elif char_get_transclass(ch) == 3:
+                requirement = 2850000
+        elif _sw10 == 2:
+            if char_get_transclass(ch) == 1:
+                requirement = 700000000
+            elif char_get_transclass(ch) == 2:
+                requirement = 650000000
+            elif char_get_transclass(ch) == 3:
+                requirement = 625000000
+        elif _sw10 == 3:
+            if char_get_transclass(ch) == 1:
+                requirement = 1500000000
+            elif char_get_transclass(ch) == 2:
+                requirement = 1300000000
+            elif char_get_transclass(ch) == 3:
+                requirement = 1250000000
+    if char_is_konatsu(ch):
+        _sw11 = trans
+        if _sw11 == 1:
+            if char_get_transclass(ch) == 1:
+                requirement = 2000000
+            elif char_get_transclass(ch) == 2:
+                requirement = 1800000
+            elif char_get_transclass(ch) == 3:
+                requirement = 1600000
+        elif _sw11 == 2:
+            if char_get_transclass(ch) == 1:
+                requirement = 250000000
+            elif char_get_transclass(ch) == 2:
+                requirement = 225000000
+            elif char_get_transclass(ch) == 3:
+                requirement = 200000000
+        elif _sw11 == 3:
+            if char_get_transclass(ch) == 1:
+                requirement = 1600000000
+            elif char_get_transclass(ch) == 2:
+                requirement = 1400000000
+            elif char_get_transclass(ch) == 3:
+                requirement = 1300000000
+    if char_is_android(ch):
+        _sw12 = trans
+        if _sw12 == 1:
+            if char_get_transclass(ch) == 1:
+                requirement = 1200000
+            elif char_get_transclass(ch) == 2:
+                requirement = 1000000
+            elif char_get_transclass(ch) == 3:
+                requirement = 850000
+        elif _sw12 == 2:
+            if char_get_transclass(ch) == 1:
+                requirement = 8500000
+            elif char_get_transclass(ch) == 2:
+                requirement = 8000000
+            elif char_get_transclass(ch) == 3:
+                requirement = 7750000
+        elif _sw12 == 3:
+            if char_get_transclass(ch) == 1:
+                requirement = 55000000
+            elif char_get_transclass(ch) == 2:
+                requirement = 50000000
+            elif char_get_transclass(ch) == 3:
+                requirement = 40000000
+        elif _sw12 == 4:
+            if char_get_transclass(ch) == 1:
+                requirement = 325000000
+            elif char_get_transclass(ch) == 2:
+                requirement = 300000000
+            elif char_get_transclass(ch) == 3:
+                requirement = 275000000
+        elif _sw12 == 5:
+            if char_get_transclass(ch) == 1:
+                requirement = 900000000
+            elif char_get_transclass(ch) == 2:
+                requirement = 800000000
+            elif char_get_transclass(ch) == 3:
+                requirement = 750000000
+        elif _sw12 == 6:
+            if char_get_transclass(ch) == 1:
+                requirement = 1300000000
+            elif char_get_transclass(ch) == 2:
+                requirement = 1200000000
+            elif char_get_transclass(ch) == 3:
+                requirement = 1100000000
+    if char_is_bio(ch):
+        _sw13 = trans
+        if _sw13 == 1:
+            if char_get_transclass(ch) == 1:
+                requirement = 2000000
+            elif char_get_transclass(ch) == 2:
+                requirement = 1800000
+            elif char_get_transclass(ch) == 3:
+                requirement = 1700000
+        elif _sw13 == 2:
+            if char_get_transclass(ch) == 1:
+                requirement = 30000000
+            elif char_get_transclass(ch) == 2:
+                requirement = 25000000
+            elif char_get_transclass(ch) == 3:
+                requirement = 20000000
+        elif _sw13 == 3:
+            if char_get_transclass(ch) == 1:
+                requirement = 235000000
+            elif char_get_transclass(ch) == 2:
+                requirement = 220000000
+            elif char_get_transclass(ch) == 3:
+                requirement = 210000000
+        elif _sw13 == 4:
+            if char_get_transclass(ch) == 1:
+                requirement = 1500000000
+            elif char_get_transclass(ch) == 2:
+                requirement = 1300000000
+            elif char_get_transclass(ch) == 3:
+                requirement = 1150000000
+    return requirement
 
 
 def know_skill(g: GameWorld, ch: char_data, skill: int) -> bool:
