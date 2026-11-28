@@ -175,6 +175,7 @@ from dbat.systems.local_limits import gain_exp
 from dbat.systems.races import get_size
 from dbat.systems.search import generic_find, get_char_vis, get_obj_in_list_vis, search_target
 from dbat.systems.spec_procs import shop_keeper
+from dbat.systems.spell_parser import mag_objectmagic
 from dbat.systems.spells import roll_skill
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.cint import cdiv, int32, nn
@@ -1354,7 +1355,8 @@ def _use_supply(g: GameWorld, ch: char_data, item: obj_data) -> None:
 
 @ported("do_use")
 def do_use(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    arg, _ = take_word(argument)  # what follows is mag_objectmagic()'s
+    arg, rest = take_word(argument)
+    buf = skip_spaces(rest)
 
     if not arg:
         send_to_char(g, ch, "What do you want to {}?\r\n", g.complete_cmd_info[cmd].command)
@@ -1390,7 +1392,7 @@ def do_use(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) ->
     if refusal:
         send_to_char(g, ch, refusal)
         return
-    raise NotImplementedError("a magic item's spell (mag_objectmagic()): P5h")
+    mag_objectmagic(g, ch, mag_item, buf)
 
 
 @ported("do_value")

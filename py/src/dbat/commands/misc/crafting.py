@@ -184,6 +184,7 @@ from dbat.entities.room_utils import cook_element, room_flagged, room_sect
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.structs import GameWorld, char_data, obj_data, obj_vnum, room_vnum
 from dbat.systems.search import search_target
+from dbat.systems.spell_parser import mag_objectmagic
 from dbat.util.args import take_arg, take_word
 from dbat.util.cint import cdiv, nn
 from dbat.util.formatting import str_format
@@ -1642,7 +1643,7 @@ def do_feed(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         obj,
         vict,
     )
-    raise NotImplementedError("a magic item's spell (mag_objectmagic()): P5h")
+    mag_objectmagic(g, vict, obj, "")
 
 
 @ported("do_spoil")

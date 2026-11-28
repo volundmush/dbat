@@ -130,6 +130,7 @@ from dbat.consts import (
     race_names,
     room_flag,
     sensei_style,
+    wear_flag,
 )
 from dbat.entities.accessors import (
     char_by_id,
@@ -146,6 +147,7 @@ from dbat.entities.accessors import (
     char_get_blesslvl,
     char_get_blocked,
     char_get_bonuses,
+    char_get_carry_items,
     char_get_carry_weight,
     char_get_conditions,
     char_get_droom,
@@ -185,10 +187,13 @@ from dbat.entities.accessors import (
     getBaseKI,
     getBasePL,
     getBaseST,
+    obj_get_sitting,
     obj_get_target,
     obj_get_user,
+    obj_get_weight,
     ps_of,
 )
+from dbat.entities.object_utils import obj_wear_flagged
 from dbat.entities.room_utils import room_flagged, room_is_light
 from dbat.flag_set import flag_from_index, flag_set
 from dbat.structs import (
@@ -235,6 +240,7 @@ __all__ = [
     "char_body_set",
     "char_by_id",
     "char_can_carry_n",
+    "char_can_get_obj",
     "char_can_go",
     "char_can_grand_master",
     "char_can_see",
@@ -706,6 +712,11 @@ def char_get_racial_pref(ch: char_data) -> int:
 def char_aliases(g: GameWorld, ch: char_data) -> list[alias_data] | None:
     ps = ps_of(g, ch, "aliases")
     return ps.aliases if ps is not None else None
+
+
+def char_get_ki(ch: char_data) -> int:
+    """Always 0: the C++'s returns that."""
+    return 0
 
 
 def char_set_ki(ch: char_data, v: int) -> None:
@@ -4215,3 +4226,18 @@ def setStatusKnockedOut(ch: char_data) -> None:
 
 def char_is_mechanical(ch: char_data) -> bool:
     return ch.race == RACE_MECHANICAL
+
+
+def _char_can_carry_obj(g: GameWorld, ch: char_data, obj: obj_data) -> bool:
+    return char_get_carry_weight(ch) + obj_get_weight(obj) <= getMaxCarryWeight(g, ch) and char_get_carry_items(
+        ch
+    ) + 1 <= char_can_carry_n(ch)
+
+
+def char_can_get_obj(g: GameWorld, ch: char_data, obj: obj_data) -> bool:
+    return (
+        obj_wear_flagged(obj, wear_flag.take)
+        and obj_get_sitting(g, obj) is None
+        and _char_can_carry_obj(g, ch, obj)
+        and char_can_see_obj(g, ch, obj)
+    )

@@ -1,13 +1,19 @@
 """The spells' and skills' table and casting, as libs/dbat/src/systems/spell_parser.cpp: mag_assign_spells() (made from
 the C++'s spello() and skillo() calls, one for one), skill_name(), find_skill_num(), skill_type() and call_magic().
-What a spell does is P5 (dbat.systems.magic)."""
+Also mag_objectmagic(), for the magic items."""
 
 from __future__ import annotations
 
 from dbat.consts import (
     ADMLVL_IMPL,
     ART_ABUNDANT_STEP,
+    CAST_POTION,
+    CAST_SCROLL,
+    CAST_STAFF,
     CAST_STRIKE,
+    CAST_WAND,
+    DEFAULT_STAFF_LVL,
+    DEFAULT_WAND_LVL,
     DOMAIN_AIR,
     DOMAIN_CHARM,
     DOMAIN_DEATH,
@@ -24,6 +30,10 @@ from dbat.consts import (
     DOMAIN_TRICKERY,
     DOMAIN_UNDEFINED,
     DOMAIN_UNIVERSAL,
+    ITEM_POTION,
+    ITEM_SCROLL,
+    ITEM_STAFF,
+    ITEM_WAND,
     NUM_CLASSES,
     NUM_RACES,
     POS_FIGHTING,
@@ -283,7 +293,18 @@ from dbat.consts import (
     SPELL_TELEPORT,
     SPELL_WATERWALK,
     SPELL_WORD_OF_RECALL,
+    VAL_POTION_LEVEL,
+    VAL_SCROLL_LEVEL,
+    VAL_STAFF_CHARGES,
+    VAL_STAFF_LEVEL,
+    VAL_STAFF_SPELL,
+    VAL_WAND_CHARGES,
+    VAL_WAND_LEVEL,
+    VAL_WAND_SPELL,
     act_to,
+    aff_flag,
+    consume_cmd,
+    find_flag,
     mag_component,
     mag_routine,
     mag_save,
@@ -295,8 +316,33 @@ from dbat.consts import (
 )
 from dbat.flag_set import flag_family, flag_set
 from dbat.structs import GameWorld, char_data, obj_data
+from dbat.util.args import take_arg
+from dbat.util.formatting import str_format
+from dbat.util.log import mud_log
+lazy from dbat.dg.dg_triggers import consume_otrigger
+lazy from dbat.entities.accessors import (
+    char_get_in_room,
+    obj_get_action_description,
+    obj_get_type_flag,
+    obj_get_value,
+    obj_set_value,
+)
+lazy from dbat.entities.character_utils import char_aff_set, send_to_char
+lazy from dbat.entities.extract import extract_obj
+lazy from dbat.entities.iterate import room_people
+lazy from dbat.net.messages import act, act_target
+lazy from dbat.systems.search import generic_find
 
-__all__ = ["call_magic", "find_skill_num", "mag_assign_spells", "skill_name", "skill_type", "unused_spellname"]
+__all__ = [
+    "call_magic",
+    "find_skill_num",
+    "mag_assign_spells",
+    "mag_objectmagic",
+    "skill_name",
+    "skill_type",
+    "spell_has_routine",
+    "unused_spellname",
+]
 
 
 def _mag_nextstrike(level: int, caster: char_data, spellnum: int) -> None:
@@ -400,11 +446,17 @@ def call_magic(g: GameWorld, caster: char_data, cvict: char_data | None, ovict: 
     if sinfo.routines.test(mag_routine.creations):
         m.mag_creations(g, level, caster, spellnum)
     if sinfo.routines.test(mag_routine.manual):
-        manual = (SPELL_CHARM, SPELL_CREATE_WATER, SPELL_DETECT_POISON, SPELL_ENCHANT_WEAPON, SPELL_IDENTIFY,
-                  SPELL_LOCATE_OBJECT, SPELL_SUMMON, SPELL_WORD_OF_RECALL, SPELL_TELEPORT, SPELL_PORTAL,
-                  ART_ABUNDANT_STEP)  # fmt: skip
-        if spellnum in manual:
-            raise NotImplementedError("a manual spell (MANUAL_SPELL()): P5")
+        from dbat.systems import spells as sp
+
+        manual = {SPELL_CHARM: sp.spell_charm, SPELL_CREATE_WATER: sp.spell_create_water,
+                  SPELL_DETECT_POISON: sp.spell_detect_poison, SPELL_ENCHANT_WEAPON: sp.spell_enchant_weapon,
+                  SPELL_IDENTIFY: sp.spell_identify, SPELL_LOCATE_OBJECT: sp.spell_locate_object,
+                  SPELL_SUMMON: sp.spell_summon, SPELL_WORD_OF_RECALL: sp.spell_recall,
+                  SPELL_TELEPORT: sp.spell_teleport, SPELL_PORTAL: sp.spell_portal,
+                  ART_ABUNDANT_STEP: sp.art_abundant_step}  # fmt: skip
+        spell = manual.get(spellnum)
+        if spell is not None:
+            spell(g, level, caster, cvict, ovict, arg)
     if sinfo.routines.test(mag_routine.affectsv):
         m.mag_affectsv(g, level, caster, cvict, spellnum)
     return 1
@@ -2466,3 +2518,130 @@ def mag_assign_spells(g: GameWorld) -> None:
     _skillo(g, SKILL_SPIRITCONTROL, "spirit control", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier1)
     _skillo(g, SKILL_BALEFIRE, "balefire", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier4)
     _skillo(g, SKILL_BLESSEDHAMMER, "blessed hammer", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier1)
+
+
+def mag_objectmagic(g: GameWorld, ch: char_data, obj: obj_data, argument: str) -> None:
+    """The entry-point for all magic items: called by the 'quaff', 'use', 'recite', etc. routines.
+
+    For reference, object values 0-3:
+    staff  - [0] level  [1] max charges  [2] num charges  [3] spell num
+    wand   - [0] level  [1] max charges  [2] num charges  [3] spell num
+    scroll - [0] level  [1] spell num    [2] spell num    [3] spell num
+    potion - [0] level  [1] spell num    [2] spell num    [3] spell num
+
+    Staves and wands will default to level 14 if the level is not specified; the DikuMUD format did not specify staff
+    and wand levels in the world files (this is a CircleMUD enhancement)."""
+    arg, _ = take_arg(argument)
+    k, tch, tobj = generic_find(
+        g, arg, find_flag.char_room | find_flag.obj_inv | find_flag.obj_room | find_flag.obj_equip, ch
+    )
+    kind = obj_get_type_flag(obj)
+
+    if kind == ITEM_STAFF:
+        act(g, "You tap $p three times on the ground.", False, ch, obj, None, act_target(act_to.actor))
+        if obj_get_action_description(obj):
+            act(g, obj_get_action_description(obj), False, ch, obj, None, act_target(act_to.room))
+        else:
+            act(g, "$n taps $p three times on the ground.", False, ch, obj, None, act_target(act_to.room))
+
+        if obj_get_value(obj, VAL_STAFF_CHARGES) <= 0:
+            send_to_char(g, ch, "It seems powerless.\r\n")
+            act(g, "Nothing seems to happen.", False, ch, obj, None, act_target(act_to.room))
+        else:
+            obj_set_value(obj, VAL_STAFF_CHARGES, obj_get_value(obj, VAL_STAFF_CHARGES) - 1)
+            char_aff_set(ch, aff_flag.nextnoaction, True)
+            # Level to cast spell at.
+            level = obj_get_value(obj, VAL_STAFF_LEVEL) or DEFAULT_STAFF_LVL
+            # Problem : Area/mass spells on staves can cause crashes.
+            # Solution: Remove the special nature of area/mass spells on staves.
+            # Problem : People like that behavior.
+            # Solution: We special case the area/mass spells here.
+            if spell_has_routine(g, obj_get_value(obj, VAL_STAFF_SPELL), mag_routine.masses | mag_routine.areas):
+                i = sum(1 for _ in room_people(g, char_get_in_room(ch)))
+                while i > 0:
+                    i -= 1
+                    call_magic(g, ch, None, None, obj_get_value(obj, VAL_STAFF_SPELL), level, CAST_STAFF)
+            else:
+                for vict in room_people(g, char_get_in_room(ch)):
+                    if ch is not vict:
+                        call_magic(g, ch, vict, None, obj_get_value(obj, VAL_STAFF_SPELL), level, CAST_STAFF)
+    elif kind == ITEM_WAND:
+        if k == find_flag.char_room:
+            if tch is ch:
+                act(g, "You point $p at yourself.", False, ch, obj, None, act_target(act_to.actor))
+                act(g, "$n points $p at $mself.", False, ch, obj, None, act_target(act_to.room))
+            else:
+                act(g, "You point $p at $N.", False, ch, obj, tch, act_target(act_to.actor))
+                if obj_get_action_description(obj):
+                    act(g, obj_get_action_description(obj), False, ch, obj, tch, act_target(act_to.room))
+                else:
+                    act(g, "$n points $p at $N.", True, ch, obj, tch, act_target(act_to.room))
+        elif tobj is not None:
+            act(g, "You point $p at $P.", False, ch, obj, tobj, act_target(act_to.actor))
+            if obj_get_action_description(obj):
+                act(g, obj_get_action_description(obj), False, ch, obj, tobj, act_target(act_to.room))
+            else:
+                act(g, "$n points $p at $P.", True, ch, obj, tobj, act_target(act_to.room))
+        elif g.spell_info[obj_get_value(obj, VAL_WAND_SPELL)].routines.intersects(
+            mag_routine.areas | mag_routine.masses
+        ):
+            # Wands with area spells don't need to be pointed.
+            act(g, "You point $p outward.", False, ch, obj, None, act_target(act_to.actor))
+            act(g, "$n points $p outward.", True, ch, obj, None, act_target(act_to.room))
+        else:
+            act(g, "At what should $p be pointed?", False, ch, obj, None, act_target(act_to.actor))
+            return
+
+        if obj_get_value(obj, VAL_WAND_CHARGES) <= 0:
+            send_to_char(g, ch, "It seems powerless.\r\n")
+            act(g, "Nothing seems to happen.", False, ch, obj, None, act_target(act_to.room))
+            return
+        obj_set_value(obj, VAL_WAND_CHARGES, obj_get_value(obj, VAL_WAND_CHARGES) - 1)
+        char_aff_set(ch, aff_flag.nextnoaction, True)
+        if obj_get_value(obj, VAL_WAND_LEVEL):
+            call_magic(g, ch, tch, tobj, obj_get_value(obj, VAL_WAND_SPELL), obj_get_value(obj, VAL_WAND_LEVEL),
+                       CAST_WAND)  # fmt: skip
+        else:
+            call_magic(g, ch, tch, tobj, obj_get_value(obj, VAL_WAND_SPELL), DEFAULT_WAND_LVL, CAST_WAND)
+    elif kind == ITEM_SCROLL:
+        if arg:
+            if k is None:
+                act(g, "There is nothing to here to affect with $p.", False, ch, obj, None, act_target(act_to.actor))
+                return
+        else:
+            tch = ch
+
+        act(g, "You recite $p which dissolves.", True, ch, obj, None, act_target(act_to.actor))
+        if obj_get_action_description(obj):
+            act(g, obj_get_action_description(obj), False, ch, obj, tch, act_target(act_to.room))
+        else:
+            act(g, "$n recites $p.", False, ch, obj, None, act_target(act_to.room))
+
+        char_aff_set(ch, aff_flag.nextnoaction, True)
+        for i in range(1, 4):
+            if call_magic(g, ch, tch, tobj, obj_get_value(obj, i), obj_get_value(obj, VAL_SCROLL_LEVEL),
+                          CAST_SCROLL) <= 0:  # fmt: skip
+                break
+        extract_obj(g, obj)
+    elif kind == ITEM_POTION:
+        if not consume_otrigger(g, obj, ch, consume_cmd.quaff):  # check trigger
+            return
+
+        act(g, "You swallow $p.", False, ch, obj, None, act_target(act_to.actor))
+        if obj_get_action_description(obj):
+            act(g, obj_get_action_description(obj), False, ch, obj, None, act_target(act_to.room))
+        else:
+            act(g, "$n swallows $p.", True, ch, obj, None, act_target(act_to.room))
+
+        char_aff_set(ch, aff_flag.nextnoaction, True)
+        for i in range(1, 4):
+            if call_magic(g, ch, ch, None, obj_get_value(obj, i), obj_get_value(obj, VAL_POTION_LEVEL),
+                          CAST_POTION) <= 0:  # fmt: skip
+                break
+        extract_obj(g, obj)
+    else:
+        mud_log(str_format("SYSERR: Unknown object_type {:d} in mag_objectmagic.", kind))
+
+
+def spell_has_routine(g: GameWorld, spellnum: int, routines: flag_set[mag_routine]) -> bool:
+    return g.spell_info[spellnum].routines.intersects(routines)

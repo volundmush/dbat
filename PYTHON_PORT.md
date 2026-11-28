@@ -2372,6 +2372,54 @@ and P6's editor and sockets).
   skill of whoever the fleer absorbs when someone absorbs the fleer.
 - **Next in P5h:** magic, spells and `mobact`.
 
+*Then:* P5h's fourth and last part is done: magic and what mobs do on
+their own. **No case differs in any driver:**
+
+| Driver | Same, after part 3 | Same, now |
+|---|---|---|
+| `test_commands` | 114,115 | 114,115 |
+| `test_techniques` | 308,659 | 308,707 |
+| `test_scripts`, real data | none differ | none differ (not counted) |
+| `test_scripts`, synthetic | 194 | 208 |
+
+The 48 techniques cases and 14 synthetic ones that waited on a spell's
+affects or a magic item now pass. No case is pending on P5h any more.
+
+- **Ported:**
+  - `systems/magic.py` (`magic.cpp`): `affect_update()` and every
+    routine `call_magic()` runs (`mag_affects()`, `mag_points()`,
+    `mag_unaffects()`, `mag_alter_objs()`, `mag_groups()`,
+    `mag_areas()`, `mag_creations()`, `mag_affectsv()` and the rest).
+  - `systems/spells.py` (`spells.cpp`): the eleven manual spells (charm,
+    summon, teleport, portal, identify, abundant step and the rest);
+    `call_magic()` now runs them in place of raising.
+  - `systems/spell_parser.py`: `mag_objectmagic()` (staffs, wands,
+    scrolls, potions), which `use`, `quaff`, `recite` and feeding a
+    senzu bean now reach; `spell_has_routine()`.
+  - `systems/mobact.py` (`mobact.cpp`): `mobile_activity()` (scavenging,
+    wandering, aggression, memory, helpers, the shopkeepers' daily purge,
+    kabito pickpockets), the taunts, `clearMemory()`.
+  - Around them: `npc_steal()`, `char_can_get_obj()`, `char_get_ki()`
+    (always 0, as the C++'s is).
+- **Not yet called:** `affect_update()` and `mobile_activity()` run from
+  the heartbeat, which is P6's; until then nothing calls them, and no
+  driver reaches them.
+- **How:** drafted by `cpp2py.py` and finished by hand. The taunts' five
+  switches became tables indexed by the same die, so the rolls are
+  unchanged; the two "Be helpful" blocks the C++ disables with a leading
+  `false` are left out, as they never run or roll. Every string of each
+  C++ file is in its module, apart from those blocks and `"{}"` formats.
+- **Quirks kept** (noted in the code): `mag_points()` works out the
+  healing and never gives it; `mag_affectsv()` works out its affects and
+  gives only the messages; portal gives the first portal a unique id
+  twice and the second none; an aggressive animal's flying check asks
+  whether it is humanoid, so never passes; `npc_steal()` returns at once
+  for an NPC thief, so kabito mobs roll to steal and never do.
+- **Next:** P5i, the rest: about 40 commands (vehicles, tracking and
+  radar, the script and building wizard commands, the OLC editors' entry
+  points, bans, houses, aliases) and the postmaster, the bank and extra
+  descriptions.
+
 
 ### 9.2 Step 2 phases
 
