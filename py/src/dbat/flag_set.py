@@ -106,6 +106,8 @@ class flag_set[E: flag_family]:
         return self._bits == 0
 
     def __eq__(self, other: object) -> bool:
+        if isinstance(other, flag_family):  # the C++ makes the flag a one-flag set; say which is meant
+            raise TypeError(f"flag_set == {other!r}: compare with flag_set(family, [flag]), or test() the flag")
         return isinstance(other, flag_set) and other.family is self.family and other._bits == self._bits  # pyright: ignore[reportUnknownMemberType]
 
     def __hash__(self) -> int:  # mutable, as the C++'s: not for dict keys

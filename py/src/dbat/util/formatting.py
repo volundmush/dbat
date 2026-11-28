@@ -30,6 +30,7 @@ __all__ = [
     "Char",
     "FormatError",
     "as_char",
+    "as_pointer",
     "as_unsigned",
     "byte_char",
     "format_value",
@@ -397,3 +398,9 @@ def as_char(v: int) -> Char:
 def as_unsigned(v: int, bits: int = 32) -> int:
     """v read as unsigned, as printf's %u, %x and %o read it: an int (32 bits) unless bits says otherwise."""
     return uint32(v) if bits == 32 else uint64(v)
+
+
+def as_pointer(p: object | None) -> str:
+    """A pointer as the logs print it: "(nil)" for none. (The C++ prints an address, which no two runs share; this
+    prints the object's id.)"""
+    return f"0x{id(p):x}" if p is not None else "(nil)"

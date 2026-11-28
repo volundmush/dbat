@@ -1915,7 +1915,55 @@ commands' pending cases and 28,800 of the techniques'.
 - `echo` (98 of the real scripts' pending cases) is a wizard command, so it
   comes with P5g.
 
-Next: P5c, informative.
+*Then:* P5c is done. **No case differs in any driver:**
+
+| Driver | Same, after P5b | Same, now |
+|---|---|---|
+| `test_commands` | 42,294 | 50,122 |
+| `test_techniques` | 1,048 | 5,792 |
+| `test_scripts`, real data | 1,506 | 1,544 |
+| `test_scripts`, synthetic | 178 | 185 |
+
+- **Ported:** all of `commands/informative/`, a module per C++ file.
+  - `look.py`: look, examine, exits, autoexit; a character's looks
+    (`bringdesc`), a room, a direction, windows, vehicles, containers.
+  - `show.py`: how objects and characters are listed and described.
+  - `map.py`: map and scan, with `systems/maputils.py` (the space radar).
+  - `status.py`: score, status (and `status traits`), evolve, perfect, gold,
+    inventory, equipment, levels, consider, diagnose; `trans_check`.
+  - `who.py`: who, users, where, finger, whois, toplist.
+  - `help.py`: help, time, weather, color, toggle, commands (and socials and
+    wizhelp), history; `sort_commands`, now called at boot as in the C++.
+  - `rp.py`: dub, exchange, rdisplay, mimic, kyodaika, nickname, showoff,
+    post, and the card games (table, draw, shuffle, hand, play).
+- **Around them:**
+  - `commands/cmdargs.py`, the C++'s `cmdargs.hpp`: `find_char`,
+    `find_carried` and the rest return the thing or a `Rejected` holding
+    the message; `reject(p, g, ch)` sends it (§10).
+  - Character math that score and status read: the speed index, life
+    force and its bonuses, the molt threshold, height and weight by form,
+    alignment names, gold carry, bank interest.
+  - `affect_join`, `assign_affect`, `remove_affect`; the race helpers
+    mimic needs; `has_mail`, `rpp_to_level`; `readUserIndex`,
+    `customRead`, `fingerUser`, `reward_offline_user`.
+- **Tools for porting** (`tools/`, run from `py/`):
+  - `cpp2py.py FILE FIRST LAST` or `cpp2py.py --fn NAME...` drafts Python
+    from C++. It handles namespaces, switches with fall-through, `for`
+    loops that are ranges, ternaries, vnum literals, `CONFIG_` macros, and
+    `nullptr` tests. It marks what it can't settle with `# CHECK:` (C
+    division, unusual `for` loops) and leaves local structs as `# ??`.
+  - `fix_imports.py FILE` adds the imports a module's names need, from
+    the consts, structs, vnum or any dbat module.
+  - `nn_wrap.py FILE` wraps in `nn()` the arguments pyright says may be
+    None, where the C++ has already checked the pointer.
+  - Then by hand: tables, lambdas, int truncation where the C++ stores a
+    double in an int, and `opt_lt`/`opt_gt` for optional vnums.
+- **Caught by the drivers:** `flag_set == flag` (never true in Python),
+  and `CAP()` changing its argument (§10).
+- **Still raising:** reading a board (`show_board`, `board_display_msg`,
+  P5e), and `improve_skill`'s level gain at level 100 (`gain_exp`, P5h).
+
+Next: P5d, movement.
 
 ### 9.2 Step 2 phases
 
@@ -1944,6 +1992,28 @@ Next: P5c, informative.
   has to decide what the port does here, since a hang can't usefully be
   copied. Suggestion: replace left to right without rescanning the
   replacement, which gives identical results for every input that terminates.
+
+Traps met while porting the commands (P5):
+
+- **`flag_set == flag`.** In C++ a single flag converts to a one-flag set, so
+  `skilltype == skill_kind::skill` means "exactly that flag". In Python a
+  `flag_set` never equals an enum member, so the test is silently always
+  false. `flag_set.__eq__` now raises `TypeError` when handed a flag. Write
+  `flag_set(family, [flag])`, or use `test()` if any set containing the flag
+  will do.
+- **`CAP()` changes its argument.** `std::string &CAP(std::string &)`
+  capitalises in place, so the C++'s later uses of the same word see the
+  capital (`nickname`'s second name, `exchange`'s log line). The port writes
+  `arg = CAP(arg)` at the point the C++ calls it.
+- **`std::expected` narrowing.** `reject(p, g, ch)` takes the value first,
+  unlike the C++'s `reject(g, ch, p)`, because `TypeIs` narrows only a
+  function's first argument.
+- **Import cycles.** Modules that the C++ splits by topic call each other
+  (show reads intros from rp, rp shows objects through show; search reads
+  intros). One side imports the other inside the function that needs it,
+  with a comment saying why. A module-level name that is missing (an
+  `act_msgs(...)` table built at import) breaks every module that imports
+  it, so check `python -c "import dbat.commands.ported"` after a new module.
 
 ### Quirks fixed
 

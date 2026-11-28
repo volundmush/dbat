@@ -1,0 +1,176 @@
+"""ASCII maps, as libs/dbat/src/systems/maputils.cpp (Kyle Goodwin, 1998; Paolo Libardi): the space radar (printmap)
+and the ships it pings."""
+
+# ruff: noqa: E501, SIM102 - made from the C++ one for one
+
+from __future__ import annotations
+
+from dbat.consts import ITEM_VEHICLE, MAP_COLS, MAP_ROWS, room_flag
+from dbat.entities.character_utils import send_to_char
+from dbat.entities.room_utils import room_flagged, room_get_dir_option
+from dbat.structs import GameWorld, char_data
+from dbat.util.formatting import str_format
+from dbat.util.log import mud_log
+from dbat.util.rng import rand_number
+from dbat.vnum import obj_vnum, raw_or_none, room_vnum
+
+__all__ = ["printmap"]
+
+
+def _ping_ship(g: GameWorld, vnum: obj_vnum | None, vnum2: obj_vnum | None) -> None:
+    from dbat.entities.iterate import each_char
+    from dbat.net.messages import send_to_room
+    from dbat.systems.vehicles import find_control
+
+    controls = None
+    found = False
+    if vnum2 is None:
+        return
+    for tch in each_char(g):
+        if not found:
+            obj = find_control(g, tch)
+            if obj is None:
+                continue
+            if obj.value[0] == raw_or_none(vnum) and vnum != vnum2:
+                controls = obj
+                found = True
+    if found:
+        assert controls is not None
+        send_to_room(g, controls.in_room, "@D[@RALERT@D: @YAn unknown radar signal has been detected!@D]@n")
+
+
+def _checkship(g: GameWorld, rnum: room_vnum | None, vnum: obj_vnum | None) -> bool:
+    from dbat.entities.iterate import room_contents
+    from dbat.entities.objects import obj_get_vnum
+
+    there = False
+    for item in room_contents(g, rnum):
+        if not room_flagged(g, rnum, room_flag.nebula):
+            if item.type_flag == ITEM_VEHICLE and not there:
+                there = True
+                _ping_ship(g, obj_get_vnum(g, item), vnum)
+    return there
+
+
+def _marks(letter: str, there: bool, enemy: bool, tail: str = "") -> str:
+    """A place's mark on the radar: its letter twice, or with an X where ch is, or a # for an unknown ship."""
+    if there:
+        return letter + "@RX" + tail
+    if enemy:
+        return letter + "@r#" + tail
+    return letter + letter[-1] + tail
+
+
+def _getmapchar(
+    g: GameWorld, rnum: room_vnum | None, ch: char_data, start: room_vnum | None, vnum: obj_vnum | None
+) -> str:
+    there = rnum == start
+    enemy = _checkship(g, rnum, vnum)
+    if rnum in (ch.radar1, ch.radar2, ch.radar3):
+        return _marks("@WB", there, enemy)  # Buoy
+    for flag, letter in ((room_flag.eorbit, "@GE"), (room_flag.corbit, "@MC"), (room_flag.forbit, "@CF"),
+                         (room_flag.korbit, "@mK"), (room_flag.norbit, "@gN")):  # fmt: skip
+        if room_flagged(g, rnum, flag):
+            return _marks(letter, there, enemy)
+    if rnum == room_vnum(50772):
+        return _marks("@cZ", there, enemy)  # Zenith
+    for flag, letter in ((room_flag.vorbit, "@YV"), (room_flag.aorbit, "@BA"), (room_flag.yorbit, "@MY"),
+                         (room_flag.kanorb, "@CK"), (room_flag.arlorb, "@mA"), (room_flag.nebula, "@m&")):  # fmt: skip
+        if room_flagged(g, rnum, flag):
+            return _marks(letter, there, enemy)
+    if rnum == room_vnum(38028):
+        return _marks("@yQ", there, enemy)
+    if room_flagged(g, rnum, room_flag.astero):
+        return _marks("@y:", there, enemy)
+    if room_flagged(g, rnum, room_flag.wormho):
+        return "@b@1*@RX@n" if there else "@b@1*@r#@n" if enemy else "@b@1**@n"
+    if room_flagged(g, rnum, room_flag.station):
+        return _marks("@DS", there, enemy)
+    if room_flagged(g, rnum, room_flag.star):
+        return "@6 @RX@n" if there else "@6 @r#@n" if enemy else "@6  @n"
+    if there:
+        return "@w @RX"
+    if enemy:
+        return "@w @r#"
+    color = rand_number(g, 1, 30)
+    shade = "@w" if color > 15 else ("@Y" if color >= 7 else ("@R" if color > 3 else "@B"))
+    if rand_number(g, 1, 40) == 2:
+        return str_format("{}. ", shade)
+    if rand_number(g, 1, 40) == 2:
+        return str_format("{} .", shade)
+    return "@w  "
+
+
+def _findcoord(g: GameWorld, rnum: room_vnum | None) -> tuple[int, int]:
+    """Where rnum is on the space map, as (x, y); (0, 0) for a room not on it."""
+    for y in range(MAP_ROWS + 1):
+        for x in range(MAP_COLS + 1):
+            if g.mapnums[y][x] == rnum:
+                return x, y
+    mud_log("SYSERR: findcoord for non-map rnum")
+    return 0, 0
+
+
+_KEY = ("@b     [@CR. Key@b]     | ", "@GEE@D:@w Earth@b         | ", "@gNN@D:@w Namek@b         | ",
+        "@YVV@D:@w Vegeta@b        | ", "@CFF@D:@w Frigid@b        | ", "@mKK@D:@w Konack@b        | ",
+        "@BAA@D:@w Aether@b        | ", "@MYY@D:@w Yardrat@b       | ", "@CKK@D:@w Kanassa@b       | ",
+        "@mAA@D:@w Arlia@b         | ", "@cZZ@D:@w Zenith@b        | ", "@MCC@D:@w Cerria@b        | ",
+        "@WBB@D:@w Buoy@b          | ", "@m&&@D:@w Nebula@b        | ", "@yQQ@D:@w Asteroid@b      | ",
+        "@y::@D:@w Asteroid Field@b| ", "@b@1**@n@D:@w Wormhole@b      | ", "@DSS@D:@w S. Station@b    | ",
+        " @r#@D:@w Unknown Ship@b  | ", "@6  @n@D:@w Star@b          | ")  # fmt: skip
+
+
+def printmap(g: GameWorld, rnum: room_vnum | None, ch: char_data, type_: int, vnum: obj_vnum | None) -> None:
+    """The radar around rnum: the whole key and twelve rooms each way (type 0), or the compass and four."""
+
+    def has(door: int) -> bool:
+        return room_get_dir_option(g, rnum, door) is not None
+
+    lasty = -1
+    count = 0
+    start = rnum
+    cx, cy = _findcoord(g, rnum)
+    buf = "\n"
+    sightradius = 12 if type_ == 0 else 4
+    if type_ == 0:
+        send_to_char(g, ch, "@b______________________________________________________________________@n\n")
+    for y in range(cy - sightradius, cy + sightradius + 1):
+        if type_ == 0:
+            buf += _KEY[count] if count < len(_KEY) else "                  @b| "
+            count += 1
+        else:
+            if count == 0:
+                buf += "      @RCompass@n           "
+            elif count == 2:
+                buf += str_format("@w       @w|{}@w|            ", " @CN " if has(0) else "   ")
+            elif count == 3:
+                buf += str_format("@w @w|{}@w| |{}@w| |{}@w|      ", " @CNW" if has(6) else "   ", " @YU " if has(4) else "   ",
+                                  "@CNE " if has(7) else "   ")  # fmt: skip
+            elif count == 4:
+                buf += str_format("@w @w|{}@w| |{}@w| |{}@w|      ", "  @CW" if has(3) else "   ",
+                                  "@m I " if has(10) else ("@mOUT" if has(11) else "   "), "@CE  " if has(1) else "   ")  # fmt: skip
+            elif count == 5:
+                buf += str_format("@w @w|{}@w| |{}@w| |{}@w|      ", " @CSW" if has(9) else "   ", " @YD " if has(5) else "   ",
+                                  "@CSE " if has(8) else "   ")  # fmt: skip
+            elif count == 6:
+                buf += str_format("@w       @w|{}@w|            ", " @CS " if has(2) else "   ")
+            else:
+                buf += "                        "
+            count += 1
+        for x in range(cx - sightradius, cx + sightradius + 1):
+            if x == cx and y == cy:
+                buf += _getmapchar(g, g.mapnums[y][x], ch, start, vnum)
+            elif x > MAP_COLS or x < 0:
+                if lasty != 1 and -1 < y < 200:  # quirk: lasty, an int, against true
+                    buf += "@D?"
+                    lasty = 1
+            elif y > MAP_ROWS or y < 0:
+                if y in (-1, 200):
+                    buf += "@D??"
+            else:
+                buf += _getmapchar(g, g.mapnums[y][x], ch, start, vnum)
+        buf += "\n"
+        lasty = 0
+    send_to_char(g, ch, buf)
+    if type_ == 0:
+        send_to_char(g, ch, "\n@b______________________________________________________________________@n")

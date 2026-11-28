@@ -1,0 +1,95 @@
+"""fix_imports.py FILE... (run from py/: uv run python ../tools/fix_imports.py FILE...): adds imports for the names a draft port uses but doesn't define (ruff's F821), from where
+the port defines them: dbat.consts for a constant, else the module of the port's function of that name (the generated
+accessors last, as dbat.harness.scene_bindings finds them). Prints what it couldn't find. (PYTHON_PORT.md P5, with
+tools/cpp2py.py.)"""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import sys
+from collections import defaultdict
+
+from dbat import consts
+
+STRUCTS = "dbat.structs"
+
+
+def undefined(path: str) -> set[str]:
+    res = subprocess.run(["ruff", "check", "--select", "F821", "--output-format", "json", path], capture_output=True,
+                         text=True, check=False)  # fmt: skip
+    return {re.search(r"`(\w+)`", d["message"])[1] for d in json.loads(res.stdout or "[]")}  # type: ignore[index]
+
+
+def where(name: str) -> str | None:
+    import dbat.structs as structs
+    import dbat.vnum as vnums
+
+    if hasattr(consts, name):
+        return "dbat.consts"
+    if hasattr(structs, name) and isinstance(getattr(structs, name), type):
+        return STRUCTS
+    if hasattr(vnums, name):
+        return "dbat.vnum"
+    fn = _index().get(name)
+    return fn.__module__ if fn is not None else None
+
+
+_found: dict[str, str] = {}
+
+
+def _index() -> dict:
+    """The port's functions by name, as dbat.harness.scene_bindings's game_index() has them, passing over a module
+    that doesn't import (the draft being fixed, say)."""
+    import importlib
+    import inspect
+    import pkgutil
+
+    import dbat
+
+    if _found:
+        return _found
+    late: dict = {}
+    for m in pkgutil.walk_packages(dbat.__path__, "dbat."):
+        if m.name.startswith("dbat.harness"):
+            continue
+        try:
+            mod = importlib.import_module(m.name)
+        except Exception as e:  # noqa: BLE001
+            print(f"(passing over {m.name}: {type(e).__name__})", file=sys.stderr)
+            continue
+        into = late if m.name == "dbat.entities.accessors" else _found
+        for name, f in vars(mod).items():
+            if (inspect.isfunction(f) or inspect.isclass(f)) and f.__module__ == m.name:
+                into.setdefault(name, f)
+    for name, f in late.items():
+        _found.setdefault(name, f)
+    return _found
+
+
+def main() -> None:
+    for path in sys.argv[1:]:
+        names = undefined(path)
+        by_module: dict[str, list[str]] = defaultdict(list)
+        missing = []
+        for n in sorted(names):
+            m = where(n)
+            if m is None:
+                missing.append(n)
+            else:
+                by_module[m].append(n)
+        text = open(path).read()
+        lines = [f"from {m} import {', '.join(sorted(ns))}\n" for m, ns in sorted(by_module.items())]
+        marker = "from __future__ import annotations\n"
+        if marker in text:
+            text = text.replace(marker, marker + "\n" + "".join(lines), 1)
+        else:
+            text = "".join(lines) + text
+        open(path, "w").write(text)
+        if missing:
+            print(f"{path}: not found: {' '.join(missing)}")
+
+
+if __name__ == "__main__":
+    main()

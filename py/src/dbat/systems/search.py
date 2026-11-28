@@ -9,11 +9,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from dbat.commands.informative.rp import readIntro
 from dbat.consts import ITEM_LIGHT, NUM_WEARS, find_dots, find_flag
 from dbat.entities.accessors import char_by_id, obj_by_id
 from dbat.entities.character_utils import char_can_see, char_can_see_obj, char_is_npc, get_i_name, juggleRaceName
 from dbat.entities.room_utils import room_of
+from dbat.flag_set import flag_set
 from dbat.registry import id_list
 from dbat.structs import GameWorld, char_data, obj_data
 from dbat.util.ctype import is_alpha, is_digit, to_lower
@@ -22,6 +22,7 @@ from dbat.vnum import obj_vnum, room_vnum
 
 __all__ = [
     "find_all_dots",
+    "generic_find",
     "get_char_room_vis",
     "get_char_vis",
     "get_char_world_vis",
@@ -112,6 +113,7 @@ def _contains(text: str, part: str) -> bool:
 def _goes_by(ch: char_data, i: char_data, name: str) -> bool:
     """Whether name is, or is part of, what ch knows i as: by race, by introduction, or (to or for an immortal or
     NPC) by name."""
+    from dbat.commands.informative.rp import readIntro  # rp's commands find things through this module
 
     def named(known: str) -> bool:
         return str_eq_nocase(known, name) or _contains(known, name)
@@ -360,3 +362,50 @@ def find_all_dots(arg: str) -> tuple[find_dots, str]:
     if arg.startswith("all."):
         return find_dots.alldot, arg[4:]
     return find_dots.indiv, arg
+
+
+def generic_find(g: GameWorld, arg: str, where: flag_set[find_flag], ch: char_data
+                 ) -> tuple[find_flag | None, char_data | None, obj_data | None]:  # fmt: skip
+    """The first of what where allows that arg names (a person in the room or the world; an object worn, carried,
+    in the room or anywhere), as (which it was, the person, the object). One count goes across all the searches, as
+    the C++'s does."""
+    from dbat.entities.room_utils import room_of
+    from dbat.util.args import take_arg
+
+    name, _ = take_arg(arg)
+    if not name:
+        return None, None, None
+    t = search_target(name)
+    t.number = get_number(t)
+    if not t.number:
+        return None, None, None
+
+    if where.test(find_flag.char_room):  # Find person in room
+        found = get_char_room_vis(g, ch, t)
+        if found is not None:
+            return find_flag.char_room, found, None
+    if where.test(find_flag.char_world):
+        found = get_char_world_vis(g, ch, t)
+        if found is not None:
+            return find_flag.char_world, found, None
+    if where.test(find_flag.obj_equip):
+        for i in range(NUM_WEARS):
+            eq = ch.equipment[i]
+            if eq is not None and isname(t.name, eq.name):
+                t.number -= 1
+                if t.number == 0:
+                    return find_flag.obj_equip, None, eq
+    if where.test(find_flag.obj_inv):
+        obj = get_obj_in_list_vis(g, ch, t, ch.carrying)
+        if obj is not None:
+            return find_flag.obj_inv, None, obj
+    if where.test(find_flag.obj_room):
+        room = room_of(g, ch.in_room)
+        obj = get_obj_in_list_vis(g, ch, t, room.contents) if room is not None else None
+        if obj is not None:
+            return find_flag.obj_room, None, obj
+    if where.test(find_flag.obj_world):
+        obj = get_obj_vis(g, ch, t)
+        if obj is not None:
+            return find_flag.obj_world, None, obj
+    return None, None, None

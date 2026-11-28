@@ -3,14 +3,20 @@ generated: dbat.entities.accessors)."""
 
 from __future__ import annotations
 
-from dbat.consts import aff_flag, extra_flag, wear_flag
-from dbat.structs import GameWorld, obj_data
+from dbat.consts import aff_flag, container_flag, extra_flag, wear_flag
+from dbat.flag_set import flag_set
+from dbat.structs import GameWorld, obj_data, obj_spellbook_spell
 from dbat.util.rng import rand_number
 
 __all__ = [
     "obj_aff_set",
+    "obj_container_flags",
+    "obj_extra_flagged",
     "obj_extra_set",
+    "obj_get_sbinfo",
+    "obj_is_corpse",
     "obj_sana",
+    "obj_val_flagged",
     "randomize_eq",
     "wearable_obj",
 ]
@@ -97,3 +103,31 @@ def obj_extra_set(obj: obj_data, flag: extra_flag, on: bool) -> None:
 
 def obj_aff_set(obj: obj_data, flag: aff_flag, on: bool) -> None:
     obj.bitvector.set(flag, on)
+
+
+def obj_extra_flagged(obj: obj_data, flag: extra_flag) -> bool:
+    return obj.extra_flags.test(flag)
+
+
+def obj_get_sbinfo(obj: obj_data) -> list[obj_spellbook_spell] | None:
+    return obj.sbinfo
+
+
+def obj_is_corpse(obj: obj_data) -> bool:
+    from dbat.consts import ITEM_CONTAINER, VAL_CONTAINER_CORPSE
+
+    return obj.type_flag == ITEM_CONTAINER and obj.value[VAL_CONTAINER_CORPSE] == 1
+
+
+def obj_container_flags(obj: obj_data) -> flag_set[container_flag]:
+    """VAL_CONTAINER_FLAGS's value as container flags."""
+    from dbat.consts import VAL_CONTAINER_FLAGS
+    from dbat.util.cint import uint32
+
+    flags = flag_set(container_flag)
+    flags.set_word(0, uint32(obj.value[VAL_CONTAINER_FLAGS]))
+    return flags
+
+
+def obj_val_flagged(obj: obj_data, flag: container_flag) -> bool:
+    return obj_container_flags(obj).test(flag)

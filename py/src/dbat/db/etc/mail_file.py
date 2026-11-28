@@ -20,7 +20,11 @@ from dbat.io.writer import text_writer
 from dbat.structs import GameWorld, mail_letter
 from dbat.util.log import mud_log
 
-__all__ = ["save_mail_file", "scan_file"]
+__all__ = [
+    "has_mail",
+    "save_mail_file",
+    "scan_file",
+]
 
 plrmail_header = "# dbat plrmail 2"
 mail_block_size = 256  # legacy_binary.hpp: the old file's blocks
@@ -104,3 +108,11 @@ def scan_file(g: GameWorld) -> bool:
         )
     mud_log("   Mail file read -- {:d} messages.", len(g.mail))
     return True
+
+
+def has_mail(g: GameWorld, recipient: int) -> bool:
+    """(mail.cpp) Whether any letter waits for the player of that idnum."""
+    if recipient < 0:
+        mud_log("SYSERR: Mail system -- non fatal error #1 (searchee == {:d}).", recipient)
+        return False
+    return any(m.to == recipient for m in g.mail)

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from dbat.commands import act_comm, act_social  # noqa: F401  # pyright: ignore[reportUnusedImport] - they register themselves
 from dbat.commands.command import PORTED
+from dbat.commands.informative import help, look, map, rp, show, status, who  # noqa: F401  # pyright: ignore[reportUnusedImport] - they register themselves
 from dbat.dg import dg_mobcmd  # noqa: F401  # pyright: ignore[reportUnusedImport] - its commands register themselves
 from dbat.dg.dg_wizcmd import do_attach, do_detach
 

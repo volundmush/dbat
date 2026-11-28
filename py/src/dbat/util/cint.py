@@ -24,6 +24,7 @@ __all__ = [
     "int16",
     "int32",
     "int64",
+    "nn",
     "uint8",
     "uint16",
     "uint32",
@@ -88,3 +89,9 @@ def int64(v: int) -> int:
 def uint64(v: int) -> int:
     """v stored in a uint64_t (or an unsigned long, on Linux): its low 64 bits."""
     return v & UINT64_MAX
+
+
+def nn[T](v: T | None) -> T:
+    """v, which the C++ uses as a pointer it has already checked: asserted not to be None."""
+    assert v is not None
+    return v

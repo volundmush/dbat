@@ -41,7 +41,13 @@ from dbat.util.log import mud_log
 from dbat.util.stringutils import parse_int
 from dbat.vnum import obj_vnum
 
-__all__ = ["create_new_board", "init_boards", "locate_board", "save_board"]
+__all__ = [
+    "board_vnum_of",
+    "create_new_board",
+    "init_boards",
+    "locate_board",
+    "save_board",
+]
 
 _SPACES = " \t\n\r\v\f"
 
@@ -364,3 +370,11 @@ def save_board(g: GameWorld, board: board_info | None) -> bool:
         )
         return False
     return True
+
+
+def board_vnum_of(g: GameWorld, obj: obj_data) -> obj_vnum:
+    """The board obj is, by its vnum (-1 for one with no prototype)."""
+    from dbat.entities.objects import obj_get_vnum
+
+    v = obj_get_vnum(g, obj)
+    return v if v is not None else obj_vnum(-1)

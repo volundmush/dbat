@@ -129,7 +129,10 @@ def boot_db(g: GameWorld, *, stop_at_first_reset: bool = False) -> None:
     assemblyBootAssemblies(g)
 
     mud_log("Sorting command list and spells.")
-    # sort_commands, sort_spells, sort_feats: with the commands and spells (P5)
+    from dbat.commands.informative.help import sort_commands
+
+    sort_commands(g)
+    # sort_spells, sort_feats: with the spells (P5)
 
     mud_log("Booting boards system.")
     init_boards(g)

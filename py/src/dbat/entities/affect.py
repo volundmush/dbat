@@ -56,6 +56,7 @@ from dbat.consts import (
     aff_flag,
 )
 from dbat.entities.accessors import (
+    char_affects,
     char_get_tlevel,
     char_set_aff_abils_cha,
     char_set_aff_abils_con,
@@ -75,17 +76,20 @@ from dbat.entities.character_utils import (
 )
 from dbat.flag_set import flag_count, flag_set
 from dbat.structs import GameWorld, affected_type, char_data
+from dbat.util.cint import cdiv
 from dbat.util.log import mud_log
 
 __all__ = [
     "affect_checked_specific",
     "affect_from_char",
     "affect_is_loadable",
+    "affect_join",
     "affect_modify",
     "affect_modify_ar",
     "affect_remove",
     "affect_to_char",
     "affect_total",
+    "affected_by_spell",
 ]
 
 
@@ -273,3 +277,29 @@ def affect_from_char(g: GameWorld, ch: char_data, type_: int) -> None:
     for hjp in list(ch.affected):
         if hjp.type == type_:
             affect_remove(g, ch, hjp)
+
+
+def affected_by_spell(ch: char_data, type_: int) -> bool:
+    """Whether ch is affected by a spell (SPELL_XXX)."""
+    return any(hjp.type == type_ for hjp in ch.affected)
+
+
+def affect_join(
+    g: GameWorld, ch: char_data, af: affected_type, add_dur: bool, avg_dur: bool, add_mod: bool, avg_mod: bool
+) -> None:
+    """af added to ch, in place of the first affect of the same type, location and specific (af's duration and
+    modifier first added to or averaged with that one's, as asked)."""
+    for hjp in list(char_affects(ch)):
+        if hjp.type == af.type and hjp.location == af.location and hjp.specific == af.specific:
+            if add_dur:
+                af.duration += hjp.duration
+            if avg_dur:
+                af.duration = cdiv(af.duration, 2)
+            if add_mod:
+                af.modifier += hjp.modifier
+            if avg_mod:
+                af.modifier = cdiv(af.modifier, 2)
+            affect_remove(g, ch, hjp)
+            affect_to_char(g, ch, af)
+            return
+    affect_to_char(g, ch, af)

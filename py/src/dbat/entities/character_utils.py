@@ -1,12 +1,21 @@
 """Character accessors with logic in them, as libs/dbat/src/entities/character_utils.cpp: so far what loading and
 saving use. (One-line accessors aren't ported: the field is read or written, PYTHON_PORT.md §9.1.)"""
 
+# ruff: noqa: E501, SIM102 - made from the C++ one for one
+
 from __future__ import annotations
 
 import copy
 
 from dbat.consts import (
     ADMLVL_IMMORT,
+    APPLY_CHA,
+    APPLY_CON,
+    APPLY_DEX,
+    APPLY_INT,
+    APPLY_NONE,
+    APPLY_STR,
+    APPLY_WIS,
     CLASS_ANDSIX,
     CLASS_BARDOCK,
     CLASS_BLACKGUARD,
@@ -67,25 +76,58 @@ from dbat.consts import (
     SIZE_TINY,
     SKILL_FIRST,
     SKILL_LANG_COMMON,
+    SKILL_POSE,
     SKILL_TABLE_SIZE,
     admin_flag,
     admin_level_names,
     aff_flag,
+    alignments,
     body_part,
     extra_flag,
     mob_flag,
+    pc_class_types,
     pc_race_types,
     player_flag,
     pref_flag,
     race_names,
     room_flag,
+    sensei_style,
 )
-from dbat.entities.accessors import char_by_id, char_get_invis_level, char_set_conditions, ps_of
+from dbat.entities.accessors import (
+    char_by_id,
+    char_get_aff_abils_cha,
+    char_get_aff_abils_con,
+    char_get_aff_abils_dex,
+    char_get_alignment,
+    char_get_bank_gold,
+    char_get_blesslvl,
+    char_get_genome,
+    char_get_grappled,
+    char_get_grappling,
+    char_get_invis_level,
+    char_get_kaioken,
+    char_get_master,
+    char_get_moltlevel,
+    char_get_speedboost,
+    char_set_conditions,
+    getBasePL,
+    ps_of,
+)
 from dbat.entities.room_utils import room_flagged, room_is_light
 from dbat.flag_set import flag_from_index, flag_set
-from dbat.structs import GameWorld, alias_data, char_data, mob_index_data, obj_data, skill_data
+from dbat.structs import (
+    GameWorld,
+    affected_type,
+    alias_data,
+    char_data,
+    mob_index_data,
+    obj_data,
+    room_direction_data,
+    skill_data,
+    time_info_data,
+)
 from dbat.util.cfloat import long_double_times
-from dbat.util.cint import cdiv, int8, int64
+from dbat.util.cint import cdiv, int8, int32, int64
 from dbat.util.formatting import Formattable, str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import str_eq_nocase
@@ -95,6 +137,9 @@ lazy from dbat.systems.races import race_current_form
 __all__ = [
     "MOON_TIMECHECK",
     "admin_set",
+    "age",
+    "align_name",
+    "assign_affect",
     "char_adm_flagged",
     "char_aff_flagged",
     "char_aff_set",
@@ -103,19 +148,34 @@ __all__ = [
     "char_body_set",
     "char_by_id",
     "char_can_carry_n",
+    "char_can_go",
     "char_can_see",
+    "char_can_see_in_dark",
     "char_can_see_obj",
     "char_ether_stream",
+    "char_exit_level",
+    "char_get_age_years",
+    "char_get_bank_interest",
+    "char_get_blessbonus",
     "char_get_carried_by",
     "char_get_carrying",
     "char_get_class",
     "char_get_class_ranks",
+    "char_get_exit",
+    "char_get_exit2",
     "char_get_level",
+    "char_get_lifebonus",
+    "char_get_lifebonuses",
     "char_get_mob_spec",
     "char_get_mob_vnum",
+    "char_get_mutboost",
     "char_get_name",
     "char_get_original",
+    "char_get_pc_height",
+    "char_get_pc_weight",
     "char_get_player_flags",
+    "char_get_posebonus",
+    "char_get_poself",
     "char_get_pref",
     "char_get_racial_pref",
     "char_get_skill",
@@ -123,14 +183,23 @@ __all__ = [
     "char_get_skills_mod",
     "char_get_skills_perf",
     "char_get_speaking",
+    "char_get_speedbonus",
+    "char_get_speedcalc",
+    "char_get_speedi",
+    "char_get_speedint",
+    "char_get_speedvar",
+    "char_get_speedvem",
     "char_get_suppressed",
+    "char_get_title",
     "char_get_user",
+    "char_gold_carry",
     "char_has_genome",
     "char_has_moon",
     "char_hmhr",
     "char_hshr",
     "char_hssh",
     "char_in_arena",
+    "char_is_affected",
     "char_is_android",
     "char_is_andsix",
     "char_is_animal",
@@ -148,6 +217,7 @@ __all__ = [
     "char_is_dwarven_defender",
     "char_is_eldritch_knight",
     "char_is_evil",
+    "char_is_female",
     "char_is_ginyu",
     "char_is_good",
     "char_is_halfbreed",
@@ -166,6 +236,7 @@ __all__ = [
     "char_is_kurzak",
     "char_is_loremaster",
     "char_is_majin",
+    "char_is_male",
     "char_is_mob",
     "char_is_mutant",
     "char_is_mystic_theurge",
@@ -173,6 +244,7 @@ __all__ = [
     "char_is_namek",
     "char_is_neutral",
     "char_is_npc",
+    "char_is_outside",
     "char_is_piccolo",
     "char_is_roshi",
     "char_is_saiyan",
@@ -193,6 +265,8 @@ __all__ = [
     "char_prf_flagged",
     "char_prf_set",
     "char_reset_aff_abils",
+    "char_sensei_name",
+    "char_sensei_style",
     "char_set_carried_by",
     "char_set_carrying",
     "char_set_ki",
@@ -208,11 +282,14 @@ __all__ = [
     "decCurHealth",
     "decCurKI",
     "decCurST",
+    "decCurSTPercent",
+    "disp_align",
     "gainBaseKI",
     "gainBasePL",
     "gainBaseST",
     "getCurCarriedWeight",
     "getCurKI",
+    "getCurLF",
     "getCurPL",
     "getCurST",
     "getEffBaseKI",
@@ -221,10 +298,14 @@ __all__ = [
     "getEffMaxPL",
     "getMaxCarryWeight",
     "getMaxKI",
+    "getMaxLF",
     "getMaxPL",
     "getMaxPLTrans",
     "getMaxST",
     "get_i_name",
+    "get_measure",
+    "has_group",
+    "improve_skill",
     "incCurHealthPercent",
     "incCurKIPercent",
     "incCurSTPercent",
@@ -232,17 +313,22 @@ __all__ = [
     "isFullHealth",
     "isFullKI",
     "isFullST",
+    "is_affected",
+    "is_sparring",
     "juggleRaceName",
     "mob_index_of",
     "mob_proto_of",
+    "molt_threshold",
     "obj_fname_for",
     "obj_shortdesc_for",
     "race_get_size",
     "read_sense_memory",
+    "remove_affect",
     "restoreHealth",
     "restoreKI",
     "restoreST",
     "restoreVitals",
+    "reveal_hiding",
     "room_planet_zenith",
     "send_to_char",
     "send_to_imm",
@@ -1366,3 +1452,532 @@ def char_set_carried_by(g: GameWorld, ch: char_data, v: char_data | None) -> Non
     ps = ps_of(g, ch, "carried_by")
     if ps is not None:
         ps.carried_by_uid = v.id if v is not None else 0
+
+
+def age(g: GameWorld, ch: char_data) -> time_info_data:
+    """ch's age in game time."""
+    from dbat.entities.game_world import game_now
+    from dbat.systems.time import mud_time_passed
+
+    return mud_time_passed(game_now(g), ch.time.birth)
+
+
+def char_get_age_years(g: GameWorld, ch: char_data) -> int:
+    return age(g, ch).year
+
+
+def _sized(g: GameWorld, ch: char_data, v: int, shares: tuple[float, float, float, float]) -> int:
+    """char_get_pc_height() and char_get_pc_weight(): a young player's height or weight, a share of the grown one."""
+    if char_is_npc(ch):
+        return v
+    years = age(g, ch).year
+    for limit, share in zip((10, 12, 14, 16), shares, strict=True):
+        if years <= limit:
+            return int(v * share)
+    return v
+
+
+def char_get_pc_height(g: GameWorld, ch: char_data) -> int:
+    return _sized(g, ch, ch.height, (0.68, 0.72, 0.85, 0.92))
+
+
+def char_get_pc_weight(g: GameWorld, ch: char_data) -> int:
+    return _sized(g, ch, ch.weight, (0.48, 0.55, 0.7, 0.85))
+
+
+def char_can_see_in_dark(g: GameWorld, ch: char_data) -> bool:
+    return (
+        char_aff_flagged(ch, aff_flag.infravision)
+        or (not char_is_npc(ch) and char_prf_flagged(g, ch, pref_flag.holylight))
+        or (char_is_mutant(ch) and (ch.genome[0] == 4 or ch.genome[1] == 4))
+        or char_plr_flagged(ch, player_flag.auralight)
+    )
+
+
+def is_affected(ch: char_data, flag: aff_flag) -> bool:
+    from dbat.consts import APPLY_NONE
+
+    return any(af.location == APPLY_NONE and af.bitvector == flag for af in ch.affected)
+
+
+def is_sparring(ch: char_data) -> bool:
+    if char_is_npc(ch) and char_mob_flagged(ch, mob_flag.spar):
+        return True
+    return not char_is_npc(ch) and char_plr_flagged(ch, player_flag.spar)
+
+
+def _char_spar_train(g: GameWorld, ch: char_data) -> bool:
+    from dbat.entities.accessors import char_get_fighting
+
+    f = char_get_fighting(g, ch)
+    return (f is not None and not char_is_npc(ch) and char_plr_flagged(ch, player_flag.spar) and not char_is_npc(f)
+            and char_plr_flagged(f, player_flag.spar))  # fmt: skip
+
+
+_MAJIN_SKILLS = (407, 408, 409, 425, 431, 449, 450, 451, 452, 453, 454, 455, 456, 465, 466, 467, 468, 469, 470, 499, 501,
+                 530, 531, 538)  # fmt: skip
+_HOSHIJIN_SKILLS = ("SKILL_PUNCH", "SKILL_KICK", "SKILL_KNEE", "SKILL_ELBOW", "SKILL_UPPERCUT", "SKILL_ROUNDHOUSE",
+                    "SKILL_SLAM", "SKILL_HEELDROP", "SKILL_DAGGER", "SKILL_SWORD", "SKILL_CLUB", "SKILL_GUN",
+                    "SKILL_SPEAR", "SKILL_BRAWL")  # fmt: skip
+
+
+def improve_skill(g: GameWorld, ch: char_data, skill: int, num: int) -> None:
+    """A chance, as ch uses the skill, of learning a point more of it. (roll is an int: each step with a share of it
+    is truncated, as C++ stores it back.)"""
+    from dbat import consts as c
+    from dbat.commands.informative.status import perf_skill
+    from dbat.entities.accessors import char_get_asb, char_get_bonuses, char_get_fighting, char_get_forgeting
+    from dbat.systems.class_ import level_exp
+    from dbat.util.rng import rand_number
+
+    percent = char_get_skill(ch, skill)
+    roll = 1200
+    if char_is_npc(ch):
+        return
+    if not num:
+        num = 2
+    if char_aff_flagged(ch, aff_flag.shocked):
+        return
+    if char_get_forgeting(ch) == skill:
+        return
+    if char_get_skills_base(ch, skill) >= 90:
+        roll += 800
+    elif char_get_skills_base(ch, skill) >= 75:
+        roll += 600
+    elif char_get_skills_base(ch, skill) >= 50:
+        roll += 400
+    if skill in (c.SKILL_PARRY, c.SKILL_DODGE, c.SKILL_BARRIER, c.SKILL_BLOCK, c.SKILL_ZANZOKEN, c.SKILL_TSKIN):
+        if char_get_bonuses(ch, c.BONUS_MASOCHISTIC) > 0:
+            return
+    if not _char_spar_train(g, ch):
+        if num == 0:
+            roll -= 400
+        elif num == 1:
+            roll -= 200
+    elif num == 0:
+        roll -= 500
+    elif num == 1:
+        roll -= 400
+    else:
+        roll -= 200
+    f = char_get_fighting(g, ch)
+    if f is not None and char_is_npc(f) and char_mob_flagged(f, mob_flag.dummy):
+        roll -= 100
+    if char_is_truffle(ch) or (char_is_bio(ch) and (ch.genome[0] == 6 or ch.genome[1] == 6)):
+        roll = int(roll * 0.5)
+    elif char_is_majin(ch):
+        roll = int(roll + roll * 0.3)
+    elif char_is_bio(ch) and skill == c.SKILL_ABSORB:
+        roll = int(roll - roll * 0.15)
+    elif char_is_hoshijin(ch) and skill in tuple(getattr(c, n) for n in _HOSHIJIN_SKILLS):
+        roll = int(roll * 0.30)
+    f = char_get_fighting(g, ch)
+    if f is not None and char_is_npc(f) and char_mob_flagged(f, mob_flag.dummy):
+        roll -= 100
+    if char_get_bonuses(ch, c.BONUS_QUICK_STUDY) > 0:
+        roll = int(roll - roll * 0.25)
+    elif char_get_bonuses(ch, c.BONUS_SLOW_LEARNER) > 0:
+        roll = int(roll + roll * 0.25)
+    if char_get_asb(ch) > 0:
+        roll = int(roll - (roll * 0.01) * char_get_asb(ch))
+    roll = max(roll, 300)
+    if rand_number(g, 1, roll) > (ch.aff_abils.intel * 2) + ch.aff_abils.wis:
+        return
+    if percent > 99 or percent <= 0:
+        return
+    if char_is_majin(ch) and char_get_skill(ch, skill) >= 75:
+        if skill not in _MAJIN_SKILLS:
+            return
+    elif char_is_majin(ch) and skill == 425:
+        roll += 250
+    newpercent = 1
+    percent += newpercent
+    char_set_skills_base(ch, skill, percent)
+    if newpercent >= 1:
+        send_to_char(g, ch, str_format("@WYou feel you have learned something new about @G{}@W.@n\r\n",
+                                       g.spell_info[skill].name))  # fmt: skip
+        if char_get_skills_base(ch, skill) >= 100:
+            send_to_char(g, ch, "You learned a lot by mastering that skill.\r\n")
+            if perf_skill(skill):
+                send_to_char(g, ch, "You can now choose a perfection for this skill (help perfection).\r\n")
+            if char_is_konatsu(ch) and skill == c.SKILL_PARRY:
+                char_set_skills_base(ch, skill, char_get_skills_base(ch, skill) + 5)
+            if char_get_level(ch) < 100:
+                ch.exp = ch.exp + cdiv(level_exp(ch, char_get_level(ch) + 1), 20)
+            else:
+                raise NotImplementedError("experience from mastering a skill at level 100 (gain_exp()): P5h")
+
+
+def char_get_exit(g: GameWorld, ch: char_data, door: int) -> room_direction_data | None:
+    from dbat.entities.room_utils import room_get_dir_option
+
+    return room_get_dir_option(g, ch.in_room, door)
+
+
+def char_exit_level(g: GameWorld, ch: char_data) -> int:
+    """0 off, 1 normal, 3 complete (2 alone can't be set)."""
+    if char_is_npc(ch):
+        return 0
+    return (1 if char_prf_flagged(g, ch, pref_flag.autoexit) else 0) + (
+        2 if char_prf_flagged(g, ch, pref_flag.full_exit) else 0
+    )
+
+
+def char_is_affected(ch: char_data, flag: aff_flag) -> bool:
+    return char_aff_flagged(ch, flag)
+
+
+def char_is_female(ch: char_data) -> bool:
+    from dbat.consts import SEX_FEMALE
+
+    return ch.sex == SEX_FEMALE
+
+
+def char_is_outside(g: GameWorld, ch: char_data) -> bool:
+    """Under the open sky: no roof by the room's flags, nor by its sector."""
+    from dbat.consts import SECT_IMPORTANT, SECT_INSIDE, SECT_SHOP, SECT_SPACE, SECT_UNDERWATER, room_flag
+    from dbat.entities.room_utils import room_flagged, room_sect
+
+    roomflag = (not room_flagged(g, ch.in_room, room_flag.indoors) and not room_flagged(g, ch.in_room, room_flag.underground)
+                and not room_flagged(g, ch.in_room, room_flag.space))  # fmt: skip
+    sect = room_sect(g, ch.in_room)
+    return roomflag and sect not in (SECT_INSIDE, SECT_UNDERWATER, SECT_IMPORTANT, SECT_SHOP, SECT_SPACE)
+
+
+def char_get_exit2(g: GameWorld, ch: char_data, door: int) -> room_direction_data | None:
+    """The exit the same way from the room past ch's exit that way."""
+    from dbat.entities.room_utils import room_get_dir_option
+
+    first = char_get_exit(g, ch, door)
+    assert first is not None
+    return room_get_dir_option(g, first.to_room, door)
+
+
+def char_can_go(g: GameWorld, ch: char_data, door: int) -> bool:
+    from dbat.consts import exit_flag
+
+    exit_ = char_get_exit(g, ch, door)
+    return exit_ is not None and exit_.to_room is not None and not exit_.exit_info.test(exit_flag.closed)
+
+
+def decCurSTPercent(g: GameWorld, ch: char_data, amt: float, floor: int) -> int:
+    """ch's stamina down by a share (not held to 0 to 1, unlike decCurST())."""
+    fl = 0.0
+    if floor > 0:
+        fl = float(floor) / float(getMaxST(g, ch))
+    new = ch.stamina - abs(amt)
+    ch.stamina = fl if fl > new else new
+    return getCurST(g, ch)
+
+
+def reveal_hiding(g: GameWorld, ch: char_data, type_: int) -> None:
+    """Whether what ch did gave away their hiding spot: 0 surely, 1 by a roll, 2 to a player who spots them, 3 a
+    scouter's beeping heard, 4 surely and quietly."""
+    from dbat.consts import CON_PLAYING, SKILL_HIDE, SKILL_LISTEN, SKILL_SPOT, act_to
+    from dbat.entities.iterate import each_desc
+    from dbat.net.messages import act, act_target
+    from dbat.util.rng import axion_dice, rand_number
+
+    if char_is_npc(ch) or not char_aff_flagged(ch, aff_flag.hide):
+        return
+    rand1 = rand_number(g, -5, 5)
+    rand2 = rand_number(g, -5, 5)
+    bonus = 10 if char_aff_flagged(ch, aff_flag.liquefied) else 0
+    revealed = "@MYou feel as though what you just did may have revealed your hiding spot...@n"
+    if type_ == 0:
+        act(g, revealed, True, ch, None, None, act_target(act_to.actor))
+        act(g, "@M$n moves a little and you notice them!@n", True, ch, None, None, act_target(act_to.room))
+        char_aff_set(ch, aff_flag.hide, False)
+    elif type_ == 1:
+        if char_get_skill(ch, SKILL_HIDE) + bonus < axion_dice(g, 0):
+            act(g, revealed, True, ch, None, None, act_target(act_to.actor))
+            act(g, "@M$n moves a little and you notice them!@n", True, ch, None, None, act_target(act_to.room))
+            char_aff_set(ch, aff_flag.hide, False)
+    elif type_ == 2:
+        for d in each_desc(g):
+            if d.connected != CON_PLAYING:
+                continue
+            tch = d.character
+            assert tch is not None
+            if tch is ch or tch.in_room != ch.in_room:
+                continue
+            if char_get_skill(tch, SKILL_SPOT) + rand1 >= char_get_skill(ch, SKILL_HIDE) + rand2:
+                char_aff_set(ch, aff_flag.hide, False)
+                act(g, "@M$N seems to notice you!@n", True, ch, None, tch, act_target(act_to.actor))
+                act(
+                    g,
+                    "@MYou notice $n's movements reveal $s hiding spot!@n",
+                    True,
+                    ch,
+                    None,
+                    tch,
+                    act_target(act_to.vict),
+                )
+                act(g, "@MYou notice $N look keenly somewhere nearby. At that spot you see $n hiding!@n", True, ch, None,
+                    tch, act_target(act_to.notvict))  # fmt: skip
+                return
+    elif type_ == 3:
+        act(g, "@MThe scouter makes some beeping sounds as you tinker with its buttons.@n", True, ch, None, None,
+            act_target(act_to.actor))  # fmt: skip
+        for d in each_desc(g):
+            if d.connected != CON_PLAYING:
+                continue
+            tch = d.character
+            assert tch is not None
+            if tch is ch or tch.in_room != ch.in_room:
+                continue
+            if char_get_skill(tch, SKILL_LISTEN) > axion_dice(g, 0):
+                act(g, "@MYou notice some beeping sounds that sound really close by.@n", True, ch, None, tch,
+                    act_target(act_to.vict))  # fmt: skip
+                break
+    elif type_ == 4:
+        char_aff_set(ch, aff_flag.hide, False)
+
+
+def char_get_bank_interest(ch: char_data) -> int:
+    return min(25000, int(char_get_bank_gold(ch) * 0.04))
+
+
+def char_get_title(ch: char_data) -> str:
+    if ch.desc is None:
+        return "@D[@GNew User@D]"
+    return ch.desc.title if ch.desc.title else "[Unset Title]"
+
+
+def char_gold_carry(ch: char_data) -> int:
+    level = char_get_level(ch)
+    if level >= 100:
+        return 50000000
+    return level * 10000 if level < 50 else 500000
+
+
+def char_sensei_name(ch: char_data) -> str:
+    return pc_class_types[ch.chclass]
+
+
+def char_sensei_style(ch: char_data) -> str:
+    return sensei_style[ch.chclass]
+
+
+def align_name(alignment: int) -> str:
+    """The alignment's name, by the band it falls in."""
+    bands = (-800, -600, -300, -50, 51, 300, 600, 800)
+    align = next((8 - i for i, top in enumerate(bands) if alignment < top), 0)
+    return alignments[align]
+
+
+def disp_align(ch: char_data) -> str:
+    return align_name(char_get_alignment(ch))
+
+
+def _char_is_grap(g: GameWorld, ch: char_data) -> bool:
+    return char_get_grappling(g, ch) is not None or char_get_grappled(g, ch) is not None
+
+
+def _char_is_inferior(ch: char_data) -> bool:
+    return char_is_konatsu(ch) or char_is_demon(ch)
+
+
+def char_get_speedint(g: GameWorld, ch: char_data) -> int:
+    cha = char_get_aff_abils_cha(ch)
+    per = 1200 if char_is_bio(ch) else 1000
+    return cdiv((cha * char_get_aff_abils_dex(ch)) * cdiv(getEffMaxPL(g, ch), per), per) + (
+        cha * (char_get_kaioken(ch) * 100)
+    )
+
+
+def char_get_speedvem(g: GameWorld, ch: char_data) -> float:
+    return char_get_speedint(g, ch) - (char_get_speedint(g, ch) * speednar(g, ch))
+
+
+def char_get_speedvar(g: GameWorld, ch: char_data) -> float:
+    return (
+        char_get_speedvem(g, ch)
+        if char_get_speedvem(g, ch) > char_get_aff_abils_cha(ch)
+        else char_get_aff_abils_cha(ch)
+    )
+
+
+def char_get_speedcalc(g: GameWorld, ch: char_data) -> float:
+    if _char_is_grap(g, ch):
+        return char_get_aff_abils_cha(ch)
+    if _char_is_inferior(ch) and char_aff_flagged(ch, aff_flag.flying):
+        return char_get_speedvar(g, ch) * 1.25
+    return char_get_speedvar(g, ch)
+
+
+def char_get_speedbonus(g: GameWorld, ch: char_data) -> float:
+    if not char_is_arlian(ch):
+        return 0
+    if char_aff_flagged(ch, aff_flag.shell):
+        return char_get_speedvar(g, ch) * -0.5
+    return char_get_speedvar(g, ch) * 0.5 if char_is_male(ch) and char_aff_flagged(ch, aff_flag.flying) else 0
+
+
+def char_get_mutboost(g: GameWorld, ch: char_data) -> float:
+    if char_is_mutant(ch) and (char_get_genome(ch, 0) == 1 or char_get_genome(ch, 1) == 1):
+        return (char_get_speedcalc(g, ch) + char_get_speedbonus(g, ch) + char_get_speedboost(ch)) * 0.3
+    return 0
+
+
+def char_get_speedi(g: GameWorld, ch: char_data) -> float:
+    return char_get_speedcalc(g, ch) + char_get_speedbonus(g, ch) + char_get_speedboost(ch) + char_get_mutboost(g, ch)
+
+
+def _half_ki_st(g: GameWorld, ch: char_data) -> float:
+    return (getMaxKI(g, ch) * 0.5) + (getMaxST(g, ch) * 0.5)
+
+
+def char_get_blessbonus(g: GameWorld, ch: char_data) -> float:
+    if not char_aff_flagged(ch, aff_flag.bless):
+        return 0
+    lvl = char_get_blesslvl(ch)
+    if lvl >= 100:
+        return _half_ki_st(g, ch) * 0.1
+    if lvl >= 60:
+        return _half_ki_st(g, ch) * 0.05
+    return _half_ki_st(g, ch) * 0.02 if lvl >= 40 else 0
+
+
+def char_get_poself(ch: char_data) -> float:
+    if char_is_npc(ch) or not is_affected(ch, aff_flag.special_pose):
+        return 0
+    skill = char_get_skill(ch, SKILL_POSE)
+    return 0.15 if skill >= 100 else 0.1 if skill >= 60 else 0.05 if skill >= 40 else 0
+
+
+def char_get_posebonus(g: GameWorld, ch: char_data) -> float:
+    return _half_ki_st(g, ch) * char_get_poself(ch)
+
+
+def char_get_lifebonus(g: GameWorld, ch: char_data) -> float:
+    if not char_is_arlian(ch):
+        return 0
+    molt = cdiv(char_get_moltlevel(ch), 100)  # int division, as the C++
+    return ((getMaxKI(g, ch) * 0.01) * molt) + ((getMaxST(g, ch) * 0.01) * molt)
+
+
+def char_get_lifebonuses(g: GameWorld, ch: char_data) -> float:
+    total = char_get_lifebonus(g, ch) + char_get_blessbonus(g, ch) + char_get_posebonus(g, ch)
+    return total * ((ch.lifebonus + 100) * 0.01) if ch.lifebonus > 0 else total
+
+
+def getMaxLF(g: GameWorld, ch: char_data) -> int:
+    if char_is_demon(ch):
+        return int((_half_ki_st(g, ch) * 0.75) + char_get_lifebonuses(g, ch))
+    if char_is_konatsu(ch):
+        return int((_half_ki_st(g, ch) * 0.85) + char_get_lifebonuses(g, ch))
+    return int(_half_ki_st(g, ch) + char_get_lifebonuses(g, ch))
+
+
+def getCurLF(g: GameWorld, ch: char_data) -> int:
+    return int(getMaxLF(g, ch) * clampHealth(ch.life))
+
+
+def get_measure(ch: char_data, height: int, weight: int) -> int:
+    """A height or weight (whichever is given) as a form changes it."""
+    by: tuple[float, float] | None = None
+    oozaru = char_plr_flagged(ch, player_flag.oozaru)
+    if not oozaru and (not char_is_icer(ch) or not char_is_transformed(ch)) and char_get_genome(ch, 0) < 9:
+        by = (1, 1)
+    elif char_is_icer(ch) and char_plr_flagged(ch, player_flag.trans1):
+        by = (3, 4)
+    elif char_is_icer(ch) and char_plr_flagged(ch, player_flag.trans2):
+        by = (3, 5)
+    elif char_is_icer(ch) and char_plr_flagged(ch, player_flag.trans3):
+        by = (1.5, 2)
+    elif char_is_icer(ch) and char_plr_flagged(ch, player_flag.trans4):
+        by = (2, 3)
+    elif oozaru or char_get_genome(ch, 0) == 9:
+        by = (10, 50)
+    if by is None:
+        return 0
+    if height > 0:
+        return int32(int(height * by[0]))
+    if weight > 0:
+        return int32(int(weight * by[1]))
+    return 0
+
+
+def has_group(g: GameWorld, ch: char_data) -> bool:
+    if not char_aff_flagged(ch, aff_flag.group):
+        return False
+    if ch.followers:
+        from dbat.entities.iterate import char_followers
+
+        return any(char_aff_flagged(fol, aff_flag.group) for fol in char_followers(g, ch))
+    master = char_get_master(g, ch)
+    if master is not None:
+        return char_aff_flagged(master, aff_flag.group)
+    return False
+
+
+def molt_threshold(ch: char_data) -> int:
+    """How many evolution points an arlian's next molt takes."""
+    max_ = 2000000000 * 250
+    if not char_is_arlian(ch):
+        return 0
+    molt = char_get_moltlevel(ch)
+    base = ((molt + 1) * (getBasePL(ch) * 0.02)) * char_get_aff_abils_con(ch)
+    if molt < 100:
+        threshold = int(int(base / 4) * 0.25)
+    elif molt < 200:
+        threshold = int(int(base / 2) * 0.20)
+    elif molt < 400:
+        threshold = int(int(base) * 0.17)
+    elif molt < 800:
+        threshold = int(int(base * 2) * 0.15)
+    else:
+        threshold = int(int(base * 4) * 0.12)
+    return min(threshold, max_)
+
+
+def char_is_male(ch: char_data) -> bool:
+    from dbat.consts import SEX_MALE
+
+    return ch.sex == SEX_MALE
+
+
+def remove_affect(g: GameWorld, ch: char_data, flag: aff_flag) -> None:
+    """Every affect on ch that sets flag, taken off."""
+    from dbat.entities.affect import affect_remove
+
+    for af in list(ch.affected):
+        if af.bitvector == flag:
+            affect_remove(g, ch, af)
+
+
+def assign_affect(
+    g: GameWorld,
+    ch: char_data,
+    flag: aff_flag,
+    skill: int,
+    dur: int,
+    str_: int,
+    con: int,
+    intel: int,
+    agl: int,
+    wis: int,
+    spd: int,
+) -> None:
+    """An affect setting flag on ch for each ability changed (in this order), or one changing none if none is."""
+    from dbat.entities.affect import affect_join
+
+    if str_ == 0 and con == 0 and wis == 0 and intel == 0 and agl == 0 and spd == 0:
+        changes = [(0, APPLY_NONE)]
+    else:
+        changes = [
+            (m, loc)
+            for m, loc in (
+                (str_, APPLY_STR),
+                (con, APPLY_CON),
+                (intel, APPLY_INT),
+                (agl, APPLY_DEX),
+                (spd, APPLY_CHA),
+                (wis, APPLY_WIS),
+            )
+            if m != 0
+        ]
+    for modifier, location in changes:
+        af = affected_type(type=skill, duration=dur, modifier=modifier, location=location, bitvector=flag)
+        affect_join(g, ch, af, False, False, False, False)

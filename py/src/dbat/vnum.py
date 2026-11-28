@@ -13,6 +13,10 @@ __all__ = [
     "guild_vnum",
     "mob_vnum",
     "obj_vnum",
+    "opt_ge",
+    "opt_gt",
+    "opt_le",
+    "opt_lt",
     "raw_or_none",
     "room_vnum",
     "shop_vnum",
@@ -87,3 +91,25 @@ def vnum_or_none[V: vnum](family: type[V], raw: int) -> V | None:
 
 def raw_or_none(v: vnum | None) -> int:
     return -1 if v is None else v.value
+
+
+# std::optional's comparisons, for an optional vnum against a vnum or another optional one: nothing is less than any
+# vnum, and equal only to nothing.
+def opt_lt[V: vnum](a: V | None, b: V | None) -> bool:
+    if b is None:
+        return False
+    return a is None or a < b
+
+
+def opt_le[V: vnum](a: V | None, b: V | None) -> bool:
+    if a is None:
+        return True
+    return b is not None and a <= b
+
+
+def opt_gt[V: vnum](a: V | None, b: V | None) -> bool:
+    return opt_lt(b, a)
+
+
+def opt_ge[V: vnum](a: V | None, b: V | None) -> bool:
+    return opt_le(b, a)

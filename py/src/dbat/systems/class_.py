@@ -161,7 +161,16 @@ from dbat.util.rng import dice, rand_number
 from dbat.util.stringutils import add_commas
 from dbat.vnum import obj_vnum
 
-__all__ = ["ability_mod_value", "advance_level", "birth_age", "do_start", "invalid_class", "max_age"]
+__all__ = [
+    "ability_mod_value",
+    "advance_level",
+    "birth_age",
+    "dex_mod_capped",
+    "do_start",
+    "invalid_class",
+    "level_exp",
+    "max_age",
+]
 
 
 def birth_age(g: GameWorld, ch: char_data) -> int:
@@ -674,3 +683,128 @@ def _snoop_check(ch: char_data) -> None:
         return
     if d.snooping is not None or d.snoop_by is not None:
         raise NotImplementedError("snooping (snoop_check()): P5")
+
+
+# level_exp()'s table: the experience a level needs, from 0 to 100
+_LEVEL_EXP = (
+    0,
+    1,
+    999,
+    2000,
+    4500,
+    6000,
+    10000,
+    15000,
+    25000,
+    35000,
+    50000,
+    75000,
+    100000,
+    125000,
+    150000,
+    175000,
+    225000,
+    300000,
+    350000,
+    400000,
+    500000,
+    650000,
+    800000,
+    1000000,
+    1250000,
+    1500000,
+    1750000,
+    2000000,
+    2250000,
+    2500000,
+    2750000,
+    3000000,
+    3250000,
+    3500000,
+    3750000,
+    4000000,
+    4250000,
+    4500000,
+    4750000,
+    5000000,
+    5500000,
+    6000000,
+    6500000,
+    7000000,
+    7500000,
+    8000000,
+    8500000,
+    9000000,
+    9500000,
+    10000000,
+    10500000,
+    11000000,
+    11500000,
+    12000000,
+    12500000,
+    13000000,
+    13500000,
+    14000000,
+    14500000,
+    15000000,
+    18000000,
+    25000000,
+    28000000,
+    31000000,
+    34000000,
+    37000000,
+    40000000,
+    43000000,
+    46000000,
+    49000000,
+    52000000,
+    55000000,
+    58000000,
+    61000000,
+    64000000,
+    67000000,
+    70000000,
+    73000000,
+    76000000,
+    79000000,
+    82000000,
+    88000000,
+    94000000,
+    100000000,
+    106000000,
+    112000000,
+    118000000,
+    124000000,
+    130000000,
+    136000000,
+    142000000,
+    150000000,
+    175000000,
+    200000000,
+    225000000,
+    250000000,
+    300000000,
+    400000000,
+    500000000,
+    600000000,
+    800000000,
+)
+
+
+def level_exp(ch: char_data, level: int) -> int:
+    """The experience ch needs to reach level (1 past the table's end, as the C++ starts its req at 1)."""
+    req = _LEVEL_EXP[level] if 0 <= level <= 100 else 1
+    if char_is_kai(ch):
+        req = int64(int(req + req * 0.15))
+    return req
+
+
+def dex_mod_capped(ch: char_data) -> int:
+    """ch's dexterity bonus, held to what their body armour allows."""
+    from dbat.consts import ITEM_ARMOR, VAL_ARMOR_MAXDEXMOD, WEAR_BODY
+
+    mod = ability_mod_value(ch.aff_abils.dex)
+    armor = ch.equipment[WEAR_BODY]
+    if armor is not None and armor.type_flag == ITEM_ARMOR:
+        mod = min(mod, armor.value[VAL_ARMOR_MAXDEXMOD])
+    return mod

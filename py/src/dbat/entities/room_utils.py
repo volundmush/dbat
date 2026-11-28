@@ -26,6 +26,7 @@ __all__ = [
     "room_flagged",
     "room_get_dir_option",
     "room_get_light",
+    "room_get_name",
     "room_get_zone",
     "room_is_dark",
     "room_is_light",
@@ -38,6 +39,7 @@ __all__ = [
     "room_set_gravity",
     "room_set_light",
     "room_set_sector_type",
+    "room_sunken",
 ]
 
 
@@ -160,3 +162,17 @@ def room_set_description(g: GameWorld, room: room_vnum | None, v: str) -> None:
 def room_get_zone(g: GameWorld, room: room_vnum | None) -> zone_data | None:
     r = room_of(g, room)
     return r.zone if r is not None else None
+
+
+def room_sunken(g: GameWorld, room: room_vnum | None) -> bool:
+    """Under water: a mystical cube of it, or the sector."""
+    from dbat.consts import SECT_UNDERWATER
+
+    r = room_of(g, room)
+    return (r.geffect if r is not None else 0) < 0 or room_sect(g, room) == SECT_UNDERWATER
+
+
+def room_get_name(g: GameWorld, room: room_vnum | None) -> str:
+    """The room's name; no such room reads as no name."""
+    r = room_of(g, room)
+    return r.name if r is not None else ""

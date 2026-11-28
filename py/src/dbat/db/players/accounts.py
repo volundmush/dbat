@@ -1,5 +1,5 @@
 """Account files, user/<bucket>/<name>.user, as libs/dbat/src/db/players/accounts.cpp: a field a line, in the order
-each_account_field() gives them. (The intro and customs files beside them come with the commands that use them.)
+each_account_field() gives them. The customs file beside them is read here too (the intros are rp's).
 
 The account files are read as std::getline() read them, with get_line()'s rules for blank lines and comments:
 reading goes on while the end of the file hasn't been met (quirk), so a file ending in a line end gives its last line
@@ -8,15 +8,26 @@ to the field after it too, and an empty one gives the first field an empty line.
 
 from __future__ import annotations
 
-from dbat.consts import READ_SIZE, USER_FILE
+from dbat.consts import CUSTOME_FILE, READ_SIZE, USER_FILE
 from dbat.db.fileop import player_path
+from dbat.entities.character_utils import send_to_char
 from dbat.io.load_error import load_error
 from dbat.io.reader import fields, text_reader
 from dbat.io.writer import text_writer
-from dbat.structs import account
+from dbat.net.output import write_to_output
+from dbat.structs import GameWorld, account, descriptor_data
+from dbat.util.cint import nn
+from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
+from dbat.util.stringutils import str_eq_nocase
 
-__all__ = ["ACCOUNT_FIELDS", "read_account_file", "write_account"]
+__all__ = [
+    "ACCOUNT_FIELDS",
+    "customRead",
+    "readUserIndex",
+    "read_account_file",
+    "write_account",
+]
 
 # The fields of an account, in the order the file has them: (its name in account, its kind)
 ACCOUNT_FIELDS: tuple[tuple[str, str], ...] = (
@@ -117,3 +128,40 @@ def write_account(name: str, a: account) -> bool:
         mud_log("ERROR: could not save user, {}, to filename, {}.", name, path)
         return False
     return True
+
+
+def readUserIndex(name: str) -> bool:
+    """Whether there is a user file by that name."""
+    path = player_path(USER_FILE, name)
+    if path is None:
+        return False
+    try:
+        text_reader.open(path)
+    except load_error:
+        return False
+    return True
+
+
+def customRead(g: GameWorld, d: descriptor_data, type_: int, name: str) -> None:
+    """The customs of the account by that name (type 1, for another's eyes) or of d's own."""
+    path = player_path(CUSTOME_FILE, name if type_ == 1 else d.acct.user)
+    if path is None:
+        mud_log("ERROR: Custom unable to be read from user file!")
+        return
+    try:
+        file = text_reader.open(path)
+    except load_error:
+        mud_log("ERROR: Custom file unable to be read!")
+        return
+
+    buf = ""
+    prev = ""
+    while (line := file.line()) is not None:
+        if not str_eq_nocase(prev, line):
+            buf += str_format("{}\n", line)
+        if type_ != 1:  # quirk: someone else's shows its repeats
+            prev = line
+    if type_ == 1:
+        send_to_char(g, nn(d.character), buf)
+    else:
+        write_to_output(g, d, buf)

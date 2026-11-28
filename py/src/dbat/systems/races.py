@@ -10,18 +10,29 @@ from dbat.consts import (
     NUM_SEX,
     NUM_WEARS,
     RACE_ANDROID,
+    RACE_ANIMAL,
+    RACE_ARLIAN,
     RACE_BIO,
+    RACE_DEMON,
+    RACE_DRAGON,
     RACE_HALFBREED,
+    RACE_HOSHIJIN,
     RACE_HUMAN,
     RACE_ICER,
     RACE_KAI,
     RACE_KONATSU,
     RACE_MAJIN,
+    RACE_MECHANICAL,
     RACE_MUTANT,
     RACE_NAMEK,
+    RACE_OGRE,
+    RACE_SAIBA,
     RACE_SAIYAN,
+    RACE_SERPENT,
+    RACE_SPIRIT,
     RACE_TRUFFLE,
     RACE_UNDEFINED,
+    RACE_YARDRATIAN,
     SEX_NEUTRAL,
     SIZE_UNDEFINED,
     extra_flag,
@@ -47,12 +58,25 @@ from dbat.util.log import mud_log
 from dbat.util.rng import dice
 
 __all__ = [
+    "bring_to_cap",
+    "calc_soft_cap",
     "get_size",
     "invalid_race",
+    "race_can_be_mimiced",
+    "race_can_revert",
+    "race_can_transform",
     "race_current_form",
     "race_current_trans_tier",
+    "race_exists",
+    "race_is_playable",
+    "race_name",
+    "race_rpp_cost",
+    "race_soft_cap_table",
+    "race_soft_cap_type",
+    "race_valid_sex",
     "racial_body_parts",
     "set_height_and_weight_by_race",
+    "wield_type",
 ]
 
 # Taken from the SRD under OGL, converted into metric units: (heights (cm) by sex, heightdie: 2d(heightdie) added to
@@ -428,3 +452,67 @@ def bring_to_cap(ch: char_data) -> None:
             gainBaseKI(ch, cap - getBaseKI(ch) - 1, p_trans)
         if getBaseST(ch) < cap:
             gainBaseST(ch, cap - getBaseST(ch) - 1, p_trans)
+
+
+def wield_type(chsize: int, weap: obj_data) -> int:
+    """How one of chsize holds weap: light, one-handed or two-handed."""
+    from dbat import consts as c
+    from dbat.util.log import mud_log
+
+    if weap.type_flag != c.ITEM_WEAPON:
+        return c.WIELD_TWOHAND if weap.extra_flags.test(c.extra_flag.two_handed) else c.WIELD_ONEHAND
+    if chsize > weap.size:
+        return c.WIELD_LIGHT
+    if chsize >= weap.size - 1:
+        return c.WIELD_ONEHAND
+    if chsize < weap.size - 1:
+        return c.WIELD_TWOHAND
+    mud_log("unknown size vector in wield_type: chsize={:d}, weapsize={:d}", chsize, weap.size)
+    return c.WIELD_NONE
+
+
+def race_rpp_cost(r: int) -> bool:
+    """The RPP a race once cost: nothing now (the table is commented out in the C++, and it returns a bool)."""
+    return False
+
+
+# The races' names, as they are shown, by RACE_*
+_RACE_DISPLAY_NAMES = (
+    "Human", "Saiyan", "Icer", "Konatsu", "Namekian", "Mutant", "Kanassan", "Halfbreed",
+    "BioAndroid", "Android", "Demon", "Majin", "Kai", "Truffle", "Hoshijin", "Animal",
+    "Saiba", "Serpent", "Ogre", "Yardratian", "Arlian", "Dragon", "Mechanical", "Spirit",
+)  # fmt: skip
+
+
+def race_exists(r: int) -> bool:
+    return 0 <= r < NUM_RACES
+
+
+def race_name(r: int) -> str:
+    if not race_exists(r):
+        return "Unknown"
+    return _RACE_DISPLAY_NAMES[r]
+
+
+def race_is_playable(r_id: int) -> bool:
+    """(character_utils.cpp) Whether a player may be of the race."""
+    return r_id not in (
+        RACE_ANIMAL,
+        RACE_SAIBA,
+        RACE_SERPENT,
+        RACE_OGRE,
+        RACE_YARDRATIAN,
+        RACE_DRAGON,
+        RACE_MECHANICAL,
+        RACE_SPIRIT,
+    )
+
+
+def race_can_be_mimiced(r: int) -> bool:
+    if r in (RACE_ICER, RACE_NAMEK, RACE_BIO, RACE_DEMON, RACE_MAJIN, RACE_HOSHIJIN, RACE_ARLIAN):
+        return False
+    return race_is_playable(r)
+
+
+def race_valid_sex(r: int, sex: int) -> bool:
+    return sex == SEX_NEUTRAL if r == RACE_NAMEK else True

@@ -21,6 +21,7 @@ __all__ = [
     "char_followers",
     "char_inventory",
     "char_list",
+    "char_list_from",
     "each_char",
     "each_desc",
     "each_obj",
@@ -28,6 +29,7 @@ __all__ = [
     "first_obj",
     "obj_contents",
     "obj_list",
+    "obj_list_from",
     "place_of",
     "room_contents",
     "room_people",
@@ -155,3 +157,35 @@ def char_followers(g: GameWorld, ch: char_data) -> Iterator[char_data]:
         if f is not None:
             entries.append((id_, master_id(f)))
     return _walk(entries, lambda id_: char_by_id(g, id_), master_id)
+
+
+def obj_list_from(g: GameWorld, list_: id_list, start: obj_data | None) -> Iterator[obj_data]:
+    """The members of list from start on, newest first: what the old linked lists gave by following start. If start
+    isn't a member, just start."""
+    entries: list[tuple[int, obj_place]] = []
+    if start is None:
+        return iter(())
+    if not list_.contains(start.id):
+        entries.append((start.id, place_of(start)))
+        return _walk(entries, lambda id_: obj_by_id(g, id_), place_of)
+    on = False
+    for id_ in list_.ids():
+        on = on or id_ == start.id
+        o = obj_by_id(g, id_) if on else None
+        if o is not None:
+            entries.append((id_, place_of(o)))
+    return _walk(entries, lambda id_: obj_by_id(g, id_), place_of)
+
+
+def char_list_from(g: GameWorld, list_: id_list, start: char_data | None) -> Iterator[char_data]:
+    """The same, for a room's people (empty if start isn't one of them)."""
+    entries: list[tuple[int, room_vnum | None]] = []
+    if start is None:
+        return iter(())
+    on = False
+    for id_ in list_.ids():
+        on = on or id_ == start.id
+        ch = char_by_id(g, id_) if on else None
+        if ch is not None:
+            entries.append((id_, ch.in_room))
+    return _walk(entries, lambda id_: char_by_id(g, id_), lambda ch: ch.in_room)

@@ -1667,7 +1667,7 @@ class GameWorld:
     save_classes: list[list[int]] = field(default_factory=lambda: [[0] * 31 for _ in range(3)])
     basehit_classes: list[int] = field(default_factory=lambda: [0] * 31)
     complete_cmd_info: list[command_info] = field(default_factory=lambda: [])
-    cmd_sort_info: object | None = None
+    cmd_sort_info: list[int] = field(default_factory=lambda: [])
     spell_info: list[spell_info_type] = field(default_factory=lambda: [spell_info_type() for _ in range(600)])
     spell_sort_info: list[int] = field(default_factory=lambda: [0] * 600)
     feat_list: list[feat_info] = field(default_factory=lambda: [feat_info() for _ in range(252)])
