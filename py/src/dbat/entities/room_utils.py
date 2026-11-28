@@ -16,7 +16,7 @@ from dbat.consts import (
     room_flag,
 )
 from dbat.registry import id_list
-from dbat.structs import GameWorld, room_data, room_direction_data
+from dbat.structs import GameWorld, room_data, room_direction_data, zone_data
 from dbat.util.cint import int8
 from dbat.vnum import obj_vnum, raw_or_none, room_vnum
 
@@ -26,12 +26,18 @@ __all__ = [
     "room_flagged",
     "room_get_dir_option",
     "room_get_light",
+    "room_get_zone",
     "room_is_dark",
     "room_is_light",
     "room_of",
     "room_sect",
+    "room_set_description",
+    "room_set_dir_option",
     "room_set_flag",
+    "room_set_geffect",
+    "room_set_gravity",
     "room_set_light",
+    "room_set_sector_type",
 ]
 
 
@@ -118,3 +124,39 @@ def room_is_dark(g: GameWorld, room: room_vnum | None) -> bool:
 
 def room_is_light(g: GameWorld, room: room_vnum | None) -> bool:
     return not room_is_dark(g, room)
+
+
+def room_set_geffect(g: GameWorld, room: room_vnum | None, v: int) -> None:
+    r = room_of(g, room)
+    if r is not None:
+        r.geffect = v
+
+
+def room_set_gravity(g: GameWorld, room: room_vnum | None, v: int) -> None:
+    r = room_of(g, room)
+    if r is not None:
+        r.gravity = v
+
+
+def room_set_dir_option(g: GameWorld, room: room_vnum | None, i: int, v: room_direction_data | None) -> None:
+    """The exit, which the room now owns (in place of any it had)."""
+    r = room_of(g, room)
+    if r is not None:
+        r.dir_option[i] = v
+
+
+def room_set_sector_type(g: GameWorld, room: room_vnum | None, v: int) -> None:
+    r = room_of(g, room)
+    if r is not None:
+        r.sector_type = v
+
+
+def room_set_description(g: GameWorld, room: room_vnum | None, v: str) -> None:
+    r = room_of(g, room)
+    if r is not None:
+        r.description = v
+
+
+def room_get_zone(g: GameWorld, room: room_vnum | None) -> zone_data | None:
+    r = room_of(g, room)
+    return r.zone if r is not None else None

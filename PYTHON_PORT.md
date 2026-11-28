@@ -1632,8 +1632,12 @@ after the two extra rounds).
   -fno-inline`). The port's is 380 MB (2.1×), after a 20.5-second boot.
   The profile puts most of the boot in reading rooms (`scan_ints`, about
   12 s) and in `reset_zone`'s whole-world loops for the room maximums (as
-  the C++ does them, about 9 s). Neither needs fixing to stay faithful;
-  `[OPEN]` whether to speed them up now or in Step 2.
+  the C++ does them, about 9 s). Neither needs fixing to stay faithful.
+  `[DECIDED]` (2026-11-27) More memory (even a gigabyte more) and a longer
+  boot are acceptable, as long as the boot shows what it is doing. What
+  matters is the CPU time of the running game. Running 1:1 isn't the end
+  goal, so for Step 1 the rule is "just make it work"; speed is worked out
+  from there.
 
 Next: P4, the DgScripts engine, checked by the `test_scripts` transcripts;
 then the P3 references, made again without the script stub, must still
@@ -1789,6 +1793,98 @@ random and time checks in P4b.
 Next: P5, the game's commands and rules, which the pending cases are
 waiting on.
 
+**P5 plan** (`[DECIDED]`, 2026-11-27).
+- **Scale:**
+  - About 36,000 lines of command code, in the five command directories
+    and the six `act.*.cpp` files, plus the systems they need. The biggest
+    are `combat.cpp` (5,845), `fight.cpp` (2,503), `local_limits.cpp`,
+    `class.cpp`, `races.cpp`, `shop.cpp`, `vehicles.cpp` and `guild.cpp`.
+  - Two drivers check them: `test_commands`, 121,296 cases (every command,
+    with awkward arguments, at several levels and in several states), and
+    `test_techniques`, 309,292 cases (the attacks' grid plus the 6,175
+    scenes).
+- **The checks:** as for P4. Each driver gets a Python twin that reads the
+  same grid and scene files and compares its transcript with the C++'s,
+  case by case. A case that reaches unported code is pending.
+
+| Step | What | Done when |
+|---|---|---|
+| P5a | The harness: the scene language's interpreter in Python (setups calling the game's functions by their C++ names, through a binding table; `scene_kit`'s helpers and each file's own); the twins of `test_commands` and `test_techniques`; a parallel runner over shards; the C++ transcripts made with `--transcript` | No case differs. The commands already ported (`attach`, `detach`, the mob commands) match |
+| P5b | Communication and socials (`act.comm`, `act.social`): `say` alone holds 435 of the real scripts' pending cases | Their cases match |
+| P5c | Informative (`look`, `who`, `score`...), which most other commands' output passes through | Their cases match |
+| P5d | Movement (`act.movement`, `graph`): moving, doors, sitting and resting | Their cases match |
+| P5e | Items (`act.item`), shops and guilds | Their cases match |
+| P5f | `other` and `misc` | Their cases match |
+| P5g | Wizard | Their cases match |
+| P5h | Offense and fighting: `act.attack`, the `offense` directory, `fight`, `combat`, the spells' effects, `mobact` | Their cases match |
+| P5i | What is left, and the pending cases of `test_scripts` | No case is pending in any of the three drivers |
+
+- **Systems** come in with the first commands that need them.
+- **The order:** chosen so that each step's output passes through what
+  came before it. Fighting goes last: it is the biggest and the most random.
+- **Speed:** about 35 ms a case in Python, so a full run of both drivers is
+  about four hours on one core. The runner splits them into shards over up
+  to 32 processes (about 15 minutes). A run limited to one command or one
+  scene file is for working on a step; the full run is for its end.
+- **The C++ baseline's 34 crashes** (exit -11, from 10 scenes run by each
+  attacker) can't be reproduced in Python. They are listed as known
+  differences, by case, and don't count as failures.
+
+*Then:* P5a is done. **Against the C++ transcripts, no case differs:
+`test_commands` has 39,387 the same and 81,909 pending, `test_techniques`
+156 and 309,136.** The ported commands match wherever they're reached:
+`attach`, `detach` and the mob commands, in every state but "fighting".
+Fighting waits on `set_fighting` (P5h), and that alone holds 30,324 of the
+commands' pending cases and 28,800 of the techniques'.
+- **The harness:**
+  - `dbat.harness.scene_run` is the interpreter. Values are Python's own,
+    with a vnum given back as its number and a range as a lazy walk. Calls
+    convert their arguments by the Python function's own annotations, as
+    the C++ converts them by template deduction. `{}` and nothing are an
+    empty record, as `T{}` is.
+  - `dbat.harness.scene_bindings` resolves a name: the file's own helper
+    (`scene_parts`), then `scene_kit`, then the port's function of that C++
+    name (an index of every function in the package, with the generated
+    accessors last). A command (`do_x`) is the command table's. A bound
+    name not yet ported raises when it is called, so its case is pending.
+    `scene_names` lists what the C++ binds.
+  - `scene_kit` and `scene_parts` are line-for-line ports of `scene_kit.hpp`
+    and the `scenes_PART.cpp` helpers.
+  - The bindings' choice of overload is kept. Where the C++ binds
+    `(GameWorld *, room vnum, ...)` versions (`room_set_sector_type`,
+    `room_get_zone`, `room_set_description`), the port gained them in
+    `room_utils`. `get_char_room_vis` with a name and a count, and C's
+    `remove`, are in `scene_kit`.
+- **The drivers:**
+  - `dbat.harness.commands` and `dbat.harness.techniques` are the twins of
+    the C++ drivers. `dbat.harness.cases` holds what they share: forking a
+    case, reading a transcript, and the tally, which groups the port's own
+    crashes by their error.
+  - **Shards are run as the C++ ran them.** A shard's cases run in order and
+    find what earlier cases saved on disk. So the C++ transcripts are made
+    in parts (`tools/drivers_ref.sh`: 16 shards for the commands, 24 for
+    the techniques, each in a directory of its own), and the Python runs
+    part K as shard K of N, in a directory of its own.
+  - A full run takes 3 minutes for the commands and 5½ for the techniques,
+    every shard at once. That's about 12 ms a case on one core, not the
+    35 ms estimated. `tests/test_drivers.py` runs both against
+    `DBAT_DRIVERS`.
+- **Ported for it:**
+  - `world_audit`, run after every case;
+  - the heartbeat's table (`game_heartbeat`), where a beat that isn't
+    ported raises when it comes due;
+  - `game_finish_descriptors` and `th_pulses`;
+  - `bring_to_cap` with the soft caps, which an Icer's level gain needs;
+  - small game helpers: `decCurKI`, `decCurST`, `char_can_carry_n`,
+    `obj_extra_set`, `obj_aff_set`, `room_set_gravity`, `room_set_geffect`,
+    `room_set_dir_option`, and the carrying links.
+- **The C++ baseline crashes in `test_commands` too:** 36 cases (exit -11),
+  from `dc 3` by an implementor and `purge victim` by an immortal. With the
+  34 in `test_techniques`, they're the same bugs reached from two drivers.
+  They're still pending in Python, so none is compared yet.
+
+Next: P5b, communication and socials.
+
 ### 9.2 Step 2 phases
 
 - `[TODO]` After P8. The portal may already exist by then (§0).
@@ -1855,3 +1951,5 @@ waiting on.
 | 2026-11-27 | Anything that helps line-by-line checks against the C++ is good in step 1. So simple accessors are generated under their C++ names (`tools/gen_py_accessors.py`), replacing the "no accessors" proposal. |
 | 2026-11-27 | The P4 plan: `test_scripts` checked case by case, a case reaching an unported game command counted as pending (P5); P4a–P4d, with what the driver needs of players, output and the interpreter brought forward. |
 | 2026-11-27 | P4b and P4c checked together, the rooms' commands first, since the boot runs a room's script. |
+| 2026-11-27 | Performance: memory and boot time are secondary (the boot must show its progress); the running game's CPU time is what matters. Step 1 just makes it work. |
+| 2026-11-27 | The P5 plan: both drivers' twins (P5a), then the commands an area at a time (P5b–P5i), fighting last; the C++ baseline's 34 crashes are known differences. |

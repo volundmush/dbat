@@ -56,6 +56,7 @@ __all__ = [
     "th_output",
     "th_player",
     "th_player_as",
+    "th_pulses",
     "th_shutdown",
     "th_take_output",
     "th_type",
@@ -204,6 +205,18 @@ def th_type(g: GameWorld, ch: char_data, line: str) -> None:
     if d.character is not None:
         d.character.wait = 0
     game_process_commands(g)
+
+
+def th_pulses(g: GameWorld, n: int) -> None:
+    """n pulses of the game: the commands waiting, the end of the pass, and the heartbeat."""
+    from dbat.net.game_loop import game_finish_descriptors, game_heartbeat, game_process_commands
+
+    while n > 0:
+        n -= 1
+        game_process_commands(g)
+        game_finish_descriptors(g)
+        g.pulse += 1
+        game_heartbeat(g, g.pulse)
 
 
 def th_mask_script_context(text: str) -> str:

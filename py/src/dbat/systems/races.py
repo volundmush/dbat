@@ -350,3 +350,81 @@ def racial_body_parts(ch: char_data) -> None:
             char_body_set(ch, i, True)
         elif char_body_flagged(ch, i):
             char_body_set(ch, i, False)
+
+
+SOFTCAP_FIXED = 0
+SOFTCAP_VARIABLE = 1
+
+_SOFT_CAP_VARIABLE = (1500, 4500, 15000, 45000, 60000, 240000, 600000, 750000, 2400000, 4500000)
+_SOFT_CAP_FIXED = (500, 1500, 5000, 15000, 20000, 80000, 200000, 250000, 800000, 1500000)
+_SOFT_CAP_DEMON = (500, 1500, 5000, 25000, 40000, 100000, 250000, 300000, 1000000, 2000000)
+
+
+def race_can_transform(r: int) -> bool:
+    from dbat import consts as c
+
+    return r in (c.RACE_HUMAN, c.RACE_KAI, c.RACE_TRUFFLE, c.RACE_KONATSU, c.RACE_MUTANT, c.RACE_ICER,
+                 c.RACE_HALFBREED, c.RACE_NAMEK, c.RACE_SAIYAN, c.RACE_BIO, c.RACE_MAJIN, c.RACE_ANDROID)  # fmt: skip
+
+
+def race_can_revert(r: int) -> bool:
+    from dbat import consts as c
+
+    if not race_can_transform(r):
+        return False
+    return r not in (c.RACE_MAJIN, c.RACE_ANDROID, c.RACE_BIO, c.RACE_TRUFFLE)
+
+
+def race_soft_cap_table(ch: char_data) -> tuple[int, ...]:
+    from dbat import consts as c
+
+    if ch.race in (c.RACE_DEMON, c.RACE_KANASSAN):
+        return _SOFT_CAP_DEMON
+    if ch.race == c.RACE_ANDROID:
+        return _SOFT_CAP_FIXED if _plr_flagged(ch, player_flag.absorb) else _SOFT_CAP_VARIABLE
+    if ch.race in (c.RACE_BIO, c.RACE_MAJIN):
+        return _SOFT_CAP_VARIABLE
+    return _SOFT_CAP_FIXED
+
+
+def race_soft_cap_type(ch: char_data) -> int:
+    from dbat import consts as c
+
+    if ch.race in (c.RACE_BIO, c.RACE_MAJIN):
+        return SOFTCAP_VARIABLE
+    if ch.race == c.RACE_ANDROID:
+        return SOFTCAP_FIXED if _plr_flagged(ch, player_flag.absorb) else SOFTCAP_VARIABLE
+    return SOFTCAP_FIXED
+
+
+def _calc_tier(ch: char_data) -> int:
+    """(character_utils.cpp's calcTier())"""
+    from dbat.util.cint import cdiv, cmod
+
+    tier = cdiv(ch.level, 10)
+    if cmod(ch.level, 10) == 0:
+        tier -= 1
+    return min(max(tier, 0), 9)
+
+
+def calc_soft_cap(ch: char_data) -> int:
+    """(character_utils.cpp)"""
+    from dbat.util.cint import int64
+
+    return int64(ch.level * race_soft_cap_table(ch)[_calc_tier(ch)])
+
+
+def bring_to_cap(ch: char_data) -> None:
+    """(commands/other/training.cpp)"""
+    from dbat.entities.accessors import getBaseKI, getBasePL, getBaseST
+    from dbat.entities.character_utils import gainBaseKI, gainBasePL, gainBaseST
+
+    p_trans = race_can_transform(ch.race) and not race_can_revert(ch.race)
+    cap = calc_soft_cap(ch)
+    if race_soft_cap_type(ch) == SOFTCAP_FIXED:
+        if getBasePL(ch) < cap:
+            gainBasePL(ch, cap - getBasePL(ch) - 1, p_trans)
+        if getBaseKI(ch) < cap:
+            gainBaseKI(ch, cap - getBaseKI(ch) - 1, p_trans)
+        if getBaseST(ch) < cap:
+            gainBaseST(ch, cap - getBaseST(ch) - 1, p_trans)

@@ -102,9 +102,12 @@ __all__ = [
     "char_body_flagged",
     "char_body_set",
     "char_by_id",
+    "char_can_carry_n",
     "char_can_see",
     "char_can_see_obj",
     "char_ether_stream",
+    "char_get_carried_by",
+    "char_get_carrying",
     "char_get_class",
     "char_get_class_ranks",
     "char_get_level",
@@ -190,6 +193,8 @@ __all__ = [
     "char_prf_flagged",
     "char_prf_set",
     "char_reset_aff_abils",
+    "char_set_carried_by",
+    "char_set_carrying",
     "char_set_ki",
     "char_set_skills_base",
     "char_set_skills_mod",
@@ -201,6 +206,8 @@ __all__ = [
     "circle_follow",
     "clampHealth",
     "decCurHealth",
+    "decCurKI",
+    "decCurST",
     "gainBaseKI",
     "gainBasePL",
     "gainBaseST",
@@ -1307,3 +1314,55 @@ def incCurSTPercent(g: GameWorld, ch: char_data, amt: float, limit_max: bool) ->
     else:
         ch.stamina += abs(amt)
     return getMaxST(g, ch)
+
+
+def _dec_share(current: float, amt: int, floor: int, most: int) -> float:
+    """decCur*()'s new share of most: current less amt's share, not below floor's (MAX(): the second when equal),
+    held to 0 to 1."""
+    fl = 0.0
+    if floor > 0:
+        fl = 0.0 if most == 0 else float(floor) / float(most)
+    new = current - (0.0 if most == 0 else float(abs(amt)) / float(most))
+    if new != new:
+        new = 0.0
+    return clampHealth(fl if fl > new else new)
+
+
+def decCurKI(g: GameWorld, ch: char_data, amt: int, floor: int) -> int:
+    ch.energy = _dec_share(ch.energy, amt, floor, getMaxKI(g, ch))
+    return getCurKI(g, ch)
+
+
+def decCurST(g: GameWorld, ch: char_data, amt: int, floor: int) -> int:
+    ch.stamina = _dec_share(ch.stamina, amt, floor, getMaxST(g, ch))
+    return getCurST(g, ch)
+
+
+def char_can_carry_n(ch: char_data) -> int:
+    return 50
+
+
+def char_get_carrying(g: GameWorld, ch: char_data) -> char_data | None:
+    ps = ch.player_specials
+    return char_by_id(g, ps.carrying_uid) if ps is not None and ps.carrying_uid else None
+
+
+def char_set_carrying(g: GameWorld, ch: char_data, v: char_data | None) -> None:
+    from dbat.entities.accessors import ps_of
+
+    ps = ps_of(g, ch, "carrying")
+    if ps is not None:
+        ps.carrying_uid = v.id if v is not None else 0
+
+
+def char_get_carried_by(g: GameWorld, ch: char_data) -> char_data | None:
+    ps = ch.player_specials
+    return char_by_id(g, ps.carried_by_uid) if ps is not None and ps.carried_by_uid else None
+
+
+def char_set_carried_by(g: GameWorld, ch: char_data, v: char_data | None) -> None:
+    from dbat.entities.accessors import ps_of
+
+    ps = ps_of(g, ch, "carried_by")
+    if ps is not None:
+        ps.carried_by_uid = v.id if v is not None else 0

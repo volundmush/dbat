@@ -597,7 +597,10 @@ def advance_level(g: GameWorld, ch: char_data, whichclass: int) -> None:
         char_set_skill_slots(ch, char_get_skill_slots(ch) + 1)
         send_to_char(g, ch, "@CYou feel as though you could learn another skill.@n\r\n")
     if char_is_icer(ch) and rand_number(g, 1, 100) <= 25:
-        raise NotImplementedError("an Icer brought to their cap on gaining a level (bring_to_cap()): P5")
+        from dbat.systems.races import bring_to_cap
+
+        bring_to_cap(ch)
+        send_to_char(g, ch, "@GYou feel your body obtain its current optimal strength!@n\r\n")
 
     if level in _DECADES:
         if char_is_konatsu(ch):

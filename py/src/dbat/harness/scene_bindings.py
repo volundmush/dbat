@@ -1,0 +1,142 @@
+"""What the scene files' names are, as libs/dbat/tests/scene_bindings.cpp's registry has them: the functions they may
+call (dbat.harness.scene_names lists them), the roles, and the constants.
+
+A function is the scene file's own helper (dbat.harness.scene_parts), else scene_kit's, else the game's own function
+of that C++ name, found in the port; a command (do_x) is the command table's, which raises until it is ported. A
+bound name the port doesn't have yet raises NotImplementedError when it is called, so the case is pending. A name no
+C++ registry binds is an error, as the C++ finds it when it reads the file.
+"""
+
+from __future__ import annotations
+
+import importlib
+import inspect
+import pkgutil
+from collections.abc import Callable
+from typing import Any
+
+from dbat.harness.scene_names import GAME, KIT, PARTS, WORLD_FIELDS
+from dbat.harness.scenes import SceneError
+
+__all__ = ["function", "game_index", "name_value"]
+
+_index: dict[str, Callable[..., Any]] | None = None
+
+# Where a name is in more than one module, the first of these wins; the generated accessors come last
+_LAST = ("dbat.entities.accessors",)
+
+
+def game_index() -> dict[str, Callable[..., Any]]:
+    """Every function the port defines, by name (the harness's own aside)."""
+    global _index
+    if _index is not None:
+        return _index
+    import dbat
+
+    found: dict[str, Callable[..., Any]] = {}
+    late: dict[str, Callable[..., Any]] = {}
+    for m in pkgutil.walk_packages(dbat.__path__, "dbat."):
+        if m.name.startswith("dbat.harness"):
+            continue
+        mod = importlib.import_module(m.name)
+        into = late if m.name in _LAST else found
+        for name, f in vars(mod).items():
+            if inspect.isfunction(f) and f.__module__ == m.name:
+                into.setdefault(name, f)
+    for name, f in late.items():
+        found.setdefault(name, f)
+    _index = found
+    return found
+
+
+def _not_ported(name: str) -> Callable[..., Any]:
+    def missing(*args: Any) -> Any:
+        raise NotImplementedError(f"the game's {name}(): P5")
+
+    missing.__name__ = name
+    return missing
+
+
+_RESOLVED: dict[tuple[str, str], Callable[..., Any]] = {}
+
+
+def function(name: str, part: str, where: str) -> Callable[..., Any]:
+    """The function a scene of part calls by name."""
+    key = (part, name)
+    fn = _RESOLVED.get(key)
+    if fn is not None:
+        return fn
+    from dbat.harness import scene_kit, scene_parts
+
+    if name in PARTS.get(part, ()):
+        fn = scene_parts.helper(part, name)
+    elif name in KIT or name in GAME:
+        fn = getattr(scene_kit, "range_" if name == "range" else name, None)
+        if fn is None and name.startswith("do_"):
+            from dbat.commands.command import acmd
+
+            fn = acmd(name)
+        if fn is None:
+            fn = game_index().get(name) or _not_ported(name)
+    else:
+        raise SceneError(f"{where}: no function {name} is bound")
+    _RESOLVED[key] = fn
+    return fn
+
+
+_WORLD_FIELDS = frozenset(WORLD_FIELDS)
+
+
+def name_value(name: str, f: Any) -> Any:
+    """A name that isn't a local: a role, or a constant (enum members spelled as in C++: aff_flag::zanzoken)."""
+    from dbat.harness import scene_kit, scene_parts
+    from dbat.harness.scene_run import to_value
+
+    if name == "att":
+        return f.att
+    if name == "victim":
+        return f.victim
+    if name == "helper":
+        return scene_kit.cast.helper
+    if name == "android":
+        return scene_kit.cast.android
+    if name == "chest":
+        return scene_kit.cast.chest
+    if name == "world":
+        return f.g
+    if name in ("std::nullopt", "NO_ROOM"):
+        return None
+    if name == "ARENA":
+        return to_value(scene_kit.ARENA)
+    own = scene_parts.constant(f.part, name)
+    if own is not None:
+        return own
+    return to_value(_constant(name, f.where))
+
+
+_CONSTANTS: dict[str, Any] = {}
+
+
+def _constant(name: str, where: str) -> Any:
+    found = _CONSTANTS.get(name)
+    if found is not None:
+        return found
+    import keyword
+
+    from dbat import consts
+
+    if "::" in name:
+        family, member = name.split("::", 1)
+        e = getattr(consts, family, None)
+        if e is None:
+            raise SceneError(f"{where}: no enum {family}")
+        py = member + "_" if keyword.iskeyword(member) or not hasattr(e, member) else member
+        if not hasattr(e, py):
+            raise SceneError(f"{where}: {family} has no {member}")
+        found = getattr(e, py)
+    else:
+        if not hasattr(consts, name):
+            raise SceneError(f"{where}: no constant {name}")
+        found = getattr(consts, name)
+    _CONSTANTS[name] = found
+    return found
