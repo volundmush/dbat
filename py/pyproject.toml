@@ -42,5 +42,6 @@ typeCheckingMode = "strict"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q"
+addopts = "-q -m 'not slow'"
 pythonpath = ["tests"]
+markers = ["slow: takes minutes (the commands, techniques and bot drivers): run with -m slow, or -m '' for everything"]

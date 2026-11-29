@@ -1,32 +1,27 @@
-"""The port's twins of test_commands and test_techniques (dbat.harness.commands, dbat.harness.techniques) against
-the C++'s transcripts: no case may differ; a case that reaches unported code is pending.
+"""The case drivers (dbat.harness.commands, techniques, login, olc, bot) against Python's own reference,
+py/tests/reference/DRIVER: no case may differ, be missing from the reference, or be in it and not run.
 
-Runs when DBAT_DRIVERS names a directory made by tools/drivers_ref.sh (its commands/ and techniques/ parts):
+After a change that is meant to change what the game does, record the new reference and review it before committing:
 
-    tools/drivers_ref.sh $TMP/drivers
-    DBAT_DRIVERS=$TMP/drivers uv run pytest tests/test_drivers.py
+    uv run python -m dbat.harness.DRIVER --record
+    git diff py/tests/reference
 
-Each takes minutes: every shard runs at once, in a process of its own.
+commands, techniques and bot take minutes each (every shard runs at once, in a process of its own), so they are marked
+slow: `uv run pytest -m slow` runs them, `uv run pytest -m ""` runs everything.
 """
 
 from __future__ import annotations
 
-import os
-from pathlib import Path
-
 import pytest
 
+from dbat.harness.cases import REFERENCE
 from dbat.harness.techniques import run_parallel
 
-DIR = os.environ.get("DBAT_DRIVERS")
+QUICK = ["login", "olc"]
+SLOW = ["commands", "techniques", "bot"]
 
 
-@pytest.mark.skipif(not DIR, reason="DBAT_DRIVERS names no transcripts (see tools/drivers_ref.sh)")
-@pytest.mark.parametrize("driver", ["commands", "techniques"])
+@pytest.mark.parametrize("driver", [*QUICK, *(pytest.param(d, marks=pytest.mark.slow) for d in SLOW)])
 def test_no_case_differs(driver: str) -> None:
-    assert DIR is not None
-    parts = Path(DIR) / driver
-    if not any(parts.glob("shard*.txt")):
-        pytest.skip(f"no {parts}/shard*.txt")
-    tally = run_parallel(str(parts), f"dbat.harness.{driver}", None)
+    tally = run_parallel(REFERENCE / driver, f"dbat.harness.{driver}", None)
     assert tally.ok(), "\n".join(tally.summary())

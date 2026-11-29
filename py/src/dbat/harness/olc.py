@@ -1,15 +1,15 @@
 """Journeys through the OLC editors, as libs/dbat/tests/test_olc.cpp runs them, and compared with its transcript
-(PYTHON_PORT.md §8.1, P7):
+(PYTHON_PORT.md §8.3):
 
-    python -m dbat.harness.olc DIR [--shard K/N] [PREFIX]
+    python -m dbat.harness.olc [DIR] [--record] [PREFIX]
 
-DIR holds the C++ transcript in parts (`dbat_test_olc --transcript DIR/shardK.txt --shard K/N`), and each part runs
-here as the C++ ran it. A journey is a builder, made fresh in the fixture world, typing lines (tests/scenes/olc.grid):
-commands that open the editors, then what each menu asks for. "@2 LINE" has the second builder (made on first use, an
-implementor) type LINE, and "@pulse N" runs N pulses. After every line the record has what the builder was sent and the
-state its connection is in, and what a watcher sees (an implementor standing by, who sees the game's log at its
-fullest); at the end, every file the journey changed, in full.
-"""
+The reference is py/tests/reference/olc: Python's own output, in the parts the C++ ran, each run here as the C++ ran it;
+--record writes it anew. DIR is a transcript to compare with instead, the C++'s old one say. A journey is a builder,
+made fresh in the fixture world, typing lines (tests/scenes/olc.grid): commands that open the editors, then what each
+menu asks for. "@2 LINE" has the second builder (made on first use, an implementor) type LINE, and "@pulse N" runs N
+pulses. After every line the record has what the builder was sent and the state its connection is in, and what a watcher
+sees (an implementor standing by, who sees the game's log at its fullest); at the end, every file the journey changed,
+in full."""
 
 from __future__ import annotations
 
@@ -255,10 +255,12 @@ def run_shard(transcript: str, shard: int, shards: int, only: str | None) -> Tal
             own = os.path.join(tempfile.gettempdir(), f"dbat-olc-{os.getpid()}-{i}")
             outcome = fork_case(lambda out, j=j, own=own: _play(g, j, own, out))
             shutil.rmtree(own, ignore_errors=True)
-            tally.add(j.name, outcome, theirs.get(j.name))
+            tally.add(j.name, outcome, theirs.pop(j.name, None))
     finally:
         th.th_shutdown(g)
         os.chdir(here)
+    if not only:
+        tally.note_gone(theirs)
     return tally
 
 

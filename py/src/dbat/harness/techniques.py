@@ -1,10 +1,11 @@
 """The attacks' grid and the scenes, each case run on its own, as libs/dbat/tests/test_techniques.cpp runs them, and
-compared with its transcript (PYTHON_PORT.md §8.1, P5):
+compared with the reference (PYTHON_PORT.md §8.3):
 
-    python -m dbat.harness.techniques DIR [--shard K/N] [COMMAND]
+    python -m dbat.harness.techniques [DIR] [--record] [COMMAND]
 
-DIR holds the C++ transcript in parts, shardK.txt, made by `dbat_test_techniques --transcript DIR/shardK.txt --shard
-K/N`, each part in a directory of its own. The cases of one part run in one process, in order, and what one leaves
+The reference is py/tests/reference/techniques: Python's own output, in the parts the C++ ran (shardK.txt.zst), which
+--record writes anew; DIR is a transcript to compare with instead, the C++'s old one say (shardK.txt). The cases of one
+part run in one process, in order, and what one leaves
 saved on disk the next finds, so a part is run here as the C++ ran it: shard K of N, in a directory of its own. With
 no --shard, every part runs, at once, in processes of their own.
 
@@ -16,15 +17,17 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
+import tempfile
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
 from dbat.harness import th
-from dbat.harness.cases import CaseExit, Tally, fork_case, read_transcripts
+from dbat.harness.cases import REFERENCE, CaseExit, Tally, fork_case, read_transcripts, write_transcript
 from dbat.harness.scene_run import Frame, run_setup
 from dbat.harness.scenes import Entry, Name, Scene, Statement, load_entries, load_scenes
 from dbat.structs import GameWorld, char_data
@@ -318,7 +321,7 @@ def run_shard(transcript: str, shard: int, shards: int, only: str | None) -> Tal
         n_attackers = len(d.att)
 
         def case(what: str, play: Callable[[list[str]], None]) -> None:
-            tally.add(what, fork_case(play), theirs.get(what))
+            tally.add(what, fork_case(play), theirs.pop(what, None))
 
         def what_of(a: int, att: char_data, level: int, perf: int, defence: int, target: str, charge: str,
                     sit: situation | None, seed: int) -> str:  # fmt: skip
@@ -366,60 +369,112 @@ def run_shard(transcript: str, shard: int, shards: int, only: str | None) -> Tal
     finally:
         th.th_shutdown(d.g)
         os.chdir(here)
+    if not only:
+        tally.note_gone(theirs)
     return tally
 
 
-def run_parallel(directory: str, module: str, only: str | None) -> Tally:
-    """Every part of the transcript in DIR, each in a process of its own, as the C++ ran them."""
-    parts = sorted(Path(directory).glob("shard*.txt"), key=lambda p: int(p.stem[5:]))
+def _parts(directory: str | Path) -> list[Path]:
+    """The transcript's parts in DIR, shard0 on, compressed (.txt.zst) or not (.txt)."""
+    found: dict[int, Path] = {}
+    for p in Path(directory).iterdir():
+        m = re.fullmatch(r"shard(\d+)\.txt(\.zst)?", p.name)
+        if m:
+            found[int(m[1])] = p
+    return [found[k] for k in sorted(found)]
+
+
+def run_parallel(directory: str | Path, module: str, only: str | None, record_to: Path | None = None) -> Tally:
+    """Every part of the transcript in DIR, each in a process of its own, as the C++ ran them; with record_to, each
+    part's cases are written there as the new reference (shardK.txt.zst)."""
+    parts = _parts(directory)
     shards = len(parts)
-    procs: list[tuple[subprocess.Popen[bytes], Path]] = []
-    for k, part in enumerate(parts):
-        result = Path(directory) / f"py-tally{k}.json"
-        args = [sys.executable, "-m", module, str(part), "--shard", f"{k}/{shards}", "--tally", str(result)]
-        if only:
-            args.append(only)
-        procs.append((subprocess.Popen(args), result))
     total = Tally()
-    for p, result in procs:
-        p.wait()
-        if result.exists():
-            data = json.loads(result.read_text())
-            total.merge(Tally(**data))
-        else:
-            total.differ += 1
-            total.report.append(f"{result.name}: the worker failed (exit {p.returncode})")
+    if not parts:
+        total.missing += 1
+        total.report.append(f"{directory}: no shardK.txt or shardK.txt.zst")
+        return total
+    with tempfile.TemporaryDirectory(prefix="dbat-tally.") as temp:
+        procs: list[tuple[subprocess.Popen[bytes], Path]] = []
+        for k, part in enumerate(parts):
+            result = Path(temp) / f"tally{k}.json"
+            args = [sys.executable, "-m", module, str(part), "--shard", f"{k}/{shards}", "--tally", str(result)]
+            if record_to is not None:
+                args += ["--record-to", str(record_to / f"shard{k}.txt.zst")]
+            if only:
+                args.append(only)
+            procs.append((subprocess.Popen(args), result))
+        for p, result in procs:
+            p.wait()
+            if result.exists():
+                data = json.loads(result.read_text())
+                total.merge(Tally(**data))
+            else:
+                total.differ += 1
+                total.report.append(f"{result.name}: the worker failed (exit {p.returncode})")
     return total
+
+
+USAGE = """usage: python -m MODULE [DIR] [--record] [ONLY]
+
+Runs every case and compares it with the reference (py/tests/reference/NAME, or the transcript in DIR); --record then
+writes what ran as the new reference (review it with git diff before committing it). ONLY limits the run to the cases
+whose names start with it (not with --record)."""
 
 
 def main(argv: list[str] | None = None, module: str = "dbat.harness.techniques",
          shard_fn: Callable[[str, int, int, str | None], Tally] = run_shard) -> int:  # fmt: skip
+    from dbat.harness import cases
+
     args = list(sys.argv[1:] if argv is None else argv)
     shard: tuple[int, int] | None = None
     tally_path: str | None = None
-    while len(args) > 1 and args[1].startswith("--"):
-        if args[1] == "--shard":
-            k, n = args[2].split("/")
+    record_to: str | None = None
+    record = False
+    positional: list[str] = []
+    while args:
+        a = args.pop(0)
+        if a == "--shard":
+            k, n = args.pop(0).split("/")
             shard = (int(k), int(n))
-            del args[1:3]
-        elif args[1] == "--tally":
-            tally_path = args[2]
-            del args[1:3]
-        else:
-            print(__doc__, file=sys.stderr)
+        elif a == "--tally":
+            tally_path = args.pop(0)
+        elif a == "--record-to":
+            record_to = args.pop(0)
+        elif a == "--record":
+            record = True
+        elif a.startswith("--"):
+            print(USAGE, file=sys.stderr)
             return 2
-    if not args:
-        print(__doc__, file=sys.stderr)
-        return 2
-    only = args[1] if len(args) > 1 else None
-    if shard is None:
-        tally = run_parallel(args[0], module, only)
-    else:
-        tally = shard_fn(args[0], shard[0], shard[1], only)
+        else:
+            positional.append(a)
+    if shard is not None:  # a worker: one part of the transcript
+        if not positional:
+            print(USAGE, file=sys.stderr)
+            return 2
+        cases.recording = record_to is not None
+        tally = shard_fn(positional[0], shard[0], shard[1], positional[1] if len(positional) > 1 else None)
+        if record_to is not None:
+            write_transcript(record_to, tally.record or [])
+        tally.record = None
         if tally_path:
             Path(tally_path).write_text(json.dumps(asdict(tally)))
             return 0
+        print("\n".join(tally.summary()))
+        return 0 if tally.ok() else 1
+    reference = REFERENCE / module.rsplit(".", 1)[-1]
+    directory: Path = reference
+    if positional and Path(positional[0]).is_dir():
+        directory = Path(positional.pop(0))
+    only = positional[0] if positional else None
+    if record and only:
+        print("--record runs every case: it can't take ONLY", file=sys.stderr)
+        return 2
+    tally = run_parallel(directory, module, only, reference if record else None)
     print("\n".join(tally.summary()))
+    if record:
+        print(f"recorded {len(_parts(reference))} parts in {reference}")
+        return 0
     return 0 if tally.ok() else 1
 
 

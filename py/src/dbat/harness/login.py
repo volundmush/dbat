@@ -1,16 +1,15 @@
 """Journeys through the login and chargen menus, each over a real connection, as libs/dbat/tests/test_login.cpp runs
-them, and compared with its transcript (PYTHON_PORT.md §8.1, P6):
+them, and compared with the reference (PYTHON_PORT.md §8.3):
 
-    python -m dbat.harness.login DIR [--shard K/N] [PREFIX]
+    python -m dbat.harness.login [DIR] [--record] [PREFIX]
 
-DIR holds the C++ transcript in parts (`dbat_test_login --transcript DIR/shardK.txt --shard K/N`), and each part runs
-here as the C++ ran it. A journey is the lines a client types from connecting (tests/scenes/login.grid). Lines starting
-with @ are the client's own doings: @connect (again, as a new connection), @leave (hang up), @pulse N (run N pulses),
-and the network journeys' @raw, @fill, @lines, @output, @sndbuf, @drain, @stall, @eof, @text, @colours and @show. Each
-journey runs in its own process, in its own copy of the world, with its own seed and the clock stopped. After every
-line the record has what the client was sent and the state its connection is in; at the end, the account and player
-files the journey left.
-"""
+The reference is py/tests/reference/login: Python's own output, in the parts the C++ ran, each run here as the C++ ran
+it; --record writes it anew. DIR is a transcript to compare with instead, the C++'s old one say. A journey is the lines
+a client types from connecting (tests/scenes/login.grid). Lines starting with @ are the client's own doings: @connect
+(again, as a new connection), @leave (hang up), @pulse N (run N pulses), and the network journeys' @raw, @fill, @lines,
+@output, @sndbuf, @drain, @stall, @eof, @text, @colours and @show. Each journey runs in its own process, in its own copy
+of the world, with its own seed and the clock stopped. After every line the record has what the client was sent and the
+state its connection is in; at the end, the account and player files the journey left."""
 
 from __future__ import annotations
 
@@ -389,10 +388,12 @@ def run_shard(transcript: str, shard: int, shards: int, only: str | None) -> Tal
             own = os.path.join(tempfile.gettempdir(), f"dbat-login-{os.getpid()}-{i}")
             outcome = fork_case(lambda out, j=j, own=own: _play(g, gr, j, own, out))
             shutil.rmtree(own, ignore_errors=True)
-            tally.add(j.name, outcome, theirs.get(j.name))
+            tally.add(j.name, outcome, theirs.pop(j.name, None))
     finally:
         th.th_shutdown(g)
         os.chdir(here)
+    if not only:
+        tally.note_gone(theirs)
     return tally
 
 

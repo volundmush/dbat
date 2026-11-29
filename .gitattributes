@@ -1,0 +1,3 @@
+# The Python port's test reference: zstd-compressed transcripts. To see them as text in git diff and git log -p,
+# once per clone: git config diff.zstd.textconv "zstd -dcq"
+py/tests/reference/**/*.zst binary diff=zstd

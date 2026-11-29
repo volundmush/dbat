@@ -1,14 +1,16 @@
 """Every trigger in a world, each run on its own, as libs/dbat/tests/test_scripts.cpp runs them, and compared with its
 transcript (PYTHON_PORT.md §9.1, P4):
 
+    python -m dbat.harness.scripts SET [--record] [VNUM-PREFIX]
     python -m dbat.harness.scripts TRANSCRIPT [--world DIR | --synthetic] [--stubbed] [VNUM-PREFIX]
 
-TRANSCRIPT is what `dbat_test_scripts --transcript FILE` wrote, with the same options; --stubbed is for one that
-tools/scripts_ref.sh made, with every script run as if it were empty (dbat.dg.run.stubbed). Each case is run in a
-process of its own (forked after the boot, as the C++ forks), and is the same, different, or pending: it reached
-something the port doesn't have yet (NotImplementedError), and comes back when that is ported (P5 for the game's
-commands). The report gives the counts and each different case's first different line; it exits 0 if none is
-different.
+SET is fixture, synthetic (the reference in py/tests/reference/scripts) or real (the world DBAT_REAL_DATA names, its
+reference beside it); --record writes what ran as the new reference. A TRANSCRIPT (what `dbat_test_scripts
+--transcript FILE` wrote, with the same options) is only compared with; --stubbed is for one that tools/scripts_ref.sh
+made, with every script run as if it were empty (dbat.dg.run.stubbed). Each case is run in a process of its own
+(forked after the boot, as the C++ forks), and is the same, different, or pending: it reached something the port
+doesn't have (NotImplementedError). The report gives the counts and each different case's first different line; it
+exits 0 if none is different.
 
 What a case does is the C++ driver's, line for line: the trigger goes on a stand-in owner of its kind with every other
 trigger taken off, where players called Actor and Witness stand; each of its types is fired through the game's own
@@ -24,6 +26,7 @@ import re
 import sys
 import traceback
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from dbat.commands.act_item import find_eq_pos
 from dbat.consts import (
@@ -55,6 +58,7 @@ from dbat.entities.relocate import char_from_room, char_to_room, equip_char, obj
 from dbat.entities.room_utils import room_of
 from dbat.flag_set import flag_set
 from dbat.harness import th
+from dbat.harness.cases import REFERENCE, Outcome, Tally, read_transcripts, write_transcript
 from dbat.io.reader import ascii_flags
 from dbat.structs import GameWorld, char_data, obj_data
 from dbat.systems.fight import set_fighting
@@ -618,21 +622,35 @@ def _case(g: GameWorld, t: trigger) -> tuple[str, str]:
     return status or "crash: no report", text
 
 
-def _read_transcript(path: str) -> dict[int, tuple[int, str]]:
-    """The C++ transcript's cases: vnum -> (outcome, record)."""
-    text = th.th_file_text(path)
-    cases: dict[int, tuple[int, str]] = {}
-    for m in re.finditer(r"^######## trigger (\d+) \| (-?\d+)\n(.*?)(?=^######## trigger |\Z)", text, re.S | re.M):
-        cases[int(m[1])] = (int(m[2]), m[3])
-    return cases
+def reference_for(name: str) -> tuple[Path, str | None, bool]:
+    """A set's reference transcript, its world (None for the fixture) and whether it is the synthetic set: fixture and
+    synthetic are in py/tests/reference/scripts; real is the world DBAT_REAL_DATA names (a copy of the real data, only
+    ever read), its reference beside it, in DIR.reference (never committed)."""
+    if name == "real":
+        data = os.environ.get("DBAT_REAL_DATA")
+        if not data:
+            raise SystemExit("the real set needs DBAT_REAL_DATA: a copy of the real data")
+        return Path(data + ".reference") / "scripts.txt.zst", data, False
+    if name not in ("fixture", "synthetic"):
+        raise SystemExit(f"no set {name!r}: fixture, synthetic or real")
+    return REFERENCE / "scripts" / f"{name}.txt.zst", None, name == "synthetic"
 
 
 def run(
-    transcript: str, world: str | None, synthetic: bool, only: str | None, stubbed: bool = False
+    transcript: str | Path,
+    world: str | None,
+    synthetic: bool,
+    only: str | None,
+    stubbed: bool = False,
+    record_to: str | Path | None = None,
 ) -> tuple[list[str], bool]:
+    """Every trigger's case, compared with the transcript; with record_to, what ran is written there as the new
+    reference. The report and whether every case was the same."""
+    from dbat.harness import cases as cases_module
+
     global synthetic_zone, saved_variables
     dg_run.stubbed = stubbed
-    theirs = _read_transcript(os.path.abspath(transcript))
+    theirs = read_transcripts([transcript]) if Path(transcript).exists() else {}
     th.th_use_world(os.path.abspath(world) if world else None)
     synthetic_zone = 3 if synthetic else -1
     saved_variables = synthetic
@@ -643,6 +661,8 @@ def run(
     except NotImplementedError as e:  # the boot's own triggers reached something not yet ported
         os.chdir(here)
         return [f"every case pending: the boot reached {e}"], True
+    cases_module.recording = record_to is not None
+    tally = Tally()
     try:
         # The stopped clock can come before a world's own saved game time, which leaves the day and month negative;
         # the same afternoon everywhere, then, as the fixture has.
@@ -650,60 +670,65 @@ def run(
         g.time_info.day = 16
         g.time_info.month = 11
         _run_queue(g, [])  # whatever the boot left waiting
-        same = pending = differ = 0
-        report: list[str] = []
-        reasons: dict[str, int] = {}
         for t in read_triggers():
             if only and not str(t.vnum).startswith(only):
                 continue
             status, ours = _case(g, t)
-            outcome, text = theirs.get(t.vnum, (None, None))
-            if status.startswith("pending"):
-                pending += 1
-                reasons[status] = reasons.get(status, 0) + 1
-            elif status == "ok" and outcome == 0 and text == ours:
-                same += 1
-            else:
-                differ += 1
-                if status != "ok":
-                    report.append(f"trigger {t.vnum}: {status}")
-                else:
-                    a, b = (text or "").splitlines(), ours.splitlines()
-                    i = next((k for k, (x, y) in enumerate(zip(a, b, strict=False)) if x != y), min(len(a), len(b)))
-                    report.append(f"trigger {t.vnum}: differs at line {i + 1}")
-                    report.append(f"  C++:    {a[i] if i < len(a) else '(none)'!r}")
-                    report.append(f"  Python: {b[i] if i < len(b) else '(none)'!r}")
-        report.append(f"{same} the same, {pending} pending, {differ} different")
-        for why, n in sorted(reasons.items(), key=lambda x: -x[1]):
-            report.append(f"  {n} {why}")
-        return report, differ == 0
+            what = f"trigger {t.vnum:d}"
+            tally.add(what, Outcome(status, 0, ours), theirs.pop(what, None))
+        if not only:
+            tally.note_gone(theirs)
     finally:
         th.th_shutdown(g)
         os.chdir(here)
+    if record_to is not None:
+        write_transcript(record_to, tally.record or [])
+    return tally.summary(), tally.ok()
+
+
+USAGE = """usage: python -m dbat.harness.scripts SET [--record] [VNUM-PREFIX]
+       python -m dbat.harness.scripts TRANSCRIPT [--world DIR | --synthetic] [--stubbed] [VNUM-PREFIX]
+
+SET is fixture, synthetic or real (DBAT_REAL_DATA: a copy of the real data); --record writes what ran as the new
+reference. A TRANSCRIPT (an old C++ one, say) is compared with, never written."""
 
 
 def main() -> int:
     args = sys.argv[1:]
     world = None
-    synthetic = False
-    stubbed = False
-    while len(args) > 1 and args[1].startswith("--"):
-        if args[1] == "--world":
-            world = args[2]
-            del args[1:3]
-        elif args[1] == "--synthetic":
+    synthetic = stubbed = record = False
+    positional: list[str] = []
+    while args:
+        a = args.pop(0)
+        if a == "--world":
+            world = args.pop(0)
+        elif a == "--synthetic":
             synthetic = True
-            del args[1]
-        elif args[1] == "--stubbed":
+        elif a == "--stubbed":
             stubbed = True
-            del args[1]
-        else:
-            print(__doc__, file=sys.stderr)
+        elif a == "--record":
+            record = True
+        elif a.startswith("--"):
+            print(USAGE, file=sys.stderr)
             return 2
-    if not args:
-        print(__doc__, file=sys.stderr)
+        else:
+            positional.append(a)
+    if not positional:
+        print(USAGE, file=sys.stderr)
         return 2
-    report, ok = run(args[0], world, synthetic, args[1] if len(args) > 1 else None, stubbed)
+    only = positional[1] if len(positional) > 1 else None
+    if positional[0] in ("fixture", "synthetic", "real"):
+        transcript, world, synthetic = reference_for(positional[0])
+        if record and only:
+            print("--record runs every case: it can't take a VNUM-PREFIX", file=sys.stderr)
+            return 2
+        report, ok = run(transcript, world, synthetic, only, record_to=transcript if record else None)
+        print("\n".join(report))
+        return 0 if ok or record else 1
+    if record:
+        print("--record writes a SET's reference, not a TRANSCRIPT", file=sys.stderr)
+        return 2
+    report, ok = run(positional[0], world, synthetic, only, stubbed)
     print("\n".join(report))
     return 0 if ok else 1
 

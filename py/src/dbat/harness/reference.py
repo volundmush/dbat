@@ -1,4 +1,11 @@
-"""Checking the Python's loading and saving against the C++'s (PYTHON_PORT.md §9.1, P2).
+"""Checking the Python's loading and saving: the fixture world booted and every file saved back, at three stops
+(first-reset: at the first zone reset; boot: after the boot; r2: and every zone reset twice more), compared with
+Python's own reference, py/tests/reference/statedump/STOP.txt.zst (each statedump section, each saved file):
+
+    python -m dbat.harness.reference [STOP ...] [--real] [--record]
+
+--record writes what ran as the new reference; --real uses the world DBAT_REAL_DATA names (a copy of the real data),
+its reference beside it in DIR.reference, never committed. The C++'s (PYTHON_PORT.md §9.1, P2) can still be compared:
 
     python -m dbat.harness.reference REF OUT
 
@@ -15,6 +22,7 @@ import filecmp
 import os
 import shutil
 import sys
+import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
@@ -43,6 +51,8 @@ from dbat.dg import run as dg_run
 from dbat.entities.assemblies import assemblySaveAssemblies
 from dbat.entities.characters import clear_char
 from dbat.entities.game_world import game_world_create
+from dbat.harness import cases as cases_module
+from dbat.harness.cases import REFERENCE, Outcome, Tally, read_transcripts, write_transcript
 from dbat.harness.statedump import section_of, state_dump
 from dbat.io.files import read_text
 from dbat.net.accounts import save_account, userLoad
@@ -164,11 +174,12 @@ def reset_every_zone(g: GameWorld, n: int) -> None:
             reset_zone(g, z)
 
 
-def run(ref: Path, out: Path) -> tuple[list[str], bool]:
-    """Boots and saves a copy of ref/orig in out; a report of what matches the C++'s, and whether all of it does."""
+def _boot_and_save(world: Path, out: Path, mode: str, resets: int) -> list[str]:
+    """Copies world to out, boots it there (stopping at the first reset, or after the boot and `resets` more rounds),
+    writes statedump.txt and saves every file back: the dump's sections."""
     if out.exists():
         shutil.rmtree(out)
-    shutil.copytree(ref / "orig", out, symlinks=True)
+    shutil.copytree(world, out, symlinks=True)
     here = os.getcwd()
     os.chdir(out)
     try:
@@ -180,7 +191,6 @@ def run(ref: Path, out: Path) -> tuple[list[str], bool]:
             load_config(g)
             circle_srandom(g, 12345)  # as tools/py_ref.sh pins them, when boot_db() starts
             g.pinned_time = PINNED_TIME
-            mode, resets = _mode(ref)
             boot_db(g, stop_at_first_reset=mode == "first-reset")
             if resets:
                 reset_every_zone(g, resets)
@@ -189,6 +199,60 @@ def run(ref: Path, out: Path) -> tuple[list[str], bool]:
     finally:
         set_logfile(sys.stderr)
         os.chdir(here)
+    return sections
+
+
+# Python's own references: where each stops, as tools/py_ref.sh's modes
+STOPS = {"first-reset": ("first-reset", 0), "boot": ("boot", 0), "r2": ("boot", 2)}
+FIXTURE = Path(__file__).resolve().parents[4] / "libs/dbat/tests/fixtures/world"
+
+
+def snapshot(world: Path, out: Path, stop: str) -> list[tuple[str, int, str]]:
+    """The cases of a reference: each section of the statedump, then each saved file, whole."""
+    mode, resets = STOPS[stop]
+    sections = _boot_and_save(world, out, mode, resets)
+    dump = section_of((out / "statedump.txt").read_bytes().decode("latin-1"))  # its bytes as they are, as the files
+    found: list[tuple[str, int, str]] = [(f"statedump {name}", 0, "".join(dump[name])) for name in sections]
+    files: list[str] = []
+    for directory, suffix in SAVED:
+        if (out / directory).is_dir():
+            files += [f"{directory}/{n}" for n in sorted(os.listdir(out / directory)) if n.endswith(suffix)]
+    for directory, suffix in SAVED_TREES:
+        files += [f"{directory}/{n}" for n in sorted(_tree(out / directory, suffix))]
+    found += [(f"saved {name}", 0, (out / name).read_bytes().decode("latin-1")) for name in files]
+    return found
+
+
+def reference_path(stop: str, real: bool) -> Path:
+    """Where a stop's reference is: py/tests/reference/statedump for the fixture; for the real data (DBAT_REAL_DATA,
+    a copy of it), beside that copy, never committed."""
+    if real:
+        data = os.environ.get("DBAT_REAL_DATA")
+        if not data:
+            raise SystemExit("--real needs DBAT_REAL_DATA: a copy of the real data")
+        return Path(data + ".reference") / f"statedump-{stop}.txt.zst"
+    return REFERENCE / "statedump" / f"{stop}.txt.zst"
+
+
+def check(stop: str, real: bool, out: Path, record: bool = False) -> tuple[list[str], bool]:
+    """A stop's snapshot compared with its reference (and, with record, written as the new one)."""
+    world = Path(os.environ["DBAT_REAL_DATA"]) if real else FIXTURE
+    path = reference_path(stop, real)
+    theirs = read_transcripts([path]) if path.exists() else {}
+    cases_module.recording = record
+    tally = Tally()
+    for what, code, text in snapshot(world, out, stop):
+        tally.add(what, Outcome("ok", code, text), theirs.pop(what, None))
+    tally.note_gone(theirs)
+    if record:
+        write_transcript(path, tally.record or [])
+    return [f"{stop}: {line}" for line in tally.summary()], tally.ok()
+
+
+def run(ref: Path, out: Path) -> tuple[list[str], bool]:
+    """Boots and saves a copy of ref/orig in out; a report of what matches the C++'s, and whether all of it does."""
+    mode, resets = _mode(ref)
+    sections = _boot_and_save(ref / "orig", out, mode, resets)
 
     report: list[str] = []
     ok = True
@@ -254,10 +318,22 @@ def _tree(root: Path, suffix: str) -> set[str]:
 
 
 def main() -> int:
-    if len(sys.argv) != 3:
+    args = sys.argv[1:]
+    record = "--record" in args
+    real = "--real" in args
+    rest = [a for a in args if a not in ("--record", "--real")]
+    if all(a in STOPS for a in rest):  # Python's own references
+        ok = True
+        with tempfile.TemporaryDirectory(prefix="dbat-statedump.") as temp:
+            for stop in rest or list(STOPS):
+                report, good = check(stop, real, Path(temp) / "data", record)
+                print("\n".join(report))
+                ok = ok and good
+        return 0 if ok or record else 1
+    if len(rest) != 2 or record or real:
         print(__doc__, file=sys.stderr)
         return 2
-    report, ok = run(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve())
+    report, ok = run(Path(rest[0]).resolve(), Path(rest[1]).resolve())
     print("\n".join(report))
     return 0 if ok else 1
 

@@ -1,10 +1,10 @@
 """Every command, with awkward arguments, at several admin levels and in several states, each case run on its own, as
-libs/dbat/tests/test_commands.cpp runs them, and compared with its transcript (PYTHON_PORT.md §8.1, P5):
+libs/dbat/tests/test_commands.cpp runs them, and compared with the reference (PYTHON_PORT.md §8.3):
 
-    python -m dbat.harness.commands DIR [--shard K/N] [COMMAND]
+    python -m dbat.harness.commands [DIR] [--record] [COMMAND]
 
-DIR holds the C++ transcript in parts, as dbat.harness.techniques describes (`dbat_test_commands --transcript
-DIR/shardK.txt --shard K/N`), and each part runs here as the C++ ran it.
+The reference is py/tests/reference/commands: Python's own output, in the parts the C++ ran, each run here as the C++
+ran it; --record writes it anew. DIR is a transcript to compare with instead, the C++'s old one say.
 
 What a case does is the C++ driver's: a tester of the level, in the state, types the command and the argument, three
 pulses pass, the world is audited, and the record has the victim and every tester.
@@ -135,10 +135,12 @@ def run_shard(transcript: str, shard: int, shards: int, only: str | None) -> Tal
                         what = str_format("'{}' level {:d} {}", line, ch.admlevel, state.name)
                         outcome = fork_case(lambda out, ch=ch, s=s, line=line, seed=seed: play_case(
                             out, ch, s, line, seed))  # fmt: skip
-                        tally.add(what, outcome, theirs.get(what))
+                        tally.add(what, outcome, theirs.pop(what, None))
     finally:
         th.th_shutdown(g)
         os.chdir(here)
+    if not only:
+        tally.note_gone(theirs)
     return tally
 
 

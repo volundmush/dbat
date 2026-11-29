@@ -1174,6 +1174,78 @@ reference, and the Step 1 tests become its regression suite.
 - `[PROPOSED]` Chargen, the portal and the session protocol get their own tests,
   written against §5 and §6.
 
+### 8.3 Python's own reference (`[DECIDED]`, 2026-11-29)
+
+Since the switch, the checks compare Python with **Python's own recorded output**,
+not the C++'s. The reference lives in the repo, so the safety net for the
+clean-up work no longer needs the C++ or a scratch directory.
+
+- **Where:** `py/tests/reference/`, zstd-compressed transcripts (`.txt.zst`,
+  through the standard library's `compression.zstd`). About 10.5 MB in all,
+  where the C++'s plain transcripts took about 1 GB.
+
+  | Set | Files | What a case is |
+  |---|---|---|
+  | `commands/` | `shard0..15` | a command, argument, level and state |
+  | `techniques/` | `shard0..23` | an attack or a scene, with its seed |
+  | `login/`, `olc/` | `shard0..7` | a login journey, an OLC journey |
+  | `bot/` | `journals0..7` (the inputs), `shard0..7` | a bot journal |
+  | `scripts/` | `fixture`, `synthetic` | a trigger |
+  | `statedump/` | `first-reset`, `boot`, `r2` | a statedump section, a saved file |
+
+  The shards stay as the C++ ran them: within a shard (bot aside), what one
+  case saves the next finds, so the split is part of what the cases do.
+- **The workflow:** a change that should change nothing must leave every
+  check the same. A change meant to change what the game does is recorded:
+  `uv run python -m dbat.harness.DRIVER --record` (scripts: `... scripts SET
+  --record`; statedump: `... reference --record`), reviewed with `git diff`,
+  and committed with the code. Recording prints how the new output compares
+  with the old first. For readable diffs, once per clone: `git config
+  diff.zstd.textconv "zstd -dcq"` (`.gitattributes` marks the files).
+- **pytest** reads the reference with no setup. The commands, techniques and
+  bot drivers take minutes each and are marked `slow`: `uv run pytest` leaves
+  them out, `uv run pytest -m slow` runs them, `-m ""` runs everything.
+- **What a record holds:** as before, with two additions. An exception of
+  Python's is outcome `-1` with its last line, and a pending case `-2` with
+  why. A bot journal's record also has each file that saving everything at the
+  end changed (size and hash), then `test_bot`'s restart, ported: the game
+  booted again from that save, everything saved again, whatever came out
+  differently (as a diff), and any object that didn't come back. The first
+  recording has 27 such changes, every one an affect saved back in another
+  place (the order affects load in), which the C++ bot also allowed.
+- **Real data** stays out of the repo (`data/` is gitignored and holds real
+  players' files). With `DBAT_REAL_DATA` naming a copy, the real triggers
+  (`scripts real`) and the real statedump stops (`reference --real`) run
+  against a reference kept beside the copy, in `DIR.reference`.
+- **Retired:** the stubbed script sets (scripts run as if empty, from P4) and
+  the comparison of the bot's saves with the C++'s kept copies. The drivers
+  still take a directory of the C++'s old transcripts (`python -m
+  dbat.harness.commands DIR`), and `reference REF OUT` still compares with a
+  `tools/py_ref.sh` reference, for as long as those are wanted.
+- **New bot journals** still come from the C++ bot (`--make`): the twin only
+  replays them. Porting the bot's play is for later.
+- **First recording:** each set was recorded from Python while being compared
+  with the C++'s transcripts. Every case came out byte for byte as the
+  C++'s, except the 70 where the C++ crashes (36 commands, 34 techniques):
+  all `dc` (disconnect a connection), where Python raises an
+  `AssertionError` instead of a segfault. The reference records that (`-1`,
+  `AssertionError`). Recording again gives the same bytes.
+
+  | Set | Cases | Compressed |
+  |---|---|---|
+  | commands | 121,296 | 1.6 MB |
+  | techniques | 309,292 | 7.9 MB |
+  | login | 210 | 100 KB |
+  | olc | 291 | 176 KB |
+  | bot | 1,014 journals | 1.2 MB, with the journals |
+  | scripts | 73 fixture, 214 synthetic | 36 KB |
+  | statedump | 48 at each of 3 stops | 60 KB |
+
+- **A trap:** case names aren't unique across shards. 92 techniques names
+  appear in two shards each, never twice in one, and each shard compares
+  only with its own part. Regrouping the shards would need the names made
+  unique first.
+
 ## 9. Phases
 
 ### 9.1 Step 1 milestones (`[PROPOSED]`, draft)
@@ -3088,3 +3160,4 @@ Traps met while porting the commands (P5):
 | 2026-11-29 | The release binary is rebuilt from the frozen C++, as the fallback. |
 | 2026-11-29 | The surface map is read from the world directory, whatever it is called, rather than `../data/surface.map`. |
 | 2026-11-29 | The switch: a `SERVER` setting in `autorun.sh` (the C++ unless `.env` names Python), a fresh copy and the trial again first, the switch itself Andrew's, then watching the syslog. |
+| 2026-11-29 | Python's own output becomes the test reference (§8.3): zstd-compressed transcripts in plain git, the real-data checks a local opt-in, the bot's save check a Python round trip with save hashes. |

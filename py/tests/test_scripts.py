@@ -1,46 +1,28 @@
-"""The port's test_scripts driver against the C++'s transcripts (dbat.harness.scripts): no case may differ; a case that
-reaches unported code is pending.
+"""The scripts driver (dbat.harness.scripts) against Python's own reference: every trigger of the fixture world, and
+of the synthetic set, run on its own (py/tests/reference/scripts). The real data's triggers run too when DBAT_REAL_DATA
+names a copy of the real data, against a reference kept beside it (DIR.reference), never committed:
 
-Runs when DBAT_SCRIPTS names a directory holding any of the transcripts below. The real ones are the C++ driver's
-own; the stubbed ones (scripts run as if empty) are made by tools/scripts_ref.sh:
-
-    build/bin/dbat_test_scripts --transcript $TMP/scripts/fixture.txt
-    build/bin/dbat_test_scripts --transcript $TMP/scripts/synthetic.txt --synthetic
-    build/bin/dbat_test_scripts --transcript $TMP/scripts/real.txt --world data
-    tools/scripts_ref.sh $TMP/scripts/fixture-stub.txt
-    tools/scripts_ref.sh $TMP/scripts/synthetic-stub.txt --synthetic
-    tools/scripts_ref.sh $TMP/scripts/real-stub.txt --world data
-    DBAT_SCRIPTS=$TMP/scripts uv run pytest tests/test_scripts.py
+    DBAT_REAL_DATA=$TMP/data uv run python -m dbat.harness.scripts real --record   # once, to make it
+    DBAT_REAL_DATA=$TMP/data uv run pytest tests/test_scripts.py
 """
 
 from __future__ import annotations
 
 import os
-from pathlib import Path
 
 import pytest
 
-from dbat.harness.scripts import run
+from dbat.harness.scripts import reference_for, run
 
-DIR = os.environ.get("DBAT_SCRIPTS")
-ROOT = Path(__file__).resolve().parents[2]
-DATA = str(ROOT / "data")  # copied before the boot, never used in place
-CASES = [
-    ("fixture.txt", None, False, False),
-    ("synthetic.txt", None, True, False),
-    ("real.txt", DATA, False, False),
-    ("fixture-stub.txt", None, False, True),
-    ("synthetic-stub.txt", None, True, True),
-    ("real-stub.txt", DATA, False, True),
-]
+SETS = ["fixture", "synthetic", "real"]
 
 
-@pytest.mark.skipif(not DIR, reason="DBAT_SCRIPTS names no transcripts (see tools/scripts_ref.sh)")
-@pytest.mark.parametrize(("name", "world", "synthetic", "stubbed"), CASES, ids=[c[0] for c in CASES])
-def test_no_case_differs(name: str, world: str | None, synthetic: bool, stubbed: bool) -> None:
-    assert DIR is not None
-    path = Path(DIR) / name
-    if not path.exists():
-        pytest.skip(f"no {path}")
-    report, ok = run(str(path), world, synthetic, None, stubbed=stubbed)
+@pytest.mark.parametrize("name", SETS)
+def test_no_case_differs(name: str) -> None:
+    if name == "real" and not os.environ.get("DBAT_REAL_DATA"):
+        pytest.skip("DBAT_REAL_DATA names no copy of the real data")
+    transcript, world, synthetic = reference_for(name)
+    if not transcript.exists():
+        pytest.skip(f"no {transcript}: record it with python -m dbat.harness.scripts {name} --record")
+    report, ok = run(transcript, world, synthetic, None)
     assert ok, "\n".join(report)

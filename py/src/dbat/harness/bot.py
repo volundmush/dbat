@@ -1,16 +1,19 @@
-"""Bot journals replayed, as libs/dbat/tests/test_bot.cpp replays them (test_bot --replay), and their fingerprints
-compared with the C++'s (PYTHON_PORT.md §8.1, P6):
+"""Bot journals replayed, as libs/dbat/tests/test_bot.cpp replays them (test_bot --replay), and compared with the
+reference (PYTHON_PORT.md §8.1):
 
-    python -m dbat.harness.bot DIR [--shard K/N] [PREFIX]
-    python -m dbat.harness.bot --make DIR CPP_TEST_BOT FIRST_SEED SEEDS STEPS SHARDS
+    python -m dbat.harness.bot [DIR] [--record] [PREFIX]
+    python -m dbat.harness.bot --make CPP_TEST_BOT FIRST_SEED SEEDS STEPS
 
---make has the C++ bot play SEEDS seeds of STEPS steps each, writing their journals to DIR/journals (seedN-STEPS.txt)
-with the tests/corpus journals beside them, and replays every journal there with the C++ to make the transcript, in
-SHARDS parts (DIR/shardK.txt): run it again with other seeds or lengths to add to them. A journal's "restart" lines
-are left out of the replays the fingerprints come from (restart can change them); instead the C++'s save at the
-restart (its ../first, kept with TH_KEEP) goes to DIR/first, and Python saves everything at the same point and compares
-the files. A case's record is the audit's problems and the fingerprint, an FNV-1a hash of every byte of output the
-run's connections were sent.
+The reference, py/tests/reference/bot, holds the journals (journalsK.txt.zst, the inputs) and their records
+(shardK.txt.zst); --record writes the records anew. A record is the audit's problems; the fingerprint, an FNV-1a hash
+of every byte of output the run's connections were sent; each file that saving everything at the end changed, with
+its size and hash; and test_bot's restart: the game booted again from that save and everything saved again, with
+whatever came out differently, and whether every player's objects came back. DIR is an old C++ transcript, made with
+journals beside it (DIR/journals/NAME.txt), to compare with instead.
+
+--make has the C++ bot play SEEDS seeds of STEPS steps each (seedN-STEPS), adds them and the tests/corpus journals to
+the bundles (their "restart" lines left out: the round trip is every journal's), and --record then makes their
+records. Only the C++ bot plays new journals: the twin only replays them.
 
 Journal lines (see test_bot.cpp): seed N, spawn LABEL LEVEL DICE RACE SENSEI, login LABEL NAME, connect LABEL,
 type LABEL TEXT, clock SECONDS, leave LABEL, pulse N; any can start with @N, which seeds the game's generator.
@@ -18,18 +21,21 @@ type LABEL TEXT, clock SECONDS, leave LABEL, pulse N; any can start with @N, whi
 
 from __future__ import annotations
 
+import difflib
+import hashlib
 import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
 from dbat.consts import MAX_INPUT_LENGTH, PASSES_PER_SEC
 from dbat.harness import th
-from dbat.harness.cases import CaseExit, Tally, fork_case, read_transcripts
+from dbat.harness.cases import REFERENCE, CaseExit, Tally, fork_case, read_transcripts, write_transcript
 from dbat.io.reader import c_atol, fields
 from dbat.structs import GameWorld, char_data, descriptor_data
 from dbat.util.stringutils import parse_int
@@ -338,29 +344,67 @@ def _kept_lines(data: bytes) -> list[bytes]:
     return [x for x in data.split(b"\n") if not _IGNORED_LINE.match(x.decode("latin-1"))]
 
 
-def _compare_saves(mine: str, theirs: str, out: list[str]) -> None:
-    """Each file the two saves have differently, or that only one has."""
-    a, b = _tree(theirs), _tree(mine)
+def _digest(data: bytes) -> str:
+    return hashlib.blake2b(b"\n".join(_kept_lines(data)), digest_size=8).hexdigest()
+
+
+def _note_saved(before: dict[str, bytes], out: list[str]) -> None:
+    """Each file the save left different from how it was before the journal played: its size and hash, both of it as
+    compared (without the lines _IGNORED_LINE leaves out)."""
+    after = _tree(".")
+    for name in sorted(set(before) | set(after)):
+        if name not in after:
+            out.append(f"removed {name}\n")
+        elif name not in before or _digest(before[name]) != _digest(after[name]):
+            kept = b"\n".join(_kept_lines(after[name]))
+            out.append(f"saved {name}: {len(kept):d} bytes, hash {_digest(after[name])}\n")
+
+
+def _note_changes(first: str, now: str, out: list[str], skip: str | None = None) -> None:
+    """Each file that came out differently the second time it was saved (test_bot's report_changes()), the changed
+    lines as a diff: what a file holds that isn't read back the way it was written."""
+    a = {k: v for k, v in _tree(first).items() if skip is None or not k.startswith(skip)}
+    b = {k: v for k, v in _tree(now).items() if skip is None or not k.startswith(skip)}
     for name in sorted(set(a) | set(b)):
         if name not in b:
-            out.append(f"SAVE MISSING: {name}\n")
+            out.append(f"SAVE CHANGED: {name}: only the first time\n")
         elif name not in a:
-            out.append(f"SAVE EXTRA: {name}\n")
-        elif a[name] != b[name]:
-            la, lb = _kept_lines(a[name]), _kept_lines(b[name])
+            out.append(f"SAVE CHANGED: {name}: only the second time\n")
+        else:
+            la = [x.decode("latin-1") for x in _kept_lines(a[name])]
+            lb = [x.decode("latin-1") for x in _kept_lines(b[name])]
             if la != lb:
-                i = next((k for k, (x, y) in enumerate(zip(la, lb, strict=False)) if x != y), min(len(la), len(lb)))
-                theirs_line = la[i] if i < len(la) else b"(none)"
-                mine_line = lb[i] if i < len(lb) else b"(none)"
-                out.append(f"SAVE DIFFERS: {name} line {i + 1}: C++ {theirs_line!r}, Python {mine_line!r}\n")
+                out.append(f"SAVE CHANGED: {name}\n")
+                diff = [x for x in difflib.unified_diff(la, lb, n=0, lineterm="") if not x.startswith(("---", "+++"))]
+                out.extend(f"  {x}\n" for x in diff[:_MAX_DIFF])
+                if len(diff) > _MAX_DIFF:
+                    out.append(f"  ... {len(diff) - _MAX_DIFF:d} more\n")
 
 
-def _restart(g: GameWorld, theirs: Path, out: list[str]) -> None:
-    """test_bot's restart, as far as the copy of the save it keeps: everything saved, the game stopped and copied to
-    ../first, booted again from it, and the players that boot cleaned out (too old) taken out of the copy; then every
-    player saved again and brought back into the game, which saves what they carry, and those object files put in the
-    copy in place of the first ones. Then the copy is compared with the C++'s."""
+_MAX_DIFF = 20
+
+
+def _return_all_players(g: GameWorld) -> None:
+    """Every player brought back into the game and what they carry saved (test_bot's return_all_players())."""
     from dbat.db.objsave import Crash_crashsave
+
+    for i in range(g.top_of_p_table + 1):
+        ch = th.th_existing_player(g, g.player_table[i].name)
+        if ch is not None:
+            Crash_crashsave(g, ch)
+
+
+def _object_vnums(path: str) -> list[str]:
+    with open(path, "rb") as f:
+        return sorted(x.decode("latin-1") for x in f.read().split(b"\n") if re.match(rb"^#[0-9]", x))
+
+
+def _restart(g: GameWorld, before: dict[str, bytes], out: list[str]) -> None:
+    """test_bot's restart_and_compare(): everything saved (what the save changed goes in the record), the game stopped
+    and copied to ../first, booted again from it, and the players that boot cleaned out (too old) taken out of the copy;
+    every player saved again, and what came out differently noted. Objects only come back with a player in the game,
+    given new unique ids the first time, so then only whether each is still there is noted; then the game is stopped
+    and booted again, and each object file must come out as it went in."""
     from dbat.db.players.pfile import load_char, save_char
     from dbat.entities.accessors import char_set_pfilepos
     from dbat.entities.characters import clear_char
@@ -369,6 +413,7 @@ def _restart(g: GameWorld, theirs: Path, out: list[str]) -> None:
 
     when = g.pinned_time
     _save_everything(g)
+    _note_saved(before, out)
     th.th_stop(g)
     shutil.rmtree("../first", ignore_errors=True)
     shutil.copytree(".", "../first", symlinks=True)
@@ -376,7 +421,7 @@ def _restart(g: GameWorld, theirs: Path, out: list[str]) -> None:
     # The bot's jumps of the clock make players old enough for the boot to clean them out, as it should.
     with open("test.log", encoding="utf-8", errors="surrogateescape") as f:
         cleaned = {m.group(1).lower() for m in re.finditer(r"PCLEAN: (\S+) ", f.read())}
-    for name in cleaned:
+    for name in sorted(cleaned):
         for root, _, files in os.walk("../first"):
             for file in files:
                 if file.lower().startswith(name + "."):
@@ -398,96 +443,110 @@ def _restart(g: GameWorld, theirs: Path, out: list[str]) -> None:
             save_char(g, pc)
         free_char(g, pc)
     _save_zones(g)
-    # Objects only come back with a player who's actually in the game.
-    for i in range(g.top_of_p_table + 1):
-        ch = th.th_existing_player(g, g.player_table[i].name)
-        if ch is not None:
-            Crash_crashsave(g, ch)
+    _note_changes("../first", ".", out, skip="plrobjs")
+    _return_all_players(g)
+    for root, _, files in os.walk("../first/plrobjs"):
+        for file in sorted(files):
+            if not file.endswith(".new"):
+                continue
+            mine = os.path.join(root, file)
+            now = os.path.join("plrobjs", os.path.relpath(mine, "../first/plrobjs"))
+            left = _object_vnums(now) if os.path.exists(now) else []
+            for vnum in _object_vnums(mine):
+                if vnum in left:
+                    left.remove(vnum)
+                else:
+                    out.append(f"object lost: {os.path.relpath(mine, '../first')}: {vnum}\n")
     shutil.rmtree("../first/plrobjs", ignore_errors=True)
     shutil.copytree("plrobjs", "../first/plrobjs", symlinks=True)
-    _compare_saves("../first", str(theirs), out)
+    th.th_stop(g)
+    g = th.th_start_again(when)
+    _return_all_players(g)
+    _note_changes("../first/plrobjs", "plrobjs", out)
 
 
-def _play(g: GameWorld, journal: Path, own: str, out: list[str]) -> None:
+def _play(g: GameWorld, journal: bytes, own: str, out: list[str]) -> None:
     # the record is what test_bot prints, which leaves out what the game prints to stderr
     sys.stderr = open(os.devnull, "w")  # noqa: SIM115 (the forked case's, until it exits)
     # each journal plays in its own copy of the world, as each C++ replay boots its own
     shutil.copytree(".", os.path.join(own, "data"), symlinks=True)
     os.chdir(os.path.join(own, "data"))
+    before = _tree(".")
     run = _replay(g, out)
-    for line in _journal_lines(journal.read_bytes()):
-        if line == b"restart":
-            raise NotImplementedError("a journal's restart (save, reboot and compare): not in the twin")
+    for line in _journal_lines(journal):
+        if line == b"restart":  # --make strips these: the round trip below is every journal's
+            continue
         if line and not line.startswith(b"#"):
             run.do_action(line)
     out.append(f"fingerprint {run.fingerprint:x}\n")
-    theirs = journal.parent.parent / "first" / journal.stem
-    if theirs.is_dir():
-        _restart(g, theirs, out)
+    _restart(g, before, out)
+
+
+def _journals(transcript: str, shard: int, names: Iterable[str]) -> dict[str, bytes]:
+    """The journals of a part: from its bundle beside the transcript (journalsK.txt.zst), or else (an old C++
+    transcript) each from DIR/journals/NAME.txt."""
+    bundle = Path(transcript).parent / f"journals{shard:d}.txt.zst"
+    if bundle.exists():
+        return {name: text.encode("latin-1") for name, (_, text) in read_transcripts([bundle]).items()}
+    folder = Path(transcript).parent / "journals"
+    return {name: (folder / f"{name}.txt").read_bytes() for name in sorted(names)}
 
 
 def run_shard(transcript: str, shard: int, shards: int, only: str | None) -> Tally:
-    """The journals in one part of the transcript, compared with it."""
+    """The journals in one part, compared with that part's transcript."""
     theirs = read_transcripts([transcript])
-    journals = Path(transcript).parent / "journals"
+    journals = _journals(transcript, shard, theirs)
     tally = Tally()
     here = os.getcwd()
     g = th.th_boot_at(START_TIME)
     try:
-        for i, name in enumerate(sorted(theirs)):
+        for i, (name, journal) in enumerate(journals.items()):
             if only and not name.startswith(only):
                 continue
             own = os.path.join(tempfile.gettempdir(), f"dbat-bot-{os.getpid()}-{i}")
-            path = journals / f"{name}.txt"
-            outcome = fork_case(lambda out, path=path, own=own: _play(g, path, own, out))
-            shutil.rmtree(own, ignore_errors=True)
-            tally.add(name, outcome, theirs.get(name))
+            outcome = fork_case(lambda out, journal=journal, own=own: _play(g, journal, own, out))
+            shutil.rmtree(own, ignore_errors=True)  # with ../first, the restart's copy
+            tally.add(name, outcome, theirs.pop(name, None))
     finally:
         th.th_shutdown(g)
         os.chdir(here)
+    if not only:
+        tally.note_gone(theirs)
     return tally
 
 
-def _cpp_record(stdout: str) -> str:
-    return "".join(line + "\n" for line in stdout.splitlines() if line.startswith(("AUDIT:", "fingerprint ")))
+def bundle(journals: dict[str, bytes], shards: int) -> None:
+    """The journals as the reference's bundles, journalsK.txt.zst (the K-th of every `shards`, by name), each with an
+    empty transcript beside it if it has none, for --record to fill."""
+    names = sorted(journals)
+    for k in range(shards):
+        part = [(name, 0, journals[name].decode("latin-1")) for i, name in enumerate(names) if i % shards == k]
+        write_transcript(REFERENCE / "bot" / f"journals{k:d}.txt.zst", part)
+        records = REFERENCE / "bot" / f"shard{k:d}.txt.zst"
+        if not records.exists():
+            write_transcript(records, [])
 
 
-def _keep_first(binary: str, journal: Path, dest: Path) -> None:
-    """The C++'s replay of the journal with its restart, keeping its world (TH_KEEP): the copy of its save the restart
-    made (../first) is what Python's save is compared with."""
+def make(binary: str, first: int, seeds: int, steps: int) -> int:
+    """New journals from the C++ bot (SEEDS seeds of STEPS steps from FIRST), with the corpus's, added to the
+    reference's bundles; --record then makes their records."""
+    root = REFERENCE / "bot"
+    journals: dict[str, bytes] = {}
+    for k in range(8):
+        path = root / f"journals{k:d}.txt.zst"
+        if path.exists():
+            journals |= {name: text.encode("latin-1") for name, (_, text) in read_transcripts([path]).items()}
     with tempfile.TemporaryDirectory(prefix="dbat-bot-make.") as temp:
-        env = dict(os.environ, TMPDIR=temp, TH_KEEP="1")
-        r = subprocess.run([binary, "--replay", str(journal)], cwd=temp, env=env, capture_output=True, check=False)
-        kept = next((line[5:] for line in r.stdout.decode("latin-1").splitlines() if line.startswith("kept ")), None)
-        if kept is None or not os.path.isdir(os.path.join(kept, "first")):
-            return
-        shutil.rmtree(dest, ignore_errors=True)
-        shutil.copytree(os.path.join(kept, "first"), dest, symlinks=True)
-
-
-def make(directory: str, binary: str, first: int, seeds: int, steps: int, shards: int) -> int:
-    """Journals from the C++ bot and the corpus, and the C++'s transcript of their replays."""
-    root = Path(directory).resolve()
-    journals = root / "journals"
-    journals.mkdir(parents=True, exist_ok=True)
-    env = dict(os.environ, TMPDIR=str(root))
-    for seed in range(first, first + seeds):
-        path = journals / f"seed{seed:d}-{steps:d}.txt"
-        subprocess.run([binary, "--seed", str(seed), str(steps), "--journal", str(path)], cwd=root, env=env,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)  # fmt: skip
-        _keep_first(binary, path, root / "first" / path.stem)
-        path.write_bytes(b"".join(x + b"\n" for x in path.read_bytes().split(b"\n") if x and x != b"restart"))
+        env = dict(os.environ, TMPDIR=temp)
+        for seed in range(first, first + seeds):
+            path = Path(temp) / f"seed{seed:d}-{steps:d}.txt"
+            subprocess.run([binary, "--seed", str(seed), str(steps), "--journal", str(path)], cwd=temp, env=env,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)  # fmt: skip
+            journals[path.stem] = b"".join(x + b"\n" for x in path.read_bytes().split(b"\n") if x and x != b"restart")
     for journal in sorted(CORPUS.glob("*.txt")):
-        shutil.copy(journal, journals / f"corpus-{journal.name}")
-    names = sorted(p.stem for p in journals.glob("*.txt"))
-    parts: list[list[str]] = [[] for _ in range(shards)]
-    for i, name in enumerate(names):
-        r = subprocess.run([binary, "--replay", str(journals / f"{name}.txt")], cwd=root, env=env, capture_output=True,
-                           check=False)  # fmt: skip
-        parts[i % shards].append(f"######## {name} | {r.returncode:d}\n{_cpp_record(r.stdout.decode('latin-1'))}")
-    for k, part in enumerate(parts):
-        (root / f"shard{k:d}.txt").write_text("".join(part), encoding="latin-1")
-    print(f"{len(names):d} journals in {shards:d} parts")
+        journals[f"corpus-{journal.stem}"] = journal.read_bytes()
+    bundle(journals, 8)
+    print(f"{len(journals):d} journals in 8 parts: now python -m dbat.harness.bot --record")
     return 0
 
 
@@ -496,10 +555,10 @@ def main(argv: list[str] | None = None) -> int:
 
     args = list(sys.argv[1:] if argv is None else argv)
     if args and args[0] == "--make":
-        if len(args) != 7:
+        if len(args) != 5:
             print(__doc__, file=sys.stderr)
             return 2
-        return make(args[1], args[2], int(args[3]), int(args[4]), int(args[5]), int(args[6]))
+        return make(args[1], int(args[2]), int(args[3]), int(args[4]))
     return drive(argv, "dbat.harness.bot", run_shard)
 
 
