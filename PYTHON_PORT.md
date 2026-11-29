@@ -2884,14 +2884,18 @@ live `data/` was never touched.
   (`game_world_free_contents()` frees memory, which Python doesn't
   need, so only its log lines are kept).
 - **Found:**
-  - The world directory has to be called `data`: the surface map is
-    always read from `../data/surface.map`. The C++ does the same.
+  - The world directory had to be called `data`: the C++ always reads
+    the surface map from `../data/surface.map`. `[DECIDED]` That's
+    dumb, so Python now reads `surface.map` from the world directory,
+    whatever it is called (a change on purpose; no transcript
+    mentions the path).
   - `build-release/bin/dbat`, the binary `autorun.sh` runs, is from
     2026-11-25: nine C++ commits older than the frozen C++ (the vnums
     plan among them), so its struct sizes in the boot log differ. The
     comparisons above use `build/bin/dbat`, which is current.
-    `[OPEN]` Andrew: rebuild the release binary, so the fallback is
-    the reference the port matches.
+    `[DECIDED]` Rebuilt (2026-11-29). The new release binary boots the
+    real data in 1.0 s, and its log and files match Python's as the
+    debug build's do.
 - **Speed** (the C++'s debug build; its release build boots in about 1
   second):
 
@@ -2916,9 +2920,10 @@ live `data/` was never touched.
     `long double` arithmetic;
   - the autosave (every 60 seconds) about 250 ms;
   - the worst, 762 ms, where they fall on the same pulse.
-- `[OPEN]` Andrew: is that good enough to switch, or should the slow
-  paths (the boot's reader, the point update, the autosave) be made
-  faster first, keeping the results identical?
+- `[DECIDED]` Good enough to switch for now: what matters is that the
+  server works, and copyovers should be rare. Making the slow paths
+  faster (the boot's reader, the point update, the autosave) is for
+  later.
 
 | Check | Same |
 |---|---|
@@ -2931,6 +2936,26 @@ live `data/` was never touched.
 | `test_bot`, with the saves | 1,014 of 1,014 |
 | live server, fixture and real data (new) | ok, both |
 | boot and shutdown against the C++, real data (new) | the same logs, the same files |
+
+**P8, part 2: the switch** (`[PROPOSED]`)
+
+1. **One switch in `autorun.sh`:** a `SERVER` setting, the C++
+   (`build-release/bin/dbat`) unless `.env` says otherwise, with
+   `SERVER="py/.venv/bin/python -m dbat"` there to run Python.
+   Everything else in the script stays as it is: Python takes the
+   same flags (`-q`), boots `data` by default, writes the same
+   `../.fastboot`, `../.killscript` and `../pause`, and logs to the
+   same stderr. Going back is taking the line out again: the two write
+   the same files, so each reads what the other left.
+2. **Before it:** a fresh copy of the live data and the trial again on
+   it (boot and shutdown against the C++, and the live check with
+   `--world`), and `uv sync` so `py/.venv` is there.
+3. **The switch itself is Andrew's:** stop the C++ (`shutdown reboot`
+   lets `autorun.sh` start the next server after 5 seconds), with the
+   `.env` line in place.
+4. **After it:** watch the syslog for tracebacks. An uncaught
+   exception ends the process as a crash ends the C++ (the port is
+   faithful there too), and `autorun.sh` starts it again.
 
 ### 9.2 Step 2 phases
 
@@ -3046,3 +3071,6 @@ Traps met while porting the commands (P5):
 | 2026-11-27 | The P5 plan: both drivers' twins (P5a), then the commands an area at a time (P5b–P5i), fighting last; the C++ baseline's 34 crashes are known differences. |
 | 2026-11-28 | Step 1's networking stays synchronous: the C++'s poll loop ported as it is (`select.poll`), whatever is easiest as long as it works; asyncio is Step 2's. |
 | 2026-11-28 | The P7 plan: the `test_olc` twin, sessions and redit; oedit, iedit and medit; zedit, sedit and gedit; the other editors; then copyover. |
+| 2026-11-29 | P8: the trial's speed is good enough to switch for now (the server working comes first; copyovers should be rare); speed-ups come later. |
+| 2026-11-29 | The release binary is rebuilt from the frozen C++, as the fallback. |
+| 2026-11-29 | The surface map is read from the world directory, whatever it is called, rather than `../data/surface.map`. |

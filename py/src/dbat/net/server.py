@@ -79,9 +79,10 @@ def signal_setup() -> None:
 def _load_surface_map(g: GameWorld) -> None:
     """The map's room vnums, row by row: from the first that isn't a number on (or the end of the file), NOWHERE."""
     try:
-        words = read_text("../data/surface.map").split()
+        # in the world directory, whatever it is called (the C++ opens ../data/surface.map: changed on purpose)
+        words = read_text("surface.map").split()
     except OSError as e:
-        mud_log("SYSERR: Unable to open ../data/surface.map: {}", e.strerror or "")
+        mud_log("SYSERR: Unable to open surface.map: {}", e.strerror or "")
         sys.exit(1)
     at = 0
     for row in range(MAP_ROWS + 1):

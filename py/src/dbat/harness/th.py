@@ -122,7 +122,7 @@ def th_boot_at(when: int) -> GameWorld:
     """Copies the world to a temp directory, enters it, and boots a game there, with the clock pinned to when."""
     global _temp_dir, _before_boot, _logfile
     _temp_dir = tempfile.mkdtemp(prefix="dbat-test.")
-    # in a directory called data, because the game opens ../data/surface.map
+    # in a directory called data, as the C++ needs it to be (it opens ../data/surface.map; Python opens surface.map)
     data_dir = os.path.join(_temp_dir, "data")
     os.mkdir(data_dir)
     if _world_source is not None:

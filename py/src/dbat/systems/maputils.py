@@ -181,9 +181,10 @@ def update_space(g: GameWorld) -> None:
     """Update things that need it. Just space for the moment - Iovan: the map's rooms read again."""
     mud_log("Updated Space Map. ")
     try:
-        words = read_text("../data/surface.map").split()
+        # in the world directory, whatever it is called (the C++ opens ../data/surface.map: changed on purpose)
+        words = read_text("surface.map").split()
     except OSError as e:
-        mud_log("SYSERR: update_space: can't open ../data/surface.map: {}", e.strerror or "")
+        mud_log("SYSERR: update_space: can't open surface.map: {}", e.strerror or "")
         return
     at = 0
     for row in range(MAP_ROWS + 1):
