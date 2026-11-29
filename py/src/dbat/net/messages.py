@@ -28,10 +28,11 @@ from dbat.entities.iterate import each_desc
 from dbat.entities.room_utils import room_of
 from dbat.flag_set import flag_set
 from dbat.net.output import write_to_output
-from dbat.structs import GameWorld, char_data, obj_data
+from dbat.structs import GameWorld, char_data, descriptor_data, obj_data
 from dbat.util.cint import cdiv
 from dbat.util.formatting import str_format
 from dbat.util.rng import rand_number
+from dbat.util.stringutils import compare_nocase_n
 from dbat.vnum import room_vnum
 
 __all__ = [
@@ -444,3 +445,19 @@ def send_to_planet(g: GameWorld, type_: int, planet: room_flag, text: str) -> No
             continue
         if type_ == 0 or (char_is_outside(g, tch) and char_get_skill(tch, SKILL_SPOT) >= axion_dice(g, -5)):
             write_to_output(g, i, text)
+
+
+def show_help(g: GameWorld, t: descriptor_data, entry: str) -> None:
+    """Shows the first help entry with a keyword that starts with entry."""
+    table = g.help_table
+    n = len(entry)
+    lo, hi = 0, len(table)
+    while lo < hi:  # partition_point
+        mid = (lo + hi) // 2
+        if compare_nocase_n(table[mid].keywords, entry, n) < 0:
+            lo = mid + 1
+        else:
+            hi = mid
+    if lo == len(table) or compare_nocase_n(table[lo].keywords, entry, n):
+        return
+    write_to_output(g, t, str_format("\r\n{}\r\n", table[lo].entry))

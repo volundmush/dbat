@@ -101,6 +101,7 @@ __all__ = [
     "race_is_playable",
     "race_name",
     "race_rpp_cost",
+    "race_rpp_refund",
     "race_soft_cap_table",
     "race_soft_cap_type",
     "race_valid_sex",
@@ -1953,3 +1954,8 @@ def race_find(arg: str, sex: int, pc_only: bool) -> int:
         if str_eq_nocase(arg, _RACE_DISPLAY_NAMES[r]):
             return r
     return RACE_UNDEFINED
+
+
+def race_rpp_refund(r: int) -> int:
+    """RPP refunded for deleting a character of race r: none (quirk: the C++'s table is commented out)."""
+    return 0

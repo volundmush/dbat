@@ -24,6 +24,7 @@ from dbat.consts import (
     ITEM_NOTE,
     ITEM_PEN,
     MAX_LANGUAGES,
+    MAX_NOTE_LENGTH,
     MIN_LANGUAGES,
     NO_LAST_TELL,
     SCMD_ASK,
@@ -38,6 +39,7 @@ from dbat.consts import (
     act_to,
     admin_flag,
     aff_flag,
+    extra_flag,
     find_flag,
     player_flag,
     pref_flag,
@@ -46,6 +48,7 @@ from dbat.consts import (
 from dbat.db.boards import board_respond, board_vnum_of, write_board_message
 from dbat.entities.accessors import (
     char_get_bonuses,
+    char_get_desc,
     char_get_last_tell,
     char_get_master,
     char_get_rp,
@@ -56,6 +59,7 @@ from dbat.entities.accessors import (
     char_set_rp,
     char_set_spam,
     char_set_voice,
+    obj_get_action_description,
 )
 from dbat.entities.character_utils import (
     char_adm_flagged,
@@ -78,17 +82,21 @@ from dbat.entities.character_utils import (
     send_to_imm,
 )
 from dbat.entities.iterate import char_followers, char_inventory, each_char, each_desc, room_contents, room_people
+from dbat.entities.object_utils import obj_extra_set
 from dbat.entities.room_utils import room_flagged, room_get_zone
 from dbat.name_table import name_table
 from dbat.net.messages import act, act_msgs, act_target, act_triple, send_to_all
+from dbat.olc.improved_edit import send_editor_help
 from dbat.structs import GameWorld, char_data, descriptor_data, obj_data
 from dbat.systems.search import get_char_vis, get_obj_in_list_vis, get_player_vis, search_target
 from dbat.util.args import skip_spaces, take_arg, take_word
+from dbat.util.cint import nn
 from dbat.util.ctype import is_alpha, is_digit
 from dbat.util.formatting import str_format
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import AN, CAP, delete_doubledollar, parse_int, search_block, search_replace, str_eq_nocase
 from dbat.vnum import room_vnum
+lazy from dbat.olc.modify import string_write, text_slot
 
 __all__ = [
     "do_gen_comm",
@@ -663,7 +671,14 @@ def do_write(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if paper.type_flag != ITEM_NOTE:
         act(g, "You can't write on $p.", False, ch, paper, None, act_target(act_to.actor))
         return
-    raise NotImplementedError("writing a note (the text editor: string_write()): P6")
+    # Something on it, display it as that's in input buffer.
+    if obj_get_action_description(paper):
+        send_to_char(g, ch, "There's something written on it already:\r\n")
+        send_to_char(g, ch, "{}", obj_get_action_description(paper))
+    act(g, "$n begins to jot down a note.", True, ch, None, None, act_target(act_to.room))
+    obj_extra_set(paper, extra_flag.unique_save, True)
+    send_editor_help(g, nn(char_get_desc(ch)))
+    string_write(nn(char_get_desc(ch)), text_slot(paper, "action_description"), MAX_NOTE_LENGTH, 0)
 
 
 @ported("do_page")

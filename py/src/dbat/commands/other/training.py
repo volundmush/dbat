@@ -2,16 +2,22 @@
 potential, situp, pushup and meditate. (bring_to_cap is in dbat.systems.races; base_update, the heartbeat's player
 upkeep, comes with the rest of the heartbeat, P6.)"""
 
-# ruff: noqa: E501 - made from the C++ one for one
+# ruff: noqa: E501, SIM102 - made from the C++ one for one
+
+
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from dbat.commands.act_movement import carry_drop
 from dbat.commands.cmdargs import find_char, reject
-from dbat.commands.command import ported
+from dbat.commands.command import acmd, ported
+from dbat.commands.misc.techniques import ash_burn
+from dbat.commands.other.scouter import check_eq
 from dbat.consts import (
+    ADMLVL_GOD,
     BONUS_AGILE,
     BONUS_BRAWNY,
     BONUS_CLUMSY,
@@ -28,6 +34,7 @@ from dbat.consts import (
     BONUS_SLOW,
     BONUS_STURDY,
     BONUS_WIMP,
+    LOG_NRM,
     POS_SITTING,
     PULSE_2SEC,
     PULSE_3SEC,
@@ -36,6 +43,7 @@ from dbat.consts import (
     PULSE_6SEC,
     PULSE_7SEC,
     SKILL_POTENTIAL,
+    SKILL_SELFD,
     SKILL_TELEPATHY,
     act_to,
     aff_flag,
@@ -43,20 +51,37 @@ from dbat.consts import (
     player_flag,
     room_flag,
 )
+from dbat.db.etc.time_file import save_mud_time
+from dbat.db.etc.toplist import topWrite
 from dbat.db.players.pfile import save_char
 from dbat.entities.accessors import (
+    char_get_absorbby,
+    char_get_absorbing,
+    char_get_admlevel,
     char_get_aff_abils_intel,
+    char_get_backstabcool,
+    char_get_bank_gold,
+    char_get_blocks,
     char_get_bonuses,
     char_get_boosts,
     char_get_carry_weight,
+    char_get_combo,
+    char_get_con_cooldown,
+    char_get_con_sdcooldown,
+    char_get_defender,
+    char_get_defending,
     char_get_drag,
     char_get_exp,
     char_get_fighting,
     char_get_gold,
+    char_get_gooptime,
     char_get_in_room,
     char_get_linker,
     char_get_majinize,
+    char_get_master,
     char_get_mindlink,
+    char_get_overf,
+    char_get_ping,
     char_get_position,
     char_get_practice_points,
     char_get_real_abils_cha,
@@ -66,13 +91,31 @@ from dbat.entities.accessors import (
     char_get_real_abils_str,
     char_get_real_abils_wis,
     char_get_relax_count,
+    char_get_sits,
     char_get_skill_slots,
+    char_get_spam,
     char_get_weight,
+    char_set_absorbby,
+    char_set_absorbing,
+    char_set_backstabcool,
+    char_set_bank_gold,
+    char_set_blocked,
+    char_set_blocks,
     char_set_boosts,
+    char_set_combhits,
+    char_set_combo,
+    char_set_con_cooldown,
+    char_set_con_sdcooldown,
+    char_set_defender,
+    char_set_defending,
     char_set_exp,
     char_set_gold,
+    char_set_gooptime,
+    char_set_lastint,
     char_set_linker,
     char_set_mindlink,
+    char_set_overf,
+    char_set_ping,
     char_set_practice_points,
     char_set_real_abils_cha,
     char_set_real_abils_con,
@@ -80,21 +123,28 @@ from dbat.entities.accessors import (
     char_set_real_abils_intel,
     char_set_real_abils_str,
     char_set_real_abils_wis,
+    char_set_sits,
     char_set_skill_slots,
+    char_set_spam,
     char_set_wait,
     getBaseKI,
     getBasePL,
     getBaseST,
+    obj_get_in_room,
     obj_get_sitting,
     obj_get_weight,
+    obj_set_sitting,
 )
 from dbat.entities.character_utils import (
     char_aff_flagged,
     char_aff_set,
+    char_get_bank_interest,
     char_get_carrying,
     char_get_class,
     char_get_level,
+    char_get_name,
     char_get_skill,
+    char_in_arena,
     char_is_android,
     char_is_arlian,
     char_is_bardock,
@@ -109,44 +159,74 @@ from dbat.entities.character_utils import (
     char_is_piccolo,
     char_is_saiyan,
     char_is_truffle,
+    char_moon_ok,
     char_plr_flagged,
     char_plr_set,
     char_sensei_name,
     decCurKI,
+    decCurLFPercent,
     decCurST,
+    demon_refill_lf,
     gainBaseKI,
     gainBasePL,
     gainBaseST,
     getCurCarriedWeight,
     getCurKI,
+    getCurKIPercent,
+    getCurLF,
+    getCurPL,
     getCurST,
+    getCurSTPercent,
     getEffMaxPL,
     getMaxCarryWeight,
     getMaxKI,
+    getMaxLF,
     getMaxPLTrans,
     getMaxST,
     improve_skill,
+    incCurHealth,
+    incCurKI,
+    incCurLF,
+    incCurST,
     is_soft_cap,
+    isFullKI,
+    isFullST,
     know_skill,
     limb_ok,
+    restoreHealth,
     reveal_hiding,
     send_to_char,
     sensei_location_id,
+    setCurHealthPercent,
+    setCurKIPercent,
+    setCurSTPercent,
 )
+from dbat.entities.characters import desc_is_playing
+from dbat.entities.game_world import game_now
+from dbat.entities.iterate import each_desc
 from dbat.entities.objects import obj_get_vnum
-from dbat.entities.room_utils import room_contents_slot, room_flagged, room_get_gravity
+from dbat.entities.room_utils import (
+    room_contents_slot,
+    room_flagged,
+    room_get_geffect,
+    room_get_gravity,
+    room_set_geffect,
+)
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.structs import GameWorld, char_data, id_list, obj_vnum, player_special_data, room_vnum
 from dbat.systems.class_ import level_exp
+from dbat.systems.fight import group_bonus, set_fighting
 from dbat.systems.search import get_obj_in_list_vis, search_target
+from dbat.systems.weather import oozaru_transform
 from dbat.util.args import take_arg
 from dbat.util.cint import cdiv, int32, int64, nn
 from dbat.util.formatting import str_format
+from dbat.util.log import mudlog
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas, str_eq_nocase
 from dbat.vnum import opt_ge, opt_le
 
-__all__ = ["do_meditate", "do_potential", "do_pushup", "do_situp", "do_train"]
+__all__ = ["base_update", "do_meditate", "do_potential", "do_pushup", "do_situp", "do_train"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -901,3 +981,375 @@ def do_meditate(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
     gainBaseKI(ch, bonus, True)
     _exercise_wait(ch, gravity)
     decCurKI(g, ch, cost, 0)
+
+
+def _absorbing_moved_off(g: GameWorld, ch: char_data) -> None:
+    """ch stops absorbing someone who's left the room."""
+    target = char_get_absorbing(g, ch)
+    if target is not None and char_get_in_room(ch) != char_get_in_room(target):
+        send_to_char(g, ch, "You stop absorbing {}!\r\n", char_get_name(target))
+        char_set_absorbby(target, None)
+        char_set_absorbing(ch, None)
+
+
+def _stop_absorbing(g: GameWorld, ch: char_data, target: char_data, why: str) -> None:
+    """An android stops absorbing target, and the two fight."""
+    act(
+        g,
+        f"@WYou stop absorbing stamina and ki from @c$N as {why}@W!@n",
+        True,
+        ch,
+        None,
+        target,
+        act_target(act_to.actor),
+    )
+    act(g, "@C$n@W stops absorbing stamina and ki from you!@n", True, ch, None, target, act_target(act_to.vict))
+    act(g, "@C$n@W stops absorbing stamina and ki from @c$N@w!@n", True, ch, None, target, act_target(act_to.notvict))
+    absorber = nn(char_get_absorbby(g, target))  # quirk: ch, so neither fights the other (set_fighting ignores it)
+    if char_get_fighting(g, ch) is None or char_get_fighting(g, ch) is not target:
+        set_fighting(g, ch, absorber)
+    if char_get_fighting(g, absorber) is None or char_get_fighting(g, absorber) is not ch:
+        set_fighting(g, absorber, ch)
+    char_set_absorbby(target, None)
+    char_set_absorbing(ch, None)
+
+
+def _absorbed_gain(g: GameWorld, ch: char_data, leader: char_data, what: str, needs_master: bool) -> int | None:
+    """A permanent gain from absorbing, if the roll gives one, with the group leader's bonus."""
+    if rand_number(g, 1, 8) < 6:
+        return None
+    level = char_get_level(ch)
+    gain = rand_number(g, cdiv(level, 2), level * 3) + level * 18
+    if level > 30:
+        gain += rand_number(g, level * 2, level * 4) + level * 50
+    if level > 60:
+        gain *= 2
+    if level > 80:
+        gain *= 3
+    if level > 90:
+        gain *= 4
+    send_to_char(g, ch, "@gYou gain +@G{:d}@g permanent {}!@n\r\n", gain, what)
+    if (not needs_master or char_get_master(g, ch) is not None) and group_bonus(g, ch, 2) == 7:
+        if char_plr_flagged(leader, player_flag.sensem):
+            gbonus = int32(int(gain * 0.15))
+            gain += gbonus
+            send_to_char(
+                g, ch, "The leader of your group conveys an extra bonus! @D[@G+{}@D]@n \r\n", add_commas(gbonus)
+            )
+    return gain
+
+
+def _absorb(g: GameWorld, ch: char_data) -> None:
+    """An android's absorbing: stopping when the target is drained, and the stamina, ki and gains taken."""
+    target = char_get_absorbing(g, ch)
+    if (
+        target is not None
+        and getCurST(g, target) < cdiv(getMaxST(g, ch), 15)
+        and getCurKI(g, target) < cdiv(getMaxKI(g, ch), 15)
+    ):
+        _stop_absorbing(g, ch, target, "they don't have enough for you to take")
+    target = char_get_absorbing(g, ch)
+    if target is None or rand_number(g, 1, 9) < 6:
+        return
+    if not (getCurST(g, target) > cdiv(getMaxST(g, ch), 15) or getCurKI(g, target) > cdiv(getMaxKI(g, ch), 15)):
+        return
+    incCurKI(g, ch, int(getMaxKI(g, ch) * 0.08), True)
+    incCurST(g, ch, int(getMaxST(g, ch) * 0.08), True)
+    decCurKI(g, target, cdiv(getMaxKI(g, ch), 20), 1)
+    decCurST(g, target, cdiv(getMaxST(g, ch), 20), 1)
+    act(g, "@WYou absorb stamina and ki from @c$N@W!@n", True, ch, None, target, act_target(act_to.actor))
+    act(g, "@C$n@W absorbs stamina and ki from you!@n", True, ch, None, target, act_target(act_to.vict))
+    send_to_char(g, target, "@wTry 'escape'!@n\r\n")
+    act(g, "@C$n@W absorbs stamina and ki from @c$N@w!@n", True, ch, None, target, act_target(act_to.notvict))
+    if getCurPL(g, ch) < getEffMaxPL(g, ch):
+        incCurHealth(g, ch, int(getMaxKI(g, ch) * 0.04), True)
+        send_to_char(g, ch, "@CYou convert a portion of the absorbed energy into refilling your powerlevel.@n\r\n")
+    if isFullST(ch) and isFullKI(ch):
+        _stop_absorbing(g, ch, target, "you are full")
+    sum_ = not is_soft_cap(ch, 0, 1.0)
+    mum = not is_soft_cap(ch, 2, 1.0)
+    ium = not is_soft_cap(ch, 1, 1.0)
+    leader = char_get_master(g, ch) or ch
+    if sum_ and (gain := _absorbed_gain(g, ch, leader, "powerlevel", False)) is not None:
+        gainBasePL(ch, gain, False)
+    if mum and (gain := _absorbed_gain(g, ch, leader, "stamina", False)) is not None:
+        gainBaseST(ch, gain, False)
+    if ium and (gain := _absorbed_gain(g, ch, leader, "ki", True)) is not None:
+        gainBaseKI(ch, gain, False)
+    for capped, what, gain_base in (
+        (sum_, "powerlevel", gainBasePL),
+        (mum, "stamina", gainBaseST),
+        (ium, "ki", gainBaseKI),
+    ):
+        if not capped and rand_number(g, 1, 8) >= 6:
+            send_to_char(g, ch, "@gYou gain +@G{:d}@g permanent {}. You may need to level.@n\r\n", 1, what)
+            gain_base(ch, 1, False)
+
+
+def _npc_absorb(g: GameWorld, ch: char_data) -> None:
+    """A switched-into NPC's absorbing."""
+    _absorbing_moved_off(g, ch)
+    drained = char_get_absorbing(g, ch)
+    if char_is_android(ch) and drained is not None and rand_number(g, 1, 10) >= 7:
+        drain1 = int(getMaxKI(g, ch) * 0.01)
+        drain2 = int(getMaxST(g, ch) * 0.01)
+        if getCurST(g, drained) - drain2 < 0:
+            drain2 = getCurST(g, drained)
+        if getCurKI(g, drained) - drain1 < 0:
+            drain1 = getCurKI(g, drained)
+        incCurST(g, ch, drain2, True)
+        incCurKI(g, ch, drain1, True)
+        incCurHealth(g, ch, int(drain1 * 0.5), True)
+        if isFullKI(ch) and isFullST(ch):
+            acmd("do_absorb")(g, ch, "", 0, 0)
+
+
+# Goop regeneration's messages, by the ticks left: (bio's to ch, bio's to the room, others' to ch, others' to the room)
+_GOOP_STAGES: dict[int, tuple[str, str | None, str, str | None]] = {
+    60: ("@GConciousness slowly returns to you. You realize quickly that some of your cells have survived. You take control of your regenerative processes and focus on growing a new body!@n", None,
+         "@MSlowly you regain conciousness. The various split off chunks of your body begin to likewise stir.@n",
+         "@MYou think you notice the chunks of @m$n@M's moving slightly.@n"),
+    30: ("@GFrom the collection of cells growing a crude form of your body starts to take shape!@n",
+         "@GYou start to notice a large mass of pulsing flesh growing before you!@n",
+         "@MYou will the various chunks of your body to return and slowly more and more of them begin to fly into you. Your body begins to grow larger and larger as this process unfolds!@n ",
+         "@MThe various chunks of @m$n@M's body start to fly into the largest chunk! As the chunks collide they begin to form a larger and still growing blob of goo!@n"),
+    15: ("@GYour body has almost reached its previous form! Only a little more regenerating is needed!@n",
+         "@GThe lump of flesh has now grown to the size where the likeness of @g$n@G can be seen of it! It appears that $e is regenerating $s body from what was only a few cells!@n",
+         "@MYour body has reached half its previous size as your limbs ooze slowly out into their proper shape!@n",
+         "@m$n@M's body has regenerated to half its previous size! Slowly $s limbs ooze out into their proper shape! It won't be long now till $e has fully regenerated!@n"),
+}  # fmt: skip
+
+
+def _goop_regenerated(g: GameWorld, ch: char_data) -> None:
+    if char_is_bio(ch):
+        restoreHealth(ch, True)
+        act(
+            g,
+            "@GYour body has fully regenerated! You flex your arms and legs outward with a rush of renewed strength!@n",
+            True,
+            ch,
+            None,
+            None,
+            act_target(act_to.actor),
+        )
+        act(
+            g,
+            "@g$n@G's body has fully regenerated! Suddenly $e flexes $s arms and legs and a rush of power erupts from off of $s body!@n",
+            True,
+            ch,
+            None,
+            None,
+            act_target(act_to.room),
+        )
+    elif char_is_saiyan(ch):  # Zenkai Boost
+        setCurHealthPercent(g, ch, 0.5)
+        if getCurKIPercent(g, ch) < 0.25:  # if less than 25%, restore up to 25%
+            setCurKIPercent(g, ch, 0.25)
+        if getCurSTPercent(g, ch) < 0.25:
+            setCurSTPercent(g, ch, 0.25)
+        if not char_in_arena(g, ch):
+            zenkai_pl = int(getBasePL(ch) * 0.03)
+            zenkai_ki = int(getBaseKI(ch) * 0.015)
+            zenkai_st = int(getBaseST(ch) * 0.015)
+            gainBasePL(ch, zenkai_pl, False)
+            gainBaseKI(ch, zenkai_ki, False)
+            gainBaseST(ch, zenkai_st, False)
+            send_to_char(g, ch, "@D[@YZ@ye@wn@Wk@Ya@yi @YB@yo@wo@Ws@Yt@D] @WYou feel much stronger!\r\n")
+            send_to_char(
+                g,
+                ch,
+                "@D[@RPL@Y:@n+{}@D] @D[@CKI@Y:@n+{}@D] @D[@GSTA@Y:@n+{}@D]@n\r\n",
+                add_commas(zenkai_pl),
+                add_commas(zenkai_ki),
+                add_commas(zenkai_st),
+            )
+        act(
+            g,
+            "@RYou collapse to the ground, body pushed beyond the typical limits of exhaustion. The passage of time distorts and an indescribable amount of time passes as raw emotions pass through your very being. Your eyes open and focus with a newfound clarity as your unadulterated emotions and feelings revive you for a second wind!@n",
+            True,
+            ch,
+            None,
+            None,
+            act_target(act_to.actor),
+        )
+        act(
+            g,
+            "@r$n@R collapses to the ground, seemingly dead. After a brief moment, their eyes flash open with a determined look on their face!",
+            True,
+            ch,
+            None,
+            None,
+            act_target(act_to.room),
+        )
+    else:
+        restoreHealth(ch, True)
+        act(
+            g,
+            "@MYour body has fully regenerated! You scream out in triumph and a short gust of steam erupts from your pores!@n",
+            True,
+            ch,
+            None,
+            None,
+            act_target(act_to.actor),
+        )
+        act(
+            g,
+            "@m$n@M's body has fully regenerated! Suddenly $e screams out in gleeful triumph and short gust of steam erupts from $s skin pores!",
+            True,
+            ch,
+            None,
+            None,
+            act_target(act_to.room),
+        )
+    char_plr_set(ch, player_flag.goop, False)
+
+
+def _goop(g: GameWorld, ch: char_data) -> None:
+    """Regenerating from goop, a stage every so many ticks (the timer counts down for everyone)."""
+    goop = char_plr_flagged(ch, player_flag.goop)
+    stage = _GOOP_STAGES.get(char_get_gooptime(ch)) if goop else None
+    if stage is not None:
+        bio_ch, bio_room, other_ch, other_room = stage
+        to_ch, to_room = (bio_ch, bio_room) if char_is_bio(ch) else (other_ch, other_room)
+        act(g, to_ch, True, ch, None, None, act_target(act_to.actor))
+        if to_room is not None:
+            act(g, to_room, True, ch, None, None, act_target(act_to.room))
+        char_set_gooptime(ch, char_get_gooptime(ch) - 1)
+    elif goop and char_get_gooptime(ch) == 0:
+        _goop_regenerated(g, ch)
+    else:
+        char_set_gooptime(ch, char_get_gooptime(ch) - 1)
+
+
+_LAVA = ("@RLava spews up violently from the cracks in the ground!@n", "@RThe lava bubbles and gives off tremendous heat!@n",
+         "@RNoxious fumes rise from the bubbling lava!@n", "@RSome of the lava cools as it spreads further from the source!@n")  # fmt: skip
+
+
+def _lava(g: GameWorld, ch: char_data) -> None:
+    """Lava in the room spreads, now and then."""
+    where = char_get_in_room(ch)
+    if room_get_geffect(g, where) < 1 or rand_number(g, 1, 100) < 96:
+        return
+    if room_get_geffect(g, where) <= 4:
+        text = _LAVA[rand_number(g, 1, 4) - 1]
+    elif room_get_geffect(g, where) == 5:
+        text = "@RLava covers the entire area now!@n"
+    else:
+        return
+    act(g, text, False, ch, None, None, act_target(act_to.room))
+    act(g, text, False, ch, None, None, act_target(act_to.actor))
+    room_set_geffect(g, where, room_get_geffect(g, where) + 1)
+
+
+def _player_tick(g: GameWorld, ch: char_data, cash: bool) -> None:
+    if rand_number(g, 1, 15) >= 14:
+        ash_burn(g, ch)
+    forty_lf = int(getMaxLF(g, ch) * 0.4)
+    if char_aff_flagged(ch, aff_flag.curse) and getCurLF(g, ch) > forty_lf:
+        decCurLFPercent(g, ch, 0.01, 0)
+        demon_refill_lf(g, ch, int(getMaxLF(g, ch) * 0.01))
+        if getCurLF(g, ch) < forty_lf:
+            incCurLF(g, ch, forty_lf - getCurLF(g, ch), True)
+    if char_get_backstabcool(ch) > 0:
+        char_set_backstabcool(ch, char_get_backstabcool(ch) - 1)
+    _goop(g, ch)
+    if char_get_con_cooldown(ch) > 0:
+        char_set_con_cooldown(ch, char_get_con_cooldown(ch) - 2)
+        if char_get_con_cooldown(ch) <= 0:
+            char_set_con_cooldown(ch, 0)
+            send_to_char(g, ch, "You can concentrate again.\r\n")
+    if char_get_con_sdcooldown(ch) > 0:
+        char_set_con_sdcooldown(ch, char_get_con_sdcooldown(ch) - 10)
+        if char_get_con_sdcooldown(ch) <= 0:
+            char_set_con_sdcooldown(ch, 0)
+            send_to_char(g, ch, "Your body has recovered from your last selfdestruct.\r\n")
+    carrying = char_get_carrying(g, ch)
+    if carrying is not None and char_get_in_room(carrying) != char_get_in_room(ch):
+        carry_drop(g, ch, 3)
+    defender = char_get_defender(g, ch)
+    if defender is not None and char_get_in_room(ch) != char_get_in_room(defender):
+        char_set_defending(defender, None)
+        char_set_defender(ch, None)
+    defending = char_get_defending(g, ch)
+    if defending is not None and char_get_in_room(ch) != char_get_in_room(defending):
+        char_set_defender(defending, None)
+        char_set_defending(ch, None)
+    if char_plr_flagged(ch, player_flag.transmission):
+        char_plr_set(ch, player_flag.transmission, False)
+    if char_get_fighting(g, ch) is None and char_aff_flagged(ch, aff_flag.position):
+        char_aff_set(ch, aff_flag.position, False)
+    chair = char_get_sits(g, ch)
+    if chair is not None and char_get_in_room(ch) != obj_get_in_room(chair):
+        obj_set_sitting(chair, None)
+        char_set_sits(ch, None)
+    if char_get_ping(ch) >= 1:
+        char_set_ping(ch, char_get_ping(ch) - 1)
+        if char_plr_flagged(ch, player_flag.piloting) and char_get_ping(ch) == 0:
+            send_to_char(g, ch, "Your radar is ready to calculate the direction of another destination.\r\n")
+    if char_get_admlevel(ch) < 1 and g.TOPCOUNTDOWN <= 0 and char_get_level(ch) > 0:
+        topWrite(g, ch)
+    if char_plr_flagged(ch, player_flag.selfd) and not char_plr_flagged(ch, player_flag.selfd2):
+        if rand_number(g, 4, 100) < char_get_skill(ch, SKILL_SELFD):
+            send_to_char(g, ch, "You feel you are ready to self destruct!\r\n")
+            char_plr_set(ch, player_flag.selfd2, True)
+    if char_get_fighting(g, ch) is None and char_get_combo(ch) > -1:
+        char_set_combo(ch, -1)
+        char_set_combhits(ch, 0)
+    if char_moon_ok(g, ch):
+        oozaru_transform(g, ch)
+    if cash and char_get_bank_gold(ch) > 0:
+        inc = char_get_bank_interest(ch)
+        char_set_lastint(ch, g.LASTINTEREST)
+        char_set_bank_gold(ch, char_get_bank_gold(ch) + inc)
+        send_to_char(g, ch, "@cBank Interest@D: @Y{}@n\r\n", add_commas(inc))
+    check_eq(g, ch)
+    _lava(g, ch)
+    _absorbing_moved_off(g, ch)
+    if char_is_android(ch):
+        _absorb(g, ch)
+    vict = char_get_blocks(g, ch)
+    if vict is not None and char_get_in_room(vict) != char_get_in_room(ch):
+        char_set_blocked(vict, None)
+        char_set_blocks(ch, None)
+    if char_get_overf(ch):
+        mudlog(
+            g,
+            LOG_NRM,
+            ADMLVL_GOD,
+            True,
+            "OVERFLOW: {} has caused an overflow, check for illegal activity.",
+            char_get_name(ch),
+        )
+        char_set_overf(ch, False)
+    if char_get_spam(ch) > 0:
+        char_set_spam(ch, 0)
+
+
+def base_update(g: GameWorld) -> None:
+    """The heartbeat's every two seconds: the daily interest and player count, and each player's timers and effects."""
+    cash = countch = False
+    pcoun = 0
+    if g.INTERESTTIME != 0 and game_now(g) >= g.INTERESTTIME and game_now(g) != 0:
+        g.INTERESTTIME = game_now(g) + 86400
+        g.LASTINTEREST = game_now(g)
+        save_mud_time(g, g.time_info)
+        cash = countch = True
+    if g.TOPCOUNTDOWN > 0:
+        g.TOPCOUNTDOWN -= 4
+
+    for d in each_desc(g):
+        if not desc_is_playing(d):
+            continue
+        ch = nn(d.character)
+        if char_is_npc(ch):
+            _npc_absorb(g, ch)
+            continue
+        if countch:
+            pcoun += 1
+        _player_tick(g, ch, cash)
+
+    if countch:
+        g.PCOUNT = pcoun
+        g.PCOUNTDAY = game_now(g)
+    if g.TOPCOUNTDOWN <= 0:
+        g.TOPCOUNTDOWN = 60

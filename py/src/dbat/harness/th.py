@@ -50,6 +50,7 @@ __all__ = [
     "FIXTURE",
     "th_before_boot",
     "th_boot_at",
+    "th_connect",
     "th_file_text",
     "th_flush_log",
     "th_mask_script_context",
@@ -57,6 +58,7 @@ __all__ = [
     "th_player",
     "th_player_as",
     "th_pulses",
+    "th_send",
     "th_shutdown",
     "th_take_output",
     "th_type",
@@ -205,6 +207,44 @@ def th_type(g: GameWorld, ch: char_data, line: str) -> None:
     if d.character is not None:
         d.character.wait = 0
     game_process_commands(g)
+
+
+def th_connect(g: GameWorld) -> tuple[descriptor_data | None, int]:
+    """A new connection over a socket pair: the game's end is a connection like any other (from 127.0.0.1), and the
+    client's end is returned with it. A connection the game refuses is (None, -1), its end closed."""
+    import socket
+
+    from dbat.net.connection import desc_socket, game_add_connection
+
+    ours, theirs = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)
+    ours.setblocking(False)
+    theirs.setblocking(False)
+    game_fd, peer = ours.detach(), theirs.detach()
+    game_add_connection(g, game_fd, "127.0.0.1")
+    # a new connection goes on the front, and a refused one is closed
+    newest = g.descriptors.newest()
+    if newest is not None and desc_socket(newest) == game_fd:
+        return newest, peer
+    os.close(peer)
+    return None, -1
+
+
+def th_send(g: GameWorld, d: descriptor_data, peer: int, data: bytes) -> bool:
+    """The client sends data, and the game reads it and runs what it can: False if the game closed the connection."""
+    from dbat.net.connection import close_socket
+    from dbat.net.game_loop import game_read_input
+
+    try:
+        os.write(peer, data)
+    except OSError:
+        return True  # the client's buffer is full: as far as the game knows, nothing was sent
+    if game_read_input(g, d) < 0:
+        close_socket(g, d)
+        return False
+    if d.character is not None:
+        d.character.wait = 0
+    game_process_commands(g)
+    return True
 
 
 def th_pulses(g: GameWorld, n: int) -> None:

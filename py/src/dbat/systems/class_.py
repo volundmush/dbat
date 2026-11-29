@@ -38,11 +38,15 @@ from dbat.consts import (
     LVL_EPICSTART,
     NUM_CLASSES,
     RACE_ANDROID,
+    RACE_ARLIAN,
     RACE_BIO,
+    RACE_DEMON,
     RACE_HALFBREED,
+    RACE_HOSHIJIN,
     RACE_HUMAN,
     RACE_ICER,
     RACE_KAI,
+    RACE_KANASSAN,
     RACE_MAJIN,
     RACE_MUTANT,
     RACE_SAIYAN,
@@ -914,3 +918,17 @@ def class_desc_str(ch: char_data, howlong: int, wantthe: bool) -> str:
     rank = char_get_class_ranks(ch, ch.chclass)
     out += str_format("{}{:d}{}", class_names[ch.chclass], rank, "" if char_get_level(ch) == rank else "+")
     return out
+
+
+def sensei_is_pc_ok(s: int) -> bool:
+    return s != CLASS_NPC_COMMONER and sensei_exists(s)
+
+
+# The senseis only one race may learn from; every other sensei teaches every race but androids.
+_RACE_ONLY = {CLASS_ANDSIX: RACE_ANDROID, CLASS_DABURA: RACE_DEMON, CLASS_TSUNA: RACE_KANASSAN,
+              CLASS_KURZAK: RACE_ARLIAN, CLASS_JINTO: RACE_HOSHIJIN}  # fmt: skip
+
+
+def sensei_available_for_race(s: int, r: int) -> bool:
+    only = _RACE_ONLY.get(s)
+    return r == only if only is not None else r != RACE_ANDROID

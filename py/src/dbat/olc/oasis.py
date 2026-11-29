@@ -815,7 +815,7 @@ def do_tedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
     # set up editor stats
     clear_screen(g, nn(char_get_desc(ch)))
-    raise NotImplementedError("editing a text file (the text editor: send_editor_help(), string_write()): P6")
+    raise NotImplementedError("editing a text file (tedit's text_file_editor session): P7")
 
 
 def do_helpcheck(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:

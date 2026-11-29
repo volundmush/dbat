@@ -13,6 +13,7 @@ from dbat.commands.informative.help import add_history
 from dbat.commands.informative.rp import readIntro
 from dbat.consts import (
     ADMLVL_IMMORT,
+    CON_NEWSEDIT,
     CON_PLAYING,
     HIST_WIZNET,
     MAX_NAME_LENGTH,
@@ -47,6 +48,7 @@ from dbat.io.load_error import load_error
 from dbat.io.reader import fields, line_cursor, text_reader
 from dbat.name_table import name_table
 from dbat.net.messages import act, act_target
+from dbat.olc.improved_edit import send_editor_help
 from dbat.structs import GameWorld, char_data
 from dbat.systems.search import search_target
 from dbat.util.args import skip_spaces, take_arg, take_word
@@ -63,6 +65,7 @@ from dbat.util.stringutils import (
     search_replace,
     str_eq_nocase,
 )
+lazy from dbat.olc.modify import string_write, text_slot
 
 __all__ = [
     "do_echo",
@@ -296,7 +299,14 @@ def do_newsedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
     send_to_char(g, ch, "between paragraphs you will need to enter a single space and\n")
     send_to_char(g, ch, "not just push enter. Happy editing!@n\n")
     send_to_char(g, ch, "@D---------------------------------------------------------@n\n")
-    raise NotImplementedError("writing news (the text editor: send_editor_help(), string_write()): P6")
+    d = nn(char_get_desc(ch))
+    send_editor_help(g, d)
+    d.newsbuf = skip_spaces(argument)
+    g.TOP_OF_NEWS = lookup
+    g.LASTNEWS = lookup
+    d.draft = ""
+    string_write(d, text_slot(d, "draft"), 2000, 0)
+    d.connected = CON_NEWSEDIT
 
 
 @ported("do_echo")

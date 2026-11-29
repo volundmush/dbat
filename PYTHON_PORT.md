@@ -2542,6 +2542,73 @@ editors).
 - **Next:** P6, networking and the main loop.
 
 
+**P6: network, nanny, chargen, accounts, main loop, pulses.**
+
+- **The main loop** (`[PROPOSED]`): Step 1 ports the C++'s synchronous
+  poll loop as it is, with `select.poll`, one pass a pulse. The asyncio
+  design in §6.2 is Step 2's, once parity no longer ties the loop's
+  order to the C++'s.
+- **A new driver, the login twin** (`harness/login.py`, the twin of
+  `test_login`): 210 journeys through connecting, the account and
+  character menus, creation, entering the game and leaving it, with
+  the network's own doings (raw bytes, flooding, stalls, EOF, a small
+  send buffer). Each journey gets its own copy of the test world.
+- **Ported, part 1 (sockets):** `net/platform.py` (listening, accepting,
+  sending, receiving, polling, the descriptor limit, as
+  `platform_posix.cpp`); new descriptors and the greeting; reading,
+  cleaning and substituting input; writing output; `close_socket()`;
+  the idle checks; the prompt.
+- **Part 2 (the menus and accounts):** all of `nanny.cpp`: the account
+  and character menus, the duplicate check, name checks, slots,
+  entering the game; account creation, reading, deletion and locking.
+- **Part 3 (creation):** `net/chargen.py`, all of `chargen.cpp`: race,
+  looks, sensei, the ten questions, alignment, skills, genomes and the
+  traits. The trait list is one table (52 traits, with what bars each);
+  the questions and the order of the steps are tables too. Creation's
+  stat points (`olc/statedit.cpp`) are a session in `d.olc`, and
+  `close_socket()` leaves it as `leave_olc()` does.
+- **Part 4 (the heartbeat and the text editor):** `base_update` and
+  `fish_update`; `point_update` (regeneration, flags, idling, limbs,
+  hazards, corpses, ice, portals, object timers); `zone_update`,
+  `broken_update`, the toplist's writing; extracting a character who
+  has a descriptor; the text editor (`string_add`, all of
+  `improved-edit.cpp`), wired into mail, boards, notes, news and the
+  menu's description. Where the C++ editor holds a `std::string *`, the
+  Python holds a `text_slot` (an object and an attribute), and the
+  boards compare slots where the C++ compares pointers.
+- **Floating point:** `barrier_shed()` multiplies in a `long double`
+  (`long_double_times`); C's `double`-by-zero division gives infinity or
+  NaN in the KI and ST percentages rather than an error.
+- **Quirks kept** (noted in the code): the trait exchange counts
+  negatives from index 14 and only those taken as 2; Late Sleeper names
+  itself twice; a second Innate Telepathy mutation gives nothing; an
+  absorbing android stops by "fighting" itself, so neither fights;
+  `demon_refill_lf()` refills the character, not the demon; full
+  stardust armour needs 26 pieces, more than anyone can wear;
+  `heal_limb()` shows the right arm's condition for every broken limb,
+  and the left leg "as fully recovered"; format_text's planted `\0`s
+  are kept, so an empty line before the range is skipped and the next
+  written twice; the editor's size checks wrap around as `size_t`.
+
+| Driver | Same, end of P5 | Same, now |
+|---|---|---|
+| `test_commands` | 120,412 | 120,796 |
+| `test_techniques` | 309,211 | 309,245 |
+| `test_scripts`, synthetic | 214 | 214 |
+| `test_login` (new) | — | 210 of 210 |
+
+None differs. Still pending on P6: restringing and custom orders (12
+cases). Everything else pending waits on P7's OLC editors. The cases
+the C++ crashes on went up (commands 20 to 36, techniques 26 to 34):
+these used to stop at a P6 stub before reaching the crash.
+
+- **Still P6:** the hourly beat (`weather_and_time`,
+  `check_time_triggers`, `affect_update`), the autosave
+  (`Crash_save_all`, `House_save_all`), the star phase's pulse,
+  restringing and custom orders, and the bot journals' twin
+  (`test_bot`), which is P6's second "done when". Copyover and tedit's
+  file editor were relabelled P7.
+
 ### 9.2 Step 2 phases
 
 - `[TODO]` After P8. The portal may already exist by then (§0).

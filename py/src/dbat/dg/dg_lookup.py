@@ -1,5 +1,7 @@
 """Finding entities by id, and handing out ids, as libs/dbat/src/dg/dg_lookup.cpp: so far what loading uses."""
 
+
+
 from __future__ import annotations
 
 from dbat.consts import MOB_ID_BASE, MOB_ID_MAX, OBJ_ID_BASE, OBJ_ID_MAX
@@ -10,6 +12,7 @@ from dbat.util.log import mud_log
 __all__ = [
     "char_register",
     "char_unregister",
+    "dg_log_uid_stats",
     "dg_new_mob_uid",
     "dg_new_obj_uid",
     "obj_by_id",
@@ -90,3 +93,10 @@ def str_str(cs: str, ct: str) -> bool:
     from dbat.dg.dg_triggers import find_nocase
 
     return find_nocase(cs, ct) != -1
+
+
+def dg_log_uid_stats(g: GameWorld) -> None:
+    mud_log("DG UIDs: next mob {:d} ({:.4f}% used), next obj {:d} ({:.4f}% used), lookup entries {:d}", g.max_mob_id,
+            100.0 * (g.max_mob_id - MOB_ID_BASE) / (float(MOB_ID_MAX) - MOB_ID_BASE), g.max_obj_id,
+            100.0 * (g.max_obj_id - OBJ_ID_BASE) / (float(OBJ_ID_MAX) - OBJ_ID_BASE),
+            len(g.characters) + len(g.objects))  # fmt: skip

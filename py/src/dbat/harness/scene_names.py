@@ -366,6 +366,18 @@ PARTS: dict[str, tuple[str, ...]] = {
     "comm": ("accounts", "board_here", "held", "languages_off", "listeners", "party", "prefers", "speaks", "thing"),
     "dispatchers": (),
     "informative": ("clear_host",),
+    "login": (
+        "banned_address",
+        "deleted_in_slot",
+        "four_slot_account",
+        "full_account",
+        "one_player_game",
+        "points_method_2",
+        "points_method_2_no_reroll",
+        "points_method_3",
+        "reroll_method_1",
+        "rich_account",
+    ),
     "items": (
         "appraiser",
         "armless",

@@ -7,6 +7,7 @@ is pending) until it is ported."""
 from __future__ import annotations
 
 import contextlib
+import os
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -1032,10 +1033,108 @@ def key_exit(g: GameWorld, key: int) -> None:
 
 # ---- the registries ------------------------------------------------------------------------------------------------
 
+# ---- login (test_login's journeys) ---------------------------------------------------------------------------------
+
+
+def _account_file(rpp: int, slots: int, first: str = "Empty") -> None:
+    """An account already made, before connecting: Tester, with its password, these RPP and slots, and its first
+    character if named."""
+    os.makedirs("user/P-T", exist_ok=True)
+    with open("user/P-T/tester.usr", "w", encoding="utf-8", newline="") as fl:
+        fl.write(
+            f"Tester\ntester<AT>example.com\nPa55word1\n{slots}\n{rpp}\n{first}\nEmpty\nEmpty\nEmpty\nEmpty\n1\n1\n0\n"
+        )
+
+
+def rich_account(g: GameWorld) -> None:
+    _account_file(40, 3)
+
+
+def full_account(g: GameWorld) -> None:
+    _account_file(40, 5)
+
+
+def four_slot_account(g: GameWorld) -> None:
+    _account_file(5, 4)
+
+
+def deleted_in_slot(g: GameWorld) -> None:
+    """The account's first slot holds Gonechar, whose player file is marked deleted (as one deleted with the fast wipe
+    off leaves it)."""
+    from dbat.consts import CLASS_ROSHI, RACE_HUMAN, player_flag
+    from dbat.db.players.index import create_entry, save_player_index
+    from dbat.db.players.pfile import save_char
+    from dbat.entities.character_utils import char_plr_set
+    from dbat.entities.characters import clear_char, init_char
+    from dbat.entities.extract import free_char
+    from dbat.structs import player_special_data
+
+    pc = char_data()
+    clear_char(pc)
+    pc.player_specials = player_special_data()
+    pc.name = "Gonechar"
+    pc.race = RACE_HUMAN
+    pc.chclass = CLASS_ROSHI
+    pc.pfilepos = create_entry(g, pc.name)
+    init_char(g, pc)
+    char_plr_set(pc, player_flag.deleted, True)
+    save_char(g, pc)
+    save_player_index(g)
+    free_char(g, pc)
+    _account_file(40, 3, "Gonechar")
+
+
+def points_method_2(g: GameWorld) -> None:
+    """Base stats set by points (creation methods 2 and 3), with rerolling or not."""
+    from dbat.consts import CEDIT_CREATION_METHOD_2
+
+    g.config_info.creation.method = CEDIT_CREATION_METHOD_2
+    g.config_info.play.reroll_player = True
+
+
+def points_method_2_no_reroll(g: GameWorld) -> None:
+    from dbat.consts import CEDIT_CREATION_METHOD_2
+
+    g.config_info.creation.method = CEDIT_CREATION_METHOD_2
+    g.config_info.play.reroll_player = False
+
+
+def points_method_3(g: GameWorld) -> None:
+    from dbat.consts import CEDIT_CREATION_METHOD_3
+
+    g.config_info.creation.method = CEDIT_CREATION_METHOD_3
+
+
+def reroll_method_1(g: GameWorld) -> None:
+    from dbat.consts import CEDIT_CREATION_METHOD_1
+
+    g.config_info.creation.method = CEDIT_CREATION_METHOD_1
+    g.config_info.play.reroll_player = True
+
+
+def one_player_game(g: GameWorld) -> None:
+    """For the network journeys: a game with room for one."""
+    g.config_info.operation.max_playing = 1
+
+
+def banned_address(g: GameWorld) -> None:
+    """For the network journeys: a game that bans the clients' address."""
+    from dbat.consts import BAN_ALL
+    from dbat.structs import ban_list_element
+
+    ban = ban_list_element(site="127.0.0.1", type=BAN_ALL)
+    ban.next = g.ban_list
+    g.ban_list = ban
+
+
 _PARTS: dict[str, dict[str, Callable[..., Any]]] = {
     "comm": {"accounts": accounts, "board_here": board_here, "held": held, "languages_off": languages_off,
              "listeners": listeners, "party": party, "prefers": prefers, "speaks": speaks, "thing": thing},
     "informative": {"clear_host": clear_host},
+    "login": {"rich_account": rich_account, "full_account": full_account, "four_slot_account": four_slot_account,
+              "deleted_in_slot": deleted_in_slot, "points_method_2": points_method_2,
+              "points_method_2_no_reroll": points_method_2_no_reroll, "points_method_3": points_method_3,
+              "reroll_method_1": reroll_method_1, "one_player_game": one_player_game, "banned_address": banned_address},
     "items": {"appraiser": appraiser, "armless": armless, "auction": auction, "bag": bag, "bare": bare,
               "beacon": beacon, "bidder": bidder, "bread": bread, "calls": calls, "campfire": campfire,
               "capsule": capsule, "carry": carry, "conditions": conditions, "dummy": dummy, "flask": flask,

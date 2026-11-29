@@ -24,8 +24,10 @@ import time
 
 from dbat.consts import (
     BOARD_DIRECTORY,
+    BOARD_MAGIC,
     BOARD_MEMORY_SLOTS,
     CURRENT_BOARD_VER,
+    MAX_MESSAGE_LENGTH,
     VAL_BOARD_ERASE,
     VAL_BOARD_READ,
     VAL_BOARD_WRITE,
@@ -71,8 +73,10 @@ from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import CAP, asctime_text, delete_doubledollar, parse_int, until_nul
 from dbat.vnum import obj_vnum, raw_or_none
+lazy from dbat.olc.modify import string_write, text_slot
 
 __all__ = [
+    "board_discard_message",
     "board_display_msg",
     "board_login_notices",
     "board_respond",
@@ -110,8 +114,8 @@ def memory_slot(g: GameWorld, msg: board_msg) -> int:
 def message_being_written(g: GameWorld, msg: board_msg) -> bool:
     """True if a player's editor is currently writing into this message."""
     for _, d in g.descriptors.visit():
-        if not d.connected and d.str is not None:
-            raise NotImplementedError("a descriptor's editor writing into a board message (the text editor): P6")
+        if not d.connected and isinstance(d.str, text_slot) and d.str.is_(msg, "data"):
+            return True
     return False
 
 
@@ -671,8 +675,8 @@ def _start_post(g: GameWorld, board: board_info, msg: board_msg, ch: char_data) 
     board.num_messages = max(board.num_messages + 1, 1)
     _add_message_head(board, msg)
     char_plr_set(ch, player_flag.writing, True)
-    raise NotImplementedError("writing a board's message (string_write(), the text editor): P6")
-    _announce_new_post(g, board.vnum)  # after the editor is opened  # pyright: ignore[reportUnreachable]
+    string_write(nn(char_get_desc(ch)), text_slot(msg, "data"), MAX_MESSAGE_LENGTH, board.vnum.value + BOARD_MAGIC)
+    _announce_new_post(g, board.vnum)
 
 
 def write_board_message(g: GameWorld, board_vnum: obj_vnum, ch: char_data, arg: str) -> None:
@@ -776,3 +780,17 @@ def remove_board_msg(g: GameWorld, board_vnum: obj_vnum, ch: char_data, arg: int
     send_to_char(g, ch, "Message removed.\r\n")
     act(g, str_format("$n just removed message {:d}.", arg), False, ch, None, None, act_target(act_to.room))
     save_board(g, board)
+
+
+def board_discard_message(board: board_info | None, data: text_slot) -> bool:
+    """The message whose text the editor was writing taken off the board (its post aborted)."""
+    if board is None:
+        return False
+    msg = board.messages
+    while msg is not None:
+        if data.is_(msg, "data"):
+            _unlink_message(board, msg)
+            board.num_messages -= 1
+            return True
+        msg = msg.next
+    return False

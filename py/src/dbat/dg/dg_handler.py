@@ -2,10 +2,22 @@
 
 from __future__ import annotations
 
+import os
+
+from dbat.consts import SCRIPT_VARS_FILE
+from dbat.db.fileop import player_path
 from dbat.dg.dg_event import event_cancel
 from dbat.structs import GameWorld, char_data, obj_data, room_data, script_data, trig_data
+from dbat.util.log import mud_log
 
-__all__ = ["copy_proto_script", "dg_ensure_script", "extract_script", "extract_trigger", "free_extracted_triggers"]
+__all__ = [
+    "copy_proto_script",
+    "delete_variables",
+    "dg_ensure_script",
+    "extract_script",
+    "extract_trigger",
+    "free_extracted_triggers",
+]
 
 
 def dg_ensure_script(slot: script_data | None) -> script_data:
@@ -55,3 +67,16 @@ def extract_script(g: GameWorld, thing: char_data | obj_data | room_data) -> Non
         extract_trigger(g, trig)
         trig = next_trig
     sc.trig_list = None
+
+
+def delete_variables(charname: str) -> None:
+    """A player's script variables file, removed."""
+    path = player_path(SCRIPT_VARS_FILE, charname)
+    if path is None:
+        return
+    try:
+        os.remove(path)
+    except FileNotFoundError:
+        pass
+    except OSError as e:
+        mud_log("SYSERR: deleting variable file {}: {}", path, e.strerror or "")

@@ -3,9 +3,12 @@ saving use. (One-line accessors aren't ported: the field is read or written, PYT
 
 # ruff: noqa: E501, SIM102, SIM108 - made from the C++ one for one
 
+
+
 from __future__ import annotations
 
 import copy
+import math
 
 from dbat.consts import (
     ADMLVL_IMMORT,
@@ -149,6 +152,8 @@ from dbat.entities.accessors import (
     char_get_bonuses,
     char_get_carry_items,
     char_get_carry_weight,
+    char_get_charge,
+    char_get_combatexpertise,
     char_get_conditions,
     char_get_droom,
     char_get_equipment,
@@ -193,6 +198,7 @@ from dbat.entities.accessors import (
     obj_get_weight,
     ps_of,
 )
+from dbat.entities.iterate import char_followers, room_people
 from dbat.entities.object_utils import obj_wear_flagged
 from dbat.entities.room_utils import room_flagged, room_is_light
 from dbat.flag_set import flag_from_index, flag_set
@@ -312,6 +318,7 @@ __all__ = [
     "char_is_bardock",
     "char_is_bio",
     "char_is_blackguard",
+    "char_is_cheap_race",
     "char_is_dabura",
     "char_is_dead",
     "char_is_demon",
@@ -354,6 +361,7 @@ __all__ = [
     "char_is_ogre",
     "char_is_outside",
     "char_is_piccolo",
+    "char_is_restricted_race",
     "char_is_roshi",
     "char_is_saiba",
     "char_is_saiyan",
@@ -412,6 +420,7 @@ __all__ = [
     "decCurLFPercent",
     "decCurST",
     "decCurSTPercent",
+    "demon_refill_lf",
     "die_follower",
     "disp_align",
     "dispel_ash",
@@ -426,9 +435,11 @@ __all__ = [
     "getCurHealth",
     "getCurHealthPercent",
     "getCurKI",
+    "getCurKIPercent",
     "getCurLF",
     "getCurPL",
     "getCurST",
+    "getCurSTPercent",
     "getEffBaseKI",
     "getEffBasePL",
     "getEffBaseST",
@@ -440,6 +451,7 @@ __all__ = [
     "getMaxPL",
     "getMaxPLTrans",
     "getMaxST",
+    "getPercentOfMaxHealth",
     "getPercentOfMaxKI",
     "get_i_name",
     "get_measure",
@@ -462,7 +474,10 @@ __all__ = [
     "introd_calc",
     "isFullHealth",
     "isFullKI",
+    "isFullLF",
     "isFullST",
+    "isFullVitals",
+    "isWeightedPL",
     "is_affected",
     "is_newbie",
     "is_soft_cap",
@@ -471,6 +486,7 @@ __all__ = [
     "know_skill",
     "limb_ok",
     "loseBasePL",
+    "loseBasePLPercent",
     "mob_index_of",
     "mob_proto_of",
     "molt_threshold",
@@ -486,6 +502,7 @@ __all__ = [
     "read_sense_memory",
     "remove_affect",
     "remove_kaioken",
+    "report_party_health",
     "restore",
     "restoreHealth",
     "restoreKI",
@@ -496,6 +513,7 @@ __all__ = [
     "resurrect",
     "reveal_hiding",
     "roll_pursue",
+    "roll_stats",
     "room_planet_zenith",
     "sec_roll_check",
     "send_to_char",
@@ -506,6 +524,9 @@ __all__ = [
     "sensei_location_id",
     "sensei_start_room",
     "setCurHealth",
+    "setCurHealthPercent",
+    "setCurKIPercent",
+    "setCurSTPercent",
     "setStatusKnockedOut",
     "speednar",
     "stop_follower",
@@ -4252,3 +4273,174 @@ def char_adm_set(ch: char_data, flag: admin_flag, on: bool) -> None:
 
 def char_get_player_specials(ch: char_data) -> player_special_data | None:
     return ch.player_specials
+
+
+def isWeightedPL(g: GameWorld, ch: char_data) -> bool:
+    return getMaxPL(g, ch) > getEffMaxPL(g, ch)
+
+
+_PARTY_PLCOL = ("@r", "@y", "@Y", "@G", "")
+_PARTY_EXHAUST = ("Exhausted", "Strained", "Very Tired", "Tired", "Kinda Tired", "Very Winded", "Winded", "Energetic",
+                  "?????????")  # fmt: skip
+_PARTY_EXCOL = ("@r", "@R", "@R", "@M", "@M", "@M", "@G", "@g", "@w")
+
+
+def _party_member(g: GameWorld, member: char_data) -> tuple[int, int, int, int]:
+    """A party member's health for report_party_health(): (PL percent, its colour, charge percent, stamina's place)."""
+    plperc = cdiv(getCurPL(g, member) * 100, getEffMaxPL(g, member))
+    kiperc = cdiv(char_get_charge(member) * 100, getMaxKI(g, member))
+    plc = 3 if plperc >= 80 else 2 if plperc >= 50 else 1 if plperc >= 30 else 0
+    st = getCurST(g, member)
+    most = getMaxST(g, member)
+    stf = float(st)  # as the C++ compares an int64_t with a double
+    if st >= most:
+        stam = 7
+    elif stf >= most * 0.9:
+        stam = 6
+    elif stf >= most * 0.8:
+        stam = 5
+    elif stf >= most * 0.7:
+        stam = 4
+    elif stf >= most * 0.5:
+        stam = 3
+    elif stf >= most * 0.4:
+        stam = 2
+    elif stf >= most * 0.2:
+        stam = 1
+    else:
+        stam = 0
+    return plperc, plc, kiperc, stam
+
+
+def report_party_health(g: GameWorld, ch: char_data) -> str:
+    """The group's health, four members across, for the prompt."""
+    if not char_aff_flagged(ch, aff_flag.group):
+        return ""
+    if not ch.followers and char_get_master(g, ch) is None:
+        return ""
+
+    party: list[char_data] = []
+    health: list[tuple[int, int, int, int]] = []
+
+    def add(member: char_data) -> None:
+        party.append(member)
+        health.append(_party_member(g, member))
+
+    if ch.followers:
+        heading = str_format("@D[@BG@D]-------@mF@D------- -------@mF@D------- -------@mF@D------- -------@mF@D-------[@BG@D] <@RV@Y{}@R>@n\n",
+                             add_commas(char_get_combatexpertise(ch)))  # fmt: skip
+        count = 0
+        for fol in char_followers(g, ch):
+            if not char_aff_flagged(fol, aff_flag.group):
+                continue
+            if fol is not ch:
+                count += 1
+                if count <= 4:
+                    add(fol)
+    else:
+        master = char_get_master(g, ch)
+        if master is None or not char_aff_flagged(master, aff_flag.group):
+            return ""
+        heading = "@D[@BG@D]-------@YL@D------- -------@mF@D------- -------@mF@D------- -------@mF@D-------[@BG@D]@n\n"
+        add(master)
+        count = 1
+        for foll in char_followers(g, master):
+            if not char_aff_flagged(foll, aff_flag.group):
+                continue
+            if foll is not ch:
+                count += 1
+                if count <= 4:
+                    add(foll)
+
+    names = [get_i_name(ch, party[i]) if i < len(party) else "Empty" for i in range(4)]
+    stats = [health[i] if i < len(health) else (0, 4, 0, 8) for i in range(4)]
+    result2 = str_format("@D[@BR@D]@C{:<15} {:<15} {:<15} {:<15}@D[@BR@D]@n\n", *names)
+    result3 = str_format("@D[@BO@D]@RPL@D:{}{:>11d}@w{} @RPL@D:{}{:>11d}@w{} @RPL@D:{}{:>11d}@w{} @RPL@D:{}{:>11d}@w{}@D[@BO@D]@n\n",
+                         *[x for p, c, _, _ in stats for x in (_PARTY_PLCOL[c], p, "%")])  # fmt: skip
+    result4 = str_format("@D[@BU@D]@cCharge@D:@B{:>7d}@w{} @cCharge@D:@B{:>7d}@w{} @cCharge@D:@B{:>7d}@w{} @cCharge@D:@B{:>7d}@w{}@D[@BU@D]@n\n",
+                         *[x for _, _, k, _ in stats for x in (k, "%")])  # fmt: skip
+    result5 = str_format("@D[@BP@D]@gSt@D:{}{:>12} @gSt@D:{}{:>12} @gSt@D:{}{:>12} @gSt@D:{}{:>12}@D[@BP@D]@n",
+                         *[x for _, _, _, st in stats for x in (_PARTY_EXCOL[st], _PARTY_EXHAUST[st])])  # fmt: skip
+    ch.temp_prompt = str_format("{}{}{}{}{}\n", heading, result2, result3, result4, result5)
+    return ch.temp_prompt
+
+
+def char_is_restricted_race(ch: char_data) -> bool:
+    return char_is_majin(ch) or char_is_saiyan(ch) or char_is_bio(ch) or char_is_hoshijin(ch)
+
+
+def char_is_cheap_race(ch: char_data) -> bool:
+    return char_is_truffle(ch) or char_is_mutant(ch) or char_is_konatsu(ch) or char_is_demon(ch) or char_is_kanassan(ch)
+
+
+def loseBasePLPercent(ch: char_data, amt: float, trans_mult: bool) -> int:
+    return loseBasePL(ch, int(ch.basepl * amt), trans_mult)
+
+
+def roll_stats(g: GameWorld, ch: char_data, type_: int, bonus: int) -> int:
+    """Used to roll starting PL/KI/ST in character creation: type 0 is PL (by strength), 1 ki (by intelligence), 2
+    stamina (by constitution); any other type rolls bonus to bonus."""
+    base_num = max_num = bonus
+    if type_ == 0:
+        base_num, max_num = ch.real_abils.str * 3, ch.real_abils.str * 5
+    elif type_ == 1:
+        base_num, max_num = ch.real_abils.intel * 3, ch.real_abils.intel * 5
+    elif type_ == 2:
+        base_num, max_num = ch.real_abils.con * 3, ch.real_abils.con * 5
+    return rand_number(g, base_num, max_num) + bonus
+
+
+def _c_ratio(a: int, b: int) -> float:
+    """a / b in doubles, as C divides them: by zero, infinity or NaN rather than an error."""
+    if b == 0:
+        return math.nan if a == 0 else math.copysign(math.inf, a)
+    return a / b
+
+
+def setCurHealthPercent(g: GameWorld, ch: char_data, amt: float) -> int:
+    ch.health = clampHealth(amt)
+    return getCurHealth(g, ch)
+
+
+def getCurKIPercent(g: GameWorld, ch: char_data) -> float:
+    return _c_ratio(getCurKI(g, ch), getMaxKI(g, ch))
+
+
+def setCurKIPercent(g: GameWorld, ch: char_data, amt: float) -> int:
+    ch.energy = clampHealth(amt)
+    return getCurKI(g, ch)
+
+
+def getCurSTPercent(g: GameWorld, ch: char_data) -> float:
+    return _c_ratio(getCurST(g, ch), getMaxST(g, ch))
+
+
+def setCurSTPercent(g: GameWorld, ch: char_data, amt: float) -> int:
+    """the legacy move field this stored into no longer exists (quirk: it sets nothing)"""
+    return max(0, int(getMaxST(g, ch) * abs(amt)))
+
+
+def demon_refill_lf(g: GameWorld, ch: char_data, num: int) -> None:
+    """Each demon in ch's room short of life force feeds ch some (quirk: ch is refilled, the demon told it drew)."""
+    from dbat.net.messages import act, act_target
+
+    for tch in room_people(g, char_get_in_room(ch)):
+        if not char_is_demon(tch):
+            continue
+        if getCurLF(g, tch) >= getMaxLF(g, tch):
+            continue
+        incCurLF(g, ch, num, True)
+        act(g, "@CYou feel the life energy from @c$N@C's cursed body flow out and you draw it into yourself!@n", True,
+            tch, None, ch, act_target(act_to.actor))  # fmt: skip
+
+
+def getPercentOfMaxHealth(g: GameWorld, ch: char_data, amt: float) -> int:
+    return int64(int(getMaxPL(g, ch) * abs(amt)))
+
+
+def isFullLF(ch: char_data) -> bool:
+    return ch.life >= 1.0
+
+
+def isFullVitals(ch: char_data) -> bool:
+    return isFullHealth(ch) and isFullKI(ch) and isFullST(ch)

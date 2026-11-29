@@ -21,7 +21,7 @@ from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import str_eq_nocase
 
-__all__ = ["ACCOUNT_FIELDS", "customRead", "rIntro", "readUserIndex", "read_account_file", "write_account"]
+__all__ = ["ACCOUNT_FIELDS", "customRead", "lockRead", "rIntro", "readUserIndex", "read_account_file", "write_account"]
 
 # The fields of an account, in the order the file has them: (its name in account, its kind)
 ACCOUNT_FIELDS: tuple[tuple[str, str], ...] = (
@@ -52,10 +52,16 @@ class _getline_reader:
     def next_line(self, line: str) -> str:
         """The next line that isn't blank or a "*" comment, without its line end, cut to READ_SIZE - 1; line, as it
         was, at the end of the file."""
+        got = self.read_line()
+        return line if got is None else got
+
+    def read_line(self) -> str | None:
+        """The next line that isn't blank or a "*" comment, as next_line() reads it, or None at the end of the file
+        (the C++'s next_line() returning false)."""
         while True:
             if self.at >= len(self.text):
                 self.eof = True
-                return line
+                return None
             end = self.text.find("\n", self.at)
             if end == -1:
                 raw = self.text[self.at :]
@@ -185,3 +191,22 @@ def rIntro(ch: char_data, arg: str) -> str:
         if str_eq_nocase(arg, scrap):
             name = filler
     return name
+
+
+def lockRead(name: str) -> bool:
+    """Whether name is in the lockout file (characters locked out for rule violations)."""
+    path = player_path(INTRO_FILE, "lockout")
+    if path is None:
+        return False
+    try:
+        reader = text_reader.open(path)
+    except load_error:
+        return False
+    r = _getline_reader(reader.text)
+    known = False
+    while (line := r.read_line()) is not None:
+        f = fields(line)
+        word = f.word("", 49)
+        if f.count and str_eq_nocase(name, word):
+            known = True
+    return known

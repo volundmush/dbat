@@ -14,13 +14,16 @@ from dbat.consts import (
     BAN_NOT,
     BANNED_SITE_LENGTH,
     LOG_NRM,
+    MAX_INPUT_LENGTH,
     MAX_INVALID_NAMES,
     MAX_NAME_LENGTH,
     XNAME_FILE,
 )
 from dbat.entities.accessors import char_get_invis_level
 from dbat.entities.character_utils import char_get_name, send_to_char
+from dbat.entities.characters import desc_is_playing
 from dbat.entities.game_world import game_now
+from dbat.entities.iterate import each_desc
 from dbat.io.load_error import load_error
 from dbat.io.paths import why_unreadable
 from dbat.io.reader import fields, text_reader
@@ -30,7 +33,16 @@ from dbat.util.args import take_arg
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import asctime_text, str_eq_nocase, until_nul
 
-__all__ = ["BAN_TYPES", "Read_Invalid_List", "do_ban", "do_unban", "isbanned", "load_banned", "save_ban_list"]
+__all__ = [
+    "BAN_TYPES",
+    "Read_Invalid_List",
+    "Valid_Name",
+    "do_ban",
+    "do_unban",
+    "isbanned",
+    "load_banned",
+    "save_ban_list",
+]
 
 BAN_TYPES = ("no", "new", "select", "all", "ERROR")
 
@@ -179,3 +191,21 @@ def do_unban(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     mudlog(g, LOG_NRM, max(ADMLVL_GOD, char_get_invis_level(g, ch)), True, "{} removed the {}-player ban on {}.",
            char_get_name(ch), BAN_TYPES[ban_node.type], ban_node.site)  # fmt: skip
     save_ban_list(g)
+
+
+def Valid_Name(g: GameWorld, newname: str) -> bool:
+    """Whether newname may be a character's: not being made on another connection (a creating character's idnum is
+    -1), with a vowel, and with nothing in the invalid list in it."""
+    for dt in each_desc(g):
+        ch = dt.character
+        if ch is not None and char_get_name(ch) and str_eq_nocase(char_get_name(ch), newname) and ch.idnum == -1:
+            return desc_is_playing(dt)
+    # invalid if it has no vowels
+    if not any(c in "aeiouyAEIOUY" for c in newname):
+        return False
+    # return valid if list doesn't exist
+    if not g.invalid_list:
+        return True
+    # Does the desired name, in lower case (and as long as an input line), contain a string in the invalid list?
+    lower = newname[: MAX_INPUT_LENGTH - 1].lower()
+    return not any(part in lower for part in g.invalid_list)

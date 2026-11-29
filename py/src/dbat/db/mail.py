@@ -9,6 +9,7 @@ from dbat.consts import (
     ITEM_NOTE,
     MAIL_FILE,
     MATERIAL_PAPER,
+    MAX_MAIL_SIZE,
     MIN_MAIL_LEVEL,
     STAMP_PRICE,
     VAL_NOTE_HEALTH,
@@ -56,6 +57,7 @@ from dbat.entities.object_utils import obj_extra_set, obj_wear_set
 from dbat.entities.objects import add_unique_id, create_obj
 from dbat.entities.relocate import obj_to_char
 from dbat.net.messages import act, act_target
+lazy from dbat.olc.modify import string_write, text_slot
 from dbat.structs import GameWorld, char_data, flag_set, mail_letter
 from dbat.util.args import take_arg
 from dbat.util.cint import nn
@@ -176,8 +178,9 @@ def _postmaster_send_mail(g: GameWorld, ch: char_data, mailman: char_data, cmd: 
     char_plr_set(ch, player_flag.mailing, True)  # string_write() sets writing.
 
     # Start writing!
-    nn(char_get_desc(ch)).draft = ""
-    raise NotImplementedError("writing a letter (the text editor: string_write()): P6")
+    d = nn(char_get_desc(ch))
+    d.draft = ""
+    string_write(d, text_slot(d, "draft"), MAX_MAIL_SIZE, recipient)
 
 
 def _postmaster_check_mail(g: GameWorld, ch: char_data, mailman: char_data, cmd: int, arg: str) -> None:

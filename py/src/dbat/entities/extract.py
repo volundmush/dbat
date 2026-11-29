@@ -4,7 +4,7 @@ player's descriptor) raise until the systems that make them are ported (P5, P6).
 
 from __future__ import annotations
 
-from dbat.consts import NUM_WEARS, act_to, aff_flag, mob_flag, player_flag
+from dbat.consts import CON_CLOSE, CON_MENU, NUM_WEARS, act_to, aff_flag, mob_flag, player_flag
 from dbat.db.objsave import Crash_delete_crashfile
 from dbat.db.players.pfile import save_char
 from dbat.dg.dg_handler import extract_script, free_extracted_triggers
@@ -21,6 +21,7 @@ from dbat.entities.accessors import (
     char_get_fighting,
     char_get_grappled,
     char_get_grappling,
+    char_get_idnum,
     char_get_in_room,
     char_get_master,
     char_get_mindlink,
@@ -67,7 +68,7 @@ from dbat.entities.character_utils import (
     die_follower,
     mob_index_of,
 )
-from dbat.entities.iterate import char_followers, each_char, each_fighting, first_obj
+from dbat.entities.iterate import char_followers, each_char, each_desc, each_fighting, first_obj
 from dbat.entities.objects import obj_get_vnum, obj_index_of, obj_retire, remove_unique_id
 from dbat.entities.relocate import (
     char_from_room,
@@ -88,6 +89,8 @@ from dbat.util.cint import nn
 from dbat.util.log import mud_log
 from dbat.vnum import mob_vnum, obj_vnum
 lazy from dbat.commands.misc.techniques import handle_multi_merge
+lazy from dbat.commands.wizard.world import do_return
+lazy from dbat.net.output import write_to_output
 
 __all__ = ["extract_char", "extract_char_final", "extract_obj", "finish_extractions", "free_char", "free_obj"]
 
@@ -196,8 +199,31 @@ def extract_char_final(g: GameWorld, ch: char_data) -> None:
     if ch.in_room is None:
         mud_log("SYSERR: NOWHERE extracting char {}. ({}, extract_char_final)", char_get_name(ch), "extract.cpp")
         raise SystemExit(1)
-    if ch.desc is not None or (not char_is_npc(ch) and g.descriptors.size()):
-        raise NotImplementedError("extracting a character with a descriptor (or a switched player's): P6")
+    # We're booting the character of someone who has switched so first we need to stuff them back into their own
+    # body. This will set ch.desc we're checking below this loop to the proper value.
+    if not char_is_npc(ch) and ch.desc is None:
+        for d in each_desc(g):
+            if d.original is ch:
+                do_return(g, nn(d.character), "", 0, 0)
+                break
+
+    if ch.desc is not None:
+        # This time we're extracting the body someone has switched into (not the body of someone switching as above)
+        # so we need to put the switcher back to their own body. If this body is not possessed, the owner won't have
+        # a body after the removal so dump them to the main menu.
+        if ch.desc.original is not None:
+            do_return(g, ch, "", 0, 0)
+        else:
+            # Now we boot anybody trying to log in with the same character, to help guard against duping.
+            # CON_DISCONNECT is used to close a descriptor without extracting the d.character associated with it, for
+            # being link-dead, so we want CON_CLOSE to clean everything up.
+            for d in each_desc(g):
+                if d is ch.desc:
+                    continue
+                if d.character is not None and char_get_idnum(ch) == char_get_idnum(d.character):
+                    d.connected = CON_CLOSE
+            ch.desc.connected = CON_MENU
+            write_to_output(g, ch.desc, g.config_info.operation.MENU)
 
     # On with the character's assets...
     if ch.followers or char_get_master(g, ch) is not None:
@@ -314,7 +340,10 @@ def extract_char_final(g: GameWorld, ch: char_data) -> None:
 
     # If there's a descriptor, they're in the menu now: out of the game, and not to be found by id, until they
     # enter it again.
-    free_char(g, ch)
+    if char_is_npc(ch) or ch.desc is None:
+        free_char(g, ch)
+    else:
+        char_unregister(g, ch)
 
 
 def extract_char(g: GameWorld, ch: char_data) -> None:

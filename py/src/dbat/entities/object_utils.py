@@ -1,6 +1,8 @@
 """The object helpers of libs/dbat/src/entities/object_utils.cpp with logic in them (the simple accessors are
 generated: dbat.entities.accessors)."""
 
+# ruff: noqa: E501 - made from the C++ one for one
+
 from __future__ import annotations
 
 from dbat.consts import (
@@ -19,16 +21,30 @@ from dbat.consts import (
     extra_flag,
     wear_flag,
 )
-from dbat.entities.accessors import obj_get_type_flag, obj_get_value, obj_set_cost, obj_set_type_flag, obj_set_value
+from dbat.entities.accessors import (
+    obj_get_in_room,
+    obj_get_type_flag,
+    obj_get_value,
+    obj_set_cost,
+    obj_set_type_flag,
+    obj_set_value,
+    obj_set_weight,
+)
 from dbat.flag_set import flag_set
-from dbat.structs import GameWorld, extra_descr_data, obj_data, obj_spellbook_spell
-from dbat.util.cint import cdiv, int32
+from dbat.structs import GameWorld, extra_descr_data, obj_data, obj_spellbook_spell, obj_vnum
+from dbat.util.cint import cdiv, int32, nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import CAP
+lazy from dbat.entities.iterate import each_obj
+lazy from dbat.entities.objects import obj_get_vnum
+lazy from dbat.entities.relocate import obj_to_room
+lazy from dbat.entities.room_utils import room_set_gravity
+lazy from dbat.net.messages import send_to_room
 
 __all__ = [
+    "broken_update",
     "create_money",
     "is_better",
     "money_desc",
@@ -276,3 +292,54 @@ def obj_extra_toggle(obj: obj_data, flag: extra_flag) -> bool:
 def obj_ex_description_slot(obj: obj_data) -> list[extra_descr_data]:
     """The object's extra descriptions, the list itself."""
     return obj.ex_description
+
+
+_RAND_GRAVITY = (0, 10, 20, 30, 40, 50, 100, 200, 300, 400, 500, 1000, 5000, 10000)
+
+
+def broken_update(g: GameWorld) -> None:
+    """(object_systems.cpp) Broken gravity generators and ATMs on the ground misbehave.
+    quirk: once a generator's gravity changes, every generator after it in the pass changes too"""
+    dice = rand_number(g, 2, 12)
+    grav_change = False
+    for k in each_obj(g):
+        if k.carried_by is not None:
+            continue
+        if rand_number(g, 1, 2) == 2:
+            continue
+        health = obj_get_value(k, VAL_ALL_HEALTH)  # Indicated the health of the object in question
+        here = obj_get_in_room(k)
+
+        if obj_get_vnum(g, k) == obj_vnum(11):  # Gravity Generator
+            grav_roll = rand_number(g, 0, 13)
+            if (
+                health <= 10
+                or (health <= 40 and dice <= 8)
+                or (health <= 80 and dice <= 5)
+                or (health <= 99 and dice <= 3)
+            ):
+                grav_change = True
+            if grav_change and here is not None:
+                room_set_gravity(g, here, _RAND_GRAVITY[grav_roll])
+                obj_set_weight(k, _RAND_GRAVITY[grav_roll])
+                send_to_room(g, here, "@RThe gravity generator malfunctions! The gravity level has changed!@n\r\n")
+
+        if obj_get_vnum(g, k) == obj_vnum(3034) and here is not None:  # ATM
+            if health <= 10:
+                send_to_room(
+                    g,
+                    here,
+                    "@RThe ATM machine shoots smoking bills from its money slot. The bills burn up as they float through the air!@n\r\n",
+                )
+            elif health <= 40 and dice <= 8:
+                send_to_room(g, here, "@RGibberish flashes across the cracked ATM info screen.@n\r\n")
+            elif health <= 80 and dice == 4:
+                send_to_room(
+                    g, here, "@GThe damaged ATM spits out some money while flashing ERROR on its screen!@n\r\n"
+                )
+                money = create_money(g, rand_number(g, 1, 30))
+                obj_to_room(g, nn(money), here)
+            elif health <= 99 and dice < 4:
+                send_to_room(g, here, "@RThe ATM machine emits a loud grinding sound from inside.@n\r\n")
+
+        dice = rand_number(g, 2, 12)  # Reset the dice
