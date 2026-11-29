@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from dbat.commands.act_item import name_from_drinkcon, name_to_drinkcon
 from dbat.consts import (
     ADMLVL_IMMORT,
+    CON_PLAYING,
     ITEM_DRINKCON,
     LOC_INVENTORY,
     LOG_BRF,
@@ -72,7 +73,14 @@ from dbat.entities.accessors import (
     obj_get_weight,
     obj_set_weight,
 )
-from dbat.entities.character_utils import char_get_level, char_get_name, char_is_npc, char_plr_set, send_to_char
+from dbat.entities.character_utils import (
+    char_get_level,
+    char_get_name,
+    char_is_npc,
+    char_plr_flagged,
+    char_plr_set,
+    send_to_char,
+)
 from dbat.entities.game_world import game_now
 from dbat.entities.object_utils import obj_extra_flagged
 from dbat.entities.objects import add_unique_id, check_unique_id, obj_get_vnum, obj_proto_of, read_object
@@ -96,6 +104,7 @@ __all__ = [
     "Crash_listrent",
     "Crash_load",
     "Crash_rentsave",
+    "Crash_save_all",
     "delete_inv_backup",
     "read_rent_header",
     "update_obj_file",
@@ -609,3 +618,16 @@ def Crash_listrent(g: GameWorld, ch: char_data, name: str) -> None:
             t[i] = v
         buf += str_format("[{:>5d}] ({:>5d}au) {:<20}\r\n", nr, t[4], strings[1] or "(null)")
     send_to_char(g, ch, buf)
+
+
+def Crash_save_all(g: GameWorld) -> None:
+    """(The receptionist's) Everyone playing whose things changed has them, and themselves, saved."""
+    from dbat.entities.iterate import each_desc
+
+    for d in each_desc(g):
+        if d.connected == CON_PLAYING and not char_is_npc(nn(d.character)):
+            ch = nn(d.character)
+            if char_plr_flagged(ch, player_flag.crash):
+                Crash_crashsave(g, ch)
+                save_char(g, ch)
+                char_plr_set(ch, player_flag.crash, False)

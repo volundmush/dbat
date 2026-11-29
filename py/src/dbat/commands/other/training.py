@@ -4,8 +4,6 @@ upkeep, comes with the rest of the heartbeat, P6.)"""
 
 # ruff: noqa: E501, SIM102 - made from the C++ one for one
 
-
-
 from __future__ import annotations
 
 from collections.abc import Callable

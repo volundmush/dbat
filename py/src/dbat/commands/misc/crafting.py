@@ -191,6 +191,7 @@ from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas, parse_int, search_replace, str_eq_nocase, trim
 from dbat.vnum import opt_gt, opt_lt
+lazy from dbat.olc.obj_edit import start_restring
 
 __all__ = [
     "do_bury",
@@ -1102,7 +1103,7 @@ def do_restring(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
     if obj_extra_flagged(obj, extra_flag.custom):
         send_to_char(g, ch, "You can not restring a custom piece. Why? Because you already restrung it you dummy.\r\n")
         return
-    raise NotImplementedError("equipment restring (start_restring()): P6")
+    start_restring(g, nn(char_get_desc(ch)), obj)
 
 
 @ported("do_fish")

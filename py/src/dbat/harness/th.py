@@ -51,6 +51,7 @@ __all__ = [
     "th_before_boot",
     "th_boot_at",
     "th_connect",
+    "th_existing_player",
     "th_file_text",
     "th_flush_log",
     "th_mask_script_context",
@@ -62,6 +63,7 @@ __all__ = [
     "th_shutdown",
     "th_take_output",
     "th_type",
+    "th_type_at",
     "th_use_world",
     "th_write_case_record",
 ]
@@ -365,3 +367,31 @@ def th_write_case_record(g: GameWorld, chars: list[char_data], full: bool) -> st
 def th_flush_log() -> None:
     if _logfile is not None:
         _logfile.flush()
+
+
+def th_existing_player(g: GameWorld, name: str) -> char_data | None:
+    """Logs in a copy of a player with a save file; None (the connection closed) if it can't be loaded."""
+    from dbat.db.players.pfile import load_char
+    from dbat.net.connection import close_socket
+
+    d = _new_test_descriptor(g)
+    ch = char_data()
+    clear_char(ch)
+    ch.player_specials = player_special_data()
+    ch.desc = d
+    d.character = ch
+    if load_char(g, name, ch) < 0:
+        close_socket(g, d)
+        return None
+    enter_player_game(g, d)
+    d.connected = CON_PLAYING
+    th_take_output(g, ch)
+    return ch
+
+
+def th_type_at(g: GameWorld, d: descriptor_data, line: str) -> None:
+    """Queues a line of input on d and runs it, as if it had just been typed."""
+    write_to_q(line[: MAX_INPUT_LENGTH - 1], d.input, False)  # process_input() never lets a longer line through
+    if d.character is not None:
+        d.character.wait = 0
+    game_process_commands(g)

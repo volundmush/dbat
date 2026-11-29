@@ -461,3 +461,33 @@ def show_help(g: GameWorld, t: descriptor_data, entry: str) -> None:
     if lo == len(table) or compare_nocase_n(table[lo].keywords, entry, n):
         return
     write_to_output(g, t, str_format("\r\n{}\r\n", table[lo].entry))
+
+
+def send_to_outdoor(g: GameWorld, text: str) -> None:
+    """text to everyone playing who's awake and outdoors."""
+    from dbat.entities.character_utils import char_is_awake, char_is_outside
+    from dbat.entities.iterate import each_desc
+
+    if not text:
+        return
+    for i in each_desc(g):
+        if i.connected != CON_PLAYING or i.character is None:
+            continue
+        if not char_is_awake(i.character) or not char_is_outside(g, i.character):
+            continue
+        write_to_output(g, i, text)
+
+
+def send_to_moon(g: GameWorld, text: str) -> None:
+    """text to everyone playing who's awake and can see a moon."""
+    from dbat.entities.character_utils import char_has_moon, char_is_awake
+    from dbat.entities.iterate import each_desc
+
+    if not text:
+        return
+    for i in each_desc(g):
+        if i.connected != CON_PLAYING or i.character is None:
+            continue
+        if not char_is_awake(i.character) or not char_has_moon(g, i.character):
+            continue
+        write_to_output(g, i, text)

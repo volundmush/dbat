@@ -57,13 +57,13 @@ from dbat.entities.object_utils import obj_extra_set, obj_wear_set
 from dbat.entities.objects import add_unique_id, create_obj
 from dbat.entities.relocate import obj_to_char
 from dbat.net.messages import act, act_target
-lazy from dbat.olc.modify import string_write, text_slot
 from dbat.structs import GameWorld, char_data, flag_set, mail_letter
 from dbat.util.args import take_arg
 from dbat.util.cint import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import CAP, asctime_text
+lazy from dbat.olc.modify import string_write, text_slot
 
 __all__ = ["notify_if_playing", "postmaster", "store_mail"]
 

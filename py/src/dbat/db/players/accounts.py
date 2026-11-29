@@ -10,12 +10,13 @@ from __future__ import annotations
 
 from dbat.consts import CUSTOME_FILE, INTRO_FILE, READ_SIZE, USER_FILE
 from dbat.db.fileop import player_path
+from dbat.entities.accessors import obj_get_short_description
 from dbat.entities.character_utils import char_get_name, char_is_npc, send_to_char
 from dbat.io.load_error import load_error
 from dbat.io.reader import fields, text_reader
 from dbat.io.writer import text_writer
 from dbat.net.output import write_to_output
-from dbat.structs import GameWorld, account, char_data, descriptor_data
+from dbat.structs import GameWorld, account, char_data, descriptor_data, obj_data
 from dbat.util.cint import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
@@ -140,6 +141,30 @@ def readUserIndex(name: str) -> bool:
     except load_error:
         return False
     return True
+
+
+def customWrite(ch: char_data, obj: obj_data) -> None:
+    """obj's short description added to the customs file of ch's account, without the lines that repeat the one
+    before (which go as it is rewritten)."""
+    if char_is_npc(ch):
+        return
+    path = player_path(CUSTOME_FILE, nn(ch.desc).acct.user)
+    if path is None:
+        mud_log("ERROR: Custom unable to be saved to user file!")
+        return
+    out = text_writer(path, True)
+    try:
+        file = text_reader.open(path)
+    except load_error:
+        file = None
+    if file is not None:
+        prev = ""
+        while (line := file.line()) is not None:
+            if not str_eq_nocase(prev, line):
+                out.print("{}\n", line)
+            prev = line
+    out.print("{}\n\n", obj_get_short_description(obj))
+    out.commit()
 
 
 def customRead(g: GameWorld, d: descriptor_data, type_: int, name: str) -> None:

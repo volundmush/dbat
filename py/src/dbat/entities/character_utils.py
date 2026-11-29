@@ -3,8 +3,6 @@ saving use. (One-line accessors aren't ported: the field is read or written, PYT
 
 # ruff: noqa: E501, SIM102, SIM108 - made from the C++ one for one
 
-
-
 from __future__ import annotations
 
 import copy

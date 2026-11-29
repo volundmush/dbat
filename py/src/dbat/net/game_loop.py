@@ -236,7 +236,13 @@ class _beat:
 
 
 def _hourly(g: GameWorld) -> None:
-    raise NotImplementedError("the heartbeat's hourly weather_and_time(), check_time_triggers(), affect_update(): P6")
+    from dbat.dg.dg_scripts import check_time_triggers
+    from dbat.systems.magic import affect_update
+    from dbat.systems.weather import weather_and_time
+
+    weather_and_time(g, True)
+    check_time_triggers(g)
+    affect_update(g)
 
 
 def _autosave(g: GameWorld) -> None:
@@ -244,7 +250,11 @@ def _autosave(g: GameWorld) -> None:
     g.mins_since_crashsave += 1
     if g.mins_since_crashsave >= g.config_info.csd.autosave_time:
         g.mins_since_crashsave = 0
-        raise NotImplementedError("the heartbeat's autosave (Crash_save_all(), House_save_all()): P6")
+        from dbat.db.house import House_save_all
+        from dbat.db.objsave import Crash_save_all
+
+        Crash_save_all(g)
+        House_save_all(g)
 
 
 def _wish_sys(g: GameWorld) -> None:

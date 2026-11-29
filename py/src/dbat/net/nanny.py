@@ -158,8 +158,10 @@ from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import CAP, add_commas, search_replace, str_eq_nocase
 from dbat.vnum import room_vnum
+lazy from dbat.db.context_help import context_help
 lazy from dbat.net.chargen import CHARGEN_STATES
 lazy from dbat.olc.modify import string_edit_begin, text_slot
+lazy from dbat.olc.obj_edit import pobj_edit_parse
 
 __all__ = ["customCreate", "enter_player_game", "enter_state", "nanny"]
 
@@ -1144,11 +1146,21 @@ _LOGIN_STATES = (
 
 # The editors' states (P7)
 _OLC_STATES = (CON_OEDIT, CON_IEDIT, CON_ZEDIT, CON_SEDIT, CON_MEDIT, CON_REDIT, CON_CEDIT, CON_AEDIT, CON_TRIGEDIT,
-               CON_ASSEDIT, CON_GEDIT, CON_HEDIT, CON_HSEDIT, CON_POBJ)  # fmt: skip
+               CON_ASSEDIT, CON_GEDIT, CON_HEDIT, CON_HSEDIT)  # fmt: skip
+
+
+def _pobj_parse(g: GameWorld, d: descriptor_data, arg: str) -> None:
+    pobj_edit_parse(g, d, arg)
+
+
+# The equipment order's menus: answered by context help first, as the editors' are
+_POBJ_STATE = con_state(CON_POBJ, _pobj_parse, None, True)
 
 
 def _find_state(state: int) -> con_state | None:
     """The state's row: the editors', then the login menus', then character creation's."""
+    if state == CON_POBJ:
+        return _POBJ_STATE
     if state in _OLC_STATES:
         raise NotImplementedError("an editor's input (olc_parse(), context_help()): P7")
     found = next((s for s in _LOGIN_STATES if s.state == state), None)
@@ -1175,6 +1187,9 @@ def nanny(g: GameWorld, d: descriptor_data, line: str) -> None:
 
     s = _find_state(d.connected)
     if s is not None:
+        # send context-sensitive help if need be
+        if s.olc and context_help(g, d, arg):
+            return
         s.parse(g, d, arg)  # type: ignore[operator]
         return
 

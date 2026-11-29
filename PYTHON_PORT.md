@@ -2602,12 +2602,47 @@ cases). Everything else pending waits on P7's OLC editors. The cases
 the C++ crashes on went up (commands 20 to 36, techniques 26 to 34):
 these used to stop at a P6 stub before reaching the crash.
 
-- **Still P6:** the hourly beat (`weather_and_time`,
-  `check_time_triggers`, `affect_update`), the autosave
-  (`Crash_save_all`, `House_save_all`), the star phase's pulse,
-  restringing and custom orders, and the bot journals' twin
-  (`test_bot`), which is P6's second "done when". Copyover and tedit's
-  file editor were relabelled P7.
+*Then:* the rest of P6, and with it **P6 is done**: both of its "done
+when"s hold.
+
+| Driver | Same, after part 4 | Same, now |
+|---|---|---|
+| `test_commands` | 120,796 | 120,796 |
+| `test_techniques` | 309,245 | 309,258 |
+| `test_scripts`, synthetic | 214 | 214 |
+| `test_login` | 210 of 210 | 210 of 210 |
+| `test_bot` (new twin) | — | 533 of 1,014 |
+
+None differs. Every case still pending, in every driver, waits on P7
+(the OLC editors, copyover, tedit's file editor, buildwalk).
+
+- **The bot twin** (`harness/bot.py`, the twin of `test_bot --replay`):
+  `python -m dbat.harness.bot --make DIR CPP_TEST_BOT FIRST SEEDS STEPS
+  SHARDS` has the C++ bot play seeds and replays each journal with the
+  C++ for the transcript (the corpus journals too); `python -m
+  dbat.harness.bot DIR` replays them here. A record is the audit's
+  problems and the fingerprint: FNV-1a over every byte the connections
+  were sent, the socket clients' bytes as read and the test
+  connections' output as encoded. The 1,014 journals are 200 seeds of
+  200 steps, 400 of 40 and 400 of 15, and the corpus's 14. The longer
+  ones nearly all reach OLC (each batch of bots has an Implementor), so
+  the short ones are what cover P6.
+- **Restart left out:** a journal's `restart` (save everything, reboot,
+  compare the files) is left out of the journals the twin replays; it
+  doesn't change the fingerprint (seed 1: 591995ad9206cc8d either way).
+  The save-and-reboot round trip is its own check, `[TODO]`.
+- **Ported:** the hourly beat (`weather_and_time`: the hour, the sun and
+  the moon, Oozaru, the star's phases for everyone, gardens, the
+  weather), `check_time_triggers` and `affect_update` now running in it;
+  the autosave (`Crash_save_all`, `House_save_all`); the equipment
+  order menus (`olc/obj_edit.py`: custom equipment and restringing, on
+  `d.pobj`, with context help first as the editors have); `context_help`
+  for a topic (an editor's own context is P7); `customWrite`.
+- **Quirks kept** (noted in the code): the short description's limit
+  is 150 but says 200; an empty answer in the restring menu shows the
+  custom menu; a custom order's quit question ignores anything but y
+  or n without asking again.
+- **Next:** P7, OLC and copyover.
 
 ### 9.2 Step 2 phases
 

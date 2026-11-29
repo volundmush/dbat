@@ -1,7 +1,5 @@
 """Finding entities by id, and handing out ids, as libs/dbat/src/dg/dg_lookup.cpp: so far what loading uses."""
 
-
-
 from __future__ import annotations
 
 from dbat.consts import MOB_ID_BASE, MOB_ID_MAX, OBJ_ID_BASE, OBJ_ID_MAX

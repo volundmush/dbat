@@ -41,7 +41,7 @@ __all__ = ["buildwalk", "do_dig", "do_rcopy"]
 def buildwalk(g: GameWorld, ch: char_data, dir_: int) -> bool:
     """A new room made that way, for an immortal walking with buildwalk on; whether one was."""
     if not char_is_npc(ch) and char_prf_flagged(g, ch, pref_flag.buildwalk) and char_get_admlevel(ch) >= ADMLVL_IMMORT:
-        raise NotImplementedError("building a room by walking (buildwalk(), redit): with OLC")
+        raise NotImplementedError("building a room by walking (buildwalk(), redit): P7")
     return False
 
 

@@ -111,10 +111,11 @@ from dbat.systems.class_ import level_exp
 from dbat.systems.races import bring_to_cap
 from dbat.systems.search import get_obj_in_list_vis, search_target
 from dbat.util.args import skip_spaces, take_word
-from dbat.util.cint import cdiv
+from dbat.util.cint import cdiv, nn
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import asctime_text, parse_int, str_eq_nocase
+lazy from dbat.olc.obj_edit import start_custom_order, start_restring
 
 __all__ = ["do_commune", "do_pose", "do_rpp", "do_think", "hint_system", "log_custom", "log_imm_action"]
 
@@ -232,7 +233,8 @@ def _house_capsule(g: GameWorld, ch: char_data, arg: str) -> int:
 def _custom_equipment(g: GameWorld, ch: char_data, arg: str) -> int:
     if _short_of(g, ch, 20, "You need at least 20 RPP to initiate a custom equipment build.\r\n"):
         return 0
-    raise NotImplementedError("custom equipment order (start_custom_order()): P6")
+    start_custom_order(g, nn(char_get_desc(ch)))
+    return 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -418,7 +420,8 @@ def _restring(g: GameWorld, ch: char_data, arg: str) -> int:
     if obj_extra_flagged(obj, extra_flag.custom):
         send_to_char(g, ch, "You can not restring a custom piece. Why? Cause I say so. :P\r\n")
         return 0
-    raise NotImplementedError("equipment restring (start_restring()): P6")
+    start_restring(g, nn(char_get_desc(ch)), obj)
+    return 0
 
 
 def _skillslot(g: GameWorld, ch: char_data, arg: str) -> int:
