@@ -18,7 +18,6 @@ from dbat.consts import (
     CON_MENU,
     CON_NEWPASSWD,
     CON_PASSWORD,
-    CON_PLAYING,
     CON_UMENU,
     CURRENT_ERA,
     HOST_LENGTH,
@@ -33,7 +32,7 @@ from dbat.consts import (
 from dbat.db.etc.bans import isbanned
 from dbat.db.players.pfile import save_char
 from dbat.entities.accessors import char_get_invis_level
-from dbat.entities.character_utils import char_get_name, char_is_npc, char_plr_flagged, char_plr_set, char_prf_set
+from dbat.entities.character_utils import char_get_name, char_is_npc, char_plr_flagged, char_prf_set
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.extract import free_char
 from dbat.entities.game_world import game_now
@@ -46,7 +45,7 @@ from dbat.structs import GameWorld, char_data, descriptor_data, player_special_d
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import add_commas, str_eq_nocase
-lazy from dbat.net.chargen import stat_points
+lazy from dbat.olc.session import leave_olc
 
 __all__ = [
     "add_descriptor",
@@ -256,15 +255,7 @@ def close_socket(g: GameWorld, d: descriptor_data) -> None:
 
 
 def _leave_olc(g: GameWorld, d: descriptor_data) -> None:
-    """(olc/session.cpp's leave_olc()) Character creation's stat points are the only session P6 knows."""
-    if not isinstance(d.olc, stat_points):
-        raise NotImplementedError("closing a connection in an editor's session (leave_olc()): P7")
-    if d.character is not None:
-        char_plr_set(d.character, player_flag.writing, False)
-        act(g, "$n stops using OLC.", True, d.character, None, None, act_target(act_to.room))
-        d.olc.log_leaving(g, d)
-        d.connected = CON_PLAYING
-    d.olc = None
+    leave_olc(g, d)
 
 
 def _time_out_idle(g: GameWorld, states: tuple[int, ...], warning: str) -> None:

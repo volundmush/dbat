@@ -1,0 +1,272 @@
+"""Journeys through the OLC editors, as libs/dbat/tests/test_olc.cpp runs them, and compared with its transcript
+(PYTHON_PORT.md §8.1, P7):
+
+    python -m dbat.harness.olc DIR [--shard K/N] [PREFIX]
+
+DIR holds the C++ transcript in parts (`dbat_test_olc --transcript DIR/shardK.txt --shard K/N`), and each part runs
+here as the C++ ran it. A journey is a builder, made fresh in the fixture world, typing lines (tests/scenes/olc.grid):
+commands that open the editors, then what each menu asks for. "@2 LINE" has the second builder (made on first use, an
+implementor) type LINE, and "@pulse N" runs N pulses. After every line the record has what the builder was sent and the
+state its connection is in, and what a watcher sees (an implementor standing by, who sees the game's log at its
+fullest); at the end, every file the journey changed, in full.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import sys
+import tempfile
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from dbat.harness import th
+from dbat.harness.cases import CaseExit, Tally, fork_case, read_transcripts
+from dbat.harness.login import seed_for
+from dbat.harness.scene_run import Frame, run_setup
+from dbat.harness.scenes import Statement, load_entries
+from dbat.harness.techniques import entry_args
+from dbat.structs import GameWorld, char_data
+
+__all__ = ["main", "run_shard"]
+
+TRANSCRIPT_TIME = 1700000000  # the clock, stopped
+SHOWN_IN_FULL = 65536  # longer changed files are shown by their hash
+GRID = Path(__file__).resolve().parents[4] / "libs/dbat/tests/scenes/olc.grid"
+MADE_BY_LOGIN = ("plrfiles/", "intro/", "sense/", "user/", "test.log")
+
+
+@dataclass(slots=True)
+class journey:
+    name: str
+    admlevel: int
+    lines: list[str] = field(default_factory=list[str])
+    setup: list[Statement] | None = None  # after the builder is made
+
+
+def load_grid() -> list[journey]:
+    from dbat.consts import ADMLVL_IMPL
+    from dbat.harness.scenes import SceneError
+
+    out: list[journey] = []
+    for e in load_entries(GRID):
+        args, _ = entry_args(e)
+        if e.kind == "journey":
+            level = e.options.get("level")
+            j = journey(str(args[0]), ADMLVL_IMPL if level is None else int(_option_value(level)))
+            if e.setup:
+                j.setup = e.setup
+            out.append(j)
+        elif e.kind == "line" and out:
+            out[-1].lines.append(str(args[0]))
+        else:
+            raise SceneError(f"{e.where}: olc.grid has no {e.kind} here")
+    return out
+
+
+def _option_value(v: object) -> int:
+    """An option's value: a number, or a constant's name."""
+    import dbat.consts as consts
+
+    if isinstance(v, int):
+        return v
+    named = getattr(v, "name", None)  # a constant's name, as the scene language reads it
+    text = named if isinstance(named, str) else str(v)
+    return int(text) if text.lstrip("-").isdigit() else int(getattr(consts, text))
+
+
+def _hash_of(data: bytes) -> int:
+    h = 14695981039346656037
+    for c in data:
+        h = ((h ^ c) * 1099511628211) & 0xFFFFFFFFFFFFFFFF
+    return h
+
+
+def _as_written(text: str) -> str:
+    """Text as the C++ wrote it, read back one character per byte, as its transcript is."""
+    from dbat.io.files import encode
+
+    return encode(text).decode("latin-1")
+
+
+def _write_context_help() -> None:
+    """Every context help entry gives its own number, so a journey asking for help shows which one the editor chose"""
+    with open("text/contexthelp", "w", encoding="latin-1") as f:
+        for context in range(200):  # past the last; the game passes over those
+            f.write(f"#{context:d}\nContext help {context:d}.~\n")
+
+
+def _files_under(top: str) -> list[str]:
+    out: list[str] = []
+    for root, _, names in os.walk(top):
+        for name in names:
+            path = os.path.join(root, name)
+            if os.path.isfile(path):
+                out.append(os.path.relpath(path, top))
+    return out
+
+
+def _changed_files(original: str, out: list[str]) -> None:
+    """Every file under here that differs from the same file under original, or that it lacks, in name order; then
+    every file the original has that is gone"""
+    here = sorted(_files_under("."))
+    gone = sorted(n for n in _files_under(original) if not os.path.exists(n))
+    for name in here:
+        # the report, and the files making the builders writes, the same in every journey
+        if name.startswith("case-") or name.startswith(MADE_BY_LOGIN):
+            continue
+        with open(name, "rb") as f:
+            data = f.read()
+        before = os.path.join(original, name)
+        existed = os.path.exists(before)
+        if existed:
+            with open(before, "rb") as f:
+                if f.read() == data:
+                    continue
+        what = "changed" if existed else "new"
+        if len(data) > SHOWN_IN_FULL:
+            out.append(f"== {what} {name}: {len(data):d} bytes, hash {_hash_of(data):x}\n")
+        else:
+            out.append(f"== {what} {name}: {len(data):d} bytes\n{data.decode('latin-1')}\n== end\n")
+    for name in gone:
+        out.append(f"== gone {name}\n")
+
+
+def _builder(g: GameWorld, name: str, admlevel: int) -> char_data:
+    """A builder, who sees the whole of the game's log"""
+    from dbat.consts import pref_flag
+    from dbat.entities.character_utils import char_prf_set
+
+    ch = th.th_player(g, name, admlevel)
+    char_prf_set(g, ch, pref_flag.log1, True)
+    char_prf_set(g, ch, pref_flag.log2, True)
+    th.th_take_output(g, ch)
+    return ch
+
+
+def _show_output(g: GameWorld, out: list[str], who: str, ch: char_data) -> None:
+    """What ch has been sent since last time, and the state its connection is in"""
+    d = ch.desc
+    if d is None or not any(other is d for _, other in g.descriptors.visit()):
+        out.append(f"{who}(no connection)\n")
+        return
+    text = th.th_output(ch)
+    if who and not text:  # the others are shown only when they're sent something
+        return
+    out.append(f"{who}{_as_written(text)}\n[state {d.connected:d}]\n")
+    th.th_take_output(g, ch)
+
+
+class _stderr_into:
+    """The C++ case points stdout and stderr at the same file: stdout is buffered in blocks of 4096 bytes, and stderr
+    isn't, so what goes to stderr lands where the last full block of stdout ended."""
+
+    BLOCK = 4096
+
+    def __init__(self, out: list[str]) -> None:
+        self.out = out
+        self.inserts: list[tuple[int, str]] = []
+
+    def write(self, s: str) -> int:
+        written = sum(len(x) for x in self.out)
+        self.inserts.append((written - written % self.BLOCK, _as_written(s)))
+        return len(s)
+
+    def flush(self) -> None:
+        pass
+
+    def merge(self) -> None:
+        """The record as the file has it."""
+        text = "".join(self.out)
+        for at, s in reversed(self.inserts):
+            text = text[:at] + s + text[at:]
+        self.out[:] = [text]
+
+
+def _play(g: GameWorld, j: journey, own: str, out: list[str]) -> None:
+    err = _stderr_into(out)
+    sys.stderr = err
+    try:
+        _play_in(g, j, own, out)
+    finally:
+        err.merge()
+
+
+def _play_in(g: GameWorld, j: journey, own: str, out: list[str]) -> None:
+    from dbat.entities.world_audit import world_audit
+    from dbat.util.rng import circle_srandom
+    from dbat.util.stringutils import parse_int
+
+    original = os.getcwd()
+    # each journey plays in its own copy of the world, so the files one saves aren't there for the next
+    shutil.copytree(".", os.path.join(own, "data"), symlinks=True)
+    os.chdir(os.path.join(own, "data"))
+
+    circle_srandom(g, seed_for(j.name))
+    watcher = _builder(g, "Watcher", _option_value("ADMLVL_IMPL"))
+    ch = _builder(g, "Builder", j.admlevel)
+    second: char_data | None = None
+    if j.setup is not None:
+        run_setup(j.setup, Frame(g, ch, None, "olc", {}, "olc.grid"))
+    th.th_take_output(g, ch)
+    th.th_take_output(g, watcher)
+    for line in j.lines:
+        if line.startswith("@pulse "):
+            th.th_pulses(g, parse_int(line[7:]))
+            out.append(f"{line}\n")
+            _show_output(g, out, "", ch)
+            _show_output(g, out, "w: ", watcher)
+            continue
+        if line.startswith("@2 "):
+            if second is None:
+                second = _builder(g, "Second", _option_value("ADMLVL_IMPL"))
+            out.append(f"2> {line[3:]}\n")
+            assert second.desc is not None
+            th.th_type_at(g, second.desc, line[3:])
+            _show_output(g, out, "2: ", second)
+            _show_output(g, out, "", ch)
+            _show_output(g, out, "w: ", watcher)
+            continue
+        out.append(f"> {line}\n")
+        assert ch.desc is not None
+        th.th_type_at(g, ch.desc, line)
+        _show_output(g, out, "", ch)
+        if second is not None:
+            _show_output(g, out, "2: ", second)
+        _show_output(g, out, "w: ", watcher)
+    out.append(f"rng {g.rng_seed:d}\n")
+    if world_audit(g, lambda problem: out.append(f"AUDIT: {problem}\n")):
+        raise CaseExit(3)
+    _changed_files(original, out)
+
+
+def run_shard(transcript: str, shard: int, shards: int, only: str | None) -> Tally:
+    """Shard `shard` of `shards`, as the C++ ran it, compared with that part's transcript."""
+    theirs = read_transcripts([transcript])
+    journeys = load_grid()
+    tally = Tally()
+    here = os.getcwd()
+    th.th_before_boot(_write_context_help)
+    g = th.th_boot_at(TRANSCRIPT_TIME)
+    try:
+        for i, j in enumerate(journeys):
+            if i % shards != shard or (only and not j.name.startswith(only)):
+                continue
+            own = os.path.join(tempfile.gettempdir(), f"dbat-olc-{os.getpid()}-{i}")
+            outcome = fork_case(lambda out, j=j, own=own: _play(g, j, own, out))
+            shutil.rmtree(own, ignore_errors=True)
+            tally.add(j.name, outcome, theirs.get(j.name))
+    finally:
+        th.th_shutdown(g)
+        os.chdir(here)
+    return tally
+
+
+def main(argv: list[str] | None = None) -> int:
+    from dbat.harness.techniques import main as drive
+
+    return drive(argv, "dbat.harness.olc", run_shard)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

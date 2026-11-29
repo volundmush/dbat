@@ -47,6 +47,7 @@ from dbat.entities.character_utils import (
 )
 from dbat.net.output import write_to_output
 from dbat.olc.improved_edit import improved_editor_execute
+from dbat.olc.session import olc_session
 from dbat.olc.tedit import news_string_cleanup
 from dbat.structs import GameWorld, char_data, descriptor_data, flag_set, obj_vnum
 from dbat.systems.search import get_char_vis, search_target
@@ -219,8 +220,8 @@ def string_add(g: GameWorld, d: descriptor_data, typed: str) -> None:
     # Ok, now final cleanup.
     if action in (STRINGADD_SAVE, STRINGADD_ABORT):
         # the editor that opened the text editor goes on from it; so does whatever opened it outside an editor
-        if d.olc is not None:
-            raise NotImplementedError("an editor going on from the text editor (olc_session::text_done()): P7")
+        if isinstance(d.olc, olc_session):
+            d.olc.text_done(g, d, action)
         done = _NOT_EDITORS.get(d.connected)
         if done is not None:
             done(g, d, action, slot)

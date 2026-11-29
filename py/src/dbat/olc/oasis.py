@@ -87,6 +87,7 @@ from dbat.entities.character_utils import (
     char_get_equipment_array,
     char_get_name,
     char_is_npc,
+    char_pers,
     char_plr_set,
     char_prf_flagged,
     find_zone,
@@ -101,6 +102,7 @@ from dbat.net.output import write_to_output
 from dbat.olc.cedit import save_config
 from dbat.olc.genolc import can_edit_zone, genolc_zone_bottom, remove_from_save_list
 from dbat.olc.genzon import find_zone_by_thing
+from dbat.olc.session import olc_session
 from dbat.structs import (
     GameWorld,
     char_data,
@@ -119,6 +121,8 @@ from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import compare_nocase_n, is_abbrev, is_number, parse_int, str_eq_nocase, until_nul
 from dbat.vnum import raw_or_none
+lazy from dbat.olc.redit import room_editor, start_room_editor
+lazy from dbat.olc.session import open_session
 
 __all__ = [
     "clear_screen",
@@ -150,11 +154,17 @@ __all__ = [
 REMODEL_DROID = obj_vnum(19094)  # the R.A.D. a mortal remodels a room with
 
 
-class _pending_session:
-    """An editor's session, opened where the C++ opens one. Editing itself is P7's."""
+class _pending_session(olc_session):
+    """An editor's session, opened where the C++ opens one, for an editor not ported yet (P7)."""
 
     def __init__(self, editor: str) -> None:
         self.editor = editor
+
+    def parse(self, g: GameWorld, d: descriptor_data, line: str) -> None:
+        raise _edit(self.editor)
+
+    def log_leaving(self, g: GameWorld, d: descriptor_data) -> None:
+        raise _edit(self.editor)
 
 
 def clear_screen(g: GameWorld, d: descriptor_data) -> None:
@@ -318,26 +328,32 @@ def do_oasis_redit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd:
             return
     number = chosen if chosen is not None else parse_int(buf1)
 
-    _being_edited(g, CON_REDIT, "redit")  # quirk: after "save", the zone's number read as a room's
+    for dd in each_desc(g):
+        session = dd.olc
+        # quirk: after "save", the zone's number read as a room's
+        if dd.connected == CON_REDIT and isinstance(session, room_editor) and session.vnum == room_vnum(number):
+            send_to_char(g, ch, "That room is currently being edited by {}.\r\n", char_pers(g, nn(dd.character), ch))
+            return
 
     d = nn(char_get_desc(ch))
-    _open_session(g, d, "redit", "do_oasis_redit")
+    editor = room_editor()
+    open_session(g, d, editor, "do_oasis_redit")
 
-    zone = find_zone(g, zone_vnum(number)) if save else find_zone_by_thing(g, number)
-    if zone is None:
+    editor.zone = find_zone(g, zone_vnum(number)) if save else find_zone_by_thing(g, number)
+    if editor.zone is None:
         send_to_char(g, ch, "Sorry, there is no zone for that number!\r\n")
         d.olc = None
         return
-    if builder and not can_edit_zone(g, ch, zone):
-        send_cannot_edit(g, ch, zone.number)
+    if builder and not can_edit_zone(g, ch, editor.zone):
+        send_cannot_edit(g, ch, editor.zone.number)
         d.olc = None
         return
 
     if save:
-        save_zone_files(g, ch, zone, "rooms", "room info", save_rooms)
+        save_zone_files(g, ch, editor.zone, "rooms", "room info", save_rooms)
         d.olc = None
         return
-    raise _edit("redit")
+    start_room_editor(g, d, editor, number)
 
 
 def do_oasis_oedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
@@ -677,7 +693,7 @@ def do_astat(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     messages = ""
     for key, label, field in _MESSAGES:
         text: str | None = getattr(social, field)
-        messages += str_format("{:c}) {}: @c{}@n\r\n", key, label, text if text is not None else "")
+        messages += str_format("{}) {}: @c{}@n\r\n", key, label, text if text is not None else "")
     send_to_char(g, ch,
                  "n) Command         : @y{:<15.15}@n 1) Sort as Command : @y{:<15.15}@n\r\n2) Min Position[CH]: @c{:<8.8}@n        3) Min Position[VT]: @c{:<8.8}@n\r\n4) Min Level   [CH]: @c{:<3d}@n             5) Show if Invis   : @c{}@n\r\n{}",
                  social.command, social.sort_as, position_types[social.min_char_position],

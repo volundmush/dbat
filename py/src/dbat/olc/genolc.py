@@ -1,8 +1,10 @@
 """The editors' shared helpers, as libs/dbat/src/olc/genolc.cpp: so far what the savers use."""
 
+# ruff: noqa: E501 - made from the C++ one for one
+
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 from dbat.consts import (
     ADMLVL_BUILDER,
@@ -21,8 +23,10 @@ from dbat.consts import (
     SL_ZON,
 )
 from dbat.entities.character_utils import find_zone, send_to_char
-from dbat.structs import GameWorld, char_data, save_list_data, zone_data
+from dbat.net.output import write_to_output
+from dbat.structs import GameWorld, char_data, descriptor_data, save_list_data, zone_data
 from dbat.util.cint import nn
+from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.vnum import raw_or_none, zone_vnum
 
@@ -34,6 +38,7 @@ __all__ = [
     "genolc_zone_bottom",
     "in_save_list",
     "npc_msg_format_problem",
+    "olc_list_columns",
     "remove_from_save_list",
     "save_all",
     "text_or_undefined",
@@ -195,3 +200,12 @@ def do_show_save_list(g: GameWorld, ch: char_data, argument: str, cmd: int, subc
             send_to_char(g, ch, " - {} data for zone {:d}.\r\n", types[item.type][1], item.zone)
         else:
             send_to_char(g, ch, " - Game configuration data.\r\n")
+
+
+def olc_list_columns(g: GameWorld, d: descriptor_data, names: Sequence[str], count: int, first_number: int, gap: str,
+                     columns: int) -> None:  # fmt: skip
+    """A numbered menu of names, `columns` to a line: "@g%2d@n) %-20.20s" then gap after each name. Numbering starts at
+    first_number."""
+    for i in range(count):  # quirk: one past the end, as some menus ask, is the "\n" that once ended names
+        write_to_output(g, d, str_format("@g{:>2d}@n) {:<20.20}{}{}", i + first_number, names[i] if i < len(names) else "\n",
+                                         gap, "\r\n" if not (i + 1) % columns else ""))  # fmt: skip

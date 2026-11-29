@@ -378,6 +378,7 @@ PARTS: dict[str, tuple[str, ...]] = {
         "reroll_method_1",
         "rich_account",
     ),
+    "olc": ("droid_only", "remodelable", "rich", "ten_players", "with_droid", "zone_3", "zone_4"),
     "items": (
         "appraiser",
         "armless",

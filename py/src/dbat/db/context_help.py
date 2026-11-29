@@ -11,6 +11,7 @@ from dbat.io.load_error import load_error
 from dbat.io.paths import why_unreadable
 from dbat.io.reader import fields, text_reader
 from dbat.net.output import write_to_output
+from dbat.olc.session import olc_session
 from dbat.structs import GameWorld, descriptor_data
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.cint import nn
@@ -61,8 +62,8 @@ def context_help(g: GameWorld, d: descriptor_data, arg: str) -> bool:
         return False
     _, topic = take_arg(arg)  # the totally useless 'help' string..
     topic = skip_spaces(topic)
-    if not topic and d.olc is not None:
-        raise NotImplementedError("an editor's context help (olc_session::help_context()): P7")
+    if not topic and isinstance(d.olc, olc_session):
+        context = d.olc.help_context(d)
     if context is not None and context < NUM_CONTEXTS and g.context_help_list[context]:
         help_ = g.context_help_list[context]
         if help_[0] == FIND_HELP_CHAR:

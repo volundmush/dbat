@@ -2544,8 +2544,9 @@ editors).
 
 **P6: network, nanny, chargen, accounts, main loop, pulses.**
 
-- **The main loop** (`[PROPOSED]`): Step 1 ports the C++'s synchronous
-  poll loop as it is, with `select.poll`, one pass a pulse. The asyncio
+- **The main loop** (`[DECIDED]`, 2026-11-28): Step 1 ports the C++'s
+  synchronous poll loop as it is, with `select.poll`, one pass a pulse
+  ("do whatever's easiest as long as it works"). The asyncio
   design in §6.2 is Step 2's, once parity no longer ties the loop's
   order to the C++'s.
 - **A new driver, the login twin** (`harness/login.py`, the twin of
@@ -2643,6 +2644,54 @@ None differs. Every case still pending, in every driver, waits on P7
   custom menu; a custom order's quit question ignores anything but y
   or n without asking again.
 - **Next:** P7, OLC and copyover.
+
+**P7 plan** (`[DECIDED]`, 2026-11-28): done when the `test_olc` transcripts match.
+In parts, each checked against every driver:
+
+1. The twin of `test_olc` (`harness/olc.py`), the session framework,
+   the shared submenus (extra descriptions, scripts), and redit with
+   dig and buildwalk.
+2. oedit and iedit, then medit.
+3. zedit (with `zedit new`), sedit, gedit.
+4. hedit, hsedit, aedit, cedit, assedit, trigedit (dg_olc and the
+   script text editor), tedit's text file editor.
+5. Copyover.
+
+*Part 1:*
+
+- **The OLC twin** (`harness/olc.py`, the twin of `test_olc`): 291
+  journeys from `tests/scenes/olc.grid`. Each is a builder typing into
+  the editors, with a watcher who sees the log and sometimes a second
+  builder; the record has what each was sent, the connection's state,
+  and every file the journey changed. The C++ points a case's stdout
+  and stderr at one file, stdout buffered in blocks of 4096 bytes; the
+  twin puts what the game prints to stderr where the C++ file has it,
+  where the last full block of stdout ended (sometimes mid-word).
+- **The session framework** (`olc/session.py`): `olc_session` (parse,
+  text_done, help_context, log_leaving), `open_session`,
+  `begin_editing`, `leave_olc`, `olc_parse`, `yes_or_no`. nanny sends
+  the editors' states to the session, with context help first;
+  `close_socket()`, the text editor and context help use it; creation's
+  stat points are a session.
+- **Ported:** the extra descriptions submenu (`olc/extra_desc.py`), the
+  script editor (`olc/script_editor.py`), the room editor
+  (`olc/redit.py`), `add_room` and `delete_room` (`olc/genwld.py`),
+  `update_space`, `olc_list_columns`, dig to a new room and buildwalk,
+  and the OLC limits. A room in the editor is a copy as C++ copies one:
+  its exits, extra descriptions, flags and lists copied, its zone and
+  script shared.
+- **Caught:** astat printed a str through `{:c}`.
+
+| Driver | Same, end of P6 | Same, now |
+|---|---|---|
+| `test_commands` | 120,796 | 120,836 |
+| `test_techniques` | 309,258 | 309,258 |
+| `test_scripts`, synthetic | 214 | 214 |
+| `test_login` | 210 of 210 | 210 of 210 |
+| `test_bot` | 533 of 1,014 | 583 of 1,014 |
+| `test_olc` (new twin) | — | 76 of 291 (41 with the framework alone) |
+
+None differs; everything pending waits on the other editors or copyover.
 
 ### 9.2 Step 2 phases
 
@@ -2756,3 +2805,5 @@ Traps met while porting the commands (P5):
 | 2026-11-27 | P4b and P4c checked together, the rooms' commands first, since the boot runs a room's script. |
 | 2026-11-27 | Performance: memory and boot time are secondary (the boot must show its progress); the running game's CPU time is what matters. Step 1 just makes it work. |
 | 2026-11-27 | The P5 plan: both drivers' twins (P5a), then the commands an area at a time (P5b–P5i), fighting last; the C++ baseline's 34 crashes are known differences. |
+| 2026-11-28 | Step 1's networking stays synchronous: the C++'s poll loop ported as it is (`select.poll`), whatever is easiest as long as it works; asyncio is Step 2's. |
+| 2026-11-28 | The P7 plan: the `test_olc` twin, sessions and redit; oedit, iedit and medit; zedit, sedit and gedit; the other editors; then copyover. |

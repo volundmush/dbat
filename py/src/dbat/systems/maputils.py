@@ -7,14 +7,15 @@ from __future__ import annotations
 
 from dbat.consts import ITEM_VEHICLE, MAP_COLS, MAP_ROWS, room_flag
 from dbat.entities.character_utils import send_to_char
-from dbat.entities.room_utils import room_flagged, room_get_dir_option
+from dbat.entities.room_utils import room_flagged, room_get_dir_option, room_of
+from dbat.io.files import read_text
 from dbat.structs import GameWorld, char_data
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
 from dbat.vnum import obj_vnum, raw_or_none, room_vnum
 
-__all__ = ["printmap"]
+__all__ = ["printmap", "update_space"]
 
 
 def _ping_ship(g: GameWorld, vnum: obj_vnum | None, vnum2: obj_vnum | None) -> None:
@@ -174,3 +175,23 @@ def printmap(g: GameWorld, rnum: room_vnum | None, ch: char_data, type_: int, vn
     send_to_char(g, ch, buf)
     if type_ == 0:
         send_to_char(g, ch, "\n@b______________________________________________________________________@n")
+
+
+def update_space(g: GameWorld) -> None:
+    """Update things that need it. Just space for the moment - Iovan: the map's rooms read again."""
+    mud_log("Updated Space Map. ")
+    try:
+        words = read_text("../data/surface.map").split()
+    except OSError as e:
+        mud_log("SYSERR: update_space: can't open ../data/surface.map: {}", e.strerror or "")
+        return
+    at = 0
+    for row in range(MAP_ROWS + 1):
+        for col in range(MAP_COLS + 1):
+            v: room_vnum | None = None
+            if at < len(words) and words[at].lstrip("+-").isdigit():  # as fscanf("%d") reads them, one at a time
+                n = int(words[at])
+                at += 1
+                if room_of(g, room_vnum(n)) is not None:
+                    v = room_vnum(n)
+            g.mapnums[row][col] = v

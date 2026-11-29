@@ -7,9 +7,10 @@ from __future__ import annotations
 import copy
 
 from dbat.consts import ADMLVL_IMMORT, SL_WLD, abbr_dirs, dirs, pref_flag, rev_dir
-from dbat.entities.accessors import char_get_in_room
+from dbat.entities.accessors import char_get_desc, char_get_in_room
 from dbat.entities.character_utils import (
     char_get_admlevel,
+    char_get_exit,
     char_get_name,
     char_is_npc,
     char_prf_flagged,
@@ -25,23 +26,73 @@ from dbat.entities.room_utils import (
     room_set_description,
     room_set_dir_option,
 )
-from dbat.olc.genolc import add_to_save_list, can_edit_zone, text_or_undefined
+from dbat.olc.genolc import add_to_save_list, can_edit_zone, genolc_zone_bottom, text_or_undefined
 from dbat.olc.genzon import find_zone_by_thing
-from dbat.structs import GameWorld, char_data, room_direction_data, room_vnum
-from dbat.util.args import take_arg
+from dbat.olc.session import leave_olc, log_stops_editing, olc_session, open_session
+from dbat.structs import GameWorld, char_data, descriptor_data, room_data, room_direction_data, room_vnum, zone_data
+from dbat.systems.maputils import update_space
+from dbat.util.args import skip_spaces, take_arg
 from dbat.util.cint import nn
 from dbat.util.formatting import str_format
 from dbat.util.stringutils import parse_int, search_block
 from dbat.vnum import raw_or_none, vnum_or_none
 lazy from dbat.db.world.rooms import save_rooms
+lazy from dbat.olc.redit import redit_save_internally
 
 __all__ = ["buildwalk", "do_dig", "do_rcopy"]
 
 
+class _room_maker(olc_session):
+    """dig and buildwalk make a room as redit would, for that moment in a session of their own: quirk: so leaving it,
+    the room sees the builder stop using OLC, and the log has them stop editing the zone, never having started."""
+
+    def __init__(self, zone: zone_data) -> None:
+        self.zone = zone
+
+    def parse(self, g: GameWorld, d: descriptor_data, line: str) -> None:
+        pass
+
+    def log_leaving(self, g: GameWorld, d: descriptor_data) -> None:
+        log_stops_editing(g, d, self.zone.number)
+
+
+def _redit_find_new_vnum(g: GameWorld, zone: zone_data) -> room_vnum | None:
+    """For buildwalk. Finds the next free vnum in the zone"""
+    vnum = room_vnum(genolc_zone_bottom(g, zone))
+    if room_of(g, vnum) is None:
+        return None
+    while room_of(g, vnum) is not None:
+        vnum = room_vnum(vnum.value + 1)
+    return None if vnum.value > zone.top else vnum
+
+
 def buildwalk(g: GameWorld, ch: char_data, dir_: int) -> bool:
     """A new room made that way, for an immortal walking with buildwalk on; whether one was."""
+    from dbat.olc.oasis import send_cannot_edit
+
     if not char_is_npc(ch) and char_prf_flagged(g, ch, pref_flag.buildwalk) and char_get_admlevel(ch) >= ADMLVL_IMMORT:
-        raise NotImplementedError("building a room by walking (buildwalk(), redit): P7")
+        here_zone = nn(room_get_zone(g, char_get_in_room(ch)))
+        if not can_edit_zone(g, ch, here_zone):
+            send_cannot_edit(g, ch, here_zone.number)
+        elif (vnum := _redit_find_new_vnum(g, here_zone)) is None:
+            send_to_char(g, ch, "No free vnums are available in this zone!\r\n")
+        else:
+            d = nn(char_get_desc(ch))
+            open_session(g, d, _room_maker(here_zone), "buildwalk()")
+            room = room_data()
+            room.name = "New BuildWalk Room"
+            room.description = str_format("This unfinished room was created by {}.\r\n", char_get_name(ch))
+            redit_save_internally(g, room, vnum, here_zone, [])  # a free one was found
+            # Link rooms
+            room_set_dir_option(g, char_get_in_room(ch), dir_, room_direction_data())  # char_set_exit()
+            nn(char_get_exit(g, ch, dir_)).to_room = vnum
+            room_set_dir_option(g, vnum, rev_dir[dir_], room_direction_data())
+            nn(room_get_dir_option(g, vnum, rev_dir[dir_])).to_room = char_get_in_room(ch)
+            # Report room creation to user
+            send_to_char(g, ch, "@yRoom #{:d} created by BuildWalk.@n\r\n", raw_or_none(vnum))
+            leave_olc(g, d)
+            update_space(g)
+            return True
     return False
 
 
@@ -51,6 +102,7 @@ def do_dig(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) ->
     # Grab the room's name (if available).
     sdir, rest = take_arg(argument)
     sroom, rest = take_arg(rest)
+    new_room_name = skip_spaces(rest)
 
     # Can't dig if we don't know where to go.
     if not sdir or not sroom:
@@ -101,7 +153,16 @@ def do_dig(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) ->
         return
     # Now we know the builder is allowed to make the link. If the room doesn't exist, create it.
     if room_of(g, rrnum) is None:
-        raise NotImplementedError("digging to a new room (redit's redit_save_internally()): P7")
+        d = nn(char_get_desc(ch))
+        open_session(g, d, _room_maker(zone), "do_dig")
+        room = room_data()
+        room.name = new_room_name or "An unfinished room"
+        room.description = "You are in an unfinished room.\r\n"
+        redit_save_internally(g, room, nn(rvnum), zone, [])  # a number was given
+        send_to_char(g, ch, "New room ({:d}) created.\r\n", raw_or_none(rvnum))
+        leave_olc(g, d)
+        update_space(g)
+        rrnum = rvnum  # update rrnum to the correct room rnum after adding the room
 
     # Now dig.
     room_set_dir_option(g, here, dir_, room_direction_data())

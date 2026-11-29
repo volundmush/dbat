@@ -162,6 +162,7 @@ lazy from dbat.db.context_help import context_help
 lazy from dbat.net.chargen import CHARGEN_STATES
 lazy from dbat.olc.modify import string_edit_begin, text_slot
 lazy from dbat.olc.obj_edit import pobj_edit_parse
+lazy from dbat.olc.session import olc_parse
 
 __all__ = ["customCreate", "enter_player_game", "enter_state", "nanny"]
 
@@ -1149,6 +1150,10 @@ _OLC_STATES = (CON_OEDIT, CON_IEDIT, CON_ZEDIT, CON_SEDIT, CON_MEDIT, CON_REDIT,
                CON_ASSEDIT, CON_GEDIT, CON_HEDIT, CON_HSEDIT)  # fmt: skip
 
 
+def _olc_parse(g: GameWorld, d: descriptor_data, arg: str) -> None:
+    olc_parse(g, d, arg)
+
+
 def _pobj_parse(g: GameWorld, d: descriptor_data, arg: str) -> None:
     pobj_edit_parse(g, d, arg)
 
@@ -1162,7 +1167,7 @@ def _find_state(state: int) -> con_state | None:
     if state == CON_POBJ:
         return _POBJ_STATE
     if state in _OLC_STATES:
-        raise NotImplementedError("an editor's input (olc_parse(), context_help()): P7")
+        return con_state(state, _olc_parse, None, True)
     found = next((s for s in _LOGIN_STATES if s.state == state), None)
     if found is None:
         found = next((s for s in CHARGEN_STATES if s.state == state), None)

@@ -1166,3 +1166,63 @@ def helper(part: str, name: str) -> Callable[..., Any]:
 
 def constant(part: str, name: str) -> Any:
     return _CONSTANTS.get(part, {}).get(name)
+
+
+# ---- olc.grid's setups (test_olc), each given the builder ----
+
+
+def zone_3(g: GameWorld, ch: char_data) -> None:
+    from dbat.entities.accessors import char_set_olc_zone
+    from dbat.vnum import zone_vnum
+
+    char_set_olc_zone(g, ch, zone_vnum(3))
+
+
+def zone_4(g: GameWorld, ch: char_data) -> None:
+    from dbat.entities.accessors import char_set_olc_zone
+    from dbat.vnum import zone_vnum
+
+    char_set_olc_zone(g, ch, zone_vnum(4))
+
+
+def ten_players(g: GameWorld, ch: char_data) -> None:
+    """Ten more players, Guesta to Guestj, to fill a house's guest list"""
+    from dbat.db.players.index import create_entry
+
+    for i, last in enumerate("abcdefghij"):
+        pos = create_entry(g, f"Guest{last}")
+        g.player_table[pos].id = 5000 + i
+
+
+def rich(g: GameWorld, ch: char_data) -> None:
+    """With RPP and zenni to spend"""
+    from dbat.entities.accessors import char_set_gold, char_set_rp
+
+    char_set_rp(ch, 400)
+    char_set_gold(ch, 100000)
+
+
+def droid_only(g: GameWorld, ch: char_data) -> None:
+    """A mortal holding the remodeling droid"""
+    from dbat.entities.objects import read_object
+    from dbat.entities.relocate import obj_to_char
+    from dbat.vnum import obj_vnum
+
+    obj_to_char(g, read_object(g, obj_vnum(19094)), ch)
+
+
+def remodelable(g: GameWorld, ch: char_data) -> None:
+    """In a room that can be remodeled"""
+    from dbat.consts import room_flag
+    from dbat.entities.room_utils import room_set_flag
+
+    room_set_flag(g, ch.in_room, room_flag.canremodel, True)
+
+
+def with_droid(g: GameWorld, ch: char_data) -> None:
+    droid_only(g, ch)
+    remodelable(g, ch)
+
+
+_PARTS["olc"] = {"droid_only": droid_only, "remodelable": remodelable, "rich": rich, "ten_players": ten_players,
+                 "with_droid": with_droid, "zone_3": zone_3, "zone_4": zone_4}  # fmt: skip

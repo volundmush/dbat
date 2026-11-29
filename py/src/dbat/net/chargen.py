@@ -212,6 +212,7 @@ from dbat.io.reader import c_atol
 from dbat.net.messages import show_help
 from dbat.net.nanny import enter_state
 from dbat.net.output import write_to_output
+from dbat.olc.session import olc_session
 from dbat.structs import GameWorld, char_data, con_state, descriptor_data
 from dbat.systems.class_ import sensei_available_for_race, sensei_find, sensei_is_pc_ok, sensei_name
 from dbat.systems.races import race_find, race_is_playable, race_name, race_rpp_cost, race_valid_sex, racial_body_parts
@@ -1629,12 +1630,15 @@ CHARGEN_STATES = (
 _STATS = (("s", "str"), ("i", "intel"), ("w", "wis"), ("d", "dex"), ("n", "con"), ("c", "cha"))
 
 
-class stat_points:
+class stat_points(olc_session):
     """Character creation's stat points: a pool the new character's base stats are bought from."""
 
     def __init__(self) -> None:
         self.points = 0  # left in the pool
         self.asking: str | None = None  # the stat a value is being asked for, or None for the menu
+
+    def parse(self, g: GameWorld, d: descriptor_data, line: str) -> None:
+        parse_stats(g, d, line)
 
     def log_leaving(self, g: GameWorld, d: descriptor_data) -> None:
         """only on a disconnection: creation ends the points itself"""
