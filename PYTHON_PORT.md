@@ -2937,7 +2937,7 @@ live `data/` was never touched.
 | live server, fixture and real data (new) | ok, both |
 | boot and shutdown against the C++, real data (new) | the same logs, the same files |
 
-**P8, part 2: the switch** (`[PROPOSED]`)
+**P8, part 2: the switch** (`[DECIDED]`)
 
 1. **One switch in `autorun.sh`:** a `SERVER` setting, the C++
    (`build-release/bin/dbat`) unless `.env` says otherwise, with
@@ -2956,6 +2956,19 @@ live `data/` was never touched.
 4. **After it:** watch the syslog for tracebacks. An uncaught
    exception ends the process as a crash ends the C++ (the port is
    faithful there too), and `autorun.sh` starts it again.
+
+*Done (2026-11-29):*
+
+- `autorun.sh` has the `SERVER` setting. Tried in a scratch root,
+  each with its own copy of the world: with `SERVER` set in `.env` it
+  ran Python, without it the C++; each logged to `syslog`, stopped
+  cleanly on SIGTERM, had its log sorted into `log/`, and
+  `.killscript` ended the script.
+- The fresh copy of the live data is byte-identical to the one the
+  trial used (nothing has changed since 2026-11-27), so the trial's
+  results stand for it.
+- What's left is Andrew's: `uv sync` in `py/` where the server runs,
+  the `SERVER` line in `.env`, and `shutdown reboot`.
 
 ### 9.2 Step 2 phases
 
@@ -3074,3 +3087,4 @@ Traps met while porting the commands (P5):
 | 2026-11-29 | P8: the trial's speed is good enough to switch for now (the server working comes first; copyovers should be rare); speed-ups come later. |
 | 2026-11-29 | The release binary is rebuilt from the frozen C++, as the fallback. |
 | 2026-11-29 | The surface map is read from the world directory, whatever it is called, rather than `../data/surface.map`. |
+| 2026-11-29 | The switch: a `SERVER` setting in `autorun.sh` (the C++ unless `.env` names Python), a fresh copy and the trial again first, the switch itself Andrew's, then watching the syslog. |

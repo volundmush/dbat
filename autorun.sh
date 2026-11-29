@@ -39,6 +39,12 @@ PORT=1280
 # of all flags).
 FLAGS='-q'
 
+# The server to run: the C++ build, unless .env says otherwise. To run the
+# Python port instead, put this line in .env:
+#   SERVER="py/.venv/bin/python -m dbat"
+# Both read and write the same files, so either can take over from the other.
+SERVER='build-release/bin/dbat'
+
 # Load local overrides from .env if present (e.g., PORT=4000).
 if [ -r .env ]; then
   set -a
@@ -52,9 +58,9 @@ while ( : ) do
 
   DATE=`date`
   echo "autorun starting game $DATE" >> syslog
-  echo "running build-release/bin/dbat $FLAGS $PORT" >> syslog
+  echo "running $SERVER $FLAGS $PORT" >> syslog
 
-  build-release/bin/dbat $FLAGS $PORT >> syslog 2>&1
+  $SERVER $FLAGS $PORT >> syslog 2>&1
 
   tail -30 syslog > syslog.CRASH
 
