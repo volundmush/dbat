@@ -2629,9 +2629,10 @@ None differs. Every case still pending, in every driver, waits on P7
   ones nearly all reach OLC (each batch of bots has an Implementor), so
   the short ones are what cover P6.
 - **Restart left out:** a journal's `restart` (save everything, reboot,
-  compare the files) is left out of the journals the twin replays; it
-  doesn't change the fingerprint (seed 1: 591995ad9206cc8d either way).
-  The save-and-reboot round trip is its own check, `[TODO]`.
+  compare the files) is left out of the journals the twin replays, as
+  it can change the fingerprint (it does in 3 of the first 20 seeds).
+  The save-and-reboot round trip is its own check, done after P7 (see
+  the end of P7).
 - **Ported:** the hourly beat (`weather_and_time`: the hour, the sun and
   the moon, Oozaru, the star's phases for everyone, gardens, the
   weather), `check_time_triggers` and `affect_update` now running in it;
@@ -2822,9 +2823,39 @@ differences.) What's left of P7 is copyover, which no driver reaches.
 | `test_olc` | 291 of 291 |
 | live server (new) | ok: boot, login, copyover, play on, SIGTERM |
 
-- **Next:** the save-and-reboot round trip the bot journals' `restart`
-  checks (`[TODO]`, P6), then P8: a trial run on a copy of the real
-  data, then the switch.
+*After P7:* the save-and-reboot round trip (P6's last `[TODO]`).
+
+- **The check** (`harness/bot.py`): rather than port all of
+  `test_bot`'s restart, Python compares the files it saves with the
+  C++'s. `--make` now also replays each seed journal with its `restart`
+  under `TH_KEEP` and keeps the C++'s `../first` in `DIR/first/<name>`.
+  At the end of a journal Python does what `restart_and_compare()` does
+  up to that copy: save everything, stop, copy to `../first`, boot
+  again from it, take the players the boot cleaned out (too old) out of
+  the copy, save every player again, bring each back into the game (so
+  what they carry is saved) and put those object files in the copy.
+  Then each file in the copy is compared with the C++'s, leaving out
+  backups, the log, the clock, `User:` lines and an object file's
+  saved-at line, as `test_bot`'s own diff does. A file that differs,
+  or that only one side has, is a difference in the case's record.
+- **A trap on the way:** the C++'s kept copy holds the object files
+  from *after* the reboot (`return_all_players()`), not the first
+  save, so Python has to go through the reload too. Python then came
+  out the same, quirks included (the reloaded item 17 gains `glow`,
+  as in the C++).
+- **The check catches differences:** a line planted in a C++ copy's
+  player index, and a flag changed in one of its object files, each
+  show up as a difference.
+- **Restart and fingerprints:** a restart changes the fingerprint in 3
+  of the first 20 seeds, so the fingerprints are still compared on
+  the journals without it, and the saves separately.
+
+| Check | Same |
+|---|---|
+| `test_bot`, with the saves (new) | 1,014 of 1,014 (1,000 with a save; the corpus's 14 have no restart) |
+
+- **Next:** P8: a trial run on a copy of the real data, then the
+  switch.
 
 ### 9.2 Step 2 phases
 

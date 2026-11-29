@@ -7,9 +7,10 @@ compared with the C++'s (PYTHON_PORT.md §8.1, P6):
 --make has the C++ bot play SEEDS seeds of STEPS steps each, writing their journals to DIR/journals (seedN-STEPS.txt)
 with the tests/corpus journals beside them, and replays every journal there with the C++ to make the transcript, in
 SHARDS parts (DIR/shardK.txt): run it again with other seeds or lengths to add to them. A journal's "restart" lines
-are left out: the save, reboot and compare they do is its own check, and doesn't change the fingerprint. A case's
-record is the audit's problems and the fingerprint, an FNV-1a hash of every byte of output the run's connections were
-sent.
+are left out of the replays the fingerprints come from (restart can change them); instead the C++'s save at the
+restart (its ../first, kept with TH_KEEP) goes to DIR/first, and Python saves everything at the same point and compares
+the files. A case's record is the audit's problems and the fingerprint, an FNV-1a hash of every byte of output the
+run's connections were sent.
 
 Journal lines (see test_bot.cpp): seed N, spawn LABEL LEVEL DICE RACE SENSEI, login LABEL NAME, connect LABEL,
 type LABEL TEXT, clock SECONDS, leave LABEL, pulse N; any can start with @N, which seeds the game's generator.
@@ -18,6 +19,7 @@ type LABEL TEXT, clock SECONDS, leave LABEL, pulse N; any can start with @N, whi
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -279,6 +281,133 @@ def _journal_lines(data: bytes) -> list[bytes]:
     return lines
 
 
+def _save_everything(g: GameWorld) -> None:
+    """Saves everything, the way the game does when it shuts down (test_bot's save_everything())."""
+    from dbat.db.etc.time_file import save_mud_time
+    from dbat.db.house import House_save_all
+    from dbat.db.objsave import Crash_crashsave, Crash_save_all
+    from dbat.db.players.pfile import save_char
+    from dbat.entities.characters import desc_is_playing
+    from dbat.entities.iterate import each_desc
+
+    for d in each_desc(g):
+        if d.character is not None and desc_is_playing(d):
+            Crash_crashsave(g, d.character)  # first, as it clears the flag saying it needs doing
+            save_char(g, d.character)
+    Crash_save_all(g)
+    House_save_all(g)
+    save_mud_time(g, g.time_info)
+    _save_zones(g)
+
+
+def _save_zones(g: GameWorld) -> None:
+    """Every zone's files (the game's save_zones())."""
+    from dbat.db.world.guilds import save_guilds
+    from dbat.db.world.mobiles import save_mobiles
+    from dbat.db.world.objects import save_objects
+    from dbat.db.world.rooms import save_rooms
+    from dbat.db.world.shops import save_shops
+    from dbat.db.world.zones import save_zone
+
+    for z in list(g.zones.all()):
+        save_rooms(g, z)
+        save_mobiles(g, z)
+        save_objects(g, z)
+        save_shops(g, z)
+        save_guilds(g, z)
+        save_zone(g, z)
+
+
+_IGNORED_LINE = re.compile(r"^User: |^[0-9] 1[0-9]{9} ")  # the connection's user, and when an object file was saved
+
+
+def _tree(top: str) -> dict[str, bytes]:
+    """The files under top that the comparison looks at: not backups, the log or the clock."""
+    found: dict[str, bytes] = {}
+    for root, _, names in os.walk(top):
+        for name in names:
+            if name.endswith(".bak") or name in ("test.log", "time"):
+                continue
+            path = os.path.join(root, name)
+            with open(path, "rb") as f:
+                found[os.path.relpath(path, top)] = f.read()
+    return found
+
+
+def _kept_lines(data: bytes) -> list[bytes]:
+    return [x for x in data.split(b"\n") if not _IGNORED_LINE.match(x.decode("latin-1"))]
+
+
+def _compare_saves(mine: str, theirs: str, out: list[str]) -> None:
+    """Each file the two saves have differently, or that only one has."""
+    a, b = _tree(theirs), _tree(mine)
+    for name in sorted(set(a) | set(b)):
+        if name not in b:
+            out.append(f"SAVE MISSING: {name}\n")
+        elif name not in a:
+            out.append(f"SAVE EXTRA: {name}\n")
+        elif a[name] != b[name]:
+            la, lb = _kept_lines(a[name]), _kept_lines(b[name])
+            if la != lb:
+                i = next((k for k, (x, y) in enumerate(zip(la, lb, strict=False)) if x != y), min(len(la), len(lb)))
+                theirs_line = la[i] if i < len(la) else b"(none)"
+                mine_line = lb[i] if i < len(lb) else b"(none)"
+                out.append(f"SAVE DIFFERS: {name} line {i + 1}: C++ {theirs_line!r}, Python {mine_line!r}\n")
+
+
+def _restart(g: GameWorld, theirs: Path, out: list[str]) -> None:
+    """test_bot's restart, as far as the copy of the save it keeps: everything saved, the game stopped and copied to
+    ../first, booted again from it, and the players that boot cleaned out (too old) taken out of the copy; then every
+    player saved again and brought back into the game, which saves what they carry, and those object files put in the
+    copy in place of the first ones. Then the copy is compared with the C++'s."""
+    from dbat.db.objsave import Crash_crashsave
+    from dbat.db.players.pfile import load_char, save_char
+    from dbat.entities.accessors import char_set_pfilepos
+    from dbat.entities.characters import clear_char
+    from dbat.entities.extract import free_char
+    from dbat.structs import player_special_data
+
+    when = g.pinned_time
+    _save_everything(g)
+    th.th_stop(g)
+    shutil.rmtree("../first", ignore_errors=True)
+    shutil.copytree(".", "../first", symlinks=True)
+    g = th.th_start_again(when)
+    # The bot's jumps of the clock make players old enough for the boot to clean them out, as it should.
+    with open("test.log", encoding="utf-8", errors="surrogateescape") as f:
+        cleaned = {m.group(1).lower() for m in re.finditer(r"PCLEAN: (\S+) ", f.read())}
+    for name in cleaned:
+        for root, _, files in os.walk("../first"):
+            for file in files:
+                if file.lower().startswith(name + "."):
+                    os.remove(os.path.join(root, file))
+        index = "../first/plrfiles/index"
+        if os.path.exists(index):
+            with open(index, "rb") as f:
+                lines = f.read().split(b"\n")
+            kept = [x for x in lines if not re.match(rb"^[0-9]* " + re.escape(name.encode()) + rb" ", x)]
+            with open(index, "wb") as f:
+                f.write(b"\n".join(kept))
+    for i in range(g.top_of_p_table + 1):
+        pc = char_data()
+        clear_char(pc)
+        pc.player_specials = player_special_data()
+        position = load_char(g, g.player_table[i].name, pc)
+        if position >= 0:
+            char_set_pfilepos(pc, position)  # save_char() skips characters without one
+            save_char(g, pc)
+        free_char(g, pc)
+    _save_zones(g)
+    # Objects only come back with a player who's actually in the game.
+    for i in range(g.top_of_p_table + 1):
+        ch = th.th_existing_player(g, g.player_table[i].name)
+        if ch is not None:
+            Crash_crashsave(g, ch)
+    shutil.rmtree("../first/plrobjs", ignore_errors=True)
+    shutil.copytree("plrobjs", "../first/plrobjs", symlinks=True)
+    _compare_saves("../first", str(theirs), out)
+
+
 def _play(g: GameWorld, journal: Path, own: str, out: list[str]) -> None:
     # the record is what test_bot prints, which leaves out what the game prints to stderr
     sys.stderr = open(os.devnull, "w")  # noqa: SIM115 (the forked case's, until it exits)
@@ -292,6 +421,9 @@ def _play(g: GameWorld, journal: Path, own: str, out: list[str]) -> None:
         if line and not line.startswith(b"#"):
             run.do_action(line)
     out.append(f"fingerprint {run.fingerprint:x}\n")
+    theirs = journal.parent.parent / "first" / journal.stem
+    if theirs.is_dir():
+        _restart(g, theirs, out)
 
 
 def run_shard(transcript: str, shard: int, shards: int, only: str | None) -> Tally:
@@ -320,6 +452,19 @@ def _cpp_record(stdout: str) -> str:
     return "".join(line + "\n" for line in stdout.splitlines() if line.startswith(("AUDIT:", "fingerprint ")))
 
 
+def _keep_first(binary: str, journal: Path, dest: Path) -> None:
+    """The C++'s replay of the journal with its restart, keeping its world (TH_KEEP): the copy of its save the restart
+    made (../first) is what Python's save is compared with."""
+    with tempfile.TemporaryDirectory(prefix="dbat-bot-make.") as temp:
+        env = dict(os.environ, TMPDIR=temp, TH_KEEP="1")
+        r = subprocess.run([binary, "--replay", str(journal)], cwd=temp, env=env, capture_output=True, check=False)
+        kept = next((line[5:] for line in r.stdout.decode("latin-1").splitlines() if line.startswith("kept ")), None)
+        if kept is None or not os.path.isdir(os.path.join(kept, "first")):
+            return
+        shutil.rmtree(dest, ignore_errors=True)
+        shutil.copytree(os.path.join(kept, "first"), dest, symlinks=True)
+
+
 def make(directory: str, binary: str, first: int, seeds: int, steps: int, shards: int) -> int:
     """Journals from the C++ bot and the corpus, and the C++'s transcript of their replays."""
     root = Path(directory).resolve()
@@ -330,6 +475,7 @@ def make(directory: str, binary: str, first: int, seeds: int, steps: int, shards
         path = journals / f"seed{seed:d}-{steps:d}.txt"
         subprocess.run([binary, "--seed", str(seed), str(steps), "--journal", str(path)], cwd=root, env=env,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)  # fmt: skip
+        _keep_first(binary, path, root / "first" / path.stem)
         path.write_bytes(b"".join(x + b"\n" for x in path.read_bytes().split(b"\n") if x and x != b"restart"))
     for journal in sorted(CORPUS.glob("*.txt")):
         shutil.copy(journal, journals / f"corpus-{journal.name}")

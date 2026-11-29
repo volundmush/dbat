@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
+from typing import TextIO, cast
 
 from dbat.consts import (
     CLASS_ROSHI,
@@ -61,6 +62,8 @@ __all__ = [
     "th_pulses",
     "th_send",
     "th_shutdown",
+    "th_start_again",
+    "th_stop",
     "th_take_output",
     "th_type",
     "th_type_at",
@@ -139,8 +142,15 @@ def th_boot_at(when: int) -> GameWorld:
         _before_boot()
         _before_boot = None
 
-    _logfile = open("test.log", "w", encoding="utf-8", errors="surrogateescape")  # noqa: SIM115 (open while the game is)
-    set_logfile(_logfile)
+    return _boot_here(when, "w")
+
+
+def _boot_here(when: int, log_mode: str) -> GameWorld:
+    """Boots from the current directory."""
+    global _logfile
+    log = cast(TextIO, open("test.log", log_mode, encoding="utf-8", errors="surrogateescape"))  # noqa: SIM115 (open while the game is)
+    _logfile = log
+    set_logfile(log)
     g = game_world_create()
     g.pinned_time = when
     g.config_info.CONFFILE = CONFIG_FILE
@@ -151,6 +161,20 @@ def th_boot_at(when: int) -> GameWorld:
     topLoad(g)
     _read_surface_map(g)
     return g
+
+
+def th_stop(g: GameWorld) -> None:
+    """The game freed, as a shutdown frees it: its connections closed (the log closed too)."""
+    from dbat.net.connection import close_all_sockets
+
+    close_all_sockets(g)
+    if _logfile is not None:
+        _logfile.close()
+
+
+def th_start_again(when: int) -> GameWorld:
+    """A new game booted from what the last one left in the current directory, its log carried on."""
+    return _boot_here(when, "a")
 
 
 def th_shutdown(g: GameWorld) -> None:
