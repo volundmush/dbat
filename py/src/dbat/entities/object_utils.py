@@ -62,6 +62,7 @@ __all__ = [
     "obj_val_flagged",
     "obj_wear_flagged",
     "obj_wear_set",
+    "obj_wear_toggle",
     "randomize_eq",
     "wearable_obj",
 ]
@@ -343,3 +344,8 @@ def broken_update(g: GameWorld) -> None:
                 send_to_room(g, here, "@RThe ATM machine emits a loud grinding sound from inside.@n\r\n")
 
         dice = rand_number(g, 2, 12)  # Reset the dice
+
+
+def obj_wear_toggle(obj: obj_data, flag: wear_flag) -> bool:
+    obj.wear_flags.toggle(flag)
+    return obj.wear_flags.test(flag)

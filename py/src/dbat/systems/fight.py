@@ -259,7 +259,7 @@ from dbat.entities.relocate import (
 )
 from dbat.entities.room_utils import room_flagged, room_get_dir_option
 from dbat.net.messages import act_target
-from dbat.structs import GameWorld, char_data, flag_set, mob_vnum, obj_data, obj_vnum, room_vnum
+from dbat.structs import GameWorld, attack_hit_type, char_data, flag_set, mob_vnum, obj_data, obj_vnum, room_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.races import get_size, race_current_trans_tier
 from dbat.util.cint import cdiv, int32, int64, nn
@@ -284,6 +284,7 @@ lazy from dbat.systems.local_limits import gain_exp
 
 __all__ = [
     "appear",
+    "attack_hit_text",
     "death_cry",
     "die",
     "fight_stack",
@@ -298,6 +299,14 @@ __all__ = [
     "stop_fighting",
     "update_pos",
 ]
+
+
+# The attacks' words, by type (TYPE_HIT and on): what one does, and does to you
+attack_hit_text = tuple(attack_hit_type(s, p) for s, p in (
+    ("hit", "hits"), ("sting", "stings"), ("whip", "whips"), ("slash", "slashes"), ("bite", "bites"),
+    ("bludgeon", "bludgeons"), ("crush", "crushes"), ("pound", "pounds"), ("claw", "claws"), ("maul", "mauls"),
+    ("thrash", "thrashes"), ("pierce", "pierces"), ("blast", "blasts"), ("punch", "punches"), ("stab", "stabs"),
+))  # fmt: skip
 
 
 def update_pos(g: GameWorld, victim: char_data) -> None:

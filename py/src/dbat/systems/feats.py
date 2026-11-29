@@ -126,10 +126,13 @@ from dbat.consts import (
     NUM_FEATS_DEFINED,
 )
 from dbat.structs import GameWorld, char_data
+from dbat.util.args import take_word
+from dbat.util.stringutils import is_abbrev
 
 __all__ = [
     "assign_feats",
     "feat_is_available",
+    "find_feat_num",
     "is_proficient_with_armor",
     "is_proficient_with_weapon",
 ]
@@ -287,3 +290,22 @@ def assign_feats(g: GameWorld) -> None:
         _feato(g, i, "Unused Feat", False, False, False)
     for row in _FEATS:
         _feato(g, *row)
+
+
+def find_feat_num(g: GameWorld, name: str) -> int:
+    """The feat name abbreviates, whole or word by word, or -1."""
+    for ftindex in range(1, NUM_FEATS_DEFINED):
+        if is_abbrev(name, g.feat_list[ftindex].name):
+            return ftindex
+        # each word of name abbreviating the matching word of the feat's
+        ok = True
+        first, feat_rest = take_word(g.feat_list[ftindex].name)
+        first2, name_rest = take_word(name)
+        while first and first2 and ok:
+            if not is_abbrev(first2, first):
+                ok = False
+            first, feat_rest = take_word(feat_rest)
+            first2, name_rest = take_word(name_rest)
+        if ok and not first2:
+            return ftindex
+    return -1

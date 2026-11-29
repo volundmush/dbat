@@ -108,6 +108,7 @@ from dbat.structs import (
     char_data,
     descriptor_data,
     id_list,
+    mob_vnum,
     obj_vnum,
     room_vnum,
     trig_vnum,
@@ -121,6 +122,8 @@ from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import compare_nocase_n, is_abbrev, is_number, parse_int, str_eq_nocase, until_nul
 from dbat.vnum import raw_or_none
+lazy from dbat.olc.medit import mob_editor, start_mob_editor
+lazy from dbat.olc.oedit import object_editor, start_iedit, start_object_editor
 lazy from dbat.olc.redit import room_editor, start_room_editor
 lazy from dbat.olc.session import open_session
 
@@ -368,19 +371,24 @@ def do_oasis_oedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd:
         return
     number = chosen if chosen is not None else parse_int(buf1)
 
-    _being_edited(g, CON_OEDIT, "oedit")
+    for dd in each_desc(g):
+        session = dd.olc
+        if dd.connected == CON_OEDIT and isinstance(session, object_editor) and session.vnum == obj_vnum(number):
+            send_to_char(g, ch, "That object is currently being edited by {}.\r\n", char_pers(g, nn(dd.character), ch))
+            return
 
     d = nn(char_get_desc(ch))
-    _open_session(g, d, "oedit", "do_oasis")
-    zone = zone_to_edit(g, ch, number, save)
-    if zone is None:
+    editor = object_editor()
+    open_session(g, d, editor, "do_oasis")
+    editor.zone = zone_to_edit(g, ch, number, save)
+    if editor.zone is None:
         d.olc = None
         return
     if save:
-        save_zone_files(g, ch, zone, "objects", "object info", save_objects)
+        save_zone_files(g, ch, editor.zone, "objects", "object info", save_objects)
         d.olc = None
         return
-    raise _edit("oedit")
+    start_object_editor(g, d, editor, number)
 
 
 def do_iedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
@@ -400,8 +408,7 @@ def do_iedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         send_to_char(g, ch, "Couldn't find that object. Sorry.\r\n")
         return
 
-    _open_session(g, nn(char_get_desc(ch)), "iedit", "")
-    raise _edit("iedit")
+    start_iedit(g, nn(char_get_desc(ch)), k)
 
 
 def do_oasis_medit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
@@ -416,19 +423,24 @@ def do_oasis_medit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd:
         return
     number = chosen if chosen is not None else parse_int(buf1)
 
-    _being_edited(g, CON_MEDIT, "medit")
+    for dd in each_desc(g):
+        session = dd.olc
+        if dd.connected == CON_MEDIT and isinstance(session, mob_editor) and session.vnum == mob_vnum(number):
+            send_to_char(g, ch, "That mobile is currently being edited by {}.\r\n", char_get_name(nn(dd.character)))
+            return
 
     d = nn(char_get_desc(ch))
-    _open_session(g, d, "medit", "do_oasis_medit")
-    zone = zone_to_edit(g, ch, number, save)
-    if zone is None:
+    editor = mob_editor()
+    open_session(g, d, editor, "do_oasis_medit")
+    editor.zone = zone_to_edit(g, ch, number, save)
+    if editor.zone is None:
         d.olc = None
         return
     if save:
-        save_zone_files(g, ch, zone, "mobiles", "mobile info", save_mobiles)
+        save_zone_files(g, ch, editor.zone, "mobiles", "mobile info", save_mobiles)
         d.olc = None
         return
-    raise _edit("medit")
+    start_mob_editor(g, d, editor, number)
 
 
 def do_oasis_zedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:

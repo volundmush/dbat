@@ -2693,6 +2693,36 @@ In parts, each checked against every driver:
 
 None differs; everything pending waits on the other editors or copyover.
 
+*Part 2:* oedit, iedit and medit.
+
+- **Ported:** the object editor (`olc/oedit.py`: the values by item
+  type as tables of questions and ranges, the applies, the spellbook;
+  iedit's commit onto the object in the game), `add_object`,
+  `delete_object` and `copy_object` (`olc/genobj.py`), the mob editor
+  (`olc/medit.py`), `add_mobile`, `delete_mobile`, `copy_mobile` and
+  `free_mobile` (`olc/genmob.py`), `find_feat_num`, `attack_hit_text`.
+  Copies use `obj_assign`/`char_assign`, which copy as C++ does.
+- **Sessions:** `olc_session.release()` stands for the C++ destructor
+  (medit frees its mobile there); `open_session` and `leave_olc` call
+  it.
+- **Quirks kept** (noted in the code): a text left empty in oedit
+  can't be given one; the extra descriptions menu always says "Set.";
+  the perm and aff flag menus' last number toggles bit 79; medit's aff
+  flags clear only `tamed`; medit's class choice is ignored; medit's
+  script editor and delete only take numbers; iedit's quit doesn't log
+  the leaving; iedit can delete the prototype.
+
+| Driver | Same, after part 1 | Same, now |
+|---|---|---|
+| `test_commands` | 120,836 | 120,880 |
+| `test_techniques` | 309,258 | 309,258 |
+| `test_scripts`, synthetic | 214 | 214 |
+| `test_login` | 210 of 210 | 210 of 210 |
+| `test_bot` | 583 of 1,014 | 648 of 1,014 |
+| `test_olc` | 76 of 291 | 194 of 291 |
+
+None differs.
+
 ### 9.2 Step 2 phases
 
 - `[TODO]` After P8. The portal may already exist by then (§0).

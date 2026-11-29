@@ -35,12 +35,17 @@ class olc_session:
         """Logs the builder leaving the editor ("OLC: ... stops editing ...")."""
         raise NotImplementedError
 
+    def release(self, g: GameWorld) -> None:
+        """The session is going (the C++'s destructor): what it holds is freed."""
+
 
 def open_session(g: GameWorld, d: descriptor_data, session: olc_session, who: str) -> None:
     """Gives d its session for an editor about to open; one it still has is freed, and logged as `who` noticing it
     unless who is empty."""
     if d.olc is not None and who:
         mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "SYSERR: {}: Player already had olc structure.", who)
+    if isinstance(d.olc, olc_session):
+        d.olc.release(g)
     d.olc = session
 
 
@@ -63,6 +68,7 @@ def leave_olc(g: GameWorld, d: descriptor_data) -> None:
         session.log_leaving(g, d)
         d.connected = CON_PLAYING
     d.olc = None
+    session.release(g)
 
 
 def log_stops_editing(g: GameWorld, d: descriptor_data, zone: zone_vnum | None) -> None:
