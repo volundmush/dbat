@@ -96,7 +96,7 @@ from dbat.entities.character_utils import (
 from dbat.entities.extract import extract_obj
 from dbat.entities.iterate import char_inventory, each_desc
 from dbat.entities.objects import obj_get_vnum, obj_proto_of
-from dbat.entities.room_utils import room_contents_slot, room_flagged, room_of
+from dbat.entities.room_utils import room_contents_slot, room_flagged
 from dbat.net.messages import act, act_target
 from dbat.net.output import write_to_output
 from dbat.olc.cedit import save_config
@@ -107,10 +107,12 @@ from dbat.structs import (
     GameWorld,
     char_data,
     descriptor_data,
+    guild_vnum,
     id_list,
     mob_vnum,
     obj_vnum,
     room_vnum,
+    shop_vnum,
     trig_vnum,
     zone_data,
     zone_vnum,
@@ -122,10 +124,13 @@ from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import compare_nocase_n, is_abbrev, is_number, parse_int, str_eq_nocase, until_nul
 from dbat.vnum import raw_or_none
+lazy from dbat.olc.gedit import guild_editor, start_guild_editor
 lazy from dbat.olc.medit import mob_editor, start_mob_editor
 lazy from dbat.olc.oedit import object_editor, start_iedit, start_object_editor
 lazy from dbat.olc.redit import room_editor, start_room_editor
+lazy from dbat.olc.sedit import shop_editor, start_shop_editor
 lazy from dbat.olc.session import open_session
+lazy from dbat.olc.zedit import new_zone, start_zone_editor, zone_editor
 
 __all__ = [
     "clear_screen",
@@ -462,18 +467,34 @@ def do_oasis_zedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd:
             if not str_eq_nocase("new", buf1) or not skip_spaces(rest):
                 send_to_char(g, ch, "Format: zedit new <zone number> <bottom-room> <upper-room>\r\n")
             else:
-                raise NotImplementedError("making a zone (zedit new, create_new_zone()): P7")
+                bottom, rest = take_arg(rest)
+                top, rest = take_arg(rest)
+                zone_number = parse_int(buf2)
+                # any negative, refused as -1
+                new_zone(
+                    g,
+                    ch,
+                    zone_vnum(-1 if zone_number < 0 else zone_number),
+                    room_vnum(parse_int(bottom)),
+                    room_vnum(parse_int(top)),
+                )
             return
         else:
             send_to_char(g, ch, "Yikes!  Stop that, someone will get hurt!\r\n")
             return
     number = chosen if chosen is not None else parse_int(buf1)
 
-    _being_edited(g, CON_ZEDIT, "zedit")  # quirk: after "save", the zone's number read as a room's
+    for dd in each_desc(g):
+        session = dd.olc
+        # quirk: after "save", the zone's number read as a room's
+        if dd.connected == CON_ZEDIT and isinstance(session, zone_editor) and session.room == room_vnum(number):
+            send_to_char(g, ch, "That zone is currently being edited by {}.\r\n", char_pers(g, nn(dd.character), ch))
+            return
 
     d = nn(char_get_desc(ch))
-    _open_session(g, d, "zedit", "do_oasis_zedit")
-    zone = zone_to_edit(g, ch, number, save)
+    editor = zone_editor()
+    open_session(g, d, editor, "do_oasis_zedit")
+    zone = editor.zone = zone_to_edit(g, ch, number, save)
     if zone is None:
         d.olc = None
         return
@@ -484,11 +505,7 @@ def do_oasis_zedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd:
         save_zone(g, zone)
         d.olc = None
         return
-    if room_of(g, room_vnum(number)) is None:
-        write_to_output(g, d, "That room does not exist.\r\n")
-        d.olc = None
-        return
-    raise _edit("zedit")
+    start_zone_editor(g, d, editor, number)
 
 
 def do_oasis_sedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
@@ -503,11 +520,16 @@ def do_oasis_sedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd:
         return
     number = chosen if chosen is not None else parse_int(buf1)
 
-    _being_edited(g, CON_SEDIT, "sedit")
+    for dd in each_desc(g):
+        session = dd.olc
+        if dd.connected == CON_SEDIT and isinstance(session, shop_editor) and session.number == shop_vnum(number):
+            send_to_char(g, ch, "That shop is currently being edited by {}.\r\n", char_pers(g, nn(dd.character), ch))
+            return
 
     d = nn(char_get_desc(ch))
-    _open_session(g, d, "sedit", "do_oasis_sedit")
-    zone = zone_to_edit(g, ch, number, save)
+    editor = shop_editor()
+    open_session(g, d, editor, "do_oasis_sedit")
+    zone = editor.zone = zone_to_edit(g, ch, number, save)
     if zone is None:
         d.olc = None
         return
@@ -515,7 +537,7 @@ def do_oasis_sedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd:
         save_zone_files(g, ch, zone, "shops", "shop info", save_shops)
         d.olc = None
         return
-    raise _edit("sedit")
+    start_shop_editor(g, d, editor, number)
 
 
 def do_oasis_gedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
@@ -530,12 +552,17 @@ def do_oasis_gedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd:
         return
     number = chosen if chosen is not None else parse_int(buf1)
 
-    _being_edited(g, CON_GEDIT, "gedit")
+    for dd in each_desc(g):
+        session = dd.olc
+        if dd.connected == CON_GEDIT and isinstance(session, guild_editor) and session.number == guild_vnum(number):
+            send_to_char(g, ch, "That guild is currently being edited by {}.\r\n", char_pers(g, nn(dd.character), ch))
+            return
 
     d = nn(char_get_desc(ch))
-    _open_session(g, d, "gedit", "do_oasis_gedit")
+    editor = guild_editor()
+    open_session(g, d, editor, "do_oasis_gedit")
     # quirk: even "gedit save <zone>" finds the zone holding vnum <zone>, not zone <zone>
-    zone = zone_to_edit(g, ch, number, False)
+    zone = editor.zone = zone_to_edit(g, ch, number, False)
     if zone is None:
         d.olc = None
         return
@@ -543,7 +570,7 @@ def do_oasis_gedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd:
         save_zone_files(g, ch, zone, "guilds", "guild info", save_guilds)
         d.olc = None
         return
-    raise _edit("gedit")
+    start_guild_editor(g, d, editor, number)
 
 
 def do_oasis_hedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:

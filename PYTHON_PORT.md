@@ -2723,6 +2723,35 @@ None differs; everything pending waits on the other editors or copyover.
 
 None differs.
 
+*Part 3:* zedit (with `zedit new`), sedit, gedit.
+
+- **Ported:** the zone editor (`olc/zedit.py`: a reset command's
+  arguments as a table of kinds and steps; saving the room's commands
+  back into the zone; the range check that refuses to strand a room,
+  mob, object, trigger, shop or guild), `zedit new`
+  (`create_new_zone()`: the zone's world files and index entries), the
+  zone command list helpers (`olc/genzon.py`), the shop editor
+  (`olc/sedit.py`), the guild editor (`olc/gedit.py`), and `add_shop`,
+  `add_guild`, `find_shop`, `find_guild`, `set_npc_message`
+  (`olc/genshp.py`, `olc/gengld.py`).
+- **Quirks kept** (noted in the code): a refused command letter is kept
+  in the command; door and wear arguments take one past the last; a
+  command skipped on saving still keeps its place among the room's;
+  the guild's no-train menu can't choose the last flag; any skill or
+  feat number toggles one, listed or not; the guild master can't be
+  set to none; the feats list has no context help.
+
+| Driver | Same, after part 2 | Same, now |
+|---|---|---|
+| `test_commands` | 120,880 | 120,928 |
+| `test_techniques` | 309,258 | 309,258 |
+| `test_scripts`, synthetic | 214 | 214 |
+| `test_login` | 210 of 210 | 210 of 210 |
+| `test_bot` | 648 of 1,014 | 841 of 1,014 |
+| `test_olc` | 194 of 291 | 234 of 291 |
+
+None differs.
+
 ### 9.2 Step 2 phases
 
 - `[TODO]` After P8. The portal may already exist by then (§0).
