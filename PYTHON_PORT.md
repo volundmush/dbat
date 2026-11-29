@@ -2857,6 +2857,81 @@ differences.) What's left of P7 is copyover, which no driver reaches.
 - **Next:** P8: a trial run on a copy of the real data, then the
   switch.
 
+**P8, part 1** (*2026-11-29*): the trial on a copy of the real data
+(the scratch copy taken 2026-11-27; the switch needs a fresh one). The
+live `data/` was never touched.
+
+- **Boot and shutdown match the C++.** Both servers, each on its own
+  copy, booted the real world and stopped on SIGTERM. The logs are the
+  same line for line, apart from the port (552 SYSERR lines each, the
+  same ones), and the files left afterwards are byte-identical apart
+  from `etc/time`, the wall clock. That includes what the boot itself
+  changes: the boards it rewrites, `hcontrol.bak`, and the old players
+  it cleans out.
+- **The real-data DgScripts set:** 1,831 the same, 0 pending, 0
+  different (it hadn't been counted since P5f).
+- **The live check on the real data** (`python -m dbat.harness.live
+  --world DIR`): boot, login, copyover, play on, SIGTERM, all ok. The
+  check needed three fixes to run there, none in the game:
+  - the real data's `misc/xnames` bans any name with "test", so the
+    account is now Probe;
+  - the setup's clock is now the real one, or the server's boot
+    cleaned Builder out as too old;
+  - Builder is saved as an implementor before the world is copied (on
+    the fixture he was one anyway, as its first player).
+- **Fixed:** the shutdown's "Clearing game world.", "Freeing
+  Assemblies." and "Clearing other memory." log lines were missing
+  (`game_world_free_contents()` frees memory, which Python doesn't
+  need, so only its log lines are kept).
+- **Found:**
+  - The world directory has to be called `data`: the surface map is
+    always read from `../data/surface.map`. The C++ does the same.
+  - `build-release/bin/dbat`, the binary `autorun.sh` runs, is from
+    2026-11-25: nine C++ commits older than the frozen C++ (the vnums
+    plan among them), so its struct sizes in the boot log differ. The
+    comparisons above use `build/bin/dbat`, which is current.
+    `[OPEN]` Andrew: rebuild the release binary, so the fallback is
+    the reference the port matches.
+- **Speed** (the C++'s debug build; its release build boots in about 1
+  second):
+
+  | | C++ | Python |
+  |---|---|---|
+  | Boot to the game loop (and so a copyover's freeze) | 6.6 s | 17.8 s (22 s before the two speed-ups below) |
+  | Memory after the boot | 174 MB | 383 MB |
+
+  Two speed-ups, each giving the same results: `scan_ints()` reads a
+  plain number in one regex match (checked against the old code on
+  300,000 random inputs, and by the golden fixtures), and a reset's
+  room maximum counts the room's contents rather than every object in
+  the world (what the C++'s test counts comes to the same). Of the
+  boot that's left, the rooms take about 9 seconds and the first
+  resets about 6, spread over the whole reader rather than in one
+  place.
+- **Pulses** on the real world with 10 players in its busiest rooms,
+  3,000 pulses (5 minutes): mean 3.7 ms, median 0.36 ms, against a
+  budget of 100 ms. But 31 pulses ran over budget:
+  - the point update (every 100 seconds, every character in the game,
+    mobs too) about 600 ms; much of it is the emulated 80-bit
+    `long double` arithmetic;
+  - the autosave (every 60 seconds) about 250 ms;
+  - the worst, 762 ms, where they fall on the same pulse.
+- `[OPEN]` Andrew: is that good enough to switch, or should the slow
+  paths (the boot's reader, the point update, the autosave) be made
+  faster first, keeping the results identical?
+
+| Check | Same |
+|---|---|
+| `test_commands` | 121,260 of 121,260 |
+| `test_techniques` | 309,258 of 309,258 |
+| `test_scripts`, synthetic | 214 of 214 |
+| `test_scripts`, real data | 1,831 of 1,831 |
+| `test_login` | 210 of 210 |
+| `test_olc` | 291 of 291 |
+| `test_bot`, with the saves | 1,014 of 1,014 |
+| live server, fixture and real data (new) | ok, both |
+| boot and shutdown against the C++, real data (new) | the same logs, the same files |
+
 ### 9.2 Step 2 phases
 
 - `[TODO]` After P8. The portal may already exist by then (§0).

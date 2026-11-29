@@ -50,6 +50,7 @@ __all__ = [
 
 _DIGITS = re.compile(r"[0-9]*")  # is_digit()'s, ASCII only
 _SPACES = re.compile(r"[ \t\n\v\f\r]*")  # is_space()'s, the C locale's
+_SPACED_INT = re.compile(r"[ \t\n\v\f\r]*([+-]?[0-9]+)")  # what scan_ints() reads for one number, when it can
 
 
 def _read_signed(text: str, at: int) -> tuple[int, int]:
@@ -133,6 +134,13 @@ def scan_ints(text: str, out: MutableSequence[int]) -> int:
     at = 0
     read = 0
     for i in range(len(out)):
+        m = _SPACED_INT.match(text, at)
+        if m is not None:  # the usual case, in one step: spaces, a sign and at least one digit
+            value = int(m.group(1))
+            out[i] = int32(INT64_MIN if value < INT64_MIN else INT64_MAX if value > INT64_MAX else value)
+            at = m.end()
+            read += 1
+            continue
         at = _SPACES.match(text, at).end()  # type: ignore[union-attr]
         if at >= len(text):
             return read if read else -1  # the text ran out: sscanf() says EOF if nothing was read

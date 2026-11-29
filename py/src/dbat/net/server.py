@@ -440,5 +440,11 @@ def main(argv: list[str] | None = None) -> int:
     else:
         mud_log("Running game on port {:d}.", g.port)
         init_game(g, g.port)
+    # game_world_free_contents() frees the world here, which the collector does for Python; only its log lines are
+    # left (destroy_db() sends and writes nothing: every connection is closed by now)
+    mud_log("Clearing game world.")
+    mud_log("Freeing Assemblies.")  # the end of destroy_db()
+    if not g.scheck:
+        mud_log("Clearing other memory.")
     mud_log("Done.")
     return 0

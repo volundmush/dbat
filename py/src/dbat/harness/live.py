@@ -2,9 +2,10 @@
 real socket logging in and playing, a copyover (the server execs itself, keeping the connection), playing on after
 it, then SIGTERM for a clean shutdown. No driver reaches these: they are the process's own doings.
 
-    python -m dbat.harness.live [port]
+    python -m dbat.harness.live [--world DIR] [port]
 
-It never touches the live data: the world is the test fixture, copied to a temp directory.
+It never touches the live data: the world is the test fixture, or --world's (a copy of the real data, say), copied to
+a temp directory; DIR itself is only read.
 """
 
 from __future__ import annotations
@@ -23,18 +24,25 @@ from dbat.harness import th
 
 __all__ = ["main"]
 
-ACCOUNT = "Tester\ntester<AT>example.com\nPa55word1\n3\n40\nBuilder\nEmpty\nEmpty\nEmpty\nEmpty\n1\n1\n0\n"
+ACCOUNT = "Probe\ntester<AT>example.com\nPa55word1\n3\n40\nBuilder\nEmpty\nEmpty\nEmpty\nEmpty\n1\n1\n0\n"
 
 
-def _prepare(dest: str) -> None:
-    """The fixture, with the account Tester and its first character, Builder, an implementor."""
+def _prepare(dest: str, world: str | None) -> None:
+    """The world (the fixture if None), with the account Probe (no "test": the real data bans names with it) and its
+    first character, Builder, an implementor."""
     from dbat.consts import ADMLVL_IMPL, CLASS_ROSHI, RACE_HUMAN
+    from dbat.db.players.index import save_player_index
+    from dbat.db.players.pfile import save_char
 
     here = os.getcwd()
-    g = th.th_boot_at(1700000000)
-    th.th_player_as(g, "Builder", ADMLVL_IMPL, RACE_HUMAN, CLASS_ROSHI)
+    th.th_use_world(os.path.abspath(world) if world else None)
+    g = th.th_boot_at(int(time.time()))  # now, or the server's boot cleans Builder out as too old
+    ch = th.th_player_as(g, "Builder", ADMLVL_IMPL, RACE_HUMAN, CLASS_ROSHI)
+    # saved as an implementor before the copy (the fixture's first player is one anyway; the real data's isn't)
+    save_char(g, ch)
+    save_player_index(g)
     os.makedirs("user/P-T", exist_ok=True)
-    with open("user/P-T/tester.usr", "w", encoding="utf-8", newline="") as fl:
+    with open("user/P-T/probe.usr", "w", encoding="utf-8", newline="") as fl:
         fl.write(ACCOUNT)
     shutil.copytree(os.getcwd(), dest, symlinks=True)
     th.th_shutdown(g)
@@ -77,12 +85,15 @@ def _wait_for(path: str, text: str, seconds: float) -> bool:
 
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
+    world = None
+    if args[:1] == ["--world"]:
+        world, args = args[1], args[2:]
     port = int(args[0]) if args else 4567
     top = tempfile.mkdtemp(prefix="dbat-live.")
     data = os.path.join(top, "data")
     log = os.path.join(top, "server.out")
     problems: list[str] = []
-    _prepare(data)
+    _prepare(data, world)
     with open(log, "w") as out:
         command = [sys.executable, "-m", "dbat", "-d", ".", str(port)]
         server = subprocess.Popen(command, cwd=data, stdout=out, stderr=out)
@@ -92,7 +103,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             c = _client(port)
             c.read(1.5)
-            c.say("Tester")
+            c.say("Probe")
             c.say("Pa55word1")
             c.say("1")
             c.say("")

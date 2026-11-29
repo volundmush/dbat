@@ -35,6 +35,7 @@ from dbat.dg.dg_wizcmd import add_trigger
 from dbat.entities.character_utils import char_get_mob_spec, char_get_mob_vnum, char_get_name, find_zone
 from dbat.entities.characters import read_mobile
 from dbat.entities.extract import extract_char, extract_obj, finish_extractions
+from dbat.entities.iterate import room_contents
 from dbat.entities.object_utils import randomize_eq
 from dbat.entities.objects import add_unique_id, obj_get_vnum, obj_index_of, read_object
 from dbat.entities.relocate import char_to_room, equip_char, obj_to_char, obj_to_obj, obj_to_room
@@ -195,15 +196,12 @@ def reset_zone(g: GameWorld, zone: zone_data) -> None:
                     # First find out how many obj of VNUM are in the mud with this rooms VNUM as a load point for max
                     # from room checks. Let's only count if room_max is in use. If left at zero, max_in_mud will handle
                     if cmd.arg4 > 0:
-                        here = room_vnum(cmd.arg3)
-                        for _, k in g.objects.visit():
-                            same = obj_get_vnum(g, k) == obj_get_vnum(g, obj)
-                            if (k.room_loaded == here and same) or (same and here == k.in_room):
-                                # For objects, lets not count them if they've been removed from the room. We'll let
-                                # max_in_mud handle those.
-                                if k.in_room is None or k.in_room != here:
-                                    continue
-                                room_max += 1
+                        # The C++ goes through every object in the world, counting those of this vnum that were loaded
+                        # here or are here, but then skips any that aren't here ("For objects, lets not count them if
+                        # they've been removed from the room. We'll let max_in_mud handle those."). What it counts is
+                        # the room's contents of this vnum, so those are what is counted (the same number, far faster).
+                        vnum = obj_get_vnum(g, obj)
+                        room_max = sum(1 for k in room_contents(g, room_vnum(cmd.arg3)) if obj_get_vnum(g, k) == vnum)
 
                     add_unique_id(g, obj)
                     obj_to_room(g, obj, room_vnum(cmd.arg3))
