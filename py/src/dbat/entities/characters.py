@@ -114,7 +114,7 @@ from dbat.flag_set import flag_set
 from dbat.structs import GameWorld, char_data, descriptor_data, player_special_data
 from dbat.systems.class_ import birth_age, max_age
 from dbat.systems.races import racial_body_parts, set_height_and_weight_by_race
-from dbat.util.cint import cdiv, int32, int64, nn
+from dbat.util.cint import int32, int64, nn
 from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
 from dbat.value_semantics import assign, reset
@@ -267,7 +267,7 @@ def _dragon_level(g: GameWorld, ch: char_data) -> None:
         if desc_is_playing(d) and d.character is not None and d.character.admlevel < 1:
             level += char_get_level(d.character)
             count += 1
-    level = cdiv(level, count) if level > 0 and count > 0 else rand_number(g, 60, 110)
+    level = level // count if level > 0 and count > 0 else rand_number(g, 60, 110)
     if level < 50:
         level = rand_number(g, 40, 60)
     char_set_race_level(ch, 0)
@@ -410,8 +410,8 @@ def read_mobile(g: GameWorld, nr: mob_vnum) -> char_data | None:
     if char_get_exp(mob) <= 0 and not char_mob_flagged(mob, mob_flag.dummy):
         char_set_exp(mob, level * base)
         char_set_exp(mob, _times(char_get_exp(mob), 0.9))
-        char_set_exp(mob, char_get_exp(mob) + cdiv(level, 2))
-        char_set_exp(mob, char_get_exp(mob) + cdiv(level, 3))
+        char_set_exp(mob, char_get_exp(mob) + level // 2)
+        char_set_exp(mob, char_get_exp(mob) + level // 3)
         if char_is_dragon(mob):
             char_set_exp(mob, _times(char_get_exp(mob), 1.4))
         elif char_is_android(mob):

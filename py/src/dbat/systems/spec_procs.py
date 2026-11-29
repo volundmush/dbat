@@ -30,7 +30,7 @@ from dbat.consts import (
 )
 from dbat.structs import id_list, mob_vnum, obj_data, obj_vnum, player_special_data, room_vnum
 from dbat.util.args import take_arg
-from dbat.util.cint import cdiv, cmod, int32, nn
+from dbat.util.cint import int32, nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import rand_number
@@ -170,7 +170,7 @@ def dump(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) -> bo
     value = 0
     while (k := first_obj(g, room_contents_slot(g, char_get_in_room(ch)) or id_list())) is not None:
         act(g, "$p vanishes in a puff of smoke!", False, None, k, None, act_target(act_to.room))
-        value += max(1, min(50, cdiv(obj_get_cost(k), 10)))
+        value += max(1, min(50, obj_get_cost(k) // 10))
         extract_obj(g, k)
 
     if value:
@@ -297,9 +297,9 @@ def auction(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) ->
             if obj_get_curBidder(obj) != -1 and obj_get_aucTime(obj) + 518400 > game_now(g):
                 send_to_char(g, ch, "Unable to cancel. Someone has already bid on it and their bid license hasn't expired.\r\n")  # fmt: skip
                 remain = (obj_get_aucTime(obj) + 518400) - game_now(g)
-                day = int32(cdiv(cmod(remain, 604800), 86400))
-                hour = int32(cdiv(cmod(remain, 86400), 3600))
-                minu = int32(cdiv(cmod(remain, 3600), 60))
+                day = int32(remain % 604800 // 86400)
+                hour = int32(remain % 86400 // 3600)
+                minu = int32(remain % 3600 // 60)
                 send_to_char(g, ch, "Time Till License Expiration: {:d} day{}, {:d} hour{}, {:d} minute{}.\r\n", day,
                              _plural(day), hour, _plural(hour), minu, _plural(minu))  # fmt: skip
                 continue
@@ -331,8 +331,8 @@ def auction(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) ->
                 continue
             if obj_get_aucTime(obj) + 86400 > game_now(g):
                 remain = (obj_get_aucTime(obj) + 86400) - game_now(g)
-                hour = int32(cdiv(cmod(remain, 86400), 3600))
-                minu = int32(cdiv(cmod(remain, 3600), 60))
+                hour = int32(remain % 86400 // 3600)
+                minu = int32(remain % 3600 // 60)
                 send_to_char(g, ch, "Unable to purchase {}, minimum time to bid is 24 hours. {:d} hour{} and {:d} minute{} remain.\r\n",
                              obj_get_short_description(obj), hour, _plural(hour), minu, _plural(minu))  # fmt: skip
                 continue
@@ -671,7 +671,7 @@ def bank(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) -> bo
         if amount <= 0:
             send_to_char(g, ch, "How much do you want to transfer?\r\n")
             return True
-        fee = int32(amount + cdiv(amount, 100))
+        fee = int32(amount + amount // 100)
         if char_get_bank_gold(ch) < fee:
             send_to_char(g, ch, "You don't have that much zenni in the bank (plus 1{} charge)!\r\n", "%")
             return True
@@ -742,8 +742,8 @@ def bank(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) -> bo
         if char_get_bank_gold(ch) < amount:
             send_to_char(g, ch, "You don't have that much zenni!\r\n")
             return True
-        if char_get_bank_gold(ch) - int32(amount + (1 + cdiv(amount, 100))) < 0:
-            amount = int32(amount + cdiv(amount, 100)) if amount >= 100 else amount + 1
+        if char_get_bank_gold(ch) - int32(amount + (1 + amount // 100)) < 0:
+            amount = int32(amount + amount // 100) if amount >= 100 else amount + 1
             send_to_char(g, ch, "You need at least {} in the bank with the 1 percent withdraw fee.\r\n",
                          add_commas(amount))  # fmt: skip
             return True
@@ -753,7 +753,7 @@ def bank(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) -> bo
             char_set_gold(ch, char_gold_carry(ch))
             amount -= diff
             if amount >= 100:
-                num = cdiv(amount, 100)
+                num = amount // 100
                 char_set_bank_gold(ch, char_get_bank_gold(ch) - (amount + num))
             else:
                 char_set_bank_gold(ch, char_get_bank_gold(ch) - (amount + 1))
@@ -763,7 +763,7 @@ def bank(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) -> bo
             return True
         char_set_gold(ch, char_get_gold(ch) + amount)
         if amount >= 100:
-            num = cdiv(amount, 100)
+            num = amount // 100
             char_set_bank_gold(ch, char_get_bank_gold(ch) - (amount + num))
         else:
             char_set_bank_gold(ch, char_get_bank_gold(ch) - (amount + 1))
@@ -842,7 +842,7 @@ def npc_steal(g: GameWorld, ch: char_data, victim: char_data) -> None:
         act(g, "$n tries to steal zenni from $N.", True, ch, None, victim, act_target(act_to.notvict))
     else:
         # Steal some gold coins
-        gold = int32(cdiv(int32(char_get_gold(victim) * rand_number(g, 1, 10)), 100))
+        gold = int32(int32(char_get_gold(victim) * rand_number(g, 1, 10)) // 100)
         if gold > 0:
             char_set_gold(ch, char_get_gold(ch) + gold)
             char_set_gold(victim, char_get_gold(victim) - gold)

@@ -74,7 +74,7 @@ from dbat.systems.search import get_char_vis, search_target
 from dbat.systems.techniques import tech_handle_charge, tech_handle_crashdown
 from dbat.util.args import take_arg
 from dbat.util.cfloat import long_double_times
-from dbat.util.cint import cdiv, nn
+from dbat.util.cint import nn
 from dbat.util.rng import rand_number
 
 __all__ = [
@@ -546,8 +546,8 @@ def genki_gather(g: GameWorld, ch: char_data) -> None:
             or char_get_master(g, ch) == friend_char
             or char_get_master(g, friend_char) == char_get_master(g, ch)
         ):
-            char_set_charge(ch, char_get_charge(ch) + cdiv(getCurKI(g, ch), 10))
-            decCurKI(g, ch, cdiv(getCurKI(g, ch), 20), 0)
+            char_set_charge(ch, char_get_charge(ch) + getCurKI(g, ch) // 10)
+            decCurKI(g, ch, getCurKI(g, ch) // 20, 0)
 
 
 GENOCIDE = charged_ball(
@@ -636,7 +636,7 @@ def form_charged_ball(g: GameWorld, ch: char_data, argument: str, b: charged_bal
     obj = nn(read_object(g, b.vnum))
     obj_to_room(g, obj, char_get_in_room(vict))
     if b.charge_bonus:
-        char_set_charge(ch, char_get_charge(ch) + cdiv(getEffMaxPL(g, ch), 10))
+        char_set_charge(ch, char_get_charge(ch) + getEffMaxPL(g, ch) // 10)
     obj_set_target(obj, vict)
     obj_set_kicharge(obj, damtype(g, ch, b.damtype, prob, attperc))
     obj_set_kitype(obj, b.skill)

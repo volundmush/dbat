@@ -33,12 +33,8 @@ def _is_num(arg: str) -> bool:
 # Script arithmetic wraps around when it overflows, which is what the game's builds always did in practice. Dividing
 # the smallest number by -1 wraps the same way, where the processor would trap and take the game down.
 def _wrap_div(a: int, b: int) -> int:
-    if not b:
-        return 0
-    if b == -1:
-        return int64(-a)
-    q = abs(a) // abs(b)
-    return q if (a < 0) == (b < 0) else -q
+    """A script's a / b: floor division, and 0 for a divisor of 0 (a script can't raise)."""
+    return a // b if b else 0
 
 
 def _operand(text: str) -> str:

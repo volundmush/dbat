@@ -86,7 +86,7 @@ from dbat.structs import GameWorld, char_data, obj_data, obj_vnum, shop_data
 from dbat.systems.shop import ok_shop_room, shop_producing
 from dbat.systems.spec_procs import npc_steal, shop_keeper
 from dbat.systems.spells import roll_skill
-from dbat.util.cint import cdiv, nn
+from dbat.util.cint import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import axion_dice, rand_number
@@ -325,7 +325,7 @@ def mobile_activity(g: GameWorld) -> None:
                     continue
                 if char_get_fighting(g, ch):
                     continue
-                if getCurPL(g, ch) <= cdiv(getEffMaxPL(g, ch), 100):
+                if getCurPL(g, ch) <= getEffMaxPL(g, ch) // 100:
                     continue
                 if char_get_mob_specials_memory(ch).contains(char_get_idnum(vict)):
                     act(g, "'Hey!  You're the fiend that attacked me!!!', exclaims $n.", False, ch, None, None,

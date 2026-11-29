@@ -111,7 +111,7 @@ from dbat.systems.class_ import level_exp
 from dbat.systems.races import bring_to_cap
 from dbat.systems.search import get_obj_in_list_vis, search_target
 from dbat.util.args import skip_spaces, take_word
-from dbat.util.cint import cdiv, nn
+from dbat.util.cint import nn
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import asctime_text, parse_int, str_eq_nocase
@@ -174,7 +174,7 @@ def _pay_rpp(g: GameWorld, ch: char_data, pay: int) -> None:
 
 
 def _experience_price(ch: char_data) -> int:
-    return max(1, 1 + cdiv(char_get_level(ch), 40))
+    return max(1, 1 + char_get_level(ch) // 40)
 
 
 def _show_rewards(g: GameWorld, ch: char_data) -> None:
@@ -561,7 +561,7 @@ def do_pose(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     if not know_skill(g, ch, SKILL_POSE):
         return
     refusal = ""
-    if getCurST(g, ch) < cdiv(getMaxST(g, ch), 40):
+    if getCurST(g, ch) < getMaxST(g, ch) // 40:
         refusal = "You do not have enough stamina to pull off such an exciting pose!\r\n"
     elif is_affected(ch, aff_flag.special_pose):
         refusal = "You are already feeling good and confident from a previous pose.\r\n"
@@ -608,7 +608,7 @@ def do_pose(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         save_char(g, ch)
         before = getMaxLF(g, ch)
         incCurLF(g, ch, getMaxLF(g, ch) - before, True)  # quirk: always nothing, measured after as well as before
-    decCurST(g, ch, cdiv(getMaxST(g, ch), 40), 0)
+    decCurST(g, ch, getMaxST(g, ch) // 40, 0)
     improve_skill(g, ch, SKILL_POSE, 0)
 
 

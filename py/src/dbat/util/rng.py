@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from dbat.util.cint import cdiv, int32, int64, uint32, uint64
+from dbat.util.cint import int32, int64, uint32, uint64
 
 __all__ = [
     "HasRng",
@@ -83,4 +83,4 @@ def dice(g: HasRng, num: int, size: int) -> int:
 
 def roll_aff_duration(g: HasRng, num: int, add: int) -> int:
     """add plus a number from num / 20 to num / 10."""
-    return int32(add + rand_number(g, cdiv(num, 20), cdiv(num, 10)))
+    return int32(add + rand_number(g, num // 20, num // 10))

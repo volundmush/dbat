@@ -59,7 +59,7 @@ from dbat.systems.combat import calc_critical, check_ruby, dam_eq_loc, damtype, 
 from dbat.systems.fight import die, group_gain, remove_limb, solo_gain
 from dbat.systems.techniques import tech_handle_burn
 from dbat.util.cfloat import long_double_times
-from dbat.util.cint import cdiv, nn
+from dbat.util.cint import nn
 from dbat.util.rng import rand_number
 
 __all__ = ["do_ddslash", "do_kienzan", "do_pslash", "do_tslash", "do_zen"]
@@ -90,18 +90,19 @@ class cut_msgs:
 def cleave(s: ki_shot, m: cut_msgs) -> bool:
     g = s.g
     vict = nn(s.vict)
-    if s.dmg > cdiv(getEffMaxPL(g, vict), 5) and (not char_is_majin(vict) and not char_is_bio(vict)):
+    if s.dmg > getEffMaxPL(g, vict) // 5 and (not char_is_majin(vict) and not char_is_bio(vict)):
         ki_act(s, m.kills)
         if m.beheads:
             char_set_death_type(vict, DTYPE_HEAD)
             remove_limb(g, vict, 0)
         slay(s)
-    elif s.dmg > cdiv(getEffMaxPL(g, vict), 5) and (char_is_majin(vict) or char_is_bio(vict)):
-        if char_get_skill(vict, SKILL_REGENERATE) > rand_number(g, 1, 101) and (getCurKI(g, vict)) >= cdiv(
-            getMaxKI(g, vict), 40
+    elif s.dmg > getEffMaxPL(g, vict) // 5 and (char_is_majin(vict) or char_is_bio(vict)):
+        if (
+            char_get_skill(vict, SKILL_REGENERATE) > rand_number(g, 1, 101)
+            and (getCurKI(g, vict)) >= getMaxKI(g, vict) // 40
         ):
             ki_act(s, m.regenerates)
-            decCurKI(g, vict, cdiv(getMaxKI(g, vict), 40), 0)
+            decCurKI(g, vict, getMaxKI(g, vict) // 40, 0)
             hurt(g, 0, 0, s.ch, vict, None, s.dmg, 1)
         else:
             ki_act(s, m.kills)
@@ -283,7 +284,7 @@ def phoenix_slash_at_object(s: ki_shot) -> bool:
     if obj_get_vnum(s.g, s.obj) != obj_vnum(79):
         return False
     s.dmg = damtype(s.g, s.ch, s.attack.damtype, s.skill, s.attperc)
-    s.dmg = cdiv(s.dmg, 10)
+    s.dmg = s.dmg // 10
     s.dmg *= 3
     act(s.g, s.attack.obj_to_char, s.attack.obj_hide, s.ch, s.obj, None, act_target(act_to.actor))
     act(s.g, s.attack.obj_to_room, s.attack.obj_hide, s.ch, s.obj, None, act_target(act_to.room))

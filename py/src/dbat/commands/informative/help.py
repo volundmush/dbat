@@ -51,7 +51,6 @@ from dbat.name_table import name_table
 from dbat.structs import GameWorld, char_data
 from dbat.systems.search import search_target
 from dbat.util.args import skip_spaces, take_arg, take_word
-from dbat.util.cint import cdiv, cmod
 from dbat.util.formatting import printf_digits, str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.screen import COLOR_LEV
@@ -74,22 +73,22 @@ __all__ = [
 
 def _ordinal_suffix(n: int) -> str:
     """1st, 2nd, 3rd, 4th ... 11th, 12th, 13th ... 21st"""
-    if cdiv(cmod(n, 100), 10) == 1:
+    if n % 100 // 10 == 1:
         return "th"
-    return {1: "st", 2: "nd", 3: "rd"}.get(cmod(n, 10), "th")
+    return {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
 
 
 @ported("do_time")
 def do_time(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     t = g.time_info
     day = t.day + 1  # day in [1..30]
-    weekday = cmod(day, 6)  # 30 days in a month, 6 days a week
+    weekday = day % 6  # 30 days in a month, 6 days a week
 
     send_to_char(
         g,
         ch,
         "It is {:d} o'clock {}, on {}.\r\n",
-        12 if cmod(t.hours, 12) == 0 else cmod(t.hours, 12),
+        12 if t.hours % 12 == 0 else t.hours % 12,
         "PM" if t.hours >= 12 else "AM",
         weekdays[weekday],
     )
@@ -135,12 +134,12 @@ def search_help(g: GameWorld, argument: str, level: int) -> int | None:
     top = len(table) - 1
 
     while bot <= top:
-        mid = cdiv(bot + top, 2)
+        mid = (bot + top) // 2
         chk = compare_nocase_n(argument, table[mid].keywords, n)
         if not chk:
             while mid > 0 and not compare_nocase_n(argument, table[mid - 1].keywords, n):
                 mid -= 1
-            while level < table[mid].min_level and mid < cdiv(bot + top, 2):
+            while level < table[mid].min_level and mid < (bot + top) // 2:
                 mid += 1
             if compare_nocase_n(argument, table[mid].keywords, n):
                 break

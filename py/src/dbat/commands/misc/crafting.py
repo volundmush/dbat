@@ -186,7 +186,7 @@ from dbat.structs import GameWorld, char_data, obj_data, obj_vnum, room_vnum
 from dbat.systems.search import search_target
 from dbat.systems.spell_parser import mag_objectmagic
 from dbat.util.args import take_arg, take_word
-from dbat.util.cint import cdiv, nn
+from dbat.util.cint import nn
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas, parse_int, search_replace, str_eq_nocase, trim
@@ -1318,7 +1318,7 @@ def do_resize(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     if not wearable_obj(obj):
         send_to_char(g, ch, "That is not equipment! You can only resize equipment.\r\n")
         return
-    if getCurST(g, ch) < obj_get_weight(obj) + cdiv(getMaxST(g, ch), 40):
+    if getCurST(g, ch) < obj_get_weight(obj) + getMaxST(g, ch) // 40:
         send_to_char(g, ch, "You do not have enough stamina to resize this object at this time.\r\n")
         return
 
@@ -1341,7 +1341,7 @@ def do_resize(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     act(g, "@WYou carefully adjust the size of @c$p@W.@n", True, ch, obj, None, act_target(act_to.actor))
     act(g, "@C$n@W carefully adjusts the size of @c$p@W.@n", True, ch, obj, None, act_target(act_to.room))
     obj_set_size(obj, size)
-    decCurST(g, ch, obj_get_weight(obj) + cdiv(getMaxST(g, ch), 40), 0)
+    decCurST(g, ch, obj_get_weight(obj) + getMaxST(g, ch) // 40, 0)
 
 
 @ported("do_bury")

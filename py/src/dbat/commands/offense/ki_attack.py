@@ -83,7 +83,7 @@ from dbat.systems.techniques import (
 )
 from dbat.util.args import take_arg
 from dbat.util.cfloat import long_double_div, long_double_times
-from dbat.util.cint import cdiv, nn
+from dbat.util.cint import nn
 from dbat.util.rng import axion_dice, rand_number
 
 __all__ = ["ki_absorb", "ki_act", "ki_attack", "ki_outcome", "ki_refund", "ki_shot", "ki_spot", "perform_ki_attack"]
@@ -377,7 +377,7 @@ def _shoot_once(s: ki_shot, prob: int, perc: int, pry: int, blk: int, dge: int, 
             if atk.on_parry is not None:
                 atk.on_parry(s)
                 return ki_outcome.blocked
-            pcost(g, vict, 0, cdiv(getEffMaxPL(g, vict), 200))
+            pcost(g, vict, 0, getEffMaxPL(g, vict) // 200)
             if atk.parry_returns:
                 parry_ki(g, s.attperc, s.ch, vict, atk.parry_name or atk.name, prob, perc, s.skill, atk.damtype)
             pay_if(ki_outcome.blocked)
@@ -392,8 +392,8 @@ def _shoot_once(s: ki_shot, prob: int, perc: int, pry: int, blk: int, dge: int, 
                 improve_skill(g, vict, SKILL_BLOCK, 0)
             pay_if(ki_outcome.blocked)
             if atk.block_tires:
-                pcost(g, vict, 0, cdiv(getEffMaxPL(g, vict), 500))
-            s.dmg = cdiv(damtype(g, s.ch, atk.block_damtype or atk.damtype, s.skill, s.attperc), 4)
+                pcost(g, vict, 0, getEffMaxPL(g, vict) // 500)
+            s.dmg = damtype(g, s.ch, atk.block_damtype or atk.damtype, s.skill, s.attperc) // 4
             hurt(g, 0, 0, s.ch, vict, None, s.dmg, 1)
             return ki_outcome.blocked
         if avoids(dge):
@@ -454,7 +454,7 @@ def _at_victim(s: ki_shot) -> None:
         prob += 5
     perc = atk.to_hit(s) if atk.to_hit is not None else chance_to_hit(g, s.ch)
     index -= handle_speed(g, s.ch, vict)
-    avo = cdiv(index, 4)
+    avo = index // 4
     pry, blk, dge = handle_defense(g, vict)
     prob -= avo
     pry, blk, dge, prob = tech_handle_posmodifier(vict, pry, blk, dge, prob)
@@ -463,7 +463,7 @@ def _at_victim(s: ki_shot) -> None:
 
     if not tech_handle_zanzoken(g, s.ch, vict, atk.name):
         if atk.homing:
-            pcost(g, vict, 0, cdiv(getEffMaxPL(g, vict), 200))
+            pcost(g, vict, 0, getEffMaxPL(g, vict) // 200)
             dodge_ki(g, s.ch, vict, 1, _dodge_damtype(atk), s.skill, atk.skill)
             hurt(g, 0, 0, s.ch, vict, None, 0, 1)
             _pay(s, ki_outcome.zanzoken)
@@ -472,7 +472,7 @@ def _at_victim(s: ki_shot) -> None:
             if atk.guided:
                 dodge_ki(g, s.ch, vict, 2, _dodge_damtype(atk), s.skill, atk.skill)
                 hurt(g, 0, 0, s.ch, vict, None, 0, 1)
-            pcost(g, vict, 0, cdiv(getEffMaxPL(g, vict), 200))
+            pcost(g, vict, 0, getEffMaxPL(g, vict) // 200)
         if atk.finish is not None:
             atk.finish(s, ki_outcome.zanzoken)
         return
@@ -480,7 +480,7 @@ def _at_victim(s: ki_shot) -> None:
     for shot in range(1, atk.shots + 1):
         last = shot == atk.shots
         if shot > 1:
-            prob -= cdiv(prob, 5)
+            prob -= prob // 5
         elif (
             atk.shots > 1
             and (char_aff_flagged(vict, aff_flag.spirit) or getCurPL(g, vict) <= 0)
@@ -504,7 +504,7 @@ def _at_object(s: ki_shot) -> None:
         return
     if s.attack.on_object is not None and s.attack.on_object(s):
         return
-    s.dmg = cdiv(damtype(g, s.ch, s.attack.obj_damtype or s.attack.damtype, s.skill, s.attperc), 10)
+    s.dmg = damtype(g, s.ch, s.attack.obj_damtype or s.attack.damtype, s.skill, s.attperc) // 10
     act(g, s.attack.obj_to_char, s.attack.obj_hide, s.ch, s.obj, None, act_target(act_to.actor))
     act(g, s.attack.obj_to_room, s.attack.obj_hide, s.ch, s.obj, None, act_target(act_to.room))
     hurt(g, 0, 0, s.ch, None, s.obj, s.dmg, 0)
@@ -576,7 +576,7 @@ def perform_ki_attack(g: GameWorld, ch: char_data, argument: str, attack: ki_att
         g,
         ch,
         int(getMaxKI(g, ch) * s.minimum),
-        cdiv(getEffMaxPL(g, ch), attack.stamina_share) if attack.stamina_share else 0,
+        getEffMaxPL(g, ch) // attack.stamina_share if attack.stamina_share else 0,
     ):
         return
     if attack.sword and not attack.sword_checked_early and not _holds_sword(g, ch):

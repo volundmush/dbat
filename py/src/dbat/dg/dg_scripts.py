@@ -202,7 +202,6 @@ def _process_wait(g: GameWorld, go: owner_ptr, trig: trig_data, cmd: str, at: in
     from dbat.dg.run import run_state
     from dbat.io.reader import fields
     from dbat.util.args import skip_spaces, take_word
-    from dbat.util.cint import cdiv, cmod
     from dbat.util.stringutils import compare_nocase_n
 
     assert isinstance(trig.run, run_state) and trig.run.prog is not None
@@ -227,11 +226,11 @@ def _process_wait(g: GameWorld, go: owner_ptr, trig: trig_data, cmd: str, at: in
         if t.count == 1 and t.literal(":"):
             minutes = t.number64(0)
         hr = hours
-        mins = _wait_mul(hr, 60) + minutes if t.count == 2 else cmod(hr, 100) + _wait_mul(cdiv(hr, 100), 60)
+        mins = _wait_mul(hr, 60) + minutes if t.count == 2 else hr % 100 + _wait_mul(hr // 100, 60)
         # calculate the pulse of the day of "until" time
-        ntime = cdiv(_wait_mul(mins, hour_pulses), 60)
+        ntime = _wait_mul(mins, hour_pulses) // 60
         # calculate pulse of day of current time
-        when = cmod(g.pulse, hour_pulses) + g.time_info.hours * hour_pulses
+        when = g.pulse % hour_pulses + g.time_info.hours * hour_pulses
         # adjust for next day
         when = SECS_PER_MUD_DAY * PASSES_PER_SEC - when + ntime if when >= ntime else ntime - when
     else:

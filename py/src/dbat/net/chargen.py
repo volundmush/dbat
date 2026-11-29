@@ -216,7 +216,7 @@ from dbat.olc.session import olc_session
 from dbat.structs import GameWorld, char_data, con_state, descriptor_data
 from dbat.systems.class_ import sensei_available_for_race, sensei_find, sensei_is_pc_ok, sensei_name
 from dbat.systems.races import race_find, race_is_playable, race_name, race_rpp_cost, race_valid_sex, racial_body_parts
-from dbat.util.cint import cdiv, int32, nn
+from dbat.util.cint import int32, nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.rng import rand_number
@@ -1582,7 +1582,7 @@ def _state_qstats(g: GameWorld, d: descriptor_data, arg: str) -> None:
     ch = nn(d.character)
     char_set_rp(ch, d.acct.rpp)
     a = ch.aff_abils
-    total = cdiv(a.str, 2) + cdiv(a.con, 2) + cdiv(a.wis, 2) + cdiv(a.intel, 2) + cdiv(a.dex, 2) + cdiv(a.cha, 2)
+    total = a.str // 2 + a.con // 2 + a.wis // 2 + a.intel // 2 + a.dex // 2 + a.cha // 2
     total -= 30
     mudlog(g, LOG_CMP, ADMLVL_GOD, True, "Str: {:>2d} Dex: {:>2d} Con: {:>2d} Int: {:>2d} Wis:  {:>2d} Cha: {:>2d} mod total: {:>2d}",
            a.str, a.dex, a.con, a.intel, a.wis, a.cha, total)  # fmt: skip

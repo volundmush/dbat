@@ -193,7 +193,7 @@ from dbat.systems.spec_procs import guild
 from dbat.systems.spell_parser import find_skill_num, skill_type
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.cfloat import float32
-from dbat.util.cint import cdiv, nn
+from dbat.util.cint import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
@@ -910,7 +910,7 @@ def _handle_practice(g: GameWorld, keeper: char_data, guild: guild_data, ch: cha
         send_to_char(g, ch, "You learned a lot by mastering that skill.\r\n")
         if char_is_konatsu(ch) and skill_num == SKILL_PARRY:
             char_set_skills_base(ch, skill_num, char_get_skills_base(ch, skill_num) + 5)
-        gain_exp(g, ch, cdiv(level_exp(ch, char_get_level(ch) + 1), 20))
+        gain_exp(g, ch, level_exp(ch, char_get_level(ch) + 1) // 20)
     if char_get_forgeting(ch) != 0:
         _forgetting_along(g, ch)
 

@@ -208,7 +208,7 @@ from dbat.structs import GameWorld, char_data, obj_data, obj_vnum, room_vnum
 from dbat.systems.races import get_size, wield_type
 from dbat.systems.spell_parser import skill_name
 from dbat.systems.spells import roll_resisted
-from dbat.util.cint import cdiv, nn
+from dbat.util.cint import nn
 from dbat.util.formatting import as_pointer, str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import axion_dice, rand_number
@@ -787,7 +787,7 @@ _OBJ_DIAGNOSIS = (
 def diag_obj_to_char(g: GameWorld, obj: obj_data, ch: char_data) -> None:
     objs = obj_shortdesc_for(g, obj, ch)
     if obj_get_value(obj, VAL_ALL_MAXHEALTH) > 0:
-        percent = cdiv(100 * obj_get_value(obj, VAL_ALL_HEALTH), obj_get_value(obj, VAL_ALL_MAXHEALTH))
+        percent = 100 * obj_get_value(obj, VAL_ALL_HEALTH) // obj_get_value(obj, VAL_ALL_MAXHEALTH)
     else:
         percent = 0  # How could MAX_HIT be < 1??
     ar_index = 0

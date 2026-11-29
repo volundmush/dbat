@@ -109,7 +109,7 @@ from dbat.systems.graph import find_first_step
 from dbat.systems.search import search_target
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.cfloat import long_double_div, long_double_times
-from dbat.util.cint import cdiv, int32
+from dbat.util.cint import int32
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import CAP, add_commas, fname, parse_int, search_block, str_eq_nocase
@@ -124,7 +124,7 @@ _MINDLESS = "You can't touch the mind of such a thing.\r\n"
 
 def _telepathy_cost(g: GameWorld, ch: char_data) -> None:
     """What any use of telepathy costs"""
-    decCurKI(g, ch, cdiv(getMaxKI(g, ch), 40), 0)
+    decCurKI(g, ch, getMaxKI(g, ch) // 40, 0)
 
 
 def _telepathy_far(g: GameWorld, ch: char_data, target: str) -> None:
@@ -359,7 +359,7 @@ def do_telepathy(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
             "Syntax: telepathy [ read ] (target)\r\n        telepathy [ link ] (target)\r\n        telepathy [  far ] (target)\r\n        telepathy (target) (message)\r\n",
         )
         return
-    if getCurKI(g, ch) < cdiv(getMaxKI(g, ch), 40):
+    if getCurKI(g, ch) < getMaxKI(g, ch) // 40:
         send_to_char(g, ch, "You do not have enough ki to focus your mental abilities.\r\n")
         return
     if arg == "far":

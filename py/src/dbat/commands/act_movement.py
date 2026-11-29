@@ -277,7 +277,7 @@ from dbat.systems.search import (
 from dbat.systems.spells import roll_skill
 from dbat.systems.vehicles import drive_in_direction, find_control
 from dbat.util.args import skip_spaces, take_arg
-from dbat.util.cint import cdiv, int32, nn
+from dbat.util.cint import int32, nn
 from dbat.util.ctype import upper
 from dbat.util.formatting import str_format
 from dbat.util.log import log_death_trap, mud_log
@@ -690,7 +690,7 @@ def _has_flight(g: GameWorld, ch: char_data) -> bool:
     if char_aff_flagged(ch, aff_flag.flying):
         if char_is_android(ch) or char_is_npc(ch):
             return True
-        if getCurKI(g, ch) >= char_get_level(ch) + cdiv(getMaxKI(g, ch), char_get_level(ch) * 30):
+        if getCurKI(g, ch) >= char_get_level(ch) + getMaxKI(g, ch) // (char_get_level(ch) * 30):
             return True
         _tell_both(g, ch, "@WYou crash to the ground, too tired to fly anymore!@n", "@W$n@W crashes to the ground!@n")
         char_aff_set(ch, aff_flag.flying, False)
@@ -771,12 +771,12 @@ def do_simple_move(g: GameWorld, ch: char_data, dir_: int, need_specials_check: 
 
     if room_sunken(g, ch.in_room) or room_sunken(g, to_room()):
         # Breath is held with ki, longer in a group with the bonus for it
-        breath = cdiv(getMaxKI(g, ch), 800 if group_bonus(g, ch, 2) == 10 else 200)
+        breath = getMaxKI(g, ch) // (800 if group_bonus(g, ch, 2) == 10 else 200)
         if not has_o2(ch) and getCurKI(g, ch) < breath:
-            if getCurPL(g, ch) >= cdiv(getEffMaxPL(g, ch), 20):
+            if getCurPL(g, ch) >= getEffMaxPL(g, ch) // 20:
                 send_to_char(g, ch, "@RYou struggle to breath!@n\r\n")
-                decCurHealth(g, ch, cdiv(getMaxPL(g, ch), 20), 0)
-            if getCurPL(g, ch) < cdiv(getEffMaxPL(g, ch), 20):
+                decCurHealth(g, ch, getMaxPL(g, ch) // 20, 0)
+            if getCurPL(g, ch) < getEffMaxPL(g, ch) // 20:
                 send_to_char(g, ch, "@rYou drown!@n\r\n")
                 die(g, ch, None)
                 return False
@@ -797,13 +797,13 @@ def do_simple_move(g: GameWorld, ch: char_data, dir_: int, need_specials_check: 
         concentration = char_get_skill(ch, SKILL_CONCENTRATION)
         focus = char_get_skill(ch, SKILL_FOCUS)
         if not concentration and not focus:
-            flight_cost = cdiv(getMaxKI(g, ch), 100)
+            flight_cost = getMaxKI(g, ch) // 100
         elif concentration and not focus:
-            flight_cost = cdiv(getMaxKI(g, ch), concentration * 2)
+            flight_cost = getMaxKI(g, ch) // (concentration * 2)
         elif not concentration and focus:
-            flight_cost = cdiv(getMaxKI(g, ch), focus * 3)
+            flight_cost = getMaxKI(g, ch) // (focus * 3)
         else:
-            flight_cost = cdiv(getMaxKI(g, ch), (concentration * 2) + (focus * 3))
+            flight_cost = getMaxKI(g, ch) // ((concentration * 2) + (focus * 3))
         flight_cost = int32(flight_cost)
 
     if char_aff_flagged(ch, aff_flag.flying) and getCurKI(g, ch) < flight_cost and not char_is_android(ch):
@@ -995,7 +995,7 @@ def do_simple_move(g: GameWorld, ch: char_data, dir_: int, need_specials_check: 
             act(g, "@R$n@r's legs are burned by the lava!@n", True, ch, None, None, act_target(act_to.room))
             if char_is_npc(ch) and char_is_humanoid(ch) and rand_number(g, 1, 2) == 2:
                 do_fly(g, ch, "", 0, 0)
-            decCurHealth(g, ch, cdiv(getEffMaxPL(g, ch), 20), 0)
+            decCurHealth(g, ch, getEffMaxPL(g, ch) // 20, 0)
             if getCurPL(g, ch) <= 0:
                 act(g, "@rYou have burned to death!@n", True, ch, None, None, act_target(act_to.actor))
                 act(g, "@R$n@r has burned to death!@n", True, ch, None, None, act_target(act_to.room))
@@ -1004,7 +1004,7 @@ def do_simple_move(g: GameWorld, ch: char_data, dir_: int, need_specials_check: 
         if drag is not None and not char_is_demon(drag):
             act(g, "@R$N@r gets burned!@n", True, ch, None, drag, act_target(act_to.actor))
             act(g, "@R$N@r gets burned!@n", True, ch, None, drag, act_target(act_to.room))
-            decCurHealth(g, drag, cdiv(getEffMaxPL(g, drag), 20), 0)
+            decCurHealth(g, drag, getEffMaxPL(g, drag) // 20, 0)
             if getCurPL(g, drag) < 0:
                 act(g, "@rYou have burned to death!@n", True, drag, None, None, act_target(act_to.actor))
                 act(g, "@R$n@r has burned to death!@n", True, drag, None, None, act_target(act_to.room))
@@ -1678,16 +1678,16 @@ def _ok_pick(
     elif pickproof:
         send_to_char(g, ch, "It resists your attempts to pick it.\r\n")
         act(g, "@c$n@w puts a set of lockpick tools away.@n", True, ch, None, None, act_target(act_to.room))
-    elif getCurST(g, ch) < cdiv(getMaxST(g, ch), 30):
+    elif getCurST(g, ch) < getMaxST(g, ch) // 30:
         send_to_char(
             g, ch, "You don't have the stamina to try, it takes percision to pick locks.Not shaking tired hands.\r\n"
         )
     elif dclock > skill_lvl - 2:
         send_to_char(g, ch, "You failed to pick the lock...\r\n")
         act(g, "@c$n@w puts a set of lockpick tools away.@n", True, ch, None, None, act_target(act_to.room))
-        decCurST(g, ch, cdiv(getCurST(g, ch), 30), 0)
+        decCurST(g, ch, getCurST(g, ch) // 30, 0)
     else:
-        decCurST(g, ch, cdiv(getCurST(g, ch), 30), 0)
+        decCurST(g, ch, getCurST(g, ch) // 30, 0)
         return True
     return False
 
@@ -2096,7 +2096,7 @@ def _handle_fall(g: GameWorld, ch: char_data) -> None:
             char_to_room(g, carrying, room)
         if char_get_exit(g, ch, 5) is None or room_sect(g, ch.in_room) != SECT_FLYING:
             act(g, "@r$n slams into the ground!@n", True, ch, None, None, act_target(act_to.room))
-            decCurHealth(g, ch, cdiv(getEffMaxPL(g, ch), 20), 1)
+            decCurHealth(g, ch, getEffMaxPL(g, ch) // 20, 1)
             act(g, "@rYou slam into the ground!@n", True, ch, None, None, act_target(act_to.actor))
             look_at_room(g, ch.in_room, ch, 0)
         else:
@@ -2120,7 +2120,7 @@ def _handle_fall(g: GameWorld, ch: char_data) -> None:
             None,
             act_target(act_to.room),
         )
-        if getCurPL(g, ch) - cdiv(getEffMaxPL(g, ch), 3) <= 0:
+        if getCurPL(g, ch) - getEffMaxPL(g, ch) // 3 <= 0:
             act(g, "@rYou drown!@n", True, ch, None, None, act_target(act_to.actor))
             act(g, "@R$n@r drowns!@n", True, ch, None, None, act_target(act_to.room))
             die(g, ch, None)
@@ -2132,7 +2132,7 @@ def _handle_fall(g: GameWorld, ch: char_data) -> None:
 def _check_swim(g: GameWorld, ch: char_data) -> bool:
     """Whether ch can swim on (or fly through space), paying for it either way."""
     if room_flagged(g, ch.in_room, room_flag.space):
-        space_cost = cdiv(getMaxKI(g, ch), 1000) + cdiv(getCurCarriedWeight(ch), 2)
+        space_cost = getMaxKI(g, ch) // 1000 + getCurCarriedWeight(ch) // 2
         can = getCurKI(g, ch) >= space_cost
         decCurKI(g, ch, space_cost, 0)
         if not can:
@@ -2179,7 +2179,7 @@ def _fly_to_space(g: GameWorld, ch: char_data, space: room_vnum) -> None:
     )
     send_to_char(g, ch, "@mOOC: Use the command 'land' to return to the planet from here.@n\r\n")
     if not char_is_android(ch):
-        decCurKI(g, ch, cdiv(getMaxKI(g, ch), 10), 0)
+        decCurKI(g, ch, getMaxKI(g, ch) // 10, 0)
     char_set_wait(ch, PULSE_3SEC)
 
 
@@ -2202,7 +2202,7 @@ def _fly_space(g: GameWorld, ch: char_data) -> None:
     if not char_is_outside(g, ch):
         send_to_char(g, ch, "You are not outside!")
         return
-    if getCurKI(g, ch) < cdiv(getMaxKI(g, ch), 10) and not char_is_android(ch):
+    if getCurKI(g, ch) < getMaxKI(g, ch) // 10 and not char_is_android(ch):
         send_to_char(g, ch, "You do not have the ki to fly to space.")
         return
     if char_get_fighting(g, ch) is not None:
@@ -2225,7 +2225,7 @@ def _fly_space(g: GameWorld, ch: char_data) -> None:
 
 def _take_off(g: GameWorld, ch: char_data, altitude: int, to_char: str, to_room: str) -> None:
     """Taking off, to this altitude."""
-    if getCurKI(g, ch) < cdiv(getMaxKI(g, ch), 100) and not char_is_android(ch):
+    if getCurKI(g, ch) < getMaxKI(g, ch) // 100 and not char_is_android(ch):
         send_to_char(g, ch, "You do not have the ki to fly.")
         return
     reveal_hiding(g, ch, 0)
@@ -2238,7 +2238,7 @@ def _take_off(g: GameWorld, ch: char_data, altitude: int, to_char: str, to_room:
         char_set_position(ch, POS_STANDING)
     char_aff_set(ch, aff_flag.flying, True)
     char_set_altitude(ch, altitude)
-    decCurKI(g, ch, cdiv(getMaxKI(g, ch), 100), 0)
+    decCurKI(g, ch, getMaxKI(g, ch) // 100, 0)
 
 
 def _stop_flying(ch: char_data) -> None:

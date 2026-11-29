@@ -46,7 +46,6 @@ from dbat.flag_set import flag_set
 from dbat.registry import id_list
 from dbat.structs import GameWorld, char_data, obj_data, room_data, script_memory, trig_data
 from dbat.util.args import skip_spaces
-from dbat.util.cint import cdiv
 from dbat.util.ctype import is_punct, is_space, to_lower
 from dbat.util.formatting import Char, str_format
 from dbat.util.log import mudlog
@@ -599,7 +598,7 @@ def hitprcnt_mtrigger(g: GameWorld, ch: char_data) -> None:
         return
 
     def test(t: trig_data) -> bool:
-        return _ready(g, t) and getEffMaxPL(g, ch) != 0 and getCurPL(g, ch) <= cdiv(getEffMaxPL(g, ch), 100) * t.narg
+        return _ready(g, t) and getEffMaxPL(g, ch) != 0 and getCurPL(g, ch) <= getEffMaxPL(g, ch) // 100 * t.narg
 
     def vars_(t: trig_data) -> None:
         fighting = char_get_fighting(g, ch)

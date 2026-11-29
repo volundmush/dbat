@@ -130,7 +130,7 @@ from dbat.systems.fight import set_fighting, stop_fighting
 from dbat.systems.guild import slot_count
 from dbat.systems.search import get_char_vis, get_obj_in_list_vis, isname, search_target
 from dbat.util.args import take_arg
-from dbat.util.cint import cdiv, nn
+from dbat.util.cint import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.rng import axion_dice, rand_number
@@ -365,7 +365,7 @@ def do_grapple(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
         return
 
     perc, prob = char_get_skill(ch, SKILL_GRAPPLE), axion_dice(g, 0)
-    cost = cdiv(getMaxST(g, ch), 100)
+    cost = getMaxST(g, ch) // 100
     if getCurST(g, ch) < cost:
         send_to_char(g, ch, "You do not have enough stamina to grapple!\r\n")
         return
@@ -415,7 +415,7 @@ def do_trip(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
     if not check_skill(g, ch, SKILL_TRIP) and not char_is_npc(ch):
         return
-    cost = cdiv(getEffMaxPL(g, ch), 200)
+    cost = getEffMaxPL(g, ch) // 200
     if cost > getCurST(g, ch):
         send_to_char(g, ch, "You don't have enough stamina.\r\n")
         return
@@ -511,11 +511,11 @@ def do_rip(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) ->
         act(g, "@R$n@r grabs $s own tail and yanks it off!@n", True, ch, None, None, act_target(act_to.room))
         char_lose_tail(g, vict)
         return
-    if getCurST(g, ch) < cdiv(getMaxST(g, ch), 20):
+    if getCurST(g, ch) < getMaxST(g, ch) // 20:
         send_to_char(g, ch, "You are too tired to manage to grab their tail!\r\n")
         return
     if char_get_position(ch) <= POS_SLEEPING:  # reaching over in their sleep; quirk: costs stamina by their max ki
-        decCurST(g, ch, cdiv(getMaxKI(g, ch), 20), 0)
+        decCurST(g, ch, getMaxKI(g, ch) // 20, 0)
         reveal_hiding(g, ch, 0)
         act_triple(
             g,
@@ -531,7 +531,7 @@ def do_rip(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) ->
         )
         char_lose_tail(g, vict)
         return
-    decCurST(g, ch, cdiv(getMaxST(g, ch), 20), 0)
+    decCurST(g, ch, getMaxST(g, ch) // 20, 0)
     reveal_hiding(g, ch, 0)
     if char_get_speedi(g, ch) <= char_get_speedi(g, vict):
         act_triple(
@@ -940,7 +940,7 @@ def _steal_zenni(g: GameWorld, ch: char_data, vict: char_data, prob: int, perc: 
     if char_get_gold(vict) <= 0:
         send_to_char(g, ch, "It appears like they are broke...\r\n")
         return
-    gold = cdiv(char_get_gold(vict), 100) * rand_number(g, 1, 10) if char_get_gold(vict) > 100 else char_get_gold(vict)
+    gold = char_get_gold(vict) // 100 * rand_number(g, 1, 10) if char_get_gold(vict) > 100 else char_get_gold(vict)
     if gold + char_get_gold(ch) > char_gold_carry(ch):
         send_to_char(g, ch, "You can't hold that much more zenni on your person!\r\n")
         return
@@ -1077,7 +1077,7 @@ def do_steal(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         refusal = "You are trapped inside the newbie shield until level 9 and can't piss off those bigger and better than you. Awww...\r\n"
     elif char_mob_flagged(vict, mob_flag.nokill) and char_get_admlevel(ch) == ADMLVL_NONE:
         refusal = "That isn't such a good idea...\r\n"
-    elif getCurST(g, ch) < cdiv(getMaxST(g, ch), 40) + char_get_carry_weight(ch):
+    elif getCurST(g, ch) < getMaxST(g, ch) // 40 + char_get_carry_weight(ch):
         refusal = "You do not have enough stamina.\r\n"
     if refusal:
         send_to_char(g, ch, refusal)

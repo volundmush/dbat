@@ -85,7 +85,7 @@ from dbat.net.accounts import fingerUser
 from dbat.structs import char_data, player_special_data
 from dbat.systems.search import isname
 from dbat.util.args import skip_spaces, take_arg, take_word
-from dbat.util.cint import cdiv, nn
+from dbat.util.cint import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.stringutils import asctime_text, str_eq_nocase, until_nul
@@ -360,7 +360,7 @@ def do_users(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
             and d.connected == CON_PLAYING
             and char_get_admlevel(d.character) <= char_get_admlevel(ch)
         ):
-            idletime = str_format("{:>3d}", cdiv(char_get_timer(d.character) * SECS_PER_MUD_HOUR, SECS_PER_REAL_MIN))
+            idletime = str_format("{:>3d}", char_get_timer(d.character) * SECS_PER_MUD_HOUR // SECS_PER_REAL_MIN)
 
         if d.original is not None and char_get_alias(d.original):
             alias = char_get_alias(d.original)

@@ -318,7 +318,7 @@ from dbat.entities.room_utils import (
 )
 from dbat.structs import GameWorld, char_data, obj_data, obj_vnum, room_vnum
 from dbat.util.cfloat import long_double_times
-from dbat.util.cint import cdiv, int64, nn
+from dbat.util.cint import int64, nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import axion_dice, large_rand, rand_number
@@ -788,9 +788,9 @@ def combine_attacks(g: GameWorld, ch: char_data, vict: char_data) -> None:
     totki += bonus
     if same:
         totki += bonus
-    attsk = cdiv(attavg, totalmem)
+    attsk = attavg // totalmem
     if char_get_combine(ch) != 5:
-        if attspd + attsk < char_get_skill(vict, SKILL_DODGE) + cdiv(char_get_aff_abils_cha(ch), 10):
+        if attspd + attsk < char_get_skill(vict, SKILL_DODGE) + char_get_aff_abils_cha(ch) // 10:
             act(
                 g,
                 "@GYou manage to dodge nimbly through the combined attack of your enemies!@n",
@@ -810,7 +810,7 @@ def combine_attacks(g: GameWorld, ch: char_data, vict: char_data) -> None:
                 act_target(act_to.room),
             )
             return
-        if blockable and attspd + attsk < char_get_skill(vict, SKILL_BLOCK) + cdiv(char_get_aff_abils_str(ch), 10):
+        if blockable and attspd + attsk < char_get_skill(vict, SKILL_BLOCK) + char_get_aff_abils_str(ch) // 10:
             act(
                 g,
                 "@GYou manage to effectivly block the combined attack of your enemies with the help of your great strength!@n",
@@ -968,7 +968,7 @@ def gun_dam(g: GameWorld, ch: char_data, wlvl: int) -> int:
     elif char_get_skill(ch, SKILL_GUN) >= 50:
         dmg = int(dmg + dmg * 0.5)
 
-    dmg_prior = int64(dmg * char_get_aff_abils_dex(ch) * (cdiv(char_get_level(ch), 5) + 1))
+    dmg_prior = int64(dmg * char_get_aff_abils_dex(ch) * (char_get_level(ch) // 5 + 1))
 
     if dmg_prior <= getEffMaxPL(g, ch) * 0.4:
         dmg = dmg_prior
@@ -1227,7 +1227,7 @@ def _advanced_energy(g: GameWorld, ch: char_data | None, dmg: int) -> int:
                     None,
                     act_target(act_to.room),
                 )
-                decCurHealth(g, ch, cdiv(ch.charge, 4), 1)
+                decCurHealth(g, ch, ch.charge // 4, 1)
             add = int(dmg * rate)
 
     return add
@@ -1366,7 +1366,7 @@ def _armor_calc(ch: char_data, dmg: int, type_: int) -> int:
         elif type_ == 1:
             if loc in (1, 2):
                 reduce = int(reduce + reduce * bonus)
-                reduce = cdiv(reduce, 2)
+                reduce = reduce // 2
 
     return reduce
 
@@ -1631,7 +1631,7 @@ def huge_update(g: GameWorld) -> None:
                         skill = init_skill(g, ch, SKILL_GENKIDAMA)
                         dmg = int(obj_get_kicharge(k) * 1.25)
                         hurt(g, 0, 0, ch, nn(obj_get_target(g, k)), None, dmg, 1)
-                        dmg = cdiv(dmg, 2)
+                        dmg = dmg // 2
                         for vict in room_people(g, obj_get_in_room(k)):
                             if vict == ch:
                                 continue
@@ -1687,7 +1687,7 @@ def huge_update(g: GameWorld) -> None:
                                     act_target(act_to.notvict),
                                 )
                                 char_aff_set(vict, aff_flag.zanzoken, False)
-                                pcost(g, vict, 0, cdiv(getEffMaxPL(g, vict), 200))
+                                pcost(g, vict, 0, getEffMaxPL(g, vict) // 200)
                                 hurt(g, 0, 0, ch, vict, None, 0, 1)
                                 continue
                             if dge + rand_number(g, -10, 5) > skill:
@@ -1782,7 +1782,7 @@ def huge_update(g: GameWorld) -> None:
                             act_target(act_to.room),
                         )
                         hurt(g, 0, 0, ch, nn(obj_get_target(g, k)), None, 0, 1)
-                        decCurST(g, nn(obj_get_target(g, k)), cdiv(obj_get_kicharge(k), 4), 0)
+                        decCurST(g, nn(obj_get_target(g, k)), obj_get_kicharge(k) // 4, 0)
                         extract_obj(g, k)
                         continue
                 elif char_get_in_room(nn(obj_get_target(g, k))) != obj_get_in_room(k):
@@ -1794,7 +1794,7 @@ def huge_update(g: GameWorld) -> None:
                     )
                     skill = init_skill(g, ch, SKILL_GENKIDAMA)
                     dmg = obj_get_kicharge(k)
-                    dmg = cdiv(dmg, 2)
+                    dmg = dmg // 2
                     for vict in room_people(g, obj_get_in_room(k)):
                         if vict == ch:
                             continue
@@ -1845,7 +1845,7 @@ def huge_update(g: GameWorld) -> None:
                                 act_target(act_to.notvict),
                             )
                             char_aff_set(vict, aff_flag.zanzoken, False)
-                            pcost(g, vict, 0, cdiv(getEffMaxPL(g, vict), 200))
+                            pcost(g, vict, 0, getEffMaxPL(g, vict) // 200)
                             hurt(g, 0, 0, ch, vict, None, 0, 1)
                             continue
                         if dge + rand_number(g, -10, 5) > skill:
@@ -1936,7 +1936,7 @@ def huge_update(g: GameWorld) -> None:
                         skill = init_skill(g, ch, SKILL_GENOCIDE)
                         dmg = obj_get_kicharge(k)
                         hurt(g, 0, 0, ch, nn(obj_get_target(g, k)), None, dmg, 1)
-                        dmg = cdiv(dmg, 2)
+                        dmg = dmg // 2
                         for vict in room_people(g, obj_get_in_room(k)):
                             if vict == ch:
                                 continue
@@ -1992,7 +1992,7 @@ def huge_update(g: GameWorld) -> None:
                                     act_target(act_to.notvict),
                                 )
                                 char_aff_set(vict, aff_flag.zanzoken, False)
-                                pcost(g, vict, 0, cdiv(getEffMaxPL(g, vict), 200))
+                                pcost(g, vict, 0, getEffMaxPL(g, vict) // 200)
                                 continue
                             if dge + rand_number(g, -10, 5) > skill:
                                 act(
@@ -2086,7 +2086,7 @@ def huge_update(g: GameWorld) -> None:
                             act_target(act_to.room),
                         )
                         hurt(g, 0, 0, ch, nn(obj_get_target(g, k)), None, 0, 1)
-                        decCurST(g, nn(obj_get_target(g, k)), cdiv(obj_get_kicharge(k), 4), 0)
+                        decCurST(g, nn(obj_get_target(g, k)), obj_get_kicharge(k) // 4, 0)
                         extract_obj(g, k)
                         continue
                 elif char_get_in_room(nn(obj_get_target(g, k))) != obj_get_in_room(k):
@@ -2098,7 +2098,7 @@ def huge_update(g: GameWorld) -> None:
                     )
                     skill = init_skill(g, ch, SKILL_GENOCIDE)
                     dmg = obj_get_kicharge(k)
-                    dmg = cdiv(dmg, 2)
+                    dmg = dmg // 2
                     for vict in room_people(g, obj_get_in_room(k)):
                         if vict == ch:
                             continue
@@ -2149,7 +2149,7 @@ def huge_update(g: GameWorld) -> None:
                                 act_target(act_to.notvict),
                             )
                             char_aff_set(vict, aff_flag.zanzoken, False)
-                            pcost(g, vict, 0, cdiv(getEffMaxPL(g, vict), 200))
+                            pcost(g, vict, 0, getEffMaxPL(g, vict) // 200)
                             continue
                         if dge + rand_number(g, -10, 5) > skill:
                             act(
@@ -2281,7 +2281,7 @@ def homing_update(g: GameWorld) -> None:
                         None,
                         act_target(act_to.room),
                     )
-                    obj_set_kicharge(k, obj_get_kicharge(k) - (cdiv(obj_get_kicharge(k), 10)))
+                    obj_set_kicharge(k, obj_get_kicharge(k) - (obj_get_kicharge(k) // 10))
                     if obj_get_kicharge(k) <= 0:
                         send_to_room(
                             g,
@@ -2380,7 +2380,7 @@ def homing_update(g: GameWorld) -> None:
                         hurt(g, 0, 0, ch, vict, None, dmg, 1)
                     elif obj_get_vnum(g, k) == obj_vnum(84):
                         dmg = obj_get_kicharge(k)
-                        if dmg > cdiv(getEffMaxPL(g, vict), 5) and (not char_is_majin(vict) and not char_is_bio(vict)):
+                        if dmg > getEffMaxPL(g, vict) // 5 and (not char_is_majin(vict) and not char_is_bio(vict)):
                             act(
                                 g,
                                 "@R$N@r is cut in half by the attack!@n",
@@ -2417,10 +2417,11 @@ def homing_update(g: GameWorld) -> None:
                                 _do("do_get", g, ch, "all.zenni corpse")
                             if not char_is_npc(ch) and (ch != vict) and char_prf_flagged(g, ch, pref_flag.autoloot):
                                 _do("do_get", g, ch, "all corpse")
-                        elif dmg > cdiv(getEffMaxPL(g, vict), 5) and (char_is_majin(vict) or char_is_bio(vict)):
-                            if char_get_skill(vict, SKILL_REGENERATE) > rand_number(g, 1, 101) and (
-                                getCurKI(g, vict)
-                            ) >= cdiv(getMaxKI(g, vict), 40):
+                        elif dmg > getEffMaxPL(g, vict) // 5 and (char_is_majin(vict) or char_is_bio(vict)):
+                            if (
+                                char_get_skill(vict, SKILL_REGENERATE) > rand_number(g, 1, 101)
+                                and (getCurKI(g, vict)) >= getMaxKI(g, vict) // 40
+                            ):
                                 act(
                                     g,
                                     "@R$N@r is cut in half by the attack but regenerates a moment later!@n",
@@ -2448,12 +2449,13 @@ def homing_update(g: GameWorld) -> None:
                                     vict,
                                     act_target(act_to.notvict),
                                 )
-                                decCurKI(g, vict, cdiv(getMaxKI(g, vict), 40), 0)
+                                decCurKI(g, vict, getMaxKI(g, vict) // 40, 0)
                                 hurt(g, 0, 0, ch, vict, None, dmg, 1)
-                            elif dmg > cdiv(getEffMaxPL(g, vict), 5) and (char_is_majin(vict) or char_is_bio(vict)):
-                                if char_get_skill(vict, SKILL_REGENERATE) > rand_number(g, 1, 101) and (
-                                    getCurKI(g, vict)
-                                ) >= cdiv(getMaxKI(g, vict), 40):
+                            elif dmg > getEffMaxPL(g, vict) // 5 and (char_is_majin(vict) or char_is_bio(vict)):
+                                if (
+                                    char_get_skill(vict, SKILL_REGENERATE) > rand_number(g, 1, 101)
+                                    and (getCurKI(g, vict)) >= getMaxKI(g, vict) // 40
+                                ):
                                     act(
                                         g,
                                         "@R$N@r is cut in half by the attack but regenerates a moment later!@n",
@@ -2481,7 +2483,7 @@ def homing_update(g: GameWorld) -> None:
                                         vict,
                                         act_target(act_to.notvict),
                                     )
-                                    decCurKI(g, vict, cdiv(getMaxKI(g, vict), 40), 0)
+                                    decCurKI(g, vict, getMaxKI(g, vict) // 40, 0)
                                     hurt(g, 0, 0, ch, vict, None, dmg, 1)
                                 else:
                                     act(
@@ -2569,7 +2571,7 @@ def homing_update(g: GameWorld) -> None:
                         None,
                         act_target(act_to.room),
                     )
-                    obj_set_kicharge(k, obj_get_kicharge(k) - (cdiv(obj_get_kicharge(k), 10)))
+                    obj_set_kicharge(k, obj_get_kicharge(k) - (obj_get_kicharge(k) // 10))
                     if obj_get_kicharge(k) <= 0:
                         send_to_room(
                             g,
@@ -2632,7 +2634,7 @@ def _handle_block(g: GameWorld, ch: char_data) -> int:
             num += 10
         return num + _style_bonus(ch)
     if not char_is_humanoid(ch):  # Animal/monster types
-        top = cdiv(char_get_level(ch), 4)
+        top = char_get_level(ch) // 4
         if top < 5:
             top = 6
         return rand_number(g, 5, top)
@@ -2673,7 +2675,7 @@ def handle_dodge(g: GameWorld, ch: char_data) -> int:
             num = int(num + num * 0.05)
         return num
     if not char_is_humanoid(ch):  # Animal/monster types
-        top = cdiv(char_get_level(ch) + 1, 8)
+        top = (char_get_level(ch) + 1) // 8
         if top < 5:
             top = 6
         return rand_number(g, 5, top)
@@ -2689,7 +2691,7 @@ def check_def(g: GameWorld, vict: char_data) -> int:
     index = pry + dge + blk
 
     if index > 0:
-        index = cdiv(index, 3)
+        index = index // 3
 
     if char_aff_flagged(vict, aff_flag.knocked):
         index = 0
@@ -3039,8 +3041,8 @@ def dodge_ki(g: GameWorld, ch: char_data, vict: char_data, type_: int, type2: in
 
 def _damtype_unarmed_infuse(ch: char_data, dam: int) -> int:
     if char_aff_flagged(ch, aff_flag.infuse):
-        half = cdiv(char_get_skill(ch, SKILL_INFUSE), 2)
-        dam += cdiv(dam, 100) * half
+        half = char_get_skill(ch, SKILL_INFUSE) // 2
+        dam += dam // 100 * half
         if char_is_jinto(ch):
             style = char_get_skills_base(ch, SKILL_STYLE)
             if style >= 100:
@@ -3082,7 +3084,7 @@ def _damtype_unarmed_preference(ch: char_data, dam: int) -> int:
 
 def _damtype_focus(ch: char_data, dam: int, focus: int, divby: int) -> int:
     if focus > 0:
-        dam += focus * cdiv(dam, divby)
+        dam += focus * (dam // divby)
     return dam
 
 
@@ -3127,7 +3129,7 @@ def _damtype_human_grandmaster(ch: char_data, skill: int, dam: int) -> int:
 
 def _damtype_race_ki(is_race: bool, dam: int, bon: int) -> int:
     """damtype_human_ki(), _saiyan_ki(), _kai_ki() and _icer_ki(): bon percent more for the race."""
-    return dam + cdiv(dam, 100) * bon if is_race else dam
+    return dam + dam // 100 * bon if is_race else dam
 
 
 def _damtype_human_ki(ch: char_data, dam: int, bon: int) -> int:
@@ -3217,7 +3219,7 @@ def _damtype_player_ki(
         dam = _damtype_human_ki(ch, dam, 15)
         dam = _damtype_human_grandmaster(ch, skill, dam)
     elif type_ == 23:  # Rogafufuken
-        dam += cdiv(dam, 100) * char_get_aff_abils_str(ch)
+        dam += dam // 100 * char_get_aff_abils_str(ch)
         dam = _damtype_focus(ch, dam, focus, 200)
         if char_get_bonuses(ch, BONUS_BRAWLER) > 0:
             dam = int(dam + dam * 0.2)
@@ -3228,7 +3230,7 @@ def _damtype_player_ki(
             amount = int(getEffMaxPL(g, ch) * hitperc)
             decCurHealth(g, ch, amount, 1)
         if type_ == 27:  # Special Beam Cannon
-            dam += cdiv(dam, 100) * char_get_aff_abils_intel(ch)
+            dam += dam // 100 * char_get_aff_abils_intel(ch)
         dam = _damtype_focus(ch, dam, focus, 200)
         dam = _damtype_saiyan_ki(ch, dam, 20)
         dam = _damtype_human_grandmaster(ch, skill, dam)
@@ -3282,8 +3284,8 @@ def damtype(g: GameWorld, ch: char_data, type_: int, skill: int, percent: float)
         h2h = _H2H_RANGES.get(type_)
         if h2h is not None:
             base, low_div, high_div = h2h
-            cou1 = base + cdiv(skill, 4) * (cdiv(getCurPL(g, ch), low_div) + char_get_aff_abils_str(ch))
-            cou2 = base + cdiv(skill, 4) * (cdiv(getCurPL(g, ch), high_div) + char_get_aff_abils_str(ch))
+            cou1 = base + skill // 4 * (getCurPL(g, ch) // low_div + char_get_aff_abils_str(ch))
+            cou2 = base + skill // 4 * (getCurPL(g, ch) // high_div + char_get_aff_abils_str(ch))
 
         ki = False
         # Set initial damage value.
@@ -3325,7 +3327,7 @@ def damtype(g: GameWorld, ch: char_data, type_: int, skill: int, percent: float)
 
         mob_hit = getCurPL(g, ch)
         max_hit = getEffMaxPL(g, ch)
-        mobperc = cdiv(int64(mob_hit * 100), max_hit)
+        mobperc = int64(mob_hit * 100) // max_hit
         if 90 <= mobperc < 98:
             dam = int(dam * 0.95)
         elif 80 <= mobperc < 90:
@@ -3343,7 +3345,7 @@ def damtype(g: GameWorld, ch: char_data, type_: int, skill: int, percent: float)
             dam = int(dam + dam * 0.3)
 
     if ch.kaioken > 0:
-        dam += cdiv(dam, 200) * ch.kaioken
+        dam += dam // 200 * ch.kaioken
 
     # Start of Fury Mode for halfbreeds
     if char_plr_flagged(ch, player_flag.fury) and type_ in _FURY_TYPES:
@@ -3459,7 +3461,7 @@ def hurt(
             send_to_char(g, ch, "They are a statue and can't be harmed\r\n")
             return
         if char_get_kaioken(ch) > 0:
-            dmg += cdiv(dmg, 100) * (char_get_kaioken(ch) * 2)
+            dmg += dmg // 100 * (char_get_kaioken(ch) * 2)
         if char_is_mutant(vict) and (char_get_genome(vict, 0) == 8 or char_get_genome(vict, 1) == 8) and type_ == 0:
             drain = int(dmg * 0.1)
             dmg -= drain
@@ -3579,27 +3581,27 @@ def hurt(
             vpl = getEffMaxPL(g, vict)
             vcon = char_get_aff_abils_con(vict)
             if vpl < conlimit:
-                index += cdiv(vpl, 1500) * cdiv(vcon, 2)
+                index += vpl // 1500 * (vcon // 2)
             elif vpl < conlimit * 2:
-                index += cdiv(vpl, 2500) * cdiv(vcon, 2)
+                index += vpl // 2500 * (vcon // 2)
             elif vpl < conlimit * 3:
-                index += cdiv(vpl, 3500) * cdiv(vcon, 2)
+                index += vpl // 3500 * (vcon // 2)
             elif vpl < conlimit * 5:
-                index += cdiv(vpl, 6000) * cdiv(vcon, 2)
+                index += vpl // 6000 * (vcon // 2)
             elif vpl < conlimit * 10:
-                index += cdiv(vpl, 8500) * cdiv(vcon, 2)
+                index += vpl // 8500 * (vcon // 2)
             elif vpl < conlimit * 15:
-                index += cdiv(vpl, 10000) * cdiv(vcon, 2)
+                index += vpl // 10000 * (vcon // 2)
             elif vpl < conlimit * 20:
-                index += cdiv(vpl, 12500) * cdiv(vcon, 2)
+                index += vpl // 12500 * (vcon // 2)
             elif vpl < conlimit * 25:
-                index += cdiv(vpl, 16000) * cdiv(vcon, 2)
+                index += vpl // 16000 * (vcon // 2)
             elif vpl < conlimit * 30:
-                index += cdiv(vpl, 22000) * cdiv(vcon, 2)
+                index += vpl // 22000 * (vcon // 2)
             elif vpl > conlimit * 30:
-                index += cdiv(vpl, 25000) * cdiv(vcon, 2)
+                index += vpl // 25000 * (vcon // 2)
         if (char_is_npc(vict) and char_get_level(vict) > 0) or (char_is_npc(vict) and char_get_level(vict) < 40):
-            index = cdiv(index, 3)
+            index = index // 3
         index += _armor_calc(vict, dmg, type_)
         if char_aff_flagged(vict, aff_flag.stoneskin):
             if char_get_level(vict) < 20:
@@ -3629,7 +3631,7 @@ def hurt(
             dmg = int(dmg - (dmg * 0.0005) * char_get_aff_abils_wis(vict))
         if char_get_bonuses(vict, BONUS_LEECH):
             if type_ > 0:
-                dmg = int(dmg - dmg * (cdiv(char_get_level(vict), 5) * 0.02))
+                dmg = int(dmg - dmg * (char_get_level(vict) // 5 * 0.02))
         if char_get_bonuses(vict, BONUS_FIREPROOF):
             if type_ > 0:
                 dmg = int(dmg - dmg * 0.1)
@@ -3656,7 +3658,7 @@ def hurt(
         if char_is_kai(vict):
             dmg = int(dmg + dmg * 0.15)
         if char_get_grappling(g, ch) == vict and char_get_grap(ch) == 3:
-            dmg += cdiv(dmg, 100) * 20
+            dmg += dmg // 100 * 20
         if not char_is_npc(vict) and char_get_skill(vict, SKILL_ARMOR):
             nanite = char_get_skill(vict, SKILL_ARMOR)
             perc = rand_number(g, 1, 220)
@@ -3808,7 +3810,7 @@ def hurt(
             and (char_get_position(vict) == POS_SITTING or char_get_position(vict) == POS_RESTING)
             and char_get_skill(vict, SKILL_ROLL) > axion_dice(g, 0)
         ):
-            rollcost = cdiv(getMaxHealth(g, vict), 300) * cdiv(char_get_aff_abils_str(ch), 2)
+            rollcost = getMaxHealth(g, vict) // 300 * (char_get_aff_abils_str(ch) // 2)
             if (getCurST(g, vict)) >= rollcost:
                 act(
                     g,
@@ -3831,7 +3833,7 @@ def hurt(
             and (not is_sparring(ch) or not is_sparring(vict))
         ):
             remember(g, vict, ch)
-        if char_is_npc(vict) and getCurPL(g, vict) > cdiv(getEffMaxPL(g, vict), 4):
+        if char_is_npc(vict) and getCurPL(g, vict) > getEffMaxPL(g, vict) // 4:
             char_set_lasthit(vict, char_get_idnum(ch))
         if char_aff_flagged(vict, aff_flag.sleep) and rand_number(g, 1, 2) == 2:
             affect_from_char(g, vict, SPELL_SLEEP)
@@ -3879,7 +3881,7 @@ def hurt(
             and isFullHealth(vict)
             and char_get_bonuses(ch, BONUS_SADISTIC) > 0
         ):
-            char_set_exp(vict, cdiv(char_get_exp(vict), 2))
+            char_set_exp(vict, char_get_exp(vict) // 2)
         if char_get_carrying(g, vict) and dmg > ((getEffMaxPL(g, vict)) * 0.01) and rand_number(g, 1, 10) >= 8:
             carry_drop(g, vict, 2)
         if (
@@ -4088,7 +4090,7 @@ def hurt(
                 char_get_grappling(g, vict),
                 act_target(act_to.notvict),
             )
-            maindmg = cdiv(maindmg, 2)
+            maindmg = maindmg // 2
             hurt(g, 0, 0, ch, char_get_grappling(g, vict), None, maindmg, 3)
         if char_get_grappled(g, vict) and char_get_grappled(g, vict) != ch and type_ == 1:
             act(
@@ -4109,7 +4111,7 @@ def hurt(
                 char_get_grappled(g, vict),
                 act_target(act_to.notvict),
             )
-            maindmg = cdiv(maindmg, 2)
+            maindmg = maindmg // 2
             hurt(g, 0, 0, ch, char_get_grappled(g, vict), None, maindmg, 3)
         if not is_sparring(ch) and not char_plr_flagged(vict, player_flag.immortal) and getCurPL(g, vict) - dmg <= 0:
             if getCurPL(g, vict) - dmg <= 0 and not suppresso:
@@ -4379,15 +4381,15 @@ def hurt(
     elif obj:
         _sw28 = obj_get_value(obj, VAL_ALL_MATERIAL)
         if _sw28 == MATERIAL_STEEL:
-            dmg = cdiv(dmg, 4)
+            dmg = dmg // 4
         elif _sw28 == MATERIAL_MITHRIL:
-            dmg = cdiv(dmg, 6)
+            dmg = dmg // 6
         elif _sw28 == MATERIAL_IRON:
-            dmg = cdiv(dmg, 3)
+            dmg = dmg // 3
         elif _sw28 == MATERIAL_STONE:
-            dmg = cdiv(dmg, 2)
+            dmg = dmg // 2
         elif _sw28 == MATERIAL_DIAMOND:
-            dmg = cdiv(dmg, 10)
+            dmg = dmg // 10
         if dmg <= 0:
             dmg = 1
         if obj_extra_flagged(obj, extra_flag.unbreakable):
@@ -5256,7 +5258,7 @@ def handle_spiral(g: GameWorld, ch: char_data, vict: char_data | None, skill: in
         prob = skill
         perc = axion_dice(g, 0)
         index -= handle_speed(g, ch, vict)
-        avo = cdiv(index, 4)
+        avo = index // 4
         pry, blk, dge = handle_defense(g, vict)
         if avo > 0 and avo < 70:
             prob -= avo
@@ -5265,7 +5267,7 @@ def handle_spiral(g: GameWorld, ch: char_data, vict: char_data | None, skill: in
         pry, blk, dge, prob = tech_handle_posmodifier(vict, pry, blk, dge, prob)
         if not tech_handle_zanzoken(g, ch, vict, "Spiral Comet Blast"):
             pcost(g, ch, amount, 0)
-            pcost(g, vict, 0, cdiv(getEffMaxPL(g, vict), 200))
+            pcost(g, vict, 0, getEffMaxPL(g, vict) // 200)
             return
         if prob < perc:
             if (getCurST(g, vict)) > 0:
@@ -5299,7 +5301,7 @@ def handle_spiral(g: GameWorld, ch: char_data, vict: char_data | None, skill: in
                     )
                     pcost(g, ch, amount, 0)
                     dmg = damtype(g, ch, 10, skill, 0.05)
-                    dmg = cdiv(dmg, 4)
+                    dmg = dmg // 4
                     hurt(g, 0, 0, ch, vict, None, dmg, 1)
                     return
                 if dge > rand_number(g, 1, 130):
@@ -5521,7 +5523,7 @@ def handle_spiral(g: GameWorld, ch: char_data, vict: char_data | None, skill: in
                 vict,
                 act_target(act_to.notvict),
             )
-            dmg = cdiv(dmg, 2)
+            dmg = dmg // 2
             dam_eq_loc(g, vict, 1)
             hurt(g, 0, 190, ch, vict, None, dmg, 1)
         elif _sw36 == 5:
@@ -5552,7 +5554,7 @@ def handle_spiral(g: GameWorld, ch: char_data, vict: char_data | None, skill: in
                 vict,
                 act_target(act_to.notvict),
             )
-            dmg = cdiv(dmg, 2)
+            dmg = dmg // 2
             dam_eq_loc(g, vict, 2)
             hurt(g, 1, 190, ch, vict, None, dmg, 1)
         pcost(g, ch, amount, 0)
@@ -6835,7 +6837,7 @@ def _saiyan_gain(g: GameWorld, ch: char_data, vict: char_data | None) -> None:
     if char_is_npc(ch):
         return
 
-    if getEffMaxPL(g, vict) < cdiv(getEffMaxPL(g, ch), 10):
+    if getEffMaxPL(g, vict) < getEffMaxPL(g, ch) // 10:
         weak = True
 
     for above, lo, hi in _SAIYAN_BLOOD:
@@ -6844,7 +6846,7 @@ def _saiyan_gain(g: GameWorld, ch: char_data, vict: char_data | None) -> None:
             break
 
     if char_is_bio(ch) and (char_get_genome(ch, 0) == 2 or char_get_genome(ch, 1) == 2):
-        gain = cdiv(gain, 2)
+        gain = gain // 2
     if rand_number(g, 1, 22) >= 18 and (level == 100 or level_exp(ch, level + 1) - char_get_exp(ch) > 0):
         if weak:
             send_to_char(g, ch, "@D[@YSaiyan @RBlood@D] @WThey are too weak to inspire your saiyan soul!@n\r\n")
@@ -6924,7 +6926,7 @@ def _spar_gain(g: GameWorld, ch: char_data | None, vict: char_data | None, type_
 
     if ch is not None and not char_is_npc(ch):
         assert vict is not None
-        if dmg > cdiv(getEffMaxPL(g, vict), 10):
+        if dmg > getEffMaxPL(g, vict) // 10:
             chance = rand_number(g, 20, 100)
         else:
             chance = rand_number(g, 1, 75)
@@ -6932,7 +6934,7 @@ def _spar_gain(g: GameWorld, ch: char_data | None, vict: char_data | None, type_
         chance = _relaxed(ch, chance)
 
         gravity = room_get_gravity(g, ch.in_room)
-        gmult = char_get_level(ch) * (cdiv(gravity, 5) + 6)
+        gmult = char_get_level(ch) * (gravity // 5 + 6)
 
         sh = char_get_equipment(ch, WEAR_SH)
         if sh is not None and obj_get_vnum(g, sh) == obj_vnum(1127):
@@ -7018,7 +7020,7 @@ def _spar_gain(g: GameWorld, ch: char_data | None, vict: char_data | None, type_
                 )
 
     if vict is not None and ch is not None and not char_is_npc(vict) and not char_is_npc(ch):
-        if dmg > cdiv(getEffMaxPL(g, vict), 4):
+        if dmg > getEffMaxPL(g, vict) // 4:
             chance = rand_number(g, 1, 100)
         else:
             chance = rand_number(g, 1, 70)
@@ -7026,7 +7028,7 @@ def _spar_gain(g: GameWorld, ch: char_data | None, vict: char_data | None, type_
         chance = _relaxed(vict, chance)
 
         gravity = room_get_gravity(g, ch.in_room)
-        gmult = char_get_level(vict) * (cdiv(gravity, 5) + 6)
+        gmult = char_get_level(vict) * (gravity // 5 + 6)
         if room_flagged(g, vict.in_room, room_flag.workout) or room_flagged(g, ch.in_room, room_flag.hbtc):
             gmult = int(gmult * (1.75 if _in_hbtc(g, vict.in_room) else 1.25))
             st = large_rand(g, int(gmult * 0.8), int(gmult * 1.2))

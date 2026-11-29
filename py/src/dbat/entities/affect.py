@@ -76,7 +76,6 @@ from dbat.entities.character_utils import (
 )
 from dbat.flag_set import flag_count, flag_set
 from dbat.structs import GameWorld, affected_type, char_data
-from dbat.util.cint import cdiv
 from dbat.util.log import mud_log
 
 __all__ = [
@@ -294,11 +293,11 @@ def affect_join(
             if add_dur:
                 af.duration += hjp.duration
             if avg_dur:
-                af.duration = cdiv(af.duration, 2)
+                af.duration = af.duration // 2
             if add_mod:
                 af.modifier += hjp.modifier
             if avg_mod:
-                af.modifier = cdiv(af.modifier, 2)
+                af.modifier = af.modifier // 2
             affect_remove(g, ch, hjp)
             affect_to_char(g, ch, af)
             return

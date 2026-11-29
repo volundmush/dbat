@@ -72,7 +72,7 @@ from dbat.entities.character_utils import (
 from dbat.net.messages import act, act_target
 from dbat.structs import GameWorld, char_data, obj_data, transform_bonus
 from dbat.systems.transformations import base_form, oozaru_form
-from dbat.util.cint import cdiv, int64
+from dbat.util.cint import int64
 from dbat.util.log import mud_log
 from dbat.util.rng import dice
 from dbat.util.stringutils import add_commas, str_eq_nocase
@@ -157,7 +157,7 @@ def set_height_and_weight_by_race(g: GameWorld, ch: char_data) -> None:
     mod = dice(g, 2, heightdie)
     ch.height = height[sex] + mod
     mod *= weightfac
-    mod = cdiv(mod, 100)
+    mod = mod // 100
     ch.weight = weight[sex] + mod
 
 
@@ -454,10 +454,9 @@ def race_soft_cap_type(ch: char_data) -> int:
 
 def _calc_tier(ch: char_data) -> int:
     """(character_utils.cpp's calcTier())"""
-    from dbat.util.cint import cdiv, cmod
 
-    tier = cdiv(ch.level, 10)
-    if cmod(ch.level, 10) == 0:
+    tier = ch.level // 10
+    if ch.level % 10 == 0:
         tier -= 1
     return min(max(tier, 0), 9)
 

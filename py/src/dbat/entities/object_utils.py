@@ -32,7 +32,7 @@ from dbat.entities.accessors import (
 )
 from dbat.flag_set import flag_set
 from dbat.structs import GameWorld, extra_descr_data, obj_data, obj_spellbook_spell, obj_vnum
-from dbat.util.cint import cdiv, int32, nn
+from dbat.util.cint import int32, nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
@@ -235,13 +235,13 @@ def create_money(g: GameWorld, amount: int) -> obj_data | None:
         if amount < 10:
             descr.description = str_format("There is {:d} zenni.", amount)
         elif amount < 100:
-            descr.description = str_format("There is about {:d} zenni.", 10 * cdiv(amount, 10))
+            descr.description = str_format("There is about {:d} zenni.", 10 * (amount // 10))
         elif amount < 1000:
-            descr.description = str_format("It looks to be about {:d} zenni.", 100 * cdiv(amount, 100))
+            descr.description = str_format("It looks to be about {:d} zenni.", 100 * (amount // 100))
         elif amount < 100000:
             descr.description = str_format(
                 "You guess there is, maybe, {:d} zenni.",
-                1000 * (cdiv(amount, 1000) + rand_number(g, 0, cdiv(amount, 1000))),
+                1000 * (amount // 1000 + rand_number(g, 0, amount // 1000)),
             )
         else:
             descr.description = "There are is LOT of zenni."

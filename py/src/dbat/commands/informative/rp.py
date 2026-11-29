@@ -95,7 +95,7 @@ from dbat.structs import GameWorld, char_data, obj_data
 from dbat.systems.races import race_can_be_mimiced, race_name, race_valid_sex
 from dbat.systems.search import search_target
 from dbat.util.args import skip_spaces, take_arg
-from dbat.util.cint import cdiv, nn
+from dbat.util.cint import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import axion_dice, rand_number
@@ -179,7 +179,7 @@ def do_mimic(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
     prob = char_get_skill(ch, SKILL_MIMIC)
     perc = axion_dice(g, 0)
-    mult = float(cdiv(1, prob))  # quirk: whole numbers, so it's free unless the skill is 1
+    mult = float(1 // prob)  # quirk: whole numbers, so it's free unless the skill is 1
     cost = int(getMaxKI(g, ch) * mult)
 
     if race == char_get_mimic(ch):

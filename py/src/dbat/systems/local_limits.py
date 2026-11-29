@@ -259,7 +259,7 @@ from dbat.structs import GameWorld, char_data, flag_set, id_list, obj_data, obj_
 from dbat.systems.class_ import advance_level, level_exp
 from dbat.systems.fight import death_cry, die, group_gain, mutant_limb_regen, solo_gain, stop_fighting, update_pos
 from dbat.util.cfloat import long_double_times
-from dbat.util.cint import cdiv, int32, int64, nn
+from dbat.util.cint import int32, int64, nn
 from dbat.util.formatting import str_format
 from dbat.util.log import log_death_trap, mud_log, mudlog
 from dbat.util.rng import axion_dice, rand_number
@@ -657,35 +657,35 @@ def _mana_gain(g: GameWorld, ch: char_data) -> int:
     """manapoint gain pr. game hour"""
     gain = 0
     if char_is_npc(ch):
-        gain = cdiv(getMaxKI(g, ch), 70)  # Neat and fast
+        gain = getMaxKI(g, ch) // 70  # Neat and fast
     else:
         if _in_regen_room(g, ch):
             if char_is_konatsu(ch):
-                gain = cdiv(getMaxKI(g, ch), 12)
+                gain = getMaxKI(g, ch) // 12
             if char_is_mutant(ch):
-                gain = cdiv(getMaxKI(g, ch), 11)
+                gain = getMaxKI(g, ch) // 11
             if char_is_arlian(ch):
-                gain = cdiv(getMaxKI(g, ch), 30)
+                gain = getMaxKI(g, ch) // 30
             if not char_is_konatsu(ch) and not char_is_mutant(ch):
-                gain = cdiv(getMaxKI(g, ch), 10)
+                gain = getMaxKI(g, ch) // 10
         elif not room_flagged(g, char_get_in_room(ch), room_flag.regen):
             if char_is_konatsu(ch):
-                gain = cdiv(getMaxKI(g, ch), 15)
+                gain = getMaxKI(g, ch) // 15
             if char_is_mutant(ch):
-                gain = cdiv(getMaxKI(g, ch), 13)
+                gain = getMaxKI(g, ch) // 13
             if not char_is_konatsu(ch) and not char_is_mutant(ch):
-                gain = cdiv(getMaxKI(g, ch), 12)
+                gain = getMaxKI(g, ch) // 12
             if room_flagged(g, char_get_in_room(ch), room_flag.bedroom):
                 gain = _plus(gain, gain * 0.25)
             if char_is_arlian(ch):
-                gain = cdiv(getMaxKI(g, ch), 40)
+                gain = getMaxKI(g, ch) // 40
         # Position calculations
         pos = char_get_position(ch)
         sits = char_get_sits(g, ch)
         if pos == POS_STANDING:
-            gain = gain + cdiv(gain, 2) if _standing_hoshijin_bonus(ch) else cdiv(gain, 4)
+            gain = gain + gain // 2 if _standing_hoshijin_bonus(ch) else gain // 4
         elif pos == POS_FIGHTING:
-            gain = cdiv(gain, 4)
+            gain = gain // 4
         elif pos == POS_SLEEPING:
             if sits is None:
                 gain *= 2
@@ -699,7 +699,7 @@ def _mana_gain(g: GameWorld, ch: char_data) -> int:
                 gain *= 3
         elif pos == POS_RESTING:
             if sits is None:
-                gain += cdiv(gain, 2)
+                gain += gain // 2
             elif _sits_on(g, ch, 19090) and not char_is_arlian(ch):
                 gain *= 2
                 gain = _plus(gain, gain * 0.1)
@@ -710,7 +710,7 @@ def _mana_gain(g: GameWorld, ch: char_data) -> int:
                 gain *= 2
         elif pos == POS_SITTING:
             if sits is None:
-                gain += cdiv(gain, 4)
+                gain += gain // 4
             elif _sits_on(g, ch, 19090):
                 gain = _plus(gain, gain * 0.6)
             elif _sits_on(g, ch, 19092):
@@ -732,26 +732,26 @@ def _mana_gain(g: GameWorld, ch: char_data) -> int:
 
     concentration = char_get_skill(ch, SKILL_CONCENTRATION)
     if concentration >= 100:
-        gain += cdiv(gain, 2)
+        gain += gain // 2
     elif concentration >= 75:
-        gain += cdiv(gain, 4)
+        gain += gain // 4
     elif concentration >= 50:
-        gain += cdiv(gain, 6)
+        gain += gain // 6
     elif concentration >= 25:
-        gain += cdiv(gain, 8)
+        gain += gain // 8
     elif 0 < concentration < 25:
-        gain += cdiv(gain, 10)
+        gain += gain // 10
 
     if char_aff_flagged(ch, aff_flag.bless):
         gain *= 2
     if char_aff_flagged(ch, aff_flag.curse):
-        gain = cdiv(gain, 5)
+        gain = gain // 5
     if char_get_foodr(ch) > 0 and rand_number(g, 1, 2) == 2:
         char_set_foodr(ch, char_get_foodr(ch) - 1)
     if not char_is_npc(ch) and char_prf_flagged(g, ch, pref_flag.hints) and rand_number(g, 1, 5) == 5:
         hint_system(g, ch, 0)
     if char_aff_flagged(ch, aff_flag.poison):
-        gain = cdiv(gain, 4)
+        gain = gain // 4
     if cook_element(g, char_get_in_room(ch)) == 1:
         gain *= 2
     return gain
@@ -761,30 +761,30 @@ def _hit_gain(g: GameWorld, ch: char_data) -> int:
     """Hitpoint gain pr. game hour"""
     gain = 0
     if char_is_npc(ch):
-        gain = cdiv(getEffMaxPL(g, ch), 70)  # Neat and fast
+        gain = getEffMaxPL(g, ch) // 70  # Neat and fast
     else:
         if _in_regen_room(g, ch):
             if char_is_human(ch):
-                gain = cdiv(getEffMaxPL(g, ch), 20)
+                gain = getEffMaxPL(g, ch) // 20
             if char_is_arlian(ch):
-                gain = cdiv(getEffMaxPL(g, ch), 30)
+                gain = getEffMaxPL(g, ch) // 30
             if char_is_namek(ch):
-                gain = cdiv(getEffMaxPL(g, ch), 2)
+                gain = getEffMaxPL(g, ch) // 2
             if char_is_mutant(ch):
-                gain = cdiv(getEffMaxPL(g, ch), 11)
+                gain = getEffMaxPL(g, ch) // 11
             if not char_is_human(ch) and not char_is_namek(ch) and not char_is_mutant(ch):
-                gain = cdiv(getEffMaxPL(g, ch), 10)
+                gain = getEffMaxPL(g, ch) // 10
         elif not room_flagged(g, char_get_in_room(ch), room_flag.regen):
             if char_is_human(ch):
-                gain = cdiv(getEffMaxPL(g, ch), 30)
+                gain = getEffMaxPL(g, ch) // 30
             if char_is_namek(ch):
-                gain = cdiv(getEffMaxPL(g, ch), 4)
+                gain = getEffMaxPL(g, ch) // 4
             if char_is_mutant(ch):
-                gain = cdiv(getEffMaxPL(g, ch), 16)
+                gain = getEffMaxPL(g, ch) // 16
             if char_is_arlian(ch):
-                gain = cdiv(getEffMaxPL(g, ch), 40)
+                gain = getEffMaxPL(g, ch) // 40
             if not char_is_human(ch) and not char_is_namek(ch) and not char_is_mutant(ch):
-                gain = cdiv(getEffMaxPL(g, ch), 15)
+                gain = getEffMaxPL(g, ch) // 15
             if room_flagged(g, char_get_in_room(ch), room_flag.bedroom):
                 gain = _plus(gain, gain * 0.25)
         # Position calculations
@@ -793,13 +793,13 @@ def _hit_gain(g: GameWorld, ch: char_data) -> int:
         absorber = char_is_android(ch) and char_plr_flagged(ch, player_flag.absorb)
         if pos == POS_STANDING:
             if not _standing_hoshijin_bonus(ch):
-                gain = cdiv(gain, 4)
+                gain = gain // 4
             elif absorber:
-                gain = cdiv(gain, 3)
+                gain = gain // 3
             else:
-                gain += cdiv(gain, 2)
+                gain += gain // 2
         elif pos == POS_FIGHTING:
-            gain = cdiv(gain, 4)
+            gain = gain // 4
         elif pos == POS_SLEEPING:
             if char_is_arlian(ch):
                 gain *= 3
@@ -812,7 +812,7 @@ def _hit_gain(g: GameWorld, ch: char_data) -> int:
                 gain *= 3
         elif pos == POS_RESTING:
             if sits is None:
-                gain += cdiv(gain, 2)
+                gain += gain // 2
             elif absorber:
                 gain = _times(gain, 1.5)
             elif _sits_on(g, ch, 19090) and not char_is_arlian(ch):
@@ -821,7 +821,7 @@ def _hit_gain(g: GameWorld, ch: char_data) -> int:
                 gain *= 2
         elif pos == POS_SITTING:
             if sits is None:
-                gain += cdiv(gain, 4)
+                gain += gain // 4
             elif absorber:
                 gain = _times(gain, 0.5)
             elif _sits_on(g, ch, 19090) and not char_is_arlian(ch):
@@ -835,7 +835,7 @@ def _hit_gain(g: GameWorld, ch: char_data) -> int:
     if char_aff_flagged(ch, aff_flag.bless):
         gain *= 2
     if char_aff_flagged(ch, aff_flag.curse):
-        gain = cdiv(gain, 5)
+        gain = gain // 5
     # Fury Mode Loss for halfbreeds
     if char_plr_flagged(ch, player_flag.fury):
         send_to_char(
@@ -843,11 +843,11 @@ def _hit_gain(g: GameWorld, ch: char_data) -> int:
         )
         char_plr_set(ch, player_flag.fury, False)
     if char_aff_flagged(ch, aff_flag.poison):
-        gain = cdiv(gain, 4)
+        gain = gain // 4
     if cook_element(g, char_get_in_room(ch)) == 1:
         gain *= 2
     if not char_is_npc(ch) and char_plr_flagged(ch, player_flag.absorb):
-        gain = cdiv(gain, 8)
+        gain = gain // 8
     if char_get_regen(ch) > 0:
         gain = _plus(gain, (gain * 0.01) * char_get_regen(ch))
     return gain
@@ -857,20 +857,20 @@ def _move_gain(g: GameWorld, ch: char_data) -> int:
     """move gain pr. game hour"""
     gain = 0
     if char_is_npc(ch):
-        gain = cdiv(getMaxST(g, ch), 70)  # Neat and fast
+        gain = getMaxST(g, ch) // 70  # Neat and fast
     else:
         if _in_regen_room(g, ch):
             if char_is_mutant(ch):
-                gain = cdiv(getMaxST(g, ch), 7)
+                gain = getMaxST(g, ch) // 7
             if char_is_arlian(ch):
-                gain = cdiv(getMaxST(g, ch), 4)
+                gain = getMaxST(g, ch) // 4
             if not char_is_mutant(ch):
-                gain = cdiv(getMaxST(g, ch), 6)
+                gain = getMaxST(g, ch) // 6
         elif not room_flagged(g, char_get_in_room(ch), room_flag.regen):
             if char_is_mutant(ch):
-                gain = cdiv(getMaxST(g, ch), 9)
+                gain = getMaxST(g, ch) // 9
             if not char_is_mutant(ch):
-                gain = cdiv(getMaxST(g, ch), 8)
+                gain = getMaxST(g, ch) // 8
             if room_flagged(g, char_get_in_room(ch), room_flag.bedroom):
                 gain = _plus(gain, gain * 0.25)
         # Position calculations
@@ -878,9 +878,9 @@ def _move_gain(g: GameWorld, ch: char_data) -> int:
         sits = char_get_sits(g, ch)
         arlian = char_is_arlian(ch)
         if pos == POS_STANDING:
-            gain = gain + cdiv(gain, 2) if _standing_hoshijin_bonus(ch) else cdiv(gain, 4)
+            gain = gain + gain // 2 if _standing_hoshijin_bonus(ch) else gain // 4
         elif pos == POS_FIGHTING:
-            gain = cdiv(gain, 4)
+            gain = gain // 4
         elif pos == POS_SLEEPING:
             if sits is None:
                 gain *= 2
@@ -894,7 +894,7 @@ def _move_gain(g: GameWorld, ch: char_data) -> int:
                 gain *= 3
         elif pos == POS_RESTING:
             if sits is None:
-                gain += cdiv(gain, 2)
+                gain += gain // 2
             elif _sits_on(g, ch, 19090) and not arlian:
                 gain = _plus(gain, gain * 1.1)
             elif _sits_on(g, ch, 19091) and not arlian:
@@ -903,13 +903,13 @@ def _move_gain(g: GameWorld, ch: char_data) -> int:
                 gain += gain
         elif pos == POS_SITTING:
             if sits is None:
-                gain += cdiv(gain, 4)
+                gain += gain // 4
             elif _sits_on(g, ch, 19090) and not arlian:
                 gain = _plus(gain, gain * 0.6)
             elif _sits_on(g, ch, 19091) and not arlian:
                 gain = _plus(gain, gain * 0.8)
             else:
-                gain += cdiv(gain, 2)
+                gain += gain // 2
 
     gain = _weather_and_place(g, ch, gain, 2)
     if char_is_namek(ch):
@@ -918,12 +918,12 @@ def _move_gain(g: GameWorld, ch: char_data) -> int:
     if char_aff_flagged(ch, aff_flag.bless):
         gain *= 2
     if char_aff_flagged(ch, aff_flag.curse):
-        gain = cdiv(gain, 5)
+        gain = gain // 5
     if char_aff_flagged(ch, aff_flag.poison):
-        gain = cdiv(gain, 4)
+        gain = gain // 4
     if not calcGravCost(g, ch, 0):
         send_to_char(g, ch, "This gravity is wearing you out!\r\n")
-        gain = cdiv(gain, 4)
+        gain = gain // 4
     if room_flagged(g, char_get_in_room(ch), room_flag.aura):
         gain = getMaxST(g, ch) - getCurST(g, ch)
     if cook_element(g, char_get_in_room(ch)) == 1:
@@ -1276,7 +1276,7 @@ def _sleep_and_kaioken(g: GameWorld, i: char_data) -> None:
             char_set_sleeptime(i, 8)
     if char_get_kaioken(i) > 0:
         improve_skill(g, i, SKILL_KAIOKEN, -1)
-        if char_get_skill(i, SKILL_KAIOKEN) < rand_number(g, 1, x) or getCurST(g, i) <= cdiv(getMaxST(g, i), 10):
+        if char_get_skill(i, SKILL_KAIOKEN) < rand_number(g, 1, x) or getCurST(g, i) <= getMaxST(g, i) // 10:
             remove_kaioken(g, i, 2)
 
 
@@ -1299,12 +1299,12 @@ def _swim(g: GameWorld, i: char_data) -> None:
         None,
         act_target(act_to.room),
     )
-    if getCurPL(g, i) - cdiv(getEffMaxPL(g, i), 3) <= 0:
+    if getCurPL(g, i) - getEffMaxPL(g, i) // 3 <= 0:
         act(g, "@rYou drown!@n", True, i, None, None, act_target(act_to.actor))
         act(g, "@R$n@r drowns!@n", True, i, None, None, act_target(act_to.room))
         die(g, i, None)
     else:
-        decCurHealth(g, i, cdiv(getEffMaxPL(g, i), 3), 0)
+        decCurHealth(g, i, getEffMaxPL(g, i) // 3, 0)
 
 
 def _breathe(g: GameWorld, i: char_data, space: bool) -> None:
@@ -1312,14 +1312,14 @@ def _breathe(g: GameWorld, i: char_data, space: bool) -> None:
     if space:
         ki_holds = float(getCurKI(g, i) - _mana_gain(g, i)) > getMaxKI(g, i) * 0.005
     else:
-        ki_holds = getCurKI(g, i) - _mana_gain(g, i) > cdiv(getMaxKI(g, i), 200)
+        ki_holds = getCurKI(g, i) - _mana_gain(g, i) > getMaxKI(g, i) // 200
     if ki_holds:
         send_to_char(g, i, "Your ki holds an atmosphere around you.\r\n")
         decCurKI(g, i, _mana_gain(g, i) + getPercentOfMaxKI(g, i, 0.005), 0)
     elif float(getCurPL(g, i) - _hit_gain(g, i)) > getEffMaxPL(g, i) * 0.05:
         send_to_char(g, i, "You struggle trying to hold your breath!\r\n")
         decCurHealth(g, i, _hit_gain(g, i) + getPercentOfMaxHealth(g, i, 0.05), 0)
-    elif getCurPL(g, i) <= cdiv(getEffMaxPL(g, i), 20):
+    elif getCurPL(g, i) <= getEffMaxPL(g, i) // 20:
         send_to_char(g, i, "You have drowned!\r\n")
         if space:
             decCurHealthPercent(g, i, 1, 1)

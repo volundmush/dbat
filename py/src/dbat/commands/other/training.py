@@ -217,7 +217,7 @@ from dbat.systems.fight import group_bonus, set_fighting
 from dbat.systems.search import get_obj_in_list_vis, search_target
 from dbat.systems.weather import oozaru_transform
 from dbat.util.args import take_arg
-from dbat.util.cint import cdiv, int32, int64, nn
+from dbat.util.cint import int32, int64, nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.rng import axion_dice, rand_number
@@ -347,7 +347,7 @@ _GAINS = (
 def _training_difficulty(g: GameWorld, ch: char_data, total: int) -> int:
     """0 for too easy to count, or 1 + the row of _GAINS"""
     pl = getEffMaxPL(g, ch)
-    return sum(1 for t in (cdiv(pl, 8), cdiv(pl, 4), cdiv(pl, 2), pl, pl * 2) if total > t)
+    return sum(1 for t in (pl // 8, pl // 4, pl // 2, pl, pl * 2) if total > t)
 
 
 def _stat_cap(ch: char_data) -> int:
@@ -396,7 +396,7 @@ def do_train(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         send_to_char(g, ch, "@G{} begins to instruct you in training technique.@n\r\n", char_sensei_name(ch))
 
     bonus = _training_difficulty(g, ch, total)
-    cost = cdiv(total, 25) + cdiv(getMaxST(g, ch), 60) if sensei else cdiv(total, 20) + cdiv(getMaxST(g, ch), 50)
+    cost = total // 25 + getMaxST(g, ch) // 60 if sensei else total // 20 + getMaxST(g, ch) // 50
     if char_get_bonuses(ch, BONUS_HARDWORKER):
         cost = int(cost - cost * 0.25)
     if char_get_relax_count(ch) >= 464:
@@ -426,13 +426,13 @@ def do_train(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         if getCurKI(g, ch) < cost:
             send_to_char(g, ch, "You do not have enough ki with the current weight worn and gravity!\r\n")
             return
-        plus = int32(cdiv((cdiv(total, 20) + cdiv(getMaxKI(g, ch), 50)) * 100, getMaxKI(g, ch)))
+        plus = int32((total // 20 + getMaxKI(g, ch) // 50) * 100 // getMaxKI(g, ch))
         decCurKI(g, ch, cost, 0)
     else:
         if getCurST(g, ch) < cost:
             send_to_char(g, ch, "You do not have enough stamina with the current weight worn and gravity!\r\n")
             return
-        plus = int32(cdiv((cdiv(total, 20) + cdiv(getMaxST(g, ch), 50)) * 100, getMaxST(g, ch)))
+        plus = int32((total // 20 + getMaxST(g, ch) // 50) * 100 // getMaxST(g, ch))
         decCurST(g, ch, cost, 0)
 
     reveal_hiding(g, ch, 0)
@@ -512,12 +512,12 @@ def do_potential(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
     if refusal:
         send_to_char(g, ch, refusal)
         return
-    boost = cdiv(char_get_skill(ch, SKILL_POTENTIAL), 2)
+    boost = char_get_skill(ch, SKILL_POTENTIAL) // 2
     char_plr_set(vict, player_flag.pr, True)
-    gainBasePL(vict, cdiv(getBasePL(vict), 100) * boost, False)
+    gainBasePL(vict, getBasePL(vict) // 100 * boost, False)
     if char_is_halfbreed(vict):
-        gainBaseKI(vict, cdiv(getBaseKI(vict), 100) * boost, False)
-        gainBaseST(vict, cdiv(getBaseST(vict), 100) * boost, False)
+        gainBaseKI(vict, getBaseKI(vict) // 100 * boost, False)
+        gainBaseST(vict, getBaseST(vict) // 100 * boost, False)
     reveal_hiding(g, ch, 0)
     act_triple(
         g,
@@ -550,7 +550,7 @@ def _exercise_cost(ch: char_data, gravity: int, wrap: Callable[[int], int], weig
         cost = wrap(cost + gravity * ((gravity * 2) + char_get_level(ch)))
     else:
         cost = wrap(cost + gravity * char_get_level(ch))
-    cost = wrap(cost + weight * cdiv(gravity + 1, 5))
+    cost = wrap(cost + weight * ((gravity + 1) // 5))
     cost = wrap(cost + _HEAVY_GRAVITY.get(gravity, 0))
     if cost < weight:
         cost = wrap(weight)
@@ -652,13 +652,13 @@ def _challenge(
 ) -> int:
     """bonus, as the challenge makes it. what is "This gravity is" or the like; ellipsis ends the easy ones and the
     just right"""
-    row = next((r for r in _CHALLENGES if (cost >= cdiv(most, r[0]) if r[1] else cost < cdiv(most, r[0]))), None)
+    row = next((r for r in _CHALLENGES if (cost >= most // r[0] if r[1] else cost < most // r[0])), None)
     if row is None:
         send_to_char(g, ch, "This gravity is just perfect for you{}\r\n", ellipsis)  # quirk: meditating, too
         return wrap(bonus * 4)
     _, _, mult, how, has_ellipsis = row
     send_to_char(g, ch, "{} {}{}\r\n", what, how, ellipsis if has_ellipsis else "")
-    return wrap(bonus * mult) if mult > 0 else cdiv(bonus, -mult)
+    return wrap(bonus * mult) if mult > 0 else bonus // -mult
 
 
 def _place_bonus(g: GameWorld, ch: char_data, bonus: int, workout_least: int, wrap: Callable[[int], int]) -> int:
@@ -753,9 +753,9 @@ def do_situp(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if is_soft_cap(ch, 2, 1.0):
         bonus = 0
     bonus = _place_bonus(g, ch, bonus, 0, int32)  # quirk: 0, so a workout room never lifts the least
-    bonus += cdiv(char_get_level(ch), 20)
+    bonus += char_get_level(ch) // 20
     if char_is_namek(ch):
-        bonus -= cdiv(bonus, 4)
+        bonus -= bonus // 4
     if char_get_bonuses(ch, BONUS_HARDWORKER):
         bonus = int(bonus + bonus * 0.5)
     if char_get_bonuses(ch, BONUS_LONER):
@@ -791,9 +791,9 @@ def do_pushup(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     if is_soft_cap(ch, 0, 1.0):
         bonus = 0
     bonus = _place_bonus(g, ch, bonus, 1, int32)
-    bonus += cdiv(char_get_level(ch), 20)
+    bonus += char_get_level(ch) // 20
     if char_is_namek(ch):
-        bonus -= cdiv(bonus, 4)
+        bonus -= bonus // 4
     if char_get_bonuses(ch, BONUS_HARDWORKER):
         bonus = int(bonus + bonus * 0.5)
     if char_get_bonuses(ch, BONUS_LONER):
@@ -960,19 +960,19 @@ def do_meditate(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 
     tier = _GRAVITIES.get(gravity)
     bonus = _roll(g, tier.mind_lo, tier.mind_hi) if tier is not None else 0
-    bonus += cdiv(weight + 1, 500) + 1
+    bonus += (weight + 1) // 500 + 1
     bonus = _challenge(g, ch, bonus, cost, getMaxKI(g, ch), "The object weight and gravity are", "....", int64)
     if is_soft_cap(ch, 1, 1.0):
         bonus = 0
     bonus = _place_bonus(g, ch, bonus, 1, int64)
     if bonus != 1 and char_is_demon(ch) and rand_number(g, 1, 100) >= 80:
         send_to_char(
-            g, ch, "Your spirit magnifies the strength of your body! @D[@G+{}@D]@n\r\n", add_commas(cdiv(bonus, 2))
+            g, ch, "Your spirit magnifies the strength of your body! @D[@G+{}@D]@n\r\n", add_commas(bonus // 2)
         )
-        gainBasePL(ch, cdiv(bonus, 2), False)
-    bonus += cdiv(char_get_level(ch), 20)
+        gainBasePL(ch, bonus // 2, False)
+    bonus += char_get_level(ch) // 20
     if char_is_namek(ch):
-        bonus += cdiv(bonus, 2)
+        bonus += bonus // 2
     if char_get_bonuses(ch, BONUS_LONER):
         bonus = int(bonus + bonus * 0.1)
     send_to_char(g, ch, "You feel your spirit grow stronger @D[@G+{}@D]@n.\r\n", add_commas(bonus))
@@ -1017,7 +1017,7 @@ def _absorbed_gain(g: GameWorld, ch: char_data, leader: char_data, what: str, ne
     if rand_number(g, 1, 8) < 6:
         return None
     level = char_get_level(ch)
-    gain = rand_number(g, cdiv(level, 2), level * 3) + level * 18
+    gain = rand_number(g, level // 2, level * 3) + level * 18
     if level > 30:
         gain += rand_number(g, level * 2, level * 4) + level * 50
     if level > 60:
@@ -1042,19 +1042,19 @@ def _absorb(g: GameWorld, ch: char_data) -> None:
     target = char_get_absorbing(g, ch)
     if (
         target is not None
-        and getCurST(g, target) < cdiv(getMaxST(g, ch), 15)
-        and getCurKI(g, target) < cdiv(getMaxKI(g, ch), 15)
+        and getCurST(g, target) < getMaxST(g, ch) // 15
+        and getCurKI(g, target) < getMaxKI(g, ch) // 15
     ):
         _stop_absorbing(g, ch, target, "they don't have enough for you to take")
     target = char_get_absorbing(g, ch)
     if target is None or rand_number(g, 1, 9) < 6:
         return
-    if not (getCurST(g, target) > cdiv(getMaxST(g, ch), 15) or getCurKI(g, target) > cdiv(getMaxKI(g, ch), 15)):
+    if not (getCurST(g, target) > getMaxST(g, ch) // 15 or getCurKI(g, target) > getMaxKI(g, ch) // 15):
         return
     incCurKI(g, ch, int(getMaxKI(g, ch) * 0.08), True)
     incCurST(g, ch, int(getMaxST(g, ch) * 0.08), True)
-    decCurKI(g, target, cdiv(getMaxKI(g, ch), 20), 1)
-    decCurST(g, target, cdiv(getMaxST(g, ch), 20), 1)
+    decCurKI(g, target, getMaxKI(g, ch) // 20, 1)
+    decCurST(g, target, getMaxST(g, ch) // 20, 1)
     act(g, "@WYou absorb stamina and ki from @c$N@W!@n", True, ch, None, target, act_target(act_to.actor))
     act(g, "@C$n@W absorbs stamina and ki from you!@n", True, ch, None, target, act_target(act_to.vict))
     send_to_char(g, target, "@wTry 'escape'!@n\r\n")

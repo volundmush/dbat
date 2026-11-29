@@ -58,7 +58,7 @@ from dbat.net.nanny import enter_player_game
 from dbat.net.output import write_to_descriptor, write_to_output
 from dbat.olc.genolc import save_all
 from dbat.structs import GameWorld, char_data, descriptor_data, player_special_data, room_vnum
-from dbat.util.cint import cdiv, cmod, int64
+from dbat.util.cint import int64
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import until_nul
@@ -89,10 +89,10 @@ def copyover_check(g: GameWorld) -> None:
         return  # only if it was aborted
     # Each minute, then every ten seconds of the last minute, then every five of the last thirty
     if left > 59:
-        if cmod(left, 60) == 0:
-            game_info(g, str_format("A copyover will be performed in {:d} minute{}.", cdiv(left, 60),
-                                    "s" if cdiv(left, 60) > 1 else ""))  # fmt: skip
-    elif cmod(left, 10 if left > 29 else 5) == 0:
+        if left % 60 == 0:
+            game_info(g, str_format("A copyover will be performed in {:d} minute{}.", left // 60,
+                                    "s" if left // 60 > 1 else ""))  # fmt: skip
+    elif left % (10 if left > 29 else 5) == 0:
         game_info(g, str_format("A copyover will be performed in {:d} seconds.", left))
 
 

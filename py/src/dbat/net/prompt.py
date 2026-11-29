@@ -65,7 +65,7 @@ from dbat.entities.character_utils import (
 )
 from dbat.structs import GameWorld, descriptor_data
 from dbat.systems.class_ import level_exp
-from dbat.util.cint import cdiv, int32, int64, nn
+from dbat.util.cint import int32, int64, nn
 from dbat.util.formatting import str_format
 from dbat.util.stringutils import CAP, add_commas
 
@@ -278,18 +278,18 @@ def make_prompt(g: GameWorld, d: descriptor_data) -> str:
                         prompt += "@CCharge @D[@g----------@D]@n\n"
                 if char_prf_flagged(g, ch, pref_flag.disperc) and not char_prf_flagged(g, ch, pref_flag.nodec):
                     if char_get_charge(ch) > 0:
-                        perc = cdiv(char_get_charge(ch) * 100, getMaxKI(g, ch))
+                        perc = char_get_charge(ch) * 100 // getMaxKI(g, ch)
                         prompt += str_format("@D[@BCharge@Y: @C{:d}{}@D]@n\n", perc, "%")
                 if char_prf_flagged(g, ch, pref_flag.nodec):
                     if charge > 0:
-                        perc = cdiv(charge * 100, getMaxKI(g, ch))
+                        perc = charge * 100 // getMaxKI(g, ch)
                         prompt += str_format("Ki is charged to {:d} percent.\n", perc)
             if char_aff_flagged(ch, aff_flag.fireshield):
                 prompt += "@D(@rF@RI@YR@rE@RS@YH@rI@RE@YL@rD@D)@n\n"
             if char_aff_flagged(ch, aff_flag.sanctuary):
                 if char_prf_flagged(g, ch, pref_flag.disperc) and not char_prf_flagged(g, ch, pref_flag.nodec):
                     if char_get_barrier(ch) > 0:
-                        perc = cdiv(char_get_barrier(ch) * 100, getMaxKI(g, ch))
+                        perc = char_get_barrier(ch) * 100 // getMaxKI(g, ch)
                         prompt += str_format("@D[@GBarrier@Y: @B{:d}{}@D]@n\n", perc, "%")
                 if not char_prf_flagged(g, ch, pref_flag.nodec) and not char_prf_flagged(g, ch, pref_flag.disperc):
                     if float(char_get_barrier(ch)) >= getMaxKI(g, ch) * 0.75:
@@ -326,7 +326,7 @@ def make_prompt(g: GameWorld, d: descriptor_data) -> str:
                         prompt += "@BBarrier @D[@C--Low-@D]@n\n"
                 if char_prf_flagged(g, ch, pref_flag.nodec):
                     if char_get_barrier(ch) > 0:
-                        perc = cdiv(char_get_barrier(ch) * 100, getMaxKI(g, ch))
+                        perc = char_get_barrier(ch) * 100 // getMaxKI(g, ch)
                         prompt += str_format("A barrier charged to {:d} percent surrounds you.@n\n", perc)
             if not char_prf_flagged(g, ch, pref_flag.disperc):
                 if char_prf_flagged(g, ch, pref_flag.disphp):
@@ -357,11 +357,11 @@ def make_prompt(g: GameWorld, d: descriptor_data) -> str:
                     col = "r"
                 prompt += str_format("@D[@RPL@n@Y: @{}{:d}{}@D]@n", col, int(perc), "@w%")
             if not char_prf_flagged(g, ch, pref_flag.disperc):
-                if char_prf_flagged(g, ch, pref_flag.dispki) and getCurKI(g, ch) > cdiv(getMaxKI(g, ch), 2):
+                if char_prf_flagged(g, ch, pref_flag.dispki) and getCurKI(g, ch) > getMaxKI(g, ch) // 2:
                     prompt += str_format("@D[@CKI@Y: @c{}@D]@n", add_commas(getCurKI(g, ch)))
-                elif char_prf_flagged(g, ch, pref_flag.dispki) and getCurKI(g, ch) > cdiv(getMaxKI(g, ch), 10):
+                elif char_prf_flagged(g, ch, pref_flag.dispki) and getCurKI(g, ch) > getMaxKI(g, ch) // 10:
                     prompt += str_format("@D[@CKI@Y: @y{}@D]@n", add_commas(getCurKI(g, ch)))
-                elif char_prf_flagged(g, ch, pref_flag.dispki) and getCurKI(g, ch) <= cdiv(getMaxKI(g, ch), 10):
+                elif char_prf_flagged(g, ch, pref_flag.dispki) and getCurKI(g, ch) <= getMaxKI(g, ch) // 10:
                     prompt += str_format("@D[@CKI@Y: @r{}@D]@n", add_commas(getCurKI(g, ch)))
             elif char_prf_flagged(g, ch, pref_flag.dispki):
                 power = getCurKI(g, ch)
@@ -371,7 +371,7 @@ def make_prompt(g: GameWorld, d: descriptor_data) -> str:
                     power = 1
                 if maxpower <= 0:
                     maxpower = 1
-                perc = int32(cdiv(power * 100, maxpower))
+                perc = int32(power * 100 // maxpower)
                 if perc > 100:
                     prompt += str_format("@D[@CKI@n@Y: @G{:d}{}@D]@n", perc, "@w%")
                 elif perc >= 70:
@@ -383,11 +383,11 @@ def make_prompt(g: GameWorld, d: descriptor_data) -> str:
                 else:
                     prompt += str_format("@D[@CKI@n@Y: @r{:d}{}@D]@n", perc, "@w%")
             if not char_prf_flagged(g, ch, pref_flag.disperc):
-                if char_prf_flagged(g, ch, pref_flag.dispmove) and getCurST(g, ch) > cdiv(getMaxST(g, ch), 2):
+                if char_prf_flagged(g, ch, pref_flag.dispmove) and getCurST(g, ch) > getMaxST(g, ch) // 2:
                     prompt += str_format("@D[@GSTA@Y: @c{}@D]@n", add_commas(getCurST(g, ch)))
-                elif char_prf_flagged(g, ch, pref_flag.dispmove) and getCurST(g, ch) > cdiv(getMaxST(g, ch), 10):
+                elif char_prf_flagged(g, ch, pref_flag.dispmove) and getCurST(g, ch) > getMaxST(g, ch) // 10:
                     prompt += str_format("@D[@GSTA@Y: @y{}@D]@n", add_commas(getCurST(g, ch)))
-                elif char_prf_flagged(g, ch, pref_flag.dispmove) and getCurST(g, ch) <= cdiv(getMaxST(g, ch), 10):
+                elif char_prf_flagged(g, ch, pref_flag.dispmove) and getCurST(g, ch) <= getMaxST(g, ch) // 10:
                     prompt += str_format("@D[@GSTA@Y: @r{}@D]@n", add_commas(getCurST(g, ch)))
             elif char_prf_flagged(g, ch, pref_flag.dispmove):
                 power = getCurST(g, ch)
@@ -397,7 +397,7 @@ def make_prompt(g: GameWorld, d: descriptor_data) -> str:
                     power = 1
                 if maxpower <= 0:
                     maxpower = 1
-                perc = int32(cdiv(power * 100, maxpower))
+                perc = int32(power * 100 // maxpower)
                 if perc > 100:
                     prompt += str_format("@D[@GSTA@n@Y: @G{:d}{}@D]@n", perc, "@w%")
                 elif perc >= 70:

@@ -117,7 +117,7 @@ from dbat.entities.relocate import obj_to_char
 from dbat.net.messages import act, act_target
 from dbat.structs import GameWorld, affected_type, char_data, obj_data, obj_vnum
 from dbat.systems.fight import update_pos
-from dbat.util.cint import cdiv, int32, nn
+from dbat.util.cint import int32, nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import dice, rand_number
@@ -250,11 +250,11 @@ def mag_affects(g: GameWorld, level: int, ch: char_data | None, victim: char_dat
         to_vict = "You have been blinded!"
     elif spellnum == SPELL_BANE:
         af[0].location = APPLY_ACCURACY
-        af[0].duration = 1 + cdiv(level, 2)
+        af[0].duration = 1 + level // 2
         af[0].modifier = -1
         af[0].bitvector = aff_flag.curse
         af[1].location = APPLY_WILL
-        af[1].duration = 1 + cdiv(level, 2)
+        af[1].duration = 1 + level // 2
         af[1].modifier = -1
         af[1].bitvector = aff_flag.curse
         accum_duration = True
@@ -303,7 +303,7 @@ def mag_affects(g: GameWorld, level: int, ch: char_data | None, victim: char_dat
         to_vict = "Your eyes glow red."
         to_room = "$n's eyes glow red."
     elif spellnum == SPELL_INVISIBLE:
-        af[0].duration = 12 + cdiv(level, 4)
+        af[0].duration = 12 + level // 4
         af[0].modifier = 4
         af[0].location = APPLY_AC
         af[0].bitvector = aff_flag.invisible
@@ -333,7 +333,7 @@ def mag_affects(g: GameWorld, level: int, ch: char_data | None, victim: char_dat
             return
         if char_mob_flagged(victim, mob_flag.nosleep):
             return
-        af[0].duration = 4 + cdiv(level, 4)
+        af[0].duration = 4 + level // 4
         af[0].bitvector = aff_flag.sleep
         if char_get_position(victim) > POS_SLEEPING:
             send_to_char(g, victim, "You feel very sleepy...  Zzzz......\r\n")
@@ -467,7 +467,7 @@ def mag_points(g: GameWorld, level: int, ch: char_data | None, victim: char_data
     elif spellnum == ART_WHOLENESS_OF_BODY:
         healing = int32(getEffMaxPL(g, victim) - getCurPL(g, victim))
         healing = max(0, healing)
-        tmp = int32(cdiv(char_get_ki(nn(ch)), 2))
+        tmp = int32(char_get_ki(nn(ch)) // 2)
         if tmp > healing:
             tmp = healing
         else:
@@ -586,7 +586,7 @@ def mag_affectsv(g: GameWorld, level: int, ch: char_data | None, victim: char_da
         return
 
     if spellnum == SPELL_PARALYZE:
-        af[0].duration = cdiv(level, 2)
+        af[0].duration = level // 2
         af[0].bitvector = aff_flag.paralyze
         accum_duration = False
         to_vict = "You feel your limbs freeze!"
@@ -598,7 +598,7 @@ def mag_affectsv(g: GameWorld, level: int, ch: char_data | None, victim: char_da
         to_vict = "You are in a stunned daze!"
         to_room = "$n is stunned."
     elif spellnum == ART_EMPTY_BODY:
-        af[0].duration = cdiv(char_get_ki(ch), 10)
+        af[0].duration = char_get_ki(ch) // 10
         af[0].bitvector = aff_flag.ethereal
         accum_duration = False
         to_vict = "You switch to the ethereal plane."

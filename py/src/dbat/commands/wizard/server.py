@@ -30,7 +30,6 @@ from dbat.olc.genolc import save_all
 from dbat.structs import GameWorld, char_data
 from dbat.systems.local_limits import run_autowiz
 from dbat.util.args import take_arg
-from dbat.util.cint import cdiv, cmod
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import is_abbrev, parse_int, str_eq_nocase
@@ -135,8 +134,8 @@ def do_copyover(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
                         g,
                         str_format(
                             "A copyover will be performed in {:d} minutes and {:d} seconds.",
-                            cdiv(g.copyover_timer, 60),
-                            cmod(g.copyover_timer, 60),
+                            g.copyover_timer // 60,
+                            g.copyover_timer % 60,
                         ),
                     )
                 else:
@@ -144,8 +143,8 @@ def do_copyover(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
                         g,
                         str_format(
                             "A copyover will be performed in {:d} minute{}.",
-                            cdiv(g.copyover_timer, 60),
-                            "s" if cdiv(g.copyover_timer, 60) > 1 else "",
+                            g.copyover_timer // 60,
+                            "s" if g.copyover_timer // 60 > 1 else "",
                         ),
                     )
             else:

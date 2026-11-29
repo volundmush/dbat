@@ -68,7 +68,7 @@ from dbat.systems.combat import hurt
 from dbat.systems.fight import raw_kill, set_fighting, stop_fighting
 from dbat.systems.search import get_char_vis, search_target
 from dbat.util.args import take_arg
-from dbat.util.cint import cdiv, int32, nn
+from dbat.util.cint import int32, nn
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas, parse_int, search_block, str_eq_nocase
@@ -136,7 +136,7 @@ def do_charge(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     if str_eq_nocase("cancel", arg) and not char_plr_flagged(ch, player_flag.charge):
         send_to_char(g, ch, "You are not even charging!\r\n")
         return
-    if getCurKI(g, ch) < cdiv(getMaxKI(g, ch), 100):
+    if getCurKI(g, ch) < getMaxKI(g, ch) // 100:
         send_to_char(g, ch, "You don't even have enough ki!\r\n")
         return
     amt = parse_int(arg)
@@ -149,7 +149,7 @@ def do_charge(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
             if getCurKI(g, ch) < ((getMaxKI(g, ch) * 0.01) * amt) + 1:
                 diff = int((((getMaxKI(g, ch) * 0.01) * amt) + 1) - getCurKI(g, ch))
             chance = 15
-            chance -= cdiv(char_get_skill(ch, SKILL_SPIRITCONTROL), 10)
+            chance -= char_get_skill(ch, SKILL_SPIRITCONTROL) // 10
             if chance < 10:
                 chance = 10
             elif chance > 15:
@@ -264,7 +264,7 @@ def do_powerup(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     if getCurPL(g, ch) >= getEffMaxPL(g, ch):
         send_to_char(g, ch, "@WYou are already at max!@n")
         return
-    if getCurKI(g, ch) < cdiv(getMaxKI(g, ch), 20):
+    if getCurKI(g, ch) < getMaxKI(g, ch) // 20:
         send_to_char(g, ch, "@WYou do not have enough ki to powerup!@n")
         return
     reveal_hiding(g, ch, 0)

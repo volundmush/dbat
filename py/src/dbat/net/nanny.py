@@ -152,7 +152,7 @@ from dbat.systems.class_ import do_start
 from dbat.systems.races import race_rpp_refund, racial_body_parts
 from dbat.systems.weather import oozaru_revert, oozaru_transform, star_phase
 from dbat.util.args import is_fill_word, is_reserved_word, skip_spaces
-from dbat.util.cint import cdiv, int32, nn
+from dbat.util.cint import int32, nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import rand_number
@@ -371,7 +371,7 @@ def _pay_login_interest(g: GameWorld, ch: char_data, reconnecting: bool) -> None
     if g.LASTINTEREST == 0 or char_get_lastint(ch) >= g.LASTINTEREST:
         return
     diff = int32(g.LASTINTEREST - char_get_lastint(ch))
-    days = max(1, min(3, cdiv(diff, 86400)))
+    days = max(1, min(3, diff // 86400))
     char_set_lastint(ch, g.LASTINTEREST)
     if reconnecting:
         per_day = char_get_bank_interest(ch)
@@ -380,7 +380,7 @@ def _pay_login_interest(g: GameWorld, ch: char_data, reconnecting: bool) -> None
     else:
         if char_get_bank_gold(ch) <= 0:
             return
-        per_day = min(7500, cdiv(char_get_bank_gold(ch), 100) * 2)
+        per_day = min(7500, char_get_bank_gold(ch) // 100 * 2)
     total = int32(per_day * days)
     char_set_bank_gold(ch, char_get_bank_gold(ch) + total)
     send_to_char(g, ch, "Interest happened while you were away, {:d} times.\r\n@cBank Interest@D: @Y{}@n\r\n", days,
@@ -1081,7 +1081,7 @@ def _refund_deleted_character(g: GameWorld, d: descriptor_data) -> None:
     level = char_get_level(ch)
     cheap = char_is_cheap_race(ch)
     if (level > 40) if cheap else (level > 19 and not char_is_restricted_race(ch)):
-        refund = cdiv(level, 10) * 2
+        refund = level // 10 * 2
         write_to_output(
             g, d, str_format("@D[@g{:d} RPP refunded to your account for your character's levels.@D]@n\r\n", refund)
         )

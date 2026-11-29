@@ -203,7 +203,7 @@ from dbat.systems.techniques import (
 )
 from dbat.util.args import take_arg, take_word
 from dbat.util.cfloat import long_double_times
-from dbat.util.cint import cdiv, int32, nn
+from dbat.util.cint import int32, nn
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas, str_eq_nocase
 
@@ -250,7 +250,7 @@ def headbutt_knockout(s: strike_shot, where: int) -> None:
         return
     if not char_aff_flagged(vict, aff_flag.knocked) and (
         rand_number(s.g, 1, 7) >= 4
-        and (getCurPL(s.g, vict) > cdiv(getCurPL(s.g, s.ch), 5))
+        and (getCurPL(s.g, vict) > getCurPL(s.g, s.ch) // 5)
         and not char_aff_flagged(vict, aff_flag.sanctuary)
     ):
         act_triple(
@@ -398,7 +398,7 @@ def water_spikes_knockout(s: ki_shot) -> None:
         and not char_aff_flagged(vict, aff_flag.knocked)
         and (
             rand_number(s.g, 1, 3) >= 2
-            and (getCurPL(s.g, vict) > cdiv(getCurPL(s.g, s.ch), 5))
+            and (getCurPL(s.g, vict) > getCurPL(s.g, s.ch) // 5)
             and not char_aff_flagged(vict, aff_flag.sanctuary)
         )
     ):
@@ -435,17 +435,17 @@ def star_breaker_theft(s: ki_shot) -> None:
     if char_get_level(ch) - 30 > char_get_level(vict):
         theft = 1
     elif char_get_level(ch) - 20 > char_get_level(vict):
-        theft = cdiv(char_get_exp(vict), 1000)
+        theft = char_get_exp(vict) // 1000
     elif char_get_level(ch) - 10 > char_get_level(vict):
-        theft = cdiv(char_get_exp(vict), 100)
+        theft = char_get_exp(vict) // 100
     elif char_get_level(ch) >= char_get_level(vict):
-        theft = cdiv(char_get_exp(vict), 50)
+        theft = char_get_exp(vict) // 50
     elif char_get_level(ch) + 10 >= char_get_level(vict):
-        theft = cdiv(char_get_exp(vict), 500)
+        theft = char_get_exp(vict) // 500
     elif char_get_level(ch) + 20 >= char_get_level(vict):
-        theft = cdiv(char_get_exp(vict), 1000)
+        theft = char_get_exp(vict) // 1000
     else:
-        theft = cdiv(char_get_exp(vict), 2000)
+        theft = char_get_exp(vict) // 2000
     char_set_exp(vict, char_get_exp(vict) - theft)
     s.extra = theft
 
@@ -1221,7 +1221,7 @@ def beast_dmg_3(dmg: int) -> int:
 
 
 def beast_dmg_4(dmg: int) -> int:
-    return cdiv(dmg, 4)
+    return dmg // 4
 
 
 def beast_dmg_5(dmg: int) -> int:
@@ -1267,14 +1267,14 @@ def beast_at_victim(g: GameWorld, ch: char_data, vict: char_data, atk: beast_att
     prob = roll_accuracy(g, ch, skill, True)
     perc = chance_to_hit(g, ch)
     index -= handle_speed(g, ch, vict)
-    avo = cdiv(index, 4)
+    avo = index // 4
     pry, blk, dge = handle_defense(g, vict)
     prob -= avo
     pry, blk, dge, prob = tech_handle_posmodifier(vict, pry, blk, dge, prob)
     prob += atk.accuracy
     if not tech_handle_zanzoken(g, ch, vict, atk.name):
-        pcost(g, ch, 0, cdiv(stcost, 2))
-        pcost(g, vict, 0, cdiv(getEffMaxPL(g, vict), 200))
+        pcost(g, ch, 0, stcost // 2)
+        pcost(g, vict, 0, getEffMaxPL(g, vict) // 200)
         return
     if prob < perc - 20:
         if getCurST(g, vict) > 0:
@@ -1285,8 +1285,8 @@ def beast_at_victim(g: GameWorld, ch: char_data, vict: char_data, atk: beast_att
             ):
                 act_triple(g, atk.parry, ch, None, vict)
                 improve_skill(g, vict, SKILL_PARRY, 0)
-                pcost(g, ch, 0, cdiv(stcost, 2))
-                pcost(g, vict, 0, cdiv(getEffMaxPL(g, vict), 500))
+                pcost(g, ch, 0, stcost // 2)
+                pcost(g, vict, 0, getEffMaxPL(g, vict) // 500)
                 dmg = damtype(g, vict, -2, skill, 0)
                 dmg = int(long_double_times(dmg, calc_critical(g, ch, 1)))
                 hurt(g, 0, 0, vict, ch, None, dmg, -1)
@@ -1294,8 +1294,8 @@ def beast_at_victim(g: GameWorld, ch: char_data, vict: char_data, atk: beast_att
             if blk > axion_dice(g, 10):
                 act_triple(g, atk.block, ch, None, vict)
                 improve_skill(g, vict, SKILL_BLOCK, 0)
-                pcost(g, ch, 0, cdiv(stcost, 2))
-                pcost(g, vict, 0, cdiv(getEffMaxPL(g, vict), 500))
+                pcost(g, ch, 0, stcost // 2)
+                pcost(g, vict, 0, getEffMaxPL(g, vict) // 500)
                 dmg = nn(atk.blocked)(damtype(g, ch, 6, skill, 0))
                 if atk.on_block is not None:
                     atk.on_block(g, ch, vict)
@@ -1304,11 +1304,11 @@ def beast_at_victim(g: GameWorld, ch: char_data, vict: char_data, atk: beast_att
             if dge > axion_dice(g, 10):
                 act_triple(g, atk.dodge, ch, None, vict)
                 improve_skill(g, vict, SKILL_DODGE, 0)
-                pcost(g, ch, 0, cdiv(stcost, 2))
+                pcost(g, ch, 0, stcost // 2)
                 hurt(g, 0, 0, ch, vict, None, 0, 0)
                 return
         act_triple(g, atk.miss, ch, None, vict)
-        pcost(g, ch, 0, cdiv(stcost, 2))
+        pcost(g, ch, 0, stcost // 2)
         hurt(g, 0, 0, ch, vict, None, 0, 0)
         return
     dmg = nn(atk.landed)(damtype(g, ch, 8, skill, 0))
@@ -1329,13 +1329,13 @@ def beast_at_victim(g: GameWorld, ch: char_data, vict: char_data, atk: beast_att
 
 
 def perform_beast(g: GameWorld, ch: char_data, argument: str, atk: beast_attack) -> None:
-    stcost = cdiv(getEffMaxPL(g, ch), atk.stamina_share)
+    stcost = getEffMaxPL(g, ch) // atk.stamina_share
     arg, _ = take_arg(argument)
     if not char_is_npc(ch) or not can_grav(g, ch):
         return
     if (not arg) and not char_get_fighting(g, ch):
         return
-    if not check_points(g, ch, 0, cdiv(getEffMaxPL(g, ch), atk.needs_share)):
+    if not check_points(g, ch, 0, getEffMaxPL(g, ch) // atk.needs_share):
         return
     skill = init_skill(g, ch, SKILL_KNEE)
     vict = None
@@ -1354,7 +1354,7 @@ def perform_beast(g: GameWorld, ch: char_data, argument: str, atk: beast_attack)
         return
     if not can_kill(g, ch, None, obj, 0):
         return
-    dmg = cdiv(getCurPL(g, ch), 10000) + char_get_aff_abils_str(ch)
+    dmg = getCurPL(g, ch) // 10000 + char_get_aff_abils_str(ch)
     act(g, atk.obj_to_room, True, ch, obj, None, act_target(act_to.room))
     hurt(g, 0, 0, ch, None, obj, dmg, 0)
     pcost(g, ch, 0, stcost)
@@ -2014,7 +2014,7 @@ def throw_follow_up(
 ) -> None:
     """After a throw that didn't vanish: it tires, and if it was thrown well enough (better unarmed), it is thrown
     again, at most the times rolled, by do_throw() as typed"""
-    decCurST(g, ch, cdiv(getEffMaxPL(g, ch), 200) + weight, 0)
+    decCurST(g, ch, getEffMaxPL(g, ch) // 200 + weight, 0)
     if char_get_equipment(ch, WEAR_WIELD1) is None and char_get_equipment(ch, WEAR_WIELD2) is None:
         perc += unarmed
     throws = ch.throws
@@ -2030,7 +2030,7 @@ def throw_object(g: GameWorld, ch: char_data, argument: str, obj: obj_data, vict
     weight = obj.weight
     here = ch.in_room
 
-    if getCurST(g, ch) < cdiv(getEffMaxPL(g, ch), 200) + weight:
+    if getCurST(g, ch) < getEffMaxPL(g, ch) // 200 + weight:
         send_to_char(g, ch, "You do not have enough stamina to do it...\r\n")
         return
     if obj_extra_flagged(obj, extra_flag.broken):
@@ -2046,10 +2046,9 @@ def throw_object(g: GameWorld, ch: char_data, argument: str, obj: obj_data, vict
     improve_skill(g, ch, SKILL_THROW, 0)
 
     damage = int(
-        (cdiv(weight, 3) * char_get_aff_abils_str(ch) * cdiv(char_get_aff_abils_cha(ch), 3))
-        + (getEffMaxPL(g, ch) * 0.01)
+        (weight // 3 * char_get_aff_abils_str(ch) * (char_get_aff_abils_cha(ch) // 3)) + (getEffMaxPL(g, ch) * 0.01)
     )
-    damage = int(damage + (damage * 0.01) * cdiv(room_get_gravity(g, here), 4))
+    damage = int(damage + (damage * 0.01) * (room_get_gravity(g, here) // 4))
     if char_get_preference(ch) == PREFERENCE_THROWING:
         chance = int(chance - chance * 0.25)
     level = 1  # quirk: one of no level counts as level 1 below, though it gets no share for it here
@@ -2061,9 +2060,9 @@ def throw_object(g: GameWorld, ch: char_data, argument: str, obj: obj_data, vict
     kind = thrown_kind(obj)
     if kind == THROWN_BLASTING:
         damage = int(
-            (weight * char_get_aff_abils_str(ch)) * cdiv(char_get_aff_abils_cha(ch), 3) + (getEffMaxPL(g, ch) * 0.01)
+            (weight * char_get_aff_abils_str(ch)) * (char_get_aff_abils_cha(ch) // 3) + (getEffMaxPL(g, ch) * 0.01)
         )
-        damage += room_get_gravity(g, here) * cdiv(room_get_gravity(g, here), 2)
+        damage += room_get_gravity(g, here) * (room_get_gravity(g, here) // 2)
     odam = throw_wear(g, obj)
     if not obj_extra_flagged(obj, extra_flag.throw_):
         penalty = 15
@@ -2093,24 +2092,24 @@ def throw_object(g: GameWorld, ch: char_data, argument: str, obj: obj_data, vict
     if not tech_handle_zanzoken(g, ch, vict, "$p"):
         ch.combo = -1
         ch.combhits = 0
-        stcost = int32(cdiv(getEffMaxPL(g, ch), 200) + weight)  # (an int in the C++)
+        stcost = int32(getEffMaxPL(g, ch) // 200 + weight)  # (an int in the C++)
         char_aff_set(vict, aff_flag.zanzoken, False)
-        pcost(g, ch, 0, cdiv(stcost, 2))
-        pcost(g, vict, 0, cdiv(getEffMaxPL(g, vict), 200))
+        pcost(g, ch, 0, stcost // 2)
+        pcost(g, vict, 0, getEffMaxPL(g, vict) // 200)
         obj_from_char(g, obj)
         obj_to_room(g, obj, vict.in_room)
         return
 
-    if perc - cdiv(perc2, 10) < prob:
+    if perc - perc2 // 10 < prob:
         if obj_extra_flagged(obj, extra_flag.ice) and char_is_demon(vict):
             act_triple_vict_last(g, THROWN_MELTS, ch, obj, vict)
-            decCurST(g, ch, cdiv(getEffMaxPL(g, ch), 100) + weight, 0)
+            decCurST(g, ch, getEffMaxPL(g, ch) // 100 + weight, 0)
             extract_obj(g, obj)
             return
         act_triple_vict_last(g, THROWN_DODGED if perc2 > 0 else THROWN_MISSES, ch, obj, vict)
-        decCurST(g, ch, cdiv(getEffMaxPL(g, ch), 100) + weight, 0)
+        decCurST(g, ch, getEffMaxPL(g, ch) // 100 + weight, 0)
         if not obj_extra_flagged(obj, extra_flag.unbreakable):
-            obj_set_value(obj, VAL_ALL_HEALTH, obj_get_value(obj, VAL_ALL_HEALTH) - cdiv(odam, 2))
+            obj_set_value(obj, VAL_ALL_HEALTH, obj_get_value(obj, VAL_ALL_HEALTH) - odam // 2)
         ch.lastattack = -50
         hurt(g, 0, 0, ch, vict, None, 0, 0)
         obj_from_char(g, obj)
@@ -2222,7 +2221,7 @@ def throw_character(g: GameWorld, ch: char_data, tch: char_data, vict: char_data
         send_to_char(g, ch, "The one you are throwing can't be harmed.\r\n")
         return
     grab = char_get_speedi(g, tch) < char_get_speedi(g, ch) and rand_number(g, 1, 106) < char_get_skill(ch, SKILL_THROW)
-    if getCurST(g, ch) < cdiv(getEffMaxPL(g, ch), 100) + char_get_pc_weight(g, tch):
+    if getCurST(g, ch) < getEffMaxPL(g, ch) // 100 + char_get_pc_weight(g, tch):
         send_to_char(g, ch, "You do not have enough stamina to do it...\r\n")
         return
     if char_get_pc_weight(g, tch) + room_get_gravity(g, ch.in_room) > getMaxCarryWeight(g, ch):
@@ -2232,30 +2231,30 @@ def throw_character(g: GameWorld, ch: char_data, tch: char_data, vict: char_data
         act_triple(g, THROW_SLIPS, ch, None, tch)
         hurt(g, 0, 0, ch, tch, None, 0, 0)
         handle_cooldown(g, ch, 5)
-        decCurST(g, ch, cdiv(getEffMaxPL(g, ch), 200) + char_get_pc_weight(g, tch), 0)
+        decCurST(g, ch, getEffMaxPL(g, ch) // 200 + char_get_pc_weight(g, tch), 0)
         return
     handle_cooldown(g, ch, 5)
     improve_skill(g, ch, SKILL_THROW, 0)
-    damage = (char_get_pc_weight(g, tch) * char_get_aff_abils_str(ch)) * cdiv(char_get_aff_abils_cha(ch), 3) + cdiv(
-        getEffMaxPL(g, ch), 100
-    )
-    damage += room_get_gravity(g, ch.in_room) * cdiv(room_get_gravity(g, ch.in_room), 2)
+    damage = (char_get_pc_weight(g, tch) * char_get_aff_abils_str(ch)) * (
+        char_get_aff_abils_cha(ch) // 3
+    ) + getEffMaxPL(g, ch) // 100
+    damage += room_get_gravity(g, ch.in_room) * (room_get_gravity(g, ch.in_room) // 2)
     perc = init_skill(g, ch, SKILL_THROW)
     perc2 = init_skill(g, vict, SKILL_DODGE)
     prob = rand_number(g, 1, 106)
-    hits = perc - cdiv(perc2, 10) >= prob
+    hits = perc - perc2 // 10 >= prob
 
     act_triple(g, THROW_GRABS, ch, None, tch)
     act_triple(g, FLUNG_HITS if hits else (FLUNG_DODGED if perc2 > 0 else FLUNG_MISSES), tch, None, vict)
     if not hits:
-        decCurST(g, ch, cdiv(getEffMaxPL(g, ch), 100) + char_get_pc_weight(g, tch), 0)
+        decCurST(g, ch, getEffMaxPL(g, ch) // 100 + char_get_pc_weight(g, tch), 0)
     throw_banner(g, ch, tch, vict)
     hurt(g, 0, 0, ch, vict, None, damage if hits else 0, 0)
     throw_banner(g, ch, vict, tch)
     hurt(g, 0, 0, ch, tch, None, damage if hits else 0, 0)
     if not hits:
         return
-    decCurST(g, ch, cdiv(getEffMaxPL(g, ch), 200) + char_get_pc_weight(g, tch), 0)
+    decCurST(g, ch, getEffMaxPL(g, ch) // 200 + char_get_pc_weight(g, tch), 0)
     ch.wait = PULSE_3SEC
 
 

@@ -63,7 +63,7 @@ from dbat.entities.extract import extract_obj
 from dbat.net.messages import act, act_msgs, act_target
 from dbat.structs import GameWorld, char_data
 from dbat.systems.combat import hurt
-from dbat.util.cint import cdiv, nn
+from dbat.util.cint import nn
 from dbat.util.rng import rand_number
 
 __all__ = ["do_baku", "do_balefire", "do_bigbang", "do_eraser", "do_hellflash", "do_kiblast", "do_shogekiha"]
@@ -720,11 +720,11 @@ def bakuhatsuha_damage(s: area_shot) -> None:
     elif char_get_skill(s.ch, SKILL_BAKUHATSUHA) >= 40:
         s.dmg = int(s.dmg + getEffMaxPL(s.g, s.ch) * 0.02)
     if s.count == 2:
-        s.dmg = cdiv(s.dmg, 100) * 75
+        s.dmg = s.dmg // 100 * 75
     elif s.count == 3:
-        s.dmg = cdiv(s.dmg, 100) * 50
+        s.dmg = s.dmg // 100 * 50
     elif s.count > 3:
-        s.dmg = cdiv(s.dmg, 100) * 25
+        s.dmg = s.dmg // 100 * 25
 
 
 BAKUHATSUHA = area_attack(

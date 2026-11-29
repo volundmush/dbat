@@ -68,7 +68,7 @@ from dbat.flag_set import flag_names
 from dbat.name_table import type_name
 from dbat.structs import GameWorld, affected_type, char_data, obj_data
 from dbat.util.cfloat import float32
-from dbat.util.cint import cdiv, nn
+from dbat.util.cint import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import rand_number
@@ -177,7 +177,7 @@ def roll_skill(g: GameWorld, ch: char_data, snum: int) -> int:
                 numb = rand_number(g, lo, hi)
         skval = numb
     if snum == SKILL_SPOT and char_get_skill(ch, SKILL_LISTEN):
-        skval += cdiv(char_get_skill(ch, SKILL_LISTEN), 10)
+        skval += char_get_skill(ch, SKILL_LISTEN) // 10
     if snum < 0 or snum >= SKILL_TABLE_SIZE:
         return 0
     info = g.spell_info[snum]
@@ -335,7 +335,7 @@ def spell_locate_object(
         return
 
     name = fname(obj_get_name(obj))
-    j = cdiv(level, 2)
+    j = level // 2
     for i in each_obj(g):
         if not j > 0:
             break
@@ -357,7 +357,7 @@ def spell_locate_object(
             send_to_char(g, ch, "'s location is uncertain.\r\n")
         j -= 1
 
-    if j == cdiv(level, 2):
+    if j == level // 2:
         send_to_char(g, ch, "You sense nothing.\r\n")
 
 
@@ -400,7 +400,7 @@ def spell_charm(
         if char_get_aff_abils_cha(ch):
             af.duration = af.duration * char_get_aff_abils_cha(ch)
         if char_get_aff_abils_intel(victim):
-            af.duration = cdiv(af.duration, char_get_aff_abils_intel(victim))
+            af.duration = af.duration // char_get_aff_abils_intel(victim)
         af.modifier = 0
         af.location = 0
         af.bitvector = aff_flag.charm
@@ -552,7 +552,7 @@ def spell_portal(
     obj_set_value(portal, VAL_PORTAL_DEST, raw_or_none(char_get_in_room(victim)))
     obj_set_value(portal, VAL_PORTAL_HEALTH, 100)
     obj_set_value(portal, VAL_PORTAL_MAXHEALTH, 100)
-    obj_set_timer(portal, cdiv(level, 10))
+    obj_set_timer(portal, level // 10)
     add_unique_id(g, portal)
     obj_to_room(g, portal, char_get_in_room(ch))
     act(g, "$n opens a portal in thin air.", True, ch, None, None, act_target(act_to.room))
@@ -562,7 +562,7 @@ def spell_portal(
     obj_set_value(tportal, VAL_PORTAL_DEST, raw_or_none(char_get_in_room(ch)))
     obj_set_value(tportal, VAL_PORTAL_HEALTH, 100)
     obj_set_value(tportal, VAL_PORTAL_MAXHEALTH, 100)
-    obj_set_timer(tportal, cdiv(level, 10))
+    obj_set_timer(tportal, level // 10)
     add_unique_id(g, portal)  # quirk: the first portal again, so the second has no unique id
     obj_to_room(g, tportal, char_get_in_room(victim))
     act(g, "A shimmering portal appears out of thin air.", True, victim, None, None, act_target(act_to.room))
@@ -575,7 +575,7 @@ def art_abundant_step(
     steps = 0
     i = 0
     r = char_get_in_room(ch)
-    max_ = 10 + cdiv(char_get_class_ranks(ch, CLASS_KABITO), 2)
+    max_ = 10 + char_get_class_ranks(ch, CLASS_KABITO) // 2
     p = arg
     do_move = acmd("do_move")
 

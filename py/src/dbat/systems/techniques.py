@@ -46,7 +46,7 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.room_utils import room_contents_slot, room_get_geffect, room_sect, room_set_geffect
 from dbat.structs import GameWorld, char_data, id_list, obj_data, room_vnum
-from dbat.util.cint import cdiv, int32
+from dbat.util.cint import int32
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import parse_int
@@ -149,10 +149,10 @@ def tech_handle_posmodifier(vict: char_data, pry: int, blk: int, dge: int, prob:
         pry = blk = dge = 0
         prob += 50
     if pos in (POS_SLEEPING, POS_RESTING):
-        pry, blk, dge = cdiv(pry, 4), cdiv(blk, 4), cdiv(dge, 4)
+        pry, blk, dge = pry // 4, blk // 4, dge // 4
         prob += 25
     if pos in (POS_SLEEPING, POS_RESTING, POS_SITTING):
-        pry, blk, dge = cdiv(pry, 2), cdiv(blk, 2), cdiv(dge, 2)
+        pry, blk, dge = pry // 2, blk // 2, dge // 2
         prob += 10
     return pry, blk, dge, prob
 
@@ -355,7 +355,7 @@ def tech_handle_android_absorb(g: GameWorld, ch: char_data, vict: char_data) -> 
         )
         amot = int32(ch.charge)  # (an int in the C++)
         if char_is_npc(ch):
-            amot = int32(cdiv(getMaxKI(g, ch), 20))
+            amot = int32(getMaxKI(g, ch) // 20)
         if vict.charge + amot > getMaxKI(g, vict):
             incCurKI(g, vict, getMaxKI(g, vict) - vict.charge, True)
             vict.charge = getMaxKI(g, vict)

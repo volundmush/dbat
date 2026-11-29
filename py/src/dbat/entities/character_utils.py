@@ -214,7 +214,7 @@ from dbat.structs import (
     zone_data,
 )
 from dbat.util.cfloat import long_double_times
-from dbat.util.cint import cdiv, int8, int32, int64, nn, uint16
+from dbat.util.cint import int8, int32, int64, nn, uint16
 from dbat.util.formatting import Formattable, str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import axion_dice, rand_number
@@ -789,7 +789,7 @@ def getEffBasePL(g: GameWorld, ch: char_data) -> int:
     if original is not None:
         return getEffBasePL(g, original)
     if ch.clones:
-        return cdiv(_base_pl(ch), ch.clones + 1)
+        return _base_pl(ch) // (ch.clones + 1)
     return _base_pl(ch)
 
 
@@ -805,14 +805,14 @@ def getMaxPLTrans(g: GameWorld, ch: char_data) -> int:
 def getMaxPL(g: GameWorld, ch: char_data) -> int:
     total = getMaxPLTrans(g, ch)
     if ch.kaioken > 0:
-        total += cdiv(total, 10) * ch.kaioken
+        total += total // 10 * ch.kaioken
     if ch.affected_by.test(aff_flag.metamorph):
         total = int64(int(total + total * 0.6))
     return total
 
 
 def getMaxCarryWeight(g: GameWorld, ch: char_data) -> int:
-    return max(1, cdiv(getMaxPL(g, ch), 200) + ch.aff_abils.str * 50)
+    return max(1, getMaxPL(g, ch) // 200 + ch.aff_abils.str * 50)
 
 
 def _getCurGearWeight(ch: char_data) -> int:
@@ -865,7 +865,7 @@ def getEffBaseKI(g: GameWorld, ch: char_data) -> int:
     if original is not None:
         return getEffBaseKI(g, original)
     if ch.clones:
-        return cdiv(ch.baseki, ch.clones + 1)
+        return ch.baseki // (ch.clones + 1)
     return ch.baseki
 
 
@@ -887,7 +887,7 @@ def getEffBaseST(g: GameWorld, ch: char_data) -> int:
     if original is not None:
         return getEffBaseST(g, original)
     if ch.clones:
-        return cdiv(ch.basest, ch.clones + 1)
+        return ch.basest // (ch.clones + 1)
     return ch.basest
 
 
@@ -1809,7 +1809,7 @@ def improve_skill(g: GameWorld, ch: char_data, skill: int, num: int) -> None:
             if char_is_konatsu(ch) and skill == c.SKILL_PARRY:
                 char_set_skills_base(ch, skill, char_get_skills_base(ch, skill) + 5)
             if char_get_level(ch) < 100:
-                ch.exp = ch.exp + cdiv(level_exp(ch, char_get_level(ch) + 1), 20)
+                ch.exp = ch.exp + level_exp(ch, char_get_level(ch) + 1) // 20
             else:
                 from dbat.systems.local_limits import gain_exp
 
@@ -2066,7 +2066,7 @@ def _char_is_inferior(ch: char_data) -> bool:
 def char_get_speedint(g: GameWorld, ch: char_data) -> int:
     cha = char_get_aff_abils_cha(ch)
     per = 1200 if char_is_bio(ch) else 1000
-    return cdiv((cha * char_get_aff_abils_dex(ch)) * cdiv(getEffMaxPL(g, ch), per), per) + (
+    return (cha * char_get_aff_abils_dex(ch)) * (getEffMaxPL(g, ch) // per) // per + (
         cha * (char_get_kaioken(ch) * 100)
     )
 
@@ -2138,7 +2138,7 @@ def char_get_posebonus(g: GameWorld, ch: char_data) -> float:
 def char_get_lifebonus(g: GameWorld, ch: char_data) -> float:
     if not char_is_arlian(ch):
         return 0
-    molt = cdiv(char_get_moltlevel(ch), 100)  # int division, as the C++
+    molt = char_get_moltlevel(ch) // 100  # int division, as the C++
     return ((getMaxKI(g, ch) * 0.01) * molt) + ((getMaxST(g, ch) * 0.01) * molt)
 
 
@@ -3534,12 +3534,12 @@ def resurrect(g: GameWorld, ch: char_data, mode: int) -> None:
             ch,
             "@RThe the strain of this type of revival has caused you to be in a weakened state for a few hours (Game time)! Strength, constitution, wisdom, intelligence, speed, and agility have been reduced by a fifth for the duration.@n\r\n",
         )
-        str_ = -1 * cdiv(ch.real_abils.str, 5)
-        intel = -1 * cdiv(ch.real_abils.intel, 5)
-        wis = -1 * cdiv(ch.real_abils.wis, 5)
-        spd = -1 * cdiv(ch.real_abils.cha, 5)
-        con = -1 * cdiv(ch.real_abils.con, 5)
-        agl = -1 * cdiv(ch.real_abils.dex, 5)
+        str_ = -1 * (ch.real_abils.str // 5)
+        intel = -1 * (ch.real_abils.intel // 5)
+        wis = -1 * (ch.real_abils.wis // 5)
+        spd = -1 * (ch.real_abils.cha // 5)
+        con = -1 * (ch.real_abils.con // 5)
+        agl = -1 * (ch.real_abils.dex // 5)
         assign_affect(g, ch, aff_flag.weakened_state, SKILL_WARP, dur, str_, con, intel, agl, wis, spd)
         if losschance >= 100:
             psloss = rand_number(g, 100, 300)
@@ -4020,7 +4020,7 @@ def pcost(g: GameWorld, ch: char_data, ki: float, st: int) -> None:
         if ch.charge < 0:
             ch.charge = 0
         if ch.kaioken > 0:
-            st += cdiv(st, 20) * ch.kaioken
+            st += st // 20 * ch.kaioken
         if char_aff_flagged(ch, aff_flag.hass):
             st = int(st + st * 0.3)
         if not char_is_npc(ch) and char_get_bonuses(ch, BONUS_HARDWORKER) > 0:
@@ -4092,7 +4092,7 @@ def handle_evolution(g: GameWorld, ch: char_data, dmg: int) -> None:
             ch,
             "You are dead and all evolution experience is reduced. Gains are divided by 100 or reduced to a minimum of 1.\r\n",
         )
-        moltgain = cdiv(moltgain, 100)  # (after it was added: quirk)
+        moltgain = moltgain // 100  # (after it was added: quirk)
 
     if ch.moltexp > molt_threshold(ch):
         if ch.moltlevel <= level * 2 or level >= 100:
@@ -4176,7 +4176,7 @@ _PHYSICAL_COSTS = {
 
 def physical_cost(g: GameWorld, ch: char_data, skill: int) -> int:
     share = _PHYSICAL_COSTS.get(skill)
-    result = cdiv(getEffMaxPL(g, ch), share) if share is not None else 0
+    result = getEffMaxPL(g, ch) // share if share is not None else 0
 
     cou1 = 1 + rand_number(g, 1, 20)
     cou2 = cou1 + rand_number(g, 1, 6)
@@ -4286,8 +4286,8 @@ _PARTY_EXCOL = ("@r", "@R", "@R", "@M", "@M", "@M", "@G", "@g", "@w")
 
 def _party_member(g: GameWorld, member: char_data) -> tuple[int, int, int, int]:
     """A party member's health for report_party_health(): (PL percent, its colour, charge percent, stamina's place)."""
-    plperc = cdiv(getCurPL(g, member) * 100, getEffMaxPL(g, member))
-    kiperc = cdiv(char_get_charge(member) * 100, getMaxKI(g, member))
+    plperc = getCurPL(g, member) * 100 // getEffMaxPL(g, member)
+    kiperc = char_get_charge(member) * 100 // getMaxKI(g, member)
     plc = 3 if plperc >= 80 else 2 if plperc >= 50 else 1 if plperc >= 30 else 0
     st = getCurST(g, member)
     most = getMaxST(g, member)

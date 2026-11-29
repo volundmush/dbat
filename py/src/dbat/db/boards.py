@@ -68,7 +68,7 @@ from dbat.net.messages import act, act_target
 from dbat.net.output import write_to_output
 from dbat.structs import GameWorld, board_info, board_memory, board_msg, char_data, obj_data
 from dbat.util.args import skip_spaces
-from dbat.util.cint import cmod, nn
+from dbat.util.cint import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import CAP, asctime_text, delete_doubledollar, parse_int, until_nul
@@ -104,10 +104,7 @@ def board_path(vnum: obj_vnum) -> str:
 
 def memory_slot(g: GameWorld, msg: board_msg) -> int:
     """The memory[] bucket for a message. A deleted poster has id -1, which can make the sum negative."""
-    slot = cmod(
-        cmod(msg.timestamp, BOARD_MEMORY_SLOTS) + cmod(get_id_by_name(g, msg.name), BOARD_MEMORY_SLOTS),
-        BOARD_MEMORY_SLOTS,
-    )
+    slot = (msg.timestamp % BOARD_MEMORY_SLOTS + get_id_by_name(g, msg.name) % BOARD_MEMORY_SLOTS) % BOARD_MEMORY_SLOTS
     return slot + BOARD_MEMORY_SLOTS if slot < 0 else slot
 
 

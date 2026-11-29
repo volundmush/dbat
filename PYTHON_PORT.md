@@ -1248,6 +1248,43 @@ clean-up work no longer needs the C++ or a scratch directory.
 
 ## 9. Phases
 
+
+### 8.4 Plain Python numbers (`[DECIDED]`, 2026-11-29)
+
+Step 1 copied the C++'s arithmetic so every case matched byte for byte: C
+division (`cdiv`, `cmod`), wrapping to fixed-width types (`int8` to `uint64`,
+and the structs' `_narrow` tables), the 80-bit `long double` (emulated with
+`Fraction`s) and C's 32-bit `float`. About 950 call sites. With Python as the
+reference, the game now uses plain Python numbers, in stages, each one's
+changes reviewed.
+
+- **Decided:** division is `//` and `%`; DG Scripts get plain Python numbers
+  too (no 64-bit wrap, floor division, 0 for a divisor of 0 as before); values
+  may grow past the C++'s types (the file formats stay, but the C++ fallback
+  could misread a value past its range).
+- **Kept,** as they aren't the game's numbers: the RNG's own 32-bit arithmetic
+  (the algorithm), flag words and the files' bit layouts, the harness's
+  hashes, and how typed numbers are parsed (`atoi()`'s rules), but not their
+  clamping.
+- **What actually changes** (a probe in every helper, every driver run once,
+  2026-11-29): of the ~950 sites, 30 gave a different result anywhere in the
+  ~430,000 cases. The damage in `hurt()` (the `long double`, off by one, in
+  14,246 cases), skills set past 127 (wrapped, 1,814), huge typed numbers
+  (wrapped or clamped, ~340), negative divisions in a few attacks, the carry
+  weight and the group display (2 to 18 each), the wizard `set` command's room
+  and idnum and the height and weight (wrapped, 8 each), and `mud_time_passed`,
+  the boards, a shop loader and DG's `+` and `*` (1 or 2 each).
+- **Stage 1, division** (`tools/cdiv_to_floordiv.py`: 652 calls, each file
+  checked to parse to the same expressions with the operator in place of the
+  call): every committed reference is unchanged. The negative divisions in
+  the commands and techniques never reach the output. Only the real data's
+  triggers change (145 of 1,831): the driver's clock is earlier than that
+  world's saved start, so the time passed is negative, and floor division
+  gives the year -15 with the month, day and hour in range where C gave -14
+  with negative remainders, which changes the light and so what the scripts
+  see. One golden fixture changes by hand: `roll_aff_duration(-25, 0)` is now
+  -2 (the golden fixtures are no longer the C++'s where a change is meant).
+
 ### 9.1 Step 1 milestones (`[PROPOSED]`, draft)
 
 Each milestone ends with its checks passing (§8.1). The order goes from the
@@ -3161,3 +3198,4 @@ Traps met while porting the commands (P5):
 | 2026-11-29 | The surface map is read from the world directory, whatever it is called, rather than `../data/surface.map`. |
 | 2026-11-29 | The switch: a `SERVER` setting in `autorun.sh` (the C++ unless `.env` names Python), a fresh copy and the trial again first, the switch itself Andrew's, then watching the syslog. |
 | 2026-11-29 | Python's own output becomes the test reference (§8.3): zstd-compressed transcripts in plain git, the real-data checks a local opt-in, the bot's save check a Python round trip with save hashes. |
+| 2026-11-29 | Plain Python numbers (§8.4): `//` and `%` for division, no fixed-width wrapping, Python floats; DG Scripts included; values may grow past the C++'s types. |

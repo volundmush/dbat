@@ -43,7 +43,7 @@ from dbat.entities.character_utils import (
 from dbat.net.messages import act, act_msgs, act_target
 from dbat.structs import GameWorld, char_data
 from dbat.systems.combat import hurt
-from dbat.util.cint import cdiv, nn
+from dbat.util.cint import nn
 from dbat.util.rng import rand_number
 
 __all__ = [
@@ -74,7 +74,7 @@ def tribeam_stun(s: ki_shot) -> None:
 
 def dodonpa_drain_ki(s: ki_shot) -> None:
     if rand_number(s.g, 1, 3) == 2:
-        decCurKI(s.g, nn(s.vict), cdiv(s.dmg, 4), 0)
+        decCurKI(s.g, nn(s.vict), s.dmg // 4, 0)
         send_to_char(s.g, nn(s.vict), "@RYou feel some of your ki drained away by the attack!@n\r\n")
 
 
@@ -98,7 +98,7 @@ def masenko_bonus(s: ki_shot) -> None:
 def masenko_drain_stamina(s: ki_shot) -> None:
     if rand_number(s.g, 1, 2) == 2 and not char_aff_flagged(nn(s.vict), aff_flag.sanctuary):
         send_to_char(s.g, nn(s.vict), "@RThe attack seems to have taken a toll on your stamina!@n\r\n")
-        decCurST(s.g, nn(s.vict), cdiv(s.dmg, 4), 0)
+        decCurST(s.g, nn(s.vict), s.dmg // 4, 0)
 
 
 def kamehameha_refund(s: ki_shot, how: ki_outcome) -> None:
@@ -542,7 +542,7 @@ def beam_knockback(s: ki_shot, how: ki_outcome) -> None:
         master_chance = 5
     if master_chance >= master_roll:
         master_pass = True
-    if getCurPL(g, vict) > 0 and s.dmg > cdiv(getEffMaxPL(g, vict), 4) and master_pass:
+    if getCurPL(g, vict) > 0 and s.dmg > getEffMaxPL(g, vict) // 4 and master_pass:
         attempt = rand_number(g, 0, NUM_OF_DIRS)
         count = 0
         while count < 12:

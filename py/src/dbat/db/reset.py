@@ -44,7 +44,6 @@ from dbat.net.messages import send_to_room
 from dbat.structs import GameWorld, char_data, obj_data, reset_com, script_data, zone_data
 from dbat.systems.search import get_obj_in_list_num, get_obj_num
 from dbat.systems.spec_procs import shop_keeper
-from dbat.util.cint import cdiv
 from dbat.util.formatting import Char
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import rand_number
@@ -446,7 +445,7 @@ def zone_update(g: GameWorld) -> None:
     """update zone ages, queue for reset if necessary, and dequeue when possible"""
     # jelson 10/22/92
     g.zone_update_timer += 1
-    if cdiv(g.zone_update_timer * (g.config_info.ticks.pulse_zone * PASSES_PER_SEC), PASSES_PER_SEC) >= 60:
+    if g.zone_update_timer * (g.config_info.ticks.pulse_zone * PASSES_PER_SEC) // PASSES_PER_SEC >= 60:
         # one minute has passed. NOT accurate unless PULSE_ZONE is a multiple of PASSES_PER_SEC or a factor of 60
         g.zone_update_timer = 0
         # since one minute has passed, increment zone ages

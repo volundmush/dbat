@@ -105,7 +105,7 @@ from dbat.systems.techniques import (
 )
 from dbat.util.args import take_arg
 from dbat.util.cfloat import long_double_times
-from dbat.util.cint import cdiv, nn
+from dbat.util.cint import nn
 from dbat.util.rng import axion_dice, rand_number
 
 __all__ = ["do_bite", "do_heeldrop", "do_rogafufuken", "do_slam", "do_tailwhip"]
@@ -201,7 +201,7 @@ def slam_crater(s: strike_shot, where: int) -> None:
         return
     if not char_aff_flagged(vict, aff_flag.knocked) and (
         rand_number(g, 1, 4) >= 3
-        and (getCurPL(g, vict) > cdiv(getCurPL(g, s.ch), 5))
+        and (getCurPL(g, vict) > getCurPL(g, s.ch) // 5)
         and not char_aff_flagged(vict, aff_flag.sanctuary)
     ):
         act_triple(
@@ -266,8 +266,8 @@ def tailwhip_knockdown(s: strike_shot, where: int) -> None:
 def rogafufuken_counterblow(s: ki_shot) -> None:
     g = s.g
     improve_skill(g, nn(s.vict), SKILL_PARRY, 0)
-    pcost(g, s.ch, 0, cdiv(getEffMaxPL(g, nn(s.vict)), 300))
-    pcost(g, nn(s.vict), 0, cdiv(getEffMaxPL(g, nn(s.vict)), 500))
+    pcost(g, s.ch, 0, getEffMaxPL(g, nn(s.vict)) // 300)
+    pcost(g, nn(s.vict), 0, getEffMaxPL(g, nn(s.vict)) // 500)
     s.dmg = damtype(g, nn(s.vict), -2, s.skill, s.attperc)
     s.dmg = int(long_double_times(s.dmg, calc_critical(g, s.ch, 1)))
     hurt(g, 0, 0, nn(s.vict), s.ch, None, s.dmg, -1)
@@ -639,13 +639,13 @@ def bite_victim(g: GameWorld, ch: char_data, vict: char_data, skill: int, stcost
     prob = roll_accuracy(g, ch, skill, True)
     perc = chance_to_hit(g, ch)
     index -= handle_speed(g, ch, vict)
-    avo = cdiv(index, 4)
+    avo = index // 4
     pry, blk, dge = handle_defense(g, vict)
     prob -= avo
     pry, blk, dge, prob = tech_handle_posmodifier(vict, pry, blk, dge, prob)
     if not tech_handle_zanzoken(g, ch, vict, "bite"):
-        pcost(g, ch, 0, cdiv(stcost, 2))
-        pcost(g, vict, 0, cdiv(getEffMaxPL(g, vict), 200))
+        pcost(g, ch, 0, stcost // 2)
+        pcost(g, vict, 0, getEffMaxPL(g, vict) // 200)
         return
     if prob < perc - 20:
         if getCurST(g, vict) <= 0:
@@ -661,7 +661,7 @@ def bite_victim(g: GameWorld, ch: char_data, vict: char_data, skill: int, stcost
                 None,
                 vict,
             )
-            pcost(g, ch, 0, cdiv(stcost, 2))
+            pcost(g, ch, 0, stcost // 2)
             hurt(g, 0, 0, ch, vict, None, 0, 0)
             return
         if pry > rand_number(g, 1, 140) and (not char_is_npc(vict) or not char_mob_flagged(vict, mob_flag.dummy)):
@@ -678,8 +678,8 @@ def bite_victim(g: GameWorld, ch: char_data, vict: char_data, skill: int, stcost
                 vict,
             )
             improve_skill(g, vict, SKILL_PARRY, 0)
-            pcost(g, ch, 0, cdiv(stcost, 2))
-            pcost(g, vict, 0, cdiv(getEffMaxPL(g, vict), 500))
+            pcost(g, ch, 0, stcost // 2)
+            pcost(g, vict, 0, getEffMaxPL(g, vict) // 500)
             dmg = damtype(g, vict, -1, skill, 0)
             dmg = int(long_double_times(dmg, calc_critical(g, ch, 1)))
             hurt(g, 0, 0, vict, ch, None, dmg, -1)
@@ -698,9 +698,9 @@ def bite_victim(g: GameWorld, ch: char_data, vict: char_data, skill: int, stcost
                 vict,
             )
             improve_skill(g, vict, SKILL_BLOCK, 0)
-            pcost(g, ch, 0, cdiv(stcost, 2))
-            pcost(g, vict, 0, cdiv(getEffMaxPL(g, vict), 500))
-            dmg = cdiv(damtype(g, ch, 6, skill, 0), 4)
+            pcost(g, ch, 0, stcost // 2)
+            pcost(g, vict, 0, getEffMaxPL(g, vict) // 500)
+            dmg = damtype(g, ch, 6, skill, 0) // 4
             hurt(g, 0, 0, ch, vict, None, dmg, 0)
             return
         if dge > axion_dice(g, 10):
@@ -717,7 +717,7 @@ def bite_victim(g: GameWorld, ch: char_data, vict: char_data, skill: int, stcost
                 vict,
             )
             improve_skill(g, vict, SKILL_DODGE, 0)
-            pcost(g, ch, 0, cdiv(stcost, 2))
+            pcost(g, ch, 0, stcost // 2)
             hurt(g, 0, 0, ch, vict, None, 0, 0)
             return
         act_triple(
@@ -732,7 +732,7 @@ def bite_victim(g: GameWorld, ch: char_data, vict: char_data, skill: int, stcost
             None,
             vict,
         )
-        pcost(g, ch, 0, cdiv(stcost, 2))
+        pcost(g, ch, 0, stcost // 2)
         hurt(g, 0, 0, ch, vict, None, 0, 0)
         return
     dmg = damtype(g, ch, 8, skill, 0)
@@ -753,7 +753,7 @@ def bite_victim(g: GameWorld, ch: char_data, vict: char_data, skill: int, stcost
         act(g, "@R$N@r was poisoned by your bite!@n", True, ch, None, vict, act_target(act_to.actor))
         act(g, "@rYou were poisoned by the bite!@n", True, ch, None, vict, act_target(act_to.vict))
         char_set_poisonby(vict, ch)
-        duration = cdiv(char_get_aff_abils_intel(ch), 50) + 1
+        duration = char_get_aff_abils_intel(ch) // 50 + 1
         assign_affect(g, vict, aff_flag.poison, SKILL_POISON, duration, 0, 0, 0, 0, 0, 0)
     pcost(g, ch, 0, stcost)
 
@@ -770,7 +770,7 @@ def do_heeldrop(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 
 @ported("do_bite")
 def do_bite(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    stcost = 20 + (cdiv(getEffMaxPL(g, ch), 500))
+    stcost = 20 + (getEffMaxPL(g, ch) // 500)
     arg, _ = take_arg(argument)
     vict = None
     obj = None
@@ -783,7 +783,7 @@ def do_bite(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         return
     if (not arg) and not char_get_fighting(g, ch):
         return
-    if not check_points(g, ch, 0, cdiv(getEffMaxPL(g, ch), 200)):
+    if not check_points(g, ch, 0, getEffMaxPL(g, ch) // 200):
         return
     skill = init_skill(g, ch, SKILL_PUNCH)
     if skill <= 0:
@@ -803,7 +803,7 @@ def do_bite(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         return
     if not can_kill(g, ch, None, obj, 0):
         return
-    dmg = cdiv(getCurPL(g, ch), 10000) + char_get_aff_abils_str(ch)
+    dmg = getCurPL(g, ch) // 10000 + char_get_aff_abils_str(ch)
     act(
         g, "@C$n@W bites $p@W extremely hard!@n", True, ch, obj, None, act_target(act_to.room)
     )  # quirk: the biter isn't told

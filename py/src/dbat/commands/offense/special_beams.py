@@ -37,7 +37,7 @@ from dbat.structs import GameWorld, char_data, obj_vnum
 from dbat.systems.combat import calc_critical, check_ruby, damtype, hurt
 from dbat.systems.techniques import tech_handle_burn
 from dbat.util.cfloat import long_double_times
-from dbat.util.cint import cdiv, nn
+from dbat.util.cint import nn
 from dbat.util.rng import rand_number
 
 __all__ = ["do_deathbeam", "do_honoo", "do_kousengan", "do_psyblast", "do_sbc"]
@@ -83,7 +83,7 @@ def honoo_finish(s: ki_shot, how: ki_outcome) -> None:
 
 def honoo_at_object(s: ki_shot) -> bool:
     g = s.g
-    s.dmg = cdiv(damtype(g, s.ch, 21, s.skill, s.attperc), 10)
+    s.dmg = damtype(g, s.ch, 21, s.skill, s.attperc) // 10
     if obj_get_vnum(g, s.obj) == obj_vnum(79):
         s.dmg *= 3
     act(g, s.attack.obj_to_char, False, s.ch, s.obj, None, act_target(act_to.actor))
@@ -97,7 +97,7 @@ def psychic_blast_mind(s: ki_shot) -> None:
     g = s.g
     vict = nn(s.vict)
     if char_get_charge(vict) > 0 and rand_number(g, 1, 3) == 2:
-        char_set_charge(vict, char_get_charge(vict) - cdiv(s.dmg, 5))
+        char_set_charge(vict, char_get_charge(vict) - s.dmg // 5)
         if char_get_charge(vict) < 0:
             char_set_charge(vict, 0)
         send_to_char(g, vict, "@RYou lose some of your charged ki!@n\r\n")

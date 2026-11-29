@@ -237,7 +237,7 @@ from dbat.systems.combat import handle_cooldown, hurt
 from dbat.systems.fight import die, group_gain, set_fighting, solo_gain
 from dbat.systems.search import get_char_vis, search_target
 from dbat.util.args import take_arg
-from dbat.util.cint import cdiv, nn
+from dbat.util.cint import nn
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas, parse_int, search_block, str_eq_nocase
@@ -1555,7 +1555,7 @@ def do_metamorph(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
     elif perc < 100:
         perc += 10
 
-    decCurKI(g, ch, cdiv(cost, 2), 0)
+    decCurKI(g, ch, cost // 2, 0)
     if perc < chance:
         act(
             g,
@@ -1594,7 +1594,7 @@ def do_metamorph(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
         None,
         act_target(act_to.room),
     )
-    assign_affect(g, ch, aff_flag.metamorph, SKILL_METAMORPH, cdiv(char_get_aff_abils_intel(ch), 12), 0, 0, 0, 0, 0, 0)
+    assign_affect(g, ch, aff_flag.metamorph, SKILL_METAMORPH, char_get_aff_abils_intel(ch) // 12, 0, 0, 0, 0, 0, 0)
     incCurHealthPercent(g, ch, 0.6, True)
 
 
@@ -1622,7 +1622,7 @@ def do_shimmer(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
         _shimmer_usage(g, ch)
         return
 
-    cost = cdiv(getMaxKI(g, ch), 40)
+    cost = getMaxKI(g, ch) // 40
     if getCurKI(g, ch) - cost < 0:
         send_to_char(g, ch, "You do not have enough ki to instantaneously move.\r\n")
         return
@@ -1790,7 +1790,7 @@ def do_hydromancy(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: 
         return
 
     skill, chance = char_get_skills_base(ch, SKILL_STYLE), axion_dice(g, 0)
-    cost = cdiv(getMaxKI(g, ch), 12) - (char_get_aff_abils_intel(ch) * char_get_level(ch))
+    cost = getMaxKI(g, ch) // 12 - (char_get_aff_abils_intel(ch) * char_get_level(ch))
 
     here = char_get_in_room(ch)
     if (
@@ -1842,7 +1842,7 @@ def do_kanso(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if not can_kill(g, ch, vict, None, 0):
         return
 
-    cost = cdiv(getMaxKI(g, ch), char_get_aff_abils_intel(ch))
+    cost = getMaxKI(g, ch) // char_get_aff_abils_intel(ch)
     dice, skill, pdice = axion_dice(g, -5), char_get_aff_abils_intel(ch), axion_dice(g, 0)
     dam = rand_number(g, 1, 4)
     if char_get_aff_abils_wis(ch) > axion_dice(g, -5):  # Bonus based on wisdom
@@ -1924,7 +1924,7 @@ def do_hayasa(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
         return
 
     skill, prob = char_get_skill(ch, SKILL_HAYASA), axion_dice(g, 0)
-    cost = cdiv(getMaxKI(g, ch), max(cdiv(skill, 2), 1))
+    cost = getMaxKI(g, ch) // max(skill // 2, 1)
     duration = 6 if skill >= 100 else 5 if skill >= 80 else 4 if skill >= 50 else 3 if skill >= 25 else 2
 
     if getCurKI(g, ch) < cost:
@@ -2180,7 +2180,7 @@ def do_warppool(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
         return
 
     perc = char_get_skill(ch, SKILL_WARP)
-    cost = cdiv(getMaxKI(g, ch), 20)
+    cost = getMaxKI(g, ch) // 20
     prob = axion_dice(g, 0)
     arg, _ = take_arg(argument)
     if not arg:
@@ -2282,7 +2282,7 @@ def do_obstruct(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 
     skill = char_get_skill(ch, SKILL_HYOGA_KABE)
     prob = axion_dice(g, 0)
-    cost = int(cdiv(getMaxKI(g, ch), max(skill, 1)) * 2.5)
+    cost = int(getMaxKI(g, ch) // max(skill, 1) * 2.5)
     arg, _ = take_arg(argument)
     if not arg:
         send_to_char(
@@ -2360,7 +2360,7 @@ def do_obstruct(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
             None,
             act_target(act_to.room),
         )
-        decCurKI(g, ch, cdiv(cost, 2), 0)
+        decCurKI(g, ch, cost // 2, 0)
         extract_obj(g, wall)
         return
 
@@ -2374,7 +2374,7 @@ def do_obstruct(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
     )
     for times in (20, 15, 10, 5, 2):
         if strength > getEffMaxPL(g, ch) * times:
-            strength = getEffMaxPL(g, ch) + cdiv(strength, times)
+            strength = getEffMaxPL(g, ch) + strength // times
             break
 
     obj_set_cost(far_side, dir2)
@@ -2453,7 +2453,7 @@ def do_dimizu(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     if room_sect(g, here) == SECT_SPACE or room_flagged(g, here, room_flag.space):
         send_to_char(g, ch, "You can't flood space!\r\n")
         return
-    if getCurKI(g, ch) < cdiv(getMaxKI(g, ch), 12):
+    if getCurKI(g, ch) < getMaxKI(g, ch) // 12:
         send_to_char(g, ch, "You do not have enough ki to perform the technique.\r\n")
         return
     if skill < prob:
@@ -2475,7 +2475,7 @@ def do_dimizu(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
             None,
             act_target(act_to.room),
         )
-        decCurKI(g, ch, cdiv(getMaxKI(g, ch), 12), 0)
+        decCurKI(g, ch, getMaxKI(g, ch) // 12, 0)
         improve_skill(g, ch, SKILL_DIMIZU, 0)
         return
     act(
@@ -2496,7 +2496,7 @@ def do_dimizu(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
         None,
         act_target(act_to.room),
     )
-    decCurKI(g, ch, cdiv(getMaxKI(g, ch), 12), 0)
+    decCurKI(g, ch, getMaxKI(g, ch) // 12, 0)
     room_set_geffect(g, here, -3)
     improve_skill(g, ch, SKILL_DIMIZU, 0)
 

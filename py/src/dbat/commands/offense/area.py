@@ -42,7 +42,6 @@ from dbat.structs import GameWorld, char_data
 from dbat.systems.combat import damtype, handle_cooldown, handle_dodge, handle_knockdown, hurt
 from dbat.systems.techniques import tech_handle_charge
 from dbat.util.args import take_arg
-from dbat.util.cint import cdiv
 from dbat.util.rng import rand_number
 
 __all__ = [
@@ -113,7 +112,7 @@ def area_vanishes(g: GameWorld, ch: char_data, vict: char_data, msgs: act_msgs) 
         return False
     act_triple(g, msgs, ch, None, vict)
     char_aff_set(vict, aff_flag.zanzoken, False)
-    pcost(g, vict, 0, cdiv(getEffMaxPL(g, vict), 200))
+    pcost(g, vict, 0, getEffMaxPL(g, vict) // 200)
     return True
 
 

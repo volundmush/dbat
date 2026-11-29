@@ -211,7 +211,7 @@ from dbat.systems.races import (
 )
 from dbat.systems.search import get_char_vis, search_target
 from dbat.util.args import take_arg
-from dbat.util.cint import cdiv, int32, nn
+from dbat.util.cint import int32, nn
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas, parse_int, str_eq_nocase
@@ -323,14 +323,14 @@ def do_infuse(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
         act(g, "$n stops infusing ki into $s attacks.", True, ch, None, None, act_target(act_to.room))
         char_aff_set(ch, aff_flag.infuse, False)
         return
-    if getCurKI(g, ch) < cdiv(getMaxKI(g, ch), 100):
+    if getCurKI(g, ch) < getMaxKI(g, ch) // 100:
         send_to_char(g, ch, "You don't have enough ki to infuse into your attacks!\r\n")
         return
     reveal_hiding(g, ch, 0)
     act(g, "You start infusing ki into your attacks.", True, ch, None, None, act_target(act_to.actor))
     act(g, "$n starts infusing ki into $s attacks.", True, ch, None, None, act_target(act_to.room))
     char_aff_set(ch, aff_flag.infuse, True)
-    decCurKI(g, ch, cdiv(getMaxKI(g, ch), 100), 0)
+    decCurKI(g, ch, getMaxKI(g, ch) // 100, 0)
 
 
 @ported("do_paralyze")
@@ -352,7 +352,7 @@ def do_paralyze(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
     if char_aff_flagged(vict, aff_flag.para):
         send_to_char(g, ch, "They are already partially paralyzed!\r\n")
         return
-    if getCurKI(g, ch) < cdiv(getCurPL(g, vict), 10) + cdiv(getMaxKI(g, ch), 20):
+    if getCurKI(g, ch) < getCurPL(g, vict) // 10 + getMaxKI(g, ch) // 20:
         send_to_char(g, ch, "You realize you can't paralyze them. You don't have enough ki to restrain them!\r\n")
         return
 
@@ -361,7 +361,7 @@ def do_paralyze(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
         prob -= 10
     if char_get_speedi(g, ch) + char_get_speedi(g, ch) / 2 < char_get_speedi(g, vict):
         prob -= 5
-    cost = cdiv(getCurPL(g, vict), 6) + cdiv(getMaxKI(g, ch), 20)
+    cost = getCurPL(g, vict) // 6 + getMaxKI(g, ch) // 20
 
     if char_get_bonuses(vict, BONUS_INSOMNIAC):
         decCurKI(g, ch, cost, 0)
@@ -405,7 +405,7 @@ def do_paralyze(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
             None,
             vict,
         )
-        assign_affect(g, vict, aff_flag.para, SKILL_PARALYZE, cdiv(char_get_aff_abils_intel(ch), 15), 0, 0, 0, 0, 0, 0)
+        assign_affect(g, vict, aff_flag.para, SKILL_PARALYZE, char_get_aff_abils_intel(ch) // 15, 0, 0, 0, 0, 0, 0)
     decCurKI(g, ch, cost, 0)
     improve_skill(g, ch, SKILL_PARALYZE, 0)
 
@@ -419,13 +419,13 @@ def do_taisha(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
         refusal = "This area already has an aura of regeneration around it.\r\n"
     elif room_get_gravity(g, char_get_in_room(ch)) > 0:
         refusal = "This area's gravity is too hostile to an aura.\r\n"
-    elif getCurKI(g, ch) < cdiv(getMaxKI(g, ch), 3):
+    elif getCurKI(g, ch) < getMaxKI(g, ch) // 3:
         refusal = "You don't have enough ki.\r\n"
     if refusal:
         send_to_char(g, ch, refusal)
         return
     prob, perc = char_get_skill(ch, SKILL_TAISHA), axion_dice(g, 0)
-    decCurKI(g, ch, cdiv(getMaxKI(g, ch), 3), 0)
+    decCurKI(g, ch, getMaxKI(g, ch) // 3, 0)
     reveal_hiding(g, ch, 0)
     if prob < perc:
         act(
@@ -488,7 +488,7 @@ def do_kura(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     if num <= 0:
         send_to_char(g, ch, "The number can not be less than 1.\r\n")
         return
-    cost = cdiv(getMaxKI(g, ch), 100) * num
+    cost = getMaxKI(g, ch) // 100 * num
     if getCurST(g, ch) < cost:
         send_to_char(g, ch, "You do not have enough stamina for that high a number.\r\n")
         return
@@ -561,13 +561,13 @@ def do_candy(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         vict_max < ch_max * 0.09 and char_get_level(ch) == 100
     ):
         refusal = "They are too weak.\r\n"
-    elif getCurKI(g, ch) < cdiv(ch_max, 15):
+    elif getCurKI(g, ch) < ch_max // 15:
         refusal = "You do not have enough ki.\r\n"
     if refusal:
         send_to_char(g, ch, refusal)
         return
     dodged = rand_number(g, 1, 6) == 6
-    decCurKI(g, ch, cdiv(getMaxKI(g, ch), 15), 0)
+    decCurKI(g, ch, getMaxKI(g, ch) // 15, 0)
     reveal_hiding(g, ch, 0)
     if dodged:
         act_triple(
@@ -635,7 +635,7 @@ def do_future(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
         refusal = "They already can see the future.\r\n"
     elif char_is_npc(vict):
         refusal = "You can't target them, there would be no point.\r\n"
-    elif getCurKI(g, ch) < cdiv(getMaxKI(g, ch), 40):
+    elif getCurKI(g, ch) < getMaxKI(g, ch) // 40:
         refusal = "You do not have enough ki.\r\n"
     elif char_get_practice_points(g, ch) < 100:
         refusal = "You do not have enough PS to activate or pass on this ability.\r\n"
@@ -654,7 +654,7 @@ def do_future(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     if refusal:
         send_to_char(g, ch, refusal)
         return
-    decCurKI(g, ch, cdiv(getMaxKI(g, ch), 40), 0)
+    decCurKI(g, ch, getMaxKI(g, ch) // 40, 0)
     char_set_practice_points(g, ch, char_get_practice_points(g, ch) - 100)
     reveal_hiding(g, ch, 0)
     if self:
@@ -751,7 +751,7 @@ def do_suppress(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 def do_hass(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     if not check_skill(g, ch, SKILL_HASSHUKEN):
         return
-    if getCurST(g, ch) < cdiv(getMaxST(g, ch), 30):
+    if getCurST(g, ch) < getMaxST(g, ch) // 30:
         send_to_char(g, ch, "You do not have enough stamina.\r\n")
         return
     perc, prob = init_skill(g, ch, SKILL_HASSHUKEN), axion_dice(g, 0)
@@ -794,8 +794,8 @@ def do_hass(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
             None,
             act_target(act_to.room),
         )
-        assign_affect(g, ch, aff_flag.hass, SKILL_HASSHUKEN, cdiv(perc, 15), 0, 0, 0, 0, 0, 0)
-    decCurST(g, ch, cdiv(getMaxST(g, ch), 30), 0)
+        assign_affect(g, ch, aff_flag.hass, SKILL_HASSHUKEN, perc // 15, 0, 0, 0, 0, 0, 0)
+    decCurST(g, ch, getMaxST(g, ch) // 30, 0)
     improve_skill(g, ch, SKILL_HASSHUKEN, 0)
 
 
@@ -1001,7 +1001,7 @@ def do_majinize(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
         )
         if char_get_level(ch) < 100:
             send_to_char(
-                g, ch, "Your next available majinize will be at level {:d}\r\n", (cdiv(char_get_level(ch), 25) + 1) * 25
+                g, ch, "Your next available majinize will be at level {:d}\r\n", (char_get_level(ch) // 25 + 1) * 25
             )
         return
     reveal_hiding(g, ch, 0)
@@ -1048,7 +1048,7 @@ def do_spit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
             g, vict, "You can't manage to spit on them, they are moving around too much!\r\n"
         )  # quirk: told to vict
         return
-    cost = int32(cdiv(getMaxKI(g, ch), max(cdiv(char_get_skill(ch, SKILL_SPIT), 4), 1)) + cdiv(getMaxKI(g, ch), 100))
+    cost = int32(getMaxKI(g, ch) // max(char_get_skill(ch, SKILL_SPIT) // 4, 1) + getMaxKI(g, ch) // 100)
     if getCurKI(g, ch) < cost:
         send_to_char(g, ch, "You do not have enough ki to petrifiy with your spit!\r\n")
         return
@@ -1143,7 +1143,7 @@ def _android_absorb(g: GameWorld, ch: char_data, vict: char_data) -> None:
         refusal = "They are too strong for you to absorb from.\r\n"
     elif getEffMaxPL(g, vict) * 20 < getEffMaxPL(g, ch):
         refusal = "They are too weak for you to bother absorbing from.\r\n"
-    elif getCurST(g, vict) < cdiv(getMaxST(g, vict), 20) and getCurKI(g, vict) < cdiv(getMaxKI(g, vict), 20):
+    elif getCurST(g, vict) < getMaxST(g, vict) // 20 and getCurKI(g, vict) < getMaxKI(g, vict) // 20:
         refusal = "They have nothing to absorb right now, they are drained...\r\n"
     if refusal:
         send_to_char(g, ch, refusal)
@@ -1207,7 +1207,7 @@ def _bio_swallow(g: GameWorld, ch: char_data, vict: char_data) -> None:
         vict,
     )
     char_set_absorbs(ch, char_get_absorbs(ch) - 1)
-    stam, ki, pl = cdiv(getBaseST(vict), 5), cdiv(getBaseKI(vict), 5), cdiv(getBasePL(vict), 5)
+    stam, ki, pl = getBaseST(vict) // 5, getBaseKI(vict) // 5, getBasePL(vict) // 5
     gainBasePL(ch, pl, True)
     gainBaseST(ch, stam, True)
     gainBaseKI(ch, ki, True)
@@ -1248,7 +1248,7 @@ def _bio_extract(g: GameWorld, ch: char_data, vict: char_data) -> None:
     refusal = ""
     if getEffMaxPL(g, vict) >= getEffMaxPL(g, ch):
         refusal = "You are too weak to absorb them into your cellular structure!\r\n"
-    elif getEffMaxPL(g, vict) < cdiv(getEffMaxPL(g, ch), 5):
+    elif getEffMaxPL(g, vict) < getEffMaxPL(g, ch) // 5:
         refusal = "They would be worthless to you at your strength!\r\n"
     elif not char_is_npc(vict):
         refusal = "You can't absorb their bio extract, you need to swallow them with your tail!\r\n"
@@ -1275,7 +1275,7 @@ def _bio_extract(g: GameWorld, ch: char_data, vict: char_data) -> None:
         None,
         vict,
     )
-    stam, ki, pl = cdiv(getBaseST(vict), 2000), cdiv(getBaseKI(vict), 2000), cdiv(getBasePL(vict), 2000)
+    stam, ki, pl = getBaseST(vict) // 2000, getBaseKI(vict) // 2000, getBasePL(vict) // 2000
     stam += rand_number(g, char_get_level(ch), char_get_level(ch) * 2)
     pl += rand_number(g, char_get_level(ch), char_get_level(ch) * 2)
     ki += rand_number(g, char_get_level(ch), char_get_level(ch) * 2)
@@ -1436,7 +1436,7 @@ def do_regenerate(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: 
         )
         return
     if getCurPL(g, ch) >= getEffMaxPL(g, ch) or (
-        suppression > 0 and getCurPL(g, ch) >= cdiv(getEffMaxPL(g, ch), 100) * suppression
+        suppression > 0 and getCurPL(g, ch) >= getEffMaxPL(g, ch) // 100 * suppression
     ):
         send_to_char(g, ch, "You do not need to regenerate, you are at full health.\r\n")
         return
@@ -1450,7 +1450,7 @@ def do_regenerate(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: 
 
     amt = int((getEffMaxPL(g, ch) * 0.01) * num)
     if amt > 1:
-        amt = cdiv(amt, 2)
+        amt = amt // 2
     if char_is_bio(ch):
         amt = int(amt * 0.9)
     life, energy = int(getCurLF(g, ch) - amt * 0.8), int(getCurKI(g, ch) - amt * 0.2)
@@ -1484,7 +1484,7 @@ def do_regenerate(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: 
         )
         act(g, "$n concentrates and regenerates $s body completely.", True, ch, None, None, act_target(act_to.room))
     else:
-        r = next((each for each in _REGENERATIONS if amt < cdiv(getEffMaxPL(g, ch), each[0])), None)
+        r = next((each for each in _REGENERATIONS if amt < getEffMaxPL(g, ch) // each[0]), None)
         if r is not None:
             act(g, r[1], True, ch, None, None, act_target(act_to.actor))
             act(g, r[2], True, ch, None, None, act_target(act_to.room))
@@ -1586,7 +1586,7 @@ def do_kaioken(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
         send_to_char(g, ch, "You can not manage a kaioken level higher than 5 when transformed.\r\n")
         return
     # it costs nothing to reduce your kaioken level
-    cost_unit = cdiv(getMaxKI(g, ch), 50)
+    cost_unit = getMaxKI(g, ch) // 50
     cost = 0 if x < char_get_kaioken(ch) else cost_unit * x - cost_unit * char_get_kaioken(ch)
     if getCurKI(g, ch) < cost:
         send_to_char(g, ch, "You do not have enough ki to focus into your body for that level.\r\n")
@@ -1639,7 +1639,7 @@ def do_zanzoken(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
     prob = rand_number(g, 80, 90) if char_is_npc(ch) else char_get_skill(ch, SKILL_ZANZOKEN)
     perc = axion_dice(g, 0)
     # the less skilled, the more it costs
-    cost = cdiv(getMaxKI(g, ch), 50) * (2 if prob > 75 else 4 if prob > 50 else 8 if prob >= 25 else 10)
+    cost = getMaxKI(g, ch) // 50 * (2 if prob > 75 else 4 if prob > 50 else 8 if prob >= 25 else 10)
     if getCurKI(g, ch) < cost:
         send_to_char(g, ch, "You do not have enough ki.\r\n")
         return
@@ -1695,11 +1695,11 @@ def do_solar(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if not know_skill(g, ch, SKILL_SOLARF) or not limb_ok(g, ch, 0):
         return
     prob, perc = char_get_skill(ch, SKILL_SOLARF), rand_number(g, 0, 101)
-    cost = int32(cdiv(getMaxKI(g, ch), 50 if prob >= 75 else 25 if prob >= 50 else 20 if prob >= 25 else 15))
+    cost = int32(getMaxKI(g, ch) // (50 if prob >= 75 else 25 if prob >= 50 else 20 if prob >= 25 else 15))
     if getCurKI(g, ch) < cost:
         send_to_char(g, ch, "You do not have enough ki.\r\n")
         return
-    prob += cdiv(char_get_aff_abils_intel(ch), 3)
+    prob += char_get_aff_abils_intel(ch) // 3
     if prob < perc:
         act(
             g,
@@ -1831,23 +1831,21 @@ def do_heal(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
     prob, perc = init_skill(g, ch, SKILL_HEAL), rand_number(g, 0, 110)
     _, cost_divisor, heal_divisor = next(h for h in _HEALING if prob >= h[0])
-    cost, heal = cdiv(getMaxKI(g, ch), cost_divisor), cdiv(getEffMaxPL(g, vict), heal_divisor)
+    cost, heal = getMaxKI(g, ch) // cost_divisor, getEffMaxPL(g, vict) // heal_divisor
     if char_get_bonuses(ch, BONUS_HEALER) > 0:
         heal = int(heal + heal * 0.1)
     if heal < getEffMaxPL(g, vict):
-        heal += cdiv(heal, 100) * cdiv(char_get_aff_abils_wis(ch), 4)
+        heal += heal // 100 * (char_get_aff_abils_wis(ch) // 4)
     if getCurKI(g, ch) < cost:
         send_to_char(g, ch, "You do not have enough ki.\r\n")
         return
     if getCurPL(g, vict) >= getEffMaxPL(g, vict):
         send_to_char(g, ch, "You are already at full health.\r\n" if self else "They are already at full health.\r\n")
         return
-    if char_get_suppression(vict) > 0 and getCurPL(g, vict) >= cdiv(getEffMaxPL(g, vict), 100) * char_get_suppression(
-        vict
-    ):
+    if char_get_suppression(vict) > 0 and getCurPL(g, vict) >= getEffMaxPL(g, vict) // 100 * char_get_suppression(vict):
         send_to_char(g, ch, "They are already at full health.\r\n")  # quirk: even of yourself
         return
-    prob += cdiv(char_get_aff_abils_intel(ch), 2) + cdiv(char_get_aff_abils_wis(ch), 3)
+    prob += char_get_aff_abils_intel(ch) // 2 + char_get_aff_abils_wis(ch) // 3
     if prob < perc:
         if self:
             act_triple(
@@ -2026,7 +2024,7 @@ def do_barrier(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
             None,
             act_target(act_to.room),
         )
-    char_set_barrier(ch, cdiv(getMaxKI(g, ch), 100) * size)
+    char_set_barrier(ch, getMaxKI(g, ch) // 100 * size)
     char_set_charge(ch, char_get_charge(ch) - cost)
     improve_skill(g, ch, skill, 2)
     char_aff_set(ch, aff_flag.sanctuary, True)
@@ -2114,13 +2112,13 @@ def do_instant(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     # quirk: at exactly 25 it costs nothing
     max_ki = getMaxKI(g, ch)
     cost = (
-        cdiv(max_ki, 40)
+        max_ki // 40
         if skill > 75
-        else cdiv(max_ki, 20)
+        else max_ki // 20
         if skill > 50
-        else cdiv(max_ki, 15)
+        else max_ki // 15
         if skill > 25
-        else cdiv(max_ki, 10)
+        else max_ki // 10
         if skill < 25
         else 0
     )
@@ -2360,7 +2358,7 @@ def _bandage(g: GameWorld, ch: char_data, target: str, bandages: obj_data) -> No
     act(g, "$n attempts to bandage $N's wounds.", True, ch, None, vict, act_target(act_to.room))
     if char_get_skill(ch, SKILL_FIRST_AID) + 1 > axion_dice(g, 0):
         send_to_char(g, ch, "You bandage {}'s wounds.\r\n", char_get_name(vict))
-        roll = int(cdiv(getEffMaxPL(g, vict), 100) * cdiv(char_get_aff_abils_wis(ch), 4) + getEffMaxPL(g, vict) * 0.25)
+        roll = int(getEffMaxPL(g, vict) // 100 * (char_get_aff_abils_wis(ch) // 4) + getEffMaxPL(g, vict) * 0.25)
         if char_get_bonuses(ch, BONUS_HEALER) > 0:
             roll = int(roll + roll * 0.1)
         incCurHealth(g, vict, roll, True)

@@ -27,7 +27,7 @@ from dbat.entities.character_utils import (
 from dbat.net.messages import act_msgs, act_triple
 from dbat.structs import GameWorld, char_data
 from dbat.systems.combat import handle_knockdown
-from dbat.util.cint import cdiv, nn
+from dbat.util.cint import nn
 from dbat.util.rng import rand_number
 
 __all__ = ["do_elbow", "do_kick", "do_knee", "do_punch", "do_roundhouse", "do_uppercut"]
@@ -43,7 +43,7 @@ def uppercut_knockout(s: strike_shot, where: int) -> None:
         return
     if not char_aff_flagged(vict, aff_flag.knocked) and (
         rand_number(s.g, 1, 8) >= 7
-        and (getCurPL(s.g, vict) > cdiv(getCurPL(s.g, s.ch), 5))
+        and (getCurPL(s.g, vict) > getCurPL(s.g, s.ch) // 5)
         and not char_aff_flagged(vict, aff_flag.sanctuary)
     ):
         act_triple(

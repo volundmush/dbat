@@ -19,7 +19,6 @@ from dbat.io.writer import text_writer
 from dbat.name_table import type_name
 from dbat.structs import GameWorld, assembly_data, char_data, component_data, obj_data
 from dbat.util.args import skip_spaces, take_word
-from dbat.util.cint import cdiv
 from dbat.util.ctype import lower
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
@@ -45,7 +44,7 @@ def _get_index(g: GameWorld, v: obj_vnum) -> int:
     table = g.g_pAssemblyTable
     bottom, top = 0, g.g_lNumAssemblies - 1
     while True:
-        middle = cdiv(bottom + top, 2)
+        middle = (bottom + top) // 2
         if table[middle].lVnum == v:
             return middle
         if bottom >= top:
@@ -75,7 +74,7 @@ def assemblyCreate(g: GameWorld, v: obj_vnum, assembled_type: int) -> bool:
     else:
         bottom, top = 0, g.g_lNumAssemblies - 1
         while True:
-            middle = cdiv(bottom + top, 2)
+            middle = (bottom + top) // 2
             if table[middle].lVnum == v:
                 return False
             if bottom >= top:

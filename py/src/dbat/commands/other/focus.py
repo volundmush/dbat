@@ -94,7 +94,7 @@ from dbat.systems.class_ import level_exp
 from dbat.systems.fight import set_fighting
 from dbat.systems.search import get_char_vis, search_target
 from dbat.util.args import take_arg
-from dbat.util.cint import cdiv, nn
+from dbat.util.cint import nn
 from dbat.util.rng import axion_dice, rand_number, roll_aff_duration
 from dbat.util.stringutils import add_commas
 
@@ -109,7 +109,7 @@ def _act_self(g: GameWorld, m: act_msgs, ch: char_data) -> None:
 
 def _focus_cost(g: GameWorld, ch: char_data) -> int:
     """What it costs: a twentieth of the user's max ki"""
-    return cdiv(getMaxKI(g, ch), 20)
+    return getMaxKI(g, ch) // 20
 
 
 def _has_ki_for(g: GameWorld, ch: char_data, cost: int, msg: str) -> bool:
@@ -237,7 +237,7 @@ def _focus_buff_on(g: GameWorld, ch: char_data, name: str, b: _focus_buff) -> No
         assign_affect(g, target, b.aff, b.skill, duration, str_, con, intel, agl, wis, spd)
     else:
         duration = (
-            cdiv(char_get_aff_abils_intel(ch), 20)
+            char_get_aff_abils_intel(ch) // 20
             if self and b.self_flat_duration
             else roll_aff_duration(g, char_get_aff_abils_intel(ch), b.duration_add)
         )
@@ -798,14 +798,14 @@ def _vigor(g: GameWorld, ch: char_data, name: str) -> None:
         vict = _focus_target(g, ch, name, "VIGOR who?\r\n", 2)
         if vict is None or not _worth_ki(g, ch, vict):
             return
-    if not _has_ki_for(g, ch, cdiv(getMaxKI(g, ch), 10), "You do not have enough ki to use vigor.\r\n"):
+    if not _has_ki_for(g, ch, getMaxKI(g, ch) // 10, "You do not have enough ki to use vigor.\r\n"):
         return
     # on another, whether they need it is asked before the roll; on themselves, after it (quirk)
     if vict is not None and getCurST(g, vict) >= getMaxST(g, vict):
         send_to_char(g, ch, "They already have full stamina.\r\n")
         return
     if char_get_skill(ch, SKILL_VIGOR) < axion_dice(g, 0):
-        decCurKI(g, ch, cdiv(getMaxKI(g, ch), 10), 0)
+        decCurKI(g, ch, getMaxKI(g, ch) // 10, 0)
         reveal_hiding(g, ch, 0)
         if self:
             _act_self(
@@ -837,11 +837,11 @@ def _vigor(g: GameWorld, ch: char_data, name: str) -> None:
         return
     target = ch if self else nn(vict)
     if char_get_bonuses(ch, BONUS_HEALER) > 0:
-        incCurST(g, target, cdiv(getMaxKI(g, target), 8), True)  # quirk: the target's max ki, not the user's
-        decCurKI(g, ch, cdiv(getMaxKI(g, ch), 8), 0)
+        incCurST(g, target, getMaxKI(g, target) // 8, True)  # quirk: the target's max ki, not the user's
+        decCurKI(g, ch, getMaxKI(g, ch) // 8, 0)
     else:
-        incCurST(g, target, cdiv(getMaxKI(g, target), 10), True)
-        decCurKI(g, ch, cdiv(getMaxKI(g, ch), 10), 0)
+        incCurST(g, target, getMaxKI(g, target) // 10, True)
+        decCurKI(g, ch, getMaxKI(g, ch) // 10, 0)
     reveal_hiding(g, ch, 0)
     if self:
         _act_self(
@@ -1004,7 +1004,7 @@ def _poison(g: GameWorld, ch: char_data, name: str) -> None:
     if char_get_charge(vict) > 0:
         send_to_char(g, vict, "You lose your concentration and release your charged ki!\r\n")
         acmd("do_charge")(g, vict, "release", 0, 0)
-    duration = cdiv(char_get_aff_abils_intel(ch), 20)
+    duration = char_get_aff_abils_intel(ch) // 20
     assign_affect(g, vict, aff_flag.poison, SKILL_POISON, duration, 0, 0, 0, 0, 0, 0)
 
 

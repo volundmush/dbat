@@ -262,7 +262,7 @@ from dbat.net.messages import act_target
 from dbat.structs import GameWorld, attack_hit_type, char_data, flag_set, mob_vnum, obj_data, obj_vnum, room_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.races import get_size, race_current_trans_tier
-from dbat.util.cint import cdiv, int32, int64, nn
+from dbat.util.cint import int32, int64, nn
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas
@@ -961,7 +961,7 @@ def _transformed_upkeep(g: GameWorld, ch: char_data) -> None:
     """A transformed player's form costs stamina, and runs out with it."""
     tier = race_current_trans_tier(ch)
 
-    if getCurST(g, ch) < cdiv(getMaxST(g, ch), 60):
+    if getCurST(g, ch) < getMaxST(g, ch) // 60:
         if not (tier == 1 and char_plr_flagged(ch, player_flag.fpssj)):
             act(
                 g,
@@ -987,27 +987,27 @@ def _transformed_upkeep(g: GameWorld, ch: char_data) -> None:
 
     st, mst = getCurST(g, ch), getMaxST(g, ch)
     strong_saiyan = char_is_saiyan(ch) and getCurLF(g, ch) >= getMaxLF(g, ch) * 0.7
-    if st >= cdiv(mst, 800) and char_plr_flagged(ch, player_flag.trans1):
+    if st >= mst // 800 and char_plr_flagged(ch, player_flag.trans1):
         if not char_plr_flagged(ch, player_flag.fpssj):
-            decCurST(g, ch, cdiv(mst, 900) if strong_saiyan else cdiv(mst, 800), 0)
+            decCurST(g, ch, mst // 900 if strong_saiyan else mst // 800, 0)
     elif (
-        st >= cdiv(mst, 600)
+        st >= mst // 600
         and char_plr_flagged(ch, player_flag.trans2)
         and not char_is_konatsu(ch)
         and not char_is_kai(ch)
         and not char_is_namek(ch)
     ):
-        decCurST(g, ch, cdiv(mst, 700) if strong_saiyan else cdiv(mst, 600), 0)
-    elif st >= cdiv(mst, 500) and char_plr_flagged(ch, player_flag.trans2):
-        decCurST(g, ch, cdiv(mst, 500), 0)
-    elif st >= cdiv(mst, 400) and char_plr_flagged(ch, player_flag.trans3) and not char_is_saiyan(ch):
-        decCurST(g, ch, cdiv(mst, 400), 0)
-    elif st >= cdiv(mst, 250) and char_plr_flagged(ch, player_flag.trans3):
-        decCurST(g, ch, cdiv(mst, 300) if strong_saiyan else cdiv(mst, 250), 0)
-    elif st >= cdiv(mst, 200) and char_plr_flagged(ch, player_flag.trans4) and not char_is_saiyan(ch):
-        decCurST(g, ch, cdiv(mst, 200), 0)
-    elif st >= cdiv(mst, 170) and char_plr_flagged(ch, player_flag.trans4):
-        decCurST(g, ch, cdiv(mst, 240) if strong_saiyan else cdiv(mst, 170), 0)
+        decCurST(g, ch, mst // 700 if strong_saiyan else mst // 600, 0)
+    elif st >= mst // 500 and char_plr_flagged(ch, player_flag.trans2):
+        decCurST(g, ch, mst // 500, 0)
+    elif st >= mst // 400 and char_plr_flagged(ch, player_flag.trans3) and not char_is_saiyan(ch):
+        decCurST(g, ch, mst // 400, 0)
+    elif st >= mst // 250 and char_plr_flagged(ch, player_flag.trans3):
+        decCurST(g, ch, mst // 300 if strong_saiyan else mst // 250, 0)
+    elif st >= mst // 200 and char_plr_flagged(ch, player_flag.trans4) and not char_is_saiyan(ch):
+        decCurST(g, ch, mst // 200, 0)
+    elif st >= mst // 170 and char_plr_flagged(ch, player_flag.trans4):
+        decCurST(g, ch, mst // 240 if strong_saiyan else mst // 170, 0)
 
 
 def _powerup_round(g: GameWorld, ch: char_data) -> None:
@@ -1018,11 +1018,11 @@ def _powerup_round(g: GameWorld, ch: char_data) -> None:
     gmaxki = getMaxKI(g, ch)
     ki_pref = char_get_preference(ch) == PREFERENCE_KI
 
-    if ghit >= gmaxhit and gki >= cdiv(gmaxki, 20) and not ki_pref:
+    if ghit >= gmaxhit and gki >= gmaxki // 20 and not ki_pref:
         if gki >= gmaxki * 0.5:
             incCurST(g, ch, int(getMaxST(g, ch) * 0.02), True)
         restoreHealth(ch, False)
-        decCurKI(g, ch, cdiv(getMaxKI(g, ch), 20), 0)
+        decCurKI(g, ch, getMaxKI(g, ch) // 20, 0)
         dispel_ash(g, ch)
         _powerup_final(g, ch, "@RYou have reached your maximum!@n")
     elif ghit >= gmaxhit and gki >= gmaxki * 0.0375 + 1 and ki_pref:
@@ -1036,8 +1036,8 @@ def _powerup_round(g: GameWorld, ch: char_data) -> None:
     gki = getCurKI(g, ch)
     gmaxki = getMaxKI(g, ch)
 
-    if gki < cdiv(gmaxki, 20) and not ki_pref:
-        decCurKI(g, ch, cdiv(gmaxki, 20), 0)
+    if gki < gmaxki // 20 and not ki_pref:
+        decCurKI(g, ch, gmaxki // 20, 0)
         _powerup_final(g, ch, "@RYou have run out of ki.@n")
     elif gki < gmaxki * 0.0375 + 1 and ki_pref:
         decCurKI(g, ch, int(gmaxki * 0.0375 + 1), 0)
@@ -1048,10 +1048,10 @@ def _powerup_round(g: GameWorld, ch: char_data) -> None:
     gki = getCurKI(g, ch)
     gmaxki = getMaxKI(g, ch)
 
-    if ghit < gmaxhit and ((not ki_pref and gki >= cdiv(gmaxki, 20)) or (ki_pref and gki >= gmaxki * 0.0375 + 1)):
+    if ghit < gmaxhit and ((not ki_pref and gki >= gmaxki // 20) or (ki_pref and gki >= gmaxki * 0.0375 + 1)):
         incCurHealthPercent(g, ch, 0.1, True)
         if not ki_pref:
-            decCurKI(g, ch, cdiv(gmaxki, 20), 0)
+            decCurKI(g, ch, gmaxki // 20, 0)
         else:
             decCurKI(g, ch, int(gmaxki * 0.0375), 0)
         if getCurKI(g, ch) >= getMaxKI(g, ch) * 0.5:
@@ -1274,7 +1274,7 @@ def _fight_round(g: GameWorld, ch: char_data) -> None:
             )
             restoreHealth(ch, False)
             char_mob_set(ch, mob_flag.powerup, False)
-        elif getCurPL(g, ch) >= cdiv(getEffMaxPL(g, ch), 2):
+        elif getCurPL(g, ch) >= getEffMaxPL(g, ch) // 2:
             act(
                 g,
                 "@g$n@G continues powering up as torrents of energy crackle within $s aura.@n",
@@ -1285,7 +1285,7 @@ def _fight_round(g: GameWorld, ch: char_data) -> None:
                 act_target(act_to.room),
             )
             incCurHealthPercent(g, ch, 0.1, True)
-        elif getCurPL(g, ch) > cdiv(getEffMaxPL(g, ch), 4):
+        elif getCurPL(g, ch) > getEffMaxPL(g, ch) // 4:
             act(
                 g,
                 "@g$n@G powers up as a steady aura around $s body grow brighter.@n",
@@ -1415,11 +1415,11 @@ def _fight_round(g: GameWorld, ch: char_data) -> None:
         char_aff_set(ch, aff_flag.position, False)
     held = char_get_grappling(g, ch)
     if held is not None and ch.grap == 2 and rand_number(g, 1, 11) >= 8:
-        if getCurST(g, held) >= cdiv(getMaxST(g, held), 8):
+        if getCurST(g, held) >= getMaxST(g, held) // 8:
             act(g, "@WYou choke @C$N@W!@n", True, ch, None, held, act_target(act_to.actor))
             act(g, "@C$n@W chokes YOU@W!@n", True, ch, None, held, act_target(act_to.vict))
             act(g, "@C$n@W chokes @c$N@W!@n", True, ch, None, held, act_target(act_to.notvict))
-            decCurST(g, held, cdiv(getMaxST(g, held), 8), 0)
+            decCurST(g, held, getMaxST(g, held) // 8, 0)
         else:
             act(g, "@WYou choke @C$N@W, and $E passes out!@n", True, ch, None, held, act_target(act_to.actor))
             act(g, "@C$n@W chokes YOU@W, and you pass out!@n", True, ch, None, held, act_target(act_to.vict))
@@ -1456,7 +1456,7 @@ def _fight_round(g: GameWorld, ch: char_data) -> None:
         send_to_char(g, ch, "You wimp out, and attempt to flee!\r\n")
         _do("do_flee", g, ch, "")
     if (
-        char_is_npc(ch) and getCurPL(g, ch) < cdiv(getEffMaxPL(g, ch), 10) and getCurPL(g, ch) > 0
+        char_is_npc(ch) and getCurPL(g, ch) < getEffMaxPL(g, ch) // 10 and getCurPL(g, ch) > 0
         and char_get_fighting(g, ch) is not None and not char_mob_flagged(ch, mob_flag.sentinel)
     ):  # fmt: skip
         if rand_number(g, 1, 30) >= 25 and ch.position > POS_SITTING:
@@ -1530,13 +1530,13 @@ def _fight_round(g: GameWorld, ch: char_data) -> None:
         send_to_char(g, ch, "You lose concentration due to your unfocused mind and release your charged energy!\r\n")
         _aura_gone(g, ch)
         _release_charge(g, ch)
-    if ch.charge >= cdiv(getMaxKI(g, ch), 2):
+    if ch.charge >= getMaxKI(g, ch) // 2:
         improve_skill(g, ch, SKILL_CONCENTRATION, 1)
     if (
         not char_plr_flagged(ch, player_flag.charge) and rand_number(g, 1, 40) >= 38 and char_get_fighting(g, ch) is None
         and (char_get_preference(ch) != PREFERENCE_KI or ch.charge > getMaxKI(g, ch) * 0.1)
     ):  # fmt: skip
-        if ch.charge >= cdiv(getMaxKI(g, ch), 100):
+        if ch.charge >= getMaxKI(g, ch) // 100:
             send_to_char(g, ch, "You lose some of your energy slowly.\r\n")
             r = rand_number(g, 1, 3)
             if r == 1:
@@ -1555,9 +1555,9 @@ def _fight_round(g: GameWorld, ch: char_data) -> None:
                 )
             else:
                 act(g, "$n@w's aura shrinks some.@n", True, ch, None, None, act_target(act_to.room))
-            loss = cdiv(ch.charge, 20)
+            loss = ch.charge // 20
             ch.charge -= loss
-        elif ch.charge < cdiv(getMaxKI(g, ch), 100) and ch.charge != 0:
+        elif ch.charge < getMaxKI(g, ch) // 100 and ch.charge != 0:
             send_to_char(g, ch, "Your charged energy is completely gone as your aura fades.\r\n")
             act(g, "$n@w's aura fades away dimmly.@n", True, ch, None, None, act_target(act_to.room))
             ch.charge = 0
@@ -1718,9 +1718,7 @@ def _make_corpse(g: GameWorld, ch: char_data, tch: char_data | None) -> None:
     if char_is_npc(ch):
         corpse.timer = g.config_info.play.max_npc_corpse_time
     else:
-        corpse.timer = rand_number(
-            g, cdiv(g.config_info.play.max_pc_corpse_time, 2), g.config_info.play.max_pc_corpse_time
-        )
+        corpse.timer = rand_number(g, g.config_info.play.max_pc_corpse_time // 2, g.config_info.play.max_pc_corpse_time)
     obj_extra_set(corpse, extra_flag.unique_save, True)
 
     if char_mob_flagged(ch, mob_flag.husk):
@@ -1972,7 +1970,7 @@ def raw_kill(g: GameWorld, ch: char_data, killer: char_data | None) -> None:
 
         if not char_is_npc(ch):
             if char_is_android(ch) and not char_plr_flagged(ch, player_flag.absorb) and android_lose and ch.upgrade > 5:
-                loss = cdiv(ch.upgrade, 5)
+                loss = ch.upgrade // 5
                 ch.upgrade -= loss
                 send_to_char(g, ch, "@rYou lose @R{}@r upgrade points!@n\r\n", add_commas(loss))
             Crash_delete_crashfile(ch)
@@ -2155,7 +2153,7 @@ def _perform_group_gain(g: GameWorld, ch: char_data, base: int, victim: char_dat
             send_to_char(g, ch, "@RYou didn't do most of the work for this kill.@n\r\n")
             share = 1
     if char_is_npc(victim) and char_mob_flagged(victim, mob_flag.husk):
-        share = cdiv(share, 10)
+        share = share // 10
     if char_get_bonuses(ch, BONUS_PRODIGY) > 0:
         share = int(share + share * 0.25)
     if char_is_saiyan(ch):
@@ -2171,10 +2169,10 @@ def _perform_group_gain(g: GameWorld, ch: char_data, base: int, victim: char_dat
     if char_mob_flagged(victim, mob_flag.knowkaio):
         share = int(share + share * 0.25)
     ch.combatexpertise += 1
-    if cdiv(ch.combatexpertise + 1, 20) > share * 0.16:
+    if (ch.combatexpertise + 1) // 20 > share * 0.16:
         share = int(share + share * 0.16)
     else:
-        share = int(share + (share * 0.02) * cdiv(ch.combatexpertise + 1, 20))
+        share = int(share + (share * 0.02) * ((ch.combatexpertise + 1) // 20))
     bonus = group_bonus(g, ch, 2)
     if bonus == 2:
         send_to_char(g, ch, "You receive a bonus from your group's leader! @D[@G+2 PS!@D]@n\r\n")
@@ -2257,11 +2255,11 @@ def group_gain(g: GameWorld, ch: char_data, victim: char_data) -> None:
         tot_gain = min(g.config_info.play.max_exp_loss * 2, tot_gain)
 
     if tot_levels >= 1:
-        base = max(1, cdiv(tot_gain, tot_levels))
+        base = max(1, tot_gain // tot_levels)
         perc = 20 * tot_members
         if perc >= 80:
             perc = 60
-        base += cdiv(base, 100) * perc
+        base += base // 100 * perc
     else:
         base = 0
 
@@ -2301,7 +2299,7 @@ def solo_gain(g: GameWorld, ch: char_data, victim: char_data) -> None:
         send_to_char(g, ch, "@RYou didn't do most of the work for this victory.@n\r\n")
         exp = 1
     if char_is_npc(victim) and char_mob_flagged(victim, mob_flag.husk):
-        exp = cdiv(exp, 10)
+        exp = exp // 10
     if char_get_bonuses(ch, BONUS_PRODIGY) > 0:
         exp = int(exp + exp * 0.25)
     if char_is_saiyan(ch):
@@ -2324,5 +2322,5 @@ def solo_gain(g: GameWorld, ch: char_data, victim: char_data) -> None:
     if char_is_npc(victim):
         gain_exp(g, victim, -exp)
     if not char_is_npc(victim):
-        exp = cdiv(exp, 5)
+        exp = exp // 5
         gain_exp(g, victim, -exp)

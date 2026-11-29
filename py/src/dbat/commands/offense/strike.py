@@ -77,7 +77,7 @@ from dbat.systems.techniques import (
 )
 from dbat.util.args import take_arg
 from dbat.util.cfloat import long_double_times
-from dbat.util.cint import cdiv, nn
+from dbat.util.cint import nn
 from dbat.util.rng import axion_dice, rand_number
 
 __all__ = ["LEG_THEN_ARM", "perform_strike", "strike_attack", "strike_needs", "strike_shot", "strike_spot"]
@@ -267,7 +267,7 @@ def _at_victim(s: strike_shot) -> None:
     if char_is_kabito(s.ch) and not char_is_npc(s.ch) and char_get_skills_base(s.ch, SKILL_STYLE) >= 75:
         perc = int(perc - perc * 0.2)
     index -= handle_speed(g, s.ch, vict)
-    avo = cdiv(index, 4)
+    avo = index // 4
     pry, blk, dge = atk.defend(s) if atk.defend is not None else handle_defense(g, vict)
     prob -= avo
     pry, blk, dge, prob = tech_handle_posmodifier(vict, pry, blk, dge, prob)
@@ -276,8 +276,8 @@ def _at_victim(s: strike_shot) -> None:
         if not atk.keeps_combo:
             s.ch.combo = -1
             s.ch.combhits = 0
-        _pay(s, cdiv(s.stcost, 2))
-        pcost(g, vict, 0, cdiv(getEffMaxPL(g, vict), 200))
+        _pay(s, s.stcost // 2)
+        pcost(g, vict, 0, getEffMaxPL(g, vict) // 200)
         return
 
     if prob < perc - 20:
@@ -285,16 +285,16 @@ def _at_victim(s: strike_shot) -> None:
             act_triple(g, atk.miss_spent, s.ch, None, vict)
             if atk.spent_hurts_first:
                 hurt(g, 0, 0, s.ch, vict, None, 0, 0)
-                _pay(s, 0 if atk.spent_free else cdiv(s.stcost, 2))
+                _pay(s, 0 if atk.spent_free else s.stcost // 2)
             else:
-                _pay(s, cdiv(s.stcost, 2))
+                _pay(s, s.stcost // 2)
                 hurt(g, 0, 0, s.ch, vict, None, 0, 0)
             return
         if pry > rand_number(g, 1, 140) and (not char_is_npc(vict) or not char_mob_flagged(vict, mob_flag.dummy)):
             act_triple(g, atk.parry, s.ch, None, vict)
             improve_skill(g, vict, SKILL_PARRY, 0)
-            _pay(s, cdiv(s.stcost, 2))
-            pcost(g, vict, 0, cdiv(getEffMaxPL(g, vict), 500))
+            _pay(s, s.stcost // 2)
+            pcost(g, vict, 0, getEffMaxPL(g, vict) // 500)
             s.dmg = damtype(g, vict, -2, s.skill, 0)
             s.dmg = int(long_double_times(s.dmg, calc_critical(g, s.ch, atk.parry_crit)))
             hurt(g, 0, 0, vict, s.ch, None, s.dmg, -1)  # the counterblow
@@ -302,21 +302,21 @@ def _at_victim(s: strike_shot) -> None:
         if avoids(blk):
             act_triple(g, atk.block, s.ch, None, vict)
             improve_skill(g, vict, SKILL_BLOCK, 0)
-            _pay(s, cdiv(s.stcost, 2))
-            pcost(g, vict, 0, cdiv(getEffMaxPL(g, vict), 500))
-            s.dmg = cdiv(
-                damtype(g, s.ch, atk.block_damtype if atk.block_damtype is not None else atk.damtype, s.skill, 0), 4
+            _pay(s, s.stcost // 2)
+            pcost(g, vict, 0, getEffMaxPL(g, vict) // 500)
+            s.dmg = (
+                damtype(g, s.ch, atk.block_damtype if atk.block_damtype is not None else atk.damtype, s.skill, 0) // 4
             )
             hurt(g, 0, 0, s.ch, vict, None, s.dmg, 0)
             return
         if avoids(dge):
             act_triple(g, atk.dodge, s.ch, None, vict)
             improve_skill(g, vict, SKILL_DODGE, 0)
-            _pay(s, cdiv(s.stcost, 2))
+            _pay(s, s.stcost // 2)
             hurt(g, 0, 0, s.ch, vict, None, 0, 0)
             return
         act_triple(g, atk.miss, s.ch, None, vict)
-        _pay(s, cdiv(s.stcost, 2))
+        _pay(s, s.stcost // 2)
         hurt(g, 0, 0, s.ch, vict, None, 0, 0)
         return
 
@@ -334,7 +334,7 @@ def _at_object(s: strike_shot) -> None:
     # can_kill() refuses a broken object, so it is never broken here
     if not can_kill(g, s.ch, None, s.obj, 0):
         return
-    s.dmg = cdiv(getCurPL(g, s.ch), 10000) + char_get_aff_abils_str(s.ch)
+    s.dmg = getCurPL(g, s.ch) // 10000 + char_get_aff_abils_str(s.ch)
     act(g, s.attack.obj_to_char, s.attack.obj_hide, s.ch, s.obj, None, act_target(act_to.actor))
     act(g, s.attack.obj_to_room, s.attack.obj_hide, s.ch, s.obj, None, act_target(act_to.room))
     hurt(g, 0, 0, s.ch, None, s.obj, s.dmg, 0)
@@ -368,7 +368,7 @@ def perform_strike(g: GameWorld, ch: char_data, argument: str, attack: strike_at
     if not arg and char_get_fighting(g, ch) is None:
         send_to_char(g, ch, "Direct it at who?\r\n")
         return
-    if not check_points(g, ch, 0, cdiv(getEffMaxPL(g, ch), attack.stamina_share)):
+    if not check_points(g, ch, 0, getEffMaxPL(g, ch) // attack.stamina_share):
         return
     s.skill = init_skill(g, ch, attack.skill)
     found, s.vict, s.obj = tech_handle_targeting(g, ch, arg)

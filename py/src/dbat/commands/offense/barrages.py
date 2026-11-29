@@ -42,7 +42,7 @@ from dbat.net.messages import act, act_msgs, act_target, send_to_room
 from dbat.structs import GameWorld, char_data
 from dbat.systems.combat import hurt
 from dbat.systems.techniques import tech_impact_scenery
-from dbat.util.cint import cdiv, nn
+from dbat.util.cint import nn
 from dbat.util.rng import rand_number
 
 __all__ = ["do_kakusanha", "do_pbarrage", "do_renzo", "do_scatter", "do_tsuihidan"]
@@ -142,7 +142,7 @@ def renzokou_locate(s: ki_shot) -> int:
 
 def renzokou_strike(s: ki_shot, where: int) -> bool:
     if where == 5:
-        s.dmg = cdiv(s.dmg, 100)
+        s.dmg = s.dmg // 100
         s.dmg *= s.tally
     else:
         s.dmg = int(s.dmg * 0.01)
@@ -507,9 +507,9 @@ def kakusanha_caught(g: GameWorld, ch: char_data, vict: char_data) -> bool:
 
 def kakusanha_damage(s: area_shot) -> None:
     if s.count >= 3:
-        s.dmg = cdiv(s.dmg, 100) * 40
+        s.dmg = s.dmg // 100 * 40
     elif s.count > 1:
-        s.dmg = cdiv(s.dmg, 100) * 60
+        s.dmg = s.dmg // 100 * 60
 
 
 def kakusanha_impacts(s: area_shot) -> None:

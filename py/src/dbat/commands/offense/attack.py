@@ -112,7 +112,7 @@ from dbat.systems.guild import slot_count
 from dbat.systems.techniques import tech_handle_posmodifier, tech_handle_targeting, tech_handle_zanzoken
 from dbat.util.args import take_arg
 from dbat.util.cfloat import long_double_times
-from dbat.util.cint import cdiv, nn
+from dbat.util.cint import nn
 from dbat.util.rng import axion_dice, rand_number
 
 __all__ = ["do_attack"]
@@ -422,7 +422,7 @@ def _weapon_defended(s: weapon_shot, prob: int, perc: int, pry: int, blk: int, d
             improve_skill(g, vict, SKILL_PARRY, 0)
             if pays:
                 pcost(g, ch, 0, s.stcost)
-            pcost(g, vict, 0, cdiv(getEffMaxPL(g, vict), 500))
+            pcost(g, vict, 0, getEffMaxPL(g, vict) // 500)
             dmg = damtype(g, vict, -2, s.skill, 0)
             dmg = int(long_double_times(dmg, calc_critical(g, ch, 1)))
             hurt(g, 0, 0, vict, ch, None, dmg, -1)
@@ -432,8 +432,8 @@ def _weapon_defended(s: weapon_shot, prob: int, perc: int, pry: int, blk: int, d
             improve_skill(g, vict, SKILL_BLOCK, 0)
             if pays:
                 pcost(g, ch, 0, s.stcost)
-            pcost(g, vict, 0, cdiv(getEffMaxPL(g, vict), 500))
-            dmg = cdiv(damtype(g, ch, -1, s.skill, 0), 4)
+            pcost(g, vict, 0, getEffMaxPL(g, vict) // 500)
+            dmg = damtype(g, ch, -1, s.skill, 0) // 4
             hurt(g, 0, 0, ch, vict, None, dmg, 0)
             return True
         if dge > axion_dice(g, 10):
@@ -445,7 +445,7 @@ def _weapon_defended(s: weapon_shot, prob: int, perc: int, pry: int, blk: int, d
             return True
     act_triple(g, WEAPON_MISSED, ch, None, vict)
     if pays:
-        pcost(g, ch, 0, cdiv(s.stcost, 3))
+        pcost(g, ch, 0, s.stcost // 3)
     hurt(g, 0, 0, ch, vict, None, 0, 0)
     return True
 
@@ -530,7 +530,7 @@ def _fireshield_burns(g: GameWorld, ch: char_data, vict: char_data, weapon: obj_
         return
     if not char_get_bonuses(ch, BONUS_FIREPROOF) and not char_is_demon(ch):
         act_triple(g, FIRESHIELD_BURNS, ch, None, vict)
-        damdam = cdiv(char_get_skill(vict, SKILL_FIRESHIELD), 2)
+        damdam = char_get_skill(vict, SKILL_FIRESHIELD) // 2
         hurt(g, 0, 0, vict, None, weapon, damdam, 0)
     elif tells:
         send_to_char(g, vict, "@RThey appear to be fireproof!@n\r\n")
@@ -595,7 +595,7 @@ def _off_hand_attack(g: GameWorld, ch: char_data) -> None:
     weapon = char_get_equipment(ch, WEAR_WIELD2)
     if weapon is None:
         return
-    stcost = cdiv(getEffMaxPL(g, ch), 150) + weapon.weight
+    stcost = getEffMaxPL(g, ch) // 150 + weapon.weight
     if char_is_android(ch):
         stcost = int(stcost * 0.25)
 
@@ -644,7 +644,7 @@ def _off_hand_attack(g: GameWorld, ch: char_data) -> None:
     prob = roll_accuracy(g, ch, skill, False)
     perc = chance_to_hit(g, ch)
     index -= handle_speed(g, ch, vict)
-    avo = cdiv(index, 4)
+    avo = index // 4
     pry, blk, dge = handle_defense(g, vict)
     if dualwield == 3:
         pry = int(pry - pry * 0.1)
@@ -654,8 +654,8 @@ def _off_hand_attack(g: GameWorld, ch: char_data) -> None:
     pry, blk, dge, prob = tech_handle_posmodifier(vict, pry, blk, dge, prob)
     if not tech_handle_zanzoken(g, ch, vict, "attack"):
         if not style.gun:
-            pcost(g, ch, 0, cdiv(stcost, 3))
-        pcost(g, vict, 0, cdiv(getEffMaxPL(g, vict), 200))
+            pcost(g, ch, 0, stcost // 3)
+        pcost(g, vict, 0, getEffMaxPL(g, vict) // 200)
         return
 
     s = weapon_shot(g, ch, vict, style, False, skill, _weapon_level(weapon), stcost)
@@ -679,7 +679,7 @@ def _off_hand_attack(g: GameWorld, ch: char_data) -> None:
 def do_attack(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     """A blow with the main hand's weapon, or the off hand's if that's all there is, at a victim or an object"""
     arg, _ = take_arg(argument)
-    stcost = cdiv(getEffMaxPL(g, ch), 150)
+    stcost = getEffMaxPL(g, ch) // 150
 
     if char_is_android(ch):
         stcost = int(stcost * 0.25)
@@ -740,7 +740,7 @@ def do_attack(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
         if obj_extra_flagged(obj, extra_flag.broken):
             send_to_char(g, ch, "It is broken already!\r\n")
             return
-        dmg = cdiv(getCurPL(g, ch), 10000) + char_get_aff_abils_str(ch)
+        dmg = getCurPL(g, ch) // 10000 + char_get_aff_abils_str(ch)
         act(g, "@WYou attack $p@W as hard as you can!@n", True, ch, obj, None, act_target(act_to.actor))
         act(g, "@C$n@W attacks $p@W extremely hard!@n", True, ch, obj, None, act_target(act_to.room))
         hurt(g, 0, 0, ch, None, obj, dmg, 0)
@@ -754,7 +754,7 @@ def do_attack(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     prob = roll_accuracy(g, ch, skill, False)
     perc = chance_to_hit(g, ch)
     index -= handle_speed(g, ch, vict)
-    avo = cdiv(index, 4)
+    avo = index // 4
     pry, blk, dge = handle_defense(g, vict)
     prob -= avo
     if char_plr_flagged(ch, player_flag.thandw):
@@ -762,8 +762,8 @@ def do_attack(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     pry, blk, dge, prob = tech_handle_posmodifier(vict, pry, blk, dge, prob)
     if not tech_handle_zanzoken(g, ch, vict, "attack"):
         if not style.gun:
-            pcost(g, ch, 0, cdiv(stcost, 3))
-        pcost(g, vict, 0, cdiv(getEffMaxPL(g, vict), 150))
+            pcost(g, ch, 0, stcost // 3)
+        pcost(g, vict, 0, getEffMaxPL(g, vict) // 150)
         return
 
     s = weapon_shot(g, ch, vict, style, True, skill, wlvl, stcost)

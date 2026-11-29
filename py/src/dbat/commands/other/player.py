@@ -160,7 +160,7 @@ from dbat.systems.guild import list_skills, slot_count
 from dbat.systems.local_limits import set_title
 from dbat.systems.search import get_char_vis, search_target
 from dbat.util.args import skip_spaces, take_arg
-from dbat.util.cint import cdiv, cmod, nn
+from dbat.util.cint import nn
 from dbat.util.ctype import lower
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
@@ -437,16 +437,16 @@ def _print_group(g: GameWorld, ch: char_data) -> None:
     buf = ""
     if char_aff_flagged(k, aff_flag.group):
         send_to_char(g, ch, "@D----------------@n\r\n")
-        if getCurPL(g, k) > cdiv(getEffMaxPL(g, k), 10):
+        if getCurPL(g, k) > getEffMaxPL(g, k) // 10:
             buf = _group_line(g, k, "L", False)
-        if getCurPL(g, k) <= cdiv(getEffMaxPL(g, k) - getCurCarriedWeight(k), 10):
+        if getCurPL(g, k) <= (getEffMaxPL(g, k) - getCurCarriedWeight(k)) // 10:
             buf = _group_line(g, k, "L", True)
         act(g, buf, False, ch, None, k, act_target(act_to.actor))
     for fol in char_followers(g, k):
         if not char_aff_flagged(fol, aff_flag.group):
             continue
         send_to_char(g, ch, "@D----------------@n\r\n")
-        low = getCurPL(g, fol) <= cdiv(getEffMaxPL(g, fol) - getCurCarriedWeight(fol), 10)
+        low = getCurPL(g, fol) <= (getEffMaxPL(g, fol) - getCurCarriedWeight(fol)) // 10
         act(g, _group_line(g, fol, "F", low), False, ch, None, fol, act_target(act_to.actor))
     send_to_char(g, ch, "@D----------------@n\r\n")
 
@@ -567,7 +567,7 @@ def do_split(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if num <= 0 or not char_aff_flagged(ch, aff_flag.group):
         send_to_char(g, ch, "With whom do you wish to share your gold?\r\n")
         return
-    share, rest = cdiv(amount, num), cmod(amount, num)
+    share, rest = amount // num, amount % num
     char_set_gold(ch, char_get_gold(ch) + share)
 
     msg = str_format("{} splits {:d} zenni; you receive {:d}.\r\n", char_get_name(ch), amount, share)

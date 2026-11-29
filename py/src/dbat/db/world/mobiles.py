@@ -63,7 +63,7 @@ from dbat.olc.genolc import flag_letters, genolc_zone_bottom, in_save_list, remo
 from dbat.olc.genzon import create_world_index
 from dbat.structs import GameWorld, affected_type, char_data, zone_data
 from dbat.systems.races import get_size, set_height_and_weight_by_race
-from dbat.util.cint import cdiv, int32
+from dbat.util.cint import int32
 from dbat.util.ctype import is_space, to_upper
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import str_eq_nocase
@@ -347,7 +347,7 @@ def _write_mob(g: GameWorld, out: text_writer, vnum: mob_vnum, mob: char_data) -
     ]
     out.write(
         f"{' '.join(flags)} {mob.alignment:d} E\n"
-        f"{mob.race_level:d} {mob.accuracy_mod:d} {10 - cdiv(mob.armor, 10):d} "
+        f"{mob.race_level:d} {mob.accuracy_mod:d} {10 - mob.armor // 10:d} "
         f"{getCurPL(g, mob):d}d{getCurKI(g, mob):d}+{getCurST(g, mob):d} "
         f"{mob.mob_specials.damnodice:d}d{mob.mob_specials.damsizedice:d}+0\n"
         f"{mob.gold:d} 0 {mob.race:d} {mob.chclass if mob.chclass else 0:d}\n"

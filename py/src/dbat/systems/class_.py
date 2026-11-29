@@ -176,7 +176,7 @@ from dbat.entities.character_utils import (
     send_to_imm,
 )
 from dbat.structs import GameWorld, char_data, obj_data
-from dbat.util.cint import cdiv, cmod, int8, int32, int64, nn
+from dbat.util.cint import int8, int32, int64, nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import dice, rand_number
@@ -280,7 +280,7 @@ def invalid_class(ch: char_data, obj: obj_data) -> bool:
 
 
 def ability_mod_value(abil: int) -> int:
-    return int8(cdiv(abil, 2) - 5)
+    return int8(abil // 2 - 5)
 
 
 def _choice_skills(g: GameWorld, ch: char_data) -> None:
@@ -573,7 +573,7 @@ def advance_level(g: GameWorld, ch: char_data, whichclass: int) -> None:
         add_hp += rand_number(g, lo, hi)
         add_move += rand_number(g, lo, hi)
         add_mana += rand_number(g, lo, hi)
-    if level == 1 or not cmod(level, 3):
+    if level == 1 or not level % 3:
         add_gen_feats += 1
 
     if ch.race == RACE_HUMAN:  # Humans get 4 extra at level 1 and 1 extra per level for adaptability

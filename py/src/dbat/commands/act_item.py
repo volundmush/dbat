@@ -336,7 +336,7 @@ from dbat.systems.search import (
 from dbat.systems.spec_procs import shop_keeper
 from dbat.systems.vehicles import find_control
 from dbat.util.args import skip_spaces, take_arg
-from dbat.util.cint import cdiv, int32, nn
+from dbat.util.cint import int32, nn
 from dbat.util.ctype import is_digit, lower
 from dbat.util.formatting import printf_width, str_format
 from dbat.util.log import mud_log
@@ -1624,7 +1624,7 @@ def _place_bid(g: GameWorld, ch: char_data, lot: obj_data, amount: int) -> None:
         send_to_char(g, ch, "You have to bid at least the starting bid.\r\n")
         return
     money = char_get_gold(ch) + char_get_bank_gold(ch)
-    if amount > (cdiv(money, 100) * 50) + money:
+    if amount > (money // 100 * 50) + money:
         send_to_char(g, ch, "You can not bid more than 150% of your total money (on hand and in the bank).\r\n")
         return
     if obj_get_aucTime(lot) + _BIDDING_TIME <= game_now(g):
@@ -1857,7 +1857,7 @@ def do_assemble(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
             assemblyCheckComponents(g, m.vnum, ch, True)
             return
 
-    if axion_dice(g, 0) - cdiv(char_get_aff_abils_intel(ch), 5) > 95:
+    if axion_dice(g, 0) - char_get_aff_abils_intel(ch) // 5 > 95:
         if m.botch("but forget a couple of steps. You take it apart and give up."):
             char_set_wait(ch, PULSE_6SEC)
         return
@@ -3076,7 +3076,7 @@ def do_drink(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     gain_condition(g, ch, HUNGER, drink_aff[liquid][HUNGER] * amount)
     gain_condition(g, ch, THIRST, drink_aff[liquid][THIRST] * amount)
     if char_get_foodr(ch) == 0 and subcmd != SCMD_SIP:
-        incCurST(g, ch, cdiv(getMaxST(g, ch), 100) * amount, True)
+        incCurST(g, ch, getMaxST(g, ch) // 100 * amount, True)
         char_set_foodr(ch, 2)
         send_to_char(g, ch, "You feel rejuvinated by it.\r\n")
     if (
@@ -3134,9 +3134,9 @@ def _majin_gain(g: GameWorld, ch: char_data, c: _candy) -> None:
 
     def gain(base: int) -> int:
         # quirk: MIN() is a macro, so the roll is made twice: once to compare, and again for the gain
-        if c.most < cdiv(base, c.share) + rand_number(g, char_get_level(ch), char_get_level(ch) * 2):
+        if c.most < base // c.share + rand_number(g, char_get_level(ch), char_get_level(ch) * 2):
             return c.most
-        return cdiv(base, c.share) + rand_number(g, char_get_level(ch), char_get_level(ch) * 2)
+        return base // c.share + rand_number(g, char_get_level(ch), char_get_level(ch) * 2)
 
     st = gain(getBaseST(ch))
     pl = gain(getBasePL(ch))
@@ -3519,7 +3519,7 @@ def _hands(ch: char_data) -> int:
 
 
 def _max_carry_weight(g: GameWorld, ch: char_data) -> int:
-    return cdiv(getEffMaxPL(g, ch), 200) + (char_get_aff_abils_str(ch) * 50)
+    return getEffMaxPL(g, ch) // 200 + (char_get_aff_abils_str(ch) * 50)
 
 
 def _wear_warned(g: GameWorld, ch: char_data, obj: obj_data, where: int) -> None:

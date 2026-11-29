@@ -178,7 +178,7 @@ from dbat.systems.spec_procs import shop_keeper
 from dbat.systems.spell_parser import mag_objectmagic
 from dbat.systems.spells import roll_skill
 from dbat.util.args import skip_spaces, take_arg, take_word
-from dbat.util.cint import cdiv, int32, nn
+from dbat.util.cint import int32, nn
 from dbat.util.ctype import is_digit
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
@@ -211,12 +211,12 @@ def _boost_obj(g: GameWorld, obj: obj_data, ch: char_data) -> None:
     if level < 30:
         return
 
-    boost = cdiv(min(level, 100), 10) * 10
+    boost = min(level, 100) // 10 * 10
     obj_set_level(obj, boost)
     obj.affected[0].location = 17
     obj.affected[0].modifier += boost * level
     obj.affected[1].location = 1 if obj_get_vnum(g, obj) == obj_vnum(91) else 3  # pants
-    obj.affected[1].modifier = cdiv(boost, 20)
+    obj.affected[1].modifier = boost // 20
 
 
 # What concentration takes off the ki a creation costs: the first row the skill reaches.
@@ -322,29 +322,27 @@ def _make(c: _creation) -> Callable[[GameWorld, char_data, _form_request], None]
 
 
 def _cheap(max_ki: int, skill: int) -> int:
-    return cdiv(max_ki, skill * 2)
+    return max_ki // (skill * 2)
 
 
 def _fifth(max_ki: int, skill: int) -> int:
-    return cdiv(max_ki, 5)
+    return max_ki // 5
 
 
 def _nearly_all(max_ki: int, skill: int) -> int:
     return max_ki - 1
 
 
-_FOOD = _creation(
-    cost=lambda max_ki, skill: cdiv(max_ki, max(cdiv(skill, 2), 1)), vnums=(70, 1510, 1511, 1512), graded=True
-)
+_FOOD = _creation(cost=lambda max_ki, skill: max_ki // max(skill // 2, 1), vnums=(70, 1510, 1511, 1512), graded=True)
 _WATER = _creation(cost=_cheap, vnums=(71, 1513, 1514, 1515), graded=True)
 _LIGHT = _creation(cost=_cheap, vnums=(72,), sized=True)
 _BAG = _creation(cost=_cheap, vnums=(319,))
-_MATTRESS = _creation(cost=lambda max_ki, skill: cdiv(max_ki, skill), vnums=(16,), cooldown=False)
+_MATTRESS = _creation(cost=lambda max_ki, skill: max_ki // skill, vnums=(16,), cooldown=False)
 _PANTS = _creation(cost=_fifth, vnums=(91,), boosted=True, sized=True)
 _GI = _creation(cost=_fifth, vnums=(92,), boosted=True, sized=True)
 _WRIST = _creation(cost=_fifth, vnums=(1528,), boosted=True, sized=True)
 _BOOTS = _creation(cost=_fifth, vnums=(1532,), boosted=True, sized=True)
-_SHURIKEN = _creation(cost=lambda max_ki, skill: cdiv(max_ki, 4), vnums=(19053,), no_rent=True, sized=True)
+_SHURIKEN = _creation(cost=lambda max_ki, skill: max_ki // 4, vnums=(19053,), no_rent=True, sized=True)
 _KACHIN = _creation(cost=_nearly_all, vnums=(87,), on_floor=True, sized=True)
 
 # By grade
@@ -358,7 +356,7 @@ _WEAPONS = (
 
 
 def _weapon(g: GameWorld, ch: char_data, req: _form_request) -> None:
-    cost = cdiv(getMaxKI(g, ch), 5)
+    cost = getMaxKI(g, ch) // 5
     cost = int(cost * req.discount)
 
     if not _has_ki_for(g, ch, req, cost):
@@ -381,7 +379,7 @@ def _weapon(g: GameWorld, ch: char_data, req: _form_request) -> None:
 
 def _clothesbeam(g: GameWorld, ch: char_data, req: _form_request) -> None:
     """A full set of clothes, put on a follower"""
-    cost = cdiv(getMaxKI(g, ch), 2)
+    cost = getMaxKI(g, ch) // 2
     cost = int(cost * req.discount)
 
     if not _has_ki_for(g, ch, req, cost):
@@ -524,7 +522,7 @@ def do_recharge(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
     if not char_plr_flagged(ch, player_flag.repair):
         send_to_char(g, ch, "You are not a repair model android.\r\n")
         return
-    cost = cdiv(getMaxST(g, ch), 20)
+    cost = getMaxST(g, ch) // 20
     if getCurKI(g, ch) < cost:
         send_to_char(g, ch, "You do not have enough ki to recharge your stamina.\r\n")
         return
@@ -563,7 +561,7 @@ def do_srepair(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     if not char_is_npc(ch) and not char_plr_flagged(ch, player_flag.repair):
         send_to_char(g, ch, "You are not a repair model android.\r\n")
         return
-    cost = cdiv(getEffMaxPL(g, ch), 40)
+    cost = getEffMaxPL(g, ch) // 40
     if getCurST(g, ch) < cost:
         send_to_char(g, ch, "You do not have enough stamina to repair yourself.\r\n")
         return
@@ -767,18 +765,18 @@ def _takes_after(g: GameWorld, ch: char_data, vict: char_data) -> None:
         send_to_char(g, ch, "{} changes your height.\r\n", char_get_name(vict))
         mine, theirs = char_get_pc_height(g, ch), char_get_pc_height(g, vict)
         if mine > theirs:
-            char_set_height(ch, char_get_height(ch) - cdiv(mine - theirs, 2))
+            char_set_height(ch, char_get_height(ch) - (mine - theirs) // 2)
         elif mine < theirs:
-            char_set_height(ch, char_get_height(ch) + cdiv(theirs - mine, 2))
+            char_set_height(ch, char_get_height(ch) + (theirs - mine) // 2)
         else:
             char_set_height(ch, theirs)
     elif rand_number(g, 1, 3) == 3:
         send_to_char(g, ch, "{} changes your weight.\r\n", char_get_name(vict))
         mine, theirs = char_get_pc_weight(g, ch), char_get_pc_weight(g, vict)
         if mine > theirs:
-            char_set_weight(ch, char_get_weight(ch) - cdiv(mine - theirs, 2))
+            char_set_weight(ch, char_get_weight(ch) - (mine - theirs) // 2)
         elif mine < theirs:
-            char_set_weight(ch, char_get_weight(ch) + cdiv(theirs - mine, 2))
+            char_set_weight(ch, char_get_weight(ch) + (theirs - mine) // 2)
         else:
             char_set_weight(ch, theirs)
     else:
@@ -853,7 +851,7 @@ def do_ingest(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
         vict,
     )
     char_set_absorbs(ch, char_get_absorbs(ch) + 1)
-    pl, stam, ki = cdiv(getBasePL(vict), 6), cdiv(getBaseST(vict), 6), cdiv(getBaseKI(vict), 6)
+    pl, stam, ki = getBasePL(vict) // 6, getBaseST(vict) // 6, getBaseKI(vict) // 6
     gainBasePL(ch, pl, True)
     gainBaseST(ch, stam, True)
     gainBaseKI(ch, ki, True)
@@ -1098,7 +1096,7 @@ def do_forgery(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     add_unique_id(g, fake)
     obj_extra_set(fake, extra_flag.forged, True)
     # lighter than the real thing; weighed before it's carried, so the carrier counts what it really weighs
-    obj_set_weight(fake, rand_number(g, cdiv(obj_get_weight(fake), 2), obj_get_weight(fake)))
+    obj_set_weight(fake, rand_number(g, obj_get_weight(fake) // 2, obj_get_weight(fake)))
     obj_to_char(g, fake, ch)
     obj_from_char(g, kit)
     extract_obj(g, kit)
@@ -1226,7 +1224,7 @@ def do_disguise(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
     if char_get_equipment(ch, WEAR_HEAD) is None:
         send_to_char(g, ch, "You can't disguise your identity without anything on your head.\r\n")
         return
-    if getCurST(g, ch) < cdiv(getCurST(g, ch), 50):  # quirk: never so, as it's measured against itself
+    if getCurST(g, ch) < getCurST(g, ch) // 50:  # quirk: never so, as it's measured against itself
         send_to_char(g, ch, "You are too tired to try that right now.\r\n")
         return
     if char_get_skill(ch, SKILL_DISGUISE) > axion_dice(g, -10):
@@ -1252,7 +1250,7 @@ def do_disguise(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
         None,
         act_target(act_to.room),
     )
-    decCurST(g, ch, cdiv(getMaxST(g, ch), 50), 0)
+    decCurST(g, ch, getMaxST(g, ch) // 50, 0)
 
 
 def _use_supply(g: GameWorld, ch: char_data, item: obj_data) -> None:
