@@ -78,6 +78,7 @@ from dbat.consts import (
 )
 from dbat.entities.accessors import (
     char_get_ability_trains,
+    char_get_admlevel,
     char_get_bonuses,
     char_get_boosts,
     char_get_class_level,
@@ -171,7 +172,7 @@ from dbat.entities.character_utils import (
     send_to_imm,
 )
 from dbat.structs import GameWorld, char_data, obj_data
-from dbat.util.cint import cdiv, cmod, int8, int32, int64
+from dbat.util.cint import cdiv, cmod, int8, int32, int64, nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import dice, rand_number
@@ -703,8 +704,12 @@ def _snoop_check(ch: char_data) -> None:
     d = ch.desc
     if d is None:
         return
-    if d.snooping is not None or d.snoop_by is not None:
-        raise NotImplementedError("snooping (snoop_check()): P5")
+    if d.snooping is not None and char_get_admlevel(nn(d.snooping.character)) >= char_get_admlevel(ch):
+        d.snooping.snoop_by = None
+        d.snooping = None
+    if d.snoop_by is not None and char_get_admlevel(ch) >= char_get_admlevel(nn(d.snoop_by.character)):
+        d.snoop_by.snooping = None
+        d.snoop_by = None
 
 
 # level_exp()'s table: the experience a level needs, from 0 to 100

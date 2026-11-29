@@ -2506,6 +2506,41 @@ text editor, extracting a connected character) or P7 (an OLC editor).
   hsedit house list leaves the session behind.
 - **Next in P5i:** tracking, radar and vehicles.
 
+*Then:* P5i's third and last part is done, and with it **P5: every
+command is ported, and no case in any driver is pending on P5.**
+
+| Driver | Same, after part 2 | Same, now |
+|---|---|---|
+| `test_commands` | 119,614 | 120,412 |
+| `test_techniques` | 309,211 | 309,211 |
+| `test_scripts`, synthetic | 214 | 214 |
+
+None differs. What is still pending waits on P6 (sockets, the text
+editor, the menus, extracting a connected character) or P7 (the OLC
+editors).
+
+- **Ported:** track (sensing, scanning the planet), the dragon radar,
+  the ship radar (sradar), piloting (drive: into and out of other ships,
+  the directions, landing, launching, marker buoys) and shipwarp.
+- **Tables from the C++:** the landing places (75, in eleven orbits, ten
+  with a random spread) and the landing pads (39) were generated from
+  the C++ by a script and checked against it; sradar's planets, warp's
+  destinations, the drive directions, the launch orbits and track's
+  planets are tables too. The power comparisons track repeats three
+  times are one function; it compares an `int64_t` with a `double` as
+  C does, through `float()`.
+- **The last P5 stubs in code no driver reaches:** extracting a
+  character takes their charmed followers in the room with them;
+  `snoop_check()`; a Hoshijin's star phase changing; arena watchers in
+  `send_to_room()`. Two stubs that are the text editor were relabelled
+  P6.
+- **Quirks kept** (noted in the code): Aether's landing list is shown
+  twice; the death phase takes the star bonus away but leaves the phase
+  as it was; an alignment of exactly 200, -200, 50 or -50 senses
+  nothing; shipwarp asks whether room 0 or 1 is in space rather than the
+  ship's room.
+- **Next:** P6, networking and the main loop.
+
 
 ### 9.2 Step 2 phases
 

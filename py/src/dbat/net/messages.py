@@ -63,8 +63,12 @@ def send_to_room(g: GameWorld, room: room_vnum | None, text: str) -> None:
         if d.connected != CON_PLAYING or d.character is None:
             continue
         ch = d.character
-        if ch.player_specials is not None and ch.player_specials.pref.test(pref_flag.arenawatch):
-            raise NotImplementedError("send_to_room() with an arena watcher (arena_watch()): P5")
+        if (
+            ch.player_specials is not None
+            and ch.player_specials.pref.test(pref_flag.arenawatch)
+            and arena_watch(g, ch) == room
+        ):
+            write_to_output(g, d, str_format("@c-----@CArena@c-----@n\r\n{}\r\n@c-----@CArena@c-----@n\r\n", text))
         if ch.listenroom is not None and ch.listenroom.value > 0:
             roll = rand_number(g, 1, 101)
             if ch.listenroom == room and char_get_skill(ch, SKILL_EAVESDROP) > roll:

@@ -83,7 +83,7 @@ def game_process_commands(g: GameWorld) -> None:
         d.has_prompt = False
 
         if d.str is not None:  # Writing boards, mail, etc.
-            raise NotImplementedError("the text editor (string_add()): P5")
+            raise NotImplementedError("the text editor (string_add()): P6")
         if d.connected != CON_PLAYING:  # In menus, etc.
             raise NotImplementedError("the menus (nanny()): P6")
         if aliased:  # To prevent recursive aliases.

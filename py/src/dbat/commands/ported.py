@@ -24,7 +24,11 @@ from dbat.db.text import textfiles
 from dbat.dg import dg_mobcmd  # noqa: F401  # pyright: ignore[reportUnusedImport] - its commands register themselves
 from dbat.dg.dg_wizcmd import do_attach, do_detach, do_tcheck, do_tstat, do_vdelete
 from dbat.olc import genolc, modify, oasis, oasis_copy
-from dbat.systems import guild  # noqa: F401  # pyright: ignore[reportUnusedImport] - its commands register themselves
+from dbat.systems import (
+    graph,
+    guild,  # noqa: F401  # pyright: ignore[reportUnusedImport] - its commands register themselves
+    vehicles,
+)
 
 PORTED.update(
     {
@@ -51,5 +55,10 @@ PORTED.update(
         "do_hcontrol": house.do_hcontrol,
         "do_dig": oasis_copy.do_dig,
         "do_rcopy": oasis_copy.do_rcopy,
+        "do_track": graph.do_track,
+        "do_radar": graph.do_radar,
+        "do_sradar": graph.do_sradar,
+        "do_drive": vehicles.do_drive,
+        "do_warp": vehicles.do_warp,
     }
 )

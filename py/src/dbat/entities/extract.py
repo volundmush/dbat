@@ -4,7 +4,7 @@ player's descriptor) raise until the systems that make them are ported (P5, P6).
 
 from __future__ import annotations
 
-from dbat.consts import NUM_WEARS, act_to, mob_flag, player_flag
+from dbat.consts import NUM_WEARS, act_to, aff_flag, mob_flag, player_flag
 from dbat.db.objsave import Crash_delete_crashfile
 from dbat.db.players.pfile import save_char
 from dbat.dg.dg_handler import extract_script, free_extracted_triggers
@@ -21,6 +21,7 @@ from dbat.entities.accessors import (
     char_get_fighting,
     char_get_grappled,
     char_get_grappling,
+    char_get_in_room,
     char_get_master,
     char_get_mindlink,
     char_get_poisonby,
@@ -51,6 +52,7 @@ from dbat.entities.accessors import (
 )
 from dbat.entities.affect import affect_remove
 from dbat.entities.character_utils import (
+    char_aff_flagged,
     char_get_carried_by,
     char_get_carrying,
     char_get_mob_vnum,
@@ -65,7 +67,7 @@ from dbat.entities.character_utils import (
     die_follower,
     mob_index_of,
 )
-from dbat.entities.iterate import each_char, each_fighting
+from dbat.entities.iterate import char_followers, each_char, each_fighting, first_obj
 from dbat.entities.objects import obj_get_vnum, obj_index_of, obj_retire, remove_unique_id
 from dbat.entities.relocate import (
     char_from_room,
@@ -74,13 +76,15 @@ from dbat.entities.relocate import (
     obj_from_room,
     obj_get_posted_to,
     obj_set_posted_to,
+    obj_to_char,
     obj_to_room,
     unequip_char,
 )
 from dbat.entities.room_utils import room_of
 from dbat.net.messages import act, act_target
-from dbat.structs import GameWorld, char_data, obj_data
+from dbat.structs import GameWorld, char_data, obj_data, room_vnum
 from dbat.systems.fight import stop_fighting
+from dbat.util.cint import nn
 from dbat.util.log import mud_log
 from dbat.vnum import mob_vnum, obj_vnum
 lazy from dbat.commands.misc.techniques import handle_multi_merge
@@ -326,8 +330,21 @@ def extract_char(g: GameWorld, ch: char_data) -> None:
             return
         char_plr_set(ch, player_flag.notdeadyet, True)
 
-    if ch.followers:
-        raise NotImplementedError("extracting a character with followers (their charmed ones go too): P5")
+    for fol in char_followers(g, ch):
+        if (
+            char_is_npc(fol)
+            and char_aff_flagged(fol, aff_flag.charm)
+            and (char_get_in_room(fol) == char_get_in_room(ch) or char_get_in_room(ch) == room_vnum(1))
+        ):
+            # transfer objects to char, if any
+            while (obj := first_obj(g, fol.carrying)) is not None:
+                obj_from_char(g, obj)
+                obj_to_char(g, obj, ch)
+            # transfer equipment to char, if any
+            for i in range(NUM_WEARS):
+                if fol.equipment[i] is not None:
+                    obj_to_char(g, nn(unequip_char(g, fol, i)), ch)
+            extract_char(g, fol)
 
     g.extractions_pending += 1
 

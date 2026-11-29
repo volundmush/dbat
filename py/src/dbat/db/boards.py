@@ -111,7 +111,7 @@ def message_being_written(g: GameWorld, msg: board_msg) -> bool:
     """True if a player's editor is currently writing into this message."""
     for _, d in g.descriptors.visit():
         if not d.connected and d.str is not None:
-            raise NotImplementedError("a descriptor's editor writing into a board message: P5")
+            raise NotImplementedError("a descriptor's editor writing into a board message (the text editor): P6")
     return False
 
 
