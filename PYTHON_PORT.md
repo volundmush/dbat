@@ -2784,6 +2784,48 @@ matches** (P7's "done when"; copyover, part 5, is left).
 C++ itself crashes on, 36 in commands and 34 in techniques, stay known
 differences.) What's left of P7 is copyover, which no driver reaches.
 
+*Part 5:* copyover and the server itself, and with them **P7 is done**.
+
+- **The server** (`net/server.py`, `python -m dbat`): the command line
+  (`main.cpp`'s options), `init_game()`, the game loop (one synchronous
+  `select.poll` a pass, as decided), the surface map, the signals
+  (SIGHUP/SIGINT/SIGTERM shut down cleanly, SIGUSR1 rereads the
+  wizlists, SIGUSR2 unbans) and the deadlock timer (`ITIMER_VIRTUAL`,
+  180 seconds). Python retries a `poll()` a signal interrupts, so a
+  signal also writes to a wakeup pipe (`signal.set_wakeup_fd`), which
+  the loop's sleep with no connections polls, waking as the C++'s
+  `poll()` woke with EINTR. `setup_log()` points stderr at the log file.
+- **Copyover** (`net/copyover.py`): the copyover file, saving
+  everyone, the exec (the interpreter again, `-m dbat -C<listener>` and
+  the original arguments), and bringing the players back. Python makes
+  its descriptors close on exec, so the listener and the players'
+  sockets are made inheritable just before it.
+- **A new check, the live server** (`harness/live.py`, `python -m
+  dbat.harness.live`): the real server on a scratch copy of the
+  fixture world (never the live data), a client over a socket logging
+  in and playing, a copyover that keeps its connection, playing on
+  after it, and SIGTERM for a clean shutdown. No driver reaches these.
+- **The last stubs:** a wear trigger refusing a mob's equipment at a
+  reset (the object goes to the mob's inventory), autowiz (run as the
+  C++ runs it), and `mob_flag.isnpc` on a player (quirk: it writes
+  `player_flag.dontset`). Every command function in the table has its
+  port; the only `NotImplementedError`s left are the old binary mail
+  and house files, which the C++ converts first.
+
+| Check | Same |
+|---|---|
+| `test_commands` | 121,260 of 121,260 |
+| `test_techniques` | 309,258 of 309,258 |
+| `test_scripts`, synthetic | 214 of 214 |
+| `test_login` | 210 of 210 |
+| `test_bot` | 1,014 of 1,014 |
+| `test_olc` | 291 of 291 |
+| live server (new) | ok: boot, login, copyover, play on, SIGTERM |
+
+- **Next:** the save-and-reboot round trip the bot journals' `restart`
+  checks (`[TODO]`, P6), then P8: a trial run on a copy of the real
+  data, then the switch.
+
 ### 9.2 Step 2 phases
 
 - `[TODO]` After P8. The portal may already exist by then (§0).

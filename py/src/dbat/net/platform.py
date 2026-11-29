@@ -9,8 +9,11 @@ import errno
 import os
 import resource
 import select
+import signal
 import socket as _socket
+import stat
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum
 
@@ -21,16 +24,26 @@ __all__ = [
     "accept_from",
     "accepted",
     "close",
+    "drain_wakeup",
+    "executable_path",
+    "install_signals",
     "io_result",
     "io_status",
+    "is_socket",
     "listen_on",
     "no_handle",
+    "open_sockets",
     "poll_set",
     "raise_descriptor_limit",
     "readiness",
     "receive_some",
+    "replace_process",
     "report_error",
     "send_some",
+    "signal_flags",
+    "start_deadlock_timer",
+    "stop_deadlock_timer",
+    "wakeup_handle",
 ]
 
 no_handle = -1
@@ -263,3 +276,114 @@ def raise_descriptor_limit() -> int | None:
     if hard == resource.RLIM_INFINITY:
         return None
     return hard
+
+
+# ---- the process: signals, the deadlock timer, and replacing it (a copyover) ----
+
+
+@dataclass(slots=True)
+class signal_flags:
+    """What the signal handlers were told, for the game loop to act on between passes"""
+
+    shutdown: int = 0  # the signal: SIGHUP, SIGINT or SIGTERM
+    reread_wizlist: bool = False  # SIGUSR1
+    emergency_unban: bool = False  # SIGUSR2
+
+
+def install_signals(to: signal_flags) -> None:
+    """The signals the game handles: each only sets a flag."""
+
+    def reread_wizlists(sig: int, frame: object) -> None:
+        to.reread_wizlist = True
+
+    def unrestrict_game(sig: int, frame: object) -> None:
+        to.emergency_unban = True
+
+    def hupsig(sig: int, frame: object) -> None:
+        to.shutdown = sig
+
+    def reap(sig: int, frame: object) -> None:
+        """clean up our zombie kids to avoid defunct processes"""
+        with contextlib.suppress(ChildProcessError):
+            while os.waitpid(-1, os.WNOHANG)[0] > 0:
+                pass
+
+    signal.signal(signal.SIGUSR1, reread_wizlists)  # user signal 1: reread wizlists. Used by autowiz system.
+    signal.signal(signal.SIGUSR2, unrestrict_game)  # user signal 2: unrestrict game, for emergencies.
+    signal.signal(signal.SIGHUP, hupsig)
+    signal.signal(signal.SIGCHLD, reap)
+    signal.signal(signal.SIGINT, hupsig)
+    signal.signal(signal.SIGTERM, hupsig)
+    signal.signal(signal.SIGPIPE, signal.SIG_IGN)
+    signal.signal(signal.SIGALRM, signal.SIG_IGN)
+
+    # Python retries a poll() a signal interrupts, so a signal also writes to this pipe, which the game loop's coma
+    # polls to wake up as the C++'s poll() woke with EINTR
+    global _wakeup_read
+    if _wakeup_read == no_handle:
+        r, w = os.pipe()
+        os.set_blocking(r, False)
+        os.set_blocking(w, False)
+        signal.set_wakeup_fd(w, warn_on_full_buffer=False)
+        _wakeup_read = r
+
+
+_wakeup_read = no_handle
+
+
+def wakeup_handle() -> int:
+    """The end of the signal pipe to poll: readable once a signal has come since it was last drained."""
+    return _wakeup_read
+
+
+def drain_wakeup() -> None:
+    if _wakeup_read == no_handle:
+        return
+    with contextlib.suppress(BlockingIOError, InterruptedError):
+        while os.read(_wakeup_read, 512):
+            pass
+
+
+def start_deadlock_timer(seconds: int, expiry: Callable[[], None]) -> None:
+    """expiry every so many seconds of the process's own time"""
+    signal.signal(signal.SIGVTALRM, lambda sig, frame: expiry())
+    signal.setitimer(signal.ITIMER_VIRTUAL, seconds, seconds)
+
+
+def stop_deadlock_timer() -> None:
+    signal.signal(signal.SIGVTALRM, signal.SIG_IGN)
+    signal.setitimer(signal.ITIMER_VIRTUAL, 0, 0)
+
+
+def executable_path() -> str | None:
+    """The interpreter running the game, which a copyover runs again; None if it can't be run."""
+    exe = sys.executable
+    return exe if exe and os.access(exe, os.X_OK) else None
+
+
+def is_socket(h: int) -> bool:
+    try:
+        return stat.S_ISSOCK(os.fstat(h).st_mode)
+    except OSError:
+        return False
+
+
+def open_sockets() -> list[int]:
+    """The process's open sockets past stderr, in order."""
+    try:
+        fds = sorted(int(n) for n in os.listdir("/proc/self/fd"))
+    except OSError:
+        fds = list(range(3, 1024))
+    return [fd for fd in fds if fd > 2 and is_socket(fd)]
+
+
+def replace_process(exe: str, args: list[str], keep: list[int]) -> None:
+    """exec: the descriptors in keep are inherited (Python makes its own close on exec), anything buffered is
+    written first. Returns only if it fails."""
+    for fd in keep:
+        with contextlib.suppress(OSError):
+            os.set_inheritable(fd, True)
+    sys.stdout.flush()
+    sys.stderr.flush()
+    with contextlib.suppress(OSError):
+        os.execv(exe, args)

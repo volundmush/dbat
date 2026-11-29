@@ -1,0 +1,131 @@
+"""The live server check: the real server (python -m dbat) on a scratch copy of the fixture world, a client over a
+real socket logging in and playing, a copyover (the server execs itself, keeping the connection), playing on after
+it, then SIGTERM for a clean shutdown. No driver reaches these: they are the process's own doings.
+
+    python -m dbat.harness.live [port]
+
+It never touches the live data: the world is the test fixture, copied to a temp directory.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+
+from dbat.harness import th
+
+__all__ = ["main"]
+
+ACCOUNT = "Tester\ntester<AT>example.com\nPa55word1\n3\n40\nBuilder\nEmpty\nEmpty\nEmpty\nEmpty\n1\n1\n0\n"
+
+
+def _prepare(dest: str) -> None:
+    """The fixture, with the account Tester and its first character, Builder, an implementor."""
+    from dbat.consts import ADMLVL_IMPL, CLASS_ROSHI, RACE_HUMAN
+
+    here = os.getcwd()
+    g = th.th_boot_at(1700000000)
+    th.th_player_as(g, "Builder", ADMLVL_IMPL, RACE_HUMAN, CLASS_ROSHI)
+    os.makedirs("user/P-T", exist_ok=True)
+    with open("user/P-T/tester.usr", "w", encoding="utf-8", newline="") as fl:
+        fl.write(ACCOUNT)
+    shutil.copytree(os.getcwd(), dest, symlinks=True)
+    th.th_shutdown(g)
+    os.chdir(here)
+
+
+class _client:
+    def __init__(self, port: int) -> None:
+        self.sock = socket.create_connection(("127.0.0.1", port))
+        self.sock.settimeout(0.2)
+
+    def read(self, wait: float) -> str:
+        """What comes in for wait seconds, colour codes and escapes gone"""
+        end = time.monotonic() + wait
+        got = b""
+        while time.monotonic() < end:
+            try:
+                chunk = self.sock.recv(65536)
+            except TimeoutError:
+                continue
+            if not chunk:
+                break
+            got += chunk
+        return re.sub(r"@.|\x1b\[[0-9;]*[A-Za-z]", "", got.decode("latin-1"))
+
+    def say(self, line: str, wait: float = 1.0) -> str:
+        self.sock.sendall(line.encode() + b"\r\n")
+        return self.read(wait)
+
+
+def _wait_for(path: str, text: str, seconds: float) -> bool:
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        with open(path, encoding="latin-1") as f:
+            if text in f.read():
+                return True
+        time.sleep(0.2)
+    return False
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = list(sys.argv[1:] if argv is None else argv)
+    port = int(args[0]) if args else 4567
+    top = tempfile.mkdtemp(prefix="dbat-live.")
+    data = os.path.join(top, "data")
+    log = os.path.join(top, "server.out")
+    problems: list[str] = []
+    _prepare(data)
+    with open(log, "w") as out:
+        command = [sys.executable, "-m", "dbat", "-d", ".", str(port)]
+        server = subprocess.Popen(command, cwd=data, stdout=out, stderr=out)
+    try:
+        if not _wait_for(log, "Going to sleep", 60):
+            problems.append("the server didn't boot")
+        else:
+            c = _client(port)
+            c.read(1.5)
+            c.say("Tester")
+            c.say("Pa55word1")
+            c.say("1")
+            c.say("")
+            c.say("1")
+            c.say("copyover", 1.0)
+            if not _wait_for(log, "Copyover recovery initiated", 60):
+                problems.append("the copyover didn't come back")
+            c.read(2.0)
+            if "You say, 'still here'" not in c.say("say still here", 2.0):
+                problems.append("the player can't play on after the copyover")
+            if server.poll() is not None:
+                problems.append("the server's process ended at the copyover")
+        server.send_signal(signal.SIGTERM)
+        try:
+            code = server.wait(30)
+        except subprocess.TimeoutExpired:
+            server.kill()
+            code = None
+            problems.append("SIGTERM didn't stop the server")
+        if code not in (0, None):
+            problems.append(f"the server exited {code}")
+        if not _wait_for(log, "Normal termination of game.", 1):
+            problems.append("no normal termination in the log")
+    finally:
+        if server.poll() is None:
+            server.kill()
+    for p in problems:
+        print(f"FAIL: {p}")
+    print(f"live server: {'ok' if not problems else 'failed'} (log: {log})")
+    if not problems and not os.environ.get("TH_KEEP"):
+        shutil.rmtree(top, ignore_errors=True)
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

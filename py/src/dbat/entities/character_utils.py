@@ -629,13 +629,14 @@ def char_set_speaking(ch: char_data, v: int) -> None:
 
 
 def char_mob_set(ch: char_data, flag: mob_flag, on: bool) -> None:
-    """mob_flag_write(ch, flag, false, on): an NPC's mob flag; a player's only for isnpc (not ported: no player
-    has it set)."""
+    """mob_flag_write(ch, flag, false, on): an NPC's mob flag; a player's only for isnpc."""
     if char_is_npc(ch):
         ch.mob_flags.set(flag, on)
         return
     if flag is mob_flag.isnpc:
-        raise NotImplementedError("mob_flag::isnpc on a player (player_flag::dontset, quirk): P2h")
+        # quirk: writes player_flag.dontset, meant mob_flag.isnpc (they were one bit of act; nothing sets it on a
+        # player today)
+        nn(ch.player_specials).player_flags.set_bit(mob_flag.isnpc.value, on)
 
 
 def char_reset_aff_abils(ch: char_data) -> None:

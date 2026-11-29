@@ -39,6 +39,7 @@ __all__ = [
     "Valid_Name",
     "do_ban",
     "do_unban",
+    "free_ban_list",
     "isbanned",
     "load_banned",
     "save_ban_list",
@@ -209,3 +210,7 @@ def Valid_Name(g: GameWorld, newname: str) -> bool:
     # Does the desired name, in lower case (and as long as an input line), contain a string in the invalid list?
     lower = newname[: MAX_INPUT_LENGTH - 1].lower()
     return not any(part in lower for part in g.invalid_list)
+
+
+def free_ban_list(g: GameWorld) -> None:
+    g.ban_list = None

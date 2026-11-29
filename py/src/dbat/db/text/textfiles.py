@@ -37,7 +37,7 @@ from dbat.util.args import take_arg
 from dbat.util.log import mud_log
 from dbat.util.stringutils import prune_crlf, str_eq_nocase
 
-__all__ = ["PAGES", "do_reboot", "load_text_pages", "read_page", "reload_page"]
+__all__ = ["PAGES", "do_reboot", "load_text_pages", "read_page", "reboot_wizlists", "reload_page"]
 
 # (keyword, path, the GameWorld field, whether its blank lines at the end are pruned), in the order read at boot
 PAGES = (
@@ -147,3 +147,8 @@ def do_reboot(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
         return
 
     send_to_char(g, ch, g.config_info.play.OK)
+
+
+def reboot_wizlists(g: GameWorld) -> None:
+    reload_page(g, "wizlist")
+    reload_page(g, "immlist")

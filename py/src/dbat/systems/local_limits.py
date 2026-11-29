@@ -5,6 +5,8 @@ player uses."""
 
 from __future__ import annotations
 
+import os
+import subprocess
 from collections.abc import Callable
 
 from dbat.commands.command import acmd
@@ -18,6 +20,7 @@ from dbat.consts import (
     CON_DISCONNECT,
     DRUNK,
     HUNGER,
+    IMMLIST_FILE,
     ITEM_HATCH,
     ITEM_LIGHT,
     ITEM_PORTAL,
@@ -47,6 +50,7 @@ from dbat.consts import (
     VAL_LIGHT_HOURS,
     VAL_LIGHT_TIME,
     WEAR_SH,
+    WIZLIST_FILE,
     act_to,
     aff_flag,
     dirs,
@@ -59,6 +63,7 @@ from dbat.consts import (
 )
 from dbat.db.players.aliases import write_aliases
 from dbat.db.players.pfile import save_char
+from dbat.db.text.textfiles import reboot_wizlists
 from dbat.dg.dg_triggers import timer_otrigger
 from dbat.entities.accessors import (
     char_get_absorbs,
@@ -289,7 +294,11 @@ def set_title(g: GameWorld, ch: char_data | None, title: str) -> None:
 def run_autowiz(g: GameWorld) -> None:
     """Rewrites the wizlist and immlist with the autowiz program, if the config says to."""
     if g.config_info.autowiz.use_autowiz:
-        raise NotImplementedError("running autowiz (an outside program) and rebooting the wizlists")
+        cmd = str_format("nice ../bin/autowiz {:d} {} {:d} {} {:d} &", g.config_info.autowiz.min_wizlist_lev, WIZLIST_FILE,
+                         ADMLVL_IMMORT, IMMLIST_FILE, os.getpid())  # fmt: skip
+        mudlog(g, LOG_CMP, ADMLVL_IMMORT, False, "Initiating autowiz.")
+        subprocess.run(cmd, shell=True, check=False)  # the C++'s system(): a program of the game's own
+        reboot_wizlists(g)
 
 
 def timed_dt(g: GameWorld, ch: char_data | None) -> None:

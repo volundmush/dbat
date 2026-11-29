@@ -201,7 +201,7 @@ def acmd(name: str) -> ACMD:
 
             real = PORTED.get(name)
             if real is None:
-                raise NotImplementedError(f"the command {name} is ported with the commands (P5)")
+                raise NotImplementedError(f"the command function {name} has no port")
             real(g, ch, argument, cmd, subcmd)
 
         command.__name__ = command.__qualname__ = name

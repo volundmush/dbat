@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 import time
 from typing import TYPE_CHECKING, TextIO
@@ -17,6 +18,7 @@ __all__ = [
     "mud_log",
     "mudlog",
     "set_logfile",
+    "setup_log",
 ]
 
 _logfile: TextIO = sys.stderr
@@ -79,3 +81,29 @@ def log_death_trap(g: GameWorld, ch: char_data) -> None:
         raw_or_none(ch.in_room),
         room_get_name(g, ch.in_room),
     )
+
+
+def setup_log(filename: str, keep_old_log: bool) -> None:
+    """Prefer the file over the descriptor: stderr is pointed at the log file (appended to after a copyover, which
+    carries on the same log), so what's printed to stderr goes there too."""
+    mode = "a" if keep_old_log else "w"
+    if not filename:
+        # No filename, set us up with the descriptor we just opened.
+        set_logfile(sys.stderr)
+        print("Using file descriptor for logging.")
+        return
+    for name in (filename, "log/syslog", "syslog"):  # the default filename first, then two more tries
+        try:
+            fd = os.open(name, os.O_WRONLY | os.O_CREAT | (os.O_APPEND if mode == "a" else os.O_TRUNC), 0o644)
+        except OSError as e:
+            print(f"SYSERR: Error opening file '{name}': {e.strerror}")
+            continue
+        sys.stderr.flush()
+        os.dup2(fd, 2)  # freopen() the descriptor
+        os.close(fd)
+        set_logfile(sys.stderr)
+        print(f"Using log file '{name}' with redirection.")
+        return
+    # Erp, that didn't work either, just die.
+    print("SYSERR: Couldn't open anything to log to, giving up.")
+    sys.exit(1)

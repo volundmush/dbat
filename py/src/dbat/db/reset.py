@@ -26,6 +26,7 @@ from dbat.consts import (
     room_flag,
 )
 from dbat.dg.dg_db_scripts import read_trigger
+from dbat.dg.dg_find import find_obj
 from dbat.dg.dg_handler import dg_ensure_script
 from dbat.dg.dg_scripts import find_trigger
 from dbat.dg.dg_triggers import load_mtrigger, load_otrigger, reset_wtrigger, wear_otrigger
@@ -286,12 +287,14 @@ def reset_zone(g: GameWorld, zone: zone_data) -> None:
                     obj.in_room = mob.in_room
                     tobj = None
                     if load_otrigger(g, obj):
+                        obj_id = obj.id
                         if wear_otrigger(g, obj, mob, cmd.arg3):
                             obj.in_room = None
                             equip_char(g, mob, obj, cmd.arg3)
                             tobj = obj
-                        else:  # wear_otrigger also says no if it was purged
-                            raise NotImplementedError("a wear trigger refusing a mob's equipment (find_obj()): P4")
+                        elif (kept := find_obj(g, obj_id)) is not None:  # wear_otrigger also says no if it was purged
+                            obj_to_char(g, kept, mob)
+                            tobj = kept
                     last_cmd = True
             else:
                 last_cmd = False
