@@ -1,23 +1,16 @@
 # dbat (Python)
 
-The Python port of DBAT. The design, the decisions and the plan are in [../PYTHON_PORT.md](../PYTHON_PORT.md).
+The Python game server for Dragon Ball Advent Truth. How to run it and its tests is in the
+[main README](../README.md); how the port was done, and what comes next, is in [PYTHON_PORT.md](../PYTHON_PORT.md).
 
 ```sh
 uv sync                 # create .venv with Python 3.15 and the dev tools
-uv run pytest           # tests, including the golden fixtures
+uv run pytest           # the quick tests (-m slow for the big case drivers)
 uv run ruff check       # lint
 uv run ruff format      # format
 uv run pyright          # types
 ```
 
-`tests/golden/` holds fixtures written by the C++ (`tools/golden.sh` regenerates them, and `tools/golden.sh --check`
-confirms they're current). Don't edit them by hand.
-
-To check loading and saving against the C++ (milestone P2), make a reference with `tools/py_ref.sh` and point
-`DBAT_REF` at it (several, separated by `:`):
-
-```sh
-../tools/py_ref.sh ../libs/dbat/tests/fixtures/world /tmp/ref-fixture
-DBAT_REF=/tmp/ref-fixture uv run pytest tests/test_reference.py
-uv run python -m dbat.harness.reference /tmp/ref-fixture /tmp/py-fixture   # the same, with a report
-```
+`tests/reference/` holds the recorded output the tests compare with: re-record it with a driver's `--record` when a
+change is meant to change the game's output. `tests/golden/` holds fixtures written by the C++ (`tools/golden.sh`
+regenerates them, and `tools/golden.sh --check` confirms they're current). Don't edit either by hand.
