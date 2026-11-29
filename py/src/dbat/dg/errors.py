@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from dbat.net.output import write_to_output
+from dbat.structs import descriptor_data
 from dbat.util.formatting import Formattable, str_format
 from dbat.util.log import mud_log
 
@@ -151,9 +153,9 @@ def script_log(g: GameWorld, text: str, *args: Formattable) -> None:
         send_to_char(g, ch, "@g[ {}{} ]\r\n@n", text, ctx)
 
 
-def report_compile_errors(g: GameWorld, trig: trig_data) -> None:
-    """Logs why trig's script doesn't compile, a line per error. (The C++ also tells an editing descriptor; that
-    comes with OLC, P7.)"""
+def report_compile_errors(g: GameWorld, trig: trig_data, d: descriptor_data | None = None) -> None:
+    """Logs why trig's script doesn't compile, a line per error, and tells d too if there is one (trigedit's
+    builder)."""
     from dbat.dg.program import program
 
     prog = trig.program
@@ -162,3 +164,7 @@ def report_compile_errors(g: GameWorld, trig: trig_data) -> None:
     for e in prog.errors:
         ln = prog.lines[e.line]
         mud_log("SCRIPT ERR: {} [trig #{:d} '{}', line {:d}: {}]", e.message, vnum, trig.name, ln.number, ln.body())
+        if d is not None:
+            write_to_output(g, d, str_format("Error: line {:d}: {}\r\n", ln.number, e.message))
+    if d is not None and not prog.runs():
+        write_to_output(g, d, "This trigger will not run until its errors are fixed.\r\n")

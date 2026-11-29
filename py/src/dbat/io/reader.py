@@ -43,6 +43,7 @@ __all__ = [
     "scan_float",
     "scan_ints",
     "scan_range",
+    "strtof_prefix",
     "text_reader",
 ]
 
@@ -198,6 +199,12 @@ def _strtof(text: str) -> tuple[float, int]:
         return float32_of(value, negative), m.end()
     value = Fraction(m.group("dm")) * Fraction(10) ** int(m.group("de") or "0")
     return float32_of(value, negative), m.end()
+
+
+def strtof_prefix(text: str) -> tuple[float, int]:
+    """The float at the start of text as strtof() reads it (no spaces before it), and how much it used (0 for
+    none)."""
+    return _strtof(text)
 
 
 def c_strtod(text: str) -> float:

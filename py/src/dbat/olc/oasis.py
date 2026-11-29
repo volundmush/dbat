@@ -16,7 +16,6 @@ from dbat.commands.informative.help import search_help
 from dbat.consts import (
     ADMLVL_BUILDER,
     ADMLVL_GRGOD,
-    ADMLVL_IMMORT,
     ADMLVL_IMPL,
     AEDIT_PERMISSION,
     CON_AEDIT,
@@ -34,8 +33,6 @@ from dbat.consts import (
     HEDIT_PERMISSION,
     LOG_BRF,
     LOG_CMP,
-    LOG_NRM,
-    MAX_HOUSES,
     SCMD_OASIS_AEDIT,
     SCMD_OASIS_CEDIT,
     SCMD_OASIS_GEDIT,
@@ -58,13 +55,11 @@ from dbat.consts import (
     SL_ACT,
     SL_HLP,
     act_to,
-    player_flag,
     position_types,
     pref_flag,
     room_flag,
 )
 from dbat.db.etc.hcontrol import House_save_control
-from dbat.db.house import find_house
 from dbat.db.text.help import save_help
 from dbat.db.text.socials import save_socials
 from dbat.db.world.boot import index_boot
@@ -82,13 +77,12 @@ from dbat.entities.accessors import (
     char_get_invis_level,
     char_get_olc_zone,
 )
-from dbat.entities.assemblies import assemblyCreate, assemblyDestroy, assemblyGetAssemblyPtr, assemblySaveAssemblies
+from dbat.entities.assemblies import assemblyCreate, assemblyDestroy, assemblySaveAssemblies
 from dbat.entities.character_utils import (
     char_get_equipment_array,
     char_get_name,
     char_is_npc,
     char_pers,
-    char_plr_set,
     char_prf_flagged,
     find_zone,
     send_to_char,
@@ -99,10 +93,9 @@ from dbat.entities.objects import obj_get_vnum, obj_proto_of
 from dbat.entities.room_utils import room_contents_slot, room_flagged
 from dbat.net.messages import act, act_target
 from dbat.net.output import write_to_output
-from dbat.olc.cedit import save_config
+from dbat.olc.cedit import save_config, start_config_editor
 from dbat.olc.genolc import can_edit_zone, genolc_zone_bottom, remove_from_save_list
 from dbat.olc.genzon import find_zone_by_thing
-from dbat.olc.session import olc_session
 from dbat.structs import (
     GameWorld,
     char_data,
@@ -124,12 +117,18 @@ from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import compare_nocase_n, is_abbrev, is_number, parse_int, str_eq_nocase, until_nul
 from dbat.vnum import raw_or_none
+lazy from dbat.dg.dg_olc import start_trigger_editor, trigger_editor
+lazy from dbat.olc.aedit import start_social_editor
+lazy from dbat.olc.assedit import start_assembly_editor
 lazy from dbat.olc.gedit import guild_editor, start_guild_editor
+lazy from dbat.olc.hedit import start_help_editor
+lazy from dbat.olc.hsedit import house_editor, start_house_editor
 lazy from dbat.olc.medit import mob_editor, start_mob_editor
 lazy from dbat.olc.oedit import object_editor, start_iedit, start_object_editor
 lazy from dbat.olc.redit import room_editor, start_room_editor
 lazy from dbat.olc.sedit import shop_editor, start_shop_editor
 lazy from dbat.olc.session import open_session
+lazy from dbat.olc.tedit import start_text_file_editor
 lazy from dbat.olc.zedit import new_zone, start_zone_editor, zone_editor
 
 __all__ = [
@@ -162,40 +161,10 @@ __all__ = [
 REMODEL_DROID = obj_vnum(19094)  # the R.A.D. a mortal remodels a room with
 
 
-class _pending_session(olc_session):
-    """An editor's session, opened where the C++ opens one, for an editor not ported yet (P7)."""
-
-    def __init__(self, editor: str) -> None:
-        self.editor = editor
-
-    def parse(self, g: GameWorld, d: descriptor_data, line: str) -> None:
-        raise _edit(self.editor)
-
-    def log_leaving(self, g: GameWorld, d: descriptor_data) -> None:
-        raise _edit(self.editor)
-
-
 def clear_screen(g: GameWorld, d: descriptor_data) -> None:
     """Only player characters should be using OLC anyway."""
     if char_prf_flagged(g, nn(d.character), pref_flag.cls):
         write_to_output(g, d, "\x1b[H\x1b[J")
-
-
-def _open_session(g: GameWorld, d: descriptor_data, editor: str, who: str) -> None:
-    if d.olc is not None and who:
-        mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "SYSERR: {}: Player already had olc structure.", who)
-    d.olc = _pending_session(editor)
-
-
-def _edit(editor: str) -> NotImplementedError:
-    return NotImplementedError(f"editing with OLC's {editor}: P7")
-
-
-def _being_edited(g: GameWorld, state: int, editor: str) -> None:
-    """The C++ looks at each builder in state to see whether they edit the same thing; reading their session is P7's."""
-    for dd in each_desc(g):
-        if dd.connected == state and dd.olc is not None:
-            raise _edit(editor)
 
 
 def send_cannot_edit(g: GameWorld, ch: char_data, zone: zone_vnum | None) -> None:
@@ -606,8 +575,7 @@ def do_oasis_hedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd:
         send_to_char(g, ch, "Saving help files.\r\n")
         return
 
-    _open_session(g, d, "hedit", "do_oasis")
-    raise _edit("hedit")
+    start_help_editor(g, d, arg)
 
 
 def do_oasis_hsedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
@@ -631,12 +599,18 @@ def do_oasis_hsedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd
     number = chosen if chosen is not None else parse_int(buf1)
 
     # Check that whatever it is isn't already being edited.
-    _being_edited(g, CON_HSEDIT, "hsedit")  # quirk: after "save", the zone's number read as a room's
+    for dd in each_desc(g):
+        session = dd.olc
+        # quirk: after "save", the zone's number read as a room's
+        if dd.connected == CON_HSEDIT and isinstance(session, house_editor) and session.number == room_vnum(number):
+            send_to_char(g, ch, "That house is currently being edited by {}.\r\n", char_pers(g, nn(dd.character), ch))
+            return
 
     d = nn(char_get_desc(ch))
-    _open_session(g, d, "hsedit", "do_oasis_hsedit")
+    editor = house_editor()
+    open_session(g, d, editor, "do_oasis_hsedit")
 
-    zone = find_zone(g, zone_vnum(number)) if save else find_zone_by_thing(g, number)
+    zone = editor.zone = find_zone(g, zone_vnum(number)) if save else find_zone_by_thing(g, number)
     if zone is None:
         send_to_char(g, ch, "Sorry, there is no zone for that number!\r\n")
         d.olc = None
@@ -656,12 +630,7 @@ def do_oasis_hsedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd
         House_save_control(g)
         d.olc = None
         return
-    if find_house(g, room_vnum(number)) is None and g.num_of_houses >= MAX_HOUSES:
-        # quirk: the session is left behind, though the builder isn't editing
-        send_to_char(g, ch, "MAX houses limit reached ({:d}) - Unable to create more.\r\n", MAX_HOUSES)
-        mudlog(g, LOG_NRM, ADMLVL_BUILDER, True, "HSEDIT: MAX houses limit reached ({:d})\r\n", MAX_HOUSES)
-        return
-    raise _edit("hsedit")
+    start_house_editor(g, d, editor, number)
 
 
 def do_oasis_aedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
@@ -691,8 +660,7 @@ def do_oasis_aedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd:
         send_to_char(g, ch, "Done.\r\n")
         return
 
-    _open_session(g, d, "aedit", "do_oasis")
-    raise _edit("aedit")
+    start_social_editor(g, d, arg)
 
 
 # A social's messages, in the order the menu and astat list them: (key, label, the social_messg field)
@@ -747,14 +715,20 @@ def do_oasis_trigedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subc
         return
     number = trig_vnum(parse_int(argument))
 
-    _being_edited(g, CON_TRIGEDIT, "trigedit")
+    for dd in each_desc(g):
+        session = dd.olc
+        if dd.connected == CON_TRIGEDIT and isinstance(session, trigger_editor) and session.vnum == number:
+            send_to_char(g, ch, "That trigger is currently being edited by {}.\r\n", char_get_name(nn(dd.character)))
+            return
 
     d = nn(char_get_desc(ch))
-    _open_session(g, d, "trigedit", "do_oasis_trigedit")
-    if zone_to_edit(g, ch, number.value, False) is None:
+    editor = trigger_editor()
+    open_session(g, d, editor, "do_oasis_trigedit")
+    editor.zone = zone_to_edit(g, ch, number.value, False)
+    if editor.zone is None:
         d.olc = None
         return
-    raise _edit("trigedit")
+    start_trigger_editor(g, d, editor, number)
 
 
 def do_oasis_cedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
@@ -764,8 +738,8 @@ def do_oasis_cedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd:
         send_to_char(g, ch, "You can't modify the game configuration.\r\n")
         return
     if not buf1:
-        _open_session(g, nn(char_get_desc(ch)), "cedit", "")
-        raise _edit("cedit")
+        start_config_editor(g, nn(char_get_desc(ch)))
+        return
     if not str_eq_nocase("save", buf1):
         send_to_char(g, ch, "Yikes!  Stop that, someone will get hurt!\r\n")
         return
@@ -813,18 +787,7 @@ def do_assedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
             _assedit_usage(g, d)
         return
 
-    _open_session(g, d, "assedit", "")
-    if assemblyGetAssemblyPtr(g, obj_vnum(parse_int(buf))) is None:
-        send_to_char(g, actor, "That assembly does not exist\r\n")
-        # leave_olc(), as the assembly editor leaves it
-        char_plr_set(actor, player_flag.writing, False)
-        act(g, "$n stops using OLC.", True, actor, None, None, act_target(act_to.room))
-        mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "OLC: {} stops editing zone {:d} allowed zone {:d}", char_get_name(actor),
-               raw_or_none(None), raw_or_none(char_get_olc_zone(g, actor)))  # fmt: skip
-        d.connected = CON_PLAYING
-        d.olc = None
-        return
-    raise _edit("assedit")
+    start_assembly_editor(g, d, obj_vnum(parse_int(buf)))
 
 
 def do_tedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
@@ -870,7 +833,7 @@ def do_tedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
     # set up editor stats
     clear_screen(g, nn(char_get_desc(ch)))
-    raise NotImplementedError("editing a text file (tedit's text_file_editor session): P7")
+    start_text_file_editor(g, ch, found[0])
 
 
 def do_helpcheck(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:

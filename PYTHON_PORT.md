@@ -2752,6 +2752,38 @@ None differs.
 
 None differs.
 
+*Part 4:* the remaining editors, and with them **every `test_olc` journey
+matches** (P7's "done when"; copyover, part 5, is left).
+
+- **Ported:** the configuration editor (`olc/cedit.py`, on the options
+  table P2 brought; installed in place with `assign()`), the trigger
+  editor and script formatting (`dg/dg_olc.py`), the house editor
+  (`olc/hsedit.py`), the social editor (`olc/aedit.py`), the help
+  editor (`olc/hedit.py`, whose session holds `g.HEDITS` until
+  `release()`), the assembly editor (`olc/assedit.py`), and tedit's
+  text file editor (`olc/tedit.py`). `report_compile_errors()` now
+  tells trigedit's builder too. The placeholder sessions are gone.
+- **Quirks kept** (noted in the code): copying a trigger copies its
+  index; a trigger's intended type takes any number; hsedit's delete
+  clears `bfs_mark` (the flags meant, or-ed as bits); hsedit's owner
+  menu quits only on 'Q'; a cleared guest list shows the main menu
+  after its own; aedit's name key is only 'n'; hedit looks only at the
+  next entry for another match; an assembly's type menu ignores an out
+  of range number without asking again.
+
+| Driver | Same, after part 3 | Same, now |
+|---|---|---|
+| `test_commands` | 120,928 | 121,260 of 121,260 |
+| `test_techniques` | 309,258 | 309,258 of 309,258 |
+| `test_scripts`, synthetic | 214 | 214 of 214 |
+| `test_login` | 210 of 210 | 210 of 210 |
+| `test_bot` | 841 of 1,014 | 1,014 of 1,014 |
+| `test_olc` | 234 of 291 | 291 of 291 |
+
+**Nothing is pending in any driver, and nothing differs.** (The cases the
+C++ itself crashes on, 36 in commands and 34 in techniques, stay known
+differences.) What's left of P7 is copyover, which no driver reaches.
+
 ### 9.2 Step 2 phases
 
 - `[TODO]` After P8. The portal may already exist by then (§0).

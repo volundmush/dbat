@@ -15,6 +15,7 @@ from dbat.util.args import skip_spaces, take_word
 from dbat.util.ctype import is_alpha
 from dbat.util.formatting import str_format
 from dbat.util.stringutils import CAP, count_color_chars, parse_int, until_nul
+lazy from dbat.dg.dg_olc import format_script
 
 __all__ = ["improved_editor_execute", "send_editor_help"]
 
@@ -276,7 +277,8 @@ def _clear_text(g: GameWorld, d: descriptor_data, args: str) -> None:
 
 def _format_lines(g: GameWorld, d: descriptor_data, args: str) -> None:
     if d.connected == CON_TRIGEDIT:  # a script is indented by its blocks instead
-        raise NotImplementedError("formatting a script in the text editor (format_script()): P7")
+        write_to_output(g, d, str_format("Script {}formatted.\r\n", "" if format_script(g, d) else "not "))
+        return
     indent = _flagged(args, "i")
     n, low, high = _scan_range(args[1:] if indent else args)
     if n == 0:
