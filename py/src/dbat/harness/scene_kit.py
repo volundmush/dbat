@@ -13,37 +13,6 @@ from dbat.consts import (
     MATERIAL_STEEL,
     NUM_OF_DIRS,
     POS_SITTING,
-    SKILL_BLESS,
-    SKILL_BLOCK,
-    SKILL_BRAWL,
-    SKILL_CLUB,
-    SKILL_CONCENTRATION,
-    SKILL_CREATE,
-    SKILL_CURE,
-    SKILL_CURSE,
-    SKILL_DAGGER,
-    SKILL_DODGE,
-    SKILL_DUALWIELD,
-    SKILL_ENLIGHTEN,
-    SKILL_FIRESHIELD,
-    SKILL_FLEX,
-    SKILL_GARDENING,
-    SKILL_GENIUS,
-    SKILL_GUN,
-    SKILL_MIGHT,
-    SKILL_PARRY,
-    SKILL_POISON,
-    SKILL_PUNCH,
-    SKILL_SPEAR,
-    SKILL_SWORD,
-    SKILL_TABLE_SIZE,
-    SKILL_TELEPATHY,
-    SKILL_THROW,
-    SKILL_TSKIN,
-    SKILL_TWOHAND,
-    SKILL_VIGOR,
-    SKILL_WITHER,
-    SKILL_YOIK,
     TYPE_HIT,
     TYPE_SLASH,
     VAL_ALL_MATERIAL,
@@ -67,6 +36,7 @@ from dbat.entities.flags import set_flag
 from dbat.entities.room_utils import room_of
 from dbat.races import Race
 from dbat.senseis import Sensei
+from dbat.skills import Skill, Spell
 from dbat.structs import (
     GameWorld,
     affected_type,
@@ -160,7 +130,7 @@ def wield(
     if flag is not None:
         set_flag(obj, flag, True)
     equip_char(g, att, obj, pos)
-    for skill in (SKILL_SWORD, SKILL_DAGGER, SKILL_CLUB, SKILL_SPEAR, SKILL_GUN, SKILL_BRAWL):  # to hit with it
+    for skill in (Skill.SWORD, Skill.DAGGER, Skill.CLUB, Skill.SPEAR, Skill.GUN, Skill.BRAWL):  # to hit with it
         char_set_skills_base(att, skill, 100)
     return obj
 
@@ -181,30 +151,30 @@ def dual(g: GameWorld, att: char_data, damtype: int, mastery: int = 100) -> None
 
     wield(g, att, TYPE_SLASH - TYPE_HIT)
     wield(g, att, damtype, WEAR_WIELD2)
-    char_set_skills_base(att, SKILL_DUALWIELD, mastery)
+    char_set_skills_base(att, Skill.DUAL_WIELD, mastery)
 
 
 def two_handed(att: char_data, mastery: int) -> None:
     from dbat.entities.character_utils import char_set_skills_base
 
     set_flag(att, PlayerFlag.THANDW, True)
-    char_set_skills_base(att, SKILL_TWOHAND, mastery)
+    char_set_skills_base(att, Skill.TWOHAND, mastery)
 
 
 def defends(victim: char_data) -> None:
     from dbat.entities.character_utils import char_set_skills_base
 
-    char_set_skills_base(victim, SKILL_BLOCK, 100)
-    char_set_skills_base(victim, SKILL_DODGE, 100)
-    char_set_skills_base(victim, SKILL_PARRY, 100)
+    char_set_skills_base(victim, Skill.BLOCK, 100)
+    char_set_skills_base(victim, Skill.DODGE, 100)
+    char_set_skills_base(victim, Skill.PARRY, 100)
 
 
 def focuses(att: char_data, level: int) -> None:
     """att knows every focus at this level."""
     from dbat.entities.character_utils import char_set_skills_base
 
-    for skill in (SKILL_TSKIN, SKILL_MIGHT, SKILL_WITHER, SKILL_ENLIGHTEN, SKILL_GENIUS, SKILL_FLEX, SKILL_BLESS,
-                  SKILL_CURSE, SKILL_YOIK, SKILL_VIGOR, SKILL_CURE, SKILL_POISON):  # fmt: skip
+    for skill in (Skill.TOUGH_SKIN, Skill.MIGHT, Skill.WITHER, Skill.ENLIGHTEN, Skill.GENIUS, Skill.FLEX, Skill.BLESS,
+                  Skill.CURSE, Skill.YOIKOMINMINKEN, Skill.VIGOR, Skill.CURE_POISON, Skill.POISON):  # fmt: skip
         char_set_skills_base(att, skill, level)
 
 
@@ -219,8 +189,8 @@ def creates(g: GameWorld, att: char_data, skill: int, concentration: int = 0, pr
     from dbat.entities.accessors import char_set_practice_points
     from dbat.entities.character_utils import char_set_skills_base
 
-    char_set_skills_base(att, SKILL_CREATE, skill)
-    char_set_skills_base(att, SKILL_CONCENTRATION, concentration)
+    char_set_skills_base(att, Skill.CREATE, skill)
+    char_set_skills_base(att, Skill.CONCENTRATION, concentration)
     char_set_practice_points(g, att, practices)
 
 
@@ -285,8 +255,9 @@ def lasting(g: GameWorld, att: char_data, skill: str) -> None:
     from dbat.systems.spell_parser import skill_name
     from dbat.util.stringutils import str_eq_nocase
 
-    for i in range(SKILL_TABLE_SIZE):
-        if g.spell_info[i].name and str_eq_nocase(skill_name(g, i), skill):
+    # the first by number, as the old table's (for "!UNUSED!", the first such member: the table's was 9, no member)
+    for i in sorted((*Spell, *Skill), key=lambda m: m.id):
+        if str_eq_nocase(skill_name(i), skill):
             assign_affect = game_index().get("assign_affect")
             if assign_affect is None:
                 raise NotImplementedError("the game's assign_affect(): P5")
@@ -365,7 +336,7 @@ def gardening(g: GameWorld, att: char_data, skill: int, seedling: obj_vnum = obj
     from dbat.entities.character_utils import char_set_skills_base
     from dbat.entities.relocate import obj_to_room
 
-    char_set_skills_base(att, SKILL_GARDENING, skill)
+    char_set_skills_base(att, Skill.GARDENING, skill)
     room_set_flag(g, ARENA, RoomFlag.GARDEN1, True)
     if seedling.value < 0:
         return None
@@ -539,7 +510,7 @@ def telepath(g: GameWorld, att: char_data, victim: char_data, victim_away: bool 
     """... a telepath, the victim away by the arena unless asked."""
     from dbat.entities.character_utils import char_set_skills_base
 
-    char_set_skills_base(att, SKILL_TELEPATHY, 100)
+    char_set_skills_base(att, Skill.TELEPATHY, 100)
     if victim_away:
         away(g, victim)
 
@@ -613,7 +584,7 @@ def enchanted(obj: obj_data) -> None:
     for i in range(6):
         obj.affected[i].location = affects[i][0]
         obj.affected[i].modifier = affects[i][1]
-    obj.affected[2].specific = SKILL_PUNCH
+    obj.affected[2].specific = Skill.PUNCH.id
     set_flag(obj, AffFlag.INFRAVISION, True)
 
 
@@ -789,13 +760,13 @@ def fireshielded(victim: char_data) -> None:
     from dbat.entities.character_utils import char_set_skills_base
 
     set_flag(victim, AffFlag.FIRESHIELD, True)
-    char_set_skills_base(victim, SKILL_FIRESHIELD, 80)
+    char_set_skills_base(victim, Skill.FIRESHIELD, 80)
 
 
 def throw_ready(att: char_data) -> None:
     from dbat.entities.character_utils import char_set_skills_base
 
-    char_set_skills_base(att, SKILL_THROW, 100)
+    char_set_skills_base(att, Skill.THROW, 100)
 
 
 def th_type(g: GameWorld, ch: char_data, line: str) -> None:

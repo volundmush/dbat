@@ -39,29 +39,6 @@ from dbat.consts import (
     PREFERENCE_KI,
     PREFERENCE_THROWING,
     PULSE_3SEC,
-    SKILL_AQUA_BARRIER,
-    SKILL_BASH,
-    SKILL_BLOCK,
-    SKILL_BREAKER,
-    SKILL_DODGE,
-    SKILL_ENERGIZE,
-    SKILL_FOCUS,
-    SKILL_HEADBUTT,
-    SKILL_HSPIRAL,
-    SKILL_KNEE,
-    SKILL_KOTEIRU,
-    SKILL_LIGHTGRENADE,
-    SKILL_MALICE,
-    SKILL_PARRY,
-    SKILL_SEISHOU,
-    SKILL_SELFD,
-    SKILL_SPIRAL,
-    SKILL_STARNOVA,
-    SKILL_STYLE,
-    SKILL_SUNDER,
-    SKILL_THROW,
-    SKILL_WRAZOR,
-    SKILL_WSPIKE,
     TYPE_BLAST,
     TYPE_CRUSH,
     TYPE_HIT,
@@ -82,7 +59,6 @@ from dbat.consts import (
     RoomFlag,
     act_to,
     attack_names,
-    attack_skills,
 )
 from dbat.entities.accessors import (
     char_get_aff_abils_cha,
@@ -161,9 +137,11 @@ from dbat.entities.room_utils import room_contents_slot, room_get_gravity, room_
 from dbat.net.messages import act, act_msgs, act_target, act_triple, act_triple_vict_last
 from dbat.races import Race
 from dbat.senseis import Sensei
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data, id_list, obj_data, obj_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.combat import (
+    attack_skills,
     calc_critical,
     check_def,
     combine_attacks,
@@ -218,15 +196,15 @@ __all__ = [
 
 
 def headbutt_cooldown(s: strike_shot) -> int:
-    return 5 if s.ch.sensei is Sensei.KURZAK and char_get_skill(s.ch, SKILL_HEADBUTT) >= 100 else 6
+    return 5 if s.ch.sensei is Sensei.KURZAK and char_get_skill(s.ch, Skill.HEADBUTT) >= 100 else 6
 
 
 def kurzak_headbutt(s: strike_shot) -> None:
     if s.ch.sensei is not Sensei.KURZAK:
         return
-    if char_get_skill(s.ch, SKILL_HEADBUTT) >= 60:
+    if char_get_skill(s.ch, Skill.HEADBUTT) >= 60:
         s.dmg = int(s.dmg + s.dmg * 0.1)
-    elif char_get_skill(s.ch, SKILL_HEADBUTT) >= 40:
+    elif char_get_skill(s.ch, Skill.HEADBUTT) >= 40:
         s.dmg = int(s.dmg + s.dmg * 0.05)
 
 
@@ -251,7 +229,7 @@ def headbutt_knockout(s: strike_shot, where: int) -> None:
 
 def headbutt_crit(s: strike_shot) -> float:
     mult = calc_critical(s.g, s.ch, 0)
-    if s.ch.sensei is Sensei.KURZAK and not char_is_npc(s.ch) and char_get_skills_base(s.ch, SKILL_STYLE) >= 75:
+    if s.ch.sensei is Sensei.KURZAK and not char_is_npc(s.ch) and char_get_skills_base(s.ch, Skill.FIGHTING_ARTS) >= 75:
         mult += 1
     return mult
 
@@ -346,11 +324,11 @@ def aqua_barrier(s: ki_shot) -> None:
     ch = s.ch
     if not has_flag(ch, AffFlag.SANCTUARY):
         return
-    if char_get_skill(ch, SKILL_AQUA_BARRIER) >= 100:
+    if char_get_skill(ch, Skill.AQUA_BARRIER) >= 100:
         char_set_barrier(ch, int(char_get_barrier(ch) + s.dmg * 0.1))
-    elif char_get_skill(ch, SKILL_AQUA_BARRIER) >= 60:
+    elif char_get_skill(ch, Skill.AQUA_BARRIER) >= 60:
         char_set_barrier(ch, int(char_get_barrier(ch) + s.dmg * 0.05))
-    elif char_get_skill(ch, SKILL_AQUA_BARRIER) >= 40:
+    elif char_get_skill(ch, Skill.AQUA_BARRIER) >= 40:
         char_set_barrier(ch, int(char_get_barrier(ch) + s.dmg * 0.02))
     if char_get_barrier(ch) > getMaxKI(s.g, ch):
         char_set_barrier(ch, getMaxKI(s.g, ch))
@@ -398,7 +376,7 @@ def water_spikes_knockout(s: ki_shot) -> None:
 
 def water_spikes_refund(s: ki_shot, how: ki_outcome) -> None:
     ki_refund(s, 0.3)
-    if char_get_skills_perf(s.ch, SKILL_WSPIKE) == 3 and not (how == ki_outcome.hit and s.where == 4):
+    if char_get_skills_perf(s.ch, Skill.WATER_SPIKES) == 3 and not (how == ki_outcome.hit and s.where == 4):
         char_set_wait(s.ch, PULSE_3SEC)
 
 
@@ -447,7 +425,7 @@ def star_breaker_blessing(s: ki_shot) -> None:
 
 
 HEADBUTT = strike_attack(
-    skill=SKILL_HEADBUTT,
+    skill=Skill.HEADBUTT,
     name="headbutt",
     damtype=52,
     stamina_share=100,
@@ -525,7 +503,7 @@ HEADBUTT = strike_attack(
 )
 
 BASH = strike_attack(
-    skill=SKILL_BASH,
+    skill=Skill.BASH,
     name="bash",
     damtype=51,
     cooldown=6,
@@ -601,7 +579,7 @@ BASH = strike_attack(
 )
 
 SUNDER = ki_attack(
-    skill=SKILL_SUNDER,
+    skill=Skill.SUNDERING_FORCE,
     name="Sundering Force",
     damtype=55,
     attperc=0.25,
@@ -667,7 +645,7 @@ SUNDER = ki_attack(
 )
 
 MALICE = ki_attack(
-    skill=SKILL_MALICE,
+    skill=Skill.MALICE_BREAKER,
     name="Malice Breaker",
     damtype=36,
     attperc=0.3,
@@ -739,7 +717,7 @@ MALICE = ki_attack(
 )
 
 SEISHOU = ki_attack(
-    skill=SKILL_SEISHOU,
+    skill=Skill.SEISHOU_ENKO,
     name="Seishou Enko",
     damtype=50,
     attperc=0.15,
@@ -809,7 +787,7 @@ SEISHOU = ki_attack(
 )
 
 WATER_RAZOR = ki_attack(
-    skill=SKILL_WRAZOR,
+    skill=Skill.WATER_RAZOR,
     name="Water Razor",
     damtype=47,
     attperc=0.14,
@@ -875,7 +853,7 @@ WATER_RAZOR = ki_attack(
 )
 
 WATER_SPIKES = ki_attack(
-    skill=SKILL_WSPIKE,
+    skill=Skill.WATER_SPIKES,
     name="attack",
     damtype=43,
     attperc=0.14,
@@ -949,7 +927,7 @@ WATER_SPIKES = ki_attack(
 )
 
 KOTEIRU = ki_attack(
-    skill=SKILL_KOTEIRU,
+    skill=Skill.KOTEIRU_BAKUHA,
     name="Koteiru Bakuha",
     damtype=48,
     attperc=0.3,
@@ -1012,7 +990,7 @@ KOTEIRU = ki_attack(
 )
 
 HELL_SPIRAL = ki_attack(
-    skill=SKILL_HSPIRAL,
+    skill=Skill.HELL_SPIRAL,
     name="Hell Spiral",
     damtype=49,
     attperc=0.3,
@@ -1075,7 +1053,7 @@ HELL_SPIRAL = ki_attack(
 )
 
 STAR_BREAKER = ki_attack(
-    skill=SKILL_BREAKER,
+    skill=Skill.STAR_BREAKER,
     name="Star Breaker",
     damtype=46,
     attperc=0.14,
@@ -1159,7 +1137,7 @@ def nova_by_evening(s: area_shot) -> None:
 
 
 STAR_NOVA = area_attack(
-    skill=SKILL_STARNOVA,
+    skill=Skill.STARNOVA,
     damtype=53,
     attperc=0.20,
     minimum=0.1,
@@ -1268,7 +1246,7 @@ def beast_at_victim(g: GameWorld, ch: char_data, vict: char_data, atk: beast_att
                 and (not char_is_npc(vict) or not has_flag(vict, MobFlag.DUMMY))
             ):
                 act_triple(g, atk.parry, ch, None, vict)
-                improve_skill(g, vict, SKILL_PARRY, 0)
+                improve_skill(g, vict, Skill.PARRY, 0)
                 pcost(g, ch, 0, stcost // 2)
                 pcost(g, vict, 0, getEffMaxPL(g, vict) // 500)
                 dmg = damtype(g, vict, -2, skill, 0)
@@ -1277,7 +1255,7 @@ def beast_at_victim(g: GameWorld, ch: char_data, vict: char_data, atk: beast_att
                 return
             if blk > axion_dice(g, 10):
                 act_triple(g, atk.block, ch, None, vict)
-                improve_skill(g, vict, SKILL_BLOCK, 0)
+                improve_skill(g, vict, Skill.BLOCK, 0)
                 pcost(g, ch, 0, stcost // 2)
                 pcost(g, vict, 0, getEffMaxPL(g, vict) // 500)
                 dmg = nn(atk.blocked)(damtype(g, ch, 6, skill, 0))
@@ -1287,7 +1265,7 @@ def beast_at_victim(g: GameWorld, ch: char_data, vict: char_data, atk: beast_att
                 return
             if dge > axion_dice(g, 10):
                 act_triple(g, atk.dodge, ch, None, vict)
-                improve_skill(g, vict, SKILL_DODGE, 0)
+                improve_skill(g, vict, Skill.DODGE, 0)
                 pcost(g, ch, 0, stcost // 2)
                 hurt(g, 0, 0, ch, vict, None, 0, 0)
                 return
@@ -1321,7 +1299,7 @@ def perform_beast(g: GameWorld, ch: char_data, argument: str, atk: beast_attack)
         return
     if not check_points(g, ch, 0, getEffMaxPL(g, ch) // atk.needs_share):
         return
-    skill = init_skill(g, ch, SKILL_KNEE)
+    skill = init_skill(g, ch, Skill.KNEE)
     vict = None
     obj = None
     if not arg or (vict := get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)) is None:
@@ -1579,7 +1557,7 @@ def do_lightgrenade(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
     targ = None
-    if not can_grav(g, ch) or not check_skill(g, ch, SKILL_LIGHTGRENADE) or not limb_ok(g, ch, 0):
+    if not can_grav(g, ch) or not check_skill(g, ch, Skill.LIGHT_GRENADE) or not limb_ok(g, ch, 0):
         return
     ok, attperc = tech_handle_charge(g, ch, arg2, minimum, attperc)
     if not ok:
@@ -1597,11 +1575,11 @@ def do_lightgrenade(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd
             send_to_char(g, ch, "Nobody around here by that name.\r\n")
             return
         targ = foe
-    skill = init_skill(g, ch, SKILL_LIGHTGRENADE)
+    skill = init_skill(g, ch, Skill.LIGHT_GRENADE)
     if skill < chance_to_hit(g, ch):
         act_triple(g, fail, ch, None, targ)
         pcost(g, ch, attperc, 0)
-        improve_skill(g, ch, SKILL_LIGHTGRENADE, 0)
+        improve_skill(g, ch, Skill.LIGHT_GRENADE, 0)
         return
     act_triple(g, launch, ch, None, targ)
     dmg = damtype(g, ch, 57, skill, attperc)
@@ -1629,14 +1607,14 @@ def do_lightgrenade(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd
             send_to_char(g, ch, "DGE: {:d}\n", dge)
             act_triple(g, dodged, ch, None, vict)
             hurt(g, 0, 0, ch, vict, None, 0, 1)
-            improve_skill(g, vict, SKILL_DODGE, 0)
+            improve_skill(g, vict, Skill.DODGE, 0)
             pcost(g, ch, attperc, 0)
             handle_cooldown(g, ch, 9)
             return
         if dge > axion_dice(g, int(skill * 0.5)) and vict is not targ:
             act_triple(g, EXPLOSION_ESCAPE, ch, None, vict)
             hurt(g, 0, 0, ch, vict, None, 0, 1)
-            improve_skill(g, vict, SKILL_DODGE, 0)
+            improve_skill(g, vict, Skill.DODGE, 0)
             continue
         act_triple(g, hit if vict is targ else caught, ch, None, vict)
         if not has_flag(vict, AffFlag.FLYING) and char_get_position(vict) == POS_STANDING and rand_number(g, 1, 4) == 4:
@@ -1646,7 +1624,7 @@ def do_lightgrenade(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd
         else:
             hurt(g, 0, 0, ch, vict, None, int(dmg * 0.5), 1)
     pcost(g, ch, attperc, 0)
-    improve_skill(g, ch, SKILL_LIGHTGRENADE, 0)
+    improve_skill(g, ch, Skill.LIGHT_GRENADE, 0)
     handle_cooldown(g, ch, 9)
 
 
@@ -1657,11 +1635,11 @@ def do_energize(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
     if char_get_preference(ch) != PREFERENCE_THROWING:
         send_to_char(g, ch, "You aren't dedicated to throwing!\r\n")
         return
-    if not char_get_skill(ch, SKILL_ENERGIZE):
-        if char_get_skill(ch, SKILL_FOCUS) < 30:
+    if not char_get_skill(ch, Skill.ENERGIZE_THROWING):
+        if char_get_skill(ch, Skill.FOCUS) < 30:
             send_to_char(g, ch, "You need a Focus skill level of 30 to figure out the basics of this technique.\r\n")
             return
-        char_set_skills_base(ch, SKILL_ENERGIZE, rand_number(g, 10, 14))
+        char_set_skills_base(ch, Skill.ENERGIZE_THROWING, rand_number(g, 10, 14))
         send_to_char(
             g, ch, "You learn the basics for energizing thrown weapons! Now use the energize command again.\r\n"
         )
@@ -1759,7 +1737,7 @@ def do_combine(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     if not char_get_skill(ch, attack_skills[attack]):
         send_to_char(g, ch, "You do not know that skill.\r\n")
         return
-    if attack_skills[attack] == 440 and ch.sensei is not Sensei.NAIL:
+    if attack_skills[attack] is Skill.RENZOKOU_ENERGY_DAN and ch.sensei is not Sensei.NAIL:
         send_to_char(g, ch, "Only students of Nail know how to combine that attack effectively.\r\n")
         return
     charged = ch.charge >= getMaxKI(g, ch) * 0.05
@@ -2023,7 +2001,7 @@ def throw_object(g: GameWorld, ch: char_data, argument: str, obj: obj_data, vict
     chance = axion_dice(g, 0) + axion_dice(g, 0)
     multithrow = True
     handle_cooldown(g, ch, 5)
-    improve_skill(g, ch, SKILL_THROW, 0)
+    improve_skill(g, ch, Skill.THROW, 0)
 
     damage = int(
         (weight // 3 * char_get_aff_abils_str(ch) * (char_get_aff_abils_cha(ch) // 3)) + (getEffMaxPL(g, ch) * 0.01)
@@ -2056,8 +2034,8 @@ def throw_object(g: GameWorld, ch: char_data, argument: str, obj: obj_data, vict
     if kind not in (THROWN_THING, THROWN_BLASTING) and odam > 1:
         odam = 1
 
-    perc = init_skill(g, ch, SKILL_THROW)
-    perc2 = init_skill(g, vict, SKILL_DODGE)
+    perc = init_skill(g, ch, Skill.THROW)
+    perc2 = init_skill(g, vict, Skill.DODGE)
     prob = axion_dice(g, penalty)
     if how:
         if not str_eq_nocase(how, "1") and not str_eq_nocase(how, "single"):
@@ -2098,13 +2076,13 @@ def throw_object(g: GameWorld, ch: char_data, argument: str, obj: obj_data, vict
         return
 
     if not char_is_npc(ch) and has_flag(ch, PrefFlag.ENERGIZE) and getCurKI(g, ch) >= getMaxKI(g, ch) * 0.02:
-        damage = int(damage + damage * (0.0016 * char_get_skill(ch, SKILL_ENERGIZE)))
+        damage = int(damage + damage * (0.0016 * char_get_skill(ch, Skill.ENERGIZE_THROWING)))
         act_triple_vict_last(g, THROWN_ENERGIZED, ch, obj, vict)
         if getMaxKI(g, ch) * 0.02 > 0:
             decCurKI(g, ch, int(getMaxKI(g, ch) * 0.02), 0)
         else:
             decCurKI(g, ch, 1, 0)
-        improve_skill(g, ch, SKILL_ENERGIZE, 0)
+        improve_skill(g, ch, Skill.ENERGIZE_THROWING, 0)
     else:
         act_triple_vict_last(g, THROWN[kind], ch, obj, vict)
     if not has_flag(obj, ExtraFlag.UNBREAKABLE):
@@ -2192,7 +2170,7 @@ def throw_character(g: GameWorld, ch: char_data, tch: char_data, vict: char_data
     if not can_kill(g, ch, tch, None, 0):
         send_to_char(g, ch, "The one you are throwing can't be harmed.\r\n")
         return
-    grab = char_get_speedi(g, tch) < char_get_speedi(g, ch) and rand_number(g, 1, 106) < char_get_skill(ch, SKILL_THROW)
+    grab = char_get_speedi(g, tch) < char_get_speedi(g, ch) and rand_number(g, 1, 106) < char_get_skill(ch, Skill.THROW)
     if getCurST(g, ch) < getEffMaxPL(g, ch) // 100 + char_get_pc_weight(g, tch):
         send_to_char(g, ch, "You do not have enough stamina to do it...\r\n")
         return
@@ -2206,13 +2184,13 @@ def throw_character(g: GameWorld, ch: char_data, tch: char_data, vict: char_data
         decCurST(g, ch, getEffMaxPL(g, ch) // 200 + char_get_pc_weight(g, tch), 0)
         return
     handle_cooldown(g, ch, 5)
-    improve_skill(g, ch, SKILL_THROW, 0)
+    improve_skill(g, ch, Skill.THROW, 0)
     damage = (char_get_pc_weight(g, tch) * char_get_aff_abils_str(ch)) * (
         char_get_aff_abils_cha(ch) // 3
     ) + getEffMaxPL(g, ch) // 100
     damage += room_get_gravity(g, ch.in_room) * (room_get_gravity(g, ch.in_room) // 2)
-    perc = init_skill(g, ch, SKILL_THROW)
-    perc2 = init_skill(g, vict, SKILL_DODGE)
+    perc = init_skill(g, ch, Skill.THROW)
+    perc2 = init_skill(g, vict, Skill.DODGE)
     prob = rand_number(g, 1, 106)
     hits = perc - perc2 // 10 >= prob
 
@@ -2308,8 +2286,8 @@ def selfd_blast(g: GameWorld, ch: char_data, wide: bool) -> int:
 def selfd_learns(g: GameWorld, ch: char_data) -> None:
     """Each self destruct teaches it: quirk: it becomes the skill and a roll, unless twice the skill and the roll is
     more than 100, when it becomes 100"""
-    num = rand_number(g, 10, 20) + char_get_skill(ch, SKILL_SELFD)
-    char_set_skills_base(ch, SKILL_SELFD, num if char_get_skill(ch, SKILL_SELFD) + num <= 100 else 100)
+    num = rand_number(g, 10, 20) + char_get_skill(ch, Skill.SELF_DESTRUCT)
+    char_set_skills_base(ch, Skill.SELF_DESTRUCT, num if char_get_skill(ch, Skill.SELF_DESTRUCT) + num <= 100 else 100)
 
 
 SELFD_ON_ONE = act_msgs(
@@ -2344,8 +2322,8 @@ def do_selfd(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if char_get_con_sdcooldown(ch) > 0:
         send_to_char(g, ch, "Your body is still recovering from the last self destruct!\r\n")
         return
-    if not char_get_skill(ch, SKILL_SELFD):
-        char_set_skills_base(ch, SKILL_SELFD, rand_number(g, 10, 20))
+    if not char_get_skill(ch, Skill.SELF_DESTRUCT):
+        char_set_skills_base(ch, Skill.SELF_DESTRUCT, rand_number(g, 10, 20))
 
     if not has_flag(ch, PlayerFlag.SELFD):
         act(
@@ -2457,14 +2435,14 @@ def do_breaker(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 def do_spiral(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
-    if not can_grav(g, ch) or not check_skill(g, ch, SKILL_SPIRAL) or not limb_ok(g, ch, 0):
+    if not can_grav(g, ch) or not check_skill(g, ch, Skill.SPIRAL_COMET) or not limb_ok(g, ch, 0):
         return
     if not arg and char_get_fighting(g, ch) is None:
         send_to_char(g, ch, "Direct it at who?\r\n")
         return
     if not check_points(g, ch, int(getMaxKI(g, ch) * 0.5), 0):
         return
-    skill = init_skill(g, ch, SKILL_SPIRAL)
+    skill = init_skill(g, ch, Skill.SPIRAL_COMET)
 
     vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)
     if vict is None and (vict := char_get_fighting(g, ch)) is None:
@@ -2476,7 +2454,7 @@ def do_spiral(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
         vict = nn(char_get_defender(g, vict))
 
     set_flag(ch, PlayerFlag.SPIRAL, True)
-    improve_skill(g, ch, SKILL_SPIRAL, 0)
+    improve_skill(g, ch, Skill.SPIRAL_COMET, 0)
     act(
         g,
         "@mFlying to a spot above your intended target you begin to move so fast all that can be seen of you are trails of color. You focus your movements into a vortex and prepare to attack!@n",

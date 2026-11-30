@@ -16,16 +16,6 @@ from dbat.consts import (
     SECT_UNDERWATER,
     SECT_WATER_NOSWIM,
     SECT_WATER_SWIM,
-    SKILL_BLOCK,
-    SKILL_DODGE,
-    SKILL_HEELDROP,
-    SKILL_PARRY,
-    SKILL_POISON,
-    SKILL_PUNCH,
-    SKILL_ROGAFUFUKEN,
-    SKILL_SLAM,
-    SKILL_STYLE,
-    SKILL_TAILWHIP,
     AffFlag,
     FindFlag,
     MobFlag,
@@ -78,6 +68,7 @@ from dbat.entities.room_utils import (
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.senseis import Sensei
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data, id_list, room_vnum
 from dbat.systems.combat import (
     calc_critical,
@@ -109,7 +100,7 @@ __all__ = ["do_bite", "do_heeldrop", "do_rogafufuken", "do_slam", "do_tailwhip"]
 
 
 def heeldrop_cooldown(s: strike_shot) -> int:
-    return 7 if s.ch.sensei is Sensei.PICCOLO and char_get_skills_base(s.ch, SKILL_STYLE) >= 75 else 9
+    return 7 if s.ch.sensei is Sensei.PICCOLO and char_get_skills_base(s.ch, Skill.FIGHTING_ARTS) >= 75 else 9
 
 
 def heeldrop_defense(s: strike_shot) -> tuple[int, int, int]:
@@ -128,8 +119,8 @@ def heeldrop_defense(s: strike_shot) -> tuple[int, int, int]:
     pry = blk = dge = 0
     if not char_is_npc(nn(s.vict)):
         pry = handle_parry(s.g, nn(s.vict))
-        blk = char_get_skill(nn(s.vict), SKILL_BLOCK)
-        dge = char_get_skill(nn(s.vict), SKILL_DODGE)
+        blk = char_get_skill(nn(s.vict), Skill.BLOCK)
+        dge = char_get_skill(nn(s.vict), Skill.DODGE)
         return pry, blk, dge
     for level, lo, hi in mobs:
         if char_get_level(s.ch) > level:
@@ -148,7 +139,7 @@ def heeldrop_crashdown(s: strike_shot, where: int) -> None:
 
 
 def slam_cooldown(s: strike_shot) -> int:
-    return 7 if s.ch.sensei is Sensei.BARDOCK and char_get_skills_base(s.ch, SKILL_STYLE) >= 75 else 9
+    return 7 if s.ch.sensei is Sensei.BARDOCK and char_get_skills_base(s.ch, Skill.FIGHTING_ARTS) >= 75 else 9
 
 
 # What the room shows of an impact: (to_char, to_room if not to_char); an empty one is nothing
@@ -262,7 +253,7 @@ def tailwhip_knockdown(s: strike_shot, where: int) -> None:
 
 def rogafufuken_counterblow(s: ki_shot) -> None:
     g = s.g
-    improve_skill(g, nn(s.vict), SKILL_PARRY, 0)
+    improve_skill(g, nn(s.vict), Skill.PARRY, 0)
     pcost(g, s.ch, 0, getEffMaxPL(g, nn(s.vict)) // 300)
     pcost(g, nn(s.vict), 0, getEffMaxPL(g, nn(s.vict)) // 500)
     s.dmg = damtype(g, nn(s.vict), -2, s.skill, s.attperc)
@@ -275,7 +266,7 @@ def rogafufuken_fireshield(s: ki_shot) -> None:
 
 
 HEELDROP = strike_attack(
-    skill=SKILL_HEELDROP,
+    skill=Skill.HEELDROP,
     name="Heeldrop",
     damtype=8,
     stamina_share=90,
@@ -355,7 +346,7 @@ HEELDROP = strike_attack(
 )
 
 SLAM = strike_attack(
-    skill=SKILL_SLAM,
+    skill=Skill.SLAM,
     name="slam",
     damtype=6,
     stamina_share=100,
@@ -433,7 +424,7 @@ SLAM = strike_attack(
 )
 
 TAILWHIP = strike_attack(
-    skill=SKILL_TAILWHIP,
+    skill=Skill.TAILWHIP,
     name="tailwhip",
     damtype=56,
     cooldown=7,
@@ -515,7 +506,7 @@ TAILWHIP = strike_attack(
 )
 
 ROGAFUFUKEN = ki_attack(
-    skill=SKILL_ROGAFUFUKEN,
+    skill=Skill.ROGAFUFUKEN,
     name="Rogafufuken",
     damtype=23,
     attperc=0.05,
@@ -674,7 +665,7 @@ def bite_victim(g: GameWorld, ch: char_data, vict: char_data, skill: int, stcost
                 None,
                 vict,
             )
-            improve_skill(g, vict, SKILL_PARRY, 0)
+            improve_skill(g, vict, Skill.PARRY, 0)
             pcost(g, ch, 0, stcost // 2)
             pcost(g, vict, 0, getEffMaxPL(g, vict) // 500)
             dmg = damtype(g, vict, -1, skill, 0)
@@ -694,7 +685,7 @@ def bite_victim(g: GameWorld, ch: char_data, vict: char_data, skill: int, stcost
                 None,
                 vict,
             )
-            improve_skill(g, vict, SKILL_BLOCK, 0)
+            improve_skill(g, vict, Skill.BLOCK, 0)
             pcost(g, ch, 0, stcost // 2)
             pcost(g, vict, 0, getEffMaxPL(g, vict) // 500)
             dmg = damtype(g, ch, 6, skill, 0) // 4
@@ -713,7 +704,7 @@ def bite_victim(g: GameWorld, ch: char_data, vict: char_data, skill: int, stcost
                 None,
                 vict,
             )
-            improve_skill(g, vict, SKILL_DODGE, 0)
+            improve_skill(g, vict, Skill.DODGE, 0)
             pcost(g, ch, 0, stcost // 2)
             hurt(g, 0, 0, ch, vict, None, 0, 0)
             return
@@ -751,7 +742,7 @@ def bite_victim(g: GameWorld, ch: char_data, vict: char_data, skill: int, stcost
         act(g, "@rYou were poisoned by the bite!@n", True, ch, None, vict, act_target(act_to.vict))
         char_set_poisonby(vict, ch)
         duration = char_get_aff_abils_intel(ch) // 50 + 1
-        assign_affect(g, vict, AffFlag.POISON, SKILL_POISON, duration, 0, 0, 0, 0, 0, 0)
+        assign_affect(g, vict, AffFlag.POISON, Skill.POISON, duration, 0, 0, 0, 0, 0, 0)
     pcost(g, ch, 0, stcost)
 
 
@@ -782,7 +773,7 @@ def do_bite(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         return
     if not check_points(g, ch, 0, getEffMaxPL(g, ch) // 200):
         return
-    skill = init_skill(g, ch, SKILL_PUNCH)
+    skill = init_skill(g, ch, Skill.PUNCH)
     if skill <= 0:
         skill = 60
     # whoever is named, or else whoever ch is fighting here, or else something here

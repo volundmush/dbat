@@ -78,8 +78,6 @@ from dbat.consts import (
     SCMD_TYPO,
     SCMD_VIEWORDER,
     SCMD_WHOHIDE,
-    SKILL_HIDE,
-    SPELL_INVISIBLE,
     TYPO_FILE,
     AffFlag,
     FindFlag,
@@ -147,6 +145,7 @@ from dbat.io.writer import append_file
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.net.output import write_to_output
 from dbat.races import Race
+from dbat.skills import Skill, Spell
 from dbat.structs import GameWorld, char_data, room_vnum
 from dbat.systems.fight import die
 from dbat.systems.guild import list_skills, slot_count
@@ -332,8 +331,8 @@ def do_skills(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 
 def _appear(g: GameWorld, ch: char_data) -> None:
     """(fight.cpp) ch visible again."""
-    if affected_by_spell(ch, SPELL_INVISIBLE):
-        affect_from_char(g, ch, SPELL_INVISIBLE)
+    if affected_by_spell(ch, Spell.INVISIBILITY):
+        affect_from_char(g, ch, Spell.INVISIBILITY)
     if has_flag(ch, AffFlag.INVISIBLE):
         set_flag(ch, AffFlag.INVISIBLE, False)
     if has_flag(ch, AffFlag.HIDE):
@@ -741,13 +740,13 @@ def _cannot_hide(g: GameWorld, ch: char_data) -> bool:
     if has_flag(ch, PlayerFlag.HEALT):
         send_to_char(g, ch, "You are inside a healing tank!\r\n")
         return True
-    if char_get_skill(ch, SKILL_HIDE):
+    if char_get_skill(ch, Skill.HIDE):
         return False
     if slot_count(ch) + 1 > char_get_skill_slots(ch):
         send_to_char(g, ch, "@RYou need more skill slots in order to learn this skill.@n\r\n")
         return True
     send_to_char(g, ch, "@GYou learn the very minimal basics to hiding.@n\r\n")
-    char_set_skills_base(ch, SKILL_HIDE, rand_number(g, 1, 5))
+    char_set_skills_base(ch, Skill.HIDE, rand_number(g, 1, 5))
     return False
 
 

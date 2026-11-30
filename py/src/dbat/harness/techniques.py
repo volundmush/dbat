@@ -32,6 +32,7 @@ from dbat.harness.scene_run import Frame, run_setup
 from dbat.harness.scenes import Entry, Name, Scene, Statement, load_entries, load_scenes
 from dbat.races import Race
 from dbat.senseis import Sensei
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data
 
 __all__ = ["main", "run_shard"]
@@ -46,7 +47,7 @@ PARTS = ("offense", "dispatchers", "informative", "items_wizard", "other", "misc
 @dataclass(slots=True)
 class attacks_entry:
     command: str
-    skill: int  # 0 for none
+    skill: Skill | None
     beast: bool  # only mobs make it, when they fight, by do_COMMAND: a critter makes it in the attacker's place
     area: bool  # it catches everyone, and takes no target: just the charge
 
@@ -90,11 +91,11 @@ def entry_args(e: Entry) -> tuple[list[Any], set[str]]:
 
     args: list[Any] = []
     flags: set[str] = set()
-    from dbat.harness.scene_bindings import race_or_sensei
+    from dbat.harness.scene_bindings import renamed_constant
 
     for w in e.words:
         if isinstance(w, Name):
-            if (rs := race_or_sensei(w.name)) is not None:
+            if (rs := renamed_constant(w.name)) is not None:
                 args.append(rs)
             elif hasattr(consts, w.name):
                 args.append(getattr(consts, w.name))
@@ -115,7 +116,8 @@ def load_grid() -> grid:
         if e.kind == "attack":
             if "beast" in flags:
                 function("do_" + args[0], "", e.where)  # it must be bound
-            gr.attacks.append(attacks_entry(args[0], int(args[1]), "beast" in flags, "area" in flags))
+            skill = args[1] if isinstance(args[1], Skill) else None  # 0 for none
+            gr.attacks.append(attacks_entry(args[0], skill, "beast" in flags, "area" in flags))
         elif e.kind == "attacker":
             gr.attackers.append(attackers_entry(args[0], args[1], args[2], "armed" in flags))
         elif e.kind == "situation":
@@ -208,7 +210,6 @@ class Driver:
     def play(self, out: list[str], a: int, att: char_data, level: int, perf: int, defence: int, target: str,
              charge: str, sit: situation | None, seed: int) -> None:  # fmt: skip
         """sit is a situation, or None for the grid's plain setup."""
-        from dbat.consts import SKILL_BLOCK, SKILL_DODGE, SKILL_PARRY
         from dbat.entities.character_utils import (
             char_set_skills_base,
             char_set_skills_perf,
@@ -233,12 +234,12 @@ class Driver:
         chars = [victim] if beast is not None else [att, victim]
 
         circle_srandom(g, seed)
-        if attack.skill:
+        if attack.skill is not None:
             char_set_skills_base(att, attack.skill, _int8(level))
             char_set_skills_perf(att, attack.skill, _int8(perf))
-        char_set_skills_base(victim, SKILL_BLOCK, _int8(defence))
-        char_set_skills_base(victim, SKILL_DODGE, _int8(defence))
-        char_set_skills_base(victim, SKILL_PARRY, _int8(defence))
+        char_set_skills_base(victim, Skill.BLOCK, _int8(defence))
+        char_set_skills_base(victim, Skill.DODGE, _int8(defence))
+        char_set_skills_base(victim, Skill.PARRY, _int8(defence))
         restoreVitals(att, False)
         restoreVitals(victim, False)
         att.charge = getMaxKI(g, att)
@@ -266,7 +267,6 @@ class Driver:
         out.append(th.th_write_case_record(g, chars, False))
 
     def play_scene(self, out: list[str], part: str, att: char_data, sc: Scene, seed: int) -> None:
-        from dbat.consts import SKILL_BLOCK, SKILL_DODGE, SKILL_PARRY
         from dbat.entities.character_utils import char_set_skills_base, getMaxKI, restoreVitals
         from dbat.entities.characters import read_mobile
         from dbat.entities.relocate import char_to_room
@@ -285,9 +285,9 @@ class Driver:
             char_to_room(g, att, ARENA)
             chars = [victim, cast.helper]  # and the player it stands in for stays out of it
         circle_srandom(g, seed)
-        char_set_skills_base(victim, SKILL_BLOCK, 0)
-        char_set_skills_base(victim, SKILL_DODGE, 0)
-        char_set_skills_base(victim, SKILL_PARRY, 0)
+        char_set_skills_base(victim, Skill.BLOCK, 0)
+        char_set_skills_base(victim, Skill.DODGE, 0)
+        char_set_skills_base(victim, Skill.PARRY, 0)
         restoreVitals(att, False)
         restoreVitals(victim, False)
         att.charge = getMaxKI(g, att)

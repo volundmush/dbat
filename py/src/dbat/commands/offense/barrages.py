@@ -14,12 +14,6 @@ from dbat.commands.offense.area import (
 )
 from dbat.commands.offense.ki_attack import ki_absorb, ki_act, ki_attack, ki_outcome, ki_shot, perform_ki_attack
 from dbat.consts import (
-    SKILL_KAKUSANHA,
-    SKILL_PBARRAGE,
-    SKILL_RENZO,
-    SKILL_SCATTER,
-    SKILL_STYLE,
-    SKILL_TSUIHIDAN,
     AffFlag,
     RoomFlag,
     act_to,
@@ -37,6 +31,7 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_get_dmg, room_of, room_set_dmg
 from dbat.net.messages import act, act_msgs, act_target, send_to_room
 from dbat.senseis import Sensei
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data
 from dbat.systems.combat import hurt
 from dbat.systems.techniques import tech_impact_scenery
@@ -70,7 +65,7 @@ def psychic_barrage_mind(s: ki_shot) -> None:
 def scatter_shot_cooldown(s: ki_shot) -> int:
     if s.ch.sensei is not Sensei.PICCOLO:
         return 8
-    style = char_get_skills_base(s.ch, SKILL_STYLE)
+    style = char_get_skills_base(s.ch, Skill.FIGHTING_ARTS)
     return 5 if style >= 100 else (6 if style >= 75 else (7 if style >= 40 else 8))
 
 
@@ -114,7 +109,7 @@ def renzokou_count(s: ki_shot, prob: int, perc: int) -> bool:
         count = 100
     if count > 0:
         if s.ch.sensei is Sensei.NAIL:
-            skill = char_get_skill(s.ch, SKILL_RENZO)
+            skill = char_get_skill(s.ch, Skill.RENZOKOU_ENERGY_DAN)
             count += 200 if skill >= 100 else (100 if skill >= 60 else (40 if skill >= 40 else 0))
         if rand_number(s.g, 1, 5) >= 5:
             count += rand_number(s.g, -15, 25)
@@ -164,7 +159,7 @@ def tsuihidan_sap(s: ki_shot) -> None:
 
 
 PSYCHIC_BARRAGE = ki_attack(
-    skill=SKILL_PBARRAGE,
+    skill=Skill.PSYCHIC_BARRAGE,
     name="Psychic Barrage",
     damtype=31,
     attperc=0.2,
@@ -228,7 +223,7 @@ PSYCHIC_BARRAGE = ki_attack(
 )
 
 SCATTER_SHOT = ki_attack(
-    skill=SKILL_SCATTER,
+    skill=Skill.SCATTER_SHOT,
     name="Scatter Shot",
     damtype=35,
     attperc=0.3,
@@ -297,7 +292,7 @@ SCATTER_SHOT = ki_attack(
 )
 
 RENZOKOU = ki_attack(
-    skill=SKILL_RENZO,
+    skill=Skill.RENZOKOU_ENERGY_DAN,
     name="Renzokou Energy Dan",
     damtype=12,
     attperc=0.125,
@@ -381,7 +376,7 @@ RENZOKOU = ki_attack(
 )
 
 TSUIHIDAN = ki_attack(
-    skill=SKILL_TSUIHIDAN,
+    skill=Skill.TSUIHIDAN,
     name="Tsuihidan",
     parry_name="tsuihidan",
     damtype=11,
@@ -515,7 +510,7 @@ def kakusanha_impacts(s: area_shot) -> None:
 
 
 KAKUSANHA = area_attack(
-    skill=SKILL_KAKUSANHA,
+    skill=Skill.KAKUSANHA,
     damtype=34,
     attperc=0.3,
     minimum=0.10,

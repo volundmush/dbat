@@ -219,7 +219,7 @@ def _set_spell(g: GameWorld, t: trig_data, spellnum: int) -> None:
     from dbat.systems.spell_parser import skill_name
 
     add_var(t.var_list, "spell", str_format("{:d}", spellnum), 0)
-    add_var(t.var_list, "spellname", skill_name(g, spellnum), 0)
+    add_var(t.var_list, "spellname", skill_name(spellnum), 0)
 
 
 def _has_text(g: GameWorld, t: trig_data, what: str) -> bool:

@@ -25,26 +25,6 @@ from dbat.consts import (
     PULSE_2SEC,
     PULSE_3SEC,
     PULSE_4SEC,
-    SKILL_ABSORB,
-    SKILL_AQUA_BARRIER,
-    SKILL_BARRIER,
-    SKILL_CONCENTRATION,
-    SKILL_FIRST_AID,
-    SKILL_FOCUS,
-    SKILL_HASSHUKEN,
-    SKILL_HEAL,
-    SKILL_INFUSE,
-    SKILL_INSTANTT,
-    SKILL_KAIOKEN,
-    SKILL_KURA,
-    SKILL_PARALYZE,
-    SKILL_REGENERATE,
-    SKILL_SENSE,
-    SKILL_SOLARF,
-    SKILL_SPIT,
-    SKILL_TAISHA,
-    SKILL_ZANZOKEN,
-    SPELL_PARALYZE,
     AffFlag,
     ExtraFlag,
     FindFlag,
@@ -180,6 +160,7 @@ from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.olc.genzon import find_zone_by_thing
 from dbat.races import Race
 from dbat.senseis import Sensei
+from dbat.skills import Skill, Spell
 from dbat.structs import GameWorld, affected_type, char_data, obj_data, obj_vnum, room_vnum
 from dbat.systems.broadcast import send_to_scouter, send_to_sense
 from dbat.systems.class_ import level_exp
@@ -302,7 +283,7 @@ def do_willpower(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
 
 @ported("do_infuse")
 def do_infuse(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    if not know_skill(g, ch, SKILL_INFUSE):
+    if not know_skill(g, ch, Skill.INFUSE):
         return
     if has_flag(ch, AffFlag.INFUSE):
         act(g, "You stop infusing ki into your attacks.", True, ch, None, None, act_target(act_to.actor))
@@ -323,7 +304,7 @@ def do_infuse(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 def do_paralyze(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
-    if not know_skill(g, ch, SKILL_PARALYZE):
+    if not know_skill(g, ch, Skill.PARALYZE):
         return
     if not arg:
         send_to_char(g, ch, "Who are you wanting to paralyze?\r\n")
@@ -342,7 +323,7 @@ def do_paralyze(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
         send_to_char(g, ch, "You realize you can't paralyze them. You don't have enough ki to restrain them!\r\n")
         return
 
-    prob, perc = char_get_skill(ch, SKILL_PARALYZE), axion_dice(g, 0)
+    prob, perc = char_get_skill(ch, Skill.PARALYZE), axion_dice(g, 0)
     if char_get_speedi(g, ch) * 2 < char_get_speedi(g, vict):
         prob -= 10
     if char_get_speedi(g, ch) + char_get_speedi(g, ch) / 2 < char_get_speedi(g, vict):
@@ -391,14 +372,14 @@ def do_paralyze(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
             None,
             vict,
         )
-        assign_affect(g, vict, AffFlag.PARA, SKILL_PARALYZE, char_get_aff_abils_intel(ch) // 15, 0, 0, 0, 0, 0, 0)
+        assign_affect(g, vict, AffFlag.PARA, Skill.PARALYZE, char_get_aff_abils_intel(ch) // 15, 0, 0, 0, 0, 0, 0)
     decCurKI(g, ch, cost, 0)
-    improve_skill(g, ch, SKILL_PARALYZE, 0)
+    improve_skill(g, ch, Skill.PARALYZE, 0)
 
 
 @ported("do_taisha")
 def do_taisha(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    if char_is_npc(ch) or not know_skill(g, ch, SKILL_TAISHA):
+    if char_is_npc(ch) or not know_skill(g, ch, Skill.TAISHA_REIKI):
         return
     refusal = ""
     if has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.AURA):
@@ -410,7 +391,7 @@ def do_taisha(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     if refusal:
         send_to_char(g, ch, refusal)
         return
-    prob, perc = char_get_skill(ch, SKILL_TAISHA), axion_dice(g, 0)
+    prob, perc = char_get_skill(ch, Skill.TAISHA_REIKI), axion_dice(g, 0)
     decCurKI(g, ch, getMaxKI(g, ch) // 3, 0)
     reveal_hiding(g, ch, 0)
     if prob < perc:
@@ -432,7 +413,7 @@ def do_taisha(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
             None,
             act_target(act_to.room),
         )
-        improve_skill(g, ch, SKILL_TAISHA, 1)
+        improve_skill(g, ch, Skill.TAISHA_REIKI, 1)
         return
     act(
         g,
@@ -452,13 +433,13 @@ def do_taisha(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
         None,
         act_target(act_to.room),
     )
-    improve_skill(g, ch, SKILL_TAISHA, 1)
+    improve_skill(g, ch, Skill.TAISHA_REIKI, 1)
     set_flag(room_of(g, char_get_in_room(ch)), RoomFlag.AURA, True)
 
 
 @ported("do_kura")
 def do_kura(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    if not know_skill(g, ch, SKILL_KURA):
+    if not know_skill(g, ch, Skill.KURAIIRO_SEIKI):
         return
     if getCurKI(g, ch) >= getMaxKI(g, ch):
         send_to_char(g, ch, "Your ki is already maxed out!\r\n")
@@ -467,7 +448,7 @@ def do_kura(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     if not arg:
         send_to_char(g, ch, "Syntax: kuraiiro (1-100).\r\n")
         return
-    num, skill = parse_int(arg), char_get_skill(ch, SKILL_KURA)
+    num, skill = parse_int(arg), char_get_skill(ch, Skill.KURAIIRO_SEIKI)
     if num > skill:
         send_to_char(g, ch, "The number can not be greater than your skill.\r\n")
         return
@@ -521,7 +502,7 @@ def do_kura(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
             None,
             act_target(act_to.room),
         )
-    improve_skill(g, ch, SKILL_KURA, 0)
+    improve_skill(g, ch, Skill.KURAIIRO_SEIKI, 0)
     char_set_wait(ch, PULSE_2SEC)
 
 
@@ -735,12 +716,12 @@ def do_suppress(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 
 @ported("do_hass")
 def do_hass(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    if not check_skill(g, ch, SKILL_HASSHUKEN):
+    if not check_skill(g, ch, Skill.HASSHUKEN):
         return
     if getCurST(g, ch) < getMaxST(g, ch) // 30:
         send_to_char(g, ch, "You do not have enough stamina.\r\n")
         return
-    perc, prob = init_skill(g, ch, SKILL_HASSHUKEN), axion_dice(g, 0)
+    perc, prob = init_skill(g, ch, Skill.HASSHUKEN), axion_dice(g, 0)
     reveal_hiding(g, ch, 0)
     if perc < prob:
         act(
@@ -780,9 +761,9 @@ def do_hass(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
             None,
             act_target(act_to.room),
         )
-        assign_affect(g, ch, AffFlag.HASS, SKILL_HASSHUKEN, perc // 15, 0, 0, 0, 0, 0, 0)
+        assign_affect(g, ch, AffFlag.HASS, Skill.HASSHUKEN, perc // 15, 0, 0, 0, 0, 0, 0)
     decCurST(g, ch, getMaxST(g, ch) // 30, 0)
-    improve_skill(g, ch, SKILL_HASSHUKEN, 0)
+    improve_skill(g, ch, Skill.HASSHUKEN, 0)
 
 
 # The limbs implant replaces: its word, the limb's index, the flag it gets, and what it's called
@@ -1013,7 +994,7 @@ def do_majinize(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 def do_spit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
-    if not know_skill(g, ch, SKILL_SPIT):
+    if not know_skill(g, ch, Skill.STONE_SPIT):
         return
     if char_get_fighting(g, ch):
         send_to_char(g, ch, "You can't manage to spit in this fight!\r\n")
@@ -1034,11 +1015,11 @@ def do_spit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
             g, vict, "You can't manage to spit on them, they are moving around too much!\r\n"
         )  # quirk: told to vict
         return
-    cost = getMaxKI(g, ch) // max(char_get_skill(ch, SKILL_SPIT) // 4, 1) + getMaxKI(g, ch) // 100
+    cost = getMaxKI(g, ch) // max(char_get_skill(ch, Skill.STONE_SPIT) // 4, 1) + getMaxKI(g, ch) // 100
     if getCurKI(g, ch) < cost:
         send_to_char(g, ch, "You do not have enough ki to petrifiy with your spit!\r\n")
         return
-    if char_get_skill(ch, SKILL_SPIT) < axion_dice(g, 0):
+    if char_get_skill(ch, Skill.STONE_SPIT) < axion_dice(g, 0):
         decCurKI(g, ch, cost, 0)
         reveal_hiding(g, ch, 0)
         act_triple(
@@ -1053,7 +1034,7 @@ def do_spit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
             None,
             vict,
         )
-        improve_skill(g, ch, SKILL_SPIT, 1)
+        improve_skill(g, ch, Skill.STONE_SPIT, 1)
         char_set_wait(ch, PULSE_2SEC)
         return
     if has_flag(vict, AffFlag.ZANZOKEN) and getCurST(g, vict) >= 1 and char_get_position(vict) != POS_SLEEPING:
@@ -1072,10 +1053,10 @@ def do_spit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         )
         set_flag(vict, AffFlag.ZANZOKEN, False)
         char_set_wait(ch, PULSE_2SEC)
-        improve_skill(g, ch, SKILL_SPIT, 1)
+        improve_skill(g, ch, Skill.STONE_SPIT, 1)
         return
     af = affected_type()
-    af.type = SPELL_PARALYZE
+    af.type = Spell.STONE
     af.duration = rand_number(g, 1, 2)
     af.location = APPLY_NONE
     af.bitvector = AffFlag.PARALYZE
@@ -1094,7 +1075,7 @@ def do_spit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         None,
         vict,
     )
-    improve_skill(g, ch, SKILL_SPIT, 1)
+    improve_skill(g, ch, Skill.STONE_SPIT, 1)
     char_set_wait(ch, PULSE_2SEC)
 
 
@@ -1135,9 +1116,9 @@ def _android_absorb(g: GameWorld, ch: char_data, vict: char_data) -> None:
         send_to_char(g, ch, refusal)
         return
     reveal_hiding(g, ch, 0)
-    if init_skill(g, ch, SKILL_ABSORB) < axion_dice(g, 0):
+    if init_skill(g, ch, Skill.ABSORB) < axion_dice(g, 0):
         act_triple(g, _ABSORB_AVOIDED, ch, None, vict)
-        improve_skill(g, ch, SKILL_ABSORB, 1)
+        improve_skill(g, ch, Skill.ABSORB, 1)
         if char_is_npc(vict) and char_is_humanoid(vict) and rand_number(g, 1, 3) == 3:
             _fight_each_other(g, ch, vict)
     else:
@@ -1153,7 +1134,7 @@ def _android_absorb(g: GameWorld, ch: char_data, vict: char_data) -> None:
             None,
             vict,
         )
-        improve_skill(g, ch, SKILL_ABSORB, 1)
+        improve_skill(g, ch, Skill.ABSORB, 1)
         char_set_absorbing(ch, vict)
         char_set_absorbby(vict, ch)
     char_set_wait(ch, PULSE_3SEC)
@@ -1174,9 +1155,9 @@ def _bio_swallow(g: GameWorld, ch: char_data, vict: char_data) -> None:
         send_to_char(g, ch, "You are too weak to absorb them into your cellular structure!\r\n")
         return
     reveal_hiding(g, ch, 0)
-    if char_get_skill(ch, SKILL_ABSORB) < axion_dice(g, 0):
+    if char_get_skill(ch, Skill.ABSORB) < axion_dice(g, 0):
         act_triple(g, _ABSORB_AVOIDED, ch, None, vict)
-        improve_skill(g, ch, SKILL_ABSORB, 1)
+        improve_skill(g, ch, Skill.ABSORB, 1)
         _fight_each_other(g, ch, vict)
         char_set_wait(ch, PULSE_3SEC)
         return
@@ -1216,7 +1197,7 @@ def _bio_swallow(g: GameWorld, ch: char_data, vict: char_data) -> None:
         add_commas(ki),
         add_commas(stam),
     )
-    improve_skill(g, ch, SKILL_ABSORB, 1)
+    improve_skill(g, ch, Skill.ABSORB, 1)
     die(g, vict, None)
 
 
@@ -1243,9 +1224,9 @@ def _bio_extract(g: GameWorld, ch: char_data, vict: char_data) -> None:
     if refusal:
         send_to_char(g, ch, refusal)
         return
-    if char_get_skill(ch, SKILL_ABSORB) < failthresh:
+    if char_get_skill(ch, Skill.ABSORB) < failthresh:
         act_triple(g, _ABSORB_AVOIDED, ch, None, vict)
-        improve_skill(g, ch, SKILL_ABSORB, 0)
+        improve_skill(g, ch, Skill.ABSORB, 0)
         _fight_each_other(g, ch, vict)
         char_set_wait(ch, PULSE_4SEC)
         return
@@ -1278,7 +1259,7 @@ def _bio_extract(g: GameWorld, ch: char_data, vict: char_data) -> None:
         add_commas(ki),
         add_commas(stam),
     )
-    improve_skill(g, ch, SKILL_ABSORB, 0)
+    improve_skill(g, ch, Skill.ABSORB, 0)
     char_set_wait(ch, PULSE_4SEC)
     set_flag(vict, MobFlag.HUSK, True)
     die(g, vict, ch)
@@ -1289,7 +1270,7 @@ def do_absorb(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
 
-    if not check_skill(g, ch, SKILL_ABSORB):
+    if not check_skill(g, ch, Skill.ABSORB):
         return
     if ch.race is Race.ANDROID and not limb_ok(g, ch, 0):
         return
@@ -1406,7 +1387,7 @@ def _regrow_limbs(g: GameWorld, ch: char_data) -> None:
 def do_regenerate(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
-    skill = init_skill(g, ch, SKILL_REGENERATE)
+    skill = init_skill(g, ch, Skill.REGENERATE)
     if skill < 1:
         send_to_char(g, ch, "You are incapable of regenerating.\r\n")
         return
@@ -1493,7 +1474,7 @@ def do_regenerate(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: 
                 None,
                 act_target(act_to.room),
             )
-    improve_skill(g, ch, SKILL_REGENERATE, 0)
+    improve_skill(g, ch, Skill.REGENERATE, 0)
     if has_flag(ch, AffFlag.BURNED):
         send_to_char(g, ch, "Your burns are healed now.\r\n")
         act(g, "$n@w's burns are now healed.@n", True, ch, None, None, act_target(act_to.room))
@@ -1505,7 +1486,7 @@ def do_regenerate(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: 
         set_flag(ch, PlayerFlag.TAIL, True)
         act(g, "You regrow your tail!", True, ch, None, None, act_target(act_to.actor))
         act(g, "$n regrows $s tail!", True, ch, None, None, act_target(act_to.room))
-    improve_skill(g, ch, SKILL_REGENERATE, 0)  # quirk: a second time, for players
+    improve_skill(g, ch, Skill.REGENERATE, 0)  # quirk: a second time, for players
 
 
 # The health each level of kaioken needs
@@ -1539,7 +1520,7 @@ def do_kaioken(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     axion_dice(g, 0)  # quirk: rolled before anything, and unused
     arg, _ = take_arg(argument)
 
-    if not check_skill(g, ch, SKILL_KAIOKEN):
+    if not check_skill(g, ch, Skill.KAIOKEN):
         return
     refusal = ""
     if char_get_alignment(ch) <= -50:
@@ -1581,8 +1562,8 @@ def do_kaioken(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     roll = rand_number(g, 1, x * 5 + 1)
     reveal_hiding(g, ch, 0)
     decCurKI(g, ch, cost, 0)
-    improve_skill(g, ch, SKILL_KAIOKEN, 1)
-    if init_skill(g, ch, SKILL_KAIOKEN) < roll:
+    improve_skill(g, ch, Skill.KAIOKEN, 1)
+    if init_skill(g, ch, Skill.KAIOKEN) < roll:
         send_to_char(g, ch, "You try to focus your ki into your body but mess up somehow.\r\n")
         act(g, "$n tries to use kaioken but messes up somehow.", True, ch, None, None, act_target(act_to.room))
         char_set_wait(ch, PULSE_1SEC)
@@ -1613,7 +1594,7 @@ def do_kaioken(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 
 @ported("do_zanzoken")
 def do_zanzoken(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    if not know_skill(g, ch, SKILL_ZANZOKEN) and not char_is_npc(ch):
+    if not know_skill(g, ch, Skill.ZANZOKEN) and not char_is_npc(ch):
         return
     if has_flag(ch, AffFlag.ZANZOKEN):
         set_flag(ch, AffFlag.ZANZOKEN, False)
@@ -1622,7 +1603,7 @@ def do_zanzoken(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
     if char_get_grappling(g, ch) or char_get_grappled(g, ch):
         send_to_char(g, ch, "You are busy in a grapple!\r\n")
         return
-    prob = rand_number(g, 80, 90) if char_is_npc(ch) else char_get_skill(ch, SKILL_ZANZOKEN)
+    prob = rand_number(g, 80, 90) if char_is_npc(ch) else char_get_skill(ch, Skill.ZANZOKEN)
     perc = axion_dice(g, 0)
     # the less skilled, the more it costs
     cost = getMaxKI(g, ch) // 50 * (2 if prob > 75 else 4 if prob > 50 else 8 if prob >= 25 else 10)
@@ -1631,7 +1612,7 @@ def do_zanzoken(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
         return
     if prob < perc:
         send_to_char(g, ch, "You focus your ki in preparation of a zanzoken but mess up and waste your ki!\r\n")
-        improve_skill(g, ch, SKILL_ZANZOKEN, 2)
+        improve_skill(g, ch, Skill.ZANZOKEN, 2)
         decCurKI(g, ch, cost, 0)
     else:
         act(
@@ -1645,7 +1626,7 @@ def do_zanzoken(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
         )
         decCurKI(g, ch, cost, 0)
         set_flag(ch, AffFlag.ZANZOKEN, True)
-        improve_skill(g, ch, SKILL_ZANZOKEN, 2)
+        improve_skill(g, ch, Skill.ZANZOKEN, 2)
     char_set_wait(ch, PULSE_2SEC)
 
 
@@ -1678,9 +1659,9 @@ def do_eyec(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
 @ported("do_solar")
 def do_solar(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    if not know_skill(g, ch, SKILL_SOLARF) or not limb_ok(g, ch, 0):
+    if not know_skill(g, ch, Skill.SOLAR_FLARE) or not limb_ok(g, ch, 0):
         return
-    prob, perc = char_get_skill(ch, SKILL_SOLARF), rand_number(g, 0, 101)
+    prob, perc = char_get_skill(ch, Skill.SOLAR_FLARE), rand_number(g, 0, 101)
     cost = getMaxKI(g, ch) // (50 if prob >= 75 else 25 if prob >= 50 else 20 if prob >= 25 else 15)
     if getCurKI(g, ch) < cost:
         send_to_char(g, ch, "You do not have enough ki.\r\n")
@@ -1707,7 +1688,7 @@ def do_solar(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         )
         decCurKI(g, ch, cost, 0)
         char_set_wait(ch, PULSE_3SEC)
-        improve_skill(g, ch, SKILL_SOLARF, 0)
+        improve_skill(g, ch, Skill.SOLAR_FLARE, 0)
         return
     act(
         g,
@@ -1736,7 +1717,7 @@ def do_solar(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
             or char_get_position(vict) == POS_SLEEPING
         ):
             continue
-        assign_affect(g, vict, AffFlag.BLIND, SKILL_SOLARF, 1, 0, 0, 0, 0, 0, 0)
+        assign_affect(g, vict, AffFlag.BLIND, Skill.SOLAR_FLARE, 1, 0, 0, 0, 0, 0, 0)
         act_triple(
             g,
             act_msgs("@W$N@W is @YBLINDED@W!@n", "@RYou are @YBLINDED@R!@n", "@W$N@W is @YBLINDED@W!@n", True),
@@ -1744,7 +1725,7 @@ def do_solar(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
             None,
             vict,
         )
-    improve_skill(g, ch, SKILL_SOLARF, 0)
+    improve_skill(g, ch, Skill.SOLAR_FLARE, 0)
     decCurKI(g, ch, cost, 0)
     char_set_wait(ch, PULSE_3SEC)
 
@@ -1758,7 +1739,7 @@ def _mend(g: GameWorld, ch: char_data, vict: char_data, heal: int) -> None:
     self = vict is ch
     # nail's students restore stamina too
     if ch.sensei is Sensei.NAIL:
-        skill = char_get_skill(ch, SKILL_HEAL)
+        skill = char_get_skill(ch, Skill.HEAL)
         share = 0.4 if skill >= 100 else 0.2 if skill >= 60 else 0.1 if skill >= 40 else 0
         if share > 0:
             incCurST(g, vict, int(heal * share), True)
@@ -1805,7 +1786,7 @@ def _mend(g: GameWorld, ch: char_data, vict: char_data, heal: int) -> None:
 def do_heal(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
-    if not check_skill(g, ch, SKILL_HEAL) or not limb_ok(g, ch, 0):
+    if not check_skill(g, ch, Skill.HEAL) or not limb_ok(g, ch, 0):
         return
     if not arg:
         send_to_char(g, ch, "You want to heal WHO?\r\n")
@@ -1815,7 +1796,7 @@ def do_heal(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         return
     self = vict is ch
 
-    prob, perc = init_skill(g, ch, SKILL_HEAL), rand_number(g, 0, 110)
+    prob, perc = init_skill(g, ch, Skill.HEAL), rand_number(g, 0, 110)
     _, cost_divisor, heal_divisor = next(h for h in _HEALING if prob >= h[0])
     cost, heal = getMaxKI(g, ch) // cost_divisor, getEffMaxPL(g, vict) // heal_divisor
     if char_get_bonuses(ch, BONUS_HEALER) > 0:
@@ -1860,7 +1841,7 @@ def do_heal(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
                 vict,
             )
         decCurKI(g, ch, cost, 0)
-        improve_skill(g, ch, SKILL_HEAL, 0)
+        improve_skill(g, ch, Skill.HEAL, 0)
         char_set_wait(ch, PULSE_2SEC)
         return
 
@@ -1895,7 +1876,7 @@ def do_heal(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     decCurKI(g, ch, cost, 0)
     incCurHealth(g, vict, heal, True)
     _mend(g, ch, vict, heal)
-    improve_skill(g, ch, SKILL_HEAL, 0)
+    improve_skill(g, ch, Skill.HEAL, 0)
     # a namekian of nail's teaching learns a little from healing a companion who needed it
     if (not self and (char_get_master(g, vict) is ch or char_get_master(g, ch) is vict or char_get_master(g, ch) is char_get_master(g, vict))
             and ch.sensei is Sensei.NAIL and ch.race is Race.NAMEK and level_exp(ch, char_get_level(ch) + 1) - char_get_exp(ch) > 0
@@ -1908,7 +1889,7 @@ def do_heal(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 def do_barrier(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
-    if not know_skill(g, ch, SKILL_BARRIER) and not char_get_skill(ch, SKILL_AQUA_BARRIER):
+    if not know_skill(g, ch, Skill.BARRIER) and not char_get_skill(ch, Skill.AQUA_BARRIER):
         return
     if not arg:
         send_to_char(g, ch, "[Syntax] barrier < 1-75 | release >\r\n")
@@ -1931,10 +1912,10 @@ def do_barrier(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
         return
 
     # a ki barrier, or a namekian's of water
-    ki_barrier = bool(char_get_skill(ch, SKILL_BARRIER))
-    skill = SKILL_BARRIER if ki_barrier else SKILL_AQUA_BARRIER
+    ki_barrier = bool(char_get_skill(ch, Skill.BARRIER))
+    skill = Skill.BARRIER if ki_barrier else Skill.AQUA_BARRIER
     size = parse_int(arg)
-    prob = init_skill(g, ch, SKILL_BARRIER) if ki_barrier else char_get_skill(ch, SKILL_AQUA_BARRIER)
+    prob = init_skill(g, ch, Skill.BARRIER) if ki_barrier else char_get_skill(ch, Skill.AQUA_BARRIER)
     perc = axion_dice(g, 0)
     cost = int((getMaxKI(g, ch) * 0.01) * (size * 0.5))
     refusal = ""
@@ -2060,7 +2041,7 @@ def _unreachable(g: GameWorld, ch: char_data, tar: char_data) -> str:
 def _cannot_transmit(g: GameWorld, ch: char_data) -> str:
     """Why ch can't use instant transmission at all just now, if they can't"""
     room = char_get_in_room(ch)
-    if not char_get_skill(ch, SKILL_SENSE) and not has_flag(ch, PlayerFlag.SENSEM):
+    if not char_get_skill(ch, Skill.SENSE) and not has_flag(ch, PlayerFlag.SENSEM):
         return "You can't sense them to go to there!\r\n"
     if has_flag(ch, PlayerFlag.PILOTING):
         return "You are busy piloting a ship!\r\n"
@@ -2085,7 +2066,7 @@ def do_instant(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
         set_flag(ch, PrefFlag.ARENAWATCH, False)
         char_set_arenawatch(ch, -1)
         send_to_char(g, ch, "You stop watching the arena action.\r\n")
-    if not know_skill(g, ch, SKILL_INSTANTT):
+    if not know_skill(g, ch, Skill.INSTANT_TRANSMISSION):
         return
     why = _cannot_transmit(g, ch)
     if why:
@@ -2095,7 +2076,7 @@ def do_instant(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     if not arg:
         send_to_char(g, ch, syntax)
         return
-    skill = char_get_skill(ch, SKILL_INSTANTT)
+    skill = char_get_skill(ch, Skill.INSTANT_TRANSMISSION)
     # quirk: at exactly 25 it costs nothing
     max_ki = getMaxKI(g, ch)
     cost = (
@@ -2131,7 +2112,7 @@ def do_instant(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
             return
         send_to_char(g, ch, "You prepare to move instantly but mess up the process and waste some of your ki!\r\n")
         decCurKI(g, ch, cost, 0)
-        improve_skill(g, ch, SKILL_INSTANTT, 2)
+        improve_skill(g, ch, Skill.INSTANT_TRANSMISSION, 2)
         char_set_wait(ch, PULSE_2SEC)
         return
 
@@ -2158,7 +2139,7 @@ def do_instant(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
             act_target(act_to.notvict),
         )
         handle_teleport(g, ch, None, location)
-        improve_skill(g, ch, SKILL_INSTANTT, 2)
+        improve_skill(g, ch, Skill.INSTANT_TRANSMISSION, 2)
         return
     why = _unreachable(g, ch, tar)
     if why:
@@ -2179,7 +2160,7 @@ def do_instant(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     )
     set_flag(ch, PlayerFlag.TRANSMISSION, True)
     handle_teleport(g, ch, tar, room_vnum(0))
-    improve_skill(g, ch, SKILL_INSTANTT, 2)
+    improve_skill(g, ch, Skill.INSTANT_TRANSMISSION, 2)
 
 
 @ported("do_transform")
@@ -2293,10 +2274,10 @@ _MEDICAL_PRODUCTS = (
 
 def _construct_aid(g: GameWorld, ch: char_data, p: _medical_product, kit: obj_data) -> None:
     """aid (product): one made with a construction kit, which is used up either way"""
-    if char_get_skill(ch, SKILL_FIRST_AID) < p.skill:
+    if char_get_skill(ch, Skill.FIRST_AID) < p.skill:
         send_to_char(g, ch, "You need at least a skill level of {:d} in First Aid.\r\n", p.skill)
         return
-    if char_get_skill(ch, SKILL_FIRST_AID) < axion_dice(g, p.difficulty):
+    if char_get_skill(ch, Skill.FIRST_AID) < axion_dice(g, p.difficulty):
         act(g, p.failed, True, ch, None, None, act_target(act_to.actor))
         act(
             g,
@@ -2315,7 +2296,7 @@ def _construct_aid(g: GameWorld, ch: char_data, p: _medical_product, kit: obj_da
         add_unique_id(g, product)
         obj_to_char(g, product, ch)
         extract_obj(g, kit)
-        improve_skill(g, ch, SKILL_FIRST_AID, 1)
+        improve_skill(g, ch, Skill.FIRST_AID, 1)
     char_set_wait(ch, PULSE_3SEC)
 
 
@@ -2343,7 +2324,7 @@ def _bandage(g: GameWorld, ch: char_data, target: str, bandages: obj_data) -> No
     if vict is not ch:
         send_to_char(g, ch, "You attempt to lend first aid to {}.\r\n", char_get_name(vict))
     act(g, "$n attempts to bandage $N's wounds.", True, ch, None, vict, act_target(act_to.room))
-    if char_get_skill(ch, SKILL_FIRST_AID) + 1 > axion_dice(g, 0):
+    if char_get_skill(ch, Skill.FIRST_AID) + 1 > axion_dice(g, 0):
         send_to_char(g, ch, "You bandage {}'s wounds.\r\n", char_get_name(vict))
         roll = int(getEffMaxPL(g, vict) // 100 * (char_get_aff_abils_wis(ch) // 4) + getEffMaxPL(g, vict) * 0.25)
         if char_get_bonuses(ch, BONUS_HEALER) > 0:
@@ -2392,7 +2373,7 @@ def _bandage(g: GameWorld, ch: char_data, target: str, bandages: obj_data) -> No
             act_target(act_to.vict),
         )
     extract_obj(g, bandages)
-    improve_skill(g, ch, SKILL_FIRST_AID, 1)
+    improve_skill(g, ch, Skill.FIRST_AID, 1)
     char_set_wait(ch, PULSE_3SEC)
 
 
@@ -2442,7 +2423,7 @@ def do_aura(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         refusal = "You are busy powering up!\r\n"
     elif not str_eq_nocase(arg, "light"):
         return
-    elif char_get_skill(ch, SKILL_FOCUS) < 75 or char_get_skill(ch, SKILL_CONCENTRATION) < 75:
+    elif char_get_skill(ch, Skill.FOCUS) < 75 or char_get_skill(ch, Skill.CONCENTRATION) < 75:
         refusal = "You need at least a skill level of 75 in Focus and Concentration to use this.\r\n"
     if refusal:
         send_to_char(g, ch, refusal)

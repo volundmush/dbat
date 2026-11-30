@@ -11,15 +11,6 @@ from dbat.consts import (
     NUM_OF_DIRS,
     PULSE_2SEC,
     PULSE_3SEC,
-    SKILL_BEAM,
-    SKILL_DODONPA,
-    SKILL_DUALBEAM,
-    SKILL_FINALFLASH,
-    SKILL_GALIKGUN,
-    SKILL_KAMEHAMEHA,
-    SKILL_MASENKO,
-    SKILL_STYLE,
-    SKILL_TRIBEAM,
     AffFlag,
     act_to,
 )
@@ -41,6 +32,7 @@ from dbat.entities.character_utils import (
 from dbat.entities.flags import has_flag
 from dbat.net.messages import act, act_msgs, act_target
 from dbat.senseis import Sensei
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data
 from dbat.systems.combat import hurt
 from dbat.util.asserts import nn
@@ -59,11 +51,11 @@ __all__ = [
 
 
 def tribeam_life_force(s: ki_shot) -> None:
-    if char_get_skill(s.ch, SKILL_TRIBEAM) >= 100:
+    if char_get_skill(s.ch, Skill.TRIBEAM) >= 100:
         s.dmg = int(s.dmg + (getMaxLF(s.g, s.ch)) * 0.20)
-    elif char_get_skill(s.ch, SKILL_TRIBEAM) >= 60:
+    elif char_get_skill(s.ch, Skill.TRIBEAM) >= 60:
         s.dmg = int(s.dmg + (getMaxLF(s.g, s.ch)) * 0.10)
-    elif char_get_skill(s.ch, SKILL_TRIBEAM) >= 40:
+    elif char_get_skill(s.ch, Skill.TRIBEAM) >= 40:
         s.dmg = int(s.dmg + (getMaxLF(s.g, s.ch)) * 0.05)
 
 
@@ -79,19 +71,19 @@ def dodonpa_drain_ki(s: ki_shot) -> None:
 
 
 def dodonpa_wait(s: ki_shot, how: ki_outcome) -> None:
-    if how != ki_outcome.object and char_get_skills_perf(s.ch, SKILL_DODONPA) == 3:
+    if how != ki_outcome.object and char_get_skills_perf(s.ch, Skill.DODONPA) == 3:
         char_set_wait(s.ch, PULSE_3SEC)
 
 
 def masenko_bonus(s: ki_shot) -> None:
-    if char_get_skill(s.ch, SKILL_MASENKO) >= 100:
+    if char_get_skill(s.ch, Skill.MASENKO) >= 100:
         s.dmg = int(s.dmg + s.dmg * 0.08)
     if s.ch.sensei is Sensei.PICCOLO:
-        if char_get_skills_base(s.ch, SKILL_STYLE) >= 100:
+        if char_get_skills_base(s.ch, Skill.FIGHTING_ARTS) >= 100:
             s.dmg = int(s.dmg + (getMaxKI(s.g, s.ch) * 0.08))
-        elif char_get_skills_base(s.ch, SKILL_STYLE) >= 60:
+        elif char_get_skills_base(s.ch, Skill.FIGHTING_ARTS) >= 60:
             s.dmg = int(s.dmg + (getMaxKI(s.g, s.ch) * 0.05))
-        elif char_get_skills_base(s.ch, SKILL_STYLE) >= 40:
+        elif char_get_skills_base(s.ch, Skill.FIGHTING_ARTS) >= 40:
             s.dmg = int(s.dmg + (getMaxKI(s.g, s.ch) * 0.03))
 
 
@@ -105,12 +97,12 @@ def kamehameha_refund(s: ki_shot, how: ki_outcome) -> None:
     if how == ki_outcome.absorbed:
         return
     ki_refund(s, 0.25)
-    if char_get_skills_perf(s.ch, SKILL_KAMEHAMEHA) == 3:
+    if char_get_skills_perf(s.ch, Skill.KAMEHAMEHA) == 3:
         char_set_wait(s.ch, PULSE_3SEC)
 
 
 GALIKGUN = ki_attack(
-    skill=SKILL_GALIKGUN,
+    skill=Skill.GALIK_GUN,
     name="Galik Gun",
     damtype=16,
     attperc=0.15,
@@ -177,7 +169,7 @@ GALIKGUN = ki_attack(
 )
 
 FINAL_FLASH = ki_attack(
-    skill=SKILL_FINALFLASH,
+    skill=Skill.FINAL_FLASH,
     name="Final Flash",
     damtype=28,
     attperc=0.2,
@@ -244,7 +236,7 @@ FINAL_FLASH = ki_attack(
 )
 
 TRIBEAM = ki_attack(
-    skill=SKILL_TRIBEAM,
+    skill=Skill.TRIBEAM,
     name="Tribeam",
     damtype=26,
     attperc=0.2,
@@ -312,7 +304,7 @@ TRIBEAM = ki_attack(
 )
 
 DODONPA = ki_attack(
-    skill=SKILL_DODONPA,
+    skill=Skill.DODONPA,
     name="Dodonpa",
     damtype=15,
     attperc=0.1,
@@ -378,7 +370,7 @@ DODONPA = ki_attack(
 )
 
 MASENKO = ki_attack(
-    skill=SKILL_MASENKO,
+    skill=Skill.MASENKO,
     name="Masenko",
     damtype=14,
     attperc=0.15,
@@ -445,7 +437,7 @@ MASENKO = ki_attack(
 )
 
 KAMEHAMEHA = ki_attack(
-    skill=SKILL_KAMEHAMEHA,
+    skill=Skill.KAMEHAMEHA,
     name="KameHameHa Wave",
     damtype=13,
     attperc=0.15,
@@ -513,13 +505,13 @@ KAMEHAMEHA = ki_attack(
 
 
 def dualbeam_aim(s: ki_shot, hitspot: int) -> int:
-    if char_get_skill(s.ch, SKILL_DUALBEAM) >= 100:
+    if char_get_skill(s.ch, Skill.DUAL_BEAM) >= 100:
         if rand_number(s.g, 1, 100) >= 60:
             hitspot = 2
-    elif char_get_skill(s.ch, SKILL_DUALBEAM) >= 60:
+    elif char_get_skill(s.ch, Skill.DUAL_BEAM) >= 60:
         if rand_number(s.g, 1, 100) >= 80:
             hitspot = 2
-    elif char_get_skill(s.ch, SKILL_DUALBEAM) >= 40:
+    elif char_get_skill(s.ch, Skill.DUAL_BEAM) >= 40:
         if rand_number(s.g, 1, 100) >= 95:
             hitspot = 2
     return hitspot
@@ -589,7 +581,7 @@ def beam_knockback(s: ki_shot, how: ki_outcome) -> None:
 
 
 DUALBEAM = ki_attack(
-    skill=SKILL_DUALBEAM,
+    skill=Skill.DUAL_BEAM,
     name="Dualbeam",
     damtype=22,
     attperc=0.1,
@@ -654,7 +646,7 @@ DUALBEAM = ki_attack(
 )
 
 BEAM = ki_attack(
-    skill=SKILL_BEAM,
+    skill=Skill.BEAM,
     name="beam",
     damtype=10,
     attperc=0.1,

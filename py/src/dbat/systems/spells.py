@@ -1,6 +1,6 @@
 """Spells and skills, as libs/dbat/src/systems/spells.cpp: the manual spells and the skill rolls."""
 
-# ruff: noqa: E501, SIM108 - made from the C++ one for one
+# ruff: noqa: E501 - made from the C++ one for one
 
 from __future__ import annotations
 
@@ -25,14 +25,7 @@ from dbat.consts import (
     LIQ_WATER,
     LOG_BRF,
     MAX_OBJ_AFFECT,
-    NUM_CLASSES,
     SEX_MALE,
-    SKILL_HIDE,
-    SKILL_LISTEN,
-    SKILL_SPOT,
-    SKILL_TABLE_SIZE,
-    SPELL_CHARM,
-    SPELL_SUMMON,
     VAL_ARMOR_APPLYAC,
     VAL_DRINKCON_CAPACITY,
     VAL_DRINKCON_HOWFULL,
@@ -56,7 +49,6 @@ from dbat.consts import (
     PrefFlag,
     RoomFlag,
     SkillFlag,
-    SkillKind,
     ZoneFlag,
     act_to,
     apply_types,
@@ -67,16 +59,15 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_of
 from dbat.name_table import type_name
 from dbat.races import Race
-from dbat.senseis import Sensei
+from dbat.skills import Skill, Spell, label_of
 from dbat.structs import GameWorld, affected_type, char_data, obj_data
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
-from dbat.util.log import mud_log, mudlog
+from dbat.util.log import mudlog
 from dbat.util.rng import rand_number
-from dbat.util.stringutils import fname, parse_int, upper_first
+from dbat.util.stringutils import fname, upper_first
 from dbat.vnum import raw_or_none
 lazy from dbat.commands.act_item import name_from_drinkcon, name_to_drinkcon, weight_change_object
-lazy from dbat.commands.command import acmd
 lazy from dbat.commands.informative.look import look_at_room
 lazy from dbat.dg.dg_triggers import entry_memory_mtrigger, greet_memory_mtrigger, greet_mtrigger
 lazy from dbat.entities.accessors import (
@@ -108,7 +99,6 @@ lazy from dbat.entities.accessors import (
 lazy from dbat.entities.affect import affect_to_char
 lazy from dbat.entities.character_utils import (
     add_follower,
-    char_get_class_ranks,
     char_get_level,
     char_get_name,
     char_get_skill,
@@ -123,7 +113,7 @@ lazy from dbat.entities.character_utils import (
 lazy from dbat.entities.iterate import each_obj
 lazy from dbat.entities.objects import add_unique_id, read_object
 lazy from dbat.entities.relocate import char_from_room, char_to_room, obj_to_room
-lazy from dbat.entities.room_utils import room_get_dir_option, room_get_name
+lazy from dbat.entities.room_utils import room_get_name
 lazy from dbat.net.messages import act, act_target
 lazy from dbat.olc.genolc import can_edit_zone
 lazy from dbat.systems.magic import mag_newsaves
@@ -131,7 +121,6 @@ lazy from dbat.systems.search import isname
 lazy from dbat.systems.spell_parser import skill_name
 
 __all__ = [
-    "art_abundant_step",
     "roll_resisted",
     "roll_skill",
     "spell_charm",
@@ -147,16 +136,16 @@ __all__ = [
 ]
 
 
-def roll_skill(g: GameWorld, ch: char_data, snum: int) -> int:
+def roll_skill(g: GameWorld, ch: char_data, snum: Skill) -> int:
     from dbat.systems.class_ import ability_mod_value, dex_mod_capped
 
     skval = 0
     if not char_is_npc(ch):
         skval = char_get_skill(ch, snum)
-        if snum == SKILL_SPOT:
+        if snum == Skill.SPOT:
             if ch.race is Race.MUTANT and (ch.genome[0] == 4 or ch.genome[1] == 4):
                 skval += 5
-        elif snum == SKILL_HIDE:
+        elif snum == Skill.HIDE:
             if has_flag(ch, AffFlag.LIQUEFIED):
                 skval += 5
             elif ch.race is Race.MUTANT and (ch.genome[0] == 5 or ch.genome[1] == 5):
@@ -168,39 +157,29 @@ def roll_skill(g: GameWorld, ch: char_data, snum: int) -> int:
             if char_get_level(ch) <= top:  # each that applies rolls again (quirk: so the last such roll counts)
                 numb = rand_number(g, lo, hi)
         skval = numb
-    if snum == SKILL_SPOT and char_get_skill(ch, SKILL_LISTEN):
-        skval += char_get_skill(ch, SKILL_LISTEN) // 10
-    if snum < 0 or snum >= SKILL_TABLE_SIZE:
-        return 0
-    info = g.spell_info[snum]
-    if SkillKind.SPELL in info.skilltype:
-        roll = 0
-        for i in range(NUM_CLASSES):
-            if char_get_class_ranks(ch, i) and info.min_level[i] < char_get_class_ranks(ch, i):
-                roll += char_get_class_ranks(ch, i)
-        return roll + rand_number(g, 1, 20)
-    if SkillKind.SKILL in info.skilltype:
-        if not skval and SkillFlag.NEEDTRAIN in info.flags:
-            return -1
-        roll = skval
-        if SkillFlag.STRMOD in info.flags:
-            roll += ability_mod_value(ch.aff_abils.str)
-        if SkillFlag.DEXMOD in info.flags:
-            roll += dex_mod_capped(ch)
-        if SkillFlag.CONMOD in info.flags:
-            roll += ability_mod_value(ch.aff_abils.con)
-        if SkillFlag.INTMOD in info.flags:
-            roll += ability_mod_value(ch.aff_abils.intel)
-        if SkillFlag.WISMOD in info.flags:
-            roll += ability_mod_value(ch.aff_abils.wis)
-        if SkillFlag.CHAMOD in info.flags:
-            roll += ability_mod_value(ch.aff_abils.cha)
-        return roll + rand_number(g, 1, 20)
-    mud_log("Trying to roll uncategorized skill/spell #{:d} for {}", snum, char_get_name(ch))
-    return 0
+    if snum == Skill.SPOT and char_get_skill(ch, Skill.LISTEN):
+        skval += char_get_skill(ch, Skill.LISTEN) // 10
+    # (only skills come here: the spells' branch, and the log for neither, went with the table)
+    info = snum
+    if not skval and SkillFlag.NEEDTRAIN in info.flags:
+        return -1
+    roll = skval
+    if SkillFlag.STRMOD in info.flags:
+        roll += ability_mod_value(ch.aff_abils.str)
+    if SkillFlag.DEXMOD in info.flags:
+        roll += dex_mod_capped(ch)
+    if SkillFlag.CONMOD in info.flags:
+        roll += ability_mod_value(ch.aff_abils.con)
+    if SkillFlag.INTMOD in info.flags:
+        roll += ability_mod_value(ch.aff_abils.intel)
+    if SkillFlag.WISMOD in info.flags:
+        roll += ability_mod_value(ch.aff_abils.wis)
+    if SkillFlag.CHAMOD in info.flags:
+        roll += ability_mod_value(ch.aff_abils.cha)
+    return roll + rand_number(g, 1, 20)
 
 
-def roll_resisted(g: GameWorld, actor: char_data, sact: int, resistor: char_data, sres: int) -> bool:
+def roll_resisted(g: GameWorld, actor: char_data, sact: Skill, resistor: char_data, sres: Skill) -> bool:
     return roll_skill(g, actor, sact) >= roll_skill(g, resistor, sres)
 
 
@@ -303,7 +282,7 @@ def spell_summon(
             return
 
     if has_flag(victim, MobFlag.NOSUMMON) or (
-        char_is_npc(victim) and mag_newsaves(ch, victim, SPELL_SUMMON, level, char_get_aff_abils_intel(ch))
+        char_is_npc(victim) and mag_newsaves(ch, victim, Spell.SUMMON, level, char_get_aff_abils_intel(ch))
     ):
         send_to_char(g, ch, SUMMON_FAIL)
         return
@@ -378,7 +357,7 @@ def spell_charm(
         send_to_char(g, ch, "Your victim resists!\r\n")
     elif circle_follow(g, victim, ch):
         send_to_char(g, ch, "Sorry, following in circles cannot be allowed.\r\n")
-    elif mag_newsaves(ch, victim, SPELL_CHARM, level, char_get_aff_abils_intel(ch)):
+    elif mag_newsaves(ch, victim, Spell.CHARM_PERSON, level, char_get_aff_abils_intel(ch)):
         send_to_char(g, ch, "Your victim resists!\r\n")
     else:
         if char_get_master(g, victim) is not None:
@@ -387,7 +366,7 @@ def spell_charm(
         char_set_master_id(victim, char_get_idnum(ch))
 
         af = affected_type()
-        af.type = SPELL_CHARM
+        af.type = Spell.CHARM_PERSON
         af.duration = 24 * 2
         if char_get_aff_abils_cha(ch):
             af.duration = af.duration * char_get_aff_abils_cha(ch)
@@ -427,12 +406,12 @@ def spell_identify(
         bitbuf = ""  # the spells, each after a space
         for val in (VAL_SCROLL_SPELL1, VAL_SCROLL_SPELL2, VAL_SCROLL_SPELL3):
             if obj_get_value(obj, val) >= 1:
-                bitbuf += str_format(" {}", skill_name(g, obj_get_value(obj, val)))
+                bitbuf += str_format(" {}", skill_name(obj_get_value(obj, val)))
         send_to_char(g, ch, str_format("This {} casts: {}\r\n", item_types[kind], bitbuf))
     elif kind in (ITEM_WAND, ITEM_STAFF):
         send_to_char(g, ch, str_format(
             "This {} casts: {}\r\nIt has {:d} maximum charge{} and {:d} remaining.\r\n", item_types[kind],
-            skill_name(g, obj_get_value(obj, VAL_WAND_SPELL)), obj_get_value(obj, VAL_WAND_MAXCHARGES),
+            skill_name(obj_get_value(obj, VAL_WAND_SPELL)), obj_get_value(obj, VAL_WAND_MAXCHARGES),
             "" if obj_get_value(obj, VAL_WAND_MAXCHARGES) == 1 else "s", obj_get_value(obj, VAL_WAND_CHARGES)))  # fmt: skip
     elif kind == ITEM_WEAPON:
         send_to_char(g, ch, str_format(
@@ -454,7 +433,7 @@ def spell_identify(
             if aff.location == APPLY_FEAT:
                 buf2 = str_format(" ({})", g.feat_list[aff.specific].name)
             elif aff.location == APPLY_SKILL:
-                buf2 = str_format(" ({})", g.spell_info[aff.specific].name)
+                buf2 = str_format(" ({})", label_of(aff.specific))
             else:
                 buf2 = ""
             send_to_char(g, ch, str_format("   Affects: {}{} By {:d}\r\n", bitbuf, buf2, aff.modifier))
@@ -559,75 +538,3 @@ def spell_portal(
     obj_to_room(g, tportal, char_get_in_room(victim))
     act(g, "A shimmering portal appears out of thin air.", True, victim, None, None, act_target(act_to.room))
     act(g, "A shimmering portal opens here for you.", True, victim, None, None, act_target(act_to.actor))
-
-
-def art_abundant_step(
-    g: GameWorld, level: int, ch: char_data, victim: char_data | None, obj: obj_data | None, arg: str
-) -> None:
-    steps = 0
-    i = 0
-    r = char_get_in_room(ch)
-    max_ = 10 + char_get_class_ranks(ch, Sensei.KABITO) // 2
-    p = arg
-    do_move = acmd("do_move")
-
-    def digit_next() -> bool:
-        return bool(p) and p[0] in "0123456789"
-
-    def alpha_next() -> bool:
-        return bool(p) and ("a" <= p[0] <= "z" or "A" <= p[0] <= "Z")
-
-    def skip_to_word() -> None:
-        nonlocal p
-        while p and not digit_next() and not alpha_next():
-            p = p[1:]
-
-    skip_to_word()
-    if not p:
-        send_to_char(g, ch, "You must give directions from your current location. Examples:\r\n  w w nw n e\r\n  2w nw n e\r\n")  # fmt: skip
-        return
-
-    while p:
-        skip_to_word()
-        if digit_next():
-            rep = parse_int(p)
-            while digit_next():
-                p = p[1:]
-        else:
-            rep = 1
-        # quirk: with no word left (something after the last one), i is the last direction, taken once more
-        if alpha_next():
-            word = ""
-            while alpha_next():
-                word += p[0].lower()
-                p = p[1:]
-            i = 1
-            while g.complete_cmd_info[i].command_pointer is do_move and g.complete_cmd_info[i].sort_as != word:
-                i += 1
-            if g.complete_cmd_info[i].command_pointer is do_move:
-                i = g.complete_cmd_info[i].subcmd - 1
-            else:
-                i = -1
-        if i > -1:
-            while rep != 0:
-                rep -= 1
-                steps += 1
-                if steps > max_:
-                    break
-                exit_ = room_get_dir_option(g, r, i)
-                if exit_ is None:
-                    send_to_char(g, ch, "Invalid step. Skipping.\r\n")
-                    break
-                nextroom = exit_.to_room
-                if nextroom is None:
-                    break
-                r = nextroom
-        if steps > max_:
-            break
-
-    send_to_char(g, ch, "Your will bends reality as you travel through the ethereal plane.\r\n")
-    act(g, "$n is suddenly absent.", True, ch, None, None, act_target(act_to.room))
-    char_from_room(g, ch)
-    char_to_room(g, ch, r)
-    act(g, "$n is suddenly present.", True, ch, None, None, act_target(act_to.room))
-    look_at_room(g, char_get_in_room(ch), ch, 0)

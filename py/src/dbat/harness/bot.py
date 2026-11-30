@@ -40,6 +40,7 @@ from dbat.harness.cases import REFERENCE, CaseExit, Tally, fork_case, read_trans
 from dbat.io.reader import c_atol, fields
 from dbat.races import Race
 from dbat.senseis import Sensei
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data, descriptor_data
 from dbat.util.asserts import nn
 from dbat.util.stringutils import parse_int
@@ -255,9 +256,12 @@ def _equip_bot(g: GameWorld, ch: char_data, kit: int) -> None:
     ch.baseki = 1000000
     ch.basest = 1000000
     ch.sex = _roll(state, 3)
-    for skill in range(SKILL_TABLE_SIZE):
+    for n in range(SKILL_TABLE_SIZE):  # every number rolls, as the journals expect; only a skill's is kept
         if _roll(state, 2):
-            char_set_skills_base(ch, skill, 1 + _roll(state, 100))
+            value = 1 + _roll(state, 100)
+            skill = Skill.by_id(n)
+            if skill is not None:
+                char_set_skills_base(ch, skill, value)
     for _ in range(_roll(state, 4)):
         set_flag(ch, nn(AffFlag.from_bit(_roll(state, AffFlag.count()))), True)
     for _ in range(_roll(state, 4)):

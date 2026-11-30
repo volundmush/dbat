@@ -53,7 +53,6 @@ from dbat.structs import GameWorld, zone_data
 from dbat.systems.guild import assign_the_guilds
 from dbat.systems.shop import assign_the_shopkeepers
 from dbat.systems.spec_assign import assign_mobiles, assign_objects, assign_rooms
-from dbat.systems.spell_parser import mag_assign_spells
 from dbat.systems.time import mud_time_passed
 from dbat.util.formatting import Char
 from dbat.util.log import mud_log, mudlog
@@ -74,8 +73,7 @@ def boot_db(g: GameWorld, *, stop_at_first_reset: bool = False) -> None:
     mud_log("Reading news, credits, help, ihelp, bground, info & motds.")
     load_text_pages(g)
 
-    mud_log("Loading spell definitions.")
-    mag_assign_spells(g)
+    mud_log("Loading spell definitions.")  # (they are dbat.skills' enums now: the log line is kept)
     mud_log("Loading feats.")
     from dbat.systems.feats import assign_feats
 

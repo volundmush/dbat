@@ -13,8 +13,6 @@ from dataclasses import dataclass
 from dbat.consts import (
     BONUS_POWERHIT,
     BONUS_SOFT,
-    SKILL_BLOCK,
-    SKILL_DODGE,
     TYPE_HIT,
     TYPE_SLASH,
     VAL_WEAPON_DAMTYPE,
@@ -56,6 +54,7 @@ from dbat.entities.character_utils import (
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_get_dmg, room_set_dmg
 from dbat.net.messages import act, act_msgs, act_target, act_triple, send_to_room
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data, obj_data
 from dbat.systems.combat import (
     calc_critical,
@@ -144,7 +143,7 @@ class ki_shot:
 
 @dataclass(slots=True, frozen=True, eq=False)
 class ki_attack:
-    skill: int = 0  # SKILL_
+    skill: Skill
     name: str = ""  # as the zanzoken messages name it
     damtype: int = 0  # damtype()'s number for it
     attperc: float = 0.0  # the share of the charge it uses
@@ -387,7 +386,7 @@ def _shoot_once(s: ki_shot, prob: int, perc: int, pry: int, blk: int, dge: int, 
         if atk.blockable and avoids(blk):
             ki_act(s, atk.block)
             if atk.block_improves:
-                improve_skill(g, vict, SKILL_BLOCK, 0)
+                improve_skill(g, vict, Skill.BLOCK, 0)
             pay_if(ki_outcome.blocked)
             if atk.block_tires:
                 pcost(g, vict, 0, getEffMaxPL(g, vict) // 500)
@@ -402,7 +401,7 @@ def _shoot_once(s: ki_shot, prob: int, perc: int, pry: int, blk: int, dge: int, 
                 dodge_ki(g, s.ch, vict, atk.dodge_kind, _dodge_damtype(atk), s.skill, atk.skill)
                 _scatter_damage(g, s)
                 if atk.dodge_improves:
-                    improve_skill(g, vict, SKILL_DODGE, 0)
+                    improve_skill(g, vict, Skill.DODGE, 0)
             pay_if(ki_outcome.dodged)
             hurt(g, 0, 0, s.ch, vict, None, 0, 1)
             return ki_outcome.dodged

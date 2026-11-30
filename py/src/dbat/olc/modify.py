@@ -1,8 +1,6 @@
 """The text editor, and modifying characters, as libs/dbat/src/olc/modify.cpp: string_add() runs each line typed into
 the editor (a descriptor whose str is set), and skillset."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -32,7 +30,6 @@ from dbat.consts import (
     FindFlag,
     PlayerFlag,
     SkillKind,
-    unused_spellname,
 )
 from dbat.db.boards import board_discard_message, locate_board, save_board
 from dbat.db.mail import notify_if_playing, store_mail
@@ -48,9 +45,9 @@ from dbat.net.output import write_to_output
 from dbat.olc.improved_edit import improved_editor_execute
 from dbat.olc.session import olc_session
 from dbat.olc.tedit import news_string_cleanup
+from dbat.skills import UNUSED_LABEL, Skill, label_of
 from dbat.structs import GameWorld, char_data, descriptor_data, obj_vnum
 from dbat.systems.search import get_char_vis, search_target
-from dbat.systems.spell_parser import find_skill_num
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
 from dbat.util.log import mud_log, mudlog
@@ -67,9 +64,9 @@ def do_skillset(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
         send_to_char(g, ch, "Syntax: skillset <name> '<skill>' <value>\r\nSkill being one of the following:\r\n")
         qend = 0
         for i in range(SKILL_TABLE_SIZE):
-            if g.spell_info[i].name == unused_spellname:  # This is valid.
+            if label_of(i) == UNUSED_LABEL:  # This is valid.
                 continue
-            send_to_char(g, ch, "{:>18}", g.spell_info[i].name)
+            send_to_char(g, ch, "{:>18}", label_of(i))
             if qend % 4 == 3:
                 send_to_char(g, ch, "\r\n")
             qend += 1
@@ -107,8 +104,8 @@ def do_skillset(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
         send_to_char(g, ch, "Skill must be enclosed in: ''\r\n")
         return
     skillname = rest[1:close].lower()
-    skill = find_skill_num(g, skillname, SkillKind.SKILL)
-    if skill <= 0:
+    skill = Skill.find(skillname)
+    if skill is None:
         send_to_char(g, ch, "Unrecognized skill.\r\n")
         return
     rest = rest[close + 1 :]  # skip to next parameter
@@ -122,11 +119,10 @@ def do_skillset(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
         send_to_char(g, ch, "Minimum value for learned is 0.\r\n")
         return
 
-    # find_skill_num() guarantees a valid spell_info[] index, or -1, and we checked for the -1 above so we are safe here.
     char_set_skills_base(vict, skill, value)
     mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "skillset: {} changed {}'s '{}' to {:d}.", char_get_name(ch),
-           char_get_name(vict), g.spell_info[skill].name, value)  # fmt: skip
-    send_to_char(g, ch, "You change {}'s {} to {:d}.\r\n", char_get_name(vict), g.spell_info[skill].name, value)
+           char_get_name(vict), skill.label, value)  # fmt: skip
+    send_to_char(g, ch, "You change {}'s {} to {:d}.\r\n", char_get_name(vict), skill.label, value)
 
 
 # ---- the text editor ----

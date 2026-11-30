@@ -13,7 +13,6 @@ from dbat.consts import (
     NUM_CONTEXTS,
     NUM_OBJ_VAL_POSITIONS,
     SAVING_WILL,
-    SKILL_TABLE_SIZE,
     SPELLBOOK_SIZE,
 )
 from dbat.db.etc.hcontrol import house_flags_number
@@ -32,6 +31,7 @@ from dbat.entities.character_utils import (
 from dbat.entities.objects import obj_get_vnum
 from dbat.flags import FLAG_WORDS, GameFlag
 from dbat.io.files import encode
+from dbat.skills import Skill
 from dbat.structs import GameWorld, extra_descr_data, script_data
 from dbat.util.cint import int16
 from dbat.util.formatting import str_format
@@ -132,7 +132,7 @@ def rooms(g: GameWorld, out: TextIO) -> None:
                         int16(e.exit_info.word(0)),
                         e.dclock,
                         e.dchide,
-                        e.dcskill,
+                        e.dcskill.id if e.dcskill else 0,
                         e.dcmove,
                         e.failsavetype,
                         e.dcfailsave,
@@ -214,13 +214,11 @@ def mobiles(g: GameWorld, out: TextIO) -> None:
             )
         )
         out.write(f"  act {bits(m.mob_flags)} affected {bits(m.affected_by)}\n")  # pyright: ignore[reportArgumentType]
-        skills = "".join(
-            f" {i:d}={char_get_skills_base(m, i):d}" for i in range(SKILL_TABLE_SIZE) if char_get_skills_base(m, i)
-        )
+        skills = "".join(f" {i.id:d}={char_get_skills_base(m, i):d}" for i in Skill if char_get_skills_base(m, i))
         if skills:
             out.write(f"  skills{skills}\n")
         for af in m.affected:
-            out.write(f"  affect {af.type:d} {af.duration:d} {af.modifier:d} {af.location:d}\n")
+            out.write(f"  affect {af.type.id if af.type else 0:d} {af.duration:d} {af.modifier:d} {af.location:d}\n")
         scripts(m.proto_script, out)
 
 
@@ -606,7 +604,15 @@ def char_instances(g: GameWorld, out: TextIO) -> None:
         if c.carrying:
             out.write(f"  carrying{_ids(c.carrying.ids())}\n")
         for af in c.affected:
-            out.write(str_format("  affect {:d} {:d} {:d} {:d}\n", af.type, af.duration, af.modifier, af.location))
+            out.write(
+                str_format(
+                    "  affect {:d} {:d} {:d} {:d}\n",
+                    af.type.id if af.type else 0,
+                    af.duration,
+                    af.modifier,
+                    af.location,
+                )
+            )
         scripts(c.proto_script, out)
         _script_of(g, c.script, out)
 

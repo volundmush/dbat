@@ -32,18 +32,6 @@ from dbat.consts import (
     SCMD_BREW,
     SECT_FIELD,
     SECT_WATER_SWIM,
-    SKILL_APPRAISE,
-    SKILL_BUILD,
-    SKILL_COOKING,
-    SKILL_FOCUS,
-    SKILL_LISTEN,
-    SKILL_MYSTICMUSIC,
-    SKILL_OPEN_LOCK,
-    SKILL_RUNIC,
-    SKILL_STYLE,
-    SKILL_SURVIVAL,
-    SKILL_WARP,
-    SKILL_WELLSPRING,
     SOUTH,
     THIRST,
     VAL_ALL_HEALTH,
@@ -72,6 +60,7 @@ from dbat.harness import scene_kit as kit
 from dbat.harness.scene_kit import ARENA, cast
 from dbat.races import Race
 from dbat.senseis import Sensei
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data, descriptor_data, obj_data, room_data, room_direction_data, social_messg
 from dbat.vnum import obj_vnum, room_vnum, vnum_or_none
 
@@ -95,7 +84,7 @@ def _obj(g: GameWorld, vnum: int) -> obj_data:
     return obj
 
 
-def _skill(ch: char_data, skill: int, v: int) -> None:
+def _skill(ch: char_data, skill: Skill, v: int) -> None:
     from dbat.entities.character_utils import char_set_skills_base
 
     char_set_skills_base(ch, skill, v)
@@ -112,7 +101,7 @@ def speaks(ch: char_data, language: int, skill: int = 50) -> None:
     """... speaking a language, known this well."""
     from dbat.entities.character_utils import char_set_speaking
 
-    _skill(ch, language, skill)
+    # (the C++ also set the language as a skill: below the skills' numbers, so never kept)
     char_set_speaking(ch, language)
 
 
@@ -147,8 +136,8 @@ def party(g: GameWorld, att: char_data, victim: char_data, asleep: bool = False)
 def listeners(victim: char_data, skill: int) -> None:
     """... with the victim and helper listening in, this well."""
     assert cast.helper is not None
-    _skill(victim, SKILL_LISTEN, skill)
-    _skill(cast.helper, SKILL_LISTEN, skill)
+    _skill(victim, Skill.LISTEN, skill)
+    _skill(cast.helper, Skill.LISTEN, skill)
 
 
 def thing(g: GameWorld, ch: char_data, name: str, type_: int) -> obj_data:
@@ -452,7 +441,7 @@ def bidder(g: GameWorld, att: char_data, gold: int = 1000) -> None:
 
 def appraiser(g: GameWorld, att: char_data, skill: int = 100) -> None:
     kit.scouter_on(g, att)
-    _skill(att, SKILL_APPRAISE, skill)
+    _skill(att, Skill.APPRAISE, skill)
 
 
 def toolkit(g: GameWorld, att: char_data, health: int = 100) -> None:
@@ -465,7 +454,7 @@ def parts(g: GameWorld, att: char_data, build: int = 100) -> None:
 
     obj_to_char(g, _obj(g, 301), att)
     obj_to_char(g, _obj(g, 302), att)
-    _skill(att, SKILL_BUILD, build)
+    _skill(att, Skill.BUILD, build)
 
 
 def named_proto(g: GameWorld, vnum: obj_vnum, name: str) -> None:
@@ -485,7 +474,7 @@ def campfire(g: GameWorld, att: char_data, survival: int = 50) -> None:
     _game("assemblyCreate")(g, obj_vnum(1611), SCMD_BREW)
     _game("assemblyAddComponent")(g, obj_vnum(1611), obj_vnum(302), True, False)
     obj_to_char(g, _obj(g, 302), att)
-    _skill(att, SKILL_SURVIVAL, survival)
+    _skill(att, Skill.SURVIVAL, survival)
 
 
 def beacon(g: GameWorld, att: char_data, build: int) -> None:
@@ -495,7 +484,7 @@ def beacon(g: GameWorld, att: char_data, build: int) -> None:
     _game("assemblyCreate")(g, obj_vnum(5001), SCMD_BREW)
     _game("assemblyAddComponent")(g, obj_vnum(5001), obj_vnum(301), True, False)
     obj_to_char(g, _obj(g, 301), att)
-    _skill(att, SKILL_BUILD, build)
+    _skill(att, Skill.BUILD, build)
 
 
 def truffle(g: GameWorld, att: char_data, cost: int, bonuses: int) -> None:
@@ -543,7 +532,7 @@ def wellspring(g: GameWorld, att: char_data, drained_all: bool = True, deep: boo
     """... a wellspring, with a deep well of ki if asked, spent or nearly so."""
     from dbat.entities.character_utils import decCurKI, restoreVitals
 
-    _skill(att, SKILL_WELLSPRING, 50)
+    _skill(att, Skill.WELLSPRING, 50)
     if deep:
         att.baseki = 1000000000
         restoreVitals(att, False)
@@ -587,7 +576,7 @@ def wardrobe(g: GameWorld, att: char_data) -> None:
 
 def musician(g: GameWorld, att: char_data, skill: int = 100, ocarina: obj_vnum = obj_vnum(8807)) -> None:  # noqa: B008
     """... knowing mystic music this well, carrying an ocarina of this vnum unless it's 0."""
-    _skill(att, SKILL_MYSTICMUSIC, skill)
+    _skill(att, Skill.MYSTIC_MUSIC, skill)
     if ocarina.value != 0:
         kit.carries_as(g, att, ocarina, "ocarina")
 
@@ -693,7 +682,7 @@ def fishing(g: GameWorld, att: char_data, state: int, distance: int, accuracy: i
 
 def runic(g: GameWorld, att: char_data, ink: int = 24, skill: int = 100) -> None:
     """... a runic writer with a brush and a bottle of this much ink."""
-    _skill(att, SKILL_RUNIC, skill)
+    _skill(att, Skill.RUNIC, skill)
     kit.carries_as(g, att, obj_vnum(3427), "brush")
     if ink >= 0:
         kit.holding_as(g, att, "bottle", obj_vnum(3424)).value[6] = ink
@@ -706,7 +695,7 @@ def cook(g: GameWorld, att: char_data, ingredients: list[obj_vnum], stove: bool 
     """... a cook by a campfire, or a stove, with the ingredients of these vnums and the meals in stock."""
     from dbat.entities.relocate import obj_to_room
 
-    _skill(att, SKILL_COOKING, skill)
+    _skill(att, Skill.COOKING, skill)
     if stove:
         fire = _obj(g, 70)
         kit.renumber(g, fire, obj_vnum(19093))
@@ -723,7 +712,7 @@ def ruby_ready(g: GameWorld, att: char_data, hot: bool = False) -> None:
     from dbat.entities.room_utils import room_set_geffect
 
     att.race = Race.DEMON
-    _skill(att, SKILL_STYLE, 100)
+    _skill(att, Skill.FIGHTING_ARTS, 100)
     room_set_geffect(g, ARENA, 3)
     ruby = kit.holding_as(g, att, "ruby", obj_vnum(6600))
     if hot:
@@ -734,7 +723,7 @@ def tsuna(g: GameWorld, att: char_data, style: int = 100) -> None:
     from dbat.entities.room_utils import room_of
 
     att.sensei = Sensei.TSUNA
-    _skill(att, SKILL_STYLE, style)
+    _skill(att, Skill.FIGHTING_ARTS, style)
     r = room_of(g, ARENA)
     if r is not None:
         r.sector_type = SECT_WATER_SWIM
@@ -742,7 +731,7 @@ def tsuna(g: GameWorld, att: char_data, style: int = 100) -> None:
 
 
 def at_sea(g: GameWorld, att: char_data, where: room_vnum = room_vnum(4600)) -> None:  # noqa: B008
-    _skill(att, SKILL_WARP, 100)
+    _skill(att, Skill.WARP_POOL, 100)
     kit.moved(g, att, where)
 
 
@@ -832,7 +821,7 @@ def _movement_seated_on(g: GameWorld, ch: char_data, type_: int, position: int =
 
 
 def focused(ch: char_data, focus: int = 50) -> None:
-    _skill(ch, SKILL_FOCUS, focus)
+    _skill(ch, Skill.FOCUS, focus)
 
 
 def flying(ch: char_data, altitude: int = 1) -> None:
@@ -842,7 +831,7 @@ def flying(ch: char_data, altitude: int = 1) -> None:
 
 
 def picker(g: GameWorld, att: char_data, skill: int = 100) -> None:
-    _skill(att, SKILL_OPEN_LOCK, skill)
+    _skill(att, Skill.OPEN_LOCK, skill)
     kit.carries_as(g, att, obj_vnum(18), "kit")
 
 

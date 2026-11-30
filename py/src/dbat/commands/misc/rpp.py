@@ -18,7 +18,6 @@ from dbat.consts import (
     PREFERENCE_WEAPON,
     SEX_FEMALE,
     SEX_MALE,
-    SKILL_THROW,
     ExtraFlag,
     PrefFlag,
     act_to,
@@ -63,6 +62,7 @@ from dbat.entities.objects import read_object
 from dbat.entities.relocate import obj_to_char
 from dbat.net.accounts import save_account
 from dbat.net.messages import act, act_target, arena_watch
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data, obj_vnum, room_vnum
 from dbat.systems.races import get_size
 from dbat.systems.search import search_target
@@ -175,10 +175,10 @@ def do_preference(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: 
     if found.preference != PREFERENCE_THROWING:
         return
     # Throwers get better at it
-    if char_get_skills_base(ch, SKILL_THROW) <= 90:
-        char_set_skills_base(ch, SKILL_THROW, char_get_skills_base(ch, SKILL_THROW) + 10)
-    elif char_get_skills_base(ch, SKILL_THROW) < 100:
-        char_set_skills_base(ch, SKILL_THROW, 100)
+    if char_get_skills_base(ch, Skill.THROW) <= 90:
+        char_set_skills_base(ch, Skill.THROW, char_get_skills_base(ch, Skill.THROW) + 10)
+    elif char_get_skills_base(ch, Skill.THROW) < 100:
+        char_set_skills_base(ch, Skill.THROW, 100)
 
 
 def rpp_feature(g: GameWorld, ch: char_data, arg: str) -> None:

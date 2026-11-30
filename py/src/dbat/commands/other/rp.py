@@ -24,9 +24,6 @@ from dbat.consts import (
     CUSTOM_FILE,
     PULSE_2SEC,
     REQUEST_FILE,
-    SKILL_COMMUNE,
-    SKILL_POSE,
-    SKILL_TELEPATHY,
     AffFlag,
     ExtraFlag,
     act_to,
@@ -104,6 +101,7 @@ from dbat.io.writer import append_file
 from dbat.net.accounts import save_account
 from dbat.net.messages import act, act_target
 from dbat.races import Race
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data, descriptor_data, obj_data, obj_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.races import bring_to_cap
@@ -478,12 +476,12 @@ def do_rpp(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) ->
 
 @ported("do_commune")
 def do_commune(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    if char_is_npc(ch) or not know_skill(g, ch, SKILL_COMMUNE):
+    if char_is_npc(ch) or not know_skill(g, ch, Skill.COMMUNE):
         return
     if getCurST(g, ch) >= getMaxST(g, ch):
         send_to_char(g, ch, "Your stamina is already at full.\r\n")
         return
-    prob, perc = char_get_skill(ch, SKILL_COMMUNE), axion_dice(g, 0)
+    prob, perc = char_get_skill(ch, Skill.COMMUNE), axion_dice(g, 0)
     cost = int(getMaxST(g, ch) * 0.05)
     if getCurKI(g, ch) < cost:
         send_to_char(g, ch, "You do not have enough ki to commune with the Eldritch Star.\r\n")
@@ -556,7 +554,7 @@ _POSES = (
 
 @ported("do_pose")
 def do_pose(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    if not know_skill(g, ch, SKILL_POSE):
+    if not know_skill(g, ch, Skill.SPECIAL_POSE):
         return
     refusal = ""
     if getCurST(g, ch) < getMaxST(g, ch) // 40:
@@ -568,7 +566,7 @@ def do_pose(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     if refusal:
         send_to_char(g, ch, refusal)
         return
-    prob, perc = char_get_skill(ch, SKILL_POSE), rand_number(g, 1, 70)
+    prob, perc = char_get_skill(ch, Skill.SPECIAL_POSE), rand_number(g, 1, 70)
     if char_get_real_abils_str(ch) + 8 > 70 and char_get_bonuses(ch, BONUS_WIMP) > 0:
         refusal = "You can't handle having your strength increased beyond 70.\r\n"
     elif char_get_real_abils_dex(ch) + 8 > 70 and char_get_bonuses(ch, BONUS_CLUMSY) > 0:
@@ -602,12 +600,12 @@ def do_pose(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         act(g, to_char, True, ch, None, None, act_target(act_to.actor))
         act(g, to_room, True, ch, None, None, act_target(act_to.room))
         send_to_char(g, ch, "@WYou feel your confidence increase! @G+8 Str @Wand@G +8 Agl!@n\r\n")
-        assign_affect(g, ch, AffFlag.SPECIAL_POSE, SKILL_POSE, -1, 8, 0, 0, 8, 0, 0)
+        assign_affect(g, ch, AffFlag.SPECIAL_POSE, Skill.SPECIAL_POSE, -1, 8, 0, 0, 8, 0, 0)
         save_char(g, ch)
         before = getMaxLF(g, ch)
         incCurLF(g, ch, getMaxLF(g, ch) - before, True)  # quirk: always nothing, measured after as well as before
     decCurST(g, ch, getMaxST(g, ch) // 40, 0)
-    improve_skill(g, ch, SKILL_POSE, 0)
+    improve_skill(g, ch, Skill.SPECIAL_POSE, 0)
 
 
 _HINTS = (
@@ -655,7 +653,7 @@ def do_think(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     refusal = ""
     if char_in_arena(g, ch):
         refusal = "Lol, no.\r\n"
-    elif char_get_skill(ch, SKILL_TELEPATHY):
+    elif char_get_skill(ch, Skill.TELEPATHY):
         refusal = "You can just use telepathy.\r\n"
     elif char_get_mindlink(g, ch) is None:
         refusal = "No one has linked with your mind.\r\n"

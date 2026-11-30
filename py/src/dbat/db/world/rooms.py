@@ -27,6 +27,7 @@ from dbat.io.reader import ascii_flags, c_atol, fields, scan_ints, text_reader
 from dbat.io.writer import text_writer
 from dbat.olc.genolc import flag_letters, genolc_zone_bottom, in_save_list, remove_from_save_list
 from dbat.olc.genzon import create_world_index, find_zone_by_thing
+from dbat.skills import Skill
 from dbat.structs import GameWorld, extra_descr_data, room_data, room_direction_data, zone_data
 from dbat.util.log import mud_log
 from dbat.vnum import obj_vnum, raw_or_none, room_vnum, vnum_or_none
@@ -81,7 +82,8 @@ def _read_exit(reader: text_reader, room: room_data, vnum: room_vnum, dir_: int)
     exit_.exit_info = _door_flags(n[0])
     exit_.key = None if n[1] == 65535 else vnum_or_none(obj_vnum, n[1])
     exit_.to_room = None if n[2] == 65535 else vnum_or_none(room_vnum, n[2])
-    exit_.dclock, exit_.dchide, exit_.dcskill, exit_.dcmove, exit_.failsavetype, exit_.dcfailsave = n[3:9]
+    exit_.dclock, exit_.dchide, dcskill, exit_.dcmove, exit_.failsavetype, exit_.dcfailsave = n[3:9]
+    exit_.dcskill = Skill.by_id(dcskill)  # (0, or a number that's no skill: none)
     exit_.failroom = vnum_or_none(room_vnum, n[9])
     exit_.totalfailroom = vnum_or_none(room_vnum, n[10])
 
@@ -189,7 +191,7 @@ def save_rooms(g: GameWorld, zone_num: zone_data | None) -> bool:
                 raw_or_none(exit_.to_room),
                 exit_.dclock,
                 exit_.dchide,
-                exit_.dcskill,
+                exit_.dcskill.id if exit_.dcskill else 0,
                 exit_.dcmove,
                 exit_.failsavetype,
                 exit_.dcfailsave,

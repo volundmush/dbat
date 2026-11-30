@@ -20,6 +20,7 @@ from dbat.harness.scene_names import GAME, KIT, PARTS, WORLD_FIELDS
 from dbat.harness.scenes import SceneError
 from dbat.races import Race
 from dbat.senseis import Sensei
+from dbat.skills import Skill, Spell
 
 __all__ = ["function", "game_index", "name_value"]
 
@@ -120,8 +121,13 @@ def name_value(name: str, f: Any) -> Any:
 _CONSTANTS: dict[str, Any] = {}
 
 
-def race_or_sensei(name: str) -> Race | Sensei | None:
-    """The scenes (shared with the C++) name races and senseis by the C++'s constants: RACE_SAIYAN, CLASS_ROSHI."""
+def renamed_constant(name: str) -> Race | Sensei | Skill | Spell | None:
+    """The scenes (shared with the C++) name races, senseis, skills and spells by the C++'s constants: RACE_SAIYAN,
+    CLASS_ROSHI, SKILL_TSKIN (dbat.skills.C_NAMES)."""
+    from dbat.skills import C_NAMES
+
+    if name in C_NAMES:
+        return C_NAMES[name]
     if name.startswith("RACE_"):
         found = getattr(Race, name[5:], None)
         return found if isinstance(found, Race) else None
@@ -135,7 +141,7 @@ def _constant(name: str, where: str) -> Any:
     found = _CONSTANTS.get(name)
     if found is not None:
         return found
-    found = race_or_sensei(name)
+    found = renamed_constant(name)
     if found is not None:
         _CONSTANTS[name] = found
         return found

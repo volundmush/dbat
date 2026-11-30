@@ -19,65 +19,7 @@ from dbat.consts import (
     NUM_CLASSES,
     NUM_FEATS_DEFINED,
     NUM_TRADER_NAMES,
-    SKILL_ABSORB,
-    SKILL_BARRIER,
-    SKILL_BEAM,
-    SKILL_BLOCK,
-    SKILL_BRAWL,
-    SKILL_BREAKER,
-    SKILL_CLUB,
-    SKILL_CONCENTRATION,
-    SKILL_CRUSHER,
-    SKILL_DAGGER,
-    SKILL_DDSLASH,
-    SKILL_DEATHBEAM,
-    SKILL_DODGE,
-    SKILL_DUALBEAM,
-    SKILL_ELBOW,
-    SKILL_ERASER,
-    SKILL_EXTRACT,
-    SKILL_FINALFLASH,
-    SKILL_FOCUS,
-    SKILL_GALIKGUN,
-    SKILL_GUN,
-    SKILL_HEELDROP,
-    SKILL_HELLFLASH,
-    SKILL_INSTANTT,
-    SKILL_KAMEHAMEHA,
-    SKILL_KIBALL,
-    SKILL_KIBLAST,
-    SKILL_KICK,
-    SKILL_KIENZAN,
-    SKILL_KNEE,
-    SKILL_KOUSENGAN,
-    SKILL_MASENKO,
-    SKILL_MIMIC,
-    SKILL_MYSTICMUSIC,
-    SKILL_PARRY,
-    SKILL_PUNCH,
-    SKILL_REGENERATE,
-    SKILL_RENZO,
-    SKILL_ROUNDHOUSE,
-    SKILL_RUNIC,
-    SKILL_SBC,
-    SKILL_SEISHOU,
-    SKILL_SENSE,
-    SKILL_SHOGEKIHA,
-    SKILL_SLAM,
-    SKILL_SPEAR,
-    SKILL_SWORD,
     SKILL_TABLE_SIZE,
-    SKILL_TAILWHIP,
-    SKILL_TELEPATHY,
-    SKILL_TSKIN,
-    SKILL_TSLASH,
-    SKILL_TSUIHIDAN,
-    SKILL_UPPERCUT,
-    SKILL_WRAZOR,
-    SKILL_WSPIKE,
-    SKILL_ZANZOKEN,
-    SKLEARN_CANT,
-    SKLEARN_CLASS,
     SKLEARN_CROSSCLASS,
     AffFlag,
     FindFlag,
@@ -145,6 +87,7 @@ from dbat.net.accounts import save_account
 from dbat.net.messages import act, act_target
 from dbat.races import Race
 from dbat.senseis import Sensei
+from dbat.skills import Skill, label_of
 from dbat.structs import GameWorld, char_data, guild_data, guild_vnum, zone_data
 from dbat.systems.class_ import highest_skill_value, level_exp
 from dbat.systems.feats import feat_is_available
@@ -152,11 +95,9 @@ from dbat.systems.local_limits import gain_exp, gain_level
 from dbat.systems.search import get_char_vis, search_target
 from dbat.systems.shop import npc_message
 from dbat.systems.spec_procs import guild
-from dbat.systems.spell_parser import find_skill_num, skill_type
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
-from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import add_commas, is_number, parse_int, until_nul
 from dbat.vnum import raw_or_none, vnum_range
@@ -207,21 +148,26 @@ def rpp_to_level(ch: char_data) -> int:
     return 0
 
 
+# What a majin learns from ingesting someone who knows it (the C++'s 481-489, 517 and 535)
+_INGESTIBLE = frozenset((Skill.KIENZAN, Skill.TRIBEAM, Skill.SPECIAL_BEAM_CANNON, Skill.FINAL_FLASH, Skill.CRUSHER_BALL,
+                         Skill.DARKNESS_DRAGON_SLASH, Skill.PSYCHIC_BARRAGE, Skill.HELL_FLASH, Skill.HELL_SPEAR_BLAST,
+                         Skill.WATER_RAZOR, Skill.ZEN_BLADE_STRIKE))  # fmt: skip
+
 # The skills each counted once as a set: punches and kicks, and ki attacks
-_BODY_SET = (SKILL_PUNCH, SKILL_KICK, SKILL_ELBOW, SKILL_KNEE)
-_KI_SET = (SKILL_KIBALL, SKILL_KIBLAST, SKILL_BEAM, SKILL_SHOGEKIHA, SKILL_RENZO)
+_BODY_SET = (Skill.PUNCH, Skill.KICK, Skill.ELBOW, Skill.KNEE)
+_KI_SET = (Skill.KIBALL, Skill.KIBLAST, Skill.BEAM, Skill.SHOGEKIHA, Skill.RENZOKOU_ENERGY_DAN)
 
 
 def slot_count(ch: char_data) -> int:
     """How many skill slots ch's skills take: the basic attacks one for each set, and a race's own skills none."""
     free_for = {
-        SKILL_TELEPATHY: ch.race is Race.KANASSAN or ch.race is Race.KAI,
-        SKILL_ABSORB: ch.race is Race.BIO or ch.race is Race.ANDROID,
-        SKILL_TAILWHIP: ch.race is Race.ICER,
-        SKILL_SEISHOU: ch.race is Race.ARLIAN,
-        SKILL_REGENERATE: ch.race is Race.MAJIN or ch.race is Race.NAMEK or ch.race is Race.BIO,
+        Skill.TELEPATHY: ch.race is Race.KANASSAN or ch.race is Race.KAI,
+        Skill.ABSORB: ch.race is Race.BIO or ch.race is Race.ANDROID,
+        Skill.TAILWHIP: ch.race is Race.ICER,
+        Skill.SEISHOU_ENKO: ch.race is Race.ARLIAN,
+        Skill.REGENERATE: ch.race is Race.MAJIN or ch.race is Race.NAMEK or ch.race is Race.BIO,
     }
-    known = {i for i in range(SKILL_TABLE_SIZE) if char_get_skill(ch, i) > 0}
+    known = {s for s in Skill if char_get_skill(ch, s) > 0}
     skills = -1 + sum(1 for i in known if i not in _BODY_SET and i not in _KI_SET and not free_for.get(i, False))
     if all(s in known for s in _BODY_SET):
         skills += 1
@@ -230,9 +176,9 @@ def slot_count(ch: char_data) -> int:
     return skills
 
 
-def _calculate_skill_cost(g: GameWorld, ch: char_data, skill: int) -> int:
+def _calculate_skill_cost(g: GameWorld, ch: char_data, skill: Skill) -> int:
     """The practice sessions a step in the skill costs: by its tier and how well it is known."""
-    flags = g.spell_info[skill].flags
+    flags = skill.flags
     base = char_get_skills_base(ch, skill)
     if SkillFlag.TIER2 in flags:
         cost = 8
@@ -258,33 +204,33 @@ def _calculate_skill_cost(g: GameWorld, ch: char_data, skill: int) -> int:
     elif base > 30:
         cost += 1
 
-    if char_get_forgeting(ch) != 0:
+    if char_get_forgeting(ch) is not None:
         cost += 6
-    if skill == SKILL_RUNIC:
+    if skill == Skill.RUNIC:
         cost += 6
-    if skill == SKILL_EXTRACT:
+    if skill == Skill.EXTRACT:
         cost += 3
     hoshijin_skills = (
-        SKILL_PUNCH,
-        SKILL_KICK,
-        SKILL_KNEE,
-        SKILL_ELBOW,
-        SKILL_UPPERCUT,
-        SKILL_ROUNDHOUSE,
-        SKILL_SLAM,
-        SKILL_HEELDROP,
-        SKILL_DAGGER,
-        SKILL_SWORD,
-        SKILL_CLUB,
-        SKILL_GUN,
-        SKILL_SPEAR,
-        SKILL_BRAWL,
+        Skill.PUNCH,
+        Skill.KICK,
+        Skill.KNEE,
+        Skill.ELBOW,
+        Skill.UPPERCUT,
+        Skill.ROUNDHOUSE,
+        Skill.SLAM,
+        Skill.HEELDROP,
+        Skill.DAGGER,
+        Skill.SWORD,
+        Skill.CLUB,
+        Skill.GUN,
+        Skill.SPEAR,
+        Skill.BRAWL,
     )
     if ch.race is Race.HOSHIJIN and skill in hoshijin_skills:
         cost += 5
-    if skill == SKILL_INSTANTT:
+    if skill == Skill.INSTANT_TRANSMISSION:
         cost = 2000 if base == 0 else 50
-    if skill == SKILL_MYSTICMUSIC:
+    if skill == Skill.MYSTIC_MUSIC:
         cost = int(cost * 1.5)
     return cost
 
@@ -292,22 +238,18 @@ def _calculate_skill_cost(g: GameWorld, ch: char_data, skill: int) -> int:
 def handle_ingest_learn(g: GameWorld, ch: char_data, vict: char_data) -> None:
     """A majin ingesting vict: ch's skills that vict knows too improve, and some of vict's ki skills are learned."""
     send_to_char(g, ch, "@YAll your current skills improve somewhat!@n\r\n")
-    for i in range(SKILL_TABLE_SIZE):
-        if char_get_skills_base(ch, i) > 0 and char_get_skills_base(vict, i) > 0 and i != 141:
-            send_to_char(g, ch, "@YYou gained a lot of new knowledge about @y{}@Y!@n\r\n", g.spell_info[i].name)
+    for i in Skill:  # (the C++ also left out 141, common speech: never a skill)
+        if char_get_skills_base(ch, i) > 0 and char_get_skills_base(vict, i) > 0:
+            send_to_char(g, ch, "@YYou gained a lot of new knowledge about @y{}@Y!@n\r\n", i.label)
             if char_get_skills_base(ch, i) + 10 < 100:
                 char_set_skills_base(ch, i, char_get_skills_base(ch, i) + 10)
             elif 0 < char_get_skills_base(ch, i) < 100:
                 char_set_skills_base(ch, i, char_get_skills_base(ch, i) + 1)
             else:
                 char_set_skills_base(ch, i, 100)
-        if (
-            (481 <= i <= 489 or i in (517, 535))
-            and char_get_skills_base(ch, i) <= 0
-            and char_get_skills_base(vict, i) > 0
-        ):
+        if i in _INGESTIBLE and char_get_skills_base(ch, i) <= 0 and char_get_skills_base(vict, i) > 0:
             char_set_skills_base(ch, i, char_get_skills_base(ch, i) + rand_number(g, 10, 25))
-            send_to_char(g, ch, "@YYou learned @y{}@Y from ingesting your target!@n\r\n", g.spell_info[i].name)
+            send_to_char(g, ch, "@YYou learned @y{}@Y from ingesting your target!@n\r\n", i.label)
             char_set_skill_slots(ch, char_get_skill_slots(ch) + 1)
             char_set_ingestLearned(ch, 1)
 
@@ -323,8 +265,8 @@ def do_teach(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if not arg:
         send_to_char(g, ch, "What skill are you wanting to teach?\r\n")
         return
-    skill = find_skill_num(g, arg, SkillKind.SKILL)
-    if skill < 0 or skill >= SKILL_TABLE_SIZE:
+    skill = Skill.find(arg)
+    if skill is None:
         send_to_char(g, ch, "@MThat is not a valid skill!@n\r\n")
         return
     if char_get_skills_base(ch, skill) < 101:
@@ -332,7 +274,7 @@ def do_teach(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         send_to_char(g, ch, "@wSyntax: teach (skill) (target)@n\r\n")
         return
     if not arg2:
-        send_to_char(g, ch, "@wWho are you wanting to teach @C{}@w to?@n\r\n", g.spell_info[skill].name)
+        send_to_char(g, ch, "@wWho are you wanting to teach @C{}@w to?@n\r\n", skill.label)
         send_to_char(g, ch, "@wSyntax: teach (skill) (target)@n\r\n")
         return
     vict = get_char_vis(g, ch, search_target(arg2), FindFlag.CHAR_ROOM)
@@ -369,7 +311,7 @@ def do_teach(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if char_get_skills_base(vict, skill) <= 0:
         send_to_char(g, ch, "They do not even know the basics. It's a waste of your teaching skills.\r\n")
         return
-    name = g.spell_info[skill].name
+    name = skill.label
     act(
         g,
         str_format("@YYou instruct @y$N@Y in the finer points of @C{}@Y.@n\r\n", name),
@@ -406,43 +348,34 @@ def do_teach(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
 
 def print_skills_by_type(g: GameWorld, ch: char_data, sktype: SkillKind, argument: str) -> str:
-    """The skills (or languages) of that kind ch knows, those named by part, or known at least so well."""
+    """The skills ch knows, those named by part, or known at least so well. (Only SKILL lists anything: a character
+    holds no spells, and no entry was ever of another kind, the languages included.)"""
     buf = ""
     count = 0
     arg, _ = take_arg(argument)
-    for i in range(SKILL_TABLE_SIZE):
-        t = g.spell_info[i].skilltype
-        if t != sktype:
-            continue
+    for i in Skill if sktype == SkillKind.SKILL else ():
         known = char_get_skill(ch, i)
         if arg:
-            if (parse_int(arg) <= 0 and until_nul(arg) not in g.spell_info[i].name) or parse_int(arg) > char_get_skill(
-                ch, i
-            ):
+            if (parse_int(arg) <= 0 and until_nul(arg) not in i.label) or parse_int(arg) > char_get_skill(ch, i):
                 known = 0
         if known == 0:
             continue
-        if SkillKind.LANG in t:
-            buf += str_format(
-                "{:<20}  ({})\r\n", g.spell_info[i].name, "known" if char_get_skills_base(ch, i) else "unknown"
-            )
-        elif SkillKind.SKILL in t:
-            mod = char_get_skills_mod(ch, i)
-            buf2 = str_format(" (base {:d} + bonus {:d})", char_get_skills_base(ch, i), mod) if mod else ""
-            count += 1
-            canknow = highest_skill_value(char_get_level(ch), char_get_skill(ch, i))
-            perf = char_get_skills_perf(ch, i)
-            buf += str_format(
-                "@y(@Y{:>2d}@y) @W{:<30}  @y(@Y{:>2d}@y) @C{:>3d}@D/@c{:>3d}   {}@n{}{}\r\n",
-                count,
-                g.spell_info[i].name,
-                count,
-                char_get_skill(ch, i),
-                canknow,
-                ("@ROver Charge" if perf == 1 else "@BAccurate" if perf == 2 else "@GEfficient") if perf > 0 else "",
-                " @D(@YGrand Master@D)@n" if char_get_skills_base(ch, i) > 100 else "",
-                buf2,
-            )
+        mod = char_get_skills_mod(ch, i)
+        buf2 = str_format(" (base {:d} + bonus {:d})", char_get_skills_base(ch, i), mod) if mod else ""
+        count += 1
+        canknow = highest_skill_value(char_get_level(ch), char_get_skill(ch, i))
+        perf = char_get_skills_perf(ch, i)
+        buf += str_format(
+            "@y(@Y{:>2d}@y) @W{:<30}  @y(@Y{:>2d}@y) @C{:>3d}@D/@c{:>3d}   {}@n{}{}\r\n",
+            count,
+            i.label,
+            count,
+            char_get_skill(ch, i),
+            canknow,
+            ("@ROver Charge" if perf == 1 else "@BAccurate" if perf == 2 else "@GEfficient") if perf > 0 else "",
+            " @D(@YGrand Master@D)@n" if char_get_skills_base(ch, i) > 100 else "",
+            buf2,
+        )
     return buf
 
 
@@ -540,8 +473,8 @@ def _is_guild_ok(g: GameWorld, keeper: char_data, ch: char_data, guild: guild_da
     return _is_guild_open(g, keeper, guild, True) and _is_guild_ok_char(g, keeper, ch, guild)
 
 
-def _does_guild_know(g: GameWorld, guild: guild_data, i: int) -> bool:
-    return 0 <= i < SKILL_TABLE_SIZE and guild.skills[i]
+def _does_guild_know(g: GameWorld, guild: guild_data, skill: Skill) -> bool:
+    return guild.skills[skill.id]
 
 
 def _does_guild_know_feat(g: GameWorld, guild: guild_data, i: int) -> bool:
@@ -554,19 +487,17 @@ def _what_does_guild_know(g: GameWorld, guild: guild_data, ch: char_data) -> Non
     buf2 += "You can practice these skills:     @CKnown@D/@cPrac. Max    @GPS Cost@n\r\n@w-------------------------------------------------------------@n\r\n"
 
     count = 0
-    for i in range(SKILL_TABLE_SIZE):  # not spell_sort_info[]
-        if _does_guild_know(g, guild, i) and skill_type(g, i) == SkillKind.SKILL:
-            k = 0
-            for j in range(NUM_CLASSES):
-                if char_get_class_ranks(ch, j) > 0 and g.spell_info[i].can_learn_skill[j] > SKLEARN_CANT:
-                    k = g.spell_info[i].can_learn_skill[j]
+    for i in Skill:  # not spell_sort_info[]
+        if _does_guild_know(g, guild, i):
+            # every skill was learnable cross-class by every class (the old table's only value)
+            k = SKLEARN_CROSSCLASS if any(char_get_class_ranks(ch, j) > 0 for j in range(NUM_CLASSES)) else 0
             canknow = highest_skill_value(char_get_level(ch), k)
             count += 1
             cost = _calculate_skill_cost(g, ch, i)
             buf2 += str_format(
                 "@y(@Y{:>2d}@y) @W{:<30} @y(@Y{:>2d}@y) @C{:d}@D/@c{:>3d}        @g{:d}{}@n\r\n",
                 count,
-                g.spell_info[i].name,
+                i.label,
                 count,
                 char_get_skills_base(ch, i),
                 canknow,
@@ -585,74 +516,66 @@ def _what_does_guild_know(g: GameWorld, guild: guild_data, ch: char_data) -> Non
             buf2 += str_format("@b{:<20}@n\r\n", g.feat_list[i].name)
 
     if g.config_info.play.enable_languages:
-        buf2 += "\r\nand the following languages:\r\n"
-        for i in range(SKILL_TABLE_SIZE):
-            if _does_guild_know(g, guild, i) and SkillKind.LANG in skill_type(g, i):
-                canknow = 0
-                for j in range(NUM_CLASSES):
-                    canknow = max(canknow, g.spell_info[i].can_learn_skill[j])
-                canknow = highest_skill_value(char_get_level(ch), canknow)
-                if char_get_skills_base(ch, i) < canknow:
-                    buf2 += str_format(
-                        "{:<20} {}\r\n", g.spell_info[i].name, "known" if char_get_skills_base(ch, i) else "unknown"
-                    )
+        buf2 += "\r\nand the following languages:\r\n"  # (none follow: no entry was ever a language)
 
     send_to_char(g, ch, buf2)
 
 
 # The skills a sensei needs trained before a tier 4 skill: the test, the skills (at 40), and what's said
-_TIER4_NEEDS: tuple[tuple[Callable[[char_data], bool], tuple[int, ...], str], ...] = (
-    (Sensei.ROSHI.matches, (SKILL_KAMEHAMEHA, SKILL_KIENZAN), "Kamehameha and Kienzan"),
-    (Sensei.TSUNA.matches, (SKILL_WRAZOR, SKILL_WSPIKE), "Water Razor and Water Spikes"),
-    (Sensei.PICCOLO.matches, (SKILL_MASENKO, SKILL_SBC), "Masenko and Special Beam Cannon"),
-    (Sensei.FRIEZA.matches, (SKILL_DEATHBEAM, SKILL_KIENZAN), "Deathbeam and Kienzan"),
-    (Sensei.GINYU.matches, (SKILL_CRUSHER, SKILL_ERASER), "Crusher Ball and Eraser Cannon"),
-    (Sensei.BARDOCK.matches, (SKILL_GALIKGUN, SKILL_FINALFLASH), "Galik Gun and Final Flash"),
-    (Sensei.TAPION.matches, (SKILL_TSLASH, SKILL_DDSLASH), "Twin Slash and Darkness Dragon Slash"),
-    (Sensei.NAIL.matches, (SKILL_MASENKO, SKILL_KOUSENGAN), "Masenko and Kousengan"),
-    (Race.ANDROID.matches, (SKILL_DUALBEAM, SKILL_HELLFLASH), "Dual Beam and Hell Flash"),
-    (Sensei.JINTO.matches, (SKILL_BREAKER,), "Star Breaker"),
+_TIER4_NEEDS: tuple[tuple[Callable[[char_data], bool], tuple[Skill, ...], str], ...] = (
+    (Sensei.ROSHI.matches, (Skill.KAMEHAMEHA, Skill.KIENZAN), "Kamehameha and Kienzan"),
+    (Sensei.TSUNA.matches, (Skill.WATER_RAZOR, Skill.WATER_SPIKES), "Water Razor and Water Spikes"),
+    (Sensei.PICCOLO.matches, (Skill.MASENKO, Skill.SPECIAL_BEAM_CANNON), "Masenko and Special Beam Cannon"),
+    (Sensei.FRIEZA.matches, (Skill.DEATHBEAM, Skill.KIENZAN), "Deathbeam and Kienzan"),
+    (Sensei.GINYU.matches, (Skill.CRUSHER_BALL, Skill.ERASER_CANNON), "Crusher Ball and Eraser Cannon"),
+    (Sensei.BARDOCK.matches, (Skill.GALIK_GUN, Skill.FINAL_FLASH), "Galik Gun and Final Flash"),
+    (Sensei.TAPION.matches, (Skill.TWIN_SLASH, Skill.DARKNESS_DRAGON_SLASH), "Twin Slash and Darkness Dragon Slash"),
+    (Sensei.NAIL.matches, (Skill.MASENKO, Skill.KOUSENGAN), "Masenko and Kousengan"),
+    (Race.ANDROID.matches, (Skill.DUAL_BEAM, Skill.HELL_FLASH), "Dual Beam and Hell Flash"),
+    (Sensei.JINTO.matches, (Skill.STAR_BREAKER,), "Star Breaker"),
 )
 
 
-def _prereq_pass(g: GameWorld, ch: char_data, snum: int) -> bool:
+def _prereq_pass(g: GameWorld, ch: char_data, snum: Skill) -> bool:
     """Whether ch has trained what the skill needs first, saying what if not."""
 
-    def below(*skills_at: tuple[int, int]) -> bool:
+    def below(*skills_at: tuple[Skill, int]) -> bool:
         return any(char_get_skills_base(ch, s) < at for s, at in skills_at)
 
     def refuse(text: str) -> bool:
         send_to_char(g, ch, text)
         return False
 
-    flags = g.spell_info[snum].flags
-    if snum in (SKILL_KOUSENGAN, SKILL_TSUIHIDAN, SKILL_RENZO, SKILL_SHOGEKIHA):
-        if below((SKILL_KIBALL, 40), (SKILL_KIBLAST, 40), (SKILL_BEAM, 40)):
+    flags = snum.flags
+    if snum in (Skill.KOUSENGAN, Skill.TSUIHIDAN, Skill.RENZOKOU_ENERGY_DAN, Skill.SHOGEKIHA):
+        if below((Skill.KIBALL, 40), (Skill.KIBLAST, 40), (Skill.BEAM, 40)):
             return refuse(
                 "You can not train that skill until you at least have trained Kiball, Kiblast, and Beam to Skill LVL 40."
             )
-    elif snum == SKILL_INSTANTT:
-        if below((SKILL_FOCUS, 90), (SKILL_CONCENTRATION, 90), (SKILL_ZANZOKEN, 90)):
+    elif snum == Skill.INSTANT_TRANSMISSION:
+        if below((Skill.FOCUS, 90), (Skill.CONCENTRATION, 90), (Skill.ZANZOKEN, 90)):
             return refuse(
                 "You can not train instant transmission until you have Focus, Concentration, and Zanzoken up to Skill LVL 90."
             )
-    elif snum == SKILL_SLAM:
-        if below((SKILL_UPPERCUT, 50)):
+    elif snum == Skill.SLAM:
+        if below((Skill.UPPERCUT, 50)):
             return refuse("You can not train that skill until you at least have trained uppercut to Skill LVL 50.")
-    elif snum == SKILL_UPPERCUT:
-        if below((SKILL_ELBOW, 40)):
+    elif snum == Skill.UPPERCUT:
+        if below((Skill.ELBOW, 40)):
             return refuse("You can not train that skill until you at least have trained elbow to Skill LVL 40.")
-    elif snum == SKILL_HEELDROP:
-        if below((SKILL_ROUNDHOUSE, 50)):
+    elif snum == Skill.HEELDROP:
+        if below((Skill.ROUNDHOUSE, 50)):
             return refuse("You can not train that skill until you at least have trained roundhouse to Skill LVL 50.")
-    elif snum == SKILL_ROUNDHOUSE:
-        if below((SKILL_KNEE, 40)):
+    elif snum == Skill.ROUNDHOUSE:
+        if below((Skill.KNEE, 40)):
             return refuse("You can not train that skill until you at least have trained knee to Skill LVL 40.")
-    elif snum in (SKILL_KIBALL, SKILL_KIBLAST, SKILL_BEAM):
-        if below((SKILL_FOCUS, 30)):
+    elif snum in (Skill.KIBALL, Skill.KIBLAST, Skill.BEAM):
+        if below((Skill.FOCUS, 30)):
             return refuse("You can not train that skill until you at least have trained focus to Skill LVL 30.")
     elif SkillFlag.TIER2 in flags or SkillFlag.TIER3 in flags:
-        if snum not in (530, 531) and below((SKILL_TSUIHIDAN, 40), (SKILL_RENZO, 40), (SKILL_SHOGEKIHA, 40)):
+        if snum not in (Skill.BASH, Skill.HEADBUTT) and below(
+            (Skill.TSUIHIDAN, 40), (Skill.RENZOKOU_ENERGY_DAN, 40), (Skill.SHOGEKIHA, 40)
+        ):
             return refuse(
                 "You can not train that skill until you at least have trained Tsuihidan, Renzokou Energy Dan, and Shogekiha to Skill LVL 40."
             )
@@ -665,7 +588,7 @@ def _prereq_pass(g: GameWorld, ch: char_data, snum: int) -> bool:
                     )
                 )
     elif SkillFlag.TIER5 in flags:
-        if below((SKILL_FOCUS, 60), (SKILL_CONCENTRATION, 80)):
+        if below((Skill.FOCUS, 60), (Skill.CONCENTRATION, 80)):
             return refuse(
                 "You can not train that skill until you at least have trained focus to Skill LVL 60 and concentration to Skill LVL 80."
             )
@@ -677,35 +600,35 @@ def _handle_forget(g: GameWorld, keeper: char_data, guild: guild_data, ch: char_
     if not text:
         send_to_char(g, ch, "What skill do you want to start to forget?\r\n")
         return
-    skill_num = find_skill_num(g, text, SkillKind.SKILL)
-    if skill_num < 0 or skill_num >= SKILL_TABLE_SIZE:
+    skill_num = Skill.find(text)
+    if skill_num is None:
         send_to_char(g, ch, "@MThat is not a valid skill!@n\r\n")
         return
     if char_get_skills_base(ch, skill_num) > 30:
         send_to_char(g, ch, "@MYou can not forget that skill, you know too much about it.@n\r\n")
         return
-    if skill_num == SKILL_MIMIC and char_get_mimic(ch) > 0:
+    if skill_num == Skill.MIMIC and char_get_mimic(ch) > 0:
         send_to_char(g, ch, "@MYou can not forget mimic while you are using it!\r\n")
-    elif skill_num == SKILL_FOCUS:
+    elif skill_num == Skill.FOCUS:
         send_to_char(g, ch, "@MYou can not forget such a fundamental skill!@n\r\n")
     elif char_get_skills_base(ch, skill_num) <= 0:
         send_to_char(g, ch, "@MYou can not forget a skill you don't know!@n\r\n")
     elif char_get_forgeting(ch) == skill_num:
-        send_to_char(g, ch, "@MYou stop forgetting {}@n\r\n", g.spell_info[skill_num].name)
+        send_to_char(g, ch, "@MYou stop forgetting {}@n\r\n", skill_num.label)
         char_set_forgetcount(ch, 0)
-        char_set_forgeting(ch, 0)
-    elif char_get_forgeting(ch) != 0:
+        char_set_forgeting(ch, None)
+    elif (forgetting := char_get_forgeting(ch)) is not None:
         send_to_char(
             g,
             ch,
             "@MYou stop forgetting {}, and start trying to forget {}.@n\r\n",
-            g.spell_info[char_get_forgeting(ch)].name,
-            g.spell_info[skill_num].name,
+            forgetting.label,
+            skill_num.label,
         )
         char_set_forgetcount(ch, 0)
         char_set_forgeting(ch, skill_num)
     else:
-        send_to_char(g, ch, "@MYou start trying to forget {}.@n\r\n", g.spell_info[skill_num].name)
+        send_to_char(g, ch, "@MYou start trying to forget {}.@n\r\n", skill_num.label)
         char_set_forgetcount(ch, 0)
         char_set_forgeting(ch, skill_num)
 
@@ -718,8 +641,8 @@ def _handle_grand(g: GameWorld, keeper: char_data, guild: guild_data, ch: char_d
     if not text:
         send_to_char(g, ch, "What skill do you want to become a Grand Master in?")
         return
-    skill_num = find_skill_num(g, text, SkillKind.SKILL)
-    if skill_num < 0 or skill_num >= SKILL_TABLE_SIZE:
+    skill_num = Skill.find(text)
+    if skill_num is None:
         send_to_char(g, ch, "@MThat is not a valid skill!@n\r\n")
         return
     if not _does_guild_know(g, guild, skill_num):
@@ -743,13 +666,9 @@ def _handle_grand(g: GameWorld, keeper: char_data, guild: guild_data, ch: char_d
         send_to_char(g, ch, "You need at least 1,000 practice sessions to rank up beyond 100 in a skill.\r\n")
         return
     if base == 100:
-        send_to_char(
-            g, ch, "@YYou have ascended to Grand Master in the skill, @C{}@Y.\r\n", g.spell_info[skill_num].name
-        )
+        send_to_char(g, ch, "@YYou have ascended to Grand Master in the skill, @C{}@Y.\r\n", skill_num.label)
     else:
-        send_to_char(
-            g, ch, "@YYou have ranked up in your Grand Mastery of the skill, @C{}@Y.\r\n", g.spell_info[skill_num].name
-        )
+        send_to_char(g, ch, "@YYou have ranked up in your Grand Mastery of the skill, @C{}@Y.\r\n", skill_num.label)
     char_set_skills_base(ch, skill_num, base + 1)
     char_set_practice_points(g, ch, char_get_practice_points(g, ch) - 1000)
 
@@ -764,15 +683,11 @@ _SENSE_LIMITS: tuple[tuple[Callable[[char_data], bool], int], ...] = (
 def _forgetting_along(g: GameWorld, ch: char_data) -> None:
     """A step more forgotten of what ch is trying to forget, and it gone at the fifth."""
     char_set_forgetcount(ch, char_get_forgetcount(ch) + 1)
-    if char_get_forgetcount(ch) >= 5:
-        char_set_skills_base(ch, char_get_forgeting(ch), 0)
-        send_to_char(
-            g,
-            ch,
-            "@MYou have finally forgotten what little you knew of {}@n\r\n",
-            g.spell_info[char_get_forgeting(ch)].name,
-        )
-        char_set_forgeting(ch, 0)
+    forgetting = char_get_forgeting(ch)
+    if char_get_forgetcount(ch) >= 5 and forgetting is not None:
+        char_set_skills_base(ch, forgetting, 0)
+        send_to_char(g, ch, "@MYou have finally forgotten what little you knew of {}@n\r\n", forgetting.label)
+        char_set_forgeting(ch, None)
         char_set_forgetcount(ch, 0)
         save_char(g, ch)
 
@@ -788,12 +703,12 @@ def _handle_practice(g: GameWorld, keeper: char_data, guild: guild_data, ch: cha
     if has_flag(ch, AffFlag.SHOCKED):
         send_to_char(g, ch, "You can not practice while your mind is shocked!\r\n")
         return
-    skill_num = find_skill_num(g, text, SkillKind.SKILL)
-    if skill_num < 0 or skill_num >= SKILL_TABLE_SIZE:
+    skill_num = Skill.find(text)
+    if skill_num is None:
         send_to_char(g, ch, "@MThat is not a valid skill!@n\r\n")
         return
     if until_nul(text) in ch.sensei.style:
-        skill_num = 539
+        skill_num = Skill.FIGHTING_ARTS
     if skill_num == char_get_forgeting(ch):
         send_to_char(g, ch, "You can't practice that! You are trying to forget it!@n\r\n")
         return
@@ -802,20 +717,7 @@ def _handle_practice(g: GameWorld, keeper: char_data, guild: guild_data, ch: cha
     if not _does_guild_know(g, guild, skill_num):
         _tell(g, keeper, npc_message(guild.no_such_skill, char_get_name(ch)))
         return
-    # Can the player learn the skill if the GM knows it?
-    if SkillKind.SKILL not in g.spell_info[skill_num].skilltype:
-        _tell(g, keeper, npc_message(guild.no_such_skill, char_get_name(ch)))
-        return
-    learntype = 0
-    for i in range(NUM_CLASSES):
-        learntype = max(learntype, g.spell_info[skill_num].can_learn_skill[i])
-    if learntype == SKLEARN_CANT:
-        _tell(g, keeper, npc_message(guild.no_such_skill, char_get_name(ch)))
-        return
-    if learntype not in (SKLEARN_CROSSCLASS, SKLEARN_CLASS):
-        mud_log("Unknown SKLEARN type for skill {:d} in practice", skill_num)
-        send_to_char(g, ch, "You can't learn that.\r\n")
-        return
+    learntype = SKLEARN_CROSSCLASS  # every skill's, in the old table
     highest = highest_skill_value(char_get_level(ch), learntype)
     pointcost = _calculate_skill_cost(g, ch, skill_num)
     if char_get_practice_points(g, ch) < pointcost:
@@ -836,11 +738,11 @@ def _handle_practice(g: GameWorld, keeper: char_data, guild: guild_data, ch: cha
     if (
         base >= 75
         and char_get_bonuses(ch, BONUS_MASOCHISTIC) > 0
-        and skill_num in (SKILL_PARRY, SKILL_ZANZOKEN, SKILL_DODGE, SKILL_BARRIER, SKILL_BLOCK, SKILL_TSKIN)
+        and skill_num in (Skill.PARRY, Skill.ZANZOKEN, Skill.DODGE, Skill.BARRIER, Skill.BLOCK, Skill.TOUGH_SKIN)
     ):
         send_to_char(g, ch, "You cannot increase that skill again because it would deny you the pain you enjoy.\r\n")
         return
-    if skill_num == SKILL_SENSE and any(base >= most and is_(ch) for is_, most in _SENSE_LIMITS):
+    if skill_num == Skill.SENSE and any(base >= most and is_(ch) for is_, most in _SENSE_LIMITS):
         send_to_char(g, ch, "You cannot practice that anymore.\r\n")
         return
     if base >= 100:
@@ -850,18 +752,18 @@ def _handle_practice(g: GameWorld, keeper: char_data, guild: guild_data, ch: cha
         if slot_count(ch) >= char_get_skill_slots(ch):
             send_to_char(g, ch, "You already know the maximum number of skills you can for the time being!\r\n")
             return
-        if skill_num != 539:
+        if skill_num is not Skill.FIGHTING_ARTS:
             send_to_char(g, ch, "You practice and master the basics!\r\n")
         else:
             send_to_char(g, ch, "You practice the basics of {}\r\n", ch.sensei.style)
         char_set_skills_base(ch, skill_num, base + rand_number(g, 10, 25))
         char_set_practice_points(g, ch, char_get_practice_points(g, ch) - pointcost)
-        if char_get_forgeting(ch) != 0 and char_get_skills_base(ch, char_get_forgeting(ch)) < 30:
+        forgetting = char_get_forgeting(ch)
+        # (the C++ also "stopped" forgetting skill 0 when it forgot nothing: no change)
+        if forgetting is not None and char_get_skills_base(ch, forgetting) < 30:
             _forgetting_along(g, ch)
-        elif char_get_skills_base(ch, char_get_forgeting(ch)) < 30:
-            char_set_forgeting(ch, 0)
         return
-    if skill_num != 539:
+    if skill_num is not Skill.FIGHTING_ARTS:
         send_to_char(g, ch, "You practice for a while and manage to advance your technique. ({:d})\r\n", base + 1)
     else:
         send_to_char(g, ch, "You practice the basics of {}. ({:d})\r\n", ch.sensei.style, base + 1)
@@ -869,10 +771,10 @@ def _handle_practice(g: GameWorld, keeper: char_data, guild: guild_data, ch: cha
     char_set_practice_points(g, ch, char_get_practice_points(g, ch) - pointcost)
     if char_get_skills_base(ch, skill_num) >= 100:
         send_to_char(g, ch, "You learned a lot by mastering that skill.\r\n")
-        if ch.race is Race.KONATSU and skill_num == SKILL_PARRY:
+        if ch.race is Race.KONATSU and skill_num == Skill.PARRY:
             char_set_skills_base(ch, skill_num, char_get_skills_base(ch, skill_num) + 5)
         gain_exp(g, ch, level_exp(ch, char_get_level(ch) + 1) // 20)
-    if char_get_forgeting(ch) != 0:
+    if char_get_forgeting(ch) is not None:
         _forgetting_along(g, ch)
 
 
@@ -1004,9 +906,7 @@ def _list_detailed_guild(g: GameWorld, ch: char_data, gm_nr: guild_data) -> None
     buf += str_format(" Whom will train: {}\r\n", _guild_customer_string(g, gm_nr, True))
     # now for the REAL reason why someone would want to see a Guild :)
     buf += " The GM can teach the following:\r\n"
-    buf += "".join(
-        str_format(" {} \r\n", g.spell_info[i].name) for i in range(SKILL_TABLE_SIZE) if _does_guild_know(g, gm_nr, i)
-    )
+    buf += "".join(str_format(" {} \r\n", label_of(i)) for i in range(SKILL_TABLE_SIZE) if gm_nr.skills[i])
     send_to_char(g, ch, buf)
 
 

@@ -12,10 +12,6 @@ from dataclasses import dataclass, field
 
 from dbat.consts import (
     BONUS_SOFT,
-    SKILL_BLOCK,
-    SKILL_DODGE,
-    SKILL_PARRY,
-    SKILL_STYLE,
     WEAR_WIELD1,
     WEAR_WIELD2,
     MobFlag,
@@ -54,6 +50,7 @@ from dbat.entities.character_utils import (
 from dbat.entities.flags import has_flag
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.senseis import Sensei
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data, obj_data
 from dbat.systems.combat import (
     calc_critical,
@@ -122,7 +119,7 @@ class strike_shot:
 
 @dataclass(slots=True, frozen=True, eq=False)
 class strike_attack:
-    skill: int = 0  # SKILL_
+    skill: Skill
     name: str = ""  # as the zanzoken messages name it
     damtype: int = 0  # damtype()'s number for it
     cooldown: int = 0  # handle_cooldown()
@@ -260,7 +257,7 @@ def _at_victim(s: strike_shot) -> None:
     index = check_def(g, vict)  # the victim's parry, block and dodge
     prob = roll_accuracy(g, s.ch, s.skill, False)
     perc = chance_to_hit(g, s.ch)
-    if s.ch.sensei is Sensei.KABITO and not char_is_npc(s.ch) and char_get_skills_base(s.ch, SKILL_STYLE) >= 75:
+    if s.ch.sensei is Sensei.KABITO and not char_is_npc(s.ch) and char_get_skills_base(s.ch, Skill.FIGHTING_ARTS) >= 75:
         perc = int(perc - perc * 0.2)
     index -= handle_speed(g, s.ch, vict)
     avo = index // 4
@@ -288,7 +285,7 @@ def _at_victim(s: strike_shot) -> None:
             return
         if pry > rand_number(g, 1, 140) and (not char_is_npc(vict) or not has_flag(vict, MobFlag.DUMMY)):
             act_triple(g, atk.parry, s.ch, None, vict)
-            improve_skill(g, vict, SKILL_PARRY, 0)
+            improve_skill(g, vict, Skill.PARRY, 0)
             _pay(s, s.stcost // 2)
             pcost(g, vict, 0, getEffMaxPL(g, vict) // 500)
             s.dmg = damtype(g, vict, -2, s.skill, 0)
@@ -297,7 +294,7 @@ def _at_victim(s: strike_shot) -> None:
             return
         if avoids(blk):
             act_triple(g, atk.block, s.ch, None, vict)
-            improve_skill(g, vict, SKILL_BLOCK, 0)
+            improve_skill(g, vict, Skill.BLOCK, 0)
             _pay(s, s.stcost // 2)
             pcost(g, vict, 0, getEffMaxPL(g, vict) // 500)
             s.dmg = (
@@ -307,7 +304,7 @@ def _at_victim(s: strike_shot) -> None:
             return
         if avoids(dge):
             act_triple(g, atk.dodge, s.ch, None, vict)
-            improve_skill(g, vict, SKILL_DODGE, 0)
+            improve_skill(g, vict, Skill.DODGE, 0)
             _pay(s, s.stcost // 2)
             hurt(g, 0, 0, s.ch, vict, None, 0, 0)
             return

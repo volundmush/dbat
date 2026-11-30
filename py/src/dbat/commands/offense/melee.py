@@ -6,13 +6,6 @@ from dbat.commands.command import ported
 from dbat.commands.offense.strike import LEG_THEN_ARM, perform_strike, strike_attack, strike_needs, strike_shot
 from dbat.consts import (
     POS_STANDING,
-    SKILL_ELBOW,
-    SKILL_KICK,
-    SKILL_KNEE,
-    SKILL_PUNCH,
-    SKILL_ROUNDHOUSE,
-    SKILL_STYLE,
-    SKILL_UPPERCUT,
     AffFlag,
 )
 from dbat.entities.accessors import char_get_position
@@ -24,6 +17,7 @@ from dbat.entities.character_utils import (
 from dbat.entities.flags import has_flag
 from dbat.net.messages import act_msgs, act_triple
 from dbat.senseis import Sensei
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data
 from dbat.systems.combat import handle_knockdown
 from dbat.util.asserts import nn
@@ -33,7 +27,7 @@ __all__ = ["do_elbow", "do_kick", "do_knee", "do_punch", "do_roundhouse", "do_up
 
 
 def uppercut_cooldown(s: strike_shot) -> int:
-    return 5 if s.ch.sensei is Sensei.FRIEZA and char_get_skills_base(s.ch, SKILL_STYLE) >= 75 else 7
+    return 5 if s.ch.sensei is Sensei.FRIEZA and char_get_skills_base(s.ch, Skill.FIGHTING_ARTS) >= 75 else 7
 
 
 def uppercut_knockout(s: strike_shot, where: int) -> None:
@@ -56,7 +50,7 @@ def uppercut_knockout(s: strike_shot, where: int) -> None:
 
 
 def roundhouse_cooldown(s: strike_shot) -> int:
-    return 5 if s.ch.sensei is Sensei.NAIL and char_get_skills_base(s.ch, SKILL_STYLE) >= 75 else 7
+    return 5 if s.ch.sensei is Sensei.NAIL and char_get_skills_base(s.ch, Skill.FIGHTING_ARTS) >= 75 else 7
 
 
 def roundhouse_knockdown(s: strike_shot, where: int) -> None:
@@ -70,7 +64,7 @@ def roundhouse_knockdown(s: strike_shot, where: int) -> None:
 
 
 UPPERCUT = strike_attack(
-    skill=SKILL_UPPERCUT,
+    skill=Skill.UPPERCUT,
     name="uppercut",
     damtype=5,
     stamina_share=200,
@@ -148,7 +142,7 @@ UPPERCUT = strike_attack(
 )
 
 ROUNDHOUSE = strike_attack(
-    skill=SKILL_ROUNDHOUSE,
+    skill=Skill.ROUNDHOUSE,
     name="roundhouse",
     damtype=4,
     stamina_share=180,
@@ -227,7 +221,7 @@ ROUNDHOUSE = strike_attack(
 )
 
 ELBOW = strike_attack(
-    skill=SKILL_ELBOW,
+    skill=Skill.ELBOW,
     name="elbow",
     damtype=2,
     cooldown=6,
@@ -304,7 +298,7 @@ ELBOW = strike_attack(
 )
 
 KICK = strike_attack(
-    skill=SKILL_KICK,
+    skill=Skill.KICK,
     name="kick",
     damtype=1,
     cooldown=5,
@@ -375,7 +369,7 @@ KICK = strike_attack(
 )
 
 KNEE = strike_attack(
-    skill=SKILL_KNEE,
+    skill=Skill.KNEE,
     name="knee strike",
     damtype=3,
     cooldown=6,
@@ -453,7 +447,7 @@ KNEE = strike_attack(
 )
 
 PUNCH = strike_attack(
-    skill=SKILL_PUNCH,
+    skill=Skill.PUNCH,
     name="punch",
     damtype=0,
     cooldown=4,

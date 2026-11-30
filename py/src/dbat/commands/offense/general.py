@@ -9,8 +9,6 @@ from dbat.consts import (
     NUM_OF_DIRS,
     POS_RESTING,
     PULSE_2SEC,
-    SKILL_ABSORB,
-    SKILL_SPIRITCONTROL,
     AdminFlag,
     AffFlag,
     FindFlag,
@@ -59,6 +57,7 @@ from dbat.entities.objects import obj_get_vnum
 from dbat.entities.room_utils import room_of
 from dbat.net.messages import act, act_target
 from dbat.races import Race
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data, obj_vnum, room_vnum
 from dbat.systems.combat import hurt
 from dbat.systems.fight import raw_kill, set_fighting, stop_fighting
@@ -145,7 +144,7 @@ def do_charge(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
             if getCurKI(g, ch) < ((getMaxKI(g, ch) * 0.01) * amt) + 1:
                 diff = int((((getMaxKI(g, ch) * 0.01) * amt) + 1) - getCurKI(g, ch))
             chance = 15
-            chance -= char_get_skill(ch, SKILL_SPIRITCONTROL) // 10
+            chance -= char_get_skill(ch, Skill.SPIRIT_CONTROL) // 10
             if chance < 10:
                 chance = 10
             elif chance > 15:
@@ -158,7 +157,7 @@ def do_charge(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
                 null_affect(g, ch, AffFlag.SPIRITCONTROL)
                 return
             spiritcost = int(getMaxKI(g, ch) * 0.05)
-            if char_get_skill(ch, SKILL_SPIRITCONTROL) >= 100:
+            if char_get_skill(ch, Skill.SPIRIT_CONTROL) >= 100:
                 spiritcost = int(getMaxKI(g, ch) * 0.01)
             reveal_hiding(g, ch, 0)
             send_to_char(
@@ -450,7 +449,7 @@ def do_flee(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
             absorbby = char_get_absorbby(g, ch)
             if absorbby is not None:
                 # quirk: reads the skill of whoever ch absorbs, who is no one here (the C++ crashes)
-                if axion_dice(g, 0) < char_get_skill(nn(char_get_absorbing(g, ch)), SKILL_ABSORB):
+                if axion_dice(g, 0) < char_get_skill(nn(char_get_absorbing(g, ch)), Skill.ABSORB):
                     send_to_char(
                         g, ch, "You are being held by {}, they are absorbing you!\r\n", char_get_name(absorbby)
                     )

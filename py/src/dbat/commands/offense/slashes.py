@@ -13,13 +13,6 @@ from dbat.consts import (
     BONUS_FIREPROOF,
     BONUS_SOFT,
     DTYPE_HEAD,
-    SKILL_DDSLASH,
-    SKILL_KIENZAN,
-    SKILL_PSLASH,
-    SKILL_REGENERATE,
-    SKILL_SOLARF,
-    SKILL_TSLASH,
-    SKILL_ZEN,
     WEAR_WIELD1,
     AffFlag,
     ExtraFlag,
@@ -50,6 +43,7 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.objects import obj_get_vnum
 from dbat.net.messages import act, act_msgs, act_target
 from dbat.races import Race
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data, obj_vnum
 from dbat.systems.combat import calc_critical, check_ruby, dam_eq_loc, damtype, hurt
 from dbat.systems.fight import die, group_gain, remove_limb, solo_gain
@@ -93,7 +87,7 @@ def cleave(s: ki_shot, m: cut_msgs) -> bool:
         slay(s)
     elif s.dmg > getEffMaxPL(g, vict) // 5 and (vict.race is Race.MAJIN or vict.race is Race.BIO):
         if (
-            char_get_skill(vict, SKILL_REGENERATE) > rand_number(g, 1, 101)
+            char_get_skill(vict, Skill.REGENERATE) > rand_number(g, 1, 101)
             and (getCurKI(g, vict)) >= getMaxKI(g, vict) // 40
         ):
             ki_act(s, m.regenerates)
@@ -158,11 +152,11 @@ def twin_slash_weapon(s: ki_shot) -> None:
         wlvl = 4
     elif has_flag(wobj, ExtraFlag.WEAPLVL5):
         wlvl = 5
-    if char_get_skill(s.ch, SKILL_TSLASH) >= 100:
+    if char_get_skill(s.ch, Skill.TWIN_SLASH) >= 100:
         s.dmg = int(s.dmg + (s.dmg * 0.05) * wlvl)
-    elif char_get_skill(s.ch, SKILL_TSLASH) >= 60:
+    elif char_get_skill(s.ch, Skill.TWIN_SLASH) >= 60:
         s.dmg = int(s.dmg + (s.dmg * 0.02) * wlvl)
-    elif char_get_skill(s.ch, SKILL_TSLASH) >= 40:
+    elif char_get_skill(s.ch, Skill.TWIN_SLASH) >= 40:
         s.dmg = int(s.dmg + (s.dmg * 0.01) * wlvl)
 
 
@@ -289,11 +283,11 @@ def phoenix_slash_at_object(s: ki_shot) -> bool:
 
 
 def darkness_dragon_slash_bonus(s: ki_shot) -> None:
-    if char_get_skill(s.ch, SKILL_DDSLASH) >= 100:
+    if char_get_skill(s.ch, Skill.DARKNESS_DRAGON_SLASH) >= 100:
         s.dmg = int(s.dmg + s.dmg * 0.15)
-    elif char_get_skill(s.ch, SKILL_DDSLASH) >= 60:
+    elif char_get_skill(s.ch, Skill.DARKNESS_DRAGON_SLASH) >= 60:
         s.dmg = int(s.dmg + s.dmg * 0.10)
-    elif char_get_skill(s.ch, SKILL_DDSLASH) >= 40:
+    elif char_get_skill(s.ch, Skill.DARKNESS_DRAGON_SLASH) >= 40:
         s.dmg = int(s.dmg + s.dmg * 0.05)
 
 
@@ -302,15 +296,15 @@ def darkness_dragon_slash_blind(s: ki_shot) -> None:
         act(s.g, "@mYou are struck blind temporarily!@n", True, nn(s.vict), None, None, act_target(act_to.actor))
         act(s.g, "@c$n@m is struck blind by the attack!@n", True, nn(s.vict), None, None, act_target(act_to.room))
         duration = 1
-        assign_affect(s.g, nn(s.vict), AffFlag.BLIND, SKILL_SOLARF, duration, 0, 0, 0, 0, 0, 0)
+        assign_affect(s.g, nn(s.vict), AffFlag.BLIND, Skill.SOLAR_FLARE, duration, 0, 0, 0, 0, 0, 0)
 
 
 def kienzan_bonus(s: ki_shot) -> None:
-    if char_get_skill(s.ch, SKILL_KIENZAN) >= 100:
+    if char_get_skill(s.ch, Skill.KIENZAN) >= 100:
         s.dmg = int(s.dmg + s.dmg * 0.25)
-    elif char_get_skill(s.ch, SKILL_KIENZAN) >= 60:
+    elif char_get_skill(s.ch, Skill.KIENZAN) >= 60:
         s.dmg = int(s.dmg + s.dmg * 0.15)
-    elif char_get_skill(s.ch, SKILL_KIENZAN) >= 40:
+    elif char_get_skill(s.ch, Skill.KIENZAN) >= 40:
         s.dmg = int(s.dmg + s.dmg * 0.05)
 
 
@@ -410,7 +404,7 @@ def kienzan_strike(s: ki_shot, where: int) -> bool:
 
 
 TWIN_SLASH = ki_attack(
-    skill=SKILL_TSLASH,
+    skill=Skill.TWIN_SLASH,
     name="Twin Slash",
     damtype=19,
     attperc=0.125,
@@ -479,7 +473,7 @@ TWIN_SLASH = ki_attack(
 )
 
 PHOENIX_SLASH = ki_attack(
-    skill=SKILL_PSLASH,
+    skill=Skill.PHOENIX_SLASH,
     name="Phoenix Slash",
     damtype=37,
     attperc=0.3,
@@ -551,7 +545,7 @@ PHOENIX_SLASH = ki_attack(
 )
 
 DARKNESS_DRAGON_SLASH = ki_attack(
-    skill=SKILL_DDSLASH,
+    skill=Skill.DARKNESS_DRAGON_SLASH,
     name="Darkness Dragon Slash",
     damtype=30,
     attperc=0.2,
@@ -620,7 +614,7 @@ DARKNESS_DRAGON_SLASH = ki_attack(
 )
 
 KIENZAN = ki_attack(
-    skill=SKILL_KIENZAN,
+    skill=Skill.KIENZAN,
     name="Kienzan",
     damtype=25,
     attperc=0.125,
@@ -684,7 +678,7 @@ KIENZAN = ki_attack(
 )
 
 ZEN = ki_attack(
-    skill=SKILL_ZEN,
+    skill=Skill.ZEN_BLADE_STRIKE,
     name="Zen Blade Strike",
     damtype=54,
     attperc=0.2,

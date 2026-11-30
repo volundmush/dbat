@@ -74,6 +74,7 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.flags import set_flag
 from dbat.races import Race
+from dbat.skills import Ability, Skill
 from dbat.structs import GameWorld, affected_type, char_data
 from dbat.util.log import mud_log
 
@@ -140,7 +141,9 @@ def aff_apply_modify(g: GameWorld, ch: char_data, loc: int, mod: int, spec: int,
     elif loc == APPLY_TURN_LEVEL:
         char_set_tlevel(g, ch, char_get_tlevel(g, ch) + mod)
     elif loc == APPLY_SKILL:
-        char_set_skills_mod(ch, spec, char_get_skills_mod(ch, spec) + mod)
+        skill = Skill.by_id(spec)  # (a number that's no skill changes nothing a character keeps)
+        if skill is not None:
+            char_set_skills_mod(ch, skill, char_get_skills_mod(ch, skill) + mod)
     elif loc == APPLY_ALL_STATS:
         _add_all(ch, mod)
     elif (
@@ -180,11 +183,11 @@ def affect_checked_specific(location: int, specific: int) -> int:
 
 
 def affect_is_loadable(af: affected_type) -> bool:
-    """Whether a saved affect is one that can be: a skill there is, an affect bit there is, a location there is, and a
-    modifier too small to overflow a stat."""
+    """Whether a saved affect is one that can be: a skill or spell there is, an affect bit there is, a location there
+    is, and a modifier too small to overflow a stat."""
     max_loaded_modifier = 100000000  # far past any real one, and too small to overflow a stat
     return (
-        0 <= af.type < SKILL_TABLE_SIZE
+        af.type is not None
         and af.bitvector.bit < AffFlag.count()
         and 0 <= af.location <= APPLY_ALL_STATS
         and abs(af.modifier) <= max_loaded_modifier
@@ -268,14 +271,14 @@ def affect_remove(g: GameWorld, ch: char_data, af: affected_type) -> None:
         char_unlink_from_affect_list(g, ch)
 
 
-def affect_from_char(g: GameWorld, ch: char_data, type_: int) -> None:
+def affect_from_char(g: GameWorld, ch: char_data, type_: Ability) -> None:
     """Calls affect_remove() with every affect of ch's of spelltype type_."""
     for hjp in list(ch.affected):
         if hjp.type == type_:
             affect_remove(g, ch, hjp)
 
 
-def affected_by_spell(ch: char_data, type_: int) -> bool:
+def affected_by_spell(ch: char_data, type_: Ability) -> bool:
     """Whether ch is affected by a spell (SPELL_XXX)."""
     return any(hjp.type == type_ for hjp in ch.affected)
 

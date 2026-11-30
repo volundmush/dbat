@@ -60,6 +60,7 @@ from dbat.io.reader import ascii_flags, c_atol, fields, scan_ints, text_reader
 from dbat.io.writer import text_writer
 from dbat.olc.genolc import flag_letters, genolc_zone_bottom, in_save_list, remove_from_save_list
 from dbat.olc.genzon import create_world_index
+from dbat.skills import ability_by_id
 from dbat.structs import GameWorld, affected_type, char_data, zone_data
 from dbat.systems.races import get_size, set_height_and_weight_by_race
 from dbat.util.ctype import is_space, to_upper
@@ -83,7 +84,7 @@ def _affect(g: GameWorld, mob: char_data, value: str, number: int) -> None:
     scan_ints(value, n)
     if n[0] <= 0:
         return
-    af = affected_type(type=n[0], duration=n[1], modifier=n[2], location=n[3])
+    af = affected_type(type=ability_by_id(n[0]), duration=n[1], modifier=n[2], location=n[3])
     bit = AffFlag.from_bit(n[4])  # a number past the affects isn't loaded
     af.bitvector = bit if bit is not None else AffFlag.DONTUSE
     af.specific = affect_checked_specific(n[3], n[5])

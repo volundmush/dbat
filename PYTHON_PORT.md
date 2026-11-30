@@ -1420,6 +1420,99 @@ if ch.race is Race.SAIYAN and ch.sensei is Sensei.BARDOCK: ...
   (7,720 cases), apart from Human's impossible tiers (0, 5–7), which said
   nothing and now say the "go tell an admin" line every other race did.
 
+### 8.7 Skills and spells as enums (`[DECIDED]`, 2026-11-30)
+
+Skills and spells are two `enum.Enum` families now (`dbat/skills.py`), each
+member carrying the data the game reads; the 600-slot `g.spell_info` table and
+its 256 `spello()`/`skillo()` calls are gone.
+
+```python
+from dbat.skills import Skill, Spell
+
+class Skill(_Ability):
+    TOUGH_SKIN = 406, "tough skin", SkillFlag.STRMOD | SkillFlag.ARMORALL
+    ...
+
+char_get_skill(ch, Skill.ZANZOKEN); Skill.TOUGH_SKIN.label; Skill.find("zan")
+```
+
+- **Decided:** `enum.Enum`, not IntEnum (pyright finds every mix-up of a
+  number and a skill); two families, `Skill` (154, numbers 400-557) and
+  `Spell` (91, under 400; most are the d20 game's), with `type Ability = Skill
+  | Spell` for what an affect comes from; readable member names, made from the
+  labels (`SKILL_TSKIN` is `Skill.TOUGH_SKIN`, `SKILL_REPAIR` `Skill.FIX`,
+  `SPELL_PARALYZE` `Spell.STONE`, `SPELL_DG_AFFECT` `Spell.SCRIPT_INFLICTED`).
+  The name players see is `.label` (`.name` is Enum's own); `.id` is the
+  files' number.
+- **Lookups:** `Skill.by_id(n)`, `ability_by_id(n)` (the numbers don't
+  overlap), `Skill.find(name)`/`Spell.find(name)` (find_skill_num's rule: the
+  first by number whose label the name abbreviates, word by word), and for
+  numbers from files and menus, `label_of(n)` (the old table's label, "!UNUSED!"
+  for one it never filled), `is_spell(n)` and `skill_name(n)`.
+- **What a member keeps:** only what something read. A skill: its label and
+  flags. A spell: targets, routines, violent, save flags, wear-off message and
+  spell level. Never read, and gone: mana and ki costs, school, domain, minimum
+  levels, races' and classes' learnability (every entry's was "cross-class",
+  so guild.py's checks of it were always true), position, components.
+- **The table's leftovers kept as they behaved:**
+  - names come from the table as built, the last registration winning (the
+    C++ registered `SKILL_POISON` four times: "poison", "dark metamorphosis",
+    "healing glow", "poison");
+  - `Spell.POISON` (33), `Spell.STONESKIN` and `Spell.GROUP_RECALL` were never
+    filled (poison's entry went under `SKILL_POISON`'s number), but the code
+    uses them as affect types: members labelled "!UNUSED!", with no data,
+    which `find()` skips;
+  - the languages (`SKILL_LANG_COMMON`, 141, and the rest) are numbers below
+    the skills', which a character's skills never held: `char_get_language()`
+    is 0, as every lookup of one was, and the C++'s setting of 141 at start is
+    noted where it was;
+  - the `ART_*` numbers (1000 and up) were past the table, so their branches
+    in the spell routines never ran: gone, noted.
+- **The edges keep the numbers:** the pfiles (`Skil`/`SklB`, the affects,
+  `Forg`), the mob and world files (an exit's skill check, a mob's affects, a
+  magic item's spells, an object apply's `specific`), the guild files and
+  gedit's menus (a guild's list stays by number), oedit's spell menus, DG
+  (`%spell%`, `%actor.skill(...)%`, `dg_cast`), the statedump and copyover.
+  Raw numbers in the code are named now (`attack_skills`, the majin and
+  hoshijin lists, the perfectable skills, 425, 440, 481, 497, 498, 530, 531,
+  539); `attack_skills` moved from `consts` to `systems/combat.py`. A ki ball's
+  `kitype`, the skill being forgotten and an exit's `dcskill` are `Skill | None`.
+- **Casting:** `call_magic()` takes a `Spell`, or a magic item's number: past
+  the old table nothing happens; within it the cast triggers fire with the
+  number and, for no spell, nothing more, as the table's empty entry did.
+- **Behaviour change, reviewed:** a pfile skill numbered 400-599 that no skill
+  has (only one real file has any: an odd one listing every number from 9 to
+  1000) is dropped as the file is read, with a SYSERR line, where it was kept
+  and written back; an affect (in a pfile or a mob file) of a number that is no
+  skill or spell is not loaded, as an impossible one already wasn't (no real
+  file has one). Immortals were also given 100 in those numbers; nothing showed
+  it.
+- **Removed:** `g.spell_info` and `spell_info_type`, `mag_assign_spells()`
+  with `spello()`/`skillo()`, `find_skill_num()`, `skill_type()`, the 157
+  `SKILL_*` and 102 `SPELL_*`/`ART_*`/`ABIL_*` constants (`consts/skills.py`
+  keeps only `SKILL_FIRST` and `SKILL_TABLE_SIZE`, the files' range; the
+  `SKILL_LANG_*` languages stay), `unused_spellname` (`UNUSED_LABEL`) and the
+  unreachable `art_abundant_step()`.
+- **Verified:** every check identical (the quick and slow suites, the
+  statedump, the live server) but for the change above: the real data's odd
+  pfile (its 46 numbers logged and dropped) and the bot's characters, which
+  rolled skills in every number and kept those no skill has (954 cases differ
+  only in saved files' hashes, 48 also in the state fingerprint or a saved
+  file's diff line numbers, no message or result), and the techniques' test
+  characters, given every number from the scenes (`for i in range(400, 560)`)
+  or as immortals (the victim's file 46 lines shorter in every case, no
+  message or result); the three references re-recorded. The scenes (shared
+  with the C++) pass skills as numbers: the scene runner turns a number into
+  the member a parameter wants, 0 into none where it takes none, and leaves
+  out a call for a number no skill has.
+- **Speed:** pulses on the real world (10 players, 3,000) a mean of 3.46 ms,
+  31 over 100 ms, worst 506 ms (3.58, 31, 510 before).
+- **Tools:** `tools/gen_skill_enums.py` wrote the enums from the built table
+  and the rename table (`C_NAMES`, which the scene files' C++ names go
+  through); `tools/skills_codemod.py` renamed the uses; pyright found the
+  rest. A test checked every member against the table, number by number,
+  before it went, and `find()` against `find_skill_num()`.
+
 ## 9. Phases
 
 
@@ -3425,3 +3518,5 @@ Traps met while porting the commands (P5):
 | 2026-11-29 | Flags as `enum.Flag` families (§8.5): `RoomFlag.DARK`, members `NAME = bit, label, description`, names-based form by lowercased member names, one generic `set_flag()` for entities. |
 | 2026-11-30 | Races and senseis as classes (§8.6): `Race.SAIYAN`, one shared instance each, ids only for the legacy files; `partial_match()` as the general matcher, case-insensitive. |
 | 2026-11-30 | The 16 legacy sensei ids fold into Commoner; the Shadowdancers' throw and double experience dropped (the Shrouded Assassins are unused). Chargen and `mimic` match partial names. |
+| 2026-11-30 | Skills and spells as `enum.Enum` families (§8.7): `Skill` and `Spell`, data on the members, `g.spell_info` gone; readable member names from the labels (`Skill.TOUGH_SKIN`); ids only at the file and script edges. |
+| 2026-11-30 | A pfile skill numbered 400-599 that no skill has is dropped with a SYSERR line (one real file had any). |

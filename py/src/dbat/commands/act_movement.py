@@ -54,13 +54,6 @@ from dbat.consts import (
     SECT_FLYING,
     SECT_SPACE,
     SECT_WATER_NOSWIM,
-    SKILL_ABSORB,
-    SKILL_BARRIER,
-    SKILL_CONCENTRATION,
-    SKILL_FOCUS,
-    SKILL_HIDE,
-    SKILL_MOVE_SILENTLY,
-    SKILL_OPEN_LOCK,
     UP,
     VAL_DOOR_DCLOCK,
     VAL_HATCH_DEST,
@@ -233,6 +226,7 @@ from dbat.olc.genzon import find_zone_by_thing
 from dbat.olc.oasis_copy import buildwalk
 from dbat.races import Race
 from dbat.senseis import Sensei
+from dbat.skills import Skill
 from dbat.structs import (
     GameWorld,
     char_data,
@@ -764,14 +758,14 @@ def do_simple_move(g: GameWorld, ch: char_data, dir_: int, need_specials_check: 
     need_movement = _walk_cost(g, ch)
     # Stealth increases your move cost, less if you are good at it
     if has_flag(ch, AffFlag.HIDE):
-        need_movement = need_movement * (2 if roll_skill(g, ch, SKILL_HIDE) > 15 else 4)
+        need_movement = need_movement * (2 if roll_skill(g, ch, Skill.HIDE) > 15 else 4)
     if has_flag(ch, AffFlag.SNEAK):
-        need_movement = int(need_movement * (1.2 if roll_skill(g, ch, SKILL_MOVE_SILENTLY) > 15 else 2))
+        need_movement = int(need_movement * (1.2 if roll_skill(g, ch, Skill.MOVE_SILENTLY) > 15 else 2))
 
     flight_cost = 0
     if has_flag(ch, AffFlag.FLYING) and ch.race is not Race.ANDROID:
-        concentration = char_get_skill(ch, SKILL_CONCENTRATION)
-        focus = char_get_skill(ch, SKILL_FOCUS)
+        concentration = char_get_skill(ch, Skill.CONCENTRATION)
+        focus = char_get_skill(ch, Skill.FOCUS)
         if not concentration and not focus:
             flight_cost = getMaxKI(g, ch) // 100
         elif concentration and not focus:
@@ -798,14 +792,14 @@ def do_simple_move(g: GameWorld, ch: char_data, dir_: int, need_specials_check: 
 
     # Check if the character needs a skill check to go that way.
     ex = nn(char_get_exit(g, ch, dir_))
-    if ex.dcskill != 0:
+    if ex.dcskill is not None:
         if ex.dcmove > roll_skill(g, ch, ex.dcskill):
-            send_to_char(g, ch, "Your skill in {} isn't enough to move that way!\r\n", g.spell_info[ex.dcskill].name)
+            send_to_char(g, ch, "Your skill in {} isn't enough to move that way!\r\n", ex.dcskill.label)
             # A failed skill check still spends the movement points!
             if not has_flag(ch, AdminFlag.WALKANYWHERE) and not char_is_npc(ch) and not has_flag(ch, AffFlag.FLYING):
                 decCurST(g, ch, need_movement, 0)
             return False
-        send_to_char(g, ch, "Your skill in {} aids in your movement.\r\n", g.spell_info[ex.dcskill].name)
+        send_to_char(g, ch, "Your skill in {} aids in your movement.\r\n", ex.dcskill.label)
 
     if has_flag(room_of(g, ch.in_room), RoomFlag.ATRIUM) and not House_can_enter(g, ch, to_room()):
         send_to_char(g, ch, "That's private property -- no trespassing!\r\n")
@@ -863,14 +857,14 @@ def do_simple_move(g: GameWorld, ch: char_data, dir_: int, need_specials_check: 
 
     if has_flag(ch, AffFlag.SNEAK) and not char_is_npc(ch):
         buf2 = str_format("$n sneaks {}.", dirs[dir_])
-        if char_get_skill(ch, SKILL_MOVE_SILENTLY):
-            improve_skill(g, ch, SKILL_MOVE_SILENTLY, 0)
+        if char_get_skill(ch, Skill.MOVE_SILENTLY):
+            improve_skill(g, ch, Skill.MOVE_SILENTLY, 0)
         elif slot_count(ch) + 1 > char_get_skill_slots(ch):
             send_to_char(g, ch, "@RYour skill slots are full. You can not learn Move Silently.\r\n")
             set_flag(ch, AffFlag.SNEAK, False)
         else:
             send_to_char(g, ch, "@GYou learn the very basics of moving silently.@n\r\n")
-            char_set_skills_base(ch, SKILL_MOVE_SILENTLY, rand_number(g, 5, 10))
+            char_set_skills_base(ch, Skill.MOVE_SILENTLY, rand_number(g, 5, 10))
             act(g, buf2, True, ch, None, None, act_target(act_to.room, sneak_resist=True))
             if char_get_aff_abils_dex(ch) < rand_number(g, 1, 30):
                 char_set_wait(ch, PULSE_1SEC)
@@ -945,8 +939,8 @@ def do_simple_move(g: GameWorld, ch: char_data, dir_: int, need_specials_check: 
         if (
             has_flag(ch, AffFlag.SNEAK)
             and not char_is_npc(ch)
-            and char_get_skill(ch, SKILL_MOVE_SILENTLY)
-            and char_get_skill(ch, SKILL_MOVE_SILENTLY) < rand_number(g, 1, 101)
+            and char_get_skill(ch, Skill.MOVE_SILENTLY)
+            and char_get_skill(ch, Skill.MOVE_SILENTLY) < rand_number(g, 1, 101)
         ):
             send_to_char(g, ch, "@wYou make a noise as you arrive and are no longer sneaking!@n\r\n")
             act(
@@ -1016,7 +1010,7 @@ def perform_move(g: GameWorld, ch: char_data, dir_: int, need_specials_check: bo
         return False
 
     if not has_flag(ch, AffFlag.SNEAK) or (
-        has_flag(ch, AffFlag.SNEAK) and char_get_skill(ch, SKILL_MOVE_SILENTLY) < axion_dice(g, 0)
+        has_flag(ch, AffFlag.SNEAK) and char_get_skill(ch, Skill.MOVE_SILENTLY) < axion_dice(g, 0)
     ):
         reveal_hiding(g, ch, 0)
 
@@ -1140,7 +1134,7 @@ def _overcharged(g: GameWorld, ch: char_data) -> bool:
     return any(
         charge >= ki * frm
         and (below < 0 or charge < ki * below)
-        and char_get_skill(ch, SKILL_CONCENTRATION) < concentration
+        and char_get_skill(ch, Skill.CONCENTRATION) < concentration
         for frm, below, concentration in _CHARGE_LIMITS
     )
 
@@ -1268,7 +1262,7 @@ def do_move(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         return
     absorbby = char_get_absorbby(g, ch)
     if absorbby is not None:
-        if axion_dice(g, 0) < char_get_skill(absorbby, SKILL_ABSORB):
+        if axion_dice(g, 0) < char_get_skill(absorbby, Skill.ABSORB):
             send_to_char(g, ch, "You are being held by {}, they are absorbing you!\r\n", char_get_name(absorbby))
             send_to_char(g, absorbby, "{} struggles in your grasp!\r\n", char_get_name(ch))
             char_set_wait(ch, PULSE_2SEC)
@@ -1624,7 +1618,7 @@ def _ok_pick(
     if scmd != SCMD_PICK:
         return True
     # PICKING_LOCKS is not an untrained skill
-    if not char_get_skill(ch, SKILL_OPEN_LOCK):
+    if not char_get_skill(ch, Skill.OPEN_LOCK):
         send_to_char(g, ch, "You have no idea how!\r\n")
         return False
     if not any(
@@ -1638,7 +1632,7 @@ def _ok_pick(
     if hatch is not None and obj_get_type_flag(hatch) in (ITEM_HATCH, ITEM_VEHICLE):
         send_to_char(g, ch, "No picking ship hatches.\r\n")
         return False
-    skill_lvl = roll_skill(g, ch, SKILL_OPEN_LOCK)
+    skill_lvl = roll_skill(g, ch, Skill.OPEN_LOCK)
     if dclock == 0:
         dclock = rand_number(g, 1, 101)
 
@@ -2225,7 +2219,7 @@ def do_fly(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) ->
     if not char_is_npc(ch) and has_flag(ch, PlayerFlag.PILOTING):
         send_to_char(g, ch, "You are busy piloting a ship!\r\n")
         return
-    if not char_is_npc(ch) and char_get_skill(ch, SKILL_FOCUS) < 30 and ch.race is not Race.ANDROID:
+    if not char_is_npc(ch) and char_get_skill(ch, Skill.FOCUS) < 30 and ch.race is not Race.ANDROID:
         send_to_char(g, ch, "You do not have enough focus to hold yourself aloft.\r\n")
         send_to_char(g, ch, "@wOOC@D: @WYou need the skill Focus at @m30@W.@n\r\n")
         return
@@ -2429,7 +2423,7 @@ def do_rest(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         send_to_char(g, ch, "You are inside a healing tank!\r\n")
         return
     if has_flag(ch, AffFlag.SANCTUARY):
-        if char_get_skill(ch, SKILL_BARRIER):
+        if char_get_skill(ch, Skill.BARRIER):
             send_to_char(g, ch, "You have a barrier around you and can't rest.\r\n")
             return
         char_set_barrier(ch, 0)
@@ -2510,7 +2504,7 @@ def do_sleep(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         send_to_char(g, ch, "You are busy powering up!\r\n")
         return
     if has_flag(ch, AffFlag.SANCTUARY):
-        if char_get_skill(ch, SKILL_BARRIER) > 0:
+        if char_get_skill(ch, Skill.BARRIER) > 0:
             send_to_char(g, ch, "You have a barrier around you and can't sleep.\r\n")
             return
         char_set_barrier(ch, 0)

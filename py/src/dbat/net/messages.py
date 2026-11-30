@@ -10,11 +10,6 @@ from dbat.consts import (
     CON_PLAYING,
     MAX_STRING_LENGTH,
     POS_SLEEPING,
-    SKILL_BALANCE,
-    SKILL_EAVESDROP,
-    SKILL_HIDE,
-    SKILL_MOVE_SILENTLY,
-    SKILL_SPOT,
     AffFlag,
     MobTrig,
     PlayerFlag,
@@ -29,6 +24,7 @@ from dbat.entities.iterate import each_desc
 from dbat.entities.room_utils import room_of
 from dbat.net.output import write_to_output
 from dbat.races import Race
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data, descriptor_data, obj_data
 from dbat.util.formatting import str_format
 from dbat.util.rng import rand_number
@@ -72,7 +68,7 @@ def send_to_room(g: GameWorld, room: room_vnum | None, text: str) -> None:
             write_to_output(g, d, str_format("@c-----@CArena@c-----@n\r\n{}\r\n@c-----@CArena@c-----@n\r\n", text))
         if ch.listenroom is not None and ch.listenroom.value > 0:
             roll = rand_number(g, 1, 101)
-            if ch.listenroom == room and char_get_skill(ch, SKILL_EAVESDROP) > roll:
+            if ch.listenroom == room and char_get_skill(ch, Skill.EAVESDROP) > roll:
                 write_to_output(g, d, str_format("-----Eavesdrop-----\r\n{}\r\n-----Eavesdrop-----\r\n", text))
 
 
@@ -255,7 +251,7 @@ def _perform_act(g: GameWorld, orig: str, ch: char_data | None, obj: obj_data | 
     g.last_act_message = message
 
 
-def _roll_skill(g: GameWorld, ch: char_data, snum: int) -> int:
+def _roll_skill(g: GameWorld, ch: char_data, snum: Skill) -> int:
     from dbat.systems.spells import roll_skill
 
     return roll_skill(g, ch, snum)
@@ -295,17 +291,17 @@ def act(
         return None
 
     if target.sneak_resist and ch is not None and has_flag(ch, AffFlag.SNEAK):
-        dcval = _roll_skill(g, ch, SKILL_MOVE_SILENTLY)  # How difficult to counter?
-        if char_get_skill(ch, SKILL_BALANCE):
-            dcval += char_get_skill(ch, SKILL_BALANCE) // 10
+        dcval = _roll_skill(g, ch, Skill.MOVE_SILENTLY)  # How difficult to counter?
+        if char_get_skill(ch, Skill.BALANCE):
+            dcval += char_get_skill(ch, Skill.BALANCE) // 10
         if ch.race is Race.MUTANT and (ch.genome[0] == 5 or ch.genome[1] == 5):
             dcval += 10
-        resskill = SKILL_SPOT  # Skill used to resist
+        resskill = Skill.SPOT  # Skill used to resist
     elif target.hide_resist and ch is not None and has_flag(ch, AffFlag.HIDE):
-        dcval = _roll_skill(g, ch, SKILL_HIDE)
-        if char_get_skill(ch, SKILL_BALANCE):
-            dcval += char_get_skill(ch, SKILL_BALANCE) // 10
-        resskill = SKILL_SPOT
+        dcval = _roll_skill(g, ch, Skill.HIDE)
+        if char_get_skill(ch, Skill.BALANCE):
+            dcval += char_get_skill(ch, Skill.BALANCE) // 10
+        resskill = Skill.SPOT
 
     g.dg_act_check = int(not target.no_trig)
 
@@ -370,9 +366,9 @@ def act(
                 if not resskill or _roll_skill(g, dc, resskill) >= dcval:
                     eavesdrop = str_format("-----Eavesdrop-----\r\n{}\r\n-----Eavesdrop-----\r\n", str_)
                     if (
-                        ch is not None and dc.listenroom == ch.in_room and char_get_skill(dc, SKILL_EAVESDROP) > roll
+                        ch is not None and dc.listenroom == ch.in_room and char_get_skill(dc, Skill.EAVESDROP) > roll
                     ) or (
-                        obj is not None and dc.listenroom == obj.in_room and char_get_skill(dc, SKILL_EAVESDROP) > roll
+                        obj is not None and dc.listenroom == obj.in_room and char_get_skill(dc, Skill.EAVESDROP) > roll
                     ):
                         _perform_act(g, eavesdrop, ch, obj, vict_obj, dc)
 
@@ -438,7 +434,7 @@ def send_to_planet(g: GameWorld, type_: int, planet: RoomFlag, text: str) -> Non
             continue
         if not char_is_awake(tch) or not has_flag(room_of(g, tch.in_room), planet):
             continue
-        if type_ == 0 or (char_is_outside(g, tch) and char_get_skill(tch, SKILL_SPOT) >= axion_dice(g, -5)):
+        if type_ == 0 or (char_is_outside(g, tch) and char_get_skill(tch, Skill.SPOT) >= axion_dice(g, -5)):
             write_to_output(g, i, text)
 
 

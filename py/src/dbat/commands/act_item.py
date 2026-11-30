@@ -75,12 +75,6 @@ from dbat.consts import (
     SECT_UNDERWATER,
     SECT_WATER_NOSWIM,
     SECT_WATER_SWIM,
-    SKILL_APPRAISE,
-    SKILL_BUILD,
-    SKILL_GARDENING,
-    SKILL_SURVIVAL,
-    SKILL_WELLSPRING,
-    SPELL_POISON,
     THIRST,
     VAL_ALL_HEALTH,
     VAL_ARMOR_SKILL,
@@ -291,6 +285,7 @@ from dbat.entities.room_utils import (
 from dbat.name_table import type_name
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
+from dbat.skills import Skill, Spell, label_of
 from dbat.structs import (
     GameWorld,
     affected_type,
@@ -612,7 +607,7 @@ def _harvest_plant(g: GameWorld, ch: char_data, plant: obj_data) -> None:
     if soil is not None:
         reward += soil[1]
         send_to_char(g, ch, soil[2])
-    skill = nn(_bounty_of(_SKILL_BOUNTY, char_get_skill(ch, SKILL_GARDENING)))
+    skill = nn(_bounty_of(_SKILL_BOUNTY, char_get_skill(ch, Skill.GARDENING)))
     reward += skill[1]
     send_to_char(g, ch, skill[2])
 
@@ -679,12 +674,12 @@ def _carried(g: GameWorld, ch: char_data, vnum: obj_vnum, working: bool) -> obj_
 
 def _knows_gardening(g: GameWorld, ch: char_data) -> bool:
     """False when ch has no gardening and no room to learn it."""
-    if char_get_skill(ch, SKILL_GARDENING):
+    if char_get_skill(ch, Skill.GARDENING):
         return True
     if slot_count(ch) + 1 > char_get_skill_slots(ch):
         send_to_char(g, ch, "You need additional skill slots to pick up the skill linked with this.\r\n")
         return False
-    char_set_skills_base(ch, SKILL_GARDENING, rand_number(g, 8, 16))
+    char_set_skills_base(ch, Skill.GARDENING, rand_number(g, 8, 16))
     send_to_char(g, ch, "@GYou learn the very basics of gardening.\r\n")
     return True
 
@@ -738,7 +733,7 @@ def _collect_soil(g: GameWorld, ch: char_data) -> None:
 def _worked(g: GameWorld, ch: char_data) -> None:
     """Every bit of gardening done ends so."""
     char_set_wait(ch, PULSE_3SEC)
-    improve_skill(g, ch, SKILL_GARDENING, 0)
+    improve_skill(g, ch, Skill.GARDENING, 0)
 
 
 @dataclass(slots=True)
@@ -955,7 +950,7 @@ def do_garden(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
             return
 
     t = _tending(
-        g, ch, obj, int((getMaxST(g, ch) * 0.005) + rand_number(g, 50, 150)), char_get_skill(ch, SKILL_GARDENING)
+        g, ch, obj, int((getMaxST(g, ch) * 0.005) + rand_number(g, 50, 150)), char_get_skill(ch, Skill.GARDENING)
     )
     if getCurST(g, ch) < t.cost:
         send_to_char(g, ch, "@WYou need at least @G{}@W stamina to garden.\r\n", add_commas(t.cost))
@@ -1568,18 +1563,18 @@ def _appraisal(g: GameWorld, ch: char_data, lot: obj_data) -> None:
         if aff.location == APPLY_FEAT:
             send_to_char(g, ch, " ({})", g.feat_list[aff.specific].name)
         elif aff.location == APPLY_SKILL:
-            send_to_char(g, ch, " ({})", g.spell_info[aff.specific].name)
+            send_to_char(g, ch, " ({})", label_of(aff.specific))
     send_to_char(g, ch, "@n" if found_bonus else " None@n")
     send_to_char(g, ch, "\n@GSpecial     @W:@w {}\n", (obj_get_bitvector(lot).label_list() or "None "))
     send_to_char(g, ch, "@c------------------------------------------------------------------------\n")
 
 
 def _appraise(g: GameWorld, ch: char_data, lot: obj_data) -> None:
-    if not char_get_skill(ch, SKILL_APPRAISE):
+    if not char_get_skill(ch, Skill.APPRAISE):
         send_to_char(g, ch, "You are unskilled at appraising.\r\n")
         return
-    improve_skill(g, ch, SKILL_APPRAISE, 1)
-    if char_get_skill(ch, SKILL_APPRAISE) < rand_number(g, 1, 101):
+    improve_skill(g, ch, Skill.APPRAISE, 1)
+    if char_get_skill(ch, Skill.APPRAISE) < rand_number(g, 1, 101):
         send_to_char(
             g, ch, "You look at the images for {} and fail to perceive its worth..\r\n", obj_get_short_description(lot)
         )
@@ -1749,13 +1744,13 @@ def _truffle_touch(g: GameWorld, ch: char_data, made: obj_data) -> None:
 
 def _quality(g: GameWorld, ch: char_data, made: obj_data) -> None:
     """The made thing's worth, by how well it was made."""
-    if ch.race is not Race.TRUFFLE and axion_dice(g, 8) > char_get_skill(ch, SKILL_BUILD):
+    if ch.race is not Race.TRUFFLE and axion_dice(g, 8) > char_get_skill(ch, Skill.BUILD):
         send_to_char(g, ch, "@yYou've made an inferior product. Its value will be somewhat less.@n\r\n")
         obj_set_cost(made, int(obj_get_cost(made) - (obj_get_cost(made) * 0.25)))
-    elif ch.race is Race.TRUFFLE and axion_dice(g, 18) > char_get_skill(ch, SKILL_BUILD):
+    elif ch.race is Race.TRUFFLE and axion_dice(g, 18) > char_get_skill(ch, Skill.BUILD):
         send_to_char(g, ch, "@yYou've made an inferior product. Its value will be somewhat less.@n\r\n")
         obj_set_cost(made, int(obj_get_cost(made) - (obj_get_cost(made) * 0.12)))
-    elif int(ch.race is Race.TRUFFLE) < char_get_skill(ch, SKILL_BUILD):  # quirk: whether a truffle, against the skill
+    elif int(ch.race is Race.TRUFFLE) < char_get_skill(ch, Skill.BUILD):  # quirk: whether a truffle, against the skill
         send_to_char(g, ch, "@YYou've made an excellent product. Its value will be somewhat more.@n\r\n")
         obj_set_cost(made, int(obj_get_cost(made) + (obj_get_cost(made) * 0.12)))
 
@@ -1804,10 +1799,10 @@ def do_assemble(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
         send_to_char(g, ch, "You can't do that in space.")
         return
     campfire = str_eq_nocase(text, "campfire")
-    if not char_get_skill(ch, SKILL_SURVIVAL) and campfire:
+    if not char_get_skill(ch, Skill.SURVIVAL) and campfire:
         send_to_char(g, ch, "You know nothing about building campfires.\r\n")
         return
-    if ("Signal" in text or "signal" in text) and char_get_skill(ch, SKILL_BUILD) < 70:
+    if ("Signal" in text or "signal" in text) and char_get_skill(ch, Skill.BUILD) < 70:
         send_to_char(g, ch, "You need at least a build skill level of 70.\r\n")
         return
 
@@ -1825,15 +1820,15 @@ def do_assemble(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
             send_to_char(g, ch, "This area will not allow a fire to burn properly.\r\n")
             return
         roll += axion_dice(g, 0)
-        improve_skill(g, ch, SKILL_BUILD, 1)
-        if char_get_skill(ch, SKILL_BUILD) <= roll:
+        improve_skill(g, ch, Skill.BUILD, 1)
+        if char_get_skill(ch, Skill.BUILD) <= roll:
             if m.botch("but mess up royally!"):
                 assemblyCheckComponents(g, m.vnum, ch, True)
             return
     else:
-        roll += axion_dice(g, 0 if char_get_skill(ch, SKILL_SURVIVAL) >= 90 else -10)
-        improve_skill(g, ch, SKILL_BUILD, 1)
-        if char_get_skill(ch, SKILL_SURVIVAL) <= roll:
+        roll += axion_dice(g, 0 if char_get_skill(ch, Skill.SURVIVAL) >= 90 else -10)
+        improve_skill(g, ch, Skill.BUILD, 1)
+        if char_get_skill(ch, Skill.SURVIVAL) <= roll:
             if not m.botch("but mess up royally!"):
                 return
             if tool is not None and rand_number(g, 1, 3) == 3 and obj_get_value(tool, VAL_ALL_HEALTH) > 0:
@@ -1864,7 +1859,7 @@ def do_assemble(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
             _truffle_touch(g, ch, made)
     else:
         obj_to_room(g, made, ch.in_room)
-        obj_set_timer(made, int(char_get_skill(ch, SKILL_SURVIVAL) * 0.12))
+        obj_set_timer(made, int(char_get_skill(ch, Skill.SURVIVAL) * 0.12))
     act(g, str_format("You {} $p.", m.verb), False, ch, made, None, act_target(act_to.actor))
     act(g, str_format("$n {}s $p.", m.verb), False, ch, made, None, act_target(act_to.room))
     assemblyCheckComponents(g, m.vnum, ch, True)
@@ -2899,7 +2894,7 @@ def weight_change_object(g: GameWorld, obj: obj_data, weight: int) -> None:
 
 
 def _poison(g: GameWorld, ch: char_data, duration: int) -> None:
-    af = affected_type(type=SPELL_POISON, duration=duration, modifier=0, location=APPLY_NONE, bitvector=AffFlag.POISON)
+    af = affected_type(type=Spell.POISON, duration=duration, modifier=0, location=APPLY_NONE, bitvector=AffFlag.POISON)
     affect_join(g, ch, af, False, False, False, False)
 
 
@@ -2907,7 +2902,7 @@ def _wellspring(g: GameWorld, ch: char_data, always_full: bool) -> None:
     """A wellspring's drink restores ki; quirk: the water around always says it's full."""
     amount = int(
         ((getMaxKI(g, ch) * 0.005) + (char_get_aff_abils_wis(ch) * rand_number(g, 80, 100)))
-        * char_get_skill(ch, SKILL_WELLSPRING)
+        * char_get_skill(ch, Skill.WELLSPRING)
     )
     if incCurKI(g, ch, amount, True) == getMaxKI(g, ch) or always_full:
         send_to_char(g, ch, "You feel your ki return to full strength.\r\n")
@@ -2930,7 +2925,7 @@ def _drink_around(g: GameWorld, ch: char_data, wasthirsty: int, subcmd: int) -> 
     send_to_char(g, ch, "You take a refreshing drink from the surrounding water.\r\n")
     gain_condition(g, ch, THIRST, 1)
     if (
-        char_get_skill(ch, SKILL_WELLSPRING)
+        char_get_skill(ch, Skill.WELLSPRING)
         and (getCurKI(g, ch) < getMaxKI(g, ch) if water else not isFullKI(ch))
         and wasthirsty <= 30
         and subcmd != SCMD_SIP
@@ -3059,7 +3054,7 @@ def do_drink(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         char_set_foodr(ch, 2)
         send_to_char(g, ch, "You feel rejuvinated by it.\r\n")
     if (
-        char_get_skill(ch, SKILL_WELLSPRING)
+        char_get_skill(ch, Skill.WELLSPRING)
         and getCurKI(g, ch) < getMaxKI(g, ch)
         and wasthirsty <= 30
         and subcmd != SCMD_SIP

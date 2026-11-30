@@ -23,6 +23,7 @@ from dbat.consts import (
 from dbat.races import Race
 from dbat.registry import id_list
 from dbat.senseis import Sensei
+from dbat.skills import Skill
 from dbat.structs import (
     GameWorld,
     affected_type,
@@ -808,11 +809,11 @@ def char_set_upgrade(ch: char_data, v: int) -> None:
     ch.upgrade = v
 
 
-def char_get_forgeting(ch: char_data) -> int:
+def char_get_forgeting(ch: char_data) -> Skill | None:
     return ch.forgeting
 
 
-def char_set_forgeting(ch: char_data, v: int) -> None:
+def char_set_forgeting(ch: char_data, v: Skill | None) -> None:
     ch.forgeting = v
 
 
@@ -1948,11 +1949,11 @@ def obj_set_kicharge(obj: obj_data, v: int) -> None:
     obj.kicharge = v
 
 
-def obj_get_kitype(obj: obj_data) -> int:
+def obj_get_kitype(obj: obj_data) -> Skill | None:
     return obj.kitype
 
 
-def obj_set_kitype(obj: obj_data, v: int) -> None:
+def obj_set_kitype(obj: obj_data, v: Skill | None) -> None:
     obj.kitype = v
 
 

@@ -40,23 +40,7 @@ from dbat.consts import (
     SHADOW_DRAGON5_VNUM,
     SHADOW_DRAGON6_VNUM,
     SHADOW_DRAGON7_VNUM,
-    SKILL_ELBOW,
-    SKILL_ESCAPE_ARTIST,
-    SKILL_FIRST,
-    SKILL_HEELDROP,
-    SKILL_KICK,
-    SKILL_KNEE,
     SKILL_LANG_COMMON,
-    SKILL_POSE,
-    SKILL_PUNCH,
-    SKILL_PURSUIT,
-    SKILL_ROUNDHOUSE,
-    SKILL_SLAM,
-    SKILL_STYLE,
-    SKILL_TABLE_SIZE,
-    SKILL_UPPERCUT,
-    SKILL_WARP,
-    SPELL_POISON,
     WEAR_WIELD1,
     WEAR_WIELD2,
     AdminFlag,
@@ -140,6 +124,7 @@ from dbat.entities.iterate import char_followers, room_people
 from dbat.entities.room_utils import room_is_light, room_of
 from dbat.races import Race
 from dbat.senseis import Sensei
+from dbat.skills import Ability, Skill, Spell
 from dbat.structs import (
     GameWorld,
     affected_type,
@@ -200,6 +185,7 @@ __all__ = [
     "char_get_equipment_array",
     "char_get_exit",
     "char_get_exit2",
+    "char_get_language",
     "char_get_level",
     "char_get_lifebonus",
     "char_get_lifebonuses",
@@ -456,6 +442,12 @@ def char_get_speaking(ch: char_data) -> int:
     return ch.player_specials.speaking if ch.player_specials is not None else SKILL_LANG_COMMON
 
 
+def char_get_language(ch: char_data, language: int) -> int:
+    """How well ch knows a language: never at all (quirk: the languages' numbers, SKILL_LANG_COMMON's 141 and the
+    rest, are below the skills', so a character's skills never held one, and the C++'s lookup gave 0)."""
+    return 0
+
+
 def char_set_speaking(ch: char_data, v: int) -> None:
     if ch.player_specials is not None:
         ch.player_specials.speaking = v
@@ -466,26 +458,26 @@ def char_reset_aff_abils(ch: char_data) -> None:
     ch.aff_abils = copy.copy(ch.real_abils)
 
 
-def _has_skills(ch: char_data, i: int) -> bool:
-    return not char_is_npc(ch) and ch.player_specials is not None and SKILL_FIRST <= i < SKILL_TABLE_SIZE
+def _has_skills(ch: char_data) -> bool:
+    return not char_is_npc(ch) and ch.player_specials is not None
 
 
-def _skill_of(ch: char_data, i: int) -> skill_data:
-    """Skill i's values (a copy, as the C++ returns one), all 0 for one not set or an NPC."""
-    if not _has_skills(ch, i):
+def _skill_of(ch: char_data, skill: Skill) -> skill_data:
+    """The skill's values (a copy, as the C++ returns one), all 0 for one not set or an NPC."""
+    if not _has_skills(ch):
         return skill_data()
     assert ch.player_specials is not None
-    found = ch.player_specials.skills.get(i & 0xFFFF)
+    found = ch.player_specials.skills.get(skill)
     return copy.copy(found) if found is not None else skill_data()
 
 
-def _change_skill(ch: char_data, i: int, field: str, v: int) -> None:
-    """Changes skill i's field, dropping the skill once nothing is set."""
-    if not _has_skills(ch, i):
+def _change_skill(ch: char_data, skill: Skill, field: str, v: int) -> None:
+    """Changes the skill's field, dropping the skill once nothing is set."""
+    if not _has_skills(ch):
         return
     assert ch.player_specials is not None
     skills = ch.player_specials.skills
-    key = i & 0xFFFF
+    key = skill
     s = skills.get(key)
     if s is None:
         s = skills[key] = skill_data()
@@ -494,27 +486,27 @@ def _change_skill(ch: char_data, i: int, field: str, v: int) -> None:
         del skills[key]
 
 
-def char_get_skills_base(ch: char_data, i: int) -> int:
+def char_get_skills_base(ch: char_data, i: Skill) -> int:
     return _skill_of(ch, i).base
 
 
-def char_get_skills_mod(ch: char_data, i: int) -> int:
+def char_get_skills_mod(ch: char_data, i: Skill) -> int:
     return _skill_of(ch, i).mod
 
 
-def char_get_skills_perf(ch: char_data, i: int) -> int:
+def char_get_skills_perf(ch: char_data, i: Skill) -> int:
     return _skill_of(ch, i).perf
 
 
-def char_set_skills_base(ch: char_data, i: int, v: int) -> None:
+def char_set_skills_base(ch: char_data, i: Skill, v: int) -> None:
     _change_skill(ch, i, "base", v)
 
 
-def char_set_skills_mod(ch: char_data, i: int, v: int) -> None:
+def char_set_skills_mod(ch: char_data, i: Skill, v: int) -> None:
     _change_skill(ch, i, "mod", v)
 
 
-def char_set_skills_perf(ch: char_data, i: int, v: int) -> None:
+def char_set_skills_perf(ch: char_data, i: Skill, v: int) -> None:
     _change_skill(ch, i, "perf", v)
 
 
@@ -788,7 +780,7 @@ def send_to_char(g: GameWorld, ch: char_data, fmt: str, *args: Formattable) -> i
     return 0
 
 
-def char_get_skill(ch: char_data, i: int) -> int:
+def char_get_skill(ch: char_data, i: Skill) -> int:
     return char_get_skills_base(ch, i) + char_get_skills_mod(ch, i)
 
 
@@ -1422,14 +1414,40 @@ def _char_spar_train(g: GameWorld, ch: char_data) -> bool:
             and has_flag(f, PlayerFlag.SPAR))  # fmt: skip
 
 
-_MAJIN_SKILLS = (407, 408, 409, 425, 431, 449, 450, 451, 452, 453, 454, 455, 456, 465, 466, 467, 468, 469, 470, 499, 501,
-                 530, 531, 538)  # fmt: skip
-_HOSHIJIN_SKILLS = ("SKILL_PUNCH", "SKILL_KICK", "SKILL_KNEE", "SKILL_ELBOW", "SKILL_UPPERCUT", "SKILL_ROUNDHOUSE",
-                    "SKILL_SLAM", "SKILL_HEELDROP", "SKILL_DAGGER", "SKILL_SWORD", "SKILL_CLUB", "SKILL_GUN",
-                    "SKILL_SPEAR", "SKILL_BRAWL")  # fmt: skip
+_MAJIN_SKILLS = frozenset(
+    (
+        Skill.CONCENTRATION,
+        Skill.KAIOKEN,
+        Skill.SPOT,
+        Skill.REGENERATE,
+        Skill.INGEST,
+        Skill.PUNCH,
+        Skill.KICK,
+        Skill.ELBOW,
+        Skill.KNEE,
+        Skill.ROUNDHOUSE,
+        Skill.UPPERCUT,
+        Skill.SLAM,
+        Skill.HEELDROP,
+        Skill.DAGGER,
+        Skill.SWORD,
+        Skill.CLUB,
+        Skill.SPEAR,
+        Skill.GUN,
+        Skill.BRAWL,
+        Skill.DUAL_WIELD,
+        Skill.TAILWHIP,
+        Skill.BASH,
+        Skill.HEADBUTT,
+        Skill.TWOHAND,
+    )
+)
+_HOSHIJIN_SKILLS = frozenset((Skill.PUNCH, Skill.KICK, Skill.KNEE, Skill.ELBOW, Skill.UPPERCUT, Skill.ROUNDHOUSE,
+                              Skill.SLAM, Skill.HEELDROP, Skill.DAGGER, Skill.SWORD, Skill.CLUB, Skill.GUN, Skill.SPEAR,
+                              Skill.BRAWL))  # fmt: skip
 
 
-def improve_skill(g: GameWorld, ch: char_data, skill: int, num: int) -> None:
+def improve_skill(g: GameWorld, ch: char_data, skill: Skill, num: int) -> None:
     """A chance, as ch uses the skill, of learning a point more of it. (roll is an int: each step with a share of it
     is truncated, as C++ stores it back.)"""
     from dbat import consts as c
@@ -1454,7 +1472,7 @@ def improve_skill(g: GameWorld, ch: char_data, skill: int, num: int) -> None:
         roll += 600
     elif char_get_skills_base(ch, skill) >= 50:
         roll += 400
-    if skill in (c.SKILL_PARRY, c.SKILL_DODGE, c.SKILL_BARRIER, c.SKILL_BLOCK, c.SKILL_ZANZOKEN, c.SKILL_TSKIN):
+    if skill in (Skill.PARRY, Skill.DODGE, Skill.BARRIER, Skill.BLOCK, Skill.ZANZOKEN, Skill.TOUGH_SKIN):
         if char_get_bonuses(ch, c.BONUS_MASOCHISTIC) > 0:
             return
     if not _char_spar_train(g, ch):
@@ -1475,9 +1493,9 @@ def improve_skill(g: GameWorld, ch: char_data, skill: int, num: int) -> None:
         roll = int(roll * 0.5)
     elif ch.race is Race.MAJIN:
         roll = int(roll + roll * 0.3)
-    elif ch.race is Race.BIO and skill == c.SKILL_ABSORB:
+    elif ch.race is Race.BIO and skill == Skill.ABSORB:
         roll = int(roll - roll * 0.15)
-    elif ch.race is Race.HOSHIJIN and skill in tuple(getattr(c, n) for n in _HOSHIJIN_SKILLS):
+    elif ch.race is Race.HOSHIJIN and skill in _HOSHIJIN_SKILLS:
         roll = int(roll * 0.30)
     f = char_get_fighting(g, ch)
     if f is not None and char_is_npc(f) and has_flag(f, MobFlag.DUMMY):
@@ -1496,19 +1514,19 @@ def improve_skill(g: GameWorld, ch: char_data, skill: int, num: int) -> None:
     if ch.race is Race.MAJIN and char_get_skill(ch, skill) >= 75:
         if skill not in _MAJIN_SKILLS:
             return
-    elif ch.race is Race.MAJIN and skill == 425:
+    elif ch.race is Race.MAJIN and skill is Skill.REGENERATE:
         roll += 250
     newpercent = 1
     percent += newpercent
     char_set_skills_base(ch, skill, percent)
     if newpercent >= 1:
         send_to_char(g, ch, str_format("@WYou feel you have learned something new about @G{}@W.@n\r\n",
-                                       g.spell_info[skill].name))  # fmt: skip
+                                       skill.label))  # fmt: skip
         if char_get_skills_base(ch, skill) >= 100:
             send_to_char(g, ch, "You learned a lot by mastering that skill.\r\n")
             if perf_skill(skill):
                 send_to_char(g, ch, "You can now choose a perfection for this skill (help perfection).\r\n")
-            if ch.race is Race.KONATSU and skill == c.SKILL_PARRY:
+            if ch.race is Race.KONATSU and skill == Skill.PARRY:
                 char_set_skills_base(ch, skill, char_get_skills_base(ch, skill) + 5)
             if char_get_level(ch) < 100:
                 ch.exp = ch.exp + level_exp(ch, char_get_level(ch) + 1) // 20
@@ -1658,7 +1676,7 @@ def decCurSTPercent(g: GameWorld, ch: char_data, amt: float, floor: int) -> int:
 def reveal_hiding(g: GameWorld, ch: char_data, type_: int) -> None:
     """Whether what ch did gave away their hiding spot: 0 surely, 1 by a roll, 2 to a player who spots them, 3 a
     scouter's beeping heard, 4 surely and quietly."""
-    from dbat.consts import CON_PLAYING, SKILL_HIDE, SKILL_LISTEN, SKILL_SPOT, act_to
+    from dbat.consts import CON_PLAYING, act_to
     from dbat.entities.iterate import each_desc
     from dbat.net.messages import act, act_target
     from dbat.util.rng import axion_dice, rand_number
@@ -1674,7 +1692,7 @@ def reveal_hiding(g: GameWorld, ch: char_data, type_: int) -> None:
         act(g, "@M$n moves a little and you notice them!@n", True, ch, None, None, act_target(act_to.room))
         set_flag(ch, AffFlag.HIDE, False)
     elif type_ == 1:
-        if char_get_skill(ch, SKILL_HIDE) + bonus < axion_dice(g, 0):
+        if char_get_skill(ch, Skill.HIDE) + bonus < axion_dice(g, 0):
             act(g, revealed, True, ch, None, None, act_target(act_to.actor))
             act(g, "@M$n moves a little and you notice them!@n", True, ch, None, None, act_target(act_to.room))
             set_flag(ch, AffFlag.HIDE, False)
@@ -1686,7 +1704,7 @@ def reveal_hiding(g: GameWorld, ch: char_data, type_: int) -> None:
             assert tch is not None
             if tch is ch or tch.in_room != ch.in_room:
                 continue
-            if char_get_skill(tch, SKILL_SPOT) + rand1 >= char_get_skill(ch, SKILL_HIDE) + rand2:
+            if char_get_skill(tch, Skill.SPOT) + rand1 >= char_get_skill(ch, Skill.HIDE) + rand2:
                 set_flag(ch, AffFlag.HIDE, False)
                 act(g, "@M$N seems to notice you!@n", True, ch, None, tch, act_target(act_to.actor))
                 act(
@@ -1711,7 +1729,7 @@ def reveal_hiding(g: GameWorld, ch: char_data, type_: int) -> None:
             assert tch is not None
             if tch is ch or tch.in_room != ch.in_room:
                 continue
-            if char_get_skill(tch, SKILL_LISTEN) > axion_dice(g, 0):
+            if char_get_skill(tch, Skill.LISTEN) > axion_dice(g, 0):
                 act(g, "@MYou notice some beeping sounds that sound really close by.@n", True, ch, None, tch,
                     act_target(act_to.vict))  # fmt: skip
                 break
@@ -1823,7 +1841,7 @@ def char_get_blessbonus(g: GameWorld, ch: char_data) -> float:
 def char_get_poself(ch: char_data) -> float:
     if char_is_npc(ch) or not is_affected(ch, AffFlag.SPECIAL_POSE):
         return 0
-    skill = char_get_skill(ch, SKILL_POSE)
+    skill = char_get_skill(ch, Skill.SPECIAL_POSE)
     return 0.15 if skill >= 100 else 0.1 if skill >= 60 else 0.05 if skill >= 40 else 0
 
 
@@ -2088,7 +2106,7 @@ def assign_affect(
     g: GameWorld,
     ch: char_data,
     flag: AffFlag,
-    skill: int,
+    skill: Ability | None,
     dur: int,
     str_: int,
     con: int,
@@ -2224,7 +2242,7 @@ def block_calc(g: GameWorld, ch: char_data) -> bool:
     if char_get_speedi(g, ch) < char_get_speedi(g, blocker) and char_get_position(blocker) > POS_SITTING:
         if not has_flag(blocker, AffFlag.BLIND) and not has_flag(blocker, PlayerFlag.EYEC):
             minimum = min(char_get_aff_abils_cha(blocker) + rand_number(g, 5, 20), 100)
-            escape = char_get_skill(ch, SKILL_ESCAPE_ARTIST)
+            escape = char_get_skill(ch, Skill.ESCAPE)
             if not escape or (escape and escape < rand_number(g, minimum, 120)):
                 act(g, "$n tries to leave, but can't outrun $N!", True, ch, None, blocker, act_target(act_to.notvict))
                 act(g, "$n tries to leave, but can't outrun you!", True, ch, None, blocker, act_target(act_to.vict))
@@ -2679,7 +2697,7 @@ def char_in_zone(g: GameWorld, ch: char_data) -> zone_vnum:
     return nn(room_get_zone(g, char_get_in_room(ch))).number
 
 
-def check_skill(g: GameWorld, ch: char_data, skill: int) -> bool:
+def check_skill(g: GameWorld, ch: char_data, skill: Skill) -> bool:
     """Whether they know the skill they are trying to use (an NPC always does)"""
     return not (not know_skill(g, ch, skill) and not char_is_npc(ch))
 
@@ -2697,7 +2715,7 @@ _NPC_SKILLS = ((10, 30, 50), (20, 45, 65), (30, 55, 70), (50, 65, 80), (70, 75, 
                (100, 95, 100), (110, 95, 105))  # fmt: skip
 
 
-def init_skill(g: GameWorld, ch: char_data, snum: int) -> int:
+def init_skill(g: GameWorld, ch: char_data, snum: Skill) -> int:
     """ch's skill at snum for a try at it: a player's own (up to 118), or an NPC's roll by level."""
     if not char_is_npc(ch):
         skill = char_get_skill(ch, snum)
@@ -3140,7 +3158,7 @@ def _cureStatusPoison(g: GameWorld, ch: char_data, announce: bool) -> None:
     from dbat.net.messages import act, act_target
 
     act(g, "@C$n@W suddenly looks a lot better!@b", False, ch, None, None, act_target(act_to.notvict))
-    affect_from_char(g, ch, SPELL_POISON)
+    affect_from_char(g, ch, Spell.POISON)
 
 
 _LIMB_NAMES = ("", "right arm", "left arm", "right leg", "left leg")
@@ -3234,7 +3252,7 @@ def resurrect(g: GameWorld, ch: char_data, mode: int) -> None:
         spd = -1 * (ch.real_abils.cha // 5)
         con = -1 * (ch.real_abils.con // 5)
         agl = -1 * (ch.real_abils.dex // 5)
-        assign_affect(g, ch, AffFlag.WEAKENED_STATE, SKILL_WARP, dur, str_, con, intel, agl, wis, spd)
+        assign_affect(g, ch, AffFlag.WEAKENED_STATE, Skill.WARP_POOL, dur, str_, con, intel, agl, wis, spd)
         if losschance >= 100:
             psloss = rand_number(g, 100, 300)
             char_set_practice_points(g, ch, char_get_practice_points(g, ch) - psloss)
@@ -3250,11 +3268,11 @@ def find_zone(g: GameWorld, vnum: zone_vnum) -> zone_data | None:
     return g.zones.find(vnum)
 
 
-def know_skill(g: GameWorld, ch: char_data, skill: int) -> bool:
+def know_skill(g: GameWorld, ch: char_data, skill: Skill) -> bool:
     """Whether ch has skill, telling them they don't."""
     if char_get_skill(ch, skill) > 0:
         return True
-    send_to_char(g, ch, "You do not know how to perform {}.\r\n", g.spell_info[skill].name)
+    send_to_char(g, ch, "You do not know how to perform {}.\r\n", skill.label)
     return False
 
 
@@ -3500,7 +3518,7 @@ def roll_pursue(g: GameWorld, ch: char_data | None, vict: char_data | None) -> b
         return False
 
     if not char_is_npc(ch):
-        skill = char_get_skill(ch, SKILL_PURSUIT)
+        skill = char_get_skill(ch, Skill.PURSUIT)
     elif char_is_npc(ch) and not has_flag(ch, MobFlag.SENTINEL):
         skill = char_get_level(ch)
         if has_flag(room_of(g, vict.in_room), RoomFlag.NOMOB):
@@ -3831,12 +3849,12 @@ def setCurHealth(ch: char_data, amt: int) -> int:
 
 # What each strike costs in stamina, as a 1/this share of the max PL
 _PHYSICAL_COSTS = {
-    SKILL_PUNCH: 500, SKILL_KICK: 350, SKILL_ELBOW: 400, SKILL_KNEE: 300, SKILL_UPPERCUT: 200, SKILL_ROUNDHOUSE: 150,
-    SKILL_HEELDROP: 80, SKILL_SLAM: 90,
+    Skill.PUNCH: 500, Skill.KICK: 350, Skill.ELBOW: 400, Skill.KNEE: 300, Skill.UPPERCUT: 200, Skill.ROUNDHOUSE: 150,
+    Skill.HEELDROP: 80, Skill.SLAM: 90,
 }  # fmt: skip
 
 
-def physical_cost(g: GameWorld, ch: char_data, skill: int) -> int:
+def physical_cost(g: GameWorld, ch: char_data, skill: Skill) -> int:
     share = _PHYSICAL_COSTS.get(skill)
     result = getEffMaxPL(g, ch) // share if share is not None else 0
 
@@ -3845,13 +3863,13 @@ def physical_cost(g: GameWorld, ch: char_data, skill: int) -> int:
 
     result += rand_number(g, cou1, cou2)
 
-    style = char_get_skills_base(ch, SKILL_STYLE)
+    style = char_get_skills_base(ch, Skill.FIGHTING_ARTS)
     if style >= 100:
         result = int(result - result * 0.4)
     elif style >= 75:
         if ch.sensei is Sensei.TSUNA:
             result = int(result - result * 0.40)
-        elif ch.sensei is Sensei.TAPION and skill in (SKILL_PUNCH, SKILL_KICK):
+        elif ch.sensei is Sensei.TAPION and skill in (Skill.PUNCH, Skill.KICK):
             result = int(result - result * 0.35)
         elif ch.sensei is Sensei.JINTO:
             result = int(result - result * (0.45 if char_get_skills_base(ch, skill) >= 100 else 0.25))

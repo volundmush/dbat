@@ -13,9 +13,6 @@ from dbat.consts import (
     NUM_OF_DIRS,
     POS_SLEEPING,
     POS_STANDING,
-    SKILL_HIDE,
-    SKILL_MOVE_SILENTLY,
-    SKILL_SLEIGHT_OF_HAND,
     AffFlag,
     ExtraFlag,
     MobFlag,
@@ -77,6 +74,7 @@ from dbat.entities.room_utils import room_contents_slot, room_get_zone, room_of,
 from dbat.net.messages import act, act_target
 from dbat.races import Race
 from dbat.senseis import Sensei
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data, obj_data, obj_vnum, shop_data
 from dbat.systems.shop import ok_shop_room, shop_producing
 from dbat.systems.spec_procs import npc_steal, shop_keeper
@@ -210,8 +208,8 @@ def mobile_activity(g: GameWorld) -> None:
                     or (has_flag(ch, MobFlag.AGGR_EVIL) and char_get_alignment(vict) < 50)
                     or (has_flag(ch, MobFlag.AGGR_GOOD) and char_get_alignment(vict) > -50)
                     or char_get_level(vict) < 5
-                    or (has_flag(vict, AffFlag.HIDE) and char_get_skill(vict, SKILL_HIDE) > spot_roll)
-                    or (has_flag(vict, AffFlag.SNEAK) and char_get_skill(vict, SKILL_MOVE_SILENTLY) > spot_roll)
+                    or (has_flag(vict, AffFlag.HIDE) and char_get_skill(vict, Skill.HIDE) > spot_roll)
+                    or (has_flag(vict, AffFlag.SNEAK) and char_get_skill(vict, Skill.MOVE_SILENTLY) > spot_roll)
                 ):
                     continue
                 elif char_get_aggtimer(ch) < 8:
@@ -375,7 +373,7 @@ def mobile_activity(g: GameWorld) -> None:
                     continue
                 if char_get_mob_vnum(g, ch) == char_get_mob_vnum(g, vict):
                     continue
-                if char_get_level(ch) >= char_get_level(vict) and roll_skill(g, ch, SKILL_SLEIGHT_OF_HAND):
+                if char_get_level(ch) >= char_get_level(vict) and roll_skill(g, ch, Skill.SLEIGHT_OF_HAND):
                     npc_steal(g, ch, vict)
                     found = True
 

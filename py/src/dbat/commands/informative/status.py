@@ -39,9 +39,6 @@ from dbat.consts import (
     SEX_FEMALE,
     SEX_MALE,
     SHOW_OBJ_SHORT,
-    SKILL_DAGGER,
-    SKILL_TABLE_SIZE,
-    SPELL_MAGE_ARMOR,
     THIRST,
     WEAR_EYE,
     WEAR_WIELD1,
@@ -51,7 +48,6 @@ from dbat.consts import (
     FindFlag,
     PlayerFlag,
     PrefFlag,
-    SkillKind,
     aura_types,
     genders,
     size_names,
@@ -177,6 +173,7 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import obj_contents
 from dbat.name_table import name_table
 from dbat.races import Race
+from dbat.skills import Ability, Skill, Spell
 from dbat.structs import room_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.guild import rpp_to_level
@@ -279,12 +276,26 @@ def do_evolve(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 
 
 # a skill entry's kind, as the C++ compares it (the enum made a one-flag set)
-_JUST_SKILL = SkillKind.SKILL
 
-_PERFECTABLE = (464, 441, 444, 475, 474, 476, 488, 472, 485, 442, 510, 533)
+_PERFECTABLE = frozenset(
+    (
+        Skill.KAMEHAMEHA,
+        Skill.MASENKO,
+        Skill.GALIK_GUN,
+        Skill.PSYCHIC_BLAST,
+        Skill.TWIN_SLASH,
+        Skill.HONOO,
+        Skill.HELL_FLASH,
+        Skill.DEATHBEAM,
+        Skill.CRUSHER_BALL,
+        Skill.DODONPA,
+        Skill.WATER_SPIKES,
+        Skill.STARNOVA,
+    )
+)
 
 
-def perf_skill(skill: int) -> bool:
+def perf_skill(skill: Skill) -> bool:
     """Whether a perfection can be chosen for the skill."""
     return skill in _PERFECTABLE
 
@@ -321,11 +332,7 @@ def do_perf(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     # the first skill whose name has arg in it
     part = until_nul(arg)
     skill = next(
-        (
-            i
-            for i in range(SKILL_TABLE_SIZE)
-            if g.spell_info[i].skilltype == _JUST_SKILL and part in g.spell_info[i].name
-        ),
+        (s for s in Skill if part in s.label),
         None,
     )
     if skill is None:
@@ -348,7 +355,7 @@ def do_perf(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         _perfection_types(g, ch)
         send_to_char(g, ch, "@RType must be a number between 1 and 3.@n\r\n")
         return
-    send_to_char(g, ch, "You perfect the skill {} {}\r\n", g.spell_info[skill].name, _PERFECTIONS[type_ - 1])
+    send_to_char(g, ch, "You perfect the skill {} {}\r\n", skill.label, _PERFECTIONS[type_ - 1])
     char_set_skills_perf(ch, skill, type_)
 
 
@@ -807,11 +814,11 @@ class _flag_kind(Enum):
 
 
 # A line said when a flag is set: a player_flag for plr, a pref_flag for prf, an aff_flag for aff and affected, a
-# spell number for spell.
-type _flag_line = tuple[_flag_kind, PlayerFlag | PrefFlag | AffFlag | int, str]
+# spell for spell.
+type _flag_line = tuple[_flag_kind, PlayerFlag | PrefFlag | AffFlag | Spell, str]
 
 
-def _has_flag(g: GameWorld, ch: char_data, kind: _flag_kind, flag: PlayerFlag | PrefFlag | AffFlag | int) -> bool:
+def _has_flag(g: GameWorld, ch: char_data, kind: _flag_kind, flag: PlayerFlag | PrefFlag | AffFlag | Spell) -> bool:
     match kind:
         case _flag_kind.plr:
             assert isinstance(flag, PlayerFlag)
@@ -826,7 +833,7 @@ def _has_flag(g: GameWorld, ch: char_data, kind: _flag_kind, flag: PlayerFlag | 
             assert isinstance(flag, AffFlag)
             return is_affected(ch, flag)
         case _flag_kind.spell:
-            assert isinstance(flag, int)
+            assert isinstance(flag, Spell)
             return affected_by_spell(ch, flag)
 
 
@@ -934,18 +941,18 @@ def _info_status(g: GameWorld, ch: char_data) -> None:
     else:
         send_to_char(g, ch, "         @R{}@n in PL/KI/ST combined to SC this level.\r\n", add_commas(calc_soft_cap(ch)))
 
-    if char_get_forgeting(ch) != 0:
+    if (forgetting := char_get_forgeting(ch)) is not None:
         send_to_char(
             g,
             ch,
             "         @MForgetting @D[@m{} - {}@D]@n\r\n",
-            g.spell_info[char_get_forgeting(ch)].name,
+            forgetting.label,
             _FORGET_LEVELS[char_get_forgetcount(ch)],
         )
     else:
         send_to_char(g, ch, "         @MForgetting @D[@mNothing.@D]@n\r\n")
 
-    if char_get_skill(ch, SKILL_DAGGER) > 0:
+    if char_get_skill(ch, Skill.DAGGER) > 0:
         if char_get_backstabcool(ch) > 0:
             send_to_char(g, ch, "         @yYou can't preform a backstab yet.@n\r\n")
         else:
@@ -1004,7 +1011,7 @@ _AFFLICTION_LINES: tuple[_flag_line, ...] = (
     (_flag_kind.aff, AffFlag.WITHER, "You've been withered! You feel so weak...\r\n"),
     (_flag_kind.aff, AffFlag.SHOCKED, "Your mind has been shocked!\r\n"),
     (_flag_kind.aff, AffFlag.CHARM, "You have been charmed!\r\n"),
-    (_flag_kind.spell, SPELL_MAGE_ARMOR, "You feel protected.\r\n"),
+    (_flag_kind.spell, Spell.MAGE_ARMOR, "You feel protected.\r\n"),
     (_flag_kind.aff, AffFlag.INFRAVISION, "You can see in darkness with infravision.\r\n"),
     (_flag_kind.prf, PrefFlag.SUMMONABLE, "You are summonable by other players.\r\n"),
     (_flag_kind.aff, AffFlag.DETECT_ALIGN, "You see into the hearts of others.\r\n"),
@@ -1043,9 +1050,9 @@ _AFFECT_LINES: tuple[tuple[str, str], ...] = (
 
 def _affects_status(g: GameWorld, ch: char_data) -> None:
     """Each effect is told once for a run of affects of its skill."""
-    lasttype = 0
+    lasttype: Ability | None = None
     for aff in char_affects(ch):
-        name = skill_name(g, aff.type)
+        name = aff.type.label if aff.type is not None else skill_name(0)
         says = next((s for skill, s in _AFFECT_LINES if str_eq_nocase(name, skill)), None)
         if says is not None and aff.type != lasttype:
             lasttype = aff.type

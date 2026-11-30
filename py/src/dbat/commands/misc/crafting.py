@@ -82,16 +82,6 @@ from dbat.consts import (
     SECT_MOUNTAIN,
     SIZE_MEDIUM,
     SIZE_SMALL,
-    SKILL_BUILD,
-    SKILL_COOKING,
-    SKILL_EXTRACT,
-    SKILL_HEELDROP,
-    SKILL_KNEE,
-    SKILL_PUNCH,
-    SKILL_RUNIC,
-    SKILL_SBC,
-    SKILL_SILK,
-    SKILL_SLAM,
     TYPE_HIT,
     TYPE_PIERCE,
     TYPE_SLASH,
@@ -179,6 +169,7 @@ from dbat.entities.room_utils import cook_element, room_of, room_sect
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.senseis import Sensei
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data, obj_data, obj_vnum, room_vnum
 from dbat.systems.search import search_target
 from dbat.systems.spell_parser import mag_objectmagic
@@ -588,7 +579,7 @@ def _extract_ink(g: GameWorld, ch: char_data, obj: obj_data, skill: int, chance:
             None,
             act_target(act_to.room),
         )
-        improve_skill(g, ch, SKILL_EXTRACT, 0)
+        improve_skill(g, ch, Skill.EXTRACT, 0)
         extract_obj(g, obj)
         char_set_wait(ch, PULSE_3SEC)
         return
@@ -642,7 +633,7 @@ def _extract_ink(g: GameWorld, ch: char_data, obj: obj_data, skill: int, chance:
             ch,
             "You will need to fill the bottle before giving it a final infusion of ki to complete the process.\r\n",
         )
-    improve_skill(g, ch, SKILL_EXTRACT, 0)
+    improve_skill(g, ch, Skill.EXTRACT, 0)
     char_set_wait(ch, PULSE_3SEC)
 
 
@@ -656,25 +647,25 @@ class _rune_effect:
     name: str
     per_skill: float  # duration, per point of runic
     affect: AffFlag  # aff_flag.dontuse: Gebo, which teaches instead
-    spell: int
+    spell: Skill | None  # the affect's type (a skill, despite the name; none for Gebo)
     gained: str
 
 
-_KENAZ = _rune_effect("Kenaz", 0.16, AffFlag.INFRAVISION, SKILL_RUNIC, "@GYou can now see in the dark!")
-_ALGIZ = _rune_effect("Algiz", 0.05, AffFlag.EARMOR, SKILL_PUNCH, "@GYou now have Ethereal Armor!")
-_OAGAZ = _rune_effect("Oagaz", 0.04, AffFlag.ECHAINS, SKILL_KNEE, "@GYou now are protected by Ethereal Chains!")
-_LAGUZ = _rune_effect("Laguz", 0.04, AffFlag.WATERBREATH, SKILL_SBC, "@GYou now have water breathing!")
+_KENAZ = _rune_effect("Kenaz", 0.16, AffFlag.INFRAVISION, Skill.RUNIC, "@GYou can now see in the dark!")
+_ALGIZ = _rune_effect("Algiz", 0.05, AffFlag.EARMOR, Skill.PUNCH, "@GYou now have Ethereal Armor!")
+_OAGAZ = _rune_effect("Oagaz", 0.04, AffFlag.ECHAINS, Skill.KNEE, "@GYou now are protected by Ethereal Chains!")
+_LAGUZ = _rune_effect("Laguz", 0.04, AffFlag.WATERBREATH, Skill.SPECIAL_BEAM_CANNON, "@GYou now have water breathing!")
 _WUNJO = _rune_effect(
     "Wunjo",
     0.08,
     AffFlag.WUNJO,
-    SKILL_SLAM,
+    Skill.SLAM,
     "@GYou are now blessed with a deeper understanding of things you experience!",
 )
 _PURISAZ = _rune_effect(
-    "Purisaz", 0.06, AffFlag.POTENT, SKILL_HEELDROP, "@GYou feel as if your inner energy is more potent!"
+    "Purisaz", 0.06, AffFlag.POTENT, Skill.HEELDROP, "@GYou feel as if your inner energy is more potent!"
 )
-_GEBO = _rune_effect("Gebo", 0, AffFlag.DONTUSE, 0, "")
+_GEBO = _rune_effect("Gebo", 0, AffFlag.DONTUSE, None, "")
 
 
 @dataclass(frozen=True, slots=True)
@@ -902,7 +893,7 @@ def _spin_silk(g: GameWorld, ch: char_data, prob: int, perc: int) -> None:
     char_set_wait(ch, PULSE_3SEC)
 
     # Kurzaks are sometimes extraordinarily good at it
-    superoll, skill = rand_number(g, 1, 100), char_get_skill(ch, SKILL_SILK)
+    superoll, skill = rand_number(g, 1, 100), char_get_skill(ch, Skill.SILK)
     super_chance = (
         0 if ch.sensei is not Sensei.KURZAK else 8 if skill >= 100 else 6 if skill >= 60 else 3 if skill >= 40 else 0
     )
@@ -950,7 +941,7 @@ def _spin_silk(g: GameWorld, ch: char_data, prob: int, perc: int) -> None:
             act_target(act_to.room),
         )
         decCurKI(g, ch, cost, 0)
-        improve_skill(g, ch, SKILL_SILK, 1)
+        improve_skill(g, ch, Skill.SILK, 1)
         return
     vnum = next(v for least, v in _SILK_BUNDLES if prob >= least)
     obj = nn(read_object(g, obj_vnum(vnum)))
@@ -1141,11 +1132,11 @@ def fish_update(g: GameWorld) -> None:
 
 @ported("do_extract")
 def do_extract(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    if not char_get_skill(ch, SKILL_EXTRACT):
+    if not char_get_skill(ch, Skill.EXTRACT):
         send_to_char(g, ch, "You do not know how to extract!\r\n")
         return
 
-    skill, chance = char_get_skill(ch, SKILL_EXTRACT), axion_dice(g, 0)
+    skill, chance = char_get_skill(ch, Skill.EXTRACT), axion_dice(g, 0)
     arg, rest = take_word(argument)
     arg2, rest = take_arg(rest)
     arg3, rest = take_arg(rest)
@@ -1168,11 +1159,11 @@ def do_extract(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 
 @ported("do_runic")
 def do_runic(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    if not char_get_skill(ch, SKILL_RUNIC):
+    if not char_get_skill(ch, Skill.RUNIC):
         send_to_char(g, ch, "You do not know how to write down runes.\r\n")
         return
 
-    skill = char_get_skill(ch, SKILL_RUNIC)
+    skill = char_get_skill(ch, Skill.RUNIC)
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
     if char_get_fighting(g, ch):
@@ -1242,7 +1233,7 @@ def do_runic(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
             act_target(act_to.room),
         )
         extract_obj(g, bottle)
-        improve_skill(g, ch, SKILL_RUNIC, 1)
+        improve_skill(g, ch, Skill.RUNIC, 1)
         decCurKI(g, ch, cost, 0)
         char_set_wait(ch, PULSE_3SEC)
         return
@@ -1266,7 +1257,7 @@ def do_runic(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
             None,
             act_target(act_to.room),
         )
-        improve_skill(g, ch, SKILL_RUNIC, 1)
+        improve_skill(g, ch, Skill.RUNIC, 1)
         obj_set_value(bottle, 6, max(obj_get_value(bottle, 6) - rand_number(g, 1, 3), 0))
         char_set_wait(ch, PULSE_3SEC)
         return
@@ -1295,7 +1286,7 @@ def do_runic(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         _write_rune(g, ch, vict, r, effect, bottle, inkcost, skill, cost)
     if not r.practised:
         return
-    improve_skill(g, ch, SKILL_RUNIC, 1)
+    improve_skill(g, ch, Skill.RUNIC, 1)
     char_set_wait(ch, PULSE_3SEC)
 
 
@@ -1304,10 +1295,10 @@ def do_resize(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
 
-    if not char_get_skill(ch, SKILL_BUILD):
+    if not char_get_skill(ch, Skill.BUILD):
         send_to_char(g, ch, "You do not have the skill to resize equipment!\r\n")
         return
-    if char_get_skill(ch, SKILL_BUILD) < 80:
+    if char_get_skill(ch, Skill.BUILD) < 80:
         send_to_char(g, ch, "Your build skill must be at least level 80 before you can resize equipment.\r\n")
         return
     if not arg or not arg2:
@@ -1476,12 +1467,12 @@ def do_bury(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
 @ported("do_silk")
 def do_silk(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    if not know_skill(g, ch, SKILL_SILK):
+    if not know_skill(g, ch, Skill.SILK):
         return
 
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
-    prob, perc = char_get_skill(ch, SKILL_SILK), rand_number(g, 1, 120)
+    prob, perc = char_get_skill(ch, Skill.SILK), rand_number(g, 1, 120)
 
     if str_eq_nocase(arg, "weave"):
         _weave_silk(g, ch, arg2, prob, perc)
@@ -1501,11 +1492,11 @@ def do_cook(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     if not cook_elem:
         send_to_char(g, ch, "You need a campfire or Flambus Stove nearby to cook.\r\n")
         return
-    if not char_get_skill(ch, SKILL_COOKING):
+    if not char_get_skill(ch, Skill.COOKING):
         send_to_char(g, ch, "You don't even know the basics!\r\n")
         return
 
-    skill, prob = char_get_skill(ch, SKILL_COOKING), axion_dice(g, 0)
+    skill, prob = char_get_skill(ch, Skill.COOKING), axion_dice(g, 0)
     if not arg:
         send_to_char(g, ch, "@D---------------------@RCooking@D---------------------@n\r\n")
         send_to_char(g, ch, "@Y 1@B) @CCooked Steak\t\t@Y17@B) @CCarambola Bread@n\r\n")
@@ -1559,7 +1550,7 @@ def do_cook(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
             None,
             act_target(act_to.room),
         )
-        improve_skill(g, ch, SKILL_COOKING, 0)
+        improve_skill(g, ch, Skill.COOKING, 0)
         char_set_wait(ch, PULSE_2SEC)
         return
 
@@ -1587,7 +1578,7 @@ def do_cook(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         None,
         act_target(act_to.room),
     )
-    improve_skill(g, ch, SKILL_COOKING, 0)
+    improve_skill(g, ch, Skill.COOKING, 0)
 
     if psbonus > 0 and skill * 0.10 > 0:
         psbonus = int((skill * 0.10) * psbonus)

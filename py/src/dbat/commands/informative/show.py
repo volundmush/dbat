@@ -42,11 +42,6 @@ from dbat.consts import (
     SHOW_OBJ_ACTION,
     SHOW_OBJ_LONG,
     SHOW_OBJ_SHORT,
-    SKILL_AQUA_BARRIER,
-    SKILL_HIDE,
-    SKILL_KEEN,
-    SKILL_SPOT,
-    SPELL_FAERIE_FIRE,
     SPELLBOOK_SIZE,
     TYPE_BLAST,
     TYPE_CRUSH,
@@ -191,6 +186,7 @@ from dbat.entities.room_utils import room_is_dark, room_of, room_sect
 from dbat.net.messages import act, act_target
 from dbat.races import Race
 from dbat.registry import id_list
+from dbat.skills import Skill, Spell, label_of
 from dbat.structs import GameWorld, char_data, obj_data, obj_vnum, room_vnum
 from dbat.systems.races import get_size, wield_type
 from dbat.systems.spell_parser import skill_name
@@ -309,14 +305,14 @@ def display_spells(g: GameWorld, ch: char_data, obj: obj_data) -> None:
             if sb[i].spellname > MAX_SPELLS:
                 continue
             send_to_char(
-                g, ch, "@y{:<20}@n					[@R{:>2d}@n]\r\n", g.spell_info[sb[i].spellname].name, sb[i].pages
+                g, ch, "@y{:<20}@n					[@R{:>2d}@n]\r\n", label_of(sb[i].spellname), sb[i].pages
             )
 
 
 def display_scroll(g: GameWorld, ch: char_data, obj: obj_data) -> None:
     send_to_char(g, ch, "The scroll contains the following spell:\r\n")
     send_to_char(g, ch, "@c---@wSpell Name@c---------------------------------------------------@n\r\n")
-    send_to_char(g, ch, "@y{:<20}@n\r\n", skill_name(g, obj_get_value(obj, VAL_SCROLL_SPELL1)))
+    send_to_char(g, ch, "@y{:<20}@n\r\n", skill_name(obj_get_value(obj, VAL_SCROLL_SPELL1)))
     return
 
 
@@ -325,7 +321,7 @@ def show_obj_to_char(g: GameWorld, obj: obj_data, ch: char_data, mode: int) -> N
         mud_log("SYSERR: NULL pointer in show_obj_to_char(): obj={} ch={}", as_pointer(obj), as_pointer(ch))
         return
     spotted = False
-    if char_get_skill(ch, SKILL_SPOT) > rand_number(g, 20, 110):
+    if char_get_skill(ch, Skill.SPOT) > rand_number(g, 20, 110):
         spotted = True
     _sw2 = mode
     if _sw2 == SHOW_OBJ_LONG:
@@ -1122,30 +1118,32 @@ def look_at_char(g: GameWorld, i: char_data, ch: char_data) -> None:
             elif eq is not None and char_can_see_obj(g, ch, eq) and (has_flag(i, PlayerFlag.THANDW)):
                 send_to_char(g, ch, "@c<@CWielded by B. Hands@c>@n ")
                 show_obj_to_char(g, eq, ch, SHOW_OBJ_SHORT)
-    if ch != i and ((char_get_skill(ch, SKILL_KEEN) and has_flag(ch, AffFlag.SNEAK)) or char_get_admlevel(ch)):
+    if ch != i and ((char_get_skill(ch, Skill.KEEN_SIGHT) and has_flag(ch, AffFlag.SNEAK)) or char_get_admlevel(ch)):
         found = False
         act(g, "\r\nYou attempt to peek at $s inventory:", False, i, None, ch, act_target(act_to.vict))
         if char_can_see(g, i, ch):
             act(g, "$n tries to evaluate what you have in your inventory.", True, ch, None, i, act_target(act_to.vict))
-        if char_get_skill(ch, SKILL_KEEN) > axion_dice(g, 0) and (not char_is_npc(i) or char_get_admlevel(ch) > 1):
+        if char_get_skill(ch, Skill.KEEN_SIGHT) > axion_dice(g, 0) and (
+            not char_is_npc(i) or char_get_admlevel(ch) > 1
+        ):
             for tmp_obj in char_inventory(g, i):
                 if char_can_see_obj(g, ch, tmp_obj) and (
                     has_flag(ch, AdminFlag.SEEINV) or (rand_number(g, 0, 20) < char_get_level(ch))
                 ):
                     show_obj_to_char(g, tmp_obj, ch, SHOW_OBJ_SHORT)
                     found = True
-            improve_skill(g, ch, SKILL_KEEN, 1)
+            improve_skill(g, ch, Skill.KEEN_SIGHT, 1)
         elif char_is_npc(i) and char_get_admlevel(ch) < 2:
             return
         else:
             act(g, "You are unsure about $s inventory.", False, i, None, ch, act_target(act_to.vict))
             if char_can_see(g, i, ch):
                 act(g, "$n didn't seem to get a good enough look.", True, ch, None, i, act_target(act_to.vict))
-            improve_skill(g, ch, SKILL_KEEN, 1)
+            improve_skill(g, ch, Skill.KEEN_SIGHT, 1)
             return
         if not found:
             send_to_char(g, ch, "You can't see anything.\r\n")
-            improve_skill(g, ch, SKILL_KEEN, 1)
+            improve_skill(g, ch, Skill.KEEN_SIGHT, 1)
 
 
 def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
@@ -1204,11 +1202,11 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
             act(g, "...$e is in the air!", False, i, None, ch, act_target(act_to.vict))
         if has_flag(i, AffFlag.FLYING) and char_get_altitude(i) == 2:
             act(g, "...$e is high in the air!", False, i, None, ch, act_target(act_to.vict))
-        if has_flag(i, AffFlag.SANCTUARY) and not char_get_skill(i, SKILL_AQUA_BARRIER):
+        if has_flag(i, AffFlag.SANCTUARY) and not char_get_skill(i, Skill.AQUA_BARRIER):
             act(g, "...$e has a barrier around $s body!", False, i, None, ch, act_target(act_to.vict))
         if has_flag(i, AffFlag.FIRESHIELD):
             act(g, "...$e has @rf@Rl@Ya@rm@Re@Ys@w around $s body!", False, i, None, ch, act_target(act_to.vict))
-        if has_flag(i, AffFlag.SANCTUARY) and char_get_skill(i, SKILL_AQUA_BARRIER):
+        if has_flag(i, AffFlag.SANCTUARY) and char_get_skill(i, Skill.AQUA_BARRIER):
             act(
                 g,
                 "...$e has a @Gbarrier@w of @cwater@w and @Cki@w around $s body!",
@@ -1236,7 +1234,7 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
             act(g, "@w...$e has a soft @cblue@w glow around $s body!", False, i, None, ch, act_target(act_to.vict))
         if has_flag(i, AffFlag.BLIND):
             act(g, "...$e is groping around blindly!", False, i, None, ch, act_target(act_to.vict))
-        if affected_by_spell(i, SPELL_FAERIE_FIRE):
+        if affected_by_spell(i, Spell.FAERIE_FIRE):
             act(g, "@m...$e @mis outlined with purple fire!@m", False, i, None, ch, act_target(act_to.vict))
         if char_get_feature(i):
             woo = str_format("@C{}@n", char_get_feature(i))
@@ -1470,8 +1468,8 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
             count = True
         if has_flag(i, AffFlag.HIDE) and i != ch:
             send_to_char(g, ch, ", is hiding")
-            if char_get_skill(i, SKILL_HIDE) and not char_is_npc(ch) and i != ch:
-                improve_skill(g, i, SKILL_HIDE, 1)
+            if char_get_skill(i, Skill.HIDE) and not char_is_npc(ch) and i != ch:
+                improve_skill(g, i, Skill.HIDE, 1)
             count = True
         if not char_is_npc(i) and not char_get_desc(i):
             send_to_char(g, ch, ", has a blank stare")
@@ -1637,7 +1635,7 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
     if has_flag(i, PlayerFlag.AURALIGHT):
         bloom = str_format("...is surrounded by a bright {} aura.@n", aura_types[char_get_aura(i)])
         act(g, bloom, True, i, None, ch, act_target(act_to.vict))
-    if has_flag(i, AffFlag.SANCTUARY) and not char_get_skill(i, SKILL_AQUA_BARRIER):
+    if has_flag(i, AffFlag.SANCTUARY) and not char_get_skill(i, Skill.AQUA_BARRIER):
         act(g, "@w...$e has a @bbarrier@w around $s body!", True, i, None, ch, act_target(act_to.vict))
     if has_flag(i, AffFlag.FIRESHIELD):
         act(g, "@w...$e has @rf@Rl@Ya@rm@Re@Ys@w around $s body!", False, i, None, ch, act_target(act_to.vict))
@@ -1653,7 +1651,7 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
             ch,
             act_target(act_to.vict),
         )
-    if has_flag(i, AffFlag.SANCTUARY) and char_get_skill(i, SKILL_AQUA_BARRIER):
+    if has_flag(i, AffFlag.SANCTUARY) and char_get_skill(i, Skill.AQUA_BARRIER):
         act(
             g,
             "@w...$e has a @bbarrier@w of @cwater@w and @CKi@w around $s body!",
@@ -1737,9 +1735,9 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
 def list_char_to_char(g: GameWorld, list_: id_list, ch: char_data) -> None:
     hidden: list[char_data] = []
     for i in char_list(g, list_):
-        if has_flag(i, AffFlag.HIDE) and roll_resisted(g, i, SKILL_HIDE, ch, SKILL_SPOT):
-            if char_get_skill(i, SKILL_HIDE) and not char_is_npc(ch) and i is not ch:
-                improve_skill(g, i, SKILL_HIDE, 1)
+        if has_flag(i, AffFlag.HIDE) and roll_resisted(g, i, Skill.HIDE, ch, Skill.SPOT):
+            if char_get_skill(i, Skill.HIDE) and not char_is_npc(ch) and i is not ch:
+                improve_skill(g, i, Skill.HIDE, 1)
             hidden.append(i)
 
     def is_hidden(x: char_data) -> bool:

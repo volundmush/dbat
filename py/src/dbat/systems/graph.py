@@ -16,7 +16,6 @@ from dbat.consts import (
     NUM_OF_DIRS,
     PULSE_2SEC,
     SECT_SPACE,
-    SKILL_SENSE,
     AffFlag,
     ExitFlag,
     ExtraFlag,
@@ -68,6 +67,7 @@ from dbat.entities.room_utils import (
 )
 from dbat.net.messages import act, act_target
 from dbat.races import Race
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data, obj_data, obj_vnum, room_vnum
 from dbat.systems.maputils import printmap
 from dbat.systems.search import get_char_vis, search_target
@@ -385,7 +385,7 @@ _SENSE_PLANETS = (
 
 def do_track(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     # The character must have the track skill.
-    if char_is_npc(ch) or not char_get_skill(ch, SKILL_SENSE):
+    if char_is_npc(ch) or not char_get_skill(ch, Skill.SENSE):
         send_to_char(g, ch, "You have no idea how.\r\n")
         return
     if 0 < char_get_suppression(ch) <= 20:
@@ -478,7 +478,7 @@ def do_track(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
             send_to_char(g, ch, "Their powerlevel is too weak for you to sense properly.\r\n")
         return
 
-    master = char_get_skills_base(ch, SKILL_SENSE) == 100
+    master = char_get_skills_base(ch, Skill.SENSE) == 100
     here = char_get_in_room(ch)
     there = char_get_in_room(vict)
     elsewhere: str | None = None
@@ -497,7 +497,7 @@ def do_track(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
             send_to_char(g, ch, "@WSense@D: @Y{}@n\r\n", sense_location(g, vict))
         return
 
-    if char_get_skill(ch, SKILL_SENSE) < rand_number(g, 1, 101):
+    if char_get_skill(ch, Skill.SENSE) < rand_number(g, 1, 101):
         tries = 10
         # Find a random direction. :)
         while True:
@@ -508,9 +508,9 @@ def do_track(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
             if not tries:
                 break
         send_to_char(g, ch, "You sense them {} faintly from here, but are unsure....\r\n", dirs[dir_])
-        improve_skill(g, ch, SKILL_SENSE, 1)
-        improve_skill(g, ch, SKILL_SENSE, 1)
-        improve_skill(g, ch, SKILL_SENSE, 1)
+        improve_skill(g, ch, Skill.SENSE, 1)
+        improve_skill(g, ch, Skill.SENSE, 1)
+        improve_skill(g, ch, Skill.SENSE, 1)
         return
 
     # They passed the skill check.
@@ -535,9 +535,9 @@ def do_track(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         send_to_char(g, ch, "You can't sense {} from here.\r\n", char_hmhr(vict))
     else:  # Success!
         send_to_char(g, ch, "You sense them {} from here!\r\n", dirs[dir_])
-        if char_get_skills_base(ch, SKILL_SENSE) >= 75:
+        if char_get_skills_base(ch, Skill.SENSE) >= 75:
             send_to_char(g, ch, "@WSense@D: @Y{}@n\r\n", sense_location(g, vict))
             char_set_wait(ch, PULSE_2SEC)
-            improve_skill(g, ch, SKILL_SENSE, 1)
-            improve_skill(g, ch, SKILL_SENSE, 1)
-            improve_skill(g, ch, SKILL_SENSE, 1)
+            improve_skill(g, ch, Skill.SENSE, 1)
+            improve_skill(g, ch, Skill.SENSE, 1)
+            improve_skill(g, ch, Skill.SENSE, 1)

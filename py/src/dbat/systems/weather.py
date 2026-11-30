@@ -125,7 +125,7 @@ def _phase_powerup(g: GameWorld, ch: char_data, phase: int) -> None:
         send_to_imm(g, str_format("Error: phase_powerup called with GET_PHASE equal to zero by: {}", char_get_name(ch)))
         return
     if bonus > 0:
-        assign_affect(g, ch, AffFlag.STARPHASE, 0, -1, bonus, 0, 0, 0, 0, bonus)
+        assign_affect(g, ch, AffFlag.STARPHASE, None, -1, bonus, 0, 0, 0, 0, bonus)
     ch.starphase = phase
     save_char(g, ch)
 

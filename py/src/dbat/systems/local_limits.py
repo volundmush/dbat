@@ -37,13 +37,6 @@ from dbat.consts import (
     POS_STUNNED,
     PREFERENCE_KI,
     SECT_WATER_NOSWIM,
-    SKILL_AQUA_BARRIER,
-    SKILL_BARRIER,
-    SKILL_CONCENTRATION,
-    SKILL_FIRESHIELD,
-    SKILL_KAIOKEN,
-    SKILL_POSE,
-    SKILL_TELEPATHY,
     SKY_RAINING,
     THIRST,
     VAL_HATCH_DEST,
@@ -226,6 +219,7 @@ from dbat.entities.room_utils import (
 from dbat.net.messages import act, act_target, send_to_room
 from dbat.races import Race
 from dbat.senseis import Sensei
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data, id_list, obj_data, obj_vnum, room_vnum
 from dbat.systems.class_ import advance_level, level_exp
 from dbat.systems.fight import death_cry, die, group_gain, mutant_limb_regen, solo_gain, stop_fighting, update_pos
@@ -501,11 +495,11 @@ def _times(gain: int, x: float) -> int:
 def _barrier_shed(g: GameWorld, ch: char_data) -> None:
     if not has_flag(ch, AffFlag.SANCTUARY):
         return
-    if char_get_skill(ch, SKILL_AQUA_BARRIER) > 0:
+    if char_get_skill(ch, Skill.AQUA_BARRIER) > 0:
         return
     chance = axion_dice(g, 0)
-    barrier = char_get_skill(ch, SKILL_BARRIER)
-    concentrate = char_get_skill(ch, SKILL_CONCENTRATION)
+    barrier = char_get_skill(ch, Skill.BARRIER)
+    concentrate = char_get_skill(ch, Skill.CONCENTRATION)
     rate = next((r for least, r in _BARRIER_RATES if barrier >= least), 0.3)
     loss = int(char_get_barrier(ch) * rate)
     recharge = 0
@@ -692,7 +686,7 @@ def _mana_gain(g: GameWorld, ch: char_data) -> int:
         gain = _plus(gain, gain * 0.2)
     gain = _weather_and_place(g, ch, gain, 4)
     gain = _kanassan_hoshijin_tank(g, ch, gain)
-    if is_affected(ch, AffFlag.SPECIAL_POSE) and axion_dice(g, 0) > char_get_skill(ch, SKILL_POSE):
+    if is_affected(ch, AffFlag.SPECIAL_POSE) and axion_dice(g, 0) > char_get_skill(ch, Skill.SPECIAL_POSE):
         remove_affect(g, ch, AffFlag.SPECIAL_POSE)
         send_to_char(g, ch, "You feel slightly less confident now.\r\n")
         save_char(g, ch)
@@ -700,7 +694,7 @@ def _mana_gain(g: GameWorld, ch: char_data) -> int:
         remove_affect(g, ch, AffFlag.HYDROZAP)
         save_char(g, ch)
 
-    concentration = char_get_skill(ch, SKILL_CONCENTRATION)
+    concentration = char_get_skill(ch, Skill.CONCENTRATION)
     if concentration >= 100:
         gain += gain // 2
     elif concentration >= 75:
@@ -944,7 +938,7 @@ def _update_flags(g: GameWorld, ch: char_data) -> None:
     if (
         has_flag(ch, AffFlag.FIRESHIELD)
         and char_get_fighting(g, ch) is None
-        and rand_number(g, 1, 101) > char_get_skill(ch, SKILL_FIRESHIELD)
+        and rand_number(g, 1, 101) > char_get_skill(ch, Skill.FIRESHIELD)
     ):
         send_to_char(g, ch, "Your fireshield disappears.\r\n")
         set_flag(ch, AffFlag.FIRESHIELD, False)
@@ -986,18 +980,18 @@ def _update_flags(g: GameWorld, ch: char_data) -> None:
     if has_flag(ch, AffFlag.MBREAK) and rand_number(g, 1, 3 + sick_fail) == 2:
         send_to_char(g, ch, "@wYour mind is no longer in turmoil, you can charge ki again.@n\r\n")
         set_flag(ch, AffFlag.MBREAK, False)
-        if (char_get_skill(ch, SKILL_TELEPATHY) <= 0 and rand_number(g, 1, 2) == 2) or (
-            char_get_skill(ch, SKILL_TELEPATHY) <= 0 and rand_number(g, 1, 20) == 1
+        if (char_get_skill(ch, Skill.TELEPATHY) <= 0 and rand_number(g, 1, 2) == 2) or (
+            char_get_skill(ch, Skill.TELEPATHY) <= 0 and rand_number(g, 1, 20) == 1
         ):
             _lose_int_wis(g, ch)
     if has_flag(ch, AffFlag.SHOCKED) and rand_number(g, 1, 4) == 4:
         send_to_char(g, ch, "@wYour mind is no longer shocked.@n\r\n")
-        if char_get_skill(ch, SKILL_TELEPATHY) > 0:
-            skill = char_get_skill(ch, SKILL_TELEPATHY)
-            improve_skill(g, ch, SKILL_TELEPATHY, 0)
+        if char_get_skill(ch, Skill.TELEPATHY) > 0:
+            skill = char_get_skill(ch, Skill.TELEPATHY)
+            improve_skill(g, ch, Skill.TELEPATHY, 0)
             while rand_number(g, 1, 8) != 5:
-                improve_skill(g, ch, SKILL_TELEPATHY, 0)
-            if skill < char_get_skill(ch, SKILL_TELEPATHY):
+                improve_skill(g, ch, Skill.TELEPATHY, 0)
+            if skill < char_get_skill(ch, Skill.TELEPATHY):
                 send_to_char(g, ch, "Your mental damage and recovery has taught you things about your own mind.\r\n")
         set_flag(ch, AffFlag.SHOCKED, False)
     if has_flag(ch, AffFlag.FROZEN) and rand_number(g, 1, 2) == 2:
@@ -1241,8 +1235,8 @@ def _sleep_and_kaioken(g: GameWorld, i: char_data) -> None:
         if char_get_sleeptime(i) > 8:
             char_set_sleeptime(i, 8)
     if char_get_kaioken(i) > 0:
-        improve_skill(g, i, SKILL_KAIOKEN, -1)
-        if char_get_skill(i, SKILL_KAIOKEN) < rand_number(g, 1, x) or getCurST(g, i) <= getMaxST(g, i) // 10:
+        improve_skill(g, i, Skill.KAIOKEN, -1)
+        if char_get_skill(i, Skill.KAIOKEN) < rand_number(g, 1, x) or getCurST(g, i) <= getMaxST(g, i) // 10:
             remove_kaioken(g, i, 2)
 
 

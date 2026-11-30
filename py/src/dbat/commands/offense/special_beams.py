@@ -10,11 +10,6 @@ from dbat.consts import (
     BONUS_FIREPRONE,
     BONUS_FIREPROOF,
     PULSE_3SEC,
-    SKILL_DEATHBEAM,
-    SKILL_HONOO,
-    SKILL_KOUSENGAN,
-    SKILL_PSYBLAST,
-    SKILL_SBC,
     AffFlag,
     act_to,
 )
@@ -32,6 +27,7 @@ from dbat.entities.objects import obj_get_vnum
 from dbat.entities.room_utils import room_get_geffect, room_set_geffect
 from dbat.net.messages import act, act_msgs, act_target, send_to_room
 from dbat.races import Race
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data, obj_vnum
 from dbat.systems.combat import calc_critical, check_ruby, damtype, hurt
 from dbat.systems.techniques import tech_handle_burn
@@ -123,7 +119,7 @@ def kousengan_burn(s: ki_shot) -> None:
 
 
 def deathbeam_life_force(s: ki_shot) -> None:
-    skill = char_get_skill(s.ch, SKILL_DEATHBEAM)
+    skill = char_get_skill(s.ch, Skill.DEATHBEAM)
     if getCurPL(s.g, nn(s.vict)) < 2:
         return
     if skill >= 100:
@@ -135,12 +131,12 @@ def deathbeam_life_force(s: ki_shot) -> None:
 
 
 def deathbeam_wait(s: ki_shot, how: ki_outcome) -> None:
-    if char_get_skills_perf(s.ch, SKILL_DEATHBEAM) == 3:
+    if char_get_skills_perf(s.ch, Skill.DEATHBEAM) == 3:
         char_set_wait(s.ch, PULSE_3SEC)
 
 
 HONOO = ki_attack(
-    skill=SKILL_HONOO,
+    skill=Skill.HONOO,
     name="Honoo",
     damtype=21,
     attperc=0.125,
@@ -211,7 +207,7 @@ HONOO = ki_attack(
 )
 
 PSYCHIC_BLAST = ki_attack(
-    skill=SKILL_PSYBLAST,
+    skill=Skill.PSYCHIC_BLAST,
     name="Psychic Blast",
     damtype=20,
     attperc=0.125,
@@ -277,7 +273,7 @@ PSYCHIC_BLAST = ki_attack(
 )
 
 SPECIAL_BEAM_CANNON = ki_attack(
-    skill=SKILL_SBC,
+    skill=Skill.SPECIAL_BEAM_CANNON,
     name="Special Beam Cannon",
     damtype=27,
     attperc=0.15,
@@ -339,7 +335,7 @@ SPECIAL_BEAM_CANNON = ki_attack(
 )
 
 KOUSENGAN = ki_attack(
-    skill=SKILL_KOUSENGAN,
+    skill=Skill.KOUSENGAN,
     name="kousengan",
     damtype=42,
     attperc=0.05,
@@ -410,7 +406,7 @@ KOUSENGAN = ki_attack(
 )
 
 DEATHBEAM = ki_attack(
-    skill=SKILL_DEATHBEAM,
+    skill=Skill.DEATHBEAM,
     name="Deathbeam",
     damtype=17,
     attperc=0.1,

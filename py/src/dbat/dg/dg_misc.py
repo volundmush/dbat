@@ -9,6 +9,7 @@ from dbat.consts import LOG_BRF, AffFlag
 from dbat.entities.character_utils import char_get_name, char_is_npc
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_get_name
+from dbat.skills import Spell
 from dbat.structs import GameWorld, char_data, obj_data, room_data, script_data, trig_data
 from dbat.systems.fight import die
 from dbat.util.log import mudlog
@@ -54,9 +55,7 @@ def do_dg_cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: trig_d
         CAST_SPELL,
         DG_CASTER_PROXY,
         DG_SPELL_LEVEL,
-        SKILL_TABLE_SIZE,
         MagRoutine,
-        SkillKind,
         SpellTarget,
     )
     from dbat.dg.dg_find import get_char, get_obj
@@ -65,7 +64,7 @@ def do_dg_cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: trig_d
     from dbat.entities.character_utils import char_get_level
     from dbat.entities.characters import read_mobile
     from dbat.entities.extract import extract_char
-    from dbat.systems.spell_parser import call_magic, find_skill_num, skill_type
+    from dbat.systems.spell_parser import call_magic
     from dbat.util.args import take_arg
 
     caster: char_data | None = None
@@ -96,12 +95,11 @@ def do_dg_cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: trig_d
         script_log(g, "Trigger: {}, VNum {:d}. dg_cast needs spell name in `'s.", trig.name, trig_get_vnum(g, trig))
         return
 
-    spellnum = find_skill_num(g, spell, SkillKind.SPELL)
-    if spellnum < 0 or spellnum >= SKILL_TABLE_SIZE or SkillKind.SPELL not in skill_type(g, spellnum):
+    sinfo = Spell.find(spell)
+    if sinfo is None:
         script_log(g, "Trigger: {}, VNum {:d}. dg_cast: invalid spell name ({})", trig.name, trig_get_vnum(g, trig),
                    cmd)  # fmt: skip
         return
-    sinfo = g.spell_info[spellnum]
 
     # Find the target
     if rest:
@@ -146,10 +144,10 @@ def do_dg_cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: trig_d
         assert caster_room is not None
         caster_room.people.add(caster.id)  # there, without char_to_room()'s side effects
         caster.in_room = caster_room.number
-        call_magic(g, caster, tch, tobj, spellnum, DG_SPELL_LEVEL, CAST_SPELL, arg)
+        call_magic(g, caster, tch, tobj, sinfo, DG_SPELL_LEVEL, CAST_SPELL, arg)
         extract_char(g, caster)
     else:
-        call_magic(g, caster, tch, tobj, spellnum, char_get_level(caster), CAST_SPELL, arg)
+        call_magic(g, caster, tch, tobj, sinfo, char_get_level(caster), CAST_SPELL, arg)
 
 
 _APPLY_TYPE = 1
@@ -159,7 +157,7 @@ _AFFECT_TYPE = 2
 def do_dg_affect(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: trig_data, cmd: str) -> None:
     """Modifies an affection on the target: dg_affect <target> <property> <value> <duration>. An APPLY_x has an
     integer value, an AFF_x a boolean one; either way the duration must be positive."""
-    from dbat.consts import NUM_APPLIES, SPELL_DG_AFFECT, apply_types
+    from dbat.consts import NUM_APPLIES, apply_types
     from dbat.dg.dg_find import get_char
     from dbat.dg.dg_scripts import trig_get_vnum
     from dbat.dg.errors import script_log
@@ -214,12 +212,12 @@ def do_dg_affect(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: trig
         return
 
     if str_eq_nocase(value_p, "off"):
-        affect_from_char(g, ch, SPELL_DG_AFFECT)
+        affect_from_char(g, ch, Spell.SCRIPT_INFLICTED)
         return
 
     # add the affect
     af = affected_type()
-    af.type = SPELL_DG_AFFECT
+    af.type = Spell.SCRIPT_INFLICTED
     af.duration = duration - 1
     af.modifier = value
     if type_ == _APPLY_TYPE:

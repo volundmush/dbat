@@ -29,7 +29,6 @@ from dbat.consts import (
     SEX_MALE,
     SIZE_UNDEFINED,
     SKILL_LANG_COMMON,
-    SKILL_TABLE_SIZE,
     AffFlag,
     MobFlag,
 )
@@ -95,6 +94,7 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
 from dbat.races import Race
 from dbat.senseis import Sensei
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data, descriptor_data, player_special_data
 from dbat.systems.class_ import birth_age, max_age
 from dbat.systems.races import racial_body_parts, set_height_and_weight_by_race
@@ -539,7 +539,7 @@ def init_char(g: GameWorld, ch: char_data) -> None:
     else:
         mud_log("SYSERR: init_char: Character '{}' not found in player table.", char_get_name(ch))
 
-    for i in range(SKILL_TABLE_SIZE):
+    for i in Skill:
         char_set_skills_base(ch, i, 0 if char_get_admlevel(ch) < ADMLVL_IMPL else 100)
         char_set_skills_mod(ch, i, 0)
 

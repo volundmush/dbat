@@ -26,7 +26,6 @@ from dbat.consts import (
     NUM_FEATS_DEFINED,
     NUM_TRADERS,
     SKILL_TABLE_SIZE,
-    SkillKind,
     TradeFlag,
     guild_default_no_gold,
     guild_default_no_skill,
@@ -42,6 +41,7 @@ from dbat.olc.genzon import find_zone_by_thing
 from dbat.olc.modify import smash_tilde
 from dbat.olc.oasis import clear_screen
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, minus_without_digit, olc_session, yes_or_no
+from dbat.skills import Skill, label_of
 from dbat.structs import GameWorld, descriptor_data, guild_data, guild_vnum, mob_vnum, zone_data
 from dbat.systems.spec_procs import guild as guild_proc
 from dbat.util.asserts import nn
@@ -82,13 +82,8 @@ _CONTEXTS = {
 
 
 def _listed(g: GameWorld, skill: int, which: int) -> bool:
-    """The skills the skills (or languages) menu lists"""
-    info = g.spell_info[skill]
-    if info.name == "!UNUSED!":
-        return False
-    if which == _SKILLS:
-        return info.skilltype == SkillKind.SKILL
-    return SkillKind.LANG in info.skilltype
+    """The skills the skills (or languages) menu lists: by number, the skills (no entry was ever a language)"""
+    return which == _SKILLS and Skill.by_id(skill) is not None
 
 
 class guild_editor(olc_session):
@@ -153,7 +148,7 @@ class guild_editor(olc_session):
         else:
             for i in range(SKILL_TABLE_SIZE):
                 if _listed(g, i, which):
-                    show(i, self.guild.skills[i], g.spell_info[i].name)
+                    show(i, self.guild.skills[i], label_of(i))
         write_to_output(
             g, d, "\r\nEnter feat num, 0 to quit:  " if which == _FEATS else "\r\nEnter skill num, 0 to quit:  "
         )

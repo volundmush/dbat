@@ -16,7 +16,6 @@ from dbat.consts import (
     SECT_UNDERWATER,
     SECT_WATER_NOSWIM,
     SECT_WATER_SWIM,
-    SKILL_ABSORB,
     AffFlag,
     FindFlag,
     act_to,
@@ -42,6 +41,7 @@ from dbat.entities.character_utils import (
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_contents_slot, room_get_geffect, room_sect, room_set_geffect
 from dbat.races import Race
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data, id_list, obj_data, room_vnum
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
@@ -324,7 +324,7 @@ def tech_handle_android_absorb(g: GameWorld, ch: char_data, vict: char_data) -> 
     if (
         vict.race is Race.ANDROID
         and char_has_arms(g, vict)
-        and char_get_skill(vict, SKILL_ABSORB) > rand_number(g, 1, 140)
+        and char_get_skill(vict, Skill.ABSORB) > rand_number(g, 1, 140)
     ):
         act(
             g,

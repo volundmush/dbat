@@ -109,7 +109,6 @@ from dbat.consts import (
     position_types,
     sector_types,
     size_names,
-    unused_spellname,
     weapon_type,
 )
 from dbat.db.house import hcontrol_list_houses
@@ -268,6 +267,7 @@ from dbat.io.reader import scan_ints, scan_range
 from dbat.name_table import type_name
 from dbat.olc.genzon import find_zone_by_thing
 from dbat.olc.oasis_list import print_zone
+from dbat.skills import UNUSED_LABEL, label_of
 from dbat.structs import (
     GameWorld,
     char_data,
@@ -549,7 +549,7 @@ def _do_stat_room(g: GameWorld, ch: char_data) -> None:
 
         send_to_char(g, ch, "Exit @c{:<5}@n:  To: [{}], Key: [{:>5d}], Keywrd: {}, Type: {}\r\n  DC Lock: [{:>2d}], DC Hide: [{:>2d}], DC Skill: [{:>4}], DC Move: [{:>2d}]\r\n{}",
                      dirs[i], buf1, raw_or_none(ex.key), (exit_keyword(ex) or "None"), buf2,
-                     ex.dclock, ex.dchide, "None" if ex.dcskill == 0 else g.spell_info[ex.dcskill].name, ex.dcmove,
+                     ex.dclock, ex.dchide, "None" if ex.dcskill is None else ex.dcskill.label, ex.dcmove,
                      (exit_description(ex) or "  No exit description.\r\n"))  # fmt: skip
 
     # check the room for a script
@@ -622,15 +622,15 @@ def _do_stat_object(g: GameWorld, ch: char_data, j: obj_data) -> None:
             send_to_char(g, ch, "Hours left: [{:d}]\r\n", obj_get_value(j, VAL_LIGHT_HOURS))
     elif t == ITEM_SCROLL:
         send_to_char(g, ch, "Spell: (Level {:d}) {}\r\n", obj_get_value(j, VAL_SCROLL_LEVEL),
-                     skill_name(g, obj_get_value(j, VAL_SCROLL_SPELL1)))  # fmt: skip
+                     skill_name(obj_get_value(j, VAL_SCROLL_SPELL1)))  # fmt: skip
     elif t == ITEM_POTION:
         send_to_char(g, ch, "Spells: (Level {:d}) {}, {}, {}\r\n", obj_get_value(j, VAL_POTION_LEVEL),
-                     skill_name(g, obj_get_value(j, VAL_POTION_SPELL1)),
-                     skill_name(g, obj_get_value(j, VAL_POTION_SPELL2)),
-                     skill_name(g, obj_get_value(j, VAL_POTION_SPELL3)))  # fmt: skip
+                     skill_name(obj_get_value(j, VAL_POTION_SPELL1)),
+                     skill_name(obj_get_value(j, VAL_POTION_SPELL2)),
+                     skill_name(obj_get_value(j, VAL_POTION_SPELL3)))  # fmt: skip
     elif t in (ITEM_WAND, ITEM_STAFF):
         send_to_char(g, ch, "Spell: {} at level {:d}, {:d} (of {:d}) charges remaining\r\n",
-                     skill_name(g, obj_get_value(j, VAL_STAFF_SPELL)), obj_get_value(j, VAL_STAFF_LEVEL),
+                     skill_name(obj_get_value(j, VAL_STAFF_SPELL)), obj_get_value(j, VAL_STAFF_LEVEL),
                      obj_get_value(j, VAL_STAFF_CHARGES), obj_get_value(j, VAL_STAFF_MAXCHARGES))  # fmt: skip
     elif t == ITEM_WEAPON:
         send_to_char(g, ch, "Weapon Type: {}, Todam: {:d}d{:d}, Message type: {:d}\r\n",
@@ -719,7 +719,7 @@ def _do_stat_object(g: GameWorld, ch: char_data, j: obj_data) -> None:
             if aff.location == APPLY_FEAT:
                 send_to_char(g, ch, " ({})", g.feat_list[aff.specific].name)
             elif aff.location == APPLY_SKILL:
-                send_to_char(g, ch, " ({})", g.spell_info[aff.specific].name)
+                send_to_char(g, ch, " ({})", label_of(aff.specific))
     if not found:
         send_to_char(g, ch, " None")
 
@@ -902,7 +902,7 @@ def _do_stat_character(g: GameWorld, ch: char_data, k: char_data) -> None:
 
     # Routine to show what spells a char is affected by
     for aff in char_affects(k):
-        send_to_char(g, ch, "SPL: ({:>3d}hr) @c{:<21}@n ", aff.duration + 1, skill_name(g, aff.type))
+        send_to_char(g, ch, "SPL: ({:>3d}hr) @c{:<21}@n ", aff.duration + 1, skill_name(aff.type))
 
         if aff.modifier:
             send_to_char(g, ch, "{:+d} to {}", aff.modifier, apply_types[aff.location])
@@ -1345,7 +1345,7 @@ def _show_affects(unit: str) -> Callable[[GameWorld, char_data, str], None]:
         for who in victs:
             text += str_format("Name: {}\r\n", char_get_name(who))
             for aff in char_affects(who):
-                text += str_format("SPL: ({:>3d}{}) @c{:<21}@n ", aff.duration + 1, unit, skill_name(g, aff.type))
+                text += str_format("SPL: ({:>3d}{}) @c{:<21}@n ", aff.duration + 1, unit, skill_name(aff.type))
                 if aff.modifier:
                     text += str_format("{:+d} to {}", aff.modifier, apply_types[aff.location])
                 if aff.bitvector != AffFlag.DONTUSE:
@@ -2080,9 +2080,9 @@ def do_spells(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 
     qend = 0
     for i in range(MAX_SPELLS):
-        if g.spell_info[i].name == unused_spellname:  # This is valid.
+        if label_of(i) == UNUSED_LABEL:  # This is valid.
             continue
-        send_to_char(g, ch, "{:>18}", g.spell_info[i].name)
+        send_to_char(g, ch, "{:>18}", label_of(i))
         if qend % 4 == 3:
             send_to_char(g, ch, "\r\n")
         qend += 1

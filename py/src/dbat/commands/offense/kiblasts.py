@@ -26,14 +26,6 @@ from dbat.commands.offense.ki_attack import (
     perform_ki_attack,
 )
 from dbat.consts import (
-    SKILL_BAKUHATSUHA,
-    SKILL_BALEFIRE,
-    SKILL_BIGBANG,
-    SKILL_ERASER,
-    SKILL_HELLFLASH,
-    SKILL_KIBLAST,
-    SKILL_SHOGEKIHA,
-    SKILL_STYLE,
     AffFlag,
     act_to,
 )
@@ -60,6 +52,7 @@ from dbat.entities.flags import has_flag
 from dbat.net.messages import act, act_msgs, act_target
 from dbat.races import Race
 from dbat.senseis import Sensei
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data
 from dbat.systems.combat import hurt
 from dbat.util.asserts import nn
@@ -73,11 +66,11 @@ BIG_BANG_SPOTS = (ki_spot.body, ki_spot.head, ki_spot.head, ki_spot.body, ki_spo
 
 
 def eraser_drain(s: ki_shot, how: ki_outcome) -> None:
-    if char_get_skill(s.ch, SKILL_ERASER) >= 100:
+    if char_get_skill(s.ch, Skill.ERASER_CANNON) >= 100:
         decCurKI(s.g, s.ch, int((getMaxKI(s.g, s.ch) * s.attperc) * 0.15), 0)
-    elif char_get_skill(s.ch, SKILL_ERASER) >= 60:
+    elif char_get_skill(s.ch, Skill.ERASER_CANNON) >= 60:
         decCurKI(s.g, s.ch, int((getMaxKI(s.g, s.ch) * s.attperc) * 0.1), 0)
-    elif char_get_skill(s.ch, SKILL_ERASER) >= 40:
+    elif char_get_skill(s.ch, Skill.ERASER_CANNON) >= 40:
         decCurKI(s.g, s.ch, int((getMaxKI(s.g, s.ch) * s.attperc) * 0.05), 0)
 
 
@@ -88,11 +81,11 @@ def big_bang_locate(s: ki_shot) -> int:
 def balefire_cooldown(s: ki_shot) -> int:
     cool = 8
     if s.ch.sensei is Sensei.PICCOLO:
-        if char_get_skills_base(s.ch, SKILL_STYLE) >= 100:
+        if char_get_skills_base(s.ch, Skill.FIGHTING_ARTS) >= 100:
             cool -= 3
-        elif char_get_skills_base(s.ch, SKILL_STYLE) >= 75:
+        elif char_get_skills_base(s.ch, Skill.FIGHTING_ARTS) >= 75:
             cool -= 2
-        elif char_get_skills_base(s.ch, SKILL_STYLE) >= 40:
+        elif char_get_skills_base(s.ch, Skill.FIGHTING_ARTS) >= 40:
             cool -= 1
     if cool < 1:
         cool = 1
@@ -230,11 +223,11 @@ def kiblast_mastery(s: ki_shot, prob: int) -> int:
 
 def kiblast_android(s: ki_shot) -> None:
     if s.ch.race is Race.ANDROID:
-        if char_get_skill(s.ch, SKILL_KIBLAST) >= 100:
+        if char_get_skill(s.ch, Skill.KIBLAST) >= 100:
             s.dmg = int(s.dmg + s.dmg * 0.15)
-        elif char_get_skill(s.ch, SKILL_KIBLAST) >= 60:
+        elif char_get_skill(s.ch, Skill.KIBLAST) >= 60:
             s.dmg = int(s.dmg + s.dmg * 0.10)
-        elif char_get_skill(s.ch, SKILL_KIBLAST) >= 40:
+        elif char_get_skill(s.ch, Skill.KIBLAST) >= 40:
             s.dmg = int(s.dmg + s.dmg * 0.05)
 
 
@@ -254,7 +247,7 @@ def kiblast_knockout(s: ki_shot) -> None:
 
 
 ERASER = ki_attack(
-    skill=SKILL_ERASER,
+    skill=Skill.ERASER_CANNON,
     name="Eraser Cannon",
     damtype=18,
     attperc=0.125,
@@ -322,7 +315,7 @@ ERASER = ki_attack(
 )
 
 BIG_BANG = ki_attack(
-    skill=SKILL_BIGBANG,
+    skill=Skill.BIG_BANG,
     name="Big Bang",
     damtype=36,
     attperc=0.3,
@@ -397,7 +390,7 @@ BIG_BANG = ki_attack(
 )
 
 BALEFIRE = ki_attack(
-    skill=SKILL_BALEFIRE,
+    skill=Skill.BALEFIRE,
     name="Balefire",
     damtype=35,
     attperc=0.3,
@@ -466,7 +459,7 @@ BALEFIRE = ki_attack(
 )
 
 HELL_FLASH = ki_attack(
-    skill=SKILL_HELLFLASH,
+    skill=Skill.HELL_FLASH,
     name="Hell Flash",
     damtype=32,
     attperc=0.2,
@@ -532,7 +525,7 @@ HELL_FLASH = ki_attack(
 )
 
 SHOGEKIHA = ki_attack(
-    skill=SKILL_SHOGEKIHA,
+    skill=Skill.SHOGEKIHA,
     name="Shogekiha",
     damtype=10,
     attperc=0.125,
@@ -608,7 +601,7 @@ SHOGEKIHA = ki_attack(
 )
 
 KIBLAST = ki_attack(
-    skill=SKILL_KIBLAST,
+    skill=Skill.KIBLAST,
     name="kiblast",
     damtype=9,
     attperc=0.075,
@@ -712,11 +705,11 @@ def do_hellflash(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
 
 
 def bakuhatsuha_damage(s: area_shot) -> None:
-    if char_get_skill(s.ch, SKILL_BAKUHATSUHA) >= 100:
+    if char_get_skill(s.ch, Skill.BAKUHATSUHA) >= 100:
         s.dmg = int(s.dmg + getEffMaxPL(s.g, s.ch) * 0.08)
-    elif char_get_skill(s.ch, SKILL_BAKUHATSUHA) >= 60:
+    elif char_get_skill(s.ch, Skill.BAKUHATSUHA) >= 60:
         s.dmg = int(s.dmg + getEffMaxPL(s.g, s.ch) * 0.04)
-    elif char_get_skill(s.ch, SKILL_BAKUHATSUHA) >= 40:
+    elif char_get_skill(s.ch, Skill.BAKUHATSUHA) >= 40:
         s.dmg = int(s.dmg + getEffMaxPL(s.g, s.ch) * 0.02)
     if s.count == 2:
         s.dmg = s.dmg // 100 * 75
@@ -727,7 +720,7 @@ def bakuhatsuha_damage(s: area_shot) -> None:
 
 
 BAKUHATSUHA = area_attack(
-    skill=SKILL_BAKUHATSUHA,
+    skill=Skill.BAKUHATSUHA,
     damtype=24,
     attperc=0.15,
     minimum=0.05,

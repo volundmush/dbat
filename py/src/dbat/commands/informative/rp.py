@@ -21,7 +21,6 @@ from dbat.consts import (
     SECT_CITY,
     SECT_INSIDE,
     SHOW_OBJ_ACTION,
-    SKILL_MIMIC,
     AffFlag,
     ExtraFlag,
     FindFlag,
@@ -89,6 +88,7 @@ from dbat.io.writer import text_writer
 from dbat.net.accounts import reward_offline_user, save_account
 from dbat.net.messages import act, act_msgs, act_target, act_triple, send_to_room
 from dbat.races import Race
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data, obj_data
 from dbat.systems.search import search_target
 from dbat.util.args import skip_spaces, take_arg
@@ -126,7 +126,7 @@ def do_mimic(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
     arg, _ = take_arg(argument)
 
-    if not char_get_skill(ch, SKILL_MIMIC):
+    if not char_get_skill(ch, Skill.MIMIC):
         send_to_char(g, ch, "You do not know how to mimic the appearance of other races.\r\n")
         return
 
@@ -175,7 +175,7 @@ def do_mimic(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         )
         return
 
-    prob = char_get_skill(ch, SKILL_MIMIC)
+    prob = char_get_skill(ch, Skill.MIMIC)
     perc = axion_dice(g, 0)
     mult = float(1 // prob)  # quirk: whole numbers, so it's free unless the skill is 1
     cost = int(getMaxKI(g, ch) * mult)
@@ -252,7 +252,7 @@ def do_kyodaika(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
             act_target(act_to.room),
         )
         send_to_char(g, ch, "@cStrength@D: @C+5\r\n@cSpeed@D: @c-2@n\r\n")
-        assign_affect(g, ch, AffFlag.KYODAIKA, 0, -1, 5, 0, 0, 0, 0, -2)
+        assign_affect(g, ch, AffFlag.KYODAIKA, None, -1, 5, 0, 0, 0, 0, -2)
     else:
         act(g, "@GYou growl as your body shrinks to its normal size!@n", True, ch, None, None, act_target(act_to.actor))
         act(g, "@g$n@G growls as $s body shrinks to its normal size!@n", True, ch, None, None, act_target(act_to.room))

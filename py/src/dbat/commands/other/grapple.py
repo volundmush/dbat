@@ -27,11 +27,6 @@ from dbat.consts import (
     PULSE_4SEC,
     SECT_WATER_NOSWIM,
     SECT_WATER_SWIM,
-    SKILL_ABSORB,
-    SKILL_GRAPPLE,
-    SKILL_SLEIGHT_OF_HAND,
-    SKILL_SPOT,
-    SKILL_TRIP,
     AffFlag,
     ExtraFlag,
     FindFlag,
@@ -118,6 +113,7 @@ from dbat.entities.relocate import obj_from_char, obj_to_char, unequip_char
 from dbat.entities.room_utils import room_sect
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data, obj_data, obj_vnum
 from dbat.systems.combat import hurt
 from dbat.systems.fight import set_fighting, stop_fighting
@@ -278,7 +274,7 @@ _GRAPPLE_ZANZOKEN = _zanzoken_msgs(
 def _grapple_tried(g: GameWorld, ch: char_data, cost: int) -> None:
     """The end of every attempt to grapple that gets as far as a try"""
     decCurST(g, ch, cost, 0)
-    improve_skill(g, ch, SKILL_GRAPPLE, 1)
+    improve_skill(g, ch, Skill.GRAPPLE, 1)
     char_set_wait(ch, PULSE_4SEC)
 
 
@@ -301,7 +297,7 @@ def _cannot_grapple(g: GameWorld, ch: char_data) -> str:
 
 @ported("do_grapple")
 def do_grapple(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    if not know_skill(g, ch, SKILL_GRAPPLE) or playing_song(g, ch):
+    if not know_skill(g, ch, Skill.GRAPPLE) or playing_song(g, ch):
         return
     why = _cannot_grapple(g, ch)
     if why:
@@ -358,7 +354,7 @@ def do_grapple(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
         send_to_char(g, ch, "Syntax: grapple (target) (hold | choke | grab | wrap)\r\n")
         return
 
-    perc, prob = char_get_skill(ch, SKILL_GRAPPLE), axion_dice(g, 0)
+    perc, prob = char_get_skill(ch, Skill.GRAPPLE), axion_dice(g, 0)
     cost = getMaxST(g, ch) // 100
     if getCurST(g, ch) < cost:
         send_to_char(g, ch, "You do not have enough stamina to grapple!\r\n")
@@ -407,13 +403,13 @@ _TRIP_ZANZOKEN = _zanzoken_msgs(
 def do_trip(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
-    if not check_skill(g, ch, SKILL_TRIP) and not char_is_npc(ch):
+    if not check_skill(g, ch, Skill.TRIP) and not char_is_npc(ch):
         return
     cost = getEffMaxPL(g, ch) // 200
     if cost > getCurST(g, ch):
         send_to_char(g, ch, "You don't have enough stamina.\r\n")
         return
-    perc, prob = init_skill(g, ch, SKILL_TRIP), rand_number(g, 1, 114)
+    perc, prob = init_skill(g, ch, Skill.TRIP), rand_number(g, 1, 114)
     if perc == 0:
         perc = char_get_level(ch) + rand_number(g, 1, 10)
 
@@ -454,7 +450,7 @@ def do_trip(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
             None,
             vict,
         )
-        improve_skill(g, ch, SKILL_TRIP, 0)
+        improve_skill(g, ch, Skill.TRIP, 0)
         decCurST(g, ch, cost, 0)
         char_set_wait(ch, PULSE_4SEC)
         if char_get_fighting(g, ch) is not vict:
@@ -474,7 +470,7 @@ def do_trip(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         None,
         vict,
     )
-    improve_skill(g, ch, SKILL_TRIP, 0)
+    improve_skill(g, ch, Skill.TRIP, 0)
     decCurST(g, ch, cost, 0)
     char_set_position(vict, POS_SITTING)
     char_set_wait(ch, PULSE_4SEC)
@@ -731,9 +727,9 @@ def do_escape(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     opl, dpl = getCurPL(g, offender), getCurPL(g, ch)
     absorbby = char_get_absorbby(g, ch)
     skill = (
-        char_get_skill(absorbby, SKILL_ABSORB)
+        char_get_skill(absorbby, Skill.ABSORB)
         if absorbby is not None
-        else char_get_skill(nn(char_get_grappled(g, ch)), SKILL_GRAPPLE)
+        else char_get_skill(nn(char_get_grappled(g, ch)), Skill.GRAPPLE)
     )
 
     if dpl > opl * 10:
@@ -890,8 +886,8 @@ def _caught_stealing(g: GameWorld, ch: char_data, vict: char_data, stands: bool)
         if stands:
             char_set_position(vict, POS_STANDING)
         set_fighting(g, vict, ch)
-    improve_skill(g, ch, SKILL_SLEIGHT_OF_HAND, 2)
-    improve_skill(g, vict, SKILL_SPOT, 1)
+    improve_skill(g, ch, Skill.SLEIGHT_OF_HAND, 2)
+    improve_skill(g, vict, Skill.SPOT, 1)
 
 
 def _theft_logged(g: GameWorld, ch: char_data, vict: char_data, what: str) -> None:
@@ -948,8 +944,8 @@ def _steal_zenni(g: GameWorld, ch: char_data, vict: char_data, prob: int, perc: 
         send_to_char(g, vict, "You feel like something may be missing...\r\n")
         if char_is_npc(vict) and rand_number(g, 1, 3) == 3:
             set_fighting(g, vict, ch)
-        improve_skill(g, vict, SKILL_SPOT, 1)
-    improve_skill(g, ch, SKILL_SLEIGHT_OF_HAND, 1)
+        improve_skill(g, vict, Skill.SPOT, 1)
+    improve_skill(g, ch, Skill.SLEIGHT_OF_HAND, 1)
 
 
 def _steal_worn(g: GameWorld, ch: char_data, vict: char_data, arg: str, prob: int, perc: int) -> None:
@@ -994,10 +990,10 @@ def _steal_worn(g: GameWorld, ch: char_data, vict: char_data, arg: str, prob: in
         reveal_hiding(g, ch, 0)
         act(g, "@R$n@r just stole $p@r from @R$N@r!@n", True, ch, obj, vict, act_target(act_to.room))
         send_to_char(g, vict, "You feel your body being disturbed.\r\n")
-        improve_skill(g, vict, SKILL_SPOT, 1)
+        improve_skill(g, vict, Skill.SPOT, 1)
     # quirk: unlike anything else stolen, this isn't logged and doesn't mark the victim
     obj_to_char(g, unequip_char(g, vict, eq_pos), ch)
-    improve_skill(g, ch, SKILL_SLEIGHT_OF_HAND, 1)
+    improve_skill(g, ch, Skill.SLEIGHT_OF_HAND, 1)
 
 
 def _steal_carried(g: GameWorld, ch: char_data, vict: char_data, obj: obj_data, prob: int, perc: int) -> None:
@@ -1032,20 +1028,20 @@ def _steal_carried(g: GameWorld, ch: char_data, vict: char_data, obj: obj_data, 
         send_to_char(g, vict, "You feel like something may be missing...\r\n")
         if char_is_npc(vict) and rand_number(g, 1, 3) == 3:
             set_fighting(g, vict, ch)
-        improve_skill(g, vict, SKILL_SPOT, 1)
-    improve_skill(g, ch, SKILL_SLEIGHT_OF_HAND, 1)
+        improve_skill(g, vict, Skill.SPOT, 1)
+    improve_skill(g, ch, Skill.SLEIGHT_OF_HAND, 1)
 
 
 @ported("do_steal")
 def do_steal(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    if not char_get_skill(ch, SKILL_SLEIGHT_OF_HAND):
+    if not char_get_skill(ch, Skill.SLEIGHT_OF_HAND):
         if slot_count(ch) + 1 > char_get_skill_slots(ch):
             send_to_char(g, ch, "You can't learn any more skills and thus can not steal right now!\r\n")
             return
         send_to_char(g, ch, "You learn the very veeeery basics of theft. Which is don't get caught.\r\n")
-        char_set_skills_base(ch, SKILL_SLEIGHT_OF_HAND, 1)
+        char_set_skills_base(ch, Skill.SLEIGHT_OF_HAND, 1)
 
-    prob, perc = char_get_skill(ch, SKILL_SLEIGHT_OF_HAND), 0
+    prob, perc = char_get_skill(ch, Skill.SLEIGHT_OF_HAND), 0
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
 
@@ -1074,8 +1070,8 @@ def do_steal(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         return
 
     # How watchful vict is (perc) against how deft ch is (prob)
-    if not char_is_npc(vict) and char_get_skill(vict, SKILL_SPOT):
-        perc = char_get_skill(vict, SKILL_SPOT) + char_get_aff_abils_intel(vict)
+    if not char_is_npc(vict) and char_get_skill(vict, Skill.SPOT):
+        perc = char_get_skill(vict, Skill.SPOT) + char_get_aff_abils_intel(vict)
     else:
         perc = rand_number(g, char_get_aff_abils_intel(vict), char_get_aff_abils_intel(vict) + 10)
         if char_is_npc(vict):
@@ -1123,7 +1119,7 @@ def do_steal(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         char_set_wait(ch, PULSE_3SEC)
         if char_is_npc(vict):
             set_fighting(g, vict, ch)
-        improve_skill(g, vict, SKILL_SPOT, 1)
+        improve_skill(g, vict, Skill.SPOT, 1)
         return
     if str_eq_nocase(arg, "zenni"):
         _steal_zenni(g, ch, vict, prob, perc)

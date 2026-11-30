@@ -34,7 +34,6 @@ from dbat.consts import (
     SCMD_WHISPER,
     SKILL_LANG_DWARVEN,
     SKILL_LANG_ELVEN,
-    SKILL_LISTEN,
     WEAR_WIELD2,
     AdminFlag,
     AffFlag,
@@ -64,6 +63,7 @@ from dbat.entities.accessors import (
 from dbat.entities.character_utils import (
     char_can_see,
     char_can_see_obj,
+    char_get_language,
     char_get_level,
     char_get_name,
     char_get_skill,
@@ -82,6 +82,7 @@ from dbat.entities.room_utils import room_get_zone, room_of
 from dbat.name_table import name_table
 from dbat.net.messages import act, act_msgs, act_target, act_triple, send_to_all
 from dbat.olc.improved_edit import send_editor_help
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data, descriptor_data, obj_data
 from dbat.systems.search import get_char_vis, get_obj_in_list_vis, get_player_vis, search_target
 from dbat.util.args import skip_spaces, take_arg, take_word
@@ -122,14 +123,14 @@ def _public_name(ch: char_data) -> str:
 
 def _tongue(listener: char_data, ch: char_data) -> str:
     """ ", in an unfamiliar tongue," unless the listener knows what ch speaks."""
-    return "," if char_get_skill(listener, char_get_speaking(ch)) else ", in an unfamiliar tongue,"
+    return "," if char_get_language(listener, char_get_speaking(ch)) else ", in an unfamiliar tongue,"
 
 
 def _list_languages(g: GameWorld, ch: char_data) -> None:
     a = 0
     send_to_char(g, ch, "Languages:\r\n[")
     for i in range(MIN_LANGUAGES, MAX_LANGUAGES + 1):
-        if char_get_skill(ch, i):
+        if char_get_language(ch, i):
             send_to_char(
                 g,
                 ch,
@@ -199,7 +200,7 @@ def do_languages(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
         _list_languages(g, ch)
         return
     known = search_block(arg, _languages, False)
-    if known < 0 or MIN_LANGUAGES + known > MAX_LANGUAGES or not char_get_skill(ch, MIN_LANGUAGES + known):
+    if known < 0 or MIN_LANGUAGES + known > MAX_LANGUAGES or not char_get_language(ch, MIN_LANGUAGES + known):
         send_to_char(g, ch, "You do not know of any such language.\r\n")
         return
     char_set_speaking(ch, MIN_LANGUAGES + known)
@@ -312,7 +313,7 @@ def _tell_group_member(
         return
     # quirk: the garbling of what's said piles up, from each follower to the next
     if garbled and not char_is_npc(ch) and not char_is_npc(who):
-        _garble_text(g, said, char_get_skill(who, char_get_speaking(ch)), char_get_speaking(ch))
+        _garble_text(g, said, char_get_language(who, char_get_speaking(ch)), char_get_speaking(ch))
     # quirk: the leader hears it in green, the followers in white
     send_to_char(
         g,
@@ -535,9 +536,9 @@ _HEARINGS = ((0, "everything"), (10, "a lot of"), (20, "some of"), (30, "little 
 
 def _handle_whisper(g: GameWorld, buf: list[str], ch: char_data, vict: char_data) -> None:
     for tch in room_people(g, ch.in_room):
-        if char_is_npc(tch) or tch is ch or tch is vict or not char_get_skill(tch, SKILL_LISTEN):
+        if char_is_npc(tch) or tch is ch or tch is vict or not char_get_skill(tch, Skill.LISTEN):
             continue
-        skill = char_get_skill(tch, SKILL_LISTEN)
+        skill = char_get_skill(tch, Skill.LISTEN)
         roll1 = rand_number(g, 10, 30)
         roll = rand_number(g, roll1, 110)
         heard = next((i for i, (short_by, _) in enumerate(_HEARINGS) if skill + short_by >= roll), None)
@@ -576,7 +577,7 @@ def do_spec_comm(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
         return
     if g.config_info.play.enable_languages:
         garbled = [what[0]]
-        _garble_text(g, garbled, char_get_skill(vict, char_get_speaking(ch)), char_get_speaking(ch))
+        _garble_text(g, garbled, char_get_language(vict, char_get_speaking(ch)), char_get_speaking(ch))
         heard = str_format("$n {} you{} '{}'", how.plur, _tongue(vict, ch), garbled[0])
     else:
         heard = str_format("@c$n @W{} you '@m{}@W'@n", how.plur, what[0])
@@ -781,7 +782,7 @@ def _heard_as(g: GameWorld, ch: char_data, who: char_data, subcmd: int, text: li
     c = _CHANNELS[subcmd]
     if g.config_info.play.enable_languages:
         # quirk: the garbling of what's said piles up, from each listener to the next
-        _garble_text(g, text, char_get_skill(who, char_get_speaking(ch)), char_get_speaking(ch))
+        _garble_text(g, text, char_get_language(who, char_get_speaking(ch)), char_get_speaking(ch))
         return str_format(
             "{}{} {}s{} '{}@n'{}", c.colour, _public_name(ch), c.name, _tongue(who, ch), text[0], c.colour
         )

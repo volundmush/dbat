@@ -20,28 +20,7 @@ from dbat.consts import (
     DRUNK,
     HUNGER,
     LVL_EPICSTART,
-    SKILL_ABSORB,
-    SKILL_BLOCK,
-    SKILL_BUILD,
-    SKILL_CONCENTRATION,
-    SKILL_FOCUS,
-    SKILL_HEAL,
-    SKILL_HIDE,
-    SKILL_HONOO,
-    SKILL_KICK,
     SKILL_LANG_COMMON,
-    SKILL_MOVE_SILENTLY,
-    SKILL_POTENTIAL,
-    SKILL_PUNCH,
-    SKILL_REGENERATE,
-    SKILL_SEISHOU,
-    SKILL_SENSE,
-    SKILL_SLAM,
-    SKILL_SPEAR,
-    SKILL_SWORD,
-    SKILL_TAILWHIP,
-    SKILL_TELEPATHY,
-    SKILL_THROW,
     THIRST,
     AffFlag,
     ExtraFlag,
@@ -114,6 +93,7 @@ from dbat.entities.character_utils import (
 from dbat.entities.flags import has_flag, set_flag
 from dbat.races import Race
 from dbat.senseis import Sensei
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data, obj_data
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -224,18 +204,18 @@ def ability_mod_value(abil: int) -> int:
 def _choice_skills(g: GameWorld, ch: char_data) -> None:
     """do_start()'s skills from character creation's choices, the race and the sensei."""
     choice = ch.choice
-    for which, skill, lo, hi in ((1, SKILL_BLOCK, 30, 40), (2, SKILL_PUNCH, 10, 20), (3, SKILL_KICK, 30, 40),
-                                 (4, SKILL_SLAM, 20, 30), (5, SKILL_FOCUS, 20, 30)):  # fmt: skip
+    for which, skill, lo, hi in ((1, Skill.BLOCK, 30, 40), (2, Skill.PUNCH, 10, 20), (3, Skill.KICK, 30, 40),
+                                 (4, Skill.SLAM, 20, 30), (5, Skill.FOCUS, 20, 30)):  # fmt: skip
         if choice == which:
             char_set_skills_base(ch, skill, rand_number(g, lo, hi))
     if ch.race is Race.HUMAN:
-        char_set_skills_base(ch, SKILL_BUILD, rand_number(g, 5, 15))
+        char_set_skills_base(ch, Skill.BUILD, rand_number(g, 5, 15))
     if ch.race is Race.TRUFFLE:
-        char_set_skills_base(ch, SKILL_BUILD, rand_number(g, 15, 25))
+        char_set_skills_base(ch, Skill.BUILD, rand_number(g, 15, 25))
     if ch.race is Race.KONATSU:
-        char_set_skills_base(ch, SKILL_SWORD, rand_number(g, 50, 60))
-        char_set_skills_base(ch, SKILL_MOVE_SILENTLY, rand_number(g, 10, 30))
-        char_set_skills_base(ch, SKILL_HIDE, rand_number(g, 10, 30))
+        char_set_skills_base(ch, Skill.SWORD, rand_number(g, 50, 60))
+        char_set_skills_base(ch, Skill.MOVE_SILENTLY, rand_number(g, 10, 30))
+        char_set_skills_base(ch, Skill.HIDE, rand_number(g, 10, 30))
     if (
         ch.sensei is Sensei.TAPION
         or ch.sensei is Sensei.GINYU
@@ -245,19 +225,19 @@ def _choice_skills(g: GameWorld, ch: char_data) -> None:
         punch = rand_number(g, 30, 40)
         if ch.sensei is Sensei.KURZAK or ch.sensei is Sensei.TAPION:
             punch += rand_number(g, 5, 10)
-        char_set_skills_base(ch, SKILL_THROW, punch)
+        char_set_skills_base(ch, Skill.THROW, punch)
     if ch.race is Race.KAI or ch.race is Race.KANASSAN:
-        char_set_skills_base(ch, SKILL_FOCUS, rand_number(g, 40, 60))
+        char_set_skills_base(ch, Skill.FOCUS, rand_number(g, 40, 60))
     if ch.race is Race.KANASSAN:
-        char_set_skills_base(ch, SKILL_CONCENTRATION, rand_number(g, 40, 60))
+        char_set_skills_base(ch, Skill.CONCENTRATION, rand_number(g, 40, 60))
     if ch.race is Race.KAI:
-        char_set_skills_base(ch, SKILL_HEAL, rand_number(g, 30, 50))
+        char_set_skills_base(ch, Skill.HEAL, rand_number(g, 30, 50))
     if ch.race is Race.DEMON:
         punch = rand_number(g, 50, 60)
-        char_set_skills_base(ch, SKILL_SPEAR, punch)
-        char_set_skills_base(ch, SKILL_HONOO, punch)
+        char_set_skills_base(ch, Skill.SPEAR, punch)
+        char_set_skills_base(ch, Skill.HONOO, punch)
     punch = rand_number(g, 50, 70)
-    char_set_skills_base(ch, SKILL_PUNCH, char_get_skills_base(ch, SKILL_PUNCH) + punch)
+    char_set_skills_base(ch, Skill.PUNCH, char_get_skills_base(ch, Skill.PUNCH) + punch)
 
 
 def do_start(g: GameWorld, ch: char_data) -> None:
@@ -325,20 +305,20 @@ def do_start(g: GameWorld, ch: char_data) -> None:
         set_flag(ch, PlayerFlag.FORGET, False)
 
     if ch.race is Race.KAI or ch.race is Race.KANASSAN:
-        char_set_skills_base(ch, SKILL_TELEPATHY, rand_number(g, 15, 30))
+        char_set_skills_base(ch, Skill.TELEPATHY, rand_number(g, 15, 30))
     if ch.race is Race.MAJIN or ch.race is Race.NAMEK or ch.race is Race.BIO:
-        char_set_skills_base(ch, SKILL_REGENERATE, rand_number(g, 10, 16))
+        char_set_skills_base(ch, Skill.REGENERATE, rand_number(g, 10, 16))
     if ch.race is Race.ANDROID and has_flag(ch, PlayerFlag.ABSORB):
-        char_set_skills_base(ch, SKILL_ABSORB, rand_number(g, 25, 35))
+        char_set_skills_base(ch, Skill.ABSORB, rand_number(g, 25, 35))
     if ch.race is Race.BIO:
-        char_set_skills_base(ch, SKILL_ABSORB, rand_number(g, 15, 25))
+        char_set_skills_base(ch, Skill.ABSORB, rand_number(g, 15, 25))
         if char_has_genome(ch, 7):  # Kai Genome bioandroids.
-            char_set_skills_base(ch, SKILL_TELEPATHY, 30)
-            char_set_skills_base(ch, SKILL_FOCUS, 30)
+            char_set_skills_base(ch, Skill.TELEPATHY, 30)
+            char_set_skills_base(ch, Skill.FOCUS, 30)
     if ch.race is Race.ARLIAN:
-        char_set_skills_base(ch, SKILL_SEISHOU, rand_number(g, 30, 50))
+        char_set_skills_base(ch, Skill.SEISHOU_ENKO, rand_number(g, 30, 50))
     if ch.race is Race.ICER:
-        char_set_skills_base(ch, SKILL_TAILWHIP, rand_number(g, 20, 30))
+        char_set_skills_base(ch, Skill.TAILWHIP, rand_number(g, 20, 30))
 
     if -51 < ch.alignment < 51:
         set_title(g, ch, "the Warrior")
@@ -351,7 +331,7 @@ def do_start(g: GameWorld, ch: char_data) -> None:
 
     if ch.race == Race.ANDROID:  # (every race speaks the common tongue)
         set_flag(ch, AffFlag.INFRAVISION, True)
-    char_set_skills_base(ch, SKILL_LANG_COMMON, 1)
+    # (the C++ also set "skill" SKILL_LANG_COMMON, 141, to 1: below the skills' numbers, so it was never kept)
     char_set_speaking(ch, SKILL_LANG_COMMON)
     char_set_lifeperc(ch, 75)
 
@@ -379,7 +359,7 @@ def do_start(g: GameWorld, ch: char_data) -> None:
     char_set_basest(ch, max(getBaseST(ch), 100))
 
     if ch.race is Race.ANDROID and has_flag(ch, PlayerFlag.SENSEM):
-        char_set_skills_base(ch, SKILL_SENSE, 100)
+        char_set_skills_base(ch, Skill.SENSE, 100)
         gainBasePL(ch, rand_number(g, 400, 500), False)
         gainBaseST(ch, rand_number(g, 400, 500), False)
         gainBaseKI(ch, rand_number(g, 400, 500), False)
@@ -621,7 +601,7 @@ def advance_level(g: GameWorld, ch: char_data, whichclass: Sensei) -> None:
     buf += ".\r\n"
     send_to_char(g, ch, buf)
 
-    if char_get_skill(ch, SKILL_POTENTIAL) and rand_number(g, 1, 4) == 4:
+    if char_get_skill(ch, Skill.POTENTIAL_RELEASE) and rand_number(g, 1, 4) == 4:
         send_to_char(g, ch, "You can now perform another Potential Release.\r\n")
         char_set_boosts(ch, char_get_boosts(ch) + 1)
     if ch.race is Race.MAJIN and level in (25, 50, 75, 100):

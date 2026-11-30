@@ -26,7 +26,6 @@ __all__ = [
     "TYPE_WHIP",
     "attack_names",
     "attack_names_comp",
-    "attack_skills",
 ]
 
 NUM_ATTACK_NAMES: Final = 14
@@ -66,7 +65,6 @@ attack_names: Final = name_table(
         "renzokou energy dan",
     )
 )
-attack_skills: Final = (464, 444, 441, 472, 476, 474, 488, 475, 485, 510, 482, 533, 528, 440)
 TYPE_HIT: Final = 300
 TYPE_STING: Final = 301
 TYPE_WHIP: Final = 302

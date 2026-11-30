@@ -44,7 +44,6 @@ from dbat.consts import (
     PlayerFlag,
     PrefFlag,
     RoomFlag,
-    SkillKind,
     genders,
     item_types,
     position_types,
@@ -93,11 +92,11 @@ from dbat.flags import GameFlag
 from dbat.io.reader import c_atoll
 from dbat.name_table import type_name
 from dbat.net.messages import send_to_room
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data, obj_data, room_data, trig_data
 from dbat.systems.class_ import level_exp
 from dbat.systems.fight import update_pos
 from dbat.systems.races import get_size
-from dbat.systems.spell_parser import find_skill_num
 from dbat.util.args import skip_spaces, take_quoted
 from dbat.util.formatting import str_format
 from dbat.util.stringutils import compare_nocase_n, is_number, parse_int, search_block, str_eq_nocase
@@ -247,16 +246,16 @@ def _skillset(q: field_query, c: char_data) -> str:
         skillname, rest = take_quoted(q.subfield)
         rest = skip_spaces(rest)
         if rest and is_number(rest):
-            skillnum = find_skill_num(q.g, skillname, SkillKind.SKILL)
-            if skillnum > 0:
+            skillnum = Skill.find(skillname)
+            if skillnum is not None:
                 char_set_skills_base(c, skillnum, max(0, min(100, parse_int(rest))))
     return ""
 
 
 def _skill_percent(g: GameWorld, ch: char_data, skill: str) -> str:
     """What a skill is at, by name."""
-    skillnum = find_skill_num(g, skill, SkillKind.SKILL)
-    if skillnum <= 0:
+    skillnum = Skill.find(skill)
+    if skillnum is None:
         return "unknown skill"
     return _number(char_get_skill(ch, skillnum))
 

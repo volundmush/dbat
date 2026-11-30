@@ -47,7 +47,6 @@ from dbat.consts import (
     WLD_TRIGGER,
     ExitFlag,
     RoomFlag,
-    SkillKind,
     act_to,
     sector_types,
 )
@@ -72,6 +71,7 @@ from dbat.olc.modify import smash_tilde, string_write, text_slot
 from dbat.olc.oasis import clear_screen
 from dbat.olc.script_editor import script_editor
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_session, yes_or_no
+from dbat.skills import Skill
 from dbat.structs import (
     GameWorld,
     descriptor_data,
@@ -84,7 +84,6 @@ from dbat.structs import (
     zone_data,
 )
 from dbat.systems.maputils import update_space
-from dbat.systems.spell_parser import find_skill_num
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
@@ -259,7 +258,7 @@ class room_editor(olc_session):
         write_to_output(g, d, str_format(
             "@g1@n) Exit to     \t\t: @c{:d}\r\n@g2@n) Description \t\t:-\r\n@y{}\r\n@g3@n) Door name   \t\t: @y{}\r\n@g4@n) Key         \t\t: @c{:d}\r\n@g5@n) Door flags  \t\t: @c{}\r\n@g6@n) Purge exit.\r\n@g7@n) DC Lock\t\t: @c{:d}\r\n@g8@n) DC Hide     \t\t: @c{:d}\r\n@g9@n) DC Skill\t\t: @c{}\r\n@gA@n) DC Move\t\t: @c{:d}\r\n@gB@n) Skill Fail Save Type\t\t: @c{:d}\r\n@gC@n) DC Skill Save\t\t: @c{:d}\r\n@gD@n) Minor Fail Dest. Room\t: @c{:d}\r\n@gE@n) Major Fail Dest. Room\t: @c{:d}@n\r\nEnter choice, 0 to quit : ",
             raw_or_none(e.to_room), e.general_description or "<NONE>", e.keyword or "<NONE>", raw_or_none(e.key),
-            (e.exit_info.mask_label_list() or "None "), e.dclock, e.dchide, g.spell_info[e.dcskill].name if e.dcskill != 0 else "<NONE>", e.dcmove,
+            (e.exit_info.mask_label_list() or "None "), e.dclock, e.dchide, e.dcskill.label if e.dcskill else "<NONE>", e.dcmove,
             e.failsavetype, e.dcfailsave, raw_or_none(e.failroom), raw_or_none(e.totalfailroom)))  # fmt: skip
         self.asking = _EXIT_MENU
 
@@ -336,7 +335,7 @@ class room_editor(olc_session):
             nn(self.field).set(self.exit(), number)
             self.exit_menu(g, d)
         elif a == _EXIT_SKILL:
-            self.exit().dcskill = max(find_skill_num(g, line, SkillKind.SKILL), 0)
+            self.exit().dcskill = Skill.find(line)
             self.exit_menu(g, d)
         elif a == _CONFIRM_DELETE:
             sure = yes_or_no(line)

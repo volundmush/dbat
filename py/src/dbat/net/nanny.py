@@ -54,9 +54,6 @@ from dbat.consts import (
     MAX_INPUT_LENGTH,
     MAX_NAME_LENGTH,
     MAX_PWD_LENGTH,
-    SKILL_FOCUS,
-    SKILL_TAILWHIP,
-    SKILL_TELEPATHY,
     WEAR_WIELD1,
     AffFlag,
     PindexFlag,
@@ -137,6 +134,7 @@ from dbat.net.messages import act, act_target
 from dbat.net.output import write_to_output
 from dbat.olc.improved_edit import send_editor_help
 from dbat.races import Race
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data, chargen_draft, con_state, descriptor_data, player_special_data
 from dbat.systems.broadcast import send_to_scouter, send_to_sense
 from dbat.systems.class_ import do_start
@@ -262,20 +260,20 @@ def apply_race(g: GameWorld, ch: char_data) -> None:
         day = g.time_info.day
         star_phase(g, ch, 1 if day <= 14 else 2 if day <= 21 else 0)
 
-    if ch.race is Race.ICER and not char_get_skill(ch, SKILL_TAILWHIP):
-        char_set_skills_base(ch, SKILL_TAILWHIP, rand_number(g, 20, 30))
-    elif ch.race is not Race.ICER and char_get_skill(ch, SKILL_TAILWHIP):
-        char_set_skills_base(ch, SKILL_TAILWHIP, 0)
-    if ch.race is Race.MUTANT and char_has_genome(ch, 9) and not char_get_skill(ch, SKILL_TELEPATHY):
-        char_set_skills_base(ch, SKILL_TELEPATHY, 50)
+    if ch.race is Race.ICER and not char_get_skill(ch, Skill.TAILWHIP):
+        char_set_skills_base(ch, Skill.TAILWHIP, rand_number(g, 20, 30))
+    elif ch.race is not Race.ICER and char_get_skill(ch, Skill.TAILWHIP):
+        char_set_skills_base(ch, Skill.TAILWHIP, 0)
+    if ch.race is Race.MUTANT and char_has_genome(ch, 9) and not char_get_skill(ch, Skill.TELEPATHY):
+        char_set_skills_base(ch, Skill.TELEPATHY, 50)
     if (
         ch.race is Race.BIO
         and char_has_genome(ch, 7)
-        and not char_get_skill(ch, SKILL_TELEPATHY)
-        and not char_get_skill(ch, SKILL_FOCUS)
+        and not char_get_skill(ch, Skill.TELEPATHY)
+        and not char_get_skill(ch, Skill.FOCUS)
     ):
-        char_set_skills_base(ch, SKILL_TELEPATHY, 30)
-        char_set_skills_base(ch, SKILL_FOCUS, 30)
+        char_set_skills_base(ch, Skill.TELEPATHY, 30)
+        char_set_skills_base(ch, Skill.FOCUS, 30)
 
 
 def enter_player_game(g: GameWorld, d: descriptor_data) -> int:

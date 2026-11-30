@@ -4,7 +4,7 @@ who sense a power, and scouters picking one up."""
 from __future__ import annotations
 
 from dbat.commands.informative.rp import readIntro
-from dbat.consts import CON_PLAYING, SKILL_SENSE, WEAR_EYE, ExtraFlag, PlayerFlag, RoomFlag
+from dbat.consts import CON_PLAYING, WEAR_EYE, ExtraFlag, PlayerFlag, RoomFlag
 from dbat.entities.accessors import char_get_admlevel, char_get_alignment, char_get_equipment, char_get_invis_level
 from dbat.entities.character_utils import (
     char_get_skill,
@@ -24,6 +24,7 @@ from dbat.entities.iterate import each_desc
 from dbat.entities.room_utils import room_get_zone, room_of
 from dbat.net.output import write_to_output
 from dbat.races import Race
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data, obj_data, room_vnum, zone_data
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -114,7 +115,7 @@ def send_to_sense(g: GameWorld, type_: int, messg: str, ch: char_data) -> None:
         obj = char_get_equipment(tch, WEAR_EYE)
         if tch is ch:
             continue
-        if not char_get_skill(tch, SKILL_SENSE):
+        if not char_get_skill(tch, Skill.SENSE):
             continue
         if (room_get_zone(g, ch.in_room) is not room_get_zone(g, tch.in_room) and type_ == 0) or not char_is_awake(tch):
             continue
@@ -240,14 +241,14 @@ def send_to_scouter(g: GameWorld, messg: str, ch: char_data, num: int, type_: in
                 write_to_output(g, i, "@D[@GBlip@D]@r Nearby Powerlevel Detected@D:@Y ??????????\r\n")
             else:
                 write_to_output(g, i, str_format("{}\r\n", messg))
-        elif type_ == 1 and char_get_skill(tch, SKILL_SENSE) < 20:
+        elif type_ == 1 and char_get_skill(tch, Skill.SENSE) < 20:
             if hidden:
                 write_to_output(g, i, str_format("@D[@GBlip@D]@w {}. @RPL@D:@Y ??????????\r\n", messg))
             else:
                 write_to_output(
                     g, i, str_format("@D[Blip@D]@w {}. @RPL@D:@Y {}@n\r\n\r\n", messg, add_commas(getCurPL(g, ch)))
                 )
-        elif type_ == 2 and char_get_skill(tch, SKILL_SENSE) < 20:
+        elif type_ == 2 and char_get_skill(tch, Skill.SENSE) < 20:
             blah = sense_location(g, ch)
             if hidden:
                 write_to_output(g, i, str_format("@D[@GBlip@D]@w {} at... @G{}. @RPL@D:@Y ??????????\r\n", messg, blah))

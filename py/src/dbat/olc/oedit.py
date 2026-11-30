@@ -93,7 +93,6 @@ from dbat.consts import (
     AffFlag,
     ExtraFlag,
     PlayerFlag,
-    SkillKind,
     WearFlag,
     act_to,
     apply_types,
@@ -149,9 +148,9 @@ from dbat.olc.modify import smash_tilde, string_write, text_slot
 from dbat.olc.oasis import clear_screen
 from dbat.olc.script_editor import script_editor
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_session, open_session, yes_or_no
+from dbat.skills import Skill, Spell, is_spell, label_of
 from dbat.structs import GameWorld, descriptor_data, extra_descr_data, obj_data, obj_vnum, zone_data
 from dbat.systems.feats import find_feat_num
-from dbat.systems.spell_parser import find_skill_num, skill_type
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
@@ -325,7 +324,7 @@ def _spells_menu(g: GameWorld, d: descriptor_data, e: object_editor) -> None:
     clear_screen(g, d)
     columns = 0
     for counter in range(SKILL_TABLE_SIZE):
-        if SkillKind.SPELL in skill_type(g, counter):
+        if is_spell(counter):
             columns += 1
             write_to_output(
                 g,
@@ -333,7 +332,7 @@ def _spells_menu(g: GameWorld, d: descriptor_data, e: object_editor) -> None:
                 str_format(
                     "@g{:>2d}@n) @y{:<20.20}@n{}",
                     counter,
-                    g.spell_info[counter].name,
+                    label_of(counter),
                     "\r\n" if not columns % 3 else "",
                 ),
             )
@@ -944,7 +943,7 @@ class object_editor(olc_session):
             if apply.location == APPLY_FEAT:
                 write_to_output(g, d, str_format(" ({})", g.feat_list[apply.specific].name))
             elif apply.location == APPLY_SKILL:
-                write_to_output(g, d, str_format(" ({})", g.spell_info[apply.specific].name))
+                write_to_output(g, d, str_format(" ({})", label_of(apply.specific)))
             write_to_output(g, d, "\r\n")
         write_to_output(g, d, "\r\nEnter affection to modify (0 to quit) : ")
         self.asking = _PROMPT_APPLY
@@ -978,9 +977,9 @@ class object_editor(olc_session):
         if line[:1].isdigit():
             apply.specific = affect_checked_specific(apply.location, parse_int(line))
         elif apply.location == APPLY_SKILL:
-            skill = find_skill_num(g, line, SkillKind.SKILL)
-            if skill > -1:
-                apply.specific = skill
+            skill = Skill.find(line)
+            if skill is not None:
+                apply.specific = skill.id  # (an apply's specific is a number: a skill's, or a feat's)
         elif apply.location == APPLY_FEAT:
             feat = find_feat_num(g, line)
             if feat > -1:
@@ -1000,9 +999,7 @@ class object_editor(olc_session):
                 write_to_output(
                     g,
                     d,
-                    str_format(
-                        " @g{:>3d}@n) {:<20.20} {}", counter + 1, g.spell_info[book[counter].spellname].name, end
-                    ),
+                    str_format(" @g{:>3d}@n) {:<20.20} {}", counter + 1, label_of(book[counter].spellname), end),
                 )
             else:
                 write_to_output(g, d, str_format(" @g{:>3d}@n) None.{}", counter + 1, end))
@@ -1013,9 +1010,8 @@ class object_editor(olc_session):
         """The spells a spellbook entry can be"""
         clear_screen(g, d)
         columns = 0
-        spell_only = SkillKind.SPELL
         for counter in range(SKILL_TABLE_SIZE):
-            if g.spell_info[counter].skilltype == spell_only:
+            if is_spell(counter):
                 columns += 1
                 write_to_output(
                     g,
@@ -1023,7 +1019,7 @@ class object_editor(olc_session):
                     str_format(
                         "@g{:>3d}@n) @y{:<20.20}@n{}",
                         counter,
-                        g.spell_info[counter].name,
+                        label_of(counter),
                         "\r\n" if not columns % 3 else "",
                     ),
                 )
@@ -1050,7 +1046,8 @@ class object_editor(olc_session):
             return
         book = obj_make_sbinfo(self.obj)
         book[self.slot].spellname = n
-        book[self.slot].pages = max(1, g.spell_info[n].spell_level * 2)
+        spell = Spell.by_id(n)  # (a skill's or an unfilled number's level was 0)
+        book[self.slot].pages = max(1, (spell.spell_level if spell is not None else 0) * 2)
         self.prompt_spellbook_menu(g, d)
 
     def help_context(self, d: descriptor_data) -> int | None:

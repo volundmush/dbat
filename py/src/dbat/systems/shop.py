@@ -44,7 +44,6 @@ from dbat.consts import (
     OPER_OR,
     PULSE_2SEC,
     SCMD_EMOTE,
-    SKILL_APPRAISE,
     VAL_ALL_HEALTH,
     VAL_MAXMATURE,
     VAL_WAND_CHARGES,
@@ -115,6 +114,7 @@ from dbat.name_table import name_table, type_name
 from dbat.net.messages import act, act_target
 from dbat.races import Race
 from dbat.senseis import Sensei
+from dbat.skills import Skill, label_of
 from dbat.structs import GameWorld, char_data, id_list, obj_data, room_vnum, shop_data
 from dbat.systems.search import get_number, get_obj_in_list_num, get_obj_in_list_vis, isname, search_target
 from dbat.util.args import take_arg
@@ -540,11 +540,11 @@ def _shopping_app(g: GameWorld, arg: str, ch: char_data, keeper: char_data, shop
         act_target(act_to.room),
     )
 
-    if not char_get_skill(ch, SKILL_APPRAISE):
+    if not char_get_skill(ch, Skill.APPRAISE):
         send_to_char(g, ch, "You are unskilled at appraising.\r\n")
         return
-    improve_skill(g, ch, SKILL_APPRAISE, 1)
-    if char_get_skill(ch, SKILL_APPRAISE) < rand_number(g, 1, 101):
+    improve_skill(g, ch, Skill.APPRAISE, 1)
+    if char_get_skill(ch, Skill.APPRAISE) < rand_number(g, 1, 101):
         send_to_char(g, ch, "@wYou were completely stumped about the worth of {}@n\r\n", obj_get_short_description(obj))
         char_set_wait(ch, PULSE_2SEC)
         return
@@ -602,7 +602,7 @@ def _shopping_app(g: GameWorld, arg: str, ch: char_data, keeper: char_data, shop
             if aff.location == APPLY_FEAT:
                 send_to_char(g, ch, " ({})", g.feat_list[aff.specific].name)
             elif aff.location == APPLY_SKILL:
-                send_to_char(g, ch, " ({})", g.spell_info[aff.specific].name)
+                send_to_char(g, ch, " ({})", label_of(aff.specific))
     send_to_char(g, ch, " None@n" if not found else "@n")
     send_to_char(g, ch, "\n@GSpecial     @W:@w {}", (obj.bitvector.label_list() or "None "))
     send_to_char(g, ch, "\n@c---------------------------------------------------------------@n\n")

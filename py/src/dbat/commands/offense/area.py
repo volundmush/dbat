@@ -12,7 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.commands.offense.ki_attack import charge_share
-from dbat.consts import POS_SLEEPING, POS_STANDING, SKILL_DODGE, AffFlag, MobFlag, RoomFlag, act_to
+from dbat.consts import POS_SLEEPING, POS_STANDING, AffFlag, MobFlag, RoomFlag, act_to
 from dbat.entities.accessors import char_get_master
 from dbat.entities.character_utils import (
     can_grav,
@@ -36,6 +36,7 @@ from dbat.entities.iterate import room_people
 from dbat.entities.room_utils import room_of
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data
 from dbat.systems.combat import damtype, handle_cooldown, handle_dodge, handle_knockdown, hurt
 from dbat.systems.techniques import tech_handle_charge
@@ -138,7 +139,7 @@ _NO_MSGS = act_msgs()
 
 @dataclass(slots=True, frozen=True, eq=False)
 class area_attack:
-    skill: int = 0  # SKILL_
+    skill: Skill
     damtype: int = 0  # damtype()'s number for it
     attperc: float = 0.0  # the share of the user's max ki it uses, unless they say
     minimum: float = 0.0  # the least it can
@@ -201,10 +202,10 @@ def _catch_everyone(s: area_shot) -> None:
         if dge + rand_number(g, atk.dodge_low, 5) > s.skill:
             act_triple(g, atk.escape, ch, None, vict)
             if atk.dodge_improves_first:
-                improve_skill(g, vict, SKILL_DODGE, 0)
+                improve_skill(g, vict, Skill.DODGE, 0)
             hurt(g, 0, 0, ch, vict, None, 0, 1)
             if not atk.dodge_improves_first:
-                improve_skill(g, vict, SKILL_DODGE, 0)
+                improve_skill(g, vict, Skill.DODGE, 0)
             continue
         act_triple(g, atk.hit, ch, None, vict)
         if (

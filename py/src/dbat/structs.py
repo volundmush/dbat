@@ -20,18 +20,12 @@ from dbat.consts import (
     ExitFlag,
     ExtraFlag,
     HouseFlag,
-    MagComponent,
-    MagRoutine,
-    MagSave,
     MobFlag,
     PindexFlag,
     PlayerFlag,
     PrefFlag,
     RoomFlag,
     ShopFlag,
-    SkillFlag,
-    SkillKind,
-    SpellTarget,
     TradeFlag,
     WearFlag,
     ZoneFlag,
@@ -41,6 +35,7 @@ from dbat.dg.vars import var_store
 from dbat.races import Race
 from dbat.registry import id_list, id_table, vnum_table
 from dbat.senseis import Sensei
+from dbat.skills import Ability, Skill
 from dbat.util.formatting import Char
 from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, room_vnum, shop_vnum, trig_vnum, zone_vnum
 
@@ -110,7 +105,6 @@ __all__ = [
     "shop_data",
     "skill_data",
     "social_messg",
-    "spell_info_type",
     "stack_data",
     "tick_data",
     "time_data",
@@ -183,7 +177,6 @@ SIZEOF: dict[str, int] = {
     "dg_run_ctx": 200,
     "disabled_data": 56,
     "feat_info": 24,
-    "spell_info_type": 432,
     "attack_hit_type": 32,
     "help_index_element": 72,
     "room_direction_data": 136,
@@ -245,7 +238,7 @@ class obj_affected_type:
 class affected_type:
     """dbat/affected.hpp"""
 
-    type: int = 0
+    type: Ability | None = None  # the skill or spell it comes from
     duration: int = 0
     modifier: int = 0
     location: int = 0
@@ -408,7 +401,7 @@ class player_special_data:
     freeze_level: int = 0
     invis_level: int = 0
     load_room: room_vnum | None = room_vnum(0)
-    skills: dict[int, skill_data] = field(default_factory=lambda: {})
+    skills: dict[Skill, skill_data] = field(default_factory=lambda: {})
     pref: PrefFlag = field(default_factory=lambda: PrefFlag(0))
     player_flags: PlayerFlag = field(default_factory=lambda: PlayerFlag(0))
     bad_pws: int = 0
@@ -515,7 +508,7 @@ class char_data:
     grappling_uid: int = 0
     grappled_uid: int = 0
     skill_slots: int = 0
-    forgeting: int = 0
+    forgeting: Skill | None = None  # the skill being forgotten
     forgetcount: int = 0
     mob_flags: MobFlag = field(default_factory=lambda: MobFlag(0))
     affected_by: AffFlag = field(default_factory=lambda: AffFlag(0))
@@ -1105,34 +1098,6 @@ class feat_info:
 
 
 @dataclass(slots=True, eq=False)
-class spell_info_type:
-    """dbat/spells.hpp"""
-
-    min_position: int = 0
-    mana_min: int = 0
-    mana_max: int = 0
-    mana_change: int = 0
-    ki_min: int = 0
-    ki_max: int = 0
-    ki_change: int = 0
-    min_level: list[int] = field(default_factory=lambda: [0] * 31)
-    routines: MagRoutine = field(default_factory=lambda: MagRoutine(0))
-    violent: bool = False
-    targets: SpellTarget = field(default_factory=lambda: SpellTarget(0))
-    name: str = ""
-    wear_off_msg: str = ""
-    race_can_learn: list[int] = field(default_factory=lambda: [0] * 24)
-    skilltype: SkillKind = field(default_factory=lambda: SkillKind(0))
-    flags: SkillFlag = field(default_factory=lambda: SkillFlag(0))
-    save_flags: MagSave = field(default_factory=lambda: MagSave(0))
-    comp_flags: MagComponent = field(default_factory=lambda: MagComponent(0))
-    can_learn_skill: list[int] = field(default_factory=lambda: [0] * 31)
-    spell_level: int = 0
-    school: int = 0
-    domain: int = 0
-
-
-@dataclass(slots=True, eq=False)
 class attack_hit_type:
     """dbat/spells.hpp"""
 
@@ -1161,7 +1126,7 @@ class room_direction_data:
     to_room: room_vnum | None = room_vnum(0)
     dclock: int = 0
     dchide: int = 0
-    dcskill: int = 0
+    dcskill: Skill | None = None  # the skill a move that way is checked against
     dcmove: int = 0
     failsavetype: int = 0
     dcfailsave: int = 0
@@ -1257,7 +1222,7 @@ class obj_data:
     lload: int = 0
     healcharge: int = 0
     kicharge: int = 0
-    kitype: int = 0
+    kitype: Skill | None = None  # the ki attack that made it
     user_uid: int = 0
     target_uid: int = 0
     distance: int = 0
@@ -1474,7 +1439,6 @@ class GameWorld:
     basehit_classes: list[int] = field(default_factory=lambda: [0] * 31)
     complete_cmd_info: list[command_info] = field(default_factory=lambda: [])
     cmd_sort_info: list[int] = field(default_factory=lambda: [])
-    spell_info: list[spell_info_type] = field(default_factory=lambda: [spell_info_type() for _ in range(600)])
     spell_sort_info: list[int] = field(default_factory=lambda: [0] * 600)
     feat_list: list[feat_info] = field(default_factory=lambda: [feat_info() for _ in range(252)])
     feat_sort_info: list[int] = field(default_factory=lambda: [0] * 750)

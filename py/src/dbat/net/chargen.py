@@ -138,8 +138,6 @@ from dbat.consts import (
     SEX_FEMALE,
     SEX_MALE,
     SEX_NEUTRAL,
-    SKILL_FOCUS,
-    SKILL_TELEPATHY,
     SKIN_AQUA,
     SKIN_BLACK,
     SKIN_BLUE,
@@ -195,6 +193,7 @@ from dbat.net.output import write_to_output
 from dbat.olc.session import olc_session
 from dbat.races import Race
 from dbat.senseis import Sensei
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data, con_state, descriptor_data
 from dbat.systems.races import racial_body_parts
 from dbat.util.asserts import nn
@@ -1477,12 +1476,12 @@ def _apply_draft(g: GameWorld, d: descriptor_data) -> None:
         if ch.genome[0] == 3:
             ch.real_abils.dex += 10
         elif ch.genome[0] == 9:
-            char_set_skills_base(ch, SKILL_TELEPATHY, 50)
+            char_set_skills_base(ch, Skill.TELEPATHY, 50)
         if ch.genome[1] == 3:  # quirk: a second Innate Telepathy gives none
             ch.real_abils.dex += 10
     elif ch.race is Race.BIO and (ch.genome[0] == 7 or ch.genome[1] == 7):
-        char_set_skills_base(ch, SKILL_TELEPATHY, 30)
-        char_set_skills_base(ch, SKILL_FOCUS, 30)
+        char_set_skills_base(ch, Skill.TELEPATHY, 30)
+        char_set_skills_base(ch, Skill.FOCUS, 30)
 
 
 def _state_traits(g: GameWorld, d: descriptor_data, arg: str) -> None:

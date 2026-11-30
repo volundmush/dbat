@@ -41,6 +41,7 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_get_dir_option, room_of, room_sect, room_sunken
 from dbat.net.messages import act, act_msgs, act_target
 from dbat.races import Race
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data
 from dbat.util.formatting import str_format
 from dbat.vnum import room_vnum
@@ -88,16 +89,16 @@ def search_room(g: GameWorld, ch: char_data) -> None:
     from dbat.net.messages import act_triple
     from dbat.util.rng import rand_number
 
-    perc = int(ch.aff_abils.intel * 0.6 + char_get_skill(ch, c.SKILL_SPOT) + char_get_skill(ch, c.SKILL_SEARCH)
-               + char_get_skill(ch, c.SKILL_LISTEN))  # fmt: skip
+    perc = int(ch.aff_abils.intel * 0.6 + char_get_skill(ch, Skill.SPOT) + char_get_skill(ch, Skill.SEARCH)
+               + char_get_skill(ch, Skill.LISTEN))  # fmt: skip
     found = 0
     bonus = 1.0
     terrain = 1.0
     if getCurST(g, ch) < getMaxST(g, ch) * 0.001:
         send_to_char(g, ch, "You do not have enough stamina.\r\n")
         return
-    if char_get_skill(ch, c.SKILL_SENSE):
-        bonus += char_get_skill(ch, c.SKILL_SENSE) * 0.01
+    if char_get_skill(ch, Skill.SENSE):
+        bonus += char_get_skill(ch, Skill.SENSE) * 0.01
     reveal_hiding(g, ch, 0)
     act(g, "@y$n@Y begins searching the room carefully.@n", True, ch, None, None, act_target(act_to.room))
     ch.wait = c.PULSE_1SEC
@@ -106,8 +107,8 @@ def search_room(g: GameWorld, ch: char_data) -> None:
         if has_flag(vict, c.AffFlag.HIDE) and vict is not ch:
             if vict.suppression >= 1:
                 perc = int(perc * (vict.suppression * 0.01))
-            prob = int(vict.aff_abils.dex + vict.aff_abils.intel * 0.6 + char_get_skill(vict, c.SKILL_HIDE)
-                       + char_get_skill(vict, c.SKILL_MOVE_SILENTLY))  # fmt: skip
+            prob = int(vict.aff_abils.dex + vict.aff_abils.intel * 0.6 + char_get_skill(vict, Skill.HIDE)
+                       + char_get_skill(vict, Skill.MOVE_SILENTLY))  # fmt: skip
             if has_flag(vict, c.AffFlag.LIQUEFIED):
                 prob = int(prob * 1.5)
             if ch.race is Race.MUTANT and (ch.genome[0] == 4 or ch.genome[1] == 4):
@@ -374,14 +375,13 @@ def do_scan(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
 
 def search_in_direction(g: GameWorld, ch: char_data, dir_: int) -> None:
-    from dbat.consts import SKILL_SEARCH
     from dbat.entities.character_utils import char_get_skill
     from dbat.util.stringutils import fname
 
     send_to_char(g, ch, "You search for secret doors.\r\n")
     act(g, "$n searches the area intently.", True, ch, None, None, act_target(act_to.room))
     # SEARCHING is allowed untrained
-    skill_lvl = char_get_skill(ch, SKILL_SEARCH)
+    skill_lvl = char_get_skill(ch, Skill.SEARCH)
     if ch.race is Race.TRUFFLE or ch.race is Race.HUMAN:
         skill_lvl = skill_lvl + 2
     if ch.race is Race.HALFBREED:

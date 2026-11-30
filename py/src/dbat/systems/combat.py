@@ -78,45 +78,6 @@ from dbat.consts import (
     SECT_UNDERWATER,
     SECT_WATER_NOSWIM,
     SECT_WATER_SWIM,
-    SKILL_AQUA_BARRIER,
-    SKILL_ARMOR,
-    SKILL_BALANCE,
-    SKILL_BASH,
-    SKILL_BLOCK,
-    SKILL_CLUB,
-    SKILL_DAGGER,
-    SKILL_DODGE,
-    SKILL_ELBOW,
-    SKILL_FIRESHIELD,
-    SKILL_FOCUS,
-    SKILL_GENKIDAMA,
-    SKILL_GENOCIDE,
-    SKILL_GUN,
-    SKILL_HANDLING,
-    SKILL_HASSHUKEN,
-    SKILL_HEADBUTT,
-    SKILL_HEELDROP,
-    SKILL_INFUSE,
-    SKILL_KICK,
-    SKILL_KIENZAN,
-    SKILL_KNEE,
-    SKILL_LISTEN,
-    SKILL_MOVE_SILENTLY,
-    SKILL_PARRY,
-    SKILL_PUNCH,
-    SKILL_REGENERATE,
-    SKILL_ROLL,
-    SKILL_ROUNDHOUSE,
-    SKILL_SLAM,
-    SKILL_SPIRAL,
-    SKILL_SPOT,
-    SKILL_STYLE,
-    SKILL_SURVIVAL,
-    SKILL_SWORD,
-    SKILL_TAILWHIP,
-    SKILL_TWOHAND,
-    SKILL_UPPERCUT,
-    SPELL_SLEEP,
     VAL_ALL_HEALTH,
     VAL_ALL_MATERIAL,
     VAL_DRINKCON_HOWFULL,
@@ -149,7 +110,6 @@ from dbat.consts import (
     RoomFlag,
     act_to,
     attack_names_comp,
-    attack_skills,
 )
 from dbat.entities.accessors import (
     char_get_aff_abils_cha,
@@ -291,6 +251,7 @@ from dbat.entities.room_utils import (
 )
 from dbat.races import Race
 from dbat.senseis import Sensei
+from dbat.skills import Skill, Spell
 from dbat.structs import GameWorld, char_data, obj_data, obj_vnum, room_vnum
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -363,6 +324,25 @@ __all__ = [
 ]
 
 
+# The skill of each attack 'combine' can join, by its number (the old attack_skills)
+attack_skills: tuple[Skill, ...] = (
+    Skill.KAMEHAMEHA,
+    Skill.GALIK_GUN,
+    Skill.MASENKO,
+    Skill.DEATHBEAM,
+    Skill.HONOO,
+    Skill.TWIN_SLASH,
+    Skill.HELL_FLASH,
+    Skill.PSYCHIC_BLAST,
+    Skill.CRUSHER_BALL,
+    Skill.WATER_SPIKES,
+    Skill.TRIBEAM,
+    Skill.STARNOVA,
+    Skill.SEISHOU_ENKO,
+    Skill.RENZOKOU_ENERGY_DAN,
+)
+
+
 def _do(name: str, g: GameWorld, ch: char_data, argument: str) -> None:
     """A command, as the C++ calls one: do_x(g, ch, argument, 0, 0)."""
     acmd(name)(g, ch, argument, 0, 0)
@@ -400,7 +380,7 @@ def damage_weapon(g: GameWorld, ch: char_data, obj: obj_data, vict: char_data) -
     elif has_flag(ch, AffFlag.BLESS):
         result = 0
 
-    if char_get_skill(ch, SKILL_HANDLING) >= axion_dice(g, 10):
+    if char_get_skill(ch, Skill.HANDLING) >= axion_dice(g, 10):
         act(
             g,
             "@GYour superior handling prevents @C$p@G from being damaged.@n",
@@ -567,7 +547,7 @@ def handle_multihit(g: GameWorld, ch: char_data, vict: char_data) -> None:
 
     amt = 70
 
-    style = char_get_skill(ch, SKILL_STYLE)
+    style = char_get_skill(ch, Skill.FIGHTING_ARTS)
     for least, cut in ((100, 0.1), (80, 0.08), (60, 0.06), (40, 0.04), (20, 0.02)):
         if style >= least:
             amt = int(amt - amt * cut)
@@ -764,7 +744,7 @@ def combine_attacks(g: GameWorld, ch: char_data, vict: char_data) -> None:
         totki += bonus
     attsk = attavg // totalmem
     if char_get_combine(ch) != 5:
-        if attspd + attsk < char_get_skill(vict, SKILL_DODGE) + char_get_aff_abils_cha(ch) // 10:
+        if attspd + attsk < char_get_skill(vict, Skill.DODGE) + char_get_aff_abils_cha(ch) // 10:
             act(
                 g,
                 "@GYou manage to dodge nimbly through the combined attack of your enemies!@n",
@@ -784,7 +764,7 @@ def combine_attacks(g: GameWorld, ch: char_data, vict: char_data) -> None:
                 act_target(act_to.room),
             )
             return
-        if blockable and attspd + attsk < char_get_skill(vict, SKILL_BLOCK) + char_get_aff_abils_str(ch) // 10:
+        if blockable and attspd + attsk < char_get_skill(vict, Skill.BLOCK) + char_get_aff_abils_str(ch) // 10:
             act(
                 g,
                 "@GYou manage to effectivly block the combined attack of your enemies with the help of your great strength!@n",
@@ -877,8 +857,8 @@ def roll_balance(g: GameWorld, ch: char_data) -> int:
             if level >= least:
                 chance = rand_number(g, lo, hi)
                 break
-    elif char_get_skill(ch, SKILL_BALANCE) > 50:
-        chance = char_get_skill(ch, SKILL_BALANCE)
+    elif char_get_skill(ch, Skill.BALANCE) > 50:
+        chance = char_get_skill(ch, Skill.BALANCE)
 
     return chance
 
@@ -893,7 +873,7 @@ def handle_knockdown(g: GameWorld, ch: char_data) -> None:
                 chance = rand_number(g, lo, hi)
                 break
     else:
-        chance = int(char_get_skill(ch, SKILL_BALANCE) * 0.5)
+        chance = int(char_get_skill(ch, Skill.BALANCE) * 0.5)
 
     if chance > axion_dice(g, 0):
         act(
@@ -921,7 +901,7 @@ def handle_knockdown(g: GameWorld, ch: char_data) -> None:
 
 
 def boom_headshot(g: GameWorld, ch: char_data) -> bool:
-    skill = char_get_skills_base(ch, SKILL_TWOHAND)
+    skill = char_get_skills_base(ch, Skill.TWOHAND)
 
     if skill >= 100 and rand_number(g, 1, 5) >= 3:
         return True
@@ -933,9 +913,9 @@ def boom_headshot(g: GameWorld, ch: char_data) -> bool:
 def gun_dam(g: GameWorld, ch: char_data, wlvl: int) -> int:
     dmg = {1: 50, 2: 200, 3: 750, 4: 2000, 5: 7500}.get(wlvl, 100)
 
-    if char_get_skill(ch, SKILL_GUN) >= 100:
+    if char_get_skill(ch, Skill.GUN) >= 100:
         dmg *= 2
-    elif char_get_skill(ch, SKILL_GUN) >= 50:
+    elif char_get_skill(ch, Skill.GUN) >= 50:
         dmg = int(dmg + dmg * 0.5)
 
     dmg_prior = dmg * char_get_aff_abils_dex(ch) * (char_get_level(ch) // 5 + 1)
@@ -951,9 +931,9 @@ def gun_dam(g: GameWorld, ch: char_data, wlvl: int) -> int:
 def club_stamina(g: GameWorld, ch: char_data, vict: char_data, wlvl: int, dmg: int) -> None:
     drain = {1: 0.05, 2: 0.1, 3: 0.15, 4: 0.2, 5: 0.25}.get(wlvl, 0.0)
 
-    if char_get_skill(ch, SKILL_CLUB) >= 100:
+    if char_get_skill(ch, Skill.CLUB) >= 100:
         drain += 0.1
-    elif char_get_skill(ch, SKILL_CLUB) >= 50:
+    elif char_get_skill(ch, Skill.CLUB) >= 50:
         drain += 0.05
 
     drained = int(dmg * drain)
@@ -974,23 +954,23 @@ def backstab(g: GameWorld, ch: char_data, vict: char_data, wlvl: int, dmg: int) 
     if char_get_bonuses(ch, BONUS_POWERHIT):
         bonus += 2
 
-    if char_get_skill(ch, SKILL_DAGGER) >= 100:
+    if char_get_skill(ch, Skill.DAGGER) >= 100:
         chance += 20
-    elif char_get_skill(ch, SKILL_DAGGER) >= 50:
+    elif char_get_skill(ch, Skill.DAGGER) >= 50:
         chance += 10
 
     ch.backstabcool = 10
 
     if chance >= roll_to_beat:
         attacker_roll = (
-            char_get_skill(ch, SKILL_MOVE_SILENTLY)
-            + char_get_skill(ch, SKILL_SPOT)
+            char_get_skill(ch, Skill.MOVE_SILENTLY)
+            + char_get_skill(ch, Skill.SPOT)
             + char_get_aff_abils_dex(ch)
             + rand_number(g, -5, 5)
         )
         defender_roll = (
-            char_get_skill(vict, SKILL_SPOT)
-            + char_get_skill(vict, SKILL_LISTEN)
+            char_get_skill(vict, Skill.SPOT)
+            + char_get_skill(vict, Skill.LISTEN)
             + char_get_aff_abils_dex(ch)
             + rand_number(g, -5, 5)
         )
@@ -1050,9 +1030,9 @@ def cut_limb(g: GameWorld, ch: char_data, vict: char_data, wlvl: int, hitspot: i
 
     chance, decap = {1: (25, 0), 2: (50, 0), 3: (100, 5), 4: (200, 10), 5: (200, 50)}.get(wlvl, (0, 0))
 
-    if char_get_skill(ch, SKILL_SWORD) >= 100:
+    if char_get_skill(ch, Skill.SWORD) >= 100:
         chance += 100
-    elif char_get_skill(ch, SKILL_SWORD) >= 50:
+    elif char_get_skill(ch, Skill.SWORD) >= 50:
         chance += 50
 
     if decap >= roll_to_beat and hitspot == 4:
@@ -1127,8 +1107,8 @@ def cut_limb(g: GameWorld, ch: char_data, vict: char_data, wlvl: int, hitspot: i
 
 
 _PHYSICAL_SKILLS = (
-    SKILL_PUNCH, SKILL_KICK, SKILL_KNEE, SKILL_ELBOW, SKILL_ROUNDHOUSE, SKILL_SLAM, SKILL_UPPERCUT, SKILL_TAILWHIP,
-    SKILL_BASH, SKILL_HEADBUTT, SKILL_HEELDROP,
+    Skill.PUNCH, Skill.KICK, Skill.KNEE, Skill.ELBOW, Skill.ROUNDHOUSE, Skill.SLAM, Skill.UPPERCUT, Skill.TAILWHIP,
+    Skill.BASH, Skill.HEADBUTT, Skill.HEELDROP,
 )  # fmt: skip
 
 
@@ -1251,7 +1231,7 @@ def roll_hitloc(g: GameWorld, ch: char_data, vict: char_data, skill: int) -> int
             skill = rand_number(g, char_get_level(ch), 100)
 
     if ch.sensei is Sensei.DABURA and not char_is_npc(ch):
-        if char_get_skills_base(ch, SKILL_STYLE) >= 75:
+        if char_get_skills_base(ch, Skill.FIGHTING_ARTS) >= 75:
             critmax -= 200
 
     critical = rand_number(g, 80, critmax)
@@ -1554,7 +1534,7 @@ def huge_update(g: GameWorld) -> None:
         if obj_get_vnum(g, k) != obj_vnum(82) and obj_get_vnum(g, k) != obj_vnum(83):
             continue
         if obj_get_distance(k) <= 0:
-            if obj_get_kitype(k) == 497:
+            if obj_get_kitype(k) is Skill.GENKI_DAMA:
                 if char_get_in_room(nn(obj_get_target(g, k))) == obj_get_in_room(k):
                     ch = nn(obj_get_user(g, k))
                     if char_get_in_room(ch) == obj_get_in_room(k):
@@ -1597,7 +1577,7 @@ def huge_update(g: GameWorld) -> None:
                             None,
                             act_target(act_to.room),
                         )
-                        skill = init_skill(g, ch, SKILL_GENKIDAMA)
+                        skill = init_skill(g, ch, Skill.GENKI_DAMA)
                         dmg = int(obj_get_kicharge(k) * 1.25)
                         hurt(g, 0, 0, ch, nn(obj_get_target(g, k)), None, dmg, 1)
                         dmg = dmg // 2
@@ -1688,7 +1668,7 @@ def huge_update(g: GameWorld) -> None:
                                     act_target(act_to.notvict),
                                 )
                                 hurt(g, 0, 0, ch, vict, None, 0, 1)
-                                improve_skill(g, vict, SKILL_DODGE, 0)
+                                improve_skill(g, vict, Skill.DODGE, 0)
                                 continue
                             count += 1
                             if char_is_npc(vict) and count > 10:
@@ -1761,7 +1741,7 @@ def huge_update(g: GameWorld) -> None:
                         obj_get_in_room(k),
                         "@WThe large @cS@Cp@wi@cr@Ci@wt @cB@Co@wm@cb@W descends on the area! It slowly burns into the ground before exploding magnificently!@n\r\n",
                     )
-                    skill = init_skill(g, ch, SKILL_GENKIDAMA)
+                    skill = init_skill(g, ch, Skill.GENKI_DAMA)
                     dmg = obj_get_kicharge(k)
                     dmg = dmg // 2
                     for vict in room_people(g, obj_get_in_room(k)):
@@ -1846,7 +1826,7 @@ def huge_update(g: GameWorld) -> None:
                                 act_target(act_to.notvict),
                             )
                             hurt(g, 0, 0, ch, vict, None, 0, 1)
-                            improve_skill(g, vict, SKILL_DODGE, 0)
+                            improve_skill(g, vict, Skill.DODGE, 0)
                             continue
                         act(g, "@R$N@r is caught by the explosion!@n", True, ch, None, vict, act_target(act_to.actor))
                         act(g, "@RYou are caught by the explosion!@n", True, ch, None, vict, act_target(act_to.vict))
@@ -1859,7 +1839,7 @@ def huge_update(g: GameWorld) -> None:
                     extract_obj(g, k)
                     continue
                 continue
-            if obj_get_kitype(k) == 498:
+            if obj_get_kitype(k) is Skill.GENOCIDE:
                 if char_get_in_room(nn(obj_get_target(g, k))) == obj_get_in_room(k):
                     ch = nn(obj_get_user(g, k))
                     if char_get_in_room(ch) == obj_get_in_room(k):
@@ -1902,7 +1882,7 @@ def huge_update(g: GameWorld) -> None:
                             None,
                             act_target(act_to.room),
                         )
-                        skill = init_skill(g, ch, SKILL_GENOCIDE)
+                        skill = init_skill(g, ch, Skill.GENOCIDE)
                         dmg = obj_get_kicharge(k)
                         hurt(g, 0, 0, ch, nn(obj_get_target(g, k)), None, dmg, 1)
                         dmg = dmg // 2
@@ -1992,7 +1972,7 @@ def huge_update(g: GameWorld) -> None:
                                     act_target(act_to.notvict),
                                 )
                                 hurt(g, 0, 0, ch, vict, None, 0, 1)
-                                improve_skill(g, vict, SKILL_DODGE, 0)
+                                improve_skill(g, vict, Skill.DODGE, 0)
                                 continue
                             count += 1
                             if char_is_npc(vict) and count > 10:
@@ -2065,7 +2045,7 @@ def huge_update(g: GameWorld) -> None:
                         obj_get_in_room(k),
                         "@WThe large @mG@Me@wn@mo@Mc@wi@md@Me@W descends on the area! It slowly burns into the ground before exploding magnificantly!@n\r\n",
                     )
-                    skill = init_skill(g, ch, SKILL_GENOCIDE)
+                    skill = init_skill(g, ch, Skill.GENOCIDE)
                     dmg = obj_get_kicharge(k)
                     dmg = dmg // 2
                     for vict in room_people(g, obj_get_in_room(k)):
@@ -2149,7 +2129,7 @@ def huge_update(g: GameWorld) -> None:
                                 act_target(act_to.notvict),
                             )
                             hurt(g, 0, 0, ch, vict, None, 0, 1)
-                            improve_skill(g, vict, SKILL_DODGE, 0)
+                            improve_skill(g, vict, Skill.DODGE, 0)
                             continue
                         act(g, "@R$N@r is caught by the explosion!@n", True, ch, None, vict, act_target(act_to.actor))
                         act(g, "@RYou are caught by the explosion!@n", True, ch, None, vict, act_target(act_to.vict))
@@ -2390,7 +2370,7 @@ def homing_update(g: GameWorld) -> None:
                                 _do("do_get", g, ch, "all corpse")
                         elif dmg > getEffMaxPL(g, vict) // 5 and (vict.race is Race.MAJIN or vict.race is Race.BIO):
                             if (
-                                char_get_skill(vict, SKILL_REGENERATE) > rand_number(g, 1, 101)
+                                char_get_skill(vict, Skill.REGENERATE) > rand_number(g, 1, 101)
                                 and (getCurKI(g, vict)) >= getMaxKI(g, vict) // 40
                             ):
                                 act(
@@ -2424,7 +2404,7 @@ def homing_update(g: GameWorld) -> None:
                                 hurt(g, 0, 0, ch, vict, None, dmg, 1)
                             elif dmg > getEffMaxPL(g, vict) // 5 and (vict.race is Race.MAJIN or vict.race is Race.BIO):
                                 if (
-                                    char_get_skill(vict, SKILL_REGENERATE) > rand_number(g, 1, 101)
+                                    char_get_skill(vict, Skill.REGENERATE) > rand_number(g, 1, 101)
                                     and (getCurKI(g, vict)) >= getMaxKI(g, vict) // 40
                                 ):
                                     act(
@@ -2569,7 +2549,7 @@ def homing_update(g: GameWorld) -> None:
 
 def _style_bonus(ch: char_data) -> int:
     """A player's defense bonus from their fighting style."""
-    style = char_get_skills_base(ch, SKILL_STYLE)
+    style = char_get_skills_base(ch, Skill.FIGHTING_ARTS)
     return next((b for least, b in ((100, 5), (80, 4), (60, 3), (40, 2), (20, 1)) if style >= least), 0)
 
 
@@ -2590,9 +2570,9 @@ def _handle_block(g: GameWorld, ch: char_data) -> int:
         return 1
 
     if not char_is_npc(ch):  # Players
-        if not char_get_skill(ch, SKILL_BLOCK):
+        if not char_get_skill(ch, Skill.BLOCK):
             return 0
-        num = char_get_skill(ch, SKILL_BLOCK)
+        num = char_get_skill(ch, Skill.BLOCK)
         if ch.race is Race.MUTANT and (char_get_genome(ch, 0) == 3 or char_get_genome(ch, 1) == 3):
             num += 10
         return num + _style_bonus(ch)
@@ -2610,13 +2590,13 @@ def handle_dodge(g: GameWorld, ch: char_data) -> int:
         return 1
 
     if not char_is_npc(ch):  # Players
-        if not char_get_skill(ch, SKILL_DODGE):
+        if not char_get_skill(ch, Skill.DODGE):
             return 0
-        num = char_get_skill(ch, SKILL_DODGE)
+        num = char_get_skill(ch, Skill.DODGE)
         if ch.race is Race.MUTANT and (char_get_genome(ch, 0) == 3 or char_get_genome(ch, 1) == 3):
             num += 10
         num += _style_bonus(ch)
-        survival = char_get_skills_base(ch, SKILL_SURVIVAL)
+        survival = char_get_skills_base(ch, Skill.SURVIVAL)
         if survival >= 100:
             num += 3
         elif survival >= 75:
@@ -2624,7 +2604,7 @@ def handle_dodge(g: GameWorld, ch: char_data) -> int:
         elif survival >= 50:
             num += 1
         # (quirk: only the top tier reads roll, the rest read survival)
-        if char_get_skills_base(ch, SKILL_ROLL) >= 100:
+        if char_get_skills_base(ch, Skill.ROLL) >= 100:
             num += 5
         elif survival >= 80:
             num += 4
@@ -2669,10 +2649,10 @@ def handle_defense(g: GameWorld, vict: char_data) -> tuple[int, int, int]:
 
     if not char_is_npc(vict):
         if char_get_bonuses(vict, BONUS_WALL):
-            blk = int(blk + char_get_skill(vict, SKILL_BLOCK) * 0.20)
+            blk = int(blk + char_get_skill(vict, Skill.BLOCK) * 0.20)
 
         if char_get_bonuses(vict, BONUS_PUSHOVER):
-            blk = int(blk - char_get_skill(vict, SKILL_BLOCK) * 0.20)
+            blk = int(blk - char_get_skill(vict, Skill.BLOCK) * 0.20)
 
         if char_get_equipment(vict, WEAR_WIELD1) is None and char_get_equipment(vict, WEAR_WIELD2) is None:
             blk += 4
@@ -2681,10 +2661,10 @@ def handle_defense(g: GameWorld, vict: char_data) -> tuple[int, int, int]:
             blk = 110
 
         if char_get_bonuses(vict, BONUS_EVASIVE):
-            dge = int(dge + char_get_skill(vict, SKILL_DODGE) * 0.15)
+            dge = int(dge + char_get_skill(vict, Skill.DODGE) * 0.15)
 
         if char_get_bonuses(vict, BONUS_PUNCHINGBAG):
-            dge = int(dge - char_get_skill(vict, SKILL_DODGE) * 0.15)
+            dge = int(dge - char_get_skill(vict, Skill.DODGE) * 0.15)
 
         if dge > 110:
             dge = 110
@@ -2880,7 +2860,7 @@ _WATER_SURFACE = (
 )  # fmt: skip
 
 
-def dodge_ki(g: GameWorld, ch: char_data, vict: char_data, type_: int, type2: int, skill: int, skill2: int) -> None:
+def dodge_ki(g: GameWorld, ch: char_data, vict: char_data, type_: int, type2: int, skill: int, skill2: Skill) -> None:
     if type_ == 0 and not has_flag(room_of(g, vict.in_room), RoomFlag.SPACE):
         if room_sect(g, ch.in_room) != SECT_INSIDE:
             impact_sound(g, ch, "@wA loud roar is heard nearby!@n\r\n")
@@ -2964,15 +2944,15 @@ def dodge_ki(g: GameWorld, ch: char_data, vict: char_data, type_: int, type2: in
             act(g, "@RIt fails to follow after @r$N@R!@n", True, ch, None, vict, act_target(act_to.actor))
             act(g, "@RIt fails to follow after YOU!@n", True, ch, None, vict, act_target(act_to.vict))
             act(g, "@RIt fails to follow after @r$N@R!@n", True, ch, None, vict, act_target(act_to.notvict))
-    if type_ == 2 and (skill2 != 481 or ch.sensei is Sensei.FRIEZA):
-        if skill2 == 481:
+    if type_ == 2 and (skill2 is not Skill.KIENZAN or ch.sensei is Sensei.FRIEZA):
+        if skill2 is Skill.KIENZAN:
             chance = rand_number(g, 25, 50)
             prob = axion_dice(g, 0)
-            if char_get_skill(ch, SKILL_KIENZAN) >= 100:
+            if char_get_skill(ch, Skill.KIENZAN) >= 100:
                 chance = int(chance + chance * 0.8)
-            elif char_get_skill(ch, SKILL_KIENZAN) >= 60:
+            elif char_get_skill(ch, Skill.KIENZAN) >= 60:
                 chance = int(chance + chance * 0.5)
-            elif char_get_skill(ch, SKILL_KIENZAN) >= 40:
+            elif char_get_skill(ch, Skill.KIENZAN) >= 40:
                 chance = int(chance + chance * 0.25)
             if chance < prob:
                 return
@@ -2988,7 +2968,7 @@ def dodge_ki(g: GameWorld, ch: char_data, vict: char_data, type_: int, type2: in
             act_target(act_to.notvict),
         )
 
-        obj = read_object(g, obj_vnum(84) if skill2 == 481 else obj_vnum(81))
+        obj = read_object(g, obj_vnum(84) if skill2 is Skill.KIENZAN else obj_vnum(81))
         if obj is None:  # a builder deleted it
             return
         obj_to_room(g, obj, ch.in_room)
@@ -3004,10 +2984,10 @@ def dodge_ki(g: GameWorld, ch: char_data, vict: char_data, type_: int, type2: in
 
 def _damtype_unarmed_infuse(ch: char_data, dam: int) -> int:
     if has_flag(ch, AffFlag.INFUSE):
-        half = char_get_skill(ch, SKILL_INFUSE) // 2
+        half = char_get_skill(ch, Skill.INFUSE) // 2
         dam += dam // 100 * half
         if ch.sensei is Sensei.JINTO:
-            style = char_get_skills_base(ch, SKILL_STYLE)
+            style = char_get_skills_base(ch, Skill.FIGHTING_ARTS)
             if style >= 100:
                 dam = int(dam + ((dam * 0.01) * half) * 0.5)
             elif style >= 60:
@@ -3021,7 +3001,7 @@ def _damtype_unarmed_hasshuken(ch: char_data, dam: int) -> int:
     if has_flag(ch, AffFlag.HASS):
         dam *= 2
         if ch.sensei is Sensei.KRANE:
-            skill = char_get_skill(ch, SKILL_HASSHUKEN)
+            skill = char_get_skill(ch, Skill.HASSHUKEN)
             if skill >= 100:
                 dam = int(dam + dam * 0.3)
             elif skill >= 60:
@@ -3057,7 +3037,7 @@ def _damtype_unarmed(ch: char_data, skill: int, dam: int) -> int:
         dam = int(dam + dam * 0.2)
 
     # Sixteen's Iron Hand Bonus.
-    if ch.sensei is Sensei.ANDSIX and char_get_skills_base(ch, SKILL_STYLE) >= 75:
+    if ch.sensei is Sensei.ANDSIX and char_get_skills_base(ch, Skill.FIGHTING_ARTS) >= 75:
         dam = int(dam + dam * 0.1)
 
     # Brawler bonus
@@ -3067,12 +3047,12 @@ def _damtype_unarmed(ch: char_data, skill: int, dam: int) -> int:
     if skill == 0:  # Punch.
         dam = _damtype_unarmed_hasshuken_or_infuse(ch, dam)
         # Kame Arts bonus.
-        if ch.sensei is Sensei.ROSHI and char_get_skills_base(ch, SKILL_STYLE) >= 75:
+        if ch.sensei is Sensei.ROSHI and char_get_skills_base(ch, Skill.FIGHTING_ARTS) >= 75:
             dam = int(dam + dam * 0.2)
     elif skill == 1:  # Kick
         dam = _damtype_unarmed_infuse(ch, dam)
         # Crane Arts
-        if ch.sensei is Sensei.KRANE and char_get_skills_base(ch, SKILL_STYLE) >= 75:
+        if ch.sensei is Sensei.KRANE and char_get_skills_base(ch, Skill.FIGHTING_ARTS) >= 75:
             dam = int(dam + dam * 0.2)
     elif skill in (2, 5):  # Elbow, Uppercut
         dam = _damtype_unarmed_hasshuken_or_infuse(ch, dam)
@@ -3238,8 +3218,8 @@ def damtype(g: GameWorld, ch: char_data, type_: int, skill: int, percent: float)
 
     # Player damages based on attack
     if not char_is_npc(ch):
-        if char_get_skill(ch, SKILL_FOCUS):
-            focus = char_get_skill(ch, SKILL_FOCUS)
+        if char_get_skill(ch, Skill.FOCUS):
+            focus = char_get_skill(ch, Skill.FOCUS)
         if type_ != -2:
             ch.lastattack = type_
         else:
@@ -3467,15 +3447,15 @@ def hurt(
                             level_exp(ch, char_get_level(ch) + 1) - char_get_exp(ch) > 0 or char_get_level(ch) == 100
                         ):
                             gain = char_get_level(ch) * 1000
-                            if char_get_skill(ch, SKILL_STYLE) >= 100:
+                            if char_get_skill(ch, Skill.FIGHTING_ARTS) >= 100:
                                 gain += gain * 2
-                            elif char_get_skill(ch, SKILL_STYLE) >= 80:
+                            elif char_get_skill(ch, Skill.FIGHTING_ARTS) >= 80:
                                 gain = int(gain + gain * 0.4)
-                            elif char_get_skill(ch, SKILL_STYLE) >= 60:
+                            elif char_get_skill(ch, Skill.FIGHTING_ARTS) >= 60:
                                 gain = int(gain + gain * 0.3)
-                            elif char_get_skill(ch, SKILL_STYLE) >= 40:
+                            elif char_get_skill(ch, Skill.FIGHTING_ARTS) >= 40:
                                 gain = int(gain + gain * 0.2)
-                            elif char_get_skill(ch, SKILL_STYLE) >= 20:
+                            elif char_get_skill(ch, Skill.FIGHTING_ARTS) >= 20:
                                 gain = int(gain + gain * 0.1)
                             gain_exp(g, ch, gain)
                             send_to_char(g, ch, "@D[@mExp@W: @G{}@D]@n\r\n", add_commas(gain))
@@ -3487,15 +3467,15 @@ def hurt(
                             level_exp(ch, char_get_level(ch) + 1) - char_get_exp(ch) > 0 or char_get_level(ch) == 100
                         ):
                             gain = char_get_level(ch) * 1000
-                            if char_get_skill(ch, SKILL_STYLE) >= 100:
+                            if char_get_skill(ch, Skill.FIGHTING_ARTS) >= 100:
                                 gain += gain * 2
-                            elif char_get_skill(ch, SKILL_STYLE) >= 80:
+                            elif char_get_skill(ch, Skill.FIGHTING_ARTS) >= 80:
                                 gain = int(gain + gain * 0.4)
-                            elif char_get_skill(ch, SKILL_STYLE) >= 60:
+                            elif char_get_skill(ch, Skill.FIGHTING_ARTS) >= 60:
                                 gain = int(gain + gain * 0.3)
-                            elif char_get_skill(ch, SKILL_STYLE) >= 40:
+                            elif char_get_skill(ch, Skill.FIGHTING_ARTS) >= 40:
                                 gain = int(gain + gain * 0.2)
-                            elif char_get_skill(ch, SKILL_STYLE) >= 20:
+                            elif char_get_skill(ch, Skill.FIGHTING_ARTS) >= 20:
                                 gain = int(gain + gain * 0.1)
                             gain_exp(g, ch, gain)
                             send_to_char(g, ch, "@D[@mExp@W: @G{}@D]@n\r\n", add_commas(gain))
@@ -3510,7 +3490,7 @@ def hurt(
         if char_get_preference(vict) == PREFERENCE_KI and char_get_charge(vict) > 0:
             dmg = int(dmg - dmg * 0.08)
         if has_flag(vict, AffFlag.SANCTUARY):
-            if char_get_skill(vict, SKILL_AQUA_BARRIER):
+            if char_get_skill(vict, Skill.AQUA_BARRIER):
                 if not room_sunken(g, char_get_in_room(ch)):
                     dmg = int(dmg * 0.85)
                 else:
@@ -3529,7 +3509,7 @@ def hurt(
                 act(g, "@CYour barrier bursts!@n", True, ch, None, vict, act_target(act_to.vict))
                 act(g, "@c$N's@C barrier bursts!@n", True, ch, None, vict, act_target(act_to.notvict))
                 set_flag(vict, AffFlag.SANCTUARY, False)
-        if has_flag(vict, AffFlag.FIRESHIELD) and rand_number(g, 1, 200) < char_get_skill(vict, SKILL_FIRESHIELD):
+        if has_flag(vict, AffFlag.FIRESHIELD) and rand_number(g, 1, 200) < char_get_skill(vict, Skill.FIRESHIELD):
             act(g, "@c$N's@C fireshield repels the damage!@n", True, ch, None, vict, act_target(act_to.actor))
             act(g, "@CYour fireshield repels the damage!@n", True, ch, None, vict, act_target(act_to.vict))
             act(g, "@c$N's@C fireshield repels the damage!@n", True, ch, None, vict, act_target(act_to.notvict))
@@ -3622,8 +3602,8 @@ def hurt(
             dmg = int(dmg + dmg * 0.15)
         if char_get_grappling(g, ch) == vict and char_get_grap(ch) == 3:
             dmg += dmg // 100 * 20
-        if not char_is_npc(vict) and char_get_skill(vict, SKILL_ARMOR):
-            nanite = char_get_skill(vict, SKILL_ARMOR)
+        if not char_is_npc(vict) and char_get_skill(vict, Skill.NANITE_ARMOR):
+            nanite = char_get_skill(vict, Skill.NANITE_ARMOR)
             perc = rand_number(g, 1, 220)
             if has_flag(vict, PlayerFlag.SENSEM):
                 perc = rand_number(g, 1, 176)
@@ -3771,7 +3751,7 @@ def hurt(
         if (
             not has_flag(vict, AffFlag.KNOCKED)
             and (char_get_position(vict) == POS_SITTING or char_get_position(vict) == POS_RESTING)
-            and char_get_skill(vict, SKILL_ROLL) > axion_dice(g, 0)
+            and char_get_skill(vict, Skill.ROLL) > axion_dice(g, 0)
         ):
             rollcost = getMaxHealth(g, vict) // 300 * (char_get_aff_abils_str(ch) // 2)
             if (getCurST(g, vict)) >= rollcost:
@@ -3799,7 +3779,7 @@ def hurt(
         if char_is_npc(vict) and getCurPL(g, vict) > getEffMaxPL(g, vict) // 4:
             char_set_lasthit(vict, char_get_idnum(ch))
         if has_flag(vict, AffFlag.SLEEP) and rand_number(g, 1, 2) == 2:
-            affect_from_char(g, vict, SPELL_SLEEP)
+            affect_from_char(g, vict, Spell.SLEEP)
             act(g, "@c$N@W seems to be more aware now.@n", True, ch, None, vict, act_target(act_to.actor))
             act(g, "@WYou are no longer so sleepy.@n", True, ch, None, vict, act_target(act_to.vict))
             act(g, "@c$N@W seems to be more aware now.@n", True, ch, None, vict, act_target(act_to.notvict))
@@ -4185,7 +4165,7 @@ def hurt(
                             act_target(act_to.room),
                         )
                         if char_is_npc(ch):
-                            assign_affect(g, vict, AffFlag.ECHAINS, 0, -1, 0, 0, 0, 0, 0, -2)
+                            assign_affect(g, vict, AffFlag.ECHAINS, None, -1, 0, 0, 0, 0, 0, -2)
                         else:
                             char_set_wait(ch, PULSE_3SEC)
                 elif dmg <= 1:
@@ -4311,8 +4291,8 @@ def hurt(
                             send_to_char(g, ch, " @D<@YProcessing@D: @c{}@D>@n\r\n", add_commas(getCurPL(g, vict)))
                     else:
                         send_to_char(g, ch, "\r\n")
-        if char_get_skill(ch, SKILL_FOCUS) and type_ == 1:
-            improve_skill(g, ch, SKILL_FOCUS, 1)
+        if char_get_skill(ch, Skill.FOCUS) and type_ == 1:
+            improve_skill(g, ch, Skill.FOCUS, 1)
         if (
             not is_sparring(ch)
             and vict.race is Race.HALFBREED
@@ -4507,7 +4487,7 @@ def handle_parry(g: GameWorld, ch: char_data) -> int:
 
     if has_flag(ch, PrefFlag.NOPARRY):
         return -2
-    num = char_get_skill(ch, SKILL_PARRY)
+    num = char_get_skill(ch, Skill.PARRY)
     if ch.race is Race.MUTANT and (char_get_genome(ch, 0) == 3 or char_get_genome(ch, 1) == 3):
         num += 10
     return num + _style_bonus(ch)
@@ -4554,42 +4534,42 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
         while not success:
             _sw30 = rand_number(g, 1, 24)
             if _sw30 in (1, 2, 3, 4, 5):
-                if char_get_skill(ch, SKILL_PUNCH) > 0:
+                if char_get_skill(ch, Skill.PUNCH) > 0:
                     send_to_char(g, ch, "@GYou have a chance for a COMBO! Try a@R punch @Gnext!@n\r\n")
                     char_set_combo(ch, 0)
                     success = True
             elif _sw30 in (6, 7, 8, 9, 10):
-                if char_get_skill(ch, SKILL_KICK) > 0:
+                if char_get_skill(ch, Skill.KICK) > 0:
                     send_to_char(g, ch, "@GYou have a chance for a COMBO! Try a@R kick @Gnext!@n\r\n")
                     char_set_combo(ch, 1)
                     success = True
             elif _sw30 in (11, 12, 13, 14):
-                if char_get_skill(ch, SKILL_ELBOW) > 0:
+                if char_get_skill(ch, Skill.ELBOW) > 0:
                     send_to_char(g, ch, "@GYou have a chance for a COMBO! Try an@R elbow @Gnext!@n\r\n")
                     char_set_combo(ch, 2)
                     success = True
             elif _sw30 in (15, 16, 17):
-                if char_get_skill(ch, SKILL_KNEE) > 0:
+                if char_get_skill(ch, Skill.KNEE) > 0:
                     send_to_char(g, ch, "@GYou have a chance for a COMBO! Try a@R knee @Gnext!@n\r\n")
                     char_set_combo(ch, 3)
                     success = True
             elif _sw30 in (18, 19):
-                if char_get_skill(ch, SKILL_ROUNDHOUSE) > 0:
+                if char_get_skill(ch, Skill.ROUNDHOUSE) > 0:
                     send_to_char(g, ch, "@GYou have a chance for a COMBO! Try a@R roundhouse @Gnext!@n\r\n")
                     char_set_combo(ch, 4)
                     success = True
             elif _sw30 in (20, 21):
-                if char_get_skill(ch, SKILL_UPPERCUT) > 0:
+                if char_get_skill(ch, Skill.UPPERCUT) > 0:
                     send_to_char(g, ch, "@GYou have a chance for a COMBO! Try an@R uppercut @Gnext!@n\r\n")
                     char_set_combo(ch, 5)
                     success = True
             elif _sw30 == 22:
-                if char_get_skill(ch, SKILL_HEELDROP) > 0:
+                if char_get_skill(ch, Skill.HEELDROP) > 0:
                     send_to_char(g, ch, "@GYou have a chance for a COMBO! Try a@R heeldrop @Gnext!@n\r\n")
                     char_set_combo(ch, 8)
                     success = True
             elif _sw30 == 24:
-                if char_get_skill(ch, SKILL_SLAM) > 0:
+                if char_get_skill(ch, Skill.SLAM) > 0:
                     send_to_char(g, ch, "@GYou have a chance for a COMBO! Try a@R slam @Gnext!@n\r\n")
                     char_set_combo(ch, 6)
                     success = True
@@ -4600,7 +4580,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
             if char_get_combhits(ch) >= 20:
                 _sw31 = rand_number(g, 1, 34)
                 if _sw31 in (1, 2, 3, 4, 5, 6, 7, 8):
-                    if char_get_skill(ch, SKILL_ELBOW) > 0:
+                    if char_get_skill(ch, Skill.ELBOW) > 0:
                         send_to_char(
                             g,
                             ch,
@@ -4610,7 +4590,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         char_set_combo(ch, 2)
                         success = True
                 elif _sw31 in (9, 10, 11, 12, 13, 14, 15, 16):
-                    if char_get_skill(ch, SKILL_KNEE) > 0:
+                    if char_get_skill(ch, Skill.KNEE) > 0:
                         send_to_char(
                             g,
                             ch,
@@ -4620,7 +4600,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         char_set_combo(ch, 3)
                         success = True
                 elif _sw31 in (17, 18, 19, 20, 21):
-                    if char_get_skill(ch, SKILL_UPPERCUT) > 0:
+                    if char_get_skill(ch, Skill.UPPERCUT) > 0:
                         send_to_char(
                             g,
                             ch,
@@ -4630,7 +4610,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         char_set_combo(ch, 5)
                         success = True
                 elif _sw31 in (22, 23, 24, 25, 26):
-                    if char_get_skill(ch, SKILL_ROUNDHOUSE) > 0:
+                    if char_get_skill(ch, Skill.ROUNDHOUSE) > 0:
                         send_to_char(
                             g,
                             ch,
@@ -4640,13 +4620,13 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         char_set_combo(ch, 4)
                         success = True
                 elif _sw31 in (27, 28, 29) or _sw31 in (30, 31, 32, 33, 34):
-                    if char_get_skill(ch, SKILL_BASH) > 0 and rand_number(g, 1, 2) == 2:
+                    if char_get_skill(ch, Skill.BASH) > 0 and rand_number(g, 1, 2) == 2:
                         send_to_char(
                             g, ch, "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", char_get_combhits(ch)
                         )
                         char_set_combo(ch, 51)
                         success = True
-                    elif char_get_skill(ch, SKILL_TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
+                    elif char_get_skill(ch, Skill.TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
                         send_to_char(
                             g,
                             ch,
@@ -4655,7 +4635,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         )
                         char_set_combo(ch, 56)
                         success = True
-                    elif char_get_skill(ch, SKILL_HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
+                    elif char_get_skill(ch, Skill.HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
                         send_to_char(
                             g,
                             ch,
@@ -4664,7 +4644,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         )
                         char_set_combo(ch, 52)
                         success = True
-                    elif char_get_skill(ch, SKILL_HEELDROP) > 0:
+                    elif char_get_skill(ch, Skill.HEELDROP) > 0:
                         send_to_char(
                             g,
                             ch,
@@ -4673,7 +4653,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         )
                         char_set_combo(ch, 8)
                         success = True
-                    elif char_get_skill(ch, SKILL_SLAM) > 0:
+                    elif char_get_skill(ch, Skill.SLAM) > 0:
                         send_to_char(
                             g,
                             ch,
@@ -4685,7 +4665,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
             elif char_get_combhits(ch) >= 15:
                 _sw32 = rand_number(g, 1, 36)
                 if _sw32 in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10):
-                    if char_get_skill(ch, SKILL_ELBOW) > 0:
+                    if char_get_skill(ch, Skill.ELBOW) > 0:
                         send_to_char(
                             g,
                             ch,
@@ -4695,7 +4675,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         char_set_combo(ch, 2)
                         success = True
                 elif _sw32 in (11, 12, 13, 14, 15, 16, 17, 18, 19, 20):
-                    if char_get_skill(ch, SKILL_KNEE) > 0:
+                    if char_get_skill(ch, Skill.KNEE) > 0:
                         send_to_char(
                             g,
                             ch,
@@ -4705,7 +4685,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         char_set_combo(ch, 3)
                         success = True
                 elif _sw32 in (21, 22, 23):
-                    if char_get_skill(ch, SKILL_PUNCH) > 0:
+                    if char_get_skill(ch, Skill.PUNCH) > 0:
                         send_to_char(
                             g,
                             ch,
@@ -4715,7 +4695,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         char_set_combo(ch, 0)
                         success = True
                 elif _sw32 in (25, 26, 27):
-                    if char_get_skill(ch, SKILL_KICK) > 0:
+                    if char_get_skill(ch, Skill.KICK) > 0:
                         send_to_char(
                             g,
                             ch,
@@ -4725,7 +4705,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         char_set_combo(ch, 1)
                         success = True
                 elif _sw32 in (29, 30):
-                    if char_get_skill(ch, SKILL_UPPERCUT) > 0:
+                    if char_get_skill(ch, Skill.UPPERCUT) > 0:
                         send_to_char(
                             g,
                             ch,
@@ -4735,7 +4715,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         char_set_combo(ch, 5)
                         success = True
                 elif _sw32 in (31, 32, 33, 34):
-                    if char_get_skill(ch, SKILL_ROUNDHOUSE) > 0:
+                    if char_get_skill(ch, Skill.ROUNDHOUSE) > 0:
                         send_to_char(
                             g,
                             ch,
@@ -4745,13 +4725,13 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         char_set_combo(ch, 4)
                         success = True
                 elif _sw32 == 35:
-                    if char_get_skill(ch, SKILL_BASH) > 0 and rand_number(g, 1, 2) == 2:
+                    if char_get_skill(ch, Skill.BASH) > 0 and rand_number(g, 1, 2) == 2:
                         send_to_char(
                             g, ch, "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", char_get_combhits(ch)
                         )
                         char_set_combo(ch, 51)
                         success = True
-                    elif char_get_skill(ch, SKILL_TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
+                    elif char_get_skill(ch, Skill.TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
                         send_to_char(
                             g,
                             ch,
@@ -4760,7 +4740,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         )
                         char_set_combo(ch, 56)
                         success = True
-                    elif char_get_skill(ch, SKILL_HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
+                    elif char_get_skill(ch, Skill.HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
                         send_to_char(
                             g,
                             ch,
@@ -4769,7 +4749,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         )
                         char_set_combo(ch, 52)
                         success = True
-                    elif char_get_skill(ch, SKILL_SLAM) > 0:
+                    elif char_get_skill(ch, Skill.SLAM) > 0:
                         send_to_char(
                             g,
                             ch,
@@ -4779,13 +4759,13 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         char_set_combo(ch, 6)
                         success = True
                 elif _sw32 == 36:
-                    if char_get_skill(ch, SKILL_BASH) > 0 and rand_number(g, 1, 2) == 2:
+                    if char_get_skill(ch, Skill.BASH) > 0 and rand_number(g, 1, 2) == 2:
                         send_to_char(
                             g, ch, "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", char_get_combhits(ch)
                         )
                         char_set_combo(ch, 51)
                         success = True
-                    elif char_get_skill(ch, SKILL_TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
+                    elif char_get_skill(ch, Skill.TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
                         send_to_char(
                             g,
                             ch,
@@ -4794,7 +4774,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         )
                         char_set_combo(ch, 56)
                         success = True
-                    elif char_get_skill(ch, SKILL_HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
+                    elif char_get_skill(ch, Skill.HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
                         send_to_char(
                             g,
                             ch,
@@ -4803,7 +4783,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         )
                         char_set_combo(ch, 52)
                         success = True
-                    elif char_get_skill(ch, SKILL_HEELDROP) > 0:
+                    elif char_get_skill(ch, Skill.HEELDROP) > 0:
                         send_to_char(
                             g,
                             ch,
@@ -4815,7 +4795,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
             elif char_get_combhits(ch) >= 10:
                 _sw33 = rand_number(g, 1, 34)
                 if _sw33 in (1, 2, 3, 4, 5):
-                    if char_get_skill(ch, SKILL_ELBOW) > 0:
+                    if char_get_skill(ch, Skill.ELBOW) > 0:
                         send_to_char(
                             g,
                             ch,
@@ -4825,7 +4805,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         char_set_combo(ch, 2)
                         success = True
                 elif _sw33 in (6, 7, 8, 9, 10):
-                    if char_get_skill(ch, SKILL_KNEE) > 0:
+                    if char_get_skill(ch, Skill.KNEE) > 0:
                         send_to_char(
                             g,
                             ch,
@@ -4835,7 +4815,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         char_set_combo(ch, 3)
                         success = True
                 elif _sw33 in (11, 12, 13, 14, 15, 16, 17, 18):
-                    if char_get_skill(ch, SKILL_PUNCH) > 0:
+                    if char_get_skill(ch, Skill.PUNCH) > 0:
                         send_to_char(
                             g,
                             ch,
@@ -4845,7 +4825,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         char_set_combo(ch, 0)
                         success = True
                 elif _sw33 in (19, 20, 21, 22, 23, 24, 25, 26):
-                    if char_get_skill(ch, SKILL_KICK) > 0:
+                    if char_get_skill(ch, Skill.KICK) > 0:
                         send_to_char(
                             g,
                             ch,
@@ -4855,7 +4835,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         char_set_combo(ch, 1)
                         success = True
                 elif _sw33 in (27, 28, 29):
-                    if char_get_skill(ch, SKILL_UPPERCUT) > 0:
+                    if char_get_skill(ch, Skill.UPPERCUT) > 0:
                         send_to_char(
                             g,
                             ch,
@@ -4865,7 +4845,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         char_set_combo(ch, 5)
                         success = True
                 elif _sw33 in (30, 31):
-                    if char_get_skill(ch, SKILL_ROUNDHOUSE) > 0:
+                    if char_get_skill(ch, Skill.ROUNDHOUSE) > 0:
                         send_to_char(
                             g,
                             ch,
@@ -4875,13 +4855,13 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         char_set_combo(ch, 4)
                         success = True
                 elif _sw33 in (32, 33):
-                    if char_get_skill(ch, SKILL_BASH) > 0 and rand_number(g, 1, 2) == 2:
+                    if char_get_skill(ch, Skill.BASH) > 0 and rand_number(g, 1, 2) == 2:
                         send_to_char(
                             g, ch, "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", char_get_combhits(ch)
                         )
                         char_set_combo(ch, 51)
                         success = True
-                    elif char_get_skill(ch, SKILL_TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
+                    elif char_get_skill(ch, Skill.TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
                         send_to_char(
                             g,
                             ch,
@@ -4890,7 +4870,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         )
                         char_set_combo(ch, 56)
                         success = True
-                    elif char_get_skill(ch, SKILL_HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
+                    elif char_get_skill(ch, Skill.HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
                         send_to_char(
                             g,
                             ch,
@@ -4899,7 +4879,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         )
                         char_set_combo(ch, 52)
                         success = True
-                    elif char_get_skill(ch, SKILL_SLAM) > 0:
+                    elif char_get_skill(ch, Skill.SLAM) > 0:
                         send_to_char(
                             g,
                             ch,
@@ -4909,13 +4889,13 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         char_set_combo(ch, 6)
                         success = True
                 elif _sw33 == 34:
-                    if char_get_skill(ch, SKILL_BASH) > 0 and rand_number(g, 1, 2) == 2:
+                    if char_get_skill(ch, Skill.BASH) > 0 and rand_number(g, 1, 2) == 2:
                         send_to_char(
                             g, ch, "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", char_get_combhits(ch)
                         )
                         char_set_combo(ch, 51)
                         success = True
-                    elif char_get_skill(ch, SKILL_TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
+                    elif char_get_skill(ch, Skill.TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
                         send_to_char(
                             g,
                             ch,
@@ -4924,7 +4904,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         )
                         char_set_combo(ch, 56)
                         success = True
-                    elif char_get_skill(ch, SKILL_HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
+                    elif char_get_skill(ch, Skill.HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
                         send_to_char(
                             g,
                             ch,
@@ -4933,7 +4913,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         )
                         char_set_combo(ch, 52)
                         success = True
-                    elif char_get_skill(ch, SKILL_HEELDROP) > 0:
+                    elif char_get_skill(ch, Skill.HEELDROP) > 0:
                         send_to_char(
                             g,
                             ch,
@@ -4945,7 +4925,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
             elif char_get_combhits(ch) >= 5:
                 _sw34 = rand_number(g, 1, 30)
                 if _sw34 in (1, 2, 3, 4):
-                    if char_get_skill(ch, SKILL_ELBOW) > 0:
+                    if char_get_skill(ch, Skill.ELBOW) > 0:
                         send_to_char(
                             g,
                             ch,
@@ -4955,7 +4935,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         char_set_combo(ch, 2)
                         success = True
                 elif _sw34 in (5, 6, 7, 8):
-                    if char_get_skill(ch, SKILL_KNEE) > 0:
+                    if char_get_skill(ch, Skill.KNEE) > 0:
                         send_to_char(
                             g,
                             ch,
@@ -4965,7 +4945,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         char_set_combo(ch, 3)
                         success = True
                 elif _sw34 in (9, 10, 11, 12, 13, 14, 15, 16, 17, 18):
-                    if char_get_skill(ch, SKILL_PUNCH) > 0:
+                    if char_get_skill(ch, Skill.PUNCH) > 0:
                         send_to_char(
                             g,
                             ch,
@@ -4975,7 +4955,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         char_set_combo(ch, 0)
                         success = True
                 elif _sw34 in (19, 20, 21, 22):
-                    if char_get_skill(ch, SKILL_TAILWHIP) > 0 and rand_number(g, 1, 3) == 2:
+                    if char_get_skill(ch, Skill.TAILWHIP) > 0 and rand_number(g, 1, 3) == 2:
                         send_to_char(
                             g,
                             ch,
@@ -4985,14 +4965,14 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         char_set_combo(ch, 56)
                         success = True
                 elif _sw34 == 23:
-                    if char_get_skill(ch, SKILL_BASH) > 0 and rand_number(g, 1, 3) == 2:
+                    if char_get_skill(ch, Skill.BASH) > 0 and rand_number(g, 1, 3) == 2:
                         send_to_char(
                             g, ch, "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", char_get_combhits(ch)
                         )
                         char_set_combo(ch, 51)
                         success = True
                 elif _sw34 in (24, 25):
-                    if char_get_skill(ch, SKILL_HEADBUTT) > 0 and rand_number(g, 1, 3) == 2:
+                    if char_get_skill(ch, Skill.HEADBUTT) > 0 and rand_number(g, 1, 3) == 2:
                         send_to_char(
                             g,
                             ch,
@@ -5002,7 +4982,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         char_set_combo(ch, 52)
                         success = True
                 elif _sw34 == 26:
-                    if char_get_skill(ch, SKILL_HEELDROP) > 0 and rand_number(g, 1, 3) == 3:
+                    if char_get_skill(ch, Skill.HEELDROP) > 0 and rand_number(g, 1, 3) == 3:
                         send_to_char(
                             g,
                             ch,
@@ -5012,7 +4992,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         char_set_combo(ch, 8)
                         success = True
                 elif _sw34 == 27:
-                    if char_get_skill(ch, SKILL_SLAM) > 0 and rand_number(g, 1, 3) == 3:
+                    if char_get_skill(ch, Skill.SLAM) > 0 and rand_number(g, 1, 3) == 3:
                         send_to_char(
                             g,
                             ch,
@@ -5022,7 +5002,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         char_set_combo(ch, 6)
                         success = True
                 elif _sw34 == 28:
-                    if char_get_skill(ch, SKILL_KICK) > 0:
+                    if char_get_skill(ch, Skill.KICK) > 0:
                         send_to_char(
                             g,
                             ch,
@@ -5032,7 +5012,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         char_set_combo(ch, 1)
                         success = True
                 elif _sw34 == 29:
-                    if char_get_skill(ch, SKILL_UPPERCUT) > 0:
+                    if char_get_skill(ch, Skill.UPPERCUT) > 0:
                         send_to_char(
                             g,
                             ch,
@@ -5042,7 +5022,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         char_set_combo(ch, 5)
                         success = True
                 elif _sw34 == 30:
-                    if char_get_skill(ch, SKILL_ROUNDHOUSE) > 0:
+                    if char_get_skill(ch, Skill.ROUNDHOUSE) > 0:
                         send_to_char(
                             g,
                             ch,
@@ -5054,7 +5034,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
             else:
                 _sw35 = rand_number(g, 1, 30)
                 if _sw35 in (1, 2, 3):
-                    if char_get_skill(ch, SKILL_ELBOW) > 0:
+                    if char_get_skill(ch, Skill.ELBOW) > 0:
                         send_to_char(
                             g,
                             ch,
@@ -5064,7 +5044,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         char_set_combo(ch, 2)
                         success = True
                 elif _sw35 in (4, 5, 6):
-                    if char_get_skill(ch, SKILL_KNEE) > 0:
+                    if char_get_skill(ch, Skill.KNEE) > 0:
                         send_to_char(
                             g,
                             ch,
@@ -5074,7 +5054,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         char_set_combo(ch, 3)
                         success = True
                 elif _sw35 in (7, 8, 9, 10):
-                    if char_get_skill(ch, SKILL_UPPERCUT) > 0 and rand_number(g, 1, 2) == 2:
+                    if char_get_skill(ch, Skill.UPPERCUT) > 0 and rand_number(g, 1, 2) == 2:
                         send_to_char(
                             g,
                             ch,
@@ -5084,7 +5064,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         char_set_combo(ch, 5)
                         success = True
                 elif _sw35 in (11, 12, 13, 14):
-                    if char_get_skill(ch, SKILL_ROUNDHOUSE) > 0 and rand_number(g, 1, 2) == 2:
+                    if char_get_skill(ch, Skill.ROUNDHOUSE) > 0 and rand_number(g, 1, 2) == 2:
                         send_to_char(
                             g,
                             ch,
@@ -5094,7 +5074,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         char_set_combo(ch, 4)
                         success = True
                 elif _sw35 in (15, 16, 17, 18):
-                    if char_get_skill(ch, SKILL_PUNCH) > 0:
+                    if char_get_skill(ch, Skill.PUNCH) > 0:
                         send_to_char(
                             g,
                             ch,
@@ -5104,13 +5084,13 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         char_set_combo(ch, 0)
                         success = True
                 elif _sw35 in (19, 20, 21, 22):
-                    if char_get_skill(ch, SKILL_BASH) > 0 and rand_number(g, 1, 3) == 2:
+                    if char_get_skill(ch, Skill.BASH) > 0 and rand_number(g, 1, 3) == 2:
                         send_to_char(
                             g, ch, "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", char_get_combhits(ch)
                         )
                         char_set_combo(ch, 51)
                         success = True
-                    elif char_get_skill(ch, SKILL_TAILWHIP) > 0 and rand_number(g, 1, 3) == 2:
+                    elif char_get_skill(ch, Skill.TAILWHIP) > 0 and rand_number(g, 1, 3) == 2:
                         send_to_char(
                             g,
                             ch,
@@ -5119,7 +5099,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         )
                         char_set_combo(ch, 56)
                         success = True
-                    elif char_get_skill(ch, SKILL_HEADBUTT) > 0 and rand_number(g, 1, 3) == 2:
+                    elif char_get_skill(ch, Skill.HEADBUTT) > 0 and rand_number(g, 1, 3) == 2:
                         send_to_char(
                             g,
                             ch,
@@ -5128,7 +5108,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         )
                         char_set_combo(ch, 52)
                         success = True
-                    elif char_get_skill(ch, SKILL_HEELDROP) > 0 and rand_number(g, 1, 3) == 2:
+                    elif char_get_skill(ch, Skill.HEELDROP) > 0 and rand_number(g, 1, 3) == 2:
                         send_to_char(
                             g,
                             ch,
@@ -5137,7 +5117,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         )
                         char_set_combo(ch, 8)
                         success = True
-                    elif char_get_skill(ch, SKILL_SLAM) > 0 and rand_number(g, 1, 3) == 2:
+                    elif char_get_skill(ch, Skill.SLAM) > 0 and rand_number(g, 1, 3) == 2:
                         send_to_char(
                             g,
                             ch,
@@ -5147,7 +5127,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
                         char_set_combo(ch, 6)
                         success = True
                 elif _sw35 in (23, 24, 25, 26, 27, 28, 29, 30):
-                    if char_get_skill(ch, SKILL_KICK) > 0:
+                    if char_get_skill(ch, Skill.KICK) > 0:
                         send_to_char(
                             g,
                             ch,
@@ -5299,7 +5279,7 @@ def handle_spiral(g: GameWorld, ch: char_data, vict: char_data | None, skill: in
                         act_target(act_to.notvict),
                     )
                     send_to_room(g, char_get_in_room(vict), "@wA bright explosion erupts from the impact!\r\n")
-                    dodge_ki(g, ch, vict, 0, 45, skill, SKILL_SPIRAL)
+                    dodge_ki(g, ch, vict, 0, 45, skill, Skill.SPIRAL_COMET)
                     if room_get_dmg(g, char_get_in_room(ch)) <= 95:
                         room_set_dmg(g, char_get_in_room(ch), room_get_dmg(g, char_get_in_room(ch)) + (5))
                     pcost(g, ch, amount, 0)
@@ -7131,7 +7111,7 @@ def handle_disarm(g: GameWorld, ch: char_data, vict: char_data) -> None:
     if vict.race is Race.KONATSU:
         roll1 = int(roll1 * 0.75)
 
-    if char_get_skill(ch, SKILL_HANDLING) >= axion_dice(g, 10):
+    if char_get_skill(ch, Skill.HANDLING) >= axion_dice(g, 10):
         handled = True
 
     if roll1 < roll2:

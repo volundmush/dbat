@@ -18,18 +18,6 @@ from dbat.consts import (
     BONUS_SOFT,
     ITEM_LIGHT,
     PREFERENCE_H2H,
-    SKILL_BLOCK,
-    SKILL_BRAWL,
-    SKILL_CLUB,
-    SKILL_DAGGER,
-    SKILL_DODGE,
-    SKILL_DUALWIELD,
-    SKILL_FIRESHIELD,
-    SKILL_GUN,
-    SKILL_PARRY,
-    SKILL_SPEAR,
-    SKILL_SWORD,
-    SKILL_TWOHAND,
     TYPE_BLAST,
     TYPE_CRUSH,
     TYPE_HIT,
@@ -82,6 +70,7 @@ from dbat.entities.character_utils import (
 from dbat.entities.flags import has_flag
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data, obj_data
 from dbat.systems.combat import (
     backstab,
@@ -131,7 +120,7 @@ class weapon_shot:
 
 @dataclass(slots=True, frozen=True, eq=False)
 class weapon_style:
-    skill: int  # SKILL_
+    skill: Skill
     gun: bool  # it costs zenni, not stamina, and can't be disarmed by a parry
     main_hits: tuple[act_msgs, ...]  # to_char, to_vict and to_room, by hit spot
     off_hits: tuple[act_msgs, ...]  # quirk: the follow-up's own wording
@@ -291,7 +280,7 @@ BRAWLING_OFF = (
 def _off_hand_follows(g: GameWorld, ch: char_data, vict: char_data | None) -> None:
     """A second weapon follows up a blow, as often as dual wielding allows"""
     if (
-        vict is not None and getCurPL(g, vict) > 1 and axion_dice(g, 0) < char_get_skill(ch, SKILL_DUALWIELD)
+        vict is not None and getCurPL(g, vict) > 1 and axion_dice(g, 0) < char_get_skill(ch, Skill.DUAL_WIELD)
         and char_get_equipment(ch, WEAR_WIELD1) is not None and char_get_equipment(ch, WEAR_WIELD2) is not None
     ):  # fmt: skip
         _off_hand_attack(g, ch)
@@ -302,12 +291,12 @@ def _slash_face_mastery(s: weapon_shot) -> bool:
         s.main
         and not char_is_npc(s.ch)
         and has_flag(s.ch, PlayerFlag.THANDW)
-        and char_get_skills_base(s.ch, SKILL_TWOHAND) >= 100
+        and char_get_skills_base(s.ch, Skill.TWOHAND) >= 100
     )
 
 
 def _brawl_face_mastery(s: weapon_shot) -> bool:
-    return char_get_skill(s.ch, SKILL_BRAWL) >= 100
+    return char_get_skill(s.ch, Skill.BRAWL) >= 100
 
 
 def _slash_cuts(s: weapon_shot) -> None:
@@ -334,12 +323,12 @@ def _club_tires(s: weapon_shot) -> None:
 _SLASH_STYLE, _PIERCE_STYLE, _CRUSH_STYLE, _STAB_STYLE, _GUN_STYLE, _BRAWL_STYLE = range(6)
 STYLE_DAMTYPES = (TYPE_SLASH, TYPE_PIERCE, TYPE_CRUSH, TYPE_STAB, TYPE_BLAST)
 WEAPON_STYLES = (
-    weapon_style(SKILL_SWORD, False, SLASHING, SLASHING, _slash_face_mastery, None, _slash_cuts),
-    weapon_style(SKILL_DAGGER, False, PIERCING_MAIN, PIERCING_OFF, None, _pierce_first, None),
-    weapon_style(SKILL_CLUB, False, CRUSHING_MAIN, CRUSHING_OFF, None, None, _club_tires),
-    weapon_style(SKILL_SPEAR, False, STABBING_MAIN, STABBING_OFF),
-    weapon_style(SKILL_GUN, True, SHOOTING_MAIN, SHOOTING_OFF),
-    weapon_style(SKILL_BRAWL, False, BRAWLING_MAIN, BRAWLING_OFF, _brawl_face_mastery),
+    weapon_style(Skill.SWORD, False, SLASHING, SLASHING, _slash_face_mastery, None, _slash_cuts),
+    weapon_style(Skill.DAGGER, False, PIERCING_MAIN, PIERCING_OFF, None, _pierce_first, None),
+    weapon_style(Skill.CLUB, False, CRUSHING_MAIN, CRUSHING_OFF, None, None, _club_tires),
+    weapon_style(Skill.SPEAR, False, STABBING_MAIN, STABBING_OFF),
+    weapon_style(Skill.GUN, True, SHOOTING_MAIN, SHOOTING_OFF),
+    weapon_style(Skill.BRAWL, False, BRAWLING_MAIN, BRAWLING_OFF, _brawl_face_mastery),
 )
 
 
@@ -413,7 +402,7 @@ def _weapon_defended(s: weapon_shot, prob: int, perc: int, pry: int, blk: int, d
             act_triple(g, WEAPON_PARRIED, ch, None, vict)
             if not s.style.gun:
                 handle_disarm(g, ch, vict)
-            improve_skill(g, vict, SKILL_PARRY, 0)
+            improve_skill(g, vict, Skill.PARRY, 0)
             if pays:
                 pcost(g, ch, 0, s.stcost)
             pcost(g, vict, 0, getEffMaxPL(g, vict) // 500)
@@ -423,7 +412,7 @@ def _weapon_defended(s: weapon_shot, prob: int, perc: int, pry: int, blk: int, d
             return True
         if blk > axion_dice(g, 10):
             act_triple(g, WEAPON_BLOCKED, ch, None, vict)
-            improve_skill(g, vict, SKILL_BLOCK, 0)
+            improve_skill(g, vict, Skill.BLOCK, 0)
             if pays:
                 pcost(g, ch, 0, s.stcost)
             pcost(g, vict, 0, getEffMaxPL(g, vict) // 500)
@@ -432,7 +421,7 @@ def _weapon_defended(s: weapon_shot, prob: int, perc: int, pry: int, blk: int, d
             return True
         if dge > axion_dice(g, 10):
             act_triple(g, WEAPON_DODGED, ch, None, vict)
-            improve_skill(g, vict, SKILL_DODGE, 0)
+            improve_skill(g, vict, Skill.DODGE, 0)
             if pays:
                 pcost(g, ch, 0, s.stcost)
             hurt(g, 0, 0, ch, vict, None, 0, 0)
@@ -449,10 +438,10 @@ def _weapon_bonuses(s: weapon_shot) -> None:
     if s.wlvl:
         s.dmg = int(s.dmg + s.dmg * LEVEL_SHARE[s.wlvl - 1])
     if _is_style(s, _BRAWL_STYLE):
-        if char_get_skill(s.ch, SKILL_BRAWL) >= 100:
+        if char_get_skill(s.ch, Skill.BRAWL) >= 100:
             s.dmg = int(s.dmg + s.dmg * 0.5)
             s.wlvl = 5
-        elif char_get_skill(s.ch, SKILL_BRAWL) >= 50:
+        elif char_get_skill(s.ch, Skill.BRAWL) >= 50:
             s.dmg = int(s.dmg + s.dmg * 0.2)
             s.wlvl = 3
     if _is_style(s, _SLASH_STYLE) and s.ch.race is Race.KONATSU:
@@ -520,13 +509,13 @@ def _fireshield_burns(g: GameWorld, ch: char_data, vict: char_data, weapon: obj_
         return
     if not char_get_bonuses(ch, BONUS_FIREPROOF) and ch.race is not Race.DEMON:
         act_triple(g, FIRESHIELD_BURNS, ch, None, vict)
-        damdam = char_get_skill(vict, SKILL_FIRESHIELD) // 2
+        damdam = char_get_skill(vict, Skill.FIRESHIELD) // 2
         hurt(g, 0, 0, vict, None, weapon, damdam, 0)
     elif tells:
         send_to_char(g, vict, "@RThey appear to be fireproof!@n\r\n")
 
 
-def _learn_or_practise(g: GameWorld, ch: char_data, skill: int, may: bool, learnt: str) -> None:
+def _learn_or_practise(g: GameWorld, ch: char_data, skill: Skill, may: bool, learnt: str) -> None:
     """Learns skill (at 10 to 15) if it hasn't it, has a slot for it, and may; or else practises it"""
     if not char_get_skill(ch, skill) and slot_count(ch) + 1 <= char_get_skill_slots(ch) and may:
         char_set_skills_base(ch, skill, rand_number(g, 10, 15))
@@ -602,13 +591,13 @@ def _off_hand_attack(g: GameWorld, ch: char_data) -> None:
     skill = _take_up(g, ch, style)
     dualwield = 0
     if not style.gun:
-        if char_get_skills_base(ch, SKILL_DUALWIELD) >= 100:
+        if char_get_skills_base(ch, Skill.DUAL_WIELD) >= 100:
             dualwield = 3
             stcost = int(stcost - stcost * 0.30)
-        elif char_get_skills_base(ch, SKILL_DUALWIELD) >= 75:
+        elif char_get_skills_base(ch, Skill.DUAL_WIELD) >= 75:
             dualwield = 2
             stcost = int(stcost - stcost * 0.25)
-        elif char_get_skills_base(ch, SKILL_DUALWIELD) >= 50:
+        elif char_get_skills_base(ch, Skill.DUAL_WIELD) >= 50:
             dualwield = 1
             stcost = int(stcost - stcost * 0.25)
     if char_is_npc(ch):
@@ -764,11 +753,11 @@ def do_attack(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     if has_flag(ch, PlayerFlag.THANDW):
         s.dmg = int(s.dmg + s.dmg * 1.2)
     if not char_is_npc(ch) and has_flag(ch, PlayerFlag.THANDW) and not style.gun:
-        if char_get_skills_base(ch, SKILL_TWOHAND) >= 100:
+        if char_get_skills_base(ch, Skill.TWOHAND) >= 100:
             s.dmg = int(s.dmg + s.dmg * 0.5)
-        elif char_get_skills_base(ch, SKILL_TWOHAND) >= 75:
+        elif char_get_skills_base(ch, Skill.TWOHAND) >= 75:
             s.dmg = int(s.dmg + s.dmg * 0.25)
-        elif char_get_skills_base(ch, SKILL_TWOHAND) >= 50:
+        elif char_get_skills_base(ch, Skill.TWOHAND) >= 50:
             s.dmg = int(s.dmg + s.dmg * 0.1)
         if _is_style(s, _STAB_STYLE) and s.wlvl:
             s.dmg = int(s.dmg + s.dmg * SPEAR_REACH[s.wlvl - 1])
@@ -793,11 +782,11 @@ def do_attack(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
         pcost(g, ch, 0, stcost)
         damage_weapon(g, ch, weapon, vict)
     if not char_is_npc(ch) and has_flag(ch, PlayerFlag.THANDW):
-        _learn_or_practise(g, ch, SKILL_TWOHAND, True, "@GYou learn the very basics of two-handing your weapon!@n\r\n")
+        _learn_or_practise(g, ch, Skill.TWOHAND, True, "@GYou learn the very basics of two-handing your weapon!@n\r\n")
     off = char_get_equipment(ch, WEAR_WIELD2)
     if off is not None:
         _learn_or_practise(
-            g, ch, SKILL_DUALWIELD, off.type_flag != ITEM_LIGHT, "@GYou learn the very basics of dual-wielding!@n\r\n"
+            g, ch, Skill.DUAL_WIELD, off.type_flag != ITEM_LIGHT, "@GYou learn the very basics of dual-wielding!@n\r\n"
         )
         _off_hand_follows(g, ch, vict)
     handle_multihit(g, ch, vict)

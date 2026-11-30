@@ -40,15 +40,6 @@ from dbat.consts import (
     SCMD_RECITE,
     SCMD_USE,
     SCMD_WIMPY,
-    SKILL_APPRAISE,
-    SKILL_CONCENTRATION,
-    SKILL_CREATE,
-    SKILL_DISGUISE,
-    SKILL_FIRST_AID,
-    SKILL_FORGERY,
-    SKILL_REPAIR,
-    SKILL_SLEIGHT_OF_HAND,
-    SKILL_SPOT,
     VAL_ALL_HEALTH,
     VAL_ALL_MATERIAL,
     VAL_ARMOR_APPLYAC,
@@ -159,6 +150,7 @@ from dbat.entities.room_utils import room_of
 from dbat.name_table import type_name
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
+from dbat.skills import Skill, label_of
 from dbat.structs import GameWorld, char_data, obj_data, obj_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.fight import die
@@ -216,7 +208,7 @@ _DISCOUNTS = ((100, 0.5), (90, 0.6), (80, 0.65), (70, 0.7), (60, 0.75), (50, 0.8
 
 
 def _concentration_discount(ch: char_data) -> float:
-    skill = char_get_skill(ch, SKILL_CONCENTRATION)
+    skill = char_get_skill(ch, Skill.CONCENTRATION)
     return next((discount for least, discount in _DISCOUNTS if skill >= least), 1.0)
 
 
@@ -479,10 +471,10 @@ def do_form(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     arg2, rest = take_word(rest)
     arg3 = skip_spaces(rest)  # the rest of the line, as half_chop left it
 
-    if not know_skill(g, ch, SKILL_CREATE):
+    if not know_skill(g, ch, Skill.CREATE):
         return
 
-    skill = char_get_skill(ch, SKILL_CREATE)
+    skill = char_get_skill(ch, Skill.CREATE)
 
     if not arg:
         menu = "".join(f.menu for f in _FORMS if skill >= f.skill)
@@ -889,9 +881,9 @@ def do_plant(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         send_to_char(g, ch, "That isn't such a good idea...\r\n")
         return
 
-    roll = roll_skill(g, ch, SKILL_SLEIGHT_OF_HAND) + rand_number(g, 1, 3)
+    roll = roll_skill(g, ch, Skill.SLEIGHT_OF_HAND) + rand_number(g, 1, 3)
     fail = rand_number(g, 1, 105)
-    detect = 0 if char_get_position(vict) < POS_SLEEPING else roll_skill(g, vict, SKILL_SPOT) + rand_number(g, 1, 3)
+    detect = 0 if char_get_position(vict) < POS_SLEEPING else roll_skill(g, vict, Skill.SPOT) + rand_number(g, 1, 3)
     # NO NO With Imp's and Shopkeepers, and if player planting is not allowed
     if (has_flag(vict, AdminFlag.NOSTEAL) or char_get_mob_spec(g, vict) is shop_keeper) and char_get_admlevel(ch) < 5:
         roll = -10
@@ -1008,7 +1000,7 @@ def _usable_kit(g: GameWorld, ch: char_data, vnum: obj_vnum) -> obj_data | None:
 def do_forgery(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
-    if char_is_npc(ch) or not know_skill(g, ch, SKILL_FORGERY):
+    if char_is_npc(ch) or not know_skill(g, ch, Skill.FORGERY):
         return
     if not arg:
         send_to_char(g, ch, "Okay, make a forgery of what?\r\n")
@@ -1050,8 +1042,8 @@ def do_forgery(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
         None,
         act_target(act_to.room),
     )
-    improve_skill(g, ch, SKILL_FORGERY, 1)
-    if char_get_skill(ch, SKILL_FORGERY) < axion_dice(g, 0):
+    improve_skill(g, ch, Skill.FORGERY, 1)
+    if char_get_skill(ch, Skill.FORGERY) < axion_dice(g, 0):
         if rand_number(g, 1, 10) >= 9:  # Uh oh
             send_to_char(
                 g,
@@ -1135,7 +1127,7 @@ def _appraise_bonuses(g: GameWorld, ch: char_data, obj: obj_data) -> None:
         if aff.location == APPLY_FEAT:
             send_to_char(g, ch, " ({})", g.feat_list[aff.specific].name)
         elif aff.location == APPLY_SKILL:
-            send_to_char(g, ch, " ({})", g.spell_info[aff.specific].name)
+            send_to_char(g, ch, " ({})", label_of(aff.specific))
     if not found:
         send_to_char(g, ch, " None")
     send_to_char(g, ch, "\nSpecial: {}\r\n", (obj_get_bitvector(obj).label_list() or "None "))
@@ -1145,7 +1137,7 @@ def _appraise_bonuses(g: GameWorld, ch: char_data, obj: obj_data) -> None:
 def do_appraise(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
-    if char_is_npc(ch) or not know_skill(g, ch, SKILL_APPRAISE):
+    if char_is_npc(ch) or not know_skill(g, ch, Skill.APPRAISE):
         return
     if not arg:
         send_to_char(g, ch, "Okay, appraise what?\r\n")
@@ -1156,10 +1148,10 @@ def do_appraise(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 
     reveal_hiding(g, ch, 0)
     act(g, "@c$n@w looks at $p, turning it over in $s hands.@n", True, ch, obj, None, act_target(act_to.room))
-    improve_skill(g, ch, SKILL_APPRAISE, 1)
+    improve_skill(g, ch, Skill.APPRAISE, 1)
     # what's said of it instead, either side of its name, and how ch looks
     before, after, look = "", "", ""  # after: none, if it is looked at as usual
-    if char_get_skill(ch, SKILL_APPRAISE) < axion_dice(g, -10):
+    if char_get_skill(ch, Skill.APPRAISE) < axion_dice(g, -10):
         before = "You fail to perceive the worth of "
         after = ".."
         look = "@c$n@w looks stumped about $p.@n"
@@ -1209,7 +1201,7 @@ def do_disguise(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
         set_flag(ch, PlayerFlag.DISGUISED, False)
         act(g, "@C$n @wpulls off $s disguise and reveals $mself!", True, ch, None, None, act_target(act_to.room))
         return
-    if not know_skill(g, ch, SKILL_DISGUISE):
+    if not know_skill(g, ch, Skill.DISGUISE):
         return
     if char_get_equipment(ch, WEAR_HEAD) is None:
         send_to_char(g, ch, "You can't disguise your identity without anything on your head.\r\n")
@@ -1217,7 +1209,7 @@ def do_disguise(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
     if getCurST(g, ch) < getCurST(g, ch) // 50:  # quirk: never so, as it's measured against itself
         send_to_char(g, ch, "You are too tired to try that right now.\r\n")
         return
-    if char_get_skill(ch, SKILL_DISGUISE) > axion_dice(g, -10):
+    if char_get_skill(ch, Skill.DISGUISE) > axion_dice(g, -10):
         send_to_char(g, ch, "You managed to disguise yourself with some skilled manipulation of your headwear.\r\n")
         act(
             g,
@@ -1268,7 +1260,7 @@ def _use_supply(g: GameWorld, ch: char_data, item: obj_data) -> None:
                 None,
                 act_target(act_to.room),
             )
-            if char_get_skill(ch, SKILL_FIRST_AID) > 0:
+            if char_get_skill(ch, Skill.FIRST_AID) > 0:
                 send_to_char(
                     g,
                     ch,
@@ -1485,17 +1477,17 @@ def _unfixable(obj: obj_data) -> str:
 
 def _fix_thing(g: GameWorld, ch: char_data, obj: obj_data, kit: obj_data) -> None:
     """fix (obj), with a repair kit"""
-    if char_get_skill(ch, SKILL_REPAIR) < axion_dice(g, 0):
+    if char_get_skill(ch, Skill.FIX) < axion_dice(g, 0):
         act(g, "You try to repair $p but screw up..", True, ch, obj, None, act_target(act_to.actor))
         act(g, "$n tries to repair $p but screws up..", True, ch, obj, None, act_target(act_to.room))
         extract_obj(g, kit)
-        improve_skill(g, ch, SKILL_REPAIR, 1)
+        improve_skill(g, ch, Skill.FIX, 1)
         char_set_wait(ch, PULSE_2SEC)
         return
-    if obj_get_value(obj, VAL_ALL_HEALTH) + char_get_skill(ch, SKILL_REPAIR) < 100:
+    if obj_get_value(obj, VAL_ALL_HEALTH) + char_get_skill(ch, Skill.FIX) < 100:
         send_to_char(g, ch, "You repair {} a bit.\r\n", obj_get_short_description(obj))
         act(g, "$n repairs $p a bit.", False, ch, obj, None, act_target(act_to.room))
-        obj_set_value(obj, VAL_ALL_HEALTH, obj_get_value(obj, VAL_ALL_HEALTH) + char_get_skill(ch, SKILL_REPAIR))
+        obj_set_value(obj, VAL_ALL_HEALTH, obj_get_value(obj, VAL_ALL_HEALTH) + char_get_skill(ch, Skill.FIX))
     else:
         send_to_char(g, ch, "You repair {} completely.\r\n", obj_get_short_description(obj))
         act(g, "$n repairs $p completely.", False, ch, obj, None, act_target(act_to.room))
@@ -1507,14 +1499,14 @@ def _fix_thing(g: GameWorld, ch: char_data, obj: obj_data, kit: obj_data) -> Non
         and not has_flag(ch, PlayerFlag.REPLEARN)
         and (level_exp(ch, char_get_level(ch) + 1) - char_get_exp(ch) > 0 or char_get_level(ch) >= 100)
     ):
-        gain = int((level_exp(ch, char_get_level(ch) + 1) * 0.0003) * char_get_skill(ch, SKILL_REPAIR))
+        gain = int((level_exp(ch, char_get_level(ch) + 1) * 0.0003) * char_get_skill(ch, Skill.FIX))
         send_to_char(g, ch, "@mYou've learned a bit from repairing it. @D[@gEXP@W: @G+{}@D]@n\r\n", add_commas(gain))
         set_flag(ch, PlayerFlag.REPLEARN, True)
         gain_exp(g, ch, gain)
     elif rand_number(g, 2, 12) >= 10 and has_flag(ch, PlayerFlag.REPLEARN):
         set_flag(ch, PlayerFlag.REPLEARN, False)
         send_to_char(g, ch, "@mYou think you might be on to something...@n\r\n")
-    improve_skill(g, ch, SKILL_REPAIR, 1)
+    improve_skill(g, ch, Skill.FIX, 1)
     extract_obj(g, kit)
     char_set_wait(ch, PULSE_2SEC)
 
@@ -1524,16 +1516,16 @@ def _fix_self(g: GameWorld, ch: char_data, kit: obj_data) -> None:
     if getCurPL(g, ch) >= getEffMaxPL(g, ch):
         send_to_char(g, ch, "Your body is already in peak condition.\r\n")
         return
-    if char_get_skill(ch, SKILL_REPAIR) < axion_dice(g, 0):
+    if char_get_skill(ch, Skill.FIX) < axion_dice(g, 0):
         act(g, "You try to repair your body but screw up..", True, ch, None, None, act_target(act_to.actor))
         act(g, "$n tries to repair $s body but screws up..", True, ch, None, None, act_target(act_to.room))
         extract_obj(g, kit)
-        improve_skill(g, ch, SKILL_REPAIR, 1)
+        improve_skill(g, ch, Skill.FIX, 1)
         char_set_wait(ch, PULSE_5SEC)
         return
     act(g, "You use the repair kit to fix part of your body...", True, ch, None, None, act_target(act_to.actor))
     act(g, "$n works on their body with a repair kit.", True, ch, None, None, act_target(act_to.room))
-    add = int((getEffMaxPL(g, ch) * 0.005 + 10) * char_get_skill(ch, SKILL_REPAIR))
+    add = int((getEffMaxPL(g, ch) * 0.005 + 10) * char_get_skill(ch, Skill.FIX))
     extract_obj(g, kit)
     if incCurHealth(g, ch, add, True) == getEffMaxPL(g, ch):
         send_to_char(g, ch, "Your body has been totally repaired.\r\n")
@@ -1546,7 +1538,7 @@ def _fix_self(g: GameWorld, ch: char_data, kit: obj_data) -> None:
 def do_fix(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
-    if not know_skill(g, ch, SKILL_REPAIR):
+    if not know_skill(g, ch, Skill.FIX):
         return
     if not arg:
         send_to_char(g, ch, "Usually you fix SOMETHING.\r\n")

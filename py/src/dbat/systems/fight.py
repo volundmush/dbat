@@ -35,12 +35,6 @@ from dbat.consts import (
     POS_STUNNED,
     PREFERENCE_H2H,
     PREFERENCE_KI,
-    SKILL_BARRIER,
-    SKILL_CONCENTRATION,
-    SKILL_DISGUISE,
-    SKILL_SPIRAL,
-    SKILL_SURVIVAL,
-    SPELL_INVISIBLE,
     THIRST,
     VAL_CONTAINER_CAPACITY,
     VAL_CONTAINER_CORPSE,
@@ -210,6 +204,7 @@ from dbat.entities.room_utils import room_get_dir_option, room_of
 from dbat.net.messages import act_target
 from dbat.races import Race
 from dbat.senseis import Sensei
+from dbat.skills import Skill, Spell
 from dbat.structs import GameWorld, attack_hit_type, char_data, mob_vnum, obj_data, obj_vnum, room_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.races import get_size, race_current_trans_tier
@@ -284,8 +279,8 @@ def appear(g: GameWorld, ch: char_data) -> None:
     from dbat.entities.affect import affect_from_char, affected_by_spell
     from dbat.net.messages import act
 
-    if affected_by_spell(ch, SPELL_INVISIBLE):
-        affect_from_char(g, ch, SPELL_INVISIBLE)
+    if affected_by_spell(ch, Spell.INVISIBILITY):
+        affect_from_char(g, ch, Spell.INVISIBILITY)
 
     if has_flag(ch, AffFlag.INVISIBLE):
         set_flag(ch, AffFlag.INVISIBLE, False)
@@ -1030,7 +1025,7 @@ def _powerup_round(g: GameWorld, ch: char_data) -> None:
 
 def _charge_perc(ch: char_data) -> int:
     """How much of their max ki (percent) one charging puts in a round, by their concentration."""
-    skill = char_get_skill(ch, SKILL_CONCENTRATION)
+    skill = char_get_skill(ch, Skill.CONCENTRATION)
     if skill > 74:
         return 10
     if skill > 49:
@@ -1126,8 +1121,8 @@ def _charge_round(g: GameWorld, ch: char_data) -> None:
                 )
                 set_flag(ch, PlayerFlag.CHARGE, False)
                 ch.chargeto = 0
-        if char_get_skill(ch, SKILL_CONCENTRATION):
-            improve_skill(g, ch, SKILL_CONCENTRATION, 1)
+        if char_get_skill(ch, Skill.CONCENTRATION):
+            improve_skill(g, ch, Skill.CONCENTRATION, 1)
 
 
 def _flee_from_flier(g: GameWorld, ch: char_data, message: str) -> bool:
@@ -1208,7 +1203,7 @@ def _fight_round(g: GameWorld, ch: char_data) -> None:
     if ch.position == POS_FIGHTING:
         ch.position = POS_STANDING
     if has_flag(ch, PlayerFlag.SPIRAL):
-        handle_spiral(g, ch, None, char_get_skill(ch, SKILL_SPIRAL), False)
+        handle_spiral(g, ch, None, char_get_skill(ch, Skill.SPIRAL_COMET), False)
     if char_is_npc(ch) and ch.cooldown > 0:
         ch.cooldown -= 1
         if rand_number(g, 1, 2) == 2 and ch.cooldown > 0:
@@ -1422,7 +1417,7 @@ def _fight_round(g: GameWorld, ch: char_data) -> None:
     ):
         mutant_limb_regen(g, ch)
     if not char_is_npc(ch) and has_flag(ch, PlayerFlag.DISGUISED) and char_get_fighting(g, ch) is not None:
-        if char_get_skill(ch, SKILL_DISGUISE) < rand_number(g, 1, 125):
+        if char_get_skill(ch, Skill.DISGUISE) < rand_number(g, 1, 125):
             send_to_char(g, ch, "Your disguise comes off because of your swift movements!\r\n")
             set_flag(ch, PlayerFlag.DISGUISED, False)
             act(
@@ -1468,7 +1463,7 @@ def _fight_round(g: GameWorld, ch: char_data) -> None:
         set_flag(ch, PlayerFlag.POWERUP, False)
 
     if ch.barrier > 0:
-        improve_skill(g, ch, SKILL_BARRIER, 0)
+        improve_skill(g, ch, Skill.BARRIER, 0)
 
     if has_flag(ch, PlayerFlag.POWERUP) and rand_number(g, 1, 3) == 3:
         _powerup_round(g, ch)
@@ -1481,7 +1476,7 @@ def _fight_round(g: GameWorld, ch: char_data) -> None:
         _aura_gone(g, ch)
         _release_charge(g, ch)
     if ch.charge >= getMaxKI(g, ch) // 2:
-        improve_skill(g, ch, SKILL_CONCENTRATION, 1)
+        improve_skill(g, ch, Skill.CONCENTRATION, 1)
     if (
         not has_flag(ch, PlayerFlag.CHARGE) and rand_number(g, 1, 40) >= 38 and char_get_fighting(g, ch) is None
         and (char_get_preference(ch) != PREFERENCE_KI or ch.charge > getMaxKI(g, ch) * 0.1)
@@ -1653,8 +1648,8 @@ def _make_corpse(g: GameWorld, ch: char_data, tch: char_data | None) -> None:
 
     # Let's have a chance to give animals meat
     if tch is not None:
-        if not char_is_npc(tch) and char_get_skill(tch, SKILL_SURVIVAL):
-            skill = char_get_skill(tch, SKILL_SURVIVAL)
+        if not char_is_npc(tch) and char_get_skill(tch, Skill.SURVIVAL):
+            skill = char_get_skill(tch, Skill.SURVIVAL)
             if not char_is_humanoid(ch) and has_flag(tch, PrefFlag.CARVE) and axion_dice(g, 0) < skill:
                 send_to_char(g, tch, "The choice edible meat is preserved because of your skill.\r\n")
                 meat = nn(read_object(g, obj_vnum(1612)))

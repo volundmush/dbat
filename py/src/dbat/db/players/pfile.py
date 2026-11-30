@@ -350,6 +350,7 @@ from dbat.io.writer import text_writer
 from dbat.olc.genolc import flag_letters
 from dbat.races import Race
 from dbat.senseis import Sensei
+from dbat.skills import Skill, ability_by_id
 from dbat.structs import GameWorld, affected_type, char_data, obj_data
 from dbat.systems.class_ import birth_age, max_age
 from dbat.util.asserts import nn
@@ -487,6 +488,11 @@ def kill_ems(s: str) -> str:
     return s.replace("\r\r", "\r")
 
 
+def _id_of(skill: Skill | None) -> int:
+    """A skill's number in the file; 0 for none."""
+    return skill.id if skill is not None else 0
+
+
 def read_skills(r: pfile_reader, mods: bool) -> None:
     """A list of skills, "<skill> <value> <perfection>" a line, up to one whose skill is 0 (quirk: whose perfection,
     if the line leaves it out, is the line before's, and is given to skill 0)."""
@@ -499,12 +505,17 @@ def read_skills(r: pfile_reader, mods: bool) -> None:
         num = f.number(num)  # once one fails, the rest are left as they were
         num2 = f.number(num2)
         num3 = f.number(num3)
-        if -1 < num < SKILL_TABLE_SIZE:
+        skill = Skill.by_id(num)
+        if skill is not None:
             if mods:
-                char_set_skills_mod(r.ch, num, num2)
+                char_set_skills_mod(r.ch, skill, num2)
             else:
-                char_set_skills_base(r.ch, num, num2)
-            char_set_skills_perf(r.ch, num, num3)
+                char_set_skills_base(r.ch, skill, num2)
+            char_set_skills_perf(r.ch, skill, num3)
+        elif (
+            400 <= num < SKILL_TABLE_SIZE
+        ):  # (SKILL_FIRST)  # a number a player's skills could hold, but no skill's: dropped
+            mud_log("SYSERR: {} has an unknown skill {:d}, dropped", r.ch.name, num)
         if num == 0:
             break
 
@@ -513,10 +524,10 @@ def write_skills(w: pfile_writer, tag: str, mods: bool) -> None:
     if char_get_admlevel(w.ch) >= ADMLVL_IMMORT:
         return
     w.out.write(f"{tag}:\n")
-    for i in range(SKILL_TABLE_SIZE):
+    for i in Skill:
         value = char_get_skills_mod(w.ch, i) if mods else char_get_skills_base(w.ch, i)
         if value:
-            w.out.write(f"{i:d} {value:d} {char_get_skills_perf(w.ch, i):d}\n")
+            w.out.write(f"{i.id:d} {value:d} {char_get_skills_perf(w.ch, i):d}\n")
     w.out.write("0 0\n")
 
 
@@ -536,15 +547,16 @@ def read_affects(r: pfile_reader) -> None:
         num = n[0]
         if num != 0:
             bit = AffFlag.from_bit(n[4])  # a number past the affects isn't loaded
+            kind = ability_by_id(num)  # one that is no skill or spell isn't either
             af = affected_type(
-                type=n[0],
+                type=kind,
                 duration=n[1],
                 modifier=n[2],
                 location=n[3],
                 bitvector=bit if bit is not None else AffFlag.DONTUSE,
                 specific=affect_checked_specific(n[3], n[5]),
             )
-            if bit is not None and affect_is_loadable(af):
+            if bit is not None and kind is not None and affect_is_loadable(af):
                 affect_to_char(r.g, r.ch, af)
             else:
                 mud_log("SYSERR: {} has an impossible saved affect: {}", char_get_name(r.ch), line)
@@ -617,7 +629,7 @@ def _write_Affs(w: pfile_writer, t: str) -> None:
     for saved in w.affects:
         if saved.type:
             w.out.write(
-                f"{saved.type:d} {saved.duration:d} {saved.modifier:d} {saved.location:d} {saved.bitvector.bit:d} "
+                f"{saved.type.id:d} {saved.duration:d} {saved.modifier:d} {saved.location:d} {saved.bitvector.bit:d} "
                 f"{saved.specific:d}\n"
             )
     w.out.write("0 0 0 0 0 0\n")
@@ -902,8 +914,8 @@ PFILE_TAGS: tuple[pfile_tag, ...] = (
     ),
     pfile_tag(
         "Forg",
-        lambda r: char_set_forgeting(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, char_get_forgeting(w.ch), PFDEF_BANK),
+        lambda r: char_set_forgeting(r.ch, Skill.by_id(r.as_int())),
+        lambda w, t: w.unless(t, _id_of(char_get_forgeting(w.ch)), PFDEF_BANK),
     ),
     pfile_tag(
         "Forc",
@@ -1272,7 +1284,7 @@ def load_char(g: GameWorld, name: str, ch: char_data) -> int:
 
     # character initializations, necessary to keep some things straight
     ch.affected.clear()
-    for i in range(SKILL_TABLE_SIZE):
+    for i in Skill:
         char_set_skills_base(ch, i, 0)
         char_set_skills_mod(ch, i, 0)
         char_set_skills_perf(ch, i, 0)
@@ -1371,7 +1383,7 @@ def load_char(g: GameWorld, name: str, ch: char_data) -> int:
     char_set_ingestLearned(ch, PFDEF_BANK)
     char_set_racial_pref(g, ch, PFDEF_BANK)
     char_set_upgrade(ch, PFDEF_BANK)
-    char_set_forgeting(ch, PFDEF_BANK)
+    char_set_forgeting(ch, None)  # (PFDEF_BANK, 0: none)
     char_set_forgetcount(ch, PFDEF_BANK)
     char_set_kaioken(ch, PFDEF_BANK)
     char_set_exp(ch, PFDEF_EXP)
@@ -1419,7 +1431,7 @@ def load_char(g: GameWorld, name: str, ch: char_data) -> int:
     affect_total(g, ch)
 
     if char_get_admlevel(ch) >= ADMLVL_IMMORT:  # initialization for imms
-        for i in range(SKILL_TABLE_SIZE):
+        for i in Skill:  # (the C++ also gave them 100 in the numbers no skill had)
             char_set_skills_base(ch, i, 100)
         for c in (HUNGER, THIRST, DRUNK):
             char_set_conditions(g, ch, c, -1)

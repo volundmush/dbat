@@ -20,8 +20,6 @@ from dbat.consts import (
     HIST_SNET,
     NUM_WEARS,
     POS_SLEEPING,
-    SKILL_EAVESDROP,
-    SKILL_TELEPATHY,
     WEAR_EYE,
     WEAR_WIELD1,
     WEAR_WIELD2,
@@ -99,6 +97,7 @@ from dbat.entities.objects import obj_get_vnum
 from dbat.entities.room_utils import room_of
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data, descriptor_data, obj_data, obj_vnum, room_vnum
 from dbat.systems.graph import find_first_step
 from dbat.systems.search import search_target
@@ -138,8 +137,8 @@ def _telepathy_far(g: GameWorld, ch: char_data, target: str) -> None:
         refusal = "Your mind has been shocked by telepathic feedback! You are not able to use telepathy right now.\r\n"
     elif vict.race is Race.ANDROID:
         refusal = _ARTIFICIAL
-    elif char_get_skill(vict, SKILL_TELEPATHY) + char_get_aff_abils_intel(vict) > char_get_skill(
-        ch, SKILL_TELEPATHY
+    elif char_get_skill(vict, Skill.TELEPATHY) + char_get_aff_abils_intel(vict) > char_get_skill(
+        ch, Skill.TELEPATHY
     ) + char_get_aff_abils_intel(ch):
         refusal = "They throw off your attempt with their own telepathic abilities!\r\n"
     elif char_get_in_room(ch) == char_get_in_room(vict):
@@ -190,14 +189,14 @@ def _telepathy_link(g: GameWorld, ch: char_data, target: str) -> None:
         refusal = _MINDLESS
     elif vict.race is Race.ANDROID:
         refusal = _ARTIFICIAL
-    elif char_get_skill(vict, SKILL_TELEPATHY):
+    elif char_get_skill(vict, Skill.TELEPATHY):
         refusal = "Kinda pointless when you are both telepathic huh?\r\n"
     elif char_get_mindlink(g, vict) is not None:
         refusal = "Someone else is already telepathically linked with them.\r\n"
     if refusal:
         send_to_char(g, ch, refusal)
         return
-    if char_get_skill(ch, SKILL_TELEPATHY) < axion_dice(g, int(char_get_aff_abils_intel(vict) * 0.1)):
+    if char_get_skill(ch, Skill.TELEPATHY) < axion_dice(g, int(char_get_aff_abils_intel(vict) * 0.1)):
         act(
             g,
             "@R$n@r tried to link $s mind with yours, but you manage to force a break in the link!@n",
@@ -254,7 +253,7 @@ def _telepathy_read(g: GameWorld, ch: char_data, target: str) -> None:
     if vict.race is Race.ANDROID:
         send_to_char(g, ch, _ARTIFICIAL)
         return
-    if axion_dice(g, 0) > char_get_skill(ch, SKILL_TELEPATHY):
+    if axion_dice(g, 0) > char_get_skill(ch, Skill.TELEPATHY):
         _telepathy_cost(g, ch)
         act(
             g,
@@ -269,9 +268,9 @@ def _telepathy_read(g: GameWorld, ch: char_data, target: str) -> None:
             act(g, "@MYour mind has been shocked!@n", True, ch, None, None, act_target(act_to.actor))
             set_flag(ch, AffFlag.SHOCKED, True)
         else:
-            improve_skill(g, ch, SKILL_TELEPATHY, 0)
+            improve_skill(g, ch, Skill.TELEPATHY, 0)
         return
-    if char_get_skill(vict, SKILL_TELEPATHY) >= char_get_skill(ch, SKILL_TELEPATHY) and rand_number(g, 1, 2) == 2:
+    if char_get_skill(vict, Skill.TELEPATHY) >= char_get_skill(ch, Skill.TELEPATHY) and rand_number(g, 1, 2) == 2:
         _telepathy_cost(g, ch)
         act_triple(
             g,
@@ -285,7 +284,7 @@ def _telepathy_read(g: GameWorld, ch: char_data, target: str) -> None:
             None,
             vict,
         )
-        improve_skill(g, ch, SKILL_TELEPATHY, 0)
+        improve_skill(g, ch, Skill.TELEPATHY, 0)
         return
     send_to_char(g, ch, "@wYou peer into their mind:\r\n")
     _telepathy_cost(g, ch)
@@ -302,7 +301,7 @@ def _telepathy_read(g: GameWorld, ch: char_data, target: str) -> None:
     send_to_char(g, ch, "@GBank Zenni@D: @W{}@n\r\n", add_commas(char_get_bank_gold(vict)))
     alignment = char_get_alignment(vict)
     send_to_char(g, ch, "@GAlignment @D: @w{}@n\r\n", next(word for above, word in _ALIGNMENTS if alignment > above))
-    improve_skill(g, ch, SKILL_TELEPATHY, 0)
+    improve_skill(g, ch, Skill.TELEPATHY, 0)
 
 
 def _telepathy_send(g: GameWorld, ch: char_data, target: str, message: str, argument: str) -> None:
@@ -340,7 +339,7 @@ def do_telepathy(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
     arg, rest = take_word(argument)
     arg2 = skip_spaces(rest)
 
-    if not know_skill(g, ch, SKILL_TELEPATHY):
+    if not know_skill(g, ch, Skill.TELEPATHY):
         return
     if char_in_arena(g, ch):
         send_to_char(g, ch, "Lol, no.\r\n")
@@ -381,7 +380,7 @@ def do_eavesdrop(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
     if dir_ < 0:
         send_to_char(g, ch, "Which directions is that?\r\n")
         return
-    if not know_skill(g, ch, SKILL_EAVESDROP):
+    if not know_skill(g, ch, Skill.EAVESDROP):
         return
     ex = char_get_exit(g, ch, dir_)
     if ex is None:

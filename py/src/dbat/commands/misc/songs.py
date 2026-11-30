@@ -10,7 +10,6 @@ from dataclasses import dataclass
 from dbat.commands.command import ported
 from dbat.consts import (
     PULSE_2SEC,
-    SKILL_MYSTICMUSIC,
     SONG_SAFETY,
     SONG_SHADOW_STITCH,
     SONG_SHIELDING,
@@ -55,6 +54,7 @@ from dbat.entities.iterate import char_inventory, each_desc, room_people
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import char_from_room, char_to_room
 from dbat.net.messages import act, act_msgs, act_target, act_triple
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data, obj_vnum, room_vnum
 from dbat.util.args import take_arg
 from dbat.util.formatting import str_format
@@ -185,7 +185,7 @@ def _play_safety(g: GameWorld, ch: char_data, vict: char_data, skill: int) -> No
             act_target(act_to.vict),
         )
     act(g, "@c$n@C continues playing $s ocarina!@n", True, ch, None, vict, act_target(act_to.notvict))
-    improve_skill(g, ch, SKILL_MYSTICMUSIC, 2)
+    improve_skill(g, ch, Skill.MYSTIC_MUSIC, 2)
     decCurKI(g, ch, int((getMaxKI(g, ch) * 0.0003) + skill), 0)
 
 
@@ -206,7 +206,7 @@ def _play_shadow_stitch(g: GameWorld, ch: char_data, vict: char_data, skill: int
     if not char_is_npc(vict):
         char_set_wait(vict, PULSE_2SEC)
     else:
-        assign_affect(g, vict, AffFlag.SHADOW_STITCH, SKILL_MYSTICMUSIC, -1, 0, 0, 0, 0, 0, -2)
+        assign_affect(g, vict, AffFlag.SHADOW_STITCH, Skill.MYSTIC_MUSIC, -1, 0, 0, 0, 0, 0, -2)
 
 
 def _play_shielding(g: GameWorld, ch: char_data, vict: char_data, skill: int) -> None:
@@ -276,7 +276,7 @@ def _teleport_listener(g: GameWorld, ch: char_data, vict: char_data, to: _destin
 def _resolve_song(g: GameWorld, ch: char_data) -> None:
     """One verse of ch's song, played to everyone in the room"""
     diceroll = axion_dice(g, 0)
-    skill = char_get_skill(ch, SKILL_MYSTICMUSIC)
+    skill = char_get_skill(ch, Skill.MYSTIC_MUSIC)
     song = char_get_powerattack(ch)
 
     if _held_instrument(g, ch) is None:
@@ -396,7 +396,7 @@ def handle_songs(g: GameWorld) -> None:
 
 @ported("do_song")
 def do_song(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    if not char_get_skill(ch, SKILL_MYSTICMUSIC):
+    if not char_get_skill(ch, Skill.MYSTIC_MUSIC):
         send_to_char(g, ch, "You do not know how to play mystical music.\r\n")
         return
 
@@ -411,7 +411,7 @@ def do_song(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         char_set_powerattack(ch, 0)
         return
 
-    skill = char_get_skill(ch, SKILL_MYSTICMUSIC)
+    skill = char_get_skill(ch, Skill.MYSTIC_MUSIC)
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
     if not arg:

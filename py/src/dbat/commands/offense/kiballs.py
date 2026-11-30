@@ -19,14 +19,6 @@ from dbat.commands.offense.area import (
 )
 from dbat.commands.offense.ki_attack import charge_share, ki_absorb, ki_attack, ki_shot, perform_ki_attack
 from dbat.consts import (
-    SKILL_BLESSEDHAMMER,
-    SKILL_CRUSHER,
-    SKILL_DEATHBALL,
-    SKILL_GENKIDAMA,
-    SKILL_GENOCIDE,
-    SKILL_HELLSPEAR,
-    SKILL_KIBALL,
-    SKILL_SPIRITBALL,
     AffFlag,
     FindFlag,
     act_to,
@@ -67,6 +59,7 @@ from dbat.entities.objects import read_object
 from dbat.entities.relocate import obj_to_room
 from dbat.net.messages import act, act_msgs, act_target
 from dbat.races import Race
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data, obj_vnum
 from dbat.systems.combat import calc_critical, damtype, handle_cooldown, handle_defender, hurt
 from dbat.systems.search import get_char_vis, search_target
@@ -151,7 +144,7 @@ def kiball_volley_message(s: ki_shot) -> None:
 
 
 CRUSHER = ki_attack(
-    skill=SKILL_CRUSHER,
+    skill=Skill.CRUSHER_BALL,
     name="Crusher Ball",
     damtype=29,
     attperc=0.2,
@@ -219,7 +212,7 @@ CRUSHER = ki_attack(
 )
 
 BLESSED_HAMMER = ki_attack(
-    skill=SKILL_BLESSEDHAMMER,
+    skill=Skill.BLESSED_HAMMER,
     name="@WB@Dl@We@Ds@Ws@De@Wd @DH@Wa@Dm@Wm@De@Wr@C",
     damtype=42,
     attperc=0.05,
@@ -288,7 +281,7 @@ BLESSED_HAMMER = ki_attack(
 )
 
 DEATHBALL = ki_attack(
-    skill=SKILL_DEATHBALL,
+    skill=Skill.DEATHBALL,
     name="Deathball",
     damtype=38,
     attperc=0.3,
@@ -354,7 +347,7 @@ DEATHBALL = ki_attack(
 )
 
 SPIRITBALL = ki_attack(
-    skill=SKILL_SPIRITBALL,
+    skill=Skill.SPIRIT_BALL,
     name="Spirit Ball",
     parry_name="spiritball",
     damtype=39,
@@ -431,7 +424,7 @@ SPIRITBALL = ki_attack(
 )
 
 KIBALL = ki_attack(
-    skill=SKILL_KIBALL,
+    skill=Skill.KIBALL,
     name="kiball",
     damtype=7,
     attperc=0.05,
@@ -520,7 +513,7 @@ _NO_MSGS = act_msgs()
 
 @dataclass(slots=True, frozen=True, eq=False)
 class charged_ball:
-    skill: int = 0
+    skill: Skill
     damtype: int = 0
     vnum: obj_vnum = _NO_BALL  # the ball
     cooldown: int = 0  # handle_cooldown() when made, if not 0
@@ -545,7 +538,7 @@ def genki_gather(g: GameWorld, ch: char_data) -> None:
 
 
 GENOCIDE = charged_ball(
-    skill=SKILL_GENOCIDE,
+    skill=Skill.GENOCIDE,
     damtype=41,
     vnum=obj_vnum(83),
     charge_bonus=True,
@@ -560,7 +553,7 @@ GENOCIDE = charged_ball(
 )
 
 GENKIDAMA = charged_ball(
-    skill=SKILL_GENKIDAMA,
+    skill=Skill.GENKI_DAMA,
     damtype=40,
     vnum=obj_vnum(82),
     cooldown=10,
@@ -666,7 +659,7 @@ def do_deathball(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
 
 
 HELL_SPEAR = area_attack(
-    skill=SKILL_HELLSPEAR,
+    skill=Skill.HELL_SPEAR_BLAST,
     damtype=33,
     attperc=0.3,
     minimum=0.1,

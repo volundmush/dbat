@@ -40,9 +40,6 @@ from dbat.consts import (
     PULSE_5SEC,
     PULSE_6SEC,
     PULSE_7SEC,
-    SKILL_POTENTIAL,
-    SKILL_SELFD,
-    SKILL_TELEPATHY,
     AffFlag,
     FindFlag,
     PlayerFlag,
@@ -196,6 +193,7 @@ from dbat.entities.room_utils import (
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.senseis import Sensei
+from dbat.skills import Skill
 from dbat.structs import GameWorld, char_data, id_list, obj_vnum, player_special_data, room_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.fight import group_bonus, set_fighting
@@ -473,7 +471,7 @@ def do_train(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 def do_potential(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
-    if not know_skill(g, ch, SKILL_POTENTIAL):
+    if not know_skill(g, ch, Skill.POTENTIAL_RELEASE):
         return
     if not arg:
         send_to_char(
@@ -501,7 +499,7 @@ def do_potential(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
     if refusal:
         send_to_char(g, ch, refusal)
         return
-    boost = char_get_skill(ch, SKILL_POTENTIAL) // 2
+    boost = char_get_skill(ch, Skill.POTENTIAL_RELEASE) // 2
     set_flag(vict, PlayerFlag.PR, True)
     gainBasePL(vict, getBasePL(vict) // 100 * boost, False)
     if vict.race is Race.HALFBREED:
@@ -521,7 +519,7 @@ def do_potential(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
         vict,
     )
     for _ in range(4):  # quirk: four times over
-        improve_skill(g, ch, SKILL_POTENTIAL, 0)
+        improve_skill(g, ch, Skill.POTENTIAL_RELEASE, 0)
     char_set_boosts(ch, char_get_boosts(ch) - 1)
 
 
@@ -830,7 +828,7 @@ def _break_mind_link(g: GameWorld, ch: char_data) -> None:
         send_to_char(g, ch, "You do not have enough ki to manage a break.\r\n")
         return
     if char_get_aff_abils_intel(ch) + rand_number(g, -5, 10) >= char_get_aff_abils_intel(linked) + (
-        char_get_skill(linked, SKILL_TELEPATHY) * 0.1
+        char_get_skill(linked, Skill.TELEPATHY) * 0.1
     ):
         act(
             g,
@@ -1274,7 +1272,7 @@ def _player_tick(g: GameWorld, ch: char_data, cash: bool) -> None:
     if char_get_admlevel(ch) < 1 and g.TOPCOUNTDOWN <= 0 and char_get_level(ch) > 0:
         topWrite(g, ch)
     if has_flag(ch, PlayerFlag.SELFD) and not has_flag(ch, PlayerFlag.SELFD2):
-        if rand_number(g, 4, 100) < char_get_skill(ch, SKILL_SELFD):
+        if rand_number(g, 4, 100) < char_get_skill(ch, Skill.SELF_DESTRUCT):
             send_to_char(g, ch, "You feel you are ready to self destruct!\r\n")
             set_flag(ch, PlayerFlag.SELFD2, True)
     if char_get_fighting(g, ch) is None and char_get_combo(ch) > -1:
