@@ -139,12 +139,13 @@ def do_mimic(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
             if can_mimic(r):
                 send_to_char(g, ch, "{}\n", r.name)
         send_to_char(g, ch, "Stop@n\r\n")
-        if char_get_mimic(ch):
-            send_to_char(g, ch, "You currently Mimic a {}", nn(Race.by_id(char_get_mimic(ch))).pc_name)
+        mimicked = char_get_mimic(ch)
+        if mimicked is not None:
+            send_to_char(g, ch, "You currently Mimic a {}", mimicked.pc_name)
         return
 
     if str_eq_nocase(arg, "stop"):
-        if not char_get_mimic(ch):
+        if char_get_mimic(ch) is None:
             send_to_char(g, ch, "You are not imitating another race.\r\n")
             return
         act(
@@ -165,7 +166,7 @@ def do_mimic(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
             None,
             act_target(act_to.room),
         )
-        char_set_mimic(ch, 0)
+        char_set_mimic(ch, None)
         # quirk: goes on, to be told that "stop" is no race
 
     race = partial_match(arg, [r for r in Race.all() if can_mimic(r)])
@@ -180,7 +181,7 @@ def do_mimic(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     mult = float(1 // prob)  # quirk: whole numbers, so it's free unless the skill is 1
     cost = int(getMaxKI(g, ch) * mult)
 
-    if race.id == char_get_mimic(ch):
+    if race is char_get_mimic(ch):
         send_to_char(g, ch, "You are already mimicing that race. To stop enter 'mimic stop'\r\n")
         return
     if getCurKI(g, ch) < cost:
@@ -207,7 +208,7 @@ def do_mimic(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
             act_target(act_to.room),
         )
         return
-    char_set_mimic(ch, race.id)
+    char_set_mimic(ch, race)
     decCurKI(g, ch, cost, 0)
     buf = str_format(
         "@M$n@m concentrates for a moment and $s features start to blur as light bends around $m. Now $e appears to be {} @M{}!@n",

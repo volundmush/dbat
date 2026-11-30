@@ -445,6 +445,22 @@ def _read_race(r: pfile_reader) -> None:
     r.ch.race = race
 
 
+def _read_mimic(r: pfile_reader) -> None:
+    """The race mimicked, by its number (one there isn't: none, logged)."""
+    n = r.as_int()
+    race = Race.by_id(n)
+    if race is None:
+        mud_log("SYSERR: Invalid mimicked race {:d} for player {}", n, r.ch.name)
+    char_set_mimic(r.ch, race)
+
+
+def _write_mimic(w: pfile_writer, tag: str) -> None:
+    """Written only while mimicking, so a Mimi line always names a race (0 is Human)."""
+    race = char_get_mimic(w.ch)
+    if race is not None:
+        w.number(tag, race.id)
+
+
 def _read_sensei(r: pfile_reader) -> None:
     """The sensei by their number (one there isn't: a commoner, logged)."""
     n = r.as_int()
@@ -1195,7 +1211,7 @@ PFILE_TAGS: tuple[pfile_tag, ...] = (
         lambda r: char_set_starphase(r.ch, r.as_int()),
         lambda w, t: w.unless(t, char_get_starphase(w.ch), PFDEF_EYE),
     ),
-    pfile_tag("Mimi", lambda r: char_set_mimic(r.ch, r.as_int()), lambda w, t: w.unless(t, char_get_mimic(w.ch), 0)),
+    pfile_tag("Mimi", lambda r: _read_mimic(r), lambda w, t: _write_mimic(w, t)),
     pfile_tag(
         "Slot",
         lambda r: char_set_skill_slots(r.ch, r.as_int()),
@@ -1332,7 +1348,7 @@ def load_char(g: GameWorld, name: str, ch: char_data) -> int:
     char_set_lastint(ch, PFDEF_LPLAY)
     char_set_deathtime(ch, PFDEF_LPLAY)
     char_set_starphase(ch, PFDEF_EYE)
-    char_set_mimic(ch, 0)
+    char_set_mimic(ch, None)
     char_set_skill_slots(ch, 0)
     char_set_tail_growth(ch, 0)
     char_set_trainstr(g, ch, PFDEF_EYE)

@@ -574,7 +574,7 @@ class char_data:
     radar2: room_vnum | None = room_vnum(0)
     radar3: room_vnum | None = room_vnum(0)
     starphase: int = 0
-    mimic: int = 0
+    mimic: Race | None = None  # the race a hoshijin mimics
     ccpoints: int = 0
     negcount: int = 0
     bonuses: list[int] = field(default_factory=lambda: [0] * 52)

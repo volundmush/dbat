@@ -1114,8 +1114,8 @@ def juggleRaceName(ch: char_data, capitalized: bool) -> str:
     hidden tail as a human."""
     apparent = ch.race
     if apparent == Race.HOSHIJIN:
-        if ch.mimic > -1:  # quirk: 0, not mimicking, reads as race 0, a human
-            apparent = Race.by_id(ch.mimic) or apparent
+        if ch.mimic is not None:
+            apparent = ch.mimic
     elif apparent == Race.HALFBREED:
         pref = char_get_racial_pref(ch)
         if pref == 1:

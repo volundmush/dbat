@@ -1387,9 +1387,17 @@ if ch.race is Race.SAIYAN and ch.sensei is Sensei.BARDOCK: ...
     choices the character has. The wizard `set race` keeps `exact=True`. No
     transcript changed (the corpus types whole names); `tests/test_races.py`
     covers it.
-- **Kept:** `mimic` is still an int with 0 meaning none, which is also Human
-  (quirk: a non-mimicking character reads as mimicking Human where code asks).
-  Commoner's `style` is `"\n"`, what the old table gave past its end. medit's
+  - **`mimic` is a `Race | None`, None when not mimicking** (only a hoshijin
+    can mimic). The C++'s int used 0 for both none and Human, so a hoshijin
+    who mimicked nothing looked Human (in act messages, `status`, the form
+    shown to others), and "mimic human" was always "already mimicking". Now
+    they look Hoshijin and Human can be mimicked. The pfile's `Mimi` line is
+    written only while mimicking, so 0 there is Human; an unknown number reads
+    as none, logged (no real pfile has a `Mimi` line). The techniques
+    reference was re-recorded (about 80 cases: the runic act lines, the
+    hoshijin `status` and the mimic scenes). The scene runner turns a
+    scene's number into a `Race` or `Sensei` where a parameter wants one.
+- **Kept:** Commoner's `style` is `"\n"`, what the old table gave past its end. medit's
   "no class" test is `is Sensei.ROSHI` (the C++'s 0). Per-class arrays still
   count `NUM_CLASSES` and index by `.id`.
 - **Removed:** the `RACE_*`/`CLASS_*` constants, the six name tables and the
@@ -3520,3 +3528,4 @@ Traps met while porting the commands (P5):
 | 2026-11-30 | The 16 legacy sensei ids fold into Commoner; the Shadowdancers' throw and double experience dropped (the Shrouded Assassins are unused). Chargen and `mimic` match partial names. |
 | 2026-11-30 | Skills and spells as `enum.Enum` families (§8.7): `Skill` and `Spell`, data on the members, `g.spell_info` gone; readable member names from the labels (`Skill.TOUGH_SKIN`); ids only at the file and script edges. |
 | 2026-11-30 | A pfile skill numbered 400-599 that no skill has is dropped with a SYSERR line (one real file had any). |
+| 2026-11-30 | `mimic` is a `Race` or None (not the C++'s 0, which was also Human): a non-mimicking hoshijin looks Hoshijin, and Human can be mimicked. |

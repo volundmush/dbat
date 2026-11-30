@@ -129,7 +129,7 @@ def char_set_starphase(ch: char_data, v: int) -> None:
     ch.starphase = v
 
 
-def char_get_mimic(ch: char_data) -> int:
+def char_get_mimic(ch: char_data) -> Race | None:
     return ch.mimic
 
 
@@ -1609,7 +1609,7 @@ def char_set_memory(ch: char_data, v: script_memory | None) -> None:
     ch.memory = v
 
 
-def char_set_mimic(ch: char_data, v: int) -> None:
+def char_set_mimic(ch: char_data, v: Race | None) -> None:
     ch.mimic = v
 
 

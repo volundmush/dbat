@@ -240,6 +240,14 @@ def convert(v: Any, a: Any, where: str) -> Any:
         if found is None:
             raise _NoSuchSkill
         return found
+    if a in (Race, Sensei):
+        if isinstance(v, a):
+            return v
+        i = _integer(v)  # a number the scene worked out (RACE_ICER + 1, say)
+        found = a.by_id(i) if i is not None else None
+        if found is None:
+            raise SceneError(f"{where}: a {a.__name__} was wanted, not {_describe(v)}")
+        return found
     origin = typing.get_origin(a)
     if origin in (types.UnionType, typing.Union):
         options = [x for x in typing.get_args(a) if x is not type(None)]

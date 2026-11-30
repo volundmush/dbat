@@ -698,7 +698,7 @@ def _current_form(ch: char_data, vict: char_data) -> str:
     """The form's name, with its colour; "@wNone" for none. Races are told apart in this order, a hoshijin's star
     phases first."""
     if vict.race is Race.HOSHIJIN:
-        if char_get_mimic(vict) != 0 and vict is not ch:
+        if char_get_mimic(vict) is not None and vict is not ch:
             return "@wNone"
         return (
             "@CBirth Phase"
@@ -1106,7 +1106,7 @@ def _condition_status(g: GameWorld, ch: char_data) -> None:
     _sleep_status(g, ch)
     _climb(g, ch, char_get_relax_count(ch), _RELAX_RUNGS, "")
 
-    if char_get_mimic(ch) > 0:
+    if char_get_mimic(ch) is not None:
         send_to_char(
             g,
             ch,

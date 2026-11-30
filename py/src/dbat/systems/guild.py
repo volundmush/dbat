@@ -607,7 +607,7 @@ def _handle_forget(g: GameWorld, keeper: char_data, guild: guild_data, ch: char_
     if char_get_skills_base(ch, skill_num) > 30:
         send_to_char(g, ch, "@MYou can not forget that skill, you know too much about it.@n\r\n")
         return
-    if skill_num == Skill.MIMIC and char_get_mimic(ch) > 0:
+    if skill_num == Skill.MIMIC and char_get_mimic(ch) is not None:
         send_to_char(g, ch, "@MYou can not forget mimic while you are using it!\r\n")
     elif skill_num == Skill.FOCUS:
         send_to_char(g, ch, "@MYou can not forget such a fundamental skill!@n\r\n")
