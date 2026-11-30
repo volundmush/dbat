@@ -29,7 +29,9 @@ def test_registries() -> None:
     assert Race.by_id(24) is None and Sensei.by_id(-1) is None
     assert Race.SAIYAN.name == "Saiyan" and Race.BIO.name == "BioAndroid" and Race.BIO.pc_name == "Bioandroid"
     assert Sensei.ANDSIX.name == "Android 16" and Sensei.ANDSIX.short == "16" and Sensei.COMMONER.short == "--"
-    assert Sensei.JINTO.style == "Star's Radiance" and Sensei.COMMONER.style == "\n"  # Commoner: past the old table's end
+    assert (
+        Sensei.JINTO.style == "Star's Radiance" and Sensei.COMMONER.style == "\n"
+    )  # Commoner: past the old table's end
 
 
 def test_what_players_may_choose() -> None:
@@ -81,3 +83,37 @@ def test_partial_names_in_chargen_and_mimic() -> None:
     assert partial_match("com", senseis) is None  # nobody chooses Commoner
     mimicable = [r for r in Race.all() if r.mimicable and r.allows_sex(SEX_MALE)]
     assert partial_match("hum", mimicable) is Race.HUMAN and partial_match("ice", mimicable) is None
+
+
+def test_forms_and_their_texts() -> None:
+    """Each race's transformation texts are its class's: the menu, and what transforming and reverting say."""
+    saiyan, legendary = _ch(Race.SAIYAN), _ch(Race.SAIYAN, PlayerFlag.LSSJ)
+    menu = Race.SAIYAN.forms(saiyan)
+    assert menu is not None and len(menu.rows) == 4
+    lmenu = Race.SAIYAN.forms(legendary)
+    assert lmenu is not None and len(lmenu.rows) == 2 and "Legendary" in lmenu.rows[1]
+    assert (
+        Race.KANASSAN.forms(_ch(Race.KANASSAN)) is None and Race.KANASSAN.transform_echo(_ch(Race.KANASSAN), 1) is None
+    )
+    assert Race.SAIYAN.transform_echo(legendary, 2) != Race.SAIYAN.transform_echo(saiyan, 2)
+    halfbreed = _ch(Race.HALFBREED, PlayerFlag.LSSJ)  # halfbreeds share the Saiyans' texts, the Legendary's too
+    assert Race.HALFBREED.transform_echo(halfbreed, 2) == Race.SAIYAN.transform_echo(legendary, 2)
+    assert Race.HALFBREED.forms(halfbreed) == Race.HALFBREED.forms_menu  # but not the Legendary's menu
+    assert len({Race.ANDROID.transform_echo(_ch(Race.ANDROID), t) for t in range(1, 7)}) == 1
+    assert Race.ANDROID.transform_echo(_ch(Race.ANDROID), 7) is None and Race.HUMAN.transform_echo(saiyan, 0) is None
+    assert Race.MAJIN.revert_echo(_ch(Race.MAJIN), 1) is None  # some races' forms say nothing as they go
+    for r in Race.all():
+        m = r.forms_menu
+        assert m is None or len(m.rows) == r.max_transform or r is Race.SAIYAN
+
+
+def test_what_forms_cost() -> None:
+    human = _ch(Race.HUMAN)
+    assert [Race.HUMAN.unlock_rpp_cost(human, t) for t in (1, 4)] == [1, 2]
+    assert [Race.ANDROID.unlock_rpp_cost(human, t) for t in (1, 2, 6)] == [0, 1, 5]
+    assert Race.ANDROID.unlock_ps_cost(1) == 50 and Race.ANDROID.unlock_ps_cost(2) == 0
+    majin = _ch(Race.MAJIN)
+    majin.absorbs = 1
+    assert Race.MAJIN.unlock_problem(majin, 2) is not None and Race.MAJIN.unlock_problem(majin, 3) is None
+    bio = _ch(Race.BIO)
+    assert Race.BIO.unlock_problem(bio, 4) is not None and Race.BIO.unlock_problem(bio, 3) is None

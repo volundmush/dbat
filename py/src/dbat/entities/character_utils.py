@@ -3261,7 +3261,8 @@ def know_skill(g: GameWorld, ch: char_data, skill: int) -> bool:
 def is_soft_cap(ch: char_data, type_: int, mult: float) -> bool:
     """Whether ch has reached the soft cap of their level for a power (type 0 PL, 1 ki, 2 stamina), or for all of
     them together, as their race caps; always for an NPC, never at level 100."""
-    from dbat.systems.races import SOFTCAP_FIXED, SOFTCAP_VARIABLE, calc_soft_cap
+    from dbat.races import SOFTCAP_FIXED, SOFTCAP_VARIABLE
+    from dbat.systems.races import calc_soft_cap
 
     if char_is_npc(ch):
         return True

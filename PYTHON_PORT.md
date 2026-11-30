@@ -1404,10 +1404,21 @@ if ch.race is Race.SAIYAN and ch.sensei is Sensei.BARDOCK: ...
   differ only as above. **Speed:** pulses on the real world (10 players, 3,000
   pulses) a mean of 3.58 ms, 31 over 100 ms, worst 510 ms: no worse than after
   the flags (3.7 ms, 32, 522 ms).
-- `[TODO]` `systems/races.py`'s transformation and revert messages and the
-  unlock checks (`race_echo_transform`, `display_forms`, `check_trans_unlock`)
-  are still `ch.race is Race.X` chains: each race's text should move into its
-  class.
+- **The transformation texts are the races' too:** each class has its
+  `forms_menu` (what `transform` alone lists), `transform_echoes` and
+  `revert_echoes` (by tier, to the actor and to the room), and the unlock rules
+  as methods: `unlock_problem()` (a Bio-Android's absorbs, a Majin's second
+  form), `unlock_rpp_cost()`, `unlock_ps_cost()` (an Android's first upgrade).
+  Saiyans pick the Legendary texts and menu in `forms()`/`transform_echo()`/
+  `revert_echo()`; Halfbreeds share the Saiyans' texts (the Legendary's too,
+  as before) but have their own menu. `race_display_forms()`,
+  `race_echo_transform()`, `race_echo_revert()` and `race_check_trans_unlock()`
+  are a few generic lines each (`systems/races.py`, 1,717 lines to 451).
+  `tools/gen_race_echoes.py` moved the strings from the chains' syntax trees;
+  the old functions and the new gave the same output and costs for every race,
+  tier 0–7, Legendary or not, and a spread of absorbs, levels, RPP and PS
+  (7,720 cases), apart from Human's impossible tiers (0, 5–7), which said
+  nothing and now say the "go tell an admin" line every other race did.
 
 ## 9. Phases
 
