@@ -224,7 +224,7 @@ def do_otransform(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: in
         unequip_char(g, obj.worn_by, pos)
 
     # move new obj info over to old object and delete new obj
-    tmpobj = Object()
+    tmpobj = Object(g)
     obj_assign(tmpobj, o)
     tmpobj.in_room = obj.in_room
     tmpobj.carried_by = obj.carried_by

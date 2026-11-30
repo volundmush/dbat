@@ -77,7 +77,6 @@ __all__ = [
     "get_room",
     "item_in_list",
     "owner_kind",
-    "owner_uid",
     "script_owner",
     "trgvar_in_room",
     "uid_text",
@@ -91,15 +90,6 @@ _UID = chr(UID_CHAR)
 def uid_text(id_: int) -> str:
     """A DG UID as a script sees it, as in %actor%."""
     return str_format("{:c}{:d}", Char(UID_CHAR), id_)
-
-
-def owner_uid(go: owner_ptr) -> int:
-    """(owner.cpp) The UID of what a script runs on."""
-    if isinstance(go, Character):
-        return go.id
-    if isinstance(go, Object):
-        return go.id
-    return go.number.value + ROOM_ID_BASE
 
 
 class owner_kind(IntEnum):
@@ -124,7 +114,7 @@ class script_owner:
             if isinstance(go, Object)
             else (owner_kind.room)
         )
-        return script_owner(kind, owner_uid(go))
+        return script_owner(kind, go.uid)
 
     def resolve(self, g: GameWorld) -> owner_ptr | None:
         if self.kind == owner_kind.mob:

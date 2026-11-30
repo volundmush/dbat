@@ -118,7 +118,7 @@ from dbat.db.players.pfile import load_char
 from dbat.dg import dg_find
 from dbat.dg.dg_scripts import find_trigger
 from dbat.dg.dg_wizcmd import do_sstat_character, do_sstat_object, do_sstat_room, find_uid_name
-from dbat.entities import Character, Object, Room, Zone
+from dbat.entities import Character, MobPrototype, MobTemplate, Object, ObjectTemplate, Room, Zone
 from dbat.entities.accessors import (
     char_affects,
     char_by_id,
@@ -225,7 +225,6 @@ from dbat.entities.character_utils import (
     getMaxKI,
     getMaxLF,
     getMaxST,
-    mob_index_of,
     mob_proto_of,
     send_to_char,
 )
@@ -246,7 +245,6 @@ from dbat.entities.iterate import (
 from dbat.entities.object_utils import obj_container_flags, obj_get_spec
 from dbat.entities.objects import (
     obj_get_vnum,
-    obj_index_of,
     obj_proto_of,
     read_object,
     sprintuniques,
@@ -347,7 +345,7 @@ def do_finddoor(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
     """finds the door(s) that a key goes to"""
     num = 0
     vnum: obj_vnum | None = None
-    obj: Object | None = None
+    obj: ObjectTemplate | None = None
 
     arg, _ = take_arg(argument)
 
@@ -441,29 +439,29 @@ def _list_zone_commands_room(g: GameWorld, ch: Character, rvnum: room_vnum) -> N
             if c == "M":
                 send_to_char(g, ch, "{}Load {}@y [@c{:d}@y], MaxMud : {:d}, MaxR : {:d}, Chance : {:d}\r\n",
                              then, char_get_sdesc(nn(mob_proto_of(g, mob_vnum(z.arg1)))),
-                             nn(mob_index_of(g, mob_vnum(z.arg1))).vnum.value, z.arg2, z.arg4, z.arg5)  # fmt: skip
+                             nn(mob_proto_of(g, mob_vnum(z.arg1))).vnum.value, z.arg2, z.arg4, z.arg5)  # fmt: skip
             elif c == "G":
                 send_to_char(g, ch, "{}Give it {}@y [@c{:d}@y], Max : {:d}, Chance : {:d}\r\n",
                              then, obj_get_short_description(nn(obj_proto_of(g, obj_vnum(z.arg1)))),
-                             nn(obj_index_of(g, obj_vnum(z.arg1))).vnum.value, z.arg2, z.arg5)  # fmt: skip
+                             nn(obj_proto_of(g, obj_vnum(z.arg1))).vnum.value, z.arg2, z.arg5)  # fmt: skip
             elif c == "O":
                 send_to_char(g, ch, "{}Load {}@y [@c{:d}@y], Max : {:d}, MaxR : {:d}, Chance : {:d}\r\n",
                              then, obj_get_short_description(nn(obj_proto_of(g, obj_vnum(z.arg1)))),
-                             nn(obj_index_of(g, obj_vnum(z.arg1))).vnum.value, z.arg2, z.arg4, z.arg5)  # fmt: skip
+                             nn(obj_proto_of(g, obj_vnum(z.arg1))).vnum.value, z.arg2, z.arg4, z.arg5)  # fmt: skip
             elif c == "E":
                 send_to_char(g, ch, "{}Equip with {}@y [@c{:d}@y], {}, Max : {:d}, Chance : {:d}\r\n",
                              then, obj_get_short_description(nn(obj_proto_of(g, obj_vnum(z.arg1)))),
-                             nn(obj_index_of(g, obj_vnum(z.arg1))).vnum.value, BodyPart.labels()[z.arg3], z.arg2, z.arg5)  # fmt: skip
+                             nn(obj_proto_of(g, obj_vnum(z.arg1))).vnum.value, BodyPart.labels()[z.arg3], z.arg2, z.arg5)  # fmt: skip
             elif c == "P":
                 send_to_char(g, ch, "{}Put {}@y [@c{:d}@y] in {}@y [@c{:d}@y], Max : {:d}, Chance : {:d}\r\n",
                              then, obj_get_short_description(nn(obj_proto_of(g, obj_vnum(z.arg1)))),
-                             nn(obj_index_of(g, obj_vnum(z.arg1))).vnum.value,
+                             nn(obj_proto_of(g, obj_vnum(z.arg1))).vnum.value,
                              obj_get_short_description(nn(obj_proto_of(g, obj_vnum(z.arg3)))),
-                             nn(obj_index_of(g, obj_vnum(z.arg3))).vnum.value, z.arg2, z.arg5)  # fmt: skip
+                             nn(obj_proto_of(g, obj_vnum(z.arg3))).vnum.value, z.arg2, z.arg5)  # fmt: skip
             elif c == "R":
                 send_to_char(g, ch, "{}Remove {}@y [@c{:d}@y] from room.\r\n",
                              then, obj_get_short_description(nn(obj_proto_of(g, obj_vnum(z.arg2)))),
-                             nn(obj_index_of(g, obj_vnum(z.arg2))).vnum.value)  # fmt: skip
+                             nn(obj_proto_of(g, obj_vnum(z.arg2))).vnum.value)  # fmt: skip
             elif c == "D":
                 send_to_char(g, ch, "{}Set door {} as {}.\r\n", then, dirs[z.arg2],
                              ("closed" if z.arg3 == 1 else "locked") if z.arg3 else "open")  # fmt: skip
@@ -839,7 +837,7 @@ def _do_stat_character(g: GameWorld, ch: Character, k: Character) -> None:
         damsize = char_get_mob_specials_damsizedice(k)
         damno = char_get_mob_specials_damnodice(k)
         send_to_char(g, ch, "Mob Spec-Proc: {}, NPC Bare Hand Dam: {:d}d{:d}\r\n",
-                     "Exists" if nn(mob_index_of(g, char_get_nr(k))).func else "None", damno, damsize)  # fmt: skip
+                     "Exists" if nn(mob_proto_of(g, char_get_nr(k))).func else "None", damno, damsize)  # fmt: skip
         send_to_char(g, ch, "Average damage per round {:.1f} ({:.1f} [BHD] + {:d} [STR MOD])\r\n",
                      ((damsize + 1) / 2.0) * damno + ability_mod_value(char_get_aff_abils_str(k)),
                      ((damsize + 1) / 2.0) * damno, ability_mod_value(char_get_aff_abils_str(k)))  # fmt: skip
@@ -987,9 +985,9 @@ def _stat_player(g: GameWorld, ch: Character, name: str) -> None:
         _do_stat_character(g, ch, found)
 
 
-def _new_player_specials() -> Character:
+def _new_player_specials(g: GameWorld) -> Character:
     """A blank character with player specials, for load_char()."""
-    victim = Character()
+    victim = Character(g)
     clear_char(victim)
     victim.player_specials = player_special_data()
     return victim
@@ -1003,7 +1001,7 @@ def _stat_file(g: GameWorld, ch: Character, name: str) -> None:
     if victim is not None:
         _do_stat_character(g, ch, victim)
         return
-    victim = _new_player_specials()
+    victim = _new_player_specials(g)
     if load_char(g, name, victim) < 0:
         send_to_char(g, ch, "There is no such player.\r\n")
         free_char(g, victim)
@@ -1132,7 +1130,7 @@ def do_last(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
         send_to_char(g, ch, "For whom do you wish to search?\r\n")
         return
 
-    vict = _new_player_specials()
+    vict = _new_player_specials(g)
     if load_char(g, arg, vict) < 0:
         send_to_char(g, ch, "There is no such player.\r\n")
     elif char_get_admlevel(vict) > char_get_admlevel(ch) and char_get_admlevel(ch) < ADMLVL_IMPL:
@@ -1154,8 +1152,8 @@ def _zone_summary(g: GameWorld, zone: Zone, listall: bool) -> str:
                           zone.bot, zone.top)  # fmt: skip
 
         j = len(g.rooms.vnums_in(room_vnum(zone.bot), room_vnum(zone.top)))
-        k = len(g.obj_proto.vnums_in(obj_vnum(zone.bot), obj_vnum(zone.top)))
-        l = len(g.mob_proto.vnums_in(mob_vnum(zone.bot), mob_vnum(zone.top)))  # noqa: E741 - the C++'s name
+        k = len(g.object_prototypes.vnums_in(obj_vnum(zone.bot), obj_vnum(zone.top)))
+        l = len(g.mob_prototypes.vnums_in(mob_vnum(zone.bot), mob_vnum(zone.top)))  # noqa: E741 - the C++'s name
 
         m = count_shops(g, vnum_range(zone.bot, zone.top))
 
@@ -1191,7 +1189,7 @@ def _show_player(g: GameWorld, ch: Character, value: str) -> None:
     if not value:
         send_to_char(g, ch, "A name would help.\r\n")
         return
-    vict = _new_player_specials()
+    vict = _new_player_specials(g)
     if load_char(g, value, vict) < 0:
         send_to_char(g, ch, "There is no such player.\r\n")
         free_char(g, vict)
@@ -1228,7 +1226,7 @@ def _show_stats(g: GameWorld, ch: Character, value: str) -> None:
     objects = sum(1 for _ in each_obj(g))
     send_to_char(g, ch,
                  "             @D---   @CCore Stats   @D---\r\n  @Y{:>5d}@W players in game  @y{:>5d}@W connected\r\n  @Y{:>5d}@W registered\r\n  @Y{:>5d}@W mobiles          @y{:>5d}@W prototypes\r\n  @Y{:>5d}@W objects          @y{:>5d}@W prototypes\r\n  @Y{:>5d}@W rooms            @y{:>5d}@W zones\r\n  @Y{:>5d}@W triggers\r\n  @Y{:>5d}@W large bufs\r\n  @Y{:>5d}@W buf switches     @y{:>5d}@W overflows\r\n             @D--- @CMiscellaneous  @D---\r\n  @Y{:>5}@W Mob ki attacks this boot\r\n  @Y{:>5}@W Asssassins Generated@n\r\n  @Y{:>5d}@W Wish Selfishness Meter@n\r\n",
-                 players, connected, g.top_of_p_table + 1, mobiles, len(g.mob_proto), objects, len(g.obj_proto),
+                 players, connected, g.top_of_p_table + 1, mobiles, len(g.mob_prototypes), objects, len(g.object_prototypes),
                  len(g.rooms), len(g.zones), len(g.trig_index), g.buf_largecount, g.buf_switches, g.buf_overflows,
                  add_commas(g.mob_specials_used), add_commas(g.number_of_assassins), g.SELFISHMETER)  # fmt: skip
 
@@ -1500,15 +1498,15 @@ _MAX_OBJ_WEIGHT = 100000000
 _MAX_OBJ_COST = 2000000
 
 
-def _max_gold_allowed(mob: Character) -> int:
+def _max_gold_allowed(mob: MobTemplate) -> int:
     return char_get_level(mob) * 3000
 
 
-def _max_exp_allowed(mob: Character) -> int:
+def _max_exp_allowed(mob: MobTemplate) -> int:
     return char_get_level(mob) * char_get_level(mob) * 120
 
 
-def _obj_avg_dam(obj: Object) -> float:
+def _obj_avg_dam(obj: ObjectTemplate) -> float:
     return ((obj_get_value(obj, 2) + 1) / 2.0) * obj_get_value(obj, 1)
 
 
@@ -1555,7 +1553,7 @@ def _unformatted(descs: list[extra_descr_data]) -> bool:
 
 @ported("do_zcheck")
 def do_zcheck(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    mob: Character | None = None
+    mob: MobPrototype | None = None
     found = False  # found is used as a 'send now' flag
     buf = ""
 
@@ -1574,8 +1572,8 @@ def do_zcheck(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
     # Check mobs
     send_to_char(g, ch, "Checking Mobs for limits...\r\n")
     # check mobs first
-    for mvnum in g.mob_proto.vnums():
-        if find_zone_by_thing(g, nn(mob_index_of(g, mvnum)).vnum) is zrnum:  # is mob in this zone?
+    for mvnum in g.mob_prototypes.vnums():
+        if find_zone_by_thing(g, nn(mob_proto_of(g, mvnum)).vnum) is zrnum:  # is mob in this zone?
             mob = nn(mob_proto_of(g, mvnum))
             if char_get_alias(mob) == "mob unfinished":
                 found = True
@@ -1654,8 +1652,8 @@ def do_zcheck(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 
     # Check objects
     send_to_char(g, ch, "\r\nChecking Objects for limits...\r\n")
-    for ovnum in g.obj_proto.vnums():
-        if find_zone_by_thing(g, nn(obj_index_of(g, ovnum)).vnum) is zrnum:  # is object in this zone?
+    for ovnum in g.object_prototypes.vnums():
+        if find_zone_by_thing(g, nn(obj_proto_of(g, ovnum)).vnum) is zrnum:  # is object in this zone?
             obj = nn(obj_proto_of(g, ovnum))
             t = obj.type_flag
             if t == ITEM_MONEY:
@@ -1923,12 +1921,12 @@ def _obj_checkload(g: GameWorld, ch: Character, ovnum: obj_vnum) -> None:
             elif c == "G":  # obj_to_char
                 if obj_vnum(z.arg1) == ornum:
                     send_to_char(g, ch, "  [{:>5d}] {} (Given to {} [{:d}][{:d} Max])\r\n", lastroom_v.value, room_get_name(g, lastroom_r),
-                                 char_get_sdesc(nn(mob_proto_of(g, lastmob_r))), nn(mob_index_of(g, lastmob_r)).vnum.value, z.arg2)  # fmt: skip
+                                 char_get_sdesc(nn(mob_proto_of(g, lastmob_r))), nn(mob_proto_of(g, lastmob_r)).vnum.value, z.arg2)  # fmt: skip
                     count += 1
             elif c == "E":  # object to equipment list
                 if obj_vnum(z.arg1) == ornum:
                     send_to_char(g, ch, "  [{:>5d}] {} (Equipped to {} [{:d}][{:d} Max])\r\n", lastroom_v.value, room_get_name(g, lastroom_r),
-                                 char_get_sdesc(nn(mob_proto_of(g, lastmob_r))), nn(mob_index_of(g, lastmob_r)).vnum.value, z.arg2)  # fmt: skip
+                                 char_get_sdesc(nn(mob_proto_of(g, lastmob_r))), nn(mob_proto_of(g, lastmob_r)).vnum.value, z.arg2)  # fmt: skip
                     count += 1
             elif c == "R":  # rem obj from room
                 lastroom_v = room_vnum(z.arg1)
@@ -1984,11 +1982,11 @@ def _trg_checkload(g: GameWorld, ch: Character, tvnum: trig_vnum) -> None:
                 if trig_vnum(z.arg2) != tvnum:
                     continue
                 if z.arg1 == MOB_TRIGGER:
-                    send_to_char(g, ch, "mob [{:>5d}] {:<60} (zedit room {:>5d})\r\n", nn(mob_index_of(g, lastmob_r)).vnum.value,
+                    send_to_char(g, ch, "mob [{:>5d}] {:<60} (zedit room {:>5d})\r\n", nn(mob_proto_of(g, lastmob_r)).vnum.value,
                                  char_get_sdesc(nn(mob_proto_of(g, lastmob_r))), lastroom_v.value)  # fmt: skip
                     found = True
                 elif z.arg1 == OBJ_TRIGGER:
-                    send_to_char(g, ch, "obj [{:>5d}] {:<60}  (zedit room {:d})\r\n", nn(obj_index_of(g, lastobj_r)).vnum.value,
+                    send_to_char(g, ch, "obj [{:>5d}] {:<60}  (zedit room {:d})\r\n", nn(obj_proto_of(g, lastobj_r)).vnum.value,
                                  obj_get_short_description(nn(obj_proto_of(g, lastobj_r))), lastroom_v.value)  # fmt: skip
                     found = True
                 elif z.arg1 == WLD_TRIGGER:
@@ -1997,26 +1995,26 @@ def _trg_checkload(g: GameWorld, ch: Character, tvnum: trig_vnum) -> None:
                     )
                     found = True
 
-    for i in g.mob_proto.vnums():
+    for i in g.mob_prototypes.vnums():
         for vnum in char_get_proto_script(nn(mob_proto_of(g, i))):
             if vnum == tvnum:
                 send_to_char(
                     g,
                     ch,
                     "mob [{:>5d}] {}\r\n",
-                    nn(mob_index_of(g, i)).vnum.value,
+                    nn(mob_proto_of(g, i)).vnum.value,
                     char_get_sdesc(nn(mob_proto_of(g, i))),
                 )
                 found = True
 
-    for j in g.obj_proto.vnums():
+    for j in g.object_prototypes.vnums():
         for vnum in obj_get_proto_script(nn(obj_proto_of(g, j))):
             if vnum == tvnum:
                 send_to_char(
                     g,
                     ch,
                     "obj [{:>5d}] {}\r\n",
-                    nn(obj_index_of(g, j)).vnum.value,
+                    nn(obj_proto_of(g, j)).vnum.value,
                     obj_get_short_description(nn(obj_proto_of(g, j))),
                 )
                 found = True

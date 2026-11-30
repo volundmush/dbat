@@ -200,14 +200,14 @@ def _first_room_from(g: GameWorld, lo: int, hi: int) -> int:
 
 def _first_mob_from(g: GameWorld, lo: int, hi: int) -> int:
     for n in range(lo, hi + 1):
-        if g.mob_proto.find(mob_vnum(n)) is not None:
+        if g.mob_prototypes.find(mob_vnum(n)) is not None:
             return n
     return -1
 
 
 def _first_obj_from(g: GameWorld, lo: int, hi: int) -> int:
     for v in range(lo, hi + 1):
-        if g.obj_proto.find(obj_vnum(v)) is not None:
+        if g.object_prototypes.find(obj_vnum(v)) is not None:
             return v
     return -1
 

@@ -25,7 +25,7 @@ from dbat.consts import (
 from dbat.dg.dg_db_scripts import assign_triggers
 from dbat.dg.dg_handler import copy_proto_script
 from dbat.dg.dg_lookup import dg_new_obj_uid, obj_register, obj_unregister
-from dbat.entities import Character, Object
+from dbat.entities import Character, Object, ObjectPrototype, ObjectTemplate
 from dbat.entities.accessors import (
     obj_get_generation,
     obj_get_type_flag,
@@ -35,7 +35,6 @@ from dbat.entities.accessors import (
     obj_set_generation,
     obj_set_healcharge,
     obj_set_id,
-    obj_set_item_number,
     obj_set_room_loaded,
     obj_set_unique_id,
     obj_set_value,
@@ -43,7 +42,7 @@ from dbat.entities.accessors import (
 from dbat.entities.character_utils import char_get_name
 from dbat.entities.flags import set_flag
 from dbat.entities.game_world import game_now
-from dbat.structs import GameWorld, obj_index_data, obj_spellbook_spell
+from dbat.structs import GameWorld, obj_spellbook_spell
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
@@ -59,12 +58,12 @@ __all__ = [
     "init_obj_unique_hash",
     "obj_assign",
     "obj_get_vnum",
-    "obj_index_of",
     "obj_make_sbinfo",
     "obj_proto_of",
     "obj_retire",
     "read_object",
     "remove_unique_id",
+    "spawn_object",
     "sprintuniques",
     "vnum_armortype",
     "vnum_material",
@@ -93,22 +92,18 @@ def _pools(g: GameWorld) -> list[obj_unique_hash_elem | None]:
     return pools  # pyright: ignore[reportUnknownVariableType]
 
 
-def obj_get_vnum(g: GameWorld, obj: Object | None) -> obj_vnum | None:
+def obj_get_vnum(g: GameWorld, obj: ObjectTemplate | None) -> obj_vnum | None:
     """The prototype's vnum (a prototype goes only after every copy of it), or None."""
     if obj is None:
         return None
     return obj.item_number
 
 
-def obj_proto_of(g: GameWorld, vnum: obj_vnum | None) -> Object | None:
-    return g.obj_proto.find(vnum) if vnum is not None else None
+def obj_proto_of(g: GameWorld, vnum: obj_vnum | None) -> ObjectPrototype | None:
+    return g.object_prototypes.find(vnum) if vnum is not None else None
 
 
-def obj_index_of(g: GameWorld, vnum: obj_vnum | None) -> obj_index_data | None:
-    return g.obj_index.find(vnum) if vnum is not None else None
-
-
-def obj_make_sbinfo(obj: Object) -> list[obj_spellbook_spell]:
+def obj_make_sbinfo(obj: ObjectTemplate) -> list[obj_spellbook_spell]:
     """obj's spellbook, made if it has none (object_utils.cpp)."""
     if obj.sbinfo is None:
         obj.sbinfo = [obj_spellbook_spell() for _ in range(SPELLBOOK_SIZE)]
@@ -208,7 +203,7 @@ def check_unique_id(g: GameWorld, obj: Object | None) -> None:
 
 def create_obj(g: GameWorld) -> Object:
     """A new object of no prototype, added to the object list."""
-    obj = Object()
+    obj = Object(g)
     clear_object(obj)
     obj_set_id(obj, dg_new_obj_uid(g))
     obj_register(g, obj)
@@ -220,20 +215,21 @@ def create_obj(g: GameWorld) -> Object:
 
 def read_object(g: GameWorld, nr: obj_vnum) -> Object | None:
     """A new object from the prototype nr, or None (logged) if there's no such prototype."""
-    i = nr
-    proto = obj_proto_of(g, i)
+    proto = obj_proto_of(g, nr)
     if proto is None:
         mud_log("Object (V) {:d} does not exist in database.", nr)
         return None
+    return proto.spawn()
 
-    obj = Object()
-    clear_object(obj)
-    obj_assign(obj, proto)
+
+def spawn_object(proto: ObjectPrototype) -> Object:
+    """ObjectPrototype.spawn(): a new object made from proto, registered."""
+    g = proto.world
+    obj = Object(g)
+    obj.from_prototype(proto)
     obj_set_room_loaded(obj, None)
 
-    index = obj_index_of(g, i)
-    assert index is not None
-    index.number += 1
+    proto.number += 1
 
     obj_set_id(obj, dg_new_obj_uid(g))
     obj_register(g, obj)
@@ -252,20 +248,21 @@ def read_object(g: GameWorld, nr: obj_vnum) -> Object | None:
     return obj
 
 
-def clear_object(obj: Object) -> None:
-    """obj with each field's initial value, then of no prototype, nowhere and worn nowhere."""
+def clear_object(obj: Object | ObjectPrototype) -> None:
+    """obj with each field's initial value, then of no prototype (an object also nowhere and worn nowhere)."""
+    if isinstance(obj, Object):
+        obj.clear()
+        return
     reset(obj)
-    obj_set_item_number(obj, None)
-    obj.in_room = None
-    obj.worn_on = -1  # worn nowhere
+    obj.item_number = None
 
 
-def _vnum_listing(g: GameWorld, ch: Character, matches: Callable[[Object], bool]) -> int:
+def _vnum_listing(g: GameWorld, ch: Character, matches: Callable[[ObjectPrototype], bool]) -> int:
     """The object prototypes that match, listed to ch; how many there were."""
     from dbat.entities.character_utils import send_to_char
 
     found = 0
-    for nr in g.obj_proto.vnums():
+    for nr in g.object_prototypes.vnums():
         proto = nn(obj_proto_of(g, nr))
         if matches(proto):
             found += 1
@@ -274,7 +271,7 @@ def _vnum_listing(g: GameWorld, ch: Character, matches: Callable[[Object], bool]
                 ch,
                 "{:>3d}. [{:>5d}] {:<40} {}\r\n",
                 found,
-                raw_or_none(nn(obj_index_of(g, nr)).vnum),
+                raw_or_none(nn(obj_proto_of(g, nr)).vnum),
                 proto.short_description,
                 "[TRIG]" if proto.proto_script else "",
             )

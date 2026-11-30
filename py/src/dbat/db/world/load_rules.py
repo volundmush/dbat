@@ -29,7 +29,7 @@ from dbat.consts import (
     MobFlag,
     RoomFlag,
 )
-from dbat.entities import Character, Object, Room
+from dbat.entities import Character, ObjectTemplate, Room
 from dbat.entities.flags import set_flag
 from dbat.races import Race
 from dbat.senseis import Sensei
@@ -138,7 +138,7 @@ def not_dead_yet_cleared(mob: Character, vnum: mob_vnum) -> None:
         set_flag(mob, MobFlag.NOTDEADYET, False)
 
 
-def portal_and_hatch_dcs(obj: Object) -> None:
+def portal_and_hatch_dcs(obj: ObjectTemplate) -> None:
     """A portal or hatch with no lock or hide DC has 20 for both."""
     if obj.type_flag in (ITEM_PORTAL, ITEM_HATCH) and (
         not obj.value[VAL_DOOR_DCLOCK] or not obj.value[VAL_DOOR_DCHIDE]
@@ -164,7 +164,7 @@ _SUNTZU = (
 )  # 170 to 182
 
 
-def suntzu_weapon_types(obj: Object) -> None:
+def suntzu_weapon_types(obj: ObjectTemplate) -> None:
     """Weapons with CWG-SunTzu's weapon types (170-182) get today's."""
     old = obj.value[0]
     if obj.type_flag != ITEM_WEAPON or old <= 169:
@@ -174,19 +174,19 @@ def suntzu_weapon_types(obj: Object) -> None:
     obj.value[0] = now
 
 
-def drink_container_weight(obj: Object) -> None:
+def drink_container_weight(obj: ObjectTemplate) -> None:
     """A drink container or fountain weighs more than what it holds."""
     if obj.type_flag in (ITEM_DRINKCON, ITEM_FOUNTAIN) and obj.weight < obj.value[1]:
         obj.weight = obj.value[1] + 5
 
 
-def portal_timer(obj: Object) -> None:
+def portal_timer(obj: ObjectTemplate) -> None:
     """A portal never times out."""
     if obj.type_flag == ITEM_PORTAL:
         obj.timer = -1
 
 
-def object_charm_cleared(obj: Object, vnum: obj_vnum) -> None:
+def object_charm_cleared(obj: ObjectTemplate, vnum: obj_vnum) -> None:
     """No object charms who wears it."""
     if AffFlag.CHARM in obj.bitvector:
         mud_log("SYSERR: Object #{:d} has reserved bit AFF_CHARM set.", vnum)

@@ -9,17 +9,15 @@ from __future__ import annotations
 from dbat.consts import NO_ARG, SL_GLD, SL_MOB, SL_SHP, SL_ZON
 from dbat.db.world.mobiles import check_mobile_strings
 from dbat.dg.dg_handler import extract_script
-from dbat.entities import Character
+from dbat.entities import Character, MobPrototype, MobTemplate
 from dbat.entities.accessors import (
     char_get_alias,
     char_get_ddesc,
     char_get_ldesc,
-    char_get_raw_title,
     char_get_sdesc,
     char_set_alias,
     char_set_ddesc,
     char_set_ldesc,
-    char_set_raw_title,
     char_set_sdesc,
     guild_get_gm,
     guild_get_vnum,
@@ -29,7 +27,7 @@ from dbat.entities.accessors import (
     shop_set_keeper,
 )
 from dbat.entities.affect import affect_remove
-from dbat.entities.character_utils import char_get_mob_vnum, mob_index_of, mob_proto_of
+from dbat.entities.character_utils import char_get_mob_vnum, mob_proto_of
 from dbat.entities.characters import char_assign
 from dbat.entities.extract import extract_char
 from dbat.entities.iterate import each_char
@@ -59,21 +57,26 @@ def add_mobile(g: GameWorld, mob: Character, vnum: mob_vnum) -> mob_vnum:
         mud_log("GenOLC: add_mobile: Updated existing mobile #{:d}.", vnum)
         return rnum
 
-    proto = g.mob_proto.emplace(vnum)
-    index = g.mob_index.emplace(vnum)
-    char_assign(proto, mob)
+    proto = g.mob_prototypes.emplace(vnum)
+    proto.copy_template(mob)
     proto.nr = vnum
-    index.vnum = vnum
-    index.number = 0
-    index.func = None
+    proto.number = 0
+    proto.func = None
     mud_log("GenOLC: add_mobile: Added mobile {:d} at index #{:d}.", vnum, vnum)
     add_to_save_list(g, nn(find_zone_by_thing(g, vnum.value)).number, SL_MOB)
     return vnum
 
 
-def copy_mobile(g: GameWorld, to: Character, frm: Character) -> bool:
+def copy_mobile(g: GameWorld, to: Character | MobPrototype, frm: Character | MobPrototype) -> bool:
+    """*to = *frm. Into a prototype goes the template part; from one, a character gets the template and a fresh
+    character's other fields, as the prototype's were; character to character, all."""
     check_mobile_strings(g, frm)
-    char_assign(to, frm)
+    if isinstance(to, MobPrototype):
+        to.copy_template(frm)
+    elif isinstance(frm, MobPrototype):
+        to.from_prototype(frm)
+    else:
+        char_assign(to, frm)
     return True
 
 
@@ -84,7 +87,7 @@ def _extract_mobile_all(g: GameWorld, vnum: mob_vnum) -> None:
 
 
 def delete_mobile(g: GameWorld, asked: mob_vnum | None) -> mob_vnum | None:
-    if mob_index_of(g, asked) is None:
+    if mob_proto_of(g, asked) is None:
         mud_log("SYSERR: GenOLC: delete_mobile: Invalid rnum {:d}.", raw_or_none(asked))
         return None
     refpt = vnum = nn(asked)
@@ -127,16 +130,13 @@ def delete_mobile(g: GameWorld, asked: mob_vnum | None) -> mob_vnum | None:
                 last_saved_zone = zvnum
 
     # Copies still being extracted own everything they hold, so the prototype can go now.
-    g.mob_proto.take(refpt)
-    g.mob_index.take(refpt)
+    g.mob_prototypes.take(refpt)
     return refpt
 
 
-def _update_mobile_strings(t: Character, f: Character) -> None:
+def _update_mobile_strings(t: Character, f: MobTemplate) -> None:
     if f.name:
         char_set_alias(t, char_get_alias(f))
-    if char_get_raw_title(f):
-        char_set_raw_title(t, char_get_raw_title(f))
     if char_get_sdesc(f):
         char_set_sdesc(t, char_get_sdesc(f))
     if char_get_ldesc(f):

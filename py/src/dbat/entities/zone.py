@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from dbat.consts import ZoneFlag
+from dbat.entities.entity import Entity
 from dbat.vnum import zone_vnum
 
 if TYPE_CHECKING:
@@ -15,7 +16,7 @@ __all__ = ["Zone"]
 
 
 @dataclass(slots=True, eq=False)
-class Zone:
+class Zone(Entity):
     """dbat/zones.hpp"""
 
     number: zone_vnum = zone_vnum(0)

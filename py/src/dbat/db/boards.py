@@ -38,7 +38,7 @@ from dbat.consts import (
 )
 from dbat.db.players.index import get_id_by_name
 from dbat.db.players.pfile import save_char
-from dbat.entities import Character, Object
+from dbat.entities import Character, Object, ObjectPrototype, ObjectTemplate
 from dbat.entities.accessors import (
     char_get_admlevel,
     char_get_desc,
@@ -91,9 +91,9 @@ __all__ = [
 _SPACES = " \t\n\r\v\f"
 
 
-def board_proto(g: GameWorld, vnum: obj_vnum) -> Object | None:
+def board_proto(g: GameWorld, vnum: obj_vnum) -> ObjectPrototype | None:
     """The prototype of a board's object, or None if it has none."""
-    return g.obj_proto.find(vnum)
+    return g.object_prototypes.find(vnum)
 
 
 def board_path(vnum: obj_vnum) -> str:
@@ -550,7 +550,7 @@ _USAGE = (
 )
 
 
-def _send_board_banner(g: GameWorld, ch: Character, obj: Object | None, board_vnum: obj_vnum) -> None:
+def _send_board_banner(g: GameWorld, ch: Character, obj: ObjectTemplate | None, board_vnum: obj_vnum) -> None:
     if obj is None:
         mud_log("SYSERR: DEFUNCT BOARD VNUM {:d}.", raw_or_none(board_vnum))
         send_to_char(g, ch, "@W                  This is a bulletin board.\r\n")

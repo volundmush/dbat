@@ -323,7 +323,7 @@ def plain_variable(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Tr
                    var: str) -> str:  # fmt: skip
     """The value of a variable named var that has no field, as the script sc, of trigger type type_, sees it."""
     from dbat.consts import ROOM_ID_BASE
-    from dbat.dg.dg_find import owner_uid, uid_text
+    from dbat.dg.dg_find import uid_text
     from dbat.entities.game_world import game_now
     from dbat.util.stringutils import str_eq_nocase
 
@@ -331,7 +331,7 @@ def plain_variable(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Tr
     if vd is not None:
         return vd.value
     if str_eq_nocase(var, "self"):  # the owner's own, even for X.global(self)
-        return uid_text(owner_uid(go))
+        return uid_text(go.uid)
     if str_eq_nocase(var, "global"):  # so "remote varname %global%" will work
         return str(ROOM_ID_BASE)
     if str_eq_nocase(var, "ctime"):

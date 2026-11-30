@@ -20,7 +20,7 @@ from dbat.consts import (
     ExtraFlag,
     WearFlag,
 )
-from dbat.entities import Object
+from dbat.entities import Object, ObjectTemplate
 from dbat.entities.accessors import (
     obj_get_in_room,
     obj_get_type_flag,
@@ -144,7 +144,7 @@ def obj_is_corpse(obj: Object) -> bool:
     return obj.type_flag == ITEM_CONTAINER and obj.value[VAL_CONTAINER_CORPSE] == 1
 
 
-def obj_container_flags(obj: Object) -> ContainerFlag:
+def obj_container_flags(obj: ObjectTemplate) -> ContainerFlag:
     """VAL_CONTAINER_FLAGS's value as container flags."""
     from dbat.consts import VAL_CONTAINER_FLAGS
     from dbat.util.cint import uint32
@@ -240,11 +240,11 @@ def is_better(obj: Object, obj2: Object) -> bool:
 
 def obj_get_spec(g: GameWorld, obj: Object) -> object | None:
     """The special procedure of obj's prototype, if it has one."""
-    from dbat.entities.objects import obj_index_of, obj_proto_of
+    from dbat.entities.objects import obj_proto_of
 
     if obj_proto_of(g, obj.item_number) is None:
         return None
-    ix = obj_index_of(g, obj.item_number)
+    ix = obj_proto_of(g, obj.item_number)
     return ix.func if ix is not None else None
 
 

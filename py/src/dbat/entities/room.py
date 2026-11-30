@@ -5,7 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from dbat.consts import RoomFlag
+from dbat.consts import ROOM_ID_BASE, RoomFlag
+from dbat.entities.entity import Entity
 from dbat.registry import id_list
 from dbat.vnum import room_vnum, trig_vnum
 
@@ -17,7 +18,7 @@ __all__ = ["Room"]
 
 
 @dataclass(slots=True, eq=False)
-class Room:
+class Room(Entity):
     """dbat/rooms.hpp"""
 
     number: room_vnum = room_vnum(0)
@@ -38,3 +39,8 @@ class Room:
     dmg: int = 0
     gravity: int = 0
     geffect: int = 0
+
+    @property
+    def uid(self) -> int:
+        """The number DG Scripts know it by: ROOM_ID_BASE past its vnum."""
+        return self.number.value + ROOM_ID_BASE

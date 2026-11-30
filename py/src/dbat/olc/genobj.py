@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 from dbat.consts import NO_ARG, SL_OBJ, SL_SHP, SL_ZON
-from dbat.entities import Object
+from dbat.entities import Object, ObjectPrototype
 from dbat.entities.accessors import (
     obj_get_sitting,
     obj_get_target,
@@ -19,7 +19,7 @@ from dbat.entities.accessors import (
 )
 from dbat.entities.extract import extract_obj, free_extracted_objects
 from dbat.entities.iterate import each_obj, first_obj, obj_contents
-from dbat.entities.objects import obj_assign, obj_get_vnum, obj_index_of, obj_proto_of
+from dbat.entities.objects import obj_assign, obj_get_vnum, obj_proto_of
 from dbat.entities.relocate import obj_from_obj, obj_to_char, obj_to_obj, obj_to_room, obj_weight_changed
 from dbat.entities.zone_utils import zone_get_cmd
 from dbat.olc.genolc import add_to_save_list
@@ -32,9 +32,15 @@ from dbat.vnum import raw_or_none
 __all__ = ["add_object", "copy_object", "delete_object"]
 
 
-def copy_object(g: GameWorld, to: Object, frm: Object) -> bool:
-    """*to = *from (strings and extra descriptions included)"""
-    obj_assign(to, frm)
+def copy_object(g: GameWorld, to: Object | ObjectPrototype, frm: Object | ObjectPrototype) -> bool:
+    """*to = *from (strings and extra descriptions included). Into a prototype goes the template part; from one, an
+    object gets the template and a fresh object's own fields, as the prototype's were; object to object, all."""
+    if isinstance(to, ObjectPrototype):
+        to.copy_template(frm)
+    elif isinstance(frm, ObjectPrototype):
+        to.from_prototype(frm)
+    else:
+        obj_assign(to, frm)
     return True
 
 
@@ -50,14 +56,13 @@ def add_object(g: GameWorld, newobj: Object, ovnum: obj_vnum) -> obj_vnum | None
         add_to_save_list(g, rznum.number, SL_OBJ)
         return newobj.item_number
 
-    g.obj_index.emplace(ovnum)
-    g.obj_proto.emplace(ovnum)
+    g.object_prototypes.emplace(ovnum)
     found = _index_object(g, newobj, ovnum, ovnum)
     add_to_save_list(g, rznum.number, SL_OBJ)
     return found
 
 
-def _update_objects(g: GameWorld, refobj: Object) -> int:
+def _update_objects(g: GameWorld, refobj: ObjectPrototype) -> int:
     """Fix all existing objects to have these values: every object in the game made from this prototype is replaced
     with the new one, keeping where it is, who uses it, its identity and its script."""
     count = 0
@@ -66,9 +71,9 @@ def _update_objects(g: GameWorld, refobj: Object) -> int:
             continue
         count += 1
         # Update the existing object but save a copy for private information.
-        swap = Object()
+        swap = Object(g)
         obj_assign(swap, obj)
-        obj_assign(obj, refobj)
+        obj.from_prototype(refobj)
         # Copy game-time dependent variables over.
         obj.in_room = swap.in_room
         obj.carried_by = swap.carried_by
@@ -93,17 +98,14 @@ def _index_object(g: GameWorld, obj: Object, ovnum: obj_vnum, ornum: obj_vnum) -
     proto = obj_proto_of(g, ornum)
     if ovnum.value < 0 or proto is None:
         return None
-    obj.item_number = ornum
-    index = nn(obj_index_of(g, ornum))
-    index.vnum = ovnum
-    index.number = 0
-    index.func = None
-    copy_object(g, proto, obj)  # copy_object_preserve()
-    proto.in_room = None
+    obj.item_number = ornum  # its vnum (ovnum is ornum: add_object() passes the one number twice)
+    proto.number = 0
+    proto.func = None
+    copy_object(g, proto, obj)  # copy_object_preserve(); a prototype is nowhere, having no place at all
     return ornum
 
 
-def _first_object_of_proto(g: GameWorld, proto: Object) -> Object | None:
+def _first_object_of_proto(g: GameWorld, proto: ObjectPrototype) -> Object | None:
     return next((obj for obj in each_obj(g) if obj.item_number == proto.item_number), None)
 
 
@@ -179,6 +181,5 @@ def delete_object(g: GameWorld, vnum: obj_vnum | None) -> obj_vnum | None:
             if changed:
                 add_to_save_list(g, zone.number, SL_ZON)
             cmd_no += 1
-    g.obj_proto.take(rnum)
-    g.obj_index.take(rnum)
+    g.object_prototypes.take(rnum)
     return rnum

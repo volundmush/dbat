@@ -1048,7 +1048,7 @@ def deleted_in_slot(g: GameWorld) -> None:
     from dbat.entities.extract import free_char
     from dbat.structs import player_special_data
 
-    pc = Character()
+    pc = Character(g)
     clear_char(pc)
     pc.player_specials = player_special_data()
     pc.name = "Gonechar"

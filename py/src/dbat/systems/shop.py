@@ -58,7 +58,7 @@ from dbat.consts import (
     item_types,
     size_names,
 )
-from dbat.entities import Character, Object, Shop
+from dbat.entities import Character, Object, ObjectPrototype, ObjectTemplate, Shop
 from dbat.entities.accessors import (
     char_get_alignment,
     char_get_bank_gold,
@@ -101,14 +101,13 @@ from dbat.entities.character_utils import (
     char_is_thaumaturgist,
     getMaxCarryWeight,
     improve_skill,
-    mob_index_of,
     mob_proto_of,
     send_to_char,
     send_to_imm,
 )
 from dbat.entities.flags import has_flag
 from dbat.entities.iterate import char_inventory, each_char, each_obj, first_obj, obj_list
-from dbat.entities.objects import add_unique_id, obj_get_vnum, obj_index_of, obj_proto_of, read_object
+from dbat.entities.objects import add_unique_id, obj_get_vnum, obj_proto_of, read_object
 from dbat.entities.relocate import obj_from_char, obj_to_char
 from dbat.entities.room_utils import room_get_name, room_of
 from dbat.name_table import name_table, type_name
@@ -368,7 +367,7 @@ def _trade_with(g: GameWorld, item: Object, shop: Shop) -> int:
     return OBJECT_NOTOK
 
 
-def _same_obj(obj1: Object | None, obj2: Object | None) -> bool:
+def _same_obj(obj1: ObjectTemplate | None, obj2: ObjectTemplate | None) -> bool:
     if obj1 is None or obj2 is None:
         return obj1 is obj2
     if obj1.item_number != obj2.item_number:
@@ -728,7 +727,7 @@ def _get_selling_obj(
     return None
 
 
-def _slide_obj(g: GameWorld, obj: Object, keeper: Character, shop: Shop) -> Object | None:
+def _slide_obj(g: GameWorld, obj: Object, keeper: Character, shop: Shop) -> Object | ObjectPrototype | None:
     """This function is a slight hack! To make sure that duplicate items are only listed once on the "list", this
     function groups "identical" objects together on the shopkeeper's inventory list. -JF"""
     if shop.lastsort < char_get_carry_items(keeper):
@@ -968,7 +967,7 @@ def assign_the_shopkeepers(g: GameWorld) -> None:
     for shop in g.shops.all():
         if shop.keeper is None:
             continue
-        index = mob_index_of(g, shop.keeper)
+        index = mob_proto_of(g, shop.keeper)
         assert index is not None  # the loader drops a keeper with no prototype
         # Having the shop's func be shop_keeper would cause infinite recursion.
         if index.func is not None and index.func is not shop_keeper:
@@ -1004,7 +1003,7 @@ def _list_all_shops(g: GameWorld, ch: Character) -> None:
         buf1 = (
             "<NONE>"
             if shop.keeper is None
-            else str_format("{:>6d}", raw_or_none(nn(mob_index_of(g, shop.keeper)).vnum))
+            else str_format("{:>6d}", raw_or_none(nn(mob_proto_of(g, shop.keeper)).vnum))
         )
         buf += str_format(
             "{:>3d}   {:>6d}   {:>6d}    {}   {:>3.2f}   {:>3.2f}    {}\r\n",
@@ -1063,7 +1062,7 @@ def _list_detailed_shop(g: GameWorld, ch: Character, shop: Shop) -> None:
             ch,
             "{} (#{:d}), Special Function: {}\r\n",
             char_get_name(nn(mob_proto_of(g, shop.keeper))),
-            raw_or_none(nn(mob_index_of(g, shop.keeper)).vnum),
+            raw_or_none(nn(mob_proto_of(g, shop.keeper)).vnum),
             "YES" if shop.func is not None else "NO",
         )
         k = next((i for i in each_char(g) if i.nr == shop.keeper), None)  # get_char_num()
@@ -1085,7 +1084,7 @@ def _list_detailed_shop(g: GameWorld, ch: Character, shop: Shop) -> None:
     send_to_char(g, ch, "Produces:   ")
     products = [
         str_format(
-            "{} (#{:d})", obj_get_short_description(nn(obj_proto_of(g, p))), raw_or_none(nn(obj_index_of(g, p)).vnum)
+            "{} (#{:d})", obj_get_short_description(nn(obj_proto_of(g, p))), raw_or_none(nn(obj_proto_of(g, p)).vnum)
         )
         for p in shop.producing
     ]

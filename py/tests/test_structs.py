@@ -28,8 +28,9 @@ def mutable(x: object) -> bool:
 
 @pytest.mark.parametrize("cls", ALL, ids=lambda c: c.__name__)
 def test_builds_with_nothing_shared(cls: type) -> None:
-    a, b = cls(), cls()
-    for f in dataclasses.fields(a):
+    world = game_world_create()
+    a, b = (cls(world), cls(world)) if cls.__name__ in entities.__all__ else (cls(), cls())
+    for f in (f for f in dataclasses.fields(a) if f.name != "world"):  # one world, shared on purpose
         x: object = getattr(a, f.name)
         if mutable(x):
             assert x is not getattr(b, f.name), f"{cls.__name__}.{f.name} is shared"
@@ -43,7 +44,7 @@ def test_defaults_are_the_cplusplus() -> None:
     exit_ = structs.room_direction_data()
     assert exit_.key == obj_vnum(0) and exit_.to_room == room_vnum(0) and exit_.failroom == room_vnum(0)
     assert type(exit_.exit_info) is ExitFlag and not exit_.exit_info
-    obj = entities.Object()
+    obj = entities.Object(game_world_create())
     assert obj.value == [0] * 16 and len(obj.affected) == 6
     assert structs.account().pass_ == ""
 
@@ -56,7 +57,8 @@ def test_game_world_create() -> None:
 
 
 def test_vnum_table_order() -> None:
-    t = vnum_table[room_vnum, entities.Room](entities.Room)
+    world = game_world_create()
+    t = vnum_table[room_vnum, entities.Room](lambda: entities.Room(world))
     for n in (3001, 5, 900):
         t.emplace(room_vnum(n)).number = room_vnum(n)
     assert [r.number for r in t.all()] == [room_vnum(5), room_vnum(900), room_vnum(3001)]

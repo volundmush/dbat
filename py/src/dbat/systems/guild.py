@@ -79,7 +79,6 @@ from dbat.entities.character_utils import (
     char_is_shadowdancer,
     char_is_thaumaturgist,
     char_set_skills_base,
-    mob_index_of,
     mob_proto_of,
     send_to_char,
 )
@@ -128,7 +127,7 @@ def assign_the_guilds(g: GameWorld) -> None:
     for gd in g.guilds.all():
         if gd.gm is None:
             continue
-        index = mob_index_of(g, gd.gm)
+        index = mob_proto_of(g, gd.gm)
         assert index is not None  # the loader drops a guildmaster with no prototype
         if index.func is not None and index.func is not guild:
             gd.func = index.func
@@ -885,7 +884,7 @@ def _guild_customer_string(g: GameWorld, guild: Guild, detailed: bool) -> str:
 def _list_all_guilds(g: GameWorld, ch: Character) -> None:
     buf = "Virtual   G.Master\tCharge   Members\r\n----------------------------------------------------------------------\r\n"
     for gm_nr in g.guilds.all():
-        buf1 = "<NONE>" if gm_nr.gm is None else str_format("{:>6d}", raw_or_none(nn(mob_index_of(g, gm_nr.gm)).vnum))
+        buf1 = "<NONE>" if gm_nr.gm is None else str_format("{:>6d}", raw_or_none(nn(mob_proto_of(g, gm_nr.gm)).vnum))
         buf += str_format(
             "{:>6d}\t{}\t\t{:>5.2f}\t{}\r\n",
             raw_or_none(gm_nr.vnum),
@@ -897,7 +896,7 @@ def _list_all_guilds(g: GameWorld, ch: Character) -> None:
 
 
 def _list_detailed_guild(g: GameWorld, ch: Character, gm_nr: Guild) -> None:
-    master = mob_index_of(g, gm_nr.gm)
+    master = mob_proto_of(g, gm_nr.gm)
     buf1 = (
         str_format("{:>6d}   ", raw_or_none(master.vnum)) if master is not None else "<NONE>"
     )  # a guild with no master, which this once dereferenced
@@ -940,7 +939,7 @@ def list_guilds(g: GameWorld, ch: Character, rnum: Zone | None, asked: vnum_rang
                 g,
                 ch,
                 " @c[@y{:d}@c]@y {}@n",
-                -1 if i.gm is None else raw_or_none(nn(mob_index_of(g, i.gm)).vnum),
+                -1 if i.gm is None else raw_or_none(nn(mob_proto_of(g, i.gm)).vnum),
                 "" if i.gm is None else char_get_sdesc(nn(mob_proto_of(g, i.gm))),
             )
             send_to_char(g, ch, "\r\n")

@@ -43,7 +43,7 @@ from dbat.consts import (
     shop_default_msgs,
 )
 from dbat.entities import Shop, Zone
-from dbat.entities.character_utils import mob_index_of, mob_proto_of
+from dbat.entities.character_utils import mob_proto_of
 from dbat.io.reader import c_atol, fields, scan_float, scan_ints, text_reader
 from dbat.io.writer import text_writer
 from dbat.olc.genolc import genolc_zone_bottom, in_save_list, npc_msg_format_problem, remove_from_save_list
@@ -92,7 +92,7 @@ def _add_to_list(g: GameWorld, vnum: shop_vnum, items: list[shop_buy_data], type
         return False, val
     if len(items) >= MAX_SHOP_OBJ:
         return True, val
-    if type_ == LIST_PRODUCE and g.obj_proto.find(obj_vnum(val)) is None:
+    if type_ == LIST_PRODUCE and g.object_prototypes.find(obj_vnum(val)) is None:
         val = -1
     if val != -1:
         items.append(shop_buy_data(type=val))
@@ -206,7 +206,7 @@ def _with_whom(text: str, first_slot: int, context: str, what: str) -> list[int]
 
 def _read_shop(g: GameWorld, reader: text_reader, vnum: shop_vnum) -> None:
     context = f"shop #{vnum.value:d} in shop file {reader.name}"
-    shop = Shop()
+    shop = Shop(g)
     shop.vnum = vnum
 
     shop.producing = [obj_vnum(p.type) for p in _read_list(g, reader, vnum, LIST_PRODUCE, "an object it makes")]
@@ -305,7 +305,7 @@ def save_shops(g: GameWorld, zone: Zone | None) -> bool:
         out.write("-1\n")
         keeper = -1
         if shop.keeper is not None:
-            index = mob_index_of(g, shop.keeper)
+            index = mob_proto_of(g, shop.keeper)
             assert index is not None
             keeper = index.vnum.value
         for i, default in enumerate(("%s Ke?!",) * 5 + ("%s Ke?! %d?",) * 2):

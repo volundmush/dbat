@@ -116,7 +116,7 @@ PENDING: dict[str, tuple[str, str, Callable[..., object]]] = {}
 def roundtrip(g: GameWorld) -> None:
     """Saves what tools/roundtrip.cpp saves, as far as the savers are ported, in its order."""
     for i in range(g.top_of_p_table + 1):  # every player, with their script variables and aliases
-        pc = Character()
+        pc = Character(g)
         clear_char(pc)
         pc.player_specials = player_special_data()
         pos = load_char(g, g.player_table[i].name, pc)

@@ -17,7 +17,7 @@ from __future__ import annotations
 from dbat.consts import ADMLVL_BUILDER, CUR_ZONE_VERSION, LOG_BRF, NO_ARG, SL_ZON, ZON_PREFIX
 from dbat.dg.dg_scripts import find_trigger
 from dbat.entities import Zone
-from dbat.entities.character_utils import mob_index_of, mob_proto_of
+from dbat.entities.character_utils import mob_proto_of
 from dbat.io.reader import ascii_flags, fields, scan_ints, text_reader
 from dbat.io.writer import text_writer
 from dbat.olc.genolc import flag_letters, genolc_zone_bottom, in_save_list, remove_from_save_list
@@ -59,7 +59,7 @@ def read_zone_file(g: GameWorld, reader: text_reader) -> None:
     if expected == 0:
         raise reader.fail("the file holds no zone commands, not even the 'S' that ends them")
 
-    zone = Zone()
+    zone = Zone(g)
     version = 1
 
     line = reader.line()
@@ -186,8 +186,8 @@ def read_zone_file(g: GameWorld, reader: text_reader) -> None:
 def _obj(g: GameWorld, n: int) -> tuple[int, str]:
     """An object's vnum and short description, for a saved command (the C++ assumes it exists: renum_zone_table()
     disabled any command whose didn't)."""
-    index = g.obj_index.find(obj_vnum(n))
-    proto = g.obj_proto.find(obj_vnum(n))
+    index = g.object_prototypes.find(obj_vnum(n))
+    proto = g.object_prototypes.find(obj_vnum(n))
     assert index is not None and proto is not None
     return index.vnum.value, proto.short_description
 
@@ -223,7 +223,7 @@ def save_zone(g: GameWorld, zone: Zone | None) -> bool:
         comment = ""
         match letter:
             case "M":
-                index = mob_index_of(g, mob_vnum(cmd.arg1))
+                index = mob_proto_of(g, mob_vnum(cmd.arg1))
                 proto = mob_proto_of(g, mob_vnum(cmd.arg1))
                 assert index is not None and proto is not None
                 arg1, arg2, arg3, arg4, arg5 = index.vnum.value, cmd.arg2, cmd.arg3, cmd.arg4, cmd.arg5

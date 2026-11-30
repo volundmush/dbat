@@ -7,7 +7,7 @@ import os
 from dbat.consts import SCRIPT_VARS_FILE
 from dbat.db.fileop import player_path
 from dbat.dg.dg_event import event_cancel
-from dbat.entities import Character, Object, Room
+from dbat.entities import Character, MobTemplate, Object, ObjectTemplate, Room
 from dbat.structs import GameWorld, Trigger, script_data
 from dbat.util.log import mud_log
 
@@ -27,7 +27,7 @@ def dg_ensure_script(slot: script_data | None) -> script_data:
     return slot if slot is not None else script_data()
 
 
-def copy_proto_script(source: Character | Object | Room, dest: Character | Object | Room) -> None:
+def copy_proto_script(source: MobTemplate | ObjectTemplate | Room, dest: MobTemplate | ObjectTemplate | Room) -> None:
     """source and dest are of the same kind: dest gets a copy of source's proto_script."""
     dest.proto_script = list(source.proto_script)
 

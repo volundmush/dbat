@@ -622,7 +622,7 @@ def do_whois(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         send_to_char(g, ch, "Who?\r\n")
         return
 
-    victim = Character()
+    victim = Character(g)
     clear_char(victim)
     victim.player_specials = player_special_data()
     if load_char(g, argument, victim) < 0:

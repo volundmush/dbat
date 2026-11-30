@@ -63,7 +63,7 @@ from dbat.entities.character_utils import (
     char_is_npc,
     getCurPL,
     getEffMaxPL,
-    mob_index_of,
+    mob_proto_of,
 )
 from dbat.entities.extract import extract_obj
 from dbat.entities.flags import has_flag, set_flag
@@ -119,7 +119,7 @@ def mobile_activity(g: GameWorld) -> None:
 
         # Examine call for special procedure
         if has_flag(ch, MobFlag.SPEC) and not g.no_specials:
-            index = nn(mob_index_of(g, char_get_nr(ch)))
+            index = nn(mob_proto_of(g, char_get_nr(ch)))
             if index.func is None:
                 mud_log(str_format("SYSERR: {} (#{:d}): Attempting to call non-existing mob function.",
                                    char_get_name(ch), raw_or_none(char_get_mob_vnum(g, ch))))  # fmt: skip

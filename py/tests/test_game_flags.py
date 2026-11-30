@@ -61,9 +61,11 @@ def test_entity_flags() -> None:
     from dbat.consts import AffFlag, ExtraFlag, PlayerFlag, RoomFlag
     from dbat.entities import Character, Object, Room
     from dbat.entities.flags import has_flag, set_flag, toggle_flag
+    from dbat.entities.game_world import game_world_create
     from dbat.structs import player_special_data
 
-    ch, obj = Character(), Object()
+    g = game_world_create()
+    ch, obj = Character(g), Object(g)
     set_flag(ch, AffFlag.BLIND)
     set_flag(obj, AffFlag.BLIND)  # the same family, an object's own field
     assert has_flag(ch, AffFlag.BLIND) and AffFlag.BLIND in ch.affected_by and AffFlag.BLIND in obj.bitvector
@@ -79,7 +81,7 @@ def test_entity_flags() -> None:
 
     assert not has_flag(None, RoomFlag.DARK)  # no room: no flags, and setting does nothing
     set_flag(None, RoomFlag.DARK)
-    room = Room()
+    room = Room(g)
     set_flag(room, RoomFlag.DARK)
     assert has_flag(room, RoomFlag.DARK)
     with pytest.raises(TypeError):

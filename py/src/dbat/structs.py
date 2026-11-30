@@ -27,7 +27,7 @@ from dbat.registry import id_list, id_table, vnum_table
 from dbat.skills import Ability, Skill
 from dbat.util.formatting import Char
 from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, room_vnum, shop_vnum, trig_vnum, zone_vnum
-lazy from dbat.entities import Character, Guild, Object, Room, Shop, Zone
+lazy from dbat.entities import Character, Guild, MobPrototype, Object, ObjectPrototype, Room, Shop, Zone
 
 __all__ = [
     "SIZEOF",
@@ -68,10 +68,8 @@ __all__ = [
     "house_control_rec",
     "mail_letter",
     "mapstruct",
-    "mob_index_data",
     "mob_special_data",
     "obj_affected_type",
-    "obj_index_data",
     "obj_spellbook_spell",
     "output_buffer",
     "pclean_criteria_data",
@@ -1006,32 +1004,24 @@ class save_list_data:
 class GameWorld:
     """dbat/game_world.hpp"""
 
-    rooms: vnum_table[room_vnum, Room] = field(default_factory=lambda: vnum_table[room_vnum, Room](Room))
+    rooms: vnum_table[room_vnum, Room] = field(init=False)  # the entity tables: made in __post_init__, for the world
     characters: id_table[Character] = field(default_factory=lambda: id_table[Character]())
     objects: id_table[Object] = field(default_factory=lambda: id_table[Object]())
     extracted_objects: list[Object | None] = field(default_factory=lambda: [])
     affect_list: id_table[Character] = field(default_factory=lambda: id_table[Character]())
     combat_list: id_table[Character] = field(default_factory=lambda: id_table[Character]())
-    mob_index: vnum_table[mob_vnum, mob_index_data] = field(
-        default_factory=lambda: vnum_table[mob_vnum, mob_index_data](mob_index_data)
-    )
-    mob_proto: vnum_table[mob_vnum, Character] = field(
-        default_factory=lambda: vnum_table[mob_vnum, Character](Character)
-    )
+    mob_prototypes: vnum_table[mob_vnum, MobPrototype] = field(init=False)  # with what the C++'s mob_index held
     max_mob_id: int = 0
-    obj_index: vnum_table[obj_vnum, obj_index_data] = field(
-        default_factory=lambda: vnum_table[obj_vnum, obj_index_data](obj_index_data)
-    )
-    obj_proto: vnum_table[obj_vnum, Object] = field(default_factory=lambda: vnum_table[obj_vnum, Object](Object))
+    object_prototypes: vnum_table[obj_vnum, ObjectPrototype] = field(init=False)  # with what the C++'s obj_index held
     max_obj_id: int = 0
     obj_unique_hash_pools: object | None = None
     mob_specials_used: int = 0
     number_of_assassins: int = 0
     xap_objs: bool = False
-    zones: vnum_table[zone_vnum, Zone] = field(default_factory=lambda: vnum_table[zone_vnum, Zone](Zone))
+    zones: vnum_table[zone_vnum, Zone] = field(init=False)
     reset_q: list[zone_vnum] = field(default_factory=lambda: [])
-    shops: vnum_table[shop_vnum, Shop] = field(default_factory=lambda: vnum_table[shop_vnum, Shop](Shop))
-    guilds: vnum_table[guild_vnum, Guild] = field(default_factory=lambda: vnum_table[guild_vnum, Guild](Guild))
+    shops: vnum_table[shop_vnum, Shop] = field(init=False)
+    guilds: vnum_table[guild_vnum, Guild] = field(init=False)
     cmd_say: int = 0
     cmd_tell: int = 0
     cmd_emote: int = 0
@@ -1178,6 +1168,15 @@ class GameWorld:
     extractions_pending: int = 0
     zone_update_timer: int = 0
 
+    def __post_init__(self) -> None:
+        """The entity tables, whose entities are made knowing this world."""
+        self.rooms = vnum_table[room_vnum, Room](lambda: Room(self))
+        self.mob_prototypes = vnum_table[mob_vnum, MobPrototype](lambda: MobPrototype(self))
+        self.object_prototypes = vnum_table[obj_vnum, ObjectPrototype](lambda: ObjectPrototype(self))
+        self.zones = vnum_table[zone_vnum, Zone](lambda: Zone(self))
+        self.shops = vnum_table[shop_vnum, Shop](lambda: Shop(self))
+        self.guilds = vnum_table[guild_vnum, Guild](lambda: Guild(self))
+
 
 @dataclass(slots=True, eq=False)
 class player_index_element:
@@ -1226,26 +1225,6 @@ class social_messg:
     others_auto: str | None = None
     char_obj_found: str | None = None
     others_obj_found: str | None = None
-
-
-@dataclass(slots=True, eq=False)
-class obj_index_data:
-    """dbat/index.hpp"""
-
-    vnum: obj_vnum = obj_vnum(0)
-    number: int = 0
-    func: object | None = None
-    proto: Trigger | None = None
-
-
-@dataclass(slots=True, eq=False)
-class mob_index_data:
-    """dbat/index.hpp"""
-
-    vnum: mob_vnum = mob_vnum(0)
-    number: int = 0
-    func: object | None = None
-    proto: Trigger | None = None
 
 
 @dataclass(slots=True, eq=False)

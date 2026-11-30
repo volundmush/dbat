@@ -312,7 +312,7 @@ def do_oasis_redit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd:
             return
 
     d = nn(char_get_desc(ch))
-    editor = room_editor()
+    editor = room_editor(g)
     open_session(g, d, editor, "do_oasis_redit")
 
     editor.zone = find_zone(g, zone_vnum(number)) if save else find_zone_by_thing(g, number)
@@ -351,7 +351,7 @@ def do_oasis_oedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd:
             return
 
     d = nn(char_get_desc(ch))
-    editor = object_editor()
+    editor = object_editor(g)
     open_session(g, d, editor, "do_oasis")
     editor.zone = zone_to_edit(g, ch, number, save)
     if editor.zone is None:
@@ -403,7 +403,7 @@ def do_oasis_medit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd:
             return
 
     d = nn(char_get_desc(ch))
-    editor = mob_editor()
+    editor = mob_editor(g)
     open_session(g, d, editor, "do_oasis_medit")
     editor.zone = zone_to_edit(g, ch, number, save)
     if editor.zone is None:
@@ -460,7 +460,7 @@ def do_oasis_zedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd:
             return
 
     d = nn(char_get_desc(ch))
-    editor = zone_editor()
+    editor = zone_editor(g)
     open_session(g, d, editor, "do_oasis_zedit")
     zone = editor.zone = zone_to_edit(g, ch, number, save)
     if zone is None:
@@ -495,7 +495,7 @@ def do_oasis_sedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd:
             return
 
     d = nn(char_get_desc(ch))
-    editor = shop_editor()
+    editor = shop_editor(g)
     open_session(g, d, editor, "do_oasis_sedit")
     zone = editor.zone = zone_to_edit(g, ch, number, save)
     if zone is None:
@@ -527,7 +527,7 @@ def do_oasis_gedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd:
             return
 
     d = nn(char_get_desc(ch))
-    editor = guild_editor()
+    editor = guild_editor(g)
     open_session(g, d, editor, "do_oasis_gedit")
     # quirk: even "gedit save <zone>" finds the zone holding vnum <zone>, not zone <zone>
     zone = editor.zone = zone_to_edit(g, ch, number, False)

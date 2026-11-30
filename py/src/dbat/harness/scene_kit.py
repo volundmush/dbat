@@ -301,14 +301,13 @@ def exit_to(g: GameWorld, dir_: int, to: room_vnum | None, description: str = ""
 def renumber(g: GameWorld, obj: Object, vnum: obj_vnum) -> None:
     """Gives obj the vnum of something the fixture world doesn't have, with an index and a bare prototype made for
     it."""
-    from dbat.entities.objects import obj_index_of
+    from dbat.entities.objects import obj_proto_of
 
-    index = g.obj_index.find(vnum)
+    index = g.object_prototypes.find(vnum)
     if index is None:
-        index = g.obj_index.emplace(vnum)
-        index.vnum = vnum
-        g.obj_proto.emplace(vnum).item_number = vnum
-    old = obj_index_of(g, obj.item_number)
+        index = g.object_prototypes.emplace(vnum)
+        index.item_number = vnum
+    old = obj_proto_of(g, obj.item_number)
     assert old is not None
     old.number -= 1
     index.number += 1
@@ -608,7 +607,7 @@ def stock(g: GameWorld, vnums: list[obj_vnum]) -> None:
     from dbat.entities.extract import extract_obj
 
     for vnum in vnums:
-        if g.obj_index.find(vnum) is not None:
+        if g.object_prototypes.find(vnum) is not None:
             continue
         spare = _obj(g, 70)
         renumber(g, spare, vnum)
@@ -618,16 +617,13 @@ def stock(g: GameWorld, vnums: list[obj_vnum]) -> None:
 def mob_stock(g: GameWorld, vnum: mob_vnum) -> None:
     """... with a mob prototype of this vnum, copied from the critter's."""
     from dbat.entities.character_utils import mob_proto_of
-    from dbat.entities.characters import char_assign
 
     if mob_proto_of(g, vnum) is not None:
         return
-    index = g.mob_index.emplace(vnum)
-    index.vnum = vnum
-    proto = g.mob_proto.emplace(vnum)
+    proto = g.mob_prototypes.emplace(vnum)
     critter = mob_proto_of(g, mob_vnum(310))
     assert critter is not None
-    char_assign(proto, critter)
+    proto.copy_template(critter)
     proto.nr = vnum
 
 

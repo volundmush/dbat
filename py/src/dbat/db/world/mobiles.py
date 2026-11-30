@@ -27,7 +27,6 @@ from dbat.consts import (
     MIN_LANGUAGES,
     MOB_PREFIX,
     NUM_SIZES,
-    NUM_WEARS,
     SIZE_UNDEFINED,
     SKILL_LANG_COMMON,
     SL_MOB,
@@ -44,7 +43,7 @@ from dbat.db.world.load_rules import (
     not_dead_yet_cleared,
 )
 from dbat.dg.dg_db_scripts import dg_attach_proto_trigger
-from dbat.entities import Character, Zone
+from dbat.entities import Character, MobPrototype, MobTemplate, Zone
 from dbat.entities.affect import affect_checked_specific, affect_is_loadable, affect_to_char
 from dbat.entities.character_utils import (
     char_get_name,
@@ -53,7 +52,7 @@ from dbat.entities.character_utils import (
     getCurKI,
     getCurPL,
     getCurST,
-    mob_index_of,
+    mob_proto_of,
 )
 from dbat.entities.characters import clear_char, mob_stats
 from dbat.entities.flags import set_flag
@@ -107,7 +106,7 @@ class _espec:
 
     keyword: str
     read: Callable[[GameWorld, Character, str, int], None] | None
-    write: Callable[[Character], int | None] | None
+    write: Callable[[MobTemplate], int | None] | None
 
 
 def _set_size(g: GameWorld, m: Character, v: str, n: int) -> None:
@@ -125,7 +124,7 @@ def _set_abil(name: str) -> Callable[[GameWorld, Character, str, int], None]:
     return read
 
 
-def _get_abil(name: str) -> Callable[[Character], int | None]:
+def _get_abil(name: str) -> Callable[[MobTemplate], int | None]:
     # quirk: the abilities are read into the real ones and written from the affected ones
     return lambda m: _unless_zero(getattr(m.aff_abils, name))
 
@@ -255,18 +254,17 @@ def _read_especs(reader: text_reader, g: GameWorld, mob: Character, vnum: mob_vn
 
 
 def _read_mob(g: GameWorld, reader: text_reader, vnum: mob_vnum) -> None:
-    if g.mob_index.find(vnum) is not None:
+    if g.mob_prototypes.find(vnum) is not None:
         raise reader.fail(f"mob #{vnum.value:d} is defined twice")
-    index = g.mob_index.emplace(vnum)
-    mob = g.mob_proto.emplace(vnum)
-    index.vnum = vnum
-    index.number = 0
-    index.func = None
-
+    proto = g.mob_prototypes.emplace(vnum)
+    clear_char(proto)
+    proto.nr = vnum
+    proto.number = 0
+    proto.func = None
+    # read into a character, with the code that works on characters, then kept as the prototype's template
+    mob = Character(g)
     clear_char(mob)
     mob.nr = vnum
-    mob.desc = None
-    mob.player_specials = None  # no player_specials is what makes a character an NPC
 
     what = f"mob vnum {vnum.value:d}"
     text = [reader.tilde_string(what) for _ in range(4)]  # aliases, short, long and detailed descriptions
@@ -313,17 +311,16 @@ def _read_mob(g: GameWorld, reader: text_reader, vnum: mob_vnum) -> None:
         dg_attach_proto_trigger(g, reader.line() or "", mob)
 
     char_reset_aff_abils(mob)
-    for i in range(NUM_WEARS):
-        mob.equipment[i] = None
+    proto.copy_template(mob)
 
 
 def read_mob_file(g: GameWorld, reader: text_reader) -> None:
     read_records(reader, "mob", lambda r, vnum: _read_mob(g, r, mob_vnum(vnum)))
 
 
-def check_mobile_strings(g: GameWorld, mob: Character) -> None:
+def check_mobile_strings(g: GameWorld, mob: MobTemplate) -> None:
     """A prototype with an empty string gets "An undefined string." in its place, logged."""
-    index = mob_index_of(g, mob.nr)
+    index = mob_proto_of(g, mob.nr)
     assert index is not None
     for field, what in (
         ("long_descr", "long description"),
@@ -336,8 +333,11 @@ def check_mobile_strings(g: GameWorld, mob: Character) -> None:
             setattr(mob, field, "An undefined string.")
 
 
-def _write_mob(g: GameWorld, out: text_writer, vnum: mob_vnum, mob: Character) -> None:
+def _write_mob(g: GameWorld, out: text_writer, vnum: mob_vnum, mob: MobPrototype) -> None:
     check_mobile_strings(g, mob)
+    # its points are worked out as a character's would be: one made from it (a prototype has none of the rest)
+    made = Character(g)
+    made.from_prototype(mob)
     ldesc = mob.long_descr.replace("\r", "")
     ddesc = mob.description.replace("\r", "")
     out.write(f"#{vnum.value:d}\n{mob.name}~\n{mob.short_descr}~\n{ldesc}~\n{ddesc}~\n")
@@ -347,7 +347,7 @@ def _write_mob(g: GameWorld, out: text_writer, vnum: mob_vnum, mob: Character) -
     out.write(
         f"{' '.join(flags)} {mob.alignment:d} E\n"
         f"{mob.race_level:d} {mob.accuracy_mod:d} {10 - mob.armor // 10:d} "
-        f"{getCurPL(g, mob):d}d{getCurKI(g, mob):d}+{getCurST(g, mob):d} "
+        f"{getCurPL(g, made):d}d{getCurKI(g, made):d}+{getCurST(g, made):d} "
         f"{mob.mob_specials.damnodice:d}d{mob.mob_specials.damsizedice:d}+0\n"
         f"{mob.gold:d} 0 {mob.race.id:d} {mob.sensei.id:d}\n"
         f"{mob.position:d} {mob.mob_specials.default_pos:d} {mob.sex:d}\n"
@@ -366,8 +366,8 @@ def save_mobiles(g: GameWorld, zone: Zone | None) -> bool:
         mud_log("SYSERR: no zone given.")
         return False
     out = text_writer(f"{MOB_PREFIX}{zone.number.value:d}.mob")
-    for vnum in g.mob_proto.vnums_in(mob_vnum(genolc_zone_bottom(g, zone)), mob_vnum(zone.top)):
-        mob = g.mob_proto.find(vnum)
+    for vnum in g.mob_prototypes.vnums_in(mob_vnum(genolc_zone_bottom(g, zone)), mob_vnum(zone.top)):
+        mob = g.mob_prototypes.find(vnum)
         if mob is not None:
             _write_mob(g, out, vnum, mob)
     out.write("$\n")

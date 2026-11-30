@@ -54,7 +54,7 @@ from dbat.consts import (
 from dbat.db.world.mobiles import save_mobiles
 from dbat.dg.dg_db_scripts import assign_triggers
 from dbat.dg.dg_handler import copy_proto_script, extract_script
-from dbat.entities import Character, Zone
+from dbat.entities import Character, MobPrototype, Zone
 from dbat.entities.accessors import (
     char_get_accuracy_mod,
     char_get_alias,
@@ -273,11 +273,11 @@ _CONTEXTS = {
 class mob_editor(olc_session):
     """The mob editor: a copy of a mobile prototype, put into the world on saving"""
 
-    def __init__(self) -> None:
+    def __init__(self, g: GameWorld) -> None:
         self.asking = _MAIN_MENU
         self.vnum = mob_vnum(0)
         self.zone: Zone | None = None
-        self.mob = Character()
+        self.mob = Character(g)
         self.has_mob = False  # whether there's a mob to free
         self.changed = False
         self.text: _text_field | None = None
@@ -296,7 +296,7 @@ class mob_editor(olc_session):
         log_stops_editing(g, d, nn(self.zone).number)
 
     def edit_new(self, g: GameWorld) -> None:
-        mob = Character()
+        mob = Character(g)
         clear_char(mob)
         mob.sex = SEX_MALE
         mob.sensei = Sensei.COMMONER
@@ -322,10 +322,10 @@ class mob_editor(olc_session):
         self.has_mob = True
         self.script.triggers.clear()
 
-    def edit_copy_of(self, g: GameWorld, proto: Character) -> None:
+    def edit_copy_of(self, g: GameWorld, proto: MobPrototype) -> None:
         """The prototype's copy to edit: its triggers go to the script editor, and it has none of its own"""
         self.release(g)
-        self.mob = Character()
+        self.mob = Character(g)
         copy_mobile(g, self.mob, proto)
         self.has_mob = True
         self.script.triggers = list(self.mob.proto_script)

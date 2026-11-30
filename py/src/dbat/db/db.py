@@ -292,10 +292,10 @@ def renum_zone_table(g: GameWorld) -> None:
     """Each reset command whose mob, object, room or trigger doesn't exist is disabled (made "*")."""
 
     def mob(n: int) -> int:
-        return n if g.mob_proto.find(mob_vnum(n)) is not None else NO_ARG
+        return n if g.mob_prototypes.find(mob_vnum(n)) is not None else NO_ARG
 
     def obj(n: int) -> int:
-        return n if g.obj_proto.find(obj_vnum(n)) is not None else NO_ARG
+        return n if g.object_prototypes.find(obj_vnum(n)) is not None else NO_ARG
 
     def room(n: int) -> int:
         return n if g.rooms.find(room_vnum(n)) is not None else NO_ARG

@@ -27,13 +27,13 @@ from dbat.consts import (
     WearFlag,
     ZoneFlag,
 )
-from dbat.entities import Character, Object, Room, Zone
+from dbat.entities import Character, MobPrototype, MobTemplate, Object, ObjectPrototype, ObjectTemplate, Room, Zone
 from dbat.flags import GameFlag
 from dbat.structs import room_direction_data
 
 __all__ = ["Entity", "has_flag", "set_flag", "toggle_flag"]
 
-type Entity = Character | Object | Room | room_direction_data | Zone
+type Entity = MobTemplate | ObjectTemplate | Room | room_direction_data | Zone
 
 
 class _Field(Protocol):
@@ -100,17 +100,17 @@ class _MobFlags:
     """An NPC's mob flags; a player has none, but setting ISNPC on one writes player_flags' bit of that number (quirk:
     they were one bit of act once; nothing sets it on a player today)."""
 
-    def has(self, ch: Character, flag: MobFlag) -> bool:
+    def has(self, ch: MobTemplate, flag: MobFlag) -> bool:
         from dbat.entities.character_utils import char_is_npc
 
         return char_is_npc(ch) and flag in ch.mob_flags
 
-    def set(self, ch: Character, flag: MobFlag, on: bool) -> None:
+    def set(self, ch: MobTemplate, flag: MobFlag, on: bool) -> None:
         from dbat.entities.character_utils import char_is_npc
 
         if char_is_npc(ch):
             ch.mob_flags = ch.mob_flags.with_flag(flag, on)
-        elif flag is MobFlag.ISNPC and ch.player_specials is not None:
+        elif flag is MobFlag.ISNPC and isinstance(ch, Character) and ch.player_specials is not None:
             ch.player_specials.player_flags = ch.player_specials.player_flags.with_bit(MobFlag.ISNPC.bit, on)
 
     def toggle(self, ch: Character, flag: MobFlag) -> bool:
@@ -121,18 +121,18 @@ class _MobFlags:
 class _ContainerFlags:
     """A container's flags, kept in its value array."""
 
-    def has(self, obj: Object, flag: ContainerFlag) -> bool:
+    def has(self, obj: ObjectTemplate, flag: ContainerFlag) -> bool:
         from dbat.entities.object_utils import obj_container_flags
 
         return flag in obj_container_flags(obj)
 
-    def set(self, obj: Object, flag: ContainerFlag, on: bool) -> None:
+    def set(self, obj: ObjectTemplate, flag: ContainerFlag, on: bool) -> None:
         from dbat.entities.object_utils import obj_container_flags
         from dbat.entities.relocate import obj_set_container_flags
 
         obj_set_container_flags(obj, obj_container_flags(obj).with_flag(flag, on))
 
-    def toggle(self, obj: Object, flag: ContainerFlag) -> bool:
+    def toggle(self, obj: ObjectTemplate, flag: ContainerFlag) -> bool:
         from dbat.entities.object_utils import obj_container_flags
         from dbat.entities.relocate import obj_set_container_flags
 
@@ -153,10 +153,18 @@ _FIELDS: dict[tuple[type, type[GameFlag]], _Field] = {
     (Character, PlayerFlag): _PlayerFlags(),
     (Character, PrefFlag): _Prefs(),
     (Character, MobFlag): _MobFlags(),
+    # a mob prototype has a mob's affects and flags (template fields)
+    (MobPrototype, AffFlag): _Attr("affected_by"),
+    (MobPrototype, MobFlag): _MobFlags(),
     (Object, AffFlag): _Attr("bitvector"),
     (Object, ExtraFlag): _Attr("extra_flags"),
     (Object, WearFlag): _Attr("wear_flags"),
     (Object, ContainerFlag): _ContainerFlags(),
+    # a prototype has an object's flags (they're template fields)
+    (ObjectPrototype, AffFlag): _Attr("bitvector"),
+    (ObjectPrototype, ExtraFlag): _Attr("extra_flags"),
+    (ObjectPrototype, WearFlag): _Attr("wear_flags"),
+    (ObjectPrototype, ContainerFlag): _ContainerFlags(),
     (Room, RoomFlag): _Attr("room_flags"),
     (room_direction_data, ExitFlag): _Attr("exit_info"),
     (Zone, ZoneFlag): _Attr("zone_flags"),

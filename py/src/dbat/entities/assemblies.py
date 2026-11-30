@@ -101,7 +101,7 @@ def assemblyAddComponent(g: GameWorld, v: obj_vnum, component: obj_vnum, extract
     if a is None:
         mud_log("SYSERR: assemblyAddComponent(): Invalid 'lVnum' #{:d}.", v)
         return False
-    if g.obj_proto.find(component) is None:
+    if g.object_prototypes.find(component) is None:
         mud_log("SYSERR: assemblyAddComponent(): Invalid 'lComponentVnum' #{:d}.", component)
         return False
     a.pComponents.append(component_data(bExtract=extract, bInRoom=in_room, lVnum=component))

@@ -1290,7 +1290,7 @@ def do_set(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
         vict = found
     else:
         # try to load the player off disk
-        vict = Character()
+        vict = Character(g)
         clear_char(vict)
         vict.player_specials = player_special_data()
         player_i = load_char(g, name, vict)

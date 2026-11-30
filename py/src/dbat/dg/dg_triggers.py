@@ -639,7 +639,7 @@ def load_mtrigger(g: GameWorld, ch: Character) -> None:
     r = _fire(g, ch, _bits(MobTrig.LOAD), _ready_and_chance(g), _no_vars, _stop_at_first)
     # recursed beyond reasonable depth: make sure this mob is the last one in the load chain
     if r is not None and r.value == SCRIPT_ERROR_CODE and ch.nr is not None:
-        proto = g.mob_proto.find(ch.nr)
+        proto = g.mob_prototypes.find(ch.nr)
         assert proto is not None
         proto.proto_script.clear()
 
@@ -868,7 +868,7 @@ def load_otrigger(g: GameWorld, obj: Object) -> bool:
         return False
     # recursed beyond reasonable depth: make sure this object is the last one in the load chain
     if r.value == SCRIPT_ERROR_CODE and obj.item_number is not None:
-        proto = g.obj_proto.find(obj.item_number)
+        proto = g.object_prototypes.find(obj.item_number)
         assert proto is not None
         proto.proto_script.clear()
     return True

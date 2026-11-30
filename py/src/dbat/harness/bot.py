@@ -269,8 +269,8 @@ def _equip_bot(g: GameWorld, ch: Character, kit: int) -> None:
         set_flag(ch, nn(PrefFlag.from_bit(_roll(state, PrefFlag.count()))), True)
     restore(g, ch, False)
     for _ in range(_roll(state, 8) + 2):
-        vnums = g.obj_proto.vnums()
-        n = _roll(state, g.obj_proto.size())
+        vnums = g.object_prototypes.vnums()
+        n = _roll(state, g.object_prototypes.size())
         obj_to_char(g, read_object(g, vnums[n]) if n < len(vnums) else None, ch)
     char_from_room(g, ch)
     char_to_room(g, ch, g.rooms.nth(_roll(state, g.rooms.size())))
@@ -442,7 +442,7 @@ def _restart(g: GameWorld, before: dict[str, bytes], out: list[str]) -> None:
             with open(index, "wb") as f:
                 f.write(b"\n".join(kept))
     for i in range(g.top_of_p_table + 1):
-        pc = Character()
+        pc = Character(g)
         clear_char(pc)
         pc.player_specials = player_special_data()
         position = load_char(g, g.player_table[i].name, pc)

@@ -108,7 +108,7 @@ from dbat.db.boards import create_new_board, locate_board, save_board
 from dbat.db.world.objects import save_objects
 from dbat.dg.dg_db_scripts import assign_triggers
 from dbat.dg.dg_handler import copy_proto_script, extract_script
-from dbat.entities import Object, Zone
+from dbat.entities import Object, ObjectPrototype, Zone
 from dbat.entities.accessors import (
     char_get_admlevel,
     char_get_invis_level,
@@ -508,11 +508,11 @@ _CONTEXTS = {
 
 
 class object_editor(olc_session):
-    def __init__(self) -> None:
+    def __init__(self, g: GameWorld) -> None:
         self.asking = _MAIN_MENU
         self.vnum = obj_vnum(0)
         self.zone: Zone | None = None
-        self.obj = Object()
+        self.obj = Object(g)
         self.changed = False
         self.individual = False  # iedit: the object is one in the game
         self.individual_id = 0  # which, by id
@@ -547,7 +547,7 @@ class object_editor(olc_session):
         self.script.triggers.clear()
         self.changed = False
 
-    def edit_copy_of(self, g: GameWorld, proto: Object) -> None:
+    def edit_copy_of(self, g: GameWorld, proto: ObjectPrototype) -> None:
         """The prototype's copy to edit: its triggers go to the script editor, and it has none of its own"""
         copy_object(g, self.obj, proto)
         self.script.triggers = list(self.obj.proto_script)
@@ -769,7 +769,7 @@ class object_editor(olc_session):
             extract_script(g, live)
             live.script = None
 
-        was = Object()
+        was = Object(g)
         obj_assign(was, live)
         obj_assign(live, self.obj)
         live.in_room = was.in_room
@@ -1085,7 +1085,7 @@ def start_iedit(g: GameWorld, d: descriptor_data, k: Object) -> None:
     """The end of do_iedit(): a private copy of k, as oedit makes, which isn't in the game and has no script; quirk:
     its number shows as 0"""
     ch = nn(d.character)
-    editor = object_editor()
+    editor = object_editor(g)
     open_session(g, d, editor, "")
     set_flag(k, ExtraFlag.UNIQUE_SAVE, True)
     set_flag(ch, PlayerFlag.WRITING, True)

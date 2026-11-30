@@ -314,7 +314,7 @@ def _audit_index_counts(g: GameWorld, a: _audit) -> None:
     """The index counts how many of each thing exist, and zone resets and limits go by it."""
     vnums = sorted(obj.item_number.value for _, obj in g.objects.visit() if obj.item_number is not None)
     i = 0
-    for r, index in g.obj_index.visit():
+    for r, index in g.object_prototypes.visit():
         found = 0
         while i < len(vnums) and vnums[i] < r.value:
             a.problem("object: prototype {:d} doesn't exist", vnums[i])
@@ -330,7 +330,7 @@ def _audit_index_counts(g: GameWorld, a: _audit) -> None:
 
     mobs = sorted(ch.nr.value for _, ch in g.characters.visit() if char_is_npc(ch) and ch.nr is not None)
     i = 0
-    for r, mindex in g.mob_index.visit():
+    for r, mindex in g.mob_prototypes.visit():
         found = 0
         while i < len(mobs) and mobs[i] < r.value:
             a.problem("mob: prototype {:d} doesn't exist", mobs[i])

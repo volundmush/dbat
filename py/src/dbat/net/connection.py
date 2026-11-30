@@ -143,7 +143,7 @@ def set_empty_account(d: descriptor_data) -> None:
 
 def _set_color(g: GameWorld, d: descriptor_data) -> None:
     if d.character is None:
-        ch = Character()
+        ch = Character(g)
         clear_char(ch)
         ch.player_specials = player_special_data()
         d.character = ch

@@ -35,7 +35,7 @@ from dbat.consts import (
 from dbat.dg.dg_db_scripts import assign_triggers
 from dbat.dg.dg_handler import copy_proto_script
 from dbat.dg.dg_lookup import char_register, dg_new_mob_uid
-from dbat.entities import Character
+from dbat.entities import Character, MobPrototype
 from dbat.entities.accessors import (
     char_get_admlevel,
     char_get_exp,
@@ -88,7 +88,6 @@ from dbat.entities.character_utils import (
     char_set_skills_base,
     char_set_skills_mod,
     char_set_speaking,
-    mob_index_of,
     mob_proto_of,
 )
 from dbat.entities.flags import has_flag, set_flag
@@ -116,13 +115,14 @@ __all__ = [
 ]
 
 
-def clear_char(ch: Character) -> None:
-    """ch with each field's initial value, then nowhere, standing and of no size."""
+def clear_char(ch: Character | MobPrototype) -> None:
+    """ch with each field's initial value, then standing and of no size, and of no prototype (a character also
+    nowhere)."""
+    if isinstance(ch, Character):
+        ch.clear()
+        return
     reset(ch)
-    ch.in_room = None
-    ch.pfilepos = -1
     ch.nr = None
-    ch.was_in_room = None
     ch.position = POS_STANDING
     ch.mob_specials.default_pos = POS_STANDING
     ch.size = SIZE_UNDEFINED
@@ -289,15 +289,18 @@ def _times(n: int, f: float) -> int:
 
 def read_mobile(g: GameWorld, nr: mob_vnum) -> Character | None:
     """A new mob from the prototype nr, or None (logged) if there's no such prototype."""
-    i = nr
-    proto = mob_proto_of(g, i)
+    proto = mob_proto_of(g, nr)
     if proto is None:
         mud_log("WARNING: Mobile vnum {:d} does not exist in database.", nr)
         return None
+    return proto.spawn()
 
-    mob = Character()
-    clear_char(mob)
-    char_assign(mob, proto)
+
+def spawn_mobile(proto: MobPrototype) -> Character:
+    """MobPrototype.spawn(): a new mob made from proto, registered."""
+    g = proto.world
+    mob = Character(g)
+    mob.from_prototype(proto)
 
     if mob.race is Race.HOSHIJIN and char_get_sex(mob) == SEX_MALE:
         char_set_hairl(mob, 0)
@@ -457,9 +460,7 @@ def read_mobile(g: GameWorld, nr: mob_vnum) -> Character | None:
         set_flag(mob, MobFlag.RLEG, True)
         set_flag(mob, MobFlag.LLEG, True)
 
-    index = mob_index_of(g, i)
-    assert index is not None
-    index.number += 1
+    proto.number += 1
 
     char_set_id(mob, dg_new_mob_uid(g))
     char_register(g, mob)
@@ -562,7 +563,7 @@ def vnum_mobile(g: GameWorld, searchname: str, ch: Character) -> int:
     from dbat.systems.search import isname
 
     found = 0
-    for nr in g.mob_proto.vnums():
+    for nr in g.mob_prototypes.vnums():
         proto = nn(mob_proto_of(g, nr))
         if isname(searchname, proto.name):
             found += 1
@@ -571,7 +572,7 @@ def vnum_mobile(g: GameWorld, searchname: str, ch: Character) -> int:
                 ch,
                 "{:>3d}. [{:>5d}] {:<40} {}\r\n",
                 found,
-                raw_or_none(nn(mob_index_of(g, nr)).vnum),
+                raw_or_none(nn(mob_proto_of(g, nr)).vnum),
                 proto.short_descr,
                 "[TRIG]" if proto.proto_script else "",
             )

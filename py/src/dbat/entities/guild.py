@@ -5,13 +5,14 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from dbat.consts import TradeFlag
+from dbat.entities.entity import Entity
 from dbat.vnum import guild_vnum, mob_vnum
 
 __all__ = ["Guild"]
 
 
 @dataclass(slots=True, eq=False)
-class Guild:
+class Guild(Entity):
     """dbat/guild.hpp"""
 
     vnum: guild_vnum = guild_vnum(0)

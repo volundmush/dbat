@@ -12,16 +12,16 @@ __all__ = ["assign_mobiles", "assign_objects", "assign_rooms"]
 
 
 def _assign_mob(g: GameWorld, mob: mob_vnum, fn: SPECIAL) -> None:
-    index = g.mob_index.find(mob)
-    if g.mob_proto.find(mob) is not None and index is not None:
+    index = g.mob_prototypes.find(mob)
+    if g.mob_prototypes.find(mob) is not None and index is not None:
         index.func = fn
     elif not g.mini_mud:
         mud_log("SYSERR: Attempt to assign spec to non-existant mob #{:d}", mob)
 
 
 def _assign_obj(g: GameWorld, obj: obj_vnum, fn: SPECIAL) -> None:
-    index = g.obj_index.find(obj)
-    if g.obj_proto.find(obj) is not None and index is not None:
+    index = g.object_prototypes.find(obj)
+    if g.object_prototypes.find(obj) is not None and index is not None:
         index.func = fn
     elif not g.mini_mud:
         mud_log("SYSERR: Attempt to assign spec to non-existant obj #{:d}", obj)

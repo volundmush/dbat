@@ -31,7 +31,7 @@ from dbat.entities.character_utils import (
     send_to_char,
 )
 from dbat.entities.flags import has_flag
-from dbat.entities.objects import obj_index_of
+from dbat.entities.objects import obj_proto_of
 from dbat.entities.room_utils import room_of
 from dbat.net.messages import act, act_target
 from dbat.structs import GameWorld
@@ -92,7 +92,7 @@ def _command_pass(g: GameWorld, cmd: str, ch: Character) -> bool:
 
 
 def _obj_spec(g: GameWorld, obj: Object) -> object | None:
-    index = obj_index_of(g, obj.item_number)
+    index = obj_proto_of(g, obj.item_number)
     return index.func if index is not None else None
 
 

@@ -686,7 +686,7 @@ def do_mtransform(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: 
     # put the mob in the same room as ch so extract will work
     char_to_room(g, m, ch.in_room)
 
-    tmpmob = Character()
+    tmpmob = Character(g)
     char_assign(tmpmob, m)
     # tmpmob has copies of m's strings, so extracting m leaves them be
     tmpmob.id = ch.id

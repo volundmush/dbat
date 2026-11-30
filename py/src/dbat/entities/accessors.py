@@ -20,7 +20,7 @@ from dbat.consts import (
     TradeFlag,
     WearFlag,
 )
-from dbat.entities import Character, Guild, Object, Room, Shop, Zone
+from dbat.entities import Character, Guild, MobTemplate, Object, ObjectTemplate, Room, Shop, Zone
 from dbat.races import Race
 from dbat.registry import id_list
 from dbat.senseis import Sensei
@@ -64,15 +64,15 @@ def ps_or_log(ch: Character, field: str) -> player_special_data | None:
     return None
 
 
-def getBasePL(ch: Character) -> int:
+def getBasePL(ch: MobTemplate) -> int:
     return ch.basepl
 
 
-def getBaseKI(ch: Character) -> int:
+def getBaseKI(ch: MobTemplate) -> int:
     return ch.baseki
 
 
-def getBaseST(ch: Character) -> int:
+def getBaseST(ch: MobTemplate) -> int:
     return ch.basest
 
 
@@ -80,11 +80,11 @@ def getCurLFPercent(ch: Character) -> float:
     return ch.life
 
 
-def char_get_mob_flags(ch: Character) -> MobFlag:
+def char_get_mob_flags(ch: MobTemplate) -> MobFlag:
     return ch.mob_flags
 
 
-def char_get_affected_by(ch: Character) -> AffFlag:
+def char_get_affected_by(ch: MobTemplate) -> AffFlag:
     return ch.affected_by
 
 
@@ -108,11 +108,11 @@ def char_set_was_in_room(ch: Character, v: room_vnum | None) -> None:
     ch.was_in_room = v
 
 
-def char_get_pc_name(ch: Character) -> str:
+def char_get_pc_name(ch: MobTemplate) -> str:
     return ch.name
 
 
-def char_set_pc_name(ch: Character, v: str) -> None:
+def char_set_pc_name(ch: MobTemplate, v: str) -> None:
     ch.name = v
 
 
@@ -168,27 +168,27 @@ def char_set_admlevel(ch: Character, v: int) -> None:
     ch.admlevel = v
 
 
-def char_get_class_level(ch: Character) -> int:
+def char_get_class_level(ch: MobTemplate) -> int:
     return ch.level
 
 
-def char_set_class_level(ch: Character, v: int) -> None:
+def char_set_class_level(ch: MobTemplate, v: int) -> None:
     ch.level = v
 
 
-def char_get_level_adj(ch: Character) -> int:
+def char_get_level_adj(ch: MobTemplate) -> int:
     return ch.level_adj
 
 
-def char_set_level_adj(ch: Character, v: int) -> None:
+def char_set_level_adj(ch: MobTemplate, v: int) -> None:
     ch.level_adj = v
 
 
-def char_get_race_level(ch: Character) -> int:
+def char_get_race_level(ch: MobTemplate) -> int:
     return ch.race_level
 
 
-def char_set_race_level(ch: Character, v: int) -> None:
+def char_set_race_level(ch: MobTemplate, v: int) -> None:
     ch.race_level = v
 
 
@@ -200,7 +200,7 @@ def char_set_pfilepos(ch: Character, v: int) -> None:
     ch.pfilepos = v
 
 
-def char_get_race(ch: Character) -> Race:
+def char_get_race(ch: MobTemplate) -> Race:
     return ch.race
 
 
@@ -260,27 +260,27 @@ def char_set_hometown(ch: Character, v: room_vnum | None) -> None:
     ch.hometown = v
 
 
-def char_get_weight(ch: Character) -> int:
+def char_get_weight(ch: MobTemplate) -> int:
     return ch.weight
 
 
-def char_set_weight(ch: Character, v: int) -> None:
+def char_set_weight(ch: MobTemplate, v: int) -> None:
     ch.weight = v
 
 
-def char_get_height(ch: Character) -> int:
+def char_get_height(ch: MobTemplate) -> int:
     return ch.height
 
 
-def char_set_height(ch: Character, v: int) -> None:
+def char_set_height(ch: MobTemplate, v: int) -> None:
     ch.height = v
 
 
-def char_get_sex(ch: Character) -> int:
+def char_get_sex(ch: MobTemplate) -> int:
     return ch.sex
 
 
-def char_set_sex(ch: Character, v: int) -> None:
+def char_set_sex(ch: MobTemplate, v: int) -> None:
     ch.sex = v
 
 
@@ -324,59 +324,59 @@ def char_set_rdisplay(ch: Character, v: str) -> None:
     ch.rdisplay = v
 
 
-def char_get_aff_abils_str(ch: Character) -> int:
+def char_get_aff_abils_str(ch: MobTemplate) -> int:
     return ch.aff_abils.str
 
 
-def char_set_aff_abils_str(ch: Character, v: int) -> None:
+def char_set_aff_abils_str(ch: MobTemplate, v: int) -> None:
     ch.aff_abils.str = v
 
 
-def char_get_aff_abils_dex(ch: Character) -> int:
+def char_get_aff_abils_dex(ch: MobTemplate) -> int:
     return ch.aff_abils.dex
 
 
-def char_set_aff_abils_dex(ch: Character, v: int) -> None:
+def char_set_aff_abils_dex(ch: MobTemplate, v: int) -> None:
     ch.aff_abils.dex = v
 
 
-def char_get_aff_abils_intel(ch: Character) -> int:
+def char_get_aff_abils_intel(ch: MobTemplate) -> int:
     return ch.aff_abils.intel
 
 
-def char_set_aff_abils_intel(ch: Character, v: int) -> None:
+def char_set_aff_abils_intel(ch: MobTemplate, v: int) -> None:
     ch.aff_abils.intel = v
 
 
-def char_get_aff_abils_wis(ch: Character) -> int:
+def char_get_aff_abils_wis(ch: MobTemplate) -> int:
     return ch.aff_abils.wis
 
 
-def char_set_aff_abils_wis(ch: Character, v: int) -> None:
+def char_set_aff_abils_wis(ch: MobTemplate, v: int) -> None:
     ch.aff_abils.wis = v
 
 
-def char_get_aff_abils_con(ch: Character) -> int:
+def char_get_aff_abils_con(ch: MobTemplate) -> int:
     return ch.aff_abils.con
 
 
-def char_set_aff_abils_con(ch: Character, v: int) -> None:
+def char_set_aff_abils_con(ch: MobTemplate, v: int) -> None:
     ch.aff_abils.con = v
 
 
-def char_get_aff_abils_cha(ch: Character) -> int:
+def char_get_aff_abils_cha(ch: MobTemplate) -> int:
     return ch.aff_abils.cha
 
 
-def char_set_aff_abils_cha(ch: Character, v: int) -> None:
+def char_set_aff_abils_cha(ch: MobTemplate, v: int) -> None:
     ch.aff_abils.cha = v
 
 
-def char_get_exp(ch: Character) -> int:
+def char_get_exp(ch: MobTemplate) -> int:
     return ch.exp
 
 
-def char_set_exp(ch: Character, v: int) -> None:
+def char_set_exp(ch: MobTemplate, v: int) -> None:
     ch.exp = v
 
 
@@ -428,11 +428,11 @@ def char_set_chargeto(ch: Character, v: int) -> None:
     ch.chargeto = v
 
 
-def char_get_armor(ch: Character) -> int:
+def char_get_armor(ch: MobTemplate) -> int:
     return ch.armor
 
 
-def char_set_armor(ch: Character, v: int) -> None:
+def char_set_armor(ch: MobTemplate, v: int) -> None:
     ch.armor = v
 
 
@@ -652,11 +652,11 @@ def char_set_rage_meter(ch: Character, v: int) -> None:
     ch.rage_meter = v
 
 
-def char_get_personality(ch: Character) -> int:
+def char_get_personality(ch: MobTemplate) -> int:
     return ch.personality
 
 
-def char_set_personality(ch: Character, v: int) -> None:
+def char_set_personality(ch: MobTemplate, v: int) -> None:
     ch.personality = v
 
 
@@ -748,11 +748,11 @@ def char_set_barrier(ch: Character, v: int) -> None:
     ch.barrier = v
 
 
-def char_get_gold(ch: Character) -> int:
+def char_get_gold(ch: MobTemplate) -> int:
     return ch.gold
 
 
-def char_set_gold(ch: Character, v: int) -> None:
+def char_set_gold(ch: MobTemplate, v: int) -> None:
     ch.gold = v
 
 
@@ -844,11 +844,11 @@ def char_set_fishstate(ch: Character, v: int) -> None:
     ch.fishstate = v
 
 
-def char_get_accuracy_mod(ch: Character) -> int:
+def char_get_accuracy_mod(ch: MobTemplate) -> int:
     return ch.accuracy_mod
 
 
-def char_set_accuracy_mod(ch: Character, v: int) -> None:
+def char_set_accuracy_mod(ch: MobTemplate, v: int) -> None:
     ch.accuracy_mod = v
 
 
@@ -884,11 +884,11 @@ def char_set_ingestLearned(ch: Character, v: int) -> None:
     ch.ingestLearned = v
 
 
-def char_get_position(ch: Character) -> int:
+def char_get_position(ch: MobTemplate) -> int:
     return ch.position
 
 
-def char_set_position(ch: Character, v: int) -> None:
+def char_set_position(ch: MobTemplate, v: int) -> None:
     ch.position = v
 
 
@@ -940,11 +940,11 @@ def char_set_combatexpertise(ch: Character, v: int) -> None:
     ch.combatexpertise = v
 
 
-def char_get_alignment(ch: Character) -> int:
+def char_get_alignment(ch: MobTemplate) -> int:
     return ch.alignment
 
 
-def char_set_alignment(ch: Character, v: int) -> None:
+def char_set_alignment(ch: MobTemplate, v: int) -> None:
     ch.alignment = v
 
 
@@ -1128,23 +1128,23 @@ def char_set_equipment(ch: Character, i: int, v: Object | None) -> None:
     ch.equipment[i] = v
 
 
-def char_get_nr(ch: Character) -> mob_vnum | None:
+def char_get_nr(ch: MobTemplate) -> mob_vnum | None:
     return ch.nr
 
 
-def char_set_nr(ch: Character, v: mob_vnum | None) -> None:
+def char_set_nr(ch: MobTemplate, v: mob_vnum | None) -> None:
     ch.nr = v
 
 
-def char_get_mob_specials_default_pos(ch: Character) -> int:
+def char_get_mob_specials_default_pos(ch: MobTemplate) -> int:
     return ch.mob_specials.default_pos
 
 
-def char_set_mob_specials_default_pos(ch: Character, v: int) -> None:
+def char_set_mob_specials_default_pos(ch: MobTemplate, v: int) -> None:
     ch.mob_specials.default_pos = v
 
 
-def char_get_mob_specials_memory(ch: Character) -> id_list:
+def char_get_mob_specials_memory(ch: MobTemplate) -> id_list:
     return ch.mob_specials.memory
 
 
@@ -1420,63 +1420,63 @@ def char_set_feat_points(g: GameWorld, ch: Character, v: int) -> None:
         ps.feat_points = v
 
 
-def char_get_alias(ch: Character) -> str:
+def char_get_alias(ch: MobTemplate) -> str:
     return ch.name
 
 
-def char_set_alias(ch: Character, v: str) -> None:
+def char_set_alias(ch: MobTemplate, v: str) -> None:
     ch.name = v
 
 
-def char_get_sdesc(ch: Character) -> str:
+def char_get_sdesc(ch: MobTemplate) -> str:
     return ch.short_descr
 
 
-def char_set_sdesc(ch: Character, v: str) -> None:
+def char_set_sdesc(ch: MobTemplate, v: str) -> None:
     ch.short_descr = v
 
 
-def char_get_ldesc(ch: Character) -> str:
+def char_get_ldesc(ch: MobTemplate) -> str:
     return ch.long_descr
 
 
-def char_set_ldesc(ch: Character, v: str) -> None:
+def char_set_ldesc(ch: MobTemplate, v: str) -> None:
     ch.long_descr = v
 
 
-def char_get_ddesc(ch: Character) -> str:
+def char_get_ddesc(ch: MobTemplate) -> str:
     return ch.description
 
 
-def char_set_ddesc(ch: Character, v: str) -> None:
+def char_set_ddesc(ch: MobTemplate, v: str) -> None:
     ch.description = v
 
 
-def char_get_mob_specials_damnodice(ch: Character) -> int:
+def char_get_mob_specials_damnodice(ch: MobTemplate) -> int:
     return ch.mob_specials.damnodice
 
 
-def char_set_mob_specials_damnodice(ch: Character, v: int) -> None:
+def char_set_mob_specials_damnodice(ch: MobTemplate, v: int) -> None:
     ch.mob_specials.damnodice = v
 
 
-def char_get_mob_specials_damsizedice(ch: Character) -> int:
+def char_get_mob_specials_damsizedice(ch: MobTemplate) -> int:
     return ch.mob_specials.damsizedice
 
 
-def char_set_mob_specials_damsizedice(ch: Character, v: int) -> None:
+def char_set_mob_specials_damsizedice(ch: MobTemplate, v: int) -> None:
     ch.mob_specials.damsizedice = v
 
 
-def char_get_mob_specials_attack_type(ch: Character) -> int:
+def char_get_mob_specials_attack_type(ch: MobTemplate) -> int:
     return ch.mob_specials.attack_type
 
 
-def char_set_mob_specials_attack_type(ch: Character, v: int) -> None:
+def char_set_mob_specials_attack_type(ch: MobTemplate, v: int) -> None:
     ch.mob_specials.attack_type = v
 
 
-def char_affects(ch: Character) -> list[affected_type]:
+def char_affects(ch: MobTemplate) -> list[affected_type]:
     return ch.affected
 
 
@@ -1488,15 +1488,15 @@ def char_set_aggtimer(ch: Character, v: int) -> None:
     ch.aggtimer = v
 
 
-def char_set_baseki(ch: Character, v: int) -> None:
+def char_set_baseki(ch: MobTemplate, v: int) -> None:
     ch.baseki = v
 
 
-def char_set_basepl(ch: Character, v: int) -> None:
+def char_set_basepl(ch: MobTemplate, v: int) -> None:
     ch.basepl = v
 
 
-def char_set_basest(ch: Character, v: int) -> None:
+def char_set_basest(ch: MobTemplate, v: int) -> None:
     ch.basest = v
 
 
@@ -1504,7 +1504,7 @@ def char_get_inventory(ch: Character) -> id_list:
     return ch.carrying
 
 
-def char_set_class(ch: Character, v: Sensei) -> None:
+def char_set_class(ch: MobTemplate, v: Sensei) -> None:
     ch.sensei = v
 
 
@@ -1524,7 +1524,7 @@ def char_set_desc(ch: Character, v: descriptor_data | None) -> None:
     ch.desc = v
 
 
-def char_set_energy(ch: Character, v: float) -> None:
+def char_set_energy(ch: MobTemplate, v: float) -> None:
     ch.energy = v
 
 
@@ -1540,11 +1540,11 @@ def char_set_gooptime(ch: Character, v: int) -> None:
     ch.gooptime = v
 
 
-def char_get_health(ch: Character) -> float:
+def char_get_health(ch: MobTemplate) -> float:
     return ch.health
 
 
-def char_set_health(ch: Character, v: float) -> None:
+def char_set_health(ch: MobTemplate, v: float) -> None:
     ch.health = v
 
 
@@ -1576,23 +1576,23 @@ def char_set_master_id(ch: Character, v: int) -> None:
     ch.master_id = v
 
 
-def char_get_max_hit(ch: Character) -> int:
+def char_get_max_hit(ch: MobTemplate) -> int:
     return ch.max_hit
 
 
-def char_set_max_hit(ch: Character, v: int) -> None:
+def char_set_max_hit(ch: MobTemplate, v: int) -> None:
     ch.max_hit = v
 
 
-def char_set_max_mana(ch: Character, v: int) -> None:
+def char_set_max_mana(ch: MobTemplate, v: int) -> None:
     ch.max_mana = v
 
 
-def char_get_max_move(ch: Character) -> int:
+def char_get_max_move(ch: MobTemplate) -> int:
     return ch.max_move
 
 
-def char_set_max_move(ch: Character, v: int) -> None:
+def char_set_max_move(ch: MobTemplate, v: int) -> None:
     ch.max_move = v
 
 
@@ -1624,63 +1624,63 @@ def char_set_poisonby(ch: Character, v: Character | None) -> None:
     ch.poisonby_uid = v.id if v is not None else 0
 
 
-def char_get_proto_script(ch: Character) -> list[trig_vnum]:
+def char_get_proto_script(ch: MobTemplate) -> list[trig_vnum]:
     return ch.proto_script
 
 
-def char_proto_script(ch: Character) -> list[trig_vnum]:
+def char_proto_script(ch: MobTemplate) -> list[trig_vnum]:
     return ch.proto_script
 
 
-def char_set_race(ch: Character, v: Race) -> None:
+def char_set_race(ch: MobTemplate, v: Race) -> None:
     ch.race = v
 
 
-def char_get_real_abils_cha(ch: Character) -> int:
+def char_get_real_abils_cha(ch: MobTemplate) -> int:
     return ch.real_abils.cha
 
 
-def char_set_real_abils_cha(ch: Character, v: int) -> None:
+def char_set_real_abils_cha(ch: MobTemplate, v: int) -> None:
     ch.real_abils.cha = v
 
 
-def char_get_real_abils_con(ch: Character) -> int:
+def char_get_real_abils_con(ch: MobTemplate) -> int:
     return ch.real_abils.con
 
 
-def char_set_real_abils_con(ch: Character, v: int) -> None:
+def char_set_real_abils_con(ch: MobTemplate, v: int) -> None:
     ch.real_abils.con = v
 
 
-def char_get_real_abils_dex(ch: Character) -> int:
+def char_get_real_abils_dex(ch: MobTemplate) -> int:
     return ch.real_abils.dex
 
 
-def char_set_real_abils_dex(ch: Character, v: int) -> None:
+def char_set_real_abils_dex(ch: MobTemplate, v: int) -> None:
     ch.real_abils.dex = v
 
 
-def char_get_real_abils_intel(ch: Character) -> int:
+def char_get_real_abils_intel(ch: MobTemplate) -> int:
     return ch.real_abils.intel
 
 
-def char_set_real_abils_intel(ch: Character, v: int) -> None:
+def char_set_real_abils_intel(ch: MobTemplate, v: int) -> None:
     ch.real_abils.intel = v
 
 
-def char_get_real_abils_str(ch: Character) -> int:
+def char_get_real_abils_str(ch: MobTemplate) -> int:
     return ch.real_abils.str
 
 
-def char_set_real_abils_str(ch: Character, v: int) -> None:
+def char_set_real_abils_str(ch: MobTemplate, v: int) -> None:
     ch.real_abils.str = v
 
 
-def char_get_real_abils_wis(ch: Character) -> int:
+def char_get_real_abils_wis(ch: MobTemplate) -> int:
     return ch.real_abils.wis
 
 
-def char_set_real_abils_wis(ch: Character, v: int) -> None:
+def char_set_real_abils_wis(ch: MobTemplate, v: int) -> None:
     ch.real_abils.wis = v
 
 
@@ -1692,15 +1692,15 @@ def char_set_script(ch: Character, v: script_data | None) -> None:
     ch.script = v
 
 
-def char_get_size(ch: Character) -> int:
+def char_get_size(ch: MobTemplate) -> int:
     return ch.size
 
 
-def char_set_size(ch: Character, v: int) -> None:
+def char_set_size(ch: MobTemplate, v: int) -> None:
     ch.size = v
 
 
-def char_set_stamina(ch: Character, v: float) -> None:
+def char_set_stamina(ch: MobTemplate, v: float) -> None:
     ch.stamina = v
 
 
@@ -1772,71 +1772,71 @@ def char_set_raw_title(ch: Character, v: str) -> None:
     ch.title = v
 
 
-def obj_get_level(obj: Object) -> int:
+def obj_get_level(obj: ObjectTemplate) -> int:
     return obj.level
 
 
-def obj_set_level(obj: Object, v: int) -> None:
+def obj_set_level(obj: ObjectTemplate, v: int) -> None:
     obj.level = v
 
 
-def obj_get_bitvector(obj: Object) -> AffFlag:
+def obj_get_bitvector(obj: ObjectTemplate) -> AffFlag:
     return obj.bitvector
 
 
-def obj_get_type_flag(obj: Object) -> int:
+def obj_get_type_flag(obj: ObjectTemplate) -> int:
     return obj.type_flag
 
 
-def obj_set_type_flag(obj: Object, v: int) -> None:
+def obj_set_type_flag(obj: ObjectTemplate, v: int) -> None:
     obj.type_flag = v
 
 
-def obj_get_cost(obj: Object) -> int:
+def obj_get_cost(obj: ObjectTemplate) -> int:
     return obj.cost
 
 
-def obj_set_cost(obj: Object, v: int) -> None:
+def obj_set_cost(obj: ObjectTemplate, v: int) -> None:
     obj.cost = v
 
 
-def obj_get_cost_per_day(obj: Object) -> int:
+def obj_get_cost_per_day(obj: ObjectTemplate) -> int:
     return obj.cost_per_day
 
 
-def obj_set_cost_per_day(obj: Object, v: int) -> None:
+def obj_set_cost_per_day(obj: ObjectTemplate, v: int) -> None:
     obj.cost_per_day = v
 
 
-def obj_get_extra_flags(obj: Object) -> ExtraFlag:
+def obj_get_extra_flags(obj: ObjectTemplate) -> ExtraFlag:
     return obj.extra_flags
 
 
-def obj_get_wear_flags(obj: Object) -> WearFlag:
+def obj_get_wear_flags(obj: ObjectTemplate) -> WearFlag:
     return obj.wear_flags
 
 
-def obj_get_value(obj: Object, i: int) -> int:
+def obj_get_value(obj: ObjectTemplate, i: int) -> int:
     return obj.value[i]
 
 
-def obj_set_value(obj: Object, i: int, v: int) -> None:
+def obj_set_value(obj: ObjectTemplate, i: int, v: int) -> None:
     obj.value[i] = v
 
 
-def obj_get_weight(obj: Object) -> int:
+def obj_get_weight(obj: ObjectTemplate) -> int:
     return obj.weight
 
 
-def obj_set_weight(obj: Object, v: int) -> None:
+def obj_set_weight(obj: ObjectTemplate, v: int) -> None:
     obj.weight = v
 
 
-def obj_get_timer(obj: Object) -> int:
+def obj_get_timer(obj: ObjectTemplate) -> int:
     return obj.timer
 
 
-def obj_set_timer(obj: Object, v: int) -> None:
+def obj_set_timer(obj: ObjectTemplate, v: int) -> None:
     obj.timer = v
 
 
@@ -1992,23 +1992,23 @@ def obj_set_lload(obj: Object, v: int) -> None:
     obj.lload = v
 
 
-def obj_get_size(obj: Object) -> int:
+def obj_get_size(obj: ObjectTemplate) -> int:
     return obj.size
 
 
-def obj_set_size(obj: Object, v: int) -> None:
+def obj_set_size(obj: ObjectTemplate, v: int) -> None:
     obj.size = v
 
 
-def obj_get_item_number(obj: Object) -> obj_vnum | None:
+def obj_get_item_number(obj: ObjectTemplate) -> obj_vnum | None:
     return obj.item_number
 
 
-def obj_set_item_number(obj: Object, v: obj_vnum | None) -> None:
+def obj_set_item_number(obj: ObjectTemplate, v: obj_vnum | None) -> None:
     obj.item_number = v
 
 
-def obj_get_short_description(obj: Object) -> str:
+def obj_get_short_description(obj: ObjectTemplate) -> str:
     return obj.short_description
 
 
@@ -2036,11 +2036,11 @@ def obj_set_in_room(obj: Object, v: room_vnum | None) -> None:
     obj.in_room = v
 
 
-def obj_get_action_description(obj: Object) -> str:
+def obj_get_action_description(obj: ObjectTemplate) -> str:
     return obj.action_description
 
 
-def obj_set_action_description(obj: Object, v: str) -> None:
+def obj_set_action_description(obj: ObjectTemplate, v: str) -> None:
     obj.action_description = v
 
 
@@ -2056,15 +2056,15 @@ def obj_get_contains(obj: Object) -> id_list:
     return obj.contains
 
 
-def obj_get_description(obj: Object) -> str:
+def obj_get_description(obj: ObjectTemplate) -> str:
     return obj.description
 
 
-def obj_set_description(obj: Object, v: str) -> None:
+def obj_set_description(obj: ObjectTemplate, v: str) -> None:
     obj.description = v
 
 
-def obj_get_ex_description(obj: Object) -> list[extra_descr_data]:
+def obj_get_ex_description(obj: ObjectTemplate) -> list[extra_descr_data]:
     return obj.ex_description
 
 
@@ -2084,15 +2084,15 @@ def obj_set_in_obj(obj: Object, v: Object | None) -> None:
     obj.in_obj = v
 
 
-def obj_get_name(obj: Object) -> str:
+def obj_get_name(obj: ObjectTemplate) -> str:
     return obj.name
 
 
-def obj_set_name(obj: Object, v: str) -> None:
+def obj_set_name(obj: ObjectTemplate, v: str) -> None:
     obj.name = v
 
 
-def obj_get_proto_script(obj: Object) -> list[trig_vnum]:
+def obj_get_proto_script(obj: ObjectTemplate) -> list[trig_vnum]:
     return obj.proto_script
 
 
@@ -2108,7 +2108,7 @@ def obj_set_script(obj: Object, v: script_data | None) -> None:
     obj.script = v
 
 
-def obj_set_short_description(obj: Object, v: str) -> None:
+def obj_set_short_description(obj: ObjectTemplate, v: str) -> None:
     obj.short_description = v
 
 

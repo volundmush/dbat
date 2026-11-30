@@ -203,7 +203,7 @@ def th_player(g: GameWorld, name: str, admlevel: int) -> Character:
 
 def th_player_as(g: GameWorld, name: str, admlevel: int, race: Race, sensei: Sensei) -> Character:
     d = _new_test_descriptor(g)
-    ch = Character()
+    ch = Character(g)
     clear_char(ch)
     ch.player_specials = player_special_data()
     ch.desc = d
@@ -400,7 +400,7 @@ def th_existing_player(g: GameWorld, name: str) -> Character | None:
     from dbat.net.connection import close_socket
 
     d = _new_test_descriptor(g)
-    ch = Character()
+    ch = Character(g)
     clear_char(ch)
     ch.player_specials = player_special_data()
     ch.desc = d

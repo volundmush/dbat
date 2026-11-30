@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from dbat.consts import ShopFlag, TradeFlag
+from dbat.entities.entity import Entity
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum, shop_vnum
 
 if TYPE_CHECKING:
@@ -15,7 +16,7 @@ __all__ = ["Shop"]
 
 
 @dataclass(slots=True, eq=False)
-class Shop:
+class Shop(Entity):
     """dbat/shop.hpp"""
 
     vnum: shop_vnum = shop_vnum(0)

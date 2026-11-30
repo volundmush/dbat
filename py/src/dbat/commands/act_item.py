@@ -248,7 +248,7 @@ from dbat.entities.character_utils import (
     incCurSTPercent,
     is_soft_cap,
     isFullKI,
-    mob_index_of,
+    mob_proto_of,
     restoreKI,
     reveal_hiding,
     send_to_char,
@@ -2050,7 +2050,7 @@ def do_put(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
 
 def item_check(g: GameWorld, obj: Object, ch: Character) -> None:
     """(handler.cpp) A humanoid mob, not a shopkeeper, wearing or wielding what it takes up if it's better."""
-    if not char_is_humanoid(ch) or nn(mob_index_of(g, ch.nr)).func is shop_keeper:
+    if not char_is_humanoid(ch) or nn(mob_proto_of(g, ch.nr)).func is shop_keeper:
         return
     if invalid_align(ch, obj) or invalid_class(ch, obj):
         return

@@ -59,8 +59,8 @@ from dbat.consts import (
 from dbat.db.world.shops import save_shops
 from dbat.entities import Shop, Zone
 from dbat.entities.accessors import char_get_invis_level, char_get_olc_zone, char_get_sdesc
-from dbat.entities.character_utils import char_get_name, mob_index_of, mob_proto_of
-from dbat.entities.objects import obj_index_of, obj_proto_of
+from dbat.entities.character_utils import char_get_name, mob_proto_of
+from dbat.entities.objects import obj_proto_of
 from dbat.entities.room_utils import room_of
 from dbat.io.reader import scan_float
 from dbat.net.output import write_to_output
@@ -141,11 +141,11 @@ def _erase_at(items: list[object], n: int) -> None:
 class shop_editor(olc_session):
     """The shop editor: a copy of one shop, put into the world when saved"""
 
-    def __init__(self) -> None:
+    def __init__(self, g: GameWorld) -> None:
         self.asking = _MAIN_MENU
         self.zone: Zone | None = None
         self.number = shop_vnum(0)  # set before the editor is shown
-        self.shop = Shop()
+        self.shop = Shop(g)
         self.new_type = 0  # the item type of the namelist being added
         self.changed = False
 
@@ -157,7 +157,7 @@ class shop_editor(olc_session):
 
     def edit_new(self) -> None:
         """A new shop sells nothing, nowhere, and buys nothing, until the builder says otherwise"""
-        shop = self.shop = Shop()
+        shop = self.shop = Shop(self.shop.world)
         shop.keeper = None
         shop.close1 = 28
         shop.profit_buy = 1.0
@@ -185,7 +185,7 @@ class shop_editor(olc_session):
                 str_format(
                     "{:>2d} - [@c{:>5d}@n] - @y{}@n\r\n",
                     i,
-                    nn(obj_index_of(g, p)).vnum,
+                    nn(obj_proto_of(g, p)).vnum,
                     nn(obj_proto_of(g, p)).short_description,
                 ),
             )
@@ -283,7 +283,7 @@ class shop_editor(olc_session):
         keeper = shop.keeper is not None
         write_to_output(g, d, str_format(
             "-- Shop Number : [@c{:d}@n]\r\n@g0@n) Keeper      : [@c{:d}@n] @y{}\r\n@g1@n) Open 1      : @c{:>4d}@n          @g2@n) Close 1     : @c{:>4d}\r\n@g3@n) Open 2      : @c{:>4d}@n          @g4@n) Close 2     : @c{:>4d}\r\n@g5@n) Sell rate   : @c{:>1.2f}@n          @g6@n) Buy rate    : @c{:>1.2f}\r\n@g7@n) Keeper no item : @y{}\r\n@g8@n) Player no item : @y{}\r\n@g9@n) Keeper no cash : @y{}\r\n@gA@n) Player no cash : @y{}\r\n@gB@n) Keeper no buy  : @y{}\r\n@gC@n) Buy success    : @y{}\r\n@gD@n) Sell success   : @y{}\r\n@gE@n) No Trade With  : @c{}\r\n@gF@n) Shop flags     : @c{}\r\n@gR@n) Rooms Menu\r\n@gP@n) Products Menu\r\n@gT@n) Accept Types Menu\r\n@gW@n) Copy Shop\r\n@gQ@n) Quit\r\nEnter Choice : ",
-            self.number, nn(mob_index_of(g, shop.keeper)).vnum.value if keeper else -1,
+            self.number, nn(mob_proto_of(g, shop.keeper)).vnum.value if keeper else -1,
             char_get_sdesc(nn(mob_proto_of(g, shop.keeper))) if keeper else "None", shop.open1, shop.close1, shop.open2, shop.close2,
             shop.profit_buy, shop.profit_sell, shop.no_such_item1, shop.no_such_item2, shop.missing_cash1, shop.missing_cash2,
             shop.do_not_buy, shop.message_buy, shop.message_sell, (shop.with_who.label_list() or "None "), (shop.bitvector.mask_label_list() or "None ")))  # fmt: skip
@@ -414,7 +414,7 @@ class shop_editor(olc_session):
                 return
             shop.keeper = keeper
             if keeper is not None:  # the keeper's own special goes behind the shop's
-                index = nn(mob_index_of(g, keeper))
+                index = nn(mob_proto_of(g, keeper))
                 shop.func = index.func if index.func is not shop_keeper else None
                 index.func = shop_keeper
         elif a == _TYPE_MENU:

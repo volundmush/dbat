@@ -564,7 +564,7 @@ def _character_missing(g: GameWorld, d: descriptor_data) -> None:
 
 
 def _new_character(g: GameWorld, d: descriptor_data) -> Character:
-    ch = Character()
+    ch = Character(g)
     clear_char(ch)
     ch.player_specials = player_special_data()
     ch.desc = d

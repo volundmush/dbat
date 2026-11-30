@@ -6,7 +6,7 @@ from dbat.consts import ADMLVL_BUILDER, LOG_BRF, MOB_TRIGGER, OBJ_TRIGGER, WLD_T
 from dbat.dg.dg_handler import dg_ensure_script
 from dbat.dg.dg_scripts import find_trigger
 from dbat.dg.dg_wizcmd import add_trigger
-from dbat.entities import Character, Object, Room
+from dbat.entities import Character, Object, ObjectTemplate, Room
 from dbat.io.reader import fields
 from dbat.structs import GameWorld, Trigger, trig_index_data
 from dbat.util.log import mud_log, mudlog
@@ -17,11 +17,11 @@ __all__ = ["assign_triggers", "dg_attach_proto_trigger", "owner_type", "read_tri
 type owner_ptr = Character | Object | Room
 
 
-def owner_type(owner: owner_ptr) -> int:
+def owner_type(owner: owner_ptr | ObjectTemplate) -> int:
     """MOB_TRIGGER, OBJ_TRIGGER or WLD_TRIGGER, as the owner is a character, an object or a room."""
     if isinstance(owner, Character):
         return MOB_TRIGGER
-    if isinstance(owner, Object):
+    if isinstance(owner, ObjectTemplate):  # an object, or (as a world file is read) a prototype
         return OBJ_TRIGGER
     return WLD_TRIGGER
 
@@ -52,7 +52,7 @@ def read_trigger(g: GameWorld, nr: trig_index_data | None) -> Trigger | None:
     return trig
 
 
-def dg_attach_proto_trigger(g: GameWorld, line: str, proto: owner_ptr) -> None:
+def dg_attach_proto_trigger(g: GameWorld, line: str, proto: Character | ObjectTemplate | Room) -> None:
     """A prototype's "T <vnum>" line: the trigger added to its proto_script, and a room's attached at once."""
     type_ = owner_type(proto)
     f = fields(line)
@@ -107,12 +107,12 @@ def assign_triggers(g: GameWorld, i: owner_ptr) -> None:
             add_trigger(g, i.script, trig, -1)
             continue
         if isinstance(i, Character):
-            index = g.mob_index.find(i.nr) if i.nr is not None else None
+            index = g.mob_prototypes.find(i.nr) if i.nr is not None else None
             assert index is not None
             mudlog(g, LOG_BRF, ADMLVL_BUILDER, True, "SYSERR: trigger #{:d} non-existant, for mob #{:d}",
                    vnum, index.vnum)  # fmt: skip
         elif isinstance(i, Object):
-            oindex = g.obj_index.find(i.item_number) if i.item_number is not None else None
+            oindex = g.object_prototypes.find(i.item_number) if i.item_number is not None else None
             assert oindex is not None
             mud_log("SYSERR: trigger #{:d} non-existant, for obj #{:d}", vnum, oindex.vnum)
         else:

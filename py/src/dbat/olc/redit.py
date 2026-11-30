@@ -181,11 +181,11 @@ def _is_mortal(d: descriptor_data) -> bool:
 class room_editor(olc_session):
     """The room editor: a copy of one room, its exits, extra descriptions and triggers, put into the world on saving"""
 
-    def __init__(self) -> None:
+    def __init__(self, g: GameWorld) -> None:
         self.asking = _MAIN_MENU
         self.vnum = room_vnum(0)
         self.zone: Zone | None = None
-        self.room = Room()
+        self.room = Room(g)
         self.changed = False
         self.exit_dir = 0  # the exit being edited
         self.field: _exit_field | None = None  # the number of it being asked for

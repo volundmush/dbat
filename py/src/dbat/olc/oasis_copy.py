@@ -80,7 +80,7 @@ def buildwalk(g: GameWorld, ch: Character, dir_: int) -> bool:
         else:
             d = nn(char_get_desc(ch))
             open_session(g, d, _room_maker(here_zone), "buildwalk()")
-            room = Room()
+            room = Room(g)
             room.name = "New BuildWalk Room"
             room.description = str_format("This unfinished room was created by {}.\r\n", char_get_name(ch))
             redit_save_internally(g, room, vnum, here_zone, [])  # a free one was found
@@ -156,7 +156,7 @@ def do_dig(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
     if room_of(g, rrnum) is None:
         d = nn(char_get_desc(ch))
         open_session(g, d, _room_maker(zone), "do_dig")
-        room = Room()
+        room = Room(g)
         room.name = new_room_name or "An unfinished room"
         room.description = "You are in an unfinished room.\r\n"
         redit_save_internally(g, room, nn(rvnum), zone, [])  # a number was given

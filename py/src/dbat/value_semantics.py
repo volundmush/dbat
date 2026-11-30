@@ -19,14 +19,20 @@ def reset(x: Any) -> None:
 
 
 def assign(
-    dst: Any, src: Any, *, pointers: frozenset[str] = frozenset(), pointer_arrays: frozenset[str] = frozenset()
+    dst: Any,
+    src: Any,
+    *,
+    pointers: frozenset[str] = frozenset(),
+    pointer_arrays: frozenset[str] = frozenset(),
+    only: type | None = None,
 ) -> None:
     """`*dst = *src`: every field of src copied into dst by value (its lists, flags and structs are dst's own), but
     the fields named in pointers (pointers to other entities) shared, and those in pointer_arrays (arrays of them)
-    copied as arrays of the same entities. What points at dst still does."""
-    for f in dataclasses.fields(src):
+    copied as arrays of the same entities. What points at dst still does. With only (a base class of both), just
+    that class's fields: a prototype's template part, say."""
+    for f in dataclasses.fields(only if only is not None else src):
         v = getattr(src, f.name)
-        if f.name in pointers:
+        if f.name in pointers or f.name == "world":  # an entity's world: a copy belongs to the same one
             setattr(dst, f.name, v)
         elif f.name in pointer_arrays:
             setattr(dst, f.name, list(v))

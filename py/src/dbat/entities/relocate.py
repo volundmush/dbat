@@ -29,7 +29,7 @@ from dbat.consts import (
 )
 from dbat.db.etc.auction import auc_load
 from dbat.dg.dg_lookup import obj_by_id
-from dbat.entities import Character, Object
+from dbat.entities import Character, Object, ObjectTemplate
 from dbat.entities.accessors import (
     char_get_armor,
     char_get_carry_items,
@@ -129,14 +129,14 @@ def obj_get_exit(g: GameWorld, obj: Object, door: int) -> room_direction_data | 
     return room_get_dir_option(g, obj_get_in_room(obj), door)
 
 
-def obj_container_flags(obj: Object) -> ContainerFlag:
+def obj_container_flags(obj: ObjectTemplate) -> ContainerFlag:
     """(object_utils.cpp)"""
     flags = ContainerFlag(0)
     flags = flags.with_word(0, obj_get_value(obj, VAL_CONTAINER_FLAGS))
     return flags
 
 
-def obj_set_container_flags(obj: Object, flags: ContainerFlag) -> None:
+def obj_set_container_flags(obj: ObjectTemplate, flags: ContainerFlag) -> None:
     """(object_utils.cpp)"""
     obj_set_value(obj, VAL_CONTAINER_FLAGS, flags.word(0))
 

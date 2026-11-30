@@ -62,11 +62,11 @@ from dbat.entities.character_utils import (
     char_is_npc,
     char_unlink_from_affect_list,
     die_follower,
-    mob_index_of,
+    mob_proto_of,
 )
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import char_followers, each_char, each_desc, each_fighting, first_obj
-from dbat.entities.objects import obj_get_vnum, obj_index_of, obj_retire, remove_unique_id
+from dbat.entities.objects import obj_get_vnum, obj_proto_of, obj_retire, remove_unique_id
 from dbat.entities.relocate import (
     char_from_room,
     obj_from_char,
@@ -132,7 +132,7 @@ def extract_obj(g: GameWorld, obj: Object) -> None:
     obj_unregister(g, obj)
 
     if obj.item_number is not None:
-        index = obj_index_of(g, obj.item_number)
+        index = obj_proto_of(g, obj.item_number)
         assert index is not None
         index.number -= 1
 
@@ -324,7 +324,7 @@ def extract_char_final(g: GameWorld, ch: Character) -> None:
     char_from_room(g, ch)
 
     if char_is_npc(ch):
-        index = mob_index_of(g, ch.nr) if ch.nr is not None else None
+        index = mob_proto_of(g, ch.nr) if ch.nr is not None else None
         if index is not None:  # prototyped, and still is
             index.number -= 1
         ch.mob_specials.memory.clear()  # clearMemory()

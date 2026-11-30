@@ -53,9 +53,9 @@ from dbat.entities.accessors import (
     char_get_olc_zone,
     char_get_sdesc,
 )
-from dbat.entities.character_utils import char_get_name, mob_index_of, mob_proto_of, send_to_char
+from dbat.entities.character_utils import char_get_name, mob_proto_of, send_to_char
 from dbat.entities.flags import toggle_flag
-from dbat.entities.objects import obj_index_of, obj_proto_of
+from dbat.entities.objects import obj_proto_of
 from dbat.entities.room_utils import room_of
 from dbat.entities.zone_utils import zone_get_cmd
 from dbat.net.output import write_to_output
@@ -240,11 +240,11 @@ def _describe(g: GameWorld, d: descriptor_data, c: reset_com) -> None:
         return nn(obj_proto_of(g, obj_vnum(n))).short_description
 
     def obj_num(n: int) -> obj_vnum:
-        return nn(obj_index_of(g, obj_vnum(n))).vnum
+        return nn(obj_proto_of(g, obj_vnum(n))).vnum
 
     if k == "M":
         text = str_format("{}Load {}@y [@c{:d}@y], Max : {:d}, MaxR {:d}, Chance {:d}", then, char_get_sdesc(nn(mob_proto_of(g, mob_vnum(c.arg1)))),
-                          nn(mob_index_of(g, mob_vnum(c.arg1))).vnum, c.arg2, c.arg4, c.arg5)  # fmt: skip
+                          nn(mob_proto_of(g, mob_vnum(c.arg1))).vnum, c.arg2, c.arg4, c.arg5)  # fmt: skip
     elif k == "G":
         text = str_format(
             "{}Give it {}@y [@c{:d}@y], Max : {:d}, Chance {:d}",
@@ -321,11 +321,11 @@ _CONTEXTS = {
 class zone_editor(olc_session):
     """The zone editor: the reset commands of one room of a zone, and the zone's own settings"""
 
-    def __init__(self) -> None:
+    def __init__(self, g: GameWorld) -> None:
         self.asking = _MAIN_MENU
         self.room = room_vnum(0)
         self.zone: Zone | None = None  # the zone in the game
-        self.edit = Zone()  # its settings, and the room's commands, as edited
+        self.edit = Zone(g)  # its settings, and the room's commands, as edited
         self.settings_changed = False
         self.commands_changed = False
         self.editing = 0  # the command being edited

@@ -33,7 +33,7 @@ from dbat.consts import (
 from dbat.db.world.guilds import save_guilds
 from dbat.entities import Guild, Zone
 from dbat.entities.accessors import char_get_invis_level, char_get_olc_zone, char_get_sdesc
-from dbat.entities.character_utils import char_get_name, mob_index_of, mob_proto_of, send_to_char
+from dbat.entities.character_utils import char_get_name, mob_proto_of, send_to_char
 from dbat.io.reader import scan_float
 from dbat.net.output import write_to_output
 from dbat.olc.gengld import add_guild, copy_guild, find_guild
@@ -90,11 +90,11 @@ def _listed(g: GameWorld, skill: int, which: int) -> bool:
 class guild_editor(olc_session):
     """The guild editor: a copy of one guild, put into the world when saved"""
 
-    def __init__(self) -> None:
+    def __init__(self, g: GameWorld) -> None:
         self.asking = _MAIN_MENU
         self.zone: Zone | None = None
         self.number = guild_vnum(0)  # set before the editor is shown
-        self.guild = Guild()
+        self.guild = Guild(g)
         self.changed = False
 
     def log_leaving(self, g: GameWorld, d: descriptor_data) -> None:
@@ -104,7 +104,7 @@ class guild_editor(olc_session):
         return self.asking >= _CHARGE
 
     def edit_new(self) -> None:
-        guild = self.guild = Guild()
+        guild = self.guild = Guild(self.guild.world)
         guild.gm = None
         guild.close = 28
         guild.charge = 1.0
@@ -161,7 +161,7 @@ class guild_editor(olc_session):
         master = guild.gm is not None
         write_to_output(g, d, str_format(
             "-- Guild Number: [@c{:d}@n]\r\n@g 0@n) Guild Master : [@c{:d}@n] @y{}\r\n@g 1@n) Doesn't know skill:\r\n @y{}\r\n@g 2@n) Player no gold:\r\n @y{}\r\n@g 3@n) Open   :  [@c{:d}@n]\r\n@g 4@n) Close  :  [@c{:d}@n]\r\n@g 5@n) Charge :  [@c{:>3.1f}@n]\r\n@g 6@n) Minlvl :  [@c{:d}@n]\r\n@g 7@n) Who to Train:  @c{}\r\n@g 8@n) Feats Menu\r\n@g 9@n) Skills Menu\r\n@g B@n) Languages Menu\r\n@g Q@n) Quit\r\nEnter Choice : ",
-            self.number, nn(mob_index_of(g, guild.gm)).vnum.value if master else -1,
+            self.number, nn(mob_proto_of(g, guild.gm)).vnum.value if master else -1,
             char_get_sdesc(nn(mob_proto_of(g, guild.gm))) if master else "None", guild.no_such_skill, guild.not_enough_gold,
             guild.open, guild.close, guild.charge, guild.minlvl, (guild.with_who.label_list() or "None ")))  # fmt: skip
         self.asking = _MAIN_MENU
@@ -244,7 +244,7 @@ class guild_editor(olc_session):
                 write_to_output(g, d, "That mobile does not exist, try again : ")
                 return
             guild.gm = mob_vnum(n)
-            index = nn(mob_index_of(g, mob_vnum(n)))  # the master's own special goes behind the guild's
+            index = nn(mob_proto_of(g, mob_vnum(n)))  # the master's own special goes behind the guild's
             guild.func = index.func if index.func is not guild_proc else None
             index.func = guild_proc
         elif a == _OPEN:

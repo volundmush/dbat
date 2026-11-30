@@ -124,7 +124,7 @@ def _copyover_recover_player(g: GameWorld, sock: int, name: str, host: str, load
     d.connected = CON_CLOSE
 
     # Now, find the pfile
-    ch = Character()
+    ch = Character(g)
     clear_char(ch)
     ch.player_specials = player_special_data()
     ch.desc = d

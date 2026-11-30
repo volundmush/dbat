@@ -39,7 +39,7 @@ from dbat.entities.extract import extract_char, extract_obj, finish_extractions
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import room_contents
 from dbat.entities.object_utils import randomize_eq
-from dbat.entities.objects import add_unique_id, obj_get_vnum, obj_index_of, read_object
+from dbat.entities.objects import add_unique_id, obj_get_vnum, obj_proto_of, read_object
 from dbat.entities.relocate import char_to_room, equip_char, obj_to_char, obj_to_obj, obj_to_room
 from dbat.entities.room_utils import room_get_dir_option, room_of, room_sect
 from dbat.net.messages import send_to_room
@@ -155,7 +155,7 @@ def reset_zone(g: GameWorld, zone: Zone) -> None:
             last_cmd = False
 
         elif c == "M":  # read a mobile
-            index = g.mob_index.find(mob_vnum(cmd.arg1))
+            index = g.mob_prototypes.find(mob_vnum(cmd.arg1))
             assert index is not None
             if index.number < cmd.arg2 and rand_number(g, 1, 100) >= cmd.arg5:
                 room_max = 0
@@ -187,7 +187,7 @@ def reset_zone(g: GameWorld, zone: Zone) -> None:
             tobj = None
 
         elif c == "O":  # read an object
-            oindex = obj_index_of(g, obj_vnum(cmd.arg1))
+            oindex = obj_proto_of(g, obj_vnum(cmd.arg1))
             assert oindex is not None
             if oindex.number < cmd.arg2 and rand_number(g, 1, 100) >= cmd.arg5:
                 if cmd.arg3 != NO_ARG:
@@ -231,7 +231,7 @@ def reset_zone(g: GameWorld, zone: Zone) -> None:
             tmob = None
 
         elif c == "P":  # object to object
-            oindex = obj_index_of(g, obj_vnum(cmd.arg1))
+            oindex = obj_proto_of(g, obj_vnum(cmd.arg1))
             assert oindex is not None
             if oindex.number < cmd.arg2 and obj_load and rand_number(g, 1, 100) >= cmd.arg5:
                 obj = read_object(g, obj_vnum(cmd.arg1))
@@ -254,7 +254,7 @@ def reset_zone(g: GameWorld, zone: Zone) -> None:
                 zone_error("attempt to give obj to non-existant mob, command disabled")
                 cmd.command = _DISABLED
                 continue
-            oindex = obj_index_of(g, obj_vnum(cmd.arg1))
+            oindex = obj_proto_of(g, obj_vnum(cmd.arg1))
             assert oindex is not None
             if oindex.number < cmd.arg2 and mob_load and rand_number(g, 1, 100) >= cmd.arg5:
                 obj = read_object(g, obj_vnum(cmd.arg1))
@@ -274,7 +274,7 @@ def reset_zone(g: GameWorld, zone: Zone) -> None:
                 zone_error("trying to equip non-existant mob, command disabled")
                 cmd.command = _DISABLED
                 continue
-            oindex = obj_index_of(g, obj_vnum(cmd.arg1))
+            oindex = obj_proto_of(g, obj_vnum(cmd.arg1))
             assert oindex is not None
             if oindex.number < cmd.arg2 and mob_load and rand_number(g, 1, 100) >= cmd.arg5:
                 if cmd.arg3 < 0 or cmd.arg3 >= NUM_WEARS:

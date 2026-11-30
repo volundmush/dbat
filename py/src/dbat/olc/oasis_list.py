@@ -61,8 +61,8 @@ def print_zone(g: GameWorld, ch: Character, vnum: zone_vnum) -> None:
     bottom, top = zone.bot, zone.top
     in_zone = vnum_range(bottom, top)
     rooms = sum(1 for _, room in g.rooms.visit() if room_get_zone(room) is zone)
-    mobiles = sum(1 for v in g.mob_index.vnums() if in_zone.holds(v))
-    objects = sum(1 for v in g.obj_index.vnums() if in_zone.holds(v))
+    mobiles = sum(1 for v in g.mob_prototypes.vnums() if in_zone.holds(v))
+    objects = sum(1 for v in g.object_prototypes.vnums() if in_zone.holds(v))
     triggers = sum(1 for trig in g.trig_index.all() if in_zone.holds(trig.vnum))
 
     send_to_char(g, ch,
@@ -200,10 +200,10 @@ def _list_mobiles(g: GameWorld, ch: Character, range_: _listing) -> None:
         ch,
         "@nIndex VNum    Mobile Name                    Race      Class     Level\r\n----- ------- -------------------------      --------- --------- -----\r\n",
     )
-    if g.mob_proto.empty():
+    if g.mob_prototypes.empty():
         return
     counter = 0
-    for i in g.mob_proto.vnums():
+    for i in g.mob_prototypes.vnums():
         if not range_.holds(i):
             continue
         mob = nn(mob_proto_of(g, i))
@@ -223,10 +223,10 @@ def _list_objects(g: GameWorld, ch: Character, range_: _listing) -> None:
         ch,
         "@nIndex VNum    Object Name                                  Object Type\r\n----- ------- -------------------------------------------- ----------------\r\n",
     )
-    if g.obj_proto.empty():
+    if g.object_prototypes.empty():
         return
     counter = 0
-    for i in g.obj_proto.vnums():
+    for i in g.object_prototypes.vnums():
         if not range_.holds(i):
             continue
         obj = nn(obj_proto_of(g, i))

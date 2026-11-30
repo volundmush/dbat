@@ -4,11 +4,22 @@ other."""
 
 from __future__ import annotations
 
-lazy from dbat.entities.character import Character
+lazy from dbat.entities.character import Character, MobPrototype, MobTemplate
 lazy from dbat.entities.guild import Guild
-lazy from dbat.entities.object import Object
+lazy from dbat.entities.object import Object, ObjectPrototype, ObjectTemplate
 lazy from dbat.entities.room import Room
 lazy from dbat.entities.shop import Shop
 lazy from dbat.entities.zone import Zone
 
-__all__ = ["Character", "Guild", "Object", "Room", "Shop", "Zone"]
+__all__ = [
+    "Character",
+    "Guild",
+    "MobPrototype",
+    "MobTemplate",
+    "Object",
+    "ObjectPrototype",
+    "ObjectTemplate",
+    "Room",
+    "Shop",
+    "Zone",
+]

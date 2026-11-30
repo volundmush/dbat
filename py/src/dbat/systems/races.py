@@ -15,7 +15,7 @@ from dbat.consts import (
     PlayerFlag,
     act_to,
 )
-from dbat.entities import Character, Object
+from dbat.entities import Character, MobTemplate, Object
 from dbat.entities.accessors import (
     char_get_practice_points,
     char_get_rp,
@@ -83,7 +83,7 @@ def set_height_and_weight_by_race(g: GameWorld, ch: Character) -> None:
     ch.weight = weight[sex] + mod
 
 
-def get_size(ch: Character) -> int:
+def get_size(ch: MobTemplate) -> int:
     """ch's size, its race's if it has none of its own (which is then its own)."""
     if ch.size == SIZE_UNDEFINED:
         ch.size = ch.race.size

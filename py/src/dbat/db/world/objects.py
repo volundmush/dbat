@@ -54,7 +54,7 @@ from dbat.db.world.load_rules import (
     suntzu_weapon_types,
 )
 from dbat.dg.dg_db_scripts import dg_attach_proto_trigger
-from dbat.entities import Object, Zone
+from dbat.entities import ObjectTemplate, Zone
 from dbat.entities.affect import affect_checked_specific
 from dbat.entities.objects import clear_object, obj_make_sbinfo
 from dbat.io.reader import ascii_flags, fields, scan_ints, text_reader
@@ -73,7 +73,7 @@ __all__ = ["read_object_file", "save_objects"]
 # spells' table (mag_assign_spells(), P2g), so until then those checks aren't made: they only log.
 
 
-def _check_object_level(obj: Object, val: int) -> bool:
+def _check_object_level(obj: ObjectTemplate, val: int) -> bool:
     if obj.value[val] >= 0:
         return False
     mud_log("SYSERR: Object #{:d} ({}) has out of range level #{:d}.", raw_or_none(obj.item_number),
@@ -81,7 +81,7 @@ def _check_object_level(obj: Object, val: int) -> bool:
     return True
 
 
-def _check_object(obj: Object) -> None:
+def _check_object(obj: ObjectTemplate) -> None:
     vnum = raw_or_none(obj.item_number)
     if obj.weight < 0:
         mud_log("SYSERR: Object #{:d} ({}) has negative weight ({:d}).", vnum, obj.short_description, obj.weight)
@@ -112,16 +112,13 @@ def _read_after(reader: text_reader, vnum: obj_vnum, field: str, out: list[int],
 
 
 def _read_object(g: GameWorld, reader: text_reader, vnum: obj_vnum) -> None:
-    if g.obj_index.find(vnum) is not None:
+    if g.object_prototypes.find(vnum) is not None:
         raise reader.fail(f"object #{vnum.value:d} is defined twice")
-    index = g.obj_index.emplace(vnum)
-    obj = g.obj_proto.emplace(vnum)
-    index.vnum = vnum
-    index.number = 0
-    index.func = None
-
+    obj = g.object_prototypes.emplace(vnum)
     clear_object(obj)
     obj.item_number = vnum
+    obj.number = 0
+    obj.func = None
 
     what = f"object #{vnum.value:d}"
     text = [reader.tilde_string(what) for _ in range(4)]  # aliases, short, long and action descriptions
@@ -233,7 +230,7 @@ def read_object_file(g: GameWorld, reader: text_reader) -> None:
     read_records(reader, "obj", lambda r, vnum: _read_object(g, r, obj_vnum(vnum)))
 
 
-def _write_object(g: GameWorld, out: text_writer, obj: Object) -> None:
+def _write_object(g: GameWorld, out: text_writer, obj: ObjectTemplate) -> None:
     action = obj.action_description.replace("\r", "")
     out.write(
         f"#{raw_or_none(obj.item_number):d}\n{obj.name or 'undefined'}~\n{obj.short_description or 'undefined'}~\n"
@@ -272,8 +269,8 @@ def save_objects(g: GameWorld, zone: Zone | None) -> bool:
         mud_log("SYSERR: no zone given.")
         return False
     out = text_writer(f"{OBJ_PREFIX}{zone.number.value:d}.obj")
-    for vnum in g.obj_proto.vnums_in(obj_vnum(genolc_zone_bottom(g, zone)), obj_vnum(zone.top)):
-        obj = g.obj_proto.find(vnum)
+    for vnum in g.object_prototypes.vnums_in(obj_vnum(genolc_zone_bottom(g, zone)), obj_vnum(zone.top)):
+        obj = g.object_prototypes.find(vnum)
         if obj is not None:
             _write_object(g, out, obj)
     out.write("$~\n")

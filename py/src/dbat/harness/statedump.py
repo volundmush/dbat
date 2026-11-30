@@ -13,6 +13,7 @@ from dbat.consts import (
     NUM_CONTEXTS,
     NUM_OBJ_VAL_POSITIONS,
     SAVING_WILL,
+    SKILL_LANG_COMMON,
     SPELLBOOK_SIZE,
 )
 from dbat.db.etc.hcontrol import house_flags_number
@@ -24,14 +25,11 @@ from dbat.entities.character_utils import (
     char_by_id,
     char_get_level,
     char_get_mob_vnum,
-    char_get_skills_base,
-    char_get_speaking,
     char_is_npc,
 )
 from dbat.entities.objects import obj_get_vnum
 from dbat.flags import FLAG_WORDS, GameFlag
 from dbat.io.files import encode
-from dbat.skills import Skill
 from dbat.structs import GameWorld, extra_descr_data, script_data
 from dbat.util.cint import int16
 from dbat.util.formatting import str_format
@@ -158,8 +156,8 @@ def rooms(g: GameWorld, out: TextIO) -> None:
 
 
 def mobiles(g: GameWorld, out: TextIO) -> None:
-    for vnum, m in g.mob_proto.visit():
-        ix = g.mob_index.find(vnum)
+    for vnum, m in g.mob_prototypes.visit():
+        ix = g.mob_prototypes.find(vnum)
         out.write(
             str_format(
                 "mob {:d} func {:d} {} level {:d} race {:d} class {:d} sex {:d} size {:d} align {:d} pos {:d}/{:d}\n",
@@ -181,7 +179,7 @@ def mobiles(g: GameWorld, out: TextIO) -> None:
                 "  hit {:d} ki {:d} move {:d} gold {:d} exp {:d} armor {:d} race_level {:d} class_level {:d} adj {:d} "
                 "speaking {:d}\n",
                 m.max_hit,
-                m.max_ki,
+                0,  # a prototype has no ki of its own (the C++'s was always 0)
                 m.max_move,
                 m.gold,
                 m.exp,
@@ -189,7 +187,7 @@ def mobiles(g: GameWorld, out: TextIO) -> None:
                 m.race_level,
                 m.level,
                 m.level_adj,
-                char_get_speaking(m),
+                SKILL_LANG_COMMON,  # what a character with no player data speaks
             )
         )
         r, a = m.real_abils, m.aff_abils
@@ -214,23 +212,20 @@ def mobiles(g: GameWorld, out: TextIO) -> None:
             )
         )
         out.write(f"  act {bits(m.mob_flags)} affected {bits(m.affected_by)}\n")  # pyright: ignore[reportArgumentType]
-        skills = "".join(f" {i.id:d}={char_get_skills_base(m, i):d}" for i in Skill if char_get_skills_base(m, i))
-        if skills:
-            out.write(f"  skills{skills}\n")
+        # (no skills line: a prototype has no player data, which is where skills are kept)
         for af in m.affected:
             out.write(f"  affect {af.type.id if af.type else 0:d} {af.duration:d} {af.modifier:d} {af.location:d}\n")
         scripts(m.proto_script, out)
 
 
 def objects(g: GameWorld, out: TextIO) -> None:
-    for vnum, o in g.obj_proto.visit():
-        ix = g.obj_index.find(vnum)
+    for vnum, o in g.object_prototypes.visit():
         values = "".join(f" {v:d}" for v in o.value[:NUM_OBJ_VAL_POSITIONS])
         out.write(
             str_format(
                 "obj {:d} func {:d} {} type {:d} weight {:d} cost {:d}/{:d} level {:d} size {:d} timer {:d} values{}\n",
                 vnum,
-                int(ix is not None and ix.func is not None),
+                int(o.func is not None),
                 text(o.short_description),
                 o.type_flag,
                 o.weight,
@@ -438,10 +433,10 @@ def world(g: GameWorld, out: TextIO) -> None:
             len(g.reset_q),
         )
     )
-    for vnum, ix in g.mob_index.visit():
+    for vnum, ix in g.mob_prototypes.visit():
         if ix.number:
             out.write(str_format("count mob {:d} {:d}\n", vnum, ix.number))
-    for vnum, oix in g.obj_index.visit():
+    for vnum, oix in g.object_prototypes.visit():
         if oix.number:
             out.write(str_format("count obj {:d} {:d}\n", vnum, oix.number))
     for vnum, tix in g.trig_index.visit():

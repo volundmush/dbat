@@ -56,7 +56,7 @@ from dbat.consts import (
     admin_level_names,
     alignments,
 )
-from dbat.entities import Character, Object, Zone
+from dbat.entities import Character, MobPrototype, MobTemplate, Object, Zone
 from dbat.entities.accessors import (
     char_by_id,
     char_get_absorbby,
@@ -130,7 +130,6 @@ from dbat.structs import (
     GameWorld,
     affected_type,
     alias_data,
-    mob_index_data,
     player_special_data,
     room_direction_data,
     skill_data,
@@ -357,7 +356,6 @@ __all__ = [
     "limb_ok",
     "loseBasePL",
     "loseBasePLPercent",
-    "mob_index_of",
     "mob_proto_of",
     "molt_threshold",
     "null_affect",
@@ -415,24 +413,24 @@ def clampHealth(val: float) -> float:
     return val
 
 
-def char_is_npc(ch: Character) -> bool:
-    """No player_specials is what makes a character an NPC."""
-    return ch.player_specials is None
+def char_is_npc(ch: MobTemplate) -> bool:
+    """No player_specials is what makes a character an NPC (a prototype is one: it has none)."""
+    return not isinstance(ch, Character) or ch.player_specials is None
 
 
 def char_get_original(g: GameWorld, ch: Character) -> Character | None:
     return char_by_id(g, ch.original_uid) if ch.original_uid else None
 
 
-def char_get_level(ch: Character) -> int:
+def char_get_level(ch: MobTemplate) -> int:
     return ch.level + ch.level_adj + ch.race_level
 
 
-def char_get_class(ch: Character) -> Sensei:
+def char_get_class(ch: MobTemplate) -> Sensei:
     return ch.sensei
 
 
-def char_is_humanoid(ch: Character) -> bool:
+def char_is_humanoid(ch: MobTemplate) -> bool:
     return ch.race is not Race.SERPENT and ch.race is not Race.ANIMAL
 
 
@@ -451,7 +449,7 @@ def char_set_speaking(ch: Character, v: int) -> None:
         ch.player_specials.speaking = v
 
 
-def char_reset_aff_abils(ch: Character) -> None:
+def char_reset_aff_abils(ch: MobTemplate) -> None:
     """The affected abilities made a copy of the real ones."""
     ch.aff_abils = copy.copy(ch.real_abils)
 
@@ -508,7 +506,7 @@ def char_set_skills_perf(ch: Character, i: Skill, v: int) -> None:
     _change_skill(ch, i, "perf", v)
 
 
-def char_get_name(ch: Character) -> str:
+def char_get_name(ch: MobTemplate) -> str:
     """An NPC's short description, a PC's name."""
     return ch.short_descr if char_is_npc(ch) else ch.name
 
@@ -558,12 +556,12 @@ def char_set_suppressed(ch: Character, v: int) -> None:
     """Does nothing: the C++'s is empty."""
 
 
-def char_is_mob(g: GameWorld, ch: Character) -> bool:
+def char_is_mob(g: GameWorld, ch: MobTemplate) -> bool:
     """An NPC with a prototype (a prototype goes only after every copy of it)."""
     return char_is_npc(ch) and ch.nr is not None
 
 
-def char_get_mob_vnum(g: GameWorld, mob: Character) -> mob_vnum | None:
+def char_get_mob_vnum(g: GameWorld, mob: MobTemplate) -> mob_vnum | None:
     return mob.nr if char_is_mob(g, mob) else None
 
 
@@ -571,18 +569,14 @@ def char_unlink_from_affect_list(g: GameWorld, ch: Character) -> None:
     g.affect_list.remove(ch.id, ch)
 
 
-def mob_proto_of(g: GameWorld, vnum: mob_vnum | None) -> Character | None:
-    return g.mob_proto.find(vnum) if vnum is not None else None
-
-
-def mob_index_of(g: GameWorld, vnum: mob_vnum | None) -> mob_index_data | None:
-    return g.mob_index.find(vnum) if vnum is not None else None
+def mob_proto_of(g: GameWorld, vnum: mob_vnum | None) -> MobPrototype | None:
+    return g.mob_prototypes.find(vnum) if vnum is not None else None
 
 
 # ---- power level, ki and stamina ----
 
 
-def _base_pl(ch: Character) -> int:
+def _base_pl(ch: MobTemplate) -> int:
     return ch.basepl
 
 
@@ -711,11 +705,11 @@ def char_get_class_ranks(ch: Character, whichclass: Sensei | int) -> int:
     return char_get_level(ch)
 
 
-def char_is_good(ch: Character) -> bool:
+def char_is_good(ch: MobTemplate) -> bool:
     return ch.alignment >= 50
 
 
-def char_is_evil(ch: Character) -> bool:
+def char_is_evil(ch: MobTemplate) -> bool:
     return ch.alignment <= -50
 
 
@@ -804,7 +798,7 @@ def char_get_mob_spec(g: GameWorld, ch: Character) -> object | None:
     """The special procedure of ch's prototype, if ch is a mob."""
     if not char_is_mob(g, ch):
         return None
-    ix = mob_index_of(g, ch.nr)
+    ix = mob_proto_of(g, ch.nr)
     assert ix is not None
     return ix.func
 
@@ -831,30 +825,30 @@ def char_ether_stream(g: GameWorld, ch: Character) -> bool:
     )
 
 
-def gainBasePL(ch: Character, amt: int, trans_mult: bool) -> int:
+def gainBasePL(ch: MobTemplate, amt: int, trans_mult: bool) -> int:
     ch.basepl = ch.basepl + amt
     return ch.basepl
 
 
-def gainBaseKI(ch: Character, amt: int, trans_mult: bool) -> int:
+def gainBaseKI(ch: MobTemplate, amt: int, trans_mult: bool) -> int:
     ch.baseki = ch.baseki + amt
     return ch.baseki
 
 
-def gainBaseST(ch: Character, amt: int, trans_mult: bool) -> int:
+def gainBaseST(ch: MobTemplate, amt: int, trans_mult: bool) -> int:
     ch.basest = ch.basest + amt
     return ch.basest
 
 
-def isFullHealth(ch: Character) -> bool:
+def isFullHealth(ch: MobTemplate) -> bool:
     return ch.health >= 1.0
 
 
-def isFullKI(ch: Character) -> bool:
+def isFullKI(ch: MobTemplate) -> bool:
     return ch.energy >= 1.0
 
 
-def isFullST(ch: Character) -> bool:
+def isFullST(ch: MobTemplate) -> bool:
     return ch.stamina >= 1
 
 
@@ -1080,7 +1074,7 @@ def char_can_see(g: GameWorld, sub: Character, obj: Character) -> bool:
     )
 
 
-def char_is_awake(ch: Character) -> bool:
+def char_is_awake(ch: MobTemplate) -> bool:
     return ch.position > POS_SLEEPING
 
 
@@ -1167,23 +1161,23 @@ def char_in_arena(g: GameWorld, ch: Character) -> bool:
     return ch.in_room is not None and 17800 <= ch.in_room.value <= 17874
 
 
-def char_hshr(ch: Character) -> str:
+def char_hshr(ch: MobTemplate) -> str:
     return ("his" if ch.sex == SEX_MALE else "her") if ch.sex else "its"
 
 
-def char_hssh(ch: Character) -> str:
+def char_hssh(ch: MobTemplate) -> str:
     return ("he" if ch.sex == SEX_MALE else "she") if ch.sex else "it"
 
 
-def char_hmhr(ch: Character) -> str:
+def char_hmhr(ch: MobTemplate) -> str:
     return ("him" if ch.sex == SEX_MALE else "her") if ch.sex else "it"
 
 
-def char_mafe(ch: Character) -> str:
+def char_mafe(ch: MobTemplate) -> str:
     return ("male" if ch.sex == SEX_MALE else "female") if ch.sex else "questionably gendered"
 
 
-def char_true_race_name(ch: Character) -> str:
+def char_true_race_name(ch: MobTemplate) -> str:
     return ch.race.pc_name
 
 
@@ -1392,7 +1386,7 @@ def char_can_see_in_dark(g: GameWorld, ch: Character) -> bool:
     )
 
 
-def is_affected(ch: Character, flag: AffFlag) -> bool:
+def is_affected(ch: MobTemplate, flag: AffFlag) -> bool:
     from dbat.consts import APPLY_NONE
 
     return any(af.location == APPLY_NONE and af.bitvector == flag for af in ch.affected)
@@ -1551,7 +1545,7 @@ def char_is_affected(ch: Character, flag: AffFlag) -> bool:
     return has_flag(ch, flag)
 
 
-def char_is_female(ch: Character) -> bool:
+def char_is_female(ch: MobTemplate) -> bool:
     from dbat.consts import SEX_FEMALE
 
     return ch.sex == SEX_FEMALE
@@ -1619,7 +1613,7 @@ def getMaxHealth(g: GameWorld, ch: Character) -> int:
     return getMaxPL(g, ch)
 
 
-def loseBasePL(ch: Character, amt: int, trans_mult: bool) -> int:
+def loseBasePL(ch: MobTemplate, amt: int, trans_mult: bool) -> int:
     ch.basepl = max(1, ch.basepl - amt)
     return ch.basepl
 
@@ -1752,7 +1746,7 @@ def char_gold_carry(ch: Character) -> int:
     return level * 10000 if level < 50 else 500000
 
 
-def char_sensei_name(ch: Character) -> str:
+def char_sensei_name(ch: MobTemplate) -> str:
     return ch.sensei.pc_name
 
 
@@ -1771,7 +1765,7 @@ def _char_is_grap(g: GameWorld, ch: Character) -> bool:
     return char_get_grappling(g, ch) is not None or char_get_grappled(g, ch) is not None
 
 
-def _char_is_inferior(ch: Character) -> bool:
+def _char_is_inferior(ch: MobTemplate) -> bool:
     return ch.race is Race.KONATSU or ch.race is Race.DEMON
 
 
@@ -1929,7 +1923,7 @@ def molt_threshold(ch: Character) -> int:
     return min(threshold, max_)
 
 
-def char_is_male(ch: Character) -> bool:
+def char_is_male(ch: MobTemplate) -> bool:
     from dbat.consts import SEX_MALE
 
     return ch.sex == SEX_MALE
@@ -3300,7 +3294,7 @@ def char_is_assassin(ch: Character) -> bool:
     return char_get_level(ch) > 0  # (every class's ranks are the level: see char_get_class_ranks)
 
 
-def char_can_grand_master(ch: Character) -> bool:
+def char_can_grand_master(ch: MobTemplate) -> bool:
     return ch.race is Race.HUMAN
 
 
@@ -3314,11 +3308,11 @@ def die_follower(g: GameWorld, ch: Character) -> None:
         stop_follower(g, fol)
 
 
-def char_class_abbr(ch: Character) -> str:
+def char_class_abbr(ch: MobTemplate) -> str:
     return ch.sensei.abbrev
 
 
-def char_race_abbr(ch: Character) -> str:
+def char_race_abbr(ch: MobTemplate) -> str:
     return ch.race.abbrev
 
 
@@ -4033,11 +4027,11 @@ def report_party_health(g: GameWorld, ch: Character) -> str:
     return ch.temp_prompt
 
 
-def char_is_restricted_race(ch: Character) -> bool:
+def char_is_restricted_race(ch: MobTemplate) -> bool:
     return ch.race is Race.MAJIN or ch.race is Race.SAIYAN or ch.race is Race.BIO or ch.race is Race.HOSHIJIN
 
 
-def char_is_cheap_race(ch: Character) -> bool:
+def char_is_cheap_race(ch: MobTemplate) -> bool:
     return (
         ch.race is Race.TRUFFLE
         or ch.race is Race.MUTANT

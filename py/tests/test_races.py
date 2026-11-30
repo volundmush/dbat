@@ -5,13 +5,16 @@ from __future__ import annotations
 
 from dbat.consts import SEX_FEMALE, SEX_MALE, SEX_NEUTRAL, PlayerFlag
 from dbat.entities import Character
+from dbat.entities.game_world import game_world_create
 from dbat.races import SOFT_CAP_DEMON, SOFT_CAP_FIXED, SOFT_CAP_VARIABLE, Race
 from dbat.senseis import Sensei
 from dbat.structs import player_special_data
 
+_WORLD = game_world_create()
+
 
 def _ch(race: Race, *flags: PlayerFlag) -> Character:
-    ch = Character()
+    ch = Character(_WORLD)
     ch.race = race
     ch.player_specials = player_special_data()
     for f in flags:

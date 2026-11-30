@@ -355,7 +355,7 @@ def auction(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) ->
                                  obj_get_short_description(obj))  # fmt: skip
 
             if not founded:
-                vict = Character()
+                vict = Character(g)
                 clear_char(vict)
                 vict.player_specials = player_special_data()
                 player_i = load_char(g, obj_get_auctname(obj), vict)
@@ -675,7 +675,7 @@ def bank(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) -> bo
             return True
         vict = get_player_vis(g, ch, search_target(arg2), FindFlag.CHAR_WORLD)
         if vict is None:
-            vict = Character()
+            vict = Character(g)
             clear_char(vict)
             vict.player_specials = player_special_data()
             name = rIntro(ch, arg2)
