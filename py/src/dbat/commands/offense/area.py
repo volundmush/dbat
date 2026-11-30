@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 from dbat.commands.offense.ki_attack import charge_share
 from dbat.consts import POS_SLEEPING, POS_STANDING, AffFlag, MobFlag, RoomFlag, act_to
+from dbat.entities import Character
 from dbat.entities.accessors import char_get_master
 from dbat.entities.character_utils import (
     can_grav,
@@ -37,7 +38,7 @@ from dbat.entities.room_utils import room_of
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data
+from dbat.structs import GameWorld
 from dbat.systems.combat import damtype, handle_cooldown, handle_dodge, handle_knockdown, hurt
 from dbat.systems.techniques import tech_handle_charge
 from dbat.util.args import take_arg
@@ -63,7 +64,7 @@ class area_shot:
     """An area attack being made, as the hooks see it"""
 
     g: GameWorld
-    ch: char_data
+    ch: Character
     attack: area_attack
     attperc: float = 0.0  # the share of the user's max ki it uses
     minimum: float = 0.0  # the least it can
@@ -78,7 +79,7 @@ class area_knockdown(enum.Enum):
     one_in_four = 2
 
 
-def area_fair_game(g: GameWorld, ch: char_data, vict: char_data) -> bool:
+def area_fair_game(g: GameWorld, ch: Character, vict: Character) -> bool:
     """Who an area attack is fair game for: anyone else but a player's spirit, a player under the newbie shield or a mob
     no one may kill"""
     if has_flag(vict, AffFlag.SPIRIT) and not char_is_npc(vict):
@@ -88,21 +89,21 @@ def area_fair_game(g: GameWorld, ch: char_data, vict: char_data) -> bool:
     return not has_flag(vict, MobFlag.NOKILL)
 
 
-def area_fair_game_ungrouped(g: GameWorld, ch: char_data, vict: char_data) -> bool:
+def area_fair_game_ungrouped(g: GameWorld, ch: Character, vict: Character) -> bool:
     """... nor one grouped with the user who leads them or whom they lead"""
     if has_flag(vict, AffFlag.GROUP) and (char_get_master(g, vict) is ch or char_get_master(g, ch) is vict):
         return False
     return area_fair_game(g, ch, vict)
 
 
-def area_fair_game_no_group(g: GameWorld, ch: char_data, vict: char_data) -> bool:
+def area_fair_game_no_group(g: GameWorld, ch: Character, vict: Character) -> bool:
     """... nor one grouped with the user under the same leader either"""
     if has_flag(vict, AffFlag.GROUP) and char_get_master(g, vict) is char_get_master(g, ch):
         return False
     return area_fair_game_ungrouped(g, ch, vict)
 
 
-def area_vanishes(g: GameWorld, ch: char_data, vict: char_data, msgs: act_msgs) -> bool:
+def area_vanishes(g: GameWorld, ch: Character, vict: Character, msgs: act_msgs) -> bool:
     """vict vanishes from it with a zanzoken, or as a fast icer might, saying so by msgs and paying for it; or doesn't"""
     if (
         not ((not char_is_npc(vict) and vict.race is Race.ICER and rand_number(g, 1, 30) >= 28) or has_flag(vict, AffFlag.ZANZOKEN))
@@ -143,8 +144,8 @@ class area_attack:
     damtype: int = 0  # damtype()'s number for it
     attperc: float = 0.0  # the share of the user's max ki it uses, unless they say
     minimum: float = 0.0  # the least it can
-    worth: Callable[[GameWorld, char_data, char_data], bool] = area_fair_game  # who is worth making it for
-    caught: Callable[[GameWorld, char_data, char_data], bool] = area_fair_game  # who it then catches
+    worth: Callable[[GameWorld, Character, Character], bool] = area_fair_game  # who is worth making it for
+    caught: Callable[[GameWorld, Character, Character], bool] = area_fair_game  # who it then catches
     perfections: bool = False  # perfection 1 uses 5% more, 2 is 5 more skill, 3 is a 5% smaller minimum and cost
     in_peace: bool = False  # quirk: it can be made in a peaceful room
     cooldown_first: int = 0  # handle_cooldown() once there is someone to catch, if any
@@ -168,7 +169,7 @@ class area_attack:
     after: Callable[[area_shot], None] | None = None  # after everyone is caught, before the user pays
 
 
-def _act_pair(g: GameWorld, msgs: act_msgs, ch: char_data) -> None:
+def _act_pair(g: GameWorld, msgs: act_msgs, ch: Character) -> None:
     """The user's side of it: to_char, then to_room"""
     act(g, msgs.to_char, True, ch, None, None, act_target(act_to.actor))
     act(g, msgs.to_room, True, ch, None, None, act_target(act_to.room))
@@ -216,7 +217,7 @@ def _catch_everyone(s: area_shot) -> None:
         hurt(g, 0, 0, ch, vict, None, s.dmg, 1)
 
 
-def perform_area_attack(g: GameWorld, ch: char_data, argument: str, attack: area_attack) -> None:
+def perform_area_attack(g: GameWorld, ch: Character, argument: str, attack: area_attack) -> None:
     s = area_shot(g, ch, attack, attack.attperc, attack.minimum)
     arg, _ = take_arg(argument)  # how much of the charge to use
     perfection = char_get_skills_perf(ch, attack.skill) if attack.perfections else 0

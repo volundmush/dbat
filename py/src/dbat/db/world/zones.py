@@ -16,12 +16,13 @@ from __future__ import annotations
 
 from dbat.consts import ADMLVL_BUILDER, CUR_ZONE_VERSION, LOG_BRF, NO_ARG, SL_ZON, ZON_PREFIX
 from dbat.dg.dg_scripts import find_trigger
+from dbat.entities import Zone
 from dbat.entities.character_utils import mob_index_of, mob_proto_of
 from dbat.io.reader import ascii_flags, fields, scan_ints, text_reader
 from dbat.io.writer import text_writer
 from dbat.olc.genolc import flag_letters, genolc_zone_bottom, in_save_list, remove_from_save_list
 from dbat.olc.genzon import create_world_index
-from dbat.structs import GameWorld, reset_com, zone_data
+from dbat.structs import GameWorld, reset_com
 from dbat.util.args import skip_spaces
 from dbat.util.formatting import Char
 from dbat.util.log import mud_log, mudlog
@@ -58,7 +59,7 @@ def read_zone_file(g: GameWorld, reader: text_reader) -> None:
     if expected == 0:
         raise reader.fail("the file holds no zone commands, not even the 'S' that ends them")
 
-    zone = zone_data()
+    zone = Zone()
     version = 1
 
     line = reader.line()
@@ -191,7 +192,7 @@ def _obj(g: GameWorld, n: int) -> tuple[int, str]:
     return index.vnum.value, proto.short_description
 
 
-def save_zone(g: GameWorld, zone: zone_data | None) -> bool:
+def save_zone(g: GameWorld, zone: Zone | None) -> bool:
     """Writes the zone's header and reset commands to <zone>.zon; False, having logged why, if it couldn't."""
     if zone is None:
         mud_log("SYSERR: no zone given.")

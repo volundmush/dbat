@@ -22,6 +22,7 @@ from dbat.consts import (
     ShopFlag,
     act_to,
 )
+from dbat.entities import Character, Object, Shop
 from dbat.entities.accessors import (
     char_get_absorbby,
     char_get_aggtimer,
@@ -75,7 +76,7 @@ from dbat.net.messages import act, act_target
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data, obj_data, obj_vnum, shop_data
+from dbat.structs import GameWorld, obj_vnum
 from dbat.systems.shop import ok_shop_room, shop_producing
 from dbat.systems.spec_procs import npc_steal, shop_keeper
 from dbat.systems.spells import roll_skill
@@ -88,7 +89,7 @@ from dbat.vnum import raw_or_none
 __all__ = ["clearMemory", "mobile_activity", "remember"]
 
 
-def _player_present(g: GameWorld, ch: char_data) -> bool:
+def _player_present(g: GameWorld, ch: Character) -> bool:
     if not char_get_in_room(ch):
         return False
     found = False
@@ -107,7 +108,7 @@ _SCAVENGE_LINES = (
 )
 
 
-def _do(g: GameWorld, ch: char_data, command: str, arg: str) -> None:
+def _do(g: GameWorld, ch: Character, command: str, arg: str) -> None:
     acmd(command)(g, ch, arg, 0, 0)
 
 
@@ -142,7 +143,7 @@ def mobile_activity(g: GameWorld) -> None:
             and rand_number(g, 1, 100) >= 95
         ):
             max_ = 1
-            best_obj: obj_data | None = None
+            best_obj: Object | None = None
             for obj in room_contents(g, char_get_in_room(ch)):
                 if char_can_get_obj(g, ch, obj) and obj_get_cost(obj) > max_:
                     best_obj = obj
@@ -292,7 +293,7 @@ def mobile_activity(g: GameWorld) -> None:
         if char_get_mob_spec(g, ch) is shop_keeper:
             diff = game_now(g) - char_get_lastpl(ch)
             if diff > 86400:
-                shopnr: shop_data | None = None
+                shopnr: Shop | None = None
                 char_set_lastpl(ch, game_now(g))
                 for shop in g.shops.all():
                     if shop_get_keeper(shop) == char_get_nr(ch):
@@ -450,12 +451,12 @@ _STANDING_TAUNTS = (
 )  # fmt: skip
 
 
-def _taunt(g: GameWorld, ch: char_data, vict: char_data, lines: tuple[str, str]) -> None:
+def _taunt(g: GameWorld, ch: Character, vict: Character, lines: tuple[str, str]) -> None:
     act(g, lines[0], True, ch, None, vict, act_target(act_to.notvict))
     act(g, lines[1], True, ch, None, vict, act_target(act_to.vict))
 
 
-def _mob_taunt(g: GameWorld, ch: char_data) -> None:
+def _mob_taunt(g: GameWorld, ch: Character) -> None:
     """This handles NPCs taunting opponents or reacting to combat."""
     if has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.SPACE):  # In space.... nobody cares.
         return
@@ -484,7 +485,7 @@ def _mob_taunt(g: GameWorld, ch: char_data) -> None:
 # Mob Memory Routines
 
 
-def remember(g: GameWorld, ch: char_data, victim: char_data) -> None:
+def remember(g: GameWorld, ch: Character, victim: Character) -> None:
     """make ch remember victim"""
     if not char_is_npc(ch) or char_is_npc(victim) or has_flag(victim, PrefFlag.NOHASSLE):
         return
@@ -494,6 +495,6 @@ def remember(g: GameWorld, ch: char_data, victim: char_data) -> None:
         ch.mob_specials.memory.add(char_get_idnum(victim))
 
 
-def clearMemory(ch: char_data) -> None:
+def clearMemory(ch: Character) -> None:
     """erase ch's memory"""
     ch.mob_specials.memory.clear()

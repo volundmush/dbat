@@ -125,7 +125,8 @@ from dbat.consts import (
     FEAT_WIDEN_SPELL,
     NUM_FEATS_DEFINED,
 )
-from dbat.structs import GameWorld, char_data
+from dbat.entities import Character
+from dbat.structs import GameWorld
 from dbat.util.args import take_word
 from dbat.util.stringutils import is_abbrev
 
@@ -138,15 +139,15 @@ __all__ = [
 ]
 
 
-def is_proficient_with_armor(ch: char_data, cmarmor_type: int) -> bool:
+def is_proficient_with_armor(ch: Character, cmarmor_type: int) -> bool:
     return True
 
 
-def is_proficient_with_weapon(ch: char_data, cmweapon_type: int) -> bool:
+def is_proficient_with_weapon(ch: Character, cmweapon_type: int) -> bool:
     return True
 
 
-def feat_is_available(ch: char_data, featnum: int, iarg: int) -> bool:
+def feat_is_available(ch: Character, featnum: int, iarg: int) -> bool:
     return False
 
 

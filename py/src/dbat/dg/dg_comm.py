@@ -6,7 +6,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from dbat.consts import act_to
-from dbat.structs import GameWorld, char_data, obj_data, zone_data
+from dbat.entities import Character, Object, Zone
+from dbat.structs import GameWorld
 
 __all__ = ["send_to_zone", "sub_write"]
 
@@ -17,8 +18,8 @@ class _sub_piece:
 
     text: str = ""
     type: str = ""  # the symbol, or "" for the last piece
-    ch: char_data | None = None  # for ~ | ^ & *
-    obj: obj_data | None = None  # for _
+    ch: Character | None = None  # for ~ | ^ & *
+    obj: Object | None = None  # for _
 
 
 def _take_name(text: str, p: int) -> tuple[str, int]:
@@ -34,7 +35,7 @@ def _take_name(text: str, p: int) -> tuple[str, int]:
     return "".join(name), p
 
 
-def _sub_write_to_char(g: GameWorld, ch: char_data, pieces: list[_sub_piece]) -> None:
+def _sub_write_to_char(g: GameWorld, ch: Character, pieces: list[_sub_piece]) -> None:
     """The message as ch sees it."""
     from dbat.entities.character_utils import (
         char_can_see,
@@ -75,7 +76,7 @@ def _sub_write_to_char(g: GameWorld, ch: char_data, pieces: list[_sub_piece]) ->
     send_to_char(g, ch, "{}", text)
 
 
-def sub_write(g: GameWorld, arg: str, ch: char_data, targets: act_to) -> None:
+def sub_write(g: GameWorld, arg: str, ch: Character, targets: act_to) -> None:
     """Sends arg to ch (act_to.actor) and to the others in ch's room (act_to.room), each seeing the characters and
     objects it names as they see them: ~name is the character's name (you), |name its possessive (your), ^name
     his/her/its, &name he/she/it, *name him/her/it, and _name an object's short description. They are found in ch's
@@ -123,7 +124,7 @@ def sub_write(g: GameWorld, arg: str, ch: char_data, targets: act_to) -> None:
                 _sub_write_to_char(g, to, pieces)
 
 
-def send_to_zone(g: GameWorld, messg: str, zone: zone_data) -> None:
+def send_to_zone(g: GameWorld, messg: str, zone: Zone) -> None:
     from dbat.entities.character_utils import char_is_awake
     from dbat.entities.iterate import each_desc
     from dbat.entities.room_utils import room_of

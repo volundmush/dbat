@@ -30,12 +30,13 @@ from dbat.consts import (
     guild_default_no_gold,
     guild_default_no_skill,
 )
+from dbat.entities import Guild, Zone
 from dbat.entities.character_utils import mob_index_of, mob_proto_of
 from dbat.io.reader import fields, scan_float, scan_ints, text_reader
 from dbat.io.writer import text_writer
 from dbat.olc.genolc import genolc_zone_bottom, in_save_list, npc_msg_format_problem, remove_from_save_list
 from dbat.olc.genzon import create_world_index
-from dbat.structs import GameWorld, guild_data, zone_data
+from dbat.structs import GameWorld
 from dbat.util.cint import int32, uint32
 from dbat.util.ctype import is_digit
 from dbat.util.log import mud_log, mudlog
@@ -65,7 +66,7 @@ def _read_message(reader: text_reader, vnum: guild_vnum, field: str, fallback: s
     return text
 
 
-def _read_teachings(reader: text_reader, guild: guild_data, vnum: guild_vnum) -> None:
+def _read_teachings(reader: text_reader, guild: Guild, vnum: guild_vnum) -> None:
     """What it teaches: "<skill> 1" or "<feat> 2", or a bare "<skill>" as the oldest guilds have it."""
     t = [0, 0]  # quirk: t[1] is kept from the line before when a line has one number
     while True:
@@ -97,7 +98,7 @@ def _read_teachings(reader: text_reader, guild: guild_data, vnum: guild_vnum) ->
 def _read_guild(g: GameWorld, reader: text_reader, vnum: guild_vnum) -> str:
     """One guild; returns the record after it, which the guild may have read already."""
     context = f"GM #{vnum.value:d} in GM file {reader.name}"
-    guild = guild_data()
+    guild = Guild()
     guild.vnum = vnum
     _read_teachings(reader, guild, vnum)
 
@@ -167,7 +168,7 @@ def read_guild_file(g: GameWorld, reader: text_reader) -> None:
         following = reader.tilde_string(context)  # anything else isn't a guild, and is passed over
 
 
-def save_guilds(g: GameWorld, zone: zone_data | None) -> bool:
+def save_guilds(g: GameWorld, zone: Zone | None) -> bool:
     """Writes every guild of the zone to <zone>.gld."""
     if zone is None:
         mud_log("SYSERR: no zone given.")

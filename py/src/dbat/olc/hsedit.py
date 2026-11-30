@@ -27,6 +27,7 @@ from dbat.consts import (
 from dbat.db.etc.hcontrol import House_save_control
 from dbat.db.house import House_delete_file, find_house
 from dbat.db.players.index import get_id_by_name, get_name_by_id, player_name_or
+from dbat.entities import Zone
 from dbat.entities.accessors import char_get_idnum, char_get_olc_zone
 from dbat.entities.character_utils import char_get_name, send_to_char
 from dbat.entities.flags import set_flag
@@ -36,7 +37,7 @@ from dbat.name_table import name_table
 from dbat.net.output import write_to_output
 from dbat.olc.oasis import clear_screen
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_session
-from dbat.structs import GameWorld, descriptor_data, house_control_rec, room_vnum, zone_data
+from dbat.structs import GameWorld, descriptor_data, house_control_rec, room_vnum
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
@@ -83,7 +84,7 @@ class house_editor(olc_session):
 
     def __init__(self) -> None:
         self.asking = _MAIN_MENU
-        self.zone: zone_data | None = None  # the zone the house's room is in
+        self.zone: Zone | None = None  # the zone the house's room is in
         self.number = room_vnum(0)  # the house's room, set before the editor opens
         self.house = house_control_rec()  # the house as it's being edited
         self.changed = False

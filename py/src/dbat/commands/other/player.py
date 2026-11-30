@@ -90,6 +90,7 @@ from dbat.db.etc.mail_file import has_mail
 from dbat.db.objsave import Crash_crashsave, Crash_rentsave
 from dbat.db.players.aliases import write_aliases
 from dbat.db.players.pfile import save_char
+from dbat.entities import Character
 from dbat.entities.accessors import (
     char_get_admlevel,
     char_get_bonuses,
@@ -146,7 +147,7 @@ from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.net.output import write_to_output
 from dbat.races import Race
 from dbat.skills import Skill, Spell
-from dbat.structs import GameWorld, char_data, room_vnum
+from dbat.structs import GameWorld, room_vnum
 from dbat.systems.fight import die
 from dbat.systems.guild import list_skills, slot_count
 from dbat.systems.local_limits import set_title
@@ -188,7 +189,7 @@ __all__ = [
 
 
 @ported("do_spar")
-def do_spar(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_spar(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         return
     if has_flag(ch, PlayerFlag.SPAR):
@@ -200,7 +201,7 @@ def do_spar(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     toggle_flag(ch, PlayerFlag.SPAR)
 
 
-def _cannot_quit(g: GameWorld, ch: char_data) -> str:
+def _cannot_quit(g: GameWorld, ch: Character) -> str:
     """Why ch can't quit here, if they can't."""
     room = ch.in_room
     if has_flag(room_of(g, room), RoomFlag.PAST):
@@ -216,7 +217,7 @@ def _cannot_quit(g: GameWorld, ch: char_data) -> str:
     return ""
 
 
-def _remember_load_room(g: GameWorld, ch: char_data) -> None:
+def _remember_load_room(g: GameWorld, ch: Character) -> None:
     """Where ch loads back in next time, if not where they were: anywhere but the void, the past or a pocket
     dimension."""
     room = ch.in_room
@@ -229,7 +230,7 @@ def _remember_load_room(g: GameWorld, ch: char_data) -> None:
 
 
 @ported("do_quit")
-def do_quit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_quit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch) or char_get_desc(ch) is None:
         return
     why = _cannot_quit(g, ch)
@@ -285,7 +286,7 @@ def do_quit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_save")
-def do_save(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_save(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch) or char_get_desc(ch) is None:
         return
     # Only tell the char we're saving if they actually typed "save"
@@ -307,14 +308,14 @@ def do_save(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_not_here")
-def do_not_here(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_not_here(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """generic function for commands which are normally overridden by special procedures - i.e., shop commands, mail
     commands, etc."""
     send_to_char(g, ch, "Sorry, but you cannot do that here!\r\n")
 
 
 @ported("do_practice")
-def do_practice(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_practice(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
     if arg:
         send_to_char(g, ch, "You can only practice skills with your trainer.\r\n")
@@ -323,13 +324,13 @@ def do_practice(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_skills")
-def do_skills(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_skills(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
     if not char_is_npc(ch):
         list_skills(g, ch, arg)
 
 
-def _appear(g: GameWorld, ch: char_data) -> None:
+def _appear(g: GameWorld, ch: Character) -> None:
     """(fight.cpp) ch visible again."""
     if affected_by_spell(ch, Spell.INVISIBILITY):
         affect_from_char(g, ch, Spell.INVISIBILITY)
@@ -341,7 +342,7 @@ def _appear(g: GameWorld, ch: char_data) -> None:
 
 
 @ported("do_visible")
-def do_visible(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_visible(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_get_admlevel(ch):
         char_set_invis_level(g, ch, 0)  # perform_immort_vis()
     elif has_flag(ch, AffFlag.INVISIBLE):
@@ -352,7 +353,7 @@ def do_visible(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_title")
-def do_title(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_title(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     text = delete_doubledollar(skip_spaces(argument))
     if char_is_npc(ch):
         send_to_char(g, ch, "Your title is fine... go away.\r\n")
@@ -367,7 +368,7 @@ def do_title(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         send_to_char(g, ch, "Okay, you're now {} {}.\r\n", char_get_name(ch), char_get_title(ch))
 
 
-def _perform_group(g: GameWorld, ch: char_data, vict: char_data) -> bool:
+def _perform_group(g: GameWorld, ch: Character, vict: Character) -> bool:
     """vict joins ch's group, if they will."""
     if has_flag(vict, AffFlag.GROUP) or not char_can_see(g, ch, vict):
         return False
@@ -389,7 +390,7 @@ def _perform_group(g: GameWorld, ch: char_data, vict: char_data) -> bool:
     return True
 
 
-def _kicked_out(g: GameWorld, ch: char_data, vict: char_data) -> None:
+def _kicked_out(g: GameWorld, ch: Character, vict: Character) -> None:
     act_triple(
         g,
         act_msgs(
@@ -403,7 +404,7 @@ def _kicked_out(g: GameWorld, ch: char_data, vict: char_data) -> None:
     )
 
 
-def _group_line(g: GameWorld, k: char_data, role: str, low: bool) -> str:
+def _group_line(g: GameWorld, k: Character, role: str, low: bool) -> str:
     """A member's line in the group list: L for the leader, F for a follower; red powerlevel when they're low."""
     return str_format(
         "@g{}@D: @w$N @W- @D[@RPL@Y: @{}{} @CKi@Y: @c{} @GST@Y: @c{}@D] [@w{:>2d} {} {}@D]{}",
@@ -419,7 +420,7 @@ def _group_line(g: GameWorld, k: char_data, role: str, low: bool) -> str:
     )
 
 
-def _print_group(g: GameWorld, ch: char_data) -> None:
+def _print_group(g: GameWorld, ch: Character) -> None:
     if not has_flag(ch, AffFlag.GROUP):
         send_to_char(g, ch, "But you are not the member of a group!\r\n")
         return
@@ -444,7 +445,7 @@ def _print_group(g: GameWorld, ch: char_data) -> None:
 
 
 @ported("do_group")
-def do_group(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_group(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     buf, _ = take_arg(argument)
 
     if char_get_bonuses(ch, BONUS_LONER) > 0:
@@ -488,7 +489,7 @@ def do_group(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_ungroup")
-def do_ungroup(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_ungroup(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     buf, _ = take_arg(argument)
 
     if not buf:
@@ -524,7 +525,7 @@ def do_ungroup(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_split")
-def do_split(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_split(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         return
     buf, _ = take_arg(argument)
@@ -545,7 +546,7 @@ def do_split(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     # Everyone in the group here shares: the leader, and the players following them (but ch, counted with the leader)
     k = char_get_master(g, ch) or ch
 
-    def shares_here(fol: char_data) -> bool:
+    def shares_here(fol: Character) -> bool:
         return has_flag(fol, AffFlag.GROUP) and not char_is_npc(fol) and fol is not ch and fol.in_room == ch.in_room
 
     num = (1 if has_flag(k, AffFlag.GROUP) and k.in_room == ch.in_room else 0) + sum(
@@ -597,7 +598,7 @@ _PROMPT_PARTS: tuple[tuple[str, PrefFlag], ...] = (
 
 
 @ported("do_display")
-def do_display(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_display(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         send_to_char(g, ch, "Mosters don't need displays.  Go away.\r\n")
         return
@@ -626,7 +627,7 @@ _FILED_IN = {SCMD_BUG: BUG_FILE, SCMD_TYPO: TYPO_FILE, SCMD_IDEA: IDEA_FILE}
 
 
 @ported("do_gen_write")
-def do_gen_write(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_gen_write(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     filename = _FILED_IN.get(subcmd)
     if filename is None:
         return
@@ -671,34 +672,34 @@ class _gen_toggle:
     adds to what was said."""
 
     subcmd: int
-    flip: Callable[[GameWorld, char_data], bool] | None
+    flip: Callable[[GameWorld, Character], bool] | None
     off: str
     on: str
-    before: Callable[[GameWorld, char_data], bool] | None = None
-    after: Callable[[GameWorld, char_data], None] | None = None
+    before: Callable[[GameWorld, Character], bool] | None = None
+    after: Callable[[GameWorld, Character], None] | None = None
 
 
-def _prf(flag: PrefFlag) -> Callable[[GameWorld, char_data], bool]:
+def _prf(flag: PrefFlag) -> Callable[[GameWorld, Character], bool]:
     return lambda g, ch: toggle_flag(ch, flag)
 
 
-def _aff(flag: AffFlag) -> Callable[[GameWorld, char_data], bool]:
+def _aff(flag: AffFlag) -> Callable[[GameWorld, Character], bool]:
     return lambda g, ch: toggle_flag(ch, flag)
 
 
-def _slow_nameserver(g: GameWorld, ch: char_data) -> bool:
+def _slow_nameserver(g: GameWorld, ch: Character) -> bool:
     op = g.config_info.operation
     op.nameserver_is_slow = not op.nameserver_is_slow
     return op.nameserver_is_slow
 
 
-def _track_doors(g: GameWorld, ch: char_data) -> bool:
+def _track_doors(g: GameWorld, ch: Character) -> bool:
     play = g.config_info.play
     play.track_through_doors = not play.track_through_doors
     return play.track_through_doors
 
 
-def _afk_announce(g: GameWorld, ch: char_data) -> None:
+def _afk_announce(g: GameWorld, ch: Character) -> None:
     if has_flag(ch, PrefFlag.AFK):
         act(g, "$n has gone AFK.", True, ch, None, None, act_target(act_to.room))
         return
@@ -707,14 +708,14 @@ def _afk_announce(g: GameWorld, ch: char_data) -> None:
         send_to_char(g, ch, "You have mail waiting.\r\n")
 
 
-def _immortals_only(g: GameWorld, ch: char_data) -> bool:
+def _immortals_only(g: GameWorld, ch: Character) -> bool:
     if char_get_admlevel(ch) >= ADMLVL_IMMORT:
         return False
     send_to_char(g, ch, "Immortals only, sorry.\r\n")
     return True
 
 
-def _buildwalk_log(g: GameWorld, ch: char_data) -> None:
+def _buildwalk_log(g: GameWorld, ch: Character) -> None:
     mudlog(
         g,
         LOG_CMP,
@@ -727,7 +728,7 @@ def _buildwalk_log(g: GameWorld, ch: char_data) -> None:
     )
 
 
-def _cannot_hide(g: GameWorld, ch: char_data) -> bool:
+def _cannot_hide(g: GameWorld, ch: Character) -> bool:
     ki_user = char_get_preference(ch) == PREFERENCE_KI
     if (
         (char_get_charge(ch) > 0 and not ki_user)
@@ -750,14 +751,14 @@ def _cannot_hide(g: GameWorld, ch: char_data) -> bool:
     return False
 
 
-def _compression_disabled(g: GameWorld, ch: char_data) -> bool:
+def _compression_disabled(g: GameWorld, ch: Character) -> bool:
     if g.config_info.play.enable_compression:
         return False
     send_to_char(g, ch, "Sorry, compression is globally disabled.\r\n")
     return True
 
 
-def _test_mode(g: GameWorld, ch: char_data) -> bool:
+def _test_mode(g: GameWorld, ch: Character) -> bool:
     """Testing mode reports itself, so it never reaches the table's messages."""
     if char_get_admlevel(ch) < 1:
         send_to_char(g, ch, "You are not an immortal.\r\n")
@@ -966,7 +967,7 @@ assert all(t.subcmd == i for i, t in enumerate(_GEN_TOGGLES)), "_GEN_TOGGLES is 
 
 
 @ported("do_gen_tog")
-def do_gen_tog(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_gen_tog(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         return
     if subcmd < 0 or subcmd >= len(_GEN_TOGGLES):
@@ -1003,7 +1004,7 @@ _FILES: tuple[tuple[str, int, str], ...] = (
 
 
 @ported("do_file")
-def do_file(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_file(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     argument = skip_spaces(argument)
     if not argument:
         buf = "USAGE: file <option> <num lines>\r\n\r\nFile options:\r\n"

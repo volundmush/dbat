@@ -12,12 +12,13 @@ with a blank line between assemblies.
 from __future__ import annotations
 
 from dbat.consts import ASSEMBLIES_FILE, MAX_ASSM, AssemblyTypes
+from dbat.entities import Character, Object
 from dbat.entities.objects import obj_proto_of
 from dbat.io.load_error import load_error
 from dbat.io.reader import fields, text_reader
 from dbat.io.writer import text_writer
 from dbat.name_table import type_name
-from dbat.structs import GameWorld, assembly_data, char_data, component_data, obj_data
+from dbat.structs import GameWorld, assembly_data, component_data
 from dbat.util.args import skip_spaces, take_word
 from dbat.util.ctype import lower
 from dbat.util.formatting import str_format
@@ -167,7 +168,7 @@ def assemblySaveAssemblies(g: GameWorld) -> None:
     out.commit()
 
 
-def assemblyCheckComponents(g: GameWorld, lVnum: obj_vnum, pCharacter: char_data | None, extract_yes: bool) -> bool:
+def assemblyCheckComponents(g: GameWorld, lVnum: obj_vnum, pCharacter: Character | None, extract_yes: bool) -> bool:
     """Whether pCharacter has every part of the assembly (carried, or in the room where it may be); the parts used
     up are extracted if extract_yes and all are there, the rest put back where they were."""
     from dbat.entities.extract import extract_obj
@@ -186,7 +187,7 @@ def assemblyCheckComponents(g: GameWorld, lVnum: obj_vnum, pCharacter: char_data
     if not assembly.pComponents or assembly.lNumComponents <= 0:
         return False
 
-    found: list[obj_data | None] = [None] * assembly.lNumComponents
+    found: list[Object | None] = [None] * assembly.lNumComponents
     ok = True
     for i in range(assembly.lNumComponents):
         if not ok:
@@ -243,7 +244,7 @@ def assemblyFindAssembly(g: GameWorld, pszAssemblyName: str) -> obj_vnum | None:
     return None
 
 
-def assemblyListToChar(g: GameWorld, pCharacter: char_data | None) -> None:
+def assemblyListToChar(g: GameWorld, pCharacter: Character | None) -> None:
     """Every assembly and its components (show assemblies)."""
     from dbat.entities.character_utils import send_to_char
     from dbat.entities.objects import obj_proto_of

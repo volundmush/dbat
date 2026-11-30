@@ -162,12 +162,13 @@ from dbat.consts import (
 from dbat.structs import command_info
 
 if TYPE_CHECKING:
-    from dbat.structs import GameWorld, char_data
+    from dbat.entities import Character
+    from dbat.structs import GameWorld
 
 __all__ = ["ACMD", "CMD_INFO", "PORTED", "acmd", "ported"]
 
-# ACMD(name): void name(GameWorld *g, char_data *ch, std::string_view argument, int cmd, int subcmd)
-type ACMD = Callable[[GameWorld, char_data, str, int, int], None]
+# ACMD(name): void name(GameWorld *g, Character *ch, std::string_view argument, int cmd, int subcmd)
+type ACMD = Callable[[GameWorld, Character, str, int, int], None]
 
 _COMMANDS: dict[str, ACMD] = {}
 
@@ -194,7 +195,7 @@ def acmd(name: str) -> ACMD:
     found = _COMMANDS.get(name)
     if found is None:
 
-        def command(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+        def command(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
             from dbat.commands import ported as _ported
 
             del _ported

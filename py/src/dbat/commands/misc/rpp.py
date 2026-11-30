@@ -23,6 +23,7 @@ from dbat.consts import (
     act_to,
 )
 from dbat.db.players.pfile import save_char
+from dbat.entities import Character
 from dbat.entities.accessors import (
     char_get_carry_items,
     char_get_carry_weight,
@@ -63,7 +64,7 @@ from dbat.entities.relocate import obj_to_char
 from dbat.net.accounts import save_account
 from dbat.net.messages import act, act_target, arena_watch
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data, obj_vnum, room_vnum
+from dbat.structs import GameWorld, obj_vnum, room_vnum
 from dbat.systems.races import get_size
 from dbat.systems.search import search_target
 from dbat.util.args import take_arg
@@ -138,14 +139,14 @@ _RPP_STORE = (
 )
 
 
-def _receipt(g: GameWorld, ch: char_data, item: _rpp_item) -> None:
+def _receipt(g: GameWorld, ch: Character, item: _rpp_item) -> None:
     if item.bank_wording:
         send_to_char(g, ch, "@R{:d}@W RPP from your Bank paid for your selection. Enjoy!@n\r\n", item.cost)
     else:
         send_to_char(g, ch, "@R{:d}@W RPP paid for your selection. Enjoy!@n\r\n", item.cost)
 
 
-def _hand_over(g: GameWorld, ch: char_data, vnum: obj_vnum, heavy: int) -> None:
+def _hand_over(g: GameWorld, ch: Character, vnum: obj_vnum, heavy: int) -> None:
     obj = nn(read_object(g, vnum))
     if heavy:
         obj_set_weight(obj, heavy)
@@ -154,7 +155,7 @@ def _hand_over(g: GameWorld, ch: char_data, vnum: obj_vnum, heavy: int) -> None:
 
 
 @ported("do_preference")
-def do_preference(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_preference(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         return
 
@@ -181,7 +182,7 @@ def do_preference(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: 
         char_set_skills_base(ch, Skill.THROW, 100)
 
 
-def rpp_feature(g: GameWorld, ch: char_data, arg: str) -> None:
+def rpp_feature(g: GameWorld, ch: Character, arg: str) -> None:
     cost = 2
 
     if not arg:
@@ -222,7 +223,7 @@ def rpp_feature(g: GameWorld, ch: char_data, arg: str) -> None:
 
 
 @ported("do_instill")
-def do_instill(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_instill(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         return
 
@@ -300,7 +301,7 @@ def do_instill(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_arena")
-def do_arena(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_arena(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if char_in_arena(g, ch):
@@ -378,7 +379,7 @@ def do_arena(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     char_set_arenawatch(ch, num)
 
 
-def disp_rpp_store(g: GameWorld, ch: char_data) -> None:
+def disp_rpp_store(g: GameWorld, ch: Character) -> None:
     """This handles displaying the rpp item store to a player."""
     send_to_char(g, ch, "@m                        RPP Item Store@n\n")
     send_to_char(g, ch, "@D~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~@n\n")
@@ -396,7 +397,7 @@ def disp_rpp_store(g: GameWorld, ch: char_data) -> None:
     send_to_char(g, ch, "@wSyntax: rpp 12 (choice number)@n\r\n")
 
 
-def handle_rpp_store(g: GameWorld, ch: char_data, choice: int) -> None:
+def handle_rpp_store(g: GameWorld, ch: Character, choice: int) -> None:
     """This handles buying an item from the rpp item store."""
     if choice < 1 or choice > len(_RPP_STORE):
         send_to_char(g, ch, "That is not a selection option!\r\n")

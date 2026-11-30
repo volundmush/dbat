@@ -87,6 +87,7 @@ from dbat.consts import (
 from dbat.db.fileop import player_path
 from dbat.db.players.index import get_ptable_by_name, save_player_index
 from dbat.db.players.script_vars import save_char_vars
+from dbat.entities import Character, Object
 from dbat.entities.accessors import (
     char_get_ability_trains,
     char_get_absorbs,
@@ -351,7 +352,7 @@ from dbat.olc.genolc import flag_letters
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill, ability_by_id
-from dbat.structs import GameWorld, affected_type, char_data, obj_data
+from dbat.structs import GameWorld, affected_type
 from dbat.systems.class_ import birth_age, max_age
 from dbat.util.asserts import nn
 from dbat.util.log import mud_log, mudlog
@@ -365,7 +366,7 @@ class pfile_reader:
     did (quirk): a flags line short of its four words keeps the words of the flags line before it, whichever kind it
     was, and "SkCl", "Tcos", "Ecls" and "Mcls" share their numbers."""
 
-    def __init__(self, g: GameWorld, ch: char_data, reader: text_reader) -> None:
+    def __init__(self, g: GameWorld, ch: Character, reader: text_reader) -> None:
         self.g = g
         self.ch = ch
         self.reader = reader
@@ -409,7 +410,7 @@ class pfile_reader:
 @dataclass(slots=True)
 class pfile_writer:
     g: GameWorld
-    ch: char_data
+    ch: Character
     out: text_writer
     affects: list[affected_type]  # as they were before they were taken off to save
 
@@ -1265,7 +1266,7 @@ PFILE_TAGS: tuple[pfile_tag, ...] = (
 _BY_TAG = {row.tag: row for row in PFILE_TAGS}
 
 
-def read_pfile_tags(g: GameWorld, ch: char_data, reader: text_reader) -> None:
+def read_pfile_tags(g: GameWorld, ch: Character, reader: text_reader) -> None:
     r = pfile_reader(g, ch, reader)
     while (line := reader.line()) is not None:
         if len(line) < 4:
@@ -1277,14 +1278,14 @@ def read_pfile_tags(g: GameWorld, ch: char_data, reader: text_reader) -> None:
         row.read(r)
 
 
-def write_pfile_tags(g: GameWorld, ch: char_data, out: text_writer, affects: list[affected_type]) -> None:
+def write_pfile_tags(g: GameWorld, ch: Character, out: text_writer, affects: list[affected_type]) -> None:
     w = pfile_writer(g, ch, out, affects)
     for row in PFILE_TAGS:
         if row.write is not None:
             row.write(w, row.tag)
 
 
-def load_char(g: GameWorld, name: str, ch: char_data) -> int:
+def load_char(g: GameWorld, name: str, ch: Character) -> int:
     """Loads the player called name into ch: their place in the player index, or -1 if they couldn't be."""
     id_ = get_ptable_by_name(g, name)
     if id_ < 0:
@@ -1457,7 +1458,7 @@ def load_char(g: GameWorld, name: str, ch: char_data) -> int:
     return id_
 
 
-def save_char(g: GameWorld, ch: char_data) -> None:
+def save_char(g: GameWorld, ch: Character) -> None:
     """Writes the vital data of a player to the player file, and updates their entry in the player index."""
     if char_is_npc(ch) or ch.pfilepos < 0:
         return
@@ -1485,7 +1486,7 @@ def save_char(g: GameWorld, ch: char_data) -> None:
         save_account(d)
 
     # remove affects from eq and spells (from char_to_store)
-    char_eq: list[obj_data | None] = []
+    char_eq: list[Object | None] = []
     for i in range(NUM_WEARS):
         char_eq.append(unequip_char(g, ch, i) if ch.equipment[i] is not None else None)
 

@@ -34,6 +34,7 @@ from dbat.dg.dg_scripts import find_trigger
 from dbat.dg.dg_wizcmd import trig_type_names
 from dbat.dg.errors import report_compile_errors
 from dbat.dg.program import lex
+from dbat.entities import Zone
 from dbat.entities.accessors import char_get_invis_level, char_get_olc_zone
 from dbat.entities.character_utils import char_get_name
 from dbat.name_table import name_table
@@ -42,7 +43,7 @@ from dbat.olc.genolc import text_or_undefined
 from dbat.olc.modify import smash_tilde, string_edit_begin, text_slot
 from dbat.olc.oasis import clear_screen
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_session
-from dbat.structs import GameWorld, descriptor_data, trig_data, trig_index_data, trig_vnum, zone_data
+from dbat.structs import GameWorld, Trigger, descriptor_data, trig_index_data, trig_vnum
 from dbat.util.args import skip_spaces
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -81,8 +82,8 @@ class trigger_editor(olc_session):
     def __init__(self) -> None:
         self.asking = _MAIN_MENU
         self.vnum = trig_vnum(0)
-        self.zone: zone_data | None = None
-        self.trig = trig_data()
+        self.zone: Zone | None = None
+        self.trig = Trigger()
         self.script = ""  # its commands, as the text editor edits them
         self.changed = False
 
@@ -260,7 +261,7 @@ class trigger_editor(olc_session):
             added = g.trig_index.emplace(self.vnum)
             trig.index = added
             added.vnum = self.vnum
-            added.proto = trig_data()
+            added.proto = Trigger()
             trig_data_copy(added.proto, trig)
         report_compile_errors(g, nn(nn(find_trigger(g, self.vnum)).proto), d)
         write_to_output(

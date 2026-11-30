@@ -7,12 +7,13 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from dbat.consts import CON_PLAYING, NUM_OF_DIRS, NUM_WEARS, POS_STANDING
+from dbat.entities import Character, Object
 from dbat.entities import accessors as acc
 from dbat.entities.accessors import char_by_id, obj_by_id
 from dbat.entities.character_utils import char_get_carried_by, char_get_carrying, char_get_name, char_is_npc
 from dbat.entities.objects import obj_get_vnum
 from dbat.registry import id_list
-from dbat.structs import GameWorld, char_data, descriptor_data, obj_data
+from dbat.structs import GameWorld, descriptor_data
 from dbat.util.formatting import Formattable, str_format
 from dbat.vnum import raw_or_none, room_vnum
 
@@ -40,10 +41,10 @@ class _audit:
         text = str_format(fmt, *args) if args else fmt
         self.report(text.split("\0", 1)[0])  # as the C string it was reported as
 
-    def has_char(self, ch: char_data | None) -> bool:
+    def has_char(self, ch: Character | None) -> bool:
         return ch is not None and id(ch) in self.characters
 
-    def has_obj(self, obj: obj_data | None) -> bool:
+    def has_obj(self, obj: Object | None) -> bool:
         return obj is not None and id(obj) in self.objects
 
 
@@ -86,7 +87,7 @@ def _audit_rooms(g: GameWorld, a: _audit) -> None:
             a.problem("room {:d}: an object here isn't in the game", vnum.value)
 
 
-type _get = Callable[[GameWorld, char_data], char_data | None]
+type _get = Callable[[GameWorld, Character], Character | None]
 
 # Pairs that always point at each other: if I'm grappling you, you're grappled by me.
 _PAIRS: tuple[tuple[str, str, str, _get, _get], ...] = (
@@ -103,7 +104,7 @@ _PAIRS: tuple[tuple[str, str, str, _get, _get], ...] = (
 )
 
 
-def _pair(g: GameWorld, a: _audit, ch: char_data, name: str, uid: int, mine: str, theirs: str, get_mine: _get,
+def _pair(g: GameWorld, a: _audit, ch: Character, name: str, uid: int, mine: str, theirs: str, get_mine: _get,
           get_theirs: _get) -> None:  # fmt: skip
     if uid:
         partner = get_mine(g, ch)
@@ -113,7 +114,7 @@ def _pair(g: GameWorld, a: _audit, ch: char_data, name: str, uid: int, mine: str
             a.problem("{}: {} {}, whose {} says otherwise", name, mine, char_get_name(partner), theirs)
 
 
-def _audit_character_links(g: GameWorld, a: _audit, ch: char_data) -> None:
+def _audit_character_links(g: GameWorld, a: _audit, ch: Character) -> None:
     name = char_get_name(ch)
     ps = ch.player_specials
     for field, mine, theirs, get_mine, get_theirs in _PAIRS:
@@ -141,7 +142,7 @@ def _audit_character_links(g: GameWorld, a: _audit, ch: char_data) -> None:
             a.problem("{}: sits on object {:d}, which says otherwise", name, raw_or_none(seat.item_number))
 
 
-def _audit_character_values(g: GameWorld, a: _audit, ch: char_data) -> None:
+def _audit_character_values(g: GameWorld, a: _audit, ch: Character) -> None:
     from dbat.entities.accessors import char_get_bank_gold
 
     name = char_get_name(ch)
@@ -166,7 +167,7 @@ def _audit_character_values(g: GameWorld, a: _audit, ch: char_data) -> None:
         a.problem("{}: carries a weight of {:d}, but counts {:d}", name, weight, ch.carry_weight)
 
 
-def _audit_character(g: GameWorld, a: _audit, ch: char_data) -> None:
+def _audit_character(g: GameWorld, a: _audit, ch: Character) -> None:
     from dbat.entities.room_utils import room_of
 
     name = char_get_name(ch)
@@ -219,11 +220,11 @@ def _audit_character(g: GameWorld, a: _audit, ch: char_data) -> None:
             a.problem("{}: lists {} as a follower, who says otherwise", name, char_get_name(f))
 
 
-def _list_has_object(list_: id_list, obj: obj_data) -> bool:
+def _list_has_object(list_: id_list, obj: Object) -> bool:
     return list_.contains(obj.id)
 
 
-def _audit_object_is_listed(g: GameWorld, a: _audit, obj: obj_data) -> None:
+def _audit_object_is_listed(g: GameWorld, a: _audit, obj: Object) -> None:
     """The other direction from the room and character checks: an object must be listed where it says it is."""
     from dbat.entities.room_utils import room_of
 
@@ -248,7 +249,7 @@ def _audit_object_is_listed(g: GameWorld, a: _audit, obj: obj_data) -> None:
                   raw_or_none(obj_get_vnum(g, outer)))  # fmt: skip
 
 
-def _audit_object(g: GameWorld, a: _audit, obj: obj_data) -> None:
+def _audit_object(g: GameWorld, a: _audit, obj: Object) -> None:
     vnum = raw_or_none(obj_get_vnum(g, obj))  # for the messages: -1 for one with no prototype
     places = ((obj.in_room is not None) + (obj.carried_by is not None) + (obj.worn_by is not None)
               + (obj.in_obj is not None))  # fmt: skip
@@ -344,7 +345,7 @@ def _audit_index_counts(g: GameWorld, a: _audit) -> None:
         i += 1
 
 
-def _held_by_a_connection(g: GameWorld, ch: char_data) -> bool:
+def _held_by_a_connection(g: GameWorld, ch: Character) -> bool:
     return any(d.character is ch or d.original is ch for _, d in g.descriptors.visit())
 
 

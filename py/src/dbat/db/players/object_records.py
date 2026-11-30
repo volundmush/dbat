@@ -29,6 +29,7 @@ from dbat.consts import (
     SIZE_MEDIUM,
     SPELLBOOK_SIZE,
 )
+from dbat.entities import Character, Object
 from dbat.entities.accessors import (
     char_get_equipment,
     obj_get_cost_per_day,
@@ -68,7 +69,7 @@ from dbat.entities.relocate import (
 from dbat.io.reader import ascii_flags, fields, line_cursor
 from dbat.io.writer import text_writer
 from dbat.olc.genolc import flag_letters
-from dbat.structs import GameWorld, char_data, extra_descr_data, obj_affected_type, obj_data
+from dbat.structs import GameWorld, extra_descr_data, obj_affected_type
 from dbat.util.cint import int32
 from dbat.util.log import mud_log
 from dbat.vnum import obj_vnum, raw_or_none, room_vnum
@@ -84,7 +85,7 @@ class record_kind(Enum):
 
 
 def read_object_records(
-    g: GameWorld, in_: line_cursor, kind: record_kind, loaded: Callable[[obj_data, int], None]
+    g: GameWorld, in_: line_cursor, kind: record_kind, loaded: Callable[[Object, int], None]
 ) -> None:
     """Reads object records from the line in_.line on, to the end of the file, calling loaded(obj, where it was) for
     each object made; load_error if a record is broken partway through."""
@@ -101,7 +102,7 @@ def read_object_records(
         if nf.count != 1:
             in_.next()  # skip it, or the loop never moves on
             continue
-        temp: obj_data | None
+        temp: Object | None
         if nr == -1:  # then it is unique
             temp = create_obj(g)
             obj_set_item_number(temp, None)
@@ -243,7 +244,7 @@ def read_object_records(
         loaded(temp, locate)
 
 
-def write_object_record(g: GameWorld, out: text_writer, obj: obj_data, locate: int) -> None:
+def write_object_record(g: GameWorld, out: text_writer, obj: Object, locate: int) -> None:
     """Writes obj's record, where it is being kept at locate: a wear position + 1, 0 for carried or in the room, or
     -n for n containers deep."""
     flags = [flag_letters(obj.extra_flags.word(i)) for i in range(4)]
@@ -306,19 +307,19 @@ class bag_rows:
 
     __slots__ = ("ch_", "g_", "room_", "rows_")
 
-    def __init__(self, g: GameWorld, ch: char_data | None, room: room_vnum | None) -> None:
+    def __init__(self, g: GameWorld, ch: Character | None, room: room_vnum | None) -> None:
         self.g_ = g
         self.ch_ = ch
         self.room_ = room
-        self.rows_: list[list[obj_data]] = [[] for _ in range(MAX_BAG_ROWS)]  # each list in file order
+        self.rows_: list[list[Object]] = [[] for _ in range(MAX_BAG_ROWS)]  # each list in file order
 
-    def put(self, obj: obj_data) -> None:
+    def put(self, obj: Object) -> None:
         if self.ch_ is not None:
             obj_to_char(self.g_, obj, self.ch_)
         else:
             obj_to_room(self.g_, obj, self.room_)
 
-    def take(self, obj: obj_data) -> None:
+    def take(self, obj: Object) -> None:
         if self.ch_ is not None:
             obj_from_char(self.g_, obj)
         else:
@@ -330,13 +331,13 @@ class bag_rows:
             self.put(obj)
         self.rows_[row].clear()
 
-    def fill(self, container: obj_data, row: int) -> None:
+    def fill(self, container: Object, row: int) -> None:
         container.contains.clear()  # should be empty - but who knows
         for obj in self.rows_[row]:
             obj_to_obj(self.g_, obj, container)
         self.rows_[row].clear()
 
-    def place(self, obj: obj_data, locate: int) -> None:
+    def place(self, obj: Object, locate: int) -> None:
         """obj, already worn, carried or in the room as it loaded, at locate.
 
         If there are objects waiting a row or more deeper than obj, their container is gone, and they go back to the

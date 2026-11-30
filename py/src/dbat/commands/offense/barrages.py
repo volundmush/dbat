@@ -18,6 +18,7 @@ from dbat.consts import (
     RoomFlag,
     act_to,
 )
+from dbat.entities import Character
 from dbat.entities.accessors import char_get_in_room, char_get_master
 from dbat.entities.character_utils import (
     char_get_skill,
@@ -32,7 +33,7 @@ from dbat.entities.room_utils import room_get_dmg, room_of, room_set_dmg
 from dbat.net.messages import act, act_msgs, act_target, send_to_room
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data
+from dbat.structs import GameWorld
 from dbat.systems.combat import hurt
 from dbat.systems.techniques import tech_impact_scenery
 from dbat.util.asserts import nn
@@ -461,16 +462,16 @@ TSUIHIDAN = ki_attack(
 
 
 @ported("do_pbarrage")
-def do_pbarrage(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_pbarrage(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, PSYCHIC_BARRAGE)
 
 
 @ported("do_scatter")
-def do_scatter(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_scatter(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, SCATTER_SHOT)
 
 
-def kakusanha_worth(g: GameWorld, ch: char_data, vict: char_data) -> bool:
+def kakusanha_worth(g: GameWorld, ch: Character, vict: Character) -> bool:
     if getCurPL(g, vict) <= 0:
         return False
     if (
@@ -486,7 +487,7 @@ def kakusanha_worth(g: GameWorld, ch: char_data, vict: char_data) -> bool:
     return area_fair_game(g, ch, vict)
 
 
-def kakusanha_caught(g: GameWorld, ch: char_data, vict: char_data) -> bool:
+def kakusanha_caught(g: GameWorld, ch: Character, vict: Character) -> bool:
     return area_fair_game_ungrouped(g, ch, vict) and getCurPL(g, vict) > 0
 
 
@@ -557,15 +558,15 @@ KAKUSANHA = area_attack(
 
 
 @ported("do_kakusanha")
-def do_kakusanha(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_kakusanha(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_area_attack(g, ch, argument, KAKUSANHA)
 
 
 @ported("do_renzo")
-def do_renzo(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_renzo(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, RENZOKOU)
 
 
 @ported("do_tsuihidan")
-def do_tsuihidan(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_tsuihidan(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, TSUIHIDAN)

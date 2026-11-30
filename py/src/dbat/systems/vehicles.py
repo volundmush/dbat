@@ -26,6 +26,7 @@ from dbat.consts import (
     dirs,
     rev_dir,
 )
+from dbat.entities import Character, Object
 from dbat.entities.accessors import (
     char_get_desc,
     char_get_drag,
@@ -72,7 +73,7 @@ from dbat.entities.room_utils import (
 )
 from dbat.net.messages import act, act_target, send_to_room
 from dbat.registry import id_list
-from dbat.structs import GameWorld, char_data, obj_data, obj_vnum, room_vnum
+from dbat.structs import GameWorld, obj_vnum, room_vnum
 from dbat.systems.class_ import invalid_class
 from dbat.systems.races import invalid_race
 from dbat.systems.search import get_obj_in_list_vis, search_target
@@ -87,11 +88,11 @@ from dbat.vnum import raw_or_none
 __all__ = ["do_drive", "do_warp", "drive_in_direction", "find_control"]
 
 
-def _get_obj_in_list_type(g: GameWorld, type_: int, list_: id_list) -> obj_data | None:
+def _get_obj_in_list_type(g: GameWorld, type_: int, list_: id_list) -> Object | None:
     return next((i for i in obj_list(g, list_) if i.type_flag == type_), None)
 
 
-def find_control(g: GameWorld, ch: char_data) -> obj_data | None:
+def find_control(g: GameWorld, ch: Character) -> Object | None:
     """The controls ch can reach: in the room, carried, or worn."""
     room = room_of(g, ch.in_room)
     controls = _get_obj_in_list_type(g, ITEM_CONTROL, room.contents if room is not None else id_list())
@@ -111,7 +112,7 @@ def find_control(g: GameWorld, ch: char_data) -> obj_data | None:
     return controls
 
 
-def drive_in_direction(g: GameWorld, ch: char_data, vehicle: obj_data, dir_: int) -> None:
+def drive_in_direction(g: GameWorld, ch: Character, vehicle: Object, dir_: int) -> None:
     """The ship flown a room that way, burning fuel, if it can go."""
     ex = obj_get_exit(g, vehicle, dir_)
     if ex is None or ex.to_room is None:
@@ -237,7 +238,7 @@ _SHIP_LOCATIONS = {
 }  # fmt: skip
 
 
-def _disp_ship_locations(g: GameWorld, ch: char_data, vehicle: obj_data) -> None:
+def _disp_ship_locations(g: GameWorld, ch: Character, vehicle: Object) -> None:
     where = obj_get_in_room(vehicle)
     lines = _SHIP_LOCATIONS.get(where.value) if where is not None else None
     if lines is None:
@@ -394,7 +395,7 @@ _LANDINGS: dict[int, tuple[tuple[tuple[str, int, tuple[int, int] | None], ...], 
 }
 
 
-def _ship_land_location(g: GameWorld, ch: char_data, vehicle: obj_data, arg: str) -> room_vnum | None:
+def _ship_land_location(g: GameWorld, ch: Character, vehicle: Object, arg: str) -> room_vnum | None:
     where = obj_get_in_room(vehicle)
     orbit = _LANDINGS.get(where.value) if where is not None else None
     if orbit is None:
@@ -493,7 +494,7 @@ _PADS: dict[int, tuple[tuple[tuple[str, int], ...], bool]] = {
 }
 
 
-def _drive_into_vehicle(g: GameWorld, ch: char_data, vehicle: obj_data, arg: str) -> None:
+def _drive_into_vehicle(g: GameWorld, ch: Character, vehicle: Object, arg: str) -> None:
     if not arg:
         send_to_char(g, ch, "@wDrive into what?\r\n")
         return
@@ -522,7 +523,7 @@ def _drive_into_vehicle(g: GameWorld, ch: char_data, vehicle: obj_data, arg: str
             send_to_room(g, is_in, str_format("{} @wenters.\r\n", obj_get_short_description(vehicle)))
 
 
-def _drive_outof_vehicle(g: GameWorld, ch: char_data, vehicle: obj_data) -> None:
+def _drive_outof_vehicle(g: GameWorld, ch: Character, vehicle: Object) -> None:
     """Drive our vehicle out of another vehicle."""
     hatch = _get_obj_in_list_type(g, ITEM_HATCH, room_contents_slot(g, obj_get_in_room(vehicle)) or id_list())
     if hatch is None:
@@ -562,7 +563,7 @@ _WARPS = (
 _WARP_SYNTAX = "Syntax: shipwarp [ earth | vegeta | namek | konack | aether | frigid | buoy1 | buoy2 | buoy3 ]\r\n"
 
 
-def _warp_to(g: GameWorld, ch: char_data, vehicle: obj_data, to: room_vnum | None) -> None:
+def _warp_to(g: GameWorld, ch: Character, vehicle: Object, to: room_vnum | None) -> None:
     act(g, "@BA glow of blue light floods in through the window for an instant. You feel a strange shift as the light disappears and you find your ship in a new location!@n",
         True, ch, None, None, act_target(act_to.actor))  # fmt: skip
     act(g, "@BA glow of blue light floods in through the window for an instant. You feel a strange shift as the light disappears and you find the ship in a new location!@n",
@@ -575,7 +576,7 @@ def _warp_to(g: GameWorld, ch: char_data, vehicle: obj_data, to: room_vnum | Non
         "@BSuddenly in a flash of blue light @n{} @B appears instantly!@n\r\n", obj_get_short_description(vehicle)))  # fmt: skip
 
 
-def do_warp(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_warp(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Drive out vehicle in a certain direction."""
     arg, _ = take_arg(argument)
     if char_is_npc(ch):
@@ -631,11 +632,11 @@ def do_warp(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     send_to_char(g, ch, "ERROR\r\n")
 
 
-def _buoy(ch: char_data, n: int) -> room_vnum | None:
+def _buoy(ch: Character, n: int) -> room_vnum | None:
     return char_get_radar1(ch) if n == 1 else char_get_radar2(ch) if n == 2 else char_get_radar3(ch)
 
 
-def _set_buoy(ch: char_data, n: int, v: room_vnum | None) -> None:
+def _set_buoy(ch: Character, n: int, v: room_vnum | None) -> None:
     if n == 1:
         char_set_radar1(ch, v)
     elif n == 2:
@@ -692,7 +693,7 @@ _LAUNCHES = (
 _BUOY_NAMES = ("one", "two", "three")
 
 
-def _drive_pilot(g: GameWorld, ch: char_data, argument: str, controls: obj_data, vehicle: obj_data) -> None:
+def _drive_pilot(g: GameWorld, ch: Character, argument: str, controls: Object, vehicle: Object) -> None:
     arg, rest = take_word(argument)
     arg2 = skip_spaces(rest)
 
@@ -767,7 +768,7 @@ def _drive_pilot(g: GameWorld, ch: char_data, argument: str, controls: obj_data,
         send_to_char(g, ch, "[ land | launch ]@n\r\n")
 
 
-def _land(g: GameWorld, ch: char_data, vehicle: obj_data, arg2: str) -> None:
+def _land(g: GameWorld, ch: Character, vehicle: Object, arg2: str) -> None:
     pads_typed = ("1", "2", "3", "4")
     if not arg2:
         if obj_vnum(46000) <= nn(obj_get_vnum(g, vehicle)) <= obj_vnum(46099):
@@ -838,7 +839,7 @@ def _land(g: GameWorld, ch: char_data, vehicle: obj_data, arg2: str) -> None:
         send_to_room(g, obj_get_in_room(vehicle), buf3)
 
 
-def _launch(g: GameWorld, ch: char_data, controls: obj_data, vehicle: obj_data) -> None:
+def _launch(g: GameWorld, ch: Character, controls: Object, vehicle: Object) -> None:
     here = obj_get_in_room(vehicle)
     orbit = next(
         (
@@ -875,7 +876,7 @@ def _launch(g: GameWorld, ch: char_data, controls: obj_data, vehicle: obj_data) 
     )
 
 
-def do_drive(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_drive(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg3, _ = take_arg(argument)
 
     if not char_has_arms(g, ch):

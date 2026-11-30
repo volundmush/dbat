@@ -29,6 +29,7 @@ from dbat.db.etc.hcontrol import House_save_control, read_house_control
 from dbat.db.players.index import get_id_by_name, get_name_by_id
 from dbat.db.players.object_records import bag_rows, read_object_records, record_kind, write_object_record
 from dbat.dg.dg_lookup import obj_by_id
+from dbat.entities import Character, Object
 from dbat.entities.accessors import (
     char_get_idnum,
     char_get_in_room,
@@ -48,7 +49,7 @@ from dbat.io.paths import why_unreadable
 from dbat.io.reader import line_cursor, text_reader
 from dbat.io.writer import text_writer
 from dbat.registry import id_list
-from dbat.structs import GameWorld, char_data, house_control_rec, obj_data
+from dbat.structs import GameWorld, house_control_rec
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import CAP, asctime_text, is_abbrev, parse_int, search_block, upper_first
@@ -76,7 +77,7 @@ def House_get_filename(vnum: room_vnum | None) -> str | None:
 
 def House_save(g: GameWorld, list_: id_list, out: text_writer, location: int) -> None:
     """Saves all objects for a house (recursive; the first call must be followed by House_restore_weight())."""
-    saved: list[obj_data] = []
+    saved: list[Object] = []
     ids = list_.ids()
 
     # Newest first, an object that isn't to be rented is passed over, but only one at a time: the one after it is
@@ -219,7 +220,7 @@ def House_load(g: GameWorld, rvnum: room_vnum | None) -> bool:
     in_.next()
     rows = bag_rows(g, None, rvnum)
 
-    def loaded(temp: obj_data, locate: int) -> None:
+    def loaded(temp: Object, locate: int) -> None:
         obj_to_room(g, temp, rvnum)
         rows.place(temp, locate)
 
@@ -231,7 +232,7 @@ def House_load(g: GameWorld, rvnum: room_vnum | None) -> bool:
     return True
 
 
-def House_can_enter(g: GameWorld, ch: char_data, house: room_vnum | None) -> bool:
+def House_can_enter(g: GameWorld, ch: Character, house: room_vnum | None) -> bool:
     """Whether ch may enter the house: anyone, unless it is private and ch neither owns it nor is a guest."""
     i = find_house(g, house)
     if has_flag(ch, AdminFlag.ALLHOUSES) or i is None:
@@ -244,7 +245,7 @@ def House_can_enter(g: GameWorld, ch: char_data, house: room_vnum | None) -> boo
     return False
 
 
-def _House_list_guests(g: GameWorld, ch: char_data, i: int, quiet: bool) -> None:
+def _House_list_guests(g: GameWorld, ch: Character, i: int, quiet: bool) -> None:
     house = g.house_control[i]
     if house.num_of_guests == 0:
         if not quiet:
@@ -264,7 +265,7 @@ def _House_list_guests(g: GameWorld, ch: char_data, i: int, quiet: bool) -> None
     send_to_char(g, ch, "\r\n")
 
 
-def hcontrol_list_houses(g: GameWorld, ch: char_data) -> None:
+def hcontrol_list_houses(g: GameWorld, ch: Character) -> None:
     if not g.num_of_houses:
         send_to_char(g, ch, "No houses have been defined.\r\n")
         return
@@ -304,7 +305,7 @@ HCONTROL_FORMAT = (
 )
 
 
-def _hcontrol_build_house(g: GameWorld, ch: char_data, arg: str) -> None:
+def _hcontrol_build_house(g: GameWorld, ch: Character, arg: str) -> None:
     if g.num_of_houses >= MAX_HOUSES:
         send_to_char(g, ch, "Max houses already defined.\r\n")
         return
@@ -368,7 +369,7 @@ def _hcontrol_build_house(g: GameWorld, ch: char_data, arg: str) -> None:
     House_save_control(g)
 
 
-def _hcontrol_destroy_house(g: GameWorld, ch: char_data, arg: str) -> None:
+def _hcontrol_destroy_house(g: GameWorld, ch: Character, arg: str) -> None:
     if not arg:
         send_to_char(g, ch, HCONTROL_FORMAT)
         return
@@ -406,7 +407,7 @@ def _hcontrol_destroy_house(g: GameWorld, ch: char_data, arg: str) -> None:
             set_flag(room_of(g, real_atrium), RoomFlag.ATRIUM, True)
 
 
-def _hcontrol_pay_house(g: GameWorld, ch: char_data, arg: str) -> None:
+def _hcontrol_pay_house(g: GameWorld, ch: Character, arg: str) -> None:
     if not arg:
         send_to_char(g, ch, HCONTROL_FORMAT)
         return
@@ -421,7 +422,7 @@ def _hcontrol_pay_house(g: GameWorld, ch: char_data, arg: str) -> None:
     send_to_char(g, ch, "Payment recorded.\r\n")
 
 
-def do_hcontrol(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_hcontrol(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """The hcontrol command itself, used by imms to create/destroy houses."""
     arg1, rest = take_word(argument)
     arg2 = skip_spaces(rest)
@@ -438,7 +439,7 @@ def do_hcontrol(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
         send_to_char(g, ch, HCONTROL_FORMAT)
 
 
-def do_house(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_house(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.HOUSE):

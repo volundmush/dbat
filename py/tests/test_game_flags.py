@@ -59,10 +59,11 @@ def test_families_dont_mix() -> None:
 
 def test_entity_flags() -> None:
     from dbat.consts import AffFlag, ExtraFlag, PlayerFlag, RoomFlag
+    from dbat.entities import Character, Object, Room
     from dbat.entities.flags import has_flag, set_flag, toggle_flag
-    from dbat.structs import char_data, obj_data, player_special_data, room_data
+    from dbat.structs import player_special_data
 
-    ch, obj = char_data(), obj_data()
+    ch, obj = Character(), Object()
     set_flag(ch, AffFlag.BLIND)
     set_flag(obj, AffFlag.BLIND)  # the same family, an object's own field
     assert has_flag(ch, AffFlag.BLIND) and AffFlag.BLIND in ch.affected_by and AffFlag.BLIND in obj.bitvector
@@ -78,7 +79,7 @@ def test_entity_flags() -> None:
 
     assert not has_flag(None, RoomFlag.DARK)  # no room: no flags, and setting does nothing
     set_flag(None, RoomFlag.DARK)
-    room = room_data()
+    room = Room()
     set_flag(room, RoomFlag.DARK)
     assert has_flag(room, RoomFlag.DARK)
     with pytest.raises(TypeError):

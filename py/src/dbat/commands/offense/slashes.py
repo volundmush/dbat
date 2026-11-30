@@ -19,6 +19,7 @@ from dbat.consts import (
     PrefFlag,
     act_to,
 )
+from dbat.entities import Character
 from dbat.entities.accessors import (
     char_get_bonuses,
     char_get_equipment,
@@ -44,7 +45,7 @@ from dbat.entities.objects import obj_get_vnum
 from dbat.net.messages import act, act_msgs, act_target
 from dbat.races import Race
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data, obj_vnum
+from dbat.structs import GameWorld, obj_vnum
 from dbat.systems.combat import calc_critical, check_ruby, dam_eq_loc, damtype, hurt
 from dbat.systems.fight import die, group_gain, remove_limb, solo_gain
 from dbat.systems.techniques import tech_handle_burn
@@ -750,25 +751,25 @@ ZEN = ki_attack(
 
 
 @ported("do_tslash")
-def do_tslash(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_tslash(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, TWIN_SLASH)
 
 
 @ported("do_pslash")
-def do_pslash(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_pslash(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, PHOENIX_SLASH)
 
 
 @ported("do_ddslash")
-def do_ddslash(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_ddslash(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, DARKNESS_DRAGON_SLASH)
 
 
 @ported("do_kienzan")
-def do_kienzan(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_kienzan(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, KIENZAN)
 
 
 @ported("do_zen")
-def do_zen(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_zen(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, ZEN)

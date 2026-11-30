@@ -37,6 +37,7 @@ from dbat.consts import (
 )
 from dbat.db.players.pfile import save_char
 from dbat.dg.dg_comm import send_to_zone
+from dbat.entities import Character, Object
 from dbat.entities.accessors import (
     char_get_absorbby,
     char_get_absorbing,
@@ -161,7 +162,7 @@ from dbat.olc.genzon import find_zone_by_thing
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill, Spell
-from dbat.structs import GameWorld, affected_type, char_data, obj_data, obj_vnum, room_vnum
+from dbat.structs import GameWorld, affected_type, obj_vnum, room_vnum
 from dbat.systems.broadcast import send_to_scouter, send_to_sense
 from dbat.systems.class_ import level_exp
 from dbat.systems.fight import die, set_fighting
@@ -214,7 +215,7 @@ __all__ = [
 
 
 @ported("do_willpower")
-def do_willpower(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_willpower(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         return
     if char_get_majinize(ch) <= 0:
@@ -282,7 +283,7 @@ def do_willpower(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
 
 
 @ported("do_infuse")
-def do_infuse(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_infuse(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if not know_skill(g, ch, Skill.INFUSE):
         return
     if has_flag(ch, AffFlag.INFUSE):
@@ -301,7 +302,7 @@ def do_infuse(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_paralyze")
-def do_paralyze(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_paralyze(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not know_skill(g, ch, Skill.PARALYZE):
@@ -378,7 +379,7 @@ def do_paralyze(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_taisha")
-def do_taisha(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_taisha(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch) or not know_skill(g, ch, Skill.TAISHA_REIKI):
         return
     refusal = ""
@@ -438,7 +439,7 @@ def do_taisha(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_kura")
-def do_kura(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_kura(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if not know_skill(g, ch, Skill.KURAIIRO_SEIKI):
         return
     if getCurKI(g, ch) >= getMaxKI(g, ch):
@@ -507,7 +508,7 @@ def do_kura(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_candy")
-def do_candy(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_candy(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if ch.race is not Race.MAJIN:
@@ -584,7 +585,7 @@ def do_candy(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_future")
-def do_future(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_future(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if char_is_npc(ch) or ch.race is not Race.KANASSAN:
@@ -658,7 +659,7 @@ def do_future(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_suppress")
-def do_suppress(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_suppress(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if char_is_npc(ch):
@@ -715,7 +716,7 @@ def do_suppress(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_hass")
-def do_hass(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_hass(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if not check_skill(g, ch, Skill.HASSHUKEN):
         return
     if getCurST(g, ch) < getMaxST(g, ch) // 30:
@@ -775,7 +776,7 @@ _IMPLANTS = (
 )
 
 
-def _sound_kit(g: GameWorld, ch: char_data, vnum: int) -> obj_data | None:
+def _sound_kit(g: GameWorld, ch: Character, vnum: int) -> Object | None:
     """The first of ch's things of this number that's neither broken nor fake"""
     return next(
         (
@@ -790,7 +791,7 @@ def _sound_kit(g: GameWorld, ch: char_data, vnum: int) -> obj_data | None:
 
 
 @ported("do_implant")
-def do_implant(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_implant(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
 
@@ -868,7 +869,7 @@ def do_implant(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_fury")
-def do_fury(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_fury(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """do_fury for halfbreeds to release their raaaage, rawrg!"""
     arg, _ = take_arg(argument)
 
@@ -910,7 +911,7 @@ def do_fury(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_majinize")
-def do_majinize(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_majinize(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if ch.race is not Race.MAJIN:
@@ -991,7 +992,7 @@ def do_majinize(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_spit")
-def do_spit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_spit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not know_skill(g, ch, Skill.STONE_SPIT):
@@ -1087,14 +1088,14 @@ _ABSORB_AVOIDED = act_msgs(
 )
 
 
-def _fight_each_other(g: GameWorld, ch: char_data, vict: char_data) -> None:
+def _fight_each_other(g: GameWorld, ch: Character, vict: Character) -> None:
     if not char_get_fighting(g, ch):
         set_fighting(g, ch, vict)
     if not char_get_fighting(g, vict):
         set_fighting(g, vict, ch)
 
 
-def _android_absorb(g: GameWorld, ch: char_data, vict: char_data) -> None:
+def _android_absorb(g: GameWorld, ch: Character, vict: Character) -> None:
     """An android grabbing on to drain vict"""
     if not char_is_npc(ch) and not has_flag(ch, PlayerFlag.ABSORB):
         send_to_char(g, ch, "You are not an absorbtion model.\r\n")
@@ -1140,7 +1141,7 @@ def _android_absorb(g: GameWorld, ch: char_data, vict: char_data) -> None:
     char_set_wait(ch, PULSE_3SEC)
 
 
-def _bio_swallow(g: GameWorld, ch: char_data, vict: char_data) -> None:
+def _bio_swallow(g: GameWorld, ch: Character, vict: Character) -> None:
     """A bio-android swallowing vict whole with its tail"""
     absorbby = char_get_absorbby(g, vict)
     if absorbby is not None:
@@ -1201,7 +1202,7 @@ def _bio_swallow(g: GameWorld, ch: char_data, vict: char_data) -> None:
     die(g, vict, None)
 
 
-def _bio_extract(g: GameWorld, ch: char_data, vict: char_data) -> None:
+def _bio_extract(g: GameWorld, ch: Character, vict: Character) -> None:
     """A bio-android draining a mob's bio extract, leaving a husk"""
     failthresh = rand_number(g, 1, 125)
     if char_get_level(vict) > 99:
@@ -1266,7 +1267,7 @@ def _bio_extract(g: GameWorld, ch: char_data, vict: char_data) -> None:
 
 
 @ported("do_absorb")
-def do_absorb(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_absorb(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
 
@@ -1364,7 +1365,7 @@ _REGROWN = (
 )
 
 
-def _regrow_limbs(g: GameWorld, ch: char_data) -> None:
+def _regrow_limbs(g: GameWorld, ch: Character) -> None:
     for limb, name, regrown_first, mended_first in _REGROWN:
         condition = char_get_limb_condition(ch, limb)
         regrown, mended = condition <= 0, 0 < condition < 50
@@ -1384,7 +1385,7 @@ def _regrow_limbs(g: GameWorld, ch: char_data) -> None:
 
 
 @ported("do_regenerate")
-def do_regenerate(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_regenerate(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     skill = init_skill(g, ch, Skill.REGENERATE)
@@ -1516,7 +1517,7 @@ _KAIOKEN_LEVELS = (
 
 
 @ported("do_kaioken")
-def do_kaioken(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_kaioken(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     axion_dice(g, 0)  # quirk: rolled before anything, and unused
     arg, _ = take_arg(argument)
 
@@ -1593,7 +1594,7 @@ def do_kaioken(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_zanzoken")
-def do_zanzoken(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_zanzoken(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if not know_skill(g, ch, Skill.ZANZOKEN) and not char_is_npc(ch):
         return
     if has_flag(ch, AffFlag.ZANZOKEN):
@@ -1631,7 +1632,7 @@ def do_zanzoken(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_eyec")
-def do_eyec(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_eyec(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         return
     closed = has_flag(ch, PlayerFlag.EYEC)
@@ -1658,7 +1659,7 @@ def do_eyec(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_solar")
-def do_solar(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_solar(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if not know_skill(g, ch, Skill.SOLAR_FLARE) or not limb_ok(g, ch, 0):
         return
     prob, perc = char_get_skill(ch, Skill.SOLAR_FLARE), rand_number(g, 0, 101)
@@ -1734,7 +1735,7 @@ def do_solar(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 _HEALING = ((100, 20, 5), (90, 16, 10), (75, 14, 12), (50, 12, 15), (25, 10, 20), (-(2**31), 6, 20))
 
 
-def _mend(g: GameWorld, ch: char_data, vict: char_data, heal: int) -> None:
+def _mend(g: GameWorld, ch: Character, vict: Character, heal: int) -> None:
     """A healing's mending beyond powerlevel, by ch of vict"""
     self = vict is ch
     # nail's students restore stamina too
@@ -1783,7 +1784,7 @@ def _mend(g: GameWorld, ch: char_data, vict: char_data, heal: int) -> None:
 
 
 @ported("do_heal")
-def do_heal(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_heal(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not check_skill(g, ch, Skill.HEAL) or not limb_ok(g, ch, 0):
@@ -1886,7 +1887,7 @@ def do_heal(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_barrier")
-def do_barrier(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_barrier(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not know_skill(g, ch, Skill.BARRIER) and not char_get_skill(ch, Skill.AQUA_BARRIER):
@@ -2013,7 +2014,7 @@ _SELF_TRANSMISSION = (
 )
 
 
-def _unreachable(g: GameWorld, ch: char_data, tar: char_data) -> str:
+def _unreachable(g: GameWorld, ch: Character, tar: Character) -> str:
     """Why ch can't reach tar, if they can't"""
     if tar is ch:
         return _SELF_TRANSMISSION
@@ -2038,7 +2039,7 @@ def _unreachable(g: GameWorld, ch: char_data, tar: char_data) -> str:
     return ""
 
 
-def _cannot_transmit(g: GameWorld, ch: char_data) -> str:
+def _cannot_transmit(g: GameWorld, ch: Character) -> str:
     """Why ch can't use instant transmission at all just now, if they can't"""
     room = char_get_in_room(ch)
     if not char_get_skill(ch, Skill.SENSE) and not has_flag(ch, PlayerFlag.SENSEM):
@@ -2059,7 +2060,7 @@ def _cannot_transmit(g: GameWorld, ch: char_data) -> str:
 
 
 @ported("do_instant")
-def do_instant(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_instant(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not char_is_npc(ch) and has_flag(ch, PrefFlag.ARENAWATCH):
@@ -2096,7 +2097,7 @@ def do_instant(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     perc = axion_dice(g, 0)
 
     location = room_vnum(0)
-    tar: char_data | None = None
+    tar: Character | None = None
     planet = next((room for name, room in _PLANETS_BY_KI if str_eq_nocase(arg, name)), None)
     if planet is not None:
         location = room_vnum(planet)
@@ -2164,7 +2165,7 @@ def do_instant(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_transform")
-def do_transform(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_transform(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if not ch.race.can_transform:
         send_to_char(g, ch, "You do not have a transformation.\r\n")
         return
@@ -2272,7 +2273,7 @@ _MEDICAL_PRODUCTS = (
 )  # fmt: skip
 
 
-def _construct_aid(g: GameWorld, ch: char_data, p: _medical_product, kit: obj_data) -> None:
+def _construct_aid(g: GameWorld, ch: Character, p: _medical_product, kit: Object) -> None:
     """aid (product): one made with a construction kit, which is used up either way"""
     if char_get_skill(ch, Skill.FIRST_AID) < p.skill:
         send_to_char(g, ch, "You need at least a skill level of {:d} in First Aid.\r\n", p.skill)
@@ -2300,7 +2301,7 @@ def _construct_aid(g: GameWorld, ch: char_data, p: _medical_product, kit: obj_da
     char_set_wait(ch, PULSE_3SEC)
 
 
-def _bandage(g: GameWorld, ch: char_data, target: str, bandages: obj_data) -> None:
+def _bandage(g: GameWorld, ch: Character, target: str, bandages: Object) -> None:
     """aid (anything else) (target): bandaging their wounds"""
     vict = find_char(g, ch, search_target(target), FindFlag.CHAR_ROOM, "Apply first aid to who?\r\n")
     if reject(vict, g, ch):
@@ -2378,7 +2379,7 @@ def _bandage(g: GameWorld, ch: char_data, target: str, bandages: obj_data) -> No
 
 
 @ported("do_aid")
-def do_aid(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_aid(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
 
@@ -2411,7 +2412,7 @@ def do_aid(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) ->
 
 
 @ported("do_aura")
-def do_aura(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_aura(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     refusal = ""

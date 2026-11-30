@@ -186,7 +186,8 @@ from dbat.util.rng import rand_number
 from dbat.util.stringutils import AN, add_commas, parse_int, str_eq_nocase, until_nul
 
 if TYPE_CHECKING:
-    from dbat.structs import GameWorld, char_data
+    from dbat.entities import Character
+    from dbat.structs import GameWorld
 
 __all__ = [
     "do_consider",
@@ -214,8 +215,8 @@ class _evolution:
     name: str
     of_threshold: float
     of_base: float
-    base: Callable[[char_data], int]
-    gain: Callable[[char_data, int, bool], int]
+    base: Callable[[Character], int]
+    gain: Callable[[Character, int, bool], int]
     felt: str
     label: str
 
@@ -229,13 +230,13 @@ _EVOLUTIONS = (
 )
 
 
-def _evolution_cost(ch: char_data, e: _evolution) -> int:
+def _evolution_cost(ch: Character, e: _evolution) -> int:
     cost = char_get_level(ch)
     return int(cost + ((molt_threshold(ch) * e.of_threshold) + (e.base(ch) * e.of_base)))
 
 
 @ported("do_evolve")
-def do_evolve(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_evolve(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if ch.race is not Race.ARLIAN or char_is_npc(ch):
         send_to_char(g, ch, "You are not an arlian!\r\n")
         return
@@ -300,7 +301,7 @@ def perf_skill(skill: Skill) -> bool:
     return skill in _PERFECTABLE
 
 
-def _perfection_types(g: GameWorld, ch: char_data) -> None:
+def _perfection_types(g: GameWorld, ch: Character) -> None:
     send_to_char(g, ch, "@WType @G1@D: @wOver Charged@n\r\n")
     send_to_char(g, ch, "@WType @G2@D: @wAccurate@n\r\n")
     send_to_char(g, ch, "@WType @G3@D: @wEfficient@n\r\n")
@@ -315,7 +316,7 @@ _PERFECTIONS = (
 
 
 @ported("do_perf")
-def do_perf(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_perf(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
 
@@ -360,7 +361,7 @@ def do_perf(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_gold")
-def do_gold(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_gold(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_get_gold(ch) == 0:
         send_to_char(g, ch, "You're broke!\r\n")
     elif char_get_gold(ch) == 1:
@@ -387,7 +388,7 @@ _ANDROID_VERSIONS: tuple[tuple[PlayerFlag | None, str], ...] = (
 )
 
 
-def _first_flagged(ch: char_data, rows: Sequence[tuple[PlayerFlag | None, str]]) -> str:
+def _first_flagged(ch: Character, rows: Sequence[tuple[PlayerFlag | None, str]]) -> str:
     return next(name for flag, name in rows if flag is None or has_flag(ch, flag))
 
 
@@ -398,7 +399,7 @@ def _asks_for(view: str, arg: str) -> bool:
 
 
 @ported("do_score")
-def do_score(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_score(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         return
 
@@ -669,16 +670,16 @@ _KAI_FORMS: tuple[_transformation, ...] = (
 )
 
 
-def _full_saiyan(ch: char_data) -> bool:
+def _full_saiyan(ch: Character) -> bool:
     return (ch.race is Race.SAIYAN or ch.race is Race.HALFBREED) and not has_flag(ch, PlayerFlag.LSSJ)
 
 
-def _legendary(ch: char_data) -> bool:
+def _legendary(ch: Character) -> bool:
     return ch.race is Race.SAIYAN and has_flag(ch, PlayerFlag.LSSJ)
 
 
 # In this order; a hoshijin's forms are its star phases, and are told apart below.
-_RACE_FORMS: tuple[tuple[Callable[[char_data], bool], tuple[_transformation, ...]], ...] = (
+_RACE_FORMS: tuple[tuple[Callable[[Character], bool], tuple[_transformation, ...]], ...] = (
     (Race.HUMAN.matches, _HUMAN_FORMS),
     (_full_saiyan, _SAIYAN_FORMS),
     (_legendary, _LEGENDARY_FORMS),
@@ -694,7 +695,7 @@ _RACE_FORMS: tuple[tuple[Callable[[char_data], bool], tuple[_transformation, ...
 )
 
 
-def _current_form(ch: char_data, vict: char_data) -> str:
+def _current_form(ch: Character, vict: Character) -> str:
     """The form's name, with its colour; "@wNone" for none. Races are told apart in this order, a hoshijin's star
     phases first."""
     if vict.race is Race.HOSHIJIN:
@@ -716,7 +717,7 @@ def _current_form(ch: char_data, vict: char_data) -> str:
     )
 
 
-def trans_check(g: GameWorld, ch: char_data, vict: char_data) -> None:
+def trans_check(g: GameWorld, ch: Character, vict: Character) -> None:
     send_to_char(g, ch, "         @cCurrent Transformation@D: {}@n\r\n", _current_form(ch, vict))
 
 
@@ -730,7 +731,7 @@ _LIMBS: tuple[tuple[str, int, PlayerFlag, PlayerFlag], ...] = (
 )
 
 
-def _appendages_status(g: GameWorld, ch: char_data) -> None:
+def _appendages_status(g: GameWorld, ch: Character) -> None:
     if has_flag(ch, PlayerFlag.HEAD):
         send_to_char(g, ch, "            @D[@cHead        @D: @GHave.          @D]@n\r\n")
     else:
@@ -764,7 +765,7 @@ def _appendages_status(g: GameWorld, ch: char_data) -> None:
 type _rung = tuple[int, str]
 
 
-def _climb(g: GameWorld, ch: char_data, value: int, rungs: Sequence[_rung], otherwise: str) -> None:
+def _climb(g: GameWorld, ch: Character, value: int, rungs: Sequence[_rung], otherwise: str) -> None:
     says = next((s for least, s in rungs if value >= least), otherwise)
     if says:
         send_to_char(g, ch, "{}", says)
@@ -818,7 +819,7 @@ class _flag_kind(Enum):
 type _flag_line = tuple[_flag_kind, PlayerFlag | PrefFlag | AffFlag | Spell, str]
 
 
-def _has_flag(g: GameWorld, ch: char_data, kind: _flag_kind, flag: PlayerFlag | PrefFlag | AffFlag | Spell) -> bool:
+def _has_flag(g: GameWorld, ch: Character, kind: _flag_kind, flag: PlayerFlag | PrefFlag | AffFlag | Spell) -> bool:
     match kind:
         case _flag_kind.plr:
             assert isinstance(flag, PlayerFlag)
@@ -837,7 +838,7 @@ def _has_flag(g: GameWorld, ch: char_data, kind: _flag_kind, flag: PlayerFlag | 
             return affected_by_spell(ch, flag)
 
 
-def _say_flags(g: GameWorld, ch: char_data, lines: Sequence[_flag_line]) -> None:
+def _say_flags(g: GameWorld, ch: Character, lines: Sequence[_flag_line]) -> None:
     for kind, flag, says in lines:
         if _has_flag(g, ch, kind, flag):
             send_to_char(g, ch, "{}", says)
@@ -852,7 +853,7 @@ _PREFERENCES: tuple[tuple[int, str], ...] = (
 )
 
 
-def _hair_word(ch: char_data) -> str:
+def _hair_word(ch: Character) -> str:
     """What one's "hair" is, by race."""
     if ch.race is Race.DEMON or ch.race is Race.ICER:
         return "horns are"
@@ -875,7 +876,7 @@ _FORGET_LEVELS = name_table(
 )
 
 
-def _info_status(g: GameWorld, ch: char_data) -> None:
+def _info_status(g: GameWorld, ch: Character) -> None:
     send_to_char(g, ch, "         @D--------------------@D[@GInfo@D]---------------------@n\r\n")
     trans_check(g, ch, ch)
     send_to_char(g, ch, "         You have died {:d} times.\r\n", char_get_dcount(ch))
@@ -979,7 +980,7 @@ _MUTATIONS = (
 _GENES = ("Human", "Saiyan", "Namek", "Icer", "Truffle", "Arlian", "Kai", "Konatsu")
 
 
-def _genome_status(g: GameWorld, ch: char_data, heading: str, names: Sequence[str], suffix: str) -> None:
+def _genome_status(g: GameWorld, ch: Character, heading: str, names: Sequence[str], suffix: str) -> None:
     send_to_char(g, ch, "{}", heading)
     for i in (0, 1):
         genome = char_get_genome(ch, i)
@@ -1048,7 +1049,7 @@ _AFFECT_LINES: tuple[tuple[str, str], ...] = (
 )
 
 
-def _affects_status(g: GameWorld, ch: char_data) -> None:
+def _affects_status(g: GameWorld, ch: Character) -> None:
     """Each effect is told once for a run of affects of its skill."""
     lasttype: Ability | None = None
     for aff in char_affects(ch):
@@ -1059,7 +1060,7 @@ def _affects_status(g: GameWorld, ch: char_data) -> None:
             send_to_char(g, ch, "{} ({:>2d} Mud Hours)\r\n", says, aff.duration + 1)
 
 
-def _sleep_status(g: GameWorld, ch: char_data) -> None:
+def _sleep_status(g: GameWorld, ch: Character) -> None:
     sleep = char_get_sleeptime(ch)
 
     if char_get_bonuses(ch, BONUS_INSOMNIAC):
@@ -1090,7 +1091,7 @@ _POSITIONS = {
 }
 
 
-def _position_status(g: GameWorld, ch: char_data) -> None:
+def _position_status(g: GameWorld, ch: Character) -> None:
     pos = char_get_position(ch)
     if pos == POS_FIGHTING:
         fighting = char_get_fighting(g, ch)
@@ -1101,7 +1102,7 @@ def _position_status(g: GameWorld, ch: char_data) -> None:
         send_to_char(g, ch, _POSITIONS.get(pos, "You are floating.\r\n"))
 
 
-def _condition_status(g: GameWorld, ch: char_data) -> None:
+def _condition_status(g: GameWorld, ch: Character) -> None:
     send_to_char(g, ch, "\r\n@D<@b-------------------------@D[@BCondition@D]@b--------------------------@D>@n\r\n")
     _sleep_status(g, ch)
     _climb(g, ch, char_get_relax_count(ch), _RELAX_RUNGS, "")
@@ -1205,7 +1206,7 @@ _TRAITS = (
 _FIRST_NEGATIVE = 26
 
 
-def _bonus_status(g: GameWorld, ch: char_data) -> None:
+def _bonus_status(g: GameWorld, ch: Character) -> None:
     if char_is_npc(ch):
         return
 
@@ -1223,7 +1224,7 @@ def _bonus_status(g: GameWorld, ch: char_data) -> None:
 
 
 @ported("do_status")
-def do_status(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_status(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if arg:
@@ -1255,7 +1256,7 @@ def do_status(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_inventory")
-def do_inventory(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_inventory(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     send_to_char(g, ch, "@w              @YInventory\r\n@D-------------------------------------@w\r\n")
     if not char_is_npc(ch) and has_flag(ch, PlayerFlag.STOLEN):
         set_flag(ch, PlayerFlag.STOLEN, False)
@@ -1268,7 +1269,7 @@ def do_inventory(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
 
 
 @ported("do_equipment")
-def do_equipment(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_equipment(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     send_to_char(g, ch, "        @YEquipment Being Worn\r\n@D-------------------------------------@w\r\n")
     for i in range(1, NUM_WEARS):
         obj = char_get_equipment(ch, i)
@@ -1297,7 +1298,7 @@ def do_equipment(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
 
 
 @ported("do_levels")
-def do_levels(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_levels(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         send_to_char(g, ch, "You ain't nothin' but a hound-dog.\r\n")
         return
@@ -1326,12 +1327,12 @@ _CONSIDERED: tuple[tuple[int, str], ...] = (
 )
 
 
-def _pronoun(ch: char_data) -> str:
+def _pronoun(ch: Character) -> str:
     return "He " if char_get_sex(ch) == SEX_MALE else ("She " if char_get_sex(ch) == SEX_FEMALE else "It ")
 
 
 @ported("do_consider")
-def do_consider(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_consider(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     victim = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "Consider killing who?\r\n")
@@ -1346,7 +1347,7 @@ def do_consider(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_diagnose")
-def do_diagnose(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_diagnose(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     vict = char_get_fighting(g, ch)

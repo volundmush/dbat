@@ -15,7 +15,8 @@ from dbat.registry import id_list
 from dbat.structs import id_table
 
 if TYPE_CHECKING:
-    from dbat.structs import GameWorld, char_data, descriptor_data, obj_data, room_data
+    from dbat.entities import Character, Object, Room
+    from dbat.structs import GameWorld, descriptor_data
     from dbat.vnum import room_vnum
 
 __all__ = [
@@ -41,7 +42,7 @@ __all__ = [
 type obj_place = tuple[room_vnum | None, int, int, int]
 
 
-def place_of(o: obj_data) -> obj_place:
+def place_of(o: Object) -> obj_place:
     """Where an object is. An object is still in the list being walked if this hasn't changed."""
     return (
         o.in_room,
@@ -60,7 +61,7 @@ def _walk[T, K](
             yield x
 
 
-def _chars_in_room_list(g: GameWorld, list_: id_list) -> Iterator[char_data]:
+def _chars_in_room_list(g: GameWorld, list_: id_list) -> Iterator[Character]:
     """The characters in list, which must be one room's people."""
     entries: list[tuple[int, room_vnum | None]] = []
     for id_ in list_.ids():
@@ -70,7 +71,7 @@ def _chars_in_room_list(g: GameWorld, list_: id_list) -> Iterator[char_data]:
     return _walk(entries, lambda id_: char_by_id(g, id_), lambda ch: ch.in_room)
 
 
-def _objs_in_content_list(g: GameWorld, list_: id_list) -> Iterator[obj_data]:
+def _objs_in_content_list(g: GameWorld, list_: id_list) -> Iterator[Object]:
     """The objects in list: a room's contents, an inventory or a container's."""
     entries: list[tuple[int, obj_place]] = []
     for id_ in list_.ids():
@@ -80,12 +81,12 @@ def _objs_in_content_list(g: GameWorld, list_: id_list) -> Iterator[obj_data]:
     return _walk(entries, lambda id_: obj_by_id(g, id_), place_of)
 
 
-def each_char(g: GameWorld) -> Iterator[char_data]:
+def each_char(g: GameWorld) -> Iterator[Character]:
     """Every character in the game, NPCs and players alike."""
     return _walk([(id_, 0) for id_, _ in g.characters.visit()], lambda id_: char_by_id(g, id_), lambda _: 0)
 
 
-def each_obj(g: GameWorld) -> Iterator[obj_data]:
+def each_obj(g: GameWorld) -> Iterator[Object]:
     """Every object in the game, wherever it is."""
     return _walk([(id_, 0) for id_, _ in g.objects.visit()], lambda id_: obj_by_id(g, id_), lambda _: 0)
 
@@ -98,57 +99,57 @@ def each_desc(g: GameWorld) -> Iterator[descriptor_data]:
 _NONE = id_list()
 
 
-def room_people(g: GameWorld, room: room_vnum | room_data | None) -> Iterator[char_data]:
+def room_people(g: GameWorld, room: room_vnum | Room | None) -> Iterator[Character]:
     """The characters in a room (by its vnum, or the room itself)."""
+    from dbat.entities import Room
     from dbat.entities.room_utils import room_of
-    from dbat.structs import room_data
 
-    r = room if isinstance(room, room_data) else room_of(g, room)
+    r = room if isinstance(room, Room) else room_of(g, room)
     return _chars_in_room_list(g, r.people if r is not None else _NONE)
 
 
-def room_contents(g: GameWorld, room: room_vnum | room_data | None) -> Iterator[obj_data]:
+def room_contents(g: GameWorld, room: room_vnum | Room | None) -> Iterator[Object]:
     """The objects lying in a room."""
+    from dbat.entities import Room
     from dbat.entities.room_utils import room_of
-    from dbat.structs import room_data
 
-    r = room if isinstance(room, room_data) else room_of(g, room)
+    r = room if isinstance(room, Room) else room_of(g, room)
     return _objs_in_content_list(g, r.contents if r is not None else _NONE)
 
 
-def char_inventory(g: GameWorld, ch: char_data) -> Iterator[obj_data]:
+def char_inventory(g: GameWorld, ch: Character) -> Iterator[Object]:
     """What a character carries, not what it wears."""
     return _objs_in_content_list(g, ch.carrying)
 
 
-def obj_contents(g: GameWorld, obj: obj_data) -> Iterator[obj_data]:
+def obj_contents(g: GameWorld, obj: Object) -> Iterator[Object]:
     """What is inside a container."""
     return _objs_in_content_list(g, obj.contains)
 
 
-def obj_list(g: GameWorld, list_: id_list) -> Iterator[obj_data]:
+def obj_list(g: GameWorld, list_: id_list) -> Iterator[Object]:
     """The objects in list: any of the three lists above, for code that is handed one."""
     return _objs_in_content_list(g, list_)
 
 
-def char_list(g: GameWorld, list_: id_list) -> Iterator[char_data]:
+def char_list(g: GameWorld, list_: id_list) -> Iterator[Character]:
     """The characters in list, which must be a room's people, for code that is handed one."""
     return _chars_in_room_list(g, list_)
 
 
-def first_obj(g: GameWorld, list_: id_list) -> obj_data | None:
+def first_obj(g: GameWorld, list_: id_list) -> Object | None:
     """The newest member of a list, as the head of the old linked lists was, or None if it is empty."""
     return obj_by_id(g, list_.newest()) if list_ else None
 
 
-def first_char(g: GameWorld, list_: id_list) -> char_data | None:
+def first_char(g: GameWorld, list_: id_list) -> Character | None:
     return char_by_id(g, list_.newest()) if list_ else None
 
 
-def char_followers(g: GameWorld, ch: char_data) -> Iterator[char_data]:
+def char_followers(g: GameWorld, ch: Character) -> Iterator[Character]:
     """The characters following ch; one who has stopped following ch by their turn is passed over."""
 
-    def master_id(f: char_data) -> int:
+    def master_id(f: Character) -> int:
         from dbat.entities.accessors import char_get_master
 
         m = char_get_master(g, f)
@@ -162,7 +163,7 @@ def char_followers(g: GameWorld, ch: char_data) -> Iterator[char_data]:
     return _walk(entries, lambda id_: char_by_id(g, id_), master_id)
 
 
-def obj_list_from(g: GameWorld, list_: id_list, start: obj_data | None) -> Iterator[obj_data]:
+def obj_list_from(g: GameWorld, list_: id_list, start: Object | None) -> Iterator[Object]:
     """The members of list from start on, newest first: what the old linked lists gave by following start. If start
     isn't a member, just start."""
     entries: list[tuple[int, obj_place]] = []
@@ -180,7 +181,7 @@ def obj_list_from(g: GameWorld, list_: id_list, start: obj_data | None) -> Itera
     return _walk(entries, lambda id_: obj_by_id(g, id_), place_of)
 
 
-def char_list_from(g: GameWorld, list_: id_list, start: char_data | None) -> Iterator[char_data]:
+def char_list_from(g: GameWorld, list_: id_list, start: Character | None) -> Iterator[Character]:
     """The same, for a room's people (empty if start isn't one of them)."""
     entries: list[tuple[int, room_vnum | None]] = []
     if start is None:
@@ -194,15 +195,15 @@ def char_list_from(g: GameWorld, list_: id_list, start: char_data | None) -> Ite
     return _walk(entries, lambda id_: char_by_id(g, id_), lambda ch: ch.in_room)
 
 
-def _each_member_of(list_: id_table[char_data]) -> Iterator[char_data]:
+def _each_member_of(list_: id_table[Character]) -> Iterator[Character]:
     """The characters in a list of them (the fighting, the affected), found through the list itself: a player at the
     menu is unregistered, but their affects still wear off."""
     return _walk([(id_, 0) for id_, _ in list_.visit()], list_.find, lambda _: 0)
 
 
-def each_fighting(g: GameWorld) -> Iterator[char_data]:
+def each_fighting(g: GameWorld) -> Iterator[Character]:
     return _each_member_of(g.combat_list)
 
 
-def each_affected(g: GameWorld) -> Iterator[char_data]:
+def each_affected(g: GameWorld) -> Iterator[Character]:
     return _each_member_of(g.affect_list)

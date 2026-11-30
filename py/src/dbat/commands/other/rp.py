@@ -29,6 +29,7 @@ from dbat.consts import (
     act_to,
 )
 from dbat.db.players.pfile import save_char
+from dbat.entities import Character, Object
 from dbat.entities.accessors import (
     char_get_admlevel,
     char_get_aff_abils_cha,
@@ -102,7 +103,7 @@ from dbat.net.accounts import save_account
 from dbat.net.messages import act, act_target
 from dbat.races import Race
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data, descriptor_data, obj_data, obj_vnum
+from dbat.structs import GameWorld, descriptor_data, obj_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.races import bring_to_cap
 from dbat.systems.search import get_obj_in_list_vis, search_target
@@ -129,7 +130,7 @@ def log_imm_action(g: GameWorld, text: str) -> None:
         print("SYSERR: log_imm_action", file=sys.stderr)
 
 
-def log_custom(g: GameWorld, d: descriptor_data, obj: obj_data) -> None:
+def log_custom(g: GameWorld, d: descriptor_data, obj: Object) -> None:
     """A custom piece of equipment bought, written to the custom file (unless it has grown too big)."""
     try:
         size = file_size(CUSTOM_FILE)
@@ -150,7 +151,7 @@ _SHORT_OF_RPP = "You do not have enough RPP for that selection.\r\n"
 _NOT_ACCEPTABLE = "That is not an acceptable option for changing alignment.\r\n"
 
 
-def _short_of(g: GameWorld, ch: char_data, pay: int, why: str = _SHORT_OF_RPP) -> bool:
+def _short_of(g: GameWorld, ch: Character, pay: int, why: str = _SHORT_OF_RPP) -> bool:
     """Sends why and returns True when ch can't pay."""
     if char_get_rp(ch) >= pay:
         return False
@@ -158,7 +159,7 @@ def _short_of(g: GameWorld, ch: char_data, pay: int, why: str = _SHORT_OF_RPP) -
     return True
 
 
-def _pay_rpp(g: GameWorld, ch: char_data, pay: int) -> None:
+def _pay_rpp(g: GameWorld, ch: Character, pay: int) -> None:
     char_set_rp(ch, char_get_rp(ch) - pay)
     d = char_get_desc(ch)
     assert d is not None
@@ -169,11 +170,11 @@ def _pay_rpp(g: GameWorld, ch: char_data, pay: int) -> None:
     send_to_imm(g, str_format("RPP Purchase: {} {:d}", char_get_name(ch), pay))
 
 
-def _experience_price(ch: char_data) -> int:
+def _experience_price(ch: Character) -> int:
     return max(1, 1 + char_get_level(ch) // 40)
 
 
-def _show_rewards(g: GameWorld, ch: char_data) -> None:
+def _show_rewards(g: GameWorld, ch: Character) -> None:
     send_to_char(g, ch, "@C                             Rewards Menu\n")
     send_to_char(g, ch, "@b  ------------------------------------------------------------------\n")
     send_to_char(
@@ -210,14 +211,14 @@ def _show_rewards(g: GameWorld, ch: char_data) -> None:
 
 
 # A reward does what it can and returns what it costs: 0 when it charged nothing.
-type _reward = Callable[[GameWorld, char_data, str], int]
+type _reward = Callable[[GameWorld, Character, str], int]
 
 
-def _disabled(g: GameWorld, ch: char_data, arg: str) -> int:
+def _disabled(g: GameWorld, ch: Character, arg: str) -> int:
     return 0
 
 
-def _house_capsule(g: GameWorld, ch: char_data, arg: str) -> int:
+def _house_capsule(g: GameWorld, ch: Character, arg: str) -> int:
     """quirk: the menu calls this one disabled"""
     if _short_of(g, ch, 6500, "Nice try but you don't have enough RPP for that.\r\n"):
         return 0
@@ -226,7 +227,7 @@ def _house_capsule(g: GameWorld, ch: char_data, arg: str) -> int:
     return 6500
 
 
-def _custom_equipment(g: GameWorld, ch: char_data, arg: str) -> int:
+def _custom_equipment(g: GameWorld, ch: Character, arg: str) -> int:
     if _short_of(g, ch, 20, "You need at least 20 RPP to initiate a custom equipment build.\r\n"):
         return 0
     start_custom_order(g, nn(char_get_desc(ch)))
@@ -249,7 +250,7 @@ _ALIGNMENTS = (
 )
 
 
-def _alignment(g: GameWorld, ch: char_data, arg: str) -> int:
+def _alignment(g: GameWorld, ch: Character, arg: str) -> int:
     if _short_of(g, ch, 20):
         return 0
     if not arg:
@@ -266,7 +267,7 @@ def _alignment(g: GameWorld, ch: char_data, arg: str) -> int:
     return 20
 
 
-def _zenni(g: GameWorld, ch: char_data, arg: str) -> int:
+def _zenni(g: GameWorld, ch: Character, arg: str) -> int:
     if _short_of(g, ch, 1):
         return 0
     char_set_bank_gold(ch, char_get_bank_gold(ch) + 7500)
@@ -279,9 +280,9 @@ class _raised_stat:
     word: str
     name: str
     negative: int  # the trait that caps it at 70
-    real: Callable[[char_data], int]
-    set_real: Callable[[char_data, int], None]
-    current: Callable[[char_data], int]
+    real: Callable[[Character], int]
+    set_real: Callable[[Character, int], None]
+    current: Callable[[Character], int]
 
 
 _RAISED_STATS = (
@@ -309,7 +310,7 @@ _RAISED_STATS = (
 )
 
 
-def _raise_stat(g: GameWorld, ch: char_data, arg: str) -> int:
+def _raise_stat(g: GameWorld, ch: Character, arg: str) -> int:
     if _short_of(g, ch, 2):
         return 0
     if not arg:
@@ -330,7 +331,7 @@ def _raise_stat(g: GameWorld, ch: char_data, arg: str) -> int:
     return 2
 
 
-def _practice(g: GameWorld, ch: char_data, arg: str) -> int:
+def _practice(g: GameWorld, ch: Character, arg: str) -> int:
     if _short_of(g, ch, 4):
         return 0
     char_set_practice_points(g, ch, char_get_practice_points(g, ch) + 750)
@@ -338,7 +339,7 @@ def _practice(g: GameWorld, ch: char_data, arg: str) -> int:
     return 4
 
 
-def _experience(g: GameWorld, ch: char_data, arg: str) -> int:
+def _experience(g: GameWorld, ch: Character, arg: str) -> int:
     pay = _experience_price(ch)
     if _short_of(g, ch, pay):
         return 0
@@ -357,7 +358,7 @@ def _experience(g: GameWorld, ch: char_data, arg: str) -> int:
 _AURAS = ("white", "blue", "red", "green", "pink", "purple", "yellow", "black", "orange")
 
 
-def _aura(g: GameWorld, ch: char_data, arg: str) -> int:
+def _aura(g: GameWorld, ch: Character, arg: str) -> int:
     if _short_of(g, ch, 2):
         return 0
     if not arg:
@@ -372,7 +373,7 @@ def _aura(g: GameWorld, ch: char_data, arg: str) -> int:
     return 2
 
 
-def _softcap(g: GameWorld, ch: char_data, arg: str) -> int:
+def _softcap(g: GameWorld, ch: Character, arg: str) -> int:
     if _short_of(g, ch, 5):
         return 0
     if char_get_level(ch) >= 100:
@@ -388,7 +389,7 @@ def _softcap(g: GameWorld, ch: char_data, arg: str) -> int:
     return 5
 
 
-def _store(g: GameWorld, ch: char_data, arg: str) -> int:
+def _store(g: GameWorld, ch: Character, arg: str) -> int:
     if not arg:
         disp_rpp_store(g, ch)
         return 0
@@ -400,12 +401,12 @@ def _store(g: GameWorld, ch: char_data, arg: str) -> int:
     return 0
 
 
-def _feature(g: GameWorld, ch: char_data, arg: str) -> int:
+def _feature(g: GameWorld, ch: Character, arg: str) -> int:
     rpp_feature(g, ch, arg)
     return 0
 
 
-def _restring(g: GameWorld, ch: char_data, arg: str) -> int:
+def _restring(g: GameWorld, ch: Character, arg: str) -> int:
     if _short_of(g, ch, 1, "You need at least 1 RPP to initiate an equipment restring.\r\n"):
         return 0
     obj = get_obj_in_list_vis(g, ch, search_target(arg), char_get_inventory(ch))
@@ -420,7 +421,7 @@ def _restring(g: GameWorld, ch: char_data, arg: str) -> int:
     return 0
 
 
-def _skillslot(g: GameWorld, ch: char_data, arg: str) -> int:
+def _skillslot(g: GameWorld, ch: Character, arg: str) -> int:
     if _short_of(g, ch, 3, "You do not have enough RPP in your bank for that selection.\r\n"):
         return 0
     if char_get_skill_slots(ch) >= (65 if char_get_bonuses(ch, BONUS_GMEMORY) else 60):
@@ -451,7 +452,7 @@ _REWARDS: tuple[_reward, ...] = (
 
 
 @ported("do_rpp")
-def do_rpp(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_rpp(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Let's Reward Those Roleplayers! - Iovan"""
     arg, rest = take_word(argument)
     arg2 = skip_spaces(rest)
@@ -475,7 +476,7 @@ def do_rpp(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) ->
 
 
 @ported("do_commune")
-def do_commune(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_commune(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch) or not know_skill(g, ch, Skill.COMMUNE):
         return
     if getCurST(g, ch) >= getMaxST(g, ch):
@@ -553,7 +554,7 @@ _POSES = (
 
 
 @ported("do_pose")
-def do_pose(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_pose(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if not know_skill(g, ch, Skill.SPECIAL_POSE):
         return
     refusal = ""
@@ -634,7 +635,7 @@ _HINTS = (
 )
 
 
-def hint_system(g: GameWorld, ch: char_data, num: int) -> None:
+def hint_system(g: GameWorld, ch: Character, num: int) -> None:
     """Hint num, or (for 0) one at random"""
     if num == 0:
         num = rand_number(g, 0, 21)
@@ -645,7 +646,7 @@ def hint_system(g: GameWorld, ch: char_data, num: int) -> None:
 
 
 @ported("do_think")
-def do_think(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_think(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     argument = skip_spaces(argument)
 
     if char_is_npc(ch):

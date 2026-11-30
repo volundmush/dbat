@@ -54,6 +54,7 @@ from dbat.consts import (
     WearFlag,
     act_to,
 )
+from dbat.entities import Character, Object
 from dbat.entities.accessors import (
     char_affects,
     char_get_absorbby,
@@ -205,7 +206,7 @@ from dbat.net.messages import act_target
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill, Spell
-from dbat.structs import GameWorld, attack_hit_type, char_data, mob_vnum, obj_data, obj_vnum, room_vnum
+from dbat.structs import GameWorld, attack_hit_type, mob_vnum, obj_vnum, room_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.races import get_size, race_current_trans_tier
 from dbat.util.asserts import nn
@@ -255,7 +256,7 @@ attack_hit_text = tuple(attack_hit_type(s, p) for s, p in (
 ))  # fmt: skip
 
 
-def update_pos(g: GameWorld, victim: char_data) -> None:
+def update_pos(g: GameWorld, victim: Character) -> None:
     """victim's position as their PL has it: standing, stunned, incapacitated, mortally wounded or dead."""
     if has_flag(victim, AffFlag.KNOCKED):
         return
@@ -275,7 +276,7 @@ def update_pos(g: GameWorld, victim: char_data) -> None:
         victim.position = POS_STUNNED
 
 
-def appear(g: GameWorld, ch: char_data) -> None:
+def appear(g: GameWorld, ch: Character) -> None:
     from dbat.entities.affect import affect_from_char, affected_by_spell
     from dbat.net.messages import act
 
@@ -291,12 +292,12 @@ def appear(g: GameWorld, ch: char_data) -> None:
     act(g, "$n slowly fades into existence.", False, ch, None, None, act_target(act_to.room))
 
 
-def _check_killer(ch: char_data, vict: char_data) -> None:
+def _check_killer(ch: Character, vict: Character) -> None:
     """Does nothing: what it once did (flag a player killer) is gone, and only its early returns are left."""
     return
 
 
-def set_fighting(g: GameWorld, ch: char_data, vict: char_data) -> None:
+def set_fighting(g: GameWorld, ch: Character, vict: Character) -> None:
     """start one char fighting another (yes, it is horrible, I know... )"""
     if ch is vict:
         return
@@ -314,7 +315,7 @@ def set_fighting(g: GameWorld, ch: char_data, vict: char_data) -> None:
         _check_killer(ch, vict)
 
 
-def stop_fighting(g: GameWorld, ch: char_data) -> None:
+def stop_fighting(g: GameWorld, ch: Character) -> None:
     from dbat.entities.character_utils import char_is_npc
 
     if char_is_npc(ch):
@@ -328,17 +329,17 @@ def stop_fighting(g: GameWorld, ch: char_data) -> None:
 
 
 # The senseis whose group bonus each number is (2 up), as group_bonus() of type 2 tells them
-_SENSEI_BONUSES: tuple[Callable[[char_data], bool], ...] = (
+_SENSEI_BONUSES: tuple[Callable[[Character], bool], ...] = (
     Sensei.ROSHI.matches, Sensei.KRANE.matches, Sensei.BARDOCK.matches, Sensei.NAIL.matches, Sensei.KABITO.matches, Sensei.ANDSIX.matches, Sensei.TAPION.matches,
     Sensei.FRIEZA.matches, Sensei.TSUNA.matches, Sensei.PICCOLO.matches, Sensei.KURZAK.matches, Sensei.JINTO.matches, Sensei.DABURA.matches,
 )  # fmt: skip
 
 
-def _sensei_bonus(ch: char_data) -> int:
+def _sensei_bonus(ch: Character) -> int:
     return next((n for n, is_ in enumerate(_SENSEI_BONUSES, 2) if is_(ch)), 0)
 
 
-def group_bonus(g: GameWorld, ch: char_data, type_: int) -> int:
+def group_bonus(g: GameWorld, ch: Character, type_: int) -> int:
     """What being in a group gives ch: type 0 or 1, a follower's life force swelling at a comrade's death; type 2, the
     number of the leader's sensei's bonus (1 for none, 0 out of a group)."""
     from dbat.entities.iterate import char_followers
@@ -374,7 +375,7 @@ def group_bonus(g: GameWorld, ch: char_data, type_: int) -> int:
     return 0
 
 
-def death_cry(g: GameWorld, ch: char_data) -> None:
+def death_cry(g: GameWorld, ch: Character) -> None:
     """The rooms around ch hear them die."""
     from dbat.net.messages import send_to_room
 
@@ -387,7 +388,7 @@ def death_cry(g: GameWorld, ch: char_data) -> None:
             )
 
 
-def remove_limb(g: GameWorld, vict: char_data, num: int) -> None:
+def remove_limb(g: GameWorld, vict: Character, num: int) -> None:
     """A body part of vict's (0 head, 1-4 arms and legs, 5 and 6 tails) left lying in their room."""
     BodyPart = create_obj(g)
     obj_set_item_number(BodyPart, None)
@@ -441,7 +442,7 @@ def remove_limb(g: GameWorld, vict: char_data, num: int) -> None:
     obj_to_room(g, BodyPart, char_get_in_room(vict))
 
 
-def _do(name: str, g: GameWorld, ch: char_data, argument: str) -> None:
+def _do(name: str, g: GameWorld, ch: Character, argument: str) -> None:
     """A command, as the C++ calls one: do_x(g, ch, argument, 0, 0)."""
     acmd(name)(g, ch, argument, 0, 0)
 
@@ -451,7 +452,7 @@ def _do(name: str, g: GameWorld, ch: char_data, argument: str) -> None:
 _LIMB_NAMES = ("right arm", "left arm", "right leg", "left leg")
 
 
-def mutant_limb_regen(g: GameWorld, ch: char_data) -> None:
+def mutant_limb_regen(g: GameWorld, ch: Character) -> None:
     for i, name in enumerate(_LIMB_NAMES):
         if 0 < char_get_limb_condition(ch, i) < 50:
             act(
@@ -496,7 +497,7 @@ def mutant_limb_regen(g: GameWorld, ch: char_data) -> None:
             char_set_limb_condition(ch, i, 100)
 
 
-def _pick_n_throw(g: GameWorld, ch: char_data, buf: str) -> bool:
+def _pick_n_throw(g: GameWorld, ch: Character, buf: str) -> bool:
     if rand_number(g, 1, 20) < 18:
         return False
 
@@ -599,14 +600,14 @@ _CLASS_SPECIALS: dict[Sensei, tuple[tuple[int, str, str | None], ...]] = {
 }
 
 
-def _charged_attack(g: GameWorld, ch: char_data, buf: str, cmd: str) -> None:
+def _charged_attack(g: GameWorld, ch: Character, buf: str, cmd: str) -> None:
     """A fully charged mob lets go of what it charged: cmd at the target."""
     if ch.mobcharge == 7:
         ch.mobcharge = 0
         _do(cmd, g, ch, buf)
 
 
-def _mob_attack(g: GameWorld, ch: char_data, buf: str) -> None:
+def _mob_attack(g: GameWorld, ch: Character, buf: str) -> None:
     power = rand_number(g, 1, 5)
     bonus = int(char_get_level(ch) * 0.1)
     special = 0
@@ -803,7 +804,7 @@ def _mob_attack(g: GameWorld, ch: char_data, buf: str) -> None:
     fight_mtrigger(g, ch)
 
 
-def _cleanup_arena_watch(g: GameWorld, ch: char_data) -> None:
+def _cleanup_arena_watch(g: GameWorld, ch: Character) -> None:
     for d in each_desc(g):
         if d.connected != CON_PLAYING:
             continue
@@ -834,14 +835,14 @@ def _shadow_dragons_live(g: GameWorld) -> None:
         save_mud_time(g, g.time_info)
 
 
-def impact_sound(g: GameWorld, ch: char_data, mssg: str) -> None:
+def impact_sound(g: GameWorld, ch: Character, mssg: str) -> None:
     """For announcing the sounds of battle to nearby rooms"""
     for door in range(NUM_OF_DIRS):
         if char_can_go(g, ch, door):
             send_to_room(g, nn(room_get_dir_option(g, ch.in_room, door)).to_room, mssg)
 
 
-def _aura_gone(g: GameWorld, ch: char_data) -> None:
+def _aura_gone(g: GameWorld, ch: Character) -> None:
     """The room sees a charged aura let go."""
     r = rand_number(g, 1, 3)
     if r == 1:
@@ -854,14 +855,14 @@ def _aura_gone(g: GameWorld, ch: char_data) -> None:
         act(g, "$n@w's aura disappears.@n", True, ch, None, None, act_target(act_to.room))
 
 
-def _release_charge(g: GameWorld, ch: char_data) -> None:
+def _release_charge(g: GameWorld, ch: Character) -> None:
     set_flag(ch, PlayerFlag.CHARGE, False)
     incCurKI(g, ch, ch.charge, True)
     ch.charge = 0
     ch.chargeto = 0
 
 
-def _powerup_final(g: GameWorld, ch: char_data, why_actor: str) -> None:
+def _powerup_final(g: GameWorld, ch: Character, why_actor: str) -> None:
     """ch stops powering up: the messages, and the scouters' last reading."""
     act(g, why_actor, True, ch, None, None, act_target(act_to.actor))
     act(g, "@R$n stops powering up in a flash of light!@n", True, ch, None, None, act_target(act_to.room))
@@ -906,7 +907,7 @@ _POWERUP_SIGHTS = (
 )
 
 
-def _transformed_upkeep(g: GameWorld, ch: char_data) -> None:
+def _transformed_upkeep(g: GameWorld, ch: Character) -> None:
     """A transformed player's form costs stamina, and runs out with it."""
     tier = race_current_trans_tier(ch)
 
@@ -959,7 +960,7 @@ def _transformed_upkeep(g: GameWorld, ch: char_data) -> None:
         decCurST(g, ch, mst // 240 if strong_saiyan else mst // 170, 0)
 
 
-def _powerup_round(g: GameWorld, ch: char_data) -> None:
+def _powerup_round(g: GameWorld, ch: Character) -> None:
     """A round of powering up: PL up, ki down, and stopping at the top or when the ki runs out."""
     ghit = getCurPL(g, ch)
     gmaxhit = getEffMaxPL(g, ch)
@@ -1023,7 +1024,7 @@ def _powerup_round(g: GameWorld, ch: char_data) -> None:
         dispel_ash(g, ch)
 
 
-def _charge_perc(ch: char_data) -> int:
+def _charge_perc(ch: Character) -> int:
     """How much of their max ki (percent) one charging puts in a round, by their concentration."""
     skill = char_get_skill(ch, Skill.CONCENTRATION)
     if skill > 74:
@@ -1035,7 +1036,7 @@ def _charge_perc(ch: char_data) -> int:
     return 1
 
 
-def _charge_round(g: GameWorld, ch: char_data) -> None:
+def _charge_round(g: GameWorld, ch: Character) -> None:
     """A round of charging ki."""
     # (the C++ works perc out twice: the first time, with a truffle's bonus, is overwritten by the second)
     perc = _charge_perc(ch)
@@ -1125,7 +1126,7 @@ def _charge_round(g: GameWorld, ch: char_data) -> None:
             improve_skill(g, ch, Skill.CONCENTRATION, 1)
 
 
-def _flee_from_flier(g: GameWorld, ch: char_data, message: str) -> bool:
+def _flee_from_flier(g: GameWorld, ch: Character, message: str) -> bool:
     """A mob that can't reach a flier may run off, and is gone: whether it did."""
     if rand_number(g, 1, 30) >= 22 and not block_calc(g, ch):
         act(g, message, True, ch, None, None, act_target(act_to.room))
@@ -1136,7 +1137,7 @@ def _flee_from_flier(g: GameWorld, ch: char_data, message: str) -> bool:
     return False
 
 
-def _mob_defense(g: GameWorld, ch: char_data) -> bool:
+def _mob_defense(g: GameWorld, ch: Character) -> bool:
     """Mobile Defense System: what a fighting mob does with its round. False when it attacked, and its round goes on;
     True when the round is over (the C++'s continue)."""
     foe = nn(char_get_fighting(g, ch))
@@ -1198,7 +1199,7 @@ def _mob_defense(g: GameWorld, ch: char_data) -> bool:
     return True
 
 
-def _fight_round(g: GameWorld, ch: char_data) -> None:
+def _fight_round(g: GameWorld, ch: Character) -> None:
     """One character's round of fight_stack(). A return is the C++'s continue."""
     if ch.position == POS_FIGHTING:
         ch.position = POS_STANDING
@@ -1516,7 +1517,7 @@ def fight_stack(g: GameWorld) -> None:
         _fight_round(g, ch)
 
 
-def _corpse_ashes(g: GameWorld, ch: char_data) -> None:
+def _corpse_ashes(g: GameWorld, ch: Character) -> None:
     """Some ashes fall off an ashed corpse: one to three."""
     if has_flag(ch, AffFlag.ASHED):
         act(g, "@WSome ashes fall off the corpse.@n", True, ch, None, None, act_target(act_to.room))
@@ -1530,7 +1531,7 @@ def _corpse_ashes(g: GameWorld, ch: char_data) -> None:
             obj_to_room(g, nn(read_object(g, obj_vnum(1305))), ch.in_room)
 
 
-def _corpse_basics(g: GameWorld, corpse: obj_data, ch: char_data) -> None:
+def _corpse_basics(g: GameWorld, corpse: Object, ch: Character) -> None:
     """What every corpse is: a container that can't hold anything, owned by the dead."""
     corpse.type_flag = ITEM_CONTAINER
     corpse.size = get_size(ch)
@@ -1546,14 +1547,14 @@ def _corpse_basics(g: GameWorld, corpse: obj_data, ch: char_data) -> None:
     corpse.cost_per_day = 100000
 
 
-def _transfer_gold(g: GameWorld, ch: char_data, corpse: obj_data) -> None:
+def _transfer_gold(g: GameWorld, ch: Character, corpse: Object) -> None:
     if char_is_npc(ch) or ch.desc is not None:
         money = nn(create_money(g, ch.gold))
         obj_to_obj(g, money, corpse)
     ch.gold = 0
 
 
-def _make_pcorpse(g: GameWorld, ch: char_data) -> None:
+def _make_pcorpse(g: GameWorld, ch: Character) -> None:
     corpse = create_obj(g)
 
     corpse.item_number = None
@@ -1611,7 +1612,7 @@ _CORPSE_LOOKS = {
 _CORPSE_LOOK = ("corpse {}", "The corpse of {} is lying here", "the remains of {}'s corpse")
 
 
-def _handle_corpse_condition(corpse: obj_data, ch: char_data) -> None:
+def _handle_corpse_condition(corpse: Object, ch: Character) -> None:
     """This handles how corpses are viewed. How many limbs they have. If they were disintergrated, blown in half, beat
     to a pulp, etc. - Iovan 3/2/2011"""
     obj_set_value(corpse, VAL_CORPSE_HEAD, 1)
@@ -1635,7 +1636,7 @@ def _handle_corpse_condition(corpse: obj_data, ch: char_data) -> None:
                 obj_set_value(corpse, val, 2)
 
 
-def _make_corpse(g: GameWorld, ch: char_data, tch: char_data | None) -> None:
+def _make_corpse(g: GameWorld, ch: Character, tch: Character | None) -> None:
     corpse = create_obj(g)
 
     corpse.item_number = None
@@ -1699,12 +1700,12 @@ def _make_corpse(g: GameWorld, ch: char_data, tch: char_data | None) -> None:
         Crash_rentsave(g, ch, 0)
 
 
-def _loadmap(g: GameWorld, ch: char_data) -> None:
+def _loadmap(g: GameWorld, ch: Character) -> None:
     if not char_is_npc(ch):
         obj_to_char(g, nn(read_object(g, obj_vnum(17))), ch)
 
 
-def _final_combat_resolve(g: GameWorld, ch: char_data) -> None:
+def _final_combat_resolve(g: GameWorld, ch: Character) -> None:
     """Let's clean up necessary things after "death" """
     chair = char_get_sits(g, ch)
     if chair is not None:
@@ -1758,7 +1759,7 @@ _UPGRADES_REPAIR = ((15, 0), (10, 3), (8, 6), (4, 12), (2, 16), (-(10**9), 28))
 _UPGRADES = ((15, 0), (10, 5), (6, 12), (4, 18), (2, 28), (-(10**9), 36))
 
 # The shadow dragons, with their dragon balls: (is it, the GameWorld field, the ball's name, the ball's vnum)
-_SHADOW_DRAGONS: tuple[tuple[Callable[[GameWorld, char_data], bool], str, str, int], ...] = (
+_SHADOW_DRAGONS: tuple[tuple[Callable[[GameWorld, Character], bool], str, str, int], ...] = (
     (char_is_shadow_dragon1, "SHADOW_DRAGON1", "one", 20),
     (char_is_shadow_dragon2, "SHADOW_DRAGON2", "two", 21),
     (char_is_shadow_dragon3, "SHADOW_DRAGON3", "three", 22),
@@ -1769,7 +1770,7 @@ _SHADOW_DRAGONS: tuple[tuple[Callable[[GameWorld, char_data], bool], str, str, i
 )
 
 
-def _kill_rewards(g: GameWorld, ch: char_data, killer: char_data) -> None:
+def _kill_rewards(g: GameWorld, ch: Character, killer: Character) -> None:
     """A player's practice and upgrade points for a kill."""
     if not char_is_npc(killer) and not char_is_npc(ch):
         send_to_imm(
@@ -1820,7 +1821,7 @@ def _kill_rewards(g: GameWorld, ch: char_data, killer: char_data) -> None:
                 break
 
 
-def raw_kill(g: GameWorld, ch: char_data, killer: char_data | None) -> None:
+def raw_kill(g: GameWorld, ch: Character, killer: Character | None) -> None:
     if char_get_fighting(g, ch) is not None:
         stop_fighting(g, ch)
 
@@ -1923,7 +1924,7 @@ def raw_kill(g: GameWorld, ch: char_data, killer: char_data | None) -> None:
         ch.wait = g.config_info.ticks.pulse_violence * PASSES_PER_SEC
 
 
-def die(g: GameWorld, ch: char_data, killer: char_data | None) -> None:
+def die(g: GameWorld, ch: Character, killer: Character | None) -> None:
     # NPCs just die.
     if char_is_npc(ch):
         raw_kill(g, ch, killer)
@@ -2055,7 +2056,7 @@ def die(g: GameWorld, ch: char_data, killer: char_data | None) -> None:
     raw_kill(g, ch, killer)
 
 
-def _perform_group_gain(g: GameWorld, ch: char_data, base: int, victim: char_data) -> None:
+def _perform_group_gain(g: GameWorld, ch: Character, base: int, victim: Character) -> None:
     if char_in_arena(g, ch):
         return
     leader = char_get_master(g, ch) or ch
@@ -2172,7 +2173,7 @@ def _perform_group_gain(g: GameWorld, ch: char_data, base: int, victim: char_dat
     gain_exp(g, ch, share)
 
 
-def group_gain(g: GameWorld, ch: char_data, victim: char_data) -> None:
+def group_gain(g: GameWorld, ch: Character, victim: Character) -> None:
     k = char_get_master(g, ch) or ch
 
     if has_flag(k, AffFlag.GROUP) and k.in_room == ch.in_room:
@@ -2215,7 +2216,7 @@ def group_gain(g: GameWorld, ch: char_data, victim: char_data) -> None:
             _perform_group_gain(g, foll, base, victim)
 
 
-def solo_gain(g: GameWorld, ch: char_data, victim: char_data) -> None:
+def solo_gain(g: GameWorld, ch: Character, victim: Character) -> None:
     if char_is_npc(ch):
         original = char_get_original(g, ch)
         if original is not None:

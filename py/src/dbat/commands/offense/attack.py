@@ -33,6 +33,7 @@ from dbat.consts import (
     PlayerFlag,
     act_to,
 )
+from dbat.entities import Character, Object
 from dbat.entities.accessors import (
     char_get_aff_abils_dex,
     char_get_aff_abils_str,
@@ -71,7 +72,7 @@ from dbat.entities.flags import has_flag
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data, obj_data
+from dbat.structs import GameWorld
 from dbat.systems.combat import (
     backstab,
     boom_headshot,
@@ -106,8 +107,8 @@ class weapon_shot:
     """A blow being struck, as the styles' hooks see it"""
 
     g: GameWorld
-    ch: char_data
-    vict: char_data
+    ch: Character
+    vict: Character
     style: weapon_style
     main: bool  # the main blow, not the off hand's follow-up
     skill: int  # init_skill()'s roll
@@ -277,7 +278,7 @@ BRAWLING_OFF = (
 )
 
 
-def _off_hand_follows(g: GameWorld, ch: char_data, vict: char_data | None) -> None:
+def _off_hand_follows(g: GameWorld, ch: Character, vict: Character | None) -> None:
     """A second weapon follows up a blow, as often as dual wielding allows"""
     if (
         vict is not None and getCurPL(g, vict) > 1 and axion_dice(g, 0) < char_get_skill(ch, Skill.DUAL_WIELD)
@@ -332,7 +333,7 @@ WEAPON_STYLES = (
 )
 
 
-def _style_of(weapon: obj_data) -> weapon_style:
+def _style_of(weapon: Object) -> weapon_style:
     damtype = obj_get_value(weapon, VAL_WEAPON_DAMTYPE) + TYPE_HIT
     return WEAPON_STYLES[STYLE_DAMTYPES.index(damtype) if damtype in STYLE_DAMTYPES else len(STYLE_DAMTYPES)]
 
@@ -341,7 +342,7 @@ def _is_style(s: weapon_shot, style: int) -> bool:
     return s.style is WEAPON_STYLES[style]
 
 
-def _take_up(g: GameWorld, ch: char_data, style: weapon_style) -> int:
+def _take_up(g: GameWorld, ch: Character, style: weapon_style) -> int:
     """Taking up the weapon rolls its skill, and practises it"""
     skill = init_skill(g, ch, style.skill)
     improve_skill(g, ch, style.skill, 1)
@@ -354,7 +355,7 @@ GUN_COSTS = (0, 0, 2, 4, 6, 12)  # zenni a shot, by the gun's level
 SPEAR_REACH = (0.04, 0.08, 0.12, 0.2, 0.25)  # a spear's level adds this, two-handed
 
 
-def _weapon_level(weapon: obj_data) -> int:
+def _weapon_level(weapon: Object) -> int:
     for i in range(5):
         if has_flag(weapon, LEVEL_FLAGS[i]):
             return i + 1
@@ -502,7 +503,7 @@ FIRESHIELD_BURNS = act_msgs(
 )
 
 
-def _fireshield_burns(g: GameWorld, ch: char_data, vict: char_data, weapon: obj_data | None, tells: bool) -> None:
+def _fireshield_burns(g: GameWorld, ch: Character, vict: Character, weapon: Object | None, tells: bool) -> None:
     """A fireshield burns the weapon that hit it, unless its wielder is fireproof (when, if tells, the victim hears
     so)"""
     if getCurPL(g, vict) <= 0 or has_flag(vict, AffFlag.SPIRIT) or not has_flag(vict, AffFlag.FIRESHIELD):
@@ -515,7 +516,7 @@ def _fireshield_burns(g: GameWorld, ch: char_data, vict: char_data, weapon: obj_
         send_to_char(g, vict, "@RThey appear to be fireproof!@n\r\n")
 
 
-def _learn_or_practise(g: GameWorld, ch: char_data, skill: Skill, may: bool, learnt: str) -> None:
+def _learn_or_practise(g: GameWorld, ch: Character, skill: Skill, may: bool, learnt: str) -> None:
     """Learns skill (at 10 to 15) if it hasn't it, has a slot for it, and may; or else practises it"""
     if not char_get_skill(ch, skill) and slot_count(ch) + 1 <= char_get_skill_slots(ch) and may:
         char_set_skills_base(ch, skill, rand_number(g, 10, 15))
@@ -543,7 +544,7 @@ _ARMS = (
 )
 
 
-def _strain_broken_arm(g: GameWorld, ch: char_data) -> None:
+def _strain_broken_arm(g: GameWorld, ch: Character) -> None:
     for arm, other, strained, to_char, to_room in _ARMS:
         if 0 < char_get_limb_condition(ch, arm) < 50 and char_get_limb_condition(ch, other) < 0:
             send_to_char(g, ch, "{}", strained)
@@ -569,7 +570,7 @@ MOB_OFF_HAND_SKILL = (
 )
 
 
-def _off_hand_attack(g: GameWorld, ch: char_data) -> None:
+def _off_hand_attack(g: GameWorld, ch: Character) -> None:
     """The off hand's follow-up, at whoever ch is fighting here"""
     weapon = char_get_equipment(ch, WEAR_WIELD2)
     if weapon is None:
@@ -655,7 +656,7 @@ def _off_hand_attack(g: GameWorld, ch: char_data) -> None:
 
 
 @ported("do_attack")
-def do_attack(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_attack(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """A blow with the main hand's weapon, or the off hand's if that's all there is, at a victim or an object"""
     arg, _ = take_arg(argument)
     stcost = getEffMaxPL(g, ch) // 150

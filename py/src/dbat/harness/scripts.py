@@ -51,6 +51,7 @@ from dbat.dg import dg_triggers as T
 from dbat.dg import run as dg_run
 from dbat.dg.dg_event import event_process, queue_empty
 from dbat.dg.dg_scripts import check_time_triggers, script_trigger_check
+from dbat.entities import Character, Object
 from dbat.entities.character_utils import char_get_name
 from dbat.entities.characters import read_mobile
 from dbat.entities.objects import read_object
@@ -59,7 +60,7 @@ from dbat.entities.room_utils import room_of
 from dbat.harness import th
 from dbat.harness.cases import REFERENCE, Outcome, Tally, read_transcripts, write_transcript
 from dbat.io.reader import ascii_flags
-from dbat.structs import GameWorld, char_data, obj_data
+from dbat.structs import GameWorld
 from dbat.systems.fight import set_fighting
 from dbat.util.formatting import str_format
 from dbat.util.rng import circle_srandom
@@ -229,7 +230,7 @@ def _remove_player_files(name: str) -> None:
             os.unlink(path)
 
 
-def _player_in(g: GameWorld, name: str, admlevel: int, room: room_vnum) -> char_data:
+def _player_in(g: GameWorld, name: str, admlevel: int, room: room_vnum) -> Character:
     _remove_player_files(name)
     path = player_path(SCRIPT_VARS_FILE, name)
     if saved_variables and name == "Actor" and path is not None:
@@ -281,17 +282,17 @@ def _run_queue(g: GameWorld, out: list[str]) -> None:
 class stage:
     t: trigger
     room: room_vnum = field(default_factory=lambda: room_vnum(0))
-    actor: char_data | None = None
-    witness: char_data | None = None
+    actor: Character | None = None
+    witness: Character | None = None
     owner_id: int = 0  # a mob's or object's id
-    prop: obj_data | None = None  # an object for receive and the like, carried by Actor
+    prop: Object | None = None  # an object for receive and the like, carried by Actor
 
 
-def _owner_mob(g: GameWorld, s: stage) -> char_data | None:
+def _owner_mob(g: GameWorld, s: stage) -> Character | None:
     return g.characters.find(s.owner_id)
 
 
-def _owner_obj(g: GameWorld, s: stage) -> obj_data | None:
+def _owner_obj(g: GameWorld, s: stage) -> Object | None:
     return g.objects.find(s.owner_id)
 
 

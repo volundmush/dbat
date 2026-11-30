@@ -28,6 +28,7 @@ from dbat.consts import (
     PrefFlag,
     act_to,
 )
+from dbat.entities import Character
 from dbat.entities.accessors import char_get_admlevel, char_get_desc, char_get_in_room, char_set_lastpl, char_set_wait
 from dbat.entities.character_utils import (
     char_can_see,
@@ -47,7 +48,7 @@ from dbat.io.reader import fields, line_cursor, text_reader
 from dbat.name_table import name_table
 from dbat.net.messages import act, act_target
 from dbat.olc.improved_edit import send_editor_help
-from dbat.structs import GameWorld, char_data
+from dbat.structs import GameWorld
 from dbat.systems.search import search_target
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.asserts import nn
@@ -179,7 +180,7 @@ def _next_news_number(file: text_reader) -> int:
     return 1 if entries == 0 else 0
 
 
-def _named_in(g: GameWorld, ch: char_data, text: str) -> tuple[char_data | None, str]:
+def _named_in(g: GameWorld, ch: Character, text: str) -> tuple[Character | None, str]:
     """The first other person in the room the text names as "*Name" (or by the name ch knows them by), and that name
     (capitalised: CAP() changes it in place)"""
     name = ""
@@ -196,7 +197,7 @@ def _named_in(g: GameWorld, ch: char_data, text: str) -> tuple[char_data | None,
     return None, name
 
 
-def _emote_markup(buf: str, named: char_data | None, name: str) -> str:
+def _emote_markup(buf: str, named: Character | None, name: str) -> str:
     """An emote's text, with its markup turned to act()'s"""
     buf = search_replace(buf, "#", "$n")
     buf = search_replace(buf, "&1", "'@C")
@@ -206,7 +207,7 @@ def _emote_markup(buf: str, named: char_data | None, name: str) -> str:
     return buf
 
 
-def _announce(g: GameWorld, ch: char_data, argument: str, before: str, after: str) -> None:
+def _announce(g: GameWorld, ch: Character, argument: str, before: str, after: str) -> None:
     """text to everyone playing, between before and after, and to ch unless they don't want it repeated"""
     text = delete_doubledollar(skip_spaces(argument))
     if not text:
@@ -225,7 +226,7 @@ _LOGTYPES = name_table(("off", "brief", "normal", "complete"))
 
 
 @ported("do_news")
-def do_news(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_news(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Read the news entry"""
     if char_is_npc(ch):
         return
@@ -264,7 +265,7 @@ def do_news(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_newsedit")
-def do_newsedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_newsedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Write the news entry"""
     if char_get_admlevel(ch) < 1 or char_is_npc(ch):
         return
@@ -308,7 +309,7 @@ def do_newsedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_echo")
-def do_echo(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_echo(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     text = skip_spaces(argument)
     if not text:
         send_to_char(g, ch, "Yes.. but what?\r\n")
@@ -351,7 +352,7 @@ def do_echo(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_send")
-def do_send(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_send(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, rest = take_word(argument)
     buf = skip_spaces(rest)
 
@@ -369,7 +370,7 @@ def do_send(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_syslog")
-def do_syslog(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_syslog(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
     if not arg:
         send_to_char(
@@ -389,17 +390,17 @@ def do_syslog(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_gecho")
-def do_gecho(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_gecho(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     _announce(g, ch, argument, "", "")
 
 
 @ported("do_ginfo")
-def do_ginfo(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_ginfo(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     _announce(g, ch, argument, "@D[@GINFO@D] @g", "@n")
 
 
 @ported("do_poofset")
-def do_poofset(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_poofset(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         return
     specials = nn(ch.player_specials)
@@ -413,7 +414,7 @@ def do_poofset(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_wiznet")
-def do_wiznet(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_wiznet(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     emote = False
     level = ADMLVL_IMMORT
 

@@ -25,6 +25,7 @@ from dbat.consts import (
     act_to,
     dirs,
 )
+from dbat.entities import Character, Object
 from dbat.entities.accessors import (
     char_get_admlevel,
     char_get_alignment,
@@ -68,7 +69,7 @@ from dbat.entities.room_utils import (
 from dbat.net.messages import act, act_target
 from dbat.races import Race
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data, obj_data, obj_vnum, room_vnum
+from dbat.structs import GameWorld, obj_vnum, room_vnum
 from dbat.systems.maputils import printmap
 from dbat.systems.search import get_char_vis, search_target
 from dbat.util.args import take_arg
@@ -153,7 +154,7 @@ _PLANETS = (
 _BUOYS = (("buoy1", "Buoy One", 1), ("buoy2", "Buoy Two", 2), ("buoy3", "Buoy Three", 3))
 
 
-def _buoy(ch: char_data, n: int) -> room_vnum | None:
+def _buoy(ch: Character, n: int) -> room_vnum | None:
     return char_get_radar1(ch) if n == 1 else char_get_radar2(ch) if n == 2 else char_get_radar3(ch)
 
 
@@ -162,8 +163,8 @@ def _launched(buoy: room_vnum | None) -> bool:
     return buoy is not None and buoy > room_vnum(0)
 
 
-def do_sradar(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    vehicle: obj_data | None = None
+def do_sradar(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+    vehicle: Object | None = None
     noship = False
     arg, _ = take_arg(argument)
 
@@ -236,7 +237,7 @@ def do_sradar(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 _DRAGONBALLS = tuple(obj_vnum(v) for v in range(20, 27))
 
 
-def _radar_report(g: GameWorld, ch: char_data, dir_: int, fcount: int) -> None:
+def _radar_report(g: GameWorld, ch: Character, dir_: int, fcount: int) -> None:
     if dir_ == BFS_ERROR:
         send_to_char(g, ch, "Hmm.. something seems to be wrong.\r\n")
     elif dir_ == BFS_ALREADY_THERE:
@@ -247,7 +248,7 @@ def _radar_report(g: GameWorld, ch: char_data, dir_: int, fcount: int) -> None:
         send_to_char(g, ch, "@D<@G{:d}@D>@w The radar detects a dragonball {} of here.\r\n", fcount, dirs[dir_])
 
 
-def do_radar(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_radar(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     found2 = any(
         obj_get_vnum(g, o) == obj_vnum(12) and not has_flag(o, ExtraFlag.BROKEN) and not has_flag(o, ExtraFlag.FORGED)
         for o in char_inventory(g, ch)
@@ -344,13 +345,13 @@ def _power_line(vict_pl: int, ch_pl: int) -> int | None:
     return next((i for i, t in enumerate(tests) if t), None)
 
 
-def _sense_power(g: GameWorld, ch: char_data, vict: char_data) -> None:
+def _sense_power(g: GameWorld, ch: Character, vict: Character) -> None:
     line = _power_line(getCurPL(g, vict), getCurPL(g, ch))
     if line is not None:
         send_to_char(g, ch, "Their power is " + _POWER_THEIR[line])
 
 
-def _sense_alignment(g: GameWorld, ch: char_data, vict: char_data) -> None:
+def _sense_alignment(g: GameWorld, ch: Character, vict: Character) -> None:
     """quirk: an alignment of exactly 200, -200, 50 or -50 says nothing"""
     a = char_get_alignment(vict)
     if 50 < a < 200:
@@ -383,7 +384,7 @@ _SENSE_PLANETS = (
 )
 
 
-def do_track(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_track(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     # The character must have the track skill.
     if char_is_npc(ch) or not char_get_skill(ch, Skill.SENSE):
         send_to_char(g, ch, "You have no idea how.\r\n")

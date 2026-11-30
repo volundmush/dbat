@@ -20,6 +20,7 @@ from dbat.consts import (
     aura_types,
     dirs,
 )
+from dbat.entities import Character
 from dbat.entities.accessors import (
     char_get_absorbby,
     char_get_absorbing,
@@ -58,7 +59,7 @@ from dbat.entities.room_utils import room_of
 from dbat.net.messages import act, act_target
 from dbat.races import Race
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data, obj_vnum, room_vnum
+from dbat.structs import GameWorld, obj_vnum, room_vnum
 from dbat.systems.combat import hurt
 from dbat.systems.fight import raw_kill, set_fighting, stop_fighting
 from dbat.systems.search import get_char_vis, search_target
@@ -71,7 +72,7 @@ from dbat.util.stringutils import add_commas, parse_int, search_block, str_eq_no
 __all__ = ["do_assist", "do_charge", "do_flee", "do_kill", "do_powerup", "do_rescue"]
 
 
-def _aura_gone(g: GameWorld, ch: char_data) -> None:
+def _aura_gone(g: GameWorld, ch: Character) -> None:
     r = rand_number(g, 1, 3)
     if r == 1:
         act(g, "$n@w's aura disappears.@n", True, ch, None, None, act_target(act_to.room))
@@ -84,7 +85,7 @@ def _aura_gone(g: GameWorld, ch: char_data) -> None:
 
 
 @ported("do_charge")
-def do_charge(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_charge(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """This handles charging for energy attacks"""
     arg, _ = take_arg(argument)
 
@@ -230,7 +231,7 @@ _POWERUP_TOP = (
 )
 
 
-def _powerup_begins(g: GameWorld, ch: char_data) -> None:
+def _powerup_begins(g: GameWorld, ch: Character) -> None:
     pl = getEffMaxPL(g, ch)
     to_char, to_room = next(((c, r) for below, c, r in _POWERUP_STARTS if pl < below), _POWERUP_TOP)
     act(g, to_char, True, ch, None, None, act_target(act_to.actor))
@@ -238,7 +239,7 @@ def _powerup_begins(g: GameWorld, ch: char_data) -> None:
 
 
 @ported("do_powerup")
-def do_powerup(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_powerup(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         set_flag(ch, MobFlag.POWERUP, True)
         _powerup_begins(g, ch)
@@ -268,7 +269,7 @@ def do_powerup(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_rescue")
-def do_rescue(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_rescue(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not arg:
@@ -327,7 +328,7 @@ def do_rescue(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_assist")
-def do_assist(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_assist(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_get_fighting(g, ch) is not None:
         send_to_char(g, ch, "You're already fighting!  How can you assist someone else?\r\n")
         return
@@ -364,7 +365,7 @@ def do_assist(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_kill")
-def do_kill(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_kill(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch) or not has_flag(ch, AdminFlag.INSTANTKILL):
         return
     arg, _ = take_arg(argument)
@@ -385,7 +386,7 @@ def do_kill(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_flee")
-def do_flee(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_flee(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if ch.position < POS_RESTING:

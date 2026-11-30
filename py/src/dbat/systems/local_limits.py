@@ -58,6 +58,7 @@ from dbat.db.players.aliases import write_aliases
 from dbat.db.players.pfile import save_char
 from dbat.db.text.textfiles import reboot_wizlists
 from dbat.dg.dg_triggers import timer_otrigger
+from dbat.entities import Character, Object
 from dbat.entities.accessors import (
     char_get_absorbs,
     char_get_admlevel,
@@ -220,7 +221,7 @@ from dbat.net.messages import act, act_target, send_to_room
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data, id_list, obj_data, obj_vnum, room_vnum
+from dbat.structs import GameWorld, id_list, obj_vnum, room_vnum
 from dbat.systems.class_ import advance_level, level_exp
 from dbat.systems.fight import death_cry, die, group_gain, mutant_limb_regen, solo_gain, stop_fighting, update_pos
 from dbat.util.asserts import nn
@@ -247,7 +248,7 @@ __all__ = [
 ]
 
 
-def set_title(g: GameWorld, ch: char_data | None, title: str) -> None:
+def set_title(g: GameWorld, ch: Character | None, title: str) -> None:
     """quirk: titles are disabled, and setting one only says so."""
     if ch is not None:
         send_to_char(
@@ -265,7 +266,7 @@ def run_autowiz(g: GameWorld) -> None:
         reboot_wizlists(g)
 
 
-def timed_dt(g: GameWorld, ch: char_data | None) -> None:
+def timed_dt(g: GameWorld, ch: Character | None) -> None:
     """With no ch, every room's death-trap timer counted down and each player in a timed death trap checked (BY
     -WELCOR); with ch, ch's room's timer started, or its people killed if it has run out."""
     from dbat.entities.extract import extract_char  # extract reaches the limits
@@ -294,7 +295,7 @@ def timed_dt(g: GameWorld, ch: char_data | None) -> None:
             extract_char(g, vict)
 
 
-def _mind_read(g: GameWorld, ch: char_data, gain: int) -> tuple[int, int]:
+def _mind_read(g: GameWorld, ch: Character, gain: int) -> tuple[int, int]:
     """Some of ch's gain taken by whoever reads ch's mind, if their levels are near enough: the gain left, and the
     amount read (0 for none)."""
     from dbat.net.messages import act, act_target
@@ -320,7 +321,7 @@ def _mind_read(g: GameWorld, ch: char_data, gain: int) -> tuple[int, int]:
     return gain, read
 
 
-def gain_exp(g: GameWorld, ch: char_data, gain: int) -> None:
+def gain_exp(g: GameWorld, ch: Character, gain: int) -> None:
     """Experience gained (or lost): capped, shared with a mind reader, and at level 100 turned into PL, ki and
     stamina instead."""
     gain = min(gain, 20000000)
@@ -401,7 +402,7 @@ _THIRSTY = {
 }
 
 
-def gain_condition(g: GameWorld, ch: char_data, condition: int, value: int) -> None:
+def gain_condition(g: GameWorld, ch: Character, condition: int, value: int) -> None:
     """A player's hunger, thirst or drunkenness changed by value (held to 0 to 48), and what they feel of it."""
     if char_is_npc(ch) or ch.race is Race.ANDROID:
         return
@@ -433,7 +434,7 @@ def gain_condition(g: GameWorld, ch: char_data, condition: int, value: int) -> N
         send_to_char(g, ch, "You are now sober.\r\n")
 
 
-def gain_level(g: GameWorld, ch: char_data, whichclass: Sensei | None) -> None:
+def gain_level(g: GameWorld, ch: Character, whichclass: Sensei | None) -> None:
     """ch a level up, if their experience is enough (in their own sensei's line, for None)."""
     if whichclass is None:
         whichclass = ch.sensei
@@ -448,7 +449,7 @@ def gain_level(g: GameWorld, ch: char_data, whichclass: Sensei | None) -> None:
         save_char(g, ch)
 
 
-def gain_exp_regardless(g: GameWorld, ch: char_data, gain: int) -> None:
+def gain_exp_regardless(g: GameWorld, ch: Character, gain: int) -> None:
     """Experience gained (or lost) past any cap: a player rising as many levels as it makes."""
     is_altered = False
     num_levels = 0
@@ -492,7 +493,7 @@ def _times(gain: int, x: float) -> int:
     return int(gain * x)
 
 
-def _barrier_shed(g: GameWorld, ch: char_data) -> None:
+def _barrier_shed(g: GameWorld, ch: Character) -> None:
     if not has_flag(ch, AffFlag.SANCTUARY):
         return
     if char_get_skill(ch, Skill.AQUA_BARRIER) > 0:
@@ -525,7 +526,7 @@ _BARRIER_RATES = ((100, 0.01), (95, 0.02), (90, 0.04), (80, 0.08), (70, 0.10), (
                   (30, 0.27), (20, 0.29))  # fmt: skip
 
 
-def _healthy_check(g: GameWorld, ch: char_data) -> None:
+def _healthy_check(g: GameWorld, ch: Character) -> None:
     """If they have the Healthy trait then they have a chance to lose each of these"""
     if not char_get_bonuses(ch, BONUS_HEALTHY) or char_get_position(ch) != POS_SLEEPING:
         return
@@ -569,7 +570,7 @@ def _healthy_check(g: GameWorld, ch: char_data) -> None:
         send_to_char(g, ch, "@CYou feel your body recover from all its ailments!@n\r\n")
 
 
-def _wearing_stardust(g: GameWorld, ch: char_data) -> bool:
+def _wearing_stardust(g: GameWorld, ch: Character) -> bool:
     """quirk: 26 pieces of stardust armour, with only NUM_WEARS - 1 places to wear them: never"""
     count = 0
     for i in range(1, NUM_WEARS):
@@ -579,7 +580,7 @@ def _wearing_stardust(g: GameWorld, ch: char_data) -> bool:
     return count == 26
 
 
-def _in_regen_room(g: GameWorld, ch: char_data) -> bool:
+def _in_regen_room(g: GameWorld, ch: Character) -> bool:
     """A regen room, or a badly damaged one for a Destroyer."""
     where = char_get_in_room(ch)
     return has_flag(room_of(g, where), RoomFlag.REGEN) or (
@@ -587,24 +588,24 @@ def _in_regen_room(g: GameWorld, ch: char_data) -> bool:
     )
 
 
-def _sits_on(g: GameWorld, ch: char_data, vnum: int) -> bool:
+def _sits_on(g: GameWorld, ch: Character, vnum: int) -> bool:
     chair = char_get_sits(g, ch)
     return chair is not None and obj_get_vnum(g, chair) == obj_vnum(vnum)
 
 
-def _standing_hoshijin_bonus(ch: char_data) -> bool:
+def _standing_hoshijin_bonus(ch: Character) -> bool:
     """Only a Hoshijin in a star phase gains more standing; everyone else, a quarter."""
     return ch.race is Race.HOSHIJIN and char_get_starphase(ch) > 0
 
 
-def _weather_and_place(g: GameWorld, ch: char_data, gain: int, arlian_mult: int) -> int:
+def _weather_and_place(g: GameWorld, ch: Character, gain: int, arlian_mult: int) -> int:
     """A female Arlian outdoors gains more."""
     if ch.race is Race.ARLIAN and char_is_female(ch) and char_is_outside(g, ch):
         gain *= arlian_mult
     return gain
 
 
-def _kanassan_hoshijin_tank(g: GameWorld, ch: char_data, gain: int) -> int:
+def _kanassan_hoshijin_tank(g: GameWorld, ch: Character, gain: int) -> int:
     """Kanassans in rain and underwater, Hoshijin in a star phase, and the healing tank gain more."""
     if ch.race is Race.KANASSAN and g.weather_info.sky == SKY_RAINING and char_is_outside(g, ch):
         gain = _plus(gain, gain * 0.1)
@@ -617,7 +618,7 @@ def _kanassan_hoshijin_tank(g: GameWorld, ch: char_data, gain: int) -> int:
     return gain
 
 
-def _mana_gain(g: GameWorld, ch: char_data) -> int:
+def _mana_gain(g: GameWorld, ch: Character) -> int:
     """manapoint gain pr. game hour"""
     gain = 0
     if char_is_npc(ch):
@@ -721,7 +722,7 @@ def _mana_gain(g: GameWorld, ch: char_data) -> int:
     return gain
 
 
-def _hit_gain(g: GameWorld, ch: char_data) -> int:
+def _hit_gain(g: GameWorld, ch: Character) -> int:
     """Hitpoint gain pr. game hour"""
     gain = 0
     if char_is_npc(ch):
@@ -817,7 +818,7 @@ def _hit_gain(g: GameWorld, ch: char_data) -> int:
     return gain
 
 
-def _move_gain(g: GameWorld, ch: char_data) -> int:
+def _move_gain(g: GameWorld, ch: Character) -> int:
     """move gain pr. game hour"""
     gain = 0
     if char_is_npc(ch):
@@ -897,11 +898,11 @@ def _move_gain(g: GameWorld, ch: char_data) -> int:
     return gain
 
 
-def _grow_tail(g: GameWorld, ch: char_data) -> None:
+def _grow_tail(g: GameWorld, ch: Character) -> None:
     char_set_tail_growth(ch, char_get_tail_growth(ch) + 1)
 
 
-def _tail_grown(g: GameWorld, ch: char_data) -> None:
+def _tail_grown(g: GameWorld, ch: Character) -> None:
     if char_get_tail_growth(ch) >= 10:
         send_to_char(g, ch, "@wYour tail grows back.@n\r\n")
         act(g, "$n@w's tail grows back.@n", True, ch, None, None, act_target(act_to.room))
@@ -909,7 +910,7 @@ def _tail_grown(g: GameWorld, ch: char_data) -> None:
         char_set_tail_growth(ch, 0)
 
 
-def _lose_int_wis(g: GameWorld, ch: char_data) -> None:
+def _lose_int_wis(g: GameWorld, ch: Character) -> None:
     char_set_real_abils_intel(ch, char_get_real_abils_intel(ch) - 1)
     char_set_real_abils_wis(ch, char_get_real_abils_wis(ch) - 1)
     send_to_char(g, ch, "@RDue to the stress you've lost 1 Intelligence and Wisdom!@n\r\n")
@@ -919,7 +920,7 @@ def _lose_int_wis(g: GameWorld, ch: char_data) -> None:
         char_set_real_abils_intel(ch, 4)
 
 
-def _update_flags(g: GameWorld, ch: char_data) -> None:
+def _update_flags(g: GameWorld, ch: Character) -> None:
     if char_get_bonuses(ch, BONUS_LATE) and char_get_position(ch) == POS_SLEEPING and rand_number(g, 1, 3) == 3:
         if (
             getCurPL(g, ch) >= getEffMaxPL(g, ch)
@@ -1009,14 +1010,14 @@ def _update_flags(g: GameWorld, ch: char_data) -> None:
 
 
 # Senseis' rooms, for those idled out in the newbie area past level 1
-_SENSEI_ROOMS: tuple[tuple[Callable[[char_data], bool], int], ...] = (
+_SENSEI_ROOMS: tuple[tuple[Callable[[Character], bool], int], ...] = (
     (Sensei.ROSHI.matches, 1130), (Sensei.KABITO.matches, 12098), (Sensei.NAIL.matches, 11683), (Sensei.BARDOCK.matches, 2268),
     (Sensei.KRANE.matches, 13009), (Sensei.TAPION.matches, 8231), (Sensei.PICCOLO.matches, 1659), (Sensei.ANDSIX.matches, 1713),
     (Sensei.DABURA.matches, 6486), (Sensei.FRIEZA.matches, 4282), (Sensei.GINYU.matches, 4289),
 )  # fmt: skip
 
 
-def _void_load_room(g: GameWorld, ch: char_data) -> None:
+def _void_load_room(g: GameWorld, ch: Character) -> None:
     """Where an idler pulled into the void comes back to."""
     here = nn(char_get_in_room(ch))
     if here in (room_vnum(0), room_vnum(1)):
@@ -1041,7 +1042,7 @@ def _void_load_room(g: GameWorld, ch: char_data) -> None:
                     char_set_load_room(g, ch, room_vnum(room))
 
 
-def _check_idling(g: GameWorld, ch: char_data) -> None:
+def _check_idling(g: GameWorld, ch: Character) -> None:
     if dball_count(g, ch):
         return
     char_set_timer(ch, char_get_timer(ch) + 1)
@@ -1081,7 +1082,7 @@ _LIMBS = (("right arm", 0, "Your right arm has fully recovered.\r\n"), ("left ar
           ("right leg", 0, "Your right leg has fully recovered.\r\n"), ("left leg", 0, "Your left leg as fully recovered.\r\n"))  # fmt: skip
 
 
-def _heal_limb(g: GameWorld, ch: char_data) -> None:
+def _heal_limb(g: GameWorld, ch: Character) -> None:
     healrate = 0
     recovered = False
     if has_flag(ch, PlayerFlag.BANDAGED):
@@ -1151,12 +1152,12 @@ def _heal_limb(g: GameWorld, ch: char_data) -> None:
         send_to_char(g, ch, "You remove your bandages.\r\n")
 
 
-def _has_timer_trigger(obj: obj_data) -> bool:
+def _has_timer_trigger(obj: Object) -> bool:
     sc = obj.script
     return sc is not None and bool(sc.types & ObjTrig.TIMER.word(0))
 
 
-def _update_object(g: GameWorld, obj: obj_data, use: int) -> None:
+def _update_object(g: GameWorld, obj: Object, use: int) -> None:
     """(handler.cpp) Runs down the timers of obj and what it contains"""
     # dont update objects with a timer trigger
     if not _has_timer_trigger(obj) and obj_get_timer(obj) > 0:
@@ -1171,7 +1172,7 @@ def _update_objects(g: GameWorld, contents: id_list, use: int) -> None:
             _update_object(g, obj, use)
 
 
-def _update_char_objects(g: GameWorld, ch: char_data) -> None:
+def _update_char_objects(g: GameWorld, ch: Character) -> None:
     """(handler.cpp) Lights burning down, and the timers of everything ch wears and carries."""
     for i in range(NUM_WEARS):
         eq = char_get_equipment(ch, i)
@@ -1199,7 +1200,7 @@ def _update_char_objects(g: GameWorld, ch: char_data) -> None:
         _update_objects(g, char_get_inventory(ch), 1)
 
 
-def _relax(g: GameWorld, i: char_data) -> None:
+def _relax(g: GameWorld, i: Character) -> None:
     """A player relaxes in a house, and unrelaxes elsewhere."""
     if has_flag(room_of(g, char_get_in_room(i)), RoomFlag.HOUSE):
         char_set_relax_count(i, char_get_relax_count(i) + 1)
@@ -1215,7 +1216,7 @@ def _relax(g: GameWorld, i: char_data) -> None:
         char_set_relax_count(i, 0)
 
 
-def _aura_light(g: GameWorld, i: char_data) -> None:
+def _aura_light(g: GameWorld, i: Character) -> None:
     if (getCurKI(g, i)) > (_mana_gain(g, i) + getPercentOfMaxKI(g, i, 0.05)):
         send_to_char(g, i, "You send more energy into your aura to keep the light active.\r\n")
         decCurKI(g, i, _mana_gain(g, i) + getPercentOfMaxKI(g, i, 0.05), 0)
@@ -1226,7 +1227,7 @@ def _aura_light(g: GameWorld, i: char_data) -> None:
         room_set_light(g, char_get_in_room(i), room_get_light(g, char_get_in_room(i)) - 1)
 
 
-def _sleep_and_kaioken(g: GameWorld, i: char_data) -> None:
+def _sleep_and_kaioken(g: GameWorld, i: Character) -> None:
     x = char_get_kaioken(i) * 5 + 5
     if char_get_sleeptime(i) > 0 and char_get_position(i) != POS_SLEEPING:
         char_set_sleeptime(i, char_get_sleeptime(i) - 1)
@@ -1240,7 +1241,7 @@ def _sleep_and_kaioken(g: GameWorld, i: char_data) -> None:
             remove_kaioken(g, i, 2)
 
 
-def _swim(g: GameWorld, i: char_data) -> None:
+def _swim(g: GameWorld, i: Character) -> None:
     """Treading deep water, by stamina against what's carried, or drowning."""
     weight = getCurCarriedWeight(i)
     if getCurST(g, i) >= weight:
@@ -1267,7 +1268,7 @@ def _swim(g: GameWorld, i: char_data) -> None:
         decCurHealth(g, i, getEffMaxPL(g, i) // 3, 0)
 
 
-def _breathe(g: GameWorld, i: char_data, space: bool) -> None:
+def _breathe(g: GameWorld, i: Character, space: bool) -> None:
     """No air, underwater or in space: ki holds an atmosphere, or the breath is held, or they drown."""
     if space:
         ki_holds = float(getCurKI(g, i) - _mana_gain(g, i)) > getMaxKI(g, i) * 0.005
@@ -1287,7 +1288,7 @@ def _breathe(g: GameWorld, i: char_data, space: bool) -> None:
         die(g, i, None)
 
 
-def _lava_burns(g: GameWorld, i: char_data) -> None:
+def _lava_burns(g: GameWorld, i: Character) -> None:
     act(g, "@rYour legs are burned by the lava!@n", True, i, None, None, act_target(act_to.actor))
     act(g, "@R$n@r's legs are burned by the lava!@n", True, i, None, None, act_target(act_to.room))
     if char_is_npc(i) and char_is_humanoid(i) and rand_number(g, 1, 2) == 2:
@@ -1299,7 +1300,7 @@ def _lava_burns(g: GameWorld, i: char_data) -> None:
         die(g, i, None)
 
 
-def _leave_tank(g: GameWorld, i: char_data, chair: obj_data) -> None:
+def _leave_tank(g: GameWorld, i: Character, chair: Object) -> None:
     act(g, "You step out of the now empty healing tank.", True, i, None, None, act_target(act_to.actor))
     act(g, "@C$n@w steps out of the now empty healing tank.@n", True, i, None, None, act_target(act_to.room))
     set_flag(i, PlayerFlag.HEALT, False)
@@ -1307,7 +1308,7 @@ def _leave_tank(g: GameWorld, i: char_data, chair: obj_data) -> None:
     char_set_sits(i, None)
 
 
-def _feel_better(g: GameWorld, i: char_data) -> None:
+def _feel_better(g: GameWorld, i: Character) -> None:
     """A player not at full vitals, and not poisoned, says how the rest went."""
     chair = char_get_sits(g, i)
     if has_flag(i, PlayerFlag.HEALT) and chair is not None:
@@ -1346,7 +1347,7 @@ def _feel_better(g: GameWorld, i: char_data) -> None:
 _POISON_COSTS = ((100, 0.01), (80, 0.02), (50, 0.03), (30, 0.04), (20, 0.05))
 
 
-def _poison(g: GameWorld, i: char_data) -> None:
+def _poison(g: GameWorld, i: Character) -> None:
     con = char_get_aff_abils_con(i)
     cost = next((c for least, c in _POISON_COSTS if con >= least), 0.06)
     if getCurPL(g, i) - getEffMaxPL(g, i) * cost > 0:
@@ -1367,7 +1368,7 @@ def _poison(g: GameWorld, i: char_data) -> None:
         die(g, i, None)
 
 
-def _awake_update(g: GameWorld, i: char_data) -> None:
+def _awake_update(g: GameWorld, i: Character) -> None:
     """A character at stunned or better: flags, regeneration, and the room's hazards."""
     _update_flags(g, i)
     change = not char_is_npc(i) and not isFullVitals(i)
@@ -1445,7 +1446,7 @@ def _people(g: GameWorld, where: room_vnum) -> id_list:
     return nn(room_of(g, where)).people
 
 
-def _flies(g: GameWorld, j: obj_data, text: str) -> None:
+def _flies(g: GameWorld, j: Object, text: str) -> None:
     """A rotting corpse's message to the first in its room, and the room. A room with nobody hears nothing."""
     where = obj_get_in_room(j)
     if where is None or not _people(g, where):
@@ -1459,7 +1460,7 @@ _DECAY = {5: "@DFlies start to gather around $p@D.@n", 3: "@DA cloud of flies ha
           2: "@DMaggots can be seen crawling all over $p@D.@n", 1: "@DMaggots have nearly stripped $p of all its flesh@D.@n"}  # fmt: skip
 
 
-def _corpse(g: GameWorld, j: obj_data) -> bool:
+def _corpse(g: GameWorld, j: Object) -> bool:
     """A corpse rots; True if it's gone, its contents left where it was."""
     if obj_get_timer(j) > 0:
         obj_set_timer(j, obj_get_timer(j) - 1)
@@ -1502,7 +1503,7 @@ def _melt(weight: int, share: float) -> float:
     return weight - (5 + weight * share)
 
 
-def _glacial_wall(g: GameWorld, j: obj_data) -> bool:
+def _glacial_wall(g: GameWorld, j: Object) -> bool:
     """The glacial wall melts in lava, or a little anyway; True if it's gone."""
     where = obj_get_in_room(j)
     if 1 <= room_get_geffect(g, where) <= 5:
@@ -1532,7 +1533,7 @@ def _glacial_wall(g: GameWorld, j: obj_data) -> bool:
     return True
 
 
-def _ice(g: GameWorld, j: obj_data) -> bool:
+def _ice(g: GameWorld, j: Object) -> bool:
     """Ice melts; True if it's gone."""
     if obj_get_vnum(g, j) == obj_vnum(79):
         if obj_get_in_room(j) is not None and rand_number(g, 1, 2) == 2:
@@ -1560,7 +1561,7 @@ def _ice(g: GameWorld, j: obj_data) -> bool:
     return False
 
 
-def _burns_out(g: GameWorld, j: obj_data, to_room: str, to_first: str) -> bool:
+def _burns_out(g: GameWorld, j: Object, to_room: str, to_first: str) -> bool:
     """A portal or a flare counts down; True if it's gone."""
     if obj_get_timer(j) > 0:
         obj_set_timer(j, obj_get_timer(j) - 1)

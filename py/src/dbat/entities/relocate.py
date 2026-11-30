@@ -29,6 +29,7 @@ from dbat.consts import (
 )
 from dbat.db.etc.auction import auc_load
 from dbat.dg.dg_lookup import obj_by_id
+from dbat.entities import Character, Object
 from dbat.entities.accessors import (
     char_get_armor,
     char_get_carry_items,
@@ -85,7 +86,7 @@ from dbat.entities.room_utils import (
     room_set_light,
 )
 from dbat.net.messages import act, act_target, send_to_room
-from dbat.structs import GameWorld, char_data, id_list, obj_data, room_direction_data
+from dbat.structs import GameWorld, id_list, room_direction_data
 from dbat.systems.class_ import invalid_class
 from dbat.systems.races import invalid_race
 from dbat.util.formatting import str_format
@@ -113,34 +114,34 @@ __all__ = [
 ]
 
 
-def obj_get_posted_to(g: GameWorld, obj: obj_data) -> obj_data | None:
+def obj_get_posted_to(g: GameWorld, obj: Object) -> Object | None:
     """(object_utils.cpp)"""
     return obj_by_id(g, obj.posted_to_uid) if obj.posted_to_uid else None
 
 
-def obj_set_posted_to(obj: obj_data, v: obj_data | None) -> None:
+def obj_set_posted_to(obj: Object, v: Object | None) -> None:
     """(object_utils.cpp)"""
     obj.posted_to_uid = v.id if v is not None else 0
 
 
-def obj_get_exit(g: GameWorld, obj: obj_data, door: int) -> room_direction_data | None:
+def obj_get_exit(g: GameWorld, obj: Object, door: int) -> room_direction_data | None:
     """(object_utils.cpp)"""
     return room_get_dir_option(g, obj_get_in_room(obj), door)
 
 
-def obj_container_flags(obj: obj_data) -> ContainerFlag:
+def obj_container_flags(obj: Object) -> ContainerFlag:
     """(object_utils.cpp)"""
     flags = ContainerFlag(0)
     flags = flags.with_word(0, obj_get_value(obj, VAL_CONTAINER_FLAGS))
     return flags
 
 
-def obj_set_container_flags(obj: obj_data, flags: ContainerFlag) -> None:
+def obj_set_container_flags(obj: Object, flags: ContainerFlag) -> None:
     """(object_utils.cpp)"""
     obj_set_value(obj, VAL_CONTAINER_FLAGS, flags.word(0))
 
 
-def find_vehicle_by_vnum(g: GameWorld, vnum: obj_vnum) -> obj_data | None:
+def find_vehicle_by_vnum(g: GameWorld, vnum: obj_vnum) -> Object | None:
     """(systems/vehicles.cpp) A vehicle of that vnum lying in a room, if there is one."""
     for _, i in g.objects.visit():
         if obj_get_type_flag(i) == ITEM_VEHICLE and obj_get_in_room(i) is not None and obj_get_vnum(g, i) == vnum:
@@ -148,7 +149,7 @@ def find_vehicle_by_vnum(g: GameWorld, vnum: obj_vnum) -> obj_data | None:
     return None
 
 
-def _check_registered(g: GameWorld, obj: obj_data, where: str) -> None:
+def _check_registered(g: GameWorld, obj: Object, where: str) -> None:
     """Containers list their members by id, so only a registered entity can be found in one."""
     if obj_by_id(g, obj.id) is not obj:
         mud_log(
@@ -168,7 +169,7 @@ def _vnum_above(v: obj_vnum | None, n: int) -> bool:
     return v is not None and v.value > n
 
 
-def obj_to_room(g: GameWorld, object_: obj_data | None, room: room_vnum | None) -> None:
+def obj_to_room(g: GameWorld, object_: Object | None, room: room_vnum | None) -> None:
     """Puts an object in a room."""
     if object_ is None or room_of(g, room) is None:
         mud_log(
@@ -274,7 +275,7 @@ def obj_to_room(g: GameWorld, object_: obj_data | None, room: room_vnum | None) 
         set_flag(room_of(g, room), RoomFlag.HOUSE_CRASH, True)
 
 
-def obj_from_room(g: GameWorld, object_: obj_data | None) -> None:
+def obj_from_room(g: GameWorld, object_: Object | None) -> None:
     """Takes an object from a room."""
     if object_ is None or obj_get_in_room(object_) is None:
         mud_log(
@@ -305,7 +306,7 @@ def obj_from_room(g: GameWorld, object_: obj_data | None) -> None:
     obj_set_in_room(object_, None)
 
 
-def obj_to_obj(g: GameWorld, obj: obj_data | None, obj_to: obj_data | None) -> None:
+def obj_to_obj(g: GameWorld, obj: Object | None, obj_to: Object | None) -> None:
     """Puts an object in an object (quaint)."""
     if obj is None or obj_to is None or obj is obj_to:
         mud_log(
@@ -339,7 +340,7 @@ def obj_to_obj(g: GameWorld, obj: obj_data | None, obj_to: obj_data | None) -> N
         set_flag(room_of(g, obj_get_in_room(obj_to)), RoomFlag.HOUSE_CRASH, True)
 
 
-def obj_from_obj(g: GameWorld, obj: obj_data) -> None:
+def obj_from_obj(g: GameWorld, obj: Object) -> None:
     """Removes an object from an object."""
     obj_from = obj_get_in_obj(obj)
     if obj_from is None:
@@ -367,7 +368,7 @@ def obj_from_obj(g: GameWorld, obj: obj_data) -> None:
     obj_set_in_obj(obj, None)
 
 
-def obj_to_char(g: GameWorld, object_: obj_data | None, ch: char_data | None) -> None:
+def obj_to_char(g: GameWorld, object_: Object | None, ch: Character | None) -> None:
     """Gives an object to a character."""
     if object_ is None or ch is None:
         mud_log("SYSERR: NULL obj ({}) or char ({}) passed to obj_to_char.", "obj", "ch")
@@ -399,7 +400,7 @@ def obj_to_char(g: GameWorld, object_: obj_data | None, ch: char_data | None) ->
         set_flag(ch, PlayerFlag.CRASH, True)
 
 
-def obj_weight_changed(g: GameWorld, obj: obj_data, change: int) -> None:
+def obj_weight_changed(g: GameWorld, obj: Object, change: int) -> None:
     outer = obj_get_in_obj(obj)
     while outer is not None:
         obj_set_weight(outer, obj_get_weight(outer) + change)
@@ -410,7 +411,7 @@ def obj_weight_changed(g: GameWorld, obj: obj_data, change: int) -> None:
         char_set_carry_weight(carrier, char_get_carry_weight(carrier) + change)
 
 
-def obj_from_char(g: GameWorld, object_: obj_data | None) -> None:
+def obj_from_char(g: GameWorld, object_: Object | None) -> None:
     """Takes an object from a character."""
     if object_ is None:
         mud_log("SYSERR: NULL object passed to obj_from_char.")
@@ -436,7 +437,7 @@ def obj_from_char(g: GameWorld, object_: obj_data | None) -> None:
     obj_set_carried_by(object_, None)
 
 
-def _apply_ac(ch: char_data, eq_pos: int) -> int:
+def _apply_ac(ch: Character, eq_pos: int) -> int:
     """The effect of a piece of armor in position eq_pos."""
     obj = char_get_equipment(ch, eq_pos)
     if obj is None:
@@ -446,7 +447,7 @@ def _apply_ac(ch: char_data, eq_pos: int) -> int:
     return obj_get_value(obj, VAL_ARMOR_APPLYAC)
 
 
-def invalid_align(ch: char_data, obj: obj_data) -> bool:
+def invalid_align(ch: Character, obj: Object) -> bool:
     if ExtraFlag.ANTI_EVIL in obj.extra_flags and char_is_evil(ch):
         return True
     if ExtraFlag.ANTI_GOOD in obj.extra_flags and char_is_good(ch):
@@ -454,7 +455,7 @@ def invalid_align(ch: char_data, obj: obj_data) -> bool:
     return ExtraFlag.ANTI_NEUTRAL in obj.extra_flags and char_is_neutral(ch)
 
 
-def equip_char(g: GameWorld, ch: char_data, obj: obj_data, pos: int) -> None:
+def equip_char(g: GameWorld, ch: Character, obj: Object, pos: int) -> None:
     if pos < 0 or pos >= NUM_WEARS:
         raise AssertionError("equip_char() at no position (core_dump())")
 
@@ -494,7 +495,7 @@ def equip_char(g: GameWorld, ch: char_data, obj: obj_data, pos: int) -> None:
     affect_total(g, ch)
 
 
-def unequip_char(g: GameWorld, ch: char_data, pos: int) -> obj_data:
+def unequip_char(g: GameWorld, ch: Character, pos: int) -> Object:
     if pos < 0 or pos >= NUM_WEARS or char_get_equipment(ch, pos) is None:
         raise AssertionError("unequip_char() of nothing (core_dump())")
 
@@ -522,7 +523,7 @@ def unequip_char(g: GameWorld, ch: char_data, pos: int) -> obj_data:
     return obj
 
 
-def char_to_room(g: GameWorld, ch: char_data | None, room: room_vnum | None) -> None:
+def char_to_room(g: GameWorld, ch: Character | None, room: room_vnum | None) -> None:
     """Places a character in a room."""
     from dbat.systems.fight import stop_fighting
 
@@ -558,7 +559,7 @@ def char_to_room(g: GameWorld, ch: char_data | None, room: room_vnum | None) -> 
         ch.arenawatch = -1
 
 
-def char_from_room(g: GameWorld, ch: char_data | None) -> None:
+def char_from_room(g: GameWorld, ch: Character | None) -> None:
     """Moves a character out of their room."""
     from dbat.systems.fight import stop_fighting
 
@@ -584,7 +585,7 @@ def char_from_room(g: GameWorld, ch: char_data | None) -> None:
     ch.in_room = None
 
 
-def object_list_new_owner(g: GameWorld, list_: id_list, ch: char_data | None) -> None:
+def object_list_new_owner(g: GameWorld, list_: id_list, ch: Character | None) -> None:
     """Set all carried_by to point to new owner"""
     for id_ in list_.ids():
         obj = obj_by_id(g, id_)

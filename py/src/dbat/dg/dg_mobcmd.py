@@ -24,6 +24,7 @@ from dbat.consts import (
 )
 from dbat.dg.dg_find import can_wear_on_pos, find_eq_pos_script, get_char, get_obj, get_room
 from dbat.dg.errors import script_log
+from dbat.entities import Character
 from dbat.entities.character_utils import (
     char_get_mob_vnum,
     char_get_name,
@@ -34,7 +35,7 @@ from dbat.entities.character_utils import (
 from dbat.entities.flags import has_flag
 from dbat.entities.iterate import char_inventory, each_desc, room_contents, room_people
 from dbat.entities.room_utils import room_of
-from dbat.structs import GameWorld, char_data, script_memory
+from dbat.structs import GameWorld, script_memory
 from dbat.systems.search import (
     get_char_room_vis,
     get_char_vis,
@@ -78,12 +79,12 @@ __all__ = [
 _UID = chr(UID_CHAR)
 
 
-def _mob_log(g: GameWorld, mob: char_data, text: str) -> None:
+def _mob_log(g: GameWorld, mob: Character, text: str) -> None:
     """Attaches mob's name and vnum to msg and sends it to script_log."""
     script_log(g, "Mob ({}, VNum {:d}):: {}", mob.short_descr, raw_or_none(char_get_mob_vnum(g, mob)), text)
 
 
-def _mob_cmd_allowed(g: GameWorld, ch: char_data, check_charm: bool) -> bool:
+def _mob_cmd_allowed(g: GameWorld, ch: Character, check_charm: bool) -> bool:
     """The check every mob command starts with: only NPCs may use them, and a player switched into one only if an
     implementor. check_charm also refuses a charmed mob, so players can't order their followers to run these."""
     desc = ch.desc
@@ -107,7 +108,7 @@ def _first(s: str) -> str:
     return s[0] if s else "\0"
 
 
-def _victim(g: GameWorld, ch: char_data, t: search_target, where: FindFlag | None = None) -> char_data | None:
+def _victim(g: GameWorld, ch: Character, t: search_target, where: FindFlag | None = None) -> Character | None:
     """By UID, or as ch sees them in the room (or where)."""
     if _first(t.name) == _UID:
         return get_char(g, t.name)
@@ -120,7 +121,7 @@ def _victim(g: GameWorld, ch: char_data, t: search_target, where: FindFlag | Non
 
 
 @ported("do_masound")
-def do_masound(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_masound(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Prints the argument to all the rooms aroud the mobile."""
     from dbat.dg.dg_comm import sub_write
 
@@ -141,7 +142,7 @@ def do_masound(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_mheal")
-def do_mheal(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_mheal(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Heals a stat of the mob."""
     from dbat.entities.character_utils import incCurHealthPercent, incCurKIPercent, incCurSTPercent
 
@@ -164,7 +165,7 @@ def do_mheal(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_mkill")
-def do_mkill(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_mkill(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Lets the mobile kill any player or mobile without murder."""
 
     if not _mob_cmd_allowed(g, ch, True):
@@ -195,7 +196,7 @@ def do_mkill(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_mjunk")
-def do_mjunk(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_mjunk(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Lets the mobile destroy an object in its inventory; it can also destroy a worn object, and items using
     all.xxxxx or just plain all of them."""
     from dbat.entities.extract import extract_obj
@@ -230,7 +231,7 @@ def do_mjunk(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_mechoaround")
-def do_mechoaround(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_mechoaround(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Prints the message to everyone in the room other than the mob and victim."""
     from dbat.entities.character_utils import char_get_name
     from dbat.net.messages import act, act_target
@@ -255,7 +256,7 @@ def do_mechoaround(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd:
 
 
 @ported("do_msend")
-def do_msend(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_msend(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Sends the message to only the victim."""
     from dbat.dg.dg_comm import sub_write
 
@@ -275,7 +276,7 @@ def do_msend(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_mecho")
-def do_mecho(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_mecho(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Prints the message to the room at large."""
     from dbat.dg.dg_comm import sub_write
 
@@ -288,7 +289,7 @@ def do_mecho(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_mzoneecho")
-def do_mzoneecho(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_mzoneecho(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.dg.dg_comm import send_to_zone
     from dbat.olc.genzon import find_zone_by_thing
 
@@ -307,7 +308,7 @@ def do_mzoneecho(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
 
 
 @ported("do_mload")
-def do_mload(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_mload(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Lets the mobile load an item or mobile. All items are loaded into inventory, unless it is NO-TAKE."""
     from dbat.dg.dg_triggers import load_mtrigger, load_otrigger
     from dbat.dg.dg_variables import add_var
@@ -388,7 +389,7 @@ def do_mload(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_mpurge")
-def do_mpurge(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_mpurge(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Lets the mobile purge all objects and other npcs in the room, or a specified object or mob in the room. It can
     purge itself, but this will be the last command it does."""
     from dbat.entities.extract import extract_char, extract_obj
@@ -422,7 +423,7 @@ def do_mpurge(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_mgoto")
-def do_mgoto(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_mgoto(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Lets the mobile goto any location it wishes that is not private."""
     from dbat.commands.wizard.world import find_target_room
     from dbat.dg.dg_triggers import enter_wtrigger
@@ -453,7 +454,7 @@ def do_mgoto(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_mat")
-def do_mat(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_mat(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Lets the mobile do a command at another location. Very useful."""
     from dbat.commands.command_interpreter import command_interpreter
     from dbat.commands.wizard.world import find_target_room
@@ -480,7 +481,7 @@ def do_mat(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) ->
 
 
 @ported("do_mteleport")
-def do_mteleport(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_mteleport(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Lets the mobile transfer people. The all argument transfers everyone in the current room to the specified
     location."""
     from dbat.commands.wizard.world import find_target_room
@@ -524,7 +525,7 @@ def do_mteleport(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
 
 
 @ported("do_mdamage")
-def do_mdamage(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_mdamage(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.dg.dg_misc import script_damage
 
     if not _mob_cmd_allowed(g, ch, True):
@@ -545,7 +546,7 @@ def do_mdamage(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_mforce")
-def do_mforce(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_mforce(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Lets the mobile force someone to do something. Must be mortal level, and the all argument only affects those
     in the room with the mobile."""
     from dbat.commands.command_interpreter import command_interpreter
@@ -592,7 +593,7 @@ def do_mforce(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_mremember")
-def do_mremember(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_mremember(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Places someone into the mob's memory list."""
     if not _mob_cmd_allowed(g, ch, True):
         return
@@ -621,7 +622,7 @@ def do_mremember(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
 
 
 @ported("do_mforget")
-def do_mforget(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_mforget(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Removes someone from the list."""
     if not _mob_cmd_allowed(g, ch, True):
         return
@@ -650,13 +651,13 @@ def do_mforget(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_mtransform")
-def do_mtransform(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_mtransform(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Transforms into a different mobile."""
+    from dbat.entities import Object
     from dbat.entities.accessors import char_get_fighting, char_get_master
     from dbat.entities.characters import char_assign, read_mobile
     from dbat.entities.extract import extract_char
     from dbat.entities.relocate import char_to_room, equip_char, unequip_char
-    from dbat.structs import obj_data
 
     this_rnum = ch.nr
     if not _mob_cmd_allowed(g, ch, True):
@@ -677,7 +678,7 @@ def do_mtransform(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: 
         return
 
     # move new obj info over to old object and delete new obj
-    obj: list[obj_data | None] = [None] * NUM_WEARS
+    obj: list[Object | None] = [None] * NUM_WEARS
     for pos in range(NUM_WEARS):
         if ch.equipment[pos] is not None:
             obj[pos] = unequip_char(g, ch, pos)
@@ -685,7 +686,7 @@ def do_mtransform(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: 
     # put the mob in the same room as ch so extract will work
     char_to_room(g, m, ch.in_room)
 
-    tmpmob = char_data()
+    tmpmob = Character()
     char_assign(tmpmob, m)
     # tmpmob has copies of m's strings, so extracting m leaves them be
     tmpmob.id = ch.id
@@ -715,7 +716,7 @@ def do_mtransform(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: 
 
 
 @ported("do_mdoor")
-def do_mdoor(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_mdoor(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.consts import dg_door_fields, dirs
     from dbat.dg.dg_misc import dg_door_apply
 
@@ -745,7 +746,7 @@ def do_mdoor(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_mfollow")
-def do_mfollow(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_mfollow(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.entities.accessors import char_get_master
     from dbat.entities.character_utils import circle_follow
 
@@ -785,7 +786,7 @@ def do_mfollow(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_mrecho")
-def do_mrecho(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_mrecho(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Prints the message to everyone in the range of numbers (Thx to Jamie Nelson of 4D for this contribution)."""
     from dbat.net.messages import send_to_range
 

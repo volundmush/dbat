@@ -56,6 +56,7 @@ from dbat.consts import (
     admin_level_names,
     alignments,
 )
+from dbat.entities import Character, Object, Zone
 from dbat.entities.accessors import (
     char_by_id,
     char_get_absorbby,
@@ -129,14 +130,11 @@ from dbat.structs import (
     GameWorld,
     affected_type,
     alias_data,
-    char_data,
     mob_index_data,
-    obj_data,
     player_special_data,
     room_direction_data,
     skill_data,
     time_info_data,
-    zone_data,
 )
 from dbat.util.asserts import nn
 from dbat.util.formatting import Formattable, str_format
@@ -417,52 +415,52 @@ def clampHealth(val: float) -> float:
     return val
 
 
-def char_is_npc(ch: char_data) -> bool:
+def char_is_npc(ch: Character) -> bool:
     """No player_specials is what makes a character an NPC."""
     return ch.player_specials is None
 
 
-def char_get_original(g: GameWorld, ch: char_data) -> char_data | None:
+def char_get_original(g: GameWorld, ch: Character) -> Character | None:
     return char_by_id(g, ch.original_uid) if ch.original_uid else None
 
 
-def char_get_level(ch: char_data) -> int:
+def char_get_level(ch: Character) -> int:
     return ch.level + ch.level_adj + ch.race_level
 
 
-def char_get_class(ch: char_data) -> Sensei:
+def char_get_class(ch: Character) -> Sensei:
     return ch.sensei
 
 
-def char_is_humanoid(ch: char_data) -> bool:
+def char_is_humanoid(ch: Character) -> bool:
     return ch.race is not Race.SERPENT and ch.race is not Race.ANIMAL
 
 
-def char_get_speaking(ch: char_data) -> int:
+def char_get_speaking(ch: Character) -> int:
     return ch.player_specials.speaking if ch.player_specials is not None else SKILL_LANG_COMMON
 
 
-def char_get_language(ch: char_data, language: int) -> int:
+def char_get_language(ch: Character, language: int) -> int:
     """How well ch knows a language: never at all (quirk: the languages' numbers, SKILL_LANG_COMMON's 141 and the
     rest, are below the skills', so a character's skills never held one, and the C++'s lookup gave 0)."""
     return 0
 
 
-def char_set_speaking(ch: char_data, v: int) -> None:
+def char_set_speaking(ch: Character, v: int) -> None:
     if ch.player_specials is not None:
         ch.player_specials.speaking = v
 
 
-def char_reset_aff_abils(ch: char_data) -> None:
+def char_reset_aff_abils(ch: Character) -> None:
     """The affected abilities made a copy of the real ones."""
     ch.aff_abils = copy.copy(ch.real_abils)
 
 
-def _has_skills(ch: char_data) -> bool:
+def _has_skills(ch: Character) -> bool:
     return not char_is_npc(ch) and ch.player_specials is not None
 
 
-def _skill_of(ch: char_data, skill: Skill) -> skill_data:
+def _skill_of(ch: Character, skill: Skill) -> skill_data:
     """The skill's values (a copy, as the C++ returns one), all 0 for one not set or an NPC."""
     if not _has_skills(ch):
         return skill_data()
@@ -471,7 +469,7 @@ def _skill_of(ch: char_data, skill: Skill) -> skill_data:
     return copy.copy(found) if found is not None else skill_data()
 
 
-def _change_skill(ch: char_data, skill: Skill, field: str, v: int) -> None:
+def _change_skill(ch: Character, skill: Skill, field: str, v: int) -> None:
     """Changes the skill's field, dropping the skill once nothing is set."""
     if not _has_skills(ch):
         return
@@ -486,94 +484,94 @@ def _change_skill(ch: char_data, skill: Skill, field: str, v: int) -> None:
         del skills[key]
 
 
-def char_get_skills_base(ch: char_data, i: Skill) -> int:
+def char_get_skills_base(ch: Character, i: Skill) -> int:
     return _skill_of(ch, i).base
 
 
-def char_get_skills_mod(ch: char_data, i: Skill) -> int:
+def char_get_skills_mod(ch: Character, i: Skill) -> int:
     return _skill_of(ch, i).mod
 
 
-def char_get_skills_perf(ch: char_data, i: Skill) -> int:
+def char_get_skills_perf(ch: Character, i: Skill) -> int:
     return _skill_of(ch, i).perf
 
 
-def char_set_skills_base(ch: char_data, i: Skill, v: int) -> None:
+def char_set_skills_base(ch: Character, i: Skill, v: int) -> None:
     _change_skill(ch, i, "base", v)
 
 
-def char_set_skills_mod(ch: char_data, i: Skill, v: int) -> None:
+def char_set_skills_mod(ch: Character, i: Skill, v: int) -> None:
     _change_skill(ch, i, "mod", v)
 
 
-def char_set_skills_perf(ch: char_data, i: Skill, v: int) -> None:
+def char_set_skills_perf(ch: Character, i: Skill, v: int) -> None:
     _change_skill(ch, i, "perf", v)
 
 
-def char_get_name(ch: char_data) -> str:
+def char_get_name(ch: Character) -> str:
     """An NPC's short description, a PC's name."""
     return ch.short_descr if char_is_npc(ch) else ch.name
 
 
-def char_get_user(ch: char_data) -> str:
+def char_get_user(ch: Character) -> str:
     """The account the character's connection is logged in to, or "NOUSER"."""
     if ch.desc is not None and ch.desc.acct.user:
         return ch.desc.acct.user
     return "NOUSER"
 
 
-def char_get_player_flags(g: GameWorld, ch: char_data) -> PlayerFlag:
+def char_get_player_flags(g: GameWorld, ch: Character) -> PlayerFlag:
     """A PC's player flags; an NPC's read as none (and what's written to them is lost, as the C++'s static is)."""
     ps = ps_of(g, ch, "player_flags")
     return ps.player_flags if ps is not None else PlayerFlag(0)
 
 
-def char_get_pref(g: GameWorld, ch: char_data) -> PrefFlag:
+def char_get_pref(g: GameWorld, ch: Character) -> PrefFlag:
     """A PC's preferences; an NPC's read as none (and what's written to them is lost)."""
     ps = ps_of(g, ch, "pref")
     return ps.pref if ps is not None else PrefFlag(0)
 
 
-def char_get_racial_pref(ch: char_data) -> int:
+def char_get_racial_pref(ch: Character) -> int:
     return ch.player_specials.racial_pref if ch.player_specials is not None else 0
 
 
-def char_aliases(g: GameWorld, ch: char_data) -> list[alias_data] | None:
+def char_aliases(g: GameWorld, ch: Character) -> list[alias_data] | None:
     ps = ps_of(g, ch, "aliases")
     return ps.aliases if ps is not None else None
 
 
-def char_get_ki(ch: char_data) -> int:
+def char_get_ki(ch: Character) -> int:
     """Always 0: the C++'s returns that."""
     return 0
 
 
-def char_set_ki(ch: char_data, v: int) -> None:
+def char_set_ki(ch: Character, v: int) -> None:
     """Does nothing: the C++'s is empty."""
 
 
-def char_get_suppressed(ch: char_data) -> int:
+def char_get_suppressed(ch: Character) -> int:
     return 0
 
 
-def char_set_suppressed(ch: char_data, v: int) -> None:
+def char_set_suppressed(ch: Character, v: int) -> None:
     """Does nothing: the C++'s is empty."""
 
 
-def char_is_mob(g: GameWorld, ch: char_data) -> bool:
+def char_is_mob(g: GameWorld, ch: Character) -> bool:
     """An NPC with a prototype (a prototype goes only after every copy of it)."""
     return char_is_npc(ch) and ch.nr is not None
 
 
-def char_get_mob_vnum(g: GameWorld, mob: char_data) -> mob_vnum | None:
+def char_get_mob_vnum(g: GameWorld, mob: Character) -> mob_vnum | None:
     return mob.nr if char_is_mob(g, mob) else None
 
 
-def char_unlink_from_affect_list(g: GameWorld, ch: char_data) -> None:
+def char_unlink_from_affect_list(g: GameWorld, ch: Character) -> None:
     g.affect_list.remove(ch.id, ch)
 
 
-def mob_proto_of(g: GameWorld, vnum: mob_vnum | None) -> char_data | None:
+def mob_proto_of(g: GameWorld, vnum: mob_vnum | None) -> Character | None:
     return g.mob_proto.find(vnum) if vnum is not None else None
 
 
@@ -584,11 +582,11 @@ def mob_index_of(g: GameWorld, vnum: mob_vnum | None) -> mob_index_data | None:
 # ---- power level, ki and stamina ----
 
 
-def _base_pl(ch: char_data) -> int:
+def _base_pl(ch: Character) -> int:
     return ch.basepl
 
 
-def getEffBasePL(g: GameWorld, ch: char_data) -> int:
+def getEffBasePL(g: GameWorld, ch: Character) -> int:
     original = char_get_original(g, ch)
     if original is not None:
         return getEffBasePL(g, original)
@@ -597,7 +595,7 @@ def getEffBasePL(g: GameWorld, ch: char_data) -> int:
     return _base_pl(ch)
 
 
-def getMaxPLTrans(g: GameWorld, ch: char_data) -> int:
+def getMaxPLTrans(g: GameWorld, ch: Character) -> int:
     form = race_current_form(g, ch)
     if form.flag is not None:
         total = int((form.bonus + getEffBasePL(g, ch)) * form.mult)
@@ -606,7 +604,7 @@ def getMaxPLTrans(g: GameWorld, ch: char_data) -> int:
     return total + ch.max_hit
 
 
-def getMaxPL(g: GameWorld, ch: char_data) -> int:
+def getMaxPL(g: GameWorld, ch: Character) -> int:
     total = getMaxPLTrans(g, ch)
     if ch.kaioken > 0:
         total += total // 10 * ch.kaioken
@@ -615,11 +613,11 @@ def getMaxPL(g: GameWorld, ch: char_data) -> int:
     return total
 
 
-def getMaxCarryWeight(g: GameWorld, ch: char_data) -> int:
+def getMaxCarryWeight(g: GameWorld, ch: Character) -> int:
     return max(1, getMaxPL(g, ch) // 200 + ch.aff_abils.str * 50)
 
 
-def _getCurGearWeight(ch: char_data) -> int:
+def _getCurGearWeight(ch: Character) -> int:
     total_weight = 0
     for i in range(NUM_WEARS):
         eq = ch.equipment[i]
@@ -628,7 +626,7 @@ def _getCurGearWeight(ch: char_data) -> int:
     return total_weight
 
 
-def getCurCarriedWeight(ch: char_data) -> int:
+def getCurCarriedWeight(ch: Character) -> int:
     return _getCurGearWeight(ch) + ch.carry_weight
 
 
@@ -637,7 +635,7 @@ _SPEEDNAR_STEPS = (0.95, 0.90, 0.85, 0.80, 0.75, 0.70, 0.65, 0.60, 0.55, 0.50, 0
                    0.15, 0.10, 0.05, 0.01)  # fmt: skip
 
 
-def speednar(g: GameWorld, ch: char_data) -> float:
+def speednar(g: GameWorld, ch: Character) -> float:
     """How much of their power ch's load takes away: 1.0 at what they can carry, in steps of 0.05 below it."""
     carried = getCurCarriedWeight(ch)
     can_carry = getMaxCarryWeight(g, ch)
@@ -649,7 +647,7 @@ def speednar(g: GameWorld, ch: char_data) -> float:
     return 0.0
 
 
-def getEffMaxPL(g: GameWorld, ch: char_data) -> int:
+def getEffMaxPL(g: GameWorld, ch: Character) -> int:
     maxpl = getMaxPL(g, ch)
     if char_is_npc(ch):
         return maxpl
@@ -657,14 +655,14 @@ def getEffMaxPL(g: GameWorld, ch: char_data) -> int:
     return int(maxpl * (1.0 - snar))
 
 
-def getCurPL(g: GameWorld, ch: char_data) -> int:
+def getCurPL(g: GameWorld, ch: Character) -> int:
     health = clampHealth(ch.health)
     if ch.suppression > 0:
         return int(getEffMaxPL(g, ch) * min(health, ch.suppression / 100))
     return int(getEffMaxPL(g, ch) * health)
 
 
-def getEffBaseKI(g: GameWorld, ch: char_data) -> int:
+def getEffBaseKI(g: GameWorld, ch: Character) -> int:
     original = char_get_original(g, ch)
     if original is not None:
         return getEffBaseKI(g, original)
@@ -673,7 +671,7 @@ def getEffBaseKI(g: GameWorld, ch: char_data) -> int:
     return ch.baseki
 
 
-def getMaxKI(g: GameWorld, ch: char_data) -> int:
+def getMaxKI(g: GameWorld, ch: Character) -> int:
     form = race_current_form(g, ch)
     if form.flag is not None:
         total = int((form.bonus + getEffBaseKI(g, ch)) * form.mult)
@@ -682,11 +680,11 @@ def getMaxKI(g: GameWorld, ch: char_data) -> int:
     return total + ch.max_ki
 
 
-def getCurKI(g: GameWorld, ch: char_data) -> int:
+def getCurKI(g: GameWorld, ch: Character) -> int:
     return int(getMaxKI(g, ch) * clampHealth(ch.energy))
 
 
-def getEffBaseST(g: GameWorld, ch: char_data) -> int:
+def getEffBaseST(g: GameWorld, ch: Character) -> int:
     original = char_get_original(g, ch)
     if original is not None:
         return getEffBaseST(g, original)
@@ -695,7 +693,7 @@ def getEffBaseST(g: GameWorld, ch: char_data) -> int:
     return ch.basest
 
 
-def getMaxST(g: GameWorld, ch: char_data) -> int:
+def getMaxST(g: GameWorld, ch: Character) -> int:
     form = race_current_form(g, ch)
     if form.flag is not None:
         total = int((form.bonus + getEffBaseST(g, ch)) * form.mult)
@@ -704,72 +702,72 @@ def getMaxST(g: GameWorld, ch: char_data) -> int:
     return total + ch.max_move
 
 
-def getCurST(g: GameWorld, ch: char_data) -> int:
+def getCurST(g: GameWorld, ch: Character) -> int:
     return int(getMaxST(g, ch) * clampHealth(ch.stamina))
 
 
-def char_get_class_ranks(ch: char_data, whichclass: Sensei | int) -> int:
+def char_get_class_ranks(ch: Character, whichclass: Sensei | int) -> int:
     """quirk: every class's ranks are the character's level."""
     return char_get_level(ch)
 
 
-def char_is_good(ch: char_data) -> bool:
+def char_is_good(ch: Character) -> bool:
     return ch.alignment >= 50
 
 
-def char_is_evil(ch: char_data) -> bool:
+def char_is_evil(ch: Character) -> bool:
     return ch.alignment <= -50
 
 
-def char_is_neutral(ch: char_data) -> bool:
+def char_is_neutral(ch: Character) -> bool:
     return not char_is_good(ch) and not char_is_evil(ch)
 
 
-def char_is_blackguard(ch: char_data) -> bool:
+def char_is_blackguard(ch: Character) -> bool:
     return char_get_level(ch) > 0  # (every class's ranks are the level: see char_get_class_ranks)
 
 
-def char_is_dragon_disciple(ch: char_data) -> bool:
+def char_is_dragon_disciple(ch: Character) -> bool:
     return char_get_level(ch) > 0  # (every class's ranks are the level: see char_get_class_ranks)
 
 
-def char_is_duelist(ch: char_data) -> bool:
+def char_is_duelist(ch: Character) -> bool:
     return char_get_level(ch) > 0  # (every class's ranks are the level: see char_get_class_ranks)
 
 
-def char_is_dwarven_defender(ch: char_data) -> bool:
+def char_is_dwarven_defender(ch: Character) -> bool:
     return char_get_level(ch) > 0  # (every class's ranks are the level: see char_get_class_ranks)
 
 
-def char_is_eldritch_knight(ch: char_data) -> bool:
+def char_is_eldritch_knight(ch: Character) -> bool:
     return char_get_level(ch) > 0  # (every class's ranks are the level: see char_get_class_ranks)
 
 
-def char_is_hierophant(ch: char_data) -> bool:
+def char_is_hierophant(ch: Character) -> bool:
     return char_get_level(ch) > 0  # (every class's ranks are the level: see char_get_class_ranks)
 
 
-def char_is_horizon_walker(ch: char_data) -> bool:
+def char_is_horizon_walker(ch: Character) -> bool:
     return char_get_level(ch) > 0  # (every class's ranks are the level: see char_get_class_ranks)
 
 
-def char_is_loremaster(ch: char_data) -> bool:
+def char_is_loremaster(ch: Character) -> bool:
     return char_get_level(ch) > 0  # (every class's ranks are the level: see char_get_class_ranks)
 
 
-def char_is_mystic_theurge(ch: char_data) -> bool:
+def char_is_mystic_theurge(ch: Character) -> bool:
     return char_get_level(ch) > 0  # (every class's ranks are the level: see char_get_class_ranks)
 
 
-def char_is_shadowdancer(ch: char_data) -> bool:
+def char_is_shadowdancer(ch: Character) -> bool:
     return char_get_level(ch) > 0  # (every class's ranks are the level: see char_get_class_ranks)
 
 
-def char_is_thaumaturgist(ch: char_data) -> bool:
+def char_is_thaumaturgist(ch: Character) -> bool:
     return char_get_level(ch) > 0  # (every class's ranks are the level: see char_get_class_ranks)
 
 
-def send_to_char(g: GameWorld, ch: char_data, fmt: str, *args: Formattable) -> int:
+def send_to_char(g: GameWorld, ch: Character, fmt: str, *args: Formattable) -> int:
     """Sends ch the text (formatted as str_format() formats it, if there are args): nothing for a character with no
     descriptor. Writing to a descriptor is networking (P4)."""
     text = str_format(fmt, *args) if args else fmt
@@ -780,29 +778,29 @@ def send_to_char(g: GameWorld, ch: char_data, fmt: str, *args: Formattable) -> i
     return 0
 
 
-def char_get_skill(ch: char_data, i: Skill) -> int:
+def char_get_skill(ch: Character, i: Skill) -> int:
     return char_get_skills_base(ch, i) + char_get_skills_mod(ch, i)
 
 
-def char_body_set(ch: char_data, where: int, on: bool) -> None:
+def char_body_set(ch: Character, where: int, on: bool) -> None:
     part = BodyPart.from_bit(where)
     if part is not None:
         ch.bodyparts = ch.bodyparts.with_flag(part, on)
 
 
-def char_body_flagged(ch: char_data, where: int) -> bool:
+def char_body_flagged(ch: Character, where: int) -> bool:
     part = BodyPart.from_bit(where)
     return part is not None and part in ch.bodyparts
 
 
-def char_set_player_flag(g: GameWorld, ch: char_data, flag: PlayerFlag, on: bool) -> None:
+def char_set_player_flag(g: GameWorld, ch: Character, flag: PlayerFlag, on: bool) -> None:
     """Sets or clears a PC's player flag; an NPC's is lost (logged), as char_get_player_flags() reads it."""
     ps = ps_of(g, ch, "player_flags")
     if ps is not None:
         ps.player_flags = ps.player_flags.with_flag(flag, on)
 
 
-def char_get_mob_spec(g: GameWorld, ch: char_data) -> object | None:
+def char_get_mob_spec(g: GameWorld, ch: Character) -> object | None:
     """The special procedure of ch's prototype, if ch is a mob."""
     if not char_is_mob(g, ch):
         return None
@@ -819,7 +817,7 @@ def room_planet_zenith(g: GameWorld, room: room_vnum | None) -> bool:
     return 3400 <= v <= 3599 or 62900 <= v <= 62999 or v == 19600
 
 
-def char_ether_stream(g: GameWorld, ch: char_data) -> bool:
+def char_ether_stream(g: GameWorld, ch: Character) -> bool:
     """Whether ch is where the ether stream flows (Earth, Aether, Namek or Zenith)."""
     # race_current_form() gets here for characters not in a room, such as saving during logout
     if ch.in_room is None:
@@ -833,55 +831,55 @@ def char_ether_stream(g: GameWorld, ch: char_data) -> bool:
     )
 
 
-def gainBasePL(ch: char_data, amt: int, trans_mult: bool) -> int:
+def gainBasePL(ch: Character, amt: int, trans_mult: bool) -> int:
     ch.basepl = ch.basepl + amt
     return ch.basepl
 
 
-def gainBaseKI(ch: char_data, amt: int, trans_mult: bool) -> int:
+def gainBaseKI(ch: Character, amt: int, trans_mult: bool) -> int:
     ch.baseki = ch.baseki + amt
     return ch.baseki
 
 
-def gainBaseST(ch: char_data, amt: int, trans_mult: bool) -> int:
+def gainBaseST(ch: Character, amt: int, trans_mult: bool) -> int:
     ch.basest = ch.basest + amt
     return ch.basest
 
 
-def isFullHealth(ch: char_data) -> bool:
+def isFullHealth(ch: Character) -> bool:
     return ch.health >= 1.0
 
 
-def isFullKI(ch: char_data) -> bool:
+def isFullKI(ch: Character) -> bool:
     return ch.energy >= 1.0
 
 
-def isFullST(ch: char_data) -> bool:
+def isFullST(ch: Character) -> bool:
     return ch.stamina >= 1
 
 
-def restoreHealth(ch: char_data, announce: bool) -> None:
+def restoreHealth(ch: Character, announce: bool) -> None:
     if not isFullHealth(ch):
         ch.health = 1
 
 
-def restoreKI(ch: char_data, announce: bool) -> None:
+def restoreKI(ch: Character, announce: bool) -> None:
     if not isFullKI(ch):
         ch.energy = 1
 
 
-def restoreST(ch: char_data, announce: bool) -> None:
+def restoreST(ch: Character, announce: bool) -> None:
     if not isFullST(ch):
         ch.stamina = 1
 
 
-def restoreVitals(ch: char_data, announce: bool) -> None:
+def restoreVitals(ch: Character, announce: bool) -> None:
     restoreHealth(ch, announce)
     restoreKI(ch, announce)
     restoreST(ch, announce)
 
 
-def char_has_genome(ch: char_data, i: int) -> bool:
+def char_has_genome(ch: Character, i: int) -> bool:
     return ch.genome[0] == i or ch.genome[1] == i
 
 
@@ -897,7 +895,7 @@ def MOON_TIMECHECK(g: GameWorld) -> bool:
     return False
 
 
-def char_has_moon(g: GameWorld, ch: char_data) -> bool:
+def char_has_moon(g: GameWorld, ch: Character) -> bool:
     r = ch.in_room
     return (
         has_flag(room_of(g, r), RoomFlag.VEGETA)
@@ -907,7 +905,7 @@ def char_has_moon(g: GameWorld, ch: char_data) -> bool:
     )
 
 
-def char_is_transformed(ch: char_data) -> bool:
+def char_is_transformed(ch: Character) -> bool:
     return any(
         has_flag(ch, f)
         for f in (
@@ -922,7 +920,7 @@ def char_is_transformed(ch: char_data) -> bool:
     )
 
 
-def _char_oozaru_ok(ch: char_data) -> bool:
+def _char_oozaru_ok(ch: Character) -> bool:
     return (
         (ch.race is Race.SAIYAN or ch.race is Race.HALFBREED)
         and has_flag(ch, PlayerFlag.STAIL)
@@ -930,7 +928,7 @@ def _char_oozaru_ok(ch: char_data) -> bool:
     )
 
 
-def char_moon_ok(g: GameWorld, ch: char_data) -> bool:
+def char_moon_ok(g: GameWorld, ch: Character) -> bool:
     return char_has_moon(g, ch) and MOON_TIMECHECK(g) and _char_oozaru_ok(ch)
 
 
@@ -948,7 +946,7 @@ _DEFAULT_ADMIN_FLAGS: tuple[tuple[AdminFlag, ...], ...] = (
 )  # fmt: skip
 
 
-def admin_set(g: GameWorld, ch: char_data, value: int) -> None:
+def admin_set(g: GameWorld, ch: Character, value: int) -> None:
     """ch promoted or demoted to admin level value, a level at a time, with each level's flags."""
     from dbat.systems.local_limits import run_autowiz
 
@@ -1002,7 +1000,7 @@ def send_to_imm(g: GameWorld, text: str) -> None:
     mud_log("{}", text)
 
 
-def senseCreate(ch: char_data) -> None:
+def senseCreate(ch: Character) -> None:
     from dbat.db.fileop import player_path
     from dbat.io.writer import text_writer
 
@@ -1015,7 +1013,7 @@ def senseCreate(ch: char_data) -> None:
         mud_log("ERROR: could not save sense memory of, {}, to filename, {}.", char_get_name(ch), path)
 
 
-def read_sense_memory(g: GameWorld, ch: char_data, vict: char_data | None) -> int:
+def read_sense_memory(g: GameWorld, ch: Character, vict: Character | None) -> int:
     """Whether ch has sensed vict before (1) or not (0), or has no sense file (2)."""
     from dbat.db.fileop import player_path
     from dbat.io.load_error import load_error
@@ -1048,7 +1046,7 @@ def read_sense_memory(g: GameWorld, ch: char_data, vict: char_data | None) -> in
     return 1 if known else 0
 
 
-def _char_light_ok(g: GameWorld, sub: char_data) -> bool:
+def _char_light_ok(g: GameWorld, sub: Character) -> bool:
     return (
         not has_flag(sub, AffFlag.BLIND)
         and not has_flag(sub, PlayerFlag.EYEC)
@@ -1061,19 +1059,19 @@ def _char_light_ok(g: GameWorld, sub: char_data) -> bool:
     )
 
 
-def _char_invis_ok(sub: char_data, obj: char_data) -> bool:
+def _char_invis_ok(sub: Character, obj: Character) -> bool:
     return not has_flag(obj, AffFlag.INVISIBLE) or has_flag(sub, AffFlag.DETECT_INVIS)
 
 
-def _char_mort_can_see(g: GameWorld, sub: char_data, obj: char_data) -> bool:
+def _char_mort_can_see(g: GameWorld, sub: Character, obj: Character) -> bool:
     return _char_light_ok(g, sub) and _char_invis_ok(sub, obj)
 
 
-def _char_imm_can_see(g: GameWorld, sub: char_data, obj: char_data) -> bool:
+def _char_imm_can_see(g: GameWorld, sub: Character, obj: Character) -> bool:
     return _char_mort_can_see(g, sub, obj) or (not char_is_npc(sub) and has_flag(sub, PrefFlag.HOLYLIGHT))
 
 
-def char_can_see(g: GameWorld, sub: char_data, obj: char_data) -> bool:
+def char_can_see(g: GameWorld, sub: Character, obj: Character) -> bool:
     """Whether sub can see obj: itself always; otherwise by obj's invisibility level, the light, and hiding."""
     return sub is obj or (
         sub.admlevel >= (0 if char_is_npc(obj) else char_get_invis_level(g, obj))
@@ -1082,25 +1080,25 @@ def char_can_see(g: GameWorld, sub: char_data, obj: char_data) -> bool:
     )
 
 
-def char_is_awake(ch: char_data) -> bool:
+def char_is_awake(ch: Character) -> bool:
     return ch.position > POS_SLEEPING
 
 
-def char_is_dead(ch: char_data) -> bool:
+def char_is_dead(ch: Character) -> bool:
     return has_flag(ch, PlayerFlag.NOTDEADYET) or has_flag(ch, MobFlag.NOTDEADYET)
 
 
-def _char_invis_ok_obj(sub: char_data, obj: obj_data) -> bool:
+def _char_invis_ok_obj(sub: Character, obj: Object) -> bool:
     return ExtraFlag.INVISIBLE not in obj.extra_flags or has_flag(sub, AffFlag.DETECT_INVIS)
 
 
-def _char_can_see_obj_carrier(g: GameWorld, sub: char_data, obj: obj_data) -> bool:
+def _char_can_see_obj_carrier(g: GameWorld, sub: Character, obj: Object) -> bool:
     return (obj.carried_by is None or char_can_see(g, sub, obj.carried_by)) and (
         obj.worn_by is None or char_can_see(g, sub, obj.worn_by)
     )
 
 
-def char_can_see_obj(g: GameWorld, sub: char_data, obj: obj_data) -> bool:
+def char_can_see_obj(g: GameWorld, sub: Character, obj: Object) -> bool:
     mort = (
         (_char_light_ok(g, sub) or obj.carried_by is sub or obj.worn_by is not None)
         and _char_invis_ok_obj(sub, obj)
@@ -1109,7 +1107,7 @@ def char_can_see_obj(g: GameWorld, sub: char_data, obj: obj_data) -> bool:
     return mort or (not char_is_npc(sub) and has_flag(sub, PrefFlag.HOLYLIGHT))
 
 
-def juggleRaceName(ch: char_data, capitalized: bool) -> str:
+def juggleRaceName(ch: Character, capitalized: bool) -> str:
     """The race ch seems to be: a Hoshijin's mimicked one, a halfbreed's or android's chosen look, a Saiyan with a
     hidden tail as a human."""
     apparent = ch.race
@@ -1133,7 +1131,7 @@ def juggleRaceName(ch: char_data, capitalized: bool) -> str:
     return apparent.pc_name if capitalized else apparent.lower_name
 
 
-def get_i_name(ch: char_data, vict: char_data | None) -> str:
+def get_i_name(ch: Character, vict: Character | None) -> str:
     """What ch knows vict as, by their introductions file: the last line naming vict (quirk: a line short of a word
     keeps the last line's, as sscanf() left them), or vict's apparent race."""
     from dbat.db.fileop import player_path
@@ -1165,31 +1163,31 @@ def get_i_name(ch: char_data, vict: char_data | None) -> str:
     return known if known is not None else juggleRaceName(vict, True)
 
 
-def char_in_arena(g: GameWorld, ch: char_data) -> bool:
+def char_in_arena(g: GameWorld, ch: Character) -> bool:
     return ch.in_room is not None and 17800 <= ch.in_room.value <= 17874
 
 
-def char_hshr(ch: char_data) -> str:
+def char_hshr(ch: Character) -> str:
     return ("his" if ch.sex == SEX_MALE else "her") if ch.sex else "its"
 
 
-def char_hssh(ch: char_data) -> str:
+def char_hssh(ch: Character) -> str:
     return ("he" if ch.sex == SEX_MALE else "she") if ch.sex else "it"
 
 
-def char_hmhr(ch: char_data) -> str:
+def char_hmhr(ch: Character) -> str:
     return ("him" if ch.sex == SEX_MALE else "her") if ch.sex else "it"
 
 
-def char_mafe(ch: char_data) -> str:
+def char_mafe(ch: Character) -> str:
     return ("male" if ch.sex == SEX_MALE else "female") if ch.sex else "questionably gendered"
 
 
-def char_true_race_name(ch: char_data) -> str:
+def char_true_race_name(ch: Character) -> str:
     return ch.race.pc_name
 
 
-def introd_calc(ch: char_data) -> str:
+def introd_calc(ch: Character) -> str:
     """How ch looks to someone it hasn't been introduced to: "a male saiyan"."""
     from dbat.util.stringutils import AN
 
@@ -1212,7 +1210,7 @@ def introd_calc(ch: char_data) -> str:
     return str_format("{} {} {}", AN(sex), sex, race)
 
 
-def char_pers(g: GameWorld, ch: char_data, vict: char_data) -> str:
+def char_pers(g: GameWorld, ch: Character, vict: Character) -> str:
     """What vict sees ch as: its true race through a disguise, Someone, how it looks before an introduction, the
     name vict knows it by, or its name."""
     from dbat.commands.informative.rp import readIntro
@@ -1235,17 +1233,17 @@ def char_pers(g: GameWorld, ch: char_data, vict: char_data) -> str:
     return char_get_name(ch)  # empty for a mob with no short description
 
 
-def obj_shortdesc_for(g: GameWorld, obj: obj_data, vict: char_data) -> str:
+def obj_shortdesc_for(g: GameWorld, obj: Object, vict: Character) -> str:
     return obj.short_description if char_can_see_obj(g, vict, obj) else "something"
 
 
-def obj_fname_for(g: GameWorld, obj: obj_data, vict: char_data) -> str:
+def obj_fname_for(g: GameWorld, obj: Object, vict: Character) -> str:
     from dbat.util.stringutils import fname
 
     return fname(obj.name) if char_can_see_obj(g, vict, obj) else "something"
 
 
-def decCurHealth(g: GameWorld, ch: char_data, amt: int, floor: int) -> int:
+def decCurHealth(g: GameWorld, ch: Character, amt: int, floor: int) -> int:
     """ch's health down by amt (as a part of their effective max PL), not below floor; their PL after."""
     fl = 0.0
     eff = float(getEffMaxPL(g, ch))
@@ -1260,11 +1258,11 @@ def decCurHealth(g: GameWorld, ch: char_data, amt: int, floor: int) -> int:
     return getCurPL(g, ch)
 
 
-def circle_follow(g: GameWorld, ch: char_data, victim: char_data) -> bool:
+def circle_follow(g: GameWorld, ch: Character, victim: Character) -> bool:
     """Whether ch following victim would make a circle."""
     from dbat.entities.accessors import char_get_master
 
-    k: char_data | None = victim
+    k: Character | None = victim
     while k is not None:
         if k is ch:
             return True
@@ -1277,7 +1275,7 @@ def _min1(x: float) -> float:
     return 1.0 if x > 1.0 else x
 
 
-def incCurHealthPercent(g: GameWorld, ch: char_data, amt: float, limit_max: bool) -> int:
+def incCurHealthPercent(g: GameWorld, ch: Character, amt: float, limit_max: bool) -> int:
     ch.health += abs(amt)
     if limit_max:
         ch.health = _min1(ch.health)
@@ -1286,7 +1284,7 @@ def incCurHealthPercent(g: GameWorld, ch: char_data, amt: float, limit_max: bool
     return getCurPL(g, ch)
 
 
-def incCurKIPercent(g: GameWorld, ch: char_data, amt: float, limit_max: bool) -> int:
+def incCurKIPercent(g: GameWorld, ch: Character, amt: float, limit_max: bool) -> int:
     if limit_max:
         ch.energy = _min1(ch.energy + abs(amt))
     else:
@@ -1294,7 +1292,7 @@ def incCurKIPercent(g: GameWorld, ch: char_data, amt: float, limit_max: bool) ->
     return getCurKI(g, ch)
 
 
-def incCurSTPercent(g: GameWorld, ch: char_data, amt: float, limit_max: bool) -> int:
+def incCurSTPercent(g: GameWorld, ch: Character, amt: float, limit_max: bool) -> int:
     if limit_max:
         ch.stamina = _min1(ch.stamina + abs(amt))
     else:
@@ -1314,26 +1312,26 @@ def _dec_share(current: float, amt: int, floor: int, most: int) -> float:
     return clampHealth(fl if fl > new else new)
 
 
-def decCurKI(g: GameWorld, ch: char_data, amt: int, floor: int) -> int:
+def decCurKI(g: GameWorld, ch: Character, amt: int, floor: int) -> int:
     ch.energy = _dec_share(ch.energy, amt, floor, getMaxKI(g, ch))
     return getCurKI(g, ch)
 
 
-def decCurST(g: GameWorld, ch: char_data, amt: int, floor: int) -> int:
+def decCurST(g: GameWorld, ch: Character, amt: int, floor: int) -> int:
     ch.stamina = _dec_share(ch.stamina, amt, floor, getMaxST(g, ch))
     return getCurST(g, ch)
 
 
-def char_can_carry_n(ch: char_data) -> int:
+def char_can_carry_n(ch: Character) -> int:
     return 50
 
 
-def char_get_carrying(g: GameWorld, ch: char_data) -> char_data | None:
+def char_get_carrying(g: GameWorld, ch: Character) -> Character | None:
     ps = ch.player_specials
     return char_by_id(g, ps.carrying_uid) if ps is not None and ps.carrying_uid else None
 
 
-def char_set_carrying(g: GameWorld, ch: char_data, v: char_data | None) -> None:
+def char_set_carrying(g: GameWorld, ch: Character, v: Character | None) -> None:
     from dbat.entities.accessors import ps_of
 
     ps = ps_of(g, ch, "carrying")
@@ -1341,12 +1339,12 @@ def char_set_carrying(g: GameWorld, ch: char_data, v: char_data | None) -> None:
         ps.carrying_uid = v.id if v is not None else 0
 
 
-def char_get_carried_by(g: GameWorld, ch: char_data) -> char_data | None:
+def char_get_carried_by(g: GameWorld, ch: Character) -> Character | None:
     ps = ch.player_specials
     return char_by_id(g, ps.carried_by_uid) if ps is not None and ps.carried_by_uid else None
 
 
-def char_set_carried_by(g: GameWorld, ch: char_data, v: char_data | None) -> None:
+def char_set_carried_by(g: GameWorld, ch: Character, v: Character | None) -> None:
     from dbat.entities.accessors import ps_of
 
     ps = ps_of(g, ch, "carried_by")
@@ -1354,7 +1352,7 @@ def char_set_carried_by(g: GameWorld, ch: char_data, v: char_data | None) -> Non
         ps.carried_by_uid = v.id if v is not None else 0
 
 
-def age(g: GameWorld, ch: char_data) -> time_info_data:
+def age(g: GameWorld, ch: Character) -> time_info_data:
     """ch's age in game time."""
     from dbat.entities.game_world import game_now
     from dbat.systems.time import mud_time_passed
@@ -1362,11 +1360,11 @@ def age(g: GameWorld, ch: char_data) -> time_info_data:
     return mud_time_passed(game_now(g), ch.time.birth)
 
 
-def char_get_age_years(g: GameWorld, ch: char_data) -> int:
+def char_get_age_years(g: GameWorld, ch: Character) -> int:
     return age(g, ch).year
 
 
-def _sized(g: GameWorld, ch: char_data, v: int, shares: tuple[float, float, float, float]) -> int:
+def _sized(g: GameWorld, ch: Character, v: int, shares: tuple[float, float, float, float]) -> int:
     """char_get_pc_height() and char_get_pc_weight(): a young player's height or weight, a share of the grown one."""
     if char_is_npc(ch):
         return v
@@ -1377,15 +1375,15 @@ def _sized(g: GameWorld, ch: char_data, v: int, shares: tuple[float, float, floa
     return v
 
 
-def char_get_pc_height(g: GameWorld, ch: char_data) -> int:
+def char_get_pc_height(g: GameWorld, ch: Character) -> int:
     return _sized(g, ch, ch.height, (0.68, 0.72, 0.85, 0.92))
 
 
-def char_get_pc_weight(g: GameWorld, ch: char_data) -> int:
+def char_get_pc_weight(g: GameWorld, ch: Character) -> int:
     return _sized(g, ch, ch.weight, (0.48, 0.55, 0.7, 0.85))
 
 
-def char_can_see_in_dark(g: GameWorld, ch: char_data) -> bool:
+def char_can_see_in_dark(g: GameWorld, ch: Character) -> bool:
     return (
         has_flag(ch, AffFlag.INFRAVISION)
         or (not char_is_npc(ch) and has_flag(ch, PrefFlag.HOLYLIGHT))
@@ -1394,19 +1392,19 @@ def char_can_see_in_dark(g: GameWorld, ch: char_data) -> bool:
     )
 
 
-def is_affected(ch: char_data, flag: AffFlag) -> bool:
+def is_affected(ch: Character, flag: AffFlag) -> bool:
     from dbat.consts import APPLY_NONE
 
     return any(af.location == APPLY_NONE and af.bitvector == flag for af in ch.affected)
 
 
-def is_sparring(ch: char_data) -> bool:
+def is_sparring(ch: Character) -> bool:
     if char_is_npc(ch) and has_flag(ch, MobFlag.SPAR):
         return True
     return not char_is_npc(ch) and has_flag(ch, PlayerFlag.SPAR)
 
 
-def _char_spar_train(g: GameWorld, ch: char_data) -> bool:
+def _char_spar_train(g: GameWorld, ch: Character) -> bool:
     from dbat.entities.accessors import char_get_fighting
 
     f = char_get_fighting(g, ch)
@@ -1447,7 +1445,7 @@ _HOSHIJIN_SKILLS = frozenset((Skill.PUNCH, Skill.KICK, Skill.KNEE, Skill.ELBOW, 
                               Skill.BRAWL))  # fmt: skip
 
 
-def improve_skill(g: GameWorld, ch: char_data, skill: Skill, num: int) -> None:
+def improve_skill(g: GameWorld, ch: Character, skill: Skill, num: int) -> None:
     """A chance, as ch uses the skill, of learning a point more of it. (roll is an int: each step with a share of it
     is truncated, as C++ stores it back.)"""
     from dbat import consts as c
@@ -1536,30 +1534,30 @@ def improve_skill(g: GameWorld, ch: char_data, skill: Skill, num: int) -> None:
                 gain_exp(g, ch, 5000000)
 
 
-def char_get_exit(g: GameWorld, ch: char_data, door: int) -> room_direction_data | None:
+def char_get_exit(g: GameWorld, ch: Character, door: int) -> room_direction_data | None:
     from dbat.entities.room_utils import room_get_dir_option
 
     return room_get_dir_option(g, ch.in_room, door)
 
 
-def char_exit_level(g: GameWorld, ch: char_data) -> int:
+def char_exit_level(g: GameWorld, ch: Character) -> int:
     """0 off, 1 normal, 3 complete (2 alone can't be set)."""
     if char_is_npc(ch):
         return 0
     return (1 if has_flag(ch, PrefFlag.AUTOEXIT) else 0) + (2 if has_flag(ch, PrefFlag.FULL_EXIT) else 0)
 
 
-def char_is_affected(ch: char_data, flag: AffFlag) -> bool:
+def char_is_affected(ch: Character, flag: AffFlag) -> bool:
     return has_flag(ch, flag)
 
 
-def char_is_female(ch: char_data) -> bool:
+def char_is_female(ch: Character) -> bool:
     from dbat.consts import SEX_FEMALE
 
     return ch.sex == SEX_FEMALE
 
 
-def char_is_outside(g: GameWorld, ch: char_data) -> bool:
+def char_is_outside(g: GameWorld, ch: Character) -> bool:
     """Under the open sky: no roof by the room's flags, nor by its sector."""
     from dbat.consts import SECT_IMPORTANT, SECT_INSIDE, SECT_SHOP, SECT_SPACE, SECT_UNDERWATER, RoomFlag
     from dbat.entities.room_utils import room_sect
@@ -1570,7 +1568,7 @@ def char_is_outside(g: GameWorld, ch: char_data) -> bool:
     return roomflag and sect not in (SECT_INSIDE, SECT_UNDERWATER, SECT_IMPORTANT, SECT_SHOP, SECT_SPACE)
 
 
-def char_get_exit2(g: GameWorld, ch: char_data, door: int) -> room_direction_data | None:
+def char_get_exit2(g: GameWorld, ch: Character, door: int) -> room_direction_data | None:
     """The exit the same way from the room past ch's exit that way."""
     from dbat.entities.room_utils import room_get_dir_option
 
@@ -1579,14 +1577,14 @@ def char_get_exit2(g: GameWorld, ch: char_data, door: int) -> room_direction_dat
     return room_get_dir_option(g, first.to_room, door)
 
 
-def char_can_go(g: GameWorld, ch: char_data, door: int) -> bool:
+def char_can_go(g: GameWorld, ch: Character, door: int) -> bool:
     from dbat.consts import ExitFlag
 
     exit_ = char_get_exit(g, ch, door)
     return exit_ is not None and exit_.to_room is not None and ExitFlag.CLOSED not in exit_.exit_info
 
 
-def decCurKIPercent(g: GameWorld, ch: char_data, amt: float, floor: int) -> int:
+def decCurKIPercent(g: GameWorld, ch: Character, amt: float, floor: int) -> int:
     """ch's ki down by a share (not held to 0 to 1, unlike decCurKI()); a debugging line for one player kept."""
     if str_eq_nocase(until_nul(ch.name), "Wayland"):
         send_to_char(g, ch, "decCurKIPercent called with: {:f}\r\n", amt)
@@ -1598,12 +1596,12 @@ def decCurKIPercent(g: GameWorld, ch: char_data, amt: float, floor: int) -> int:
     return getCurKI(g, ch)
 
 
-def decCurLF(g: GameWorld, ch: char_data, amt: int, floor: int) -> int:
+def decCurLF(g: GameWorld, ch: Character, amt: int, floor: int) -> int:
     ch.life = _dec_share(ch.life, amt, floor, getMaxLF(g, ch))
     return getCurLF(g, ch)
 
 
-def decCurLFPercent(g: GameWorld, ch: char_data, amt: float, floor: int) -> int:
+def decCurLFPercent(g: GameWorld, ch: Character, amt: float, floor: int) -> int:
     """ch's life force down by a share (not held to 0 to 1)."""
     fl = 0.0
     if floor > 0:
@@ -1613,31 +1611,31 @@ def decCurLFPercent(g: GameWorld, ch: char_data, amt: float, floor: int) -> int:
     return getCurLF(g, ch)
 
 
-def getPercentOfMaxKI(g: GameWorld, ch: char_data, amt: float) -> int:
+def getPercentOfMaxKI(g: GameWorld, ch: Character, amt: float) -> int:
     return int(getMaxKI(g, ch) * abs(amt))
 
 
-def getMaxHealth(g: GameWorld, ch: char_data) -> int:
+def getMaxHealth(g: GameWorld, ch: Character) -> int:
     return getMaxPL(g, ch)
 
 
-def loseBasePL(ch: char_data, amt: int, trans_mult: bool) -> int:
+def loseBasePL(ch: Character, amt: int, trans_mult: bool) -> int:
     ch.basepl = max(1, ch.basepl - amt)
     return ch.basepl
 
 
-def gainBasePLPercent(ch: char_data, amt: float, trans_mult: bool) -> int:
+def gainBasePLPercent(ch: Character, amt: float, trans_mult: bool) -> int:
     return gainBasePL(ch, int(ch.basepl * amt), trans_mult)
 
 
-def gainBaseAllPercent(ch: char_data, amt: float, trans_mult: bool) -> None:
+def gainBaseAllPercent(ch: Character, amt: float, trans_mult: bool) -> None:
     """ch's base PL, ki and stamina each up by a share of itself."""
     gainBasePL(ch, int(ch.basepl * amt), trans_mult)
     gainBaseKI(ch, int(ch.baseki * amt), trans_mult)
     gainBaseST(ch, int(ch.basest * amt), trans_mult)
 
 
-def apply_kaioken(g: GameWorld, ch: char_data, times: int, announce: bool) -> None:
+def apply_kaioken(g: GameWorld, ch: Character, times: int, announce: bool) -> None:
     from dbat.net.messages import act, act_target
 
     char_set_kaioken(ch, times)
@@ -1648,7 +1646,7 @@ def apply_kaioken(g: GameWorld, ch: char_data, times: int, announce: bool) -> No
             act_target(act_to.room))  # fmt: skip
 
 
-def remove_kaioken(g: GameWorld, ch: char_data, announce: int) -> None:
+def remove_kaioken(g: GameWorld, ch: Character, announce: int) -> None:
     """ch out of kaioken, if in it: announce 1 dropping out, 2 losing focus, else nothing said."""
     from dbat.net.messages import act, act_target
 
@@ -1663,7 +1661,7 @@ def remove_kaioken(g: GameWorld, ch: char_data, announce: int) -> None:
         act(g, "$n loses focus and $s kaioken aura disappears.", True, ch, None, None, act_target(act_to.room))
 
 
-def decCurSTPercent(g: GameWorld, ch: char_data, amt: float, floor: int) -> int:
+def decCurSTPercent(g: GameWorld, ch: Character, amt: float, floor: int) -> int:
     """ch's stamina down by a share (not held to 0 to 1, unlike decCurST())."""
     fl = 0.0
     if floor > 0:
@@ -1673,7 +1671,7 @@ def decCurSTPercent(g: GameWorld, ch: char_data, amt: float, floor: int) -> int:
     return getCurST(g, ch)
 
 
-def reveal_hiding(g: GameWorld, ch: char_data, type_: int) -> None:
+def reveal_hiding(g: GameWorld, ch: Character, type_: int) -> None:
     """Whether what ch did gave away their hiding spot: 0 surely, 1 by a roll, 2 to a player who spots them, 3 a
     scouter's beeping heard, 4 surely and quietly."""
     from dbat.consts import CON_PLAYING, act_to
@@ -1737,24 +1735,24 @@ def reveal_hiding(g: GameWorld, ch: char_data, type_: int) -> None:
         set_flag(ch, AffFlag.HIDE, False)
 
 
-def char_get_bank_interest(ch: char_data) -> int:
+def char_get_bank_interest(ch: Character) -> int:
     return min(25000, int(char_get_bank_gold(ch) * 0.04))
 
 
-def char_get_title(ch: char_data) -> str:
+def char_get_title(ch: Character) -> str:
     if ch.desc is None:
         return "@D[@GNew User@D]"
     return ch.desc.title if ch.desc.title else "[Unset Title]"
 
 
-def char_gold_carry(ch: char_data) -> int:
+def char_gold_carry(ch: Character) -> int:
     level = char_get_level(ch)
     if level >= 100:
         return 50000000
     return level * 10000 if level < 50 else 500000
 
 
-def char_sensei_name(ch: char_data) -> str:
+def char_sensei_name(ch: Character) -> str:
     return ch.sensei.pc_name
 
 
@@ -1765,19 +1763,19 @@ def align_name(alignment: int) -> str:
     return alignments[align]
 
 
-def disp_align(ch: char_data) -> str:
+def disp_align(ch: Character) -> str:
     return align_name(char_get_alignment(ch))
 
 
-def _char_is_grap(g: GameWorld, ch: char_data) -> bool:
+def _char_is_grap(g: GameWorld, ch: Character) -> bool:
     return char_get_grappling(g, ch) is not None or char_get_grappled(g, ch) is not None
 
 
-def _char_is_inferior(ch: char_data) -> bool:
+def _char_is_inferior(ch: Character) -> bool:
     return ch.race is Race.KONATSU or ch.race is Race.DEMON
 
 
-def char_get_speedint(g: GameWorld, ch: char_data) -> int:
+def char_get_speedint(g: GameWorld, ch: Character) -> int:
     cha = char_get_aff_abils_cha(ch)
     per = 1200 if ch.race is Race.BIO else 1000
     return (cha * char_get_aff_abils_dex(ch)) * (getEffMaxPL(g, ch) // per) // per + (
@@ -1785,11 +1783,11 @@ def char_get_speedint(g: GameWorld, ch: char_data) -> int:
     )
 
 
-def char_get_speedvem(g: GameWorld, ch: char_data) -> float:
+def char_get_speedvem(g: GameWorld, ch: Character) -> float:
     return char_get_speedint(g, ch) - (char_get_speedint(g, ch) * speednar(g, ch))
 
 
-def char_get_speedvar(g: GameWorld, ch: char_data) -> float:
+def char_get_speedvar(g: GameWorld, ch: Character) -> float:
     return (
         char_get_speedvem(g, ch)
         if char_get_speedvem(g, ch) > char_get_aff_abils_cha(ch)
@@ -1797,7 +1795,7 @@ def char_get_speedvar(g: GameWorld, ch: char_data) -> float:
     )
 
 
-def char_get_speedcalc(g: GameWorld, ch: char_data) -> float:
+def char_get_speedcalc(g: GameWorld, ch: Character) -> float:
     if _char_is_grap(g, ch):
         return char_get_aff_abils_cha(ch)
     if _char_is_inferior(ch) and has_flag(ch, AffFlag.FLYING):
@@ -1805,7 +1803,7 @@ def char_get_speedcalc(g: GameWorld, ch: char_data) -> float:
     return char_get_speedvar(g, ch)
 
 
-def char_get_speedbonus(g: GameWorld, ch: char_data) -> float:
+def char_get_speedbonus(g: GameWorld, ch: Character) -> float:
     if ch.race is not Race.ARLIAN:
         return 0
     if has_flag(ch, AffFlag.SHELL):
@@ -1813,21 +1811,21 @@ def char_get_speedbonus(g: GameWorld, ch: char_data) -> float:
     return char_get_speedvar(g, ch) * 0.5 if char_is_male(ch) and has_flag(ch, AffFlag.FLYING) else 0
 
 
-def char_get_mutboost(g: GameWorld, ch: char_data) -> float:
+def char_get_mutboost(g: GameWorld, ch: Character) -> float:
     if ch.race is Race.MUTANT and (char_get_genome(ch, 0) == 1 or char_get_genome(ch, 1) == 1):
         return (char_get_speedcalc(g, ch) + char_get_speedbonus(g, ch) + char_get_speedboost(ch)) * 0.3
     return 0
 
 
-def char_get_speedi(g: GameWorld, ch: char_data) -> float:
+def char_get_speedi(g: GameWorld, ch: Character) -> float:
     return char_get_speedcalc(g, ch) + char_get_speedbonus(g, ch) + char_get_speedboost(ch) + char_get_mutboost(g, ch)
 
 
-def _half_ki_st(g: GameWorld, ch: char_data) -> float:
+def _half_ki_st(g: GameWorld, ch: Character) -> float:
     return (getMaxKI(g, ch) * 0.5) + (getMaxST(g, ch) * 0.5)
 
 
-def char_get_blessbonus(g: GameWorld, ch: char_data) -> float:
+def char_get_blessbonus(g: GameWorld, ch: Character) -> float:
     if not has_flag(ch, AffFlag.BLESS):
         return 0
     lvl = char_get_blesslvl(ch)
@@ -1838,30 +1836,30 @@ def char_get_blessbonus(g: GameWorld, ch: char_data) -> float:
     return _half_ki_st(g, ch) * 0.02 if lvl >= 40 else 0
 
 
-def char_get_poself(ch: char_data) -> float:
+def char_get_poself(ch: Character) -> float:
     if char_is_npc(ch) or not is_affected(ch, AffFlag.SPECIAL_POSE):
         return 0
     skill = char_get_skill(ch, Skill.SPECIAL_POSE)
     return 0.15 if skill >= 100 else 0.1 if skill >= 60 else 0.05 if skill >= 40 else 0
 
 
-def char_get_posebonus(g: GameWorld, ch: char_data) -> float:
+def char_get_posebonus(g: GameWorld, ch: Character) -> float:
     return _half_ki_st(g, ch) * char_get_poself(ch)
 
 
-def char_get_lifebonus(g: GameWorld, ch: char_data) -> float:
+def char_get_lifebonus(g: GameWorld, ch: Character) -> float:
     if ch.race is not Race.ARLIAN:
         return 0
     molt = char_get_moltlevel(ch) // 100  # int division, as the C++
     return ((getMaxKI(g, ch) * 0.01) * molt) + ((getMaxST(g, ch) * 0.01) * molt)
 
 
-def char_get_lifebonuses(g: GameWorld, ch: char_data) -> float:
+def char_get_lifebonuses(g: GameWorld, ch: Character) -> float:
     total = char_get_lifebonus(g, ch) + char_get_blessbonus(g, ch) + char_get_posebonus(g, ch)
     return total * ((ch.lifebonus + 100) * 0.01) if ch.lifebonus > 0 else total
 
 
-def getMaxLF(g: GameWorld, ch: char_data) -> int:
+def getMaxLF(g: GameWorld, ch: Character) -> int:
     if ch.race is Race.DEMON:
         return int((_half_ki_st(g, ch) * 0.75) + char_get_lifebonuses(g, ch))
     if ch.race is Race.KONATSU:
@@ -1869,11 +1867,11 @@ def getMaxLF(g: GameWorld, ch: char_data) -> int:
     return int(_half_ki_st(g, ch) + char_get_lifebonuses(g, ch))
 
 
-def getCurLF(g: GameWorld, ch: char_data) -> int:
+def getCurLF(g: GameWorld, ch: Character) -> int:
     return int(getMaxLF(g, ch) * clampHealth(ch.life))
 
 
-def get_measure(ch: char_data, height: int, weight: int) -> int:
+def get_measure(ch: Character, height: int, weight: int) -> int:
     """A height or weight (whichever is given) as a form changes it."""
     by: tuple[float, float] | None = None
     oozaru = has_flag(ch, PlayerFlag.OOZARU)
@@ -1898,7 +1896,7 @@ def get_measure(ch: char_data, height: int, weight: int) -> int:
     return 0
 
 
-def has_group(g: GameWorld, ch: char_data) -> bool:
+def has_group(g: GameWorld, ch: Character) -> bool:
     if not has_flag(ch, AffFlag.GROUP):
         return False
     if ch.followers:
@@ -1911,7 +1909,7 @@ def has_group(g: GameWorld, ch: char_data) -> bool:
     return False
 
 
-def molt_threshold(ch: char_data) -> int:
+def molt_threshold(ch: Character) -> int:
     """How many evolution points an arlian's next molt takes."""
     max_ = 2000000000 * 250
     if ch.race is not Race.ARLIAN:
@@ -1931,13 +1929,13 @@ def molt_threshold(ch: char_data) -> int:
     return min(threshold, max_)
 
 
-def char_is_male(ch: char_data) -> bool:
+def char_is_male(ch: Character) -> bool:
     from dbat.consts import SEX_MALE
 
     return ch.sex == SEX_MALE
 
 
-def remove_affect(g: GameWorld, ch: char_data, flag: AffFlag) -> None:
+def remove_affect(g: GameWorld, ch: Character, flag: AffFlag) -> None:
     """Every affect on ch that sets flag, taken off."""
     from dbat.entities.affect import affect_remove
 
@@ -1946,7 +1944,7 @@ def remove_affect(g: GameWorld, ch: char_data, flag: AffFlag) -> None:
             affect_remove(g, ch, af)
 
 
-def null_affect(g: GameWorld, ch: char_data, flag: AffFlag) -> None:
+def null_affect(g: GameWorld, ch: Character, flag: AffFlag) -> None:
     """Every affect on ch that sets flag and changes nothing, taken off."""
     from dbat.entities.affect import affect_remove
 
@@ -1955,7 +1953,7 @@ def null_affect(g: GameWorld, ch: char_data, flag: AffFlag) -> None:
             affect_remove(g, ch, af)
 
 
-def can_kill(g: GameWorld, ch: char_data, vict: char_data | None, obj: obj_data | None, num: int) -> bool:
+def can_kill(g: GameWorld, ch: Character, vict: Character | None, obj: Object | None, num: int) -> bool:
     """Whether ch may attack vict (or obj), telling them why not. num: 0 a melee attack, 2 a ki one (which the
     afterlife allows), 3 a tier 4 or area one (which a spiral can't stop)."""
     from dbat.entities.objects import obj_get_vnum
@@ -2104,7 +2102,7 @@ _BREAKABLE_UNBREAKABLES = (obj_vnum(87), obj_vnum(80), obj_vnum(81), obj_vnum(82
 
 def assign_affect(
     g: GameWorld,
-    ch: char_data,
+    ch: Character,
     flag: AffFlag,
     skill: Ability | None,
     dur: int,
@@ -2138,11 +2136,11 @@ def assign_affect(
         affect_join(g, ch, af, False, False, False, False)
 
 
-def getCurHealth(g: GameWorld, ch: char_data) -> int:
+def getCurHealth(g: GameWorld, ch: Character) -> int:
     return getCurPL(g, ch)
 
 
-def decCurHealthPercent(g: GameWorld, ch: char_data, amt: float, floor: int) -> int:
+def decCurHealthPercent(g: GameWorld, ch: Character, amt: float, floor: int) -> int:
     """ch's health down by amt (a share of the whole), not below floor; their health after."""
     fl = 0.0
     if floor > 0:
@@ -2155,7 +2153,7 @@ def decCurHealthPercent(g: GameWorld, ch: char_data, amt: float, floor: int) -> 
     return getCurHealth(g, ch)
 
 
-def incCurLFPercent(g: GameWorld, ch: char_data, amt: float, limit_max: bool) -> int:
+def incCurLFPercent(g: GameWorld, ch: Character, amt: float, limit_max: bool) -> int:
     if limit_max:
         ch.life = min(1.0, ch.life + abs(amt))
     else:
@@ -2163,11 +2161,11 @@ def incCurLFPercent(g: GameWorld, ch: char_data, amt: float, limit_max: bool) ->
     return getCurLF(g, ch)
 
 
-def char_get_equipment_array(ch: char_data) -> list[obj_data | None]:
+def char_get_equipment_array(ch: Character) -> list[Object | None]:
     return ch.equipment
 
 
-def stop_follower(g: GameWorld, ch: char_data) -> None:
+def stop_follower(g: GameWorld, ch: Character) -> None:
     """Called when stop following persons, or stopping charm. This will NOT do if a character quits/dies!!"""
     from dbat.net.messages import act, act_target
 
@@ -2188,7 +2186,7 @@ def stop_follower(g: GameWorld, ch: char_data) -> None:
     char_set_master(ch, None)
 
 
-def add_follower(g: GameWorld, ch: char_data, leader: char_data) -> None:
+def add_follower(g: GameWorld, ch: Character, leader: Character) -> None:
     """ch follows leader. Do NOT call this before having checked if a circle of followers will arise."""
     from dbat.net.messages import act, act_target
 
@@ -2205,7 +2203,7 @@ def add_follower(g: GameWorld, ch: char_data, leader: char_data) -> None:
         act(g, "\r\n$n starts to follow $N.", True, ch, None, leader, act_target(act_to.notvict))
 
 
-def _escapes(g: GameWorld, ch: char_data, blocker: char_data, how: str) -> None:
+def _escapes(g: GameWorld, ch: Character, blocker: Character, how: str) -> None:
     from dbat.net.messages import act, act_target
 
     act(g, f"$n proves $s great skill and escapes from $N{how}!", True, ch, None, blocker, act_target(act_to.notvict))
@@ -2231,7 +2229,7 @@ def _escapes(g: GameWorld, ch: char_data, blocker: char_data, how: str) -> None:
     char_set_blocks(blocker, None)
 
 
-def block_calc(g: GameWorld, ch: char_data) -> bool:
+def block_calc(g: GameWorld, ch: Character) -> bool:
     """Whether ch gets past whoever blocks their way (saying so either way)."""
     from dbat.net.messages import act, act_target
 
@@ -2272,7 +2270,7 @@ def block_calc(g: GameWorld, ch: char_data) -> bool:
     return True
 
 
-def planet_check(g: GameWorld, ch: char_data | None, vict: char_data | None) -> bool:
+def planet_check(g: GameWorld, ch: Character | None, vict: Character | None) -> bool:
     """Whether ch and vict (not an immortal) are on the same planet."""
 
     if ch is None:
@@ -2310,7 +2308,7 @@ def planet_check(g: GameWorld, ch: char_data | None, vict: char_data | None) -> 
     )
 
 
-def sense_location(g: GameWorld, ch: char_data) -> str:
+def sense_location(g: GameWorld, ch: Character) -> str:
     """The name of the place where ch is, by its zone (and room), as a sense or a scouter tells it."""
     from dbat.entities.zone_utils import zone_place
     from dbat.olc.genzon import find_zone_by_thing
@@ -2579,7 +2577,7 @@ def sense_location(g: GameWorld, ch: char_data) -> str:
     return message
 
 
-def char_has_arms(g: GameWorld, ch: char_data) -> bool:
+def char_has_arms(g: GameWorld, ch: Character) -> bool:
     """Whether ch has an arm to use (an NPC's, a sound one, or a cybernetic one), and isn't held so it can't."""
     arms = (
         (char_is_npc(ch) and (has_flag(ch, MobFlag.LARM) or has_flag(ch, MobFlag.RARM)))
@@ -2597,7 +2595,7 @@ def char_has_arms(g: GameWorld, ch: char_data) -> bool:
     return arms and free
 
 
-def _char_has_legs(g: GameWorld, ch: char_data) -> bool:
+def _char_has_legs(g: GameWorld, ch: Character) -> bool:
     """Whether ch has a leg to use, and isn't held so it can't (unlike an arm, a wrap leaves the legs free)."""
     legs = (
         (char_is_npc(ch) and (has_flag(ch, MobFlag.LLEG) or has_flag(ch, MobFlag.RLEG)))
@@ -2615,7 +2613,7 @@ def _char_has_legs(g: GameWorld, ch: char_data) -> bool:
     return legs and free
 
 
-def limb_ok(g: GameWorld, ch: char_data, type_: int) -> bool:
+def limb_ok(g: GameWorld, ch: Character, type_: int) -> bool:
     """Whether ch can use their arms (type_ 0) or legs (more than 0) just now, telling them why not."""
     from dbat.net.messages import act, act_target
 
@@ -2669,40 +2667,40 @@ def _inc_share(current: float, amt: int, limit_max: bool, most: int) -> float:
     return clampHealth(_min1(new) if limit_max else new)
 
 
-def incCurKI(g: GameWorld, ch: char_data, amt: int, limit_max: bool) -> int:
+def incCurKI(g: GameWorld, ch: Character, amt: int, limit_max: bool) -> int:
     ch.energy = _inc_share(ch.energy, amt, limit_max, getMaxKI(g, ch))
     return getCurKI(g, ch)
 
 
-def incCurST(g: GameWorld, ch: char_data, amt: int, limit_max: bool) -> int:
+def incCurST(g: GameWorld, ch: Character, amt: int, limit_max: bool) -> int:
     ch.stamina = _inc_share(ch.stamina, amt, limit_max, getMaxST(g, ch))
     return getCurST(g, ch)
 
 
-def incCurHealth(g: GameWorld, ch: char_data, amt: int, limit_max: bool) -> int:
+def incCurHealth(g: GameWorld, ch: Character, amt: int, limit_max: bool) -> int:
     """ch's health up by amt (as a part of their effective max PL); their PL after."""
     ch.health = _inc_share(ch.health, amt, limit_max, getEffMaxPL(g, ch))
     return getCurPL(g, ch)
 
 
-def incCurLF(g: GameWorld, ch: char_data, amt: int, limit_max: bool) -> int:
+def incCurLF(g: GameWorld, ch: Character, amt: int, limit_max: bool) -> int:
     ch.life = _inc_share(ch.life, amt, limit_max, getMaxLF(g, ch))
     return getCurLF(g, ch)
 
 
-def char_in_zone(g: GameWorld, ch: char_data) -> zone_vnum:
+def char_in_zone(g: GameWorld, ch: Character) -> zone_vnum:
     """The number of the zone ch is in (who must be in a room)."""
     from dbat.entities.room_utils import room_get_zone
 
     return nn(room_get_zone(g, char_get_in_room(ch))).number
 
 
-def check_skill(g: GameWorld, ch: char_data, skill: Skill) -> bool:
+def check_skill(g: GameWorld, ch: Character, skill: Skill) -> bool:
     """Whether they know the skill they are trying to use (an NPC always does)"""
     return not (not know_skill(g, ch, skill) and not char_is_npc(ch))
 
 
-def playing_song(g: GameWorld, ch: char_data) -> bool:
+def playing_song(g: GameWorld, ch: Character) -> bool:
     """Whether ch is playing a song, telling them so."""
     if char_get_powerattack(ch) > 0:
         send_to_char(g, ch, "You are currently playing a song! Enter the song command in order to stop!\r\n")
@@ -2715,7 +2713,7 @@ _NPC_SKILLS = ((10, 30, 50), (20, 45, 65), (30, 55, 70), (50, 65, 80), (70, 75, 
                (100, 95, 100), (110, 95, 105))  # fmt: skip
 
 
-def init_skill(g: GameWorld, ch: char_data, snum: Skill) -> int:
+def init_skill(g: GameWorld, ch: Character, snum: Skill) -> int:
     """ch's skill at snum for a try at it: a player's own (up to 118), or an NPC's roll by level."""
     if not char_is_npc(ch):
         skill = char_get_skill(ch, snum)
@@ -2731,7 +2729,7 @@ def _race_has_tail(r_id: Race) -> bool:
     return r_id in (Race.ICER, Race.BIO, Race.SAIYAN, Race.HALFBREED)
 
 
-def char_has_tail(ch: char_data) -> bool:
+def char_has_tail(ch: Character) -> bool:
     if not _race_has_tail(ch.race):
         return False
     if ch.race in (Race.ICER, Race.BIO):
@@ -2739,7 +2737,7 @@ def char_has_tail(ch: char_data) -> bool:
     return has_flag(ch, PlayerFlag.STAIL)
 
 
-def char_lose_tail(g: GameWorld, ch: char_data) -> None:
+def char_lose_tail(g: GameWorld, ch: Character) -> None:
     """ch's tail, if they have one, off: left lying in the room, an oozaru reverting."""
     from dbat.systems.fight import remove_limb
     from dbat.systems.weather import oozaru_revert
@@ -2758,7 +2756,7 @@ def char_lose_tail(g: GameWorld, ch: char_data) -> None:
         char_set_tail_growth(ch, 0)
 
 
-def trans_req(ch: char_data, trans: int) -> int:
+def trans_req(ch: Character, trans: int) -> int:
     """The base PL ch's race needs for its form of tier trans, by their transformation class (0 for none)."""
     requirement: int = 0
     if ch.race is Race.HUMAN:
@@ -3113,7 +3111,7 @@ def trans_req(ch: char_data, trans: int) -> int:
     return requirement
 
 
-def char_gain_tail(g: GameWorld, ch: char_data, announce: bool) -> None:
+def char_gain_tail(g: GameWorld, ch: Character, announce: bool) -> None:
     """ch's tail back, if their race has one and they lack it (a saiyan's, under a full moon, makes an oozaru)."""
     from dbat.systems.weather import oozaru_transform
 
@@ -3127,7 +3125,7 @@ def char_gain_tail(g: GameWorld, ch: char_data, announce: bool) -> None:
             oozaru_transform(g, ch)
 
 
-def cureStatusKnockedOut(g: GameWorld, ch: char_data, announce: bool) -> None:
+def cureStatusKnockedOut(g: GameWorld, ch: Character, announce: bool) -> None:
     from dbat.commands.act_movement import carry_drop
     from dbat.net.messages import act, act_target
 
@@ -3142,7 +3140,7 @@ def cureStatusKnockedOut(g: GameWorld, ch: char_data, announce: bool) -> None:
         char_set_position(ch, POS_SITTING)
 
 
-def _cureStatusBurn(g: GameWorld, ch: char_data, announce: bool) -> None:
+def _cureStatusBurn(g: GameWorld, ch: Character, announce: bool) -> None:
     from dbat.net.messages import act, act_target
 
     if has_flag(ch, AffFlag.BURNED):
@@ -3152,7 +3150,7 @@ def _cureStatusBurn(g: GameWorld, ch: char_data, announce: bool) -> None:
         set_flag(ch, AffFlag.BURNED, False)
 
 
-def _cureStatusPoison(g: GameWorld, ch: char_data, announce: bool) -> None:
+def _cureStatusPoison(g: GameWorld, ch: Character, announce: bool) -> None:
     """(quirk: said whether or not ch was poisoned)"""
     from dbat.entities.affect import affect_from_char
     from dbat.net.messages import act, act_target
@@ -3164,7 +3162,7 @@ def _cureStatusPoison(g: GameWorld, ch: char_data, announce: bool) -> None:
 _LIMB_NAMES = ("", "right arm", "left arm", "right leg", "left leg")
 
 
-def _restoreLimbs(g: GameWorld, ch: char_data, announce: bool) -> None:
+def _restoreLimbs(g: GameWorld, ch: Character, announce: bool) -> None:
     for limb in range(1, 5):
         if announce:
             if char_get_limb_condition(ch, limb - 1) <= 0:
@@ -3175,18 +3173,18 @@ def _restoreLimbs(g: GameWorld, ch: char_data, announce: bool) -> None:
     char_gain_tail(g, ch, announce)
 
 
-def _restoreStatus(g: GameWorld, ch: char_data, announce: bool) -> None:
+def _restoreStatus(g: GameWorld, ch: Character, announce: bool) -> None:
     cureStatusKnockedOut(g, ch, announce)
     _cureStatusBurn(g, ch, announce)
     _cureStatusPoison(g, ch, announce)
 
 
-def restoreLF(ch: char_data, announce: bool) -> None:
+def restoreLF(ch: Character, announce: bool) -> None:
     if not ch.life >= 1.0:
         ch.life = 1
 
 
-def restore(g: GameWorld, ch: char_data, announce: bool) -> None:
+def restore(g: GameWorld, ch: Character, announce: bool) -> None:
     """ch whole again: vitals, limbs (and tail), status, life force."""
     restoreVitals(ch, announce)
     _restoreLimbs(g, ch, announce)
@@ -3194,7 +3192,7 @@ def restore(g: GameWorld, ch: char_data, announce: bool) -> None:
     restoreLF(ch, announce)
 
 
-def restore_by(g: GameWorld, ch: char_data, healer: char_data) -> None:
+def restore_by(g: GameWorld, ch: Character, healer: Character) -> None:
     from dbat.net.messages import act, act_target
 
     restore(g, ch, True)
@@ -3212,7 +3210,7 @@ def sensei_start_room(s_id: Sensei) -> room_vnum:
     return room_vnum(_SENSEI_START_ROOMS.get(s_id, 300))
 
 
-def resurrect(g: GameWorld, ch: char_data, mode: int) -> None:
+def resurrect(g: GameWorld, ch: Character, mode: int) -> None:
     """A dead player back among the living: mode 1 an immortal's raising, others leave them weakened (0 for 40 hours,
     2 for 50, any other for 100)."""
     from dbat.commands.informative.look import look_at_room
@@ -3263,12 +3261,12 @@ def resurrect(g: GameWorld, ch: char_data, mode: int) -> None:
     act(g, "$n's body forms in a pool of @Bblue light@n.", True, ch, None, None, act_target(act_to.room))
 
 
-def find_zone(g: GameWorld, vnum: zone_vnum) -> zone_data | None:
+def find_zone(g: GameWorld, vnum: zone_vnum) -> Zone | None:
     """(zones.cpp)"""
     return g.zones.find(vnum)
 
 
-def know_skill(g: GameWorld, ch: char_data, skill: Skill) -> bool:
+def know_skill(g: GameWorld, ch: Character, skill: Skill) -> bool:
     """Whether ch has skill, telling them they don't."""
     if char_get_skill(ch, skill) > 0:
         return True
@@ -3276,7 +3274,7 @@ def know_skill(g: GameWorld, ch: char_data, skill: Skill) -> bool:
     return False
 
 
-def is_soft_cap(ch: char_data, type_: int, mult: float) -> bool:
+def is_soft_cap(ch: Character, type_: int, mult: float) -> bool:
     """Whether ch has reached the soft cap of their level for a power (type 0 PL, 1 ki, 2 stamina), or for all of
     them together, as their race caps; always for an NPC, never at level 100."""
     from dbat.races import SOFTCAP_FIXED, SOFTCAP_VARIABLE
@@ -3298,15 +3296,15 @@ def is_soft_cap(ch: char_data, type_: int, mult: float) -> bool:
     return against >= cur_cap
 
 
-def char_is_assassin(ch: char_data) -> bool:
+def char_is_assassin(ch: Character) -> bool:
     return char_get_level(ch) > 0  # (every class's ranks are the level: see char_get_class_ranks)
 
 
-def char_can_grand_master(ch: char_data) -> bool:
+def char_can_grand_master(ch: Character) -> bool:
     return ch.race is Race.HUMAN
 
 
-def die_follower(g: GameWorld, ch: char_data) -> None:
+def die_follower(g: GameWorld, ch: Character) -> None:
     """Called when a character that follows/is followed dies."""
     from dbat.entities.iterate import char_followers
 
@@ -3316,15 +3314,15 @@ def die_follower(g: GameWorld, ch: char_data) -> None:
         stop_follower(g, fol)
 
 
-def char_class_abbr(ch: char_data) -> str:
+def char_class_abbr(ch: Character) -> str:
     return ch.sensei.abbrev
 
 
-def char_race_abbr(ch: char_data) -> str:
+def char_race_abbr(ch: Character) -> str:
     return ch.race.abbrev
 
 
-def ghostify(g: GameWorld, ch: char_data) -> None:
+def ghostify(g: GameWorld, ch: Character) -> None:
     restore(g, ch, True)
     set_flag(ch, AffFlag.SPIRIT, True)
     set_flag(ch, AffFlag.ETHEREAL, True)
@@ -3344,7 +3342,7 @@ def ghostify(g: GameWorld, ch: char_data) -> None:
     set_flag(ch, AffFlag.PARALYZE, False)
 
 
-def teleport_to(g: GameWorld, ch: char_data, rnum: room_vnum | None) -> None:
+def teleport_to(g: GameWorld, ch: Character, rnum: room_vnum | None) -> None:
     from dbat.commands.informative.look import look_at_room
     from dbat.entities.relocate import char_from_room, char_to_room
     from dbat.systems.fight import update_pos
@@ -3355,32 +3353,32 @@ def teleport_to(g: GameWorld, ch: char_data, rnum: room_vnum | None) -> None:
     update_pos(g, ch)
 
 
-def _in_room_range(g: GameWorld, ch: char_data, low_rnum: int, high_rnum: int) -> bool:
+def _in_room_range(g: GameWorld, ch: Character, low_rnum: int, high_rnum: int) -> bool:
     return ch.in_room is not None and room_vnum(low_rnum) <= ch.in_room <= room_vnum(high_rnum)
 
 
-def in_past(g: GameWorld, ch: char_data) -> bool:
+def in_past(g: GameWorld, ch: Character) -> bool:
 
     return has_flag(room_of(g, ch.in_room), RoomFlag.PAST)
 
 
-def is_newbie(ch: char_data) -> bool:
+def is_newbie(ch: Character) -> bool:
     return char_get_level(ch) < 9
 
 
-def in_northran(g: GameWorld, ch: char_data) -> bool:
+def in_northran(g: GameWorld, ch: Character) -> bool:
     return _in_room_range(g, ch, 17900, 17999)
 
 
-def _getCurPLPercent(g: GameWorld, ch: char_data) -> float:
+def _getCurPLPercent(g: GameWorld, ch: Character) -> float:
     return float(getCurPL(g, ch)) / float(getMaxPL(g, ch))
 
 
-def getCurHealthPercent(g: GameWorld, ch: char_data) -> float:
+def getCurHealthPercent(g: GameWorld, ch: Character) -> float:
     return _getCurPLPercent(g, ch)
 
 
-def dispel_ash(g: GameWorld, ch: char_data) -> None:
+def dispel_ash(g: GameWorld, ch: Character) -> None:
     from dbat.entities.extract import extract_obj
     from dbat.entities.iterate import room_contents
     from dbat.entities.objects import obj_get_vnum
@@ -3415,7 +3413,7 @@ def dispel_ash(g: GameWorld, ch: char_data) -> None:
             extract_obj(g, ash)
 
 
-def sec_roll_check(g: GameWorld, ch: char_data) -> bool:
+def sec_roll_check(g: GameWorld, ch: Character) -> bool:
     figure = int(10 + char_get_level(ch) * 1.6)
 
     chance = axion_dice(g, 0) + axion_dice(g, 0) + rand_number(g, 0, 20)
@@ -3423,7 +3421,7 @@ def sec_roll_check(g: GameWorld, ch: char_data) -> bool:
     return figure >= chance
 
 
-def gear_exp(g: GameWorld, ch: char_data, exp: int) -> int:
+def gear_exp(g: GameWorld, ch: Character, exp: int) -> int:
     if char_is_npc(ch):
         return 0
 
@@ -3432,7 +3430,7 @@ def gear_exp(g: GameWorld, ch: char_data, exp: int) -> int:
     return int(exp * ratio)
 
 
-def purge_homing(g: GameWorld, ch: char_data) -> None:
+def purge_homing(g: GameWorld, ch: Character) -> None:
     from dbat.entities.extract import extract_obj
     from dbat.entities.iterate import room_contents
     from dbat.entities.objects import obj_get_vnum
@@ -3453,39 +3451,39 @@ def purge_homing(g: GameWorld, ch: char_data) -> None:
                 continue
 
 
-def _char_is_shadow_dragon(g: GameWorld, ch: char_data, vnum: mob_vnum) -> bool:
+def _char_is_shadow_dragon(g: GameWorld, ch: Character, vnum: mob_vnum) -> bool:
     return char_is_npc(ch) and char_get_mob_vnum(g, ch) == vnum
 
 
-def char_is_shadow_dragon1(g: GameWorld, ch: char_data) -> bool:
+def char_is_shadow_dragon1(g: GameWorld, ch: Character) -> bool:
     return _char_is_shadow_dragon(g, ch, SHADOW_DRAGON1_VNUM)
 
 
-def char_is_shadow_dragon2(g: GameWorld, ch: char_data) -> bool:
+def char_is_shadow_dragon2(g: GameWorld, ch: Character) -> bool:
     return _char_is_shadow_dragon(g, ch, SHADOW_DRAGON2_VNUM)
 
 
-def char_is_shadow_dragon3(g: GameWorld, ch: char_data) -> bool:
+def char_is_shadow_dragon3(g: GameWorld, ch: Character) -> bool:
     return _char_is_shadow_dragon(g, ch, SHADOW_DRAGON3_VNUM)
 
 
-def char_is_shadow_dragon4(g: GameWorld, ch: char_data) -> bool:
+def char_is_shadow_dragon4(g: GameWorld, ch: Character) -> bool:
     return _char_is_shadow_dragon(g, ch, SHADOW_DRAGON4_VNUM)
 
 
-def char_is_shadow_dragon5(g: GameWorld, ch: char_data) -> bool:
+def char_is_shadow_dragon5(g: GameWorld, ch: Character) -> bool:
     return _char_is_shadow_dragon(g, ch, SHADOW_DRAGON5_VNUM)
 
 
-def char_is_shadow_dragon6(g: GameWorld, ch: char_data) -> bool:
+def char_is_shadow_dragon6(g: GameWorld, ch: Character) -> bool:
     return _char_is_shadow_dragon(g, ch, SHADOW_DRAGON6_VNUM)
 
 
-def char_is_shadow_dragon7(g: GameWorld, ch: char_data) -> bool:
+def char_is_shadow_dragon7(g: GameWorld, ch: Character) -> bool:
     return _char_is_shadow_dragon(g, ch, SHADOW_DRAGON7_VNUM)
 
 
-def _char_is_fullpssj(ch: char_data) -> bool:
+def _char_is_fullpssj(ch: Character) -> bool:
     return (
         (ch.race is Race.SAIYAN or ch.race is Race.HALFBREED)
         and has_flag(ch, PlayerFlag.FPSSJ)
@@ -3493,7 +3491,7 @@ def _char_is_fullpssj(ch: char_data) -> bool:
     )
 
 
-def char_is_nonptrans(ch: char_data) -> bool:
+def char_is_nonptrans(ch: Character) -> bool:
     return (
         ch.race is Race.HUMAN
         or ((ch.race is Race.SAIYAN or ch.race is Race.HALFBREED) and not _char_is_fullpssj(ch) and not has_flag(ch, PlayerFlag.LSSJ) and not has_flag(ch, PlayerFlag.OOZARU))
@@ -3502,12 +3500,12 @@ def char_is_nonptrans(ch: char_data) -> bool:
     )  # fmt: skip
 
 
-def char_is_weighted(g: GameWorld, ch: char_data) -> bool:
+def char_is_weighted(g: GameWorld, ch: Character) -> bool:
     """Always false (quirk): it compares the effective max PL with itself."""
     return getEffMaxPL(g, ch) < getEffMaxPL(g, ch)
 
 
-def roll_pursue(g: GameWorld, ch: char_data | None, vict: char_data | None) -> bool:
+def roll_pursue(g: GameWorld, ch: Character | None, vict: Character | None) -> bool:
     from dbat.entities.iterate import char_followers
     from dbat.entities.relocate import char_from_room, char_to_room
     from dbat.systems.fight import stop_fighting
@@ -3560,7 +3558,7 @@ def roll_pursue(g: GameWorld, ch: char_data | None, vict: char_data | None) -> b
     return False
 
 
-def sense_memory_write(g: GameWorld, ch: char_data, vict: char_data) -> None:
+def sense_memory_write(g: GameWorld, ch: Character, vict: Character) -> None:
     """This writes a player's sense memory to file: vict, remembered last."""
     from dbat.db.fileop import player_path
     from dbat.io.load_error import load_error
@@ -3612,7 +3610,7 @@ def _sensei_grav_tolerance(s_id: Sensei) -> int:
     return 10 if s_id == Sensei.BARDOCK else 0
 
 
-def _can_tolerate_gravity(g: GameWorld, ch: char_data, grav: int) -> bool:
+def _can_tolerate_gravity(g: GameWorld, ch: Character, grav: int) -> bool:
     if char_is_npc(ch):
         return True
     tolerance = max(0, _sensei_grav_tolerance(ch.sensei))
@@ -3621,7 +3619,7 @@ def _can_tolerate_gravity(g: GameWorld, ch: char_data, grav: int) -> bool:
     return getMaxPL(g, ch) >= _GRAV_THRESHOLDS.get(grav, 0)
 
 
-def calcGravCost(g: GameWorld, ch: char_data, num: int) -> bool:
+def calcGravCost(g: GameWorld, ch: Character, num: int) -> bool:
     from dbat.entities.room_utils import room_get_gravity
 
     cost = 0
@@ -3642,7 +3640,7 @@ def calcGravCost(g: GameWorld, ch: char_data, num: int) -> bool:
 _CHARGE_NEEDED = (49, 44, 39, 34, 29, 24, 19, 14, 9, 4)
 
 
-def check_points(g: GameWorld, ch: char_data, ki: int, st: int) -> bool:
+def check_points(g: GameWorld, ch: Character, ki: int, st: int) -> bool:
     """Whether they have enough stamina or charged ki to preform the skill"""
     if char_get_preference(ch) == PREFERENCE_H2H and ch.charge >= getMaxKI(g, ch) * 0.1:
         st = int(st - st * 0.5)
@@ -3685,7 +3683,7 @@ def check_points(g: GameWorld, ch: char_data, ki: int, st: int) -> bool:
     return not fail
 
 
-def pcost(g: GameWorld, ch: char_data, ki: float, st: int) -> None:
+def pcost(g: GameWorld, ch: Character, ki: float, st: int) -> None:
     """Subtract the stamina or ki required"""
     if char_get_level(ch) > 1 and not char_is_npc(ch):
         if ki == 0:
@@ -3738,7 +3736,7 @@ def pcost(g: GameWorld, ch: char_data, ki: float, st: int) -> None:
         decCurST(g, ch, st, 0)
 
 
-def _armor_evolve(ch: char_data) -> int:
+def _armor_evolve(ch: Character) -> int:
     molt = ch.moltlevel
     for most, value in ((5, 8), (10, 12), (20, 15), (30, 20), (40, 30), (50, 50), (75, 100), (100, 150), (500, 200)):
         if molt <= most:
@@ -3746,7 +3744,7 @@ def _armor_evolve(ch: char_data) -> int:
     return 220
 
 
-def handle_evolution(g: GameWorld, ch: char_data, dmg: int) -> None:
+def handle_evolution(g: GameWorld, ch: Character, dmg: int) -> None:
     # Reject NPCs and non-arlians
     if char_is_npc(ch) or ch.race is not Race.ARLIAN:
         return
@@ -3822,7 +3820,7 @@ def handle_evolution(g: GameWorld, ch: char_data, dmg: int) -> None:
             )
 
 
-def handle_speed(g: GameWorld, ch: char_data | None, vict: char_data | None) -> int:
+def handle_speed(g: GameWorld, ch: Character | None, vict: Character | None) -> int:
     if ch is None or vict is None:  # Ruh roh
         return 0
 
@@ -3842,7 +3840,7 @@ def handle_speed(g: GameWorld, ch: char_data | None, vict: char_data | None) -> 
     return 0
 
 
-def setCurHealth(ch: char_data, amt: int) -> int:
+def setCurHealth(ch: Character, amt: int) -> int:
     """Changes nothing: the legacy hit field this stored into no longer exists."""
     return max(0, abs(amt))
 
@@ -3854,7 +3852,7 @@ _PHYSICAL_COSTS = {
 }  # fmt: skip
 
 
-def physical_cost(g: GameWorld, ch: char_data, skill: Skill) -> int:
+def physical_cost(g: GameWorld, ch: Character, skill: Skill) -> int:
     share = _PHYSICAL_COSTS.get(skill)
     result = getEffMaxPL(g, ch) // share if share is not None else 0
 
@@ -3891,7 +3889,7 @@ _GRAV_NEEDS = {
 }  # fmt: skip
 
 
-def can_grav(g: GameWorld, ch: char_data) -> bool:
+def can_grav(g: GameWorld, ch: Character) -> bool:
     """Gravity Related"""
     from dbat.entities.room_utils import room_get_gravity
 
@@ -3907,7 +3905,7 @@ def can_grav(g: GameWorld, ch: char_data) -> bool:
     return True
 
 
-def chance_to_hit(g: GameWorld, ch: char_data) -> int:
+def chance_to_hit(g: GameWorld, ch: Character) -> int:
     num = axion_dice(g, 0)
 
     if char_is_npc(ch):
@@ -3919,7 +3917,7 @@ def chance_to_hit(g: GameWorld, ch: char_data) -> int:
     return num
 
 
-def setStatusKnockedOut(ch: char_data) -> None:
+def setStatusKnockedOut(ch: Character) -> None:
     set_flag(ch, AffFlag.KNOCKED, True)
     if has_flag(ch, AffFlag.FLYING):
         set_flag(ch, AffFlag.FLYING, False)
@@ -3927,13 +3925,13 @@ def setStatusKnockedOut(ch: char_data) -> None:
     ch.position = POS_SLEEPING
 
 
-def _char_can_carry_obj(g: GameWorld, ch: char_data, obj: obj_data) -> bool:
+def _char_can_carry_obj(g: GameWorld, ch: Character, obj: Object) -> bool:
     return char_get_carry_weight(ch) + obj_get_weight(obj) <= getMaxCarryWeight(g, ch) and char_get_carry_items(
         ch
     ) + 1 <= char_can_carry_n(ch)
 
 
-def char_can_get_obj(g: GameWorld, ch: char_data, obj: obj_data) -> bool:
+def char_can_get_obj(g: GameWorld, ch: Character, obj: Object) -> bool:
     return (
         has_flag(obj, WearFlag.TAKE)
         and obj_get_sitting(g, obj) is None
@@ -3942,11 +3940,11 @@ def char_can_get_obj(g: GameWorld, ch: char_data, obj: obj_data) -> bool:
     )
 
 
-def char_get_player_specials(ch: char_data) -> player_special_data | None:
+def char_get_player_specials(ch: Character) -> player_special_data | None:
     return ch.player_specials
 
 
-def isWeightedPL(g: GameWorld, ch: char_data) -> bool:
+def isWeightedPL(g: GameWorld, ch: Character) -> bool:
     return getMaxPL(g, ch) > getEffMaxPL(g, ch)
 
 
@@ -3956,7 +3954,7 @@ _PARTY_EXHAUST = ("Exhausted", "Strained", "Very Tired", "Tired", "Kinda Tired",
 _PARTY_EXCOL = ("@r", "@R", "@R", "@M", "@M", "@M", "@G", "@g", "@w")
 
 
-def _party_member(g: GameWorld, member: char_data) -> tuple[int, int, int, int]:
+def _party_member(g: GameWorld, member: Character) -> tuple[int, int, int, int]:
     """A party member's health for report_party_health(): (PL percent, its colour, charge percent, stamina's place)."""
     plperc = getCurPL(g, member) * 100 // getEffMaxPL(g, member)
     kiperc = char_get_charge(member) * 100 // getMaxKI(g, member)
@@ -3982,17 +3980,17 @@ def _party_member(g: GameWorld, member: char_data) -> tuple[int, int, int, int]:
     return plperc, plc, kiperc, stam
 
 
-def report_party_health(g: GameWorld, ch: char_data) -> str:
+def report_party_health(g: GameWorld, ch: Character) -> str:
     """The group's health, four members across, for the prompt."""
     if not has_flag(ch, AffFlag.GROUP):
         return ""
     if not ch.followers and char_get_master(g, ch) is None:
         return ""
 
-    party: list[char_data] = []
+    party: list[Character] = []
     health: list[tuple[int, int, int, int]] = []
 
-    def add(member: char_data) -> None:
+    def add(member: Character) -> None:
         party.append(member)
         health.append(_party_member(g, member))
 
@@ -4035,11 +4033,11 @@ def report_party_health(g: GameWorld, ch: char_data) -> str:
     return ch.temp_prompt
 
 
-def char_is_restricted_race(ch: char_data) -> bool:
+def char_is_restricted_race(ch: Character) -> bool:
     return ch.race is Race.MAJIN or ch.race is Race.SAIYAN or ch.race is Race.BIO or ch.race is Race.HOSHIJIN
 
 
-def char_is_cheap_race(ch: char_data) -> bool:
+def char_is_cheap_race(ch: Character) -> bool:
     return (
         ch.race is Race.TRUFFLE
         or ch.race is Race.MUTANT
@@ -4049,11 +4047,11 @@ def char_is_cheap_race(ch: char_data) -> bool:
     )
 
 
-def loseBasePLPercent(ch: char_data, amt: float, trans_mult: bool) -> int:
+def loseBasePLPercent(ch: Character, amt: float, trans_mult: bool) -> int:
     return loseBasePL(ch, int(ch.basepl * amt), trans_mult)
 
 
-def roll_stats(g: GameWorld, ch: char_data, type_: int, bonus: int) -> int:
+def roll_stats(g: GameWorld, ch: Character, type_: int, bonus: int) -> int:
     """Used to roll starting PL/KI/ST in character creation: type 0 is PL (by strength), 1 ki (by intelligence), 2
     stamina (by constitution); any other type rolls bonus to bonus."""
     base_num = max_num = bonus
@@ -4073,30 +4071,30 @@ def _c_ratio(a: int, b: int) -> float:
     return a / b
 
 
-def setCurHealthPercent(g: GameWorld, ch: char_data, amt: float) -> int:
+def setCurHealthPercent(g: GameWorld, ch: Character, amt: float) -> int:
     ch.health = clampHealth(amt)
     return getCurHealth(g, ch)
 
 
-def getCurKIPercent(g: GameWorld, ch: char_data) -> float:
+def getCurKIPercent(g: GameWorld, ch: Character) -> float:
     return _c_ratio(getCurKI(g, ch), getMaxKI(g, ch))
 
 
-def setCurKIPercent(g: GameWorld, ch: char_data, amt: float) -> int:
+def setCurKIPercent(g: GameWorld, ch: Character, amt: float) -> int:
     ch.energy = clampHealth(amt)
     return getCurKI(g, ch)
 
 
-def getCurSTPercent(g: GameWorld, ch: char_data) -> float:
+def getCurSTPercent(g: GameWorld, ch: Character) -> float:
     return _c_ratio(getCurST(g, ch), getMaxST(g, ch))
 
 
-def setCurSTPercent(g: GameWorld, ch: char_data, amt: float) -> int:
+def setCurSTPercent(g: GameWorld, ch: Character, amt: float) -> int:
     """the legacy move field this stored into no longer exists (quirk: it sets nothing)"""
     return max(0, int(getMaxST(g, ch) * abs(amt)))
 
 
-def demon_refill_lf(g: GameWorld, ch: char_data, num: int) -> None:
+def demon_refill_lf(g: GameWorld, ch: Character, num: int) -> None:
     """Each demon in ch's room short of life force feeds ch some (quirk: ch is refilled, the demon told it drew)."""
     from dbat.net.messages import act, act_target
 
@@ -4110,13 +4108,13 @@ def demon_refill_lf(g: GameWorld, ch: char_data, num: int) -> None:
             tch, None, ch, act_target(act_to.actor))  # fmt: skip
 
 
-def getPercentOfMaxHealth(g: GameWorld, ch: char_data, amt: float) -> int:
+def getPercentOfMaxHealth(g: GameWorld, ch: Character, amt: float) -> int:
     return int(getMaxPL(g, ch) * abs(amt))
 
 
-def isFullLF(ch: char_data) -> bool:
+def isFullLF(ch: Character) -> bool:
     return ch.life >= 1.0
 
 
-def isFullVitals(ch: char_data) -> bool:
+def isFullVitals(ch: Character) -> bool:
     return isFullHealth(ch) and isFullKI(ch) and isFullST(ch)

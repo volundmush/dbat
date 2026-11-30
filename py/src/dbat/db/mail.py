@@ -23,6 +23,7 @@ from dbat.consts import (
 )
 from dbat.db.etc.mail_file import has_mail, save_mail_file
 from dbat.db.players.index import get_id_by_name, get_ptable_by_name, player_name_or
+from dbat.entities import Character
 from dbat.entities.accessors import (
     char_get_admlevel,
     char_get_desc,
@@ -55,7 +56,7 @@ from dbat.entities.iterate import each_desc
 from dbat.entities.objects import add_unique_id, create_obj
 from dbat.entities.relocate import obj_to_char
 from dbat.net.messages import act, act_target
-from dbat.structs import GameWorld, char_data, mail_letter
+from dbat.structs import GameWorld, mail_letter
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -123,7 +124,7 @@ def _cmd_is(g: GameWorld, cmd: int, name: str) -> bool:
     return g.complete_cmd_info[cmd].command == name
 
 
-def postmaster(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) -> bool:
+def postmaster(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) -> bool:
     if char_get_desc(ch) is None or char_is_npc(ch):
         return False  # so mobs don't get caught here
     if not (_cmd_is(g, cmd, "mail") or _cmd_is(g, cmd, "check") or _cmd_is(g, cmd, "receive")):
@@ -133,7 +134,7 @@ def postmaster(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str)
         return False
 
     mailman = me
-    assert isinstance(mailman, char_data)
+    assert isinstance(mailman, Character)
     if _cmd_is(g, cmd, "mail"):
         _postmaster_send_mail(g, ch, mailman, cmd, argument)
         return True
@@ -144,7 +145,7 @@ def postmaster(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str)
     return True
 
 
-def _postmaster_send_mail(g: GameWorld, ch: char_data, mailman: char_data, cmd: int, arg: str) -> None:
+def _postmaster_send_mail(g: GameWorld, ch: Character, mailman: Character, cmd: int, arg: str) -> None:
     if char_get_level(ch) < MIN_MAIL_LEVEL and char_get_admlevel(ch) < ADMLVL_IMMORT:
         buf = str_format("$n tells you, 'Sorry, you have to be level {:d} to send mail!'", MIN_MAIL_LEVEL)
         act(g, buf, False, mailman, None, ch, act_target(act_to.vict))
@@ -181,7 +182,7 @@ def _postmaster_send_mail(g: GameWorld, ch: char_data, mailman: char_data, cmd: 
     string_write(d, text_slot(d, "draft"), MAX_MAIL_SIZE, recipient)
 
 
-def _postmaster_check_mail(g: GameWorld, ch: char_data, mailman: char_data, cmd: int, arg: str) -> None:
+def _postmaster_check_mail(g: GameWorld, ch: Character, mailman: Character, cmd: int, arg: str) -> None:
     if has_mail(g, char_get_idnum(ch)):
         act(g, "$n tells you, 'You have mail waiting.'", False, mailman, None, ch, act_target(act_to.vict))
     else:
@@ -189,7 +190,7 @@ def _postmaster_check_mail(g: GameWorld, ch: char_data, mailman: char_data, cmd:
             act_target(act_to.vict))  # fmt: skip
 
 
-def _postmaster_receive_mail(g: GameWorld, ch: char_data, mailman: char_data | None, cmd: int, arg: str) -> None:
+def _postmaster_receive_mail(g: GameWorld, ch: Character, mailman: Character | None, cmd: int, arg: str) -> None:
     if not has_mail(g, char_get_idnum(ch)) and mailman is not None:
         act(g, "$n tells you, 'Sorry, you don't have any mail waiting.'", False, mailman, None, ch,
             act_target(act_to.vict))  # fmt: skip
@@ -229,7 +230,7 @@ def _postmaster_receive_mail(g: GameWorld, ch: char_data, mailman: char_data | N
             extract_obj(g, obj)
 
 
-def notify_if_playing(g: GameWorld, from_: char_data, recipient_id: int) -> None:
+def notify_if_playing(g: GameWorld, from_: Character, recipient_id: int) -> None:
     for d in each_desc(g):
         if (
             desc_is_playing(d)

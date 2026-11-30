@@ -20,6 +20,7 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from dbat.entities import Character
 from dbat.entities.flags import set_flag
 from dbat.harness import th
 from dbat.harness.cases import CaseExit, Tally, fork_case, read_transcripts
@@ -27,7 +28,7 @@ from dbat.harness.login import seed_for
 from dbat.harness.scene_run import Frame, run_setup
 from dbat.harness.scenes import Statement, load_entries
 from dbat.harness.techniques import entry_args
-from dbat.structs import GameWorld, char_data
+from dbat.structs import GameWorld
 
 __all__ = ["main", "run_shard"]
 
@@ -133,7 +134,7 @@ def _changed_files(original: str, out: list[str]) -> None:
         out.append(f"== gone {name}\n")
 
 
-def _builder(g: GameWorld, name: str, admlevel: int) -> char_data:
+def _builder(g: GameWorld, name: str, admlevel: int) -> Character:
     """A builder, who sees the whole of the game's log"""
     from dbat.consts import PrefFlag
 
@@ -144,7 +145,7 @@ def _builder(g: GameWorld, name: str, admlevel: int) -> char_data:
     return ch
 
 
-def _show_output(g: GameWorld, out: list[str], who: str, ch: char_data) -> None:
+def _show_output(g: GameWorld, out: list[str], who: str, ch: Character) -> None:
     """What ch has been sent since last time, and the state its connection is in"""
     d = ch.desc
     if d is None or not any(other is d for _, other in g.descriptors.visit()):
@@ -205,7 +206,7 @@ def _play_in(g: GameWorld, j: journey, own: str, out: list[str]) -> None:
     circle_srandom(g, seed_for(j.name))
     watcher = _builder(g, "Watcher", _option_value("ADMLVL_IMPL"))
     ch = _builder(g, "Builder", j.admlevel)
-    second: char_data | None = None
+    second: Character | None = None
     if j.setup is not None:
         run_setup(j.setup, Frame(g, ch, None, "olc", {}, "olc.grid"))
     th.th_take_output(g, ch)

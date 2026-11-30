@@ -6,11 +6,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from dbat.consts import LOG_BRF, AffFlag
+from dbat.entities import Character, Object, Room
 from dbat.entities.character_utils import char_get_name, char_is_npc
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_get_name
 from dbat.skills import Spell
-from dbat.structs import GameWorld, char_data, obj_data, room_data, script_data, trig_data
+from dbat.structs import GameWorld, Trigger, script_data
 from dbat.systems.fight import die
 from dbat.util.log import mudlog
 
@@ -20,7 +21,7 @@ if TYPE_CHECKING:
 __all__ = ["dg_door_apply", "dg_room_of_obj", "do_dg_affect", "do_dg_cast", "script_damage"]
 
 
-def dg_room_of_obj(g: GameWorld, obj: obj_data) -> room_data | None:
+def dg_room_of_obj(g: GameWorld, obj: Object) -> Room | None:
     """The room obj is in, or that its carrier, wearer or container is in."""
     from dbat.entities.room_utils import room_of
 
@@ -47,7 +48,7 @@ def _take_quote_piece(rest: str) -> tuple[str | None, str]:
     return rest[start:stop], rest[stop + 1 :]
 
 
-def do_dg_cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: trig_data, cmd: str) -> None:
+def do_dg_cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd: str) -> None:
     """Casts a spell; can be called by mobiles, objects and rooms, and no level check is required. A target must
     exist for the spell unless the spell is set to spell_target.ignore; group spells are not permitted. (Code
     borrowed from do_cast().)"""
@@ -67,17 +68,17 @@ def do_dg_cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: trig_d
     from dbat.systems.spell_parser import call_magic
     from dbat.util.args import take_arg
 
-    caster: char_data | None = None
-    tch: char_data | None = None
-    tobj: obj_data | None = None
-    caster_room: room_data | None = None
+    caster: Character | None = None
+    tch: Character | None = None
+    tobj: Object | None = None
+    caster_room: Room | None = None
     target = False
     victim: str | None = None  # the target's name, if anything follows the spell
 
     # need to get the caster or the room of the temporary caster
-    if isinstance(go, char_data):
+    if isinstance(go, Character):
         caster = go
-    elif isinstance(go, room_data):
+    elif isinstance(go, Room):
         caster_room = go
     else:
         caster_room = dg_room_of_obj(g, go)
@@ -137,9 +138,9 @@ def do_dg_cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: trig_d
             script_log(g, "dg_cast: Cannot load the caster mob!")
             return
         # set the caster's name to that of the object, or the gods....
-        if isinstance(go, obj_data):
+        if isinstance(go, Object):
             caster.short_descr = go.short_description
-        elif isinstance(go, room_data):
+        elif isinstance(go, Room):
             caster.short_descr = "The gods"
         assert caster_room is not None
         caster_room.people.add(caster.id)  # there, without char_to_room()'s side effects
@@ -154,7 +155,7 @@ _APPLY_TYPE = 1
 _AFFECT_TYPE = 2
 
 
-def do_dg_affect(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: trig_data, cmd: str) -> None:
+def do_dg_affect(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd: str) -> None:
     """Modifies an affection on the target: dg_affect <target> <property> <value> <duration>. An APPLY_x has an
     integer value, an AFF_x a boolean one; either way the duration must be positive."""
     from dbat.consts import NUM_APPLIES, apply_types
@@ -231,7 +232,7 @@ def do_dg_affect(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: trig
     affect_to_char(g, ch, af)
 
 
-def _send_char_pos(g: GameWorld, ch: char_data, dam: int) -> None:
+def _send_char_pos(g: GameWorld, ch: Character, dam: int) -> None:
     from dbat.consts import POS_DEAD, POS_INCAP, POS_MORTALLYW, POS_STUNNED, act_to
     from dbat.entities.character_utils import getCurPL, getEffMaxPL, send_to_char
     from dbat.net.messages import act, act_target
@@ -256,7 +257,7 @@ def _send_char_pos(g: GameWorld, ch: char_data, dam: int) -> None:
             send_to_char(g, ch, "@rYou wish that your wounds would stop BLEEDING so much!@n\r\n")
 
 
-def script_damage(g: GameWorld, vict: char_data, dam: int) -> None:
+def script_damage(g: GameWorld, vict: Character, dam: int) -> None:
     from dbat.consts import POS_DEAD, AdminFlag
     from dbat.entities.character_utils import decCurHealth, send_to_char
     from dbat.systems.fight import update_pos
@@ -275,7 +276,7 @@ def script_damage(g: GameWorld, vict: char_data, dam: int) -> None:
         die(g, vict, None)
 
 
-def dg_door_apply(g: GameWorld, rm: room_data, dir_: int, field: int, value: str) -> bool:
+def dg_door_apply(g: GameWorld, rm: Room, dir_: int, field: int, value: str) -> bool:
     """Sets field (an index into dg_door_fields) of exit dir_ of room rm to value, creating the exit first if needed;
     "purge" removes the exit. False if field is "room" and value is not a room vnum, so the caller can log it."""
     from dbat.entities.room_utils import room_of

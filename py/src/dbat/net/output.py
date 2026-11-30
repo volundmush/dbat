@@ -4,11 +4,12 @@
 from __future__ import annotations
 
 from dbat.consts import CON_PLAYING, LARGE_BUFSIZE, MAX_SOCK_BUF, SMALL_BUFSIZE, PrefFlag
+from dbat.entities import Character
 from dbat.entities.character_utils import char_is_npc
 from dbat.entities.flags import has_flag
 from dbat.io.files import encode
 from dbat.net.colour import colourize
-from dbat.structs import GameWorld, char_data, descriptor_data, output_buffer
+from dbat.structs import GameWorld, descriptor_data, output_buffer
 from dbat.util.formatting import str_format
 
 __all__ = ["process_output", "reset_output", "space", "write_to_descriptor", "write_to_output"]
@@ -21,7 +22,7 @@ def space(out: output_buffer) -> int:
     return (LARGE_BUFSIZE if out.large else SMALL_BUFSIZE) - 1 - len(out.text)
 
 
-def _color_on(g: GameWorld, ch: char_data) -> bool:
+def _color_on(g: GameWorld, ch: Character) -> bool:
     """COLOR_ON(): a player with the color preference."""
     ps = ch.player_specials
     return ps is not None and PrefFlag.COLOR in ps.pref

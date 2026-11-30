@@ -29,6 +29,7 @@ from dbat.db.objsave import Crash_crashsave
 from dbat.db.players.index import create_entry, save_player_index
 from dbat.db.players.pfile import save_char
 from dbat.dg.dg_event import event_init
+from dbat.entities import Character
 from dbat.entities.accessors import char_get_fighting
 from dbat.entities.character_utils import admin_set, char_get_level, char_get_name, getCurKI, getCurPL, getCurST
 from dbat.entities.characters import clear_char, init_char
@@ -41,7 +42,7 @@ from dbat.net.input import write_to_q
 from dbat.net.nanny import enter_player_game
 from dbat.races import Race
 from dbat.senseis import Sensei
-from dbat.structs import GameWorld, char_data, descriptor_data, player_special_data
+from dbat.structs import GameWorld, descriptor_data, player_special_data
 from dbat.systems.class_ import birth_age, do_start
 from dbat.util.formatting import str_format
 from dbat.util.log import set_logfile
@@ -195,14 +196,14 @@ def _new_test_descriptor(g: GameWorld) -> descriptor_data:
     return d
 
 
-def th_player(g: GameWorld, name: str, admlevel: int) -> char_data:
+def th_player(g: GameWorld, name: str, admlevel: int) -> Character:
     """Logs a new player in, the way character creation and the menus do."""
     return th_player_as(g, name, admlevel, Race.HUMAN, Sensei.ROSHI)
 
 
-def th_player_as(g: GameWorld, name: str, admlevel: int, race: Race, sensei: Sensei) -> char_data:
+def th_player_as(g: GameWorld, name: str, admlevel: int, race: Race, sensei: Sensei) -> Character:
     d = _new_test_descriptor(g)
-    ch = char_data()
+    ch = Character()
     clear_char(ch)
     ch.player_specials = player_special_data()
     ch.desc = d
@@ -225,7 +226,7 @@ def th_player_as(g: GameWorld, name: str, admlevel: int, race: Race, sensei: Sen
     return ch
 
 
-def th_type(g: GameWorld, ch: char_data, line: str) -> None:
+def th_type(g: GameWorld, ch: Character, line: str) -> None:
     """Queues a line of input for ch and runs it, as if it had just been typed."""
     d = ch.desc
     assert d is not None
@@ -309,7 +310,7 @@ def th_mask_script_context(text: str) -> str:
         at = end
 
 
-def th_output(ch: char_data) -> str:
+def th_output(ch: Character) -> str:
     """What ch has been sent since it was last taken, its script errors' context masked."""
     d = ch.desc
     assert d is not None
@@ -318,7 +319,7 @@ def th_output(ch: char_data) -> str:
     return desc_output(d)
 
 
-def th_take_output(g: GameWorld, ch: char_data) -> None:
+def th_take_output(g: GameWorld, ch: Character) -> None:
     assert ch.desc is not None
     desc_discard_output(g, ch.desc)
 
@@ -344,7 +345,7 @@ def _saved_text(text: str, full: bool) -> str:
     return str_format("{:d} bytes, hash {:x}\n", len(data), h)
 
 
-def th_write_case_record(g: GameWorld, chars: list[char_data], full: bool) -> str:
+def th_write_case_record(g: GameWorld, chars: list[Character], full: bool) -> str:
     """For a transcript of cases: the generator's state, what each of chars was sent, the files each saves (as a hash
     of each unless full), and who and what is in the fixture's rooms."""
     out = [str_format("rng {:d}\n", g.rng_seed)]
@@ -393,13 +394,13 @@ def th_flush_log() -> None:
         _logfile.flush()
 
 
-def th_existing_player(g: GameWorld, name: str) -> char_data | None:
+def th_existing_player(g: GameWorld, name: str) -> Character | None:
     """Logs in a copy of a player with a save file; None (the connection closed) if it can't be loaded."""
     from dbat.db.players.pfile import load_char
     from dbat.net.connection import close_socket
 
     d = _new_test_descriptor(g)
-    ch = char_data()
+    ch = Character()
     clear_char(ch)
     ch.player_specials = player_special_data()
     ch.desc = d

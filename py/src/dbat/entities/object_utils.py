@@ -20,6 +20,7 @@ from dbat.consts import (
     ExtraFlag,
     WearFlag,
 )
+from dbat.entities import Object
 from dbat.entities.accessors import (
     obj_get_in_room,
     obj_get_type_flag,
@@ -30,7 +31,7 @@ from dbat.entities.accessors import (
     obj_set_weight,
 )
 from dbat.entities.flags import set_flag
-from dbat.structs import GameWorld, extra_descr_data, obj_data, obj_spellbook_spell, obj_vnum
+from dbat.structs import GameWorld, extra_descr_data, obj_spellbook_spell, obj_vnum
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
@@ -62,11 +63,11 @@ _WEARABLE = (WearFlag.FINGER, WearFlag.NECK, WearFlag.BODY, WearFlag.HEAD, WearF
              WearFlag.WIELD, WearFlag.EYE, WearFlag.PACK, WearFlag.SH, WearFlag.EAR)  # fmt: skip
 
 
-def wearable_obj(obj: obj_data) -> bool:
+def wearable_obj(obj: Object) -> bool:
     return any(f in obj.wear_flags for f in _WEARABLE)
 
 
-def randomize_eq(g: GameWorld, obj: obj_data) -> None:
+def randomize_eq(g: GameWorld, obj: Object) -> None:
     """A mob's equipment's stat bonuses varied by a roll each, and maybe one or two added, and its slots."""
     if not wearable_obj(obj) or ExtraFlag.NORANDOM in obj.extra_flags:
         return
@@ -127,23 +128,23 @@ def randomize_eq(g: GameWorld, obj: obj_data) -> None:
         set_flag(obj, ExtraFlag.SLOT1, True)
 
 
-def obj_sana(obj: obj_data) -> str:
+def obj_sana(obj: Object) -> str:
     """The article for obj's name: "an" before a vowel (quirk: and for no name, where strchr() found its '\\0')."""
     first = obj.name[0] if obj.name else "\0"
     return "an" if first == "\0" or first in "aeiouAEIOU" else "a"
 
 
-def obj_get_sbinfo(obj: obj_data) -> list[obj_spellbook_spell] | None:
+def obj_get_sbinfo(obj: Object) -> list[obj_spellbook_spell] | None:
     return obj.sbinfo
 
 
-def obj_is_corpse(obj: obj_data) -> bool:
+def obj_is_corpse(obj: Object) -> bool:
     from dbat.consts import ITEM_CONTAINER, VAL_CONTAINER_CORPSE
 
     return obj.type_flag == ITEM_CONTAINER and obj.value[VAL_CONTAINER_CORPSE] == 1
 
 
-def obj_container_flags(obj: obj_data) -> ContainerFlag:
+def obj_container_flags(obj: Object) -> ContainerFlag:
     """VAL_CONTAINER_FLAGS's value as container flags."""
     from dbat.consts import VAL_CONTAINER_FLAGS
     from dbat.util.cint import uint32
@@ -179,7 +180,7 @@ def money_desc(amount: int) -> str:
     return next((desc for limit, desc in _PILES if amount <= limit), "an absolutely colossal mountain of zenni")
 
 
-def create_money(g: GameWorld, amount: int) -> obj_data | None:
+def create_money(g: GameWorld, amount: int) -> Object | None:
     """A pile of so much money, made from nothing (no prototype)."""
     from dbat.entities.objects import create_obj
 
@@ -225,7 +226,7 @@ def create_money(g: GameWorld, amount: int) -> obj_data | None:
     return obj
 
 
-def is_better(obj: obj_data, obj2: obj_data) -> bool:
+def is_better(obj: Object, obj2: Object) -> bool:
     """Whether obj is better armour (by its AC) or a better weapon (by its dice) than obj2."""
     value1 = value2 = 0
     if obj_get_type_flag(obj) == ITEM_ARMOR:
@@ -237,7 +238,7 @@ def is_better(obj: obj_data, obj2: obj_data) -> bool:
     return value1 > value2
 
 
-def obj_get_spec(g: GameWorld, obj: obj_data) -> object | None:
+def obj_get_spec(g: GameWorld, obj: Object) -> object | None:
     """The special procedure of obj's prototype, if it has one."""
     from dbat.entities.objects import obj_index_of, obj_proto_of
 
@@ -247,7 +248,7 @@ def obj_get_spec(g: GameWorld, obj: obj_data) -> object | None:
     return ix.func if ix is not None else None
 
 
-def obj_ex_description_slot(obj: obj_data) -> list[extra_descr_data]:
+def obj_ex_description_slot(obj: Object) -> list[extra_descr_data]:
     """The object's extra descriptions, the list itself."""
     return obj.ex_description
 

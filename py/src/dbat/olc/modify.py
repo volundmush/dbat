@@ -33,6 +33,7 @@ from dbat.consts import (
 )
 from dbat.db.boards import board_discard_message, locate_board, save_board
 from dbat.db.mail import notify_if_playing, store_mail
+from dbat.entities import Character
 from dbat.entities.accessors import char_get_idnum
 from dbat.entities.character_utils import (
     char_get_name,
@@ -46,7 +47,7 @@ from dbat.olc.improved_edit import improved_editor_execute
 from dbat.olc.session import olc_session
 from dbat.olc.tedit import news_string_cleanup
 from dbat.skills import UNUSED_LABEL, Skill, label_of
-from dbat.structs import GameWorld, char_data, descriptor_data, obj_vnum
+from dbat.structs import GameWorld, descriptor_data, obj_vnum
 from dbat.systems.search import get_char_vis, search_target
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
@@ -57,7 +58,7 @@ lazy from dbat.systems.guild import print_skills_by_type
 __all__ = ["do_skillset", "smash_tilde", "string_add", "string_edit_begin", "string_write", "text_slot"]
 
 
-def do_skillset(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_skillset(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     name, rest = take_arg(argument)
 
     if not name:  # no arguments. print an informative text

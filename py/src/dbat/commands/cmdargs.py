@@ -21,7 +21,8 @@ from dbat.systems.search import get_char_vis, get_obj_in_list_vis, get_player_vi
 
 if TYPE_CHECKING:
     from dbat.consts import FindFlag
-    from dbat.structs import GameWorld, char_data, obj_data
+    from dbat.entities import Character, Object
+    from dbat.structs import GameWorld
     from dbat.systems.search import search_target
 
 __all__ = ["Rejected", "find_carried", "find_char", "find_in_room", "find_inside", "find_player", "reject"]
@@ -34,7 +35,7 @@ class Rejected:
     why: str
 
 
-def reject(p: object, g: GameWorld, ch: char_data) -> TypeIs[Rejected]:
+def reject(p: object, g: GameWorld, ch: Character) -> TypeIs[Rejected]:
     """Sends ch the message, as it is, and returns True if p is one; returns False, saying nothing, if p is a value.
     (p comes first, unlike the C++'s reject(g, ch, p), since a type check can only narrow its first argument.)"""
     if not isinstance(p, Rejected):
@@ -47,26 +48,26 @@ def _found[T](it: T | None, why: str) -> T | Rejected:
     return Rejected(why) if it is None else it
 
 
-def find_carried(g: GameWorld, ch: char_data, word: search_target, why: str) -> obj_data | Rejected:
+def find_carried(g: GameWorld, ch: Character, word: search_target, why: str) -> Object | Rejected:
     """Something ch carries."""
     return _found(get_obj_in_list_vis(g, ch, word, char_get_inventory(ch)), why)
 
 
-def find_in_room(g: GameWorld, ch: char_data, word: search_target, why: str) -> obj_data | Rejected:
+def find_in_room(g: GameWorld, ch: Character, word: search_target, why: str) -> Object | Rejected:
     """Something ch sees in the room."""
     return _found(get_obj_in_list_vis(g, ch, word, room_contents_slot(g, char_get_in_room(ch)) or id_list()), why)
 
 
-def find_inside(g: GameWorld, ch: char_data, word: search_target, container: obj_data, why: str) -> obj_data | Rejected:
+def find_inside(g: GameWorld, ch: Character, word: search_target, container: Object, why: str) -> Object | Rejected:
     """Something ch sees inside the container."""
     return _found(get_obj_in_list_vis(g, ch, word, obj_get_contains(container)), why)
 
 
-def find_char(g: GameWorld, ch: char_data, word: search_target, where: FindFlag, why: str) -> char_data | Rejected:
+def find_char(g: GameWorld, ch: Character, word: search_target, where: FindFlag, why: str) -> Character | Rejected:
     """Someone ch can see, where find_flag.char_room or find_flag.char_world says."""
     return _found(get_char_vis(g, ch, word, where), why)
 
 
-def find_player(g: GameWorld, ch: char_data, word: search_target, where: FindFlag, why: str) -> char_data | Rejected:
+def find_player(g: GameWorld, ch: Character, word: search_target, where: FindFlag, why: str) -> Character | Rejected:
     """A player ch can see, where find_flag.char_room or find_flag.char_world says."""
     return _found(get_player_vis(g, ch, word, where), why)

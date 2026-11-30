@@ -42,12 +42,13 @@ from dbat.consts import (
     item_types,
     shop_default_msgs,
 )
+from dbat.entities import Shop, Zone
 from dbat.entities.character_utils import mob_index_of, mob_proto_of
 from dbat.io.reader import c_atol, fields, scan_float, scan_ints, text_reader
 from dbat.io.writer import text_writer
 from dbat.olc.genolc import genolc_zone_bottom, in_save_list, npc_msg_format_problem, remove_from_save_list
 from dbat.olc.genzon import create_world_index
-from dbat.structs import GameWorld, shop_buy_data, shop_data, zone_data
+from dbat.structs import GameWorld, shop_buy_data
 from dbat.util.cint import int32, uint16, uint32
 from dbat.util.ctype import is_digit, is_space
 from dbat.util.log import mud_log, mudlog
@@ -205,7 +206,7 @@ def _with_whom(text: str, first_slot: int, context: str, what: str) -> list[int]
 
 def _read_shop(g: GameWorld, reader: text_reader, vnum: shop_vnum) -> None:
     context = f"shop #{vnum.value:d} in shop file {reader.name}"
-    shop = shop_data()
+    shop = Shop()
     shop.vnum = vnum
 
     shop.producing = [obj_vnum(p.type) for p in _read_list(g, reader, vnum, LIST_PRODUCE, "an object it makes")]
@@ -284,7 +285,7 @@ def read_shop_file(g: GameWorld, reader: text_reader) -> None:
         _read_shop(g, reader, shop_vnum(n))
 
 
-def save_shops(g: GameWorld, zone: zone_data | None) -> bool:
+def save_shops(g: GameWorld, zone: Zone | None) -> bool:
     """Writes every shop of the zone to <zone>.shp; False, having logged why, if it couldn't."""
     if zone is None:
         mud_log("SYSERR: no zone given.")

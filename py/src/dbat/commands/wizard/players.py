@@ -50,6 +50,7 @@ from dbat.db.fileop import player_path
 from dbat.db.objsave import Crash_rentsave
 from dbat.db.players.accounts import readUserIndex
 from dbat.db.players.pfile import load_char, save_char
+from dbat.entities import Character
 from dbat.entities.accessors import (
     char_get_admlevel,
     char_get_aff_abils_cha,
@@ -152,7 +153,7 @@ from dbat.io.reader import fields, line_cursor, text_reader
 from dbat.io.writer import text_writer
 from dbat.net.accounts import reward_offline_user, save_account
 from dbat.net.messages import act, act_target, send_to_all
-from dbat.structs import GameWorld, char_data, player_special_data, room_vnum, zone_vnum
+from dbat.structs import GameWorld, player_special_data, room_vnum, zone_vnum
 from dbat.systems.class_ import level_exp, sensei_find
 from dbat.systems.local_limits import gain_exp_regardless, set_title
 from dbat.systems.races import race_find, racial_body_parts
@@ -197,7 +198,7 @@ def _onoff(a: bool) -> str:
     return "ON" if a else "OFF"
 
 
-def _print_lockout(g: GameWorld, ch: char_data) -> None:
+def _print_lockout(g: GameWorld, ch: Character) -> None:
     if char_is_npc(ch):
         return
 
@@ -227,7 +228,7 @@ def _print_lockout(g: GameWorld, ch: char_data) -> None:
     send_to_char(g, ch, buf)
 
 
-def _lock_write(g: GameWorld, ch: char_data, name: str) -> None:
+def _lock_write(g: GameWorld, ch: Character, name: str) -> None:
     """Locks name out, or lets them back in if they were"""
     capped = CAP(name)
 
@@ -279,7 +280,7 @@ def _lock_write(g: GameWorld, ch: char_data, name: str) -> None:
         mud_log("ERROR: could not save Lockout File, {}.", nn(path))
 
 
-def _perform_immort_invis(g: GameWorld, ch: char_data, level: int) -> None:
+def _perform_immort_invis(g: GameWorld, ch: Character, level: int) -> None:
     for tch in room_people(g, char_get_in_room(ch)):
         if tch is ch:
             continue
@@ -298,7 +299,7 @@ _SENIOR_IMMORTALS = ("Iovan", "Fahl", "Xyron", "Samael")
 
 
 @ported("do_approve")
-def do_approve(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_approve(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not arg:
@@ -315,7 +316,7 @@ def do_approve(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_reward")
-def do_reward(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_reward(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
 
@@ -330,7 +331,7 @@ def do_reward(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
         send_to_char(g, ch, "That is pointless don't you think? Try an amount higher than 0.\r\n")
         return
 
-    vict: char_data | None = None  # the last of the user's characters playing
+    vict: Character | None = None  # the last of the user's characters playing
     for k in each_desc(g):
         if (
             k.connected == CON_PLAYING
@@ -396,7 +397,7 @@ def do_reward(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_permission")
-def do_permission(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_permission(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
 
@@ -421,7 +422,7 @@ def do_permission(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: 
 
 
 @ported("do_interest")
-def do_interest(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_interest(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_get_admlevel(ch) < 5:
         send_to_char(g, ch, "Huh!?\r\n")
         return
@@ -434,7 +435,7 @@ def do_interest(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_hell")
-def do_hell(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_hell(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not arg:
@@ -462,7 +463,7 @@ def do_hell(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_advance")
-def do_advance(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_advance(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     name, rest = take_arg(argument)
     level, rest = take_arg(rest)
 
@@ -531,7 +532,7 @@ def do_advance(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_handout")
-def do_handout(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_handout(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_get_admlevel(ch) < 3:
         send_to_char(g, ch, "You can't do that.\r\n")
         return
@@ -552,7 +553,7 @@ def do_handout(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_restore")
-def do_restore(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_restore(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     buf, _ = take_arg(argument)
 
     if not buf:
@@ -578,12 +579,12 @@ def do_restore(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     log_imm_action(g, str_format("RESTORE: {} has restored {}.", char_get_name(ch), char_get_name(vict)))
 
 
-def perform_immort_vis(g: GameWorld, ch: char_data) -> None:
+def perform_immort_vis(g: GameWorld, ch: Character) -> None:
     char_set_invis_level(g, ch, 0)
 
 
 @ported("do_invis")
-def do_invis(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_invis(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         send_to_char(g, ch, "You can't do that!\r\n")
         return
@@ -604,14 +605,14 @@ def do_invis(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         _perform_immort_invis(g, ch, level)
 
 
-def _wiz_log_level(g: GameWorld, ch: char_data) -> int:
+def _wiz_log_level(g: GameWorld, ch: Character) -> int:
     return max(ADMLVL_GOD, char_get_invis_level(g, ch))
 
 
 # What each of the wizutil commands does to vict; False if nothing was done, and nothing is to be saved
 
 
-def _reroll(g: GameWorld, ch: char_data, vict: char_data) -> bool:
+def _reroll(g: GameWorld, ch: Character, vict: Character) -> bool:
     send_to_char(g, ch, "Rerolling is not possible at this time, bug Iovan about it...\r\n")
     mud_log("(GC) {} has rerolled {}.", char_get_name(ch), char_get_name(vict))
     send_to_char(g, ch, "New stats: Str {:d}, Int {:d}, Wis {:d}, Dex {:d}, Con {:d}, Cha {:d}\r\n", char_get_aff_abils_str(vict), char_get_aff_abils_intel(vict),
@@ -619,7 +620,7 @@ def _reroll(g: GameWorld, ch: char_data, vict: char_data) -> bool:
     return True
 
 
-def _pardon(g: GameWorld, ch: char_data, vict: char_data) -> bool:
+def _pardon(g: GameWorld, ch: Character, vict: Character) -> bool:
     if not has_flag(vict, PlayerFlag.THIEF) and not has_flag(vict, PlayerFlag.KILLER):
         send_to_char(g, ch, "Your victim is not flagged.\r\n")
         return False
@@ -631,7 +632,7 @@ def _pardon(g: GameWorld, ch: char_data, vict: char_data) -> bool:
     return True
 
 
-def _notitle(g: GameWorld, ch: char_data, vict: char_data) -> bool:
+def _notitle(g: GameWorld, ch: Character, vict: Character) -> bool:
     result = toggle_flag(vict, PlayerFlag.NOTITLE)
     mudlog(
         g,
@@ -647,7 +648,7 @@ def _notitle(g: GameWorld, ch: char_data, vict: char_data) -> bool:
     return True
 
 
-def _squelch(g: GameWorld, ch: char_data, vict: char_data) -> bool:
+def _squelch(g: GameWorld, ch: Character, vict: Character) -> bool:
     result = toggle_flag(vict, PlayerFlag.NOSHOUT)
     mudlog(
         g,
@@ -672,7 +673,7 @@ def _squelch(g: GameWorld, ch: char_data, vict: char_data) -> bool:
     return True
 
 
-def _freeze(g: GameWorld, ch: char_data, vict: char_data) -> bool:
+def _freeze(g: GameWorld, ch: Character, vict: Character) -> bool:
     refusal = ""
     if ch is vict:
         refusal = "Oh, yeah, THAT'S real smart...\r\n"
@@ -694,7 +695,7 @@ def _freeze(g: GameWorld, ch: char_data, vict: char_data) -> bool:
     return True
 
 
-def _thaw(g: GameWorld, ch: char_data, vict: char_data) -> bool:
+def _thaw(g: GameWorld, ch: Character, vict: Character) -> bool:
     if not has_flag(vict, PlayerFlag.FROZEN):
         send_to_char(g, ch, "Sorry, your victim is not morbidly encased in ice at the moment.\r\n")
         return False
@@ -716,7 +717,7 @@ def _thaw(g: GameWorld, ch: char_data, vict: char_data) -> bool:
     return True
 
 
-def _unaffect(g: GameWorld, ch: char_data, vict: char_data) -> bool:
+def _unaffect(g: GameWorld, ch: Character, vict: Character) -> bool:
     # quirk: the C++ tested the affects array's address, never null, so never says the victim has none
     while vict.affected:
         affect_remove(g, vict, vict.affected[0])
@@ -726,7 +727,7 @@ def _unaffect(g: GameWorld, ch: char_data, vict: char_data) -> bool:
     return True
 
 
-_WIZUTILS: dict[int, Callable[[GameWorld, char_data, char_data], bool]] = {
+_WIZUTILS: dict[int, Callable[[GameWorld, Character, Character], bool]] = {
     SCMD_REROLL: _reroll,
     SCMD_PARDON: _pardon,
     SCMD_NOTITLE: _notitle,
@@ -738,7 +739,7 @@ _WIZUTILS: dict[int, Callable[[GameWorld, char_data, char_data], bool]] = {
 
 
 @ported("do_wizutil")
-def do_wizutil(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_wizutil(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """General fn for wizcommands of the sort: cmd <player>"""
     arg, _ = take_arg(argument)
 
@@ -773,8 +774,8 @@ class _setting:
     """One set being done: who to whom, and the value as each kind of field reads it."""
 
     g: GameWorld
-    ch: char_data
-    vict: char_data
+    ch: Character
+    vict: Character
     val: str  # as typed
     field: str
     value: int  # a NUMBER field's
@@ -851,7 +852,7 @@ def _condition(condition: int) -> Callable[[_setting], bool]:
     return apply
 
 
-def _look(set_: Callable[[char_data, int], None], count: int) -> Callable[[_setting], bool]:
+def _look(set_: Callable[[Character, int], None], count: int) -> Callable[[_setting], bool]:
     """Looks from 0 to below count."""
 
     def apply(s: _setting) -> bool:
@@ -1034,7 +1035,7 @@ def _set_phase(s: _setting) -> bool:
 
 
 def _logged_set(
-    set_: Callable[[char_data, int], None],
+    set_: Callable[[Character, int], None],
     what: str,
     lo: int | None = None,
     hi: int | None = None,
@@ -1049,7 +1050,7 @@ def _logged_set(
     return apply
 
 
-def _quiet_set(set_: Callable[[char_data, int], None], lo: int, hi: int) -> Callable[[_setting], bool]:
+def _quiet_set(set_: Callable[[Character, int], None], lo: int, hi: int) -> Callable[[_setting], bool]:
     def apply(s: _setting) -> bool:
         set_(s.vict, s.clamp(lo, hi))
         return True
@@ -1057,7 +1058,7 @@ def _quiet_set(set_: Callable[[char_data, int], None], lo: int, hi: int) -> Call
     return apply
 
 
-def _done_set(set_: Callable[[char_data, int], None], lo: int, hi: int) -> Callable[[_setting], bool]:
+def _done_set(set_: Callable[[Character, int], None], lo: int, hi: int) -> Callable[[_setting], bool]:
     def apply(s: _setting) -> bool:
         set_(s.vict, s.clamp(lo, hi))
         return s.says("Done.\r\n", True)
@@ -1209,7 +1210,7 @@ def _strtoll(s: str) -> int:
     return max(-(2**63), min(2**63 - 1, v))
 
 
-def _perform_set(g: GameWorld, ch: char_data, vict: char_data, f: _set_field, val_arg: str) -> bool:
+def _perform_set(g: GameWorld, ch: Character, vict: Character, f: _set_field, val_arg: str) -> bool:
     # Check to make sure all the levels are correct
     if (
         char_get_admlevel(ch) != ADMLVL_IMPL
@@ -1249,7 +1250,7 @@ def _perform_set(g: GameWorld, ch: char_data, vict: char_data, f: _set_field, va
 
 
 @ported("do_set")
-def do_set(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_set(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     name, rest = take_word(argument)
     rest = skip_spaces(rest)
     is_file = is_player = False
@@ -1289,7 +1290,7 @@ def do_set(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) ->
         vict = found
     else:
         # try to load the player off disk
-        vict = char_data()
+        vict = Character()
         clear_char(vict)
         vict.player_specials = player_special_data()
         player_i = load_char(g, name, vict)
@@ -1317,7 +1318,7 @@ def do_set(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) ->
 
 
 @ported("do_chown")
-def do_chown(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_chown(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     buf2, rest = take_arg(argument)
     buf3, rest = take_arg(rest)
 

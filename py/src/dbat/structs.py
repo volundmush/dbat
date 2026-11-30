@@ -14,34 +14,25 @@ from dataclasses import dataclass, field
 
 from dbat.c_enum import c_enum
 from dbat.consts import (
-    AdminFlag,
     AffFlag,
-    BodyPart,
     ExitFlag,
-    ExtraFlag,
     HouseFlag,
-    MobFlag,
     PindexFlag,
     PlayerFlag,
     PrefFlag,
-    RoomFlag,
-    ShopFlag,
-    TradeFlag,
-    WearFlag,
-    ZoneFlag,
 )
 from dbat.dg.program import program
 from dbat.dg.vars import var_store
-from dbat.races import Race
 from dbat.registry import id_list, id_table, vnum_table
-from dbat.senseis import Sensei
 from dbat.skills import Ability, Skill
 from dbat.util.formatting import Char
 from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, room_vnum, shop_vnum, trig_vnum, zone_vnum
+lazy from dbat.entities import Character, Guild, Object, Room, Shop, Zone
 
 __all__ = [
     "SIZEOF",
     "GameWorld",
+    "Trigger",
     "abil_data",
     "account",
     "act_msgs",
@@ -56,7 +47,6 @@ __all__ = [
     "board_info",
     "board_memory",
     "board_msg",
-    "char_data",
     "chargen_draft",
     "command_info",
     "component_data",
@@ -73,7 +63,6 @@ __all__ = [
     "game_data",
     "game_operation",
     "gauntlet_mob",
-    "guild_data",
     "help_index_element",
     "house_control_file",
     "house_control_rec",
@@ -82,7 +71,6 @@ __all__ = [
     "mob_index_data",
     "mob_special_data",
     "obj_affected_type",
-    "obj_data",
     "obj_index_data",
     "obj_spellbook_spell",
     "output_buffer",
@@ -93,7 +81,6 @@ __all__ = [
     "q_element",
     "queue",
     "reset_com",
-    "room_data",
     "room_direction_data",
     "room_numbers",
     "run_result",
@@ -102,7 +89,6 @@ __all__ = [
     "script_memory",
     "script_owner",
     "shop_buy_data",
-    "shop_data",
     "skill_data",
     "social_messg",
     "stack_data",
@@ -111,13 +97,11 @@ __all__ = [
     "time_info_data",
     "transform_bonus",
     "transforms_available",
-    "trig_data",
     "trig_index_data",
     "txt_line",
     "txt_q",
     "wait_event_data",
     "weather_data",
-    "zone_data",
 ]
 
 # Each struct's sizeof() in the C++ (64-bit Linux), for the boot's logs of how much memory records take
@@ -141,7 +125,7 @@ SIZEOF: dict[str, int] = {
     "skill_data": 3,
     "player_special_data": 1632,
     "mob_special_data": 32,
-    "char_data": 1800,
+    "Character": 1800,
     "transform_bonus": 112,
     "transforms_available": 16,
     "weather_data": 16,
@@ -168,8 +152,8 @@ SIZEOF: dict[str, int] = {
     "q_element": 32,
     "script_owner": 16,
     "reset_com": 96,
-    "zone_data": 144,
-    "trig_data": 224,
+    "Zone": 144,
+    "Trigger": 224,
     "script_data": 64,
     "wait_event_data": 24,
     "script_memory": 48,
@@ -180,12 +164,12 @@ SIZEOF: dict[str, int] = {
     "attack_hit_type": 32,
     "help_index_element": 72,
     "room_direction_data": 136,
-    "room_data": 336,
-    "guild_data": 976,
+    "Room": 336,
+    "Guild": 976,
     "obj_spellbook_spell": 8,
-    "obj_data": 640,
+    "Object": 640,
     "shop_buy_data": 40,
-    "shop_data": 392,
+    "Shop": 392,
     "stack_data": 404,
     "house_control_rec": 216,
     "house_control_file": 32,
@@ -440,186 +424,6 @@ class mob_special_data:
 
 
 @dataclass(slots=True, eq=False)
-class char_data:
-    """dbat/characters.hpp"""
-
-    id: int = 0
-    idnum: int = 0
-    pfilepos: int = 0
-    nr: mob_vnum | None = mob_vnum(0)
-    in_room: room_vnum | None = room_vnum(0)
-    was_in_room: room_vnum | None = room_vnum(0)
-    wait: int = 0
-    name: str = ""
-    short_descr: str = ""
-    long_descr: str = ""
-    description: str = ""
-    title: str = ""
-    size: int = 0
-    sex: int = 0
-    race: Race = Race.HUMAN
-    sensei: Sensei = Sensei.ROSHI
-    admlevel: int = 0
-    admflags: AdminFlag = field(default_factory=lambda: AdminFlag(0))
-    hometown: room_vnum | None = room_vnum(0)
-    time: time_data = field(default_factory=lambda: time_data())
-    weight: int = 0
-    height: int = 0
-    alignment: int = 0
-    hairl: int = 0
-    hairs: int = 0
-    hairc: int = 0
-    skin: int = 0
-    eye: int = 0
-    distfea: int = 0
-    aura: int = 0
-    feature: str = ""
-    rdisplay: str = ""
-    voice: str = ""
-    real_abils: abil_data = field(default_factory=lambda: abil_data())
-    aff_abils: abil_data = field(default_factory=lambda: abil_data())
-    player_specials: player_special_data | None = None
-    mob_specials: mob_special_data = field(default_factory=lambda: mob_special_data())
-    affected: list[affected_type] = field(default_factory=lambda: [])
-    equipment: list[obj_data | None] = field(default_factory=lambda: [None] * 23)
-    carrying: id_list = field(default_factory=lambda: id_list())
-    carry_weight: int = 0
-    carry_items: int = 0
-    desc: descriptor_data | None = None
-    loguser: str = ""
-    proto_script: list[trig_vnum] = field(default_factory=lambda: [])
-    script: script_data | None = None
-    memory: script_memory | None = None
-    followers: id_list = field(default_factory=lambda: id_list())
-    master_uid: int = 0
-    master_id: int = 0
-    fighting_uid: int = 0
-    position: int = 0
-    timer: int = 0
-    sits_uid: int = 0
-    blocks_uid: int = 0
-    blocked_uid: int = 0
-    absorbing_uid: int = 0
-    absorbby_uid: int = 0
-    defender_uid: int = 0
-    defending_uid: int = 0
-    poisonby_uid: int = 0
-    grap: int = 0
-    grappling_uid: int = 0
-    grappled_uid: int = 0
-    skill_slots: int = 0
-    forgeting: Skill | None = None  # the skill being forgotten
-    forgetcount: int = 0
-    mob_flags: MobFlag = field(default_factory=lambda: MobFlag(0))
-    affected_by: AffFlag = field(default_factory=lambda: AffFlag(0))
-    song: int = 0
-    powerattack: int = 0
-    combatexpertise: int = 0
-    gold: int = 0
-    bank_gold: int = 0
-    lastint: int = 0
-    level: int = 0
-    exp: int = 0
-    upgrade: int = 0
-    race_level: int = 0
-    level_adj: int = 0
-    basepl: int = 0
-    baseki: int = 0
-    basest: int = 0
-    max_mana: int = 0
-    max_hit: int = 0
-    max_move: int = 0
-    max_ki: int = 0
-    health: float = 0.0
-    energy: float = 0.0
-    stamina: float = 0.0
-    life: float = 0.0
-    suppression: int = 0
-    charge: int = 0
-    chargeto: int = 0
-    barrier: int = 0
-    boosts: int = 0
-    altitude: int = 0
-    spam: int = 0
-    lastpl: int = 0
-    lboard: list[int] = field(default_factory=lambda: [0] * 5)
-    absorbs: int = 0
-    ingestLearned: int = 0
-    sleeptime: int = 0
-    foodr: int = 0
-    overf: bool = False
-    tail_growth: int = 0
-    rage_meter: int = 0
-    fury: int = 0
-    listenroom: room_vnum | None = room_vnum(0)
-    eavesdir: int = 0
-    arenawatch: int = 0
-    drag_uid: int = 0
-    dragged_uid: int = 0
-    mindlink_uid: int = 0
-    lasthit: int = 0
-    limbs: list[int] = field(default_factory=lambda: [0] * 4)
-    limb_condition: list[int] = field(default_factory=lambda: [0] * 4)
-    bodyparts: BodyPart = field(default_factory=lambda: BodyPart(0))
-    rewtime: int = 0
-    genome: list[int] = field(default_factory=lambda: [0] * 2)
-    rp: int = 0
-    trp: int = 0
-    rbank: int = 0
-    combo: int = 0
-    lastattack: int = 0
-    combhits: int = 0
-    ping: int = 0
-    radar1: room_vnum | None = room_vnum(0)
-    radar2: room_vnum | None = room_vnum(0)
-    radar3: room_vnum | None = room_vnum(0)
-    starphase: int = 0
-    mimic: Race | None = None  # the race a hoshijin mimics
-    ccpoints: int = 0
-    negcount: int = 0
-    bonuses: list[int] = field(default_factory=lambda: [0] * 52)
-    choice: int = 0
-    cooldown: int = 0
-    backstabcool: int = 0
-    con_cooldown: int = 0
-    con_sdcooldown: int = 0
-    gooptime: int = 0
-    death_type: int = 0
-    dcount: int = 0
-    droom: room_vnum | None = room_vnum(0)
-    deathtime: int = 0
-    moltexp: int = 0
-    moltlevel: int = 0
-    majinizer: int = 0
-    majinize: int = 0
-    speedboost: int = 0
-    armor_last: int = 0
-    accuracy: int = 0
-    armor: int = 0
-    transclass: int = 0
-    transcost: list[int] = field(default_factory=lambda: [0] * 6)
-    kaioken: int = 0
-    accuracy_mod: int = 0
-    fishstate: int = 0
-    temp_prompt: str = ""
-    personality: int = 0
-    combine: int = 0
-    linker: bool = False
-    throws: int = 0
-    lifeperc: int = 0
-    mobcharge: int = 0
-    preference: int = 0
-    aggtimer: int = 0
-    blesslvl: int = 0
-    lifebonus: int = 0
-    asb: int = 0
-    regen: int = 0
-    original_uid: int = 0
-    clones: int = 0
-    relax_count: int = 0
-
-
-@dataclass(slots=True, eq=False)
 class transform_bonus:
     """dbat/transformations.hpp"""
 
@@ -752,8 +556,8 @@ class descriptor_data:
     history: list[str] = field(default_factory=lambda: [""] * 5)
     history_pos: int = 0
     input: txt_q = field(default_factory=lambda: txt_q())
-    character: char_data | None = None
-    original: char_data | None = None
+    character: Character | None = None
+    original: Character | None = None
     snooping: descriptor_data | None = None
     snoop_by: descriptor_data | None = None
     olc: object | None = None  # std::unique_ptr<olc_session>
@@ -980,25 +784,7 @@ class reset_com:
 
 
 @dataclass(slots=True, eq=False)
-class zone_data:
-    """dbat/zones.hpp"""
-
-    number: zone_vnum = zone_vnum(0)
-    name: str = ""
-    builders: str = ""
-    lifespan: int = 0
-    age: int = 0
-    bot: int = 0
-    top: int = 0
-    reset_mode: int = 0
-    min_level: int = 0
-    max_level: int = 0
-    zone_flags: ZoneFlag = field(default_factory=lambda: ZoneFlag(0))
-    cmd: list[reset_com] = field(default_factory=lambda: [])
-
-
-@dataclass(slots=True, eq=False)
-class trig_data:
+class Trigger:
     """dbat/dg_scripts.hpp"""
 
     index: trig_index_data | None = None
@@ -1014,7 +800,7 @@ class trig_data:
     wait_event: event | None = None
     purged: bool = False
     var_list: var_store = field(default_factory=lambda: var_store())
-    next: trig_data | None = None
+    next: Trigger | None = None
     id: int = 0
     extracted: bool = False
     owner_gone: bool = False
@@ -1025,7 +811,7 @@ class script_data:
     """dbat/dg_scripts.hpp"""
 
     types: int = 0
-    trig_list: trig_data | None = None
+    trig_list: Trigger | None = None
     global_vars: var_store = field(default_factory=lambda: var_store())
     purged: bool = False
     context: int = 0
@@ -1135,48 +921,6 @@ class room_direction_data:
 
 
 @dataclass(slots=True, eq=False)
-class room_data:
-    """dbat/rooms.hpp"""
-
-    number: room_vnum = room_vnum(0)
-    zone: zone_data | None = None
-    sector_type: int = 0
-    name: str = ""
-    description: str = ""
-    ex_description: list[extra_descr_data] = field(default_factory=lambda: [])
-    dir_option: list[room_direction_data | None] = field(default_factory=lambda: [None] * 12)
-    room_flags: RoomFlag = field(default_factory=lambda: RoomFlag(0))
-    proto_script: list[trig_vnum] = field(default_factory=lambda: [])
-    script: script_data | None = None
-    light: int = 0
-    func: object | None = None
-    contents: id_list = field(default_factory=lambda: id_list())
-    people: id_list = field(default_factory=lambda: id_list())
-    timed: int = 0
-    dmg: int = 0
-    gravity: int = 0
-    geffect: int = 0
-
-
-@dataclass(slots=True, eq=False)
-class guild_data:
-    """dbat/guild.hpp"""
-
-    vnum: guild_vnum = guild_vnum(0)
-    skills: list[bool] = field(default_factory=lambda: [False] * 600)
-    charge: float = 0.0
-    no_such_skill: str = ""
-    not_enough_gold: str = ""
-    minlvl: int = 0
-    gm: mob_vnum | None = mob_vnum(0)
-    with_who: TradeFlag = field(default_factory=lambda: TradeFlag(0))
-    open: int = 0
-    close: int = 0
-    func: object | None = None
-    feats: list[bool] = field(default_factory=lambda: [False] * 252)
-
-
-@dataclass(slots=True, eq=False)
 class obj_spellbook_spell:
     """dbat/objects.hpp"""
 
@@ -1185,97 +929,11 @@ class obj_spellbook_spell:
 
 
 @dataclass(slots=True, eq=False)
-class obj_data:
-    """dbat/objects.hpp"""
-
-    item_number: obj_vnum | None = obj_vnum(0)
-    in_room: room_vnum | None = room_vnum(0)
-    room_loaded: room_vnum | None = room_vnum(0)
-    value: list[int] = field(default_factory=lambda: [0] * 16)
-    type_flag: int = 0
-    level: int = 0
-    wear_flags: WearFlag = field(default_factory=lambda: WearFlag(0))
-    extra_flags: ExtraFlag = field(default_factory=lambda: ExtraFlag(0))
-    weight: int = 0
-    cost: int = 0
-    timer: int = 0
-    bitvector: AffFlag = field(default_factory=lambda: AffFlag(0))
-    size: int = 0
-    affected: list[obj_affected_type] = field(default_factory=lambda: [obj_affected_type() for _ in range(6)])
-    name: str = ""
-    description: str = ""
-    short_description: str = ""
-    action_description: str = ""
-    ex_description: list[extra_descr_data] = field(default_factory=lambda: [])
-    carried_by: char_data | None = None
-    worn_by: char_data | None = None
-    worn_on: int = 0
-    in_obj: obj_data | None = None
-    contains: id_list = field(default_factory=lambda: id_list())
-    id: int = 0
-    generation: int = 0
-    unique_id: int = 0
-    proto_script: list[trig_vnum] = field(default_factory=lambda: [])
-    script: script_data | None = None
-    sitting_uid: int = 0
-    scoutfreq: int = 0
-    lload: int = 0
-    healcharge: int = 0
-    kicharge: int = 0
-    kitype: Skill | None = None  # the ki attack that made it
-    user_uid: int = 0
-    target_uid: int = 0
-    distance: int = 0
-    foob: int = 0
-    aucter: int = 0
-    curBidder: int = 0
-    aucTime: int = 0
-    bid: int = 0
-    startbid: int = 0
-    auctname: str = ""
-    posttype: int = 0
-    posted_to_uid: int = 0
-    fellow_wall_uid: int = 0
-    cost_per_day: int = 0
-    sbinfo: list[obj_spellbook_spell] | None = None
-
-
-@dataclass(slots=True, eq=False)
 class shop_buy_data:
     """dbat/shop.hpp"""
 
     type: int = 0
     keywords: str = ""
-
-
-@dataclass(slots=True, eq=False)
-class shop_data:
-    """dbat/shop.hpp"""
-
-    vnum: shop_vnum = shop_vnum(0)
-    producing: list[obj_vnum] = field(default_factory=lambda: [])
-    profit_buy: float = 0.0
-    profit_sell: float = 0.0
-    type: list[shop_buy_data] = field(default_factory=lambda: [])
-    no_such_item1: str = ""
-    no_such_item2: str = ""
-    missing_cash1: str = ""
-    missing_cash2: str = ""
-    do_not_buy: str = ""
-    message_buy: str = ""
-    message_sell: str = ""
-    temper1: int = 0
-    bitvector: ShopFlag = field(default_factory=lambda: ShopFlag(0))
-    keeper: mob_vnum | None = mob_vnum(0)
-    with_who: TradeFlag = field(default_factory=lambda: TradeFlag(0))
-    in_room: list[room_vnum] = field(default_factory=lambda: [])
-    open1: int = 0
-    open2: int = 0
-    close1: int = 0
-    close2: int = 0
-    bankAccount: int = 0
-    lastsort: int = 0
-    func: object | None = None
 
 
 @dataclass(slots=True, eq=False)
@@ -1348,34 +1006,32 @@ class save_list_data:
 class GameWorld:
     """dbat/game_world.hpp"""
 
-    rooms: vnum_table[room_vnum, room_data] = field(default_factory=lambda: vnum_table[room_vnum, room_data](room_data))
-    characters: id_table[char_data] = field(default_factory=lambda: id_table[char_data]())
-    objects: id_table[obj_data] = field(default_factory=lambda: id_table[obj_data]())
-    extracted_objects: list[obj_data | None] = field(default_factory=lambda: [])
-    affect_list: id_table[char_data] = field(default_factory=lambda: id_table[char_data]())
-    combat_list: id_table[char_data] = field(default_factory=lambda: id_table[char_data]())
+    rooms: vnum_table[room_vnum, Room] = field(default_factory=lambda: vnum_table[room_vnum, Room](Room))
+    characters: id_table[Character] = field(default_factory=lambda: id_table[Character]())
+    objects: id_table[Object] = field(default_factory=lambda: id_table[Object]())
+    extracted_objects: list[Object | None] = field(default_factory=lambda: [])
+    affect_list: id_table[Character] = field(default_factory=lambda: id_table[Character]())
+    combat_list: id_table[Character] = field(default_factory=lambda: id_table[Character]())
     mob_index: vnum_table[mob_vnum, mob_index_data] = field(
         default_factory=lambda: vnum_table[mob_vnum, mob_index_data](mob_index_data)
     )
-    mob_proto: vnum_table[mob_vnum, char_data] = field(
-        default_factory=lambda: vnum_table[mob_vnum, char_data](char_data)
+    mob_proto: vnum_table[mob_vnum, Character] = field(
+        default_factory=lambda: vnum_table[mob_vnum, Character](Character)
     )
     max_mob_id: int = 0
     obj_index: vnum_table[obj_vnum, obj_index_data] = field(
         default_factory=lambda: vnum_table[obj_vnum, obj_index_data](obj_index_data)
     )
-    obj_proto: vnum_table[obj_vnum, obj_data] = field(default_factory=lambda: vnum_table[obj_vnum, obj_data](obj_data))
+    obj_proto: vnum_table[obj_vnum, Object] = field(default_factory=lambda: vnum_table[obj_vnum, Object](Object))
     max_obj_id: int = 0
     obj_unique_hash_pools: object | None = None
     mob_specials_used: int = 0
     number_of_assassins: int = 0
     xap_objs: bool = False
-    zones: vnum_table[zone_vnum, zone_data] = field(default_factory=lambda: vnum_table[zone_vnum, zone_data](zone_data))
+    zones: vnum_table[zone_vnum, Zone] = field(default_factory=lambda: vnum_table[zone_vnum, Zone](Zone))
     reset_q: list[zone_vnum] = field(default_factory=lambda: [])
-    shops: vnum_table[shop_vnum, shop_data] = field(default_factory=lambda: vnum_table[shop_vnum, shop_data](shop_data))
-    guilds: vnum_table[guild_vnum, guild_data] = field(
-        default_factory=lambda: vnum_table[guild_vnum, guild_data](guild_data)
-    )
+    shops: vnum_table[shop_vnum, Shop] = field(default_factory=lambda: vnum_table[shop_vnum, Shop](Shop))
+    guilds: vnum_table[guild_vnum, Guild] = field(default_factory=lambda: vnum_table[guild_vnum, Guild](Guild))
     cmd_say: int = 0
     cmd_tell: int = 0
     cmd_emote: int = 0
@@ -1384,9 +1040,9 @@ class GameWorld:
     trig_index: vnum_table[trig_vnum, trig_index_data] = field(
         default_factory=lambda: vnum_table[trig_vnum, trig_index_data](trig_index_data)
     )
-    triggers: id_table[trig_data] = field(default_factory=lambda: id_table[trig_data]())
+    triggers: id_table[Trigger] = field(default_factory=lambda: id_table[Trigger]())
     max_trig_id: int = 0
-    extracted_triggers: list[trig_data | None] = field(default_factory=lambda: [])
+    extracted_triggers: list[Trigger | None] = field(default_factory=lambda: [])
     dg_ctx: dg_run_ctx = field(default_factory=lambda: dg_run_ctx())
     dg_owner_purged: bool = False
     dg_eval_depth: int = 0
@@ -1579,7 +1235,7 @@ class obj_index_data:
     vnum: obj_vnum = obj_vnum(0)
     number: int = 0
     func: object | None = None
-    proto: trig_data | None = None
+    proto: Trigger | None = None
 
 
 @dataclass(slots=True, eq=False)
@@ -1589,7 +1245,7 @@ class mob_index_data:
     vnum: mob_vnum = mob_vnum(0)
     number: int = 0
     func: object | None = None
-    proto: trig_data | None = None
+    proto: Trigger | None = None
 
 
 @dataclass(slots=True, eq=False)
@@ -1599,4 +1255,4 @@ class trig_index_data:
     vnum: trig_vnum = trig_vnum(0)
     number: int = 0
     func: object | None = None
-    proto: trig_data | None = None
+    proto: Trigger | None = None

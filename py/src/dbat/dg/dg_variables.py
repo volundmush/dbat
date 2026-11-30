@@ -22,7 +22,8 @@ if TYPE_CHECKING:
     from dbat.dg.dg_db_scripts import owner_ptr
     from dbat.dg.expr import text_template, var_ref
     from dbat.dg.vars import variable
-    from dbat.structs import GameWorld, char_data, obj_data, room_data, script_data, trig_data
+    from dbat.entities import Character, Object, Room
+    from dbat.structs import GameWorld, Trigger, script_data
 
 __all__ = ["add_var", "find_replacement", "plain_variable", "render", "var_subst"]
 
@@ -131,7 +132,7 @@ _COMMAND_NAMES = (
 )
 
 
-def _find_variable(sc: script_data | None, trig: trig_data | None, var: str) -> variable | None:
+def _find_variable(sc: script_data | None, trig: Trigger | None, var: str) -> variable | None:
     """The variable var: the trigger's own, or else the script's global seen from its context."""
     vd = trig.var_list.find(var) if trig is not None else None  # X.global() has no trigger
     if vd is None and sc is not None:  # some waits once came here with no script
@@ -141,11 +142,11 @@ def _find_variable(sc: script_data | None, trig: trig_data | None, var: str) -> 
 
 def _owner_room(g: GameWorld, go: owner_ptr):
     from dbat.dg.errors import obj_room
-    from dbat.structs import char_data, obj_data
+    from dbat.entities import Character, Object
 
-    if isinstance(go, char_data):
+    if isinstance(go, Character):
         return go.in_room
-    if isinstance(go, obj_data):
+    if isinstance(go, Object):
         return obj_room(go)
     return go.number
 
@@ -154,19 +155,19 @@ def _random_char(g: GameWorld, go: owner_ptr) -> str:
     """%random.char%: someone in the owner's room, a mob choosing only among those it sees."""
     from dbat.dg.dg_find import uid_text
     from dbat.dg.dg_triggers import dg_gods, valid_dg_target
+    from dbat.entities import Character
     from dbat.entities.accessors import char_by_id
     from dbat.entities.character_utils import char_can_see
-    from dbat.structs import char_data
     from dbat.util.rng import rand_number
 
-    chosen: char_data | None = None
+    chosen: Character | None = None
     count = 0
     room = g.rooms.find(r) if (r := _owner_room(g, go)) is not None else None
     for id_ in room.people.ids() if room is not None else []:
         who = char_by_id(g, id_)
         if who is None:
             continue
-        if isinstance(go, char_data):
+        if isinstance(go, Character):
             if who is go or not valid_dg_target(g, who, dg_gods.allow) or not char_can_see(g, go, who):
                 continue
         elif not valid_dg_target(g, who, dg_gods.allow):
@@ -253,12 +254,12 @@ def _special(name: str, g: GameWorld, go: owner_ptr, field: str, subfield: str) 
     return None
 
 
-def _find_by_name(g: GameWorld, go: owner_ptr, name: str) -> char_data | obj_data | room_data | None:
+def _find_by_name(g: GameWorld, go: owner_ptr, name: str) -> Character | Object | Room | None:
     """What a script owned by go finds by name: as a mob would, as an object would, or as a room would."""
     from dbat.dg import dg_find as F
-    from dbat.structs import char_data, obj_data
+    from dbat.entities import Character, Object
 
-    if isinstance(go, char_data):
+    if isinstance(go, Character):
         room = g.rooms.find(go.in_room) if go.in_room is not None else None
         for found in (
             lambda: F.get_object_in_equip(g, go, name),
@@ -273,16 +274,16 @@ def _find_by_name(g: GameWorld, go: owner_ptr, name: str) -> char_data | obj_dat
             if what is not None:
                 return what
         return None
-    if isinstance(go, obj_data):
+    if isinstance(go, Object):
         return F.get_char_by_obj(g, go, name) or F.get_obj_by_obj(g, go, name) or F.get_room(g, name)
     return F.get_char_by_room(g, go, name) or F.get_obj_by_room(g, go, name) or F.get_room(g, name)
 
 
-def find_replacement(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: trig_data | None, type_: int,
+def find_replacement(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger | None, type_: int,
                      var: str, field: str, subfield: str) -> str:  # fmt: skip
     """The value of var.field(subfield); type_ is go's trigger type."""
     from dbat.dg.fields import char_field, field_query, obj_field, room_field
-    from dbat.structs import char_data, obj_data
+    from dbat.entities import Character, Object
     from dbat.util.stringutils import str_eq_nocase
 
     if not field:
@@ -290,7 +291,7 @@ def find_replacement(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: 
 
     q = field_query(g, go, trig, type_, field, subfield)
     vd = _find_variable(sc, trig, var)
-    what: char_data | obj_data | room_data | None = None
+    what: Character | Object | Room | None = None
     if vd is not None:
         what = _find_by_name(g, go, _until_nul(vd.value))
     elif str_eq_nocase(var, "self"):
@@ -311,14 +312,14 @@ def find_replacement(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: 
             if str_eq_nocase(field, name):
                 return get(vd.value, subfield)
 
-    if isinstance(what, char_data):
+    if isinstance(what, Character):
         return char_field(q, what)
-    if isinstance(what, obj_data):
+    if isinstance(what, Object):
         return obj_field(q, what)
     return room_field(q, what)
 
 
-def plain_variable(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: trig_data | None, type_: int,
+def plain_variable(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger | None, type_: int,
                    var: str) -> str:  # fmt: skip
     """The value of a variable named var that has no field, as the script sc, of trigger type type_, sees it."""
     from dbat.consts import ROOM_ID_BASE
@@ -341,7 +342,7 @@ def plain_variable(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: tr
     return ""
 
 
-def _look_up(g: GameWorld, r: var_ref, go: owner_ptr, sc: script_data | None, trig: trig_data | None) -> str:
+def _look_up(g: GameWorld, r: var_ref, go: owner_ptr, sc: script_data | None, trig: Trigger | None) -> str:
     """The value of the variable r names, looking up a chain (%x.y.z%) a link at a time (see dbat.dg.expr)."""
     from dbat.dg.dg_db_scripts import owner_type
     from dbat.dg.dg_scripts import process_eval
@@ -361,7 +362,7 @@ def _look_up(g: GameWorld, r: var_ref, go: owner_ptr, sc: script_data | None, tr
     return find_replacement(g, go, sc, trig, owner_type(go), var, field, subfield)
 
 
-def render(g: GameWorld, t: text_template, go: owner_ptr, sc: script_data | None, trig: trig_data | None) -> str:
+def render(g: GameWorld, t: text_template, go: owner_ptr, sc: script_data | None, trig: Trigger | None) -> str:
     """t with its variables' values, up to the length of a command line: once that is full, nothing more is looked
     up."""
     from dbat.consts import MAX_INPUT_LENGTH
@@ -378,7 +379,7 @@ def render(g: GameWorld, t: text_template, go: owner_ptr, sc: script_data | None
     return out[:max_len]
 
 
-def var_subst(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: trig_data | None, text: str) -> str:
+def var_subst(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger | None, text: str) -> str:
     """text with its variables' values, compiled and substituted as a command line is."""
     from dbat.dg.expr import compile_template
 

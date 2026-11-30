@@ -22,6 +22,7 @@ from dbat.consts import (
     MobFlag,
     act_to,
 )
+from dbat.entities import Character, Object
 from dbat.entities.accessors import (
     char_get_bonuses,
     char_get_defender,
@@ -55,7 +56,7 @@ from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_get_dmg, room_set_dmg
 from dbat.net.messages import act, act_msgs, act_target, act_triple, send_to_room
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data, obj_data
+from dbat.structs import GameWorld
 from dbat.systems.combat import (
     calc_critical,
     check_def,
@@ -125,12 +126,12 @@ class ki_shot:
     """An attack being made, as the hooks see it."""
 
     g: GameWorld
-    ch: char_data
+    ch: Character
     attack: ki_attack
     attperc: float = 0.0
     minimum: float = 0.0
-    vict: char_data | None = None
-    obj: obj_data | None = None
+    vict: Character | None = None
+    obj: Object | None = None
     skill: int = 0  # init_skill()'s roll
     dmg: int = 0
     pl_before: int = 0  # the victim's power level before a hit landed
@@ -237,7 +238,7 @@ def _hit_msgs(atk: ki_attack, where: int) -> act_msgs:
     return atk.hits[where - 1] if where - 1 < len(atk.hits) else _NO_MSGS
 
 
-def _holds_sword(g: GameWorld, ch: char_data) -> bool:
+def _holds_sword(g: GameWorld, ch: Character) -> bool:
     """A sword technique needs a sword: false, saying so, if ch isn't wielding one"""
     weapon = char_get_equipment(ch, WEAR_WIELD1)
     if weapon is None:
@@ -522,12 +523,12 @@ def ki_refund(s: ki_shot, share: float) -> None:
         incCurKI(s.g, s.ch, int((getMaxKI(s.g, s.ch) * s.attperc) * 0.05), True)
 
 
-def charge_share(g: GameWorld, ch: char_data) -> float:
+def charge_share(g: GameWorld, ch: Character) -> float:
     """What share of their max ki ch has charged."""
     return ch.charge / getMaxKI(g, ch)
 
 
-def perform_ki_attack(g: GameWorld, ch: char_data, argument: str, attack: ki_attack) -> None:
+def perform_ki_attack(g: GameWorld, ch: Character, argument: str, attack: ki_attack) -> None:
     s = ki_shot(g, ch, attack, attack.attperc, attack.minimum)
     arg, rest = take_arg(argument)
     arg2, _ = take_arg(rest)

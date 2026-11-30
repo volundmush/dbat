@@ -17,12 +17,12 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from dbat.entities import Character
 from dbat.harness import th
 from dbat.harness.cases import CaseExit, Tally, fork_case, read_transcripts
 from dbat.harness.scene_run import Frame, run_setup
 from dbat.harness.scenes import Statement, load_entries
 from dbat.harness.techniques import entry_args
-from dbat.structs import char_data
 
 __all__ = ["main", "run_shard"]
 
@@ -93,13 +93,13 @@ def run_shard(transcript: str, shard: int, shards: int, only: str | None) -> Tal
     g = th.th_boot_at(TRANSCRIPT_TIME)
     try:
 
-        def place(ch: char_data, vnum: room_vnum) -> None:
+        def place(ch: Character, vnum: room_vnum) -> None:
             char_from_room(g, ch)
             char_to_room(g, ch, vnum)
 
         victim = th.th_player(g, "Victim", ADMLVL_NONE)
         place(victim, room_vnum(301))
-        players: list[char_data] = []
+        players: list[Character] = []
         for i, level in enumerate(gr.levels):
             ch = th.th_player(g, f"Tester{chr(ord('A') + i)}", level)
             place(ch, room_vnum(301))
@@ -111,7 +111,7 @@ def run_shard(transcript: str, shard: int, shards: int, only: str | None) -> Tal
         for ch in chars:
             th.th_take_output(g, ch)  # what logging in sent them
 
-        def play_case(out: list[str], ch: char_data, state: int, line: str, seed: int) -> None:
+        def play_case(out: list[str], ch: Character, state: int, line: str, seed: int) -> None:
             circle_srandom(g, seed)
             run_setup(gr.states[state].setup, Frame(g, ch, victim, "", {}, "commands.grid"))
             th.th_type(g, ch, line)

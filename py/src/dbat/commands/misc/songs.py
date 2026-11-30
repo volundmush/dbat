@@ -24,6 +24,7 @@ from dbat.consts import (
     AffFlag,
     act_to,
 )
+from dbat.entities import Character
 from dbat.entities.accessors import (
     char_get_barrier,
     char_get_in_room,
@@ -55,7 +56,7 @@ from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import char_from_room, char_to_room
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data, obj_vnum, room_vnum
+from dbat.structs import GameWorld, obj_vnum, room_vnum
 from dbat.util.args import take_arg
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice
@@ -64,7 +65,7 @@ from dbat.util.stringutils import str_eq_nocase
 __all__ = ["do_song", "grouped_with", "handle_songs"]
 
 
-def grouped_with(g: GameWorld, ch: char_data, vict: char_data) -> bool:
+def grouped_with(g: GameWorld, ch: Character, vict: Character) -> bool:
     """Whether ch and vict are in a group together."""
     if not has_flag(ch, AffFlag.GROUP) or not has_flag(vict, AffFlag.GROUP):
         return False
@@ -114,7 +115,7 @@ def _song_name(song: int) -> str:
     }.get(song, "Teleportation Melody")
 
 
-def _held_instrument(g: GameWorld, ch: char_data) -> obj_vnum | None:
+def _held_instrument(g: GameWorld, ch: Character) -> obj_vnum | None:
     """The vnum of the last ocarina ch carries, if any"""
     instrument = None
     for obj in char_inventory(g, ch):
@@ -124,7 +125,7 @@ def _held_instrument(g: GameWorld, ch: char_data) -> obj_vnum | None:
     return instrument
 
 
-def _out_of_ki(g: GameWorld, ch: char_data) -> bool:
+def _out_of_ki(g: GameWorld, ch: Character) -> bool:
     """The song stops when ch's ki runs out"""
     if getCurKI(g, ch) > 0:
         return False
@@ -143,7 +144,7 @@ _LIMBS = (
 )
 
 
-def _play_safety(g: GameWorld, ch: char_data, vict: char_data, skill: int) -> None:
+def _play_safety(g: GameWorld, ch: Character, vict: Character, skill: int) -> None:
     if vict is not ch:
         act(
             g,
@@ -189,7 +190,7 @@ def _play_safety(g: GameWorld, ch: char_data, vict: char_data, skill: int) -> No
     decCurKI(g, ch, int((getMaxKI(g, ch) * 0.0003) + skill), 0)
 
 
-def _play_shadow_stitch(g: GameWorld, ch: char_data, vict: char_data, skill: int) -> None:
+def _play_shadow_stitch(g: GameWorld, ch: Character, vict: Character, skill: int) -> None:
     act_triple(
         g,
         act_msgs(
@@ -209,7 +210,7 @@ def _play_shadow_stitch(g: GameWorld, ch: char_data, vict: char_data, skill: int
         assign_affect(g, vict, AffFlag.SHADOW_STITCH, Skill.MYSTIC_MUSIC, -1, 0, 0, 0, 0, 0, -2)
 
 
-def _play_shielding(g: GameWorld, ch: char_data, vict: char_data, skill: int) -> None:
+def _play_shielding(g: GameWorld, ch: Character, vict: Character, skill: int) -> None:
     if vict is not ch:
         act(
             g,
@@ -256,7 +257,7 @@ def _play_shielding(g: GameWorld, ch: char_data, vict: char_data, skill: int) ->
     decCurKI(g, ch, getPercentOfMaxKI(g, ch, 0.02) + skill, 0)
 
 
-def _teleport_listener(g: GameWorld, ch: char_data, vict: char_data, to: _destination) -> None:
+def _teleport_listener(g: GameWorld, ch: Character, vict: Character, to: _destination) -> None:
     act_triple(
         g,
         act_msgs(
@@ -273,7 +274,7 @@ def _teleport_listener(g: GameWorld, ch: char_data, vict: char_data, to: _destin
     char_to_room(g, vict, room_vnum(to.room))
 
 
-def _resolve_song(g: GameWorld, ch: char_data) -> None:
+def _resolve_song(g: GameWorld, ch: Character) -> None:
     """One verse of ch's song, played to everyone in the room"""
     diceroll = axion_dice(g, 0)
     skill = char_get_skill(ch, Skill.MYSTIC_MUSIC)
@@ -395,7 +396,7 @@ def handle_songs(g: GameWorld) -> None:
 
 
 @ported("do_song")
-def do_song(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_song(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if not char_get_skill(ch, Skill.MYSTIC_MUSIC):
         send_to_char(g, ch, "You do not know how to play mystical music.\r\n")
         return

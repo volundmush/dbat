@@ -30,6 +30,7 @@ from dbat.consts import (
 from dbat.db.fileop import player_path
 from dbat.db.players.accounts import readUserIndex
 from dbat.db.players.pfile import save_char
+from dbat.entities import Character, Object
 from dbat.entities.accessors import (
     char_get_desc,
     char_get_in_room,
@@ -89,7 +90,7 @@ from dbat.net.accounts import reward_offline_user, save_account
 from dbat.net.messages import act, act_msgs, act_target, act_triple, send_to_room
 from dbat.races import Race
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data, obj_data
+from dbat.structs import GameWorld
 from dbat.systems.search import search_target
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
@@ -120,7 +121,7 @@ __all__ = [
 
 
 @ported("do_mimic")
-def do_mimic(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_mimic(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         return
 
@@ -226,7 +227,7 @@ def do_mimic(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_kyodaika")
-def do_kyodaika(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_kyodaika(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         return
     if ch.race is not Race.NAMEK:
@@ -263,7 +264,7 @@ def do_kyodaika(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_table")
-def do_table(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_table(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
 
@@ -282,7 +283,7 @@ def do_table(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     send_to_char(g, ch, "{}", obj_get_action_description(card))
 
 
-def _at_duel_table(g: GameWorld, ch: char_data) -> bool:
+def _at_duel_table(g: GameWorld, ch: Character) -> bool:
     """Whether ch sits at one of the official duel tables."""
     sits = char_get_sits(g, ch)
     if sits is None:
@@ -294,16 +295,16 @@ def _at_duel_table(g: GameWorld, ch: char_data) -> bool:
     return True
 
 
-def _card_case(g: GameWorld, ch: char_data) -> obj_data | Rejected:
+def _card_case(g: GameWorld, ch: Character) -> Object | Rejected:
     return find_carried(g, ch, search_target("case"), "You don't have a case.\r\n")
 
 
-def _is_card(obj: obj_data) -> bool:
+def _is_card(obj: Object) -> bool:
     return has_flag(obj, ExtraFlag.ANTI_HIEROPHANT)
 
 
 @ported("do_draw")
-def do_draw(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_draw(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if not _at_duel_table(g, ch):
         return
     box = _card_case(g, ch)
@@ -321,7 +322,7 @@ def do_draw(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_shuffle")
-def do_shuffle(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_shuffle(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if not _at_duel_table(g, ch):
         return
     box = _card_case(g, ch)
@@ -355,7 +356,7 @@ def do_shuffle(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_hand")
-def do_hand(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_hand(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
     count = 0
 
@@ -395,7 +396,7 @@ def do_hand(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_post")
-def do_post(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_post(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
 
@@ -446,7 +447,7 @@ def do_post(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_play")
-def do_play(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_play(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     sits = char_get_sits(g, ch)
     if (
         char_get_position(ch) != POS_SITTING
@@ -467,7 +468,7 @@ def do_play(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
     # the seat's own table, 4 vnums below it: the last one in the room
     table_vnum = obj_vnum(raw_or_none(obj_get_vnum(g, sits)) - 4)
-    table: obj_data | None = None
+    table: Object | None = None
     for obj in room_contents(g, char_get_in_room(ch)):
         if obj_get_vnum(g, obj) == table_vnum:
             table = obj
@@ -481,7 +482,7 @@ def do_play(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     obj_to_obj(g, card, table)
 
 
-def _nickname_ship(g: GameWorld, ch: char_data, nick: str) -> None:
+def _nickname_ship(g: GameWorld, ch: Character, nick: str) -> None:
     ship = next(
         (
             o
@@ -509,7 +510,7 @@ def _nickname_ship(g: GameWorld, ch: char_data, nick: str) -> None:
 
 
 @ported("do_nickname")
-def do_nickname(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_nickname(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Nickname an object"""
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
@@ -519,7 +520,7 @@ def do_nickname(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
         send_to_char(g, ch, "Syntax: nickname ship (nickname)\n")
         return
     ship = str_eq_nocase(arg, "ship")
-    item: obj_data | Rejected = Rejected("")
+    item: Object | Rejected = Rejected("")
     if not ship:
         item = find_carried(g, ch, search_target(arg), "You don't have that item to nickname.\r\n")
         if reject(item, g, ch):
@@ -556,7 +557,7 @@ _SHOWOFF = act_msgs(
 
 
 @ported("do_showoff")
-def do_showoff(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_showoff(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
 
@@ -575,7 +576,7 @@ def do_showoff(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     show_obj_to_char(g, obj, vict, SHOW_OBJ_ACTION)
 
 
-def introCreate(ch: char_data) -> None:
+def introCreate(ch: Character) -> None:
     path = player_path(INTRO_FILE, char_get_name(ch))
     if path is None:
         return
@@ -585,7 +586,7 @@ def introCreate(ch: char_data) -> None:
         mud_log("ERROR: could not save user, {}, to filename, {}.", char_get_name(ch), path)
 
 
-def readIntro(ch: char_data, vict: char_data | None) -> int:
+def readIntro(ch: Character, vict: Character | None) -> int:
     """Whether ch knows vict by name (1, and always for an NPC), doesn't (0), or has no introductions file (2)."""
     if vict is None:
         return 0
@@ -610,7 +611,7 @@ def readIntro(ch: char_data, vict: char_data | None) -> int:
     return 1 if known else 0
 
 
-def _introWrite(ch: char_data, vict: char_data, name: str) -> None:
+def _introWrite(ch: Character, vict: Character, name: str) -> None:
     """vict added to ch's introductions as name, in place of any naming of vict there already."""
     known: list[tuple[str, str]] = []  # each name, and what ch calls them
 
@@ -655,7 +656,7 @@ _DUBBED = act_msgs(
 
 
 @ported("do_intro")
-def do_intro(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_intro(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         return
 
@@ -704,7 +705,7 @@ def do_intro(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_rptrans")
-def do_rptrans(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_rptrans(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
 
@@ -723,7 +724,7 @@ def do_rptrans(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
         return
 
     # the user's character in the game, the last if there are more
-    vict: char_data | None = None
+    vict: Character | None = None
     for k in each_desc(g):
         if k.connected == CON_PLAYING and not char_is_npc(nn(k.character)) and str_eq_nocase(k.acct.user, arg):
             vict = k.character
@@ -755,7 +756,7 @@ def do_rptrans(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_rdisplay")
-def do_rdisplay(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_rdisplay(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         return
 

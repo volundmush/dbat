@@ -19,12 +19,13 @@ from dbat.consts import (
     ZON_PREFIX,
     ZoneFlag,
 )
+from dbat.entities import Zone
 from dbat.entities.room_utils import room_of
 from dbat.io.load_error import load_error
 from dbat.io.reader import scan_ints, text_reader
 from dbat.io.writer import replace_file, text_writer
 from dbat.olc.genolc import add_to_save_list
-from dbat.structs import Char, GameWorld, reset_com, room_vnum, zone_data
+from dbat.structs import Char, GameWorld, reset_com, room_vnum
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.vnum import raw_or_none, vnum, zone_vnum
@@ -75,7 +76,7 @@ def create_world_index(g: GameWorld, znum: zone_vnum, type_: str) -> None:
     newfile.commit()  # out with the old, in with the new
 
 
-def find_zone_by_thing(g: GameWorld, vnum: int | vnum | None) -> zone_data | None:
+def find_zone_by_thing(g: GameWorld, vnum: int | vnum | None) -> Zone | None:
     """The first zone, in vnum order, whose range holds vnum (a room's, an object's or a mob's); None for none."""
     n = raw_or_none(vnum) if not isinstance(vnum, int) else vnum
     for _, zone in g.zones.visit():  # no snapshot: nothing changes the zones meanwhile
@@ -104,7 +105,7 @@ def add_cmd_to_list(cmds: list[reset_com], newcmd: reset_com, pos: int) -> None:
     cmds.insert(pos, copy)
 
 
-def new_command(zone: zone_data, pos: int) -> bool:
+def new_command(zone: Zone, pos: int) -> bool:
     """Error check user input and then add new (blank) command"""
     subcmd = count_commands(zone.cmd)  # Error check to ensure users hasn't given too large an index
     if pos < 0 or pos > subcmd:
@@ -113,7 +114,7 @@ def new_command(zone: zone_data, pos: int) -> bool:
     return True
 
 
-def delete_zone_command(zone: zone_data, pos: int) -> None:
+def delete_zone_command(zone: Zone, pos: int) -> None:
     """Error check user input and then remove command"""
     subcmd = count_commands(zone.cmd)
     if pos < 0 or pos >= subcmd:
@@ -121,7 +122,7 @@ def delete_zone_command(zone: zone_data, pos: int) -> None:
     del zone.cmd[pos]
 
 
-def remove_room_zone_commands(g: GameWorld, zone: zone_data, room_num: room_vnum) -> None:
+def remove_room_zone_commands(g: GameWorld, zone: Zone, room_num: room_vnum) -> None:
     """Delete all entries in zone_table that relate to this room so we can add all the ones we have in their place."""
     subcmd = 0
     cmd_room = room_vnum(-2)
@@ -136,7 +137,7 @@ def remove_room_zone_commands(g: GameWorld, zone: zone_data, room_num: room_vnum
             subcmd += 1
 
 
-def create_new_zone(g: GameWorld, vzone_num: zone_vnum, bottom: room_vnum, top: room_vnum) -> zone_data | str:
+def create_new_zone(g: GameWorld, vzone_num: zone_vnum, bottom: room_vnum, top: room_vnum) -> Zone | str:
     """A new zone, its world files and their index entries; or, as a str, why not."""
     if vzone_num.value < 0:
         return "You can't make negative zones.\r\n"

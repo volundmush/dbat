@@ -58,6 +58,7 @@ from dbat.db.fileop import player_path
 from dbat.db.players.object_records import bag_rows, read_object_records, record_kind, write_object_record
 from dbat.db.players.pfile import save_char
 from dbat.dg.dg_lookup import obj_by_id
+from dbat.entities import Character, Object
 from dbat.entities.accessors import (
     char_get_bank_gold,
     char_get_equipment,
@@ -88,7 +89,7 @@ from dbat.io.paths import why_unreadable
 from dbat.io.reader import fields, line_cursor, text_reader
 from dbat.io.writer import text_writer
 from dbat.registry import id_list
-from dbat.structs import GameWorld, char_data, obj_data
+from dbat.structs import GameWorld
 from dbat.systems.class_ import invalid_class
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -152,7 +153,7 @@ def open_rent_file(name: str, doing: str, number: int) -> tuple[text_reader | No
         return None, path
 
 
-def Crash_write_safe_file(g: GameWorld, ch: char_data, rentcode: int, cost: int, save_type: str) -> bool:
+def Crash_write_safe_file(g: GameWorld, ch: Character, rentcode: int, cost: int, save_type: str) -> bool:
     path = player_path(NEW_OBJ_FILES, char_get_name(ch))
     if path is None:
         mud_log("SYSERR: {}:{:d}: get_filename failed for {} of {}", "objsave.cpp", 0, save_type, char_get_name(ch))
@@ -179,7 +180,7 @@ def Crash_write_safe_file(g: GameWorld, ch: char_data, rentcode: int, cost: int,
     return out.commit()
 
 
-def delete_inv_backup(ch: char_data) -> None:
+def delete_inv_backup(ch: Character) -> None:
     path = player_path(NEW_OBJ_FILES, char_get_name(ch))
     if path is None:
         return
@@ -218,7 +219,7 @@ _WEAR_FITS: dict[int, WearFlag | None] = {
 }
 
 
-def auto_equip(g: GameWorld, ch: char_data, obj: obj_data, location: int) -> None:
+def auto_equip(g: GameWorld, ch: Character, obj: Object, location: int) -> None:
     # Lots of checks...
     if location > 0:  # Was wearing it.
         j = location - 1
@@ -270,7 +271,7 @@ def Crash_delete_file(name: str) -> bool:
     return True
 
 
-def Crash_delete_crashfile(ch: char_data) -> bool:
+def Crash_delete_crashfile(ch: Character) -> bool:
     file, _ = open_rent_file(char_get_name(ch), "checking for crash file", 3)
     if file is None:
         return False
@@ -312,7 +313,7 @@ def update_obj_file(g: GameWorld) -> None:
             Crash_clean_file(g, g.player_table[i].name)
 
 
-def Crash_save(g: GameWorld, obj: obj_data | None, out: text_writer, location: int) -> None:
+def Crash_save(g: GameWorld, obj: Object | None, out: text_writer, location: int) -> None:
     """Saves obj after what it contains, taking their weight off the containers until Crash_restore_weight()."""
     if obj is None:
         return
@@ -330,7 +331,7 @@ def Crash_save_list(g: GameWorld, list_: id_list, out: text_writer, location: in
         Crash_save(g, obj_by_id(g, id_), out, location)
 
 
-def Crash_restore_weight(g: GameWorld, obj: obj_data | None) -> None:
+def Crash_restore_weight(g: GameWorld, obj: Object | None) -> None:
     if obj is not None:
         Crash_restore_weight_list(g, obj_get_contains(obj))
         outer = obj_get_in_obj(obj)
@@ -343,14 +344,14 @@ def Crash_restore_weight_list(g: GameWorld, list_: id_list) -> None:
         Crash_restore_weight(g, obj_by_id(g, id_))
 
 
-def Crash_crashsave(g: GameWorld, ch: char_data) -> None:
+def Crash_crashsave(g: GameWorld, ch: Character) -> None:
     if char_is_npc(ch):
         return
     if Crash_write_safe_file(g, ch, RENT_CRASH, 0, "crashsave"):
         set_flag(ch, PlayerFlag.CRASH, False)
 
 
-def Crash_load(g: GameWorld, ch: char_data) -> int:
+def Crash_load(g: GameWorld, ch: Character) -> int:
     """Loads ch's objects from their rent file (or its backup, if it can't be read): 1 if they have none, -1 if
     neither could be read, else whether they should be charged for them (0) or not (1)."""
     path = player_path(NEW_OBJ_FILES, char_get_name(ch))
@@ -425,7 +426,7 @@ _RENT_MESSAGES = {
 }
 
 
-def Crash_load_file(g: GameWorld, ch: char_data, file: text_reader) -> int:
+def Crash_load_file(g: GameWorld, ch: Character, file: text_reader) -> int:
     in_ = line_cursor(file)
     in_.next()
     orig_rent_code = read_rent_header(in_.line, 0).rentcode
@@ -444,7 +445,7 @@ def Crash_load_file(g: GameWorld, ch: char_data, file: text_reader) -> int:
     rows = bag_rows(g, ch, None)
     num_objs = 0
 
-    def loaded(temp: obj_data, locate: int) -> None:
+    def loaded(temp: Object, locate: int) -> None:
         nonlocal num_objs
         num_objs += 1
         check_unique_id(g, temp)
@@ -480,7 +481,7 @@ def Crash_load_file(g: GameWorld, ch: char_data, file: text_reader) -> int:
     return orig_rent_code not in (RENT_RENTED, RENT_CRYO)
 
 
-def _Crash_is_unrentable(obj: obj_data | None) -> bool:
+def _Crash_is_unrentable(obj: Object | None) -> bool:
     if obj is None:
         return False
     return (
@@ -495,7 +496,7 @@ def _Crash_extract_from(g: GameWorld, ids: list[int], unrentable_only: bool) -> 
     does: every one's contents first, in order, then the objects from the last back (all, or the unrentable)."""
     from dbat.entities.extract import extract_obj
 
-    objs: list[obj_data | None] = []
+    objs: list[Object | None] = []
     for id_ in ids:
         obj = obj_by_id(g, id_)
         if obj is not None:
@@ -506,7 +507,7 @@ def _Crash_extract_from(g: GameWorld, ids: list[int], unrentable_only: bool) -> 
             extract_obj(g, obj)
 
 
-def _Crash_extract_objs(g: GameWorld, obj: obj_data | None) -> None:
+def _Crash_extract_objs(g: GameWorld, obj: Object | None) -> None:
     """Extracts obj after what it contains."""
     from dbat.entities.extract import extract_obj
 
@@ -515,7 +516,7 @@ def _Crash_extract_objs(g: GameWorld, obj: obj_data | None) -> None:
         extract_obj(g, obj)
 
 
-def _Crash_extract_norents(g: GameWorld, obj: obj_data | None) -> None:
+def _Crash_extract_norents(g: GameWorld, obj: Object | None) -> None:
     from dbat.entities.extract import extract_obj
 
     if obj is not None:
@@ -524,7 +525,7 @@ def _Crash_extract_norents(g: GameWorld, obj: obj_data | None) -> None:
             extract_obj(g, obj)
 
 
-def _Crash_extract_norent_eq(g: GameWorld, ch: char_data) -> None:
+def _Crash_extract_norent_eq(g: GameWorld, ch: Character) -> None:
     from dbat.entities.relocate import obj_to_char, unequip_char
 
     for j in range(NUM_WEARS):
@@ -537,7 +538,7 @@ def _Crash_extract_norent_eq(g: GameWorld, ch: char_data) -> None:
             _Crash_extract_norents(g, worn)
 
 
-def Crash_rentsave(g: GameWorld, ch: char_data, cost: int) -> None:
+def Crash_rentsave(g: GameWorld, ch: Character, cost: int) -> None:
     """ch's things saved as they rent (or quit), the unrentable thrown away first, and then all taken from the game."""
     if char_is_npc(ch):
         return
@@ -551,7 +552,7 @@ def Crash_rentsave(g: GameWorld, ch: char_data, cost: int) -> None:
     _Crash_extract_from(g, ch.carrying.ids(), False)
 
 
-def Crash_listrent(g: GameWorld, ch: char_data, name: str) -> None:
+def Crash_listrent(g: GameWorld, ch: Character, name: str) -> None:
     """What name's rent file holds (show rent): its kind, then each object and what it costs."""
     from dbat.entities.extract import extract_obj
 

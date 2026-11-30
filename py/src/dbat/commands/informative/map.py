@@ -36,20 +36,21 @@ from dbat.consts import (
     ExitFlag,
     act_to,
 )
+from dbat.entities import Character
 from dbat.entities.character_utils import char_get_exit, send_to_char
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_get_dir_option, room_of, room_sect, room_sunken
 from dbat.net.messages import act, act_msgs, act_target
 from dbat.races import Race
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data
+from dbat.structs import GameWorld
 from dbat.util.formatting import str_format
 from dbat.vnum import room_vnum
 
 __all__ = ["do_map", "do_scan", "gen_map", "search_in_direction", "search_room"]
 
 
-def _terrain_bonus(g: GameWorld, ch: char_data) -> float:
+def _terrain_bonus(g: GameWorld, ch: Character) -> float:
     """The terrain bonus for search_room - Iovan 12/16/2012."""
     from dbat.consts import RoomFlag
 
@@ -74,7 +75,7 @@ _FOUND_HIDING = act_msgs("@YYou find @y$N@Y hiding nearby!@n", "@y$n@Y has found
                          "@y$n@Y has found @y$N's@Y hiding spot!@n", True)  # fmt: skip
 
 
-def search_room(g: GameWorld, ch: char_data) -> None:
+def search_room(g: GameWorld, ch: Character) -> None:
     """Finding hidden people in a room with search - Iovan 12/16/2012. (perc and prob are ints: each step with a
     decimal in it is truncated, as C++ stores it.)"""
     from dbat import consts as c
@@ -187,7 +188,7 @@ def _map_draw_room(g: GameWorld, area: list[list[str]], x: int, y: int, rnum: ro
 
 
 @ported("do_map")
-def do_map(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_map(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     gen_map(g, ch, 1)
 
 
@@ -211,13 +212,13 @@ _MAP_KEY = (
 )
 
 
-def _exit_visible(g: GameWorld, ch: char_data, dir_: int) -> bool:
+def _exit_visible(g: GameWorld, ch: Character, dir_: int) -> bool:
     exit_ = char_get_exit(g, ch, dir_)
     return exit_ is not None and ExitFlag.SECRET not in exit_.exit_info
 
 
 def _exit_mark(
-    g: GameWorld, ch: char_data, dir_: int, shut: str, open_: str, shut_flag: ExitFlag = ExitFlag.CLOSED
+    g: GameWorld, ch: Character, dir_: int, shut: str, open_: str, shut_flag: ExitFlag = ExitFlag.CLOSED
 ) -> str:
     """An exit's mark beside the small map: shut, open, or blank where there's none to see."""
     if not _exit_visible(g, ch, dir_):
@@ -227,7 +228,7 @@ def _exit_mark(
     return shut if shut_flag in exit_.exit_info else open_
 
 
-def _exits_beside(g: GameWorld, ch: char_data, i: int, line: str) -> str:
+def _exits_beside(g: GameWorld, ch: Character, i: int, line: str) -> str:
     """The exits beside line i of the small map."""
     if i == 2:
         return str_format("@w       @w|{}@w|           {}", _exit_mark(g, ch, NORTH, " @rN ", " @CN "), line)
@@ -251,7 +252,7 @@ def _exits_beside(g: GameWorld, ch: char_data, i: int, line: str) -> str:
     return str_format("@w       @w|{}@w|           {}", _exit_mark(g, ch, SOUTH, " @rS ", " @CS "), line)
 
 
-def gen_map(g: GameWorld, ch: char_data, num: int) -> None:
+def gen_map(g: GameWorld, ch: Character, num: int) -> None:
     from dbat.util.stringutils import search_replace
 
     if num == 1:
@@ -302,7 +303,7 @@ def gen_map(g: GameWorld, ch: char_data, num: int) -> None:
         send_to_char(g, ch, "@D                ---------@w\r\n")
 
 
-def _scan_room(g: GameWorld, ch: char_data, room: room_vnum | None, far: str, direction: str) -> None:
+def _scan_room(g: GameWorld, ch: Character, room: room_vnum | None, far: str, direction: str) -> None:
     """What ch sees of a room scanned: its name, what's in it, and its lava."""
     from dbat.commands.informative.show import list_char_to_char, list_obj_to_char
     from dbat.consts import SHOW_OBJ_LONG
@@ -329,7 +330,7 @@ _DIRNAMES = ("North", "East", "South", "West", "Up", "Down", "Northwest", "North
 
 
 @ported("do_scan")
-def do_scan(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_scan(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.consts import ADMLVL_IMMORT, POS_SLEEPING, AffFlag, PlayerFlag
     from dbat.entities.character_utils import (
         char_can_go,
@@ -374,7 +375,7 @@ def do_scan(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     send_to_char(g, ch, "@w-----------------------------------------@n\r\n")
 
 
-def search_in_direction(g: GameWorld, ch: char_data, dir_: int) -> None:
+def search_in_direction(g: GameWorld, ch: Character, dir_: int) -> None:
     from dbat.entities.character_utils import char_get_skill
     from dbat.util.stringutils import fname
 

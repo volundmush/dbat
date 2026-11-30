@@ -54,13 +54,14 @@ from dbat.db.world.load_rules import (
     suntzu_weapon_types,
 )
 from dbat.dg.dg_db_scripts import dg_attach_proto_trigger
+from dbat.entities import Object, Zone
 from dbat.entities.affect import affect_checked_specific
 from dbat.entities.objects import clear_object, obj_make_sbinfo
 from dbat.io.reader import ascii_flags, fields, scan_ints, text_reader
 from dbat.io.writer import text_writer
 from dbat.olc.genolc import flag_letters, genolc_zone_bottom, in_save_list, remove_from_save_list
 from dbat.olc.genzon import create_world_index
-from dbat.structs import GameWorld, extra_descr_data, obj_affected_type, obj_data, zone_data
+from dbat.structs import GameWorld, extra_descr_data, obj_affected_type
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import CAP
 from dbat.vnum import obj_vnum, raw_or_none
@@ -72,7 +73,7 @@ __all__ = ["read_object_file", "save_objects"]
 # spells' table (mag_assign_spells(), P2g), so until then those checks aren't made: they only log.
 
 
-def _check_object_level(obj: obj_data, val: int) -> bool:
+def _check_object_level(obj: Object, val: int) -> bool:
     if obj.value[val] >= 0:
         return False
     mud_log("SYSERR: Object #{:d} ({}) has out of range level #{:d}.", raw_or_none(obj.item_number),
@@ -80,7 +81,7 @@ def _check_object_level(obj: obj_data, val: int) -> bool:
     return True
 
 
-def _check_object(obj: obj_data) -> None:
+def _check_object(obj: Object) -> None:
     vnum = raw_or_none(obj.item_number)
     if obj.weight < 0:
         mud_log("SYSERR: Object #{:d} ({}) has negative weight ({:d}).", vnum, obj.short_description, obj.weight)
@@ -232,7 +233,7 @@ def read_object_file(g: GameWorld, reader: text_reader) -> None:
     read_records(reader, "obj", lambda r, vnum: _read_object(g, r, obj_vnum(vnum)))
 
 
-def _write_object(g: GameWorld, out: text_writer, obj: obj_data) -> None:
+def _write_object(g: GameWorld, out: text_writer, obj: Object) -> None:
     action = obj.action_description.replace("\r", "")
     out.write(
         f"#{raw_or_none(obj.item_number):d}\n{obj.name or 'undefined'}~\n{obj.short_description or 'undefined'}~\n"
@@ -265,7 +266,7 @@ def _write_object(g: GameWorld, out: text_writer, obj: obj_data) -> None:
             out.write(f"S\n{obj.sbinfo[i].spellname:d} {obj.sbinfo[i].pages:d}\n")
 
 
-def save_objects(g: GameWorld, zone: zone_data | None) -> bool:
+def save_objects(g: GameWorld, zone: Zone | None) -> bool:
     """Writes every object prototype of the zone to <zone>.obj; False, having logged why, if it couldn't."""
     if zone is None:
         mud_log("SYSERR: no zone given.")

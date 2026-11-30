@@ -32,6 +32,7 @@ from dbat.consts import (
     act_to,
 )
 from dbat.db.etc.time_file import save_mud_time
+from dbat.entities import Character
 from dbat.entities.accessors import char_get_desc, char_get_lastpl
 from dbat.entities.character_utils import char_get_name, send_to_char
 from dbat.entities.characters import desc_is_playing
@@ -43,7 +44,7 @@ from dbat.net.messages import act, act_target
 from dbat.net.output import write_to_output
 from dbat.olc.improved_edit import send_editor_help
 from dbat.olc.session import leave_olc, olc_session, open_session
-from dbat.structs import GameWorld, char_data, descriptor_data
+from dbat.structs import GameWorld, descriptor_data
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
@@ -164,7 +165,7 @@ TEDIT_FILES = {
 }  # fmt: skip
 
 
-def start_text_file_editor(g: GameWorld, ch: char_data, which: str) -> None:
+def start_text_file_editor(g: GameWorld, ch: Character, which: str) -> None:
     """The end of do_tedit(): the text file named by which, opened in the text editor."""
     d = nn(char_get_desc(ch))
     attr, size, filename = TEDIT_FILES[which]

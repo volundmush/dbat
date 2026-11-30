@@ -17,13 +17,14 @@ from dbat.util.log import mud_log
 
 if TYPE_CHECKING:
     from dbat.dg.program import line
-    from dbat.structs import GameWorld, char_data, obj_data, room_data, trig_data
+    from dbat.entities import Character, Object, Room
+    from dbat.structs import GameWorld, Trigger
     from dbat.vnum import room_vnum
 
 __all__ = ["dg_context", "dg_ctx_begin", "dg_ctx_set_line", "obj_room", "report_compile_errors", "script_log"]
 
 
-def obj_room(obj: obj_data) -> room_vnum | None:
+def obj_room(obj: Object) -> room_vnum | None:
     """(dg_objcmd.cpp) The room obj is in, or the room of whoever has it, or of what holds it."""
     if obj.in_room is not None:
         return obj.in_room
@@ -36,7 +37,7 @@ def obj_room(obj: obj_data) -> room_vnum | None:
     return None
 
 
-def _find_actor(g: GameWorld, trig: trig_data) -> None:
+def _find_actor(g: GameWorld, trig: Trigger) -> None:
     """The name of the trigger's actor, from its variable."""
     from dbat.consts import UID_CHAR
     from dbat.entities.accessors import char_by_id, obj_by_id
@@ -59,14 +60,15 @@ def _find_actor(g: GameWorld, trig: trig_data) -> None:
     ctx.actor_uid = uid
 
 
-def dg_ctx_begin(g: GameWorld, go: char_data | obj_data | room_data, trig: trig_data) -> None:
+def dg_ctx_begin(g: GameWorld, go: Character | Object | Room, trig: Trigger) -> None:
     """Starts g.dg_ctx describing trig's run on go."""
     from dbat.consts import ROOM_ID_BASE, WLD_TRIGGER
     from dbat.dg.dg_db_scripts import owner_type
     from dbat.dg.dg_scripts import trig_get_vnum
+    from dbat.entities import Character, Object
     from dbat.entities.character_utils import char_get_mob_vnum, char_get_name
     from dbat.entities.room_utils import room_of
-    from dbat.structs import char_data, dg_run_ctx, obj_data
+    from dbat.structs import dg_run_ctx
     from dbat.vnum import raw_or_none
 
     ctx = g.dg_ctx = dg_run_ctx()
@@ -79,12 +81,12 @@ def dg_ctx_begin(g: GameWorld, go: char_data | obj_data | room_data, trig: trig_
     _find_actor(g, trig)
 
     room = None
-    if isinstance(go, char_data):
+    if isinstance(go, Character):
         ctx.owner_name = char_get_name(go)
         ctx.owner_vnum = raw_or_none(char_get_mob_vnum(g, go))
         ctx.owner_uid = go.id
         room = go.in_room
-    elif isinstance(go, obj_data):
+    elif isinstance(go, Object):
         ctx.owner_name = go.short_description
         ctx.owner_vnum = raw_or_none(go.item_number)
         ctx.owner_uid = go.id
@@ -153,7 +155,7 @@ def script_log(g: GameWorld, text: str, *args: Formattable) -> None:
         send_to_char(g, ch, "@g[ {}{} ]\r\n@n", text, ctx)
 
 
-def report_compile_errors(g: GameWorld, trig: trig_data, d: descriptor_data | None = None) -> None:
+def report_compile_errors(g: GameWorld, trig: Trigger, d: descriptor_data | None = None) -> None:
     """Logs why trig's script doesn't compile, a line per error, and tells d too if there is one (trigedit's
     builder)."""
     from dbat.dg.program import program

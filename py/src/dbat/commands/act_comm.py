@@ -45,6 +45,7 @@ from dbat.consts import (
     act_to,
 )
 from dbat.db.boards import board_respond, board_vnum_of, write_board_message
+from dbat.entities import Character, Object
 from dbat.entities.accessors import (
     char_get_bonuses,
     char_get_desc,
@@ -83,7 +84,7 @@ from dbat.name_table import name_table
 from dbat.net.messages import act, act_msgs, act_target, act_triple, send_to_all
 from dbat.olc.improved_edit import send_editor_help
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data, descriptor_data, obj_data
+from dbat.structs import GameWorld, descriptor_data
 from dbat.systems.search import get_char_vis, get_obj_in_list_vis, get_player_vis, search_target
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.asserts import nn
@@ -116,17 +117,17 @@ def _ok(g: GameWorld) -> str:
     return g.config_info.play.OK
 
 
-def _public_name(ch: char_data) -> str:
+def _public_name(ch: Character) -> str:
     """How ch is named on the channels and in tells: by name if an immortal, else by account."""
     return char_get_name(ch) if ch.admlevel > 0 else char_get_user(ch)
 
 
-def _tongue(listener: char_data, ch: char_data) -> str:
+def _tongue(listener: Character, ch: Character) -> str:
     """ ", in an unfamiliar tongue," unless the listener knows what ch speaks."""
     return "," if char_get_language(listener, char_get_speaking(ch)) else ", in an unfamiliar tongue,"
 
 
-def _list_languages(g: GameWorld, ch: char_data) -> None:
+def _list_languages(g: GameWorld, ch: Character) -> None:
     a = 0
     send_to_char(g, ch, "Languages:\r\n[")
     for i in range(MIN_LANGUAGES, MAX_LANGUAGES + 1):
@@ -155,7 +156,7 @@ def _garble_text(g: GameWorld, text: list[str], known: int, lang: int) -> None:
 
 
 @ported("do_voice")
-def do_voice(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_voice(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.net.accounts import save_account
 
     text = skip_spaces(argument)
@@ -191,7 +192,7 @@ def do_voice(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_languages")
-def do_languages(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_languages(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if not g.config_info.play.enable_languages:
         send_to_char(g, ch, "But everyone already understands everyone else!\r\n")
         return
@@ -208,7 +209,7 @@ def do_languages(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
 
 
 @ported("do_osay")
-def do_osay(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_osay(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     argument = skip_spaces(argument)
     if char_is_npc(ch):
         return
@@ -233,7 +234,7 @@ def _strip_address(text: list[str], name: str) -> bool:
     return True
 
 
-def _addressed(g: GameWorld, ch: char_data, text: list[str]) -> char_data | None:
+def _addressed(g: GameWorld, ch: Character, text: list[str]) -> Character | None:
     """Who in the room, if anyone, ch is talking to. Later ones win."""
     from dbat.commands.informative.rp import readIntro
     from dbat.entities.character_utils import get_i_name
@@ -258,7 +259,7 @@ def _say_verb(text: str) -> str:
 
 
 @ported("do_say")
-def do_say(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_say(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.commands.informative.help import add_history
     from dbat.commands.other.dragonballs import shenron_hears
     from dbat.dg.dg_triggers import speech_mtrigger, speech_wtrigger
@@ -303,7 +304,7 @@ def do_say(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) ->
 
 
 def _tell_group_member(
-    g: GameWorld, ch: char_data, who: char_data, said: list[str], as_act: str, garbled: bool
+    g: GameWorld, ch: Character, who: Character, said: list[str], as_act: str, garbled: bool
 ) -> None:
     """One of ch's group hears what ch told it."""
     if not has_flag(who, AffFlag.GROUP) or who is ch or not char_is_awake(who):
@@ -327,7 +328,7 @@ def _tell_group_member(
 
 
 @ported("do_gsay")
-def do_gsay(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_gsay(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     argument = skip_spaces(argument)
     if not has_flag(ch, AffFlag.GROUP):
         send_to_char(g, ch, "But you are not the member of a group!\r\n")
@@ -351,7 +352,7 @@ def do_gsay(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         send_to_char(g, ch, "@WYou tell the group, '@G{}@W'@n\r\n", argument)
 
 
-def _perform_tell(g: GameWorld, ch: char_data, vict: char_data, arg: str) -> None:
+def _perform_tell(g: GameWorld, ch: Character, vict: Character, arg: str) -> None:
     from dbat.commands.informative.help import add_history
 
     languages = g.config_info.play.enable_languages
@@ -388,7 +389,7 @@ def _perform_tell(g: GameWorld, ch: char_data, vict: char_data, arg: str) -> Non
         char_set_last_tell(g, vict, ch.idnum)
 
 
-def _is_tell_ok(g: GameWorld, ch: char_data, vict: char_data) -> bool:
+def _is_tell_ok(g: GameWorld, ch: Character, vict: Character) -> bool:
     """Whether ch may tell vict something, saying why not."""
     mortal, to_mortal, player = ch.admlevel < 1, vict.admlevel < 1, not char_is_npc(ch)
     asleep_too = act_target(act_to.actor, even_asleep=True)
@@ -425,7 +426,7 @@ def _until_nul(s: str) -> str:
     return s.split("\0", 1)[0]
 
 
-def _player_by_account(g: GameWorld, name: str) -> char_data | None:
+def _player_by_account(g: GameWorld, name: str) -> Character | None:
     """The player playing whose account is `name`, or has it in it, or an immortal whose name does; the first
     found."""
 
@@ -444,7 +445,7 @@ def _player_by_account(g: GameWorld, name: str) -> char_data | None:
 
 
 @ported("do_tell")
-def do_tell(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_tell(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Yes, do_tell probably could be combined with whisper and ask, but called frequently, and should IMHO be kept
     as tight as possible."""
     who, rest = take_word(argument)
@@ -468,7 +469,7 @@ def do_tell(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_reply")
-def do_reply(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_reply(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         return
     if has_flag(room_of(g, ch.in_room), RoomFlag.HBTC):
@@ -534,7 +535,7 @@ def _overhear(g: GameWorld, buf: list[str], level: int) -> str:
 _HEARINGS = ((0, "everything"), (10, "a lot of"), (20, "some of"), (30, "little of"))
 
 
-def _handle_whisper(g: GameWorld, buf: list[str], ch: char_data, vict: char_data) -> None:
+def _handle_whisper(g: GameWorld, buf: list[str], ch: Character, vict: Character) -> None:
     for tch in room_people(g, ch.in_room):
         if char_is_npc(tch) or tch is ch or tch is vict or not char_get_skill(tch, Skill.LISTEN):
             continue
@@ -558,7 +559,7 @@ def _handle_whisper(g: GameWorld, buf: list[str], ch: char_data, vict: char_data
 
 
 @ported("do_spec_comm")
-def do_spec_comm(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_spec_comm(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_get_bonuses(ch, BONUS_MUTE) > 0:
         send_to_char(g, ch, "You are mute and unable to talk though.\r\n")
         return
@@ -600,7 +601,7 @@ def do_spec_comm(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
         _handle_whisper(g, what, ch, vict)
 
 
-def _board_at_hand(g: GameWorld, ch: char_data) -> obj_data | None:
+def _board_at_hand(g: GameWorld, ch: Character) -> Object | None:
     board = next((o for o in char_inventory(g, ch) if o.type_flag == ITEM_BOARD), None)
     if board is not None:
         return board
@@ -608,8 +609,8 @@ def _board_at_hand(g: GameWorld, ch: char_data) -> obj_data | None:
 
 
 def _writing_things(
-    g: GameWorld, ch: char_data, papername: search_target, penname: search_target
-) -> tuple[obj_data, obj_data] | None:
+    g: GameWorld, ch: Character, papername: search_target, penname: search_target
+) -> tuple[Object, Object] | None:
     """The paper and pen for write, from what was named and what's held; None if they can't be found, having said
     why. (The names are the C++'s, by reference: what the searches leave of them is what the messages show.)"""
     if penname.name:  # both named
@@ -642,7 +643,7 @@ def _writing_things(
 
 
 @ported("do_write")
-def do_write(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_write(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     # before we do anything, lets see if there's a board involved.
     board = _board_at_hand(g, ch)
     if board is not None:
@@ -676,7 +677,7 @@ def do_write(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_page")
-def do_page(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_page(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, rest = take_word(argument)
     buf2 = skip_spaces(rest)
     if char_is_npc(ch):
@@ -762,7 +763,7 @@ _CHANNELS = (
 )
 
 
-def _hears(g: GameWorld, ch: char_data, i: descriptor_data, subcmd: int) -> bool:
+def _hears(g: GameWorld, ch: Character, i: descriptor_data, subcmd: int) -> bool:
     """Whether whoever is at i hears ch on the channel."""
     who = i.character
     if i.connected != CON_PLAYING or i is ch.desc or who is None:
@@ -777,7 +778,7 @@ def _hears(g: GameWorld, ch: char_data, i: descriptor_data, subcmd: int) -> bool
     )
 
 
-def _heard_as(g: GameWorld, ch: char_data, who: char_data, subcmd: int, text: list[str]) -> str:
+def _heard_as(g: GameWorld, ch: Character, who: Character, subcmd: int, text: list[str]) -> str:
     """What `who` hears of ch on the channel, as act() takes it."""
     c = _CHANNELS[subcmd]
     if g.config_info.play.enable_languages:
@@ -809,7 +810,7 @@ def _heard_as(g: GameWorld, ch: char_data, who: char_data, subcmd: int, text: li
     return str_format("{}@W{} {}s@W, '@w{}@W'@n{}", c.colour, char_get_user(ch), c.name, t, c.colour)
 
 
-def _count_spam(g: GameWorld, ch: char_data) -> None:
+def _count_spam(g: GameWorld, ch: Character) -> None:
     """Three channel lines in a row freeze a mortal, who is told so with everyone else."""
     if char_get_spam(ch) >= 3 and ch.admlevel < 1:
         send_to_imm(g, str_format("SPAMMING: {} has been frozen for spamming!\r\n", char_get_name(ch)))
@@ -827,7 +828,7 @@ def _count_spam(g: GameWorld, ch: char_data) -> None:
 
 
 @ported("do_gen_comm")
-def do_gen_comm(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_gen_comm(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.commands.act_social import do_gmote
     from dbat.commands.informative.help import add_history
 
@@ -887,7 +888,7 @@ def do_gen_comm(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_respond")
-def do_respond(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_respond(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         send_to_char(g, ch, "As a mob, you never bothered to learn to read or write.\r\n")
         return

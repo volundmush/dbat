@@ -58,6 +58,7 @@ from dbat.consts import (
     item_types,
     size_names,
 )
+from dbat.entities import Character, Object, Shop
 from dbat.entities.accessors import (
     char_get_alignment,
     char_get_bank_gold,
@@ -115,7 +116,7 @@ from dbat.net.messages import act, act_target
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill, label_of
-from dbat.structs import GameWorld, char_data, id_list, obj_data, room_vnum, shop_data
+from dbat.structs import GameWorld, id_list, room_vnum
 from dbat.systems.search import get_number, get_obj_in_list_num, get_obj_in_list_vis, isname, search_target
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
@@ -185,15 +186,15 @@ def npc_message(msg: str, name: str, amount: int = 0) -> str:
     return "".join(out)
 
 
-def _trade_flagged(shop: shop_data, flag: TradeFlag) -> bool:
+def _trade_flagged(shop: Shop, flag: TradeFlag) -> bool:
     return flag in shop.with_who
 
 
-def _tell(g: GameWorld, keeper: char_data, text: str) -> None:
+def _tell(g: GameWorld, keeper: Character, text: str) -> None:
     acmd("do_tell")(g, keeper, text, g.cmd_tell, 0)
 
 
-def _is_ok_char(g: GameWorld, keeper: char_data, ch: char_data, shop: shop_data) -> bool:
+def _is_ok_char(g: GameWorld, keeper: Character, ch: Character, shop: Shop) -> bool:
     if not char_can_see(g, keeper, ch):
         acmd("do_say")(g, keeper, MSG_NO_SEE_CHAR, g.cmd_say, 0)
         return False
@@ -239,7 +240,7 @@ def _is_ok_char(g: GameWorld, keeper: char_data, ch: char_data, shop: shop_data)
     return True
 
 
-def _is_ok_obj(g: GameWorld, keeper: char_data, ch: char_data, obj: obj_data, shop: shop_data) -> bool:
+def _is_ok_obj(g: GameWorld, keeper: Character, ch: Character, obj: Object, shop: Shop) -> bool:
     if has_flag(obj, ExtraFlag.BROKEN) and _trade_flagged(shop, TradeFlag.NOBROKEN):
         _tell(g, keeper, str_format("{} {}", char_get_name(ch), MSG_NO_BUY_BROKEN))
         return False
@@ -249,7 +250,7 @@ def _is_ok_obj(g: GameWorld, keeper: char_data, ch: char_data, obj: obj_data, sh
     return True
 
 
-def _is_open(g: GameWorld, keeper: char_data, shop: shop_data, msg: bool) -> bool:
+def _is_open(g: GameWorld, keeper: Character, shop: Shop, msg: bool) -> bool:
     hours = g.time_info.hours
     buf = ""
     if shop.open1 > hours:
@@ -266,7 +267,7 @@ def _is_open(g: GameWorld, keeper: char_data, shop: shop_data, msg: bool) -> boo
     return False
 
 
-def _is_ok(g: GameWorld, keeper: char_data, ch: char_data, shop: shop_data) -> bool:
+def _is_ok(g: GameWorld, keeper: Character, ch: Character, shop: Shop) -> bool:
     return _is_open(g, keeper, shop, True) and _is_ok_char(g, keeper, ch, shop)
 
 
@@ -309,7 +310,7 @@ def _find_oper_num(token: str) -> int | None:
     return next((i for i in range(MAX_OPER + 1) if token in _OPERATOR_STR[i]), None)
 
 
-def _evaluate_expression(obj: obj_data, expr: str) -> bool:
+def _evaluate_expression(obj: Object, expr: str) -> bool:
     """Whether obj fits a shop's keyword expression: extra flags or names, with ( ) | & and ^ for not."""
     expr = until_nul(expr)  # where the C string it was ended
     if not expr:  # Allows opening ( first.
@@ -353,7 +354,7 @@ def _evaluate_expression(obj: obj_data, expr: str) -> bool:
     return temp != 0
 
 
-def _trade_with(g: GameWorld, item: obj_data, shop: shop_data) -> int:
+def _trade_with(g: GameWorld, item: Object, shop: Shop) -> int:
     if obj_get_cost(item) < 1:
         return OBJECT_NOVAL
     if has_flag(item, ExtraFlag.NOSELL):
@@ -367,7 +368,7 @@ def _trade_with(g: GameWorld, item: obj_data, shop: shop_data) -> int:
     return OBJECT_NOTOK
 
 
-def _same_obj(obj1: obj_data | None, obj2: obj_data | None) -> bool:
+def _same_obj(obj1: Object | None, obj2: Object | None) -> bool:
     if obj1 is None or obj2 is None:
         return obj1 is obj2
     if obj1.item_number != obj2.item_number:
@@ -385,7 +386,7 @@ def _same_obj(obj1: obj_data | None, obj2: obj_data | None) -> bool:
     )
 
 
-def shop_producing(g: GameWorld, item: obj_data, shop: shop_data) -> bool:
+def shop_producing(g: GameWorld, item: Object, shop: Shop) -> bool:
     """Whether the shop makes as many of item as are bought."""
     if item.item_number is None:
         return False
@@ -402,7 +403,7 @@ def _transaction_amt(arg: str) -> tuple[int, str]:
     return 1, arg
 
 
-def _times_message(obj: obj_data | None, name: str, num: int) -> str:
+def _times_message(obj: Object | None, name: str, num: int) -> str:
     if obj is not None:
         buf = obj_get_short_description(obj)
     else:
@@ -413,8 +414,8 @@ def _times_message(obj: obj_data | None, name: str, num: int) -> str:
     return buf
 
 
-def _get_slide_obj_vis(g: GameWorld, ch: char_data, name: str, list_: id_list) -> obj_data | None:
-    last_match: obj_data | None = None
+def _get_slide_obj_vis(g: GameWorld, ch: Character, name: str, list_: id_list) -> Object | None:
+    last_match: Object | None = None
     t = search_target(name)
     number = get_number(t)
     if not number:
@@ -431,14 +432,14 @@ def _get_slide_obj_vis(g: GameWorld, ch: char_data, name: str, list_: id_list) -
     return None
 
 
-def _get_hash_obj_vis(g: GameWorld, ch: char_data, name: str, list_: id_list) -> obj_data | None:
+def _get_hash_obj_vis(g: GameWorld, ch: Character, name: str, list_: id_list) -> Object | None:
     if is_number(name):
         qindex = parse_int(name)
     elif is_number(name[1:]):  # "#3"
         qindex = parse_int(name[1:])
     else:
         return None
-    last_obj: obj_data | None = None
+    last_obj: Object | None = None
     for loop in obj_list(g, list_):
         if char_can_see_obj(g, ch, loop) and obj_get_cost(loop) > 0 and not _same_obj(last_obj, loop):
             qindex -= 1
@@ -448,9 +449,7 @@ def _get_hash_obj_vis(g: GameWorld, ch: char_data, name: str, list_: id_list) ->
     return None
 
 
-def _get_purchase_obj(
-    g: GameWorld, ch: char_data, arg: str, keeper: char_data, shop: shop_data, msg: bool
-) -> obj_data | None:
+def _get_purchase_obj(g: GameWorld, ch: Character, arg: str, keeper: Character, shop: Shop, msg: bool) -> Object | None:
     name, _ = take_arg(arg)
     while True:
         if name.startswith("#") or is_number(name):
@@ -467,7 +466,7 @@ def _get_purchase_obj(
         return obj
 
 
-def _buy_price(g: GameWorld, obj: obj_data, shop: shop_data, keeper: char_data, buyer: char_data) -> int:
+def _buy_price(g: GameWorld, obj: Object, shop: Shop, keeper: Character, buyer: Character) -> int:
     """What the keeper asks for obj: its cost by the shop's markup, and the buyer's traits."""
     cost = int(obj_get_cost(obj) * shop.profit_buy)
     if not char_is_npc(buyer):
@@ -480,7 +479,7 @@ def _buy_price(g: GameWorld, obj: obj_data, shop: shop_data, keeper: char_data, 
     return cost
 
 
-def _sell_price(g: GameWorld, obj: obj_data, shop: shop_data, keeper: char_data, seller: char_data) -> int:
+def _sell_price(g: GameWorld, obj: Object, shop: Shop, keeper: Character, seller: Character) -> int:
     """When the shopkeeper is buying, we reverse the discount. Also make sure we don't buy for more than we sell for,
     to prevent infinite money-making."""
     sell_cost_modifier = shop.profit_sell
@@ -508,7 +507,7 @@ def _sell_price(g: GameWorld, obj: obj_data, shop: shop_data, keeper: char_data,
     return int(obj_get_cost(obj) * half * adjust)
 
 
-def _shopping_app(g: GameWorld, arg: str, ch: char_data, keeper: char_data, shop: shop_data) -> None:
+def _shopping_app(g: GameWorld, arg: str, ch: Character, keeper: Character, shop: Shop) -> None:
     if not _is_ok(g, keeper, ch, shop):
         return
     if shop.lastsort < char_get_carry_items(keeper):
@@ -608,9 +607,9 @@ def _shopping_app(g: GameWorld, arg: str, ch: char_data, keeper: char_data, shop
     send_to_char(g, ch, "\n@c---------------------------------------------------------------@n\n")
 
 
-def _shopping_buy(g: GameWorld, arg: str, ch: char_data, keeper: char_data, shop: shop_data) -> None:
+def _shopping_buy(g: GameWorld, arg: str, ch: Character, keeper: Character, shop: Shop) -> None:
     goldamt = bought = 0
-    last_obj: obj_data | None = None
+    last_obj: Object | None = None
     money = has_flag(ch, AdminFlag.MONEY)
 
     if not _is_ok(g, keeper, ch, shop):
@@ -703,8 +702,8 @@ def _shopping_buy(g: GameWorld, arg: str, ch: char_data, keeper: char_data, shop
 
 
 def _get_selling_obj(
-    g: GameWorld, ch: char_data, t: search_target, keeper: char_data, shop: shop_data, msg: bool
-) -> obj_data | None:
+    g: GameWorld, ch: Character, t: search_target, keeper: Character, shop: Shop, msg: bool
+) -> Object | None:
     t.number = None  # the C++ hands no count, so the name's "2." is read (once) each time
     obj = get_obj_in_list_vis(g, ch, t, ch.carrying)
     if obj is None:
@@ -729,7 +728,7 @@ def _get_selling_obj(
     return None
 
 
-def _slide_obj(g: GameWorld, obj: obj_data, keeper: char_data, shop: shop_data) -> obj_data | None:
+def _slide_obj(g: GameWorld, obj: Object, keeper: Character, shop: Shop) -> Object | None:
     """This function is a slight hack! To make sure that duplicate items are only listed once on the "list", this
     function groups "identical" objects together on the shopkeeper's inventory list. -JF"""
     if shop.lastsort < char_get_carry_items(keeper):
@@ -749,8 +748,8 @@ def _slide_obj(g: GameWorld, obj: obj_data, keeper: char_data, shop: shop_data) 
     return obj
 
 
-def _sort_keeper_objs(g: GameWorld, keeper: char_data, shop: shop_data) -> None:
-    taken: list[obj_data] = []
+def _sort_keeper_objs(g: GameWorld, keeper: Character, shop: Shop) -> None:
+    taken: list[Object] = []
     while shop.lastsort < char_get_carry_items(keeper):
         temp = nn(first_obj(g, keeper.carrying))
         obj_from_char(g, temp)
@@ -766,7 +765,7 @@ def _sort_keeper_objs(g: GameWorld, keeper: char_data, shop: shop_data) -> None:
             _slide_obj(g, temp, keeper, shop)
 
 
-def _shopping_sell(g: GameWorld, arg: str, ch: char_data, keeper: char_data, shop: shop_data) -> None:
+def _shopping_sell(g: GameWorld, arg: str, ch: Character, keeper: Character, shop: Shop) -> None:
     sold = goldamt = 0
 
     if not _is_ok(g, keeper, ch, shop):
@@ -839,7 +838,7 @@ def _shopping_sell(g: GameWorld, arg: str, ch: char_data, keeper: char_data, sho
         char_set_gold(keeper, char_get_gold(keeper) + goldamt)
 
 
-def _shopping_value(g: GameWorld, arg: str, ch: char_data, keeper: char_data, shop: shop_data) -> None:
+def _shopping_value(g: GameWorld, arg: str, ch: Character, keeper: Character, shop: Shop) -> None:
     if not _is_ok(g, keeper, ch, shop):
         return
     if not arg:
@@ -858,9 +857,7 @@ def _shopping_value(g: GameWorld, arg: str, ch: char_data, keeper: char_data, sh
     )
 
 
-def _list_object(
-    g: GameWorld, obj: obj_data, cnt: int, aindex: int, shop: shop_data, keeper: char_data, ch: char_data
-) -> str:
+def _list_object(g: GameWorld, obj: Object, cnt: int, aindex: int, shop: Shop, keeper: Character, ch: Character) -> str:
     quantity = "Unlimited" if shop_producing(g, obj, shop) else str_format("{:d}", cnt)
     if obj_get_type_flag(obj) in (ITEM_WAND, ITEM_STAFF):
         itemname = str_format(
@@ -889,8 +886,8 @@ def _list_object(
     )
 
 
-def _shopping_list(g: GameWorld, arg: str, ch: char_data, keeper: char_data, shop: shop_data) -> None:
-    last_obj: obj_data | None = None
+def _shopping_list(g: GameWorld, arg: str, ch: Character, keeper: Character, shop: Shop) -> None:
+    last_obj: Object | None = None
     cnt = lindex = 0  # cnt is the number of that particular object available
     found = False
 
@@ -928,11 +925,11 @@ def _shopping_list(g: GameWorld, arg: str, ch: char_data, keeper: char_data, sho
         send_to_char(g, ch, buf)
 
 
-def ok_shop_room(g: GameWorld, shop: shop_data, room: room_vnum | None) -> bool:
+def ok_shop_room(g: GameWorld, shop: Shop, room: room_vnum | None) -> bool:
     return room in shop.in_room
 
 
-def shop_command(g: GameWorld, ch: char_data, keeper: char_data, shop: shop_data, cmd: int, argument: str) -> bool:
+def shop_command(g: GameWorld, ch: Character, keeper: Character, shop: Shop, cmd: int, argument: str) -> bool:
     """What shop_keeper() does with a command once the keeper is found awake in the shop: whether it took it."""
     command = g.complete_cmd_info[cmd].command
     if command == "steal":
@@ -989,7 +986,7 @@ def find_command(g: GameWorld, command: str) -> int:
     return -1
 
 
-def _customer_string(g: GameWorld, shop: shop_data, detailed: bool) -> str:
+def _customer_string(g: GameWorld, shop: Shop, detailed: bool) -> str:
     buf = ""
     for sindex in range(NUM_TRADER_NAMES):
         flag = nn(TradeFlag.from_bit(sindex))
@@ -1001,7 +998,7 @@ def _customer_string(g: GameWorld, shop: shop_data, detailed: bool) -> str:
     return buf
 
 
-def _list_all_shops(g: GameWorld, ch: char_data) -> None:
+def _list_all_shops(g: GameWorld, ch: Character) -> None:
     buf = " ##   Virtual   Where    Keeper    Buy   Sell   Customers\r\n---------------------------------------------------------\r\n"
     for number, shop in enumerate(g.shops.all(), 1):
         buf1 = (
@@ -1022,7 +1019,7 @@ def _list_all_shops(g: GameWorld, ch: char_data) -> None:
     send_to_char(g, ch, buf)
 
 
-def _wrapped(g: GameWorld, ch: char_data, items: list[str], column: int) -> bool:
+def _wrapped(g: GameWorld, ch: Character, items: list[str], column: int) -> bool:
     """Each item, with ", " between, wrapped at 78 columns (from 12); False if one couldn't be sent."""
     for sindex, buf1 in enumerate(items):
         if sindex:
@@ -1039,7 +1036,7 @@ def _wrapped(g: GameWorld, ch: char_data, items: list[str], column: int) -> bool
     return True
 
 
-def _list_detailed_shop(g: GameWorld, ch: char_data, shop: shop_data) -> None:
+def _list_detailed_shop(g: GameWorld, ch: Character, shop: Shop) -> None:
     place = 0  # shown as its number, as it was when shops were kept in an array
     for other in g.shops.all():
         place += 1
@@ -1118,7 +1115,7 @@ def _list_detailed_shop(g: GameWorld, ch: char_data, shop: shop_data) -> None:
     send_to_char(g, ch, "Bits:       {}\r\n", (shop.bitvector.mask_label_list() or "None "))
 
 
-def show_shops(g: GameWorld, ch: char_data, arg: str) -> None:
+def show_shops(g: GameWorld, ch: Character, arg: str) -> None:
     """The list of shops, or one in detail: by its number, or "." for the one here."""
     if not arg:
         _list_all_shops(g, ch)

@@ -28,6 +28,7 @@ from dbat.consts import (
     weekdays,
 )
 from dbat.db.disabled import check_disabled
+from dbat.entities import Character
 from dbat.entities.accessors import (
     char_get_admlevel,
     char_get_desc,
@@ -46,7 +47,7 @@ from dbat.entities.character_utils import (
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
 from dbat.name_table import name_table
-from dbat.structs import GameWorld, char_data
+from dbat.structs import GameWorld
 from dbat.systems.search import search_target
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.formatting import printf_digits, str_format
@@ -77,7 +78,7 @@ def _ordinal_suffix(n: int) -> str:
 
 
 @ported("do_time")
-def do_time(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_time(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     t = g.time_info
     day = t.day + 1  # day in [1..30]
     weekday = day % 6  # 30 days in a month, 6 days a week
@@ -99,7 +100,7 @@ _SKY_LOOK = ("cloudless", "cloudy", "rainy", "lit by flashes of lightning")
 
 
 @ported("do_weather")
-def do_weather(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_weather(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     w = g.weather_info
     if char_is_outside(g, ch):
         send_to_char(
@@ -150,7 +151,7 @@ def search_help(g: GameWorld, argument: str, level: int) -> int | None:
 
 
 @ported("do_help")
-def do_help(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_help(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_get_desc(ch) is None:
         return
 
@@ -203,7 +204,7 @@ def do_help(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_gen_ps")
-def do_gen_ps(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_gen_ps(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Shows one of the fixed text files (credits, news, motd, ...)"""
     match subcmd:
         case c.SCMD_CREDITS:
@@ -239,7 +240,7 @@ _CTYPES = name_table(("off", "on"))  # by C_OFF and C_ON
 
 
 @ported("do_color")
-def do_color(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_color(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_word(argument)
 
     tp = -1 if not arg else search_block(arg, _CTYPES.names, False)
@@ -259,7 +260,7 @@ def _yesno(a: bool) -> str:
 
 
 @ported("do_toggle")
-def do_toggle(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_toggle(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         return
 
@@ -332,7 +333,7 @@ def sort_commands(g: GameWorld) -> None:
 
 
 @ported("do_commands")
-def do_commands(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_commands(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
     vict = ch
 
@@ -387,7 +388,7 @@ def do_commands(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_history")
-def do_history(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_history(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     type_ = search_block(arg, history_types.names, False)
@@ -412,7 +413,7 @@ def do_history(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
         send_to_char(g, ch, line)
 
 
-def add_history(g: GameWorld, ch: char_data, text: str, type_: int) -> None:
+def add_history(g: GameWorld, ch: Character, text: str, type_: int) -> None:
     """text, stamped with the hour and minute (local time, as localtime() gives it), added to ch's history of that
     type and to the whole of it."""
     if char_is_npc(ch) or ch.player_specials is None:

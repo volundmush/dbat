@@ -9,12 +9,13 @@ import os
 
 from dbat.commands.command import CMD_INFO
 from dbat.consts import ADMLVL_IMMORT, DISABLED_FILE, END_MARKER, LOG_BRF
+from dbat.entities import Character
 from dbat.entities.accessors import char_get_admlevel
 from dbat.entities.character_utils import char_get_level, char_get_name, char_is_npc, send_to_char
 from dbat.io.load_error import load_error
 from dbat.io.reader import fields, text_reader
 from dbat.io.writer import text_writer
-from dbat.structs import GameWorld, char_data, command_info, disabled_data
+from dbat.structs import GameWorld, command_info, disabled_data
 from dbat.util.args import skip_spaces
 from dbat.util.asserts import nn
 from dbat.util.log import mud_log, mudlog
@@ -66,7 +67,7 @@ def check_disabled(g: GameWorld, command: command_info) -> bool:
     return False
 
 
-def do_disable(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_disable(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         send_to_char(g, ch, "Monsters can't disable commands, silly.\r\n")
         return

@@ -31,6 +31,7 @@ from dbat.consts import (
     guild_default_no_skill,
 )
 from dbat.db.world.guilds import save_guilds
+from dbat.entities import Guild, Zone
 from dbat.entities.accessors import char_get_invis_level, char_get_olc_zone, char_get_sdesc
 from dbat.entities.character_utils import char_get_name, mob_index_of, mob_proto_of, send_to_char
 from dbat.io.reader import scan_float
@@ -42,7 +43,7 @@ from dbat.olc.modify import smash_tilde
 from dbat.olc.oasis import clear_screen
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, minus_without_digit, olc_session, yes_or_no
 from dbat.skills import Skill, label_of
-from dbat.structs import GameWorld, descriptor_data, guild_data, guild_vnum, mob_vnum, zone_data
+from dbat.structs import GameWorld, descriptor_data, guild_vnum, mob_vnum
 from dbat.systems.spec_procs import guild as guild_proc
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -91,9 +92,9 @@ class guild_editor(olc_session):
 
     def __init__(self) -> None:
         self.asking = _MAIN_MENU
-        self.zone: zone_data | None = None
+        self.zone: Zone | None = None
         self.number = guild_vnum(0)  # set before the editor is shown
-        self.guild = guild_data()
+        self.guild = Guild()
         self.changed = False
 
     def log_leaving(self, g: GameWorld, d: descriptor_data) -> None:
@@ -103,7 +104,7 @@ class guild_editor(olc_session):
         return self.asking >= _CHARGE
 
     def edit_new(self) -> None:
-        guild = self.guild = guild_data()
+        guild = self.guild = Guild()
         guild.gm = None
         guild.close = 28
         guild.charge = 1.0

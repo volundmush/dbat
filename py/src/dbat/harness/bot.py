@@ -34,6 +34,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from dbat.consts import MAX_INPUT_LENGTH, PASSES_PER_SEC
+from dbat.entities import Character
 from dbat.entities.flags import set_flag
 from dbat.harness import th
 from dbat.harness.cases import REFERENCE, CaseExit, Tally, fork_case, read_transcripts, write_transcript
@@ -41,7 +42,7 @@ from dbat.io.reader import c_atol, fields
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data, descriptor_data
+from dbat.structs import GameWorld, descriptor_data
 from dbat.util.asserts import nn
 from dbat.util.stringutils import parse_int
 
@@ -228,7 +229,7 @@ class _replay:
         return (label, level, kit, race, sensei) if f.count == 5 else None
 
 
-def nn_desc(ch: char_data) -> descriptor_data:
+def nn_desc(ch: Character) -> descriptor_data:
     assert ch.desc is not None
     return ch.desc
 
@@ -241,7 +242,7 @@ def _player_in_game(g: GameWorld, name: str) -> bool:
     return any(not char_is_npc(ch) and str_eq_nocase(char_get_name(ch), name) for ch in each_char(g))
 
 
-def _equip_bot(g: GameWorld, ch: char_data, kit: int) -> None:
+def _equip_bot(g: GameWorld, ch: Character, kit: int) -> None:
     """A low-level character fails most commands at the first check, so give them the means to get further."""
     from dbat.consts import SKILL_TABLE_SIZE, AffFlag, PrefFlag
     from dbat.entities.accessors import char_set_class_level, char_set_gold
@@ -441,7 +442,7 @@ def _restart(g: GameWorld, before: dict[str, bytes], out: list[str]) -> None:
             with open(index, "wb") as f:
                 f.write(b"\n".join(kept))
     for i in range(g.top_of_p_table + 1):
-        pc = char_data()
+        pc = Character()
         clear_char(pc)
         pc.player_specials = player_special_data()
         position = load_char(g, g.player_table[i].name, pc)

@@ -35,6 +35,7 @@ from dbat.consts import (
     act_to,
 )
 from dbat.dg.dg_triggers import give_otrigger, receive_mtrigger
+from dbat.entities import Character, Object
 from dbat.entities.accessors import (
     char_get_absorbby,
     char_get_absorbing,
@@ -114,7 +115,7 @@ from dbat.entities.room_utils import room_sect
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data, obj_data, obj_vnum
+from dbat.structs import GameWorld, obj_vnum
 from dbat.systems.combat import hurt
 from dbat.systems.fight import set_fighting, stop_fighting
 from dbat.systems.guild import slot_count
@@ -130,7 +131,7 @@ from dbat.vnum import opt_ge, opt_le
 __all__ = ["do_block", "do_drag", "do_escape", "do_grapple", "do_rip", "do_steal", "do_stop", "do_trip"]
 
 
-def _speed_modifier(g: GameWorld, ch: char_data, vict: char_data) -> int:
+def _speed_modifier(g: GameWorld, ch: Character, vict: Character) -> int:
     """How much ch's speed against vict's adds to their chance"""
     mine, theirs = float(char_get_speedi(g, ch)), float(char_get_speedi(g, vict))
     if mine > theirs * 2:
@@ -152,7 +153,7 @@ class _zanzoken_msgs:
     caught: act_msgs
 
 
-def _zanzoken_escape(g: GameWorld, ch: char_data, vict: char_data, msgs: _zanzoken_msgs, cost: int) -> bool:
+def _zanzoken_escape(g: GameWorld, ch: Character, vict: Character, msgs: _zanzoken_msgs, cost: int) -> bool:
     """An icer (sometimes) or anyone prepared with zanzoken slips away unless ch's own zanzoken is faster, which
     costs both theirs. Returns True if vict got away, having charged ch for trying."""
     if not (((not char_is_npc(vict) and vict.race is Race.ICER and rand_number(g, 1, 30) >= 28) or has_flag(vict, AffFlag.ZANZOKEN))
@@ -175,7 +176,7 @@ def _zanzoken_escape(g: GameWorld, ch: char_data, vict: char_data, msgs: _zanzok
     return False
 
 
-def _release_grapple(holder: char_data, held: char_data) -> None:
+def _release_grapple(holder: Character, held: Character) -> None:
     """Ends whatever hold holder has on held"""
     char_set_grap(holder, -1)
     char_set_grappling(holder, None)
@@ -183,7 +184,7 @@ def _release_grapple(holder: char_data, held: char_data) -> None:
     char_set_grap(held, -1)
 
 
-def _release_absorb(holder: char_data, held: char_data) -> None:
+def _release_absorb(holder: Character, held: Character) -> None:
     char_set_absorbing(holder, None)
     char_set_absorbby(held, None)
 
@@ -271,20 +272,20 @@ _GRAPPLE_ZANZOKEN = _zanzoken_msgs(
 )
 
 
-def _grapple_tried(g: GameWorld, ch: char_data, cost: int) -> None:
+def _grapple_tried(g: GameWorld, ch: Character, cost: int) -> None:
     """The end of every attempt to grapple that gets as far as a try"""
     decCurST(g, ch, cost, 0)
     improve_skill(g, ch, Skill.GRAPPLE, 1)
     char_set_wait(ch, PULSE_4SEC)
 
 
-def _grapple_fails(g: GameWorld, ch: char_data, vict: char_data, msgs: act_msgs, cost: int) -> None:
+def _grapple_fails(g: GameWorld, ch: Character, vict: Character, msgs: act_msgs, cost: int) -> None:
     reveal_hiding(g, ch, 0)
     act_triple(g, msgs, ch, None, vict)
     _grapple_tried(g, ch, cost)
 
 
-def _cannot_grapple(g: GameWorld, ch: char_data) -> str:
+def _cannot_grapple(g: GameWorld, ch: Character) -> str:
     """Why ch can't grapple at all just now, if they can't"""
     if has_flag(ch, PlayerFlag.THANDW):
         return "Your are too busy wielding your weapon with two hands!\r\n"
@@ -296,7 +297,7 @@ def _cannot_grapple(g: GameWorld, ch: char_data) -> str:
 
 
 @ported("do_grapple")
-def do_grapple(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_grapple(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if not know_skill(g, ch, Skill.GRAPPLE) or playing_song(g, ch):
         return
     why = _cannot_grapple(g, ch)
@@ -400,7 +401,7 @@ _TRIP_ZANZOKEN = _zanzoken_msgs(
 
 
 @ported("do_trip")
-def do_trip(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_trip(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not check_skill(g, ch, Skill.TRIP) and not char_is_npc(ch):
@@ -481,7 +482,7 @@ def do_trip(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_rip")
-def do_rip(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_rip(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if char_is_npc(ch):
@@ -566,7 +567,7 @@ def do_rip(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) ->
 
 
 @ported("do_drag")
-def do_drag(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_drag(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if char_is_npc(ch):
@@ -658,7 +659,7 @@ def do_drag(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_stop")
-def do_stop(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_stop(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         return
     if not char_get_fighting(g, ch):
@@ -685,7 +686,7 @@ _STRUGGLES = act_msgs(
 )
 
 
-def _tell_of_hold(g: GameWorld, m: act_msgs, holder: char_data, held: char_data) -> None:
+def _tell_of_hold(g: GameWorld, m: act_msgs, holder: Character, held: Character) -> None:
     act(g, m.to_room, m.hide, holder, None, held, act_target(act_to.notvict))
     act(g, m.to_vict, m.hide, holder, None, held, act_target(act_to.vict))
     act(g, m.to_char, m.hide, holder, None, held, act_target(act_to.actor))
@@ -693,10 +694,10 @@ def _tell_of_hold(g: GameWorld, m: act_msgs, holder: char_data, held: char_data)
 
 def _struggle(
     g: GameWorld,
-    ch: char_data,
-    holder: char_data,
-    holder_now: Callable[[], char_data | None],
-    release: Callable[[char_data], None],
+    ch: Character,
+    holder: Character,
+    holder_now: Callable[[], Character | None],
+    release: Callable[[Character], None],
 ) -> None:
     """After a failed try, a one in three chance of hurting the holder enough to break free if it knocks them out"""
     _tell_of_hold(g, _STRUGGLES, holder, ch)
@@ -710,7 +711,7 @@ def _struggle(
     char_set_wait(ch, PULSE_2SEC)
 
 
-def _fight_back(g: GameWorld, ch: char_data, holder: char_data) -> None:
+def _fight_back(g: GameWorld, ch: Character, holder: Character) -> None:
     if char_get_fighting(g, ch) is None:
         set_fighting(g, ch, holder)
     if char_get_fighting(g, holder) is None:
@@ -718,7 +719,7 @@ def _fight_back(g: GameWorld, ch: char_data, holder: char_data) -> None:
 
 
 @ported("do_escape")
-def do_escape(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_escape(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if not char_get_absorbby(g, ch) and not char_get_grappled(g, ch):
         send_to_char(g, ch, "You are not in anyone's grasp!\r\n")
         return
@@ -785,7 +786,7 @@ def do_escape(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
         _release_grapple(grappler, ch)
 
 
-def _stop_blocking(g: GameWorld, ch: char_data, blocked: char_data) -> None:
+def _stop_blocking(g: GameWorld, ch: Character, blocked: Character) -> None:
     act_triple(
         g,
         act_msgs(
@@ -800,7 +801,7 @@ def _stop_blocking(g: GameWorld, ch: char_data, blocked: char_data) -> None:
 
 
 @ported("do_block")
-def do_block(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_block(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if char_is_npc(ch):
@@ -848,7 +849,7 @@ def _between(v: obj_vnum | None, low: int, high: int) -> bool:
     return opt_ge(v, obj_vnum(low)) and opt_le(v, obj_vnum(high))
 
 
-def _unstealable(g: GameWorld, obj: obj_data, worn: bool) -> str:
+def _unstealable(g: GameWorld, obj: Object, worn: bool) -> str:
     """Why obj can't be stolen, if it can't; worn things are checked a little differently"""
     cant, keys = "You can't steal that!\r\n", "No stealing keys!\r\n"
     vnum = obj_get_vnum(g, obj)
@@ -865,7 +866,7 @@ def _unstealable(g: GameWorld, obj: obj_data, worn: bool) -> str:
     return ""
 
 
-def _cannot_take(g: GameWorld, ch: char_data, vict: char_data, obj: obj_data, worn: bool) -> str:
+def _cannot_take(g: GameWorld, ch: Character, vict: Character, obj: Object, worn: bool) -> str:
     """Why ch can't take obj from vict, if they can't"""
     if not give_otrigger(g, obj, vict, ch) or not receive_mtrigger(g, ch, vict, obj):
         return "Impossible!\r\n"
@@ -879,7 +880,7 @@ def _cannot_take(g: GameWorld, ch: char_data, vict: char_data, obj: obj_data, wo
     return ""
 
 
-def _caught_stealing(g: GameWorld, ch: char_data, vict: char_data, stands: bool) -> None:
+def _caught_stealing(g: GameWorld, ch: Character, vict: Character, stands: bool) -> None:
     """Caught at it: ch waits, an npc fights, and both learn from it"""
     char_set_wait(ch, PULSE_3SEC)
     if char_is_npc(vict):
@@ -890,7 +891,7 @@ def _caught_stealing(g: GameWorld, ch: char_data, vict: char_data, stands: bool)
     improve_skill(g, vict, Skill.SPOT, 1)
 
 
-def _theft_logged(g: GameWorld, ch: char_data, vict: char_data, what: str) -> None:
+def _theft_logged(g: GameWorld, ch: Character, vict: Character, what: str) -> None:
     if char_is_npc(vict):
         return
     set_flag(vict, PlayerFlag.STOLEN, True)
@@ -906,7 +907,7 @@ def _theft_logged(g: GameWorld, ch: char_data, vict: char_data, what: str) -> No
     )
 
 
-def _steal_zenni(g: GameWorld, ch: char_data, vict: char_data, prob: int, perc: int) -> None:
+def _steal_zenni(g: GameWorld, ch: Character, vict: Character, prob: int, perc: int) -> None:
     if prob <= perc:
         reveal_hiding(g, ch, 0)
         act_triple(
@@ -948,7 +949,7 @@ def _steal_zenni(g: GameWorld, ch: char_data, vict: char_data, prob: int, perc: 
     improve_skill(g, ch, Skill.SLEIGHT_OF_HAND, 1)
 
 
-def _steal_worn(g: GameWorld, ch: char_data, vict: char_data, arg: str, prob: int, perc: int) -> None:
+def _steal_worn(g: GameWorld, ch: Character, vict: Character, arg: str, prob: int, perc: int) -> None:
     """Something vict wears, which can only be taken while they sleep"""
     eq_pos = 0
     while eq_pos < NUM_WEARS:
@@ -996,7 +997,7 @@ def _steal_worn(g: GameWorld, ch: char_data, vict: char_data, arg: str, prob: in
     improve_skill(g, ch, Skill.SLEIGHT_OF_HAND, 1)
 
 
-def _steal_carried(g: GameWorld, ch: char_data, vict: char_data, obj: obj_data, prob: int, perc: int) -> None:
+def _steal_carried(g: GameWorld, ch: Character, vict: Character, obj: Object, prob: int, perc: int) -> None:
     why = _cannot_take(g, ch, vict, obj, False)
     if why:
         send_to_char(g, ch, why)
@@ -1033,7 +1034,7 @@ def _steal_carried(g: GameWorld, ch: char_data, vict: char_data, obj: obj_data, 
 
 
 @ported("do_steal")
-def do_steal(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_steal(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if not char_get_skill(ch, Skill.SLEIGHT_OF_HAND):
         if slot_count(ch) + 1 > char_get_skill_slots(ch):
             send_to_char(g, ch, "You can't learn any more skills and thus can not steal right now!\r\n")

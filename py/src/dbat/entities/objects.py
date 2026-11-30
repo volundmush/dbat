@@ -25,6 +25,7 @@ from dbat.consts import (
 from dbat.dg.dg_db_scripts import assign_triggers
 from dbat.dg.dg_handler import copy_proto_script
 from dbat.dg.dg_lookup import dg_new_obj_uid, obj_register, obj_unregister
+from dbat.entities import Character, Object
 from dbat.entities.accessors import (
     obj_get_generation,
     obj_get_type_flag,
@@ -42,7 +43,7 @@ from dbat.entities.accessors import (
 from dbat.entities.character_utils import char_get_name
 from dbat.entities.flags import set_flag
 from dbat.entities.game_world import game_now
-from dbat.structs import GameWorld, char_data, obj_data, obj_index_data, obj_spellbook_spell
+from dbat.structs import GameWorld, obj_index_data, obj_spellbook_spell
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
@@ -78,7 +79,7 @@ NUM_OBJ_UNIQUE_POOLS = 5000
 class obj_unique_hash_elem:
     generation: int = 0
     unique_id: int = 0
-    obj: obj_data | None = None
+    obj: Object | None = None
     next_e: obj_unique_hash_elem | None = None
 
 
@@ -92,14 +93,14 @@ def _pools(g: GameWorld) -> list[obj_unique_hash_elem | None]:
     return pools  # pyright: ignore[reportUnknownVariableType]
 
 
-def obj_get_vnum(g: GameWorld, obj: obj_data | None) -> obj_vnum | None:
+def obj_get_vnum(g: GameWorld, obj: Object | None) -> obj_vnum | None:
     """The prototype's vnum (a prototype goes only after every copy of it), or None."""
     if obj is None:
         return None
     return obj.item_number
 
 
-def obj_proto_of(g: GameWorld, vnum: obj_vnum | None) -> obj_data | None:
+def obj_proto_of(g: GameWorld, vnum: obj_vnum | None) -> Object | None:
     return g.obj_proto.find(vnum) if vnum is not None else None
 
 
@@ -107,24 +108,24 @@ def obj_index_of(g: GameWorld, vnum: obj_vnum | None) -> obj_index_data | None:
     return g.obj_index.find(vnum) if vnum is not None else None
 
 
-def obj_make_sbinfo(obj: obj_data) -> list[obj_spellbook_spell]:
+def obj_make_sbinfo(obj: Object) -> list[obj_spellbook_spell]:
     """obj's spellbook, made if it has none (object_utils.cpp)."""
     if obj.sbinfo is None:
         obj.sbinfo = [obj_spellbook_spell() for _ in range(SPELLBOOK_SIZE)]
     return obj.sbinfo
 
 
-# obj_data's fields that point at other entities: `*obj = *proto` copies the pointer, not what it points at
+# Object's fields that point at other entities: `*obj = *proto` copies the pointer, not what it points at
 _POINTERS = frozenset({"carried_by", "worn_by", "in_obj", "script"})
 
 
-def obj_assign(obj: obj_data, proto: obj_data) -> None:
+def obj_assign(obj: Object, proto: Object) -> None:
     """`*obj = *proto`: every field copied by value (its lists, flags, affects, extra descriptions and spellbook are
     obj's own), but the pointers to other entities shared."""
     assign(obj, proto, pointers=_POINTERS)
 
 
-def add_unique_id(g: GameWorld, obj: obj_data) -> None:
+def add_unique_id(g: GameWorld, obj: Object) -> None:
     if g.obj_unique_hash_pools is None:
         init_obj_unique_hash(g)
     if obj_get_unique_id(obj) < 0:  # none yet: circle_random() is below 2^31, so a new one is never negative
@@ -139,7 +140,7 @@ def add_unique_id(g: GameWorld, obj: obj_data) -> None:
     )
 
 
-def remove_unique_id(g: GameWorld, obj: obj_data | None) -> None:
+def remove_unique_id(g: GameWorld, obj: Object | None) -> None:
     if obj is None or obj_get_unique_id(obj) < 0 or g.obj_unique_hash_pools is None:
         return
     pools = _pools(g)
@@ -158,12 +159,12 @@ def remove_unique_id(g: GameWorld, obj: obj_data | None) -> None:
         elem = tmp
 
 
-def obj_retire(g: GameWorld, obj: obj_data) -> None:
+def obj_retire(g: GameWorld, obj: Object) -> None:
     remove_unique_id(g, obj)
     obj_unregister(g, obj)
 
 
-def _log_dupe_objects(g: GameWorld, obj1: obj_data, obj2: obj_data) -> None:
+def _log_dupe_objects(g: GameWorld, obj1: Object, obj2: Object) -> None:
     mudlog(
         g,
         LOG_BRF,
@@ -191,7 +192,7 @@ def _log_dupe_objects(g: GameWorld, obj1: obj_data, obj2: obj_data) -> None:
         )
 
 
-def check_unique_id(g: GameWorld, obj: obj_data | None) -> None:
+def check_unique_id(g: GameWorld, obj: Object | None) -> None:
     if obj is None or obj_get_unique_id(obj) < 0:  # -1 for none; no real one is negative
         return
     elem = _pools(g)[obj_get_unique_id(obj) % NUM_OBJ_UNIQUE_POOLS]
@@ -205,9 +206,9 @@ def check_unique_id(g: GameWorld, obj: obj_data | None) -> None:
         elem = elem.next_e
 
 
-def create_obj(g: GameWorld) -> obj_data:
+def create_obj(g: GameWorld) -> Object:
     """A new object of no prototype, added to the object list."""
-    obj = obj_data()
+    obj = Object()
     clear_object(obj)
     obj_set_id(obj, dg_new_obj_uid(g))
     obj_register(g, obj)
@@ -217,7 +218,7 @@ def create_obj(g: GameWorld) -> obj_data:
     return obj
 
 
-def read_object(g: GameWorld, nr: obj_vnum) -> obj_data | None:
+def read_object(g: GameWorld, nr: obj_vnum) -> Object | None:
     """A new object from the prototype nr, or None (logged) if there's no such prototype."""
     i = nr
     proto = obj_proto_of(g, i)
@@ -225,7 +226,7 @@ def read_object(g: GameWorld, nr: obj_vnum) -> obj_data | None:
         mud_log("Object (V) {:d} does not exist in database.", nr)
         return None
 
-    obj = obj_data()
+    obj = Object()
     clear_object(obj)
     obj_assign(obj, proto)
     obj_set_room_loaded(obj, None)
@@ -251,7 +252,7 @@ def read_object(g: GameWorld, nr: obj_vnum) -> obj_data | None:
     return obj
 
 
-def clear_object(obj: obj_data) -> None:
+def clear_object(obj: Object) -> None:
     """obj with each field's initial value, then of no prototype, nowhere and worn nowhere."""
     reset(obj)
     obj_set_item_number(obj, None)
@@ -259,7 +260,7 @@ def clear_object(obj: obj_data) -> None:
     obj.worn_on = -1  # worn nowhere
 
 
-def _vnum_listing(g: GameWorld, ch: char_data, matches: Callable[[obj_data], bool]) -> int:
+def _vnum_listing(g: GameWorld, ch: Character, matches: Callable[[Object], bool]) -> int:
     """The object prototypes that match, listed to ch; how many there were."""
     from dbat.entities.character_utils import send_to_char
 
@@ -280,19 +281,19 @@ def _vnum_listing(g: GameWorld, ch: char_data, matches: Callable[[obj_data], boo
     return found
 
 
-def vnum_object(g: GameWorld, searchname: str, ch: char_data) -> int:
+def vnum_object(g: GameWorld, searchname: str, ch: Character) -> int:
     from dbat.systems.search import isname
 
     return _vnum_listing(g, ch, lambda o: isname(searchname, o.name))
 
 
-def vnum_material(g: GameWorld, searchname: str, ch: char_data) -> int:
+def vnum_material(g: GameWorld, searchname: str, ch: Character) -> int:
     from dbat.systems.search import isname
 
     return _vnum_listing(g, ch, lambda o: isname(searchname, material_names[o.value[VAL_ALL_MATERIAL]]))
 
 
-def vnum_weapontype(g: GameWorld, searchname: str, ch: char_data) -> int:
+def vnum_weapontype(g: GameWorld, searchname: str, ch: Character) -> int:
     from dbat.systems.search import isname
 
     return _vnum_listing(
@@ -300,7 +301,7 @@ def vnum_weapontype(g: GameWorld, searchname: str, ch: char_data) -> int:
     )
 
 
-def vnum_armortype(g: GameWorld, searchname: str, ch: char_data) -> int:
+def vnum_armortype(g: GameWorld, searchname: str, ch: Character) -> int:
     from dbat.systems.search import isname
 
     return _vnum_listing(

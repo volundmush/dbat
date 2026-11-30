@@ -10,8 +10,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, ClassVar, cast
 
 if TYPE_CHECKING:
+    from dbat.entities import Character
     from dbat.races import Race
-    from dbat.structs import char_data
 
 __all__ = ["Sensei"]
 
@@ -78,7 +78,7 @@ class Sensei:
     def __str__(self) -> str:
         return self.name
 
-    def matches(self, ch: char_data) -> bool:
+    def matches(self, ch: Character) -> bool:
         """Whether ch's sensei is this one (for the tables that pair a test with what it brings)."""
         return ch.sensei is self
 

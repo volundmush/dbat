@@ -77,12 +77,13 @@ from dbat.consts import (
     PlayerFlag,
 )
 from dbat.db.boards import board_display_msg, board_vnum_of, show_board
+from dbat.entities import Character, Object
 from dbat.entities.character_utils import char_can_see_in_dark, char_get_name, send_to_char
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_is_dark, room_of
 from dbat.name_table import name_table
 from dbat.races import Race
-from dbat.structs import GameWorld, char_data, extra_descr_data, obj_data, room_direction_data
+from dbat.structs import GameWorld, extra_descr_data, room_direction_data
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import fname, str_eq_nocase
@@ -129,18 +130,18 @@ _FORELOCK_LENGTHS: _feature_words = ((HAIRL_BALD, "Tiny.         "), (HAIRL_SHOR
                                      (HAIRL_LONG, "Long.         "), (HAIRL_RLONG, "R. Long.      "))  # fmt: skip
 
 
-def _feature_line(g: GameWorld, ch: char_data, label: str, word: str) -> None:
+def _feature_line(g: GameWorld, ch: Character, label: str, word: str) -> None:
     send_to_char(g, ch, "            @D[@c{:<11} @D: @W{}@D]@n\r\n", label, word)
 
 
-def _feature_value(g: GameWorld, ch: char_data, label: str, words: _feature_words, value: int) -> None:
+def _feature_value(g: GameWorld, ch: Character, label: str, words: _feature_words, value: int) -> None:
     """The line for value, if it has one."""
     word = next((w for v, w in words if v == value), None)
     if word is not None:
         _feature_line(g, ch, label, word)
 
 
-def _super_saiyan_looks(g: GameWorld, ch: char_data, tch: char_data) -> None:
+def _super_saiyan_looks(g: GameWorld, ch: Character, tch: Character) -> None:
     """A super saiyan's hair and eyes, by form."""
     if has_flag(tch, PlayerFlag.TRANS1) or has_flag(tch, PlayerFlag.TRANS2):
         _feature_value(g, ch, "Hair Length", _HAIR_LENGTHS, tch.hairl)
@@ -159,7 +160,7 @@ def _super_saiyan_looks(g: GameWorld, ch: char_data, tch: char_data) -> None:
         _feature_line(g, ch, "Eye Color", "Amber.       ")
 
 
-def bringdesc(g: GameWorld, ch: char_data, tch: char_data) -> None:
+def bringdesc(g: GameWorld, ch: Character, tch: Character) -> None:
     """Used when checking status or looking at a character."""
     from dbat.entities import character_utils as cu
 
@@ -213,7 +214,7 @@ def _exit_keyword(exit_: room_direction_data) -> str:
     return exit_keyword(exit_)
 
 
-def _exit_seen_by_immortal(g: GameWorld, ch: char_data, exit_: room_direction_data, dir_: str, door: int,
+def _exit_seen_by_immortal(g: GameWorld, ch: Character, exit_: room_direction_data, dir_: str, door: int,
                            line: list[str]) -> bool:  # fmt: skip
     """What an immortal is told of an exit: where it goes, and of its door if it has one. False if its door has no
     keyword to name it by."""
@@ -244,7 +245,7 @@ def _exit_seen_by_immortal(g: GameWorld, ch: char_data, exit_: room_direction_da
     return True
 
 
-def _exit_seen_by_mortal(g: GameWorld, ch: char_data, exit_: room_direction_data, dir_: str, has_light: bool) -> str:
+def _exit_seen_by_mortal(g: GameWorld, ch: Character, exit_: room_direction_data, dir_: str, has_light: bool) -> str:
     """What a mortal is told of an exit: where an open one goes, or that a door is closed, if they can see it."""
     from dbat.entities.room_utils import room_get_name
 
@@ -259,7 +260,7 @@ def _exit_seen_by_mortal(g: GameWorld, ch: char_data, exit_: room_direction_data
     return ""
 
 
-def _buoys_here(g: GameWorld, ch: char_data, room: room_vnum | None) -> None:
+def _buoys_here(g: GameWorld, ch: Character, room: room_vnum | None) -> None:
     """Which of ch's buoys float here."""
     radars = (ch.radar1, ch.radar2, ch.radar3)
     here = sum(1 for r in radars if r == room)
@@ -275,7 +276,7 @@ def _buoys_here(g: GameWorld, ch: char_data, room: room_vnum | None) -> None:
         send_to_char(g, ch, "@CYour @cBuoy #3@C is floating here.@n\r\n")
 
 
-def _do_auto_exits(g: GameWorld, target_room: room_vnum | None, ch: char_data, exit_mode: int) -> None:
+def _do_auto_exits(g: GameWorld, target_room: room_vnum | None, ch: Character, exit_mode: int) -> None:
     from dbat import consts as c
     from dbat.commands.act_item import check_saveroom_count
     from dbat.commands.informative.map import gen_map
@@ -361,7 +362,7 @@ def _do_auto_exits(g: GameWorld, target_room: room_vnum | None, ch: char_data, e
     _buoys_here(g, ch, target_room)
 
 
-def _do_auto_exits2(g: GameWorld, target_room: room_vnum | None, ch: char_data) -> None:
+def _do_auto_exits2(g: GameWorld, target_room: room_vnum | None, ch: Character) -> None:
     from dbat.consts import NUM_OF_DIRS, abbr_dirs
     from dbat.entities.room_utils import room_get_dir_option
 
@@ -377,7 +378,7 @@ def _do_auto_exits2(g: GameWorld, target_room: room_vnum | None, ch: char_data) 
 
 
 @ported("do_exits")
-def do_exits(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_exits(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.consts import EXIT_COMPLETE, PrefFlag
 
     if not has_flag(ch, PrefFlag.NODEC):
@@ -390,7 +391,7 @@ _exitlevels = name_table(("off", "normal", "n/a", "complete"))
 
 
 @ported("do_autoexit")
-def do_autoexit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_autoexit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.consts import EXIT_COMPLETE, EXIT_NORMAL, EXIT_OFF, PrefFlag
     from dbat.entities.character_utils import char_exit_level, char_is_npc
     from dbat.util.args import take_arg
@@ -497,7 +498,7 @@ def _damage_shown(sect: int) -> tuple[str, ...]:
     return ()
 
 
-def _room_header(g: GameWorld, ch: char_data, target_room: room_vnum | None) -> None:
+def _room_header(g: GameWorld, ch: Character, target_room: room_vnum | None) -> None:
     from dbat.consts import PrefFlag, RoomFlag, sector_types
     from dbat.dg.dg_scripts import trig_get_vnum
     from dbat.entities.character_utils import char_is_npc
@@ -551,7 +552,7 @@ def _room_header(g: GameWorld, ch: char_data, target_room: room_vnum | None) -> 
         send_to_char(g, ch, "@wO----------------------------------------------------------------------O@n\r\n")
 
 
-def _room_description(g: GameWorld, ch: char_data, target_room: room_vnum | None) -> None:
+def _room_description(g: GameWorld, ch: Character, target_room: room_vnum | None) -> None:
     from dbat import consts as c
     from dbat.entities.room_utils import room_of, room_sect, room_sunken
 
@@ -579,7 +580,7 @@ def _room_description(g: GameWorld, ch: char_data, target_room: room_vnum | None
         send_to_char(g, ch, "@cThe entire area is flooded with a @Cmystical@c cube of @Bwater!@n\r\n")
 
 
-def look_at_room(g: GameWorld, target_room: room_vnum | None, ch: char_data, ignore_brief: int) -> None:
+def look_at_room(g: GameWorld, target_room: room_vnum | None, ch: Character, ignore_brief: int) -> None:
     from dbat import consts as c
     from dbat.commands.act_item import check_saveroom_count
     from dbat.commands.informative.show import list_char_to_char, list_obj_to_char
@@ -626,7 +627,7 @@ def look_at_room(g: GameWorld, target_room: room_vnum | None, ch: char_data, ign
     list_char_to_char(g, r.people if r is not None else id_list(), ch)
 
 
-def _look_in_direction(g: GameWorld, ch: char_data, dir_: int) -> None:
+def _look_in_direction(g: GameWorld, ch: Character, dir_: int) -> None:
     from dbat.entities.character_utils import char_get_exit
     from dbat.entities.iterate import char_inventory
     from dbat.entities.objects import obj_get_vnum, read_object
@@ -650,7 +651,7 @@ def _look_in_direction(g: GameWorld, ch: char_data, dir_: int) -> None:
             send_to_char(g, ch, "The {} is open.\r\n", fname(kw))
 
 
-def _look_through_portal(g: GameWorld, ch: char_data, obj: obj_data) -> None:
+def _look_through_portal(g: GameWorld, ch: Character, obj: Object) -> None:
     """Looking through a portal that lets one: what's at the other end."""
     from dbat.consts import MAX_PORTAL_TYPES, VAL_PORTAL_APPEAR, VAL_PORTAL_DEST
     from dbat.entities.room_utils import room_get_name, room_of
@@ -675,7 +676,7 @@ def _look_through_portal(g: GameWorld, ch: char_data, obj: obj_data) -> None:
         )
 
 
-def _look_in_vehicle(g: GameWorld, ch: char_data, obj: obj_data) -> None:
+def _look_in_vehicle(g: GameWorld, ch: Character, obj: Object) -> None:
     from dbat.consts import VAL_VEHICLE_APPEAR, VAL_VEHICLE_ROOM, ContainerFlag
     from dbat.entities.room_utils import room_of
 
@@ -696,7 +697,7 @@ def _look_in_vehicle(g: GameWorld, ch: char_data, obj: obj_data) -> None:
 _WATCHED_CONTAINERS = (697, 698, 682, 683, 684)
 
 
-def _look_in_container(g: GameWorld, ch: char_data, obj: obj_data, bits: object | None) -> None:
+def _look_in_container(g: GameWorld, ch: Character, obj: Object, bits: object | None) -> None:
     from dbat.commands.informative.show import list_obj_to_char
     from dbat.consts import ITEM_CONTAINER, SHOW_OBJ_SHORT, ContainerFlag, FindFlag, act_to
     from dbat.entities.objects import obj_get_vnum
@@ -718,7 +719,7 @@ def _look_in_container(g: GameWorld, ch: char_data, obj: obj_data, bits: object 
     list_obj_to_char(g, obj.contains, ch, SHOW_OBJ_SHORT, True)
 
 
-def _look_in_drink(g: GameWorld, ch: char_data, obj: obj_data) -> None:
+def _look_in_drink(g: GameWorld, ch: Character, obj: Object) -> None:
     """How full a drink container or fountain is."""
     from dbat.consts import VAL_DRINKCON_CAPACITY, VAL_DRINKCON_HOWFULL, VAL_DRINKCON_LIQUID, color_liquid
     from dbat.name_table import type_name
@@ -746,7 +747,7 @@ def _look_in_drink(g: GameWorld, ch: char_data, obj: obj_data) -> None:
         send_to_char(g, ch, "It's empty.\r\n")
 
 
-def _look_in_obj(g: GameWorld, ch: char_data, arg: str) -> None:
+def _look_in_obj(g: GameWorld, ch: Character, arg: str) -> None:
     from dbat import consts as c
     from dbat.systems.search import generic_find
     from dbat.util.stringutils import AN
@@ -784,7 +785,7 @@ def find_exdesc(word: str, list_: list[extra_descr_data]) -> str | None:
     return None
 
 
-def _tell_of_item(g: GameWorld, ch: char_data, obj: obj_data, with_weight: bool) -> None:
+def _tell_of_item(g: GameWorld, ch: Character, obj: Object, with_weight: bool) -> None:
     """What's told of a thing carried or worn, looked at by name: its sort, condition and make."""
     from dbat.commands.informative.show import diag_obj_to_char, display_scroll, display_spells
     from dbat.consts import ITEM_SCROLL, ITEM_SPELLBOOK, ITEM_WEAPON, VAL_WEAPON_SKILL, material_names, weapon_type
@@ -807,7 +808,7 @@ def _tell_of_item(g: GameWorld, ch: char_data, obj: obj_data, with_weight: bool)
         send_to_char(g, ch, "It appears to be made of {}", material_names[obj.value[7]])
 
 
-def _hatch_syntax(g: GameWorld, ch: char_data, last: str) -> None:
+def _hatch_syntax(g: GameWorld, ch: Character, last: str) -> None:
     send_to_char(g, ch, "@YSyntax@D: @CUnlock hatch\r\n")
     send_to_char(g, ch, "@YSyntax@D: @COpen hatch\r\n")
     send_to_char(g, ch, "@YSyntax@D: @CClose hatch\r\n")
@@ -815,7 +816,7 @@ def _hatch_syntax(g: GameWorld, ch: char_data, last: str) -> None:
     send_to_char(g, ch, last)
 
 
-def _tell_of_thing(g: GameWorld, ch: char_data, thing: obj_data) -> None:
+def _tell_of_thing(g: GameWorld, ch: Character, thing: Object) -> None:
     """What's told of a thing in the room, looked at by name."""
     from dbat import consts as c
     from dbat.commands.informative.show import diag_obj_to_char
@@ -841,7 +842,7 @@ def _tell_of_thing(g: GameWorld, ch: char_data, thing: obj_data) -> None:
     )
 
 
-def _read_board(g: GameWorld, ch: char_data, arg: str) -> None:
+def _read_board(g: GameWorld, ch: Character, arg: str) -> None:
     """Reading: the board ch carries or sees, its message number, or else what's named looked at."""
     from dbat.consts import ITEM_BOARD
     from dbat.entities.iterate import char_inventory, room_contents
@@ -868,7 +869,7 @@ def _read_board(g: GameWorld, ch: char_data, arg: str) -> None:
         board_display_msg(g, board_vnum_of(g, obj), ch, parse_int(number))
 
 
-def _look_at_target(g: GameWorld, ch: char_data, arg: str, cmread: bool) -> None:
+def _look_at_target(g: GameWorld, ch: Character, arg: str, cmread: bool) -> None:
     """Given the argument "look at <target>", figure out what object or char matches the target. First, see if there
     is another char in the room with the name. Then check local objs for exdescs. (Thanks to Angus Mezick for the
     suggested fix to this problem.)"""
@@ -981,7 +982,7 @@ def _look_at_target(g: GameWorld, ch: char_data, arg: str, cmread: bool) -> None
         send_to_char(g, ch, "You do not see that here.\r\n")
 
 
-def look_out_window(g: GameWorld, ch: char_data, arg: str) -> None:
+def look_out_window(g: GameWorld, ch: Character, arg: str) -> None:
     from dbat import consts as c
     from dbat.entities.character_utils import char_get_exit, char_is_outside
     from dbat.entities.iterate import room_contents
@@ -991,7 +992,7 @@ def look_out_window(g: GameWorld, ch: char_data, arg: str) -> None:
     from dbat.systems.search import generic_find, isname
     from dbat.vnum import obj_vnum
 
-    viewport: obj_data | None = None
+    viewport: Object | None = None
     # First, lets find something to look out of or through.
     if arg:
         bits, _, viewport = generic_find(g, arg, c.FindFlag.OBJ_ROOM | c.FindFlag.OBJ_INV | c.FindFlag.OBJ_EQUIP, ch)
@@ -1055,7 +1056,7 @@ def _direction_named(word: str) -> int:
 
 
 @ported("do_look")
-def do_look(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_look(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     from dbat import consts as c
     from dbat.commands.informative.map import search_in_direction, search_room
     from dbat.commands.informative.show import list_char_to_char
@@ -1138,7 +1139,7 @@ def do_look(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_examine")
-def do_examine(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_examine(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     from dbat import consts as c
     from dbat.systems.search import generic_find
     from dbat.util.args import take_arg

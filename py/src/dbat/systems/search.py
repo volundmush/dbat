@@ -10,12 +10,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from dbat.consts import ITEM_LIGHT, NUM_WEARS, FindFlag, find_dots
+from dbat.entities import Character, Object
 from dbat.entities.accessors import char_by_id, char_get_alias, obj_by_id
 from dbat.entities.character_utils import char_can_see, char_can_see_obj, char_is_npc, get_i_name, juggleRaceName
 from dbat.entities.iterate import room_people
 from dbat.entities.room_utils import room_of
 from dbat.registry import id_list
-from dbat.structs import GameWorld, char_data, obj_data
+from dbat.structs import GameWorld
 from dbat.util.ctype import is_alpha, is_digit, to_lower
 from dbat.util.stringutils import CAP, is_abbrev, is_number, parse_int, str_eq_nocase
 from dbat.vnum import obj_vnum, room_vnum
@@ -64,7 +65,7 @@ def isname(str_: str, namelist: str) -> bool:
         start = end + 1
 
 
-def get_obj_in_list_num(g: GameWorld, num: obj_vnum, list_: id_list) -> obj_data | None:
+def get_obj_in_list_num(g: GameWorld, num: obj_vnum, list_: id_list) -> Object | None:
     """The first object of the list (newest first) of that vnum."""
     for id_ in list_.ids():
         i = obj_by_id(g, id_)
@@ -73,7 +74,7 @@ def get_obj_in_list_num(g: GameWorld, num: obj_vnum, list_: id_list) -> obj_data
     return None
 
 
-def get_obj_num(g: GameWorld, nr: obj_vnum) -> obj_data | None:
+def get_obj_num(g: GameWorld, nr: obj_vnum) -> Object | None:
     """The first object in the world (newest first) of that vnum."""
     for _, i in g.objects.visit():
         if i.item_number == nr:
@@ -111,7 +112,7 @@ def _contains(text: str, part: str) -> bool:
     return part in text
 
 
-def _goes_by(ch: char_data, i: char_data, name: str) -> bool:
+def _goes_by(ch: Character, i: Character, name: str) -> bool:
     """Whether name is, or is part of, what ch knows i as: by race, by introduction, or (to or for an immortal or
     NPC) by name."""
     from dbat.commands.informative.rp import readIntro  # rp's commands find things through this module
@@ -141,7 +142,7 @@ def _people(g: GameWorld, room: room_vnum | None) -> list[int]:
     return r.people.ids() if r is not None else []
 
 
-def get_player_vis(g: GameWorld, ch: char_data, t: search_target, inroom: FindFlag | None) -> char_data | None:
+def get_player_vis(g: GameWorld, ch: Character, t: search_target, inroom: FindFlag | None) -> Character | None:
     _count(t)
     assert t.number is not None
     for _, i in list(g.characters.visit()):
@@ -160,7 +161,7 @@ def get_player_vis(g: GameWorld, ch: char_data, t: search_target, inroom: FindFl
     return None
 
 
-def get_char_room_vis(g: GameWorld, ch: char_data, t: search_target) -> char_data | None:
+def get_char_room_vis(g: GameWorld, ch: Character, t: search_target) -> Character | None:
     _count(t)
     assert t.number is not None
     # JE 7/18/94 :-) :-)
@@ -170,7 +171,7 @@ def get_char_room_vis(g: GameWorld, ch: char_data, t: search_target) -> char_dat
     if t.number == 0:
         return get_player_vis(g, ch, search_target(t.name), FindFlag.CHAR_ROOM)
 
-    def found(i: char_data) -> bool:
+    def found(i: Character) -> bool:
         if not char_can_see(g, ch, i):
             return False
         assert t.number is not None
@@ -228,7 +229,7 @@ def get_char_room_vis(g: GameWorld, ch: char_data, t: search_target) -> char_dat
     return None
 
 
-def get_char_world_vis(g: GameWorld, ch: char_data, t: search_target) -> char_data | None:
+def get_char_world_vis(g: GameWorld, ch: Character, t: search_target) -> Character | None:
     _count(t)
     i = get_char_room_vis(g, ch, t)
     if i is not None:
@@ -250,7 +251,7 @@ def get_char_world_vis(g: GameWorld, ch: char_data, t: search_target) -> char_da
     return None
 
 
-def get_char_vis(g: GameWorld, ch: char_data, t: search_target, where: FindFlag) -> char_data | None:
+def get_char_vis(g: GameWorld, ch: Character, t: search_target, where: FindFlag) -> Character | None:
     if where == FindFlag.CHAR_ROOM:
         return get_char_room_vis(g, ch, t)
     if where == FindFlag.CHAR_WORLD:
@@ -258,11 +259,11 @@ def get_char_vis(g: GameWorld, ch: char_data, t: search_target, where: FindFlag)
     return None
 
 
-def obj_named_and_visible(g: GameWorld, ch: char_data, name: str, obj: obj_data) -> bool:
+def obj_named_and_visible(g: GameWorld, ch: Character, name: str, obj: Object) -> bool:
     return isname(name, obj.name) and (char_can_see_obj(g, ch, obj) or obj.type_flag == ITEM_LIGHT)
 
 
-def get_obj_in_list_vis(g: GameWorld, ch: char_data, t: search_target, list_: id_list) -> obj_data | None:
+def get_obj_in_list_vis(g: GameWorld, ch: Character, t: search_target, list_: id_list) -> Object | None:
     _count(t)
     assert t.number is not None
     if t.number == 0:
@@ -280,7 +281,7 @@ def get_obj_in_list_vis(g: GameWorld, ch: char_data, t: search_target, list_: id
     return None
 
 
-def get_obj_vis(g: GameWorld, ch: char_data, t: search_target) -> obj_data | None:
+def get_obj_vis(g: GameWorld, ch: Character, t: search_target) -> Object | None:
     """An object ch can see: carried, in the room, or anywhere."""
     _count(t)
     assert t.number is not None
@@ -304,7 +305,7 @@ def get_obj_vis(g: GameWorld, ch: char_data, t: search_target) -> obj_data | Non
     return None
 
 
-def get_obj_pos_in_equip_vis(g: GameWorld, ch: char_data, t: search_target, equipment: list[obj_data | None]) -> int:
+def get_obj_pos_in_equip_vis(g: GameWorld, ch: Character, t: search_target, equipment: list[Object | None]) -> int:
     _count(t)
     assert t.number is not None
     if t.number == 0:
@@ -319,8 +320,8 @@ def get_obj_pos_in_equip_vis(g: GameWorld, ch: char_data, t: search_target, equi
 
 
 def get_obj_in_equip_vis(
-    g: GameWorld, ch: char_data, t: search_target, equipment: list[obj_data | None]
-) -> obj_data | None:
+    g: GameWorld, ch: Character, t: search_target, equipment: list[Object | None]
+) -> Object | None:
     pos = get_obj_pos_in_equip_vis(g, ch, t, equipment)
     return None if pos < 0 else equipment[pos]
 
@@ -365,8 +366,8 @@ def find_all_dots(arg: str) -> tuple[find_dots, str]:
     return find_dots.indiv, arg
 
 
-def generic_find(g: GameWorld, arg: str, where: FindFlag, ch: char_data
-                 ) -> tuple[FindFlag | None, char_data | None, obj_data | None]:  # fmt: skip
+def generic_find(g: GameWorld, arg: str, where: FindFlag, ch: Character
+                 ) -> tuple[FindFlag | None, Character | None, Object | None]:  # fmt: skip
     """The first of what where allows that arg names (a person in the room or the world; an object worn, carried,
     in the room or anywhere), as (which it was, the person, the object). One count goes across all the searches, as
     the C++'s does."""
@@ -412,7 +413,7 @@ def generic_find(g: GameWorld, arg: str, where: FindFlag, ch: char_data
     return None, None, None
 
 
-def get_char_room(g: GameWorld, t: search_target, room: room_vnum | None) -> char_data | None:
+def get_char_room(g: GameWorld, t: search_target, room: room_vnum | None) -> Character | None:
     """The t.number-th character in room whose alias has t.name, seen or not."""
     number = _count(t)
     if number == 0:

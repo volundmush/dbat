@@ -55,6 +55,7 @@ from dbat.consts import (
     SKILL_TABLE_SIZE,
     AffFlag,
 )
+from dbat.entities import Character
 from dbat.entities.accessors import (
     char_affects,
     char_get_tlevel,
@@ -75,7 +76,7 @@ from dbat.entities.character_utils import (
 from dbat.entities.flags import set_flag
 from dbat.races import Race
 from dbat.skills import Ability, Skill
-from dbat.structs import GameWorld, affected_type, char_data
+from dbat.structs import GameWorld, affected_type
 from dbat.util.log import mud_log
 
 __all__ = [
@@ -92,7 +93,7 @@ __all__ = [
 ]
 
 
-def _add_all(ch: char_data, mod: int) -> None:
+def _add_all(ch: Character, mod: int) -> None:
     a = ch.aff_abils
     char_set_aff_abils_str(ch, a.str + mod)
     char_set_aff_abils_intel(ch, a.intel + mod)
@@ -102,7 +103,7 @@ def _add_all(ch: char_data, mod: int) -> None:
     char_set_aff_abils_cha(ch, a.cha + mod)
 
 
-def aff_apply_modify(g: GameWorld, ch: char_data, loc: int, mod: int, spec: int, msg: str) -> None:
+def aff_apply_modify(g: GameWorld, ch: Character, loc: int, mod: int, spec: int, msg: str) -> None:
     a = ch.aff_abils
     if loc == APPLY_STR:
         char_set_aff_abils_str(ch, a.str + mod)
@@ -194,7 +195,7 @@ def affect_is_loadable(af: affected_type) -> bool:
     )
 
 
-def affect_modify(g: GameWorld, ch: char_data, loc: int, mod: int, spec: int, bitv: AffFlag, add: bool) -> None:
+def affect_modify(g: GameWorld, ch: Character, loc: int, mod: int, spec: int, bitv: AffFlag, add: bool) -> None:
     if bitv != AffFlag.INFRAVISION or ch.race is not Race.ANDROID:
         set_flag(ch, bitv, add)
     if not add:
@@ -202,7 +203,7 @@ def affect_modify(g: GameWorld, ch: char_data, loc: int, mod: int, spec: int, bi
     aff_apply_modify(g, ch, loc, mod, spec, "affect_modify")
 
 
-def affect_modify_ar(g: GameWorld, ch: char_data, loc: int, mod: int, spec: int, bitv: AffFlag, add: bool) -> None:
+def affect_modify_ar(g: GameWorld, ch: Character, loc: int, mod: int, spec: int, bitv: AffFlag, add: bool) -> None:
     """An object's affect: every bit the object sets, those past the affects too, as the file had them."""
     for n in range(FLAG_BITS):
         if bitv.has_bit(n) and (n != AffFlag.INFRAVISION.bit or ch.race is not Race.ANDROID):
@@ -212,7 +213,7 @@ def affect_modify_ar(g: GameWorld, ch: char_data, loc: int, mod: int, spec: int,
     aff_apply_modify(g, ch, loc, mod, spec, "affect_modify_ar")
 
 
-def _equipment_affects(g: GameWorld, ch: char_data, add: bool) -> None:
+def _equipment_affects(g: GameWorld, ch: Character, add: bool) -> None:
     for i in range(NUM_WEARS):
         obj = ch.equipment[i]
         if obj is not None:
@@ -221,7 +222,7 @@ def _equipment_affects(g: GameWorld, ch: char_data, add: bool) -> None:
                 affect_modify_ar(g, ch, af.location, af.modifier, af.specific, obj.bitvector, add)
 
 
-def affect_total(g: GameWorld, ch: char_data) -> None:
+def affect_total(g: GameWorld, ch: Character) -> None:
     """Takes away everything the character is affected by, restores its real abilities, and affects it all again."""
     _equipment_affects(g, ch, False)
     for a in ch.affected:
@@ -241,7 +242,7 @@ def affect_total(g: GameWorld, ch: char_data) -> None:
     char_set_aff_abils_con(ch, max(0, min(a.con, 70 if b[BONUS_FRAIL] > 0 else 100)))
 
 
-def affect_to_char(g: GameWorld, ch: char_data, af: affected_type) -> None:
+def affect_to_char(g: GameWorld, ch: Character, af: affected_type) -> None:
     """Adds a copy of af to ch's affects, newest first, and applies it."""
     if not ch.affected:
         g.affect_list.add(ch.id, ch)
@@ -258,7 +259,7 @@ def affect_to_char(g: GameWorld, ch: char_data, af: affected_type) -> None:
     affect_total(g, ch)
 
 
-def affect_remove(g: GameWorld, ch: char_data, af: affected_type) -> None:
+def affect_remove(g: GameWorld, ch: Character, af: affected_type) -> None:
     """Removes af, one of ch's own affects (the object itself), and takes its effect away."""
     i = next((n for n, a in enumerate(ch.affected) if a is af), None)
     if i is None:
@@ -271,20 +272,20 @@ def affect_remove(g: GameWorld, ch: char_data, af: affected_type) -> None:
         char_unlink_from_affect_list(g, ch)
 
 
-def affect_from_char(g: GameWorld, ch: char_data, type_: Ability) -> None:
+def affect_from_char(g: GameWorld, ch: Character, type_: Ability) -> None:
     """Calls affect_remove() with every affect of ch's of spelltype type_."""
     for hjp in list(ch.affected):
         if hjp.type == type_:
             affect_remove(g, ch, hjp)
 
 
-def affected_by_spell(ch: char_data, type_: Ability) -> bool:
+def affected_by_spell(ch: Character, type_: Ability) -> bool:
     """Whether ch is affected by a spell (SPELL_XXX)."""
     return any(hjp.type == type_ for hjp in ch.affected)
 
 
 def affect_join(
-    g: GameWorld, ch: char_data, af: affected_type, add_dur: bool, avg_dur: bool, add_mod: bool, avg_mod: bool
+    g: GameWorld, ch: Character, af: affected_type, add_dur: bool, avg_dur: bool, add_mod: bool, avg_mod: bool
 ) -> None:
     """af added to ch, in place of the first affect of the same type, location and specific (af's duration and
     modifier first added to or averaged with that one's, as asked)."""

@@ -19,6 +19,7 @@ from dbat.consts import (
     MAX_NAME_LENGTH,
     XNAME_FILE,
 )
+from dbat.entities import Character
 from dbat.entities.accessors import char_get_invis_level
 from dbat.entities.character_utils import char_get_name, send_to_char
 from dbat.entities.characters import desc_is_playing
@@ -28,7 +29,7 @@ from dbat.io.load_error import load_error
 from dbat.io.paths import why_unreadable
 from dbat.io.reader import fields, text_reader
 from dbat.io.writer import text_writer
-from dbat.structs import GameWorld, ban_list_element, char_data
+from dbat.structs import GameWorld, ban_list_element
 from dbat.util.args import take_arg
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import asctime_text, str_eq_nocase, until_nul
@@ -121,7 +122,7 @@ def isbanned(g: GameWorld, hostname: str) -> int:
 _BAN_LIST_FORMAT = "{:<40.40}  {:<8.8}  {:<10.10}  {:<16.16}\r\n"
 
 
-def do_ban(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_ban(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if not argument:
         if g.ban_list is None:
             send_to_char(g, ch, "No sites are banned.\r\n")
@@ -168,7 +169,7 @@ def do_ban(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) ->
     save_ban_list(g)
 
 
-def do_unban(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_unban(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     site, _ = take_arg(argument)
     if not site:
         send_to_char(g, ch, "A site to unban might help.\r\n")

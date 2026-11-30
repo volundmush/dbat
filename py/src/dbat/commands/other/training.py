@@ -49,6 +49,7 @@ from dbat.consts import (
 from dbat.db.etc.time_file import save_mud_time
 from dbat.db.etc.toplist import topWrite
 from dbat.db.players.pfile import save_char
+from dbat.entities import Character
 from dbat.entities.accessors import (
     char_get_absorbby,
     char_get_absorbing,
@@ -194,7 +195,7 @@ from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data, id_list, obj_vnum, player_special_data, room_vnum
+from dbat.structs import GameWorld, id_list, obj_vnum, player_special_data, room_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.fight import group_bonus, set_fighting
 from dbat.systems.search import get_obj_in_list_vis, search_target
@@ -217,8 +218,8 @@ class _trained_stat:
     word: str  # what's typed
     name: str
     label: str  # in the status
-    get: Callable[[char_data], int]
-    set: Callable[[char_data, int], None]
+    get: Callable[[Character], int]
+    set: Callable[[Character, int], None]
     progress: Callable[[player_special_data], int]
     set_progress: Callable[[player_special_data, int], None]
     bonus_trait: int
@@ -279,7 +280,7 @@ _STATS = (
 )  # fmt: skip
 
 # Some races need more (or less) training for some stats: shares of the usual, in _STATS' order
-_RACE_SHARES: tuple[tuple[Callable[[char_data], bool], tuple[float, ...]], ...] = (
+_RACE_SHARES: tuple[tuple[Callable[[Character], bool], tuple[float, ...]], ...] = (
     (Race.HUMAN.matches, (1, 1, 1, 0.75, 0.75, 1)),
     (Race.KANASSAN.matches, (1, 1, 1, 0.4, 0.4, 0.4)),
     (Race.HALFBREED.matches, (0.75, 1, 1, 0.75, 1, 1)),
@@ -287,7 +288,7 @@ _RACE_SHARES: tuple[tuple[Callable[[char_data], bool], tuple[float, ...]], ...] 
 )
 
 
-def _training_needed(ch: char_data, stat: int) -> int:
+def _training_needed(ch: Character, stat: int) -> int:
     """The training a stat takes to go up by one"""
     needed = 5000 + 500 * _STATS[stat].get(ch)
     share = next((shares[stat] for is_race, shares in _RACE_SHARES if is_race(ch)), None)
@@ -296,7 +297,7 @@ def _training_needed(ch: char_data, stat: int) -> int:
     return needed
 
 
-def _training_status(g: GameWorld, ch: char_data, weight: int) -> None:
+def _training_status(g: GameWorld, ch: Character, weight: int) -> None:
     specials = nn(ch.player_specials)
     send_to_char(g, ch, "@D-------------[ @GTraining Status @D]-------------@n\r\n")
     for i, s in enumerate(_STATS):
@@ -327,25 +328,25 @@ _GAINS = (
 )
 
 
-def _training_difficulty(g: GameWorld, ch: char_data, total: int) -> int:
+def _training_difficulty(g: GameWorld, ch: Character, total: int) -> int:
     """0 for too easy to count, or 1 + the row of _GAINS"""
     pl = getEffMaxPL(g, ch)
     return sum(1 for t in (pl // 8, pl // 4, pl // 2, pl, pl * 2) if total > t)
 
 
-def _stat_cap(ch: char_data) -> int:
+def _stat_cap(ch: Character) -> int:
     """The stat cap for a level"""
     level = char_get_level(ch)
     return 80 if level >= 61 else 60 if level > 40 else 40 if level > 20 else 20
 
 
-def _in_rooms(ch: char_data, lo: int, hi: int) -> bool:
+def _in_rooms(ch: Character, lo: int, hi: int) -> bool:
     room = char_get_in_room(ch)
     return opt_ge(room, room_vnum(lo)) and opt_le(room, room_vnum(hi))
 
 
 @ported("do_train")
-def do_train(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_train(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         return
 
@@ -468,7 +469,7 @@ def do_train(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_potential")
-def do_potential(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_potential(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not know_skill(g, ch, Skill.POTENTIAL_RELEASE):
@@ -530,7 +531,7 @@ def do_potential(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
 _HEAVY_GRAVITY = {300: 1000000, 400: 2000000, 500: 7500000, 1000: 15000000, 5000: 25000000, 10000: 50000000}
 
 
-def _exercise_cost(ch: char_data, gravity: int, weight: int = 0) -> int:
+def _exercise_cost(ch: Character, gravity: int, weight: int = 0) -> int:
     """What exercising costs in this gravity, with this weight lifted (by the mind)."""
     cost = 1
     if ch.sensei is not Sensei.BARDOCK or gravity != 10:
@@ -609,7 +610,7 @@ def _roll(g: GameWorld, lo: int, hi: int) -> int:
     return lo if lo == hi else rand_number(g, lo, hi)
 
 
-def _body_workout(g: GameWorld, ch: char_data, gravity: int, what: str) -> int:
+def _body_workout(g: GameWorld, ch: Character, gravity: int, what: str) -> int:
     """A situp or a pushup (what), shown off: what it gains before the rest is reckoned"""
     tier = _GRAVITIES.get(gravity)
     if tier is None:
@@ -634,7 +635,7 @@ _CHALLENGES = (
 )
 
 
-def _challenge(g: GameWorld, ch: char_data, bonus: int, cost: int, most: int, what: str, ellipsis: str) -> int:
+def _challenge(g: GameWorld, ch: Character, bonus: int, cost: int, most: int, what: str, ellipsis: str) -> int:
     """bonus, as the challenge makes it. what is "This gravity is" or the like; ellipsis ends the easy ones and the
     just right"""
     row = next((r for r in _CHALLENGES if (cost >= most // r[0] if r[1] else cost < most // r[0])), None)
@@ -646,7 +647,7 @@ def _challenge(g: GameWorld, ch: char_data, bonus: int, cost: int, most: int, wh
     return bonus * mult if mult > 0 else bonus // -mult
 
 
-def _place_bonus(g: GameWorld, ch: char_data, bonus: int, workout_least: int) -> int:
+def _place_bonus(g: GameWorld, ch: Character, bonus: int, workout_least: int) -> int:
     """What the place adds: the time chamber, a workout room (better at 19100 to 19199) or 19800 to 19899's magic.
     The least one gains is 1, 15 in the time chamber, and in a workout room 12 or 6 when the bonus is no more than
     workout_least."""
@@ -677,18 +678,18 @@ _EXERCISE_WAITS = (
 )
 
 
-def _exercise_wait(ch: char_data, gravity: int) -> None:
+def _exercise_wait(ch: Character, gravity: int) -> None:
     wait = next((w for most, w in _EXERCISE_WAITS if gravity <= most), None)
     if wait is not None:
         char_set_wait(ch, wait)
 
 
-def _gains_nothing(ch: char_data) -> bool:
+def _gains_nothing(ch: Character) -> bool:
     """The races that exercise for nothing"""
     return ch.race is Race.ANDROID or ch.race is Race.BIO or ch.race is Race.MAJIN or ch.race is Race.ARLIAN
 
 
-def _fit_to_exercise(g: GameWorld, ch: char_data, cost: int, limb: int, what: str) -> bool:
+def _fit_to_exercise(g: GameWorld, ch: Character, cost: int, limb: int, what: str) -> bool:
     """The checks between paying and exercising, for situps and pushups; False if one fails"""
     if _gains_nothing(ch):
         send_to_char(g, ch, "You will gain nothing from exercising!\r\n")
@@ -711,7 +712,7 @@ def _fit_to_exercise(g: GameWorld, ch: char_data, cost: int, limb: int, what: st
 
 
 @ported("do_situp")
-def do_situp(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_situp(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         send_to_char(g, ch, "You are a mob fool!\r\n")
         return
@@ -752,7 +753,7 @@ def do_situp(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_pushup")
-def do_pushup(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_pushup(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         send_to_char(g, ch, "You are a mob fool!\r\n")
         return
@@ -791,7 +792,7 @@ def do_pushup(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     decCurST(g, ch, cost, 0)
 
 
-def _expand_mind(g: GameWorld, ch: char_data) -> None:
+def _expand_mind(g: GameWorld, ch: Character) -> None:
     """meditate expand: another skill slot, for practices"""
     slot_cost = 7000 if ch.race is Race.SAIYAN else 3500
 
@@ -814,7 +815,7 @@ def _expand_mind(g: GameWorld, ch: char_data) -> None:
         char_set_practice_points(g, ch, char_get_practice_points(g, ch) - slot_cost)
 
 
-def _break_mind_link(g: GameWorld, ch: char_data) -> None:
+def _break_mind_link(g: GameWorld, ch: Character) -> None:
     """meditate break: pushing out the one mind linked with them"""
     linked = char_get_mindlink(g, ch)
 
@@ -871,7 +872,7 @@ def _break_mind_link(g: GameWorld, ch: char_data) -> None:
 
 
 @ported("do_meditate")
-def do_meditate(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_meditate(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if char_is_npc(ch):
@@ -966,7 +967,7 @@ def do_meditate(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
     decCurKI(g, ch, cost, 0)
 
 
-def _absorbing_moved_off(g: GameWorld, ch: char_data) -> None:
+def _absorbing_moved_off(g: GameWorld, ch: Character) -> None:
     """ch stops absorbing someone who's left the room."""
     target = char_get_absorbing(g, ch)
     if target is not None and char_get_in_room(ch) != char_get_in_room(target):
@@ -975,7 +976,7 @@ def _absorbing_moved_off(g: GameWorld, ch: char_data) -> None:
         char_set_absorbing(ch, None)
 
 
-def _stop_absorbing(g: GameWorld, ch: char_data, target: char_data, why: str) -> None:
+def _stop_absorbing(g: GameWorld, ch: Character, target: Character, why: str) -> None:
     """An android stops absorbing target, and the two fight."""
     act(
         g,
@@ -997,7 +998,7 @@ def _stop_absorbing(g: GameWorld, ch: char_data, target: char_data, why: str) ->
     char_set_absorbing(ch, None)
 
 
-def _absorbed_gain(g: GameWorld, ch: char_data, leader: char_data, what: str, needs_master: bool) -> int | None:
+def _absorbed_gain(g: GameWorld, ch: Character, leader: Character, what: str, needs_master: bool) -> int | None:
     """A permanent gain from absorbing, if the roll gives one, with the group leader's bonus."""
     if rand_number(g, 1, 8) < 6:
         return None
@@ -1022,7 +1023,7 @@ def _absorbed_gain(g: GameWorld, ch: char_data, leader: char_data, what: str, ne
     return gain
 
 
-def _absorb(g: GameWorld, ch: char_data) -> None:
+def _absorb(g: GameWorld, ch: Character) -> None:
     """An android's absorbing: stopping when the target is drained, and the stamina, ki and gains taken."""
     target = char_get_absorbing(g, ch)
     if (
@@ -1069,7 +1070,7 @@ def _absorb(g: GameWorld, ch: char_data) -> None:
             gain_base(ch, 1, False)
 
 
-def _npc_absorb(g: GameWorld, ch: char_data) -> None:
+def _npc_absorb(g: GameWorld, ch: Character) -> None:
     """A switched-into NPC's absorbing."""
     _absorbing_moved_off(g, ch)
     drained = char_get_absorbing(g, ch)
@@ -1103,7 +1104,7 @@ _GOOP_STAGES: dict[int, tuple[str, str | None, str, str | None]] = {
 }  # fmt: skip
 
 
-def _goop_regenerated(g: GameWorld, ch: char_data) -> None:
+def _goop_regenerated(g: GameWorld, ch: Character) -> None:
     if ch.race is Race.BIO:
         restoreHealth(ch, True)
         act(
@@ -1187,7 +1188,7 @@ def _goop_regenerated(g: GameWorld, ch: char_data) -> None:
     set_flag(ch, PlayerFlag.GOOP, False)
 
 
-def _goop(g: GameWorld, ch: char_data) -> None:
+def _goop(g: GameWorld, ch: Character) -> None:
     """Regenerating from goop, a stage every so many ticks (the timer counts down for everyone)."""
     goop = has_flag(ch, PlayerFlag.GOOP)
     stage = _GOOP_STAGES.get(char_get_gooptime(ch)) if goop else None
@@ -1208,7 +1209,7 @@ _LAVA = ("@RLava spews up violently from the cracks in the ground!@n", "@RThe la
          "@RNoxious fumes rise from the bubbling lava!@n", "@RSome of the lava cools as it spreads further from the source!@n")  # fmt: skip
 
 
-def _lava(g: GameWorld, ch: char_data) -> None:
+def _lava(g: GameWorld, ch: Character) -> None:
     """Lava in the room spreads, now and then."""
     where = char_get_in_room(ch)
     if room_get_geffect(g, where) < 1 or rand_number(g, 1, 100) < 96:
@@ -1224,7 +1225,7 @@ def _lava(g: GameWorld, ch: char_data) -> None:
     room_set_geffect(g, where, room_get_geffect(g, where) + 1)
 
 
-def _player_tick(g: GameWorld, ch: char_data, cash: bool) -> None:
+def _player_tick(g: GameWorld, ch: Character, cash: bool) -> None:
     if rand_number(g, 1, 15) >= 14:
         ash_burn(g, ch)
     forty_lf = int(getMaxLF(g, ch) * 0.4)

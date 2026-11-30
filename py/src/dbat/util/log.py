@@ -10,7 +10,8 @@ from typing import TYPE_CHECKING, TextIO
 from dbat.util.formatting import Formattable, str_format
 
 if TYPE_CHECKING:
-    from dbat.structs import GameWorld, char_data
+    from dbat.entities import Character
+    from dbat.structs import GameWorld
 lazy from dbat.util.stringutils import asctime_text  # lazy: stringutils needs dbat.io.reader, which logs
 
 __all__ = [
@@ -64,7 +65,7 @@ def mudlog(g: object, type_: int, level: int, file: bool, text: str, *args: Form
         send_to_char(g, ch, "@g[ {} ]\r\n@n", text)
 
 
-def log_death_trap(g: GameWorld, ch: char_data) -> None:
+def log_death_trap(g: GameWorld, ch: Character) -> None:
     """A death trap hit, logged."""
     from dbat.consts import ADMLVL_IMMORT, LOG_BRF
     from dbat.entities.character_utils import char_get_name

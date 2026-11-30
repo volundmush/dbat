@@ -108,6 +108,7 @@ from dbat.db.boards import create_new_board, locate_board, save_board
 from dbat.db.world.objects import save_objects
 from dbat.dg.dg_db_scripts import assign_triggers
 from dbat.dg.dg_handler import copy_proto_script, extract_script
+from dbat.entities import Object, Zone
 from dbat.entities.accessors import (
     char_get_admlevel,
     char_get_invis_level,
@@ -149,7 +150,7 @@ from dbat.olc.oasis import clear_screen
 from dbat.olc.script_editor import script_editor
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_session, open_session, yes_or_no
 from dbat.skills import Skill, Spell, is_spell, label_of
-from dbat.structs import GameWorld, descriptor_data, extra_descr_data, obj_data, obj_vnum, zone_data
+from dbat.structs import GameWorld, descriptor_data, extra_descr_data, obj_vnum
 from dbat.systems.feats import find_feat_num
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -173,11 +174,11 @@ class _number_field:
 
     key: str
     prompt: str
-    set: Callable[[obj_data, int], None]
+    set: Callable[[Object, int], None]
     context: int
 
 
-def _set_timer(o: obj_data, n: int) -> None:
+def _set_timer(o: Object, n: int) -> None:
     o.timer = _limit(n, -1 if o.type_flag == ITEM_PORTAL else 0, MAX_OBJ_TIMER)
 
 
@@ -510,8 +511,8 @@ class object_editor(olc_session):
     def __init__(self) -> None:
         self.asking = _MAIN_MENU
         self.vnum = obj_vnum(0)
-        self.zone: zone_data | None = None
-        self.obj = obj_data()
+        self.zone: Zone | None = None
+        self.obj = Object()
         self.changed = False
         self.individual = False  # iedit: the object is one in the game
         self.individual_id = 0  # which, by id
@@ -546,7 +547,7 @@ class object_editor(olc_session):
         self.script.triggers.clear()
         self.changed = False
 
-    def edit_copy_of(self, g: GameWorld, proto: obj_data) -> None:
+    def edit_copy_of(self, g: GameWorld, proto: Object) -> None:
         """The prototype's copy to edit: its triggers go to the script editor, and it has none of its own"""
         copy_object(g, self.obj, proto)
         self.script.triggers = list(self.obj.proto_script)
@@ -768,7 +769,7 @@ class object_editor(olc_session):
             extract_script(g, live)
             live.script = None
 
-        was = obj_data()
+        was = Object()
         obj_assign(was, live)
         obj_assign(live, self.obj)
         live.in_room = was.in_room
@@ -1080,7 +1081,7 @@ def start_object_editor(g: GameWorld, d: descriptor_data, editor: object_editor,
            raw_or_none(char_get_olc_zone(g, ch)))  # fmt: skip
 
 
-def start_iedit(g: GameWorld, d: descriptor_data, k: obj_data) -> None:
+def start_iedit(g: GameWorld, d: descriptor_data, k: Object) -> None:
     """The end of do_iedit(): a private copy of k, as oedit makes, which isn't in the game and has no script; quirk:
     its number shows as 0"""
     ch = nn(d.character)

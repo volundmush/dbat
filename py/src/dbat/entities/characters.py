@@ -35,6 +35,7 @@ from dbat.consts import (
 from dbat.dg.dg_db_scripts import assign_triggers
 from dbat.dg.dg_handler import copy_proto_script
 from dbat.dg.dg_lookup import char_register, dg_new_mob_uid
+from dbat.entities import Character
 from dbat.entities.accessors import (
     char_get_admlevel,
     char_get_exp,
@@ -95,7 +96,7 @@ from dbat.entities.game_world import game_now
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data, descriptor_data, player_special_data
+from dbat.structs import GameWorld, descriptor_data, player_special_data
 from dbat.systems.class_ import birth_age, max_age
 from dbat.systems.races import racial_body_parts, set_height_and_weight_by_race
 from dbat.util.asserts import nn
@@ -115,7 +116,7 @@ __all__ = [
 ]
 
 
-def clear_char(ch: char_data) -> None:
+def clear_char(ch: Character) -> None:
     """ch with each field's initial value, then nowhere, standing and of no size."""
     reset(ch)
     ch.in_room = None
@@ -127,7 +128,7 @@ def clear_char(ch: char_data) -> None:
     ch.size = SIZE_UNDEFINED
 
 
-def mob_stats(g: GameWorld, mob: char_data) -> None:
+def mob_stats(g: GameWorld, mob: Character) -> None:
     """An E mob's abilities, rolled for its level and race."""
     start = int(char_get_level(mob) * 0.5)
     finish = char_get_level(mob)
@@ -244,7 +245,7 @@ def desc_is_playing(d: descriptor_data) -> bool:
     return d.connected in _PLAYING
 
 
-def _dragon_level(g: GameWorld, ch: char_data) -> None:
+def _dragon_level(g: GameWorld, ch: Character) -> None:
     """A dragon's level: the players' average, or a roll if there are none."""
     level = count = 0
     for _, d in g.descriptors.visit():
@@ -258,12 +259,12 @@ def _dragon_level(g: GameWorld, ch: char_data) -> None:
     char_set_race_level(ch, level + rand_number(g, 5, 20))
 
 
-# char_data's fields that point at other entities, and the array of them: `*mob = *proto` shares what they point at
+# Character's fields that point at other entities, and the array of them: `*mob = *proto` shares what they point at
 _CHAR_POINTERS = frozenset({"desc", "script", "memory"})
 _CHAR_POINTER_ARRAYS = frozenset({"equipment"})
 
 
-def char_assign(ch: char_data, proto: char_data) -> None:
+def char_assign(ch: Character, proto: Character) -> None:
     """`*ch = *proto`."""
     assign(ch, proto, pointers=_CHAR_POINTERS, pointer_arrays=_CHAR_POINTER_ARRAYS)
 
@@ -286,7 +287,7 @@ def _times(n: int, f: float) -> int:
     return int(n * f)
 
 
-def read_mobile(g: GameWorld, nr: mob_vnum) -> char_data | None:
+def read_mobile(g: GameWorld, nr: mob_vnum) -> Character | None:
     """A new mob from the prototype nr, or None (logged) if there's no such prototype."""
     i = nr
     proto = mob_proto_of(g, i)
@@ -294,7 +295,7 @@ def read_mobile(g: GameWorld, nr: mob_vnum) -> char_data | None:
         mud_log("WARNING: Mobile vnum {:d} does not exist in database.", nr)
         return None
 
-    mob = char_data()
+    mob = Character()
     clear_char(mob)
     char_assign(mob, proto)
 
@@ -473,7 +474,7 @@ def read_mobile(g: GameWorld, nr: mob_vnum) -> char_data | None:
     return mob
 
 
-def reset_char(g: GameWorld, ch: char_data) -> None:
+def reset_char(g: GameWorld, ch: Character) -> None:
     """A character as it enters the game: nowhere, holding and following nothing, standing."""
     for i in range(NUM_WEARS):
         ch.equipment[i] = None
@@ -490,7 +491,7 @@ def reset_char(g: GameWorld, ch: char_data) -> None:
     char_set_last_tell(g, ch, NO_LAST_TELL)
 
 
-def init_char(g: GameWorld, ch: char_data) -> None:
+def init_char(g: GameWorld, ch: Character) -> None:
     """A new player's starting state, as character creation leaves it."""
     from dbat.db.objsave import Crash_crashsave
     from dbat.db.players.index import get_ptable_by_name
@@ -555,7 +556,7 @@ def init_char(g: GameWorld, ch: char_data) -> None:
     Crash_crashsave(g, ch)
 
 
-def vnum_mobile(g: GameWorld, searchname: str, ch: char_data) -> int:
+def vnum_mobile(g: GameWorld, searchname: str, ch: Character) -> int:
     """The mob prototypes whose aliases searchname names, listed to ch; how many there were."""
     from dbat.entities.character_utils import send_to_char
     from dbat.systems.search import isname

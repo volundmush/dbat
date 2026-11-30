@@ -69,6 +69,7 @@ from dbat.db.world.objects import save_objects
 from dbat.db.world.rooms import save_rooms
 from dbat.db.world.shops import save_shops
 from dbat.db.world.zones import save_zone
+from dbat.entities import Character, Zone
 from dbat.entities.accessors import (
     char_get_admlevel,
     char_get_desc,
@@ -98,7 +99,6 @@ from dbat.olc.genolc import can_edit_zone, genolc_zone_bottom, remove_from_save_
 from dbat.olc.genzon import find_zone_by_thing
 from dbat.structs import (
     GameWorld,
-    char_data,
     descriptor_data,
     guild_vnum,
     id_list,
@@ -107,7 +107,6 @@ from dbat.structs import (
     room_vnum,
     shop_vnum,
     trig_vnum,
-    zone_data,
     zone_vnum,
 )
 from dbat.systems.search import get_obj_in_equip_vis, get_obj_in_list_vis, get_obj_vis, search_target
@@ -167,7 +166,7 @@ def clear_screen(g: GameWorld, d: descriptor_data) -> None:
         write_to_output(g, d, "\x1b[H\x1b[J")
 
 
-def send_cannot_edit(g: GameWorld, ch: char_data, zone: zone_vnum | None) -> None:
+def send_cannot_edit(g: GameWorld, ch: Character, zone: zone_vnum | None) -> None:
     send_to_char(g, ch, "You do not have permission to edit zone {:d}.", raw_or_none(zone))
     own = char_get_olc_zone(g, ch)
     if own is not None:
@@ -177,7 +176,7 @@ def send_cannot_edit(g: GameWorld, ch: char_data, zone: zone_vnum | None) -> Non
            raw_or_none(zone), raw_or_none(char_get_olc_zone(g, ch)))  # fmt: skip
 
 
-def zone_to_save(g: GameWorld, ch: char_data, named: str, lowest_own: zone_vnum | None = None) -> int | None:
+def zone_to_save(g: GameWorld, ch: Character, named: str, lowest_own: zone_vnum | None = None) -> int | None:
     """The zone "save" names: a number, or the builder's own zone (from lowest_own up)."""
     lowest = lowest_own if lowest_own is not None else zone_vnum(0)
     number: int | None = None
@@ -196,7 +195,7 @@ def zone_to_save(g: GameWorld, ch: char_data, named: str, lowest_own: zone_vnum 
     return number
 
 
-def zone_to_edit(g: GameWorld, ch: char_data, number: int, by_zone_number: bool) -> zone_data | None:
+def zone_to_edit(g: GameWorld, ch: Character, number: int, by_zone_number: bool) -> Zone | None:
     zone = find_zone(g, zone_vnum(number)) if by_zone_number else find_zone_by_thing(g, number)
     if zone is None:
         send_to_char(g, ch, "Sorry, there is no zone for that number!\r\n")
@@ -207,15 +206,15 @@ def zone_to_edit(g: GameWorld, ch: char_data, number: int, by_zone_number: bool)
     return zone
 
 
-def save_zone_files(g: GameWorld, ch: char_data, zone: zone_data, things: str, info: str,
-                    save: Callable[[GameWorld, zone_data], bool]) -> None:  # fmt: skip
+def save_zone_files(g: GameWorld, ch: Character, zone: Zone, things: str, info: str,
+                    save: Callable[[GameWorld, Zone], bool]) -> None:  # fmt: skip
     send_to_char(g, ch, "Saving all {} in zone {:d}.\r\n", things, zone.number)
     mudlog(g, LOG_CMP, max(ADMLVL_BUILDER, char_get_invis_level(g, ch)), True, "OLC: {} saves {} for zone {:d}.",
            char_get_name(ch), info, zone.number)  # fmt: skip
     save(g, zone)
 
 
-def _number_or_save(g: GameWorld, ch: char_data, buf1: str, buf2: str) -> tuple[bool, int | None, bool]:
+def _number_or_save(g: GameWorld, ch: Character, buf1: str, buf2: str) -> tuple[bool, int | None, bool]:
     """A number typed, or "save" and a zone: (going on, the number from "save" if any, whether it was "save")."""
     if not buf1[0].isdigit():
         if not str_eq_nocase("save", buf1):
@@ -226,7 +225,7 @@ def _number_or_save(g: GameWorld, ch: char_data, buf1: str, buf2: str) -> tuple[
     return True, None, False
 
 
-def do_oasis(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_oasis(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """The OLC commands, as their subcommands reach do_oasis(). Each editor's command does its own work; this only
     keeps a mob, or someone not playing, from starting one."""
     from dbat.olc.oasis_list import do_oasis_links, do_oasis_list
@@ -239,7 +238,7 @@ def do_oasis(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     # Garringer for the bug report)
     if nn(char_get_desc(ch)).connected != CON_PLAYING:
         return
-    commands: dict[int, Callable[[GameWorld, char_data, str, int, int], None]] = {
+    commands: dict[int, Callable[[GameWorld, Character, str, int, int], None]] = {
         SCMD_OASIS_CEDIT: do_oasis_cedit,
         SCMD_OASIS_ZEDIT: do_oasis_zedit,
         SCMD_OASIS_REDIT: do_oasis_redit,
@@ -267,7 +266,7 @@ def do_oasis(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     command(g, ch, argument, cmd, subcmd)
 
 
-def do_oasis_redit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_oasis_redit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     builder = char_get_admlevel(ch) > 0
     buf1 = buf2 = ""
     if builder:
@@ -333,7 +332,7 @@ def do_oasis_redit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd:
     start_room_editor(g, d, editor, number)
 
 
-def do_oasis_oedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_oasis_oedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     buf1, rest = take_arg(argument)
     buf2, rest = take_arg(rest)
 
@@ -365,7 +364,7 @@ def do_oasis_oedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd:
     start_object_editor(g, d, editor, number)
 
 
-def do_iedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_iedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not arg or not argument:  # quirk: and looks for it all the same
@@ -385,7 +384,7 @@ def do_iedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     start_iedit(g, nn(char_get_desc(ch)), k)
 
 
-def do_oasis_medit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_oasis_medit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     buf1, rest = take_arg(argument)
     buf2, rest = take_arg(rest)
 
@@ -417,7 +416,7 @@ def do_oasis_medit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd:
     start_mob_editor(g, d, editor, number)
 
 
-def do_oasis_zedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_oasis_zedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     buf1, rest = take_arg(argument)
     buf2, rest = take_arg(rest)
 
@@ -477,7 +476,7 @@ def do_oasis_zedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd:
     start_zone_editor(g, d, editor, number)
 
 
-def do_oasis_sedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_oasis_sedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     buf1, rest = take_arg(argument)
     buf2, rest = take_arg(rest)
 
@@ -509,7 +508,7 @@ def do_oasis_sedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd:
     start_shop_editor(g, d, editor, number)
 
 
-def do_oasis_gedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_oasis_gedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     buf1, rest = take_arg(argument)
     buf2, rest = take_arg(rest)
 
@@ -542,7 +541,7 @@ def do_oasis_gedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd:
     start_guild_editor(g, d, editor, number)
 
 
-def do_oasis_hedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_oasis_hedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     d = char_get_desc(ch)
 
     # No building as a mob or while being forced.
@@ -578,7 +577,7 @@ def do_oasis_hedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd:
     start_help_editor(g, d, arg)
 
 
-def do_oasis_hsedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_oasis_hsedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     buf1, rest = take_arg(argument)
     buf2, rest = take_arg(rest)
     chosen: int | None = None  # a house's room, or after "save" a zone's number
@@ -633,7 +632,7 @@ def do_oasis_hsedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd
     start_house_editor(g, d, editor, number)
 
 
-def do_oasis_aedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_oasis_aedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if not g.config_info.operation.use_new_socials:
         send_to_char(g, ch, "Socials cannot be edited at the moment.\r\n")
         return
@@ -681,7 +680,7 @@ _MESSAGES = (
 )
 
 
-def do_astat(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_astat(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         return
     arg, _ = take_arg(argument)
@@ -708,7 +707,7 @@ def do_astat(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
                  "HIDDEN" if social.hide else "NOT HIDDEN", messages)  # fmt: skip
 
 
-def do_oasis_trigedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_oasis_trigedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     argument = skip_spaces(argument)
     if not argument or not argument[0].isdigit():
         send_to_char(g, ch, "Specify a trigger VNUM to edit.\r\n")
@@ -731,7 +730,7 @@ def do_oasis_trigedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subc
     start_trigger_editor(g, d, editor, number)
 
 
-def do_oasis_cedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_oasis_cedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     buf1, _ = take_arg(argument)
 
     if char_get_admlevel(ch) < ADMLVL_GRGOD:
@@ -756,7 +755,7 @@ def _assedit_usage(g: GameWorld, d: descriptor_data) -> None:
     send_to_char(g, nn(d.character), "     : assedit delete <vnum>\r\n")
 
 
-def do_assedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_assedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         return
     for dd in each_desc(g):
@@ -790,7 +789,7 @@ def do_assedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     start_assembly_editor(g, d, obj_vnum(parse_int(buf)))
 
 
-def do_tedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_tedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     # (cmd, level): edit the lvls to your own needs
     fields = (
         ("credits", ADMLVL_IMPL),
@@ -836,7 +835,7 @@ def do_tedit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     start_text_file_editor(g, ch, found[0])
 
 
-def do_helpcheck(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_helpcheck(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     buf = ""
     count = 0
     send_to_char(g, ch, "Commands without help entries:\r\n")
@@ -858,7 +857,7 @@ def do_helpcheck(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
         send_to_char(g, ch, buf)
 
 
-def do_hindex(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_hindex(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     text = skip_spaces(argument)
     if not text:
         send_to_char(g, ch, "Usage: hindex <string>\r\n")

@@ -154,6 +154,7 @@ from dbat.consts import (
 )
 from dbat.db.players.index import create_entry, save_player_index
 from dbat.db.players.pfile import save_char
+from dbat.entities import Character
 from dbat.entities.accessors import (
     char_get_bonuses,
     char_get_ccpoints,
@@ -194,7 +195,7 @@ from dbat.olc.session import olc_session
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data, con_state, descriptor_data
+from dbat.structs import GameWorld, con_state, descriptor_data
 from dbat.systems.races import racial_body_parts
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -366,7 +367,7 @@ def trait_name(i: int) -> str:
     return _TRAITS[i].name
 
 
-def _display_bonus_menu(g: GameWorld, ch: char_data, negatives: bool) -> None:
+def _display_bonus_menu(g: GameWorld, ch: Character, negatives: bool) -> None:
     """The bonuses menu (numbered from 1) or the negatives menu (numbered from 12), with the points left."""
     if not negatives:
         send_to_char(g, ch, "\r\n@YBonus Trait SELECTION menu:\r\n@D---------------------------------------\r\n@n")
@@ -407,7 +408,7 @@ def _trait_choice(arg: str, negatives: bool) -> int:
     return n if n < MAX_BONUSES else -1
 
 
-def _trait_barred(g: GameWorld, ch: char_data, value: int, negatives: bool) -> bool:
+def _trait_barred(g: GameWorld, ch: Character, value: int, negatives: bool) -> bool:
     """Whether something stops ch taking the trait; if so, shows the menu again and says what."""
     for bar in _TRAITS[value].bars:
         applies = (
@@ -428,7 +429,7 @@ def _trait_barred(g: GameWorld, ch: char_data, value: int, negatives: bool) -> b
     return False
 
 
-def _exchange_ccpoints(g: GameWorld, ch: char_data, value: int) -> None:
+def _exchange_ccpoints(g: GameWorld, ch: Character, value: int) -> None:
     """Takes the trait, or gives it back if taken already, paying or refunding its points."""
     negatives = nn(ch.desc).connected != CON_BONUS
     t = _TRAITS[value]
@@ -501,13 +502,13 @@ def _reject_option(g: GameWorld, d: descriptor_data) -> None:
 # ---- Prompts: what each state shows on entering it -------------------
 
 
-def _has_hair(ch: char_data) -> bool:
+def _has_hair(ch: Character) -> bool:
     """Races with hair (rather than horns, a forelock, antennae or nothing)."""
     return (ch.race is Race.HUMAN or ch.race is Race.SAIYAN or ch.race is Race.KONATSU or ch.race is Race.MUTANT or ch.race is Race.ANDROID
             or ch.race is Race.KAI or ch.race is Race.HALFBREED or ch.race is Race.TRUFFLE or (ch.race is Race.HOSHIJIN and char_is_female(ch)))  # fmt: skip
 
 
-def _has_length(ch: char_data) -> bool:
+def _has_length(ch: Character) -> bool:
     """Races asked a length: of hair, or of horns, a forelock or antennae."""
     return (
         _has_hair(ch)
@@ -630,7 +631,7 @@ _NORMAL_SIZES = ((100, 120, 25, 30), (120, 140, 30, 35), (140, 160, 35, 45), (16
 _TRUFFLE_SIZES = ((20, 35, 5, 8), (35, 40, 8, 10), (40, 50, 10, 12), (50, 60, 12, 15), (60, 70, 15, 18))
 
 
-def _size_ranges(ch: char_data) -> tuple[tuple[int, int, int, int], ...]:
+def _size_ranges(ch: Character) -> tuple[tuple[int, int, int, int], ...]:
     """The ranges ch may choose from; Icers get the three smallest normal ones."""
     if ch.race is Race.TRUFFLE:
         return _TRUFFLE_SIZES
@@ -959,7 +960,7 @@ def _state_android(g: GameWorld, d: descriptor_data, arg: str) -> None:
 # Starting ability ranges by race, in the order they are rolled: (race test, str, con, wis, intel, cha, dex)
 _STARTING_ABILITIES: tuple[
     tuple[
-        Callable[[char_data], bool],
+        Callable[[Character], bool],
         tuple[int, int],
         tuple[int, int],
         tuple[int, int],
@@ -988,7 +989,7 @@ _STARTING_ABILITIES: tuple[
 )
 
 
-def _roll_starting_abilities(g: GameWorld, ch: char_data) -> None:
+def _roll_starting_abilities(g: GameWorld, ch: Character) -> None:
     for is_race, st, co, wi, it, cha, de in _STARTING_ABILITIES:
         if not is_race(ch):
             continue
@@ -1002,7 +1003,7 @@ def _roll_starting_abilities(g: GameWorld, ch: char_data) -> None:
         return
 
 
-def _roll_starting_stats(g: GameWorld, ch: char_data) -> None:
+def _roll_starting_stats(g: GameWorld, ch: Character) -> None:
     """The base stats and abilities, rolled before the answers are applied."""
     ch.basepl = rand_number(g, 30, 50)
     ch.basest = rand_number(g, 30, 50)
@@ -1014,7 +1015,7 @@ def _roll_starting_stats(g: GameWorld, ch: char_data) -> None:
 _ABILITIES = ("", "str", "con", "wis", "intel", "cha", "dex")
 
 
-def _add_ability(ch: char_data, which: int, n: int) -> None:
+def _add_ability(ch: Character, which: int, n: int) -> None:
     if which:
         name = _ABILITIES[which]
         setattr(ch.real_abils, name, getattr(ch.real_abils, name) + n)
@@ -1048,7 +1049,7 @@ def _dice(type_: int, bonus: int) -> _gain:
     return _gain(_DICE, type_, bonus)
 
 
-def _gained(g: GameWorld, ch: char_data, how: _gain) -> int:
+def _gained(g: GameWorld, ch: Character, how: _gain) -> int:
     if how.how == _FIXED:
         return how.lo
     if how.how == _ADD:
@@ -1085,7 +1086,7 @@ class _question:
     choices: Callable[[GameWorld, descriptor_data], None] | None = None
 
 
-def _long_lived(ch: char_data) -> bool:
+def _long_lived(ch: Character) -> bool:
     """Question 10's choices: the last two ages depend on the race."""
     return ch.race is Race.KAI or ch.race is Race.DEMON or ch.race is Race.MAJIN
 
@@ -1186,7 +1187,7 @@ def _ask_question(g: GameWorld, d: descriptor_data) -> None:
     write_to_output(g, d, "@w\r\nMake a selection:@n\r\n")
 
 
-def _apply_answer(g: GameWorld, ch: char_data, a: _answer) -> None:
+def _apply_answer(g: GameWorld, ch: Character, a: _answer) -> None:
     if a.alignment:
         ch.alignment = ch.alignment + a.alignment
     if a.gold_add:
@@ -1226,7 +1227,7 @@ _AGES = (8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 40, 50, 60, 65)
 _OLD_AGES = ((500, 800), (250, 400), (70, 75))  # long-lived, Namek, everyone else
 
 
-def _age_chosen(ch: char_data, choice: int) -> int:
+def _age_chosen(ch: Character, choice: int) -> int:
     """Question 10's age, by the choice's position: the last two depend on the race."""
     if choice < len(_AGES):
         return _AGES[choice]
@@ -1363,39 +1364,39 @@ def _state_genome(g: GameWorld, d: descriptor_data, arg: str) -> None:
 # ---- The order of creation, and the effects made at its end ----------
 
 
-def _asked_racial(ch: char_data) -> bool:
+def _asked_racial(ch: Character) -> bool:
     return ch.race is Race.HALFBREED or ch.race is Race.ANDROID
 
 
-def _asked_sex(ch: char_data) -> bool:
+def _asked_sex(ch: Character) -> bool:
     return ch.race is not Race.NAMEK
 
 
-def _asked_hair_color(ch: char_data) -> bool:
+def _asked_hair_color(ch: Character) -> bool:
     """the colour of hair, or of a female Arlian's wings"""
     return _has_length(ch) and (
         ch.hairl != HAIRL_BALD if _has_hair(ch) else ch.race is Race.ARLIAN and char_is_female(ch)
     )
 
 
-def _asked_hair_style(ch: char_data) -> bool:
+def _asked_hair_style(ch: Character) -> bool:
     return _asked_hair_color(ch) and ch.race is not Race.ARLIAN
 
 
-def _asked_genomes(ch: char_data) -> bool:
+def _asked_genomes(ch: Character) -> bool:
     return ch.race is Race.BIO or ch.race is Race.MUTANT
 
 
-def _skip_sex(ch: char_data) -> None:
+def _skip_sex(ch: Character) -> None:
     ch.sex = SEX_NEUTRAL
 
 
-def _skip_hair_color(ch: char_data) -> None:
+def _skip_hair_color(ch: Character) -> None:
     ch.hairc = HAIRC_NONE
     ch.hairs = HAIRS_NONE
 
 
-def _skip_hair_style(ch: char_data) -> None:
+def _skip_hair_style(ch: Character) -> None:
     ch.hairs = HAIRS_NONE
 
 
@@ -1409,8 +1410,8 @@ class _step:
     where that isn't its state's prompt."""
 
     state: int
-    asked: Callable[[char_data], bool] | None = None
-    skipped: Callable[[char_data], None] | None = None
+    asked: Callable[[Character], bool] | None = None
+    skipped: Callable[[Character], None] | None = None
     enter: Callable[[GameWorld, descriptor_data], None] | None = None
 
 
@@ -1687,7 +1688,7 @@ def parse_stats(g: GameWorld, d: descriptor_data, line: str) -> bool:
     return False
 
 
-def cedit_creation(g: GameWorld, ch: char_data) -> None:
+def cedit_creation(g: GameWorld, ch: Character) -> None:
     """(class.cpp) The configured creation method's stats; every method is the same now."""
     racial_body_parts(ch)
     char_reset_aff_abils(ch)

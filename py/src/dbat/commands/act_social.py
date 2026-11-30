@@ -8,10 +8,11 @@ from typing import Any
 
 from dbat.commands.command import CMD_INFO, acmd, ported
 from dbat.consts import ADMLVL_NONE
+from dbat.entities import Character
 from dbat.entities.character_utils import char_get_name, send_to_char
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_of
-from dbat.structs import GameWorld, char_data, command_info
+from dbat.structs import GameWorld, command_info
 from dbat.util.args import take_arg
 from dbat.util.ctype import lower
 from dbat.util.formatting import str_format
@@ -66,7 +67,7 @@ def _find_action(g: GameWorld, cmd: int) -> int:
 
 
 @ported("do_action")
-def do_action(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_action(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.consts import FindFlag, act_to
     from dbat.entities.room_utils import room_of
     from dbat.net.messages import act, act_target
@@ -146,7 +147,7 @@ _SEXED_INSULTS = (
 
 
 @ported("do_insult")
-def do_insult(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_insult(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """No command calls this any more: insult is out of the command table."""
     from dbat.consts import SEX_MALE, FindFlag, act_to
     from dbat.net.messages import act, act_target
@@ -173,7 +174,7 @@ def do_insult(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_gmote")
-def do_gmote(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_gmote(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.consts import FindFlag, RoomFlag, act_to
     from dbat.entities.character_utils import char_get_user
     from dbat.net.messages import act, act_target
@@ -182,7 +183,7 @@ def do_gmote(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
     buf, rest = take_word(argument)
     arg = skip_spaces(rest)
-    vict: char_data | None = None
+    vict: Character | None = None
 
     if subcmd:
         cmd = 0

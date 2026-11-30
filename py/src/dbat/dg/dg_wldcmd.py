@@ -17,10 +17,11 @@ from dbat.dg.dg_find import (
     get_room,
 )
 from dbat.dg.errors import script_log
+from dbat.entities import Room
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import first_char, obj_list, room_people
 from dbat.entities.room_utils import room_of
-from dbat.structs import GameWorld, room_data
+from dbat.structs import GameWorld
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.formatting import Char, str_format
 from dbat.util.stringutils import is_abbrev, is_number, parse_int, search_block, str_eq_nocase
@@ -28,19 +29,19 @@ from dbat.vnum import mob_vnum, obj_vnum, room_vnum
 
 __all__ = ["wld_command_interpreter"]
 
-type _WCMD = Callable[[GameWorld, room_data, str, int, int], None]
+type _WCMD = Callable[[GameWorld, Room, str, int, int], None]
 
 # do_wsend
 SCMD_WSEND = 0
 SCMD_WECHOAROUND = 1
 
 
-def _wld_log(g: GameWorld, room: room_data, text: str) -> None:
+def _wld_log(g: GameWorld, room: Room, text: str) -> None:
     """Attaches room vnum to msg and sends it to script_log."""
     script_log(g, "Room {:d} :: {}", room.number, text)
 
 
-def _act_to_room(g: GameWorld, text: str, room: room_data) -> None:
+def _act_to_room(g: GameWorld, text: str, room: Room) -> None:
     """Sends str to room."""
     from dbat.net.messages import act, act_target
 
@@ -55,7 +56,7 @@ def _act_to_room(g: GameWorld, text: str, room: room_data) -> None:
 # ---- World commands -----------------------------------------------------------------------------------------------
 
 
-def do_weffect(g: GameWorld, room: room_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_weffect(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> None:
     """Changes gravity, light, or lava levels of a room."""
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
@@ -92,7 +93,7 @@ def do_weffect(g: GameWorld, room: room_data, argument: str, cmd: int, subcmd: i
             return
 
 
-def do_wasound(g: GameWorld, room: room_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_wasound(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> None:
     """Prints the argument to all the rooms aroud the room."""
     text = skip_spaces(argument)
     if not text:
@@ -106,7 +107,7 @@ def do_wasound(g: GameWorld, room: room_data, argument: str, cmd: int, subcmd: i
             _act_to_room(g, text, to)
 
 
-def do_wecho(g: GameWorld, room: room_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_wecho(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> None:
     text = skip_spaces(argument)
     if not text:
         _wld_log(g, room, "wecho called with no args")
@@ -114,7 +115,7 @@ def do_wecho(g: GameWorld, room: room_data, argument: str, cmd: int, subcmd: int
         _act_to_room(g, text, room)
 
 
-def do_wsend(g: GameWorld, room: room_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_wsend(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.dg.dg_comm import sub_write
 
     name, msg = take_word(argument)
@@ -135,7 +136,7 @@ def do_wsend(g: GameWorld, room: room_data, argument: str, cmd: int, subcmd: int
         _wld_log(g, room, "no target found for wsend")
 
 
-def do_wzoneecho(g: GameWorld, room: room_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_wzoneecho(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.dg.dg_comm import send_to_zone
     from dbat.olc.genzon import find_zone_by_thing
 
@@ -151,7 +152,7 @@ def do_wzoneecho(g: GameWorld, room: room_data, argument: str, cmd: int, subcmd:
         send_to_zone(g, msg + "\r\n", zone)
 
 
-def do_wrecho(g: GameWorld, room: room_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_wrecho(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> None:
     """Prints the message to everyone in the range of numbers (Thx to Jamie Nelson of 4D for this contribution)."""
     from dbat.net.messages import send_to_range
 
@@ -164,7 +165,7 @@ def do_wrecho(g: GameWorld, room: room_data, argument: str, cmd: int, subcmd: in
         send_to_range(g, room_vnum(parse_int(start)), room_vnum(parse_int(finish)), str_format("{}\r\n", msg))
 
 
-def do_wdoor(g: GameWorld, room: room_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_wdoor(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.consts import dg_door_fields
     from dbat.dg.dg_misc import dg_door_apply
 
@@ -192,7 +193,7 @@ def do_wdoor(g: GameWorld, room: room_data, argument: str, cmd: int, subcmd: int
         _wld_log(g, room, "wdoor: invalid door target")
 
 
-def do_wteleport(g: GameWorld, room: room_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_wteleport(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.dg.dg_triggers import dg_gods, enter_wtrigger, valid_dg_target
     from dbat.entities.relocate import char_from_room, char_to_room
 
@@ -231,7 +232,7 @@ def do_wteleport(g: GameWorld, room: room_data, argument: str, cmd: int, subcmd:
             _wld_log(g, room, "wteleport: no target found")
 
 
-def do_wforce(g: GameWorld, room: room_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_wforce(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.commands.command_interpreter import command_interpreter
     from dbat.dg.dg_triggers import dg_gods, valid_dg_target
 
@@ -252,7 +253,7 @@ def do_wforce(g: GameWorld, room: room_data, argument: str, cmd: int, subcmd: in
             _wld_log(g, room, "wforce: no target found")
 
 
-def do_wpurge(g: GameWorld, room: room_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_wpurge(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> None:
     """Purges all objects and npcs in room, or the specified object or mob."""
     from dbat.entities.character_utils import char_is_npc
     from dbat.entities.extract import extract_char, extract_obj
@@ -281,7 +282,7 @@ def do_wpurge(g: GameWorld, room: room_data, argument: str, cmd: int, subcmd: in
     extract_char(g, ch)
 
 
-def do_wload(g: GameWorld, room: room_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_wload(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> None:
     """Loads a mobile or object into the room."""
     from dbat.dg.dg_triggers import load_mtrigger, load_otrigger
     from dbat.dg.dg_variables import add_var
@@ -353,7 +354,7 @@ def do_wload(g: GameWorld, room: room_data, argument: str, cmd: int, subcmd: int
         _wld_log(g, room, "wload: bad type")
 
 
-def do_wdamage(g: GameWorld, room: room_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_wdamage(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.dg.dg_misc import script_damage
 
     name, rest = take_arg(argument)
@@ -370,7 +371,7 @@ def do_wdamage(g: GameWorld, room: room_data, argument: str, cmd: int, subcmd: i
     script_damage(g, ch, dam)
 
 
-def do_wat(g: GameWorld, room: room_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_wat(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.util.ctype import is_digit
 
     loc: room_vnum | None = None
@@ -414,7 +415,7 @@ _WLD_CMD_INFO: tuple[tuple[str, _WCMD | None, int], ...] = (
 )
 
 
-def wld_command_interpreter(g: GameWorld, room: room_data, argument: str) -> None:
+def wld_command_interpreter(g: GameWorld, room: Room, argument: str) -> None:
     """The command interpreter used by rooms, called by script_driver."""
     argument = skip_spaces(argument)
     if not argument:  # just drop to next line for hitting CR

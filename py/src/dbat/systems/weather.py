@@ -26,6 +26,7 @@ from dbat.consts import (
     act_to,
 )
 from dbat.db.players.pfile import save_char
+from dbat.entities import Character
 from dbat.entities.accessors import (
     obj_get_carried_by,
     obj_get_in_obj,
@@ -50,7 +51,7 @@ from dbat.entities.iterate import each_desc, each_obj
 from dbat.entities.room_utils import room_of
 from dbat.net.messages import act, act_target, send_to_moon, send_to_outdoor, send_to_room
 from dbat.races import Race
-from dbat.structs import GameWorld, char_data
+from dbat.structs import GameWorld
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.rng import dice
@@ -58,7 +59,7 @@ from dbat.util.rng import dice
 __all__ = ["oozaru_revert", "oozaru_transform", "star_phase", "weather_and_time"]
 
 
-def oozaru_transform(g: GameWorld, ch: char_data) -> None:
+def oozaru_transform(g: GameWorld, ch: Character) -> None:
     if has_flag(ch, PlayerFlag.OOZARU):
         return
     act(g, "@rLooking up at the moon your heart begins to beat loudly. Sudden rage begins to fill your mind while your "
@@ -70,7 +71,7 @@ def oozaru_transform(g: GameWorld, ch: char_data) -> None:
     set_flag(ch, PlayerFlag.OOZARU, True)
 
 
-def oozaru_revert(g: GameWorld, ch: char_data) -> None:
+def oozaru_revert(g: GameWorld, ch: Character) -> None:
     if not has_flag(ch, PlayerFlag.OOZARU):
         return
     act(g, "@CYour body begins to shrink back to its normal form as the power of the Oozaru leaves you. You fall "
@@ -81,7 +82,7 @@ def oozaru_revert(g: GameWorld, ch: char_data) -> None:
     set_flag(ch, PlayerFlag.OOZARU, False)
 
 
-def _check_hoshi_phase(g: GameWorld, ch: char_data, type_: int) -> None:
+def _check_hoshi_phase(g: GameWorld, ch: Character, type_: int) -> None:
     if char_is_npc(ch) or char_get_level(ch) < 2 or ch.race is not Race.HOSHIJIN:
         return
     if type_ == 0:
@@ -109,7 +110,7 @@ def _check_hoshi_phase(g: GameWorld, ch: char_data, type_: int) -> None:
         send_to_imm(g, str_format("Strange Error in star_phase by: {}", char_get_name(ch)))
 
 
-def _phase_powerup(g: GameWorld, ch: char_data, phase: int) -> None:
+def _phase_powerup(g: GameWorld, ch: Character, phase: int) -> None:
     """quirk: the death phase takes the bonus away and returns before the phase is set, so it stays where it was"""
     if char_is_npc(ch):
         return
@@ -130,7 +131,7 @@ def _phase_powerup(g: GameWorld, ch: char_data, phase: int) -> None:
     save_char(g, ch)
 
 
-def star_phase(g: GameWorld, ch: char_data | None, type_: int) -> None:
+def star_phase(g: GameWorld, ch: Character | None, type_: int) -> None:
     """The Eldritch Star's phase, felt by ch (or every player in the game)."""
     if ch is not None:
         _check_hoshi_phase(g, ch, type_)

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from dbat.commands.informative.rp import readIntro
 from dbat.consts import CON_PLAYING, WEAR_EYE, ExtraFlag, PlayerFlag, RoomFlag
+from dbat.entities import Character, Object, Zone
 from dbat.entities.accessors import char_get_admlevel, char_get_alignment, char_get_equipment, char_get_invis_level
 from dbat.entities.character_utils import (
     char_get_skill,
@@ -25,7 +26,7 @@ from dbat.entities.room_utils import room_get_zone, room_of
 from dbat.net.output import write_to_output
 from dbat.races import Race
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data, obj_data, room_vnum, zone_data
+from dbat.structs import GameWorld, room_vnum
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.stringutils import add_commas
@@ -38,7 +39,7 @@ __all__ = [
 ]
 
 
-def fly_zone(g: GameWorld, zone: zone_data, messg: str, ch: char_data) -> None:
+def fly_zone(g: GameWorld, zone: Zone, messg: str, ch: Character) -> None:
     """Those awake and outside in the zone (but ch) see ch, as messg says."""
     if not messg:
         return
@@ -62,7 +63,7 @@ def fly_zone(g: GameWorld, zone: zone_data, messg: str, ch: char_data) -> None:
                 )
 
 
-def _stronger_or_weaker(g: GameWorld, ch: char_data, tch: char_data) -> str:
+def _stronger_or_weaker(g: GameWorld, ch: Character, tch: Character) -> str:
     pl, theirs = getCurPL(g, ch), getCurPL(g, tch)
     if pl > theirs * 10:
         return ", who is @Runbelievably stronger@Y than you"
@@ -83,7 +84,7 @@ def _stronger_or_weaker(g: GameWorld, ch: char_data, tch: char_data) -> str:
     return ", who is close to @Cequal@Y with you"
 
 
-def _aura(ch: char_data) -> str:
+def _aura(ch: Character) -> str:
     align = char_get_alignment(ch)
     if align >= 1000:
         return ", with a @wsaintly@Y aura,"
@@ -102,7 +103,7 @@ def _aura(ch: char_data) -> str:
     return ", with a @rd@De@Wv@wil@Wi@Ds@rh@Y aura,"
 
 
-def send_to_sense(g: GameWorld, type_: int, messg: str, ch: char_data) -> None:
+def send_to_sense(g: GameWorld, type_: int, messg: str, ch: Character) -> None:
     """Those who can sense, and are awake and elsewhere, feel ch's power: nearby in the zone (type 0), or anywhere on
     the planet (otherwise), as messg says."""
     if not messg:
@@ -193,7 +194,7 @@ def _off_planet(g: GameWorld, here: room_vnum | None, there: room_vnum | None) -
     return False
 
 
-def _hidden_power(g: GameWorld, obj: obj_data, ch: char_data) -> bool:
+def _hidden_power(g: GameWorld, obj: Object, ch: Character) -> bool:
     """Whether ch's power is past what the scouter can read."""
     pl = getCurPL(g, ch)
     return (
@@ -203,7 +204,7 @@ def _hidden_power(g: GameWorld, obj: obj_data, ch: char_data) -> bool:
     )
 
 
-def send_to_scouter(g: GameWorld, messg: str, ch: char_data, num: int, type_: int) -> None:
+def send_to_scouter(g: GameWorld, messg: str, ch: Character, num: int, type_: int) -> None:
     """Scouters on the planet pick up ch: nearby in the zone (type 0; rising if num is 1), anywhere (type 1), or with
     where ch is (type 2). Those that can't read so much power show question marks."""
     if not messg:
@@ -269,7 +270,7 @@ _QUAKE_PLANETS = (
 )  # fmt: skip
 
 
-def send_to_worlds(g: GameWorld, ch: char_data) -> None:
+def send_to_worlds(g: GameWorld, ch: Character) -> None:
     pl = getEffMaxPL(g, ch)
     if pl > 2000000000:
         message = "@RThe whole planet begins to quake violently as if the world is ending!@n\r\n"

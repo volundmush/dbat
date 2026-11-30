@@ -17,6 +17,7 @@ from dbat.consts import (
     RoomFlag,
     act_to,
 )
+from dbat.entities import Character, Object
 from dbat.entities.accessors import char_by_id
 from dbat.entities.character_utils import char_get_skill
 from dbat.entities.flags import has_flag, set_flag
@@ -25,7 +26,7 @@ from dbat.entities.room_utils import room_of
 from dbat.net.output import write_to_output
 from dbat.races import Race
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data, descriptor_data, obj_data
+from dbat.structs import GameWorld, descriptor_data
 from dbat.util.formatting import str_format
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import compare_nocase_n
@@ -72,7 +73,7 @@ def send_to_room(g: GameWorld, room: room_vnum | None, text: str) -> None:
                 write_to_output(g, d, str_format("-----Eavesdrop-----\r\n{}\r\n-----Eavesdrop-----\r\n", text))
 
 
-def arena_watch(g: GameWorld, ch: char_data) -> room_vnum | None:
+def arena_watch(g: GameWorld, ch: Character) -> room_vnum | None:
     """The room of the arena fighter ch watches, or None (and ch stops watching) if there is none."""
     from dbat.entities.character_utils import char_in_arena
     from dbat.entities.iterate import each_desc
@@ -123,7 +124,7 @@ _ACT_BIT = MobTrig.ACT.word(0)
 ACTNULL = "<NULL>"
 
 
-def sendok(ch: char_data, to_sleeping: bool) -> bool:
+def sendok(ch: Character, to_sleeping: bool) -> bool:
     """act()/sub_write(): should ch receive this message? (to_sleeping: deliver even to sleeping characters)"""
     listens = ch.desc is not None or (ch.script is not None and bool(ch.script.types & _ACT_BIT))
     writing = ch.player_specials is not None and PlayerFlag.WRITING in ch.player_specials.player_flags
@@ -138,8 +139,8 @@ def _text_in(slot: object | None) -> str:
     return slot.split("\0", 1)[0]
 
 
-def _perform_act(g: GameWorld, orig: str, ch: char_data | None, obj: obj_data | None, vict_obj: object | None,
-                 to: char_data) -> None:  # fmt: skip
+def _perform_act(g: GameWorld, orig: str, ch: Character | None, obj: Object | None, vict_obj: object | None,
+                 to: Character) -> None:  # fmt: skip
     """The message as to sees it, with its $ codes worked out, sent to to's connection and to its act triggers."""
     from dbat.dg.dg_triggers import act_mtrigger
     from dbat.entities import character_utils as cu
@@ -149,8 +150,8 @@ def _perform_act(g: GameWorld, orig: str, ch: char_data | None, obj: obj_data | 
     room = MAX_STRING_LENGTH - 3  # the most of the message kept, before its "\r\n"
     text: list[str] = []
     uppercasenext = False
-    dg_victim: char_data | None = None
-    dg_target: obj_data | None = None
+    dg_victim: Character | None = None
+    dg_target: Object | None = None
 
     def add(c: str) -> None:
         """Adds c, if there's room (what doesn't fit is left off), capitalised if it's the first that isn't a space
@@ -163,12 +164,12 @@ def _perform_act(g: GameWorld, orig: str, ch: char_data | None, obj: obj_data | 
             uppercasenext = False
         text.append(c)
 
-    def vict_char() -> char_data:
-        assert isinstance(vict_obj, char_data)
+    def vict_char() -> Character:
+        assert isinstance(vict_obj, Character)
         return vict_obj
 
-    def vict_object() -> obj_data:
-        assert isinstance(vict_obj, obj_data)
+    def vict_object() -> Object:
+        assert isinstance(vict_obj, Object)
         return vict_obj
 
     at = 0
@@ -251,7 +252,7 @@ def _perform_act(g: GameWorld, orig: str, ch: char_data | None, obj: obj_data | 
     g.last_act_message = message
 
 
-def _roll_skill(g: GameWorld, ch: char_data, snum: Skill) -> int:
+def _roll_skill(g: GameWorld, ch: Character, snum: Skill) -> int:
     from dbat.systems.spells import roll_skill
 
     return roll_skill(g, ch, snum)
@@ -267,8 +268,8 @@ def act(
     g: GameWorld,
     str_: str,
     hide_invisible: bool,
-    ch: char_data | None,
-    obj: obj_data | None,
+    ch: Character | None,
+    obj: Object | None,
     vict_obj: object | None,
     target: act_target,
 ) -> str | None:
@@ -314,7 +315,7 @@ def act(
     if type_ == act_to.vict:
         to = vict_obj
         if to is not None:
-            assert isinstance(to, char_data)
+            assert isinstance(to, Character)
             if sendok(to, to_sleeping) and (not resskill or _roll_skill(g, to, resskill) >= dcval):
                 _perform_act(g, str_, ch, obj, vict_obj, to)
                 return _last_act_message(g)
@@ -405,15 +406,15 @@ class act_msgs:
     hide: bool = False
 
 
-def act_triple(g: GameWorld, m: act_msgs, ch: char_data | None, obj: obj_data | None, vict: char_data | None) -> None:
+def act_triple(g: GameWorld, m: act_msgs, ch: Character | None, obj: Object | None, vict: Character | None) -> None:
     """act() of each of m in turn: to ch, to vict, then to the rest of the room."""
     act(g, m.to_char, m.hide, ch, obj, vict, act_target(act_to.actor))
     act(g, m.to_vict, m.hide, ch, obj, vict, act_target(act_to.vict))
     act(g, m.to_room, m.hide, ch, obj, vict, act_target(act_to.notvict))
 
 
-def act_triple_vict_last(g: GameWorld, m: act_msgs, ch: char_data | None, obj: obj_data | None,
-                         vict: char_data | None) -> None:  # fmt: skip
+def act_triple_vict_last(g: GameWorld, m: act_msgs, ch: Character | None, obj: Object | None,
+                         vict: Character | None) -> None:  # fmt: skip
     """... or to ch, to the rest of the room, then to vict."""
     act(g, m.to_char, m.hide, ch, obj, vict, act_target(act_to.actor))
     act(g, m.to_room, m.hide, ch, obj, vict, act_target(act_to.notvict))

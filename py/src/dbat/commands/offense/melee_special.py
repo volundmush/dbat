@@ -22,6 +22,7 @@ from dbat.consts import (
     RoomFlag,
     act_to,
 )
+from dbat.entities import Character
 from dbat.entities.accessors import (
     char_get_aff_abils_con,
     char_get_aff_abils_intel,
@@ -69,7 +70,7 @@ from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data, id_list, room_vnum
+from dbat.structs import GameWorld, id_list, room_vnum
 from dbat.systems.combat import (
     calc_critical,
     check_def,
@@ -614,7 +615,7 @@ BITES = (
 )
 
 
-def bite_victim(g: GameWorld, ch: char_data, vict: char_data, skill: int, stcost: int) -> None:
+def bite_victim(g: GameWorld, ch: Character, vict: Character, skill: int, stcost: int) -> None:
     pry = 2
     dge = 2
     blk = 2
@@ -747,17 +748,17 @@ def bite_victim(g: GameWorld, ch: char_data, vict: char_data, skill: int, stcost
 
 
 @ported("do_rogafufuken")
-def do_rogafufuken(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_rogafufuken(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, ROGAFUFUKEN)
 
 
 @ported("do_heeldrop")
-def do_heeldrop(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_heeldrop(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_strike(g, ch, argument, HEELDROP)
 
 
 @ported("do_bite")
-def do_bite(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_bite(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     stcost = 20 + (getEffMaxPL(g, ch) // 500)
     arg, _ = take_arg(argument)
     vict = None
@@ -800,10 +801,10 @@ def do_bite(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_slam")
-def do_slam(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_slam(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_strike(g, ch, argument, SLAM)
 
 
 @ported("do_tailwhip")
-def do_tailwhip(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_tailwhip(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_strike(g, ch, argument, TAILWHIP)

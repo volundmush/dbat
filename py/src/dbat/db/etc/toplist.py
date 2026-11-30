@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from dbat.consts import INTRO_FILE
+from dbat.entities import Character
 from dbat.entities.accessors import char_get_admlevel, char_get_bank_gold, char_get_gold, char_get_trp
 from dbat.entities.character_utils import char_get_name, char_get_user, char_is_npc, getEffMaxPL, getMaxKI, getMaxST
 from dbat.io.load_error import load_error
@@ -12,7 +13,7 @@ from dbat.io.paths import player_file
 from dbat.io.reader import fields, text_reader
 from dbat.io.writer import text_writer
 from dbat.net.messages import send_to_all
-from dbat.structs import GameWorld, char_data
+from dbat.structs import GameWorld
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import str_eq_nocase
@@ -62,7 +63,7 @@ def save_toplist(g: GameWorld) -> None:
 
 # The toplist's sections, five places each, in the order g.topname and g.toppoint hold them: the label, the value, and
 # whether it's listed by the account's name rather than the character's
-_SECTIONS: tuple[tuple[str, Callable[[GameWorld, char_data], int], bool], ...] = (
+_SECTIONS: tuple[tuple[str, Callable[[GameWorld, Character], int], bool], ...] = (
     ("powerlevel", lambda g, ch: getEffMaxPL(g, ch), False),
     ("ki", lambda g, ch: getMaxKI(g, ch), False),
     ("stamina", lambda g, ch: getMaxST(g, ch), False),
@@ -77,7 +78,7 @@ def _set_place(g: GameWorld, x: int, points: int, name: str) -> None:
     g.topname[x] = name
 
 
-def topWrite(g: GameWorld, ch: char_data) -> None:
+def topWrite(g: GameWorld, ch: Character) -> None:
     """Puts ch on the toplist where they now belong, moving those below down a place, and saves it if anything
     changed."""
     if char_get_admlevel(ch) > 0 or char_is_npc(ch):

@@ -6,10 +6,11 @@ into the world. (Saving them is db/world/shops.py's.)"""
 from __future__ import annotations
 
 from dbat.consts import ADMLVL_BUILDER, LOG_BRF, SL_SHP
+from dbat.entities import Shop
 from dbat.net.output import write_to_output
 from dbat.olc.genolc import add_to_save_list, npc_msg_format_problem
 from dbat.olc.genzon import find_zone_by_thing
-from dbat.structs import GameWorld, descriptor_data, shop_data, shop_vnum
+from dbat.structs import GameWorld, descriptor_data, shop_vnum
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.value_semantics import assign
@@ -17,12 +18,12 @@ from dbat.value_semantics import assign
 __all__ = ["add_shop", "copy_shop", "find_shop", "set_npc_message"]
 
 
-def copy_shop(tshop: shop_data, fshop: shop_data) -> None:
+def copy_shop(tshop: Shop, fshop: Shop) -> None:
     """*tshop = *fshop"""
     assign(tshop, fshop, pointers=frozenset({"func"}))
 
 
-def find_shop(g: GameWorld, vnum: shop_vnum) -> shop_data | None:
+def find_shop(g: GameWorld, vnum: shop_vnum) -> Shop | None:
     """The shop numbered vnum, or None."""
     return g.shops.find(vnum)
 
@@ -40,7 +41,7 @@ def set_npc_message(g: GameWorld, d: descriptor_data, message: str, text: str, a
     return wanted
 
 
-def add_shop(g: GameWorld, nshp: shop_data) -> shop_data:
+def add_shop(g: GameWorld, nshp: Shop) -> Shop:
     rznum = find_zone_by_thing(g, nshp.vnum.value)
     shop = find_shop(g, nshp.vnum)
     if shop is None:  # Otherwise the shop already exists: just update it.

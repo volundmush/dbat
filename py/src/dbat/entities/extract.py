@@ -9,6 +9,7 @@ from dbat.db.objsave import Crash_delete_crashfile
 from dbat.db.players.pfile import save_char
 from dbat.dg.dg_handler import extract_script, free_extracted_triggers
 from dbat.dg.dg_lookup import char_unregister, obj_unregister
+from dbat.entities import Character, Object
 from dbat.entities.accessors import (
     char_get_absorbby,
     char_get_absorbing,
@@ -79,7 +80,7 @@ from dbat.entities.relocate import (
 )
 from dbat.entities.room_utils import room_of
 from dbat.net.messages import act, act_target
-from dbat.structs import GameWorld, char_data, obj_data, room_vnum
+from dbat.structs import GameWorld, room_vnum
 from dbat.systems.fight import stop_fighting
 from dbat.util.asserts import nn
 from dbat.util.log import mud_log
@@ -91,7 +92,7 @@ lazy from dbat.net.output import write_to_output
 __all__ = ["extract_char", "extract_char_final", "extract_obj", "finish_extractions", "free_char", "free_obj"]
 
 
-def extract_obj(g: GameWorld, obj: obj_data) -> None:
+def extract_obj(g: GameWorld, obj: Object) -> None:
     """obj, and what it holds, out of the game: gone from where it was and from the lists, and kept (in
     extracted_objects) until the pulse ends, so that whoever still holds it this pulse holds something."""
     if obj.worn_by is not None and unequip_char(g, obj.worn_by, obj.worn_on) is not obj:
@@ -143,7 +144,7 @@ def extract_obj(g: GameWorld, obj: obj_data) -> None:
     g.extracted_objects.append(obj)
 
 
-def free_obj(g: GameWorld, obj: obj_data) -> None:
+def free_obj(g: GameWorld, obj: Object) -> None:
     """(objects.cpp) What is left of an extracted object, released."""
     remove_unique_id(g, obj)
     if obj.script is not None:
@@ -161,7 +162,7 @@ def free_extracted_objects(g: GameWorld, vnum: obj_vnum | None) -> None:
         free_obj(g, obj)
 
 
-def free_char(g: GameWorld, ch: char_data) -> None:
+def free_char(g: GameWorld, ch: Character) -> None:
     """(characters.cpp) What is left of an extracted character, released."""
     # first: removing an affect can change skills, which live in the player data freed below
     while ch.affected:
@@ -175,7 +176,7 @@ def free_char(g: GameWorld, ch: char_data) -> None:
     char_unlink_from_affect_list(g, ch)
 
 
-def _purge_homing(g: GameWorld, ch: char_data) -> None:
+def _purge_homing(g: GameWorld, ch: Character) -> None:
     """(character_utils.cpp) The homing attacks in ch's room that were after ch, or ch's, fly off."""
     r = room_of(g, ch.in_room)
     if r is None:
@@ -190,7 +191,7 @@ def _purge_homing(g: GameWorld, ch: char_data) -> None:
             extract_obj(g, obj)
 
 
-def extract_char_final(g: GameWorld, ch: char_data) -> None:
+def extract_char_final(g: GameWorld, ch: Character) -> None:
     """ch out of the world completely, leaving their things behind in their room."""
     if ch.in_room is None:
         mud_log("SYSERR: NOWHERE extracting char {}. ({}, extract_char_final)", char_get_name(ch), "extract.cpp")
@@ -342,7 +343,7 @@ def extract_char_final(g: GameWorld, ch: char_data) -> None:
         char_unregister(g, ch)
 
 
-def extract_char(g: GameWorld, ch: char_data) -> None:
+def extract_char(g: GameWorld, ch: Character) -> None:
     """Marks ch to be taken out of the world when the pulse's extractions are finished (finish_extractions()), with
     their charmed followers in the room, whose things they take. Characters stay on the list until then, so that
     loops over it aren't confused."""

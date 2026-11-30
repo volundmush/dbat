@@ -26,6 +26,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from dbat.entities import Character
 from dbat.harness import th
 from dbat.harness.cases import REFERENCE, CaseExit, Tally, fork_case, read_transcripts, write_transcript
 from dbat.harness.scene_run import Frame, run_setup
@@ -33,7 +34,7 @@ from dbat.harness.scenes import Entry, Name, Scene, Statement, load_entries, loa
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data
+from dbat.structs import GameWorld
 
 __all__ = ["main", "run_shard"]
 
@@ -161,7 +162,7 @@ def _audit(g: GameWorld, out: list[str]) -> None:
         raise CaseExit(3)
 
 
-def _set_fighting(g: GameWorld, ch: char_data, vict: char_data) -> None:
+def _set_fighting(g: GameWorld, ch: Character, vict: Character) -> None:
     from dbat.harness.scene_bindings import function
 
     function("set_fighting", "", "set_fighting")(g, ch, vict)
@@ -181,14 +182,14 @@ class Driver:
         self.grid = gr
         self.g = g = th.th_boot_at(TRANSCRIPT_TIME)
 
-        def place(ch: char_data, vnum: room_vnum) -> None:
+        def place(ch: Character, vnum: room_vnum) -> None:
             char_from_room(g, ch)
             char_to_room(g, ch, vnum)
 
         self.victim = th.th_player_as(g, "Victim", ADMLVL_NONE, Race.NAMEK, Sensei.PICCOLO)
         char_set_class_level(self.victim, 20)  # past the newbie shield
         place(self.victim, ARENA)
-        self.att: list[char_data] = []
+        self.att: list[Character] = []
         for a in gr.attackers:
             ch = th.th_player_as(g, a.name, ADMLVL_NONE, a.race, a.sensei)
             char_set_class_level(ch, 20)
@@ -207,7 +208,7 @@ class Driver:
         place(cast.android, room_vnum(300))
         th.th_take_output(g, cast.android)
 
-    def play(self, out: list[str], a: int, att: char_data, level: int, perf: int, defence: int, target: str,
+    def play(self, out: list[str], a: int, att: Character, level: int, perf: int, defence: int, target: str,
              charge: str, sit: situation | None, seed: int) -> None:  # fmt: skip
         """sit is a situation, or None for the grid's plain setup."""
         from dbat.entities.character_utils import (
@@ -266,7 +267,7 @@ class Driver:
         _audit(g, out)
         out.append(th.th_write_case_record(g, chars, False))
 
-    def play_scene(self, out: list[str], part: str, att: char_data, sc: Scene, seed: int) -> None:
+    def play_scene(self, out: list[str], part: str, att: Character, sc: Scene, seed: int) -> None:
         from dbat.entities.character_utils import char_set_skills_base, getMaxKI, restoreVitals
         from dbat.entities.characters import read_mobile
         from dbat.entities.relocate import char_to_room
@@ -277,7 +278,7 @@ class Driver:
 
         g, victim = self.g, self.victim
         dummy = get_char_room_vis(g, att, search_target("dummy"))
-        chars: list[char_data | None] = [att, victim, cast.helper]
+        chars: list[Character | None] = [att, victim, cast.helper]
         if sc.by_mob:  # with no descriptor, it sees nothing and saves nothing: the rooms' record has it
             mob = read_mobile(g, mob_vnum(310))
             assert mob is not None
@@ -329,7 +330,7 @@ def run_shard(transcript: str, shard: int, shards: int, only: str | None) -> Tal
         def case(what: str, play: Callable[[list[str]], None]) -> None:
             tally.add(what, fork_case(play), theirs.pop(what, None))
 
-        def what_of(a: int, att: char_data, level: int, perf: int, defence: int, target: str, charge: str,
+        def what_of(a: int, att: Character, level: int, perf: int, defence: int, target: str, charge: str,
                     sit: situation | None, seed: int) -> str:  # fmt: skip
             return str_format("{} {} {} by {} at skill {:d} perfection {:d} against defence {:d}{}{}, seed {:d}",
                               gr.attacks[a].command, target, charge, att.name, level, perf, defence,

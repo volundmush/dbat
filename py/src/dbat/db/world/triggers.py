@@ -17,11 +17,12 @@ from dbat.db.world.boot import read_records
 from dbat.dg.dg_scripts import find_trigger
 from dbat.dg.errors import report_compile_errors
 from dbat.dg.program import lex
+from dbat.entities import Zone
 from dbat.io.reader import ascii_flags, fields, text_reader
 from dbat.io.writer import text_writer
 from dbat.olc.genolc import flag_letters
 from dbat.olc.genzon import create_world_index
-from dbat.structs import GameWorld, trig_data, trig_index_data, zone_data
+from dbat.structs import GameWorld, Trigger, trig_index_data
 from dbat.util.cint import int8, uint32
 from dbat.util.log import mud_log, mudlog
 from dbat.vnum import trig_vnum
@@ -52,7 +53,7 @@ def _read_trigger(g: GameWorld, reader: text_reader, vnum: trig_vnum) -> None:
         mud_log("SYSERR: trigger #{:d} is defined twice; ignoring the second one.", vnum.value)
         return
 
-    trig = trig_data()
+    trig = Trigger()
     index = trig_index_data(vnum=vnum, proto=trig)
     trig.index = index
     trig.name = name
@@ -70,7 +71,7 @@ def read_trigger_file(g: GameWorld, reader: text_reader) -> None:
     read_records(reader, "trg", lambda r, vnum: _read_trigger(g, r, trig_vnum(vnum)))
 
 
-def save_triggers(g: GameWorld, in_zone: zone_data) -> bool:
+def save_triggers(g: GameWorld, in_zone: Zone) -> bool:
     """Writes every trigger of the zone to <zone>.trg; False, having logged why, if it couldn't."""
     zone = in_zone.number
     out = text_writer(f"{TRG_PREFIX}{zone.value:d}.trg")

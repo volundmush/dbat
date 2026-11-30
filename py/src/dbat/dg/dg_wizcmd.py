@@ -8,7 +8,8 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 from dbat.consts import OBJ_TRIGGER, UID_CHAR, WLD_TRIGGER, MobTrig, ObjTrig, WldTrig
-from dbat.structs import GameWorld, char_data, obj_data, room_data, script_data, trig_data, trig_index_data
+from dbat.entities import Character, Object, Room
+from dbat.structs import GameWorld, Trigger, script_data, trig_index_data
 from dbat.util.args import take_arg, take_word
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -42,7 +43,7 @@ __all__ = [
 ]
 
 
-def add_trigger(g: GameWorld, sc: script_data, t: trig_data, loc: int) -> None:
+def add_trigger(g: GameWorld, sc: script_data, t: Trigger, loc: int) -> None:
     """Adds t to sc's triggers at place loc: 0 is first, and a negative place (or one past the end) is last. Gives t
     an id if it has none, and registers it."""
     i = sc.trig_list
@@ -65,8 +66,8 @@ def add_trigger(g: GameWorld, sc: script_data, t: trig_data, loc: int) -> None:
     g.triggers.add(t.id, t)
 
 
-def _attach_new(g: GameWorld, ch: char_data, go: char_data | obj_data | room_data, tn: trig_vnum,
-                loc: int) -> trig_data | None:  # fmt: skip
+def _attach_new(g: GameWorld, ch: Character, go: Character | Object | Room, tn: trig_vnum,
+                loc: int) -> Trigger | None:  # fmt: skip
     """Attaches a new instance of trigger tn to go's script, at place loc as add_trigger() takes it; None, having told
     ch, if there's no such trigger."""
     from dbat.dg.dg_db_scripts import read_trigger
@@ -83,7 +84,7 @@ def _attach_new(g: GameWorld, ch: char_data, go: char_data | obj_data | room_dat
     return trig
 
 
-def _detach_from(g: GameWorld, ch: char_data, go: char_data | obj_data | room_data, trigger: str | None,
+def _detach_from(g: GameWorld, ch: Character, go: Character | Object | Room, trigger: str | None,
                  what: str) -> None:  # fmt: skip
     """Removes the trigger named (as remove_trigger() takes it), or "all" of them, from go's script, telling ch; what
     is go as "All triggers removed from ..." names it. No trigger named finds none."""
@@ -104,7 +105,7 @@ def _detach_from(g: GameWorld, ch: char_data, go: char_data | obj_data | room_da
         send_to_char(g, ch, "That trigger was not found.\r\n")
 
 
-def _first_mob_numbered(g: GameWorld, ch: char_data, num: int) -> char_data | None:
+def _first_mob_numbered(g: GameWorld, ch: Character, num: int) -> Character | None:
     """The first in ch's room whose mob vnum is num (quirk: -1 finds anyone not a mob)."""
     from dbat.entities.accessors import char_by_id
     from dbat.entities.character_utils import char_get_mob_vnum
@@ -117,7 +118,7 @@ def _first_mob_numbered(g: GameWorld, ch: char_data, num: int) -> char_data | No
     return None
 
 
-def _first_obj_numbered(g: GameWorld, ids: list[int], num: int) -> obj_data | None:
+def _first_obj_numbered(g: GameWorld, ids: list[int], num: int) -> Object | None:
     """The first of the objects whose vnum is num (quirk: -1 finds an object with no prototype)."""
     for id_ in ids:
         o = g.objects.find(id_)
@@ -126,12 +127,12 @@ def _first_obj_numbered(g: GameWorld, ids: list[int], num: int) -> obj_data | No
     return None
 
 
-def _room_ids(g: GameWorld, ch: char_data) -> list[int]:
+def _room_ids(g: GameWorld, ch: Character) -> list[int]:
     room = g.rooms.find(ch.in_room) if ch.in_room is not None else None
     return room.contents.ids() if room is not None else []
 
 
-def do_attach(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_attach(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.commands.wizard.world import find_target_room
     from dbat.consts import FindFlag
     from dbat.entities.character_utils import char_get_mob_vnum, char_is_npc, send_to_char
@@ -238,7 +239,7 @@ def remove_trigger(g: GameWorld, sc: script_data | None, name: str) -> bool:
     else:
         num = parse_int(word)
 
-    j: trig_data | None = None
+    j: Trigger | None = None
     i = sc.trig_list
     n = 0
     while i is not None:
@@ -270,7 +271,7 @@ def remove_trigger(g: GameWorld, sc: script_data | None, name: str) -> bool:
     return True
 
 
-def do_detach(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_detach(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.consts import FindFlag
     from dbat.entities.character_utils import char_get_mob_vnum, char_is_npc, send_to_char
     from dbat.olc.genolc import can_edit_zone
@@ -286,8 +287,8 @@ def do_detach(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     from dbat.util.args import take_arg
     from dbat.util.stringutils import is_abbrev, parse_int, str_eq_nocase
 
-    victim: char_data | None = None
-    obj: obj_data | None = None
+    victim: Character | None = None
+    obj: Object | None = None
     trigger: str | None = None
     arg1, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
@@ -391,7 +392,7 @@ def find_uid_name(g: GameWorld, uid: str) -> str:
     return str_format("uid = {}, (not found)", uid[1:])
 
 
-def _script_stat(g: GameWorld, ch: char_data, sc: script_data) -> None:
+def _script_stat(g: GameWorld, ch: Character, sc: script_data) -> None:
     """general function to display stats on script sc"""
     send_to_char(g, ch, "Global Variables: {}\r\n", "None" if sc.global_vars.empty() else "")
     send_to_char(g, ch, "Global context: {:d}\r\n", sc.context)
@@ -440,7 +441,7 @@ def _script_stat(g: GameWorld, ch: char_data, sc: script_data) -> None:
         t = t.next
 
 
-def do_sstat_room(g: GameWorld, ch: char_data, rm: room_data) -> None:
+def do_sstat_room(g: GameWorld, ch: Character, rm: Room) -> None:
     send_to_char(g, ch, "Triggers:\r\n")
     if rm.script is None:
         send_to_char(g, ch, "  None.\r\n")
@@ -448,7 +449,7 @@ def do_sstat_room(g: GameWorld, ch: char_data, rm: room_data) -> None:
     _script_stat(g, ch, rm.script)
 
 
-def do_sstat_object(g: GameWorld, ch: char_data, j: obj_data) -> None:
+def do_sstat_object(g: GameWorld, ch: Character, j: Object) -> None:
     send_to_char(g, ch, "Triggers:\r\n")
     if j.script is None:
         send_to_char(g, ch, "  None.\r\n")
@@ -456,7 +457,7 @@ def do_sstat_object(g: GameWorld, ch: char_data, j: obj_data) -> None:
     _script_stat(g, ch, j.script)
 
 
-def do_sstat_character(g: GameWorld, ch: char_data, k: char_data) -> None:
+def do_sstat_character(g: GameWorld, ch: Character, k: Character) -> None:
     send_to_char(g, ch, "Script information:\r\n")
     if k.script is None:
         send_to_char(g, ch, "  None.\r\n")
@@ -464,7 +465,7 @@ def do_sstat_character(g: GameWorld, ch: char_data, k: char_data) -> None:
     _script_stat(g, ch, k.script)
 
 
-def _do_stat_trigger(g: GameWorld, ch: char_data, trig: trig_data | None) -> None:
+def _do_stat_trigger(g: GameWorld, ch: Character, trig: Trigger | None) -> None:
     if trig is None:
         mud_log("SYSERR: NULL trigger passed to do_stat_trigger.")
         return
@@ -496,18 +497,18 @@ def _do_stat_trigger(g: GameWorld, ch: char_data, trig: trig_data | None) -> Non
     send_to_char(g, ch, sb)
 
 
-def _owner_text(g: GameWorld, go: char_data | obj_data | room_data) -> str:
+def _owner_text(g: GameWorld, go: Character | Object | Room) -> str:
     """What a script is on, for builders, as the error context names it."""
-    if isinstance(go, char_data):
+    if isinstance(go, Character):
         return str_format("mob '{}' #{:d} uid {:d} in room {:d}", char_get_name(go), raw_or_none(char_get_mob_vnum(g, go)),
                           char_get_id(go), raw_or_none(char_get_in_room(go)))  # fmt: skip
-    if isinstance(go, obj_data):
+    if isinstance(go, Object):
         return str_format("obj '{}' #{:d} uid {:d} in room {:d}", obj_get_short_description(go),
                           raw_or_none(obj_get_vnum(g, go)), obj_get_id(go), raw_or_none(obj_room(go)))  # fmt: skip
     return str_format("room '{}' #{:d}", go.name, go.number)
 
 
-def _each_script(g: GameWorld) -> Iterator[tuple[char_data | obj_data | room_data, script_data]]:
+def _each_script(g: GameWorld) -> Iterator[tuple[Character | Object | Room, script_data]]:
     """Each thing in the game with a script, and the script."""
     for mob in each_char(g):
         if mob.script is not None:
@@ -520,7 +521,7 @@ def _each_script(g: GameWorld) -> Iterator[tuple[char_data | obj_data | room_dat
             yield room, room.script
 
 
-def _run_text(g: GameWorld, t: trig_data) -> str:
+def _run_text(g: GameWorld, t: Trigger) -> str:
     """Where an instance's run is: idle, or what it is doing, the line it carries on at and the blocks it is inside."""
     run = t.run
     if not isinstance(run, run_state) or not run.running():
@@ -569,7 +570,7 @@ def _instances_text(g: GameWorld, rnum: trig_index_data) -> str:
     return str_format("Live instances: {:d}\r\n", found) + out
 
 
-def do_vdelete(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_vdelete(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """named vdelete so people didn't think it was to delete rooms"""
     var, rest = take_arg(argument)
     uid_s, rest = take_arg(rest)
@@ -611,7 +612,7 @@ def do_vdelete(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     send_to_char(g, ch, "Deleted.\r\n")
 
 
-def do_tstat(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_tstat(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     s, _ = take_word(argument)
     if s:
         rnum = find_trigger(g, trig_vnum(parse_int(s)))
@@ -624,7 +625,7 @@ def do_tstat(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         send_to_char(g, ch, "Usage: tstat <vnum>\r\n")
 
 
-def do_tcheck(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_tcheck(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """tcheck: the triggers whose scripts do not compile, and so never run; or with a vnum, all of one's errors"""
     arg, _ = take_word(argument)
 

@@ -25,6 +25,7 @@ from dbat.consts import (
     SL_CFG,
     creation_methods,
 )
+from dbat.entities import Zone
 from dbat.entities.accessors import char_get_invis_level
 from dbat.entities.character_utils import char_get_name, send_to_char
 from dbat.entities.room_utils import room_of
@@ -35,7 +36,7 @@ from dbat.olc.genolc import add_to_save_list, in_save_list, remove_from_save_lis
 from dbat.olc.improved_edit import send_editor_help
 from dbat.olc.modify import smash_tilde, string_write, text_slot
 from dbat.olc.session import begin_editing, leave_olc, olc_session, open_session, yes_or_no
-from dbat.structs import GameWorld, config_data, descriptor_data, zone_data
+from dbat.structs import GameWorld, config_data, descriptor_data
 from dbat.systems.spec_assign import assign_rooms
 from dbat.util.asserts import nn
 from dbat.util.cint import INT32_MAX
@@ -892,7 +893,7 @@ def config_load_option(g: GameWorld, tag: str, value: str, reader: text_reader) 
             o.set(c, reader.tilde_string(f"config option {o.key}"))
 
 
-def save_config(g: GameWorld, zone: zone_data | None = None) -> bool:
+def save_config(g: GameWorld, zone: Zone | None = None) -> bool:
     """Writes the configuration to its file; False if it couldn't (and it stays listed as unsaved)."""
     out = text_writer(g.config_info.CONFFILE)
     out.write(

@@ -68,17 +68,17 @@ def _count_one(reader: text_reader) -> int:
 
 
 def _report_rooms(g: GameWorld, count: int) -> None:
-    mud_log("   {:d} rooms, {:d} bytes.", count, SIZEOF["room_data"] * count)
+    mud_log("   {:d} rooms, {:d} bytes.", count, SIZEOF["Room"] * count)
 
 
 def _report_mobs(g: GameWorld, count: int) -> None:
     mud_log("   {:d} mobs, {:d} bytes in index, {:d} bytes in prototypes.", count, SIZEOF["mob_index_data"] * count,
-            SIZEOF["char_data"] * count)  # fmt: skip
+            SIZEOF["Character"] * count)  # fmt: skip
 
 
 def _report_objects(g: GameWorld, count: int) -> None:
     mud_log("   {:d} objs, {:d} bytes in index, {:d} bytes in prototypes.", count, SIZEOF["obj_index_data"] * count,
-            SIZEOF["obj_data"] * count)  # fmt: skip
+            SIZEOF["Object"] * count)  # fmt: skip
 
 
 def _report_help(g: GameWorld, count: int) -> None:
@@ -86,7 +86,7 @@ def _report_help(g: GameWorld, count: int) -> None:
 
 
 def _report_zones(g: GameWorld, count: int) -> None:
-    mud_log("   {:d} zones, {:d} bytes.", count, SIZEOF["zone_data"] * count)
+    mud_log("   {:d} zones, {:d} bytes.", count, SIZEOF["Zone"] * count)
 
 
 @dataclass(frozen=True, slots=True)

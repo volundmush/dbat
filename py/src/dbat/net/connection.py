@@ -31,6 +31,7 @@ from dbat.consts import (
 )
 from dbat.db.etc.bans import isbanned
 from dbat.db.players.pfile import save_char
+from dbat.entities import Character
 from dbat.entities.accessors import char_get_invis_level
 from dbat.entities.character_utils import char_get_name, char_is_npc
 from dbat.entities.characters import clear_char, desc_is_playing
@@ -42,7 +43,7 @@ from dbat.net import platform
 from dbat.net.input import flush_input_queue
 from dbat.net.messages import act, act_target
 from dbat.net.output import reset_output, write_to_descriptor, write_to_output
-from dbat.structs import GameWorld, char_data, descriptor_data, player_special_data
+from dbat.structs import GameWorld, descriptor_data, player_special_data
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import add_commas, str_eq_nocase
@@ -142,7 +143,7 @@ def set_empty_account(d: descriptor_data) -> None:
 
 def _set_color(g: GameWorld, d: descriptor_data) -> None:
     if d.character is None:
-        ch = char_data()
+        ch = Character()
         clear_char(ch)
         ch.player_specials = player_special_data()
         d.character = ch

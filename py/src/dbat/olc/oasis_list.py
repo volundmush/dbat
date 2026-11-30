@@ -24,7 +24,7 @@ from dbat.consts import (
     item_types,
 )
 from dbat.dg.dg_wizcmd import trig_type_names
-from dbat.entities import room_utils
+from dbat.entities import Character, Zone, room_utils
 from dbat.entities.accessors import (
     char_get_class_level,
     char_get_in_room,
@@ -38,7 +38,7 @@ from dbat.entities.accessors import (
 from dbat.entities.character_utils import char_sensei_name, char_true_race_name, find_zone, mob_proto_of, send_to_char
 from dbat.entities.objects import obj_proto_of
 from dbat.entities.room_utils import room_get_dir_option, room_of
-from dbat.structs import GameWorld, char_data, room_vnum, zone_data
+from dbat.structs import GameWorld, room_vnum
 from dbat.systems.guild import count_guilds, list_guilds
 from dbat.systems.shop import count_shops
 from dbat.util.args import take_arg
@@ -51,7 +51,7 @@ from dbat.vnum import raw_or_none, vnum, vnum_range, zone_vnum
 __all__ = ["do_oasis_links", "do_oasis_list", "print_zone"]
 
 
-def print_zone(g: GameWorld, ch: char_data, vnum: zone_vnum) -> None:
+def print_zone(g: GameWorld, ch: Character, vnum: zone_vnum) -> None:
     """Prints all of the zone information for the selected zone"""
     zone = find_zone(g, vnum)
     if zone is None:
@@ -77,7 +77,7 @@ def print_zone(g: GameWorld, ch: char_data, vnum: zone_vnum) -> None:
 class _listing:
     """What a list command lists: the vnums of a zone, or the range typed (asked_min to asked_max)."""
 
-    zone: zone_data | None = None
+    zone: Zone | None = None
     asked_min: int = -1  # the range typed; -1 when a zone is listed
     asked_max: int = -1
 
@@ -92,7 +92,7 @@ class _listing:
         return self.bottom() <= n <= self.top()
 
 
-def do_oasis_list(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_oasis_list(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     smin, rest = take_arg(argument)
     smax, rest = take_arg(rest)
 
@@ -139,7 +139,7 @@ def do_oasis_list(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: 
     list_(g, ch, range_)
 
 
-def do_oasis_links(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_oasis_links(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if arg == "." or not arg:
@@ -168,7 +168,7 @@ def do_oasis_links(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd:
                                  dirs[j], raw_or_none(to_room))  # fmt: skip
 
 
-def _list_rooms(g: GameWorld, ch: char_data, range_: _listing) -> None:
+def _list_rooms(g: GameWorld, ch: Character, range_: _listing) -> None:
     send_to_char(
         g,
         ch,
@@ -194,7 +194,7 @@ def _list_rooms(g: GameWorld, ch: char_data, range_: _listing) -> None:
         send_to_char(g, ch, "No rooms found for zone/range specified.\r\n")
 
 
-def _list_mobiles(g: GameWorld, ch: char_data, range_: _listing) -> None:
+def _list_mobiles(g: GameWorld, ch: Character, range_: _listing) -> None:
     send_to_char(
         g,
         ch,
@@ -217,7 +217,7 @@ def _list_mobiles(g: GameWorld, ch: char_data, range_: _listing) -> None:
         send_to_char(g, ch, "None found.\r\n")
 
 
-def _list_objects(g: GameWorld, ch: char_data, range_: _listing) -> None:
+def _list_objects(g: GameWorld, ch: Character, range_: _listing) -> None:
     send_to_char(
         g,
         ch,
@@ -238,7 +238,7 @@ def _list_objects(g: GameWorld, ch: char_data, range_: _listing) -> None:
         send_to_char(g, ch, "None found.\r\n")
 
 
-def _list_shops(g: GameWorld, ch: char_data, range_: _listing) -> None:
+def _list_shops(g: GameWorld, ch: Character, range_: _listing) -> None:
     send_to_char(g, ch, "Index VNum    Shop Room(s)\r\n----- ------- ---------------------------------------------\r\n")
     counter = 0
     for shop in g.shops.all():
@@ -256,7 +256,7 @@ def _list_shops(g: GameWorld, ch: char_data, range_: _listing) -> None:
         send_to_char(g, ch, "None found.\r\n")
 
 
-def _list_zones(g: GameWorld, ch: char_data) -> None:
+def _list_zones(g: GameWorld, ch: Character) -> None:
     """Every zone in the world (sort of like 'show zones')."""
     send_to_char(
         g,
@@ -269,7 +269,7 @@ def _list_zones(g: GameWorld, ch: char_data) -> None:
                      zone.builders)  # fmt: skip
 
 
-def _list_triggers(g: GameWorld, ch: char_data, range_: _listing) -> None:
+def _list_triggers(g: GameWorld, ch: Character, range_: _listing) -> None:
     """List code by Ronald Evers - dlanor@xs4all.nl"""
     send_to_char(
         g,
@@ -294,5 +294,5 @@ def _list_triggers(g: GameWorld, ch: char_data, range_: _listing) -> None:
         send_to_char(g, ch, "No triggers found from {:d} to {:d}.\r\n", range_.asked_min, range_.asked_max)
 
 
-def _list_guilds_in(g: GameWorld, ch: char_data, range_: _listing) -> None:
+def _list_guilds_in(g: GameWorld, ch: Character, range_: _listing) -> None:
     list_guilds(g, ch, range_.zone, vnum_range(range_.asked_min, range_.asked_max))

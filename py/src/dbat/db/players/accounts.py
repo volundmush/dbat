@@ -10,13 +10,14 @@ from __future__ import annotations
 
 from dbat.consts import CUSTOME_FILE, INTRO_FILE, READ_SIZE, USER_FILE
 from dbat.db.fileop import player_path
+from dbat.entities import Character, Object
 from dbat.entities.accessors import obj_get_short_description
 from dbat.entities.character_utils import char_get_name, char_is_npc, send_to_char
 from dbat.io.load_error import load_error
 from dbat.io.reader import fields, text_reader
 from dbat.io.writer import text_writer
 from dbat.net.output import write_to_output
-from dbat.structs import GameWorld, account, char_data, descriptor_data, obj_data
+from dbat.structs import GameWorld, account, descriptor_data
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
@@ -143,7 +144,7 @@ def readUserIndex(name: str) -> bool:
     return True
 
 
-def customWrite(ch: char_data, obj: obj_data) -> None:
+def customWrite(ch: Character, obj: Object) -> None:
     """obj's short description added to the customs file of ch's account, without the lines that repeat the one
     before (which go as it is rewritten)."""
     if char_is_npc(ch):
@@ -192,7 +193,7 @@ def customRead(g: GameWorld, d: descriptor_data, type_: int, name: str) -> None:
         write_to_output(g, d, buf)
 
 
-def rIntro(ch: char_data, arg: str) -> str:
+def rIntro(ch: Character, arg: str) -> str:
     """For transfering money or doing things with an offline player: whose name ch knows by arg, or "NOTHING"."""
     name = "NOTHING"
     if char_is_npc(ch):

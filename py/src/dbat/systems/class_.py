@@ -27,6 +27,7 @@ from dbat.consts import (
     PlayerFlag,
     PrefFlag,
 )
+from dbat.entities import Character, Object
 from dbat.entities.accessors import (
     char_get_ability_trains,
     char_get_admlevel,
@@ -94,7 +95,7 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data, obj_data
+from dbat.structs import GameWorld
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
@@ -118,15 +119,15 @@ __all__ = [
 ]
 
 
-def birth_age(g: GameWorld, ch: char_data) -> int:
+def birth_age(g: GameWorld, ch: Character) -> int:
     return rand_number(g, 16, 18)
 
 
-def max_age(ch: char_data) -> int:
+def max_age(ch: Character) -> int:
     return 120
 
 
-def invalid_class(ch: char_data, obj: obj_data) -> bool:
+def invalid_class(ch: Character, obj: Object) -> bool:
     """Whether obj is barred to ch's class, by its anti- and only- flags."""
     if ExtraFlag.ANTI_WIZARD in obj.extra_flags and ch.sensei is Sensei.ROSHI:
         return True
@@ -201,7 +202,7 @@ def ability_mod_value(abil: int) -> int:
     return abil // 2 - 5
 
 
-def _choice_skills(g: GameWorld, ch: char_data) -> None:
+def _choice_skills(g: GameWorld, ch: Character) -> None:
     """do_start()'s skills from character creation's choices, the race and the sensei."""
     choice = ch.choice
     for which, skill, lo, hi in ((1, Skill.BLOCK, 30, 40), (2, Skill.PUNCH, 10, 20), (3, Skill.KICK, 30, 40),
@@ -240,7 +241,7 @@ def _choice_skills(g: GameWorld, ch: char_data) -> None:
     char_set_skills_base(ch, Skill.PUNCH, char_get_skills_base(ch, Skill.PUNCH) + punch)
 
 
-def do_start(g: GameWorld, ch: char_data) -> None:
+def do_start(g: GameWorld, ch: Character) -> None:
     """A new player's first level: conditions, preferences, skills, starting gold and equipment, and the level."""
     from dbat.db.players.pfile import save_char
     from dbat.entities.objects import read_object
@@ -415,7 +416,7 @@ _LEVEL_PERCENT = ((91, 7.2), (81, 5.8), (71, 5.0), (61, 4.0), (51, 3.0), (41, 1.
 _DECADES = (10, 20, 30, 40, 50, 60, 70, 80, 90, 100)
 
 
-def _gain_stat(g: GameWorld, ch: char_data, first: str, first_bonus: int, first_msg: str, second: str,
+def _gain_stat(g: GameWorld, ch: Character, first: str, first_bonus: int, first_msg: str, second: str,
                second_msg: str, both_msg: str) -> None:  # fmt: skip
     """advance_level()'s stat raise every tenth level for Konatsu, Mutants and Hoshijin: the first stat on a coin
     flip, else the second, as long as they aren't capped."""
@@ -442,7 +443,7 @@ def _gain_stat(g: GameWorld, ch: char_data, first: str, first_bonus: int, first_
             raised = True
 
 
-def advance_level(g: GameWorld, ch: char_data, whichclass: Sensei) -> None:
+def advance_level(g: GameWorld, ch: Character, whichclass: Sensei) -> None:
     """ch's gains for reaching their level: PL, KI, ST, practice sessions, trains, feat points and the rest."""
     from dbat.db.players.pfile import save_char
 
@@ -628,7 +629,7 @@ def advance_level(g: GameWorld, ch: char_data, whichclass: Sensei) -> None:
     save_char(g, ch)
 
 
-def _snoop_check(ch: char_data) -> None:
+def _snoop_check(ch: Character) -> None:
     """(wizard/world.cpp) A snooper no higher than whom they snoop stops."""
     d = ch.desc
     if d is None:
@@ -747,7 +748,7 @@ _LEVEL_EXP = (
 )
 
 
-def level_exp(ch: char_data, level: int) -> int:
+def level_exp(ch: Character, level: int) -> int:
     """The experience ch needs to reach level (1 past the table's end, as the C++ starts its req at 1)."""
     req = _LEVEL_EXP[level] if 0 <= level <= 100 else 1
     if ch.race is Race.KAI:
@@ -755,7 +756,7 @@ def level_exp(ch: char_data, level: int) -> int:
     return req
 
 
-def dex_mod_capped(ch: char_data) -> int:
+def dex_mod_capped(ch: Character) -> int:
     """ch's dexterity bonus, held to what their body armour allows."""
     from dbat.consts import ITEM_ARMOR, VAL_ARMOR_MAXDEXMOD, WEAR_BODY
 
@@ -784,7 +785,7 @@ def sensei_find(arg: str) -> Sensei | None:
     return partial_match(arg, Sensei.all(), exact=True)
 
 
-def class_desc_str(ch: char_data, howlong: int, wantthe: bool) -> str:
+def class_desc_str(ch: Character, howlong: int, wantthe: bool) -> str:
     """ch's classes and ranks: howlong 0 just the main class, 1 abbreviated, 2 in full."""
     from dbat.entities.character_utils import char_class_abbr, char_get_class_ranks, char_get_level, char_is_npc
 

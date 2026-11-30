@@ -102,6 +102,7 @@ from dbat.consts import (
     WearFlag,
     act_to,
 )
+from dbat.entities import Character, Object
 from dbat.entities.accessors import (
     char_get_absorbby,
     char_get_absorbing,
@@ -170,7 +171,7 @@ from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data, obj_data, obj_vnum, room_vnum
+from dbat.structs import GameWorld, obj_vnum, room_vnum
 from dbat.systems.search import search_target
 from dbat.systems.spell_parser import mag_objectmagic
 from dbat.util.args import take_arg, take_word
@@ -203,12 +204,12 @@ _NOT_POLE = "You do not have a fishing pole in your hand!\r\n"
 _NOT_EVEN = "You are not even fishing!\r\n"
 
 
-def _has_pole(ch: char_data) -> bool:
+def _has_pole(ch: Character) -> bool:
     pole = char_get_equipment(ch, WEAR_WIELD2)
     return pole is not None and obj_get_type_flag(pole) == ITEM_FISHPOLE
 
 
-def _stop_fishing(ch: char_data) -> None:
+def _stop_fishing(ch: Character) -> None:
     set_flag(ch, PlayerFlag.FISHING, False)
     char_set_accuracy_mod(ch, 0)
     char_set_fishstate(ch, FISH_NOFISH)
@@ -223,7 +224,7 @@ _FISHING_WATERS = (
 )
 
 
-def _catch_fish(g: GameWorld, ch: char_data, quality: int) -> None:
+def _catch_fish(g: GameWorld, ch: Character, quality: int) -> None:
     here = char_get_in_room(ch)
     fresh = has_flag(room_of(g, here), RoomFlag.FISHFRESH)
     num = 1000
@@ -294,7 +295,7 @@ def _catch_fish(g: GameWorld, ch: char_data, quality: int) -> None:
     _stop_fishing(ch)
 
 
-def _fish_tick(g: GameWorld, ch: char_data) -> None:
+def _fish_tick(g: GameWorld, ch: Character) -> None:
     """A pulse of ch's fishing"""
     if char_get_accuracy_mod(ch) <= 0 and char_get_fishstate(ch) == FISH_REELING:  # We've caught it
         if char_get_accuracy(ch) >= rand_number(g, 60, 100):
@@ -367,7 +368,7 @@ def _fish_tick(g: GameWorld, ch: char_data) -> None:
         char_set_fishstate(ch, FISH_BITE)
 
 
-def _fish_cast(g: GameWorld, ch: char_data) -> None:
+def _fish_cast(g: GameWorld, ch: Character) -> None:
     if has_flag(ch, PlayerFlag.FISHING):
         send_to_char(g, ch, "You are already fishing! Syntax: fish stop\r\n")
         return
@@ -414,7 +415,7 @@ def _fish_cast(g: GameWorld, ch: char_data) -> None:
     send_to_char(g, ch, "@D[@wDistance@D: @Y{:d}@D]@n\r\n", char_get_accuracy_mod(ch))
 
 
-def _fish_hook(g: GameWorld, ch: char_data) -> None:
+def _fish_hook(g: GameWorld, ch: Character) -> None:
     if not has_flag(ch, PlayerFlag.FISHING):
         send_to_char(g, ch, _NOT_EVEN)
         return
@@ -472,7 +473,7 @@ def _fish_hook(g: GameWorld, ch: char_data) -> None:
     char_set_fishstate(ch, FISH_REELING)
 
 
-def _fish_apply(g: GameWorld, ch: char_data, what: str) -> None:
+def _fish_apply(g: GameWorld, ch: Character, what: str) -> None:
     pole = char_get_equipment(ch, WEAR_WIELD2)
     if pole is None:
         send_to_char(g, ch, _NO_POLE)
@@ -499,7 +500,7 @@ def _fish_apply(g: GameWorld, ch: char_data, what: str) -> None:
     extract_obj(g, bait)
 
 
-def _fish_stop(g: GameWorld, ch: char_data) -> None:
+def _fish_stop(g: GameWorld, ch: Character) -> None:
     if not has_flag(ch, PlayerFlag.FISHING):
         send_to_char(g, ch, _NOT_EVEN)
         return
@@ -512,7 +513,7 @@ def _fish_stop(g: GameWorld, ch: char_data) -> None:
 # ---- ink ----
 
 
-def _combine_ink(g: GameWorld, ch: char_data, first: str, second: str) -> None:
+def _combine_ink(g: GameWorld, ch: Character, first: str, second: str) -> None:
     obj = find_carried(
         g, ch, search_target(first), "You do not have the first bottle that you were wanting to combine.\r\n"
     )
@@ -541,7 +542,7 @@ def _combine_ink(g: GameWorld, ch: char_data, first: str, second: str) -> None:
     extract_obj(g, from_)
 
 
-def _extract_ink(g: GameWorld, ch: char_data, obj: obj_data, skill: int, chance: int) -> None:
+def _extract_ink(g: GameWorld, ch: Character, obj: Object, skill: int, chance: int) -> None:
     if obj_get_value(obj, VAL_MAXMATURE) != 0 and obj_get_value(obj, VAL_MATURITY) < obj_get_value(obj, VAL_MAXMATURE):
         send_to_char(g, ch, "It's not mature enough to extract from!\r\n")
         return
@@ -693,11 +694,11 @@ _RUNES = (
 
 def _write_rune(
     g: GameWorld,
-    ch: char_data,
-    vict: char_data,
+    ch: Character,
+    vict: Character,
     r: _rune,
     effect: _rune_effect,
-    bottle: obj_data,
+    bottle: Object,
     inkcost: int,
     skill: int,
     cost: int,
@@ -805,13 +806,13 @@ _SILK_BUNDLES = ((100, 16700), (90, 16701), (80, 16702), (50, 16703), (0, 16704)
 _BUNDLES = tuple(obj_vnum(v) for v in (16700, 16701, 16702, 16703, 16704, 16708))
 
 
-def valid_silk(g: GameWorld, obj: obj_data) -> bool:
+def valid_silk(g: GameWorld, obj: Object) -> bool:
     """This determines of an object is a suitable bundle of silk or not"""
     vnum = obj_get_vnum(g, obj)
     return vnum is not None and vnum in _BUNDLES
 
 
-def _weave_silk(g: GameWorld, ch: char_data, what: str, prob: int, perc: int) -> None:
+def _weave_silk(g: GameWorld, ch: Character, what: str, prob: int, perc: int) -> None:
     if not what:
         send_to_char(g, ch, "Syntax: silk weave (head | wrist | belt)\r\n")
         return
@@ -885,7 +886,7 @@ def _weave_silk(g: GameWorld, ch: char_data, what: str, prob: int, perc: int) ->
     char_set_wait(ch, PULSE_4SEC)
 
 
-def _spin_silk(g: GameWorld, ch: char_data, prob: int, perc: int) -> None:
+def _spin_silk(g: GameWorld, ch: Character, prob: int, perc: int) -> None:
     cost = int(((getMaxKI(g, ch) * 0.01) * (prob * 0.20)) + (char_get_aff_abils_intel(ch) * char_get_level(ch)))
     if getCurKI(g, ch) < cost:
         send_to_char(g, ch, "You do not have enough ki to weave any bundles of silk.\r\n")
@@ -1040,7 +1041,7 @@ def _ingredient_of(vnum: obj_vnum) -> int:
     return next((k for k, kind in enumerate(_INGREDIENT_KINDS) if vnum in kind[0]), -1)
 
 
-def _gather_ingredients(g: GameWorld, ch: char_data, d: _dish, use_up: bool) -> bool:
+def _gather_ingredients(g: GameWorld, ch: Character, d: _dish, use_up: bool) -> bool:
     """Goes through what ch carries for the dish's ingredients, using them up if use_up. Returns whether ch has them
     all; if not, ch is told what's missing."""
     needed = [0] * len(_INGREDIENT_KINDS)
@@ -1073,7 +1074,7 @@ def _gather_ingredients(g: GameWorld, ch: char_data, d: _dish, use_up: bool) -> 
 
 
 @ported("do_restring")
-def do_restring(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_restring(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     d = char_get_desc(ch)
@@ -1099,7 +1100,7 @@ def do_restring(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_fish")
-def do_fish(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_fish(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         return
 
@@ -1131,7 +1132,7 @@ def fish_update(g: GameWorld) -> None:
 
 
 @ported("do_extract")
-def do_extract(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_extract(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if not char_get_skill(ch, Skill.EXTRACT):
         send_to_char(g, ch, "You do not know how to extract!\r\n")
         return
@@ -1158,7 +1159,7 @@ def do_extract(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_runic")
-def do_runic(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_runic(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if not char_get_skill(ch, Skill.RUNIC):
         send_to_char(g, ch, "You do not know how to write down runes.\r\n")
         return
@@ -1186,7 +1187,7 @@ def do_runic(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         return
 
     # The fullest bottle of ink, the first of them
-    bottle: obj_data | None = None
+    bottle: Object | None = None
     amount = 0
     for obj in char_inventory(g, ch):
         if obj_get_vnum(g, obj) == obj_vnum(3424) and obj_get_value(obj, 6) > amount:
@@ -1291,7 +1292,7 @@ def do_runic(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_resize")
-def do_resize(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_resize(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
 
@@ -1337,7 +1338,7 @@ def do_resize(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_bury")
-def do_bury(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_bury(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """This is the mortal dig command."""
     if not char_has_arms(g, ch):
         send_to_char(g, ch, "You have no arms!\r\n")
@@ -1361,7 +1362,7 @@ def do_bury(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         return
     sand = sect == SECT_DESERT
 
-    fobj: obj_data | None = None  # the last buried here
+    fobj: Object | None = None  # the last buried here
     for buried in room_contents(g, char_get_in_room(ch)):
         if has_flag(buried, ExtraFlag.BURIED):
             fobj = buried
@@ -1466,7 +1467,7 @@ def do_bury(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_silk")
-def do_silk(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_silk(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if not know_skill(g, ch, Skill.SILK):
         return
 
@@ -1483,7 +1484,7 @@ def do_silk(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_cook")
-def do_cook(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_cook(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if char_is_npc(ch):
@@ -1590,7 +1591,7 @@ def do_cook(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_feed")
-def do_feed(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_feed(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Feed senzu to someone you are grouped with. Why? TEAMWORK!"""
     if char_is_npc(ch):
         return
@@ -1640,7 +1641,7 @@ def do_feed(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_spoil")
-def do_spoil(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_spoil(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """This allows players to decapitate a corpse for a sick trophy."""
     if char_is_npc(ch):
         return

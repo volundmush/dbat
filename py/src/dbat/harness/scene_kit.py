@@ -32,6 +32,7 @@ from dbat.consts import (
     WearFlag,
     ZoneFlag,
 )
+from dbat.entities import Character, Object, Zone
 from dbat.entities.flags import set_flag
 from dbat.entities.room_utils import room_of
 from dbat.races import Race
@@ -40,15 +41,12 @@ from dbat.skills import Skill, Spell
 from dbat.structs import (
     GameWorld,
     affected_type,
-    char_data,
     descriptor_data,
     extra_descr_data,
     help_index_element,
     obj_affected_type,
-    obj_data,
     player_index_element,
     room_direction_data,
-    zone_data,
 )
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum
 
@@ -57,21 +55,21 @@ ARENA = room_vnum(301)  # the training yard, with its dummies
 
 @dataclass(slots=True)
 class scene_cast:
-    helper: char_data | None = None  # another attacker, to defend the victim
-    android: char_data | None = None  # kept out of the arena until wanted
-    chest: obj_data | None = None
+    helper: Character | None = None  # another attacker, to defend the victim
+    android: Character | None = None  # kept out of the arena until wanted
+    chest: Object | None = None
 
 
 cast = scene_cast()
 
 
-def _people(g: GameWorld, room: room_vnum | None) -> Iterator[char_data]:
+def _people(g: GameWorld, room: room_vnum | None) -> Iterator[Character]:
     from dbat.entities.iterate import room_people
 
     return room_people(g, room)
 
 
-def _obj(g: GameWorld, vnum: int) -> obj_data:
+def _obj(g: GameWorld, vnum: int) -> Object:
     from dbat.entities.objects import read_object
 
     obj = read_object(g, obj_vnum(vnum))
@@ -79,7 +77,7 @@ def _obj(g: GameWorld, vnum: int) -> obj_data:
     return obj
 
 
-def clear_arena(g: GameWorld, a: char_data | None, b: char_data | None, c: char_data | None = None) -> None:
+def clear_arena(g: GameWorld, a: Character | None, b: Character | None, c: Character | None = None) -> None:
     from dbat.entities.relocate import char_from_room, char_to_room
 
     for who in _people(g, ARENA):
@@ -88,8 +86,8 @@ def clear_arena(g: GameWorld, a: char_data | None, b: char_data | None, c: char_
             char_to_room(g, who, room_vnum(300))
 
 
-def missile(g: GameWorld, att: char_data, damtype: int = TYPE_SLASH - TYPE_HIT, material: int = MATERIAL_STEEL,
-            flag: ExtraFlag | None = None) -> obj_data:  # fmt: skip
+def missile(g: GameWorld, att: Character, damtype: int = TYPE_SLASH - TYPE_HIT, material: int = MATERIAL_STEEL,
+            flag: ExtraFlag | None = None) -> Object:  # fmt: skip
     """A sword in att's hands for throwing (steel, slashing, three pounds, at full health), made into what is
     asked."""
     from dbat.entities.relocate import obj_to_char
@@ -103,7 +101,7 @@ def missile(g: GameWorld, att: char_data, damtype: int = TYPE_SLASH - TYPE_HIT, 
     return obj
 
 
-def group(g: GameWorld, leader: char_data, follower: char_data) -> None:
+def group(g: GameWorld, leader: Character, follower: Character) -> None:
     """att leads helper's group, or follows them."""
     from dbat.harness.scene_bindings import game_index
 
@@ -115,9 +113,7 @@ def group(g: GameWorld, leader: char_data, follower: char_data) -> None:
     set_flag(follower, AffFlag.GROUP, True)
 
 
-def wield(
-    g: GameWorld, att: char_data, damtype: int, pos: int = WEAR_WIELD1, flag: ExtraFlag | None = None
-) -> obj_data:
+def wield(g: GameWorld, att: Character, damtype: int, pos: int = WEAR_WIELD1, flag: ExtraFlag | None = None) -> Object:
     """att wields a sword made into this damage type in pos, in place of whatever was there."""
     from dbat.entities.character_utils import char_set_skills_base
     from dbat.entities.extract import extract_obj
@@ -135,7 +131,7 @@ def wield(
     return obj
 
 
-def off_hand(g: GameWorld, att: char_data, damtype: int) -> None:
+def off_hand(g: GameWorld, att: Character, damtype: int) -> None:
     """... in the off hand alone."""
     from dbat.entities.extract import extract_obj
     from dbat.entities.relocate import unequip_char
@@ -145,7 +141,7 @@ def off_hand(g: GameWorld, att: char_data, damtype: int) -> None:
     wield(g, att, damtype, WEAR_WIELD2)
 
 
-def dual(g: GameWorld, att: char_data, damtype: int, mastery: int = 100) -> None:
+def dual(g: GameWorld, att: Character, damtype: int, mastery: int = 100) -> None:
     """... and a sword in the main hand, and a mastery of the two."""
     from dbat.entities.character_utils import char_set_skills_base
 
@@ -154,14 +150,14 @@ def dual(g: GameWorld, att: char_data, damtype: int, mastery: int = 100) -> None
     char_set_skills_base(att, Skill.DUAL_WIELD, mastery)
 
 
-def two_handed(att: char_data, mastery: int) -> None:
+def two_handed(att: Character, mastery: int) -> None:
     from dbat.entities.character_utils import char_set_skills_base
 
     set_flag(att, PlayerFlag.THANDW, True)
     char_set_skills_base(att, Skill.TWOHAND, mastery)
 
 
-def defends(victim: char_data) -> None:
+def defends(victim: Character) -> None:
     from dbat.entities.character_utils import char_set_skills_base
 
     char_set_skills_base(victim, Skill.BLOCK, 100)
@@ -169,7 +165,7 @@ def defends(victim: char_data) -> None:
     char_set_skills_base(victim, Skill.PARRY, 100)
 
 
-def focuses(att: char_data, level: int) -> None:
+def focuses(att: Character, level: int) -> None:
     """att knows every focus at this level."""
     from dbat.entities.character_utils import char_set_skills_base
 
@@ -178,13 +174,13 @@ def focuses(att: char_data, level: int) -> None:
         char_set_skills_base(att, skill, level)
 
 
-def drained(g: GameWorld, ch: char_data) -> None:
+def drained(g: GameWorld, ch: Character) -> None:
     from dbat.entities.character_utils import decCurKI, getMaxKI
 
     decCurKI(g, ch, getMaxKI(g, ch), 0)
 
 
-def creates(g: GameWorld, att: char_data, skill: int, concentration: int = 0, practices: int = 0) -> None:
+def creates(g: GameWorld, att: Character, skill: int, concentration: int = 0, practices: int = 0) -> None:
     """att knows how to create things, at this level, with this much concentration."""
     from dbat.entities.accessors import char_set_practice_points
     from dbat.entities.character_utils import char_set_skills_base
@@ -194,7 +190,7 @@ def creates(g: GameWorld, att: char_data, skill: int, concentration: int = 0, pr
     char_set_practice_points(g, att, practices)
 
 
-def trains(g: GameWorld, att: char_data, share: float = 0.3) -> None:
+def trains(g: GameWorld, att: Character, share: float = 0.3) -> None:
     """att trains at level 70 with every stat at 30, carrying 1 in gravity that makes the training about this share of
     their power level."""
     from dbat.entities import accessors as a
@@ -212,7 +208,7 @@ def trains(g: GameWorld, att: char_data, share: float = 0.3) -> None:
     room_set_gravity(g, att.in_room, int(getEffMaxPL(g, att) * share))
 
 
-def with_sensei(g: GameWorld, att: char_data, paid: bool = True) -> None:
+def with_sensei(g: GameWorld, att: Character, paid: bool = True) -> None:
     """... with their sensei (a commoner's is in the town square), who is paid."""
     from dbat.entities.accessors import char_set_practice_points
     from dbat.entities.relocate import char_from_room, char_to_room
@@ -224,7 +220,7 @@ def with_sensei(g: GameWorld, att: char_data, paid: bool = True) -> None:
     char_set_practice_points(g, att, 1)
 
 
-def exercises(g: GameWorld, att: char_data, gravity: int, vigor: int = 0) -> None:
+def exercises(g: GameWorld, att: Character, gravity: int, vigor: int = 0) -> None:
     """att exercises at level 50 in this gravity, with this much more stamina, ki and power."""
     from dbat.entities.accessors import char_set_class_level
     from dbat.entities.character_utils import gainBaseKI, gainBasePL, gainBaseST, restoreVitals
@@ -238,7 +234,7 @@ def exercises(g: GameWorld, att: char_data, gravity: int, vigor: int = 0) -> Non
     restoreVitals(att, False)
 
 
-def to_lift(g: GameWorld, att: char_data, weight: int = 1) -> obj_data:
+def to_lift(g: GameWorld, att: Character, weight: int = 1) -> Object:
     """... sitting by item70, of this weight, to meditate on."""
     from dbat.entities.relocate import obj_to_room
 
@@ -249,7 +245,7 @@ def to_lift(g: GameWorld, att: char_data, weight: int = 1) -> obj_data:
     return obj
 
 
-def lasting(g: GameWorld, att: char_data, skill: str) -> None:
+def lasting(g: GameWorld, att: Character, skill: str) -> None:
     """att is under a lasting effect of the skill of this name."""
     from dbat.harness.scene_bindings import game_index
     from dbat.systems.spell_parser import skill_name
@@ -265,7 +261,7 @@ def lasting(g: GameWorld, att: char_data, skill: str) -> None:
             return
 
 
-def before_shenron(g: GameWorld, att: char_data, dragon: char_data, wishes: int = 0) -> None:
+def before_shenron(g: GameWorld, att: Character, dragon: Character, wishes: int = 0) -> None:
     """... with Shenron summoned where they stand, played by the victim."""
     g.SHENRON = True
     g.DRAGONR = att.in_room
@@ -274,7 +270,7 @@ def before_shenron(g: GameWorld, att: char_data, dragon: char_data, wishes: int 
     g.WISH[1] = int(wishes > 1)
 
 
-def the_dead(g: GameWorld, att: char_data, alive: str = "") -> None:
+def the_dead(g: GameWorld, att: Character, alive: str = "") -> None:
     """... and every player there dead, but `alive`."""
     from dbat.entities.character_utils import char_get_name, char_is_npc
 
@@ -283,7 +279,7 @@ def the_dead(g: GameWorld, att: char_data, alive: str = "") -> None:
             set_flag(c, AffFlag.SPIRIT, char_get_name(c) != alive)
 
 
-def _snooped(g: GameWorld, att: char_data) -> Iterator[char_data]:
+def _snooped(g: GameWorld, att: Character) -> Iterator[Character]:
     """... with the first other player there snooping them: each snooper, as it is set."""
     for c in _people(g, att.in_room):
         if c is not att and c.desc is not None and att.desc is not None and att.desc.snoop_by is None:
@@ -302,7 +298,7 @@ def exit_to(g: GameWorld, dir_: int, to: room_vnum | None, description: str = ""
     room_set_dir_option(g, ARENA, dir_, exit_)
 
 
-def renumber(g: GameWorld, obj: obj_data, vnum: obj_vnum) -> None:
+def renumber(g: GameWorld, obj: Object, vnum: obj_vnum) -> None:
     """Gives obj the vnum of something the fixture world doesn't have, with an index and a bare prototype made for
     it."""
     from dbat.entities.objects import obj_index_of
@@ -319,7 +315,7 @@ def renumber(g: GameWorld, obj: obj_data, vnum: obj_vnum) -> None:
     obj.item_number = vnum
 
 
-def carries_as(g: GameWorld, att: char_data, vnum: obj_vnum, name: str = "item70 tool") -> obj_data:
+def carries_as(g: GameWorld, att: Character, vnum: obj_vnum, name: str = "item70 tool") -> Object:
     """... carrying something standing in for gardening gear (or a plant) of this vnum."""
     from dbat.entities.relocate import obj_to_char
 
@@ -331,7 +327,7 @@ def carries_as(g: GameWorld, att: char_data, vnum: obj_vnum, name: str = "item70
     return obj
 
 
-def gardening(g: GameWorld, att: char_data, skill: int, seedling: obj_vnum = obj_vnum(250)) -> obj_data | None:  # noqa: B008
+def gardening(g: GameWorld, att: Character, skill: int, seedling: obj_vnum = obj_vnum(250)) -> Object | None:
     """... a gardener of this skill, in a garden of the arena, by a seedling of this vnum planted there."""
     from dbat.entities.character_utils import char_set_skills_base
     from dbat.entities.relocate import obj_to_room
@@ -372,7 +368,7 @@ def toplist_of(places: int) -> None:
         pass
 
 
-def player_named(g: GameWorld, att: char_data, name: str) -> char_data | None:
+def player_named(g: GameWorld, att: Character, name: str) -> Character | None:
     """... another player there, by name."""
     from dbat.entities.character_utils import char_get_name, char_is_npc
 
@@ -382,7 +378,7 @@ def player_named(g: GameWorld, att: char_data, name: str) -> char_data | None:
     return None
 
 
-def holding(g: GameWorld, att: char_data, name: str, type_: int = -1) -> obj_data:
+def holding(g: GameWorld, att: Character, name: str, type_: int = -1) -> Object:
     """... holding item70 under another name, of another type."""
     from dbat.entities.relocate import obj_to_char
 
@@ -395,7 +391,7 @@ def holding(g: GameWorld, att: char_data, name: str, type_: int = -1) -> obj_dat
     return obj
 
 
-def at_duel_table(g: GameWorld, att: char_data, cards: int) -> obj_data:
+def at_duel_table(g: GameWorld, att: Character, cards: int) -> Object:
     """... sitting at an official duel table (vnum 604), its own table (600) in the room, with a case of cards."""
     from dbat.entities.accessors import char_set_sits, obj_set_sitting
     from dbat.entities.relocate import obj_to_obj, obj_to_room
@@ -466,7 +462,7 @@ def surrounded(g: GameWorld, sect: int, geffect: int = 0, exit_info: ExitFlag | 
         room_set_dir_option(g, around, dir_, far)
 
 
-def thing_here(g: GameWorld, name: str, type_: int, values: list[tuple[int, int]] | None = None) -> obj_data:
+def thing_here(g: GameWorld, name: str, type_: int, values: list[tuple[int, int]] | None = None) -> Object:
     """... and a thing in the room by that name, of this type, with these values."""
     from dbat.entities.relocate import obj_to_room
 
@@ -483,7 +479,7 @@ def described(list_: list[extra_descr_data], keyword: str) -> None:
     list_.append(extra_descr_data(keyword, "You see it closely.\r\n"))
 
 
-def scouter_on(g: GameWorld, ch: char_data, flag: ExtraFlag | None = None, freq: int = 0) -> obj_data:
+def scouter_on(g: GameWorld, ch: Character, flag: ExtraFlag | None = None, freq: int = 0) -> Object:
     """... a scouter on ch's eye (item70), flagged as asked and tuned to freq."""
     from dbat.entities.relocate import equip_char
 
@@ -496,7 +492,7 @@ def scouter_on(g: GameWorld, ch: char_data, flag: ExtraFlag | None = None, freq:
     return obj
 
 
-def away(g: GameWorld, ch: char_data, freq: int = -1) -> None:
+def away(g: GameWorld, ch: Character, freq: int = -1) -> None:
     """... moved to room 300, by the arena, wearing a scouter on freq unless it's -1."""
     from dbat.entities.relocate import char_from_room, char_to_room
 
@@ -506,7 +502,7 @@ def away(g: GameWorld, ch: char_data, freq: int = -1) -> None:
         scouter_on(g, ch, None, freq)
 
 
-def telepath(g: GameWorld, att: char_data, victim: char_data, victim_away: bool = True) -> None:
+def telepath(g: GameWorld, att: Character, victim: Character, victim_away: bool = True) -> None:
     """... a telepath, the victim away by the arena unless asked."""
     from dbat.entities.character_utils import char_set_skills_base
 
@@ -515,7 +511,7 @@ def telepath(g: GameWorld, att: char_data, victim: char_data, victim_away: bool 
         away(g, victim)
 
 
-def tired(g: GameWorld, victim: char_data, sixteenths: int) -> None:
+def tired(g: GameWorld, victim: Character, sixteenths: int) -> None:
     """... with the victim at sixteenths/16 of their stamina."""
     from dbat.entities.character_utils import decCurST, getCurST, getMaxST
     from dbat.util.cint import cdiv
@@ -523,7 +519,7 @@ def tired(g: GameWorld, victim: char_data, sixteenths: int) -> None:
     decCurST(g, victim, getCurST(g, victim) - cdiv(getMaxST(g, victim) * sixteenths, 16), 0)
 
 
-def grappled_by(victim: char_data, by: char_data, grap: int = 1) -> None:
+def grappled_by(victim: Character, by: Character, grap: int = 1) -> None:
     """... the victim tied up with someone: grappling, grappled, absorbing or absorbed by them, with grap as the
     hold."""
     from dbat.entities.accessors import char_set_grappled, char_set_grappling
@@ -534,14 +530,14 @@ def grappled_by(victim: char_data, by: char_data, grap: int = 1) -> None:
     by.grap = grap
 
 
-def absorbed_by(victim: char_data, by: char_data) -> None:
+def absorbed_by(victim: Character, by: Character) -> None:
     from dbat.entities.accessors import char_set_absorbby, char_set_absorbing
 
     char_set_absorbby(victim, by)
     char_set_absorbing(by, victim)
 
 
-def empowered(ch: char_data, pl: int) -> None:
+def empowered(ch: Character, pl: int) -> None:
     """... ch with this much more power than usual."""
     from dbat.entities.character_utils import restoreVitals
 
@@ -549,21 +545,21 @@ def empowered(ch: char_data, pl: int) -> None:
     restoreVitals(ch, False)
 
 
-def repair_model(att: char_data) -> None:
+def repair_model(att: Character) -> None:
     """... an android of the repair model."""
 
     att.race = Race.ANDROID
     set_flag(att, PlayerFlag.REPAIR, True)
 
 
-def holding_as(g: GameWorld, att: char_data, name: str, vnum: obj_vnum, type_: int = -1) -> obj_data:
+def holding_as(g: GameWorld, att: Character, name: str, vnum: obj_vnum, type_: int = -1) -> Object:
     """... carrying item70 as an item of another number, named so."""
     obj = holding(g, att, name, type_)
     renumber(g, obj, vnum)
     return obj
 
 
-def wearing(g: GameWorld, att: char_data, name: str, where: int, type_: int = -1) -> obj_data:
+def wearing(g: GameWorld, att: Character, name: str, where: int, type_: int = -1) -> Object:
     """... wearing item70, named so, where asked."""
     from dbat.entities.relocate import equip_char
 
@@ -575,7 +571,7 @@ def wearing(g: GameWorld, att: char_data, name: str, where: int, type_: int = -1
     return obj
 
 
-def enchanted(obj: obj_data) -> None:
+def enchanted(obj: Object) -> None:
     """... and enchanted, with affects of every kind appraise names differently."""
     from dbat.consts import APPLY_FEAT, APPLY_LIFEMAX, APPLY_REGEN, APPLY_SKILL, APPLY_STR, APPLY_TRAIN
 
@@ -598,7 +594,7 @@ def medical_stock(g: GameWorld) -> None:
         extract_obj(g, spare)
 
 
-def dragon_balls(g: GameWorld, att: char_data, stars: list[int], forged: int = 0) -> None:
+def dragon_balls(g: GameWorld, att: Character, stars: list[int], forged: int = 0) -> None:
     """... carrying dragon balls: those of these stars, forged where asked."""
 
     for star in stars:
@@ -648,7 +644,7 @@ def room_stock(g: GameWorld, vnum: room_vnum) -> None:
     room.name = "A built room"
 
 
-def moved(g: GameWorld, ch: char_data, to: room_vnum) -> None:
+def moved(g: GameWorld, ch: Character, to: room_vnum) -> None:
     from dbat.entities.relocate import char_from_room, char_to_room
 
     room_stock(g, to)
@@ -656,7 +652,7 @@ def moved(g: GameWorld, ch: char_data, to: room_vnum) -> None:
     char_to_room(g, ch, to)
 
 
-def laden(g: GameWorld, att: char_data) -> None:
+def laden(g: GameWorld, att: Character) -> None:
     """... carrying as much weight as can be carried."""
     from dbat.entities.character_utils import getMaxCarryWeight
     from dbat.entities.relocate import obj_to_char
@@ -667,7 +663,7 @@ def laden(g: GameWorld, att: char_data) -> None:
     obj_to_char(g, rock, att)
 
 
-def crowded(g: GameWorld, att: char_data) -> None:
+def crowded(g: GameWorld, att: Character) -> None:
     """... carrying as many things as can be carried."""
     from dbat.entities.character_utils import char_can_carry_n
 
@@ -678,12 +674,12 @@ def crowded(g: GameWorld, att: char_data) -> None:
 # ---- For the scene files: what their translations of the setups above call ---------------------------------------
 
 
-def others_of(g: GameWorld, att: char_data) -> Iterator[char_data]:
+def others_of(g: GameWorld, att: Character) -> Iterator[Character]:
     """Everyone in att's room but att, walked as room_people() is."""
     return (c for c in _people(g, att.in_room) if c is not att)
 
 
-def snoop_first(g: GameWorld, att: char_data) -> char_data | None:
+def snoop_first(g: GameWorld, att: Character) -> Character | None:
     """snooped() with no `then`: the snooper, or None."""
     found = None
     for c in _snooped(g, att):
@@ -692,7 +688,7 @@ def snoop_first(g: GameWorld, att: char_data) -> char_data | None:
     return found
 
 
-def first_named(list_: list[obj_data], name: str) -> obj_data | None:
+def first_named(list_: list[Object], name: str) -> Object | None:
     from dbat.systems.search import isname
 
     for o in list_:
@@ -701,7 +697,7 @@ def first_named(list_: list[obj_data], name: str) -> obj_data | None:
     return None
 
 
-def first_vnum(g: GameWorld, list_: list[obj_data], vnum: obj_vnum) -> obj_data | None:
+def first_vnum(g: GameWorld, list_: list[Object], vnum: obj_vnum) -> Object | None:
     from dbat.entities.objects import obj_get_vnum
 
     for o in list_:
@@ -710,12 +706,12 @@ def first_vnum(g: GameWorld, list_: list[obj_data], vnum: obj_vnum) -> obj_data 
     return None
 
 
-def is_snooped(ch: char_data) -> bool:
+def is_snooped(ch: Character) -> bool:
     assert ch.desc is not None
     return ch.desc.snoop_by is not None
 
 
-def desc_character(d: descriptor_data) -> char_data | None:
+def desc_character(d: descriptor_data) -> Character | None:
     return d.character
 
 
@@ -738,7 +734,7 @@ def fresh_affect() -> affected_type:
     return affected_type()
 
 
-def first_obj_in(g: GameWorld, room: room_vnum) -> obj_data | None:
+def first_obj_in(g: GameWorld, room: room_vnum) -> Object | None:
     from dbat.entities.iterate import first_obj
     from dbat.entities.room_utils import room_of
 
@@ -746,30 +742,30 @@ def first_obj_in(g: GameWorld, room: room_vnum) -> obj_data | None:
     return first_obj(g, r.contents) if r is not None else None
 
 
-def first_carried(g: GameWorld, ch: char_data) -> obj_data | None:
+def first_carried(g: GameWorld, ch: Character) -> Object | None:
     from dbat.entities.iterate import first_obj
 
     return first_obj(g, ch.carrying)
 
 
-def affect_of(obj: obj_data, i: int) -> obj_affected_type:
+def affect_of(obj: Object, i: int) -> obj_affected_type:
     return obj.affected[i]
 
 
-def fireshielded(victim: char_data) -> None:
+def fireshielded(victim: Character) -> None:
     from dbat.entities.character_utils import char_set_skills_base
 
     set_flag(victim, AffFlag.FIRESHIELD, True)
     char_set_skills_base(victim, Skill.FIRESHIELD, 80)
 
 
-def throw_ready(att: char_data) -> None:
+def throw_ready(att: Character) -> None:
     from dbat.entities.character_utils import char_set_skills_base
 
     char_set_skills_base(att, Skill.THROW, 100)
 
 
-def th_type(g: GameWorld, ch: char_data, line: str) -> None:
+def th_type(g: GameWorld, ch: Character, line: str) -> None:
     from dbat.harness import th
 
     th.th_type(g, ch, line)
@@ -780,7 +776,7 @@ def range_(a: int, b: int) -> list[int]:
     return list(range(a, b))
 
 
-def get_char_room_vis(g: GameWorld, ch: char_data, name: str, number: int | None = None) -> char_data | None:
+def get_char_room_vis(g: GameWorld, ch: Character, name: str, number: int | None = None) -> Character | None:
     """The game's get_char_room_vis() as the C++ binds it: the name, and the count or nullptr."""
     from dbat.systems.search import get_char_room_vis as find
     from dbat.systems.search import search_target
@@ -799,39 +795,39 @@ def remove(path: str) -> int:
 
 # The game's per-family flag setters, as the scenes (shared with the C++) still call them; the game itself uses
 # dbat.entities.flags' set_flag() now.
-def char_aff_set(ch: char_data, flag: AffFlag, on: bool) -> None:
+def char_aff_set(ch: Character, flag: AffFlag, on: bool) -> None:
     set_flag(ch, flag, on)
 
 
-def char_adm_set(ch: char_data, flag: AdminFlag, on: bool) -> None:
+def char_adm_set(ch: Character, flag: AdminFlag, on: bool) -> None:
     set_flag(ch, flag, on)
 
 
-def char_plr_set(ch: char_data, flag: PlayerFlag, on: bool) -> None:
+def char_plr_set(ch: Character, flag: PlayerFlag, on: bool) -> None:
     set_flag(ch, flag, on)
 
 
-def char_prf_set(g: GameWorld, ch: char_data, flag: PrefFlag, on: bool) -> None:
+def char_prf_set(g: GameWorld, ch: Character, flag: PrefFlag, on: bool) -> None:
     set_flag(ch, flag, on)
 
 
-def char_mob_set(ch: char_data, flag: MobFlag, on: bool) -> None:
+def char_mob_set(ch: Character, flag: MobFlag, on: bool) -> None:
     set_flag(ch, flag, on)
 
 
-def obj_aff_set(obj: obj_data, flag: AffFlag, on: bool) -> None:
+def obj_aff_set(obj: Object, flag: AffFlag, on: bool) -> None:
     set_flag(obj, flag, on)
 
 
-def obj_extra_set(obj: obj_data, flag: ExtraFlag, on: bool) -> None:
+def obj_extra_set(obj: Object, flag: ExtraFlag, on: bool) -> None:
     set_flag(obj, flag, on)
 
 
-def obj_wear_set(obj: obj_data, part: WearFlag, on: bool) -> None:
+def obj_wear_set(obj: Object, part: WearFlag, on: bool) -> None:
     set_flag(obj, part, on)
 
 
-def zone_set_flag(zone: zone_data, flag: ZoneFlag, on: bool) -> None:
+def zone_set_flag(zone: Zone, flag: ZoneFlag, on: bool) -> None:
     set_flag(zone, flag, on)
 
 

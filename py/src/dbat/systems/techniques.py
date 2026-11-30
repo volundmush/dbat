@@ -20,6 +20,7 @@ from dbat.consts import (
     FindFlag,
     act_to,
 )
+from dbat.entities import Character, Object
 from dbat.entities.accessors import (
     char_get_aff_abils_con,
     char_get_bonuses,
@@ -42,7 +43,7 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_contents_slot, room_get_geffect, room_sect, room_set_geffect
 from dbat.races import Race
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data, id_list, obj_data, room_vnum
+from dbat.structs import GameWorld, id_list, room_vnum
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import parse_int
@@ -64,7 +65,7 @@ __all__ = [
 ]
 
 
-def tech_handle_zanzoken(g: GameWorld, ch: char_data, vict: char_data, name: str) -> bool:
+def tech_handle_zanzoken(g: GameWorld, ch: Character, vict: Character, name: str) -> bool:
     """Whether the attack goes on: False when vict's zanzoken avoids it."""
     if (
         ((not char_is_npc(vict) and vict.race is Race.ICER and rand_number(g, 1, 30) >= 28) or has_flag(vict, AffFlag.ZANZOKEN))
@@ -137,7 +138,7 @@ def tech_handle_zanzoken(g: GameWorld, ch: char_data, vict: char_data, name: str
     return True
 
 
-def tech_handle_posmodifier(vict: char_data, pry: int, blk: int, dge: int, prob: int) -> tuple[int, int, int, int]:
+def tech_handle_posmodifier(vict: Character, pry: int, blk: int, dge: int, prob: int) -> tuple[int, int, int, int]:
     """The defenses and the attack's chance, as vict's position changes them: (pry, blk, dge, prob). Sleeping falls
     through to resting, and resting to sitting."""
     pos = vict.position
@@ -153,7 +154,7 @@ def tech_handle_posmodifier(vict: char_data, pry: int, blk: int, dge: int, prob:
     return pry, blk, dge, prob
 
 
-def tech_handle_charge(g: GameWorld, ch: char_data, arg: str, minimum: float, attperc: float) -> tuple[bool, float]:
+def tech_handle_charge(g: GameWorld, ch: Character, arg: str, minimum: float, attperc: float) -> tuple[bool, float]:
     """The share of their charge an attack uses, by the percentage they asked for: (whether it's acceptable, the
     share)."""
     if arg:
@@ -172,7 +173,7 @@ def tech_handle_charge(g: GameWorld, ch: char_data, arg: str, minimum: float, at
     return True, attperc
 
 
-def tech_handle_targeting(g: GameWorld, ch: char_data, arg: str) -> tuple[bool, char_data | None, obj_data | None]:
+def tech_handle_targeting(g: GameWorld, ch: Character, arg: str) -> tuple[bool, Character | None, Object | None]:
     """Who or what an attack is aimed at: someone here by that name, else whoever they're fighting, else something here
     by that name. (whether there is one, the victim, the object)"""
     vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM) if arg else None
@@ -188,7 +189,7 @@ def tech_handle_targeting(g: GameWorld, ch: char_data, arg: str) -> tuple[bool, 
     return True, vict, None
 
 
-def tech_handle_burn(g: GameWorld, ch: char_data, vict: char_data, face: int) -> None:
+def tech_handle_burn(g: GameWorld, ch: Character, vict: Character, face: int) -> None:
     if (
         not has_flag(vict, AffFlag.BURNED)
         and rand_number(g, 1, 4) == face
@@ -235,7 +236,7 @@ _INSIDE = (
 
 
 def tech_impact_scenery(
-    g: GameWorld, ch: char_data, vict: char_data | None, where: room_vnum | None, lava: int, water_too: bool = False
+    g: GameWorld, ch: Character, vict: Character | None, where: room_vnum | None, lava: int, water_too: bool = False
 ) -> None:
     def show(sc: tuple[str, str]) -> None:
         if not sc[0]:
@@ -262,7 +263,7 @@ def tech_impact_scenery(
         show(_INSIDE[rand_number(g, 1, 8) - 1])
 
 
-def tech_handle_fireshield(g: GameWorld, ch: char_data, vict: char_data, part: str) -> None:
+def tech_handle_fireshield(g: GameWorld, ch: Character, vict: Character, part: str) -> None:
     from dbat.systems.combat import hurt
 
     if (
@@ -320,7 +321,7 @@ def tech_handle_fireshield(g: GameWorld, ch: char_data, vict: char_data, part: s
         send_to_char(g, vict, "@RThey appear to be fireproof!@n\r\n")
 
 
-def tech_handle_android_absorb(g: GameWorld, ch: char_data, vict: char_data) -> bool:
+def tech_handle_android_absorb(g: GameWorld, ch: Character, vict: Character) -> bool:
     if (
         vict.race is Race.ANDROID
         and char_has_arms(g, vict)
@@ -365,7 +366,7 @@ def tech_handle_android_absorb(g: GameWorld, ch: char_data, vict: char_data) -> 
     return False
 
 
-def tech_handle_crashdown(g: GameWorld, ch: char_data, vict: char_data) -> None:
+def tech_handle_crashdown(g: GameWorld, ch: Character, vict: Character) -> None:
     from dbat.systems.combat import handle_knockdown
 
     if has_flag(vict, AffFlag.FLYING):
@@ -379,7 +380,7 @@ def tech_handle_crashdown(g: GameWorld, ch: char_data, vict: char_data) -> None:
         handle_knockdown(g, vict)
 
 
-def tech_handle_arms(g: GameWorld, ch: char_data) -> bool:
+def tech_handle_arms(g: GameWorld, ch: Character) -> bool:
     if not char_has_arms(g, ch):
         send_to_char(g, ch, "You have no available arms!\r\n")
         return False

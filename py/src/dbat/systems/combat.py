@@ -111,6 +111,7 @@ from dbat.consts import (
     act_to,
     attack_names_comp,
 )
+from dbat.entities import Character, Object
 from dbat.entities.accessors import (
     char_get_aff_abils_cha,
     char_get_aff_abils_con,
@@ -252,7 +253,7 @@ from dbat.entities.room_utils import (
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill, Spell
-from dbat.structs import GameWorld, char_data, obj_data, obj_vnum, room_vnum
+from dbat.structs import GameWorld, obj_vnum, room_vnum
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
@@ -343,7 +344,7 @@ attack_skills: tuple[Skill, ...] = (
 )
 
 
-def _do(name: str, g: GameWorld, ch: char_data, argument: str) -> None:
+def _do(name: str, g: GameWorld, ch: Character, argument: str) -> None:
     """A command, as the C++ calls one: do_x(g, ch, argument, 0, 0)."""
     acmd(name)(g, ch, argument, 0, 0)
 
@@ -362,7 +363,7 @@ _MATERIAL_HARDNESS = {
 }  # fmt: skip
 
 
-def damage_weapon(g: GameWorld, ch: char_data, obj: obj_data, vict: char_data) -> None:
+def damage_weapon(g: GameWorld, ch: Character, obj: Object, vict: Character) -> None:
     if has_flag(obj, ExtraFlag.UNBREAKABLE):
         return
 
@@ -517,7 +518,7 @@ _PHYSICAL_ATTACKS = {
 }  # fmt: skip
 
 
-def handle_multihit(g: GameWorld, ch: char_data, vict: char_data) -> None:
+def handle_multihit(g: GameWorld, ch: Character, vict: Character) -> None:
     perc = char_get_aff_abils_dex(ch)
     prob = char_get_aff_abils_dex(vict)
 
@@ -603,7 +604,7 @@ def handle_multihit(g: GameWorld, ch: char_data, vict: char_data) -> None:
             _do(_PHYSICAL_ATTACKS.get(ch.lastattack, ("do_punch", False))[0], g, ch, buf)
 
 
-def combine_attacks(g: GameWorld, ch: char_data, vict: char_data) -> None:
+def combine_attacks(g: GameWorld, ch: Character, vict: Character) -> None:
     bonus = 0
     maxki = 0.0
     totalmem = 1
@@ -798,7 +799,7 @@ def combine_attacks(g: GameWorld, ch: char_data, vict: char_data) -> None:
         send_to_char(g, ch, "@YS@yy@Yn@ye@Yr@yg@Yi@ys@Yt@yi@Yc @yB@Yo@yn@Yu@ys@Y!@n\r\n")
 
 
-def check_ruby(g: GameWorld, ch: char_data) -> bool:
+def check_ruby(g: GameWorld, ch: Character) -> bool:
     ruby = None
     for obj in char_inventory(g, ch):
         if ruby is None and obj_get_vnum(g, obj) == obj_vnum(6600) and has_flag(obj, ExtraFlag.HOT):
@@ -820,7 +821,7 @@ def check_ruby(g: GameWorld, ch: char_data) -> bool:
     return False
 
 
-def _combo_damage(ch: char_data, damage: int, type_: int) -> int:
+def _combo_damage(ch: Character, damage: int, type_: int) -> int:
     bonus = 0
 
     if type_ == 0:  # Not a finish
@@ -847,7 +848,7 @@ def _combo_damage(ch: char_data, damage: int, type_: int) -> int:
     return bonus
 
 
-def roll_balance(g: GameWorld, ch: char_data) -> int:
+def roll_balance(g: GameWorld, ch: Character) -> int:
     """For getting into a better combat position"""
     chance = 0
 
@@ -863,7 +864,7 @@ def roll_balance(g: GameWorld, ch: char_data) -> int:
     return chance
 
 
-def handle_knockdown(g: GameWorld, ch: char_data) -> None:
+def handle_knockdown(g: GameWorld, ch: Character) -> None:
     chance = 0
 
     if char_is_npc(ch):
@@ -900,7 +901,7 @@ def handle_knockdown(g: GameWorld, ch: char_data) -> None:
         ch.position = POS_SITTING
 
 
-def boom_headshot(g: GameWorld, ch: char_data) -> bool:
+def boom_headshot(g: GameWorld, ch: Character) -> bool:
     skill = char_get_skills_base(ch, Skill.TWOHAND)
 
     if skill >= 100 and rand_number(g, 1, 5) >= 3:
@@ -910,7 +911,7 @@ def boom_headshot(g: GameWorld, ch: char_data) -> bool:
     return 50 <= skill < 75 and rand_number(g, 1, 6) == 6
 
 
-def gun_dam(g: GameWorld, ch: char_data, wlvl: int) -> int:
+def gun_dam(g: GameWorld, ch: Character, wlvl: int) -> int:
     dmg = {1: 50, 2: 200, 3: 750, 4: 2000, 5: 7500}.get(wlvl, 100)
 
     if char_get_skill(ch, Skill.GUN) >= 100:
@@ -928,7 +929,7 @@ def gun_dam(g: GameWorld, ch: char_data, wlvl: int) -> int:
     return dmg
 
 
-def club_stamina(g: GameWorld, ch: char_data, vict: char_data, wlvl: int, dmg: int) -> None:
+def club_stamina(g: GameWorld, ch: Character, vict: Character, wlvl: int, dmg: int) -> None:
     drain = {1: 0.05, 2: 0.1, 3: 0.15, 4: 0.2, 5: 0.25}.get(wlvl, 0.0)
 
     if char_get_skill(ch, Skill.CLUB) >= 100:
@@ -943,7 +944,7 @@ def club_stamina(g: GameWorld, ch: char_data, vict: char_data, wlvl: int, dmg: i
     send_to_char(g, vict, "@D[@rYour @GStamina @cLoss@W: @g{}@D]@n\r\n", add_commas(drained))
 
 
-def backstab(g: GameWorld, ch: char_data, vict: char_data, wlvl: int, dmg: int) -> bool:
+def backstab(g: GameWorld, ch: Character, vict: Character, wlvl: int, dmg: int) -> bool:
     roll_to_beat = rand_number(g, 1, 100)
 
     if ch.backstabcool > 0:
@@ -1010,13 +1011,13 @@ def backstab(g: GameWorld, ch: char_data, vict: char_data, wlvl: int, dmg: int) 
     return False
 
 
-def _loses(g: GameWorld, ch: char_data, vict: char_data, limb: str) -> None:
+def _loses(g: GameWorld, ch: Character, vict: Character, limb: str) -> None:
     act(g, str_format("@R$N@r loses $s {}!@n", limb), True, ch, None, vict, act_target(act_to.actor))
     act(g, str_format("@RYOU lose your {}!@n", limb), True, ch, None, vict, act_target(act_to.vict))
     act(g, str_format("@R$N@r loses $s {}!@n", limb), True, ch, None, vict, act_target(act_to.notvict))
 
 
-def _auto_loot(g: GameWorld, ch: char_data, vict: char_data) -> None:
+def _auto_loot(g: GameWorld, ch: Character, vict: Character) -> None:
     """A player's autogold and autoloot, after a kill."""
     if not char_is_npc(ch) and ch is not vict and has_flag(ch, PrefFlag.AUTOGOLD):
         _do("do_get", g, ch, "all.zenni corpse")
@@ -1024,7 +1025,7 @@ def _auto_loot(g: GameWorld, ch: char_data, vict: char_data) -> None:
         _do("do_get", g, ch, "all corpse")
 
 
-def cut_limb(g: GameWorld, ch: char_data, vict: char_data, wlvl: int, hitspot: int) -> None:
+def cut_limb(g: GameWorld, ch: Character, vict: Character, wlvl: int, hitspot: int) -> None:
     decapitate = False
     roll_to_beat = rand_number(g, 1, 10000)
 
@@ -1112,11 +1113,11 @@ _PHYSICAL_SKILLS = (
 )  # fmt: skip
 
 
-def _count_physical(ch: char_data) -> int:
+def _count_physical(ch: Character) -> int:
     return sum(1 for skill in _PHYSICAL_SKILLS if char_get_skill(ch, skill) >= 1)
 
 
-def _physical_mastery(ch: char_data) -> int:
+def _physical_mastery(ch: Character) -> int:
     count = 22 + sum(1 for skill in _PHYSICAL_SKILLS if char_get_skill(ch, skill) >= 100)
 
     if count == 26:
@@ -1127,7 +1128,7 @@ def _physical_mastery(ch: char_data) -> int:
     return count
 
 
-def _advanced_energy(g: GameWorld, ch: char_data | None, dmg: int) -> int:
+def _advanced_energy(g: GameWorld, ch: Character | None, dmg: int) -> int:
     if ch is None:
         return 0
 
@@ -1183,7 +1184,7 @@ def _advanced_energy(g: GameWorld, ch: char_data | None, dmg: int) -> int:
     return add
 
 
-def roll_accuracy(g: GameWorld, ch: char_data, skill: int, kiatt: bool) -> int:
+def roll_accuracy(g: GameWorld, ch: Character, skill: int, kiatt: bool) -> int:
     if not char_is_npc(ch):
         if char_get_bonuses(ch, BONUS_ACCURATE):
             skill = int(skill + skill * (0.10 if kiatt else 0.20))
@@ -1196,7 +1197,7 @@ def roll_accuracy(g: GameWorld, ch: char_data, skill: int, kiatt: bool) -> int:
     return skill
 
 
-def calc_critical(g: GameWorld, ch: char_data, loc: int) -> float:
+def calc_critical(g: GameWorld, ch: Character, loc: int) -> float:
     """The damage multiplier for a hit on loc (0 the head, 1 a limb, else the body)."""
     roll = rand_number(g, 1, 100)
     multi = 1.0
@@ -1221,7 +1222,7 @@ def calc_critical(g: GameWorld, ch: char_data, loc: int) -> float:
     return multi
 
 
-def roll_hitloc(g: GameWorld, ch: char_data, vict: char_data, skill: int) -> int:
+def roll_hitloc(g: GameWorld, ch: Character, vict: Character, skill: int) -> int:
     critmax = 1000
 
     if char_is_npc(ch):
@@ -1286,7 +1287,7 @@ _MATERIAL_ARMOR = {
 }  # fmt: skip
 
 
-def _armor_calc(ch: char_data, dmg: int, type_: int) -> int:
+def _armor_calc(ch: Character, dmg: int, type_: int) -> int:
     if char_is_npc(ch):
         return 0
 
@@ -1328,7 +1329,7 @@ _HURT_LIMBS = (
 )
 
 
-def _hurt_limb(g: GameWorld, ch: char_data, vict: char_data | None, chance: int, area: int, power: int) -> None:
+def _hurt_limb(g: GameWorld, ch: Character, vict: Character | None, chance: int, area: int, power: int) -> None:
     """For Destroying or Breaking Limbs"""
     if vict is None or char_is_npc(vict):
         return
@@ -1442,7 +1443,7 @@ _EQ_AREAS = {
 }
 
 
-def dam_eq_loc(g: GameWorld, vict: char_data | None, area: int) -> None:
+def dam_eq_loc(g: GameWorld, vict: Character | None, area: int) -> None:
     """For damaging equipment when hit. Area is 4 possible hit locations in an attack: 1 Arms, 2 legs, 3 head, and 4
     body."""
     if vict is None or getCurPL(g, vict) <= 0:
@@ -1453,7 +1454,7 @@ def dam_eq_loc(g: GameWorld, vict: char_data | None, area: int) -> None:
     _damage_eq(g, vict, location)
 
 
-def _eq_damage_aftermath(g: GameWorld, vict: char_data) -> None:
+def _eq_damage_aftermath(g: GameWorld, vict: Character) -> None:
     if has_flag(vict, AffFlag.BLESS):
         send_to_char(g, vict, "@c...But your blessing seems to have partly mended this damage.@n\r\n")
         act(
@@ -1478,7 +1479,7 @@ def _eq_damage_aftermath(g: GameWorld, vict: char_data) -> None:
         )
 
 
-def _damage_eq(g: GameWorld, vict: char_data, location: int) -> None:
+def _damage_eq(g: GameWorld, vict: Character, location: int) -> None:
     eq = char_get_equipment(vict, location)
     if eq is not None and rand_number(g, 1, 20) >= 19 and not has_flag(vict, AffFlag.SANCTUARY):
         if has_flag(eq, ExtraFlag.UNBREAKABLE):
@@ -2547,13 +2548,13 @@ def homing_update(g: GameWorld) -> None:
                 continue
 
 
-def _style_bonus(ch: char_data) -> int:
+def _style_bonus(ch: Character) -> int:
     """A player's defense bonus from their fighting style."""
     style = char_get_skills_base(ch, Skill.FIGHTING_ARTS)
     return next((b for least, b in ((100, 5), (80, 4), (60, 3), (40, 2), (20, 1)) if style >= least), 0)
 
 
-def _smart_mob_roll(g: GameWorld, ch: char_data, tiers: tuple[tuple[int, int, int], ...]) -> int:
+def _smart_mob_roll(g: GameWorld, ch: Character, tiers: tuple[tuple[int, int, int], ...]) -> int:
     """A humanoid mob's defense roll, by its level: (at least, low, high), else 15 up to its level."""
     level = char_get_level(ch)
     for least, lo, hi in tiers:
@@ -2565,7 +2566,7 @@ def _smart_mob_roll(g: GameWorld, ch: char_data, tiers: tuple[tuple[int, int, in
     return rand_number(g, 15, top)
 
 
-def _handle_block(g: GameWorld, ch: char_data) -> int:
+def _handle_block(g: GameWorld, ch: Character) -> int:
     if axion_dice(g, 0) <= 4:  # Critical failure
         return 1
 
@@ -2585,7 +2586,7 @@ def _handle_block(g: GameWorld, ch: char_data) -> int:
     return _smart_mob_roll(g, ch, ((110, 95, 105), (100, 85, 95), (90, 70, 85), (75, 50, 70), (40, 40, 50)))
 
 
-def handle_dodge(g: GameWorld, ch: char_data) -> int:
+def handle_dodge(g: GameWorld, ch: Character) -> int:
     if axion_dice(g, 0) <= 4:  # Critical failure
         return 1
 
@@ -2626,7 +2627,7 @@ def handle_dodge(g: GameWorld, ch: char_data) -> int:
     return _smart_mob_roll(g, ch, ((110, 95, 105), (100, 75, 95), (90, 50, 85), (75, 30, 70), (40, 20, 50)))
 
 
-def check_def(g: GameWorld, vict: char_data) -> int:
+def check_def(g: GameWorld, vict: Character) -> int:
     pry = handle_parry(g, vict)
     dge = handle_dodge(g, vict)
     blk = _handle_block(g, vict)
@@ -2641,7 +2642,7 @@ def check_def(g: GameWorld, vict: char_data) -> int:
     return index
 
 
-def handle_defense(g: GameWorld, vict: char_data) -> tuple[int, int, int]:
+def handle_defense(g: GameWorld, vict: Character) -> tuple[int, int, int]:
     """vict's parry, block and dodge (the C++ fills three ints)."""
     pry = handle_parry(g, vict)
     blk = _handle_block(g, vict)
@@ -2682,8 +2683,8 @@ def handle_defense(g: GameWorld, vict: char_data) -> tuple[int, int, int]:
 def parry_ki(
     g: GameWorld,
     attperc: float,
-    ch: char_data,
-    vict: char_data,
+    ch: Character,
+    vict: Character,
     sname: str,
     prob: int,
     perc: int,
@@ -2836,7 +2837,7 @@ def parry_ki(
             send_to_zone(g, "An explosion shakes the entire area!\r\n", zone)
 
 
-def _both(g: GameWorld, ch: char_data, vict: char_data, text: str, room_text: str | None = None) -> None:
+def _both(g: GameWorld, ch: Character, vict: Character, text: str, room_text: str | None = None) -> None:
     """The same message to ch and the room."""
     act(g, text, True, ch, None, vict, act_target(act_to.actor))
     act(g, text if room_text is None else room_text, True, ch, None, vict, act_target(act_to.room))
@@ -2860,7 +2861,7 @@ _WATER_SURFACE = (
 )  # fmt: skip
 
 
-def dodge_ki(g: GameWorld, ch: char_data, vict: char_data, type_: int, type2: int, skill: int, skill2: Skill) -> None:
+def dodge_ki(g: GameWorld, ch: Character, vict: Character, type_: int, type2: int, skill: int, skill2: Skill) -> None:
     if type_ == 0 and not has_flag(room_of(g, vict.in_room), RoomFlag.SPACE):
         if room_sect(g, ch.in_room) != SECT_INSIDE:
             impact_sound(g, ch, "@wA loud roar is heard nearby!@n\r\n")
@@ -2982,7 +2983,7 @@ def dodge_ki(g: GameWorld, ch: char_data, vict: char_data, type_: int, type2: in
 # The damtype helpers take the damage and give it back changed (the C++ changes it through a pointer)
 
 
-def _damtype_unarmed_infuse(ch: char_data, dam: int) -> int:
+def _damtype_unarmed_infuse(ch: Character, dam: int) -> int:
     if has_flag(ch, AffFlag.INFUSE):
         half = char_get_skill(ch, Skill.INFUSE) // 2
         dam += dam // 100 * half
@@ -2997,7 +2998,7 @@ def _damtype_unarmed_infuse(ch: char_data, dam: int) -> int:
     return dam
 
 
-def _damtype_unarmed_hasshuken(ch: char_data, dam: int) -> int:
+def _damtype_unarmed_hasshuken(ch: Character, dam: int) -> int:
     if has_flag(ch, AffFlag.HASS):
         dam *= 2
         if ch.sensei is Sensei.KRANE:
@@ -3011,13 +3012,13 @@ def _damtype_unarmed_hasshuken(ch: char_data, dam: int) -> int:
     return dam
 
 
-def _damtype_unarmed_hasshuken_or_infuse(ch: char_data, dam: int) -> int:
+def _damtype_unarmed_hasshuken_or_infuse(ch: Character, dam: int) -> int:
     if has_flag(ch, AffFlag.HASS):
         return _damtype_unarmed_hasshuken(ch, dam)
     return _damtype_unarmed_infuse(ch, dam)
 
 
-def _damtype_unarmed_preference(ch: char_data, dam: int) -> int:
+def _damtype_unarmed_preference(ch: Character, dam: int) -> int:
     if char_get_preference(ch) == PREFERENCE_THROWING:
         dam = int(dam - dam * 0.15)
     elif char_get_preference(ch) == PREFERENCE_H2H:
@@ -3025,13 +3026,13 @@ def _damtype_unarmed_preference(ch: char_data, dam: int) -> int:
     return dam
 
 
-def _damtype_focus(ch: char_data, dam: int, focus: int, divby: int) -> int:
+def _damtype_focus(ch: Character, dam: int, focus: int, divby: int) -> int:
     if focus > 0:
         dam += focus * (dam // divby)
     return dam
 
 
-def _damtype_unarmed(ch: char_data, skill: int, dam: int) -> int:
+def _damtype_unarmed(ch: Character, skill: int, dam: int) -> int:
     # General Arlian bonus.
     if ch.race is Race.ARLIAN:
         dam = int(dam + dam * 0.2)
@@ -3062,7 +3063,7 @@ def _damtype_unarmed(ch: char_data, skill: int, dam: int) -> int:
     return _damtype_unarmed_preference(ch, dam)
 
 
-def _damtype_human_grandmaster(ch: char_data, skill: int, dam: int) -> int:
+def _damtype_human_grandmaster(ch: Character, skill: int, dam: int) -> int:
     if ch.race is Race.HUMAN:
         mult = {101: 1.1, 102: 1.2, 103: 1.3}.get(skill)
         if mult is not None:
@@ -3075,19 +3076,19 @@ def _damtype_race_ki(is_race: bool, dam: int, bon: int) -> int:
     return dam + dam // 100 * bon if is_race else dam
 
 
-def _damtype_human_ki(ch: char_data, dam: int, bon: int) -> int:
+def _damtype_human_ki(ch: Character, dam: int, bon: int) -> int:
     return _damtype_race_ki(ch.race is Race.HUMAN, dam, bon)
 
 
-def _damtype_saiyan_ki(ch: char_data, dam: int, bon: int) -> int:
+def _damtype_saiyan_ki(ch: Character, dam: int, bon: int) -> int:
     return _damtype_race_ki(ch.race is Race.SAIYAN, dam, bon)
 
 
-def _damtype_kai_ki(ch: char_data, dam: int, bon: int) -> int:
+def _damtype_kai_ki(ch: Character, dam: int, bon: int) -> int:
     return _damtype_race_ki(ch.race is Race.KAI, dam, bon)
 
 
-def _damtype_icer_ki(ch: char_data, dam: int, bon: int) -> int:
+def _damtype_icer_ki(ch: Character, dam: int, bon: int) -> int:
     return _damtype_race_ki(
         ch.race is Race.ICER or (ch.race is Race.BIO and (char_get_genome(ch, 0) == 4 or char_get_genome(ch, 1) == 4)),
         dam,
@@ -3121,7 +3122,7 @@ _HELL_SPIRAL_BONUS = (
 
 
 def _damtype_player_ki(
-    g: GameWorld, ch: char_data, type_: int, skill: int, percent: float, dam: int, focus: int
+    g: GameWorld, ch: Character, type_: int, skill: int, percent: float, dam: int, focus: int
 ) -> int:
     """The second pass of a player's damage, by attack type."""
     if type_ == -1:
@@ -3211,7 +3212,7 @@ def _damtype_player_ki(
     return dam
 
 
-def damtype(g: GameWorld, ch: char_data, type_: int, skill: int, percent: float) -> int:
+def damtype(g: GameWorld, ch: Character, type_: int, skill: int, percent: float) -> int:
     """Damage for player and NPC attacks"""
     dam = 0
     focus = 0
@@ -3342,9 +3343,9 @@ def hurt(
     g: GameWorld,
     limb: int,
     chance: int,
-    ch: char_data,
-    vict: char_data | None,
-    obj: obj_data | None,
+    ch: Character,
+    vict: Character | None,
+    obj: Object | None,
     dmg: int,
     type_: int,
 ) -> None:
@@ -4431,7 +4432,7 @@ def _cooldown_step(cooldown: int) -> int:
     return max(1, min(12, cooldown // 10)) if cooldown >= 20 else 1
 
 
-def handle_cooldown(g: GameWorld, ch: char_data, cooldown: int) -> None:
+def handle_cooldown(g: GameWorld, ch: Character, cooldown: int) -> None:
     """This handles the length of time between attacks and other actions players AND non-players will have to endure.
     Allowing for a more balanced and interesting attack cooldown system. - Iovan 2/25/2011"""
     # Let's clear any cooldown they may accidently have so it doesn't stack. This is only for NPCs as player cooldown
@@ -4473,7 +4474,7 @@ def handle_cooldown(g: GameWorld, ch: char_data, cooldown: int) -> None:
         ch.cooldown = _cooldown_step(cooldown)
 
 
-def handle_parry(g: GameWorld, ch: char_data) -> int:
+def handle_parry(g: GameWorld, ch: Character) -> int:
     """This handles whether parry is turned on"""
     if axion_dice(g, 0) <= 4:  # Critical failure
         return 1
@@ -4493,7 +4494,7 @@ def handle_parry(g: GameWorld, ch: char_data) -> int:
     return num + _style_bonus(ch)
 
 
-def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
+def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
     success = False
     passed = False
     if char_is_npc(ch):
@@ -5157,7 +5158,7 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
     return 0
 
 
-def handle_spiral(g: GameWorld, ch: char_data, vict: char_data | None, skill: int, first: bool) -> None:
+def handle_spiral(g: GameWorld, ch: Character, vict: Character | None, skill: int, first: bool) -> None:
     prob = 0
     perc = 0
     avo = 0
@@ -5508,7 +5509,7 @@ def handle_spiral(g: GameWorld, ch: char_data, vict: char_data | None, skill: in
     return
 
 
-def _handle_death_msg(g: GameWorld, ch: char_data, vict: char_data, type_: int) -> None:
+def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) -> None:
     if type_ == 0:
         if (
             not room_sunken(g, char_get_in_room(vict))
@@ -6772,7 +6773,7 @@ def _handle_death_msg(g: GameWorld, ch: char_data, vict: char_data, type_: int) 
 _SAIYAN_BLOOD = ((99, 300, 500), (80, 150, 200), (60, 80, 100), (50, 20, 25), (40, 8, 10), (30, 5, 8))
 
 
-def _saiyan_gain(g: GameWorld, ch: char_data, vict: char_data | None) -> None:
+def _saiyan_gain(g: GameWorld, ch: Character, vict: Character | None) -> None:
     level = char_get_level(ch)
     gain = rand_number(g, level * 6, level * 8)
     weak = False
@@ -6837,7 +6838,7 @@ def _spar_num(level: int) -> int:
     return min(num, 500000)
 
 
-def _relaxed(ch: char_data, chance: int) -> int:
+def _relaxed(ch: Character, chance: int) -> int:
     """A chance cut by how long they've relaxed."""
     if ch.relax_count >= 464:
         return 0
@@ -6863,7 +6864,7 @@ def _level_cut(gain: int, difference: int) -> int:
     return gain
 
 
-def _spar_gain(g: GameWorld, ch: char_data | None, vict: char_data | None, type_: int, dmg: int) -> None:
+def _spar_gain(g: GameWorld, ch: Character | None, vict: Character | None, type_: int, dmg: int) -> None:
     chance = 0
     bonus = 1
     pscost = 2
@@ -7020,7 +7021,7 @@ def _spar_gain(g: GameWorld, ch: char_data | None, vict: char_data | None, type_
                 )
 
 
-def handle_defender(g: GameWorld, vict: char_data, ch: char_data) -> bool:
+def handle_defender(g: GameWorld, vict: Character, ch: Character) -> bool:
     """Whether vict's defender steps in to take the attack aimed at them."""
     result = False
 
@@ -7093,7 +7094,7 @@ def handle_defender(g: GameWorld, vict: char_data, ch: char_data) -> bool:
     return result
 
 
-def handle_disarm(g: GameWorld, ch: char_data, vict: char_data) -> None:
+def handle_disarm(g: GameWorld, ch: Character, vict: Character) -> None:
     roll1 = rand_number(g, -10, 10)
     roll2 = rand_number(g, -10, 10)
     handled = False

@@ -14,6 +14,7 @@ from dbat.consts import (
     AffFlag,
     act_to,
 )
+from dbat.entities import Character
 from dbat.entities.accessors import char_set_wait
 from dbat.entities.character_utils import (
     char_can_go,
@@ -33,7 +34,7 @@ from dbat.entities.flags import has_flag
 from dbat.net.messages import act, act_msgs, act_target
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data
+from dbat.structs import GameWorld
 from dbat.systems.combat import hurt
 from dbat.util.asserts import nn
 from dbat.util.rng import rand_number
@@ -727,40 +728,40 @@ BEAM = ki_attack(
 
 
 @ported("do_galikgun")
-def do_galikgun(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_galikgun(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, GALIKGUN)
 
 
 @ported("do_final")
-def do_final(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_final(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, FINAL_FLASH)
 
 
 @ported("do_tribeam")
-def do_tribeam(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_tribeam(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, TRIBEAM)
 
 
 @ported("do_dualbeam")
-def do_dualbeam(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_dualbeam(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, DUALBEAM)
 
 
 @ported("do_dodonpa")
-def do_dodonpa(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_dodonpa(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, DODONPA)
 
 
 @ported("do_masenko")
-def do_masenko(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_masenko(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, MASENKO)
 
 
 @ported("do_kamehameha")
-def do_kamehameha(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_kamehameha(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, KAMEHAMEHA)
 
 
 @ported("do_beam")
-def do_beam(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_beam(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, BEAM)

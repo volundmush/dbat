@@ -33,6 +33,7 @@ from dbat.consts import (
     dirs,
 )
 from dbat.db.players.pfile import save_char
+from dbat.entities import Character, Object
 from dbat.entities.accessors import (
     char_get_admlevel,
     char_get_aff_abils_cha,
@@ -98,7 +99,7 @@ from dbat.entities.room_utils import room_of
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data, descriptor_data, obj_data, obj_vnum, room_vnum
+from dbat.structs import GameWorld, descriptor_data, obj_vnum, room_vnum
 from dbat.systems.graph import find_first_step
 from dbat.systems.search import search_target
 from dbat.util.args import skip_spaces, take_arg, take_word
@@ -114,12 +115,12 @@ _ARTIFICIAL = "You can't touch the mind of such an artificial being.\r\n"
 _MINDLESS = "You can't touch the mind of such a thing.\r\n"
 
 
-def _telepathy_cost(g: GameWorld, ch: char_data) -> None:
+def _telepathy_cost(g: GameWorld, ch: Character) -> None:
     """What any use of telepathy costs"""
     decCurKI(g, ch, getMaxKI(g, ch) // 40, 0)
 
 
-def _telepathy_far(g: GameWorld, ch: char_data, target: str) -> None:
+def _telepathy_far(g: GameWorld, ch: Character, target: str) -> None:
     """telepathy far: looking at the room vict is in through their eyes"""
     if char_is_npc(ch):
         return
@@ -157,7 +158,7 @@ def _telepathy_far(g: GameWorld, ch: char_data, target: str) -> None:
     _telepathy_cost(g, ch)
 
 
-def _telepathy_link(g: GameWorld, ch: char_data, target: str) -> None:
+def _telepathy_link(g: GameWorld, ch: Character, target: str) -> None:
     """telepathy link: breaking the link ch has, or making one with vict"""
     if char_is_npc(ch):
         return
@@ -242,7 +243,7 @@ _ALIGNMENTS: tuple[tuple[int, str], ...] = (
 )  # fmt: skip
 
 
-def _telepathy_read(g: GameWorld, ch: char_data, target: str) -> None:
+def _telepathy_read(g: GameWorld, ch: Character, target: str) -> None:
     """telepathy read: what vict, in the room, is"""
     vict = find_char(g, ch, search_target(target), FindFlag.CHAR_ROOM, "Read the mind of who?\r\n")
     if reject(vict, g, ch):
@@ -304,7 +305,7 @@ def _telepathy_read(g: GameWorld, ch: char_data, target: str) -> None:
     improve_skill(g, ch, Skill.TELEPATHY, 0)
 
 
-def _telepathy_send(g: GameWorld, ch: char_data, target: str, message: str, argument: str) -> None:
+def _telepathy_send(g: GameWorld, ch: Character, target: str, message: str, argument: str) -> None:
     """telepathy (target) (message), or to whoever ch is linked with, all of what they typed"""
     vict = char_get_mindlink(g, ch)
     if vict is None:
@@ -335,7 +336,7 @@ def _telepathy_send(g: GameWorld, ch: char_data, target: str, message: str, argu
 
 
 @ported("do_telepathy")
-def do_telepathy(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_telepathy(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, rest = take_word(argument)
     arg2 = skip_spaces(rest)
 
@@ -365,7 +366,7 @@ def do_telepathy(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
 
 
 @ported("do_eavesdrop")
-def do_eavesdrop(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_eavesdrop(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     buf, _ = take_arg(argument)
 
     if opt_gt(char_get_listenroom(ch), room_vnum(0)):
@@ -393,7 +394,7 @@ def do_eavesdrop(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
         send_to_char(g, ch, "Okay.\r\n")
 
 
-def check_eq(g: GameWorld, ch: char_data) -> None:
+def check_eq(g: GameWorld, ch: Character) -> None:
     """Takes off the first thing ch can no longer wear: broken, or held by an arm they've lost"""
     for i in range(NUM_WEARS):
         obj = char_get_equipment(ch, i)
@@ -416,7 +417,7 @@ def check_eq(g: GameWorld, ch: char_data) -> None:
         return
 
 
-def _has_scanner(g: GameWorld, ch: char_data) -> bool:
+def _has_scanner(g: GameWorld, ch: Character) -> bool:
     return any(obj_get_vnum(g, obj) == obj_vnum(13600) for obj in char_inventory(g, ch))
 
 
@@ -424,7 +425,7 @@ def _in_pocket_dimension(room: room_vnum | None) -> bool:
     return opt_ge(room, room_vnum(19800)) and opt_le(room, room_vnum(19899))
 
 
-def _snet_blocked(g: GameWorld, ch: char_data) -> str:
+def _snet_blocked(g: GameWorld, ch: Character) -> str:
     """Where a scouter's message can't come from"""
     room = char_get_in_room(ch)
     if has_flag(room_of(g, room), RoomFlag.HBTC):
@@ -440,7 +441,7 @@ def _snet_blocked(g: GameWorld, ch: char_data) -> str:
     return ""
 
 
-def _snet_reaches(g: GameWorld, ch: char_data, d: descriptor_data) -> bool:
+def _snet_reaches(g: GameWorld, ch: Character, d: descriptor_data) -> bool:
     """Whether a mortal with a scouter is where ch's message can reach them"""
     assert d.character is not None
     from_, there = char_get_in_room(ch), char_get_in_room(d.character)
@@ -462,7 +463,7 @@ _BAND, _BROADCAST, _CALL = range(3)
 
 
 @ported("do_snet")
-def do_snet(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_snet(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, rest = take_word(argument)
     arg2 = skip_spaces(rest)
 
@@ -605,7 +606,7 @@ def do_snet(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 _SCOUTER_LIMITS = ((ExtraFlag.BSCOUTER, 150000), (ExtraFlag.MSCOUTER, 5000000), (ExtraFlag.ASCOUTER, 15000000))
 
 
-def _beyond_scouter(g: GameWorld, scouter: obj_data, vict: char_data) -> bool:
+def _beyond_scouter(g: GameWorld, scouter: Object, vict: Character) -> bool:
     return any(has_flag(scouter, flag) and getCurPL(g, vict) >= limit for flag, limit in _SCOUTER_LIMITS)
 
 
@@ -617,18 +618,18 @@ _READING_ST = "@D|@1@YS@y@1ta@1@Ym@y@1in@1@Ya    @1@D:"
 _READING_EXTRA = "@D|@1@GE@g@1x@Gt@g@1r@Ga I@g@1nf@Go @D:"
 
 
-def _reading_top(g: GameWorld, ch: char_data) -> None:
+def _reading_top(g: GameWorld, ch: Character) -> None:
     send_to_char(g, ch, "@D,==================================|@n\r\n")
     send_to_char(g, ch, _READING_EDGE)
     send_to_char(g, ch, "@D|@1@RReading target...                 @n@D|@n\r\n")
     send_to_char(g, ch, _READING_EDGE)
 
 
-def _reading_line(g: GameWorld, ch: char_data, label: str, value: str) -> None:
+def _reading_line(g: GameWorld, ch: Character, label: str, value: str) -> None:
     send_to_char(g, ch, "{} @Y{:>21}@n@D|@n\r\n", label, value)
 
 
-def _reading_error(g: GameWorld, ch: char_data, label: str) -> None:
+def _reading_error(g: GameWorld, ch: Character, label: str) -> None:
     send_to_char(g, ch, "{}                 @RERROR@n@D|@n\r\n", label)
 
 
@@ -652,7 +653,7 @@ _NOTICED: tuple[tuple[AffFlag | None, str], ...] = (
 )
 
 
-def _scouter_scan(g: GameWorld, ch: char_data, obj: obj_data) -> None:
+def _scouter_scan(g: GameWorld, ch: Character, obj: Object) -> None:
     """scouter scan: everyone on ch's planet, and the way to them or where they are"""
     count = 0
     for d in each_desc(g):
@@ -700,7 +701,7 @@ _POINTED = act_msgs("", "$n points $s scouter at you.", "$n points $s scouter at
 
 
 @ported("do_scouter")
-def do_scouter(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_scouter(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not char_has_arms(g, ch):

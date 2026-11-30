@@ -31,6 +31,7 @@ from dbat.consts import (
 )
 from dbat.db.etc.time_file import save_mud_time
 from dbat.db.players.pfile import save_char
+from dbat.entities import Character, Object
 from dbat.entities.accessors import (
     char_by_id,
     char_get_armor,
@@ -73,7 +74,7 @@ from dbat.entities.relocate import char_from_room, char_to_room, obj_from_char, 
 from dbat.entities.room_utils import room_of, room_sect
 from dbat.net.messages import act, act_target, send_to_planet, send_to_room
 from dbat.olc.genzon import find_zone_by_thing
-from dbat.structs import GameWorld, char_data, obj_data, obj_vnum, room_vnum
+from dbat.structs import GameWorld, obj_vnum, room_vnum
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
@@ -208,7 +209,7 @@ _FIRST_DRAGON_BALL = obj_vnum(20)
 _LAST_DRAGON_BALL = obj_vnum(26)
 
 
-def _dragon_ball_index(g: GameWorld, obj: obj_data) -> int | None:
+def _dragon_ball_index(g: GameWorld, obj: Object) -> int | None:
     """Which dragon ball obj is, 0 for the one-star to 6 for the seven-star, if it is one."""
     vnum = obj_get_vnum(g, obj)
     if vnum is None or vnum < _FIRST_DRAGON_BALL or vnum > _LAST_DRAGON_BALL:
@@ -217,7 +218,7 @@ def _dragon_ball_index(g: GameWorld, obj: obj_data) -> int | None:
 
 
 @ported("do_summon")
-def do_summon(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_summon(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if not has_flag(room_of(g, ch.in_room), RoomFlag.EARTH):
         send_to_char(g, ch, "@wYou can not summon Shenron when you are not on earth.@n\r\n")
         return
@@ -281,7 +282,7 @@ def do_summon(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     g.EDRAGON_uid = mob.id
 
 
-def dball_count(g: GameWorld, ch: char_data) -> bool:
+def dball_count(g: GameWorld, ch: Character) -> bool:
     """Whether ch carries any dragon ball, fake or not."""
     return any(_dragon_ball_index(g, obj) is not None for obj in char_inventory(g, ch))
 
@@ -294,13 +295,13 @@ class _wisher:
     """Who a wish names: at most three players, in the order they connected."""
 
     g: GameWorld
-    ch: char_data
-    named: list[char_data | None] = field(default_factory=lambda: [None, None, None])
+    ch: Character
+    named: list[Character | None] = field(default_factory=lambda: [None, None, None])
 
     def count(self) -> int:
         return sum(1 for c in self.named if c is not None)
 
-    def first(self) -> char_data:
+    def first(self) -> Character:
         return nn(self.named[0])
 
 
@@ -317,9 +318,9 @@ def _shenron_says_no(g: GameWorld) -> None:
 
 
 def _raise_by_10(
-    get: Callable[[char_data], int], set_: Callable[[char_data, int], None]
-) -> Callable[[GameWorld, char_data], None]:
-    def raise_(g: GameWorld, wch: char_data) -> None:
+    get: Callable[[Character], int], set_: Callable[[Character, int], None]
+) -> Callable[[GameWorld, Character], None]:
+    def raise_(g: GameWorld, wch: Character) -> None:
         set_(wch, get(wch) + 10)
         if get(wch) > 100:
             set_(wch, 100)
@@ -327,25 +328,25 @@ def _raise_by_10(
     return raise_
 
 
-def _more_practice(g: GameWorld, wch: char_data) -> None:
+def _more_practice(g: GameWorld, wch: Character) -> None:
     char_set_practice_points(g, wch, char_get_practice_points(g, wch) + rand_number(g, 2000, 5000))
 
 
-def _more_armor(g: GameWorld, wch: char_data) -> None:
+def _more_armor(g: GameWorld, wch: Character) -> None:
     char_set_armor(wch, char_get_armor(wch) + 5000)
 
 
-def _more_skill_slots(g: GameWorld, wch: char_data) -> None:
+def _more_skill_slots(g: GameWorld, wch: Character) -> None:
     roll = rand_number(g, 1, 3)
     send_to_char(g, wch, "@GYou suddenly feel like you could learn {:d} more skills!@n\r\n", roll)
     char_set_skill_slots(wch, char_get_skill_slots(wch) + roll)
 
 
-def _more_money(g: GameWorld, wch: char_data) -> None:
+def _more_money(g: GameWorld, wch: Character) -> None:
     char_set_bank_gold(wch, char_get_bank_gold(wch) + 1000000)
 
 
-def _immunity(g: GameWorld, wch: char_data) -> None:
+def _immunity(g: GameWorld, wch: Character) -> None:
     set_flag(wch, AffFlag.IMMUNITY, True)
 
 
@@ -355,7 +356,7 @@ class _boon:
 
     granted: str  # "{name} ..."
     logged: str  # "... has made {logged} on {name}."
-    bestow: Callable[[GameWorld, char_data], None]
+    bestow: Callable[[GameWorld, Character], None]
     saves: bool
 
 
@@ -400,7 +401,7 @@ def _refuse(w: _wisher) -> bool:
     return False
 
 
-def _not_dead(g: GameWorld, wch: char_data) -> None:
+def _not_dead(g: GameWorld, wch: Character) -> None:
     send_to_room(
         g,
         g.DRAGONR,
@@ -408,7 +409,7 @@ def _not_dead(g: GameWorld, wch: char_data) -> None:
     )
 
 
-def _return_to_life(g: GameWorld, wch: char_data, zero_is_300: bool) -> None:
+def _return_to_life(g: GameWorld, wch: Character, zero_is_300: bool) -> None:
     """quirk: reviving one sends a death room of 0 to room 300, reviving more sends them to room 0"""
     if room_of(g, char_get_droom(wch)) is None:
         char_set_droom(wch, room_vnum(300))
@@ -433,7 +434,7 @@ def _revive(w: _wisher) -> bool:
     named = [c for c in w.named if c is not None]
     count = len(named)
 
-    def dead(c: char_data) -> bool:
+    def dead(c: Character) -> bool:
         return has_flag(c, AffFlag.SPIRIT)
 
     if count == 1:
@@ -708,7 +709,7 @@ _WISHES: tuple[tuple[str, Callable[[_wisher], bool]], ...] = (
 )
 
 
-def shenron_hears(g: GameWorld, ch: char_data, text: str) -> bool:
+def shenron_hears(g: GameWorld, ch: Character, text: str) -> bool:
     """Whether what ch said goes on to be heard as speech: Shenron, summoned where ch is, takes a wish naming someone
     (quirk: then nothing else hears it, not even the speech triggers)."""
     if not g.SHENRON or ch.in_room != g.DRAGONR:

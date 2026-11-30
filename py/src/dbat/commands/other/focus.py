@@ -27,6 +27,7 @@ from dbat.consts import (
     act_to,
 )
 from dbat.db.players.pfile import save_char
+from dbat.entities import Character
 from dbat.entities.accessors import (
     char_get_aff_abils_con,
     char_get_aff_abils_dex,
@@ -71,7 +72,7 @@ from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill, Spell
-from dbat.structs import GameWorld, char_data
+from dbat.structs import GameWorld
 from dbat.systems.class_ import level_exp
 from dbat.systems.fight import set_fighting
 from dbat.systems.search import get_char_vis, search_target
@@ -83,25 +84,25 @@ from dbat.util.stringutils import add_commas
 __all__ = ["do_focus"]
 
 
-def _act_self(g: GameWorld, m: act_msgs, ch: char_data) -> None:
+def _act_self(g: GameWorld, m: act_msgs, ch: Character) -> None:
     """to the user, then to the room, of something they do to themselves"""
     act(g, m.to_char, True, ch, None, None, act_target(act_to.actor))
     act(g, m.to_room, True, ch, None, None, act_target(act_to.room))
 
 
-def _focus_cost(g: GameWorld, ch: char_data) -> int:
+def _focus_cost(g: GameWorld, ch: Character) -> int:
     """What it costs: a twentieth of the user's max ki"""
     return getMaxKI(g, ch) // 20
 
 
-def _has_ki_for(g: GameWorld, ch: char_data, cost: int, msg: str) -> bool:
+def _has_ki_for(g: GameWorld, ch: Character, cost: int, msg: str) -> bool:
     if getCurKI(g, ch) < cost:
         send_to_char(g, ch, "{}", msg)
         return False
     return True
 
 
-def _focus_target(g: GameWorld, ch: char_data, name: str, who: str, kill_flag: int) -> char_data | None:
+def _focus_target(g: GameWorld, ch: Character, name: str, who: str, kill_flag: int) -> Character | None:
     """Another to focus on, in the room: or no one, having been told why"""
     vict = get_char_vis(g, ch, search_target(name), FindFlag.CHAR_ROOM)
     if vict is None:
@@ -112,7 +113,7 @@ def _focus_target(g: GameWorld, ch: char_data, name: str, who: str, kill_flag: i
     return vict
 
 
-def _worth_ki(g: GameWorld, ch: char_data, vict: char_data) -> bool:
+def _worth_ki(g: GameWorld, ch: Character, vict: Character) -> bool:
     if char_is_npc(vict):
         send_to_char(g, ch, "Whatever would you waste your ki on them for?\r\n")
         return False
@@ -124,12 +125,12 @@ class _focus_limit:
     """The body can't take a stat over 70 with this bonus (a flaw), and this rise in it"""
 
     bonus: int
-    stat: Callable[[char_data], int]
+    stat: Callable[[Character], int]
     rise: int
     msg: str
 
 
-type _focus_after = Callable[[GameWorld, char_data, char_data, bool], None]
+type _focus_after = Callable[[GameWorld, Character, Character, bool], None]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -159,7 +160,7 @@ class _focus_buff:
     after: _focus_after | None = None
 
 
-def _within_limits(g: GameWorld, ch: char_data, target: char_data, limits: tuple[_focus_limit, ...]) -> bool:
+def _within_limits(g: GameWorld, ch: Character, target: Character, limits: tuple[_focus_limit, ...]) -> bool:
     for lim in limits:
         if char_get_bonuses(target, lim.bonus) > 0 and lim.stat(target) + lim.rise > 70:
             send_to_char(g, ch, "{}", lim.msg)
@@ -167,12 +168,12 @@ def _within_limits(g: GameWorld, ch: char_data, target: char_data, limits: tuple
     return True
 
 
-def _focus_buff_on(g: GameWorld, ch: char_data, name: str, b: _focus_buff) -> None:
+def _focus_buff_on(g: GameWorld, ch: Character, name: str, b: _focus_buff) -> None:
     if not know_skill(g, ch, b.skill):
         return
 
     self = not name
-    vict: char_data | None = None
+    vict: Character | None = None
     if self:
         if has_flag(ch, b.aff):
             send_to_char(g, ch, "{}", b.self_has)
@@ -236,7 +237,7 @@ def _focus_buff_on(g: GameWorld, ch: char_data, name: str, b: _focus_buff) -> No
         b.after(g, ch, target, self)
 
 
-def _kai_learns_from_another(g: GameWorld, ch: char_data, vict: char_data, self: bool) -> None:
+def _kai_learns_from_another(g: GameWorld, ch: Character, vict: Character, self: bool) -> None:
     """A kai grouped with another they helped may learn from it"""
     if self:
         return
@@ -260,7 +261,7 @@ def _kai_learns_from_another(g: GameWorld, ch: char_data, vict: char_data, self:
 _SHARES = ((100, 0.15), (60, 0.10), (40, 0.05))
 
 
-def _jinto_enlightens(g: GameWorld, ch: char_data, target: char_data, self: bool) -> None:
+def _jinto_enlightens(g: GameWorld, ch: Character, target: Character, self: bool) -> None:
     """A jinto's enlightenment, for 15 practices, may give whoever is enlightened a share of their next level"""
     if (
         ch.sensei is Sensei.JINTO
@@ -291,7 +292,7 @@ def _jinto_enlightens(g: GameWorld, ch: char_data, target: char_data, self: bool
             )
 
 
-def _bless_level(g: GameWorld, ch: char_data, target: char_data, self: bool) -> None:
+def _bless_level(g: GameWorld, ch: Character, target: Character, self: bool) -> None:
     """How well the blessed heal: as well as a kabito blesses themselves, or a kai another (quirk)"""
     if ch.sensei is Sensei.KABITO if self else ch.race is Race.KAI:
         char_set_blesslvl(target, char_get_skill(ch, Skill.BLESS))
@@ -299,14 +300,14 @@ def _bless_level(g: GameWorld, ch: char_data, target: char_data, self: bool) -> 
         char_set_blesslvl(target, 0)
 
 
-def _blessed(g: GameWorld, ch: char_data, target: char_data, self: bool) -> None:
+def _blessed(g: GameWorld, ch: Character, target: Character, self: bool) -> None:
     _kai_learns_from_another(g, ch, target, self)
     if has_flag(target, AffFlag.CURSE):
         send_to_char(g, target, "Your cursing was nullified!\r\n")
         null_affect(g, target, AffFlag.CURSE)
 
 
-def _cursed(g: GameWorld, ch: char_data, target: char_data, self: bool) -> None:
+def _cursed(g: GameWorld, ch: Character, target: Character, self: bool) -> None:
     if has_flag(target, AffFlag.BLESS):
         send_to_char(g, target, "Your blessing was nullified!\r\n")
         null_affect(g, target, AffFlag.BLESS)
@@ -644,11 +645,11 @@ _CURSE = _focus_buff(
 )
 
 
-def _buff(b: _focus_buff) -> Callable[[GameWorld, char_data, str], None]:
+def _buff(b: _focus_buff) -> Callable[[GameWorld, Character, str], None]:
     return lambda g, ch, name: _focus_buff_on(g, ch, name, b)
 
 
-def _wither(g: GameWorld, ch: char_data, name: str) -> None:
+def _wither(g: GameWorld, ch: Character, name: str) -> None:
     if not know_skill(g, ch, Skill.WITHER):
         return
     vict = get_char_vis(g, ch, search_target(name), FindFlag.CHAR_ROOM)
@@ -699,7 +700,7 @@ def _wither(g: GameWorld, ch: char_data, name: str) -> None:
     )
 
 
-def _yoikominminken(g: GameWorld, ch: char_data, name: str) -> None:
+def _yoikominminken(g: GameWorld, ch: Character, name: str) -> None:
     if not know_skill(g, ch, Skill.YOIKOMINMINKEN):
         return
     vict = _focus_target(g, ch, name, "Use Yoikominminken on who?\r\n", 0)
@@ -772,12 +773,12 @@ def _yoikominminken(g: GameWorld, ch: char_data, name: str) -> None:
         char_set_altitude(vict, 0)
 
 
-def _vigor(g: GameWorld, ch: char_data, name: str) -> None:
+def _vigor(g: GameWorld, ch: Character, name: str) -> None:
     """Ki into stamina: a tenth of the user's max ki for as much, or an eighth for a healer"""
     if not know_skill(g, ch, Skill.VIGOR):
         return
     self = not name
-    vict: char_data | None = None
+    vict: Character | None = None
     if not self:
         vict = _focus_target(g, ch, name, "VIGOR who?\r\n", 2)
         if vict is None or not _worth_ki(g, ch, vict):
@@ -853,11 +854,11 @@ def _vigor(g: GameWorld, ch: char_data, name: str) -> None:
     char_set_wait(ch, PULSE_2SEC)
 
 
-def _cure(g: GameWorld, ch: char_data, name: str) -> None:
+def _cure(g: GameWorld, ch: Character, name: str) -> None:
     if not know_skill(g, ch, Skill.CURE_POISON):
         return
     self = not name
-    vict: char_data | None = None
+    vict: Character | None = None
     if not self:
         vict = _focus_target(g, ch, name, "cure who?\r\n", 2)
         if vict is None:
@@ -924,7 +925,7 @@ def _cure(g: GameWorld, ch: char_data, name: str) -> None:
     null_affect(g, target, AffFlag.POISON)
 
 
-def _poison(g: GameWorld, ch: char_data, name: str) -> None:
+def _poison(g: GameWorld, ch: Character, name: str) -> None:
     if not know_skill(g, ch, Skill.POISON):
         return
     vict = _focus_target(g, ch, name, "Poison who?\r\n", 0)
@@ -992,7 +993,7 @@ def _poison(g: GameWorld, ch: char_data, name: str) -> None:
     assign_affect(g, vict, AffFlag.POISON, Skill.POISON, duration, 0, 0, 0, 0, 0, 0)
 
 
-_FOCUSES: tuple[tuple[str, Callable[[GameWorld, char_data, str], None]], ...] = (
+_FOCUSES: tuple[tuple[str, Callable[[GameWorld, Character, str], None]], ...] = (
     ("tough", _buff(_TOUGH)),
     ("might", _buff(_MIGHT)),
     ("wither", _wither),
@@ -1010,7 +1011,7 @@ _FOCUSES: tuple[tuple[str, Callable[[GameWorld, char_data, str], None]], ...] = 
 
 
 @ported("do_focus")
-def do_focus(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_focus(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, rest = take_arg(argument)
     name, rest = take_arg(rest)
 

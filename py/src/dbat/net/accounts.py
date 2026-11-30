@@ -10,10 +10,11 @@ from dbat.consts import MAX_ACCOUNT_SLOTS, USER_FILE
 from dbat.db.fileop import player_path
 from dbat.db.players.accounts import customRead, read_account_file, write_account
 from dbat.db.players.index import get_ptable_by_name, remove_player
+from dbat.entities import Character
 from dbat.entities.accessors import char_get_admlevel, char_get_desc
 from dbat.entities.character_utils import send_to_char, send_to_imm
 from dbat.net.output import write_to_output
-from dbat.structs import GameWorld, account, char_data, descriptor_data
+from dbat.structs import GameWorld, account, descriptor_data
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
@@ -58,7 +59,7 @@ def save_account(d: descriptor_data | None) -> None:
         d.acct.user = saved.user
 
 
-def fingerUser(g: GameWorld, ch: char_data, name: str) -> None:
+def fingerUser(g: GameWorld, ch: Character, name: str) -> None:
     """What finger shows of a user account."""
     a = account()
     path = player_path(USER_FILE, name)

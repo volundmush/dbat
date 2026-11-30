@@ -8,6 +8,7 @@ from dbat.consts import (
     POS_STANDING,
     AffFlag,
 )
+from dbat.entities import Character
 from dbat.entities.accessors import char_get_position
 from dbat.entities.character_utils import (
     char_get_skills_base,
@@ -18,7 +19,7 @@ from dbat.entities.flags import has_flag
 from dbat.net.messages import act_msgs, act_triple
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data
+from dbat.structs import GameWorld
 from dbat.systems.combat import handle_knockdown
 from dbat.util.asserts import nn
 from dbat.util.rng import rand_number
@@ -522,30 +523,30 @@ PUNCH = strike_attack(
 
 
 @ported("do_uppercut")
-def do_uppercut(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_uppercut(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_strike(g, ch, argument, UPPERCUT)
 
 
 @ported("do_roundhouse")
-def do_roundhouse(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_roundhouse(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_strike(g, ch, argument, ROUNDHOUSE)
 
 
 @ported("do_elbow")
-def do_elbow(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_elbow(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_strike(g, ch, argument, ELBOW)
 
 
 @ported("do_kick")
-def do_kick(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_kick(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_strike(g, ch, argument, KICK)
 
 
 @ported("do_knee")
-def do_knee(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_knee(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_strike(g, ch, argument, KNEE)
 
 
 @ported("do_punch")
-def do_punch(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_punch(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_strike(g, ch, argument, PUNCH)

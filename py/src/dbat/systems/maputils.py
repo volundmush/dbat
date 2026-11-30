@@ -6,11 +6,12 @@ and the ships it pings."""
 from __future__ import annotations
 
 from dbat.consts import ITEM_VEHICLE, MAP_COLS, MAP_ROWS, RoomFlag
+from dbat.entities import Character
 from dbat.entities.character_utils import send_to_char
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_get_dir_option, room_of
 from dbat.io.files import read_text
-from dbat.structs import GameWorld, char_data
+from dbat.structs import GameWorld
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
@@ -64,7 +65,7 @@ def _marks(letter: str, there: bool, enemy: bool, tail: str = "") -> str:
 
 
 def _getmapchar(
-    g: GameWorld, rnum: room_vnum | None, ch: char_data, start: room_vnum | None, vnum: obj_vnum | None
+    g: GameWorld, rnum: room_vnum | None, ch: Character, start: room_vnum | None, vnum: obj_vnum | None
 ) -> str:
     there = rnum == start
     enemy = _checkship(g, rnum, vnum)
@@ -122,7 +123,7 @@ _KEY = ("@b     [@CR. Key@b]     | ", "@GEE@D:@w Earth@b         | ", "@gNN@D:@w
         " @r#@D:@w Unknown Ship@b  | ", "@6  @n@D:@w Star@b          | ")  # fmt: skip
 
 
-def printmap(g: GameWorld, rnum: room_vnum | None, ch: char_data, type_: int, vnum: obj_vnum | None) -> None:
+def printmap(g: GameWorld, rnum: room_vnum | None, ch: Character, type_: int, vnum: obj_vnum | None) -> None:
     """The radar around rnum: the whole key and twelve rooms each way (type 0), or the compass and four."""
 
     def has(door: int) -> bool:

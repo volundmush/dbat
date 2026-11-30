@@ -18,6 +18,7 @@ from dbat.consts import (
     PlayerFlag,
     act_to,
 )
+from dbat.entities import Character, Object
 from dbat.entities.accessors import (
     char_get_aff_abils_str,
     char_get_bonuses,
@@ -51,7 +52,7 @@ from dbat.entities.flags import has_flag
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data, obj_data
+from dbat.structs import GameWorld
 from dbat.systems.combat import (
     calc_critical,
     check_def,
@@ -108,10 +109,10 @@ class strike_shot:
     """A strike being made, as the hooks see it."""
 
     g: GameWorld
-    ch: char_data
+    ch: Character
     attack: strike_attack
-    vict: char_data | None = None
-    obj: obj_data | None = None
+    vict: Character | None = None
+    obj: Object | None = None
     skill: int = 0  # init_skill()'s roll
     dmg: int = 0
     stcost: int = 0  # physical_cost()'s, which a hit or a strike at an object costs; anything else, half
@@ -167,7 +168,7 @@ class strike_attack:
     after_hit: Callable[[strike_shot], None] | None = None  # after a hit and the fire shield, before the user pays
 
 
-def _legs_ok(g: GameWorld, ch: char_data) -> bool:
+def _legs_ok(g: GameWorld, ch: Character) -> bool:
     """A kicker's legs: false, saying so, if they can't kick; a broken leg, if the other is gone, is hurt further"""
     if not limb_ok(g, ch, 1):
         return False
@@ -334,7 +335,7 @@ def _at_object(s: strike_shot) -> None:
     _pay(s, s.stcost)
 
 
-def perform_strike(g: GameWorld, ch: char_data, argument: str, attack: strike_attack) -> None:
+def perform_strike(g: GameWorld, ch: Character, argument: str, attack: strike_attack) -> None:
     s = strike_shot(g, ch, attack, stcost=physical_cost(g, ch, attack.skill))
     arg, _ = take_arg(argument)
 

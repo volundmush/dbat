@@ -15,8 +15,9 @@ from dbat.consts import (
     SUN_SET,
     RoomFlag,
 )
+from dbat.entities import Room, Zone
 from dbat.registry import id_list
-from dbat.structs import GameWorld, extra_descr_data, room_data, room_direction_data, zone_data
+from dbat.structs import GameWorld, extra_descr_data, room_direction_data
 from dbat.vnum import obj_vnum, raw_or_none, room_vnum
 
 __all__ = [
@@ -49,7 +50,7 @@ __all__ = [
 ]
 
 
-def room_of(g: GameWorld, vnum: room_vnum | None) -> room_data | None:
+def room_of(g: GameWorld, vnum: room_vnum | None) -> Room | None:
     return g.rooms.find(vnum) if vnum is not None else None
 
 
@@ -154,7 +155,7 @@ def room_set_description(g: GameWorld, room: room_vnum | None, v: str) -> None:
         r.description = v
 
 
-def room_get_zone(g: GameWorld, room: room_vnum | None) -> zone_data | None:
+def room_get_zone(g: GameWorld, room: room_vnum | None) -> Zone | None:
     r = room_of(g, room)
     return r.zone if r is not None else None
 
@@ -173,7 +174,7 @@ def room_get_name(g: GameWorld, room: room_vnum | None) -> str:
     return r.name if r is not None else ""
 
 
-def num_pc_in_room(g: GameWorld, room: room_data | None) -> int:
+def num_pc_in_room(g: GameWorld, room: Room | None) -> int:
     """How many players are in the room."""
     from dbat.entities.character_utils import char_is_npc
     from dbat.entities.iterate import room_people
@@ -219,6 +220,6 @@ def room_set_dmg(g: GameWorld, room: room_vnum | None, v: int) -> None:
         r.dmg = v
 
 
-def room_ex_description_slot(room: room_data) -> list[extra_descr_data]:
+def room_ex_description_slot(room: Room) -> list[extra_descr_data]:
     """The room's extra descriptions, the list itself."""
     return room.ex_description

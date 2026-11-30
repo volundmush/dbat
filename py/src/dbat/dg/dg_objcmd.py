@@ -17,10 +17,11 @@ from dbat.dg.dg_find import (
     get_room,
 )
 from dbat.dg.errors import obj_room, script_log
+from dbat.entities import Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import first_char, room_contents, room_people
 from dbat.entities.room_utils import room_of
-from dbat.structs import GameWorld, obj_data
+from dbat.structs import GameWorld
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.ctype import is_digit
 from dbat.util.formatting import Char, str_format
@@ -29,21 +30,21 @@ from dbat.vnum import mob_vnum, obj_vnum, raw_or_none, room_vnum
 
 __all__ = ["obj_command_interpreter"]
 
-type _OCMD = Callable[[GameWorld, obj_data, str, int, int], None]
+type _OCMD = Callable[[GameWorld, Object, str, int, int], None]
 
 # do_osend
 SCMD_OSEND = 0
 SCMD_OECHOAROUND = 1
 
 
-def _obj_log(g: GameWorld, obj: obj_data, text: str) -> None:
+def _obj_log(g: GameWorld, obj: Object, text: str) -> None:
     """Attaches object name and vnum to msg and sends it to script_log."""
     from dbat.entities.objects import obj_get_vnum
 
     script_log(g, "Obj ({}, VNum {:d}):: {}", obj.short_description, raw_or_none(obj_get_vnum(g, obj)), text)
 
 
-def _find_obj_target_room(g: GameWorld, obj: obj_data, rawroomstr: str) -> room_vnum | None:
+def _find_obj_target_room(g: GameWorld, obj: Object, rawroomstr: str) -> room_vnum | None:
     """The room a room argument names (a vnum, or where a character or object is), or None if not found, invalid, or
     a god's or private room."""
     roomstr, _ = take_arg(rawroomstr)
@@ -87,7 +88,7 @@ def _first(g: GameWorld, room: room_vnum | None):
 # ---- Object commands ----------------------------------------------------------------------------------------------
 
 
-def do_oecho(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_oecho(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.dg.dg_comm import sub_write
 
     text = skip_spaces(argument)
@@ -103,7 +104,7 @@ def do_oecho(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: int) 
         _obj_log(g, obj, "oecho called by object in NOWHERE")
 
 
-def do_oforce(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_oforce(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.commands.command_interpreter import command_interpreter
     from dbat.dg.dg_triggers import dg_gods, valid_dg_target
 
@@ -128,7 +129,7 @@ def do_oforce(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: int)
             _obj_log(g, obj, "oforce: no target found")
 
 
-def do_ozoneecho(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_ozoneecho(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.dg.dg_comm import send_to_zone
     from dbat.olc.genzon import find_zone_by_thing
 
@@ -144,7 +145,7 @@ def do_ozoneecho(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: i
         send_to_zone(g, msg + "\r\n", zone)
 
 
-def do_osend(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_osend(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.dg.dg_comm import sub_write
     from dbat.entities.character_utils import char_get_name
     from dbat.net.messages import act, act_target
@@ -172,7 +173,7 @@ def do_osend(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: int) 
         _obj_log(g, obj, "no target found for osend")
 
 
-def do_orecho(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_orecho(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> None:
     """Prints the message to everyone in the range of numbers (Thx to Jamie Nelson of 4D for this contribution)."""
     from dbat.net.messages import send_to_range
 
@@ -185,7 +186,7 @@ def do_orecho(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: int)
         send_to_range(g, room_vnum(parse_int(start)), room_vnum(parse_int(finish)), str_format("{}\r\n", msg))
 
 
-def do_otimer(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_otimer(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> None:
     """Sets the object's timer value."""
     arg, _ = take_arg(argument)
     if not arg:
@@ -196,7 +197,7 @@ def do_otimer(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: int)
         obj.timer = parse_int(arg)
 
 
-def do_otransform(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_otransform(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> None:
     """Transforms into a different object. (Note: this shouldn't be used with containers unless both objects are
     containers!)"""
     from dbat.entities.extract import extract_obj
@@ -223,7 +224,7 @@ def do_otransform(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: 
         unequip_char(g, obj.worn_by, pos)
 
     # move new obj info over to old object and delete new obj
-    tmpobj = obj_data()
+    tmpobj = Object()
     obj_assign(tmpobj, o)
     tmpobj.in_room = obj.in_room
     tmpobj.carried_by = obj.carried_by
@@ -241,11 +242,11 @@ def do_otransform(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: 
     extract_obj(g, o)
 
 
-def do_dupe(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_dupe(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> None:
     set_flag(obj, ExtraFlag.DUPLICATE, True)
 
 
-def do_opurge(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_opurge(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> None:
     """Purges all objects and npcs in room, or the specified object or mob."""
     from dbat.entities.character_utils import char_is_npc
     from dbat.entities.extract import extract_char, extract_obj
@@ -278,7 +279,7 @@ def do_opurge(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: int)
     extract_char(g, ch)
 
 
-def do_ogoto(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_ogoto(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> None:
     """(ogoto) Written by Iovan -- 4/5/10. Allows objects to move into specific rooms on their own."""
     from dbat.entities.relocate import obj_from_room, obj_to_room
 
@@ -296,7 +297,7 @@ def do_ogoto(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: int) 
         obj_to_room(g, obj, target)
 
 
-def do_oteleport(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_oteleport(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.dg.dg_triggers import dg_gods, enter_wtrigger, valid_dg_target
     from dbat.entities.relocate import char_from_room, char_to_room
 
@@ -333,7 +334,7 @@ def do_oteleport(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: i
             _obj_log(g, obj, "oteleport: no target found")
 
 
-def do_dgoload(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_dgoload(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.dg.dg_triggers import load_mtrigger, load_otrigger
     from dbat.dg.dg_variables import add_var
     from dbat.entities.characters import read_mobile
@@ -407,7 +408,7 @@ def do_dgoload(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: int
         _obj_log(g, obj, "oload: bad type")
 
 
-def do_odamage(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_odamage(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.dg.dg_misc import script_damage
 
     name, rest = take_arg(argument)
@@ -424,7 +425,7 @@ def do_odamage(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: int
     script_damage(g, ch, dam)
 
 
-def do_oasound(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_oasound(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.dg.dg_comm import sub_write
 
     text = skip_spaces(argument)
@@ -443,7 +444,7 @@ def do_oasound(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: int
             sub_write(g, text, _first(g, exit_.to_room), act_to.actor)
 
 
-def do_odoor(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_odoor(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.consts import dg_door_fields, dirs
     from dbat.dg.dg_misc import dg_door_apply
 
@@ -470,7 +471,7 @@ def do_odoor(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: int) 
         _obj_log(g, obj, "odoor: invalid door target")
 
 
-def do_osetval(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_osetval(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> None:
     arg1, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
     if not arg1 or not arg2 or not is_number(arg1) or not is_number(arg2):
@@ -484,7 +485,7 @@ def do_osetval(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: int
         _obj_log(g, obj, "osetval: position out of bounds!")
 
 
-def do_oat(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_oat(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> None:
     """Submitted by PurpleOnyx."""
     from dbat.entities.extract import extract_obj
     from dbat.entities.objects import add_unique_id, obj_get_vnum, read_object
@@ -542,7 +543,7 @@ _OBJ_CMD_INFO: tuple[tuple[str, _OCMD | None, int], ...] = (
 )
 
 
-def obj_command_interpreter(g: GameWorld, obj: obj_data, argument: str) -> None:
+def obj_command_interpreter(g: GameWorld, obj: Object, argument: str) -> None:
     """The command interpreter used by objects, called by script_driver."""
     argument = skip_spaces(argument)
     if not argument:  # just drop to next line for hitting CR

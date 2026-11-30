@@ -21,6 +21,7 @@ from dbat.consts import (
 )
 from dbat.db.disabled import check_disabled
 from dbat.dg.dg_triggers import command_mtrigger, command_otrigger, command_wtrigger
+from dbat.entities import Character, Object
 from dbat.entities.accessors import char_by_id, obj_by_id
 from dbat.entities.character_utils import (
     char_get_level,
@@ -33,7 +34,7 @@ from dbat.entities.flags import has_flag
 from dbat.entities.objects import obj_index_of
 from dbat.entities.room_utils import room_of
 from dbat.net.messages import act, act_target
-from dbat.structs import GameWorld, char_data, obj_data
+from dbat.structs import GameWorld
 from dbat.util.args import skip_spaces
 from dbat.util.ctype import is_alpha, is_space, to_lower
 from dbat.util.rng import rand_number
@@ -61,7 +62,7 @@ def _allowed_while_restrained(cmd: str, liquefied: bool) -> bool:
     )
 
 
-def _command_pass(g: GameWorld, cmd: str, ch: char_data) -> bool:
+def _command_pass(g: GameWorld, cmd: str, ch: Character) -> bool:
     """Whether ch's condition lets them do cmd: the liquefied, petrified or frozen can do only a few things, and
     paralysis can be overcome by a roll against one's intelligence."""
     liquefied = has_flag(ch, AffFlag.LIQUEFIED)
@@ -90,12 +91,12 @@ def _command_pass(g: GameWorld, cmd: str, ch: char_data) -> bool:
     return True
 
 
-def _obj_spec(g: GameWorld, obj: obj_data) -> object | None:
+def _obj_spec(g: GameWorld, obj: Object) -> object | None:
     index = obj_index_of(g, obj.item_number)
     return index.func if index is not None else None
 
 
-def special(g: GameWorld, ch: char_data, cmd: int, arg: str) -> bool:
+def special(g: GameWorld, ch: Character, cmd: int, arg: str) -> bool:
     """Whether a special procedure took the command: the room's, then those of what ch wears and carries, then the
     mobs' and objects' in the room."""
     in_a_room = ch.in_room is not None  # forced or scripted commands can come from between rooms
@@ -132,7 +133,7 @@ def special(g: GameWorld, ch: char_data, cmd: int, arg: str) -> bool:
     return False
 
 
-def command_interpreter(g: GameWorld, ch: char_data, argument: str) -> None:
+def command_interpreter(g: GameWorld, ch: Character, argument: str) -> None:
     """Runs a line of input as ch's command."""
     if ch.position in (POS_DEAD, POS_INCAP, POS_MORTALLYW, POS_STUNNED):
         ch.position = POS_SITTING

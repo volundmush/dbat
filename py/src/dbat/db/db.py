@@ -44,12 +44,13 @@ from dbat.db.text.socials import read_socials
 from dbat.db.text.textfiles import load_text_pages
 from dbat.db.world.boot import boot_index
 from dbat.dg.dg_scripts import find_trigger
+from dbat.entities import Zone
 from dbat.entities.assemblies import assemblyBootAssemblies
 from dbat.entities.game_world import game_now
 from dbat.entities.objects import init_obj_unique_hash
 from dbat.io.load_error import load_error
 from dbat.io.paths import ensure_directory
-from dbat.structs import GameWorld, zone_data
+from dbat.structs import GameWorld
 from dbat.systems.guild import assign_the_guilds
 from dbat.systems.shop import assign_the_shopkeepers
 from dbat.systems.spec_assign import assign_mobiles, assign_objects, assign_rooms
@@ -279,7 +280,7 @@ def renum_world(g: GameWorld) -> None:
                 exit_.to_room = None
 
 
-def log_zone_error(g: GameWorld, zone: zone_data, cmd_no: int, message: str) -> None:
+def log_zone_error(g: GameWorld, zone: Zone, cmd_no: int, message: str) -> None:
     """(reset.cpp)"""
     mudlog(g, LOG_NRM, ADMLVL_GOD, True, "SYSERR: zone file: {}", message)
     cmd = zone.cmd[cmd_no]

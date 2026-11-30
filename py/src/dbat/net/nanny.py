@@ -75,6 +75,7 @@ from dbat.db.players.script_vars import read_saved_vars
 from dbat.dg.dg_handler import delete_variables
 from dbat.dg.dg_lookup import char_register
 from dbat.dg.dg_triggers import greet_memory_mtrigger, greet_mtrigger
+from dbat.entities import Character
 from dbat.entities.accessors import (
     char_get_admlevel,
     char_get_alias,
@@ -135,7 +136,7 @@ from dbat.net.output import write_to_output
 from dbat.olc.improved_edit import send_editor_help
 from dbat.races import Race
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data, chargen_draft, con_state, descriptor_data, player_special_data
+from dbat.structs import GameWorld, chargen_draft, con_state, descriptor_data, player_special_data
 from dbat.systems.broadcast import send_to_scouter, send_to_sense
 from dbat.systems.class_ import do_start
 from dbat.systems.races import race_rpp_refund, racial_body_parts
@@ -170,7 +171,7 @@ def customCreate(d: descriptor_data) -> None:
         mud_log("ERROR: could not create custom file.")
 
 
-def start_room(g: GameWorld, ch: char_data) -> room_vnum:
+def start_room(g: GameWorld, ch: Character) -> room_vnum:
     load_room = char_get_load_room(g, ch)
     rooms = g.config_info.room_nums
     # If char was saved with NOWHERE, or the room is gone...
@@ -214,7 +215,7 @@ def place_player(g: GameWorld, d: descriptor_data) -> int:
 _REGROWN = ((PlayerFlag.RARM, 0), (PlayerFlag.LARM, 1), (PlayerFlag.LLEG, 3), (PlayerFlag.RLEG, 2))
 
 
-def reset_session_state(g: GameWorld, ch: char_data) -> None:
+def reset_session_state(g: GameWorld, ch: Character) -> None:
     """What doesn't last from one session to the next: healed limbs, combat and transient states."""
     for flag, limb in _REGROWN:
         if has_flag(ch, flag):
@@ -250,7 +251,7 @@ def reset_session_state(g: GameWorld, ch: char_data) -> None:
         set_flag(ch, PlayerFlag.HEALT, False)
 
 
-def apply_race(g: GameWorld, ch: char_data) -> None:
+def apply_race(g: GameWorld, ch: Character) -> None:
     """What the race brings with it: the moon's and the stars' forms, and the skills it starts with."""
     if char_moon_ok(g, ch):
         oozaru_transform(g, ch)
@@ -354,7 +355,7 @@ def _parse_name(typed: str) -> str | None:
 # ---- Notices at login -------------------------------------------------
 
 
-def _pay_login_interest(g: GameWorld, ch: char_data, reconnecting: bool) -> None:
+def _pay_login_interest(g: GameWorld, ch: Character, reconnecting: bool) -> None:
     """Interest owed since the last payout, for one to three days. Reconnecting pays the bank's own rate; entering from
     the menu pays 2% (at most 7,500 a day), and says so even when that's nothing. (quirk: two rates)"""
     if g.LASTINTEREST == 0 or char_get_lastint(ch) >= g.LASTINTEREST:
@@ -397,10 +398,10 @@ def _login_notices(g: GameWorld, d: descriptor_data, reconnecting: bool) -> None
 _NONE, _RECONNECT, _USURP, _UNSWITCH = range(4)
 
 
-def _close_other_connections(g: GameWorld, d: descriptor_data) -> tuple[char_data | None, int]:
+def _close_other_connections(g: GameWorld, d: descriptor_data) -> tuple[Character | None, int]:
     """Disconnects every other connection controlling the character d logs in as, and returns the body d should take,
     if any (an immortal's that was switched away from, or one in use), and how."""
-    target: char_data | None = None
+    target: Character | None = None
     how = _NONE
     id_ = char_get_idnum(nn(d.character))
     for k in each_desc(g):
@@ -438,7 +439,7 @@ def _close_other_connections(g: GameWorld, d: descriptor_data) -> tuple[char_dat
     return target, how
 
 
-def _sweep_linkless_bodies(g: GameWorld, id_: int, target: char_data | None, how: int) -> tuple[char_data | None, int]:
+def _sweep_linkless_bodies(g: GameWorld, id_: int, target: Character | None, how: int) -> tuple[Character | None, int]:
     """Of the character's bodies left with no connection, keeps the first as the target if there's none yet, and
     extracts the rest (theoretically there are none)."""
     for ch in each_char(g):
@@ -562,8 +563,8 @@ def _character_missing(g: GameWorld, d: descriptor_data) -> None:
     write_to_output(g, d, "Character missing. Emptying slot.\r\n")
 
 
-def _new_character(g: GameWorld, d: descriptor_data) -> char_data:
-    ch = char_data()
+def _new_character(g: GameWorld, d: descriptor_data) -> Character:
+    ch = Character()
     clear_char(ch)
     ch.player_specials = player_special_data()
     ch.desc = d
@@ -964,7 +965,7 @@ def _state_rmotd(g: GameWorld, d: descriptor_data, arg: str) -> None:
     d.connected = CON_MENU
 
 
-def _settle_entered_player(g: GameWorld, ch: char_data) -> None:
+def _settle_entered_player(g: GameWorld, ch: Character) -> None:
     """Where a player entering from the menu ends up: if they were put in the Void or room 1, their saved room (the
     Void if it's gone), else room 300; otherwise they look around where they are."""
     here = ch.in_room

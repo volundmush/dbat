@@ -41,6 +41,7 @@ from dbat.db.fileop import player_path
 from dbat.db.players.accounts import readUserIndex
 from dbat.db.players.pfile import load_char
 from dbat.dg.dg_scripts import trig_get_vnum
+from dbat.entities import Character
 from dbat.entities.accessors import (
     char_get_admlevel,
     char_get_alias,
@@ -79,7 +80,7 @@ from dbat.entities.room_utils import room_get_name, room_get_zone, room_of
 from dbat.io.load_error import load_error
 from dbat.io.reader import fields, scan_range, text_reader
 from dbat.net.accounts import fingerUser
-from dbat.structs import char_data, player_special_data
+from dbat.structs import player_special_data
 from dbat.systems.search import isname
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.asserts import nn
@@ -89,14 +90,15 @@ from dbat.util.stringutils import asctime_text, str_eq_nocase, until_nul
 from dbat.vnum import raw_or_none
 
 if TYPE_CHECKING:
-    from dbat.structs import GameWorld, descriptor_data, obj_data
+    from dbat.entities import Object
+    from dbat.structs import GameWorld, descriptor_data
     from dbat.vnum import room_vnum
 
 __all__ = ["do_finger", "do_toplist", "do_users", "do_where", "do_who", "do_whois"]
 
 
 @ported("do_finger")
-def do_finger(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_finger(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not arg:
@@ -123,11 +125,11 @@ _WHO_RANKS: tuple[tuple[str, int, int], ...] = (
 )
 
 
-def _in_rank(tch: char_data, rank: tuple[str, int, int]) -> bool:
+def _in_rank(tch: Character, rank: tuple[str, int, int]) -> bool:
     return rank[1] <= char_get_admlevel(tch) <= rank[2]
 
 
-def _player_of(d: descriptor_data) -> char_data | None:
+def _player_of(d: descriptor_data) -> Character | None:
     """The one playing through d, as who and users list them: the body left behind by one who has switched."""
     if not desc_is_playing(d):
         return None
@@ -161,11 +163,11 @@ _WHO_FLAGS: tuple[tuple[PrefFlag | PlayerFlag, str, bool], ...] = (
 )
 
 
-def _char_is_spoiled(ch: char_data) -> bool:
+def _char_is_spoiled(ch: Character) -> bool:
     return ch.time.played > 86400
 
 
-def _who_line(g: GameWorld, ch: char_data, d: descriptor_data, tch: char_data) -> None:
+def _who_line(g: GameWorld, ch: Character, d: descriptor_data, tch: Character) -> None:
     line_color = "@w"
     usr = str_format(
         "@W(@R{}@W){}",
@@ -211,14 +213,14 @@ def _who_line(g: GameWorld, ch: char_data, d: descriptor_data, tch: char_data) -
 
 
 @ported("do_who")
-def do_who(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_who(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Written by Rhade"""
     tmstr = asctime_text(g.PCOUNTDATE)
 
-    def in_view(tch: char_data) -> bool:
+    def in_view(tch: Character) -> bool:
         return char_can_see(g, ch, tch) and 0 <= char_get_level(tch) <= g.config_info.play.level_cap
 
-    def hidden(tch: char_data) -> bool:
+    def hidden(tch: Character) -> bool:
         return has_flag(tch, PrefFlag.HIDE) and tch is not ch and char_get_admlevel(ch) < ADMLVL_IMMORT
 
     send_to_char(
@@ -277,7 +279,7 @@ _USERS_FORMAT = "format: users [-l minlevel[-maxlevel]] [-n name] [-h host] [-o]
 
 
 @ported("do_users")
-def do_users(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_users(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     name_search = ""
     host_search = ""
     low = 0
@@ -379,7 +381,7 @@ def do_users(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     send_to_char(g, ch, "\r\n{:d} visible sockets connected.\r\n", num_can_see)
 
 
-def _perform_mortal_where(g: GameWorld, ch: char_data, arg: str) -> None:
+def _perform_mortal_where(g: GameWorld, ch: Character, arg: str) -> None:
     if not arg:
         send_to_char(g, ch, "Players in your Zone\r\n--------------------\r\n")
         for d in each_desc(g):
@@ -412,7 +414,7 @@ def _perform_mortal_where(g: GameWorld, ch: char_data, arg: str) -> None:
     send_to_char(g, ch, "{:<25} - {}\r\n", char_get_name(tch), room_get_name(g, char_get_in_room(tch)))
 
 
-def _print_object_location(g: GameWorld, num: int, obj: obj_data, ch: char_data, recur: bool) -> None:
+def _print_object_location(g: GameWorld, num: int, obj: Object, ch: Character, recur: bool) -> None:
     if num > 0:
         send_to_char(g, ch, "O{:>3d}. {:<25} - ", num, obj_get_short_description(obj))
     else:
@@ -471,7 +473,7 @@ def _planet_name(g: GameWorld, room: room_vnum | None) -> str:
     return next((name for name, has in _PLANETS if has(g, room)), "@RUNKOWN@n")
 
 
-def _perform_immort_where(g: GameWorld, ch: char_data, arg: str) -> None:
+def _perform_immort_where(g: GameWorld, ch: Character, arg: str) -> None:
     if not arg:
         mudlog(
             g,
@@ -557,7 +559,7 @@ def _perform_immort_where(g: GameWorld, ch: char_data, arg: str) -> None:
 
 
 @ported("do_where")
-def do_where(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_where(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if has_flag(ch, AdminFlag.FULLWHERE) or char_get_admlevel(ch) > 4:
@@ -576,7 +578,7 @@ _TOPLIST_SECTIONS = (
 
 
 @ported("do_toplist")
-def do_toplist(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_toplist(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         return
 
@@ -614,13 +616,13 @@ _IMMLEVELS = (
 
 
 @ported("do_whois")
-def do_whois(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_whois(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     argument = skip_spaces(argument)
     if not argument:
         send_to_char(g, ch, "Who?\r\n")
         return
 
-    victim = char_data()
+    victim = Character()
     clear_char(victim)
     victim.player_specials = player_special_data()
     if load_char(g, argument, victim) < 0:

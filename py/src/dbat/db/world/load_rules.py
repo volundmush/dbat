@@ -29,10 +29,11 @@ from dbat.consts import (
     MobFlag,
     RoomFlag,
 )
+from dbat.entities import Character, Object, Room
 from dbat.entities.flags import set_flag
 from dbat.races import Race
 from dbat.senseis import Sensei
-from dbat.structs import char_data, extra_descr_data, obj_data, room_data
+from dbat.structs import extra_descr_data
 from dbat.util.ctype import to_lower
 from dbat.util.log import mud_log
 from dbat.util.stringutils import fname, str_eq_nocase
@@ -56,7 +57,7 @@ __all__ = [
 ]
 
 
-def gravity_by_flags(room: room_data) -> None:
+def gravity_by_flags(room: Room) -> None:
     """Rooms flagged Vegeta or gravity x10 have 10 times gravity."""
     if RoomFlag.VEGETA in room.room_flags or RoomFlag.GRAVITYX10 in room.room_flags:
         room.gravity = 10
@@ -74,7 +75,7 @@ _GRAVITY_RANGES = (
 )
 
 
-def gravity_by_vnum(room: room_data, vnum: room_vnum) -> None:
+def gravity_by_vnum(room: Room, vnum: room_vnum) -> None:
     """The gravity-training rooms have the gravity of their range of vnums, whatever their flags say."""
     for low, high, gravity in _GRAVITY_RANGES:
         if low <= vnum.value <= high:
@@ -114,13 +115,13 @@ def mob_race(n: int, vnum: mob_vnum) -> Race:
     return race
 
 
-def infravision_unless_human(mob: char_data) -> None:
+def infravision_unless_human(mob: Character) -> None:
     """Every mob but a human sees in the dark."""
     if mob.race is not Race.HUMAN and AffFlag.INFRAVISION not in mob.affected_by:
         set_flag(mob, AffFlag.INFRAVISION, True)
 
 
-def autobalance_starts_bare(mob: char_data) -> None:
+def autobalance_starts_bare(mob: Character) -> None:
     """A mob flagged to autobalance starts with no experience, armor or damage dice, which autobalancing gives it."""
     if mob.player_specials is not None or MobFlag.AUTOBALANCE not in mob.mob_flags:
         return
@@ -130,14 +131,14 @@ def autobalance_starts_bare(mob: char_data) -> None:
     mob.mob_specials.damsizedice = 0
 
 
-def not_dead_yet_cleared(mob: char_data, vnum: mob_vnum) -> None:
+def not_dead_yet_cleared(mob: Character, vnum: mob_vnum) -> None:
     """mob_flag::notdeadyet marks a mob being extracted, so no prototype has it."""
     if mob.player_specials is None and MobFlag.NOTDEADYET in mob.mob_flags:
         mud_log("SYSERR: Mob #{:d} has reserved bit MOB_NOTDEADYET set.", vnum)
         set_flag(mob, MobFlag.NOTDEADYET, False)
 
 
-def portal_and_hatch_dcs(obj: obj_data) -> None:
+def portal_and_hatch_dcs(obj: Object) -> None:
     """A portal or hatch with no lock or hide DC has 20 for both."""
     if obj.type_flag in (ITEM_PORTAL, ITEM_HATCH) and (
         not obj.value[VAL_DOOR_DCLOCK] or not obj.value[VAL_DOOR_DCHIDE]
@@ -163,7 +164,7 @@ _SUNTZU = (
 )  # 170 to 182
 
 
-def suntzu_weapon_types(obj: obj_data) -> None:
+def suntzu_weapon_types(obj: Object) -> None:
     """Weapons with CWG-SunTzu's weapon types (170-182) get today's."""
     old = obj.value[0]
     if obj.type_flag != ITEM_WEAPON or old <= 169:
@@ -173,19 +174,19 @@ def suntzu_weapon_types(obj: obj_data) -> None:
     obj.value[0] = now
 
 
-def drink_container_weight(obj: obj_data) -> None:
+def drink_container_weight(obj: Object) -> None:
     """A drink container or fountain weighs more than what it holds."""
     if obj.type_flag in (ITEM_DRINKCON, ITEM_FOUNTAIN) and obj.weight < obj.value[1]:
         obj.weight = obj.value[1] + 5
 
 
-def portal_timer(obj: obj_data) -> None:
+def portal_timer(obj: Object) -> None:
     """A portal never times out."""
     if obj.type_flag == ITEM_PORTAL:
         obj.timer = -1
 
 
-def object_charm_cleared(obj: obj_data, vnum: obj_vnum) -> None:
+def object_charm_cleared(obj: Object, vnum: obj_vnum) -> None:
     """No object charms who wears it."""
     if AffFlag.CHARM in obj.bitvector:
         mud_log("SYSERR: Object #{:d} has reserved bit AFF_CHARM set.", vnum)

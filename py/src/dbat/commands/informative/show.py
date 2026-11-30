@@ -88,6 +88,7 @@ from dbat.consts import (
     wield_names,
 )
 from dbat.db.boards import board_vnum_of, show_board
+from dbat.entities import Character, Object
 from dbat.entities.accessors import (
     char_get_absorbby,
     char_get_absorbing,
@@ -187,7 +188,7 @@ from dbat.net.messages import act, act_target
 from dbat.races import Race
 from dbat.registry import id_list
 from dbat.skills import Skill, Spell, label_of
-from dbat.structs import GameWorld, char_data, obj_data, obj_vnum, room_vnum
+from dbat.structs import GameWorld, obj_vnum, room_vnum
 from dbat.systems.races import get_size, wield_type
 from dbat.systems.spell_parser import skill_name
 from dbat.systems.spells import roll_resisted
@@ -211,7 +212,7 @@ __all__ = [
 ]
 
 
-def _see_plant(g: GameWorld, obj: obj_data, ch: char_data) -> None:
+def _see_plant(g: GameWorld, obj: Object, ch: Character) -> None:
     water = obj_get_value(obj, VAL_WATERLEVEL)
     if water >= 0:
         _sw1 = obj_get_value(obj, VAL_MATURITY)
@@ -294,7 +295,7 @@ def _see_plant(g: GameWorld, obj: obj_data, ch: char_data) -> None:
 _weapon_disp = ("Sword", "Dagger", "Spear", "Club", "Gun", "Brawling")
 
 
-def display_spells(g: GameWorld, ch: char_data, obj: obj_data) -> None:
+def display_spells(g: GameWorld, ch: Character, obj: Object) -> None:
     send_to_char(g, ch, "The spellbook contains the following spells:\r\n")
     send_to_char(g, ch, "@c---@wSpell Name@c------------------------------------@w# of pages@c-----@n\r\n")
     sb = obj_get_sbinfo(obj)
@@ -309,14 +310,14 @@ def display_spells(g: GameWorld, ch: char_data, obj: obj_data) -> None:
             )
 
 
-def display_scroll(g: GameWorld, ch: char_data, obj: obj_data) -> None:
+def display_scroll(g: GameWorld, ch: Character, obj: Object) -> None:
     send_to_char(g, ch, "The scroll contains the following spell:\r\n")
     send_to_char(g, ch, "@c---@wSpell Name@c---------------------------------------------------@n\r\n")
     send_to_char(g, ch, "@y{:<20}@n\r\n", skill_name(obj_get_value(obj, VAL_SCROLL_SPELL1)))
     return
 
 
-def show_obj_to_char(g: GameWorld, obj: obj_data, ch: char_data, mode: int) -> None:
+def show_obj_to_char(g: GameWorld, obj: Object, ch: Character, mode: int) -> None:
     if not obj or not ch:
         mud_log("SYSERR: NULL pointer in show_obj_to_char(): obj={} ch={}", as_pointer(obj), as_pointer(ch))
         return
@@ -623,7 +624,7 @@ def show_obj_to_char(g: GameWorld, obj: obj_data, ch: char_data, mode: int) -> N
         send_to_char(g, ch, "\r\n")
 
 
-def show_obj_modifiers(g: GameWorld, obj: obj_data, ch: char_data) -> bool:
+def show_obj_modifiers(g: GameWorld, obj: Object, ch: Character) -> bool:
     found = False
     if has_flag(obj, ExtraFlag.INVISIBLE):
         send_to_char(g, ch, " (invisible)")
@@ -700,7 +701,7 @@ def show_obj_modifiers(g: GameWorld, obj: obj_data, ch: char_data) -> bool:
     return found
 
 
-def list_obj_to_char(g: GameWorld, list_: id_list, ch: char_data, mode: int, show: bool) -> None:
+def list_obj_to_char(g: GameWorld, list_: id_list, ch: Character, mode: int, show: bool) -> None:
     found = False
     # Loop through all objects in the list
     for i in obj_list(g, list_):
@@ -712,7 +713,7 @@ def list_obj_to_char(g: GameWorld, list_: id_list, ch: char_data, mode: int, sho
         d = i
         if g.config_info.play.stack_objs:
 
-            def stacks(j: obj_data, i: obj_data = i) -> bool:
+            def stacks(j: Object, i: Object = i) -> bool:
                 return (
                     (str_eq_nocase(obj_get_short_description(j), obj_get_short_description(i))
                      and str_eq_nocase(obj_get_description(j), obj_get_description(i)))
@@ -765,7 +766,7 @@ _OBJ_DIAGNOSIS = (
 )
 
 
-def diag_obj_to_char(g: GameWorld, obj: obj_data, ch: char_data) -> None:
+def diag_obj_to_char(g: GameWorld, obj: Object, ch: Character) -> None:
     objs = obj_shortdesc_for(g, obj, ch)
     if obj_get_value(obj, VAL_ALL_MAXHEALTH) > 0:
         percent = 100 * obj_get_value(obj, VAL_ALL_HEALTH) // obj_get_value(obj, VAL_ALL_MAXHEALTH)
@@ -795,7 +796,7 @@ _CHAR_DIAGNOSIS = (
 )
 
 
-def diag_char_to_char(g: GameWorld, i: char_data, ch: char_data) -> None:
+def diag_char_to_char(g: GameWorld, i: Character, ch: Character) -> None:
     percent = int(clampHealth(char_get_health(i)) * 100.0)
     ar_index = 0
     while _CHAR_DIAGNOSIS[ar_index][0] >= 0:
@@ -805,7 +806,7 @@ def diag_char_to_char(g: GameWorld, i: char_data, ch: char_data) -> None:
         ar_index += 1
 
 
-def look_at_char(g: GameWorld, i: char_data, ch: char_data) -> None:
+def look_at_char(g: GameWorld, i: Character, ch: Character) -> None:
     j = 0
     found = False
     if not char_get_desc(ch):
@@ -1146,7 +1147,7 @@ def look_at_char(g: GameWorld, i: char_data, ch: char_data) -> None:
             improve_skill(g, ch, Skill.KEEN_SIGHT, 1)
 
 
-def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
+def _list_one_char(g: GameWorld, i: Character, ch: Character) -> None:
     chair = None
     count = False
     positions = (
@@ -1732,15 +1733,15 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
             act(g, rdis, False, i, None, ch, act_target(act_to.vict))
 
 
-def list_char_to_char(g: GameWorld, list_: id_list, ch: char_data) -> None:
-    hidden: list[char_data] = []
+def list_char_to_char(g: GameWorld, list_: id_list, ch: Character) -> None:
+    hidden: list[Character] = []
     for i in char_list(g, list_):
         if has_flag(i, AffFlag.HIDE) and roll_resisted(g, i, Skill.HIDE, ch, Skill.SPOT):
             if char_get_skill(i, Skill.HIDE) and not char_is_npc(ch) and i is not ch:
                 improve_skill(g, i, Skill.HIDE, 1)
             hidden.append(i)
 
-    def is_hidden(x: char_data) -> bool:
+    def is_hidden(x: Character) -> bool:
         return any(h is x for h in hidden)
 
     for i in char_list(g, list_):
@@ -1754,7 +1755,7 @@ def list_char_to_char(g: GameWorld, list_: id_list, ch: char_data) -> None:
             num = 0
             if g.config_info.play.stack_mobs:
                 # How many other occurences of this mob are there?
-                def stacks(j: char_data, i: char_data = i) -> bool:
+                def stacks(j: Character, i: Character = i) -> bool:
                     return (
                         char_get_nr(i) == char_get_nr(j)
                         and char_get_position(i) == char_get_position(j)

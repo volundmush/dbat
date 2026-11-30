@@ -40,6 +40,7 @@ from dbat.consts import (
     dirs,
 )
 from dbat.db.players.pfile import save_char
+from dbat.entities import Character
 from dbat.entities.accessors import (
     char_get_absorbby,
     char_get_absorbing,
@@ -199,7 +200,7 @@ from dbat.net.messages import act, act_msgs, act_target, act_triple, send_to_roo
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill, Spell
-from dbat.structs import GameWorld, affected_type, char_data, mob_vnum, obj_vnum, room_vnum
+from dbat.structs import GameWorld, affected_type, mob_vnum, obj_vnum, room_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.combat import handle_cooldown, hurt
 from dbat.systems.fight import die, group_gain, set_fighting, solo_gain
@@ -242,7 +243,7 @@ __all__ = [
 ]
 
 
-def _is_clone_of(g: GameWorld, tch: char_data, ch: char_data) -> bool:
+def _is_clone_of(g: GameWorld, tch: Character, ch: Character) -> bool:
     """A multiform of ch's, here with them"""
     return (
         tch is not ch
@@ -252,7 +253,7 @@ def _is_clone_of(g: GameWorld, tch: char_data, ch: char_data) -> bool:
     )
 
 
-def _generate_multiform(g: GameWorld, ch: char_data) -> None:
+def _generate_multiform(g: GameWorld, ch: Character) -> None:
     clone_vnum = mob_vnum(25)
     if mob_proto_of(g, clone_vnum) is None:
         send_to_imm(g, "Multiform Clone doesn't exist!")
@@ -310,7 +311,7 @@ def _generate_multiform(g: GameWorld, ch: char_data) -> None:
     add_follower(g, clone, ch)
 
 
-def _let_go(g: GameWorld, ch: char_data) -> None:
+def _let_go(g: GameWorld, ch: Character) -> None:
     """A grappler, a grappled one or someone dragged can't hold on to liquid"""
     grappled = char_get_grappled(g, ch)
     if grappled is not None:
@@ -326,14 +327,14 @@ def _let_go(g: GameWorld, ch: char_data) -> None:
         char_set_drag(ch, None)
 
 
-def _liquefy_cost(g: GameWorld, ch: char_data) -> float:
+def _liquefy_cost(g: GameWorld, ch: Character) -> float:
     return (getMaxKI(g, ch) * 0.002) + 150
 
 
 _LIQUEFY_SYNTAX = "Syntax: liquefy hide\nSyntax: liquefy explode (target)\r\n"
 
 
-def _liquefy_fumble(g: GameWorld, ch: char_data) -> None:
+def _liquefy_fumble(g: GameWorld, ch: Character) -> None:
     act(
         g,
         "@MYour body starts to become loose and sag, but you lose focus and it reverts to its original shape!@n",
@@ -355,7 +356,7 @@ def _liquefy_fumble(g: GameWorld, ch: char_data) -> None:
     decCurKI(g, ch, int(_liquefy_cost(g, ch)), 0)
 
 
-def _liquefy_explode(g: GameWorld, ch: char_data, target: str) -> None:
+def _liquefy_explode(g: GameWorld, ch: Character, target: str) -> None:
     _let_go(g, ch)
     if not target:
         send_to_char(g, ch, _LIQUEFY_SYNTAX)
@@ -453,7 +454,7 @@ _SHIMMER_PLACES = (
 )
 
 
-def _shimmer_usage(g: GameWorld, ch: char_data) -> None:
+def _shimmer_usage(g: GameWorld, ch: Character) -> None:
     send_to_char(g, ch, "Who or where do you want to shimmer to? [target | planet-(planet name) | afterlife]\r\n")
     send_to_char(g, ch, "Example: shimmer goku\nExample 2: shimmer planet-earth\r\n")
 
@@ -463,13 +464,13 @@ _SHIMMER_SELF = (
 )
 
 
-def _hydromancy_syntax(g: GameWorld, ch: char_data, first: str) -> None:
+def _hydromancy_syntax(g: GameWorld, ch: Character, first: str) -> None:
     send_to_char(g, ch, first)
     send_to_char(g, ch, "Example: hydromancy flood nw\r\n")
     send_to_char(g, ch, "\nSyntax 2: hydromancy spike\r\n")
 
 
-def _hydromancy_spike(g: GameWorld, ch: char_data, skill: int, chance: int) -> None:
+def _hydromancy_spike(g: GameWorld, ch: Character, skill: int, chance: int) -> None:
     cost = int(100 + (char_get_skill(ch, Skill.FIGHTING_ARTS) / (1 + (getMaxKI(g, ch) * 0.5))))
     if getCurKI(g, ch) < cost:
         send_to_char(g, ch, "You do not have enough ki to form an ice spike.\r\n")
@@ -538,7 +539,7 @@ def _hydromancy_spike(g: GameWorld, ch: char_data, skill: int, chance: int) -> N
     char_set_con_cooldown(ch, 10)
 
 
-def _flood_over(g: GameWorld, ch: char_data, vict: char_data, dir_: int, cost: int) -> None:
+def _flood_over(g: GameWorld, ch: Character, vict: Character, dir_: int, cost: int) -> None:
     """What the flood does to someone else in the room"""
     if not can_kill(g, ch, vict, None, 1):
         # quirk: act_to.vict with no victim, so vict isn't told
@@ -608,7 +609,7 @@ def _flood_over(g: GameWorld, ch: char_data, vict: char_data, dir_: int, cost: i
         hurt(g, 0, 0, ch, vict, None, cost * 4, 1)
 
 
-def _hydromancy_flood(g: GameWorld, ch: char_data, where: str, skill: int, chance: int, cost: int) -> None:
+def _hydromancy_flood(g: GameWorld, ch: Character, where: str, skill: int, chance: int, cost: int) -> None:
     if not where:
         _hydromancy_syntax(g, ch, "Syntax 1: hydromancy flood (direction)\r\n")
         return
@@ -716,7 +717,7 @@ _SNARE_HIT = _snare_outcome(act_msgs(
     True, False, False)  # fmt: skip
 
 
-def _outpaced(g: GameWorld, ch: char_data, vict: char_data) -> bool:
+def _outpaced(g: GameWorld, ch: Character, vict: Character) -> bool:
     """vict is quicker than ch, this time"""
     return char_get_speedi(g, ch) + rand_number(g, 1, 100) < char_get_speedi(g, vict) + rand_number(g, 1, 100)
 
@@ -759,7 +760,7 @@ _WALL_SIDES = (
 
 
 @ported("do_spiritcontrol")
-def do_spiritcontrol(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_spiritcontrol(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if not char_get_skill(ch, Skill.SPIRIT_CONTROL):
         send_to_char(g, ch, "You do not know how to perform that technique.\r\n")
         return
@@ -786,7 +787,7 @@ def do_spiritcontrol(g: GameWorld, ch: char_data, argument: str, cmd: int, subcm
 
 
 @ported("do_tailhide")
-def do_tailhide(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_tailhide(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         return
     if ch.race is not Race.SAIYAN and ch.race is not Race.HALFBREED:
@@ -803,7 +804,7 @@ def do_tailhide(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_nogrow")
-def do_nogrow(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_nogrow(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         return
     if ch.race is not Race.SAIYAN and ch.race is not Race.HALFBREED:
@@ -818,7 +819,7 @@ def do_nogrow(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_multiform")
-def do_multiform(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_multiform(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if not char_is_npc(ch) and not char_get_skill(ch, Skill.MULTIFORM):
         send_to_char(g, ch, "You do not know how to perform that technique.\r\n")
         return
@@ -893,7 +894,7 @@ def do_multiform(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
     _generate_multiform(g, ch)
 
 
-def handle_multi_merge(g: GameWorld, form: char_data) -> None:
+def handle_multi_merge(g: GameWorld, form: Character) -> None:
     """A multiform rejoining its original (who is told), the form taken out."""
     ch = char_get_original(g, form)
     if ch is None:
@@ -906,7 +907,7 @@ def handle_multi_merge(g: GameWorld, form: char_data) -> None:
 
 
 @ported("do_moondust")
-def do_moondust(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_moondust(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     cost = int(getMaxST(g, ch) * 0.02)
 
     if ch.race is not Race.ARLIAN or char_get_sex(ch) != SEX_FEMALE:
@@ -989,7 +990,7 @@ def do_moondust(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_shell")
-def do_shell(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_shell(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if ch.race is not Race.ARLIAN:
         send_to_char(g, ch, "You are not capable of doing that!\r\n")
         return
@@ -1063,7 +1064,7 @@ def do_shell(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_liquefy")
-def do_liquefy(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_liquefy(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if ch.race is not Race.MAJIN:
         send_to_char(
             g, ch, "You are not capable of liquefying yourself right now. Try finding a giant blender maybe?\r\n"
@@ -1135,7 +1136,7 @@ def do_liquefy(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_lifeforce")
-def do_lifeforce(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_lifeforce(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
     if not arg:
         send_to_char(g, ch, "Syntax: life (0 - 99)\n0 is off.\r\n")
@@ -1158,7 +1159,7 @@ def do_lifeforce(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
 
 
 @ported("do_defend")
-def do_defend(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_defend(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not arg:
@@ -1224,7 +1225,7 @@ def do_defend(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_scry")
-def do_scry(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_scry(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     cost = 2000
 
     if not str_eq_nocase(char_get_name(ch), "Galeos"):
@@ -1278,7 +1279,7 @@ def do_scry(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         send_to_char(g, ch, "Due to already having enough experience to level up you gain no expereince.\r\n")
 
 
-def ash_burn(g: GameWorld, ch: char_data | None) -> None:
+def ash_burn(g: GameWorld, ch: Character | None) -> None:
     """The burning ash clouds in ch's room choke and blind them (the heartbeat's)."""
     if ch is None or char_get_in_room(ch) is None:
         return
@@ -1328,7 +1329,7 @@ def ash_burn(g: GameWorld, ch: char_data | None) -> None:
 
 
 @ported("do_ashcloud")
-def do_ashcloud(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_ashcloud(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if ch.race is not Race.DEMON:
         send_to_char(g, ch, "You are not trained in the use of ash and fire!\r\n")
         return
@@ -1419,7 +1420,7 @@ def do_ashcloud(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_healglow")
-def do_healglow(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_healglow(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not char_get_skill(ch, Skill.HEALING_GLOW):
@@ -1499,7 +1500,7 @@ def do_healglow(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_metamorph")
-def do_metamorph(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_metamorph(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Demon's lame skill"""
     if char_is_npc(ch):
         return
@@ -1569,7 +1570,7 @@ def do_metamorph(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
 
 
 @ported("do_shimmer")
-def do_shimmer(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_shimmer(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not char_is_npc(ch) and has_flag(ch, PrefFlag.ARENAWATCH):
@@ -1599,7 +1600,7 @@ def do_shimmer(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 
     perc, skill = axion_dice(g, 0), 100
     location = room_vnum(0)
-    tar: char_data | None = None
+    tar: Character | None = None
     place = next((room for name, room in _SHIMMER_PLACES if str_eq_nocase(arg, name)), None)
     if place is not None:
         location = room_vnum(place)
@@ -1682,7 +1683,7 @@ def do_shimmer(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_channel")
-def do_channel(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_channel(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if ch.race is not Race.DEMON or char_get_skills_base(ch, Skill.FIGHTING_ARTS) < 40:
         send_to_char(g, ch, "You are not a Demon!\r\n")
         return
@@ -1754,7 +1755,7 @@ def do_channel(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_hydromancy")
-def do_hydromancy(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_hydromancy(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if ch.sensei is not Sensei.TSUNA or char_get_skills_base(ch, Skill.FIGHTING_ARTS) <= 0:
         send_to_char(g, ch, "You know nothing about hydromancy!\r\n")
         return
@@ -1795,7 +1796,7 @@ def do_hydromancy(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: 
 
 
 @ported("do_kanso")
-def do_kanso(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_kanso(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         return
     if not str_eq_nocase(char_get_name(ch), "Levanthoth"):  # NOT the right player
@@ -1885,7 +1886,7 @@ def do_kanso(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_hayasa")
-def do_hayasa(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_hayasa(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if not char_is_npc(ch) and not char_get_skill(ch, Skill.HAYASA):
         send_to_char(g, ch, "You do not know how to perform this technique!\r\n")
         return
@@ -1953,7 +1954,7 @@ def do_hayasa(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_ensnare")
-def do_ensnare(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_ensnare(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if not know_skill(g, ch, Skill.ENSNARE):
         return
 
@@ -2002,7 +2003,7 @@ def do_ensnare(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_adrenaline")
-def do_adrenaline(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_adrenaline(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Let's an Arlian trade Stamina for either PL or Ki"""
     bio_arlian = ch.race is Race.BIO and (char_get_genome(ch, 0) == 6 or char_get_genome(ch, 1) == 6)
     if ch.race is not Race.ARLIAN and not bio_arlian:
@@ -2066,7 +2067,7 @@ def do_adrenaline(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: 
 
 
 @ported("do_fireshield")
-def do_fireshield(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_fireshield(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """This allows a player to cover their body in a shield of fire."""
     if not know_skill(g, ch, Skill.FIRESHIELD):
         return
@@ -2131,7 +2132,7 @@ def do_fireshield(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: 
 
 
 @ported("do_warppool")
-def do_warppool(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_warppool(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """This allows a player to warp from one ocean/sea to another."""
     if char_is_npc(ch):
         return
@@ -2232,7 +2233,7 @@ def do_warppool(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_obstruct")
-def do_obstruct(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_obstruct(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """This allows a player to block off the exit of a room"""
     if char_is_npc(ch):
         return
@@ -2382,7 +2383,7 @@ def do_obstruct(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_dimizu")
-def do_dimizu(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_dimizu(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """This allows a player to flood a room."""
     if char_is_npc(ch):
         return
@@ -2470,7 +2471,7 @@ def do_dimizu(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_beacon")
-def do_beacon(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_beacon(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Allows a player to place a "beacon" on a room they want to return to if they revive from death."""
     if char_is_npc(ch):
         return

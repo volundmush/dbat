@@ -23,12 +23,13 @@ from dbat.consts import NUM_OF_DIRS, SL_WLD, STRING_TERMINATOR, WLD_PREFIX, Exit
 from dbat.db.world.boot import read_records
 from dbat.db.world.load_rules import extra_description_ends_a_line, gravity_by_flags, gravity_by_vnum
 from dbat.dg.dg_db_scripts import dg_attach_proto_trigger
+from dbat.entities import Room, Zone
 from dbat.io.reader import ascii_flags, c_atol, fields, scan_ints, text_reader
 from dbat.io.writer import text_writer
 from dbat.olc.genolc import flag_letters, genolc_zone_bottom, in_save_list, remove_from_save_list
 from dbat.olc.genzon import create_world_index, find_zone_by_thing
 from dbat.skills import Skill
-from dbat.structs import GameWorld, extra_descr_data, room_data, room_direction_data, zone_data
+from dbat.structs import GameWorld, extra_descr_data, room_direction_data
 from dbat.util.log import mud_log
 from dbat.vnum import obj_vnum, raw_or_none, room_vnum, vnum_or_none
 
@@ -65,7 +66,7 @@ def door_number(exit_info: ExitFlag) -> int:
     return 1
 
 
-def _read_exit(reader: text_reader, room: room_data, vnum: room_vnum, dir_: int) -> None:
+def _read_exit(reader: text_reader, room: Room, vnum: room_vnum, dir_: int) -> None:
     what = f"room #{vnum.value + 1:d}, direction D{dir_:d}"  # quirk: one past the room's vnum
     exit_ = room_direction_data()
     room.dir_option[dir_] = exit_
@@ -155,7 +156,7 @@ def read_room_file(g: GameWorld, reader: text_reader) -> None:
     read_records(reader, "world", lambda r, vnum: _read_room(g, r, room_vnum(vnum)))
 
 
-def save_rooms(g: GameWorld, zone_num: zone_data | None) -> bool:
+def save_rooms(g: GameWorld, zone_num: Zone | None) -> bool:
     """Writes every room of the zone to <zone>.wld; False, having logged why, if it couldn't."""
     if zone_num is None:
         mud_log("SYSERR: no zone given.")

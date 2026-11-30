@@ -6,6 +6,7 @@ hello, spar, goodbye and train."""
 from __future__ import annotations
 
 from dbat.consts import SEX_FEMALE, SEX_MALE, MobFlag, act_to
+from dbat.entities import Character
 from dbat.entities.accessors import char_get_alignment, char_get_fighting, char_get_in_room, char_get_sex
 from dbat.entities.character_utils import (
     char_get_level,
@@ -19,13 +20,13 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import room_people
 from dbat.net.messages import act, act_target, send_to_room
 from dbat.races import Race
-from dbat.structs import GameWorld, char_data
+from dbat.structs import GameWorld
 from dbat.util.rng import rand_number
 
 __all__ = ["mob_talk"]
 
 
-def mob_talk(g: GameWorld, ch: char_data, speech: str) -> None:
+def mob_talk(g: GameWorld, ch: Character, speech: str) -> None:
     vict = None
     stop = 1
     if char_is_npc(ch):
@@ -43,7 +44,7 @@ def mob_talk(g: GameWorld, ch: char_data, speech: str) -> None:
             stop = 0
 
 
-def _mob_respond(g: GameWorld, ch: char_data | None, vict: char_data | None, speech: str) -> bool:
+def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, speech: str) -> bool:
     if ch is not None and vict is not None:  # noqa: SIM102 - as the C++ nests them
         if not char_is_npc(ch) and char_is_npc(vict):
             if (

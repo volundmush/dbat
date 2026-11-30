@@ -32,10 +32,11 @@ from dbat.consts import (
     act_to,
     consume_cmd,
 )
+from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_of
 from dbat.skills import UNUSED_LABEL, Ability, Skill, Spell, ability_by_id
-from dbat.structs import GameWorld, char_data, obj_data
+from dbat.structs import GameWorld
 from dbat.util.args import take_arg
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
@@ -61,7 +62,7 @@ __all__ = [
 ]
 
 
-def _mag_nextstrike(level: int, caster: char_data, spell: Spell) -> None:
+def _mag_nextstrike(level: int, caster: Character, spell: Spell) -> None:
     pass
 
 
@@ -80,7 +81,7 @@ def skill_name(num: Ability | int | None) -> str:
     return "UNDEFINED"
 
 
-def call_magic(g: GameWorld, caster: char_data, cvict: char_data | None, ovict: obj_data | None,
+def call_magic(g: GameWorld, caster: Character, cvict: Character | None, ovict: Object | None,
                spell: Spell | int, level: int, casttype: int, arg: str = "") -> int:  # fmt: skip
     """The very heart of the entire magic system: all invocations of all types of magic come through here. A magic
     item's number (an int, from its values) may be no spell: past the old table, nothing happens (0); within it, the
@@ -163,7 +164,7 @@ def call_magic(g: GameWorld, caster: char_data, cvict: char_data | None, ovict: 
     return 1
 
 
-def mag_objectmagic(g: GameWorld, ch: char_data, obj: obj_data, argument: str) -> None:
+def mag_objectmagic(g: GameWorld, ch: Character, obj: Object, argument: str) -> None:
     """The entry-point for all magic items: called by the 'quaff', 'use', 'recite', etc. routines.
 
     For reference, object values 0-3:

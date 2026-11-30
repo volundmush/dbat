@@ -20,6 +20,7 @@ from dbat.consts import (
     PULSE_1SEC,
     SCMD_SHUTDOWN,
 )
+from dbat.entities import Character
 from dbat.entities.accessors import char_get_admlevel, char_set_wait
 from dbat.entities.character_utils import char_can_see, char_get_name, send_to_char
 from dbat.entities.iterate import each_desc
@@ -27,7 +28,7 @@ from dbat.io.paths import touch
 from dbat.net.copyover import execute_copyover, game_info
 from dbat.net.messages import send_to_all
 from dbat.olc.genolc import save_all
-from dbat.structs import GameWorld, char_data
+from dbat.structs import GameWorld
 from dbat.systems.local_limits import run_autowiz
 from dbat.util.args import take_arg
 from dbat.util.formatting import str_format
@@ -39,7 +40,7 @@ __all__ = ["do_copyover", "do_dc", "do_lag", "do_saveall", "do_shutdown", "do_wi
 
 
 @ported("do_lag")
-def do_lag(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_lag(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
     if not arg or not arg2:
@@ -79,7 +80,7 @@ _SHUTDOWN_MODES = (
 
 
 @ported("do_shutdown")
-def do_shutdown(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_shutdown(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if subcmd != SCMD_SHUTDOWN:
         send_to_char(g, ch, "If you want to shut something down, say so!\r\n")
         return
@@ -100,7 +101,7 @@ def do_shutdown(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_copyover")
-def do_copyover(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_copyover(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """(c) 1996-97 Erwin S. Andreasen <erwin@pip.dknet.dk>"""
     arg, _ = take_arg(argument)
     if not arg:
@@ -152,7 +153,7 @@ def do_copyover(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_dc")
-def do_dc(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_dc(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
     num_to_dc = parse_int(arg)
     if not num_to_dc:
@@ -185,7 +186,7 @@ def do_dc(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> 
 
 
 @ported("do_wizlock")
-def do_wizlock(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_wizlock(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not arg:
@@ -224,7 +225,7 @@ def do_wizlock(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_saveall")
-def do_saveall(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_saveall(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_get_admlevel(ch) < ADMLVL_BUILDER:
         send_to_char(g, ch, "You are not holy enough to use this privelege.\n\r")
     else:
@@ -234,6 +235,6 @@ def do_saveall(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_wizupdate")
-def do_wizupdate(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_wizupdate(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     run_autowiz(g)
     send_to_char(g, ch, "Wizlists updated.\n\r")

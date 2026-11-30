@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from dbat.consts import MOB_ID_BASE, MOB_ID_MAX, OBJ_ID_BASE, OBJ_ID_MAX
+from dbat.entities import Character, Object
 from dbat.entities.accessors import char_by_id, obj_by_id
-from dbat.structs import GameWorld, char_data, obj_data
+from dbat.structs import GameWorld
 from dbat.util.log import mud_log
 
 __all__ = [
@@ -19,7 +20,7 @@ __all__ = [
 ]
 
 
-def char_register(g: GameWorld, ch: char_data) -> None:
+def char_register(g: GameWorld, ch: Character) -> None:
     """Never keep two entities under one id: the newcomer replaces the other, which can no longer be found."""
     id_ = ch.id
     if g.characters.add(id_, ch):
@@ -33,11 +34,11 @@ def char_register(g: GameWorld, ch: char_data) -> None:
     g.characters.add(id_, ch)
 
 
-def char_unregister(g: GameWorld, ch: char_data) -> None:
+def char_unregister(g: GameWorld, ch: Character) -> None:
     g.characters.remove(ch.id, ch)
 
 
-def obj_register(g: GameWorld, obj: obj_data) -> None:
+def obj_register(g: GameWorld, obj: Object) -> None:
     """Never keep two entities under one id: the newcomer replaces the other, which can no longer be found."""
     id_ = obj.id
     if g.objects.add(id_, obj):
@@ -51,7 +52,7 @@ def obj_register(g: GameWorld, obj: obj_data) -> None:
     g.objects.add(id_, obj)
 
 
-def obj_unregister(g: GameWorld, obj: obj_data) -> None:
+def obj_unregister(g: GameWorld, obj: Object) -> None:
     g.objects.remove(obj.id, obj)
 
 

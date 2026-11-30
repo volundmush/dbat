@@ -30,6 +30,7 @@ from dbat.db.etc.time_file import save_mud_time
 from dbat.db.house import House_save_all
 from dbat.db.objsave import Crash_crashsave, Crash_rentsave
 from dbat.db.players.pfile import load_char, save_char
+from dbat.entities import Character
 from dbat.entities.accessors import (
     char_get_in_room,
     char_get_load_room,
@@ -55,7 +56,7 @@ from dbat.net.connection import close_socket, init_descriptor, set_empty_account
 from dbat.net.nanny import enter_player_game
 from dbat.net.output import write_to_descriptor, write_to_output
 from dbat.olc.genolc import save_all
-from dbat.structs import GameWorld, char_data, descriptor_data, player_special_data, room_vnum
+from dbat.structs import GameWorld, descriptor_data, player_special_data, room_vnum
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import until_nul
@@ -123,7 +124,7 @@ def _copyover_recover_player(g: GameWorld, sock: int, name: str, host: str, load
     d.connected = CON_CLOSE
 
     # Now, find the pfile
-    ch = char_data()
+    ch = Character()
     clear_char(ch)
     ch.player_specials = player_special_data()
     ch.desc = d
@@ -198,7 +199,7 @@ def copyover_recover(g: GameWorld) -> None:
     _close_orphaned_sockets(g)
 
 
-def _copyover_player(d: descriptor_data) -> char_data | None:
+def _copyover_player(d: descriptor_data) -> Character | None:
     """Whoever a connection's player really is: someone switched into a mob is still themselves."""
     player = d.original if d.original is not None else d.character
     return player if player is not None and not char_is_npc(player) and desc_is_playing(d) else None

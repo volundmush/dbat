@@ -13,6 +13,7 @@ from dbat.consts import (
     AffFlag,
     act_to,
 )
+from dbat.entities import Character
 from dbat.entities.accessors import char_get_bonuses, char_get_charge, char_get_in_room, char_set_charge, char_set_wait
 from dbat.entities.character_utils import (
     char_get_skill,
@@ -28,7 +29,7 @@ from dbat.entities.room_utils import room_get_geffect, room_set_geffect
 from dbat.net.messages import act, act_msgs, act_target, send_to_room
 from dbat.races import Race
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data, obj_vnum
+from dbat.structs import GameWorld, obj_vnum
 from dbat.systems.combat import calc_critical, check_ruby, damtype, hurt
 from dbat.systems.techniques import tech_handle_burn
 from dbat.util.asserts import nn
@@ -474,25 +475,25 @@ DEATHBEAM = ki_attack(
 
 
 @ported("do_honoo")
-def do_honoo(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_honoo(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, HONOO)
 
 
 @ported("do_psyblast")
-def do_psyblast(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_psyblast(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, PSYCHIC_BLAST)
 
 
 @ported("do_sbc")
-def do_sbc(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_sbc(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, SPECIAL_BEAM_CANNON)
 
 
 @ported("do_kousengan")
-def do_kousengan(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_kousengan(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, KOUSENGAN)
 
 
 @ported("do_deathbeam")
-def do_deathbeam(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_deathbeam(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, DEATHBEAM)

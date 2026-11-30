@@ -15,6 +15,7 @@ from dbat.consts import (
     PlayerFlag,
     act_to,
 )
+from dbat.entities import Character, Object
 from dbat.entities.accessors import (
     char_get_practice_points,
     char_get_rp,
@@ -35,7 +36,7 @@ from dbat.entities.character_utils import (
 )
 from dbat.net.messages import act, act_target
 from dbat.races import SOFTCAP_FIXED, Race
-from dbat.structs import GameWorld, char_data, obj_data, transform_bonus
+from dbat.structs import GameWorld, transform_bonus
 from dbat.systems.transformations import base_form, oozaru_form
 from dbat.util.log import mud_log
 from dbat.util.match import partial_match
@@ -65,7 +66,7 @@ __all__ = [
 ]
 
 
-def set_height_and_weight_by_race(g: GameWorld, ch: char_data) -> None:
+def set_height_and_weight_by_race(g: GameWorld, ch: Character) -> None:
     """An NPC's height and weight, rolled for its race and sex."""
     if not char_is_npc(ch):
         return
@@ -82,7 +83,7 @@ def set_height_and_weight_by_race(g: GameWorld, ch: char_data) -> None:
     ch.weight = weight[sex] + mod
 
 
-def get_size(ch: char_data) -> int:
+def get_size(ch: Character) -> int:
     """ch's size, its race's if it has none of its own (which is then its own)."""
     if ch.size == SIZE_UNDEFINED:
         ch.size = ch.race.size
@@ -99,11 +100,11 @@ _TRANS_FLAGS = (
 )
 
 
-def _plr_flagged(ch: char_data, flag: PlayerFlag) -> bool:
+def _plr_flagged(ch: Character, flag: PlayerFlag) -> bool:
     return not char_is_npc(ch) and ch.player_specials is not None and flag in ch.player_specials.player_flags
 
 
-def race_current_trans_tier(ch: char_data) -> int:
+def race_current_trans_tier(ch: Character) -> int:
     for i, flag in enumerate(_TRANS_FLAGS):
         if _plr_flagged(ch, flag):
             return i + 1
@@ -220,7 +221,7 @@ android_trans_bonus = _table(
 )
 
 
-def race_current_form(g: GameWorld, ch: char_data) -> transform_bonus:
+def race_current_form(g: GameWorld, ch: Character) -> transform_bonus:
     """The form ch is in: its bonus, multiplier and drain."""
     if _plr_flagged(ch, PlayerFlag.OOZARU):
         return oozaru_form
@@ -246,7 +247,7 @@ def race_current_form(g: GameWorld, ch: char_data) -> transform_bonus:
     return table[tier]
 
 
-def invalid_race(ch: char_data, obj: obj_data) -> bool:
+def invalid_race(ch: Character, obj: Object) -> bool:
     """Whether obj is barred to ch's race, by its anti- and only- flags (never for an immortal)."""
     if ch.admlevel >= ADMLVL_IMMORT:
         return False
@@ -270,7 +271,7 @@ def invalid_race(ch: char_data, obj: obj_data) -> bool:
 # Each race's body parts, by wear position: 0 for a part it hasn't got (races.cpp)
 
 
-def racial_body_parts(ch: char_data) -> None:
+def racial_body_parts(ch: Character) -> None:
     for i in range(1, NUM_WEARS):
         if ch.race.body_parts[i]:
             char_body_set(ch, i, True)
@@ -281,7 +282,7 @@ def racial_body_parts(ch: char_data) -> None:
 _SOFT_CAP_FIXED = (500, 1500, 5000, 15000, 20000, 80000, 200000, 250000, 800000, 1500000)
 
 
-def _calc_tier(ch: char_data) -> int:
+def _calc_tier(ch: Character) -> int:
     """(character_utils.cpp's calcTier())"""
 
     tier = ch.level // 10
@@ -290,13 +291,13 @@ def _calc_tier(ch: char_data) -> int:
     return min(max(tier, 0), 9)
 
 
-def calc_soft_cap(ch: char_data) -> int:
+def calc_soft_cap(ch: Character) -> int:
     """(character_utils.cpp)"""
 
     return ch.level * ch.race.soft_caps(ch)[_calc_tier(ch)]
 
 
-def bring_to_cap(ch: char_data) -> None:
+def bring_to_cap(ch: Character) -> None:
     """(commands/other/training.cpp)"""
     from dbat.entities.accessors import getBaseKI, getBasePL, getBaseST
     from dbat.entities.character_utils import gainBaseKI, gainBasePL, gainBaseST
@@ -312,7 +313,7 @@ def bring_to_cap(ch: char_data) -> None:
             gainBaseST(ch, cap - getBaseST(ch) - 1, p_trans)
 
 
-def wield_type(chsize: int, weap: obj_data) -> int:
+def wield_type(chsize: int, weap: Object) -> int:
     """How one of chsize holds weap: light, one-handed or two-handed."""
     from dbat import consts as c
     from dbat.util.log import mud_log
@@ -329,7 +330,7 @@ def wield_type(chsize: int, weap: obj_data) -> int:
     return c.WIELD_NONE
 
 
-def race_check_can_transform(g: GameWorld, ch: char_data) -> bool:
+def race_check_can_transform(g: GameWorld, ch: Character) -> bool:
     """Whether ch can transform just now (not as an oozaru, nor in kaioken), telling them why not."""
     # No point checking for Saiyan/Halfbreed because it's just as expensive to check for the Oozaru flag.
     if _plr_flagged(ch, PlayerFlag.OOZARU):
@@ -348,7 +349,7 @@ def race_flag_to_tier(flag: PlayerFlag | None) -> int:
     return _TRANS_FLAGS.index(flag) + 1
 
 
-def race_find_form(ch: char_data, arg: str) -> transform_bonus | None:
+def race_find_form(ch: Character, arg: str) -> transform_bonus | None:
     """The form of ch's race named arg (all zeroes for a race with names but no table), or None."""
     table = ch.race.trans_table(ch)
     for name, tier in ch.race.form_names(ch):
@@ -357,7 +358,7 @@ def race_find_form(ch: char_data, arg: str) -> transform_bonus | None:
     return None
 
 
-def race_check_trans_unlock(g: GameWorld, ch: char_data, tier: int) -> bool:
+def race_check_trans_unlock(g: GameWorld, ch: Character, tier: int) -> bool:
     """Whether ch has (or now pays for) the form of tier, telling them what it costs or lacks."""
     problem = ch.race.unlock_problem(ch, tier)  # a requirement that isn't paid
     if problem:
@@ -390,12 +391,12 @@ def race_check_trans_unlock(g: GameWorld, ch: char_data, tier: int) -> bool:
     return True
 
 
-def _bpl_req(ch: char_data, tier: int) -> str:
+def _bpl_req(ch: Character, tier: int) -> str:
     """A form's base PL requirement as race_display_forms() shows it: hidden until ch is within three quarters."""
     return add_commas(trans_req(ch, tier)) if getBasePL(ch) >= trans_req(ch, tier) * 0.75 else "??????????"
 
 
-def race_display_forms(g: GameWorld, ch: char_data) -> None:
+def race_display_forms(g: GameWorld, ch: Character) -> None:
     """'transform' alone: ch's forms with their base PL requirements."""
     menu = ch.race.forms(ch)
     if menu is None:
@@ -408,7 +409,7 @@ def race_display_forms(g: GameWorld, ch: char_data) -> None:
     send_to_char(g, ch, menu.divider)
 
 
-def race_display_trans_req(g: GameWorld, ch: char_data) -> None:
+def race_display_trans_req(g: GameWorld, ch: Character) -> None:
     _sw1 = char_get_transclass(ch)
     if _sw1 == 1:
         send_to_char(g, ch, "\r\n@RYou have @rterrible@R transformation BPL Requirements.@n\r\n")
@@ -418,7 +419,7 @@ def race_display_trans_req(g: GameWorld, ch: char_data) -> None:
         send_to_char(g, ch, "\r\n@GYou have @gGREAT@G transformation BPL Requirements.@n\r\n")
 
 
-def race_echo_transform(g: GameWorld, ch: char_data, tier: int) -> None:
+def race_echo_transform(g: GameWorld, ch: Character, tier: int) -> None:
     """Tells ch and the room about ch transforming to tier."""
     echo = ch.race.transform_echo(ch, tier)
     if echo is None:
@@ -433,7 +434,7 @@ def race_echo_transform(g: GameWorld, ch: char_data, tier: int) -> None:
     act(g, echo[1], True, ch, None, None, act_target(act_to.room))
 
 
-def race_echo_revert(g: GameWorld, ch: char_data, tier: int) -> None:
+def race_echo_revert(g: GameWorld, ch: Character, tier: int) -> None:
     """Tells ch and the room about ch reverting from tier (nothing for a race whose forms say nothing)."""
     echo = ch.race.revert_echo(ch, tier)
     if echo is not None:

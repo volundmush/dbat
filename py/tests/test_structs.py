@@ -7,13 +7,16 @@ import dataclasses
 
 import pytest
 
+import dbat.entities as entities
 import dbat.structs as structs
 from dbat.consts import ExitFlag
 from dbat.entities.game_world import game_world_create
 from dbat.registry import id_list, id_table, vnum_table
 from dbat.vnum import obj_vnum, room_vnum
 
-ALL = [c for n in structs.__all__ if isinstance(c := getattr(structs, n), type)]
+ALL = [c for n in structs.__all__ if isinstance(c := getattr(structs, n), type)] + [
+    getattr(entities, n) for n in entities.__all__
+]
 
 
 def mutable(x: object) -> bool:
@@ -40,7 +43,7 @@ def test_defaults_are_the_cplusplus() -> None:
     exit_ = structs.room_direction_data()
     assert exit_.key == obj_vnum(0) and exit_.to_room == room_vnum(0) and exit_.failroom == room_vnum(0)
     assert type(exit_.exit_info) is ExitFlag and not exit_.exit_info
-    obj = structs.obj_data()
+    obj = entities.Object()
     assert obj.value == [0] * 16 and len(obj.affected) == 6
     assert structs.account().pass_ == ""
 
@@ -53,7 +56,7 @@ def test_game_world_create() -> None:
 
 
 def test_vnum_table_order() -> None:
-    t = vnum_table[room_vnum, structs.room_data](structs.room_data)
+    t = vnum_table[room_vnum, entities.Room](entities.Room)
     for n in (3001, 5, 900):
         t.emplace(room_vnum(n)).number = room_vnum(n)
     assert [r.number for r in t.all()] == [room_vnum(5), room_vnum(900), room_vnum(3001)]

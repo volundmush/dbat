@@ -28,10 +28,11 @@ from dbat.consts import (
     RoomFlag,
     act_to,
 )
+from dbat.entities import Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_of
 from dbat.races import Race
-from dbat.structs import id_list, mob_vnum, obj_data, obj_vnum, player_special_data, room_vnum
+from dbat.structs import id_list, mob_vnum, obj_vnum, player_special_data, room_vnum
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -117,7 +118,8 @@ lazy from dbat.systems.local_limits import gain_exp
 lazy from dbat.systems.search import get_char_room, get_obj_in_list_vis, get_player_vis, search_target
 
 if TYPE_CHECKING:
-    from dbat.structs import GameWorld, char_data
+    from dbat.entities import Character
+    from dbat.structs import GameWorld
 
 __all__ = [
     "SPECIAL",
@@ -136,8 +138,8 @@ __all__ = [
     "shop_keeper",
 ]
 
-# SPECIAL(name): bool name(GameWorld *g, char_data *ch, void *me, int cmd, std::string_view argument)
-type SPECIAL = Callable[[GameWorld, char_data, object, int, str], bool]
+# SPECIAL(name): bool name(GameWorld *g, Character *ch, void *me, int cmd, std::string_view argument)
+type SPECIAL = Callable[[GameWorld, Character, object, int, str], bool]
 
 
 def _cmd_is(g: GameWorld, cmd: int, name: str) -> bool:
@@ -150,7 +152,7 @@ def _cmd_is(g: GameWorld, cmd: int, name: str) -> bool:
 # ********************************************************************
 
 
-def dump(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) -> bool:
+def dump(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) -> bool:
     while (k := first_obj(g, room_contents_slot(g, char_get_in_room(ch)) or id_list())) is not None:
         act(g, "$p vanishes in a puff of smoke!", False, None, k, None, act_target(act_to.room))
         extract_obj(g, k)
@@ -206,11 +208,11 @@ def check_mob_in_room(g: GameWorld, mob: mob_vnum, room: room_vnum | None) -> bo
     return found
 
 
-def _pet_price(pet: char_data) -> int:
+def _pet_price(pet: Character) -> int:
     return char_get_level(pet) * 300
 
 
-def pet_shops(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) -> bool:
+def pet_shops(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) -> bool:
     # The pets wait in the room after this one.
     here = char_get_in_room(ch)
     following = g.rooms.after(here if here is not None else room_vnum(-1))  # nowhere, as -1: before every room
@@ -266,7 +268,7 @@ def _plural(n: int) -> str:
     return "s" if n > 1 else ""
 
 
-def _scouter_news(g: GameWorld, ch: char_data, text: str) -> None:
+def _scouter_news(g: GameWorld, ch: Character, text: str) -> None:
     """text to everyone else playing who wears a scouter."""
     for d in each_desc(g):
         if d.connected != CON_PLAYING or char_is_npc(nn(d.character)):
@@ -277,7 +279,7 @@ def _scouter_news(g: GameWorld, ch: char_data, text: str) -> None:
             send_to_char(g, nn(d.character), text)
 
 
-def auction(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) -> bool:
+def auction(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) -> bool:
     found = False
     auct_room = room_vnum(80)  # Gross.
 
@@ -353,7 +355,7 @@ def auction(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) ->
                                  obj_get_short_description(obj))  # fmt: skip
 
             if not founded:
-                vict = char_data()
+                vict = Character()
                 clear_char(vict)
                 vict.player_specials = player_special_data()
                 player_i = load_char(g, obj_get_auctname(obj), vict)
@@ -425,9 +427,9 @@ def auction(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) ->
 # ********************************************************************
 
 
-def _last_in_room(g: GameWorld, ch: char_data, vnum: int) -> obj_data | None:
+def _last_in_room(g: GameWorld, ch: Character, vnum: int) -> Object | None:
     """The last object of that vnum lying in ch's room."""
-    found: obj_data | None = None
+    found: Object | None = None
     for i in room_contents(g, char_get_in_room(ch)):
         if obj_get_vnum(g, i) == obj_vnum(vnum):
             found = i
@@ -437,7 +439,7 @@ def _last_in_room(g: GameWorld, ch: char_data, vnum: int) -> obj_data | None:
 _HTANK_HELP = "@WHealing Tank Commands:\r\nhtank [ enter | exit | check ]@n"
 
 
-def healtank(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) -> bool:
+def healtank(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) -> bool:
     arg, _ = take_arg(argument)
     htank = _last_in_room(g, ch, 65)
 
@@ -528,7 +530,7 @@ _AUGMENTS = (
 )  # fmt: skip
 
 
-def augmenter(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) -> bool:
+def augmenter(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) -> bool:
     """This controls stat augmenter functions."""
     arg, _ = take_arg(argument)
 
@@ -580,7 +582,7 @@ _GRAVITY_HUM = "It hums for a moment\r\nbefore you feel the pressure on your bod
 _GRAVITY_ROOM = "@W$n@w pushes some buttons on the gravity generator, and you feel a change in pressure on your body.@n"
 
 
-def _gravity_set(g: GameWorld, ch: char_data, obj: obj_data, how: str, gravity: int, weight: int, aura: bool) -> None:
+def _gravity_set(g: GameWorld, ch: Character, obj: Object, how: str, gravity: int, weight: int, aura: bool) -> None:
     send_to_char(g, ch, "You punch in " + how + " gravity on the generator. " + _GRAVITY_HUM)
     act(g, _GRAVITY_ROOM, True, ch, None, None, act_target(act_to.room))
     room = char_get_in_room(ch)
@@ -591,7 +593,7 @@ def _gravity_set(g: GameWorld, ch: char_data, obj: obj_data, how: str, gravity: 
     obj_set_weight(obj, weight)
 
 
-def gravity(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) -> bool:
+def gravity(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) -> bool:
     """This controls gravity generator functions."""
     arg, _ = take_arg(argument)
     found = _last_in_room(g, ch, 11)
@@ -639,7 +641,7 @@ def gravity(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) ->
     return True
 
 
-def bank(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) -> bool:
+def bank(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) -> bool:
     num = 0
     obj = _last_in_room(g, ch, 3034)  # an ATM here, if any: this also runs for a carried cashcard
     broken = obj is not None and has_flag(obj, ExtraFlag.BROKEN)
@@ -673,7 +675,7 @@ def bank(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) -> bo
             return True
         vict = get_player_vis(g, ch, search_target(arg2), FindFlag.CHAR_WORLD)
         if vict is None:
-            vict = char_data()
+            vict = Character()
             clear_char(vict)
             vict.player_specials = player_special_data()
             name = rIntro(ch, arg2)
@@ -767,18 +769,18 @@ def bank(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) -> bo
     return False
 
 
-def postmaster(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) -> bool:
+def postmaster(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) -> bool:
     """(mail.cpp) The postmaster: mail, check, receive (dbat.db.mail does them)."""
     from dbat.db.mail import postmaster as _postmaster
 
     return _postmaster(g, ch, me, cmd, argument)
 
 
-def shop_keeper(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) -> bool:
+def shop_keeper(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) -> bool:
     """(shop.cpp) A shopkeeper's commands: buying, selling, valuing, listing, appraising, and stealing (systems.shop
     does them)."""
+    from dbat.entities import Character as _char_data
     from dbat.entities.character_utils import char_is_awake
-    from dbat.structs import char_data as _char_data
 
     keeper = me
     assert isinstance(keeper, _char_data)
@@ -800,10 +802,10 @@ def shop_keeper(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str
     return shop_command(g, ch, keeper, shop, cmd, argument)
 
 
-def guild(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) -> bool:
+def guild(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) -> bool:
     """(guild.cpp) A guildmaster's commands: practice, gain, forget, study, grand (systems.guild does them)."""
+    from dbat.entities import Character as _char_data
     from dbat.entities.character_utils import char_is_awake
-    from dbat.structs import char_data as _char_data
 
     keeper = me
     assert isinstance(keeper, _char_data)
@@ -820,7 +822,7 @@ def guild(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) -> b
     return guild_command(g, ch, keeper, guild_nr, cmd, argument)
 
 
-def npc_steal(g: GameWorld, ch: char_data, victim: char_data) -> None:
+def npc_steal(g: GameWorld, ch: Character, victim: Character) -> None:
     if char_is_npc(victim):
         return
     if char_is_npc(ch):

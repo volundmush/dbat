@@ -22,9 +22,10 @@ from dbat.consts import (
     SL_WLD,
     SL_ZON,
 )
+from dbat.entities import Character, Zone
 from dbat.entities.character_utils import find_zone, send_to_char
 from dbat.net.output import write_to_output
-from dbat.structs import GameWorld, char_data, descriptor_data, save_list_data, zone_data
+from dbat.structs import GameWorld, descriptor_data, save_list_data
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
@@ -53,7 +54,7 @@ def flag_letters(bits: int) -> str:
     return out or "0"
 
 
-def genolc_zone_bottom(g: GameWorld, zone: zone_data) -> int:
+def genolc_zone_bottom(g: GameWorld, zone: Zone) -> int:
     return zone.bot
 
 
@@ -105,7 +106,7 @@ def npc_msg_format_problem(msg: str, allow_int: bool) -> str | None:
     return None
 
 
-def can_edit_zone(g: GameWorld, ch: char_data, rnum: zone_data | None) -> bool:
+def can_edit_zone(g: GameWorld, ch: Character, rnum: Zone | None) -> bool:
     """(oasis.cpp) Whether ch may edit the zone: a high enough admin, one of its builders, or its assigned builder."""
     from dbat.entities.accessors import char_get_olc_zone
     from dbat.entities.character_utils import char_get_name, char_is_npc
@@ -135,7 +136,7 @@ def text_or_undefined(text: str) -> str:
     return text if text else "undefined"
 
 
-def _save_types() -> dict[int, tuple[Callable[[GameWorld, zone_data | None], bool] | None, str]]:
+def _save_types() -> dict[int, tuple[Callable[[GameWorld, Zone | None], bool] | None, str]]:
     """Each kind of save, by its SL_ number: (what writes it, if anything can, and what it's called)."""
     from dbat.db.world.guilds import save_guilds
     from dbat.db.world.mobiles import save_mobiles
@@ -189,7 +190,7 @@ def add_to_save_list(g: GameWorld, zone: zone_vnum | None, type_: int) -> bool:
     return True
 
 
-def do_show_save_list(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_show_save_list(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if not g.save_list:
         send_to_char(g, ch, "All world files are up to date.\r\n")
         return

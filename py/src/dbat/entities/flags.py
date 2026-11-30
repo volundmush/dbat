@@ -27,12 +27,13 @@ from dbat.consts import (
     WearFlag,
     ZoneFlag,
 )
+from dbat.entities import Character, Object, Room, Zone
 from dbat.flags import GameFlag
-from dbat.structs import char_data, obj_data, room_data, room_direction_data, zone_data
+from dbat.structs import room_direction_data
 
 __all__ = ["Entity", "has_flag", "set_flag", "toggle_flag"]
 
-type Entity = char_data | obj_data | room_data | room_direction_data | zone_data
+type Entity = Character | Object | Room | room_direction_data | Zone
 
 
 class _Field(Protocol):
@@ -61,14 +62,14 @@ class _Attr:
 class _PlayerFlags:
     """A player's flags; an NPC has none (and nothing is logged)."""
 
-    def has(self, ch: char_data, flag: PlayerFlag) -> bool:
+    def has(self, ch: Character, flag: PlayerFlag) -> bool:
         return ch.player_specials is not None and flag in ch.player_specials.player_flags
 
-    def set(self, ch: char_data, flag: PlayerFlag, on: bool) -> None:
+    def set(self, ch: Character, flag: PlayerFlag, on: bool) -> None:
         if ch.player_specials is not None:
             ch.player_specials.player_flags = ch.player_specials.player_flags.with_flag(flag, on)
 
-    def toggle(self, ch: char_data, flag: PlayerFlag) -> bool:
+    def toggle(self, ch: Character, flag: PlayerFlag) -> bool:
         if ch.player_specials is None:
             return False
         ch.player_specials.player_flags ^= flag
@@ -78,16 +79,16 @@ class _PlayerFlags:
 class _Prefs:
     """A player's preferences; asking an NPC's logs it (once a call), reads none and loses what's written."""
 
-    def has(self, ch: char_data, flag: PrefFlag) -> bool:
+    def has(self, ch: Character, flag: PrefFlag) -> bool:
         ps = _ps(ch, "pref")
         return ps is not None and flag in ps.pref
 
-    def set(self, ch: char_data, flag: PrefFlag, on: bool) -> None:
+    def set(self, ch: Character, flag: PrefFlag, on: bool) -> None:
         ps = _ps(ch, "pref")
         if ps is not None:
             ps.pref = ps.pref.with_flag(flag, on)
 
-    def toggle(self, ch: char_data, flag: PrefFlag) -> bool:
+    def toggle(self, ch: Character, flag: PrefFlag) -> bool:
         ps = _ps(ch, "pref")
         pref = (ps.pref if ps is not None else PrefFlag(0)) ^ flag
         if ps is not None:
@@ -99,12 +100,12 @@ class _MobFlags:
     """An NPC's mob flags; a player has none, but setting ISNPC on one writes player_flags' bit of that number (quirk:
     they were one bit of act once; nothing sets it on a player today)."""
 
-    def has(self, ch: char_data, flag: MobFlag) -> bool:
+    def has(self, ch: Character, flag: MobFlag) -> bool:
         from dbat.entities.character_utils import char_is_npc
 
         return char_is_npc(ch) and flag in ch.mob_flags
 
-    def set(self, ch: char_data, flag: MobFlag, on: bool) -> None:
+    def set(self, ch: Character, flag: MobFlag, on: bool) -> None:
         from dbat.entities.character_utils import char_is_npc
 
         if char_is_npc(ch):
@@ -112,7 +113,7 @@ class _MobFlags:
         elif flag is MobFlag.ISNPC and ch.player_specials is not None:
             ch.player_specials.player_flags = ch.player_specials.player_flags.with_bit(MobFlag.ISNPC.bit, on)
 
-    def toggle(self, ch: char_data, flag: MobFlag) -> bool:
+    def toggle(self, ch: Character, flag: MobFlag) -> bool:
         self.set(ch, flag, not self.has(ch, flag))
         return self.has(ch, flag)
 
@@ -120,18 +121,18 @@ class _MobFlags:
 class _ContainerFlags:
     """A container's flags, kept in its value array."""
 
-    def has(self, obj: obj_data, flag: ContainerFlag) -> bool:
+    def has(self, obj: Object, flag: ContainerFlag) -> bool:
         from dbat.entities.object_utils import obj_container_flags
 
         return flag in obj_container_flags(obj)
 
-    def set(self, obj: obj_data, flag: ContainerFlag, on: bool) -> None:
+    def set(self, obj: Object, flag: ContainerFlag, on: bool) -> None:
         from dbat.entities.object_utils import obj_container_flags
         from dbat.entities.relocate import obj_set_container_flags
 
         obj_set_container_flags(obj, obj_container_flags(obj).with_flag(flag, on))
 
-    def toggle(self, obj: obj_data, flag: ContainerFlag) -> bool:
+    def toggle(self, obj: Object, flag: ContainerFlag) -> bool:
         from dbat.entities.object_utils import obj_container_flags
         from dbat.entities.relocate import obj_set_container_flags
 
@@ -140,25 +141,25 @@ class _ContainerFlags:
         return flag in flags
 
 
-def _ps(ch: char_data, field: str) -> Any:
+def _ps(ch: Character, field: str) -> Any:
     from dbat.entities.accessors import ps_or_log
 
     return ps_or_log(ch, field)
 
 
 _FIELDS: dict[tuple[type, type[GameFlag]], _Field] = {
-    (char_data, AffFlag): _Attr("affected_by"),
-    (char_data, AdminFlag): _Attr("admflags"),
-    (char_data, PlayerFlag): _PlayerFlags(),
-    (char_data, PrefFlag): _Prefs(),
-    (char_data, MobFlag): _MobFlags(),
-    (obj_data, AffFlag): _Attr("bitvector"),
-    (obj_data, ExtraFlag): _Attr("extra_flags"),
-    (obj_data, WearFlag): _Attr("wear_flags"),
-    (obj_data, ContainerFlag): _ContainerFlags(),
-    (room_data, RoomFlag): _Attr("room_flags"),
+    (Character, AffFlag): _Attr("affected_by"),
+    (Character, AdminFlag): _Attr("admflags"),
+    (Character, PlayerFlag): _PlayerFlags(),
+    (Character, PrefFlag): _Prefs(),
+    (Character, MobFlag): _MobFlags(),
+    (Object, AffFlag): _Attr("bitvector"),
+    (Object, ExtraFlag): _Attr("extra_flags"),
+    (Object, WearFlag): _Attr("wear_flags"),
+    (Object, ContainerFlag): _ContainerFlags(),
+    (Room, RoomFlag): _Attr("room_flags"),
     (room_direction_data, ExitFlag): _Attr("exit_info"),
-    (zone_data, ZoneFlag): _Attr("zone_flags"),
+    (Zone, ZoneFlag): _Attr("zone_flags"),
 }
 
 

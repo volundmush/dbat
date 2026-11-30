@@ -118,6 +118,7 @@ from dbat.db.players.pfile import load_char
 from dbat.dg import dg_find
 from dbat.dg.dg_scripts import find_trigger
 from dbat.dg.dg_wizcmd import do_sstat_character, do_sstat_object, do_sstat_room, find_uid_name
+from dbat.entities import Character, Object, Room, Zone
 from dbat.entities.accessors import (
     char_affects,
     char_by_id,
@@ -270,17 +271,13 @@ from dbat.olc.oasis_list import print_zone
 from dbat.skills import UNUSED_LABEL, label_of
 from dbat.structs import (
     GameWorld,
-    char_data,
     extra_descr_data,
     id_list,
     mob_vnum,
-    obj_data,
     obj_vnum,
     player_special_data,
-    room_data,
     room_vnum,
     trig_vnum,
-    zone_data,
     zone_vnum,
 )
 from dbat.systems.class_ import ability_mod_value, class_desc_str
@@ -333,24 +330,24 @@ def _yesno(a: int) -> str:
     return "YES" if a else "NO"
 
 
-def _next_char_in_room(g: GameWorld, room: room_data, k: char_data) -> bool:
+def _next_char_in_room(g: GameWorld, room: Room, k: Character) -> bool:
     """Whether someone follows k among the people in its room, as char_next_in_room() finds them."""
     nxt = room.people.after(k.id)
     return nxt != 0 and char_by_id(g, nxt) is not None
 
 
-def _next_obj_in(g: GameWorld, lst: id_list, j: obj_data) -> bool:
+def _next_obj_in(g: GameWorld, lst: id_list, j: Object) -> bool:
     """Whether something follows j in the list it's in, as obj_next_in_list() finds it."""
     nxt = lst.after(j.id)
     return nxt != 0 and obj_by_id(g, nxt) is not None
 
 
 @ported("do_finddoor")
-def do_finddoor(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_finddoor(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """finds the door(s) that a key goes to"""
     num = 0
     vnum: obj_vnum | None = None
-    obj: obj_data | None = None
+    obj: Object | None = None
 
     arg, _ = take_arg(argument)
 
@@ -388,7 +385,7 @@ def do_finddoor(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 
 
 # What vnum lists, by the word for it: every kind the word abbreviates is listed
-_VNUM_KINDS: tuple[tuple[str, Callable[[GameWorld, str, char_data], int], str], ...] = (
+_VNUM_KINDS: tuple[tuple[str, Callable[[GameWorld, str, Character], int], str], ...] = (
     ("mob", vnum_mobile, "No mobiles by that name.\r\n"),
     ("obj", vnum_object, "No objects by that name.\r\n"),
     ("mat", vnum_material, "No materials by that name.\r\n"),
@@ -398,7 +395,7 @@ _VNUM_KINDS: tuple[tuple[str, Callable[[GameWorld, str, char_data], int], str], 
 
 
 @ported("do_vnum")
-def do_vnum(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_vnum(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     kind, rest = take_word(argument)
     name = skip_spaces(rest)
 
@@ -419,7 +416,7 @@ def _trigger_target(arg1: int) -> str:
     )
 
 
-def _list_zone_commands_room(g: GameWorld, ch: char_data, rvnum: room_vnum) -> None:
+def _list_zone_commands_room(g: GameWorld, ch: Character, rvnum: room_vnum) -> None:
     zrnum = find_zone_by_thing(g, rvnum)
     rrnum: room_vnum | None = rvnum
     cmd_room: room_vnum | None = None
@@ -484,7 +481,7 @@ def _list_zone_commands_room(g: GameWorld, ch: char_data, rvnum: room_vnum) -> N
         send_to_char(g, ch, "None!\r\n")
 
 
-def _do_stat_room(g: GameWorld, ch: char_data) -> None:
+def _do_stat_room(g: GameWorld, ch: Character) -> None:
     rm = nn(room_of(g, char_get_in_room(ch)))
 
     send_to_char(g, ch, "Room name: @c{}@n\r\n", rm.name)
@@ -558,7 +555,7 @@ def _do_stat_room(g: GameWorld, ch: char_data) -> None:
     _list_zone_commands_room(g, ch, rm.number)
 
 
-def _do_stat_object(g: GameWorld, ch: char_data, j: obj_data) -> None:
+def _do_stat_object(g: GameWorld, ch: Character, j: Object) -> None:
     vnum = raw_or_none(obj_get_vnum(g, j))  # printed: -1 for one with no prototype
     if obj_get_lload(j) > 0:
         send_to_char(g, ch, "LOADED DROPPED: [{}]\r\n", asctime_text(obj_get_lload(j)))
@@ -729,7 +726,7 @@ def _do_stat_object(g: GameWorld, ch: char_data, j: obj_data) -> None:
     do_sstat_object(g, ch, j)
 
 
-def _do_stat_character(g: GameWorld, ch: char_data, k: char_data) -> None:
+def _do_stat_character(g: GameWorld, ch: Character, k: Character) -> None:
     found = 0
 
     if char_is_npc(k):
@@ -945,7 +942,7 @@ def _do_stat_character(g: GameWorld, ch: char_data, k: char_data) -> None:
 
 
 @ported("do_varstat")
-def do_varstat(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_varstat(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_WORLD)
@@ -970,35 +967,35 @@ def do_varstat(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 
 
 # stat <kind> <name>, kind by kind
-def _stat_mob(g: GameWorld, ch: char_data, name: str) -> None:
+def _stat_mob(g: GameWorld, ch: Character, name: str) -> None:
     if not name:
         send_to_char(g, ch, "Stats on which mobile?\r\n")
         return
     found = find_char(g, ch, search_target(name), FindFlag.CHAR_WORLD, "No such mobile around.\r\n")
     if not reject(found, g, ch):
-        assert isinstance(found, char_data)
+        assert isinstance(found, Character)
         _do_stat_character(g, ch, found)
 
 
-def _stat_player(g: GameWorld, ch: char_data, name: str) -> None:
+def _stat_player(g: GameWorld, ch: Character, name: str) -> None:
     if not name:
         send_to_char(g, ch, "Stats on which player?\r\n")
         return
     found = find_player(g, ch, search_target(name), FindFlag.CHAR_WORLD, "No such player around.\r\n")
     if not reject(found, g, ch):
-        assert isinstance(found, char_data)
+        assert isinstance(found, Character)
         _do_stat_character(g, ch, found)
 
 
-def _new_player_specials() -> char_data:
+def _new_player_specials() -> Character:
     """A blank character with player specials, for load_char()."""
-    victim = char_data()
+    victim = Character()
     clear_char(victim)
     victim.player_specials = player_special_data()
     return victim
 
 
-def _stat_file(g: GameWorld, ch: char_data, name: str) -> None:
+def _stat_file(g: GameWorld, ch: Character, name: str) -> None:
     if not name:
         send_to_char(g, ch, "Stats on which player?\r\n")
         return
@@ -1019,7 +1016,7 @@ def _stat_file(g: GameWorld, ch: char_data, name: str) -> None:
     extract_char_final(g, victim)
 
 
-def _stat_object(g: GameWorld, ch: char_data, name: str) -> None:
+def _stat_object(g: GameWorld, ch: Character, name: str) -> None:
     if not name:
         send_to_char(g, ch, "Stats on which object?\r\n")
         return
@@ -1030,18 +1027,18 @@ def _stat_object(g: GameWorld, ch: char_data, name: str) -> None:
         send_to_char(g, ch, "No such object around.\r\n")
 
 
-def _stat_zone(g: GameWorld, ch: char_data, name: str) -> None:
+def _stat_zone(g: GameWorld, ch: Character, name: str) -> None:
     if not name:
         send_to_char(g, ch, "Stats on which zone?\r\n")
     else:
         print_zone(g, ch, zone_vnum(parse_int(name)))
 
 
-def _stat_room(g: GameWorld, ch: char_data, name: str) -> None:
+def _stat_room(g: GameWorld, ch: Character, name: str) -> None:
     _do_stat_room(g, ch)
 
 
-def _stat_anything(g: GameWorld, ch: char_data, name: str) -> None:
+def _stat_anything(g: GameWorld, ch: Character, name: str) -> None:
     """Anything by that name: worn, carried, here, then anywhere"""
     t = search_target(name)
     t.number = get_number(t)
@@ -1062,14 +1059,14 @@ def _stat_anything(g: GameWorld, ch: char_data, name: str) -> None:
         send_to_char(g, ch, "Nothing around by that name.\r\n")
 
 
-_STAT_KINDS: tuple[tuple[str, Callable[[GameWorld, char_data, str], None]], ...] = (
+_STAT_KINDS: tuple[tuple[str, Callable[[GameWorld, Character, str], None]], ...] = (
     ("room", _stat_room), ("mob", _stat_mob), ("player", _stat_player), ("file", _stat_file), ("object", _stat_object),
     ("zone", _stat_zone),
 )  # fmt: skip
 
 
 @ported("do_stat")
-def do_stat(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_stat(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     kind, rest = take_word(argument)
     name = skip_spaces(rest)
 
@@ -1084,7 +1081,7 @@ def do_stat(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_vstat")
-def do_vstat(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_vstat(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     buf, rest = take_arg(argument)
     buf2, _ = take_arg(rest)
 
@@ -1117,7 +1114,7 @@ def do_vstat(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_date")
-def do_date(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_date(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if subcmd == SCMD_DATE:
         send_to_char(g, ch, "Current machine time: {}\r\n", asctime_text(game_now(g)))
         return
@@ -1129,7 +1126,7 @@ def do_date(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_last")
-def do_last(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_last(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
     if not arg:
         send_to_char(g, ch, "For whom do you wish to search?\r\n")
@@ -1149,7 +1146,7 @@ def do_last(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     free_char(g, vict)  # refused or not
 
 
-def _zone_summary(g: GameWorld, zone: zone_data, listall: bool) -> str:
+def _zone_summary(g: GameWorld, zone: Zone, listall: bool) -> str:
     """single zone printing fn used by "show zone" so it's not repeated in the code 3 times ... -je, 4/6/93"""
     if listall:
         text = str_format("{:>3d} {:<30.30} By: {:<10.10} Age: {:>3d}; Reset: {:>3d} ({:>1d}); Range: {:>5d}-{:>5d}\r\n",
@@ -1174,7 +1171,7 @@ def _zone_summary(g: GameWorld, zone: zone_data, listall: bool) -> str:
                       printf_width(zone.name, count_color_chars(zone.name) + 30, True), zone.builders, zone.bot, zone.top)  # fmt: skip
 
 
-def _show_zones(g: GameWorld, ch: char_data, value: str) -> None:
+def _show_zones(g: GameWorld, ch: Character, value: str) -> None:
     buf = ""
     if value == ".":
         buf = _zone_summary(g, nn(room_get_zone(g, char_get_in_room(ch))), True)
@@ -1190,7 +1187,7 @@ def _show_zones(g: GameWorld, ch: char_data, value: str) -> None:
     send_to_char(g, ch, buf)
 
 
-def _show_player(g: GameWorld, ch: char_data, value: str) -> None:
+def _show_player(g: GameWorld, ch: Character, value: str) -> None:
     if not value:
         send_to_char(g, ch, "A name would help.\r\n")
         return
@@ -1212,14 +1209,14 @@ def _show_player(g: GameWorld, ch: char_data, value: str) -> None:
     free_char(g, vict)
 
 
-def _show_rent(g: GameWorld, ch: char_data, value: str) -> None:
+def _show_rent(g: GameWorld, ch: Character, value: str) -> None:
     if not value:
         send_to_char(g, ch, "A name would help.\r\n")
         return
     Crash_listrent(g, ch, value)
 
 
-def _show_stats(g: GameWorld, ch: char_data, value: str) -> None:
+def _show_stats(g: GameWorld, ch: Character, value: str) -> None:
     players = connected = mobiles = 0
     for tch in each_char(g):
         if char_is_npc(tch):
@@ -1236,7 +1233,7 @@ def _show_stats(g: GameWorld, ch: char_data, value: str) -> None:
                  add_commas(g.mob_specials_used), add_commas(g.number_of_assassins), g.SELFISHMETER)  # fmt: skip
 
 
-def _show_errors(g: GameWorld, ch: char_data, value: str) -> None:
+def _show_errors(g: GameWorld, ch: Character, value: str) -> None:
     buf = "Errant Rooms\r\n------------\r\n"
     k = 0
     for r in g.rooms.vnums():
@@ -1268,8 +1265,8 @@ def _show_errors(g: GameWorld, ch: char_data, value: str) -> None:
     send_to_char(g, ch, buf)
 
 
-def _show_flagged_rooms(title: str, flag: RoomFlag) -> Callable[[GameWorld, char_data, str], None]:
-    def show(g: GameWorld, ch: char_data, value: str) -> None:
+def _show_flagged_rooms(title: str, flag: RoomFlag) -> Callable[[GameWorld, Character, str], None]:
+    def show(g: GameWorld, ch: Character, value: str) -> None:
         buf = title
         count = 0
         for r in g.rooms.vnums():
@@ -1281,11 +1278,11 @@ def _show_flagged_rooms(title: str, flag: RoomFlag) -> Callable[[GameWorld, char
     return show
 
 
-def _show_houses(g: GameWorld, ch: char_data, value: str) -> None:
+def _show_houses(g: GameWorld, ch: Character, value: str) -> None:
     hcontrol_list_houses(g, ch)
 
 
-def _show_snoop(g: GameWorld, ch: char_data, value: str) -> None:
+def _show_snoop(g: GameWorld, ch: Character, value: str) -> None:
     count = 0
     send_to_char(g, ch, "People currently snooping:\r\n--------------------------\r\n")
     for d in each_desc(g):
@@ -1303,15 +1300,15 @@ def _show_snoop(g: GameWorld, ch: char_data, value: str) -> None:
         send_to_char(g, ch, "No one is currently snooping.\r\n")
 
 
-def _show_assemblies(g: GameWorld, ch: char_data, value: str) -> None:
+def _show_assemblies(g: GameWorld, ch: Character, value: str) -> None:
     assemblyListToChar(g, ch)
 
 
-def _show_levels(g: GameWorld, ch: char_data, value: str) -> None:
+def _show_levels(g: GameWorld, ch: Character, value: str) -> None:
     send_to_char(g, ch, "This is not used currently.\r\n")
 
 
-def _show_uniques(g: GameWorld, ch: char_data, value: str) -> None:
+def _show_uniques(g: GameWorld, ch: Character, value: str) -> None:
     low, high = -1, 9999999  # a range of vnums: -1 takes those with no prototype too
     if value:
         read, low, high = scan_range(value, low, high)
@@ -1325,11 +1322,11 @@ def _show_uniques(g: GameWorld, ch: char_data, value: str) -> None:
     send_to_char(g, ch, sprintuniques(g, obj_vnum(low), obj_vnum(high)))
 
 
-def _show_affects(unit: str) -> Callable[[GameWorld, char_data, str], None]:
+def _show_affects(unit: str) -> Callable[[GameWorld, Character, str], None]:
     """Everyone affected, newest first, or the one asked about; durations in unit."""
 
-    def show(g: GameWorld, ch: char_data, value: str) -> None:
-        victs: list[char_data] = []
+    def show(g: GameWorld, ch: Character, value: str) -> None:
+        victs: list[Character] = []
         if not value:
             victs.extend(affected for _, affected in g.affect_list.visit())
         else:
@@ -1359,7 +1356,7 @@ def _show_affects(unit: str) -> Callable[[GameWorld, char_data, str], None]:
 
 
 # Matched by prefix, in this order. "nothing" is there to be matched, and understood as nothing.
-_SHOW_FIELDS: tuple[tuple[str, int, Callable[[GameWorld, char_data, str], None] | None], ...] = (
+_SHOW_FIELDS: tuple[tuple[str, int, Callable[[GameWorld, Character, str], None] | None], ...] = (
     ("nothing", 0, None),
     ("zones", ADMLVL_IMMORT, _show_zones),
     ("player", ADMLVL_GOD, _show_player),
@@ -1381,7 +1378,7 @@ _SHOW_FIELDS: tuple[tuple[str, int, Callable[[GameWorld, char_data, str], None] 
 
 
 @ported("do_show")
-def do_show(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_show(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     rest = skip_spaces(argument)
 
     if not rest:
@@ -1411,7 +1408,7 @@ _PLIST_FORMAT = "players [minlev[-maxlev]] [-n name] [-d days] [-h hours] [-m]"
 
 
 @ported("do_plist")
-def do_plist(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_plist(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     count = 0
     low, high, low_day, high_day, low_hr, high_hr = 0, 100, 0, 10000, 0, 24
 
@@ -1503,15 +1500,15 @@ _MAX_OBJ_WEIGHT = 100000000
 _MAX_OBJ_COST = 2000000
 
 
-def _max_gold_allowed(mob: char_data) -> int:
+def _max_gold_allowed(mob: Character) -> int:
     return char_get_level(mob) * 3000
 
 
-def _max_exp_allowed(mob: char_data) -> int:
+def _max_exp_allowed(mob: Character) -> int:
     return char_get_level(mob) * char_get_level(mob) * 120
 
 
-def _obj_avg_dam(obj: obj_data) -> float:
+def _obj_avg_dam(obj: Object) -> float:
     return ((obj_get_value(obj, 2) + 1) / 2.0) * obj_get_value(obj, 1)
 
 
@@ -1557,8 +1554,8 @@ def _unformatted(descs: list[extra_descr_data]) -> bool:
 
 
 @ported("do_zcheck")
-def do_zcheck(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    mob: char_data | None = None
+def do_zcheck(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+    mob: Character | None = None
     found = False  # found is used as a 'send now' flag
     buf = ""
 
@@ -1845,7 +1842,7 @@ def do_zcheck(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
         send_to_char(g, ch, "More than 1/3 of the rooms are not linked.\r\n")
 
 
-def _mob_checkload(g: GameWorld, ch: char_data, mvnum: mob_vnum) -> None:
+def _mob_checkload(g: GameWorld, ch: Character, mvnum: mob_vnum) -> None:
     count = 0
     mrnum = mvnum
 
@@ -1876,7 +1873,7 @@ def _mob_checkload(g: GameWorld, ch: char_data, mvnum: mob_vnum) -> None:
         send_to_char(g, ch, "@D[@nTotal counted: {}.@D]@n\r\n", add_commas(count))
 
 
-def _obj_checkload(g: GameWorld, ch: char_data, ovnum: obj_vnum) -> None:
+def _obj_checkload(g: GameWorld, ch: Character, ovnum: obj_vnum) -> None:
     count = 0
     ornum = ovnum
     lastroom_v = room_vnum(0)
@@ -1946,7 +1943,7 @@ def _obj_checkload(g: GameWorld, ch: char_data, ovnum: obj_vnum) -> None:
         send_to_char(g, ch, "@D[@nTotal counted: {}.@D]@n\r\n", add_commas(count))
 
 
-def _trg_checkload(g: GameWorld, ch: char_data, tvnum: trig_vnum) -> None:
+def _trg_checkload(g: GameWorld, ch: Character, tvnum: trig_vnum) -> None:
     found = False
     trnum = find_trigger(g, tvnum)
     lastroom_v = room_vnum(0)
@@ -2035,7 +2032,7 @@ def _trg_checkload(g: GameWorld, ch: char_data, tvnum: trig_vnum) -> None:
 
 
 @ported("do_checkloadstatus")
-def do_checkloadstatus(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_checkloadstatus(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     kind, rest = take_arg(argument)
     number, _ = take_arg(rest)
 
@@ -2055,7 +2052,7 @@ def do_checkloadstatus(g: GameWorld, ch: char_data, argument: str, cmd: int, sub
 
 
 @ported("do_findkey")
-def do_findkey(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_findkey(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """finds where the key to a door loads to using do_checkloadstatus()"""
     arg, _ = take_word(argument)  # not take_arg(): "in" is a valid direction
 
@@ -2075,7 +2072,7 @@ def do_findkey(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_spells")
-def do_spells(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_spells(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     send_to_char(g, ch, "The following spells are in the game:\r\n")
 
     qend = 0
@@ -2091,7 +2088,7 @@ def do_spells(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_audit")
-def do_audit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_audit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     def report(problem: str) -> None:
         send_to_char(g, ch, "{}\r\n", problem)
 

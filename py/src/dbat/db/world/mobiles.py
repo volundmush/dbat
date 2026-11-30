@@ -44,6 +44,7 @@ from dbat.db.world.load_rules import (
     not_dead_yet_cleared,
 )
 from dbat.dg.dg_db_scripts import dg_attach_proto_trigger
+from dbat.entities import Character, Zone
 from dbat.entities.affect import affect_checked_specific, affect_is_loadable, affect_to_char
 from dbat.entities.character_utils import (
     char_get_name,
@@ -61,7 +62,7 @@ from dbat.io.writer import text_writer
 from dbat.olc.genolc import flag_letters, genolc_zone_bottom, in_save_list, remove_from_save_list
 from dbat.olc.genzon import create_world_index
 from dbat.skills import ability_by_id
-from dbat.structs import GameWorld, affected_type, char_data, zone_data
+from dbat.structs import GameWorld, affected_type
 from dbat.systems.races import get_size, set_height_and_weight_by_race
 from dbat.util.ctype import is_space, to_upper
 from dbat.util.log import mud_log, mudlog
@@ -79,7 +80,7 @@ def _unless_zero(n: int) -> int | None:
     return n if n != 0 else None
 
 
-def _affect(g: GameWorld, mob: char_data, value: str, number: int) -> None:
+def _affect(g: GameWorld, mob: Character, value: str, number: int) -> None:
     n = [0] * 6
     scan_ints(value, n)
     if n[0] <= 0:
@@ -94,7 +95,7 @@ def _affect(g: GameWorld, mob: char_data, value: str, number: int) -> None:
         mud_log("SYSERR: mob {} has an impossible affect: {}", char_get_name(mob), value)
 
 
-def _str_add(g: GameWorld, mob: char_data, value: str, number: int) -> None:
+def _str_add(g: GameWorld, mob: Character, value: str, number: int) -> None:
     mud_log("mob #{:d} trying to set StrAdd, rebalance its strength.", raw_or_none(mob.nr))
 
 
@@ -105,32 +106,32 @@ class _espec:
     out, and is None for a keyword never written."""
 
     keyword: str
-    read: Callable[[GameWorld, char_data, str, int], None] | None
-    write: Callable[[char_data], int | None] | None
+    read: Callable[[GameWorld, Character, str, int], None] | None
+    write: Callable[[Character], int | None] | None
 
 
-def _set_size(g: GameWorld, m: char_data, v: str, n: int) -> None:
+def _set_size(g: GameWorld, m: Character, v: str, n: int) -> None:
     m.size = _clamp(n, SIZE_UNDEFINED, NUM_SIZES - 1)
 
 
-def _set_attack(g: GameWorld, m: char_data, v: str, n: int) -> None:
+def _set_attack(g: GameWorld, m: Character, v: str, n: int) -> None:
     m.mob_specials.attack_type = _clamp(n, 0, 99)
 
 
-def _set_abil(name: str) -> Callable[[GameWorld, char_data, str, int], None]:
-    def read(g: GameWorld, m: char_data, v: str, n: int) -> None:
+def _set_abil(name: str) -> Callable[[GameWorld, Character, str, int], None]:
+    def read(g: GameWorld, m: Character, v: str, n: int) -> None:
         setattr(m.real_abils, name, _clamp(n, 0, 200))
 
     return read
 
 
-def _get_abil(name: str) -> Callable[[char_data], int | None]:
+def _get_abil(name: str) -> Callable[[Character], int | None]:
     # quirk: the abilities are read into the real ones and written from the affected ones
     return lambda m: _unless_zero(getattr(m.aff_abils, name))
 
 
-def _set_max(name: str) -> Callable[[GameWorld, char_data, str, int], None]:
-    def read(g: GameWorld, m: char_data, v: str, n: int) -> None:
+def _set_max(name: str) -> Callable[[GameWorld, Character, str, int], None]:
+    def read(g: GameWorld, m: Character, v: str, n: int) -> None:
         setattr(m, name, _clamp(n, 0, 99999))
 
     return read
@@ -162,7 +163,7 @@ _ESPECS = (
 )
 
 
-def _read_espec(g: GameWorld, mob: char_data, vnum: mob_vnum, line: str) -> None:
+def _read_espec(g: GameWorld, mob: Character, vnum: mob_vnum, line: str) -> None:
     """ "<keyword>: <value>"; a line with no ":" has no value, and no keyword takes one with none."""
     colon = line.find(":")
     keyword = line if colon == -1 else line[:colon]
@@ -180,7 +181,7 @@ def _read_espec(g: GameWorld, mob: char_data, vnum: mob_vnum, line: str) -> None
     mud_log("SYSERR: Warning: unrecognized espec keyword {} in mob #{:d}", keyword, vnum)
 
 
-def _read_mob_numbers(g: GameWorld, reader: text_reader, mob: char_data, vnum: mob_vnum) -> None:
+def _read_mob_numbers(g: GameWorld, reader: text_reader, mob: Character, vnum: mob_vnum) -> None:
     """The three lines every mob has after its flags."""
     a = mob.real_abils
     a.str = a.intel = a.wis = a.dex = a.con = a.cha = 0
@@ -243,7 +244,7 @@ def _read_mob_numbers(g: GameWorld, reader: text_reader, mob: char_data, vnum: m
     autobalance_starts_bare(mob)
 
 
-def _read_especs(reader: text_reader, g: GameWorld, mob: char_data, vnum: mob_vnum) -> None:
+def _read_especs(reader: text_reader, g: GameWorld, mob: Character, vnum: mob_vnum) -> None:
     while (line := reader.line()) is not None:
         if line == "E":
             return
@@ -320,7 +321,7 @@ def read_mob_file(g: GameWorld, reader: text_reader) -> None:
     read_records(reader, "mob", lambda r, vnum: _read_mob(g, r, mob_vnum(vnum)))
 
 
-def check_mobile_strings(g: GameWorld, mob: char_data) -> None:
+def check_mobile_strings(g: GameWorld, mob: Character) -> None:
     """A prototype with an empty string gets "An undefined string." in its place, logged."""
     index = mob_index_of(g, mob.nr)
     assert index is not None
@@ -335,7 +336,7 @@ def check_mobile_strings(g: GameWorld, mob: char_data) -> None:
             setattr(mob, field, "An undefined string.")
 
 
-def _write_mob(g: GameWorld, out: text_writer, vnum: mob_vnum, mob: char_data) -> None:
+def _write_mob(g: GameWorld, out: text_writer, vnum: mob_vnum, mob: Character) -> None:
     check_mobile_strings(g, mob)
     ldesc = mob.long_descr.replace("\r", "")
     ddesc = mob.description.replace("\r", "")
@@ -359,7 +360,7 @@ def _write_mob(g: GameWorld, out: text_writer, vnum: mob_vnum, mob: char_data) -
         out.write(f"T {t.value:d}\n")
 
 
-def save_mobiles(g: GameWorld, zone: zone_data | None) -> bool:
+def save_mobiles(g: GameWorld, zone: Zone | None) -> bool:
     """Writes every mob prototype of the zone to <zone>.mob; False, having logged why, if it couldn't."""
     if zone is None:
         mud_log("SYSERR: no zone given.")

@@ -28,11 +28,12 @@ from dbat.consts import (
 )
 from dbat.db.text.levels import load_levels
 from dbat.db.world.boot import index_boot
+from dbat.entities import Character
 from dbat.entities.character_utils import send_to_char
 from dbat.io.load_error import load_error
 from dbat.io.paths import why_unreadable
 from dbat.io.reader import chopped_piece, fgets_piece, text_reader
-from dbat.structs import GameWorld, char_data
+from dbat.structs import GameWorld
 from dbat.util.args import take_arg
 from dbat.util.log import mud_log
 from dbat.util.stringutils import prune_crlf, str_eq_nocase
@@ -123,7 +124,7 @@ def _reload_help(g: GameWorld) -> None:
     index_boot(g, DB_BOOT_HLP)
 
 
-def do_reboot(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_reboot(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if str_eq_nocase(arg, "all") or arg[:1] == "*":

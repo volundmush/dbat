@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from dbat.consts import NO_ARG, SL_OBJ, SL_SHP, SL_ZON
+from dbat.entities import Object
 from dbat.entities.accessors import (
     obj_get_sitting,
     obj_get_target,
@@ -23,7 +24,7 @@ from dbat.entities.relocate import obj_from_obj, obj_to_char, obj_to_obj, obj_to
 from dbat.entities.zone_utils import zone_get_cmd
 from dbat.olc.genolc import add_to_save_list
 from dbat.olc.genzon import find_zone_by_thing
-from dbat.structs import Char, GameWorld, obj_data, obj_vnum
+from dbat.structs import Char, GameWorld, obj_vnum
 from dbat.util.asserts import nn
 from dbat.util.log import mud_log
 from dbat.vnum import raw_or_none
@@ -31,13 +32,13 @@ from dbat.vnum import raw_or_none
 __all__ = ["add_object", "copy_object", "delete_object"]
 
 
-def copy_object(g: GameWorld, to: obj_data, frm: obj_data) -> bool:
+def copy_object(g: GameWorld, to: Object, frm: Object) -> bool:
     """*to = *from (strings and extra descriptions included)"""
     obj_assign(to, frm)
     return True
 
 
-def add_object(g: GameWorld, newobj: obj_data, ovnum: obj_vnum) -> obj_vnum | None:
+def add_object(g: GameWorld, newobj: Object, ovnum: obj_vnum) -> obj_vnum | None:
     rznum = nn(find_zone_by_thing(g, ovnum.value))
     # Write object to internal tables.
     newobj.item_number = ovnum if obj_proto_of(g, ovnum) is not None else None
@@ -56,7 +57,7 @@ def add_object(g: GameWorld, newobj: obj_data, ovnum: obj_vnum) -> obj_vnum | No
     return found
 
 
-def _update_objects(g: GameWorld, refobj: obj_data) -> int:
+def _update_objects(g: GameWorld, refobj: Object) -> int:
     """Fix all existing objects to have these values: every object in the game made from this prototype is replaced
     with the new one, keeping where it is, who uses it, its identity and its script."""
     count = 0
@@ -65,7 +66,7 @@ def _update_objects(g: GameWorld, refobj: obj_data) -> int:
             continue
         count += 1
         # Update the existing object but save a copy for private information.
-        swap = obj_data()
+        swap = Object()
         obj_assign(swap, obj)
         obj_assign(obj, refobj)
         # Copy game-time dependent variables over.
@@ -88,7 +89,7 @@ def _update_objects(g: GameWorld, refobj: obj_data) -> int:
     return count
 
 
-def _index_object(g: GameWorld, obj: obj_data, ovnum: obj_vnum, ornum: obj_vnum) -> obj_vnum | None:
+def _index_object(g: GameWorld, obj: Object, ovnum: obj_vnum, ornum: obj_vnum) -> obj_vnum | None:
     proto = obj_proto_of(g, ornum)
     if ovnum.value < 0 or proto is None:
         return None
@@ -102,7 +103,7 @@ def _index_object(g: GameWorld, obj: obj_data, ovnum: obj_vnum, ornum: obj_vnum)
     return ornum
 
 
-def _first_object_of_proto(g: GameWorld, proto: obj_data) -> obj_data | None:
+def _first_object_of_proto(g: GameWorld, proto: Object) -> Object | None:
     return next((obj for obj in each_obj(g) if obj.item_number == proto.item_number), None)
 
 

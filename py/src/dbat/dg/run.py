@@ -21,7 +21,8 @@ from dbat.dg.program import (
     switch_node,
     while_node,
 )
-from dbat.structs import GameWorld, char_data, obj_data, script_data, trig_data
+from dbat.entities import Character, Object
+from dbat.structs import GameWorld, Trigger, script_data
 from dbat.util.log import mud_log
 
 __all__ = ["block_role", "frame", "run_result", "run_state", "script_driver", "trigger_ready"]
@@ -90,7 +91,7 @@ class run_state:
         return self.prog.lines[_first_line(f.of)]
 
 
-def _run_of(trig: trig_data) -> run_state:
+def _run_of(trig: Trigger) -> run_state:
     if not isinstance(trig.run, run_state):
         trig.run = run_state()
     return trig.run
@@ -122,7 +123,7 @@ class _outcome(Enum):
 
 
 class _runner:
-    def __init__(self, g: GameWorld, go: owner_ptr, trig: trig_data, gone: list[bool]) -> None:
+    def __init__(self, g: GameWorld, go: owner_ptr, trig: Trigger, gone: list[bool]) -> None:
         self.g = g
         self.go = go
         self.sc: script_data | None = go.script
@@ -245,7 +246,7 @@ class _runner:
         return None
 
 
-def _run_trigger(g: GameWorld, go: owner_ptr, trig: trig_data, mode: int, gone: list[bool]) -> int:
+def _run_trigger(g: GameWorld, go: owner_ptr, trig: Trigger, mode: int, gone: list[bool]) -> int:
     """Runs trig on go: from its first line (TRIG_NEW, as the dispatchers start it) or from where it waited
     (TRIG_RESTART). Gives the script's return value."""
     from dbat.dg.dg_handler import extract_script
@@ -258,9 +259,9 @@ def _run_trigger(g: GameWorld, go: owner_ptr, trig: trig_data, mode: int, gone: 
     sc = go.script
     if g.script_depth > MAX_SCRIPT_DEPTH:
         script_log(g, "Trigger {:d} recursed beyond maximum allowed depth.", trig_get_vnum(g, trig))
-        if isinstance(go, char_data):
+        if isinstance(go, Character):
             script_log(g, "It was attached to {} [{:d}]", char_get_name(go), raw_or_none(char_get_mob_vnum(g, go)))
-        elif isinstance(go, obj_data):
+        elif isinstance(go, Object):
             script_log(g, "It was attached to {} [{:d}]", go.short_description, raw_or_none(go.item_number))
         else:
             script_log(g, "It was attached to {} [{:d}]", go.name, go.number)
@@ -291,7 +292,7 @@ def _run_trigger(g: GameWorld, go: owner_ptr, trig: trig_data, mode: int, gone: 
     return r.ret_val
 
 
-def script_driver(g: GameWorld, go: owner_ptr, trig: trig_data, mode: int) -> run_result:
+def script_driver(g: GameWorld, go: owner_ptr, trig: Trigger, mode: int) -> run_result:
     """Runs trig on go, from the top (TRIG_NEW) or from where it waited (TRIG_RESTART), with g.dg_ctx describing it,
     restoring the caller's context after. The result says whether go was purged meanwhile, as callers can't otherwise
     tell."""
@@ -311,7 +312,7 @@ def script_driver(g: GameWorld, go: owner_ptr, trig: trig_data, mode: int) -> ru
     return result
 
 
-def trigger_ready(g: GameWorld, t: trig_data, word: int) -> bool:
+def trigger_ready(g: GameWorld, t: Trigger, word: int) -> bool:
     """Whether t has any of the types in word, isn't already running, and compiles (which it logs, once, if it
     doesn't)."""
     if not (t.trigger_type & word) or (isinstance(t.run, run_state) and t.run.running()):

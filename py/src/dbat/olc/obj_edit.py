@@ -25,6 +25,7 @@ from dbat.consts import (
     WearFlag,
 )
 from dbat.db.players.accounts import customWrite
+from dbat.entities import Object
 from dbat.entities.accessors import (
     char_get_gold,
     char_get_rp,
@@ -48,7 +49,7 @@ from dbat.entities.objects import read_object
 from dbat.entities.relocate import obj_to_char
 from dbat.net.accounts import save_account
 from dbat.net.output import write_to_output
-from dbat.structs import GameWorld, descriptor_data, obj_data, obj_vnum, pobj_order
+from dbat.structs import GameWorld, descriptor_data, obj_vnum, pobj_order
 from dbat.systems.races import get_size
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -320,7 +321,7 @@ def start_custom_order(g: GameWorld, d: descriptor_data) -> None:
     _main_menu(g, d)
 
 
-def start_restring(g: GameWorld, d: descriptor_data, obj: obj_data) -> None:
+def start_restring(g: GameWorld, d: descriptor_data, obj: Object) -> None:
     """Starts the restring menu for obj"""
     d.connected = CON_POBJ
     d.pobj = pobj_order(what=_kind.restring, name=obj_get_name(obj), short_desc=obj_get_short_description(obj),

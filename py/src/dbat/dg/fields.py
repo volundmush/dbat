@@ -54,6 +54,7 @@ from dbat.dg.dg_db_scripts import owner_ptr
 from dbat.dg.dg_find import find_eq_pos_script, get_object_in_equip, item_in_list, uid_text
 from dbat.dg.dg_scripts import trig_get_vnum
 from dbat.dg.errors import obj_room, script_log
+from dbat.entities import Character, Object, Room
 from dbat.entities.accessors import (
     char_by_id,
     char_get_conditions,
@@ -93,7 +94,7 @@ from dbat.io.reader import c_atoll
 from dbat.name_table import type_name
 from dbat.net.messages import send_to_room
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data, obj_data, room_data, trig_data
+from dbat.structs import GameWorld, Trigger
 from dbat.systems.class_ import level_exp
 from dbat.systems.fight import update_pos
 from dbat.systems.races import get_size
@@ -111,7 +112,7 @@ class field_query:
 
     g: GameWorld
     go: owner_ptr  # whose script reads it
-    trig: trig_data | None
+    trig: Trigger | None
     type: int  # go's trigger type, for the logs
     field: str
     subfield: str
@@ -131,7 +132,7 @@ def _yes_no(b: bool) -> str:
 # ---- characters --------------------------------------------------------------------------------------------------
 
 
-def _ability(q: field_query, c: char_data, name: str) -> str:
+def _ability(q: field_query, c: Character, name: str) -> str:
     """One of the six abilities, raised or lowered by the argument and kept between 3 and 100."""
     a = c.aff_abils
     if q.has_arg():
@@ -143,7 +144,7 @@ def _ability(q: field_query, c: char_data, name: str) -> str:
     return _number(getattr(a, name))
 
 
-def _condition(q: field_query, c: char_data, which: int) -> str:
+def _condition(q: field_query, c: Character, which: int) -> str:
     """Hunger, thirst or drunkenness, which the argument sets, between -1 and 24."""
     if q.has_arg():
         char_set_conditions(q.g, c, which, max(-1, min(parse_int(q.subfield), 24)))
@@ -158,7 +159,7 @@ def _named_flag[E: GameFlag](q: field_query, family: type[E], flagged: Callable[
     return _yes_no(flag is not None and flagged(flag))
 
 
-def _player_flag_field(q: field_query, c: char_data, flag: PlayerFlag) -> str:
+def _player_flag_field(q: field_query, c: Character, flag: PlayerFlag) -> str:
     """A player flag, which an argument of "on" or "off" sets."""
     if str_eq_nocase(q.subfield, "on"):
         set_flag(c, flag, True)
@@ -167,12 +168,12 @@ def _player_flag_field(q: field_query, c: char_data, flag: PlayerFlag) -> str:
     return _yes_no(has_flag(c, flag))
 
 
-def _uid_or_none(c: char_data | None) -> str:
+def _uid_or_none(c: Character | None) -> str:
     return uid_text(c.id) if c is not None else ""
 
 
-def _points(q: field_query, c: char_data, inc: Callable[[GameWorld, char_data, int, bool], int],
-            dec: Callable[[GameWorld, char_data, int, int], int]) -> None:  # fmt: skip
+def _points(q: field_query, c: Character, inc: Callable[[GameWorld, Character, int, bool], int],
+            dec: Callable[[GameWorld, Character, int, int], int]) -> None:  # fmt: skip
     """Raising (or, for nothing or less, lowering) health, ki or stamina by the argument."""
     if q.has_arg():
         addition = c_atoll(q.subfield)
@@ -182,14 +183,14 @@ def _points(q: field_query, c: char_data, inc: Callable[[GameWorld, char_data, i
             dec(q.g, c, addition, 0)
 
 
-def _char_has_item(g: GameWorld, item: str, ch: char_data) -> bool:
+def _char_has_item(g: GameWorld, item: str, ch: Character) -> bool:
     """Whether ch has item, worn or carried, by UID, vnum or name, looking in containers too."""
     if get_object_in_equip(g, ch, item) is not None:
         return True
     return item_in_list(g, item, ch.carrying) != 0
 
 
-def _eq(q: field_query, c: char_data) -> str:
+def _eq(q: field_query, c: Character) -> str:
     if not q.has_arg():
         return ""
     if q.subfield[0] == "*":  # whether anything is worn
@@ -202,7 +203,7 @@ def _eq(q: field_query, c: char_data) -> str:
     return uid_text(eq.id)
 
 
-def _inventory(q: field_query, c: char_data) -> str:
+def _inventory(q: field_query, c: Character) -> str:
     if not q.has_arg():  # the newest thing carried
         return uid_text(c.carrying.newest()) if c.carrying else ""
     for id_ in c.carrying.ids():
@@ -212,7 +213,7 @@ def _inventory(q: field_query, c: char_data) -> str:
     return ""
 
 
-def _pos(q: field_query, c: char_data) -> str:
+def _pos(q: field_query, c: Character) -> str:
     if q.has_arg():  # sleeping, resting, sitting, fighting or standing, or the start of one
         for i in range(POS_SLEEPING, POS_STANDING + 1):
             if not compare_nocase_n(q.subfield, position_types[i], len(q.subfield)):
@@ -221,7 +222,7 @@ def _pos(q: field_query, c: char_data) -> str:
     return str_format("{}", position_types[c.position])
 
 
-def _prac(q: field_query, c: char_data) -> str:
+def _prac(q: field_query, c: Character) -> str:
     if char_is_npc(c) and c.in_room is not None:
         send_to_room(q.g, c.in_room, "Error!: Report this trigger error to the coding authorities!\r\n")
     if q.has_arg():
@@ -232,7 +233,7 @@ def _prac(q: field_query, c: char_data) -> str:
     return _number(char_get_practice_points(q.g, c))
 
 
-def _size(q: field_query, c: char_data) -> str:
+def _size(q: field_query, c: Character) -> str:
     if q.has_arg():
         ns = search_block(q.subfield, size_names, False)
         if ns > -1:
@@ -240,7 +241,7 @@ def _size(q: field_query, c: char_data) -> str:
     return type_name(size_names, get_size(c))
 
 
-def _skillset(q: field_query, c: char_data) -> str:
+def _skillset(q: field_query, c: Character) -> str:
     """skillset("<skill name>" <amount>): a field, which gives nothing."""
     if not char_is_npc(c) and q.has_arg():
         skillname, rest = take_quoted(q.subfield)
@@ -252,7 +253,7 @@ def _skillset(q: field_query, c: char_data) -> str:
     return ""
 
 
-def _skill_percent(g: GameWorld, ch: char_data, skill: str) -> str:
+def _skill_percent(g: GameWorld, ch: Character, skill: str) -> str:
     """What a skill is at, by name."""
     skillnum = Skill.find(skill)
     if skillnum is None:
@@ -260,14 +261,14 @@ def _skill_percent(g: GameWorld, ch: char_data, skill: str) -> str:
     return _number(char_get_skill(ch, skillnum))
 
 
-def _vnum_char(q: field_query, c: char_data) -> str:
+def _vnum_char(q: field_query, c: Character) -> str:
     if q.has_arg():
         return _number(int(raw_or_none(char_get_mob_vnum(q.g, c)) == parse_int(q.subfield)) if char_is_npc(c) else -1)
     # -1 for a player, which is deprecated: %actor.is_pc% says so --Welcor 09/03
     return _number(raw_or_none(char_get_mob_vnum(q.g, c))) if char_is_npc(c) else "-1"
 
 
-def _global_char(q: field_query, c: char_data) -> str:
+def _global_char(q: field_query, c: Character) -> str:
     """A global variable of a mob, by name. quirk: the owner's command names, as %send%, are a mob's whatever the
     owner is."""
     from dbat.dg.dg_variables import plain_variable
@@ -277,23 +278,23 @@ def _global_char(q: field_query, c: char_data) -> str:
     return plain_variable(q.g, q.go, c.script, None, MOB_TRIGGER, q.subfield)
 
 
-def _carrying(q: field_query, c: char_data) -> bool:
+def _carrying(q: field_query, c: Character) -> bool:
     ps = c.player_specials
     return ps is not None and bool(ps.carrying_uid) and char_by_id(q.g, ps.carrying_uid) is not None
 
 
-def _canbeseen(q: field_query, c: char_data) -> str:
-    self_ = q.go if isinstance(q.go, char_data) else None
+def _canbeseen(q: field_query, c: Character) -> str:
+    self_ = q.go if isinstance(q.go, Character) else None
     return _yes_no(not (q.type == MOB_TRIGGER and self_ is not None and not char_can_see(q.g, self_, c)))
 
 
-def _next_in_room(q: field_query, c: char_data) -> str:
+def _next_in_room(q: field_query, c: Character) -> str:
     room = q.g.rooms.find(c.in_room) if c.in_room is not None else None
     nxt = room.people.after(c.id) if room is not None else 0
     return _uid_or_none(char_by_id(q.g, nxt) if nxt else None)
 
 
-def _pronoun(c: char_data, he: str, she: str, it: str) -> str:
+def _pronoun(c: Character, he: str, she: str, it: str) -> str:
     return (he if c.sex == SEX_MALE else she) if c.sex else it
 
 
@@ -302,45 +303,45 @@ def _plus(q: field_query, get: Callable[[], int], set_: Callable[[int], None]) -
         set_(get() + parse_int(q.subfield))
 
 
-def _zenni(q: field_query, c: char_data) -> str:
+def _zenni(q: field_query, c: Character) -> str:
     _plus(q, lambda: c.gold, lambda v: setattr(c, "gold", v))
     return _number(c.gold)
 
 
-def _bank(q: field_query, c: char_data) -> str:
+def _bank(q: field_query, c: Character) -> str:
     _plus(q, lambda: c.bank_gold, lambda v: setattr(c, "bank_gold", v))
     return _number(c.gold)  # quirk: what's on hand, not in the bank
 
 
-def _align(q: field_query, c: char_data) -> str:
+def _align(q: field_query, c: Character) -> str:
     if q.has_arg():
         c.alignment = max(-1000, min(parse_int(q.subfield), 1000))
     return _number(c.alignment)
 
 
-def _rpp(q: field_query, c: char_data) -> str:
+def _rpp(q: field_query, c: Character) -> str:
     _plus(q, lambda: c.rp, lambda v: setattr(c, "rp", v))
     return _number(c.rp)
 
 
-def _hitp(q: field_query, c: char_data) -> str:
+def _hitp(q: field_query, c: Character) -> str:
     _points(q, c, incCurHealth, decCurHealth)
     if q.has_arg():
         update_pos(q.g, c)
     return _number(getCurPL(q.g, c))
 
 
-def _mana(q: field_query, c: char_data) -> str:
+def _mana(q: field_query, c: Character) -> str:
     _points(q, c, incCurKI, decCurKI)
     return _number(getCurKI(q.g, c))
 
 
-def _move(q: field_query, c: char_data) -> str:
+def _move(q: field_query, c: Character) -> str:
     _points(q, c, incCurST, decCurST)
     return _number(getCurST(q.g, c))
 
 
-def _exp(q: field_query, c: char_data) -> str:
+def _exp(q: field_query, c: Character) -> str:
     if q.has_arg():
         from dbat.io.reader import c_atoll
         from dbat.systems.local_limits import gain_exp
@@ -349,13 +350,13 @@ def _exp(q: field_query, c: char_data) -> str:
     return _number(c.exp)
 
 
-def _deathtime(q: field_query, c: char_data) -> str:
+def _deathtime(q: field_query, c: Character) -> str:
     from dbat.entities.accessors import char_get_deathtime
 
     return _number(char_get_deathtime(c))
 
 
-type _char_get = Callable[[field_query, char_data], str | None]
+type _char_get = Callable[[field_query, Character], str | None]
 
 _CHAR_FIELDS: tuple[tuple[str, _char_get], ...] = (
     ("aaaaa", lambda q, c: "0"),
@@ -430,7 +431,7 @@ def _find_field[T](table: tuple[tuple[str, T], ...], name: str) -> T | None:
     return next((get for n, get in table if str_eq_nocase(n, name)), None)
 
 
-def char_field(q: field_query, c: char_data) -> str:
+def char_field(q: field_query, c: Character) -> str:
     get = _find_field(_CHAR_FIELDS, q.field)
     if get is not None:
         value = get(q, c)
@@ -459,7 +460,7 @@ def _has_flag[E: GameFlag](q: field_query, family: type[E], flags: E) -> str:
     return "1" if flag is not None and flag.bit > 0 and flag in flags else "0"
 
 
-def _toggle_flag[E: GameFlag](q: field_query, family: type[E], o: obj_data, field: str) -> str | None:
+def _toggle_flag[E: GameFlag](q: field_query, family: type[E], o: Object, field: str) -> str | None:
     """Turns the flag the argument names over in o's field, if it is set, giving "1"; otherwise it isn't a field
     after all."""
     if not q.has_arg():
@@ -472,23 +473,23 @@ def _toggle_flag[E: GameFlag](q: field_query, family: type[E], o: obj_data, fiel
     return "1"
 
 
-def _count_in(q: field_query, o: obj_data) -> int:
+def _count_in(q: field_query, o: Object) -> int:
     return item_in_list(q.g, q.subfield, o.contains)
 
 
-def _cost(q: field_query, o: obj_data) -> str:
+def _cost(q: field_query, o: Object) -> str:
     if q.has_arg():
         o.cost = max(0, parse_int(q.subfield) + o.cost)
     return _number(o.cost)
 
 
-def _cost_per_day(q: field_query, o: obj_data) -> str:
+def _cost_per_day(q: field_query, o: Object) -> str:
     if q.has_arg():
         o.cost_per_day = max(0, parse_int(q.subfield) + o.cost_per_day)
     return _number(o.cost_per_day)
 
 
-def _health(q: field_query, o: obj_data) -> str:
+def _health(q: field_query, o: Object) -> str:
     if q.has_arg():
         o.value[VAL_ALL_HEALTH] = max(1, parse_int(q.subfield) + o.value[VAL_ALL_HEALTH])
         if ExtraFlag.BROKEN in o.extra_flags and o.value[VAL_ALL_HEALTH] >= 100:
@@ -496,21 +497,21 @@ def _health(q: field_query, o: obj_data) -> str:
     return _number(o.value[VAL_ALL_HEALTH])
 
 
-def _name_obj(q: field_query, o: obj_data) -> str | None:
+def _name_obj(q: field_query, o: Object) -> str | None:
     if not q.has_arg():
         return o.name
     o.name = str_format("{} {}", o.name, q.subfield)
     return None  # quirk: renaming gives the value of a global called "name", or logs
 
 
-def _shortdesc(q: field_query, o: obj_data) -> str | None:
+def _shortdesc(q: field_query, o: Object) -> str | None:
     if not q.has_arg():
         return o.short_description
     o.short_description = str_format("{} @wnicknamed @D(@C{}@D)@n", o.short_description, q.subfield)
     return None  # quirk: as for name
 
 
-def _next_in_list(q: field_query, o: obj_data) -> str:
+def _next_in_list(q: field_query, o: Object) -> str:
     if o.in_room is not None:
         room = q.g.rooms.find(o.in_room)
         lst = room.contents if room is not None else None
@@ -525,7 +526,7 @@ def _next_in_list(q: field_query, o: obj_data) -> str:
     return uid_text(found.id) if found is not None else ""
 
 
-def _size_obj(q: field_query, o: obj_data) -> str:
+def _size_obj(q: field_query, o: Object) -> str:
     if q.has_arg():
         ns = search_block(q.subfield, size_names, False)
         if ns > -1:
@@ -533,13 +534,13 @@ def _size_obj(q: field_query, o: obj_data) -> str:
     return type_name(size_names, o.size)
 
 
-def _vnum_obj(q: field_query, o: obj_data) -> str:
+def _vnum_obj(q: field_query, o: Object) -> str:
     if q.has_arg():  # quirk: -1 matches an object with no prototype
         return _number(int(raw_or_none(o.item_number) == parse_int(q.subfield)))
     return _number(raw_or_none(o.item_number))
 
 
-def _weight(q: field_query, o: obj_data) -> str:
+def _weight(q: field_query, o: Object) -> str:
     if q.has_arg():
         addition = parse_int(q.subfield)
         before = o.weight
@@ -549,18 +550,18 @@ def _weight(q: field_query, o: obj_data) -> str:
     return _number(o.weight)
 
 
-def _itemflag(q: field_query, o: obj_data) -> str:
+def _itemflag(q: field_query, o: Object) -> str:
     if not q.has_arg():
         return "0"
     item = ExtraFlag.by_label(q.subfield)
     return "1" if item is not None and item in o.extra_flags else "0"
 
 
-def _value(n: int) -> Callable[[field_query, obj_data], str]:
+def _value(n: int) -> Callable[[field_query, Object], str]:
     return lambda q, o: _number(o.value[n])
 
 
-type _obj_get = Callable[[field_query, obj_data], str | None]
+type _obj_get = Callable[[field_query, Object], str | None]
 
 _OBJ_FIELDS: tuple[tuple[str, _obj_get], ...] = (
     ("affects", lambda q, o: _has_flag(q, AffFlag, o.bitvector)),
@@ -595,7 +596,7 @@ _OBJ_FIELDS: tuple[tuple[str, _obj_get], ...] = (
 _RENAME_TRIGGER = "Rename Object"  # a trigger by this name renames objects with name(...), and isn't logged for it
 
 
-def obj_field(q: field_query, o: obj_data) -> str:
+def obj_field(q: field_query, o: Object) -> str:
     get = _find_field(_OBJ_FIELDS, q.field)
     if get is not None:
         value = get(q, o)
@@ -618,10 +619,10 @@ def obj_field(q: field_query, o: obj_data) -> str:
 # ---- rooms -------------------------------------------------------------------------------------------------------
 
 
-def _exit_field(dir_: int) -> Callable[[field_query, room_data], str]:
+def _exit_field(dir_: int) -> Callable[[field_query, Room], str]:
     """%room.<exit>%: the exit's bits, or with an argument its vnum, key, bits or room; "" with no exit there."""
 
-    def get(q: field_query, r: room_data) -> str:
+    def get(q: field_query, r: Room) -> str:
         ex = r.dir_option[dir_]
         if ex is None:
             return ""
@@ -638,7 +639,7 @@ def _exit_field(dir_: int) -> Callable[[field_query, room_data], str]:
     return get
 
 
-def _contents_room(q: field_query, r: room_data) -> str:
+def _contents_room(q: field_query, r: Room) -> str:
     if not q.has_arg():  # the newest thing there
         return uid_text(r.contents.newest()) if r.contents else ""
     for id_ in r.contents.ids():
@@ -648,7 +649,7 @@ def _contents_room(q: field_query, r: room_data) -> str:
     return ""
 
 
-def _roomflag(q: field_query, r: room_data) -> str:
+def _roomflag(q: field_query, r: Room) -> str:
     """quirk: the first flag (DARK) never counts as set, as check_flags_by_name_ar gave its index."""
     if not q.has_arg():
         return "0"
@@ -656,7 +657,7 @@ def _roomflag(q: field_query, r: room_data) -> str:
     return "1" if flag is not None and flag != RoomFlag.DARK and flag in r.room_flags else "0"
 
 
-def _vnum_room(q: field_query, r: room_data) -> str:
+def _vnum_room(q: field_query, r: Room) -> str:
     if q.has_arg():
         return _number(int(r.number == room_vnum(parse_int(q.subfield))))
     return _number(r.number.value)
@@ -665,16 +666,16 @@ def _vnum_room(q: field_query, r: room_data) -> str:
 _SKY_LOOK = ("sunny", "cloudy", "rainy", "lightning")
 
 
-def _weather(q: field_query, r: room_data) -> str:
+def _weather(q: field_query, r: Room) -> str:
     return "" if RoomFlag.INDOORS in r.room_flags else _SKY_LOOK[q.g.weather_info.sky]
 
 
-def _zone(r: room_data):
+def _zone(r: Room):
     assert r.zone is not None
     return r.zone
 
 
-type _room_get = Callable[[field_query, room_data], str | None]
+type _room_get = Callable[[field_query, Room], str | None]
 
 _ROOM_FIELDS: tuple[tuple[str, _room_get], ...] = (
     ("contents", _contents_room),
@@ -704,7 +705,7 @@ _ROOM_FIELDS: tuple[tuple[str, _room_get], ...] = (
 )
 
 
-def room_field(q: field_query, r: room_data) -> str:
+def room_field(q: field_query, r: Room) -> str:
     # the void's fields are its global variables, which are the whole game's
     if r.number == room_vnum(0):
         if r.script is None:

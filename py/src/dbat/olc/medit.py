@@ -54,6 +54,7 @@ from dbat.consts import (
 from dbat.db.world.mobiles import save_mobiles
 from dbat.dg.dg_db_scripts import assign_triggers
 from dbat.dg.dg_handler import copy_proto_script, extract_script
+from dbat.entities import Character, Zone
 from dbat.entities.accessors import (
     char_get_accuracy_mod,
     char_get_alias,
@@ -111,7 +112,7 @@ from dbat.olc.script_editor import script_editor
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_session, yes_or_no
 from dbat.races import Race
 from dbat.senseis import Sensei
-from dbat.structs import GameWorld, char_data, descriptor_data, mob_vnum, zone_data
+from dbat.structs import GameWorld, descriptor_data, mob_vnum
 from dbat.systems.races import get_size
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -134,7 +135,7 @@ class _number_field:
     """A number of the main menu's that is only typed. Some are no longer kept, but still turn autobalance off."""
 
     key: str
-    set: Callable[[char_data, int], None] | None  # None: the number is ignored
+    set: Callable[[Character, int], None] | None  # None: the number is ignored
     unbalances: bool  # turns the mob's autobalance off
     context: int
 
@@ -160,7 +161,7 @@ class _text_field:
     """A one-line text of the main menu's"""
 
     key: str
-    set: Callable[[char_data, str], None]
+    set: Callable[[Character, str], None]
     context: int
 
 
@@ -275,8 +276,8 @@ class mob_editor(olc_session):
     def __init__(self) -> None:
         self.asking = _MAIN_MENU
         self.vnum = mob_vnum(0)
-        self.zone: zone_data | None = None
-        self.mob = char_data()
+        self.zone: Zone | None = None
+        self.mob = Character()
         self.has_mob = False  # whether there's a mob to free
         self.changed = False
         self.text: _text_field | None = None
@@ -295,7 +296,7 @@ class mob_editor(olc_session):
         log_stops_editing(g, d, nn(self.zone).number)
 
     def edit_new(self, g: GameWorld) -> None:
-        mob = char_data()
+        mob = Character()
         clear_char(mob)
         mob.sex = SEX_MALE
         mob.sensei = Sensei.COMMONER
@@ -321,10 +322,10 @@ class mob_editor(olc_session):
         self.has_mob = True
         self.script.triggers.clear()
 
-    def edit_copy_of(self, g: GameWorld, proto: char_data) -> None:
+    def edit_copy_of(self, g: GameWorld, proto: Character) -> None:
         """The prototype's copy to edit: its triggers go to the script editor, and it has none of its own"""
         self.release(g)
-        self.mob = char_data()
+        self.mob = Character()
         copy_mobile(g, self.mob, proto)
         self.has_mob = True
         self.script.triggers = list(self.mob.proto_script)

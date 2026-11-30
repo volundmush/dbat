@@ -9,6 +9,7 @@ from __future__ import annotations
 from dbat.consts import NO_ARG, SL_GLD, SL_MOB, SL_SHP, SL_ZON
 from dbat.db.world.mobiles import check_mobile_strings
 from dbat.dg.dg_handler import extract_script
+from dbat.entities import Character
 from dbat.entities.accessors import (
     char_get_alias,
     char_get_ddesc,
@@ -35,7 +36,7 @@ from dbat.entities.iterate import each_char
 from dbat.entities.zone_utils import zone_get_cmd
 from dbat.olc.genolc import add_to_save_list
 from dbat.olc.genzon import find_zone_by_thing
-from dbat.structs import Char, GameWorld, char_data, mob_vnum, zone_vnum
+from dbat.structs import Char, GameWorld, mob_vnum, zone_vnum
 from dbat.util.asserts import nn
 from dbat.util.log import mud_log
 from dbat.vnum import raw_or_none
@@ -43,7 +44,7 @@ from dbat.vnum import raw_or_none
 __all__ = ["add_mobile", "copy_mobile", "delete_mobile", "free_mobile"]
 
 
-def add_mobile(g: GameWorld, mob: char_data, vnum: mob_vnum) -> mob_vnum:
+def add_mobile(g: GameWorld, mob: Character, vnum: mob_vnum) -> mob_vnum:
     rnum = vnum
     proto = mob_proto_of(g, rnum)
     if proto is not None:
@@ -70,7 +71,7 @@ def add_mobile(g: GameWorld, mob: char_data, vnum: mob_vnum) -> mob_vnum:
     return vnum
 
 
-def copy_mobile(g: GameWorld, to: char_data, frm: char_data) -> bool:
+def copy_mobile(g: GameWorld, to: Character, frm: Character) -> bool:
     check_mobile_strings(g, frm)
     char_assign(to, frm)
     return True
@@ -131,7 +132,7 @@ def delete_mobile(g: GameWorld, asked: mob_vnum | None) -> mob_vnum | None:
     return refpt
 
 
-def _update_mobile_strings(t: char_data, f: char_data) -> None:
+def _update_mobile_strings(t: Character, f: Character) -> None:
     if f.name:
         char_set_alias(t, char_get_alias(f))
     if char_get_raw_title(f):
@@ -144,7 +145,7 @@ def _update_mobile_strings(t: char_data, f: char_data) -> None:
         char_set_ddesc(t, char_get_ddesc(f))
 
 
-def free_mobile(g: GameWorld, mob: char_data | None) -> bool:
+def free_mobile(g: GameWorld, mob: Character | None) -> bool:
     """Free a mobile structure that has been edited."""
     if mob is None:
         return False

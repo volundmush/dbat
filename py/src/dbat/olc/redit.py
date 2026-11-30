@@ -52,6 +52,7 @@ from dbat.consts import (
 )
 from dbat.db.world.rooms import save_rooms
 from dbat.dg.dg_db_scripts import assign_triggers
+from dbat.entities import Room, Zone
 from dbat.entities.accessors import char_get_admlevel, char_get_invis_level, char_get_olc_zone
 from dbat.entities.character_utils import char_get_name
 from dbat.entities.flags import toggle_flag
@@ -77,11 +78,9 @@ from dbat.structs import (
     descriptor_data,
     extra_descr_data,
     obj_vnum,
-    room_data,
     room_direction_data,
     room_vnum,
     trig_vnum,
-    zone_data,
 )
 from dbat.systems.maputils import update_space
 from dbat.util.asserts import nn
@@ -185,8 +184,8 @@ class room_editor(olc_session):
     def __init__(self) -> None:
         self.asking = _MAIN_MENU
         self.vnum = room_vnum(0)
-        self.zone: zone_data | None = None
-        self.room = room_data()
+        self.zone: Zone | None = None
+        self.room = Room()
         self.changed = False
         self.exit_dir = 0  # the exit being edited
         self.field: _exit_field | None = None  # the number of it being asked for
@@ -519,9 +518,7 @@ _CONTEXTS = {
 }  # fmt: skip
 
 
-def redit_save_internally(
-    g: GameWorld, room: room_data, vnum: room_vnum, zone: zone_data, triggers: list[trig_vnum]
-) -> None:
+def redit_save_internally(g: GameWorld, room: Room, vnum: room_vnum, zone: Zone, triggers: list[trig_vnum]) -> None:
     room.number = vnum
     room.zone = zone
     add_room(g, room)

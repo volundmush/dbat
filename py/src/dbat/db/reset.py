@@ -32,6 +32,7 @@ from dbat.dg.dg_scripts import find_trigger
 from dbat.dg.dg_triggers import load_mtrigger, load_otrigger, reset_wtrigger, wear_otrigger
 from dbat.dg.dg_variables import add_var
 from dbat.dg.dg_wizcmd import add_trigger
+from dbat.entities import Character, Object, Zone
 from dbat.entities.character_utils import char_get_mob_spec, char_get_mob_vnum, char_get_name, find_zone
 from dbat.entities.characters import read_mobile
 from dbat.entities.extract import extract_char, extract_obj, finish_extractions
@@ -42,7 +43,7 @@ from dbat.entities.objects import add_unique_id, obj_get_vnum, obj_index_of, rea
 from dbat.entities.relocate import char_to_room, equip_char, obj_to_char, obj_to_obj, obj_to_room
 from dbat.entities.room_utils import room_get_dir_option, room_of, room_sect
 from dbat.net.messages import send_to_room
-from dbat.structs import GameWorld, char_data, obj_data, reset_com, script_data, zone_data
+from dbat.structs import GameWorld, reset_com, script_data
 from dbat.systems.search import get_obj_in_list_num, get_obj_num
 from dbat.systems.spec_procs import shop_keeper
 from dbat.util.formatting import Char
@@ -95,7 +96,7 @@ def prereset_gauntlet_zone(g: GameWorld) -> int:
     return BLOCK_NORMAL_RESET
 
 
-def log_zone_error(g: GameWorld, zone: zone_data, cmd: reset_com, message: str) -> None:
+def log_zone_error(g: GameWorld, zone: Zone, cmd: reset_com, message: str) -> None:
     mudlog(g, LOG_NRM, ADMLVL_GOD, True, "SYSERR: zone file: {}", message)
     mudlog(
         g,
@@ -120,12 +121,12 @@ def _attach(g: GameWorld, sc: script_data, vnum: int) -> None:
     add_trigger(g, sc, trig, -1)
 
 
-def reset_zone(g: GameWorld, zone: zone_data) -> None:
+def reset_zone(g: GameWorld, zone: Zone) -> None:
     """Executes the reset command table of a zone."""
     last_cmd = False
-    mob: char_data | None = None
-    tmob: char_data | None = None  # for trigger assignment
-    tobj: obj_data | None = None  # for trigger assignment
+    mob: Character | None = None
+    tmob: Character | None = None  # for trigger assignment
+    tobj: Object | None = None  # for trigger assignment
     mob_load = False
     obj_load = False
 
@@ -414,7 +415,7 @@ def reset_zone(g: GameWorld, zone: zone_data) -> None:
     post_reset(zone.number)
 
 
-def is_empty(g: GameWorld, zone_nr: zone_data | None) -> bool:
+def is_empty(g: GameWorld, zone_nr: Zone | None) -> bool:
     """For zone_update() and the random triggers: whether the zone is free of players (an immortal with nohassle on
     doesn't count; one with it off counts as present, added for testing zone reset triggers - Welcor)."""
     from dbat.consts import ADMLVL_IMMORT, CON_PLAYING, PrefFlag

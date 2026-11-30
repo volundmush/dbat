@@ -32,6 +32,11 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
 # generated: a vnum default is a frozen value, safe to share
 "src/dbat/structs.py" = ["RUF009"]
 
+[tool.ruff.lint.flake8-bugbear]
+# a vnum is a frozen value, safe as a shared dataclass default
+extend-immutable-calls = ["dbat.vnum.guild_vnum", "dbat.vnum.mob_vnum", "dbat.vnum.obj_vnum", "dbat.vnum.room_vnum",
+                          "dbat.vnum.shop_vnum", "dbat.vnum.trig_vnum", "dbat.vnum.zone_vnum"]
+
 [tool.ruff.lint.isort]
 known-first-party = ["dbat", "golden"]
 

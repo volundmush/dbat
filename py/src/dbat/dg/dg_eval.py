@@ -12,7 +12,7 @@ from dbat.util.stringutils import compare_nocase
 
 if TYPE_CHECKING:
     from dbat.dg.dg_db_scripts import owner_ptr
-    from dbat.structs import GameWorld, script_data, trig_data
+    from dbat.structs import GameWorld, Trigger, script_data
 
 __all__ = ["case_matches", "eval_expr", "eval_op", "evaluate", "is_true"]
 
@@ -88,7 +88,7 @@ def eval_op(op: str, lhs_text: str, rhs_text: str) -> str:
     return ""
 
 
-def evaluate(g: GameWorld, e: expression, go: owner_ptr, sc: script_data | None, trig: trig_data | None) -> str:
+def evaluate(g: GameWorld, e: expression, go: owner_ptr, sc: script_data | None, trig: Trigger | None) -> str:
     """Works out e: an operator's two sides in order, then the operator."""
     from dbat.dg.dg_scripts import trig_get_vnum
     from dbat.dg.dg_variables import render
@@ -112,7 +112,7 @@ def evaluate(g: GameWorld, e: expression, go: owner_ptr, sc: script_data | None,
         g.dg_eval_depth -= 1
 
 
-def eval_expr(g: GameWorld, text: str, go: owner_ptr, sc: script_data | None, trig: trig_data | None) -> str:
+def eval_expr(g: GameWorld, text: str, go: owner_ptr, sc: script_data | None, trig: Trigger | None) -> str:
     """What text, read as an expression when the script runs, works out to."""
     return evaluate(g, compile_expression(text, MAX_EVAL_DEPTH), go, sc, trig)
 

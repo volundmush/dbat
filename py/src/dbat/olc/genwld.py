@@ -7,13 +7,14 @@ import dataclasses
 
 from dbat.consts import ADMLVL_GOD, LOG_BRF, NUM_OF_DIRS, SL_WLD
 from dbat.dg.dg_handler import extract_script
+from dbat.entities import Room
 from dbat.entities.accessors import shop_rooms
 from dbat.entities.iterate import room_contents, room_people
 from dbat.entities.relocate import char_from_room, char_to_room, obj_from_room, obj_to_room
 from dbat.entities.room_utils import room_of
 from dbat.entities.zone_utils import zone_get_cmd
 from dbat.olc.genolc import add_to_save_list, text_or_undefined
-from dbat.structs import Char, GameWorld, room_data, room_direction_data, room_vnum
+from dbat.structs import Char, GameWorld, room_direction_data, room_vnum
 from dbat.util.asserts import nn
 from dbat.util.log import mud_log, mudlog
 
@@ -27,7 +28,7 @@ def _copy_exit(e: room_direction_data | None) -> room_direction_data | None:
     return dataclasses.replace(e, exit_info=e.exit_info)
 
 
-def copy_room_value(room: room_data) -> room_data:
+def copy_room_value(room: Room) -> Room:
     """A copy of room as C++ copies one: its exits, extra descriptions, flags, triggers and lists copied, its zone and
     script shared."""
     return dataclasses.replace(
@@ -41,26 +42,26 @@ def copy_room_value(room: room_data) -> room_data:
     )
 
 
-def _assign(to: room_data, frm: room_data) -> None:
+def _assign(to: Room, frm: Room) -> None:
     """*to = *frm: every field, copied as copy_room_value() copies them, into the room that is in the world."""
     copied = copy_room_value(frm)
-    for f in dataclasses.fields(room_data):
+    for f in dataclasses.fields(Room):
         setattr(to, f.name, getattr(copied, f.name))
 
 
-def free_room_strings(room: room_data) -> bool:
+def free_room_strings(room: Room) -> bool:
     """Its exits go (its descriptions are freed with it)."""
     room.dir_option = [None] * NUM_OF_DIRS
     return True
 
 
-def _copy_room_strings(dest: room_data, source: room_data) -> None:
+def _copy_room_strings(dest: Room, source: Room) -> None:
     dest.description = text_or_undefined(source.description)
     dest.name = text_or_undefined(source.name)
     # exits and extra descriptions are copied with the room
 
 
-def add_room(g: GameWorld, room: room_data) -> room_vnum | None:
+def add_room(g: GameWorld, room: Room) -> room_vnum | None:
     """The room put into the world: over the one with its number, which keeps who and what is in it, or as a new
     one."""
     vnum = room.number

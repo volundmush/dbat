@@ -23,6 +23,7 @@ from dbat.consts import (
     FindFlag,
     act_to,
 )
+from dbat.entities import Character
 from dbat.entities.accessors import (
     char_get_aff_abils_intel,
     char_get_charge,
@@ -60,7 +61,7 @@ from dbat.entities.relocate import obj_to_room
 from dbat.net.messages import act, act_msgs, act_target
 from dbat.races import Race
 from dbat.skills import Skill
-from dbat.structs import GameWorld, char_data, obj_vnum
+from dbat.structs import GameWorld, obj_vnum
 from dbat.systems.combat import calc_critical, damtype, handle_cooldown, handle_defender, hurt
 from dbat.systems.search import get_char_vis, search_target
 from dbat.systems.techniques import tech_handle_charge, tech_handle_crashdown
@@ -518,13 +519,13 @@ class charged_ball:
     vnum: obj_vnum = _NO_BALL  # the ball
     cooldown: int = 0  # handle_cooldown() when made, if not 0
     charge_bonus: bool = False  # the user gains a tenth of their power level as charge
-    gather: Callable[[GameWorld, char_data], None] | None = None  # before it forms
+    gather: Callable[[GameWorld, Character], None] | None = None  # before it forms
     fail_to_char: str = ""
     fail_to_room: str = ""
     formed: act_msgs = _NO_MSGS
 
 
-def genki_gather(g: GameWorld, ch: char_data) -> None:
+def genki_gather(g: GameWorld, ch: Character) -> None:
     for friend_char in room_people(g, char_get_in_room(ch)):
         if friend_char == ch:
             continue
@@ -569,7 +570,7 @@ GENKIDAMA = charged_ball(
 )
 
 
-def form_charged_ball(g: GameWorld, ch: char_data, argument: str, b: charged_ball) -> None:
+def form_charged_ball(g: GameWorld, ch: Character, argument: str, b: charged_ball) -> None:
     perc = 0
     prob = 0
     attperc = 0.5
@@ -639,22 +640,22 @@ def form_charged_ball(g: GameWorld, ch: char_data, argument: str, b: charged_bal
 
 
 @ported("do_geno")
-def do_geno(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_geno(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     form_charged_ball(g, ch, argument, GENOCIDE)
 
 
 @ported("do_genki")
-def do_genki(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_genki(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     form_charged_ball(g, ch, argument, GENKIDAMA)
 
 
 @ported("do_spiritball")
-def do_spiritball(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_spiritball(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, SPIRITBALL)
 
 
 @ported("do_deathball")
-def do_deathball(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_deathball(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, DEATHBALL)
 
 
@@ -685,20 +686,20 @@ HELL_SPEAR = area_attack(
 
 
 @ported("do_hellspear")
-def do_hellspear(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_hellspear(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_area_attack(g, ch, argument, HELL_SPEAR)
 
 
 @ported("do_crusher")
-def do_crusher(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_crusher(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, CRUSHER)
 
 
 @ported("do_blessedhammer")
-def do_blessedhammer(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_blessedhammer(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, BLESSED_HAMMER)
 
 
 @ported("do_kiball")
-def do_kiball(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_kiball(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, KIBALL)

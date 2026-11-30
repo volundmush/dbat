@@ -7,7 +7,8 @@ import os
 from dbat.consts import SCRIPT_VARS_FILE
 from dbat.db.fileop import player_path
 from dbat.dg.dg_event import event_cancel
-from dbat.structs import GameWorld, char_data, obj_data, room_data, script_data, trig_data
+from dbat.entities import Character, Object, Room
+from dbat.structs import GameWorld, Trigger, script_data
 from dbat.util.log import mud_log
 
 __all__ = [
@@ -26,12 +27,12 @@ def dg_ensure_script(slot: script_data | None) -> script_data:
     return slot if slot is not None else script_data()
 
 
-def copy_proto_script(source: char_data | obj_data | room_data, dest: char_data | obj_data | room_data) -> None:
+def copy_proto_script(source: Character | Object | Room, dest: Character | Object | Room) -> None:
     """source and dest are of the same kind: dest gets a copy of source's proto_script."""
     dest.proto_script = list(source.proto_script)
 
 
-def extract_trigger(g: GameWorld, trig: trig_data) -> None:
+def extract_trigger(g: GameWorld, trig: Trigger) -> None:
     """trig taken out of the game: freed now, or, if a script is running (it may be this trigger), once none is."""
     if trig.wait_event is not None:
         event_cancel(g, trig.wait_event)
@@ -54,7 +55,7 @@ def free_extracted_triggers(g: GameWorld) -> None:
     g.extracted_triggers = []
 
 
-def extract_script(g: GameWorld, thing: char_data | obj_data | room_data) -> None:
+def extract_script(g: GameWorld, thing: Character | Object | Room) -> None:
     """Removes all triggers from a mob, object or room."""
     sc = thing.script
     if sc is None:

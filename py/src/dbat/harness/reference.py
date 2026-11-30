@@ -48,6 +48,7 @@ from dbat.db.world.shops import save_shops
 from dbat.db.world.triggers import save_triggers
 from dbat.db.world.zones import save_zone
 from dbat.dg import run as dg_run
+from dbat.entities import Character
 from dbat.entities.assemblies import assemblySaveAssemblies
 from dbat.entities.characters import clear_char
 from dbat.entities.game_world import game_world_create
@@ -57,7 +58,7 @@ from dbat.harness.statedump import section_of, state_dump
 from dbat.io.files import read_text
 from dbat.net.accounts import save_account, userLoad
 from dbat.olc.cedit import save_config
-from dbat.structs import GameWorld, char_data, descriptor_data, player_special_data
+from dbat.structs import GameWorld, descriptor_data, player_special_data
 from dbat.util.log import set_logfile
 from dbat.util.rng import circle_srandom
 from dbat.vnum import trig_vnum
@@ -115,7 +116,7 @@ PENDING: dict[str, tuple[str, str, Callable[..., object]]] = {}
 def roundtrip(g: GameWorld) -> None:
     """Saves what tools/roundtrip.cpp saves, as far as the savers are ported, in its order."""
     for i in range(g.top_of_p_table + 1):  # every player, with their script variables and aliases
-        pc = char_data()
+        pc = Character()
         clear_char(pc)
         pc.player_specials = player_special_data()
         pos = load_char(g, g.player_table[i].name, pc)

@@ -148,6 +148,7 @@ from dbat.dg.dg_triggers import (
     remove_otrigger,
     wear_otrigger,
 )
+from dbat.entities import Character, Object
 from dbat.entities.accessors import (
     char_by_id,
     char_get_absorbby,
@@ -286,16 +287,7 @@ from dbat.name_table import type_name
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.skills import Skill, Spell, label_of
-from dbat.structs import (
-    GameWorld,
-    affected_type,
-    char_data,
-    extra_descr_data,
-    id_list,
-    obj_data,
-    obj_vnum,
-    room_vnum,
-)
+from dbat.structs import GameWorld, affected_type, extra_descr_data, id_list, obj_vnum, room_vnum
 from dbat.systems.class_ import invalid_class, level_exp
 from dbat.systems.feats import is_proficient_with_armor, is_proficient_with_weapon
 from dbat.systems.guild import slot_count
@@ -345,7 +337,7 @@ __all__ = [
 ]
 
 
-def name_from_drinkcon(g: GameWorld, obj: obj_data | None) -> None:
+def name_from_drinkcon(g: GameWorld, obj: Object | None) -> None:
     if obj is None or obj_get_type_flag(obj) not in (ITEM_DRINKCON, ITEM_FOUNTAIN):
         return
     liquid_n = obj_get_value(obj, VAL_DRINKCON_LIQUID)
@@ -374,7 +366,7 @@ def name_from_drinkcon(g: GameWorld, obj: obj_data | None) -> None:
     obj_set_name(obj, kept)
 
 
-def name_to_drinkcon(g: GameWorld, obj: obj_data | None, type_: int) -> None:
+def name_to_drinkcon(g: GameWorld, obj: Object | None, type_: int) -> None:
     if obj is None or obj_get_type_flag(obj) not in (ITEM_DRINKCON, ITEM_FOUNTAIN):
         return
     if type_ < 0 or type_ >= NUM_LIQ_TYPES:
@@ -382,7 +374,7 @@ def name_to_drinkcon(g: GameWorld, obj: obj_data | None, type_: int) -> None:
     obj_set_name(obj, str_format("{} {}", obj.name, drinknames[type_]))
 
 
-def check_insidebag(g: GameWorld, cont: obj_data, mult: float) -> int:
+def check_insidebag(g: GameWorld, cont: Object, mult: float) -> int:
     """What a container counts for, inside: each thing, and those inside containers, times mult (truncated, as the
     C++'s int keeps it), and each container inside once more."""
     count = 0
@@ -396,7 +388,7 @@ def check_insidebag(g: GameWorld, cont: obj_data, mult: float) -> int:
     return count + containers
 
 
-def check_saveroom_count(g: GameWorld, ch: char_data, cont: obj_data | None) -> int:
+def check_saveroom_count(g: GameWorld, ch: Character, cont: Object | None) -> int:
     """How many things ch's house room holds (and cont, if it is to go there too)."""
     room = ch.in_room
     if room is None or not has_flag(room_of(g, room), RoomFlag.HOUSE):
@@ -441,7 +433,7 @@ _NATURAL_PLACES: tuple[tuple[WearFlag, int], ...] = (
 )
 
 
-def find_eq_pos(g: GameWorld, ch: char_data, obj: obj_data, arg: str) -> int:
+def find_eq_pos(g: GameWorld, ch: Character, obj: Object, arg: str) -> int:
     """Where obj would be worn: at the place named, or else the first its flags and ch's body allow; -1 for none."""
     if not arg:
         return next(
@@ -456,31 +448,31 @@ def find_eq_pos(g: GameWorld, ch: char_data, obj: obj_data, arg: str) -> int:
     return where
 
 
-def auction_seller(g: GameWorld) -> char_data | None:
+def auction_seller(g: GameWorld) -> Character | None:
     return char_by_id(g, g.ch_selling_uid)
 
 
-def auction_buyer(g: GameWorld) -> char_data | None:
+def auction_buyer(g: GameWorld) -> Character | None:
     return char_by_id(g, g.ch_buying_uid)
 
 
-def auction_obj(g: GameWorld) -> obj_data | None:
+def auction_obj(g: GameWorld) -> Object | None:
     return obj_by_id(g, g.obj_selling_uid)
 
 
-def auction_set_seller(g: GameWorld, ch: char_data | None) -> None:
+def auction_set_seller(g: GameWorld, ch: Character | None) -> None:
     g.ch_selling_uid = ch.id if ch is not None else 0
 
 
-def auction_set_buyer(g: GameWorld, ch: char_data | None) -> None:
+def auction_set_buyer(g: GameWorld, ch: Character | None) -> None:
     g.ch_buying_uid = ch.id if ch is not None else 0
 
 
-def auction_set_obj(g: GameWorld, obj: obj_data | None) -> None:
+def auction_set_obj(g: GameWorld, obj: Object | None) -> None:
     g.obj_selling_uid = obj.id if obj is not None else 0
 
 
-def _last_carried(g: GameWorld, ch: char_data, pick: Callable[[obj_data], bool]) -> obj_data | None:
+def _last_carried(g: GameWorld, ch: Character, pick: Callable[[Object], bool]) -> Object | None:
     """The last of ch's things that pick chooses."""
     found = None
     for obj in char_inventory(g, ch):
@@ -493,11 +485,11 @@ def _in_garden(g: GameWorld, room: room_vnum | None) -> bool:
     return has_flag(room_of(g, room), RoomFlag.GARDEN1) or has_flag(room_of(g, room), RoomFlag.GARDEN2)
 
 
-def _is_dragon_ball(g: GameWorld, obj: obj_data) -> bool:
+def _is_dragon_ball(g: GameWorld, obj: Object) -> bool:
     return opt_ge(obj_get_vnum(g, obj), obj_vnum(20)) and opt_le(obj_get_vnum(g, obj), obj_vnum(26))
 
 
-def _tell_both(g: GameWorld, ch: char_data, obj: obj_data | None, to_char: str, to_room: str) -> None:
+def _tell_both(g: GameWorld, ch: Character, obj: Object | None, to_char: str, to_room: str) -> None:
     """A message to ch and one to the rest of the room, about obj."""
     act_triple(g, act_msgs(to_char, "", to_room, True), ch, obj, None)
 
@@ -519,7 +511,7 @@ def _fuel_capacity(controls: obj_vnum | None) -> int:
 
 
 @ported("do_refuel")
-def do_refuel(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_refuel(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     controls = find_control(g, ch)
     if controls is None:
         send_to_char(g, ch, "@wYou need to be in the cockpit to place a new fuel canister into the ship.\r\n")
@@ -570,11 +562,11 @@ _HARVESTS = (
 )
 
 
-def _find_harvest(g: GameWorld, plant: obj_data) -> _harvest | None:
+def _find_harvest(g: GameWorld, plant: Object) -> _harvest | None:
     return next((h for h in _HARVESTS if h.plant == obj_get_vnum(g, plant)), None)
 
 
-def _can_harvest(g: GameWorld, plant: obj_data) -> bool:
+def _can_harvest(g: GameWorld, plant: Object) -> bool:
     return _find_harvest(g, plant) is not None
 
 
@@ -600,7 +592,7 @@ def _bounty_of(table: tuple[tuple[int, int, str], ...], measure: int) -> tuple[i
     return next((row for row in table if measure >= row[0]), None)
 
 
-def _harvest_plant(g: GameWorld, ch: char_data, plant: obj_data) -> None:
+def _harvest_plant(g: GameWorld, ch: Character, plant: Object) -> None:
     reward = rand_number(g, 5, 15)
 
     soil = _bounty_of(_SOIL_BOUNTY, obj_get_value(plant, VAL_SOILQ))
@@ -629,7 +621,7 @@ def _harvest_plant(g: GameWorld, ch: char_data, plant: obj_data) -> None:
     reward += h.bonus
     reward = max(reward, 1)  # every harvest yields something
 
-    fruit: obj_data | None = None
+    fruit: Object | None = None
     for _ in range(reward):
         fruit = read_object(g, h.fruit)
         if fruit is None:
@@ -659,7 +651,7 @@ _SHOVEL = obj_vnum(254)
 _SOIL = obj_vnum(255)
 
 
-def _carried(g: GameWorld, ch: char_data, vnum: obj_vnum, working: bool) -> obj_data | None:
+def _carried(g: GameWorld, ch: Character, vnum: obj_vnum, working: bool) -> Object | None:
     """The last carried of `vnum` that isn't forged, nor broken if it has to work."""
     return _last_carried(
         g,
@@ -672,7 +664,7 @@ def _carried(g: GameWorld, ch: char_data, vnum: obj_vnum, working: bool) -> obj_
     )
 
 
-def _knows_gardening(g: GameWorld, ch: char_data) -> bool:
+def _knows_gardening(g: GameWorld, ch: Character) -> bool:
     """False when ch has no gardening and no room to learn it."""
     if char_get_skill(ch, Skill.GARDENING):
         return True
@@ -684,7 +676,7 @@ def _knows_gardening(g: GameWorld, ch: char_data) -> bool:
     return True
 
 
-def _garden_syntax(g: GameWorld, ch: char_data) -> None:
+def _garden_syntax(g: GameWorld, ch: Character) -> None:
     send_to_char(g, ch, "Syntax: garden (plant) ( water | harvest | dig | plant | pick )\r\n")
     send_to_char(g, ch, "Syntax: garden collect [Will collect soil from a room with soil.\r\n")
 
@@ -697,7 +689,7 @@ _SOIL_GRADES: tuple[tuple[RoomFlag | None, str, int, int], ...] = (
 )
 
 
-def _collect_soil(g: GameWorld, ch: char_data) -> None:
+def _collect_soil(g: GameWorld, ch: Character) -> None:
     if _carried(g, ch, _SHOVEL, True) is None:
         send_to_char(g, ch, "You need a shovel in order to collect soil.\r\n")
         return
@@ -730,7 +722,7 @@ def _collect_soil(g: GameWorld, ch: char_data) -> None:
     char_set_wait(ch, PULSE_4SEC)
 
 
-def _worked(g: GameWorld, ch: char_data) -> None:
+def _worked(g: GameWorld, ch: Character) -> None:
     """Every bit of gardening done ends so."""
     char_set_wait(ch, PULSE_3SEC)
     improve_skill(g, ch, Skill.GARDENING, 0)
@@ -741,8 +733,8 @@ class _tending:
     """One way of tending a plant: what to do with it, the stamina it costs and the gardener's skill."""
 
     g: GameWorld
-    ch: char_data
-    plant: obj_data
+    ch: Character
+    plant: Object
     cost: int
     skill: int
 
@@ -846,7 +838,7 @@ def _dig(t: _tending) -> None:
 _SOIL_HASTE = (10, 15, 20, 25, 50, 60, 70)
 
 
-def _planters_full(g: GameWorld, ch: char_data) -> bool:
+def _planters_full(g: GameWorld, ch: Character) -> bool:
     return (check_saveroom_count(g, ch, None) > 7 and has_flag(room_of(g, ch.in_room), RoomFlag.GARDEN1)) or (
         check_saveroom_count(g, ch, None) > 19 and has_flag(room_of(g, ch.in_room), RoomFlag.GARDEN2)
     )
@@ -920,7 +912,7 @@ _GARDEN_ACTIONS: tuple[tuple[str, Callable[[_tending], None]], ...] = (
 
 
 @ported("do_garden")
-def do_garden(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_garden(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
 
@@ -966,13 +958,13 @@ def do_garden(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 # pack, and the counting of what a house holds
 
 
-def _house_key(g: GameWorld, house: obj_data) -> obj_vnum:
+def _house_key(g: GameWorld, house: Object) -> obj_vnum:
     """The key to a house: the house before it, but for the first."""
     vnum = obj_get_vnum(g, house)
     return obj_vnum(18800) if vnum == obj_vnum(18802) else obj_vnum(raw_or_none(vnum) - 1)
 
 
-def _has_housekey(g: GameWorld, ch: char_data, house: obj_data) -> bool:
+def _has_housekey(g: GameWorld, ch: Character, house: Object) -> bool:
     # quirk: a copied house is no one's
     if has_flag(house, ExtraFlag.DUPLICATE):
         return False
@@ -987,7 +979,7 @@ _HOUSES: tuple[tuple[obj_vnum, obj_vnum, int], ...] = (
 )
 
 
-def _pack_furniture(g: GameWorld, ch: char_data, obj: obj_data) -> None:
+def _pack_furniture(g: GameWorld, ch: Character, obj: Object) -> None:
     here = ch.in_room
     _tell_both(
         g,
@@ -1005,7 +997,7 @@ def _pack_furniture(g: GameWorld, ch: char_data, obj: obj_data) -> None:
     obj_to_room(g, packed, here)
 
 
-def _sell_house(g: GameWorld, ch: char_data, house: obj_data) -> None:
+def _sell_house(g: GameWorld, ch: Character, house: Object) -> None:
     _tell_both(
         g,
         ch,
@@ -1032,7 +1024,7 @@ def _sell_house(g: GameWorld, ch: char_data, house: obj_data) -> None:
 
 
 @ported("do_pack")
-def do_pack(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_pack(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
 
@@ -1085,11 +1077,11 @@ _HOUSE_SITES: tuple[tuple[obj_vnum, int, int], ...] = (
 )
 
 
-def _is_house_capsule(g: GameWorld, obj: obj_data) -> bool:
+def _is_house_capsule(g: GameWorld, obj: Object) -> bool:
     return any(obj_get_vnum(g, obj) == capsule for capsule, _, _ in _HOUSE_SITES)
 
 
-def _deploy_furniture(g: GameWorld, ch: char_data, capsule: obj_data) -> None:
+def _deploy_furniture(g: GameWorld, ch: Character, capsule: Object) -> None:
     unpacked = next((furniture for cap, furniture in _FURNITURE if cap == obj_get_vnum(g, capsule)), None)
     if unpacked is None:
         send_to_imm(g, str_format("ERROR: Furniture failed to deploy at {:d}.", raw_or_none(ch.in_room)))
@@ -1106,7 +1098,7 @@ def _deploy_furniture(g: GameWorld, ch: char_data, capsule: obj_data) -> None:
     extract_obj(g, capsule)
 
 
-def _deploy_house(g: GameWorld, ch: char_data, capsule: obj_data) -> None:
+def _deploy_house(g: GameWorld, ch: Character, capsule: Object) -> None:
     _, first, apart = next(site for site in _HOUSE_SITES if obj_get_vnum(g, capsule) == site[0])
     for raw in range(first, first + 99, apart):
         room = room_vnum(raw)
@@ -1141,7 +1133,7 @@ def _deploy_house(g: GameWorld, ch: char_data, capsule: obj_data) -> None:
 
 
 @ported("do_deploy")
-def do_deploy(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_deploy(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
     here = ch.in_room
 
@@ -1183,7 +1175,7 @@ def do_deploy(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_twohand")
-def do_twohand(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_twohand(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_get_grappling(g, ch) is not None or char_get_grappled(g, ch) is not None:
         send_to_char(g, ch, "You are busy grappling with someone!\r\n")
         return
@@ -1267,7 +1259,7 @@ def _auction_lost(g: GameWorld) -> None:
     _auction_over(g)
 
 
-def _auction_return(g: GameWorld, ch: char_data) -> None:
+def _auction_return(g: GameWorld, ch: Character) -> None:
     """The thing on auction, back to ch."""
     obj = nn(auction_obj(g))
     send_to_char(
@@ -1276,7 +1268,7 @@ def _auction_return(g: GameWorld, ch: char_data) -> None:
     obj_to_char(g, obj, ch)
 
 
-def _start_auction(g: GameWorld, ch: char_data, obj: obj_data, bid: int) -> None:
+def _start_auction(g: GameWorld, ch: Character, obj: Object, bid: int) -> None:
     obj_from_char(g, obj)
     auction_set_obj(g, obj)
     auction_set_seller(g, ch)
@@ -1317,7 +1309,7 @@ def _auction_sold(g: GameWorld) -> None:
     _auction_over(g)
 
 
-def _auc_stat(g: GameWorld, ch: char_data, obj: obj_data | None) -> None:
+def _auc_stat(g: GameWorld, ch: Character, obj: Object | None) -> None:
     if g.aucstat == AUC_NULL_STATE:
         send_to_char(g, ch, "Nothing is being auctioned!\r\n")
         return
@@ -1359,7 +1351,7 @@ def check_auction(g: GameWorld) -> None:
         _auction_over(g)
 
 
-def stop_auction(g: GameWorld, type_: int, ch: char_data | None) -> None:
+def stop_auction(g: GameWorld, type_: int, ch: Character | None) -> None:
     """The auction called off, as type says (by the seller, as they quit, or by an immortal, who gets the thing)."""
     if auction_obj(g) is None:
         _auction_lost(g)
@@ -1377,7 +1369,7 @@ def stop_auction(g: GameWorld, type_: int, ch: char_data | None) -> None:
 
 
 @ported("do_auction")
-def do_auction(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_auction(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg1, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
 
@@ -1447,11 +1439,11 @@ def _name_or_nobody(g: GameWorld, id_: int) -> str:
     return CAP(player_name_or(g, id_, "Nobody"))
 
 
-def _on_auction(obj: obj_data) -> bool:
+def _on_auction(obj: Object) -> bool:
     return obj_get_aucter(obj) > 0
 
 
-def _auction_lot(g: GameWorld, n: int) -> obj_data | None:
+def _auction_lot(g: GameWorld, n: int) -> Object | None:
     """The nth thing on auction, counting from 1."""
     at = 0
     for obj in room_contents(g, _AUCTION_HOUSE):
@@ -1462,12 +1454,12 @@ def _auction_lot(g: GameWorld, n: int) -> obj_data | None:
     return None
 
 
-def _bid_syntax(g: GameWorld, ch: char_data, why: str) -> None:
+def _bid_syntax(g: GameWorld, ch: Character, why: str) -> None:
     send_to_char(g, ch, "Syntax: bid [ list | # ] (amt)\r\nOr...\r\nSyntax: bid appraise (list number)\r\n")
     send_to_char(g, ch, why)
 
 
-def _list_lots(g: GameWorld, ch: char_data) -> None:
+def _list_lots(g: GameWorld, ch: Character) -> None:
     send_to_char(g, ch, "@Y                                   Auction@n\r\n")
     send_to_char(g, ch, "@c------------------------------------------------------------------------------@n\r\n")
     at = 0
@@ -1521,7 +1513,7 @@ _WEAPON_GRADES: tuple[tuple[ExtraFlag, int], ...] = (
 )
 
 
-def _appraisal(g: GameWorld, ch: char_data, lot: obj_data) -> None:
+def _appraisal(g: GameWorld, ch: Character, lot: Object) -> None:
     send_to_char(g, ch, "You look at images of the object on your scouter.\r\n")
     act(g, "@c$n@w looks at something on their scouter screen.@n", True, ch, None, None, act_target(act_to.room))
     send_to_char(g, ch, "@c------------------------------------------------------------------------\n")
@@ -1569,7 +1561,7 @@ def _appraisal(g: GameWorld, ch: char_data, lot: obj_data) -> None:
     send_to_char(g, ch, "@c------------------------------------------------------------------------\n")
 
 
-def _appraise(g: GameWorld, ch: char_data, lot: obj_data) -> None:
+def _appraise(g: GameWorld, ch: Character, lot: Object) -> None:
     if not char_get_skill(ch, Skill.APPRAISE):
         send_to_char(g, ch, "You are unskilled at appraising.\r\n")
         return
@@ -1592,7 +1584,7 @@ def _appraise(g: GameWorld, ch: char_data, lot: obj_data) -> None:
     _appraisal(g, ch, lot)
 
 
-def _place_bid(g: GameWorld, ch: char_data, lot: obj_data, amount: int) -> None:
+def _place_bid(g: GameWorld, ch: Character, lot: Object, amount: int) -> None:
     if obj_get_curBidder(lot) == ch.id:
         send_to_char(g, ch, "You already have the highest bid.\r\n")
         return
@@ -1640,7 +1632,7 @@ def _place_bid(g: GameWorld, ch: char_data, lot: obj_data, amount: int) -> None:
 
 
 @ported("do_bid")
-def do_bid(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_bid(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         return
     if char_get_equipment(ch, WEAR_EYE) is None:
@@ -1701,7 +1693,7 @@ class _making:
     """What ch is making, and how it's said."""
 
     g: GameWorld
-    ch: char_data
+    ch: Character
     verb: str
     text: str
     vnum: obj_vnum = obj_vnum(0)
@@ -1720,7 +1712,7 @@ class _making:
         return True
 
 
-def _truffle_touch(g: GameWorld, ch: char_data, made: obj_data) -> None:
+def _truffle_touch(g: GameWorld, ch: Character, made: Object) -> None:
     """A truffle's knack: one of the made thing's bonuses grows, or, if none does by the 11th try, one more is
     added."""
     aff = made.affected
@@ -1742,7 +1734,7 @@ def _truffle_touch(g: GameWorld, ch: char_data, made: obj_data) -> None:
             return
 
 
-def _quality(g: GameWorld, ch: char_data, made: obj_data) -> None:
+def _quality(g: GameWorld, ch: Character, made: Object) -> None:
     """The made thing's worth, by how well it was made."""
     if ch.race is not Race.TRUFFLE and axion_dice(g, 8) > char_get_skill(ch, Skill.BUILD):
         send_to_char(g, ch, "@yYou've made an inferior product. Its value will be somewhat less.@n\r\n")
@@ -1755,7 +1747,7 @@ def _quality(g: GameWorld, ch: char_data, made: obj_data) -> None:
         obj_set_cost(made, int(obj_get_cost(made) + (obj_get_cost(made) * 0.12)))
 
 
-def _truffle_bonus(g: GameWorld, ch: char_data) -> None:
+def _truffle_bonus(g: GameWorld, ch: Character) -> None:
     if char_get_level(ch) < 100 and level_exp(ch, char_get_level(ch) + 1) - char_get_exp(ch) > 0:
         gain = int(level_exp(ch, char_get_level(ch) + 1) * 0.011)
         send_to_char(g, ch, "@RExp Bonus@D: @G{}@n\r\n", add_commas(gain))
@@ -1766,9 +1758,9 @@ def _truffle_bonus(g: GameWorld, ch: char_data) -> None:
 
 
 @ported("do_assemble")
-def do_assemble(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_assemble(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     text = skip_spaces(argument)
-    tool: obj_data | None = None
+    tool: Object | None = None
 
     for kit in char_inventory(g, ch):
         if obj_get_vnum(g, kit) != _TOOLKIT or obj_get_value(kit, VAL_ALL_HEALTH) <= 0:
@@ -1871,18 +1863,18 @@ def do_assemble(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 # put
 
 
-def _is_duel_table(g: GameWorld, obj: obj_data) -> bool:
+def _is_duel_table(g: GameWorld, obj: Object) -> bool:
     return opt_ge(obj_get_vnum(g, obj), obj_vnum(600)) and opt_le(obj_get_vnum(g, obj), obj_vnum(603))
 
 
-def _is_card_case(g: GameWorld, obj: obj_data) -> bool:
+def _is_card_case(g: GameWorld, obj: Object) -> bool:
     vnum = obj_get_vnum(g, obj)
     return vnum in (obj_vnum(697), obj_vnum(698), obj_vnum(682), obj_vnum(683), obj_vnum(684)) or has_flag(
         obj, ExtraFlag.CARDCASE
     )
 
 
-def _sheath_fits(g: GameWorld, ch: char_data, obj: obj_data, sheath: obj_data) -> bool:
+def _sheath_fits(g: GameWorld, ch: Character, obj: Object, sheath: Object) -> bool:
     """Whether a sheath has room for one more weapon, saying why not."""
     if obj_get_type_flag(obj) != ITEM_WEAPON:
         send_to_char(g, ch, "That is made to only hold weapons.\r\n")
@@ -1898,7 +1890,7 @@ def _sheath_fits(g: GameWorld, ch: char_data, obj: obj_data, sheath: obj_data) -
     return True
 
 
-def _can_put(g: GameWorld, ch: char_data, obj: obj_data, cont: obj_data) -> bool:
+def _can_put(g: GameWorld, ch: Character, obj: Object, cont: Object) -> bool:
     """Whether obj may go in cont, saying why not."""
     if has_flag(cont, ExtraFlag.FORGED):
         act(g, "$P is forged and won't hold anything.", False, ch, None, cont, act_target(act_to.actor))
@@ -1936,7 +1928,7 @@ def _can_put(g: GameWorld, ch: char_data, obj: obj_data, cont: obj_data) -> bool
     return True
 
 
-def _perform_put(g: GameWorld, ch: char_data, obj: obj_data, cont: obj_data) -> None:
+def _perform_put(g: GameWorld, ch: Character, obj: Object, cont: Object) -> None:
     if not drop_otrigger(g, obj, ch) or not _can_put(g, ch, obj, cont):
         return
 
@@ -1970,7 +1962,7 @@ def _perform_put(g: GameWorld, ch: char_data, obj: obj_data, cont: obj_data) -> 
             act(g, "What? $U$p disappears from $P in a puff of smoke!", False, ch, obj, cont, act_target(act_to.actor))
 
 
-def _put_some(g: GameWorld, ch: char_data, what: str, cont: obj_data, howmany: int) -> None:
+def _put_some(g: GameWorld, ch: Character, what: str, cont: Object, howmany: int) -> None:
     """put <object> <container>, of so many"""
     t = search_target(what)
     obj = get_obj_in_list_vis(g, ch, t, char_get_inventory(ch))
@@ -1990,7 +1982,7 @@ def _put_some(g: GameWorld, ch: char_data, what: str, cont: obj_data, howmany: i
         _perform_put(g, ch, match, cont)
 
 
-def _put_all(g: GameWorld, ch: char_data, what: str, dotmode: find_dots, cont: obj_data) -> None:
+def _put_all(g: GameWorld, ch: Character, what: str, dotmode: find_dots, cont: Object) -> None:
     """put all <container>, or put all.<object> <container>"""
     found = False
     for item in char_inventory(g, ch):
@@ -2010,7 +2002,7 @@ def _put_all(g: GameWorld, ch: char_data, what: str, dotmode: find_dots, cont: o
 
 
 @ported("do_put")
-def do_put(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_put(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """The put modes: put <object> <container>, put all.<object> <container>, put all <container>. The container must
     be carried or on the ground; what goes in it must be carried."""
     arg1, rest = take_arg(argument)
@@ -2056,7 +2048,7 @@ def do_put(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) ->
 # get
 
 
-def item_check(g: GameWorld, obj: obj_data, ch: char_data) -> None:
+def item_check(g: GameWorld, obj: Object, ch: Character) -> None:
     """(handler.cpp) A humanoid mob, not a shopkeeper, wearing or wielding what it takes up if it's better."""
     if not char_is_humanoid(ch) or nn(mob_index_of(g, ch.nr)).func is shop_keeper:
         return
@@ -2081,7 +2073,7 @@ def item_check(g: GameWorld, obj: obj_data, ch: char_data) -> None:
             perform_wear(g, ch, obj, where)
 
 
-def _can_take_obj(g: GameWorld, ch: char_data, obj: obj_data) -> bool:
+def _can_take_obj(g: GameWorld, ch: Character, obj: Object) -> bool:
     if not has_flag(obj, WearFlag.TAKE):
         act(g, "$p: you can't take that!", False, ch, obj, None, act_target(act_to.actor))
         return False
@@ -2105,7 +2097,7 @@ def _can_take_obj(g: GameWorld, ch: char_data, obj: obj_data) -> bool:
     return True
 
 
-def _get_check_money(g: GameWorld, ch: char_data, obj: obj_data) -> None:
+def _get_check_money(g: GameWorld, ch: Character, obj: Object) -> None:
     """Zenni taken up is counted as zenni, as much as can be carried."""
     value = obj_get_value(obj, VAL_MONEY_SIZE)
     if obj_get_type_flag(obj) != ITEM_MONEY or value <= 0:
@@ -2133,7 +2125,7 @@ def _get_check_money(g: GameWorld, ch: char_data, obj: obj_data) -> None:
         acmd("do_split")(g, ch, str_format("{:d}", value), 0, 0)
 
 
-def _scorch(g: GameWorld, holder: char_data, hurt: char_data, obj: obj_data, floor: int) -> None:
+def _scorch(g: GameWorld, holder: Character, hurt: Character, obj: Object, floor: int) -> None:
     """A hot thing burns the one who takes it up, unless they're fireproof or a demon; `hurt` is who it hurts."""
     if not has_flag(obj, ExtraFlag.HOT) or char_get_bonuses(holder, BONUS_FIREPROOF) > 0 or holder.race is Race.DEMON:
         return
@@ -2144,14 +2136,14 @@ def _scorch(g: GameWorld, holder: char_data, hurt: char_data, obj: obj_data, flo
     _tell_both(g, holder, None, "@RYou are burned by it!@n", "@R$n@R is burned by it!@n")
 
 
-def _taken(g: GameWorld, ch: char_data, obj: obj_data) -> None:
+def _taken(g: GameWorld, ch: Character, obj: Object) -> None:
     """What's been taken up, and is held now."""
     if char_is_npc(ch):
         item_check(g, obj, ch)
     _get_check_money(g, ch, obj)
 
 
-def _at_another_table(g: GameWorld, ch: char_data, cont: obj_data) -> bool:
+def _at_another_table(g: GameWorld, ch: Character, cont: Object) -> bool:
     seat = char_get_sits(g, ch)
     if seat is None:
         return False
@@ -2165,9 +2157,7 @@ def _at_another_table(g: GameWorld, ch: char_data, cont: obj_data) -> bool:
     )
 
 
-def _perform_get_from_container(
-    g: GameWorld, ch: char_data, obj: obj_data, cont: obj_data, mode: FindFlag | None
-) -> None:
+def _perform_get_from_container(g: GameWorld, ch: Character, obj: Object, cont: Object, mode: FindFlag | None) -> None:
     if mode not in (FindFlag.OBJ_INV, FindFlag.OBJ_EQUIP) and not _can_take_obj(g, ch, obj):
         return
     if char_get_carry_items(ch) >= char_can_carry_n(ch):
@@ -2189,7 +2179,7 @@ def _perform_get_from_container(
 
 
 def _get_from_container(
-    g: GameWorld, ch: char_data, cont: obj_data, arg: str, mode: FindFlag | None, howmany: int
+    g: GameWorld, ch: Character, cont: Object, arg: str, mode: FindFlag | None, howmany: int
 ) -> None:
     dotmode, arg = find_all_dots(arg)
 
@@ -2244,7 +2234,7 @@ def _find_exdesc_keywords(word: str, descs: list[extra_descr_data]) -> str:
     return ""
 
 
-def _get_from_room(g: GameWorld, ch: char_data, arg: str, howmany: int) -> None:
+def _get_from_room(g: GameWorld, ch: Character, arg: str, howmany: int) -> None:
     here = ch.in_room
 
     # Are they trying to take something in a room extra description?
@@ -2289,7 +2279,7 @@ def _get_from_room(g: GameWorld, ch: char_data, arg: str, howmany: int) -> None:
         send_to_char(g, ch, "You don't see any {}s here.\r\n", arg)
 
 
-def _get_from_one(g: GameWorld, ch: char_data, what: str, from_: str, amount: int) -> None:
+def _get_from_one(g: GameWorld, ch: Character, what: str, from_: str, amount: int) -> None:
     """get <things> <container>"""
     mode, _, cont = generic_find(g, from_, FindFlag.OBJ_INV | FindFlag.OBJ_EQUIP | FindFlag.OBJ_ROOM, ch)
     if cont is None:
@@ -2304,11 +2294,11 @@ def _get_from_one(g: GameWorld, ch: char_data, what: str, from_: str, amount: in
         _get_from_container(g, ch, cont, what, mode, amount)
 
 
-def _get_from_all(g: GameWorld, ch: char_data, what: str, from_: str, dotmode: find_dots, amount: int) -> None:
+def _get_from_all(g: GameWorld, ch: Character, what: str, from_: str, dotmode: find_dots, amount: int) -> None:
     """get <things> all.<containers>, or all of them: those carried, then those in the room"""
     found = False
 
-    def from_each(cont: obj_data, mode: FindFlag) -> None:
+    def from_each(cont: Object, mode: FindFlag) -> None:
         nonlocal found
         if not char_can_see_obj(g, ch, cont) or (dotmode != find_dots.all and not isname(from_, obj_get_name(cont))):
             return
@@ -2331,7 +2321,7 @@ def _get_from_all(g: GameWorld, ch: char_data, what: str, from_: str, dotmode: f
         send_to_char(g, ch, "You can't seem to find any {}s here.\r\n", from_)
 
 
-def perform_get_from_room(g: GameWorld, ch: char_data, obj: obj_data) -> bool:
+def perform_get_from_room(g: GameWorld, ch: Character, obj: Object) -> bool:
     """ch takes up obj from the room, if they can (always False, as the C++ returns)."""
     if obj_get_sitting(g, obj) is not None:
         send_to_char(g, ch, "Someone is on that!\r\n")
@@ -2353,7 +2343,7 @@ def perform_get_from_room(g: GameWorld, ch: char_data, obj: obj_data) -> bool:
 
 
 @ported("do_get")
-def do_get(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_get(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg1, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
     arg3, rest = take_arg(rest)
@@ -2388,7 +2378,7 @@ def do_get(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) ->
 # drop, junk and donate
 
 
-def _log_imm_drop(g: GameWorld, ch: char_data, obj: obj_data) -> None:
+def _log_imm_drop(g: GameWorld, ch: Character, obj: Object) -> None:
     if char_get_admlevel(ch) <= 0:
         return
     text = str_format(
@@ -2401,7 +2391,7 @@ def _log_imm_drop(g: GameWorld, ch: char_data, obj: obj_data) -> None:
     log_imm_action(g, text)
 
 
-def _perform_drop_gold(g: GameWorld, ch: char_data, amount: int, mode: int, rdr: room_vnum | None) -> None:
+def _perform_drop_gold(g: GameWorld, ch: Character, amount: int, mode: int, rdr: room_vnum | None) -> None:
     if amount <= 0:
         send_to_char(g, ch, "Heh heh heh.. we are jolly funny today, eh?\r\n")
         return
@@ -2446,7 +2436,7 @@ def _perform_drop_gold(g: GameWorld, ch: char_data, amount: int, mode: int, rdr:
     char_set_gold(ch, char_get_gold(ch) - amount)
 
 
-def _can_drop_dragon_ball(g: GameWorld, ch: char_data, obj: obj_data, mode: int, sname: str) -> bool:
+def _can_drop_dragon_ball(g: GameWorld, ch: Character, obj: Object, mode: int, sname: str) -> bool:
     """Whether a dragon ball may be let go of here, saying why not."""
     here = ch.in_room
 
@@ -2481,7 +2471,7 @@ def _can_drop_dragon_ball(g: GameWorld, ch: char_data, obj: obj_data, mode: int,
     return True
 
 
-def _perform_drop(g: GameWorld, ch: char_data, obj: obj_data, mode: int, sname: str, rdr: room_vnum | None) -> None:
+def _perform_drop(g: GameWorld, ch: Character, obj: Object, mode: int, sname: str, rdr: room_vnum | None) -> None:
     if not drop_otrigger(g, obj, ch):
         return
     if mode == SCMD_DROP and not drop_wtrigger(g, obj, ch):
@@ -2525,7 +2515,7 @@ def _perform_drop(g: GameWorld, ch: char_data, obj: obj_data, mode: int, sname: 
     _log_imm_drop(g, ch, obj)
 
 
-def _donating(g: GameWorld, ch: char_data, mode: int, rdr: room_vnum | None) -> tuple[bool, int, room_vnum | None]:
+def _donating(g: GameWorld, ch: Character, mode: int, rdr: room_vnum | None) -> tuple[bool, int, room_vnum | None]:
     """Where donations go: a donation room, or the junk, by a roll; False if there's nowhere. (And the mode and room,
     as the C++ changes them.)"""
     rooms = g.config_info.room_nums
@@ -2558,7 +2548,7 @@ _SAVE_ROOM_FULL = "Some of the items couldn't be dropped into this save room. It
 
 
 @ported("do_drop")
-def do_drop(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_drop(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if not char_has_arms(g, ch):
         send_to_char(g, ch, "You have no arms!\r\n")
         return
@@ -2633,7 +2623,7 @@ def do_drop(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     # Each thing dropped, unless the save room here is full
     full = False
 
-    def drop_or_note(thing: obj_data) -> None:
+    def drop_or_note(thing: Object) -> None:
         nonlocal full
         if check_saveroom_count(g, ch, thing) > 150:
             full = True
@@ -2684,7 +2674,7 @@ def do_drop(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 # give
 
 
-def _log_imm_give(g: GameWorld, ch: char_data, vict: char_data, what: str) -> None:
+def _log_imm_give(g: GameWorld, ch: Character, vict: Character, what: str) -> None:
     if char_get_admlevel(ch) <= 0 or char_is_npc(vict):
         return
     text = str_format("IMM GIVE: {} has given {} to {}.", char_get_name(ch), what, char_get_name(vict))
@@ -2692,7 +2682,7 @@ def _log_imm_give(g: GameWorld, ch: char_data, vict: char_data, what: str) -> No
     log_imm_action(g, text)
 
 
-def _cant_take(g: GameWorld, ch: char_data, vict: char_data, obj: obj_data, why: str) -> None:
+def _cant_take(g: GameWorld, ch: Character, vict: Character, obj: Object, why: str) -> None:
     """vict can't take obj, ch is told why; a mob that tried drops it."""
     act(g, why, False, ch, None, vict, act_target(act_to.actor))
     if not char_is_npc(ch):
@@ -2713,7 +2703,7 @@ def _cant_take(g: GameWorld, ch: char_data, vict: char_data, obj: obj_data, why:
     obj_to_room(g, obj, ch.in_room)
 
 
-def _perform_give(g: GameWorld, ch: char_data, vict: char_data, obj: obj_data) -> None:
+def _perform_give(g: GameWorld, ch: Character, vict: Character, obj: Object) -> None:
     if not give_otrigger(g, obj, ch, vict) or not receive_mtrigger(g, vict, ch, obj):
         return
 
@@ -2755,12 +2745,12 @@ def _perform_give(g: GameWorld, ch: char_data, vict: char_data, obj: obj_data) -
     _scorch(g, vict, ch, obj, 1)
 
 
-def _give_and_log(g: GameWorld, ch: char_data, vict: char_data, obj: obj_data) -> None:
+def _give_and_log(g: GameWorld, ch: Character, vict: Character, obj: Object) -> None:
     _perform_give(g, ch, vict, obj)
     _log_imm_give(g, ch, vict, obj_get_short_description(obj))
 
 
-def _give_find_vict(g: GameWorld, ch: char_data, arg: str) -> char_data | None:
+def _give_find_vict(g: GameWorld, ch: Character, arg: str) -> Character | None:
     """Who ch means to give to, or None, having said why not."""
     name = skip_spaces(arg)
     if not name:
@@ -2779,7 +2769,7 @@ def _give_find_vict(g: GameWorld, ch: char_data, arg: str) -> char_data | None:
     return vict
 
 
-def _perform_give_gold(g: GameWorld, ch: char_data, vict: char_data, amount: int) -> None:
+def _perform_give_gold(g: GameWorld, ch: Character, vict: Character, amount: int) -> None:
     pays = char_is_npc(ch) or not has_flag(ch, AdminFlag.MONEY)
     if amount <= 0:
         send_to_char(g, ch, "Heh heh heh ... we are jolly funny today, eh?\r\n")
@@ -2799,7 +2789,7 @@ def _perform_give_gold(g: GameWorld, ch: char_data, vict: char_data, amount: int
     bribe_mtrigger(g, vict, ch, amount)
 
 
-def _give_counted(g: GameWorld, ch: char_data, amount: int, rest: str) -> None:
+def _give_counted(g: GameWorld, ch: Character, amount: int, rest: str) -> None:
     """give <count> <things> <who>, or give <count> zenni <who>"""
     arg, rest = take_arg(rest)
 
@@ -2833,7 +2823,7 @@ def _give_counted(g: GameWorld, ch: char_data, amount: int, rest: str) -> None:
 
 
 @ported("do_give")
-def do_give(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_give(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, rest = take_arg(argument)
 
     if not char_has_arms(g, ch):
@@ -2872,7 +2862,7 @@ def do_give(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
             _give_and_log(g, ch, vict, item)
 
 
-def weight_change_object(g: GameWorld, obj: obj_data, weight: int) -> None:
+def weight_change_object(g: GameWorld, obj: Object, weight: int) -> None:
     """obj's weight changed by so much, taking it out and putting it back where it is so its holder's load follows."""
     carrier = obj_get_carried_by(obj)
     holder = obj_get_in_obj(obj)
@@ -2893,12 +2883,12 @@ def weight_change_object(g: GameWorld, obj: obj_data, weight: int) -> None:
 # drink, eat and pour, and the things they hold
 
 
-def _poison(g: GameWorld, ch: char_data, duration: int) -> None:
+def _poison(g: GameWorld, ch: Character, duration: int) -> None:
     af = affected_type(type=Spell.POISON, duration=duration, modifier=0, location=APPLY_NONE, bitvector=AffFlag.POISON)
     affect_join(g, ch, af, False, False, False, False)
 
 
-def _wellspring(g: GameWorld, ch: char_data, always_full: bool) -> None:
+def _wellspring(g: GameWorld, ch: Character, always_full: bool) -> None:
     """A wellspring's drink restores ki; quirk: the water around always says it's full."""
     amount = int(
         ((getMaxKI(g, ch) * 0.005) + (char_get_aff_abils_wis(ch) * rand_number(g, 80, 100)))
@@ -2910,12 +2900,12 @@ def _wellspring(g: GameWorld, ch: char_data, always_full: bool) -> None:
         send_to_char(g, ch, "You feel your ki has rejuvenated.\r\n")
 
 
-def _quenched(g: GameWorld, ch: char_data) -> None:
+def _quenched(g: GameWorld, ch: Character) -> None:
     if char_get_conditions(g, ch, THIRST) >= 48:
         send_to_char(g, ch, "You don't feel thirsty anymore.\r\n")
 
 
-def _drink_around(g: GameWorld, ch: char_data, wasthirsty: int, subcmd: int) -> None:
+def _drink_around(g: GameWorld, ch: Character, wasthirsty: int, subcmd: int) -> None:
     """A drink from the water around ch, if there is any."""
     water = room_sect(g, ch.in_room) in (SECT_WATER_SWIM, SECT_WATER_NOSWIM, SECT_UNDERWATER)
     if not water and not room_sunken(g, ch.in_room):
@@ -2934,7 +2924,7 @@ def _drink_around(g: GameWorld, ch: char_data, wasthirsty: int, subcmd: int) -> 
     _quenched(g, ch)
 
 
-def _drinkable(g: GameWorld, ch: char_data, temp: obj_data, on_ground: bool) -> bool:
+def _drinkable(g: GameWorld, ch: Character, temp: Object, on_ground: bool) -> bool:
     """Whether ch can drink from temp, saying why not."""
     if obj_get_type_flag(temp) not in (ITEM_DRINKCON, ITEM_FOUNTAIN):
         if obj_get_vnum(g, temp) == obj_vnum(86) and not on_ground:  # a ki potion
@@ -2980,7 +2970,7 @@ def _drinkable(g: GameWorld, ch: char_data, temp: obj_data, on_ground: bool) -> 
 
 
 @ported("do_drink")
-def do_drink(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_drink(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if char_is_npc(ch):
@@ -3098,7 +3088,7 @@ _CANDIES = (
 )
 
 
-def _majin_gain(g: GameWorld, ch: char_data, c: _candy) -> None:
+def _majin_gain(g: GameWorld, ch: Character, c: _candy) -> None:
     if ch.race is not Race.MAJIN or char_is_npc(ch):
         return
     # Rillao: transloc, add new transes here
@@ -3128,13 +3118,13 @@ def _majin_gain(g: GameWorld, ch: char_data, c: _candy) -> None:
     )
 
 
-def _full(g: GameWorld, ch: char_data) -> None:
+def _full(g: GameWorld, ch: Character) -> None:
     send_to_char(
         g, ch, "You are full, but there's always room for candy!\r\n" if ch.race is Race.MAJIN else "You are full.\r\n"
     )
 
 
-def _nourished(g: GameWorld, ch: char_data, food: obj_data, percent_eaten: float) -> None:
+def _nourished(g: GameWorld, ch: Character, food: Object, percent_eaten: float) -> None:
     """The good of what was eaten, but for a taste."""
     maxfval = max(1, obj_get_value(food, VAL_FOOD_MAXFOODVAL))
     psbonus = int(float(maxfval + obj_get_value(food, VAL_FOOD_PSBONUS)) * percent_eaten)
@@ -3157,7 +3147,7 @@ def _nourished(g: GameWorld, ch: char_data, food: obj_data, percent_eaten: float
 
 
 @ported("do_eat")
-def do_eat(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_eat(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if char_is_npc(ch):  # Cannot use GET_COND() on mobs.
@@ -3246,7 +3236,7 @@ def do_eat(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) ->
         extract_obj(g, food)
 
 
-def _emptied(g: GameWorld, obj: obj_data) -> None:
+def _emptied(g: GameWorld, obj: Object) -> None:
     """A container's liquid gone, and its poison with it."""
     name_from_drinkcon(g, obj)
     obj_set_value(obj, VAL_DRINKCON_HOWFULL, 0)
@@ -3254,7 +3244,7 @@ def _emptied(g: GameWorld, obj: obj_data) -> None:
     obj_set_value(obj, VAL_DRINKCON_POISON, 0)
 
 
-def _pour_out(g: GameWorld, ch: char_data, from_obj: obj_data) -> None:
+def _pour_out(g: GameWorld, ch: Character, from_obj: Object) -> None:
     """pour <from> out"""
     if obj_get_value(from_obj, VAL_DRINKCON_CAPACITY) <= 0:
         send_to_char(g, ch, "You can't possibly pour that container out!\r\n")
@@ -3265,7 +3255,7 @@ def _pour_out(g: GameWorld, ch: char_data, from_obj: obj_data) -> None:
     _emptied(g, from_obj)
 
 
-def _pour_from(g: GameWorld, ch: char_data, arg1: str) -> obj_data | None:
+def _pour_from(g: GameWorld, ch: Character, arg1: str) -> Object | None:
     """Where to pour from, for pour: something carried."""
     if not arg1:
         send_to_char(g, ch, "From what do you want to pour?\r\n")
@@ -3280,7 +3270,7 @@ def _pour_from(g: GameWorld, ch: char_data, arg1: str) -> obj_data | None:
     return from_obj
 
 
-def _fill_from(g: GameWorld, ch: char_data, arg1: str, arg2: str) -> tuple[obj_data, obj_data] | None:
+def _fill_from(g: GameWorld, ch: Character, arg1: str, arg2: str) -> tuple[Object, Object] | None:
     """What to fill, and from what, for fill: something carried, from a fountain in the room."""
     if not arg1:
         send_to_char(g, ch, "What do you want to fill?  And what are you filling it from?\r\n")
@@ -3312,11 +3302,11 @@ def _fill_from(g: GameWorld, ch: char_data, arg1: str, arg2: str) -> tuple[obj_d
 
 
 @ported("do_pour")
-def do_pour(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_pour(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg1, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
-    from_obj: obj_data | None = None
-    to_obj: obj_data | None = None
+    from_obj: Object | None = None
+    to_obj: Object | None = None
 
     if subcmd == SCMD_POUR:
         from_obj = _pour_from(g, ch, arg1)
@@ -3467,16 +3457,16 @@ _ALREADY_WEARING = (
 )
 
 
-def _wear_message(g: GameWorld, ch: char_data, obj: obj_data, where: int) -> None:
+def _wear_message(g: GameWorld, ch: Character, obj: Object, where: int) -> None:
     act(g, _WEAR_MESSAGES[where][0], True, ch, obj, None, act_target(act_to.room))
     act(g, _WEAR_MESSAGES[where][1], False, ch, obj, None, act_target(act_to.actor))
 
 
-def _two_handed(ch: char_data, obj: obj_data) -> bool:
+def _two_handed(ch: Character, obj: Object) -> bool:
     return has_flag(obj, ExtraFlag.TWO_HANDED) or wield_type(get_size(ch), obj) == WIELD_TWOHAND
 
 
-def _hands(ch: char_data) -> int:
+def _hands(ch: Character) -> int:
     """How many hands ch's weapons take."""
     x = 0
     for pos in (WEAR_WIELD1, WEAR_WIELD2):
@@ -3486,11 +3476,11 @@ def _hands(ch: char_data) -> int:
     return x
 
 
-def _max_carry_weight(g: GameWorld, ch: char_data) -> int:
+def _max_carry_weight(g: GameWorld, ch: Character) -> int:
     return getEffMaxPL(g, ch) // 200 + (char_get_aff_abils_str(ch) * 50)
 
 
-def _wear_warned(g: GameWorld, ch: char_data, obj: obj_data, where: int) -> None:
+def _wear_warned(g: GameWorld, ch: Character, obj: Object, where: int) -> None:
     """Worn where it goes, with a warning for armor ch isn't used to."""
     if not is_proficient_with_armor(ch, obj_get_value(obj, VAL_ARMOR_SKILL)) and obj_get_type_flag(obj) == ITEM_ARMOR:
         send_to_char(
@@ -3501,7 +3491,7 @@ def _wear_warned(g: GameWorld, ch: char_data, obj: obj_data, where: int) -> None
     perform_wear(g, ch, obj, where)
 
 
-def _unworn_why(g: GameWorld, ch: char_data, obj: obj_data) -> bool:
+def _unworn_why(g: GameWorld, ch: Character, obj: Object) -> bool:
     """Whether a thing can't be worn, saying why not."""
     if has_flag(obj, ExtraFlag.BROKEN):
         send_to_char(g, ch, "But it seems to be broken!\r\n")
@@ -3514,7 +3504,7 @@ def _unworn_why(g: GameWorld, ch: char_data, obj: obj_data) -> bool:
     return True
 
 
-def _wear_all(g: GameWorld, ch: char_data) -> None:
+def _wear_all(g: GameWorld, ch: Character) -> None:
     """wear all"""
     items_worn = 0
     for thing in char_inventory(g, ch):
@@ -3537,7 +3527,7 @@ def _wear_all(g: GameWorld, ch: char_data) -> None:
         send_to_char(g, ch, "You don't seem to have anything wearable.\r\n")
 
 
-def _wear_all_of(g: GameWorld, ch: char_data, what: str) -> None:
+def _wear_all_of(g: GameWorld, ch: Character, what: str) -> None:
     """wear all.<things>"""
     t = search_target(what)
     obj = get_obj_in_list_vis(g, ch, t, char_get_inventory(ch))
@@ -3558,7 +3548,7 @@ def _wear_all_of(g: GameWorld, ch: char_data, what: str) -> None:
             act(g, "You can't wear $p.", False, ch, match, None, act_target(act_to.actor))
 
 
-def perform_wear(g: GameWorld, ch: char_data, obj: obj_data, where: int) -> None:
+def perform_wear(g: GameWorld, ch: Character, obj: Object, where: int) -> None:
     """ch wears obj at where (or the second place of a pair, if the first is taken), if it fits."""
     # first, make sure that the wear position is valid.
     if not has_flag(obj, _WEAR_BITVECTORS[where]):
@@ -3598,7 +3588,7 @@ def perform_wear(g: GameWorld, ch: char_data, obj: obj_data, where: int) -> None
 
 
 @ported("do_wear")
-def do_wear(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_wear(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg1, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
 
@@ -3634,7 +3624,7 @@ def do_wear(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_wield")
-def do_wield(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_wield(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not arg:
@@ -3672,7 +3662,7 @@ def do_wield(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_grab")
-def do_grab(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_grab(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not arg:
@@ -3715,7 +3705,7 @@ def do_grab(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         perform_wear(g, ch, obj, WEAR_WIELD2)
 
 
-def perform_remove(g: GameWorld, ch: char_data, pos: int) -> None:
+def perform_remove(g: GameWorld, ch: Character, pos: int) -> None:
     """ch takes off what they wear at pos, if they can."""
     previous = getCurPL(g, ch)
     obj = char_get_equipment(ch, pos)
@@ -3751,7 +3741,7 @@ def perform_remove(g: GameWorld, ch: char_data, pos: int) -> None:
 
 
 @ported("do_remove")
-def do_remove(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
+def do_remove(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not arg:

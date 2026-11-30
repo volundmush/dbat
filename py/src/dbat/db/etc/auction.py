@@ -9,10 +9,11 @@ and "~END~". Each object, as it loads, looks itself up in it.
 from __future__ import annotations
 
 from dbat.consts import AUCTION_FILE
+from dbat.entities import Object
 from dbat.io.load_error import load_error
 from dbat.io.reader import fields, text_reader
 from dbat.io.writer import text_writer
-from dbat.structs import GameWorld, obj_data
+from dbat.structs import GameWorld
 from dbat.util.log import mud_log
 from dbat.vnum import room_vnum
 
@@ -43,7 +44,7 @@ def auc_save(g: GameWorld) -> None:
     out.commit()
 
 
-def auc_load(obj: obj_data) -> None:
+def auc_load(obj: Object) -> None:
     """obj's auction, if the file has one for it: its seller, bids and when it ends."""
     try:
         file = text_reader.open(AUCTION_FILE)

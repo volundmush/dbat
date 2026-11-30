@@ -45,6 +45,7 @@ from dbat.consts import (
 )
 from dbat.db.world.zones import save_zone
 from dbat.dg.dg_scripts import find_trigger
+from dbat.entities import Character, Zone
 from dbat.entities.accessors import (
     char_get_admlevel,
     char_get_desc,
@@ -77,7 +78,6 @@ from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_se
 from dbat.structs import (
     Char,
     GameWorld,
-    char_data,
     descriptor_data,
     guild_vnum,
     mob_vnum,
@@ -86,7 +86,6 @@ from dbat.structs import (
     room_vnum,
     shop_vnum,
     trig_vnum,
-    zone_data,
     zone_vnum,
 )
 from dbat.util.asserts import nn
@@ -325,8 +324,8 @@ class zone_editor(olc_session):
     def __init__(self) -> None:
         self.asking = _MAIN_MENU
         self.room = room_vnum(0)
-        self.zone: zone_data | None = None  # the zone in the game
-        self.edit = zone_data()  # its settings, and the room's commands, as edited
+        self.zone: Zone | None = None  # the zone in the game
+        self.edit = Zone()  # its settings, and the room's commands, as edited
         self.settings_changed = False
         self.commands_changed = False
         self.editing = 0  # the command being edited
@@ -741,7 +740,7 @@ class zone_editor(olc_session):
         return _CONTEXTS.get(self.asking)
 
 
-def new_zone(g: GameWorld, ch: char_data, vzone_num: zone_vnum, bottom: room_vnum, top: room_vnum) -> None:
+def new_zone(g: GameWorld, ch: Character, vzone_num: zone_vnum, bottom: room_vnum, top: room_vnum) -> None:
     result = create_new_zone(g, vzone_num, bottom, top)
     d = nn(char_get_desc(ch))
     if isinstance(result, str):
