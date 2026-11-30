@@ -1,11 +1,11 @@
-"""Generated from dbat/house.hpp by tools/gen_py_consts.py: don't edit."""
+"""First generated from dbat/house.hpp by tools/gen_py_consts.py, and maintained by hand since:
+the flag families are dbat.flags.GameFlag classes (PYTHON_PORT.md §8.5)."""
 
 from __future__ import annotations
 
 from typing import Final
 
 from dbat.flags import GameFlag
-from dbat.name_table import name_table
 
 __all__ = [
     "HOUSE_CLAN",
@@ -17,7 +17,6 @@ __all__ = [
     "MAX_HOUSES",
     "NUM_HOUSE_TYPES",
     "HouseFlag",
-    "house_bits",
 ]
 
 MAX_HOUSES: Final = 1000
@@ -27,17 +26,6 @@ HOUSE_GOD: Final = 1
 HOUSE_CLAN: Final = 2
 HOUSE_UNOWNED: Final = 3
 NUM_HOUSE_TYPES: Final = 4
-house_bits: Final = name_table(
-    (
-        "!GUEST",
-        "FREE",
-        "!IMM",
-        "IMP_ONLY",
-        "RENTFREE",
-        "SAVE_!RENT",
-        "!SAVE",
-    )
-)
 
 
 HOUSE_NUM_FLAGS: Final = 7

@@ -314,6 +314,8 @@ from dbat.consts import (
     consume_cmd,
     unused_spellname,
 )
+from dbat.entities.flags import has_flag, set_flag
+from dbat.entities.room_utils import room_of
 from dbat.flags import GameFlag
 from dbat.structs import GameWorld, char_data, obj_data
 from dbat.util.args import take_arg
@@ -327,7 +329,7 @@ lazy from dbat.entities.accessors import (
     obj_get_value,
     obj_set_value,
 )
-lazy from dbat.entities.character_utils import char_aff_set, send_to_char
+lazy from dbat.entities.character_utils import send_to_char
 lazy from dbat.entities.extract import extract_obj
 lazy from dbat.entities.iterate import room_people
 lazy from dbat.net.messages import act, act_target
@@ -389,7 +391,6 @@ def call_magic(g: GameWorld, caster: char_data, cvict: char_data | None, ovict: 
     from dbat.dg.dg_find import find_obj
     from dbat.dg.dg_triggers import cast_mtrigger, cast_otrigger, cast_wtrigger
     from dbat.entities.character_utils import char_is_dead, send_to_char
-    from dbat.entities.room_utils import room_flagged
     from dbat.net.messages import act, act_target
     from dbat.systems import magic as m
 
@@ -415,7 +416,7 @@ def call_magic(g: GameWorld, caster: char_data, cvict: char_data | None, ovict: 
         return 0
 
     if (
-        room_flagged(g, caster.in_room, RoomFlag.PEACEFUL)
+        has_flag(room_of(g, caster.in_room), RoomFlag.PEACEFUL)
         and caster.admlevel < ADMLVL_IMPL
         and (sinfo.violent or MagRoutine.DAMAGE in sinfo.routines)
     ):
@@ -2545,7 +2546,7 @@ def mag_objectmagic(g: GameWorld, ch: char_data, obj: obj_data, argument: str) -
             act(g, "Nothing seems to happen.", False, ch, obj, None, act_target(act_to.room))
         else:
             obj_set_value(obj, VAL_STAFF_CHARGES, obj_get_value(obj, VAL_STAFF_CHARGES) - 1)
-            char_aff_set(ch, AffFlag.NEXTNOACTION, True)
+            set_flag(ch, AffFlag.NEXTNOACTION, True)
             # Level to cast spell at.
             level = obj_get_value(obj, VAL_STAFF_LEVEL) or DEFAULT_STAFF_LVL
             # Problem : Area/mass spells on staves can cause crashes.
@@ -2591,7 +2592,7 @@ def mag_objectmagic(g: GameWorld, ch: char_data, obj: obj_data, argument: str) -
             act(g, "Nothing seems to happen.", False, ch, obj, None, act_target(act_to.room))
             return
         obj_set_value(obj, VAL_WAND_CHARGES, obj_get_value(obj, VAL_WAND_CHARGES) - 1)
-        char_aff_set(ch, AffFlag.NEXTNOACTION, True)
+        set_flag(ch, AffFlag.NEXTNOACTION, True)
         if obj_get_value(obj, VAL_WAND_LEVEL):
             call_magic(g, ch, tch, tobj, obj_get_value(obj, VAL_WAND_SPELL), obj_get_value(obj, VAL_WAND_LEVEL),
                        CAST_WAND)  # fmt: skip
@@ -2611,7 +2612,7 @@ def mag_objectmagic(g: GameWorld, ch: char_data, obj: obj_data, argument: str) -
         else:
             act(g, "$n recites $p.", False, ch, obj, None, act_target(act_to.room))
 
-        char_aff_set(ch, AffFlag.NEXTNOACTION, True)
+        set_flag(ch, AffFlag.NEXTNOACTION, True)
         for i in range(1, 4):
             if call_magic(g, ch, tch, tobj, obj_get_value(obj, i), obj_get_value(obj, VAL_SCROLL_LEVEL),
                           CAST_SCROLL) <= 0:  # fmt: skip
@@ -2627,7 +2628,7 @@ def mag_objectmagic(g: GameWorld, ch: char_data, obj: obj_data, argument: str) -
         else:
             act(g, "$n swallows $p.", True, ch, obj, None, act_target(act_to.room))
 
-        char_aff_set(ch, AffFlag.NEXTNOACTION, True)
+        set_flag(ch, AffFlag.NEXTNOACTION, True)
         for i in range(1, 4):
             if call_magic(g, ch, ch, None, obj_get_value(obj, i), obj_get_value(obj, VAL_POTION_LEVEL),
                           CAST_POTION) <= 0:  # fmt: skip

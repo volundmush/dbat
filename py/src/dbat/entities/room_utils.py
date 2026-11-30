@@ -13,7 +13,6 @@ from dbat.consts import (
     SECT_SPACE,
     SUN_DARK,
     SUN_SET,
-    ExitFlag,
     RoomFlag,
 )
 from dbat.registry import id_list
@@ -26,8 +25,6 @@ __all__ = [
     "room_contents_slot",
     "room_ex_description",
     "room_ex_description_slot",
-    "room_exit_flagged",
-    "room_flagged",
     "room_get_dir_option",
     "room_get_dmg",
     "room_get_geffect",
@@ -43,7 +40,6 @@ __all__ = [
     "room_set_description",
     "room_set_dir_option",
     "room_set_dmg",
-    "room_set_flag",
     "room_set_geffect",
     "room_set_gravity",
     "room_set_light",
@@ -60,17 +56,6 @@ def room_of(g: GameWorld, vnum: room_vnum | None) -> room_data | None:
 def room_sect(g: GameWorld, room: room_vnum | None) -> int:
     r = room_of(g, room)
     return r.sector_type if r is not None else SECT_INSIDE
-
-
-def room_flagged(g: GameWorld, loc: room_vnum | None, flag: RoomFlag) -> bool:
-    r = room_of(g, loc)
-    return r is not None and flag in r.room_flags
-
-
-def room_set_flag(g: GameWorld, room: room_vnum | None, flag: RoomFlag, on: bool) -> None:
-    r = room_of(g, room)
-    if r is not None:
-        r.room_flags = r.room_flags.with_flag(flag, on)
 
 
 def room_contents_slot(g: GameWorld, room: room_vnum | None) -> id_list | None:
@@ -194,10 +179,6 @@ def num_pc_in_room(g: GameWorld, room: room_data | None) -> int:
     from dbat.entities.iterate import room_people
 
     return sum(1 for ch in room_people(g, room) if not char_is_npc(ch))
-
-
-def room_exit_flagged(ex: room_direction_data, flag: ExitFlag) -> bool:
-    return flag in ex.exit_info
 
 
 def room_get_timed(g: GameWorld, room: room_vnum | None) -> int:

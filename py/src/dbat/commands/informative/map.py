@@ -37,7 +37,8 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities.character_utils import char_get_exit, send_to_char
-from dbat.entities.room_utils import room_flagged, room_get_dir_option, room_of, room_sect, room_sunken
+from dbat.entities.flags import has_flag, set_flag
+from dbat.entities.room_utils import room_get_dir_option, room_of, room_sect, room_sunken
 from dbat.net.messages import act, act_msgs, act_target
 from dbat.structs import GameWorld, char_data
 from dbat.util.formatting import str_format
@@ -62,7 +63,7 @@ def _terrain_bonus(g: GameWorld, ch: char_data) -> float:
         bonus += 0.1
     else:
         bonus += 0.0
-    if room_flagged(g, ch.in_room, RoomFlag.SPACE):
+    if has_flag(room_of(g, ch.in_room), RoomFlag.SPACE):
         bonus += -0.5
     return bonus
 
@@ -76,7 +77,6 @@ def search_room(g: GameWorld, ch: char_data) -> None:
     decimal in it is truncated, as C++ stores it.)"""
     from dbat import consts as c
     from dbat.entities.character_utils import (
-        char_aff_flagged,
         char_get_skill,
         char_is_mutant,
         decCurSTPercent,
@@ -85,7 +85,6 @@ def search_room(g: GameWorld, ch: char_data) -> None:
         reveal_hiding,
     )
     from dbat.entities.iterate import room_contents, room_people
-    from dbat.entities.object_utils import obj_extra_set
     from dbat.net.messages import act_triple
     from dbat.util.rng import rand_number
 
@@ -104,12 +103,12 @@ def search_room(g: GameWorld, ch: char_data) -> None:
     ch.wait = c.PULSE_1SEC
 
     for vict in room_people(g, ch.in_room):
-        if char_aff_flagged(vict, c.AffFlag.HIDE) and vict is not ch:
+        if has_flag(vict, c.AffFlag.HIDE) and vict is not ch:
             if vict.suppression >= 1:
                 perc = int(perc * (vict.suppression * 0.01))
             prob = int(vict.aff_abils.dex + vict.aff_abils.intel * 0.6 + char_get_skill(vict, c.SKILL_HIDE)
                        + char_get_skill(vict, c.SKILL_MOVE_SILENTLY))  # fmt: skip
-            if char_aff_flagged(vict, c.AffFlag.LIQUEFIED):
+            if has_flag(vict, c.AffFlag.LIQUEFIED):
                 prob = int(prob * 1.5)
             if char_is_mutant(ch) and (ch.genome[0] == 4 or ch.genome[1] == 4):
                 perc += 5
@@ -127,7 +126,7 @@ def search_room(g: GameWorld, ch: char_data) -> None:
                 g, "@YYou uncover @y$p@Y, which had been burried here.@n", True, ch, obj, None, act_target(act_to.actor)
             )
             act(g, "@y$n@Y uncovers @y$p@Y, which had burried here.@n", True, ch, obj, None, act_target(act_to.room))
-            obj_extra_set(obj, c.ExtraFlag.BURIED, False)
+            set_flag(obj, c.ExtraFlag.BURIED, False)
             found += 1
     decCurSTPercent(g, ch, 0.001, 0)
     if found == 0:
@@ -332,11 +331,9 @@ _DIRNAMES = ("North", "East", "South", "West", "Up", "Down", "Northwest", "North
 def do_scan(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.consts import ADMLVL_IMMORT, POS_SLEEPING, AffFlag, PlayerFlag
     from dbat.entities.character_utils import (
-        char_aff_flagged,
         char_can_go,
         char_get_exit2,
         char_is_awake,
-        char_plr_flagged,
     )
     from dbat.entities.room_utils import room_is_dark
     from dbat.util.screen import C_BRI, CCCYN, CCMAG, CCNRM
@@ -347,20 +344,16 @@ def do_scan(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     if not char_is_awake(ch):
         send_to_char(g, ch, "You must be dreaming.\n\r")
         return
-    if char_aff_flagged(ch, AffFlag.BLIND):
+    if has_flag(ch, AffFlag.BLIND):
         send_to_char(g, ch, "You can't see a damn thing, you're blind!\n\r")
         return
-    if char_plr_flagged(ch, PlayerFlag.EYEC):
+    if has_flag(ch, PlayerFlag.EYEC):
         send_to_char(g, ch, "You can't see a damned thing, your eyes are closed!\r\n")
         return
     for i in range(10):
         if char_get_exit(g, ch, i) is None:
             continue
-        if (
-            room_is_dark(g, ch.in_room)
-            and ch.admlevel < ADMLVL_IMMORT
-            and not char_aff_flagged(ch, AffFlag.INFRAVISION)
-        ):
+        if room_is_dark(g, ch.in_room) and ch.admlevel < ADMLVL_IMMORT and not has_flag(ch, AffFlag.INFRAVISION):
             send_to_char(g, ch, "{}: DARK\n\r", _DIRNAMES[i])
             continue
         if not char_can_go(g, ch, i):

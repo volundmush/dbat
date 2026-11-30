@@ -26,8 +26,6 @@ from dbat.consts import (
 )
 from dbat.entities.accessors import char_get_in_room, char_get_master
 from dbat.entities.character_utils import (
-    char_aff_flagged,
-    char_aff_set,
     char_get_skill,
     char_get_skills_base,
     char_is_nail,
@@ -37,7 +35,8 @@ from dbat.entities.character_utils import (
     getCurPL,
     send_to_char,
 )
-from dbat.entities.room_utils import room_flagged, room_get_dmg, room_set_dmg
+from dbat.entities.flags import has_flag, set_flag
+from dbat.entities.room_utils import room_get_dmg, room_of, room_set_dmg
 from dbat.net.messages import act, act_msgs, act_target, send_to_room
 from dbat.structs import GameWorld, char_data
 from dbat.systems.combat import hurt
@@ -51,11 +50,7 @@ __all__ = ["do_kakusanha", "do_pbarrage", "do_renzo", "do_scatter", "do_tsuihida
 def psychic_barrage_mind(s: ki_shot) -> None:
     g = s.g
     vict = nn(s.vict)
-    if (
-        not char_aff_flagged(vict, AffFlag.MBREAK)
-        and rand_number(g, 1, 4) == 4
-        and not char_aff_flagged(vict, AffFlag.SANCTUARY)
-    ):
+    if not has_flag(vict, AffFlag.MBREAK) and rand_number(g, 1, 4) == 4 and not has_flag(vict, AffFlag.SANCTUARY):
         act(
             g,
             "@mYour mind's eye has been shattered, you can't charge ki until you recover!@n",
@@ -66,15 +61,11 @@ def psychic_barrage_mind(s: ki_shot) -> None:
             act_target(act_to.actor),
         )
         act(g, "@M$n@m's mind has been damaged by the attack!@n", True, vict, None, None, act_target(act_to.room))
-        char_aff_set(vict, AffFlag.MBREAK, True)
-    elif (
-        not char_aff_flagged(vict, AffFlag.SHOCKED)
-        and rand_number(g, 1, 4) == 4
-        and not char_aff_flagged(vict, AffFlag.SANCTUARY)
-    ):
+        set_flag(vict, AffFlag.MBREAK, True)
+    elif not has_flag(vict, AffFlag.SHOCKED) and rand_number(g, 1, 4) == 4 and not has_flag(vict, AffFlag.SANCTUARY):
         act(g, "@MYour mind has been shocked!@n", True, vict, None, None, act_target(act_to.actor))
         act(g, "@M$n@m's mind has been shocked!@n", True, vict, None, None, act_target(act_to.room))
-        char_aff_set(vict, AffFlag.SHOCKED, True)
+        set_flag(vict, AffFlag.SHOCKED, True)
 
 
 def scatter_shot_cooldown(s: ki_shot) -> int:
@@ -489,7 +480,7 @@ def kakusanha_worth(g: GameWorld, ch: char_data, vict: char_data) -> bool:
     if getCurPL(g, vict) <= 0:
         return False
     if (
-        char_aff_flagged(vict, AffFlag.GROUP)
+        has_flag(vict, AffFlag.GROUP)
         and not char_is_npc(vict)
         and (
             char_get_master(g, vict) == ch
@@ -515,7 +506,7 @@ def kakusanha_damage(s: area_shot) -> None:
 def kakusanha_impacts(s: area_shot) -> None:
     here = char_get_in_room(s.ch)
     missed = 5 - s.count
-    if s.count >= 5 or room_flagged(s.g, here, RoomFlag.SPACE):
+    if s.count >= 5 or has_flag(room_of(s.g, here), RoomFlag.SPACE):
         return
     send_to_room(s.g, here, "The rest of the beams slam into the ground!@n\r\n")
     send_to_room(s.g, here, "@wBright explosions erupt from the impacts!\r\n")

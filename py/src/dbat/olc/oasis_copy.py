@@ -13,10 +13,10 @@ from dbat.entities.character_utils import (
     char_get_exit,
     char_get_name,
     char_is_npc,
-    char_prf_flagged,
     send_to_char,
     send_to_imm,
 )
+from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import (
     room_get_dir_option,
     room_get_name,
@@ -70,7 +70,7 @@ def buildwalk(g: GameWorld, ch: char_data, dir_: int) -> bool:
     """A new room made that way, for an immortal walking with buildwalk on; whether one was."""
     from dbat.olc.oasis import send_cannot_edit
 
-    if not char_is_npc(ch) and char_prf_flagged(g, ch, PrefFlag.BUILDWALK) and char_get_admlevel(ch) >= ADMLVL_IMMORT:
+    if not char_is_npc(ch) and has_flag(ch, PrefFlag.BUILDWALK) and char_get_admlevel(ch) >= ADMLVL_IMMORT:
         here_zone = nn(room_get_zone(g, char_get_in_room(ch)))
         if not can_edit_zone(g, ch, here_zone):
             send_cannot_edit(g, ch, here_zone.number)

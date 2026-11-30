@@ -1,4 +1,5 @@
-"""Generated from dbat/consts/triggers.hpp by tools/gen_py_consts.py: don't edit."""
+"""First generated from dbat/consts/triggers.hpp by tools/gen_py_consts.py, and maintained by hand since:
+the flag families are dbat.flags.GameFlag classes (PYTHON_PORT.md §8.5)."""
 
 from __future__ import annotations
 
@@ -6,7 +7,6 @@ from typing import Final
 
 from dbat.c_enum import c_enum
 from dbat.flags import GameFlag
-from dbat.name_table import name_table
 from dbat.vnum import mob_vnum
 
 __all__ = [
@@ -33,100 +33,11 @@ __all__ = [
     "WldTrig",
     "consume_cmd",
     "dg_gods",
-    "ocmd_bits",
-    "otrig_types",
-    "trig_types",
-    "wtrig_types",
 ]
 
 MOB_TRIGGER: Final = 0
 OBJ_TRIGGER: Final = 1
 WLD_TRIGGER: Final = 2
-trig_types: Final = name_table(
-    (
-        "Global",
-        "Random",
-        "Command",
-        "Speech",
-        "Act",
-        "Death",
-        "Greet",
-        "Greet-All",
-        "Entry",
-        "Receive",
-        "Fight",
-        "HitPrcnt",
-        "Bribe",
-        "Load",
-        "Memory",
-        "Cast",
-        "Leave",
-        "Door",
-        "UNUSED",
-        "Time",
-    )
-)
-
-
-otrig_types: Final = name_table(
-    (
-        "Global",
-        "Random",
-        "Command",
-        "UNUSED",
-        "UNUSED",
-        "Timer",
-        "Get",
-        "Drop",
-        "Give",
-        "Wear",
-        "UNUSED",
-        "Remove",
-        "UNUSED",
-        "Load",
-        "UNUSED",
-        "Cast",
-        "Leave",
-        "UNUSED",
-        "Consume",
-        "Time",
-    )
-)
-
-
-wtrig_types: Final = name_table(
-    (
-        "Global",
-        "Random",
-        "Command",
-        "Speech",
-        "UNUSED",
-        "Zone Reset",
-        "Enter",
-        "Drop",
-        "UNUSED",
-        "UNUSED",
-        "UNUSED",
-        "UNUSED",
-        "UNUSED",
-        "UNUSED",
-        "UNUSED",
-        "Cast",
-        "Leave",
-        "Door",
-        "UNUSED",
-        "Time",
-    )
-)
-
-
-ocmd_bits: Final = name_table(
-    (
-        "EQUIP",
-        "INVEN",
-        "ROOM",
-    )
-)
 
 
 class consume_cmd(c_enum):

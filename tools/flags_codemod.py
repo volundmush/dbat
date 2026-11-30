@@ -29,7 +29,11 @@ from unwrap_calls import needs_parens  # noqa: E402
 
 def _families() -> tuple[dict[str, str], dict[str, dict[str, str]]]:
     import dbat.consts  # noqa: F401
-    from dbat import flag_set as fs
+
+    try:
+        from dbat import flag_set as fs  # type: ignore[attr-defined]  # gone once Stage 2 is done
+    except ImportError:
+        return {}, {}
 
     classes: dict[str, str] = {}
     members: dict[str, dict[str, str]] = {}
@@ -279,13 +283,58 @@ def methods(report: dict[str, object]) -> int:
     return 0
 
 
+# ---- helpers: the per-family functions to the generic trio (dbat.entities.flags) ----
+# name -> (trio function, how many leading arguments to drop: the world the old one took and didn't need)
+HELPERS: dict[str, tuple[str, int]] = {
+    "char_aff_flagged": ("has_flag", 0), "char_aff_set": ("set_flag", 0), "char_aff_toggle": ("toggle_flag", 0),
+    "char_adm_flagged": ("has_flag", 0), "char_adm_set": ("set_flag", 0),
+    "char_plr_flagged": ("has_flag", 0), "char_plr_set": ("set_flag", 0), "char_plr_toggle": ("toggle_flag", 0),
+    "char_prf_flagged": ("has_flag", 1), "char_prf_set": ("set_flag", 1), "char_prf_toggle": ("toggle_flag", 1),
+    "char_mob_flagged": ("has_flag", 0), "char_mob_set": ("set_flag", 0),
+    "obj_aff_flagged": ("has_flag", 0), "obj_aff_set": ("set_flag", 0),
+    "obj_extra_flagged": ("has_flag", 0), "obj_extra_set": ("set_flag", 0), "obj_extra_toggle": ("toggle_flag", 0),
+    "obj_wear_flagged": ("has_flag", 0), "obj_wear_set": ("set_flag", 0), "obj_wear_toggle": ("toggle_flag", 0),
+    "obj_val_flagged": ("has_flag", 0),
+    "room_exit_flagged": ("has_flag", 0),
+    "zone_flagged": ("has_flag", 1),
+}  # fmt: skip
+
+
+def helpers(source: str) -> str:
+    tree = ast.parse(source)
+    e = Edits(source)
+    used: set[str] = set()
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)):
+            continue
+        name = node.func.id
+        args = [e.text(a) for a in node.args]
+        if name in HELPERS and not node.keywords:
+            fn, drop = HELPERS[name]
+            e.replace(node, f"{fn}({', '.join(args[drop:])})")
+            used.add(fn)
+        elif name == "room_flagged" and len(args) == 3 and not node.keywords:
+            e.replace(node, f"has_flag(room_of({args[0]}, {args[1]}), {args[2]})")
+            used |= {"has_flag", "room_of"}
+    if not used:
+        return source
+    out = e.apply()
+    lines = [f"from dbat.entities.flags import {', '.join(sorted(used - {'room_of'}))}"]
+    if "room_of" in used and not re.search(r"^\s*(from dbat\.entities\.room_utils import .*\broom_of\b|def room_of)", out, re.M):
+        lines.append("from dbat.entities.room_utils import room_of")
+    # after the module's own imports: the first line that isn't a docstring, a comment or an import
+    m = re.search(r"^from __future__ import annotations\n", out, re.M)
+    at = m.end() if m else 0
+    return out[:at] + "\n" + "\n".join(lines) + "\n" + out[at:]
+
+
 def main(argv: list[str]) -> int:
     if not argv:
         print(__doc__, file=sys.stderr)
         return 2
     if argv[0] == "methods":
         return methods(json.load(sys.stdin))
-    fn = {"rename": rename, "calls": calls}[argv[0]]
+    fn = {"rename": rename, "calls": calls, "helpers": helpers}[argv[0]]
     changed = 0
     for name in argv[1:]:
         p = Path(name)

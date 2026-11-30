@@ -38,8 +38,6 @@ from dbat.entities.character_utils import (
     char_get_skills_base,
     char_is_kabito,
     char_is_npc,
-    char_mob_flagged,
-    char_plr_flagged,
     check_points,
     check_skill,
     getCurPL,
@@ -54,6 +52,7 @@ from dbat.entities.character_utils import (
     playing_song,
     send_to_char,
 )
+from dbat.entities.flags import has_flag
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.structs import GameWorld, char_data, obj_data
 from dbat.systems.combat import (
@@ -287,7 +286,7 @@ def _at_victim(s: strike_shot) -> None:
                 _pay(s, s.stcost // 2)
                 hurt(g, 0, 0, s.ch, vict, None, 0, 0)
             return
-        if pry > rand_number(g, 1, 140) and (not char_is_npc(vict) or not char_mob_flagged(vict, MobFlag.DUMMY)):
+        if pry > rand_number(g, 1, 140) and (not char_is_npc(vict) or not has_flag(vict, MobFlag.DUMMY)):
             act_triple(g, atk.parry, s.ch, None, vict)
             improve_skill(g, vict, SKILL_PARRY, 0)
             _pay(s, s.stcost // 2)
@@ -359,7 +358,7 @@ def perform_strike(g: GameWorld, ch: char_data, argument: str, attack: strike_at
         if not _legs_ok(g, ch):
             return
     elif attack.needs == strike_needs.tail:
-        if not char_plr_flagged(ch, PlayerFlag.TAIL) and not char_is_npc(ch):
+        if not has_flag(ch, PlayerFlag.TAIL) and not char_is_npc(ch):
             send_to_char(g, ch, "You have no tail!\r\n")
             return
     if not arg and char_get_fighting(g, ch) is None:

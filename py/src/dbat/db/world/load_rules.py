@@ -30,7 +30,8 @@ from dbat.consts import (
     MobFlag,
     RoomFlag,
 )
-from dbat.entities.character_utils import char_get_class, char_is_human, char_mob_set
+from dbat.entities.character_utils import char_get_class, char_is_human
+from dbat.entities.flags import set_flag
 from dbat.structs import char_data, extra_descr_data, obj_data, room_data
 from dbat.util.ctype import to_lower
 from dbat.util.log import mud_log
@@ -104,7 +105,7 @@ def mob_class_in_range(mob: char_data, vnum: mob_vnum) -> None:
 def infravision_unless_human(mob: char_data) -> None:
     """Every mob but a human sees in the dark."""
     if not char_is_human(mob) and AffFlag.INFRAVISION not in mob.affected_by:
-        mob.affected_by = mob.affected_by.with_flag(AffFlag.INFRAVISION, True)
+        set_flag(mob, AffFlag.INFRAVISION, True)
 
 
 def autobalance_starts_bare(mob: char_data) -> None:
@@ -121,7 +122,7 @@ def not_dead_yet_cleared(mob: char_data, vnum: mob_vnum) -> None:
     """mob_flag::notdeadyet marks a mob being extracted, so no prototype has it."""
     if mob.player_specials is None and MobFlag.NOTDEADYET in mob.mob_flags:
         mud_log("SYSERR: Mob #{:d} has reserved bit MOB_NOTDEADYET set.", vnum)
-        char_mob_set(mob, MobFlag.NOTDEADYET, False)
+        set_flag(mob, MobFlag.NOTDEADYET, False)
 
 
 def portal_and_hatch_dcs(obj: obj_data) -> None:
@@ -176,4 +177,4 @@ def object_charm_cleared(obj: obj_data, vnum: obj_vnum) -> None:
     """No object charms who wears it."""
     if AffFlag.CHARM in obj.bitvector:
         mud_log("SYSERR: Object #{:d} has reserved bit AFF_CHARM set.", vnum)
-        obj.bitvector = obj.bitvector.with_flag(AffFlag.CHARM, False)
+        set_flag(obj, AffFlag.CHARM, False)

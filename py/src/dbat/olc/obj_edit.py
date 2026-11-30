@@ -43,7 +43,7 @@ from dbat.entities.accessors import (
     obj_set_value,
 )
 from dbat.entities.character_utils import char_get_name, send_to_imm
-from dbat.entities.object_utils import obj_extra_set, obj_wear_set
+from dbat.entities.flags import set_flag
 from dbat.entities.objects import read_object
 from dbat.entities.relocate import obj_to_char
 from dbat.net.accounts import save_account
@@ -208,7 +208,7 @@ def _restring_quit(g: GameWorld, d: descriptor_data, line: str) -> None:
         obj_set_description(obj, order.long_desc)
         order.what = _kind.none
         char_set_gold(ch, char_get_gold(ch) - 5000)
-        obj_extra_set(obj, ExtraFlag.RESTRING, True)
+        set_flag(obj, ExtraFlag.RESTRING, True)
         write_to_output(g, d, "Purchase complete.")
         send_to_imm(
             g,
@@ -292,21 +292,21 @@ def _custom_quit(g: GameWorld, d: descriptor_data, line: str) -> None:
     obj = nn(read_object(g, _CUSTOM_ARMOR if order.weapon == 0 else _CUSTOM_WEAPON))
     obj_to_char(g, obj, ch)
     if order.weapon == 0 and order.type < len(_CUSTOM_WEAR) and (wear := _CUSTOM_WEAR[order.type]) is not None:
-        obj_wear_set(obj, wear, True)
+        set_flag(obj, wear, True)
     obj_set_name(obj, order.name)
     obj_set_short_description(obj, order.short_desc)
     obj_set_description(obj, order.long_desc)
     if order.weapon != 0:
         obj_set_value(obj, VAL_WEAPON_DAMTYPE, _CUSTOM_DAMAGE[order.weapon] - TYPE_HIT)
         obj_set_level(obj, 20)
-    obj_extra_set(obj, ExtraFlag.SLOT2, True)
+    set_flag(obj, ExtraFlag.SLOT2, True)
     order.what = _kind.none
     order.asking = _step.none
     char_set_rp(ch, char_get_rp(ch) - 20)
     d.acct.rpp -= 20
     save_account(d)
     obj_set_size(obj, get_size(ch))
-    obj_extra_set(obj, ExtraFlag.CUSTOM, True)
+    set_flag(obj, ExtraFlag.CUSTOM, True)
     send_to_imm(g, str_format("Custom Eq: {} has bought: {}.", char_get_name(ch), obj_get_short_description(obj)))
     customWrite(ch, obj)
     log_custom(g, d, obj)

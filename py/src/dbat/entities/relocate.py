@@ -63,32 +63,25 @@ from dbat.entities.accessors import (
 )
 from dbat.entities.affect import affect_modify_ar, affect_total
 from dbat.entities.character_utils import (
-    char_aff_flagged,
-    char_aff_set,
     char_by_id,
     char_get_name,
     char_is_evil,
     char_is_good,
     char_is_neutral,
     char_is_npc,
-    char_plr_flagged,
-    char_plr_set,
-    char_prf_flagged,
-    char_prf_set,
     getCurPL,
     getEffMaxPL,
     send_to_char,
 )
+from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
 from dbat.entities.objects import obj_get_vnum, read_object
 from dbat.entities.room_utils import (
     room_contents_slot,
-    room_flagged,
     room_get_dir_option,
     room_get_light,
     room_of,
     room_sect,
-    room_set_flag,
     room_set_light,
 )
 from dbat.net.messages import act, act_target, send_to_room
@@ -185,9 +178,9 @@ def obj_to_room(g: GameWorld, object_: obj_data | None, room: room_vnum | None) 
         )
         return
     assert room is not None
-    if (room_flagged(g, room, RoomFlag.GARDEN1) or room_flagged(g, room, RoomFlag.GARDEN2)) and obj_get_type_flag(
-        object_
-    ) != ITEM_PLANT:
+    if (
+        has_flag(room_of(g, room), RoomFlag.GARDEN1) or has_flag(room_of(g, room), RoomFlag.GARDEN2)
+    ) and obj_get_type_flag(object_) != ITEM_PLANT:
         from dbat.entities.extract import extract_obj
 
         send_to_room(
@@ -216,7 +209,7 @@ def obj_to_room(g: GameWorld, object_: obj_data | None, room: room_vnum | None) 
         and ExtraFlag.UNBREAKABLE not in object_.extra_flags
         and _vnum_above(vnum, 19199)
     ):
-        object_.extra_flags = object_.extra_flags.with_flag(ExtraFlag.UNBREAKABLE, True)
+        set_flag(object_, ExtraFlag.UNBREAKABLE, True)
     if (
         obj_get_type_flag(object_) == ITEM_HATCH
         and not _vnum_above(vnum, 19199)
@@ -277,8 +270,8 @@ def obj_to_room(g: GameWorld, object_: obj_data | None, room: room_vnum | None) 
             act(g, "$p @Cfalls down and smacks the ground.@n", True, None, object_, None, act_target(act_to.room))
     if obj_get_value(object_, 0) != 0 and vnum in (obj_vnum(16705), obj_vnum(16706), obj_vnum(16707)):
         obj_set_level(object_, obj_get_value(object_, 0))
-    if room_flagged(g, room, RoomFlag.HOUSE):
-        room_set_flag(g, room, RoomFlag.HOUSE_CRASH, True)
+    if has_flag(room_of(g, room), RoomFlag.HOUSE):
+        set_flag(room_of(g, room), RoomFlag.HOUSE_CRASH, True)
 
 
 def obj_from_room(g: GameWorld, object_: obj_data | None) -> None:
@@ -307,8 +300,8 @@ def obj_from_room(g: GameWorld, object_: obj_data | None) -> None:
     assert contents is not None
     contents.remove(object_.id)
 
-    if room_flagged(g, obj_get_in_room(object_), RoomFlag.HOUSE):
-        room_set_flag(g, obj_get_in_room(object_), RoomFlag.HOUSE_CRASH, True)
+    if has_flag(room_of(g, obj_get_in_room(object_)), RoomFlag.HOUSE):
+        set_flag(room_of(g, obj_get_in_room(object_)), RoomFlag.HOUSE_CRASH, True)
     obj_set_in_room(object_, None)
 
 
@@ -342,8 +335,8 @@ def obj_to_obj(g: GameWorld, obj: obj_data | None, obj_to: obj_data | None) -> N
         carrier = obj_get_carried_by(tmp_obj)
         if carrier is not None:
             char_set_carry_weight(carrier, char_get_carry_weight(carrier) + obj_get_weight(obj))
-    if obj_get_in_room(obj_to) is not None and room_flagged(g, obj_get_in_room(obj_to), RoomFlag.HOUSE):
-        room_set_flag(g, obj_get_in_room(obj_to), RoomFlag.HOUSE_CRASH, True)
+    if obj_get_in_room(obj_to) is not None and has_flag(room_of(g, obj_get_in_room(obj_to)), RoomFlag.HOUSE):
+        set_flag(room_of(g, obj_get_in_room(obj_to)), RoomFlag.HOUSE_CRASH, True)
 
 
 def obj_from_obj(g: GameWorld, obj: obj_data) -> None:
@@ -368,8 +361,8 @@ def obj_from_obj(g: GameWorld, obj: obj_data) -> None:
         if carrier is not None:
             char_set_carry_weight(carrier, char_get_carry_weight(carrier) - obj_get_weight(obj))
 
-    if obj_get_in_room(obj_from) is not None and room_flagged(g, obj_get_in_room(obj_from), RoomFlag.HOUSE):
-        room_set_flag(g, obj_get_in_room(obj_from), RoomFlag.HOUSE_CRASH, True)
+    if obj_get_in_room(obj_from) is not None and has_flag(room_of(g, obj_get_in_room(obj_from)), RoomFlag.HOUSE):
+        set_flag(room_of(g, obj_get_in_room(obj_from)), RoomFlag.HOUSE_CRASH, True)
 
     obj_set_in_obj(obj, None)
 
@@ -386,13 +379,13 @@ def obj_to_char(g: GameWorld, object_: obj_data | None, ch: char_data | None) ->
     char_set_carry_weight(ch, char_get_carry_weight(ch) + obj_get_weight(object_))
     char_set_carry_items(ch, char_get_carry_items(ch) + 1)
     if (
-        char_get_kaioken(ch) <= 0 and not char_aff_flagged(ch, AffFlag.METAMORPH)
+        char_get_kaioken(ch) <= 0 and not has_flag(ch, AffFlag.METAMORPH)
     ) and ExtraFlag.THROW not in object_.extra_flags:
         pass
     elif getCurPL(g, ch) > getEffMaxPL(g, ch):
         if char_get_kaioken(ch) > 0:
             send_to_char(g, ch, "@RThe strain of the weight has reduced your kaioken somewhat!@n\n")
-        elif char_aff_flagged(ch, AffFlag.METAMORPH):
+        elif has_flag(ch, AffFlag.METAMORPH):
             send_to_char(g, ch, "@RYour metamorphosis strains under the additional weight!@n\n")
 
     # set flag for crash-save system, but not on mobs!
@@ -403,7 +396,7 @@ def obj_to_char(g: GameWorld, object_: obj_data | None, ch: char_data | None) ->
     ):
         obj_set_level(object_, obj_get_value(object_, 0))
     if not char_is_npc(ch):
-        char_plr_set(ch, PlayerFlag.CRASH, True)
+        set_flag(ch, PlayerFlag.CRASH, True)
 
 
 def obj_weight_changed(g: GameWorld, obj: obj_data, change: int) -> None:
@@ -428,7 +421,7 @@ def obj_from_char(g: GameWorld, object_: obj_data | None) -> None:
 
     # set flag for crash-save system, but not on mobs!
     if not char_is_npc(ch):
-        char_plr_set(ch, PlayerFlag.CRASH, True)
+        set_flag(ch, PlayerFlag.CRASH, True)
 
     char_set_carry_weight(ch, char_get_carry_weight(ch) - obj_get_weight(object_))
     char_set_carry_items(ch, char_get_carry_items(ch) - 1)
@@ -552,16 +545,16 @@ def char_to_room(g: GameWorld, ch: char_data | None, room: room_vnum | None) -> 
         if eq is not None and obj_get_type_flag(eq) == ITEM_LIGHT and obj_get_value(eq, VAL_LIGHT_HOURS):
             room_set_light(g, room, room_get_light(g, room) + 1)
 
-    if char_plr_flagged(ch, PlayerFlag.AURALIGHT):
+    if has_flag(ch, PlayerFlag.AURALIGHT):
         room_set_light(g, room, room_get_light(g, room) + 1)
 
     # Stop fighting now, if we left.
     foe = char_get_fighting(g, ch)
-    if foe is not None and ch.in_room != foe.in_room and not char_aff_flagged(ch, AffFlag.PURSUIT):
+    if foe is not None and ch.in_room != foe.in_room and not has_flag(ch, AffFlag.PURSUIT):
         stop_fighting(g, foe)
         stop_fighting(g, ch)
-    if not char_is_npc(ch) and char_prf_flagged(g, ch, PrefFlag.ARENAWATCH):
-        char_prf_set(g, ch, PrefFlag.ARENAWATCH, False)
+    if not char_is_npc(ch) and has_flag(ch, PrefFlag.ARENAWATCH):
+        set_flag(ch, PrefFlag.ARENAWATCH, False)
         ch.arenawatch = -1
 
 
@@ -572,17 +565,17 @@ def char_from_room(g: GameWorld, ch: char_data | None) -> None:
     if ch is None or ch.in_room is None:
         mud_log("SYSERR: NULL character or NOWHERE in {}, char_from_room", "relocate.cpp")
         return
-    if char_get_fighting(g, ch) is not None and not char_aff_flagged(ch, AffFlag.PURSUIT):
+    if char_get_fighting(g, ch) is not None and not has_flag(ch, AffFlag.PURSUIT):
         stop_fighting(g, ch)
-    if char_aff_flagged(ch, AffFlag.PURSUIT) and char_get_fighting(g, ch) is None:
-        char_aff_set(ch, AffFlag.PURSUIT, False)
+    if has_flag(ch, AffFlag.PURSUIT) and char_get_fighting(g, ch) is None:
+        set_flag(ch, AffFlag.PURSUIT, False)
 
     for i in range(NUM_WEARS):
         eq = char_get_equipment(ch, i)
         if eq is not None and obj_get_type_flag(eq) == ITEM_LIGHT and obj_get_value(eq, VAL_LIGHT_HOURS):
             room_set_light(g, ch.in_room, room_get_light(g, ch.in_room) - 1)
 
-    if char_plr_flagged(ch, PlayerFlag.AURALIGHT):
+    if has_flag(ch, PlayerFlag.AURALIGHT):
         room_set_light(g, ch.in_room, room_get_light(g, ch.in_room) - 1)
 
     r = room_of(g, ch.in_room)

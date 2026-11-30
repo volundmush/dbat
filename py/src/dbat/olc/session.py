@@ -6,7 +6,8 @@ from __future__ import annotations
 
 from dbat.consts import ADMLVL_IMMORT, CON_PLAYING, LOG_BRF, PlayerFlag, act_to
 from dbat.entities.accessors import char_get_olc_zone
-from dbat.entities.character_utils import char_get_name, char_plr_set
+from dbat.entities.character_utils import char_get_name
+from dbat.entities.flags import set_flag
 from dbat.net.messages import act, act_target
 from dbat.structs import GameWorld, descriptor_data, zone_vnum
 from dbat.util.asserts import nn
@@ -53,7 +54,7 @@ def begin_editing(g: GameWorld, d: descriptor_data, state: int) -> None:
     """The editor is open: d goes into its state, the room sees the builder start, and the builder is writing."""
     d.connected = state
     act(g, "$n starts using OLC.", True, d.character, None, None, act_target(act_to.room))
-    char_plr_set(nn(d.character), PlayerFlag.WRITING, True)
+    set_flag(nn(d.character), PlayerFlag.WRITING, True)
 
 
 def leave_olc(g: GameWorld, d: descriptor_data) -> None:
@@ -63,7 +64,7 @@ def leave_olc(g: GameWorld, d: descriptor_data) -> None:
         return
     assert isinstance(session, olc_session)
     if d.character is not None:
-        char_plr_set(d.character, PlayerFlag.WRITING, False)
+        set_flag(d.character, PlayerFlag.WRITING, False)
         act(g, "$n stops using OLC.", True, d.character, None, None, act_target(act_to.room))
         session.log_leaving(g, d)
         d.connected = CON_PLAYING

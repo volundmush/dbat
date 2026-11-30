@@ -4,6 +4,7 @@ rest give the colour's escape when ch has colour on, and nothing otherwise."""
 from __future__ import annotations
 
 from dbat.consts import C_BRI, C_NRM, KBLU, KCYN, KGRN, KMAG, KNRM, KNUL, KRED, KWHT, KYEL, PrefFlag
+from dbat.entities.flags import has_flag
 from dbat.structs import GameWorld, char_data
 
 __all__ = [
@@ -23,9 +24,9 @@ __all__ = [
 
 
 def _clrlevel(g: GameWorld, ch: char_data) -> int:
-    from dbat.entities.character_utils import char_is_npc, char_prf_flagged
+    from dbat.entities.character_utils import char_is_npc
 
-    return (1 if char_prf_flagged(g, ch, PrefFlag.COLOR) else 0) if not char_is_npc(ch) else 0
+    return (1 if has_flag(ch, PrefFlag.COLOR) else 0) if not char_is_npc(ch) else 0
 
 
 def COLOR_LEV(g: GameWorld, ch: char_data) -> int:

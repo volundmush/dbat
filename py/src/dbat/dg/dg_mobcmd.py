@@ -25,13 +25,13 @@ from dbat.consts import (
 from dbat.dg.dg_find import can_wear_on_pos, find_eq_pos_script, get_char, get_obj, get_room
 from dbat.dg.errors import script_log
 from dbat.entities.character_utils import (
-    char_aff_flagged,
     char_get_mob_vnum,
     char_get_name,
     char_is_humanoid,
     char_is_npc,
     send_to_char,
 )
+from dbat.entities.flags import has_flag
 from dbat.entities.iterate import char_inventory, each_desc, room_contents, room_people
 from dbat.entities.room_utils import room_of
 from dbat.structs import GameWorld, char_data, script_memory
@@ -93,7 +93,7 @@ def _mob_cmd_allowed(g: GameWorld, ch: char_data, check_charm: bool) -> bool:
     if not mob_or_impl:
         send_to_char(g, ch, "Huh?!?\r\n")
         return False
-    return not (check_charm and char_aff_flagged(ch, AffFlag.CHARM))
+    return not (check_charm and has_flag(ch, AffFlag.CHARM))
 
 
 def _search(t: search_target) -> search_target:
@@ -166,7 +166,6 @@ def do_mheal(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 @ported("do_mkill")
 def do_mkill(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     """Lets the mobile kill any player or mobile without murder."""
-    from dbat.entities.character_utils import char_prf_flagged
 
     if not _mob_cmd_allowed(g, ch, True):
         return
@@ -182,7 +181,7 @@ def do_mkill(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if victim is ch:
         _mob_log(g, ch, "mkill: victim is self")
         return
-    if not char_is_npc(victim) and char_prf_flagged(g, victim, PrefFlag.NOHASSLE):
+    if not char_is_npc(victim) and has_flag(victim, PrefFlag.NOHASSLE):
         _mob_log(g, ch, "mkill: target has nohassle on")
         return
     buf = char_get_name(victim)
@@ -769,7 +768,7 @@ def do_mfollow(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
             return
     if char_get_master(g, ch) is leader:  # already following
         return
-    if char_aff_flagged(ch, AffFlag.CHARM) and char_get_master(g, ch) is not None:  # can't override charm
+    if has_flag(ch, AffFlag.CHARM) and char_get_master(g, ch) is not None:  # can't override charm
         return
     # stop following someone else first
     master = char_get_master(g, ch)

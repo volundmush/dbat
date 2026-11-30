@@ -89,6 +89,7 @@ from dbat.consts import (
     VAL_WEAPON_SKILL,
     WLD_TRIGGER,
     AffFlag,
+    BodyPart,
     FindFlag,
     MobFlag,
     PindexFlag,
@@ -102,7 +103,6 @@ from dbat.consts import (
     crit_type,
     dirs,
     drinks,
-    equipment_types,
     genders,
     item_types,
     material_names,
@@ -199,7 +199,6 @@ from dbat.entities.accessors import (
 from dbat.entities.assemblies import assemblyListToChar
 from dbat.entities.character_utils import (
     age,
-    char_aff_flagged,
     char_can_see,
     char_can_see_obj,
     char_class_abbr,
@@ -213,7 +212,6 @@ from dbat.entities.character_utils import (
     char_get_user,
     char_is_mob,
     char_is_npc,
-    char_mob_flagged,
     char_pers,
     char_race_abbr,
     char_sensei_name,
@@ -233,6 +231,7 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.characters import clear_char, read_mobile, vnum_mobile
 from dbat.entities.extract import extract_char, extract_char_final, extract_obj, free_char
+from dbat.entities.flags import has_flag
 from dbat.entities.game_world import game_now
 from dbat.entities.iterate import (
     char_followers,
@@ -244,7 +243,7 @@ from dbat.entities.iterate import (
     room_contents,
     room_people,
 )
-from dbat.entities.object_utils import obj_container_flags, obj_get_spec, obj_wear_flagged
+from dbat.entities.object_utils import obj_container_flags, obj_get_spec
 from dbat.entities.objects import (
     obj_get_vnum,
     obj_index_of,
@@ -259,7 +258,6 @@ from dbat.entities.objects import (
 from dbat.entities.relocate import char_to_room
 from dbat.entities.room_utils import (
     room_contents_slot,
-    room_flagged,
     room_get_dir_option,
     room_get_name,
     room_get_zone,
@@ -458,7 +456,7 @@ def _list_zone_commands_room(g: GameWorld, ch: char_data, rvnum: room_vnum) -> N
             elif c == "E":
                 send_to_char(g, ch, "{}Equip with {}@y [@c{:d}@y], {}, Max : {:d}, Chance : {:d}\r\n",
                              then, obj_get_short_description(nn(obj_proto_of(g, obj_vnum(z.arg1)))),
-                             nn(obj_index_of(g, obj_vnum(z.arg1))).vnum.value, equipment_types[z.arg3], z.arg2, z.arg5)  # fmt: skip
+                             nn(obj_index_of(g, obj_vnum(z.arg1))).vnum.value, BodyPart.labels()[z.arg3], z.arg2, z.arg5)  # fmt: skip
             elif c == "P":
                 send_to_char(g, ch, "{}Put {}@y [@c{:d}@y] in {}@y [@c{:d}@y], Max : {:d}, Chance : {:d}\r\n",
                              then, obj_get_short_description(nn(obj_proto_of(g, obj_vnum(z.arg1)))),
@@ -1275,7 +1273,7 @@ def _show_flagged_rooms(title: str, flag: RoomFlag) -> Callable[[GameWorld, char
         buf = title
         count = 0
         for r in g.rooms.vnums():
-            if room_flagged(g, r, flag):
+            if has_flag(room_of(g, r), flag):
                 count += 1
                 buf += str_format("{:>2d}: [{:>5d}] {}\r\n", count, r.value, room_get_name(g, r))
         send_to_char(g, ch, buf)
@@ -1625,7 +1623,7 @@ def do_zcheck(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
                 )
 
             # quirk: reads MEMORY (AGGR_GOOD | AGGR_EVIL | AGGR_NEUTRAL, 9 | 8 | 10), meant any of them
-            if char_mob_flagged(mob, MobFlag.AGGRESSIVE) and char_mob_flagged(mob, MobFlag.MEMORY):
+            if has_flag(mob, MobFlag.AGGRESSIVE) and has_flag(mob, MobFlag.MEMORY):
                 found = True
                 buf += "- Both aggresive and agressive to align.\r\n"
 
@@ -1638,14 +1636,14 @@ def do_zcheck(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
                 buf += str_format("- Has {:d} experience (limit: {:d})\r\n", char_get_exp(mob), _max_exp_allowed(mob))
             # quirk: reads aff_flag::tamed alone, meant aff_flag::group, aff_flag::charm or aff_flag::poison: their
             # numbers or-ed as bits, 9 | 22 | 12 is 31
-            if char_aff_flagged(mob, AffFlag.TAMED):
+            if has_flag(mob, AffFlag.TAMED):
                 found = True
                 buf += str_format("- Has illegal affection bits set ({} {} {})\r\n",
-                                  "GROUP" if char_aff_flagged(mob, AffFlag.GROUP) else "",
-                                  "CHARM" if char_aff_flagged(mob, AffFlag.CHARM) else "",
-                                  "POISON" if char_aff_flagged(mob, AffFlag.POISON) else "")  # fmt: skip
+                                  "GROUP" if has_flag(mob, AffFlag.GROUP) else "",
+                                  "CHARM" if has_flag(mob, AffFlag.CHARM) else "",
+                                  "POISON" if has_flag(mob, AffFlag.POISON) else "")  # fmt: skip
 
-            if char_mob_flagged(mob, MobFlag.SPEC):
+            if has_flag(mob, MobFlag.SPEC):
                 found = True
                 buf += "- SPEC flag needs to be removed.\r\n"
 
@@ -1682,11 +1680,11 @@ def do_zcheck(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
                 ac = obj_get_value(obj, 0)
                 for j in range(_TOTAL_WEAR_CHECKS):
                     bit, ac_allowed, message = _ZARMOR[j]
-                    if obj_wear_flagged(obj, bit) and ac > ac_allowed:
+                    if has_flag(obj, bit) and ac > ac_allowed:
                         found = True
                         buf += str_format("- Has AC {:d} ({} limit is {:d})\r\n", ac, message, ac_allowed)
 
-            if not obj_wear_flagged(obj, WearFlag.TAKE):
+            if not has_flag(obj, WearFlag.TAKE):
                 if obj.cost or (obj.weight and obj.type_flag != ITEM_FOUNTAIN) or obj.cost_per_day:
                     found = True
                     buf += str_format("- is NO_TAKE, but has cost ({:d}) weight ({:d}) or rent ({:d}) set.\r\n",
@@ -1796,13 +1794,13 @@ def do_zcheck(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 
             # quirk: reads room_flag::bfs_mark alone, meant any of the five: the flags' numbers were or-ed as if they
             # were bits, and 11 | 12 | 13 | 14 | 15 is 15
-            if room_flagged(g, i, RoomFlag.BFS_MARK):
+            if has_flag(room_of(g, i), RoomFlag.BFS_MARK):
                 buf += str_format("- Has illegal affection bits set ({} {} {} {} {})\r\n",
-                                  "ATRIUM" if room_flagged(g, i, RoomFlag.ATRIUM) else "",
-                                  "HOUSE" if room_flagged(g, i, RoomFlag.HOUSE) else "",
-                                  "HCRSH" if room_flagged(g, i, RoomFlag.HOUSE_CRASH) else "",
-                                  "OLC" if room_flagged(g, i, RoomFlag.OLC) else "",
-                                  "*" if room_flagged(g, i, RoomFlag.BFS_MARK) else "")  # fmt: skip
+                                  "ATRIUM" if has_flag(room_of(g, i), RoomFlag.ATRIUM) else "",
+                                  "HOUSE" if has_flag(room_of(g, i), RoomFlag.HOUSE) else "",
+                                  "HCRSH" if has_flag(room_of(g, i), RoomFlag.HOUSE_CRASH) else "",
+                                  "OLC" if has_flag(room_of(g, i), RoomFlag.OLC) else "",
+                                  "*" if has_flag(room_of(g, i), RoomFlag.BFS_MARK) else "")  # fmt: skip
 
             rm = nn(room_of(g, i))
             description = rm.description

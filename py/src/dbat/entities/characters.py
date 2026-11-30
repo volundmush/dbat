@@ -101,14 +101,13 @@ from dbat.entities.character_utils import (
     char_is_namek,
     char_is_saiyan,
     char_is_truffle,
-    char_mob_flagged,
-    char_mob_set,
     char_set_skills_base,
     char_set_skills_mod,
     char_set_speaking,
     mob_index_of,
     mob_proto_of,
 )
+from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
 from dbat.structs import GameWorld, char_data, descriptor_data, player_special_data
 from dbat.systems.class_ import birth_age, max_age
@@ -379,7 +378,7 @@ def read_mobile(g: GameWorld, nr: mob_vnum) -> char_data | None:
     roll = _level_roll(_MOB_BASE, level)
     base = rand_number(g, *roll) if roll is not None else rand_number(g, 130000, 180000)
     char_set_cooldown(mob, 0)
-    if char_get_gold(mob) <= 0 and not char_mob_flagged(mob, MobFlag.DUMMY):
+    if char_get_gold(mob) <= 0 and not has_flag(mob, MobFlag.DUMMY):
         if level < 4:
             char_set_gold(mob, level * rand_number(g, 1, 2))
         elif level < 10:
@@ -406,7 +405,7 @@ def read_mobile(g: GameWorld, nr: mob_vnum) -> char_data | None:
             char_set_gold(mob, int(char_get_gold(mob) * 0.5))
             if char_get_gold(mob) <= 0:
                 char_set_gold(mob, 1)
-    if char_get_exp(mob) <= 0 and not char_mob_flagged(mob, MobFlag.DUMMY):
+    if char_get_exp(mob) <= 0 and not has_flag(mob, MobFlag.DUMMY):
         char_set_exp(mob, level * base)
         char_set_exp(mob, _times(char_get_exp(mob), 0.9))
         char_set_exp(mob, char_get_exp(mob) + level // 2)
@@ -463,10 +462,10 @@ def read_mobile(g: GameWorld, nr: mob_vnum) -> char_data | None:
     char_set_hometown(mob, None)
 
     if char_is_humanoid(mob):
-        char_mob_set(mob, MobFlag.RARM, True)
-        char_mob_set(mob, MobFlag.LARM, True)
-        char_mob_set(mob, MobFlag.RLEG, True)
-        char_mob_set(mob, MobFlag.LLEG, True)
+        set_flag(mob, MobFlag.RARM, True)
+        set_flag(mob, MobFlag.LARM, True)
+        set_flag(mob, MobFlag.RLEG, True)
+        set_flag(mob, MobFlag.LLEG, True)
 
     index = mob_index_of(g, i)
     assert index is not None

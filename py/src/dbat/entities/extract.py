@@ -53,21 +53,17 @@ from dbat.entities.accessors import (
 )
 from dbat.entities.affect import affect_remove
 from dbat.entities.character_utils import (
-    char_aff_flagged,
     char_get_carried_by,
     char_get_carrying,
     char_get_mob_vnum,
     char_get_name,
     char_get_original,
     char_is_npc,
-    char_mob_flagged,
-    char_mob_set,
-    char_plr_flagged,
-    char_plr_set,
     char_unlink_from_affect_list,
     die_follower,
     mob_index_of,
 )
+from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import char_followers, each_char, each_desc, each_fighting, first_obj
 from dbat.entities.objects import obj_get_vnum, obj_index_of, obj_retire, remove_unique_id
 from dbat.entities.relocate import (
@@ -351,18 +347,18 @@ def extract_char(g: GameWorld, ch: char_data) -> None:
     their charmed followers in the room, whose things they take. Characters stay on the list until then, so that
     loops over it aren't confused."""
     if char_is_npc(ch):
-        if char_mob_flagged(ch, MobFlag.NOTDEADYET):
+        if has_flag(ch, MobFlag.NOTDEADYET):
             return
-        char_mob_set(ch, MobFlag.NOTDEADYET, True)
+        set_flag(ch, MobFlag.NOTDEADYET, True)
     else:
-        if char_plr_flagged(ch, PlayerFlag.NOTDEADYET):
+        if has_flag(ch, PlayerFlag.NOTDEADYET):
             return
-        char_plr_set(ch, PlayerFlag.NOTDEADYET, True)
+        set_flag(ch, PlayerFlag.NOTDEADYET, True)
 
     for fol in char_followers(g, ch):
         if (
             char_is_npc(fol)
-            and char_aff_flagged(fol, AffFlag.CHARM)
+            and has_flag(fol, AffFlag.CHARM)
             and (char_get_in_room(fol) == char_get_in_room(ch) or char_get_in_room(ch) == room_vnum(1))
         ):
             # transfer objects to char, if any
@@ -391,10 +387,10 @@ def _finish_character_extractions(g: GameWorld) -> None:
     for _, vict in list(g.characters.visit()):
         if not g.extractions_pending:
             break
-        if char_mob_flagged(vict, MobFlag.NOTDEADYET):
-            char_mob_set(vict, MobFlag.NOTDEADYET, False)
-        elif char_plr_flagged(vict, PlayerFlag.NOTDEADYET):
-            char_plr_set(vict, PlayerFlag.NOTDEADYET, False)
+        if has_flag(vict, MobFlag.NOTDEADYET):
+            set_flag(vict, MobFlag.NOTDEADYET, False)
+        elif has_flag(vict, PlayerFlag.NOTDEADYET):
+            set_flag(vict, PlayerFlag.NOTDEADYET, False)
         else:
             continue
         char_unlink_from_affect_list(g, vict)

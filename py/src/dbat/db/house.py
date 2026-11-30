@@ -38,10 +38,11 @@ from dbat.entities.accessors import (
     obj_get_weight,
     obj_set_weight,
 )
-from dbat.entities.character_utils import char_adm_flagged, char_get_name, send_to_char
+from dbat.entities.character_utils import char_get_name, send_to_char
+from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
 from dbat.entities.relocate import obj_to_room
-from dbat.entities.room_utils import room_flagged, room_get_dir_option, room_of, room_set_flag
+from dbat.entities.room_utils import room_get_dir_option, room_of
 from dbat.io.load_error import load_error
 from dbat.io.paths import why_unreadable
 from dbat.io.reader import line_cursor, text_reader
@@ -126,7 +127,7 @@ def House_crashsave(g: GameWorld, vnum: room_vnum | None) -> None:
     saved = out.commit()
     House_restore_weight(g, room.contents)
     if saved:  # otherwise leave it flagged so the next pass tries again
-        room_set_flag(g, vnum, RoomFlag.HOUSE_CRASH, False)
+        set_flag(room_of(g, vnum), RoomFlag.HOUSE_CRASH, False)
 
 
 def House_delete_file(vnum: room_vnum | None) -> None:
@@ -172,7 +173,7 @@ def House_boot(g: GameWorld) -> None:
 
         _assign(g.house_control[g.num_of_houses], temp_house)
         g.num_of_houses += 1
-        room_set_flag(g, temp_house.vnum, RoomFlag.HOUSE, True)
+        set_flag(room_of(g, temp_house.vnum), RoomFlag.HOUSE, True)
         House_load(g, temp_house.vnum)
 
     House_save_control(g)  # keeps what it held as etc/hcontrol.bak
@@ -233,7 +234,7 @@ def House_load(g: GameWorld, rvnum: room_vnum | None) -> bool:
 def House_can_enter(g: GameWorld, ch: char_data, house: room_vnum | None) -> bool:
     """Whether ch may enter the house: anyone, unless it is private and ch neither owns it nor is a guest."""
     i = find_house(g, house)
-    if char_adm_flagged(ch, AdminFlag.ALLHOUSES) or i is None:
+    if has_flag(ch, AdminFlag.ALLHOUSES) or i is None:
         return True
     h = g.house_control[i]
     if h.mode in (HOUSE_CLAN, HOUSE_UNOWNED):
@@ -360,7 +361,7 @@ def _hcontrol_build_house(g: GameWorld, ch: char_data, arg: str) -> None:
     _assign(g.house_control[g.num_of_houses], temp_house)
     g.num_of_houses += 1
 
-    room_set_flag(g, real_house, RoomFlag.HOUSE, True)
+    set_flag(room_of(g, real_house), RoomFlag.HOUSE, True)
     House_crashsave(g, virt_house)
 
     send_to_char(g, ch, "House built.  Mazel tov!\r\n")
@@ -379,14 +380,14 @@ def _hcontrol_destroy_house(g: GameWorld, ch: char_data, arg: str) -> None:
     if room_of(g, real_atrium) is None:
         mud_log("SYSERR: House {:d} had invalid atrium {:d}!", parse_int(arg), raw_or_none(real_atrium))
     else:
-        room_set_flag(g, real_atrium, RoomFlag.ATRIUM, False)
+        set_flag(room_of(g, real_atrium), RoomFlag.ATRIUM, False)
 
     real_house = g.house_control[i].vnum
     if room_of(g, real_house) is None:
         mud_log("SYSERR: House {:d} had invalid vnum {:d}!", parse_int(arg), raw_or_none(real_house))
     else:
-        room_set_flag(g, real_house, RoomFlag.HOUSE, False)
-        room_set_flag(g, real_house, RoomFlag.HOUSE_CRASH, False)
+        set_flag(room_of(g, real_house), RoomFlag.HOUSE, False)
+        set_flag(room_of(g, real_house), RoomFlag.HOUSE_CRASH, False)
 
     House_delete_file(g.house_control[i].vnum)
 
@@ -402,7 +403,7 @@ def _hcontrol_destroy_house(g: GameWorld, ch: char_data, arg: str) -> None:
     for k in range(g.num_of_houses):
         real_atrium = g.house_control[k].atrium
         if room_of(g, real_atrium) is not None:
-            room_set_flag(g, real_atrium, RoomFlag.ATRIUM, True)
+            set_flag(room_of(g, real_atrium), RoomFlag.ATRIUM, True)
 
 
 def _hcontrol_pay_house(g: GameWorld, ch: char_data, arg: str) -> None:
@@ -440,7 +441,7 @@ def do_hcontrol(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 def do_house(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
-    if not room_flagged(g, char_get_in_room(ch), RoomFlag.HOUSE):
+    if not has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.HOUSE):
         send_to_char(g, ch, "You must be in your house to set guests.\r\n")
         return
     i = find_house(g, char_get_in_room(ch))

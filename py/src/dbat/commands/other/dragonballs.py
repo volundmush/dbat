@@ -58,10 +58,7 @@ from dbat.entities.accessors import (
     char_set_wait,
 )
 from dbat.entities.character_utils import (
-    char_aff_flagged,
-    char_aff_set,
     char_get_name,
-    char_plr_set,
     mob_proto_of,
     reveal_hiding,
     send_to_char,
@@ -69,11 +66,11 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.characters import read_mobile
 from dbat.entities.extract import extract_char, extract_obj
+from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import char_inventory, each_desc
-from dbat.entities.object_utils import obj_extra_flagged
 from dbat.entities.objects import obj_get_vnum, read_object
 from dbat.entities.relocate import char_from_room, char_to_room, obj_from_char, obj_to_char
-from dbat.entities.room_utils import room_flagged, room_of, room_sect
+from dbat.entities.room_utils import room_of, room_sect
 from dbat.net.messages import act, act_target, send_to_planet, send_to_room
 from dbat.olc.genzon import find_zone_by_thing
 from dbat.structs import GameWorld, char_data, obj_data, obj_vnum, room_vnum
@@ -192,7 +189,7 @@ def wishSYS(g: GameWorld) -> None:
     g.WISH[1] = 0
     place = 0
     while place < len(_DRAGONS):
-        if room_of(g, num) is not None and any(room_flagged(g, num, flag) for flag in _SCATTER_PLANETS):
+        if room_of(g, num) is not None and any(has_flag(room_of(g, num), flag) for flag in _SCATTER_PLANETS):
             setattr(g, _DRAGONS[place][0], num)
             place += 1
         num = room_vnum(rand_number(g, 200, 20000))
@@ -221,10 +218,10 @@ def _dragon_ball_index(g: GameWorld, obj: obj_data) -> int | None:
 
 @ported("do_summon")
 def do_summon(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    if not room_flagged(g, ch.in_room, RoomFlag.EARTH):
+    if not has_flag(room_of(g, ch.in_room), RoomFlag.EARTH):
         send_to_char(g, ch, "@wYou can not summon Shenron when you are not on earth.@n\r\n")
         return
-    if room_flagged(g, ch.in_room, RoomFlag.NOINSTANT) or room_flagged(g, ch.in_room, RoomFlag.PEACEFUL):
+    if has_flag(room_of(g, ch.in_room), RoomFlag.NOINSTANT) or has_flag(room_of(g, ch.in_room), RoomFlag.PEACEFUL):
         send_to_char(g, ch, "You can not summon shenron in this protected area!\r\n")
         return
     if room_sect(g, ch.in_room) == SECT_INSIDE:
@@ -234,7 +231,7 @@ def do_summon(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     held = [False] * 7
     for obj in char_inventory(g, ch):
         ball = _dragon_ball_index(g, obj)
-        if ball is not None and not obj_extra_flagged(obj, ExtraFlag.FORGED):
+        if ball is not None and not has_flag(obj, ExtraFlag.FORGED):
             held[ball] = True
     if not all(held):
         send_to_char(g, ch, "@wYou do not have all the dragon balls and can not summon the dragon!@n\r\n")
@@ -349,7 +346,7 @@ def _more_money(g: GameWorld, wch: char_data) -> None:
 
 
 def _immunity(g: GameWorld, wch: char_data) -> None:
-    char_aff_set(wch, AffFlag.IMMUNITY, True)
+    set_flag(wch, AffFlag.IMMUNITY, True)
 
 
 @dataclass(frozen=True, slots=True)
@@ -427,8 +424,8 @@ def _return_to_life(g: GameWorld, wch: char_data, zero_is_300: bool) -> None:
         wch,
         "@wYou smile as the golden halo above your head disappears! You have returned to life where you had last died!@n\r\n",
     )
-    char_aff_set(wch, AffFlag.SPIRIT, False)
-    char_aff_set(wch, AffFlag.ETHEREAL, False)
+    set_flag(wch, AffFlag.SPIRIT, False)
+    set_flag(wch, AffFlag.ETHEREAL, False)
 
 
 def _revive(w: _wisher) -> bool:
@@ -437,7 +434,7 @@ def _revive(w: _wisher) -> bool:
     count = len(named)
 
     def dead(c: char_data) -> bool:
-        return char_aff_flagged(c, AffFlag.SPIRIT)
+        return has_flag(c, AffFlag.SPIRIT)
 
     if count == 1:
         if not dead(named[0]):
@@ -539,7 +536,7 @@ def _immortality(w: _wisher) -> bool:
             "@wShenron says, '@CYour wish has been granted, {} is now immortal!@w'@n\r\n", char_get_name(w.first())
         ),
     )
-    char_plr_set(w.first(), PlayerFlag.IMMORTAL, True)
+    set_flag(w.first(), PlayerFlag.IMMORTAL, True)
     g.WISH[0] = 1
     g.WISH[1] = 1
     g.SELFISHMETER += 4
@@ -577,7 +574,7 @@ def _mortality(w: _wisher) -> bool:
             _second_wish(g),
         ),
     )
-    char_plr_set(w.first(), PlayerFlag.IMMORTAL, False)
+    set_flag(w.first(), PlayerFlag.IMMORTAL, False)
     g.SELFISHMETER += 4
     mudlog(
         g,

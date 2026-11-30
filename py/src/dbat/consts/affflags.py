@@ -1,97 +1,11 @@
-"""Generated from dbat/consts/affflags.hpp by tools/gen_py_consts.py: don't edit."""
+"""First generated from dbat/consts/affflags.hpp by tools/gen_py_consts.py, and maintained by hand since:
+the flag families are dbat.flags.GameFlag classes (PYTHON_PORT.md §8.5)."""
 
 from __future__ import annotations
 
-from typing import Final
-
 from dbat.flags import GameFlag
-from dbat.name_table import name_table
 
-__all__ = ["AffFlag", "affected_bits"]
-
-affected_bits: Final = name_table(
-    (
-        "",
-        "BLIND",
-        "INVIS",
-        "DET-ALIGN",
-        "DET-INVIS",
-        "DET-MAGIC",
-        "SENSE-LIFE",
-        "WATWALK",
-        "BARRIER",
-        "GROUP",
-        "CURSE",
-        "INFRAVISION",
-        "POISON",
-        "WEAKENED",
-        "PROT-GOOD",
-        "SLEEP",
-        "NO_TRACK",
-        "UNDEAD",
-        "STONED",
-        "SNEAK",
-        "HIDE",
-        "UNUSED",
-        "CHARM",
-        "FLYING",
-        "WATER-BREATH",
-        "ANGELIC",
-        "ETHEREAL",
-        "MAGICONLY",
-        "NEXTPARTIAL",
-        "NEXTNOACT",
-        "STUNNED",
-        "TAME",
-        "CDEATH",
-        "SPIRIT",
-        "STONESKIN",
-        "SUMMONED",
-        "CELESTIAL",
-        "FIENDISH",
-        "FIRESHIELD",
-        "LOW_LIGHT",
-        "ZANZOKEN",
-        "KO",
-        "MIGHT",
-        "FLEX",
-        "GENIUS",
-        "BLESS",
-        "BURNT",
-        "BURNED",
-        "MBREAK",
-        "HASS",
-        "FS",
-        "PARALYZE",
-        "INFUSED",
-        "ENLIGHT",
-        "FROZOWNED",
-        "FIRESHIELD",
-        "ENSNARED",
-        "HAYASA",
-        "PURSUED",
-        "WITHERED",
-        "HYDROZAP",
-        "POSITION",
-        "SHOCKED",
-        "METAMORPH",
-        "HEALING-GLOW",
-        "ALGIZ RUNE",
-        "OAGAZ RUNE",
-        "WUNJO RUNE",
-        "PURISAZ RUNE",
-        "ASHED",
-        "PUKED",
-        "LIQUEFIED",
-        "SHELLED",
-        "IMMUNITY",
-        "SPIRITCONTROL",
-        "KYODAIKA",
-        "STARPHASE",
-        "SPECIAL POSE",
-        "SHADOW STITCH",
-    )
-)
+__all__ = ["AffFlag"]
 
 
 class AffFlag(GameFlag):

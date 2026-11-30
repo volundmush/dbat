@@ -22,11 +22,10 @@ from dbat.entities.character_utils import (
     char_is_npc,
     char_is_saiyan,
     char_is_truffle,
-    char_mob_flagged,
-    char_mob_set,
     getCurPL,
     getEffMaxPL,
 )
+from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import room_people
 from dbat.net.messages import act, act_target, send_to_room
 from dbat.structs import GameWorld, char_data
@@ -321,7 +320,7 @@ def _mob_respond(g: GameWorld, ch: char_data | None, vict: char_data | None, spe
                         ch,
                         act_target(act_to.room),
                     )
-                    char_mob_set(vict, MobFlag.SPAR, True)
+                    set_flag(vict, MobFlag.SPAR, True)
                     return False
                 if char_get_level(vict) > 4 and char_get_alignment(vict) >= 0:
                     remember = int(vict.mob_specials.memory.contains(ch.idnum))
@@ -336,7 +335,7 @@ def _mob_respond(g: GameWorld, ch: char_data | None, vict: char_data | None, spe
                             act_target(act_to.room),
                         )
                         return True
-                    if char_mob_flagged(vict, MobFlag.NOKILL):
+                    if has_flag(vict, MobFlag.NOKILL):
                         act(
                             g,
                             "@w$n@W says, '@C$N, I have no need to spar with you.@W'@n",
@@ -347,7 +346,7 @@ def _mob_respond(g: GameWorld, ch: char_data | None, vict: char_data | None, spe
                             act_target(act_to.room),
                         )
                         return True
-                    if char_mob_flagged(vict, MobFlag.AGGRESSIVE):
+                    if has_flag(vict, MobFlag.AGGRESSIVE):
                         act(
                             g,
                             "@w$n@W says, '@C$N, I will kill you instead.@W'@n",
@@ -358,7 +357,7 @@ def _mob_respond(g: GameWorld, ch: char_data | None, vict: char_data | None, spe
                             act_target(act_to.room),
                         )
                         return True
-                    if char_mob_flagged(vict, MobFlag.DUMMY):
+                    if has_flag(vict, MobFlag.DUMMY):
                         act(g, "@w$n@W says, '@C...@W'@n", True, vict, None, ch, act_target(act_to.room))
                         return True
                     if getEffMaxPL(g, ch) > getEffMaxPL(g, vict) * 2:
@@ -394,12 +393,12 @@ def _mob_respond(g: GameWorld, ch: char_data | None, vict: char_data | None, spe
                             act_target(act_to.room),
                         )
                         return True
-                    if rand_number(g, 1, 50) >= 40 and not char_mob_flagged(vict, MobFlag.SPAR):
+                    if rand_number(g, 1, 50) >= 40 and not has_flag(vict, MobFlag.SPAR):
                         act(
                             g, "@w$n@W says, '@C$N, maybe in a bit.@W'@n", True, vict, None, ch, act_target(act_to.room)
                         )
                         return True
-                    if char_mob_flagged(vict, MobFlag.SPAR):
+                    if has_flag(vict, MobFlag.SPAR):
                         act(
                             g,
                             "@w$n@W says, '@C$N, fine our match will wait till later then.@W'@n",
@@ -409,7 +408,7 @@ def _mob_respond(g: GameWorld, ch: char_data | None, vict: char_data | None, spe
                             ch,
                             act_target(act_to.room),
                         )
-                        char_mob_set(vict, MobFlag.SPAR, False)
+                        set_flag(vict, MobFlag.SPAR, False)
                     else:
                         act(
                             g,
@@ -420,7 +419,7 @@ def _mob_respond(g: GameWorld, ch: char_data | None, vict: char_data | None, spe
                             ch,
                             act_target(act_to.room),
                         )
-                        char_mob_set(vict, MobFlag.SPAR, True)
+                        set_flag(vict, MobFlag.SPAR, True)
                     return False
                 if char_get_level(vict) > 4 and char_get_alignment(vict) < 0:
                     act(
@@ -507,7 +506,7 @@ def _mob_respond(g: GameWorld, ch: char_data | None, vict: char_data | None, spe
                         act(g, "@w$n@W says, '@CFine get lost.@W'@n", True, vict, None, ch, act_target(act_to.room))
             if "train" in speech or "Train" in speech or "exercise" in speech or "Exercise" in speech:
                 send_to_room(g, char_get_in_room(vict), "\r\n")
-                if char_get_alignment(vict) >= 0 and not char_mob_flagged(vict, MobFlag.NOKILL):
+                if char_get_alignment(vict) >= 0 and not has_flag(vict, MobFlag.NOKILL):
                     if char_get_level(vict) > 4 and char_get_level(vict) < 10:
                         act(
                             g,
@@ -558,7 +557,7 @@ def _mob_respond(g: GameWorld, ch: char_data | None, vict: char_data | None, spe
                             ch,
                             act_target(act_to.room),
                         )
-                if char_get_alignment(vict) < 0 and not char_mob_flagged(vict, MobFlag.NOKILL):
+                if char_get_alignment(vict) < 0 and not has_flag(vict, MobFlag.NOKILL):
                     if char_get_level(vict) > 4 and char_get_level(vict) < 10:
                         act(
                             g,

@@ -1,95 +1,11 @@
-"""Generated from dbat/consts/tradeflags.hpp by tools/gen_py_consts.py: don't edit."""
+"""First generated from dbat/consts/tradeflags.hpp by tools/gen_py_consts.py, and maintained by hand since:
+the flag families are dbat.flags.GameFlag classes (PYTHON_PORT.md §8.5)."""
 
 from __future__ import annotations
 
-from typing import Final
-
 from dbat.flags import GameFlag
-from dbat.name_table import name_table
 
-__all__ = ["TradeFlag", "trade_letters"]
-
-trade_letters: Final = name_table(
-    (
-        "No Good",
-        "No Evil",
-        "No Neutral",
-        "No Roshi",
-        "No Piccolo",
-        "No Krane",
-        "No Nail",
-        "No Human",
-        "No Icer",
-        "No Saiyan",
-        "No Konatsu",
-        "No Namek",
-        "No Mutant",
-        "No Kanassan",
-        "No Bio",
-        "No Android",
-        "No Demon",
-        "No Majin",
-        "No Kai",
-        "No Truffle",
-        "No Goblin",
-        "No Animal",
-        "No Orc",
-        "No Snake",
-        "No Halfbreed",
-        "No Minotaur",
-        "No Kobold",
-        "No Lizardfolk",
-        "No Bardock",
-        "No Ginyu",
-        "UNUSED",
-        "Must be Roshi",
-        "Must be Piccolo",
-        "Must be Krane",
-        "Must be Nail",
-        "Must be Bardock",
-        "Must be Ginyu",
-        "No Frieza",
-        "No Tapion",
-        "No Android 16",
-        "No Dabura",
-        "No Kabito",
-        "Must be Frieza",
-        "Must be Tapion",
-        "Must be Android 16",
-        "Must be Dabura",
-        "Must be Kabito",
-        "Must be Jinto",
-        "Must be Tsuna",
-        "Must be Kurzak",
-        "Must be Assassin",
-        "Must be Blackguard",
-        "Must be Dragon Disciple",
-        "Must be Duelist",
-        "Must be Dwarven Defender",
-        "Must be Eldritch Knight",
-        "Must be Hierophant",
-        "Must be Horizon Walker",
-        "Must be Loremaster",
-        "Must be Mystic Theurge",
-        "Must be Shadowdancer",
-        "Must be Thaumaturgist",
-        "No Jinto",
-        "No Tsuna",
-        "No Kurzak",
-        "No Assassin",
-        "No Blackguard",
-        "No Dragon Disciple",
-        "No Duelist",
-        "No Dwarven Defender",
-        "No Eldritch Knight",
-        "No Hierophant",
-        "No Horizon Walker",
-        "No Loremaster",
-        "No Mystic Theurge",
-        "No Shadowdancer",
-        "No Thaumaturgist",
-    )
-)
+__all__ = ["TradeFlag"]
 
 
 class TradeFlag(GameFlag):

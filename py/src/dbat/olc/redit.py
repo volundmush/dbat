@@ -49,14 +49,13 @@ from dbat.consts import (
     RoomFlag,
     SkillKind,
     act_to,
-    exit_bits,
-    room_bits,
     sector_types,
 )
 from dbat.db.world.rooms import save_rooms
 from dbat.dg.dg_db_scripts import assign_triggers
 from dbat.entities.accessors import char_get_admlevel, char_get_invis_level, char_get_olc_zone
 from dbat.entities.character_utils import char_get_name
+from dbat.entities.flags import toggle_flag
 from dbat.entities.objects import read_object
 from dbat.entities.relocate import obj_to_char
 from dbat.entities.room_utils import room_of
@@ -234,7 +233,7 @@ class room_editor(olc_session):
 
     def flag_menu(self, g: GameWorld, d: descriptor_data) -> None:
         clear_screen(g, d)
-        olc_list_columns(g, d, room_bits, RoomFlag.count(), 1, "", 2)
+        olc_list_columns(g, d, RoomFlag.labels(), RoomFlag.count(), 1, "", 2)
         write_to_output(
             g,
             d,
@@ -266,7 +265,7 @@ class room_editor(olc_session):
 
     def exit_flag_menu(self, g: GameWorld, d: descriptor_data) -> None:
         clear_screen(g, d)
-        olc_list_columns(g, d, exit_bits, ExitFlag.count(), 1, "", 2)
+        olc_list_columns(g, d, ExitFlag.labels(), ExitFlag.count(), 1, "", 2)
         write_to_output(
             g,
             d,
@@ -304,7 +303,7 @@ class room_editor(olc_session):
             else:
                 flag = RoomFlag.from_bit(number - 1)
                 if flag is not None:
-                    self.room.room_flags ^= flag
+                    toggle_flag(self.room, flag)
                 self.flag_menu(g, d)
         elif a == _SECTOR:
             if number < 0 or number >= NUM_ROOM_SECTORS:

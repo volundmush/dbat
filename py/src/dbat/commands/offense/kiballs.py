@@ -48,8 +48,6 @@ from dbat.entities.accessors import (
 from dbat.entities.character_utils import (
     can_grav,
     can_kill,
-    char_aff_flagged,
-    char_aff_set,
     char_get_skill,
     char_is_demon,
     check_points,
@@ -64,6 +62,7 @@ from dbat.entities.character_utils import (
     pcost,
     send_to_char,
 )
+from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import room_people
 from dbat.entities.objects import read_object
 from dbat.entities.relocate import obj_to_room
@@ -99,19 +98,15 @@ def blessed_hammer_steady(s: ki_shot, prob: int) -> int:
 
 
 def blessed_hammer_sanctuary(s: ki_shot) -> None:
-    if char_aff_flagged(nn(s.vict), AffFlag.SANCTUARY):
+    if has_flag(nn(s.vict), AffFlag.SANCTUARY):
         s.dmg = int(s.dmg * calc_critical(s.g, s.ch, 1))
 
 
 def blessed_hammer_burn(s: ki_shot) -> None:
-    if (
-        not char_aff_flagged(nn(s.vict), AffFlag.BURNED)
-        and rand_number(s.g, 1, 4) == 3
-        and not char_is_demon(nn(s.vict))
-    ):
+    if not has_flag(nn(s.vict), AffFlag.BURNED) and rand_number(s.g, 1, 4) == 3 and not char_is_demon(nn(s.vict)):
         send_to_char(s.g, nn(s.vict), "@RYou are burned by the attack!@n\r\n")
         send_to_char(s.g, s.ch, "@RThey are burned by the attack!@n\r\n")
-        char_aff_set(nn(s.vict), AffFlag.BURNED, True)
+        set_flag(nn(s.vict), AffFlag.BURNED, True)
 
 
 def deathball_steady(s: ki_shot, prob: int) -> int:
@@ -540,7 +535,7 @@ def genki_gather(g: GameWorld, ch: char_data) -> None:
     for friend_char in room_people(g, char_get_in_room(ch)):
         if friend_char == ch:
             continue
-        if char_aff_flagged(friend_char, AffFlag.GROUP) and (
+        if has_flag(friend_char, AffFlag.GROUP) and (
             char_get_master(g, friend_char) == ch
             or char_get_master(g, ch) == friend_char
             or char_get_master(g, friend_char) == char_get_master(g, ch)

@@ -42,14 +42,12 @@ from dbat.entities.accessors import (
     obj_get_value,
 )
 from dbat.entities.character_utils import (
-    char_aff_flagged,
     char_can_go,
     char_get_skill,
     char_get_skills_base,
     char_hmhr,
     char_is_android,
     char_is_npc,
-    char_plr_flagged,
     get_i_name,
     getCurPL,
     improve_skill,
@@ -60,17 +58,14 @@ from dbat.entities.character_utils import (
     sense_location,
     sense_memory_write,
 )
+from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import char_inventory, each_desc, room_contents, room_people
-from dbat.entities.object_utils import obj_extra_flagged
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import find_vehicle_by_vnum
 from dbat.entities.room_utils import (
-    room_exit_flagged,
-    room_flagged,
     room_get_dir_option,
     room_of,
     room_sect,
-    room_set_flag,
 )
 from dbat.net.messages import act, act_target
 from dbat.structs import GameWorld, char_data, obj_data, obj_vnum, room_vnum
@@ -98,9 +93,11 @@ def _valid_edge(g: GameWorld, x: room_vnum | None, y: int) -> bool:
     ex = room_get_dir_option(g, x, y)
     if ex is None or ex.to_room is None:
         return False
-    if not g.config_info.play.track_through_doors and room_exit_flagged(ex, ExitFlag.CLOSED):
+    if not g.config_info.play.track_through_doors and has_flag(ex, ExitFlag.CLOSED):
         return False
-    return not (room_flagged(g, ex.to_room, RoomFlag.NOTRACK) or room_flagged(g, ex.to_room, RoomFlag.BFS_MARK))
+    return not (
+        has_flag(room_of(g, ex.to_room), RoomFlag.NOTRACK) or has_flag(room_of(g, ex.to_room), RoomFlag.BFS_MARK)
+    )
 
 
 def find_first_step(g: GameWorld, src: room_vnum | None, target: room_vnum | None) -> int:
@@ -121,13 +118,13 @@ def find_first_step(g: GameWorld, src: room_vnum | None, target: room_vnum | Non
 
     # clear marks first, some OLC systems will save the mark.
     for _, room in g.rooms.visit():
-        room.room_flags = room.room_flags.with_flag(RoomFlag.BFS_MARK, False)
-    room_set_flag(g, src, RoomFlag.BFS_MARK, True)
+        set_flag(room, RoomFlag.BFS_MARK, False)
+    set_flag(room_of(g, src), RoomFlag.BFS_MARK, True)
     # first, enqueue the first steps, saving which direction we're going.
     queue: deque[tuple[room_vnum | None, int]] = deque()
     for curr_dir in range(NUM_OF_DIRS):
         if _valid_edge(g, src, curr_dir):
-            room_set_flag(g, _exit_to_room(g, src, curr_dir), RoomFlag.BFS_MARK, True)
+            set_flag(room_of(g, _exit_to_room(g, src, curr_dir)), RoomFlag.BFS_MARK, True)
             queue.append((_exit_to_room(g, src, curr_dir), curr_dir))
     # now, do the classic BFS.
     while queue:
@@ -136,7 +133,7 @@ def find_first_step(g: GameWorld, src: room_vnum | None, target: room_vnum | Non
             return first
         for curr_dir in range(NUM_OF_DIRS):
             if _valid_edge(g, room, curr_dir):
-                room_set_flag(g, _exit_to_room(g, room, curr_dir), RoomFlag.BFS_MARK, True)
+                set_flag(room_of(g, _exit_to_room(g, room, curr_dir)), RoomFlag.BFS_MARK, True)
                 queue.append((_exit_to_room(g, room, curr_dir), first))
         queue.popleft()
     return BFS_NO_PATH
@@ -170,14 +167,14 @@ def do_sradar(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     noship = False
     arg, _ = take_arg(argument)
 
-    if not char_plr_flagged(ch, PlayerFlag.PILOTING) and char_get_admlevel(ch) < 1:
+    if not has_flag(ch, PlayerFlag.PILOTING) and char_get_admlevel(ch) < 1:
         send_to_char(g, ch, "You are not flying a ship, maybe you want detect?\r\n")
         return
     controls = find_control(g, ch)
     if controls is None and char_get_admlevel(ch) < 1:
         send_to_char(g, ch, "@wYou have nothing to control here!\r\n")
         return
-    if not char_plr_flagged(ch, PlayerFlag.PILOTING) and char_get_admlevel(ch) >= 1:
+    if not has_flag(ch, PlayerFlag.PILOTING) and char_get_admlevel(ch) >= 1:
         noship = True
     else:
         vehicle = find_vehicle_by_vnum(g, obj_vnum(obj_get_value(nn(controls), 0)))
@@ -252,9 +249,7 @@ def _radar_report(g: GameWorld, ch: char_data, dir_: int, fcount: int) -> None:
 
 def do_radar(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     found2 = any(
-        obj_get_vnum(g, o) == obj_vnum(12)
-        and not obj_extra_flagged(o, ExtraFlag.BROKEN)
-        and not obj_extra_flagged(o, ExtraFlag.FORGED)
+        obj_get_vnum(g, o) == obj_vnum(12) and not has_flag(o, ExtraFlag.BROKEN) and not has_flag(o, ExtraFlag.FORGED)
         for o in char_inventory(g, ch)
     )
     if not found2:
@@ -273,7 +268,7 @@ def do_radar(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         if room_of(g, room) is None:
             continue
         for obj in room_contents(g, room):
-            if obj_extra_flagged(obj, ExtraFlag.FORGED):
+            if has_flag(obj, ExtraFlag.FORGED):
                 continue
             if obj_get_vnum(g, obj) in _DRAGONBALLS:
                 dir_ = find_first_step(g, char_get_in_room(ch), obj_get_in_room(obj))
@@ -284,7 +279,7 @@ def do_radar(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
             if tch is ch:
                 continue
             for obj in char_inventory(g, tch):
-                if obj_extra_flagged(obj, ExtraFlag.FORGED):
+                if has_flag(obj, ExtraFlag.FORGED):
                     continue
                 if obj_get_vnum(g, obj) in _DRAGONBALLS:
                     dir_ = find_first_step(g, char_get_in_room(ch), char_get_in_room(tch))
@@ -405,7 +400,7 @@ def do_track(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if not arg and fighting is not None:
         vict = fighting
         send_to_char(g, ch, "You focus on the one your are fighting.\r\n")
-        if char_aff_flagged(vict, AffFlag.NOTRACK) or char_is_android(vict):
+        if has_flag(vict, AffFlag.NOTRACK) or char_is_android(vict):
             send_to_char(g, ch, "You can't sense them.\r\n")
             return
         if not read_sense_memory(g, ch, vict):
@@ -471,7 +466,7 @@ def do_track(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         send_to_char(g, ch, "No one is around by that name.\r\n")
         return
     # We can't track the victim.
-    if char_aff_flagged(vict, AffFlag.NOTRACK) or char_is_android(vict):
+    if has_flag(vict, AffFlag.NOTRACK) or char_is_android(vict):
         send_to_char(g, ch, "You can't sense them.\r\n")
         return
 
@@ -489,7 +484,7 @@ def do_track(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     elsewhere: str | None = None
     if master:
         for flag, said in _SENSE_PLANETS:
-            if not room_flagged(g, here, flag) and room_flagged(g, there, flag):
+            if not has_flag(room_of(g, here), flag) and has_flag(room_of(g, there), flag):
                 elsewhere = said
                 break
         else:

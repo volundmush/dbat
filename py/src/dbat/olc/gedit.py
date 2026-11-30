@@ -30,7 +30,6 @@ from dbat.consts import (
     TradeFlag,
     guild_default_no_gold,
     guild_default_no_skill,
-    trade_letters,
 )
 from dbat.db.world.guilds import save_guilds
 from dbat.entities.accessors import char_get_invis_level, char_get_olc_zone, char_get_sdesc
@@ -120,7 +119,9 @@ class guild_editor(olc_session):
         clear_screen(g, d)
         for i in range(NUM_TRADERS):
             write_to_output(
-                g, d, str_format("@g{:>2d}@n) {:<20.20}   {}", i + 1, trade_letters[i], "" if (i + 1) % 2 else "\r\n")
+                g,
+                d,
+                str_format("@g{:>2d}@n) {:<20.20}   {}", i + 1, TradeFlag.labels()[i], "" if (i + 1) % 2 else "\r\n"),
             )
         write_to_output(
             g,

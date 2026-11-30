@@ -1,53 +1,11 @@
-"""Generated from dbat/consts/mobflags.hpp by tools/gen_py_consts.py: don't edit."""
+"""First generated from dbat/consts/mobflags.hpp by tools/gen_py_consts.py, and maintained by hand since:
+the flag families are dbat.flags.GameFlag classes (PYTHON_PORT.md §8.5)."""
 
 from __future__ import annotations
 
-from typing import Final
-
 from dbat.flags import GameFlag
-from dbat.name_table import name_table
 
-__all__ = ["MobFlag", "action_bits"]
-
-action_bits: Final = name_table(
-    (
-        "SPEC",
-        "SENTINEL",
-        "NOSCAVENGER",
-        "ISNPC",
-        "AWARE",
-        "AGGR",
-        "STAY-ZONE",
-        "WIMPY",
-        "AGGR_EVIL",
-        "AGGR_GOOD",
-        "AGGR_NEUTRAL",
-        "MEMORY",
-        "HELPER",
-        "NO_CHARM",
-        "NO_SUMMN",
-        "NO_SLEEP",
-        "AUTOBALANCE",
-        "NO_BLIND",
-        "NO_KILL",
-        "DEAD",
-        "MOUNTABLE",
-        "Right Arm",
-        "Left Arm",
-        "Right Leg",
-        "Left Leg",
-        "Head",
-        "JUST_DESC",
-        "HUSK",
-        "SPAR",
-        "DUMMY",
-        "ABSORB",
-        "REPAIR",
-        "NOPOISON",
-        "KNOWKAIO",
-        "POWERINGUP",
-    )
-)
+__all__ = ["MobFlag"]
 
 
 class MobFlag(GameFlag):

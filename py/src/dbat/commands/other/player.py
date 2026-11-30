@@ -114,9 +114,6 @@ from dbat.entities.accessors import (
 )
 from dbat.entities.affect import affect_from_char, affected_by_spell
 from dbat.entities.character_utils import (
-    char_aff_flagged,
-    char_aff_set,
-    char_aff_toggle,
     char_can_see,
     char_class_abbr,
     char_get_level,
@@ -126,11 +123,6 @@ from dbat.entities.character_utils import (
     char_get_user,
     char_is_halfbreed,
     char_is_npc,
-    char_plr_flagged,
-    char_plr_toggle,
-    char_prf_flagged,
-    char_prf_set,
-    char_prf_toggle,
     char_race_abbr,
     char_set_skills_base,
     die_follower,
@@ -145,9 +137,10 @@ from dbat.entities.character_utils import (
     stop_follower,
 )
 from dbat.entities.extract import extract_char
+from dbat.entities.flags import has_flag, set_flag, toggle_flag
 from dbat.entities.game_world import game_now
 from dbat.entities.iterate import char_followers
-from dbat.entities.room_utils import room_flagged
+from dbat.entities.room_utils import room_of
 from dbat.io.load_error import load_error
 from dbat.io.paths import file_size
 from dbat.io.reader import line_cursor, text_reader
@@ -199,19 +192,19 @@ __all__ = [
 def do_spar(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         return
-    if char_plr_flagged(ch, PlayerFlag.SPAR):
+    if has_flag(ch, PlayerFlag.SPAR):
         act(g, "@wYou cease your sparring stance.@n", False, ch, None, None, act_target(act_to.actor))
         act(g, "@C$n@w ceases $s sparring stance.@n", False, ch, None, None, act_target(act_to.room))
     else:
         act(g, "@wYou move into your sparring stance.@n", False, ch, None, None, act_target(act_to.actor))
         act(g, "@C$n@w moves into $s sparring stance.@n", False, ch, None, None, act_target(act_to.room))
-    char_plr_toggle(ch, PlayerFlag.SPAR)
+    toggle_flag(ch, PlayerFlag.SPAR)
 
 
 def _cannot_quit(g: GameWorld, ch: char_data) -> str:
     """Why ch can't quit here, if they can't."""
     room = ch.in_room
-    if room_flagged(g, room, RoomFlag.PAST):
+    if has_flag(room_of(g, room), RoomFlag.PAST):
         return "This is the past, you can't quit here!\r\n"
     if opt_ge(room, room_vnum(2002)) and opt_le(room, room_vnum(2011)):
         return "You can't quit in the arena!\r\n"
@@ -341,10 +334,10 @@ def _appear(g: GameWorld, ch: char_data) -> None:
     """(fight.cpp) ch visible again."""
     if affected_by_spell(ch, SPELL_INVISIBLE):
         affect_from_char(g, ch, SPELL_INVISIBLE)
-    if char_aff_flagged(ch, AffFlag.INVISIBLE):
-        char_aff_set(ch, AffFlag.INVISIBLE, False)
-    if char_aff_flagged(ch, AffFlag.HIDE):
-        char_aff_set(ch, AffFlag.HIDE, False)
+    if has_flag(ch, AffFlag.INVISIBLE):
+        set_flag(ch, AffFlag.INVISIBLE, False)
+    if has_flag(ch, AffFlag.HIDE):
+        set_flag(ch, AffFlag.HIDE, False)
     act(g, "$n slowly fades into existence.", False, ch, None, None, act_target(act_to.room))
 
 
@@ -352,7 +345,7 @@ def _appear(g: GameWorld, ch: char_data) -> None:
 def do_visible(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     if char_get_admlevel(ch):
         char_set_invis_level(g, ch, 0)  # perform_immort_vis()
-    elif char_aff_flagged(ch, AffFlag.INVISIBLE):
+    elif has_flag(ch, AffFlag.INVISIBLE):
         _appear(g, ch)
         send_to_char(g, ch, "You break the spell of invisibility.\r\n")
     else:
@@ -364,7 +357,7 @@ def do_title(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     text = delete_doubledollar(skip_spaces(argument))
     if char_is_npc(ch):
         send_to_char(g, ch, "Your title is fine... go away.\r\n")
-    elif char_plr_flagged(ch, PlayerFlag.NOTITLE):
+    elif has_flag(ch, PlayerFlag.NOTITLE):
         send_to_char(g, ch, "You can't title yourself -- you shouldn't have abused it!\r\n")
     elif "(" in text or ")" in text:
         send_to_char(g, ch, "Titles can't contain the ( or ) characters.\r\n")
@@ -377,12 +370,12 @@ def do_title(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
 def _perform_group(g: GameWorld, ch: char_data, vict: char_data) -> bool:
     """vict joins ch's group, if they will."""
-    if char_aff_flagged(vict, AffFlag.GROUP) or not char_can_see(g, ch, vict):
+    if has_flag(vict, AffFlag.GROUP) or not char_can_see(g, ch, vict):
         return False
     if char_get_bonuses(vict, BONUS_LONER) > 0:
         act(g, "$n is the loner type and refuses to be in your group.", True, vict, None, ch, act_target(act_to.vict))
         return False
-    char_aff_set(vict, AffFlag.GROUP, True)
+    set_flag(vict, AffFlag.GROUP, True)
     act_triple(
         g,
         act_msgs(
@@ -428,14 +421,14 @@ def _group_line(g: GameWorld, k: char_data, role: str, low: bool) -> str:
 
 
 def _print_group(g: GameWorld, ch: char_data) -> None:
-    if not char_aff_flagged(ch, AffFlag.GROUP):
+    if not has_flag(ch, AffFlag.GROUP):
         send_to_char(g, ch, "But you are not the member of a group!\r\n")
         return
     send_to_char(g, ch, "Your group consists of:\r\n")
     k = char_get_master(g, ch) or ch
     # quirk: the leader is measured two ways, so between them gets no line, and when both hold, the red one
     buf = ""
-    if char_aff_flagged(k, AffFlag.GROUP):
+    if has_flag(k, AffFlag.GROUP):
         send_to_char(g, ch, "@D----------------@n\r\n")
         if getCurPL(g, k) > getEffMaxPL(g, k) // 10:
             buf = _group_line(g, k, "L", False)
@@ -443,7 +436,7 @@ def _print_group(g: GameWorld, ch: char_data) -> None:
             buf = _group_line(g, k, "L", True)
         act(g, buf, False, ch, None, k, act_target(act_to.actor))
     for fol in char_followers(g, k):
-        if not char_aff_flagged(fol, AffFlag.GROUP):
+        if not has_flag(fol, AffFlag.GROUP):
             continue
         send_to_char(g, ch, "@D----------------@n\r\n")
         low = getCurPL(g, fol) <= (getEffMaxPL(g, fol) - getCurCarriedWeight(fol)) // 10
@@ -485,13 +478,13 @@ def do_group(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         send_to_char(g, ch, g.config_info.play.NOPERSON)
     elif char_get_master(g, vict) is not ch and vict is not ch:
         act(g, "$N must follow you to enter your group.", False, ch, None, vict, act_target(act_to.actor))
-    elif char_aff_flagged(vict, AffFlag.GROUP):
+    elif has_flag(vict, AffFlag.GROUP):
         _kicked_out(g, ch, vict)
-        char_aff_set(vict, AffFlag.GROUP, False)
+        set_flag(vict, AffFlag.GROUP, False)
     else:
-        if not char_aff_flagged(ch, AffFlag.GROUP):
+        if not has_flag(ch, AffFlag.GROUP):
             send_to_char(g, ch, "You form a group, with you as leader.\r\n")
-            char_aff_set(ch, AffFlag.GROUP, True)
+            set_flag(ch, AffFlag.GROUP, True)
         _perform_group(g, ch, vict)
 
 
@@ -500,18 +493,18 @@ def do_ungroup(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     buf, _ = take_arg(argument)
 
     if not buf:
-        if char_get_master(g, ch) is not None or not char_aff_flagged(ch, AffFlag.GROUP):
+        if char_get_master(g, ch) is not None or not has_flag(ch, AffFlag.GROUP):
             send_to_char(g, ch, "But you lead no group!\r\n")
             return
         for fol in char_followers(g, ch):
-            if not char_aff_flagged(fol, AffFlag.GROUP):
+            if not has_flag(fol, AffFlag.GROUP):
                 continue
-            char_aff_set(fol, AffFlag.GROUP, False)
+            set_flag(fol, AffFlag.GROUP, False)
             act(g, "$N has disbanded the group.", True, fol, None, ch, act_target(act_to.actor))
             char_set_combatexpertise(fol, 0)
-            if not char_aff_flagged(fol, AffFlag.CHARM):
+            if not has_flag(fol, AffFlag.CHARM):
                 stop_follower(g, fol)
-        char_aff_set(ch, AffFlag.GROUP, False)
+        set_flag(ch, AffFlag.GROUP, False)
         char_set_combatexpertise(ch, 0)
         send_to_char(g, ch, "You disband the group.\r\n")
         return
@@ -521,13 +514,13 @@ def do_ungroup(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     if char_get_master(g, tch) is not ch:
         send_to_char(g, ch, "That person is not following you!\r\n")
         return
-    if not char_aff_flagged(tch, AffFlag.GROUP):
+    if not has_flag(tch, AffFlag.GROUP):
         send_to_char(g, ch, "That person isn't in your group.\r\n")
         return
-    char_aff_set(tch, AffFlag.GROUP, False)
+    set_flag(tch, AffFlag.GROUP, False)
     char_set_combatexpertise(tch, 0)
     _kicked_out(g, ch, tch)
-    if not char_aff_flagged(tch, AffFlag.CHARM):
+    if not has_flag(tch, AffFlag.CHARM):
         stop_follower(g, tch)
 
 
@@ -554,17 +547,12 @@ def do_split(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     k = char_get_master(g, ch) or ch
 
     def shares_here(fol: char_data) -> bool:
-        return (
-            char_aff_flagged(fol, AffFlag.GROUP)
-            and not char_is_npc(fol)
-            and fol is not ch
-            and fol.in_room == ch.in_room
-        )
+        return has_flag(fol, AffFlag.GROUP) and not char_is_npc(fol) and fol is not ch and fol.in_room == ch.in_room
 
-    num = (1 if char_aff_flagged(k, AffFlag.GROUP) and k.in_room == ch.in_room else 0) + sum(
+    num = (1 if has_flag(k, AffFlag.GROUP) and k.in_room == ch.in_room else 0) + sum(
         1 for fol in char_followers(g, k) if shares_here(fol)
     )
-    if num <= 0 or not char_aff_flagged(ch, AffFlag.GROUP):
+    if num <= 0 or not has_flag(ch, AffFlag.GROUP):
         send_to_char(g, ch, "With whom do you wish to share your gold?\r\n")
         return
     share, rest = amount // num, amount % num
@@ -578,7 +566,7 @@ def do_split(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
             "was" if rest == 1 else "were",
             char_get_name(ch),
         )
-    if char_aff_flagged(k, AffFlag.GROUP) and k.in_room == ch.in_room and not char_is_npc(k) and k is not ch:
+    if has_flag(k, AffFlag.GROUP) and k.in_room == ch.in_room and not char_is_npc(k) and k is not ch:
         char_set_gold(k, char_get_gold(k) + share)
         send_to_char(g, k, "{}", msg)
     for foll in char_followers(g, k):
@@ -621,7 +609,7 @@ def do_display(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     all_ = str_eq_nocase(argument, "on") or str_eq_nocase(argument, "all")
     if all_ or str_eq_nocase(argument, "off") or str_eq_nocase(argument, "none"):
         for _, flag in _PROMPT_PARTS:
-            char_prf_set(g, ch, flag, all_)
+            set_flag(ch, flag, all_)
     else:
         for c in argument:
             flag = next((f for letter, f in _PROMPT_PARTS if letter == lower(c)), None)
@@ -630,7 +618,7 @@ def do_display(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
                 return
             if flag == PrefFlag.FURY and not char_is_halfbreed(ch):
                 send_to_char(g, ch, "Only halfbreeds use fury.\r\n")
-            char_prf_toggle(g, ch, flag)
+            toggle_flag(ch, flag)
     send_to_char(g, ch, g.config_info.play.OK)
 
 
@@ -692,11 +680,11 @@ class _gen_toggle:
 
 
 def _prf(flag: PrefFlag) -> Callable[[GameWorld, char_data], bool]:
-    return lambda g, ch: char_prf_toggle(g, ch, flag)
+    return lambda g, ch: toggle_flag(ch, flag)
 
 
 def _aff(flag: AffFlag) -> Callable[[GameWorld, char_data], bool]:
-    return lambda g, ch: char_aff_toggle(ch, flag)
+    return lambda g, ch: toggle_flag(ch, flag)
 
 
 def _slow_nameserver(g: GameWorld, ch: char_data) -> bool:
@@ -712,7 +700,7 @@ def _track_doors(g: GameWorld, ch: char_data) -> bool:
 
 
 def _afk_announce(g: GameWorld, ch: char_data) -> None:
-    if char_prf_flagged(g, ch, PrefFlag.AFK):
+    if has_flag(ch, PrefFlag.AFK):
         act(g, "$n has gone AFK.", True, ch, None, None, act_target(act_to.room))
         return
     act(g, "$n has come back from AFK.", True, ch, None, None, act_target(act_to.room))
@@ -735,7 +723,7 @@ def _buildwalk_log(g: GameWorld, ch: char_data) -> None:
         True,
         "OLC: {} turned buildwalk {}. Allowed zone {:d}",
         char_get_name(ch),
-        "on" if char_prf_flagged(g, ch, PrefFlag.BUILDWALK) else "off",
+        "on" if has_flag(ch, PrefFlag.BUILDWALK) else "off",
         raw_or_none(char_get_olc_zone(g, ch)),
     )
 
@@ -745,12 +733,12 @@ def _cannot_hide(g: GameWorld, ch: char_data) -> bool:
     if (
         (char_get_charge(ch) > 0 and not ki_user)
         or (char_get_charge(ch) > getMaxKI(g, ch) * 0.1 and ki_user)
-        or char_plr_flagged(ch, PlayerFlag.POWERUP)
-        or char_aff_flagged(ch, AffFlag.FLYING)
+        or has_flag(ch, PlayerFlag.POWERUP)
+        or has_flag(ch, AffFlag.FLYING)
     ):
         send_to_char(g, ch, "You stand out too much to hide right now!\r\n")
         return True
-    if char_plr_flagged(ch, PlayerFlag.HEALT):
+    if has_flag(ch, PlayerFlag.HEALT):
         send_to_char(g, ch, "You are inside a healing tank!\r\n")
         return True
     if char_get_skill(ch, SKILL_HIDE):
@@ -775,9 +763,9 @@ def _test_mode(g: GameWorld, ch: char_data) -> bool:
     if char_get_admlevel(ch) < 1:
         send_to_char(g, ch, "You are not an immortal.\r\n")
         return True
-    char_prf_toggle(g, ch, PrefFlag.TEST)
-    send_to_char(g, ch, "Okay. Testing is now: {}\r\n", "On" if char_prf_flagged(g, ch, PrefFlag.TEST) else "Off")
-    if char_prf_flagged(g, ch, PrefFlag.TEST):
+    toggle_flag(ch, PrefFlag.TEST)
+    send_to_char(g, ch, "Okay. Testing is now: {}\r\n", "On" if has_flag(ch, PrefFlag.TEST) else "Off")
+    if has_flag(ch, PrefFlag.TEST):
         send_to_char(g, ch, "Make sure to remove nohassle as well.\r\n")
     return True
 

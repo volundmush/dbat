@@ -29,8 +29,6 @@ from dbat.entities.accessors import (
     char_set_limb_condition,
 )
 from dbat.entities.character_utils import (
-    char_aff_flagged,
-    char_aff_set,
     char_get_skill,
     char_get_speedi,
     char_has_arms,
@@ -44,6 +42,7 @@ from dbat.entities.character_utils import (
     incCurKI,
     send_to_char,
 )
+from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_contents_slot, room_get_geffect, room_sect, room_set_geffect
 from dbat.structs import GameWorld, char_data, id_list, obj_data, room_vnum
 from dbat.util.formatting import str_format
@@ -70,11 +69,11 @@ __all__ = [
 def tech_handle_zanzoken(g: GameWorld, ch: char_data, vict: char_data, name: str) -> bool:
     """Whether the attack goes on: False when vict's zanzoken avoids it."""
     if (
-        ((not char_is_npc(vict) and char_is_icer(vict) and rand_number(g, 1, 30) >= 28) or char_aff_flagged(vict, AffFlag.ZANZOKEN))
+        ((not char_is_npc(vict) and char_is_icer(vict) and rand_number(g, 1, 30) >= 28) or has_flag(vict, AffFlag.ZANZOKEN))
         and getCurST(g, vict) >= 1 and vict.position != POS_SLEEPING
     ):  # fmt: skip
-        if not char_aff_flagged(ch, AffFlag.ZANZOKEN) or (
-            char_aff_flagged(ch, AffFlag.ZANZOKEN)
+        if not has_flag(ch, AffFlag.ZANZOKEN) or (
+            has_flag(ch, AffFlag.ZANZOKEN)
             and char_get_speedi(g, ch) + rand_number(g, 1, 5) < char_get_speedi(g, vict) + rand_number(g, 1, 5)
         ):
             act(
@@ -104,9 +103,9 @@ def tech_handle_zanzoken(g: GameWorld, ch: char_data, vict: char_data, name: str
                 vict,
                 act_target(act_to.notvict),
             )
-            if char_aff_flagged(ch, AffFlag.ZANZOKEN):
-                char_aff_set(ch, AffFlag.ZANZOKEN, False)
-            char_aff_set(vict, AffFlag.ZANZOKEN, False)
+            if has_flag(ch, AffFlag.ZANZOKEN):
+                set_flag(ch, AffFlag.ZANZOKEN, False)
+            set_flag(vict, AffFlag.ZANZOKEN, False)
             return False
         act(
             g,
@@ -135,8 +134,8 @@ def tech_handle_zanzoken(g: GameWorld, ch: char_data, vict: char_data, name: str
             vict,
             act_target(act_to.notvict),
         )
-        char_aff_set(vict, AffFlag.ZANZOKEN, False)
-        char_aff_set(ch, AffFlag.ZANZOKEN, False)
+        set_flag(vict, AffFlag.ZANZOKEN, False)
+        set_flag(ch, AffFlag.ZANZOKEN, False)
     return True
 
 
@@ -193,20 +192,20 @@ def tech_handle_targeting(g: GameWorld, ch: char_data, arg: str) -> tuple[bool, 
 
 def tech_handle_burn(g: GameWorld, ch: char_data, vict: char_data, face: int) -> None:
     if (
-        not char_aff_flagged(vict, AffFlag.BURNED)
+        not has_flag(vict, AffFlag.BURNED)
         and rand_number(g, 1, 4) == face
         and not char_is_demon(vict)
         and not char_get_bonuses(vict, BONUS_FIREPROOF)
     ):
         send_to_char(g, vict, "@RYou are burned by the attack!@n\r\n")
         send_to_char(g, ch, "@RThey are burned by the attack!@n\r\n")
-        char_aff_set(vict, AffFlag.BURNED, True)
+        set_flag(vict, AffFlag.BURNED, True)
     elif char_get_bonuses(vict, BONUS_FIREPROOF) or char_is_demon(vict):
         send_to_char(g, ch, "@RThey appear to be fireproof!@n\r\n")
     elif char_get_bonuses(vict, BONUS_FIREPRONE):
         send_to_char(g, vict, "@RYou are extremely flammable and are burned by the attack!@n\r\n")
         send_to_char(g, ch, "@RThey are easily burned!@n\r\n")
-        char_aff_set(vict, AffFlag.BURNED, True)
+        set_flag(vict, AffFlag.BURNED, True)
 
 
 # The scenery an impact wrecks: (to ch, to the room if it differs); an empty one is nothing, and outdoors' second is
@@ -270,8 +269,8 @@ def tech_handle_fireshield(g: GameWorld, ch: char_data, vict: char_data, part: s
 
     if (
         getCurPL(g, vict) > 0
-        and not char_aff_flagged(vict, AffFlag.SPIRIT)
-        and char_aff_flagged(vict, AffFlag.FIRESHIELD)
+        and not has_flag(vict, AffFlag.SPIRIT)
+        and has_flag(vict, AffFlag.FIRESHIELD)
         and not char_get_bonuses(ch, BONUS_FIREPROOF)
         and not char_is_demon(ch)
     ):
@@ -309,15 +308,15 @@ def tech_handle_fireshield(g: GameWorld, ch: char_data, vict: char_data, part: s
         if char_get_bonuses(ch, BONUS_FIREPRONE):
             send_to_char(g, ch, "@RYou are extremely flammable and are burned by the attack!@n\r\n")
             send_to_char(g, vict, "@RThey are easily burned!@n\r\n")
-            char_aff_set(ch, AffFlag.BURNED, True)
+            set_flag(ch, AffFlag.BURNED, True)
         elif char_get_aff_abils_con(ch) < axion_dice(g, 0):
             send_to_char(g, ch, "@RYou are badly burned!@n\r\n")
             send_to_char(g, vict, "@RThey are burned!@n\r\n")
-            char_aff_set(ch, AffFlag.BURNED, True)
+            set_flag(ch, AffFlag.BURNED, True)
     elif (
         getCurPL(g, vict) > 0
-        and not char_aff_flagged(vict, AffFlag.SPIRIT)
-        and char_aff_flagged(vict, AffFlag.FIRESHIELD)
+        and not has_flag(vict, AffFlag.SPIRIT)
+        and has_flag(vict, AffFlag.FIRESHIELD)
         and (char_get_bonuses(ch, BONUS_FIREPROOF) or char_is_demon(ch))
     ):
         send_to_char(g, vict, "@RThey appear to be fireproof!@n\r\n")
@@ -367,11 +366,11 @@ def tech_handle_android_absorb(g: GameWorld, ch: char_data, vict: char_data) -> 
 def tech_handle_crashdown(g: GameWorld, ch: char_data, vict: char_data) -> None:
     from dbat.systems.combat import handle_knockdown
 
-    if char_aff_flagged(vict, AffFlag.FLYING):
+    if has_flag(vict, AffFlag.FLYING):
         act(g, "@w$N@w is knocked out of the air!@n", True, ch, None, vict, act_target(act_to.actor))
         act(g, "@wYou are knocked out of the air!@n", True, ch, None, vict, act_target(act_to.vict))
         act(g, "@w$N@w is knocked out of the air!@n", True, ch, None, vict, act_target(act_to.notvict))
-        char_aff_set(vict, AffFlag.FLYING, False)
+        set_flag(vict, AffFlag.FLYING, False)
         vict.altitude = 0
         vict.position = POS_SITTING
     else:

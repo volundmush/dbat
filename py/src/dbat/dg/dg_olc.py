@@ -25,9 +25,8 @@ from dbat.consts import (
     OBJ_TRIGGER,
     WLD_TRIGGER,
     MobTrig,
-    otrig_types,
-    trig_types,
-    wtrig_types,
+    ObjTrig,
+    WldTrig,
 )
 from dbat.db.world.triggers import save_triggers
 from dbat.dg.dg_db_scripts import trig_data_copy
@@ -70,10 +69,10 @@ _CONTEXTS = {
 def _types_for(attach_type: int) -> name_table:
     """The trigger types of what it is meant for"""
     if attach_type == WLD_TRIGGER:
-        return wtrig_types
+        return WldTrig.labels()
     if attach_type == OBJ_TRIGGER:
-        return otrig_types
-    return trig_types
+        return ObjTrig.labels()
+    return MobTrig.labels()
 
 
 class trigger_editor(olc_session):

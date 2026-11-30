@@ -55,3 +55,31 @@ def test_families_dont_mix() -> None:
 
     with pytest.raises(TypeError):
         _ = AffFlag.BLIND in (RoomFlag.DARK | RoomFlag.DEATH)  # pyright: ignore[reportOperatorIssue]
+
+
+def test_entity_flags() -> None:
+    from dbat.consts import AffFlag, ExtraFlag, PlayerFlag, RoomFlag
+    from dbat.entities.flags import has_flag, set_flag, toggle_flag
+    from dbat.structs import char_data, obj_data, player_special_data, room_data
+
+    ch, obj = char_data(), obj_data()
+    set_flag(ch, AffFlag.BLIND)
+    set_flag(obj, AffFlag.BLIND)  # the same family, an object's own field
+    assert has_flag(ch, AffFlag.BLIND) and AffFlag.BLIND in ch.affected_by and AffFlag.BLIND in obj.bitvector
+    set_flag(ch, AffFlag.BLIND, False)
+    assert not has_flag(ch, AffFlag.BLIND) and has_flag(obj, AffFlag.BLIND)
+    assert toggle_flag(obj, ExtraFlag.GLOW) and not toggle_flag(obj, ExtraFlag.GLOW)
+
+    set_flag(ch, PlayerFlag.KILLER)  # no player data (an NPC): nowhere to write
+    assert not has_flag(ch, PlayerFlag.KILLER)
+    ch.player_specials = player_special_data()
+    set_flag(ch, PlayerFlag.KILLER)
+    assert has_flag(ch, PlayerFlag.KILLER)
+
+    assert not has_flag(None, RoomFlag.DARK)  # no room: no flags, and setting does nothing
+    set_flag(None, RoomFlag.DARK)
+    room = room_data()
+    set_flag(room, RoomFlag.DARK)
+    assert has_flag(room, RoomFlag.DARK)
+    with pytest.raises(TypeError):
+        has_flag(room, AffFlag.BLIND)  # a room has no affects

@@ -1,37 +1,11 @@
-"""Generated from dbat/consts/adminflags.hpp by tools/gen_py_consts.py: don't edit."""
+"""First generated from dbat/consts/adminflags.hpp by tools/gen_py_consts.py, and maintained by hand since:
+the flag families are dbat.flags.GameFlag classes (PYTHON_PORT.md §8.5)."""
 
 from __future__ import annotations
 
-from typing import Final
-
 from dbat.flags import GameFlag
-from dbat.name_table import name_table
 
-__all__ = ["AdminFlag", "admin_bits"]
-
-admin_bits: Final = name_table(
-    (
-        "TELLALL",
-        "SEEINV",
-        "SEESECRET",
-        "KNOWWEATHER",
-        "FULLWHERE",
-        "MONEY",
-        "EATANYTHING",
-        "NOPOISON",
-        "WALKANYWHERE",
-        "NOKEYS",
-        "INSTANTKILL",
-        "NOSTEAL",
-        "TRANSALL",
-        "SWITCHMORTAL",
-        "FORCEMASS",
-        "ALLHOUSES",
-        "NODAMAGE",
-        "ALLSHOPS",
-        "CEDIT",
-    )
-)
+__all__ = ["AdminFlag"]
 
 
 class AdminFlag(GameFlag):

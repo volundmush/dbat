@@ -52,13 +52,20 @@ from dbat.consts import (
     WEAR_EYE,
     WEAR_WIELD1,
     WEAR_WIELD2,
+    AdminFlag,
     AffFlag,
     ContainerFlag,
     ExitFlag,
     ExtraFlag,
+    MobFlag,
     PlayerFlag,
+    PrefFlag,
     RoomFlag,
+    WearFlag,
+    ZoneFlag,
 )
+from dbat.entities.flags import set_flag
+from dbat.entities.room_utils import room_of
 from dbat.structs import (
     GameWorld,
     affected_type,
@@ -70,6 +77,7 @@ from dbat.structs import (
     obj_data,
     player_index_element,
     room_direction_data,
+    zone_data,
 )
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum
 
@@ -113,29 +121,27 @@ def missile(g: GameWorld, att: char_data, damtype: int = TYPE_SLASH - TYPE_HIT, 
             flag: ExtraFlag | None = None) -> obj_data:  # fmt: skip
     """A sword in att's hands for throwing (steel, slashing, three pounds, at full health), made into what is
     asked."""
-    from dbat.entities.object_utils import obj_extra_set
     from dbat.entities.relocate import obj_to_char
 
     obj = _obj(g, 301)
     obj.value[VAL_WEAPON_DAMTYPE] = damtype
     obj.value[VAL_ALL_MATERIAL] = material
     if flag is not None:
-        obj_extra_set(obj, flag, True)
+        set_flag(obj, flag, True)
     obj_to_char(g, obj, att)
     return obj
 
 
 def group(g: GameWorld, leader: char_data, follower: char_data) -> None:
     """att leads helper's group, or follows them."""
-    from dbat.entities.character_utils import char_aff_set
     from dbat.harness.scene_bindings import game_index
 
     add_follower = game_index().get("add_follower")
     if add_follower is None:
         raise NotImplementedError("the game's add_follower(): P5")
     add_follower(g, follower, leader)
-    char_aff_set(leader, AffFlag.GROUP, True)
-    char_aff_set(follower, AffFlag.GROUP, True)
+    set_flag(leader, AffFlag.GROUP, True)
+    set_flag(follower, AffFlag.GROUP, True)
 
 
 def wield(
@@ -144,7 +150,6 @@ def wield(
     """att wields a sword made into this damage type in pos, in place of whatever was there."""
     from dbat.entities.character_utils import char_set_skills_base
     from dbat.entities.extract import extract_obj
-    from dbat.entities.object_utils import obj_extra_set
     from dbat.entities.relocate import equip_char, unequip_char
 
     if att.equipment[pos] is not None:
@@ -152,7 +157,7 @@ def wield(
     obj = _obj(g, 301)
     obj.value[VAL_WEAPON_DAMTYPE] = damtype
     if flag is not None:
-        obj_extra_set(obj, flag, True)
+        set_flag(obj, flag, True)
     equip_char(g, att, obj, pos)
     for skill in (SKILL_SWORD, SKILL_DAGGER, SKILL_CLUB, SKILL_SPEAR, SKILL_GUN, SKILL_BRAWL):  # to hit with it
         char_set_skills_base(att, skill, 100)
@@ -179,9 +184,9 @@ def dual(g: GameWorld, att: char_data, damtype: int, mastery: int = 100) -> None
 
 
 def two_handed(att: char_data, mastery: int) -> None:
-    from dbat.entities.character_utils import char_plr_set, char_set_skills_base
+    from dbat.entities.character_utils import char_set_skills_base
 
-    char_plr_set(att, PlayerFlag.THANDW, True)
+    set_flag(att, PlayerFlag.THANDW, True)
     char_set_skills_base(att, SKILL_TWOHAND, mastery)
 
 
@@ -300,11 +305,11 @@ def before_shenron(g: GameWorld, att: char_data, dragon: char_data, wishes: int 
 
 def the_dead(g: GameWorld, att: char_data, alive: str = "") -> None:
     """... and every player there dead, but `alive`."""
-    from dbat.entities.character_utils import char_aff_set, char_get_name, char_is_npc
+    from dbat.entities.character_utils import char_get_name, char_is_npc
 
     for c in _people(g, att.in_room):
         if not char_is_npc(c):
-            char_aff_set(c, AffFlag.SPIRIT, char_get_name(c) != alive)
+            set_flag(c, AffFlag.SPIRIT, char_get_name(c) != alive)
 
 
 def _snooped(g: GameWorld, att: char_data) -> Iterator[char_data]:
@@ -359,7 +364,6 @@ def gardening(g: GameWorld, att: char_data, skill: int, seedling: obj_vnum = obj
     """... a gardener of this skill, in a garden of the arena, by a seedling of this vnum planted there."""
     from dbat.entities.character_utils import char_set_skills_base
     from dbat.entities.relocate import obj_to_room
-    from dbat.entities.room_utils import room_set_flag
 
     char_set_skills_base(att, SKILL_GARDENING, skill)
     room_set_flag(g, ARENA, RoomFlag.GARDEN1, True)
@@ -423,7 +427,6 @@ def holding(g: GameWorld, att: char_data, name: str, type_: int = -1) -> obj_dat
 def at_duel_table(g: GameWorld, att: char_data, cards: int) -> obj_data:
     """... sitting at an official duel table (vnum 604), its own table (600) in the room, with a case of cards."""
     from dbat.entities.accessors import char_set_sits, obj_set_sitting
-    from dbat.entities.object_utils import obj_extra_set
     from dbat.entities.relocate import obj_to_obj, obj_to_room
 
     seat = _obj(g, 70)
@@ -441,7 +444,7 @@ def at_duel_table(g: GameWorld, att: char_data, cards: int) -> obj_data:
         card = _obj(g, 70)
         card.name = "card"
         card.weight = 0
-        obj_extra_set(card, ExtraFlag.ANTI_HIEROPHANT, True)
+        set_flag(card, ExtraFlag.ANTI_HIEROPHANT, True)
         obj_to_obj(g, card, box)
     return table
 
@@ -511,13 +514,12 @@ def described(list_: list[extra_descr_data], keyword: str) -> None:
 
 def scouter_on(g: GameWorld, ch: char_data, flag: ExtraFlag | None = None, freq: int = 0) -> obj_data:
     """... a scouter on ch's eye (item70), flagged as asked and tuned to freq."""
-    from dbat.entities.object_utils import obj_extra_set
     from dbat.entities.relocate import equip_char
 
     obj = _obj(g, 70)
     obj.name = "scouter"
     if flag is not None:
-        obj_extra_set(obj, flag, True)
+        set_flag(obj, flag, True)
     obj.scoutfreq = freq
     equip_char(g, ch, obj, WEAR_EYE)
     return obj
@@ -578,10 +580,9 @@ def empowered(ch: char_data, pl: int) -> None:
 
 def repair_model(att: char_data) -> None:
     """... an android of the repair model."""
-    from dbat.entities.character_utils import char_plr_set
 
     att.race = RACE_ANDROID
-    char_plr_set(att, PlayerFlag.REPAIR, True)
+    set_flag(att, PlayerFlag.REPAIR, True)
 
 
 def holding_as(g: GameWorld, att: char_data, name: str, vnum: obj_vnum, type_: int = -1) -> obj_data:
@@ -606,7 +607,6 @@ def wearing(g: GameWorld, att: char_data, name: str, where: int, type_: int = -1
 def enchanted(obj: obj_data) -> None:
     """... and enchanted, with affects of every kind appraise names differently."""
     from dbat.consts import APPLY_FEAT, APPLY_LIFEMAX, APPLY_REGEN, APPLY_SKILL, APPLY_STR, APPLY_TRAIN
-    from dbat.entities.object_utils import obj_aff_set
 
     affects = ((APPLY_STR, 2), (APPLY_REGEN, 5), (APPLY_SKILL, 3), (APPLY_FEAT, 1), (APPLY_TRAIN, -2),
                (APPLY_LIFEMAX, 4))  # fmt: skip
@@ -614,7 +614,7 @@ def enchanted(obj: obj_data) -> None:
         obj.affected[i].location = affects[i][0]
         obj.affected[i].modifier = affects[i][1]
     obj.affected[2].specific = SKILL_PUNCH
-    obj_aff_set(obj, AffFlag.INFRAVISION, True)
+    set_flag(obj, AffFlag.INFRAVISION, True)
 
 
 def medical_stock(g: GameWorld) -> None:
@@ -629,12 +629,11 @@ def medical_stock(g: GameWorld) -> None:
 
 def dragon_balls(g: GameWorld, att: char_data, stars: list[int], forged: int = 0) -> None:
     """... carrying dragon balls: those of these stars, forged where asked."""
-    from dbat.entities.object_utils import obj_extra_set
 
     for star in stars:
         ball = holding_as(g, att, "ball", obj_vnum(19 + star))
         if star == forged:
-            obj_extra_set(ball, ExtraFlag.FORGED, True)
+            set_flag(ball, ExtraFlag.FORGED, True)
 
 
 def stock(g: GameWorld, vnums: list[obj_vnum]) -> None:
@@ -787,9 +786,9 @@ def affect_of(obj: obj_data, i: int) -> obj_affected_type:
 
 
 def fireshielded(victim: char_data) -> None:
-    from dbat.entities.character_utils import char_aff_set, char_set_skills_base
+    from dbat.entities.character_utils import char_set_skills_base
 
-    char_aff_set(victim, AffFlag.FIRESHIELD, True)
+    set_flag(victim, AffFlag.FIRESHIELD, True)
     char_set_skills_base(victim, SKILL_FIRESHIELD, 80)
 
 
@@ -825,3 +824,45 @@ def remove(path: str) -> int:
     except OSError:
         return -1
     return 0
+
+
+# The game's per-family flag setters, as the scenes (shared with the C++) still call them; the game itself uses
+# dbat.entities.flags' set_flag() now.
+def char_aff_set(ch: char_data, flag: AffFlag, on: bool) -> None:
+    set_flag(ch, flag, on)
+
+
+def char_adm_set(ch: char_data, flag: AdminFlag, on: bool) -> None:
+    set_flag(ch, flag, on)
+
+
+def char_plr_set(ch: char_data, flag: PlayerFlag, on: bool) -> None:
+    set_flag(ch, flag, on)
+
+
+def char_prf_set(g: GameWorld, ch: char_data, flag: PrefFlag, on: bool) -> None:
+    set_flag(ch, flag, on)
+
+
+def char_mob_set(ch: char_data, flag: MobFlag, on: bool) -> None:
+    set_flag(ch, flag, on)
+
+
+def obj_aff_set(obj: obj_data, flag: AffFlag, on: bool) -> None:
+    set_flag(obj, flag, on)
+
+
+def obj_extra_set(obj: obj_data, flag: ExtraFlag, on: bool) -> None:
+    set_flag(obj, flag, on)
+
+
+def obj_wear_set(obj: obj_data, part: WearFlag, on: bool) -> None:
+    set_flag(obj, part, on)
+
+
+def zone_set_flag(zone: zone_data, flag: ZoneFlag, on: bool) -> None:
+    set_flag(zone, flag, on)
+
+
+def room_set_flag(g: GameWorld, room: room_vnum | None, flag: RoomFlag, on: bool) -> None:
+    set_flag(room_of(g, room), flag, on)

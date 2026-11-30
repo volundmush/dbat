@@ -32,15 +32,14 @@ from dbat.dg.dg_variables import add_var
 from dbat.dg.run import run_result, script_driver, trigger_ready
 from dbat.entities.accessors import char_by_id, char_get_fighting, obj_by_id
 from dbat.entities.character_utils import (
-    char_aff_flagged,
     char_can_see,
     char_is_awake,
     char_is_dead,
     char_is_npc,
-    char_prf_flagged,
     getCurPL,
     getEffMaxPL,
 )
+from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_of
 from dbat.registry import id_list
 from dbat.structs import GameWorld, char_data, obj_data, room_data, script_memory, trig_data
@@ -195,9 +194,9 @@ def valid_dg_target(g: GameWorld, ch: char_data, gods: dg_gods) -> bool:
         return True  # all npcs are allowed as targets
     if ch.admlevel < ADMLVL_IMMORT:
         return True  # as well as all mortals
-    if gods == dg_gods.refuse and ch.admlevel >= 2 and not char_prf_flagged(g, ch, PrefFlag.TEST):
+    if gods == dg_gods.refuse and ch.admlevel >= 2 and not has_flag(ch, PrefFlag.TEST):
         return False  # LVL_GOD has the advance command. Can't allow them to be forced.
-    return not char_prf_flagged(g, ch, PrefFlag.NOHASSLE) or char_prf_flagged(g, ch, PrefFlag.TEST)
+    return not has_flag(ch, PrefFlag.NOHASSLE) or has_flag(ch, PrefFlag.TEST)
 
 
 def find_obj(g: GameWorld, n: int) -> obj_data | None:
@@ -319,12 +318,7 @@ def _speech_matches(t: trig_data, said: str) -> bool:
 
 def _inattentive(g: GameWorld, ch: char_data, actor: char_data) -> bool:
     """A mob too charmed, asleep or busy to notice actor, or actor itself."""
-    return (
-        not char_is_awake(ch)
-        or char_get_fighting(g, ch) is not None
-        or ch is actor
-        or char_aff_flagged(ch, AffFlag.CHARM)
-    )
+    return not char_is_awake(ch) or char_get_fighting(g, ch) is not None or ch is actor or has_flag(ch, AffFlag.CHARM)
 
 
 def _each(g: GameWorld, room: room_data | None) -> list[int]:
@@ -351,13 +345,13 @@ def _command_interpreter(g: GameWorld, ch: char_data, line: str) -> None:
 
 def random_mtrigger(g: GameWorld, ch: char_data) -> None:
     """Called only while someone without nohassle is in the zone."""
-    if char_aff_flagged(ch, AffFlag.CHARM):
+    if has_flag(ch, AffFlag.CHARM):
         return
     _fire(g, ch, _bits(MobTrig.RANDOM), _ready_and_chance(g), _no_vars, _stop_at_first)
 
 
 def bribe_mtrigger(g: GameWorld, ch: char_data, actor: char_data, amount: int) -> None:
-    if char_aff_flagged(ch, AffFlag.CHARM):
+    if has_flag(ch, AffFlag.CHARM):
         return
 
     def vars_(t: trig_data) -> None:
@@ -441,7 +435,7 @@ def greet_mtrigger(g: GameWorld, actor: char_data, dir_: int) -> bool:
 
 
 def entry_memory_mtrigger(g: GameWorld, ch: char_data) -> None:
-    if ch.memory is None or char_aff_flagged(ch, AffFlag.CHARM):
+    if ch.memory is None or has_flag(ch, AffFlag.CHARM):
         return
     for id_ in _each(g, room_of(g, ch.in_room)):
         actor = _person(g, id_)
@@ -488,7 +482,7 @@ def entry_memory_mtrigger(g: GameWorld, ch: char_data) -> None:
 
 
 def entry_mtrigger(g: GameWorld, ch: char_data) -> bool:
-    if char_aff_flagged(ch, AffFlag.CHARM):
+    if has_flag(ch, AffFlag.CHARM):
         return True
     r = _fire(g, ch, _bits(MobTrig.ENTRY), _ready_and_chance(g), _no_vars, _stop_at_first)
     return r is None or r.value != 0
@@ -500,7 +494,7 @@ def command_mtrigger(g: GameWorld, actor: char_data, cmd: str, argument: str) ->
         return False
     for id_ in _each(g, room_of(g, actor.in_room)):
         ch = _person(g, id_)
-        if ch is None or char_aff_flagged(ch, AffFlag.CHARM) or actor is ch:
+        if ch is None or has_flag(ch, AffFlag.CHARM) or actor is ch:
             continue
         # each that matches runs, until one takes the command
         r = _fire(
@@ -519,7 +513,7 @@ def command_mtrigger(g: GameWorld, actor: char_data, cmd: str, argument: str) ->
 def speech_mtrigger(g: GameWorld, actor: char_data, str_: str) -> None:
     for id_ in _each(g, room_of(g, actor.in_room)):
         ch = _person(g, id_)
-        if ch is None or not char_is_awake(ch) or char_aff_flagged(ch, AffFlag.CHARM) or actor is ch:
+        if ch is None or not char_is_awake(ch) or has_flag(ch, AffFlag.CHARM) or actor is ch:
             continue
 
         def vars_(t: trig_data) -> None:
@@ -547,7 +541,7 @@ def act_mtrigger(
     arg: str = "",
 ) -> None:
     """str_ is what ch saw, ending in "\\r\\n"; arg is unused."""
-    if char_aff_flagged(ch, AffFlag.CHARM) or actor is ch:
+    if has_flag(ch, AffFlag.CHARM) or actor is ch:
         return
 
     def vars_(t: trig_data) -> None:
@@ -578,7 +572,7 @@ def act_mtrigger(
 
 
 def fight_mtrigger(g: GameWorld, ch: char_data) -> None:
-    if char_get_fighting(g, ch) is None or char_aff_flagged(ch, AffFlag.CHARM):
+    if char_get_fighting(g, ch) is None or has_flag(ch, AffFlag.CHARM):
         return
 
     def vars_(t: trig_data) -> None:
@@ -593,7 +587,7 @@ def fight_mtrigger(g: GameWorld, ch: char_data) -> None:
 
 def hitprcnt_mtrigger(g: GameWorld, ch: char_data) -> None:
     """Fires when the mob's health is down to the percentage in the trigger's number."""
-    if char_get_fighting(g, ch) is None or char_aff_flagged(ch, AffFlag.CHARM):
+    if char_get_fighting(g, ch) is None or has_flag(ch, AffFlag.CHARM):
         return
 
     def test(t: trig_data) -> bool:
@@ -609,7 +603,7 @@ def hitprcnt_mtrigger(g: GameWorld, ch: char_data) -> None:
 
 def receive_mtrigger(g: GameWorld, ch: char_data, actor: char_data, obj: obj_data) -> bool:
     id_ = obj.id
-    if char_aff_flagged(ch, AffFlag.CHARM):
+    if has_flag(ch, AffFlag.CHARM):
         return True
 
     def vars_(t: trig_data) -> None:
@@ -629,7 +623,7 @@ def receive_mtrigger(g: GameWorld, ch: char_data, actor: char_data, obj: obj_dat
 
 
 def death_mtrigger(g: GameWorld, ch: char_data, actor: char_data | None) -> bool:
-    if char_aff_flagged(ch, AffFlag.CHARM):
+    if has_flag(ch, AffFlag.CHARM):
         return True
 
     def vars_(t: trig_data) -> None:
@@ -650,7 +644,7 @@ def load_mtrigger(g: GameWorld, ch: char_data) -> None:
 
 
 def cast_mtrigger(g: GameWorld, actor: char_data, ch: char_data | None, spellnum: int) -> bool:
-    if ch is None or char_aff_flagged(ch, AffFlag.CHARM):
+    if ch is None or has_flag(ch, AffFlag.CHARM):
         return True
 
     def vars_(t: trig_data) -> None:
@@ -714,7 +708,7 @@ def _set_time(g: GameWorld) -> Callable[[trig_data], None]:
 
 
 def time_mtrigger(g: GameWorld, ch: char_data) -> None:
-    if char_aff_flagged(ch, AffFlag.CHARM):
+    if has_flag(ch, AffFlag.CHARM):
         return
     _fire(g, ch, _bits(MobTrig.TIME), _at_its_hour(g), _set_time(g), _stop_at_first)
 

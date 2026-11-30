@@ -35,15 +35,12 @@ from dbat.entities.accessors import (
 )
 from dbat.entities.character_utils import (
     assign_affect,
-    char_aff_flagged,
-    char_aff_set,
     char_get_skill,
     char_has_tail,
     char_is_bio,
     char_is_majin,
     char_is_npc,
     char_lose_tail,
-    char_prf_flagged,
     decCurKI,
     getCurKI,
     getEffMaxPL,
@@ -51,7 +48,7 @@ from dbat.entities.character_utils import (
     is_sparring,
     pcost,
 )
-from dbat.entities.object_utils import obj_extra_flagged
+from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.objects import obj_get_vnum
 from dbat.net.messages import act, act_msgs, act_target
 from dbat.structs import GameWorld, char_data, obj_vnum
@@ -69,13 +66,13 @@ def slay(s: ki_shot) -> None:
     ch = s.ch
     vict = nn(s.vict)
     die(g, vict, ch)
-    if char_aff_flagged(ch, AffFlag.GROUP):
+    if has_flag(ch, AffFlag.GROUP):
         group_gain(g, ch, vict)
     else:
         solo_gain(g, ch, vict)
-    if not char_is_npc(ch) and (ch is not vict) and char_prf_flagged(g, ch, PrefFlag.AUTOGOLD):
+    if not char_is_npc(ch) and (ch is not vict) and has_flag(ch, PrefFlag.AUTOGOLD):
         acmd("do_get")(g, ch, "all.zenni corpse", 0, 0)
-    if not char_is_npc(ch) and (ch is not vict) and char_prf_flagged(g, ch, PrefFlag.AUTOLOOT):
+    if not char_is_npc(ch) and (ch is not vict) and has_flag(ch, PrefFlag.AUTOLOOT):
         acmd("do_get")(g, ch, "all corpse", 0, 0)
 
 
@@ -132,7 +129,7 @@ def sever(s: ki_shot, m: sever_msgs, left_limb: int, right_limb: int, odds: int 
         act(g, a.to_vict, True, s.ch, None, vict, act_target(act_to.vict))
         act(g, a.to_room, True, s.ch, None, vict, act_target(act_to.vict if m.told_to_vict else act_to.notvict))
 
-    if rand_number(g, 1, 100) >= odds and not char_is_npc(vict) and not char_aff_flagged(vict, AffFlag.SANCTUARY):
+    if rand_number(g, 1, 100) >= odds and not char_is_npc(vict) and not has_flag(vict, AffFlag.SANCTUARY):
         if char_get_limb_condition(vict, left_limb - 1) > 0 and not is_sparring(s.ch) and rand_number(g, 1, 2) == 2:
             say(m.left)
             char_set_limb_condition(vict, left_limb - 1, 0)
@@ -152,15 +149,15 @@ def cut_tail(s: ki_shot, m: act_msgs) -> None:
 def twin_slash_weapon(s: ki_shot) -> None:
     wobj = nn(char_get_equipment(s.ch, WEAR_WIELD1))
     wlvl = 0
-    if obj_extra_flagged(wobj, ExtraFlag.WEAPLVL1):
+    if has_flag(wobj, ExtraFlag.WEAPLVL1):
         wlvl = 1
-    elif obj_extra_flagged(wobj, ExtraFlag.WEAPLVL2):
+    elif has_flag(wobj, ExtraFlag.WEAPLVL2):
         wlvl = 2
-    elif obj_extra_flagged(wobj, ExtraFlag.WEAPLVL3):
+    elif has_flag(wobj, ExtraFlag.WEAPLVL3):
         wlvl = 3
-    elif obj_extra_flagged(wobj, ExtraFlag.WEAPLVL4):
+    elif has_flag(wobj, ExtraFlag.WEAPLVL4):
         wlvl = 4
-    elif obj_extra_flagged(wobj, ExtraFlag.WEAPLVL5):
+    elif has_flag(wobj, ExtraFlag.WEAPLVL5):
         wlvl = 5
     if char_get_skill(s.ch, SKILL_TSLASH) >= 100:
         s.dmg = int(s.dmg + (s.dmg * 0.05) * wlvl)
@@ -267,7 +264,7 @@ def phoenix_slash_fire(s: ki_shot) -> None:
         s.dmg = int(s.dmg - s.dmg * 0.4)
     elif char_get_bonuses(nn(s.vict), BONUS_FIREPRONE):
         s.dmg = int(s.dmg + s.dmg * 0.4)
-    char_aff_set(nn(s.vict), AffFlag.ASHED, True)
+    set_flag(nn(s.vict), AffFlag.ASHED, True)
 
 
 def phoenix_slash_burn(s: ki_shot) -> None:
@@ -276,7 +273,7 @@ def phoenix_slash_burn(s: ki_shot) -> None:
 
 def phoenix_slash_settle(s: ki_shot, how: ki_outcome) -> None:
     if how == ki_outcome.hit:
-        char_aff_set(nn(s.vict), AffFlag.ASHED, False)
+        set_flag(nn(s.vict), AffFlag.ASHED, False)
 
 
 def phoenix_slash_at_object(s: ki_shot) -> bool:
@@ -302,7 +299,7 @@ def darkness_dragon_slash_bonus(s: ki_shot) -> None:
 
 
 def darkness_dragon_slash_blind(s: ki_shot) -> None:
-    if rand_number(s.g, 1, 3) == 3 and not char_aff_flagged(nn(s.vict), AffFlag.BLIND):
+    if rand_number(s.g, 1, 3) == 3 and not has_flag(nn(s.vict), AffFlag.BLIND):
         act(s.g, "@mYou are struck blind temporarily!@n", True, nn(s.vict), None, None, act_target(act_to.actor))
         act(s.g, "@c$n@m is struck blind by the attack!@n", True, nn(s.vict), None, None, act_target(act_to.room))
         duration = 1

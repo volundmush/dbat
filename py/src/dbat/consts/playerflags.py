@@ -1,98 +1,11 @@
-"""Generated from dbat/consts/playerflags.hpp by tools/gen_py_consts.py: don't edit."""
+"""First generated from dbat/consts/playerflags.hpp by tools/gen_py_consts.py, and maintained by hand since:
+the flag families are dbat.flags.GameFlag classes (PYTHON_PORT.md §8.5)."""
 
 from __future__ import annotations
 
-from typing import Final
-
 from dbat.flags import GameFlag
-from dbat.name_table import name_table
 
-__all__ = ["PlayerFlag", "player_bits"]
-
-player_bits: Final = name_table(
-    (
-        "KILLER",
-        "ROGUE",
-        "FROZEN",
-        "DONTSET",
-        "WRITING",
-        "MAILING",
-        "CSH",
-        "SITEOK",
-        "MUTED",
-        "NOTITLE",
-        "DELETED",
-        "LOADRM",
-        "NO_WIZL",
-        "NO_DEL",
-        "INVST",
-        "CRYO",
-        "DEAD",
-        "MID_AGE_POS",
-        "MID_AGE_NEG",
-        "OLD_AGE_POS",
-        "OLD_AGE_NEG",
-        "VEN_AGE_POS",
-        "VEN_AGE_NEG",
-        "RIP_OLD_AGE",
-        "RARM",
-        "LARM",
-        "RLEG",
-        "LLEG",
-        "HEAD",
-        "STAIL",
-        "TAIL",
-        "PILOTING",
-        "CCONLY",
-        "Spar",
-        "Charging",
-        "Trans1",
-        "Trans2",
-        "Trans3",
-        "Trans4",
-        "Trans5",
-        "Trans6",
-        "Absorb",
-        "Repair",
-        "Powsen",
-        "POWERUP",
-        "KO",
-        "CRARM",
-        "CLARM",
-        "CRLEG",
-        "CLLEG",
-        "FPSSJ",
-        "IMMORTALITY",
-        "EYECLOSED",
-        "DISGUISED",
-        "BANDAGE",
-        "PR",
-        "HEALT",
-        "FURY",
-        "POSE",
-        "OOZARU",
-        "ABSORBED",
-        "MULTP",
-        "PDEATH",
-        "THANDW",
-        "SELFD",
-        "SELFD2",
-        "SPIRAL",
-        "BIOGR",
-        "LSSJ",
-        "RLEARN",
-        "FORGET",
-        "TRANSMISSION",
-        "FISHING",
-        "GOOCHUNKS",
-        "MULTIHIT",
-        "AURALIGHT",
-        "RDISPLAY",
-        "ROBBED",
-        "TAILH",
-        "NOGROW",
-    )
-)
+__all__ = ["PlayerFlag"]
 
 
 class PlayerFlag(GameFlag):

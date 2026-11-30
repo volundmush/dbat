@@ -35,6 +35,7 @@ from dbat.dg.dg_wizcmd import add_trigger
 from dbat.entities.character_utils import char_get_mob_spec, char_get_mob_vnum, char_get_name, find_zone
 from dbat.entities.characters import read_mobile
 from dbat.entities.extract import extract_char, extract_obj, finish_extractions
+from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import room_contents
 from dbat.entities.object_utils import randomize_eq
 from dbat.entities.objects import add_unique_id, obj_get_vnum, obj_index_of, read_object
@@ -312,14 +313,14 @@ def reset_zone(g: GameWorld, zone: zone_data) -> None:
                 zone_error("door does not exist, command disabled")
                 cmd.command = _DISABLED
             elif cmd.arg3 == 0:
-                door.exit_info = door.exit_info.with_flag(ExitFlag.LOCKED, False)
-                door.exit_info = door.exit_info.with_flag(ExitFlag.CLOSED, False)
+                set_flag(door, ExitFlag.LOCKED, False)
+                set_flag(door, ExitFlag.CLOSED, False)
             elif cmd.arg3 == 1:
-                door.exit_info = door.exit_info.with_flag(ExitFlag.CLOSED, True)
-                door.exit_info = door.exit_info.with_flag(ExitFlag.LOCKED, False)
+                set_flag(door, ExitFlag.CLOSED, True)
+                set_flag(door, ExitFlag.LOCKED, False)
             elif cmd.arg3 == 2:
-                door.exit_info = door.exit_info.with_flag(ExitFlag.LOCKED, True)
-                door.exit_info = door.exit_info.with_flag(ExitFlag.CLOSED, True)
+                set_flag(door, ExitFlag.LOCKED, True)
+                set_flag(door, ExitFlag.CLOSED, True)
             last_cmd = True
             tmob = None
             tobj = None
@@ -381,7 +382,7 @@ def reset_zone(g: GameWorld, zone: zone_data) -> None:
         reset_wtrigger(g, r)
         if RoomFlag.AURA in r.room_flags and rand_number(g, 1, 5) >= 4:
             send_to_room(g, rrnum, "The aura of regeneration covering the surrounding area disappears.\r\n")
-            r.room_flags = r.room_flags.with_flag(RoomFlag.AURA, False)
+            set_flag(r, RoomFlag.AURA, False)
         if room_sect(g, rrnum) == SECT_LAVA:
             r.geffect = 5
         if r.geffect < -1:
@@ -417,7 +418,7 @@ def is_empty(g: GameWorld, zone_nr: zone_data | None) -> bool:
     """For zone_update() and the random triggers: whether the zone is free of players (an immortal with nohassle on
     doesn't count; one with it off counts as present, added for testing zone reset triggers - Welcor)."""
     from dbat.consts import ADMLVL_IMMORT, CON_PLAYING, PrefFlag
-    from dbat.entities.character_utils import char_is_npc, char_prf_flagged
+    from dbat.entities.character_utils import char_is_npc
     from dbat.entities.iterate import each_desc
 
     for i in each_desc(g):
@@ -432,7 +433,7 @@ def is_empty(g: GameWorld, zone_nr: zone_data | None) -> bool:
             continue
         if char_is_npc(ch):
             continue  # immortal switched into a mob
-        if ch.admlevel >= ADMLVL_IMMORT and char_prf_flagged(g, ch, PrefFlag.NOHASSLE):
+        if ch.admlevel >= ADMLVL_IMMORT and has_flag(ch, PrefFlag.NOHASSLE):
             continue
         return False
     return True

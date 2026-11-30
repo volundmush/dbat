@@ -1,84 +1,11 @@
-"""Generated from dbat/consts/roomflags.hpp by tools/gen_py_consts.py: don't edit."""
+"""First generated from dbat/consts/roomflags.hpp by tools/gen_py_consts.py, and maintained by hand since:
+the flag families are dbat.flags.GameFlag classes (PYTHON_PORT.md §8.5)."""
 
 from __future__ import annotations
 
-from typing import Final
-
 from dbat.flags import GameFlag
-from dbat.name_table import name_table
 
-__all__ = ["RoomFlag", "room_bits"]
-
-room_bits: Final = name_table(
-    (
-        "DARK",
-        "DEATH",
-        "NO_MOB",
-        "LIGHT",
-        "PEACEFUL",
-        "SOUNDPROOF",
-        "NO_TRACK",
-        "NO_INSTANT",
-        "TUNNEL",
-        "PRIVATE",
-        "GODROOM",
-        "HOUSE",
-        "HCRSH",
-        "ATRIUM",
-        "OLC",
-        "*",
-        "VEHICLE",
-        "UNDERGROUND",
-        "CURRENT",
-        "TIMED_DT",
-        "EARTH",
-        "VEGETA",
-        "FRIGID",
-        "KONACK",
-        "NAMEK",
-        "NEO",
-        "AL",
-        "SPACE",
-        "Punishment Hell",
-        "Regen",
-        "Hell",
-        "GravX10",
-        "Aether",
-        "HBTC",
-        "Past",
-        "CBANK",
-        "SHIP",
-        "YARDRAT",
-        "KANASSA",
-        "ARLIA",
-        "AURA",
-        "EARTHORB",
-        "FRIGIDOR",
-        "KONACKOR",
-        "NAMEKORB",
-        "VEGETAOR",
-        "AETHEROR",
-        "YARDRAOR",
-        "KANASSOR",
-        "ARLIAORB",
-        "NEBULA",
-        "ASTEROID",
-        "WORMHOLE",
-        "SSTATION",
-        "ISSTAR",
-        "CERRIA",
-        "CERORBIT",
-        "BEDROOM",
-        "WORKOUT",
-        "GARDEN",
-        "GREENHOUSE",
-        "FERTILE1",
-        "FERTILE2",
-        "FISHING",
-        "FRESHWATFISH",
-        "CANREMODEL",
-    )
-)
+__all__ = ["RoomFlag"]
 
 
 class RoomFlag(GameFlag):

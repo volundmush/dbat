@@ -1,54 +1,11 @@
-"""Generated from dbat/consts/zoneflags.hpp by tools/gen_py_consts.py: don't edit."""
+"""First generated from dbat/consts/zoneflags.hpp by tools/gen_py_consts.py, and maintained by hand since:
+the flag families are dbat.flags.GameFlag classes (PYTHON_PORT.md §8.5)."""
 
 from __future__ import annotations
 
-from typing import Final
-
 from dbat.flags import GameFlag
-from dbat.name_table import name_table
 
-__all__ = ["ZoneFlag", "zone_bits"]
-
-zone_bits: Final = name_table(
-    (
-        "CLOSED",
-        "NO_IMMORT",
-        "QUEST",
-        "DBALL_LOAD",
-        "SPARE2",
-        "SPARE3",
-        "SPARE4",
-        "SPARE5",
-        "SPARE6",
-        "SPARE7",
-        "SPARE8",
-        "SPARE9",
-        "SPARE10",
-        "SPARE11",
-        "SPARE12",
-        "SPARE13",
-        "SPARE14",
-        "SPARE15",
-        "SPARE16",
-        "SPARE17",
-        "SPARE18",
-        "SPARE19",
-        "SPARE20",
-        "SPARE21",
-        "SPARE22",
-        "SPARE23",
-        "SPARE24",
-        "SPARE25",
-        "SPARE26",
-        "SPARE27",
-        "SPARE28",
-        "SPARE29",
-        "SPARE30",
-        "SPARE31",
-        "SPARE32",
-        "SPARE33",
-    )
-)
+__all__ = ["ZoneFlag"]
 
 
 class ZoneFlag(GameFlag):

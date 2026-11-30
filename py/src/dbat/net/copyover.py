@@ -38,14 +38,12 @@ from dbat.entities.accessors import (
     char_set_speedboost,
 )
 from dbat.entities.character_utils import (
-    char_aff_flagged,
     char_get_name,
     char_get_speedcalc,
     char_is_npc,
-    char_plr_flagged,
-    char_plr_set,
 )
 from dbat.entities.characters import clear_char, desc_is_playing
+from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
 from dbat.entities.iterate import each_char, each_desc
 from dbat.io.load_error import load_error
@@ -132,11 +130,11 @@ def _copyover_recover_player(g: GameWorld, sock: int, name: str, host: str, load
     d.character = ch
     found = False
     player_i = load_char(g, name, ch)
-    if player_i >= 0 and not char_plr_flagged(ch, PlayerFlag.DELETED):
+    if player_i >= 0 and not has_flag(ch, PlayerFlag.DELETED):
         ch.pfilepos = player_i
-        char_plr_set(ch, PlayerFlag.WRITING, False)
-        char_plr_set(ch, PlayerFlag.MAILING, False)
-        char_plr_set(ch, PlayerFlag.CRYO, False)
+        set_flag(ch, PlayerFlag.WRITING, False)
+        set_flag(ch, PlayerFlag.MAILING, False)
+        set_flag(ch, PlayerFlag.CRYO, False)
         userLoad(d, user)
         found = True
     if not found:  # Player file not found?!
@@ -150,7 +148,7 @@ def _copyover_recover_player(g: GameWorld, sock: int, name: str, host: str, load
     char_set_load_room(g, ch, set_loadroom)
     d.connected = CON_PLAYING
     look_at_room(g, char_get_in_room(ch), ch, 0)
-    if char_aff_flagged(ch, AffFlag.HAYASA):
+    if has_flag(ch, AffFlag.HAYASA):
         char_set_speedboost(ch, int(char_get_speedcalc(g, ch) * 0.5))
 
 

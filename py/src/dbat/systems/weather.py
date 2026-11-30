@@ -42,14 +42,13 @@ from dbat.entities.character_utils import (
     char_is_hoshijin,
     char_is_npc,
     char_moon_ok,
-    char_plr_flagged,
-    char_plr_set,
     remove_affect,
     send_to_imm,
 )
 from dbat.entities.characters import desc_is_playing
+from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import each_desc, each_obj
-from dbat.entities.room_utils import room_flagged
+from dbat.entities.room_utils import room_of
 from dbat.net.messages import act, act_target, send_to_moon, send_to_outdoor, send_to_room
 from dbat.structs import GameWorld, char_data
 from dbat.util.asserts import nn
@@ -60,7 +59,7 @@ __all__ = ["oozaru_revert", "oozaru_transform", "star_phase", "weather_and_time"
 
 
 def oozaru_transform(g: GameWorld, ch: char_data) -> None:
-    if char_plr_flagged(ch, PlayerFlag.OOZARU):
+    if has_flag(ch, PlayerFlag.OOZARU):
         return
     act(g, "@rLooking up at the moon your heart begins to beat loudly. Sudden rage begins to fill your mind while your "
         "body begins to grow. Hair sprouts  all over your body and your teeth become sharp as your body takes on the "
@@ -68,18 +67,18 @@ def oozaru_transform(g: GameWorld, ch: char_data) -> None:
     act(g, "@R$n@r looks up at the moon as $s eyes turn red and $s heart starts to beat loudly. Hair starts to grow "
         "all over $s body as $e starts screaming. The scream turns into a roar as $s body begins to grow into a giant "
         "ape!@n", True, ch, None, None, act_target(act_to.room))  # fmt: skip
-    char_plr_set(ch, PlayerFlag.OOZARU, True)
+    set_flag(ch, PlayerFlag.OOZARU, True)
 
 
 def oozaru_revert(g: GameWorld, ch: char_data) -> None:
-    if not char_plr_flagged(ch, PlayerFlag.OOZARU):
+    if not has_flag(ch, PlayerFlag.OOZARU):
         return
     act(g, "@CYour body begins to shrink back to its normal form as the power of the Oozaru leaves you. You fall "
         "asleep shortly after returning to normal!@n", True, ch, None, None, act_target(act_to.actor))  # fmt: skip
     act(g, "@c$n@C's body begins to shrink and return to normal. Their giant ape features fading back into humanoid "
         "features until $e is left normal and asleep.@n", True, ch, None, None, act_target(act_to.room))  # fmt: skip
     ch.position = POS_SLEEPING
-    char_plr_set(ch, PlayerFlag.OOZARU, False)
+    set_flag(ch, PlayerFlag.OOZARU, False)
 
 
 def _check_hoshi_phase(g: GameWorld, ch: char_data, type_: int) -> None:
@@ -150,7 +149,7 @@ def _grow_plants(g: GameWorld) -> None:
             continue
         if obj_get_carried_by(k) is not None or obj_get_in_obj(k) is not None:
             continue
-        if not (room_flagged(g, where, RoomFlag.GARDEN1) or room_flagged(g, where, RoomFlag.GARDEN2)):
+        if not (has_flag(room_of(g, where), RoomFlag.GARDEN1) or has_flag(room_of(g, where), RoomFlag.GARDEN2)):
             continue
         if -10 < obj_get_value(k, VAL_WATERLEVEL) < 0:
             obj_set_value(k, VAL_WATERLEVEL, obj_get_value(k, VAL_WATERLEVEL) - 1)
@@ -230,7 +229,7 @@ def _oozaru_add(g: GameWorld) -> None:
         if not desc_is_playing(d):
             continue
         ch = nn(d.character)
-        if char_moon_ok(g, ch) and not char_plr_flagged(ch, PlayerFlag.OOZARU):
+        if char_moon_ok(g, ch) and not has_flag(ch, PlayerFlag.OOZARU):
             oozaru_transform(g, ch)
 
 

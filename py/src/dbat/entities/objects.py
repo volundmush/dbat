@@ -40,6 +40,7 @@ from dbat.entities.accessors import (
     obj_set_value,
 )
 from dbat.entities.character_utils import char_get_name
+from dbat.entities.flags import set_flag
 from dbat.entities.game_world import game_now
 from dbat.structs import GameWorld, char_data, obj_data, obj_index_data, obj_spellbook_spell
 from dbat.util.asserts import nn
@@ -130,7 +131,7 @@ def add_unique_id(g: GameWorld, obj: obj_data) -> None:
         # a long long is no bigger than a long on Linux, so the C++'s two-number branch is never taken
         obj_set_unique_id(obj, circle_random(g))
     if g.config_info.play.all_items_unique and ExtraFlag.UNIQUE_SAVE not in obj.extra_flags:
-        obj.extra_flags = obj.extra_flags.with_flag(ExtraFlag.UNIQUE_SAVE, True)
+        set_flag(obj, ExtraFlag.UNIQUE_SAVE, True)
     pools = _pools(g)
     i = obj_get_unique_id(obj) % NUM_OBJ_UNIQUE_POOLS
     pools[i] = obj_unique_hash_elem(
@@ -200,7 +201,7 @@ def check_unique_id(g: GameWorld, obj: obj_data | None) -> None:
         if elem.generation == obj_get_generation(obj) and elem.unique_id == obj_get_unique_id(obj):
             assert elem.obj is not None
             _log_dupe_objects(g, elem.obj, obj)
-            obj.extra_flags = obj.extra_flags.with_flag(ExtraFlag.PURGE, True)
+            set_flag(obj, ExtraFlag.PURGE, True)
         elem = elem.next_e
 
 

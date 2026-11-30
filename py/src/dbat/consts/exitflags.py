@@ -1,23 +1,11 @@
-"""Generated from dbat/consts/exitflags.hpp by tools/gen_py_consts.py: don't edit."""
+"""First generated from dbat/consts/exitflags.hpp by tools/gen_py_consts.py, and maintained by hand since:
+the flag families are dbat.flags.GameFlag classes (PYTHON_PORT.md §8.5)."""
 
 from __future__ import annotations
 
-from typing import Final
-
 from dbat.flags import GameFlag
-from dbat.name_table import name_table
 
-__all__ = ["ExitFlag", "exit_bits"]
-
-exit_bits: Final = name_table(
-    (
-        "DOOR",
-        "CLOSED",
-        "LOCKED",
-        "PICKPROOF",
-        "SECRET",
-    )
-)
+__all__ = ["ExitFlag"]
 
 
 class ExitFlag(GameFlag):

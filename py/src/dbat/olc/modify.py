@@ -40,11 +40,10 @@ from dbat.entities.accessors import char_get_idnum
 from dbat.entities.character_utils import (
     char_get_name,
     char_is_npc,
-    char_plr_flagged,
-    char_plr_set,
     char_set_skills_base,
     send_to_char,
 )
+from dbat.entities.flags import has_flag, set_flag
 from dbat.net.output import write_to_output
 from dbat.olc.improved_edit import improved_editor_execute
 from dbat.olc.session import olc_session
@@ -167,7 +166,7 @@ def string_edit_begin(d: descriptor_data, target: text_slot, length: int) -> Non
 def string_write(d: descriptor_data, writeto: text_slot, length: int, mailto: int) -> None:
     """Starts writing to writeto: string_edit_begin(), as a player who is writing (mailto is the letter's recipient)."""
     if d.character is not None and not char_is_npc(d.character):
-        char_plr_set(d.character, PlayerFlag.WRITING, True)
+        set_flag(d.character, PlayerFlag.WRITING, True)
     string_edit_begin(d, writeto, length)
     d.mail_to = mailto
 
@@ -231,15 +230,15 @@ def string_add(g: GameWorld, d: descriptor_data, typed: str) -> None:
         d.mail_to = 0
         d.max_str = 0
         if d.character is not None and not char_is_npc(d.character):
-            char_plr_set(d.character, PlayerFlag.MAILING, False)
-            char_plr_set(d.character, PlayerFlag.WRITING, False)
+            set_flag(d.character, PlayerFlag.MAILING, False)
+            set_flag(d.character, PlayerFlag.WRITING, False)
     elif action != STRINGADD_ACTION and len(d.edit_text) + 3 <= d.max_str:  # 3 = \r\n\0
         d.edit_text += "\r\n"
 
 
 def _playing_string_cleanup(g: GameWorld, d: descriptor_data, action: int, slot: text_slot) -> None:
     ch = nn(d.character)
-    if char_plr_flagged(ch, PlayerFlag.MAILING):
+    if has_flag(ch, PlayerFlag.MAILING):
         if action == STRINGADD_SAVE and d.edit_text:
             store_mail(g, d.mail_to, char_get_idnum(ch), d.edit_text)
             write_to_output(g, d, "Message sent!\r\n")
@@ -248,7 +247,7 @@ def _playing_string_cleanup(g: GameWorld, d: descriptor_data, action: int, slot:
             write_to_output(g, d, "Mail aborted.\r\n")
         d.draft = ""  # store_mail() keeps its own copy
 
-    if char_plr_flagged(ch, PlayerFlag.WRITING) and d.mail_to >= BOARD_MAGIC:
+    if has_flag(ch, PlayerFlag.WRITING) and d.mail_to >= BOARD_MAGIC:
         board = locate_board(g, obj_vnum(d.mail_to - BOARD_MAGIC))
         if action == STRINGADD_ABORT:
             if board_discard_message(board, slot):

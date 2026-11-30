@@ -1,78 +1,11 @@
-"""Generated from dbat/consts/prefflags.hpp by tools/gen_py_consts.py: don't edit."""
+"""First generated from dbat/consts/prefflags.hpp by tools/gen_py_consts.py, and maintained by hand since:
+the flag families are dbat.flags.GameFlag classes (PYTHON_PORT.md §8.5)."""
 
 from __future__ import annotations
 
-from typing import Final
-
 from dbat.flags import GameFlag
-from dbat.name_table import name_table
 
-__all__ = ["PrefFlag", "preference_bits"]
-
-preference_bits: Final = name_table(
-    (
-        "BRIEF",
-        "COMPACT",
-        "DEAF",
-        "NO_TELL",
-        "D_HP",
-        "D_MANA",
-        "D_MOVE",
-        "AUTOEX",
-        "NO_HASS",
-        "QUEST",
-        "SUMN",
-        "NO_REP",
-        "LIGHT",
-        "COLOR",
-        "SPARE",
-        "NO_WIZ",
-        "L1",
-        "L2",
-        "NO_AUC",
-        "NO_GOS",
-        "NO_GTZ",
-        "RMFLG",
-        "D_AUTO",
-        "CLS",
-        "BLDWLK",
-        "AFK",
-        "AUTOLOOT",
-        "AUTOGOLD",
-        "AUTOSPLIT",
-        "FULL_AUTOEX",
-        "AUTOSAC",
-        "AUTOMEM",
-        "VIEWORDER",
-        "NO_COMPRESS",
-        "AUTOASSIST",
-        "D_KI",
-        "D_EXP",
-        "D_TNL",
-        "TESTING",
-        "WHOHIDE",
-        "NOMAILW",
-        "HINTS",
-        "FURYM",
-        "NODEC",
-        "NOEQSEE",
-        "NOMUSIC",
-        "LKEEP",
-        "DISTIME",
-        "DISGOLD",
-        "DISPRAC",
-        "NOPARRY",
-        "H-T",
-        "PERCENT",
-        "CARVE",
-        "ARENAW",
-        "NOGIVE",
-        "INSTRUCT",
-        "GHEALTH",
-        "IHEALTH",
-        "ENERGIZE",
-    )
-)
+__all__ = ["PrefFlag"]
 
 
 class PrefFlag(GameFlag):

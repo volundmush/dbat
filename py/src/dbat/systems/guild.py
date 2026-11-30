@@ -112,7 +112,6 @@ from dbat.entities.accessors import (
     char_set_skill_slots,
 )
 from dbat.entities.character_utils import (
-    char_aff_flagged,
     char_can_grand_master,
     char_can_see,
     char_get_class,
@@ -179,6 +178,7 @@ from dbat.entities.character_utils import (
     mob_proto_of,
     send_to_char,
 )
+from dbat.entities.flags import has_flag
 from dbat.net.accounts import save_account
 from dbat.net.messages import act, act_target
 from dbat.structs import GameWorld, char_data, guild_data, guild_vnum, zone_data
@@ -822,7 +822,7 @@ def _handle_practice(g: GameWorld, keeper: char_data, guild: guild_data, ch: cha
     if char_get_practice_points(g, ch) <= 0:
         send_to_char(g, ch, "You do not seem to be able to practice now.\r\n")
         return
-    if char_aff_flagged(ch, AffFlag.SHOCKED):
+    if has_flag(ch, AffFlag.SHOCKED):
         send_to_char(g, ch, "You can not practice while your mind is shocked!\r\n")
         return
     skill_num = find_skill_num(g, text, SkillKind.SKILL)
@@ -1004,16 +1004,15 @@ def guild_command(g: GameWorld, ch: char_data, keeper: char_data, guild: guild_d
 
 
 def _guild_customer_string(g: GameWorld, guild: guild_data, detailed: bool) -> str:
-    from dbat.systems.shop import trade_letters
 
     buf = ""
     for gindex in range(NUM_TRADER_NAMES):
         flag = nn(TradeFlag.from_bit(gindex))
         if detailed:
             if not _trade_flagged(guild, flag):
-                buf += str_format(", {}", trade_letters[gindex])
+                buf += str_format(", {}", TradeFlag.labels()[gindex])
         else:
-            buf += "_" if _trade_flagged(guild, flag) else trade_letters[gindex][:1]
+            buf += "_" if _trade_flagged(guild, flag) else TradeFlag.labels()[gindex][:1]
     return buf
 
 

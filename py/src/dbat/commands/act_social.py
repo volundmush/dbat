@@ -9,6 +9,8 @@ from typing import Any
 from dbat.commands.command import CMD_INFO, acmd, ported
 from dbat.consts import ADMLVL_NONE
 from dbat.entities.character_utils import char_get_name, send_to_char
+from dbat.entities.flags import has_flag
+from dbat.entities.room_utils import room_of
 from dbat.structs import GameWorld, char_data, command_info
 from dbat.util.args import take_arg
 from dbat.util.ctype import lower
@@ -174,7 +176,6 @@ def do_insult(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 def do_gmote(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.consts import FindFlag, RoomFlag, act_to
     from dbat.entities.character_utils import char_get_user
-    from dbat.entities.room_utils import room_flagged
     from dbat.net.messages import act, act_target
     from dbat.systems.search import get_char_vis, search_target
     from dbat.util.args import skip_spaces, take_word
@@ -196,7 +197,7 @@ def do_gmote(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
                          argument)  # fmt: skip
         act(g, out, False, ch, None, vict, act_target(act_to.gmote))
         return
-    if room_flagged(g, ch.in_room, RoomFlag.SOUNDPROOF):
+    if has_flag(room_of(g, ch.in_room), RoomFlag.SOUNDPROOF):
         send_to_char(g, ch, "The walls seem to absorb your actions.\r\n")
         return
     action = g.soc_mess_list[act_nr]

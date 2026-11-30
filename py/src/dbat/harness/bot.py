@@ -34,6 +34,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from dbat.consts import MAX_INPUT_LENGTH, PASSES_PER_SEC
+from dbat.entities.flags import set_flag
 from dbat.harness import th
 from dbat.harness.cases import REFERENCE, CaseExit, Tally, fork_case, read_transcripts, write_transcript
 from dbat.io.reader import c_atol, fields
@@ -241,7 +242,7 @@ def _equip_bot(g: GameWorld, ch: char_data, kit: int) -> None:
     """A low-level character fails most commands at the first check, so give them the means to get further."""
     from dbat.consts import SKILL_TABLE_SIZE, AffFlag, PrefFlag
     from dbat.entities.accessors import char_set_class_level, char_set_gold
-    from dbat.entities.character_utils import char_aff_set, char_prf_set, char_set_skills_base, restore
+    from dbat.entities.character_utils import char_set_skills_base, restore
     from dbat.entities.objects import read_object
     from dbat.entities.relocate import char_from_room, char_to_room, obj_to_char
 
@@ -256,9 +257,9 @@ def _equip_bot(g: GameWorld, ch: char_data, kit: int) -> None:
         if _roll(state, 2):
             char_set_skills_base(ch, skill, 1 + _roll(state, 100))
     for _ in range(_roll(state, 4)):
-        char_aff_set(ch, nn(AffFlag.from_bit(_roll(state, AffFlag.count()))), True)
+        set_flag(ch, nn(AffFlag.from_bit(_roll(state, AffFlag.count()))), True)
     for _ in range(_roll(state, 4)):
-        char_prf_set(g, ch, nn(PrefFlag.from_bit(_roll(state, PrefFlag.count()))), True)
+        set_flag(ch, nn(PrefFlag.from_bit(_roll(state, PrefFlag.count()))), True)
     restore(g, ch, False)
     for _ in range(_roll(state, 8) + 2):
         vnums = g.obj_proto.vnums()

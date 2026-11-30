@@ -33,8 +33,9 @@ from dbat.consts import (
 )
 from dbat.db.etc.time_file import save_mud_time
 from dbat.entities.accessors import char_get_desc, char_get_lastpl
-from dbat.entities.character_utils import char_get_name, char_plr_flagged, char_plr_set, send_to_char
+from dbat.entities.character_utils import char_get_name, send_to_char
 from dbat.entities.characters import desc_is_playing
+from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
 from dbat.entities.iterate import each_desc
 from dbat.io.writer import append_file, text_writer
@@ -75,7 +76,7 @@ def news_string_cleanup(g: GameWorld, d: descriptor_data, terminator: int) -> No
                     if not desc_is_playing(i):
                         continue
                     ich = nn(i.character)
-                    if char_plr_flagged(ich, PlayerFlag.WRITING):
+                    if has_flag(ich, PlayerFlag.WRITING):
                         continue
                     if char_get_lastpl(ich) < g.NEWSUPDATE:
                         send_to_char(g, ich, "\r\n@GA news entry has been made by {}, type 'news {:d}' to see it.@n\r\n",
@@ -132,7 +133,7 @@ class text_file_editor(olc_session):
                 if (
                     desc_is_playing(i)
                     and ich is not None
-                    and not char_plr_flagged(ich, PlayerFlag.WRITING)
+                    and not has_flag(ich, PlayerFlag.WRITING)
                     and char_get_lastpl(ich) < g.NEWSUPDATE
                 ):
                     send_to_char(g, ich, "\r\n@GThe NEWS file has been updated, type 'news' to see it.@n\r\n")
@@ -175,5 +176,5 @@ def start_text_file_editor(g: GameWorld, ch: char_data, which: str) -> None:
         send_to_char(g, ch, "{}", until_nul(buffer))
     string_write(d, text_slot(g, attr), size, 0)
     act(g, "$n begins editing a text file.", True, ch, None, None, act_target(act_to.room))
-    char_plr_set(ch, PlayerFlag.WRITING, True)
+    set_flag(ch, PlayerFlag.WRITING, True)
     d.connected = CON_TEDIT

@@ -38,8 +38,6 @@ from dbat.entities.accessors import (
 )
 from dbat.entities.character_utils import (
     assign_affect,
-    char_aff_flagged,
-    char_aff_set,
     char_get_skill,
     char_is_npc,
     decCurKI,
@@ -52,6 +50,7 @@ from dbat.entities.character_utils import (
     send_to_char,
 )
 from dbat.entities.characters import desc_is_playing
+from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import char_inventory, each_desc, room_people
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import char_from_room, char_to_room
@@ -67,7 +66,7 @@ __all__ = ["do_song", "grouped_with", "handle_songs"]
 
 def grouped_with(g: GameWorld, ch: char_data, vict: char_data) -> bool:
     """Whether ch and vict are in a group together."""
-    if not char_aff_flagged(ch, AffFlag.GROUP) or not char_aff_flagged(vict, AffFlag.GROUP):
+    if not has_flag(ch, AffFlag.GROUP) or not has_flag(vict, AffFlag.GROUP):
         return False
     return (
         ch is char_get_master(g, vict)
@@ -252,8 +251,8 @@ def _play_shielding(g: GameWorld, ch: char_data, vict: char_data, skill: int) ->
     char_set_barrier(vict, int(char_get_barrier(vict) + (((getMaxKI(g, ch) * 0.005) * (skill * 0.25)) + skill)))
     if char_get_barrier(vict) >= getMaxKI(g, vict) * 0.75:
         char_set_barrier(vict, int(getMaxKI(g, vict) * 0.75))
-    if not char_aff_flagged(vict, AffFlag.SANCTUARY):
-        char_aff_set(vict, AffFlag.SANCTUARY, True)
+    if not has_flag(vict, AffFlag.SANCTUARY):
+        set_flag(vict, AffFlag.SANCTUARY, True)
     decCurKI(g, ch, getPercentOfMaxKI(g, ch, 0.02) + skill, 0)
 
 
@@ -451,7 +450,7 @@ def do_song(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
                 "Where would you like to teleport to?\nSyntax: song teleport (earth | vegeta | kanassa | arlia | aether | namek | konack| frigid)\r\n",
             )
             return
-        if char_aff_flagged(ch, AffFlag.SPIRIT):
+        if has_flag(ch, AffFlag.SPIRIT):
             send_to_char(g, ch, "Not while you're dead!\r\n")
             return
         to = next((d for d in _DESTINATIONS if str_eq_nocase(arg2, d.planet)), None)

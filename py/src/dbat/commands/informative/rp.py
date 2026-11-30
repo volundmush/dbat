@@ -72,8 +72,8 @@ from dbat.entities.character_utils import (
     send_to_char,
 )
 from dbat.entities.extract import extract_obj
+from dbat.entities.flags import has_flag
 from dbat.entities.iterate import char_inventory, each_desc, each_obj, obj_contents, room_contents
-from dbat.entities.object_utils import obj_extra_flagged
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import (
     obj_from_char,
@@ -85,7 +85,7 @@ from dbat.entities.relocate import (
     obj_to_obj,
     obj_to_room,
 )
-from dbat.entities.room_utils import room_flagged, room_sect
+from dbat.entities.room_utils import room_of, room_sect
 from dbat.io.load_error import load_error
 from dbat.io.reader import fields, text_reader
 from dbat.io.writer import text_writer
@@ -300,7 +300,7 @@ def _card_case(g: GameWorld, ch: char_data) -> obj_data | Rejected:
 
 
 def _is_card(obj: obj_data) -> bool:
-    return obj_extra_flagged(obj, ExtraFlag.ANTI_HIEROPHANT)
+    return has_flag(obj, ExtraFlag.ANTI_HIEROPHANT)
 
 
 @ported("do_draw")
@@ -409,8 +409,8 @@ def do_post(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     if obj_get_type_flag(obj) != ITEM_NOTE:
         send_to_char(g, ch, "You can only post notepaper.\r\n")
         return
-    if room_flagged(g, char_get_in_room(ch), RoomFlag.GARDEN1) or room_flagged(
-        g, char_get_in_room(ch), RoomFlag.GARDEN2
+    if has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.GARDEN1) or has_flag(
+        room_of(g, char_get_in_room(ch)), RoomFlag.GARDEN2
     ):
         send_to_char(g, ch, "You can not post on things in a garden.\r\n")
         return

@@ -17,13 +17,10 @@ from dbat.entities.accessors import char_get_master
 from dbat.entities.character_utils import (
     can_grav,
     chance_to_hit,
-    char_aff_flagged,
-    char_aff_set,
     char_get_level,
     char_get_skills_perf,
     char_is_icer,
     char_is_npc,
-    char_mob_flagged,
     check_points,
     check_skill,
     getCurST,
@@ -35,8 +32,9 @@ from dbat.entities.character_utils import (
     pcost,
     send_to_char,
 )
+from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import room_people
-from dbat.entities.room_utils import room_flagged
+from dbat.entities.room_utils import room_of
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.structs import GameWorld, char_data
 from dbat.systems.combat import damtype, handle_cooldown, handle_dodge, handle_knockdown, hurt
@@ -82,23 +80,23 @@ class area_knockdown(enum.Enum):
 def area_fair_game(g: GameWorld, ch: char_data, vict: char_data) -> bool:
     """Who an area attack is fair game for: anyone else but a player's spirit, a player under the newbie shield or a mob
     no one may kill"""
-    if char_aff_flagged(vict, AffFlag.SPIRIT) and not char_is_npc(vict):
+    if has_flag(vict, AffFlag.SPIRIT) and not char_is_npc(vict):
         return False
     if char_get_level(vict) <= 8 and not char_is_npc(vict):
         return False
-    return not char_mob_flagged(vict, MobFlag.NOKILL)
+    return not has_flag(vict, MobFlag.NOKILL)
 
 
 def area_fair_game_ungrouped(g: GameWorld, ch: char_data, vict: char_data) -> bool:
     """... nor one grouped with the user who leads them or whom they lead"""
-    if char_aff_flagged(vict, AffFlag.GROUP) and (char_get_master(g, vict) is ch or char_get_master(g, ch) is vict):
+    if has_flag(vict, AffFlag.GROUP) and (char_get_master(g, vict) is ch or char_get_master(g, ch) is vict):
         return False
     return area_fair_game(g, ch, vict)
 
 
 def area_fair_game_no_group(g: GameWorld, ch: char_data, vict: char_data) -> bool:
     """... nor one grouped with the user under the same leader either"""
-    if char_aff_flagged(vict, AffFlag.GROUP) and char_get_master(g, vict) is char_get_master(g, ch):
+    if has_flag(vict, AffFlag.GROUP) and char_get_master(g, vict) is char_get_master(g, ch):
         return False
     return area_fair_game_ungrouped(g, ch, vict)
 
@@ -106,12 +104,12 @@ def area_fair_game_no_group(g: GameWorld, ch: char_data, vict: char_data) -> boo
 def area_vanishes(g: GameWorld, ch: char_data, vict: char_data, msgs: act_msgs) -> bool:
     """vict vanishes from it with a zanzoken, or as a fast icer might, saying so by msgs and paying for it; or doesn't"""
     if (
-        not ((not char_is_npc(vict) and char_is_icer(vict) and rand_number(g, 1, 30) >= 28) or char_aff_flagged(vict, AffFlag.ZANZOKEN))
+        not ((not char_is_npc(vict) and char_is_icer(vict) and rand_number(g, 1, 30) >= 28) or has_flag(vict, AffFlag.ZANZOKEN))
         or getCurST(g, vict) < 1 or vict.position == POS_SLEEPING
     ):  # fmt: skip
         return False
     act_triple(g, msgs, ch, None, vict)
-    char_aff_set(vict, AffFlag.ZANZOKEN, False)
+    set_flag(vict, AffFlag.ZANZOKEN, False)
     pcost(g, vict, 0, getEffMaxPL(g, vict) // 200)
     return True
 
@@ -210,7 +208,7 @@ def _catch_everyone(s: area_shot) -> None:
             continue
         act_triple(g, atk.hit, ch, None, vict)
         if (
-            atk.knockdown != area_knockdown.never and not char_aff_flagged(vict, AffFlag.FLYING) and vict.position == POS_STANDING
+            atk.knockdown != area_knockdown.never and not has_flag(vict, AffFlag.FLYING) and vict.position == POS_STANDING
             and (atk.knockdown == area_knockdown.always or rand_number(g, 1, 4) == 4)
         ):  # fmt: skip
             handle_knockdown(g, vict)
@@ -237,7 +235,7 @@ def perform_area_attack(g: GameWorld, ch: char_data, argument: str, attack: area
         s.attperc = charge_share(g, ch)
     if not check_points(g, ch, int(getMaxKI(g, ch) * s.minimum), 0):
         return
-    if not attack.in_peace and room_flagged(g, ch.in_room, RoomFlag.PEACEFUL):
+    if not attack.in_peace and has_flag(room_of(g, ch.in_room), RoomFlag.PEACEFUL):
         send_to_char(g, ch, "This room just has such a peaceful, easy feeling...\r\n")
         return
     s.skill = init_skill(g, ch, attack.skill)

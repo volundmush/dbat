@@ -58,8 +58,6 @@ from dbat.entities.accessors import (
     obj_get_worn_by,
 )
 from dbat.entities.character_utils import (
-    char_adm_flagged,
-    char_aff_flagged,
     char_can_see,
     char_can_see_obj,
     char_get_level,
@@ -68,8 +66,6 @@ from dbat.entities.character_utils import (
     char_get_user,
     char_is_npc,
     char_pers,
-    char_plr_flagged,
-    char_prf_flagged,
     char_sensei_name,
     char_true_race_name,
     room_planet_zenith,
@@ -77,8 +73,9 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.extract import free_char
+from dbat.entities.flags import has_flag
 from dbat.entities.iterate import each_char, each_desc, each_obj
-from dbat.entities.room_utils import room_flagged, room_get_name, room_get_zone
+from dbat.entities.room_utils import room_get_name, room_get_zone, room_of
 from dbat.io.load_error import load_error
 from dbat.io.reader import fields, scan_range, text_reader
 from dbat.net.accounts import fingerUser
@@ -173,7 +170,7 @@ def _who_line(g: GameWorld, ch: char_data, d: descriptor_data, tch: char_data) -
     usr = str_format(
         "@W(@R{}@W){}",
         char_get_user(tch),
-        "" if char_plr_flagged(tch, PlayerFlag.BIOGR) else (" @R*@n" if _char_is_spoiled(tch) else ""),
+        "" if has_flag(tch, PlayerFlag.BIOGR) else (" @R*@n" if _char_is_spoiled(tch) else ""),
     )
     send_to_char(
         g,
@@ -191,14 +188,14 @@ def _who_line(g: GameWorld, ch: char_data, d: descriptor_data, tch: char_data) -
         send_to_char(g, ch, " (Snoop: {})", char_get_name(nn(d.snooping.character)))
     if char_get_invis_level(g, tch):
         send_to_char(g, ch, " (i{:d})", char_get_invis_level(g, tch))
-    elif char_aff_flagged(tch, AffFlag.INVISIBLE):
+    elif has_flag(tch, AffFlag.INVISIBLE):
         send_to_char(g, ch, " (invis)")
 
-    if char_plr_flagged(tch, PlayerFlag.MAILING):
+    if has_flag(tch, PlayerFlag.MAILING):
         send_to_char(g, ch, " (mailing)")
     elif d.olc is not None:
         send_to_char(g, ch, " (OLC)")
-    elif char_plr_flagged(tch, PlayerFlag.WRITING):
+    elif has_flag(tch, PlayerFlag.WRITING):
         send_to_char(g, ch, " (writing)")
     if d.original is not None:
         send_to_char(g, ch, " (out of body)")
@@ -207,7 +204,7 @@ def _who_line(g: GameWorld, ch: char_data, d: descriptor_data, tch: char_data) -
     if tag is not None:
         send_to_char(g, ch, "{}", tag)
     for flag, tag, immortals_see_only in _WHO_FLAGS:
-        has = char_prf_flagged(g, tch, flag) if isinstance(flag, PrefFlag) else char_plr_flagged(tch, flag)
+        has = has_flag(tch, flag)
         if has and (not immortals_see_only or char_get_admlevel(ch) >= ADMLVL_IMMORT):
             send_to_char(g, ch, "{}", tag)
     send_to_char(g, ch, "@n\r\n")
@@ -222,7 +219,7 @@ def do_who(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) ->
         return char_can_see(g, ch, tch) and 0 <= char_get_level(tch) <= g.config_info.play.level_cap
 
     def hidden(tch: char_data) -> bool:
-        return char_prf_flagged(g, tch, PrefFlag.HIDE) and tch is not ch and char_get_admlevel(ch) < ADMLVL_IMMORT
+        return has_flag(tch, PrefFlag.HIDE) and tch is not ch and char_get_admlevel(ch) < ADMLVL_IMMORT
 
     send_to_char(
         g,
@@ -340,9 +337,9 @@ def do_users(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
                 continue
             if not char_can_see(g, ch, tch) or char_get_level(tch) < low or char_get_level(tch) > high:
                 continue
-            if char_prf_flagged(g, tch, PrefFlag.HIDE) and tch is not ch and char_get_admlevel(ch) < ADMLVL_IMMORT:
+            if has_flag(tch, PrefFlag.HIDE) and tch is not ch and char_get_admlevel(ch) < ADMLVL_IMMORT:
                 continue
-            if outlaws and not char_plr_flagged(tch, PlayerFlag.KILLER) and not char_plr_flagged(tch, PlayerFlag.THIEF):
+            if outlaws and not has_flag(tch, PlayerFlag.KILLER) and not has_flag(tch, PlayerFlag.THIEF):
                 continue
             if char_get_invis_level(g, tch) > char_get_admlevel(ch):
                 continue
@@ -452,7 +449,7 @@ def _print_object_location(g: GameWorld, num: int, obj: obj_data, ch: char_data,
 
 
 def _flagged(flag: RoomFlag) -> Callable[[GameWorld, room_vnum | None], bool]:
-    return lambda g, room: room_flagged(g, room, flag)
+    return lambda g, room: has_flag(room_of(g, room), flag)
 
 
 # The first planet a room is on; failing them all, it's unknown.
@@ -563,7 +560,7 @@ def _perform_immort_where(g: GameWorld, ch: char_data, arg: str) -> None:
 def do_where(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
-    if char_adm_flagged(ch, AdminFlag.FULLWHERE) or char_get_admlevel(ch) > 4:
+    if has_flag(ch, AdminFlag.FULLWHERE) or char_get_admlevel(ch) > 4:
         _perform_immort_where(g, ch, arg)
     else:
         _perform_mortal_where(g, ch, arg)

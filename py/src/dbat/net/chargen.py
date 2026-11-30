@@ -197,7 +197,6 @@ from dbat.entities.character_utils import (
     char_is_namek,
     char_is_saiyan,
     char_is_truffle,
-    char_plr_set,
     char_reset_aff_abils,
     char_sensei_name,
     char_set_skills_base,
@@ -207,6 +206,7 @@ from dbat.entities.character_utils import (
     send_to_char,
 )
 from dbat.entities.characters import init_char
+from dbat.entities.flags import set_flag
 from dbat.entities.game_world import game_now
 from dbat.io.reader import c_atol
 from dbat.net.messages import show_help
@@ -952,7 +952,7 @@ def _state_android(g: GameWorld, d: descriptor_data, arg: str) -> None:
     ch = nn(d.character)
     c = _first_char(arg)
     if c == "1":
-        char_plr_set(ch, PlayerFlag.ABSORB, True)
+        set_flag(ch, PlayerFlag.ABSORB, True)
         write_to_output(
             g,
             d,
@@ -960,14 +960,14 @@ def _state_android(g: GameWorld, d: descriptor_data, arg: str) -> None:
         )
         write_to_output(g, d, "\r\n@WQuestion (@G1@W out of @g10@W)")
     elif c == "2":
-        char_plr_set(ch, PlayerFlag.REPAIR, True)
+        set_flag(ch, PlayerFlag.REPAIR, True)
         write_to_output(
             g,
             d,
             "\r\n@RAnswer The following questions carefully, they may construct your alignment in conflict with your trainer, or your stats contrary to your linking.\r\n\r\n",
         )
     elif c == "3":
-        char_plr_set(ch, PlayerFlag.SENSEM, True)
+        set_flag(ch, PlayerFlag.SENSEM, True)
         write_to_output(
             g,
             d,
@@ -1228,7 +1228,7 @@ def _apply_answer(g: GameWorld, ch: char_data, a: _answer) -> None:
     if a.choice:
         ch.choice = a.choice
     if a.flag is not None:
-        char_plr_set(ch, a.flag, True)
+        set_flag(ch, a.flag, True)
 
 
 def _answers_alignment(d: descriptor_data) -> int:
@@ -1494,7 +1494,7 @@ def _apply_draft(g: GameWorld, d: descriptor_data) -> None:
         _add_ability(ch, rand_number(g, 1, 6), -1)  # and lose a random point of one ability
     if dr.forget:
         char_set_practice_points(g, ch, char_get_practice_points(g, ch) + 200)
-        char_plr_set(ch, PlayerFlag.FORGET, True)
+        set_flag(ch, PlayerFlag.FORGET, True)
     if char_is_mutant(ch):
         if ch.genome[0] == 3:
             ch.real_abils.dex += 10

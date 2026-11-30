@@ -1300,6 +1300,38 @@ class RoomFlag(GameFlag):
     with the C++) look flags up by their old names, now mapped;
   - the single-flag field `affected_type.bitvector` defaulted to bit 0, not
     none.
+- **Stage 3:** the ~28 per-family helpers (`char_aff_flagged`, `char_plr_set`,
+  `obj_extra_toggle`, `room_flagged`, `zone_set_flag` ... about 2,300 calls)
+  are one trio, `dbat/entities/flags.py`:
+
+  ```python
+  has_flag(ch, AffFlag.BLIND)
+  set_flag(ch, AffFlag.BLIND)          # set_flag(ch, AffFlag.BLIND, False) clears it
+  toggle_flag(obj, ExtraFlag.GLOW)     # and gives whether it's set now
+  has_flag(room_of(g, vnum), RoomFlag.DARK)
+  ```
+
+  The entity's type and the flag's family pick the field from one table
+  (`AffFlag` is a character's `affected_by` or an object's `bitvector`;
+  `PlayerFlag` and `PrefFlag` a player's, which an NPC doesn't have). Each old
+  helper's quirks are kept: a preference asked of an NPC logs once a call, as
+  before; a mob flag on a player reads as unset, and setting `ISNPC` on one
+  writes that bit of the player flags; a missing room has no flags. An
+  impossible pairing (a room's affects) is a `TypeError`. `set_flag()` and
+  `toggle_flag()` are the one place an entity's flags change (the game-state
+  writes that set a field directly moved there too), where events can hook in.
+  The scenes, shared with the C++, still call the setters by their C++ names:
+  `harness/scene_kit.py` keeps those as one-line shims.
+- **Stage 4:** the 27 name tables are gone; their uses read the family's
+  `labels()` (shops' private copy of the trade flags' table too, identical to
+  it). The flag modules in `consts/` are maintained by hand from now on.
+- **Verified** after Stages 3 and 4: every case identical (the quick and slow
+  suites, the statedump, the real data, the live server). **Speed:** pulses on
+  the real world (10 players, 3,000 pulses) went from a mean of 3.1 ms to 3.7 ms
+  and 23 to 32 over 100 ms (worst 476 ms to 522 ms): `enum.Flag` operations and
+  the trio's dispatch cost more than the old int tests in hot code (combat, mob
+  activity). `[TODO]` Profile and take the hot paths back (a cached dispatch, or
+  plain bit tests where it matters), keeping the API.
 
 ## 9. Phases
 

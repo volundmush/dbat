@@ -17,13 +17,13 @@ from dbat.consts import (
 )
 from dbat.entities.accessors import char_get_position
 from dbat.entities.character_utils import (
-    char_aff_flagged,
     char_get_skills_base,
     char_is_frieza,
     char_is_nail,
     getCurPL,
     setStatusKnockedOut,
 )
+from dbat.entities.flags import has_flag
 from dbat.net.messages import act_msgs, act_triple
 from dbat.structs import GameWorld, char_data
 from dbat.systems.combat import handle_knockdown
@@ -41,10 +41,10 @@ def uppercut_knockout(s: strike_shot, where: int) -> None:
     vict = nn(s.vict)
     if where != 2:
         return
-    if not char_aff_flagged(vict, AffFlag.KNOCKED) and (
+    if not has_flag(vict, AffFlag.KNOCKED) and (
         rand_number(s.g, 1, 8) >= 7
         and (getCurPL(s.g, vict) > getCurPL(s.g, s.ch) // 5)
-        and not char_aff_flagged(vict, AffFlag.SANCTUARY)
+        and not has_flag(vict, AffFlag.SANCTUARY)
     ):
         act_triple(
             s.g,
@@ -63,7 +63,7 @@ def roundhouse_cooldown(s: strike_shot) -> int:
 def roundhouse_knockdown(s: strike_shot, where: int) -> None:
     if (
         where == 2
-        and not char_aff_flagged(nn(s.vict), AffFlag.FLYING)
+        and not has_flag(nn(s.vict), AffFlag.FLYING)
         and char_get_position(nn(s.vict)) == POS_STANDING
         and rand_number(s.g, 1, 8) >= 7
     ):

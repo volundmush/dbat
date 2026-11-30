@@ -67,13 +67,13 @@ from dbat.entities.accessors import (
     char_set_tlevel,
 )
 from dbat.entities.character_utils import (
-    char_aff_set,
     char_get_skills_mod,
     char_is_android,
     char_reset_aff_abils,
     char_set_skills_mod,
     char_unlink_from_affect_list,
 )
+from dbat.entities.flags import set_flag
 from dbat.structs import GameWorld, affected_type, char_data
 from dbat.util.log import mud_log
 
@@ -193,7 +193,7 @@ def affect_is_loadable(af: affected_type) -> bool:
 
 def affect_modify(g: GameWorld, ch: char_data, loc: int, mod: int, spec: int, bitv: AffFlag, add: bool) -> None:
     if bitv != AffFlag.INFRAVISION or not char_is_android(ch):
-        char_aff_set(ch, bitv, add)
+        set_flag(ch, bitv, add)
     if not add:
         mod = -mod
     aff_apply_modify(g, ch, loc, mod, spec, "affect_modify")

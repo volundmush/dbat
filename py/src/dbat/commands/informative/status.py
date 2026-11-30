@@ -131,7 +131,6 @@ from dbat.entities.accessors import (
 )
 from dbat.entities.affect import affected_by_spell
 from dbat.entities.character_utils import (
-    char_aff_flagged,
     char_body_flagged,
     char_can_see_obj,
     char_get_age_years,
@@ -162,9 +161,6 @@ from dbat.entities.character_utils import (
     char_is_saiyan,
     char_is_truffle,
     char_pers,
-    char_plr_flagged,
-    char_plr_set,
-    char_prf_flagged,
     char_sensei_name,
     char_sensei_style,
     char_set_skills_perf,
@@ -193,8 +189,8 @@ from dbat.entities.character_utils import (
     molt_threshold,
     send_to_char,
 )
+from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import obj_contents
-from dbat.entities.object_utils import obj_extra_flagged
 from dbat.name_table import name_table
 from dbat.structs import room_vnum
 from dbat.systems.class_ import level_exp
@@ -400,7 +396,7 @@ _ANDROID_VERSIONS: tuple[tuple[PlayerFlag | None, str], ...] = (
 
 
 def _first_flagged(ch: char_data, rows: Sequence[tuple[PlayerFlag | None, str]]) -> str:
-    return next(name for flag, name in rows if flag is None or char_plr_flagged(ch, flag))
+    return next(name for flag, name in rows if flag is None or has_flag(ch, flag))
 
 
 def _asks_for(view: str, arg: str) -> bool:
@@ -682,11 +678,11 @@ _KAI_FORMS: tuple[_transformation, ...] = (
 
 
 def _full_saiyan(ch: char_data) -> bool:
-    return (char_is_saiyan(ch) or char_is_halfbreed(ch)) and not char_plr_flagged(ch, PlayerFlag.LSSJ)
+    return (char_is_saiyan(ch) or char_is_halfbreed(ch)) and not has_flag(ch, PlayerFlag.LSSJ)
 
 
 def _legendary(ch: char_data) -> bool:
-    return char_is_saiyan(ch) and char_plr_flagged(ch, PlayerFlag.LSSJ)
+    return char_is_saiyan(ch) and has_flag(ch, PlayerFlag.LSSJ)
 
 
 # In this order; a hoshijin's forms are its star phases, and are told apart below.
@@ -723,11 +719,7 @@ def _current_form(ch: char_data, vict: char_data) -> str:
     if forms is None:
         return "@wNone"
     return next(
-        (
-            name
-            for flag, also, name in forms
-            if char_plr_flagged(vict, flag) and (also is None or char_plr_flagged(vict, also))
-        ),
+        (name for flag, also, name in forms if has_flag(vict, flag) and (also is None or has_flag(vict, also))),
         "@wNone",
     )
 
@@ -747,16 +739,16 @@ _LIMBS: tuple[tuple[str, int, PlayerFlag, PlayerFlag], ...] = (
 
 
 def _appendages_status(g: GameWorld, ch: char_data) -> None:
-    if char_plr_flagged(ch, PlayerFlag.HEAD):
+    if has_flag(ch, PlayerFlag.HEAD):
         send_to_char(g, ch, "            @D[@cHead        @D: @GHave.          @D]@n\r\n")
     else:
         send_to_char(g, ch, "            @D[@cHead        @D: @rMissing.         @D]@n\r\n")
 
     for label, index, healthy_flag, cyber_flag in _LIMBS:
         condition = char_get_limb_condition(ch, index)
-        if condition >= 50 and not char_plr_flagged(ch, healthy_flag):
+        if condition >= 50 and not has_flag(ch, healthy_flag):
             send_to_char(g, ch, "            @D[@c{}@D: @G{:>2d}%@D/@g100%        @D]@n\r\n", label, condition)
-        elif condition > 0 and not char_plr_flagged(ch, cyber_flag):
+        elif condition > 0 and not has_flag(ch, cyber_flag):
             send_to_char(g, ch, "            @D[@c{}@D: @rBroken @y{:>2d}%@D/@g100% @D]@n\r\n", label, condition)
         elif condition > 0:
             send_to_char(g, ch, "            @D[@c{}@D: @cCybernetic @G{:>2d}%@D/@G100%@D]@n\r\n", label, condition)
@@ -769,7 +761,7 @@ def _appendages_status(g: GameWorld, ch: char_data) -> None:
     elif char_is_icer(ch) or char_is_bio(ch):
         tail = PlayerFlag.TAIL
     if tail is not None:
-        if char_plr_flagged(ch, tail):
+        if has_flag(ch, tail):
             send_to_char(g, ch, "            @D[@cTail        @D: @GHave.            @D]@n\r\n")
         else:
             send_to_char(g, ch, "            @D[@cTail        @D: @rMissing.         @D]@n\r\n")
@@ -838,13 +830,13 @@ def _has_flag(g: GameWorld, ch: char_data, kind: _flag_kind, flag: PlayerFlag | 
     match kind:
         case _flag_kind.plr:
             assert isinstance(flag, PlayerFlag)
-            return char_plr_flagged(ch, flag)
+            return has_flag(ch, flag)
         case _flag_kind.aff:
             assert isinstance(flag, AffFlag)
-            return char_aff_flagged(ch, flag)
+            return has_flag(ch, flag)
         case _flag_kind.prf:
             assert isinstance(flag, PrefFlag)
-            return char_prf_flagged(g, ch, flag)
+            return has_flag(ch, flag)
         case _flag_kind.affected:
             assert isinstance(flag, AffFlag)
             return is_affected(ch, flag)
@@ -895,17 +887,17 @@ def _info_status(g: GameWorld, ch: char_data) -> None:
     send_to_char(g, ch, "         @D--------------------@D[@GInfo@D]---------------------@n\r\n")
     trans_check(g, ch, ch)
     send_to_char(g, ch, "         You have died {:d} times.\r\n", char_get_dcount(ch))
-    if char_plr_flagged(ch, PlayerFlag.NOSHOUT):
+    if has_flag(ch, PlayerFlag.NOSHOUT):
         send_to_char(g, ch, "         You have been @rmuted@n on public channels.\r\n")
     if char_get_in_room(ch) == room_vnum(9):
         send_to_char(g, ch, "         You are in punishment hell, so sad....\r\n")
-    if not char_prf_flagged(g, ch, PrefFlag.HINTS):
+    if not has_flag(ch, PrefFlag.HINTS):
         send_to_char(g, ch, "         You have hints turned off.\r\n")
     if char_get_lastpl(ch) < g.NEWSUPDATE:
         send_to_char(g, ch, "         Check the 'news', it has been updated recently.\r\n")
     if has_mail(g, char_get_idnum(ch)):
         send_to_char(g, ch, "         Check your mail at the nearest postmaster.\r\n")
-    if char_prf_flagged(g, ch, PrefFlag.HIDE):
+    if has_flag(ch, PrefFlag.HIDE):
         send_to_char(g, ch, "         You are hidden from who and ooc.\r\n")
     if char_get_voice(ch):
         send_to_char(g, ch, "         Your voice desc: '{}'\r\n", char_get_voice(ch))
@@ -934,11 +926,11 @@ def _info_status(g: GameWorld, ch: char_data) -> None:
         send_to_char(g, ch, "         You have @C{}@n ki charged.\r\n", add_commas(char_get_charge(ch)))
     if char_get_kaioken(ch) > 0:
         send_to_char(g, ch, "         You are focusing Kaioken x {:d}.\r\n", char_get_kaioken(ch))
-    if char_aff_flagged(ch, AffFlag.SANCTUARY):
+    if has_flag(ch, AffFlag.SANCTUARY):
         send_to_char(
             g, ch, "         You are surrounded by a barrier @D(@Y{}@D)@n\r\n", add_commas(char_get_barrier(ch))
         )
-    if char_aff_flagged(ch, AffFlag.FIRESHIELD):
+    if has_flag(ch, AffFlag.FIRESHIELD):
         send_to_char(g, ch, "         You are surrounded by flames!@n\r\n")
     if char_get_suppression(ch) > 0:
         send_to_char(g, ch, "         You are suppressing current PL to {:d}.\r\n", char_get_suppression(ch))
@@ -950,7 +942,7 @@ def _info_status(g: GameWorld, ch: char_data) -> None:
 
     if char_get_level(ch) >= 100:
         send_to_char(g, ch, "         Your strengths are potentially limitless.\r\n")
-    elif (char_is_android(ch) and char_plr_flagged(ch, PlayerFlag.ABSORB)) or (
+    elif (char_is_android(ch) and has_flag(ch, PlayerFlag.ABSORB)) or (
         not char_is_android(ch) and not char_is_bio(ch) and not char_is_majin(ch)
     ):
         send_to_char(g, ch, "         @R{}@n to SC a stat this level.\r\n", add_commas(calc_soft_cap(ch)))
@@ -1136,7 +1128,7 @@ def _condition_status(g: GameWorld, ch: char_data) -> None:
         _genome_status(g, ch, "Your genes carry:\r\n", _GENES, " DNA")
     if char_get_genome(ch, 0) == 11:
         send_to_char(g, ch, "You have used kyodaika.\r\n")
-    if char_prf_flagged(g, ch, PrefFlag.NOPARRY):
+    if has_flag(ch, PrefFlag.NOPARRY):
         send_to_char(g, ch, "You have decided not to parry attacks.\r\n")
     _position_status(g, ch)
     if has_group(g, ch):
@@ -1156,9 +1148,9 @@ def _condition_status(g: GameWorld, ch: char_data) -> None:
         send_to_char(g, ch, "Something is augmenting your auto-skill training rate by +{:d}%!\r\n", char_get_asb(ch))
     if char_get_raw_lifebonus(ch) > 0:
         send_to_char(g, ch, "Something is augmenting your Life Force Max by +{:d}%!\r\n", char_get_raw_lifebonus(ch))
-    if char_plr_flagged(ch, PlayerFlag.FISHING):
+    if has_flag(ch, PlayerFlag.FISHING):
         send_to_char(g, ch, "Current Fishing Pole Bonus @D[@C{:d}@D]@n\r\n", char_get_accuracy(ch))
-    if char_plr_flagged(ch, PlayerFlag.AURALIGHT):
+    if has_flag(ch, PlayerFlag.AURALIGHT):
         send_to_char(g, ch, "Aura Light is active.\r\n")
 
 
@@ -1273,8 +1265,8 @@ def do_status(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 @ported("do_inventory")
 def do_inventory(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     send_to_char(g, ch, "@w              @YInventory\r\n@D-------------------------------------@w\r\n")
-    if not char_is_npc(ch) and char_plr_flagged(ch, PlayerFlag.STOLEN):
-        char_plr_set(ch, PlayerFlag.STOLEN, False)
+    if not char_is_npc(ch) and has_flag(ch, PlayerFlag.STOLEN):
+        set_flag(ch, PlayerFlag.STOLEN, False)
         send_to_char(g, ch, "@r   --------------------------------------------------@n\n")
         send_to_char(g, ch, "@R    You notice that you have been robbed sometime recently!\n")
         send_to_char(g, ch, "@r   --------------------------------------------------@n\n")
@@ -1291,20 +1283,20 @@ def do_equipment(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
         wielded = i in (WEAR_WIELD1, WEAR_WIELD2)
 
         if obj is None:
-            if char_body_flagged(ch, i) and (i != WEAR_WIELD2 or not char_plr_flagged(ch, PlayerFlag.THANDW)):
+            if char_body_flagged(ch, i) and (i != WEAR_WIELD2 or not has_flag(ch, PlayerFlag.THANDW)):
                 send_to_char(g, ch, "{}@wNothing.@n\r\n", wear_where[i])
             continue
         if not char_can_see_obj(g, ch, obj):
             send_to_char(g, ch, "{}", wear_where[i])
             send_to_char(g, ch, "Something.\r\n")
             continue
-        if wielded and char_plr_flagged(ch, PlayerFlag.THANDW):
+        if wielded and has_flag(ch, PlayerFlag.THANDW):
             send_to_char(g, ch, "@c<@CWielded by B. Hands@c>@n ")
             show_obj_to_char(g, obj, ch, SHOW_OBJ_SHORT)
             continue
         send_to_char(g, ch, "{}", wear_where[i])
         show_obj_to_char(g, obj, ch, SHOW_OBJ_SHORT)
-        if not obj_extra_flagged(obj, ExtraFlag.SHEATH):
+        if not has_flag(obj, ExtraFlag.SHEATH):
             continue
         for thing in obj_contents(g, obj):
             # quirk: the arrow is coloured on a sheath worn, not on one wielded

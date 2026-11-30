@@ -139,10 +139,6 @@ from dbat.entities.character_utils import (
     char_get_title,
     char_hmhr,
     char_is_npc,
-    char_plr_flagged,
-    char_plr_set,
-    char_plr_toggle,
-    char_prf_set,
     char_set_player_flag,
     restore_by,
     send_to_char,
@@ -150,6 +146,7 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.extract import extract_char, free_char
+from dbat.entities.flags import has_flag, set_flag, toggle_flag
 from dbat.entities.game_world import game_now
 from dbat.entities.iterate import each_desc, room_people
 from dbat.entities.relocate import char_from_room, char_to_room, obj_from_char, obj_to_char, unequip_char
@@ -314,10 +311,10 @@ def do_approve(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     found = find_char(g, ch, search_target(arg), FindFlag.CHAR_WORLD, "That player is not in the game.\r\n")
     if reject(found, g, ch):
         return
-    if char_plr_flagged(found, PlayerFlag.BIOGR):
+    if has_flag(found, PlayerFlag.BIOGR):
         send_to_char(g, ch, "They have already been approved. If this was made in error inform Iovan.\r\n")
         return
-    char_plr_set(found, PlayerFlag.BIOGR, True)
+    set_flag(found, PlayerFlag.BIOGR, True)
     send_to_char(g, ch, "They have now been approved.\r\n")
 
 
@@ -627,11 +624,11 @@ def _reroll(g: GameWorld, ch: char_data, vict: char_data) -> bool:
 
 
 def _pardon(g: GameWorld, ch: char_data, vict: char_data) -> bool:
-    if not char_plr_flagged(vict, PlayerFlag.THIEF) and not char_plr_flagged(vict, PlayerFlag.KILLER):
+    if not has_flag(vict, PlayerFlag.THIEF) and not has_flag(vict, PlayerFlag.KILLER):
         send_to_char(g, ch, "Your victim is not flagged.\r\n")
         return False
-    char_plr_set(vict, PlayerFlag.THIEF, False)
-    char_plr_set(vict, PlayerFlag.KILLER, False)
+    set_flag(vict, PlayerFlag.THIEF, False)
+    set_flag(vict, PlayerFlag.KILLER, False)
     send_to_char(g, ch, "Pardoned.\r\n")
     send_to_char(g, vict, "You have been pardoned by the Gods!\r\n")
     mudlog(g, LOG_BRF, _wiz_log_level(g, ch), True, "(GC) {} pardoned by {}", char_get_name(vict), char_get_name(ch))
@@ -639,7 +636,7 @@ def _pardon(g: GameWorld, ch: char_data, vict: char_data) -> bool:
 
 
 def _notitle(g: GameWorld, ch: char_data, vict: char_data) -> bool:
-    result = char_plr_toggle(vict, PlayerFlag.NOTITLE)
+    result = toggle_flag(vict, PlayerFlag.NOTITLE)
     mudlog(
         g,
         LOG_NRM,
@@ -655,7 +652,7 @@ def _notitle(g: GameWorld, ch: char_data, vict: char_data) -> bool:
 
 
 def _squelch(g: GameWorld, ch: char_data, vict: char_data) -> bool:
-    result = char_plr_toggle(vict, PlayerFlag.NOSHOUT)
+    result = toggle_flag(vict, PlayerFlag.NOSHOUT)
     mudlog(
         g,
         LOG_BRF,
@@ -685,12 +682,12 @@ def _freeze(g: GameWorld, ch: char_data, vict: char_data) -> bool:
         refusal = "Oh, yeah, THAT'S real smart...\r\n"
     elif char_get_admlevel(ch) <= char_get_admlevel(vict):
         refusal = "Pfft...\r\n"
-    elif char_plr_flagged(vict, PlayerFlag.FROZEN):
+    elif has_flag(vict, PlayerFlag.FROZEN):
         refusal = "Your victim is already pretty cold.\r\n"
     if refusal:
         send_to_char(g, ch, refusal)
         return False
-    char_plr_set(vict, PlayerFlag.FROZEN, True)
+    set_flag(vict, PlayerFlag.FROZEN, True)
     char_set_freeze_level(g, vict, char_get_admlevel(ch))
     send_to_char(
         g, vict, "A bitter wind suddenly rises and drains every erg of heat from your body!\r\nYou feel frozen!\r\n"
@@ -702,7 +699,7 @@ def _freeze(g: GameWorld, ch: char_data, vict: char_data) -> bool:
 
 
 def _thaw(g: GameWorld, ch: char_data, vict: char_data) -> bool:
-    if not char_plr_flagged(vict, PlayerFlag.FROZEN):
+    if not has_flag(vict, PlayerFlag.FROZEN):
         send_to_char(g, ch, "Sorry, your victim is not morbidly encased in ice at the moment.\r\n")
         return False
     if char_get_freeze_level(g, vict) > char_get_admlevel(ch):
@@ -716,7 +713,7 @@ def _thaw(g: GameWorld, ch: char_data, vict: char_data) -> bool:
         )
         return False
     mudlog(g, LOG_BRF, _wiz_log_level(g, ch), True, "(GC) {} un-frozen by {}.", char_get_name(vict), char_get_name(ch))
-    char_plr_set(vict, PlayerFlag.FROZEN, False)
+    set_flag(vict, PlayerFlag.FROZEN, False)
     send_to_char(g, vict, "A fireball suddenly explodes in front of you, melting the ice!\r\nYou feel thawed.\r\n")
     send_to_char(g, ch, "Thawed.\r\n")
     act(g, "A sudden fireball conjured from nowhere thaws $n!", False, vict, None, None, act_target(act_to.room))
@@ -822,7 +819,7 @@ class _setting:
 
 def _pref(flag: PrefFlag) -> Callable[[_setting], bool]:
     def apply(s: _setting) -> bool:
-        char_prf_set(s.g, s.vict, flag, s.on)
+        set_flag(s.vict, flag, s.on)
         return True
 
     return apply
@@ -938,7 +935,7 @@ def _set_class(s: _setting) -> bool:
 
 def _set_loadroom(s: _setting) -> bool:
     if str_eq_nocase(s.val, "off"):
-        char_plr_set(s.vict, PlayerFlag.LOADROOM, False)
+        set_flag(s.vict, PlayerFlag.LOADROOM, False)
         char_set_load_room(s.g, s.vict, None)
         return True
     if not is_number(s.val):
@@ -946,7 +943,7 @@ def _set_loadroom(s: _setting) -> bool:
     room = room_vnum(parse_int(s.val))
     if room_of(s.g, room) is None:
         return s.says("That room does not exist!\r\n", False)
-    char_plr_set(s.vict, PlayerFlag.LOADROOM, True)
+    set_flag(s.vict, PlayerFlag.LOADROOM, True)
     char_set_load_room(s.g, s.vict, room)
     send_to_char(
         s.g,

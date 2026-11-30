@@ -1,25 +1,12 @@
-"""Generated from dbat/search.hpp by tools/gen_py_consts.py: don't edit."""
+"""First generated from dbat/search.hpp by tools/gen_py_consts.py, and maintained by hand since:
+the flag families are dbat.flags.GameFlag classes (PYTHON_PORT.md §8.5)."""
 
 from __future__ import annotations
 
-from typing import Final
-
 from dbat.c_enum import c_enum
 from dbat.flags import GameFlag
-from dbat.name_table import name_table
 
-__all__ = ["FindFlag", "find_bits", "find_dots"]
-
-find_bits: Final = name_table(
-    (
-        "CHAR_ROOM",
-        "CHAR_WORLD",
-        "OBJ_INV",
-        "OBJ_ROOM",
-        "OBJ_WORLD",
-        "OBJ_EQUIP",
-    )
-)
+__all__ = ["FindFlag", "find_dots"]
 
 
 class find_dots(c_enum):

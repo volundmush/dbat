@@ -338,7 +338,6 @@ from dbat.entities.character_utils import (
     char_get_user,
     char_is_android,
     char_is_npc,
-    char_plr_flagged,
     char_reset_aff_abils,
     char_set_ki,
     char_set_skills_base,
@@ -347,6 +346,7 @@ from dbat.entities.character_utils import (
     char_set_speaking,
     char_set_suppressed,
 )
+from dbat.entities.flags import has_flag
 from dbat.entities.game_world import game_now
 from dbat.entities.relocate import equip_char, unequip_char
 from dbat.flags import GameFlag
@@ -1497,12 +1497,10 @@ def save_char(g: GameWorld, ch: char_data) -> None:
         save_index = True
         p.played = char_get_lastpl(ch)
     old_flags = p.flags
-    p.flags = p.flags.with_flag(PindexFlag.DELETED, char_plr_flagged(ch, PlayerFlag.DELETED))
+    p.flags = p.flags.with_flag(PindexFlag.DELETED, has_flag(ch, PlayerFlag.DELETED))
+    p.flags = p.flags.with_flag(PindexFlag.NODELETE, has_flag(ch, PlayerFlag.NODELETE) or has_flag(ch, PlayerFlag.CRYO))
     p.flags = p.flags.with_flag(
-        PindexFlag.NODELETE, char_plr_flagged(ch, PlayerFlag.NODELETE) or char_plr_flagged(ch, PlayerFlag.CRYO)
-    )
-    p.flags = p.flags.with_flag(
-        PindexFlag.NOWIZLIST, char_plr_flagged(ch, PlayerFlag.FROZEN) or char_plr_flagged(ch, PlayerFlag.NOWIZLIST)
+        PindexFlag.NOWIZLIST, has_flag(ch, PlayerFlag.FROZEN) or has_flag(ch, PlayerFlag.NOWIZLIST)
     )
     if p.flags != old_flags or save_index:
         save_player_index(g)

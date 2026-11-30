@@ -47,7 +47,6 @@ from dbat.entities.accessors import (
     obj_set_value,
 )
 from dbat.entities.character_utils import (
-    char_aff_flagged,
     char_can_go,
     char_can_see_in_dark,
     char_can_see_obj,
@@ -55,19 +54,16 @@ from dbat.entities.character_utils import (
     char_get_name,
     char_has_arms,
     char_is_npc,
-    char_plr_flagged,
-    char_plr_set,
     room_planet_zenith,
     send_to_char,
 )
 from dbat.entities.characters import desc_is_playing
+from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import char_inventory, each_desc, obj_list, room_contents
-from dbat.entities.object_utils import obj_val_flagged
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import find_vehicle_by_vnum, invalid_align, obj_from_room, obj_get_exit, obj_to_room
 from dbat.entities.room_utils import (
     room_contents_slot,
-    room_flagged,
     room_get_dir_option,
     room_get_dmg,
     room_is_dark,
@@ -126,7 +122,9 @@ def drive_in_direction(g: GameWorld, ch: char_data, vehicle: obj_data, dir_: int
             send_to_char(g, ch, "@wThe {} seems to be closed.\r\n", fname(exit_keyword(ex)))
         else:
             send_to_char(g, ch, "@wIt seems to be closed.\r\n")
-    elif not room_flagged(g, ex.to_room, RoomFlag.VEHICLE) and not room_flagged(g, ex.to_room, RoomFlag.SPACE):
+    elif not has_flag(room_of(g, ex.to_room), RoomFlag.VEHICLE) and not has_flag(
+        room_of(g, ex.to_room), RoomFlag.SPACE
+    ):
         # But the vehicle can't go that way
         send_to_char(g, ch, "@wThe ship can't fit there!\r\n")
     else:
@@ -509,7 +507,7 @@ def _drive_into_vehicle(g: GameWorld, ch: char_data, vehicle: obj_data, arg: str
         send_to_char(g, ch, "@wMy, we are in a clever mood today, aren't we.\r\n")
     else:
         is_going_to = room_vnum(obj_get_value(vehicle_in_out, 0))
-        if not room_flagged(g, is_going_to, RoomFlag.VEHICLE):
+        if not has_flag(room_of(g, is_going_to), RoomFlag.VEHICLE):
             send_to_char(g, ch, "@wThat ship can't carry other ships.")
         else:
             send_to_room(g, obj_get_in_room(vehicle), str_format("{} @wenters {}.\n\r", obj_get_short_description(vehicle),
@@ -585,7 +583,7 @@ def do_warp(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     if not char_has_arms(g, ch):
         send_to_char(g, ch, "You have no arms!\r\n")
         return
-    if not char_plr_flagged(ch, PlayerFlag.PILOTING):
+    if not has_flag(ch, PlayerFlag.PILOTING):
         send_to_char(g, ch, "@wYou need to be seated in the pilot's seat.\r\n[Enter: Pilot ready/unready]\r\n")
         return
     controls = find_control(g, ch)
@@ -604,7 +602,7 @@ def do_warp(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         send_to_char(g, ch, _WARP_SYNTAX)
         return
     # quirk: asks of room 1 or room 0, the negation of where the ship is
-    if room_flagged(g, room_vnum(1 if obj_get_in_room(vehicle) == room_vnum(0) else 0), RoomFlag.SPACE):
+    if has_flag(room_of(g, room_vnum(1 if obj_get_in_room(vehicle) == room_vnum(0) else 0)), RoomFlag.SPACE):
         send_to_char(g, ch, "Your ship needs to be in space to utilize its Instant Travel Warp Accelerator.\r\n")
         return
     if obj_get_vnum(g, vehicle) != obj_vnum(18400):
@@ -711,7 +709,7 @@ def _drive_pilot(g: GameWorld, ch: char_data, argument: str, controls: obj_data,
     if is_abbrev(arg, "out") and obj_get_exit(g, vehicle, OUTDIR) is None:
         _drive_outof_vehicle(g, ch, vehicle)
         return
-    if not obj_val_flagged(vehicle, ContainerFlag.CLOSED):
+    if not has_flag(vehicle, ContainerFlag.CLOSED):
         send_to_char(g, ch, "@wThe hatch is open, are you insane!?\r\n")
         return
 
@@ -731,7 +729,7 @@ def _drive_pilot(g: GameWorld, ch: char_data, argument: str, controls: obj_data,
         if not arg2 or not any(str_eq_nocase(arg2, n) for n in ("1", "2", "3")):
             send_to_char(g, ch, "@wWhich marker are you wanting to launch? 1, 2, or 3?\r\n")
             return
-        if not room_flagged(g, obj_get_in_room(vehicle), RoomFlag.SPACE):
+        if not has_flag(room_of(g, obj_get_in_room(vehicle)), RoomFlag.SPACE):
             send_to_char(g, ch, "@wYou need to be in space to launch a marker buoy.\r\n")
             return
         for n in (1, 2, 3):
@@ -843,7 +841,11 @@ def _land(g: GameWorld, ch: char_data, vehicle: obj_data, arg2: str) -> None:
 def _launch(g: GameWorld, ch: char_data, controls: obj_data, vehicle: obj_data) -> None:
     here = obj_get_in_room(vehicle)
     orbit = next(
-        (o for flag, o in _LAUNCHES if (room_planet_zenith(g, here) if flag is None else room_flagged(g, here, flag))),
+        (
+            o
+            for flag, o in _LAUNCHES
+            if (room_planet_zenith(g, here) if flag is None else has_flag(room_of(g, here), flag))
+        ),
         None,
     )
     if orbit is None:
@@ -881,19 +883,19 @@ def do_drive(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         return
 
     if str_eq_nocase(arg3, "unready") and not char_is_npc(ch):
-        if not char_plr_flagged(ch, PlayerFlag.PILOTING):
+        if not has_flag(ch, PlayerFlag.PILOTING):
             send_to_char(g, ch, "You are already not flying the ship!\r\n")
             return
         act(g, "@w$n stands up and stops piloting the ship.", True, ch, None, None, act_target(act_to.room))
         send_to_char(g, ch, "@wYou stand up from the pilot's seat.\r\n")
         char_set_position(ch, POS_STANDING)
-        char_plr_set(ch, PlayerFlag.PILOTING, False)
+        set_flag(ch, PlayerFlag.PILOTING, False)
         return
     if str_eq_nocase(arg3, "ready") and not char_is_npc(ch):
         if find_control(g, ch) is None:
             send_to_char(g, ch, "@wYou have nothing to control here!\r\n")
             return
-        if char_plr_flagged(ch, PlayerFlag.PILOTING):
+        if has_flag(ch, PlayerFlag.PILOTING):
             send_to_char(g, ch, "@wYou are already piloting the ship, try [pilot unready].\r\n")
             return
         if char_get_carrying(g, ch) is not None:
@@ -908,22 +910,22 @@ def do_drive(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
             other = nn(d.character)
             if other is ch:
                 continue
-            if char_plr_flagged(other, PlayerFlag.PILOTING) and char_get_in_room(other) == char_get_in_room(ch):
+            if has_flag(other, PlayerFlag.PILOTING) and char_get_in_room(other) == char_get_in_room(ch):
                 send_to_char(g, ch, "@w{} is already piloting the ship!\r\n", char_get_name(other))
                 return
-        char_plr_set(ch, PlayerFlag.PILOTING, True)
+        set_flag(ch, PlayerFlag.PILOTING, True)
         act(g, "@w$n sits down and begins piloting the ship.", True, ch, None, None, act_target(act_to.room))
         char_set_position(ch, POS_SITTING)
         send_to_char(g, ch, "@wYou take a seat in the pilot's chair.\r\n")
         return
 
-    if not char_plr_flagged(ch, PlayerFlag.PILOTING):
+    if not has_flag(ch, PlayerFlag.PILOTING):
         send_to_char(g, ch, "@wYou need to be seated in the pilot's seat.\r\n[Enter: Pilot ready/unready]\r\n")
         return
     if char_get_position(ch) < POS_SLEEPING:
         send_to_char(g, ch, "@wYou can't see anything but stars!\r\n")
         return
-    if char_aff_flagged(ch, AffFlag.BLIND):
+    if has_flag(ch, AffFlag.BLIND):
         send_to_char(g, ch, "@wYou can't see a damned thing, you're blind!\r\n")
         return
     if room_is_dark(g, char_get_in_room(ch)) and not char_can_see_in_dark(g, ch):

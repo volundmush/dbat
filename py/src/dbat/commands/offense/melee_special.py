@@ -49,7 +49,6 @@ from dbat.entities.character_utils import (
     can_grav,
     can_kill,
     chance_to_hit,
-    char_aff_flagged,
     char_get_level,
     char_get_skill,
     char_get_skills_base,
@@ -58,7 +57,6 @@ from dbat.entities.character_utils import (
     char_is_mutant,
     char_is_npc,
     char_is_piccolo,
-    char_mob_flagged,
     check_points,
     getCurPL,
     getCurST,
@@ -70,11 +68,12 @@ from dbat.entities.character_utils import (
     send_to_char,
     setStatusKnockedOut,
 )
+from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import (
     room_contents_slot,
-    room_flagged,
     room_get_dmg,
     room_get_geffect,
+    room_of,
     room_sect,
     room_set_dmg,
     room_set_geffect,
@@ -198,10 +197,10 @@ def slam_crater(s: strike_shot, where: int) -> None:
 
     if where != 2:
         return
-    if not char_aff_flagged(vict, AffFlag.KNOCKED) and (
+    if not has_flag(vict, AffFlag.KNOCKED) and (
         rand_number(g, 1, 4) >= 3
         and (getCurPL(g, vict) > getCurPL(g, s.ch) // 5)
-        and not char_aff_flagged(vict, AffFlag.SANCTUARY)
+        and not has_flag(vict, AffFlag.SANCTUARY)
     ):
         act_triple(
             g,
@@ -211,11 +210,11 @@ def slam_crater(s: strike_shot, where: int) -> None:
             vict,
         )
         setStatusKnockedOut(vict)
-    elif (char_get_position(vict) == POS_STANDING or char_get_position(vict) == POS_FIGHTING) and not char_aff_flagged(
+    elif (char_get_position(vict) == POS_STANDING or char_get_position(vict) == POS_FIGHTING) and not has_flag(
         vict, AffFlag.KNOCKED
     ):
         char_set_position(vict, POS_SITTING)
-    if room_get_dmg(g, here()) > 95 or room_flagged(g, here(), RoomFlag.SPACE):
+    if room_get_dmg(g, here()) > 95 or has_flag(room_of(g, here()), RoomFlag.SPACE):
         return
     act_triple(
         g,
@@ -255,7 +254,7 @@ def slam_crater(s: strike_shot, where: int) -> None:
 def tailwhip_knockdown(s: strike_shot, where: int) -> None:
     if (
         where <= 3
-        and not char_aff_flagged(nn(s.vict), AffFlag.FLYING)
+        and not has_flag(nn(s.vict), AffFlag.FLYING)
         and char_get_position(nn(s.vict)) == POS_STANDING
         and rand_number(s.g, 1, 8) >= (6 if where == 2 else 7)
     ):
@@ -663,7 +662,7 @@ def bite_victim(g: GameWorld, ch: char_data, vict: char_data, skill: int, stcost
             pcost(g, ch, 0, stcost // 2)
             hurt(g, 0, 0, ch, vict, None, 0, 0)
             return
-        if pry > rand_number(g, 1, 140) and (not char_is_npc(vict) or not char_mob_flagged(vict, MobFlag.DUMMY)):
+        if pry > rand_number(g, 1, 140) and (not char_is_npc(vict) or not has_flag(vict, MobFlag.DUMMY)):
             act_triple(
                 g,
                 act_msgs(

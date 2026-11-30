@@ -20,17 +20,18 @@ from dbat.consts import (
     MAX_HOUSES,
     NUM_HOUSE_TYPES,
     NUM_OF_DIRS,
+    HouseFlag,
     RoomFlag,
     dirs,
-    house_bits,
 )
 from dbat.db.etc.hcontrol import House_save_control
 from dbat.db.house import House_delete_file, find_house
 from dbat.db.players.index import get_id_by_name, get_name_by_id, player_name_or
 from dbat.entities.accessors import char_get_idnum, char_get_olc_zone
 from dbat.entities.character_utils import char_get_name, send_to_char
+from dbat.entities.flags import set_flag
 from dbat.entities.game_world import game_now
-from dbat.entities.room_utils import room_get_dir_option, room_get_name, room_of, room_set_flag
+from dbat.entities.room_utils import room_get_dir_option, room_get_name, room_of
 from dbat.name_table import name_table
 from dbat.net.output import write_to_output
 from dbat.olc.oasis import clear_screen
@@ -157,7 +158,7 @@ class house_editor(olc_session):
         ch = nn(d.character)
         clear_screen(g, d)
         for flag in range(HOUSE_NUM_FLAGS):
-            send_to_char(g, ch, "@g{:>2d}@D)@y {:<20.20} @n", flag + 1, house_bits[flag])
+            send_to_char(g, ch, "@g{:>2d}@D)@y {:<20.20} @n", flag + 1, HouseFlag.labels()[flag])
             if flag % 2:
                 send_to_char(g, ch, "\r\n")
         send_to_char(
@@ -184,9 +185,9 @@ class house_editor(olc_session):
                 send_to_char(g, nn(d.character), "MAX House limit reached - Unable to save this house!")
                 mudlog(g, LOG_NRM, ADMLVL_BUILDER, True, "HSEDIT: Max houses limit reached - Unable to save OLC data")
         if room_of(g, house.vnum) is not None:
-            room_set_flag(g, house.vnum, RoomFlag.HOUSE, True)
+            set_flag(room_of(g, house.vnum), RoomFlag.HOUSE, True)
         if room_of(g, house.atrium) is not None:
-            room_set_flag(g, house.atrium, RoomFlag.ATRIUM, True)
+            set_flag(room_of(g, house.atrium), RoomFlag.ATRIUM, True)
 
     def delete_house(self, g: GameWorld, d: descriptor_data) -> None:
         found = find_house(g, self.house.vnum)
@@ -201,7 +202,7 @@ class house_editor(olc_session):
         else:
             # quirk: clears room_flag.bfs_mark, meant room_flag.house and room_flag.house_crash: their numbers or-ed as
             # bits, 11 | 12 is 15
-            room_set_flag(g, room, RoomFlag.BFS_MARK, False)
+            set_flag(room_of(g, room), RoomFlag.BFS_MARK, False)
         House_delete_file(g.house_control[i].vnum)
         for k in range(i, g.num_of_houses - 1):
             assign(g.house_control[k], g.house_control[k + 1])

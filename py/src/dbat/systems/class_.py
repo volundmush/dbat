@@ -115,7 +115,6 @@ from dbat.entities.accessors import (
     getBaseST,
 )
 from dbat.entities.character_utils import (
-    char_aff_set,
     char_get_class,
     char_get_class_ranks,
     char_get_level,
@@ -163,9 +162,6 @@ from dbat.entities.character_utils import (
     char_is_thaumaturgist,
     char_is_truffle,
     char_is_tsuna,
-    char_plr_flagged,
-    char_plr_set,
-    char_prf_set,
     char_set_skills_base,
     char_set_speaking,
     gainBaseKI,
@@ -175,6 +171,7 @@ from dbat.entities.character_utils import (
     send_to_char,
     send_to_imm,
 )
+from dbat.entities.flags import has_flag, set_flag
 from dbat.structs import GameWorld, char_data, obj_data
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -341,10 +338,10 @@ def do_start(g: GameWorld, ch: char_data) -> None:
             char_set_conditions(g, ch, c, v)
 
     for f in (PrefFlag.AUTOEXIT, PrefFlag.HINTS, PrefFlag.NOMUSIC, PrefFlag.DISPHP):
-        char_prf_set(g, ch, f, True)
+        set_flag(ch, f, True)
     for limb in range(4):
         char_set_limb_condition(ch, limb, 100)
-    char_plr_set(ch, PlayerFlag.HEAD, True)
+    set_flag(ch, PlayerFlag.HEAD, True)
 
     char_set_skill_slots(ch, 30)
     slots = {RACE_HUMAN: 1, RACE_SAIYAN: -1, RACE_TRUFFLE: 2, RACE_HALFBREED: 1, RACE_MAJIN: -1, RACE_KAI: 4}
@@ -358,27 +355,27 @@ def do_start(g: GameWorld, ch: char_data) -> None:
         char_set_skill_slots(ch, char_get_skill_slots(ch) - 5)
 
     if ch.race == RACE_SAIYAN or (ch.race == RACE_HALFBREED and char_get_racial_pref(ch) != 1):
-        char_plr_set(ch, PlayerFlag.STAIL, True)
+        set_flag(ch, PlayerFlag.STAIL, True)
     if ch.race in (RACE_ICER, RACE_BIO):
-        char_plr_set(ch, PlayerFlag.TAIL, True)
+        set_flag(ch, PlayerFlag.TAIL, True)
     if ch.race == RACE_MAJIN:
         char_set_absorbs(ch, 0)
         char_set_ingestLearned(ch, 0)
     if ch.race == RACE_BIO:
         char_set_absorbs(ch, 3)
     for f in (PrefFlag.VIEWORDER, PrefFlag.DISPMOVE, PrefFlag.DISPKI, PrefFlag.DISPEXP, PrefFlag.DISPTNL):
-        char_prf_set(g, ch, f, True)
+        set_flag(ch, f, True)
 
-    if not char_plr_flagged(ch, PlayerFlag.FORGET):
+    if not has_flag(ch, PlayerFlag.FORGET):
         _choice_skills(g, ch)  # End CC skills
     else:
-        char_plr_set(ch, PlayerFlag.FORGET, False)
+        set_flag(ch, PlayerFlag.FORGET, False)
 
     if char_is_kai(ch) or char_is_kanassan(ch):
         char_set_skills_base(ch, SKILL_TELEPATHY, rand_number(g, 15, 30))
     if char_is_majin(ch) or char_is_namek(ch) or char_is_bio(ch):
         char_set_skills_base(ch, SKILL_REGENERATE, rand_number(g, 10, 16))
-    if char_is_android(ch) and char_plr_flagged(ch, PlayerFlag.ABSORB):
+    if char_is_android(ch) and has_flag(ch, PlayerFlag.ABSORB):
         char_set_skills_base(ch, SKILL_ABSORB, rand_number(g, 25, 35))
     if char_is_bio(ch):
         char_set_skills_base(ch, SKILL_ABSORB, rand_number(g, 15, 25))
@@ -402,7 +399,7 @@ def do_start(g: GameWorld, ch: char_data) -> None:
         char_set_gold(ch, dice(g, 3, 6) * 10)
 
     if ch.race == RACE_ANDROID:  # (every race speaks the common tongue)
-        char_aff_set(ch, AffFlag.INFRAVISION, True)
+        set_flag(ch, AffFlag.INFRAVISION, True)
     char_set_skills_base(ch, SKILL_LANG_COMMON, 1)
     char_set_speaking(ch, SKILL_LANG_COMMON)
     char_set_lifeperc(ch, 75)
@@ -430,7 +427,7 @@ def do_start(g: GameWorld, ch: char_data) -> None:
     char_set_baseki(ch, max(getBaseKI(ch), 100))
     char_set_basest(ch, max(getBaseST(ch), 100))
 
-    if char_is_android(ch) and char_plr_flagged(ch, PlayerFlag.SENSEM):
+    if char_is_android(ch) and has_flag(ch, PlayerFlag.SENSEM):
         char_set_skills_base(ch, SKILL_SENSE, 100)
         gainBasePL(ch, rand_number(g, 400, 500), False)
         gainBaseST(ch, rand_number(g, 400, 500), False)
@@ -443,10 +440,10 @@ def do_start(g: GameWorld, ch: char_data) -> None:
     char_set_transclass(ch, rand_number(g, 1, 3))
 
     if g.config_info.operation.siteok_everyone:
-        char_plr_set(ch, PlayerFlag.SITEOK, True)
+        set_flag(ch, PlayerFlag.SITEOK, True)
 
     if ch.race == RACE_SAIYAN and rand_number(g, 1, 100) >= 95:
-        char_plr_set(ch, PlayerFlag.LSSJ, True)
+        set_flag(ch, PlayerFlag.LSSJ, True)
         assert ch.desc is not None
         write_to_output(g, ch.desc, "@GYou were one of the few born a Legendary Super Saiyan!@n\r\n")
     restoreVitals(ch, True)
@@ -586,8 +583,8 @@ def advance_level(g: GameWorld, ch: char_data, whichclass: int) -> None:
         char_set_baseki(ch, max(getBaseKI(ch), 250))
         char_set_basest(ch, max(getBaseST(ch), 250))
         add_prac = 5
-        if char_plr_flagged(ch, PlayerFlag.SKILLP):
-            char_plr_set(ch, PlayerFlag.SKILLP, False)
+        if has_flag(ch, PlayerFlag.SKILLP):
+            set_flag(ch, PlayerFlag.SKILLP, False)
             add_prac *= 5
         else:
             add_prac *= 2
@@ -617,7 +614,7 @@ def advance_level(g: GameWorld, ch: char_data, whichclass: int) -> None:
     if ch.admlevel >= ADMLVL_IMMORT:
         for i in range(3):
             char_set_conditions(g, ch, i, -1)
-        char_prf_set(g, ch, PrefFlag.HOLYLIGHT, True)
+        set_flag(ch, PrefFlag.HOLYLIGHT, True)
 
     buf = str_format(
         "@D[@YGain@D: @RPl@D(@G{}@D) @gSt@D(@G{}@D) @CKi@D(@G{}@D) @bPS@D(@G{}@D)]",

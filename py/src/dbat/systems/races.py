@@ -64,11 +64,11 @@ from dbat.entities.character_utils import (
     char_is_konatsu,
     char_is_npc,
     char_is_saiyan,
-    char_plr_flagged,
     race_get_size,
     send_to_char,
     trans_req,
 )
+from dbat.entities.flags import has_flag
 from dbat.net.messages import act, act_target
 from dbat.structs import GameWorld, char_data, obj_data, transform_bonus
 from dbat.systems.transformations import base_form, oozaru_form
@@ -699,7 +699,7 @@ def race_display_forms(g: GameWorld, ch: char_data) -> None:
         )
         send_to_char(g, ch, "@b------------------------------------------------@n\r\n")
     elif _sw1 == RACE_SAIYAN:
-        if char_plr_flagged(ch, PlayerFlag.LSSJ):
+        if has_flag(ch, PlayerFlag.LSSJ):
             send_to_char(g, ch, "                @YSuper @CSaiyan@n\r\n")
             send_to_char(g, ch, "@b-------------------------------------------------@n\r\n")
             send_to_char(
@@ -1410,7 +1410,7 @@ def race_echo_transform(g: GameWorld, ch: char_data, tier: int) -> None:
             )
             return
         elif _sw7 == 2:
-            if char_plr_flagged(ch, PlayerFlag.LSSJ):
+            if has_flag(ch, PlayerFlag.LSSJ):
                 act(
                     g,
                     "@WYou roar and then stand at your full height. You flex every muscle in your body as you feel your strength grow! Your eyes begin to glow @wwhite@W with energy, your hair turns @Ygold@W, and at the same time a @wbright @Yg@yo@Yl@yd@Ye@yn@W aura flashes up around your body! You release your @YL@ye@Dg@We@wn@Yd@ya@Dr@Yy@W power upon the universe!@n",
@@ -1818,7 +1818,7 @@ def race_echo_revert(g: GameWorld, ch: char_data, tier: int) -> None:
             act(g, "@w$n@w reverts from @CSuper @cSaiyan @GThird@w.@n", True, ch, None, None, act_target(act_to.room))
             return
         elif _sw3 == 2:
-            if char_plr_flagged(ch, PlayerFlag.LSSJ):
+            if has_flag(ch, PlayerFlag.LSSJ):
                 act(
                     g,
                     "@wYou revert from your @YLegendary @CSuper Saiyan@w form.@n",

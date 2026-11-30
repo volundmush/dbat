@@ -69,16 +69,12 @@ from dbat.entities.accessors import (
     obj_by_id,
 )
 from dbat.entities.character_utils import (
-    char_aff_flagged,
     char_can_see,
     char_get_level,
     char_get_mob_vnum,
     char_get_name,
     char_get_skill,
     char_is_npc,
-    char_plr_flagged,
-    char_plr_set,
-    char_prf_flagged,
     char_set_skills_base,
     decCurHealth,
     decCurKI,
@@ -93,6 +89,7 @@ from dbat.entities.character_utils import (
     incCurKI,
     incCurST,
 )
+from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.relocate import obj_weight_changed
 from dbat.flags import GameFlag
 from dbat.io.reader import c_atoll
@@ -167,10 +164,10 @@ def _named_flag[E: GameFlag](q: field_query, family: type[E], flagged: Callable[
 def _player_flag_field(q: field_query, c: char_data, flag: PlayerFlag) -> str:
     """A player flag, which an argument of "on" or "off" sets."""
     if str_eq_nocase(q.subfield, "on"):
-        char_plr_set(c, flag, True)
+        set_flag(c, flag, True)
     elif str_eq_nocase(q.subfield, "off"):
-        char_plr_set(c, flag, False)
-    return _yes_no(char_plr_flagged(c, flag))
+        set_flag(c, flag, False)
+    return _yes_no(has_flag(c, flag))
 
 
 def _uid_or_none(c: char_data | None) -> str:
@@ -365,7 +362,7 @@ type _char_get = Callable[[field_query, char_data], str | None]
 
 _CHAR_FIELDS: tuple[tuple[str, _char_get], ...] = (
     ("aaaaa", lambda q, c: "0"),
-    ("affect", lambda q, c: _named_flag(q, AffFlag, lambda f: char_aff_flagged(c, f))),
+    ("affect", lambda q, c: _named_flag(q, AffFlag, lambda f: has_flag(c, f))),
     ("alias", lambda q, c: c.name),
     ("align", _align),
     ("bank", _bank),
@@ -375,7 +372,7 @@ _CHAR_FIELDS: tuple[tuple[str, _char_get], ...] = (
     ("clan", lambda q, c: "0"),
     ("class", lambda q, c: "blank" if char_is_npc(c) else pc_class_types[c.chclass]),
     ("con", lambda q, c: _ability(q, c, "con")),
-    ("dead", lambda q, c: _yes_no(char_aff_flagged(c, AffFlag.SPIRIT))),
+    ("dead", lambda q, c: _yes_no(has_flag(c, AffFlag.SPIRIT))),
     ("death", _deathtime),
     ("dex", lambda q, c: _ability(q, c, "dex")),
     ("drag", lambda q, c: _yes_no(not char_is_npc(c) and char_get_drag(q.g, c) is not None)),
@@ -383,7 +380,7 @@ _CHAR_FIELDS: tuple[tuple[str, _char_get], ...] = (
     ("eq", _eq),
     ("exp", _exp),
     ("fighting", lambda q, c: _uid_or_none(char_get_fighting(q.g, c))),
-    ("flying", lambda q, c: _yes_no(char_aff_flagged(c, AffFlag.FLYING))),
+    ("flying", lambda q, c: _yes_no(has_flag(c, AffFlag.FLYING))),
     ("follower", lambda q, c: uid_text(c.followers.newest()) if c.followers else ""),
     ("global", _global_char),
     ("gold", _zenni),
@@ -409,10 +406,10 @@ _CHAR_FIELDS: tuple[tuple[str, _char_get], ...] = (
     ("move", _move),
     ("name", lambda q, c: char_get_name(c)),
     ("next_in_room", _next_in_room),
-    ("plr", lambda q, c: _named_flag(q, PlayerFlag, lambda f: char_plr_flagged(c, f))),
+    ("plr", lambda q, c: _named_flag(q, PlayerFlag, lambda f: has_flag(c, f))),
     ("pos", _pos),
     ("prac", _prac),
-    ("pref", lambda q, c: _named_flag(q, PrefFlag, lambda f: char_prf_flagged(q.g, c, f))),
+    ("pref", lambda q, c: _named_flag(q, PrefFlag, lambda f: has_flag(c, f))),
     ("race", lambda q, c: pc_race_types[c.race]),
     ("room", lambda q, c: uid_text(c.in_room.value + ROOM_ID_BASE if c.in_room is not None else ROOM_ID_BASE)),
     ("rpp", _rpp),
@@ -498,7 +495,7 @@ def _health(q: field_query, o: obj_data) -> str:
     if q.has_arg():
         o.value[VAL_ALL_HEALTH] = max(1, parse_int(q.subfield) + o.value[VAL_ALL_HEALTH])
         if ExtraFlag.BROKEN in o.extra_flags and o.value[VAL_ALL_HEALTH] >= 100:
-            o.extra_flags = o.extra_flags.with_flag(ExtraFlag.BROKEN, False)
+            set_flag(o, ExtraFlag.BROKEN, False)
     return _number(o.value[VAL_ALL_HEALTH])
 
 

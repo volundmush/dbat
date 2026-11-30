@@ -39,10 +39,9 @@ from dbat.consts import (
     OBJ_TRIGGER,
     SL_ZON,
     WLD_TRIGGER,
+    BodyPart,
     ZoneFlag,
     dirs,
-    equipment_types,
-    zone_bits,
 )
 from dbat.db.world.zones import save_zone
 from dbat.dg.dg_scripts import find_trigger
@@ -54,6 +53,7 @@ from dbat.entities.accessors import (
     char_get_sdesc,
 )
 from dbat.entities.character_utils import char_get_name, mob_index_of, mob_proto_of, send_to_char
+from dbat.entities.flags import toggle_flag
 from dbat.entities.objects import obj_index_of, obj_proto_of
 from dbat.entities.room_utils import room_of
 from dbat.entities.zone_utils import zone_get_cmd
@@ -136,9 +136,9 @@ def _ask_wear(g: GameWorld, d: descriptor_data) -> None:
             str_format(
                 "{:>2d}) {:>26.26} {:>2d}) {:>26.26}\r\n",
                 i,
-                equipment_types[i],
+                BodyPart.labels()[i],
                 i + 1,
-                equipment_types[i + 1] if pair else "",
+                BodyPart.labels()[i + 1] if pair else "",
             ),
         )
         if not pair:
@@ -267,7 +267,7 @@ def _describe(g: GameWorld, d: descriptor_data, c: reset_com) -> None:
         )
     elif k == "E":
         text = str_format("{}Equip with {}@y [@c{:d}@n], {}, Max : {:d}, Chance {:d}", then, obj_name(c.arg1), obj_num(c.arg1),
-                          equipment_types[c.arg3], c.arg2, c.arg5)  # fmt: skip
+                          BodyPart.labels()[c.arg3], c.arg2, c.arg5)  # fmt: skip
     elif k == "P":
         text = str_format("{}Put {}@y [@c{:d}@n] in {} [@c{:d}@n], Max : {:d}, % Chance {:d}", then, obj_name(c.arg1), obj_num(c.arg1),
                           obj_name(c.arg3), obj_num(c.arg3), c.arg2, c.arg5)  # fmt: skip
@@ -385,7 +385,7 @@ class zone_editor(olc_session):
 
     def flag_menu(self, g: GameWorld, d: descriptor_data) -> None:
         clear_screen(g, d)
-        olc_list_columns(g, d, zone_bits, ZoneFlag.count(), 1, " ", 2)
+        olc_list_columns(g, d, ZoneFlag.labels(), ZoneFlag.count(), 1, " ", 2)
         write_to_output(
             g,
             d,
@@ -718,7 +718,7 @@ class zone_editor(olc_session):
             else:
                 flag = ZoneFlag.from_bit(n - 1)
                 if flag is not None:
-                    edit.zone_flags ^= flag
+                    toggle_flag(edit, flag)
                 self.settings_changed = True
                 self.flag_menu(g, d)
         elif a in (_MIN_LEVEL, _MAX_LEVEL):

@@ -98,20 +98,17 @@ from dbat.entities.accessors import (
 )
 from dbat.entities.affect import affect_from_char, affect_join, affect_remove, affected_by_spell
 from dbat.entities.character_utils import (
-    char_adm_flagged,
-    char_aff_flagged,
     char_get_ki,
     char_get_level,
     char_is_npc,
-    char_mob_flagged,
     char_set_ki,
     getCurPL,
     getEffMaxPL,
     restore,
     send_to_char,
 )
+from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import char_followers, each_affected, room_people
-from dbat.entities.object_utils import obj_extra_flagged, obj_extra_set
 from dbat.entities.objects import add_unique_id, read_object
 from dbat.entities.relocate import obj_to_char
 from dbat.net.messages import act, act_target
@@ -188,7 +185,7 @@ def _refused(
     # un-sancting mobs by sancting them and waiting for it to fade, for example.
     if char_is_npc(victim) and not affected_by_spell(victim, spellnum):
         for a in af:
-            if char_aff_flagged(victim, a.bitvector):
+            if has_flag(victim, a.bitvector):
                 send_to_char(g, ch, g.config_info.play.NOEFFECT)
                 return True
     # If the victim is already affected by this spell, and the spell does not have an accumulative effect, then fail
@@ -235,7 +232,7 @@ def mag_affects(g: GameWorld, level: int, ch: char_data | None, victim: char_dat
         accum_duration = True
         to_vict = "You feel righteous."
     elif spellnum == SPELL_BLINDNESS:
-        if char_mob_flagged(victim, MobFlag.NOBLIND):
+        if has_flag(victim, MobFlag.NOBLIND):
             send_to_char(g, ch, "You fail.\r\n")
             return
         af[0].location = APPLY_ACCURACY
@@ -331,7 +328,7 @@ def mag_affects(g: GameWorld, level: int, ch: char_data | None, victim: char_dat
     elif spellnum in (SPELL_SLEEP, SPELL_HAYASA):
         if not g.config_info.play.pk_allowed and not char_is_npc(ch) and not char_is_npc(victim):
             return
-        if char_mob_flagged(victim, MobFlag.NOSLEEP):
+        if has_flag(victim, MobFlag.NOSLEEP):
             return
         af[0].duration = 4 + level // 4
         af[0].bitvector = AffFlag.SLEEP
@@ -390,18 +387,18 @@ def mag_groups(g: GameWorld, level: int, ch: char_data | None, spellnum: int) ->
     """Group spells affect everyone grouped with the caster who is in the room, caster last."""
     if ch is None:
         return
-    if not char_aff_flagged(ch, AffFlag.GROUP):
+    if not has_flag(ch, AffFlag.GROUP):
         return
     k = char_get_master(g, ch) or ch
     for tch in char_followers(g, k):
         if char_get_in_room(tch) != char_get_in_room(ch):
             continue
-        if not char_aff_flagged(tch, AffFlag.GROUP):
+        if not has_flag(tch, AffFlag.GROUP):
             continue
         if ch is tch:
             continue
         _perform_mag_groups(g, level, ch, tch, spellnum)
-    if k is not ch and char_aff_flagged(k, AffFlag.GROUP):
+    if k is not ch and has_flag(k, AffFlag.GROUP):
         _perform_mag_groups(g, level, ch, k, spellnum)
     _perform_mag_groups(g, level, ch, ch, spellnum)
 
@@ -433,11 +430,11 @@ def mag_areas(g: GameWorld, level: int, ch: char_data | None, spellnum: int) -> 
         # NPCs)
         if tch is ch:
             continue
-        if char_adm_flagged(tch, AdminFlag.NODAMAGE):
+        if has_flag(tch, AdminFlag.NODAMAGE):
             continue
         if not g.config_info.play.pk_allowed and not char_is_npc(ch) and not char_is_npc(tch):
             continue
-        if not char_is_npc(ch) and char_is_npc(tch) and char_aff_flagged(tch, AffFlag.CHARM):
+        if not char_is_npc(ch) and char_is_npc(tch) and has_flag(tch, AffFlag.CHARM):
             continue
         # Doesn't matter if they die here so we don't check. -gg 6/24/98
         mag_damage(level, ch, tch, spellnum)
@@ -458,7 +455,7 @@ def mag_points(g: GameWorld, level: int, ch: char_data | None, victim: char_data
     elif spellnum == SPELL_HEAL:
         healing = 100 + dice(g, 3, 8)
         send_to_char(g, victim, "A warm feeling floods your body.\r\n")
-        if char_aff_flagged(nn(ch), AffFlag.CDEATH):
+        if has_flag(nn(ch), AffFlag.CDEATH):
             send_to_char(g, nn(ch), "Your nerves settle slightly\r\n")
     elif spellnum == SPELL_SENSU:
         if char_get_conditions(g, victim, HUNGER) > -1:
@@ -517,14 +514,14 @@ def mag_alter_objs(g: GameWorld, level: int, ch: char_data | None, obj: obj_data
         return
 
     if spellnum == SPELL_BLESS:
-        if not obj_extra_flagged(obj, ExtraFlag.BLESS) and obj_get_weight(obj) <= 5 * level:
-            obj_extra_set(obj, ExtraFlag.BLESS, True)
+        if not has_flag(obj, ExtraFlag.BLESS) and obj_get_weight(obj) <= 5 * level:
+            set_flag(obj, ExtraFlag.BLESS, True)
             to_char = "$p glows briefly."
     elif spellnum == SPELL_INVISIBLE:
         # quirk: reads extra_flag.invisible alone, meant extra_flag.noinvis or extra_flag.invisible: their numbers
         # or-ed as bits, 4 | 5 is 5, so an item that can't be made invisible still can
-        if not obj_extra_flagged(obj, ExtraFlag.INVISIBLE):
-            obj_extra_set(obj, ExtraFlag.INVISIBLE, True)
+        if not has_flag(obj, ExtraFlag.INVISIBLE):
+            set_flag(obj, ExtraFlag.INVISIBLE, True)
             to_char = "$p vanishes."
     elif spellnum == SPELL_POISON:
         if obj_get_type_flag(obj) in (ITEM_DRINKCON, ITEM_FOUNTAIN, ITEM_FOOD) and not obj_get_value(
@@ -533,8 +530,8 @@ def mag_alter_objs(g: GameWorld, level: int, ch: char_data | None, obj: obj_data
             obj_set_value(obj, VAL_FOOD_POISON, 1)
             to_char = "$p steams briefly."
     elif spellnum == SPELL_REMOVE_CURSE:
-        if obj_extra_flagged(obj, ExtraFlag.NODROP):
-            obj_extra_set(obj, ExtraFlag.NODROP, False)
+        if has_flag(obj, ExtraFlag.NODROP):
+            set_flag(obj, ExtraFlag.NODROP, False)
             if obj_get_type_flag(obj) == ITEM_WEAPON:
                 obj_set_value(obj, VAL_WEAPON_DAMSIZE, obj_get_value(obj, VAL_WEAPON_DAMSIZE) + 1)
             to_char = "$p briefly glows blue."
@@ -641,7 +638,7 @@ def mag_affectsv(g: GameWorld, level: int, ch: char_data | None, victim: char_da
         to_vict = "You are summoned to assist $N!"
         to_room = "$n appears, ready for action."
     elif spellnum == SPELL_FLARE:
-        if char_mob_flagged(victim, MobFlag.NOBLIND):
+        if has_flag(victim, MobFlag.NOBLIND):
             send_to_char(g, ch, "You fail.\r\n")
             return
         af[0].location = APPLY_ACCURACY

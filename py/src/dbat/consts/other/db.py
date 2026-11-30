@@ -1,11 +1,11 @@
-"""Generated from dbat/db.hpp by tools/gen_py_consts.py: don't edit."""
+"""First generated from dbat/db.hpp by tools/gen_py_consts.py, and maintained by hand since:
+the flag families are dbat.flags.GameFlag classes (PYTHON_PORT.md §8.5)."""
 
 from __future__ import annotations
 
 from typing import Final
 
 from dbat.flags import GameFlag
-from dbat.name_table import name_table
 
 __all__ = [
     "ASSEMBLIES_FILE",
@@ -91,7 +91,6 @@ __all__ = [
     "XNAME_FILE",
     "ZON_PREFIX",
     "PindexFlag",
-    "pindex_bits",
 ]
 
 DB_BOOT_WLD: Final = 0
@@ -174,14 +173,6 @@ TIME_FILE: Final = "etc/time"
 AUCTION_FILE: Final = "etc/auction"
 ASSEMBLIES_FILE: Final = "etc/assemblies"
 LEVEL_CONFIG: Final = "etc/levels"
-pindex_bits: Final = name_table(
-    (
-        "DELETED",
-        "NODELETE",
-        "SELFDELETE",
-        "NOWIZLIST",
-    )
-)
 
 
 DISABLED_FILE: Final = "disabled.cmds"

@@ -64,8 +64,6 @@ from dbat.entities.affect import affect_from_char
 from dbat.entities.character_utils import (
     assign_affect,
     can_kill,
-    char_aff_flagged,
-    char_aff_set,
     char_get_level,
     char_get_skill,
     char_is_demon,
@@ -74,8 +72,6 @@ from dbat.entities.character_utils import (
     char_is_kai,
     char_is_mutant,
     char_is_npc,
-    char_mob_flagged,
-    char_plr_flagged,
     decCurKI,
     getCurKI,
     getCurST,
@@ -88,6 +84,7 @@ from dbat.entities.character_utils import (
     reveal_hiding,
     send_to_char,
 )
+from dbat.entities.flags import has_flag, set_flag
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.structs import GameWorld, char_data
 from dbat.systems.class_ import level_exp
@@ -192,7 +189,7 @@ def _focus_buff_on(g: GameWorld, ch: char_data, name: str, b: _focus_buff) -> No
     self = not name
     vict: char_data | None = None
     if self:
-        if char_aff_flagged(ch, b.aff):
+        if has_flag(ch, b.aff):
             send_to_char(g, ch, "{}", b.self_has)
             return
         if not _within_limits(g, ch, ch, b.self_limits):
@@ -204,7 +201,7 @@ def _focus_buff_on(g: GameWorld, ch: char_data, name: str, b: _focus_buff) -> No
         vict = _focus_target(g, ch, name, b.who, b.kill_flag)
         if vict is None:
             return
-        if char_aff_flagged(vict, b.aff):
+        if has_flag(vict, b.aff):
             send_to_char(g, ch, "{}", b.vict_has)
             return
         if not _within_limits(g, ch, vict, b.vict_limits) or not _worth_ki(g, ch, vict):
@@ -231,7 +228,7 @@ def _focus_buff_on(g: GameWorld, ch: char_data, name: str, b: _focus_buff) -> No
     str_, con, intel, agl, wis, spd = b.mods
     if b.pays_first:
         if self and b.self_sets_flag:
-            char_aff_set(ch, b.aff, True)
+            set_flag(ch, b.aff, True)
         decCurKI(g, ch, _focus_cost(g, ch), 0)
         duration = roll_aff_duration(g, char_get_aff_abils_intel(ch), b.duration_add)
         assign_affect(g, target, b.aff, b.skill, duration, str_, con, intel, agl, wis, spd)
@@ -264,8 +261,8 @@ def _kai_learns_from_another(g: GameWorld, ch: char_data, vict: char_data, self:
             or char_get_master(g, ch) is vict
             or char_get_master(g, ch) is char_get_master(g, vict)
         )
-        and char_aff_flagged(ch, AffFlag.GROUP)
-        and char_aff_flagged(vict, AffFlag.GROUP)
+        and has_flag(ch, AffFlag.GROUP)
+        and has_flag(vict, AffFlag.GROUP)
     ) and (
         char_is_kai(ch) and level_exp(ch, char_get_level(ch) + 1) - char_get_exp(ch) > 0 and rand_number(g, 1, 3) == 3
     ):
@@ -317,13 +314,13 @@ def _bless_level(g: GameWorld, ch: char_data, target: char_data, self: bool) -> 
 
 def _blessed(g: GameWorld, ch: char_data, target: char_data, self: bool) -> None:
     _kai_learns_from_another(g, ch, target, self)
-    if char_aff_flagged(target, AffFlag.CURSE):
+    if has_flag(target, AffFlag.CURSE):
         send_to_char(g, target, "Your cursing was nullified!\r\n")
         null_affect(g, target, AffFlag.CURSE)
 
 
 def _cursed(g: GameWorld, ch: char_data, target: char_data, self: bool) -> None:
-    if char_aff_flagged(target, AffFlag.BLESS):
+    if has_flag(target, AffFlag.BLESS):
         send_to_char(g, target, "Your blessing was nullified!\r\n")
         null_affect(g, target, AffFlag.BLESS)
 
@@ -721,13 +718,13 @@ def _yoikominminken(g: GameWorld, ch: char_data, name: str) -> None:
     vict = _focus_target(g, ch, name, "Use Yoikominminken on who?\r\n", 0)
     if vict is None:
         return
-    if char_aff_flagged(vict, AffFlag.SLEEP):
+    if has_flag(vict, AffFlag.SLEEP):
         send_to_char(g, ch, "They already have been put to sleep!\r\n")
         return
-    if char_plr_flagged(vict, PlayerFlag.EYEC):
+    if has_flag(vict, PlayerFlag.EYEC):
         send_to_char(g, ch, "Their eyes are closed!\r\n")
         return
-    if char_aff_flagged(vict, AffFlag.BLIND):
+    if has_flag(vict, AffFlag.BLIND):
         send_to_char(g, ch, "They appear to be blind!\r\n")
         return
     if not _has_ki_for(g, ch, _focus_cost(g, ch), "You do not have enough ki to use Yoikominminken.\r\n"):
@@ -783,8 +780,8 @@ def _yoikominminken(g: GameWorld, ch: char_data, name: str) -> None:
         vict,
     )
     char_set_position(vict, POS_SLEEPING)
-    if char_aff_flagged(vict, AffFlag.FLYING):
-        char_aff_set(vict, AffFlag.FLYING, False)
+    if has_flag(vict, AffFlag.FLYING):
+        set_flag(vict, AffFlag.FLYING, False)
         char_set_altitude(vict, 0)
 
 
@@ -879,7 +876,7 @@ def _cure(g: GameWorld, ch: char_data, name: str) -> None:
         if vict is None:
             return
     target = ch if self else nn(vict)
-    if not char_aff_flagged(target, AffFlag.POISON):
+    if not has_flag(target, AffFlag.POISON):
         send_to_char(g, ch, "You are not poisoned!\r\n" if self else "They are not poisoned!\r\n")
         return
     if not _has_ki_for(g, ch, _focus_cost(g, ch), "You do not have enough ki to cure.\r\n"):
@@ -946,10 +943,10 @@ def _poison(g: GameWorld, ch: char_data, name: str) -> None:
     vict = _focus_target(g, ch, name, "Poison who?\r\n", 0)
     if vict is None:
         return
-    if char_is_npc(vict) and char_mob_flagged(vict, MobFlag.NOPOISON):
+    if char_is_npc(vict) and has_flag(vict, MobFlag.NOPOISON):
         send_to_char(g, ch, "You get the feeling that this being is immune to poison.\r\n")
         return
-    if char_aff_flagged(vict, AffFlag.POISON):
+    if has_flag(vict, AffFlag.POISON):
         send_to_char(g, ch, "They already have been poisoned!\r\n")
         return
     if not _has_ki_for(g, ch, _focus_cost(g, ch), "You do not have enough ki to poison.\r\n"):
@@ -1033,10 +1030,10 @@ def do_focus(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if not arg:
         send_to_char(g, ch, "Yes but what do you want to focus?\r\n")
         return
-    if char_plr_flagged(ch, PlayerFlag.HEALT):
+    if has_flag(ch, PlayerFlag.HEALT):
         send_to_char(g, ch, "You are inside a healing tank!\r\n")
         return
-    if char_aff_flagged(ch, AffFlag.CURSE):
+    if has_flag(ch, AffFlag.CURSE):
         send_to_char(g, ch, "You are cursed and can't focus!\r\n")
         return
     focus = next((f for word, f in _FOCUSES if word == arg), None)

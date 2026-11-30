@@ -35,11 +35,9 @@ from dbat.entities.character_utils import (
     can_grav,
     can_kill,
     chance_to_hit,
-    char_aff_flagged,
     char_get_skill,
     char_get_skills_perf,
     char_is_npc,
-    char_mob_flagged,
     check_points,
     check_skill,
     getCurPL,
@@ -55,6 +53,7 @@ from dbat.entities.character_utils import (
     playing_song,
     send_to_char,
 )
+from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_get_dmg, room_set_dmg
 from dbat.net.messages import act, act_msgs, act_target, act_triple, send_to_room
 from dbat.structs import GameWorld, char_data, obj_data
@@ -370,7 +369,7 @@ def _shoot_once(s: ki_shot, prob: int, perc: int, pry: int, blk: int, dge: int, 
         if (
             atk.parry.to_char
             and pry > rand_number(g, 1, 140)
-            and (not char_is_npc(vict) or not char_mob_flagged(vict, MobFlag.DUMMY))
+            and (not char_is_npc(vict) or not has_flag(vict, MobFlag.DUMMY))
         ):
             ki_act(s, atk.parry)
             if atk.on_parry is not None:
@@ -480,11 +479,7 @@ def _at_victim(s: ki_shot) -> None:
         last = shot == atk.shots
         if shot > 1:
             prob -= prob // 5
-        elif (
-            atk.shots > 1
-            and (char_aff_flagged(vict, AffFlag.SPIRIT) or getCurPL(g, vict) <= 0)
-            and not char_is_npc(vict)
-        ):
+        elif atk.shots > 1 and (has_flag(vict, AffFlag.SPIRIT) or getCurPL(g, vict) <= 0) and not char_is_npc(vict):
             return
         if _shoot(s, prob, perc, pry, blk, dge, last) == ki_outcome.hit and getCurPL(g, vict) <= 0:
             if not last:

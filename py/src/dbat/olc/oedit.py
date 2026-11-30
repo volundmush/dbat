@@ -96,17 +96,14 @@ from dbat.consts import (
     SkillKind,
     WearFlag,
     act_to,
-    affected_bits,
     apply_types,
     armor_type,
     crit_type,
     drinks,
-    extra_bits,
     item_types,
     material_names,
     size_names,
     weapon_type,
-    wear_bits,
 )
 from dbat.db.boards import create_new_board, locate_board, save_board
 from dbat.db.world.objects import save_objects
@@ -125,9 +122,10 @@ from dbat.entities.accessors import (
     obj_set_user,
 )
 from dbat.entities.affect import affect_checked_specific
-from dbat.entities.character_utils import char_get_level, char_get_name, char_plr_set, send_to_char
+from dbat.entities.character_utils import char_get_level, char_get_name, send_to_char
+from dbat.entities.flags import set_flag, toggle_flag
 from dbat.entities.iterate import each_obj
-from dbat.entities.object_utils import obj_container_flags, obj_extra_toggle, obj_get_sbinfo, obj_wear_toggle
+from dbat.entities.object_utils import obj_container_flags, obj_get_sbinfo
 from dbat.entities.objects import clear_object, obj_assign, obj_get_vnum, obj_make_sbinfo, obj_proto_of
 from dbat.entities.relocate import obj_weight_changed
 from dbat.name_table import type_name
@@ -254,7 +252,7 @@ def _type_menu(g: GameWorld, d: descriptor_data, e: object_editor) -> None:
 
 def _extras_menu(g: GameWorld, d: descriptor_data, e: object_editor) -> None:
     clear_screen(g, d)
-    olc_list_columns(g, d, extra_bits, ExtraFlag.count(), 1, " ", 3)
+    olc_list_columns(g, d, ExtraFlag.labels(), ExtraFlag.count(), 1, " ", 3)
     write_to_output(
         g,
         d,
@@ -267,7 +265,7 @@ def _extras_menu(g: GameWorld, d: descriptor_data, e: object_editor) -> None:
 
 def _wear_menu(g: GameWorld, d: descriptor_data, e: object_editor) -> None:
     clear_screen(g, d)
-    olc_list_columns(g, d, wear_bits, WearFlag.count(), 1, " ", 3)
+    olc_list_columns(g, d, WearFlag.labels(), WearFlag.count(), 1, " ", 3)
     write_to_output(
         g,
         d,
@@ -293,7 +291,9 @@ def _perm_menu(g: GameWorld, d: descriptor_data, e: object_editor) -> None:
         write_to_output(
             g,
             d,
-            str_format("@g{:>2d}@n) {:<20.20}{}", counter, affected_bits[counter], "\r\n" if not columns % 3 else ""),
+            str_format(
+                "@g{:>2d}@n) {:<20.20}{}", counter, AffFlag.labels()[counter], "\r\n" if not columns % 3 else ""
+            ),
         )
     write_to_output(
         g,
@@ -538,7 +538,7 @@ class object_editor(olc_session):
         obj.name = "unfinished object"
         obj.description = "An unfinished object is lying here."
         obj.short_description = "an unfinished object"
-        obj.wear_flags = obj.wear_flags.with_flag(WearFlag.TAKE, True)
+        set_flag(obj, WearFlag.TAKE, True)
         obj.type_flag = ITEM_WORN
         obj.value[VAL_ALL_HEALTH] = 100
         obj.value[VAL_ALL_MAXHEALTH] = 100
@@ -640,7 +640,7 @@ class object_editor(olc_session):
             else:
                 flag = ExtraFlag.from_bit(n - 1)
                 if flag is not None:
-                    obj_extra_toggle(obj, flag)
+                    toggle_flag(obj, flag)
                 _extras_menu(g, d, self)
         elif a == _WEAR:
             if n == 0:
@@ -649,7 +649,7 @@ class object_editor(olc_session):
                 if n < 0 or n > WearFlag.count():
                     write_to_output(g, d, "That's not a valid choice!\r\n")
                 elif (wflag := WearFlag.from_bit(n - 1)) is not None:
-                    obj_wear_toggle(obj, wflag)
+                    toggle_flag(obj, wflag)
                 _wear_menu(g, d, self)
         elif a == _MATERIAL:
             obj.value[7] = _limit(n, 0, NUM_MATERIALS)
@@ -788,11 +788,11 @@ class object_editor(olc_session):
         if proto_vnum is not None:
             copy_proto_script(nn(obj_proto_of(g, proto_vnum)), live)
             assign_triggers(g, live)
-        live.extra_flags = live.extra_flags.with_flag(ExtraFlag.UNIQUE_SAVE, True)
+        set_flag(live, ExtraFlag.UNIQUE_SAVE, True)
         mudlog(g, LOG_CMP, max(ADMLVL_BUILDER, char_get_invis_level(g, ch)), True, "OLC: {} iedit a unique #{:d}", char_get_name(ch),
                raw_or_none(obj_get_vnum(g, live)))  # fmt: skip
         # quirk: without the leaving's log line
-        char_plr_set(ch, PlayerFlag.WRITING, False)
+        set_flag(ch, PlayerFlag.WRITING, False)
         d.connected = CON_PLAYING
         act(g, "$n stops using OLC.", True, ch, None, None, act_target(act_to.room))
         d.olc = None
@@ -1089,8 +1089,8 @@ def start_iedit(g: GameWorld, d: descriptor_data, k: obj_data) -> None:
     ch = nn(d.character)
     editor = object_editor()
     open_session(g, d, editor, "")
-    k.extra_flags = k.extra_flags.with_flag(ExtraFlag.UNIQUE_SAVE, True)
-    char_plr_set(ch, PlayerFlag.WRITING, True)
+    set_flag(k, ExtraFlag.UNIQUE_SAVE, True)
+    set_flag(ch, PlayerFlag.WRITING, True)
     copy_object(g, editor.obj, k)
     editor.obj.script = None
     editor.individual = True

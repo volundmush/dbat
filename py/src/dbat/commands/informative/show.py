@@ -153,8 +153,6 @@ from dbat.entities.accessors import (
 )
 from dbat.entities.affect import affected_by_spell
 from dbat.entities.character_utils import (
-    char_adm_flagged,
-    char_aff_flagged,
     char_can_see,
     char_can_see_in_dark,
     char_can_see_obj,
@@ -182,9 +180,6 @@ from dbat.entities.character_utils import (
     char_is_transformed,
     char_is_truffle,
     char_mafe,
-    char_mob_flagged,
-    char_plr_flagged,
-    char_prf_flagged,
     clampHealth,
     get_i_name,
     getCurPL,
@@ -197,11 +192,12 @@ from dbat.entities.character_utils import (
     obj_shortdesc_for,
     send_to_char,
 )
+from dbat.entities.flags import has_flag
 from dbat.entities.iterate import char_inventory, char_list, char_list_from, obj_contents, obj_list, obj_list_from
-from dbat.entities.object_utils import obj_extra_flagged, obj_get_sbinfo, obj_is_corpse, obj_val_flagged
+from dbat.entities.object_utils import obj_get_sbinfo, obj_is_corpse
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import obj_get_posted_to
-from dbat.entities.room_utils import room_flagged, room_is_dark, room_sect
+from dbat.entities.room_utils import room_is_dark, room_of, room_sect
 from dbat.net.messages import act, act_target
 from dbat.registry import id_list
 from dbat.structs import GameWorld, char_data, obj_data, obj_vnum, room_vnum
@@ -342,9 +338,7 @@ def show_obj_to_char(g: GameWorld, obj: obj_data, ch: char_data, mode: int) -> N
         spotted = True
     _sw2 = mode
     if _sw2 == SHOW_OBJ_LONG:
-        if obj_get_description(obj).startswith(".") and (
-            char_is_npc(ch) or not char_prf_flagged(g, ch, PrefFlag.HOLYLIGHT)
-        ):
+        if obj_get_description(obj).startswith(".") and (char_is_npc(ch) or not has_flag(ch, PrefFlag.HOLYLIGHT)):
             return
         if obj_get_type_flag(obj) == ITEM_VEHICLE and char_get_in_room(ch) == room_vnum(obj_get_value(obj, 0)):
             return
@@ -353,12 +347,12 @@ def show_obj_to_char(g: GameWorld, obj: obj_data, ch: char_data, mode: int) -> N
         if obj_get_sitting(g, obj) and char_get_admlevel(ch) >= 1:
             send_to_char(g, ch, "@D(@YBeing Used@D)@w")
         if obj_get_type_flag(obj) == ITEM_PLANT and (
-            room_flagged(g, obj_get_in_room(obj), RoomFlag.GARDEN1)
-            or room_flagged(g, obj_get_in_room(obj), RoomFlag.GARDEN2)
+            has_flag(room_of(g, obj_get_in_room(obj)), RoomFlag.GARDEN1)
+            or has_flag(room_of(g, obj_get_in_room(obj)), RoomFlag.GARDEN2)
         ):
             _see_plant(g, obj, ch)
             return
-        if obj_extra_flagged(obj, ExtraFlag.BURIED):
+        if has_flag(obj, ExtraFlag.BURIED):
             bury = ""
             if not obj_is_corpse(obj):
                 if obj_get_weight(obj) < 10:
@@ -392,7 +386,7 @@ def show_obj_to_char(g: GameWorld, obj: obj_data, ch: char_data, mode: int) -> N
             )
         else:
             send_to_char(g, ch, "@w")
-            if not char_is_npc(ch) and char_prf_flagged(g, ch, PrefFlag.ROOMFLAGS):
+            if not char_is_npc(ch) and has_flag(ch, PrefFlag.ROOMFLAGS):
                 if obj_get_posted_to(g, obj) is None:
                     send_to_char(g, ch, "@D[@G{:d}@D]@w ", raw_or_none(obj_get_vnum(g, obj)))
                     if obj_get_script(obj) and obj_get_proto_script(obj):
@@ -407,24 +401,24 @@ def show_obj_to_char(g: GameWorld, obj: obj_data, ch: char_data, mode: int) -> N
                     return
                 send_to_char(g, ch, "{}@w, has been posted here.@n", obj_get_short_description(obj))
             else:
-                if not obj_extra_flagged(obj, ExtraFlag.BURIED):
+                if not has_flag(obj, ExtraFlag.BURIED):
                     send_to_char(g, ch, "{}@n", obj_get_description(obj))
             if obj_get_type_flag(obj) == ITEM_VEHICLE:
-                if not obj_val_flagged(obj, ContainerFlag.CLOSED) and opt_gt(obj_get_vnum(g, obj), obj_vnum(19199)):
+                if not has_flag(obj, ContainerFlag.CLOSED) and opt_gt(obj_get_vnum(g, obj), obj_vnum(19199)):
                     send_to_char(g, ch, "\r\n@c...its outer hatch is open@n")
-                elif not obj_val_flagged(obj, ContainerFlag.CLOSED) and opt_le(obj_get_vnum(g, obj), obj_vnum(19199)):
+                elif not has_flag(obj, ContainerFlag.CLOSED) and opt_le(obj_get_vnum(g, obj), obj_vnum(19199)):
                     send_to_char(g, ch, "\r\n@c...its door is open@n")
             if obj_get_type_flag(obj) == ITEM_CONTAINER and not obj_is_corpse(obj):
-                if not obj_val_flagged(obj, ContainerFlag.CLOSED) and not obj_extra_flagged(obj, ExtraFlag.SHEATH):
+                if not has_flag(obj, ContainerFlag.CLOSED) and not has_flag(obj, ExtraFlag.SHEATH):
                     send_to_char(g, ch, ". @D[@G-open-@D]@n")
-                elif not obj_extra_flagged(obj, ExtraFlag.SHEATH):
+                elif not has_flag(obj, ExtraFlag.SHEATH):
                     send_to_char(g, ch, ". @D[@rclosed@D]@n")
             if obj_get_type_flag(obj) == ITEM_HATCH:
-                if not obj_val_flagged(obj, ContainerFlag.CLOSED):
+                if not has_flag(obj, ContainerFlag.CLOSED):
                     send_to_char(g, ch, ", it is open")
-                elif obj_val_flagged(obj, ContainerFlag.CLOSED):
+                elif has_flag(obj, ContainerFlag.CLOSED):
                     send_to_char(g, ch, ", it is closed")
-                if obj_val_flagged(obj, ContainerFlag.LOCKED):
+                if has_flag(obj, ContainerFlag.LOCKED):
                     send_to_char(g, ch, " and locked@n")
                 else:
                     send_to_char(g, ch, "@n")
@@ -432,11 +426,11 @@ def show_obj_to_char(g: GameWorld, obj: obj_data, ch: char_data, mode: int) -> N
                 if obj_get_value(obj, VAL_FOOD_FOODVAL) < obj_get_foob(obj):
                     send_to_char(g, ch, ", and it has been ate on@n")
     elif _sw2 == SHOW_OBJ_SHORT:
-        if not char_is_npc(ch) and char_prf_flagged(g, ch, PrefFlag.ROOMFLAGS):
+        if not char_is_npc(ch) and has_flag(ch, PrefFlag.ROOMFLAGS):
             send_to_char(g, ch, "[{:d}] ", raw_or_none(obj_get_vnum(g, obj)))
             if obj_get_script(obj) and obj_get_proto_script(obj):
                 send_to_char(g, ch, "[T{:d}] ", obj_get_proto_script(obj)[0])
-        if char_prf_flagged(g, ch, PrefFlag.IHEALTH):
+        if has_flag(ch, PrefFlag.IHEALTH):
             send_to_char(
                 g, ch, "@D<@gH@D: @C{:d}@D>@w {}", obj_get_value(obj, VAL_ALL_HEALTH), obj_get_short_description(obj)
             )
@@ -467,9 +461,9 @@ def show_obj_to_char(g: GameWorld, obj: obj_data, ch: char_data, mode: int) -> N
             send_to_char(g, ch, " @D[@bInk Remaining@D: @w{:d}@D]@n", obj_get_value(obj, 6))
         if obj_get_vnum(g, obj) == obj_vnum(3423):
             send_to_char(g, ch, " @D[@B{:d}@D/@B24 Inks@D]@n", obj_get_value(obj, 6))
-        if obj_extra_flagged(obj, ExtraFlag.THROW):
+        if has_flag(obj, ExtraFlag.THROW):
             send_to_char(g, ch, " @D[@RThrow Only@D]@n")
-        if obj_get_type_flag(obj) == ITEM_PLANT and not obj_extra_flagged(obj, ExtraFlag.MATURE):
+        if obj_get_type_flag(obj) == ITEM_PLANT and not has_flag(obj, ExtraFlag.MATURE):
             if obj_get_value(obj, VAL_WATERLEVEL) < -9:
                 send_to_char(g, ch, "@D[@RDead@D]@n")
             else:
@@ -489,11 +483,11 @@ def show_obj_to_char(g: GameWorld, obj: obj_data, ch: char_data, mode: int) -> N
                 elif _sw4 == 6:
                     send_to_char(g, ch, "@D[@gHarvest@D]@n")
         if obj_get_type_flag(obj) == ITEM_CONTAINER and not obj_is_corpse(obj):
-            if not obj_val_flagged(obj, ContainerFlag.CLOSED) and not obj_extra_flagged(obj, ExtraFlag.SHEATH):
+            if not has_flag(obj, ContainerFlag.CLOSED) and not has_flag(obj, ExtraFlag.SHEATH):
                 send_to_char(g, ch, " @D[@G-open-@D]@n")
-            elif not obj_extra_flagged(obj, ExtraFlag.SHEATH):
+            elif not has_flag(obj, ExtraFlag.SHEATH):
                 send_to_char(g, ch, " @D[@rclosed@D]@n")
-        if obj_extra_flagged(obj, ExtraFlag.DUPLICATE):
+        if has_flag(obj, ExtraFlag.DUPLICATE):
             send_to_char(g, ch, " @D[@YDuplicate@D]@n")
     elif _sw2 == SHOW_OBJ_ACTION:
         _sw5 = obj_get_type_flag(obj)
@@ -644,34 +638,34 @@ def show_obj_to_char(g: GameWorld, obj: obj_data, ch: char_data, mode: int) -> N
 
 def show_obj_modifiers(g: GameWorld, obj: obj_data, ch: char_data) -> bool:
     found = False
-    if obj_extra_flagged(obj, ExtraFlag.INVISIBLE):
+    if has_flag(obj, ExtraFlag.INVISIBLE):
         send_to_char(g, ch, " (invisible)")
         found = True
-    if obj_extra_flagged(obj, ExtraFlag.BLESS) and char_aff_flagged(ch, AffFlag.DETECT_ALIGN):
+    if has_flag(obj, ExtraFlag.BLESS) and has_flag(ch, AffFlag.DETECT_ALIGN):
         send_to_char(g, ch, " ..It glows blue!")
         found = True
-    if obj_extra_flagged(obj, ExtraFlag.MAGIC) and char_aff_flagged(ch, AffFlag.DETECT_MAGIC):
+    if has_flag(obj, ExtraFlag.MAGIC) and has_flag(ch, AffFlag.DETECT_MAGIC):
         send_to_char(g, ch, " ..It glows yellow!")
         found = True
-    if obj_extra_flagged(obj, ExtraFlag.GLOW):
+    if has_flag(obj, ExtraFlag.GLOW):
         send_to_char(g, ch, " @D(@GGlowing@D)@n")
         found = True
-    if obj_extra_flagged(obj, ExtraFlag.HOT):
+    if has_flag(obj, ExtraFlag.HOT):
         send_to_char(g, ch, " @D(@RHOT@D)@n")
         found = True
-    if obj_extra_flagged(obj, ExtraFlag.HUM):
+    if has_flag(obj, ExtraFlag.HUM):
         send_to_char(g, ch, " @D(@RHumming@D)@n")
         found = True
-    if obj_extra_flagged(obj, ExtraFlag.SLOT2):
-        if obj_extra_flagged(obj, ExtraFlag.SLOT_ONE) and not obj_extra_flagged(obj, ExtraFlag.SLOTS_FILLED):
+    if has_flag(obj, ExtraFlag.SLOT2):
+        if has_flag(obj, ExtraFlag.SLOT_ONE) and not has_flag(obj, ExtraFlag.SLOTS_FILLED):
             send_to_char(g, ch, " @D[@m1/2 Tokens@D]@n")
-        elif obj_extra_flagged(obj, ExtraFlag.SLOTS_FILLED):
+        elif has_flag(obj, ExtraFlag.SLOTS_FILLED):
             send_to_char(g, ch, " @D[@m2/2 Tokens@D]@n")
         else:
             send_to_char(g, ch, " @D[@m0/2 Tokens@D]@n")
         found = True
-    if obj_extra_flagged(obj, ExtraFlag.SLOT1):
-        if obj_extra_flagged(obj, ExtraFlag.SLOTS_FILLED):
+    if has_flag(obj, ExtraFlag.SLOT1):
+        if has_flag(obj, ExtraFlag.SLOTS_FILLED):
             send_to_char(g, ch, " @D[@m1/1 Tokens@D]@n")
         else:
             send_to_char(g, ch, " @D[@m0/1 Tokens@D]@n")
@@ -680,11 +674,11 @@ def show_obj_modifiers(g: GameWorld, obj: obj_data, ch: char_data) -> bool:
         num = (obj_get_distance(obj) * 20) + rand_number(g, 1, 5)
         send_to_char(g, ch, " {:d} meters away", num)
         found = True
-    if obj_extra_flagged(obj, ExtraFlag.CUSTOM):
+    if has_flag(obj, ExtraFlag.CUSTOM):
         send_to_char(g, ch, " @D(@YCUSTOM@D)@n")
-    if obj_extra_flagged(obj, ExtraFlag.RESTRING):
+    if has_flag(obj, ExtraFlag.RESTRING):
         send_to_char(g, ch, " @D(@R{}@D)@n", (obj_get_name(obj) if char_get_admlevel(ch) > 0 else "*"))
-    if obj_extra_flagged(obj, ExtraFlag.BROKEN):
+    if has_flag(obj, ExtraFlag.BROKEN):
         if (
             obj_get_value(obj, VAL_ALL_MATERIAL) == MATERIAL_STEEL
             or obj_get_value(obj, VAL_ALL_MATERIAL) == MATERIAL_MITHRIL
@@ -712,7 +706,7 @@ def show_obj_modifiers(g: GameWorld, obj: obj_data, ch: char_data) -> bool:
                     g,
                     ch,
                     "\n...{}{} has been posted to it.",
-                    (dvnum if char_prf_flagged(g, ch, PrefFlag.ROOMFLAGS) else ""),
+                    (dvnum if has_flag(ch, PrefFlag.ROOMFLAGS) else ""),
                     obj_get_short_description(nn(obj2)),
                 )
         found = True
@@ -736,16 +730,16 @@ def list_obj_to_char(g: GameWorld, list_: id_list, ch: char_data, mode: int, sho
                     (str_eq_nocase(obj_get_short_description(j), obj_get_short_description(i))
                      and str_eq_nocase(obj_get_description(j), obj_get_description(i)))
                     and obj_get_item_number(j) == obj_get_item_number(i)
-                    and ((obj_extra_flagged(j, ExtraFlag.BROKEN) and obj_extra_flagged(i, ExtraFlag.BROKEN))
-                         or (not obj_extra_flagged(j, ExtraFlag.BROKEN) and not obj_extra_flagged(i, ExtraFlag.BROKEN)))
+                    and ((has_flag(j, ExtraFlag.BROKEN) and has_flag(i, ExtraFlag.BROKEN))
+                         or (not has_flag(j, ExtraFlag.BROKEN) and not has_flag(i, ExtraFlag.BROKEN)))
                     and (obj_get_sitting(g, j) is None and obj_get_sitting(g, i) is None)
                     and obj_get_value(j, 6) == obj_get_value(i, 6)
                     and ((obj_get_type_flag(j) != ITEM_PLANT and obj_get_type_flag(i) != ITEM_PLANT)
                          or (obj_get_type_flag(j) == ITEM_PLANT and obj_get_type_flag(i) == ITEM_PLANT
                              and obj_get_value(j, VAL_MATURITY) == obj_get_value(i, VAL_MATURITY)
                              and obj_get_value(j, VAL_WATERLEVEL) == obj_get_value(i, VAL_WATERLEVEL)))
-                    and ((not obj_extra_flagged(j, ExtraFlag.DUPLICATE) and not obj_extra_flagged(i, ExtraFlag.DUPLICATE))
-                         or (obj_extra_flagged(j, ExtraFlag.DUPLICATE) and obj_extra_flagged(i, ExtraFlag.DUPLICATE)))
+                    and ((not has_flag(j, ExtraFlag.DUPLICATE) and not has_flag(i, ExtraFlag.DUPLICATE))
+                         or (has_flag(j, ExtraFlag.DUPLICATE) and has_flag(i, ExtraFlag.DUPLICATE)))
                     and (obj_get_posttype(j) == 0 and obj_get_posttype(i) == 0)
                     and (obj_get_fellow_wall(g, j) is None and obj_get_fellow_wall(g, i) is None)
                     and ((obj_get_value(j, 0) == obj_get_value(i, 0) and obj_get_vnum(g, j) == obj_vnum(255)
@@ -763,7 +757,7 @@ def list_obj_to_char(g: GameWorld, list_: id_list, ch: char_data, mode: int, sho
                         d = j
         if (char_can_see_obj(g, ch, d) and ((not obj_get_description(d).startswith(".")
                                              and not obj_get_short_description(d).startswith("."))
-                                            or char_prf_flagged(g, ch, PrefFlag.HOLYLIGHT))) or obj_get_type_flag(d) == ITEM_LIGHT:  # fmt: skip
+                                            or has_flag(ch, PrefFlag.HOLYLIGHT))) or obj_get_type_flag(d) == ITEM_LIGHT:  # fmt: skip
             if num > 1:
                 send_to_char(g, ch, "@D(@Rx@Y{:>2d}@D)@n ", num)
             show_obj_to_char(g, d, ch, mode)
@@ -831,13 +825,13 @@ def look_at_char(g: GameWorld, i: char_data, ch: char_data) -> None:
         return
     if char_get_ddesc(i):
         send_to_char(g, ch, "{}", char_get_ddesc(i))
-    if not char_mob_flagged(i, MobFlag.JUSTDESC):
+    if not has_flag(i, MobFlag.JUSTDESC):
         from dbat.commands.informative.look import bringdesc
 
         bringdesc(g, ch, i)
     send_to_char(g, ch, "\r\n")
     if not char_is_npc(i):
-        if char_get_limb_condition(i, (1) - 1) >= 50 and not char_plr_flagged(i, PlayerFlag.CRARM):
+        if char_get_limb_condition(i, (1) - 1) >= 50 and not has_flag(i, PlayerFlag.CRARM):
             send_to_char(
                 g,
                 ch,
@@ -846,7 +840,7 @@ def look_at_char(g: GameWorld, i: char_data, ch: char_data) -> None:
                 "%",
                 "%",
             )
-        elif char_get_limb_condition(i, (1) - 1) > 0 and not char_plr_flagged(i, PlayerFlag.CRARM):
+        elif char_get_limb_condition(i, (1) - 1) > 0 and not has_flag(i, PlayerFlag.CRARM):
             send_to_char(
                 g,
                 ch,
@@ -855,7 +849,7 @@ def look_at_char(g: GameWorld, i: char_data, ch: char_data) -> None:
                 "%",
                 "%",
             )
-        elif char_get_limb_condition(i, (1) - 1) > 0 and char_plr_flagged(i, PlayerFlag.CRARM):
+        elif char_get_limb_condition(i, (1) - 1) > 0 and has_flag(i, PlayerFlag.CRARM):
             send_to_char(
                 g,
                 ch,
@@ -866,7 +860,7 @@ def look_at_char(g: GameWorld, i: char_data, ch: char_data) -> None:
             )
         elif char_get_limb_condition(i, (1) - 1) <= 0:
             send_to_char(g, ch, "            @D[@cRight Arm   @D: @rMissing.            @D]@n\r\n")
-        if char_get_limb_condition(i, (2) - 1) >= 50 and not char_plr_flagged(i, PlayerFlag.CLARM):
+        if char_get_limb_condition(i, (2) - 1) >= 50 and not has_flag(i, PlayerFlag.CLARM):
             send_to_char(
                 g,
                 ch,
@@ -875,7 +869,7 @@ def look_at_char(g: GameWorld, i: char_data, ch: char_data) -> None:
                 "%",
                 "%",
             )
-        elif char_get_limb_condition(i, (2) - 1) > 0 and not char_plr_flagged(i, PlayerFlag.CLARM):
+        elif char_get_limb_condition(i, (2) - 1) > 0 and not has_flag(i, PlayerFlag.CLARM):
             send_to_char(
                 g,
                 ch,
@@ -884,7 +878,7 @@ def look_at_char(g: GameWorld, i: char_data, ch: char_data) -> None:
                 "%",
                 "%",
             )
-        elif char_get_limb_condition(i, (2) - 1) > 0 and char_plr_flagged(i, PlayerFlag.CLARM):
+        elif char_get_limb_condition(i, (2) - 1) > 0 and has_flag(i, PlayerFlag.CLARM):
             send_to_char(
                 g,
                 ch,
@@ -895,7 +889,7 @@ def look_at_char(g: GameWorld, i: char_data, ch: char_data) -> None:
             )
         elif char_get_limb_condition(i, (2) - 1) <= 0:
             send_to_char(g, ch, "            @D[@cLeft Arm    @D: @rMissing.            @D]@n\r\n")
-        if char_get_limb_condition(i, (3) - 1) >= 50 and not char_plr_flagged(i, PlayerFlag.CLARM):
+        if char_get_limb_condition(i, (3) - 1) >= 50 and not has_flag(i, PlayerFlag.CLARM):
             send_to_char(
                 g,
                 ch,
@@ -904,7 +898,7 @@ def look_at_char(g: GameWorld, i: char_data, ch: char_data) -> None:
                 "%",
                 "%",
             )
-        elif char_get_limb_condition(i, (3) - 1) > 0 and not char_plr_flagged(i, PlayerFlag.CRLEG):
+        elif char_get_limb_condition(i, (3) - 1) > 0 and not has_flag(i, PlayerFlag.CRLEG):
             send_to_char(
                 g,
                 ch,
@@ -913,7 +907,7 @@ def look_at_char(g: GameWorld, i: char_data, ch: char_data) -> None:
                 "%",
                 "%",
             )
-        elif char_get_limb_condition(i, (3) - 1) > 0 and char_plr_flagged(i, PlayerFlag.CRLEG):
+        elif char_get_limb_condition(i, (3) - 1) > 0 and has_flag(i, PlayerFlag.CRLEG):
             send_to_char(
                 g,
                 ch,
@@ -924,7 +918,7 @@ def look_at_char(g: GameWorld, i: char_data, ch: char_data) -> None:
             )
         elif char_get_limb_condition(i, (3) - 1) <= 0:
             send_to_char(g, ch, "            @D[@cRight Leg   @D: @rMissing.            @D]@n\r\n")
-        if char_get_limb_condition(i, (4) - 1) >= 50 and not char_plr_flagged(i, PlayerFlag.CLLEG):
+        if char_get_limb_condition(i, (4) - 1) >= 50 and not has_flag(i, PlayerFlag.CLLEG):
             send_to_char(
                 g,
                 ch,
@@ -933,7 +927,7 @@ def look_at_char(g: GameWorld, i: char_data, ch: char_data) -> None:
                 "%",
                 "%",
             )
-        elif char_get_limb_condition(i, (4) - 1) > 0 and not char_plr_flagged(i, PlayerFlag.CLLEG):
+        elif char_get_limb_condition(i, (4) - 1) > 0 and not has_flag(i, PlayerFlag.CLLEG):
             send_to_char(
                 g,
                 ch,
@@ -942,7 +936,7 @@ def look_at_char(g: GameWorld, i: char_data, ch: char_data) -> None:
                 "%",
                 "%",
             )
-        elif char_get_limb_condition(i, (4) - 1) > 0 and char_plr_flagged(i, PlayerFlag.CLLEG):
+        elif char_get_limb_condition(i, (4) - 1) > 0 and has_flag(i, PlayerFlag.CLLEG):
             send_to_char(
                 g,
                 ch,
@@ -953,23 +947,23 @@ def look_at_char(g: GameWorld, i: char_data, ch: char_data) -> None:
             )
         elif char_get_limb_condition(i, (4) - 1) <= 0:
             send_to_char(g, ch, "            @D[@cLeft Leg    @D: @rMissing.             @D]@n\r\n")
-        if char_plr_flagged(i, PlayerFlag.HEAD):
+        if has_flag(i, PlayerFlag.HEAD):
             send_to_char(g, ch, "            @D[@cHead        @D: @GHas.                 @D]@n\r\n")
-        if not char_plr_flagged(i, PlayerFlag.HEAD):
+        if not has_flag(i, PlayerFlag.HEAD):
             send_to_char(g, ch, "            @D[@cHead        @D: @rMissing.             @D]@n\r\n")
-        if (
-            (char_is_saiyan(i) or char_is_halfbreed(i)) and char_plr_flagged(i, PlayerFlag.STAIL)
-        ) and not char_plr_flagged(i, PlayerFlag.TAILHIDE):
+        if ((char_is_saiyan(i) or char_is_halfbreed(i)) and has_flag(i, PlayerFlag.STAIL)) and not has_flag(
+            i, PlayerFlag.TAILHIDE
+        ):
             send_to_char(g, ch, "            @D[@cTail        @D: @GHas.                 @D]@n\r\n")
         if (
             (char_is_saiyan(i) or char_is_halfbreed(i))
-            and (not char_plr_flagged(i, PlayerFlag.STAIL))
-            and (not char_plr_flagged(i, PlayerFlag.TAILHIDE))
+            and (not has_flag(i, PlayerFlag.STAIL))
+            and (not has_flag(i, PlayerFlag.TAILHIDE))
         ):
             send_to_char(g, ch, "            @D[@cTail        @D: @rMissing.             @D]@n\r\n")
-        if (char_is_icer(i) or char_is_bio(i)) and char_plr_flagged(i, PlayerFlag.TAIL):
+        if (char_is_icer(i) or char_is_bio(i)) and has_flag(i, PlayerFlag.TAIL):
             send_to_char(g, ch, "            @D[@cTail        @D: @GHas.                 @D]@n\r\n")
-        if (char_is_icer(i) or char_is_bio(i)) and not char_plr_flagged(i, PlayerFlag.TAIL):
+        if (char_is_icer(i) or char_is_bio(i)) and not has_flag(i, PlayerFlag.TAIL):
             send_to_char(g, ch, "            @D[@cTail        @D: @rMissing.             @D]@n\r\n")
     send_to_char(g, ch, "\r\n")
     if not char_is_npc(i):
@@ -981,7 +975,7 @@ def look_at_char(g: GameWorld, i: char_data, ch: char_data) -> None:
         trans_check(g, ch, i)
         send_to_char(g, ch, "         @D----------------------------------------@n\r\n")
     send_to_char(g, ch, "\r\n")
-    if not char_plr_flagged(i, PlayerFlag.DISGUISED) and (readIntro(ch, i) == 1 and not char_is_npc(i)):
+    if not has_flag(i, PlayerFlag.DISGUISED) and (readIntro(ch, i) == 1 and not char_is_npc(i)):
         if char_get_sex(i) == SEX_NEUTRAL:
             send_to_char(
                 g,
@@ -1030,7 +1024,7 @@ def look_at_char(g: GameWorld, i: char_data, ch: char_data) -> None:
         send_to_char(g, ch, "is {} sized, and\r\n", size_names[get_size(i)])
     if not char_is_npc(i):
         if (
-            not char_plr_flagged(i, PlayerFlag.OOZARU)
+            not has_flag(i, PlayerFlag.OOZARU)
             and (not char_is_icer(i) or not char_is_transformed(i))
             and char_get_genome(i, 0) < 11
         ):
@@ -1042,27 +1036,27 @@ def look_at_char(g: GameWorld, i: char_data, ch: char_data) -> None:
                 char_get_pc_height(g, i),
                 char_get_pc_weight(g, i),
             )
-        elif (char_is_icer(i) and char_plr_flagged(i, PlayerFlag.TRANS1)) or (
-            char_is_icer(i) and char_plr_flagged(i, PlayerFlag.TRANS2)
+        elif (char_is_icer(i) and has_flag(i, PlayerFlag.TRANS1)) or (
+            char_is_icer(i) and has_flag(i, PlayerFlag.TRANS2)
         ):
             num1 = char_get_pc_height(g, i) * 3
             num2 = char_get_pc_weight(g, i) * 4
             send_to_char(
                 g, ch, "is {} sized, about {:d}cm tall,\r\nabout {:d}kg heavy,", size_names[get_size(i)], num1, num2
             )
-        elif char_is_icer(i) and char_plr_flagged(i, PlayerFlag.TRANS3):
+        elif char_is_icer(i) and has_flag(i, PlayerFlag.TRANS3):
             num1 = char_get_pc_height(g, i) * 1.5
             num2 = char_get_pc_weight(g, i) * 2
             send_to_char(
                 g, ch, "is {} sized, about {:d}cm tall,\r\nabout {:d}kg heavy,", size_names[get_size(i)], num1, num2
             )
-        elif char_is_icer(i) and char_plr_flagged(i, PlayerFlag.TRANS4):
+        elif char_is_icer(i) and has_flag(i, PlayerFlag.TRANS4):
             num1 = char_get_pc_height(g, i) * 2
             num2 = char_get_pc_weight(g, i) * 3
             send_to_char(
                 g, ch, "is {} sized, about {:d}cm tall,\r\nabout {:d}kg heavy,", size_names[get_size(i)], num1, num2
             )
-        elif char_plr_flagged(i, PlayerFlag.OOZARU) or char_get_genome(i, 0) == 11:
+        elif has_flag(i, PlayerFlag.OOZARU) or char_get_genome(i, 0) == 11:
             num1 = char_get_pc_height(g, i) * 10
             num2 = char_get_pc_weight(g, i) * 50
             send_to_char(
@@ -1108,9 +1102,9 @@ def look_at_char(g: GameWorld, i: char_data, ch: char_data) -> None:
         if eq is not None and char_can_see_obj(g, ch, eq):
             found = True
         j += 1
-    if found and (not char_is_npc(ch) and not char_prf_flagged(g, ch, PrefFlag.NOEQSEE)):
+    if found and (not char_is_npc(ch) and not has_flag(ch, PrefFlag.NOEQSEE)):
         send_to_char(g, ch, "\r\n")
-        if not char_plr_flagged(i, PlayerFlag.DISGUISED):
+        if not has_flag(i, PlayerFlag.DISGUISED):
             act(g, "$n is using:", False, i, None, ch, act_target(act_to.vict))
         else:
             act(g, "The disguised person is using:", False, i, None, ch, act_target(act_to.vict))
@@ -1119,25 +1113,25 @@ def look_at_char(g: GameWorld, i: char_data, ch: char_data) -> None:
             if eq is not None and char_can_see_obj(g, ch, eq) and (j != WEAR_WIELD1 and j != WEAR_WIELD2):
                 send_to_char(g, ch, "{}", wear_where[j])
                 show_obj_to_char(g, eq, ch, SHOW_OBJ_SHORT)
-                if obj_extra_flagged(eq, ExtraFlag.SHEATH):
+                if has_flag(eq, ExtraFlag.SHEATH):
                     sheath = eq
                     for thing in obj_contents(g, sheath):
                         if thing:
                             send_to_char(g, ch, "@D  ---- @YSheathed@D ----@c> @n")
                             show_obj_to_char(g, thing, ch, SHOW_OBJ_SHORT)
-            elif eq is not None and char_can_see_obj(g, ch, eq) and (not char_plr_flagged(i, PlayerFlag.THANDW)):
+            elif eq is not None and char_can_see_obj(g, ch, eq) and (not has_flag(i, PlayerFlag.THANDW)):
                 send_to_char(g, ch, "{}", wear_where[j])
                 show_obj_to_char(g, eq, ch, SHOW_OBJ_SHORT)
-                if obj_extra_flagged(eq, ExtraFlag.SHEATH):
+                if has_flag(eq, ExtraFlag.SHEATH):
                     sheath = eq
                     for item in obj_contents(g, sheath):
                         if item:
                             send_to_char(g, ch, "@D  ---- @YSheathed@D ----@c> @n")
                             show_obj_to_char(g, item, ch, SHOW_OBJ_SHORT)
-            elif eq is not None and char_can_see_obj(g, ch, eq) and (char_plr_flagged(i, PlayerFlag.THANDW)):
+            elif eq is not None and char_can_see_obj(g, ch, eq) and (has_flag(i, PlayerFlag.THANDW)):
                 send_to_char(g, ch, "@c<@CWielded by B. Hands@c>@n ")
                 show_obj_to_char(g, eq, ch, SHOW_OBJ_SHORT)
-    if ch != i and ((char_get_skill(ch, SKILL_KEEN) and char_aff_flagged(ch, AffFlag.SNEAK)) or char_get_admlevel(ch)):
+    if ch != i and ((char_get_skill(ch, SKILL_KEEN) and has_flag(ch, AffFlag.SNEAK)) or char_get_admlevel(ch)):
         found = False
         act(g, "\r\nYou attempt to peek at $s inventory:", False, i, None, ch, act_target(act_to.vict))
         if char_can_see(g, i, ch):
@@ -1145,7 +1139,7 @@ def look_at_char(g: GameWorld, i: char_data, ch: char_data) -> None:
         if char_get_skill(ch, SKILL_KEEN) > axion_dice(g, 0) and (not char_is_npc(i) or char_get_admlevel(ch) > 1):
             for tmp_obj in char_inventory(g, i):
                 if char_can_see_obj(g, ch, tmp_obj) and (
-                    char_adm_flagged(ch, AdminFlag.SEEINV) or (rand_number(g, 0, 20) < char_get_level(ch))
+                    has_flag(ch, AdminFlag.SEEINV) or (rand_number(g, 0, 20) < char_get_level(ch))
                 ):
                     show_obj_to_char(g, tmp_obj, ch, SHOW_OBJ_SHORT)
                     found = True
@@ -1177,7 +1171,7 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
         "!FIGHTING!",
         " is standing here",
     )
-    if not char_is_npc(ch) and char_prf_flagged(g, ch, PrefFlag.ROOMFLAGS) and char_is_npc(i):
+    if not char_is_npc(ch) and has_flag(ch, PrefFlag.ROOMFLAGS) and char_is_npc(i):
         send_to_char(
             g, ch, "@D[@G{:d}@D]@w {}", raw_or_none(char_get_mob_vnum(g, i)), ("[TRIG] " if char_get_script(i) else "")
         )
@@ -1215,15 +1209,15 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
         if opt_gt(char_get_listenroom(i), room_vnum(0)):
             eaves = str_format("@w...$e is spying on everything to the @c{}@w.", dirs[char_get_eavesdir(i)])
             act(g, eaves, True, i, None, ch, act_target(act_to.vict))
-        if char_aff_flagged(i, AffFlag.FLYING) and char_get_altitude(i) == 1:
+        if has_flag(i, AffFlag.FLYING) and char_get_altitude(i) == 1:
             act(g, "...$e is in the air!", False, i, None, ch, act_target(act_to.vict))
-        if char_aff_flagged(i, AffFlag.FLYING) and char_get_altitude(i) == 2:
+        if has_flag(i, AffFlag.FLYING) and char_get_altitude(i) == 2:
             act(g, "...$e is high in the air!", False, i, None, ch, act_target(act_to.vict))
-        if char_aff_flagged(i, AffFlag.SANCTUARY) and not char_get_skill(i, SKILL_AQUA_BARRIER):
+        if has_flag(i, AffFlag.SANCTUARY) and not char_get_skill(i, SKILL_AQUA_BARRIER):
             act(g, "...$e has a barrier around $s body!", False, i, None, ch, act_target(act_to.vict))
-        if char_aff_flagged(i, AffFlag.FIRESHIELD):
+        if has_flag(i, AffFlag.FIRESHIELD):
             act(g, "...$e has @rf@Rl@Ya@rm@Re@Ys@w around $s body!", False, i, None, ch, act_target(act_to.vict))
-        if char_aff_flagged(i, AffFlag.SANCTUARY) and char_get_skill(i, SKILL_AQUA_BARRIER):
+        if has_flag(i, AffFlag.SANCTUARY) and char_get_skill(i, SKILL_AQUA_BARRIER):
             act(
                 g,
                 "...$e has a @Gbarrier@w of @cwater@w and @Cki@w around $s body!",
@@ -1233,11 +1227,11 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
                 ch,
                 act_target(act_to.vict),
             )
-        if not char_is_npc(i) and char_plr_flagged(i, PlayerFlag.SPIRAL):
+        if not char_is_npc(i) and has_flag(i, PlayerFlag.SPIRAL):
             act(g, "...$e is spinning in a vortex!", False, i, None, ch, act_target(act_to.vict))
         if char_get_charge(i):
             act(g, "...$e has a bright %s aura around $s body!", False, i, None, ch, act_target(act_to.vict))
-        if char_aff_flagged(i, AffFlag.METAMORPH):
+        if has_flag(i, AffFlag.METAMORPH):
             act(
                 g,
                 "@w...$e has a dark, @rred@w aura and menacing presence.",
@@ -1247,9 +1241,9 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
                 ch,
                 act_target(act_to.vict),
             )
-        if char_aff_flagged(i, AffFlag.HAYASA):
+        if has_flag(i, AffFlag.HAYASA):
             act(g, "@w...$e has a soft @cblue@w glow around $s body!", False, i, None, ch, act_target(act_to.vict))
-        if char_aff_flagged(i, AffFlag.BLIND):
+        if has_flag(i, AffFlag.BLIND):
             act(g, "...$e is groping around blindly!", False, i, None, ch, act_target(act_to.vict))
         if affected_by_spell(i, SPELL_FAERIE_FIRE):
             act(g, "@m...$e @mis outlined with purple fire!@m", False, i, None, ch, act_target(act_to.vict))
@@ -1361,14 +1355,14 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
     elif char_is_npc(i):
         send_to_char(g, ch, "@w{}", upper_first(char_get_sdesc(i)))
     elif not char_is_npc(i):
-        if char_is_majin(i) and char_aff_flagged(i, AffFlag.LIQUEFIED):
+        if char_is_majin(i) and has_flag(i, AffFlag.LIQUEFIED):
             send_to_char(g, ch, "@wSeveral blobs of {} colored goo spread out here.@n\n", skin_types[char_get_skin(i)])
             return
         if (char_get_admlevel(ch) > 0 or char_get_admlevel(i) > 0) or char_is_npc(ch):
             send_to_char(g, ch, "@w{}", char_get_alias(i))
-        elif not char_plr_flagged(i, PlayerFlag.DISGUISED) and readIntro(ch, i) == 1:
+        elif not has_flag(i, PlayerFlag.DISGUISED) and readIntro(ch, i) == 1:
             send_to_char(g, ch, "@w{}", get_i_name(ch, i))
-        elif not char_plr_flagged(i, PlayerFlag.DISGUISED) and readIntro(ch, i) != 1:
+        elif not has_flag(i, PlayerFlag.DISGUISED) and readIntro(ch, i) != 1:
             if char_get_distfea(i) == DISTFEA_EYE:
                 send_to_char(
                     g, ch, "@wA {} eyed {} {}", eye_types[char_get_eye(i)], char_mafe(i), juggleRaceName(i, False)
@@ -1419,7 +1413,7 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
                         height = "average height"
                     else:
                         height = "short"
-                elif char_plr_flagged(i, PlayerFlag.OOZARU) or char_get_genome(i, 0) == 11:
+                elif has_flag(i, PlayerFlag.OOZARU) or char_get_genome(i, 0) == 11:
                     if char_get_pc_height(g, i) * 10 > 2000:
                         height = "very tall"
                     elif char_get_pc_height(g, i) * 10 > 1800:
@@ -1451,7 +1445,7 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
                         height = "average weight"
                     else:
                         height = "welterweight"
-                elif char_plr_flagged(i, PlayerFlag.OOZARU) or char_get_genome(i, 0) == 11:
+                elif has_flag(i, PlayerFlag.OOZARU) or char_get_genome(i, 0) == 11:
                     if char_get_pc_weight(g, i) * 50 > 6000:
                         height = "very heavy"
                     elif char_get_pc_weight(g, i) * 50 > 5000:
@@ -1477,13 +1471,13 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
         else:
             send_to_char(g, ch, "@wA disguised {} {}", char_mafe(i), juggleRaceName(i, False))
     if not char_is_npc(i) or not char_get_fighting(g, i):
-        if char_aff_flagged(i, AffFlag.INVISIBLE):
+        if has_flag(i, AffFlag.INVISIBLE):
             send_to_char(g, ch, ", is invisible")
             count = True
-        if char_aff_flagged(i, AffFlag.ETHEREAL):
+        if has_flag(i, AffFlag.ETHEREAL):
             send_to_char(g, ch, ", has a halo")
             count = True
-        if char_aff_flagged(i, AffFlag.HIDE) and i != ch:
+        if has_flag(i, AffFlag.HIDE) and i != ch:
             send_to_char(g, ch, ", is hiding")
             if char_get_skill(i, SKILL_HIDE) and not char_is_npc(ch) and i != ch:
                 improve_skill(g, i, SKILL_HIDE, 1)
@@ -1491,10 +1485,10 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
         if not char_is_npc(i) and not char_get_desc(i):
             send_to_char(g, ch, ", has a blank stare")
             count = True
-        if not char_is_npc(i) and char_plr_flagged(i, PlayerFlag.WRITING):
+        if not char_is_npc(i) and has_flag(i, PlayerFlag.WRITING):
             send_to_char(g, ch, ", is writing")
             count = True
-        if not char_is_npc(i) and char_prf_flagged(g, i, PrefFlag.BUILDWALK):
+        if not char_is_npc(i) and has_flag(i, PrefFlag.BUILDWALK):
             send_to_char(g, ch, ", is buildwalking")
             count = True
         if not char_is_npc(i) and char_get_absorbing(g, i) and char_get_absorbing(g, i) != ch:
@@ -1552,15 +1546,15 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
             send_to_char(g, ch, ", is being carried by you")
             count = True
         if not char_is_npc(ch) and not char_is_npc(i) and char_get_fighting(g, i):
-            if not char_plr_flagged(i, PlayerFlag.SPAR) or (
-                char_plr_flagged(i, PlayerFlag.SPAR)
+            if not has_flag(i, PlayerFlag.SPAR) or (
+                has_flag(i, PlayerFlag.SPAR)
                 and (
-                    not char_plr_flagged(nn(char_get_fighting(g, i)), PlayerFlag.SPAR)
+                    not has_flag(nn(char_get_fighting(g, i)), PlayerFlag.SPAR)
                     or char_is_npc(nn(char_get_fighting(g, i)))
                 )
             ):
                 send_to_char(g, ch, ", is here fighting ")
-            if char_plr_flagged(i, PlayerFlag.SPAR) and char_plr_flagged(nn(char_get_fighting(g, i)), PlayerFlag.SPAR):
+            if has_flag(i, PlayerFlag.SPAR) and has_flag(nn(char_get_fighting(g, i)), PlayerFlag.SPAR):
                 send_to_char(g, ch, ", is here sparring ")
             if char_get_fighting(g, i) == ch:
                 send_to_char(g, ch, "@rYOU@w")
@@ -1586,7 +1580,7 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
                     send_to_char(g, ch, "someone who has already left!")
     if char_get_sits(g, i):
         chair = char_get_sits(g, i)
-        if char_plr_flagged(i, PlayerFlag.HEALT):
+        if has_flag(i, PlayerFlag.HEALT):
             send_to_char(g, ch, "@w is floating inside a healing tank.")
         elif count:
             send_to_char(
@@ -1595,7 +1589,7 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
         elif not count:
             send_to_char(g, ch, "@w{} on {}.", positions[char_get_position(i)], obj_get_short_description(nn(chair)))
     elif (
-        not char_plr_flagged(i, PlayerFlag.PILOTING)
+        not has_flag(i, PlayerFlag.PILOTING)
         and not char_get_sits(g, i)
         and (not char_is_npc(i) or not char_get_fighting(g, i))
     ):
@@ -1603,13 +1597,13 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
             send_to_char(g, ch, "@w, and{}.", positions[char_get_position(i)])
         if not count:
             send_to_char(g, ch, "@w{}.", positions[char_get_position(i)])
-    elif char_plr_flagged(i, PlayerFlag.PILOTING):
+    elif has_flag(i, PlayerFlag.PILOTING):
         send_to_char(g, ch, "@w, is sitting in the pilot's chair.\r\n")
     else:
         if char_get_fighting(g, i) and not char_is_npc(ch) and not char_is_npc(i):
-            if not char_plr_flagged(i, PlayerFlag.SPAR):
+            if not has_flag(i, PlayerFlag.SPAR):
                 send_to_char(g, ch, ", is here fighting ")
-            if char_plr_flagged(i, PlayerFlag.SPAR):
+            if has_flag(i, PlayerFlag.SPAR):
                 send_to_char(g, ch, ", is here sparring ")
             if char_get_fighting(g, i) == ch:
                 send_to_char(g, ch, "@rYOU@w!")
@@ -1633,12 +1627,12 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
                     send_to_char(g, ch, "someone who has already left!")
         elif not char_is_npc(i):
             send_to_char(g, ch, " is here struggling with thin air.")
-    if char_aff_flagged(ch, AffFlag.DETECT_ALIGN):
+    if has_flag(ch, AffFlag.DETECT_ALIGN):
         if char_is_evil(i):
             send_to_char(g, ch, " (@rRed@[3] Aura)")
         elif char_is_good(i):
             send_to_char(g, ch, " (@bBlue@[3] Aura)")
-    if not char_is_npc(i) and char_prf_flagged(g, i, PrefFlag.AFK):
+    if not char_is_npc(i) and has_flag(i, PrefFlag.AFK):
         send_to_char(g, ch, " @D(@RAFK@D)")
     elif not char_is_npc(i) and char_get_timer(i) > 3:
         send_to_char(g, ch, " @D(@RIDLE@D)")
@@ -1647,18 +1641,18 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
         eaves = str_format("@w...$e is spying on everything to the @c{}@w.", dirs[char_get_eavesdir(i)])
         act(g, eaves, True, i, None, ch, act_target(act_to.vict))
     if not char_is_npc(i):
-        if char_plr_flagged(i, PlayerFlag.FISHING):
+        if has_flag(i, PlayerFlag.FISHING):
             act(g, "@w...$e is @Cfishing@w.@n", True, i, None, ch, act_target(act_to.vict))
-    if char_plr_flagged(i, PlayerFlag.AURALIGHT):
+    if has_flag(i, PlayerFlag.AURALIGHT):
         bloom = str_format("...is surrounded by a bright {} aura.@n", aura_types[char_get_aura(i)])
         act(g, bloom, True, i, None, ch, act_target(act_to.vict))
-    if char_aff_flagged(i, AffFlag.SANCTUARY) and not char_get_skill(i, SKILL_AQUA_BARRIER):
+    if has_flag(i, AffFlag.SANCTUARY) and not char_get_skill(i, SKILL_AQUA_BARRIER):
         act(g, "@w...$e has a @bbarrier@w around $s body!", True, i, None, ch, act_target(act_to.vict))
-    if char_aff_flagged(i, AffFlag.FIRESHIELD):
+    if has_flag(i, AffFlag.FIRESHIELD):
         act(g, "@w...$e has @rf@Rl@Ya@rm@Re@Ys@w around $s body!", False, i, None, ch, act_target(act_to.vict))
-    if char_aff_flagged(i, AffFlag.HEALGLOW):
+    if has_flag(i, AffFlag.HEALGLOW):
         act(g, "@w...$e has a serene @Cblue@Y glow@w around $s body.", True, i, None, ch, act_target(act_to.vict))
-    if char_aff_flagged(i, AffFlag.EARMOR):
+    if has_flag(i, AffFlag.EARMOR):
         act(
             g,
             "@w...$e has ghostly @Ggreen@w ethereal armor around $s body.",
@@ -1668,7 +1662,7 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
             ch,
             act_target(act_to.vict),
         )
-    if char_aff_flagged(i, AffFlag.SANCTUARY) and char_get_skill(i, SKILL_AQUA_BARRIER):
+    if has_flag(i, AffFlag.SANCTUARY) and char_get_skill(i, SKILL_AQUA_BARRIER):
         act(
             g,
             "@w...$e has a @bbarrier@w of @cwater@w and @CKi@w around $s body!",
@@ -1678,13 +1672,13 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
             ch,
             act_target(act_to.vict),
         )
-    if char_aff_flagged(i, AffFlag.FLYING) and char_get_altitude(i) == 1:
+    if has_flag(i, AffFlag.FLYING) and char_get_altitude(i) == 1:
         act(g, "@w...$e is in the air!", True, i, None, ch, act_target(act_to.vict))
-    if char_aff_flagged(i, AffFlag.FLYING) and char_get_altitude(i) == 2:
+    if has_flag(i, AffFlag.FLYING) and char_get_altitude(i) == 2:
         act(g, "@w...$e is high in the air!", True, i, None, ch, act_target(act_to.vict))
     if char_get_kaioken(i) > 0:
         act(g, "@w...@r$e has a red aura around $s body!", True, i, None, ch, act_target(act_to.vict))
-    if not char_is_npc(i) and char_plr_flagged(i, PlayerFlag.SPIRAL):
+    if not char_is_npc(i) and has_flag(i, PlayerFlag.SPIRAL):
         act(g, "@w...$e is spinning in a vortex!", False, i, None, ch, act_target(act_to.vict))
     if char_is_transformed(i) and not char_is_android(i) and not char_is_saiyan(i) and not char_is_halfbreed(i):
         act(g, "@w...$e has energy crackling around $s body!", True, i, None, ch, act_target(act_to.vict))
@@ -1693,7 +1687,7 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
         aura = str_format("@w...$e has a @Ybright@w {} aura around $s body!", aura_types[char_get_aura(i)])
         act(g, aura, True, i, None, ch, act_target(act_to.vict))
     if (
-        not char_plr_flagged(i, PlayerFlag.OOZARU)
+        not has_flag(i, PlayerFlag.OOZARU)
         and char_get_charge(i)
         and char_is_transformed(i)
         and (char_is_saiyan(i) or char_is_halfbreed(i))
@@ -1708,7 +1702,7 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
             act_target(act_to.vict),
         )
     if (
-        not char_plr_flagged(i, PlayerFlag.OOZARU)
+        not has_flag(i, PlayerFlag.OOZARU)
         and char_get_charge(i)
         and not char_is_transformed(i)
         and (char_is_saiyan(i) or char_is_halfbreed(i))
@@ -1717,23 +1711,19 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
         aura = str_format("@w...$e has a @Ybright@w {} aura around $s body!", aura_types[char_get_aura(i)])
         act(g, aura, True, i, None, ch, act_target(act_to.vict))
     if (
-        not char_plr_flagged(i, PlayerFlag.OOZARU)
+        not has_flag(i, PlayerFlag.OOZARU)
         and not char_get_charge(i)
         and char_is_transformed(i)
         and (char_is_saiyan(i) or char_is_halfbreed(i))
     ):
         act(g, "@w...$e has energy crackling around $s body!", True, i, None, ch, act_target(act_to.vict))
-    if char_plr_flagged(i, PlayerFlag.OOZARU) and char_get_charge(i) and (char_is_saiyan(i) or char_is_halfbreed(i)):
+    if has_flag(i, PlayerFlag.OOZARU) and char_get_charge(i) and (char_is_saiyan(i) or char_is_halfbreed(i)):
         act(g, "@w...$e is in the form of a @rgreat ape@w!", True, i, None, ch, act_target(act_to.vict))
     if is_affected(i, AffFlag.KYODAIKA):
         act(g, "@w...$e has expanded $s body size@w!", True, i, None, ch, act_target(act_to.vict))
-    if char_aff_flagged(i, AffFlag.HAYASA):
+    if has_flag(i, AffFlag.HAYASA):
         act(g, "@w...$e has a soft @cblue@w glow around $s body!", False, i, None, ch, act_target(act_to.vict))
-    if (
-        char_plr_flagged(i, PlayerFlag.OOZARU)
-        and not char_get_charge(i)
-        and (char_is_saiyan(i) or char_is_halfbreed(i))
-    ):
+    if has_flag(i, PlayerFlag.OOZARU) and not char_get_charge(i) and (char_is_saiyan(i) or char_is_halfbreed(i)):
         act(g, "@w...$e has energy crackling around $s @rgreat ape@w body!", True, i, None, ch, act_target(act_to.vict))
     if char_get_feature(i):
         woo = str_format("@C{}@n", char_get_feature(i))
@@ -1747,7 +1737,7 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
 def list_char_to_char(g: GameWorld, list_: id_list, ch: char_data) -> None:
     hidden: list[char_data] = []
     for i in char_list(g, list_):
-        if char_aff_flagged(i, AffFlag.HIDE) and roll_resisted(g, i, SKILL_HIDE, ch, SKILL_SPOT):
+        if has_flag(i, AffFlag.HIDE) and roll_resisted(g, i, SKILL_HIDE, ch, SKILL_SPOT):
             if char_get_skill(i, SKILL_HIDE) and not char_is_npc(ch) and i is not ch:
                 improve_skill(g, i, SKILL_HIDE, 1)
             hidden.append(i)
@@ -1757,7 +1747,7 @@ def list_char_to_char(g: GameWorld, list_: id_list, ch: char_data) -> None:
 
     for i in char_list(g, list_):
         # hide npcs whose description starts with a '.' from non-holylighted people - Idea from Elaseth of TBA
-        if ch is i or (not char_is_npc(ch) and not char_prf_flagged(g, ch, PrefFlag.HOLYLIGHT) and char_is_npc(i)
+        if ch is i or (not char_is_npc(ch) and not has_flag(ch, PrefFlag.HOLYLIGHT) and char_is_npc(i)
                        and char_get_ldesc(i).startswith(".")):  # fmt: skip
             continue
         if is_hidden(i):
@@ -1792,6 +1782,6 @@ def list_char_to_char(g: GameWorld, list_: id_list, ch: char_data) -> None:
         elif (
             room_is_dark(g, char_get_in_room(ch))
             and not char_can_see_in_dark(g, ch)
-            and char_aff_flagged(i, AffFlag.INFRAVISION)
+            and has_flag(i, AffFlag.INFRAVISION)
         ):
             send_to_char(g, ch, "@wYou see a pair of glowing red eyes looking your way.@n\r\n")

@@ -83,14 +83,14 @@ from dbat.entities.character_utils import (
     char_get_name,
     char_is_npc,
     char_pers,
-    char_prf_flagged,
     find_zone,
     send_to_char,
 )
 from dbat.entities.extract import extract_obj
+from dbat.entities.flags import has_flag
 from dbat.entities.iterate import char_inventory, each_desc
 from dbat.entities.objects import obj_get_vnum, obj_proto_of
-from dbat.entities.room_utils import room_contents_slot, room_flagged
+from dbat.entities.room_utils import room_contents_slot, room_of
 from dbat.net.messages import act, act_target
 from dbat.net.output import write_to_output
 from dbat.olc.cedit import save_config, start_config_editor
@@ -163,7 +163,7 @@ REMODEL_DROID = obj_vnum(19094)  # the R.A.D. a mortal remodels a room with
 
 def clear_screen(g: GameWorld, d: descriptor_data) -> None:
     """Only player characters should be using OLC anyway."""
-    if char_prf_flagged(g, nn(d.character), PrefFlag.CLS):
+    if has_flag(nn(d.character), PrefFlag.CLS):
         write_to_output(g, d, "\x1b[H\x1b[J")
 
 
@@ -274,7 +274,7 @@ def do_oasis_redit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd:
         buf1, rest = take_arg(argument)
         buf2, rest = take_arg(rest)
 
-    if not builder and not room_flagged(g, char_get_in_room(ch), RoomFlag.CANREMODEL):
+    if not builder and not has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.CANREMODEL):
         send_to_char(g, ch, "You can not remodel this room.\r\n")
         return
 

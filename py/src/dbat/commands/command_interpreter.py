@@ -23,15 +23,13 @@ from dbat.db.disabled import check_disabled
 from dbat.dg.dg_triggers import command_mtrigger, command_otrigger, command_wtrigger
 from dbat.entities.accessors import char_by_id, obj_by_id
 from dbat.entities.character_utils import (
-    char_aff_flagged,
     char_get_level,
     char_get_mob_spec,
     char_is_dead,
     char_is_npc,
-    char_mob_flagged,
-    char_plr_flagged,
     send_to_char,
 )
+from dbat.entities.flags import has_flag
 from dbat.entities.objects import obj_index_of
 from dbat.entities.room_utils import room_of
 from dbat.net.messages import act, act_target
@@ -66,14 +64,14 @@ def _allowed_while_restrained(cmd: str, liquefied: bool) -> bool:
 def _command_pass(g: GameWorld, cmd: str, ch: char_data) -> bool:
     """Whether ch's condition lets them do cmd: the liquefied, petrified or frozen can do only a few things, and
     paralysis can be overcome by a roll against one's intelligence."""
-    liquefied = char_aff_flagged(ch, AffFlag.LIQUEFIED)
+    liquefied = has_flag(ch, AffFlag.LIQUEFIED)
     held = (
         "liquefied"
         if liquefied
         else "petrified"
-        if char_aff_flagged(ch, AffFlag.PARALYZE)
+        if has_flag(ch, AffFlag.PARALYZE)
         else "a frozen block of ice"
-        if char_aff_flagged(ch, AffFlag.FROZEN)
+        if has_flag(ch, AffFlag.FROZEN)
         else ""
     )
     if held:
@@ -82,7 +80,7 @@ def _command_pass(g: GameWorld, cmd: str, ch: char_data) -> bool:
         send_to_char(g, ch, "You are not capable of performing that action while {}!\r\n", held)
         return False
     if (
-        char_aff_flagged(ch, AffFlag.PARA)
+        has_flag(ch, AffFlag.PARA)
         and ch.aff_abils.intel < rand_number(g, 1, 60)
         and not _allowed_while_restrained(cmd, False)
     ):
@@ -120,7 +118,7 @@ def special(g: GameWorld, ch: char_data, cmd: int, arg: str) -> bool:
         return False
     for id_ in room.people.ids():
         k = char_by_id(g, id_)
-        if k is None or char_mob_flagged(k, MobFlag.NOTDEADYET):
+        if k is None or has_flag(k, MobFlag.NOTDEADYET):
             continue
         func = char_get_mob_spec(g, k)
         if func is not None and func(g, ch, k, cmd, arg):  # type: ignore[operator]
@@ -187,11 +185,11 @@ def command_interpreter(g: GameWorld, ch: char_data, argument: str) -> None:
         send_to_char(g, ch, "It's unfortunate...\r\n")
     elif check_disabled(g, info):  # is it disabled?
         send_to_char(g, ch, "This command has been temporarily disabled.\r\n")
-    elif not char_is_npc(ch) and char_plr_flagged(ch, PlayerFlag.GOOP) and ch.admlevel < ADMLVL_IMPL:
+    elif not char_is_npc(ch) and has_flag(ch, PlayerFlag.GOOP) and ch.admlevel < ADMLVL_IMPL:
         send_to_char(g, ch, "You only have your internal thoughts until your body has finished regenerating!\r\n")
-    elif not char_is_npc(ch) and char_plr_flagged(ch, PlayerFlag.FROZEN) and ch.admlevel < ADMLVL_IMPL:
+    elif not char_is_npc(ch) and has_flag(ch, PlayerFlag.FROZEN) and ch.admlevel < ADMLVL_IMPL:
         send_to_char(g, ch, "You try, but the mind-numbing cold prevents you...\r\n")
-    elif not char_is_npc(ch) and char_plr_flagged(ch, PlayerFlag.SPIRAL):
+    elif not char_is_npc(ch) and has_flag(ch, PlayerFlag.SPIRAL):
         send_to_char(g, ch, "You are occupied with your Spiral Comet attack!\r\n")
     elif info.command_pointer is None:
         send_to_char(g, ch, "Sorry, that command hasn't been implemented yet.\r\n")

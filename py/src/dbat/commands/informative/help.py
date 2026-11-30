@@ -37,15 +37,13 @@ from dbat.entities.accessors import (
     ps_of,
 )
 from dbat.entities.character_utils import (
-    char_adm_flagged,
     char_get_level,
     char_get_name,
     char_is_npc,
     char_is_outside,
-    char_prf_flagged,
-    char_prf_set,
     send_to_char,
 )
+from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
 from dbat.name_table import name_table
 from dbat.structs import GameWorld, char_data
@@ -111,7 +109,7 @@ def do_weather(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
             _SKY_LOOK[w.sky],
             "you feel a warm wind from south" if w.change >= 0 else "your foot tells you bad weather is due",
         )
-        if char_adm_flagged(ch, AdminFlag.KNOWWEATHER):
+        if has_flag(ch, AdminFlag.KNOWWEATHER):
             send_to_char(
                 g,
                 ch,
@@ -248,7 +246,7 @@ def do_color(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if tp == -1:
         send_to_char(g, ch, "Usage: color [ off | on ]\r\n")
         return
-    char_prf_set(g, ch, PrefFlag.COLOR, tp == C_ON)
+    set_flag(ch, PrefFlag.COLOR, tp == C_ON)
     send_to_char(g, ch, "Your color is now @o{}@n.\r\n", _CTYPES[tp])
 
 
@@ -266,7 +264,7 @@ def do_toggle(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
         return
 
     def on(flag: PrefFlag) -> bool:
-        return char_prf_flagged(g, ch, flag)
+        return has_flag(ch, flag)
 
     wimp = (
         "OFF" if char_get_wimp_level(g, ch) == 0 else str_format("{:<3}", printf_digits(char_get_wimp_level(g, ch), 3))

@@ -50,11 +50,8 @@ from dbat.entities.accessors import (
     obj_get_short_description,
 )
 from dbat.entities.character_utils import (
-    char_adm_flagged,
-    char_aff_flagged,
     char_get_name,
     char_is_npc,
-    char_plr_flagged,
     find_zone,
     mob_proto_of,
     resurrect,
@@ -63,10 +60,11 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.characters import desc_is_playing, read_mobile
 from dbat.entities.extract import extract_char, extract_obj
+from dbat.entities.flags import has_flag
 from dbat.entities.iterate import each_desc, first_obj, room_contents, room_people
 from dbat.entities.objects import add_unique_id, obj_get_vnum, obj_proto_of, read_object
 from dbat.entities.relocate import char_from_room, char_to_room, obj_from_char, obj_to_char, obj_to_room
-from dbat.entities.room_utils import room_contents_slot, room_flagged, room_get_zone, room_of
+from dbat.entities.room_utils import room_contents_slot, room_get_zone, room_of
 from dbat.net.messages import act, act_target, send_to_all, send_to_room
 from dbat.olc.genolc import can_edit_zone, genolc_zone_bottom
 from dbat.structs import GameWorld, char_data, id_list, mob_vnum, obj_vnum, zone_vnum
@@ -154,7 +152,7 @@ def find_target_room(g: GameWorld, ch: char_data, rawroomstr: str) -> room_vnum 
     if ch.admlevel < ADMLVL_VICE and ZoneFlag.NOIMMORT in zone.zone_flags:
         send_to_char(g, ch, "This target is in a zone closed to all.\r\n")
         return None
-    if room_flagged(g, location, RoomFlag.GODROOM):
+    if has_flag(room_of(g, location), RoomFlag.GODROOM):
         send_to_char(g, ch, "You are not godly enough to use that room!\r\n")
         return None
     return location
@@ -263,7 +261,7 @@ def do_goto(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     location = find_target_room(g, ch, argument)
     if location is None:
         return
-    if char_plr_flagged(ch, PlayerFlag.HEALT):
+    if has_flag(ch, PlayerFlag.HEALT):
         send_to_char(g, ch, "They are inside a healing tank!\r\n")
         return
 
@@ -299,7 +297,7 @@ def do_trans(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         send_to_char(g, ch, "Whom do you wish to transfer?\r\n")
         return
     if str_eq_nocase("all", buf):
-        if not char_adm_flagged(ch, AdminFlag.TRANSALL):
+        if not has_flag(ch, AdminFlag.TRANSALL):
             send_to_char(g, ch, "I think not.\r\n")
             return
         for i in each_desc(g):
@@ -322,7 +320,7 @@ def do_trans(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if char_get_admlevel(ch) < char_get_admlevel(victim) and not char_is_npc(victim):
         send_to_char(g, ch, "Go transfer someone your own size.\r\n")
         return
-    if char_plr_flagged(victim, PlayerFlag.HEALT):
+    if has_flag(victim, PlayerFlag.HEALT):
         send_to_char(g, ch, "They are inside a healing tank!\r\n")
         return
     _transfer(g, ch, victim)
@@ -352,7 +350,7 @@ def do_teleport(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
     target = find_target_room(g, ch, buf2)
     if target is None:
         return
-    if char_plr_flagged(victim, PlayerFlag.HEALT):
+    if has_flag(victim, PlayerFlag.HEALT):
         send_to_char(g, ch, "They are inside a healing tank!\r\n")
         return
     send_to_char(g, ch, g.config_info.play.OK)
@@ -434,9 +432,9 @@ def do_switch(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
         refusal = "Hee hee... we are jolly funny today, eh?\r\n"
     elif char_get_desc(victim) is not None:
         refusal = "You can't do that, the body is already in use!\r\n"
-    elif not char_is_npc(victim) and not char_adm_flagged(ch, AdminFlag.SWITCHMORTAL):
+    elif not char_is_npc(victim) and not has_flag(ch, AdminFlag.SWITCHMORTAL):
         refusal = "You aren't holy enough to use a mortal's body.\r\n"
-    elif char_get_admlevel(ch) < ADMLVL_VICE and room_flagged(g, char_get_in_room(victim), RoomFlag.GODROOM):
+    elif char_get_admlevel(ch) < ADMLVL_VICE and has_flag(room_of(g, char_get_in_room(victim)), RoomFlag.GODROOM):
         refusal = "You are not godly enough to use that room!\r\n"
     if refusal:
         send_to_char(g, ch, refusal)
@@ -591,7 +589,7 @@ def do_force(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if not arg or not to_force:
         send_to_char(g, ch, "Whom do you wish to force do what?\r\n")
         return
-    mass = char_adm_flagged(ch, AdminFlag.FORCEMASS) and (str_eq_nocase("all", arg) or str_eq_nocase("room", arg))
+    mass = has_flag(ch, AdminFlag.FORCEMASS) and (str_eq_nocase("all", arg) or str_eq_nocase("room", arg))
     if not mass:
         vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
         if reject(vict, g, ch):
@@ -706,7 +704,7 @@ def do_raise(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if char_is_npc(vict):
         send_to_char(g, ch, "Sorry, only players get spirits.\r\n")
         return
-    if not char_aff_flagged(vict, AffFlag.SPIRIT):
+    if not has_flag(vict, AffFlag.SPIRIT):
         send_to_char(g, ch, "But they aren't even dead!\r\n")
         return
 

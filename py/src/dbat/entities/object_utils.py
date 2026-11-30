@@ -16,7 +16,6 @@ from dbat.consts import (
     VAL_MONEY_SIZE,
     VAL_WEAPON_DAMDICE,
     VAL_WEAPON_DAMSIZE,
-    AffFlag,
     ContainerFlag,
     ExtraFlag,
     WearFlag,
@@ -30,6 +29,7 @@ from dbat.entities.accessors import (
     obj_set_value,
     obj_set_weight,
 )
+from dbat.entities.flags import set_flag
 from dbat.structs import GameWorld, extra_descr_data, obj_data, obj_spellbook_spell, obj_vnum
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -47,21 +47,12 @@ __all__ = [
     "create_money",
     "is_better",
     "money_desc",
-    "obj_aff_flagged",
-    "obj_aff_set",
     "obj_container_flags",
     "obj_ex_description_slot",
-    "obj_extra_flagged",
-    "obj_extra_set",
-    "obj_extra_toggle",
     "obj_get_sbinfo",
     "obj_get_spec",
     "obj_is_corpse",
     "obj_sana",
-    "obj_val_flagged",
-    "obj_wear_flagged",
-    "obj_wear_set",
-    "obj_wear_toggle",
     "randomize_eq",
     "wearable_obj",
 ]
@@ -131,27 +122,15 @@ def randomize_eq(g: GameWorld, obj: obj_data) -> None:
                 break
     dice = rand_number(g, 2, 12)
     if dice >= 10:
-        obj.extra_flags = obj.extra_flags.with_flag(ExtraFlag.SLOT2, True)
+        set_flag(obj, ExtraFlag.SLOT2, True)
     elif dice >= 7:
-        obj.extra_flags = obj.extra_flags.with_flag(ExtraFlag.SLOT1, True)
+        set_flag(obj, ExtraFlag.SLOT1, True)
 
 
 def obj_sana(obj: obj_data) -> str:
     """The article for obj's name: "an" before a vowel (quirk: and for no name, where strchr() found its '\\0')."""
     first = obj.name[0] if obj.name else "\0"
     return "an" if first == "\0" or first in "aeiouAEIOU" else "a"
-
-
-def obj_extra_set(obj: obj_data, flag: ExtraFlag, on: bool) -> None:
-    obj.extra_flags = obj.extra_flags.with_flag(flag, on)
-
-
-def obj_aff_set(obj: obj_data, flag: AffFlag, on: bool) -> None:
-    obj.bitvector = obj.bitvector.with_flag(flag, on)
-
-
-def obj_extra_flagged(obj: obj_data, flag: ExtraFlag) -> bool:
-    return flag in obj.extra_flags
 
 
 def obj_get_sbinfo(obj: obj_data) -> list[obj_spellbook_spell] | None:
@@ -172,18 +151,6 @@ def obj_container_flags(obj: obj_data) -> ContainerFlag:
     flags = ContainerFlag(0)
     flags = flags.with_word(0, uint32(obj.value[VAL_CONTAINER_FLAGS]))
     return flags
-
-
-def obj_val_flagged(obj: obj_data, flag: ContainerFlag) -> bool:
-    return flag in obj_container_flags(obj)
-
-
-def obj_aff_flagged(obj: obj_data, flag: AffFlag) -> bool:
-    return flag in obj.bitvector
-
-
-def obj_wear_flagged(obj: obj_data, part: WearFlag) -> bool:
-    return part in obj.wear_flags
 
 
 # The words for a pile of money, by how much it is at most
@@ -251,15 +218,11 @@ def create_money(g: GameWorld, amount: int) -> obj_data | None:
     obj_set_value(obj, VAL_ALL_MAXHEALTH, 100)
     obj_set_value(obj, VAL_ALL_HEALTH, 100)
     obj.wear_flags = WearFlag(0)
-    obj_wear_set(obj, WearFlag.TAKE, True)
+    set_flag(obj, WearFlag.TAKE, True)
     obj_set_value(obj, VAL_MONEY_SIZE, amount)
     obj_set_cost(obj, amount)
     obj.item_number = None
     return obj
-
-
-def obj_wear_set(obj: obj_data, part: WearFlag, on: bool) -> None:
-    obj.wear_flags = obj.wear_flags.with_flag(part, on)
 
 
 def is_better(obj: obj_data, obj2: obj_data) -> bool:
@@ -282,11 +245,6 @@ def obj_get_spec(g: GameWorld, obj: obj_data) -> object | None:
         return None
     ix = obj_index_of(g, obj.item_number)
     return ix.func if ix is not None else None
-
-
-def obj_extra_toggle(obj: obj_data, flag: ExtraFlag) -> bool:
-    obj.extra_flags ^= flag
-    return flag in obj.extra_flags
 
 
 def obj_ex_description_slot(obj: obj_data) -> list[extra_descr_data]:
@@ -343,8 +301,3 @@ def broken_update(g: GameWorld) -> None:
                 send_to_room(g, here, "@RThe ATM machine emits a loud grinding sound from inside.@n\r\n")
 
         dice = rand_number(g, 2, 12)  # Reset the dice
-
-
-def obj_wear_toggle(obj: obj_data, flag: WearFlag) -> bool:
-    obj.wear_flags ^= flag
-    return flag in obj.wear_flags

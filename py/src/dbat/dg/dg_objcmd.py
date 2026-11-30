@@ -17,8 +17,9 @@ from dbat.dg.dg_find import (
     get_room,
 )
 from dbat.dg.errors import obj_room, script_log
+from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import first_char, room_contents, room_people
-from dbat.entities.room_utils import room_flagged, room_of
+from dbat.entities.room_utils import room_of
 from dbat.structs import GameWorld, obj_data
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.ctype import is_digit
@@ -65,7 +66,7 @@ def _find_obj_target_room(g: GameWorld, obj: obj_data, rawroomstr: str) -> room_
                 return None
             location = target_obj.in_room
     # a room has been found.  Check for permission
-    if room_flagged(g, location, RoomFlag.GODROOM) or room_flagged(g, location, RoomFlag.PRIVATE):
+    if has_flag(room_of(g, location), RoomFlag.GODROOM) or has_flag(room_of(g, location), RoomFlag.PRIVATE):
         return None
     return location
 
@@ -241,7 +242,7 @@ def do_otransform(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: 
 
 
 def do_dupe(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: int) -> None:
-    obj.extra_flags = obj.extra_flags.with_flag(ExtraFlag.DUPLICATE, True)
+    set_flag(obj, ExtraFlag.DUPLICATE, True)
 
 
 def do_opurge(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: int) -> None:

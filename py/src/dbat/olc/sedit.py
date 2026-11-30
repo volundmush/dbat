@@ -51,11 +51,10 @@ from dbat.consts import (
     SHOP_MSG_NOITEM1,
     SHOP_MSG_NOITEM2,
     SHOP_MSG_SELL,
+    ShopFlag,
     TradeFlag,
     item_types,
-    shop_bits,
     shop_default_msgs,
-    trade_letters,
 )
 from dbat.db.world.shops import save_shops
 from dbat.entities.accessors import char_get_invis_level, char_get_olc_zone, char_get_sdesc
@@ -247,7 +246,9 @@ class shop_editor(olc_session):
         clear_screen(g, d)
         for i in range(NUM_SHOP_FLAGS):
             write_to_output(
-                g, d, str_format("@g{:>2d}@n) {:<20.20}   {}", i + 1, shop_bits[i], "" if (i + 1) % 2 else "\r\n")
+                g,
+                d,
+                str_format("@g{:>2d}@n) {:<20.20}   {}", i + 1, ShopFlag.labels()[i], "" if (i + 1) % 2 else "\r\n"),
             )
         write_to_output(
             g,
@@ -262,7 +263,9 @@ class shop_editor(olc_session):
         clear_screen(g, d)
         for i in range(NUM_TRADERS):
             write_to_output(
-                g, d, str_format("@g{:>2d}@n) {:<20.20}   {}", i + 1, trade_letters[i], "" if (i + 1) % 2 else "\r\n")
+                g,
+                d,
+                str_format("@g{:>2d}@n) {:<20.20}   {}", i + 1, TradeFlag.labels()[i], "" if (i + 1) % 2 else "\r\n"),
             )
         write_to_output(
             g,

@@ -28,6 +28,8 @@ from dbat.consts import (
     RoomFlag,
     act_to,
 )
+from dbat.entities.flags import has_flag, set_flag
+from dbat.entities.room_utils import room_of
 from dbat.structs import id_list, mob_vnum, obj_data, obj_vnum, player_special_data, room_vnum
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
@@ -89,8 +91,6 @@ lazy from dbat.entities.accessors import (
 )
 lazy from dbat.entities.character_utils import (
     add_follower,
-    char_adm_flagged,
-    char_aff_set,
     char_can_see,
     char_get_level,
     char_get_mob_vnum,
@@ -99,24 +99,17 @@ lazy from dbat.entities.character_utils import (
     char_is_android,
     char_is_awake,
     char_is_npc,
-    char_plr_flagged,
-    char_plr_set,
-    char_prf_flagged,
     send_to_char,
 )
 lazy from dbat.entities.characters import clear_char, read_mobile
 lazy from dbat.entities.extract import extract_obj, free_char
 lazy from dbat.entities.game_world import game_now
 lazy from dbat.entities.iterate import each_char, each_desc, first_obj, room_contents, room_people
-lazy from dbat.entities.object_utils import obj_extra_flagged
 lazy from dbat.entities.objects import obj_get_vnum
 lazy from dbat.entities.relocate import char_to_room, obj_from_char, obj_from_room, obj_to_char, obj_to_room
 lazy from dbat.entities.room_utils import (
     room_contents_slot,
-    room_flagged,
     room_get_gravity,
-    room_of,
-    room_set_flag,
     room_set_gravity,
 )
 lazy from dbat.net.messages import act, act_target, send_to_room
@@ -199,7 +192,7 @@ def num_players_in_room(g: GameWorld, room: room_vnum | None) -> int:
             continue
         if char_get_in_room(i.character) != room:
             continue
-        if char_get_admlevel(i.character) >= ADMLVL_IMMORT and char_prf_flagged(g, i.character, PrefFlag.NOHASSLE):
+        if char_get_admlevel(i.character) >= ADMLVL_IMMORT and has_flag(i.character, PrefFlag.NOHASSLE):
             continue  # Ignore Imms
         num_players += 1
     return num_players
@@ -247,7 +240,7 @@ def pet_shops(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) 
         nr = char_get_nr(pet)
         pet = nn(read_mobile(g, nr if nr is not None else mob_vnum(-1)))  # none reads no mob, as -1 did
         char_set_exp(pet, 0)
-        char_aff_set(pet, AffFlag.CHARM, True)
+        set_flag(pet, AffFlag.CHARM, True)
 
         if pet_name:
             char_set_alias(pet, str_format("{} {}", char_get_alias(pet), pet_name))
@@ -393,10 +386,10 @@ def auction(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) ->
         if value <= 999:
             send_to_char(g, ch, "Do not auction anything for less than 1,000 zenni.\r\n")
             return True
-        if obj_extra_flagged(obj2, ExtraFlag.BROKEN):
+        if has_flag(obj2, ExtraFlag.BROKEN):
             act(g, "$P is broken and we will not accept it.", False, ch, None, obj2, act_target(act_to.actor))
             return True
-        if obj_extra_flagged(obj2, ExtraFlag.NODONATE):
+        if has_flag(obj2, ExtraFlag.NODONATE):
             act(g, "$P is junk and we will not accept it.", False, ch, None, obj2, act_target(act_to.actor))
             return True
 
@@ -457,7 +450,7 @@ def healtank(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) -
         return True
 
     if str_eq_nocase("enter", arg):
-        if char_plr_flagged(ch, PlayerFlag.HEALT):
+        if has_flag(ch, PlayerFlag.HEALT):
             send_to_char(g, ch, "You are already inside a healing tank!\r\n")
             return True
         master = char_get_master(g, ch)
@@ -470,7 +463,7 @@ def healtank(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) -
         if obj_get_healcharge(htank) <= 0:
             send_to_char(g, ch, "That healing tank needs to recharge, wait a while.\r\n")
             return True
-        if obj_extra_flagged(htank, ExtraFlag.BROKEN):
+        if has_flag(htank, ExtraFlag.BROKEN):
             send_to_char(g, ch, "It is broken! You will need to fix it yourself or wait for someone else to fix it.\r\n")  # fmt: skip
             return True
         if char_get_sits(g, ch) is not None:
@@ -480,19 +473,19 @@ def healtank(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) -
             send_to_char(g, ch, "Someone else is already inside that healing tank!\r\n")
             return True
         char_set_charge(ch, 0)
-        char_plr_set(ch, PlayerFlag.CHARGE, False)
+        set_flag(ch, PlayerFlag.CHARGE, False)
         char_set_chargeto(ch, 0)
         char_set_barrier(ch, 0)
         act(g, "@wYou step inside the healing tank and put on its breathing mask. A water like solution pours over your body until the tank is full.@n",
             True, ch, None, None, act_target(act_to.actor))  # fmt: skip
         act(g, "@C$n@w steps inside the healing tank and puts on its breathing mask. A water like solution pours over $s body until the tank is full.@n",
             True, ch, None, None, act_target(act_to.room))  # fmt: skip
-        char_plr_set(ch, PlayerFlag.HEALT, True)
+        set_flag(ch, PlayerFlag.HEALT, True)
         char_set_sits(ch, htank)
         obj_set_sitting(htank, ch)
         return True
     if str_eq_nocase("exit", arg):
-        if not char_plr_flagged(ch, PlayerFlag.HEALT):
+        if not has_flag(ch, PlayerFlag.HEALT):
             send_to_char(g, ch, "You are not inside a healing tank.\r\n")
             return True
         act(
@@ -506,7 +499,7 @@ def healtank(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) -
         )
         act(g, "@C$n@w exits the healing tank after letting it drain.@n", True, ch, None, None,
             act_target(act_to.room))  # fmt: skip
-        char_plr_set(ch, PlayerFlag.HEALT, False)
+        set_flag(ch, PlayerFlag.HEALT, False)
         obj_set_sitting(htank, None)
         char_set_sits(ch, None)
         return True
@@ -591,8 +584,8 @@ def _gravity_set(g: GameWorld, ch: char_data, obj: obj_data, how: str, gravity: 
     send_to_char(g, ch, "You punch in " + how + " gravity on the generator. " + _GRAVITY_HUM)
     act(g, _GRAVITY_ROOM, True, ch, None, None, act_target(act_to.room))
     room = char_get_in_room(ch)
-    if aura and room_flagged(g, room, RoomFlag.AURA):
-        room_set_flag(g, room, RoomFlag.AURA, False)
+    if aura and has_flag(room_of(g, room), RoomFlag.AURA):
+        set_flag(room_of(g, room), RoomFlag.AURA, False)
         send_to_room(g, room, "The increased gravity forces the aura to disappear.\r\n")
     room_set_gravity(g, room, gravity)
     obj_set_weight(obj, weight)
@@ -609,12 +602,12 @@ def gravity(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) ->
             send_to_char(g, ch, line)
         return True
     obj = nn(found)
-    if obj_extra_flagged(obj, ExtraFlag.BROKEN):
+    if has_flag(obj, ExtraFlag.BROKEN):
         send_to_char(g, ch, "It's broken!\r\n")
         return True
 
     room = char_get_in_room(ch)
-    heavy_world = room_flagged(g, room, RoomFlag.VEGETA) or room_flagged(g, room, RoomFlag.GRAVITYX10)
+    heavy_world = has_flag(room_of(g, room), RoomFlag.VEGETA) or has_flag(room_of(g, room), RoomFlag.GRAVITYX10)
     if str_eq_nocase("N", arg) or str_eq_nocase("n", arg) or str_eq_nocase("0", arg):
         if obj_get_weight(obj) == 0:
             send_to_char(g, ch, "The gravity generator is already set to that.\r\n")
@@ -649,7 +642,7 @@ def gravity(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) ->
 def bank(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) -> bool:
     num = 0
     obj = _last_in_room(g, ch, 3034)  # an ATM here, if any: this also runs for a carried cashcard
-    broken = obj is not None and obj_extra_flagged(obj, ExtraFlag.BROKEN)
+    broken = obj is not None and has_flag(obj, ExtraFlag.BROKEN)
 
     if _cmd_is(g, cmd, "balance"):
         if broken:
@@ -832,7 +825,7 @@ def npc_steal(g: GameWorld, ch: char_data, victim: char_data) -> None:
         return
     if char_is_npc(ch):
         return
-    if char_adm_flagged(victim, AdminFlag.NOSTEAL):
+    if has_flag(victim, AdminFlag.NOSTEAL):
         return
     if not char_can_see(g, ch, victim):
         return

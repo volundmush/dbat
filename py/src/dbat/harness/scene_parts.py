@@ -70,6 +70,7 @@ from dbat.consts import (
     WearFlag,
     ZoneFlag,
 )
+from dbat.entities.flags import set_flag
 from dbat.harness import scene_kit as kit
 from dbat.harness.scene_kit import ARENA, cast
 from dbat.structs import GameWorld, char_data, descriptor_data, obj_data, room_data, room_direction_data, social_messg
@@ -117,9 +118,8 @@ def speaks(ch: char_data, language: int, skill: int = 50) -> None:
 
 
 def prefers(g: GameWorld, ch: char_data, flag: PrefFlag) -> None:
-    from dbat.entities.character_utils import char_prf_set
 
-    char_prf_set(g, ch, flag, True)
+    set_flag(ch, flag, True)
 
 
 def _account(ch: char_data, user: str) -> None:
@@ -207,7 +207,6 @@ class made:
 
 
 def make(g: GameWorld, m: made) -> obj_data:
-    from dbat.entities.object_utils import obj_extra_set
 
     obj = _obj(g, 70)
     if m.vnum != obj_vnum(70):
@@ -219,7 +218,7 @@ def make(g: GameWorld, m: made) -> obj_data:
     for i, v in m.values:
         obj.value[i] = v
     for flag in m.flags:
-        obj_extra_set(obj, flag, True)
+        set_flag(obj, flag, True)
     for wflag in m.wear:
         obj.wear_flags = obj.wear_flags.with_flag(wflag, True)
     return obj
@@ -268,7 +267,7 @@ def pebbles(g: GameWorld, ch: char_data, count: int, name: str = "pebble") -> No
 
 def stuffed(g: GameWorld, count: int) -> None:
     """... in a room of so many more things, in a house."""
-    from dbat.entities.room_utils import room_set_flag
+    from dbat.harness.scene_kit import room_set_flag
 
     room_set_flag(g, ARENA, RoomFlag.HOUSE, True)
     for _ in range(count):
@@ -306,12 +305,11 @@ def _dummy_here(g: GameWorld) -> char_data | None:
 
 def dummy(g: GameWorld) -> char_data | None:
     """... the training dummy, with arms to handle things, which the setup makes do something."""
-    from dbat.entities.character_utils import char_mob_set
 
     c = _dummy_here(g)
     if c is not None:
-        char_mob_set(c, MobFlag.LARM, True)
-        char_mob_set(c, MobFlag.RARM, True)
+        set_flag(c, MobFlag.LARM, True)
+        set_flag(c, MobFlag.RARM, True)
     return c
 
 
@@ -404,7 +402,7 @@ def sites(g: GameWorld, first: room_vnum, step: int, taken: int) -> None:
 
 def furniture(g: GameWorld, att: char_data, vnum: obj_vnum, flags: list[RoomFlag] | None = None) -> None:
     """... a furniture capsule of this vnum, in a house unless `where` says otherwise."""
-    from dbat.entities.room_utils import room_set_flag
+    from dbat.harness.scene_kit import room_set_flag
 
     carry(g, att, made(name="capsule", vnum=vnum))
     for flag in flags if flags is not None else [RoomFlag.HOUSE]:
@@ -611,11 +609,10 @@ def limbs_hurt(victim: char_data, right_arm: int = 95) -> None:
 
 def token(g: GameWorld, att: char_data, stat: int = APPLY_STR, flag: ExtraFlag | None = ExtraFlag.TOKEN) -> obj_data:
     """... a token of this stat, flagged as asked."""
-    from dbat.entities.object_utils import obj_extra_set
 
     obj = kit.holding(g, att, "token")
     if flag is not None:
-        obj_extra_set(obj, flag, True)
+        set_flag(obj, flag, True)
     obj.affected[0].location = stat
     obj.affected[0].modifier = 3
     return obj
@@ -623,12 +620,11 @@ def token(g: GameWorld, att: char_data, stat: int = APPLY_STR, flag: ExtraFlag |
 
 def ring(g: GameWorld, att: char_data, slots: list[ExtraFlag], stats: list[int] | None = None) -> obj_data:
     """... a ring with slots so, and its affects at these locations."""
-    from dbat.entities.object_utils import obj_extra_set
 
     obj = kit.holding(g, att, "ring")
     obj.wear_flags = obj.wear_flags.with_flag(WearFlag.FINGER, True)
     for slot in slots:
-        obj_extra_set(obj, slot, True)
+        set_flag(obj, slot, True)
     for i, stat in enumerate(stats or []):
         obj.affected[i].location = stat
         obj.affected[i].modifier = 1
@@ -658,14 +654,13 @@ def named(att: char_data, name: str) -> None:
 
 def silk(g: GameWorld, att: char_data, vnum: obj_vnum = obj_vnum(16703), forged: bool = False) -> obj_data:  # noqa: B008
     """... a bundle of silk of this vnum."""
-    from dbat.entities.object_utils import obj_extra_set
     from dbat.entities.objects import read_object
     from dbat.entities.relocate import obj_to_char
 
     obj = read_object(g, vnum)
     assert obj is not None
     if forged:
-        obj_extra_set(obj, ExtraFlag.FORGED, True)
+        set_flag(obj, ExtraFlag.FORGED, True)
     obj_to_char(g, obj, att)
     return obj
 
@@ -673,7 +668,7 @@ def silk(g: GameWorld, att: char_data, vnum: obj_vnum = obj_vnum(16703), forged:
 def angler(g: GameWorld, att: char_data, bait: int = 5, fresh: bool = True,
            planet: RoomFlag | None = RoomFlag.EARTH) -> obj_data:  # fmt: skip
     """... fishing at the arena, of this water, with a pole baited so."""
-    from dbat.entities.room_utils import room_set_flag
+    from dbat.harness.scene_kit import room_set_flag
 
     room_set_flag(g, ARENA, RoomFlag.FISHING, True)
     if fresh:
@@ -689,9 +684,8 @@ def angler(g: GameWorld, att: char_data, bait: int = 5, fresh: bool = True,
 def fishing(g: GameWorld, att: char_data, state: int, distance: int, accuracy: int = 50) -> None:
     """... cast already, the fish so, and a pulse of fishing played."""
     from dbat.consts import PlayerFlag
-    from dbat.entities.character_utils import char_plr_set
 
-    char_plr_set(att, PlayerFlag.FISHING, True)
+    set_flag(att, PlayerFlag.FISHING, True)
     att.fishstate = state
     att.accuracy_mod = distance
     att.accuracy = accuracy
@@ -727,7 +721,6 @@ def cook(g: GameWorld, att: char_data, ingredients: list[obj_vnum], stove: bool 
 
 def ruby_ready(g: GameWorld, att: char_data, hot: bool = False) -> None:
     """... dressed as a demon, at a lava flow, with a blood ruby."""
-    from dbat.entities.object_utils import obj_extra_set
     from dbat.entities.room_utils import room_set_geffect
 
     att.race = RACE_DEMON
@@ -735,7 +728,7 @@ def ruby_ready(g: GameWorld, att: char_data, hot: bool = False) -> None:
     room_set_geffect(g, ARENA, 3)
     ruby = kit.holding_as(g, att, "ruby", obj_vnum(6600))
     if hot:
-        obj_extra_set(ruby, ExtraFlag.HOT, True)
+        set_flag(ruby, ExtraFlag.HOT, True)
 
 
 def tsuna(g: GameWorld, att: char_data, style: int = 100) -> None:
@@ -844,9 +837,8 @@ def focused(ch: char_data, focus: int = 50) -> None:
 
 
 def flying(ch: char_data, altitude: int = 1) -> None:
-    from dbat.entities.character_utils import char_aff_set
 
-    char_aff_set(ch, AffFlag.FLYING, True)
+    set_flag(ch, AffFlag.FLYING, True)
     ch.altitude = altitude
 
 
@@ -865,7 +857,7 @@ def ship_at(g: GameWorld, att: char_data, vnum: obj_vnum, aboard: bool, in_space
     """... a ship of this vnum by the arena (in space if asked), with a hatch inside it in room 81, closed and locked
     as asked; att aboard by the hatch, or by the ship."""
     from dbat.entities.relocate import obj_to_room
-    from dbat.entities.room_utils import room_set_flag
+    from dbat.harness.scene_kit import room_set_flag
 
     flags = (kit.cont_value(ContainerFlag.CLOSEABLE) | (kit.cont_value(ContainerFlag.CLOSED) if closed else 0)
              | (kit.cont_value(ContainerFlag.LOCKED) if locked else 0))  # fmt: skip
@@ -1063,7 +1055,6 @@ def deleted_in_slot(g: GameWorld) -> None:
     from dbat.consts import CLASS_ROSHI, RACE_HUMAN, PlayerFlag
     from dbat.db.players.index import create_entry, save_player_index
     from dbat.db.players.pfile import save_char
-    from dbat.entities.character_utils import char_plr_set
     from dbat.entities.characters import clear_char, init_char
     from dbat.entities.extract import free_char
     from dbat.structs import player_special_data
@@ -1076,7 +1067,7 @@ def deleted_in_slot(g: GameWorld) -> None:
     pc.chclass = CLASS_ROSHI
     pc.pfilepos = create_entry(g, pc.name)
     init_char(g, pc)
-    char_plr_set(pc, PlayerFlag.DELETED, True)
+    set_flag(pc, PlayerFlag.DELETED, True)
     save_char(g, pc)
     save_player_index(g)
     free_char(g, pc)
@@ -1213,7 +1204,7 @@ def droid_only(g: GameWorld, ch: char_data) -> None:
 def remodelable(g: GameWorld, ch: char_data) -> None:
     """In a room that can be remodeled"""
     from dbat.consts import RoomFlag
-    from dbat.entities.room_utils import room_set_flag
+    from dbat.harness.scene_kit import room_set_flag
 
     room_set_flag(g, ch.in_room, RoomFlag.CANREMODEL, True)
 

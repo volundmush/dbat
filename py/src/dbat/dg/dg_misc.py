@@ -5,8 +5,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from dbat.consts import LOG_BRF
+from dbat.consts import LOG_BRF, AffFlag
 from dbat.entities.character_utils import char_get_name, char_is_npc
+from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_get_name
 from dbat.structs import GameWorld, char_data, obj_data, room_data, script_data, trig_data
 from dbat.systems.fight import die
@@ -158,7 +159,7 @@ _AFFECT_TYPE = 2
 def do_dg_affect(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: trig_data, cmd: str) -> None:
     """Modifies an affection on the target: dg_affect <target> <property> <value> <duration>. An APPLY_x has an
     integer value, an AFF_x a boolean one; either way the duration must be positive."""
-    from dbat.consts import NUM_APPLIES, SPELL_DG_AFFECT, AffFlag, affected_bits, apply_types
+    from dbat.consts import NUM_APPLIES, SPELL_DG_AFFECT, apply_types
     from dbat.dg.dg_find import get_char
     from dbat.dg.dg_scripts import trig_get_vnum
     from dbat.dg.errors import script_log
@@ -197,7 +198,7 @@ def do_dg_affect(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: trig
     if not type_:  # search affect_types now
         i = 0
         while i < AffFlag.count():
-            if str_eq_nocase(affected_bits[i], property_):
+            if str_eq_nocase(AffFlag.labels()[i], property_):
                 type_ = _AFFECT_TYPE
                 break
             i += 1
@@ -259,10 +260,10 @@ def _send_char_pos(g: GameWorld, ch: char_data, dam: int) -> None:
 
 def script_damage(g: GameWorld, vict: char_data, dam: int) -> None:
     from dbat.consts import POS_DEAD, AdminFlag
-    from dbat.entities.character_utils import char_adm_flagged, decCurHealth, send_to_char
+    from dbat.entities.character_utils import decCurHealth, send_to_char
     from dbat.systems.fight import update_pos
 
-    if char_adm_flagged(vict, AdminFlag.NODAMAGE) and dam > 0:
+    if has_flag(vict, AdminFlag.NODAMAGE) and dam > 0:
         send_to_char(g, vict, "Being the cool immortal you are, you sidestep a trap, obviously placed to kill you.\r\n")
         return
     decCurHealth(g, vict, dam, 0)

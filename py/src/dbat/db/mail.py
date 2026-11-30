@@ -42,18 +42,16 @@ from dbat.entities.accessors import (
     obj_set_weight,
 )
 from dbat.entities.character_utils import (
-    char_adm_flagged,
     char_get_level,
     char_get_name,
     char_is_npc,
-    char_plr_set,
     send_to_char,
 )
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.extract import extract_obj
+from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
 from dbat.entities.iterate import each_desc
-from dbat.entities.object_utils import obj_extra_set, obj_wear_set
 from dbat.entities.objects import add_unique_id, create_obj
 from dbat.entities.relocate import obj_to_char
 from dbat.net.messages import act, act_target
@@ -156,7 +154,7 @@ def _postmaster_send_mail(g: GameWorld, ch: char_data, mailman: char_data, cmd: 
     if not name:  # you'll get no argument from me!
         act(g, "$n tells you, 'You need to specify an addressee!'", False, mailman, None, ch, act_target(act_to.vict))
         return
-    if char_get_gold(ch) < STAMP_PRICE and not char_adm_flagged(ch, AdminFlag.MONEY):
+    if char_get_gold(ch) < STAMP_PRICE and not has_flag(ch, AdminFlag.MONEY):
         buf = str_format(
             "$n tells you, 'A stamp costs {:d} zenni.'\r\n$n tells you, '...which I see you can't afford.'", STAMP_PRICE
         )
@@ -175,7 +173,7 @@ def _postmaster_send_mail(g: GameWorld, ch: char_data, mailman: char_data, cmd: 
     act(g, buf, False, mailman, None, ch, act_target(act_to.vict))
     act(g, "@C$n@w starts writing a letter.@n", True, ch, None, None, act_target(act_to.room))
     char_set_gold(ch, char_get_gold(ch) - STAMP_PRICE)
-    char_plr_set(ch, PlayerFlag.MAILING, True)  # string_write() sets writing.
+    set_flag(ch, PlayerFlag.MAILING, True)  # string_write() sets writing.
 
     # Start writing!
     d = nn(char_get_desc(ch))
@@ -202,8 +200,8 @@ def _postmaster_receive_mail(g: GameWorld, ch: char_data, mailman: char_data | N
 
         obj_set_type_flag(obj, ITEM_NOTE)
         obj.wear_flags = WearFlag(0)
-        obj_wear_set(obj, WearFlag.TAKE, True)
-        obj_wear_set(obj, WearFlag.HOLD, True)
+        set_flag(obj, WearFlag.TAKE, True)
+        set_flag(obj, WearFlag.HOLD, True)
         obj_set_weight(obj, 1)
         obj_set_cost(obj, 30)
         obj_set_cost_per_day(obj, 10)
@@ -211,7 +209,7 @@ def _postmaster_receive_mail(g: GameWorld, ch: char_data, mailman: char_data | N
         obj_set_short_description(obj, "@WA piece of mail@n")
         obj_set_description(obj, "@WSomeone has left a piece of mail here@n")
         obj_set_name(obj, "mail paper letter")
-        obj_extra_set(obj, ExtraFlag.UNIQUE_SAVE, True)
+        set_flag(obj, ExtraFlag.UNIQUE_SAVE, True)
         add_unique_id(g, obj)
         obj_set_value(obj, 7, MATERIAL_PAPER)
         obj_set_value(obj, VAL_NOTE_HEALTH, 100)
@@ -221,7 +219,7 @@ def _postmaster_receive_mail(g: GameWorld, ch: char_data, mailman: char_data | N
             obj_set_action_description(obj, "Mail system error - please report.  Error #11.\r\n")
 
         # so it saves
-        obj_extra_set(obj, ExtraFlag.UNIQUE_SAVE, True)
+        set_flag(obj, ExtraFlag.UNIQUE_SAVE, True)
 
         if desc_is_playing(nn(char_get_desc(ch))) and mailman is not None:
             obj_to_char(g, obj, ch)

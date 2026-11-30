@@ -77,12 +77,10 @@ from dbat.entities.character_utils import (
     char_get_level,
     char_get_name,
     char_is_npc,
-    char_plr_flagged,
-    char_plr_set,
     send_to_char,
 )
+from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
-from dbat.entities.object_utils import obj_extra_flagged
 from dbat.entities.objects import add_unique_id, check_unique_id, obj_get_vnum, obj_proto_of, read_object
 from dbat.entities.relocate import equip_char, invalid_align, obj_to_char
 from dbat.io.load_error import load_error
@@ -349,7 +347,7 @@ def Crash_crashsave(g: GameWorld, ch: char_data) -> None:
     if char_is_npc(ch):
         return
     if Crash_write_safe_file(g, ch, RENT_CRASH, 0, "crashsave"):
-        char_plr_set(ch, PlayerFlag.CRASH, False)
+        set_flag(ch, PlayerFlag.CRASH, False)
 
 
 def Crash_load(g: GameWorld, ch: char_data) -> int:
@@ -456,7 +454,7 @@ def Crash_load_file(g: GameWorld, ch: char_data, file: text_reader) -> int:
             if obj_get_value(temp, 1) != 0:
                 name_to_drinkcon(g, temp, obj_get_value(temp, 2))
         if obj_get_vnum(g, temp) in (obj_vnum(20099), obj_vnum(20098)) and ExtraFlag.UNBREAKABLE in temp.extra_flags:
-            temp.extra_flags = temp.extra_flags.with_flag(ExtraFlag.UNBREAKABLE, False)
+            set_flag(temp, ExtraFlag.UNBREAKABLE, False)
         auto_equip(g, ch, temp, locate)
         rows.place(temp, locate)
 
@@ -486,9 +484,9 @@ def _Crash_is_unrentable(obj: obj_data | None) -> bool:
     if obj is None:
         return False
     return (
-        obj_extra_flagged(obj, ExtraFlag.NORENT)
+        has_flag(obj, ExtraFlag.NORENT)
         or obj.cost_per_day < 0
-        or (raw_or_none(obj.item_number) <= -1 and not obj_extra_flagged(obj, ExtraFlag.UNIQUE_SAVE))
+        or (raw_or_none(obj.item_number) <= -1 and not has_flag(obj, ExtraFlag.UNIQUE_SAVE))
     )
 
 
@@ -625,7 +623,7 @@ def Crash_save_all(g: GameWorld) -> None:
     for d in each_desc(g):
         if d.connected == CON_PLAYING and not char_is_npc(nn(d.character)):
             ch = nn(d.character)
-            if char_plr_flagged(ch, PlayerFlag.CRASH):
+            if has_flag(ch, PlayerFlag.CRASH):
                 Crash_crashsave(g, ch)
                 save_char(g, ch)
-                char_plr_set(ch, PlayerFlag.CRASH, False)
+                set_flag(ch, PlayerFlag.CRASH, False)

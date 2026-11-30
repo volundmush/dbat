@@ -1,4 +1,5 @@
-"""Generated from dbat/consts/itemdata.hpp by tools/gen_py_consts.py: don't edit."""
+"""First generated from dbat/consts/itemdata.hpp by tools/gen_py_consts.py, and maintained by hand since:
+the flag families are dbat.flags.GameFlag classes (PYTHON_PORT.md §8.5)."""
 
 from __future__ import annotations
 
@@ -330,15 +331,11 @@ __all__ = [
     "ExtraFlag",
     "WearFlag",
     "color_liquid",
-    "container_bits",
     "drink_aff",
     "drinknames",
     "drinks",
-    "equipment_types",
-    "extra_bits",
     "item_types",
     "material_names",
-    "wear_bits",
     "wear_where",
 ]
 
@@ -366,33 +363,6 @@ WEAR_EAR_L: Final = 20
 WEAR_SH: Final = 21
 WEAR_EYE: Final = 22
 NUM_WEARS: Final = 23
-equipment_types: Final = name_table(
-    (
-        "Used as light",
-        "Worn on right finger",
-        "Worn on left finger",
-        "First worn around Neck",
-        "Second worn around Neck",
-        "Worn on body",
-        "Worn on head",
-        "Worn on legs",
-        "Worn on feet",
-        "Worn on hands",
-        "Worn on arms",
-        "Worn as shield",
-        "Worn about body",
-        "Worn around waist",
-        "Worn around right wrist",
-        "Worn around left wrist",
-        "Wielded",
-        "Held",
-        "Worn on back",
-        "Worn in ear",
-        "Worn in ear",
-        "Worn on shoulders",
-        "Worn on eye",
-    )
-)
 
 
 ITEM_LIGHT: Final = 1
@@ -432,140 +402,6 @@ ITEM_PLANT: Final = 34
 ITEM_FISHPOLE: Final = 35
 ITEM_FISHBAIT: Final = 36
 NUM_ITEM_TYPES: Final = 37
-wear_bits: Final = name_table(
-    (
-        "TAKE",
-        "FINGER",
-        "NECK",
-        "BODY",
-        "HEAD",
-        "LEGS",
-        "FEET",
-        "HANDS",
-        "ARMS",
-        "SHIELD",
-        "ABOUT",
-        "WAIST",
-        "WRIST",
-        "WIELD",
-        "HOLD",
-        "BACK",
-        "EAR",
-        "SHOULDERS",
-        "SCOUTER",
-    )
-)
-
-
-extra_bits: Final = name_table(
-    (
-        "GLOW",
-        "HUM",
-        "NO_RENT",
-        "NO_DONATE",
-        "NO_INVIS",
-        "INVISIBLE",
-        "MAGIC",
-        "NO_DROP",
-        "BLESS",
-        "ANTI_GOOD",
-        "ANTI_EVIL",
-        "ANTI_NEUTRAL",
-        "ANTI_ROSHI",
-        "ANTI_PICCOLO",
-        "ANTI_KRANE",
-        "ANTI_NAIL",
-        "NO_SELL",
-        "ANTI_TAPION",
-        "2H",
-        "ANTI_ANDSIX",
-        "ANTI_DABURA",
-        "ANTI_GINYU",
-        "ANTI_HUMAN",
-        "ANTI_DWARF",
-        "ANTI_ELF",
-        "ANTI_GNOME",
-        "UNIQUE",
-        "BROKEN",
-        "UNBREAKABLE",
-        "ANTI_BARDOCK",
-        "ANTI_KABITO",
-        "ANTI_FRIEZA",
-        "DOUBLE",
-        "ONLY_ROSHI",
-        "ONLY_PICCOLO",
-        "ONLY_KRANE",
-        "ONLY_NAIL",
-        "ONLY_TAPION",
-        "ONLY_ANDSIX",
-        "ONLY_DABURA",
-        "ONLY_GINYU",
-        "ONLY_HUMAN",
-        "ONLY_ICER",
-        "ONLY_SAIYAN",
-        "ONLY_KONATSU",
-        "ONLY_BARDOCK",
-        "ONLY_KABITO",
-        "ONLY_FRIEZA",
-        "ANTI_ARC_ARCH",
-        "ANTI_ARC_TRICK",
-        "ANTI_KURZAK",
-        "ONLY_KURZAK",
-        "ANTI_BLACKGUARD",
-        "ANTI_DRAG_DIS",
-        "ANTI_DUEL",
-        "ANTI_DWAR_DEF",
-        "ANTI_EL_KNIGHT",
-        "ANTI_HIERO",
-        "ANTI_HORI_WALK",
-        "ANTI_LORE",
-        "ANTI_MYSTIC_TH",
-        "ANTI_SHADOW",
-        "ANTI_THAUM",
-        "Basic Scouter",
-        "Midi Scouter",
-        "Advanced Scouter",
-        "Ultra Scouter",
-        "Weapon Lvl 1",
-        "Weapon Lvl 2",
-        "Weapon Lvl 3",
-        "Weapon Lvl 4",
-        "Weapon Lvl 5",
-        "Clan Board",
-        "FORGED",
-        "SHEATH",
-        "ONLY_JINTO",
-        "BURIED",
-        "SLOT1",
-        "SLOT2",
-        "Token",
-        "ONEFILL",
-        "FILLED",
-        "RESTRING",
-        "CUSTOM",
-        "PROTECTED",
-        "NORANDOMSTATS",
-        "THROW",
-        "HOT",
-        "DON'T USE",
-        "MELTING",
-        "DUPLICATE",
-        "MATUREPLANT",
-        "CARDCASE",
-        "MOB_NOPICKUP",
-        "NOSTEAL",
-    )
-)
-
-
-container_bits: Final = name_table(
-    (
-        "CLOSEABLE",
-        "PICKPROOF",
-        "CLOSED",
-        "LOCKED",
-    )
-)
 
 
 NUM_OBJ_VAL_POSITIONS: Final = 16

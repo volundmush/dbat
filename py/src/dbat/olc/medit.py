@@ -50,8 +50,6 @@ from dbat.consts import (
     SIZE_UNDEFINED,
     AffFlag,
     MobFlag,
-    action_bits,
-    affected_bits,
     genders,
     npc_personality,
     position_types,
@@ -93,11 +91,8 @@ from dbat.entities.accessors import (
     char_set_size,
 )
 from dbat.entities.character_utils import (
-    char_aff_set,
     char_get_class,
     char_get_name,
-    char_mob_flagged,
-    char_mob_set,
     char_reset_aff_abils,
     char_sensei_name,
     char_true_race_name,
@@ -109,6 +104,7 @@ from dbat.entities.character_utils import (
     race_get_size,
 )
 from dbat.entities.characters import clear_char
+from dbat.entities.flags import has_flag, set_flag, toggle_flag
 from dbat.entities.iterate import each_char
 from dbat.net.output import write_to_output
 from dbat.olc.genmob import add_mobile, copy_mobile, delete_mobile, free_mobile
@@ -213,7 +209,7 @@ def _personality_menu(g: GameWorld, d: descriptor_data, e: mob_editor) -> None:
 
 def _npc_flags_menu(g: GameWorld, d: descriptor_data, e: mob_editor) -> None:
     clear_screen(g, d)
-    olc_list_columns(g, d, action_bits, MobFlag.count(), 1, "  ", 2)
+    olc_list_columns(g, d, MobFlag.labels(), MobFlag.count(), 1, "  ", 2)
     write_to_output(
         g,
         d,
@@ -225,7 +221,7 @@ def _npc_flags_menu(g: GameWorld, d: descriptor_data, e: mob_editor) -> None:
 
 def _aff_flags_menu(g: GameWorld, d: descriptor_data, e: mob_editor) -> None:
     clear_screen(g, d)
-    olc_list_columns(g, d, affected_bits.names[1:], AffFlag.count(), 1, "  ", 2)
+    olc_list_columns(g, d, AffFlag.labels().names[1:], AffFlag.count(), 1, "  ", 2)
     write_to_output(
         g,
         d,
@@ -321,7 +317,7 @@ class mob_editor(olc_session):
         mob.real_abils.con = physical
         mob.real_abils.dex = physical
         char_reset_aff_abils(mob)
-        char_mob_set(mob, MobFlag.ISNPC, True)
+        set_flag(mob, MobFlag.ISNPC, True)
         mob.nr = None
         char_set_alias(mob, "mob unfinished")
         char_set_sdesc(mob, "the unfinished mob")
@@ -395,7 +391,7 @@ class mob_editor(olc_session):
                 return
             flag = MobFlag.from_bit(n - 1)
             if flag is not None:
-                m.mob_flags ^= flag
+                toggle_flag(m, flag)
             _npc_flags_menu(g, d, self)
         elif a == _AFF_FLAGS:
             if n <= 0:
@@ -405,7 +401,7 @@ class mob_editor(olc_session):
                 m.affected_by = m.affected_by.toggled_bit(n)
             # Remove unwanted bits right away. quirk: clears aff_flag.tamed alone, meant aff_flag.charm, aff_flag.poison,
             # aff_flag.group and aff_flag.sleep: their numbers or-ed as bits, 22 | 12 | 9 | 15 is 31
-            char_aff_set(m, AffFlag.TAMED, False)
+            set_flag(m, AffFlag.TAMED, False)
             _aff_flags_menu(g, d, self)
         elif a == _PERSONALITY:
             if n <= 0:
@@ -418,8 +414,8 @@ class mob_editor(olc_session):
             f = nn(self.number)
             if f.set is not None:
                 f.set(m, n)
-            if f.unbalances and char_mob_flagged(m, MobFlag.AUTOBALANCE):
-                m.mob_flags ^= MobFlag.AUTOBALANCE
+            if f.unbalances and has_flag(m, MobFlag.AUTOBALANCE):
+                toggle_flag(m, MobFlag.AUTOBALANCE)
             self.done(g, d)
         elif a == _SEX:
             m.sex = _limit(n, 0, NUM_GENDERS - 1)
@@ -467,7 +463,7 @@ class mob_editor(olc_session):
                 self.done(g, d)
 
     def save_answer(self, g: GameWorld, d: descriptor_data, line: str) -> None:
-        char_mob_set(self.mob, MobFlag.ISNPC, True)  # Ensure mob has mob_flag.isnpc set or things will go pear shaped.
+        set_flag(self.mob, MobFlag.ISNPC, True)  # Ensure mob has mob_flag.isnpc set or things will go pear shaped.
         save = yes_or_no(line)
         if save is None:
             write_to_output(g, d, "Invalid choice!\r\n")

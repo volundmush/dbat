@@ -1,11 +1,11 @@
-"""Generated from dbat/spells.hpp by tools/gen_py_consts.py: don't edit."""
+"""First generated from dbat/spells.hpp by tools/gen_py_consts.py, and maintained by hand since:
+the flag families are dbat.flags.GameFlag classes (PYTHON_PORT.md §8.5)."""
 
 from __future__ import annotations
 
 from typing import Final
 
 from dbat.flags import GameFlag
-from dbat.name_table import name_table
 
 __all__ = [
     "ABIL_LAY_HANDS",
@@ -155,12 +155,6 @@ __all__ = [
     "SkillFlag",
     "SkillKind",
     "SpellTarget",
-    "component_bits",
-    "routine_bits",
-    "save_bits",
-    "skill_flag_bits",
-    "skill_kind_bits",
-    "target_bits",
 ]
 
 DEFAULT_STAFF_LVL: Final = 12
@@ -172,52 +166,6 @@ CAST_WAND: Final = 2
 CAST_STAFF: Final = 3
 CAST_SCROLL: Final = 4
 CAST_STRIKE: Final = 5
-routine_bits: Final = name_table(
-    (
-        "DAMAGE",
-        "AFFECTS",
-        "UNAFFECTS",
-        "POINTS",
-        "ALTER_OBJS",
-        "GROUPS",
-        "MASSES",
-        "AREAS",
-        "SUMMONS",
-        "CREATIONS",
-        "MANUAL",
-        "AFFECTSV",
-        "ACTION_FREE",
-        "ACTION_PARTIAL",
-        "ACTION_FULL",
-        "NEXTSTRIKE",
-        "TOUCH_MELEE",
-        "TOUCH_RANGED",
-    )
-)
-
-
-save_bits: Final = name_table(
-    (
-        "FORT",
-        "REFLEX",
-        "WILL",
-        "HALF",
-        "NONE",
-        "PARTIAL",
-    )
-)
-
-
-component_bits: Final = name_table(
-    (
-        "DIVINE_FOCUS",
-        "EXP_COST",
-        "FOCUS",
-        "MATERIAL",
-        "SOMATIC",
-        "VERBAL",
-    )
-)
 
 
 TYPE_UNDEFINED: Final = -1
@@ -343,52 +291,6 @@ SAVING_OBJ_HEAT: Final = 1
 SAVING_OBJ_COLD: Final = 2
 SAVING_OBJ_BREATH: Final = 3
 SAVING_OBJ_SPELL: Final = 4
-target_bits: Final = name_table(
-    (
-        "IGNORE",
-        "CHAR_ROOM",
-        "CHAR_WORLD",
-        "FIGHT_SELF",
-        "FIGHT_VICT",
-        "SELF_ONLY",
-        "NOT_SELF",
-        "OBJ_INV",
-        "OBJ_ROOM",
-        "OBJ_WORLD",
-        "OBJ_EQUIP",
-    )
-)
-
-
-skill_kind_bits: Final = name_table(
-    (
-        "SPELL",
-        "SKILL",
-        "LANG",
-        "WEAPON",
-        "ART",
-    )
-)
-
-
-skill_flag_bits: Final = name_table(
-    (
-        "NEEDTRAIN",
-        "STRMOD",
-        "DEXMOD",
-        "CONMOD",
-        "INTMOD",
-        "WISMOD",
-        "CHAMOD",
-        "ARMORBAD",
-        "ARMORALL",
-        "TIER1",
-        "TIER2",
-        "TIER3",
-        "TIER4",
-        "TIER5",
-    )
-)
 
 
 SKLEARN_CANT: Final = 0

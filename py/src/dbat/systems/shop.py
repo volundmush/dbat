@@ -56,7 +56,6 @@ from dbat.consts import (
     TradeFlag,
     act_to,
     apply_types,
-    extra_bits,
     item_types,
     size_names,
 )
@@ -81,7 +80,6 @@ from dbat.entities.accessors import (
     obj_set_value,
 )
 from dbat.entities.character_utils import (
-    char_adm_flagged,
     char_can_carry_n,
     char_can_see,
     char_can_see_obj,
@@ -127,8 +125,8 @@ from dbat.entities.character_utils import (
     send_to_char,
     send_to_imm,
 )
+from dbat.entities.flags import has_flag
 from dbat.entities.iterate import char_inventory, each_char, each_obj, first_obj, obj_list
-from dbat.entities.object_utils import obj_extra_flagged
 from dbat.entities.objects import add_unique_id, obj_get_vnum, obj_index_of, obj_proto_of, read_object
 from dbat.entities.relocate import obj_from_char, obj_to_char
 from dbat.entities.room_utils import room_get_name, room_of
@@ -165,7 +163,6 @@ __all__ = [
     "shop_command",
     "shop_producing",
     "show_shops",
-    "trade_letters",
 ]
 
 _OPERATOR_STR = ("[({", "])}", "|+", "&*", "^'")
@@ -217,7 +214,7 @@ def _is_ok_char(g: GameWorld, keeper: char_data, ch: char_data, shop: shop_data)
     if not char_can_see(g, keeper, ch):
         acmd("do_say")(g, keeper, MSG_NO_SEE_CHAR, g.cmd_say, 0)
         return False
-    if char_adm_flagged(ch, AdminFlag.ALLSHOPS):
+    if has_flag(ch, AdminFlag.ALLSHOPS):
         return True
 
     align = char_get_alignment(ch)
@@ -260,10 +257,10 @@ def _is_ok_char(g: GameWorld, keeper: char_data, ch: char_data, shop: shop_data)
 
 
 def _is_ok_obj(g: GameWorld, keeper: char_data, ch: char_data, obj: obj_data, shop: shop_data) -> bool:
-    if obj_extra_flagged(obj, ExtraFlag.BROKEN) and _trade_flagged(shop, TradeFlag.NOBROKEN):
+    if has_flag(obj, ExtraFlag.BROKEN) and _trade_flagged(shop, TradeFlag.NOBROKEN):
         _tell(g, keeper, str_format("{} {}", char_get_name(ch), MSG_NO_BUY_BROKEN))
         return False
-    if obj_extra_flagged(obj, ExtraFlag.FORGED):
+    if has_flag(obj, ExtraFlag.FORGED):
         _tell(g, keeper, str_format("{} that piece of junk is an obvious forgery!", char_get_name(ch)))
         return False
     return True
@@ -347,9 +344,9 @@ def _evaluate_expression(obj: obj_data, expr: str) -> bool:
             while at < len(expr) and not is_space(expr[at]) and _find_oper_num(expr[at]) is None:
                 at += 1
             name = expr[start:at]
-            index = next((i for i in range(ExtraFlag.count()) if str_eq_nocase(name, extra_bits[i])), None)
+            index = next((i for i in range(ExtraFlag.count()) if str_eq_nocase(name, ExtraFlag.labels()[i])), None)
             if index is not None:
-                vals.push(int(obj_extra_flagged(obj, nn(ExtraFlag.from_bit(index)))))
+                vals.push(int(has_flag(obj, nn(ExtraFlag.from_bit(index)))))
             else:
                 vals.push(int(isname(name, obj_get_name(obj))))
         else:
@@ -376,7 +373,7 @@ def _evaluate_expression(obj: obj_data, expr: str) -> bool:
 def _trade_with(g: GameWorld, item: obj_data, shop: shop_data) -> int:
     if obj_get_cost(item) < 1:
         return OBJECT_NOVAL
-    if obj_extra_flagged(item, ExtraFlag.NOSELL):
+    if has_flag(item, ExtraFlag.NOSELL):
         return OBJECT_NOTOK
     for buy in shop.type:
         if buy.type == obj_get_type_flag(item):
@@ -569,7 +566,7 @@ def _shopping_app(g: GameWorld, arg: str, ch: char_data, keeper: char_data, shop
         char_set_wait(ch, PULSE_2SEC)
         return
     displevel = obj_get_level(obj)
-    if obj_get_type_flag(obj) == ITEM_WEAPON and obj_extra_flagged(obj, ExtraFlag.CUSTOM):
+    if obj_get_type_flag(obj) == ITEM_WEAPON and has_flag(obj, ExtraFlag.CUSTOM):
         displevel = 20
 
     health = obj_get_value(obj, VAL_ALL_HEALTH)
@@ -581,8 +578,8 @@ def _shopping_app(g: GameWorld, arg: str, ch: char_data, keeper: char_data, shop
     send_to_char(g, ch, "@GCondition   @W: " + colour + "{:d}{}@n\n", health, "%")
     send_to_char(g, ch, "@GItem Size   @W:@w {}@n\n", size_names[obj_get_size(obj)])
     send_to_char(g, ch, "@GItem Weight @W: @w{}@n\n", add_commas(obj_get_weight(obj)))
-    slot1, slot2 = obj_extra_flagged(obj, ExtraFlag.SLOT1), obj_extra_flagged(obj, ExtraFlag.SLOT2)
-    slot_one, filled = obj_extra_flagged(obj, ExtraFlag.SLOT_ONE), obj_extra_flagged(obj, ExtraFlag.SLOTS_FILLED)
+    slot1, slot2 = has_flag(obj, ExtraFlag.SLOT1), has_flag(obj, ExtraFlag.SLOT2)
+    slot_one, filled = has_flag(obj, ExtraFlag.SLOT_ONE), has_flag(obj, ExtraFlag.SLOTS_FILLED)
     if slot1 and not filled:
         send_to_char(g, ch, "GToken Slots  @W: @m0/1@n\n")
     elif slot1 and filled:
@@ -602,7 +599,7 @@ def _shopping_app(g: GameWorld, arg: str, ch: char_data, keeper: char_data, shop
             (ExtraFlag.WEAPLVL4, 4, 30),
             (ExtraFlag.WEAPLVL5, 5, 50),
         )
-        grade = next(((lvl, bonus) for flag, lvl, bonus in grades if obj_extra_flagged(obj, flag)), None)
+        grade = next(((lvl, bonus) for flag, lvl, bonus in grades if has_flag(obj, flag)), None)
         if grade is not None:
             send_to_char(
                 g,
@@ -631,7 +628,7 @@ def _shopping_app(g: GameWorld, arg: str, ch: char_data, keeper: char_data, shop
 def _shopping_buy(g: GameWorld, arg: str, ch: char_data, keeper: char_data, shop: shop_data) -> None:
     goldamt = bought = 0
     last_obj: obj_data | None = None
-    money = char_adm_flagged(ch, AdminFlag.MONEY)
+    money = has_flag(ch, AdminFlag.MONEY)
 
     if not _is_ok(g, keeper, ch, shop):
         return
@@ -678,7 +675,7 @@ def _shopping_buy(g: GameWorld, arg: str, ch: char_data, keeper: char_data, shop
             obj_from_char(g, obj)
             shop.lastsort -= 1
         obj_to_char(g, obj, ch)
-        if obj_extra_flagged(obj, ExtraFlag.MATURE):
+        if has_flag(obj, ExtraFlag.MATURE):
             obj_set_value(obj, VAL_MAXMATURE, 6)
 
         charged = _buy_price(g, obj, shop, keeper, ch)
@@ -892,12 +889,12 @@ def _list_object(
         )
     else:
         itemname = obj_get_short_description(obj)
-    if obj_extra_flagged(obj, ExtraFlag.BROKEN):
+    if has_flag(obj, ExtraFlag.BROKEN):
         itemname += " [broken]"
     itemname = CAP(itemname)
 
     displevel = obj_get_level(obj)
-    if obj_get_type_flag(obj) == ITEM_WEAPON and obj_extra_flagged(obj, ExtraFlag.CUSTOM):
+    if obj_get_type_flag(obj) == ITEM_WEAPON and has_flag(obj, ExtraFlag.CUSTOM):
         displevel = 20
     return str_format(
         " {:>2d})  {:>9} {} {:>3d} {:>13}\r\n",
@@ -1015,9 +1012,9 @@ def _customer_string(g: GameWorld, shop: shop_data, detailed: bool) -> str:
         flag = nn(TradeFlag.from_bit(sindex))
         if detailed:
             if not _trade_flagged(shop, flag):
-                buf += str_format(", {}", trade_letters[sindex])
+                buf += str_format(", {}", TradeFlag.labels()[sindex])
         else:
-            buf += "_" if _trade_flagged(shop, flag) else trade_letters[sindex][:1]
+            buf += "_" if _trade_flagged(shop, flag) else TradeFlag.labels()[sindex][:1]
     return buf
 
 

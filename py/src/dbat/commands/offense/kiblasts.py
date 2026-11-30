@@ -47,7 +47,6 @@ from dbat.entities.accessors import (
     obj_set_kicharge,
 )
 from dbat.entities.character_utils import (
-    char_aff_flagged,
     char_get_skill,
     char_get_skills_base,
     char_is_android,
@@ -60,6 +59,7 @@ from dbat.entities.character_utils import (
     setStatusKnockedOut,
 )
 from dbat.entities.extract import extract_obj
+from dbat.entities.flags import has_flag
 from dbat.net.messages import act, act_msgs, act_target
 from dbat.structs import GameWorld, char_data
 from dbat.systems.combat import hurt
@@ -247,7 +247,7 @@ def kiblast_knockout(s: ki_shot) -> None:
         and s.pl_before > getCurPL(g, vict)
         and (s.pl_before - getCurPL(g, vict) > (getEffMaxPL(g, vict)) * 0.025)
     ):
-        if not char_aff_flagged(vict, AffFlag.KNOCKED) and not char_aff_flagged(vict, AffFlag.SANCTUARY):
+        if not has_flag(vict, AffFlag.KNOCKED) and not has_flag(vict, AffFlag.SANCTUARY):
             act(g, "@C$N@W is knocked out!@n", True, s.ch, None, vict, act_target(act_to.actor))
             act(g, "@WYou are knocked out!@n", True, s.ch, None, vict, act_target(act_to.vict))
             act(g, "@C$N@W is knocked out!@n", True, s.ch, None, vict, act_target(act_to.notvict))

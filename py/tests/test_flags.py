@@ -17,9 +17,20 @@ def family(name: str) -> type[GameFlag]:
     return found
 
 
+FLAG_TABLES = {"room_bits": "RoomFlag", "equipment_types": "BodyPart"}  # the C++'s tables, now a family's labels()
+
+
 def table(name: str) -> name_table:
+    if name in FLAG_TABLES:
+        return family_named(FLAG_TABLES[name]).labels()
     found = getattr(dbat.consts, name)
     assert isinstance(found, name_table)
+    return found
+
+
+def family_named(name: str) -> type[GameFlag]:
+    found = getattr(dbat.consts, name)
+    assert isinstance(found, type) and issubclass(found, GameFlag)
     return found
 
 

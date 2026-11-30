@@ -11,7 +11,6 @@ from dbat.entities.character_utils import (
     char_is_android,
     char_is_awake,
     char_is_outside,
-    char_plr_flagged,
     get_i_name,
     getCurPL,
     getEffMaxPL,
@@ -21,9 +20,9 @@ from dbat.entities.character_utils import (
     send_to_char,
     sense_location,
 )
+from dbat.entities.flags import has_flag
 from dbat.entities.iterate import each_desc
-from dbat.entities.object_utils import obj_extra_flagged
-from dbat.entities.room_utils import room_flagged, room_get_zone
+from dbat.entities.room_utils import room_get_zone, room_of
 from dbat.net.output import write_to_output
 from dbat.structs import GameWorld, char_data, obj_data, room_vnum, zone_data
 from dbat.util.asserts import nn
@@ -54,7 +53,7 @@ def fly_zone(g: GameWorld, zone: zone_data, messg: str, ch: char_data) -> None:
             and room_get_zone(g, tch.in_room) is zone
             and tch is not ch
         ):
-            if char_plr_flagged(tch, PlayerFlag.DISGUISED):
+            if has_flag(tch, PlayerFlag.DISGUISED):
                 write_to_output(g, i, str_format("A disguised figure {}", messg))
             else:
                 write_to_output(
@@ -119,7 +118,7 @@ def send_to_sense(g: GameWorld, type_: int, messg: str, ch: char_data) -> None:
             continue
         if (room_get_zone(g, ch.in_room) is not room_get_zone(g, tch.in_room) and type_ == 0) or not char_is_awake(tch):
             continue
-        if room_flagged(g, ch.in_room, RoomFlag.SHIP):
+        if has_flag(room_of(g, ch.in_room), RoomFlag.SHIP):
             continue
         if obj is not None and type_ == 0:
             continue
@@ -188,7 +187,7 @@ def _off_planet(g: GameWorld, here: room_vnum | None, there: room_vnum | None) -
         if flag is None:
             if room_planet_zenith(g, here) and not room_planet_zenith(g, there):
                 return True
-        elif room_flagged(g, here, flag) and not room_flagged(g, there, flag):
+        elif has_flag(room_of(g, here), flag) and not has_flag(room_of(g, there), flag):
             return True
     return False
 
@@ -197,9 +196,9 @@ def _hidden_power(g: GameWorld, obj: obj_data, ch: char_data) -> bool:
     """Whether ch's power is past what the scouter can read."""
     pl = getCurPL(g, ch)
     return (
-        (obj_extra_flagged(obj, ExtraFlag.BSCOUTER) and pl >= 150000)
-        or (obj_extra_flagged(obj, ExtraFlag.MSCOUTER) and pl >= 5000000)
-        or (obj_extra_flagged(obj, ExtraFlag.ASCOUTER) and pl >= 15000000)
+        (has_flag(obj, ExtraFlag.BSCOUTER) and pl >= 150000)
+        or (has_flag(obj, ExtraFlag.MSCOUTER) and pl >= 5000000)
+        or (has_flag(obj, ExtraFlag.ASCOUTER) and pl >= 15000000)
     )
 
 
@@ -218,7 +217,7 @@ def send_to_scouter(g: GameWorld, messg: str, ch: char_data, num: int, type_: in
             continue
         if (room_get_zone(g, ch.in_room) is not room_get_zone(g, tch.in_room) and type_ == 0) or not char_is_awake(tch):
             continue
-        if room_flagged(g, ch.in_room, RoomFlag.SHIP):
+        if has_flag(room_of(g, ch.in_room), RoomFlag.SHIP):
             continue
         if char_get_invis_level(g, ch) > char_get_admlevel(tch):
             continue
@@ -292,7 +291,7 @@ def send_to_worlds(g: GameWorld, ch: char_data) -> None:
             if planet is None:  # zenith, which is a room's planet some other way
                 same = room_planet_zenith(g, who.in_room) and room_planet_zenith(g, ch.in_room)
             else:
-                same = room_flagged(g, who.in_room, planet) and room_flagged(g, ch.in_room, planet)
+                same = has_flag(room_of(g, who.in_room), planet) and has_flag(room_of(g, ch.in_room), planet)
             if same:
                 send_to_char(g, who, message)
                 break

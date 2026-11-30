@@ -114,9 +114,6 @@ from dbat.entities.accessors import (
 )
 from dbat.entities.character_utils import (
     can_kill,
-    char_adm_flagged,
-    char_aff_flagged,
-    char_aff_set,
     char_get_level,
     char_get_mob_spec,
     char_get_name,
@@ -127,9 +124,6 @@ from dbat.entities.character_utils import (
     char_is_android,
     char_is_majin,
     char_is_npc,
-    char_mob_flagged,
-    char_plr_flagged,
-    char_plr_set,
     decCurHealth,
     decCurHealthPercent,
     decCurKI,
@@ -159,11 +153,11 @@ from dbat.entities.character_utils import (
     send_to_imm,
 )
 from dbat.entities.extract import extract_obj
+from dbat.entities.flags import has_flag, set_flag, toggle_flag
 from dbat.entities.iterate import char_inventory
-from dbat.entities.object_utils import obj_extra_flagged, obj_extra_set
 from dbat.entities.objects import add_unique_id, obj_get_vnum, read_object
 from dbat.entities.relocate import obj_from_char, obj_to_char, obj_to_room
-from dbat.entities.room_utils import room_flagged
+from dbat.entities.room_utils import room_of
 from dbat.name_table import type_name
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.structs import GameWorld, char_data, obj_data, obj_vnum
@@ -311,8 +305,8 @@ def _make(c: _creation) -> Callable[[GameWorld, char_data, _form_request], None]
         else:
             obj_to_char(g, obj, ch)
         if c.no_rent:
-            obj_extra_set(obj, ExtraFlag.NORENT, True)
-            obj_extra_set(obj, ExtraFlag.NOSELL, True)
+            set_flag(obj, ExtraFlag.NORENT, True)
+            set_flag(obj, ExtraFlag.NOSELL, True)
         if c.sized:
             obj_set_size(obj, get_size(ch))
         _created(g, ch, obj, cost, c.cooldown)
@@ -518,7 +512,7 @@ def do_recharge(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
     if char_get_con_cooldown(ch) > 0:
         send_to_char(g, ch, "You must wait a short period before your nanites can convert your ki.\r\n")
         return
-    if not char_plr_flagged(ch, PlayerFlag.REPAIR):
+    if not has_flag(ch, PlayerFlag.REPAIR):
         send_to_char(g, ch, "You are not a repair model android.\r\n")
         return
     cost = getMaxST(g, ch) // 20
@@ -557,7 +551,7 @@ def do_srepair(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     if char_get_con_cooldown(ch) > 0:
         send_to_char(g, ch, "You must wait a short period before your nanites can repair you.\r\n")
         return
-    if not char_is_npc(ch) and not char_plr_flagged(ch, PlayerFlag.REPAIR):
+    if not char_is_npc(ch) and not has_flag(ch, PlayerFlag.REPAIR):
         send_to_char(g, ch, "You are not a repair model android.\r\n")
         return
     cost = getEffMaxPL(g, ch) // 40
@@ -597,7 +591,7 @@ def do_srepair(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
         if obj is None or obj_get_value(obj, VAL_ALL_HEALTH) >= 100:
             continue
         obj_set_value(obj, VAL_ALL_HEALTH, min(obj_get_value(obj, VAL_ALL_HEALTH) + 20, 100))
-        obj_extra_set(obj, ExtraFlag.BROKEN, False)
+        set_flag(obj, ExtraFlag.BROKEN, False)
         repaired = True
     if repaired:
         send_to_char(g, ch, "@GYour nano-robots also repair all of your equipment a little bit.@n\r\n")
@@ -682,7 +676,7 @@ def do_upgrade(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
         send_to_char(g, ch, "You are not an android!\r\n")
         return
     if not arg:
-        if not char_plr_flagged(ch, PlayerFlag.ABSORB):
+        if not has_flag(ch, PlayerFlag.ABSORB):
             send_to_char(
                 g,
                 ch,
@@ -698,7 +692,7 @@ def do_upgrade(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     if str_eq_nocase("augment", arg):
         _augment(g, ch, arg2)
         return
-    if char_plr_flagged(ch, PlayerFlag.ABSORB):
+    if has_flag(ch, PlayerFlag.ABSORB):
         send_to_char(g, ch, "You are an absorb model and can only upgrade with augmentation kits.\r\n")
         return
     if is_soft_cap(ch, 0, 1.0):
@@ -750,7 +744,7 @@ def _cannot_ingest(g: GameWorld, ch: char_data, vict: char_data) -> str:
         return "You already have ingested as much as you can. You'll have to get more experienced.\r\n"
     if getEffMaxPL(g, vict) >= getBasePL(ch) * 3:
         return "You are too weak to ingest them into your body!\r\n"
-    if char_aff_flagged(vict, AffFlag.SANCTUARY):
+    if has_flag(vict, AffFlag.SANCTUARY):
         return "You can't ingest them, they have a barrier!\r\n"
     return ""
 
@@ -806,7 +800,7 @@ def do_ingest(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
         send_to_char(g, ch, why)
         return
     reveal_hiding(g, ch, 0)
-    if char_aff_flagged(vict, AffFlag.ZANZOKEN) and getCurST(g, vict) >= 1 and char_get_position(vict) != POS_SLEEPING:
+    if has_flag(vict, AffFlag.ZANZOKEN) and getCurST(g, vict) >= 1 and char_get_position(vict) != POS_SLEEPING:
         act_triple(
             g,
             act_msgs(
@@ -818,7 +812,7 @@ def do_ingest(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
             None,
             vict,
         )
-        char_aff_set(vict, AffFlag.ZANZOKEN, False)
+        set_flag(vict, AffFlag.ZANZOKEN, False)
         char_set_wait(ch, PULSE_3SEC)
         return
     # quirk: ch's speed is matched against ch's own
@@ -864,7 +858,7 @@ def do_ingest(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
                 raw_or_none(char_get_in_room(vict)),
             ),
         )
-        char_plr_set(vict, PlayerFlag.ABSORBED, True)
+        set_flag(vict, PlayerFlag.ABSORBED, True)
     send_to_char(
         g,
         ch,
@@ -880,7 +874,7 @@ def do_ingest(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 
 @ported("do_plant")
 def do_plant(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    if room_flagged(g, char_get_in_room(ch), RoomFlag.PEACEFUL):
+    if has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.PEACEFUL):
         send_to_char(g, ch, "This room just has such a peaceful, easy feeling...\r\n")
         return
     obj_name, rest = take_arg(argument)
@@ -892,7 +886,7 @@ def do_plant(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if vict is ch:
         send_to_char(g, ch, "Come on now, that's rather stupid!\r\n")
         return
-    if char_mob_flagged(vict, MobFlag.NOKILL) and char_get_admlevel(ch) == ADMLVL_NONE:
+    if has_flag(vict, MobFlag.NOKILL) and char_get_admlevel(ch) == ADMLVL_NONE:
         send_to_char(g, ch, "That isn't such a good idea...\r\n")
         return
 
@@ -900,9 +894,7 @@ def do_plant(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     fail = rand_number(g, 1, 105)
     detect = 0 if char_get_position(vict) < POS_SLEEPING else roll_skill(g, vict, SKILL_SPOT) + rand_number(g, 1, 3)
     # NO NO With Imp's and Shopkeepers, and if player planting is not allowed
-    if (char_adm_flagged(vict, AdminFlag.NOSTEAL) or char_get_mob_spec(g, vict) is shop_keeper) and char_get_admlevel(
-        ch
-    ) < 5:
+    if (has_flag(vict, AdminFlag.NOSTEAL) or char_get_mob_spec(g, vict) is shop_keeper) and char_get_admlevel(ch) < 5:
         roll = -10
 
     obj = find_carried(g, ch, search_target(obj_name), "You don't have that to plant on them.\r\n")
@@ -994,7 +986,7 @@ def _unforgeable(g: GameWorld, obj: obj_data) -> str:
         return "You can not make a forgery of that! It's far too squishy...."
     if _between(vnum, 18800, 18999) or _between(vnum, 19080, 19199) or _between(vnum, 4, 6):
         return "You can not make a forgery of that!\r\n"
-    if obj_extra_flagged(obj, ExtraFlag.PROTECTED):
+    if has_flag(obj, ExtraFlag.PROTECTED):
         return "You don't know where to begin with this work of ART.\r\n"
     return ""
 
@@ -1006,8 +998,8 @@ def _usable_kit(g: GameWorld, ch: char_data, vnum: obj_vnum) -> obj_data | None:
             obj
             for obj in char_inventory(g, ch)
             if obj_get_vnum(g, obj) == vnum
-            and not obj_extra_flagged(obj, ExtraFlag.BROKEN)
-            and not obj_extra_flagged(obj, ExtraFlag.FORGED)
+            and not has_flag(obj, ExtraFlag.BROKEN)
+            and not has_flag(obj, ExtraFlag.FORGED)
         ),
         None,
     )
@@ -1032,14 +1024,14 @@ def do_forgery(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     if obj_get_vnum(g, original) == obj_vnum(19):
         send_to_char(g, ch, "You can't duplicate a forgery kit.\r\n")
         return
-    if obj_extra_flagged(original, ExtraFlag.FORGED) or obj_extra_flagged(original, ExtraFlag.BROKEN):
+    if has_flag(original, ExtraFlag.FORGED) or has_flag(original, ExtraFlag.BROKEN):
         send_to_char(
             g,
             ch,
             "{} is {}\r\n",
             obj_get_short_description(original),
             "forgery, there is no reason to make a fake of a fake!"
-            if obj_extra_flagged(original, ExtraFlag.FORGED)
+            if has_flag(original, ExtraFlag.FORGED)
             else "broken, there is no reason to make a fake of this mess!",
         )
         char_set_wait(ch, PULSE_2SEC)
@@ -1093,7 +1085,7 @@ def do_forgery(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 
     fake = nn(read_object(g, nn(obj_get_vnum(g, original))))  # _unforgeable() refused one with no prototype
     add_unique_id(g, fake)
-    obj_extra_set(fake, ExtraFlag.FORGED, True)
+    set_flag(fake, ExtraFlag.FORGED, True)
     # lighter than the real thing; weighed before it's carried, so the carrier counts what it really weighs
     obj_set_weight(fake, rand_number(g, obj_get_weight(fake) // 2, obj_get_weight(fake)))
     obj_to_char(g, fake, ch)
@@ -1115,11 +1107,11 @@ _WEAPON_LEVELS = (
 
 def _token_slots(obj: obj_data) -> str:
     """How full obj's token slots are, if it has any; quirk: two filled slots show nothing"""
-    filled = obj_extra_flagged(obj, ExtraFlag.SLOTS_FILLED)
-    if obj_extra_flagged(obj, ExtraFlag.SLOT1):
+    filled = has_flag(obj, ExtraFlag.SLOTS_FILLED)
+    if has_flag(obj, ExtraFlag.SLOT1):
         return "Token Slots  : @m1/1@n\n" if filled else "Token Slots  : @m0/1@n\n"
-    if obj_extra_flagged(obj, ExtraFlag.SLOT2) and not filled:
-        return "Token Slots  : @m1/2@n\n" if obj_extra_flagged(obj, ExtraFlag.SLOT_ONE) else "Token Slots  : @m0/2@n\n"
+    if has_flag(obj, ExtraFlag.SLOT2) and not filled:
+        return "Token Slots  : @m1/2@n\n" if has_flag(obj, ExtraFlag.SLOT_ONE) else "Token Slots  : @m0/2@n\n"
     return ""
 
 
@@ -1172,10 +1164,10 @@ def do_appraise(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
         before = "You fail to perceive the worth of "
         after = ".."
         look = "@c$n@w looks stumped about $p.@n"
-    elif obj_extra_flagged(obj, ExtraFlag.BROKEN):
+    elif has_flag(obj, ExtraFlag.BROKEN):
         after = " is broken!"
         look = "@c$n@w looks at $p and frowns.@n"
-    elif obj_extra_flagged(obj, ExtraFlag.FORGED):
+    elif has_flag(obj, ExtraFlag.FORGED):
         after = " is fake and worthless!"
         look = "@c$n@w looks at $p with an angry face.@n"
     if after:
@@ -1185,7 +1177,7 @@ def do_appraise(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
         return
 
     weapon = obj_get_type_flag(obj) == ITEM_WEAPON
-    displevel = 20 if weapon and obj_extra_flagged(obj, ExtraFlag.CUSTOM) else obj_get_level(obj)
+    displevel = 20 if weapon and has_flag(obj, ExtraFlag.CUSTOM) else obj_get_level(obj)
     send_to_char(
         g,
         ch,
@@ -1195,7 +1187,7 @@ def do_appraise(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
         displevel,
     )
     if weapon:
-        line = next((line for flag, line in _WEAPON_LEVELS if obj_extra_flagged(obj, flag)), None)
+        line = next((line for flag, line in _WEAPON_LEVELS if has_flag(obj, flag)), None)
         if line is not None:
             send_to_char(g, ch, line)
     send_to_char(g, ch, "Size: {}\r\n", size_names[obj_get_size(obj)])
@@ -1213,9 +1205,9 @@ def do_disguise(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
     if char_is_npc(ch):
         send_to_char(g, ch, "You forgot your disguise off in mobland.\r\n")
         return
-    if char_plr_flagged(ch, PlayerFlag.DISGUISED):
+    if has_flag(ch, PlayerFlag.DISGUISED):
         send_to_char(g, ch, "You stop disguising yourself.\r\n")
-        char_plr_set(ch, PlayerFlag.DISGUISED, False)
+        set_flag(ch, PlayerFlag.DISGUISED, False)
         act(g, "@C$n @wpulls off $s disguise and reveals $mself!", True, ch, None, None, act_target(act_to.room))
         return
     if not know_skill(g, ch, SKILL_DISGUISE):
@@ -1237,7 +1229,7 @@ def do_disguise(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
             None,
             act_target(act_to.room),
         )
-        char_plr_set(ch, PlayerFlag.DISGUISED, True)
+        set_flag(ch, PlayerFlag.DISGUISED, True)
         return
     send_to_char(g, ch, "You finish attempting to disguise yourself, but realize you failed and need to try again.\r\n")
     act(
@@ -1288,15 +1280,15 @@ def _use_supply(g: GameWorld, ch: char_data, item: obj_data) -> None:
                 incCurST(g, ch, int(getMaxST(g, ch) * 0.1), True)
             extract_obj(g, item)
         case 382:  # burn salve
-            if not char_aff_flagged(ch, AffFlag.BURNED):
+            if not has_flag(ch, AffFlag.BURNED):
                 send_to_char(g, ch, "You are not burned.\r\n")
                 return
             act(g, "@WYou gently apply the salve to your burns.@n", True, ch, item, None, act_target(act_to.actor))
             act(g, "@C$n@W gently applies a burn salve to $s burns.@n", True, ch, item, None, act_target(act_to.room))
-            char_aff_set(ch, AffFlag.BURNED, False)
+            set_flag(ch, AffFlag.BURNED, False)
             extract_obj(g, item)
         case 383:  # antitoxin
-            if not char_aff_flagged(ch, AffFlag.POISON):
+            if not has_flag(ch, AffFlag.POISON):
                 send_to_char(g, ch, "You are not poisoned.\r\n")
                 return
             act(
@@ -1330,7 +1322,7 @@ def _use_supply(g: GameWorld, ch: char_data, item: obj_data) -> None:
                 act_target(act_to.actor),
             )
             act(g, "@C$n@W dinks a $p and then disposes of it.@n", True, ch, item, None, act_target(act_to.room))
-            if char_aff_flagged(ch, AffFlag.BLIND):
+            if has_flag(ch, AffFlag.BLIND):
                 act(g, "@WYour eyesight has returned!@n", True, ch, item, None, act_target(act_to.actor))
                 act(g, "@C$n@W eyesight seems to have returned.@n", True, ch, item, None, act_target(act_to.room))
                 null_affect(g, ch, AffFlag.BLIND)
@@ -1374,9 +1366,9 @@ def do_use(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) ->
             refusal = "You can only swallow beans.\r\n"
         elif char_is_android(ch):
             refusal = "You can't swallow beans, you are an android.\r\n"
-        elif obj_extra_flagged(mag_item, ExtraFlag.FORGED):
+        elif has_flag(mag_item, ExtraFlag.FORGED):
             refusal = "You can't swallow that, it is fake!\r\n"
-        elif obj_extra_flagged(mag_item, ExtraFlag.BROKEN):
+        elif has_flag(mag_item, ExtraFlag.BROKEN):
             refusal = "You can't swallow that, it is broken!\r\n"
     elif subcmd == SCMD_RECITE:
         if obj_get_type_flag(mag_item) != ITEM_SCROLL:
@@ -1472,20 +1464,20 @@ def do_break(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if found is None or obj is None:
         send_to_char(g, ch, "Can't seem to find what you want to break!\r\n")
         return
-    if obj_extra_flagged(obj, ExtraFlag.BROKEN):
+    if has_flag(obj, ExtraFlag.BROKEN):
         send_to_char(g, ch, "Seems like it's already broken!\r\n")
         return
     send_to_char(g, ch, "You ruin {}.\r\n", obj_get_short_description(obj))
     act(g, "$n ruins $p.", False, ch, obj, None, act_target(act_to.room))
     obj_set_value(obj, VAL_ALL_HEALTH, 0)
-    obj.extra_flags ^= ExtraFlag.BROKEN
+    toggle_flag(obj, ExtraFlag.BROKEN)
 
 
 def _unfixable(obj: obj_data) -> str:
     """Why obj can't be fixed, if it can't"""
     if obj_get_value(obj, VAL_ALL_HEALTH) >= 100:
         return "But it isn't even damaged!\r\n"
-    if obj_extra_flagged(obj, ExtraFlag.FORGED):
+    if has_flag(obj, ExtraFlag.FORGED):
         return "That is fake, why bother fixing it?\r\n"
     if obj_get_value(obj, VAL_ALL_MATERIAL) in (MATERIAL_ORGANIC, MATERIAL_FOOD, MATERIAL_PAPER, MATERIAL_LIQUID):
         return "You can't repair that.\r\n"
@@ -1509,19 +1501,19 @@ def _fix_thing(g: GameWorld, ch: char_data, obj: obj_data, kit: obj_data) -> Non
         send_to_char(g, ch, "You repair {} completely.\r\n", obj_get_short_description(obj))
         act(g, "$n repairs $p completely.", False, ch, obj, None, act_target(act_to.room))
         obj_set_value(obj, VAL_ALL_HEALTH, 100)
-    obj_extra_set(obj, ExtraFlag.BROKEN, False)
+    set_flag(obj, ExtraFlag.BROKEN, False)
     # Something not carried teaches a little, once, until a lucky fix makes it teach again
     if (
         obj_get_carried_by(obj) is None
-        and not char_plr_flagged(ch, PlayerFlag.REPLEARN)
+        and not has_flag(ch, PlayerFlag.REPLEARN)
         and (level_exp(ch, char_get_level(ch) + 1) - char_get_exp(ch) > 0 or char_get_level(ch) >= 100)
     ):
         gain = int((level_exp(ch, char_get_level(ch) + 1) * 0.0003) * char_get_skill(ch, SKILL_REPAIR))
         send_to_char(g, ch, "@mYou've learned a bit from repairing it. @D[@gEXP@W: @G+{}@D]@n\r\n", add_commas(gain))
-        char_plr_set(ch, PlayerFlag.REPLEARN, True)
+        set_flag(ch, PlayerFlag.REPLEARN, True)
         gain_exp(g, ch, gain)
-    elif rand_number(g, 2, 12) >= 10 and char_plr_flagged(ch, PlayerFlag.REPLEARN):
-        char_plr_set(ch, PlayerFlag.REPLEARN, False)
+    elif rand_number(g, 2, 12) >= 10 and has_flag(ch, PlayerFlag.REPLEARN):
+        set_flag(ch, PlayerFlag.REPLEARN, False)
         send_to_char(g, ch, "@mYou think you might be on to something...@n\r\n")
     improve_skill(g, ch, SKILL_REPAIR, 1)
     extract_obj(g, kit)

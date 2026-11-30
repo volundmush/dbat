@@ -17,8 +17,9 @@ from dbat.dg.dg_find import (
     get_room,
 )
 from dbat.dg.errors import script_log
+from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import first_char, obj_list, room_people
-from dbat.entities.room_utils import room_flagged, room_of, room_set_flag
+from dbat.entities.room_utils import room_of
 from dbat.structs import GameWorld, room_data
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.formatting import Char, str_format
@@ -78,7 +79,7 @@ def do_weffect(g: GameWorld, room: room_data, argument: str, cmd: int, subcmd: i
         if room_of(g, target) is None:
             _wld_log(g, room, "weffect target is NOWHERE.")
             return
-        room_set_flag(g, target, RoomFlag.INDOORS, not room_flagged(g, target, RoomFlag.INDOORS))
+        set_flag(room_of(g, target), RoomFlag.INDOORS, not has_flag(room_of(g, target), RoomFlag.INDOORS))
     elif str_eq_nocase(arg, "lava"):
         r = room_of(g, target)
         if r is None:

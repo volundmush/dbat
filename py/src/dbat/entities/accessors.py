@@ -55,6 +55,11 @@ def obj_by_id(g: GameWorld, id_: int) -> obj_data | None:
 def ps_of(g: GameWorld, ch: char_data, field: str) -> player_special_data | None:
     """A PC's player_specials; for an NPC, logs which field was wanted and gives None. (The C++ logs a backtrace
     too.)"""
+    return ps_or_log(ch, field)
+
+
+def ps_or_log(ch: char_data, field: str) -> player_special_data | None:
+    """ps_of() without the world, which it doesn't use."""
     if ch.player_specials is not None:
         return ch.player_specials
     mud_log("SYSERR: player-only field '{}' used on NPC {} (#{:d})", field, ch.short_descr, raw_or_none(ch.nr))

@@ -25,7 +25,6 @@ from dbat.consts import (
 )
 from dbat.entities.accessors import char_set_wait
 from dbat.entities.character_utils import (
-    char_aff_flagged,
     char_can_go,
     char_get_skill,
     char_get_skills_base,
@@ -40,6 +39,7 @@ from dbat.entities.character_utils import (
     getMaxLF,
     send_to_char,
 )
+from dbat.entities.flags import has_flag
 from dbat.net.messages import act, act_msgs, act_target
 from dbat.structs import GameWorld, char_data
 from dbat.systems.combat import hurt
@@ -96,7 +96,7 @@ def masenko_bonus(s: ki_shot) -> None:
 
 
 def masenko_drain_stamina(s: ki_shot) -> None:
-    if rand_number(s.g, 1, 2) == 2 and not char_aff_flagged(nn(s.vict), AffFlag.SANCTUARY):
+    if rand_number(s.g, 1, 2) == 2 and not has_flag(nn(s.vict), AffFlag.SANCTUARY):
         send_to_char(s.g, nn(s.vict), "@RThe attack seems to have taken a toll on your stamina!@n\r\n")
         decCurST(s.g, nn(s.vict), s.dmg // 4, 0)
 

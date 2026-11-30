@@ -98,8 +98,8 @@ from dbat.entities.character_utils import (
     send_to_char,
     send_to_imm,
 )
+from dbat.entities.flags import has_flag
 from dbat.entities.game_world import game_now
-from dbat.entities.object_utils import obj_extra_flagged
 from dbat.entities.objects import read_object
 from dbat.entities.relocate import obj_to_char
 from dbat.io.paths import file_size
@@ -417,7 +417,7 @@ def _restring(g: GameWorld, ch: char_data, arg: str) -> int:
         send_to_char(g, ch, "You don't have a that equipment to restring in your inventory.\r\n")
         send_to_char(g, ch, "Syntax: rpp 14 (obj name)\r\n")
         return 0
-    if obj_extra_flagged(obj, ExtraFlag.CUSTOM):
+    if has_flag(obj, ExtraFlag.CUSTOM):
         send_to_char(g, ch, "You can not restring a custom piece. Why? Cause I say so. :P\r\n")
         return 0
     start_restring(g, nn(char_get_desc(ch)), obj)

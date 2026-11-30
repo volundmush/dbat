@@ -32,9 +32,10 @@ from dbat.consts import (
 from dbat.db.etc.bans import isbanned
 from dbat.db.players.pfile import save_char
 from dbat.entities.accessors import char_get_invis_level
-from dbat.entities.character_utils import char_get_name, char_is_npc, char_plr_flagged, char_prf_set
+from dbat.entities.character_utils import char_get_name, char_is_npc
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.extract import free_char
+from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
 from dbat.entities.iterate import each_desc
 from dbat.net import platform
@@ -146,7 +147,7 @@ def _set_color(g: GameWorld, d: descriptor_data) -> None:
         ch.player_specials = player_special_data()
         d.character = ch
         ch.desc = d
-    char_prf_set(g, d.character, PrefFlag.COLOR, True)
+    set_flag(d.character, PrefFlag.COLOR, True)
     write_to_output(g, d, g.GREETANSI)
     write_to_output(g, d, "\r\n@w                  Welcome to Dragonball Advent Truth\r\n")
     write_to_output(
@@ -226,7 +227,7 @@ def close_socket(g: GameWorld, d: descriptor_data) -> None:
         # If we're switched, this resets the mobile taken.
         d.character.desc = None
         # Plug memory leak, from Eric Green.
-        if not char_is_npc(d.character) and char_plr_flagged(d.character, PlayerFlag.MAILING) and d.str is not None:
+        if not char_is_npc(d.character) and has_flag(d.character, PlayerFlag.MAILING) and d.str is not None:
             d.str = None  # the letter being written, in d.draft
         if desc_is_playing(d) or d.connected == CON_DISCONNECT:
             link_challenged = d.original if d.original is not None else d.character

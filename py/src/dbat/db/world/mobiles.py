@@ -46,7 +46,6 @@ from dbat.dg.dg_db_scripts import dg_attach_proto_trigger
 from dbat.entities.affect import affect_checked_specific, affect_is_loadable, affect_to_char
 from dbat.entities.character_utils import (
     char_get_name,
-    char_mob_set,
     char_reset_aff_abils,
     char_set_speaking,
     getCurKI,
@@ -56,6 +55,7 @@ from dbat.entities.character_utils import (
     race_get_size,
 )
 from dbat.entities.characters import clear_char, mob_stats
+from dbat.entities.flags import set_flag
 from dbat.io.reader import ascii_flags, c_atol, fields, scan_ints, text_reader
 from dbat.io.writer import text_writer
 from dbat.olc.genolc import flag_letters, genolc_zone_bottom, in_save_list, remove_from_save_list
@@ -295,7 +295,7 @@ def _read_mob(g: GameWorld, reader: text_reader, vnum: mob_vnum) -> None:
         mob.mob_flags = mob.mob_flags.with_word(i, ascii_flags(flags[i], 0, "asciiflag_conv"))
         mob.affected_by = mob.affected_by.with_word(i, ascii_flags(flags[i + 4], 0, "asciiflag_conv"))
     mob.alignment = alignment
-    char_mob_set(mob, MobFlag.ISNPC, True)
+    set_flag(mob, MobFlag.ISNPC, True)
     not_dead_yet_cleared(mob, vnum)
 
     match to_upper(kind[0]):
