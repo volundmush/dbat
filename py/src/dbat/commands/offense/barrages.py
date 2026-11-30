@@ -42,7 +42,7 @@ from dbat.net.messages import act, act_msgs, act_target, send_to_room
 from dbat.structs import GameWorld, char_data
 from dbat.systems.combat import hurt
 from dbat.systems.techniques import tech_impact_scenery
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.rng import rand_number
 
 __all__ = ["do_kakusanha", "do_pbarrage", "do_renzo", "do_scatter", "do_tsuihidan"]

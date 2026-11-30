@@ -6,6 +6,8 @@ homing_update)."""
 
 from __future__ import annotations
 
+import math
+
 from dbat.consts import (
     BONUS_ACCURATE,
     BONUS_BRAWLER,
@@ -317,8 +319,7 @@ from dbat.entities.room_utils import (
     room_sunken,
 )
 from dbat.structs import GameWorld, char_data, obj_data, obj_vnum, room_vnum
-from dbat.util.cfloat import long_double_times
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import axion_dice, large_rand, rand_number
@@ -1247,8 +1248,7 @@ def roll_accuracy(g: GameWorld, ch: char_data, skill: int, kiatt: bool) -> int:
 
 
 def calc_critical(g: GameWorld, ch: char_data, loc: int) -> float:
-    """The damage multiplier for a hit on loc (0 the head, 1 a limb, else the body). A long double in the C++: apply it
-    with long_double_times() (its values are exact either way)."""
+    """The damage multiplier for a hit on loc (0 the head, 1 a limb, else the body)."""
     roll = rand_number(g, 1, 100)
     multi = 1.0
 
@@ -4165,7 +4165,7 @@ def hurt(
                         incCurKI(g, ch, raise_, True)
                     send_to_char(g, ch, "@D[@GDamage@W: @R{}@D]@n\r\n", add_commas(dmg))
                     send_to_char(g, vict, "@D[@rDamage@W: @R{}@D]@n\r\n", add_commas(dmg))
-                    healhp = int(long_double_times(getEffMaxPL(g, vict), 0.12))
+                    healhp = int(getEffMaxPL(g, vict) * 0.12)
                     if char_aff_flagged(ch, aff_flag.metamorph) and getCurPL(g, ch) <= getEffMaxPL(g, ch):
                         act(
                             g,
@@ -4568,14 +4568,14 @@ def _handle_combo(g: GameWorld, ch: char_data, vict: char_data) -> int:
     chance = 0
     chspeed = int(char_get_speedi(g, ch))
     victspeed = int(char_get_speedi(g, vict))
-    # (a speed of 0 makes the C++'s quotient infinite, and its conversion INT64_MIN on x86)
-    speedPercentage = int((float(chspeed) / float(victspeed)) * 100.0) if victspeed != 0 else -(2**63)
+    # a victim with no speed at all: the attacker is infinitely faster
+    speedPercentage = chspeed / victspeed * 100.0 if victspeed != 0 else math.inf
     if speedPercentage < 1:
         chance = 1
     elif speedPercentage > 100:
         chance = 100
     else:
-        chance = speedPercentage
+        chance = int(speedPercentage)
     chance = 100 - chance
     if chance < 1:
         chance = 1

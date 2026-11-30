@@ -166,7 +166,7 @@ from dbat.systems.races import race_find, racial_body_parts
 from dbat.systems.search import get_char_vis, get_obj_in_list_vis, get_player_vis, isname, search_target
 from dbat.systems.weather import star_phase
 from dbat.util.args import skip_spaces, take_arg, take_word
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.ctype import is_digit, is_space
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog

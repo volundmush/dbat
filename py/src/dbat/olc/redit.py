@@ -88,7 +88,7 @@ from dbat.structs import (
 )
 from dbat.systems.maputils import update_space
 from dbat.systems.spell_parser import find_skill_num
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.stringutils import parse_int, search_replace

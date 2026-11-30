@@ -63,7 +63,7 @@ from dbat.entities.extract import extract_obj
 from dbat.net.messages import act, act_msgs, act_target
 from dbat.structs import GameWorld, char_data
 from dbat.systems.combat import hurt
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.rng import rand_number
 
 __all__ = ["do_baku", "do_balefire", "do_bigbang", "do_eraser", "do_hellflash", "do_kiblast", "do_shogekiha"]

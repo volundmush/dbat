@@ -9,7 +9,7 @@ from dbat.entities.accessors import char_get_olc_zone
 from dbat.entities.character_utils import char_get_name, char_plr_set
 from dbat.net.messages import act, act_target
 from dbat.structs import GameWorld, descriptor_data, zone_vnum
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.log import mudlog
 from dbat.vnum import raw_or_none
 

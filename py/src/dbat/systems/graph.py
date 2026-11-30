@@ -77,7 +77,7 @@ from dbat.structs import GameWorld, char_data, obj_data, obj_vnum, room_vnum
 from dbat.systems.maputils import printmap
 from dbat.systems.search import get_char_vis, search_target
 from dbat.util.args import take_arg
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import str_eq_nocase
@@ -331,7 +331,6 @@ _POWER_SCAN = (
 
 def _power_line(vict_pl: int, ch_pl: int) -> int | None:
     """Which line says how vict_pl compares with ch_pl, or None (only for a NaN, which can't happen)."""
-    v = float(vict_pl)  # as the C++ compares an int64_t with a double
     tests = (
         vict_pl > ch_pl * 50,
         vict_pl > ch_pl * 25,
@@ -340,12 +339,12 @@ def _power_line(vict_pl: int, ch_pl: int) -> int | None:
         vict_pl > ch_pl * 2,
         vict_pl > ch_pl,
         vict_pl == ch_pl,
-        v >= ch_pl * 0.75,
-        v >= ch_pl * 0.5,
-        v >= ch_pl * 0.25,
-        v >= ch_pl * 0.1,
-        v >= ch_pl * 0.01,
-        v < ch_pl * 0.01,
+        vict_pl >= ch_pl * 0.75,
+        vict_pl >= ch_pl * 0.5,
+        vict_pl >= ch_pl * 0.25,
+        vict_pl >= ch_pl * 0.1,
+        vict_pl >= ch_pl * 0.01,
+        vict_pl < ch_pl * 0.01,
     )
     return next((i for i, t in enumerate(tests) if t), None)
 

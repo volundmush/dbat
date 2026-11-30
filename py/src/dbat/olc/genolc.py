@@ -25,7 +25,7 @@ from dbat.consts import (
 from dbat.entities.character_utils import find_zone, send_to_char
 from dbat.net.output import write_to_output
 from dbat.structs import GameWorld, char_data, descriptor_data, save_list_data, zone_data
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.vnum import raw_or_none, zone_vnum

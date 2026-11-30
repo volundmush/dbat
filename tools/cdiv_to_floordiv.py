@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Rewrites cdiv(a, b) as a // b and cmod(a, b) as a % b in Python files (the C-math removal, PYTHON_PORT.md):
 
-    tools/cdiv_to_floordiv.py FILE...
+    tools/cdiv_to_floordiv.py [--ops NAME=OP,...] FILE...
+
+--ops maps other two-argument helpers to an operator (* / // %): long_double_times=* turns long_double_times(a, m)
+into a * m.
 
 Parentheses go where precedence needs them, and nowhere else: around an operand that binds looser than // (or as
 loosely, on the right), and around the result where its parent binds tighter (x * cdiv(a, b) is x * (a // b)). Each
@@ -116,7 +119,7 @@ def rewrite_once(source: str) -> tuple[str, int]:
             left = f"({left})"
         if prec(b) <= MUL:
             right = f"({right})"
-        op = "//" if name == "cdiv" else "%"
+        op = {v: k for k, v in _OPERATORS.items()}[OPS[name]]
         text = f"{left} {op} {right}"
         if needs_parens(c, parents.get(c)) or "\n" in text:
             text = f"({text})"
@@ -144,7 +147,16 @@ def rewrite(path: Path) -> int:
     return total
 
 
+_OPERATORS: dict[str, type[ast.operator]] = {"*": ast.Mult, "/": ast.Div, "//": ast.FloorDiv, "%": ast.Mod}
+
+
 def main(argv: list[str]) -> int:
+    if argv[:1] == ["--ops"]:
+        OPS.clear()
+        for pair in argv[1].split(","):
+            name, op = pair.split("=")
+            OPS[name] = _OPERATORS[op]
+        argv = argv[2:]
     total = 0
     for name in argv:
         n = rewrite(Path(name))

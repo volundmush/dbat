@@ -45,7 +45,7 @@ from dbat.olc.oasis import clear_screen
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_session
 from dbat.structs import GameWorld, descriptor_data, flag_set, trig_data, trig_index_data, trig_vnum, zone_data
 from dbat.util.args import skip_spaces
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.stringutils import compare_nocase_n, parse_int, search_replace

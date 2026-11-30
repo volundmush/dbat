@@ -50,7 +50,7 @@ from dbat.net.accounts import save_account
 from dbat.net.output import write_to_output
 from dbat.structs import GameWorld, descriptor_data, obj_data, obj_vnum, pobj_order
 from dbat.systems.races import get_size
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.stringutils import parse_int, str_eq_nocase
 

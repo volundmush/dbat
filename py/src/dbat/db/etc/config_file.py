@@ -80,7 +80,6 @@ from dbat.io.load_error import load_error
 from dbat.io.reader import text_reader
 from dbat.olc.cedit import config_load_option
 from dbat.structs import GameWorld
-from dbat.util.cfloat import float32
 from dbat.util.log import mud_log
 
 __all__ = ["load_config", "load_default_config"]
@@ -117,7 +116,7 @@ def load_default_config(g: GameWorld) -> None:
     c.play.enable_compression = enable_compression
     c.play.enable_languages = enable_languages
     c.play.all_items_unique = all_items_unique
-    c.play.exp_multiplier = float32(g.exp_multiplier)
+    c.play.exp_multiplier = g.exp_multiplier
     c.csd.free_rent = free_rent
     c.csd.max_obj_save = max_obj_save
     c.csd.min_rent_cost = min_rent_cost

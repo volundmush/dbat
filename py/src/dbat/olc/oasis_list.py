@@ -43,7 +43,7 @@ from dbat.structs import GameWorld, char_data, room_vnum, zone_data
 from dbat.systems.guild import count_guilds, list_guilds
 from dbat.systems.shop import count_shops
 from dbat.util.args import take_arg
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import printf_width
 from dbat.util.log import mudlog
 from dbat.util.stringutils import count_color_chars, is_number, parse_int, until_nul

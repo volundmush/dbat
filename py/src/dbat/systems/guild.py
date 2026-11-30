@@ -192,8 +192,7 @@ from dbat.systems.shop import npc_message
 from dbat.systems.spec_procs import guild
 from dbat.systems.spell_parser import find_skill_num, skill_type
 from dbat.util.args import skip_spaces, take_arg
-from dbat.util.cfloat import float32
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
@@ -1027,7 +1026,7 @@ def _list_all_guilds(g: GameWorld, ch: char_data) -> None:
             "{:>6d}\t{}\t\t{:>5.2f}\t{}\r\n",
             raw_or_none(gm_nr.vnum),
             buf1,
-            float32(gm_nr.charge),
+            gm_nr.charge,
             _guild_customer_string(g, gm_nr, False),
         )
     send_to_char(g, ch, buf)
@@ -1039,9 +1038,7 @@ def _list_detailed_guild(g: GameWorld, ch: char_data, gm_nr: guild_data) -> None
         str_format("{:>6d}   ", raw_or_none(master.vnum)) if master is not None else "<NONE>"
     )  # a guild with no master, which this once dereferenced
     buf = str_format(" Guild Master: {}\r\n", buf1)
-    buf += str_format(
-        " Hours: {:>4d} to {:>4d},  Surcharge: {:>5.2f}\r\n", gm_nr.open, gm_nr.close, float32(gm_nr.charge)
-    )
+    buf += str_format(" Hours: {:>4d} to {:>4d},  Surcharge: {:>5.2f}\r\n", gm_nr.open, gm_nr.close, gm_nr.charge)
     buf += str_format(" Min Level will train: {:d}\r\n", gm_nr.minlvl)
     buf += str_format(" Whom will train: {}\r\n", _guild_customer_string(g, gm_nr, True))
     # now for the REAL reason why someone would want to see a Guild :)

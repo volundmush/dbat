@@ -176,7 +176,7 @@ from dbat.entities.character_utils import (
     send_to_imm,
 )
 from dbat.structs import GameWorld, char_data, obj_data
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import dice, rand_number

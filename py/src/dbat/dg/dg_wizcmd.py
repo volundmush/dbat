@@ -10,7 +10,7 @@ from collections.abc import Iterator
 from dbat.consts import OBJ_TRIGGER, UID_CHAR, WLD_TRIGGER, mob_trig, obj_trig, wld_trig
 from dbat.structs import GameWorld, char_data, flag_set, obj_data, room_data, script_data, trig_data, trig_index_data
 from dbat.util.args import take_arg, take_word
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import is_abbrev, parse_int

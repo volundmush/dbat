@@ -18,7 +18,6 @@ from dbat.io.load_error import load_error
 from dbat.io.paths import why_unreadable
 from dbat.io.reader import c_atol, fgets_piece, fields, text_reader
 from dbat.structs import GameWorld
-from dbat.util.cfloat import float32
 from dbat.util.ctype import is_digit, lower
 from dbat.util.log import mud_log
 from dbat.util.stringutils import search_block, until_nul
@@ -79,7 +78,7 @@ def load_levels(g: GameWorld) -> int:
         elif sect_type == _VERNUM:
             g.level_vernum = _atoi(line)
         elif sect_type == _EXPERIENCE:
-            g.exp_multiplier = float32(float(_atoi(line)))
+            g.exp_multiplier = float(_atoi(line))
         elif _FORTITUDE <= sect_type <= _WILL or sect_type == _BASEHIT:
             at = 0
             while at < len(line) and not is_digit(line[at]):

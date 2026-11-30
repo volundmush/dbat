@@ -14,7 +14,7 @@ from dbat.entities.accessors import char_get_admlevel, char_get_desc
 from dbat.entities.character_utils import send_to_char, send_to_imm
 from dbat.net.output import write_to_output
 from dbat.structs import GameWorld, account, char_data, descriptor_data
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import CAP, str_eq_nocase

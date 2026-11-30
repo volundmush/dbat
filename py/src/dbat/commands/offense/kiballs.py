@@ -73,8 +73,7 @@ from dbat.systems.combat import calc_critical, damtype, handle_cooldown, handle_
 from dbat.systems.search import get_char_vis, search_target
 from dbat.systems.techniques import tech_handle_charge, tech_handle_crashdown
 from dbat.util.args import take_arg
-from dbat.util.cfloat import long_double_times
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.rng import rand_number
 
 __all__ = [
@@ -101,7 +100,7 @@ def blessed_hammer_steady(s: ki_shot, prob: int) -> int:
 
 def blessed_hammer_sanctuary(s: ki_shot) -> None:
     if char_aff_flagged(nn(s.vict), aff_flag.sanctuary):
-        s.dmg = int(long_double_times(s.dmg, calc_critical(s.g, s.ch, 1)))
+        s.dmg = int(s.dmg * calc_critical(s.g, s.ch, 1))
 
 
 def blessed_hammer_burn(s: ki_shot) -> None:

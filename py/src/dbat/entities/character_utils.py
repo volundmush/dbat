@@ -213,8 +213,7 @@ from dbat.structs import (
     time_info_data,
     zone_data,
 )
-from dbat.util.cfloat import long_double_times
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import Formattable, str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import axion_dice, rand_number
@@ -776,8 +775,6 @@ def mob_index_of(g: GameWorld, vnum: mob_vnum | None) -> mob_index_data | None:
 
 
 # ---- power level, ki and stamina ----
-# A form's mult is a long double: (bonus + base) * mult is worked out in 80 bits (long_double_times), where a
-# Python float would lose an int64's low bits.
 
 
 def _base_pl(ch: char_data) -> int:
@@ -796,9 +793,9 @@ def getEffBasePL(g: GameWorld, ch: char_data) -> int:
 def getMaxPLTrans(g: GameWorld, ch: char_data) -> int:
     form = race_current_form(g, ch)
     if form.flag is not None:
-        total = int(long_double_times(form.bonus + getEffBasePL(g, ch), form.mult))
+        total = int((form.bonus + getEffBasePL(g, ch)) * form.mult)
     else:
-        total = int(long_double_times(getEffBasePL(g, ch), form.mult))
+        total = int(getEffBasePL(g, ch) * form.mult)
     return total + ch.max_hit
 
 
@@ -872,7 +869,7 @@ def getEffBaseKI(g: GameWorld, ch: char_data) -> int:
 def getMaxKI(g: GameWorld, ch: char_data) -> int:
     form = race_current_form(g, ch)
     if form.flag is not None:
-        total = int(long_double_times(form.bonus + getEffBaseKI(g, ch), form.mult))
+        total = int((form.bonus + getEffBaseKI(g, ch)) * form.mult)
     else:
         total = getEffBaseKI(g, ch)
     return total + ch.max_ki
@@ -894,7 +891,7 @@ def getEffBaseST(g: GameWorld, ch: char_data) -> int:
 def getMaxST(g: GameWorld, ch: char_data) -> int:
     form = race_current_form(g, ch)
     if form.flag is not None:
-        total = int(long_double_times(form.bonus + getEffBaseST(g, ch), form.mult))
+        total = int((form.bonus + getEffBaseST(g, ch)) * form.mult)
     else:
         total = getEffBaseST(g, ch)
     return total + ch.max_move
@@ -4291,20 +4288,19 @@ def _party_member(g: GameWorld, member: char_data) -> tuple[int, int, int, int]:
     plc = 3 if plperc >= 80 else 2 if plperc >= 50 else 1 if plperc >= 30 else 0
     st = getCurST(g, member)
     most = getMaxST(g, member)
-    stf = float(st)  # as the C++ compares an int64_t with a double
     if st >= most:
         stam = 7
-    elif stf >= most * 0.9:
+    elif st >= most * 0.9:
         stam = 6
-    elif stf >= most * 0.8:
+    elif st >= most * 0.8:
         stam = 5
-    elif stf >= most * 0.7:
+    elif st >= most * 0.7:
         stam = 4
-    elif stf >= most * 0.5:
+    elif st >= most * 0.5:
         stam = 3
-    elif stf >= most * 0.4:
+    elif st >= most * 0.4:
         stam = 2
-    elif stf >= most * 0.2:
+    elif st >= most * 0.2:
         stam = 1
     else:
         stam = 0

@@ -5,8 +5,6 @@ telepathy, eavesdrop, snet, scouter, and check_eq (the training commands' check 
 
 from __future__ import annotations
 
-from fractions import Fraction
-
 from dbat.commands.act_item import perform_remove
 from dbat.commands.cmdargs import find_char, reject
 from dbat.commands.command import ported
@@ -108,7 +106,6 @@ from dbat.structs import GameWorld, char_data, descriptor_data, obj_data, obj_vn
 from dbat.systems.graph import find_first_step
 from dbat.systems.search import search_target
 from dbat.util.args import skip_spaces, take_arg, take_word
-from dbat.util.cfloat import long_double_div, long_double_times
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import CAP, add_commas, fname, parse_int, search_block, str_eq_nocase
@@ -745,8 +742,7 @@ def do_scouter(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
         extract_obj(g, obj)
         save_char(g, ch)
         return
-    # a long double: the quotient and the product each rounded to 64 bits
-    percent: Fraction = long_double_times(long_double_div(max(getCurST(g, vict), 1), max(getMaxST(g, vict), 1)), 100)
+    percent = max(getCurST(g, vict), 1) / max(getMaxST(g, vict), 1) * 100
     act_triple(g, _POINTED, ch, None, vict)
     _reading_top(g, ch)
     _reading_line(g, ch, _READING_PL, add_commas(getCurPL(g, vict)))

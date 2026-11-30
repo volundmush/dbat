@@ -53,7 +53,7 @@ from dbat.structs import GameWorld, char_data, descriptor_data, flag_set, obj_vn
 from dbat.systems.search import get_char_vis, search_target
 from dbat.systems.spell_parser import find_skill_num
 from dbat.util.args import skip_spaces, take_arg
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import delete_doubledollar, parse_int
 lazy from dbat.systems.guild import print_skills_by_type

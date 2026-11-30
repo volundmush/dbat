@@ -39,7 +39,6 @@ from dbat.structs import (
     shop_data,
     zone_data,
 )
-from dbat.util.cfloat import float32
 from dbat.util.log import mud_log
 from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, raw_or_none, room_vnum, shop_vnum, trig_vnum, zone_vnum
 
@@ -2316,19 +2315,19 @@ def shop_set_lastsort(shop: shop_data, v: int) -> None:
 
 
 def shop_get_profit_buy(shop: shop_data) -> float:
-    return float32(shop.profit_buy)
+    return shop.profit_buy
 
 
 def shop_set_profit_buy(shop: shop_data, v: float) -> None:
-    shop.profit_buy = float32(v)
+    shop.profit_buy = v
 
 
 def shop_get_profit_sell(shop: shop_data) -> float:
-    return float32(shop.profit_sell)
+    return shop.profit_sell
 
 
 def shop_set_profit_sell(shop: shop_data, v: float) -> None:
-    shop.profit_sell = float32(v)
+    shop.profit_sell = v
 
 
 def shop_get_func(shop: shop_data) -> object | None:
@@ -2468,11 +2467,11 @@ def guild_set_func(guild: guild_data, v: object | None) -> None:
 
 
 def guild_get_charge(guild: guild_data) -> float:
-    return float32(guild.charge)
+    return guild.charge
 
 
 def guild_set_charge(guild: guild_data, v: float) -> None:
-    guild.charge = float32(v)
+    guild.charge = v
 
 
 def guild_get_minlvl(guild: guild_data) -> int:

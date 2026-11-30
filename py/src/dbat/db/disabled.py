@@ -16,7 +16,7 @@ from dbat.io.reader import fields, text_reader
 from dbat.io.writer import text_writer
 from dbat.structs import GameWorld, char_data, command_info, disabled_data
 from dbat.util.args import skip_spaces
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import str_eq_nocase
 

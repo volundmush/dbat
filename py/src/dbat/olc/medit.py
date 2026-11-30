@@ -124,7 +124,7 @@ from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_se
 from dbat.structs import GameWorld, char_data, descriptor_data, mob_vnum, zone_data
 from dbat.systems.class_ import sensei_exists, sensei_name
 from dbat.systems.races import get_size, race_exists, race_name
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import rand_number

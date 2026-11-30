@@ -160,7 +160,7 @@ from dbat.systems.guild import list_skills, slot_count
 from dbat.systems.local_limits import set_title
 from dbat.systems.search import get_char_vis, search_target
 from dbat.util.args import skip_spaces, take_arg
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.ctype import lower
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog

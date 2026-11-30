@@ -67,8 +67,7 @@ from dbat.consts import (
 from dbat.flag_set import flag_names
 from dbat.name_table import type_name
 from dbat.structs import GameWorld, affected_type, char_data, obj_data
-from dbat.util.cfloat import float32
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import rand_number
@@ -449,7 +448,7 @@ def spell_identify(
             ((obj_get_value(obj, VAL_WEAPON_DAMSIZE) + 1) / 2.0) * obj_get_value(obj, VAL_WEAPON_DAMDICE)))  # fmt: skip
     elif kind == ITEM_ARMOR:
         send_to_char(g, ch, str_format("AC-apply is {:.1f}\r\n",
-                                       float32(float32(obj_get_value(obj, VAL_ARMOR_APPLYAC)) / 10)))  # fmt: skip
+                                       obj_get_value(obj, VAL_ARMOR_APPLYAC) / 10))  # fmt: skip
 
     found = False
     for i in range(MAX_OBJ_AFFECT):

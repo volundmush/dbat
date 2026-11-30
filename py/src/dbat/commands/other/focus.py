@@ -94,7 +94,7 @@ from dbat.systems.class_ import level_exp
 from dbat.systems.fight import set_fighting
 from dbat.systems.search import get_char_vis, search_target
 from dbat.util.args import take_arg
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.rng import axion_dice, rand_number, roll_aff_duration
 from dbat.util.stringutils import add_commas
 

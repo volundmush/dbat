@@ -32,7 +32,7 @@ from dbat.entities.accessors import (
 )
 from dbat.flag_set import flag_set
 from dbat.structs import GameWorld, extra_descr_data, obj_data, obj_spellbook_spell, obj_vnum
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import rand_number

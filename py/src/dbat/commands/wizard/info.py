@@ -303,8 +303,7 @@ from dbat.systems.shop import count_shops, show_shops
 from dbat.systems.spell_parser import skill_name
 from dbat.systems.time import real_time_passed
 from dbat.util.args import skip_spaces, take_arg, take_word
-from dbat.util.cfloat import float32
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.ctype import is_digit, lower
 from dbat.util.formatting import printf_digits, printf_width, str_format
 from dbat.util.screen import CCCYN, CCNRM, CCYEL
@@ -1609,7 +1608,7 @@ def do_zcheck(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
                 buf += str_format("- Is level {:d} (limit: 1-{:d})\r\n", char_get_level(mob), _MAX_LEVEL_ALLOWED)
 
             # avg. dam per round of combat
-            avg_dam = float32((char_get_mob_specials_damsizedice(mob) / 2.0) * char_get_mob_specials_damnodice(mob))
+            avg_dam = (char_get_mob_specials_damsizedice(mob) / 2.0) * char_get_mob_specials_damnodice(mob)
             if avg_dam > _MAX_MOB_DAM_ALLOWED:
                 found = True
                 buf += str_format(

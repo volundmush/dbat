@@ -202,8 +202,7 @@ from dbat.systems.techniques import (
     tech_handle_zanzoken,
 )
 from dbat.util.args import take_arg, take_word
-from dbat.util.cfloat import long_double_times
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas, str_eq_nocase
 
@@ -290,7 +289,7 @@ def sunder_strike(s: ki_shot, where: int) -> bool:
     _sw1 = where
     if _sw1 in (1, 3):
         if char_get_bonuses(s.ch, BONUS_SOFT):
-            s.dmg = int(long_double_times(s.dmg, calc_critical(g, s.ch, 2)))
+            s.dmg = int(s.dmg * calc_critical(g, s.ch, 2))
         if s.tally >= 10:
             hurt(g, 0, 160, s.ch, nn(s.vict), None, s.dmg, 1)
         elif s.tally >= 8:
@@ -300,17 +299,17 @@ def sunder_strike(s: ki_shot, where: int) -> bool:
         dam_eq_loc(g, nn(s.vict), 4)
         return True
     elif _sw1 == 2:
-        s.dmg = int(long_double_times(s.dmg, calc_critical(g, s.ch, 0)))
+        s.dmg = int(s.dmg * calc_critical(g, s.ch, 0))
         hurt(g, 0, 0, s.ch, nn(s.vict), None, s.dmg, 1)
         dam_eq_loc(g, nn(s.vict), 3)
         return True
     elif _sw1 == 4:
-        s.dmg = int(long_double_times(s.dmg, calc_critical(g, s.ch, 1)))
+        s.dmg = int(s.dmg * calc_critical(g, s.ch, 1))
         hurt(g, 0, 160, s.ch, nn(s.vict), None, s.dmg, 1)
         dam_eq_loc(g, nn(s.vict), 2)
         return True
     elif _sw1 == 5:
-        s.dmg = int(long_double_times(s.dmg, calc_critical(g, s.ch, 1)))
+        s.dmg = int(s.dmg * calc_critical(g, s.ch, 1))
         hurt(g, 1, 160, s.ch, nn(s.vict), None, s.dmg, 1)
         dam_eq_loc(g, nn(s.vict), 1)
         return True
@@ -1288,7 +1287,7 @@ def beast_at_victim(g: GameWorld, ch: char_data, vict: char_data, atk: beast_att
                 pcost(g, ch, 0, stcost // 2)
                 pcost(g, vict, 0, getEffMaxPL(g, vict) // 500)
                 dmg = damtype(g, vict, -2, skill, 0)
-                dmg = int(long_double_times(dmg, calc_critical(g, ch, 1)))
+                dmg = int(dmg * calc_critical(g, ch, 1))
                 hurt(g, 0, 0, vict, ch, None, dmg, -1)
                 return
             if blk > axion_dice(g, 10):
@@ -1316,11 +1315,11 @@ def beast_at_victim(g: GameWorld, ch: char_data, vict: char_data, atk: beast_att
     if where >= 1 and where <= 5:
         act_triple(g, atk.hits[where - 1], ch, None, vict)
         if where == 2:
-            dmg = int(long_double_times(dmg, calc_critical(g, ch, 0)))
+            dmg = int(dmg * calc_critical(g, ch, 0))
         elif where >= 4:
-            dmg = int(long_double_times(dmg, calc_critical(g, ch, 1)))
+            dmg = int(dmg * calc_critical(g, ch, 1))
         elif char_get_bonuses(ch, BONUS_SOFT):
-            dmg = int(long_double_times(dmg, calc_critical(g, ch, 2)))
+            dmg = int(dmg * calc_critical(g, ch, 2))
         hurt(g, (atk.leg_flag if where == 5 else 0), (atk.limb_hurt if where >= 4 else 0), ch, vict, None, dmg, 0)
         dam_eq_loc(g, vict, equipment[where - 1])
     pcost(g, ch, 0, stcost)
@@ -2153,7 +2152,7 @@ def throw_object(g: GameWorld, ch: char_data, argument: str, obj: obj_data, vict
             act(g, "@mYou lose some stamina to the @ccold@m!@n", True, ch, None, vict, act_target(act_to.vict))
             act(g, "@C$N@m loses some stamina to the @ccold@m!@n", True, ch, None, vict, act_target(act_to.actor))
             act(g, "@C$N@m loses some stamina to the @ccold@m!@n", True, ch, None, vict, act_target(act_to.notvict))
-        damage = int(long_double_times(damage, calc_critical(g, ch, 0)))
+        damage = int(damage * calc_critical(g, ch, 0))
     if (
         obj_extra_flagged(obj, extra_flag.hot)
         and not char_is_demon(vict)

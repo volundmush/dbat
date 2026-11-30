@@ -216,7 +216,7 @@ from dbat.olc.session import olc_session
 from dbat.structs import GameWorld, char_data, con_state, descriptor_data
 from dbat.systems.class_ import sensei_available_for_race, sensei_find, sensei_is_pc_ok, sensei_name
 from dbat.systems.races import race_find, race_is_playable, race_name, race_rpp_cost, race_valid_sex, racial_body_parts
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.rng import rand_number

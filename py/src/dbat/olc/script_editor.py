@@ -12,7 +12,7 @@ from dbat.dg.dg_scripts import find_trigger
 from dbat.net.output import write_to_output
 from dbat.olc.oasis import clear_screen
 from dbat.structs import GameWorld, descriptor_data, trig_vnum
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.stringutils import parse_int
 

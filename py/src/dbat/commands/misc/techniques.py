@@ -237,7 +237,7 @@ from dbat.systems.combat import handle_cooldown, hurt
 from dbat.systems.fight import die, group_gain, set_fighting, solo_gain
 from dbat.systems.search import get_char_vis, search_target
 from dbat.util.args import take_arg
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas, parse_int, search_block, str_eq_nocase

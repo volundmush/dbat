@@ -14,7 +14,7 @@ from dbat.net.output import write_to_output
 from dbat.olc.session import olc_session
 from dbat.structs import GameWorld, descriptor_data
 from dbat.util.args import skip_spaces, take_arg
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 

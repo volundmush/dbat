@@ -336,7 +336,7 @@ from dbat.systems.search import (
 from dbat.systems.spec_procs import shop_keeper
 from dbat.systems.vehicles import find_control
 from dbat.util.args import skip_spaces, take_arg
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.ctype import is_digit, lower
 from dbat.util.formatting import printf_width, str_format
 from dbat.util.log import mud_log

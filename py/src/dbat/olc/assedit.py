@@ -20,7 +20,7 @@ from dbat.entities.objects import obj_proto_of
 from dbat.name_table import type_name
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_session, open_session
 from dbat.structs import GameWorld, component_data, descriptor_data, obj_vnum
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.stringutils import parse_int
 
 __all__ = ["assembly_editor", "start_assembly_editor"]

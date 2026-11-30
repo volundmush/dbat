@@ -43,7 +43,7 @@ from dbat.net.output import write_to_output
 from dbat.olc.improved_edit import send_editor_help
 from dbat.olc.session import leave_olc, olc_session, open_session
 from dbat.structs import GameWorld, char_data, descriptor_data
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import asctime_text, until_nul

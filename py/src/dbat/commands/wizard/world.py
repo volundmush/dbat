@@ -73,7 +73,7 @@ from dbat.structs import GameWorld, char_data, id_list, mob_vnum, obj_vnum, zone
 from dbat.systems.fight import stop_fighting
 from dbat.systems.search import get_char_vis, get_number, get_obj_in_list_vis, get_obj_vis, search_target
 from dbat.util.args import skip_spaces, take_arg, take_word
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.ctype import is_digit
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog

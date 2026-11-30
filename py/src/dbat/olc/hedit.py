@@ -30,7 +30,7 @@ from dbat.olc.modify import string_write, text_slot
 from dbat.olc.oasis import clear_screen
 from dbat.olc.session import begin_editing, leave_olc, olc_session, open_session
 from dbat.structs import GameWorld, descriptor_data, help_index_element
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.stringutils import is_abbrev, parse_int, until_nul

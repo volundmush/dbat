@@ -42,7 +42,7 @@ from dbat.entities.accessors import (
 from dbat.entities.character_utils import char_get_name
 from dbat.entities.game_world import game_now
 from dbat.structs import GameWorld, char_data, obj_data, obj_index_data, obj_spellbook_spell
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import circle_random

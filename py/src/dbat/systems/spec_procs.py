@@ -30,7 +30,7 @@ from dbat.consts import (
 )
 from dbat.structs import id_list, mob_vnum, obj_data, obj_vnum, player_special_data, room_vnum
 from dbat.util.args import take_arg
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import rand_number

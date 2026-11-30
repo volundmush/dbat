@@ -186,7 +186,7 @@ from dbat.structs import GameWorld, char_data, obj_data, obj_vnum, room_vnum
 from dbat.systems.search import search_target
 from dbat.systems.spell_parser import mag_objectmagic
 from dbat.util.args import take_arg, take_word
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas, parse_int, search_replace, str_eq_nocase, trim

@@ -155,7 +155,7 @@ from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_se
 from dbat.structs import GameWorld, descriptor_data, extra_descr_data, flag_set, obj_data, obj_vnum, zone_data
 from dbat.systems.feats import find_feat_num
 from dbat.systems.spell_parser import find_skill_num, skill_type
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import parse_int, search_replace

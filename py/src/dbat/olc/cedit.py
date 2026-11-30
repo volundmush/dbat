@@ -37,8 +37,8 @@ from dbat.olc.modify import smash_tilde, string_write, text_slot
 from dbat.olc.session import begin_editing, leave_olc, olc_session, open_session, yes_or_no
 from dbat.structs import GameWorld, config_data, descriptor_data, zone_data
 from dbat.systems.spec_assign import assign_rooms
-from dbat.util.cfloat import float32
-from dbat.util.cint import INT32_MAX, nn
+from dbat.util.asserts import nn
+from dbat.util.cint import INT32_MAX
 from dbat.util.ctype import is_digit, is_space
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
@@ -883,7 +883,7 @@ def config_load_option(g: GameWorld, tag: str, value: str, reader: text_reader) 
         case cedit_type.PORT:
             o.set(c, c_atol(value) & 0xFFFF)
         case cedit_type.FLOAT:
-            o.set(c, float32(c_strtod(value)))
+            o.set(c, c_strtod(value))
         case cedit_type.MSG:
             o.set(c, f"{value}\r\n")
         case cedit_type.STR:

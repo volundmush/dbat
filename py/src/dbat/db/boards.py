@@ -68,7 +68,7 @@ from dbat.net.messages import act, act_target
 from dbat.net.output import write_to_output
 from dbat.structs import GameWorld, board_info, board_memory, board_msg, char_data, obj_data
 from dbat.util.args import skip_spaces
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import CAP, asctime_text, delete_doubledollar, parse_int, until_nul

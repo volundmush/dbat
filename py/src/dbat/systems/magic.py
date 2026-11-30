@@ -117,7 +117,7 @@ from dbat.entities.relocate import obj_to_char
 from dbat.net.messages import act, act_target
 from dbat.structs import GameWorld, affected_type, char_data, obj_data, obj_vnum
 from dbat.systems.fight import update_pos
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import dice, rand_number

@@ -262,7 +262,7 @@ from dbat.net.messages import act_target
 from dbat.structs import GameWorld, attack_hit_type, char_data, flag_set, mob_vnum, obj_data, obj_vnum, room_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.races import get_size, race_current_trans_tier
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas

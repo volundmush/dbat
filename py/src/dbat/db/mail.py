@@ -59,7 +59,7 @@ from dbat.entities.relocate import obj_to_char
 from dbat.net.messages import act, act_target
 from dbat.structs import GameWorld, char_data, flag_set, mail_letter
 from dbat.util.args import take_arg
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import CAP, asctime_text

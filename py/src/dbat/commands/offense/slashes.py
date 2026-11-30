@@ -58,8 +58,7 @@ from dbat.structs import GameWorld, char_data, obj_vnum
 from dbat.systems.combat import calc_critical, check_ruby, dam_eq_loc, damtype, hurt
 from dbat.systems.fight import die, group_gain, remove_limb, solo_gain
 from dbat.systems.techniques import tech_handle_burn
-from dbat.util.cfloat import long_double_times
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.rng import rand_number
 
 __all__ = ["do_ddslash", "do_kienzan", "do_pslash", "do_tslash", "do_zen"]
@@ -227,25 +226,25 @@ def twin_slash_hit(s: ki_shot, where: int, sever_odds: int) -> bool:
     _sw1 = where
     if _sw1 == 1:
         if char_get_bonuses(s.ch, BONUS_SOFT):
-            s.dmg = int(long_double_times(s.dmg, calc_critical(g, s.ch, 2)))
+            s.dmg = int(s.dmg * calc_critical(g, s.ch, 2))
         hurt(g, 0, 0, s.ch, nn(s.vict), None, s.dmg, 1)
         dam_eq_loc(g, nn(s.vict), 4)
         cut_tail(s, TWIN_SLASH_TAIL)
         return True
     elif _sw1 == 2:
-        s.dmg = int(long_double_times(s.dmg, calc_critical(g, s.ch, 0)))
+        s.dmg = int(s.dmg * calc_critical(g, s.ch, 0))
         cleave(s, TWIN_SLASH_HEAD)
-        s.dmg = int(long_double_times(s.dmg, calc_critical(g, s.ch, 0)))
+        s.dmg = int(s.dmg * calc_critical(g, s.ch, 0))
         dam_eq_loc(g, nn(s.vict), 3)
         return True
     elif _sw1 == 4:
-        s.dmg = int(long_double_times(s.dmg, calc_critical(g, s.ch, 1)))
+        s.dmg = int(s.dmg * calc_critical(g, s.ch, 1))
         sever(s, TWIN_SLASH_ARMS, 2, 1, sever_odds)
         hurt(g, 0, 0, s.ch, nn(s.vict), None, s.dmg, 1)
         dam_eq_loc(g, nn(s.vict), 1)
         return True
     elif _sw1 == 5:
-        s.dmg = int(long_double_times(s.dmg, calc_critical(g, s.ch, 1)))
+        s.dmg = int(s.dmg * calc_critical(g, s.ch, 1))
         sever(s, TWIN_SLASH_LEGS, 4, 3, sever_odds)
         hurt(g, 0, 0, s.ch, nn(s.vict), None, s.dmg, 1)
         dam_eq_loc(g, nn(s.vict), 2)
@@ -395,18 +394,18 @@ def kienzan_strike(s: ki_shot, where: int) -> bool:
         dam_eq_loc(g, nn(s.vict), 4)
         return True
     elif _sw2 == 2:
-        s.dmg = int(long_double_times(s.dmg, calc_critical(g, s.ch, 0)))
+        s.dmg = int(s.dmg * calc_critical(g, s.ch, 0))
         cleave(s, KIENZAN_HEAD)
         dam_eq_loc(g, nn(s.vict), 3)
         return True
     elif _sw2 == 4:
-        s.dmg = int(long_double_times(s.dmg, calc_critical(g, s.ch, 1)))
+        s.dmg = int(s.dmg * calc_critical(g, s.ch, 1))
         sever(s, KIENZAN_ARMS, 2, 1)
         hurt(g, 0, 0, s.ch, nn(s.vict), None, s.dmg, 1)
         dam_eq_loc(g, nn(s.vict), 1)
         return True
     elif _sw2 == 5:
-        s.dmg = int(long_double_times(s.dmg, calc_critical(g, s.ch, 1)))
+        s.dmg = int(s.dmg * calc_critical(g, s.ch, 1))
         sever(s, KIENZAN_LEGS, 4, 3)
         hurt(g, 0, 0, s.ch, nn(s.vict), None, s.dmg, 1)
         dam_eq_loc(g, nn(s.vict), 2)

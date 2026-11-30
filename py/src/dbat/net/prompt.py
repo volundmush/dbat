@@ -65,7 +65,7 @@ from dbat.entities.character_utils import (
 )
 from dbat.structs import GameWorld, descriptor_data
 from dbat.systems.class_ import level_exp
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.stringutils import CAP, add_commas
 

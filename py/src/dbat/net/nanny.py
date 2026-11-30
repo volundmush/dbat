@@ -152,7 +152,7 @@ from dbat.systems.class_ import do_start
 from dbat.systems.races import race_rpp_refund, racial_body_parts
 from dbat.systems.weather import oozaru_revert, oozaru_transform, star_phase
 from dbat.util.args import is_fill_word, is_reserved_word, skip_spaces
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import rand_number

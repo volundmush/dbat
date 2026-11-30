@@ -17,7 +17,7 @@ from dbat.io.reader import fields, text_reader
 from dbat.io.writer import text_writer
 from dbat.net.output import write_to_output
 from dbat.structs import GameWorld, account, char_data, descriptor_data, obj_data
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import str_eq_nocase

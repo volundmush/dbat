@@ -277,7 +277,7 @@ from dbat.systems.search import (
 from dbat.systems.spells import roll_skill
 from dbat.systems.vehicles import drive_in_direction, find_control
 from dbat.util.args import skip_spaces, take_arg
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.ctype import upper
 from dbat.util.formatting import str_format
 from dbat.util.log import log_death_trap, mud_log

@@ -27,7 +27,7 @@ from dbat.net.output import write_to_output
 from dbat.olc.genolc import add_to_save_list, remove_from_save_list
 from dbat.olc.session import begin_editing, leave_olc, olc_session, open_session
 from dbat.structs import GameWorld, descriptor_data, social_messg
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.stringutils import delete_doubledollar, is_abbrev, parse_int

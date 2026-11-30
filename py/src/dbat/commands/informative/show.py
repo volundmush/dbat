@@ -208,7 +208,7 @@ from dbat.structs import GameWorld, char_data, obj_data, obj_vnum, room_vnum
 from dbat.systems.races import get_size, wield_type
 from dbat.systems.spell_parser import skill_name
 from dbat.systems.spells import roll_resisted
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import as_pointer, str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import axion_dice, rand_number

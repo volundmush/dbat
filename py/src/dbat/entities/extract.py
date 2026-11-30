@@ -85,7 +85,7 @@ from dbat.entities.room_utils import room_of
 from dbat.net.messages import act, act_target
 from dbat.structs import GameWorld, char_data, obj_data, room_vnum
 from dbat.systems.fight import stop_fighting
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.log import mud_log
 from dbat.vnum import mob_vnum, obj_vnum
 lazy from dbat.commands.misc.techniques import handle_multi_merge

@@ -1310,6 +1310,27 @@ changes reviewed.
     wrapped to 253).
   - The golden parsing fixtures for numbers past 32 bits (24 lines) now expect
     the number itself.
+- **Stage 3, floating point** (the Stage 1 tool with `--ops`: 50
+  `long_double_times`/`long_double_div`/`_f32_times` calls become `*` and
+  `/`; 24 `float32()` calls unwrapped; the structs' 4 float tables go; the
+  reader parses floats with `float()` and `float.fromhex()` rather than
+  `Fraction`s; `util/cfloat.py` is deleted). **No reference changes at all**:
+  the `hurt()` heal amount the probe found off by one in 14,246 cases never
+  reaches the output, and no shop price moved. Also gone: the conversions to a
+  double before comparing with an int64 (Python compares an int and a float
+  exactly). One meant change no case reaches: against a victim with no speed
+  at all, the attacker now counts as infinitely faster (the C++ turned the
+  infinite quotient into `INT64_MIN`, as if infinitely slower). The golden `scan_float`
+  fixtures (10 lines) now expect the double, not C's float.
+- **Stage 4, tidying:** `nn()` moves to `util/asserts.py`; `util/cint.py`
+  keeps only what the RNG, the bit layouts and the harness's scene setups use;
+  `tests/test_no_c_math.py` fails if a game module imports C division or a
+  fixed-width helper outside the bit-layout files (tried with a planted
+  import).
+- **Speed** on the real world (10 players, 3,000 pulses), before and after:
+  the point update every 100 seconds 598 ms to 339 ms, the worst pulse 762 ms
+  to 476 ms, pulses over 100 ms 31 to 23, the mean 3.7 ms to 3.1 ms; the boot
+  17.8 s to 15.5 s.
 
 ### 9.1 Step 1 milestones (`[PROPOSED]`, draft)
 
@@ -3111,8 +3132,10 @@ live `data/` was never touched.
 
 ## 10. Known quirks and traps
 
-- C-style integer semantics (truncating division, overflow, unsigned wrap) are
-  the main trap when translating game math.
+- C-style integer semantics (truncating division, overflow, unsigned wrap)
+  were the main trap when translating game math. Since §8.4 the game uses
+  plain Python numbers instead (`//`, no fixed widths, Python floats);
+  `tests/test_no_c_math.py` keeps the C helpers out of game code.
 - Null versus empty strings: the C++ code mostly uses `string_view` now, but
   check what each field means.
 - In the C RNG, seed 0 sticks at 2147483647 forever. (Irrelevant now that the

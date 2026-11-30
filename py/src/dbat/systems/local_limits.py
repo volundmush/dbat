@@ -258,8 +258,7 @@ from dbat.net.messages import act, act_target, send_to_room
 from dbat.structs import GameWorld, char_data, flag_set, id_list, obj_data, obj_vnum, room_vnum
 from dbat.systems.class_ import advance_level, level_exp
 from dbat.systems.fight import death_cry, die, group_gain, mutant_limb_regen, solo_gain, stop_fighting, update_pos
-from dbat.util.cfloat import long_double_times
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import log_death_trap, mud_log, mudlog
 from dbat.util.rng import axion_dice, rand_number
@@ -519,7 +518,7 @@ sick_fail = 2
 
 
 def _plus(gain: int, x: float) -> int:
-    """gain += x, with x a double: worked out in doubles, then truncated back into the int64."""
+    """gain += x, with x a float: the sum truncated back to an int."""
     return int(gain + x)
 
 
@@ -537,7 +536,7 @@ def _barrier_shed(g: GameWorld, ch: char_data) -> None:
     barrier = char_get_skill(ch, SKILL_BARRIER)
     concentrate = char_get_skill(ch, SKILL_CONCENTRATION)
     rate = next((r for least, r in _BARRIER_RATES if barrier >= least), 0.3)
-    loss = int(long_double_times(char_get_barrier(ch), rate))
+    loss = int(char_get_barrier(ch) * rate)
     recharge = 0
     if concentrate >= chance:
         recharge = _times(loss, 0.5)

@@ -24,7 +24,7 @@ from dbat.entities.zone_utils import zone_get_cmd
 from dbat.olc.genolc import add_to_save_list
 from dbat.olc.genzon import find_zone_by_thing
 from dbat.structs import Char, GameWorld, obj_data, obj_vnum
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.log import mud_log
 from dbat.vnum import raw_or_none
 

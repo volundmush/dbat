@@ -114,7 +114,7 @@ from dbat.flag_set import flag_set
 from dbat.structs import GameWorld, char_data, descriptor_data, player_special_data
 from dbat.systems.class_ import birth_age, max_age
 from dbat.systems.races import racial_body_parts, set_height_and_weight_by_race
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
 from dbat.value_semantics import assign, reset

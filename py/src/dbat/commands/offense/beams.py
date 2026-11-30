@@ -43,7 +43,7 @@ from dbat.entities.character_utils import (
 from dbat.net.messages import act, act_msgs, act_target
 from dbat.structs import GameWorld, char_data
 from dbat.systems.combat import hurt
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.rng import rand_number
 
 __all__ = [

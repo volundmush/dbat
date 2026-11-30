@@ -15,13 +15,11 @@ from __future__ import annotations
 import re
 from collections.abc import MutableSequence
 from dataclasses import dataclass
-from fractions import Fraction
 from typing import Self
 
 from dbat.consts.maximums import READ_SIZE
 from dbat.io.files import decode, encode, read_text
 from dbat.io.load_error import load_error
-from dbat.util.cfloat import float32_of
 from dbat.util.cint import uint32
 from dbat.util.ctype import is_digit, is_space
 from dbat.util.log import mud_log
@@ -184,58 +182,39 @@ _FLOAT = re.compile(
 )
 
 
-def _strtof(text: str) -> tuple[float, int]:
-    """The float at the start of text as strtof() reads it, and how much it used (0 for none)."""
-    m = _FLOAT.match(text)  # "0x" with no hex digits matches as the number 0, its "x" left
-    if not m:
-        return 0.0, 0
-    negative = text[0] == "-"
-    if m.group("inf"):
-        return (float("-inf") if negative else float("inf")), m.end()
-    if m.group("nan"):
-        return (float("-nan") if negative else float("nan")), m.end()
-    if m.group("hm") is not None:
-        mantissa = m.group("hm")
-        whole, _, frac = mantissa.partition(".")
-        value = Fraction(int(whole or "0", 16)) + (Fraction(int(frac, 16), 16 ** len(frac)) if frac else 0)
-        exp = int(m.group("he") or "0")
-        value *= Fraction(2) ** exp
-        return float32_of(value, negative), m.end()
-    value = Fraction(m.group("dm")) * Fraction(10) ** int(m.group("de") or "0")
-    return float32_of(value, negative), m.end()
-
-
-def strtof_prefix(text: str) -> tuple[float, int]:
-    """The float at the start of text as strtof() reads it (no spaces before it), and how much it used (0 for
-    none)."""
-    return _strtof(text)
-
-
-def c_strtod(text: str) -> float:
-    """text as strtod(text, nullptr) reads it: leading spaces, then the longest number that starts it, rounded once to
-    a double; 0.0 if there is none."""
-    at = 0
-    while at < len(text) and is_space(text[at]):
-        at += 1
-    m = _FLOAT.match(text, at)
-    if not m:
-        return 0.0
-    negative = text[at] == "-"
+def _float_of(m: re.Match[str], negative: bool) -> float:
+    """The float a _FLOAT match reads, as Python rounds it (once, to the nearest double)."""
     if m.group("inf"):
         return float("-inf") if negative else float("inf")
     if m.group("nan"):
         return float("nan")
     if m.group("hm") is not None:
-        whole, _, frac = m.group("hm").partition(".")
-        value = Fraction(int(whole or "0", 16)) + (Fraction(int(frac, 16), 16 ** len(frac)) if frac else 0)
-        value *= Fraction(2) ** int(m.group("he") or "0")
+        try:
+            value = float.fromhex(f"0x{m.group('hm')}p{m.group('he') or '0'}")
+        except OverflowError:
+            value = float("inf")
     else:
-        value = Fraction(m.group("dm")) * Fraction(10) ** int(m.group("de") or "0")
-    try:
-        result = float(value)  # exact rounding, as strtod() rounds
-    except OverflowError:
-        result = float("inf")
-    return -result if negative else result
+        value = float(f"{m.group('dm')}e{m.group('de') or '0'}")
+    return -value if negative else value
+
+
+def strtof_prefix(text: str) -> tuple[float, int]:
+    """The float at the start of text (no spaces before it), read by strtof()'s rules but into a Python float, and
+    how much it used (0 for none)."""
+    m = _FLOAT.match(text)  # "0x" with no hex digits matches as the number 0, its "x" left
+    if not m:
+        return 0.0, 0
+    return _float_of(m, text[0] == "-"), m.end()
+
+
+def c_strtod(text: str) -> float:
+    """text as strtod(text, nullptr) reads it: leading spaces, then the longest number that starts it; 0.0 if there
+    is none."""
+    at = 0
+    while at < len(text) and is_space(text[at]):
+        at += 1
+    m = _FLOAT.match(text, at)
+    return _float_of(m, text[at] == "-") if m else 0.0
 
 
 def scan_float(text: str, x: float) -> tuple[int, float]:
@@ -250,7 +229,7 @@ def scan_float(text: str, x: float) -> tuple[int, float]:
     nul = rest.find("\0")
     if nul != -1:
         rest = rest[:nul]
-    read, used = _strtof(rest)
+    read, used = strtof_prefix(rest)
     if used == 0:
         return 0, x
     # sscanf() takes in what could still become a number, then has read nothing if it doesn't: an exponent's "e" (or

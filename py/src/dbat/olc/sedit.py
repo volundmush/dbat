@@ -83,7 +83,7 @@ from dbat.structs import (
     zone_data,
 )
 from dbat.systems.spec_procs import shop_keeper
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.stringutils import parse_int

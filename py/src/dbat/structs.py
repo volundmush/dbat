@@ -10,9 +10,7 @@ semantics")."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, ClassVar
 
 from dbat.c_enum import c_enum
 from dbat.consts import (
@@ -42,7 +40,6 @@ from dbat.dg.program import program
 from dbat.dg.vars import var_store
 from dbat.flag_set import flag_set
 from dbat.registry import id_list, id_table, vnum_table
-from dbat.util.cfloat import float32
 from dbat.util.formatting import Char
 from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, room_vnum, shop_vnum, trig_vnum, zone_vnum
 
@@ -806,8 +803,6 @@ class con_state:
 class game_data:
     """dbat/config.hpp"""
 
-    _narrow: ClassVar[dict[str, Callable[[Any], Any]]] = {"exp_multiplier": float32}
-
     pk_allowed: bool = False
     pt_allowed: bool = False
     level_can_shout: int = 0
@@ -836,13 +831,7 @@ class game_data:
     enable_compression: bool = False
     enable_languages: bool = False
     all_items_unique: bool = False
-    exp_multiplier: float = 0.0  # float: a store rounds, as C's does
-
-    if not TYPE_CHECKING:  # so that the checker still checks the names of the fields assigned
-
-        def __setattr__(self, name: str, value: Any) -> None:
-            wrap = self._narrow.get(name)
-            object.__setattr__(self, name, value if wrap is None else wrap(value))
+    exp_multiplier: float = 0.0
 
 
 @dataclass(slots=True, eq=False)
@@ -1207,11 +1196,9 @@ class room_data:
 class guild_data:
     """dbat/guild.hpp"""
 
-    _narrow: ClassVar[dict[str, Callable[[Any], Any]]] = {"charge": float32}
-
     vnum: guild_vnum = guild_vnum(0)
     skills: list[bool] = field(default_factory=lambda: [False] * 600)
-    charge: float = 0.0  # float: a store rounds, as C's does
+    charge: float = 0.0
     no_such_skill: str = ""
     not_enough_gold: str = ""
     minlvl: int = 0
@@ -1221,12 +1208,6 @@ class guild_data:
     close: int = 0
     func: object | None = None
     feats: list[bool] = field(default_factory=lambda: [False] * 252)
-
-    if not TYPE_CHECKING:  # so that the checker still checks the names of the fields assigned
-
-        def __setattr__(self, name: str, value: Any) -> None:
-            wrap = self._narrow.get(name)
-            object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
@@ -1305,12 +1286,10 @@ class shop_buy_data:
 class shop_data:
     """dbat/shop.hpp"""
 
-    _narrow: ClassVar[dict[str, Callable[[Any], Any]]] = {"profit_buy": float32, "profit_sell": float32}
-
     vnum: shop_vnum = shop_vnum(0)
     producing: list[obj_vnum] = field(default_factory=lambda: [])
-    profit_buy: float = 0.0  # float: a store rounds, as C's does
-    profit_sell: float = 0.0  # float: a store rounds, as C's does
+    profit_buy: float = 0.0
+    profit_sell: float = 0.0
     type: list[shop_buy_data] = field(default_factory=lambda: [])
     no_such_item1: str = ""
     no_such_item2: str = ""
@@ -1331,12 +1310,6 @@ class shop_data:
     bankAccount: int = 0
     lastsort: int = 0
     func: object | None = None
-
-    if not TYPE_CHECKING:  # so that the checker still checks the names of the fields assigned
-
-        def __setattr__(self, name: str, value: Any) -> None:
-            wrap = self._narrow.get(name)
-            object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)
@@ -1408,8 +1381,6 @@ class save_list_data:
 @dataclass(slots=True, eq=False)
 class GameWorld:
     """dbat/game_world.hpp"""
-
-    _narrow: ClassVar[dict[str, Callable[[Any], Any]]] = {"exp_multiplier": float32}
 
     rooms: vnum_table[room_vnum, room_data] = field(default_factory=lambda: vnum_table[room_vnum, room_data](room_data))
     characters: id_table[char_data] = field(default_factory=lambda: id_table[char_data]())
@@ -1492,7 +1463,7 @@ class GameWorld:
     rng_seed: int = 0
     pinned_time: int = 0
     config_info: config_data = field(default_factory=lambda: config_data())
-    exp_multiplier: float = 0.0  # float: a store rounds, as C's does
+    exp_multiplier: float = 0.0
     r_mortal_start_room: room_vnum = room_vnum(0)
     r_immort_start_room: room_vnum = room_vnum(0)
     r_frozen_start_room: room_vnum = room_vnum(0)
@@ -1585,12 +1556,6 @@ class GameWorld:
     save_list: list[save_list_data] = field(default_factory=lambda: [])
     extractions_pending: int = 0
     zone_update_timer: int = 0
-
-    if not TYPE_CHECKING:  # so that the checker still checks the names of the fields assigned
-
-        def __setattr__(self, name: str, value: Any) -> None:
-            wrap = self._narrow.get(name)
-            object.__setattr__(self, name, value if wrap is None else wrap(value))
 
 
 @dataclass(slots=True, eq=False)

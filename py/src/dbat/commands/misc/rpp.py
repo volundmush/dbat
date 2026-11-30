@@ -68,7 +68,7 @@ from dbat.structs import GameWorld, char_data, obj_vnum, room_vnum
 from dbat.systems.races import get_size
 from dbat.systems.search import search_target
 from dbat.util.args import take_arg
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import parse_int, str_eq_nocase

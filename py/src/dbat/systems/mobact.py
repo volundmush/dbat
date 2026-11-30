@@ -86,7 +86,7 @@ from dbat.structs import GameWorld, char_data, obj_data, obj_vnum, shop_data
 from dbat.systems.shop import ok_shop_room, shop_producing
 from dbat.systems.spec_procs import npc_steal, shop_keeper
 from dbat.systems.spells import roll_skill
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import axion_dice, rand_number

@@ -36,8 +36,7 @@ from dbat.net.messages import act, act_msgs, act_target, send_to_room
 from dbat.structs import GameWorld, char_data, obj_vnum
 from dbat.systems.combat import calc_critical, check_ruby, damtype, hurt
 from dbat.systems.techniques import tech_handle_burn
-from dbat.util.cfloat import long_double_times
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.rng import rand_number
 
 __all__ = ["do_deathbeam", "do_honoo", "do_kousengan", "do_psyblast", "do_sbc"]
@@ -118,7 +117,7 @@ def sure_shot(s: ki_shot, prob: int) -> int:
 
 def kousengan_sanctuary(s: ki_shot) -> None:
     if char_aff_flagged(nn(s.vict), aff_flag.sanctuary):
-        s.dmg = int(long_double_times(s.dmg, calc_critical(s.g, s.ch, 1)))
+        s.dmg = int(s.dmg * calc_critical(s.g, s.ch, 1))
 
 
 def kousengan_burn(s: ki_shot) -> None:

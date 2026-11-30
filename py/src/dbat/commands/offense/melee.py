@@ -27,7 +27,7 @@ from dbat.entities.character_utils import (
 from dbat.net.messages import act_msgs, act_triple
 from dbat.structs import GameWorld, char_data
 from dbat.systems.combat import handle_knockdown
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.rng import rand_number
 
 __all__ = ["do_elbow", "do_kick", "do_knee", "do_punch", "do_roundhouse", "do_uppercut"]

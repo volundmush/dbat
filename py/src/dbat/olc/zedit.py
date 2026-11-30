@@ -90,7 +90,7 @@ from dbat.structs import (
     zone_data,
     zone_vnum,
 )
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import parse_int, search_replace

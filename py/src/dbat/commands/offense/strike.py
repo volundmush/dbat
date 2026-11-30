@@ -76,8 +76,7 @@ from dbat.systems.techniques import (
     tech_handle_zanzoken,
 )
 from dbat.util.args import take_arg
-from dbat.util.cfloat import long_double_times
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.rng import axion_dice, rand_number
 
 __all__ = ["LEG_THEN_ARM", "perform_strike", "strike_attack", "strike_needs", "strike_shot", "strike_spot"]
@@ -226,19 +225,17 @@ def _land(s: strike_shot) -> None:
     spot = (atk.spots or _STANDARD)[where - 1]
     if spot == strike_spot.body:
         if char_get_bonuses(s.ch, BONUS_SOFT):
-            s.dmg = int(long_double_times(s.dmg, calc_critical(g, s.ch, 2)))
+            s.dmg = int(s.dmg * calc_critical(g, s.ch, 2))
         eq = 4
     elif spot == strike_spot.head:
-        s.dmg = int(
-            long_double_times(s.dmg, atk.head_crit(s) if atk.head_crit is not None else calc_critical(g, s.ch, 0))
-        )
+        s.dmg = int(s.dmg * (atk.head_crit(s) if atk.head_crit is not None else calc_critical(g, s.ch, 0)))
         eq = 3
     elif spot == strike_spot.arm:
-        s.dmg = int(long_double_times(s.dmg, calc_critical(g, s.ch, 1)))
+        s.dmg = int(s.dmg * calc_critical(g, s.ch, 1))
         limb = atk.limb_hurt
         eq = 1
     else:
-        s.dmg = int(long_double_times(s.dmg, calc_critical(g, s.ch, 1)))
+        s.dmg = int(s.dmg * calc_critical(g, s.ch, 1))
         leg = atk.leg_flag
         limb = atk.limb_hurt
         eq = 2
@@ -296,7 +293,7 @@ def _at_victim(s: strike_shot) -> None:
             _pay(s, s.stcost // 2)
             pcost(g, vict, 0, getEffMaxPL(g, vict) // 500)
             s.dmg = damtype(g, vict, -2, s.skill, 0)
-            s.dmg = int(long_double_times(s.dmg, calc_critical(g, s.ch, atk.parry_crit)))
+            s.dmg = int(s.dmg * calc_critical(g, s.ch, atk.parry_crit))
             hurt(g, 0, 0, vict, s.ch, None, s.dmg, -1)  # the counterblow
             return
         if avoids(blk):

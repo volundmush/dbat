@@ -95,7 +95,7 @@ from dbat.structs import GameWorld, char_data, obj_data
 from dbat.systems.races import race_can_be_mimiced, race_name, race_valid_sex
 from dbat.systems.search import search_target
 from dbat.util.args import skip_spaces, take_arg
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import axion_dice, rand_number

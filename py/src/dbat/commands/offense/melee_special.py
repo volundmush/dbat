@@ -104,8 +104,7 @@ from dbat.systems.techniques import (
     tech_handle_zanzoken,
 )
 from dbat.util.args import take_arg
-from dbat.util.cfloat import long_double_times
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.rng import axion_dice, rand_number
 
 __all__ = ["do_bite", "do_heeldrop", "do_rogafufuken", "do_slam", "do_tailwhip"]
@@ -269,7 +268,7 @@ def rogafufuken_counterblow(s: ki_shot) -> None:
     pcost(g, s.ch, 0, getEffMaxPL(g, nn(s.vict)) // 300)
     pcost(g, nn(s.vict), 0, getEffMaxPL(g, nn(s.vict)) // 500)
     s.dmg = damtype(g, nn(s.vict), -2, s.skill, s.attperc)
-    s.dmg = int(long_double_times(s.dmg, calc_critical(g, s.ch, 1)))
+    s.dmg = int(s.dmg * calc_critical(g, s.ch, 1))
     hurt(g, 0, 0, nn(s.vict), s.ch, None, s.dmg, -1)
 
 
@@ -681,7 +680,7 @@ def bite_victim(g: GameWorld, ch: char_data, vict: char_data, skill: int, stcost
             pcost(g, ch, 0, stcost // 2)
             pcost(g, vict, 0, getEffMaxPL(g, vict) // 500)
             dmg = damtype(g, vict, -1, skill, 0)
-            dmg = int(long_double_times(dmg, calc_critical(g, ch, 1)))
+            dmg = int(dmg * calc_critical(g, ch, 1))
             hurt(g, 0, 0, vict, ch, None, dmg, -1)
             return
         if blk > axion_dice(g, 10):
@@ -744,9 +743,9 @@ def bite_victim(g: GameWorld, ch: char_data, vict: char_data, skill: int, stcost
         bite_msgs, bite_crit, bite_eq = BITES[where - 1]
         act_triple(g, bite_msgs, ch, None, vict)
         if bite_crit != 2:
-            dmg = int(long_double_times(dmg, calc_critical(g, ch, bite_crit)))
+            dmg = int(dmg * calc_critical(g, ch, bite_crit))
         elif char_get_bonuses(ch, BONUS_SOFT):
-            dmg = int(long_double_times(dmg, calc_critical(g, ch, 2)))
+            dmg = int(dmg * calc_critical(g, ch, 2))
         hurt(g, 0, 0, ch, vict, None, dmg, 0)
         dam_eq_loc(g, vict, bite_eq)
     if not char_is_npc(ch) and axion_dice(g, 0) > char_get_aff_abils_con(vict) and rand_number(g, 1, 5) == 5:

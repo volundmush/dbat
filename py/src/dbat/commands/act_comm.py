@@ -90,7 +90,7 @@ from dbat.olc.improved_edit import send_editor_help
 from dbat.structs import GameWorld, char_data, descriptor_data, obj_data
 from dbat.systems.search import get_char_vis, get_obj_in_list_vis, get_player_vis, search_target
 from dbat.util.args import skip_spaces, take_arg, take_word
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.ctype import is_alpha, is_digit
 from dbat.util.formatting import str_format
 from dbat.util.rng import rand_number

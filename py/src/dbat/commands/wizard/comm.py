@@ -52,7 +52,7 @@ from dbat.olc.improved_edit import send_editor_help
 from dbat.structs import GameWorld, char_data
 from dbat.systems.search import search_target
 from dbat.util.args import skip_spaces, take_arg, take_word
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.ctype import is_alpha, is_digit
 from dbat.util.formatting import printf_width, str_format
 from dbat.util.log import mud_log

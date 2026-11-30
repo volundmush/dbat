@@ -81,7 +81,7 @@ from dbat.systems.class_ import invalid_class
 from dbat.systems.races import invalid_race
 from dbat.systems.search import get_obj_in_list_vis, search_target
 from dbat.util.args import skip_spaces, take_arg, take_word
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import rand_number

@@ -77,7 +77,7 @@ from dbat.entities.room_utils import room_flagged, room_of, room_sect
 from dbat.net.messages import act, act_target, send_to_planet, send_to_room
 from dbat.olc.genzon import find_zone_by_thing
 from dbat.structs import GameWorld, char_data, obj_data, obj_vnum, room_vnum
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import rand_number

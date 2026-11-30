@@ -38,7 +38,7 @@ from dbat.net.output import write_to_output
 from dbat.olc.oasis import clear_screen
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_session
 from dbat.structs import GameWorld, descriptor_data, house_control_rec, room_vnum, zone_data
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import asctime_text, parse_int, upper_first

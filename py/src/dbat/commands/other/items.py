@@ -178,7 +178,7 @@ from dbat.systems.spec_procs import shop_keeper
 from dbat.systems.spell_parser import mag_objectmagic
 from dbat.systems.spells import roll_skill
 from dbat.util.args import skip_spaces, take_arg, take_word
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.ctype import is_digit
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log

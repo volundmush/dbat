@@ -32,7 +32,7 @@ from dbat.olc.session import leave_olc, log_stops_editing, olc_session, open_ses
 from dbat.structs import GameWorld, char_data, descriptor_data, room_data, room_direction_data, room_vnum, zone_data
 from dbat.systems.maputils import update_space
 from dbat.util.args import skip_spaces, take_arg
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.stringutils import parse_int, search_block
 from dbat.vnum import raw_or_none, vnum_or_none

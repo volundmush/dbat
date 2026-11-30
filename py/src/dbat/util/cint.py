@@ -1,12 +1,6 @@
-"""C integer semantics, for code ported from the C++ (PYTHON_PORT.md §0, "Integer arithmetic").
-
-Python's integers never overflow, `//` and `%` round toward minus infinity, and `/` gives a float. The C++ truncates
-toward zero and keeps a fixed width. Step 1 uses these wherever the difference could show:
-
-- every signed `/` and `%` becomes `cdiv()` and `cmod()` (plain `//` and `%` only where both sides are unsigned);
-- a value stored into a narrower type goes through `int32()`, `uint32()` and the rest, which keep the low bits as two's
-  complement does;
-- every float stored into an integer goes through `int()`, which truncates toward zero as C does.
+"""C integer semantics, for the few places that still need them (PYTHON_PORT.md §8.4): the RNG's own arithmetic,
+the 32-bit flag words and other bit layouts in the files, and the test harness's scene setups. The game's numbers are
+plain Python ones: `//` and `%`, no fixed widths (tests/test_no_c_math.py keeps it that way).
 """
 
 from __future__ import annotations
@@ -24,7 +18,6 @@ __all__ = [
     "int16",
     "int32",
     "int64",
-    "nn",
     "uint8",
     "uint16",
     "uint32",
@@ -89,9 +82,3 @@ def int64(v: int) -> int:
 def uint64(v: int) -> int:
     """v stored in a uint64_t (or an unsigned long, on Linux): its low 64 bits."""
     return v & UINT64_MAX
-
-
-def nn[T](v: T | None) -> T:
-    """v, which the C++ uses as a pointer it has already checked: asserted not to be None."""
-    assert v is not None
-    return v

@@ -14,7 +14,7 @@ from dbat.entities.room_utils import room_of
 from dbat.entities.zone_utils import zone_get_cmd
 from dbat.olc.genolc import add_to_save_list, text_or_undefined
 from dbat.structs import Char, GameWorld, room_data, room_direction_data, room_vnum
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.log import mud_log, mudlog
 
 __all__ = ["add_room", "copy_room_value", "delete_room", "free_room_strings"]

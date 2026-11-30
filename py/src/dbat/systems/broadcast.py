@@ -26,7 +26,7 @@ from dbat.entities.object_utils import obj_extra_flagged
 from dbat.entities.room_utils import room_flagged, room_get_zone
 from dbat.net.output import write_to_output
 from dbat.structs import GameWorld, char_data, obj_data, room_vnum, zone_data
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.stringutils import add_commas
 

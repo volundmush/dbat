@@ -85,7 +85,7 @@ from dbat.net.accounts import fingerUser
 from dbat.structs import char_data, player_special_data
 from dbat.systems.search import isname
 from dbat.util.args import skip_spaces, take_arg, take_word
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.stringutils import asctime_text, str_eq_nocase, until_nul

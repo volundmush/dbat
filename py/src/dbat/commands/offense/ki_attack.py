@@ -82,8 +82,7 @@ from dbat.systems.techniques import (
     tech_handle_zanzoken,
 )
 from dbat.util.args import take_arg
-from dbat.util.cfloat import long_double_div, long_double_times
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.rng import axion_dice, rand_number
 
 __all__ = ["ki_absorb", "ki_act", "ki_attack", "ki_outcome", "ki_refund", "ki_shot", "ki_spot", "perform_ki_attack"]
@@ -298,27 +297,27 @@ def _land(s: ki_shot) -> None:
     spot = (atk.spots or _STANDARD)[where - 1]
     if spot == ki_spot.body:
         if atk.soft_crit and char_get_bonuses(s.ch, BONUS_SOFT):
-            s.dmg = int(long_double_times(s.dmg, calc_critical(g, s.ch, 2)))
+            s.dmg = int(s.dmg * calc_critical(g, s.ch, 2))
         hurt(g, 0, 0, s.ch, vict, None, s.dmg, 1)
         damage_eq(4)  # 1 arms, 2 legs, 3 head, 4 body
     elif spot == ki_spot.head:
         if atk.head_mult:
             s.dmg *= atk.head_mult
         elif not atk.powerhit_crit:
-            s.dmg = int(long_double_times(s.dmg, calc_critical(g, s.ch, 0)))
+            s.dmg = int(s.dmg * calc_critical(g, s.ch, 0))
         else:
             s.dmg *= 5 if char_get_bonuses(s.ch, BONUS_POWERHIT) else 3
         hurt(g, 0, 0, s.ch, vict, None, s.dmg, 1)
         damage_eq(3)
     elif spot == ki_spot.arm:
-        s.dmg = int(long_double_times(s.dmg, calc_critical(g, s.ch, atk.arm_crit)))
+        s.dmg = int(s.dmg * calc_critical(g, s.ch, atk.arm_crit))
         if atk.limb_eq_first:
             damage_eq(1)
         hurt(g, 0, atk.limb_hurt, s.ch, vict, None, s.dmg, 1)
         if not atk.limb_eq_first:
             damage_eq(1)
     else:
-        s.dmg = int(long_double_times(s.dmg, calc_critical(g, s.ch, 1)))
+        s.dmg = int(s.dmg * calc_critical(g, s.ch, 1))
         if atk.limb_eq_first:
             damage_eq(2)
         hurt(g, atk.leg_flag, atk.limb_hurt, s.ch, vict, None, s.dmg, 1)
@@ -530,8 +529,8 @@ def ki_refund(s: ki_shot, share: float) -> None:
 
 
 def charge_share(g: GameWorld, ch: char_data) -> float:
-    """What share of their max ki ch has charged: a long double quotient, kept as a double."""
-    return float(long_double_div(ch.charge, getMaxKI(g, ch)))
+    """What share of their max ki ch has charged."""
+    return ch.charge / getMaxKI(g, ch)
 
 
 def perform_ki_attack(g: GameWorld, ch: char_data, argument: str, attack: ki_attack) -> None:

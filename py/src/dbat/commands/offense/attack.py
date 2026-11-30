@@ -111,8 +111,7 @@ from dbat.systems.combat import (
 from dbat.systems.guild import slot_count
 from dbat.systems.techniques import tech_handle_posmodifier, tech_handle_targeting, tech_handle_zanzoken
 from dbat.util.args import take_arg
-from dbat.util.cfloat import long_double_times
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.rng import axion_dice, rand_number
 
 __all__ = ["do_attack"]
@@ -424,7 +423,7 @@ def _weapon_defended(s: weapon_shot, prob: int, perc: int, pry: int, blk: int, d
                 pcost(g, ch, 0, s.stcost)
             pcost(g, vict, 0, getEffMaxPL(g, vict) // 500)
             dmg = damtype(g, vict, -2, s.skill, 0)
-            dmg = int(long_double_times(dmg, calc_critical(g, ch, 1)))
+            dmg = int(dmg * calc_critical(g, ch, 1))
             hurt(g, 0, 0, vict, ch, None, dmg, -1)
             return True
         if blk > axion_dice(g, 10):
@@ -483,7 +482,7 @@ OFF_SPOTS = (1, 4, 5, 5, 5)
 
 def _aim(s: weapon_shot, roll: int) -> None:
     if char_get_bonuses(s.ch, BONUS_SOFT) and (roll == 1 or (s.main and roll == 3)):
-        s.dmg = int(long_double_times(s.dmg, calc_critical(s.g, s.ch, 2)))
+        s.dmg = int(s.dmg * calc_critical(s.g, s.ch, 2))
     s.hitspot = (MAIN_SPOTS if s.main else OFF_SPOTS)[roll - 1]
 
 
@@ -496,14 +495,14 @@ def _weapon_lands(s: weapon_shot) -> bool:
         return False
     act_triple(s.g, (s.style.main_hits if s.main else s.style.off_hits)[s.hitspot - 1], s.ch, None, s.vict)
     if s.hitspot in (2, 3):
-        s.dmg = int(long_double_times(s.dmg, calc_critical(s.g, s.ch, 1)))
+        s.dmg = int(s.dmg * calc_critical(s.g, s.ch, 1))
     elif s.hitspot == 4:
         if s.style.face_mastery is not None and s.style.face_mastery(s):
             mult = calc_critical(s.g, s.ch, 0)
             mult += 1.0
-            s.dmg = int(long_double_times(s.dmg, mult))
+            s.dmg = int(s.dmg * mult)
         else:
-            s.dmg = int(long_double_times(s.dmg, calc_critical(s.g, s.ch, 0)))
+            s.dmg = int(s.dmg * calc_critical(s.g, s.ch, 0))
     hurt(s.g, 0, 0, s.ch, s.vict, None, s.dmg, 0)
     dam_eq_loc(s.g, s.vict, EQ_BY_SPOT[s.hitspot - 1])
     if s.style.after_hit is not None:

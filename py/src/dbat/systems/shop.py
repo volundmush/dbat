@@ -138,8 +138,7 @@ from dbat.net.messages import act, act_target
 from dbat.structs import GameWorld, char_data, id_list, obj_data, room_vnum, shop_data
 from dbat.systems.search import get_number, get_obj_in_list_num, get_obj_in_list_vis, isname, search_target
 from dbat.util.args import take_arg
-from dbat.util.cfloat import float32
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.ctype import is_space
 from dbat.util.formatting import printf_width, str_format
 from dbat.util.log import mud_log
@@ -489,14 +488,9 @@ def _get_purchase_obj(
         return obj
 
 
-def _f32_times(n: int, f: float) -> float:
-    """An int times a C float, as C++ does it: the int made a float, and the product a float."""
-    return float32(float32(n) * float32(f))
-
-
 def _buy_price(g: GameWorld, obj: obj_data, shop: shop_data, keeper: char_data, buyer: char_data) -> int:
     """What the keeper asks for obj: its cost by the shop's markup, and the buyer's traits."""
-    cost = int(_f32_times(obj_get_cost(obj), shop.profit_buy))
+    cost = int(obj_get_cost(obj) * shop.profit_buy)
     if not char_is_npc(buyer):
         if char_get_bonuses(buyer, BONUS_THRIFTY) > 0:
             cost = int(cost + cost * 0.2) if char_is_arlian(buyer) else int(cost - cost * 0.1)
@@ -510,8 +504,8 @@ def _buy_price(g: GameWorld, obj: obj_data, shop: shop_data, keeper: char_data, 
 def _sell_price(g: GameWorld, obj: obj_data, shop: shop_data, keeper: char_data, seller: char_data) -> int:
     """When the shopkeeper is buying, we reverse the discount. Also make sure we don't buy for more than we sell for,
     to prevent infinite money-making."""
-    sell_cost_modifier = float32(shop.profit_sell)
-    buy_cost_modifier = float32(shop.profit_buy)
+    sell_cost_modifier = shop.profit_sell
+    buy_cost_modifier = shop.profit_buy
     sell_cost_modifier = min(sell_cost_modifier, buy_cost_modifier)
 
     adjust = 1.0
@@ -521,18 +515,18 @@ def _sell_price(g: GameWorld, obj: obj_data, shop: shop_data, keeper: char_data,
             adjust -= 0.00025
     adjust = max(adjust, 0.15)
 
-    half = float32(sell_cost_modifier / 2)
+    half = sell_cost_modifier / 2
     if not char_is_npc(seller) and char_get_bonuses(seller, BONUS_THRIFTY) > 0:
-        haggle = int(_f32_times(obj_get_cost(obj), half))
+        haggle = int(obj_get_cost(obj) * half)
         if char_is_arlian(seller):
             haggle = int(haggle - haggle * 0.2)
         haggle = int(haggle + haggle * 0.1)
         return int(haggle * adjust)
     if not char_is_npc(seller) and char_is_arlian(seller):
-        haggle = int(_f32_times(obj_get_cost(obj), half))
+        haggle = int(obj_get_cost(obj) * half)
         haggle = int(haggle - haggle * 0.2)
         return int(haggle * adjust)
-    return int(_f32_times(obj_get_cost(obj), half) * adjust)
+    return int(obj_get_cost(obj) * half * adjust)
 
 
 def _shopping_app(g: GameWorld, arg: str, ch: char_data, keeper: char_data, shop: shop_data) -> None:
@@ -1042,8 +1036,8 @@ def _list_all_shops(g: GameWorld, ch: char_data) -> None:
             raw_or_none(shop.vnum),
             shop.in_room[0].value if shop.in_room else -1,
             buf1,
-            float32(shop.profit_sell),
-            float32(shop.profit_buy),
+            shop.profit_sell,
+            shop.profit_buy,
             _customer_string(g, shop, False),
         )
     send_to_char(g, ch, buf)
@@ -1135,8 +1129,8 @@ def _list_detailed_shop(g: GameWorld, ch: char_data, shop: shop_data) -> None:
         g,
         ch,
         "\r\nBuy at:     [{:>4.2f}], Sell at: [{:>4.2f}], Open: [{:d}-{:d}, {:d}-{:d}]\r\n",
-        float32(shop.profit_sell),
-        float32(shop.profit_buy),
+        shop.profit_sell,
+        shop.profit_buy,
         shop.open1,
         shop.close1,
         shop.open2,

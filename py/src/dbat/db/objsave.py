@@ -92,7 +92,7 @@ from dbat.io.writer import text_writer
 from dbat.registry import id_list
 from dbat.structs import GameWorld, char_data, obj_data
 from dbat.systems.class_ import invalid_class
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.vnum import obj_vnum, raw_or_none

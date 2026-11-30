@@ -46,7 +46,7 @@ from dbat.olc.oasis import clear_screen
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, minus_without_digit, olc_session, yes_or_no
 from dbat.structs import GameWorld, descriptor_data, flag_set, guild_data, guild_vnum, mob_vnum, zone_data
 from dbat.systems.spec_procs import guild as guild_proc
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.stringutils import parse_int

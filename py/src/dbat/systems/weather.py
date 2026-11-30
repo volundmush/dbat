@@ -52,7 +52,7 @@ from dbat.entities.iterate import each_desc, each_obj
 from dbat.entities.room_utils import room_flagged
 from dbat.net.messages import act, act_target, send_to_moon, send_to_outdoor, send_to_room
 from dbat.structs import GameWorld, char_data
-from dbat.util.cint import nn
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.rng import dice
 
