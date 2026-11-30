@@ -14,31 +14,30 @@ from dataclasses import dataclass, field
 
 from dbat.c_enum import c_enum
 from dbat.consts import (
-    admin_flag,
-    aff_flag,
-    body_part,
-    exit_flag,
-    extra_flag,
-    house_flag,
-    mag_component,
-    mag_routine,
-    mag_save,
-    mob_flag,
-    pindex_flag,
-    player_flag,
-    pref_flag,
-    room_flag,
-    shop_flag,
-    skill_flag,
-    skill_kind,
-    spell_target,
-    trade_flag,
-    wear_flag,
-    zone_flag,
+    AdminFlag,
+    AffFlag,
+    BodyPart,
+    ExitFlag,
+    ExtraFlag,
+    HouseFlag,
+    MagComponent,
+    MagRoutine,
+    MagSave,
+    MobFlag,
+    PindexFlag,
+    PlayerFlag,
+    PrefFlag,
+    RoomFlag,
+    ShopFlag,
+    SkillFlag,
+    SkillKind,
+    SpellTarget,
+    TradeFlag,
+    WearFlag,
+    ZoneFlag,
 )
 from dbat.dg.program import program
 from dbat.dg.vars import var_store
-from dbat.flag_set import flag_set
 from dbat.registry import id_list, id_table, vnum_table
 from dbat.util.formatting import Char
 from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, room_vnum, shop_vnum, trig_vnum, zone_vnum
@@ -249,7 +248,7 @@ class affected_type:
     modifier: int = 0
     location: int = 0
     specific: int = 0
-    bitvector: aff_flag = aff_flag(0)
+    bitvector: AffFlag = AffFlag.DONTUSE  # one flag (an affect's), bit 0 by default
 
 
 @dataclass(slots=True, eq=False)
@@ -408,8 +407,8 @@ class player_special_data:
     invis_level: int = 0
     load_room: room_vnum | None = room_vnum(0)
     skills: dict[int, skill_data] = field(default_factory=lambda: {})
-    pref: flag_set[pref_flag] = field(default_factory=lambda: flag_set(pref_flag))
-    player_flags: flag_set[player_flag] = field(default_factory=lambda: flag_set(player_flag))
+    pref: PrefFlag = field(default_factory=lambda: PrefFlag(0))
+    player_flags: PlayerFlag = field(default_factory=lambda: PlayerFlag(0))
     bad_pws: int = 0
     conditions: list[int] = field(default_factory=lambda: [0] * 3)
     practice_points: int = 0
@@ -466,7 +465,7 @@ class char_data:
     race: int = 0
     chclass: int = 0
     admlevel: int = 0
-    admflags: flag_set[admin_flag] = field(default_factory=lambda: flag_set(admin_flag))
+    admflags: AdminFlag = field(default_factory=lambda: AdminFlag(0))
     hometown: room_vnum | None = room_vnum(0)
     time: time_data = field(default_factory=lambda: time_data())
     weight: int = 0
@@ -516,8 +515,8 @@ class char_data:
     skill_slots: int = 0
     forgeting: int = 0
     forgetcount: int = 0
-    mob_flags: flag_set[mob_flag] = field(default_factory=lambda: flag_set(mob_flag))
-    affected_by: flag_set[aff_flag] = field(default_factory=lambda: flag_set(aff_flag))
+    mob_flags: MobFlag = field(default_factory=lambda: MobFlag(0))
+    affected_by: AffFlag = field(default_factory=lambda: AffFlag(0))
     song: int = 0
     powerattack: int = 0
     combatexpertise: int = 0
@@ -566,7 +565,7 @@ class char_data:
     lasthit: int = 0
     limbs: list[int] = field(default_factory=lambda: [0] * 4)
     limb_condition: list[int] = field(default_factory=lambda: [0] * 4)
-    bodyparts: flag_set[body_part] = field(default_factory=lambda: flag_set(body_part))
+    bodyparts: BodyPart = field(default_factory=lambda: BodyPart(0))
     rewtime: int = 0
     genome: list[int] = field(default_factory=lambda: [0] * 2)
     rp: int = 0
@@ -632,7 +631,7 @@ class transform_bonus:
     bonus: int = 0
     mult: float = 0.0
     drain: float = 0.0
-    flag: player_flag | None = None
+    flag: PlayerFlag | None = None
     rpp_cost: int = 0
     requires_pl: int = 0
     name: str = ""
@@ -999,7 +998,7 @@ class zone_data:
     reset_mode: int = 0
     min_level: int = 0
     max_level: int = 0
-    zone_flags: flag_set[zone_flag] = field(default_factory=lambda: flag_set(zone_flag))
+    zone_flags: ZoneFlag = field(default_factory=lambda: ZoneFlag(0))
     cmd: list[reset_com] = field(default_factory=lambda: [])
 
 
@@ -1115,16 +1114,16 @@ class spell_info_type:
     ki_max: int = 0
     ki_change: int = 0
     min_level: list[int] = field(default_factory=lambda: [0] * 31)
-    routines: flag_set[mag_routine] = field(default_factory=lambda: flag_set(mag_routine))
+    routines: MagRoutine = field(default_factory=lambda: MagRoutine(0))
     violent: bool = False
-    targets: flag_set[spell_target] = field(default_factory=lambda: flag_set(spell_target))
+    targets: SpellTarget = field(default_factory=lambda: SpellTarget(0))
     name: str = ""
     wear_off_msg: str = ""
     race_can_learn: list[int] = field(default_factory=lambda: [0] * 24)
-    skilltype: flag_set[skill_kind] = field(default_factory=lambda: flag_set(skill_kind))
-    flags: flag_set[skill_flag] = field(default_factory=lambda: flag_set(skill_flag))
-    save_flags: flag_set[mag_save] = field(default_factory=lambda: flag_set(mag_save))
-    comp_flags: flag_set[mag_component] = field(default_factory=lambda: flag_set(mag_component))
+    skilltype: SkillKind = field(default_factory=lambda: SkillKind(0))
+    flags: SkillFlag = field(default_factory=lambda: SkillFlag(0))
+    save_flags: MagSave = field(default_factory=lambda: MagSave(0))
+    comp_flags: MagComponent = field(default_factory=lambda: MagComponent(0))
     can_learn_skill: list[int] = field(default_factory=lambda: [0] * 31)
     spell_level: int = 0
     school: int = 0
@@ -1155,7 +1154,7 @@ class room_direction_data:
 
     general_description: str = ""
     keyword: str = ""
-    exit_info: flag_set[exit_flag] = field(default_factory=lambda: flag_set(exit_flag))
+    exit_info: ExitFlag = field(default_factory=lambda: ExitFlag(0))
     key: obj_vnum | None = obj_vnum(0)
     to_room: room_vnum | None = room_vnum(0)
     dclock: int = 0
@@ -1179,7 +1178,7 @@ class room_data:
     description: str = ""
     ex_description: list[extra_descr_data] = field(default_factory=lambda: [])
     dir_option: list[room_direction_data | None] = field(default_factory=lambda: [None] * 12)
-    room_flags: flag_set[room_flag] = field(default_factory=lambda: flag_set(room_flag))
+    room_flags: RoomFlag = field(default_factory=lambda: RoomFlag(0))
     proto_script: list[trig_vnum] = field(default_factory=lambda: [])
     script: script_data | None = None
     light: int = 0
@@ -1203,7 +1202,7 @@ class guild_data:
     not_enough_gold: str = ""
     minlvl: int = 0
     gm: mob_vnum | None = mob_vnum(0)
-    with_who: flag_set[trade_flag] = field(default_factory=lambda: flag_set(trade_flag))
+    with_who: TradeFlag = field(default_factory=lambda: TradeFlag(0))
     open: int = 0
     close: int = 0
     func: object | None = None
@@ -1228,12 +1227,12 @@ class obj_data:
     value: list[int] = field(default_factory=lambda: [0] * 16)
     type_flag: int = 0
     level: int = 0
-    wear_flags: flag_set[wear_flag] = field(default_factory=lambda: flag_set(wear_flag))
-    extra_flags: flag_set[extra_flag] = field(default_factory=lambda: flag_set(extra_flag))
+    wear_flags: WearFlag = field(default_factory=lambda: WearFlag(0))
+    extra_flags: ExtraFlag = field(default_factory=lambda: ExtraFlag(0))
     weight: int = 0
     cost: int = 0
     timer: int = 0
-    bitvector: flag_set[aff_flag] = field(default_factory=lambda: flag_set(aff_flag))
+    bitvector: AffFlag = field(default_factory=lambda: AffFlag(0))
     size: int = 0
     affected: list[obj_affected_type] = field(default_factory=lambda: [obj_affected_type() for _ in range(6)])
     name: str = ""
@@ -1299,9 +1298,9 @@ class shop_data:
     message_buy: str = ""
     message_sell: str = ""
     temper1: int = 0
-    bitvector: flag_set[shop_flag] = field(default_factory=lambda: flag_set(shop_flag))
+    bitvector: ShopFlag = field(default_factory=lambda: ShopFlag(0))
     keeper: mob_vnum | None = mob_vnum(0)
-    with_who: flag_set[trade_flag] = field(default_factory=lambda: flag_set(trade_flag))
+    with_who: TradeFlag = field(default_factory=lambda: TradeFlag(0))
     in_room: list[room_vnum] = field(default_factory=lambda: [])
     open1: int = 0
     open2: int = 0
@@ -1333,7 +1332,7 @@ class house_control_rec:
     num_of_guests: int = 0
     guests: list[int] = field(default_factory=lambda: [0] * 10)
     last_payment: int = 0
-    bitvector: flag_set[house_flag] = field(default_factory=lambda: flag_set(house_flag))
+    bitvector: HouseFlag = field(default_factory=lambda: HouseFlag(0))
     builtby: int = 0
     spare2: int = 0
     spare3: int = 0
@@ -1566,7 +1565,7 @@ class player_index_element:
     id: int = 0
     level: int = 0
     admlevel: int = 0
-    flags: flag_set[pindex_flag] = field(default_factory=lambda: flag_set(pindex_flag))
+    flags: PindexFlag = field(default_factory=lambda: PindexFlag(0))
     last: int = 0
     ship: int = 0
     shiproom: int = 0

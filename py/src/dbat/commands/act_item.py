@@ -122,23 +122,23 @@ from dbat.consts import (
     WEAR_WIELD2,
     WEAR_WRIST_R,
     WIELD_TWOHAND,
+    AdminFlag,
+    AffFlag,
+    ContainerFlag,
+    ExtraFlag,
+    FindFlag,
+    PlayerFlag,
+    PrefFlag,
+    RoomFlag,
+    WearFlag,
     act_to,
-    admin_flag,
-    aff_flag,
     apply_types,
     consume_cmd,
-    container_flag,
     drink_aff,
     drinknames,
     drinks,
-    extra_flag,
     find_dots,
-    find_flag,
-    player_flag,
-    pref_flag,
-    room_flag,
     size_names,
-    wear_flag,
 )
 from dbat.db.boards import board_vnum_of, remove_board_msg
 from dbat.db.etc.auction import auc_save
@@ -304,7 +304,6 @@ from dbat.entities.room_utils import (
     room_sect,
     room_sunken,
 )
-from dbat.flag_set import flag_names
 from dbat.name_table import type_name
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.structs import (
@@ -312,7 +311,6 @@ from dbat.structs import (
     affected_type,
     char_data,
     extra_descr_data,
-    flag_set,
     id_list,
     obj_data,
     obj_vnum,
@@ -421,15 +419,15 @@ def check_insidebag(g: GameWorld, cont: obj_data, mult: float) -> int:
 def check_saveroom_count(g: GameWorld, ch: char_data, cont: obj_data | None) -> int:
     """How many things ch's house room holds (and cont, if it is to go there too)."""
     room = ch.in_room
-    if room is None or not room_flagged(g, room, room_flag.house):
+    if room is None or not room_flagged(g, room, RoomFlag.HOUSE):
         return 0
     count = 0
     for obj in room_contents(g, room):
         count += 1
-        if not obj.extra_flags.test(extra_flag.cardcase):
+        if ExtraFlag.CARDCASE not in obj.extra_flags:
             count += check_insidebag(g, obj, 0.5)
     if cont is not None:
-        if not cont.extra_flags.test(extra_flag.cardcase):
+        if ExtraFlag.CARDCASE not in cont.extra_flags:
             count += check_insidebag(g, cont, 0.5)
         count += 1
     return count
@@ -442,24 +440,24 @@ _WEAR_KEYWORDS = (
 )  # fmt: skip
 
 # Where a thing goes when no place is named: the first of these its wear flags and the body allow
-_NATURAL_PLACES: tuple[tuple[wear_flag, int], ...] = (
-    (wear_flag.finger, WEAR_FINGER_R),
-    (wear_flag.neck, WEAR_NECK_1),
-    (wear_flag.body, WEAR_BODY),
-    (wear_flag.head, WEAR_HEAD),
-    (wear_flag.legs, WEAR_LEGS),
-    (wear_flag.feet, WEAR_FEET),
-    (wear_flag.hands, WEAR_HANDS),
-    (wear_flag.arms, WEAR_ARMS),
-    (wear_flag.shield, WEAR_WIELD2),
-    (wear_flag.about, WEAR_ABOUT),
-    (wear_flag.waist, WEAR_WAIST),
-    (wear_flag.wrist, WEAR_WRIST_R),
-    (wear_flag.hold, WEAR_WIELD2),
-    (wear_flag.pack, WEAR_BACKPACK),
-    (wear_flag.ear, WEAR_EAR_R),
-    (wear_flag.sh, WEAR_SH),
-    (wear_flag.eye, WEAR_EYE),
+_NATURAL_PLACES: tuple[tuple[WearFlag, int], ...] = (
+    (WearFlag.FINGER, WEAR_FINGER_R),
+    (WearFlag.NECK, WEAR_NECK_1),
+    (WearFlag.BODY, WEAR_BODY),
+    (WearFlag.HEAD, WEAR_HEAD),
+    (WearFlag.LEGS, WEAR_LEGS),
+    (WearFlag.FEET, WEAR_FEET),
+    (WearFlag.HANDS, WEAR_HANDS),
+    (WearFlag.ARMS, WEAR_ARMS),
+    (WearFlag.SHIELD, WEAR_WIELD2),
+    (WearFlag.ABOUT, WEAR_ABOUT),
+    (WearFlag.WAIST, WEAR_WAIST),
+    (WearFlag.WRIST, WEAR_WRIST_R),
+    (WearFlag.HOLD, WEAR_WIELD2),
+    (WearFlag.PACK, WEAR_BACKPACK),
+    (WearFlag.EAR, WEAR_EAR_R),
+    (WearFlag.SH, WEAR_SH),
+    (WearFlag.EYE, WEAR_EYE),
 )
 
 
@@ -512,7 +510,7 @@ def _last_carried(g: GameWorld, ch: char_data, pick: Callable[[obj_data], bool])
 
 
 def _in_garden(g: GameWorld, room: room_vnum | None) -> bool:
-    return room_flagged(g, room, room_flag.garden1) or room_flagged(g, room, room_flag.garden2)
+    return room_flagged(g, room, RoomFlag.GARDEN1) or room_flagged(g, room, RoomFlag.GARDEN2)
 
 
 def _is_dragon_ball(g: GameWorld, obj: obj_data) -> bool:
@@ -688,8 +686,8 @@ def _carried(g: GameWorld, ch: char_data, vnum: obj_vnum, working: bool) -> obj_
         ch,
         lambda obj: (
             obj_get_vnum(g, obj) == vnum
-            and not (working and obj_extra_flagged(obj, extra_flag.broken))
-            and not obj_extra_flagged(obj, extra_flag.forged)
+            and not (working and obj_extra_flagged(obj, ExtraFlag.BROKEN))
+            and not obj_extra_flagged(obj, ExtraFlag.FORGED)
         ),
     )
 
@@ -712,9 +710,9 @@ def _garden_syntax(g: GameWorld, ch: char_data) -> None:
 
 
 # The soil a room gives, by its flag (None for any): its kind, and its quality from lo to hi
-_SOIL_GRADES: tuple[tuple[room_flag | None, str, int, int], ...] = (
-    (room_flag.fertile1, "fertile soil", 8, 8),
-    (room_flag.fertile2, "good soil", 5, 7),
+_SOIL_GRADES: tuple[tuple[RoomFlag | None, str, int, int], ...] = (
+    (RoomFlag.FERTILE1, "fertile soil", 8, 8),
+    (RoomFlag.FERTILE2, "good soil", 5, 7),
     (None, "soil", 0, 4),
 )
 
@@ -869,8 +867,8 @@ _SOIL_HASTE = (10, 15, 20, 25, 50, 60, 70)
 
 
 def _planters_full(g: GameWorld, ch: char_data) -> bool:
-    return (check_saveroom_count(g, ch, None) > 7 and room_flagged(g, ch.in_room, room_flag.garden1)) or (
-        check_saveroom_count(g, ch, None) > 19 and room_flagged(g, ch.in_room, room_flag.garden2)
+    return (check_saveroom_count(g, ch, None) > 7 and room_flagged(g, ch.in_room, RoomFlag.GARDEN1)) or (
+        check_saveroom_count(g, ch, None) > 19 and room_flagged(g, ch.in_room, RoomFlag.GARDEN2)
     )
 
 
@@ -909,7 +907,7 @@ def _plant(t: _tending) -> None:
 
 
 def _pick(t: _tending) -> None:
-    if not obj_extra_flagged(t.plant, extra_flag.mature):
+    if not obj_extra_flagged(t.plant, ExtraFlag.MATURE):
         send_to_char(t.g, t.ch, "You can't pick that type of plant. Syntax: garden (plant) harvest\r\n")
         return
     if obj_get_value(t.plant, VAL_MATURITY) < obj_get_value(t.plant, VAL_MAXMATURE):
@@ -996,7 +994,7 @@ def _house_key(g: GameWorld, house: obj_data) -> obj_vnum:
 
 def _has_housekey(g: GameWorld, ch: char_data, house: obj_data) -> bool:
     # quirk: a copied house is no one's
-    if obj_extra_flagged(house, extra_flag.duplicate):
+    if obj_extra_flagged(house, ExtraFlag.DUPLICATE):
         return False
     return any(obj_get_vnum(g, key) == _house_key(g, house) for key in char_inventory(g, ch))
 
@@ -1194,7 +1192,7 @@ def do_deploy(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     if opt_lt(obj_get_vnum(g, found), obj_vnum(19080)) or opt_gt(obj_get_vnum(g, found), obj_vnum(19099)):
         send_to_char(g, ch, "That is not a furniture capsule!\r\n")
         return
-    if not room_flagged(g, here, room_flag.house) or room_flagged(g, here, room_flag.ship) or _in_garden(g, here):
+    if not room_flagged(g, here, RoomFlag.HOUSE) or room_flagged(g, here, RoomFlag.SHIP) or _in_garden(g, here):
         send_to_char(g, ch, "You can't deploy house furniture capsules here.\r\n")
         return
     _deploy_furniture(g, ch, found)
@@ -1208,10 +1206,10 @@ def do_twohand(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     if char_get_absorbing(g, ch) is not None or char_get_absorbby(g, ch) is not None:
         send_to_char(g, ch, "You are busy struggling with someone!\r\n")
         return
-    if char_plr_flagged(ch, player_flag.thandw):
+    if char_plr_flagged(ch, PlayerFlag.THANDW):
         send_to_char(g, ch, "You stop wielding your weapon with both hands.\r\n")
         act(g, "$n stops wielding $s weapon with both hands.", True, ch, None, None, act_target(act_to.room))
-        char_plr_set(ch, player_flag.thandw, False)
+        char_plr_set(ch, PlayerFlag.THANDW, False)
         return
     if char_get_equipment(ch, WEAR_WIELD1) is None:
         send_to_char(g, ch, "You need to wield a sword to use this.\r\n")
@@ -1224,7 +1222,7 @@ def do_twohand(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
         return
     send_to_char(g, ch, "You grab your weapon with both hands.\r\n")
     act(g, "$n starts wielding $s weapon with both hands.", True, ch, None, None, act_target(act_to.room))
-    char_plr_set(ch, player_flag.thandw, True)
+    char_plr_set(ch, PlayerFlag.THANDW, True)
 
 
 # The auction, for which there's no command any more
@@ -1256,7 +1254,7 @@ def _auc_send_to_all(g: GameWorld, messg: str, buyer: bool) -> None:
         if i.connected != CON_PLAYING:
             continue
         tch = nn(i.character)
-        if room_flagged(g, tch.in_room, room_flag.hbtc) or room_flagged(g, tch.in_room, room_flag.past):
+        if room_flagged(g, tch.in_room, RoomFlag.HBTC) or room_flagged(g, tch.in_room, RoomFlag.PAST):
             continue
         act(
             g,
@@ -1399,13 +1397,13 @@ def do_auction(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     arg1, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
 
-    if room_flagged(g, ch.in_room, room_flag.hbtc):
+    if room_flagged(g, ch.in_room, RoomFlag.HBTC):
         send_to_char(g, ch, "This is a different dimension!\r\n")
         return
-    if room_flagged(g, ch.in_room, room_flag.past):
+    if room_flagged(g, ch.in_room, RoomFlag.PAST):
         send_to_char(g, ch, "You are in the past!\r\n")
         return
-    if char_prf_flagged(g, ch, pref_flag.hide):
+    if char_prf_flagged(g, ch, PrefFlag.HIDE):
         send_to_char(g, ch, "The auctioneer will not accept items from hidden people.\r\n")
         return
     if not arg1:
@@ -1447,7 +1445,7 @@ def do_auction(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
             bid,
         )
         return
-    if obj_extra_flagged(obj, extra_flag.nosell) or obj_get_value(obj, VAL_CONTAINER_CORPSE) == 1:
+    if obj_extra_flagged(obj, ExtraFlag.NOSELL) or obj_get_value(obj, VAL_CONTAINER_CORPSE) == 1:
         send_to_char(g, ch, "Sorry but you can't sell that!\r\n")
         return
     send_to_char(g, ch, "Ok.\r\n")
@@ -1530,12 +1528,12 @@ def _condition_colour(health: int) -> str:
     return "@D"
 
 
-_WEAPON_GRADES: tuple[tuple[extra_flag, int], ...] = (
-    (extra_flag.weaplvl1, 5),
-    (extra_flag.weaplvl2, 10),
-    (extra_flag.weaplvl3, 20),
-    (extra_flag.weaplvl4, 30),
-    (extra_flag.weaplvl5, 50),
+_WEAPON_GRADES: tuple[tuple[ExtraFlag, int], ...] = (
+    (ExtraFlag.WEAPLVL1, 5),
+    (ExtraFlag.WEAPLVL2, 10),
+    (ExtraFlag.WEAPLVL3, 20),
+    (ExtraFlag.WEAPLVL4, 30),
+    (ExtraFlag.WEAPLVL5, 50),
 )
 
 
@@ -1556,7 +1554,7 @@ def _appraisal(g: GameWorld, ch: char_data, lot: obj_data) -> None:
         obj_get_value(lot, VAL_ALL_HEALTH),
     )
     send_to_char(g, ch, "@GItem Weight @W: @w{}@n\n", add_commas(obj_get_weight(lot)))
-    bits = search_replace(flag_names(obj_get_wear_flags(lot)), "TAKE", "")
+    bits = search_replace((obj_get_wear_flags(lot).label_list() or "None "), "TAKE", "")
     send_to_char(g, ch, "@GWear Loc.   @W:@w{}\n", bits)
     if obj_get_type_flag(lot) == ITEM_WEAPON:
         bonus = next((b for flag, b in _WEAPON_GRADES if obj_extra_flagged(lot, flag)), None)
@@ -1583,7 +1581,7 @@ def _appraisal(g: GameWorld, ch: char_data, lot: obj_data) -> None:
         elif aff.location == APPLY_SKILL:
             send_to_char(g, ch, " ({})", g.spell_info[aff.specific].name)
     send_to_char(g, ch, "@n" if found_bonus else " None@n")
-    send_to_char(g, ch, "\n@GSpecial     @W:@w {}\n", flag_names(obj_get_bitvector(lot)))
+    send_to_char(g, ch, "\n@GSpecial     @W:@w {}\n", (obj_get_bitvector(lot).label_list() or "None "))
     send_to_char(g, ch, "@c------------------------------------------------------------------------\n")
 
 
@@ -1664,10 +1662,10 @@ def do_bid(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) ->
     if char_get_equipment(ch, WEAR_EYE) is None:
         send_to_char(g, ch, "You need a scouter to make an auction bid.\r\n")
         return
-    if room_flagged(g, ch.in_room, room_flag.hbtc):
+    if room_flagged(g, ch.in_room, RoomFlag.HBTC):
         send_to_char(g, ch, "This is a different dimension!\r\n")
         return
-    if room_flagged(g, ch.in_room, room_flag.past):
+    if room_flagged(g, ch.in_room, RoomFlag.PAST):
         send_to_char(g, ch, "This is the past, nothing is being auctioned!\r\n")
         return
 
@@ -1813,7 +1811,7 @@ def do_assemble(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
     if not assemblyCheckComponents(g, m.vnum, ch, False):
         send_to_char(g, ch, "You haven't got all the things you need.\r\n")
         return
-    if room_flagged(g, ch.in_room, room_flag.space):
+    if room_flagged(g, ch.in_room, RoomFlag.SPACE):
         send_to_char(g, ch, "You can't do that in space.")
         return
     campfire = str_eq_nocase(text, "campfire")
@@ -1831,7 +1829,7 @@ def do_assemble(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
     if not campfire:
         # quirk: everything but a campfire needs a place a fire could burn
         if (
-            room_flagged(g, ch.in_room, room_flag.space)
+            room_flagged(g, ch.in_room, RoomFlag.SPACE)
             or room_sect(g, ch.in_room) == SECT_WATER_NOSWIM
             or room_sunken(g, ch.in_room)
         ):
@@ -1896,7 +1894,7 @@ def _is_duel_table(g: GameWorld, obj: obj_data) -> bool:
 def _is_card_case(g: GameWorld, obj: obj_data) -> bool:
     vnum = obj_get_vnum(g, obj)
     return vnum in (obj_vnum(697), obj_vnum(698), obj_vnum(682), obj_vnum(683), obj_vnum(684)) or obj_extra_flagged(
-        obj, extra_flag.cardcase
+        obj, ExtraFlag.CARDCASE
     )
 
 
@@ -1918,10 +1916,10 @@ def _sheath_fits(g: GameWorld, ch: char_data, obj: obj_data, sheath: obj_data) -
 
 def _can_put(g: GameWorld, ch: char_data, obj: obj_data, cont: obj_data) -> bool:
     """Whether obj may go in cont, saying why not."""
-    if obj_extra_flagged(cont, extra_flag.forged):
+    if obj_extra_flagged(cont, ExtraFlag.FORGED):
         act(g, "$P is forged and won't hold anything.", False, ch, None, cont, act_target(act_to.actor))
         return False
-    if obj_extra_flagged(cont, extra_flag.sheath) and not _sheath_fits(g, ch, obj, cont):
+    if obj_extra_flagged(cont, ExtraFlag.SHEATH) and not _sheath_fits(g, ch, obj, cont):
         return False
     container = obj_get_type_flag(cont) == ITEM_CONTAINER
     capacity = obj_get_value(cont, VAL_CONTAINER_CAPACITY)
@@ -1931,19 +1929,19 @@ def _can_put(g: GameWorld, ch: char_data, obj: obj_data, cont: obj_data) -> bool
     if _is_duel_table(g, cont):
         send_to_char(g, ch, "You can't put cards on a duel table. You have to @Gplay@n them.\r\n")
         return False
-    if _is_card_case(g, cont) and not obj_extra_flagged(obj, extra_flag.anti_hierophant):
+    if _is_card_case(g, cont) and not obj_extra_flagged(obj, ExtraFlag.ANTI_HIEROPHANT):
         send_to_char(g, ch, "You can only put cards in a case.\r\n")
         return False
     if container and capacity > 0 and obj_get_weight(cont) + obj_get_weight(obj) > capacity:
         act(g, "$p won't fit in $P.", False, ch, obj, cont, act_target(act_to.actor))
         return False
-    if obj_extra_flagged(obj, extra_flag.nodrop) and obj_get_in_room(cont) is not None:
+    if obj_extra_flagged(obj, ExtraFlag.NODROP) and obj_get_in_room(cont) is not None:
         act(g, "You can't get $p out of your hand.", False, ch, obj, None, act_target(act_to.actor))
         return False
     if _is_dragon_ball(g, obj):
         send_to_char(g, ch, "You can not bag dragon balls.\r\n")
         return False
-    if obj_extra_flagged(obj, extra_flag.norent):
+    if obj_extra_flagged(obj, ExtraFlag.NORENT):
         send_to_char(g, ch, "That isn't worth bagging. Better keep that close if you wanna keep it at all.\r\n")
         return False
     if obj_get_carried_by(cont) is None and check_saveroom_count(g, ch, obj) > 150:
@@ -1960,7 +1958,7 @@ def _perform_put(g: GameWorld, ch: char_data, obj: obj_data, cont: obj_data) -> 
 
     obj_from_char(g, obj)
     obj_to_obj(g, obj, cont)
-    if not obj_extra_flagged(obj, extra_flag.anti_hierophant):
+    if not obj_extra_flagged(obj, ExtraFlag.ANTI_HIEROPHANT):
         act(g, "$n puts $p in $P.", True, ch, obj, cont, act_target(act_to.room))
     else:
         act(
@@ -1974,8 +1972,8 @@ def _perform_put(g: GameWorld, ch: char_data, obj: obj_data, cont: obj_data) -> 
         )
 
     # Yes, I realize this is strange until we have auto-equip on rent. -gg
-    if obj_extra_flagged(obj, extra_flag.nodrop) and not obj_extra_flagged(cont, extra_flag.nodrop):
-        obj_extra_set(cont, extra_flag.nodrop, True)
+    if obj_extra_flagged(obj, ExtraFlag.NODROP) and not obj_extra_flagged(cont, ExtraFlag.NODROP):
+        obj_extra_set(cont, ExtraFlag.NODROP, True)
         act(g, "You get a strange feeling as you put $p in $P.", False, ch, obj, cont, act_target(act_to.actor))
     else:
         act(g, "You put $p in $P.", False, ch, obj, cont, act_target(act_to.actor))
@@ -2055,16 +2053,14 @@ def do_put(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) ->
     if not thecont:
         send_to_char(g, ch, "What do you want to put {} in?\r\n", "it" if obj_dotmode == find_dots.indiv else "them")
         return
-    _, _, cont = generic_find(
-        g, thecont, flag_set(find_flag, [find_flag.obj_inv, find_flag.obj_equip, find_flag.obj_room]), ch
-    )
+    _, _, cont = generic_find(g, thecont, FindFlag.OBJ_INV | FindFlag.OBJ_EQUIP | FindFlag.OBJ_ROOM, ch)
     if cont is None:
         send_to_char(g, ch, "You don't see {} {} here.\r\n", AN(thecont), thecont)
         return
     if obj_get_type_flag(cont) not in (ITEM_CONTAINER, ITEM_PORTAL, ITEM_VEHICLE):
         act(g, "$p is not a container.", False, ch, cont, None, act_target(act_to.actor))
         return
-    if obj_val_flagged(cont, container_flag.closed):
+    if obj_val_flagged(cont, ContainerFlag.CLOSED):
         send_to_char(g, ch, "You'd better open it first!\r\n")
         return
     if obj_dotmode == find_dots.indiv:
@@ -2102,7 +2098,7 @@ def item_check(g: GameWorld, obj: obj_data, ch: char_data) -> None:
 
 
 def _can_take_obj(g: GameWorld, ch: char_data, obj: obj_data) -> bool:
-    if not obj_wear_flagged(obj, wear_flag.take):
+    if not obj_wear_flagged(obj, WearFlag.TAKE):
         act(g, "$p: you can't take that!", False, ch, obj, None, act_target(act_to.actor))
         return False
     if char_get_carry_items(ch) >= char_can_carry_n(ch):
@@ -2149,14 +2145,14 @@ def _get_check_money(g: GameWorld, ch: char_data, obj: obj_data) -> None:
         send_to_char(g, ch, "There was 1 zenni.\r\n")
         return
     send_to_char(g, ch, "There were {:d} zenni.\r\n", value)
-    if char_is_affected(ch, aff_flag.group) and char_prf_flagged(g, ch, pref_flag.autosplit):
+    if char_is_affected(ch, AffFlag.GROUP) and char_prf_flagged(g, ch, PrefFlag.AUTOSPLIT):
         acmd("do_split")(g, ch, str_format("{:d}", value), 0, 0)
 
 
 def _scorch(g: GameWorld, holder: char_data, hurt: char_data, obj: obj_data, floor: int) -> None:
     """A hot thing burns the one who takes it up, unless they're fireproof or a demon; `hurt` is who it hurts."""
     if (
-        not obj_extra_flagged(obj, extra_flag.hot)
+        not obj_extra_flagged(obj, ExtraFlag.HOT)
         or char_get_bonuses(holder, BONUS_FIREPROOF) > 0
         or char_is_demon(holder)
     ):
@@ -2164,7 +2160,7 @@ def _scorch(g: GameWorld, holder: char_data, hurt: char_data, obj: obj_data, flo
     decCurHealthPercent(g, hurt, 0.25, floor)
     if char_get_bonuses(holder, BONUS_FIREPRONE) > 0:
         decCurHealthPercent(g, hurt, 1, 1)
-    char_aff_set(holder, aff_flag.burned, True)
+    char_aff_set(holder, AffFlag.BURNED, True)
     _tell_both(g, holder, None, "@RYou are burned by it!@n", "@R$n@R is burned by it!@n")
 
 
@@ -2190,9 +2186,9 @@ def _at_another_table(g: GameWorld, ch: char_data, cont: obj_data) -> bool:
 
 
 def _perform_get_from_container(
-    g: GameWorld, ch: char_data, obj: obj_data, cont: obj_data, mode: find_flag | None
+    g: GameWorld, ch: char_data, obj: obj_data, cont: obj_data, mode: FindFlag | None
 ) -> None:
-    if mode not in (find_flag.obj_inv, find_flag.obj_equip) and not _can_take_obj(g, ch, obj):
+    if mode not in (FindFlag.OBJ_INV, FindFlag.OBJ_EQUIP) and not _can_take_obj(g, ch, obj):
         return
     if char_get_carry_items(ch) >= char_can_carry_n(ch):
         act(g, "$p: you can't hold any more items.", False, ch, obj, None, act_target(act_to.actor))
@@ -2204,7 +2200,7 @@ def _perform_get_from_container(
         return
     obj_from_obj(g, obj)
     obj_to_char(g, obj, ch)
-    drawn = obj_extra_flagged(cont, extra_flag.sheath)
+    drawn = obj_extra_flagged(cont, ExtraFlag.SHEATH)
     act(g, "You draw $p from $P." if drawn else "You get $p from $P.", False, ch, obj, cont, act_target(act_to.actor))
     act(g, "$n draws $p from $P." if drawn else "$n gets $p from $P.", True, ch, obj, cont, act_target(act_to.room))
     # quirk: a hot thing taken from a container may burn the last of one's health, as taking it up doesn't
@@ -2213,11 +2209,11 @@ def _perform_get_from_container(
 
 
 def _get_from_container(
-    g: GameWorld, ch: char_data, cont: obj_data, arg: str, mode: find_flag | None, howmany: int
+    g: GameWorld, ch: char_data, cont: obj_data, arg: str, mode: FindFlag | None, howmany: int
 ) -> None:
     dotmode, arg = find_all_dots(arg)
 
-    if obj_val_flagged(cont, container_flag.closed):
+    if obj_val_flagged(cont, ContainerFlag.CLOSED):
         act(g, "$p is closed.", False, ch, cont, None, act_target(act_to.actor))
         return
     if dotmode == find_dots.indiv:
@@ -2315,15 +2311,13 @@ def _get_from_room(g: GameWorld, ch: char_data, arg: str, howmany: int) -> None:
 
 def _get_from_one(g: GameWorld, ch: char_data, what: str, from_: str, amount: int) -> None:
     """get <things> <container>"""
-    mode, _, cont = generic_find(
-        g, from_, flag_set(find_flag, [find_flag.obj_inv, find_flag.obj_equip, find_flag.obj_room]), ch
-    )
+    mode, _, cont = generic_find(g, from_, FindFlag.OBJ_INV | FindFlag.OBJ_EQUIP | FindFlag.OBJ_ROOM, ch)
     if cont is None:
         send_to_char(g, ch, "You don't have {} {}.\r\n", AN(from_), from_)
     elif obj_get_type_flag(cont) == ITEM_VEHICLE:
         send_to_char(g, ch, "You will need to enter it first.\r\n")
     elif obj_get_type_flag(cont) != ITEM_CONTAINER and not (
-        obj_get_type_flag(cont) == ITEM_PORTAL and obj_val_flagged(cont, container_flag.closeable)
+        obj_get_type_flag(cont) == ITEM_PORTAL and obj_val_flagged(cont, ContainerFlag.CLOSEABLE)
     ):
         act(g, "$p is not a container.", False, ch, cont, None, act_target(act_to.actor))
     else:
@@ -2334,7 +2328,7 @@ def _get_from_all(g: GameWorld, ch: char_data, what: str, from_: str, dotmode: f
     """get <things> all.<containers>, or all of them: those carried, then those in the room"""
     found = False
 
-    def from_each(cont: obj_data, mode: find_flag) -> None:
+    def from_each(cont: obj_data, mode: FindFlag) -> None:
         nonlocal found
         if not char_can_see_obj(g, ch, cont) or (dotmode != find_dots.all and not isname(from_, obj_get_name(cont))):
             return
@@ -2346,9 +2340,9 @@ def _get_from_all(g: GameWorld, ch: char_data, what: str, from_: str, dotmode: f
             act(g, "$p is not a container.", False, ch, cont, None, act_target(act_to.actor))
 
     for thing in char_inventory(g, ch):
-        from_each(thing, find_flag.obj_inv)
+        from_each(thing, FindFlag.OBJ_INV)
     for item in room_contents(g, ch.in_room):
-        from_each(item, find_flag.obj_room)
+        from_each(item, FindFlag.OBJ_ROOM)
     if found:
         return
     if dotmode == find_dots.all:
@@ -2362,7 +2356,7 @@ def perform_get_from_room(g: GameWorld, ch: char_data, obj: obj_data) -> bool:
     if obj_get_sitting(g, obj) is not None:
         send_to_char(g, ch, "Someone is on that!\r\n")
         return False
-    if obj_extra_flagged(obj, extra_flag.buried):
+    if obj_extra_flagged(obj, ExtraFlag.BURIED):
         send_to_char(g, ch, "Get what?\r\n")
         return False
     if _in_garden(g, ch.in_room):
@@ -2480,7 +2474,7 @@ def _can_drop_dragon_ball(g: GameWorld, ch: char_data, obj: obj_data, mode: int,
         act(g, str_format("You can't {} $p {}!", sname, where), False, ch, obj, None, act_target(act_to.actor))
         return False
 
-    if room_flagged(g, here, room_flag.space):
+    if room_flagged(g, here, RoomFlag.SPACE):
         return refuse("in space")
     if _in_garden(g, here):
         act(
@@ -2493,16 +2487,16 @@ def _can_drop_dragon_ball(g: GameWorld, ch: char_data, obj: obj_data, mode: int,
             act_target(act_to.actor),
         )
         return False
-    if mode == SCMD_DROP and obj_extra_flagged(obj, extra_flag.norent):
+    if mode == SCMD_DROP and obj_extra_flagged(obj, ExtraFlag.NORENT):
         act(g, "You drop $p but it gets lost on the ground!", False, ch, obj, None, act_target(act_to.actor))
         obj_from_char(g, obj)
         extract_obj(g, obj)
         return False
-    if room_flagged(g, here, room_flag.noinstant):
+    if room_flagged(g, here, RoomFlag.NOINSTANT):
         return refuse("in this protected area")
-    if room_flagged(g, here, room_flag.ship):
+    if room_flagged(g, here, RoomFlag.SHIP):
         return refuse("on a private ship")
-    if room_flagged(g, here, room_flag.house):
+    if room_flagged(g, here, RoomFlag.HOUSE):
         return refuse("in a private house")
     return True
 
@@ -2521,10 +2515,10 @@ def _perform_drop(g: GameWorld, ch: char_data, obj: obj_data, mode: int, sname: 
         return
     if _is_dragon_ball(g, obj) and not _can_drop_dragon_ball(g, ch, obj, mode, sname):
         return
-    if obj_extra_flagged(obj, extra_flag.nodrop) and char_get_admlevel(ch) < 1:
+    if obj_extra_flagged(obj, ExtraFlag.NODROP) and char_get_admlevel(ch) < 1:
         refuse(str_format("You can't {} $p, it must be CURSED!", sname))
         return
-    if mode in (SCMD_DONATE, SCMD_JUNK) and obj_extra_flagged(obj, extra_flag.nodonate):
+    if mode in (SCMD_DONATE, SCMD_JUNK) and obj_extra_flagged(obj, ExtraFlag.NODONATE):
         refuse(str_format("You can't {} $p!", sname))
         return
 
@@ -2540,7 +2534,7 @@ def _perform_drop(g: GameWorld, ch: char_data, obj: obj_data, mode: int, sname: 
         extract_obj(g, obj)
         return
     if room_get_geffect(g, ch.in_room) == 6:
-        if not obj_extra_flagged(obj, extra_flag.unbreakable):
+        if not obj_extra_flagged(obj, ExtraFlag.UNBREAKABLE):
             act(g, "$p melts in the lava!", False, ch, obj, None, act_target(act_to.actor))
             act(g, "$p melts in the lava!", False, ch, obj, None, act_target(act_to.room))
             extract_obj(g, obj)
@@ -2743,13 +2737,13 @@ def _perform_give(g: GameWorld, ch: char_data, vict: char_data, obj: obj_data) -
     if not give_otrigger(g, obj, ch, vict) or not receive_mtrigger(g, vict, ch, obj):
         return
 
-    if obj_extra_flagged(obj, extra_flag.nodrop):
+    if obj_extra_flagged(obj, ExtraFlag.NODROP):
         act(g, "You can't let go of $p!!  Yeech!", False, ch, obj, None, act_target(act_to.actor))
         return
     if char_get_carry_items(vict) >= char_can_carry_n(vict):
         _cant_take(g, ch, vict, obj, "$N seems to have $S hands full.")
         return
-    if char_is_npc(vict) and obj_extra_flagged(obj, extra_flag.forged):
+    if char_is_npc(vict) and obj_extra_flagged(obj, ExtraFlag.FORGED):
         act(g, "$n tries to hand $p to $N.", True, ch, obj, vict, act_target(act_to.notvict))
         acmd("do_say")(g, vict, "I don't want that piece of junk.", 0, 0)
         return
@@ -2761,7 +2755,7 @@ def _perform_give(g: GameWorld, ch: char_data, vict: char_data, obj: obj_data) -
     ):
         _cant_take(g, ch, vict, obj, "$E can't carry that much weight because of the gravity.")
         return
-    if not char_is_npc(vict) and not char_is_npc(ch) and char_prf_flagged(g, vict, pref_flag.nogive):
+    if not char_is_npc(vict) and not char_is_npc(ch) and char_prf_flagged(g, vict, PrefFlag.NOGIVE):
         act_triple(
             g,
             act_msgs(
@@ -2793,7 +2787,7 @@ def _give_find_vict(g: GameWorld, ch: char_data, arg: str) -> char_data | None:
         send_to_char(g, ch, "To who?\r\n")
         return None
     t = search_target(name)
-    vict = get_char_vis(g, ch, t, find_flag.char_room)
+    vict = get_char_vis(g, ch, t, FindFlag.CHAR_ROOM)
     if vict is None:
         send_to_char(g, ch, g.config_info.play.NOPERSON)
         if char_is_npc(ch):
@@ -2806,7 +2800,7 @@ def _give_find_vict(g: GameWorld, ch: char_data, arg: str) -> char_data | None:
 
 
 def _perform_give_gold(g: GameWorld, ch: char_data, vict: char_data, amount: int) -> None:
-    pays = char_is_npc(ch) or not char_adm_flagged(ch, admin_flag.money)
+    pays = char_is_npc(ch) or not char_adm_flagged(ch, AdminFlag.MONEY)
     if amount <= 0:
         send_to_char(g, ch, "Heh heh heh ... we are jolly funny today, eh?\r\n")
         return
@@ -2920,7 +2914,7 @@ def weight_change_object(g: GameWorld, obj: obj_data, weight: int) -> None:
 
 
 def _poison(g: GameWorld, ch: char_data, duration: int) -> None:
-    af = affected_type(type=SPELL_POISON, duration=duration, modifier=0, location=APPLY_NONE, bitvector=aff_flag.poison)
+    af = affected_type(type=SPELL_POISON, duration=duration, modifier=0, location=APPLY_NONE, bitvector=AffFlag.POISON)
     affect_join(g, ch, af, False, False, False, False)
 
 
@@ -2988,10 +2982,10 @@ def _drinkable(g: GameWorld, ch: char_data, temp: obj_data, on_ground: bool) -> 
     if on_ground and obj_get_type_flag(temp) == ITEM_DRINKCON:
         send_to_char(g, ch, "You have to be holding that to drink from it.\r\n")
         return False
-    if obj_extra_flagged(temp, extra_flag.broken):
+    if obj_extra_flagged(temp, ExtraFlag.BROKEN):
         send_to_char(g, ch, "Seems like it's broken!\r\n")
         return False
-    if obj_extra_flagged(temp, extra_flag.forged):
+    if obj_extra_flagged(temp, ExtraFlag.FORGED):
         send_to_char(g, ch, "Seems like it doesn't work, maybe it is fake...\r\n")
         return False
     if char_get_conditions(g, ch, DRUNK) > 10 and char_get_conditions(g, ch, THIRST) > 0:
@@ -3014,7 +3008,7 @@ def do_drink(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if char_is_android(ch) or char_get_conditions(g, ch, THIRST) < 0:
         send_to_char(g, ch, "You need not drink!\r\n")
         return
-    if char_plr_flagged(ch, player_flag.healt):
+    if char_plr_flagged(ch, PlayerFlag.HEALT):
         send_to_char(g, ch, "You are inside a healing tank!\r\n")
         return
     if (
@@ -3178,7 +3172,7 @@ def _nourished(g: GameWorld, ch: char_data, food: obj_data, percent_eaten: float
         return
     incCurHealthPercent(g, ch, 0.05 if obj_get_weight(food) < 6 else 0.1, True)
     if obj_extra_flagged(
-        food, extra_flag.only_wizard
+        food, ExtraFlag.ONLY_WIZARD
     ):  # quirk: reads extra flag ONLY_WIZARD (33), meant item type YUM (33)
         incCurHealthPercent(g, ch, 0.2, True)
     send_to_char(g, ch, "@MYou feel some of your strength return!@n\r\n")
@@ -3193,10 +3187,10 @@ def do_eat(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) ->
     if char_is_android(ch) or char_get_conditions(g, ch, HUNGER) < 0:
         send_to_char(g, ch, "You need not eat!\r\n")
         return
-    if char_plr_flagged(ch, player_flag.healt):
+    if char_plr_flagged(ch, PlayerFlag.HEALT):
         send_to_char(g, ch, "You are inside a healing tank!\r\n")
         return
-    if char_aff_flagged(ch, aff_flag.poison):
+    if char_aff_flagged(ch, AffFlag.POISON):
         send_to_char(g, ch, "You feel too sick from the poison to eat!\r\n")
         return
     if not arg:
@@ -3224,7 +3218,7 @@ def do_eat(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) ->
     if sweet is not None:
         incCurLFPercent(g, ch, 0.01, True)
         incCurSTPercent(g, ch, sweet.stamina, True)
-        if obj_extra_flagged(food, extra_flag.forged):
+        if obj_extra_flagged(food, ExtraFlag.FORGED):
             send_to_char(g, ch, "This is a forgery. You gain nothing!\r\n")
         else:
             send_to_char(g, ch, "You feel more energetic!\r\n")
@@ -3257,7 +3251,7 @@ def do_eat(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) ->
         incCurSTPercent(g, ch, 0.01 * float(amount), True)
         char_set_foodr(ch, 2)
         if obj_extra_flagged(
-            food, extra_flag.only_wizard
+            food, ExtraFlag.ONLY_WIZARD
         ):  # quirk: reads extra flag ONLY_WIZARD (33), meant item type YUM (33)
             incCurSTPercent(g, ch, 0.25, True)
         send_to_char(g, ch, "You feel rejuvinated by it.\r\n")
@@ -3266,7 +3260,7 @@ def do_eat(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) ->
     if char_get_conditions(g, ch, HUNGER) >= 48:
         _full(g, ch)
 
-    if obj_get_value(food, VAL_FOOD_POISON) and not char_adm_flagged(ch, admin_flag.nopoison):
+    if obj_get_value(food, VAL_FOOD_POISON) and not char_adm_flagged(ch, AdminFlag.NOPOISON):
         send_to_char(g, ch, "Oops, that tasted rather strange!\r\n")
         act(g, "$n coughs and utters some strange sounds.", False, ch, None, None, act_target(act_to.room))
         _poison(g, ch, amount * 2)
@@ -3332,10 +3326,10 @@ def _fill_from(g: GameWorld, ch: char_data, arg1: str, arg2: str) -> tuple[obj_d
         send_to_char(g, ch, "There doesn't seem to be {} {} here.\r\n", AN(arg2), arg2)
         return None
     # quirk: a broken thing that isn't a fountain can be filled from
-    if obj_get_type_flag(from_obj) != ITEM_FOUNTAIN and not obj_extra_flagged(from_obj, extra_flag.broken):
+    if obj_get_type_flag(from_obj) != ITEM_FOUNTAIN and not obj_extra_flagged(from_obj, ExtraFlag.BROKEN):
         act(g, "You can't fill something from $p.", False, ch, from_obj, None, act_target(act_to.actor))
         return None
-    if obj_get_type_flag(from_obj) == ITEM_FOUNTAIN and obj_extra_flagged(from_obj, extra_flag.broken):
+    if obj_get_type_flag(from_obj) == ITEM_FOUNTAIN and obj_extra_flagged(from_obj, ExtraFlag.BROKEN):
         act(g, "You can't fill something from a broken fountain.", False, ch, from_obj, None, act_target(act_to.actor))
         return None
     return to_obj, from_obj
@@ -3462,12 +3456,12 @@ _WEAR_MESSAGES: tuple[tuple[str, str], ...] = (
 # By where it's worn, what it takes to be worn there: wear_flag.take is used for objects that do not require special
 # bits to be put into that position (e.g. you can hold any object, not just an object with a HOLD bit.)
 _WEAR_BITVECTORS = (
-    wear_flag.take, wear_flag.finger, wear_flag.finger, wear_flag.neck,
-    wear_flag.neck, wear_flag.body, wear_flag.head, wear_flag.legs,
-    wear_flag.feet, wear_flag.hands, wear_flag.arms, wear_flag.shield,
-    wear_flag.about, wear_flag.waist, wear_flag.wrist, wear_flag.wrist,
-    wear_flag.take, wear_flag.take, wear_flag.pack, wear_flag.ear,
-    wear_flag.ear, wear_flag.sh, wear_flag.eye,
+    WearFlag.TAKE, WearFlag.FINGER, WearFlag.FINGER, WearFlag.NECK,
+    WearFlag.NECK, WearFlag.BODY, WearFlag.HEAD, WearFlag.LEGS,
+    WearFlag.FEET, WearFlag.HANDS, WearFlag.ARMS, WearFlag.SHIELD,
+    WearFlag.ABOUT, WearFlag.WAIST, WearFlag.WRIST, WearFlag.WRIST,
+    WearFlag.TAKE, WearFlag.TAKE, WearFlag.PACK, WearFlag.EAR,
+    WearFlag.EAR, WearFlag.SH, WearFlag.EYE,
 )  # fmt: skip
 
 _ALREADY_WEARING = (
@@ -3503,7 +3497,7 @@ def _wear_message(g: GameWorld, ch: char_data, obj: obj_data, where: int) -> Non
 
 
 def _two_handed(ch: char_data, obj: obj_data) -> bool:
-    return obj_extra_flagged(obj, extra_flag.two_handed) or wield_type(get_size(ch), obj) == WIELD_TWOHAND
+    return obj_extra_flagged(obj, ExtraFlag.TWO_HANDED) or wield_type(get_size(ch), obj) == WIELD_TWOHAND
 
 
 def _hands(ch: char_data) -> int:
@@ -3533,9 +3527,9 @@ def _wear_warned(g: GameWorld, ch: char_data, obj: obj_data, where: int) -> None
 
 def _unworn_why(g: GameWorld, ch: char_data, obj: obj_data) -> bool:
     """Whether a thing can't be worn, saying why not."""
-    if obj_extra_flagged(obj, extra_flag.broken):
+    if obj_extra_flagged(obj, ExtraFlag.BROKEN):
         send_to_char(g, ch, "But it seems to be broken!\r\n")
-    elif obj_extra_flagged(obj, extra_flag.forged):
+    elif obj_extra_flagged(obj, ExtraFlag.FORGED):
         send_to_char(g, ch, "But it seems to be fake!\r\n")
     elif char_get_level(ch) < obj_get_level(obj):
         send_to_char(g, ch, "You are not experienced enough to use that.\r\n")
@@ -3556,9 +3550,9 @@ def _wear_all(g: GameWorld, ch: char_data) -> None:
         if char_get_level(ch) < obj_get_level(thing):
             act(g, "$p: you are not experienced enough to use that.", False, ch, thing, None, act_target(act_to.actor))
             send_to_char(g, ch, "You need to be at least {:d} level to use it.\r\n", obj_get_level(thing))
-        elif obj_extra_flagged(thing, extra_flag.broken):
+        elif obj_extra_flagged(thing, ExtraFlag.BROKEN):
             act(g, "$p: it seems to be broken.", False, ch, thing, None, act_target(act_to.actor))
-        elif obj_extra_flagged(thing, extra_flag.forged):
+        elif obj_extra_flagged(thing, ExtraFlag.FORGED):
             act(g, "$p: it seems to be fake...", False, ch, thing, None, act_target(act_to.actor))
         else:
             items_worn += 1
@@ -3608,7 +3602,7 @@ def perform_wear(g: GameWorld, ch: char_data, obj: obj_data, where: int) -> None
     # checks for 2H sanity
     if (
         (_two_handed(ch, obj) and _hands(ch) > 0)
-        or (where == WEAR_WIELD2 and char_plr_flagged(ch, player_flag.thandw))
+        or (where == WEAR_WIELD2 and char_plr_flagged(ch, PlayerFlag.THANDW))
         or (where in (WEAR_WIELD1, WEAR_WIELD2) and _hands(ch) > 1)
     ):
         send_to_char(g, ch, "Seems like you might not have enough free hands.\r\n")
@@ -3619,7 +3613,7 @@ def perform_wear(g: GameWorld, ch: char_data, obj: obj_data, where: int) -> None
     # See if a trigger disallows it
     if not wear_otrigger(g, obj, ch, where) or obj_get_carried_by(obj) is not ch:
         return
-    if obj_get_type_flag(obj) == ITEM_WEAPON and obj_extra_flagged(obj, extra_flag.custom) and char_get_level(ch) < 20:
+    if obj_get_type_flag(obj) == ITEM_WEAPON and obj_extra_flagged(obj, ExtraFlag.CUSTOM) and char_get_level(ch) < 20:
         send_to_char(g, ch, "You are not experienced enough to hold that.\r\n")
         return
     _wear_message(g, ch, obj, where)
@@ -3676,7 +3670,7 @@ def do_wield(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if obj is None:
         send_to_char(g, ch, "You don't seem to have {} {}.\r\n", AN(arg), arg)
         return
-    if not obj_wear_flagged(obj, wear_flag.wield):
+    if not obj_wear_flagged(obj, WearFlag.WIELD):
         send_to_char(g, ch, "You can't wield that.\r\n")
         return
     if obj_get_weight(obj) > _max_carry_weight(g, ch):
@@ -3684,7 +3678,7 @@ def do_wield(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         return
     if _unworn_why(g, ch, obj):
         return
-    if char_plr_flagged(ch, player_flag.thandw):
+    if char_plr_flagged(ch, PlayerFlag.THANDW):
         send_to_char(g, ch, "You are holding a weapon with two hands right now!\r\n")
         return
     # quirk: warns of an unfamiliar weapon only when it's armor
@@ -3717,7 +3711,7 @@ def do_grab(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     if char_get_level(ch) < obj_get_level(obj):
         send_to_char(g, ch, "You are not experienced enough to use that.\r\n")
         return
-    if char_plr_flagged(ch, player_flag.thandw):
+    if char_plr_flagged(ch, PlayerFlag.THANDW):
         send_to_char(g, ch, "You are wielding a weapon with both hands currently.\r\n")
         return
     if obj_get_type_flag(obj) == ITEM_LIGHT:
@@ -3734,7 +3728,7 @@ def do_grab(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
                 "@C$n@w tries to light $p@w but nothing happens.",
             )
         return
-    if not obj_wear_flagged(obj, wear_flag.hold) and obj_get_type_flag(obj) not in (
+    if not obj_wear_flagged(obj, WearFlag.HOLD) and obj_get_type_flag(obj) not in (
         ITEM_WAND,
         ITEM_STAFF,
         ITEM_SCROLL,
@@ -3753,7 +3747,7 @@ def perform_remove(g: GameWorld, ch: char_data, pos: int) -> None:
     if obj is None:
         mud_log("SYSERR: perform_remove: bad pos {:d} passed.", pos)
         return
-    if obj_extra_flagged(obj, extra_flag.nodrop) and char_get_admlevel(ch) < 1:
+    if obj_extra_flagged(obj, ExtraFlag.NODROP) and char_get_admlevel(ch) < 1:
         act(g, "You can't remove $p, it must be CURSED!", False, ch, obj, None, act_target(act_to.actor))
         return
     if char_get_carry_items(ch) >= char_can_carry_n(ch):
@@ -3761,8 +3755,8 @@ def perform_remove(g: GameWorld, ch: char_data, pos: int) -> None:
         return
     if not remove_otrigger(g, obj, ch):
         return
-    if pos == WEAR_WIELD1 and char_plr_flagged(ch, player_flag.thandw):
-        char_plr_set(ch, player_flag.thandw, False)
+    if pos == WEAR_WIELD1 and char_plr_flagged(ch, PlayerFlag.THANDW):
+        char_plr_set(ch, PlayerFlag.THANDW, False)
     obj_to_char(g, unequip_char(g, ch, pos), ch)
     _tell_both(g, ch, obj, "You stop using $p.", "$n stops using $p.")
     if previous > getCurPL(g, ch):

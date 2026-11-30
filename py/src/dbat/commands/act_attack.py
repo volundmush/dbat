@@ -73,16 +73,16 @@ from dbat.consts import (
     VAL_WEAPON_DAMTYPE,
     WEAR_WIELD1,
     WEAR_WIELD2,
+    AffFlag,
+    ExtraFlag,
+    FindFlag,
+    MobFlag,
+    PlayerFlag,
+    PrefFlag,
+    RoomFlag,
     act_to,
-    aff_flag,
     attack_names,
     attack_skills,
-    extra_flag,
-    find_flag,
-    mob_flag,
-    player_flag,
-    pref_flag,
-    room_flag,
 )
 from dbat.entities.accessors import (
     char_get_aff_abils_cha,
@@ -247,10 +247,10 @@ def headbutt_knockout(s: strike_shot, where: int) -> None:
     vict = nn(s.vict)
     if where != 2:
         return
-    if not char_aff_flagged(vict, aff_flag.knocked) and (
+    if not char_aff_flagged(vict, AffFlag.KNOCKED) and (
         rand_number(s.g, 1, 7) >= 4
         and (getCurPL(s.g, vict) > getCurPL(s.g, s.ch) // 5)
-        and not char_aff_flagged(vict, aff_flag.sanctuary)
+        and not char_aff_flagged(vict, AffFlag.SANCTUARY)
     ):
         act_triple(
             s.g,
@@ -357,7 +357,7 @@ def has_water(s: ki_shot) -> bool:
 
 def aqua_barrier(s: ki_shot) -> None:
     ch = s.ch
-    if not char_aff_flagged(ch, aff_flag.sanctuary):
+    if not char_aff_flagged(ch, AffFlag.SANCTUARY):
         return
     if char_get_skill(ch, SKILL_AQUA_BARRIER) >= 100:
         char_set_barrier(ch, int(char_get_barrier(ch) + s.dmg * 0.1))
@@ -375,7 +375,7 @@ def water_razor_drain(s: ki_shot, how: ki_outcome) -> None:
         return
     vict = nn(s.vict)
     reduction = s.pl_before - getCurPL(g, vict)
-    if (not char_is_npc(vict) and not char_aff_flagged(vict, aff_flag.spirit)) or (
+    if (not char_is_npc(vict) and not char_aff_flagged(vict, AffFlag.SPIRIT)) or (
         char_is_npc(vict) and getCurPL(g, vict) > 0
     ):
         decCurKI(g, vict, reduction, 0)
@@ -394,11 +394,11 @@ def water_spikes_knockout(s: ki_shot) -> None:
     vict = nn(s.vict)
     if (
         s.where == 2
-        and not char_aff_flagged(vict, aff_flag.knocked)
+        and not char_aff_flagged(vict, AffFlag.KNOCKED)
         and (
             rand_number(s.g, 1, 3) >= 2
             and (getCurPL(s.g, vict) > getCurPL(s.g, s.ch) // 5)
-            and not char_aff_flagged(vict, aff_flag.sanctuary)
+            and not char_aff_flagged(vict, AffFlag.SANCTUARY)
         )
     ):
         act_triple(
@@ -421,10 +421,10 @@ def koteiru_freeze(s: ki_shot, how: ki_outcome) -> None:
     if how != ki_outcome.hit or getCurPL(s.g, nn(s.vict)) <= 1:
         return
     vict = nn(s.vict)
-    if rand_number(s.g, 1, 4) == 1 and not char_aff_flagged(vict, aff_flag.frozen) and not char_is_demon(vict):
+    if rand_number(s.g, 1, 4) == 1 and not char_aff_flagged(vict, AffFlag.FROZEN) and not char_is_demon(vict):
         act(s.g, "@CYour body completely freezes!@n", True, vict, None, None, act_target(act_to.actor))
         act(s.g, "@c$n's@C body completely freezes!@n", True, vict, None, None, act_target(act_to.room))
-        char_aff_set(vict, aff_flag.frozen, True)
+        char_aff_set(vict, AffFlag.FROZEN, True)
 
 
 def star_breaker_theft(s: ki_shot) -> None:
@@ -1280,7 +1280,7 @@ def beast_at_victim(g: GameWorld, ch: char_data, vict: char_data, atk: beast_att
             if (
                 atk.parries
                 and pry > rand_number(g, 1, 140)
-                and (not char_is_npc(vict) or not char_mob_flagged(vict, mob_flag.dummy))
+                and (not char_is_npc(vict) or not char_mob_flagged(vict, MobFlag.DUMMY))
             ):
                 act_triple(g, atk.parry, ch, None, vict)
                 improve_skill(g, vict, SKILL_PARRY, 0)
@@ -1339,7 +1339,7 @@ def perform_beast(g: GameWorld, ch: char_data, argument: str, atk: beast_attack)
     skill = init_skill(g, ch, SKILL_KNEE)
     vict = None
     obj = None
-    if not arg or (vict := get_char_vis(g, ch, search_target(arg), find_flag.char_room)) is None:
+    if not arg or (vict := get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)) is None:
         foe = char_get_fighting(g, ch)
         if foe is not None and foe.in_room == ch.in_room:
             vict = foe
@@ -1603,10 +1603,10 @@ def do_lightgrenade(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd
         attperc = charge_share(g, ch)
     if not check_points(g, ch, int(getMaxKI(g, ch) * minimum), 0):
         return
-    if room_flagged(g, char_get_in_room(ch), room_flag.peaceful):
+    if room_flagged(g, char_get_in_room(ch), RoomFlag.PEACEFUL):
         send_to_char(g, ch, "This room just has such a peaceful, easy feeling...\r\n")
         return
-    if not arg or (targ := get_char_vis(g, ch, search_target(arg), find_flag.char_room)) is None:
+    if not arg or (targ := get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)) is None:
         foe = char_get_fighting(g, ch)
         if foe is None or foe.in_room != ch.in_room:
             send_to_char(g, ch, "Nobody around here by that name.\r\n")
@@ -1621,9 +1621,9 @@ def do_lightgrenade(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd
     act_triple(g, launch, ch, None, targ)
     dmg = damtype(g, ch, 57, skill, attperc)
     for vict in room_people(g, char_get_in_room(ch)):
-        if vict == ch or char_mob_flagged(vict, mob_flag.nokill):
+        if vict == ch or char_mob_flagged(vict, MobFlag.NOKILL):
             continue
-        if char_aff_flagged(vict, aff_flag.group) and (
+        if char_aff_flagged(vict, AffFlag.GROUP) and (
             char_get_master(g, vict) == ch
             or char_get_master(g, ch) == vict
             or char_get_master(g, ch) == char_get_master(g, vict)
@@ -1655,7 +1655,7 @@ def do_lightgrenade(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd
             continue
         act_triple(g, hit if vict is targ else caught, ch, None, vict)
         if (
-            not char_aff_flagged(vict, aff_flag.flying)
+            not char_aff_flagged(vict, AffFlag.FLYING)
             and char_get_position(vict) == POS_STANDING
             and rand_number(g, 1, 4) == 4
         ):
@@ -1685,7 +1685,7 @@ def do_energize(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
             g, ch, "You learn the basics for energizing thrown weapons! Now use the energize command again.\r\n"
         )
         return
-    on = not char_prf_flagged(g, ch, pref_flag.energize)
+    on = not char_prf_flagged(g, ch, PrefFlag.ENERGIZE)
     send_to_char(
         g,
         ch,
@@ -1696,7 +1696,7 @@ def do_energize(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
             else "You stop focusing ki into your fingertips."
         ),
     )
-    char_prf_set(g, ch, pref_flag.energize, on)
+    char_prf_set(g, ch, PrefFlag.ENERGIZE, on)
 
 
 @ported("do_breath")
@@ -1786,7 +1786,7 @@ def do_combine(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
         send_to_char(g, ch, "You need to have the minimum of 5{} ki charged to combine.\r\n", "%")
 
     if leader is None:
-        vict = get_char_vis(g, ch, search_target(arg2), find_flag.char_room)
+        vict = get_char_vis(g, ch, search_target(arg2), FindFlag.CHAR_ROOM)
         if vict is None:
             send_to_char(g, ch, "Who will your combined attack be targeting?\r\n")
             return
@@ -1795,7 +1795,7 @@ def do_combine(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
             return
         ch.combine = attack
         readied = any(
-            char_aff_flagged(fol, aff_flag.group) and fol.combine != -1 and fol.charge >= getMaxKI(g, fol) * 0.05
+            char_aff_flagged(fol, AffFlag.GROUP) and fol.combine != -1 and fol.charge >= getMaxKI(g, fol) * 0.05
             for fol in char_followers(g, ch)
         )
         if readied:
@@ -1866,11 +1866,11 @@ def do_seishou(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 
 # A thrown object's weapon level adds a share of its damage, and later a flat amount
 THROW_LEVEL_FLAGS = (
-    extra_flag.weaplvl1,
-    extra_flag.weaplvl2,
-    extra_flag.weaplvl3,
-    extra_flag.weaplvl4,
-    extra_flag.weaplvl5,
+    ExtraFlag.WEAPLVL1,
+    ExtraFlag.WEAPLVL2,
+    ExtraFlag.WEAPLVL3,
+    ExtraFlag.WEAPLVL4,
+    ExtraFlag.WEAPLVL5,
 )
 THROW_LEVEL_SHARE = (0.1, 0.2, 0.3, 0.4, 0.5)
 THROW_LEVEL_BONUS = (1000, 5000, 10000, 16000, 25000)
@@ -2032,7 +2032,7 @@ def throw_object(g: GameWorld, ch: char_data, argument: str, obj: obj_data, vict
     if getCurST(g, ch) < getEffMaxPL(g, ch) // 200 + weight:
         send_to_char(g, ch, "You do not have enough stamina to do it...\r\n")
         return
-    if obj_extra_flagged(obj, extra_flag.broken):
+    if obj_extra_flagged(obj, ExtraFlag.BROKEN):
         send_to_char(g, ch, "That is broken and useless to throw!\r\n")
         return
     if weight + room_get_gravity(g, here) > getMaxCarryWeight(g, ch):
@@ -2063,7 +2063,7 @@ def throw_object(g: GameWorld, ch: char_data, argument: str, obj: obj_data, vict
         )
         damage += room_get_gravity(g, here) * (room_get_gravity(g, here) // 2)
     odam = throw_wear(g, obj)
-    if not obj_extra_flagged(obj, extra_flag.throw_):
+    if not obj_extra_flagged(obj, ExtraFlag.THROW):
         penalty = 15
         multithrow = False
         damage = int(damage * 0.45)
@@ -2092,7 +2092,7 @@ def throw_object(g: GameWorld, ch: char_data, argument: str, obj: obj_data, vict
         ch.combo = -1
         ch.combhits = 0
         stcost = getEffMaxPL(g, ch) // 200 + weight  # (an int in the C++)
-        char_aff_set(vict, aff_flag.zanzoken, False)
+        char_aff_set(vict, AffFlag.ZANZOKEN, False)
         pcost(g, ch, 0, stcost // 2)
         pcost(g, vict, 0, getEffMaxPL(g, vict) // 200)
         obj_from_char(g, obj)
@@ -2100,14 +2100,14 @@ def throw_object(g: GameWorld, ch: char_data, argument: str, obj: obj_data, vict
         return
 
     if perc - perc2 // 10 < prob:
-        if obj_extra_flagged(obj, extra_flag.ice) and char_is_demon(vict):
+        if obj_extra_flagged(obj, ExtraFlag.ICE) and char_is_demon(vict):
             act_triple_vict_last(g, THROWN_MELTS, ch, obj, vict)
             decCurST(g, ch, getEffMaxPL(g, ch) // 100 + weight, 0)
             extract_obj(g, obj)
             return
         act_triple_vict_last(g, THROWN_DODGED if perc2 > 0 else THROWN_MISSES, ch, obj, vict)
         decCurST(g, ch, getEffMaxPL(g, ch) // 100 + weight, 0)
-        if not obj_extra_flagged(obj, extra_flag.unbreakable):
+        if not obj_extra_flagged(obj, ExtraFlag.UNBREAKABLE):
             obj_set_value(obj, VAL_ALL_HEALTH, obj_get_value(obj, VAL_ALL_HEALTH) - odam // 2)
         ch.lastattack = -50
         hurt(g, 0, 0, ch, vict, None, 0, 0)
@@ -2116,11 +2116,7 @@ def throw_object(g: GameWorld, ch: char_data, argument: str, obj: obj_data, vict
         throw_follow_up(g, ch, argument, vict, weight, perc, 20, chance + penalty, multithrow)
         return
 
-    if (
-        not char_is_npc(ch)
-        and char_prf_flagged(g, ch, pref_flag.energize)
-        and getCurKI(g, ch) >= getMaxKI(g, ch) * 0.02
-    ):
+    if not char_is_npc(ch) and char_prf_flagged(g, ch, PrefFlag.ENERGIZE) and getCurKI(g, ch) >= getMaxKI(g, ch) * 0.02:
         damage = int(damage + damage * (0.0016 * char_get_skill(ch, SKILL_ENERGIZE)))
         act_triple_vict_last(g, THROWN_ENERGIZED, ch, obj, vict)
         if getMaxKI(g, ch) * 0.02 > 0:
@@ -2130,13 +2126,13 @@ def throw_object(g: GameWorld, ch: char_data, argument: str, obj: obj_data, vict
         improve_skill(g, ch, SKILL_ENERGIZE, 0)
     else:
         act_triple_vict_last(g, THROWN[kind], ch, obj, vict)
-    if not obj_extra_flagged(obj, extra_flag.unbreakable):
+    if not obj_extra_flagged(obj, ExtraFlag.UNBREAKABLE):
         obj_set_value(obj, VAL_ALL_HEALTH, obj_get_value(obj, VAL_ALL_HEALTH) - odam)
     ch.lastattack = -50
     # quirk: the wear counts twice here
-    if obj_get_value(obj, VAL_ALL_HEALTH) - odam <= 0 and not obj_extra_flagged(obj, extra_flag.unbreakable):
+    if obj_get_value(obj, VAL_ALL_HEALTH) - odam <= 0 and not obj_extra_flagged(obj, ExtraFlag.UNBREAKABLE):
         act_triple_vict_last(g, THROWN_BREAKS, ch, obj, vict)
-        obj_extra_toggle(obj, extra_flag.broken)
+        obj_extra_toggle(obj, ExtraFlag.BROKEN)
     elif char_get_aff_abils_dex(ch) >= axion_dice(g, 0):
         act_triple(
             g,
@@ -2147,19 +2143,19 @@ def throw_object(g: GameWorld, ch: char_data, argument: str, obj: obj_data, vict
             None,
             vict,
         )
-        if obj_extra_flagged(obj, extra_flag.ice) and not char_is_android(vict) and not char_is_icer(vict):
+        if obj_extra_flagged(obj, ExtraFlag.ICE) and not char_is_android(vict) and not char_is_icer(vict):
             decCurST(g, vict, int((getMaxST(g, vict) * 0.005) + weight), 0)
             act(g, "@mYou lose some stamina to the @ccold@m!@n", True, ch, None, vict, act_target(act_to.vict))
             act(g, "@C$N@m loses some stamina to the @ccold@m!@n", True, ch, None, vict, act_target(act_to.actor))
             act(g, "@C$N@m loses some stamina to the @ccold@m!@n", True, ch, None, vict, act_target(act_to.notvict))
         damage = int(damage * calc_critical(g, ch, 0))
     if (
-        obj_extra_flagged(obj, extra_flag.hot)
+        obj_extra_flagged(obj, ExtraFlag.HOT)
         and not char_is_demon(vict)
         and not char_get_bonuses(vict, BONUS_FIREPROOF)
     ):
         act_triple(g, THROWN_BURNS, ch, None, vict)
-        char_aff_set(vict, aff_flag.burned, True)
+        char_aff_set(vict, AffFlag.BURNED, True)
         damage = int(damage + damage * 0.4)
     if char_get_preference(ch) == PREFERENCE_KI:
         damage = int(damage - damage * 0.20)
@@ -2274,11 +2270,11 @@ def do_throw(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         send_to_char(g, ch, "You can not spar with throw.\r\n")
         return
     obj = get_obj_in_list_vis(g, ch, search_target(arg), char_get_inventory(ch))
-    tch = None if obj is not None else get_char_vis(g, ch, search_target(arg), find_flag.char_room)
+    tch = None if obj is not None else get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)
     if obj is None and tch is None:
         send_to_char(g, ch, "You do not have that object or character to throw!\r\n")
         return
-    vict = get_char_vis(g, ch, search_target(arg2), find_flag.char_room)
+    vict = get_char_vis(g, ch, search_target(arg2), FindFlag.CHAR_ROOM)
     if vict is None:
         foe = char_get_fighting(g, ch)
         if foe is None or foe.in_room != ch.in_room:
@@ -2362,7 +2358,7 @@ def do_selfd(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if char_in_arena(g, ch):
         send_to_char(g, ch, "You can not use self destruct in the arena.\r\n")
         return
-    if char_aff_flagged(ch, aff_flag.spirit):
+    if char_aff_flagged(ch, AffFlag.SPIRIT):
         send_to_char(g, ch, "You are already dead!\r\n")
         return
     if char_get_level(ch) < 9:
@@ -2374,7 +2370,7 @@ def do_selfd(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if not char_get_skill(ch, SKILL_SELFD):
         char_set_skills_base(ch, SKILL_SELFD, rand_number(g, 10, 20))
 
-    if not char_plr_flagged(ch, player_flag.selfd):
+    if not char_plr_flagged(ch, PlayerFlag.SELFD):
         act(
             g,
             "@RYour body starts to glow @wwhite@R and flash. The flashes start out slowly but steadilly increase in speed. Your aura begins to burn around your body at the same time in a violent fashion!@n",
@@ -2393,30 +2389,30 @@ def do_selfd(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
             None,
             act_target(act_to.room),
         )
-        char_plr_set(ch, player_flag.selfd, True)
+        char_plr_set(ch, PlayerFlag.SELFD, True)
         return
-    if not char_plr_flagged(ch, player_flag.selfd2):
+    if not char_plr_flagged(ch, PlayerFlag.SELFD2):
         selfd_calms(g, ch)
-        char_plr_set(ch, player_flag.selfd, False)
+        char_plr_set(ch, PlayerFlag.SELFD, False)
         return
     held = char_get_grappling(g, ch)
     if held is not None and not can_kill(g, ch, held, None, 3):
         selfd_calms(g, ch)
         send_to_char(g, ch, "You can't kill them, the immortals won't allow it!\r\n")
-        char_plr_set(ch, player_flag.selfd, False)
+        char_plr_set(ch, PlayerFlag.SELFD, False)
         return
 
     if held is not None:
         dmg = selfd_blast(g, ch, False)
         act_triple(g, SELFD_ON_ONE, ch, None, held)
         hurt(g, 0, 0, ch, held, None, dmg, 1)
-        char_plr_set(ch, player_flag.selfd, False)
-        char_plr_set(ch, player_flag.selfd2, False)
-        if char_plr_flagged(ch, player_flag.immortal):
+        char_plr_set(ch, PlayerFlag.SELFD, False)
+        char_plr_set(ch, PlayerFlag.SELFD2, False)
+        if char_plr_flagged(ch, PlayerFlag.IMMORTAL):
             char_set_con_sdcooldown(ch, 600)
         if (char_is_majin(ch) or char_is_bio(ch)) and getCurLFPercent(ch) > 0.5:
             decCurLFPercent(g, ch, 2, -1)
-            char_plr_set(ch, player_flag.goop, True)
+            char_plr_set(ch, PlayerFlag.GOOP, True)
             ch.gooptime = 70
         else:
             die(g, ch, None)
@@ -2443,15 +2439,15 @@ def do_selfd(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         act_target(act_to.room),
     )
     for vict in room_people(g, ch.in_room):
-        if vict is ch or not can_kill(g, ch, vict, None, 3) or char_mob_flagged(vict, mob_flag.nokill):
+        if vict is ch or not can_kill(g, ch, vict, None, 3) or char_mob_flagged(vict, MobFlag.NOKILL):
             continue
         act_triple(g, SELFD_CAUGHT, ch, None, vict)
         hurt(g, 0, 0, ch, vict, None, dmg, 1)
-    if char_plr_flagged(ch, player_flag.immortal):
+    if char_plr_flagged(ch, PlayerFlag.IMMORTAL):
         char_set_con_sdcooldown(ch, 600)
     die(g, ch, None)  # quirk: before the flags are cleared, unlike above
-    char_plr_set(ch, player_flag.selfd, False)
-    char_plr_set(ch, player_flag.selfd2, False)
+    char_plr_set(ch, PlayerFlag.SELFD, False)
+    char_plr_set(ch, PlayerFlag.SELFD2, False)
     selfd_learns(g, ch)
 
 
@@ -2493,7 +2489,7 @@ def do_spiral(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
         return
     skill = init_skill(g, ch, SKILL_SPIRAL)
 
-    vict = get_char_vis(g, ch, search_target(arg), find_flag.char_room)
+    vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)
     if vict is None and (vict := char_get_fighting(g, ch)) is None:
         send_to_char(g, ch, "Nothing around here by that name.")
         return
@@ -2502,7 +2498,7 @@ def do_spiral(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     if handle_defender(g, vict, ch):
         vict = nn(char_get_defender(g, vict))
 
-    char_plr_set(ch, player_flag.spiral, True)
+    char_plr_set(ch, PlayerFlag.SPIRAL, True)
     improve_skill(g, ch, SKILL_SPIRAL, 0)
     act(
         g,

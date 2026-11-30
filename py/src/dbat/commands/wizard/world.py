@@ -23,13 +23,13 @@ from dbat.consts import (
     NUM_WEARS,
     POS_SITTING,
     POS_STANDING,
+    AdminFlag,
+    AffFlag,
+    FindFlag,
+    PlayerFlag,
+    RoomFlag,
+    ZoneFlag,
     act_to,
-    admin_flag,
-    aff_flag,
-    find_flag,
-    player_flag,
-    room_flag,
-    zone_flag,
 )
 from dbat.db.objsave import delete_inv_backup
 from dbat.db.reset import reset_zone
@@ -119,7 +119,7 @@ def find_target_room(g: GameWorld, ch: char_data, rawroomstr: str) -> room_vnum 
     else:
         t = search_target(roomstr)
         t.number = get_number(t)
-        target_mob = get_char_vis(g, ch, t, find_flag.char_world)
+        target_mob = get_char_vis(g, ch, t, FindFlag.CHAR_WORLD)
         if target_mob is not None:
             location = target_mob.in_room
             if location is None:
@@ -148,13 +148,13 @@ def find_target_room(g: GameWorld, ch: char_data, rawroomstr: str) -> room_vnum 
     assert rm is not None
     zone = rm.zone
     assert zone is not None
-    if not can_edit_zone(g, ch, zone) and ch.admlevel < ADMLVL_GOD and zone.zone_flags.test(zone_flag.quest):
+    if not can_edit_zone(g, ch, zone) and ch.admlevel < ADMLVL_GOD and ZoneFlag.QUEST in zone.zone_flags:
         send_to_char(g, ch, "This target is in a quest zone.\r\n")
         return None
-    if ch.admlevel < ADMLVL_VICE and zone.zone_flags.test(zone_flag.noimmort):
+    if ch.admlevel < ADMLVL_VICE and ZoneFlag.NOIMMORT in zone.zone_flags:
         send_to_char(g, ch, "This target is in a zone closed to all.\r\n")
         return None
-    if room_flagged(g, location, room_flag.godroom):
+    if room_flagged(g, location, RoomFlag.GODROOM):
         send_to_char(g, ch, "You are not godly enough to use that room!\r\n")
         return None
     return location
@@ -197,7 +197,7 @@ def do_transobj(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
         return
 
     if not str_eq_nocase("all", arg2):
-        to = find_char(g, ch, search_target(arg2), find_flag.char_world, "That player is not in the game.\r\n")
+        to = find_char(g, ch, search_target(arg2), FindFlag.CHAR_WORLD, "That player is not in the game.\r\n")
         if reject(to, g, ch):
             return
         act(g, "You send $p to $N.", True, ch, obj, to, act_target(act_to.actor))
@@ -263,7 +263,7 @@ def do_goto(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     location = find_target_room(g, ch, argument)
     if location is None:
         return
-    if char_plr_flagged(ch, player_flag.healt):
+    if char_plr_flagged(ch, PlayerFlag.HEALT):
         send_to_char(g, ch, "They are inside a healing tank!\r\n")
         return
 
@@ -299,7 +299,7 @@ def do_trans(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         send_to_char(g, ch, "Whom do you wish to transfer?\r\n")
         return
     if str_eq_nocase("all", buf):
-        if not char_adm_flagged(ch, admin_flag.transall):
+        if not char_adm_flagged(ch, AdminFlag.TRANSALL):
             send_to_char(g, ch, "I think not.\r\n")
             return
         for i in each_desc(g):
@@ -313,7 +313,7 @@ def do_trans(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         send_to_char(g, ch, g.config_info.play.OK)
         return
 
-    victim = find_char(g, ch, search_target(buf), find_flag.char_world, g.config_info.play.NOPERSON)
+    victim = find_char(g, ch, search_target(buf), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
     if reject(victim, g, ch):
         return
     if victim is ch:
@@ -322,7 +322,7 @@ def do_trans(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if char_get_admlevel(ch) < char_get_admlevel(victim) and not char_is_npc(victim):
         send_to_char(g, ch, "Go transfer someone your own size.\r\n")
         return
-    if char_plr_flagged(victim, player_flag.healt):
+    if char_plr_flagged(victim, PlayerFlag.HEALT):
         send_to_char(g, ch, "They are inside a healing tank!\r\n")
         return
     _transfer(g, ch, victim)
@@ -336,7 +336,7 @@ def do_teleport(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
     if not buf:
         send_to_char(g, ch, "Whom do you wish to teleport?\r\n")
         return
-    victim = find_char(g, ch, search_target(buf), find_flag.char_world, g.config_info.play.NOPERSON)
+    victim = find_char(g, ch, search_target(buf), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
     if reject(victim, g, ch):
         return
     refusal = ""
@@ -352,7 +352,7 @@ def do_teleport(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
     target = find_target_room(g, ch, buf2)
     if target is None:
         return
-    if char_plr_flagged(victim, player_flag.healt):
+    if char_plr_flagged(victim, PlayerFlag.HEALT):
         send_to_char(g, ch, "They are inside a healing tank!\r\n")
         return
     send_to_char(g, ch, g.config_info.play.OK)
@@ -388,7 +388,7 @@ def do_snoop(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if not arg:
         _stop_snooping(g, ch)
         return
-    victim = find_char(g, ch, search_target(arg), find_flag.char_world, "No such person around.\r\n")
+    victim = find_char(g, ch, search_target(arg), FindFlag.CHAR_WORLD, "No such person around.\r\n")
     if reject(victim, g, ch):
         return
     vd = char_get_desc(victim)
@@ -426,7 +426,7 @@ def do_switch(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     if not arg:
         send_to_char(g, ch, "Switch with who?\r\n")
         return
-    victim = find_char(g, ch, search_target(arg), find_flag.char_world, "No such character.\r\n")
+    victim = find_char(g, ch, search_target(arg), FindFlag.CHAR_WORLD, "No such character.\r\n")
     if reject(victim, g, ch):
         return
     refusal = ""
@@ -434,9 +434,9 @@ def do_switch(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
         refusal = "Hee hee... we are jolly funny today, eh?\r\n"
     elif char_get_desc(victim) is not None:
         refusal = "You can't do that, the body is already in use!\r\n"
-    elif not char_is_npc(victim) and not char_adm_flagged(ch, admin_flag.switchmortal):
+    elif not char_is_npc(victim) and not char_adm_flagged(ch, AdminFlag.SWITCHMORTAL):
         refusal = "You aren't holy enough to use a mortal's body.\r\n"
-    elif char_get_admlevel(ch) < ADMLVL_VICE and room_flagged(g, char_get_in_room(victim), room_flag.godroom):
+    elif char_get_admlevel(ch) < ADMLVL_VICE and room_flagged(g, char_get_in_room(victim), RoomFlag.GODROOM):
         refusal = "You are not godly enough to use that room!\r\n"
     if refusal:
         send_to_char(g, ch, refusal)
@@ -540,7 +540,7 @@ def do_purge(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
             extract_obj(g, nn(first_obj(g, contents)))
         return
 
-    vict = get_char_vis(g, ch, search_target(buf), find_flag.char_world)
+    vict = get_char_vis(g, ch, search_target(buf), FindFlag.CHAR_WORLD)
     if vict is not None:
         if not char_is_npc(vict) and char_get_admlevel(ch) <= char_get_admlevel(vict):
             send_to_char(g, ch, "Fuuuuuuuuu!\r\n")
@@ -591,9 +591,9 @@ def do_force(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if not arg or not to_force:
         send_to_char(g, ch, "Whom do you wish to force do what?\r\n")
         return
-    mass = char_adm_flagged(ch, admin_flag.forcemass) and (str_eq_nocase("all", arg) or str_eq_nocase("room", arg))
+    mass = char_adm_flagged(ch, AdminFlag.FORCEMASS) and (str_eq_nocase("all", arg) or str_eq_nocase("room", arg))
     if not mass:
-        vict = find_char(g, ch, search_target(arg), find_flag.char_world, g.config_info.play.NOPERSON)
+        vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
         if reject(vict, g, ch):
             return
         if not char_is_npc(vict) and char_get_admlevel(ch) <= char_get_admlevel(vict):
@@ -700,13 +700,13 @@ def do_raise(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
     if char_get_admlevel(ch) < ADMLVL_BUILDER and not char_is_npc(ch):
         return
-    vict = find_player(g, ch, search_target(name), find_flag.char_world, "There is no such player.\r\n")
+    vict = find_player(g, ch, search_target(name), FindFlag.CHAR_WORLD, "There is no such player.\r\n")
     if reject(vict, g, ch):
         return
     if char_is_npc(vict):
         send_to_char(g, ch, "Sorry, only players get spirits.\r\n")
         return
-    if not char_aff_flagged(vict, aff_flag.spirit):
+    if not char_aff_flagged(vict, AffFlag.SPIRIT):
         send_to_char(g, ch, "But they aren't even dead!\r\n")
         return
 

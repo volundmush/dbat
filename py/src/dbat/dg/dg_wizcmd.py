@@ -7,8 +7,8 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
-from dbat.consts import OBJ_TRIGGER, UID_CHAR, WLD_TRIGGER, mob_trig, obj_trig, wld_trig
-from dbat.structs import GameWorld, char_data, flag_set, obj_data, room_data, script_data, trig_data, trig_index_data
+from dbat.consts import OBJ_TRIGGER, UID_CHAR, WLD_TRIGGER, MobTrig, ObjTrig, WldTrig
+from dbat.structs import GameWorld, char_data, obj_data, room_data, script_data, trig_data, trig_index_data
 from dbat.util.args import take_arg, take_word
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -25,7 +25,6 @@ lazy from dbat.entities.accessors import char_get_id, char_get_in_room, obj_get_
 lazy from dbat.entities.character_utils import char_get_mob_vnum, char_get_name, send_to_char
 lazy from dbat.entities.iterate import each_char, each_obj
 lazy from dbat.entities.objects import obj_get_vnum
-lazy from dbat.flag_set import flag_mask_names
 
 __all__ = [
     "add_trigger",
@@ -134,7 +133,7 @@ def _room_ids(g: GameWorld, ch: char_data) -> list[int]:
 
 def do_attach(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.commands.wizard.world import find_target_room
-    from dbat.consts import find_flag
+    from dbat.consts import FindFlag
     from dbat.entities.character_utils import char_get_mob_vnum, char_is_npc, send_to_char
     from dbat.olc.genolc import can_edit_zone
     from dbat.systems.search import get_char_vis, get_obj_vis, search_target
@@ -157,7 +156,7 @@ def do_attach(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     here = g.rooms.find(ch.in_room) if ch.in_room is not None else None
 
     if is_abbrev(arg, "mobile") or is_abbrev(arg, "mtr"):
-        victim = get_char_vis(g, ch, search_target(targ_name), find_flag.char_world)
+        victim = get_char_vis(g, ch, search_target(targ_name), FindFlag.CHAR_WORLD)
         if victim is None:  # search room for one with this vnum
             victim = _first_mob_numbered(g, ch, num_arg)
             if victim is None:
@@ -272,7 +271,7 @@ def remove_trigger(g: GameWorld, sc: script_data | None, name: str) -> bool:
 
 
 def do_detach(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    from dbat.consts import find_flag
+    from dbat.consts import FindFlag
     from dbat.entities.character_utils import char_get_mob_vnum, char_is_npc, send_to_char
     from dbat.olc.genolc import can_edit_zone
     from dbat.olc.genzon import find_zone_by_thing
@@ -313,7 +312,7 @@ def do_detach(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
         return
 
     if is_abbrev(arg1, "mobile") or str_eq_nocase(arg1, "mtr"):
-        victim = get_char_vis(g, ch, search_target(arg2), find_flag.char_world)
+        victim = get_char_vis(g, ch, search_target(arg2), FindFlag.CHAR_WORLD)
         if victim is None:  # search room for one with this vnum
             victim = _first_mob_numbered(g, ch, num_arg)
             if victim is None:
@@ -347,7 +346,7 @@ def do_detach(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
         if obj is None and victim is None and here is not None:
             obj = get_obj_in_list_vis(g, ch, search_target(arg1), here.contents)
         if obj is None and victim is None:
-            victim = get_char_vis(g, ch, search_target(arg1), find_flag.char_world)
+            victim = get_char_vis(g, ch, search_target(arg1), FindFlag.CHAR_WORLD)
         if obj is None and victim is None:
             obj = get_obj_vis(g, ch, search_target(arg1))
         if obj is None and victim is None:
@@ -375,10 +374,10 @@ def do_detach(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 def trig_type_names(attach_type: int, word: int) -> str:
     """(consts/triggers.cpp) The names of the trigger types set in word, by what the trigger attaches to."""
     if attach_type == OBJ_TRIGGER:
-        return flag_mask_names(flag_set.from_words(obj_trig, [word]))
+        return ObjTrig.from_words([word]).mask_label_list() or "None "
     if attach_type == WLD_TRIGGER:
-        return flag_mask_names(flag_set.from_words(wld_trig, [word]))
-    return flag_mask_names(flag_set.from_words(mob_trig, [word]))
+        return WldTrig.from_words([word]).mask_label_list() or "None "
+    return MobTrig.from_words([word]).mask_label_list() or "None "
 
 
 def find_uid_name(g: GameWorld, uid: str) -> str:

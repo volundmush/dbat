@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Final
 
-from dbat.flag_set import flag_family, flag_traits
+from dbat.flags import GameFlag
 from dbat.name_table import name_table
 
 __all__ = [
@@ -325,20 +325,20 @@ __all__ = [
     "WEAR_WIELD2",
     "WEAR_WRIST_L",
     "WEAR_WRIST_R",
-    "body_part",
+    "BodyPart",
+    "ContainerFlag",
+    "ExtraFlag",
+    "WearFlag",
     "color_liquid",
     "container_bits",
-    "container_flag",
     "drink_aff",
     "drinknames",
     "drinks",
     "equipment_types",
     "extra_bits",
-    "extra_flag",
     "item_types",
     "material_names",
     "wear_bits",
-    "wear_flag",
     "wear_where",
 ]
 
@@ -393,33 +393,6 @@ equipment_types: Final = name_table(
         "Worn on eye",
     )
 )
-
-
-class body_part(flag_family):
-    unused0 = 0
-    finger_r = 1
-    finger_l = 2
-    neck_1 = 3
-    neck_2 = 4
-    body = 5
-    head = 6
-    legs = 7
-    feet = 8
-    hands = 9
-    arms = 10
-    unused1 = 11
-    about = 12
-    waist = 13
-    wrist_r = 14
-    wrist_l = 15
-    wield1 = 16
-    wield2 = 17
-    backpack = 18
-    ear_r = 19
-    ear_l = 20
-    sh = 21
-    eye = 22
-    count_ = 23
 
 
 ITEM_LIGHT: Final = 1
@@ -482,29 +455,6 @@ wear_bits: Final = name_table(
         "SCOUTER",
     )
 )
-
-
-class wear_flag(flag_family):
-    take = 0
-    finger = 1
-    neck = 2
-    body = 3
-    head = 4
-    legs = 5
-    feet = 6
-    hands = 7
-    arms = 8
-    shield = 9
-    about = 10
-    waist = 11
-    wrist = 12
-    wield = 13
-    hold = 14
-    pack = 15
-    ear = 16
-    sh = 17
-    eye = 18
-    count_ = 19
 
 
 extra_bits: Final = name_table(
@@ -608,105 +558,6 @@ extra_bits: Final = name_table(
 )
 
 
-class extra_flag(flag_family):
-    glow = 0
-    hum = 1
-    norent = 2
-    nodonate = 3
-    noinvis = 4
-    invisible = 5
-    magic = 6
-    nodrop = 7
-    bless = 8
-    anti_good = 9
-    anti_evil = 10
-    anti_neutral = 11
-    anti_wizard = 12
-    anti_cleric = 13
-    anti_rogue = 14
-    anti_fighter = 15
-    nosell = 16
-    anti_druid = 17
-    two_handed = 18
-    anti_bard = 19
-    anti_ranger = 20
-    anti_paladin = 21
-    anti_human = 22
-    anti_icer = 23
-    anti_saiyan = 24
-    anti_konatsu = 25
-    unique_save = 26
-    broken = 27
-    unbreakable = 28
-    anti_monk = 29
-    anti_barbarian = 30
-    anti_sorcerer = 31
-    double_ = 32
-    only_wizard = 33
-    only_cleric = 34
-    only_rogue = 35
-    only_fighter = 36
-    only_druid = 37
-    only_bard = 38
-    only_ranger = 39
-    only_paladin = 40
-    only_human = 41
-    only_icer = 42
-    only_saiyan = 43
-    only_konatsu = 44
-    only_monk = 45
-    only_barbarian = 46
-    only_sorcerer = 47
-    anti_arcane_archer = 48
-    anti_arcane_trickster = 49
-    anti_archmage = 50
-    anti_assassin = 51
-    anti_blackguard = 52
-    anti_dragon_disciple = 53
-    anti_duelist = 54
-    anti_dwarven_defender = 55
-    anti_eldritch_knight = 56
-    anti_hierophant = 57
-    anti_horizon_walker = 58
-    anti_loremaster = 59
-    anti_mystic_theurge = 60
-    anti_shadowdancer = 61
-    anti_thaumaturgist = 62
-    bscouter = 63
-    mscouter = 64
-    ascouter = 65
-    uscouter = 66
-    weaplvl1 = 67
-    weaplvl2 = 68
-    weaplvl3 = 69
-    weaplvl4 = 70
-    weaplvl5 = 71
-    cboard = 72
-    forged = 73
-    sheath = 74
-    only_jinto = 75
-    buried = 76
-    slot1 = 77
-    slot2 = 78
-    token = 79
-    slot_one = 80
-    slots_filled = 81
-    restring = 82
-    custom = 83
-    protected_ = 84
-    norandom = 85
-    throw_ = 86
-    hot = 87
-    purge = 88
-    ice = 89
-    duplicate = 90
-    mature = 91
-    cardcase = 92
-    nopickup = 93
-    nosteal = 94
-    count_ = 95
-
-
 container_bits: Final = name_table(
     (
         "CLOSEABLE",
@@ -715,14 +566,6 @@ container_bits: Final = name_table(
         "LOCKED",
     )
 )
-
-
-class container_flag(flag_family):
-    closeable = 0
-    pickproof = 1
-    closed = 2
-    locked = 3
-    count_ = 4
 
 
 NUM_OBJ_VAL_POSITIONS: Final = 16
@@ -1178,7 +1021,164 @@ material_names: Final = name_table(
         "oil",
     )
 )
-flag_traits(body_part, equipment_types)
-flag_traits(wear_flag, wear_bits)
-flag_traits(extra_flag, extra_bits)
-flag_traits(container_flag, container_bits)
+
+
+class BodyPart(GameFlag):
+    """dbat/consts/itemdata.hpp"""
+
+    UNUSED0 = 0, "Used as light", ""
+    FINGER_R = 1, "Worn on right finger", ""
+    FINGER_L = 2, "Worn on left finger", ""
+    NECK_1 = 3, "First worn around Neck", ""
+    NECK_2 = 4, "Second worn around Neck", ""
+    BODY = 5, "Worn on body", ""
+    HEAD = 6, "Worn on head", ""
+    LEGS = 7, "Worn on legs", ""
+    FEET = 8, "Worn on feet", ""
+    HANDS = 9, "Worn on hands", ""
+    ARMS = 10, "Worn on arms", ""
+    UNUSED1 = 11, "Worn as shield", ""
+    ABOUT = 12, "Worn about body", ""
+    WAIST = 13, "Worn around waist", ""
+    WRIST_R = 14, "Worn around right wrist", ""
+    WRIST_L = 15, "Worn around left wrist", ""
+    WIELD1 = 16, "Wielded", ""
+    WIELD2 = 17, "Held", ""
+    BACKPACK = 18, "Worn on back", ""
+    EAR_R = 19, "Worn in ear", ""
+    EAR_L = 20, "Worn in ear", ""
+    SH = 21, "Worn on shoulders", ""
+    EYE = 22, "Worn on eye", ""
+
+
+class WearFlag(GameFlag):
+    """dbat/consts/itemdata.hpp"""
+
+    TAKE = 0, "TAKE", "Item can be taken"
+    FINGER = 1, "FINGER", "Can be worn on finger"
+    NECK = 2, "NECK", "Can be worn around neck"
+    BODY = 3, "BODY", "Can be worn on body"
+    HEAD = 4, "HEAD", "Can be worn on head"
+    LEGS = 5, "LEGS", "Can be worn on legs"
+    FEET = 6, "FEET", "Can be worn on feet"
+    HANDS = 7, "HANDS", "Can be worn on hands"
+    ARMS = 8, "ARMS", "Can be worn on arms"
+    SHIELD = 9, "SHIELD", "Can be used as a shield"
+    ABOUT = 10, "ABOUT", "Can be worn about body"
+    WAIST = 11, "WAIST", "Can be worn around waist"
+    WRIST = 12, "WRIST", "Can be worn on wrist"
+    WIELD = 13, "WIELD", "Can be wielded"
+    HOLD = 14, "HOLD", "Can be held"
+    PACK = 15, "BACK", "Can be worn as a backpack"
+    EAR = 16, "EAR", "Can be worn as an earring"
+    SH = 17, "SHOULDERS", "Can be worn as wings"
+    EYE = 18, "SCOUTER", "Can be worn as a mask"
+
+
+class ExtraFlag(GameFlag):
+    """dbat/consts/itemdata.hpp"""
+
+    GLOW = 0, "GLOW", "Item is glowing"
+    HUM = 1, "HUM", "Item is humming"
+    NORENT = 2, "NO_RENT", "Item cannot be rented"
+    NODONATE = 3, "NO_DONATE", "Item cannot be donated"
+    NOINVIS = 4, "NO_INVIS", "Item cannot be made invis"
+    INVISIBLE = 5, "INVISIBLE", "Item is invisible"
+    MAGIC = 6, "MAGIC", "Item is magical"
+    NODROP = 7, "NO_DROP", "Item is cursed: can't drop"
+    BLESS = 8, "BLESS", "Item is blessed"
+    ANTI_GOOD = 9, "ANTI_GOOD", "Not usable by good people"
+    ANTI_EVIL = 10, "ANTI_EVIL", "Not usable by evil people"
+    ANTI_NEUTRAL = 11, "ANTI_NEUTRAL", "Not usable by neutral people"
+    ANTI_WIZARD = 12, "ANTI_ROSHI", "Not usable by mages"
+    ANTI_CLERIC = 13, "ANTI_PICCOLO", "Not usable by clerics"
+    ANTI_ROGUE = 14, "ANTI_KRANE", "Not usable by thieves"
+    ANTI_FIGHTER = 15, "ANTI_NAIL", "Not usable by warriors"
+    NOSELL = 16, "NO_SELL", "Shopkeepers won't touch it"
+    ANTI_DRUID = 17, "ANTI_TAPION", "Not usable by druids"
+    TWO_HANDED = 18, "2H", "Requires two free hands"
+    ANTI_BARD = 19, "ANTI_ANDSIX", "Not usable by bards"
+    ANTI_RANGER = 20, "ANTI_DABURA", "Not usable by rangers"
+    ANTI_PALADIN = 21, "ANTI_GINYU", "Not usable by paladins"
+    ANTI_HUMAN = 22, "ANTI_HUMAN", "Not usable by humans"
+    ANTI_ICER = 23, "ANTI_DWARF", "Not usable by dwarves"
+    ANTI_SAIYAN = 24, "ANTI_ELF", "Not usable by elves"
+    ANTI_KONATSU = 25, "ANTI_GNOME", "Not usable by gnomes"
+    UNIQUE_SAVE = 26, "UNIQUE", "unique object save"
+    BROKEN = 27, "BROKEN", "Item is broken hands"
+    UNBREAKABLE = 28, "UNBREAKABLE", "Item is unbreakable"
+    ANTI_MONK = 29, "ANTI_BARDOCK", "Not usable by monks"
+    ANTI_BARBARIAN = 30, "ANTI_KABITO", "Not usable by barbarians"
+    ANTI_SORCERER = 31, "ANTI_FRIEZA", "Not usable by sorcerers"
+    DOUBLE = 32, "DOUBLE", "Double weapon"
+    ONLY_WIZARD = 33, "ONLY_ROSHI", "Only usable by mages"
+    ONLY_CLERIC = 34, "ONLY_PICCOLO", "Only usable by clerics"
+    ONLY_ROGUE = 35, "ONLY_KRANE", "Only usable by thieves"
+    ONLY_FIGHTER = 36, "ONLY_NAIL", "Only usable by warriors"
+    ONLY_DRUID = 37, "ONLY_TAPION", "Only usable by druids"
+    ONLY_BARD = 38, "ONLY_ANDSIX", "Only usable by bards"
+    ONLY_RANGER = 39, "ONLY_DABURA", "Only usable by rangers"
+    ONLY_PALADIN = 40, "ONLY_GINYU", "Only usable by paladins"
+    ONLY_HUMAN = 41, "ONLY_HUMAN", "Only usable by humans"
+    ONLY_ICER = 42, "ONLY_ICER", "Only usable by dwarves"
+    ONLY_SAIYAN = 43, "ONLY_SAIYAN", "Only usable by elves"
+    ONLY_KONATSU = 44, "ONLY_KONATSU", "Only usable by gnomes"
+    ONLY_MONK = 45, "ONLY_BARDOCK", "Only usable by monks"
+    ONLY_BARBARIAN = 46, "ONLY_KABITO", "Only usable by barbarians"
+    ONLY_SORCERER = 47, "ONLY_FRIEZA", "Only usable by sorcerers"
+    ANTI_ARCANE_ARCHER = 48, "ANTI_ARC_ARCH", "Not usable by Aracane Archers"
+    ANTI_ARCANE_TRICKSTER = 49, "ANTI_ARC_TRICK", "Not usable by Aracane tricksters"
+    ANTI_ARCHMAGE = 50, "ANTI_KURZAK", "Not usable by Archmages"
+    ANTI_ASSASSIN = 51, "ONLY_KURZAK", "Not usable by Assassins"
+    ANTI_BLACKGUARD = 52, "ANTI_BLACKGUARD", "Not usable by Blackguards"
+    ANTI_DRAGON_DISCIPLE = 53, "ANTI_DRAG_DIS", "Not usable by Dragon disciples"
+    ANTI_DUELIST = 54, "ANTI_DUEL", "Not usable by Duelists"
+    ANTI_DWARVEN_DEFENDER = 55, "ANTI_DWAR_DEF", "Not usable by Dwarven defenders"
+    ANTI_ELDRITCH_KNIGHT = 56, "ANTI_EL_KNIGHT", "Not usable by Eldritch knights"
+    ANTI_HIEROPHANT = 57, "ANTI_HIERO", "Not usable by Hierophants"
+    ANTI_HORIZON_WALKER = 58, "ANTI_HORI_WALK", "Not usable by Horizon walkers"
+    ANTI_LOREMASTER = 59, "ANTI_LORE", "Not usable by Loremasters"
+    ANTI_MYSTIC_THEURGE = 60, "ANTI_MYSTIC_TH", "Not usable by Mystic theurges"
+    ANTI_SHADOWDANCER = 61, "ANTI_SHADOW", "Not useable by shadowdancers"
+    ANTI_THAUMATURGIST = 62, "ANTI_THAUM", "Not useable by thaumaturgists"
+    BSCOUTER = 63, "Basic Scouter", ""
+    MSCOUTER = 64, "Midi Scouter", ""
+    ASCOUTER = 65, "Advanced Scouter", ""
+    USCOUTER = 66, "Ultra Scouter", ""
+    WEAPLVL1 = 67, "Weapon Lvl 1", ""
+    WEAPLVL2 = 68, "Weapon Lvl 2", ""
+    WEAPLVL3 = 69, "Weapon Lvl 3", ""
+    WEAPLVL4 = 70, "Weapon Lvl 4", ""
+    WEAPLVL5 = 71, "Weapon Lvl 5", ""
+    CBOARD = 72, "Clan Board", ""
+    FORGED = 73, "FORGED", ""
+    SHEATH = 74, "SHEATH", ""
+    ONLY_JINTO = 75, "ONLY_JINTO", ""
+    BURIED = 76, "BURIED", ""
+    SLOT1 = 77, "SLOT1", ""
+    SLOT2 = 78, "SLOT2", ""
+    TOKEN = 79, "Token", ""
+    SLOT_ONE = 80, "ONEFILL", ""
+    SLOTS_FILLED = 81, "FILLED", ""
+    RESTRING = 82, "RESTRING", ""
+    CUSTOM = 83, "CUSTOM", ""
+    PROTECTED = 84, "PROTECTED", ""
+    NORANDOM = 85, "NORANDOMSTATS", ""
+    THROW = 86, "THROW", ""
+    HOT = 87, "HOT", ""
+    PURGE = 88, "DON'T USE", ""
+    ICE = 89, "MELTING", ""
+    DUPLICATE = 90, "DUPLICATE", ""
+    MATURE = 91, "MATUREPLANT", ""
+    CARDCASE = 92, "CARDCASE", ""
+    NOPICKUP = 93, "MOB_NOPICKUP", ""
+    NOSTEAL = 94, "NOSTEAL", ""
+
+
+class ContainerFlag(GameFlag):
+    """dbat/consts/itemdata.hpp"""
+
+    CLOSEABLE = 0, "CLOSEABLE", "Container can be closed"
+    PICKPROOF = 1, "PICKPROOF", "Container is pickproof"
+    CLOSED = 2, "CLOSED", "Container is closed"
+    LOCKED = 3, "LOCKED", "Container is locked"

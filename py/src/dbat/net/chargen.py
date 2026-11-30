@@ -156,7 +156,7 @@ from dbat.consts import (
     SKIN_TAN,
     SKIN_WHITE,
     SKIN_YELLOW,
-    player_flag,
+    PlayerFlag,
 )
 from dbat.db.players.index import create_entry, save_player_index
 from dbat.db.players.pfile import save_char
@@ -952,7 +952,7 @@ def _state_android(g: GameWorld, d: descriptor_data, arg: str) -> None:
     ch = nn(d.character)
     c = _first_char(arg)
     if c == "1":
-        char_plr_set(ch, player_flag.absorb, True)
+        char_plr_set(ch, PlayerFlag.ABSORB, True)
         write_to_output(
             g,
             d,
@@ -960,14 +960,14 @@ def _state_android(g: GameWorld, d: descriptor_data, arg: str) -> None:
         )
         write_to_output(g, d, "\r\n@WQuestion (@G1@W out of @g10@W)")
     elif c == "2":
-        char_plr_set(ch, player_flag.repair, True)
+        char_plr_set(ch, PlayerFlag.REPAIR, True)
         write_to_output(
             g,
             d,
             "\r\n@RAnswer The following questions carefully, they may construct your alignment in conflict with your trainer, or your stats contrary to your linking.\r\n\r\n",
         )
     elif c == "3":
-        char_plr_set(ch, player_flag.sensem, True)
+        char_plr_set(ch, PlayerFlag.SENSEM, True)
         write_to_output(
             g,
             d,
@@ -1098,7 +1098,7 @@ class _answer:
     ki: _gain = _gain()
     raise_: int = 0  # an ability raised by one
     choice: int = 0  # or left alone
-    flag: player_flag | None = None  # a PLR_* set, or none
+    flag: PlayerFlag | None = None  # a PLR_* set, or none
 
 
 @dataclass(frozen=True, slots=True)
@@ -1141,7 +1141,7 @@ _QUESTIONS = (
         _answer("Ask someone with more experience what to do.", pl=_dice(5, 25), st=_dice(8, 50), ki=_dice(6, 50)),
         _answer("Jump in with some nice classic pushups!", pl=_dice(5, 55), st=_dice(8, 40), ki=_dice(6, 40)),
         _answer("Search for something magical to increase my strength.", pl=_dice(5, 125), st=_dice(8, 50), ki=_dice(6, 40)),
-        _answer("Practice my favorite skills instead of working just on my body.", pl=_dice(5, 65), st=_dice(8, 65), ki=_dice(6, 65), flag=player_flag.skillp),
+        _answer("Practice my favorite skills instead of working just on my body.", pl=_dice(5, 65), st=_dice(8, 65), ki=_dice(6, 65), flag=PlayerFlag.SKILLP),
         _answer("Spar with a friend so we can both improve our abilities.", pl=_dice(5, 75), st=_dice(8, 100), ki=_dice(6, 75)))),
     _question(CON_Q2, False, "@wYou are faced with the strongest opponent you have ever\r\nfaced in your life. You both have beat each other to the\r\nlimits of both your strengths. A situation has presented \r\nan opportunity to win the fight, what do you do?\r\n", (
         _answer("Kill my opponent in a very brutal fashion!", alignment=-200),
@@ -1494,7 +1494,7 @@ def _apply_draft(g: GameWorld, d: descriptor_data) -> None:
         _add_ability(ch, rand_number(g, 1, 6), -1)  # and lose a random point of one ability
     if dr.forget:
         char_set_practice_points(g, ch, char_get_practice_points(g, ch) + 200)
-        char_plr_set(ch, player_flag.forget, True)
+        char_plr_set(ch, PlayerFlag.FORGET, True)
     if char_is_mutant(ch):
         if ch.genome[0] == 3:
             ch.real_abils.dex += 10

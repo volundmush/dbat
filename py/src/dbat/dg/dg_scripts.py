@@ -91,16 +91,15 @@ def _check(
 ) -> None:
     """script_trigger_check() and check_time_triggers(), which are the same but for the type (random or time). A
     mob's script is asked for them by the room types' names, which are the same bits."""
-    from dbat.consts import mob_trig, obj_trig, wld_trig
+    from dbat.consts import MobTrig, ObjTrig, WldTrig
     from dbat.db.reset import is_empty
     from dbat.entities.accessors import char_by_id
     from dbat.entities.room_utils import room_of
-    from dbat.flag_set import flag_set
 
-    mob_bits = flag_set(mob_trig, [mob_trig[kind]]).word(0)
-    global_bits = flag_set(mob_trig, [mob_trig.global_]).word(0)
-    obj_bits = flag_set(obj_trig, [obj_trig[kind]]).word(0)
-    wld_bits = flag_set(wld_trig, [wld_trig[kind]]).word(0)
+    mob_bits = MobTrig[kind.upper()].word(0)
+    global_bits = MobTrig.GLOBAL.word(0)
+    obj_bits = ObjTrig[kind.upper()].word(0)
+    wld_bits = WldTrig[kind.upper()].word(0)
 
     for id_ in [id_ for id_, _ in g.characters.visit()]:  # each_char(): a snapshot by id
         ch = char_by_id(g, id_)

@@ -16,14 +16,14 @@ from dbat.consts import (
     SKILL_HIDE,
     SKILL_MOVE_SILENTLY,
     SKILL_SLEIGHT_OF_HAND,
+    AffFlag,
+    ExtraFlag,
+    MobFlag,
+    PlayerFlag,
+    PrefFlag,
+    RoomFlag,
+    ShopFlag,
     act_to,
-    aff_flag,
-    extra_flag,
-    mob_flag,
-    player_flag,
-    pref_flag,
-    room_flag,
-    shop_flag,
 )
 from dbat.entities.accessors import (
     char_get_absorbby,
@@ -124,12 +124,12 @@ def mobile_activity(g: GameWorld) -> None:
             continue
 
         # Examine call for special procedure
-        if char_mob_flagged(ch, mob_flag.spec) and not g.no_specials:
+        if char_mob_flagged(ch, MobFlag.SPEC) and not g.no_specials:
             index = nn(mob_index_of(g, char_get_nr(ch)))
             if index.func is None:
                 mud_log(str_format("SYSERR: {} (#{:d}): Attempting to call non-existing mob function.",
                                    char_get_name(ch), raw_or_none(char_get_mob_vnum(g, ch))))  # fmt: skip
-                char_mob_set(ch, mob_flag.spec, False)
+                char_mob_set(ch, MobFlag.SPEC, False)
             elif index.func(g, ch, ch, 0, ""):  # type: ignore[operator]
                 continue  # go to next char
 
@@ -142,8 +142,8 @@ def mobile_activity(g: GameWorld) -> None:
             char_is_humanoid(ch)
             and not char_get_fighting(g, ch)
             and char_is_awake(ch)
-            and not char_mob_flagged(ch, mob_flag.noscavenger)
-            and not char_mob_flagged(ch, mob_flag.nokill)
+            and not char_mob_flagged(ch, MobFlag.NOSCAVENGER)
+            and not char_mob_flagged(ch, MobFlag.NOKILL)
             and (not _player_present(g, ch) or axion_dice(g, 0) > 118)
             and room_contents_slot(g, char_get_in_room(ch))
             and rand_number(g, 1, 100) >= 95
@@ -159,32 +159,32 @@ def mobile_activity(g: GameWorld) -> None:
                 and char_can_get_obj(g, ch, best_obj)
                 and obj_get_type_flag(best_obj) != ITEM_BED
                 and not obj_get_posted_to(g, best_obj)
-                and not obj_extra_flagged(best_obj, extra_flag.nopickup)
+                and not obj_extra_flagged(best_obj, ExtraFlag.NOPICKUP)
             ):
                 act(g, _SCAVENGE_LINES[rand_number(g, 1, 5) - 1], True, ch, None, None, act_target(act_to.room))
                 perform_get_from_room(g, ch, best_obj)
 
         # Mob Movement
         if (
-            not char_mob_flagged(ch, mob_flag.sentinel)
+            not char_mob_flagged(ch, MobFlag.SENTINEL)
             and char_get_position(ch) == POS_STANDING
             and not char_get_fighting(g, ch)
-            and not char_aff_flagged(ch, aff_flag.tamed)
+            and not char_aff_flagged(ch, AffFlag.TAMED)
             and not char_get_absorbby(g, ch)
         ):
             door = rand_number(g, 0, 18)
             if (
                 door < NUM_OF_DIRS
                 and char_can_go(g, ch, door)
-                and not room_flagged(g, nn(char_get_exit(g, ch, door)).to_room, room_flag.nomob)
-                and not room_flagged(g, nn(char_get_exit(g, ch, door)).to_room, room_flag.death)
+                and not room_flagged(g, nn(char_get_exit(g, ch, door)).to_room, RoomFlag.NOMOB)
+                and not room_flagged(g, nn(char_get_exit(g, ch, door)).to_room, RoomFlag.DEATH)
                 and (
-                    not char_mob_flagged(ch, mob_flag.stay_zone)
+                    not char_mob_flagged(ch, MobFlag.STAY_ZONE)
                     or room_get_zone(g, nn(char_get_exit(g, ch, door)).to_room)
                     == room_get_zone(g, char_get_in_room(ch))
                 )
                 and rand_number(g, 1, 2) == 2
-                and not char_is_affected(ch, aff_flag.paralyze)
+                and not char_is_affected(ch, AffFlag.PARALYZE)
                 and block_calc(g, ch)
             ):
                 perform_move(g, ch, door, True)
@@ -193,7 +193,7 @@ def mobile_activity(g: GameWorld) -> None:
         for hugeatk in room_contents(g, char_get_in_room(ch)):
             if char_get_fighting(g, ch):
                 continue
-            if char_mob_flagged(ch, mob_flag.nokill):
+            if char_mob_flagged(ch, MobFlag.NOKILL):
                 continue
             if obj_get_vnum(g, hugeatk) in (obj_vnum(82), obj_vnum(83)):
                 user = obj_get_user(g, hugeatk)
@@ -203,7 +203,7 @@ def mobile_activity(g: GameWorld) -> None:
                     _do(g, ch, "do_punch" if char_is_humanoid(ch) else "do_bite", char_get_name(user))
 
         # Aggressive Mobs
-        if char_mob_flagged(ch, mob_flag.aggressive) and not char_is_affected(ch, aff_flag.paralyze):
+        if char_mob_flagged(ch, MobFlag.AGGRESSIVE) and not char_is_affected(ch, AffFlag.PARALYZE):
             spot_roll = rand_number(g, 1, char_get_level(ch) + 10)
             for vict in room_people(g, char_get_in_room(ch)):
                 if (
@@ -211,14 +211,12 @@ def mobile_activity(g: GameWorld) -> None:
                     or char_get_fighting(g, ch)
                     or not char_can_see(g, ch, vict)
                     or char_is_npc(vict)
-                    or char_prf_flagged(g, vict, pref_flag.nohassle)
-                    or (char_mob_flagged(ch, mob_flag.aggr_evil) and char_get_alignment(vict) < 50)
-                    or (char_mob_flagged(ch, mob_flag.aggr_good) and char_get_alignment(vict) > -50)
+                    or char_prf_flagged(g, vict, PrefFlag.NOHASSLE)
+                    or (char_mob_flagged(ch, MobFlag.AGGR_EVIL) and char_get_alignment(vict) < 50)
+                    or (char_mob_flagged(ch, MobFlag.AGGR_GOOD) and char_get_alignment(vict) > -50)
                     or char_get_level(vict) < 5
-                    or (char_aff_flagged(vict, aff_flag.hide) and char_get_skill(vict, SKILL_HIDE) > spot_roll)
-                    or (
-                        char_aff_flagged(vict, aff_flag.sneak) and char_get_skill(vict, SKILL_MOVE_SILENTLY) > spot_roll
-                    )
+                    or (char_aff_flagged(vict, AffFlag.HIDE) and char_get_skill(vict, SKILL_HIDE) > spot_roll)
+                    or (char_aff_flagged(vict, AffFlag.SNEAK) and char_get_skill(vict, SKILL_MOVE_SILENTLY) > spot_roll)
                 ):
                     continue
                 elif char_get_aggtimer(ch) < 8:
@@ -227,7 +225,7 @@ def mobile_activity(g: GameWorld) -> None:
 
                 char_set_aggtimer(ch, 0)
                 tar = char_get_name(vict)
-                unseen = char_aff_flagged(vict, aff_flag.hide) or char_aff_flagged(vict, aff_flag.sneak)
+                unseen = char_aff_flagged(vict, AffFlag.HIDE) or char_aff_flagged(vict, AffFlag.SNEAK)
                 if char_is_humanoid(ch):
                     if not unseen:
                         act(g, "@w'I am going to get you!' @C$n@w shouts at you!@n", True, ch, None, vict,
@@ -240,28 +238,28 @@ def mobile_activity(g: GameWorld) -> None:
                         act(g, "@C$n@w notices @c$N@w.\n@w'I am going to get you!' @C$n@w shouts at @c$N@w!@n", True,
                             ch, None, vict, act_target(act_to.notvict))  # fmt: skip
                     if (
-                        char_aff_flagged(vict, aff_flag.flying)
-                        and not char_aff_flagged(ch, aff_flag.flying)
+                        char_aff_flagged(vict, AffFlag.FLYING)
+                        and not char_aff_flagged(ch, AffFlag.FLYING)
                         and char_is_humanoid(ch)
                         and char_get_level(ch) > 10
                     ):
                         _do(g, ch, "do_fly", "")
                         continue
-                    if not char_aff_flagged(vict, aff_flag.flying) and char_aff_flagged(ch, aff_flag.flying):
+                    if not char_aff_flagged(vict, AffFlag.FLYING) and char_aff_flagged(ch, AffFlag.FLYING):
                         _do(g, ch, "do_fly", "")
                         continue
                     _do(g, ch, "do_punch", tar)
                 if not char_is_humanoid(ch):
                     # quirk: the first test is for a humanoid, which this isn't, so it never passes
                     if (
-                        char_aff_flagged(vict, aff_flag.flying)
-                        and not char_aff_flagged(ch, aff_flag.flying)
+                        char_aff_flagged(vict, AffFlag.FLYING)
+                        and not char_aff_flagged(ch, AffFlag.FLYING)
                         and char_is_humanoid(ch)
                         and char_get_level(ch) > 10
                     ):
                         _do(g, ch, "do_fly", "")
                         continue
-                    if not char_aff_flagged(vict, aff_flag.flying) and char_aff_flagged(ch, aff_flag.flying):
+                    if not char_aff_flagged(vict, AffFlag.FLYING) and char_aff_flagged(ch, AffFlag.FLYING):
                         _do(g, ch, "do_fly", "")
                         continue
                     if not unseen:
@@ -317,11 +315,11 @@ def mobile_activity(g: GameWorld) -> None:
         if (
             char_is_humanoid(ch)
             and char_get_mob_specials_memory(ch)
-            and not char_mob_flagged(ch, mob_flag.dummy)
-            and not char_is_affected(ch, aff_flag.paralyze)
+            and not char_mob_flagged(ch, MobFlag.DUMMY)
+            and not char_is_affected(ch, AffFlag.PARALYZE)
         ):
             for vict in room_people(g, char_get_in_room(ch)):
-                if char_is_npc(vict) or not char_can_see(g, ch, vict) or char_prf_flagged(g, vict, pref_flag.nohassle):
+                if char_is_npc(vict) or not char_can_see(g, ch, vict) or char_prf_flagged(g, vict, PrefFlag.NOHASSLE):
                     continue
                 if char_get_fighting(g, ch):
                     continue
@@ -338,9 +336,9 @@ def mobile_activity(g: GameWorld) -> None:
 
         # Helper Mobs
         if (
-            char_mob_flagged(ch, mob_flag.helper)
-            and not char_aff_flagged(ch, aff_flag.blind)
-            and not char_aff_flagged(ch, aff_flag.charm)
+            char_mob_flagged(ch, MobFlag.HELPER)
+            and not char_aff_flagged(ch, AffFlag.BLIND)
+            and not char_aff_flagged(ch, AffFlag.CHARM)
         ):
             for vict in room_people(g, char_get_in_room(ch)):
                 foe = char_get_fighting(g, vict)
@@ -368,7 +366,7 @@ def mobile_activity(g: GameWorld) -> None:
                     if (
                         shop is not None
                         and ok_shop_room(g, shop, char_get_in_room(vict))
-                        and not shop.bitvector.test(shop_flag.allow_steal)
+                        and ShopFlag.ALLOW_STEAL not in shop.bitvector
                     ):
                         found = True
                 # Note: found will be true if there the character is in a shop where the shopkeeper present who
@@ -378,11 +376,11 @@ def mobile_activity(g: GameWorld) -> None:
                     break
                 if vict is ch:
                     continue
-                if char_mob_flagged(ch, mob_flag.wimpy) and char_is_awake(vict):
+                if char_mob_flagged(ch, MobFlag.WIMPY) and char_is_awake(vict):
                     continue
                 if not char_is_humanoid(vict):
                     continue
-                if char_is_npc(vict) and char_mob_flagged(vict, mob_flag.nokill):
+                if char_is_npc(vict) and char_mob_flagged(vict, MobFlag.NOKILL):
                     continue
                 if char_get_mob_vnum(g, ch) == char_get_mob_vnum(g, vict):
                     continue
@@ -470,7 +468,7 @@ def _taunt(g: GameWorld, ch: char_data, vict: char_data, lines: tuple[str, str])
 
 def _mob_taunt(g: GameWorld, ch: char_data) -> None:
     """This handles NPCs taunting opponents or reacting to combat."""
-    if room_flagged(g, char_get_in_room(ch), room_flag.space):  # In space.... nobody cares.
+    if room_flagged(g, char_get_in_room(ch), RoomFlag.SPACE):  # In space.... nobody cares.
         return
     vict = char_get_fighting(g, ch)
     if vict is None:  # The NPC is not fighting. Error. ABORT!
@@ -481,10 +479,10 @@ def _mob_taunt(g: GameWorld, ch: char_data) -> None:
         _taunt(g, ch, vict, _ANIMAL_TAUNTS[rand_number(g, 1, 12) - 1])
     elif not char_is_humanoid(ch):  # Animal under water
         _taunt(g, ch, vict, _UNDERWATER_TAUNTS[rand_number(g, 1, 7) - 1])
-    elif not char_mob_flagged(ch, mob_flag.dummy):  # They are intelligent
+    elif not char_mob_flagged(ch, MobFlag.DUMMY):  # They are intelligent
         message = rand_number(g, 1, 10)
         if not room_sunken(g, char_get_in_room(ch)):
-            if char_aff_flagged(ch, aff_flag.flying):  # They are flying
+            if char_aff_flagged(ch, AffFlag.FLYING):  # They are flying
                 _taunt(g, ch, vict, _FLYING_TAUNTS[message - 1])
             else:  # They are not flying.
                 message = rand_number(g, 1, 13)
@@ -499,11 +497,11 @@ def _mob_taunt(g: GameWorld, ch: char_data) -> None:
 
 def remember(g: GameWorld, ch: char_data, victim: char_data) -> None:
     """make ch remember victim"""
-    if not char_is_npc(ch) or char_is_npc(victim) or char_prf_flagged(g, victim, pref_flag.nohassle):
+    if not char_is_npc(ch) or char_is_npc(victim) or char_prf_flagged(g, victim, PrefFlag.NOHASSLE):
         return
 
     present = ch.mob_specials.memory.contains(char_get_idnum(victim))
-    if not present and not char_mob_flagged(ch, mob_flag.spar) and not char_plr_flagged(victim, player_flag.spar):
+    if not present and not char_mob_flagged(ch, MobFlag.SPAR) and not char_plr_flagged(victim, PlayerFlag.SPAR):
         ch.mob_specials.memory.add(char_get_idnum(victim))
 
 

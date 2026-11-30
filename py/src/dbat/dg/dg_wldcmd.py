@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from dbat.consts import ITEM_CONTAINER, NUM_OF_DIRS, UID_CHAR, act_to, room_flag
+from dbat.consts import ITEM_CONTAINER, NUM_OF_DIRS, UID_CHAR, RoomFlag, act_to
 from dbat.dg.dg_find import (
     can_wear_on_pos,
     find_eq_pos_script,
@@ -78,7 +78,7 @@ def do_weffect(g: GameWorld, room: room_data, argument: str, cmd: int, subcmd: i
         if room_of(g, target) is None:
             _wld_log(g, room, "weffect target is NOWHERE.")
             return
-        room_set_flag(g, target, room_flag.indoors, not room_flagged(g, target, room_flag.indoors))
+        room_set_flag(g, target, RoomFlag.INDOORS, not room_flagged(g, target, RoomFlag.INDOORS))
     elif str_eq_nocase(arg, "lava"):
         r = room_of(g, target)
         if r is None:

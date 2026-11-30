@@ -60,17 +60,16 @@ from dbat.consts import (
     VAL_SOILQ,
     WEAR_WIELD1,
     WEAR_WIELD2,
-    aff_flag,
-    container_flag,
-    exit_flag,
-    extra_flag,
-    mob_flag,
-    pref_flag,
-    room_flag,
-    wear_flag,
-    zone_flag,
+    AffFlag,
+    ContainerFlag,
+    ExitFlag,
+    ExtraFlag,
+    MobFlag,
+    PrefFlag,
+    RoomFlag,
+    WearFlag,
+    ZoneFlag,
 )
-from dbat.flag_set import flag_set
 from dbat.harness import scene_kit as kit
 from dbat.harness.scene_kit import ARENA, cast
 from dbat.structs import GameWorld, char_data, descriptor_data, obj_data, room_data, room_direction_data, social_messg
@@ -117,7 +116,7 @@ def speaks(ch: char_data, language: int, skill: int = 50) -> None:
     char_set_speaking(ch, language)
 
 
-def prefers(g: GameWorld, ch: char_data, flag: pref_flag) -> None:
+def prefers(g: GameWorld, ch: char_data, flag: PrefFlag) -> None:
     from dbat.entities.character_utils import char_prf_set
 
     char_prf_set(g, ch, flag, True)
@@ -203,8 +202,8 @@ class made:
     type: int = -1
     weight: int = 1
     values: list[tuple[int, int]] = field(default_factory=list[tuple[int, int]])
-    flags: list[extra_flag] = field(default_factory=list[extra_flag])  # extra flags
-    wear: list[wear_flag] = field(default_factory=list[wear_flag])  # wear flags
+    flags: list[ExtraFlag] = field(default_factory=list[ExtraFlag])  # extra flags
+    wear: list[WearFlag] = field(default_factory=list[WearFlag])  # wear flags
 
 
 def make(g: GameWorld, m: made) -> obj_data:
@@ -222,7 +221,7 @@ def make(g: GameWorld, m: made) -> obj_data:
     for flag in m.flags:
         obj_extra_set(obj, flag, True)
     for wflag in m.wear:
-        obj.wear_flags.set(wflag, True)
+        obj.wear_flags = obj.wear_flags.with_flag(wflag, True)
     return obj
 
 
@@ -271,7 +270,7 @@ def stuffed(g: GameWorld, count: int) -> None:
     """... in a room of so many more things, in a house."""
     from dbat.entities.room_utils import room_set_flag
 
-    room_set_flag(g, ARENA, room_flag.house, True)
+    room_set_flag(g, ARENA, RoomFlag.HOUSE, True)
     for _ in range(count):
         here(g, made(name="clutter"))
 
@@ -311,8 +310,8 @@ def dummy(g: GameWorld) -> char_data | None:
 
     c = _dummy_here(g)
     if c is not None:
-        char_mob_set(c, mob_flag.larm, True)
-        char_mob_set(c, mob_flag.rarm, True)
+        char_mob_set(c, MobFlag.LARM, True)
+        char_mob_set(c, MobFlag.RARM, True)
     return c
 
 
@@ -403,17 +402,17 @@ def sites(g: GameWorld, first: room_vnum, step: int, taken: int) -> None:
         taken -= 1
 
 
-def furniture(g: GameWorld, att: char_data, vnum: obj_vnum, flags: list[room_flag] | None = None) -> None:
+def furniture(g: GameWorld, att: char_data, vnum: obj_vnum, flags: list[RoomFlag] | None = None) -> None:
     """... a furniture capsule of this vnum, in a house unless `where` says otherwise."""
     from dbat.entities.room_utils import room_set_flag
 
     carry(g, att, made(name="capsule", vnum=vnum))
-    for flag in flags if flags is not None else [room_flag.house]:
+    for flag in flags if flags is not None else [RoomFlag.HOUSE]:
         room_set_flag(g, ARENA, flag, True)
     kit.stock(g, [obj_vnum(v) for v in (19090, 19091, 19092, 19093, 11)])
 
 
-def rock(g: GameWorld, ch: char_data, flags: list[extra_flag] | None = None) -> obj_data:
+def rock(g: GameWorld, ch: char_data, flags: list[ExtraFlag] | None = None) -> obj_data:
     """auction: selling a rock for this much (said before the line, and the pulses of it played `calls` times)."""
     return carry(g, ch, made(name="rock", flags=list(flags or [])))
 
@@ -515,7 +514,7 @@ def truffle(g: GameWorld, att: char_data, cost: int, bonuses: int) -> None:
         proto.affected[i].modifier = 1
 
 
-def bag(g: GameWorld, att: char_data, capacity: int = 100, flags: list[extra_flag] | None = None,
+def bag(g: GameWorld, att: char_data, capacity: int = 100, flags: list[ExtraFlag] | None = None,
         closed: int = 0) -> obj_data:  # fmt: skip
     """put and get: a bag, of this capacity, flagged so."""
     return carry(g, att, made(name="bag", type=ITEM_CONTAINER, values=[(0, capacity), (1, closed)],
@@ -525,7 +524,7 @@ def bag(g: GameWorld, att: char_data, capacity: int = 100, flags: list[extra_fla
 def sheath(g: GameWorld, att: char_data, holds: int, swords: int) -> obj_data:
     from dbat.entities.relocate import obj_to_char, obj_to_obj
 
-    obj = make(g, made(name="sheath", type=ITEM_CONTAINER, weight=holds, values=[(0, 100)], flags=[extra_flag.sheath]))
+    obj = make(g, made(name="sheath", type=ITEM_CONTAINER, weight=holds, values=[(0, 100)], flags=[ExtraFlag.SHEATH]))
     for _ in range(swords):
         obj_to_obj(g, _obj(g, 301), obj)
     obj_to_char(g, obj, att)
@@ -533,7 +532,7 @@ def sheath(g: GameWorld, att: char_data, holds: int, swords: int) -> obj_data:
 
 
 def flask(g: GameWorld, att: char_data, liquid: int = LIQ_WATER, full: int = 10, capacity: int = 10,
-          flags: list[extra_flag] | None = None, poison: int = 0, name: str = "flask") -> obj_data:  # fmt: skip
+          flags: list[ExtraFlag] | None = None, poison: int = 0, name: str = "flask") -> obj_data:  # fmt: skip
     """drink: a flask of this liquid, so full of so much."""
     values = [(0, capacity), (1, full), (2, liquid), (3, poison)]
     return carry(g, att, made(name=name, type=ITEM_DRINKCON, weight=12, values=values, flags=list(flags or [])))
@@ -557,14 +556,14 @@ def wellspring(g: GameWorld, att: char_data, drained_all: bool = True, deep: boo
         decCurKI(g, att, 1, 0)
 
 
-def bread(g: GameWorld, att: char_data, food: int = 10, flags: list[extra_flag] | None = None, poison: int = 0,
+def bread(g: GameWorld, att: char_data, food: int = 10, flags: list[ExtraFlag] | None = None, poison: int = 0,
           type_: int = ITEM_FOOD, weight: int = 2) -> obj_data:  # fmt: skip
     """eat: food, so nourishing."""
     values = [(0, food), (1, 10), (2, 5), (3, poison), (6, 10)]
     return carry(g, att, made(name="bread", type=type_, weight=weight, values=values, flags=list(flags or [])))
 
 
-def wearable(g: GameWorld, att: char_data, name: str, wear: wear_flag, flags: list[extra_flag] | None = None,
+def wearable(g: GameWorld, att: char_data, name: str, wear: WearFlag, flags: list[ExtraFlag] | None = None,
              level: int = 0, type_: int = -1) -> obj_data:  # fmt: skip
     """wear: something that goes there."""
     from dbat.entities.relocate import obj_to_char
@@ -575,9 +574,9 @@ def wearable(g: GameWorld, att: char_data, name: str, wear: wear_flag, flags: li
     return obj
 
 
-_WARDROBE = (wear_flag.finger, wear_flag.neck, wear_flag.body, wear_flag.head, wear_flag.legs, wear_flag.feet,
-             wear_flag.hands, wear_flag.arms, wear_flag.shield, wear_flag.about, wear_flag.waist, wear_flag.wrist,
-             wear_flag.hold, wear_flag.pack, wear_flag.ear, wear_flag.sh, wear_flag.eye)  # fmt: skip
+_WARDROBE = (WearFlag.FINGER, WearFlag.NECK, WearFlag.BODY, WearFlag.HEAD, WearFlag.LEGS, WearFlag.FEET,
+             WearFlag.HANDS, WearFlag.ARMS, WearFlag.SHIELD, WearFlag.ABOUT, WearFlag.WAIST, WearFlag.WRIST,
+             WearFlag.HOLD, WearFlag.PACK, WearFlag.EAR, WearFlag.SH, WearFlag.EYE)  # fmt: skip
 
 
 def wardrobe(g: GameWorld, att: char_data) -> None:
@@ -610,7 +609,7 @@ def limbs_hurt(victim: char_data, right_arm: int = 95) -> None:
     victim.limb_condition[3] = 95
 
 
-def token(g: GameWorld, att: char_data, stat: int = APPLY_STR, flag: extra_flag | None = extra_flag.token) -> obj_data:
+def token(g: GameWorld, att: char_data, stat: int = APPLY_STR, flag: ExtraFlag | None = ExtraFlag.TOKEN) -> obj_data:
     """... a token of this stat, flagged as asked."""
     from dbat.entities.object_utils import obj_extra_set
 
@@ -622,12 +621,12 @@ def token(g: GameWorld, att: char_data, stat: int = APPLY_STR, flag: extra_flag 
     return obj
 
 
-def ring(g: GameWorld, att: char_data, slots: list[extra_flag], stats: list[int] | None = None) -> obj_data:
+def ring(g: GameWorld, att: char_data, slots: list[ExtraFlag], stats: list[int] | None = None) -> obj_data:
     """... a ring with slots so, and its affects at these locations."""
     from dbat.entities.object_utils import obj_extra_set
 
     obj = kit.holding(g, att, "ring")
-    obj.wear_flags.set(wear_flag.finger, True)
+    obj.wear_flags = obj.wear_flags.with_flag(WearFlag.FINGER, True)
     for slot in slots:
         obj_extra_set(obj, slot, True)
     for i, stat in enumerate(stats or []):
@@ -666,19 +665,19 @@ def silk(g: GameWorld, att: char_data, vnum: obj_vnum = obj_vnum(16703), forged:
     obj = read_object(g, vnum)
     assert obj is not None
     if forged:
-        obj_extra_set(obj, extra_flag.forged, True)
+        obj_extra_set(obj, ExtraFlag.FORGED, True)
     obj_to_char(g, obj, att)
     return obj
 
 
 def angler(g: GameWorld, att: char_data, bait: int = 5, fresh: bool = True,
-           planet: room_flag | None = room_flag.earth) -> obj_data:  # fmt: skip
+           planet: RoomFlag | None = RoomFlag.EARTH) -> obj_data:  # fmt: skip
     """... fishing at the arena, of this water, with a pole baited so."""
     from dbat.entities.room_utils import room_set_flag
 
-    room_set_flag(g, ARENA, room_flag.fishing, True)
+    room_set_flag(g, ARENA, RoomFlag.FISHING, True)
     if fresh:
-        room_set_flag(g, ARENA, room_flag.fishfresh, True)
+        room_set_flag(g, ARENA, RoomFlag.FISHFRESH, True)
     if planet is not None:
         room_set_flag(g, ARENA, planet, True)
     pole = kit.wearing(g, att, "pole", WEAR_WIELD2, ITEM_FISHPOLE)
@@ -689,10 +688,10 @@ def angler(g: GameWorld, att: char_data, bait: int = 5, fresh: bool = True,
 
 def fishing(g: GameWorld, att: char_data, state: int, distance: int, accuracy: int = 50) -> None:
     """... cast already, the fish so, and a pulse of fishing played."""
-    from dbat.consts import player_flag
+    from dbat.consts import PlayerFlag
     from dbat.entities.character_utils import char_plr_set
 
-    char_plr_set(att, player_flag.fishing, True)
+    char_plr_set(att, PlayerFlag.FISHING, True)
     att.fishstate = state
     att.accuracy_mod = distance
     att.accuracy = accuracy
@@ -736,7 +735,7 @@ def ruby_ready(g: GameWorld, att: char_data, hot: bool = False) -> None:
     room_set_geffect(g, ARENA, 3)
     ruby = kit.holding_as(g, att, "ruby", obj_vnum(6600))
     if hot:
-        obj_extra_set(ruby, extra_flag.hot, True)
+        obj_extra_set(ruby, ExtraFlag.HOT, True)
 
 
 def tsuna(g: GameWorld, att: char_data, style: int = 100) -> None:
@@ -765,7 +764,7 @@ def ashes(g: GameWorld, att: char_data) -> None:
 # ---- movement (act.movement.cpp's) ---------------------------------------------------------------------------------
 
 
-def door_south(g: GameWorld, flags: flag_set[exit_flag], keyword: str = "door", key: int = -1,
+def door_south(g: GameWorld, flags: ExitFlag, keyword: str = "door", key: int = -1,
                back: bool = True) -> room_direction_data:  # fmt: skip
     """... the way south, to room 300, a door of these flags (and the way back too), named so, opened by this
     key."""
@@ -773,13 +772,13 @@ def door_south(g: GameWorld, flags: flag_set[exit_flag], keyword: str = "door", 
 
     exit_ = room_get_dir_option(g, ARENA, SOUTH)
     assert exit_ is not None
-    exit_.exit_info = flags.copy()
+    exit_.exit_info = flags
     exit_.keyword = keyword
     exit_.key = vnum_or_none(obj_vnum, key)
     if back:
         other = room_direction_data()
         other.to_room = ARENA
-        other.exit_info = flags.copy()
+        other.exit_info = flags
         other.keyword = "gate"
         room_set_dir_option(g, room_vnum(300), NORTH, other)
     return exit_
@@ -847,7 +846,7 @@ def focused(ch: char_data, focus: int = 50) -> None:
 def flying(ch: char_data, altitude: int = 1) -> None:
     from dbat.entities.character_utils import char_aff_set
 
-    char_aff_set(ch, aff_flag.flying, True)
+    char_aff_set(ch, AffFlag.FLYING, True)
     ch.altitude = altitude
 
 
@@ -868,8 +867,8 @@ def ship_at(g: GameWorld, att: char_data, vnum: obj_vnum, aboard: bool, in_space
     from dbat.entities.relocate import obj_to_room
     from dbat.entities.room_utils import room_set_flag
 
-    flags = (kit.cont_value(container_flag.closeable) | (kit.cont_value(container_flag.closed) if closed else 0)
-             | (kit.cont_value(container_flag.locked) if locked else 0))  # fmt: skip
+    flags = (kit.cont_value(ContainerFlag.CLOSEABLE) | (kit.cont_value(ContainerFlag.CLOSED) if closed else 0)
+             | (kit.cont_value(ContainerFlag.LOCKED) if locked else 0))  # fmt: skip
     kit.room_stock(g, room_vnum(81))
     thing_named(g, "ship", ITEM_VEHICLE, [(VAL_PORTAL_DEST, 81), (VAL_CONTAINER_FLAGS, flags), (VAL_KEY_KEYCODE, 1)],
                 vnum)  # fmt: skip
@@ -883,7 +882,7 @@ def ship_at(g: GameWorld, att: char_data, vnum: obj_vnum, aboard: bool, in_space
         kit.renumber(g, hatch, obj_vnum(vnum.value + 1))
     obj_to_room(g, hatch, room_vnum(81))
     if in_space:
-        room_set_flag(g, ARENA, room_flag.space, True)
+        room_set_flag(g, ARENA, RoomFlag.SPACE, True)
     if aboard:
         kit.moved(g, att, room_vnum(81))
 
@@ -987,7 +986,7 @@ def one_of_a_kind(g: GameWorld, att: char_data) -> obj_data:
     obj.name = "head"
     obj.short_description = "a bloody head"
     obj.type_flag = ITEM_OTHER
-    obj.wear_flags.set(wear_flag.take, True)
+    obj.wear_flags = obj.wear_flags.with_flag(WearFlag.TAKE, True)
     add_unique_id(g, obj)
     obj_to_char(g, obj, att)
     return obj
@@ -1012,13 +1011,13 @@ def the_dummy(g: GameWorld) -> char_data | None:
     return _dummy_here(g)
 
 
-def flag_zone(g: GameWorld, room: room_vnum, flag: zone_flag) -> None:
+def flag_zone(g: GameWorld, room: room_vnum, flag: ZoneFlag) -> None:
     from dbat.entities.room_utils import room_of
 
     r = room_of(g, room)
     zone = r.zone if r is not None else None
     assert zone is not None
-    zone.zone_flags.set(flag, True)
+    zone.zone_flags = zone.zone_flags.with_flag(flag, True)
 
 
 def key_exit(g: GameWorld, key: int) -> None:
@@ -1061,7 +1060,7 @@ def four_slot_account(g: GameWorld) -> None:
 def deleted_in_slot(g: GameWorld) -> None:
     """The account's first slot holds Gonechar, whose player file is marked deleted (as one deleted with the fast wipe
     off leaves it)."""
-    from dbat.consts import CLASS_ROSHI, RACE_HUMAN, player_flag
+    from dbat.consts import CLASS_ROSHI, RACE_HUMAN, PlayerFlag
     from dbat.db.players.index import create_entry, save_player_index
     from dbat.db.players.pfile import save_char
     from dbat.entities.character_utils import char_plr_set
@@ -1077,7 +1076,7 @@ def deleted_in_slot(g: GameWorld) -> None:
     pc.chclass = CLASS_ROSHI
     pc.pfilepos = create_entry(g, pc.name)
     init_char(g, pc)
-    char_plr_set(pc, player_flag.deleted, True)
+    char_plr_set(pc, PlayerFlag.DELETED, True)
     save_char(g, pc)
     save_player_index(g)
     free_char(g, pc)
@@ -1213,10 +1212,10 @@ def droid_only(g: GameWorld, ch: char_data) -> None:
 
 def remodelable(g: GameWorld, ch: char_data) -> None:
     """In a room that can be remodeled"""
-    from dbat.consts import room_flag
+    from dbat.consts import RoomFlag
     from dbat.entities.room_utils import room_set_flag
 
-    room_set_flag(g, ch.in_room, room_flag.canremodel, True)
+    room_set_flag(g, ch.in_room, RoomFlag.CANREMODEL, True)
 
 
 def with_droid(g: GameWorld, ch: char_data) -> None:

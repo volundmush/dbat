@@ -152,9 +152,9 @@ def _read_object(g: GameWorld, reader: text_reader, vnum: obj_vnum) -> None:
             f"got '{line or ''}'"
         )
     for i in range(4):
-        obj.extra_flags.set_word(i, ascii_flags(flags[i], 0, "asciiflag_conv"))
-        obj.wear_flags.set_word(i, ascii_flags(flags[i + 4], 0, "asciiflag_conv"))
-        obj.bitvector.set_word(i, ascii_flags(flags[i + 8], 0, "asciiflag_conv"))
+        obj.extra_flags = obj.extra_flags.with_word(i, ascii_flags(flags[i], 0, "asciiflag_conv"))
+        obj.wear_flags = obj.wear_flags.with_word(i, ascii_flags(flags[i + 4], 0, "asciiflag_conv"))
+        obj.bitvector = obj.bitvector.with_word(i, ascii_flags(flags[i + 8], 0, "asciiflag_conv"))
     obj.type_flag = type_
 
     # its values: as many as the line has, which may be none (quirk)

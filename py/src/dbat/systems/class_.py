@@ -74,11 +74,11 @@ from dbat.consts import (
     SKILL_TELEPATHY,
     SKILL_THROW,
     THIRST,
-    aff_flag,
+    AffFlag,
+    ExtraFlag,
+    PlayerFlag,
+    PrefFlag,
     class_names,
-    extra_flag,
-    player_flag,
-    pref_flag,
 )
 from dbat.entities.accessors import (
     char_get_ability_trains,
@@ -210,73 +210,73 @@ def max_age(ch: char_data) -> int:
 
 def invalid_class(ch: char_data, obj: obj_data) -> bool:
     """Whether obj is barred to ch's class, by its anti- and only- flags."""
-    if obj.extra_flags.test(extra_flag.anti_wizard) and char_is_roshi(ch):
+    if ExtraFlag.ANTI_WIZARD in obj.extra_flags and char_is_roshi(ch):
         return True
-    if obj.extra_flags.test(extra_flag.anti_cleric) and char_is_piccolo(ch):
+    if ExtraFlag.ANTI_CLERIC in obj.extra_flags and char_is_piccolo(ch):
         return True
-    if obj.extra_flags.test(extra_flag.anti_fighter) and char_is_nail(ch):
+    if ExtraFlag.ANTI_FIGHTER in obj.extra_flags and char_is_nail(ch):
         return True
-    if obj.extra_flags.test(extra_flag.anti_rogue) and char_is_krane(ch):
+    if ExtraFlag.ANTI_ROGUE in obj.extra_flags and char_is_krane(ch):
         return True
-    if obj.extra_flags.test(extra_flag.anti_monk) and char_is_bardock(ch):
+    if ExtraFlag.ANTI_MONK in obj.extra_flags and char_is_bardock(ch):
         return True
-    if obj.extra_flags.test(extra_flag.only_monk) and not char_is_bardock(ch):
+    if ExtraFlag.ONLY_MONK in obj.extra_flags and not char_is_bardock(ch):
         return True
-    if obj.extra_flags.test(extra_flag.only_wizard) and not char_is_roshi(ch):
+    if ExtraFlag.ONLY_WIZARD in obj.extra_flags and not char_is_roshi(ch):
         return True
-    if obj.extra_flags.test(extra_flag.only_jinto) and not char_is_jinto(ch):
+    if ExtraFlag.ONLY_JINTO in obj.extra_flags and not char_is_jinto(ch):
         return True
-    if obj.extra_flags.test(extra_flag.only_cleric) and not char_is_piccolo(ch):
+    if ExtraFlag.ONLY_CLERIC in obj.extra_flags and not char_is_piccolo(ch):
         return True
-    if obj.extra_flags.test(extra_flag.only_rogue) and not char_is_krane(ch):
+    if ExtraFlag.ONLY_ROGUE in obj.extra_flags and not char_is_krane(ch):
         return True
-    if obj.extra_flags.test(extra_flag.anti_assassin) and not char_is_kurzak(ch):
+    if ExtraFlag.ANTI_ASSASSIN in obj.extra_flags and not char_is_kurzak(ch):
         return True
-    if obj.extra_flags.test(extra_flag.only_fighter) and not char_is_nail(ch):
+    if ExtraFlag.ONLY_FIGHTER in obj.extra_flags and not char_is_nail(ch):
         return True
-    if obj.extra_flags.test(extra_flag.only_paladin) and not char_is_ginyu(ch):
+    if ExtraFlag.ONLY_PALADIN in obj.extra_flags and not char_is_ginyu(ch):
         return True
-    if obj.extra_flags.test(extra_flag.anti_wizard) and char_is_roshi(ch):
+    if ExtraFlag.ANTI_WIZARD in obj.extra_flags and char_is_roshi(ch):
         return True
-    if obj.extra_flags.test(extra_flag.anti_paladin) and char_is_ginyu(ch):
+    if ExtraFlag.ANTI_PALADIN in obj.extra_flags and char_is_ginyu(ch):
         return True
-    if obj.extra_flags.test(extra_flag.anti_barbarian) and char_is_kabito(ch):
+    if ExtraFlag.ANTI_BARBARIAN in obj.extra_flags and char_is_kabito(ch):
         return True
-    if obj.extra_flags.test(extra_flag.anti_bard) and char_is_andsix(ch):
+    if ExtraFlag.ANTI_BARD in obj.extra_flags and char_is_andsix(ch):
         return True
-    if obj.extra_flags.test(extra_flag.only_bard) and not char_is_andsix(ch):
+    if ExtraFlag.ONLY_BARD in obj.extra_flags and not char_is_andsix(ch):
         return True
-    if obj.extra_flags.test(extra_flag.anti_ranger) and char_is_dabura(ch):
+    if ExtraFlag.ANTI_RANGER in obj.extra_flags and char_is_dabura(ch):
         return True
-    if obj.extra_flags.test(extra_flag.anti_druid) and char_is_tapion(ch):
+    if ExtraFlag.ANTI_DRUID in obj.extra_flags and char_is_tapion(ch):
         return True
-    if obj.extra_flags.test(extra_flag.anti_arcane_archer) and char_is_jinto(ch):
+    if ExtraFlag.ANTI_ARCANE_ARCHER in obj.extra_flags and char_is_jinto(ch):
         return True
-    if obj.extra_flags.test(extra_flag.anti_arcane_trickster) and char_is_tsuna(ch):
+    if ExtraFlag.ANTI_ARCANE_TRICKSTER in obj.extra_flags and char_is_tsuna(ch):
         return True
-    if obj.extra_flags.test(extra_flag.anti_archmage) and char_is_kurzak(ch):
+    if ExtraFlag.ANTI_ARCHMAGE in obj.extra_flags and char_is_kurzak(ch):
         return True
-    if obj.extra_flags.test(extra_flag.anti_blackguard) and char_is_blackguard(ch):
+    if ExtraFlag.ANTI_BLACKGUARD in obj.extra_flags and char_is_blackguard(ch):
         return True
-    if obj.extra_flags.test(extra_flag.anti_dragon_disciple) and char_is_dragon_disciple(ch):
+    if ExtraFlag.ANTI_DRAGON_DISCIPLE in obj.extra_flags and char_is_dragon_disciple(ch):
         return True
-    if obj.extra_flags.test(extra_flag.anti_duelist) and char_is_duelist(ch):
+    if ExtraFlag.ANTI_DUELIST in obj.extra_flags and char_is_duelist(ch):
         return True
-    if obj.extra_flags.test(extra_flag.anti_dwarven_defender) and char_is_dwarven_defender(ch):
+    if ExtraFlag.ANTI_DWARVEN_DEFENDER in obj.extra_flags and char_is_dwarven_defender(ch):
         return True
-    if obj.extra_flags.test(extra_flag.anti_eldritch_knight) and char_is_eldritch_knight(ch):
+    if ExtraFlag.ANTI_ELDRITCH_KNIGHT in obj.extra_flags and char_is_eldritch_knight(ch):
         return True
-    if obj.extra_flags.test(extra_flag.anti_hierophant) and char_is_hierophant(ch):
+    if ExtraFlag.ANTI_HIEROPHANT in obj.extra_flags and char_is_hierophant(ch):
         return True
-    if obj.extra_flags.test(extra_flag.anti_horizon_walker) and char_is_horizon_walker(ch):
+    if ExtraFlag.ANTI_HORIZON_WALKER in obj.extra_flags and char_is_horizon_walker(ch):
         return True
-    if obj.extra_flags.test(extra_flag.anti_loremaster) and char_is_loremaster(ch):
+    if ExtraFlag.ANTI_LOREMASTER in obj.extra_flags and char_is_loremaster(ch):
         return True
-    if obj.extra_flags.test(extra_flag.anti_mystic_theurge) and char_is_mystic_theurge(ch):
+    if ExtraFlag.ANTI_MYSTIC_THEURGE in obj.extra_flags and char_is_mystic_theurge(ch):
         return True
-    if obj.extra_flags.test(extra_flag.anti_shadowdancer) and char_is_shadowdancer(ch):
+    if ExtraFlag.ANTI_SHADOWDANCER in obj.extra_flags and char_is_shadowdancer(ch):
         return True
-    return obj.extra_flags.test(extra_flag.anti_thaumaturgist) and char_is_thaumaturgist(ch)
+    return ExtraFlag.ANTI_THAUMATURGIST in obj.extra_flags and char_is_thaumaturgist(ch)
 
 
 def ability_mod_value(abil: int) -> int:
@@ -340,11 +340,11 @@ def do_start(g: GameWorld, ch: char_data) -> None:
         for c, v in ((THIRST, 48), (HUNGER, 48), (DRUNK, 0)):
             char_set_conditions(g, ch, c, v)
 
-    for f in (pref_flag.autoexit, pref_flag.hints, pref_flag.nomusic, pref_flag.disphp):
+    for f in (PrefFlag.AUTOEXIT, PrefFlag.HINTS, PrefFlag.NOMUSIC, PrefFlag.DISPHP):
         char_prf_set(g, ch, f, True)
     for limb in range(4):
         char_set_limb_condition(ch, limb, 100)
-    char_plr_set(ch, player_flag.head, True)
+    char_plr_set(ch, PlayerFlag.HEAD, True)
 
     char_set_skill_slots(ch, 30)
     slots = {RACE_HUMAN: 1, RACE_SAIYAN: -1, RACE_TRUFFLE: 2, RACE_HALFBREED: 1, RACE_MAJIN: -1, RACE_KAI: 4}
@@ -358,27 +358,27 @@ def do_start(g: GameWorld, ch: char_data) -> None:
         char_set_skill_slots(ch, char_get_skill_slots(ch) - 5)
 
     if ch.race == RACE_SAIYAN or (ch.race == RACE_HALFBREED and char_get_racial_pref(ch) != 1):
-        char_plr_set(ch, player_flag.stail, True)
+        char_plr_set(ch, PlayerFlag.STAIL, True)
     if ch.race in (RACE_ICER, RACE_BIO):
-        char_plr_set(ch, player_flag.tail, True)
+        char_plr_set(ch, PlayerFlag.TAIL, True)
     if ch.race == RACE_MAJIN:
         char_set_absorbs(ch, 0)
         char_set_ingestLearned(ch, 0)
     if ch.race == RACE_BIO:
         char_set_absorbs(ch, 3)
-    for f in (pref_flag.vieworder, pref_flag.dispmove, pref_flag.dispki, pref_flag.dispexp, pref_flag.disptnl):
+    for f in (PrefFlag.VIEWORDER, PrefFlag.DISPMOVE, PrefFlag.DISPKI, PrefFlag.DISPEXP, PrefFlag.DISPTNL):
         char_prf_set(g, ch, f, True)
 
-    if not char_plr_flagged(ch, player_flag.forget):
+    if not char_plr_flagged(ch, PlayerFlag.FORGET):
         _choice_skills(g, ch)  # End CC skills
     else:
-        char_plr_set(ch, player_flag.forget, False)
+        char_plr_set(ch, PlayerFlag.FORGET, False)
 
     if char_is_kai(ch) or char_is_kanassan(ch):
         char_set_skills_base(ch, SKILL_TELEPATHY, rand_number(g, 15, 30))
     if char_is_majin(ch) or char_is_namek(ch) or char_is_bio(ch):
         char_set_skills_base(ch, SKILL_REGENERATE, rand_number(g, 10, 16))
-    if char_is_android(ch) and char_plr_flagged(ch, player_flag.absorb):
+    if char_is_android(ch) and char_plr_flagged(ch, PlayerFlag.ABSORB):
         char_set_skills_base(ch, SKILL_ABSORB, rand_number(g, 25, 35))
     if char_is_bio(ch):
         char_set_skills_base(ch, SKILL_ABSORB, rand_number(g, 15, 25))
@@ -402,7 +402,7 @@ def do_start(g: GameWorld, ch: char_data) -> None:
         char_set_gold(ch, dice(g, 3, 6) * 10)
 
     if ch.race == RACE_ANDROID:  # (every race speaks the common tongue)
-        char_aff_set(ch, aff_flag.infravision, True)
+        char_aff_set(ch, AffFlag.INFRAVISION, True)
     char_set_skills_base(ch, SKILL_LANG_COMMON, 1)
     char_set_speaking(ch, SKILL_LANG_COMMON)
     char_set_lifeperc(ch, 75)
@@ -430,7 +430,7 @@ def do_start(g: GameWorld, ch: char_data) -> None:
     char_set_baseki(ch, max(getBaseKI(ch), 100))
     char_set_basest(ch, max(getBaseST(ch), 100))
 
-    if char_is_android(ch) and char_plr_flagged(ch, player_flag.sensem):
+    if char_is_android(ch) and char_plr_flagged(ch, PlayerFlag.SENSEM):
         char_set_skills_base(ch, SKILL_SENSE, 100)
         gainBasePL(ch, rand_number(g, 400, 500), False)
         gainBaseST(ch, rand_number(g, 400, 500), False)
@@ -443,10 +443,10 @@ def do_start(g: GameWorld, ch: char_data) -> None:
     char_set_transclass(ch, rand_number(g, 1, 3))
 
     if g.config_info.operation.siteok_everyone:
-        char_plr_set(ch, player_flag.siteok, True)
+        char_plr_set(ch, PlayerFlag.SITEOK, True)
 
     if ch.race == RACE_SAIYAN and rand_number(g, 1, 100) >= 95:
-        char_plr_set(ch, player_flag.lssj, True)
+        char_plr_set(ch, PlayerFlag.LSSJ, True)
         assert ch.desc is not None
         write_to_output(g, ch.desc, "@GYou were one of the few born a Legendary Super Saiyan!@n\r\n")
     restoreVitals(ch, True)
@@ -586,8 +586,8 @@ def advance_level(g: GameWorld, ch: char_data, whichclass: int) -> None:
         char_set_baseki(ch, max(getBaseKI(ch), 250))
         char_set_basest(ch, max(getBaseST(ch), 250))
         add_prac = 5
-        if char_plr_flagged(ch, player_flag.skillp):
-            char_plr_set(ch, player_flag.skillp, False)
+        if char_plr_flagged(ch, PlayerFlag.SKILLP):
+            char_plr_set(ch, PlayerFlag.SKILLP, False)
             add_prac *= 5
         else:
             add_prac *= 2
@@ -617,7 +617,7 @@ def advance_level(g: GameWorld, ch: char_data, whichclass: int) -> None:
     if ch.admlevel >= ADMLVL_IMMORT:
         for i in range(3):
             char_set_conditions(g, ch, i, -1)
-        char_prf_set(g, ch, pref_flag.holylight, True)
+        char_prf_set(g, ch, PrefFlag.HOLYLIGHT, True)
 
     buf = str_format(
         "@D[@YGain@D: @RPl@D(@G{}@D) @gSt@D(@G{}@D) @CKi@D(@G{}@D) @bPS@D(@G{}@D)]",

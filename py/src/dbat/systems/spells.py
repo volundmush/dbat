@@ -50,21 +50,20 @@ from dbat.consts import (
     VAL_WAND_SPELL,
     VAL_WEAPON_DAMDICE,
     VAL_WEAPON_DAMSIZE,
+    AffFlag,
+    ExtraFlag,
+    MobFlag,
+    PlayerFlag,
+    PrefFlag,
+    RoomFlag,
+    SkillFlag,
+    SkillKind,
+    ZoneFlag,
     act_to,
-    aff_flag,
     apply_types,
-    extra_flag,
     item_types,
-    mob_flag,
-    player_flag,
     portal_object,
-    pref_flag,
-    room_flag,
-    skill_flag,
-    skill_kind,
-    zone_flag,
 )
-from dbat.flag_set import flag_names
 from dbat.name_table import type_name
 from dbat.structs import GameWorld, affected_type, char_data, obj_data
 from dbat.util.asserts import nn
@@ -164,7 +163,7 @@ def roll_skill(g: GameWorld, ch: char_data, snum: int) -> int:
             if char_is_mutant(ch) and (ch.genome[0] == 4 or ch.genome[1] == 4):
                 skval += 5
         elif snum == SKILL_HIDE:
-            if char_aff_flagged(ch, aff_flag.liquefied):
+            if char_aff_flagged(ch, AffFlag.LIQUEFIED):
                 skval += 5
             elif char_is_mutant(ch) and (ch.genome[0] == 5 or ch.genome[1] == 5):
                 skval += 10
@@ -180,27 +179,27 @@ def roll_skill(g: GameWorld, ch: char_data, snum: int) -> int:
     if snum < 0 or snum >= SKILL_TABLE_SIZE:
         return 0
     info = g.spell_info[snum]
-    if info.skilltype.test(skill_kind.spell):
+    if SkillKind.SPELL in info.skilltype:
         roll = 0
         for i in range(NUM_CLASSES):
             if char_get_class_ranks(ch, i) and info.min_level[i] < char_get_class_ranks(ch, i):
                 roll += char_get_class_ranks(ch, i)
         return roll + rand_number(g, 1, 20)
-    if info.skilltype.test(skill_kind.skill):
-        if not skval and info.flags.test(skill_flag.needtrain):
+    if SkillKind.SKILL in info.skilltype:
+        if not skval and SkillFlag.NEEDTRAIN in info.flags:
             return -1
         roll = skval
-        if info.flags.test(skill_flag.strmod):
+        if SkillFlag.STRMOD in info.flags:
             roll += ability_mod_value(ch.aff_abils.str)
-        if info.flags.test(skill_flag.dexmod):
+        if SkillFlag.DEXMOD in info.flags:
             roll += dex_mod_capped(ch)
-        if info.flags.test(skill_flag.conmod):
+        if SkillFlag.CONMOD in info.flags:
             roll += ability_mod_value(ch.aff_abils.con)
-        if info.flags.test(skill_flag.intmod):
+        if SkillFlag.INTMOD in info.flags:
             roll += ability_mod_value(ch.aff_abils.intel)
-        if info.flags.test(skill_flag.wismod):
+        if SkillFlag.WISMOD in info.flags:
             roll += ability_mod_value(ch.aff_abils.wis)
-        if info.flags.test(skill_flag.chamod):
+        if SkillFlag.CHAMOD in info.flags:
             roll += ability_mod_value(ch.aff_abils.cha)
         return roll + rand_number(g, 1, 20)
     mud_log("Trying to roll uncategorized skill/spell #{:d} for {}", snum, char_get_name(ch))
@@ -265,7 +264,7 @@ def spell_teleport(
         to_room = g.rooms.nth(rand_number(g, 0, len(g.rooms) - 1))
         # quirk: reads room_flag.house alone, meant room_flag.private_, room_flag.death or room_flag.godroom: their
         # numbers or-ed as bits, 9 | 1 | 10 is 11, so teleport may land in a death trap
-        if not room_flagged(g, to_room, room_flag.house):
+        if not room_flagged(g, to_room, RoomFlag.HOUSE):
             break
     act(g, "$n slowly fades out of existence and is gone.", False, victim, None, None, act_target(act_to.room))
     char_from_room(g, victim)
@@ -287,7 +286,7 @@ def spell_summon(
         return
 
     if not g.config_info.play.pk_allowed:
-        if char_mob_flagged(victim, mob_flag.aggressive):
+        if char_mob_flagged(victim, MobFlag.AGGRESSIVE):
             act(g, "As the words escape your lips and $N travels\r\n"
                 "through time and space towards you, you realize that $E is\r\n"
                 "aggressive and might harm you, so you wisely send $M back.",
@@ -295,8 +294,8 @@ def spell_summon(
             return
         if (
             not char_is_npc(victim)
-            and not char_prf_flagged(g, victim, pref_flag.summonable)
-            and not char_plr_flagged(victim, player_flag.killer)
+            and not char_prf_flagged(g, victim, PrefFlag.SUMMONABLE)
+            and not char_plr_flagged(victim, PlayerFlag.KILLER)
         ):
             send_to_char(g, victim, str_format(
                 "{} just tried to summon you to: {}.\r\n{} failed because you have summon protection on.\r\nType "
@@ -309,7 +308,7 @@ def spell_summon(
                    char_get_name(victim), room_get_name(g, char_get_in_room(ch))))  # fmt: skip
             return
 
-    if char_mob_flagged(victim, mob_flag.nosummon) or (
+    if char_mob_flagged(victim, MobFlag.NOSUMMON) or (
         char_is_npc(victim) and mag_newsaves(ch, victim, SPELL_SUMMON, level, char_get_aff_abils_intel(ch))
     ):
         send_to_char(g, ch, SUMMON_FAIL)
@@ -368,15 +367,15 @@ def spell_charm(
 
     if victim is ch:
         send_to_char(g, ch, "You like yourself even better!\r\n")
-    elif not char_is_npc(victim) and not char_prf_flagged(g, victim, pref_flag.summonable):
+    elif not char_is_npc(victim) and not char_prf_flagged(g, victim, PrefFlag.SUMMONABLE):
         send_to_char(g, ch, "You fail because SUMMON protection is on!\r\n")
-    elif char_aff_flagged(victim, aff_flag.sanctuary):
+    elif char_aff_flagged(victim, AffFlag.SANCTUARY):
         send_to_char(g, ch, "Your victim is protected by sanctuary!\r\n")
-    elif char_mob_flagged(victim, mob_flag.nocharm):
+    elif char_mob_flagged(victim, MobFlag.NOCHARM):
         send_to_char(g, ch, "Your victim resists!\r\n")
-    elif char_aff_flagged(ch, aff_flag.charm):
+    elif char_aff_flagged(ch, AffFlag.CHARM):
         send_to_char(g, ch, "You can't have any followers of your own!\r\n")
-    elif char_aff_flagged(victim, aff_flag.charm) or level < char_get_level(victim):
+    elif char_aff_flagged(victim, AffFlag.CHARM) or level < char_get_level(victim):
         send_to_char(g, ch, "You fail.\r\n")
     # player charming another player - no legal reason for this
     elif not g.config_info.play.pk_allowed and not char_is_npc(victim):
@@ -402,12 +401,12 @@ def spell_charm(
             af.duration = af.duration // char_get_aff_abils_intel(victim)
         af.modifier = 0
         af.location = 0
-        af.bitvector = aff_flag.charm
+        af.bitvector = AffFlag.CHARM
         affect_to_char(g, victim, af)
 
         act(g, "Isn't $n just such a nice fellow?", False, ch, None, victim, act_target(act_to.vict))
         if char_is_npc(victim):
-            char_mob_set(victim, mob_flag.spec, False)
+            char_mob_set(victim, MobFlag.SPEC, False)
 
 
 def spell_identify(
@@ -421,10 +420,10 @@ def spell_identify(
                                    obj_get_short_description(obj), bitbuf))  # fmt: skip
 
     # quirk: tested the affects array's address, which is never null, so this always shows
-    bitbuf = flag_names(obj_get_bitvector(obj))
+    bitbuf = obj_get_bitvector(obj).label_list() or "None "
     send_to_char(g, ch, str_format("Item will give you following abilities:  {}\r\n", bitbuf))
 
-    bitbuf = flag_names(obj_get_extra_flags(obj))
+    bitbuf = obj_get_extra_flags(obj).label_list() or "None "
     send_to_char(g, ch, str_format("Item is: {}\r\n", bitbuf))
 
     send_to_char(g, ch, str_format("Weight: {:d}, Value: {:d}, Rent: {:d}, Min Level: {:d}\r\n", obj_get_weight(obj),
@@ -474,14 +473,14 @@ def spell_enchant_weapon(
     if obj is None:
         return
     # Either already enchanted or not a weapon.
-    if obj_get_type_flag(obj) != ITEM_WEAPON or obj_extra_flagged(obj, extra_flag.magic):
+    if obj_get_type_flag(obj) != ITEM_WEAPON or obj_extra_flagged(obj, ExtraFlag.MAGIC):
         return
     # Make sure no other affections.
     for i in range(MAX_OBJ_AFFECT):
         if obj.affected[i].location != APPLY_NONE:
             return
 
-    obj_extra_set(obj, extra_flag.magic, True)
+    obj_extra_set(obj, ExtraFlag.MAGIC, True)
     for i in range(MAX_OBJ_AFFECT):
         if obj.affected[i].location == APPLY_NONE:
             obj.affected[i].location = APPLY_ACCURACY
@@ -494,10 +493,10 @@ def spell_enchant_weapon(
             break
 
     if char_is_good(ch):
-        obj_extra_set(obj, extra_flag.anti_evil, True)
+        obj_extra_set(obj, ExtraFlag.ANTI_EVIL, True)
         act(g, "$p glows blue.", False, ch, obj, None, act_target(act_to.actor))
     elif char_is_evil(ch):
-        obj_extra_set(obj, extra_flag.anti_good, True)
+        obj_extra_set(obj, ExtraFlag.ANTI_GOOD, True)
         act(g, "$p glows red.", False, ch, obj, None, act_target(act_to.actor))
     else:
         act(g, "$p glows yellow.", False, ch, obj, None, act_target(act_to.actor))
@@ -508,11 +507,11 @@ def spell_detect_poison(
 ) -> None:
     if victim is not None:
         if victim is ch:
-            if char_aff_flagged(victim, aff_flag.poison):
+            if char_aff_flagged(victim, AffFlag.POISON):
                 send_to_char(g, ch, "You can sense poison in your blood.\r\n")
             else:
                 send_to_char(g, ch, "You feel healthy.\r\n")
-        elif char_aff_flagged(victim, aff_flag.poison):
+        elif char_aff_flagged(victim, AffFlag.POISON):
             act(g, "You sense that $E is poisoned.", False, ch, None, victim, act_target(act_to.actor))
         else:
             act(g, "You sense that $E is healthy.", False, ch, None, victim, act_target(act_to.actor))
@@ -536,13 +535,13 @@ def spell_portal(
         return
 
     zone = rm.zone
-    if not can_edit_zone(g, ch, zone) and zone_flagged(g, nn(zone), zone_flag.quest):
+    if not can_edit_zone(g, ch, zone) and zone_flagged(g, nn(zone), ZoneFlag.QUEST):
         send_to_char(g, ch, "That target is in a quest zone.\r\n")
         return
-    if zone_flagged(g, nn(zone), zone_flag.closed) and char_get_admlevel(ch) < ADMLVL_IMMORT:
+    if zone_flagged(g, nn(zone), ZoneFlag.CLOSED) and char_get_admlevel(ch) < ADMLVL_IMMORT:
         send_to_char(g, ch, "That target is in a closed zone.\r\n")
         return
-    if zone_flagged(g, nn(zone), zone_flag.noimmort) and char_get_admlevel(ch) < ADMLVL_GRGOD:
+    if zone_flagged(g, nn(zone), ZoneFlag.NOIMMORT) and char_get_admlevel(ch) < ADMLVL_GRGOD:
         send_to_char(g, ch, "That target is in a zone closed to all.\r\n")
         return
 

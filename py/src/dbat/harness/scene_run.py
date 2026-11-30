@@ -21,7 +21,7 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
-from dbat.flag_set import flag_family, flag_set
+from dbat.flags import GameFlag
 from dbat.harness.scenes import (
     Assign,
     Binary,
@@ -105,7 +105,7 @@ def to_value(v: Any) -> Any:
 def _integer(v: Any) -> int | None:
     if isinstance(v, bool):
         return int(v)
-    if isinstance(v, int) and not isinstance(v, flag_family):
+    if isinstance(v, int) and not isinstance(v, GameFlag):
         return v
     return None
 
@@ -124,7 +124,7 @@ def truth(v: Any, where: str) -> bool:
     n = _number(v)
     if n is not None:
         return n != 0
-    if isinstance(v, (str, list, RecordValue, Ranged, flag_family)):
+    if isinstance(v, (str, list, RecordValue, Ranged, GameFlag)):
         raise SceneError(f"{where}: {_describe(v)} is neither true nor false")
     return True  # one of the game's objects: a pointer that isn't null
 
@@ -142,13 +142,13 @@ def _equal(a: Any, b: Any, where: str) -> bool:
         return na == nb
     if isinstance(a, str) and isinstance(b, str):
         return a == b
-    if isinstance(a, flag_family) and isinstance(b, flag_family) and type(a) is type(b):
+    if isinstance(a, GameFlag) and isinstance(b, GameFlag) and type(a) is type(b):
         return a is b
     raise SceneError(f"{where}: can't compare {_describe(a)} and {_describe(b)}")
 
 
 def _is_object(v: Any) -> bool:
-    return not isinstance(v, (int, float, str, list, RecordValue, Ranged, flag_family))
+    return not isinstance(v, (int, float, str, list, RecordValue, Ranged, GameFlag))
 
 
 def as_list(v: Any) -> list[Any]:
@@ -177,7 +177,6 @@ def _namespace(fn: Callable[..., Any]) -> dict[str, Any]:
     for m in (consts, structs, vnums, typing, types):
         ns.update(vars(m))
     ns["owner_ptr"] = dg_db_scripts.owner_ptr
-    ns["flag_set"] = flag_set
     ns["Iterator"] = Iterator
     ns["Iterable"] = Iterable
     ns["Callable"] = Callable
@@ -231,8 +230,8 @@ def convert(v: Any, a: Any, where: str) -> Any:
     if a is bool:
         return truth(v, where) if not isinstance(v, bool) else v
     if a is int:
-        if isinstance(v, flag_family):
-            return int(v)
+        if isinstance(v, GameFlag):
+            return v.bit
         i = _integer(v)
         if i is None:
             if isinstance(v, float):
@@ -255,18 +254,12 @@ def convert(v: Any, a: Any, where: str) -> Any:
         if i is None:
             raise SceneError(f"{where}: a vnum was wanted, not {_describe(v)}")
         return a(i)
-    if isinstance(a, type) and issubclass(a, flag_family):
-        if not isinstance(v, a):
-            raise SceneError(f"{where}: a {a.__name__} was wanted, not {_describe(v)}")
-        return v
-    if origin is flag_set or a is flag_set:
-        family: Any = typing.get_args(a)[0] if typing.get_args(a) else None
-        flags = [v] if isinstance(v, flag_family) else as_list(v)
-        if family is None:
-            if not flags:
-                raise SceneError(f"{where}: an empty flag set of no known family")
-            family = type(flags[0])  # pyright: ignore[reportUnknownVariableType]
-        return flag_set(family, [convert(x, family, where) for x in flags])
+    if isinstance(a, type) and issubclass(a, GameFlag):  # one flag, or a list of them together
+        flags = [v] if not isinstance(v, list) else as_list(v)
+        for x in flags:
+            if not isinstance(x, a):
+                raise SceneError(f"{where}: a {a.__name__} was wanted, not {_describe(x)}")
+        return a.combine(flags)
     if origin is list or a is list:
         item = typing.get_args(a)[0] if typing.get_args(a) else Any
         items = [convert(x, item, where) for x in as_list(v)]
@@ -376,7 +369,7 @@ def _binary(e: Binary, f: Frame) -> Any:
     if op == "|":
 
         def flags(v: Any) -> list[Any]:
-            if isinstance(v, flag_family):
+            if isinstance(v, GameFlag):
                 return [v]
             if isinstance(v, list):
                 return list(v)  # pyright: ignore[reportUnknownArgumentType]
@@ -433,7 +426,7 @@ def eval_expr(e: Expr, f: Frame) -> Any:
     v = eval_expr(e.operand, f)
     if e.op == "!":
         return not truth(v, f.where)
-    if isinstance(v, bool) or not isinstance(v, (int, float)) or isinstance(v, flag_family):
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or isinstance(v, GameFlag):
         raise SceneError(f"{f.where}: can't negate {_describe(v)}")
     return -v
 

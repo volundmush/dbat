@@ -15,12 +15,12 @@ from dbat.consts import (
     NUM_OF_DIRS,
     NUM_WEARS,
     UID_CHAR,
+    AffFlag,
+    FindFlag,
+    PrefFlag,
+    WearFlag,
     act_to,
-    aff_flag,
     find_dots,
-    find_flag,
-    pref_flag,
-    wear_flag,
 )
 from dbat.dg.dg_find import can_wear_on_pos, find_eq_pos_script, get_char, get_obj, get_room
 from dbat.dg.errors import script_log
@@ -93,7 +93,7 @@ def _mob_cmd_allowed(g: GameWorld, ch: char_data, check_charm: bool) -> bool:
     if not mob_or_impl:
         send_to_char(g, ch, "Huh?!?\r\n")
         return False
-    return not (check_charm and char_aff_flagged(ch, aff_flag.charm))
+    return not (check_charm and char_aff_flagged(ch, AffFlag.CHARM))
 
 
 def _search(t: search_target) -> search_target:
@@ -107,7 +107,7 @@ def _first(s: str) -> str:
     return s[0] if s else "\0"
 
 
-def _victim(g: GameWorld, ch: char_data, t: search_target, where: find_flag | None = None) -> char_data | None:
+def _victim(g: GameWorld, ch: char_data, t: search_target, where: FindFlag | None = None) -> char_data | None:
     """By UID, or as ch sees them in the room (or where)."""
     if _first(t.name) == _UID:
         return get_char(g, t.name)
@@ -182,7 +182,7 @@ def do_mkill(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if victim is ch:
         _mob_log(g, ch, "mkill: victim is self")
         return
-    if not char_is_npc(victim) and char_prf_flagged(g, victim, pref_flag.nohassle):
+    if not char_is_npc(victim) and char_prf_flagged(g, victim, PrefFlag.NOHASSLE):
         _mob_log(g, ch, "mkill: target has nohassle on")
         return
     buf = char_get_name(victim)
@@ -355,7 +355,7 @@ def do_mload(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         # special handling to make objects able to load on a person/in a container/worn etc.
         if not target:
             add_unique_id(g, object_)
-            if object_.wear_flags.test(wear_flag.take):
+            if WearFlag.TAKE in object_.wear_flags:
                 obj_to_char(g, object_, ch)
             else:
                 obj_to_room(g, object_, ch.in_room)
@@ -512,7 +512,7 @@ def do_mteleport(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
                 enter_wtrigger(g, to, ch, -1)
     else:
         t = search_target(arg1)
-        vict = _victim(g, ch, t, find_flag.char_world)
+        vict = _victim(g, ch, t, FindFlag.CHAR_WORLD)
         if vict is None:
             _mob_log(g, ch, str_format("mteleport: victim ({}) does not exist", t.name))
             return
@@ -602,7 +602,7 @@ def do_mremember(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
         _mob_log(g, ch, "mremember: bad syntax")
         return
     t = search_target(arg)
-    victim = _victim(g, ch, t, find_flag.char_world)
+    victim = _victim(g, ch, t, FindFlag.CHAR_WORLD)
     if victim is None:
         _mob_log(g, ch, str_format("mremember: victim ({}) does not exist", t.name))
         return
@@ -631,7 +631,7 @@ def do_mforget(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
         _mob_log(g, ch, "mforget: bad syntax")
         return
     t = search_target(arg)
-    victim = _victim(g, ch, t, find_flag.char_world)
+    victim = _victim(g, ch, t, FindFlag.CHAR_WORLD)
     if victim is None:
         _mob_log(g, ch, str_format("mforget: victim ({}) does not exist", t.name))
         return
@@ -763,13 +763,13 @@ def do_mfollow(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
             _mob_log(g, ch, str_format("mfollow: victim ({}) does not exist", t.name))
             return
     else:
-        leader = get_char_vis(g, ch, _search(t), find_flag.char_room)
+        leader = get_char_vis(g, ch, _search(t), FindFlag.CHAR_ROOM)
         if leader is None:
             _mob_log(g, ch, str_format("mfollow: victim ({}) not found", t.name))
             return
     if char_get_master(g, ch) is leader:  # already following
         return
-    if char_aff_flagged(ch, aff_flag.charm) and char_get_master(g, ch) is not None:  # can't override charm
+    if char_aff_flagged(ch, AffFlag.CHARM) and char_get_master(g, ch) is not None:  # can't override charm
         return
     # stop following someone else first
     master = char_get_master(g, ch)

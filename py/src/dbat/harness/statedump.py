@@ -31,7 +31,7 @@ from dbat.entities.character_utils import (
     char_is_npc,
 )
 from dbat.entities.objects import obj_get_vnum
-from dbat.flag_set import FLAG_WORDS, flag_set
+from dbat.flags import FLAG_WORDS, GameFlag
 from dbat.io.files import encode
 from dbat.structs import GameWorld, extra_descr_data, script_data
 from dbat.util.cint import int16
@@ -52,7 +52,7 @@ def text(s: str) -> str:
     return f"<{len(data):d} bytes {h:016x}>"
 
 
-def bits(flags: flag_set[object]) -> str:  # type: ignore[type-var]
+def bits(flags: GameFlag) -> str:
     return ",".join(str(flags.word(i)) for i in range(FLAG_WORDS))
 
 

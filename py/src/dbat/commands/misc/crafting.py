@@ -104,13 +104,13 @@ from dbat.consts import (
     VAL_WEAPON_DAMTYPE,
     WEAR_WIELD1,
     WEAR_WIELD2,
+    AffFlag,
+    ExtraFlag,
+    FindFlag,
+    PlayerFlag,
+    RoomFlag,
+    WearFlag,
     act_to,
-    aff_flag,
-    extra_flag,
-    find_flag,
-    player_flag,
-    room_flag,
-    wear_flag,
 )
 from dbat.entities.accessors import (
     char_get_absorbby,
@@ -221,23 +221,23 @@ def _has_pole(ch: char_data) -> bool:
 
 
 def _stop_fishing(ch: char_data) -> None:
-    char_plr_set(ch, player_flag.fishing, False)
+    char_plr_set(ch, PlayerFlag.FISHING, False)
     char_set_accuracy_mod(ch, 0)
     char_set_fishstate(ch, FISH_NOFISH)
 
 
 # Where fish of which kinds are caught: four kinds from first, from the most common up (fresh, planet, first)
 _FISHING_WATERS = (
-    (True, room_flag.earth, 1000),
-    (True, room_flag.aether, 1012),
-    (False, room_flag.earth, 1004),
-    (False, room_flag.namek, 1008),
+    (True, RoomFlag.EARTH, 1000),
+    (True, RoomFlag.AETHER, 1012),
+    (False, RoomFlag.EARTH, 1004),
+    (False, RoomFlag.NAMEK, 1008),
 )
 
 
 def _catch_fish(g: GameWorld, ch: char_data, quality: int) -> None:
     here = char_get_in_room(ch)
-    fresh = room_flagged(g, here, room_flag.fishfresh)
+    fresh = room_flagged(g, here, RoomFlag.FISHFRESH)
     num = 1000
     first = next(
         (first for w_fresh, planet, first in _FISHING_WATERS if w_fresh == fresh and room_flagged(g, here, planet)),
@@ -353,15 +353,15 @@ def _fish_tick(g: GameWorld, ch: char_data) -> None:
         act(g, "@c$n@C frowns and then begins to reel in $s line.@n", True, ch, None, None, act_target(act_to.room))
         char_set_accuracy_mod(ch, 0)
         char_set_fishstate(ch, FISH_NOFISH)
-        char_plr_set(ch, player_flag.fishing, False)
+        char_plr_set(ch, PlayerFlag.FISHING, False)
         if state == FISH_REELING and _has_pole(ch):  # the bait goes with a fish that was being reeled
             obj_set_value(nn(char_get_equipment(ch, WEAR_WIELD2)), 0, 0)
     elif state == FISH_BITE and rand_number(g, 1, 20) >= 12:
         act(g, "@CYou feel as if the fish has stopped biting...@n", True, ch, None, None, act_target(act_to.actor))
         char_set_fishstate(ch, FISH_NOFISH)
     elif state not in (FISH_HOOKED, FISH_BITE) and (
-        (room_flagged(g, char_get_in_room(ch), room_flag.fishfresh) and rand_number(g, 1, 10) >= 8)
-        or (not room_flagged(g, char_get_in_room(ch), room_flag.fishfresh) and rand_number(g, 1, 20) >= 18)
+        (room_flagged(g, char_get_in_room(ch), RoomFlag.FISHFRESH) and rand_number(g, 1, 10) >= 8)
+        or (not room_flagged(g, char_get_in_room(ch), RoomFlag.FISHFRESH) and rand_number(g, 1, 20) >= 18)
     ):
         act(
             g,
@@ -376,13 +376,13 @@ def _fish_tick(g: GameWorld, ch: char_data) -> None:
 
 
 def _fish_cast(g: GameWorld, ch: char_data) -> None:
-    if char_plr_flagged(ch, player_flag.fishing):
+    if char_plr_flagged(ch, PlayerFlag.FISHING):
         send_to_char(g, ch, "You are already fishing! Syntax: fish stop\r\n")
         return
-    if not room_flagged(g, char_get_in_room(ch), room_flag.fishing):
+    if not room_flagged(g, char_get_in_room(ch), RoomFlag.FISHING):
         send_to_char(g, ch, "This is not an area you can fish at.\r\n")
         return
-    if char_aff_flagged(ch, aff_flag.flying):
+    if char_aff_flagged(ch, AffFlag.FLYING):
         send_to_char(g, ch, "You can't fish while flying.\r\n")
         return
     if char_get_fighting(g, ch):
@@ -418,12 +418,12 @@ def _fish_cast(g: GameWorld, ch: char_data) -> None:
         act_target(act_to.room),
     )
     char_set_accuracy_mod(ch, rand_number(g, 30, 80))
-    char_plr_set(ch, player_flag.fishing, True)
+    char_plr_set(ch, PlayerFlag.FISHING, True)
     send_to_char(g, ch, "@D[@wDistance@D: @Y{:d}@D]@n\r\n", char_get_accuracy_mod(ch))
 
 
 def _fish_hook(g: GameWorld, ch: char_data) -> None:
-    if not char_plr_flagged(ch, player_flag.fishing):
+    if not char_plr_flagged(ch, PlayerFlag.FISHING):
         send_to_char(g, ch, _NOT_EVEN)
         return
     state = char_get_fishstate(ch)
@@ -508,7 +508,7 @@ def _fish_apply(g: GameWorld, ch: char_data, what: str) -> None:
 
 
 def _fish_stop(g: GameWorld, ch: char_data) -> None:
-    if not char_plr_flagged(ch, player_flag.fishing):
+    if not char_plr_flagged(ch, PlayerFlag.FISHING):
         send_to_char(g, ch, _NOT_EVEN)
         return
     reveal_hiding(g, ch, 0)
@@ -654,26 +654,26 @@ class _rune_effect:
 
     name: str
     per_skill: float  # duration, per point of runic
-    affect: aff_flag  # aff_flag.dontuse: Gebo, which teaches instead
+    affect: AffFlag  # aff_flag.dontuse: Gebo, which teaches instead
     spell: int
     gained: str
 
 
-_KENAZ = _rune_effect("Kenaz", 0.16, aff_flag.infravision, SKILL_RUNIC, "@GYou can now see in the dark!")
-_ALGIZ = _rune_effect("Algiz", 0.05, aff_flag.earmor, SKILL_PUNCH, "@GYou now have Ethereal Armor!")
-_OAGAZ = _rune_effect("Oagaz", 0.04, aff_flag.echains, SKILL_KNEE, "@GYou now are protected by Ethereal Chains!")
-_LAGUZ = _rune_effect("Laguz", 0.04, aff_flag.waterbreath, SKILL_SBC, "@GYou now have water breathing!")
+_KENAZ = _rune_effect("Kenaz", 0.16, AffFlag.INFRAVISION, SKILL_RUNIC, "@GYou can now see in the dark!")
+_ALGIZ = _rune_effect("Algiz", 0.05, AffFlag.EARMOR, SKILL_PUNCH, "@GYou now have Ethereal Armor!")
+_OAGAZ = _rune_effect("Oagaz", 0.04, AffFlag.ECHAINS, SKILL_KNEE, "@GYou now are protected by Ethereal Chains!")
+_LAGUZ = _rune_effect("Laguz", 0.04, AffFlag.WATERBREATH, SKILL_SBC, "@GYou now have water breathing!")
 _WUNJO = _rune_effect(
     "Wunjo",
     0.08,
-    aff_flag.wunjo,
+    AffFlag.WUNJO,
     SKILL_SLAM,
     "@GYou are now blessed with a deeper understanding of things you experience!",
 )
 _PURISAZ = _rune_effect(
-    "Purisaz", 0.06, aff_flag.potent, SKILL_HEELDROP, "@GYou feel as if your inner energy is more potent!"
+    "Purisaz", 0.06, AffFlag.POTENT, SKILL_HEELDROP, "@GYou feel as if your inner energy is more potent!"
 )
-_GEBO = _rune_effect("Gebo", 0, aff_flag.dontuse, 0, "")
+_GEBO = _rune_effect("Gebo", 0, AffFlag.DONTUSE, 0, "")
 
 
 @dataclass(frozen=True, slots=True)
@@ -710,7 +710,7 @@ def _write_rune(
     skill: int,
     cost: int,
 ) -> None:
-    flash = "" if effect.affect != aff_flag.dontuse else " The rune flashes out of existence immediately!"
+    flash = "" if effect.affect != AffFlag.DONTUSE else " The rune flashes out of existence immediately!"
     decCurKI(g, ch, cost, 0)
     if vict is ch:
         act(
@@ -758,7 +758,7 @@ def _write_rune(
         act_triple(g, act_msgs(to_char, to_vict, to_room, True), ch, None, vict)
     send_to_char(g, ch, "@D[@B{:d}@b ink used.@D]@n\r\n", inkcost)
 
-    if effect.affect == aff_flag.dontuse:
+    if effect.affect == AffFlag.DONTUSE:
         char_set_practice_points(g, vict, char_get_practice_points(g, vict) + 125)
         send_to_char(
             g,
@@ -824,7 +824,7 @@ def _weave_silk(g: GameWorld, ch: char_data, what: str, prob: int, perc: int) ->
         send_to_char(g, ch, "Syntax: silk weave (head | wrist | belt)\r\n")
         return
     obj = next(
-        (o for o in char_inventory(g, ch) if valid_silk(g, o) and not obj_extra_flagged(o, extra_flag.forged)), None
+        (o for o in char_inventory(g, ch) if valid_silk(g, o) and not obj_extra_flagged(o, ExtraFlag.FORGED)), None
     )
     if obj is None:
         send_to_char(g, ch, "You do not have an acceptable bundle of silk in your inventory!\r\n")
@@ -1100,7 +1100,7 @@ def do_restring(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
     )
     if reject(obj, g, ch):
         return
-    if obj_extra_flagged(obj, extra_flag.custom):
+    if obj_extra_flagged(obj, ExtraFlag.CUSTOM):
         send_to_char(g, ch, "You can not restring a custom piece. Why? Because you already restrung it you dummy.\r\n")
         return
     start_restring(g, nn(char_get_desc(ch)), obj)
@@ -1130,9 +1130,9 @@ def do_fish(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 def fish_update(g: GameWorld) -> None:
     """A pulse of everyone's fishing (the heartbeat's)."""
     for ch in each_char(g):
-        if not char_plr_flagged(ch, player_flag.fishing):
+        if not char_plr_flagged(ch, PlayerFlag.FISHING):
             continue
-        if not room_flagged(g, char_get_in_room(ch), room_flag.fishing) or not _has_pole(ch):
+        if not room_flagged(g, char_get_in_room(ch), RoomFlag.FISHING) or not _has_pole(ch):
             _stop_fishing(ch)
         else:
             _fish_tick(g, ch)
@@ -1215,7 +1215,7 @@ def do_runic(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     else:
         inkcost += 2
 
-    vict = find_char(g, ch, search_target(arg), find_flag.char_room, "You can't seem to find that person.\r\n")
+    vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "You can't seem to find that person.\r\n")
     if reject(vict, g, ch):
         return
     if getCurKI(g, ch) < cost:
@@ -1371,7 +1371,7 @@ def do_bury(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
     fobj: obj_data | None = None  # the last buried here
     for buried in room_contents(g, char_get_in_room(ch)):
-        if obj_extra_flagged(buried, extra_flag.buried):
+        if obj_extra_flagged(buried, ExtraFlag.BURIED):
             fobj = buried
 
     if str_eq_nocase(arg, "bury"):
@@ -1424,7 +1424,7 @@ def do_bury(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
             )
         obj_from_char(g, obj)
         obj_to_room(g, obj, char_get_in_room(ch))
-        obj_extra_set(obj, extra_flag.buried, True)
+        obj_extra_set(obj, ExtraFlag.BURIED, True)
         return
     if not str_eq_nocase(arg, "uncover"):
         send_to_char(g, ch, "Syntax: dig [bury (item) | uncover]\r\n")
@@ -1470,7 +1470,7 @@ def do_bury(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
             None,
             act_target(act_to.room),
         )
-    obj_extra_set(fobj, extra_flag.buried, False)
+    obj_extra_set(fobj, ExtraFlag.BURIED, False)
 
 
 @ported("do_silk")
@@ -1608,7 +1608,7 @@ def do_feed(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     if not arg:
         send_to_char(g, ch, "Feed a senzu to whom?\r\n")
         return
-    vict = find_char(g, ch, search_target(arg), find_flag.char_room, "That target isn't here.\r\n")
+    vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
     if reject(vict, g, ch):
         return
     if char_is_android(vict):
@@ -1620,10 +1620,10 @@ def do_feed(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     if obj_get_type_flag(obj) != ITEM_POTION:
         send_to_char(g, ch, "You can only feed senzu beans.\r\n")
         return
-    if obj_extra_flagged(obj, extra_flag.forged):
+    if obj_extra_flagged(obj, ExtraFlag.FORGED):
         send_to_char(g, ch, "They can't swallow that, it is fake!\r\n")
         return
-    if obj_extra_flagged(obj, extra_flag.broken):
+    if obj_extra_flagged(obj, ExtraFlag.BROKEN):
         send_to_char(g, ch, "They can't swallow that, it is broken!\r\n")
         return
     if char_get_fighting(g, vict):
@@ -1703,8 +1703,8 @@ def do_spoil(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     obj_set_short_description(head, str_format("@wThe bloody head of {}@w@n", part))
 
     obj_set_type_flag(head, ITEM_OTHER)
-    obj_wear_set(head, wear_flag.take, True)
-    obj_extra_set(head, extra_flag.unique_save, True)
+    obj_wear_set(head, WearFlag.TAKE, True)
+    obj_extra_set(head, ExtraFlag.UNIQUE_SAVE, True)
     obj_set_value(head, 0, 0)
     obj_set_value(head, 1, 0)
     obj_set_value(head, 2, 0)

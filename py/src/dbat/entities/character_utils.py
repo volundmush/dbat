@@ -114,24 +114,24 @@ from dbat.consts import (
     SPELL_POISON,
     WEAR_WIELD1,
     WEAR_WIELD2,
+    AdminFlag,
+    AffFlag,
+    BodyPart,
+    ExtraFlag,
+    MobFlag,
+    PlayerFlag,
+    PrefFlag,
+    RoomFlag,
+    WearFlag,
     act_to,
-    admin_flag,
     admin_level_names,
-    aff_flag,
     alignments,
-    body_part,
     class_abbrevs,
-    extra_flag,
-    mob_flag,
     pc_class_types,
     pc_race_types,
-    player_flag,
-    pref_flag,
     race_abbrevs,
     race_names,
-    room_flag,
     sensei_style,
-    wear_flag,
 )
 from dbat.entities.accessors import (
     char_by_id,
@@ -199,7 +199,6 @@ from dbat.entities.accessors import (
 from dbat.entities.iterate import char_followers, room_people
 from dbat.entities.object_utils import obj_wear_flagged
 from dbat.entities.room_utils import room_flagged, room_is_light
-from dbat.flag_set import flag_from_index, flag_set
 from dbat.structs import (
     GameWorld,
     affected_type,
@@ -627,15 +626,15 @@ def char_set_speaking(ch: char_data, v: int) -> None:
         ch.player_specials.speaking = v
 
 
-def char_mob_set(ch: char_data, flag: mob_flag, on: bool) -> None:
+def char_mob_set(ch: char_data, flag: MobFlag, on: bool) -> None:
     """mob_flag_write(ch, flag, false, on): an NPC's mob flag; a player's only for isnpc."""
     if char_is_npc(ch):
-        ch.mob_flags.set(flag, on)
+        ch.mob_flags = ch.mob_flags.with_flag(flag, on)
         return
-    if flag is mob_flag.isnpc:
+    if flag is MobFlag.ISNPC:
         # quirk: writes player_flag.dontset, meant mob_flag.isnpc (they were one bit of act; nothing sets it on a
         # player today)
-        nn(ch.player_specials).player_flags.set_bit(mob_flag.isnpc.value, on)
+        nn(ch.player_specials).player_flags = nn(ch.player_specials).player_flags.with_bit(MobFlag.ISNPC.bit, on)
 
 
 def char_reset_aff_abils(ch: char_data) -> None:
@@ -707,24 +706,24 @@ def char_get_user(ch: char_data) -> str:
     return "NOUSER"
 
 
-def char_plr_flagged(ch: char_data, flag: player_flag) -> bool:
-    return ch.player_specials is not None and ch.player_specials.player_flags.test(flag)
+def char_plr_flagged(ch: char_data, flag: PlayerFlag) -> bool:
+    return ch.player_specials is not None and flag in ch.player_specials.player_flags
 
 
-def char_aff_set(ch: char_data, flag: aff_flag, on: bool) -> None:
-    ch.affected_by.set(flag, on)
+def char_aff_set(ch: char_data, flag: AffFlag, on: bool) -> None:
+    ch.affected_by = ch.affected_by.with_flag(flag, on)
 
 
-def char_get_player_flags(g: GameWorld, ch: char_data) -> flag_set[player_flag]:
+def char_get_player_flags(g: GameWorld, ch: char_data) -> PlayerFlag:
     """A PC's player flags; an NPC's read as none (and what's written to them is lost, as the C++'s static is)."""
     ps = ps_of(g, ch, "player_flags")
-    return ps.player_flags if ps is not None else flag_set(player_flag)
+    return ps.player_flags if ps is not None else PlayerFlag(0)
 
 
-def char_get_pref(g: GameWorld, ch: char_data) -> flag_set[pref_flag]:
+def char_get_pref(g: GameWorld, ch: char_data) -> PrefFlag:
     """A PC's preferences; an NPC's read as none (and what's written to them is lost)."""
     ps = ps_of(g, ch, "pref")
-    return ps.pref if ps is not None else flag_set(pref_flag)
+    return ps.pref if ps is not None else PrefFlag(0)
 
 
 def char_get_racial_pref(ch: char_data) -> int:
@@ -803,7 +802,7 @@ def getMaxPL(g: GameWorld, ch: char_data) -> int:
     total = getMaxPLTrans(g, ch)
     if ch.kaioken > 0:
         total += total // 10 * ch.kaioken
-    if ch.affected_by.test(aff_flag.metamorph):
+    if AffFlag.METAMORPH in ch.affected_by:
         total = int(total + total * 0.6)
     return total
 
@@ -906,13 +905,13 @@ def char_get_class_ranks(ch: char_data, whichclass: int) -> int:
     return char_get_level(ch)
 
 
-def char_aff_flagged(ch: char_data, flag: aff_flag) -> bool:
-    return ch.affected_by.test(flag)
+def char_aff_flagged(ch: char_data, flag: AffFlag) -> bool:
+    return flag in ch.affected_by
 
 
-def char_plr_set(ch: char_data, flag: player_flag, on: bool) -> None:
+def char_plr_set(ch: char_data, flag: PlayerFlag, on: bool) -> None:
     if ch.player_specials is not None:
-        ch.player_specials.player_flags.set(flag, on)
+        ch.player_specials.player_flags = ch.player_specials.player_flags.with_flag(flag, on)
 
 
 def char_is_good(ch: char_data) -> bool:
@@ -1043,18 +1042,18 @@ def char_get_skill(ch: char_data, i: int) -> int:
 
 
 def char_body_set(ch: char_data, where: int, on: bool) -> None:
-    part = flag_from_index(body_part, where)
+    part = BodyPart.from_bit(where)
     if part is not None:
-        ch.bodyparts.set(part, on)
+        ch.bodyparts = ch.bodyparts.with_flag(part, on)
 
 
 def char_body_flagged(ch: char_data, where: int) -> bool:
-    part = flag_from_index(body_part, where)
-    return part is not None and ch.bodyparts.test(part)
+    part = BodyPart.from_bit(where)
+    return part is not None and part in ch.bodyparts
 
 
-def char_mob_flagged(ch: char_data, flag: mob_flag) -> bool:
-    return char_is_npc(ch) and ch.mob_flags.test(flag)
+def char_mob_flagged(ch: char_data, flag: MobFlag) -> bool:
+    return char_is_npc(ch) and flag in ch.mob_flags
 
 
 def char_is_halfbreed(ch: char_data) -> bool:
@@ -1077,12 +1076,21 @@ def char_is_demon(ch: char_data) -> bool:
     return ch.race == RACE_DEMON
 
 
-def char_prf_flagged(g: GameWorld, ch: char_data, flag: pref_flag) -> bool:
-    return char_get_pref(g, ch).test(flag)
+def char_prf_flagged(g: GameWorld, ch: char_data, flag: PrefFlag) -> bool:
+    return flag in char_get_pref(g, ch)
 
 
-def char_prf_set(g: GameWorld, ch: char_data, flag: pref_flag, on: bool) -> None:
-    char_get_pref(g, ch).set(flag, on)
+def char_prf_set(g: GameWorld, ch: char_data, flag: PrefFlag, on: bool) -> None:
+    ps = ps_of(g, ch, "pref")
+    if ps is not None:
+        ps.pref = ps.pref.with_flag(flag, on)
+
+
+def char_set_player_flag(g: GameWorld, ch: char_data, flag: PlayerFlag, on: bool) -> None:
+    """Sets or clears a PC's player flag; an NPC's is lost (logged), as char_get_player_flags() reads it."""
+    ps = ps_of(g, ch, "player_flags")
+    if ps is not None:
+        ps.player_flags = ps.player_flags.with_flag(flag, on)
 
 
 def char_get_mob_spec(g: GameWorld, ch: char_data) -> object | None:
@@ -1109,9 +1117,9 @@ def char_ether_stream(g: GameWorld, ch: char_data) -> bool:
         return False
     r = ch.in_room
     return (
-        room_flagged(g, r, room_flag.earth)
-        or room_flagged(g, r, room_flag.aether)
-        or room_flagged(g, r, room_flag.namek)
+        room_flagged(g, r, RoomFlag.EARTH)
+        or room_flagged(g, r, RoomFlag.AETHER)
+        or room_flagged(g, r, RoomFlag.NAMEK)
         or room_planet_zenith(g, r)
     )
 
@@ -1183,10 +1191,10 @@ def MOON_TIMECHECK(g: GameWorld) -> bool:
 def char_has_moon(g: GameWorld, ch: char_data) -> bool:
     r = ch.in_room
     return (
-        room_flagged(g, r, room_flag.vegeta)
-        or room_flagged(g, r, room_flag.earth)
-        or room_flagged(g, r, room_flag.frigid)
-        or room_flagged(g, r, room_flag.aether)
+        room_flagged(g, r, RoomFlag.VEGETA)
+        or room_flagged(g, r, RoomFlag.EARTH)
+        or room_flagged(g, r, RoomFlag.FRIGID)
+        or room_flagged(g, r, RoomFlag.AETHER)
     )
 
 
@@ -1194,13 +1202,13 @@ def char_is_transformed(ch: char_data) -> bool:
     return any(
         char_plr_flagged(ch, f)
         for f in (
-            player_flag.trans1,
-            player_flag.trans2,
-            player_flag.trans3,
-            player_flag.trans4,
-            player_flag.trans5,
-            player_flag.trans6,
-            player_flag.oozaru,
+            PlayerFlag.TRANS1,
+            PlayerFlag.TRANS2,
+            PlayerFlag.TRANS3,
+            PlayerFlag.TRANS4,
+            PlayerFlag.TRANS5,
+            PlayerFlag.TRANS6,
+            PlayerFlag.OOZARU,
         )
     )
 
@@ -1208,7 +1216,7 @@ def char_is_transformed(ch: char_data) -> bool:
 def _char_oozaru_ok(ch: char_data) -> bool:
     return (
         (char_is_saiyan(ch) or char_is_halfbreed(ch))
-        and char_plr_flagged(ch, player_flag.stail)
+        and char_plr_flagged(ch, PlayerFlag.STAIL)
         and not (char_is_transformed(ch))
     )
 
@@ -1218,16 +1226,16 @@ def char_moon_ok(g: GameWorld, ch: char_data) -> bool:
 
 
 # The admin flags each level gives on promotion to it, and takes away on demotion from it
-_DEFAULT_ADMIN_FLAGS: tuple[tuple[admin_flag, ...], ...] = (
+_DEFAULT_ADMIN_FLAGS: tuple[tuple[AdminFlag, ...], ...] = (
     (),  # mortal
-    (admin_flag.seeinv, admin_flag.seesecret, admin_flag.fullwhere, admin_flag.nopoison, admin_flag.walkanywhere,
-     admin_flag.nodamage, admin_flag.nosteal),  # immortal
+    (AdminFlag.SEEINV, AdminFlag.SEESECRET, AdminFlag.FULLWHERE, AdminFlag.NOPOISON, AdminFlag.WALKANYWHERE,
+     AdminFlag.NODAMAGE, AdminFlag.NOSTEAL),  # immortal
     (),  # builder
-    (admin_flag.allshops, admin_flag.tellall, admin_flag.knowweather, admin_flag.money, admin_flag.eatanything,
-     admin_flag.nokeys),  # god
+    (AdminFlag.ALLSHOPS, AdminFlag.TELLALL, AdminFlag.KNOWWEATHER, AdminFlag.MONEY, AdminFlag.EATANYTHING,
+     AdminFlag.NOKEYS),  # god
     (),  # vice
-    (admin_flag.transall, admin_flag.forcemass, admin_flag.allhouses),  # greater god
-    (admin_flag.switchmortal, admin_flag.instantkill, admin_flag.cedit),  # implementor
+    (AdminFlag.TRANSALL, AdminFlag.FORCEMASS, AdminFlag.ALLHOUSES),  # greater god
+    (AdminFlag.SWITCHMORTAL, AdminFlag.INSTANTKILL, AdminFlag.CEDIT),  # implementor
 )  # fmt: skip
 
 
@@ -1244,26 +1252,26 @@ def admin_set(g: GameWorld, ch: char_data, value: int) -> None:
         while ch.admlevel < value:
             ch.admlevel += 1
             for f in _DEFAULT_ADMIN_FLAGS[ch.admlevel]:
-                ch.admflags.set(f, True)
+                ch.admflags = ch.admflags.with_flag(f, True)
         run_autowiz(g)
         if orig < ADMLVL_IMMORT <= value:
-            for f in (pref_flag.log2, pref_flag.holylight, pref_flag.roomflags, pref_flag.autoexit):
+            for f in (PrefFlag.LOG2, PrefFlag.HOLYLIGHT, PrefFlag.ROOMFLAGS, PrefFlag.AUTOEXIT):
                 char_prf_set(g, ch, f, True)
         if ch.admlevel >= ADMLVL_IMMORT:
             for i in range(3):
                 char_set_conditions(g, ch, i, -1)
-            char_prf_set(g, ch, pref_flag.holylight, True)
+            char_prf_set(g, ch, PrefFlag.HOLYLIGHT, True)
         return
     # Demotion
     mudlog(g, LOG_BRF, max(ADMLVL_IMMORT, char_get_invis_level(g, ch)), True, "{} demoted from {} to {}",
            char_get_name(ch), admin_level_names[ch.admlevel], admin_level_names[value])  # fmt: skip
     while ch.admlevel > value:
         for f in _DEFAULT_ADMIN_FLAGS[ch.admlevel]:
-            ch.admflags.set(f, False)
+            ch.admflags = ch.admflags.with_flag(f, False)
         ch.admlevel -= 1
     run_autowiz(g)
     if orig >= ADMLVL_IMMORT > value:
-        for f in (pref_flag.log1, pref_flag.log2, pref_flag.nohassle, pref_flag.holylight, pref_flag.roomflags):
+        for f in (PrefFlag.LOG1, PrefFlag.LOG2, PrefFlag.NOHASSLE, PrefFlag.HOLYLIGHT, PrefFlag.ROOMFLAGS):
             char_prf_set(g, ch, f, False)
 
 
@@ -1277,7 +1285,7 @@ def send_to_imm(g: GameWorld, text: str) -> None:
         c = i.character
         if i.connected != CON_PLAYING or c is None:
             continue
-        if c.admlevel == 0 or not char_prf_flagged(g, c, pref_flag.log2) or char_plr_flagged(c, player_flag.writing):
+        if c.admlevel == 0 or not char_prf_flagged(g, c, PrefFlag.LOG2) or char_plr_flagged(c, PlayerFlag.WRITING):
             continue
         write_to_output(g, i, "@g[ Log: ")
         write_to_output(g, i, text)
@@ -1349,19 +1357,19 @@ def read_sense_memory(g: GameWorld, ch: char_data, vict: char_data | None) -> in
 
 def _char_light_ok(g: GameWorld, sub: char_data) -> bool:
     return (
-        not char_aff_flagged(sub, aff_flag.blind)
-        and not char_plr_flagged(sub, player_flag.eyec)
+        not char_aff_flagged(sub, AffFlag.BLIND)
+        and not char_plr_flagged(sub, PlayerFlag.EYEC)
         and (
             room_is_light(g, sub.in_room)
-            or char_aff_flagged(sub, aff_flag.infravision)
+            or char_aff_flagged(sub, AffFlag.INFRAVISION)
             or (char_is_mutant(sub) and char_has_genome(sub, 4))
-            or char_plr_flagged(sub, player_flag.auralight)
+            or char_plr_flagged(sub, PlayerFlag.AURALIGHT)
         )
     )
 
 
 def _char_invis_ok(sub: char_data, obj: char_data) -> bool:
-    return not char_aff_flagged(obj, aff_flag.invisible) or char_aff_flagged(sub, aff_flag.detect_invis)
+    return not char_aff_flagged(obj, AffFlag.INVISIBLE) or char_aff_flagged(sub, AffFlag.DETECT_INVIS)
 
 
 def _char_mort_can_see(g: GameWorld, sub: char_data, obj: char_data) -> bool:
@@ -1369,7 +1377,7 @@ def _char_mort_can_see(g: GameWorld, sub: char_data, obj: char_data) -> bool:
 
 
 def _char_imm_can_see(g: GameWorld, sub: char_data, obj: char_data) -> bool:
-    return _char_mort_can_see(g, sub, obj) or (not char_is_npc(sub) and char_prf_flagged(g, sub, pref_flag.holylight))
+    return _char_mort_can_see(g, sub, obj) or (not char_is_npc(sub) and char_prf_flagged(g, sub, PrefFlag.HOLYLIGHT))
 
 
 def char_can_see(g: GameWorld, sub: char_data, obj: char_data) -> bool:
@@ -1377,7 +1385,7 @@ def char_can_see(g: GameWorld, sub: char_data, obj: char_data) -> bool:
     return sub is obj or (
         sub.admlevel >= (0 if char_is_npc(obj) else char_get_invis_level(g, obj))
         and _char_imm_can_see(g, sub, obj)
-        and (not char_aff_flagged(obj, aff_flag.hide) or sub.admlevel > 0)
+        and (not char_aff_flagged(obj, AffFlag.HIDE) or sub.admlevel > 0)
     )
 
 
@@ -1386,11 +1394,11 @@ def char_is_awake(ch: char_data) -> bool:
 
 
 def char_is_dead(ch: char_data) -> bool:
-    return char_plr_flagged(ch, player_flag.notdeadyet) or char_mob_flagged(ch, mob_flag.notdeadyet)
+    return char_plr_flagged(ch, PlayerFlag.NOTDEADYET) or char_mob_flagged(ch, MobFlag.NOTDEADYET)
 
 
 def _char_invis_ok_obj(sub: char_data, obj: obj_data) -> bool:
-    return not obj.extra_flags.test(extra_flag.invisible) or char_aff_flagged(sub, aff_flag.detect_invis)
+    return ExtraFlag.INVISIBLE not in obj.extra_flags or char_aff_flagged(sub, AffFlag.DETECT_INVIS)
 
 
 def _char_can_see_obj_carrier(g: GameWorld, sub: char_data, obj: obj_data) -> bool:
@@ -1405,7 +1413,7 @@ def char_can_see_obj(g: GameWorld, sub: char_data, obj: obj_data) -> bool:
         and _char_invis_ok_obj(sub, obj)
         and _char_can_see_obj_carrier(g, sub, obj)
     )
-    return mort or (not char_is_npc(sub) and char_prf_flagged(g, sub, pref_flag.holylight))
+    return mort or (not char_is_npc(sub) and char_prf_flagged(g, sub, PrefFlag.HOLYLIGHT))
 
 
 def juggleRaceName(ch: char_data, capitalized: bool) -> str:
@@ -1427,7 +1435,7 @@ def juggleRaceName(ch: char_data, capitalized: bool) -> str:
             apparent = RACE_HUMAN
         elif pref == 3:
             return "Robotic-Humanoid" if capitalized else "robotic-humanoid"
-    elif apparent == RACE_SAIYAN and char_plr_flagged(ch, player_flag.tailhide):
+    elif apparent == RACE_SAIYAN and char_plr_flagged(ch, PlayerFlag.TAILHIDE):
         apparent = RACE_HUMAN
     return pc_race_types[apparent] if capitalized else race_names[apparent]
 
@@ -1516,7 +1524,7 @@ def char_pers(g: GameWorld, ch: char_data, vict: char_data) -> str:
     name vict knows it by, or its name."""
     from dbat.commands.informative.rp import readIntro
 
-    disguised = char_plr_flagged(ch, player_flag.disguised)
+    disguised = char_plr_flagged(ch, PlayerFlag.DISGUISED)
     if disguised and not (vict.admlevel > 0 or char_is_npc(vict)):
         return char_true_race_name(ch)
     if not char_can_see(g, vict, ch):
@@ -1544,8 +1552,8 @@ def obj_fname_for(g: GameWorld, obj: obj_data, vict: char_data) -> str:
     return fname(obj.name) if char_can_see_obj(g, vict, obj) else "something"
 
 
-def char_adm_flagged(ch: char_data, flag: admin_flag) -> bool:
-    return ch.admflags.test(flag)
+def char_adm_flagged(ch: char_data, flag: AdminFlag) -> bool:
+    return flag in ch.admflags
 
 
 def decCurHealth(g: GameWorld, ch: char_data, amt: int, floor: int) -> int:
@@ -1690,31 +1698,31 @@ def char_get_pc_weight(g: GameWorld, ch: char_data) -> int:
 
 def char_can_see_in_dark(g: GameWorld, ch: char_data) -> bool:
     return (
-        char_aff_flagged(ch, aff_flag.infravision)
-        or (not char_is_npc(ch) and char_prf_flagged(g, ch, pref_flag.holylight))
+        char_aff_flagged(ch, AffFlag.INFRAVISION)
+        or (not char_is_npc(ch) and char_prf_flagged(g, ch, PrefFlag.HOLYLIGHT))
         or (char_is_mutant(ch) and (ch.genome[0] == 4 or ch.genome[1] == 4))
-        or char_plr_flagged(ch, player_flag.auralight)
+        or char_plr_flagged(ch, PlayerFlag.AURALIGHT)
     )
 
 
-def is_affected(ch: char_data, flag: aff_flag) -> bool:
+def is_affected(ch: char_data, flag: AffFlag) -> bool:
     from dbat.consts import APPLY_NONE
 
     return any(af.location == APPLY_NONE and af.bitvector == flag for af in ch.affected)
 
 
 def is_sparring(ch: char_data) -> bool:
-    if char_is_npc(ch) and char_mob_flagged(ch, mob_flag.spar):
+    if char_is_npc(ch) and char_mob_flagged(ch, MobFlag.SPAR):
         return True
-    return not char_is_npc(ch) and char_plr_flagged(ch, player_flag.spar)
+    return not char_is_npc(ch) and char_plr_flagged(ch, PlayerFlag.SPAR)
 
 
 def _char_spar_train(g: GameWorld, ch: char_data) -> bool:
     from dbat.entities.accessors import char_get_fighting
 
     f = char_get_fighting(g, ch)
-    return (f is not None and not char_is_npc(ch) and char_plr_flagged(ch, player_flag.spar) and not char_is_npc(f)
-            and char_plr_flagged(f, player_flag.spar))  # fmt: skip
+    return (f is not None and not char_is_npc(ch) and char_plr_flagged(ch, PlayerFlag.SPAR) and not char_is_npc(f)
+            and char_plr_flagged(f, PlayerFlag.SPAR))  # fmt: skip
 
 
 _MAJIN_SKILLS = (407, 408, 409, 425, 431, 449, 450, 451, 452, 453, 454, 455, 456, 465, 466, 467, 468, 469, 470, 499, 501,
@@ -1739,7 +1747,7 @@ def improve_skill(g: GameWorld, ch: char_data, skill: int, num: int) -> None:
         return
     if not num:
         num = 2
-    if char_aff_flagged(ch, aff_flag.shocked):
+    if char_aff_flagged(ch, AffFlag.SHOCKED):
         return
     if char_get_forgeting(ch) == skill:
         return
@@ -1764,7 +1772,7 @@ def improve_skill(g: GameWorld, ch: char_data, skill: int, num: int) -> None:
     else:
         roll -= 200
     f = char_get_fighting(g, ch)
-    if f is not None and char_is_npc(f) and char_mob_flagged(f, mob_flag.dummy):
+    if f is not None and char_is_npc(f) and char_mob_flagged(f, MobFlag.DUMMY):
         roll -= 100
     if char_is_truffle(ch) or (char_is_bio(ch) and (ch.genome[0] == 6 or ch.genome[1] == 6)):
         roll = int(roll * 0.5)
@@ -1775,7 +1783,7 @@ def improve_skill(g: GameWorld, ch: char_data, skill: int, num: int) -> None:
     elif char_is_hoshijin(ch) and skill in tuple(getattr(c, n) for n in _HOSHIJIN_SKILLS):
         roll = int(roll * 0.30)
     f = char_get_fighting(g, ch)
-    if f is not None and char_is_npc(f) and char_mob_flagged(f, mob_flag.dummy):
+    if f is not None and char_is_npc(f) and char_mob_flagged(f, MobFlag.DUMMY):
         roll -= 100
     if char_get_bonuses(ch, c.BONUS_QUICK_STUDY) > 0:
         roll = int(roll - roll * 0.25)
@@ -1823,12 +1831,12 @@ def char_exit_level(g: GameWorld, ch: char_data) -> int:
     """0 off, 1 normal, 3 complete (2 alone can't be set)."""
     if char_is_npc(ch):
         return 0
-    return (1 if char_prf_flagged(g, ch, pref_flag.autoexit) else 0) + (
-        2 if char_prf_flagged(g, ch, pref_flag.full_exit) else 0
+    return (1 if char_prf_flagged(g, ch, PrefFlag.AUTOEXIT) else 0) + (
+        2 if char_prf_flagged(g, ch, PrefFlag.FULL_EXIT) else 0
     )
 
 
-def char_is_affected(ch: char_data, flag: aff_flag) -> bool:
+def char_is_affected(ch: char_data, flag: AffFlag) -> bool:
     return char_aff_flagged(ch, flag)
 
 
@@ -1840,11 +1848,11 @@ def char_is_female(ch: char_data) -> bool:
 
 def char_is_outside(g: GameWorld, ch: char_data) -> bool:
     """Under the open sky: no roof by the room's flags, nor by its sector."""
-    from dbat.consts import SECT_IMPORTANT, SECT_INSIDE, SECT_SHOP, SECT_SPACE, SECT_UNDERWATER, room_flag
+    from dbat.consts import SECT_IMPORTANT, SECT_INSIDE, SECT_SHOP, SECT_SPACE, SECT_UNDERWATER, RoomFlag
     from dbat.entities.room_utils import room_flagged, room_sect
 
-    roomflag = (not room_flagged(g, ch.in_room, room_flag.indoors) and not room_flagged(g, ch.in_room, room_flag.underground)
-                and not room_flagged(g, ch.in_room, room_flag.space))  # fmt: skip
+    roomflag = (not room_flagged(g, ch.in_room, RoomFlag.INDOORS) and not room_flagged(g, ch.in_room, RoomFlag.UNDERGROUND)
+                and not room_flagged(g, ch.in_room, RoomFlag.SPACE))  # fmt: skip
     sect = room_sect(g, ch.in_room)
     return roomflag and sect not in (SECT_INSIDE, SECT_UNDERWATER, SECT_IMPORTANT, SECT_SHOP, SECT_SPACE)
 
@@ -1859,10 +1867,10 @@ def char_get_exit2(g: GameWorld, ch: char_data, door: int) -> room_direction_dat
 
 
 def char_can_go(g: GameWorld, ch: char_data, door: int) -> bool:
-    from dbat.consts import exit_flag
+    from dbat.consts import ExitFlag
 
     exit_ = char_get_exit(g, ch, door)
-    return exit_ is not None and exit_.to_room is not None and not exit_.exit_info.test(exit_flag.closed)
+    return exit_ is not None and exit_.to_room is not None and ExitFlag.CLOSED not in exit_.exit_info
 
 
 def decCurKIPercent(g: GameWorld, ch: char_data, amt: float, floor: int) -> int:
@@ -1920,7 +1928,7 @@ def apply_kaioken(g: GameWorld, ch: char_data, times: int, announce: bool) -> No
     from dbat.net.messages import act, act_target
 
     char_set_kaioken(ch, times)
-    char_plr_set(ch, player_flag.powerup, False)
+    char_plr_set(ch, PlayerFlag.POWERUP, False)
     if announce:
         send_to_char(g, ch, "@rA dark red aura bursts up around your body as you achieve Kaioken x {:d}!@n\r\n", times)
         act(g, "@rA dark red aura bursts up around @R$n@r as they achieve a level of Kaioken!@n", True, ch, None, None,
@@ -1960,21 +1968,21 @@ def reveal_hiding(g: GameWorld, ch: char_data, type_: int) -> None:
     from dbat.net.messages import act, act_target
     from dbat.util.rng import axion_dice, rand_number
 
-    if char_is_npc(ch) or not char_aff_flagged(ch, aff_flag.hide):
+    if char_is_npc(ch) or not char_aff_flagged(ch, AffFlag.HIDE):
         return
     rand1 = rand_number(g, -5, 5)
     rand2 = rand_number(g, -5, 5)
-    bonus = 10 if char_aff_flagged(ch, aff_flag.liquefied) else 0
+    bonus = 10 if char_aff_flagged(ch, AffFlag.LIQUEFIED) else 0
     revealed = "@MYou feel as though what you just did may have revealed your hiding spot...@n"
     if type_ == 0:
         act(g, revealed, True, ch, None, None, act_target(act_to.actor))
         act(g, "@M$n moves a little and you notice them!@n", True, ch, None, None, act_target(act_to.room))
-        char_aff_set(ch, aff_flag.hide, False)
+        char_aff_set(ch, AffFlag.HIDE, False)
     elif type_ == 1:
         if char_get_skill(ch, SKILL_HIDE) + bonus < axion_dice(g, 0):
             act(g, revealed, True, ch, None, None, act_target(act_to.actor))
             act(g, "@M$n moves a little and you notice them!@n", True, ch, None, None, act_target(act_to.room))
-            char_aff_set(ch, aff_flag.hide, False)
+            char_aff_set(ch, AffFlag.HIDE, False)
     elif type_ == 2:
         for d in each_desc(g):
             if d.connected != CON_PLAYING:
@@ -1984,7 +1992,7 @@ def reveal_hiding(g: GameWorld, ch: char_data, type_: int) -> None:
             if tch is ch or tch.in_room != ch.in_room:
                 continue
             if char_get_skill(tch, SKILL_SPOT) + rand1 >= char_get_skill(ch, SKILL_HIDE) + rand2:
-                char_aff_set(ch, aff_flag.hide, False)
+                char_aff_set(ch, AffFlag.HIDE, False)
                 act(g, "@M$N seems to notice you!@n", True, ch, None, tch, act_target(act_to.actor))
                 act(
                     g,
@@ -2013,7 +2021,7 @@ def reveal_hiding(g: GameWorld, ch: char_data, type_: int) -> None:
                     act_target(act_to.vict))  # fmt: skip
                 break
     elif type_ == 4:
-        char_aff_set(ch, aff_flag.hide, False)
+        char_aff_set(ch, AffFlag.HIDE, False)
 
 
 def char_get_bank_interest(ch: char_data) -> int:
@@ -2083,7 +2091,7 @@ def char_get_speedvar(g: GameWorld, ch: char_data) -> float:
 def char_get_speedcalc(g: GameWorld, ch: char_data) -> float:
     if _char_is_grap(g, ch):
         return char_get_aff_abils_cha(ch)
-    if _char_is_inferior(ch) and char_aff_flagged(ch, aff_flag.flying):
+    if _char_is_inferior(ch) and char_aff_flagged(ch, AffFlag.FLYING):
         return char_get_speedvar(g, ch) * 1.25
     return char_get_speedvar(g, ch)
 
@@ -2091,9 +2099,9 @@ def char_get_speedcalc(g: GameWorld, ch: char_data) -> float:
 def char_get_speedbonus(g: GameWorld, ch: char_data) -> float:
     if not char_is_arlian(ch):
         return 0
-    if char_aff_flagged(ch, aff_flag.shell):
+    if char_aff_flagged(ch, AffFlag.SHELL):
         return char_get_speedvar(g, ch) * -0.5
-    return char_get_speedvar(g, ch) * 0.5 if char_is_male(ch) and char_aff_flagged(ch, aff_flag.flying) else 0
+    return char_get_speedvar(g, ch) * 0.5 if char_is_male(ch) and char_aff_flagged(ch, AffFlag.FLYING) else 0
 
 
 def char_get_mutboost(g: GameWorld, ch: char_data) -> float:
@@ -2111,7 +2119,7 @@ def _half_ki_st(g: GameWorld, ch: char_data) -> float:
 
 
 def char_get_blessbonus(g: GameWorld, ch: char_data) -> float:
-    if not char_aff_flagged(ch, aff_flag.bless):
+    if not char_aff_flagged(ch, AffFlag.BLESS):
         return 0
     lvl = char_get_blesslvl(ch)
     if lvl >= 100:
@@ -2122,7 +2130,7 @@ def char_get_blessbonus(g: GameWorld, ch: char_data) -> float:
 
 
 def char_get_poself(ch: char_data) -> float:
-    if char_is_npc(ch) or not is_affected(ch, aff_flag.special_pose):
+    if char_is_npc(ch) or not is_affected(ch, AffFlag.SPECIAL_POSE):
         return 0
     skill = char_get_skill(ch, SKILL_POSE)
     return 0.15 if skill >= 100 else 0.1 if skill >= 60 else 0.05 if skill >= 40 else 0
@@ -2159,16 +2167,16 @@ def getCurLF(g: GameWorld, ch: char_data) -> int:
 def get_measure(ch: char_data, height: int, weight: int) -> int:
     """A height or weight (whichever is given) as a form changes it."""
     by: tuple[float, float] | None = None
-    oozaru = char_plr_flagged(ch, player_flag.oozaru)
+    oozaru = char_plr_flagged(ch, PlayerFlag.OOZARU)
     if not oozaru and (not char_is_icer(ch) or not char_is_transformed(ch)) and char_get_genome(ch, 0) < 9:
         by = (1, 1)
-    elif char_is_icer(ch) and char_plr_flagged(ch, player_flag.trans1):
+    elif char_is_icer(ch) and char_plr_flagged(ch, PlayerFlag.TRANS1):
         by = (3, 4)
-    elif char_is_icer(ch) and char_plr_flagged(ch, player_flag.trans2):
+    elif char_is_icer(ch) and char_plr_flagged(ch, PlayerFlag.TRANS2):
         by = (3, 5)
-    elif char_is_icer(ch) and char_plr_flagged(ch, player_flag.trans3):
+    elif char_is_icer(ch) and char_plr_flagged(ch, PlayerFlag.TRANS3):
         by = (1.5, 2)
-    elif char_is_icer(ch) and char_plr_flagged(ch, player_flag.trans4):
+    elif char_is_icer(ch) and char_plr_flagged(ch, PlayerFlag.TRANS4):
         by = (2, 3)
     elif oozaru or char_get_genome(ch, 0) == 9:
         by = (10, 50)
@@ -2182,15 +2190,15 @@ def get_measure(ch: char_data, height: int, weight: int) -> int:
 
 
 def has_group(g: GameWorld, ch: char_data) -> bool:
-    if not char_aff_flagged(ch, aff_flag.group):
+    if not char_aff_flagged(ch, AffFlag.GROUP):
         return False
     if ch.followers:
         from dbat.entities.iterate import char_followers
 
-        return any(char_aff_flagged(fol, aff_flag.group) for fol in char_followers(g, ch))
+        return any(char_aff_flagged(fol, AffFlag.GROUP) for fol in char_followers(g, ch))
     master = char_get_master(g, ch)
     if master is not None:
-        return char_aff_flagged(master, aff_flag.group)
+        return char_aff_flagged(master, AffFlag.GROUP)
     return False
 
 
@@ -2220,7 +2228,7 @@ def char_is_male(ch: char_data) -> bool:
     return ch.sex == SEX_MALE
 
 
-def remove_affect(g: GameWorld, ch: char_data, flag: aff_flag) -> None:
+def remove_affect(g: GameWorld, ch: char_data, flag: AffFlag) -> None:
     """Every affect on ch that sets flag, taken off."""
     from dbat.entities.affect import affect_remove
 
@@ -2229,7 +2237,7 @@ def remove_affect(g: GameWorld, ch: char_data, flag: aff_flag) -> None:
             affect_remove(g, ch, af)
 
 
-def null_affect(g: GameWorld, ch: char_data, flag: aff_flag) -> None:
+def null_affect(g: GameWorld, ch: char_data, flag: AffFlag) -> None:
     """Every affect on ch that sets flag and changes nothing, taken off."""
     from dbat.entities.affect import affect_remove
 
@@ -2246,7 +2254,7 @@ def can_kill(g: GameWorld, ch: char_data, vict: char_data | None, obj: obj_data 
     from dbat.net.messages import act, act_target
 
     # Target Related
-    if not char_is_npc(ch) and char_plr_flagged(ch, player_flag.healt):
+    if not char_is_npc(ch) and char_plr_flagged(ch, PlayerFlag.HEALT):
         send_to_char(g, ch, "You are inside a healing tank!\r\n")
         return False
     if char_get_carry_weight(ch) > getMaxCarryWeight(g, ch):
@@ -2255,7 +2263,7 @@ def can_kill(g: GameWorld, ch: char_data, vict: char_data | None, obj: obj_data 
     if vict is not None:
         if getCurPL(g, vict) <= 0 and char_get_fighting(g, vict):
             return False
-        if room_flagged(g, char_get_in_room(ch), room_flag.peaceful):
+        if room_flagged(g, char_get_in_room(ch), RoomFlag.PEACEFUL):
             send_to_char(g, ch, "This room just has such a peaceful, easy feeling...\r\n")
             return False
         if vict is ch:
@@ -2270,10 +2278,10 @@ def can_kill(g: GameWorld, ch: char_data, vict: char_data | None, obj: obj_data 
         if char_get_carried_by(g, vict):
             send_to_char(g, ch, "They are being protected by someone else!\r\n")
             return False
-        if char_aff_flagged(vict, aff_flag.paralyze):
+        if char_aff_flagged(vict, AffFlag.PARALYZE):
             send_to_char(g, ch, "They are a statue, just leave them alone...\r\n")
             return False
-        if char_mob_flagged(vict, mob_flag.nokill):
+        if char_mob_flagged(vict, MobFlag.NOKILL):
             send_to_char(g, ch, "But they are not to be killed!\r\n")
             return False
         if char_get_majinize(ch) == char_get_id(vict):
@@ -2300,7 +2308,7 @@ def can_kill(g: GameWorld, ch: char_data, vict: char_data | None, obj: obj_data 
         if char_get_grappled(g, ch) and char_get_grappled(g, ch) is not vict:
             send_to_char(g, ch, "You can't reach that far in your current position!\r\n")
             return False
-        if (not char_is_npc(ch) and not char_is_npc(vict) and char_aff_flagged(ch, aff_flag.spirit)
+        if (not char_is_npc(ch) and not char_is_npc(vict) and char_aff_flagged(ch, AffFlag.SPIRIT)
                 and (not is_sparring(ch) or not is_sparring(vict)) and num != 2):  # fmt: skip
             send_to_char(g, ch, "You can not fight other players in AL/Hell.\r\n")
             return False
@@ -2312,7 +2320,7 @@ def can_kill(g: GameWorld, ch: char_data, vict: char_data | None, obj: obj_data 
                 and (not is_sparring(ch) or not is_sparring(vict))):  # fmt: skip
             send_to_char(g, ch, "Newbie Shield Protects you until level 8.\r\n")
             return False
-        if char_plr_flagged(vict, player_flag.spiral) and num != 3:
+        if char_plr_flagged(vict, PlayerFlag.SPIRAL) and num != 3:
             send_to_char(
                 g,
                 ch,
@@ -2335,10 +2343,10 @@ def can_kill(g: GameWorld, ch: char_data, vict: char_data | None, obj: obj_data 
             act(g, "@g$n@G stretches $s limbs toward @g$N@G in an attempt to hit $M!@n", True, ch, None, vict,
                 act_target(act_to.notvict))  # fmt: skip
             return True
-        if char_aff_flagged(ch, aff_flag.flying) and not char_aff_flagged(vict, aff_flag.flying) and num == 0:
+        if char_aff_flagged(ch, AffFlag.FLYING) and not char_aff_flagged(vict, AffFlag.FLYING) and num == 0:
             send_to_char(g, ch, "You are too far above them.\r\n")
             return False
-        if not char_aff_flagged(ch, aff_flag.flying) and char_aff_flagged(vict, aff_flag.flying) and num == 0:
+        if not char_aff_flagged(ch, AffFlag.FLYING) and char_aff_flagged(vict, AffFlag.FLYING) and num == 0:
             send_to_char(g, ch, "They are too far above you.\r\n")
             return False
         if (
@@ -2365,16 +2373,16 @@ def can_kill(g: GameWorld, ch: char_data, vict: char_data | None, obj: obj_data 
             return False
         return True
     if obj is not None:
-        if room_flagged(g, char_get_in_room(ch), room_flag.peaceful):
+        if room_flagged(g, char_get_in_room(ch), RoomFlag.PEACEFUL):
             send_to_char(g, ch, "This room just has such a peaceful, easy feeling...\r\n")
             return False
-        if obj_extra_flagged(obj, extra_flag.unbreakable) and obj_get_vnum(g, obj) not in _BREAKABLE_UNBREAKABLES:
+        if obj_extra_flagged(obj, ExtraFlag.UNBREAKABLE) and obj_get_vnum(g, obj) not in _BREAKABLE_UNBREAKABLES:
             send_to_char(g, ch, "You can't hit that, it is protected by the immortals!\r\n")
             return False
-        if char_aff_flagged(ch, aff_flag.flying):
+        if char_aff_flagged(ch, AffFlag.FLYING):
             send_to_char(g, ch, "You are too far above it.\r\n")
             return False
-        if obj_extra_flagged(obj, extra_flag.broken):
+        if obj_extra_flagged(obj, ExtraFlag.BROKEN):
             send_to_char(g, ch, "It is already broken!\r\n")
             return False
         return True
@@ -2389,7 +2397,7 @@ _BREAKABLE_UNBREAKABLES = (obj_vnum(87), obj_vnum(80), obj_vnum(81), obj_vnum(82
 def assign_affect(
     g: GameWorld,
     ch: char_data,
-    flag: aff_flag,
+    flag: AffFlag,
     skill: int,
     dur: int,
     str_: int,
@@ -2524,7 +2532,7 @@ def block_calc(g: GameWorld, ch: char_data) -> bool:
         return True
 
     if char_get_speedi(g, ch) < char_get_speedi(g, blocker) and char_get_position(blocker) > POS_SITTING:
-        if not char_aff_flagged(blocker, aff_flag.blind) and not char_plr_flagged(blocker, player_flag.eyec):
+        if not char_aff_flagged(blocker, AffFlag.BLIND) and not char_plr_flagged(blocker, PlayerFlag.EYEC):
             minimum = min(char_get_aff_abils_cha(blocker) + rand_number(g, 5, 20), 100)
             escape = char_get_skill(ch, SKILL_ESCAPE_ARTIST)
             if not escape or (escape and escape < rand_number(g, minimum, 120)):
@@ -2532,20 +2540,20 @@ def block_calc(g: GameWorld, ch: char_data) -> bool:
                 act(g, "$n tries to leave, but can't outrun you!", True, ch, None, blocker, act_target(act_to.vict))
                 act(g, "You try to leave, but can't outrun $N!", True, ch, None, blocker, act_target(act_to.actor))
                 if (
-                    char_aff_flagged(ch, aff_flag.flying)
-                    and not char_aff_flagged(blocker, aff_flag.flying)
+                    char_aff_flagged(ch, AffFlag.FLYING)
+                    and not char_aff_flagged(blocker, AffFlag.FLYING)
                     and char_get_altitude(ch) == 1
                 ):
                     send_to_char(g, blocker, "You're now floating in the air.\r\n")
-                    char_aff_set(blocker, aff_flag.flying, True)
+                    char_aff_set(blocker, AffFlag.FLYING, True)
                     char_set_altitude(blocker, char_get_altitude(ch))
                 elif (
-                    char_aff_flagged(ch, aff_flag.flying)
-                    and not char_aff_flagged(blocker, aff_flag.flying)
+                    char_aff_flagged(ch, AffFlag.FLYING)
+                    and not char_aff_flagged(blocker, AffFlag.FLYING)
                     and char_get_altitude(ch) == 2
                 ):
                     send_to_char(g, blocker, "You're now floating high in the sky.\r\n")
-                    char_aff_set(blocker, aff_flag.flying, True)
+                    char_aff_set(blocker, AffFlag.FLYING, True)
                     char_set_altitude(blocker, char_get_altitude(ch))
                 return False
         _escapes(g, ch, blocker, "'s attempted block")
@@ -2570,12 +2578,12 @@ def planet_check(g: GameWorld, ch: char_data | None, vict: char_data | None) -> 
         return False
     here, there = ch.in_room, vict.in_room
     for flag in (
-        room_flag.earth,
-        room_flag.frigid,
-        room_flag.namek,
-        room_flag.vegeta,
-        room_flag.aether,
-        room_flag.konack,
+        RoomFlag.EARTH,
+        RoomFlag.FRIGID,
+        RoomFlag.NAMEK,
+        RoomFlag.VEGETA,
+        RoomFlag.AETHER,
+        RoomFlag.KONACK,
     ):
         if room_flagged(g, here, flag) and room_flagged(g, there, flag):
             return True
@@ -2584,13 +2592,13 @@ def planet_check(g: GameWorld, ch: char_data | None, vict: char_data | None) -> 
     return any(
         room_flagged(g, here, flag) and room_flagged(g, there, flag)
         for flag in (
-            room_flag.kanassa,
-            room_flag.yardrat,
-            room_flag.al,
-            room_flag.hell,
-            room_flag.arlia,
-            room_flag.neo,
-            room_flag.cerria,
+            RoomFlag.KANASSA,
+            RoomFlag.YARDRAT,
+            RoomFlag.AL,
+            RoomFlag.HELL,
+            RoomFlag.ARLIA,
+            RoomFlag.NEO,
+            RoomFlag.CERRIA,
         )
     )
 
@@ -2867,11 +2875,11 @@ def sense_location(g: GameWorld, ch: char_data) -> str:
 def char_has_arms(g: GameWorld, ch: char_data) -> bool:
     """Whether ch has an arm to use (an NPC's, a sound one, or a cybernetic one), and isn't held so it can't."""
     arms = (
-        (char_is_npc(ch) and (char_mob_flagged(ch, mob_flag.larm) or char_mob_flagged(ch, mob_flag.rarm)))
+        (char_is_npc(ch) and (char_mob_flagged(ch, MobFlag.LARM) or char_mob_flagged(ch, MobFlag.RARM)))
         or char_get_limb_condition(ch, 0) > 0
         or char_get_limb_condition(ch, 1) > 0
-        or char_plr_flagged(ch, player_flag.crarm)
-        or char_plr_flagged(ch, player_flag.clarm)
+        or char_plr_flagged(ch, PlayerFlag.CRARM)
+        or char_plr_flagged(ch, PlayerFlag.CLARM)
     )
     grappling, grappled = char_get_grappling(g, ch), char_get_grappled(g, ch)
     free = (
@@ -2885,11 +2893,11 @@ def char_has_arms(g: GameWorld, ch: char_data) -> bool:
 def _char_has_legs(g: GameWorld, ch: char_data) -> bool:
     """Whether ch has a leg to use, and isn't held so it can't (unlike an arm, a wrap leaves the legs free)."""
     legs = (
-        (char_is_npc(ch) and (char_mob_flagged(ch, mob_flag.lleg) or char_mob_flagged(ch, mob_flag.rleg)))
+        (char_is_npc(ch) and (char_mob_flagged(ch, MobFlag.LLEG) or char_mob_flagged(ch, MobFlag.RLEG)))
         or char_get_limb_condition(ch, 2) > 0
         or char_get_limb_condition(ch, 3) > 0
-        or char_plr_flagged(ch, player_flag.crleg)
-        or char_plr_flagged(ch, player_flag.clleg)
+        or char_plr_flagged(ch, PlayerFlag.CRLEG)
+        or char_plr_flagged(ch, PlayerFlag.CLLEG)
     )
     grappling, grappled = char_get_grappling(g, ch), char_get_grappled(g, ch)
     free = (
@@ -2905,7 +2913,7 @@ def limb_ok(g: GameWorld, ch: char_data, type_: int) -> bool:
     from dbat.net.messages import act, act_target
 
     if char_is_npc(ch):
-        return not (char_aff_flagged(ch, aff_flag.ensnared) and rand_number(g, 1, 100) <= 90)
+        return not (char_aff_flagged(ch, AffFlag.ENSNARED) and rand_number(g, 1, 100) <= 90)
     if char_get_grappling(g, ch) and char_get_grap(ch) != 3:
         send_to_char(g, ch, "You are too busy grappling!\r\n")
         return False
@@ -2918,14 +2926,14 @@ def limb_ok(g: GameWorld, ch: char_data, type_: int) -> bool:
         if not char_has_arms(g, ch):
             send_to_char(g, ch, "You have no available arms!\r\n")
             return False
-        if char_aff_flagged(ch, aff_flag.ensnared) and rand_number(g, 1, 100) <= 90:
+        if char_aff_flagged(ch, AffFlag.ENSNARED) and rand_number(g, 1, 100) <= 90:
             send_to_char(g, ch, "You are unable to move your arms while bound by this strong silk!\r\n")
             char_set_wait(ch, PULSE_1SEC)
             return False
-        if char_aff_flagged(ch, aff_flag.ensnared):
+        if char_aff_flagged(ch, AffFlag.ENSNARED):
             act(g, "You manage to break the silk ensnaring your arms!", True, ch, None, None, act_target(act_to.actor))
             act(g, "$n manages to break the silk ensnaring $s arms!", True, ch, None, None, act_target(act_to.room))
-            char_aff_set(ch, aff_flag.ensnared, False)
+            char_aff_set(ch, AffFlag.ENSNARED, False)
         if char_get_equipment(ch, WEAR_WIELD1) and char_get_equipment(ch, WEAR_WIELD2):
             send_to_char(g, ch, "Your hands are full!\r\n")
             return False
@@ -3004,7 +3012,7 @@ def init_skill(g: GameWorld, ch: char_data, snum: int) -> int:
     """ch's skill at snum for a try at it: a player's own (up to 118), or an NPC's roll by level."""
     if not char_is_npc(ch):
         skill = char_get_skill(ch, snum)
-        if char_plr_flagged(ch, player_flag.transmission):
+        if char_plr_flagged(ch, PlayerFlag.TRANSMISSION):
             skill += 4
         return min(skill, 118)
     level = char_get_level(ch)
@@ -3020,8 +3028,8 @@ def char_has_tail(ch: char_data) -> bool:
     if not _race_has_tail(ch.race):
         return False
     if ch.race in (RACE_ICER, RACE_BIO):
-        return char_plr_flagged(ch, player_flag.tail)
-    return char_plr_flagged(ch, player_flag.stail)
+        return char_plr_flagged(ch, PlayerFlag.TAIL)
+    return char_plr_flagged(ch, PlayerFlag.STAIL)
 
 
 def char_lose_tail(g: GameWorld, ch: char_data) -> None:
@@ -3032,13 +3040,13 @@ def char_lose_tail(g: GameWorld, ch: char_data) -> None:
     if not char_has_tail(ch):
         return
     if ch.race in (RACE_ICER, RACE_BIO):
-        char_plr_set(ch, player_flag.tail, False)
+        char_plr_set(ch, PlayerFlag.TAIL, False)
         remove_limb(g, ch, 6)
         char_set_tail_growth(ch, 0)
     elif ch.race in (RACE_SAIYAN, RACE_HALFBREED):
-        char_plr_set(ch, player_flag.stail, False)
+        char_plr_set(ch, PlayerFlag.STAIL, False)
         remove_limb(g, ch, 5)
-        if char_plr_flagged(ch, player_flag.oozaru):
+        if char_plr_flagged(ch, PlayerFlag.OOZARU):
             oozaru_revert(g, ch)
         char_set_tail_growth(ch, 0)
 
@@ -3100,7 +3108,7 @@ def trans_req(ch: char_data, trans: int) -> int:
             elif char_get_transclass(ch) == 3:
                 requirement = 950000000
     if char_is_saiyan(ch):
-        if char_plr_flagged(ch, player_flag.lssj):
+        if char_plr_flagged(ch, PlayerFlag.LSSJ):
             _sw3 = trans
             if _sw3 == 1:
                 if char_get_transclass(ch) == 1:
@@ -3405,9 +3413,9 @@ def char_gain_tail(g: GameWorld, ch: char_data, announce: bool) -> None:
     if char_has_tail(ch):
         return
     if ch.race in (RACE_ICER, RACE_BIO):
-        char_plr_set(ch, player_flag.tail, True)
+        char_plr_set(ch, PlayerFlag.TAIL, True)
     elif ch.race in (RACE_SAIYAN, RACE_HALFBREED):
-        char_plr_set(ch, player_flag.stail, True)
+        char_plr_set(ch, PlayerFlag.STAIL, True)
         if char_moon_ok(g, ch):
             oozaru_transform(g, ch)
 
@@ -3416,25 +3424,25 @@ def cureStatusKnockedOut(g: GameWorld, ch: char_data, announce: bool) -> None:
     from dbat.commands.act_movement import carry_drop
     from dbat.net.messages import act, act_target
 
-    if char_aff_flagged(ch, aff_flag.knocked):
+    if char_aff_flagged(ch, AffFlag.KNOCKED):
         if announce:
             act(g, "@W$n@W is no longer senseless, and wakes up.@n", False, ch, None, None, act_target(act_to.room))
             send_to_char(g, ch, "You are no longer knocked out, and wake up!@n\r\n")
         carrier = char_get_carried_by(g, ch)
         if carrier is not None:
             carry_drop(g, carrier, 0 if char_get_alignment(carrier) > 50 else 1)
-        char_aff_set(ch, aff_flag.knocked, False)
+        char_aff_set(ch, AffFlag.KNOCKED, False)
         char_set_position(ch, POS_SITTING)
 
 
 def _cureStatusBurn(g: GameWorld, ch: char_data, announce: bool) -> None:
     from dbat.net.messages import act, act_target
 
-    if char_aff_flagged(ch, aff_flag.burned):
+    if char_aff_flagged(ch, AffFlag.BURNED):
         if announce:
             send_to_char(g, ch, "Your burns are healed now.\r\n")
             act(g, "$n@w's burns are now healed.@n", True, ch, None, None, act_target(act_to.room))
-        char_aff_set(ch, aff_flag.burned, False)
+        char_aff_set(ch, AffFlag.BURNED, False)
 
 
 def _cureStatusPoison(g: GameWorld, ch: char_data, announce: bool) -> None:
@@ -3505,9 +3513,9 @@ def resurrect(g: GameWorld, ch: char_data, mode: int) -> None:
     from dbat.net.messages import act, act_target
 
     restore(g, ch, True)
-    char_aff_set(ch, aff_flag.ethereal, False)
-    char_aff_set(ch, aff_flag.spirit, False)
-    char_plr_set(ch, player_flag.pdeath, False)
+    char_aff_set(ch, AffFlag.ETHEREAL, False)
+    char_aff_set(ch, AffFlag.SPIRIT, False)
+    char_plr_set(ch, PlayerFlag.PDEATH, False)
     char_from_room(g, ch)
     droom = char_get_droom(ch)
     if droom is not None and droom != room_vnum(0) and droom != room_vnum(1):
@@ -3537,7 +3545,7 @@ def resurrect(g: GameWorld, ch: char_data, mode: int) -> None:
         spd = -1 * (ch.real_abils.cha // 5)
         con = -1 * (ch.real_abils.con // 5)
         agl = -1 * (ch.real_abils.dex // 5)
-        assign_affect(g, ch, aff_flag.weakened_state, SKILL_WARP, dur, str_, con, intel, agl, wis, spd)
+        assign_affect(g, ch, AffFlag.WEAKENED_STATE, SKILL_WARP, dur, str_, con, intel, agl, wis, spd)
         if losschance >= 100:
             psloss = rand_number(g, 100, 300)
             char_set_practice_points(g, ch, char_get_practice_points(g, ch) - psloss)
@@ -3612,23 +3620,25 @@ def die_follower(g: GameWorld, ch: char_data) -> None:
         stop_follower(g, fol)
 
 
-def char_plr_toggle(ch: char_data, flag: player_flag) -> bool:
+def char_plr_toggle(ch: char_data, flag: PlayerFlag) -> bool:
     if ch.player_specials is None:
         return False
-    flags = ch.player_specials.player_flags
-    flags.toggle(flag)
-    return flags.test(flag)
+    ch.player_specials.player_flags ^= flag
+    return flag in ch.player_specials.player_flags
 
 
-def char_prf_toggle(g: GameWorld, ch: char_data, flag: pref_flag) -> bool:
-    pref = char_get_pref(g, ch)
-    pref.toggle(flag)
-    return pref.test(flag)
+def char_prf_toggle(g: GameWorld, ch: char_data, flag: PrefFlag) -> bool:
+    """Toggles a PC's preference: whether it's set now (an NPC's toggles on a blank, lost: set)."""
+    ps = ps_of(g, ch, "pref")
+    pref = (ps.pref if ps is not None else PrefFlag(0)) ^ flag
+    if ps is not None:
+        ps.pref = pref
+    return flag in pref
 
 
-def char_aff_toggle(ch: char_data, flag: aff_flag) -> bool:
-    ch.affected_by.toggle(flag)
-    return ch.affected_by.test(flag)
+def char_aff_toggle(ch: char_data, flag: AffFlag) -> bool:
+    ch.affected_by ^= flag
+    return flag in ch.affected_by
 
 
 def char_class_abbr(ch: char_data) -> str:
@@ -3641,22 +3651,22 @@ def char_race_abbr(ch: char_data) -> str:
 
 def ghostify(g: GameWorld, ch: char_data) -> None:
     restore(g, ch, True)
-    char_aff_set(ch, aff_flag.spirit, True)
-    char_aff_set(ch, aff_flag.ethereal, True)
+    char_aff_set(ch, AffFlag.SPIRIT, True)
+    char_aff_set(ch, AffFlag.ETHEREAL, True)
 
-    if not char_prf_flagged(g, ch, pref_flag.lkeep):
-        if char_plr_flagged(ch, player_flag.clleg):
-            char_plr_set(ch, player_flag.clleg, False)
-        if char_plr_flagged(ch, player_flag.crleg):
-            char_plr_set(ch, player_flag.crleg, False)
-        if char_plr_flagged(ch, player_flag.crarm):
-            char_plr_set(ch, player_flag.crarm, False)
-        if char_plr_flagged(ch, player_flag.clarm):
-            char_plr_set(ch, player_flag.clarm, False)
+    if not char_prf_flagged(g, ch, PrefFlag.LKEEP):
+        if char_plr_flagged(ch, PlayerFlag.CLLEG):
+            char_plr_set(ch, PlayerFlag.CLLEG, False)
+        if char_plr_flagged(ch, PlayerFlag.CRLEG):
+            char_plr_set(ch, PlayerFlag.CRLEG, False)
+        if char_plr_flagged(ch, PlayerFlag.CRARM):
+            char_plr_set(ch, PlayerFlag.CRARM, False)
+        if char_plr_flagged(ch, PlayerFlag.CLARM):
+            char_plr_set(ch, PlayerFlag.CLARM, False)
 
-    char_aff_set(ch, aff_flag.knocked, False)
-    char_aff_set(ch, aff_flag.sleep, False)
-    char_aff_set(ch, aff_flag.paralyze, False)
+    char_aff_set(ch, AffFlag.KNOCKED, False)
+    char_aff_set(ch, AffFlag.SLEEP, False)
+    char_aff_set(ch, AffFlag.PARALYZE, False)
 
 
 def teleport_to(g: GameWorld, ch: char_data, rnum: room_vnum | None) -> None:
@@ -3677,7 +3687,7 @@ def _in_room_range(g: GameWorld, ch: char_data, low_rnum: int, high_rnum: int) -
 def in_past(g: GameWorld, ch: char_data) -> bool:
     from dbat.entities.room_utils import room_flagged
 
-    return room_flagged(g, ch.in_room, room_flag.past)
+    return room_flagged(g, ch.in_room, RoomFlag.PAST)
 
 
 def is_newbie(ch: char_data) -> bool:
@@ -3804,15 +3814,15 @@ def char_is_shadow_dragon7(g: GameWorld, ch: char_data) -> bool:
 def _char_is_fullpssj(ch: char_data) -> bool:
     return (
         (char_is_saiyan(ch) or char_is_halfbreed(ch))
-        and char_plr_flagged(ch, player_flag.fpssj)
-        and char_plr_flagged(ch, player_flag.trans1)
+        and char_plr_flagged(ch, PlayerFlag.FPSSJ)
+        and char_plr_flagged(ch, PlayerFlag.TRANS1)
     )
 
 
 def char_is_nonptrans(ch: char_data) -> bool:
     return (
         char_is_human(ch)
-        or ((char_is_saiyan(ch) or char_is_halfbreed(ch)) and not _char_is_fullpssj(ch) and not char_plr_flagged(ch, player_flag.lssj) and not char_plr_flagged(ch, player_flag.oozaru))
+        or ((char_is_saiyan(ch) or char_is_halfbreed(ch)) and not _char_is_fullpssj(ch) and not char_plr_flagged(ch, PlayerFlag.LSSJ) and not char_plr_flagged(ch, PlayerFlag.OOZARU))
         or char_is_namek(ch) or char_is_mutant(ch) or char_is_icer(ch) or char_is_kai(ch) or char_is_konatsu(ch)
         or char_is_demon(ch) or char_is_kanassan(ch)
     )  # fmt: skip
@@ -3836,9 +3846,9 @@ def roll_pursue(g: GameWorld, ch: char_data | None, vict: char_data | None) -> b
 
     if not char_is_npc(ch):
         skill = char_get_skill(ch, SKILL_PURSUIT)
-    elif char_is_npc(ch) and not char_mob_flagged(ch, mob_flag.sentinel):
+    elif char_is_npc(ch) and not char_mob_flagged(ch, MobFlag.SENTINEL):
         skill = char_get_level(ch)
-        if room_flagged(g, vict.in_room, room_flag.nomob):
+        if room_flagged(g, vict.in_room, RoomFlag.NOMOB):
             skill = -1
     else:
         skill = -1
@@ -3860,14 +3870,14 @@ def roll_pursue(g: GameWorld, ch: char_data | None, vict: char_data | None) -> b
             for fol in char_followers(g, ch):
                 if (
                     fol.in_room == inroom and fol.position >= POS_STANDING
-                    and (not char_aff_flagged(ch, aff_flag.zanzoken) or (char_aff_flagged(ch, aff_flag.group) and char_aff_flagged(fol, aff_flag.group)))
+                    and (not char_aff_flagged(ch, AffFlag.ZANZOKEN) or (char_aff_flagged(ch, AffFlag.GROUP) and char_aff_flagged(fol, AffFlag.GROUP)))
                 ):  # fmt: skip
                     act(g, "You follow $N.", True, fol, None, ch, act_target(act_to.actor))
                     act(g, "$n follows after $N.", True, fol, None, ch, act_target(act_to.notvict))
                     act(g, "$n follows after you.", True, fol, None, ch, act_target(act_to.vict))
                     char_from_room(g, fol)
                     char_to_room(g, fol, ch.in_room)
-        char_aff_set(vict, aff_flag.pursuit, False)
+        char_aff_set(vict, AffFlag.PURSUIT, False)
         return True
     send_to_char(g, ch, "@RYou fail to pursue after them!@n\r\n")
     if char_get_fighting(g, ch) is not None:
@@ -3988,13 +3998,13 @@ def check_points(g: GameWorld, ch: char_data, ki: int, st: int) -> bool:
                     send_to_char(g, ch, "You need at least 1 percent charged.\r\n")
             fail = True
         if char_is_nonptrans(ch):
-            if char_plr_flagged(ch, player_flag.trans1):
+            if char_plr_flagged(ch, PlayerFlag.TRANS1):
                 st = int(st - st * 0.2)
-            elif char_plr_flagged(ch, player_flag.trans2):
+            elif char_plr_flagged(ch, PlayerFlag.TRANS2):
                 st = int(st - st * 0.4)
-            elif char_plr_flagged(ch, player_flag.trans3):
+            elif char_plr_flagged(ch, PlayerFlag.TRANS3):
                 st = int(st - st * 0.6)
-            elif char_plr_flagged(ch, player_flag.trans4):
+            elif char_plr_flagged(ch, PlayerFlag.TRANS4):
                 st = int(st - st * 0.8)
         if getCurST(g, ch) < st:
             send_to_char(g, ch, "You do not have enough stamina.\r\n@C{}@n needed.\r\n", add_commas(st))
@@ -4018,7 +4028,7 @@ def pcost(g: GameWorld, ch: char_data, ki: float, st: int) -> None:
             ch.charge = 0
         if ch.kaioken > 0:
             st += st // 20 * ch.kaioken
-        if char_aff_flagged(ch, aff_flag.hass):
+        if char_aff_flagged(ch, AffFlag.HASS):
             st = int(st + st * 0.3)
         if not char_is_npc(ch) and char_get_bonuses(ch, BONUS_HARDWORKER) > 0:
             st = int(st - st * 0.25)
@@ -4026,10 +4036,10 @@ def pcost(g: GameWorld, ch: char_data, ki: float, st: int) -> None:
             st = int(st + st * 0.25)
         if char_is_icer(ch):
             for flag, mult in (
-                (player_flag.trans1, 1.05),
-                (player_flag.trans2, 1.1),
-                (player_flag.trans3, 1.15),
-                (player_flag.trans4, 1.20),
+                (PlayerFlag.TRANS1, 1.05),
+                (PlayerFlag.TRANS2, 1.1),
+                (PlayerFlag.TRANS3, 1.15),
+                (PlayerFlag.TRANS4, 1.20),
             ):
                 if char_plr_flagged(ch, flag):
                     st = int(st * mult)
@@ -4041,10 +4051,10 @@ def pcost(g: GameWorld, ch: char_data, ki: float, st: int) -> None:
                 ch.charge = 0
         if char_is_nonptrans(ch):
             for flag, cut in (
-                (player_flag.trans1, 0.2),
-                (player_flag.trans2, 0.4),
-                (player_flag.trans3, 0.6),
-                (player_flag.trans4, 0.8),
+                (PlayerFlag.TRANS1, 0.2),
+                (PlayerFlag.TRANS2, 0.4),
+                (PlayerFlag.TRANS3, 0.6),
+                (PlayerFlag.TRANS4, 0.8),
             ):
                 if char_plr_flagged(ch, flag):
                     st = int(st - st * cut)
@@ -4083,7 +4093,7 @@ def handle_evolution(g: GameWorld, ch: char_data, dmg: int) -> None:
 
     ch.moltexp += moltgain
 
-    if char_aff_flagged(ch, aff_flag.spirit):
+    if char_aff_flagged(ch, AffFlag.SPIRIT):
         send_to_char(
             g,
             ch,
@@ -4237,9 +4247,9 @@ def chance_to_hit(g: GameWorld, ch: char_data) -> int:
 
 
 def setStatusKnockedOut(ch: char_data) -> None:
-    char_aff_set(ch, aff_flag.knocked, True)
-    if char_aff_flagged(ch, aff_flag.flying):
-        char_aff_set(ch, aff_flag.flying, False)
+    char_aff_set(ch, AffFlag.KNOCKED, True)
+    if char_aff_flagged(ch, AffFlag.FLYING):
+        char_aff_set(ch, AffFlag.FLYING, False)
         ch.altitude = 0
     ch.position = POS_SLEEPING
 
@@ -4256,15 +4266,15 @@ def _char_can_carry_obj(g: GameWorld, ch: char_data, obj: obj_data) -> bool:
 
 def char_can_get_obj(g: GameWorld, ch: char_data, obj: obj_data) -> bool:
     return (
-        obj_wear_flagged(obj, wear_flag.take)
+        obj_wear_flagged(obj, WearFlag.TAKE)
         and obj_get_sitting(g, obj) is None
         and _char_can_carry_obj(g, ch, obj)
         and char_can_see_obj(g, ch, obj)
     )
 
 
-def char_adm_set(ch: char_data, flag: admin_flag, on: bool) -> None:
-    ch.admflags.set(flag, on)
+def char_adm_set(ch: char_data, flag: AdminFlag, on: bool) -> None:
+    ch.admflags = ch.admflags.with_flag(flag, on)
 
 
 def char_get_player_specials(ch: char_data) -> player_special_data | None:
@@ -4309,7 +4319,7 @@ def _party_member(g: GameWorld, member: char_data) -> tuple[int, int, int, int]:
 
 def report_party_health(g: GameWorld, ch: char_data) -> str:
     """The group's health, four members across, for the prompt."""
-    if not char_aff_flagged(ch, aff_flag.group):
+    if not char_aff_flagged(ch, AffFlag.GROUP):
         return ""
     if not ch.followers and char_get_master(g, ch) is None:
         return ""
@@ -4326,7 +4336,7 @@ def report_party_health(g: GameWorld, ch: char_data) -> str:
                              add_commas(char_get_combatexpertise(ch)))  # fmt: skip
         count = 0
         for fol in char_followers(g, ch):
-            if not char_aff_flagged(fol, aff_flag.group):
+            if not char_aff_flagged(fol, AffFlag.GROUP):
                 continue
             if fol is not ch:
                 count += 1
@@ -4334,13 +4344,13 @@ def report_party_health(g: GameWorld, ch: char_data) -> str:
                     add(fol)
     else:
         master = char_get_master(g, ch)
-        if master is None or not char_aff_flagged(master, aff_flag.group):
+        if master is None or not char_aff_flagged(master, AffFlag.GROUP):
             return ""
         heading = "@D[@BG@D]-------@YL@D------- -------@mF@D------- -------@mF@D------- -------@mF@D-------[@BG@D]@n\n"
         add(master)
         count = 1
         for foll in char_followers(g, master):
-            if not char_aff_flagged(foll, aff_flag.group):
+            if not char_aff_flagged(foll, AffFlag.GROUP):
                 continue
             if foll is not ch:
                 count += 1

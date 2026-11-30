@@ -17,9 +17,9 @@ from dbat.consts import (
     SECT_WATER_NOSWIM,
     SECT_WATER_SWIM,
     SKILL_ABSORB,
+    AffFlag,
+    FindFlag,
     act_to,
-    aff_flag,
-    find_flag,
 )
 from dbat.entities.accessors import (
     char_get_aff_abils_con,
@@ -70,11 +70,11 @@ __all__ = [
 def tech_handle_zanzoken(g: GameWorld, ch: char_data, vict: char_data, name: str) -> bool:
     """Whether the attack goes on: False when vict's zanzoken avoids it."""
     if (
-        ((not char_is_npc(vict) and char_is_icer(vict) and rand_number(g, 1, 30) >= 28) or char_aff_flagged(vict, aff_flag.zanzoken))
+        ((not char_is_npc(vict) and char_is_icer(vict) and rand_number(g, 1, 30) >= 28) or char_aff_flagged(vict, AffFlag.ZANZOKEN))
         and getCurST(g, vict) >= 1 and vict.position != POS_SLEEPING
     ):  # fmt: skip
-        if not char_aff_flagged(ch, aff_flag.zanzoken) or (
-            char_aff_flagged(ch, aff_flag.zanzoken)
+        if not char_aff_flagged(ch, AffFlag.ZANZOKEN) or (
+            char_aff_flagged(ch, AffFlag.ZANZOKEN)
             and char_get_speedi(g, ch) + rand_number(g, 1, 5) < char_get_speedi(g, vict) + rand_number(g, 1, 5)
         ):
             act(
@@ -104,9 +104,9 @@ def tech_handle_zanzoken(g: GameWorld, ch: char_data, vict: char_data, name: str
                 vict,
                 act_target(act_to.notvict),
             )
-            if char_aff_flagged(ch, aff_flag.zanzoken):
-                char_aff_set(ch, aff_flag.zanzoken, False)
-            char_aff_set(vict, aff_flag.zanzoken, False)
+            if char_aff_flagged(ch, AffFlag.ZANZOKEN):
+                char_aff_set(ch, AffFlag.ZANZOKEN, False)
+            char_aff_set(vict, AffFlag.ZANZOKEN, False)
             return False
         act(
             g,
@@ -135,8 +135,8 @@ def tech_handle_zanzoken(g: GameWorld, ch: char_data, vict: char_data, name: str
             vict,
             act_target(act_to.notvict),
         )
-        char_aff_set(vict, aff_flag.zanzoken, False)
-        char_aff_set(ch, aff_flag.zanzoken, False)
+        char_aff_set(vict, AffFlag.ZANZOKEN, False)
+        char_aff_set(ch, AffFlag.ZANZOKEN, False)
     return True
 
 
@@ -178,7 +178,7 @@ def tech_handle_charge(g: GameWorld, ch: char_data, arg: str, minimum: float, at
 def tech_handle_targeting(g: GameWorld, ch: char_data, arg: str) -> tuple[bool, char_data | None, obj_data | None]:
     """Who or what an attack is aimed at: someone here by that name, else whoever they're fighting, else something here
     by that name. (whether there is one, the victim, the object)"""
-    vict = get_char_vis(g, ch, search_target(arg), find_flag.char_room) if arg else None
+    vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM) if arg else None
     if vict is None:
         foe = char_get_fighting(g, ch)
         if foe is not None and foe.in_room == ch.in_room:
@@ -193,20 +193,20 @@ def tech_handle_targeting(g: GameWorld, ch: char_data, arg: str) -> tuple[bool, 
 
 def tech_handle_burn(g: GameWorld, ch: char_data, vict: char_data, face: int) -> None:
     if (
-        not char_aff_flagged(vict, aff_flag.burned)
+        not char_aff_flagged(vict, AffFlag.BURNED)
         and rand_number(g, 1, 4) == face
         and not char_is_demon(vict)
         and not char_get_bonuses(vict, BONUS_FIREPROOF)
     ):
         send_to_char(g, vict, "@RYou are burned by the attack!@n\r\n")
         send_to_char(g, ch, "@RThey are burned by the attack!@n\r\n")
-        char_aff_set(vict, aff_flag.burned, True)
+        char_aff_set(vict, AffFlag.BURNED, True)
     elif char_get_bonuses(vict, BONUS_FIREPROOF) or char_is_demon(vict):
         send_to_char(g, ch, "@RThey appear to be fireproof!@n\r\n")
     elif char_get_bonuses(vict, BONUS_FIREPRONE):
         send_to_char(g, vict, "@RYou are extremely flammable and are burned by the attack!@n\r\n")
         send_to_char(g, ch, "@RThey are easily burned!@n\r\n")
-        char_aff_set(vict, aff_flag.burned, True)
+        char_aff_set(vict, AffFlag.BURNED, True)
 
 
 # The scenery an impact wrecks: (to ch, to the room if it differs); an empty one is nothing, and outdoors' second is
@@ -270,8 +270,8 @@ def tech_handle_fireshield(g: GameWorld, ch: char_data, vict: char_data, part: s
 
     if (
         getCurPL(g, vict) > 0
-        and not char_aff_flagged(vict, aff_flag.spirit)
-        and char_aff_flagged(vict, aff_flag.fireshield)
+        and not char_aff_flagged(vict, AffFlag.SPIRIT)
+        and char_aff_flagged(vict, AffFlag.FIRESHIELD)
         and not char_get_bonuses(ch, BONUS_FIREPROOF)
         and not char_is_demon(ch)
     ):
@@ -309,15 +309,15 @@ def tech_handle_fireshield(g: GameWorld, ch: char_data, vict: char_data, part: s
         if char_get_bonuses(ch, BONUS_FIREPRONE):
             send_to_char(g, ch, "@RYou are extremely flammable and are burned by the attack!@n\r\n")
             send_to_char(g, vict, "@RThey are easily burned!@n\r\n")
-            char_aff_set(ch, aff_flag.burned, True)
+            char_aff_set(ch, AffFlag.BURNED, True)
         elif char_get_aff_abils_con(ch) < axion_dice(g, 0):
             send_to_char(g, ch, "@RYou are badly burned!@n\r\n")
             send_to_char(g, vict, "@RThey are burned!@n\r\n")
-            char_aff_set(ch, aff_flag.burned, True)
+            char_aff_set(ch, AffFlag.BURNED, True)
     elif (
         getCurPL(g, vict) > 0
-        and not char_aff_flagged(vict, aff_flag.spirit)
-        and char_aff_flagged(vict, aff_flag.fireshield)
+        and not char_aff_flagged(vict, AffFlag.SPIRIT)
+        and char_aff_flagged(vict, AffFlag.FIRESHIELD)
         and (char_get_bonuses(ch, BONUS_FIREPROOF) or char_is_demon(ch))
     ):
         send_to_char(g, vict, "@RThey appear to be fireproof!@n\r\n")
@@ -367,11 +367,11 @@ def tech_handle_android_absorb(g: GameWorld, ch: char_data, vict: char_data) -> 
 def tech_handle_crashdown(g: GameWorld, ch: char_data, vict: char_data) -> None:
     from dbat.systems.combat import handle_knockdown
 
-    if char_aff_flagged(vict, aff_flag.flying):
+    if char_aff_flagged(vict, AffFlag.FLYING):
         act(g, "@w$N@w is knocked out of the air!@n", True, ch, None, vict, act_target(act_to.actor))
         act(g, "@wYou are knocked out of the air!@n", True, ch, None, vict, act_target(act_to.vict))
         act(g, "@w$N@w is knocked out of the air!@n", True, ch, None, vict, act_target(act_to.notvict))
-        char_aff_set(vict, aff_flag.flying, False)
+        char_aff_set(vict, AffFlag.FLYING, False)
         vict.altitude = 0
         vict.position = POS_SITTING
     else:

@@ -46,15 +46,15 @@ from dbat.consts import (
     WEAR_EYE,
     WEAR_WIELD1,
     WEAR_WIELD2,
-    aff_flag,
+    AffFlag,
+    ExtraFlag,
+    FindFlag,
+    PlayerFlag,
+    PrefFlag,
+    SkillKind,
     aura_types,
-    extra_flag,
-    find_flag,
     genders,
-    player_flag,
-    pref_flag,
     size_names,
-    skill_kind,
     song_types,
     wear_where,
 )
@@ -196,7 +196,7 @@ from dbat.entities.character_utils import (
 from dbat.entities.iterate import obj_contents
 from dbat.entities.object_utils import obj_extra_flagged
 from dbat.name_table import name_table
-from dbat.structs import flag_set, room_vnum
+from dbat.structs import room_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.guild import rpp_to_level
 from dbat.systems.races import calc_soft_cap, get_size
@@ -298,7 +298,7 @@ def do_evolve(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 
 
 # a skill entry's kind, as the C++ compares it (the enum made a one-flag set)
-_JUST_SKILL = flag_set(skill_kind, [skill_kind.skill])
+_JUST_SKILL = SkillKind.SKILL
 
 _PERFECTABLE = (464, 441, 444, 475, 474, 476, 488, 472, 485, 442, 510, 533)
 
@@ -382,24 +382,24 @@ def do_gold(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
 
 # An android's model and version, the first flag it has; failing them all, the last (None fits anyone).
-_ANDROID_MODELS: tuple[tuple[player_flag | None, str], ...] = (
-    (player_flag.absorb, "@CAbsorption"),
-    (player_flag.repair, "@GSelf Repairing"),
-    (player_flag.sensem, "@RSensor Equiped"),
+_ANDROID_MODELS: tuple[tuple[PlayerFlag | None, str], ...] = (
+    (PlayerFlag.ABSORB, "@CAbsorption"),
+    (PlayerFlag.REPAIR, "@GSelf Repairing"),
+    (PlayerFlag.SENSEM, "@RSensor Equiped"),
     (None, "@WNone"),
 )
-_ANDROID_VERSIONS: tuple[tuple[player_flag | None, str], ...] = (
-    (player_flag.trans1, "Beta 1.0"),
-    (player_flag.trans2, "ANS 2.0"),
-    (player_flag.trans3, "ANS 3.0"),
-    (player_flag.trans4, "ANS 4.0"),
-    (player_flag.trans5, "ANS 5.0"),
-    (player_flag.trans6, "ANS 6.0"),
+_ANDROID_VERSIONS: tuple[tuple[PlayerFlag | None, str], ...] = (
+    (PlayerFlag.TRANS1, "Beta 1.0"),
+    (PlayerFlag.TRANS2, "ANS 2.0"),
+    (PlayerFlag.TRANS3, "ANS 3.0"),
+    (PlayerFlag.TRANS4, "ANS 4.0"),
+    (PlayerFlag.TRANS5, "ANS 5.0"),
+    (PlayerFlag.TRANS6, "ANS 6.0"),
     (None, "Alpha 0.5"),
 )
 
 
-def _first_flagged(ch: char_data, rows: Sequence[tuple[player_flag | None, str]]) -> str:
+def _first_flagged(ch: char_data, rows: Sequence[tuple[PlayerFlag | None, str]]) -> str:
     return next(name for flag, name in rows if flag is None or char_plr_flagged(ch, flag))
 
 
@@ -604,89 +604,89 @@ def do_score(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
 
 # A transformation a race may be in: the flag, another it needs as well, and its name.
-type _transformation = tuple[player_flag, player_flag | None, str]
+type _transformation = tuple[PlayerFlag, PlayerFlag | None, str]
 
 # Rillao: transloc, add new transes here
 _HUMAN_FORMS: tuple[_transformation, ...] = (
-    (player_flag.trans1, None, "@CSuper Human First"),
-    (player_flag.trans2, None, "@CSuper Human Second"),
-    (player_flag.trans3, None, "@CSuper Human Third"),
-    (player_flag.trans4, None, "@CSuper Human Fourth"),
+    (PlayerFlag.TRANS1, None, "@CSuper Human First"),
+    (PlayerFlag.TRANS2, None, "@CSuper Human Second"),
+    (PlayerFlag.TRANS3, None, "@CSuper Human Third"),
+    (PlayerFlag.TRANS4, None, "@CSuper Human Fourth"),
 )
 _SAIYAN_FORMS: tuple[_transformation, ...] = (
-    (player_flag.trans1, player_flag.fpssj, "@YFull Powered @CSuper Saiyan"),
-    (player_flag.trans1, None, "@CSuper Saiyan First"),
-    (player_flag.trans2, None, "@CSuper Saiyan Second"),
-    (player_flag.trans3, None, "@CSuper Saiyan Third"),
-    (player_flag.trans4, None, "@CSuper Saiyan Fourth"),
-    (player_flag.oozaru, None, "@COozaru"),
+    (PlayerFlag.TRANS1, PlayerFlag.FPSSJ, "@YFull Powered @CSuper Saiyan"),
+    (PlayerFlag.TRANS1, None, "@CSuper Saiyan First"),
+    (PlayerFlag.TRANS2, None, "@CSuper Saiyan Second"),
+    (PlayerFlag.TRANS3, None, "@CSuper Saiyan Third"),
+    (PlayerFlag.TRANS4, None, "@CSuper Saiyan Fourth"),
+    (PlayerFlag.OOZARU, None, "@COozaru"),
 )
 _LEGENDARY_FORMS: tuple[_transformation, ...] = (
-    (player_flag.trans1, player_flag.fpssj, "@YFull Powered @CSuper Saiyan"),
-    (player_flag.trans1, None, "@CSuper Saiyan First"),
-    (player_flag.trans2, None, "@YLegendary @CSuper Saiyan"),
-    (player_flag.oozaru, None, "@COozaru"),
+    (PlayerFlag.TRANS1, PlayerFlag.FPSSJ, "@YFull Powered @CSuper Saiyan"),
+    (PlayerFlag.TRANS1, None, "@CSuper Saiyan First"),
+    (PlayerFlag.TRANS2, None, "@YLegendary @CSuper Saiyan"),
+    (PlayerFlag.OOZARU, None, "@COozaru"),
 )
 _NAMEK_FORMS: tuple[_transformation, ...] = (
-    (player_flag.trans1, None, "@CSuper Namek First"),
-    (player_flag.trans2, None, "@CSuper Namek Second"),
-    (player_flag.trans3, None, "@CSuper Namek Third"),
-    (player_flag.trans4, None, "@CSuper Namek Fourth"),
+    (PlayerFlag.TRANS1, None, "@CSuper Namek First"),
+    (PlayerFlag.TRANS2, None, "@CSuper Namek Second"),
+    (PlayerFlag.TRANS3, None, "@CSuper Namek Third"),
+    (PlayerFlag.TRANS4, None, "@CSuper Namek Fourth"),
 )
 _ICER_FORMS: tuple[_transformation, ...] = (
-    (player_flag.trans1, None, "@CTransform First"),
-    (player_flag.trans2, None, "@CTransform Second"),
-    (player_flag.trans3, None, "@CTransform Third"),
-    (player_flag.trans4, None, "@CTransform Fourth"),
+    (PlayerFlag.TRANS1, None, "@CTransform First"),
+    (PlayerFlag.TRANS2, None, "@CTransform Second"),
+    (PlayerFlag.TRANS3, None, "@CTransform Third"),
+    (PlayerFlag.TRANS4, None, "@CTransform Fourth"),
 )
 _KONATSU_FORMS: tuple[_transformation, ...] = (
-    (player_flag.trans1, None, "@CShadow First"),
-    (player_flag.trans2, None, "@CShadow Second"),
-    (player_flag.trans3, None, "@CShadow Third"),
-    (player_flag.trans4, None, "@CShadow Fourth"),
+    (PlayerFlag.TRANS1, None, "@CShadow First"),
+    (PlayerFlag.TRANS2, None, "@CShadow Second"),
+    (PlayerFlag.TRANS3, None, "@CShadow Third"),
+    (PlayerFlag.TRANS4, None, "@CShadow Fourth"),
 )
 _MUTANT_FORMS: tuple[_transformation, ...] = (
-    (player_flag.trans1, None, "@CMutate First"),
-    (player_flag.trans2, None, "@CMutate Second"),
-    (player_flag.trans3, None, "@CMutate Third"),
+    (PlayerFlag.TRANS1, None, "@CMutate First"),
+    (PlayerFlag.TRANS2, None, "@CMutate Second"),
+    (PlayerFlag.TRANS3, None, "@CMutate Third"),
 )
 _BIO_FORMS: tuple[_transformation, ...] = (
-    (player_flag.trans1, None, "@CMature"),
-    (player_flag.trans2, None, "@CSemi-perfect"),
-    (player_flag.trans3, None, "@CPerfect"),
-    (player_flag.trans4, None, "@CSuper Perfect"),
+    (PlayerFlag.TRANS1, None, "@CMature"),
+    (PlayerFlag.TRANS2, None, "@CSemi-perfect"),
+    (PlayerFlag.TRANS3, None, "@CPerfect"),
+    (PlayerFlag.TRANS4, None, "@CSuper Perfect"),
 )
 _ANDROID_FORMS: tuple[_transformation, ...] = (
-    (player_flag.trans1, None, "@CSeries 1.0"),
-    (player_flag.trans2, None, "@CSeries 2.0"),
-    (player_flag.trans3, None, "@CSeries 3.0"),
-    (player_flag.trans4, None, "@CSeries 4.0"),
-    (player_flag.trans5, None, "@CSeries 5.0"),
-    (player_flag.trans6, None, "@CSeries 6.0"),
+    (PlayerFlag.TRANS1, None, "@CSeries 1.0"),
+    (PlayerFlag.TRANS2, None, "@CSeries 2.0"),
+    (PlayerFlag.TRANS3, None, "@CSeries 3.0"),
+    (PlayerFlag.TRANS4, None, "@CSeries 4.0"),
+    (PlayerFlag.TRANS5, None, "@CSeries 5.0"),
+    (PlayerFlag.TRANS6, None, "@CSeries 6.0"),
 )
 _MAJIN_FORMS: tuple[_transformation, ...] = (
-    (player_flag.trans1, None, "@CAffinity"),
-    (player_flag.trans2, None, "@CSuper"),
-    (player_flag.trans3, None, "@CTrue"),
+    (PlayerFlag.TRANS1, None, "@CAffinity"),
+    (PlayerFlag.TRANS2, None, "@CSuper"),
+    (PlayerFlag.TRANS3, None, "@CTrue"),
 )
 _TRUFFLE_FORMS: tuple[_transformation, ...] = (
-    (player_flag.trans1, None, "@CAscend First"),
-    (player_flag.trans2, None, "@CAscend Second"),
-    (player_flag.trans3, None, "@CAscend Third"),
+    (PlayerFlag.TRANS1, None, "@CAscend First"),
+    (PlayerFlag.TRANS2, None, "@CAscend Second"),
+    (PlayerFlag.TRANS3, None, "@CAscend Third"),
 )
 _KAI_FORMS: tuple[_transformation, ...] = (
-    (player_flag.trans1, None, "@CMystic First"),
-    (player_flag.trans2, None, "@CMystic Second"),
-    (player_flag.trans3, None, "@CMystic Third"),
+    (PlayerFlag.TRANS1, None, "@CMystic First"),
+    (PlayerFlag.TRANS2, None, "@CMystic Second"),
+    (PlayerFlag.TRANS3, None, "@CMystic Third"),
 )
 
 
 def _full_saiyan(ch: char_data) -> bool:
-    return (char_is_saiyan(ch) or char_is_halfbreed(ch)) and not char_plr_flagged(ch, player_flag.lssj)
+    return (char_is_saiyan(ch) or char_is_halfbreed(ch)) and not char_plr_flagged(ch, PlayerFlag.LSSJ)
 
 
 def _legendary(ch: char_data) -> bool:
-    return char_is_saiyan(ch) and char_plr_flagged(ch, player_flag.lssj)
+    return char_is_saiyan(ch) and char_plr_flagged(ch, PlayerFlag.LSSJ)
 
 
 # In this order; a hoshijin's forms are its star phases, and are told apart below.
@@ -738,16 +738,16 @@ def trans_check(g: GameWorld, ch: char_data, vict: char_data) -> None:
 
 # What status says of the body, a section at a time, each line by the first row it fits.
 # A limb: its label, index, the flag a sound limb isn't cybernetic by, and the cybernetic flag.
-_LIMBS: tuple[tuple[str, int, player_flag, player_flag], ...] = (
-    ("Right Arm   ", 0, player_flag.crarm, player_flag.crarm),
-    ("Left Arm    ", 1, player_flag.clarm, player_flag.clarm),
-    ("Right Leg   ", 2, player_flag.clarm, player_flag.crleg),  # quirk: a sound right leg is the left arm's
-    ("Left Leg    ", 3, player_flag.clleg, player_flag.clleg),
+_LIMBS: tuple[tuple[str, int, PlayerFlag, PlayerFlag], ...] = (
+    ("Right Arm   ", 0, PlayerFlag.CRARM, PlayerFlag.CRARM),
+    ("Left Arm    ", 1, PlayerFlag.CLARM, PlayerFlag.CLARM),
+    ("Right Leg   ", 2, PlayerFlag.CLARM, PlayerFlag.CRLEG),  # quirk: a sound right leg is the left arm's
+    ("Left Leg    ", 3, PlayerFlag.CLLEG, PlayerFlag.CLLEG),
 )
 
 
 def _appendages_status(g: GameWorld, ch: char_data) -> None:
-    if char_plr_flagged(ch, player_flag.head):
+    if char_plr_flagged(ch, PlayerFlag.HEAD):
         send_to_char(g, ch, "            @D[@cHead        @D: @GHave.          @D]@n\r\n")
     else:
         send_to_char(g, ch, "            @D[@cHead        @D: @rMissing.         @D]@n\r\n")
@@ -763,11 +763,11 @@ def _appendages_status(g: GameWorld, ch: char_data) -> None:
         else:
             send_to_char(g, ch, "            @D[@c{}@D: @rMissing.         @D]@n\r\n", label)
 
-    tail: player_flag | None = None
+    tail: PlayerFlag | None = None
     if char_is_saiyan(ch) or char_is_halfbreed(ch):
-        tail = player_flag.stail
+        tail = PlayerFlag.STAIL
     elif char_is_icer(ch) or char_is_bio(ch):
-        tail = player_flag.tail
+        tail = PlayerFlag.TAIL
     if tail is not None:
         if char_plr_flagged(ch, tail):
             send_to_char(g, ch, "            @D[@cTail        @D: @GHave.            @D]@n\r\n")
@@ -831,22 +831,22 @@ class _flag_kind(Enum):
 
 # A line said when a flag is set: a player_flag for plr, a pref_flag for prf, an aff_flag for aff and affected, a
 # spell number for spell.
-type _flag_line = tuple[_flag_kind, player_flag | pref_flag | aff_flag | int, str]
+type _flag_line = tuple[_flag_kind, PlayerFlag | PrefFlag | AffFlag | int, str]
 
 
-def _has_flag(g: GameWorld, ch: char_data, kind: _flag_kind, flag: player_flag | pref_flag | aff_flag | int) -> bool:
+def _has_flag(g: GameWorld, ch: char_data, kind: _flag_kind, flag: PlayerFlag | PrefFlag | AffFlag | int) -> bool:
     match kind:
         case _flag_kind.plr:
-            assert isinstance(flag, player_flag)
+            assert isinstance(flag, PlayerFlag)
             return char_plr_flagged(ch, flag)
         case _flag_kind.aff:
-            assert isinstance(flag, aff_flag)
+            assert isinstance(flag, AffFlag)
             return char_aff_flagged(ch, flag)
         case _flag_kind.prf:
-            assert isinstance(flag, pref_flag)
+            assert isinstance(flag, PrefFlag)
             return char_prf_flagged(g, ch, flag)
         case _flag_kind.affected:
-            assert isinstance(flag, aff_flag)
+            assert isinstance(flag, AffFlag)
             return is_affected(ch, flag)
         case _flag_kind.spell:
             assert isinstance(flag, int)
@@ -895,17 +895,17 @@ def _info_status(g: GameWorld, ch: char_data) -> None:
     send_to_char(g, ch, "         @D--------------------@D[@GInfo@D]---------------------@n\r\n")
     trans_check(g, ch, ch)
     send_to_char(g, ch, "         You have died {:d} times.\r\n", char_get_dcount(ch))
-    if char_plr_flagged(ch, player_flag.noshout):
+    if char_plr_flagged(ch, PlayerFlag.NOSHOUT):
         send_to_char(g, ch, "         You have been @rmuted@n on public channels.\r\n")
     if char_get_in_room(ch) == room_vnum(9):
         send_to_char(g, ch, "         You are in punishment hell, so sad....\r\n")
-    if not char_prf_flagged(g, ch, pref_flag.hints):
+    if not char_prf_flagged(g, ch, PrefFlag.HINTS):
         send_to_char(g, ch, "         You have hints turned off.\r\n")
     if char_get_lastpl(ch) < g.NEWSUPDATE:
         send_to_char(g, ch, "         Check the 'news', it has been updated recently.\r\n")
     if has_mail(g, char_get_idnum(ch)):
         send_to_char(g, ch, "         Check your mail at the nearest postmaster.\r\n")
-    if char_prf_flagged(g, ch, pref_flag.hide):
+    if char_prf_flagged(g, ch, PrefFlag.HIDE):
         send_to_char(g, ch, "         You are hidden from who and ooc.\r\n")
     if char_get_voice(ch):
         send_to_char(g, ch, "         Your voice desc: '{}'\r\n", char_get_voice(ch))
@@ -934,11 +934,11 @@ def _info_status(g: GameWorld, ch: char_data) -> None:
         send_to_char(g, ch, "         You have @C{}@n ki charged.\r\n", add_commas(char_get_charge(ch)))
     if char_get_kaioken(ch) > 0:
         send_to_char(g, ch, "         You are focusing Kaioken x {:d}.\r\n", char_get_kaioken(ch))
-    if char_aff_flagged(ch, aff_flag.sanctuary):
+    if char_aff_flagged(ch, AffFlag.SANCTUARY):
         send_to_char(
             g, ch, "         You are surrounded by a barrier @D(@Y{}@D)@n\r\n", add_commas(char_get_barrier(ch))
         )
-    if char_aff_flagged(ch, aff_flag.fireshield):
+    if char_aff_flagged(ch, AffFlag.FIRESHIELD):
         send_to_char(g, ch, "         You are surrounded by flames!@n\r\n")
     if char_get_suppression(ch) > 0:
         send_to_char(g, ch, "         You are suppressing current PL to {:d}.\r\n", char_get_suppression(ch))
@@ -950,7 +950,7 @@ def _info_status(g: GameWorld, ch: char_data) -> None:
 
     if char_get_level(ch) >= 100:
         send_to_char(g, ch, "         Your strengths are potentially limitless.\r\n")
-    elif (char_is_android(ch) and char_plr_flagged(ch, player_flag.absorb)) or (
+    elif (char_is_android(ch) and char_plr_flagged(ch, PlayerFlag.ABSORB)) or (
         not char_is_android(ch) and not char_is_bio(ch) and not char_is_majin(ch)
     ):
         send_to_char(g, ch, "         @R{}@n to SC a stat this level.\r\n", add_commas(calc_soft_cap(ch)))
@@ -1004,37 +1004,37 @@ def _genome_status(g: GameWorld, ch: char_data, heading: str, names: Sequence[st
 
 
 _STEALTH_LINES: tuple[_flag_line, ...] = (
-    (_flag_kind.plr, player_flag.eyec, "Your eyes are closed.\r\n"),
-    (_flag_kind.aff, aff_flag.sneak, "You are prepared to sneak where ever you go.\r\n"),
-    (_flag_kind.plr, player_flag.disguised, "You have disguised your facial features.\r\n"),
-    (_flag_kind.aff, aff_flag.flying, "You are flying.\r\n"),
-    (_flag_kind.plr, player_flag.piloting, "You are busy piloting a ship.\r\n"),
+    (_flag_kind.plr, PlayerFlag.EYEC, "Your eyes are closed.\r\n"),
+    (_flag_kind.aff, AffFlag.SNEAK, "You are prepared to sneak where ever you go.\r\n"),
+    (_flag_kind.plr, PlayerFlag.DISGUISED, "You have disguised your facial features.\r\n"),
+    (_flag_kind.aff, AffFlag.FLYING, "You are flying.\r\n"),
+    (_flag_kind.plr, PlayerFlag.PILOTING, "You are busy piloting a ship.\r\n"),
 )
 _READY_LINES: tuple[_flag_line, ...] = (
-    (_flag_kind.aff, aff_flag.zanzoken, "You are prepared to zanzoken.\r\n"),
-    (_flag_kind.aff, aff_flag.hass, "Your arms are moving fast.\r\n"),
-    (_flag_kind.aff, aff_flag.infuse, "Your ki will be infused in your next physical attack.\r\n"),
-    (_flag_kind.plr, player_flag.tailhide, "Your tail is hidden!\r\n"),
-    (_flag_kind.plr, player_flag.nogrow, "Your tail is no longer regrowing!\r\n"),
-    (_flag_kind.affected, aff_flag.special_pose, "You are feeling confident from your pose earlier.\r\n"),
-    (_flag_kind.affected, aff_flag.hydrozap, "You are effected by Kanso Suru.\r\n"),
+    (_flag_kind.aff, AffFlag.ZANZOKEN, "You are prepared to zanzoken.\r\n"),
+    (_flag_kind.aff, AffFlag.HASS, "Your arms are moving fast.\r\n"),
+    (_flag_kind.aff, AffFlag.INFUSE, "Your ki will be infused in your next physical attack.\r\n"),
+    (_flag_kind.plr, PlayerFlag.TAILHIDE, "Your tail is hidden!\r\n"),
+    (_flag_kind.plr, PlayerFlag.NOGROW, "Your tail is no longer regrowing!\r\n"),
+    (_flag_kind.affected, AffFlag.SPECIAL_POSE, "You are feeling confident from your pose earlier.\r\n"),
+    (_flag_kind.affected, AffFlag.HYDROZAP, "You are effected by Kanso Suru.\r\n"),
 )
 _AFFLICTION_LINES: tuple[_flag_line, ...] = (
-    (_flag_kind.aff, aff_flag.knocked, "You have been knocked unconcious!\r\n"),
-    (_flag_kind.aff, aff_flag.invisible, "You are invisible.\r\n"),
-    (_flag_kind.aff, aff_flag.detect_invis, "You are sensitive to the presence of invisible things.\r\n"),
-    (_flag_kind.aff, aff_flag.mbreak, "Your mind has been broken!\r\n"),
-    (_flag_kind.aff, aff_flag.wither, "You've been withered! You feel so weak...\r\n"),
-    (_flag_kind.aff, aff_flag.shocked, "Your mind has been shocked!\r\n"),
-    (_flag_kind.aff, aff_flag.charm, "You have been charmed!\r\n"),
+    (_flag_kind.aff, AffFlag.KNOCKED, "You have been knocked unconcious!\r\n"),
+    (_flag_kind.aff, AffFlag.INVISIBLE, "You are invisible.\r\n"),
+    (_flag_kind.aff, AffFlag.DETECT_INVIS, "You are sensitive to the presence of invisible things.\r\n"),
+    (_flag_kind.aff, AffFlag.MBREAK, "Your mind has been broken!\r\n"),
+    (_flag_kind.aff, AffFlag.WITHER, "You've been withered! You feel so weak...\r\n"),
+    (_flag_kind.aff, AffFlag.SHOCKED, "Your mind has been shocked!\r\n"),
+    (_flag_kind.aff, AffFlag.CHARM, "You have been charmed!\r\n"),
     (_flag_kind.spell, SPELL_MAGE_ARMOR, "You feel protected.\r\n"),
-    (_flag_kind.aff, aff_flag.infravision, "You can see in darkness with infravision.\r\n"),
-    (_flag_kind.prf, pref_flag.summonable, "You are summonable by other players.\r\n"),
-    (_flag_kind.aff, aff_flag.detect_align, "You see into the hearts of others.\r\n"),
-    (_flag_kind.aff, aff_flag.detect_magic, "You are sensitive to the magical nature of things.\r\n"),
-    (_flag_kind.aff, aff_flag.spirit, "You have died and are part of the SPIRIT world!\r\n"),
-    (_flag_kind.prf, pref_flag.nogive, "You are not accepting items being handed to you right now.\r\n"),
-    (_flag_kind.aff, aff_flag.ethereal, "You are ethereal and cannot interact with normal space!\r\n"),
+    (_flag_kind.aff, AffFlag.INFRAVISION, "You can see in darkness with infravision.\r\n"),
+    (_flag_kind.prf, PrefFlag.SUMMONABLE, "You are summonable by other players.\r\n"),
+    (_flag_kind.aff, AffFlag.DETECT_ALIGN, "You see into the hearts of others.\r\n"),
+    (_flag_kind.aff, AffFlag.DETECT_MAGIC, "You are sensitive to the magical nature of things.\r\n"),
+    (_flag_kind.aff, AffFlag.SPIRIT, "You have died and are part of the SPIRIT world!\r\n"),
+    (_flag_kind.prf, PrefFlag.NOGIVE, "You are not accepting items being handed to you right now.\r\n"),
+    (_flag_kind.aff, AffFlag.ETHEREAL, "You are ethereal and cannot interact with normal space!\r\n"),
 )
 
 # What lasting effects are told, by their skill's name: the text before " (n Mud Hours)"
@@ -1136,7 +1136,7 @@ def _condition_status(g: GameWorld, ch: char_data) -> None:
         _genome_status(g, ch, "Your genes carry:\r\n", _GENES, " DNA")
     if char_get_genome(ch, 0) == 11:
         send_to_char(g, ch, "You have used kyodaika.\r\n")
-    if char_prf_flagged(g, ch, pref_flag.noparry):
+    if char_prf_flagged(g, ch, PrefFlag.NOPARRY):
         send_to_char(g, ch, "You have decided not to parry attacks.\r\n")
     _position_status(g, ch)
     if has_group(g, ch):
@@ -1156,9 +1156,9 @@ def _condition_status(g: GameWorld, ch: char_data) -> None:
         send_to_char(g, ch, "Something is augmenting your auto-skill training rate by +{:d}%!\r\n", char_get_asb(ch))
     if char_get_raw_lifebonus(ch) > 0:
         send_to_char(g, ch, "Something is augmenting your Life Force Max by +{:d}%!\r\n", char_get_raw_lifebonus(ch))
-    if char_plr_flagged(ch, player_flag.fishing):
+    if char_plr_flagged(ch, PlayerFlag.FISHING):
         send_to_char(g, ch, "Current Fishing Pole Bonus @D[@C{:d}@D]@n\r\n", char_get_accuracy(ch))
-    if char_plr_flagged(ch, player_flag.auralight):
+    if char_plr_flagged(ch, PlayerFlag.AURALIGHT):
         send_to_char(g, ch, "Aura Light is active.\r\n")
 
 
@@ -1273,8 +1273,8 @@ def do_status(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 @ported("do_inventory")
 def do_inventory(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     send_to_char(g, ch, "@w              @YInventory\r\n@D-------------------------------------@w\r\n")
-    if not char_is_npc(ch) and char_plr_flagged(ch, player_flag.stolen):
-        char_plr_set(ch, player_flag.stolen, False)
+    if not char_is_npc(ch) and char_plr_flagged(ch, PlayerFlag.STOLEN):
+        char_plr_set(ch, PlayerFlag.STOLEN, False)
         send_to_char(g, ch, "@r   --------------------------------------------------@n\n")
         send_to_char(g, ch, "@R    You notice that you have been robbed sometime recently!\n")
         send_to_char(g, ch, "@r   --------------------------------------------------@n\n")
@@ -1291,20 +1291,20 @@ def do_equipment(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
         wielded = i in (WEAR_WIELD1, WEAR_WIELD2)
 
         if obj is None:
-            if char_body_flagged(ch, i) and (i != WEAR_WIELD2 or not char_plr_flagged(ch, player_flag.thandw)):
+            if char_body_flagged(ch, i) and (i != WEAR_WIELD2 or not char_plr_flagged(ch, PlayerFlag.THANDW)):
                 send_to_char(g, ch, "{}@wNothing.@n\r\n", wear_where[i])
             continue
         if not char_can_see_obj(g, ch, obj):
             send_to_char(g, ch, "{}", wear_where[i])
             send_to_char(g, ch, "Something.\r\n")
             continue
-        if wielded and char_plr_flagged(ch, player_flag.thandw):
+        if wielded and char_plr_flagged(ch, PlayerFlag.THANDW):
             send_to_char(g, ch, "@c<@CWielded by B. Hands@c>@n ")
             show_obj_to_char(g, obj, ch, SHOW_OBJ_SHORT)
             continue
         send_to_char(g, ch, "{}", wear_where[i])
         show_obj_to_char(g, obj, ch, SHOW_OBJ_SHORT)
-        if not obj_extra_flagged(obj, extra_flag.sheath):
+        if not obj_extra_flagged(obj, ExtraFlag.SHEATH):
             continue
         for thing in obj_contents(g, obj):
             # quirk: the arrow is coloured on a sheath worn, not on one wielded
@@ -1350,7 +1350,7 @@ def _pronoun(ch: char_data) -> str:
 def do_consider(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
-    victim = find_char(g, ch, search_target(arg), find_flag.char_room, "Consider killing who?\r\n")
+    victim = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "Consider killing who?\r\n")
     if reject(victim, g, ch):
         return
     if victim is ch:
@@ -1367,7 +1367,7 @@ def do_diagnose(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 
     vict = char_get_fighting(g, ch)
     if arg:
-        found = find_char(g, ch, search_target(arg), find_flag.char_room, g.config_info.play.NOPERSON)
+        found = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, g.config_info.play.NOPERSON)
         if reject(found, g, ch):
             return
         vict = found

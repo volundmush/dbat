@@ -6,10 +6,10 @@ module all of them."""
 from __future__ import annotations
 
 from dbat.consts.adminflags import (
-    admin_bits as admin_bits,
+    AdminFlag as AdminFlag,
 )
 from dbat.consts.adminflags import (
-    admin_flag as admin_flag,
+    admin_bits as admin_bits,
 )
 from dbat.consts.admlevel import (
     ADMLVL_BUILDER as ADMLVL_BUILDER,
@@ -36,7 +36,7 @@ from dbat.consts.admlevel import (
     admin_level_names as admin_level_names,
 )
 from dbat.consts.affflags import (
-    aff_flag as aff_flag,
+    AffFlag as AffFlag,
 )
 from dbat.consts.affflags import (
     affected_bits as affected_bits,
@@ -1158,10 +1158,10 @@ from dbat.consts.directions import (
     rev_dir as rev_dir,
 )
 from dbat.consts.exitflags import (
-    exit_bits as exit_bits,
+    ExitFlag as ExitFlag,
 )
 from dbat.consts.exitflags import (
-    exit_flag as exit_flag,
+    exit_bits as exit_bits,
 )
 from dbat.consts.feats import (
     CFEAT_GREATER_WEAPON_FOCUS as CFEAT_GREATER_WEAPON_FOCUS,
@@ -2202,16 +2202,22 @@ from dbat.consts.itemdata import (
     WEAR_WRIST_R as WEAR_WRIST_R,
 )
 from dbat.consts.itemdata import (
-    body_part as body_part,
+    BodyPart as BodyPart,
+)
+from dbat.consts.itemdata import (
+    ContainerFlag as ContainerFlag,
+)
+from dbat.consts.itemdata import (
+    ExtraFlag as ExtraFlag,
+)
+from dbat.consts.itemdata import (
+    WearFlag as WearFlag,
 )
 from dbat.consts.itemdata import (
     color_liquid as color_liquid,
 )
 from dbat.consts.itemdata import (
     container_bits as container_bits,
-)
-from dbat.consts.itemdata import (
-    container_flag as container_flag,
 )
 from dbat.consts.itemdata import (
     drink_aff as drink_aff,
@@ -2229,9 +2235,6 @@ from dbat.consts.itemdata import (
     extra_bits as extra_bits,
 )
 from dbat.consts.itemdata import (
-    extra_flag as extra_flag,
-)
-from dbat.consts.itemdata import (
     item_types as item_types,
 )
 from dbat.consts.itemdata import (
@@ -2239,9 +2242,6 @@ from dbat.consts.itemdata import (
 )
 from dbat.consts.itemdata import (
     wear_bits as wear_bits,
-)
-from dbat.consts.itemdata import (
-    wear_flag as wear_flag,
 )
 from dbat.consts.itemdata import (
     wear_where as wear_where,
@@ -2739,10 +2739,10 @@ from dbat.consts.maximums import (
     SPELLBOOK_SIZE as SPELLBOOK_SIZE,
 )
 from dbat.consts.mobflags import (
-    action_bits as action_bits,
+    MobFlag as MobFlag,
 )
 from dbat.consts.mobflags import (
-    mob_flag as mob_flag,
+    action_bits as action_bits,
 )
 from dbat.consts.npc import (
     MAX_PERSONALITIES as MAX_PERSONALITIES,
@@ -3735,10 +3735,10 @@ from dbat.consts.other.db import (
     ZON_PREFIX as ZON_PREFIX,
 )
 from dbat.consts.other.db import (
-    pindex_bits as pindex_bits,
+    PindexFlag as PindexFlag,
 )
 from dbat.consts.other.db import (
-    pindex_flag as pindex_flag,
+    pindex_bits as pindex_bits,
 )
 from dbat.consts.other.dg_event import (
     NUM_EVENT_QUEUES as NUM_EVENT_QUEUES,
@@ -4416,10 +4416,10 @@ from dbat.consts.other.house import (
     NUM_HOUSE_TYPES as NUM_HOUSE_TYPES,
 )
 from dbat.consts.other.house import (
-    house_bits as house_bits,
+    HouseFlag as HouseFlag,
 )
 from dbat.consts.other.house import (
-    house_flag as house_flag,
+    house_bits as house_bits,
 )
 from dbat.consts.other.improved_edit import (
     STRINGADD_ABORT as STRINGADD_ABORT,
@@ -5343,13 +5343,13 @@ from dbat.consts.other.screen import (
     KYEL as KYEL,
 )
 from dbat.consts.other.search import (
+    FindFlag as FindFlag,
+)
+from dbat.consts.other.search import (
     find_bits as find_bits,
 )
 from dbat.consts.other.search import (
     find_dots as find_dots,
-)
-from dbat.consts.other.search import (
-    find_flag as find_flag,
 )
 from dbat.consts.other.ship import (
     SHIP_ARMOR as SHIP_ARMOR,
@@ -5937,16 +5937,25 @@ from dbat.consts.other.spells import (
     TYPE_UNDEFINED as TYPE_UNDEFINED,
 )
 from dbat.consts.other.spells import (
+    MagComponent as MagComponent,
+)
+from dbat.consts.other.spells import (
+    MagRoutine as MagRoutine,
+)
+from dbat.consts.other.spells import (
+    MagSave as MagSave,
+)
+from dbat.consts.other.spells import (
+    SkillFlag as SkillFlag,
+)
+from dbat.consts.other.spells import (
+    SkillKind as SkillKind,
+)
+from dbat.consts.other.spells import (
+    SpellTarget as SpellTarget,
+)
+from dbat.consts.other.spells import (
     component_bits as component_bits,
-)
-from dbat.consts.other.spells import (
-    mag_component as mag_component,
-)
-from dbat.consts.other.spells import (
-    mag_routine as mag_routine,
-)
-from dbat.consts.other.spells import (
-    mag_save as mag_save,
 )
 from dbat.consts.other.spells import (
     routine_bits as routine_bits,
@@ -5955,19 +5964,10 @@ from dbat.consts.other.spells import (
     save_bits as save_bits,
 )
 from dbat.consts.other.spells import (
-    skill_flag as skill_flag,
-)
-from dbat.consts.other.spells import (
     skill_flag_bits as skill_flag_bits,
 )
 from dbat.consts.other.spells import (
-    skill_kind as skill_kind,
-)
-from dbat.consts.other.spells import (
     skill_kind_bits as skill_kind_bits,
-)
-from dbat.consts.other.spells import (
-    spell_target as spell_target,
 )
 from dbat.consts.other.spells import (
     target_bits as target_bits,
@@ -5988,10 +5988,10 @@ from dbat.consts.other.zones import (
     NO_ARG as NO_ARG,
 )
 from dbat.consts.playerflags import (
-    player_bits as player_bits,
+    PlayerFlag as PlayerFlag,
 )
 from dbat.consts.playerflags import (
-    player_flag as player_flag,
+    player_bits as player_bits,
 )
 from dbat.consts.positions import (
     NUM_POSITIONS as NUM_POSITIONS,
@@ -6027,7 +6027,7 @@ from dbat.consts.positions import (
     position_types as position_types,
 )
 from dbat.consts.prefflags import (
-    pref_flag as pref_flag,
+    PrefFlag as PrefFlag,
 )
 from dbat.consts.prefflags import (
     preference_bits as preference_bits,
@@ -6444,10 +6444,10 @@ from dbat.consts.rents import (
     RENT_UNDEF as RENT_UNDEF,
 )
 from dbat.consts.roomflags import (
-    room_bits as room_bits,
+    RoomFlag as RoomFlag,
 )
 from dbat.consts.roomflags import (
-    room_flag as room_flag,
+    room_bits as room_bits,
 )
 from dbat.consts.sectortypes import (
     NUM_ROOM_SECTORS as NUM_ROOM_SECTORS,
@@ -6756,10 +6756,10 @@ from dbat.consts.shadowdragons import (
     SHADOW_DRAGON7_VNUM as SHADOW_DRAGON7_VNUM,
 )
 from dbat.consts.shopflags import (
-    shop_bits as shop_bits,
+    ShopFlag as ShopFlag,
 )
 from dbat.consts.shopflags import (
-    shop_flag as shop_flag,
+    shop_bits as shop_bits,
 )
 from dbat.consts.sizes import (
     NUM_SIZES as NUM_SIZES,
@@ -7320,7 +7320,7 @@ from dbat.consts.time import (
     weekdays as weekdays,
 )
 from dbat.consts.tradeflags import (
-    trade_flag as trade_flag,
+    TradeFlag as TradeFlag,
 )
 from dbat.consts.tradeflags import (
     trade_letters as trade_letters,
@@ -7377,31 +7377,31 @@ from dbat.consts.triggers import (
     WLD_TRIGGER as WLD_TRIGGER,
 )
 from dbat.consts.triggers import (
+    MobTrig as MobTrig,
+)
+from dbat.consts.triggers import (
+    ObjTrig as ObjTrig,
+)
+from dbat.consts.triggers import (
+    OcmdWhere as OcmdWhere,
+)
+from dbat.consts.triggers import (
+    WldTrig as WldTrig,
+)
+from dbat.consts.triggers import (
     consume_cmd as consume_cmd,
 )
 from dbat.consts.triggers import (
     dg_gods as dg_gods,
 )
 from dbat.consts.triggers import (
-    mob_trig as mob_trig,
-)
-from dbat.consts.triggers import (
-    obj_trig as obj_trig,
-)
-from dbat.consts.triggers import (
     ocmd_bits as ocmd_bits,
-)
-from dbat.consts.triggers import (
-    ocmd_where as ocmd_where,
 )
 from dbat.consts.triggers import (
     otrig_types as otrig_types,
 )
 from dbat.consts.triggers import (
     trig_types as trig_types,
-)
-from dbat.consts.triggers import (
-    wld_trig as wld_trig,
 )
 from dbat.consts.triggers import (
     wtrig_types as wtrig_types,
@@ -7485,8 +7485,8 @@ from dbat.consts.weather import (
     SUN_SET as SUN_SET,
 )
 from dbat.consts.zoneflags import (
-    zone_bits as zone_bits,
+    ZoneFlag as ZoneFlag,
 )
 from dbat.consts.zoneflags import (
-    zone_flag as zone_flag,
+    zone_bits as zone_bits,
 )

@@ -227,7 +227,7 @@ def _read_shop(g: GameWorld, reader: text_reader, vnum: shop_vnum) -> None:
     if scanned == 1:
         assert line is not None
         flags = c_atol(line)
-        shop.bitvector.set_word(0, uint32(flags))
+        shop.bitvector = shop.bitvector.with_word(0, uint32(flags))
         keeper = (flags & 0xFFFFFFFFFFFFFFFF) >> 32
     line = reader.line()
     scanned = scan_ints(line, [0]) if line is not None else 0
@@ -241,7 +241,7 @@ def _read_shop(g: GameWorld, reader: text_reader, vnum: shop_vnum) -> None:
         shop.keeper = None
 
     for i, w in enumerate(_with_whom(reader.line() or "", 0, context, "TRADE_WITH")):
-        shop.with_who.set_word(i, w)
+        shop.with_who = shop.with_who.with_word(i, w)
 
     shop.in_room = [room_vnum(r.type) for r in _read_list(g, reader, vnum, LIST_ROOM, "a room it is in")]
     shop.open1 = _read_number(reader, vnum, shop.open1, "the hour it first opens")

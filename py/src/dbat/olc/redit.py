@@ -45,13 +45,13 @@ from dbat.consts import (
     UP,
     WEST,
     WLD_TRIGGER,
+    ExitFlag,
+    RoomFlag,
+    SkillKind,
     act_to,
     exit_bits,
-    exit_flag,
     room_bits,
-    room_flag,
     sector_types,
-    skill_kind,
 )
 from dbat.db.world.rooms import save_rooms
 from dbat.dg.dg_db_scripts import assign_triggers
@@ -60,7 +60,6 @@ from dbat.entities.character_utils import char_get_name
 from dbat.entities.objects import read_object
 from dbat.entities.relocate import obj_to_char
 from dbat.entities.room_utils import room_of
-from dbat.flag_set import flag_count, flag_from_index, flag_mask_names, flag_names
 from dbat.name_table import type_name
 from dbat.net.messages import act, act_target
 from dbat.net.output import write_to_output
@@ -78,7 +77,6 @@ from dbat.structs import (
     GameWorld,
     descriptor_data,
     extra_descr_data,
-    flag_set,
     obj_vnum,
     room_data,
     room_direction_data,
@@ -230,17 +228,20 @@ class room_editor(olc_session):
                                     raw_or_none(to(left)), right.key.upper(), right.label, raw_or_none(to(right)))  # fmt: skip
             write_to_output(g, d, str_format(
                 "-- Room number : [@c{:d}@n]  \tRoom zone: [@c{:d}@n]\r\n@g1@n) Name        : @y{}\r\n@g2@n) Description :\r\n@y{}@g3@n) Room flags  : @c{}\r\n@g4@n) Sector type : @c{}\r\n{}@gH@n) Extra descriptions menu\r\n@gW@n) Copy Room\r\n@gX@n) Delete Room\r\n@gS@n) Script      : @c{}\r\n@gZ@n) Wiznet      :\r\n@gQ@n) Quit\r\nEnter choice : ",
-                self.vnum, zone.number, room.name, room.description, flag_names(room.room_flags), type_name(sector_types, room.sector_type),
+                self.vnum, zone.number, room.name, room.description, (room.room_flags.label_list() or "None "), type_name(sector_types, room.sector_type),
                 exits, "Set." if self.script.triggers else "Not Set."))  # fmt: skip
         self.asking = _MAIN_MENU
 
     def flag_menu(self, g: GameWorld, d: descriptor_data) -> None:
         clear_screen(g, d)
-        olc_list_columns(g, d, room_bits, flag_count(room_flag), 1, "", 2)
+        olc_list_columns(g, d, room_bits, RoomFlag.count(), 1, "", 2)
         write_to_output(
             g,
             d,
-            str_format("\r\nRoom flags: @c{}@n\r\nEnter room flags, 0 to quit : ", flag_names(self.room.room_flags)),
+            str_format(
+                "\r\nRoom flags: @c{}@n\r\nEnter room flags, 0 to quit : ",
+                (self.room.room_flags.label_list() or "None "),
+            ),
         )
         self.asking = _FLAGS
 
@@ -259,18 +260,19 @@ class room_editor(olc_session):
         write_to_output(g, d, str_format(
             "@g1@n) Exit to     \t\t: @c{:d}\r\n@g2@n) Description \t\t:-\r\n@y{}\r\n@g3@n) Door name   \t\t: @y{}\r\n@g4@n) Key         \t\t: @c{:d}\r\n@g5@n) Door flags  \t\t: @c{}\r\n@g6@n) Purge exit.\r\n@g7@n) DC Lock\t\t: @c{:d}\r\n@g8@n) DC Hide     \t\t: @c{:d}\r\n@g9@n) DC Skill\t\t: @c{}\r\n@gA@n) DC Move\t\t: @c{:d}\r\n@gB@n) Skill Fail Save Type\t\t: @c{:d}\r\n@gC@n) DC Skill Save\t\t: @c{:d}\r\n@gD@n) Minor Fail Dest. Room\t: @c{:d}\r\n@gE@n) Major Fail Dest. Room\t: @c{:d}@n\r\nEnter choice, 0 to quit : ",
             raw_or_none(e.to_room), e.general_description or "<NONE>", e.keyword or "<NONE>", raw_or_none(e.key),
-            flag_mask_names(e.exit_info), e.dclock, e.dchide, g.spell_info[e.dcskill].name if e.dcskill != 0 else "<NONE>", e.dcmove,
+            (e.exit_info.mask_label_list() or "None "), e.dclock, e.dchide, g.spell_info[e.dcskill].name if e.dcskill != 0 else "<NONE>", e.dcmove,
             e.failsavetype, e.dcfailsave, raw_or_none(e.failroom), raw_or_none(e.totalfailroom)))  # fmt: skip
         self.asking = _EXIT_MENU
 
     def exit_flag_menu(self, g: GameWorld, d: descriptor_data) -> None:
         clear_screen(g, d)
-        olc_list_columns(g, d, exit_bits, flag_count(exit_flag), 1, "", 2)
+        olc_list_columns(g, d, exit_bits, ExitFlag.count(), 1, "", 2)
         write_to_output(
             g,
             d,
             str_format(
-                "\r\nExit flags: @c{}@n\r\nEnter exit flags, 0 to quit : ", flag_mask_names(self.exit().exit_info)
+                "\r\nExit flags: @c{}@n\r\nEnter exit flags, 0 to quit : ",
+                (self.exit().exit_info.mask_label_list() or "None "),
             ),
         )
         self.asking = _EXIT_FLAGS
@@ -294,15 +296,15 @@ class room_editor(olc_session):
         elif a in (_DESCRIPTION, _EXIT_DESCRIPTION):  # the text editor has the lines while these are asked
             self.done(g, d)
         elif a == _FLAGS:
-            if number < 0 or number > flag_count(room_flag):
+            if number < 0 or number > RoomFlag.count():
                 write_to_output(g, d, "That is not a valid choice!\r\n")
                 self.flag_menu(g, d)
             elif number == 0:
                 self.done(g, d)
             else:
-                flag = flag_from_index(room_flag, number - 1)
+                flag = RoomFlag.from_bit(number - 1)
                 if flag is not None:
-                    self.room.room_flags.toggle(flag)
+                    self.room.room_flags ^= flag
                 self.flag_menu(g, d)
         elif a == _SECTOR:
             if number < 0 or number >= NUM_ROOM_SECTORS:
@@ -323,19 +325,19 @@ class room_editor(olc_session):
             self.exit().keyword = text_or_undefined(line)
             self.exit_menu(g, d)
         elif a == _EXIT_FLAGS:
-            if number < 0 or number > flag_count(exit_flag):
+            if number < 0 or number > ExitFlag.count():
                 write_to_output(g, d, "That's not a valid choice!\r\n")
                 self.exit_flag_menu(g, d)
             elif number == 0:
                 self.exit_menu(g, d)
             else:
-                self.exit().exit_info.toggle(exit_flag(number - 1))  # 1 to flag_count(exit_flag)
+                self.exit().exit_info = self.exit().exit_info.toggled_bit(number - 1)  # 1 to ExitFlag.count()
                 self.exit_flag_menu(g, d)
         elif a == _EXIT_NUMBER_FIELD:
             nn(self.field).set(self.exit(), number)
             self.exit_menu(g, d)
         elif a == _EXIT_SKILL:
-            self.exit().dcskill = max(find_skill_num(g, line, flag_set(skill_kind, [skill_kind.skill])), 0)
+            self.exit().dcskill = max(find_skill_num(g, line, SkillKind.SKILL), 0)
             self.exit_menu(g, d)
         elif a == _CONFIRM_DELETE:
             sure = yes_or_no(line)

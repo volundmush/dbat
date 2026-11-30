@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dbat.consts import room_flag
+from dbat.consts import RoomFlag
 from dbat.structs import GameWorld
 from dbat.systems.spec_procs import SPECIAL, auction, augmenter, bank, dump, gravity, healtank, pet_shops, postmaster
 from dbat.util.log import mud_log
@@ -61,5 +61,5 @@ def assign_rooms(g: GameWorld) -> None:
     if g.config_info.play.dts_are_dumps:
         for i in g.rooms.vnums():
             r = g.rooms.find(i)
-            if r is not None and r.room_flags.test(room_flag.death):
+            if r is not None and RoomFlag.DEATH in r.room_flags:
                 r.func = dump

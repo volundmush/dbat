@@ -50,9 +50,9 @@ from dbat.consts import (
     WEAR_WIELD2,
     WEAR_WRIST_L,
     WEAR_WRIST_R,
-    extra_flag,
-    player_flag,
-    wear_flag,
+    ExtraFlag,
+    PlayerFlag,
+    WearFlag,
 )
 from dbat.db.fileop import player_path
 from dbat.db.players.object_records import bag_rows, read_object_records, record_kind, write_object_record
@@ -195,28 +195,28 @@ def delete_inv_backup(ch: char_data) -> None:
 
 # AutoEQ by Burkhard Knopf <burkhard.knopf@informatik.tu-clausthal.de>: each worn position, and the wear flag an
 # object needs to go back on there (None: it goes on whatever it is)
-_WEAR_FITS: dict[int, wear_flag | None] = {
-    WEAR_FINGER_R: wear_flag.finger,
-    WEAR_FINGER_L: wear_flag.finger,
-    WEAR_NECK_1: wear_flag.neck,
-    WEAR_NECK_2: wear_flag.neck,
-    WEAR_BODY: wear_flag.body,
-    WEAR_HEAD: wear_flag.head,
-    WEAR_LEGS: wear_flag.legs,
-    WEAR_FEET: wear_flag.feet,
-    WEAR_HANDS: wear_flag.hands,
-    WEAR_ARMS: wear_flag.arms,
-    WEAR_ABOUT: wear_flag.about,
-    WEAR_WAIST: wear_flag.waist,
-    WEAR_WRIST_R: wear_flag.wrist,
-    WEAR_WRIST_L: wear_flag.wrist,
-    WEAR_WIELD1: wear_flag.wield,
+_WEAR_FITS: dict[int, WearFlag | None] = {
+    WEAR_FINGER_R: WearFlag.FINGER,
+    WEAR_FINGER_L: WearFlag.FINGER,
+    WEAR_NECK_1: WearFlag.NECK,
+    WEAR_NECK_2: WearFlag.NECK,
+    WEAR_BODY: WearFlag.BODY,
+    WEAR_HEAD: WearFlag.HEAD,
+    WEAR_LEGS: WearFlag.LEGS,
+    WEAR_FEET: WearFlag.FEET,
+    WEAR_HANDS: WearFlag.HANDS,
+    WEAR_ARMS: WearFlag.ARMS,
+    WEAR_ABOUT: WearFlag.ABOUT,
+    WEAR_WAIST: WearFlag.WAIST,
+    WEAR_WRIST_R: WearFlag.WRIST,
+    WEAR_WRIST_L: WearFlag.WRIST,
+    WEAR_WIELD1: WearFlag.WIELD,
     WEAR_WIELD2: None,
-    WEAR_EYE: wear_flag.eye,
-    WEAR_BACKPACK: wear_flag.pack,
-    WEAR_SH: wear_flag.sh,
-    WEAR_EAR_R: wear_flag.ear,
-    WEAR_EAR_L: wear_flag.ear,
+    WEAR_EYE: WearFlag.EYE,
+    WEAR_BACKPACK: WearFlag.PACK,
+    WEAR_SH: WearFlag.SH,
+    WEAR_EAR_R: WearFlag.EAR,
+    WEAR_EAR_L: WearFlag.EAR,
 }
 
 
@@ -227,12 +227,12 @@ def auto_equip(g: GameWorld, ch: char_data, obj: obj_data, location: int) -> Non
         if j == WEAR_UNUSED0:
             j = WEAR_WIELD2
         elif j == WEAR_UNUSED1:
-            if not obj.wear_flags.test(wear_flag.shield):
+            if WearFlag.SHIELD not in obj.wear_flags:
                 location = LOC_INVENTORY
             j = WEAR_WIELD2
         elif j in _WEAR_FITS:
             needs = _WEAR_FITS[j]
-            if needs is not None and not obj.wear_flags.test(needs):  # not fitting :(
+            if needs is not None and needs not in obj.wear_flags:  # not fitting :(
                 location = LOC_INVENTORY
         else:
             location = LOC_INVENTORY
@@ -349,7 +349,7 @@ def Crash_crashsave(g: GameWorld, ch: char_data) -> None:
     if char_is_npc(ch):
         return
     if Crash_write_safe_file(g, ch, RENT_CRASH, 0, "crashsave"):
-        char_plr_set(ch, player_flag.crash, False)
+        char_plr_set(ch, PlayerFlag.CRASH, False)
 
 
 def Crash_load(g: GameWorld, ch: char_data) -> int:
@@ -455,10 +455,8 @@ def Crash_load_file(g: GameWorld, ch: char_data, file: text_reader) -> int:
             name_from_drinkcon(g, temp)
             if obj_get_value(temp, 1) != 0:
                 name_to_drinkcon(g, temp, obj_get_value(temp, 2))
-        if obj_get_vnum(g, temp) in (obj_vnum(20099), obj_vnum(20098)) and temp.extra_flags.test(
-            extra_flag.unbreakable
-        ):
-            temp.extra_flags.set(extra_flag.unbreakable, False)
+        if obj_get_vnum(g, temp) in (obj_vnum(20099), obj_vnum(20098)) and ExtraFlag.UNBREAKABLE in temp.extra_flags:
+            temp.extra_flags = temp.extra_flags.with_flag(ExtraFlag.UNBREAKABLE, False)
         auto_equip(g, ch, temp, locate)
         rows.place(temp, locate)
 
@@ -488,9 +486,9 @@ def _Crash_is_unrentable(obj: obj_data | None) -> bool:
     if obj is None:
         return False
     return (
-        obj_extra_flagged(obj, extra_flag.norent)
+        obj_extra_flagged(obj, ExtraFlag.NORENT)
         or obj.cost_per_day < 0
-        or (raw_or_none(obj.item_number) <= -1 and not obj_extra_flagged(obj, extra_flag.unique_save))
+        or (raw_or_none(obj.item_number) <= -1 and not obj_extra_flagged(obj, ExtraFlag.UNIQUE_SAVE))
     )
 
 
@@ -627,7 +625,7 @@ def Crash_save_all(g: GameWorld) -> None:
     for d in each_desc(g):
         if d.connected == CON_PLAYING and not char_is_npc(nn(d.character)):
             ch = nn(d.character)
-            if char_plr_flagged(ch, player_flag.crash):
+            if char_plr_flagged(ch, PlayerFlag.CRASH):
                 Crash_crashsave(g, ch)
                 save_char(g, ch)
-                char_plr_set(ch, player_flag.crash, False)
+                char_plr_set(ch, PlayerFlag.CRASH, False)

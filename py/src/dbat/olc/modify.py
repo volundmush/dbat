@@ -29,9 +29,9 @@ from dbat.consts import (
     STRINGADD_ACTION,
     STRINGADD_OK,
     STRINGADD_SAVE,
-    find_flag,
-    player_flag,
-    skill_kind,
+    FindFlag,
+    PlayerFlag,
+    SkillKind,
     unused_spellname,
 )
 from dbat.db.boards import board_discard_message, locate_board, save_board
@@ -49,7 +49,7 @@ from dbat.net.output import write_to_output
 from dbat.olc.improved_edit import improved_editor_execute
 from dbat.olc.session import olc_session
 from dbat.olc.tedit import news_string_cleanup
-from dbat.structs import GameWorld, char_data, descriptor_data, flag_set, obj_vnum
+from dbat.structs import GameWorld, char_data, descriptor_data, obj_vnum
 from dbat.systems.search import get_char_vis, search_target
 from dbat.systems.spell_parser import find_skill_num
 from dbat.util.args import skip_spaces, take_arg
@@ -78,7 +78,7 @@ def do_skillset(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
             send_to_char(g, ch, "\r\n")
         return
 
-    vict = get_char_vis(g, ch, search_target(name), find_flag.char_world)
+    vict = get_char_vis(g, ch, search_target(name), FindFlag.CHAR_WORLD)
     if vict is None:
         send_to_char(g, ch, g.config_info.play.NOPERSON)
         return
@@ -90,12 +90,12 @@ def do_skillset(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
     # If there is no chars in argument
     if not rest:
         text = "\r\nSkills:\r\n"
-        text += print_skills_by_type(g, vict, flag_set(skill_kind, [skill_kind.skill]), "")
+        text += print_skills_by_type(g, vict, SkillKind.SKILL, "")
         text += "\r\nSpells:\r\n"
-        text += print_skills_by_type(g, vict, flag_set(skill_kind, [skill_kind.spell]), "")
+        text += print_skills_by_type(g, vict, SkillKind.SPELL, "")
         if g.config_info.play.enable_languages:
             text += "\r\nLanguages:\r\n"
-            text += print_skills_by_type(g, vict, flag_set(skill_kind, [skill_kind.skill, skill_kind.lang]), "")
+            text += print_skills_by_type(g, vict, SkillKind.SKILL | SkillKind.LANG, "")
         send_to_char(g, ch, text)
         return
 
@@ -108,7 +108,7 @@ def do_skillset(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
         send_to_char(g, ch, "Skill must be enclosed in: ''\r\n")
         return
     skillname = rest[1:close].lower()
-    skill = find_skill_num(g, skillname, flag_set(skill_kind, [skill_kind.skill]))
+    skill = find_skill_num(g, skillname, SkillKind.SKILL)
     if skill <= 0:
         send_to_char(g, ch, "Unrecognized skill.\r\n")
         return
@@ -167,7 +167,7 @@ def string_edit_begin(d: descriptor_data, target: text_slot, length: int) -> Non
 def string_write(d: descriptor_data, writeto: text_slot, length: int, mailto: int) -> None:
     """Starts writing to writeto: string_edit_begin(), as a player who is writing (mailto is the letter's recipient)."""
     if d.character is not None and not char_is_npc(d.character):
-        char_plr_set(d.character, player_flag.writing, True)
+        char_plr_set(d.character, PlayerFlag.WRITING, True)
     string_edit_begin(d, writeto, length)
     d.mail_to = mailto
 
@@ -231,15 +231,15 @@ def string_add(g: GameWorld, d: descriptor_data, typed: str) -> None:
         d.mail_to = 0
         d.max_str = 0
         if d.character is not None and not char_is_npc(d.character):
-            char_plr_set(d.character, player_flag.mailing, False)
-            char_plr_set(d.character, player_flag.writing, False)
+            char_plr_set(d.character, PlayerFlag.MAILING, False)
+            char_plr_set(d.character, PlayerFlag.WRITING, False)
     elif action != STRINGADD_ACTION and len(d.edit_text) + 3 <= d.max_str:  # 3 = \r\n\0
         d.edit_text += "\r\n"
 
 
 def _playing_string_cleanup(g: GameWorld, d: descriptor_data, action: int, slot: text_slot) -> None:
     ch = nn(d.character)
-    if char_plr_flagged(ch, player_flag.mailing):
+    if char_plr_flagged(ch, PlayerFlag.MAILING):
         if action == STRINGADD_SAVE and d.edit_text:
             store_mail(g, d.mail_to, char_get_idnum(ch), d.edit_text)
             write_to_output(g, d, "Message sent!\r\n")
@@ -248,7 +248,7 @@ def _playing_string_cleanup(g: GameWorld, d: descriptor_data, action: int, slot:
             write_to_output(g, d, "Mail aborted.\r\n")
         d.draft = ""  # store_mail() keeps its own copy
 
-    if char_plr_flagged(ch, player_flag.writing) and d.mail_to >= BOARD_MAGIC:
+    if char_plr_flagged(ch, PlayerFlag.WRITING) and d.mail_to >= BOARD_MAGIC:
         board = locate_board(g, obj_vnum(d.mail_to - BOARD_MAGIC))
         if action == STRINGADD_ABORT:
             if board_discard_message(board, slot):

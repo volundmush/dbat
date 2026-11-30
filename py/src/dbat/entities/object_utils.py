@@ -16,10 +16,10 @@ from dbat.consts import (
     VAL_MONEY_SIZE,
     VAL_WEAPON_DAMDICE,
     VAL_WEAPON_DAMSIZE,
-    aff_flag,
-    container_flag,
-    extra_flag,
-    wear_flag,
+    AffFlag,
+    ContainerFlag,
+    ExtraFlag,
+    WearFlag,
 )
 from dbat.entities.accessors import (
     obj_get_in_room,
@@ -30,7 +30,6 @@ from dbat.entities.accessors import (
     obj_set_value,
     obj_set_weight,
 )
-from dbat.flag_set import flag_set
 from dbat.structs import GameWorld, extra_descr_data, obj_data, obj_spellbook_spell, obj_vnum
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -67,18 +66,18 @@ __all__ = [
     "wearable_obj",
 ]
 
-_WEARABLE = (wear_flag.finger, wear_flag.neck, wear_flag.body, wear_flag.head, wear_flag.legs, wear_flag.feet,
-             wear_flag.hands, wear_flag.arms, wear_flag.shield, wear_flag.about, wear_flag.waist, wear_flag.wrist,
-             wear_flag.wield, wear_flag.eye, wear_flag.pack, wear_flag.sh, wear_flag.ear)  # fmt: skip
+_WEARABLE = (WearFlag.FINGER, WearFlag.NECK, WearFlag.BODY, WearFlag.HEAD, WearFlag.LEGS, WearFlag.FEET,
+             WearFlag.HANDS, WearFlag.ARMS, WearFlag.SHIELD, WearFlag.ABOUT, WearFlag.WAIST, WearFlag.WRIST,
+             WearFlag.WIELD, WearFlag.EYE, WearFlag.PACK, WearFlag.SH, WearFlag.EAR)  # fmt: skip
 
 
 def wearable_obj(obj: obj_data) -> bool:
-    return any(obj.wear_flags.test(f) for f in _WEARABLE)
+    return any(f in obj.wear_flags for f in _WEARABLE)
 
 
 def randomize_eq(g: GameWorld, obj: obj_data) -> None:
     """A mob's equipment's stat bonuses varied by a roll each, and maybe one or two added, and its slots."""
-    if not wearable_obj(obj) or obj.extra_flags.test(extra_flag.norandom):
+    if not wearable_obj(obj) or ExtraFlag.NORANDOM in obj.extra_flags:
         return
     roll = rand_number(g, 2, 12)
     slot1 = slot2 = 1
@@ -132,9 +131,9 @@ def randomize_eq(g: GameWorld, obj: obj_data) -> None:
                 break
     dice = rand_number(g, 2, 12)
     if dice >= 10:
-        obj.extra_flags.set(extra_flag.slot2, True)
+        obj.extra_flags = obj.extra_flags.with_flag(ExtraFlag.SLOT2, True)
     elif dice >= 7:
-        obj.extra_flags.set(extra_flag.slot1, True)
+        obj.extra_flags = obj.extra_flags.with_flag(ExtraFlag.SLOT1, True)
 
 
 def obj_sana(obj: obj_data) -> str:
@@ -143,16 +142,16 @@ def obj_sana(obj: obj_data) -> str:
     return "an" if first == "\0" or first in "aeiouAEIOU" else "a"
 
 
-def obj_extra_set(obj: obj_data, flag: extra_flag, on: bool) -> None:
-    obj.extra_flags.set(flag, on)
+def obj_extra_set(obj: obj_data, flag: ExtraFlag, on: bool) -> None:
+    obj.extra_flags = obj.extra_flags.with_flag(flag, on)
 
 
-def obj_aff_set(obj: obj_data, flag: aff_flag, on: bool) -> None:
-    obj.bitvector.set(flag, on)
+def obj_aff_set(obj: obj_data, flag: AffFlag, on: bool) -> None:
+    obj.bitvector = obj.bitvector.with_flag(flag, on)
 
 
-def obj_extra_flagged(obj: obj_data, flag: extra_flag) -> bool:
-    return obj.extra_flags.test(flag)
+def obj_extra_flagged(obj: obj_data, flag: ExtraFlag) -> bool:
+    return flag in obj.extra_flags
 
 
 def obj_get_sbinfo(obj: obj_data) -> list[obj_spellbook_spell] | None:
@@ -165,26 +164,26 @@ def obj_is_corpse(obj: obj_data) -> bool:
     return obj.type_flag == ITEM_CONTAINER and obj.value[VAL_CONTAINER_CORPSE] == 1
 
 
-def obj_container_flags(obj: obj_data) -> flag_set[container_flag]:
+def obj_container_flags(obj: obj_data) -> ContainerFlag:
     """VAL_CONTAINER_FLAGS's value as container flags."""
     from dbat.consts import VAL_CONTAINER_FLAGS
     from dbat.util.cint import uint32
 
-    flags = flag_set(container_flag)
-    flags.set_word(0, uint32(obj.value[VAL_CONTAINER_FLAGS]))
+    flags = ContainerFlag(0)
+    flags = flags.with_word(0, uint32(obj.value[VAL_CONTAINER_FLAGS]))
     return flags
 
 
-def obj_val_flagged(obj: obj_data, flag: container_flag) -> bool:
-    return obj_container_flags(obj).test(flag)
+def obj_val_flagged(obj: obj_data, flag: ContainerFlag) -> bool:
+    return flag in obj_container_flags(obj)
 
 
-def obj_aff_flagged(obj: obj_data, flag: aff_flag) -> bool:
-    return obj.bitvector.test(flag)
+def obj_aff_flagged(obj: obj_data, flag: AffFlag) -> bool:
+    return flag in obj.bitvector
 
 
-def obj_wear_flagged(obj: obj_data, part: wear_flag) -> bool:
-    return obj.wear_flags.test(part)
+def obj_wear_flagged(obj: obj_data, part: WearFlag) -> bool:
+    return part in obj.wear_flags
 
 
 # The words for a pile of money, by how much it is at most
@@ -251,16 +250,16 @@ def create_money(g: GameWorld, amount: int) -> obj_data | None:
     obj_set_value(obj, 7, MATERIAL_GOLD)
     obj_set_value(obj, VAL_ALL_MAXHEALTH, 100)
     obj_set_value(obj, VAL_ALL_HEALTH, 100)
-    obj.wear_flags = flag_set(wear_flag)
-    obj_wear_set(obj, wear_flag.take, True)
+    obj.wear_flags = WearFlag(0)
+    obj_wear_set(obj, WearFlag.TAKE, True)
     obj_set_value(obj, VAL_MONEY_SIZE, amount)
     obj_set_cost(obj, amount)
     obj.item_number = None
     return obj
 
 
-def obj_wear_set(obj: obj_data, part: wear_flag, on: bool) -> None:
-    obj.wear_flags.set(part, on)
+def obj_wear_set(obj: obj_data, part: WearFlag, on: bool) -> None:
+    obj.wear_flags = obj.wear_flags.with_flag(part, on)
 
 
 def is_better(obj: obj_data, obj2: obj_data) -> bool:
@@ -285,9 +284,9 @@ def obj_get_spec(g: GameWorld, obj: obj_data) -> object | None:
     return ix.func if ix is not None else None
 
 
-def obj_extra_toggle(obj: obj_data, flag: extra_flag) -> bool:
-    obj.extra_flags.toggle(flag)
-    return obj.extra_flags.test(flag)
+def obj_extra_toggle(obj: obj_data, flag: ExtraFlag) -> bool:
+    obj.extra_flags ^= flag
+    return flag in obj.extra_flags
 
 
 def obj_ex_description_slot(obj: obj_data) -> list[extra_descr_data]:
@@ -346,6 +345,6 @@ def broken_update(g: GameWorld) -> None:
         dice = rand_number(g, 2, 12)  # Reset the dice
 
 
-def obj_wear_toggle(obj: obj_data, flag: wear_flag) -> bool:
-    obj.wear_flags.toggle(flag)
-    return obj.wear_flags.test(flag)
+def obj_wear_toggle(obj: obj_data, flag: WearFlag) -> bool:
+    obj.wear_flags ^= flag
+    return flag in obj.wear_flags

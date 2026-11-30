@@ -17,8 +17,8 @@ from dbat.consts import (
     VAL_ARMOR_SKILL,
     VAL_FOOD_FOODVAL,
     VAL_WEAPON_SKILL,
+    ExtraFlag,
     armor_type,
-    extra_flag,
     material_names,
     weapon_type,
 )
@@ -129,8 +129,8 @@ def add_unique_id(g: GameWorld, obj: obj_data) -> None:
     if obj_get_unique_id(obj) < 0:  # none yet: circle_random() is below 2^31, so a new one is never negative
         # a long long is no bigger than a long on Linux, so the C++'s two-number branch is never taken
         obj_set_unique_id(obj, circle_random(g))
-    if g.config_info.play.all_items_unique and not obj.extra_flags.test(extra_flag.unique_save):
-        obj.extra_flags.set(extra_flag.unique_save, True)
+    if g.config_info.play.all_items_unique and ExtraFlag.UNIQUE_SAVE not in obj.extra_flags:
+        obj.extra_flags = obj.extra_flags.with_flag(ExtraFlag.UNIQUE_SAVE, True)
     pools = _pools(g)
     i = obj_get_unique_id(obj) % NUM_OBJ_UNIQUE_POOLS
     pools[i] = obj_unique_hash_elem(
@@ -200,7 +200,7 @@ def check_unique_id(g: GameWorld, obj: obj_data | None) -> None:
         if elem.generation == obj_get_generation(obj) and elem.unique_id == obj_get_unique_id(obj):
             assert elem.obj is not None
             _log_dupe_objects(g, elem.obj, obj)
-            obj.extra_flags.set(extra_flag.purge, True)
+            obj.extra_flags = obj.extra_flags.with_flag(ExtraFlag.PURGE, True)
         elem = elem.next_e
 
 

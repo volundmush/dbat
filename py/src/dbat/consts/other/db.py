@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Final
 
-from dbat.flag_set import flag_family, flag_traits
+from dbat.flags import GameFlag
 from dbat.name_table import name_table
 
 __all__ = [
@@ -90,8 +90,8 @@ __all__ = [
     "WLD_PREFIX",
     "XNAME_FILE",
     "ZON_PREFIX",
+    "PindexFlag",
     "pindex_bits",
-    "pindex_flag",
 ]
 
 DB_BOOT_WLD: Final = 0
@@ -184,14 +184,14 @@ pindex_bits: Final = name_table(
 )
 
 
-class pindex_flag(flag_family):
-    deleted = 0
-    nodelete = 1
-    selfdelete = 2
-    nowizlist = 3
-    count_ = 4
-
-
 DISABLED_FILE: Final = "disabled.cmds"
 END_MARKER: Final = "END"
-flag_traits(pindex_flag, pindex_bits)
+
+
+class PindexFlag(GameFlag):
+    """dbat/db.hpp"""
+
+    DELETED = 0, "DELETED", "deleted player"
+    NODELETE = 1, "NODELETE", "protected player"
+    SELFDELETE = 2, "SELFDELETE", "player is selfdeleting"
+    NOWIZLIST = 3, "NOWIZLIST", "Player shouldn't be on wizlist"

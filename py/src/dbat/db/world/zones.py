@@ -104,7 +104,7 @@ def read_zone_file(g: GameWorld, reader: text_reader) -> None:
                 f"level), got {f.count:d}"
             )
         for i in range(4):
-            zone.zone_flags.set_word(i, ascii_flags(flags[i], 0, "asciiflag_conv"))
+            zone.zone_flags = zone.zone_flags.with_word(i, ascii_flags(flags[i], 0, "asciiflag_conv"))
     else:
         numbers = [0, 0, 0, 0]
         if scan_ints(line, numbers) != 4:

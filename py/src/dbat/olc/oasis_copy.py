@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import copy
 
-from dbat.consts import ADMLVL_IMMORT, SL_WLD, abbr_dirs, dirs, pref_flag, rev_dir
+from dbat.consts import ADMLVL_IMMORT, SL_WLD, PrefFlag, abbr_dirs, dirs, rev_dir
 from dbat.entities.accessors import char_get_desc, char_get_in_room
 from dbat.entities.character_utils import (
     char_get_admlevel,
@@ -70,7 +70,7 @@ def buildwalk(g: GameWorld, ch: char_data, dir_: int) -> bool:
     """A new room made that way, for an immortal walking with buildwalk on; whether one was."""
     from dbat.olc.oasis import send_cannot_edit
 
-    if not char_is_npc(ch) and char_prf_flagged(g, ch, pref_flag.buildwalk) and char_get_admlevel(ch) >= ADMLVL_IMMORT:
+    if not char_is_npc(ch) and char_prf_flagged(g, ch, PrefFlag.BUILDWALK) and char_get_admlevel(ch) >= ADMLVL_IMMORT:
         here_zone = nn(room_get_zone(g, char_get_in_room(ch)))
         if not can_edit_zone(g, ch, here_zone):
             send_cannot_edit(g, ch, here_zone.number)
@@ -238,7 +238,7 @@ def do_rcopy(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     # Copy over any existings extra descriptions
     target.ex_description = [copy.copy(e) for e in base.ex_description]
     # Finally copy over room flags
-    target.room_flags = base.room_flags.copy()
+    target.room_flags = base.room_flags
     send_to_imm(g, str_format("Log: {} has copied room [{:d}] to room [{:d}].", char_get_name(ch), tvnum,
                               raw_or_none(rvnum)))  # fmt: skip
     add_to_save_list(g, nn(room_get_zone(g, rrnum)).number, SL_WLD)

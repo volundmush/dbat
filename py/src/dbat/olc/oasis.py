@@ -54,10 +54,10 @@ from dbat.consts import (
     SCMD_OASIS_ZLIST,
     SL_ACT,
     SL_HLP,
+    PrefFlag,
+    RoomFlag,
     act_to,
     position_types,
-    pref_flag,
-    room_flag,
 )
 from dbat.db.etc.hcontrol import House_save_control
 from dbat.db.text.help import save_help
@@ -163,7 +163,7 @@ REMODEL_DROID = obj_vnum(19094)  # the R.A.D. a mortal remodels a room with
 
 def clear_screen(g: GameWorld, d: descriptor_data) -> None:
     """Only player characters should be using OLC anyway."""
-    if char_prf_flagged(g, nn(d.character), pref_flag.cls):
+    if char_prf_flagged(g, nn(d.character), PrefFlag.CLS):
         write_to_output(g, d, "\x1b[H\x1b[J")
 
 
@@ -274,7 +274,7 @@ def do_oasis_redit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd:
         buf1, rest = take_arg(argument)
         buf2, rest = take_arg(rest)
 
-    if not builder and not room_flagged(g, char_get_in_room(ch), room_flag.canremodel):
+    if not builder and not room_flagged(g, char_get_in_room(ch), RoomFlag.CANREMODEL):
         send_to_char(g, ch, "You can not remodel this room.\r\n")
         return
 

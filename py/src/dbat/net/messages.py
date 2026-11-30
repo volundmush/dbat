@@ -15,18 +15,17 @@ from dbat.consts import (
     SKILL_HIDE,
     SKILL_MOVE_SILENTLY,
     SKILL_SPOT,
+    AffFlag,
+    MobTrig,
+    PlayerFlag,
+    PrefFlag,
+    RoomFlag,
     act_to,
-    aff_flag,
-    mob_trig,
-    player_flag,
-    pref_flag,
-    room_flag,
 )
 from dbat.entities.accessors import char_by_id
 from dbat.entities.character_utils import char_get_skill
 from dbat.entities.iterate import each_desc
 from dbat.entities.room_utils import room_of
-from dbat.flag_set import flag_set
 from dbat.net.output import write_to_output
 from dbat.structs import GameWorld, char_data, descriptor_data, obj_data
 from dbat.util.formatting import str_format
@@ -65,7 +64,7 @@ def send_to_room(g: GameWorld, room: room_vnum | None, text: str) -> None:
         ch = d.character
         if (
             ch.player_specials is not None
-            and ch.player_specials.pref.test(pref_flag.arenawatch)
+            and PrefFlag.ARENAWATCH in ch.player_specials.pref
             and arena_watch(g, ch) == room
         ):
             write_to_output(g, d, str_format("@c-----@CArena@c-----@n\r\n{}\r\n@c-----@CArena@c-----@n\r\n", text))
@@ -90,7 +89,7 @@ def arena_watch(g: GameWorld, ch: char_data) -> room_vnum | None:
             found = True
             room = d.character.in_room
     if not found:
-        char_prf_set(g, ch, pref_flag.arenawatch, False)
+        char_prf_set(g, ch, PrefFlag.ARENAWATCH, False)
         ch.arenawatch = -1
         return None
     return room
@@ -122,14 +121,14 @@ class act_target:
     hide_resist: bool = False  # ... or against its hide, if it hides
 
 
-_ACT_BIT = flag_set(mob_trig, [mob_trig.act]).word(0)
+_ACT_BIT = MobTrig.ACT.word(0)
 ACTNULL = "<NULL>"
 
 
 def sendok(ch: char_data, to_sleeping: bool) -> bool:
     """act()/sub_write(): should ch receive this message? (to_sleeping: deliver even to sleeping characters)"""
     listens = ch.desc is not None or (ch.script is not None and bool(ch.script.types & _ACT_BIT))
-    writing = ch.player_specials is not None and ch.player_specials.player_flags.test(player_flag.writing)
+    writing = ch.player_specials is not None and PlayerFlag.WRITING in ch.player_specials.player_flags
     return listens and (to_sleeping or ch.position > POS_SLEEPING) and not writing
 
 
@@ -297,14 +296,14 @@ def act(
     if not str_:
         return None
 
-    if target.sneak_resist and ch is not None and char_aff_flagged(ch, aff_flag.sneak):
+    if target.sneak_resist and ch is not None and char_aff_flagged(ch, AffFlag.SNEAK):
         dcval = _roll_skill(g, ch, SKILL_MOVE_SILENTLY)  # How difficult to counter?
         if char_get_skill(ch, SKILL_BALANCE):
             dcval += char_get_skill(ch, SKILL_BALANCE) // 10
         if char_is_mutant(ch) and (ch.genome[0] == 5 or ch.genome[1] == 5):
             dcval += 10
         resskill = SKILL_SPOT  # Skill used to resist
-    elif target.hide_resist and ch is not None and char_aff_flagged(ch, aff_flag.hide):
+    elif target.hide_resist and ch is not None and char_aff_flagged(ch, AffFlag.HIDE):
         dcval = _roll_skill(g, ch, SKILL_HIDE)
         if char_get_skill(ch, SKILL_BALANCE):
             dcval += char_get_skill(ch, SKILL_BALANCE) // 10
@@ -333,9 +332,9 @@ def act(
             if (
                 not i.connected
                 and c is not None
-                and (char_is_npc(c) or not char_prf_flagged(g, c, pref_flag.nogoss))  # someone switched
-                and not (c.player_specials is not None and c.player_specials.player_flags.test(player_flag.writing))
-                and not room_flagged(g, c.in_room, room_flag.soundproof)
+                and (char_is_npc(c) or not char_prf_flagged(g, c, PrefFlag.NOGOSS))  # someone switched
+                and not (c.player_specials is not None and PlayerFlag.WRITING in c.player_specials.player_flags)
+                and not room_flagged(g, c.in_room, RoomFlag.SOUNDPROOF)
             ):
                 from dbat.commands.informative.help import add_history
                 from dbat.consts import HIST_GOSSIP
@@ -363,7 +362,7 @@ def act(
             if (
                 ch is not None
                 and char_in_arena(g, ch)
-                and char_prf_flagged(g, dc, pref_flag.arenawatch)
+                and char_prf_flagged(g, dc, PrefFlag.ARENAWATCH)
                 and arena_watch(g, dc) == ch.in_room
             ):
                 buf3 = str_format("@c-----@CArena@c-----@n\r\n{}\r\n@c-----@CArena@c-----@n\r\n", str_)
@@ -427,7 +426,7 @@ def act_triple_vict_last(g: GameWorld, m: act_msgs, ch: char_data | None, obj: o
     act(g, m.to_vict, m.hide, ch, obj, vict, act_target(act_to.vict))
 
 
-def send_to_planet(g: GameWorld, type_: int, planet: room_flag, text: str) -> None:
+def send_to_planet(g: GameWorld, type_: int, planet: RoomFlag, text: str) -> None:
     """text to everyone awake on the planet (type 0), or to those outside there who spot it."""
     from dbat.entities.character_utils import char_get_skill, char_is_awake, char_is_outside
     from dbat.entities.room_utils import room_flagged

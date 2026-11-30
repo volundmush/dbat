@@ -54,9 +54,9 @@ def do_dg_cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: trig_d
         DG_CASTER_PROXY,
         DG_SPELL_LEVEL,
         SKILL_TABLE_SIZE,
-        mag_routine,
-        skill_kind,
-        spell_target,
+        MagRoutine,
+        SkillKind,
+        SpellTarget,
     )
     from dbat.dg.dg_find import get_char, get_obj
     from dbat.dg.dg_scripts import trig_get_vnum
@@ -64,7 +64,6 @@ def do_dg_cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: trig_d
     from dbat.entities.character_utils import char_get_level
     from dbat.entities.characters import read_mobile
     from dbat.entities.extract import extract_char
-    from dbat.flag_set import flag_set
     from dbat.systems.spell_parser import call_magic, find_skill_num, skill_type
     from dbat.util.args import take_arg
 
@@ -96,8 +95,8 @@ def do_dg_cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: trig_d
         script_log(g, "Trigger: {}, VNum {:d}. dg_cast needs spell name in `'s.", trig.name, trig_get_vnum(g, trig))
         return
 
-    spellnum = find_skill_num(g, spell, flag_set(skill_kind, [skill_kind.spell]))
-    if spellnum < 0 or spellnum >= SKILL_TABLE_SIZE or not skill_type(g, spellnum).test(skill_kind.spell):
+    spellnum = find_skill_num(g, spell, SkillKind.SPELL)
+    if spellnum < 0 or spellnum >= SKILL_TABLE_SIZE or SkillKind.SPELL not in skill_type(g, spellnum):
         script_log(g, "Trigger: {}, VNum {:d}. dg_cast: invalid spell name ({})", trig.name, trig_get_vnum(g, trig),
                    cmd)  # fmt: skip
         return
@@ -106,18 +105,18 @@ def do_dg_cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: trig_d
     # Find the target
     if rest:
         victim, _ = take_arg(rest)
-    if sinfo.targets.test(spell_target.ignore):
+    if SpellTarget.IGNORE in sinfo.targets:
         target = True
     elif victim:
-        if not target and (sinfo.targets.test(spell_target.char_room) or sinfo.targets.test(spell_target.char_world)):
+        if not target and (SpellTarget.CHAR_ROOM in sinfo.targets or SpellTarget.CHAR_WORLD in sinfo.targets):
             tch = get_char(g, victim)
             if tch is not None:
                 target = True
         if not target and (
-            sinfo.targets.test(spell_target.obj_inv)
-            or sinfo.targets.test(spell_target.obj_equip)
-            or sinfo.targets.test(spell_target.obj_room)
-            or sinfo.targets.test(spell_target.obj_world)
+            SpellTarget.OBJ_INV in sinfo.targets
+            or SpellTarget.OBJ_EQUIP in sinfo.targets
+            or SpellTarget.OBJ_ROOM in sinfo.targets
+            or SpellTarget.OBJ_WORLD in sinfo.targets
         ):
             tobj = get_obj(g, victim)
             if tobj is not None:
@@ -127,7 +126,7 @@ def do_dg_cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: trig_d
                        trig_get_vnum(g, trig), cmd)  # fmt: skip
             return
 
-    if sinfo.routines.test(mag_routine.groups):
+    if MagRoutine.GROUPS in sinfo.routines:
         script_log(g, "Trigger: {}, VNum {:d}. dg_cast: group spells not permitted ({})", trig.name,
                    trig_get_vnum(g, trig), cmd)  # fmt: skip
         return
@@ -159,12 +158,11 @@ _AFFECT_TYPE = 2
 def do_dg_affect(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: trig_data, cmd: str) -> None:
     """Modifies an affection on the target: dg_affect <target> <property> <value> <duration>. An APPLY_x has an
     integer value, an AFF_x a boolean one; either way the duration must be positive."""
-    from dbat.consts import NUM_APPLIES, SPELL_DG_AFFECT, aff_flag, affected_bits, apply_types
+    from dbat.consts import NUM_APPLIES, SPELL_DG_AFFECT, AffFlag, affected_bits, apply_types
     from dbat.dg.dg_find import get_char
     from dbat.dg.dg_scripts import trig_get_vnum
     from dbat.dg.errors import script_log
     from dbat.entities.affect import affect_from_char, affect_to_char
-    from dbat.flag_set import flag_count, flag_from_index
     from dbat.structs import affected_type
     from dbat.util.args import skip_spaces, take_word
     from dbat.util.stringutils import parse_int, str_eq_nocase
@@ -198,7 +196,7 @@ def do_dg_affect(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: trig
         i += 1
     if not type_:  # search affect_types now
         i = 0
-        while i < flag_count(aff_flag):
+        while i < AffFlag.count():
             if str_eq_nocase(affected_bits[i], property_):
                 type_ = _AFFECT_TYPE
                 break
@@ -225,10 +223,10 @@ def do_dg_affect(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: trig
     af.modifier = value
     if type_ == _APPLY_TYPE:
         af.location = i
-        af.bitvector = aff_flag.dontuse
+        af.bitvector = AffFlag.DONTUSE
     else:
         af.location = 0
-        found = flag_from_index(aff_flag, i)  # found among the affects' names above
+        found = AffFlag.from_bit(i)  # found among the affects' names above
         assert found is not None
         af.bitvector = found
     affect_to_char(g, ch, af)
@@ -260,11 +258,11 @@ def _send_char_pos(g: GameWorld, ch: char_data, dam: int) -> None:
 
 
 def script_damage(g: GameWorld, vict: char_data, dam: int) -> None:
-    from dbat.consts import POS_DEAD, admin_flag
+    from dbat.consts import POS_DEAD, AdminFlag
     from dbat.entities.character_utils import char_adm_flagged, decCurHealth, send_to_char
     from dbat.systems.fight import update_pos
 
-    if char_adm_flagged(vict, admin_flag.nodamage) and dam > 0:
+    if char_adm_flagged(vict, AdminFlag.NODAMAGE) and dam > 0:
         send_to_char(g, vict, "Being the cool immortal you are, you sidestep a trap, obviously placed to kill you.\r\n")
         return
     decCurHealth(g, vict, dam, 0)
@@ -303,7 +301,7 @@ def dg_door_apply(g: GameWorld, rm: room_data, dir_: int, field: int, value: str
     elif field == 2:  # flags
         # quirk: the field was 16 bits, so a letter past p is dropped and p (bit 15) reads as every bit from 15 up
         word = int16(ascii_flags(value, 0, "asciiflag_conv"))
-        newexit.exit_info.set_word(0, uint32(word))
+        newexit.exit_info = newexit.exit_info.with_word(0, uint32(word))
     elif field == 3:  # key
         newexit.key = vnum_or_none(obj_vnum, parse_int(value))
     elif field == 4:  # name

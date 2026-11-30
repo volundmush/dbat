@@ -20,9 +20,9 @@ from dbat.consts import (
     SKILL_SCATTER,
     SKILL_STYLE,
     SKILL_TSUIHIDAN,
+    AffFlag,
+    RoomFlag,
     act_to,
-    aff_flag,
-    room_flag,
 )
 from dbat.entities.accessors import char_get_in_room, char_get_master
 from dbat.entities.character_utils import (
@@ -52,9 +52,9 @@ def psychic_barrage_mind(s: ki_shot) -> None:
     g = s.g
     vict = nn(s.vict)
     if (
-        not char_aff_flagged(vict, aff_flag.mbreak)
+        not char_aff_flagged(vict, AffFlag.MBREAK)
         and rand_number(g, 1, 4) == 4
-        and not char_aff_flagged(vict, aff_flag.sanctuary)
+        and not char_aff_flagged(vict, AffFlag.SANCTUARY)
     ):
         act(
             g,
@@ -66,15 +66,15 @@ def psychic_barrage_mind(s: ki_shot) -> None:
             act_target(act_to.actor),
         )
         act(g, "@M$n@m's mind has been damaged by the attack!@n", True, vict, None, None, act_target(act_to.room))
-        char_aff_set(vict, aff_flag.mbreak, True)
+        char_aff_set(vict, AffFlag.MBREAK, True)
     elif (
-        not char_aff_flagged(vict, aff_flag.shocked)
+        not char_aff_flagged(vict, AffFlag.SHOCKED)
         and rand_number(g, 1, 4) == 4
-        and not char_aff_flagged(vict, aff_flag.sanctuary)
+        and not char_aff_flagged(vict, AffFlag.SANCTUARY)
     ):
         act(g, "@MYour mind has been shocked!@n", True, vict, None, None, act_target(act_to.actor))
         act(g, "@M$n@m's mind has been shocked!@n", True, vict, None, None, act_target(act_to.room))
-        char_aff_set(vict, aff_flag.shocked, True)
+        char_aff_set(vict, AffFlag.SHOCKED, True)
 
 
 def scatter_shot_cooldown(s: ki_shot) -> int:
@@ -489,7 +489,7 @@ def kakusanha_worth(g: GameWorld, ch: char_data, vict: char_data) -> bool:
     if getCurPL(g, vict) <= 0:
         return False
     if (
-        char_aff_flagged(vict, aff_flag.group)
+        char_aff_flagged(vict, AffFlag.GROUP)
         and not char_is_npc(vict)
         and (
             char_get_master(g, vict) == ch
@@ -515,7 +515,7 @@ def kakusanha_damage(s: area_shot) -> None:
 def kakusanha_impacts(s: area_shot) -> None:
     here = char_get_in_room(s.ch)
     missed = 5 - s.count
-    if s.count >= 5 or room_flagged(s.g, here, room_flag.space):
+    if s.count >= 5 or room_flagged(s.g, here, RoomFlag.SPACE):
         return
     send_to_room(s.g, here, "The rest of the beams slam into the ground!@n\r\n")
     send_to_room(s.g, here, "@wBright explosions erupt from the impacts!\r\n")

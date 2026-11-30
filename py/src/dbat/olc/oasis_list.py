@@ -38,7 +38,6 @@ from dbat.entities.accessors import (
 from dbat.entities.character_utils import char_sensei_name, char_true_race_name, find_zone, mob_proto_of, send_to_char
 from dbat.entities.objects import obj_proto_of
 from dbat.entities.room_utils import room_get_dir_option, room_of
-from dbat.flag_set import flag_names
 from dbat.structs import GameWorld, char_data, room_vnum, zone_data
 from dbat.systems.guild import count_guilds, list_guilds
 from dbat.systems.shop import count_shops
@@ -70,7 +69,7 @@ def print_zone(g: GameWorld, ch: char_data, vnum: zone_vnum) -> None:
                  "@gVirtual Number = @c{:d}\r\n@gName of zone   = @c{}\r\n@gBuilders       = @c{}\r\n@gLifespan       = @c{:d}\r\n@gAge            = @c{:d}\r\n@gBottom of Zone = @c{:d}\r\n@gTop of Zone    = @c{:d}\r\n@gReset Mode     = @c{}\r\n@gMin Level      = @c{:d}\r\n@gMax Level      = @c{:d}\r\n@gZone Flags     = @c{}\r\n@gSize\r\n@g   Rooms       = @c{:d}\r\n@g   Objects     = @c{:d}\r\n@g   Mobiles     = @c{:d}\r\n@g   Shops       = @c{:d}\r\n@g   Triggers    = @c{:d}\r\n@g   Guilds      = @c{:d}@n\r\n",
                  raw_or_none(zone.number), zone.name, zone.builders, zone.lifespan, zone.age, zone.bot, zone.top,
                  ("Reset when no players are in zone." if zone.reset_mode == 1 else "Normal reset.") if zone.reset_mode else "Never reset",
-                 zone.min_level, zone.max_level, flag_names(zone.zone_flags), rooms, objects, mobiles,
+                 zone.min_level, zone.max_level, (zone.zone_flags.label_list() or "None "), rooms, objects, mobiles,
                  count_shops(g, vnum_range(bottom, top)), triggers, count_guilds(g, vnum_range(bottom, top)))  # fmt: skip
 
 

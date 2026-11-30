@@ -1246,6 +1246,61 @@ clean-up work no longer needs the C++ or a scratch directory.
   only with its own part. Regrouping the shards would need the names made
   unique first.
 
+### 8.5 Flags as Python flags (`[DECIDED]`, 2026-11-29)
+
+The flag families are `enum.Flag` classes now (`dbat/flags.py`, `GameFlag`),
+each self-contained: a member is `NAME = bit, label, description`, so a flag's
+bit (the file format, given explicitly), its label as players see it, and what
+it means are in one place.
+
+```python
+class RoomFlag(GameFlag):
+    DARK = 0, "DARK", "Dark"
+    DEATH = 1, "DEATH", "Death trap"
+    INDOORS = 3, "LIGHT", "Indoors"      # the label is the old table's (quirk kept)
+```
+
+- **Decided:** `enum.Flag`, not IntFlag (families don't mix: testing an
+  `AffFlag` against room flags is a `TypeError`, the protection that caught the
+  C++'s mix-ups); `RoomFlag.DARK` naming; the names-based form uses lowercased
+  member names (`{"dark", "indoors"}`), for a future save format; setting a flag
+  on an entity goes through one generic `set_flag()` (Stage 3); `label_list()`
+  takes a separator and gives `""` for none, each display adding its own
+  `or "None "`.
+- **A value** is set-like (`flags | X`, `X in flags`, `flags & ~X`, iterating
+  gives the members set) and immutable: `room.room_flags |= RoomFlag.DARK`
+  assigns a new value. Bits a file sets past the named ones are kept
+  (`boundary=KEEP`) and saved as read.
+- **The class carries everything:** `count()`, `from_bit(n)`, `by_label()`,
+  `labels()` (the old name table, derived: a gap reads "UNUSED"); per value
+  `words()`/`from_words()` and `letters()`/`from_letters()` (the files' two
+  forms, byte-identical), `names()`/`from_names()`, `has_bit()`/`with_bit()`/
+  `toggled_bit()` (menus and scripts that address bits past the named ones),
+  `label_list()`, `mask_label_list()`, and `flag.bit`, `flag.label`, `flag.doc`.
+- **Stage 1:** `tools/gen_flag_classes.py` wrote the 27 families: members from
+  the old enums, labels from their name tables, descriptions from the C++
+  headers' comments. A test checked each against what it replaced, entry by
+  entry (and past the end), before anything moved.
+- **Stage 2:** every use moved (`tools/flags_codemod.py`): renames
+  (`room_flag.dark` to `RoomFlag.DARK`), the constructors and free functions,
+  and then the `flag_set` methods, rewritten only where pyright reported a
+  `GameFlag` receiver. `flag_set.py`, `flag_traits()` and the old enums are
+  gone. **Every case is identical** (the whole suite, the real data, the live
+  server). The traps met, each fixed by hand:
+  - **aliasing:** a function that mutated a flag set it was handed now returns
+    the new value (`_change_flag`, the pfile reader, DG's `setaffects`); two
+    toggles that changed a local copy (`char_plr_toggle`, `char_prf_toggle`);
+    getters' results mutated in place (now real setters);
+  - **ints:** `family(n)` meant bit n (now `from_bit(n)`, or `toggled_bit(n)` in
+    the OLC menus, which took any number); `.value` was the bit, now the mask
+    (now `.bit`, three places); `int(flag)` (now `.bit`);
+  - **untyped code** (`Any`, `# type: ignore`) that pyright couldn't follow:
+    found by grepping for the old methods;
+  - **names:** DG's trigger kinds and the scene files (`room_flag::dark`, shared
+    with the C++) look flags up by their old names, now mapped;
+  - the single-flag field `affected_type.bitvector` defaulted to bit 0, not
+    none.
+
 ## 9. Phases
 
 
@@ -3248,3 +3303,4 @@ Traps met while porting the commands (P5):
 | 2026-11-29 | The switch: a `SERVER` setting in `autorun.sh` (the C++ unless `.env` names Python), a fresh copy and the trial again first, the switch itself Andrew's, then watching the syslog. |
 | 2026-11-29 | Python's own output becomes the test reference (§8.3): zstd-compressed transcripts in plain git, the real-data checks a local opt-in, the bot's save check a Python round trip with save hashes. |
 | 2026-11-29 | Plain Python numbers (§8.4): `//` and `%` for division, no fixed-width wrapping, Python floats; DG Scripts included; values may grow past the C++'s types. |
+| 2026-11-29 | Flags as `enum.Flag` families (§8.5): `RoomFlag.DARK`, members `NAME = bit, label, description`, names-based form by lowercased member names, one generic `set_flag()` for entities. |

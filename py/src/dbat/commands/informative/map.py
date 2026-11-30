@@ -33,8 +33,8 @@ from dbat.consts import (
     SOUTHWEST,
     UP,
     WEST,
+    ExitFlag,
     act_to,
-    exit_flag,
 )
 from dbat.entities.character_utils import char_get_exit, send_to_char
 from dbat.entities.room_utils import room_flagged, room_get_dir_option, room_of, room_sect, room_sunken
@@ -48,7 +48,7 @@ __all__ = ["do_map", "do_scan", "gen_map", "search_in_direction", "search_room"]
 
 def _terrain_bonus(g: GameWorld, ch: char_data) -> float:
     """The terrain bonus for search_room - Iovan 12/16/2012."""
-    from dbat.consts import room_flag
+    from dbat.consts import RoomFlag
 
     bonus = 0.0
     sect = room_sect(g, ch.in_room)
@@ -62,7 +62,7 @@ def _terrain_bonus(g: GameWorld, ch: char_data) -> float:
         bonus += 0.1
     else:
         bonus += 0.0
-    if room_flagged(g, ch.in_room, room_flag.space):
+    if room_flagged(g, ch.in_room, RoomFlag.SPACE):
         bonus += -0.5
     return bonus
 
@@ -104,12 +104,12 @@ def search_room(g: GameWorld, ch: char_data) -> None:
     ch.wait = c.PULSE_1SEC
 
     for vict in room_people(g, ch.in_room):
-        if char_aff_flagged(vict, c.aff_flag.hide) and vict is not ch:
+        if char_aff_flagged(vict, c.AffFlag.HIDE) and vict is not ch:
             if vict.suppression >= 1:
                 perc = int(perc * (vict.suppression * 0.01))
             prob = int(vict.aff_abils.dex + vict.aff_abils.intel * 0.6 + char_get_skill(vict, c.SKILL_HIDE)
                        + char_get_skill(vict, c.SKILL_MOVE_SILENTLY))  # fmt: skip
-            if char_aff_flagged(vict, c.aff_flag.liquefied):
+            if char_aff_flagged(vict, c.AffFlag.LIQUEFIED):
                 prob = int(prob * 1.5)
             if char_is_mutant(ch) and (ch.genome[0] == 4 or ch.genome[1] == 4):
                 perc += 5
@@ -122,12 +122,12 @@ def search_room(g: GameWorld, ch: char_data) -> None:
                 found += 1
 
     for obj in room_contents(g, ch.in_room):
-        if obj.extra_flags.test(c.extra_flag.buried) and perc * bonus > rand_number(g, 50, 200):
+        if c.ExtraFlag.BURIED in obj.extra_flags and perc * bonus > rand_number(g, 50, 200):
             act(
                 g, "@YYou uncover @y$p@Y, which had been burried here.@n", True, ch, obj, None, act_target(act_to.actor)
             )
             act(g, "@y$n@Y uncovers @y$p@Y, which had burried here.@n", True, ch, obj, None, act_target(act_to.room))
-            obj_extra_set(obj, c.extra_flag.buried, False)
+            obj_extra_set(obj, c.ExtraFlag.BURIED, False)
             found += 1
     decCurSTPercent(g, ch, 0.001, 0)
     if found == 0:
@@ -176,8 +176,8 @@ def _map_draw_room(g: GameWorld, area: list[list[str]], x: int, y: int, rnum: ro
         if exit_ is None or exit_.to_room is None or step is None:
             continue
         row, column = y + step[1], x + step[0]
-        if exit_.exit_info.test(exit_flag.closed):
-            if not exit_.exit_info.test(exit_flag.secret):
+        if ExitFlag.CLOSED in exit_.exit_info:
+            if ExitFlag.SECRET not in exit_.exit_info:
                 area[row][column] = "8"
             continue
         glyph = _room_glyph(g, exit_.to_room)
@@ -213,18 +213,18 @@ _MAP_KEY = (
 
 def _exit_visible(g: GameWorld, ch: char_data, dir_: int) -> bool:
     exit_ = char_get_exit(g, ch, dir_)
-    return exit_ is not None and not exit_.exit_info.test(exit_flag.secret)
+    return exit_ is not None and ExitFlag.SECRET not in exit_.exit_info
 
 
 def _exit_mark(
-    g: GameWorld, ch: char_data, dir_: int, shut: str, open_: str, shut_flag: exit_flag = exit_flag.closed
+    g: GameWorld, ch: char_data, dir_: int, shut: str, open_: str, shut_flag: ExitFlag = ExitFlag.CLOSED
 ) -> str:
     """An exit's mark beside the small map: shut, open, or blank where there's none to see."""
     if not _exit_visible(g, ch, dir_):
         return "   "
     exit_ = char_get_exit(g, ch, dir_)
     assert exit_ is not None
-    return shut if exit_.exit_info.test(shut_flag) else open_
+    return shut if shut_flag in exit_.exit_info else open_
 
 
 def _exits_beside(g: GameWorld, ch: char_data, i: int, line: str) -> str:
@@ -233,7 +233,7 @@ def _exits_beside(g: GameWorld, ch: char_data, i: int, line: str) -> str:
         return str_format("@w       @w|{}@w|           {}", _exit_mark(g, ch, NORTH, " @rN ", " @CN "), line)
     if i == 3:  # quirk: northeast is never shown shut
         return str_format("@w @w|{}@w| |{}@w| |{}@w|     {}", _exit_mark(g, ch, NORTHWEST, " @rNW", " @CNW"),
-                          _exit_mark(g, ch, UP, " @yU ", " @YU "), _exit_mark(g, ch, NORTHEAST, "@rNE ", "@CNE ", exit_flag.secret),
+                          _exit_mark(g, ch, UP, " @yU ", " @YU "), _exit_mark(g, ch, NORTHEAST, "@rNE ", "@CNE ", ExitFlag.SECRET),
                           line)  # fmt: skip
     if i == 4:
         if _exit_visible(g, ch, INDIR):
@@ -246,7 +246,7 @@ def _exits_beside(g: GameWorld, ch: char_data, i: int, line: str) -> str:
                           _exit_mark(g, ch, EAST, "@rE  ", "@CE  "), line)  # fmt: skip
     if i == 5:  # quirk: southeast is never shown shut
         return str_format("@w @w|{}@w| |{}@w| |{}@w|     {}", _exit_mark(g, ch, SOUTHWEST, " @rSW", " @CSW"),
-                          _exit_mark(g, ch, DOWN, " @yD ", " @YD "), _exit_mark(g, ch, SOUTHEAST, "@rSE ", "@CSE ", exit_flag.secret),
+                          _exit_mark(g, ch, DOWN, " @yD ", " @YD "), _exit_mark(g, ch, SOUTHEAST, "@rSE ", "@CSE ", ExitFlag.SECRET),
                           line)  # fmt: skip
     return str_format("@w       @w|{}@w|           {}", _exit_mark(g, ch, SOUTH, " @rS ", " @CS "), line)
 
@@ -281,7 +281,7 @@ def gen_map(g: GameWorld, ch: char_data, num: int) -> None:
         if (
             exit_ is not None
             and exit_.to_room is not None
-            and not exit_.exit_info.test(exit_flag.closed)
+            and ExitFlag.CLOSED not in exit_.exit_info
             and step is not None
         ):
             _map_draw_room(g, area, 4 + step[0], 4 + step[1], exit_.to_room)
@@ -330,7 +330,7 @@ _DIRNAMES = ("North", "East", "South", "West", "Up", "Down", "Northwest", "North
 
 @ported("do_scan")
 def do_scan(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    from dbat.consts import ADMLVL_IMMORT, POS_SLEEPING, aff_flag, player_flag
+    from dbat.consts import ADMLVL_IMMORT, POS_SLEEPING, AffFlag, PlayerFlag
     from dbat.entities.character_utils import (
         char_aff_flagged,
         char_can_go,
@@ -347,10 +347,10 @@ def do_scan(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     if not char_is_awake(ch):
         send_to_char(g, ch, "You must be dreaming.\n\r")
         return
-    if char_aff_flagged(ch, aff_flag.blind):
+    if char_aff_flagged(ch, AffFlag.BLIND):
         send_to_char(g, ch, "You can't see a damn thing, you're blind!\n\r")
         return
-    if char_plr_flagged(ch, player_flag.eyec):
+    if char_plr_flagged(ch, PlayerFlag.EYEC):
         send_to_char(g, ch, "You can't see a damned thing, your eyes are closed!\r\n")
         return
     for i in range(10):
@@ -359,7 +359,7 @@ def do_scan(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         if (
             room_is_dark(g, ch.in_room)
             and ch.admlevel < ADMLVL_IMMORT
-            and not char_aff_flagged(ch, aff_flag.infravision)
+            and not char_aff_flagged(ch, AffFlag.INFRAVISION)
         ):
             send_to_char(g, ch, "{}: DARK\n\r", _DIRNAMES[i])
             continue
@@ -370,7 +370,7 @@ def do_scan(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         _scan_room(g, ch, exit_.to_room, "", _DIRNAMES[i])
         # and the room past it
         far = char_get_exit2(g, ch, i)
-        if far is None or far.to_room == room_vnum(0) or far.to_room is None or far.exit_info.test(exit_flag.closed):
+        if far is None or far.to_room == room_vnum(0) or far.to_room is None or ExitFlag.CLOSED in far.exit_info:
             continue
         if room_is_dark(g, far.to_room):
             send_to_char(g, ch, "{}<-> {}Far {}: Too dark to tell! {}<->{}\r\n", CCMAG(g, ch, C_BRI), CCCYN(g, ch, C_BRI),
@@ -397,12 +397,12 @@ def search_in_direction(g: GameWorld, ch: char_data, dir_: int) -> None:
     check = skill_lvl > (exit_.dchide if exit_ is not None else 20)
     if exit_ is None:
         send_to_char(g, ch, "There is no exit there.\r\n")
-    elif exit_.general_description and not exit_.exit_info.test(exit_flag.secret):
+    elif exit_.general_description and ExitFlag.SECRET not in exit_.exit_info:
         send_to_char(g, ch, "{}", exit_.general_description)
-    elif not exit_.exit_info.test(exit_flag.secret):
+    elif ExitFlag.SECRET not in exit_.exit_info:
         send_to_char(g, ch, "There is a normal exit there.\r\n")
-    elif exit_.exit_info.test(exit_flag.isdoor) and exit_.keyword and check:
+    elif ExitFlag.ISDOOR in exit_.exit_info and exit_.keyword and check:
         send_to_char(g, ch, "There is a hidden door keyword: '{}' {}there.\r\n", fname(exit_.keyword),
-                     "" if exit_.exit_info.test(exit_flag.closed) else "open ")  # fmt: skip
+                     "" if ExitFlag.CLOSED in exit_.exit_info else "open ")  # fmt: skip
     else:
         send_to_char(g, ch, "There is no exit there.\r\n")

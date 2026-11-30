@@ -27,9 +27,9 @@ from dbat.consts import (
     SKILL_HELLSPEAR,
     SKILL_KIBALL,
     SKILL_SPIRITBALL,
+    AffFlag,
+    FindFlag,
     act_to,
-    aff_flag,
-    find_flag,
 )
 from dbat.entities.accessors import (
     char_get_aff_abils_intel,
@@ -99,19 +99,19 @@ def blessed_hammer_steady(s: ki_shot, prob: int) -> int:
 
 
 def blessed_hammer_sanctuary(s: ki_shot) -> None:
-    if char_aff_flagged(nn(s.vict), aff_flag.sanctuary):
+    if char_aff_flagged(nn(s.vict), AffFlag.SANCTUARY):
         s.dmg = int(s.dmg * calc_critical(s.g, s.ch, 1))
 
 
 def blessed_hammer_burn(s: ki_shot) -> None:
     if (
-        not char_aff_flagged(nn(s.vict), aff_flag.burned)
+        not char_aff_flagged(nn(s.vict), AffFlag.BURNED)
         and rand_number(s.g, 1, 4) == 3
         and not char_is_demon(nn(s.vict))
     ):
         send_to_char(s.g, nn(s.vict), "@RYou are burned by the attack!@n\r\n")
         send_to_char(s.g, s.ch, "@RThey are burned by the attack!@n\r\n")
-        char_aff_set(nn(s.vict), aff_flag.burned, True)
+        char_aff_set(nn(s.vict), AffFlag.BURNED, True)
 
 
 def deathball_steady(s: ki_shot, prob: int) -> int:
@@ -540,7 +540,7 @@ def genki_gather(g: GameWorld, ch: char_data) -> None:
     for friend_char in room_people(g, char_get_in_room(ch)):
         if friend_char == ch:
             continue
-        if char_aff_flagged(friend_char, aff_flag.group) and (
+        if char_aff_flagged(friend_char, AffFlag.GROUP) and (
             char_get_master(g, friend_char) == ch
             or char_get_master(g, ch) == friend_char
             or char_get_master(g, friend_char) == char_get_master(g, ch)
@@ -601,7 +601,7 @@ def form_charged_ball(g: GameWorld, ch: char_data, argument: str, b: charged_bal
         attperc = charge_share(g, ch)
     if not check_points(g, ch, int(getMaxKI(g, ch) * minimum), 0):
         return
-    if not arg or (vict := get_char_vis(g, ch, search_target(arg), find_flag.char_room)) is None:
+    if not arg or (vict := get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)) is None:
         foe = char_get_fighting(g, ch)
         if foe is not None and foe.in_room == ch.in_room:
             vict = foe

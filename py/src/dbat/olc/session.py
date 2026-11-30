@@ -4,7 +4,7 @@ leaving an editor share."""
 
 from __future__ import annotations
 
-from dbat.consts import ADMLVL_IMMORT, CON_PLAYING, LOG_BRF, act_to, player_flag
+from dbat.consts import ADMLVL_IMMORT, CON_PLAYING, LOG_BRF, PlayerFlag, act_to
 from dbat.entities.accessors import char_get_olc_zone
 from dbat.entities.character_utils import char_get_name, char_plr_set
 from dbat.net.messages import act, act_target
@@ -53,7 +53,7 @@ def begin_editing(g: GameWorld, d: descriptor_data, state: int) -> None:
     """The editor is open: d goes into its state, the room sees the builder start, and the builder is writing."""
     d.connected = state
     act(g, "$n starts using OLC.", True, d.character, None, None, act_target(act_to.room))
-    char_plr_set(nn(d.character), player_flag.writing, True)
+    char_plr_set(nn(d.character), PlayerFlag.WRITING, True)
 
 
 def leave_olc(g: GameWorld, d: descriptor_data) -> None:
@@ -63,7 +63,7 @@ def leave_olc(g: GameWorld, d: descriptor_data) -> None:
         return
     assert isinstance(session, olc_session)
     if d.character is not None:
-        char_plr_set(d.character, player_flag.writing, False)
+        char_plr_set(d.character, PlayerFlag.WRITING, False)
         act(g, "$n stops using OLC.", True, d.character, None, None, act_target(act_to.room))
         session.log_leaving(g, d)
         d.connected = CON_PLAYING

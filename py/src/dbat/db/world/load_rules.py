@@ -26,9 +26,9 @@ from dbat.consts import (
     WEAPON_TYPE_UNARMED,
     WEAPON_TYPE_UNDEFINED,
     WEAPON_TYPE_WHIP,
-    aff_flag,
-    mob_flag,
-    room_flag,
+    AffFlag,
+    MobFlag,
+    RoomFlag,
 )
 from dbat.entities.character_utils import char_get_class, char_is_human, char_mob_set
 from dbat.structs import char_data, extra_descr_data, obj_data, room_data
@@ -56,7 +56,7 @@ __all__ = [
 
 def gravity_by_flags(room: room_data) -> None:
     """Rooms flagged Vegeta or gravity x10 have 10 times gravity."""
-    if room.room_flags.test(room_flag.vegeta) or room.room_flags.test(room_flag.gravityx10):
+    if RoomFlag.VEGETA in room.room_flags or RoomFlag.GRAVITYX10 in room.room_flags:
         room.gravity = 10
 
 
@@ -103,13 +103,13 @@ def mob_class_in_range(mob: char_data, vnum: mob_vnum) -> None:
 
 def infravision_unless_human(mob: char_data) -> None:
     """Every mob but a human sees in the dark."""
-    if not char_is_human(mob) and not mob.affected_by.test(aff_flag.infravision):
-        mob.affected_by.set(aff_flag.infravision, True)
+    if not char_is_human(mob) and AffFlag.INFRAVISION not in mob.affected_by:
+        mob.affected_by = mob.affected_by.with_flag(AffFlag.INFRAVISION, True)
 
 
 def autobalance_starts_bare(mob: char_data) -> None:
     """A mob flagged to autobalance starts with no experience, armor or damage dice, which autobalancing gives it."""
-    if mob.player_specials is not None or not mob.mob_flags.test(mob_flag.autobalance):
+    if mob.player_specials is not None or MobFlag.AUTOBALANCE not in mob.mob_flags:
         return
     mob.exp = 0
     mob.armor = 0
@@ -119,9 +119,9 @@ def autobalance_starts_bare(mob: char_data) -> None:
 
 def not_dead_yet_cleared(mob: char_data, vnum: mob_vnum) -> None:
     """mob_flag::notdeadyet marks a mob being extracted, so no prototype has it."""
-    if mob.player_specials is None and mob.mob_flags.test(mob_flag.notdeadyet):
+    if mob.player_specials is None and MobFlag.NOTDEADYET in mob.mob_flags:
         mud_log("SYSERR: Mob #{:d} has reserved bit MOB_NOTDEADYET set.", vnum)
-        char_mob_set(mob, mob_flag.notdeadyet, False)
+        char_mob_set(mob, MobFlag.NOTDEADYET, False)
 
 
 def portal_and_hatch_dcs(obj: obj_data) -> None:
@@ -174,6 +174,6 @@ def portal_timer(obj: obj_data) -> None:
 
 def object_charm_cleared(obj: obj_data, vnum: obj_vnum) -> None:
     """No object charms who wears it."""
-    if obj.bitvector.test(aff_flag.charm):
+    if AffFlag.CHARM in obj.bitvector:
         mud_log("SYSERR: Object #{:d} has reserved bit AFF_CHARM set.", vnum)
-        obj.bitvector.set(aff_flag.charm, False)
+        obj.bitvector = obj.bitvector.with_flag(AffFlag.CHARM, False)

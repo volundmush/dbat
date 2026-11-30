@@ -21,10 +21,10 @@ from dbat.consts import (
     SKILL_TSLASH,
     SKILL_ZEN,
     WEAR_WIELD1,
+    AffFlag,
+    ExtraFlag,
+    PrefFlag,
     act_to,
-    aff_flag,
-    extra_flag,
-    pref_flag,
 )
 from dbat.entities.accessors import (
     char_get_bonuses,
@@ -69,13 +69,13 @@ def slay(s: ki_shot) -> None:
     ch = s.ch
     vict = nn(s.vict)
     die(g, vict, ch)
-    if char_aff_flagged(ch, aff_flag.group):
+    if char_aff_flagged(ch, AffFlag.GROUP):
         group_gain(g, ch, vict)
     else:
         solo_gain(g, ch, vict)
-    if not char_is_npc(ch) and (ch is not vict) and char_prf_flagged(g, ch, pref_flag.autogold):
+    if not char_is_npc(ch) and (ch is not vict) and char_prf_flagged(g, ch, PrefFlag.AUTOGOLD):
         acmd("do_get")(g, ch, "all.zenni corpse", 0, 0)
-    if not char_is_npc(ch) and (ch is not vict) and char_prf_flagged(g, ch, pref_flag.autoloot):
+    if not char_is_npc(ch) and (ch is not vict) and char_prf_flagged(g, ch, PrefFlag.AUTOLOOT):
         acmd("do_get")(g, ch, "all corpse", 0, 0)
 
 
@@ -132,7 +132,7 @@ def sever(s: ki_shot, m: sever_msgs, left_limb: int, right_limb: int, odds: int 
         act(g, a.to_vict, True, s.ch, None, vict, act_target(act_to.vict))
         act(g, a.to_room, True, s.ch, None, vict, act_target(act_to.vict if m.told_to_vict else act_to.notvict))
 
-    if rand_number(g, 1, 100) >= odds and not char_is_npc(vict) and not char_aff_flagged(vict, aff_flag.sanctuary):
+    if rand_number(g, 1, 100) >= odds and not char_is_npc(vict) and not char_aff_flagged(vict, AffFlag.SANCTUARY):
         if char_get_limb_condition(vict, left_limb - 1) > 0 and not is_sparring(s.ch) and rand_number(g, 1, 2) == 2:
             say(m.left)
             char_set_limb_condition(vict, left_limb - 1, 0)
@@ -152,15 +152,15 @@ def cut_tail(s: ki_shot, m: act_msgs) -> None:
 def twin_slash_weapon(s: ki_shot) -> None:
     wobj = nn(char_get_equipment(s.ch, WEAR_WIELD1))
     wlvl = 0
-    if obj_extra_flagged(wobj, extra_flag.weaplvl1):
+    if obj_extra_flagged(wobj, ExtraFlag.WEAPLVL1):
         wlvl = 1
-    elif obj_extra_flagged(wobj, extra_flag.weaplvl2):
+    elif obj_extra_flagged(wobj, ExtraFlag.WEAPLVL2):
         wlvl = 2
-    elif obj_extra_flagged(wobj, extra_flag.weaplvl3):
+    elif obj_extra_flagged(wobj, ExtraFlag.WEAPLVL3):
         wlvl = 3
-    elif obj_extra_flagged(wobj, extra_flag.weaplvl4):
+    elif obj_extra_flagged(wobj, ExtraFlag.WEAPLVL4):
         wlvl = 4
-    elif obj_extra_flagged(wobj, extra_flag.weaplvl5):
+    elif obj_extra_flagged(wobj, ExtraFlag.WEAPLVL5):
         wlvl = 5
     if char_get_skill(s.ch, SKILL_TSLASH) >= 100:
         s.dmg = int(s.dmg + (s.dmg * 0.05) * wlvl)
@@ -267,7 +267,7 @@ def phoenix_slash_fire(s: ki_shot) -> None:
         s.dmg = int(s.dmg - s.dmg * 0.4)
     elif char_get_bonuses(nn(s.vict), BONUS_FIREPRONE):
         s.dmg = int(s.dmg + s.dmg * 0.4)
-    char_aff_set(nn(s.vict), aff_flag.ashed, True)
+    char_aff_set(nn(s.vict), AffFlag.ASHED, True)
 
 
 def phoenix_slash_burn(s: ki_shot) -> None:
@@ -276,7 +276,7 @@ def phoenix_slash_burn(s: ki_shot) -> None:
 
 def phoenix_slash_settle(s: ki_shot, how: ki_outcome) -> None:
     if how == ki_outcome.hit:
-        char_aff_set(nn(s.vict), aff_flag.ashed, False)
+        char_aff_set(nn(s.vict), AffFlag.ASHED, False)
 
 
 def phoenix_slash_at_object(s: ki_shot) -> bool:
@@ -302,11 +302,11 @@ def darkness_dragon_slash_bonus(s: ki_shot) -> None:
 
 
 def darkness_dragon_slash_blind(s: ki_shot) -> None:
-    if rand_number(s.g, 1, 3) == 3 and not char_aff_flagged(nn(s.vict), aff_flag.blind):
+    if rand_number(s.g, 1, 3) == 3 and not char_aff_flagged(nn(s.vict), AffFlag.BLIND):
         act(s.g, "@mYou are struck blind temporarily!@n", True, nn(s.vict), None, None, act_target(act_to.actor))
         act(s.g, "@c$n@m is struck blind by the attack!@n", True, nn(s.vict), None, None, act_target(act_to.room))
         duration = 1
-        assign_affect(s.g, nn(s.vict), aff_flag.blind, SKILL_SOLARF, duration, 0, 0, 0, 0, 0, 0)
+        assign_affect(s.g, nn(s.vict), AffFlag.BLIND, SKILL_SOLARF, duration, 0, 0, 0, 0, 0, 0)
 
 
 def kienzan_bonus(s: ki_shot) -> None:

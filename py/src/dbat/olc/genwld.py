@@ -24,7 +24,7 @@ def _copy_exit(e: room_direction_data | None) -> room_direction_data | None:
     """A room owns its exits: copying the room copies them."""
     if e is None:
         return None
-    return dataclasses.replace(e, exit_info=e.exit_info.copy())
+    return dataclasses.replace(e, exit_info=e.exit_info)
 
 
 def copy_room_value(room: room_data) -> room_data:
@@ -34,7 +34,7 @@ def copy_room_value(room: room_data) -> room_data:
         room,
         ex_description=[dataclasses.replace(x) for x in room.ex_description],
         dir_option=[_copy_exit(e) for e in room.dir_option],
-        room_flags=room.room_flags.copy(),
+        room_flags=room.room_flags,
         proto_script=list(room.proto_script),
         contents=room.contents.copy(),
         people=room.people.copy(),

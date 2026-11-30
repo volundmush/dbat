@@ -90,23 +90,23 @@ from dbat.consts import (
     VAL_ALL_MATERIAL,
     VAL_ALL_MAXHEALTH,
     WEAPON_TYPE_UNARMED,
+    AffFlag,
+    ExtraFlag,
+    PlayerFlag,
+    SkillKind,
+    WearFlag,
     act_to,
-    aff_flag,
     affected_bits,
     apply_types,
     armor_type,
     crit_type,
     drinks,
     extra_bits,
-    extra_flag,
     item_types,
     material_names,
-    player_flag,
     size_names,
-    skill_kind,
     weapon_type,
     wear_bits,
-    wear_flag,
 )
 from dbat.db.boards import create_new_board, locate_board, save_board
 from dbat.db.world.objects import save_objects
@@ -130,7 +130,6 @@ from dbat.entities.iterate import each_obj
 from dbat.entities.object_utils import obj_container_flags, obj_extra_toggle, obj_get_sbinfo, obj_wear_toggle
 from dbat.entities.objects import clear_object, obj_assign, obj_get_vnum, obj_make_sbinfo, obj_proto_of
 from dbat.entities.relocate import obj_weight_changed
-from dbat.flag_set import flag_count, flag_from_index, flag_mask_names, flag_names
 from dbat.name_table import type_name
 from dbat.net.messages import act, act_target
 from dbat.net.output import write_to_output
@@ -152,7 +151,7 @@ from dbat.olc.modify import smash_tilde, string_write, text_slot
 from dbat.olc.oasis import clear_screen
 from dbat.olc.script_editor import script_editor
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_session, open_session, yes_or_no
-from dbat.structs import GameWorld, descriptor_data, extra_descr_data, flag_set, obj_data, obj_vnum, zone_data
+from dbat.structs import GameWorld, descriptor_data, extra_descr_data, obj_data, obj_vnum, zone_data
 from dbat.systems.feats import find_feat_num
 from dbat.systems.spell_parser import find_skill_num, skill_type
 from dbat.util.asserts import nn
@@ -255,19 +254,26 @@ def _type_menu(g: GameWorld, d: descriptor_data, e: object_editor) -> None:
 
 def _extras_menu(g: GameWorld, d: descriptor_data, e: object_editor) -> None:
     clear_screen(g, d)
-    olc_list_columns(g, d, extra_bits, flag_count(extra_flag), 1, " ", 3)
+    olc_list_columns(g, d, extra_bits, ExtraFlag.count(), 1, " ", 3)
     write_to_output(
         g,
         d,
-        str_format("\r\nObject flags: @c{}@n\r\nEnter object extra flag (0 to quit) : ", flag_names(e.obj.extra_flags)),
+        str_format(
+            "\r\nObject flags: @c{}@n\r\nEnter object extra flag (0 to quit) : ",
+            (e.obj.extra_flags.label_list() or "None "),
+        ),
     )
 
 
 def _wear_menu(g: GameWorld, d: descriptor_data, e: object_editor) -> None:
     clear_screen(g, d)
-    olc_list_columns(g, d, wear_bits, flag_count(wear_flag), 1, " ", 3)
+    olc_list_columns(g, d, wear_bits, WearFlag.count(), 1, " ", 3)
     write_to_output(
-        g, d, str_format("\r\nWear flags: @c{}@n\r\nEnter wear flag, 0 to quit : ", flag_names(e.obj.wear_flags))
+        g,
+        d,
+        str_format(
+            "\r\nWear flags: @c{}@n\r\nEnter wear flag, 0 to quit : ", (e.obj.wear_flags.label_list() or "None ")
+        ),
     )
 
 
@@ -280,8 +286,8 @@ def _material_menu(g: GameWorld, d: descriptor_data, e: object_editor) -> None:
 def _perm_menu(g: GameWorld, d: descriptor_data, e: object_editor) -> None:
     clear_screen(g, d)
     columns = 0
-    for counter in range(1, flag_count(aff_flag)):
-        if counter == aff_flag.charm.value:  # Setting aff_flag.charm on objects like this is dangerous.
+    for counter in range(1, AffFlag.count()):
+        if counter == AffFlag.CHARM.bit:  # Setting aff_flag.charm on objects like this is dangerous.
             continue
         columns += 1
         write_to_output(
@@ -293,7 +299,8 @@ def _perm_menu(g: GameWorld, d: descriptor_data, e: object_editor) -> None:
         g,
         d,
         str_format(
-            "\r\nObject permanent flags: @c{}@n\r\nEnter object perm flag (0 to quit) : ", flag_names(e.obj.bitvector)
+            "\r\nObject permanent flags: @c{}@n\r\nEnter object perm flag (0 to quit) : ",
+            (e.obj.bitvector.label_list() or "None "),
         ),
     )
 
@@ -318,7 +325,7 @@ def _spells_menu(g: GameWorld, d: descriptor_data, e: object_editor) -> None:
     clear_screen(g, d)
     columns = 0
     for counter in range(SKILL_TABLE_SIZE):
-        if skill_type(g, counter).test(skill_kind.spell):
+        if SkillKind.SPELL in skill_type(g, counter):
             columns += 1
             write_to_output(
                 g,
@@ -342,7 +349,7 @@ def _armor_menu(g: GameWorld, d: descriptor_data, e: object_editor) -> None:
 def _container_flags_menu(g: GameWorld, d: descriptor_data, e: object_editor) -> None:
     clear_screen(g, d)
     write_to_output(g, d, str_format("@g1@n) CLOSEABLE\r\n@g2@n) PICKPROOF\r\n@g3@n) CLOSED\r\n@g4@n) LOCKED\r\nContainer flags: @c{}@n\r\nEnter flag, 0 to quit : ",
-                                     flag_mask_names(obj_container_flags(e.obj))))  # fmt: skip
+                                     (obj_container_flags(e.obj).mask_label_list() or "None ")))  # fmt: skip
 
 
 def _liquid_menu(g: GameWorld, d: descriptor_data, e: object_editor) -> None:
@@ -531,7 +538,7 @@ class object_editor(olc_session):
         obj.name = "unfinished object"
         obj.description = "An unfinished object is lying here."
         obj.short_description = "an unfinished object"
-        obj.wear_flags.set(wear_flag.take, True)
+        obj.wear_flags = obj.wear_flags.with_flag(WearFlag.TAKE, True)
         obj.type_flag = ITEM_WORN
         obj.value[VAL_ALL_HEALTH] = 100
         obj.value[VAL_ALL_MAXHEALTH] = 100
@@ -559,13 +566,13 @@ class object_editor(olc_session):
         write_to_output(g, d, str_format(
             "-- Item number : [@c{:d}@n]\r\n@g1@n) Namelist : @y{}@n\r\n@g2@n) S-Desc   : @y{}@n\r\n@g3@n) L-Desc   :-\r\n@y{}@n\r\n@g4@n) A-Desc   :-\r\n@y{}@n@g5@n) Type        : @c{}@n\r\n@g6@n) Extra flags : @c{}@n\r\n",
             self.vnum, obj.name or "undefined", obj.short_description or "undefined", obj.description or "undefined",
-            obj.action_description or "Not Set.\r\n", type_name(item_types, obj.type_flag), flag_names(obj.extra_flags)))  # fmt: skip
+            obj.action_description or "Not Set.\r\n", type_name(item_types, obj.type_flag), (obj.extra_flags.label_list() or "None ")))  # fmt: skip
         values = " ".join(str_format("{:d}", obj.value[i]) for i in range(NUM_OBJ_VAL_POSITIONS))
         write_to_output(g, d, str_format(
             "@g7@n) Wear flags  : @c{}@n\r\n@g8@n) Weight      : @c{:<4d}@n, \t@g9@n) Cost        : @c{:<4d}@n\r\n@gA@n) Cost/Day    : @c{:<4d}@n, \t@gB@n) Timer       : @c{:<4d}@n\r\n@gC@n) Values      : @c{}@n\r\n@gD@n) Applies menu@n\r\n@gE@n) Extra descriptions menu {}\r\n@gM@n) Min Level   : @c{:d}@n\r\n@gN@n) Material    : @c{}@n\r\n@gP@n) Perm Affects: @c{}@n\r\n@gS@n) Script      : @c{}@n\r\n@gT@n) Spellbook menu\r\n@gW@n) Copy object        ,\t@gX@n) Delete object\r\n@gY@n) Size        : @c{}@n\r\n@gZ@n) Wiznet      :\r\n@gQ@n) Quit\r\nEnter choice : ",
-            flag_names(obj.wear_flags), obj.weight, obj.cost, obj.cost_per_day, obj.timer, values,
+            (obj.wear_flags.label_list() or "None "), obj.weight, obj.cost, obj.cost_per_day, obj.timer, values,
             "Set.",  # quirk: always; it once asked whether the extra flags (an array) were there
-            obj.level, material_names[obj.value[7]], flag_names(obj.bitvector), "Set." if self.script.triggers else "Not Set.",
+            obj.level, material_names[obj.value[7]], (obj.bitvector.label_list() or "None "), "Set." if self.script.triggers else "Not Set.",
             size_names[obj.size]))  # fmt: skip
         self.asking = _MAIN_MENU
 
@@ -631,7 +638,7 @@ class object_editor(olc_session):
             if n == 0:
                 self.done(g, d)
             else:
-                flag = flag_from_index(extra_flag, n - 1)
+                flag = ExtraFlag.from_bit(n - 1)
                 if flag is not None:
                     obj_extra_toggle(obj, flag)
                 _extras_menu(g, d, self)
@@ -639,9 +646,9 @@ class object_editor(olc_session):
             if n == 0:
                 self.done(g, d)
             else:
-                if n < 0 or n > flag_count(wear_flag):
+                if n < 0 or n > WearFlag.count():
                     write_to_output(g, d, "That's not a valid choice!\r\n")
-                elif (wflag := flag_from_index(wear_flag, n - 1)) is not None:
+                elif (wflag := WearFlag.from_bit(n - 1)) is not None:
                     obj_wear_toggle(obj, wflag)
                 _wear_menu(g, d, self)
         elif a == _MATERIAL:
@@ -653,8 +660,8 @@ class object_editor(olc_session):
                 return
             # Setting aff_flag.charm on objects like this is dangerous. The menu's numbers are the flags' (quirk: so the
             # last toggles bit 79, past them)
-            if 0 < n <= flag_count(aff_flag) and n != aff_flag.charm.value:
-                obj.bitvector.toggle_bit(n)
+            if 0 < n <= AffFlag.count() and n != AffFlag.CHARM.bit:
+                obj.bitvector = obj.bitvector.toggled_bit(n)
             _perm_menu(g, d, self)
         elif a == _SIZE:
             obj.size = _limit(n - 1, 0, NUM_SIZES - 1)
@@ -781,11 +788,11 @@ class object_editor(olc_session):
         if proto_vnum is not None:
             copy_proto_script(nn(obj_proto_of(g, proto_vnum)), live)
             assign_triggers(g, live)
-        live.extra_flags.set(extra_flag.unique_save, True)
+        live.extra_flags = live.extra_flags.with_flag(ExtraFlag.UNIQUE_SAVE, True)
         mudlog(g, LOG_CMP, max(ADMLVL_BUILDER, char_get_invis_level(g, ch)), True, "OLC: {} iedit a unique #{:d}", char_get_name(ch),
                raw_or_none(obj_get_vnum(g, live)))  # fmt: skip
         # quirk: without the leaving's log line
-        char_plr_set(ch, player_flag.writing, False)
+        char_plr_set(ch, PlayerFlag.WRITING, False)
         d.connected = CON_PLAYING
         act(g, "$n stops using OLC.", True, ch, None, None, act_target(act_to.room))
         d.olc = None
@@ -971,7 +978,7 @@ class object_editor(olc_session):
         if line[:1].isdigit():
             apply.specific = affect_checked_specific(apply.location, parse_int(line))
         elif apply.location == APPLY_SKILL:
-            skill = find_skill_num(g, line, flag_set(skill_kind, [skill_kind.skill]))
+            skill = find_skill_num(g, line, SkillKind.SKILL)
             if skill > -1:
                 apply.specific = skill
         elif apply.location == APPLY_FEAT:
@@ -1006,7 +1013,7 @@ class object_editor(olc_session):
         """The spells a spellbook entry can be"""
         clear_screen(g, d)
         columns = 0
-        spell_only = flag_set(skill_kind, [skill_kind.spell])
+        spell_only = SkillKind.SPELL
         for counter in range(SKILL_TABLE_SIZE):
             if g.spell_info[counter].skilltype == spell_only:
                 columns += 1
@@ -1082,8 +1089,8 @@ def start_iedit(g: GameWorld, d: descriptor_data, k: obj_data) -> None:
     ch = nn(d.character)
     editor = object_editor()
     open_session(g, d, editor, "")
-    k.extra_flags.set(extra_flag.unique_save, True)
-    char_plr_set(ch, player_flag.writing, True)
+    k.extra_flags = k.extra_flags.with_flag(ExtraFlag.UNIQUE_SAVE, True)
+    char_plr_set(ch, PlayerFlag.WRITING, True)
     copy_object(g, editor.obj, k)
     editor.obj.script = None
     editor.individual = True

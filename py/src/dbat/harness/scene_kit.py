@@ -52,14 +52,13 @@ from dbat.consts import (
     WEAR_EYE,
     WEAR_WIELD1,
     WEAR_WIELD2,
-    aff_flag,
-    container_flag,
-    exit_flag,
-    extra_flag,
-    player_flag,
-    room_flag,
+    AffFlag,
+    ContainerFlag,
+    ExitFlag,
+    ExtraFlag,
+    PlayerFlag,
+    RoomFlag,
 )
-from dbat.flag_set import flag_set
 from dbat.structs import (
     GameWorld,
     affected_type,
@@ -111,7 +110,7 @@ def clear_arena(g: GameWorld, a: char_data | None, b: char_data | None, c: char_
 
 
 def missile(g: GameWorld, att: char_data, damtype: int = TYPE_SLASH - TYPE_HIT, material: int = MATERIAL_STEEL,
-            flag: extra_flag | None = None) -> obj_data:  # fmt: skip
+            flag: ExtraFlag | None = None) -> obj_data:  # fmt: skip
     """A sword in att's hands for throwing (steel, slashing, three pounds, at full health), made into what is
     asked."""
     from dbat.entities.object_utils import obj_extra_set
@@ -135,12 +134,12 @@ def group(g: GameWorld, leader: char_data, follower: char_data) -> None:
     if add_follower is None:
         raise NotImplementedError("the game's add_follower(): P5")
     add_follower(g, follower, leader)
-    char_aff_set(leader, aff_flag.group, True)
-    char_aff_set(follower, aff_flag.group, True)
+    char_aff_set(leader, AffFlag.GROUP, True)
+    char_aff_set(follower, AffFlag.GROUP, True)
 
 
 def wield(
-    g: GameWorld, att: char_data, damtype: int, pos: int = WEAR_WIELD1, flag: extra_flag | None = None
+    g: GameWorld, att: char_data, damtype: int, pos: int = WEAR_WIELD1, flag: ExtraFlag | None = None
 ) -> obj_data:
     """att wields a sword made into this damage type in pos, in place of whatever was there."""
     from dbat.entities.character_utils import char_set_skills_base
@@ -182,7 +181,7 @@ def dual(g: GameWorld, att: char_data, damtype: int, mastery: int = 100) -> None
 def two_handed(att: char_data, mastery: int) -> None:
     from dbat.entities.character_utils import char_plr_set, char_set_skills_base
 
-    char_plr_set(att, player_flag.thandw, True)
+    char_plr_set(att, PlayerFlag.THANDW, True)
     char_set_skills_base(att, SKILL_TWOHAND, mastery)
 
 
@@ -286,7 +285,7 @@ def lasting(g: GameWorld, att: char_data, skill: str) -> None:
             assign_affect = game_index().get("assign_affect")
             if assign_affect is None:
                 raise NotImplementedError("the game's assign_affect(): P5")
-            assign_affect(g, att, aff_flag.infuse, i, 5, 0, 0, 0, 0, 0, 0)
+            assign_affect(g, att, AffFlag.INFUSE, i, 5, 0, 0, 0, 0, 0, 0)
             return
 
 
@@ -305,7 +304,7 @@ def the_dead(g: GameWorld, att: char_data, alive: str = "") -> None:
 
     for c in _people(g, att.in_room):
         if not char_is_npc(c):
-            char_aff_set(c, aff_flag.spirit, char_get_name(c) != alive)
+            char_aff_set(c, AffFlag.SPIRIT, char_get_name(c) != alive)
 
 
 def _snooped(g: GameWorld, att: char_data) -> Iterator[char_data]:
@@ -363,7 +362,7 @@ def gardening(g: GameWorld, att: char_data, skill: int, seedling: obj_vnum = obj
     from dbat.entities.room_utils import room_set_flag
 
     char_set_skills_base(att, SKILL_GARDENING, skill)
-    room_set_flag(g, ARENA, room_flag.garden1, True)
+    room_set_flag(g, ARENA, RoomFlag.GARDEN1, True)
     if seedling.value < 0:
         return None
     plant = _obj(g, 70)
@@ -442,7 +441,7 @@ def at_duel_table(g: GameWorld, att: char_data, cards: int) -> obj_data:
         card = _obj(g, 70)
         card.name = "card"
         card.weight = 0
-        obj_extra_set(card, extra_flag.anti_hierophant, True)
+        obj_extra_set(card, ExtraFlag.ANTI_HIEROPHANT, True)
         obj_to_obj(g, card, box)
     return table
 
@@ -462,26 +461,26 @@ def longer_help_table(g: GameWorld) -> None:
     ]
 
 
-def cont_value(*flags: container_flag) -> int:
+def cont_value(*flags: ContainerFlag) -> int:
     """Container flags as the int value VAL_CONTAINER_FLAGS holds."""
-    return flag_set(container_flag, list(flags)).word(0)
+    return ContainerFlag.combine(list(flags)).word(0)
 
 
 _AROUND = (51, 52, 53, 54, 55, 56, 81, 82, 83, 84, 85, 86)
 
 
-def surrounded(g: GameWorld, sect: int, geffect: int = 0, exit_info: flag_set[exit_flag] | None = None,
+def surrounded(g: GameWorld, sect: int, geffect: int = 0, exit_info: ExitFlag | None = None,
                keyword: str = "door") -> None:  # fmt: skip
     """... with a room in every direction from the arena, of this sector and ground effect, through exits like so."""
     from dbat.entities.room_utils import room_get_dir_option, room_of, room_set_dir_option, room_set_geffect
 
-    info = exit_info if exit_info is not None else flag_set(exit_flag)
+    info = exit_info if exit_info is not None else ExitFlag(0)
     for dir_ in range(NUM_OF_DIRS):
         around = room_vnum(_AROUND[dir_])
         exit_to(g, dir_, around)
         exit_ = room_get_dir_option(g, ARENA, dir_)
         assert exit_ is not None
-        exit_.exit_info = info.copy()
+        exit_.exit_info = info
         exit_.keyword = keyword
         r = room_of(g, around)
         if r is not None:
@@ -510,7 +509,7 @@ def described(list_: list[extra_descr_data], keyword: str) -> None:
     list_.append(extra_descr_data(keyword, "You see it closely.\r\n"))
 
 
-def scouter_on(g: GameWorld, ch: char_data, flag: extra_flag | None = None, freq: int = 0) -> obj_data:
+def scouter_on(g: GameWorld, ch: char_data, flag: ExtraFlag | None = None, freq: int = 0) -> obj_data:
     """... a scouter on ch's eye (item70), flagged as asked and tuned to freq."""
     from dbat.entities.object_utils import obj_extra_set
     from dbat.entities.relocate import equip_char
@@ -582,7 +581,7 @@ def repair_model(att: char_data) -> None:
     from dbat.entities.character_utils import char_plr_set
 
     att.race = RACE_ANDROID
-    char_plr_set(att, player_flag.repair, True)
+    char_plr_set(att, PlayerFlag.REPAIR, True)
 
 
 def holding_as(g: GameWorld, att: char_data, name: str, vnum: obj_vnum, type_: int = -1) -> obj_data:
@@ -615,7 +614,7 @@ def enchanted(obj: obj_data) -> None:
         obj.affected[i].location = affects[i][0]
         obj.affected[i].modifier = affects[i][1]
     obj.affected[2].specific = SKILL_PUNCH
-    obj_aff_set(obj, aff_flag.infravision, True)
+    obj_aff_set(obj, AffFlag.INFRAVISION, True)
 
 
 def medical_stock(g: GameWorld) -> None:
@@ -635,7 +634,7 @@ def dragon_balls(g: GameWorld, att: char_data, stars: list[int], forged: int = 0
     for star in stars:
         ball = holding_as(g, att, "ball", obj_vnum(19 + star))
         if star == forged:
-            obj_extra_set(ball, extra_flag.forged, True)
+            obj_extra_set(ball, ExtraFlag.FORGED, True)
 
 
 def stock(g: GameWorld, vnums: list[obj_vnum]) -> None:
@@ -790,7 +789,7 @@ def affect_of(obj: obj_data, i: int) -> obj_affected_type:
 def fireshielded(victim: char_data) -> None:
     from dbat.entities.character_utils import char_aff_set, char_set_skills_base
 
-    char_aff_set(victim, aff_flag.fireshield, True)
+    char_aff_set(victim, AffFlag.FIRESHIELD, True)
     char_set_skills_base(victim, SKILL_FIRESHIELD, 80)
 
 

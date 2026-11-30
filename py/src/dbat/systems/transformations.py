@@ -3,7 +3,7 @@ tables are in dbat.systems.races, as they are in races.cpp.)"""
 
 from __future__ import annotations
 
-from dbat.consts import player_flag
+from dbat.consts import PlayerFlag
 from dbat.structs import transform_bonus
 
 __all__ = ["base_form", "oozaru_form"]
@@ -24,7 +24,7 @@ oozaru_form = transform_bonus(
     bonus=10000,
     mult=2.0,
     drain=0.0,
-    flag=player_flag.oozaru,
+    flag=PlayerFlag.OOZARU,
     rpp_cost=0,
     requires_pl=0,
     name="@ROozaru@n",

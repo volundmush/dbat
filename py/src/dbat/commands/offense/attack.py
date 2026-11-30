@@ -39,11 +39,11 @@ from dbat.consts import (
     VAL_WEAPON_DAMTYPE,
     WEAR_WIELD1,
     WEAR_WIELD2,
+    AffFlag,
+    ExtraFlag,
+    MobFlag,
+    PlayerFlag,
     act_to,
-    aff_flag,
-    extra_flag,
-    mob_flag,
-    player_flag,
 )
 from dbat.entities.accessors import (
     char_get_aff_abils_dex,
@@ -306,7 +306,7 @@ def _slash_face_mastery(s: weapon_shot) -> bool:
     return (
         s.main
         and not char_is_npc(s.ch)
-        and char_plr_flagged(s.ch, player_flag.thandw)
+        and char_plr_flagged(s.ch, PlayerFlag.THANDW)
         and char_get_skills_base(s.ch, SKILL_TWOHAND) >= 100
     )
 
@@ -364,7 +364,7 @@ def _take_up(g: GameWorld, ch: char_data, style: weapon_style) -> int:
     return skill
 
 
-LEVEL_FLAGS = (extra_flag.weaplvl1, extra_flag.weaplvl2, extra_flag.weaplvl3, extra_flag.weaplvl4, extra_flag.weaplvl5)
+LEVEL_FLAGS = (ExtraFlag.WEAPLVL1, ExtraFlag.WEAPLVL2, ExtraFlag.WEAPLVL3, ExtraFlag.WEAPLVL4, ExtraFlag.WEAPLVL5)
 LEVEL_SHARE = (0.05, 0.1, 0.2, 0.3, 0.5)  # the damage a weapon's level adds
 GUN_COSTS = (0, 0, 2, 4, 6, 12)  # zenni a shot, by the gun's level
 SPEAR_REACH = (0.04, 0.08, 0.12, 0.2, 0.25)  # a spear's level adds this, two-handed
@@ -414,7 +414,7 @@ def _weapon_defended(s: weapon_shot, prob: int, perc: int, pry: int, blk: int, d
     if prob >= perc - 20:
         return False
     if getCurST(g, vict) > 0:
-        if pry > rand_number(g, 1, 140) and (not char_is_npc(vict) or not char_mob_flagged(vict, mob_flag.dummy)):
+        if pry > rand_number(g, 1, 140) and (not char_is_npc(vict) or not char_mob_flagged(vict, MobFlag.DUMMY)):
             act_triple(g, WEAPON_PARRIED, ch, None, vict)
             if not s.style.gun:
                 handle_disarm(g, ch, vict)
@@ -523,8 +523,8 @@ def _fireshield_burns(g: GameWorld, ch: char_data, vict: char_data, weapon: obj_
     so)"""
     if (
         getCurPL(g, vict) <= 0
-        or char_aff_flagged(vict, aff_flag.spirit)
-        or not char_aff_flagged(vict, aff_flag.fireshield)
+        or char_aff_flagged(vict, AffFlag.SPIRIT)
+        or not char_aff_flagged(vict, AffFlag.FIRESHIELD)
     ):
         return
     if not char_get_bonuses(ch, BONUS_FIREPROOF) and not char_is_demon(ch):
@@ -736,7 +736,7 @@ def do_attack(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
             return
         if not can_kill(g, ch, None, obj, 0):
             return
-        if obj_extra_flagged(obj, extra_flag.broken):
+        if obj_extra_flagged(obj, ExtraFlag.BROKEN):
             send_to_char(g, ch, "It is broken already!\r\n")
             return
         dmg = getCurPL(g, ch) // 10000 + char_get_aff_abils_str(ch)
@@ -756,7 +756,7 @@ def do_attack(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     avo = index // 4
     pry, blk, dge = handle_defense(g, vict)
     prob -= avo
-    if char_plr_flagged(ch, player_flag.thandw):
+    if char_plr_flagged(ch, PlayerFlag.THANDW):
         perc += 15
     pry, blk, dge, prob = tech_handle_posmodifier(vict, pry, blk, dge, prob)
     if not tech_handle_zanzoken(g, ch, vict, "attack"):
@@ -770,9 +770,9 @@ def do_attack(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
         return
     s.dmg = damtype(g, ch, -1, skill, 0)
     _weapon_bonuses(s)
-    if char_plr_flagged(ch, player_flag.thandw):
+    if char_plr_flagged(ch, PlayerFlag.THANDW):
         s.dmg = int(s.dmg + s.dmg * 1.2)
-    if not char_is_npc(ch) and char_plr_flagged(ch, player_flag.thandw) and not style.gun:
+    if not char_is_npc(ch) and char_plr_flagged(ch, PlayerFlag.THANDW) and not style.gun:
         if char_get_skills_base(ch, SKILL_TWOHAND) >= 100:
             s.dmg = int(s.dmg + s.dmg * 0.5)
         elif char_get_skills_base(ch, SKILL_TWOHAND) >= 75:
@@ -787,7 +787,7 @@ def do_attack(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     roll = roll_hitloc(g, ch, vict, skill)
     s.beforepl = getCurPL(g, vict)
     _aim(s, roll)
-    if char_plr_flagged(ch, player_flag.thandw) and gun and s.hitspot != 4 and boom_headshot(g, ch):
+    if char_plr_flagged(ch, PlayerFlag.THANDW) and gun and s.hitspot != 4 and boom_headshot(g, ch):
         s.hitspot = 4
         send_to_char(g, ch, "@GBoom headshot!@n\r\n")
     if not _weapon_lands(s):
@@ -801,7 +801,7 @@ def do_attack(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
             _fireshield_burns(g, ch, vict, char_get_equipment(ch, WEAR_WIELD2), False)
         pcost(g, ch, 0, stcost)
         damage_weapon(g, ch, weapon, vict)
-    if not char_is_npc(ch) and char_plr_flagged(ch, player_flag.thandw):
+    if not char_is_npc(ch) and char_plr_flagged(ch, PlayerFlag.THANDW):
         _learn_or_practise(g, ch, SKILL_TWOHAND, True, "@GYou learn the very basics of two-handing your weapon!@n\r\n")
     off = char_get_equipment(ch, WEAR_WIELD2)
     if off is not None:

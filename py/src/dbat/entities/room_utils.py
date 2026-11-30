@@ -13,8 +13,8 @@ from dbat.consts import (
     SECT_SPACE,
     SUN_DARK,
     SUN_SET,
-    exit_flag,
-    room_flag,
+    ExitFlag,
+    RoomFlag,
 )
 from dbat.registry import id_list
 from dbat.structs import GameWorld, extra_descr_data, room_data, room_direction_data, zone_data
@@ -62,15 +62,15 @@ def room_sect(g: GameWorld, room: room_vnum | None) -> int:
     return r.sector_type if r is not None else SECT_INSIDE
 
 
-def room_flagged(g: GameWorld, loc: room_vnum | None, flag: room_flag) -> bool:
+def room_flagged(g: GameWorld, loc: room_vnum | None, flag: RoomFlag) -> bool:
     r = room_of(g, loc)
-    return r is not None and r.room_flags.test(flag)
+    return r is not None and flag in r.room_flags
 
 
-def room_set_flag(g: GameWorld, room: room_vnum | None, flag: room_flag, on: bool) -> None:
+def room_set_flag(g: GameWorld, room: room_vnum | None, flag: RoomFlag, on: bool) -> None:
     r = room_of(g, room)
     if r is not None:
-        r.room_flags.set(flag, on)
+        r.room_flags = r.room_flags.with_flag(flag, on)
 
 
 def room_contents_slot(g: GameWorld, room: room_vnum | None) -> id_list | None:
@@ -123,11 +123,11 @@ def room_is_dark(g: GameWorld, room: room_vnum | None) -> bool:
     if cook_element(g, room):
         return False
     flags = r.room_flags
-    if flags.test(room_flag.noinstant):
-        return flags.test(room_flag.dark)
-    if flags.test(room_flag.dark):
+    if RoomFlag.NOINSTANT in flags:
+        return RoomFlag.DARK in flags
+    if RoomFlag.DARK in flags:
         return True
-    if flags.test(room_flag.indoors):
+    if RoomFlag.INDOORS in flags:
         return False
     if r.sector_type in (SECT_INSIDE, SECT_CITY, SECT_IMPORTANT, SECT_SHOP, SECT_SPACE):
         return False
@@ -196,8 +196,8 @@ def num_pc_in_room(g: GameWorld, room: room_data | None) -> int:
     return sum(1 for ch in room_people(g, room) if not char_is_npc(ch))
 
 
-def room_exit_flagged(ex: room_direction_data, flag: exit_flag) -> bool:
-    return ex.exit_info.test(flag)
+def room_exit_flagged(ex: room_direction_data, flag: ExitFlag) -> bool:
+    return flag in ex.exit_info
 
 
 def room_get_timed(g: GameWorld, room: room_vnum | None) -> int:

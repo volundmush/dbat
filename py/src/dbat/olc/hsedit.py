@@ -20,10 +20,9 @@ from dbat.consts import (
     MAX_HOUSES,
     NUM_HOUSE_TYPES,
     NUM_OF_DIRS,
+    RoomFlag,
     dirs,
     house_bits,
-    house_flag,
-    room_flag,
 )
 from dbat.db.etc.hcontrol import House_save_control
 from dbat.db.house import House_delete_file, find_house
@@ -32,7 +31,6 @@ from dbat.entities.accessors import char_get_idnum, char_get_olc_zone
 from dbat.entities.character_utils import char_get_name, send_to_char
 from dbat.entities.game_world import game_now
 from dbat.entities.room_utils import room_get_dir_option, room_get_name, room_of, room_set_flag
-from dbat.flag_set import flag_mask_names
 from dbat.name_table import name_table
 from dbat.net.output import write_to_output
 from dbat.olc.oasis import clear_screen
@@ -100,7 +98,7 @@ class house_editor(olc_session):
             self.number, nn(self.zone).number, house.owner, player_name_or(g, house.owner, "(NOBODY)"), raw_or_none(house.atrium),
             dirs[house.exit_num] if 0 <= house.exit_num <= 11 else "NONE", _HOUSE_TYPES[house.mode],
             _menu_date(house.built_on, "Unknown"), _menu_date(house.last_payment, "None"), _list_guests(g, house),
-            flag_mask_names(house.bitvector)))  # fmt: skip
+            (house.bitvector.mask_label_list() or "None ")))  # fmt: skip
         self.asking = _MAIN_MENU
 
     def owner_menu(self, g: GameWorld, d: descriptor_data) -> None:
@@ -163,7 +161,10 @@ class house_editor(olc_session):
             if flag % 2:
                 send_to_char(g, ch, "\r\n")
         send_to_char(
-            g, ch, "\r\nHouse flags: @g{}@n\r\nEnter house flags, 0 to quit : ", flag_mask_names(self.house.bitvector)
+            g,
+            ch,
+            "\r\nHouse flags: @g{}@n\r\nEnter house flags, 0 to quit : ",
+            (self.house.bitvector.mask_label_list() or "None "),
         )
         self.asking = _FLAGS
 
@@ -183,9 +184,9 @@ class house_editor(olc_session):
                 send_to_char(g, nn(d.character), "MAX House limit reached - Unable to save this house!")
                 mudlog(g, LOG_NRM, ADMLVL_BUILDER, True, "HSEDIT: Max houses limit reached - Unable to save OLC data")
         if room_of(g, house.vnum) is not None:
-            room_set_flag(g, house.vnum, room_flag.house, True)
+            room_set_flag(g, house.vnum, RoomFlag.HOUSE, True)
         if room_of(g, house.atrium) is not None:
-            room_set_flag(g, house.atrium, room_flag.atrium, True)
+            room_set_flag(g, house.atrium, RoomFlag.ATRIUM, True)
 
     def delete_house(self, g: GameWorld, d: descriptor_data) -> None:
         found = find_house(g, self.house.vnum)
@@ -200,7 +201,7 @@ class house_editor(olc_session):
         else:
             # quirk: clears room_flag.bfs_mark, meant room_flag.house and room_flag.house_crash: their numbers or-ed as
             # bits, 11 | 12 is 15
-            room_set_flag(g, room, room_flag.bfs_mark, False)
+            room_set_flag(g, room, RoomFlag.BFS_MARK, False)
         House_delete_file(g.house_control[i].vnum)
         for k in range(i, g.num_of_houses - 1):
             assign(g.house_control[k], g.house_control[k + 1])
@@ -447,7 +448,7 @@ class house_editor(olc_session):
                 self.flags_menu(g, d)
                 return
             if number_given != 0:
-                house.bitvector.toggle(house_flag(number_given - 1))  # 1 to HOUSE_NUM_FLAGS
+                house.bitvector = house.bitvector.toggled_bit(number_given - 1)  # 1 to HOUSE_NUM_FLAGS
                 self.flags_menu(g, d)
                 return
         # If we get this far, something has been changed

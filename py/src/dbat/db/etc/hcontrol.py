@@ -22,8 +22,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from dbat.consts import HCONTROL_FILE, MAX_GUESTS, house_flag
-from dbat.flag_set import flag_set
+from dbat.consts import HCONTROL_FILE, MAX_GUESTS, HouseFlag
 from dbat.io.files import encode
 from dbat.io.load_error import load_error
 from dbat.io.reader import fields, text_reader
@@ -37,17 +36,17 @@ hcontrol_header = "# dbat hcontrol 2"
 house_record_size = 200  # legacy_binary.hpp: the old file's records
 
 
-def house_flags_number(flags: flag_set[house_flag]) -> int:
+def house_flags_number(flags: HouseFlag) -> int:
     """The flags as the files save them, a long (all its bits, in words 0 and 1: a long is 32 bits on Windows)."""
     bits = flags.word(0) | flags.word(1) << 32
     return bits - (1 << 64) if bits >= 1 << 63 else bits
 
 
-def house_flags_from_number(n: int) -> flag_set[house_flag]:
+def house_flags_from_number(n: int) -> HouseFlag:
     bits = n & 0xFFFFFFFFFFFFFFFF
-    flags = flag_set(house_flag)
-    flags.set_word(0, bits & 0xFFFFFFFF)
-    flags.set_word(1, bits >> 32)
+    flags = HouseFlag(0)
+    flags = flags.with_word(0, bits & 0xFFFFFFFF)
+    flags = flags.with_word(1, bits >> 32)
     return flags
 
 

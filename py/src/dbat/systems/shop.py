@@ -50,15 +50,15 @@ from dbat.consts import (
     VAL_WAND_CHARGES,
     VAL_WAND_MAXCHARGES,
     VAL_WATERLEVEL,
+    AdminFlag,
+    ExtraFlag,
+    ShopFlag,
+    TradeFlag,
     act_to,
-    admin_flag,
     apply_types,
     extra_bits,
-    extra_flag,
     item_types,
-    shop_flag,
     size_names,
-    trade_flag,
 )
 from dbat.entities.accessors import (
     char_get_alignment,
@@ -132,7 +132,6 @@ from dbat.entities.object_utils import obj_extra_flagged
 from dbat.entities.objects import add_unique_id, obj_get_vnum, obj_index_of, obj_proto_of, read_object
 from dbat.entities.relocate import obj_from_char, obj_to_char
 from dbat.entities.room_utils import room_get_name, room_of
-from dbat.flag_set import flag_count, flag_from_index, flag_mask_names, flag_names
 from dbat.name_table import name_table, type_name
 from dbat.net.messages import act, act_target
 from dbat.structs import GameWorld, char_data, id_list, obj_data, room_vnum, shop_data
@@ -206,8 +205,8 @@ def npc_message(msg: str, name: str, amount: int = 0) -> str:
     return "".join(out)
 
 
-def _trade_flagged(shop: shop_data, flag: trade_flag) -> bool:
-    return shop.with_who.test(flag)
+def _trade_flagged(shop: shop_data, flag: TradeFlag) -> bool:
+    return flag in shop.with_who
 
 
 def _tell(g: GameWorld, keeper: char_data, text: str) -> None:
@@ -218,14 +217,14 @@ def _is_ok_char(g: GameWorld, keeper: char_data, ch: char_data, shop: shop_data)
     if not char_can_see(g, keeper, ch):
         acmd("do_say")(g, keeper, MSG_NO_SEE_CHAR, g.cmd_say, 0)
         return False
-    if char_adm_flagged(ch, admin_flag.allshops):
+    if char_adm_flagged(ch, AdminFlag.ALLSHOPS):
         return True
 
     align = char_get_alignment(ch)
     if (
-        (align > 0 and _trade_flagged(shop, trade_flag.nogood))
-        or (align < 0 and _trade_flagged(shop, trade_flag.noevil))
-        or (align == 0 and _trade_flagged(shop, trade_flag.noneutral))
+        (align > 0 and _trade_flagged(shop, TradeFlag.NOGOOD))
+        or (align < 0 and _trade_flagged(shop, TradeFlag.NOEVIL))
+        or (align == 0 and _trade_flagged(shop, TradeFlag.NONEUTRAL))
     ):
         _tell(g, keeper, str_format("{} {}", char_get_name(ch), MSG_NO_SELL_ALIGN))
         return False
@@ -233,26 +232,26 @@ def _is_ok_char(g: GameWorld, keeper: char_data, ch: char_data, shop: shop_data)
         return True
 
     classes = (
-        (char_is_roshi, trade_flag.nowizard), (char_is_piccolo, trade_flag.nocleric), (char_is_krane, trade_flag.norogue),
-        (char_is_bardock, trade_flag.nomonk), (char_is_ginyu, trade_flag.nopaladin), (char_is_nail, trade_flag.nofighter),
-        (char_is_kabito, trade_flag.nobarbarian), (char_is_frieza, trade_flag.nosorcerer), (char_is_andsix, trade_flag.nobard),
-        (char_is_dabura, trade_flag.noranger), (char_is_tapion, trade_flag.nodruid), (char_is_jinto, trade_flag.noarcane_archer),
-        (char_is_tsuna, trade_flag.noarcane_trickster), (char_is_kurzak, trade_flag.noarchmage),
-        (char_is_assassin, trade_flag.noassassin), (char_is_blackguard, trade_flag.noblackguard),
-        (char_is_dragon_disciple, trade_flag.nodragon_disciple), (char_is_duelist, trade_flag.noduelist),
-        (char_is_dwarven_defender, trade_flag.nodwarven_defender), (char_is_eldritch_knight, trade_flag.noeldritch_knight),
-        (char_is_hierophant, trade_flag.nohierophant), (char_is_horizon_walker, trade_flag.nohorizon_walker),
-        (char_is_loremaster, trade_flag.noloremaster), (char_is_mystic_theurge, trade_flag.nomystic_theurge),
-        (char_is_shadowdancer, trade_flag.noshadowdancer), (char_is_thaumaturgist, trade_flag.nothaumaturgist),
+        (char_is_roshi, TradeFlag.NOWIZARD), (char_is_piccolo, TradeFlag.NOCLERIC), (char_is_krane, TradeFlag.NOROGUE),
+        (char_is_bardock, TradeFlag.NOMONK), (char_is_ginyu, TradeFlag.NOPALADIN), (char_is_nail, TradeFlag.NOFIGHTER),
+        (char_is_kabito, TradeFlag.NOBARBARIAN), (char_is_frieza, TradeFlag.NOSORCERER), (char_is_andsix, TradeFlag.NOBARD),
+        (char_is_dabura, TradeFlag.NORANGER), (char_is_tapion, TradeFlag.NODRUID), (char_is_jinto, TradeFlag.NOARCANE_ARCHER),
+        (char_is_tsuna, TradeFlag.NOARCANE_TRICKSTER), (char_is_kurzak, TradeFlag.NOARCHMAGE),
+        (char_is_assassin, TradeFlag.NOASSASSIN), (char_is_blackguard, TradeFlag.NOBLACKGUARD),
+        (char_is_dragon_disciple, TradeFlag.NODRAGON_DISCIPLE), (char_is_duelist, TradeFlag.NODUELIST),
+        (char_is_dwarven_defender, TradeFlag.NODWARVEN_DEFENDER), (char_is_eldritch_knight, TradeFlag.NOELDRITCH_KNIGHT),
+        (char_is_hierophant, TradeFlag.NOHIEROPHANT), (char_is_horizon_walker, TradeFlag.NOHORIZON_WALKER),
+        (char_is_loremaster, TradeFlag.NOLOREMASTER), (char_is_mystic_theurge, TradeFlag.NOMYSTIC_THEURGE),
+        (char_is_shadowdancer, TradeFlag.NOSHADOWDANCER), (char_is_thaumaturgist, TradeFlag.NOTHAUMATURGIST),
     )  # fmt: skip
     if any(is_(ch) and _trade_flagged(shop, flag) for is_, flag in classes):
         _tell(g, keeper, str_format("{} {}", char_get_name(ch), MSG_NO_SELL_CLASS))
         return False
     races = (
-        (char_is_human, trade_flag.nohuman),
-        (char_is_icer, trade_flag.noicer),
-        (char_is_saiyan, trade_flag.nosaiyan),
-        (char_is_konatsu, trade_flag.nokonatsu),
+        (char_is_human, TradeFlag.NOHUMAN),
+        (char_is_icer, TradeFlag.NOICER),
+        (char_is_saiyan, TradeFlag.NOSAIYAN),
+        (char_is_konatsu, TradeFlag.NOKONATSU),
     )
     if any(is_(ch) and _trade_flagged(shop, flag) for is_, flag in races):
         _tell(g, keeper, str_format("{} {}", char_get_name(ch), MSG_NO_SELL_RACE))
@@ -261,10 +260,10 @@ def _is_ok_char(g: GameWorld, keeper: char_data, ch: char_data, shop: shop_data)
 
 
 def _is_ok_obj(g: GameWorld, keeper: char_data, ch: char_data, obj: obj_data, shop: shop_data) -> bool:
-    if obj_extra_flagged(obj, extra_flag.broken) and _trade_flagged(shop, trade_flag.nobroken):
+    if obj_extra_flagged(obj, ExtraFlag.BROKEN) and _trade_flagged(shop, TradeFlag.NOBROKEN):
         _tell(g, keeper, str_format("{} {}", char_get_name(ch), MSG_NO_BUY_BROKEN))
         return False
-    if obj_extra_flagged(obj, extra_flag.forged):
+    if obj_extra_flagged(obj, ExtraFlag.FORGED):
         _tell(g, keeper, str_format("{} that piece of junk is an obvious forgery!", char_get_name(ch)))
         return False
     return True
@@ -348,9 +347,9 @@ def _evaluate_expression(obj: obj_data, expr: str) -> bool:
             while at < len(expr) and not is_space(expr[at]) and _find_oper_num(expr[at]) is None:
                 at += 1
             name = expr[start:at]
-            index = next((i for i in range(flag_count(extra_flag)) if str_eq_nocase(name, extra_bits[i])), None)
+            index = next((i for i in range(ExtraFlag.count()) if str_eq_nocase(name, extra_bits[i])), None)
             if index is not None:
-                vals.push(int(obj_extra_flagged(obj, nn(flag_from_index(extra_flag, index)))))
+                vals.push(int(obj_extra_flagged(obj, nn(ExtraFlag.from_bit(index)))))
             else:
                 vals.push(int(isname(name, obj_get_name(obj))))
         else:
@@ -377,7 +376,7 @@ def _evaluate_expression(obj: obj_data, expr: str) -> bool:
 def _trade_with(g: GameWorld, item: obj_data, shop: shop_data) -> int:
     if obj_get_cost(item) < 1:
         return OBJECT_NOVAL
-    if obj_extra_flagged(item, extra_flag.nosell):
+    if obj_extra_flagged(item, ExtraFlag.NOSELL):
         return OBJECT_NOTOK
     for buy in shop.type:
         if buy.type == obj_get_type_flag(item):
@@ -395,9 +394,9 @@ def _same_obj(obj1: obj_data | None, obj2: obj_data | None) -> bool:
         return False
     if obj_get_cost(obj1) != obj_get_cost(obj2):
         return False
-    ef1, ef2 = obj1.extra_flags.copy(), obj2.extra_flags.copy()
-    ef1.reset(extra_flag.unique_save)
-    ef2.reset(extra_flag.unique_save)
+    ef1, ef2 = obj1.extra_flags, obj2.extra_flags
+    ef1 &= ~ExtraFlag.UNIQUE_SAVE
+    ef2 &= ~ExtraFlag.UNIQUE_SAVE
     if ef1 != ef2:
         return False
     return all(
@@ -570,7 +569,7 @@ def _shopping_app(g: GameWorld, arg: str, ch: char_data, keeper: char_data, shop
         char_set_wait(ch, PULSE_2SEC)
         return
     displevel = obj_get_level(obj)
-    if obj_get_type_flag(obj) == ITEM_WEAPON and obj_extra_flagged(obj, extra_flag.custom):
+    if obj_get_type_flag(obj) == ITEM_WEAPON and obj_extra_flagged(obj, ExtraFlag.CUSTOM):
         displevel = 20
 
     health = obj_get_value(obj, VAL_ALL_HEALTH)
@@ -582,8 +581,8 @@ def _shopping_app(g: GameWorld, arg: str, ch: char_data, keeper: char_data, shop
     send_to_char(g, ch, "@GCondition   @W: " + colour + "{:d}{}@n\n", health, "%")
     send_to_char(g, ch, "@GItem Size   @W:@w {}@n\n", size_names[obj_get_size(obj)])
     send_to_char(g, ch, "@GItem Weight @W: @w{}@n\n", add_commas(obj_get_weight(obj)))
-    slot1, slot2 = obj_extra_flagged(obj, extra_flag.slot1), obj_extra_flagged(obj, extra_flag.slot2)
-    slot_one, filled = obj_extra_flagged(obj, extra_flag.slot_one), obj_extra_flagged(obj, extra_flag.slots_filled)
+    slot1, slot2 = obj_extra_flagged(obj, ExtraFlag.SLOT1), obj_extra_flagged(obj, ExtraFlag.SLOT2)
+    slot_one, filled = obj_extra_flagged(obj, ExtraFlag.SLOT_ONE), obj_extra_flagged(obj, ExtraFlag.SLOTS_FILLED)
     if slot1 and not filled:
         send_to_char(g, ch, "GToken Slots  @W: @m0/1@n\n")
     elif slot1 and filled:
@@ -594,14 +593,14 @@ def _shopping_app(g: GameWorld, arg: str, ch: char_data, keeper: char_data, shop
         send_to_char(g, ch, "GToken Slots  @W: @m1/2@n\n")
     elif slot2 and not filled:
         send_to_char(g, ch, "GToken Slots  @W: @m2/2@n\n")
-    send_to_char(g, ch, "@GWear Loc.   @W:@w{}\n", search_replace(flag_names(obj.wear_flags), "TAKE", ""))
+    send_to_char(g, ch, "@GWear Loc.   @W:@w{}\n", search_replace((obj.wear_flags.label_list() or "None "), "TAKE", ""))
     if obj_get_type_flag(obj) == ITEM_WEAPON:
         grades = (
-            (extra_flag.weaplvl1, 1, 5),
-            (extra_flag.weaplvl2, 2, 10),
-            (extra_flag.weaplvl3, 3, 20),
-            (extra_flag.weaplvl4, 4, 30),
-            (extra_flag.weaplvl5, 5, 50),
+            (ExtraFlag.WEAPLVL1, 1, 5),
+            (ExtraFlag.WEAPLVL2, 2, 10),
+            (ExtraFlag.WEAPLVL3, 3, 20),
+            (ExtraFlag.WEAPLVL4, 4, 30),
+            (ExtraFlag.WEAPLVL5, 5, 50),
         )
         grade = next(((lvl, bonus) for flag, lvl, bonus in grades if obj_extra_flagged(obj, flag)), None)
         if grade is not None:
@@ -625,14 +624,14 @@ def _shopping_app(g: GameWorld, arg: str, ch: char_data, keeper: char_data, shop
             elif aff.location == APPLY_SKILL:
                 send_to_char(g, ch, " ({})", g.spell_info[aff.specific].name)
     send_to_char(g, ch, " None@n" if not found else "@n")
-    send_to_char(g, ch, "\n@GSpecial     @W:@w {}", flag_names(obj.bitvector))
+    send_to_char(g, ch, "\n@GSpecial     @W:@w {}", (obj.bitvector.label_list() or "None "))
     send_to_char(g, ch, "\n@c---------------------------------------------------------------@n\n")
 
 
 def _shopping_buy(g: GameWorld, arg: str, ch: char_data, keeper: char_data, shop: shop_data) -> None:
     goldamt = bought = 0
     last_obj: obj_data | None = None
-    money = char_adm_flagged(ch, admin_flag.money)
+    money = char_adm_flagged(ch, AdminFlag.MONEY)
 
     if not _is_ok(g, keeper, ch, shop):
         return
@@ -679,7 +678,7 @@ def _shopping_buy(g: GameWorld, arg: str, ch: char_data, keeper: char_data, shop
             obj_from_char(g, obj)
             shop.lastsort -= 1
         obj_to_char(g, obj, ch)
-        if obj_extra_flagged(obj, extra_flag.mature):
+        if obj_extra_flagged(obj, ExtraFlag.MATURE):
             obj_set_value(obj, VAL_MAXMATURE, 6)
 
         charged = _buy_price(g, obj, shop, keeper, ch)
@@ -718,7 +717,7 @@ def _shopping_buy(g: GameWorld, arg: str, ch: char_data, keeper: char_data, shop
     _tell(g, keeper, npc_message(shop.message_buy, char_get_name(ch), goldamt))
     send_to_char(g, ch, "You now have {}.\r\n", tempstr)
 
-    if shop.bitvector.test(shop_flag.bank_money) and char_get_gold(keeper) > MAX_OUTSIDE_BANK:
+    if ShopFlag.BANK_MONEY in shop.bitvector and char_get_gold(keeper) > MAX_OUTSIDE_BANK:
         shop.bankAccount += char_get_gold(keeper) - MAX_OUTSIDE_BANK
         char_set_gold(keeper, MAX_OUTSIDE_BANK)
 
@@ -893,12 +892,12 @@ def _list_object(
         )
     else:
         itemname = obj_get_short_description(obj)
-    if obj_extra_flagged(obj, extra_flag.broken):
+    if obj_extra_flagged(obj, ExtraFlag.BROKEN):
         itemname += " [broken]"
     itemname = CAP(itemname)
 
     displevel = obj_get_level(obj)
-    if obj_get_type_flag(obj) == ITEM_WEAPON and obj_extra_flagged(obj, extra_flag.custom):
+    if obj_get_type_flag(obj) == ITEM_WEAPON and obj_extra_flagged(obj, ExtraFlag.CUSTOM):
         displevel = 20
     return str_format(
         " {:>2d})  {:>9} {} {:>3d} {:>13}\r\n",
@@ -957,7 +956,7 @@ def shop_command(g: GameWorld, ch: char_data, keeper: char_data, shop: shop_data
     """What shop_keeper() does with a command once the keeper is found awake in the shop: whether it took it."""
     command = g.complete_cmd_info[cmd].command
     if command == "steal":
-        if not shop.bitvector.test(shop_flag.allow_steal):
+        if ShopFlag.ALLOW_STEAL not in shop.bitvector:
             argm = str_format("$N shouts '{}'", MSG_NO_STEAL_HERE)
             act(g, argm, False, ch, None, keeper, act_target(act_to.actor))
             act(g, argm, False, ch, None, keeper, act_target(act_to.room))
@@ -1013,7 +1012,7 @@ def find_command(g: GameWorld, command: str) -> int:
 def _customer_string(g: GameWorld, shop: shop_data, detailed: bool) -> str:
     buf = ""
     for sindex in range(NUM_TRADER_NAMES):
-        flag = nn(flag_from_index(trade_flag, sindex))
+        flag = nn(TradeFlag.from_bit(sindex))
         if detailed:
             if not _trade_flagged(shop, flag):
                 buf += str_format(", {}", trade_letters[sindex])
@@ -1136,7 +1135,7 @@ def _list_detailed_shop(g: GameWorld, ch: char_data, shop: shop_data) -> None:
         shop.open2,
         shop.close2,
     )
-    send_to_char(g, ch, "Bits:       {}\r\n", flag_mask_names(shop.bitvector))
+    send_to_char(g, ch, "Bits:       {}\r\n", (shop.bitvector.mask_label_list() or "None "))
 
 
 def show_shops(g: GameWorld, ch: char_data, arg: str) -> None:

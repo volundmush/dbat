@@ -23,10 +23,10 @@ from dbat.consts import (
     SCMD_POOFIN,
     SCMD_POOFOUT,
     SCMD_SMOTE,
+    FindFlag,
+    PlayerFlag,
+    PrefFlag,
     act_to,
-    find_flag,
-    player_flag,
-    pref_flag,
 )
 from dbat.entities.accessors import char_get_admlevel, char_get_desc, char_get_in_room, char_set_lastpl, char_set_wait
 from dbat.entities.character_utils import (
@@ -217,7 +217,7 @@ def _announce(g: GameWorld, ch: char_data, argument: str, before: str, after: st
     for pt in each_desc(g):
         if desc_is_playing(pt) and pt.character is not None and pt.character is not ch:
             send_to_char(g, pt.character, "{}{}{}\r\n", before, text, after)
-    if not char_is_npc(ch) and char_prf_flagged(g, ch, pref_flag.norepeat):
+    if not char_is_npc(ch) and char_prf_flagged(g, ch, PrefFlag.NOREPEAT):
         send_to_char(g, ch, g.config_info.play.OK)
     else:
         send_to_char(g, ch, "{}{}{}\r\n", before, text, after)
@@ -328,7 +328,7 @@ def do_echo(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         buf = _emote_markup("$n " + text, tch, name)
     else:
         buf = text
-    if not char_is_npc(ch) and char_prf_flagged(g, ch, pref_flag.norepeat):
+    if not char_is_npc(ch) and char_prf_flagged(g, ch, PrefFlag.NOREPEAT):
         send_to_char(g, ch, g.config_info.play.OK)
     if no_name:
         act(
@@ -360,11 +360,11 @@ def do_send(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     if not arg:
         send_to_char(g, ch, "Send what to who?\r\n")
         return
-    vict = find_char(g, ch, search_target(arg), find_flag.char_world, g.config_info.play.NOPERSON)
+    vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
     if reject(vict, g, ch):
         return
     send_to_char(g, vict, "{}\r\n", buf)
-    if char_prf_flagged(g, ch, pref_flag.norepeat):
+    if char_prf_flagged(g, ch, PrefFlag.NOREPEAT):
         send_to_char(g, ch, "Sent.\r\n")
     else:
         send_to_char(g, ch, "You send '{}' to {}.\r\n", buf, char_get_name(vict))
@@ -379,8 +379,8 @@ def do_syslog(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
             ch,
             "Your syslog is currently {}.\r\n",
             _LOGTYPES[
-                (1 if char_prf_flagged(g, ch, pref_flag.log1) else 0)
-                + (2 if char_prf_flagged(g, ch, pref_flag.log2) else 0)
+                (1 if char_prf_flagged(g, ch, PrefFlag.LOG1) else 0)
+                + (2 if char_prf_flagged(g, ch, PrefFlag.LOG2) else 0)
             ],
         )
         return
@@ -388,8 +388,8 @@ def do_syslog(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     if tp == -1:
         send_to_char(g, ch, "Usage: syslog { Off | Brief | Normal | Complete }\r\n")
         return
-    char_prf_set(g, ch, pref_flag.log1, (tp & 1) != 0)
-    char_prf_set(g, ch, pref_flag.log2, (tp & 2) != 0)
+    char_prf_set(g, ch, PrefFlag.LOG1, (tp & 1) != 0)
+    char_prf_set(g, ch, PrefFlag.LOG2, (tp & 2) != 0)
     send_to_char(g, ch, "Your syslog is now {}.\r\n", _LOGTYPES[tp])
 
 
@@ -455,13 +455,13 @@ def do_wiznet(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
             ):
                 continue
             send_to_char(g, ch, "  {}{}{}{}\r\n", printf_width(char_get_name(d.character), MAX_NAME_LENGTH, True),
-                         " (Writing)" if char_plr_flagged(d.character, player_flag.writing) else "",
-                         " (Writing mail)" if char_plr_flagged(d.character, player_flag.mailing) else "",
-                         " (Offline)" if char_prf_flagged(g, d.character, pref_flag.nowiz) else "")  # fmt: skip
+                         " (Writing)" if char_plr_flagged(d.character, PlayerFlag.WRITING) else "",
+                         " (Writing mail)" if char_plr_flagged(d.character, PlayerFlag.MAILING) else "",
+                         " (Offline)" if char_prf_flagged(g, d.character, PrefFlag.NOWIZ) else "")  # fmt: skip
         return
     elif msg[0] == "\\":
         msg = msg[1:]
-    if char_prf_flagged(g, ch, pref_flag.nowiz):
+    if char_prf_flagged(g, ch, PrefFlag.NOWIZ):
         send_to_char(g, ch, "You are offline!\r\n")
         return
     said = skip_spaces(msg)
@@ -475,13 +475,13 @@ def do_wiznet(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 
     for d in each_desc(g):
         who = d.character
-        if (not desc_is_playing(d) or who is None or char_get_admlevel(who) < level or char_prf_flagged(g, who, pref_flag.nowiz)
-                or char_plr_flagged(who, player_flag.mailing)  # quirk: reads MAILING (WRITING | MAILING, 4 | 5), meant WRITING or MAILING
-                or (d is char_get_desc(ch) and char_prf_flagged(g, who, pref_flag.norepeat))):  # fmt: skip
+        if (not desc_is_playing(d) or who is None or char_get_admlevel(who) < level or char_prf_flagged(g, who, PrefFlag.NOWIZ)
+                or char_plr_flagged(who, PlayerFlag.MAILING)  # quirk: reads MAILING (WRITING | MAILING, 4 | 5), meant WRITING or MAILING
+                or (d is char_get_desc(ch) and char_prf_flagged(g, who, PrefFlag.NOREPEAT))):  # fmt: skip
             continue
         line = seen if char_can_see(g, who, ch) else unseen
         send_to_char(g, who, line)
         add_history(g, who, line, HIST_WIZNET)
 
-    if char_prf_flagged(g, ch, pref_flag.norepeat):
+    if char_prf_flagged(g, ch, PrefFlag.NOREPEAT):
         send_to_char(g, ch, g.config_info.play.OK)

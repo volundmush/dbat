@@ -10,17 +10,16 @@ dbat.entities.character_utils and the rest.
 from __future__ import annotations
 
 from dbat.consts import (
-    admin_flag,
-    aff_flag,
-    body_part,
-    extra_flag,
-    mob_flag,
-    room_flag,
-    shop_flag,
-    trade_flag,
-    wear_flag,
+    AdminFlag,
+    AffFlag,
+    BodyPart,
+    ExtraFlag,
+    MobFlag,
+    RoomFlag,
+    ShopFlag,
+    TradeFlag,
+    WearFlag,
 )
-from dbat.flag_set import flag_set
 from dbat.registry import id_list
 from dbat.structs import (
     GameWorld,
@@ -78,15 +77,15 @@ def getCurLFPercent(ch: char_data) -> float:
     return ch.life
 
 
-def char_get_mob_flags(ch: char_data) -> flag_set[mob_flag]:
+def char_get_mob_flags(ch: char_data) -> MobFlag:
     return ch.mob_flags
 
 
-def char_get_affected_by(ch: char_data) -> flag_set[aff_flag]:
+def char_get_affected_by(ch: char_data) -> AffFlag:
     return ch.affected_by
 
 
-def char_get_admflags(ch: char_data) -> flag_set[admin_flag]:
+def char_get_admflags(ch: char_data) -> AdminFlag:
     return ch.admflags
 
 
@@ -1114,7 +1113,7 @@ def char_set_lastint(ch: char_data, v: int) -> None:
     ch.lastint = v
 
 
-def char_get_bodyparts(ch: char_data) -> flag_set[body_part]:
+def char_get_bodyparts(ch: char_data) -> BodyPart:
     return ch.bodyparts
 
 
@@ -1778,7 +1777,7 @@ def obj_set_level(obj: obj_data, v: int) -> None:
     obj.level = v
 
 
-def obj_get_bitvector(obj: obj_data) -> flag_set[aff_flag]:
+def obj_get_bitvector(obj: obj_data) -> AffFlag:
     return obj.bitvector
 
 
@@ -1806,11 +1805,11 @@ def obj_set_cost_per_day(obj: obj_data, v: int) -> None:
     obj.cost_per_day = v
 
 
-def obj_get_extra_flags(obj: obj_data) -> flag_set[extra_flag]:
+def obj_get_extra_flags(obj: obj_data) -> ExtraFlag:
     return obj.extra_flags
 
 
-def obj_get_wear_flags(obj: obj_data) -> flag_set[wear_flag]:
+def obj_get_wear_flags(obj: obj_data) -> WearFlag:
     return obj.wear_flags
 
 
@@ -2202,7 +2201,7 @@ def room_proto_script(room: room_data) -> list[trig_vnum]:
     return room.proto_script
 
 
-def room_get_room_flags(room: room_data) -> flag_set[room_flag]:
+def room_get_room_flags(room: room_data) -> RoomFlag:
     return room.room_flags
 
 
@@ -2302,7 +2301,7 @@ def shop_set_temper(shop: shop_data, v: int) -> None:
     shop.temper1 = v
 
 
-def shop_get_bitvector(shop: shop_data) -> flag_set[shop_flag]:
+def shop_get_bitvector(shop: shop_data) -> ShopFlag:
     return shop.bitvector
 
 
@@ -2338,7 +2337,7 @@ def shop_set_func(shop: shop_data, v: object | None) -> None:
     shop.func = v
 
 
-def shop_get_with_who(shop: shop_data) -> flag_set[trade_flag]:
+def shop_get_with_who(shop: shop_data) -> TradeFlag:
     return shop.with_who
 
 
@@ -2482,7 +2481,7 @@ def guild_set_minlvl(guild: guild_data, v: int) -> None:
     guild.minlvl = v
 
 
-def guild_get_with_who(guild: guild_data) -> flag_set[trade_flag]:
+def guild_get_with_who(guild: guild_data) -> TradeFlag:
     return guild.with_who
 
 

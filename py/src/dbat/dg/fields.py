@@ -39,19 +39,19 @@ from dbat.consts import (
     UP,
     VAL_ALL_HEALTH,
     WEST,
-    aff_flag,
-    extra_flag,
+    AffFlag,
+    ExtraFlag,
+    PlayerFlag,
+    PrefFlag,
+    RoomFlag,
+    SkillKind,
     genders,
     item_types,
     pc_class_types,
     pc_race_types,
-    player_flag,
     position_types,
-    pref_flag,
-    room_flag,
     sector_types,
     size_names,
-    skill_kind,
 )
 from dbat.dg.dg_db_scripts import owner_ptr
 from dbat.dg.dg_find import find_eq_pos_script, get_object_in_equip, item_in_list, uid_text
@@ -94,7 +94,7 @@ from dbat.entities.character_utils import (
     incCurST,
 )
 from dbat.entities.relocate import obj_weight_changed
-from dbat.flag_set import flag_by_name, flag_mask_names, flag_names, flag_set
+from dbat.flags import GameFlag
 from dbat.io.reader import c_atoll
 from dbat.name_table import type_name
 from dbat.net.messages import send_to_room
@@ -156,15 +156,15 @@ def _condition(q: field_query, c: char_data, which: int) -> str:
     return _number(char_get_conditions(q.g, c, which))
 
 
-def _named_flag[E](q: field_query, family: type[E], flagged: Callable[[E], bool]) -> str:
+def _named_flag[E: GameFlag](q: field_query, family: type[E], flagged: Callable[[E], bool]) -> str:
     """Whether c has the flag of the family the argument names; "0" without an argument."""
     if not q.has_arg():
         return "0"
-    flag = flag_by_name(family, q.subfield)  # type: ignore[type-var]
-    return _yes_no(flag is not None and flagged(flag))  # type: ignore[arg-type]
+    flag = family.by_label(q.subfield)
+    return _yes_no(flag is not None and flagged(flag))
 
 
-def _player_flag_field(q: field_query, c: char_data, flag: player_flag) -> str:
+def _player_flag_field(q: field_query, c: char_data, flag: PlayerFlag) -> str:
     """A player flag, which an argument of "on" or "off" sets."""
     if str_eq_nocase(q.subfield, "on"):
         char_plr_set(c, flag, True)
@@ -252,7 +252,7 @@ def _skillset(q: field_query, c: char_data) -> str:
         skillname, rest = take_quoted(q.subfield)
         rest = skip_spaces(rest)
         if rest and is_number(rest):
-            skillnum = find_skill_num(q.g, skillname, flag_set(skill_kind, [skill_kind.skill]))
+            skillnum = find_skill_num(q.g, skillname, SkillKind.SKILL)
             if skillnum > 0:
                 char_set_skills_base(c, skillnum, max(0, min(100, parse_int(rest))))
     return ""
@@ -260,7 +260,7 @@ def _skillset(q: field_query, c: char_data) -> str:
 
 def _skill_percent(g: GameWorld, ch: char_data, skill: str) -> str:
     """What a skill is at, by name."""
-    skillnum = find_skill_num(g, skill, flag_set(skill_kind, [skill_kind.skill]))
+    skillnum = find_skill_num(g, skill, SkillKind.SKILL)
     if skillnum <= 0:
         return "unknown skill"
     return _number(char_get_skill(ch, skillnum))
@@ -365,7 +365,7 @@ type _char_get = Callable[[field_query, char_data], str | None]
 
 _CHAR_FIELDS: tuple[tuple[str, _char_get], ...] = (
     ("aaaaa", lambda q, c: "0"),
-    ("affect", lambda q, c: _named_flag(q, aff_flag, lambda f: char_aff_flagged(c, f))),
+    ("affect", lambda q, c: _named_flag(q, AffFlag, lambda f: char_aff_flagged(c, f))),
     ("alias", lambda q, c: c.name),
     ("align", _align),
     ("bank", _bank),
@@ -375,7 +375,7 @@ _CHAR_FIELDS: tuple[tuple[str, _char_get], ...] = (
     ("clan", lambda q, c: "0"),
     ("class", lambda q, c: "blank" if char_is_npc(c) else pc_class_types[c.chclass]),
     ("con", lambda q, c: _ability(q, c, "con")),
-    ("dead", lambda q, c: _yes_no(char_aff_flagged(c, aff_flag.spirit))),
+    ("dead", lambda q, c: _yes_no(char_aff_flagged(c, AffFlag.SPIRIT))),
     ("death", _deathtime),
     ("dex", lambda q, c: _ability(q, c, "dex")),
     ("drag", lambda q, c: _yes_no(not char_is_npc(c) and char_get_drag(q.g, c) is not None)),
@@ -383,7 +383,7 @@ _CHAR_FIELDS: tuple[tuple[str, _char_get], ...] = (
     ("eq", _eq),
     ("exp", _exp),
     ("fighting", lambda q, c: _uid_or_none(char_get_fighting(q.g, c))),
-    ("flying", lambda q, c: _yes_no(char_aff_flagged(c, aff_flag.flying))),
+    ("flying", lambda q, c: _yes_no(char_aff_flagged(c, AffFlag.FLYING))),
     ("follower", lambda q, c: uid_text(c.followers.newest()) if c.followers else ""),
     ("global", _global_char),
     ("gold", _zenni),
@@ -396,9 +396,9 @@ _CHAR_FIELDS: tuple[tuple[str, _char_get], ...] = (
     ("id", lambda q, c: _number(c.id)),
     ("int", lambda q, c: _ability(q, c, "intel")),
     ("inventory", _inventory),
-    ("is_killer", lambda q, c: _player_flag_field(q, c, player_flag.killer)),
+    ("is_killer", lambda q, c: _player_flag_field(q, c, PlayerFlag.KILLER)),
     ("is_pc", lambda q, c: _yes_no(not char_is_npc(c))),
-    ("is_thief", lambda q, c: _player_flag_field(q, c, player_flag.thief)),
+    ("is_thief", lambda q, c: _player_flag_field(q, c, PlayerFlag.THIEF)),
     ("level", lambda q, c: _number(char_get_level(c))),
     ("mana", _mana),
     ("master", lambda q, c: _uid_or_none(char_get_master(q.g, c))),
@@ -409,10 +409,10 @@ _CHAR_FIELDS: tuple[tuple[str, _char_get], ...] = (
     ("move", _move),
     ("name", lambda q, c: char_get_name(c)),
     ("next_in_room", _next_in_room),
-    ("plr", lambda q, c: _named_flag(q, player_flag, lambda f: char_plr_flagged(c, f))),
+    ("plr", lambda q, c: _named_flag(q, PlayerFlag, lambda f: char_plr_flagged(c, f))),
     ("pos", _pos),
     ("prac", _prac),
-    ("pref", lambda q, c: _named_flag(q, pref_flag, lambda f: char_prf_flagged(q.g, c, f))),
+    ("pref", lambda q, c: _named_flag(q, PrefFlag, lambda f: char_prf_flagged(q.g, c, f))),
     ("race", lambda q, c: pc_race_types[c.race]),
     ("room", lambda q, c: uid_text(c.in_room.value + ROOM_ID_BASE if c.in_room is not None else ROOM_ID_BASE)),
     ("rpp", _rpp),
@@ -456,23 +456,25 @@ def char_field(q: field_query, c: char_data) -> str:
 # ---- objects -----------------------------------------------------------------------------------------------------
 
 
-def _has_flag[E](q: field_query, family: type[E], flags: flag_set[E]) -> str:  # type: ignore[type-var]
+def _has_flag[E: GameFlag](q: field_query, family: type[E], flags: E) -> str:
     """Whether the flag the argument names is set; "0" without an argument. quirk: the first flag never counts as
     set, as check_flags_by_name_ar gave its index."""
     if not q.has_arg():
         return "0"
-    flag = flag_by_name(family, q.subfield)  # type: ignore[type-var]
-    return "1" if flag is not None and int(flag) > 0 and flags.test(flag) else "0"  # type: ignore[arg-type]
+    flag = family.by_label(q.subfield)
+    return "1" if flag is not None and flag.bit > 0 and flag in flags else "0"
 
 
-def _toggle_flag[E](q: field_query, family: type[E], flags: flag_set[E]) -> str | None:  # type: ignore[type-var]
-    """Turns the flag the argument names over, if it is set, giving "1"; otherwise it isn't a field after all."""
+def _toggle_flag[E: GameFlag](q: field_query, family: type[E], o: obj_data, field: str) -> str | None:
+    """Turns the flag the argument names over in o's field, if it is set, giving "1"; otherwise it isn't a field
+    after all."""
     if not q.has_arg():
         return None
-    flag = flag_by_name(family, q.subfield)  # type: ignore[type-var]
-    if flag is None or int(flag) == 0 or not flags.test(flag):  # type: ignore[arg-type]
+    flag = family.by_label(q.subfield)
+    flags: E = getattr(o, field)
+    if flag is None or flag.bit == 0 or flag not in flags:
         return None
-    flags.toggle(flag)  # type: ignore[arg-type]
+    setattr(o, field, flags ^ flag)
     return "1"
 
 
@@ -495,8 +497,8 @@ def _cost_per_day(q: field_query, o: obj_data) -> str:
 def _health(q: field_query, o: obj_data) -> str:
     if q.has_arg():
         o.value[VAL_ALL_HEALTH] = max(1, parse_int(q.subfield) + o.value[VAL_ALL_HEALTH])
-        if o.extra_flags.test(extra_flag.broken) and o.value[VAL_ALL_HEALTH] >= 100:
-            o.extra_flags.set(extra_flag.broken, False)
+        if ExtraFlag.BROKEN in o.extra_flags and o.value[VAL_ALL_HEALTH] >= 100:
+            o.extra_flags = o.extra_flags.with_flag(ExtraFlag.BROKEN, False)
     return _number(o.value[VAL_ALL_HEALTH])
 
 
@@ -556,8 +558,8 @@ def _weight(q: field_query, o: obj_data) -> str:
 def _itemflag(q: field_query, o: obj_data) -> str:
     if not q.has_arg():
         return "0"
-    item = flag_by_name(extra_flag, q.subfield)
-    return "1" if item is not None and o.extra_flags.test(item) else "0"
+    item = ExtraFlag.by_label(q.subfield)
+    return "1" if item is not None and item in o.extra_flags else "0"
 
 
 def _value(n: int) -> Callable[[field_query, obj_data], str]:
@@ -567,13 +569,13 @@ def _value(n: int) -> Callable[[field_query, obj_data], str]:
 type _obj_get = Callable[[field_query, obj_data], str | None]
 
 _OBJ_FIELDS: tuple[tuple[str, _obj_get], ...] = (
-    ("affects", lambda q, o: _has_flag(q, aff_flag, o.bitvector)),
+    ("affects", lambda q, o: _has_flag(q, AffFlag, o.bitvector)),
     ("carried_by", lambda q, o: uid_text(o.carried_by.id) if o.carried_by is not None else ""),
     ("contents", lambda q, o: uid_text(o.contains.newest()) if o.contains else ""),
     ("cost", _cost),
     ("cost_per_day", _cost_per_day),
     ("count", lambda q, o: _number(_count_in(q, o)) if o.type_flag == ITEM_CONTAINER else "0"),
-    ("extra", lambda q, o: _has_flag(q, extra_flag, o.extra_flags)),
+    ("extra", lambda q, o: _has_flag(q, ExtraFlag, o.extra_flags)),
     ("has_in", lambda q, o: "1" if o.type_flag == ITEM_CONTAINER and _count_in(q, o) else "0"),
     ("health", _health),
     ("id", lambda q, o: _number(o.id)),
@@ -584,8 +586,8 @@ _OBJ_FIELDS: tuple[tuple[str, _obj_get], ...] = (
     ("name", _name_obj),
     ("next_in_list", _next_in_list),
     ("room", lambda q, o: uid_text(r.value + ROOM_ID_BASE) if (r := obj_room(o)) is not None else ""),
-    ("setaffects", lambda q, o: _toggle_flag(q, aff_flag, o.bitvector)),
-    ("setextra", lambda q, o: _toggle_flag(q, extra_flag, o.extra_flags)),
+    ("setaffects", lambda q, o: _toggle_flag(q, AffFlag, o, "bitvector")),
+    ("setextra", lambda q, o: _toggle_flag(q, ExtraFlag, o, "extra_flags")),
     ("shortdesc", _shortdesc),
     ("size", _size_obj),
     ("timer", lambda q, o: _number(o.timer)),
@@ -606,7 +608,7 @@ def obj_field(q: field_query, o: obj_data) -> str:
         if value is not None:
             return value
     elif q.field[:1].lower() == "e":  # quirk: any other field starting with e gives the extra flags
-        return flag_names(o.extra_flags)  # type: ignore[arg-type]
+        return o.extra_flags.label_list() or "None "
     # not a field: one of o's global variables
     if o.script is not None:
         vd = o.script.global_vars.find(q.field)
@@ -630,7 +632,7 @@ def _exit_field(dir_: int) -> Callable[[field_query, room_data], str]:
         if ex is None:
             return ""
         if not q.has_arg() or str_eq_nocase(q.subfield, "bits"):
-            return flag_mask_names(ex.exit_info)  # type: ignore[arg-type]
+            return ex.exit_info.mask_label_list() or "None "
         if str_eq_nocase(q.subfield, "vnum"):
             return _number(raw_or_none(ex.to_room))
         if str_eq_nocase(q.subfield, "key"):
@@ -656,8 +658,8 @@ def _roomflag(q: field_query, r: room_data) -> str:
     """quirk: the first flag (DARK) never counts as set, as check_flags_by_name_ar gave its index."""
     if not q.has_arg():
         return "0"
-    flag = flag_by_name(room_flag, q.subfield)
-    return "1" if flag is not None and flag != room_flag.dark and r.room_flags.test(flag) else "0"
+    flag = RoomFlag.by_label(q.subfield)
+    return "1" if flag is not None and flag != RoomFlag.DARK and flag in r.room_flags else "0"
 
 
 def _vnum_room(q: field_query, r: room_data) -> str:
@@ -670,7 +672,7 @@ _SKY_LOOK = ("sunny", "cloudy", "rainy", "lightning")
 
 
 def _weather(q: field_query, r: room_data) -> str:
-    return "" if r.room_flags.test(room_flag.indoors) else _SKY_LOOK[q.g.weather_info.sky]
+    return "" if RoomFlag.INDOORS in r.room_flags else _SKY_LOOK[q.g.weather_info.sky]
 
 
 def _zone(r: room_data):
@@ -682,7 +684,7 @@ type _room_get = Callable[[field_query, room_data], str | None]
 
 _ROOM_FIELDS: tuple[tuple[str, _room_get], ...] = (
     ("contents", _contents_room),
-    ("fishing", lambda q, r: "1" if r.room_flags.test(room_flag.fishing) else "0"),
+    ("fishing", lambda q, r: "1" if RoomFlag.FISHING in r.room_flags else "0"),
     ("gravity", lambda q, r: _number(r.gravity)),
     ("id", lambda q, r: _number(r.number.value + ROOM_ID_BASE) if q.g.rooms.find(r.number) is not None else ""),
     ("name", lambda q, r: r.name),

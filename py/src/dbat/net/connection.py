@@ -25,9 +25,9 @@ from dbat.consts import (
     LOG_NRM,
     MAX_CONNECTIONS_PER_IP,
     NUM_RESERVED_DESCS,
+    PlayerFlag,
+    PrefFlag,
     act_to,
-    player_flag,
-    pref_flag,
 )
 from dbat.db.etc.bans import isbanned
 from dbat.db.players.pfile import save_char
@@ -146,7 +146,7 @@ def _set_color(g: GameWorld, d: descriptor_data) -> None:
         ch.player_specials = player_special_data()
         d.character = ch
         ch.desc = d
-    char_prf_set(g, d.character, pref_flag.color, True)
+    char_prf_set(g, d.character, PrefFlag.COLOR, True)
     write_to_output(g, d, g.GREETANSI)
     write_to_output(g, d, "\r\n@w                  Welcome to Dragonball Advent Truth\r\n")
     write_to_output(
@@ -226,7 +226,7 @@ def close_socket(g: GameWorld, d: descriptor_data) -> None:
         # If we're switched, this resets the mobile taken.
         d.character.desc = None
         # Plug memory leak, from Eric Green.
-        if not char_is_npc(d.character) and char_plr_flagged(d.character, player_flag.mailing) and d.str is not None:
+        if not char_is_npc(d.character) and char_plr_flagged(d.character, PlayerFlag.MAILING) and d.str is not None:
             d.str = None  # the letter being written, in d.draft
         if desc_is_playing(d) or d.connected == CON_DISCONNECT:
             link_challenged = d.original if d.original is not None else d.character

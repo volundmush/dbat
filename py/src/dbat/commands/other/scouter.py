@@ -25,14 +25,14 @@ from dbat.consts import (
     WEAR_EYE,
     WEAR_WIELD1,
     WEAR_WIELD2,
+    AffFlag,
+    ExitFlag,
+    ExtraFlag,
+    FindFlag,
+    PlayerFlag,
+    RoomFlag,
     act_to,
-    aff_flag,
     dirs,
-    exit_flag,
-    extra_flag,
-    find_flag,
-    player_flag,
-    room_flag,
 )
 from dbat.db.players.pfile import save_char
 from dbat.entities.accessors import (
@@ -127,7 +127,7 @@ def _telepathy_far(g: GameWorld, ch: char_data, target: str) -> None:
     """telepathy far: looking at the room vict is in through their eyes"""
     if char_is_npc(ch):
         return
-    vict = find_char(g, ch, search_target(target), find_flag.char_world, "Look through who's eyes?\r\n")
+    vict = find_char(g, ch, search_target(target), FindFlag.CHAR_WORLD, "Look through who's eyes?\r\n")
     if reject(vict, g, ch):
         return
     refusal = ""
@@ -137,7 +137,7 @@ def _telepathy_far(g: GameWorld, ch: char_data, target: str) -> None:
         refusal = _MINDLESS
     elif char_get_admlevel(vict) > char_get_admlevel(ch):
         refusal = "Their mental power oustrips your's by unfathomable measurements!\r\n"
-    elif char_aff_flagged(ch, aff_flag.shocked):
+    elif char_aff_flagged(ch, AffFlag.SHOCKED):
         refusal = "Your mind has been shocked by telepathic feedback! You are not able to use telepathy right now.\r\n"
     elif char_is_android(vict):
         refusal = _ARTIFICIAL
@@ -147,9 +147,9 @@ def _telepathy_far(g: GameWorld, ch: char_data, target: str) -> None:
         refusal = "They throw off your attempt with their own telepathic abilities!\r\n"
     elif char_get_in_room(ch) == char_get_in_room(vict):
         refusal = "They are in the same room as you!\r\n"
-    elif char_aff_flagged(vict, aff_flag.blind):
+    elif char_aff_flagged(vict, AffFlag.BLIND):
         refusal = "They are blind!\r\n"
-    elif char_plr_flagged(vict, player_flag.eyec):
+    elif char_plr_flagged(vict, PlayerFlag.EYEC):
         refusal = "Their eyes are closed!\r\n"
     if refusal:
         send_to_char(g, ch, refusal)
@@ -183,7 +183,7 @@ def _telepathy_link(g: GameWorld, ch: char_data, target: str) -> None:
         char_set_mindlink(ch, None)
         char_set_linker(ch, False)
         return
-    vict = find_char(g, ch, search_target(target), find_flag.char_world, "Link with the mind of who?\r\n")
+    vict = find_char(g, ch, search_target(target), FindFlag.CHAR_WORLD, "Link with the mind of who?\r\n")
     if reject(vict, g, ch):
         return
     refusal = ""
@@ -248,7 +248,7 @@ _ALIGNMENTS: tuple[tuple[int, str], ...] = (
 
 def _telepathy_read(g: GameWorld, ch: char_data, target: str) -> None:
     """telepathy read: what vict, in the room, is"""
-    vict = find_char(g, ch, search_target(target), find_flag.char_room, "Read the mind of who?\r\n")
+    vict = find_char(g, ch, search_target(target), FindFlag.CHAR_ROOM, "Read the mind of who?\r\n")
     if reject(vict, g, ch):
         return
     if vict is ch:
@@ -268,9 +268,9 @@ def _telepathy_read(g: GameWorld, ch: char_data, target: str) -> None:
             vict,
             act_target(act_to.actor),
         )
-        if rand_number(g, 1, 15) >= 14 and not char_aff_flagged(ch, aff_flag.shocked):
+        if rand_number(g, 1, 15) >= 14 and not char_aff_flagged(ch, AffFlag.SHOCKED):
             act(g, "@MYour mind has been shocked!@n", True, ch, None, None, act_target(act_to.actor))
-            char_aff_set(ch, aff_flag.shocked, True)
+            char_aff_set(ch, AffFlag.SHOCKED, True)
         else:
             improve_skill(g, ch, SKILL_TELEPATHY, 0)
         return
@@ -312,7 +312,7 @@ def _telepathy_send(g: GameWorld, ch: char_data, target: str, message: str, argu
     """telepathy (target) (message), or to whoever ch is linked with, all of what they typed"""
     vict = char_get_mindlink(g, ch)
     if vict is None:
-        found = find_char(g, ch, search_target(target), find_flag.char_world, "Send your thoughts to who?\r\n")
+        found = find_char(g, ch, search_target(target), FindFlag.CHAR_WORLD, "Send your thoughts to who?\r\n")
         if reject(found, g, ch):
             return
         vict = found
@@ -389,7 +389,7 @@ def do_eavesdrop(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
     ex = char_get_exit(g, ch, dir_)
     if ex is None:
         send_to_char(g, ch, "There is not a room there...\r\n")
-    elif ex.exit_info.test(exit_flag.closed) and exit_keyword(ex):
+    elif ExitFlag.CLOSED in ex.exit_info and exit_keyword(ex):
         send_to_char(g, ch, "The {} is closed.\r\n", fname(exit_keyword(ex)))
     else:
         char_set_listenroom(ch, ex.to_room)
@@ -403,7 +403,7 @@ def check_eq(g: GameWorld, ch: char_data) -> None:
         obj = char_get_equipment(ch, i)
         if obj is None:
             continue
-        if obj_extra_flagged(obj, extra_flag.broken):
+        if obj_extra_flagged(obj, ExtraFlag.BROKEN):
             to_char = "@W$p@W falls apart and you remove it.@n"
             to_room = "@W$p@W falls apart and @C$n@W remove it.@n"
         elif obj is char_get_equipment(ch, WEAR_WIELD1) and char_get_limb_condition(ch, 0) <= 0:
@@ -431,13 +431,13 @@ def _in_pocket_dimension(room: room_vnum | None) -> bool:
 def _snet_blocked(g: GameWorld, ch: char_data) -> str:
     """Where a scouter's message can't come from"""
     room = char_get_in_room(ch)
-    if room_flagged(g, room, room_flag.hbtc):
+    if room_flagged(g, room, RoomFlag.HBTC):
         return "This is a different dimension!\r\n"
     if char_in_arena(g, ch):
         return "Lol, no.\r\n"
-    if room_flagged(g, room, room_flag.past):
+    if room_flagged(g, room, RoomFlag.PAST):
         return "This is the past, you can't talk on scouter net!\r\n"
-    if room_flagged(g, room, room_flag.hell):
+    if room_flagged(g, room, RoomFlag.HELL):
         return "The fire eats your transmission!\r\n"
     if _in_pocket_dimension(room):
         return "Your signal will not be able to escape the walls of the pocket dimension.\r\n"
@@ -450,12 +450,12 @@ def _snet_reaches(g: GameWorld, ch: char_data, d: descriptor_data) -> bool:
     from_, there = char_get_in_room(ch), char_get_in_room(d.character)
     if d.connected != CON_PLAYING or there == from_:
         return False
-    if room_flagged(g, there, room_flag.hbtc) or room_flagged(g, there, room_flag.past):
+    if room_flagged(g, there, RoomFlag.HBTC) or room_flagged(g, there, RoomFlag.PAST):
         return False
     # the afterlife only hears the afterlife, and the living only the living
-    if room_flagged(g, there, room_flag.rhell) != room_flagged(g, from_, room_flag.rhell) or room_flagged(
-        g, there, room_flag.al
-    ) != room_flagged(g, from_, room_flag.al):
+    if room_flagged(g, there, RoomFlag.RHELL) != room_flagged(g, from_, RoomFlag.RHELL) or room_flagged(
+        g, there, RoomFlag.AL
+    ) != room_flagged(g, from_, RoomFlag.AL):
         return False
     if char_get_position(d.character) == POS_SLEEPING:
         return False
@@ -599,12 +599,12 @@ def do_snet(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     if kind == _CALL:
         if not reached:
             send_to_char(g, ch, "@mThe transmission didn't reach them.@n\r\n")
-    elif room_flagged(g, char_get_in_room(ch), room_flag.rhell) or room_flagged(g, char_get_in_room(ch), room_flag.al):
+    elif room_flagged(g, char_get_in_room(ch), RoomFlag.RHELL) or room_flagged(g, char_get_in_room(ch), RoomFlag.AL):
         send_to_char(g, ch, "@mThe transmission only reaches those who are in the afterlife.@n\r\n")
 
 
 # What each kind of scouter can't read without overloading
-_SCOUTER_LIMITS = ((extra_flag.bscouter, 150000), (extra_flag.mscouter, 5000000), (extra_flag.ascouter, 15000000))
+_SCOUTER_LIMITS = ((ExtraFlag.BSCOUTER, 150000), (ExtraFlag.MSCOUTER, 5000000), (ExtraFlag.ASCOUTER, 15000000))
 
 
 def _beyond_scouter(g: GameWorld, scouter: obj_data, vict: char_data) -> bool:
@@ -645,11 +645,11 @@ _STAMINAS = (
 )
 
 # What a scouter notices about someone beyond their numbers: an affect, or None for the player_flag.selfd flag
-_NOTICED: tuple[tuple[aff_flag | None, str], ...] = (
-    (aff_flag.zanzoken, "Zanzoken Prepared"),
-    (aff_flag.hass, "Accelerated Arms"),
-    (aff_flag.healglow, "Healing Glow Prepared"),
-    (aff_flag.poison, "Poisoned"),
+_NOTICED: tuple[tuple[AffFlag | None, str], ...] = (
+    (AffFlag.ZANZOKEN, "Zanzoken Prepared"),
+    (AffFlag.HASS, "Accelerated Arms"),
+    (AffFlag.HEALGLOW, "Healing Glow Prepared"),
+    (AffFlag.POISON, "Poisoned"),
     (None, "Explosive Energy"),
 )
 
@@ -719,7 +719,7 @@ def do_scouter(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     if str_eq_nocase("scan", arg):
         _scouter_scan(g, ch, obj)
         return
-    vict = find_char(g, ch, search_target(arg), find_flag.char_room, "They don't seem to be here.\r\n")
+    vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "They don't seem to be here.\r\n")
     if reject(vict, g, ch):
         return
 
@@ -761,7 +761,7 @@ def do_scouter(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     send_to_char(g, ch, "{} ", _READING_EXTRA)
     noticed = False
     for aff, what in _NOTICED:
-        if not char_aff_flagged(vict, aff) if aff is not None else not char_plr_flagged(vict, player_flag.selfd):
+        if not char_aff_flagged(vict, aff) if aff is not None else not char_plr_flagged(vict, PlayerFlag.SELFD):
             continue
         send_to_char(g, ch, "{}@Y{:>21}@n@D|@n\n", "@D|@1             " if noticed else "", what)
         noticed = True

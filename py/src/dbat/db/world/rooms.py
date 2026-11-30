@@ -19,11 +19,10 @@ $~
 
 from __future__ import annotations
 
-from dbat.consts import NUM_OF_DIRS, SL_WLD, STRING_TERMINATOR, WLD_PREFIX, exit_flag
+from dbat.consts import NUM_OF_DIRS, SL_WLD, STRING_TERMINATOR, WLD_PREFIX, ExitFlag
 from dbat.db.world.boot import read_records
 from dbat.db.world.load_rules import extra_description_ends_a_line, gravity_by_flags, gravity_by_vnum
 from dbat.dg.dg_db_scripts import dg_attach_proto_trigger
-from dbat.flag_set import flag_set
 from dbat.io.reader import ascii_flags, c_atol, fields, scan_ints, text_reader
 from dbat.io.writer import text_writer
 from dbat.olc.genolc import flag_letters, genolc_zone_bottom, in_save_list, remove_from_save_list
@@ -37,30 +36,30 @@ __all__ = ["door_number", "read_room_file", "save_rooms"]
 _TERMINATOR = chr(STRING_TERMINATOR)
 
 
-def _door_flags(door: int) -> flag_set[exit_flag]:
+def _door_flags(door: int) -> ExitFlag:
     """An exit's door, as its first number gives it."""
     match door:
         case 1:
-            return flag_set.of(exit_flag.isdoor)
+            return ExitFlag.ISDOOR
         case 2:
-            return exit_flag.isdoor | exit_flag.pickproof
+            return ExitFlag.ISDOOR | ExitFlag.PICKPROOF
         case 3:
-            return exit_flag.isdoor | exit_flag.secret
+            return ExitFlag.ISDOOR | ExitFlag.SECRET
         case 4:
-            return flag_set.of(exit_flag.isdoor, exit_flag.pickproof, exit_flag.secret)
+            return ExitFlag.ISDOOR | ExitFlag.PICKPROOF | ExitFlag.SECRET
         case _:
-            return flag_set(exit_flag)
+            return ExitFlag(0)
 
 
-def door_number(exit_info: flag_set[exit_flag]) -> int:
+def door_number(exit_info: ExitFlag) -> int:
     """An exit's door, as a number for the file: the reverse of _door_flags()."""
-    if not exit_info.test(exit_flag.isdoor):
+    if ExitFlag.ISDOOR not in exit_info:
         return 0
-    if exit_info.test(exit_flag.secret) and exit_info.test(exit_flag.pickproof):
+    if ExitFlag.SECRET in exit_info and ExitFlag.PICKPROOF in exit_info:
         return 4
-    if exit_info.test(exit_flag.secret):
+    if ExitFlag.SECRET in exit_info:
         return 3
-    if exit_info.test(exit_flag.pickproof):
+    if ExitFlag.PICKPROOF in exit_info:
         return 2
     return 1
 
@@ -111,7 +110,7 @@ def _read_room(g: GameWorld, reader: text_reader, vnum: room_vnum) -> None:
     if f.count != 6:
         raise reader.fail(f"room #{vnum.value:d}: expected its zone, 4 flags and its sector, got '{line}'")
     for i in range(4):
-        room.room_flags.set_word(i, ascii_flags(flags[i], 0, "asciiflag_conv"))
+        room.room_flags = room.room_flags.with_word(i, ascii_flags(flags[i], 0, "asciiflag_conv"))
     room.sector_type = sector
 
     room.func = None

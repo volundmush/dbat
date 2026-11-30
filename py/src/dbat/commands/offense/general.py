@@ -11,16 +11,16 @@ from dbat.consts import (
     PULSE_2SEC,
     SKILL_ABSORB,
     SKILL_SPIRITCONTROL,
+    AdminFlag,
+    AffFlag,
+    FindFlag,
+    MobFlag,
+    PlayerFlag,
+    RoomFlag,
     abbr_dirs,
     act_to,
-    admin_flag,
-    aff_flag,
     aura_types,
     dirs,
-    find_flag,
-    mob_flag,
-    player_flag,
-    room_flag,
 )
 from dbat.entities.accessors import (
     char_get_absorbby,
@@ -93,32 +93,32 @@ def do_charge(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     """This handles charging for energy attacks"""
     arg, _ = take_arg(argument)
 
-    if char_plr_flagged(ch, player_flag.auralight):
+    if char_plr_flagged(ch, PlayerFlag.AURALIGHT):
         send_to_char(g, ch, "@WYou are concentrating too much on your aura to be able to charge.")
         return
-    if char_plr_flagged(ch, player_flag.healt):
+    if char_plr_flagged(ch, PlayerFlag.HEALT):
         send_to_char(g, ch, "You are inside a healing tank!\r\n")
         return
-    if char_aff_flagged(ch, aff_flag.mbreak):
+    if char_aff_flagged(ch, AffFlag.MBREAK):
         send_to_char(g, ch, "Your mind is still strained from psychic attacks...\r\n")
         return
-    if char_aff_flagged(ch, aff_flag.poison):
+    if char_aff_flagged(ch, AffFlag.POISON):
         send_to_char(g, ch, "You feel too sick from the poison to concentrate.\r\n")
         return
     if not arg:
         send_to_char(g, ch, "Charge, yes. How much percent though?\r\n")
         send_to_char(g, ch, "[ 1 - 100 | cancel | release]\r\n")
         return
-    if str_eq_nocase("release", arg) and char_plr_flagged(ch, player_flag.charge) and ch.charge <= 0:
+    if str_eq_nocase("release", arg) and char_plr_flagged(ch, PlayerFlag.CHARGE) and ch.charge <= 0:
         send_to_char(g, ch, "Try cancel instead, you have nothing charged up yet!\r\n")
         return
-    if str_eq_nocase("release", arg) and char_plr_flagged(ch, player_flag.charge) and ch.charge > 0:
+    if str_eq_nocase("release", arg) and char_plr_flagged(ch, PlayerFlag.CHARGE) and ch.charge > 0:
         send_to_char(g, ch, "You stop charging and release your pent up energy.\r\n")
         _aura_gone(g, ch)
         incCurKI(g, ch, ch.charge, True)
         ch.charge = 0
         ch.chargeto = 0
-        char_plr_set(ch, player_flag.charge, False)
+        char_plr_set(ch, PlayerFlag.CHARGE, False)
         return
     if str_eq_nocase("release", arg) and ch.charge > 0:
         send_to_char(g, ch, "You release your pent up energy.\r\n")
@@ -127,13 +127,13 @@ def do_charge(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
         ch.charge = 0
         ch.chargeto = 0
         return
-    if str_eq_nocase("cancel", arg) and char_plr_flagged(ch, player_flag.charge):
+    if str_eq_nocase("cancel", arg) and char_plr_flagged(ch, PlayerFlag.CHARGE):
         send_to_char(g, ch, "You stop charging.\r\n")
         _aura_gone(g, ch)
-        char_plr_set(ch, player_flag.charge, False)
+        char_plr_set(ch, PlayerFlag.CHARGE, False)
         ch.chargeto = 0
         return
-    if str_eq_nocase("cancel", arg) and not char_plr_flagged(ch, player_flag.charge):
+    if str_eq_nocase("cancel", arg) and not char_plr_flagged(ch, PlayerFlag.CHARGE):
         send_to_char(g, ch, "You are not even charging!\r\n")
         return
     if getCurKI(g, ch) < getMaxKI(g, ch) // 100:
@@ -144,7 +144,7 @@ def do_charge(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
         if amt >= 101:
             send_to_char(g, ch, "You have set it too high!\r\n")
             return
-        if char_aff_flagged(ch, aff_flag.spiritcontrol):
+        if char_aff_flagged(ch, AffFlag.SPIRITCONTROL):
             diff = 0
             if getCurKI(g, ch) < ((getMaxKI(g, ch) * 0.01) * amt) + 1:
                 diff = int((((getMaxKI(g, ch) * 0.01) * amt) + 1) - getCurKI(g, ch))
@@ -159,7 +159,7 @@ def do_charge(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
                 send_to_char(
                     g, ch, "The rush of ki that you try to pool temporarily overwhelms you and you lose control!\r\n"
                 )
-                null_affect(g, ch, aff_flag.spiritcontrol)
+                null_affect(g, ch, AffFlag.SPIRITCONTROL)
                 return
             spiritcost = int(getMaxKI(g, ch) * 0.05)
             if char_get_skill(ch, SKILL_SPIRITCONTROL) >= 100:
@@ -188,7 +188,7 @@ def do_charge(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
             act(g, bloom, True, ch, None, None, act_target(act_to.room))
             ch.chargeto = int(((getMaxKI(g, ch) * 0.01) * amt) + 1)
             ch.charge += 1
-            char_plr_set(ch, player_flag.charge, True)
+            char_plr_set(ch, PlayerFlag.CHARGE, True)
     elif amt < 1 and ch.in_room != room_vnum(1562):
         send_to_char(g, ch, "You have set it too low!\r\n")
         return
@@ -245,10 +245,10 @@ def _powerup_begins(g: GameWorld, ch: char_data) -> None:
 @ported("do_powerup")
 def do_powerup(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
-        char_mob_set(ch, mob_flag.powerup, True)
+        char_mob_set(ch, MobFlag.POWERUP, True)
         _powerup_begins(g, ch)
         return
-    if char_plr_flagged(ch, player_flag.auralight):
+    if char_plr_flagged(ch, PlayerFlag.AURALIGHT):
         send_to_char(g, ch, "@WYou are concentrating too much on your aura to be able to power up.")
         return
     if char_is_android(ch):
@@ -257,9 +257,9 @@ def do_powerup(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     if ch.suppression > 0:
         send_to_char(g, ch, "@WYou currently have your powerlevel suppressed to {:d} percent.@n", ch.suppression)
         return
-    if char_plr_flagged(ch, player_flag.powerup):
+    if char_plr_flagged(ch, PlayerFlag.POWERUP):
         send_to_char(g, ch, "@WYou stop powering up.@n")
-        char_plr_set(ch, player_flag.powerup, False)
+        char_plr_set(ch, PlayerFlag.POWERUP, False)
         return
     if getCurPL(g, ch) >= getEffMaxPL(g, ch):
         send_to_char(g, ch, "@WYou are already at max!@n")
@@ -269,7 +269,7 @@ def do_powerup(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
         return
     reveal_hiding(g, ch, 0)
     _powerup_begins(g, ch)
-    char_plr_set(ch, player_flag.powerup, True)
+    char_plr_set(ch, PlayerFlag.POWERUP, True)
 
 
 @ported("do_rescue")
@@ -279,7 +279,7 @@ def do_rescue(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     if not arg:
         send_to_char(g, ch, "Whom do you wish to rescue?\r\n")
         return
-    helpee = get_char_vis(g, ch, search_target(arg), find_flag.char_room)
+    helpee = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)
     if helpee is None:
         send_to_char(g, ch, g.config_info.play.NOPERSON)
     elif helpee is ch:
@@ -341,7 +341,7 @@ def do_assist(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     if not arg:
         send_to_char(g, ch, "Whom do you wish to assist?\r\n")
         return
-    helpee = get_char_vis(g, ch, search_target(arg), find_flag.char_room)
+    helpee = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)
     if helpee is None:
         send_to_char(g, ch, g.config_info.play.NOPERSON)
     elif helpee is ch:
@@ -370,14 +370,14 @@ def do_assist(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 
 @ported("do_kill")
 def do_kill(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    if char_is_npc(ch) or not char_adm_flagged(ch, admin_flag.instantkill):
+    if char_is_npc(ch) or not char_adm_flagged(ch, AdminFlag.INSTANTKILL):
         return
     arg, _ = take_arg(argument)
 
     if not arg:
         send_to_char(g, ch, "Kill who?\r\n")
         return
-    vict = get_char_vis(g, ch, search_target(arg), find_flag.char_room)
+    vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)
     if vict is None:
         send_to_char(g, ch, "They aren't here.\r\n")
     elif ch is vict:
@@ -433,10 +433,10 @@ def do_flee(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         else:
             attempt = rand_number(g, 0, NUM_OF_DIRS - 1)  # Select a random direction
         if char_can_go(g, ch, attempt) and not room_flagged(
-            g, nn(char_get_exit(g, ch, attempt)).to_room, room_flag.death
+            g, nn(char_get_exit(g, ch, attempt)).to_room, RoomFlag.DEATH
         ):
             act(g, "$n panics, and attempts to flee!", True, ch, None, None, act_target(act_to.room))
-            if char_is_npc(ch) and room_flagged(g, nn(char_get_exit(g, ch, attempt)).to_room, room_flag.nomob):
+            if char_is_npc(ch) and room_flagged(g, nn(char_get_exit(g, ch, attempt)).to_room, RoomFlag.NOMOB):
                 return
 
             for wall in room_contents(g, ch.in_room):

@@ -24,7 +24,7 @@ from dbat.consts import (
     NUM_TRIG_TYPE_FLAGS,
     OBJ_TRIGGER,
     WLD_TRIGGER,
-    mob_trig,
+    MobTrig,
     otrig_types,
     trig_types,
     wtrig_types,
@@ -43,7 +43,7 @@ from dbat.olc.genolc import text_or_undefined
 from dbat.olc.modify import smash_tilde, string_edit_begin, text_slot
 from dbat.olc.oasis import clear_screen
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_session
-from dbat.structs import GameWorld, descriptor_data, flag_set, trig_data, trig_index_data, trig_vnum, zone_data
+from dbat.structs import GameWorld, descriptor_data, trig_data, trig_index_data, trig_vnum, zone_data
 from dbat.util.args import skip_spaces
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -99,7 +99,7 @@ class trigger_editor(olc_session):
 
     def edit_new(self) -> None:
         self.trig.name = "new trigger"
-        self.trig.trigger_type = flag_set(mob_trig, [mob_trig.greet]).word(0)
+        self.trig.trigger_type = MobTrig.GREET.word(0)
         self.trig.narg = 100
         self.script = "%echo% This trigger commandlist is not complete!\r\n"
         self.changed = False

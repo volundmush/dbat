@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from typing import Final
 
-from dbat.flag_set import flag_family, flag_traits
+from dbat.flags import GameFlag
 from dbat.name_table import name_table
 
-__all__ = ["player_bits", "player_flag"]
+__all__ = ["PlayerFlag", "player_bits"]
 
 player_bits: Final = name_table(
     (
@@ -95,88 +95,86 @@ player_bits: Final = name_table(
 )
 
 
-class player_flag(flag_family):
-    killer = 0
-    thief = 1
-    frozen = 2
-    dontset = 3
-    writing = 4
-    mailing = 5
-    crash = 6
-    siteok = 7
-    noshout = 8
-    notitle = 9
-    deleted = 10
-    loadroom = 11
-    nowizlist = 12
-    nodelete = 13
-    invstart = 14
-    cryo = 15
-    notdeadyet = 16
-    agemid_g = 17
-    agemid_b = 18
-    ageold_g = 19
-    ageold_b = 20
-    ageven_g = 21
-    ageven_b = 22
-    oldage = 23
-    rarm = 24
-    larm = 25
-    rleg = 26
-    lleg = 27
-    head = 28
-    stail = 29
-    tail = 30
-    piloting = 31
-    skillp = 32
-    spar = 33
-    charge = 34
-    trans1 = 35
-    trans2 = 36
-    trans3 = 37
-    trans4 = 38
-    trans5 = 39
-    trans6 = 40
-    absorb = 41
-    repair = 42
-    sensem = 43
-    powerup = 44
-    knocked = 45
-    crarm = 46
-    clarm = 47
-    crleg = 48
-    clleg = 49
-    fpssj = 50
-    immortal = 51
-    eyec = 52
-    disguised = 53
-    bandaged = 54
-    pr = 55
-    healt = 56
-    fury = 57
-    pose = 58
-    oozaru = 59
-    absorbed = 60
-    multp = 61
-    pdeath = 62
-    thandw = 63
-    selfd = 64
-    selfd2 = 65
-    spiral = 66
-    biogr = 67
-    lssj = 68
-    replearn = 69
-    forget = 70
-    transmission = 71
-    fishing = 72
-    goop = 73
-    multihit = 74
-    auralight = 75
-    rdisplay = 76
-    stolen = 77
-    tailhide = 78
-    nogrow = 79
-    count_ = 80
+class PlayerFlag(GameFlag):
+    """dbat/consts/playerflags.hpp"""
 
-
-flag_traits(player_flag, player_bits)
+    KILLER = 0, "KILLER", "Player is a player-killer"
+    THIEF = 1, "ROGUE", "Player is a player-thief"
+    FROZEN = 2, "FROZEN", "Player is frozen"
+    DONTSET = 3, "DONTSET", "Don't EVER set (ISNPC bit)"
+    WRITING = 4, "WRITING", "Player writing (board/mail/olc)"
+    MAILING = 5, "MAILING", "Player is writing mail"
+    CRASH = 6, "CSH", "Player needs to be crash-saved"
+    SITEOK = 7, "SITEOK", "Player has been site-cleared"
+    NOSHOUT = 8, "MUTED", "Player not allowed to shout/goss"
+    NOTITLE = 9, "NOTITLE", "Player not allowed to set title"
+    DELETED = 10, "DELETED", "Player deleted - space reusable"
+    LOADROOM = 11, "LOADRM", "Player uses nonstandard loadroom"
+    NOWIZLIST = 12, "NO_WIZL", "Player shouldn't be on wizlist"
+    NODELETE = 13, "NO_DEL", "Player shouldn't be deleted"
+    INVSTART = 14, "INVST", "Player should enter game wizinvis"
+    CRYO = 15, "CRYO", "Player is cryo-saved (purge prog)"
+    NOTDEADYET = 16, "DEAD", "(R) Player being extracted."
+    AGEMID_G = 17, "MID_AGE_POS", "Player has had pos of middle age"
+    AGEMID_B = 18, "MID_AGE_NEG", "Player has had neg of middle age"
+    AGEOLD_G = 19, "OLD_AGE_POS", "Player has had pos of old age"
+    AGEOLD_B = 20, "OLD_AGE_NEG", "Player has had neg of old age"
+    AGEVEN_G = 21, "VEN_AGE_POS", "Player has had pos of venerable age"
+    AGEVEN_B = 22, "VEN_AGE_NEG", "Player has had neg of venerable age"
+    OLDAGE = 23, "RIP_OLD_AGE", "Player is dead of old age"
+    RARM = 24, "RARM", "Player has a right arm"
+    LARM = 25, "LARM", "Player has a left arm"
+    RLEG = 26, "RLEG", "Player has a right leg"
+    LLEG = 27, "LLEG", "Player has a left leg"
+    HEAD = 28, "HEAD", "Player has a head"
+    STAIL = 29, "STAIL", "Player has a saiyan tail"
+    TAIL = 30, "TAIL", "Player has a non-saiyan tail"
+    PILOTING = 31, "PILOTING", "Player is sitting in the pilots chair"
+    SKILLP = 32, "CCONLY", "Player made a good choice in CC"
+    SPAR = 33, "Spar", "Player is in a spar stance"
+    CHARGE = 34, "Charging", "Player is charging"
+    TRANS1 = 35, "Trans1", "Transformation 1"
+    TRANS2 = 36, "Trans2", "Transformation 2"
+    TRANS3 = 37, "Trans3", "Transformation 3"
+    TRANS4 = 38, "Trans4", "Transformation 4"
+    TRANS5 = 39, "Trans5", "Transformation 5"
+    TRANS6 = 40, "Trans6", "Transformation 6"
+    ABSORB = 41, "Absorb", "Absorb model"
+    REPAIR = 42, "Repair", "Repair model"
+    SENSEM = 43, "Powsen", "Sense-Powersense model"
+    POWERUP = 44, "POWERUP", "Powering Up"
+    KNOCKED = 45, "KO", "Knocked OUT"
+    CRARM = 46, "CRARM", "Cybernetic Right Arm"
+    CLARM = 47, "CLARM", "Cybernetic Left Arm"
+    CRLEG = 48, "CRLEG", "Cybernetic Right Leg"
+    CLLEG = 49, "CLLEG", "Cybernetic Left Leg"
+    FPSSJ = 50, "FPSSJ", "Full Power Super Saiyan"
+    IMMORTAL = 51, "IMMORTALITY", "The player is immortal"
+    EYEC = 52, "EYECLOSED", "The player has their eyes closed"
+    DISGUISED = 53, "DISGUISED", "The player is disguised"
+    BANDAGED = 54, "BANDAGE", "THe player has been bandaged"
+    PR = 55, "PR", "Has had their potential released"
+    HEALT = 56, "HEALT", "Is inside a healing tank"
+    FURY = 57, "FURY", "Is in fury mode"
+    POSE = 58, "POSE", "Ginyu Pose Effect - NO LONGER USED"
+    OOZARU = 59, "OOZARU", ""
+    ABSORBED = 60, "ABSORBED", ""
+    MULTP = 61, "MULTP", ""
+    PDEATH = 62, "PDEATH", ""
+    THANDW = 63, "THANDW", ""
+    SELFD = 64, "SELFD", ""
+    SELFD2 = 65, "SELFD2", ""
+    SPIRAL = 66, "SPIRAL", ""
+    BIOGR = 67, "BIOGR", ""
+    LSSJ = 68, "LSSJ", ""
+    REPLEARN = 69, "RLEARN", ""
+    FORGET = 70, "FORGET", ""
+    TRANSMISSION = 71, "TRANSMISSION", ""
+    FISHING = 72, "FISHING", ""
+    GOOP = 73, "GOOCHUNKS", ""
+    MULTIHIT = 74, "MULTIHIT", ""
+    AURALIGHT = 75, "AURALIGHT", ""
+    RDISPLAY = 76, "RDISPLAY", ""
+    STOLEN = 77, "ROBBED", ""
+    TAILHIDE = 78, "TAILH", "Hides tail for S & HB"
+    NOGROW = 79, "NOGROW", "Halt Growth for S & HB"

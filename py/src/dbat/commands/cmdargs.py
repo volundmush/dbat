@@ -20,7 +20,7 @@ from dbat.registry import id_list
 from dbat.systems.search import get_char_vis, get_obj_in_list_vis, get_player_vis
 
 if TYPE_CHECKING:
-    from dbat.consts import find_flag
+    from dbat.consts import FindFlag
     from dbat.structs import GameWorld, char_data, obj_data
     from dbat.systems.search import search_target
 
@@ -62,11 +62,11 @@ def find_inside(g: GameWorld, ch: char_data, word: search_target, container: obj
     return _found(get_obj_in_list_vis(g, ch, word, obj_get_contains(container)), why)
 
 
-def find_char(g: GameWorld, ch: char_data, word: search_target, where: find_flag, why: str) -> char_data | Rejected:
+def find_char(g: GameWorld, ch: char_data, word: search_target, where: FindFlag, why: str) -> char_data | Rejected:
     """Someone ch can see, where find_flag.char_room or find_flag.char_world says."""
     return _found(get_char_vis(g, ch, word, where), why)
 
 
-def find_player(g: GameWorld, ch: char_data, word: search_target, where: find_flag, why: str) -> char_data | Rejected:
+def find_player(g: GameWorld, ch: char_data, word: search_target, where: FindFlag, why: str) -> char_data | Rejected:
     """A player ch can see, where find_flag.char_room or find_flag.char_world says."""
     return _found(get_player_vis(g, ch, word, where), why)

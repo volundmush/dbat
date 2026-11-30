@@ -37,9 +37,9 @@ from dbat.consts import (
     RACE_YARDRATIAN,
     SEX_NEUTRAL,
     SIZE_UNDEFINED,
+    ExtraFlag,
+    PlayerFlag,
     act_to,
-    extra_flag,
-    player_flag,
 )
 from dbat.entities.accessors import (
     char_get_absorbs,
@@ -168,17 +168,17 @@ def get_size(ch: char_data) -> int:
 
 
 _TRANS_FLAGS = (
-    player_flag.trans1,
-    player_flag.trans2,
-    player_flag.trans3,
-    player_flag.trans4,
-    player_flag.trans5,
-    player_flag.trans6,
+    PlayerFlag.TRANS1,
+    PlayerFlag.TRANS2,
+    PlayerFlag.TRANS3,
+    PlayerFlag.TRANS4,
+    PlayerFlag.TRANS5,
+    PlayerFlag.TRANS6,
 )
 
 
-def _plr_flagged(ch: char_data, flag: player_flag) -> bool:
-    return not char_is_npc(ch) and ch.player_specials is not None and ch.player_specials.player_flags.test(flag)
+def _plr_flagged(ch: char_data, flag: PlayerFlag) -> bool:
+    return not char_is_npc(ch) and ch.player_specials is not None and flag in ch.player_specials.player_flags
 
 
 def race_current_trans_tier(ch: char_data) -> int:
@@ -188,14 +188,14 @@ def race_current_trans_tier(ch: char_data) -> int:
     return 0
 
 
-hoshi_birth = transform_bonus(bonus=0, mult=2, drain=0, flag=player_flag.trans1)
-hoshi_life = transform_bonus(bonus=0, mult=3, drain=0, flag=player_flag.trans2)
+hoshi_birth = transform_bonus(bonus=0, mult=2, drain=0, flag=PlayerFlag.TRANS1)
+hoshi_life = transform_bonus(bonus=0, mult=3, drain=0, flag=PlayerFlag.TRANS2)
 
 # Transformation bonuses, indexed by tier (1-6); entry 0 is unused. Missing tiers are zeroed.
 MAX_TRANS_TIER = 6
 
 
-def _table(*rows: tuple[int, float, float, player_flag]) -> list[transform_bonus]:
+def _table(*rows: tuple[int, float, float, PlayerFlag]) -> list[transform_bonus]:
     """A race's forms, by tier: entry 0 and those past the rows given are all zeroes."""
     out = [transform_bonus() for _ in range(MAX_TRANS_TIER + 1)]
     for tier, (bonus, mult, drain, flag) in enumerate(rows, 1):
@@ -204,97 +204,97 @@ def _table(*rows: tuple[int, float, float, player_flag]) -> list[transform_bonus
 
 
 human_trans_bonus = _table(
-    (1000000, 2.0, 0.1, player_flag.trans1),
-    (12000000, 3.0, 0.2, player_flag.trans2),
-    (50000000, 4.0, 0.2, player_flag.trans3),
-    (270000000, 4.5, 0.2, player_flag.trans4),
+    (1000000, 2.0, 0.1, PlayerFlag.TRANS1),
+    (12000000, 3.0, 0.2, PlayerFlag.TRANS2),
+    (50000000, 4.0, 0.2, PlayerFlag.TRANS3),
+    (270000000, 4.5, 0.2, PlayerFlag.TRANS4),
 )
 
 saiyan_trans_bonus = _table(
-    (800000, 2.0, 0.1, player_flag.trans1),
-    (20000000, 3.0, 0.2, player_flag.trans2),
-    (80000000, 4.0, 0.2, player_flag.trans3),
-    (182000000, 5.5, 0.2, player_flag.trans4),
+    (800000, 2.0, 0.1, PlayerFlag.TRANS1),
+    (20000000, 3.0, 0.2, PlayerFlag.TRANS2),
+    (80000000, 4.0, 0.2, PlayerFlag.TRANS3),
+    (182000000, 5.5, 0.2, PlayerFlag.TRANS4),
 )
 
 namekian_trans_bonus = _table(
-    (200000, 2.0, 0.1, player_flag.trans1),
-    (4000000, 3.0, 0.2, player_flag.trans2),
-    (65000000, 4.0, 0.2, player_flag.trans3),
-    (230000000, 4.5, 0.2, player_flag.trans4),
+    (200000, 2.0, 0.1, PlayerFlag.TRANS1),
+    (4000000, 3.0, 0.2, PlayerFlag.TRANS2),
+    (65000000, 4.0, 0.2, PlayerFlag.TRANS3),
+    (230000000, 4.5, 0.2, PlayerFlag.TRANS4),
 )
 
 konatsu_trans_bonus = _table(
-    (1000000, 2.0, 0.1, player_flag.trans1),
-    (56000000, 4.0, 0.2, player_flag.trans2),
-    (290000000, 5.0, 0.2, player_flag.trans3),
+    (1000000, 2.0, 0.1, PlayerFlag.TRANS1),
+    (56000000, 4.0, 0.2, PlayerFlag.TRANS2),
+    (290000000, 5.0, 0.2, PlayerFlag.TRANS3),
 )
 
 icer_trans_bonus = _table(
-    (400000, 2.0, 0.1, player_flag.trans1),
-    (7000000, 3.0, 0.2, player_flag.trans2),
-    (45000000, 4.0, 0.2, player_flag.trans3),
-    (200000000, 5.0, 0.2, player_flag.trans4),
+    (400000, 2.0, 0.1, PlayerFlag.TRANS1),
+    (7000000, 3.0, 0.2, PlayerFlag.TRANS2),
+    (45000000, 4.0, 0.2, PlayerFlag.TRANS3),
+    (200000000, 5.0, 0.2, PlayerFlag.TRANS4),
 )
 
 saiyan_trans_bonus_legendary = _table(
-    (800000, 2.0, 0.1, player_flag.trans1),
-    (185000000, 5.5, 0.0, player_flag.trans2),
+    (800000, 2.0, 0.1, PlayerFlag.TRANS1),
+    (185000000, 5.5, 0.0, PlayerFlag.TRANS2),
 )
 
 truffle_trans_bonus = _table(
-    (1300000, 3.0, 0.1, player_flag.trans1),
-    (80000000, 4.0, 0.2, player_flag.trans2),
-    (300000000, 5.0, 0.2, player_flag.trans3),
+    (1300000, 3.0, 0.1, PlayerFlag.TRANS1),
+    (80000000, 4.0, 0.2, PlayerFlag.TRANS2),
+    (300000000, 5.0, 0.2, PlayerFlag.TRANS3),
 )
 
 kai_trans_bonus = _table(
-    (1100000, 3.0, 0.1, player_flag.trans1),
-    (115000000, 4.0, 0.2, player_flag.trans2),
-    (270000000, 5.0, 0.2, player_flag.trans3),
+    (1100000, 3.0, 0.1, PlayerFlag.TRANS1),
+    (115000000, 4.0, 0.2, PlayerFlag.TRANS2),
+    (270000000, 5.0, 0.2, PlayerFlag.TRANS3),
 )
 
 halfbreed_trans_bonus = _table(
-    (900000, 2.0, 0.1, player_flag.trans1),
-    (16500000, 4.0, 0.2, player_flag.trans2),
-    (240000000, 5.0, 0.2, player_flag.trans3),
+    (900000, 2.0, 0.1, PlayerFlag.TRANS1),
+    (16500000, 4.0, 0.2, PlayerFlag.TRANS2),
+    (240000000, 5.0, 0.2, PlayerFlag.TRANS3),
 )
 
 mutant_trans_bonus = _table(
-    (100000, 2.0, 0.1, player_flag.trans1),
-    (8500000, 3.0, 0.2, player_flag.trans2),
-    (80000000, 4.0, 0.2, player_flag.trans3),
+    (100000, 2.0, 0.1, PlayerFlag.TRANS1),
+    (8500000, 3.0, 0.2, PlayerFlag.TRANS2),
+    (80000000, 4.0, 0.2, PlayerFlag.TRANS3),
 )
 
 majin_trans_bonus = _table(
-    (1250000, 2.0, 0.0, player_flag.trans1),
-    (15000000, 3.0, 0.0, player_flag.trans2),
-    (340000000, 4.5, 0.0, player_flag.trans3),
+    (1250000, 2.0, 0.0, PlayerFlag.TRANS1),
+    (15000000, 3.0, 0.0, PlayerFlag.TRANS2),
+    (340000000, 4.5, 0.0, PlayerFlag.TRANS3),
 )
 
 bio_trans_bonus = _table(
-    (1000000, 2.0, 0.0, player_flag.trans1),
-    (8000000, 3.0, 0.0, player_flag.trans2),
-    (70000000, 3.5, 0.0, player_flag.trans3),
-    (400000000, 4.0, 0.0, player_flag.trans4),
+    (1000000, 2.0, 0.0, PlayerFlag.TRANS1),
+    (8000000, 3.0, 0.0, PlayerFlag.TRANS2),
+    (70000000, 3.5, 0.0, PlayerFlag.TRANS3),
+    (400000000, 4.0, 0.0, PlayerFlag.TRANS4),
 )
 
 android_trans_bonus_sense = _table(
-    (12500000, 1.0, 0.0, player_flag.trans1),
-    (50000000, 1.0, 0.0, player_flag.trans2),
-    (312000000, 1.0, 0.0, player_flag.trans3),
-    (2500000000, 1.0, 0.0, player_flag.trans4),
-    (5000000000, 1.0, 0.0, player_flag.trans5),
-    (10000000000, 1.0, 0.0, player_flag.trans6),
+    (12500000, 1.0, 0.0, PlayerFlag.TRANS1),
+    (50000000, 1.0, 0.0, PlayerFlag.TRANS2),
+    (312000000, 1.0, 0.0, PlayerFlag.TRANS3),
+    (2500000000, 1.0, 0.0, PlayerFlag.TRANS4),
+    (5000000000, 1.0, 0.0, PlayerFlag.TRANS5),
+    (10000000000, 1.0, 0.0, PlayerFlag.TRANS6),
 )
 
 android_trans_bonus = _table(
-    (5000000, 1.0, 0.0, player_flag.trans1),
-    (20000000, 1.0, 0.0, player_flag.trans2),
-    (125000000, 1.0, 0.0, player_flag.trans3),
-    (1000000000, 1.0, 0.0, player_flag.trans4),
-    (2500000000, 1.0, 0.0, player_flag.trans5),
-    (5000000000, 1.0, 0.0, player_flag.trans6),
+    (5000000, 1.0, 0.0, PlayerFlag.TRANS1),
+    (20000000, 1.0, 0.0, PlayerFlag.TRANS2),
+    (125000000, 1.0, 0.0, PlayerFlag.TRANS3),
+    (1000000000, 1.0, 0.0, PlayerFlag.TRANS4),
+    (2500000000, 1.0, 0.0, PlayerFlag.TRANS5),
+    (5000000000, 1.0, 0.0, PlayerFlag.TRANS6),
 )
 
 
@@ -302,9 +302,9 @@ def race_trans_table(ch: char_data) -> list[transform_bonus]:
     """The race's forms by tier; none for a race without them."""
     race = ch.race
     if race == RACE_ANDROID:
-        return android_trans_bonus_sense if _plr_flagged(ch, player_flag.sensem) else android_trans_bonus
+        return android_trans_bonus_sense if _plr_flagged(ch, PlayerFlag.SENSEM) else android_trans_bonus
     if race == RACE_SAIYAN:
-        return saiyan_trans_bonus_legendary if _plr_flagged(ch, player_flag.lssj) else saiyan_trans_bonus
+        return saiyan_trans_bonus_legendary if _plr_flagged(ch, PlayerFlag.LSSJ) else saiyan_trans_bonus
     return _TRANS_TABLES.get(race, [])
 
 
@@ -324,7 +324,7 @@ _TRANS_TABLES = {
 
 def race_current_form(g: GameWorld, ch: char_data) -> transform_bonus:
     """The form ch is in: its bonus, multiplier and drain."""
-    if _plr_flagged(ch, player_flag.oozaru):
+    if _plr_flagged(ch, PlayerFlag.OOZARU):
         return oozaru_form
     if char_is_hoshijin(ch):
         if ch.starphase == 1:  # birth phase
@@ -352,21 +352,21 @@ def invalid_race(ch: char_data, obj: obj_data) -> bool:
     """Whether obj is barred to ch's race, by its anti- and only- flags (never for an immortal)."""
     if ch.admlevel >= ADMLVL_IMMORT:
         return False
-    if obj.extra_flags.test(extra_flag.anti_human) and char_is_human(ch):
+    if ExtraFlag.ANTI_HUMAN in obj.extra_flags and char_is_human(ch):
         return True
-    if obj.extra_flags.test(extra_flag.anti_saiyan) and char_is_saiyan(ch):
+    if ExtraFlag.ANTI_SAIYAN in obj.extra_flags and char_is_saiyan(ch):
         return True
-    if obj.extra_flags.test(extra_flag.anti_icer) and char_is_icer(ch):
+    if ExtraFlag.ANTI_ICER in obj.extra_flags and char_is_icer(ch):
         return True
-    if obj.extra_flags.test(extra_flag.anti_konatsu) and char_is_konatsu(ch):
+    if ExtraFlag.ANTI_KONATSU in obj.extra_flags and char_is_konatsu(ch):
         return True
-    if obj.extra_flags.test(extra_flag.only_human) and not char_is_human(ch):
+    if ExtraFlag.ONLY_HUMAN in obj.extra_flags and not char_is_human(ch):
         return True
-    if obj.extra_flags.test(extra_flag.only_icer) and not char_is_icer(ch):
+    if ExtraFlag.ONLY_ICER in obj.extra_flags and not char_is_icer(ch):
         return True
-    if obj.extra_flags.test(extra_flag.only_saiyan) and not char_is_saiyan(ch):
+    if ExtraFlag.ONLY_SAIYAN in obj.extra_flags and not char_is_saiyan(ch):
         return True
-    return obj.extra_flags.test(extra_flag.only_konatsu) and not char_is_konatsu(ch)
+    return ExtraFlag.ONLY_KONATSU in obj.extra_flags and not char_is_konatsu(ch)
 
 
 # Each race's body parts, by wear position: 0 for a part it hasn't got (races.cpp)
@@ -435,7 +435,7 @@ def race_soft_cap_table(ch: char_data) -> tuple[int, ...]:
     if ch.race in (c.RACE_DEMON, c.RACE_KANASSAN):
         return _SOFT_CAP_DEMON
     if ch.race == c.RACE_ANDROID:
-        return _SOFT_CAP_FIXED if _plr_flagged(ch, player_flag.absorb) else _SOFT_CAP_VARIABLE
+        return _SOFT_CAP_FIXED if _plr_flagged(ch, PlayerFlag.ABSORB) else _SOFT_CAP_VARIABLE
     if ch.race in (c.RACE_BIO, c.RACE_MAJIN):
         return _SOFT_CAP_VARIABLE
     return _SOFT_CAP_FIXED
@@ -447,7 +447,7 @@ def race_soft_cap_type(ch: char_data) -> int:
     if ch.race in (c.RACE_BIO, c.RACE_MAJIN):
         return SOFTCAP_VARIABLE
     if ch.race == c.RACE_ANDROID:
-        return SOFTCAP_FIXED if _plr_flagged(ch, player_flag.absorb) else SOFTCAP_VARIABLE
+        return SOFTCAP_FIXED if _plr_flagged(ch, PlayerFlag.ABSORB) else SOFTCAP_VARIABLE
     return SOFTCAP_FIXED
 
 
@@ -488,7 +488,7 @@ def wield_type(chsize: int, weap: obj_data) -> int:
     from dbat.util.log import mud_log
 
     if weap.type_flag != c.ITEM_WEAPON:
-        return c.WIELD_TWOHAND if weap.extra_flags.test(c.extra_flag.two_handed) else c.WIELD_ONEHAND
+        return c.WIELD_TWOHAND if c.ExtraFlag.TWO_HANDED in weap.extra_flags else c.WIELD_ONEHAND
     if chsize > weap.size:
         return c.WIELD_LIGHT
     if chsize >= weap.size - 1:
@@ -553,7 +553,7 @@ def race_has_noisy_transformations(r: int) -> bool:
 def race_check_can_transform(g: GameWorld, ch: char_data) -> bool:
     """Whether ch can transform just now (not as an oozaru, nor in kaioken), telling them why not."""
     # No point checking for Saiyan/Halfbreed because it's just as expensive to check for the Oozaru flag.
-    if _plr_flagged(ch, player_flag.oozaru):
+    if _plr_flagged(ch, PlayerFlag.OOZARU):
         send_to_char(g, ch, "You are the great Oozaru right now and can't transform!\r\n")
         return False
     if ch.kaioken > 0:
@@ -562,7 +562,7 @@ def race_check_can_transform(g: GameWorld, ch: char_data) -> bool:
     return True
 
 
-def race_flag_to_tier(flag: player_flag | None) -> int:
+def race_flag_to_tier(flag: PlayerFlag | None) -> int:
     """The tier a form's flag stands for; 0 for none."""
     if flag is None or flag not in _TRANS_FLAGS:
         return 0
@@ -572,7 +572,7 @@ def race_flag_to_tier(flag: player_flag | None) -> int:
 def _race_max_transform_tier(ch: char_data) -> int:
     race = ch.race
     if race == RACE_SAIYAN:
-        return 2 if _plr_flagged(ch, player_flag.lssj) else 4
+        return 2 if _plr_flagged(ch, PlayerFlag.LSSJ) else 4
     if race in (RACE_HUMAN, RACE_ICER, RACE_NAMEK, RACE_BIO):
         return 4
     if race in (RACE_TRUFFLE, RACE_MUTANT, RACE_HALFBREED, RACE_MAJIN, RACE_KAI, RACE_KONATSU):
@@ -699,7 +699,7 @@ def race_display_forms(g: GameWorld, ch: char_data) -> None:
         )
         send_to_char(g, ch, "@b------------------------------------------------@n\r\n")
     elif _sw1 == RACE_SAIYAN:
-        if char_plr_flagged(ch, player_flag.lssj):
+        if char_plr_flagged(ch, PlayerFlag.LSSJ):
             send_to_char(g, ch, "                @YSuper @CSaiyan@n\r\n")
             send_to_char(g, ch, "@b-------------------------------------------------@n\r\n")
             send_to_char(
@@ -1410,7 +1410,7 @@ def race_echo_transform(g: GameWorld, ch: char_data, tier: int) -> None:
             )
             return
         elif _sw7 == 2:
-            if char_plr_flagged(ch, player_flag.lssj):
+            if char_plr_flagged(ch, PlayerFlag.LSSJ):
                 act(
                     g,
                     "@WYou roar and then stand at your full height. You flex every muscle in your body as you feel your strength grow! Your eyes begin to glow @wwhite@W with energy, your hair turns @Ygold@W, and at the same time a @wbright @Yg@yo@Yl@yd@Ye@yn@W aura flashes up around your body! You release your @YL@ye@Dg@We@wn@Yd@ya@Dr@Yy@W power upon the universe!@n",
@@ -1818,7 +1818,7 @@ def race_echo_revert(g: GameWorld, ch: char_data, tier: int) -> None:
             act(g, "@w$n@w reverts from @CSuper @cSaiyan @GThird@w.@n", True, ch, None, None, act_target(act_to.room))
             return
         elif _sw3 == 2:
-            if char_plr_flagged(ch, player_flag.lssj):
+            if char_plr_flagged(ch, PlayerFlag.LSSJ):
                 act(
                     g,
                     "@wYou revert from your @YLegendary @CSuper Saiyan@w form.@n",

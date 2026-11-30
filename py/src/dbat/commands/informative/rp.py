@@ -23,12 +23,12 @@ from dbat.consts import (
     SECT_INSIDE,
     SHOW_OBJ_ACTION,
     SKILL_MIMIC,
+    AffFlag,
+    ExtraFlag,
+    FindFlag,
+    RoomFlag,
     act_to,
-    aff_flag,
-    extra_flag,
-    find_flag,
     pc_race_types,
-    room_flag,
 )
 from dbat.db.fileop import player_path
 from dbat.db.players.accounts import readUserIndex
@@ -234,7 +234,7 @@ def do_kyodaika(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
         send_to_char(g, ch, "You are not a namek!\r\n")
         return
 
-    if not is_affected(ch, aff_flag.kyodaika):
+    if not is_affected(ch, AffFlag.KYODAIKA):
         act(
             g,
             "@GYou growl as your body grows to ten times its normal size!@n",
@@ -254,12 +254,12 @@ def do_kyodaika(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
             act_target(act_to.room),
         )
         send_to_char(g, ch, "@cStrength@D: @C+5\r\n@cSpeed@D: @c-2@n\r\n")
-        assign_affect(g, ch, aff_flag.kyodaika, 0, -1, 5, 0, 0, 0, 0, -2)
+        assign_affect(g, ch, AffFlag.KYODAIKA, 0, -1, 5, 0, 0, 0, 0, -2)
     else:
         act(g, "@GYou growl as your body shrinks to its normal size!@n", True, ch, None, None, act_target(act_to.actor))
         act(g, "@g$n@G growls as $s body shrinks to its normal size!@n", True, ch, None, None, act_target(act_to.room))
         send_to_char(g, ch, "@cStrength@D: @C-5\r\n@cSpeed@D: @c+2@n\r\n")
-        remove_affect(g, ch, aff_flag.kyodaika)
+        remove_affect(g, ch, AffFlag.KYODAIKA)
     save_char(g, ch)
 
 
@@ -300,7 +300,7 @@ def _card_case(g: GameWorld, ch: char_data) -> obj_data | Rejected:
 
 
 def _is_card(obj: obj_data) -> bool:
-    return obj_extra_flagged(obj, extra_flag.anti_hierophant)
+    return obj_extra_flagged(obj, ExtraFlag.ANTI_HIEROPHANT)
 
 
 @ported("do_draw")
@@ -409,8 +409,8 @@ def do_post(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     if obj_get_type_flag(obj) != ITEM_NOTE:
         send_to_char(g, ch, "You can only post notepaper.\r\n")
         return
-    if room_flagged(g, char_get_in_room(ch), room_flag.garden1) or room_flagged(
-        g, char_get_in_room(ch), room_flag.garden2
+    if room_flagged(g, char_get_in_room(ch), RoomFlag.GARDEN1) or room_flagged(
+        g, char_get_in_room(ch), RoomFlag.GARDEN2
     ):
         send_to_char(g, ch, "You can not post on things in a garden.\r\n")
         return
@@ -567,7 +567,7 @@ def do_showoff(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     obj = find_carried(g, ch, search_target(arg), "You don't seem to have that.\r\n")
     if reject(obj, g, ch):
         return
-    vict = find_player(g, ch, search_target(arg2), find_flag.char_room, "There is no such person around.\r\n")
+    vict = find_player(g, ch, search_target(arg2), FindFlag.CHAR_ROOM, "There is no such person around.\r\n")
     if reject(vict, g, ch):
         return
     from dbat.commands.informative.show import show_obj_to_char  # show reads the intros here
@@ -681,7 +681,7 @@ def do_intro(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         send_to_char(g, ch, "Illegal character. No symbols.\r\n")
         return
 
-    vict = find_player(g, ch, search_target(arg), find_flag.char_room, "There is no such person.\r\n")
+    vict = find_player(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "There is no such person.\r\n")
     if reject(vict, g, ch):
         return
     if vict is ch:

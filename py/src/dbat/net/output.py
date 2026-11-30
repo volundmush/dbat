@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from dbat.consts import CON_PLAYING, LARGE_BUFSIZE, MAX_SOCK_BUF, SMALL_BUFSIZE, pref_flag
+from dbat.consts import CON_PLAYING, LARGE_BUFSIZE, MAX_SOCK_BUF, SMALL_BUFSIZE, PrefFlag
 from dbat.entities.character_utils import char_is_npc, char_prf_flagged
 from dbat.io.files import encode
 from dbat.net.colour import colourize
@@ -23,7 +23,7 @@ def space(out: output_buffer) -> int:
 def _color_on(g: GameWorld, ch: char_data) -> bool:
     """COLOR_ON(): a player with the color preference."""
     ps = ch.player_specials
-    return ps is not None and ps.pref.test(pref_flag.color)
+    return ps is not None and PrefFlag.COLOR in ps.pref
 
 
 def write_to_output(g: GameWorld, t: descriptor_data, text: str) -> int:
@@ -107,7 +107,7 @@ def process_output(g: GameWorld, t: descriptor_data) -> int:
         t.connected == CON_PLAYING
         and ch is not None
         and not char_is_npc(ch)
-        and not char_prf_flagged(g, ch, pref_flag.compact)
+        and not char_prf_flagged(g, ch, PrefFlag.COMPACT)
     ):
         packet += "\r\n"
 

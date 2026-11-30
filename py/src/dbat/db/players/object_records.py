@@ -134,7 +134,7 @@ def read_object_records(
             obj_set_value(temp, i, t[i + 1])
         for i in range(4):  # quirk: a house file's fourth flags word is its third again
             word = f[2 if kind == record_kind.house and i == 3 else i]
-            temp.extra_flags.set_word(i, ascii_flags(word, 0, "asciiflag_conv"))
+            temp.extra_flags = temp.extra_flags.with_word(i, ascii_flags(word, 0, "asciiflag_conv"))
         for i in range(8, 16):
             obj_set_value(temp, i, t[i + 5])
         if kind == record_kind.house:
@@ -160,7 +160,7 @@ def read_object_records(
                 raise in_.fail(f"{file_kind} object #{nr}: expected its type, wear flags, weight and costs")
             obj_set_type_flag(temp, t[0])
             for i in range(4):
-                temp.wear_flags.set_word(i, t[i + 1])
+                temp.wear_flags = temp.wear_flags.with_word(i, t[i + 1])
             obj_set_weight(temp, t[5])
             obj_set_cost(temp, t[6])
             if kind == record_kind.house:  # quirk: a rented object's cost per day is its prototype's

@@ -15,8 +15,8 @@ from dbat.consts import (
     SKILL_KOUSENGAN,
     SKILL_PSYBLAST,
     SKILL_SBC,
+    AffFlag,
     act_to,
-    aff_flag,
 )
 from dbat.entities.accessors import char_get_bonuses, char_get_charge, char_get_in_room, char_set_charge, char_set_wait
 from dbat.entities.character_utils import (
@@ -49,7 +49,7 @@ def honoo_flames(s: ki_shot, hitspot: int) -> int:
         s.dmg = int(s.dmg - s.dmg * 0.4)
     elif char_get_bonuses(nn(s.vict), BONUS_FIREPRONE):
         s.dmg = int(s.dmg + s.dmg * 0.4)
-    char_aff_set(nn(s.vict), aff_flag.ashed, True)
+    char_aff_set(nn(s.vict), AffFlag.ASHED, True)
     return hitspot
 
 
@@ -72,7 +72,7 @@ def honoo_paid(s: ki_shot, how: ki_outcome) -> None:
         honoo_evaporate(s)
     elif how == ki_outcome.hit:
         honoo_evaporate(s)
-        char_aff_set(nn(s.vict), aff_flag.ashed, False)
+        char_aff_set(nn(s.vict), AffFlag.ASHED, False)
 
 
 def honoo_finish(s: ki_shot, how: ki_outcome) -> None:
@@ -101,13 +101,13 @@ def psychic_blast_mind(s: ki_shot) -> None:
             char_set_charge(vict, 0)
         send_to_char(g, vict, "@RYou lose some of your charged ki!@n\r\n")
     if (
-        not char_aff_flagged(vict, aff_flag.shocked)
+        not char_aff_flagged(vict, AffFlag.SHOCKED)
         and rand_number(g, 1, 4) == 4
-        and not char_aff_flagged(vict, aff_flag.sanctuary)
+        and not char_aff_flagged(vict, AffFlag.SANCTUARY)
     ):
         act(g, "@MYour mind has been shocked!@n", True, vict, None, None, act_target(act_to.actor))
         act(g, "@M$n@m's mind has been shocked!@n", True, vict, None, None, act_target(act_to.room))
-        char_aff_set(vict, aff_flag.shocked, True)
+        char_aff_set(vict, AffFlag.SHOCKED, True)
 
 
 def sure_shot(s: ki_shot, prob: int) -> int:
@@ -116,19 +116,19 @@ def sure_shot(s: ki_shot, prob: int) -> int:
 
 
 def kousengan_sanctuary(s: ki_shot) -> None:
-    if char_aff_flagged(nn(s.vict), aff_flag.sanctuary):
+    if char_aff_flagged(nn(s.vict), AffFlag.SANCTUARY):
         s.dmg = int(s.dmg * calc_critical(s.g, s.ch, 1))
 
 
 def kousengan_burn(s: ki_shot) -> None:
     if (
-        not char_aff_flagged(nn(s.vict), aff_flag.burned)
+        not char_aff_flagged(nn(s.vict), AffFlag.BURNED)
         and rand_number(s.g, 1, 4) == 3
         and not char_is_demon(nn(s.vict))
     ):
         send_to_char(s.g, nn(s.vict), "@RYou are burned by the attack!@n\r\n")
         send_to_char(s.g, s.ch, "@RThey are burned by the attack!@n\r\n")
-        char_aff_set(nn(s.vict), aff_flag.burned, True)
+        char_aff_set(nn(s.vict), AffFlag.BURNED, True)
 
 
 def deathbeam_life_force(s: ki_shot) -> None:

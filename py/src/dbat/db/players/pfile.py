@@ -12,7 +12,6 @@ from __future__ import annotations
 import copy
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
 
 from dbat.consts import (
     ADMLVL_GOD,
@@ -80,9 +79,11 @@ from dbat.consts import (
     POS_STANDING,
     SKILL_TABLE_SIZE,
     THIRST,
-    aff_flag,
-    pindex_flag,
-    player_flag,
+    AdminFlag,
+    AffFlag,
+    PindexFlag,
+    PlayerFlag,
+    PrefFlag,
 )
 from dbat.db.fileop import player_path
 from dbat.db.players.index import get_ptable_by_name, save_player_index
@@ -348,7 +349,7 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.game_world import game_now
 from dbat.entities.relocate import equip_char, unequip_char
-from dbat.flag_set import flag_from_index, flag_set
+from dbat.flags import GameFlag
 from dbat.io.load_error import load_error
 from dbat.io.reader import ascii_flags, c_atol, c_atoll, fields, text_reader
 from dbat.io.writer import text_writer
@@ -384,16 +385,15 @@ class pfile_reader:
         """sscanf("%lld"): 0 if there is no number."""
         return fields(self.value).number64(0)
 
-    def flags(self, set_: flag_set[Any]) -> None:
-        """Four flags words, into set_ (in place: the C++ assigns the set it's given)."""
+    def flags[E: GameFlag](self, family: type[E]) -> E:
+        """Four flags words, as the family's flags (a word the line lacks is the last line's: quirk)."""
         f = fields(self.value)
         for i in range(4):
             before = f.count
             self.flag_words[i] = f.word(self.flag_words[i], 127)
             if f.count == before:
                 break
-        for i in range(4):
-            set_.set_word(i, ascii_flags(self.flag_words[i], 0, "asciiflag_conv"))
+        return family.from_words([ascii_flags(self.flag_words[i], 0, "asciiflag_conv") for i in range(4)])
 
     def current_and_max(self) -> int:
         """ "Hit : <current>/<max>" and the like: the max, or 0 if the line doesn't have both."""
@@ -432,9 +432,37 @@ class pfile_writer:
         if s:
             self.text(tag, s)
 
-    def flags(self, tag: str, set_: flag_set[Any]) -> None:
-        w = set_.words()
+    def flags(self, tag: str, value: GameFlag) -> None:
+        w = value.words()
         self.out.write(f"{tag}: {flag_letters(w[0])} {flag_letters(w[1])} {flag_letters(w[2])} {flag_letters(w[3])}\n")
+
+
+def _read_affects(r: pfile_reader) -> None:
+    r.ch.affected_by = r.flags(AffFlag)
+
+
+def _read_admin_flags(r: pfile_reader) -> None:
+    r.ch.admflags = r.flags(AdminFlag)
+
+
+def _read_player_flags(r: pfile_reader) -> None:
+    """A PC's player flags, from the line (an NPC's are lost, logged, as char_get_player_flags() reads them)."""
+    from dbat.entities.accessors import ps_of
+
+    ps = ps_of(r.g, r.ch, "player_flags")
+    flags = r.flags(PlayerFlag)
+    if ps is not None:
+        ps.player_flags = flags
+
+
+def _read_pref(r: pfile_reader) -> None:
+    """A PC's preferences, from the line (an NPC's are lost, logged, as char_get_pref() reads them)."""
+    from dbat.entities.accessors import ps_of
+
+    ps = ps_of(r.g, r.ch, "pref")
+    flags = r.flags(PrefFlag)
+    if ps is not None:
+        ps.pref = flags
 
 
 def kill_ems(s: str) -> str:
@@ -490,13 +518,13 @@ def read_affects(r: pfile_reader) -> None:
                 break
         num = n[0]
         if num != 0:
-            bit = flag_from_index(aff_flag, n[4])  # a number past the affects isn't loaded
+            bit = AffFlag.from_bit(n[4])  # a number past the affects isn't loaded
             af = affected_type(
                 type=n[0],
                 duration=n[1],
                 modifier=n[2],
                 location=n[3],
-                bitvector=bit if bit is not None else aff_flag.dontuse,
+                bitvector=bit if bit is not None else AffFlag.DONTUSE,
                 specific=affect_checked_specific(n[3], n[5]),
             )
             if bit is not None and affect_is_loadable(af):
@@ -572,7 +600,7 @@ def _write_Affs(w: pfile_writer, t: str) -> None:
     for saved in w.affects:
         if saved.type:
             w.out.write(
-                f"{saved.type:d} {saved.duration:d} {saved.modifier:d} {saved.location:d} {int(saved.bitvector):d} "
+                f"{saved.type:d} {saved.duration:d} {saved.modifier:d} {saved.location:d} {saved.bitvector.bit:d} "
                 f"{saved.specific:d}\n"
             )
     w.out.write("0 0 0 0 0 0\n")
@@ -732,14 +760,16 @@ PFILE_TAGS: tuple[pfile_tag, ...] = (
     ),
     pfile_tag(
         "Act ",
-        lambda r: r.flags(char_get_player_flags(r.g, r.ch)),
+        lambda r: _read_player_flags(r),
         lambda w, t: w.flags(t, char_get_player_flags(w.g, w.ch)),
     ),
     pfile_tag(
-        "Aff ", lambda r: r.flags(char_get_affected_by(r.ch)), lambda w, t: w.flags(t, char_get_affected_by(w.ch))
+        "Aff ",
+        lambda r: _read_affects(r),
+        lambda w, t: w.flags(t, char_get_affected_by(w.ch)),
     ),
-    pfile_tag("Pref", lambda r: r.flags(char_get_pref(r.g, r.ch)), lambda w, t: w.flags(t, char_get_pref(w.g, w.ch))),
-    pfile_tag("AdmF", lambda r: r.flags(char_get_admflags(r.ch)), lambda w, t: w.flags(t, char_get_admflags(w.ch))),
+    pfile_tag("Pref", lambda r: _read_pref(r), lambda w, t: w.flags(t, char_get_pref(w.g, w.ch))),
+    pfile_tag("AdmF", lambda r: _read_admin_flags(r), lambda w, t: w.flags(t, char_get_admflags(w.ch))),
     pfile_tag(
         "Wimp",
         lambda r: char_set_wimp_level(r.g, r.ch, r.as_int()),
@@ -1304,10 +1334,10 @@ def load_char(g: GameWorld, name: str, ch: char_data) -> int:
     char_set_radar3(ch, PFDEF_RADAR3)
     char_set_droom(ch, PFDEF_DROOM)
     char_set_alignment(ch, PFDEF_ALIGNMENT)
-    ch.affected_by = flag_set(aff_flag)  # PFDEF_AFFFLAGS is 0
+    ch.affected_by = AffFlag(0)  # PFDEF_AFFFLAGS is 0
     for flags in (char_get_player_flags(g, ch), char_get_pref(g, ch), ch.admflags):
         for w in range(4):
-            flags.set_word(w, 0)
+            flags = flags.with_word(w, 0)
     char_set_load_room(g, ch, PFDEF_LOADROOM)
     char_set_invis_level(g, ch, PFDEF_INVISLEV)
     char_set_freeze_level(g, ch, PFDEF_FREEZELEV)
@@ -1423,7 +1453,7 @@ def save_char(g: GameWorld, ch: char_data) -> None:
         if i < len(ch.affected):
             tmp_aff.append(copy.copy(ch.affected[i]))
         else:
-            tmp_aff.append(affected_type(bitvector=aff_flag.dontuse))  # type 0: not used
+            tmp_aff.append(affected_type(bitvector=AffFlag.DONTUSE))  # type 0: not used
 
     save_char_vars(g, ch)
 
@@ -1466,13 +1496,13 @@ def save_char(g: GameWorld, ch: char_data) -> None:
     if p.played != char_get_lastpl(ch):
         save_index = True
         p.played = char_get_lastpl(ch)
-    old_flags = p.flags.copy()
-    p.flags.set(pindex_flag.deleted, char_plr_flagged(ch, player_flag.deleted))
-    p.flags.set(
-        pindex_flag.nodelete, char_plr_flagged(ch, player_flag.nodelete) or char_plr_flagged(ch, player_flag.cryo)
+    old_flags = p.flags
+    p.flags = p.flags.with_flag(PindexFlag.DELETED, char_plr_flagged(ch, PlayerFlag.DELETED))
+    p.flags = p.flags.with_flag(
+        PindexFlag.NODELETE, char_plr_flagged(ch, PlayerFlag.NODELETE) or char_plr_flagged(ch, PlayerFlag.CRYO)
     )
-    p.flags.set(
-        pindex_flag.nowizlist, char_plr_flagged(ch, player_flag.frozen) or char_plr_flagged(ch, player_flag.nowizlist)
+    p.flags = p.flags.with_flag(
+        PindexFlag.NOWIZLIST, char_plr_flagged(ch, PlayerFlag.FROZEN) or char_plr_flagged(ch, PlayerFlag.NOWIZLIST)
     )
     if p.flags != old_flags or save_index:
         save_player_index(g)

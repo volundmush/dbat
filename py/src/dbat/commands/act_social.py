@@ -65,7 +65,7 @@ def _find_action(g: GameWorld, cmd: int) -> int:
 
 @ported("do_action")
 def do_action(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    from dbat.consts import act_to, find_flag
+    from dbat.consts import FindFlag, act_to
     from dbat.entities.room_utils import room_of
     from dbat.net.messages import act, act_target
     from dbat.systems.search import get_char_vis, get_obj_in_list_vis, search_target
@@ -90,7 +90,7 @@ def do_action(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
         arg = ""
 
     t = search_target(arg)
-    vict = get_char_vis(g, ch, t, find_flag.char_room)
+    vict = get_char_vis(g, ch, t, FindFlag.CHAR_ROOM)
     if vict is None:
         if action.char_obj_found:
             t.number = None
@@ -146,7 +146,7 @@ _SEXED_INSULTS = (
 @ported("do_insult")
 def do_insult(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     """No command calls this any more: insult is out of the command table."""
-    from dbat.consts import SEX_MALE, act_to, find_flag
+    from dbat.consts import SEX_MALE, FindFlag, act_to
     from dbat.net.messages import act, act_target
     from dbat.systems.search import get_char_vis, search_target
     from dbat.util.rng import rand_number
@@ -155,7 +155,7 @@ def do_insult(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     if not arg:
         send_to_char(g, ch, "I'm sure you don't want to insult *everybody*...\r\n")
         return
-    victim = get_char_vis(g, ch, search_target(arg), find_flag.char_room)
+    victim = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)
     if victim is None:
         send_to_char(g, ch, "Can't hear you!\r\n")
         return
@@ -172,7 +172,7 @@ def do_insult(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 
 @ported("do_gmote")
 def do_gmote(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    from dbat.consts import act_to, find_flag, room_flag
+    from dbat.consts import FindFlag, RoomFlag, act_to
     from dbat.entities.character_utils import char_get_user
     from dbat.entities.room_utils import room_flagged
     from dbat.net.messages import act, act_target
@@ -196,7 +196,7 @@ def do_gmote(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
                          argument)  # fmt: skip
         act(g, out, False, ch, None, vict, act_target(act_to.gmote))
         return
-    if room_flagged(g, ch.in_room, room_flag.soundproof):
+    if room_flagged(g, ch.in_room, RoomFlag.SOUNDPROOF):
         send_to_char(g, ch, "The walls seem to absorb your actions.\r\n")
         return
     action = g.soc_mess_list[act_nr]
@@ -208,7 +208,7 @@ def do_gmote(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
             return
         seen = _message_text(action.others_no_arg)
     else:
-        vict = get_char_vis(g, ch, search_target(arg), find_flag.char_world)
+        vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_WORLD)
         if vict is None:
             send_to_char(g, ch, "{}\r\n", _message_text(action.not_found))
             return

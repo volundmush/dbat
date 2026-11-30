@@ -88,9 +88,14 @@ from dbat.consts import (
     VAL_WEAPON_DAMTYPE,
     VAL_WEAPON_SKILL,
     WLD_TRIGGER,
+    AffFlag,
+    FindFlag,
+    MobFlag,
+    PindexFlag,
+    RoomFlag,
+    WearFlag,
     abbr_dirs,
     admin_level_names,
-    aff_flag,
     apply_types,
     armor_type,
     connected_types,
@@ -98,19 +103,14 @@ from dbat.consts import (
     dirs,
     drinks,
     equipment_types,
-    find_flag,
     genders,
     item_types,
     material_names,
-    mob_flag,
-    pindex_flag,
     position_types,
-    room_flag,
     sector_types,
     size_names,
     unused_spellname,
     weapon_type,
-    wear_flag,
 )
 from dbat.db.house import hcontrol_list_houses
 from dbat.db.objsave import Crash_listrent
@@ -266,7 +266,6 @@ from dbat.entities.room_utils import (
     room_of,
 )
 from dbat.entities.world_audit import world_audit
-from dbat.flag_set import flag_count, flag_mask_names, flag_name, flag_names
 from dbat.io.reader import scan_ints, scan_range
 from dbat.name_table import type_name
 from dbat.olc.genzon import find_zone_by_thing
@@ -367,7 +366,7 @@ def do_finddoor(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
         obj = obj_proto_of(g, vnum)
     else:
         _, _, obj = generic_find(
-            g, arg, find_flag.obj_inv | find_flag.obj_room | find_flag.obj_world | find_flag.obj_equip, ch
+            g, arg, FindFlag.OBJ_INV | FindFlag.OBJ_ROOM | FindFlag.OBJ_WORLD | FindFlag.OBJ_EQUIP, ch
         )
         if obj is None:
             send_to_char(g, ch, "What key do you want to find a door for?\r\n")
@@ -497,7 +496,7 @@ def _do_stat_room(g: GameWorld, ch: char_data) -> None:
                  nn(rm.zone).number.value, rm.number.value, raw_or_none(char_get_in_room(ch)),
                  rm.number.value + ROOM_ID_BASE, buf2)  # fmt: skip
 
-    buf2 = flag_names(rm.room_flags)
+    buf2 = rm.room_flags.label_list() or "None "
     send_to_char(g, ch, "Room Damage: {:d}, Room Effect: {:d}\r\n", rm.dmg, rm.geffect)
     send_to_char(g, ch, "SpecProc: {}, Flags: {}\r\n", "None" if rm.func is None else "Exists", buf2)
 
@@ -548,7 +547,7 @@ def _do_stat_room(g: GameWorld, ch: char_data) -> None:
 
         buf1 = " @cNONE@n" if ex.to_room is None else str_format("@c{:>5d}@n", raw_or_none(ex.to_room))
 
-        buf2 = flag_mask_names(ex.exit_info)
+        buf2 = ex.exit_info.mask_label_list() or "None "
 
         send_to_char(g, ch, "Exit @c{:<5}@n:  To: [{}], Key: [{:>5d}], Keywrd: {}, Type: {}\r\n  DC Lock: [{:>2d}], DC Hide: [{:>2d}], DC Skill: [{:>4}], DC Move: [{:>2d}]\r\n{}",
                      dirs[i], buf1, raw_or_none(ex.key), (exit_keyword(ex) or "None"), buf2,
@@ -596,13 +595,13 @@ def _do_stat_object(g: GameWorld, ch: char_data, j: obj_data) -> None:
             send_to_char(g, ch, " [@g{}@n]", desc.keyword)
         send_to_char(g, ch, "\r\n")
 
-    buf = flag_names(j.wear_flags)
+    buf = j.wear_flags.label_list() or "None "
     send_to_char(g, ch, "Can be worn on: {}\r\n", buf)
 
-    buf = flag_names(j.bitvector)
+    buf = j.bitvector.label_list() or "None "
     send_to_char(g, ch, "Set char bits : {}\r\n", buf)
 
-    buf = flag_names(j.extra_flags)
+    buf = j.extra_flags.label_list() or "None "
     send_to_char(g, ch, "Extra flags   : {}\r\n", buf)
 
     send_to_char(g, ch, "Weight: {:d}, Value: {:d}, Cost/day: {:d}, Timer: {:d}, Min Level: {:d}\r\n",
@@ -667,7 +666,7 @@ def _do_stat_object(g: GameWorld, ch: char_data, j: obj_data) -> None:
             obj_get_value(j, VAL_TRAP_HITPOINTS),
         )
     elif t == ITEM_CONTAINER:
-        buf = flag_mask_names(obj_container_flags(j))
+        buf = obj_container_flags(j).mask_label_list() or "None "
         send_to_char(g, ch, "Weight capacity: {:d}, Lock Type: {}, Key Num: {:d}, Corpse: {}\r\n",
                      obj_get_value(j, VAL_CONTAINER_CAPACITY), buf, obj_get_value(j, VAL_CONTAINER_KEY),
                      _yesno(obj_get_value(j, VAL_CONTAINER_CORPSE)))  # fmt: skip
@@ -830,15 +829,15 @@ def _do_stat_character(g: GameWorld, ch: char_data, k: char_data) -> None:
     if char_is_npc(k):
         buf = type_name(position_types, char_get_mob_specials_default_pos(k))
         send_to_char(g, ch, ", Default position: {}\r\n", buf)
-        buf = flag_names(char_get_mob_flags(k))
+        buf = char_get_mob_flags(k).label_list() or "None "
         send_to_char(g, ch, "NPC flags: @c{}@n\r\n", buf)
     else:
         send_to_char(g, ch, ", Idle Timer (in tics) [{:d}]\r\n", char_get_timer(k))
 
-        buf = flag_names(char_get_player_flags(g, k))
+        buf = char_get_player_flags(g, k).label_list() or "None "
         send_to_char(g, ch, "PLR: @c{}@n\r\n", buf)
 
-        buf = flag_names(char_get_pref(g, k))
+        buf = char_get_pref(g, k).label_list() or "None "
         send_to_char(g, ch, "PRF: @g{}@n\r\n", buf)
 
     if char_is_mob(g, k):
@@ -900,7 +899,7 @@ def _do_stat_character(g: GameWorld, ch: char_data, k: char_data) -> None:
         send_to_char(g, ch, "Is on: {}@n\r\n", obj_get_short_description(chair))
 
     # Showing the bitvector
-    buf = flag_names(char_get_affected_by(k))
+    buf = char_get_affected_by(k).label_list() or "None "
     send_to_char(g, ch, "AFF: @y{}@n\r\n", buf)
 
     # Routine to show what spells a char is affected by
@@ -910,11 +909,11 @@ def _do_stat_character(g: GameWorld, ch: char_data, k: char_data) -> None:
         if aff.modifier:
             send_to_char(g, ch, "{:+d} to {}", aff.modifier, apply_types[aff.location])
 
-        if aff.bitvector != aff_flag.dontuse:
+        if aff.bitvector != AffFlag.DONTUSE:
             if aff.modifier:
                 send_to_char(g, ch, ", ")
 
-            buf = flag_name(aff.bitvector)
+            buf = AffFlag.labels()[aff.bitvector.bit]
             send_to_char(g, ch, "sets {}", buf)
         send_to_char(g, ch, "\r\n")
 
@@ -951,7 +950,7 @@ def _do_stat_character(g: GameWorld, ch: char_data, k: char_data) -> None:
 def do_varstat(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
-    vict = get_char_vis(g, ch, search_target(arg), find_flag.char_world)
+    vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_WORLD)
     if vict is None:
         send_to_char(g, ch, "That player is not in the game.\r\n")
         return
@@ -977,7 +976,7 @@ def _stat_mob(g: GameWorld, ch: char_data, name: str) -> None:
     if not name:
         send_to_char(g, ch, "Stats on which mobile?\r\n")
         return
-    found = find_char(g, ch, search_target(name), find_flag.char_world, "No such mobile around.\r\n")
+    found = find_char(g, ch, search_target(name), FindFlag.CHAR_WORLD, "No such mobile around.\r\n")
     if not reject(found, g, ch):
         assert isinstance(found, char_data)
         _do_stat_character(g, ch, found)
@@ -987,7 +986,7 @@ def _stat_player(g: GameWorld, ch: char_data, name: str) -> None:
     if not name:
         send_to_char(g, ch, "Stats on which player?\r\n")
         return
-    found = find_player(g, ch, search_target(name), find_flag.char_world, "No such player around.\r\n")
+    found = find_player(g, ch, search_target(name), FindFlag.CHAR_WORLD, "No such player around.\r\n")
     if not reject(found, g, ch):
         assert isinstance(found, char_data)
         _do_stat_character(g, ch, found)
@@ -1005,7 +1004,7 @@ def _stat_file(g: GameWorld, ch: char_data, name: str) -> None:
     if not name:
         send_to_char(g, ch, "Stats on which player?\r\n")
         return
-    victim = get_player_vis(g, ch, search_target(name), find_flag.char_world)
+    victim = get_player_vis(g, ch, search_target(name), FindFlag.CHAR_WORLD)
     if victim is not None:
         _do_stat_character(g, ch, victim)
         return
@@ -1053,11 +1052,11 @@ def _stat_anything(g: GameWorld, ch: char_data, name: str) -> None:
         obj := get_obj_in_list_vis(g, ch, t, char_get_inventory(ch))
     ) is not None:
         _do_stat_object(g, ch, obj)
-    elif (victim := get_char_vis(g, ch, t, find_flag.char_room)) is not None:
+    elif (victim := get_char_vis(g, ch, t, FindFlag.CHAR_ROOM)) is not None:
         _do_stat_character(g, ch, victim)
     elif (obj := get_obj_in_list_vis(g, ch, t, room_contents_slot(g, char_get_in_room(ch)) or id_list())) is not None:
         _do_stat_object(g, ch, obj)
-    elif (victim := get_char_vis(g, ch, t, find_flag.char_world)) is not None:
+    elif (victim := get_char_vis(g, ch, t, FindFlag.CHAR_WORLD)) is not None:
         _do_stat_character(g, ch, victim)
     elif (obj := get_obj_vis(g, ch, t)) is not None:
         _do_stat_object(g, ch, obj)
@@ -1271,7 +1270,7 @@ def _show_errors(g: GameWorld, ch: char_data, value: str) -> None:
     send_to_char(g, ch, buf)
 
 
-def _show_flagged_rooms(title: str, flag: room_flag) -> Callable[[GameWorld, char_data, str], None]:
+def _show_flagged_rooms(title: str, flag: RoomFlag) -> Callable[[GameWorld, char_data, str], None]:
     def show(g: GameWorld, ch: char_data, value: str) -> None:
         buf = title
         count = 0
@@ -1351,10 +1350,10 @@ def _show_affects(unit: str) -> Callable[[GameWorld, char_data, str], None]:
                 text += str_format("SPL: ({:>3d}{}) @c{:<21}@n ", aff.duration + 1, unit, skill_name(g, aff.type))
                 if aff.modifier:
                     text += str_format("{:+d} to {}", aff.modifier, apply_types[aff.location])
-                if aff.bitvector != aff_flag.dontuse:
+                if aff.bitvector != AffFlag.DONTUSE:
                     if aff.modifier:
                         text += ", "
-                    text += str_format("sets {}", flag_name(aff.bitvector))
+                    text += str_format("sets {}", AffFlag.labels()[aff.bitvector.bit])
                 text += "\r\n"
         send_to_char(g, ch, text)
 
@@ -1369,8 +1368,8 @@ _SHOW_FIELDS: tuple[tuple[str, int, Callable[[GameWorld, char_data, str], None] 
     ("rent", ADMLVL_GRGOD, _show_rent),
     ("stats", ADMLVL_IMMORT, _show_stats),
     ("errors", ADMLVL_IMPL, _show_errors),
-    ("death", ADMLVL_GOD, _show_flagged_rooms("Death Traps\r\n-----------\r\n", room_flag.death)),
-    ("godrooms", ADMLVL_IMMORT, _show_flagged_rooms("Godrooms\r\n--------------------------\r\n", room_flag.godroom)),
+    ("death", ADMLVL_GOD, _show_flagged_rooms("Death Traps\r\n-----------\r\n", RoomFlag.DEATH)),
+    ("godrooms", ADMLVL_IMMORT, _show_flagged_rooms("Godrooms\r\n--------------------------\r\n", RoomFlag.GODROOM)),
     ("shops", ADMLVL_IMMORT, show_shops),
     ("houses", ADMLVL_GOD, _show_houses),
     ("snoop", ADMLVL_GRGOD, _show_snoop),
@@ -1465,7 +1464,7 @@ def do_plist(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
     for i in range(g.top_of_p_table + 1):
         p = g.player_table[i]
-        if p.flags.test(pindex_flag.deleted):
+        if PindexFlag.DELETED in p.flags:
             buf += str_format("[{:>3d}] <DELETED> --Will be removed next boot.\r\n", p.id)
             continue
 
@@ -1519,14 +1518,14 @@ def _obj_avg_dam(obj: obj_data) -> float:
 
 
 # Armor class limits: the wear flag, the max. AC allowed for this body part, and a phrase for the error message
-_TOTAL_WEAR_CHECKS = flag_count(wear_flag) - 2  # minus Wield and Take
+_TOTAL_WEAR_CHECKS = WearFlag.count() - 2  # minus Wield and Take
 _ZARMOR = (
-    (wear_flag.finger, 10, "Ring"), (wear_flag.neck, 10, "Necklace"), (wear_flag.body, 10, "Body armor"),
-    (wear_flag.head, 10, "Head gear"), (wear_flag.legs, 10, "Legwear"), (wear_flag.feet, 10, "Footwear"),
-    (wear_flag.hands, 10, "Glove"), (wear_flag.arms, 10, "Armwear"), (wear_flag.shield, 10, "Shield"),
-    (wear_flag.about, 10, "Cloak"), (wear_flag.waist, 10, "Belt"), (wear_flag.wrist, 10, "Wristwear"),
-    (wear_flag.hold, 10, "Held item"), (wear_flag.pack, 10, "Backpack item"), (wear_flag.ear, 10, "Earring item"),
-    (wear_flag.sh, 10, "Shoulder item"), (wear_flag.eye, 10, "Eye item"),
+    (WearFlag.FINGER, 10, "Ring"), (WearFlag.NECK, 10, "Necklace"), (WearFlag.BODY, 10, "Body armor"),
+    (WearFlag.HEAD, 10, "Head gear"), (WearFlag.LEGS, 10, "Legwear"), (WearFlag.FEET, 10, "Footwear"),
+    (WearFlag.HANDS, 10, "Glove"), (WearFlag.ARMS, 10, "Armwear"), (WearFlag.SHIELD, 10, "Shield"),
+    (WearFlag.ABOUT, 10, "Cloak"), (WearFlag.WAIST, 10, "Belt"), (WearFlag.WRIST, 10, "Wristwear"),
+    (WearFlag.HOLD, 10, "Held item"), (WearFlag.PACK, 10, "Backpack item"), (WearFlag.EAR, 10, "Earring item"),
+    (WearFlag.SH, 10, "Shoulder item"), (WearFlag.EYE, 10, "Eye item"),
 )  # fmt: skip
 
 # Applies limits, by apply (in their order): min. allowed value, max. allowed value (-99 to ignore it), and a phrase
@@ -1626,7 +1625,7 @@ def do_zcheck(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
                 )
 
             # quirk: reads MEMORY (AGGR_GOOD | AGGR_EVIL | AGGR_NEUTRAL, 9 | 8 | 10), meant any of them
-            if char_mob_flagged(mob, mob_flag.aggressive) and char_mob_flagged(mob, mob_flag.memory):
+            if char_mob_flagged(mob, MobFlag.AGGRESSIVE) and char_mob_flagged(mob, MobFlag.MEMORY):
                 found = True
                 buf += "- Both aggresive and agressive to align.\r\n"
 
@@ -1639,14 +1638,14 @@ def do_zcheck(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
                 buf += str_format("- Has {:d} experience (limit: {:d})\r\n", char_get_exp(mob), _max_exp_allowed(mob))
             # quirk: reads aff_flag::tamed alone, meant aff_flag::group, aff_flag::charm or aff_flag::poison: their
             # numbers or-ed as bits, 9 | 22 | 12 is 31
-            if char_aff_flagged(mob, aff_flag.tamed):
+            if char_aff_flagged(mob, AffFlag.TAMED):
                 found = True
                 buf += str_format("- Has illegal affection bits set ({} {} {})\r\n",
-                                  "GROUP" if char_aff_flagged(mob, aff_flag.group) else "",
-                                  "CHARM" if char_aff_flagged(mob, aff_flag.charm) else "",
-                                  "POISON" if char_aff_flagged(mob, aff_flag.poison) else "")  # fmt: skip
+                                  "GROUP" if char_aff_flagged(mob, AffFlag.GROUP) else "",
+                                  "CHARM" if char_aff_flagged(mob, AffFlag.CHARM) else "",
+                                  "POISON" if char_aff_flagged(mob, AffFlag.POISON) else "")  # fmt: skip
 
-            if char_mob_flagged(mob, mob_flag.spec):
+            if char_mob_flagged(mob, MobFlag.SPEC):
                 found = True
                 buf += "- SPEC flag needs to be removed.\r\n"
 
@@ -1687,7 +1686,7 @@ def do_zcheck(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
                         found = True
                         buf += str_format("- Has AC {:d} ({} limit is {:d})\r\n", ac, message, ac_allowed)
 
-            if not obj_wear_flagged(obj, wear_flag.take):
+            if not obj_wear_flagged(obj, WearFlag.TAKE):
                 if obj.cost or (obj.weight and obj.type_flag != ITEM_FOUNTAIN) or obj.cost_per_day:
                     found = True
                     buf += str_format("- is NO_TAKE, but has cost ({:d}) weight ({:d}) or rent ({:d}) set.\r\n",
@@ -1797,13 +1796,13 @@ def do_zcheck(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 
             # quirk: reads room_flag::bfs_mark alone, meant any of the five: the flags' numbers were or-ed as if they
             # were bits, and 11 | 12 | 13 | 14 | 15 is 15
-            if room_flagged(g, i, room_flag.bfs_mark):
+            if room_flagged(g, i, RoomFlag.BFS_MARK):
                 buf += str_format("- Has illegal affection bits set ({} {} {} {} {})\r\n",
-                                  "ATRIUM" if room_flagged(g, i, room_flag.atrium) else "",
-                                  "HOUSE" if room_flagged(g, i, room_flag.house) else "",
-                                  "HCRSH" if room_flagged(g, i, room_flag.house_crash) else "",
-                                  "OLC" if room_flagged(g, i, room_flag.olc) else "",
-                                  "*" if room_flagged(g, i, room_flag.bfs_mark) else "")  # fmt: skip
+                                  "ATRIUM" if room_flagged(g, i, RoomFlag.ATRIUM) else "",
+                                  "HOUSE" if room_flagged(g, i, RoomFlag.HOUSE) else "",
+                                  "HCRSH" if room_flagged(g, i, RoomFlag.HOUSE_CRASH) else "",
+                                  "OLC" if room_flagged(g, i, RoomFlag.OLC) else "",
+                                  "*" if room_flagged(g, i, RoomFlag.BFS_MARK) else "")  # fmt: skip
 
             rm = nn(room_of(g, i))
             description = rm.description

@@ -4,7 +4,7 @@ who sense a power, and scouters picking one up."""
 from __future__ import annotations
 
 from dbat.commands.informative.rp import readIntro
-from dbat.consts import CON_PLAYING, SKILL_SENSE, WEAR_EYE, extra_flag, player_flag, room_flag
+from dbat.consts import CON_PLAYING, SKILL_SENSE, WEAR_EYE, ExtraFlag, PlayerFlag, RoomFlag
 from dbat.entities.accessors import char_get_admlevel, char_get_alignment, char_get_equipment, char_get_invis_level
 from dbat.entities.character_utils import (
     char_get_skill,
@@ -54,7 +54,7 @@ def fly_zone(g: GameWorld, zone: zone_data, messg: str, ch: char_data) -> None:
             and room_get_zone(g, tch.in_room) is zone
             and tch is not ch
         ):
-            if char_plr_flagged(tch, player_flag.disguised):
+            if char_plr_flagged(tch, PlayerFlag.DISGUISED):
                 write_to_output(g, i, str_format("A disguised figure {}", messg))
             else:
                 write_to_output(
@@ -119,7 +119,7 @@ def send_to_sense(g: GameWorld, type_: int, messg: str, ch: char_data) -> None:
             continue
         if (room_get_zone(g, ch.in_room) is not room_get_zone(g, tch.in_room) and type_ == 0) or not char_is_awake(tch):
             continue
-        if room_flagged(g, ch.in_room, room_flag.ship):
+        if room_flagged(g, ch.in_room, RoomFlag.SHIP):
             continue
         if obj is not None and type_ == 0:
             continue
@@ -168,18 +168,18 @@ def send_to_sense(g: GameWorld, type_: int, messg: str, ch: char_data) -> None:
 
 # The planets a scouter's signal doesn't leave: one on any of them is unseen from off it
 _PLANET_FLAGS = (
-    room_flag.earth,
+    RoomFlag.EARTH,
     None,
-    room_flag.frigid,
-    room_flag.namek,
-    room_flag.al,
-    room_flag.vegeta,
-    room_flag.konack,
-    room_flag.neo,
-    room_flag.yardrat,
-    room_flag.kanassa,
-    room_flag.arlia,
-    room_flag.aether,
+    RoomFlag.FRIGID,
+    RoomFlag.NAMEK,
+    RoomFlag.AL,
+    RoomFlag.VEGETA,
+    RoomFlag.KONACK,
+    RoomFlag.NEO,
+    RoomFlag.YARDRAT,
+    RoomFlag.KANASSA,
+    RoomFlag.ARLIA,
+    RoomFlag.AETHER,
 )  # None: zenith
 
 
@@ -197,9 +197,9 @@ def _hidden_power(g: GameWorld, obj: obj_data, ch: char_data) -> bool:
     """Whether ch's power is past what the scouter can read."""
     pl = getCurPL(g, ch)
     return (
-        (obj_extra_flagged(obj, extra_flag.bscouter) and pl >= 150000)
-        or (obj_extra_flagged(obj, extra_flag.mscouter) and pl >= 5000000)
-        or (obj_extra_flagged(obj, extra_flag.ascouter) and pl >= 15000000)
+        (obj_extra_flagged(obj, ExtraFlag.BSCOUTER) and pl >= 150000)
+        or (obj_extra_flagged(obj, ExtraFlag.MSCOUTER) and pl >= 5000000)
+        or (obj_extra_flagged(obj, ExtraFlag.ASCOUTER) and pl >= 15000000)
     )
 
 
@@ -218,7 +218,7 @@ def send_to_scouter(g: GameWorld, messg: str, ch: char_data, num: int, type_: in
             continue
         if (room_get_zone(g, ch.in_room) is not room_get_zone(g, tch.in_room) and type_ == 0) or not char_is_awake(tch):
             continue
-        if room_flagged(g, ch.in_room, room_flag.ship):
+        if room_flagged(g, ch.in_room, RoomFlag.SHIP):
             continue
         if char_get_invis_level(g, ch) > char_get_admlevel(tch):
             continue
@@ -264,8 +264,8 @@ def send_to_scouter(g: GameWorld, messg: str, ch: char_data, num: int, type_: in
 
 # The planets whose people feel a powerup on their own planet
 _QUAKE_PLANETS = (
-    room_flag.earth, room_flag.vegeta, None, room_flag.namek, room_flag.konack, room_flag.yardrat, room_flag.frigid,
-    room_flag.kanassa, room_flag.arlia, room_flag.aether,
+    RoomFlag.EARTH, RoomFlag.VEGETA, None, RoomFlag.NAMEK, RoomFlag.KONACK, RoomFlag.YARDRAT, RoomFlag.FRIGID,
+    RoomFlag.KANASSA, RoomFlag.ARLIA, RoomFlag.AETHER,
 )  # fmt: skip
 
 

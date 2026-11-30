@@ -53,7 +53,7 @@ from dbat.consts import (
     NUM_WEARS,
     SECS_PER_MUD_YEAR,
     SKILL_TABLE_SIZE,
-    aff_flag,
+    AffFlag,
 )
 from dbat.entities.accessors import (
     char_affects,
@@ -74,7 +74,6 @@ from dbat.entities.character_utils import (
     char_set_skills_mod,
     char_unlink_from_affect_list,
 )
-from dbat.flag_set import flag_count, flag_set
 from dbat.structs import GameWorld, affected_type, char_data
 from dbat.util.log import mud_log
 
@@ -186,27 +185,25 @@ def affect_is_loadable(af: affected_type) -> bool:
     max_loaded_modifier = 100000000  # far past any real one, and too small to overflow a stat
     return (
         0 <= af.type < SKILL_TABLE_SIZE
-        and int(af.bitvector) < flag_count(aff_flag)
+        and af.bitvector.bit < AffFlag.count()
         and 0 <= af.location <= APPLY_ALL_STATS
         and abs(af.modifier) <= max_loaded_modifier
     )
 
 
-def affect_modify(g: GameWorld, ch: char_data, loc: int, mod: int, spec: int, bitv: aff_flag, add: bool) -> None:
-    if bitv != aff_flag.infravision or not char_is_android(ch):
+def affect_modify(g: GameWorld, ch: char_data, loc: int, mod: int, spec: int, bitv: AffFlag, add: bool) -> None:
+    if bitv != AffFlag.INFRAVISION or not char_is_android(ch):
         char_aff_set(ch, bitv, add)
     if not add:
         mod = -mod
     aff_apply_modify(g, ch, loc, mod, spec, "affect_modify")
 
 
-def affect_modify_ar(
-    g: GameWorld, ch: char_data, loc: int, mod: int, spec: int, bitv: flag_set[aff_flag], add: bool
-) -> None:
+def affect_modify_ar(g: GameWorld, ch: char_data, loc: int, mod: int, spec: int, bitv: AffFlag, add: bool) -> None:
     """An object's affect: every bit the object sets, those past the affects too, as the file had them."""
     for n in range(FLAG_BITS):
-        if bitv.test_bit(n) and (n != int(aff_flag.infravision) or not char_is_android(ch)):
-            ch.affected_by.set_bit(n, add)
+        if bitv.has_bit(n) and (n != AffFlag.INFRAVISION.bit or not char_is_android(ch)):
+            ch.affected_by = ch.affected_by.with_bit(n, add)
     if not add:
         mod = -mod
     aff_apply_modify(g, ch, loc, mod, spec, "affect_modify_ar")

@@ -79,13 +79,13 @@ from dbat.consts import (
     SKLEARN_CANT,
     SKLEARN_CLASS,
     SKLEARN_CROSSCLASS,
+    AffFlag,
+    FindFlag,
+    SkillFlag,
+    SkillKind,
+    TradeFlag,
     act_to,
-    aff_flag,
-    find_flag,
     sensei_style,
-    skill_flag,
-    skill_kind,
-    trade_flag,
 )
 from dbat.db.players.pfile import save_char
 from dbat.entities.accessors import (
@@ -179,10 +179,9 @@ from dbat.entities.character_utils import (
     mob_proto_of,
     send_to_char,
 )
-from dbat.flag_set import flag_from_index
 from dbat.net.accounts import save_account
 from dbat.net.messages import act, act_target
-from dbat.structs import GameWorld, char_data, flag_set, guild_data, guild_vnum, zone_data
+from dbat.structs import GameWorld, char_data, guild_data, guild_vnum, zone_data
 from dbat.systems.class_ import highest_skill_value, level_exp
 from dbat.systems.feats import feat_is_available
 from dbat.systems.local_limits import gain_exp, gain_level
@@ -272,13 +271,13 @@ def _calculate_skill_cost(g: GameWorld, ch: char_data, skill: int) -> int:
     """The practice sessions a step in the skill costs: by its tier and how well it is known."""
     flags = g.spell_info[skill].flags
     base = char_get_skills_base(ch, skill)
-    if flags.test(skill_flag.tier2):
+    if SkillFlag.TIER2 in flags:
         cost = 8
-    elif flags.test(skill_flag.tier3):
+    elif SkillFlag.TIER3 in flags:
         cost = 15
-    elif flags.test(skill_flag.tier4):
+    elif SkillFlag.TIER4 in flags:
         cost = 200 if base == 0 else 25
-    elif flags.test(skill_flag.tier5):
+    elif SkillFlag.TIER5 in flags:
         cost = 300 if base == 0 else 40
     else:
         cost = 4
@@ -361,7 +360,7 @@ def do_teach(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if not arg:
         send_to_char(g, ch, "What skill are you wanting to teach?\r\n")
         return
-    skill = find_skill_num(g, arg, flag_set(skill_kind, [skill_kind.skill]))
+    skill = find_skill_num(g, arg, SkillKind.SKILL)
     if skill < 0 or skill >= SKILL_TABLE_SIZE:
         send_to_char(g, ch, "@MThat is not a valid skill!@n\r\n")
         return
@@ -373,7 +372,7 @@ def do_teach(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         send_to_char(g, ch, "@wWho are you wanting to teach @C{}@w to?@n\r\n", g.spell_info[skill].name)
         send_to_char(g, ch, "@wSyntax: teach (skill) (target)@n\r\n")
         return
-    vict = get_char_vis(g, ch, search_target(arg2), find_flag.char_room)
+    vict = get_char_vis(g, ch, search_target(arg2), FindFlag.CHAR_ROOM)
     if vict is None:
         send_to_char(g, ch, "@wTeach who?@n\r\n")
         send_to_char(g, ch, "@wSyntax: teach (skill) (target)@n\r\n")
@@ -443,7 +442,7 @@ def do_teach(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         send_to_char(g, vict, "@GYour teacher taught you the lesson so well that it cost you nothing!@n\r\n")
 
 
-def print_skills_by_type(g: GameWorld, ch: char_data, sktype: flag_set[skill_kind], argument: str) -> str:
+def print_skills_by_type(g: GameWorld, ch: char_data, sktype: SkillKind, argument: str) -> str:
     """The skills (or languages) of that kind ch knows, those named by part, or known at least so well."""
     buf = ""
     count = 0
@@ -460,11 +459,11 @@ def print_skills_by_type(g: GameWorld, ch: char_data, sktype: flag_set[skill_kin
                 known = 0
         if known == 0:
             continue
-        if t.test(skill_kind.lang):
+        if SkillKind.LANG in t:
             buf += str_format(
                 "{:<20}  ({})\r\n", g.spell_info[i].name, "known" if char_get_skills_base(ch, i) else "unknown"
             )
-        elif t.test(skill_kind.skill):
+        elif SkillKind.SKILL in t:
             mod = char_get_skills_mod(ch, i)
             buf2 = str_format(" (base {:d} + bonus {:d})", char_get_skills_base(ch, i), mod) if mod else ""
             count += 1
@@ -489,13 +488,13 @@ def list_skills(g: GameWorld, ch: char_data, arg: str) -> None:
     points = char_get_practice_points(g, ch)
     buf2 = str_format("You have {:d} practice session{} remaining.\r\n", points, "" if points == 1 else "s")
     buf2 += "\r\nYou know the following skills:     @CKnown@D/@cPrac. Max@n\r\n@w-------------------------------------------------------@n\r\n"
-    buf2 += print_skills_by_type(g, ch, flag_set(skill_kind, [skill_kind.skill]), arg)
+    buf2 += print_skills_by_type(g, ch, SkillKind.SKILL, arg)
     buf2 += str_format("\r\n@DSkill Slots@W: @M{:d}@W/@m{:d}", slot_count(ch), char_get_skill_slots(ch))
     send_to_char(g, ch, buf2)
 
 
-def _trade_flagged(guild: guild_data, flag: trade_flag) -> bool:
-    return guild.with_who.test(flag)
+def _trade_flagged(guild: guild_data, flag: TradeFlag) -> bool:
+    return flag in guild.with_who
 
 
 def _tell(g: GameWorld, keeper: char_data, text: str) -> None:
@@ -518,9 +517,9 @@ def _is_guild_ok_char(g: GameWorld, keeper: char_data, ch: char_data, guild: gui
         _tell(g, keeper, str_format("{} {}", char_get_name(ch), MSG_TRAINER_MINLVL))
         return False
     if (
-        (char_is_good(ch) and _trade_flagged(guild, trade_flag.nogood))
-        or (char_is_evil(ch) and _trade_flagged(guild, trade_flag.noevil))
-        or (char_is_neutral(ch) and _trade_flagged(guild, trade_flag.noneutral))
+        (char_is_good(ch) and _trade_flagged(guild, TradeFlag.NOGOOD))
+        or (char_is_evil(ch) and _trade_flagged(guild, TradeFlag.NOEVIL))
+        or (char_is_neutral(ch) and _trade_flagged(guild, TradeFlag.NONEUTRAL))
     ):
         _tell(g, keeper, str_format("{} {}", char_get_name(ch), MSG_TRAINER_DISLIKE_ALIGN))
         return False
@@ -528,31 +527,31 @@ def _is_guild_ok_char(g: GameWorld, keeper: char_data, ch: char_data, guild: gui
         return False
 
     noes = (
-        (char_is_roshi, trade_flag.nowizard), (char_is_piccolo, trade_flag.nocleric), (char_is_krane, trade_flag.norogue),
-        (char_is_nail, trade_flag.nofighter), (char_is_ginyu, trade_flag.nopaladin), (char_is_frieza, trade_flag.nosorcerer),
-        (char_is_tapion, trade_flag.nodruid), (char_is_andsix, trade_flag.nobard), (char_is_dabura, trade_flag.noranger),
-        (char_is_bardock, trade_flag.nomonk), (char_is_kabito, trade_flag.nobarbarian), (char_is_jinto, trade_flag.noarcane_archer),
-        (char_is_tsuna, trade_flag.noarcane_trickster), (char_is_kurzak, trade_flag.noarchmage),
-        (char_is_assassin, trade_flag.noassassin), (char_is_blackguard, trade_flag.noblackguard),
-        (char_is_dragon_disciple, trade_flag.nodragon_disciple), (char_is_duelist, trade_flag.noduelist),
-        (char_is_dwarven_defender, trade_flag.nodwarven_defender), (char_is_eldritch_knight, trade_flag.noeldritch_knight),
-        (char_is_hierophant, trade_flag.nohierophant), (char_is_horizon_walker, trade_flag.nohorizon_walker),
-        (char_is_loremaster, trade_flag.noloremaster), (char_is_mystic_theurge, trade_flag.nomystic_theurge),
-        (char_is_shadowdancer, trade_flag.noshadowdancer), (char_is_thaumaturgist, trade_flag.nothaumaturgist),
+        (char_is_roshi, TradeFlag.NOWIZARD), (char_is_piccolo, TradeFlag.NOCLERIC), (char_is_krane, TradeFlag.NOROGUE),
+        (char_is_nail, TradeFlag.NOFIGHTER), (char_is_ginyu, TradeFlag.NOPALADIN), (char_is_frieza, TradeFlag.NOSORCERER),
+        (char_is_tapion, TradeFlag.NODRUID), (char_is_andsix, TradeFlag.NOBARD), (char_is_dabura, TradeFlag.NORANGER),
+        (char_is_bardock, TradeFlag.NOMONK), (char_is_kabito, TradeFlag.NOBARBARIAN), (char_is_jinto, TradeFlag.NOARCANE_ARCHER),
+        (char_is_tsuna, TradeFlag.NOARCANE_TRICKSTER), (char_is_kurzak, TradeFlag.NOARCHMAGE),
+        (char_is_assassin, TradeFlag.NOASSASSIN), (char_is_blackguard, TradeFlag.NOBLACKGUARD),
+        (char_is_dragon_disciple, TradeFlag.NODRAGON_DISCIPLE), (char_is_duelist, TradeFlag.NODUELIST),
+        (char_is_dwarven_defender, TradeFlag.NODWARVEN_DEFENDER), (char_is_eldritch_knight, TradeFlag.NOELDRITCH_KNIGHT),
+        (char_is_hierophant, TradeFlag.NOHIEROPHANT), (char_is_horizon_walker, TradeFlag.NOHORIZON_WALKER),
+        (char_is_loremaster, TradeFlag.NOLOREMASTER), (char_is_mystic_theurge, TradeFlag.NOMYSTIC_THEURGE),
+        (char_is_shadowdancer, TradeFlag.NOSHADOWDANCER), (char_is_thaumaturgist, TradeFlag.NOTHAUMATURGIST),
     )  # fmt: skip
     onlies = (
-        (char_is_roshi, trade_flag.onlywizard), (char_is_piccolo, trade_flag.onlycleric), (char_is_krane, trade_flag.onlyrogue),
-        (char_is_bardock, trade_flag.onlymonk), (char_is_ginyu, trade_flag.onlypaladin), (char_is_nail, trade_flag.onlyfighter),
-        (char_is_frieza, trade_flag.onlysorcerer), (char_is_tapion, trade_flag.onlydruid), (char_is_andsix, trade_flag.onlybard),
-        (char_is_dabura, trade_flag.onlyranger), (char_is_kabito, trade_flag.onlybarbarian),
-        (char_is_jinto, trade_flag.onlyarcane_archer), (char_is_tsuna, trade_flag.onlyarcane_trickster),
-        (char_is_kurzak, trade_flag.onlyarchmage), (char_is_assassin, trade_flag.onlyassassin),
-        (char_is_blackguard, trade_flag.onlyblackguard), (char_is_dragon_disciple, trade_flag.onlydragon_disciple),
-        (char_is_duelist, trade_flag.onlyduelist), (char_is_dwarven_defender, trade_flag.onlydwarven_defender),
-        (char_is_eldritch_knight, trade_flag.onlyeldritch_knight), (char_is_hierophant, trade_flag.onlyhierophant),
-        (char_is_horizon_walker, trade_flag.onlyhorizon_walker), (char_is_loremaster, trade_flag.onlyloremaster),
-        (char_is_mystic_theurge, trade_flag.onlymystic_theurge), (char_is_shadowdancer, trade_flag.onlyshadowdancer),
-        (char_is_thaumaturgist, trade_flag.onlythaumaturgist),
+        (char_is_roshi, TradeFlag.ONLYWIZARD), (char_is_piccolo, TradeFlag.ONLYCLERIC), (char_is_krane, TradeFlag.ONLYROGUE),
+        (char_is_bardock, TradeFlag.ONLYMONK), (char_is_ginyu, TradeFlag.ONLYPALADIN), (char_is_nail, TradeFlag.ONLYFIGHTER),
+        (char_is_frieza, TradeFlag.ONLYSORCERER), (char_is_tapion, TradeFlag.ONLYDRUID), (char_is_andsix, TradeFlag.ONLYBARD),
+        (char_is_dabura, TradeFlag.ONLYRANGER), (char_is_kabito, TradeFlag.ONLYBARBARIAN),
+        (char_is_jinto, TradeFlag.ONLYARCANE_ARCHER), (char_is_tsuna, TradeFlag.ONLYARCANE_TRICKSTER),
+        (char_is_kurzak, TradeFlag.ONLYARCHMAGE), (char_is_assassin, TradeFlag.ONLYASSASSIN),
+        (char_is_blackguard, TradeFlag.ONLYBLACKGUARD), (char_is_dragon_disciple, TradeFlag.ONLYDRAGON_DISCIPLE),
+        (char_is_duelist, TradeFlag.ONLYDUELIST), (char_is_dwarven_defender, TradeFlag.ONLYDWARVEN_DEFENDER),
+        (char_is_eldritch_knight, TradeFlag.ONLYELDRITCH_KNIGHT), (char_is_hierophant, TradeFlag.ONLYHIEROPHANT),
+        (char_is_horizon_walker, TradeFlag.ONLYHORIZON_WALKER), (char_is_loremaster, TradeFlag.ONLYLOREMASTER),
+        (char_is_mystic_theurge, TradeFlag.ONLYMYSTIC_THEURGE), (char_is_shadowdancer, TradeFlag.ONLYSHADOWDANCER),
+        (char_is_thaumaturgist, TradeFlag.ONLYTHAUMATURGIST),
     )  # fmt: skip
     if any(is_(ch) and _trade_flagged(guild, flag) for is_, flag in noes) or any(
         not is_(ch) and _trade_flagged(guild, flag) for is_, flag in onlies
@@ -560,13 +559,13 @@ def _is_guild_ok_char(g: GameWorld, keeper: char_data, ch: char_data, guild: gui
         _tell(g, keeper, str_format("{} {}", char_get_name(ch), MSG_TRAINER_DISLIKE_CLASS))
         return False
     races = (
-        (char_is_human, trade_flag.nohuman), (char_is_saiyan, trade_flag.nosaiyan), (char_is_icer, trade_flag.noicer),
-        (char_is_konatsu, trade_flag.nokonatsu), (char_is_namek, trade_flag.nonamek), (char_is_mutant, trade_flag.nomutant),
-        (char_is_kanassan, trade_flag.nokanassan), (char_is_android, trade_flag.noandroid), (char_is_bio, trade_flag.nobio),
-        (char_is_demon, trade_flag.nodemon), (char_is_majin, trade_flag.nomajin), (char_is_kai, trade_flag.nokai),
-        (char_is_truffle, trade_flag.notruffle), (char_is_hoshijin, trade_flag.nogoblin), (char_is_animal, trade_flag.noanimal),
-        (char_is_saiba, trade_flag.noorc), (char_is_serpent, trade_flag.nosnake), (char_is_ogre, trade_flag.notroll),
-        (char_is_halfbreed, trade_flag.nohalfbreed), (char_is_yardratian, trade_flag.nominotaur), (char_is_arlian, trade_flag.nokobold),
+        (char_is_human, TradeFlag.NOHUMAN), (char_is_saiyan, TradeFlag.NOSAIYAN), (char_is_icer, TradeFlag.NOICER),
+        (char_is_konatsu, TradeFlag.NOKONATSU), (char_is_namek, TradeFlag.NONAMEK), (char_is_mutant, TradeFlag.NOMUTANT),
+        (char_is_kanassan, TradeFlag.NOKANASSAN), (char_is_android, TradeFlag.NOANDROID), (char_is_bio, TradeFlag.NOBIO),
+        (char_is_demon, TradeFlag.NODEMON), (char_is_majin, TradeFlag.NOMAJIN), (char_is_kai, TradeFlag.NOKAI),
+        (char_is_truffle, TradeFlag.NOTRUFFLE), (char_is_hoshijin, TradeFlag.NOGOBLIN), (char_is_animal, TradeFlag.NOANIMAL),
+        (char_is_saiba, TradeFlag.NOORC), (char_is_serpent, TradeFlag.NOSNAKE), (char_is_ogre, TradeFlag.NOTROLL),
+        (char_is_halfbreed, TradeFlag.NOHALFBREED), (char_is_yardratian, TradeFlag.NOMINOTAUR), (char_is_arlian, TradeFlag.NOKOBOLD),
     )  # fmt: skip
     if any(is_(ch) and _trade_flagged(guild, flag) for is_, flag in races):
         _tell(g, keeper, str_format("{} {}", char_get_name(ch), MSG_TRAINER_DISLIKE_RACE))
@@ -593,7 +592,7 @@ def _what_does_guild_know(g: GameWorld, guild: guild_data, ch: char_data) -> Non
 
     count = 0
     for i in range(SKILL_TABLE_SIZE):  # not spell_sort_info[]
-        if _does_guild_know(g, guild, i) and skill_type(g, i) == flag_set(skill_kind, [skill_kind.skill]):
+        if _does_guild_know(g, guild, i) and skill_type(g, i) == SkillKind.SKILL:
             k = 0
             for j in range(NUM_CLASSES):
                 if char_get_class_ranks(ch, j) > 0 and g.spell_info[i].can_learn_skill[j] > SKLEARN_CANT:
@@ -625,7 +624,7 @@ def _what_does_guild_know(g: GameWorld, guild: guild_data, ch: char_data) -> Non
     if g.config_info.play.enable_languages:
         buf2 += "\r\nand the following languages:\r\n"
         for i in range(SKILL_TABLE_SIZE):
-            if _does_guild_know(g, guild, i) and skill_type(g, i).test(skill_kind.lang):
+            if _does_guild_know(g, guild, i) and SkillKind.LANG in skill_type(g, i):
                 canknow = 0
                 for j in range(NUM_CLASSES):
                     canknow = max(canknow, g.spell_info[i].can_learn_skill[j])
@@ -689,12 +688,12 @@ def _prereq_pass(g: GameWorld, ch: char_data, snum: int) -> bool:
     elif snum in (SKILL_KIBALL, SKILL_KIBLAST, SKILL_BEAM):
         if below((SKILL_FOCUS, 30)):
             return refuse("You can not train that skill until you at least have trained focus to Skill LVL 30.")
-    elif flags.test(skill_flag.tier2) or flags.test(skill_flag.tier3):
+    elif SkillFlag.TIER2 in flags or SkillFlag.TIER3 in flags:
         if snum not in (530, 531) and below((SKILL_TSUIHIDAN, 40), (SKILL_RENZO, 40), (SKILL_SHOGEKIHA, 40)):
             return refuse(
                 "You can not train that skill until you at least have trained Tsuihidan, Renzokou Energy Dan, and Shogekiha to Skill LVL 40."
             )
-    elif flags.test(skill_flag.tier4):
+    elif SkillFlag.TIER4 in flags:
         for is_, skills, names in _TIER4_NEEDS:
             if is_(ch) and below(*((s, 40) for s in skills)):
                 return refuse(
@@ -702,7 +701,7 @@ def _prereq_pass(g: GameWorld, ch: char_data, snum: int) -> bool:
                         "You can not train that skill until you at least have trained {} to Skill LVL 40.", names
                     )
                 )
-    elif flags.test(skill_flag.tier5):
+    elif SkillFlag.TIER5 in flags:
         if below((SKILL_FOCUS, 60), (SKILL_CONCENTRATION, 80)):
             return refuse(
                 "You can not train that skill until you at least have trained focus to Skill LVL 60 and concentration to Skill LVL 80."
@@ -715,7 +714,7 @@ def _handle_forget(g: GameWorld, keeper: char_data, guild: guild_data, ch: char_
     if not text:
         send_to_char(g, ch, "What skill do you want to start to forget?\r\n")
         return
-    skill_num = find_skill_num(g, text, flag_set(skill_kind, [skill_kind.skill]))
+    skill_num = find_skill_num(g, text, SkillKind.SKILL)
     if skill_num < 0 or skill_num >= SKILL_TABLE_SIZE:
         send_to_char(g, ch, "@MThat is not a valid skill!@n\r\n")
         return
@@ -756,7 +755,7 @@ def _handle_grand(g: GameWorld, keeper: char_data, guild: guild_data, ch: char_d
     if not text:
         send_to_char(g, ch, "What skill do you want to become a Grand Master in?")
         return
-    skill_num = find_skill_num(g, text, flag_set(skill_kind, [skill_kind.skill]))
+    skill_num = find_skill_num(g, text, SkillKind.SKILL)
     if skill_num < 0 or skill_num >= SKILL_TABLE_SIZE:
         send_to_char(g, ch, "@MThat is not a valid skill!@n\r\n")
         return
@@ -823,10 +822,10 @@ def _handle_practice(g: GameWorld, keeper: char_data, guild: guild_data, ch: cha
     if char_get_practice_points(g, ch) <= 0:
         send_to_char(g, ch, "You do not seem to be able to practice now.\r\n")
         return
-    if char_aff_flagged(ch, aff_flag.shocked):
+    if char_aff_flagged(ch, AffFlag.SHOCKED):
         send_to_char(g, ch, "You can not practice while your mind is shocked!\r\n")
         return
-    skill_num = find_skill_num(g, text, flag_set(skill_kind, [skill_kind.skill]))
+    skill_num = find_skill_num(g, text, SkillKind.SKILL)
     if skill_num < 0 or skill_num >= SKILL_TABLE_SIZE:
         send_to_char(g, ch, "@MThat is not a valid skill!@n\r\n")
         return
@@ -841,7 +840,7 @@ def _handle_practice(g: GameWorld, keeper: char_data, guild: guild_data, ch: cha
         _tell(g, keeper, npc_message(guild.no_such_skill, char_get_name(ch)))
         return
     # Can the player learn the skill if the GM knows it?
-    if not g.spell_info[skill_num].skilltype.test(skill_kind.skill):
+    if SkillKind.SKILL not in g.spell_info[skill_num].skilltype:
         _tell(g, keeper, npc_message(guild.no_such_skill, char_get_name(ch)))
         return
     learntype = 0
@@ -1009,7 +1008,7 @@ def _guild_customer_string(g: GameWorld, guild: guild_data, detailed: bool) -> s
 
     buf = ""
     for gindex in range(NUM_TRADER_NAMES):
-        flag = nn(flag_from_index(trade_flag, gindex))
+        flag = nn(TradeFlag.from_bit(gindex))
         if detailed:
             if not _trade_flagged(guild, flag):
                 buf += str_format(", {}", trade_letters[gindex])

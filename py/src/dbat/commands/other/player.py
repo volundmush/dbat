@@ -81,12 +81,12 @@ from dbat.consts import (
     SKILL_HIDE,
     SPELL_INVISIBLE,
     TYPO_FILE,
+    AffFlag,
+    FindFlag,
+    PlayerFlag,
+    PrefFlag,
+    RoomFlag,
     act_to,
-    aff_flag,
-    find_flag,
-    player_flag,
-    pref_flag,
-    room_flag,
 )
 from dbat.db.etc.mail_file import has_mail
 from dbat.db.objsave import Crash_crashsave, Crash_rentsave
@@ -199,19 +199,19 @@ __all__ = [
 def do_spar(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         return
-    if char_plr_flagged(ch, player_flag.spar):
+    if char_plr_flagged(ch, PlayerFlag.SPAR):
         act(g, "@wYou cease your sparring stance.@n", False, ch, None, None, act_target(act_to.actor))
         act(g, "@C$n@w ceases $s sparring stance.@n", False, ch, None, None, act_target(act_to.room))
     else:
         act(g, "@wYou move into your sparring stance.@n", False, ch, None, None, act_target(act_to.actor))
         act(g, "@C$n@w moves into $s sparring stance.@n", False, ch, None, None, act_target(act_to.room))
-    char_plr_toggle(ch, player_flag.spar)
+    char_plr_toggle(ch, PlayerFlag.SPAR)
 
 
 def _cannot_quit(g: GameWorld, ch: char_data) -> str:
     """Why ch can't quit here, if they can't."""
     room = ch.in_room
-    if room_flagged(g, room, room_flag.past):
+    if room_flagged(g, room, RoomFlag.PAST):
         return "This is the past, you can't quit here!\r\n"
     if opt_ge(room, room_vnum(2002)) and opt_le(room, room_vnum(2011)):
         return "You can't quit in the arena!\r\n"
@@ -341,10 +341,10 @@ def _appear(g: GameWorld, ch: char_data) -> None:
     """(fight.cpp) ch visible again."""
     if affected_by_spell(ch, SPELL_INVISIBLE):
         affect_from_char(g, ch, SPELL_INVISIBLE)
-    if char_aff_flagged(ch, aff_flag.invisible):
-        char_aff_set(ch, aff_flag.invisible, False)
-    if char_aff_flagged(ch, aff_flag.hide):
-        char_aff_set(ch, aff_flag.hide, False)
+    if char_aff_flagged(ch, AffFlag.INVISIBLE):
+        char_aff_set(ch, AffFlag.INVISIBLE, False)
+    if char_aff_flagged(ch, AffFlag.HIDE):
+        char_aff_set(ch, AffFlag.HIDE, False)
     act(g, "$n slowly fades into existence.", False, ch, None, None, act_target(act_to.room))
 
 
@@ -352,7 +352,7 @@ def _appear(g: GameWorld, ch: char_data) -> None:
 def do_visible(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     if char_get_admlevel(ch):
         char_set_invis_level(g, ch, 0)  # perform_immort_vis()
-    elif char_aff_flagged(ch, aff_flag.invisible):
+    elif char_aff_flagged(ch, AffFlag.INVISIBLE):
         _appear(g, ch)
         send_to_char(g, ch, "You break the spell of invisibility.\r\n")
     else:
@@ -364,7 +364,7 @@ def do_title(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     text = delete_doubledollar(skip_spaces(argument))
     if char_is_npc(ch):
         send_to_char(g, ch, "Your title is fine... go away.\r\n")
-    elif char_plr_flagged(ch, player_flag.notitle):
+    elif char_plr_flagged(ch, PlayerFlag.NOTITLE):
         send_to_char(g, ch, "You can't title yourself -- you shouldn't have abused it!\r\n")
     elif "(" in text or ")" in text:
         send_to_char(g, ch, "Titles can't contain the ( or ) characters.\r\n")
@@ -377,12 +377,12 @@ def do_title(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
 def _perform_group(g: GameWorld, ch: char_data, vict: char_data) -> bool:
     """vict joins ch's group, if they will."""
-    if char_aff_flagged(vict, aff_flag.group) or not char_can_see(g, ch, vict):
+    if char_aff_flagged(vict, AffFlag.GROUP) or not char_can_see(g, ch, vict):
         return False
     if char_get_bonuses(vict, BONUS_LONER) > 0:
         act(g, "$n is the loner type and refuses to be in your group.", True, vict, None, ch, act_target(act_to.vict))
         return False
-    char_aff_set(vict, aff_flag.group, True)
+    char_aff_set(vict, AffFlag.GROUP, True)
     act_triple(
         g,
         act_msgs(
@@ -428,14 +428,14 @@ def _group_line(g: GameWorld, k: char_data, role: str, low: bool) -> str:
 
 
 def _print_group(g: GameWorld, ch: char_data) -> None:
-    if not char_aff_flagged(ch, aff_flag.group):
+    if not char_aff_flagged(ch, AffFlag.GROUP):
         send_to_char(g, ch, "But you are not the member of a group!\r\n")
         return
     send_to_char(g, ch, "Your group consists of:\r\n")
     k = char_get_master(g, ch) or ch
     # quirk: the leader is measured two ways, so between them gets no line, and when both hold, the red one
     buf = ""
-    if char_aff_flagged(k, aff_flag.group):
+    if char_aff_flagged(k, AffFlag.GROUP):
         send_to_char(g, ch, "@D----------------@n\r\n")
         if getCurPL(g, k) > getEffMaxPL(g, k) // 10:
             buf = _group_line(g, k, "L", False)
@@ -443,7 +443,7 @@ def _print_group(g: GameWorld, ch: char_data) -> None:
             buf = _group_line(g, k, "L", True)
         act(g, buf, False, ch, None, k, act_target(act_to.actor))
     for fol in char_followers(g, k):
-        if not char_aff_flagged(fol, aff_flag.group):
+        if not char_aff_flagged(fol, AffFlag.GROUP):
             continue
         send_to_char(g, ch, "@D----------------@n\r\n")
         low = getCurPL(g, fol) <= (getEffMaxPL(g, fol) - getCurCarriedWeight(fol)) // 10
@@ -480,18 +480,18 @@ def do_group(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         if not found:
             send_to_char(g, ch, "Everyone following you is already in your group.\r\n")
         return
-    vict = get_char_vis(g, ch, search_target(buf), find_flag.char_room)
+    vict = get_char_vis(g, ch, search_target(buf), FindFlag.CHAR_ROOM)
     if vict is None:
         send_to_char(g, ch, g.config_info.play.NOPERSON)
     elif char_get_master(g, vict) is not ch and vict is not ch:
         act(g, "$N must follow you to enter your group.", False, ch, None, vict, act_target(act_to.actor))
-    elif char_aff_flagged(vict, aff_flag.group):
+    elif char_aff_flagged(vict, AffFlag.GROUP):
         _kicked_out(g, ch, vict)
-        char_aff_set(vict, aff_flag.group, False)
+        char_aff_set(vict, AffFlag.GROUP, False)
     else:
-        if not char_aff_flagged(ch, aff_flag.group):
+        if not char_aff_flagged(ch, AffFlag.GROUP):
             send_to_char(g, ch, "You form a group, with you as leader.\r\n")
-            char_aff_set(ch, aff_flag.group, True)
+            char_aff_set(ch, AffFlag.GROUP, True)
         _perform_group(g, ch, vict)
 
 
@@ -500,34 +500,34 @@ def do_ungroup(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     buf, _ = take_arg(argument)
 
     if not buf:
-        if char_get_master(g, ch) is not None or not char_aff_flagged(ch, aff_flag.group):
+        if char_get_master(g, ch) is not None or not char_aff_flagged(ch, AffFlag.GROUP):
             send_to_char(g, ch, "But you lead no group!\r\n")
             return
         for fol in char_followers(g, ch):
-            if not char_aff_flagged(fol, aff_flag.group):
+            if not char_aff_flagged(fol, AffFlag.GROUP):
                 continue
-            char_aff_set(fol, aff_flag.group, False)
+            char_aff_set(fol, AffFlag.GROUP, False)
             act(g, "$N has disbanded the group.", True, fol, None, ch, act_target(act_to.actor))
             char_set_combatexpertise(fol, 0)
-            if not char_aff_flagged(fol, aff_flag.charm):
+            if not char_aff_flagged(fol, AffFlag.CHARM):
                 stop_follower(g, fol)
-        char_aff_set(ch, aff_flag.group, False)
+        char_aff_set(ch, AffFlag.GROUP, False)
         char_set_combatexpertise(ch, 0)
         send_to_char(g, ch, "You disband the group.\r\n")
         return
-    tch = find_char(g, ch, search_target(buf), find_flag.char_room, "There is no such person!\r\n")
+    tch = find_char(g, ch, search_target(buf), FindFlag.CHAR_ROOM, "There is no such person!\r\n")
     if reject(tch, g, ch):
         return
     if char_get_master(g, tch) is not ch:
         send_to_char(g, ch, "That person is not following you!\r\n")
         return
-    if not char_aff_flagged(tch, aff_flag.group):
+    if not char_aff_flagged(tch, AffFlag.GROUP):
         send_to_char(g, ch, "That person isn't in your group.\r\n")
         return
-    char_aff_set(tch, aff_flag.group, False)
+    char_aff_set(tch, AffFlag.GROUP, False)
     char_set_combatexpertise(tch, 0)
     _kicked_out(g, ch, tch)
-    if not char_aff_flagged(tch, aff_flag.charm):
+    if not char_aff_flagged(tch, AffFlag.CHARM):
         stop_follower(g, tch)
 
 
@@ -555,16 +555,16 @@ def do_split(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
     def shares_here(fol: char_data) -> bool:
         return (
-            char_aff_flagged(fol, aff_flag.group)
+            char_aff_flagged(fol, AffFlag.GROUP)
             and not char_is_npc(fol)
             and fol is not ch
             and fol.in_room == ch.in_room
         )
 
-    num = (1 if char_aff_flagged(k, aff_flag.group) and k.in_room == ch.in_room else 0) + sum(
+    num = (1 if char_aff_flagged(k, AffFlag.GROUP) and k.in_room == ch.in_room else 0) + sum(
         1 for fol in char_followers(g, k) if shares_here(fol)
     )
-    if num <= 0 or not char_aff_flagged(ch, aff_flag.group):
+    if num <= 0 or not char_aff_flagged(ch, AffFlag.GROUP):
         send_to_char(g, ch, "With whom do you wish to share your gold?\r\n")
         return
     share, rest = amount // num, amount % num
@@ -578,7 +578,7 @@ def do_split(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
             "was" if rest == 1 else "were",
             char_get_name(ch),
         )
-    if char_aff_flagged(k, aff_flag.group) and k.in_room == ch.in_room and not char_is_npc(k) and k is not ch:
+    if char_aff_flagged(k, AffFlag.GROUP) and k.in_room == ch.in_room and not char_is_npc(k) and k is not ch:
         char_set_gold(k, char_get_gold(k) + share)
         send_to_char(g, k, "{}", msg)
     for foll in char_followers(g, k):
@@ -595,17 +595,17 @@ def do_split(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
 
 # What each letter of prompt shows, in the order all/on and none/off set them
-_PROMPT_PARTS: tuple[tuple[str, pref_flag], ...] = (
-    ("p", pref_flag.disphp),
-    ("s", pref_flag.dispmove),
-    ("k", pref_flag.dispki),
-    ("t", pref_flag.disptnl),
-    ("f", pref_flag.fury),
-    ("h", pref_flag.distime),
-    ("g", pref_flag.disgold),
-    ("l", pref_flag.disprac),
-    ("m", pref_flag.dishuth),
-    ("c", pref_flag.disperc),
+_PROMPT_PARTS: tuple[tuple[str, PrefFlag], ...] = (
+    ("p", PrefFlag.DISPHP),
+    ("s", PrefFlag.DISPMOVE),
+    ("k", PrefFlag.DISPKI),
+    ("t", PrefFlag.DISPTNL),
+    ("f", PrefFlag.FURY),
+    ("h", PrefFlag.DISTIME),
+    ("g", PrefFlag.DISGOLD),
+    ("l", PrefFlag.DISPRAC),
+    ("m", PrefFlag.DISHUTH),
+    ("c", PrefFlag.DISPERC),
 )
 
 
@@ -628,7 +628,7 @@ def do_display(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
             if flag is None:
                 send_to_char(g, ch, "Usage: prompt { P | K | T | S | F | H | G | L | all/on | none/off }\r\n")
                 return
-            if flag == pref_flag.fury and not char_is_halfbreed(ch):
+            if flag == PrefFlag.FURY and not char_is_halfbreed(ch):
                 send_to_char(g, ch, "Only halfbreeds use fury.\r\n")
             char_prf_toggle(g, ch, flag)
     send_to_char(g, ch, g.config_info.play.OK)
@@ -691,11 +691,11 @@ class _gen_toggle:
     after: Callable[[GameWorld, char_data], None] | None = None
 
 
-def _prf(flag: pref_flag) -> Callable[[GameWorld, char_data], bool]:
+def _prf(flag: PrefFlag) -> Callable[[GameWorld, char_data], bool]:
     return lambda g, ch: char_prf_toggle(g, ch, flag)
 
 
-def _aff(flag: aff_flag) -> Callable[[GameWorld, char_data], bool]:
+def _aff(flag: AffFlag) -> Callable[[GameWorld, char_data], bool]:
     return lambda g, ch: char_aff_toggle(ch, flag)
 
 
@@ -712,7 +712,7 @@ def _track_doors(g: GameWorld, ch: char_data) -> bool:
 
 
 def _afk_announce(g: GameWorld, ch: char_data) -> None:
-    if char_prf_flagged(g, ch, pref_flag.afk):
+    if char_prf_flagged(g, ch, PrefFlag.AFK):
         act(g, "$n has gone AFK.", True, ch, None, None, act_target(act_to.room))
         return
     act(g, "$n has come back from AFK.", True, ch, None, None, act_target(act_to.room))
@@ -735,7 +735,7 @@ def _buildwalk_log(g: GameWorld, ch: char_data) -> None:
         True,
         "OLC: {} turned buildwalk {}. Allowed zone {:d}",
         char_get_name(ch),
-        "on" if char_prf_flagged(g, ch, pref_flag.buildwalk) else "off",
+        "on" if char_prf_flagged(g, ch, PrefFlag.BUILDWALK) else "off",
         raw_or_none(char_get_olc_zone(g, ch)),
     )
 
@@ -745,12 +745,12 @@ def _cannot_hide(g: GameWorld, ch: char_data) -> bool:
     if (
         (char_get_charge(ch) > 0 and not ki_user)
         or (char_get_charge(ch) > getMaxKI(g, ch) * 0.1 and ki_user)
-        or char_plr_flagged(ch, player_flag.powerup)
-        or char_aff_flagged(ch, aff_flag.flying)
+        or char_plr_flagged(ch, PlayerFlag.POWERUP)
+        or char_aff_flagged(ch, AffFlag.FLYING)
     ):
         send_to_char(g, ch, "You stand out too much to hide right now!\r\n")
         return True
-    if char_plr_flagged(ch, player_flag.healt):
+    if char_plr_flagged(ch, PlayerFlag.HEALT):
         send_to_char(g, ch, "You are inside a healing tank!\r\n")
         return True
     if char_get_skill(ch, SKILL_HIDE):
@@ -775,9 +775,9 @@ def _test_mode(g: GameWorld, ch: char_data) -> bool:
     if char_get_admlevel(ch) < 1:
         send_to_char(g, ch, "You are not an immortal.\r\n")
         return True
-    char_prf_toggle(g, ch, pref_flag.test)
-    send_to_char(g, ch, "Okay. Testing is now: {}\r\n", "On" if char_prf_flagged(g, ch, pref_flag.test) else "Off")
-    if char_prf_flagged(g, ch, pref_flag.test):
+    char_prf_toggle(g, ch, PrefFlag.TEST)
+    send_to_char(g, ch, "Okay. Testing is now: {}\r\n", "On" if char_prf_flagged(g, ch, PrefFlag.TEST) else "Off")
+    if char_prf_flagged(g, ch, PrefFlag.TEST):
         send_to_char(g, ch, "Make sure to remove nohassle as well.\r\n")
     return True
 
@@ -785,112 +785,112 @@ def _test_mode(g: GameWorld, ch: char_data) -> bool:
 _GEN_TOGGLES = (
     _gen_toggle(
         SCMD_NOSUMMON,
-        _prf(pref_flag.summonable),
+        _prf(PrefFlag.SUMMONABLE),
         "You are now safe from summoning by other players.\r\n",
         "You may now be summoned by other players.\r\n",
     ),
-    _gen_toggle(SCMD_NOHASSLE, _prf(pref_flag.nohassle), "Nohassle disabled.\r\n", "Nohassle enabled.\r\n"),
-    _gen_toggle(SCMD_BRIEF, _prf(pref_flag.brief), "Brief mode off.\r\n", "Brief mode on.\r\n"),
-    _gen_toggle(SCMD_COMPACT, _prf(pref_flag.compact), "Compact mode off.\r\n", "Compact mode on.\r\n"),
-    _gen_toggle(SCMD_NOTELL, _prf(pref_flag.notell), "You can now hear tells.\r\n", "You are now deaf to tells.\r\n"),
+    _gen_toggle(SCMD_NOHASSLE, _prf(PrefFlag.NOHASSLE), "Nohassle disabled.\r\n", "Nohassle enabled.\r\n"),
+    _gen_toggle(SCMD_BRIEF, _prf(PrefFlag.BRIEF), "Brief mode off.\r\n", "Brief mode on.\r\n"),
+    _gen_toggle(SCMD_COMPACT, _prf(PrefFlag.COMPACT), "Compact mode off.\r\n", "Compact mode on.\r\n"),
+    _gen_toggle(SCMD_NOTELL, _prf(PrefFlag.NOTELL), "You can now hear tells.\r\n", "You are now deaf to tells.\r\n"),
     _gen_toggle(
-        SCMD_NOAUCTION, _prf(pref_flag.noauct), "You can now hear newbie.\r\n", "You are now deaf to newbie.\r\n"
+        SCMD_NOAUCTION, _prf(PrefFlag.NOAUCT), "You can now hear newbie.\r\n", "You are now deaf to newbie.\r\n"
     ),
-    _gen_toggle(SCMD_DEAF, _prf(pref_flag.deaf), "You can now hear shouts.\r\n", "You are now deaf to shouts.\r\n"),
-    _gen_toggle(SCMD_NOGOSSIP, _prf(pref_flag.nogoss), "You can now hear ooc.\r\n", "You are now deaf to ooc.\r\n"),
+    _gen_toggle(SCMD_DEAF, _prf(PrefFlag.DEAF), "You can now hear shouts.\r\n", "You are now deaf to shouts.\r\n"),
+    _gen_toggle(SCMD_NOGOSSIP, _prf(PrefFlag.NOGOSS), "You can now hear ooc.\r\n", "You are now deaf to ooc.\r\n"),
     _gen_toggle(
         SCMD_NOGRATZ,
-        _prf(pref_flag.nogratz),
+        _prf(PrefFlag.NOGRATZ),
         "You can now hear the congratulation messages.\r\n",
         "You are now deaf to the congratulation messages.\r\n",
     ),
     _gen_toggle(
         SCMD_NOWIZ,
-        _prf(pref_flag.nowiz),
+        _prf(PrefFlag.NOWIZ),
         "You can now hear the Wiz-channel.\r\n",
         "You are now deaf to the Wiz-channel.\r\n",
     ),
     _gen_toggle(
         SCMD_QUEST,
-        _prf(pref_flag.quest),
+        _prf(PrefFlag.QUEST),
         "You are no longer part of the Quest.\r\n",
         "Okay, you are part of the Quest!\r\n",
     ),
     _gen_toggle(
         SCMD_ROOMFLAGS,
-        _prf(pref_flag.roomflags),
+        _prf(PrefFlag.ROOMFLAGS),
         "You will no longer see the room flags.\r\n",
         "You will now see the room flags.\r\n",
     ),
     _gen_toggle(
         SCMD_NOREPEAT,
-        _prf(pref_flag.norepeat),
+        _prf(PrefFlag.NOREPEAT),
         "You will now have your communication repeated.\r\n",
         "You will no longer have your communication repeated.\r\n",
     ),
-    _gen_toggle(SCMD_HOLYLIGHT, _prf(pref_flag.holylight), "HolyLight mode off.\r\n", "HolyLight mode on.\r\n"),
+    _gen_toggle(SCMD_HOLYLIGHT, _prf(PrefFlag.HOLYLIGHT), "HolyLight mode off.\r\n", "HolyLight mode on.\r\n"),
     _gen_toggle(
         SCMD_SLOWNS,
         _slow_nameserver,
         "Nameserver_is_slow changed to NO; IP addresses will now be resolved.\r\n",
         "Nameserver_is_slow changed to YES; sitenames will no longer be resolved.\r\n",
     ),
-    _gen_toggle(SCMD_AUTOEXIT, _prf(pref_flag.autoexit), "Autoexits disabled.\r\n", "Autoexits enabled.\r\n"),
+    _gen_toggle(SCMD_AUTOEXIT, _prf(PrefFlag.AUTOEXIT), "Autoexits disabled.\r\n", "Autoexits enabled.\r\n"),
     _gen_toggle(
         SCMD_TRACK, _track_doors, "Will no longer track through doors.\r\n", "Will now track through doors.\r\n"
     ),
     _gen_toggle(
         SCMD_BUILDWALK,
-        _prf(pref_flag.buildwalk),
+        _prf(PrefFlag.BUILDWALK),
         "Buildwalk Off.\r\n",
         "Buildwalk On.\r\n",
         _immortals_only,
         _buildwalk_log,
     ),
     _gen_toggle(
-        SCMD_AFK, _prf(pref_flag.afk), "AFK flag is now off.\r\n", "AFK flag is now on.\r\n", None, _afk_announce
+        SCMD_AFK, _prf(PrefFlag.AFK), "AFK flag is now off.\r\n", "AFK flag is now on.\r\n", None, _afk_announce
     ),
     _gen_toggle(
         SCMD_AUTOASSIST,
-        _prf(pref_flag.autoassist),
+        _prf(PrefFlag.AUTOASSIST),
         "You will no longer Auto-Assist.\r\n",
         "You will now Auto-Assist.\r\n",
     ),
-    _gen_toggle(SCMD_AUTOLOOT, _prf(pref_flag.autoloot), "Autoloot disabled.\r\n", "Autoloot enabled.\r\n"),
-    _gen_toggle(SCMD_AUTOGOLD, _prf(pref_flag.autogold), "Autogold disabled.\r\n", "Autogold enabled.\r\n"),
+    _gen_toggle(SCMD_AUTOLOOT, _prf(PrefFlag.AUTOLOOT), "Autoloot disabled.\r\n", "Autoloot enabled.\r\n"),
+    _gen_toggle(SCMD_AUTOGOLD, _prf(PrefFlag.AUTOGOLD), "Autogold disabled.\r\n", "Autogold enabled.\r\n"),
     _gen_toggle(
-        SCMD_CLS, _prf(pref_flag.cls), "Will no longer clear screen in OLC.\r\n", "Will now clear screen in OLC.\r\n"
+        SCMD_CLS, _prf(PrefFlag.CLS), "Will no longer clear screen in OLC.\r\n", "Will now clear screen in OLC.\r\n"
     ),
-    _gen_toggle(SCMD_AUTOSPLIT, _prf(pref_flag.autosplit), "Autosplit disabled.\r\n", "Autosplit enabled.\r\n"),
-    _gen_toggle(SCMD_AUTOSAC, _prf(pref_flag.autosac), "Autosac disabled.\r\n", "Autosac enabled.\r\n"),
+    _gen_toggle(SCMD_AUTOSPLIT, _prf(PrefFlag.AUTOSPLIT), "Autosplit disabled.\r\n", "Autosplit enabled.\r\n"),
+    _gen_toggle(SCMD_AUTOSAC, _prf(PrefFlag.AUTOSAC), "Autosac disabled.\r\n", "Autosac enabled.\r\n"),
     _gen_toggle(
         SCMD_SNEAK,
-        _aff(aff_flag.sneak),
+        _aff(AffFlag.SNEAK),
         "You will no longer attempt to be sneaky.\r\n",
         "You will try to move as silently as you can.\r\n",
     ),
     _gen_toggle(
         SCMD_HIDE,
-        _aff(aff_flag.hide),
+        _aff(AffFlag.HIDE),
         "You will no longer attempt to stay hidden.\r\n",
         "You will try to stay hidden.\r\n",
         _cannot_hide,
     ),
     _gen_toggle(
         SCMD_AUTOMEM,
-        _prf(pref_flag.automem),
+        _prf(PrefFlag.AUTOMEM),
         "You will no longer automatically memorize spells in your list.\r\n",
         "You will automatically memorize spells in your list.\r\n",
     ),
     _gen_toggle(
         SCMD_VIEWORDER,
-        _prf(pref_flag.vieworder),
+        _prf(PrefFlag.VIEWORDER),
         "Viewing newest board messages at top of list.\r\n",
         "Viewing newest board messages at bottom of list.\r\n",
     ),
     _gen_toggle(
         SCMD_NOCOMPRESS,
-        _prf(pref_flag.nocompress),
+        _prf(PrefFlag.NOCOMPRESS),
         "Compression will be used if your client supports it.\r\n",
         "Compression will not be used even if your client supports it.\r\n",
         _compression_disabled,
@@ -898,79 +898,79 @@ _GEN_TOGGLES = (
     _gen_toggle(SCMD_TEST, None, "", "", _test_mode),
     _gen_toggle(
         SCMD_WHOHIDE,
-        _prf(pref_flag.hide),
+        _prf(PrefFlag.HIDE),
         "You are no longer hidden from view on the who list and public channels.\r\n",
         "You are now hidden from view on the who list and public channels.\r\n",
     ),
     _gen_toggle(
         SCMD_NMWARN,
-        _prf(pref_flag.nmwarn),
+        _prf(PrefFlag.NMWARN),
         "You will now be told that you have mail on prompt.\r\n",
         "You will no longer be told that you have mail on prompt.\r\n",
     ),
     _gen_toggle(
         SCMD_HINTS,
-        _prf(pref_flag.hints),
+        _prf(PrefFlag.HINTS),
         "You will no longer receive automatic hints.\r\n",
         "You will now receive automatic hints.\r\n",
     ),
     _gen_toggle(
         SCMD_NODEC,
-        _prf(pref_flag.nodec),
+        _prf(PrefFlag.NODEC),
         "Screen Reader Friendly Mode Deactivated.\r\n",
         "Screen Reader Friendly Mode Activated..\r\n",
     ),
     _gen_toggle(
         SCMD_NOEQSEE,
-        _prf(pref_flag.noeqsee),
+        _prf(PrefFlag.NOEQSEE),
         "You will now see equipment when looking at someone.\r\n",
         "You will no longer see equipment when looking at someone.\r\n",
     ),
     _gen_toggle(
         SCMD_NOMUSIC,
-        _prf(pref_flag.nomusic),
+        _prf(PrefFlag.NOMUSIC),
         "You will now listen to the music channel.\r\n",
         "You will no longer listen to the music channel.\r\n",
     ),
     _gen_toggle(
         SCMD_NOPARRY,
-        _prf(pref_flag.noparry),
+        _prf(PrefFlag.NOPARRY),
         "You will now parry attacks.\r\n",
         "You will no longer parry attacks.\r\n",
     ),
     _gen_toggle(
         SCMD_LKEEP,
-        _prf(pref_flag.lkeep),
+        _prf(PrefFlag.LKEEP),
         "You will no longer keep cybernetic limbs with death.\r\n",
         "You will now keep cybernetic limbs with death.\r\n",
     ),
     _gen_toggle(
         SCMD_CARVE,
-        _prf(pref_flag.carve),
+        _prf(PrefFlag.CARVE),
         "You will no longer worry about acquiring steaks from animals.\r\n",
         "You will now acquire steaks from animal if you can.\r\n",
     ),
     _gen_toggle(
         SCMD_NOGIVE,
-        _prf(pref_flag.nogive),
+        _prf(PrefFlag.NOGIVE),
         "You will now accept things being given to you.\r\n",
         "You will no longer accept things being given to you.\r\n",
     ),
     _gen_toggle(
         SCMD_INSTRUCT,
-        _prf(pref_flag.instruct),
+        _prf(PrefFlag.INSTRUCT),
         "You will no longer instruct those you spar with.\r\n",
         "You will now instruct those you spar with.\r\n",
     ),
     _gen_toggle(
         SCMD_GHEALTH,
-        _prf(pref_flag.ghealth),
+        _prf(PrefFlag.GHEALTH),
         "You will no longer view group health.\r\n",
         "You will now view group health.\r\n",
     ),
     _gen_toggle(
         SCMD_IHEALTH,
-        _prf(pref_flag.ihealth),
+        _prf(PrefFlag.IHEALTH),
         "You will no longer view item health.\r\n",
         "You will now view item health.\r\n",
     ),

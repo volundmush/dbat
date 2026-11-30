@@ -28,8 +28,8 @@ from dbat.consts import (
     POLICIES_FILE,
     STRINGADD_ABORT,
     STRINGADD_SAVE,
+    PlayerFlag,
     act_to,
-    player_flag,
 )
 from dbat.db.etc.time_file import save_mud_time
 from dbat.entities.accessors import char_get_desc, char_get_lastpl
@@ -75,7 +75,7 @@ def news_string_cleanup(g: GameWorld, d: descriptor_data, terminator: int) -> No
                     if not desc_is_playing(i):
                         continue
                     ich = nn(i.character)
-                    if char_plr_flagged(ich, player_flag.writing):
+                    if char_plr_flagged(ich, PlayerFlag.WRITING):
                         continue
                     if char_get_lastpl(ich) < g.NEWSUPDATE:
                         send_to_char(g, ich, "\r\n@GA news entry has been made by {}, type 'news {:d}' to see it.@n\r\n",
@@ -132,7 +132,7 @@ class text_file_editor(olc_session):
                 if (
                     desc_is_playing(i)
                     and ich is not None
-                    and not char_plr_flagged(ich, player_flag.writing)
+                    and not char_plr_flagged(ich, PlayerFlag.WRITING)
                     and char_get_lastpl(ich) < g.NEWSUPDATE
                 ):
                     send_to_char(g, ich, "\r\n@GThe NEWS file has been updated, type 'news' to see it.@n\r\n")
@@ -175,5 +175,5 @@ def start_text_file_editor(g: GameWorld, ch: char_data, which: str) -> None:
         send_to_char(g, ch, "{}", until_nul(buffer))
     string_write(d, text_slot(g, attr), size, 0)
     act(g, "$n begins editing a text file.", True, ch, None, None, act_target(act_to.room))
-    char_plr_set(ch, player_flag.writing, True)
+    char_plr_set(ch, PlayerFlag.WRITING, True)
     d.connected = CON_TEDIT

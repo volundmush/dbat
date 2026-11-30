@@ -39,10 +39,10 @@ from dbat.consts import (
     OBJ_TRIGGER,
     SL_ZON,
     WLD_TRIGGER,
+    ZoneFlag,
     dirs,
     equipment_types,
     zone_bits,
-    zone_flag,
 )
 from dbat.db.world.zones import save_zone
 from dbat.dg.dg_scripts import find_trigger
@@ -57,7 +57,6 @@ from dbat.entities.character_utils import char_get_name, mob_index_of, mob_proto
 from dbat.entities.objects import obj_index_of, obj_proto_of
 from dbat.entities.room_utils import room_of
 from dbat.entities.zone_utils import zone_get_cmd
-from dbat.flag_set import flag_count, flag_from_index, flag_names
 from dbat.net.output import write_to_output
 from dbat.olc.gengld import find_guild
 from dbat.olc.genolc import add_to_save_list, olc_list_columns
@@ -349,7 +348,7 @@ class zone_editor(olc_session):
         edit.bot = zone.bot
         edit.top = zone.top
         edit.reset_mode = zone.reset_mode
-        edit.zone_flags = zone.zone_flags.copy()
+        edit.zone_flags = zone.zone_flags
         edit.min_level = zone.min_level
         edit.max_level = zone.max_level
         edit.cmd = empty_cmd_list()
@@ -370,7 +369,7 @@ class zone_editor(olc_session):
                      "Room number: [@c{:d}@n]\t\tRoom zone: @c{:d}\r\n@g1@n) Builders       : @y{}\r\n@gA@n) Zone name      : @y{}\r\n@gL@n) Lifespan       : @y{:d} minutes\r\n@gB@n) Bottom of zone : @y{:d}\r\n@gT@n) Top of zone    : @y{:d}\r\n@gR@n) Reset Mode     : @y{}@n\r\n@gF@n) Zone Flags     : @y{}@n\r\n@gM@n) Min Level      : @y{:d}@n\r\n@gX@n) Max Level      : @y{:d}@n\r\n@gZ@n) Wiznet         :\r\n[Command list]\r\n",
                      self.room, zone.number, edit.builders, edit.name, edit.lifespan, edit.bot, edit.top,
                      ("Reset when no players are in zone." if edit.reset_mode == 1 else "Normal reset.") if edit.reset_mode else "Never reset",
-                     flag_names(edit.zone_flags), edit.min_level, edit.max_level)  # fmt: skip
+                     (edit.zone_flags.label_list() or "None "), edit.min_level, edit.max_level)  # fmt: skip
         counter = 0
         for c in edit.cmd:
             if _letter(c) == "S":
@@ -386,11 +385,14 @@ class zone_editor(olc_session):
 
     def flag_menu(self, g: GameWorld, d: descriptor_data) -> None:
         clear_screen(g, d)
-        olc_list_columns(g, d, zone_bits, flag_count(zone_flag), 1, " ", 2)
+        olc_list_columns(g, d, zone_bits, ZoneFlag.count(), 1, " ", 2)
         write_to_output(
             g,
             d,
-            str_format("\r\nZone flags: @c{}@n\r\nEnter Zone flags, 0 to quit : ", flag_names(self.edit.zone_flags)),
+            str_format(
+                "\r\nZone flags: @c{}@n\r\nEnter Zone flags, 0 to quit : ",
+                (self.edit.zone_flags.label_list() or "None "),
+            ),
         )
         self.asking = _ZONE_FLAGS
 
@@ -505,7 +507,7 @@ class zone_editor(olc_session):
             zone.top = edit.top
             zone.reset_mode = edit.reset_mode
             zone.lifespan = edit.lifespan
-            zone.zone_flags = edit.zone_flags.copy()
+            zone.zone_flags = edit.zone_flags
             zone.min_level = edit.min_level
             zone.max_level = edit.max_level
         add_to_save_list(g, zone.number, SL_ZON)
@@ -708,15 +710,15 @@ class zone_editor(olc_session):
                 self.settings_changed = True
             self.menu(g, d)
         elif a == _ZONE_FLAGS:
-            if n < 0 or n > flag_count(zone_flag):
+            if n < 0 or n > ZoneFlag.count():
                 write_to_output(g, d, "That is not a valid choice!\r\n")
                 self.flag_menu(g, d)
             elif n == 0:
                 self.menu(g, d)
             else:
-                flag = flag_from_index(zone_flag, n - 1)
+                flag = ZoneFlag.from_bit(n - 1)
                 if flag is not None:
-                    edit.zone_flags.toggle(flag)
+                    edit.zone_flags ^= flag
                 self.settings_changed = True
                 self.flag_menu(g, d)
         elif a in (_MIN_LEVEL, _MAX_LEVEL):

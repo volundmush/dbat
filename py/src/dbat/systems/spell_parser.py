@@ -301,20 +301,20 @@ from dbat.consts import (
     VAL_WAND_CHARGES,
     VAL_WAND_LEVEL,
     VAL_WAND_SPELL,
+    AffFlag,
+    FindFlag,
+    MagComponent,
+    MagRoutine,
+    MagSave,
+    RoomFlag,
+    SkillFlag,
+    SkillKind,
+    SpellTarget,
     act_to,
-    aff_flag,
     consume_cmd,
-    find_flag,
-    mag_component,
-    mag_routine,
-    mag_save,
-    room_flag,
-    skill_flag,
-    skill_kind,
-    spell_target,
     unused_spellname,
 )
-from dbat.flag_set import flag_family, flag_set
+from dbat.flags import GameFlag
 from dbat.structs import GameWorld, char_data, obj_data
 from dbat.util.args import take_arg
 from dbat.util.formatting import str_format
@@ -358,13 +358,13 @@ def skill_name(g: GameWorld, num: int) -> str:
     return "UNDEFINED"
 
 
-def find_skill_num(g: GameWorld, name: str, sktype: flag_set[skill_kind]) -> int:
+def find_skill_num(g: GameWorld, name: str, sktype: SkillKind) -> int:
     from dbat.util.args import take_word
     from dbat.util.stringutils import is_abbrev
 
     for skindex in range(SKILL_TABLE_SIZE):
         skill = g.spell_info[skindex]
-        if not skill.skilltype.intersects(sktype):
+        if not bool(skill.skilltype & sktype):
             continue
         if is_abbrev(name, skill.name):
             return skindex
@@ -415,37 +415,37 @@ def call_magic(g: GameWorld, caster: char_data, cvict: char_data | None, ovict: 
         return 0
 
     if (
-        room_flagged(g, caster.in_room, room_flag.peaceful)
+        room_flagged(g, caster.in_room, RoomFlag.PEACEFUL)
         and caster.admlevel < ADMLVL_IMPL
-        and (sinfo.violent or sinfo.routines.test(mag_routine.damage))
+        and (sinfo.violent or MagRoutine.DAMAGE in sinfo.routines)
     ):
         send_to_char(g, caster, "A flash of white light fills the room, dispelling your violent magic!\r\n")
         act(g, "White light from no particular source suddenly fills the room, then vanishes.", False, caster, None,
             None, act_target(act_to.room))  # fmt: skip
         return 0
 
-    if sinfo.routines.test(mag_routine.nextstrike) and casttype != CAST_STRIKE:
+    if MagRoutine.NEXTSTRIKE in sinfo.routines and casttype != CAST_STRIKE:
         _mag_nextstrike(level, caster, spellnum)
         return 1
-    if sinfo.routines.test(mag_routine.damage) and m.mag_damage(level, caster, cvict, spellnum) == -1:
+    if MagRoutine.DAMAGE in sinfo.routines and m.mag_damage(level, caster, cvict, spellnum) == -1:
         return -1  # Successful and target died, don't cast again.
-    if sinfo.routines.test(mag_routine.affects):
+    if MagRoutine.AFFECTS in sinfo.routines:
         m.mag_affects(g, level, caster, cvict, spellnum)
-    if sinfo.routines.test(mag_routine.unaffects):
+    if MagRoutine.UNAFFECTS in sinfo.routines:
         m.mag_unaffects(g, level, caster, cvict, spellnum)
-    if sinfo.routines.test(mag_routine.points):
+    if MagRoutine.POINTS in sinfo.routines:
         m.mag_points(g, level, caster, cvict, spellnum)
-    if sinfo.routines.test(mag_routine.alter_objs):
+    if MagRoutine.ALTER_OBJS in sinfo.routines:
         m.mag_alter_objs(g, level, caster, ovict, spellnum)
-    if sinfo.routines.test(mag_routine.groups):
+    if MagRoutine.GROUPS in sinfo.routines:
         m.mag_groups(g, level, caster, spellnum)
-    if sinfo.routines.test(mag_routine.masses):
+    if MagRoutine.MASSES in sinfo.routines:
         m.mag_masses(g, level, caster, spellnum)
-    if sinfo.routines.test(mag_routine.areas):
+    if MagRoutine.AREAS in sinfo.routines:
         m.mag_areas(g, level, caster, spellnum)
-    if sinfo.routines.test(mag_routine.creations):
+    if MagRoutine.CREATIONS in sinfo.routines:
         m.mag_creations(g, level, caster, spellnum)
-    if sinfo.routines.test(mag_routine.manual):
+    if MagRoutine.MANUAL in sinfo.routines:
         from dbat.systems import spells as sp
 
         manual = {SPELL_CHARM: sp.spell_charm, SPELL_CREATE_WATER: sp.spell_create_water,
@@ -457,28 +457,24 @@ def call_magic(g: GameWorld, caster: char_data, cvict: char_data | None, ovict: 
         spell = manual.get(spellnum)
         if spell is not None:
             spell(g, level, caster, cvict, ovict, arg)
-    if sinfo.routines.test(mag_routine.affectsv):
+    if MagRoutine.AFFECTSV in sinfo.routines:
         m.mag_affectsv(g, level, caster, cvict, spellnum)
     return 1
 
 
-def skill_type(g: GameWorld, snum: int) -> flag_set[skill_kind]:
+def skill_type(g: GameWorld, snum: int) -> SkillKind:
     return g.spell_info[snum].skilltype
 
 
-def _set[E: flag_family](family: type[E], v: flag_set[E] | E | None) -> flag_set[E]:
-    """A spello() argument as its flag_set: {} (None), one flag, or flags joined with |."""
-    if v is None:
-        return flag_set(family)
-    if isinstance(v, flag_set):
-        return v.copy()
-    return flag_set(family, [v])
+def _set[E: GameFlag](family: type[E], v: E | E | None) -> E:
+    """A spello() argument as flags: none (None), one flag, or flags joined with |."""
+    return family(0) if v is None else v
 
 
 def _spello(g: GameWorld, spl: int, name: str, max_mana: int, min_mana: int, mana_change: int, minpos: int,
-            targets: flag_set[spell_target] | spell_target | None, violent: bool,
-            routines: flag_set[mag_routine] | mag_routine | None, save_flags: flag_set[mag_save] | mag_save | None,
-            comp_flags: flag_set[mag_component] | mag_component | None, wearoff: str | None, cmspell_level: int,
+            targets: SpellTarget | SpellTarget | None, violent: bool,
+            routines: MagRoutine | MagRoutine | None, save_flags: MagSave | MagSave | None,
+            comp_flags: MagComponent | MagComponent | None, wearoff: str | None, cmspell_level: int,
             school: int, domain: int) -> None:  # fmt: skip
     """Assigns a spell on boot up."""
     s = g.spell_info[spl]
@@ -493,15 +489,15 @@ def _spello(g: GameWorld, spl: int, name: str, max_mana: int, min_mana: int, man
     s.ki_min = 0
     s.ki_change = 0
     s.min_position = minpos
-    s.targets = _set(spell_target, targets)
+    s.targets = _set(SpellTarget, targets)
     s.violent = violent
-    s.routines = _set(mag_routine, routines)
+    s.routines = _set(MagRoutine, routines)
     s.name = name
     s.wear_off_msg = wearoff or ""
-    s.skilltype = flag_set(skill_kind, [skill_kind.spell])
-    s.flags = flag_set(skill_flag)
-    s.save_flags = _set(mag_save, save_flags)
-    s.comp_flags = _set(mag_component, comp_flags)
+    s.skilltype = SkillKind.SPELL
+    s.flags = SkillFlag(0)
+    s.save_flags = _set(MagSave, save_flags)
+    s.comp_flags = _set(MagComponent, comp_flags)
     s.spell_level = cmspell_level
     s.school = school
     s.domain = domain
@@ -521,23 +517,23 @@ def _unused_spell(g: GameWorld, spl: int) -> None:
     s.ki_min = 0
     s.ki_change = 0
     s.min_position = 0
-    s.targets = flag_set(spell_target)
+    s.targets = SpellTarget(0)
     s.violent = False
-    s.routines = flag_set(mag_routine)
+    s.routines = MagRoutine(0)
     s.name = unused_spellname
-    s.skilltype = flag_set(skill_kind)
-    s.flags = flag_set(skill_flag)
-    s.save_flags = flag_set(mag_save)
-    s.comp_flags = flag_set(mag_component)
+    s.skilltype = SkillKind(0)
+    s.flags = SkillFlag(0)
+    s.save_flags = MagSave(0)
+    s.comp_flags = MagComponent(0)
     s.spell_level = 0
     s.school = 0
     s.domain = 0
 
 
-def _skillo(g: GameWorld, skill: int, name: str, flags: flag_set[skill_flag] | skill_flag | None) -> None:
+def _skillo(g: GameWorld, skill: int, name: str, flags: SkillFlag | SkillFlag | None) -> None:
     _spello(g, skill, name, 0, 0, 0, 0, None, False, None, None, None, None, 0, 0, 0)
-    g.spell_info[skill].skilltype = flag_set(skill_kind, [skill_kind.skill])
-    g.spell_info[skill].flags = _set(skill_flag, flags)
+    g.spell_info[skill].skilltype = SkillKind.SKILL
+    g.spell_info[skill].flags = _set(SkillFlag, flags)
 
 
 def mag_assign_spells(g: GameWorld) -> None:
@@ -554,9 +550,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         10,
         3,
         POS_STANDING,
-        spell_target.obj_room,
+        SpellTarget.OBJ_ROOM,
         False,
-        mag_routine.action_full | mag_routine.summons,
+        MagRoutine.ACTION_FULL | MagRoutine.SUMMONS,
         None,
         None,
         None,
@@ -572,9 +568,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         15,
         3,
         POS_FIGHTING,
-        spell_target.char_room,
+        SpellTarget.CHAR_ROOM,
         False,
-        mag_routine.action_full | mag_routine.affects,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTS,
         None,
         None,
         "You feel less protected.",
@@ -590,9 +586,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         5,
         3,
         POS_STANDING,
-        spell_target.char_room | spell_target.obj_inv,
+        SpellTarget.CHAR_ROOM | SpellTarget.OBJ_INV,
         False,
-        mag_routine.action_full | mag_routine.affects | mag_routine.alter_objs,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTS | MagRoutine.ALTER_OBJS,
         None,
         None,
         "You feel less righteous.",
@@ -608,9 +604,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         5,
         3,
         POS_STANDING,
-        spell_target.char_room | spell_target.obj_inv,
+        SpellTarget.CHAR_ROOM | SpellTarget.OBJ_INV,
         False,
-        mag_routine.action_full | mag_routine.affects | mag_routine.alter_objs,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTS | MagRoutine.ALTER_OBJS,
         None,
         None,
         "You no longer have full control of your spirit.",
@@ -626,10 +622,10 @@ def mag_assign_spells(g: GameWorld) -> None:
         25,
         1,
         POS_STANDING,
-        spell_target.char_room | spell_target.not_self,
+        SpellTarget.CHAR_ROOM | SpellTarget.NOT_SELF,
         False,
-        mag_routine.action_full | mag_routine.affects,
-        mag_save.fort | mag_save.none,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTS,
+        MagSave.FORT | MagSave.NONE,
         None,
         "You feel a cloak of blindness dissolve.",
         2,
@@ -644,10 +640,10 @@ def mag_assign_spells(g: GameWorld) -> None:
         10,
         1,
         POS_STANDING,
-        spell_target.char_room | spell_target.not_self,
+        SpellTarget.CHAR_ROOM | SpellTarget.NOT_SELF,
         True,
-        mag_routine.action_full | mag_routine.affectsv,
-        mag_save.fort | mag_save.none,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTSV,
+        MagSave.FORT | MagSave.NONE,
         None,
         "You are no longer blind!",
         2,
@@ -662,10 +658,10 @@ def mag_assign_spells(g: GameWorld) -> None:
         10,
         3,
         POS_FIGHTING,
-        spell_target.char_room | spell_target.fight_vict,
+        SpellTarget.CHAR_ROOM | SpellTarget.FIGHT_VICT,
         True,
-        mag_routine.action_full | mag_routine.damage,
-        mag_save.reflex | mag_save.half,
+        MagRoutine.ACTION_FULL | MagRoutine.DAMAGE,
+        MagSave.REFLEX | MagSave.HALF,
         None,
         None,
         1,
@@ -680,10 +676,10 @@ def mag_assign_spells(g: GameWorld) -> None:
         25,
         3,
         POS_FIGHTING,
-        spell_target.char_room | spell_target.fight_vict,
+        SpellTarget.CHAR_ROOM | SpellTarget.FIGHT_VICT,
         True,
-        mag_routine.action_full | mag_routine.damage,
-        mag_save.reflex | mag_save.half,
+        MagRoutine.ACTION_FULL | MagRoutine.DAMAGE,
+        MagSave.REFLEX | MagSave.HALF,
         None,
         None,
         3,
@@ -698,10 +694,10 @@ def mag_assign_spells(g: GameWorld) -> None:
         10,
         2,
         POS_FIGHTING,
-        spell_target.char_room,
+        SpellTarget.CHAR_ROOM,
         True,
-        mag_routine.action_full | mag_routine.damage,
-        mag_save.will | mag_save.half,
+        MagRoutine.ACTION_FULL | MagRoutine.DAMAGE,
+        MagSave.WILL | MagSave.HALF,
         None,
         None,
         4,
@@ -716,10 +712,10 @@ def mag_assign_spells(g: GameWorld) -> None:
         10,
         2,
         POS_FIGHTING,
-        spell_target.char_room,
+        SpellTarget.CHAR_ROOM,
         True,
-        mag_routine.action_full | mag_routine.damage,
-        mag_save.will | mag_save.half,
+        MagRoutine.ACTION_FULL | MagRoutine.DAMAGE,
+        MagSave.WILL | MagSave.HALF,
         None,
         None,
         1,
@@ -734,10 +730,10 @@ def mag_assign_spells(g: GameWorld) -> None:
         50,
         2,
         POS_FIGHTING,
-        spell_target.char_room | spell_target.not_self,
+        SpellTarget.CHAR_ROOM | SpellTarget.NOT_SELF,
         True,
-        mag_routine.action_full | mag_routine.manual,
-        mag_save.will | mag_save.none,
+        MagRoutine.ACTION_FULL | MagRoutine.MANUAL,
+        MagSave.WILL | MagSave.NONE,
         None,
         "You feel more self-confident.",
         1,
@@ -752,10 +748,10 @@ def mag_assign_spells(g: GameWorld) -> None:
         10,
         3,
         POS_FIGHTING,
-        spell_target.char_room | spell_target.fight_vict,
+        SpellTarget.CHAR_ROOM | SpellTarget.FIGHT_VICT,
         True,
-        mag_routine.action_full | mag_routine.damage | mag_routine.affects,
-        mag_save.fort | mag_save.partial,
+        MagRoutine.ACTION_FULL | MagRoutine.DAMAGE | MagRoutine.AFFECTS,
+        MagSave.FORT | MagSave.PARTIAL,
         None,
         "You feel your strength return.",
         1,
@@ -770,10 +766,10 @@ def mag_assign_spells(g: GameWorld) -> None:
         15,
         3,
         POS_FIGHTING,
-        spell_target.char_room | spell_target.fight_vict,
+        SpellTarget.CHAR_ROOM | SpellTarget.FIGHT_VICT,
         True,
-        mag_routine.action_full | mag_routine.damage,
-        mag_save.will | mag_save.none,
+        MagRoutine.ACTION_FULL | MagRoutine.DAMAGE,
+        MagSave.WILL | MagSave.NONE,
         None,
         None,
         1,
@@ -788,9 +784,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         25,
         5,
         POS_STANDING,
-        spell_target.ignore,
+        SpellTarget.IGNORE,
         False,
-        mag_routine.action_full | mag_routine.manual,
+        MagRoutine.ACTION_FULL | MagRoutine.MANUAL,
         None,
         None,
         None,
@@ -806,9 +802,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         5,
         4,
         POS_STANDING,
-        spell_target.ignore,
+        SpellTarget.IGNORE,
         False,
-        mag_routine.action_full | mag_routine.creations,
+        MagRoutine.ACTION_FULL | MagRoutine.CREATIONS,
         None,
         None,
         None,
@@ -824,9 +820,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         5,
         4,
         POS_STANDING,
-        spell_target.obj_inv | spell_target.obj_equip,
+        SpellTarget.OBJ_INV | SpellTarget.OBJ_EQUIP,
         False,
-        mag_routine.action_full | mag_routine.manual,
+        MagRoutine.ACTION_FULL | MagRoutine.MANUAL,
         None,
         None,
         None,
@@ -842,9 +838,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         5,
         2,
         POS_STANDING,
-        spell_target.char_room,
+        SpellTarget.CHAR_ROOM,
         False,
-        mag_routine.action_full | mag_routine.unaffects,
+        MagRoutine.ACTION_FULL | MagRoutine.UNAFFECTS,
         None,
         None,
         None,
@@ -860,9 +856,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         10,
         2,
         POS_FIGHTING,
-        spell_target.char_room,
+        SpellTarget.CHAR_ROOM,
         False,
-        mag_routine.action_full | mag_routine.points,
+        MagRoutine.ACTION_FULL | MagRoutine.POINTS,
         None,
         None,
         None,
@@ -878,9 +874,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         10,
         2,
         POS_FIGHTING,
-        spell_target.char_room,
+        SpellTarget.CHAR_ROOM,
         False,
-        mag_routine.action_full | mag_routine.points,
+        MagRoutine.ACTION_FULL | MagRoutine.POINTS,
         None,
         None,
         None,
@@ -896,10 +892,10 @@ def mag_assign_spells(g: GameWorld) -> None:
         50,
         2,
         POS_FIGHTING,
-        spell_target.char_room,
+        SpellTarget.CHAR_ROOM,
         True,
-        mag_routine.affects,
-        mag_save.will | mag_save.none,
+        MagRoutine.AFFECTS,
+        MagSave.WILL | MagSave.NONE,
         None,
         "You feel more optimistic.",
         8,
@@ -914,10 +910,10 @@ def mag_assign_spells(g: GameWorld) -> None:
         50,
         2,
         POS_FIGHTING,
-        spell_target.char_room,
+        SpellTarget.CHAR_ROOM,
         True,
-        mag_routine.affects,
-        mag_save.will | mag_save.none,
+        MagRoutine.AFFECTS,
+        MagSave.WILL | MagSave.NONE,
         None,
         "You feel more optimistic.",
         8,
@@ -932,9 +928,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         10,
         2,
         POS_STANDING,
-        spell_target.char_room | spell_target.self_only,
+        SpellTarget.CHAR_ROOM | SpellTarget.SELF_ONLY,
         False,
-        mag_routine.action_full | mag_routine.affects,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTS,
         None,
         None,
         "You feel less aware.",
@@ -950,9 +946,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         10,
         2,
         POS_STANDING,
-        spell_target.char_room | spell_target.self_only,
+        SpellTarget.CHAR_ROOM | SpellTarget.SELF_ONLY,
         False,
-        mag_routine.action_full | mag_routine.affects,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTS,
         None,
         None,
         "Your eyes stop tingling.",
@@ -968,9 +964,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         10,
         2,
         POS_STANDING,
-        spell_target.char_room | spell_target.self_only,
+        SpellTarget.CHAR_ROOM | SpellTarget.SELF_ONLY,
         False,
-        mag_routine.action_full | mag_routine.affects,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTS,
         None,
         None,
         "The detect magic wears off.",
@@ -986,9 +982,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         5,
         1,
         POS_STANDING,
-        spell_target.char_room | spell_target.obj_inv | spell_target.obj_room,
+        SpellTarget.CHAR_ROOM | SpellTarget.OBJ_INV | SpellTarget.OBJ_ROOM,
         False,
-        mag_routine.action_full | mag_routine.manual,
+        MagRoutine.ACTION_FULL | MagRoutine.MANUAL,
         None,
         None,
         "The detect poison wears off.",
@@ -1004,10 +1000,10 @@ def mag_assign_spells(g: GameWorld) -> None:
         25,
         3,
         POS_FIGHTING,
-        spell_target.char_room | spell_target.fight_vict,
+        SpellTarget.CHAR_ROOM | SpellTarget.FIGHT_VICT,
         True,
-        mag_routine.action_full | mag_routine.damage,
-        mag_save.will | mag_save.none,
+        MagRoutine.ACTION_FULL | MagRoutine.DAMAGE,
+        MagSave.WILL | MagSave.NONE,
         None,
         None,
         5,
@@ -1022,10 +1018,10 @@ def mag_assign_spells(g: GameWorld) -> None:
         25,
         3,
         POS_FIGHTING,
-        spell_target.char_room | spell_target.fight_vict,
+        SpellTarget.CHAR_ROOM | SpellTarget.FIGHT_VICT,
         True,
-        mag_routine.action_full | mag_routine.damage,
-        mag_save.will | mag_save.none,
+        MagRoutine.ACTION_FULL | MagRoutine.DAMAGE,
+        MagSave.WILL | MagSave.NONE,
         None,
         None,
         5,
@@ -1040,10 +1036,10 @@ def mag_assign_spells(g: GameWorld) -> None:
         25,
         3,
         POS_FIGHTING,
-        spell_target.ignore,
+        SpellTarget.IGNORE,
         True,
-        mag_routine.action_full | mag_routine.areas,
-        mag_save.reflex | mag_save.half,
+        MagRoutine.ACTION_FULL | MagRoutine.AREAS,
+        MagSave.REFLEX | MagSave.HALF,
         None,
         None,
         8,
@@ -1058,9 +1054,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         100,
         10,
         POS_STANDING,
-        spell_target.obj_inv,
+        SpellTarget.OBJ_INV,
         False,
-        mag_routine.action_full | mag_routine.manual,
+        MagRoutine.ACTION_FULL | MagRoutine.MANUAL,
         None,
         None,
         None,
@@ -1076,10 +1072,10 @@ def mag_assign_spells(g: GameWorld) -> None:
         25,
         1,
         POS_FIGHTING,
-        spell_target.char_room | spell_target.fight_vict,
+        SpellTarget.CHAR_ROOM | SpellTarget.FIGHT_VICT,
         True,
-        mag_routine.damage | mag_routine.manual,
-        mag_save.fort | mag_save.none,
+        MagRoutine.DAMAGE | MagRoutine.MANUAL,
+        MagSave.FORT | MagSave.NONE,
         None,
         None,
         9,
@@ -1094,9 +1090,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         30,
         2,
         POS_STANDING,
-        spell_target.ignore,
+        SpellTarget.IGNORE,
         False,
-        mag_routine.action_full | mag_routine.groups,
+        MagRoutine.ACTION_FULL | MagRoutine.GROUPS,
         None,
         None,
         None,
@@ -1112,9 +1108,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         10,
         2,
         POS_STANDING,
-        spell_target.char_world | spell_target.not_self,
+        SpellTarget.CHAR_WORLD | SpellTarget.NOT_SELF,
         False,
-        mag_routine.action_full | mag_routine.manual,
+        MagRoutine.ACTION_FULL | MagRoutine.MANUAL,
         None,
         None,
         None,
@@ -1130,10 +1126,10 @@ def mag_assign_spells(g: GameWorld) -> None:
         30,
         2,
         POS_FIGHTING,
-        spell_target.char_room | spell_target.fight_vict,
+        SpellTarget.CHAR_ROOM | SpellTarget.FIGHT_VICT,
         True,
-        mag_routine.action_full | mag_routine.damage,
-        mag_save.reflex | mag_save.half,
+        MagRoutine.ACTION_FULL | MagRoutine.DAMAGE,
+        MagSave.REFLEX | MagSave.HALF,
         None,
         None,
         3,
@@ -1148,9 +1144,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         60,
         5,
         POS_STANDING,
-        spell_target.ignore,
+        SpellTarget.IGNORE,
         False,
-        mag_routine.action_full | mag_routine.groups,
+        MagRoutine.ACTION_FULL | MagRoutine.GROUPS,
         None,
         None,
         None,
@@ -1166,10 +1162,10 @@ def mag_assign_spells(g: GameWorld) -> None:
         45,
         3,
         POS_FIGHTING,
-        spell_target.char_room | spell_target.fight_vict,
+        SpellTarget.CHAR_ROOM | SpellTarget.FIGHT_VICT,
         True,
-        mag_routine.action_full | mag_routine.damage,
-        mag_save.fort | mag_save.none,
+        MagRoutine.ACTION_FULL | MagRoutine.DAMAGE,
+        MagSave.FORT | MagSave.NONE,
         None,
         None,
         6,
@@ -1184,9 +1180,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         40,
         3,
         POS_FIGHTING,
-        spell_target.char_room,
+        SpellTarget.CHAR_ROOM,
         False,
-        mag_routine.action_full | mag_routine.points | mag_routine.unaffects,
+        MagRoutine.ACTION_FULL | MagRoutine.POINTS | MagRoutine.UNAFFECTS,
         None,
         None,
         None,
@@ -1202,9 +1198,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         0,
         3,
         POS_STANDING,
-        spell_target.char_room,
+        SpellTarget.CHAR_ROOM,
         False,
-        mag_routine.action_full | mag_routine.points,
+        MagRoutine.ACTION_FULL | MagRoutine.POINTS,
         None,
         None,
         None,
@@ -1220,9 +1216,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         25,
         5,
         POS_STANDING,
-        spell_target.obj_inv | spell_target.obj_room,
+        SpellTarget.OBJ_INV | SpellTarget.OBJ_ROOM,
         False,
-        mag_routine.action_full | mag_routine.manual,
+        MagRoutine.ACTION_FULL | MagRoutine.MANUAL,
         None,
         None,
         None,
@@ -1238,9 +1234,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         10,
         1,
         POS_STANDING,
-        spell_target.char_room | spell_target.self_only,
+        SpellTarget.CHAR_ROOM | SpellTarget.SELF_ONLY,
         False,
-        mag_routine.action_full | mag_routine.affects,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTS,
         None,
         None,
         "Your night vision seems to fade.",
@@ -1256,9 +1252,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         25,
         1,
         POS_STANDING,
-        spell_target.char_room | spell_target.obj_inv | spell_target.obj_room,
+        SpellTarget.CHAR_ROOM | SpellTarget.OBJ_INV | SpellTarget.OBJ_ROOM,
         False,
-        mag_routine.action_full | mag_routine.affects | mag_routine.alter_objs,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTS | MagRoutine.ALTER_OBJS,
         None,
         None,
         "You feel yourself exposed.",
@@ -1274,10 +1270,10 @@ def mag_assign_spells(g: GameWorld) -> None:
         15,
         1,
         POS_FIGHTING,
-        spell_target.char_room | spell_target.fight_vict,
+        SpellTarget.CHAR_ROOM | SpellTarget.FIGHT_VICT,
         True,
-        mag_routine.action_full | mag_routine.damage,
-        mag_save.reflex | mag_save.half,
+        MagRoutine.ACTION_FULL | MagRoutine.DAMAGE,
+        MagSave.REFLEX | MagSave.HALF,
         None,
         None,
         3,
@@ -1292,9 +1288,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         20,
         1,
         POS_STANDING,
-        spell_target.obj_world,
+        SpellTarget.OBJ_WORLD,
         False,
-        mag_routine.action_full | mag_routine.manual,
+        MagRoutine.ACTION_FULL | MagRoutine.MANUAL,
         None,
         None,
         None,
@@ -1310,9 +1306,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         10,
         3,
         POS_FIGHTING,
-        spell_target.char_room | spell_target.fight_vict,
+        SpellTarget.CHAR_ROOM | SpellTarget.FIGHT_VICT,
         True,
-        mag_routine.action_full | mag_routine.damage,
+        MagRoutine.ACTION_FULL | MagRoutine.DAMAGE,
         None,
         None,
         None,
@@ -1328,10 +1324,10 @@ def mag_assign_spells(g: GameWorld) -> None:
         10,
         1,
         POS_STANDING,
-        spell_target.char_room | spell_target.not_self,
+        SpellTarget.CHAR_ROOM | SpellTarget.NOT_SELF,
         True,
-        mag_routine.action_full | mag_routine.affectsv,
-        mag_save.fort | mag_save.none,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTSV,
+        MagSave.FORT | MagSave.NONE,
         None,
         "Your body is no longer petrified.",
         2,
@@ -1346,10 +1342,10 @@ def mag_assign_spells(g: GameWorld) -> None:
         10,
         1,
         POS_STANDING,
-        spell_target.char_room | spell_target.not_self,
+        SpellTarget.CHAR_ROOM | SpellTarget.NOT_SELF,
         True,
-        mag_routine.action_full | mag_routine.affectsv,
-        mag_save.fort | mag_save.none,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTSV,
+        MagSave.FORT | MagSave.NONE,
         None,
         "Your arms slow down.",
         2,
@@ -1364,10 +1360,10 @@ def mag_assign_spells(g: GameWorld) -> None:
         10,
         1,
         POS_STANDING,
-        spell_target.char_room | spell_target.not_self,
+        SpellTarget.CHAR_ROOM | SpellTarget.NOT_SELF,
         True,
-        mag_routine.action_full | mag_routine.affectsv,
-        mag_save.fort | mag_save.none,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTSV,
+        MagSave.FORT | MagSave.NONE,
         None,
         "You are no longer cursed!",
         2,
@@ -1382,10 +1378,10 @@ def mag_assign_spells(g: GameWorld) -> None:
         10,
         1,
         POS_STANDING,
-        spell_target.char_room | spell_target.not_self,
+        SpellTarget.CHAR_ROOM | SpellTarget.NOT_SELF,
         True,
-        mag_routine.action_full | mag_routine.affectsv,
-        mag_save.fort | mag_save.none,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTSV,
+        MagSave.FORT | MagSave.NONE,
         None,
         "Your strength fades.",
         2,
@@ -1400,10 +1396,10 @@ def mag_assign_spells(g: GameWorld) -> None:
         10,
         1,
         POS_STANDING,
-        spell_target.char_room | spell_target.not_self,
+        SpellTarget.CHAR_ROOM | SpellTarget.NOT_SELF,
         True,
-        mag_routine.action_full | mag_routine.affectsv,
-        mag_save.fort | mag_save.none,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTSV,
+        MagSave.FORT | MagSave.NONE,
         None,
         "Your feel like you are able to move again.",
         2,
@@ -1418,10 +1414,10 @@ def mag_assign_spells(g: GameWorld) -> None:
         20,
         3,
         POS_STANDING,
-        spell_target.char_room | spell_target.not_self | spell_target.obj_inv,
+        SpellTarget.CHAR_ROOM | SpellTarget.NOT_SELF | SpellTarget.OBJ_INV,
         True,
-        mag_routine.action_full | mag_routine.affects | mag_routine.alter_objs,
-        mag_save.fort | mag_save.none,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTS | MagRoutine.ALTER_OBJS,
+        MagSave.FORT | MagSave.NONE,
         None,
         "You feel like you got over something.",
         4,
@@ -1436,10 +1432,10 @@ def mag_assign_spells(g: GameWorld) -> None:
         20,
         3,
         POS_STANDING,
-        spell_target.char_room | spell_target.not_self | spell_target.obj_inv,
+        SpellTarget.CHAR_ROOM | SpellTarget.NOT_SELF | SpellTarget.OBJ_INV,
         True,
-        mag_routine.action_full | mag_routine.affects | mag_routine.alter_objs,
-        mag_save.fort | mag_save.none,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTS | MagRoutine.ALTER_OBJS,
+        MagSave.FORT | MagSave.NONE,
         None,
         "Your dark metamorphosis fades.",
         4,
@@ -1454,10 +1450,10 @@ def mag_assign_spells(g: GameWorld) -> None:
         20,
         3,
         POS_STANDING,
-        spell_target.char_room | spell_target.not_self | spell_target.obj_inv,
+        SpellTarget.CHAR_ROOM | SpellTarget.NOT_SELF | SpellTarget.OBJ_INV,
         True,
-        mag_routine.action_full | mag_routine.affects | mag_routine.alter_objs,
-        mag_save.fort | mag_save.none,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTS | MagRoutine.ALTER_OBJS,
+        MagSave.FORT | MagSave.NONE,
         None,
         "Your healing glow fades.",
         4,
@@ -1472,10 +1468,10 @@ def mag_assign_spells(g: GameWorld) -> None:
         10,
         1,
         POS_STANDING,
-        spell_target.char_room | spell_target.not_self,
+        SpellTarget.CHAR_ROOM | SpellTarget.NOT_SELF,
         True,
-        mag_routine.action_full | mag_routine.affectsv,
-        mag_save.fort | mag_save.none,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTSV,
+        MagSave.FORT | MagSave.NONE,
         None,
         "You feel less wise.",
         2,
@@ -1490,10 +1486,10 @@ def mag_assign_spells(g: GameWorld) -> None:
         10,
         1,
         POS_STANDING,
-        spell_target.char_room | spell_target.not_self,
+        SpellTarget.CHAR_ROOM | SpellTarget.NOT_SELF,
         True,
-        mag_routine.action_full | mag_routine.affectsv,
-        mag_save.fort | mag_save.none,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTSV,
+        MagSave.FORT | MagSave.NONE,
         None,
         "You am dumb dumbner now.",
         2,
@@ -1508,10 +1504,10 @@ def mag_assign_spells(g: GameWorld) -> None:
         10,
         1,
         POS_STANDING,
-        spell_target.char_room | spell_target.not_self,
+        SpellTarget.CHAR_ROOM | SpellTarget.NOT_SELF,
         True,
-        mag_routine.action_full | mag_routine.affectsv,
-        mag_save.fort | mag_save.none,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTSV,
+        MagSave.FORT | MagSave.NONE,
         None,
         "You feel less agile.",
         2,
@@ -1526,9 +1522,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         75,
         0,
         POS_STANDING,
-        spell_target.char_world | spell_target.not_self,
+        SpellTarget.CHAR_WORLD | SpellTarget.NOT_SELF,
         False,
-        mag_routine.action_full | mag_routine.manual,
+        MagRoutine.ACTION_FULL | MagRoutine.MANUAL,
         None,
         None,
         None,
@@ -1544,9 +1540,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         10,
         3,
         POS_STANDING,
-        spell_target.char_room | spell_target.self_only,
+        SpellTarget.CHAR_ROOM | SpellTarget.SELF_ONLY,
         False,
-        mag_routine.action_full | mag_routine.affects,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTS,
         None,
         None,
         "You feel less protected.",
@@ -1562,9 +1558,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         25,
         5,
         POS_STANDING,
-        spell_target.char_room | spell_target.obj_inv | spell_target.obj_equip,
+        SpellTarget.CHAR_ROOM | SpellTarget.OBJ_INV | SpellTarget.OBJ_EQUIP,
         False,
-        mag_routine.action_full | mag_routine.unaffects | mag_routine.alter_objs,
+        MagRoutine.ACTION_FULL | MagRoutine.UNAFFECTS | MagRoutine.ALTER_OBJS,
         None,
         None,
         None,
@@ -1580,9 +1576,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         8,
         4,
         POS_STANDING,
-        spell_target.char_room | spell_target.obj_inv | spell_target.obj_room,
+        SpellTarget.CHAR_ROOM | SpellTarget.OBJ_INV | SpellTarget.OBJ_ROOM,
         False,
-        mag_routine.action_full | mag_routine.unaffects | mag_routine.alter_objs,
+        MagRoutine.ACTION_FULL | MagRoutine.UNAFFECTS | MagRoutine.ALTER_OBJS,
         None,
         None,
         None,
@@ -1598,9 +1594,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         85,
         5,
         POS_STANDING,
-        spell_target.char_room,
+        SpellTarget.CHAR_ROOM,
         False,
-        mag_routine.action_full | mag_routine.affects,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTS,
         None,
         None,
         "The white aura around your body fades.",
@@ -1616,9 +1612,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         10,
         2,
         POS_STANDING,
-        spell_target.char_room | spell_target.self_only,
+        SpellTarget.CHAR_ROOM | SpellTarget.SELF_ONLY,
         False,
-        mag_routine.action_full | mag_routine.affects,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTS,
         None,
         None,
         "You feel less aware of your surroundings.",
@@ -1634,9 +1630,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         15,
         3,
         POS_FIGHTING,
-        spell_target.char_room | spell_target.fight_vict,
+        SpellTarget.CHAR_ROOM | SpellTarget.FIGHT_VICT,
         True,
-        mag_routine.action_full | mag_routine.damage,
+        MagRoutine.ACTION_FULL | MagRoutine.DAMAGE,
         None,
         None,
         None,
@@ -1652,10 +1648,10 @@ def mag_assign_spells(g: GameWorld) -> None:
         25,
         5,
         POS_FIGHTING,
-        spell_target.char_room,
+        SpellTarget.CHAR_ROOM,
         True,
-        mag_routine.action_full | mag_routine.affects,
-        mag_save.will | mag_save.none,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTS,
+        MagSave.WILL | MagSave.NONE,
         None,
         "You feel like you can wake up again.",
         1,
@@ -1670,10 +1666,10 @@ def mag_assign_spells(g: GameWorld) -> None:
         25,
         5,
         POS_FIGHTING,
-        spell_target.char_room,
+        SpellTarget.CHAR_ROOM,
         True,
-        mag_routine.action_full | mag_routine.affects,
-        mag_save.will | mag_save.none,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTS,
+        MagSave.WILL | MagSave.NONE,
         None,
         "You feel your speed decrease as Hayasa fades.",
         1,
@@ -1688,10 +1684,10 @@ def mag_assign_spells(g: GameWorld) -> None:
         10,
         1,
         POS_STANDING,
-        spell_target.char_room | spell_target.not_self,
+        SpellTarget.CHAR_ROOM | SpellTarget.NOT_SELF,
         True,
-        mag_routine.action_full | mag_routine.affectsv,
-        mag_save.fort | mag_save.none,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTSV,
+        MagSave.FORT | MagSave.NONE,
         None,
         "Your skin isn't quite so thick anymore.",
         2,
@@ -1706,9 +1702,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         30,
         1,
         POS_STANDING,
-        spell_target.char_room,
+        SpellTarget.CHAR_ROOM,
         False,
-        mag_routine.action_full | mag_routine.affects,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTS,
         None,
         None,
         "You feel weaker.",
@@ -1724,9 +1720,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         50,
         3,
         POS_STANDING,
-        spell_target.char_world | spell_target.not_self,
+        SpellTarget.CHAR_WORLD | SpellTarget.NOT_SELF,
         False,
-        mag_routine.action_full | mag_routine.manual,
+        MagRoutine.ACTION_FULL | MagRoutine.MANUAL,
         None,
         None,
         None,
@@ -1742,9 +1738,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         50,
         3,
         POS_STANDING,
-        spell_target.char_room,
+        SpellTarget.CHAR_ROOM,
         False,
-        mag_routine.action_full | mag_routine.manual,
+        MagRoutine.ACTION_FULL | MagRoutine.MANUAL,
         None,
         None,
         None,
@@ -1760,9 +1756,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         20,
         2,
         POS_STANDING,
-        spell_target.char_room,
+        SpellTarget.CHAR_ROOM,
         False,
-        mag_routine.action_full | mag_routine.affects,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTS,
         None,
         None,
         "Your feet seem less buoyant.",
@@ -1778,9 +1774,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         10,
         2,
         POS_FIGHTING,
-        spell_target.char_room,
+        SpellTarget.CHAR_ROOM,
         False,
-        mag_routine.action_full | mag_routine.manual,
+        MagRoutine.ACTION_FULL | MagRoutine.MANUAL,
         None,
         None,
         None,
@@ -1796,11 +1792,11 @@ def mag_assign_spells(g: GameWorld) -> None:
         20,
         0,
         POS_STANDING,
-        spell_target.char_room,
+        SpellTarget.CHAR_ROOM,
         False,
-        mag_routine.action_full | mag_routine.affectsv,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTSV,
         None,
-        mag_component.material | mag_component.somatic | mag_component.verbal | mag_component.divine_focus,
+        MagComponent.MATERIAL | MagComponent.SOMATIC | MagComponent.VERBAL | MagComponent.DIVINE_FOCUS,
         None,
         0,
         SCHOOL_ABJURATION,
@@ -1814,11 +1810,11 @@ def mag_assign_spells(g: GameWorld) -> None:
         20,
         0,
         POS_STANDING,
-        spell_target.char_room,
+        SpellTarget.CHAR_ROOM,
         False,
-        mag_routine.action_full | mag_routine.affects,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTS,
         None,
-        mag_component.somatic | mag_component.verbal,
+        MagComponent.SOMATIC | MagComponent.VERBAL,
         None,
         0,
         SCHOOL_CONJURATION,
@@ -1832,11 +1828,11 @@ def mag_assign_spells(g: GameWorld) -> None:
         20,
         2,
         POS_STANDING,
-        spell_target.char_room,
+        SpellTarget.CHAR_ROOM,
         False,
-        mag_routine.action_full | mag_routine.affectsv,
-        mag_save.will | mag_save.none,
-        mag_component.material | mag_component.somatic | mag_component.verbal,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTSV,
+        MagSave.WILL | MagSave.NONE,
+        MagComponent.MATERIAL | MagComponent.SOMATIC | MagComponent.VERBAL,
         None,
         0,
         SCHOOL_ENCHANTMENT,
@@ -1850,11 +1846,11 @@ def mag_assign_spells(g: GameWorld) -> None:
         20,
         2,
         POS_STANDING,
-        spell_target.char_room,
+        SpellTarget.CHAR_ROOM,
         False,
-        mag_routine.action_full | mag_routine.affectsv,
-        mag_save.fort | mag_save.none,
-        mag_component.verbal,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTSV,
+        MagSave.FORT | MagSave.NONE,
+        MagComponent.VERBAL,
         None,
         0,
         SCHOOL_EVOCATION,
@@ -1868,11 +1864,11 @@ def mag_assign_spells(g: GameWorld) -> None:
         20,
         2,
         POS_STANDING,
-        spell_target.char_room,
+        SpellTarget.CHAR_ROOM,
         False,
-        mag_routine.action_full | mag_routine.affects,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTS,
         None,
-        mag_component.somatic | mag_component.verbal,
+        MagComponent.SOMATIC | MagComponent.VERBAL,
         None,
         0,
         SCHOOL_EVOCATION,
@@ -1886,11 +1882,11 @@ def mag_assign_spells(g: GameWorld) -> None:
         20,
         2,
         POS_STANDING,
-        spell_target.char_room,
+        SpellTarget.CHAR_ROOM,
         False,
-        mag_routine.action_full | mag_routine.affects,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTS,
         None,
-        mag_component.somatic | mag_component.verbal,
+        MagComponent.SOMATIC | MagComponent.VERBAL,
         None,
         0,
         SCHOOL_NECROMANCY,
@@ -1904,9 +1900,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         20,
         2,
         POS_FIGHTING,
-        spell_target.ignore,
+        SpellTarget.IGNORE,
         False,
-        mag_routine.action_full | mag_routine.summons,
+        MagRoutine.ACTION_FULL | MagRoutine.SUMMONS,
         None,
         None,
         None,
@@ -1922,9 +1918,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         20,
         2,
         POS_FIGHTING,
-        spell_target.ignore,
+        SpellTarget.IGNORE,
         False,
-        mag_routine.action_full | mag_routine.summons,
+        MagRoutine.ACTION_FULL | MagRoutine.SUMMONS,
         None,
         None,
         None,
@@ -1940,9 +1936,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         20,
         2,
         POS_FIGHTING,
-        spell_target.ignore,
+        SpellTarget.IGNORE,
         False,
-        mag_routine.action_full | mag_routine.summons,
+        MagRoutine.ACTION_FULL | MagRoutine.SUMMONS,
         None,
         None,
         None,
@@ -1958,9 +1954,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         20,
         2,
         POS_FIGHTING,
-        spell_target.ignore,
+        SpellTarget.IGNORE,
         False,
-        mag_routine.action_full | mag_routine.summons,
+        MagRoutine.ACTION_FULL | MagRoutine.SUMMONS,
         None,
         None,
         None,
@@ -1976,9 +1972,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         20,
         2,
         POS_FIGHTING,
-        spell_target.ignore,
+        SpellTarget.IGNORE,
         False,
-        mag_routine.action_full | mag_routine.summons,
+        MagRoutine.ACTION_FULL | MagRoutine.SUMMONS,
         None,
         None,
         None,
@@ -1994,9 +1990,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         20,
         2,
         POS_FIGHTING,
-        spell_target.ignore,
+        SpellTarget.IGNORE,
         False,
-        mag_routine.action_full | mag_routine.summons,
+        MagRoutine.ACTION_FULL | MagRoutine.SUMMONS,
         None,
         None,
         None,
@@ -2012,9 +2008,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         20,
         2,
         POS_FIGHTING,
-        spell_target.ignore,
+        SpellTarget.IGNORE,
         False,
-        mag_routine.action_full | mag_routine.summons,
+        MagRoutine.ACTION_FULL | MagRoutine.SUMMONS,
         None,
         None,
         None,
@@ -2030,9 +2026,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         20,
         2,
         POS_FIGHTING,
-        spell_target.ignore,
+        SpellTarget.IGNORE,
         False,
-        mag_routine.action_full | mag_routine.summons,
+        MagRoutine.ACTION_FULL | MagRoutine.SUMMONS,
         None,
         None,
         None,
@@ -2048,9 +2044,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         20,
         2,
         POS_FIGHTING,
-        spell_target.ignore,
+        SpellTarget.IGNORE,
         False,
-        mag_routine.action_full | mag_routine.summons,
+        MagRoutine.ACTION_FULL | MagRoutine.SUMMONS,
         None,
         None,
         None,
@@ -2066,9 +2062,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         20,
         2,
         POS_FIGHTING,
-        spell_target.char_room,
+        SpellTarget.CHAR_ROOM,
         False,
-        mag_routine.action_full | mag_routine.affectsv,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTSV,
         None,
         None,
         None,
@@ -2084,9 +2080,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         20,
         2,
         POS_STANDING,
-        spell_target.char_room,
+        SpellTarget.CHAR_ROOM,
         False,
-        mag_routine.action_full | mag_routine.affects,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTS,
         None,
         None,
         None,
@@ -2102,9 +2098,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         20,
         2,
         POS_STANDING,
-        spell_target.char_room,
+        SpellTarget.CHAR_ROOM,
         False,
-        mag_routine.action_full | mag_routine.affects,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTS,
         None,
         None,
         None,
@@ -2120,9 +2116,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         20,
         2,
         POS_STANDING,
-        spell_target.char_room,
+        SpellTarget.CHAR_ROOM,
         False,
-        mag_routine.action_full | mag_routine.affects,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTS,
         None,
         None,
         None,
@@ -2138,9 +2134,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         20,
         2,
         POS_STANDING,
-        spell_target.char_room,
+        SpellTarget.CHAR_ROOM,
         False,
-        mag_routine.action_full | mag_routine.affects,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTS,
         None,
         None,
         None,
@@ -2156,9 +2152,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         20,
         2,
         POS_STANDING,
-        spell_target.char_room,
+        SpellTarget.CHAR_ROOM,
         False,
-        mag_routine.action_full | mag_routine.affects,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTS,
         None,
         None,
         None,
@@ -2174,9 +2170,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         20,
         2,
         POS_STANDING,
-        spell_target.char_room,
+        SpellTarget.CHAR_ROOM,
         False,
-        mag_routine.action_full | mag_routine.affects,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTS,
         None,
         None,
         None,
@@ -2192,9 +2188,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         20,
         2,
         POS_STANDING,
-        spell_target.char_room,
+        SpellTarget.CHAR_ROOM,
         False,
-        mag_routine.action_full | mag_routine.affects,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTS,
         None,
         None,
         None,
@@ -2210,9 +2206,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         20,
         2,
         POS_STANDING,
-        spell_target.char_room,
+        SpellTarget.CHAR_ROOM,
         False,
-        mag_routine.action_full | mag_routine.affects,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTS,
         None,
         None,
         None,
@@ -2228,9 +2224,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         20,
         2,
         POS_STANDING,
-        spell_target.char_room,
+        SpellTarget.CHAR_ROOM,
         False,
-        mag_routine.action_full | mag_routine.affects,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTS,
         None,
         None,
         None,
@@ -2246,9 +2242,9 @@ def mag_assign_spells(g: GameWorld) -> None:
         20,
         2,
         POS_STANDING,
-        spell_target.char_room,
+        SpellTarget.CHAR_ROOM,
         False,
-        mag_routine.action_full | mag_routine.affects,
+        MagRoutine.ACTION_FULL | MagRoutine.AFFECTS,
         None,
         None,
         None,
@@ -2264,7 +2260,7 @@ def mag_assign_spells(g: GameWorld) -> None:
         0,
         0,
         POS_SITTING,
-        spell_target.ignore,
+        SpellTarget.IGNORE,
         True,
         None,
         None,
@@ -2282,7 +2278,7 @@ def mag_assign_spells(g: GameWorld) -> None:
         0,
         0,
         POS_SITTING,
-        spell_target.ignore,
+        SpellTarget.IGNORE,
         True,
         None,
         None,
@@ -2300,7 +2296,7 @@ def mag_assign_spells(g: GameWorld) -> None:
         0,
         0,
         POS_SITTING,
-        spell_target.ignore,
+        SpellTarget.IGNORE,
         True,
         None,
         None,
@@ -2318,7 +2314,7 @@ def mag_assign_spells(g: GameWorld) -> None:
         0,
         0,
         POS_SITTING,
-        spell_target.ignore,
+        SpellTarget.IGNORE,
         True,
         None,
         None,
@@ -2336,7 +2332,7 @@ def mag_assign_spells(g: GameWorld) -> None:
         0,
         0,
         POS_SITTING,
-        spell_target.ignore,
+        SpellTarget.IGNORE,
         True,
         None,
         None,
@@ -2354,7 +2350,7 @@ def mag_assign_spells(g: GameWorld) -> None:
         0,
         0,
         POS_SITTING,
-        spell_target.ignore,
+        SpellTarget.IGNORE,
         True,
         None,
         None,
@@ -2364,160 +2360,160 @@ def mag_assign_spells(g: GameWorld) -> None:
         0,
         0,
     )
-    _skillo(g, SKILL_FLEX, "flex", skill_flag.chamod | skill_flag.needtrain)
-    _skillo(g, SKILL_GENIUS, "genius", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_ENLIGHTEN, "enlighten", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_TSKIN, "tough skin", skill_flag.strmod | skill_flag.armorall)
-    _skillo(g, SKILL_KAIOKEN, "kaioken", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_BLESS, "bless", skill_flag.wismod | skill_flag.needtrain)
-    _skillo(g, SKILL_CURSE, "curse", skill_flag.wismod | skill_flag.needtrain)
-    _skillo(g, SKILL_POISON, "poison", skill_flag.wismod | skill_flag.needtrain)
-    _skillo(g, SKILL_VIGOR, "vigor", skill_flag.wismod | skill_flag.needtrain)
-    _skillo(g, SKILL_POSE, "special pose", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_HASSHUKEN, "hasshuken", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_GARDENING, "gardening", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_EXTRACT, "extract", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_RUNIC, "runic", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_COMMUNE, "commune", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_SOLARF, "solar flare", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_MIGHT, "might", skill_flag.strmod | skill_flag.needtrain)
-    _skillo(g, SKILL_BALANCE, "balance", skill_flag.dexmod | skill_flag.armorall)
-    _skillo(g, SKILL_BUILD, "build", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_CONCENTRATION, "concentration", skill_flag.conmod)
-    _skillo(g, SKILL_SPOT, "spot", skill_flag.wismod)
-    _skillo(g, SKILL_FIRST_AID, "first aid", skill_flag.wismod | skill_flag.needtrain)
-    _skillo(g, SKILL_DISGUISE, "disguise", skill_flag.chamod)
-    _skillo(g, SKILL_ESCAPE_ARTIST, "escape", skill_flag.dexmod | skill_flag.armorall)
-    _skillo(g, SKILL_APPRAISE, "appraise", skill_flag.intmod)
-    _skillo(g, SKILL_HEAL, "heal", skill_flag.wismod | skill_flag.armorbad)
-    _skillo(g, SKILL_FORGERY, "forgery", skill_flag.intmod)
-    _skillo(g, SKILL_HIDE, "hide", skill_flag.dexmod | skill_flag.armorall)
-    _skillo(g, SKILL_LISTEN, "listen", skill_flag.wismod)
-    _skillo(g, SKILL_EAVESDROP, "eavesdrop", skill_flag.intmod)
-    _skillo(g, SKILL_CURE, "cure poison", skill_flag.wismod | skill_flag.needtrain)
-    _skillo(g, SKILL_OPEN_LOCK, "open lock", skill_flag.dexmod | skill_flag.needtrain | skill_flag.armorbad)
-    _skillo(g, SKILL_REGENERATE, "regenerate", skill_flag.conmod | skill_flag.needtrain)
-    _skillo(g, SKILL_KEEN, "keen sight", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_SEARCH, "search", skill_flag.intmod)
-    _skillo(g, SKILL_MOVE_SILENTLY, "move silently", skill_flag.dexmod | skill_flag.armorall)
-    _skillo(g, SKILL_ABSORB, "absorb", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_SLEIGHT_OF_HAND, "sleight of hand", skill_flag.dexmod | skill_flag.armorall)
-    _skillo(g, SKILL_INGEST, "ingest", skill_flag.strmod | skill_flag.needtrain)
-    _skillo(g, SKILL_REPAIR, "fix", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_SENSE, "sense", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_SURVIVAL, "survival", skill_flag.wismod | skill_flag.needtrain)
-    _skillo(g, SKILL_YOIK, "yoikominminken", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_CREATE, "create", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_SPIT, "stone spit", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_POTENTIAL, "potential release", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_TELEPATHY, "telepathy", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_FOCUS, "focus", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_INSTANTT, "instant transmission", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier4)
-    _skillo(g, SKILL_SWORD, "sword", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_DAGGER, "dagger", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_CLUB, "club", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_SPEAR, "spear", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_GUN, "gun", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_BRAWL, "brawl", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_DODGE, "dodge", skill_flag.chamod | skill_flag.needtrain)
-    _skillo(g, SKILL_PARRY, "parry", skill_flag.dexmod | skill_flag.needtrain)
-    _skillo(g, SKILL_BLOCK, "block", skill_flag.dexmod | skill_flag.needtrain)
-    _skillo(g, SKILL_ZANZOKEN, "zanzoken", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_BARRIER, "barrier", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_THROW, "throw", skill_flag.dexmod | skill_flag.needtrain)
-    _skillo(g, SKILL_PUNCH, "punch", skill_flag.strmod | skill_flag.needtrain)
-    _skillo(g, SKILL_KICK, "kick", skill_flag.strmod | skill_flag.needtrain)
-    _skillo(g, SKILL_ELBOW, "elbow", skill_flag.strmod | skill_flag.needtrain)
-    _skillo(g, SKILL_KNEE, "knee", skill_flag.strmod | skill_flag.needtrain)
-    _skillo(g, SKILL_ROUNDHOUSE, "roundhouse", skill_flag.strmod | skill_flag.needtrain)
-    _skillo(g, SKILL_UPPERCUT, "uppercut", skill_flag.strmod | skill_flag.needtrain)
-    _skillo(g, SKILL_SLAM, "slam", skill_flag.strmod | skill_flag.needtrain | skill_flag.tier2)
-    _skillo(g, SKILL_HEELDROP, "heeldrop", skill_flag.strmod | skill_flag.needtrain | skill_flag.tier2)
-    _skillo(g, SKILL_KIBALL, "kiball", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_KIBLAST, "kiblast", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_BEAM, "beam", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_TSUIHIDAN, "tsuihidan", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_SHOGEKIHA, "shogekiha", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_RENZO, "renzokou energy dan", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_MASENKO, "masenko", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier2)
-    _skillo(g, SKILL_DODONPA, "dodonpa", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier2)
-    _skillo(g, SKILL_GALIKGUN, "galik gun", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier2)
-    _skillo(g, SKILL_KAMEHAMEHA, "kamehameha", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier2)
-    _skillo(g, SKILL_DEATHBEAM, "deathbeam", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier2)
-    _skillo(g, SKILL_ERASER, "eraser cannon", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier2)
-    _skillo(g, SKILL_TSLASH, "twin slash", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier2)
-    _skillo(g, SKILL_PSYBLAST, "psychic blast", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier2)
-    _skillo(g, SKILL_HONOO, "honoo", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier2)
-    _skillo(g, SKILL_DUALBEAM, "dual beam", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier2)
-    _skillo(g, SKILL_ROGAFUFUKEN, "rogafufuken", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier2)
-    _skillo(g, SKILL_BAKUHATSUHA, "bakuhatsuha", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier2)
-    _skillo(g, SKILL_KIENZAN, "kienzan", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier3)
-    _skillo(g, SKILL_TRIBEAM, "tribeam", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier3)
-    _skillo(g, SKILL_SBC, "special beam cannon", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier3)
-    _skillo(g, SKILL_FINALFLASH, "final flash", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier3)
-    _skillo(g, SKILL_CRUSHER, "crusher ball", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier3)
-    _skillo(g, SKILL_DDSLASH, "darkness dragon slash", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier3)
-    _skillo(g, SKILL_PBARRAGE, "psychic barrage", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier3)
-    _skillo(g, SKILL_HELLFLASH, "hell flash", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier3)
-    _skillo(g, SKILL_HELLSPEAR, "hell spear blast", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier3)
-    _skillo(g, SKILL_KAKUSANHA, "kakusanha", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier4)
-    _skillo(g, SKILL_SCATTER, "scatter shot", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier4)
-    _skillo(g, SKILL_BIGBANG, "big bang", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier4)
-    _skillo(g, SKILL_PSLASH, "phoenix slash", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier4)
-    _skillo(g, SKILL_DEATHBALL, "deathball", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier4)
-    _skillo(g, SKILL_SPIRITBALL, "spirit ball", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier4)
-    _skillo(g, SKILL_GENKIDAMA, "genki dama", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier5)
-    _skillo(g, SKILL_GENOCIDE, "genocide", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier5)
-    _skillo(g, SKILL_DUALWIELD, "dual wield", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_TWOHAND, "twohand", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_STYLE, "fighting arts", skill_flag.intmod)
-    _skillo(g, SKILL_KURA, "kuraiiro seiki", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_TAILWHIP, "tailwhip", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier1)
-    _skillo(g, SKILL_KOUSENGAN, "kousengan", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier1)
-    _skillo(g, SKILL_TAISHA, "taisha reiki", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_PARALYZE, "paralyze", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_INFUSE, "infuse", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_ROLL, "roll", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_TRIP, "trip", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_GRAPPLE, "grapple", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_WSPIKE, "water spikes", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier2)
-    _skillo(g, SKILL_SELFD, "self destruct", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier2)
-    _skillo(g, SKILL_SPIRAL, "spiral comet", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier4)
-    _skillo(g, SKILL_BREAKER, "star breaker", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier3)
-    _skillo(g, SKILL_MIMIC, "mimic", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_WRAZOR, "water razor", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier3)
-    _skillo(g, SKILL_KOTEIRU, "koteiru bakuha", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier4)
-    _skillo(g, SKILL_DIMIZU, "dimizu toride", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_HYOGA_KABE, "hyoga kabe", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_WELLSPRING, "wellspring", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_AQUA_BARRIER, "aqua barrier", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_WARP, "warp pool", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_HSPIRAL, "hell spiral", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier4)
-    _skillo(g, SKILL_ARMOR, "nanite armor", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_FIRESHIELD, "fireshield", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_COOKING, "cooking", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_SEISHOU, "seishou enko", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier2)
-    _skillo(g, SKILL_SILK, "silk", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_BASH, "bash", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier3)
-    _skillo(g, SKILL_HEADBUTT, "headbutt", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier3)
-    _skillo(g, SKILL_ENSNARE, "ensnare", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_STARNOVA, "starnova", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier4)
-    _skillo(g, SKILL_MALICE, "malice breaker", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier4)
-    _skillo(g, SKILL_ZEN, "zen blade strike", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier3)
-    _skillo(g, SKILL_SUNDER, "sundering force", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier4)
-    _skillo(g, SKILL_WITHER, "wither", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_METAMORPH, "dark metamorphosis", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_HAYASA, "hayasa", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_ENERGIZE, "energize throwing", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_PURSUIT, "pursuit", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_HEALGLOW, "healing glow", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_HANDLING, "handling", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_MYSTICMUSIC, "mystic music", skill_flag.intmod | skill_flag.needtrain)
-    _skillo(g, SKILL_LIGHTGRENADE, "light grenade", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier4)
-    _skillo(g, SKILL_MULTIFORM, "multiform", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier1)
-    _skillo(g, SKILL_SPIRITCONTROL, "spirit control", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier1)
-    _skillo(g, SKILL_BALEFIRE, "balefire", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier4)
-    _skillo(g, SKILL_BLESSEDHAMMER, "blessed hammer", skill_flag.intmod | skill_flag.needtrain | skill_flag.tier1)
+    _skillo(g, SKILL_FLEX, "flex", SkillFlag.CHAMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_GENIUS, "genius", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_ENLIGHTEN, "enlighten", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_TSKIN, "tough skin", SkillFlag.STRMOD | SkillFlag.ARMORALL)
+    _skillo(g, SKILL_KAIOKEN, "kaioken", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_BLESS, "bless", SkillFlag.WISMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_CURSE, "curse", SkillFlag.WISMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_POISON, "poison", SkillFlag.WISMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_VIGOR, "vigor", SkillFlag.WISMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_POSE, "special pose", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_HASSHUKEN, "hasshuken", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_GARDENING, "gardening", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_EXTRACT, "extract", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_RUNIC, "runic", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_COMMUNE, "commune", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_SOLARF, "solar flare", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_MIGHT, "might", SkillFlag.STRMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_BALANCE, "balance", SkillFlag.DEXMOD | SkillFlag.ARMORALL)
+    _skillo(g, SKILL_BUILD, "build", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_CONCENTRATION, "concentration", SkillFlag.CONMOD)
+    _skillo(g, SKILL_SPOT, "spot", SkillFlag.WISMOD)
+    _skillo(g, SKILL_FIRST_AID, "first aid", SkillFlag.WISMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_DISGUISE, "disguise", SkillFlag.CHAMOD)
+    _skillo(g, SKILL_ESCAPE_ARTIST, "escape", SkillFlag.DEXMOD | SkillFlag.ARMORALL)
+    _skillo(g, SKILL_APPRAISE, "appraise", SkillFlag.INTMOD)
+    _skillo(g, SKILL_HEAL, "heal", SkillFlag.WISMOD | SkillFlag.ARMORBAD)
+    _skillo(g, SKILL_FORGERY, "forgery", SkillFlag.INTMOD)
+    _skillo(g, SKILL_HIDE, "hide", SkillFlag.DEXMOD | SkillFlag.ARMORALL)
+    _skillo(g, SKILL_LISTEN, "listen", SkillFlag.WISMOD)
+    _skillo(g, SKILL_EAVESDROP, "eavesdrop", SkillFlag.INTMOD)
+    _skillo(g, SKILL_CURE, "cure poison", SkillFlag.WISMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_OPEN_LOCK, "open lock", SkillFlag.DEXMOD | SkillFlag.NEEDTRAIN | SkillFlag.ARMORBAD)
+    _skillo(g, SKILL_REGENERATE, "regenerate", SkillFlag.CONMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_KEEN, "keen sight", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_SEARCH, "search", SkillFlag.INTMOD)
+    _skillo(g, SKILL_MOVE_SILENTLY, "move silently", SkillFlag.DEXMOD | SkillFlag.ARMORALL)
+    _skillo(g, SKILL_ABSORB, "absorb", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_SLEIGHT_OF_HAND, "sleight of hand", SkillFlag.DEXMOD | SkillFlag.ARMORALL)
+    _skillo(g, SKILL_INGEST, "ingest", SkillFlag.STRMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_REPAIR, "fix", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_SENSE, "sense", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_SURVIVAL, "survival", SkillFlag.WISMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_YOIK, "yoikominminken", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_CREATE, "create", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_SPIT, "stone spit", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_POTENTIAL, "potential release", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_TELEPATHY, "telepathy", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_FOCUS, "focus", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_INSTANTT, "instant transmission", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER4)
+    _skillo(g, SKILL_SWORD, "sword", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_DAGGER, "dagger", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_CLUB, "club", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_SPEAR, "spear", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_GUN, "gun", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_BRAWL, "brawl", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_DODGE, "dodge", SkillFlag.CHAMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_PARRY, "parry", SkillFlag.DEXMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_BLOCK, "block", SkillFlag.DEXMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_ZANZOKEN, "zanzoken", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_BARRIER, "barrier", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_THROW, "throw", SkillFlag.DEXMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_PUNCH, "punch", SkillFlag.STRMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_KICK, "kick", SkillFlag.STRMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_ELBOW, "elbow", SkillFlag.STRMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_KNEE, "knee", SkillFlag.STRMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_ROUNDHOUSE, "roundhouse", SkillFlag.STRMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_UPPERCUT, "uppercut", SkillFlag.STRMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_SLAM, "slam", SkillFlag.STRMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER2)
+    _skillo(g, SKILL_HEELDROP, "heeldrop", SkillFlag.STRMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER2)
+    _skillo(g, SKILL_KIBALL, "kiball", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_KIBLAST, "kiblast", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_BEAM, "beam", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_TSUIHIDAN, "tsuihidan", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_SHOGEKIHA, "shogekiha", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_RENZO, "renzokou energy dan", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_MASENKO, "masenko", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER2)
+    _skillo(g, SKILL_DODONPA, "dodonpa", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER2)
+    _skillo(g, SKILL_GALIKGUN, "galik gun", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER2)
+    _skillo(g, SKILL_KAMEHAMEHA, "kamehameha", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER2)
+    _skillo(g, SKILL_DEATHBEAM, "deathbeam", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER2)
+    _skillo(g, SKILL_ERASER, "eraser cannon", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER2)
+    _skillo(g, SKILL_TSLASH, "twin slash", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER2)
+    _skillo(g, SKILL_PSYBLAST, "psychic blast", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER2)
+    _skillo(g, SKILL_HONOO, "honoo", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER2)
+    _skillo(g, SKILL_DUALBEAM, "dual beam", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER2)
+    _skillo(g, SKILL_ROGAFUFUKEN, "rogafufuken", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER2)
+    _skillo(g, SKILL_BAKUHATSUHA, "bakuhatsuha", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER2)
+    _skillo(g, SKILL_KIENZAN, "kienzan", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER3)
+    _skillo(g, SKILL_TRIBEAM, "tribeam", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER3)
+    _skillo(g, SKILL_SBC, "special beam cannon", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER3)
+    _skillo(g, SKILL_FINALFLASH, "final flash", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER3)
+    _skillo(g, SKILL_CRUSHER, "crusher ball", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER3)
+    _skillo(g, SKILL_DDSLASH, "darkness dragon slash", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER3)
+    _skillo(g, SKILL_PBARRAGE, "psychic barrage", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER3)
+    _skillo(g, SKILL_HELLFLASH, "hell flash", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER3)
+    _skillo(g, SKILL_HELLSPEAR, "hell spear blast", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER3)
+    _skillo(g, SKILL_KAKUSANHA, "kakusanha", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER4)
+    _skillo(g, SKILL_SCATTER, "scatter shot", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER4)
+    _skillo(g, SKILL_BIGBANG, "big bang", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER4)
+    _skillo(g, SKILL_PSLASH, "phoenix slash", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER4)
+    _skillo(g, SKILL_DEATHBALL, "deathball", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER4)
+    _skillo(g, SKILL_SPIRITBALL, "spirit ball", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER4)
+    _skillo(g, SKILL_GENKIDAMA, "genki dama", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER5)
+    _skillo(g, SKILL_GENOCIDE, "genocide", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER5)
+    _skillo(g, SKILL_DUALWIELD, "dual wield", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_TWOHAND, "twohand", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_STYLE, "fighting arts", SkillFlag.INTMOD)
+    _skillo(g, SKILL_KURA, "kuraiiro seiki", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_TAILWHIP, "tailwhip", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER1)
+    _skillo(g, SKILL_KOUSENGAN, "kousengan", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER1)
+    _skillo(g, SKILL_TAISHA, "taisha reiki", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_PARALYZE, "paralyze", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_INFUSE, "infuse", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_ROLL, "roll", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_TRIP, "trip", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_GRAPPLE, "grapple", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_WSPIKE, "water spikes", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER2)
+    _skillo(g, SKILL_SELFD, "self destruct", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER2)
+    _skillo(g, SKILL_SPIRAL, "spiral comet", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER4)
+    _skillo(g, SKILL_BREAKER, "star breaker", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER3)
+    _skillo(g, SKILL_MIMIC, "mimic", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_WRAZOR, "water razor", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER3)
+    _skillo(g, SKILL_KOTEIRU, "koteiru bakuha", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER4)
+    _skillo(g, SKILL_DIMIZU, "dimizu toride", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_HYOGA_KABE, "hyoga kabe", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_WELLSPRING, "wellspring", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_AQUA_BARRIER, "aqua barrier", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_WARP, "warp pool", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_HSPIRAL, "hell spiral", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER4)
+    _skillo(g, SKILL_ARMOR, "nanite armor", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_FIRESHIELD, "fireshield", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_COOKING, "cooking", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_SEISHOU, "seishou enko", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER2)
+    _skillo(g, SKILL_SILK, "silk", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_BASH, "bash", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER3)
+    _skillo(g, SKILL_HEADBUTT, "headbutt", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER3)
+    _skillo(g, SKILL_ENSNARE, "ensnare", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_STARNOVA, "starnova", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER4)
+    _skillo(g, SKILL_MALICE, "malice breaker", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER4)
+    _skillo(g, SKILL_ZEN, "zen blade strike", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER3)
+    _skillo(g, SKILL_SUNDER, "sundering force", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER4)
+    _skillo(g, SKILL_WITHER, "wither", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_METAMORPH, "dark metamorphosis", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_HAYASA, "hayasa", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_ENERGIZE, "energize throwing", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_PURSUIT, "pursuit", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_HEALGLOW, "healing glow", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_HANDLING, "handling", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_MYSTICMUSIC, "mystic music", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN)
+    _skillo(g, SKILL_LIGHTGRENADE, "light grenade", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER4)
+    _skillo(g, SKILL_MULTIFORM, "multiform", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER1)
+    _skillo(g, SKILL_SPIRITCONTROL, "spirit control", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER1)
+    _skillo(g, SKILL_BALEFIRE, "balefire", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER4)
+    _skillo(g, SKILL_BLESSEDHAMMER, "blessed hammer", SkillFlag.INTMOD | SkillFlag.NEEDTRAIN | SkillFlag.TIER1)
 
 
 def mag_objectmagic(g: GameWorld, ch: char_data, obj: obj_data, argument: str) -> None:
@@ -2533,7 +2529,7 @@ def mag_objectmagic(g: GameWorld, ch: char_data, obj: obj_data, argument: str) -
     and wand levels in the world files (this is a CircleMUD enhancement)."""
     arg, _ = take_arg(argument)
     k, tch, tobj = generic_find(
-        g, arg, find_flag.char_room | find_flag.obj_inv | find_flag.obj_room | find_flag.obj_equip, ch
+        g, arg, FindFlag.CHAR_ROOM | FindFlag.OBJ_INV | FindFlag.OBJ_ROOM | FindFlag.OBJ_EQUIP, ch
     )
     kind = obj_get_type_flag(obj)
 
@@ -2549,14 +2545,14 @@ def mag_objectmagic(g: GameWorld, ch: char_data, obj: obj_data, argument: str) -
             act(g, "Nothing seems to happen.", False, ch, obj, None, act_target(act_to.room))
         else:
             obj_set_value(obj, VAL_STAFF_CHARGES, obj_get_value(obj, VAL_STAFF_CHARGES) - 1)
-            char_aff_set(ch, aff_flag.nextnoaction, True)
+            char_aff_set(ch, AffFlag.NEXTNOACTION, True)
             # Level to cast spell at.
             level = obj_get_value(obj, VAL_STAFF_LEVEL) or DEFAULT_STAFF_LVL
             # Problem : Area/mass spells on staves can cause crashes.
             # Solution: Remove the special nature of area/mass spells on staves.
             # Problem : People like that behavior.
             # Solution: We special case the area/mass spells here.
-            if spell_has_routine(g, obj_get_value(obj, VAL_STAFF_SPELL), mag_routine.masses | mag_routine.areas):
+            if spell_has_routine(g, obj_get_value(obj, VAL_STAFF_SPELL), MagRoutine.MASSES | MagRoutine.AREAS):
                 i = sum(1 for _ in room_people(g, char_get_in_room(ch)))
                 while i > 0:
                     i -= 1
@@ -2566,7 +2562,7 @@ def mag_objectmagic(g: GameWorld, ch: char_data, obj: obj_data, argument: str) -
                     if ch is not vict:
                         call_magic(g, ch, vict, None, obj_get_value(obj, VAL_STAFF_SPELL), level, CAST_STAFF)
     elif kind == ITEM_WAND:
-        if k == find_flag.char_room:
+        if k == FindFlag.CHAR_ROOM:
             if tch is ch:
                 act(g, "You point $p at yourself.", False, ch, obj, None, act_target(act_to.actor))
                 act(g, "$n points $p at $mself.", False, ch, obj, None, act_target(act_to.room))
@@ -2582,9 +2578,7 @@ def mag_objectmagic(g: GameWorld, ch: char_data, obj: obj_data, argument: str) -
                 act(g, obj_get_action_description(obj), False, ch, obj, tobj, act_target(act_to.room))
             else:
                 act(g, "$n points $p at $P.", True, ch, obj, tobj, act_target(act_to.room))
-        elif g.spell_info[obj_get_value(obj, VAL_WAND_SPELL)].routines.intersects(
-            mag_routine.areas | mag_routine.masses
-        ):
+        elif bool(g.spell_info[obj_get_value(obj, VAL_WAND_SPELL)].routines & MagRoutine.AREAS | MagRoutine.MASSES):
             # Wands with area spells don't need to be pointed.
             act(g, "You point $p outward.", False, ch, obj, None, act_target(act_to.actor))
             act(g, "$n points $p outward.", True, ch, obj, None, act_target(act_to.room))
@@ -2597,7 +2591,7 @@ def mag_objectmagic(g: GameWorld, ch: char_data, obj: obj_data, argument: str) -
             act(g, "Nothing seems to happen.", False, ch, obj, None, act_target(act_to.room))
             return
         obj_set_value(obj, VAL_WAND_CHARGES, obj_get_value(obj, VAL_WAND_CHARGES) - 1)
-        char_aff_set(ch, aff_flag.nextnoaction, True)
+        char_aff_set(ch, AffFlag.NEXTNOACTION, True)
         if obj_get_value(obj, VAL_WAND_LEVEL):
             call_magic(g, ch, tch, tobj, obj_get_value(obj, VAL_WAND_SPELL), obj_get_value(obj, VAL_WAND_LEVEL),
                        CAST_WAND)  # fmt: skip
@@ -2617,7 +2611,7 @@ def mag_objectmagic(g: GameWorld, ch: char_data, obj: obj_data, argument: str) -
         else:
             act(g, "$n recites $p.", False, ch, obj, None, act_target(act_to.room))
 
-        char_aff_set(ch, aff_flag.nextnoaction, True)
+        char_aff_set(ch, AffFlag.NEXTNOACTION, True)
         for i in range(1, 4):
             if call_magic(g, ch, tch, tobj, obj_get_value(obj, i), obj_get_value(obj, VAL_SCROLL_LEVEL),
                           CAST_SCROLL) <= 0:  # fmt: skip
@@ -2633,7 +2627,7 @@ def mag_objectmagic(g: GameWorld, ch: char_data, obj: obj_data, argument: str) -
         else:
             act(g, "$n swallows $p.", True, ch, obj, None, act_target(act_to.room))
 
-        char_aff_set(ch, aff_flag.nextnoaction, True)
+        char_aff_set(ch, AffFlag.NEXTNOACTION, True)
         for i in range(1, 4):
             if call_magic(g, ch, ch, None, obj_get_value(obj, i), obj_get_value(obj, VAL_POTION_LEVEL),
                           CAST_POTION) <= 0:  # fmt: skip
@@ -2643,5 +2637,5 @@ def mag_objectmagic(g: GameWorld, ch: char_data, obj: obj_data, argument: str) -
         mud_log(str_format("SYSERR: Unknown object_type {:d} in mag_objectmagic.", kind))
 
 
-def spell_has_routine(g: GameWorld, spellnum: int, routines: flag_set[mag_routine]) -> bool:
-    return g.spell_info[spellnum].routines.intersects(routines)
+def spell_has_routine(g: GameWorld, spellnum: int, routines: MagRoutine) -> bool:
+    return bool(g.spell_info[spellnum].routines & routines)

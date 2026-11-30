@@ -45,15 +45,15 @@ from dbat.consts import (
     SKILL_TAISHA,
     SKILL_ZANZOKEN,
     SPELL_PARALYZE,
+    AffFlag,
+    ExtraFlag,
+    FindFlag,
+    MobFlag,
+    PlayerFlag,
+    PrefFlag,
+    RoomFlag,
     act_to,
-    aff_flag,
     aura_types,
-    extra_flag,
-    find_flag,
-    mob_flag,
-    player_flag,
-    pref_flag,
-    room_flag,
 )
 from dbat.db.players.pfile import save_char
 from dbat.dg.dg_comm import send_to_zone
@@ -318,10 +318,10 @@ def do_willpower(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
 def do_infuse(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     if not know_skill(g, ch, SKILL_INFUSE):
         return
-    if char_aff_flagged(ch, aff_flag.infuse):
+    if char_aff_flagged(ch, AffFlag.INFUSE):
         act(g, "You stop infusing ki into your attacks.", True, ch, None, None, act_target(act_to.actor))
         act(g, "$n stops infusing ki into $s attacks.", True, ch, None, None, act_target(act_to.room))
-        char_aff_set(ch, aff_flag.infuse, False)
+        char_aff_set(ch, AffFlag.INFUSE, False)
         return
     if getCurKI(g, ch) < getMaxKI(g, ch) // 100:
         send_to_char(g, ch, "You don't have enough ki to infuse into your attacks!\r\n")
@@ -329,7 +329,7 @@ def do_infuse(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     reveal_hiding(g, ch, 0)
     act(g, "You start infusing ki into your attacks.", True, ch, None, None, act_target(act_to.actor))
     act(g, "$n starts infusing ki into $s attacks.", True, ch, None, None, act_target(act_to.room))
-    char_aff_set(ch, aff_flag.infuse, True)
+    char_aff_set(ch, AffFlag.INFUSE, True)
     decCurKI(g, ch, getMaxKI(g, ch) // 100, 0)
 
 
@@ -344,12 +344,12 @@ def do_paralyze(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
         return
     if not limb_ok(g, ch, 0):
         return
-    vict = find_char(g, ch, search_target(arg), find_flag.char_room, "That target isn't here.\r\n")
+    vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
     if reject(vict, g, ch):
         return
     if not can_kill(g, ch, vict, None, 0):
         return
-    if char_aff_flagged(vict, aff_flag.para):
+    if char_aff_flagged(vict, AffFlag.PARA):
         send_to_char(g, ch, "They are already partially paralyzed!\r\n")
         return
     if getCurKI(g, ch) < getCurPL(g, vict) // 10 + getMaxKI(g, ch) // 20:
@@ -405,7 +405,7 @@ def do_paralyze(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
             None,
             vict,
         )
-        assign_affect(g, vict, aff_flag.para, SKILL_PARALYZE, char_get_aff_abils_intel(ch) // 15, 0, 0, 0, 0, 0, 0)
+        assign_affect(g, vict, AffFlag.PARA, SKILL_PARALYZE, char_get_aff_abils_intel(ch) // 15, 0, 0, 0, 0, 0, 0)
     decCurKI(g, ch, cost, 0)
     improve_skill(g, ch, SKILL_PARALYZE, 0)
 
@@ -415,7 +415,7 @@ def do_taisha(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     if char_is_npc(ch) or not know_skill(g, ch, SKILL_TAISHA):
         return
     refusal = ""
-    if room_flagged(g, char_get_in_room(ch), room_flag.aura):
+    if room_flagged(g, char_get_in_room(ch), RoomFlag.AURA):
         refusal = "This area already has an aura of regeneration around it.\r\n"
     elif room_get_gravity(g, char_get_in_room(ch)) > 0:
         refusal = "This area's gravity is too hostile to an aura.\r\n"
@@ -467,7 +467,7 @@ def do_taisha(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
         act_target(act_to.room),
     )
     improve_skill(g, ch, SKILL_TAISHA, 1)
-    room_set_flag(g, char_get_in_room(ch), room_flag.aura, True)
+    room_set_flag(g, char_get_in_room(ch), RoomFlag.AURA, True)
 
 
 @ported("do_kura")
@@ -546,7 +546,7 @@ def do_candy(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if not char_is_majin(ch):
         send_to_char(g, ch, "You are not a majin, how can you do that?\r\n")
         return
-    vict = find_char(g, ch, search_target(arg), find_flag.char_room, "Turn who into candy?\r\n")
+    vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "Turn who into candy?\r\n")
     if reject(vict, g, ch):
         return
     if not can_kill(g, ch, vict, None, 0):
@@ -612,7 +612,7 @@ def do_candy(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     )
     send_to_char(g, ch, "You grab the candy as it falls.\r\n")
     obj_to_char(g, nn(read_object(g, candy)), ch)
-    char_mob_set(vict, mob_flag.husk, True)
+    char_mob_set(vict, MobFlag.HUSK, True)
     die(g, vict, ch)
 
 
@@ -626,12 +626,12 @@ def do_future(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     if not arg:
         send_to_char(g, ch, "Bestow advance future sight on who?\r\n")
         return
-    vict = find_char(g, ch, search_target(arg), find_flag.char_room, "Bestow advance future sight on who?\r\n")
+    vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "Bestow advance future sight on who?\r\n")
     if reject(vict, g, ch):
         return
     self = vict is ch
     refusal = ""
-    if char_aff_flagged(vict, aff_flag.future):
+    if char_aff_flagged(vict, AffFlag.FUTURE):
         refusal = "They already can see the future.\r\n"
     elif char_is_npc(vict):
         refusal = "You can't target them, there would be no point.\r\n"
@@ -683,7 +683,7 @@ def do_future(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
             None,
             vict,
         )
-    char_aff_set(vict, aff_flag.future, True)
+    char_aff_set(vict, AffFlag.FUTURE, True)
     char_set_real_abils_cha(vict, char_get_real_abils_cha(vict) + 5)
     char_set_real_abils_intel(vict, char_get_real_abils_intel(vict) + 2)
     char_set_position(vict, POS_SLEEPING)
@@ -701,7 +701,7 @@ def do_suppress(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
         refusal = "You are unable to suppress your powerlevel.\r\n"
     elif char_get_bonuses(ch, BONUS_ARROGANT) > 0:
         refusal = "You are far too arrogant to hide your strength.\r\n"
-    elif char_plr_flagged(ch, player_flag.powerup):
+    elif char_plr_flagged(ch, PlayerFlag.POWERUP):
         refusal = "You are currently powering up, can't suppress.\r\n"
     elif char_get_kaioken(ch):
         refusal = "You are currently concentrating on kaioken!\r\n"
@@ -794,17 +794,17 @@ def do_hass(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
             None,
             act_target(act_to.room),
         )
-        assign_affect(g, ch, aff_flag.hass, SKILL_HASSHUKEN, perc // 15, 0, 0, 0, 0, 0, 0)
+        assign_affect(g, ch, AffFlag.HASS, SKILL_HASSHUKEN, perc // 15, 0, 0, 0, 0, 0, 0)
     decCurST(g, ch, getMaxST(g, ch) // 30, 0)
     improve_skill(g, ch, SKILL_HASSHUKEN, 0)
 
 
 # The limbs implant replaces: its word, the limb's index, the flag it gets, and what it's called
 _IMPLANTS = (
-    ("rarm", 0, player_flag.crarm, "right arm"),
-    ("larm", 1, player_flag.clarm, "left arm"),
-    ("rleg", 2, player_flag.crleg, "right leg"),
-    ("lleg", 3, player_flag.clleg, "left leg"),
+    ("rarm", 0, PlayerFlag.CRARM, "right arm"),
+    ("larm", 1, PlayerFlag.CLARM, "left arm"),
+    ("rleg", 2, PlayerFlag.CRLEG, "right leg"),
+    ("lleg", 3, PlayerFlag.CLLEG, "left leg"),
 )
 
 
@@ -815,8 +815,8 @@ def _sound_kit(g: GameWorld, ch: char_data, vnum: int) -> obj_data | None:
             obj
             for obj in char_inventory(g, ch)
             if obj_get_vnum(g, obj) == obj_vnum(vnum)
-            and not obj_extra_flagged(obj, extra_flag.broken)
-            and not obj_extra_flagged(obj, extra_flag.forged)
+            and not obj_extra_flagged(obj, ExtraFlag.BROKEN)
+            and not obj_extra_flagged(obj, ExtraFlag.FORGED)
         ),
         None,
     )
@@ -834,7 +834,7 @@ def do_implant(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
         return
     vict = ch
     if arg2:
-        found = find_char(g, ch, search_target(arg2), find_flag.char_room, "That person isn't here.\r\n")
+        found = find_char(g, ch, search_target(arg2), FindFlag.CHAR_ROOM, "That person isn't here.\r\n")
         if reject(found, g, ch):
             return
         vict = found
@@ -908,7 +908,7 @@ def do_fury(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     refusal = ""
     if not char_is_halfbreed(ch) or char_is_npc(ch):
         refusal = "You are furious, but you'll get over it.\r\n"
-    elif char_plr_flagged(ch, player_flag.fury):
+    elif char_plr_flagged(ch, PlayerFlag.FURY):
         refusal = "You are already furious, your next attack will devestate, hurry use it!\r\n"
     elif char_get_fury(ch) < 100:
         refusal = "You do not have enough anger to release your fury upon your foes!\r\n"
@@ -939,7 +939,7 @@ def do_fury(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         act_target(act_to.actor),
     )
     act(g, "$n screams furiously as a look of anger appears on $s face!", True, ch, None, None, act_target(act_to.room))
-    char_plr_set(ch, player_flag.fury, True)
+    char_plr_set(ch, PlayerFlag.FURY, True)
 
 
 @ported("do_majinize")
@@ -952,7 +952,7 @@ def do_majinize(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
     if not arg:
         send_to_char(g, ch, "Who do you want to majinize?\r\n")
         return
-    vict = find_char(g, ch, search_target(arg), find_flag.char_room, "That target isn't here.\r\n")
+    vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
     if reject(vict, g, ch):
         return
     alignment_total = char_get_alignment(ch) - char_get_alignment(vict)
@@ -962,7 +962,7 @@ def do_majinize(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
         refusal = "Why would you waste your time majinizing them?\r\n"
     elif vict is ch:
         refusal = "You can't majinize yourself.\r\n"
-    elif char_plr_flagged(vict, player_flag.pr):
+    elif char_plr_flagged(vict, PlayerFlag.PR):
         refusal = "You can't majinize them their potential has been released!\r\n"
     elif char_get_majinize(vict) > 0 and not ours:
         refusal = "They are already majinized before by someone else.\r\n"
@@ -1035,12 +1035,12 @@ def do_spit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     if not arg:
         send_to_char(g, ch, "Yes but who do you want to petrify?\r\n")
         return
-    vict = find_char(g, ch, search_target(arg), find_flag.char_room, "That target isn't here.\r\n")
+    vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
     if reject(vict, g, ch):
         return
     if not can_kill(g, ch, vict, None, 0):
         return
-    if char_aff_flagged(vict, aff_flag.paralyze):
+    if char_aff_flagged(vict, AffFlag.PARALYZE):
         act(g, "$N has already been turned to stone.", True, ch, None, vict, act_target(act_to.actor))
         return
     if char_get_fighting(g, vict):
@@ -1070,7 +1070,7 @@ def do_spit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         improve_skill(g, ch, SKILL_SPIT, 1)
         char_set_wait(ch, PULSE_2SEC)
         return
-    if char_aff_flagged(vict, aff_flag.zanzoken) and getCurST(g, vict) >= 1 and char_get_position(vict) != POS_SLEEPING:
+    if char_aff_flagged(vict, AffFlag.ZANZOKEN) and getCurST(g, vict) >= 1 and char_get_position(vict) != POS_SLEEPING:
         decCurKI(g, ch, cost, 0)
         reveal_hiding(g, ch, 0)
         act_triple(
@@ -1084,7 +1084,7 @@ def do_spit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
             None,
             vict,
         )
-        char_aff_set(vict, aff_flag.zanzoken, False)
+        char_aff_set(vict, AffFlag.ZANZOKEN, False)
         char_set_wait(ch, PULSE_2SEC)
         improve_skill(g, ch, SKILL_SPIT, 1)
         return
@@ -1092,7 +1092,7 @@ def do_spit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     af.type = SPELL_PARALYZE
     af.duration = rand_number(g, 1, 2)
     af.location = APPLY_NONE
-    af.bitvector = aff_flag.paralyze
+    af.bitvector = AffFlag.PARALYZE
     affect_join(g, vict, af, False, False, False, False)
     decCurKI(g, ch, cost, 0)
     reveal_hiding(g, ch, 0)
@@ -1129,7 +1129,7 @@ def _fight_each_other(g: GameWorld, ch: char_data, vict: char_data) -> None:
 
 def _android_absorb(g: GameWorld, ch: char_data, vict: char_data) -> None:
     """An android grabbing on to drain vict"""
-    if not char_is_npc(ch) and not char_plr_flagged(ch, player_flag.absorb):
+    if not char_is_npc(ch) and not char_plr_flagged(ch, PlayerFlag.ABSORB):
         send_to_char(g, ch, "You are not an absorbtion model.\r\n")
         return
     if not can_kill(g, ch, vict, None, 0):
@@ -1221,7 +1221,7 @@ def _bio_swallow(g: GameWorld, ch: char_data, vict: char_data) -> None:
                 raw_or_none(char_get_in_room(vict)),
             ),
         )
-        char_plr_set(vict, player_flag.absorbed, True)
+        char_plr_set(vict, PlayerFlag.ABSORBED, True)
     send_to_char(
         g,
         ch,
@@ -1294,7 +1294,7 @@ def _bio_extract(g: GameWorld, ch: char_data, vict: char_data) -> None:
     )
     improve_skill(g, ch, SKILL_ABSORB, 0)
     char_set_wait(ch, PULSE_4SEC)
-    char_mob_set(vict, mob_flag.husk, True)
+    char_mob_set(vict, MobFlag.HUSK, True)
     die(g, vict, ch)
 
 
@@ -1307,7 +1307,7 @@ def do_absorb(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
         return
     if char_is_android(ch) and not limb_ok(g, ch, 0):
         return
-    if not char_is_npc(ch) and char_is_bio(ch) and not char_plr_flagged(ch, player_flag.tail):
+    if not char_is_npc(ch) and char_is_bio(ch) and not char_plr_flagged(ch, PlayerFlag.TAIL):
         send_to_char(g, ch, "You have no tail!\r\n")
         return
     if not char_is_android(ch) and not char_is_bio(ch):
@@ -1354,12 +1354,12 @@ def do_absorb(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
         g,
         ch,
         search_target(arg if android else arg2),
-        find_flag.char_room,
+        FindFlag.CHAR_ROOM,
         "Absorb from who?\r\n" if android else "Syntax: absorb (swallow | extract) (target)\r\n",
     )
     if reject(vict, g, ch):
         return
-    if char_aff_flagged(vict, aff_flag.sanctuary):
+    if char_aff_flagged(vict, AffFlag.SANCTUARY):
         send_to_char(g, ch, "You can't absorb them, they have a barrier!\r\n")
         return
     if android:
@@ -1508,15 +1508,15 @@ def do_regenerate(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: 
                 act_target(act_to.room),
             )
     improve_skill(g, ch, SKILL_REGENERATE, 0)
-    if char_aff_flagged(ch, aff_flag.burned):
+    if char_aff_flagged(ch, AffFlag.BURNED):
         send_to_char(g, ch, "Your burns are healed now.\r\n")
         act(g, "$n@w's burns are now healed.@n", True, ch, None, None, act_target(act_to.room))
-        null_affect(g, ch, aff_flag.burned)
+        null_affect(g, ch, AffFlag.BURNED)
     if char_is_npc(ch):
         return
     _regrow_limbs(g, ch)
-    if not char_plr_flagged(ch, player_flag.tail) and char_is_bio(ch):
-        char_plr_set(ch, player_flag.tail, True)
+    if not char_plr_flagged(ch, PlayerFlag.TAIL) and char_is_bio(ch):
+        char_plr_set(ch, PlayerFlag.TAIL, True)
         act(g, "You regrow your tail!", True, ch, None, None, act_target(act_to.actor))
         act(g, "$n regrows $s tail!", True, ch, None, None, act_target(act_to.room))
     improve_skill(g, ch, SKILL_REGENERATE, 0)  # quirk: a second time, for players
@@ -1558,7 +1558,7 @@ def do_kaioken(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     refusal = ""
     if char_get_alignment(ch) <= -50:
         refusal = "Your heart is too corrupt to use that technique!\r\n"
-    elif not char_is_npc(ch) and char_plr_flagged(ch, player_flag.healt):
+    elif not char_is_npc(ch) and char_plr_flagged(ch, PlayerFlag.HEALT):
         refusal = "You are inside a healing tank!\r\n"
     elif not arg:
         refusal = "What level of kaioken do you want to try and achieve?\r\nSyntax: kaioken 1-20\r\n"
@@ -1629,8 +1629,8 @@ def do_kaioken(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 def do_zanzoken(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     if not know_skill(g, ch, SKILL_ZANZOKEN) and not char_is_npc(ch):
         return
-    if char_aff_flagged(ch, aff_flag.zanzoken):
-        char_aff_set(ch, aff_flag.zanzoken, False)
+    if char_aff_flagged(ch, AffFlag.ZANZOKEN):
+        char_aff_set(ch, AffFlag.ZANZOKEN, False)
         send_to_char(g, ch, "You release the ki you had prepared for a zanzoken.\r\n")
         return
     if char_get_grappling(g, ch) or char_get_grappled(g, ch):
@@ -1658,7 +1658,7 @@ def do_zanzoken(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
             act_target(act_to.actor),
         )
         decCurKI(g, ch, cost, 0)
-        char_aff_set(ch, aff_flag.zanzoken, True)
+        char_aff_set(ch, AffFlag.ZANZOKEN, True)
         improve_skill(g, ch, SKILL_ZANZOKEN, 2)
     char_set_wait(ch, PULSE_2SEC)
 
@@ -1667,8 +1667,8 @@ def do_zanzoken(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 def do_eyec(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         return
-    closed = char_plr_flagged(ch, player_flag.eyec)
-    char_plr_set(ch, player_flag.eyec, not closed)
+    closed = char_plr_flagged(ch, PlayerFlag.EYEC)
+    char_plr_set(ch, PlayerFlag.EYEC, not closed)
     act(
         g,
         "@wYou open your eyes.@n" if closed else "@wYou close your eyes.@n",
@@ -1745,12 +1745,12 @@ def do_solar(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     for vict in room_people(g, char_get_in_room(ch)):
         if (
             vict is ch
-            or char_plr_flagged(vict, player_flag.eyec)
-            or char_aff_flagged(vict, aff_flag.blind)
+            or char_plr_flagged(vict, PlayerFlag.EYEC)
+            or char_aff_flagged(vict, AffFlag.BLIND)
             or char_get_position(vict) == POS_SLEEPING
         ):
             continue
-        assign_affect(g, vict, aff_flag.blind, SKILL_SOLARF, 1, 0, 0, 0, 0, 0, 0)
+        assign_affect(g, vict, AffFlag.BLIND, SKILL_SOLARF, 1, 0, 0, 0, 0, 0, 0)
         act_triple(
             g,
             act_msgs("@W$N@W is @YBLINDED@W!@n", "@RYou are @YBLINDED@R!@n", "@W$N@W is @YBLINDED@W!@n", True),
@@ -1777,14 +1777,14 @@ def _mend(g: GameWorld, ch: char_data, vict: char_data, heal: int) -> None:
         if share > 0:
             incCurST(g, vict, int(heal * share), True)
             send_to_char(g, vict, "@GYou feel some of your stamina return as well!@n\r\n")
-    null_affect(g, vict, aff_flag.poison)
-    null_affect(g, vict, aff_flag.blind)
+    null_affect(g, vict, AffFlag.POISON)
+    null_affect(g, vict, AffFlag.BLIND)
     if not self:  # quirk: healing yourself leaves these
-        if char_aff_flagged(vict, aff_flag.burned):
+        if char_aff_flagged(vict, AffFlag.BURNED):
             send_to_char(g, vict, "Your burns are healed now.\r\n")
             act(g, "$n@w's burns are now healed.@n", True, vict, None, None, act_target(act_to.room))
-            char_aff_set(vict, aff_flag.burned, False)
-        if is_affected(vict, aff_flag.hydrozap):
+            char_aff_set(vict, AffFlag.BURNED, False)
+        if is_affected(vict, AffFlag.HYDROZAP):
             send_to_char(g, vict, "You no longer feel a great thirst.\r\n")
             act(
                 g,
@@ -1795,21 +1795,21 @@ def _mend(g: GameWorld, ch: char_data, vict: char_data, heal: int) -> None:
                 None,
                 act_target(act_to.room),
             )
-            remove_affect(g, vict, aff_flag.hydrozap)
+            remove_affect(g, vict, AffFlag.HYDROZAP)
     for limb in range(4):
         char_set_limb_condition(vict, limb, 100)
     if (
-        not char_plr_flagged(vict, player_flag.tail)
+        not char_plr_flagged(vict, PlayerFlag.TAIL)
         and (char_is_bio(vict) or char_is_icer(vict))
         and not char_is_npc(vict)
     ):
-        char_plr_set(vict, player_flag.tail, True)
+        char_plr_set(vict, PlayerFlag.TAIL, True)
     if (
-        not char_plr_flagged(vict, player_flag.stail)
+        not char_plr_flagged(vict, PlayerFlag.STAIL)
         and (char_is_saiyan(vict) or char_is_halfbreed(vict))
         and not char_is_npc(vict)
     ):
-        char_plr_set(vict, player_flag.stail, True)
+        char_plr_set(vict, PlayerFlag.STAIL, True)
     if not self and getCurLF(g, vict) <= getMaxLF(g, vict) * 0.5 and not char_is_android(vict):
         incCurLF(g, vict, int(getMaxLF(g, vict) * 0.35), True)
         send_to_char(g, vict, "You feel that your lifeforce has recovered some!\r\n")
@@ -1824,7 +1824,7 @@ def do_heal(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     if not arg:
         send_to_char(g, ch, "You want to heal WHO?\r\n")
         return
-    vict = find_char(g, ch, search_target(arg), find_flag.char_room, "You do not see the target here.\r\n")
+    vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "You do not see the target here.\r\n")
     if reject(vict, g, ch):
         return
     self = vict is ch
@@ -1927,7 +1927,7 @@ def do_barrier(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     if not arg:
         send_to_char(g, ch, "[Syntax] barrier < 1-75 | release >\r\n")
         return
-    shielded = char_aff_flagged(ch, aff_flag.sanctuary)
+    shielded = char_aff_flagged(ch, AffFlag.SANCTUARY)
     if str_eq_nocase("release", arg):
         if not shielded:
             send_to_char(g, ch, "You don't have a barrier.\r\n")
@@ -1935,7 +1935,7 @@ def do_barrier(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
         act(g, "@BYou dispel your barrier, releasing its energy.@n", True, ch, None, None, act_target(act_to.actor))
         act(g, "@B$n@B dispels $s barrier, releasing its energy.@n", True, ch, None, None, act_target(act_to.room))
         char_set_barrier(ch, 0)
-        char_aff_set(ch, aff_flag.sanctuary, False)
+        char_aff_set(ch, AffFlag.SANCTUARY, False)
         return
     if shielded:
         send_to_char(g, ch, "You already have a barrier, try releasing it.\r\n")
@@ -2027,7 +2027,7 @@ def do_barrier(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     char_set_barrier(ch, getMaxKI(g, ch) // 100 * size)
     char_set_charge(ch, char_get_charge(ch) - cost)
     improve_skill(g, ch, skill, 2)
-    char_aff_set(ch, aff_flag.sanctuary, True)
+    char_aff_set(ch, AffFlag.SANCTUARY, True)
     char_set_con_cooldown(ch, 20)
 
 
@@ -2059,13 +2059,13 @@ def _unreachable(g: GameWorld, ch: char_data, tar: char_data) -> str:
     if char_is_android(tar) or getCurPL(g, tar) < getCurPL(g, ch) * 0.001 + 1:
         return "You can't sense them well enough.\r\n"
     if (
-        not room_flagged(g, char_get_in_room(ch), room_flag.al) and room_flagged(g, char_get_in_room(tar), room_flag.al)
+        not room_flagged(g, char_get_in_room(ch), RoomFlag.AL) and room_flagged(g, char_get_in_room(tar), RoomFlag.AL)
     ) or (
-        not room_flagged(g, char_get_in_room(ch), room_flag.rhell)
-        and room_flagged(g, char_get_in_room(tar), room_flag.rhell)
+        not room_flagged(g, char_get_in_room(ch), RoomFlag.RHELL)
+        and room_flagged(g, char_get_in_room(tar), RoomFlag.RHELL)
     ):
         return "They are dead and can't be reached.\r\n"
-    if room_flagged(g, char_get_in_room(tar), room_flag.noinstant):
+    if room_flagged(g, char_get_in_room(tar), RoomFlag.NOINSTANT):
         return "You can not go there as it is a protected area!\r\n"
     return ""
 
@@ -2073,18 +2073,18 @@ def _unreachable(g: GameWorld, ch: char_data, tar: char_data) -> str:
 def _cannot_transmit(g: GameWorld, ch: char_data) -> str:
     """Why ch can't use instant transmission at all just now, if they can't"""
     room = char_get_in_room(ch)
-    if not char_get_skill(ch, SKILL_SENSE) and not char_plr_flagged(ch, player_flag.sensem):
+    if not char_get_skill(ch, SKILL_SENSE) and not char_plr_flagged(ch, PlayerFlag.SENSEM):
         return "You can't sense them to go to there!\r\n"
-    if char_plr_flagged(ch, player_flag.piloting):
+    if char_plr_flagged(ch, PlayerFlag.PILOTING):
         return "You are busy piloting a ship!\r\n"
-    if char_plr_flagged(ch, player_flag.healt):
+    if char_plr_flagged(ch, PlayerFlag.HEALT):
         return "You are inside a healing tank!\r\n"
     if opt_ge(room, room_vnum(19800)) and opt_le(room, room_vnum(19899)):
         return "@rYou are in a pocket dimension!@n\r\n"
     if (
-        room_flagged(g, room, room_flag.rhell)
-        or room_flagged(g, room, room_flag.al)
-        or room_flagged(g, room, room_flag.hell)
+        room_flagged(g, room, RoomFlag.RHELL)
+        or room_flagged(g, room, RoomFlag.AL)
+        or room_flagged(g, room, RoomFlag.HELL)
     ):
         return "You can not leave where you are at!\r\n"
     return ""
@@ -2094,8 +2094,8 @@ def _cannot_transmit(g: GameWorld, ch: char_data) -> str:
 def do_instant(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
-    if not char_is_npc(ch) and char_prf_flagged(g, ch, pref_flag.arenawatch):
-        char_prf_set(g, ch, pref_flag.arenawatch, False)
+    if not char_is_npc(ch) and char_prf_flagged(g, ch, PrefFlag.ARENAWATCH):
+        char_prf_set(g, ch, PrefFlag.ARENAWATCH, False)
         char_set_arenawatch(ch, -1)
         send_to_char(g, ch, "You stop watching the arena action.\r\n")
     if not know_skill(g, ch, SKILL_INSTANTT):
@@ -2133,7 +2133,7 @@ def do_instant(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     if planet is not None:
         location = room_vnum(planet)
     else:
-        tar = get_char_vis(g, ch, search_target(arg), find_flag.char_world)
+        tar = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_WORLD)
         if tar is None:
             send_to_char(g, ch, "@RThat target was not found.@n\r\n{}", syntax)
             return
@@ -2190,7 +2190,7 @@ def do_instant(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
         None,
         tar,
     )
-    char_plr_set(ch, player_flag.transmission, True)
+    char_plr_set(ch, PlayerFlag.TRANSMISSION, True)
     handle_teleport(g, ch, tar, room_vnum(0))
     improve_skill(g, ch, SKILL_INSTANTT, 2)
 
@@ -2241,7 +2241,7 @@ def do_transform(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
         return
     to_tier = race_flag_to_tier(trans.flag)
     # quirk: reads player_flag.killer (flag 0), meant the form's flag, for a form without one
-    trans_flag = trans.flag if trans.flag is not None else player_flag.killer
+    trans_flag = trans.flag if trans.flag is not None else PlayerFlag.KILLER
     if char_plr_flagged(ch, trans_flag):
         send_to_char(g, ch, "You are already in that form! Try 'revert'.\r\n")
         return
@@ -2334,7 +2334,7 @@ def _construct_aid(g: GameWorld, ch: char_data, p: _medical_product, kit: obj_da
 
 def _bandage(g: GameWorld, ch: char_data, target: str, bandages: obj_data) -> None:
     """aid (anything else) (target): bandaging their wounds"""
-    vict = find_char(g, ch, search_target(target), find_flag.char_room, "Apply first aid to who?\r\n")
+    vict = find_char(g, ch, search_target(target), FindFlag.CHAR_ROOM, "Apply first aid to who?\r\n")
     if reject(vict, g, ch):
         return
     if char_is_npc(vict):
@@ -2343,12 +2343,12 @@ def _bandage(g: GameWorld, ch: char_data, target: str, bandages: obj_data) -> No
     if char_is_android(vict):
         send_to_char(g, ch, "They are an android!\r\n")
         return
-    if char_plr_flagged(vict, player_flag.bandaged) or char_aff_flagged(vict, aff_flag.spirit):
+    if char_plr_flagged(vict, PlayerFlag.BANDAGED) or char_aff_flagged(vict, AffFlag.SPIRIT):
         send_to_char(
             g,
             ch,
             "They are already bandaged!\r\n"
-            if char_plr_flagged(vict, player_flag.bandaged)
+            if char_plr_flagged(vict, PlayerFlag.BANDAGED)
             else "The dead don't need first aid.\r\n",
         )
         char_set_wait(ch, PULSE_3SEC)
@@ -2364,7 +2364,7 @@ def _bandage(g: GameWorld, ch: char_data, target: str, bandages: obj_data) -> No
         incCurHealth(g, vict, roll, True)
         send_to_char(g, vict, "Your wounds are bandaged by {}!\r\n", char_get_name(ch))
         act(g, "$n's wounds are stablized by $N!", True, vict, None, ch, act_target(act_to.notvict))
-        char_plr_set(vict, player_flag.bandaged, True)
+        char_plr_set(vict, PlayerFlag.BANDAGED, True)
     elif vict is not ch:
         send_to_char(g, ch, "You fail to bandage their wounds properly, wasting the set of bandages...\r\n")
         act(
@@ -2451,7 +2451,7 @@ def do_aura(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         refusal = "Syntax: aura light\r\n"
     elif char_get_charge(ch):
         refusal = "You can't focus enough on this while charging."
-    elif char_plr_flagged(ch, player_flag.powerup):
+    elif char_plr_flagged(ch, PlayerFlag.POWERUP):
         refusal = "You are busy powering up!\r\n"
     elif not str_eq_nocase(arg, "light"):
         return
@@ -2460,10 +2460,10 @@ def do_aura(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     if refusal:
         send_to_char(g, ch, refusal)
         return
-    if char_plr_flagged(ch, player_flag.auralight):
+    if char_plr_flagged(ch, PlayerFlag.AURALIGHT):
         send_to_char(g, ch, "Your aura fades as you stop shining light.\r\n")
         act(g, "$n's aura fades as they stop shining light on the area.", True, ch, None, None, act_target(act_to.room))
-        char_plr_set(ch, player_flag.auralight, False)
+        char_plr_set(ch, PlayerFlag.AURALIGHT, False)
         room_set_light(g, char_get_in_room(ch), room_get_light(g, char_get_in_room(ch)) - 1)
         return
     if getCurKI(g, ch) <= getMaxKI(g, ch) * 0.12:
@@ -2491,4 +2491,4 @@ def do_aura(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         None,
         act_target(act_to.room),
     )
-    char_plr_set(ch, player_flag.auralight, True)
+    char_plr_set(ch, PlayerFlag.AURALIGHT, True)

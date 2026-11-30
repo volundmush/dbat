@@ -20,8 +20,8 @@ from dbat.consts import (
     SKILL_MASENKO,
     SKILL_STYLE,
     SKILL_TRIBEAM,
+    AffFlag,
     act_to,
-    aff_flag,
 )
 from dbat.entities.accessors import char_set_wait
 from dbat.entities.character_utils import (
@@ -96,7 +96,7 @@ def masenko_bonus(s: ki_shot) -> None:
 
 
 def masenko_drain_stamina(s: ki_shot) -> None:
-    if rand_number(s.g, 1, 2) == 2 and not char_aff_flagged(nn(s.vict), aff_flag.sanctuary):
+    if rand_number(s.g, 1, 2) == 2 and not char_aff_flagged(nn(s.vict), AffFlag.SANCTUARY):
         send_to_char(s.g, nn(s.vict), "@RThe attack seems to have taken a toll on your stamina!@n\r\n")
         decCurST(s.g, nn(s.vict), s.dmg // 4, 0)
 

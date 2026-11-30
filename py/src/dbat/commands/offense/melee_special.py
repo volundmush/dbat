@@ -26,11 +26,11 @@ from dbat.consts import (
     SKILL_SLAM,
     SKILL_STYLE,
     SKILL_TAILWHIP,
+    AffFlag,
+    FindFlag,
+    MobFlag,
+    RoomFlag,
     act_to,
-    aff_flag,
-    find_flag,
-    mob_flag,
-    room_flag,
 )
 from dbat.entities.accessors import (
     char_get_aff_abils_con,
@@ -198,10 +198,10 @@ def slam_crater(s: strike_shot, where: int) -> None:
 
     if where != 2:
         return
-    if not char_aff_flagged(vict, aff_flag.knocked) and (
+    if not char_aff_flagged(vict, AffFlag.KNOCKED) and (
         rand_number(g, 1, 4) >= 3
         and (getCurPL(g, vict) > getCurPL(g, s.ch) // 5)
-        and not char_aff_flagged(vict, aff_flag.sanctuary)
+        and not char_aff_flagged(vict, AffFlag.SANCTUARY)
     ):
         act_triple(
             g,
@@ -212,10 +212,10 @@ def slam_crater(s: strike_shot, where: int) -> None:
         )
         setStatusKnockedOut(vict)
     elif (char_get_position(vict) == POS_STANDING or char_get_position(vict) == POS_FIGHTING) and not char_aff_flagged(
-        vict, aff_flag.knocked
+        vict, AffFlag.KNOCKED
     ):
         char_set_position(vict, POS_SITTING)
-    if room_get_dmg(g, here()) > 95 or room_flagged(g, here(), room_flag.space):
+    if room_get_dmg(g, here()) > 95 or room_flagged(g, here(), RoomFlag.SPACE):
         return
     act_triple(
         g,
@@ -255,7 +255,7 @@ def slam_crater(s: strike_shot, where: int) -> None:
 def tailwhip_knockdown(s: strike_shot, where: int) -> None:
     if (
         where <= 3
-        and not char_aff_flagged(nn(s.vict), aff_flag.flying)
+        and not char_aff_flagged(nn(s.vict), AffFlag.FLYING)
         and char_get_position(nn(s.vict)) == POS_STANDING
         and rand_number(s.g, 1, 8) >= (6 if where == 2 else 7)
     ):
@@ -663,7 +663,7 @@ def bite_victim(g: GameWorld, ch: char_data, vict: char_data, skill: int, stcost
             pcost(g, ch, 0, stcost // 2)
             hurt(g, 0, 0, ch, vict, None, 0, 0)
             return
-        if pry > rand_number(g, 1, 140) and (not char_is_npc(vict) or not char_mob_flagged(vict, mob_flag.dummy)):
+        if pry > rand_number(g, 1, 140) and (not char_is_npc(vict) or not char_mob_flagged(vict, MobFlag.DUMMY)):
             act_triple(
                 g,
                 act_msgs(
@@ -753,7 +753,7 @@ def bite_victim(g: GameWorld, ch: char_data, vict: char_data, skill: int, stcost
         act(g, "@rYou were poisoned by the bite!@n", True, ch, None, vict, act_target(act_to.vict))
         char_set_poisonby(vict, ch)
         duration = char_get_aff_abils_intel(ch) // 50 + 1
-        assign_affect(g, vict, aff_flag.poison, SKILL_POISON, duration, 0, 0, 0, 0, 0, 0)
+        assign_affect(g, vict, AffFlag.POISON, SKILL_POISON, duration, 0, 0, 0, 0, 0, 0)
     pcost(g, ch, 0, stcost)
 
 
@@ -788,7 +788,7 @@ def do_bite(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     if skill <= 0:
         skill = 60
     # whoever is named, or else whoever ch is fighting here, or else something here
-    if not arg or (vict := get_char_vis(g, ch, search_target(arg), find_flag.char_room)) is None:
+    if not arg or (vict := get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)) is None:
         foe = char_get_fighting(g, ch)
         if foe is not None and foe.in_room == ch.in_room:
             vict = foe

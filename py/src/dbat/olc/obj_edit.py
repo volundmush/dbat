@@ -21,8 +21,8 @@ from dbat.consts import (
     TYPE_SLASH,
     TYPE_STAB,
     VAL_WEAPON_DAMTYPE,
-    extra_flag,
-    wear_flag,
+    ExtraFlag,
+    WearFlag,
 )
 from dbat.db.players.accounts import customWrite
 from dbat.entities.accessors import (
@@ -65,9 +65,9 @@ _CUSTOM_TYPES = ("Error", "Armor Slot", "Gi Slot", "Wrist Slot", "Ear Slot", "Fi
                  "Weapon")  # fmt: skip
 
 # Where custom equipment of each type (but the weapon) is worn
-_CUSTOM_WEAR = (None, wear_flag.body, wear_flag.about, wear_flag.wrist, wear_flag.ear, wear_flag.finger, wear_flag.eye,
-                wear_flag.hands, wear_flag.feet, wear_flag.waist, wear_flag.legs, wear_flag.arms, wear_flag.head,
-                wear_flag.neck, wear_flag.pack, wear_flag.sh)  # fmt: skip
+_CUSTOM_WEAR = (None, WearFlag.BODY, WearFlag.ABOUT, WearFlag.WRIST, WearFlag.EAR, WearFlag.FINGER, WearFlag.EYE,
+                WearFlag.HANDS, WearFlag.FEET, WearFlag.WAIST, WearFlag.LEGS, WearFlag.ARMS, WearFlag.HEAD,
+                WearFlag.NECK, WearFlag.PACK, WearFlag.SH)  # fmt: skip
 
 # A custom weapon's kind, and the damage it does
 _CUSTOM_WEAPONS = ("Not A Weapon", "Sword", "Dagger", "Spear", "Club", "Gun", "Brawling")
@@ -208,7 +208,7 @@ def _restring_quit(g: GameWorld, d: descriptor_data, line: str) -> None:
         obj_set_description(obj, order.long_desc)
         order.what = _kind.none
         char_set_gold(ch, char_get_gold(ch) - 5000)
-        obj_extra_set(obj, extra_flag.restring, True)
+        obj_extra_set(obj, ExtraFlag.RESTRING, True)
         write_to_output(g, d, "Purchase complete.")
         send_to_imm(
             g,
@@ -299,14 +299,14 @@ def _custom_quit(g: GameWorld, d: descriptor_data, line: str) -> None:
     if order.weapon != 0:
         obj_set_value(obj, VAL_WEAPON_DAMTYPE, _CUSTOM_DAMAGE[order.weapon] - TYPE_HIT)
         obj_set_level(obj, 20)
-    obj_extra_set(obj, extra_flag.slot2, True)
+    obj_extra_set(obj, ExtraFlag.SLOT2, True)
     order.what = _kind.none
     order.asking = _step.none
     char_set_rp(ch, char_get_rp(ch) - 20)
     d.acct.rpp -= 20
     save_account(d)
     obj_set_size(obj, get_size(ch))
-    obj_extra_set(obj, extra_flag.custom, True)
+    obj_extra_set(obj, ExtraFlag.CUSTOM, True)
     send_to_imm(g, str_format("Custom Eq: {} has bought: {}.", char_get_name(ch), obj_get_short_description(obj)))
     customWrite(ch, obj)
     log_custom(g, d, obj)

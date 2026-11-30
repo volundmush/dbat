@@ -8,7 +8,7 @@ import dataclasses
 import pytest
 
 import dbat.structs as structs
-from dbat.consts import exit_flag
+from dbat.consts import ExitFlag
 from dbat.entities.game_world import game_world_create
 from dbat.registry import id_list, id_table, vnum_table
 from dbat.vnum import obj_vnum, room_vnum
@@ -39,7 +39,7 @@ def test_builds_with_nothing_shared(cls: type) -> None:
 def test_defaults_are_the_cplusplus() -> None:
     exit_ = structs.room_direction_data()
     assert exit_.key == obj_vnum(0) and exit_.to_room == room_vnum(0) and exit_.failroom == room_vnum(0)
-    assert exit_.exit_info.family is exit_flag and exit_.exit_info.none()
+    assert type(exit_.exit_info) is ExitFlag and not exit_.exit_info
     obj = structs.obj_data()
     assert obj.value == [0] * 16 and len(obj.affected) == 6
     assert structs.account().pass_ == ""

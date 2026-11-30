@@ -29,13 +29,13 @@ from dbat.consts import (
     LOG_NRM,
     SECS_PER_MUD_HOUR,
     SECS_PER_REAL_MIN,
-    admin_flag,
+    AdminFlag,
+    AffFlag,
+    PlayerFlag,
+    PrefFlag,
+    RoomFlag,
     admin_level_names,
-    aff_flag,
     connected_types,
-    player_flag,
-    pref_flag,
-    room_flag,
 )
 from dbat.db.fileop import player_path
 from dbat.db.players.accounts import readUserIndex
@@ -151,16 +151,16 @@ _EDIT_TAGS: dict[int, str] = {
 }
 
 # A flag who tags a player with: the flag, the tag, and whether only immortals see it.
-_WHO_FLAGS: tuple[tuple[pref_flag | player_flag, str, bool], ...] = (
-    (pref_flag.deaf, " (DEAF)", False),
-    (pref_flag.notell, " (NO TELL)", False),
-    (pref_flag.nogoss, " (NO OOC)", False),
-    (player_flag.noshout, " (MUTED)", False),
-    (pref_flag.hide, " (WH)", False),
-    (pref_flag.buildwalk, " (Buildwalking)", False),
-    (pref_flag.afk, " (AFK)", False),
-    (player_flag.fishing, " (@BFISHING@n)", True),
-    (pref_flag.nowiz, " (NO WIZ)", False),
+_WHO_FLAGS: tuple[tuple[PrefFlag | PlayerFlag, str, bool], ...] = (
+    (PrefFlag.DEAF, " (DEAF)", False),
+    (PrefFlag.NOTELL, " (NO TELL)", False),
+    (PrefFlag.NOGOSS, " (NO OOC)", False),
+    (PlayerFlag.NOSHOUT, " (MUTED)", False),
+    (PrefFlag.HIDE, " (WH)", False),
+    (PrefFlag.BUILDWALK, " (Buildwalking)", False),
+    (PrefFlag.AFK, " (AFK)", False),
+    (PlayerFlag.FISHING, " (@BFISHING@n)", True),
+    (PrefFlag.NOWIZ, " (NO WIZ)", False),
 )
 
 
@@ -173,7 +173,7 @@ def _who_line(g: GameWorld, ch: char_data, d: descriptor_data, tch: char_data) -
     usr = str_format(
         "@W(@R{}@W){}",
         char_get_user(tch),
-        "" if char_plr_flagged(tch, player_flag.biogr) else (" @R*@n" if _char_is_spoiled(tch) else ""),
+        "" if char_plr_flagged(tch, PlayerFlag.BIOGR) else (" @R*@n" if _char_is_spoiled(tch) else ""),
     )
     send_to_char(
         g,
@@ -191,14 +191,14 @@ def _who_line(g: GameWorld, ch: char_data, d: descriptor_data, tch: char_data) -
         send_to_char(g, ch, " (Snoop: {})", char_get_name(nn(d.snooping.character)))
     if char_get_invis_level(g, tch):
         send_to_char(g, ch, " (i{:d})", char_get_invis_level(g, tch))
-    elif char_aff_flagged(tch, aff_flag.invisible):
+    elif char_aff_flagged(tch, AffFlag.INVISIBLE):
         send_to_char(g, ch, " (invis)")
 
-    if char_plr_flagged(tch, player_flag.mailing):
+    if char_plr_flagged(tch, PlayerFlag.MAILING):
         send_to_char(g, ch, " (mailing)")
     elif d.olc is not None:
         send_to_char(g, ch, " (OLC)")
-    elif char_plr_flagged(tch, player_flag.writing):
+    elif char_plr_flagged(tch, PlayerFlag.WRITING):
         send_to_char(g, ch, " (writing)")
     if d.original is not None:
         send_to_char(g, ch, " (out of body)")
@@ -207,7 +207,7 @@ def _who_line(g: GameWorld, ch: char_data, d: descriptor_data, tch: char_data) -
     if tag is not None:
         send_to_char(g, ch, "{}", tag)
     for flag, tag, immortals_see_only in _WHO_FLAGS:
-        has = char_prf_flagged(g, tch, flag) if isinstance(flag, pref_flag) else char_plr_flagged(tch, flag)
+        has = char_prf_flagged(g, tch, flag) if isinstance(flag, PrefFlag) else char_plr_flagged(tch, flag)
         if has and (not immortals_see_only or char_get_admlevel(ch) >= ADMLVL_IMMORT):
             send_to_char(g, ch, "{}", tag)
     send_to_char(g, ch, "@n\r\n")
@@ -222,7 +222,7 @@ def do_who(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) ->
         return char_can_see(g, ch, tch) and 0 <= char_get_level(tch) <= g.config_info.play.level_cap
 
     def hidden(tch: char_data) -> bool:
-        return char_prf_flagged(g, tch, pref_flag.hide) and tch is not ch and char_get_admlevel(ch) < ADMLVL_IMMORT
+        return char_prf_flagged(g, tch, PrefFlag.HIDE) and tch is not ch and char_get_admlevel(ch) < ADMLVL_IMMORT
 
     send_to_char(
         g,
@@ -340,13 +340,9 @@ def do_users(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
                 continue
             if not char_can_see(g, ch, tch) or char_get_level(tch) < low or char_get_level(tch) > high:
                 continue
-            if char_prf_flagged(g, tch, pref_flag.hide) and tch is not ch and char_get_admlevel(ch) < ADMLVL_IMMORT:
+            if char_prf_flagged(g, tch, PrefFlag.HIDE) and tch is not ch and char_get_admlevel(ch) < ADMLVL_IMMORT:
                 continue
-            if (
-                outlaws
-                and not char_plr_flagged(tch, player_flag.killer)
-                and not char_plr_flagged(tch, player_flag.thief)
-            ):
+            if outlaws and not char_plr_flagged(tch, PlayerFlag.KILLER) and not char_plr_flagged(tch, PlayerFlag.THIEF):
                 continue
             if char_get_invis_level(g, tch) > char_get_admlevel(ch):
                 continue
@@ -455,22 +451,22 @@ def _print_object_location(g: GameWorld, num: int, obj: obj_data, ch: char_data,
         send_to_char(g, ch, "in an unknown location\r\n")
 
 
-def _flagged(flag: room_flag) -> Callable[[GameWorld, room_vnum | None], bool]:
+def _flagged(flag: RoomFlag) -> Callable[[GameWorld, room_vnum | None], bool]:
     return lambda g, room: room_flagged(g, room, flag)
 
 
 # The first planet a room is on; failing them all, it's unknown.
 _PLANETS: tuple[tuple[str, Callable[[GameWorld, room_vnum | None], bool]], ...] = (
-    ("@GEarth@n", _flagged(room_flag.earth)),
-    ("@CFrigid@n", _flagged(room_flag.frigid)),
-    ("@YVegeta@n", _flagged(room_flag.vegeta)),
-    ("@MKonack@n", _flagged(room_flag.konack)),
-    ("@gNamek@n", _flagged(room_flag.namek)),
-    ("@mAether@n", _flagged(room_flag.aether)),
-    ("@mArlia@n", _flagged(room_flag.arlia)),
+    ("@GEarth@n", _flagged(RoomFlag.EARTH)),
+    ("@CFrigid@n", _flagged(RoomFlag.FRIGID)),
+    ("@YVegeta@n", _flagged(RoomFlag.VEGETA)),
+    ("@MKonack@n", _flagged(RoomFlag.KONACK)),
+    ("@gNamek@n", _flagged(RoomFlag.NAMEK)),
+    ("@mAether@n", _flagged(RoomFlag.AETHER)),
+    ("@mArlia@n", _flagged(RoomFlag.ARLIA)),
     ("@CZenith@n", room_planet_zenith),
-    ("@YYardrat@n", _flagged(room_flag.yardrat)),
-    ("@cKanassa@n", _flagged(room_flag.kanassa)),
+    ("@YYardrat@n", _flagged(RoomFlag.YARDRAT)),
+    ("@cKanassa@n", _flagged(RoomFlag.KANASSA)),
 )
 
 
@@ -567,7 +563,7 @@ def _perform_immort_where(g: GameWorld, ch: char_data, arg: str) -> None:
 def do_where(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
-    if char_adm_flagged(ch, admin_flag.fullwhere) or char_get_admlevel(ch) > 4:
+    if char_adm_flagged(ch, AdminFlag.FULLWHERE) or char_get_admlevel(ch) > 4:
         _perform_immort_where(g, ch, arg)
     else:
         _perform_mortal_where(g, ch, arg)

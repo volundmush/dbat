@@ -5,7 +5,7 @@ and the ships it pings."""
 
 from __future__ import annotations
 
-from dbat.consts import ITEM_VEHICLE, MAP_COLS, MAP_ROWS, room_flag
+from dbat.consts import ITEM_VEHICLE, MAP_COLS, MAP_ROWS, RoomFlag
 from dbat.entities.character_utils import send_to_char
 from dbat.entities.room_utils import room_flagged, room_get_dir_option, room_of
 from dbat.io.files import read_text
@@ -46,7 +46,7 @@ def _checkship(g: GameWorld, rnum: room_vnum | None, vnum: obj_vnum | None) -> b
 
     there = False
     for item in room_contents(g, rnum):
-        if not room_flagged(g, rnum, room_flag.nebula):
+        if not room_flagged(g, rnum, RoomFlag.NEBULA):
             if item.type_flag == ITEM_VEHICLE and not there:
                 there = True
                 _ping_ship(g, obj_get_vnum(g, item), vnum)
@@ -69,25 +69,25 @@ def _getmapchar(
     enemy = _checkship(g, rnum, vnum)
     if rnum in (ch.radar1, ch.radar2, ch.radar3):
         return _marks("@WB", there, enemy)  # Buoy
-    for flag, letter in ((room_flag.eorbit, "@GE"), (room_flag.corbit, "@MC"), (room_flag.forbit, "@CF"),
-                         (room_flag.korbit, "@mK"), (room_flag.norbit, "@gN")):  # fmt: skip
+    for flag, letter in ((RoomFlag.EORBIT, "@GE"), (RoomFlag.CORBIT, "@MC"), (RoomFlag.FORBIT, "@CF"),
+                         (RoomFlag.KORBIT, "@mK"), (RoomFlag.NORBIT, "@gN")):  # fmt: skip
         if room_flagged(g, rnum, flag):
             return _marks(letter, there, enemy)
     if rnum == room_vnum(50772):
         return _marks("@cZ", there, enemy)  # Zenith
-    for flag, letter in ((room_flag.vorbit, "@YV"), (room_flag.aorbit, "@BA"), (room_flag.yorbit, "@MY"),
-                         (room_flag.kanorb, "@CK"), (room_flag.arlorb, "@mA"), (room_flag.nebula, "@m&")):  # fmt: skip
+    for flag, letter in ((RoomFlag.VORBIT, "@YV"), (RoomFlag.AORBIT, "@BA"), (RoomFlag.YORBIT, "@MY"),
+                         (RoomFlag.KANORB, "@CK"), (RoomFlag.ARLORB, "@mA"), (RoomFlag.NEBULA, "@m&")):  # fmt: skip
         if room_flagged(g, rnum, flag):
             return _marks(letter, there, enemy)
     if rnum == room_vnum(38028):
         return _marks("@yQ", there, enemy)
-    if room_flagged(g, rnum, room_flag.astero):
+    if room_flagged(g, rnum, RoomFlag.ASTERO):
         return _marks("@y:", there, enemy)
-    if room_flagged(g, rnum, room_flag.wormho):
+    if room_flagged(g, rnum, RoomFlag.WORMHO):
         return "@b@1*@RX@n" if there else "@b@1*@r#@n" if enemy else "@b@1**@n"
-    if room_flagged(g, rnum, room_flag.station):
+    if room_flagged(g, rnum, RoomFlag.STATION):
         return _marks("@DS", there, enemy)
-    if room_flagged(g, rnum, room_flag.star):
+    if room_flagged(g, rnum, RoomFlag.STAR):
         return "@6 @RX@n" if there else "@6 @r#@n" if enemy else "@6  @n"
     if there:
         return "@w @RX"

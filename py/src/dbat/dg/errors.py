@@ -134,7 +134,7 @@ def dg_context(g: GameWorld) -> str:
 
 def script_log(g: GameWorld, text: str, *args: Formattable) -> None:
     """Logs an error caused by a script to the system log, and tells the builders who are listening."""
-    from dbat.consts import ADMLVL_BUILDER, CON_PLAYING, LOG_NRM, player_flag, pref_flag
+    from dbat.consts import ADMLVL_BUILDER, CON_PLAYING, LOG_NRM, PlayerFlag, PrefFlag
     from dbat.entities.character_utils import send_to_char
 
     if args:
@@ -146,9 +146,9 @@ def script_log(g: GameWorld, text: str, *args: Formattable) -> None:
         if i.connected != CON_PLAYING or ch is None or ch.player_specials is None:  # switch
             continue
         ps = ch.player_specials
-        if ch.admlevel < ADMLVL_BUILDER or ps.player_flags.test(player_flag.writing):
+        if ch.admlevel < ADMLVL_BUILDER or PlayerFlag.WRITING in ps.player_flags:
             continue
-        if (1 if ps.pref.test(pref_flag.log1) else 0) + (2 if ps.pref.test(pref_flag.log2) else 0) < LOG_NRM:
+        if (1 if PrefFlag.LOG1 in ps.pref else 0) + (2 if PrefFlag.LOG2 in ps.pref else 0) < LOG_NRM:
             continue
         send_to_char(g, ch, "@g[ {}{} ]\r\n@n", text, ctx)
 

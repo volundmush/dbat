@@ -51,11 +51,10 @@ from dbat.consts import (
     SHOP_MSG_NOITEM1,
     SHOP_MSG_NOITEM2,
     SHOP_MSG_SELL,
+    TradeFlag,
     item_types,
     shop_bits,
     shop_default_msgs,
-    shop_flag,
-    trade_flag,
     trade_letters,
 )
 from dbat.db.world.shops import save_shops
@@ -63,7 +62,6 @@ from dbat.entities.accessors import char_get_invis_level, char_get_olc_zone, cha
 from dbat.entities.character_utils import char_get_name, mob_index_of, mob_proto_of
 from dbat.entities.objects import obj_index_of, obj_proto_of
 from dbat.entities.room_utils import room_of
-from dbat.flag_set import flag_from_index, flag_mask_names, flag_names
 from dbat.io.reader import scan_float
 from dbat.net.output import write_to_output
 from dbat.olc.genshp import add_shop, copy_shop, find_shop, set_npc_message
@@ -181,7 +179,7 @@ class shop_editor(olc_session):
         shop.do_not_buy = shop_default_msgs[SHOP_MSG_NOBUY]
         shop.message_buy = shop_default_msgs[SHOP_MSG_BUY]
         shop.message_sell = shop_default_msgs[SHOP_MSG_SELL]
-        shop.with_who.set(trade_flag.nobroken, True)
+        shop.with_who = shop.with_who.with_flag(TradeFlag.NOBROKEN, True)
 
     def done(self, g: GameWorld, d: descriptor_data) -> None:
         self.changed = True
@@ -252,7 +250,11 @@ class shop_editor(olc_session):
                 g, d, str_format("@g{:>2d}@n) {:<20.20}   {}", i + 1, shop_bits[i], "" if (i + 1) % 2 else "\r\n")
             )
         write_to_output(
-            g, d, str_format("\r\nCurrent Shop Flags : @c{}@n\r\nEnter choice : ", flag_mask_names(self.shop.bitvector))
+            g,
+            d,
+            str_format(
+                "\r\nCurrent Shop Flags : @c{}@n\r\nEnter choice : ", (self.shop.bitvector.mask_label_list() or "None ")
+            ),
         )
         self.asking = _SHOP_FLAGS
 
@@ -265,7 +267,10 @@ class shop_editor(olc_session):
         write_to_output(
             g,
             d,
-            str_format("\r\nCurrently won't trade with: @c{}@n\r\nEnter choice : ", flag_names(self.shop.with_who)),
+            str_format(
+                "\r\nCurrently won't trade with: @c{}@n\r\nEnter choice : ",
+                (self.shop.with_who.label_list() or "None "),
+            ),
         )
         self.asking = _NO_TRADE
 
@@ -287,7 +292,7 @@ class shop_editor(olc_session):
             self.number, nn(mob_index_of(g, shop.keeper)).vnum.value if keeper else -1,
             char_get_sdesc(nn(mob_proto_of(g, shop.keeper))) if keeper else "None", shop.open1, shop.close1, shop.open2, shop.close2,
             shop.profit_buy, shop.profit_sell, shop.no_such_item1, shop.no_such_item2, shop.missing_cash1, shop.missing_cash2,
-            shop.do_not_buy, shop.message_buy, shop.message_sell, flag_names(shop.with_who), flag_mask_names(shop.bitvector)))  # fmt: skip
+            shop.do_not_buy, shop.message_buy, shop.message_sell, (shop.with_who.label_list() or "None "), (shop.bitvector.mask_label_list() or "None ")))  # fmt: skip
         self.asking = _MAIN_MENU
 
     def main_menu_choice(self, g: GameWorld, d: descriptor_data, line: str) -> None:
@@ -454,13 +459,13 @@ class shop_editor(olc_session):
         elif a == _SHOP_FLAGS:
             flag = _limit(n, 0, NUM_SHOP_FLAGS)
             if flag > 0:
-                shop.bitvector.toggle(shop_flag(flag - 1))  # 1 to NUM_SHOP_FLAGS
+                shop.bitvector = shop.bitvector.toggled_bit(flag - 1)  # 1 to NUM_SHOP_FLAGS
                 self.flags_menu(g, d)
                 return
         elif a == _NO_TRADE:
             trader = _limit(n, 0, NUM_TRADERS)
             if trader > 0:
-                shop.with_who.toggle(nn(flag_from_index(trade_flag, trader - 1)))  # 0 to NUM_TRADERS - 1
+                shop.with_who ^= nn(TradeFlag.from_bit(trader - 1))  # 0 to NUM_TRADERS - 1
                 self.no_trade_menu(g, d)
                 return
         elif a == _COPY:

@@ -18,9 +18,9 @@ from dbat.consts import (
     SKILL_STYLE,
     WEAR_WIELD1,
     WEAR_WIELD2,
+    MobFlag,
+    PlayerFlag,
     act_to,
-    mob_flag,
-    player_flag,
 )
 from dbat.entities.accessors import (
     char_get_aff_abils_str,
@@ -287,7 +287,7 @@ def _at_victim(s: strike_shot) -> None:
                 _pay(s, s.stcost // 2)
                 hurt(g, 0, 0, s.ch, vict, None, 0, 0)
             return
-        if pry > rand_number(g, 1, 140) and (not char_is_npc(vict) or not char_mob_flagged(vict, mob_flag.dummy)):
+        if pry > rand_number(g, 1, 140) and (not char_is_npc(vict) or not char_mob_flagged(vict, MobFlag.DUMMY)):
             act_triple(g, atk.parry, s.ch, None, vict)
             improve_skill(g, vict, SKILL_PARRY, 0)
             _pay(s, s.stcost // 2)
@@ -359,7 +359,7 @@ def perform_strike(g: GameWorld, ch: char_data, argument: str, attack: strike_at
         if not _legs_ok(g, ch):
             return
     elif attack.needs == strike_needs.tail:
-        if not char_plr_flagged(ch, player_flag.tail) and not char_is_npc(ch):
+        if not char_plr_flagged(ch, PlayerFlag.TAIL) and not char_is_npc(ch):
             send_to_char(g, ch, "You have no tail!\r\n")
             return
     if not arg and char_get_fighting(g, ch) is None:

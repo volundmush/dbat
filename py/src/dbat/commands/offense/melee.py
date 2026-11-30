@@ -13,7 +13,7 @@ from dbat.consts import (
     SKILL_ROUNDHOUSE,
     SKILL_STYLE,
     SKILL_UPPERCUT,
-    aff_flag,
+    AffFlag,
 )
 from dbat.entities.accessors import char_get_position
 from dbat.entities.character_utils import (
@@ -41,10 +41,10 @@ def uppercut_knockout(s: strike_shot, where: int) -> None:
     vict = nn(s.vict)
     if where != 2:
         return
-    if not char_aff_flagged(vict, aff_flag.knocked) and (
+    if not char_aff_flagged(vict, AffFlag.KNOCKED) and (
         rand_number(s.g, 1, 8) >= 7
         and (getCurPL(s.g, vict) > getCurPL(s.g, s.ch) // 5)
-        and not char_aff_flagged(vict, aff_flag.sanctuary)
+        and not char_aff_flagged(vict, AffFlag.SANCTUARY)
     ):
         act_triple(
             s.g,
@@ -63,7 +63,7 @@ def roundhouse_cooldown(s: strike_shot) -> int:
 def roundhouse_knockdown(s: strike_shot, where: int) -> None:
     if (
         where == 2
-        and not char_aff_flagged(nn(s.vict), aff_flag.flying)
+        and not char_aff_flagged(nn(s.vict), AffFlag.FLYING)
         and char_get_position(nn(s.vict)) == POS_STANDING
         and rand_number(s.g, 1, 8) >= 7
     ):

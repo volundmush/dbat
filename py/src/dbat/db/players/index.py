@@ -10,7 +10,7 @@ from __future__ import annotations
 import os
 import time
 
-from dbat.consts import ADMLVL_NONE, INDEX_FILE, LIB_PLRFILES, MAX_FILES, SECS_PER_REAL_DAY, pindex_flag
+from dbat.consts import ADMLVL_NONE, INDEX_FILE, LIB_PLRFILES, MAX_FILES, SECS_PER_REAL_DAY, PindexFlag
 from dbat.db.fileop import player_path
 from dbat.entities.game_world import game_now
 from dbat.io.load_error import load_error
@@ -82,7 +82,7 @@ def build_player_index(g: GameWorld) -> None:
         p.last = last
         p.played = played
         p.name = name
-        p.flags.set_word(0, ascii_flags(bits, 0, "asciiflag_conv"))
+        p.flags = p.flags.with_word(0, ascii_flags(bits, 0, "asciiflag_conv"))
         g.top_idnum = max(g.top_idnum, p.id)
     g.top_of_p_file = g.top_of_p_table = rec_count - 1
 
@@ -154,9 +154,9 @@ def clean_pfiles(g: GameWorld) -> None:
     """Cleans out the players flagged deleted, and those away longer than their level's criterion allows."""
     for i in range(g.top_of_p_table + 1):
         p = g.player_table[i]
-        if p.flags.test(pindex_flag.nodelete) or not p.name:
+        if PindexFlag.NODELETE in p.flags or not p.name:
             continue
-        if p.flags.test(pindex_flag.deleted):
+        if PindexFlag.DELETED in p.flags:
             remove_player(g, i)
             continue
         for level, days in PCLEAN_CRITERIA:
@@ -175,5 +175,5 @@ def player_name_or(g: GameWorld, id_: int, otherwise: str) -> str:
     return name if name is not None else otherwise
 
 
-def pindex_set_flag(entry: player_index_element, flag: pindex_flag, on: bool) -> None:
-    entry.flags.set(flag, on)
+def pindex_set_flag(entry: player_index_element, flag: PindexFlag, on: bool) -> None:
+    entry.flags = entry.flags.with_flag(flag, on)

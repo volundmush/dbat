@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Final
 
 from dbat.c_enum import c_enum
-from dbat.flag_set import flag_family, flag_traits
+from dbat.flags import GameFlag
 from dbat.name_table import name_table
 from dbat.vnum import mob_vnum
 
@@ -27,15 +27,15 @@ __all__ = [
     "TRIG_RESTART",
     "UID_CHAR",
     "WLD_TRIGGER",
+    "MobTrig",
+    "ObjTrig",
+    "OcmdWhere",
+    "WldTrig",
     "consume_cmd",
     "dg_gods",
-    "mob_trig",
-    "obj_trig",
     "ocmd_bits",
-    "ocmd_where",
     "otrig_types",
     "trig_types",
-    "wld_trig",
     "wtrig_types",
 ]
 
@@ -68,29 +68,6 @@ trig_types: Final = name_table(
 )
 
 
-class mob_trig(flag_family):
-    global_ = 0
-    random = 1
-    command = 2
-    speech = 3
-    act = 4
-    death = 5
-    greet = 6
-    greet_all = 7
-    entry = 8
-    receive = 9
-    fight = 10
-    hitprcnt = 11
-    bribe = 12
-    load = 13
-    memory = 14
-    cast = 15
-    leave = 16
-    door = 17
-    time = 19
-    count_ = 20
-
-
 otrig_types: Final = name_table(
     (
         "Global",
@@ -115,24 +92,6 @@ otrig_types: Final = name_table(
         "Time",
     )
 )
-
-
-class obj_trig(flag_family):
-    global_ = 0
-    random = 1
-    command = 2
-    timer = 5
-    get = 6
-    drop = 7
-    give = 8
-    wear = 9
-    remove = 11
-    load = 13
-    cast = 15
-    leave = 16
-    consume = 18
-    time = 19
-    count_ = 20
 
 
 wtrig_types: Final = name_table(
@@ -161,21 +120,6 @@ wtrig_types: Final = name_table(
 )
 
 
-class wld_trig(flag_family):
-    global_ = 0
-    random = 1
-    command = 2
-    speech = 3
-    reset = 5
-    enter = 6
-    drop = 7
-    cast = 15
-    leave = 16
-    door = 17
-    time = 19
-    count_ = 20
-
-
 ocmd_bits: Final = name_table(
     (
         "EQUIP",
@@ -183,13 +127,6 @@ ocmd_bits: Final = name_table(
         "ROOM",
     )
 )
-
-
-class ocmd_where(flag_family):
-    equip = 0
-    inven = 1
-    room = 2
-    count_ = 3
 
 
 class consume_cmd(c_enum):
@@ -219,7 +156,70 @@ class dg_gods(c_enum):
 
 
 UID_CHAR: Final = 125
-flag_traits(mob_trig, trig_types)
-flag_traits(obj_trig, otrig_types)
-flag_traits(wld_trig, wtrig_types)
-flag_traits(ocmd_where, ocmd_bits)
+
+
+class MobTrig(GameFlag):
+    """dbat/consts/triggers.hpp"""
+
+    GLOBAL = 0, "Global", ""
+    RANDOM = 1, "Random", "checked randomly"
+    COMMAND = 2, "Command", "character types a command"
+    SPEECH = 3, "Speech", "a char says a word/phrase"
+    ACT = 4, "Act", "word or phrase sent to act"
+    DEATH = 5, "Death", "character dies"
+    GREET = 6, "Greet", "something enters room seen"
+    GREET_ALL = 7, "Greet-All", "anything enters room"
+    ENTRY = 8, "Entry", "the mob enters a room"
+    RECEIVE = 9, "Receive", "character is given obj"
+    FIGHT = 10, "Fight", "each pulse while fighting"
+    HITPRCNT = 11, "HitPrcnt", "fighting and below some hp"
+    BRIBE = 12, "Bribe", "coins are given to mob"
+    LOAD = 13, "Load", "the mob is loaded"
+    MEMORY = 14, "Memory", "mob see's someone remembered"
+    CAST = 15, "Cast", "mob targetted by spell"
+    LEAVE = 16, "Leave", "someone leaves room seen"
+    DOOR = 17, "Door", "door manipulated in room"
+    TIME = 19, "Time", "trigger based on game hour"
+
+
+class ObjTrig(GameFlag):
+    """dbat/consts/triggers.hpp"""
+
+    GLOBAL = 0, "Global", ""
+    RANDOM = 1, "Random", "checked randomly"
+    COMMAND = 2, "Command", "character types a command"
+    TIMER = 5, "Timer", "item's timer expires"
+    GET = 6, "Get", "item is picked up"
+    DROP = 7, "Drop", "character trys to drop obj"
+    GIVE = 8, "Give", "character trys to give obj"
+    WEAR = 9, "Wear", "character trys to wear obj"
+    REMOVE = 11, "Remove", "character trys to remove obj"
+    LOAD = 13, "Load", "the object is loaded"
+    CAST = 15, "Cast", "object targetted by spell"
+    LEAVE = 16, "Leave", "someone leaves room seen"
+    CONSUME = 18, "Consume", "char tries to eat/drink obj"
+    TIME = 19, "Time", "trigger based on game hour"
+
+
+class WldTrig(GameFlag):
+    """dbat/consts/triggers.hpp"""
+
+    GLOBAL = 0, "Global", ""
+    RANDOM = 1, "Random", "checked randomly"
+    COMMAND = 2, "Command", "character types a command"
+    SPEECH = 3, "Speech", "a char says word/phrase"
+    RESET = 5, "Zone Reset", "zone has been reset"
+    ENTER = 6, "Enter", "character enters room"
+    DROP = 7, "Drop", "something dropped in room"
+    CAST = 15, "Cast", "spell cast in room"
+    LEAVE = 16, "Leave", "character leaves the room"
+    DOOR = 17, "Door", "door manipulated in room"
+    TIME = 19, "Time", "trigger based on game hour"
+
+
+class OcmdWhere(GameFlag):
+    """dbat/consts/triggers.hpp"""
+
+    EQUIP = 0, "EQUIP", "obj must be in char's equip"
+    INVEN = 1, "INVEN", "obj must be in char's inven"
+    ROOM = 2, "ROOM", "obj must be in char's room"

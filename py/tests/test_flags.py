@@ -1,27 +1,19 @@
-"""dbat.flag_set, dbat.name_table and the generated flag families against flags.jsonl."""
+"""dbat.flags, dbat.name_table and the flag families against flags.jsonl (written by the C++: a family is named
+there by its C++ name, room_flag, which is RoomFlag here)."""
 
 from __future__ import annotations
 
 import pytest
 
 import dbat.consts
-from dbat.flag_set import (
-    flag_by_name,
-    flag_count,
-    flag_family,
-    flag_from_index,
-    flag_mask_names,
-    flag_name,
-    flag_names,
-    flag_set,
-)
+from dbat.flags import GameFlag
 from dbat.name_table import name_table, type_name
 from golden import Case, cases, fixture, text
 
 
-def family(name: str) -> type[flag_family]:
-    found = getattr(dbat.consts, name)
-    assert isinstance(found, type) and issubclass(found, flag_family)
+def family(name: str) -> type[GameFlag]:
+    found = getattr(dbat.consts, "".join(p.capitalize() for p in name.split("_")))
+    assert isinstance(found, type) and issubclass(found, GameFlag)
     return found
 
 
@@ -31,27 +23,30 @@ def table(name: str) -> name_table:
     return found
 
 
-def index(f: flag_family | None) -> int | None:
-    return None if f is None else int(f)
+def bit(f: GameFlag | None) -> int | None:
+    return None if f is None else f.bit
 
 
 @pytest.mark.parametrize("case", list(cases("flags")), ids=lambda c: c.where)
 def test_flags(case: Case) -> None:
     match case.f:
         case "flag_count":
-            assert flag_count(family(case.a[0])) == case.r
+            assert family(case.a[0]).count() == case.r
         case "flag_name":
-            assert fixture(flag_name(family(case.a[0])(case.a[1]))) == case.r
+            assert fixture(family(case.a[0]).labels()[case.a[1]]) == case.r
         case "flag_names":
-            assert fixture(flag_names(flag_set.from_words(family(case.a[0]), case.a[1]))) == case.r
+            assert fixture(family(case.a[0]).from_words(case.a[1]).label_list() or "None ") == case.r
         case "flag_mask_names":
-            assert fixture(flag_mask_names(flag_set.from_words(family(case.a[0]), case.a[1]))) == case.r
-        case "flags":
-            assert [int(f) for f in flag_set.from_words(family(case.a[0]), case.a[1]).flags()] == case.r
+            v = family(case.a[0]).from_words(case.a[1])  # "None " only with no bit at all (one may have no label)
+            assert fixture(v.mask_label_list() if v.word(0) else "None ") == case.r
+        case "flags":  # every one of the family's bits that's set, a gap's too
+            fam = family(case.a[0])
+            v = fam.from_words(case.a[1])
+            assert [i for i in range(fam.count()) if v.has_bit(i)] == case.r
         case "flag_by_name":
-            assert index(flag_by_name(family(case.a[0]), text(case.a[1]))) == case.r
+            assert bit(family(case.a[0]).by_label(text(case.a[1]))) == case.r
         case "flag_from_index":
-            assert index(flag_from_index(family(case.a[0]), case.a[1])) == case.r
+            assert bit(family(case.a[0]).from_bit(case.a[1])) == case.r
         case "name_table":
             assert fixture(table(case.a[0])[case.a[1]]) == case.r
         case "type_name":
@@ -60,28 +55,27 @@ def test_flags(case: Case) -> None:
             pytest.fail(f"no test for {case.f}")
 
 
-def test_a_set_is_one_familys() -> None:
-    from dbat.consts import exit_flag, room_flag
+def test_a_value_is_one_familys() -> None:
+    from dbat.consts import ExitFlag, RoomFlag
 
-    s = room_flag.dark | room_flag.indoors
-    assert s.test(room_flag.indoors) and not s.test(room_flag.death)
+    s = RoomFlag.DARK | RoomFlag.INDOORS
+    assert RoomFlag.INDOORS in s and RoomFlag.DEATH not in s
     with pytest.raises(TypeError):
-        s.test(exit_flag.isdoor)  # type: ignore[arg-type]
-    s |= room_flag.death
-    s -= room_flag.dark
-    assert list(s.flags()) == [room_flag.death, room_flag.indoors]
-    t = s.copy()
-    t.reset(room_flag.death)
-    assert s.test(room_flag.death) and not t.test(room_flag.death)
-    assert flag_set.from_words(room_flag, s.words()) == s
+        _ = ExitFlag.ISDOOR in s  # pyright: ignore[reportOperatorIssue]
+    s |= RoomFlag.DEATH
+    s &= ~RoomFlag.DARK
+    assert list(s) == [RoomFlag.DEATH, RoomFlag.INDOORS]
+    t = s & ~RoomFlag.DEATH  # values are immutable: s keeps DEATH
+    assert RoomFlag.DEATH in s and RoomFlag.DEATH not in t
+    assert RoomFlag.from_words(s.words()) == s
 
 
-def test_any_number_is_a_member() -> None:
-    from dbat.consts import mob_trig
+def test_a_gap_bit_is_held() -> None:
+    from dbat.consts import MobTrig
 
-    gap = mob_trig(18)  # mob_trig has no 18, but C++ can hold one
-    assert int(gap) == 18 and gap.name == "mob_trig(18)" and mob_trig(18) is gap
-    assert list(flag_set.from_words(mob_trig, [1 << 18]).flags()) == [gap]
+    gap = MobTrig.from_bit(18)  # MobTrig has no 18, but a file can set it
+    assert gap is not None and gap.bit == 18 and gap.name is None
+    assert MobTrig.from_words([1 << 18]).has_bit(18)
 
 
 def test_vnums() -> None:

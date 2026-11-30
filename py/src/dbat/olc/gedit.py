@@ -26,16 +26,15 @@ from dbat.consts import (
     NUM_FEATS_DEFINED,
     NUM_TRADERS,
     SKILL_TABLE_SIZE,
+    SkillKind,
+    TradeFlag,
     guild_default_no_gold,
     guild_default_no_skill,
-    skill_kind,
-    trade_flag,
     trade_letters,
 )
 from dbat.db.world.guilds import save_guilds
 from dbat.entities.accessors import char_get_invis_level, char_get_olc_zone, char_get_sdesc
 from dbat.entities.character_utils import char_get_name, mob_index_of, mob_proto_of, send_to_char
-from dbat.flag_set import flag_from_index, flag_names
 from dbat.io.reader import scan_float
 from dbat.net.output import write_to_output
 from dbat.olc.gengld import add_guild, copy_guild, find_guild
@@ -44,7 +43,7 @@ from dbat.olc.genzon import find_zone_by_thing
 from dbat.olc.modify import smash_tilde
 from dbat.olc.oasis import clear_screen
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, minus_without_digit, olc_session, yes_or_no
-from dbat.structs import GameWorld, descriptor_data, flag_set, guild_data, guild_vnum, mob_vnum, zone_data
+from dbat.structs import GameWorld, descriptor_data, guild_data, guild_vnum, mob_vnum, zone_data
 from dbat.systems.spec_procs import guild as guild_proc
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -89,8 +88,8 @@ def _listed(g: GameWorld, skill: int, which: int) -> bool:
     if info.name == "!UNUSED!":
         return False
     if which == _SKILLS:
-        return info.skilltype == flag_set(skill_kind, [skill_kind.skill])
-    return info.skilltype.test(skill_kind.lang)
+        return info.skilltype == SkillKind.SKILL
+    return SkillKind.LANG in info.skilltype
 
 
 class guild_editor(olc_session):
@@ -127,7 +126,8 @@ class guild_editor(olc_session):
             g,
             d,
             str_format(
-                "\r\nCurrent train flags: @c{}@n\r\nEnter choice, 0 to quit : ", flag_names(self.guild.with_who)
+                "\r\nCurrent train flags: @c{}@n\r\nEnter choice, 0 to quit : ",
+                (self.guild.with_who.label_list() or "None "),
             ),
         )
         self.asking = _NO_TRAIN
@@ -166,7 +166,7 @@ class guild_editor(olc_session):
             "-- Guild Number: [@c{:d}@n]\r\n@g 0@n) Guild Master : [@c{:d}@n] @y{}\r\n@g 1@n) Doesn't know skill:\r\n @y{}\r\n@g 2@n) Player no gold:\r\n @y{}\r\n@g 3@n) Open   :  [@c{:d}@n]\r\n@g 4@n) Close  :  [@c{:d}@n]\r\n@g 5@n) Charge :  [@c{:>3.1f}@n]\r\n@g 6@n) Minlvl :  [@c{:d}@n]\r\n@g 7@n) Who to Train:  @c{}\r\n@g 8@n) Feats Menu\r\n@g 9@n) Skills Menu\r\n@g B@n) Languages Menu\r\n@g Q@n) Quit\r\nEnter Choice : ",
             self.number, nn(mob_index_of(g, guild.gm)).vnum.value if master else -1,
             char_get_sdesc(nn(mob_proto_of(g, guild.gm))) if master else "None", guild.no_such_skill, guild.not_enough_gold,
-            guild.open, guild.close, guild.charge, guild.minlvl, flag_names(guild.with_who)))  # fmt: skip
+            guild.open, guild.close, guild.charge, guild.minlvl, (guild.with_who.label_list() or "None ")))  # fmt: skip
         self.asking = _MAIN_MENU
 
     def main_menu_choice(self, g: GameWorld, d: descriptor_data, line: str) -> None:
@@ -261,7 +261,7 @@ class guild_editor(olc_session):
         elif a == _NO_TRAIN:
             trader = _limit(n, 0, NUM_TRADERS - 1)
             if trader > 0:  # quirk: the last can't be chosen
-                guild.with_who.toggle(nn(flag_from_index(trade_flag, trader - 1)))  # 0 to NUM_TRADERS - 2
+                guild.with_who ^= nn(TradeFlag.from_bit(trader - 1))  # 0 to NUM_TRADERS - 2
                 self.no_train_menu(g, d)
                 return
         elif a in (_SKILLS, _LANGUAGES, _FEATS):

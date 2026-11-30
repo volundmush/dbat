@@ -32,12 +32,12 @@ from dbat.consts import (
     SKILL_SLEIGHT_OF_HAND,
     SKILL_SPOT,
     SKILL_TRIP,
+    AffFlag,
+    ExtraFlag,
+    FindFlag,
+    MobFlag,
+    PlayerFlag,
     act_to,
-    aff_flag,
-    extra_flag,
-    find_flag,
-    mob_flag,
-    player_flag,
 )
 from dbat.dg.dg_triggers import give_otrigger, receive_mtrigger
 from dbat.entities.accessors import (
@@ -165,23 +165,23 @@ class _zanzoken_msgs:
 def _zanzoken_escape(g: GameWorld, ch: char_data, vict: char_data, msgs: _zanzoken_msgs, cost: int) -> bool:
     """An icer (sometimes) or anyone prepared with zanzoken slips away unless ch's own zanzoken is faster, which
     costs both theirs. Returns True if vict got away, having charged ch for trying."""
-    if not (((not char_is_npc(vict) and char_is_icer(vict) and rand_number(g, 1, 30) >= 28) or char_aff_flagged(vict, aff_flag.zanzoken))
+    if not (((not char_is_npc(vict) and char_is_icer(vict) and rand_number(g, 1, 30) >= 28) or char_aff_flagged(vict, AffFlag.ZANZOKEN))
              and getCurST(g, vict) >= 1 and char_get_position(vict) != POS_SLEEPING):  # fmt: skip
         return False
-    if not char_aff_flagged(ch, aff_flag.zanzoken) or char_get_speedi(g, ch) + rand_number(g, 1, 5) < char_get_speedi(
+    if not char_aff_flagged(ch, AffFlag.ZANZOKEN) or char_get_speedi(g, ch) + rand_number(g, 1, 5) < char_get_speedi(
         g, vict
     ) + rand_number(g, 1, 5):
         reveal_hiding(g, ch, 0)
         act_triple(g, msgs.dodged, ch, None, vict)
-        char_aff_set(ch, aff_flag.zanzoken, False)
-        char_aff_set(vict, aff_flag.zanzoken, False)
+        char_aff_set(ch, AffFlag.ZANZOKEN, False)
+        char_aff_set(vict, AffFlag.ZANZOKEN, False)
         decCurST(g, ch, cost, 0)
         char_set_wait(ch, PULSE_4SEC)
         return True
     reveal_hiding(g, ch, 0)
     act_triple(g, msgs.caught, ch, None, vict)
-    char_aff_set(vict, aff_flag.zanzoken, False)
-    char_aff_set(ch, aff_flag.zanzoken, False)
+    char_aff_set(vict, AffFlag.ZANZOKEN, False)
+    char_aff_set(ch, AffFlag.ZANZOKEN, False)
     return False
 
 
@@ -296,7 +296,7 @@ def _grapple_fails(g: GameWorld, ch: char_data, vict: char_data, msgs: act_msgs,
 
 def _cannot_grapple(g: GameWorld, ch: char_data) -> str:
     """Why ch can't grapple at all just now, if they can't"""
-    if char_plr_flagged(ch, player_flag.thandw):
+    if char_plr_flagged(ch, PlayerFlag.THANDW):
         return "Your are too busy wielding your weapon with two hands!\r\n"
     if char_get_absorbing(g, ch):
         return "You are currently absorbing from someone!\r\n"
@@ -341,7 +341,7 @@ def do_grapple(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     if not arg or not arg2:
         send_to_char(g, ch, "Syntax: grapple (target) (hold | choke | grab)\r\n")
         return
-    vict = get_char_vis(g, ch, search_target(arg), find_flag.char_room)
+    vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)
     if vict is None:
         vict = char_get_fighting(g, ch)
         if vict is None:
@@ -350,7 +350,7 @@ def do_grapple(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     if not can_kill(g, ch, vict, None, 0):
         return
     refusal = ""
-    if char_aff_flagged(vict, aff_flag.knocked):
+    if char_aff_flagged(vict, AffFlag.KNOCKED):
         refusal = "They are unconcious. What would be the point?\r\n"
     elif char_get_grappled(g, vict) or char_get_absorbby(g, vict):
         refusal = "They are currently in someone else's grasp!\r\n"
@@ -423,7 +423,7 @@ def do_trip(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     if perc == 0:
         perc = char_get_level(ch) + rand_number(g, 1, 10)
 
-    vict = get_char_vis(g, ch, search_target(arg), find_flag.char_room) if arg else None
+    vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM) if arg else None
     if vict is None:
         foe = char_get_fighting(g, ch)
         if foe is None or char_get_in_room(foe) != char_get_in_room(ch):
@@ -433,11 +433,11 @@ def do_trip(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     if not can_kill(g, ch, vict, None, 0):
         return
     refusal = ""
-    if char_aff_flagged(vict, aff_flag.flying):
+    if char_aff_flagged(vict, AffFlag.FLYING):
         refusal = "They are flying and are not on their feet!\r\n"
     elif char_get_position(vict) == POS_SITTING:
         refusal = "They are not on their feet!\r\n"
-    elif char_plr_flagged(vict, player_flag.healt):
+    elif char_plr_flagged(vict, PlayerFlag.HEALT):
         refusal = "They are inside a healing tank!\r\n"
     if refusal:
         send_to_char(g, ch, refusal)
@@ -499,10 +499,10 @@ def do_rip(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) ->
     if not arg:
         send_to_char(g, ch, "Rip the tail off who?\r\n")
         return
-    vict = find_char(g, ch, search_target(arg), find_flag.char_room, "That target isn't here.\r\n")
+    vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
     if reject(vict, g, ch):
         return
-    if not char_plr_flagged(vict, player_flag.tail) and not char_plr_flagged(vict, player_flag.stail):
+    if not char_plr_flagged(vict, PlayerFlag.TAIL) and not char_plr_flagged(vict, PlayerFlag.STAIL):
         send_to_char(g, ch, "They do not have a tail to rip off!\r\n")
         return
     if ch is vict:
@@ -589,7 +589,7 @@ def do_drag(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         act(g, "@C$n@W stops dragging @c$N@W.@n", True, ch, None, dragged, act_target(act_to.room))
         return
     refusal = ""
-    if char_plr_flagged(ch, player_flag.piloting):
+    if char_plr_flagged(ch, PlayerFlag.PILOTING):
         refusal = "You are busy piloting a ship!\r\n"
     elif char_get_carrying(g, ch):
         refusal = "You are busy carrying someone at the moment.\r\n"
@@ -602,14 +602,14 @@ def do_drag(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     if refusal:
         send_to_char(g, ch, refusal)
         return
-    vict = find_char(g, ch, search_target(arg), find_flag.char_room, "Drag who?\r\n")
+    vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "Drag who?\r\n")
     if reject(vict, g, ch):
         return
     if vict is ch:
         refusal = "You can't drag yourself.\r\n"
     elif char_get_dragged(g, vict):
         refusal = "They are already being dragged!\r\n"
-    elif char_is_npc(vict) and char_mob_flagged(vict, mob_flag.nokill):
+    elif char_is_npc(vict) and char_mob_flagged(vict, MobFlag.NOKILL):
         refusal = "They are not to be touched!\r\n"
     if refusal:
         send_to_char(g, ch, refusal)
@@ -662,8 +662,8 @@ def do_drag(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     char_set_dragged(vict, ch)
     # quirk: the roll is never 0, so whoever isn't knocked out or magically asleep always feels it
     if (
-        not char_aff_flagged(vict, aff_flag.knocked)
-        and not char_aff_flagged(vict, aff_flag.sleep)
+        not char_aff_flagged(vict, AffFlag.KNOCKED)
+        and not char_aff_flagged(vict, AffFlag.SLEEP)
         and rand_number(g, 1, 3)
     ):
         send_to_char(g, vict, "You feel your sleeping body being moved.\r\n")
@@ -826,7 +826,7 @@ def do_block(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         else:
             send_to_char(g, ch, "You want to block who?\r\n")
         return
-    vict = find_char(g, ch, search_target(arg), find_flag.char_room, "You do not see the target here.\r\n")
+    vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "You do not see the target here.\r\n")
     if reject(vict, g, ch):
         return
     refusal = ""
@@ -872,7 +872,7 @@ def _unstealable(g: GameWorld, obj: obj_data, worn: bool) -> str:
     # quirk: a worn key is called a key, a carried one that can't be stolen isn't
     if worn and obj_get_type_flag(obj) == ITEM_KEY:
         return keys
-    if obj_extra_flagged(obj, extra_flag.nosteal):
+    if obj_extra_flagged(obj, ExtraFlag.NOSTEAL):
         return cant
     if obj_get_type_flag(obj) == ITEM_KEY:
         return keys
@@ -907,7 +907,7 @@ def _caught_stealing(g: GameWorld, ch: char_data, vict: char_data, stands: bool)
 def _theft_logged(g: GameWorld, ch: char_data, vict: char_data, what: str) -> None:
     if char_is_npc(vict):
         return
-    char_plr_set(vict, player_flag.stolen, True)
+    char_plr_set(vict, PlayerFlag.STOLEN, True)
     mudlog(
         g,
         LOG_NRM,
@@ -1064,7 +1064,7 @@ def do_steal(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if not arg:
         send_to_char(g, ch, "An important basic of theft is actually having a victim!\r\n")
         return
-    vict = find_char(g, ch, search_target(arg2), find_flag.char_room, "Steal what from who?\r\n")
+    vict = find_char(g, ch, search_target(arg2), FindFlag.CHAR_ROOM, "Steal what from who?\r\n")
     if reject(vict, g, ch):
         return
     if vict is ch:
@@ -1075,7 +1075,7 @@ def do_steal(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     refusal = ""
     if char_get_level(ch) <= 8:
         refusal = "You are trapped inside the newbie shield until level 9 and can't piss off those bigger and better than you. Awww...\r\n"
-    elif char_mob_flagged(vict, mob_flag.nokill) and char_get_admlevel(ch) == ADMLVL_NONE:
+    elif char_mob_flagged(vict, MobFlag.NOKILL) and char_get_admlevel(ch) == ADMLVL_NONE:
         refusal = "That isn't such a good idea...\r\n"
     elif getCurST(g, ch) < getMaxST(g, ch) // 40 + char_get_carry_weight(ch):
         refusal = "You do not have enough stamina.\r\n"

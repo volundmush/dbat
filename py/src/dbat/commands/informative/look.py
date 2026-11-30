@@ -73,8 +73,8 @@ from dbat.consts import (
     SOUTHWEST,
     UP,
     WEST,
-    exit_flag,
-    player_flag,
+    ExitFlag,
+    PlayerFlag,
 )
 from dbat.db.boards import board_display_msg, board_vnum_of, show_board
 from dbat.entities.character_utils import char_can_see_in_dark, char_get_name, char_plr_flagged, send_to_char
@@ -140,19 +140,19 @@ def _feature_value(g: GameWorld, ch: char_data, label: str, words: _feature_word
 
 def _super_saiyan_looks(g: GameWorld, ch: char_data, tch: char_data) -> None:
     """A super saiyan's hair and eyes, by form."""
-    if char_plr_flagged(tch, player_flag.trans1) or char_plr_flagged(tch, player_flag.trans2):
+    if char_plr_flagged(tch, PlayerFlag.TRANS1) or char_plr_flagged(tch, PlayerFlag.TRANS2):
         _feature_value(g, ch, "Hair Length", _HAIR_LENGTHS, tch.hairl)
         _feature_line(
-            g, ch, "Hair Style", "Spiky.        " if char_plr_flagged(tch, player_flag.trans1) else "Sharp Spikes. "
+            g, ch, "Hair Style", "Spiky.        " if char_plr_flagged(tch, PlayerFlag.TRANS1) else "Sharp Spikes. "
         )
         _feature_line(g, ch, "Hair Color", "Golden.       ")
         _feature_line(g, ch, "Eye Color", "Emerald.      ")
-    elif char_plr_flagged(tch, player_flag.trans3):
+    elif char_plr_flagged(tch, PlayerFlag.TRANS3):
         _feature_line(g, ch, "Hair Length", "Really Long.  ")
         _feature_line(g, ch, "Hair Style", "Spiky.        ")
         _feature_line(g, ch, "Hair Color", "Golden.       ")
         _feature_line(g, ch, "Eye Color", "Aqua Green.   ")
-    elif char_plr_flagged(tch, player_flag.trans4):
+    elif char_plr_flagged(tch, PlayerFlag.TRANS4):
         _feature_line(g, ch, "Hair Length", "Long.        ")
         _feature_line(g, ch, "Hair Style", "Soft Spikes. ")
         _feature_line(g, ch, "Hair Color", "Black.       ")
@@ -165,7 +165,7 @@ def bringdesc(g: GameWorld, ch: char_data, tch: char_data) -> None:
 
     if not cu.char_is_humanoid(tch):
         return
-    if ch is not tch and char_plr_flagged(tch, player_flag.disguised):
+    if ch is not tch and char_plr_flagged(tch, PlayerFlag.DISGUISED):
         _feature_line(g, ch, "Hair Length", "Hidden.         ")
         _feature_line(g, ch, "Hair Color", "Hidden.         ")
         _feature_line(g, ch, "Hair Style", "Hidden.         ")
@@ -221,7 +221,7 @@ def _exit_seen_by_immortal(g: GameWorld, ch: char_data, exit_: room_direction_da
 
     line[0] = str_format("@c{:<9} @D- [@Y{:>5d}@D]@w {}.\r\n", dir_, raw_or_none(exit_.to_room),
                          room_get_name(g, exit_.to_room))  # fmt: skip
-    if not exit_.exit_info.test(exit_flag.isdoor) and not exit_.exit_info.test(exit_flag.secret):
+    if ExitFlag.ISDOOR not in exit_.exit_info and ExitFlag.SECRET not in exit_.exit_info:
         return True
     # This exit has a door - tell all about it, if it has a keyword to name it by
     kw = _exit_keyword(exit_)
@@ -234,12 +234,12 @@ def _exit_seen_by_immortal(g: GameWorld, ch: char_data, exit_: room_direction_da
     argh = str_format("{} ", named)
     line[0] += str_format(
         "                    The {}{} {} {} {}{}.\r\n",
-        "@rsecret@w " if exit_.exit_info.test(exit_flag.secret) else "",
+        "@rsecret@w " if ExitFlag.SECRET in exit_.exit_info else "",
         fname(kw) if kw and not str_eq_nocase(fname(kw), "undefined") else "opening",
         "are" if "s " in argh.split("\0", 1)[0] else "is",
-        "closed" if exit_.exit_info.test(exit_flag.closed) else "open",
-        "and locked" if exit_.exit_info.test(exit_flag.locked) else "and unlocked",
-        " (pickproof)" if exit_.exit_info.test(exit_flag.pickproof) else "",
+        "closed" if ExitFlag.CLOSED in exit_.exit_info else "open",
+        "and locked" if ExitFlag.LOCKED in exit_.exit_info else "and unlocked",
+        " (pickproof)" if ExitFlag.PICKPROOF in exit_.exit_info else "",
     )
     return True
 
@@ -248,12 +248,12 @@ def _exit_seen_by_mortal(g: GameWorld, ch: char_data, exit_: room_direction_data
     """What a mortal is told of an exit: where an open one goes, or that a door is closed, if they can see it."""
     from dbat.entities.room_utils import room_get_name
 
-    if not exit_.exit_info.test(exit_flag.closed):
+    if ExitFlag.CLOSED not in exit_.exit_info:
         dark = room_is_dark(g, exit_.to_room) and not char_can_see_in_dark(g, ch) and not has_light
         return str_format(
             "@c{:<9} @D-@w {}\r\n", dir_, "@bToo dark to tell.@w" if dark else room_get_name(g, exit_.to_room)
         )
-    if g.config_info.play.disp_closed_doors and not exit_.exit_info.test(exit_flag.secret):
+    if g.config_info.play.disp_closed_doors and ExitFlag.SECRET not in exit_.exit_info:
         kw = _exit_keyword(exit_)
         return str_format("@c{:<9} @D-@w The {} appears @rclosed.@n\r\n", dir_, "opening" if not kw else fname(kw))
     return ""
@@ -304,16 +304,16 @@ def _do_auto_exits(g: GameWorld, target_room: room_vnum | None, ch: char_data, e
         return
 
     send_to_char(g, ch, "@D----------------------------[@gObvious Exits@D]-----------------------------@n\r\n")
-    if char_is_affected(ch, c.aff_flag.blind):
+    if char_is_affected(ch, c.AffFlag.BLIND):
         send_to_char(g, ch, "You can't see a damned thing, you're blind!\r\n")
         return
-    if char_plr_flagged(ch, player_flag.eyec):
+    if char_plr_flagged(ch, PlayerFlag.EYEC):
         send_to_char(g, ch, "You can't see a damned thing, your eyes are closed!\r\n")
         return
     if (
         room_is_dark(g, ch.in_room)
         and not char_can_see_in_dark(g, ch)
-        and not char_plr_flagged(ch, player_flag.auralight)
+        and not char_plr_flagged(ch, PlayerFlag.AURALIGHT)
     ):
         send_to_char(g, ch, "It is pitch black...\r\n")
         return
@@ -322,8 +322,8 @@ def _do_auto_exits(g: GameWorld, target_room: room_vnum | None, ch: char_data, e
     has_light = any(
         eq is not None and eq.type_flag == c.ITEM_LIGHT and eq.value[c.VAL_LIGHT_HOURS]
         for eq in ch.equipment[: c.NUM_WEARS]
-    ) or char_plr_flagged(ch, player_flag.auralight)
-    sees_all = char_adm_flagged(ch, c.admin_flag.seesecret) or ch.admlevel > 4  # Immortals see everything
+    ) or char_plr_flagged(ch, PlayerFlag.AURALIGHT)
+    sees_all = char_adm_flagged(ch, c.AdminFlag.SEESECRET) or ch.admlevel > 4  # Immortals see everything
 
     lines = [""] * c.NUM_OF_DIRS
     door_found = 0
@@ -349,9 +349,9 @@ def _do_auto_exits(g: GameWorld, target_room: room_vnum | None, ch: char_data, e
             send_to_char(g, ch, lines[door])
     send_to_char(g, ch, "@D------------------------------------------------------------------------@n\r\n")
 
-    if room_flagged(g, target_room, c.room_flag.house):
-        garden1 = room_flagged(g, target_room, c.room_flag.garden1)
-        garden2 = room_flagged(g, target_room, c.room_flag.garden2)
+    if room_flagged(g, target_room, c.RoomFlag.HOUSE):
+        garden1 = room_flagged(g, target_room, c.RoomFlag.GARDEN1)
+        garden2 = room_flagged(g, target_room, c.RoomFlag.GARDEN2)
         if not garden1 and not garden2:
             send_to_char(g, ch, "@D[@GItems Stored@D: @g{:d}@D]@n\r\n", check_saveroom_count(g, ch, None))
         elif garden1 and not garden2:
@@ -373,7 +373,7 @@ def _do_auto_exits2(g: GameWorld, target_room: room_vnum | None, ch: char_data) 
     shown = 0
     for door in range(NUM_OF_DIRS):
         exit_ = room_get_dir_option(g, target_room, door)
-        if exit_ is None or exit_.to_room is None or exit_.exit_info.test(exit_flag.closed):
+        if exit_ is None or exit_.to_room is None or ExitFlag.CLOSED in exit_.exit_info:
             continue
         send_to_char(g, ch, "{} ", abbr_dirs[door])
         shown += 1
@@ -382,10 +382,10 @@ def _do_auto_exits2(g: GameWorld, target_room: room_vnum | None, ch: char_data) 
 
 @ported("do_exits")
 def do_exits(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    from dbat.consts import EXIT_COMPLETE, pref_flag
+    from dbat.consts import EXIT_COMPLETE, PrefFlag
     from dbat.entities.character_utils import char_prf_flagged
 
-    if not char_prf_flagged(g, ch, pref_flag.nodec):
+    if not char_prf_flagged(g, ch, PrefFlag.NODEC):
         _do_auto_exits(g, ch.in_room, ch, EXIT_COMPLETE)
     else:
         _do_auto_exits2(g, ch.in_room, ch)
@@ -396,7 +396,7 @@ _exitlevels = name_table(("off", "normal", "n/a", "complete"))
 
 @ported("do_autoexit")
 def do_autoexit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    from dbat.consts import EXIT_COMPLETE, EXIT_NORMAL, EXIT_OFF, pref_flag
+    from dbat.consts import EXIT_COMPLETE, EXIT_NORMAL, EXIT_OFF, PrefFlag
     from dbat.entities.character_utils import char_exit_level, char_is_npc, char_prf_set
     from dbat.util.args import take_arg
     from dbat.util.stringutils import search_block
@@ -412,23 +412,23 @@ def do_autoexit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
         send_to_char(g, ch, "Usage: Autoexit { Off | Normal | Complete }\r\n")
         return
     if tp in (EXIT_OFF, EXIT_NORMAL, EXIT_COMPLETE):  # "n/a" changes nothing
-        char_prf_set(g, ch, pref_flag.autoexit, tp != EXIT_OFF)
-        char_prf_set(g, ch, pref_flag.full_exit, tp == EXIT_COMPLETE)
+        char_prf_set(g, ch, PrefFlag.AUTOEXIT, tp != EXIT_OFF)
+        char_prf_set(g, ch, PrefFlag.FULL_EXIT, tp == EXIT_COMPLETE)
     send_to_char(g, ch, "Your @rautoexit level@n is now {}.\r\n", _exitlevels[char_exit_level(g, ch)])
 
 
 def _places() -> tuple[tuple[object, str], ...]:
     """Where a room is, the first that it's in: a room flag, or a test."""
-    from dbat.consts import room_flag as rf
+    from dbat.consts import RoomFlag as rf
     from dbat.entities.character_utils import room_planet_zenith
 
     return (
-        (rf.earth, "Planet: @GEarth"), (rf.cerria, "Planet: @RCerria"), (room_planet_zenith, "Planet: @BZenith"),
-        (rf.aether, "Planet: @MAether"), (rf.frigid, "Planet: @CFrigid"), (rf.space, "Planet: @DNone"),
-        (rf.vegeta, "Planet: @YVegeta"), (rf.namek, "Planet: @gNamek"), (rf.konack, "Planet: @MKonack"),
-        (rf.neo, "Planet: @WNeo Nirvana"), (rf.al, "Dimension: @yA@Yf@yt@Ye@yr@Yl@yi@Yf@ye"),
-        (rf.hell, "Dimension: @RPunishment Hell"), (rf.rhell, "Dimension: @RH@re@Dl@Rl"),
-        (rf.yardrat, "Planet: @mYardrat"), (rf.kanassa, "Planet: @BKanassa"), (rf.arlia, "Planet: @GArlia"),
+        (rf.EARTH, "Planet: @GEarth"), (rf.CERRIA, "Planet: @RCerria"), (room_planet_zenith, "Planet: @BZenith"),
+        (rf.AETHER, "Planet: @MAether"), (rf.FRIGID, "Planet: @CFrigid"), (rf.SPACE, "Planet: @DNone"),
+        (rf.VEGETA, "Planet: @YVegeta"), (rf.NAMEK, "Planet: @gNamek"), (rf.KONACK, "Planet: @MKonack"),
+        (rf.NEO, "Planet: @WNeo Nirvana"), (rf.AL, "Dimension: @yA@Yf@yt@Ye@yr@Yl@yi@Yf@ye"),
+        (rf.HELL, "Dimension: @RPunishment Hell"), (rf.RHELL, "Dimension: @RH@re@Dl@Rl"),
+        (rf.YARDRAT, "Planet: @mYardrat"), (rf.KANASSA, "Planet: @BKanassa"), (rf.ARLIA, "Planet: @GArlia"),
     )  # fmt: skip
 
 
@@ -503,19 +503,18 @@ def _damage_shown(sect: int) -> tuple[str, ...]:
 
 
 def _room_header(g: GameWorld, ch: char_data, target_room: room_vnum | None) -> None:
-    from dbat.consts import pref_flag, room_flag, sector_types
+    from dbat.consts import PrefFlag, RoomFlag, sector_types
     from dbat.dg.dg_scripts import trig_get_vnum
     from dbat.entities.character_utils import char_is_npc, char_prf_flagged
     from dbat.entities.room_utils import room_flagged, room_get_name, room_of
-    from dbat.flag_set import flag_names
     from dbat.name_table import type_name
 
-    decorated = not char_is_npc(ch) and not char_prf_flagged(g, ch, pref_flag.nodec)
-    if not char_is_npc(ch) and char_prf_flagged(g, ch, pref_flag.roomflags):
+    decorated = not char_is_npc(ch) and not char_prf_flagged(g, ch, PrefFlag.NODEC)
+    if not char_is_npc(ch) and char_prf_flagged(g, ch, PrefFlag.ROOMFLAGS):
         rm = room_of(g, ch.in_room)  # quirk: the sector and triggers are those of the room ch is in
         target = room_of(g, target_room)
         assert rm is not None and target is not None
-        flags = flag_names(target.room_flags)  # type: ignore[arg-type]
+        flags = target.room_flags.label_list() or "None "
         sector = type_name(sector_types, rm.sector_type)
         if decorated:
             send_to_char(g, ch, "\r\n@wO----------------------------------------------------------------------O@n\r\n")
@@ -537,7 +536,7 @@ def _room_header(g: GameWorld, ch: char_data, target_room: room_vnum | None) -> 
         send_to_char(g, ch, "@wO----------------------------------------------------------------------O@n\r\n")
     send_to_char(g, ch, "@wLocation: {:<70}@n\r\n", room_get_name(g, target_room))
     place = next((says for is_, says in _places()
-                  if (room_flagged(g, target_room, is_) if isinstance(is_, room_flag) else is_(g, target_room))), None)  # type: ignore[operator]  # fmt: skip
+                  if (room_flagged(g, target_room, is_) if isinstance(is_, RoomFlag) else is_(g, target_room))), None)  # type: ignore[operator]  # fmt: skip
     send_to_char(g, ch, "@w{}@n\r\n", "Planet: @WUNKNOWN" if place is None else place)
     r = room_of(g, target_room)
     gravity = r.gravity if r is not None else 0
@@ -547,11 +546,11 @@ def _room_header(g: GameWorld, ch: char_data, target_room: room_vnum | None) -> 
         told = next((says for v, says in _GRAVITIES if v == gravity), None)
         if told is not None:
             send_to_char(g, ch, "@wGravity: @W{}@n\r\n", told)
-    if room_flagged(g, target_room, room_flag.regen):
+    if room_flagged(g, target_room, RoomFlag.REGEN):
         send_to_char(g, ch, "@CA feeling of calm and relaxation fills this room.@n\r\n")
-    if room_flagged(g, target_room, room_flag.aura):
+    if room_flagged(g, target_room, RoomFlag.AURA):
         send_to_char(g, ch, "@GAn aura of @gregeneration@G surrounds this area.@n\r\n")
-    if room_flagged(g, target_room, room_flag.hbtc):
+    if room_flagged(g, target_room, RoomFlag.HBTC):
         send_to_char(g, ch, "@rThis room feels like it opperates in a different time frame.@n\r\n")
     if decorated:
         send_to_char(g, ch, "@wO----------------------------------------------------------------------O@n\r\n")
@@ -599,37 +598,37 @@ def look_at_room(g: GameWorld, target_room: room_vnum | None, ch: char_data, ign
     if (
         room_is_dark(g, target_room)
         and not char_can_see_in_dark(g, ch)
-        and not char_plr_flagged(ch, player_flag.auralight)
+        and not char_plr_flagged(ch, PlayerFlag.AURALIGHT)
     ):
         send_to_char(g, ch, "It is pitch black...\r\n")
         return
-    if char_aff_flagged(ch, c.aff_flag.blind):
+    if char_aff_flagged(ch, c.AffFlag.BLIND):
         send_to_char(g, ch, "You see nothing but infinite darkness...\r\n")
         return
-    if char_plr_flagged(ch, player_flag.eyec):
+    if char_plr_flagged(ch, PlayerFlag.EYEC):
         send_to_char(g, ch, "You can't see a damned thing, your eyes are closed!\r\n")
         return
 
     _room_header(g, ch, target_room)
-    if (not char_is_npc(ch) and not char_prf_flagged(g, ch, c.pref_flag.brief)) or room_flagged(
-        g, target_room, c.room_flag.death
+    if (not char_is_npc(ch) and not char_prf_flagged(g, ch, c.PrefFlag.BRIEF)) or room_flagged(
+        g, target_room, c.RoomFlag.DEATH
     ):
         _room_description(g, ch, target_room)
 
     # autoexits
-    if not char_is_npc(ch) and char_prf_flagged(g, ch, c.pref_flag.nodec):
+    if not char_is_npc(ch) and char_prf_flagged(g, ch, c.PrefFlag.NODEC):
         _do_auto_exits2(g, target_room, ch)
-    if not char_is_npc(ch) and not char_prf_flagged(g, ch, c.pref_flag.nodec):
+    if not char_is_npc(ch) and not char_prf_flagged(g, ch, c.PrefFlag.NODEC):
         _do_auto_exits(g, target_room, ch, char_exit_level(g, ch))
 
     # now list characters & objects
-    if room_flagged(g, target_room, c.room_flag.garden1):
+    if room_flagged(g, target_room, c.RoomFlag.GARDEN1):
         send_to_char(g, ch, "@D[@GPlants Planted@D: @g{:d}@W, @GMAX@D: @R8@D]@n\r\n", check_saveroom_count(g, ch, None))
-    elif room_flagged(g, target_room, c.room_flag.garden2):
+    elif room_flagged(g, target_room, c.RoomFlag.GARDEN2):
         send_to_char(
             g, ch, "@D[@GPlants Planted@D: @g{:d}@W, @GMAX@D: @R20@D]@n\r\n", check_saveroom_count(g, ch, None)
         )
-    elif room_flagged(g, target_room, c.room_flag.house):
+    elif room_flagged(g, target_room, c.RoomFlag.HOUSE):
         send_to_char(g, ch, "@D[@GItems Stored@D: @g{:d}@D]@n\r\n", check_saveroom_count(g, ch, None))
     r = room_of(g, target_room)
     list_obj_to_char(g, r.contents if r is not None else id_list(), ch, c.SHOW_OBJ_LONG, False)
@@ -653,10 +652,10 @@ def _look_in_direction(g: GameWorld, ch: char_data, dir_: int) -> None:
         send_to_char(g, ch, "You were unable to discern anything about that direction. Try looking again...\r\n")
         obj_to_char(g, read_object(g, obj_vnum(17)), ch)
     kw = _exit_keyword(exit_)
-    if exit_.exit_info.test(exit_flag.isdoor) and kw:
-        if not exit_.exit_info.test(exit_flag.secret) and exit_.exit_info.test(exit_flag.closed):
+    if ExitFlag.ISDOOR in exit_.exit_info and kw:
+        if ExitFlag.SECRET not in exit_.exit_info and ExitFlag.CLOSED in exit_.exit_info:
             send_to_char(g, ch, "The {} is closed.\r\n", fname(kw))
-        elif not exit_.exit_info.test(exit_flag.closed):
+        elif ExitFlag.CLOSED not in exit_.exit_info:
             send_to_char(g, ch, "The {} is open.\r\n", fname(kw))
 
 
@@ -677,7 +676,7 @@ def _look_through_portal(g: GameWorld, ch: char_data, obj: obj_data) -> None:
         return
     portal_dest = room_vnum(obj.value[VAL_PORTAL_DEST])
     if room_of(g, portal_dest) is None or (room_is_dark(g, portal_dest) and not char_can_see_in_dark(g, ch)
-                                           and not char_plr_flagged(ch, player_flag.auralight)):  # fmt: skip
+                                           and not char_plr_flagged(ch, PlayerFlag.AURALIGHT)):  # fmt: skip
         send_to_char(g, ch, "You see nothing but infinite darkness...\r\n")
     else:
         send_to_char(
@@ -686,19 +685,17 @@ def _look_through_portal(g: GameWorld, ch: char_data, obj: obj_data) -> None:
 
 
 def _look_in_vehicle(g: GameWorld, ch: char_data, obj: obj_data) -> None:
-    from dbat.consts import VAL_VEHICLE_APPEAR, VAL_VEHICLE_ROOM, container_flag
+    from dbat.consts import VAL_VEHICLE_APPEAR, VAL_VEHICLE_ROOM, ContainerFlag
     from dbat.entities.object_utils import obj_val_flagged
     from dbat.entities.room_utils import room_of
 
-    if obj_val_flagged(obj, container_flag.closed):
+    if obj_val_flagged(obj, ContainerFlag.CLOSED):
         send_to_char(g, ch, "It is closed.\r\n")
         return
     inside = room_vnum(obj.value[VAL_VEHICLE_ROOM])
     if obj.value[VAL_VEHICLE_APPEAR] >= 0 or room_of(g, inside) is None:
         send_to_char(g, ch, "You cannot see inside that.\r\n")
-    elif (
-        room_is_dark(g, inside) and not char_can_see_in_dark(g, ch) and not char_plr_flagged(ch, player_flag.auralight)
-    ):
+    elif room_is_dark(g, inside) and not char_can_see_in_dark(g, ch) and not char_plr_flagged(ch, PlayerFlag.AURALIGHT):
         send_to_char(g, ch, "It is pitch black...\r\n")
     else:
         send_to_char(g, ch, "You look inside and see:\r\n")
@@ -711,23 +708,23 @@ _WATCHED_CONTAINERS = (697, 698, 682, 683, 684)
 
 def _look_in_container(g: GameWorld, ch: char_data, obj: obj_data, bits: object | None) -> None:
     from dbat.commands.informative.show import list_obj_to_char
-    from dbat.consts import ITEM_CONTAINER, SHOW_OBJ_SHORT, act_to, container_flag, find_flag
+    from dbat.consts import ITEM_CONTAINER, SHOW_OBJ_SHORT, ContainerFlag, FindFlag, act_to
     from dbat.entities.object_utils import obj_val_flagged
     from dbat.entities.objects import obj_get_vnum
     from dbat.net.messages import act, act_target
 
-    if obj_val_flagged(obj, container_flag.closed):
+    if obj_val_flagged(obj, ContainerFlag.CLOSED):
         send_to_char(g, ch, "It is closed.\r\n")
         return
     send_to_char(g, ch, "{}", obj.short_description)
     v = obj_get_vnum(g, obj)
     if obj.type_flag == ITEM_CONTAINER and v is not None and v.value in _WATCHED_CONTAINERS:
         act(g, "$n looks in $p.", True, ch, obj, None, act_target(act_to.room))
-    if bits == find_flag.obj_inv:
+    if bits == FindFlag.OBJ_INV:
         send_to_char(g, ch, " (carried): \r\n")
-    elif bits == find_flag.obj_room:
+    elif bits == FindFlag.OBJ_ROOM:
         send_to_char(g, ch, " (here): \r\n")
-    elif bits == find_flag.obj_equip:
+    elif bits == FindFlag.OBJ_EQUIP:
         send_to_char(g, ch, " (used): \r\n")
     list_obj_to_char(g, obj.contains, ch, SHOW_OBJ_SHORT, True)
 
@@ -763,21 +760,18 @@ def _look_in_drink(g: GameWorld, ch: char_data, obj: obj_data) -> None:
 def _look_in_obj(g: GameWorld, ch: char_data, arg: str) -> None:
     from dbat import consts as c
     from dbat.entities.object_utils import obj_val_flagged
-    from dbat.flag_set import flag_set
     from dbat.systems.search import generic_find
     from dbat.util.stringutils import AN
 
     if not arg:
         send_to_char(g, ch, "Look in what?\r\n")
         return
-    bits, _, obj = generic_find(
-        g, arg, flag_set(c.find_flag, [c.find_flag.obj_inv, c.find_flag.obj_room, c.find_flag.obj_equip]), ch
-    )
+    bits, _, obj = generic_find(g, arg, c.FindFlag.OBJ_INV | c.FindFlag.OBJ_ROOM | c.FindFlag.OBJ_EQUIP, ch)
     if bits is None or obj is None:
         send_to_char(g, ch, "There doesn't seem to be {} {} here.\r\n", AN(arg), arg)
         return
     type_ = obj.type_flag
-    if type_ == c.ITEM_PORTAL and not obj_val_flagged(obj, c.container_flag.closeable):
+    if type_ == c.ITEM_PORTAL and not obj_val_flagged(obj, c.ContainerFlag.CLOSEABLE):
         _look_through_portal(g, ch, obj)
     elif type_ == c.ITEM_VEHICLE:
         _look_in_vehicle(g, ch, obj)
@@ -895,7 +889,6 @@ def _look_at_target(g: GameWorld, ch: char_data, arg: str, cmread: bool) -> None
     from dbat.entities.character_utils import char_aff_flagged, char_can_see_obj
     from dbat.entities.iterate import char_inventory, room_contents
     from dbat.entities.room_utils import room_of
-    from dbat.flag_set import flag_set
     from dbat.net.messages import act_msgs, act_triple
     from dbat.systems.search import generic_find, get_number, isname, search_target
 
@@ -908,15 +901,13 @@ def _look_at_target(g: GameWorld, ch: char_data, arg: str, cmread: bool) -> None
         _read_board(g, ch, arg)
         return
 
-    where = flag_set(
-        c.find_flag, [c.find_flag.obj_inv, c.find_flag.obj_room, c.find_flag.obj_equip, c.find_flag.char_room]
-    )
+    where = c.FindFlag.OBJ_INV | c.FindFlag.OBJ_ROOM | c.FindFlag.OBJ_EQUIP | c.FindFlag.CHAR_ROOM
     bits, found_char, found_obj = generic_find(g, arg, where, ch)
 
     # Is the target a character?
     if found_char is not None:
         look_at_char(g, found_char, ch)
-        if ch is not found_char and not char_aff_flagged(ch, c.aff_flag.hide):
+        if ch is not found_char and not char_aff_flagged(ch, c.AffFlag.HIDE):
             act_triple(g, act_msgs("", "$n looks at you.", "$n looks at $N.", True), ch, None, found_char)
         return
 
@@ -1009,7 +1000,6 @@ def look_out_window(g: GameWorld, ch: char_data, arg: str) -> None:
     from dbat.entities.object_utils import obj_val_flagged
     from dbat.entities.relocate import find_vehicle_by_vnum
     from dbat.entities.room_utils import room_flagged, room_of
-    from dbat.flag_set import flag_set
     from dbat.net.messages import act, act_target
     from dbat.systems.search import generic_find, isname
     from dbat.vnum import obj_vnum
@@ -1017,9 +1007,7 @@ def look_out_window(g: GameWorld, ch: char_data, arg: str) -> None:
     viewport: obj_data | None = None
     # First, lets find something to look out of or through.
     if arg:
-        bits, _, viewport = generic_find(
-            g, arg, flag_set(c.find_flag, [c.find_flag.obj_room, c.find_flag.obj_inv, c.find_flag.obj_equip]), ch
-        )
+        bits, _, viewport = generic_find(g, arg, c.FindFlag.OBJ_ROOM | c.FindFlag.OBJ_INV | c.FindFlag.OBJ_EQUIP, ch)
         if bits is None or viewport is None:
             send_to_char(g, ch, "You don't see that here.\r\n")
             return
@@ -1037,7 +1025,7 @@ def look_out_window(g: GameWorld, ch: char_data, arg: str) -> None:
     if viewport is None:
         send_to_char(g, ch, "You don't seem to be able to see outside.\r\n")
         return
-    if obj_val_flagged(viewport, c.container_flag.closeable) and obj_val_flagged(viewport, c.container_flag.closed):
+    if obj_val_flagged(viewport, c.ContainerFlag.CLOSEABLE) and obj_val_flagged(viewport, c.ContainerFlag.CLOSED):
         send_to_char(g, ch, "It is closed.\r\n")
         return
 
@@ -1056,7 +1044,7 @@ def look_out_window(g: GameWorld, ch: char_data, arg: str) -> None:
             if (
                 exit_ is not None
                 and exit_.to_room is not None
-                and not room_flagged(g, exit_.to_room, c.room_flag.indoors)
+                and not room_flagged(g, exit_.to_room, c.RoomFlag.INDOORS)
             ):
                 target_room = exit_.to_room
     if room_of(g, target_room) is None:
@@ -1095,17 +1083,17 @@ def do_look(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     if ch.position < c.POS_SLEEPING:
         send_to_char(g, ch, "You can't see anything but stars!\r\n")
         return
-    if char_aff_flagged(ch, c.aff_flag.blind):
+    if char_aff_flagged(ch, c.AffFlag.BLIND):
         send_to_char(g, ch, "You can't see a damned thing, you're blind!\r\n")
         return
-    if char_plr_flagged(ch, player_flag.eyec):
+    if char_plr_flagged(ch, PlayerFlag.EYEC):
         send_to_char(g, ch, "You can't see a damned thing, your eyes are closed!\r\n")
         return
     room = room_of(g, ch.in_room)
     if (
         room_is_dark(g, ch.in_room)
         and not char_can_see_in_dark(g, ch)
-        and not char_plr_flagged(ch, player_flag.auralight)
+        and not char_plr_flagged(ch, PlayerFlag.AURALIGHT)
     ):
         send_to_char(g, ch, "It is pitch black...\r\n")
         list_char_to_char(g, room.people if room is not None else id_list(), ch)  # glowing red eyes
@@ -1169,7 +1157,6 @@ def do_look(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 @ported("do_examine")
 def do_examine(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     from dbat import consts as c
-    from dbat.flag_set import flag_set
     from dbat.systems.search import generic_find
     from dbat.util.args import take_arg
 
@@ -1179,9 +1166,7 @@ def do_examine(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
         return
     # look_at_target() eats the number.
     _look_at_target(g, ch, arg, False)
-    where = flag_set(
-        c.find_flag, [c.find_flag.obj_inv, c.find_flag.obj_room, c.find_flag.char_room, c.find_flag.obj_equip]
-    )
+    where = c.FindFlag.OBJ_INV | c.FindFlag.OBJ_ROOM | c.FindFlag.CHAR_ROOM | c.FindFlag.OBJ_EQUIP
     _, _, tmp_object = generic_find(g, arg, where, ch)
     if tmp_object is not None and tmp_object.type_flag in (c.ITEM_DRINKCON, c.ITEM_FOUNTAIN, c.ITEM_CONTAINER):
         send_to_char(g, ch, "When you look inside, you see:\r\n")

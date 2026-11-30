@@ -23,8 +23,8 @@ from dbat.consts import (
     COPYOVER_FILE,
     HOST_LENGTH,
     LOG_BRF,
-    aff_flag,
-    player_flag,
+    AffFlag,
+    PlayerFlag,
 )
 from dbat.db.etc.time_file import save_mud_time
 from dbat.db.house import House_save_all
@@ -132,11 +132,11 @@ def _copyover_recover_player(g: GameWorld, sock: int, name: str, host: str, load
     d.character = ch
     found = False
     player_i = load_char(g, name, ch)
-    if player_i >= 0 and not char_plr_flagged(ch, player_flag.deleted):
+    if player_i >= 0 and not char_plr_flagged(ch, PlayerFlag.DELETED):
         ch.pfilepos = player_i
-        char_plr_set(ch, player_flag.writing, False)
-        char_plr_set(ch, player_flag.mailing, False)
-        char_plr_set(ch, player_flag.cryo, False)
+        char_plr_set(ch, PlayerFlag.WRITING, False)
+        char_plr_set(ch, PlayerFlag.MAILING, False)
+        char_plr_set(ch, PlayerFlag.CRYO, False)
         userLoad(d, user)
         found = True
     if not found:  # Player file not found?!
@@ -150,7 +150,7 @@ def _copyover_recover_player(g: GameWorld, sock: int, name: str, host: str, load
     char_set_load_room(g, ch, set_loadroom)
     d.connected = CON_PLAYING
     look_at_room(g, char_get_in_room(ch), ch, 0)
-    if char_aff_flagged(ch, aff_flag.hayasa):
+    if char_aff_flagged(ch, AffFlag.HAYASA):
         char_set_speedboost(ch, int(char_get_speedcalc(g, ch) * 0.5))
 
 

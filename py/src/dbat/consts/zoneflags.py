@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from typing import Final
 
-from dbat.flag_set import flag_family, flag_traits
+from dbat.flags import GameFlag
 from dbat.name_table import name_table
 
-__all__ = ["zone_bits", "zone_flag"]
+__all__ = ["ZoneFlag", "zone_bits"]
 
 zone_bits: Final = name_table(
     (
@@ -51,44 +51,42 @@ zone_bits: Final = name_table(
 )
 
 
-class zone_flag(flag_family):
-    closed = 0
-    noimmort = 1
-    quest = 2
-    dballs = 3
-    spare2 = 4
-    spare3 = 5
-    spare4 = 6
-    spare5 = 7
-    spare6 = 8
-    spare7 = 9
-    spare8 = 10
-    spare9 = 11
-    spare10 = 12
-    spare11 = 13
-    spare12 = 14
-    spare13 = 15
-    spare14 = 16
-    spare15 = 17
-    spare16 = 18
-    spare17 = 19
-    spare18 = 20
-    spare19 = 21
-    spare20 = 22
-    spare21 = 23
-    spare22 = 24
-    spare23 = 25
-    spare24 = 26
-    spare25 = 27
-    spare26 = 28
-    spare27 = 29
-    spare28 = 30
-    spare29 = 31
-    spare30 = 32
-    spare31 = 33
-    spare32 = 34
-    spare33 = 35
-    count_ = 36
+class ZoneFlag(GameFlag):
+    """dbat/consts/zoneflags.hpp"""
 
-
-flag_traits(zone_flag, zone_bits)
+    CLOSED = 0, "CLOSED", ""
+    NOIMMORT = 1, "NO_IMMORT", ""
+    QUEST = 2, "QUEST", ""
+    DBALLS = 3, "DBALL_LOAD", ""
+    SPARE2 = 4, "SPARE2", ""
+    SPARE3 = 5, "SPARE3", ""
+    SPARE4 = 6, "SPARE4", ""
+    SPARE5 = 7, "SPARE5", ""
+    SPARE6 = 8, "SPARE6", ""
+    SPARE7 = 9, "SPARE7", ""
+    SPARE8 = 10, "SPARE8", ""
+    SPARE9 = 11, "SPARE9", ""
+    SPARE10 = 12, "SPARE10", ""
+    SPARE11 = 13, "SPARE11", ""
+    SPARE12 = 14, "SPARE12", ""
+    SPARE13 = 15, "SPARE13", ""
+    SPARE14 = 16, "SPARE14", ""
+    SPARE15 = 17, "SPARE15", ""
+    SPARE16 = 18, "SPARE16", ""
+    SPARE17 = 19, "SPARE17", ""
+    SPARE18 = 20, "SPARE18", ""
+    SPARE19 = 21, "SPARE19", ""
+    SPARE20 = 22, "SPARE20", ""
+    SPARE21 = 23, "SPARE21", ""
+    SPARE22 = 24, "SPARE22", ""
+    SPARE23 = 25, "SPARE23", ""
+    SPARE24 = 26, "SPARE24", ""
+    SPARE25 = 27, "SPARE25", ""
+    SPARE26 = 28, "SPARE26", ""
+    SPARE27 = 29, "SPARE27", ""
+    SPARE28 = 30, "SPARE28", ""
+    SPARE29 = 31, "SPARE29", ""
+    SPARE30 = 32, "SPARE30", ""
+    SPARE31 = 33, "SPARE31", ""
+    SPARE32 = 34, "SPARE32", ""
+    SPARE33 = 35, "SPARE33", ""

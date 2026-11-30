@@ -71,12 +71,12 @@ from dbat.consts import (
     SPELL_WATERWALK,
     VAL_FOOD_POISON,
     VAL_WEAPON_DAMSIZE,
+    AdminFlag,
+    AffFlag,
+    ExtraFlag,
+    MagSave,
+    MobFlag,
     act_to,
-    admin_flag,
-    aff_flag,
-    extra_flag,
-    mag_save,
-    mob_flag,
 )
 from dbat.dg.dg_triggers import load_otrigger
 from dbat.entities.accessors import (
@@ -168,14 +168,14 @@ def mag_damage(level: int, ch: char_data | None, victim: char_data | None, spell
 
 def _new_affects(spellnum: int) -> list[affected_type]:
     return [
-        affected_type(type=spellnum, bitvector=aff_flag.dontuse, modifier=0, location=APPLY_NONE)
+        affected_type(type=spellnum, bitvector=AffFlag.DONTUSE, modifier=0, location=APPLY_NONE)
         for _ in range(MAX_SPELL_AFFECTS)
     ]
 
 
 def _saved(g: GameWorld, level: int, ch: char_data, victim: char_data, spellnum: int) -> bool:
     if mag_newsaves(ch, victim, spellnum, level, char_get_aff_abils_intel(ch)):
-        if g.spell_info[spellnum].save_flags.intersects(mag_save.partial | mag_save.none):
+        if bool(g.spell_info[spellnum].save_flags & MagSave.PARTIAL | MagSave.NONE):
             send_to_char(g, victim, "@g*save*@y You avoid any lasting affects.@n\r\n")
             return True
     return False
@@ -235,28 +235,28 @@ def mag_affects(g: GameWorld, level: int, ch: char_data | None, victim: char_dat
         accum_duration = True
         to_vict = "You feel righteous."
     elif spellnum == SPELL_BLINDNESS:
-        if char_mob_flagged(victim, mob_flag.noblind):
+        if char_mob_flagged(victim, MobFlag.NOBLIND):
             send_to_char(g, ch, "You fail.\r\n")
             return
         af[0].location = APPLY_ACCURACY
         af[0].modifier = -4
         af[0].duration = 2
-        af[0].bitvector = aff_flag.blind
+        af[0].bitvector = AffFlag.BLIND
         af[1].location = APPLY_AC
         af[1].modifier = -4
         af[1].duration = 2
-        af[1].bitvector = aff_flag.blind
+        af[1].bitvector = AffFlag.BLIND
         to_room = "$n seems to be blinded!"
         to_vict = "You have been blinded!"
     elif spellnum == SPELL_BANE:
         af[0].location = APPLY_ACCURACY
         af[0].duration = 1 + level // 2
         af[0].modifier = -1
-        af[0].bitvector = aff_flag.curse
+        af[0].bitvector = AffFlag.CURSE
         af[1].location = APPLY_WILL
         af[1].duration = 1 + level // 2
         af[1].modifier = -1
-        af[1].bitvector = aff_flag.curse
+        af[1].bitvector = AffFlag.CURSE
         accum_duration = True
         accum_affect = True
         to_room = "$n briefly glows red!"
@@ -265,28 +265,28 @@ def mag_affects(g: GameWorld, level: int, ch: char_data | None, victim: char_dat
         af[0].location = APPLY_STR
         af[0].duration = -1
         af[0].modifier = -6
-        af[0].bitvector = aff_flag.curse
+        af[0].bitvector = AffFlag.CURSE
         af[1].location = APPLY_ACCURACY
         af[1].duration = -1
         af[1].modifier = -4
-        af[1].bitvector = aff_flag.curse
+        af[1].bitvector = AffFlag.CURSE
         accum_duration = False
         accum_affect = False
         to_room = "$n briefly glows red!"
         to_vict = "You feel very uncomfortable."
     elif spellnum == SPELL_DETECT_ALIGN:
         af[0].duration = 12 + level
-        af[0].bitvector = aff_flag.detect_align
+        af[0].bitvector = AffFlag.DETECT_ALIGN
         accum_duration = True
         to_vict = "Your eyes tingle."
     elif spellnum == SPELL_SEE_INVIS:
         af[0].duration = 12 + level
-        af[0].bitvector = aff_flag.detect_invis
+        af[0].bitvector = AffFlag.DETECT_INVIS
         accum_duration = True
         to_vict = "Your eyes tingle."
     elif spellnum == SPELL_DETECT_MAGIC:
         af[0].duration = 12 + level
-        af[0].bitvector = aff_flag.detect_magic
+        af[0].bitvector = AffFlag.DETECT_MAGIC
         accum_duration = True
         to_vict = "Your eyes tingle."
     elif spellnum == SPELL_FAERIE_FIRE:
@@ -298,7 +298,7 @@ def mag_affects(g: GameWorld, level: int, ch: char_data | None, victim: char_dat
         to_room = "$n's body flickers with with a purplish light."
     elif spellnum == SPELL_DARKVISION:
         af[0].duration = 12 + level
-        af[0].bitvector = aff_flag.infravision
+        af[0].bitvector = AffFlag.INFRAVISION
         accum_duration = True
         to_vict = "Your eyes glow red."
         to_room = "$n's eyes glow red."
@@ -306,7 +306,7 @@ def mag_affects(g: GameWorld, level: int, ch: char_data | None, victim: char_dat
         af[0].duration = 12 + level // 4
         af[0].modifier = 4
         af[0].location = APPLY_AC
-        af[0].bitvector = aff_flag.invisible
+        af[0].bitvector = AffFlag.INVISIBLE
         accum_duration = True
         to_vict = "You vanish."
         to_room = "$n slowly fades out of existence."
@@ -314,27 +314,27 @@ def mag_affects(g: GameWorld, level: int, ch: char_data | None, victim: char_dat
         af[0].location = APPLY_STR
         af[0].duration = level
         af[0].modifier = -2
-        af[0].bitvector = aff_flag.poison
+        af[0].bitvector = AffFlag.POISON
         to_vict = "You feel very sick."
         to_room = "$n gets violently ill!"
     elif spellnum == SPELL_PROT_FROM_EVIL:
         af[0].duration = 24
-        af[0].bitvector = aff_flag.protect_good
+        af[0].bitvector = AffFlag.PROTECT_GOOD
         accum_duration = True
         to_vict = "You feel invulnerable!"
     elif spellnum == SPELL_SANCTUARY:
         af[0].duration = 4
-        af[0].bitvector = aff_flag.sanctuary
+        af[0].bitvector = AffFlag.SANCTUARY
         accum_duration = True
         to_vict = "A white aura momentarily surrounds you."
         to_room = "$n is surrounded by a white aura."
     elif spellnum in (SPELL_SLEEP, SPELL_HAYASA):
         if not g.config_info.play.pk_allowed and not char_is_npc(ch) and not char_is_npc(victim):
             return
-        if char_mob_flagged(victim, mob_flag.nosleep):
+        if char_mob_flagged(victim, MobFlag.NOSLEEP):
             return
         af[0].duration = 4 + level // 4
-        af[0].bitvector = aff_flag.sleep
+        af[0].bitvector = AffFlag.SLEEP
         if char_get_position(victim) > POS_SLEEPING:
             send_to_char(g, victim, "You feel very sleepy...  Zzzz......\r\n")
             act(g, "$n goes to sleep.", True, victim, None, None, act_target(act_to.room))
@@ -349,11 +349,11 @@ def mag_affects(g: GameWorld, level: int, ch: char_data | None, victim: char_dat
     elif spellnum == SPELL_SENSE_LIFE:
         to_vict = "Your feel your awareness improve."
         af[0].duration = level
-        af[0].bitvector = aff_flag.sense_life
+        af[0].bitvector = AffFlag.SENSE_LIFE
         accum_duration = True
     elif spellnum == SPELL_WATERWALK:
         af[0].duration = 24
-        af[0].bitvector = aff_flag.waterwalk
+        af[0].bitvector = AffFlag.WATERWALK
         accum_duration = True
         to_vict = "You feel webbing between your toes."
     elif spellnum == SPELL_STONESKIN:
@@ -365,7 +365,7 @@ def mag_affects(g: GameWorld, level: int, ch: char_data | None, victim: char_dat
         return
 
     for a in af:
-        if a.bitvector != aff_flag.dontuse or a.location != APPLY_NONE:
+        if a.bitvector != AffFlag.DONTUSE or a.location != APPLY_NONE:
             affect_join(g, victim, a, accum_duration, False, accum_affect, False)
 
     if to_vict:
@@ -390,18 +390,18 @@ def mag_groups(g: GameWorld, level: int, ch: char_data | None, spellnum: int) ->
     """Group spells affect everyone grouped with the caster who is in the room, caster last."""
     if ch is None:
         return
-    if not char_aff_flagged(ch, aff_flag.group):
+    if not char_aff_flagged(ch, AffFlag.GROUP):
         return
     k = char_get_master(g, ch) or ch
     for tch in char_followers(g, k):
         if char_get_in_room(tch) != char_get_in_room(ch):
             continue
-        if not char_aff_flagged(tch, aff_flag.group):
+        if not char_aff_flagged(tch, AffFlag.GROUP):
             continue
         if ch is tch:
             continue
         _perform_mag_groups(g, level, ch, tch, spellnum)
-    if k is not ch and char_aff_flagged(k, aff_flag.group):
+    if k is not ch and char_aff_flagged(k, AffFlag.GROUP):
         _perform_mag_groups(g, level, ch, k, spellnum)
     _perform_mag_groups(g, level, ch, ch, spellnum)
 
@@ -433,11 +433,11 @@ def mag_areas(g: GameWorld, level: int, ch: char_data | None, spellnum: int) -> 
         # NPCs)
         if tch is ch:
             continue
-        if char_adm_flagged(tch, admin_flag.nodamage):
+        if char_adm_flagged(tch, AdminFlag.NODAMAGE):
             continue
         if not g.config_info.play.pk_allowed and not char_is_npc(ch) and not char_is_npc(tch):
             continue
-        if not char_is_npc(ch) and char_is_npc(tch) and char_aff_flagged(tch, aff_flag.charm):
+        if not char_is_npc(ch) and char_is_npc(tch) and char_aff_flagged(tch, AffFlag.CHARM):
             continue
         # Doesn't matter if they die here so we don't check. -gg 6/24/98
         mag_damage(level, ch, tch, spellnum)
@@ -458,7 +458,7 @@ def mag_points(g: GameWorld, level: int, ch: char_data | None, victim: char_data
     elif spellnum == SPELL_HEAL:
         healing = 100 + dice(g, 3, 8)
         send_to_char(g, victim, "A warm feeling floods your body.\r\n")
-        if char_aff_flagged(nn(ch), aff_flag.cdeath):
+        if char_aff_flagged(nn(ch), AffFlag.CDEATH):
             send_to_char(g, nn(ch), "Your nerves settle slightly\r\n")
     elif spellnum == SPELL_SENSU:
         if char_get_conditions(g, victim, HUNGER) > -1:
@@ -517,14 +517,14 @@ def mag_alter_objs(g: GameWorld, level: int, ch: char_data | None, obj: obj_data
         return
 
     if spellnum == SPELL_BLESS:
-        if not obj_extra_flagged(obj, extra_flag.bless) and obj_get_weight(obj) <= 5 * level:
-            obj_extra_set(obj, extra_flag.bless, True)
+        if not obj_extra_flagged(obj, ExtraFlag.BLESS) and obj_get_weight(obj) <= 5 * level:
+            obj_extra_set(obj, ExtraFlag.BLESS, True)
             to_char = "$p glows briefly."
     elif spellnum == SPELL_INVISIBLE:
         # quirk: reads extra_flag.invisible alone, meant extra_flag.noinvis or extra_flag.invisible: their numbers
         # or-ed as bits, 4 | 5 is 5, so an item that can't be made invisible still can
-        if not obj_extra_flagged(obj, extra_flag.invisible):
-            obj_extra_set(obj, extra_flag.invisible, True)
+        if not obj_extra_flagged(obj, ExtraFlag.INVISIBLE):
+            obj_extra_set(obj, ExtraFlag.INVISIBLE, True)
             to_char = "$p vanishes."
     elif spellnum == SPELL_POISON:
         if obj_get_type_flag(obj) in (ITEM_DRINKCON, ITEM_FOUNTAIN, ITEM_FOOD) and not obj_get_value(
@@ -533,8 +533,8 @@ def mag_alter_objs(g: GameWorld, level: int, ch: char_data | None, obj: obj_data
             obj_set_value(obj, VAL_FOOD_POISON, 1)
             to_char = "$p steams briefly."
     elif spellnum == SPELL_REMOVE_CURSE:
-        if obj_extra_flagged(obj, extra_flag.nodrop):
-            obj_extra_set(obj, extra_flag.nodrop, False)
+        if obj_extra_flagged(obj, ExtraFlag.NODROP):
+            obj_extra_set(obj, ExtraFlag.NODROP, False)
             if obj_get_type_flag(obj) == ITEM_WEAPON:
                 obj_set_value(obj, VAL_WEAPON_DAMSIZE, obj_get_value(obj, VAL_WEAPON_DAMSIZE) + 1)
             to_char = "$p briefly glows blue."
@@ -587,19 +587,19 @@ def mag_affectsv(g: GameWorld, level: int, ch: char_data | None, victim: char_da
 
     if spellnum == SPELL_PARALYZE:
         af[0].duration = level // 2
-        af[0].bitvector = aff_flag.paralyze
+        af[0].bitvector = AffFlag.PARALYZE
         accum_duration = False
         to_vict = "You feel your limbs freeze!"
         to_room = "$n suddenly freezes in place!"
     elif spellnum == ART_STUNNING_FIST:
         af[0].duration = 1
-        af[0].bitvector = aff_flag.stunned
+        af[0].bitvector = AffFlag.STUNNED
         accum_duration = False
         to_vict = "You are in a stunned daze!"
         to_room = "$n is stunned."
     elif spellnum == ART_EMPTY_BODY:
         af[0].duration = char_get_ki(ch) // 10
-        af[0].bitvector = aff_flag.ethereal
+        af[0].bitvector = AffFlag.ETHEREAL
         accum_duration = False
         to_vict = "You switch to the ethereal plane."
         to_room = "$n disappears."
@@ -608,7 +608,7 @@ def mag_affectsv(g: GameWorld, level: int, ch: char_data | None, victim: char_da
             send_to_char(g, ch, "They are too high level for that.\r\n")
             return
         af[0].duration = max(6, 20 - level)
-        af[0].bitvector = aff_flag.cdeath
+        af[0].bitvector = AffFlag.CDEATH
         accum_duration = False
         to_vict = "You feel death closing in."
     elif spellnum == SPELL_RESISTANCE:
@@ -620,7 +620,7 @@ def mag_affectsv(g: GameWorld, level: int, ch: char_data | None, victim: char_da
         to_room = "$n glows briefly with a silvery light."
     elif spellnum == SPELL_DAZE:
         if char_get_race_level(victim) < 5:
-            af[0].bitvector = aff_flag.nextnoaction
+            af[0].bitvector = AffFlag.NEXTNOACTION
         accum_duration = False
         to_vict = "You are struck dumb by a flash of bright light!"
         to_room = "$n is struck dumb by a flash of bright light!"
@@ -636,23 +636,23 @@ def mag_affectsv(g: GameWorld, level: int, ch: char_data | None, victim: char_da
         SPELL_SUMMON_MONSTER_IX,
     ):
         af[0].duration = level
-        af[0].bitvector = aff_flag.summoned
+        af[0].bitvector = AffFlag.SUMMONED
         accum_duration = False
         to_vict = "You are summoned to assist $N!"
         to_room = "$n appears, ready for action."
     elif spellnum == SPELL_FLARE:
-        if char_mob_flagged(victim, mob_flag.noblind):
+        if char_mob_flagged(victim, MobFlag.NOBLIND):
             send_to_char(g, ch, "You fail.\r\n")
             return
         af[0].location = APPLY_ACCURACY
         af[0].modifier = -1
         af[0].duration = 2
-        af[0].bitvector = aff_flag.blind
+        af[0].bitvector = AffFlag.BLIND
         to_room = "$n seems to be dazzled!"
         to_vict = "You have been dazzled!"
     elif spellnum == SPELL_FIRE_SHIELD:
         af[0].duration = level * 5
-        af[0].bitvector = aff_flag.fire_shield
+        af[0].bitvector = AffFlag.FIRE_SHIELD
         to_room = "$n is engulfed in a firey shield!"
         to_vict = "You are engulfed in a firey shield!"
 

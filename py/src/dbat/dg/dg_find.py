@@ -41,7 +41,7 @@ from dbat.consts import (
     WEAR_WIELD2,
     WEAR_WRIST_L,
     WEAR_WRIST_R,
-    wear_flag,
+    WearFlag,
 )
 from dbat.dg.dg_triggers import dg_gods, valid_dg_target
 from dbat.dg.errors import dg_context, obj_room
@@ -288,18 +288,18 @@ def find_eq_pos_script(arg: str) -> int:
     return next((where for pos, where in _EQ_POS if str_eq_nocase(pos, arg)), -1)
 
 
-_WEAR_ON = {WEAR_WIELD1: wear_flag.wield, WEAR_WIELD2: wear_flag.take, WEAR_FINGER_R: wear_flag.finger,
-            WEAR_FINGER_L: wear_flag.finger, WEAR_NECK_1: wear_flag.neck, WEAR_NECK_2: wear_flag.neck,
-            WEAR_BODY: wear_flag.body, WEAR_HEAD: wear_flag.head, WEAR_LEGS: wear_flag.legs, WEAR_FEET: wear_flag.feet,
-            WEAR_HANDS: wear_flag.hands, WEAR_ARMS: wear_flag.arms, WEAR_ABOUT: wear_flag.about,
-            WEAR_WAIST: wear_flag.waist, WEAR_WRIST_R: wear_flag.wrist, WEAR_WRIST_L: wear_flag.wrist,
-            WEAR_BACKPACK: wear_flag.pack, WEAR_EAR_R: wear_flag.ear, WEAR_EAR_L: wear_flag.ear,
-            WEAR_SH: wear_flag.sh, WEAR_EYE: wear_flag.eye}  # fmt: skip
+_WEAR_ON = {WEAR_WIELD1: WearFlag.WIELD, WEAR_WIELD2: WearFlag.TAKE, WEAR_FINGER_R: WearFlag.FINGER,
+            WEAR_FINGER_L: WearFlag.FINGER, WEAR_NECK_1: WearFlag.NECK, WEAR_NECK_2: WearFlag.NECK,
+            WEAR_BODY: WearFlag.BODY, WEAR_HEAD: WearFlag.HEAD, WEAR_LEGS: WearFlag.LEGS, WEAR_FEET: WearFlag.FEET,
+            WEAR_HANDS: WearFlag.HANDS, WEAR_ARMS: WearFlag.ARMS, WEAR_ABOUT: WearFlag.ABOUT,
+            WEAR_WAIST: WearFlag.WAIST, WEAR_WRIST_R: WearFlag.WRIST, WEAR_WRIST_L: WearFlag.WRIST,
+            WEAR_BACKPACK: WearFlag.PACK, WEAR_EAR_R: WearFlag.EAR, WEAR_EAR_L: WearFlag.EAR,
+            WEAR_SH: WearFlag.SH, WEAR_EYE: WearFlag.EYE}  # fmt: skip
 
 
 def can_wear_on_pos(obj: obj_data, pos: int) -> bool:
     flag = _WEAR_ON.get(pos)
-    return flag is not None and obj.wear_flags.test(flag)
+    return flag is not None and flag in obj.wear_flags
 
 
 def _targetable(g: GameWorld, ch: char_data | None) -> char_data | None:

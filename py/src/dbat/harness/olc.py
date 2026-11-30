@@ -134,12 +134,12 @@ def _changed_files(original: str, out: list[str]) -> None:
 
 def _builder(g: GameWorld, name: str, admlevel: int) -> char_data:
     """A builder, who sees the whole of the game's log"""
-    from dbat.consts import pref_flag
+    from dbat.consts import PrefFlag
     from dbat.entities.character_utils import char_prf_set
 
     ch = th.th_player(g, name, admlevel)
-    char_prf_set(g, ch, pref_flag.log1, True)
-    char_prf_set(g, ch, pref_flag.log2, True)
+    char_prf_set(g, ch, PrefFlag.LOG1, True)
+    char_prf_set(g, ch, PrefFlag.LOG2, True)
     th.th_take_output(g, ch)
     return ch
 

@@ -41,12 +41,12 @@ from dbat.consts import (
     SCMD_THAW,
     SCMD_UNAFFECT,
     SECS_PER_MUD_YEAR,
+    AffFlag,
+    FindFlag,
+    PlayerFlag,
+    PrefFlag,
     act_to,
-    aff_flag,
-    find_flag,
     genders,
-    player_flag,
-    pref_flag,
 )
 from dbat.db.fileop import player_path
 from dbat.db.objsave import Crash_rentsave
@@ -136,14 +136,14 @@ from dbat.entities.character_utils import (
     char_can_see_obj,
     char_get_level,
     char_get_name,
-    char_get_player_flags,
-    char_get_pref,
     char_get_title,
     char_hmhr,
     char_is_npc,
     char_plr_flagged,
     char_plr_set,
     char_plr_toggle,
+    char_prf_set,
+    char_set_player_flag,
     restore_by,
     send_to_char,
     send_to_imm,
@@ -159,7 +159,7 @@ from dbat.io.reader import fields, line_cursor, text_reader
 from dbat.io.writer import text_writer
 from dbat.net.accounts import reward_offline_user, save_account
 from dbat.net.messages import act, act_target, send_to_all
-from dbat.structs import GameWorld, char_data, flag_set, player_special_data, room_vnum, zone_vnum
+from dbat.structs import GameWorld, char_data, player_special_data, room_vnum, zone_vnum
 from dbat.systems.class_ import level_exp, sensei_find
 from dbat.systems.local_limits import gain_exp_regardless, set_title
 from dbat.systems.races import race_find, racial_body_parts
@@ -311,13 +311,13 @@ def do_approve(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     if not arg:
         send_to_char(g, ch, "What player do you want to approve as having an acceptable bio?\r\n")
         return
-    found = find_char(g, ch, search_target(arg), find_flag.char_world, "That player is not in the game.\r\n")
+    found = find_char(g, ch, search_target(arg), FindFlag.CHAR_WORLD, "That player is not in the game.\r\n")
     if reject(found, g, ch):
         return
-    if char_plr_flagged(found, player_flag.biogr):
+    if char_plr_flagged(found, PlayerFlag.BIOGR):
         send_to_char(g, ch, "They have already been approved. If this was made in error inform Iovan.\r\n")
         return
-    char_plr_set(found, player_flag.biogr, True)
+    char_plr_set(found, PlayerFlag.BIOGR, True)
     send_to_char(g, ch, "They have now been approved.\r\n")
 
 
@@ -454,7 +454,7 @@ def do_hell(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         _print_lockout(g, ch)
         return
 
-    vict = get_char_vis(g, ch, search_target(arg), find_flag.char_world)
+    vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_WORLD)
     if vict is None:
         _lock_write(g, ch, arg)
         return
@@ -476,7 +476,7 @@ def do_advance(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     if not name:
         send_to_char(g, ch, "Advance who?\r\n")
         return
-    victim = get_char_vis(g, ch, search_target(name), find_flag.char_world)
+    victim = get_char_vis(g, ch, search_target(name), FindFlag.CHAR_WORLD)
     if victim is None:
         send_to_char(g, ch, "That player is not here.\r\n")
         return
@@ -573,7 +573,7 @@ def do_restore(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
                 restore_by(g, j.character, ch)
         send_to_char(g, ch, "Okay.\r\n")
         return
-    vict = find_char(g, ch, search_target(buf), find_flag.char_world, g.config_info.play.NOPERSON)
+    vict = find_char(g, ch, search_target(buf), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
     if reject(vict, g, ch):
         return
     if not char_is_npc(vict) and ch is not vict and char_get_admlevel(vict) >= char_get_admlevel(ch):
@@ -627,11 +627,11 @@ def _reroll(g: GameWorld, ch: char_data, vict: char_data) -> bool:
 
 
 def _pardon(g: GameWorld, ch: char_data, vict: char_data) -> bool:
-    if not char_plr_flagged(vict, player_flag.thief) and not char_plr_flagged(vict, player_flag.killer):
+    if not char_plr_flagged(vict, PlayerFlag.THIEF) and not char_plr_flagged(vict, PlayerFlag.KILLER):
         send_to_char(g, ch, "Your victim is not flagged.\r\n")
         return False
-    char_plr_set(vict, player_flag.thief, False)
-    char_plr_set(vict, player_flag.killer, False)
+    char_plr_set(vict, PlayerFlag.THIEF, False)
+    char_plr_set(vict, PlayerFlag.KILLER, False)
     send_to_char(g, ch, "Pardoned.\r\n")
     send_to_char(g, vict, "You have been pardoned by the Gods!\r\n")
     mudlog(g, LOG_BRF, _wiz_log_level(g, ch), True, "(GC) {} pardoned by {}", char_get_name(vict), char_get_name(ch))
@@ -639,7 +639,7 @@ def _pardon(g: GameWorld, ch: char_data, vict: char_data) -> bool:
 
 
 def _notitle(g: GameWorld, ch: char_data, vict: char_data) -> bool:
-    result = char_plr_toggle(vict, player_flag.notitle)
+    result = char_plr_toggle(vict, PlayerFlag.NOTITLE)
     mudlog(
         g,
         LOG_NRM,
@@ -655,7 +655,7 @@ def _notitle(g: GameWorld, ch: char_data, vict: char_data) -> bool:
 
 
 def _squelch(g: GameWorld, ch: char_data, vict: char_data) -> bool:
-    result = char_plr_toggle(vict, player_flag.noshout)
+    result = char_plr_toggle(vict, PlayerFlag.NOSHOUT)
     mudlog(
         g,
         LOG_BRF,
@@ -685,12 +685,12 @@ def _freeze(g: GameWorld, ch: char_data, vict: char_data) -> bool:
         refusal = "Oh, yeah, THAT'S real smart...\r\n"
     elif char_get_admlevel(ch) <= char_get_admlevel(vict):
         refusal = "Pfft...\r\n"
-    elif char_plr_flagged(vict, player_flag.frozen):
+    elif char_plr_flagged(vict, PlayerFlag.FROZEN):
         refusal = "Your victim is already pretty cold.\r\n"
     if refusal:
         send_to_char(g, ch, refusal)
         return False
-    char_plr_set(vict, player_flag.frozen, True)
+    char_plr_set(vict, PlayerFlag.FROZEN, True)
     char_set_freeze_level(g, vict, char_get_admlevel(ch))
     send_to_char(
         g, vict, "A bitter wind suddenly rises and drains every erg of heat from your body!\r\nYou feel frozen!\r\n"
@@ -702,7 +702,7 @@ def _freeze(g: GameWorld, ch: char_data, vict: char_data) -> bool:
 
 
 def _thaw(g: GameWorld, ch: char_data, vict: char_data) -> bool:
-    if not char_plr_flagged(vict, player_flag.frozen):
+    if not char_plr_flagged(vict, PlayerFlag.FROZEN):
         send_to_char(g, ch, "Sorry, your victim is not morbidly encased in ice at the moment.\r\n")
         return False
     if char_get_freeze_level(g, vict) > char_get_admlevel(ch):
@@ -716,7 +716,7 @@ def _thaw(g: GameWorld, ch: char_data, vict: char_data) -> bool:
         )
         return False
     mudlog(g, LOG_BRF, _wiz_log_level(g, ch), True, "(GC) {} un-frozen by {}.", char_get_name(vict), char_get_name(ch))
-    char_plr_set(vict, player_flag.frozen, False)
+    char_plr_set(vict, PlayerFlag.FROZEN, False)
     send_to_char(g, vict, "A fireball suddenly explodes in front of you, melting the ice!\r\nYou feel thawed.\r\n")
     send_to_char(g, ch, "Thawed.\r\n")
     act(g, "A sudden fireball conjured from nowhere thaws $n!", False, vict, None, None, act_target(act_to.room))
@@ -727,7 +727,7 @@ def _unaffect(g: GameWorld, ch: char_data, vict: char_data) -> bool:
     # quirk: the C++ tested the affects array's address, never null, so never says the victim has none
     while vict.affected:
         affect_remove(g, vict, vict.affected[0])
-    vict.affected_by = flag_set(aff_flag)
+    vict.affected_by = AffFlag(0)
     send_to_char(g, vict, "There is a brief flash of light!\r\nYou feel slightly different.\r\n")
     send_to_char(g, ch, "All spells removed.\r\n")
     return True
@@ -752,7 +752,7 @@ def do_wizutil(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     if not arg:
         send_to_char(g, ch, "Yes, but for whom?!?\r\n")
         return
-    vict = find_char(g, ch, search_target(arg), find_flag.char_world, "There is no such player.\r\n")
+    vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_WORLD, "There is no such player.\r\n")
     if reject(vict, g, ch):
         return
     if char_is_npc(vict):
@@ -820,17 +820,17 @@ class _setting:
         return True
 
 
-def _pref(flag: pref_flag) -> Callable[[_setting], bool]:
+def _pref(flag: PrefFlag) -> Callable[[_setting], bool]:
     def apply(s: _setting) -> bool:
-        char_get_pref(s.g, s.vict).set(flag, s.on)
+        char_prf_set(s.g, s.vict, flag, s.on)
         return True
 
     return apply
 
 
-def _act_flag(flag: player_flag) -> Callable[[_setting], bool]:
+def _act_flag(flag: PlayerFlag) -> Callable[[_setting], bool]:
     def apply(s: _setting) -> bool:
-        char_get_player_flags(s.g, s.vict).set(flag, s.on)
+        char_set_player_flag(s.g, s.vict, flag, s.on)
         return True
 
     return apply
@@ -893,7 +893,7 @@ def _set_title(s: _setting) -> bool:
 
 
 def _set_nosummon(s: _setting) -> bool:
-    _pref(pref_flag.summonable)(s)
+    _pref(PrefFlag.SUMMONABLE)(s)
     send_to_char(s.g, s.ch, "Nosummon {} for {}.\r\n", _onoff(not s.on), char_get_name(s.vict))
     return True
 
@@ -908,7 +908,7 @@ def _set_invis(s: _setting) -> bool:
 def _set_frozen(s: _setting) -> bool:
     if s.ch is s.vict and s.on:
         return s.says("Better not -- could be a long winter!\r\n", False)
-    return _act_flag(player_flag.frozen)(s)
+    return _act_flag(PlayerFlag.FROZEN)(s)
 
 
 def _set_level(s: _setting) -> bool:
@@ -938,7 +938,7 @@ def _set_class(s: _setting) -> bool:
 
 def _set_loadroom(s: _setting) -> bool:
     if str_eq_nocase(s.val, "off"):
-        char_plr_set(s.vict, player_flag.loadroom, False)
+        char_plr_set(s.vict, PlayerFlag.LOADROOM, False)
         char_set_load_room(s.g, s.vict, None)
         return True
     if not is_number(s.val):
@@ -946,7 +946,7 @@ def _set_loadroom(s: _setting) -> bool:
     room = room_vnum(parse_int(s.val))
     if room_of(s.g, room) is None:
         return s.says("That room does not exist!\r\n", False)
-    char_plr_set(s.vict, player_flag.loadroom, True)
+    char_plr_set(s.vict, PlayerFlag.LOADROOM, True)
     char_set_load_room(s.g, s.vict, room)
     send_to_char(
         s.g,
@@ -1083,8 +1083,8 @@ class _set_field:
 
 # Matched exactly, then by prefix, in this order.
 _SET_FIELDS = (
-    _set_field("brief", ADMLVL_GOD, _PC, _BINARY, _pref(pref_flag.brief)),
-    _set_field("invstart", ADMLVL_GOD, _PC, _BINARY, _act_flag(player_flag.invstart)),
+    _set_field("brief", ADMLVL_GOD, _PC, _BINARY, _pref(PrefFlag.BRIEF)),
+    _set_field("invstart", ADMLVL_GOD, _PC, _BINARY, _act_flag(PlayerFlag.INVSTART)),
     _set_field("title", ADMLVL_GOD, _PC, _MISC, _set_title),
     _set_field("nosummon", ADMLVL_GRGOD, _PC, _BINARY, _set_nosummon),
     _set_field("maxpl", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(char_set_max_hit, "maxpl")),
@@ -1109,7 +1109,7 @@ _SET_FIELDS = (
     _set_field("damage", ADMLVL_VICE, _BOTH, _NUMBER, _does_nothing),  # damage mod no longer exists
     _set_field("invis", ADMLVL_IMPL, _PC, _NUMBER, _set_invis),
     _set_field(
-        "nohassle", ADMLVL_VICE, _PC, _BINARY, lambda s: not s.not_godly_enough() and _pref(pref_flag.nohassle)(s)
+        "nohassle", ADMLVL_VICE, _PC, _BINARY, lambda s: not s.not_godly_enough() and _pref(PrefFlag.NOHASSLE)(s)
     ),
     _set_field("frozen", ADMLVL_FREEZE, _PC, _BINARY, _set_frozen),
     _set_field("practices", ADMLVL_BUILDER, _PC, _NUMBER, _practices),
@@ -1117,21 +1117,21 @@ _SET_FIELDS = (
     _set_field("drunk", ADMLVL_GOD, _BOTH, _MISC, _condition(0)),
     _set_field("hunger", ADMLVL_BUILDER, _BOTH, _MISC, _condition(1)),
     _set_field("thirst", ADMLVL_BUILDER, _BOTH, _MISC, _condition(2)),
-    _set_field("killer", ADMLVL_GOD, _PC, _BINARY, _act_flag(player_flag.killer)),
-    _set_field("thief", ADMLVL_GOD, _PC, _BINARY, _act_flag(player_flag.thief)),
+    _set_field("killer", ADMLVL_GOD, _PC, _BINARY, _act_flag(PlayerFlag.KILLER)),
+    _set_field("thief", ADMLVL_GOD, _PC, _BINARY, _act_flag(PlayerFlag.THIEF)),
     _set_field("level", ADMLVL_GRGOD, _BOTH, _NUMBER, _set_level),
     _set_field("room", ADMLVL_IMPL, _BOTH, _NUMBER, _set_room),
-    _set_field("roomflag", ADMLVL_VICE, _PC, _BINARY, _pref(pref_flag.roomflags)),
-    _set_field("siteok", ADMLVL_VICE, _PC, _BINARY, _act_flag(player_flag.siteok)),
-    _set_field("deleted", ADMLVL_IMPL, _PC, _BINARY, _act_flag(player_flag.deleted)),
+    _set_field("roomflag", ADMLVL_VICE, _PC, _BINARY, _pref(PrefFlag.ROOMFLAGS)),
+    _set_field("siteok", ADMLVL_VICE, _PC, _BINARY, _act_flag(PlayerFlag.SITEOK)),
+    _set_field("deleted", ADMLVL_IMPL, _PC, _BINARY, _act_flag(PlayerFlag.DELETED)),
     _set_field("class", ADMLVL_VICE, _BOTH, _MISC, _set_class),
-    _set_field("nowizlist", ADMLVL_GOD, _PC, _BINARY, _act_flag(player_flag.nowizlist)),
-    _set_field("quest", ADMLVL_GOD, _PC, _BINARY, _pref(pref_flag.quest)),
+    _set_field("nowizlist", ADMLVL_GOD, _PC, _BINARY, _act_flag(PlayerFlag.NOWIZLIST)),
+    _set_field("quest", ADMLVL_GOD, _PC, _BINARY, _pref(PrefFlag.QUEST)),
     _set_field("loadroom", ADMLVL_VICE, _PC, _MISC, _set_loadroom),
-    _set_field("color", ADMLVL_GOD, _PC, _BINARY, _pref(pref_flag.color)),
+    _set_field("color", ADMLVL_GOD, _PC, _BINARY, _pref(PrefFlag.COLOR)),
     _set_field("idnum", ADMLVL_IMPL, _PC, _NUMBER, _set_idnum),
     _set_field("passwd", ADMLVL_IMPL, _PC, _MISC, _set_passwd),
-    _set_field("nodelete", ADMLVL_GOD, _PC, _BINARY, _act_flag(player_flag.nodelete)),
+    _set_field("nodelete", ADMLVL_GOD, _PC, _BINARY, _act_flag(PlayerFlag.NODELETE)),
     _set_field("sex", ADMLVL_VICE, _BOTH, _MISC, _set_sex),
     _set_field("age", ADMLVL_VICE, _BOTH, _NUMBER, _set_age),
     _set_field("height", ADMLVL_GOD, _BOTH, _NUMBER, _set_height),
@@ -1172,7 +1172,7 @@ _SET_FIELDS = (
     _set_field("aura", ADMLVL_IMMORT, _BOTH, _NUMBER, _logged_set(char_set_aura, "aura", 0, 8)),
     _set_field("trp", ADMLVL_GRGOD, _BOTH, _NUMBER, lambda s: s.says("Use the reward command.\r\n", True)),
     _set_field("boost", ADMLVL_GRGOD, _BOTH, _NUMBER, _quiet_set(char_set_boosts, -1000, 1000)),
-    _set_field("multi", ADMLVL_IMPL, _PC, _BINARY, _act_flag(player_flag.multp)),
+    _set_field("multi", ADMLVL_IMPL, _PC, _BINARY, _act_flag(PlayerFlag.MULTP)),
     _set_field("deaths", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(char_set_dcount, "death count", -1000, 1000)),
     _set_field("user", ADMLVL_IMPL, _PC, _MISC, lambda s: s.says("No.", True)),
     _set_field("phase", ADMLVL_IMMORT, _PC, _NUMBER, _set_phase),
@@ -1283,13 +1283,13 @@ def do_set(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) ->
     # find the target
     player_i = 0
     if is_player:
-        found = get_player_vis(g, ch, search_target(name), find_flag.char_world)
+        found = get_player_vis(g, ch, search_target(name), FindFlag.CHAR_WORLD)
         if found is None:
             send_to_char(g, ch, "There is no such player.\r\n")
             return
         vict = found
     elif not is_file:
-        found = get_char_vis(g, ch, search_target(name), find_flag.char_world)
+        found = get_char_vis(g, ch, search_target(name), FindFlag.CHAR_WORLD)
         if found is None:
             send_to_char(g, ch, "There is no such creature.\r\n")
             return
@@ -1331,7 +1331,7 @@ def do_chown(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if not buf2:
         send_to_char(g, ch, "Syntax: chown <object> <character>.\r\n")
         return
-    victim = find_char(g, ch, search_target(buf3), find_flag.char_world, "No one by that name here.\r\n")
+    victim = find_char(g, ch, search_target(buf3), FindFlag.CHAR_WORLD, "No one by that name here.\r\n")
     if reject(victim, g, ch):
         return
     refusal = ""

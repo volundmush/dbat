@@ -115,7 +115,7 @@ def _read_guild(g: GameWorld, reader: text_reader, vnum: guild_vnum) -> str:
     if mob_proto_of(g, guild.gm) is None:
         guild.gm = None
     first = _read_number(reader, vnum, int32(guild.with_who.word(0)), "with whom it won't trade")
-    guild.with_who.set_word(0, uint32(first))
+    guild.with_who = guild.with_who.with_word(0, uint32(first))
     guild.open = _read_number(reader, vnum, guild.open, "the hour it opens")
     guild.close = _read_number(reader, vnum, guild.close, "the hour it closes")
     guild.func = None
@@ -133,14 +133,14 @@ def _read_guild(g: GameWorld, reader: text_reader, vnum: guild_vnum) -> str:
             if scan_ints(with_who[at:], n) != 1:
                 mud_log("SYSERR: Can't parse GM_WITH_WHO line in {}: '{}'", context, with_who)
                 break
-            guild.with_who.set_word(slot, uint32(n[0]))
+            guild.with_who = guild.with_who.with_word(slot, uint32(n[0]))
             while at < len(with_who) and (is_digit(with_who[at]) or with_who[at] == "-"):
                 at += 1
             while at < len(with_who) and not (is_digit(with_who[at]) or with_who[at] == "-"):
                 at += 1
             slot += 1
         while slot < FLAG_WORDS:
-            guild.with_who.set_word(slot, 0)
+            guild.with_who = guild.with_who.with_word(slot, 0)
             slot += 1
         following = reader.tilde_string(context)
 

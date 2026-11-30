@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from dbat.consts import ITEM_CONTAINER, NUM_OBJ_VAL_POSITIONS, NUM_OF_DIRS, UID_CHAR, act_to, extra_flag, room_flag
+from dbat.consts import ITEM_CONTAINER, NUM_OBJ_VAL_POSITIONS, NUM_OF_DIRS, UID_CHAR, ExtraFlag, RoomFlag, act_to
 from dbat.dg.dg_find import (
     can_wear_on_pos,
     find_eq_pos_script,
@@ -65,7 +65,7 @@ def _find_obj_target_room(g: GameWorld, obj: obj_data, rawroomstr: str) -> room_
                 return None
             location = target_obj.in_room
     # a room has been found.  Check for permission
-    if room_flagged(g, location, room_flag.godroom) or room_flagged(g, location, room_flag.private_):
+    if room_flagged(g, location, RoomFlag.GODROOM) or room_flagged(g, location, RoomFlag.PRIVATE):
         return None
     return location
 
@@ -241,7 +241,7 @@ def do_otransform(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: 
 
 
 def do_dupe(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: int) -> None:
-    obj.extra_flags.set(extra_flag.duplicate, True)
+    obj.extra_flags = obj.extra_flags.with_flag(ExtraFlag.DUPLICATE, True)
 
 
 def do_opurge(g: GameWorld, obj: obj_data, argument: str, cmd: int, subcmd: int) -> None:

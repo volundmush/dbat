@@ -17,14 +17,14 @@ from dbat.consts import (
     TRG_PREFIX,
     WLD_PREFIX,
     ZON_PREFIX,
-    zone_flag,
+    ZoneFlag,
 )
 from dbat.entities.room_utils import room_of
 from dbat.io.load_error import load_error
 from dbat.io.reader import scan_ints, text_reader
 from dbat.io.writer import replace_file, text_writer
 from dbat.olc.genolc import add_to_save_list
-from dbat.structs import Char, GameWorld, flag_set, reset_com, room_vnum, zone_data
+from dbat.structs import Char, GameWorld, reset_com, room_vnum, zone_data
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.vnum import raw_or_none, vnum, zone_vnum
@@ -182,7 +182,7 @@ def create_new_zone(g: GameWorld, vzone_num: zone_vnum, bottom: room_vnum, top: 
     zone.lifespan = 30
     zone.age = 0
     zone.reset_mode = 2
-    zone.zone_flags = flag_set(zone_flag)
+    zone.zone_flags = ZoneFlag(0)
     zone.min_level = 0
     zone.max_level = ADMLVL_IMPL
     zone.cmd = empty_cmd_list()  # No zone commands, just terminate it with an 'S'

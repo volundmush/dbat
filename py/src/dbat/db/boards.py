@@ -31,10 +31,10 @@ from dbat.consts import (
     VAL_BOARD_ERASE,
     VAL_BOARD_READ,
     VAL_BOARD_WRITE,
+    ExtraFlag,
+    PlayerFlag,
+    PrefFlag,
     act_to,
-    extra_flag,
-    player_flag,
-    pref_flag,
 )
 from dbat.db.players.index import get_id_by_name
 from dbat.db.players.pfile import save_char
@@ -454,7 +454,7 @@ def _announce_new_post(g: GameWorld, vnum: obj_vnum) -> None:
         if not desc_is_playing(d):
             continue
         tch = nn(d.character)
-        if char_plr_flagged(tch, player_flag.writing):
+        if char_plr_flagged(tch, PlayerFlag.WRITING):
             continue
         if admin_only and char_get_admlevel(tch) < 1:
             continue
@@ -571,7 +571,7 @@ def _send_board_banner(g: GameWorld, ch: char_data, obj: obj_data | None, board_
 
 def show_board(g: GameWorld, board_vnum: obj_vnum, ch: char_data) -> None:
     """The list of a board's messages, newest first (or oldest, by ch's view order)."""
-    oldest_first = char_prf_flagged(g, ch, pref_flag.vieworder)
+    oldest_first = char_prf_flagged(g, ch, PrefFlag.VIEWORDER)
 
     if char_is_npc(ch):
         send_to_char(g, ch, "Gosh.. now .. if only mobs could read.. you'd be doing good.\r\n")
@@ -643,7 +643,7 @@ def board_display_msg(g: GameWorld, board_vnum: obj_vnum, ch: char_data, arg: in
     if arg < 1:
         send_to_char(g, ch, "You must specify the (positive) number of the message to be read!\r\n")
         return
-    msg = _nth_message(board, arg, char_prf_flagged(g, ch, pref_flag.vieworder))
+    msg = _nth_message(board, arg, char_prf_flagged(g, ch, PrefFlag.VIEWORDER))
     if msg is None:
         send_to_char(g, ch, "That message exists only in your imagination.\r\n")
         return
@@ -671,7 +671,7 @@ def _start_post(g: GameWorld, board: board_info, msg: board_msg, ch: char_data) 
     """Shared by write and respond: puts msg on the board and opens the editor on its text."""
     board.num_messages = max(board.num_messages + 1, 1)
     _add_message_head(board, msg)
-    char_plr_set(ch, player_flag.writing, True)
+    char_plr_set(ch, PlayerFlag.WRITING, True)
     string_write(nn(char_get_desc(ch)), text_slot(msg, "data"), MAX_MESSAGE_LENGTH, board.vnum.value + BOARD_MAGIC)
     _announce_new_post(g, board.vnum)
 
@@ -718,7 +718,7 @@ def board_respond(g: GameWorld, board_vnum: obj_vnum, ch: char_data, mnum: int) 
     if char_get_admlevel(ch) < board.read_lvl:
         send_to_char(g, ch, "You are not holy enough to respond to this board.\r\n")
         return
-    if char_prf_flagged(g, ch, pref_flag.vieworder):
+    if char_prf_flagged(g, ch, PrefFlag.VIEWORDER):
         mnum = (board.num_messages - mnum) + 1
     other = _nth_message(board, mnum, False) if 1 <= mnum <= board.num_messages else None
     if other is None:
@@ -751,7 +751,7 @@ def remove_board_msg(g: GameWorld, board_vnum: obj_vnum, ch: char_data, arg: int
     if arg < 1:
         send_to_char(g, ch, "You must specify the (positive) number of the message to be read!\r\n")
         return
-    if char_prf_flagged(g, ch, pref_flag.vieworder):
+    if char_prf_flagged(g, ch, PrefFlag.VIEWORDER):
         arg = board.num_messages - arg + 1
     msg = _nth_message(board, arg, False)
     if msg is None:
@@ -762,7 +762,7 @@ def remove_board_msg(g: GameWorld, board_vnum: obj_vnum, ch: char_data, arg: int
         mud_log("Board doesn't exists! Weird.")
         return
     if (
-        not obj_extra_flagged(obj, extra_flag.cboard)
+        not obj_extra_flagged(obj, ExtraFlag.CBOARD)
         and char_get_admlevel(ch) < board.remove_lvl
         and msg.name != char_get_name(ch)
     ):

@@ -58,11 +58,11 @@ from dbat.consts import (
     SKILL_TAILWHIP,
     SKILL_TELEPATHY,
     WEAR_WIELD1,
+    AffFlag,
+    PindexFlag,
+    PlayerFlag,
+    PrefFlag,
     act_to,
-    aff_flag,
-    pindex_flag,
-    player_flag,
-    pref_flag,
     selfdelete_fastwipe,
 )
 from dbat.db.boards import board_login_notices
@@ -187,7 +187,7 @@ def start_room(g: GameWorld, ch: char_data) -> room_vnum:
     # If char was saved with NOWHERE, or the room is gone...
     if room_of(g, load_room) is None:
         load_room = rooms.immort_start_room if ch.admlevel else rooms.mortal_start_room
-    if char_plr_flagged(ch, player_flag.frozen):
+    if char_plr_flagged(ch, PlayerFlag.FROZEN):
         load_room = rooms.frozen_start_room
     if room_of(g, load_room) is None:  # a builder deleted the start room
         load_room = room_vnum(0)  # The Void
@@ -214,7 +214,7 @@ def place_player(g: GameWorld, d: descriptor_data) -> int:
             char_get_master(g, check) is None
             and char_is_npc(check)
             and check.master_id == ch.idnum
-            and char_aff_flagged(check, aff_flag.charm)
+            and char_aff_flagged(check, AffFlag.CHARM)
             and not circle_follow(g, check, ch)
         ):
             add_follower(g, check, ch)
@@ -222,7 +222,7 @@ def place_player(g: GameWorld, d: descriptor_data) -> int:
     return load_result
 
 
-_REGROWN = ((player_flag.rarm, 0), (player_flag.larm, 1), (player_flag.lleg, 3), (player_flag.rleg, 2))
+_REGROWN = ((PlayerFlag.RARM, 0), (PlayerFlag.LARM, 1), (PlayerFlag.LLEG, 3), (PlayerFlag.RLEG, 2))
 
 
 def reset_session_state(g: GameWorld, ch: char_data) -> None:
@@ -234,14 +234,14 @@ def reset_session_state(g: GameWorld, ch: char_data) -> None:
     ch.combine = -1
     ch.sleeptime = 8
     ch.foodr = 2
-    ch.altitude = 1 if char_aff_flagged(ch, aff_flag.flying) else 0
-    for aff in (aff_flag.position, aff_flag.sanctuary, aff_flag.zanzoken):
+    ch.altitude = 1 if char_aff_flagged(ch, AffFlag.FLYING) else 0
+    for aff in (AffFlag.POSITION, AffFlag.SANCTUARY, AffFlag.ZANZOKEN):
         if char_aff_flagged(ch, aff):
             char_aff_set(ch, aff, False)
-    if char_plr_flagged(ch, player_flag.knocked):
-        char_plr_set(ch, player_flag.knocked, False)
-    if char_is_android(ch) and not char_aff_flagged(ch, aff_flag.infravision):
-        char_aff_set(ch, aff_flag.infravision, True)
+    if char_plr_flagged(ch, PlayerFlag.KNOCKED):
+        char_plr_set(ch, PlayerFlag.KNOCKED, False)
+    if char_is_android(ch) and not char_aff_flagged(ch, AffFlag.INFRAVISION):
+        char_aff_set(ch, AffFlag.INFRAVISION, True)
     ch.absorbing_uid = 0
     ch.absorbby_uid = 0
     ch.sits_uid = 0
@@ -250,15 +250,15 @@ def reset_session_state(g: GameWorld, ch: char_data) -> None:
     ch.overf = False
     ch.spam = 0
     ch.rage_meter = 0
-    if not ch.affected and char_aff_flagged(ch, aff_flag.healglow):
-        char_aff_set(ch, aff_flag.healglow, False)
-    ch.speedboost = int(char_get_speedcalc(g, ch) * 0.5) if char_aff_flagged(ch, aff_flag.hayasa) else 0
+    if not ch.affected and char_aff_flagged(ch, AffFlag.HEALGLOW):
+        char_aff_set(ch, AffFlag.HEALGLOW, False)
+    ch.speedboost = int(char_get_speedcalc(g, ch) * 0.5) if char_aff_flagged(ch, AffFlag.HAYASA) else 0
     if ch.trp < ch.rp:
         ch.trp = ch.rp
     if char_is_namek(ch) and char_get_conditions(g, ch, HUNGER) >= 0:
         char_set_conditions(g, ch, HUNGER, -1)
-    if char_plr_flagged(ch, player_flag.healt):
-        char_plr_set(ch, player_flag.healt, False)
+    if char_plr_flagged(ch, PlayerFlag.HEALT):
+        char_plr_set(ch, PlayerFlag.HEALT, False)
 
 
 def apply_race(g: GameWorld, ch: char_data) -> None:
@@ -294,7 +294,7 @@ def enter_player_game(g: GameWorld, d: descriptor_data) -> int:
     reset_char(g, ch)
     read_aliases(g, ch)
     racial_body_parts(ch)
-    if char_plr_flagged(ch, player_flag.invstart):
+    if char_plr_flagged(ch, PlayerFlag.INVSTART):
         char_set_invis_level(g, ch, char_get_level(ch))
 
     load_result = place_player(g, d)
@@ -508,9 +508,9 @@ def _perform_dupe_check(g: GameWorld, d: descriptor_data) -> bool:
     target.desc = d
     d.original = None
     target.timer = 0
-    char_plr_set(target, player_flag.mailing, False)
-    char_plr_set(target, player_flag.writing, False)
-    char_aff_set(target, aff_flag.group, False)
+    char_plr_set(target, PlayerFlag.MAILING, False)
+    char_plr_set(target, PlayerFlag.WRITING, False)
+    char_aff_set(target, AffFlag.GROUP, False)
     d.connected = CON_PLAYING
     if how == _RECONNECT:
         _reconnected(g, d)
@@ -613,7 +613,7 @@ def _remake_deleted_character(g: GameWorld, d: descriptor_data, name: str) -> No
     ch = _new_character(g, d)
     char_set_alias(ch, CAP(name))
     # no place in the player index: the old one's emptied, and finishing creation makes a new one
-    char_prf_set(g, ch, pref_flag.color, True)
+    char_prf_set(g, ch, PrefFlag.COLOR, True)
     char_set_rp(ch, d.acct.rpp)
     d.chargen = chargen_draft()
     enter_state(g, d, CON_QRACE)
@@ -624,11 +624,11 @@ def _log_in_character(g: GameWorld, d: descriptor_data) -> None:
     on to the menu."""
     ch = nn(d.character)
     # undo it just in case they are set
-    char_plr_set(ch, player_flag.writing, False)
-    char_plr_set(ch, player_flag.mailing, False)
-    char_plr_set(ch, player_flag.cryo, False)
-    char_aff_set(ch, aff_flag.group, False)
-    if isbanned(g, d.host) == BAN_SELECT and not char_plr_flagged(ch, player_flag.siteok):
+    char_plr_set(ch, PlayerFlag.WRITING, False)
+    char_plr_set(ch, PlayerFlag.MAILING, False)
+    char_plr_set(ch, PlayerFlag.CRYO, False)
+    char_aff_set(ch, AffFlag.GROUP, False)
+    if isbanned(g, d.host) == BAN_SELECT and not char_plr_flagged(ch, PlayerFlag.SITEOK):
         write_to_output(g, d, "Sorry, this char has not been cleared for login from your site!\r\n")
         mudlog(g, LOG_NRM, ADMLVL_GOD, True, "Connection attempt for {} denied from {}", char_get_name(ch), d.host)
         d.connected = CON_CLOSE
@@ -657,7 +657,7 @@ def _state_get_name(g: GameWorld, d: descriptor_data, arg: str) -> None:
         free_char(g, d.character)
         d.character = None
     ch = _new_character(g, d)
-    char_prf_set(g, ch, pref_flag.color, True)
+    char_prf_set(g, ch, PrefFlag.COLOR, True)
     if d.writenew > 0:
         if not arg:
             write_to_output(g, d, "Enter name: ")
@@ -680,7 +680,7 @@ def _state_get_name(g: GameWorld, d: descriptor_data, arg: str) -> None:
         d.writenew = 0
         return
     ch.pfilepos = player_i
-    if char_plr_flagged(ch, player_flag.deleted):
+    if char_plr_flagged(ch, PlayerFlag.DELETED):
         _remake_deleted_character(g, d, tmp_name)
     else:
         _log_in_character(g, d)
@@ -1025,9 +1025,9 @@ def _enter_game(g: GameWorld, d: descriptor_data) -> None:
         )
     d.has_prompt = False
     # We've updated to 3.1 - some bits might be set wrongly:
-    char_prf_set(g, ch, pref_flag.buildwalk, False)
-    if ch.equipment[WEAR_WIELD1] is None and char_plr_flagged(ch, player_flag.thandw):
-        char_plr_set(ch, player_flag.thandw, False)
+    char_prf_set(g, ch, PrefFlag.BUILDWALK, False)
+    if ch.equipment[WEAR_WIELD1] is None and char_plr_flagged(ch, PlayerFlag.THANDW):
+        char_plr_set(ch, PlayerFlag.THANDW, False)
 
 
 def _state_menu(g: GameWorld, d: descriptor_data, arg: str) -> None:
@@ -1101,19 +1101,19 @@ def _state_delcnf2(g: GameWorld, d: descriptor_data, arg: str) -> None:
     """CON_DELCNF2"""
     ch = nn(d.character)
     if arg in ("yes", "YES"):
-        if char_plr_flagged(ch, player_flag.frozen):
+        if char_plr_flagged(ch, PlayerFlag.FROZEN):
             write_to_output(g, d, "You try to kill yourself, but the ice stops you.\r\nCharacter not deleted.\r\n\r\n")
             d.connected = CON_CLOSE
             return
         if char_get_admlevel(ch) < ADMLVL_GRGOD:
-            char_plr_set(ch, player_flag.deleted, True)
+            char_plr_set(ch, PlayerFlag.DELETED, True)
         save_char(g, ch)
         Crash_delete_file(char_get_name(ch))
         # If the selfdelete_fastwipe flag is set (in config.c), remove all the player's immediately
         if selfdelete_fastwipe:
             player_i = get_ptable_by_name(g, char_get_name(ch))
             if player_i >= 0:
-                g.player_table[player_i].flags.set(pindex_flag.selfdelete, True)
+                g.player_table[player_i].flags = g.player_table[player_i].flags.with_flag(PindexFlag.SELFDELETE, True)
                 remove_player(g, player_i)
         delete_aliases(char_get_name(ch))
         delete_variables(char_get_name(ch))

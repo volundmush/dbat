@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Final
 
-from dbat.flag_set import flag_family, flag_traits
+from dbat.flags import GameFlag
 from dbat.name_table import name_table
 
 __all__ = [
@@ -16,8 +16,8 @@ __all__ = [
     "MAX_GUESTS",
     "MAX_HOUSES",
     "NUM_HOUSE_TYPES",
+    "HouseFlag",
     "house_bits",
-    "house_flag",
 ]
 
 MAX_HOUSES: Final = 1000
@@ -40,16 +40,16 @@ house_bits: Final = name_table(
 )
 
 
-class house_flag(flag_family):
-    noguests = 0
-    free = 1
-    noimms = 2
-    imponly = 3
-    rentfree = 4
-    savenorent = 5
-    nosave = 6
-    count_ = 7
-
-
 HOUSE_NUM_FLAGS: Final = 7
-flag_traits(house_flag, house_bits)
+
+
+class HouseFlag(GameFlag):
+    """dbat/house.hpp"""
+
+    NOGUESTS = 0, "!GUEST", "Owner cannot add guests"
+    FREE = 1, "FREE", "House does not require payments"
+    NOIMMS = 2, "!IMM", "Imms below level 999 cannot enter"
+    IMPONLY = 3, "IMP_ONLY", "Imms below level 1000 cannot enter"
+    RENTFREE = 4, "RENTFREE", "No rent is charged on items left here"
+    SAVENORENT = 5, "SAVE_!RENT", "NORENT items are crashsaved too"
+    NOSAVE = 6, "!SAVE", "Do not crash save this room - private only"

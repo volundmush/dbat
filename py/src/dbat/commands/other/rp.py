@@ -27,9 +27,9 @@ from dbat.consts import (
     SKILL_COMMUNE,
     SKILL_POSE,
     SKILL_TELEPATHY,
+    AffFlag,
+    ExtraFlag,
     act_to,
-    aff_flag,
-    extra_flag,
 )
 from dbat.db.players.pfile import save_char
 from dbat.entities.accessors import (
@@ -417,7 +417,7 @@ def _restring(g: GameWorld, ch: char_data, arg: str) -> int:
         send_to_char(g, ch, "You don't have a that equipment to restring in your inventory.\r\n")
         send_to_char(g, ch, "Syntax: rpp 14 (obj name)\r\n")
         return 0
-    if obj_extra_flagged(obj, extra_flag.custom):
+    if obj_extra_flagged(obj, ExtraFlag.CUSTOM):
         send_to_char(g, ch, "You can not restring a custom piece. Why? Cause I say so. :P\r\n")
         return 0
     start_restring(g, nn(char_get_desc(ch)), obj)
@@ -563,7 +563,7 @@ def do_pose(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     refusal = ""
     if getCurST(g, ch) < getMaxST(g, ch) // 40:
         refusal = "You do not have enough stamina to pull off such an exciting pose!\r\n"
-    elif is_affected(ch, aff_flag.special_pose):
+    elif is_affected(ch, AffFlag.SPECIAL_POSE):
         refusal = "You are already feeling good and confident from a previous pose.\r\n"
     elif char_get_fighting(g, ch):
         refusal = "You are too busy to pose right now!\r\n"
@@ -604,7 +604,7 @@ def do_pose(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         act(g, to_char, True, ch, None, None, act_target(act_to.actor))
         act(g, to_room, True, ch, None, None, act_target(act_to.room))
         send_to_char(g, ch, "@WYou feel your confidence increase! @G+8 Str @Wand@G +8 Agl!@n\r\n")
-        assign_affect(g, ch, aff_flag.special_pose, SKILL_POSE, -1, 8, 0, 0, 8, 0, 0)
+        assign_affect(g, ch, AffFlag.SPECIAL_POSE, SKILL_POSE, -1, 8, 0, 0, 8, 0, 0)
         save_char(g, ch)
         before = getMaxLF(g, ch)
         incCurLF(g, ch, getMaxLF(g, ch) - before, True)  # quirk: always nothing, measured after as well as before

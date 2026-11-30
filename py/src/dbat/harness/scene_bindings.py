@@ -15,6 +15,7 @@ import pkgutil
 from collections.abc import Callable
 from typing import Any
 
+from dbat.flags import GameFlag
 from dbat.harness.scene_names import GAME, KIT, PARTS, WORLD_FIELDS
 from dbat.harness.scenes import SceneError
 
@@ -128,6 +129,11 @@ def _constant(name: str, where: str) -> Any:
     if "::" in name:
         family, member = name.split("::", 1)
         e = getattr(consts, family, None)
+        flags = getattr(consts, "".join(p.capitalize() for p in family.split("_")), None)
+        if isinstance(flags, type) and issubclass(flags, GameFlag):  # the scenes name the C++'s enum: room_flag::dark
+            found = flags[member.rstrip("_").upper()]
+            _CONSTANTS[name] = found
+            return found
         if e is None:
             raise SceneError(f"{where}: no enum {family}")
         py = member + "_" if keyword.iskeyword(member) or not hasattr(e, member) else member

@@ -19,9 +19,9 @@ from dbat.consts import (
     SEX_FEMALE,
     SEX_MALE,
     SKILL_THROW,
+    ExtraFlag,
+    PrefFlag,
     act_to,
-    extra_flag,
-    pref_flag,
 )
 from dbat.db.players.pfile import save_char
 from dbat.entities.accessors import (
@@ -239,19 +239,19 @@ def do_instill(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     if reject(obj, g, ch):
         return
 
-    if not obj_extra_flagged(token, extra_flag.token):
+    if not obj_extra_flagged(token, ExtraFlag.TOKEN):
         send_to_char(g, ch, "That is not a token.\r\n")
         return
-    if obj_extra_flagged(token, extra_flag.forged):
+    if obj_extra_flagged(token, ExtraFlag.FORGED):
         send_to_char(g, ch, "That token is a forgery!\r\n")
         return
     if not wearable_obj(obj):
         send_to_char(g, ch, "You can only instill tokens into equipment.\r\n")
         return
-    if not obj_extra_flagged(obj, extra_flag.slot1) and not obj_extra_flagged(obj, extra_flag.slot2):
+    if not obj_extra_flagged(obj, ExtraFlag.SLOT1) and not obj_extra_flagged(obj, ExtraFlag.SLOT2):
         send_to_char(g, ch, "That piece of equipment does not have any slots.\r\n")
         return
-    if obj_extra_flagged(obj, extra_flag.slots_filled):
+    if obj_extra_flagged(obj, ExtraFlag.SLOTS_FILLED):
         send_to_char(g, ch, "That piece of equipment has already had its token slots filled. This can not be reversed.")
         return
 
@@ -284,12 +284,12 @@ def do_instill(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     raise_ = token.affected[0].modifier
     extract_obj(g, token)
 
-    if obj_extra_flagged(obj, extra_flag.slot1):
-        obj_extra_set(obj, extra_flag.slots_filled, True)
-    elif not obj_extra_flagged(obj, extra_flag.slot_one):
-        obj_extra_set(obj, extra_flag.slot_one, True)
+    if obj_extra_flagged(obj, ExtraFlag.SLOT1):
+        obj_extra_set(obj, ExtraFlag.SLOTS_FILLED, True)
+    elif not obj_extra_flagged(obj, ExtraFlag.SLOT_ONE):
+        obj_extra_set(obj, ExtraFlag.SLOT_ONE, True)
     else:
-        obj_extra_set(obj, extra_flag.slots_filled, True)
+        obj_extra_set(obj, ExtraFlag.SLOTS_FILLED, True)
 
     # Raise the stat where the equipment already has it, or add it in the first empty place
     if same is not None:
@@ -316,7 +316,7 @@ def do_arena(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         return
     if str_eq_nocase(arg, "stop"):
         send_to_char(g, ch, "You stop viewing what's going on in the arena.\r\n")
-        char_prf_set(g, ch, pref_flag.arenawatch, False)
+        char_prf_set(g, ch, PrefFlag.ARENAWATCH, False)
         char_set_arenawatch(ch, -1)
         return
     if char_get_in_room(ch) != room_vnum(17875):
@@ -324,7 +324,7 @@ def do_arena(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         return
 
     if str_eq_nocase(arg, "look"):
-        if not char_prf_flagged(g, ch, pref_flag.arenawatch):
+        if not char_prf_flagged(g, ch, PrefFlag.ARENAWATCH):
             send_to_char(g, ch, "You are not even watching anyone in the arena.\r\n")
             return
         if arena_watch(g, ch) is not None:
@@ -375,7 +375,7 @@ def do_arena(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         act_target(act_to.actor),
     )
     act(g, "@C$n@w starts watching the action in the arena.@n", True, ch, None, None, act_target(act_to.room))
-    char_prf_set(g, ch, pref_flag.arenawatch, True)
+    char_prf_set(g, ch, PrefFlag.ARENAWATCH, True)
     char_set_arenawatch(ch, num)
 
 

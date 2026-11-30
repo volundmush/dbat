@@ -34,8 +34,8 @@ from dbat.consts import (
     SKILL_KIBLAST,
     SKILL_SHOGEKIHA,
     SKILL_STYLE,
+    AffFlag,
     act_to,
-    aff_flag,
 )
 from dbat.entities.accessors import (
     char_get_barrier,
@@ -247,7 +247,7 @@ def kiblast_knockout(s: ki_shot) -> None:
         and s.pl_before > getCurPL(g, vict)
         and (s.pl_before - getCurPL(g, vict) > (getEffMaxPL(g, vict)) * 0.025)
     ):
-        if not char_aff_flagged(vict, aff_flag.knocked) and not char_aff_flagged(vict, aff_flag.sanctuary):
+        if not char_aff_flagged(vict, AffFlag.KNOCKED) and not char_aff_flagged(vict, AffFlag.SANCTUARY):
             act(g, "@C$N@W is knocked out!@n", True, s.ch, None, vict, act_target(act_to.actor))
             act(g, "@WYou are knocked out!@n", True, s.ch, None, vict, act_target(act_to.vict))
             act(g, "@C$N@W is knocked out!@n", True, s.ch, None, vict, act_target(act_to.notvict))

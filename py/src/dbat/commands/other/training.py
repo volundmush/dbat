@@ -43,11 +43,11 @@ from dbat.consts import (
     SKILL_POTENTIAL,
     SKILL_SELFD,
     SKILL_TELEPATHY,
+    AffFlag,
+    FindFlag,
+    PlayerFlag,
+    RoomFlag,
     act_to,
-    aff_flag,
-    find_flag,
-    player_flag,
-    room_flag,
 )
 from dbat.db.etc.time_file import save_mud_time
 from dbat.db.etc.toplist import topWrite
@@ -443,7 +443,7 @@ def do_train(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     plus = (plus + 75) * 2
     if _in_rooms(ch, 19800, 19899):
         plus = plus * 4
-    if room_flagged(g, char_get_in_room(ch), room_flag.hbtc):
+    if room_flagged(g, char_get_in_room(ch), RoomFlag.HBTC):
         plus = plus * 3
     if char_get_bonuses(ch, BONUS_HARDWORKER):
         plus = int(plus + plus * 0.25)
@@ -491,7 +491,7 @@ def do_potential(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
             g, ch, "Who's potential do you want to release?\r\nPotential Releases: {:d}\r\n", char_get_boosts(ch)
         )
         return
-    vict = find_char(g, ch, search_target(arg), find_flag.char_room, "That target isn't here.\r\n")
+    vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
     if reject(vict, g, ch):
         return
     refusal = ""
@@ -501,7 +501,7 @@ def do_potential(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
         refusal = "You can't release your own potential.\r\n"
     elif char_get_boosts(ch) == 0:
         refusal = "You have no potential releases to perform.\r\n"
-    elif char_plr_flagged(vict, player_flag.pr):
+    elif char_plr_flagged(vict, PlayerFlag.PR):
         refusal = "Their potential has already been released\r\n"
     elif char_is_android(vict):
         refusal = "They are a machine and have no potential to release.\r\n"
@@ -513,7 +513,7 @@ def do_potential(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
         send_to_char(g, ch, refusal)
         return
     boost = char_get_skill(ch, SKILL_POTENTIAL) // 2
-    char_plr_set(vict, player_flag.pr, True)
+    char_plr_set(vict, PlayerFlag.PR, True)
     gainBasePL(vict, getBasePL(vict) // 100 * boost, False)
     if char_is_halfbreed(vict):
         gainBaseKI(vict, getBaseKI(vict) // 100 * boost, False)
@@ -664,17 +664,17 @@ def _place_bonus(g: GameWorld, ch: char_data, bonus: int, workout_least: int) ->
     The least one gains is 1, 15 in the time chamber, and in a workout room 12 or 6 when the bonus is no more than
     workout_least."""
     room = char_get_in_room(ch)
-    if room_flagged(g, room, room_flag.hbtc):
+    if room_flagged(g, room, RoomFlag.HBTC):
         send_to_char(g, ch, "@rThis place feels like it operates on a different time frame, it feels great...@n\r\n")
         bonus = bonus * 10
-    elif room_flagged(g, room, room_flag.workout):
+    elif room_flagged(g, room, RoomFlag.WORKOUT):
         bonus = bonus * (10 if _in_rooms(ch, 19100, 19199) else 5)
     elif _in_rooms(ch, 19800, 19899):
         send_to_char(g, ch, "@rThis place feels like... Magic.@n\r\n")
         bonus = bonus * 20
     if bonus <= 0:
-        bonus = 15 if room_flagged(g, room, room_flag.hbtc) else 1
-    if bonus <= workout_least and room_flagged(g, room, room_flag.workout):
+        bonus = 15 if room_flagged(g, room, RoomFlag.HBTC) else 1
+    if bonus <= workout_least and room_flagged(g, room, RoomFlag.WORKOUT):
         bonus = 12 if _in_rooms(ch, 19100, 19199) else 6
     return bonus
 
@@ -711,13 +711,13 @@ def _fit_to_exercise(g: GameWorld, ch: char_data, cost: int, limb: int, what: st
     if getCurST(g, ch) < cost:
         send_to_char(g, ch, "You are too tired!\r\n")
         return False
-    if char_plr_flagged(ch, player_flag.spar):
+    if char_plr_flagged(ch, PlayerFlag.SPAR):
         send_to_char(g, ch, "You shouldn't be sparring if you want to work out, it could be dangerous.\r\n")
         return False
     if char_get_fighting(g, ch):
         send_to_char(g, ch, "You are fighting you moron!\r\n")
         return False
-    if char_aff_flagged(ch, aff_flag.flying):
+    if char_aff_flagged(ch, AffFlag.FLYING):
         send_to_char(g, ch, "You can't do {}s in midair!\r\n", what)
         return False
     return True
@@ -728,13 +728,13 @@ def do_situp(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if char_is_npc(ch):
         send_to_char(g, ch, "You are a mob fool!\r\n")
         return
-    if room_flagged(g, char_get_in_room(ch), room_flag.hell):
+    if room_flagged(g, char_get_in_room(ch), RoomFlag.HELL):
         send_to_char(g, ch, "The fire makes it too hot!\r\n")
         return
     if char_get_drag(g, ch):
         send_to_char(g, ch, "You are dragging someone!\r\n")
         return
-    if char_plr_flagged(ch, player_flag.fishing):
+    if char_plr_flagged(ch, PlayerFlag.FISHING):
         send_to_char(g, ch, "Stop fishing first.\r\n")
         return
     if char_get_carrying(g, ch):
@@ -769,7 +769,7 @@ def do_pushup(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     if char_is_npc(ch):
         send_to_char(g, ch, "You are a mob fool!\r\n")
         return
-    if char_plr_flagged(ch, player_flag.fishing):
+    if char_plr_flagged(ch, PlayerFlag.FISHING):
         send_to_char(g, ch, "Stop fishing first.\r\n")
         return
     if char_get_drag(g, ch):
@@ -854,9 +854,9 @@ def _break_mind_link(g: GameWorld, ch: char_data) -> None:
         )
         act(g, "$n closes their eyes for a few seconds.", False, ch, None, linked, act_target(act_to.room))
         send_to_char(g, linked, "@rYour mind linked target manages to push you out!@n\r\n")
-        if char_get_aff_abils_intel(linked) < axion_dice(g, -10) and not char_aff_flagged(linked, aff_flag.shocked):
+        if char_get_aff_abils_intel(linked) < axion_dice(g, -10) and not char_aff_flagged(linked, AffFlag.SHOCKED):
             send_to_char(g, linked, "Your mind is shocked by the flood of mental energy that pushed it out!@n\r\n")
-            char_aff_set(linked, aff_flag.shocked, False)  # quirk: they aren't, though
+            char_aff_set(linked, AffFlag.SHOCKED, False)  # quirk: they aren't, though
         char_set_linker(linked, False)
         char_set_mindlink(linked, None)
         char_set_mindlink(ch, None)
@@ -890,10 +890,10 @@ def do_meditate(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
     if char_is_npc(ch):
         send_to_char(g, ch, "You are a mob fool!\r\n")
         return
-    if room_flagged(g, char_get_in_room(ch), room_flag.hell):
+    if room_flagged(g, char_get_in_room(ch), RoomFlag.HELL):
         send_to_char(g, ch, "The fire makes it too hot!\r\n")
         return
-    if char_plr_flagged(ch, player_flag.fishing):
+    if char_plr_flagged(ch, PlayerFlag.FISHING):
         send_to_char(g, ch, "Stop fishing first.\r\n")
         return
     if _gains_nothing(ch):
@@ -905,7 +905,7 @@ def do_meditate(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
     if char_get_drag(g, ch):
         send_to_char(g, ch, "You are dragging someone!\r\n")
         return
-    if char_plr_flagged(ch, player_flag.spar):
+    if char_plr_flagged(ch, PlayerFlag.SPAR):
         send_to_char(g, ch, "You shouldn't be sparring if you want to work out, it could be dangerous.\r\n")
         return
     if char_get_fighting(g, ch):
@@ -1026,7 +1026,7 @@ def _absorbed_gain(g: GameWorld, ch: char_data, leader: char_data, what: str, ne
         gain *= 4
     send_to_char(g, ch, "@gYou gain +@G{:d}@g permanent {}!@n\r\n", gain, what)
     if (not needs_master or char_get_master(g, ch) is not None) and group_bonus(g, ch, 2) == 7:
-        if char_plr_flagged(leader, player_flag.sensem):
+        if char_plr_flagged(leader, PlayerFlag.SENSEM):
             gbonus = int(gain * 0.15)
             gain += gbonus
             send_to_char(
@@ -1197,12 +1197,12 @@ def _goop_regenerated(g: GameWorld, ch: char_data) -> None:
             None,
             act_target(act_to.room),
         )
-    char_plr_set(ch, player_flag.goop, False)
+    char_plr_set(ch, PlayerFlag.GOOP, False)
 
 
 def _goop(g: GameWorld, ch: char_data) -> None:
     """Regenerating from goop, a stage every so many ticks (the timer counts down for everyone)."""
-    goop = char_plr_flagged(ch, player_flag.goop)
+    goop = char_plr_flagged(ch, PlayerFlag.GOOP)
     stage = _GOOP_STAGES.get(char_get_gooptime(ch)) if goop else None
     if stage is not None:
         bio_ch, bio_room, other_ch, other_room = stage
@@ -1241,7 +1241,7 @@ def _player_tick(g: GameWorld, ch: char_data, cash: bool) -> None:
     if rand_number(g, 1, 15) >= 14:
         ash_burn(g, ch)
     forty_lf = int(getMaxLF(g, ch) * 0.4)
-    if char_aff_flagged(ch, aff_flag.curse) and getCurLF(g, ch) > forty_lf:
+    if char_aff_flagged(ch, AffFlag.CURSE) and getCurLF(g, ch) > forty_lf:
         decCurLFPercent(g, ch, 0.01, 0)
         demon_refill_lf(g, ch, int(getMaxLF(g, ch) * 0.01))
         if getCurLF(g, ch) < forty_lf:
@@ -1270,24 +1270,24 @@ def _player_tick(g: GameWorld, ch: char_data, cash: bool) -> None:
     if defending is not None and char_get_in_room(ch) != char_get_in_room(defending):
         char_set_defender(defending, None)
         char_set_defending(ch, None)
-    if char_plr_flagged(ch, player_flag.transmission):
-        char_plr_set(ch, player_flag.transmission, False)
-    if char_get_fighting(g, ch) is None and char_aff_flagged(ch, aff_flag.position):
-        char_aff_set(ch, aff_flag.position, False)
+    if char_plr_flagged(ch, PlayerFlag.TRANSMISSION):
+        char_plr_set(ch, PlayerFlag.TRANSMISSION, False)
+    if char_get_fighting(g, ch) is None and char_aff_flagged(ch, AffFlag.POSITION):
+        char_aff_set(ch, AffFlag.POSITION, False)
     chair = char_get_sits(g, ch)
     if chair is not None and char_get_in_room(ch) != obj_get_in_room(chair):
         obj_set_sitting(chair, None)
         char_set_sits(ch, None)
     if char_get_ping(ch) >= 1:
         char_set_ping(ch, char_get_ping(ch) - 1)
-        if char_plr_flagged(ch, player_flag.piloting) and char_get_ping(ch) == 0:
+        if char_plr_flagged(ch, PlayerFlag.PILOTING) and char_get_ping(ch) == 0:
             send_to_char(g, ch, "Your radar is ready to calculate the direction of another destination.\r\n")
     if char_get_admlevel(ch) < 1 and g.TOPCOUNTDOWN <= 0 and char_get_level(ch) > 0:
         topWrite(g, ch)
-    if char_plr_flagged(ch, player_flag.selfd) and not char_plr_flagged(ch, player_flag.selfd2):
+    if char_plr_flagged(ch, PlayerFlag.SELFD) and not char_plr_flagged(ch, PlayerFlag.SELFD2):
         if rand_number(g, 4, 100) < char_get_skill(ch, SKILL_SELFD):
             send_to_char(g, ch, "You feel you are ready to self destruct!\r\n")
-            char_plr_set(ch, player_flag.selfd2, True)
+            char_plr_set(ch, PlayerFlag.SELFD2, True)
     if char_get_fighting(g, ch) is None and char_get_combo(ch) > -1:
         char_set_combo(ch, -1)
         char_set_combhits(ch, 0)

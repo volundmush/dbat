@@ -20,11 +20,11 @@ from dbat.consts import (
     NUM_HIST,
     SCMD_SOCIALS,
     SCMD_WIZHELP,
-    admin_flag,
-    find_flag,
+    AdminFlag,
+    FindFlag,
+    PrefFlag,
     history_types,
     month_name,
-    pref_flag,
     weekdays,
 )
 from dbat.db.disabled import check_disabled
@@ -111,7 +111,7 @@ def do_weather(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
             _SKY_LOOK[w.sky],
             "you feel a warm wind from south" if w.change >= 0 else "your foot tells you bad weather is due",
         )
-        if char_adm_flagged(ch, admin_flag.knowweather):
+        if char_adm_flagged(ch, AdminFlag.KNOWWEATHER):
             send_to_char(
                 g,
                 ch,
@@ -248,7 +248,7 @@ def do_color(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if tp == -1:
         send_to_char(g, ch, "Usage: color [ off | on ]\r\n")
         return
-    char_prf_set(g, ch, pref_flag.color, tp == C_ON)
+    char_prf_set(g, ch, PrefFlag.COLOR, tp == C_ON)
     send_to_char(g, ch, "Your color is now @o{}@n.\r\n", _CTYPES[tp])
 
 
@@ -265,7 +265,7 @@ def do_toggle(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     if char_is_npc(ch):
         return
 
-    def on(flag: pref_flag) -> bool:
+    def on(flag: PrefFlag) -> bool:
         return char_prf_flagged(g, ch, flag)
 
     wimp = (
@@ -277,51 +277,51 @@ def do_toggle(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
             g,
             ch,
             "      Buildwalk: {:<3}    Clear Screen in OLC: {:<3}\r\n",
-            _onoff(on(pref_flag.buildwalk)),
-            _onoff(on(pref_flag.cls)),
+            _onoff(on(PrefFlag.BUILDWALK)),
+            _onoff(on(PrefFlag.CLS)),
         )
         send_to_char(
             g,
             ch,
             "      No Hassle: {:<3}          Holylight: {:<3}         Room Flags: {:<3}\r\n",
-            _onoff(on(pref_flag.nohassle)),
-            _onoff(on(pref_flag.holylight)),
-            _onoff(on(pref_flag.roomflags)),
+            _onoff(on(PrefFlag.NOHASSLE)),
+            _onoff(on(PrefFlag.HOLYLIGHT)),
+            _onoff(on(PrefFlag.ROOMFLAGS)),
         )
 
     send_to_char(
         g,
         ch,
         "Hit Pnt Display: {:<3}         Brief Mode: {:<3}     Summon Protect: {:<3}\r\n   Move Display: {:<3}       Compact Mode: {:<3}           On Quest: {:<3}\r\n    Exp Display: {:<3}             NoTell: {:<3}       Repeat Comm.: {:<3}\r\n     Ki Display: {:<3}               Deaf: {:<3}         Wimp Level: {:<3}\r\n Gossip Channel: {:<3}    Auction Channel: {:<3}      Grats Channel: {:<3}\r\n      Auto Loot: {:<3}          Auto Gold: {:<3}        Color Level: {}\r\n     Auto Split: {:<3}           Auto Sac: {:<3}           Auto Mem: {:<3}\r\n     View Order: {:<3}        Auto Assist: {:<3}     Auto Show Exit: {:<3}\r\n    TNL Display: {:<3}    ",
-        _onoff(on(pref_flag.disphp)),
-        _onoff(on(pref_flag.brief)),
-        _onoff(not on(pref_flag.summonable)),
-        _onoff(on(pref_flag.dispmove)),
-        _onoff(on(pref_flag.compact)),
-        _yesno(on(pref_flag.quest)),
-        _onoff(on(pref_flag.dispexp)),
-        _onoff(on(pref_flag.notell)),
-        _yesno(not on(pref_flag.norepeat)),
-        _onoff(on(pref_flag.dispki)),
-        _yesno(on(pref_flag.deaf)),
+        _onoff(on(PrefFlag.DISPHP)),
+        _onoff(on(PrefFlag.BRIEF)),
+        _onoff(not on(PrefFlag.SUMMONABLE)),
+        _onoff(on(PrefFlag.DISPMOVE)),
+        _onoff(on(PrefFlag.COMPACT)),
+        _yesno(on(PrefFlag.QUEST)),
+        _onoff(on(PrefFlag.DISPEXP)),
+        _onoff(on(PrefFlag.NOTELL)),
+        _yesno(not on(PrefFlag.NOREPEAT)),
+        _onoff(on(PrefFlag.DISPKI)),
+        _yesno(on(PrefFlag.DEAF)),
         wimp,
-        _onoff(not on(pref_flag.nogoss)),
-        _onoff(not on(pref_flag.noauct)),
-        _onoff(not on(pref_flag.nogratz)),
-        _onoff(on(pref_flag.autoloot)),
-        _onoff(on(pref_flag.autogold)),
+        _onoff(not on(PrefFlag.NOGOSS)),
+        _onoff(not on(PrefFlag.NOAUCT)),
+        _onoff(not on(PrefFlag.NOGRATZ)),
+        _onoff(on(PrefFlag.AUTOLOOT)),
+        _onoff(on(PrefFlag.AUTOGOLD)),
         _CTYPES[COLOR_LEV(g, ch)],
-        _onoff(on(pref_flag.autosplit)),
-        _onoff(on(pref_flag.autosac)),
-        _onoff(on(pref_flag.automem)),
-        _onoff(on(pref_flag.vieworder)),
-        _onoff(on(pref_flag.autoassist)),
-        _onoff(on(pref_flag.autoexit)),
-        _onoff(on(pref_flag.disptnl)),
+        _onoff(on(PrefFlag.AUTOSPLIT)),
+        _onoff(on(PrefFlag.AUTOSAC)),
+        _onoff(on(PrefFlag.AUTOMEM)),
+        _onoff(on(PrefFlag.VIEWORDER)),
+        _onoff(on(PrefFlag.AUTOASSIST)),
+        _onoff(on(PrefFlag.AUTOEXIT)),
+        _onoff(on(PrefFlag.DISPTNL)),
     )
 
     if g.config_info.play.enable_compression:
-        send_to_char(g, ch, "    Compression: {:<3}\r\n", _onoff(not on(pref_flag.nocompress)))
+        send_to_char(g, ch, "    Compression: {:<3}\r\n", _onoff(not on(PrefFlag.NOCOMPRESS)))
 
 
 def sort_commands(g: GameWorld) -> None:
@@ -339,7 +339,7 @@ def do_commands(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
     vict = ch
 
     if arg:
-        who = find_char(g, ch, search_target(arg), find_flag.char_world, "Who is that?\r\n")
+        who = find_char(g, ch, search_target(arg), FindFlag.CHAR_WORLD, "Who is that?\r\n")
         if not isinstance(who, Rejected) and char_is_npc(who):
             who = Rejected("Who is that?\r\n")
         if reject(who, g, ch):

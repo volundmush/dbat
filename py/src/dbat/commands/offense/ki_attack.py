@@ -20,9 +20,9 @@ from dbat.consts import (
     VAL_WEAPON_DAMTYPE,
     WEAR_WIELD1,
     WEAR_WIELD2,
+    AffFlag,
+    MobFlag,
     act_to,
-    aff_flag,
-    mob_flag,
 )
 from dbat.entities.accessors import (
     char_get_bonuses,
@@ -370,7 +370,7 @@ def _shoot_once(s: ki_shot, prob: int, perc: int, pry: int, blk: int, dge: int, 
         if (
             atk.parry.to_char
             and pry > rand_number(g, 1, 140)
-            and (not char_is_npc(vict) or not char_mob_flagged(vict, mob_flag.dummy))
+            and (not char_is_npc(vict) or not char_mob_flagged(vict, MobFlag.DUMMY))
         ):
             ki_act(s, atk.parry)
             if atk.on_parry is not None:
@@ -482,7 +482,7 @@ def _at_victim(s: ki_shot) -> None:
             prob -= prob // 5
         elif (
             atk.shots > 1
-            and (char_aff_flagged(vict, aff_flag.spirit) or getCurPL(g, vict) <= 0)
+            and (char_aff_flagged(vict, AffFlag.SPIRIT) or getCurPL(g, vict) <= 0)
             and not char_is_npc(vict)
         ):
             return

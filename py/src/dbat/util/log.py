@@ -42,7 +42,7 @@ def mud_log(text: str, *args: Formattable) -> None:
 
 def mudlog(g: object, type_: int, level: int, file: bool, text: str, *args: Formattable) -> None:
     """mud_log() if file, and the text to the immortals playing at level or above whose log setting takes type_."""
-    from dbat.consts import ADMLVL_IMMORT, CON_PLAYING, player_flag, pref_flag
+    from dbat.consts import ADMLVL_IMMORT, CON_PLAYING, PlayerFlag, PrefFlag
     from dbat.entities.character_utils import send_to_char
     from dbat.structs import GameWorld
 
@@ -57,9 +57,9 @@ def mudlog(g: object, type_: int, level: int, file: bool, text: str, *args: Form
         if i.connected != CON_PLAYING or ch is None or ch.player_specials is None:  # switch
             continue
         ps = ch.player_specials
-        if ch.admlevel < level or ps.player_flags.test(player_flag.writing):
+        if ch.admlevel < level or PlayerFlag.WRITING in ps.player_flags:
             continue
-        if type_ > (1 if ps.pref.test(pref_flag.log1) else 0) + (2 if ps.pref.test(pref_flag.log2) else 0):
+        if type_ > (1 if PrefFlag.LOG1 in ps.pref else 0) + (2 if PrefFlag.LOG2 in ps.pref else 0):
             continue
         send_to_char(g, ch, "@g[ {} ]\r\n@n", text)
 
