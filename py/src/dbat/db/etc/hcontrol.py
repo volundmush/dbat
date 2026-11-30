@@ -29,7 +29,6 @@ from dbat.io.load_error import load_error
 from dbat.io.reader import fields, text_reader
 from dbat.io.writer import text_writer
 from dbat.structs import GameWorld, house_control_file, house_control_rec
-from dbat.util.cint import int32
 from dbat.vnum import raw_or_none, room_vnum, vnum_or_none
 
 __all__ = ["House_save_control", "house_flags_from_number", "house_flags_number", "read_house_control"]
@@ -129,12 +128,12 @@ def _write_spares(h: house_control_rec, out: text_writer, tag: str) -> None:
 house_fields = (
     _house_field(
         "Atrium",
-        lambda h, f: _set(h, "atrium", f, lambda n: vnum_or_none(room_vnum, int32(n))),  # -1 is none
+        lambda h, f: _set(h, "atrium", f, lambda n: vnum_or_none(room_vnum, n)),  # -1 is none
         lambda h, o, t: _write_number(o, t, raw_or_none(h.atrium)),
     ),
     _house_field("Exit", lambda h, f: _set(h, "exit_num", f, _long), lambda h, o, t: _write_number(o, t, h.exit_num)),
     _house_field("Built", lambda h, f: _set(h, "built_on", f, _long), lambda h, o, t: _write_number(o, t, h.built_on)),
-    _house_field("Mode", lambda h, f: _set(h, "mode", f, int32), lambda h, o, t: _write_number(o, t, h.mode)),
+    _house_field("Mode", lambda h, f: _set(h, "mode", f, _long), lambda h, o, t: _write_number(o, t, h.mode)),
     _house_field("Owner", lambda h, f: _set(h, "owner", f, _long), lambda h, o, t: _write_number(o, t, h.owner)),
     _house_field(
         "Paid", lambda h, f: _set(h, "last_payment", f, _long), lambda h, o, t: _write_number(o, t, h.last_payment)

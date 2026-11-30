@@ -58,7 +58,6 @@ from dbat.net.nanny import enter_player_game
 from dbat.net.output import write_to_descriptor, write_to_output
 from dbat.olc.genolc import save_all
 from dbat.structs import GameWorld, char_data, descriptor_data, player_special_data, room_vnum
-from dbat.util.cint import int64
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import until_nul
@@ -152,7 +151,7 @@ def _copyover_recover_player(g: GameWorld, sock: int, name: str, host: str, load
     d.connected = CON_PLAYING
     look_at_room(g, char_get_in_room(ch), ch, 0)
     if char_aff_flagged(ch, aff_flag.hayasa):
-        char_set_speedboost(ch, int64(int(char_get_speedcalc(g, ch) * 0.5)))
+        char_set_speedboost(ch, int(char_get_speedcalc(g, ch) * 0.5))
 
 
 def _marked_restriction(rest: str) -> int | None:

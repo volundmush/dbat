@@ -259,7 +259,7 @@ from dbat.structs import GameWorld, char_data, flag_set, id_list, obj_data, obj_
 from dbat.systems.class_ import advance_level, level_exp
 from dbat.systems.fight import death_cry, die, group_gain, mutant_limb_regen, solo_gain, stop_fighting, update_pos
 from dbat.util.cfloat import long_double_times
-from dbat.util.cint import int32, int64, nn
+from dbat.util.cint import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import log_death_trap, mud_log, mudlog
 from dbat.util.rng import axion_dice, rand_number
@@ -330,9 +330,9 @@ def timed_dt(g: GameWorld, ch: char_data | None) -> None:
             extract_char(g, vict)
 
 
-def _mind_read(g: GameWorld, ch: char_data, gain: int, wide: bool) -> tuple[int, int]:
+def _mind_read(g: GameWorld, ch: char_data, gain: int) -> tuple[int, int]:
     """Some of ch's gain taken by whoever reads ch's mind, if their levels are near enough: the gain left, and the
-    amount read (0 for none). The read is held to an int at under level 100, as the C++ holds it."""
+    amount read (0 for none)."""
     from dbat.net.messages import act, act_target
 
     reader = nn(char_get_mindlink(g, ch))
@@ -340,7 +340,7 @@ def _mind_read(g: GameWorld, ch: char_data, gain: int, wide: bool) -> tuple[int,
         send_to_char(g, reader, "The level difference between the two of you is too great to gain from mind read.\r\n")
         return gain, 0
     act(g, "@GYou've absorbed some new experiences from @W$n@G!@n", False, ch, None, reader, act_target(act_to.vict))
-    read = int(gain * 0.12) if wide else int32(int(gain * 0.12))
+    read = int(gain * 0.12)
     gain -= read
     given = read if read != 0 else 1
     gain_exp(g, reader, given)
@@ -390,7 +390,7 @@ def gain_exp(g: GameWorld, ch: char_data, gain: int) -> None:
             send_to_char(g, ch, "@D[@BBooster EXP@W: @G+{}@D]\r\n", add_commas(spar))
         if char_get_level(ch) < 100:
             if char_get_mindlink(g, ch) is not None and gain > 0 and not char_get_linker(ch):
-                gain, _ = _mind_read(g, ch, gain, False)
+                gain, _ = _mind_read(g, ch, gain)
             difff = level_exp(ch, char_get_level(ch) + 1) * 5
             if (
                 char_get_level(ch) <= 90
@@ -411,7 +411,7 @@ def gain_exp(g: GameWorld, ch: char_data, gain: int) -> None:
             if char_is_android(ch):
                 diff = int(diff * 1.2)
             if char_get_mindlink(g, ch) is not None and gain > 0 and not char_get_linker(ch):
-                gain, read = _mind_read(g, ch, gain, True)
+                gain, read = _mind_read(g, ch, gain)
                 diff = int(diff - read * 0.15)
             if rand_number(g, 1, 5) >= 2:
                 gainBasePL(ch, int(diff * 0.8) if char_is_human(ch) else diff, False)
@@ -520,12 +520,12 @@ sick_fail = 2
 
 def _plus(gain: int, x: float) -> int:
     """gain += x, with x a double: worked out in doubles, then truncated back into the int64."""
-    return int64(int(gain + x))
+    return int(gain + x)
 
 
 def _times(gain: int, x: float) -> int:
     """gain = gain * x, with x a double."""
-    return int64(int(gain * x))
+    return int(gain * x)
 
 
 def _barrier_shed(g: GameWorld, ch: char_data) -> None:
@@ -537,7 +537,7 @@ def _barrier_shed(g: GameWorld, ch: char_data) -> None:
     barrier = char_get_skill(ch, SKILL_BARRIER)
     concentrate = char_get_skill(ch, SKILL_CONCENTRATION)
     rate = next((r for least, r in _BARRIER_RATES if barrier >= least), 0.3)
-    loss = int64(int(long_double_times(char_get_barrier(ch), rate)))
+    loss = int(long_double_times(char_get_barrier(ch), rate))
     recharge = 0
     if concentrate >= chance:
         recharge = _times(loss, 0.5)
@@ -1392,7 +1392,7 @@ def _poison(g: GameWorld, i: char_data) -> None:
     if getCurPL(g, i) - getEffMaxPL(g, i) * cost > 0:
         send_to_char(g, i, "You puke as the poison burns through your blood.\r\n")
         act(g, "$n shivers and then pukes.", True, i, None, None, act_target(act_to.room))
-        decCurHealth(g, i, int64(int(getEffMaxPL(g, i) * cost)), 0)
+        decCurHealth(g, i, int(getEffMaxPL(g, i) * cost), 0)
         return
     send_to_char(g, i, "The poison claims your life!\r\n")
     act(g, "$n pukes up blood and falls down dead!", True, i, None, None, act_target(act_to.room))
@@ -1472,7 +1472,7 @@ def _point_update_characters(g: GameWorld) -> None:
         max_ki = getMaxKI(g, i)
         if (float(getCurKI(g, i)) >= max_ki * 0.5 and float(char_get_charge(i)) < max_ki * 0.1
                 and char_get_preference(i) == PREFERENCE_KI and not char_plr_flagged(i, player_flag.auralight)):  # fmt: skip
-            char_set_charge(i, int64(int(max_ki * 0.1)))
+            char_set_charge(i, int(max_ki * 0.1))
         if not char_is_npc(i):
             _update_char_objects(g, i)
             if char_get_admlevel(i) < g.config_info.play.idle_max_level:
@@ -1553,10 +1553,10 @@ def _glacial_wall(g: GameWorld, j: obj_data) -> bool:
         )
         room_set_geffect(g, where, room_get_geffect(g, where) - 1)
         if _melt(obj_get_weight(j), 0.025) > 0:
-            obj_set_weight(j, int64(int(_melt(obj_get_weight(j), 0.025))))
+            obj_set_weight(j, int(_melt(obj_get_weight(j), 0.025)))
             return False
     elif _melt(obj_get_weight(j), 0.025) > 0:
-        obj_set_weight(j, int64(int(_melt(obj_get_weight(j), 0.025))))
+        obj_set_weight(j, int(_melt(obj_get_weight(j), 0.025)))
         send_to_room(
             g,
             where,
@@ -1580,7 +1580,7 @@ def _ice(g: GameWorld, j: obj_data) -> bool:
         return False
     carrier = obj_get_carried_by(j)
     if carrier is not None and obj_get_in_obj(j) is None:
-        melt = int32(int(5 + obj_get_weight(j) * 0.02))
+        melt = int(5 + obj_get_weight(j) * 0.02)
         if _melt(obj_get_weight(j), 0.02) > 0:
             obj_set_weight(j, obj_get_weight(j) - melt)
             send_to_char(g, carrier, "{} @wmelts a little.\r\n", obj_get_short_description(j))
@@ -1591,7 +1591,7 @@ def _ice(g: GameWorld, j: obj_data) -> bool:
         return True
     if obj_get_in_room(j) is not None:
         if _melt(obj_get_weight(j), 0.02) > 0:
-            obj_set_weight(j, int64(int(_melt(obj_get_weight(j), 0.02))))
+            obj_set_weight(j, int(_melt(obj_get_weight(j), 0.02)))
             send_to_room(g, obj_get_in_room(j), str_format("{} @wmelts a little.\r\n", obj_get_short_description(j)))
             return False
         send_to_room(g, obj_get_in_room(j), str_format("{} @wmelts completely away.\r\n", obj_get_short_description(j)))

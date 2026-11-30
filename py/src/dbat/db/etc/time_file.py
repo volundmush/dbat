@@ -13,7 +13,6 @@ from dbat.io.reader import fields, text_reader
 from dbat.io.writer import text_writer
 from dbat.structs import GameWorld, time_info_data
 from dbat.systems.time import mud_time_to_secs
-from dbat.util.cint import int32
 from dbat.util.log import mud_log
 from dbat.vnum import raw_or_none, room_vnum, vnum_or_none
 
@@ -61,7 +60,7 @@ def read_time_file(g: GameWorld, beginning: int) -> int:
     f = fields(reader.text)
     for name, kind in _FIELDS:
         before = f.count
-        n = f.number64(0) if kind in ("begin", "time") else int32(f.number(0))
+        n = f.number64(0) if kind in ("begin", "time") else f.number(0)
         if f.count == before:
             continue  # unread: as it was (and every read after this fails too)
         match kind:

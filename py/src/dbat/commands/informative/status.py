@@ -203,7 +203,6 @@ from dbat.systems.races import calc_soft_cap, get_size
 from dbat.systems.search import search_target
 from dbat.systems.spell_parser import skill_name
 from dbat.util.args import take_arg
-from dbat.util.cint import int32
 from dbat.util.formatting import str_format
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import AN, add_commas, parse_int, str_eq_nocase, until_nul
@@ -595,11 +594,11 @@ def do_score(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
             g,
             ch,
             "\n     @D<@wPlayed@D: @yYears @D(@W{:>2d}@D) @yWeeks @D(@W{:>2d}@D) @yDays @D(@W{:>2d}@D) @yHours @D(@W{:>2d}@D) @yMinutes @D(@W{:>2d}@D)>@n\n",
-            int32(played) // 31536000,
-            int32(played % 31536000 // 604800),
-            int32(played % 604800 // 86400),
-            int32(played % 86400 // 3600),
-            int32(played % 3600 // 60),
+            played // 31536000,
+            played % 31536000 // 604800,
+            played % 604800 // 86400,
+            played % 86400 // 3600,
+            played % 3600 // 60,
         )
     send_to_char(g, ch, "  @cO@D------------------------------------------------------------------------@cO@n\n")
 

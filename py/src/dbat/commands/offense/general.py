@@ -68,7 +68,7 @@ from dbat.systems.combat import hurt
 from dbat.systems.fight import raw_kill, set_fighting, stop_fighting
 from dbat.systems.search import get_char_vis, search_target
 from dbat.util.args import take_arg
-from dbat.util.cint import int32, nn
+from dbat.util.cint import nn
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas, parse_int, search_block, str_eq_nocase
@@ -293,7 +293,7 @@ def do_rescue(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
         mobbonus = 0
 
         if char_is_npc(ch):
-            mobbonus = int32(int(char_get_speedi(g, ch) * 0.2))
+            mobbonus = int(char_get_speedi(g, ch) * 0.2)
         if char_get_speedi(g, ch) + mobbonus < char_get_speedi(g, opponent) and rand_number(g, 1, 3) != 3:
             act(
                 g,

@@ -58,17 +58,17 @@ def large_rand(g: HasRng, from_: int, to: int) -> int:
 
 
 def rand_number(g: HasRng, from_: int, to: int) -> int:
-    """A number from `from_` to `to` (either way round), as an int."""
+    """A number from `from_` to `to` (either way round)."""
     if from_ > to:
         from_, to = to, from_
-    return int32(large_rand(g, from_, to))
+    return large_rand(g, from_, to)
 
 
 def axion_dice(g: HasRng, adjust: int) -> int:
     """Two 60-sided dice plus adjust, at least 2."""
     die1 = rand_number(g, 1, 60)
     die2 = rand_number(g, 1, 60)
-    return max(int32(die1 + die2 + adjust), 2)
+    return max(die1 + die2 + adjust, 2)
 
 
 def dice(g: HasRng, num: int, size: int) -> int:
@@ -77,10 +77,10 @@ def dice(g: HasRng, num: int, size: int) -> int:
         return 0
     total = 0
     for _ in range(num):
-        total = int32(total + rand_number(g, 1, size))
+        total += rand_number(g, 1, size)
     return total
 
 
 def roll_aff_duration(g: HasRng, num: int, add: int) -> int:
     """add plus a number from num / 20 to num / 10."""
-    return int32(add + rand_number(g, num // 20, num // 10))
+    return add + rand_number(g, num // 20, num // 10)

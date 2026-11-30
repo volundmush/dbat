@@ -355,7 +355,6 @@ from dbat.io.writer import text_writer
 from dbat.olc.genolc import flag_letters
 from dbat.structs import GameWorld, affected_type, char_data, obj_data
 from dbat.systems.class_ import birth_age, max_age
-from dbat.util.cint import INT64_MAX, INT64_MIN, int32
 from dbat.util.log import mud_log, mudlog
 from dbat.vnum import raw_or_none, room_vnum, vnum, vnum_or_none, zone_vnum
 
@@ -376,7 +375,7 @@ class pfile_reader:
         self.num = self.num2 = self.num3 = 0
 
     def as_int(self) -> int:
-        return int32(c_atol(self.value))
+        return c_atol(self.value)
 
     def as_llong(self) -> int:
         return c_atoll(self.value)
@@ -690,9 +689,7 @@ PFILE_TAGS: tuple[pfile_tag, ...] = (
         lambda r: char_set_hometown(r.ch, vnum_or_none(room_vnum, r.as_int())),
         lambda w, t: w.unless(t, char_get_hometown(w.ch), PFDEF_HOMETOWN),
     ),
-    pfile_tag(
-        "Id  ", lambda r: char_set_idnum(r.ch, int32(c_atol(r.value))), lambda w, t: w.number(t, char_get_idnum(w.ch))
-    ),
+    pfile_tag("Id  ", lambda r: char_set_idnum(r.ch, c_atol(r.value)), lambda w, t: w.number(t, char_get_idnum(w.ch))),
     pfile_tag(
         "Brth", lambda r: char_set_time_birth(r.ch, r.as_llong()), lambda w, t: w.number(t, char_get_time_birth(w.ch))
     ),
@@ -1374,10 +1371,7 @@ def load_char(g: GameWorld, name: str, ch: char_data) -> int:
         char_set_time_birth(ch, game_now(g) - birth_age(g, ch))
     if not char_get_time_maxage(ch):
         mud_log("No max age for user {}, using standard max age determination", char_get_name(ch))
-        maxage = char_get_time_birth(ch) + max_age(ch)
-        if not INT64_MIN <= maxage <= INT64_MAX:  # ckd_add() overflowed
-            maxage = char_get_time_birth(ch)
-        char_set_time_maxage(ch, maxage)
+        char_set_time_maxage(ch, char_get_time_birth(ch) + max_age(ch))
 
     affect_total(g, ch)
 

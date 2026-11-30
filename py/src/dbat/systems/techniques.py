@@ -46,7 +46,6 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.room_utils import room_contents_slot, room_get_geffect, room_sect, room_set_geffect
 from dbat.structs import GameWorld, char_data, id_list, obj_data, room_vnum
-from dbat.util.cint import int32
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import parse_int
@@ -353,9 +352,9 @@ def tech_handle_android_absorb(g: GameWorld, ch: char_data, vict: char_data) -> 
             vict,
             act_target(act_to.notvict),
         )
-        amot = int32(ch.charge)  # (an int in the C++)
+        amot = ch.charge  # (an int in the C++)
         if char_is_npc(ch):
-            amot = int32(getMaxKI(g, ch) // 20)
+            amot = getMaxKI(g, ch) // 20
         if vict.charge + amot > getMaxKI(g, vict):
             incCurKI(g, vict, getMaxKI(g, vict) - vict.charge, True)
             vict.charge = getMaxKI(g, vict)

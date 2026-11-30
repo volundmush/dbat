@@ -174,16 +174,12 @@ def _trig_wait_event(g: GameWorld, event_obj: object) -> int:
     return 0  # Do not reenqueue
 
 
-_LONG_MAX = (1 << 63) - 1
-MAX_WAIT_PULSES = _LONG_MAX // 4  # as good as forever, and far enough from overflowing once the pulse is added
+MAX_WAIT_PULSES = (2**63 - 1) // 4  # as good as forever: the longest a wait can be
 
 
 def _wait_mul(a: int, b: int) -> int:
-    """a * b, held to MAX_WAIT_PULSES (and as far the other way) instead of overflowing."""
-    product = a * b
-    if not (-(1 << 63) <= product < (1 << 63)) or product > MAX_WAIT_PULSES or product < -MAX_WAIT_PULSES:
-        return -MAX_WAIT_PULSES if (a < 0) != (b < 0) else MAX_WAIT_PULSES
-    return product
+    """a * b, held to MAX_WAIT_PULSES (and as far the other way)."""
+    return max(-MAX_WAIT_PULSES, min(a * b, MAX_WAIT_PULSES))
 
 
 def schedule_wait(g: GameWorld, go: owner_ptr, trig: trig_data, when: int) -> None:

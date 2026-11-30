@@ -217,7 +217,7 @@ from dbat.systems.fight import group_bonus, set_fighting
 from dbat.systems.search import get_obj_in_list_vis, search_target
 from dbat.systems.weather import oozaru_transform
 from dbat.util.args import take_arg
-from dbat.util.cint import int32, int64, nn
+from dbat.util.cint import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.rng import axion_dice, rand_number
@@ -245,27 +245,27 @@ class _trained_stat:
 
 
 def _set_trainstr(p: player_special_data, v: int) -> None:
-    p.trainstr = int32(v)
+    p.trainstr = v
 
 
 def _set_trainspd(p: player_special_data, v: int) -> None:
-    p.trainspd = int32(v)
+    p.trainspd = v
 
 
 def _set_traincon(p: player_special_data, v: int) -> None:
-    p.traincon = int32(v)
+    p.traincon = v
 
 
 def _set_trainint(p: player_special_data, v: int) -> None:
-    p.trainint = int32(v)
+    p.trainint = v
 
 
 def _set_trainwis(p: player_special_data, v: int) -> None:
-    p.trainwis = int32(v)
+    p.trainwis = v
 
 
 def _set_trainagl(p: player_special_data, v: int) -> None:
-    p.trainagl = int32(v)
+    p.trainagl = v
 
 
 _STATS = (
@@ -392,7 +392,7 @@ def do_train(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         total = int(total + total * 0.85)
         mult = next((m for least, m in _SENSEI_MULTS if char_get_level(ch) >= least), None)
         if mult is not None:
-            total = int64(total * mult)
+            total = total * mult
         send_to_char(g, ch, "@G{} begins to instruct you in training technique.@n\r\n", char_sensei_name(ch))
 
     bonus = _training_difficulty(g, ch, total)
@@ -426,13 +426,13 @@ def do_train(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         if getCurKI(g, ch) < cost:
             send_to_char(g, ch, "You do not have enough ki with the current weight worn and gravity!\r\n")
             return
-        plus = int32((total // 20 + getMaxKI(g, ch) // 50) * 100 // getMaxKI(g, ch))
+        plus = (total // 20 + getMaxKI(g, ch) // 50) * 100 // getMaxKI(g, ch)
         decCurKI(g, ch, cost, 0)
     else:
         if getCurST(g, ch) < cost:
             send_to_char(g, ch, "You do not have enough stamina with the current weight worn and gravity!\r\n")
             return
-        plus = int32((total // 20 + getMaxST(g, ch) // 50) * 100 // getMaxST(g, ch))
+        plus = (total // 20 + getMaxST(g, ch) // 50) * 100 // getMaxST(g, ch)
         decCurST(g, ch, cost, 0)
 
     reveal_hiding(g, ch, 0)
@@ -440,11 +440,11 @@ def do_train(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     act(g, to_char, True, ch, None, None, act_target(act_to.actor))
     act(g, to_room, True, ch, None, None, act_target(act_to.room))
 
-    plus = int32((plus + 75) * 2)
+    plus = (plus + 75) * 2
     if _in_rooms(ch, 19800, 19899):
-        plus = int32(plus * 4)
+        plus = plus * 4
     if room_flagged(g, char_get_in_room(ch), room_flag.hbtc):
-        plus = int32(plus * 3)
+        plus = plus * 3
     if char_get_bonuses(ch, BONUS_HARDWORKER):
         plus = int(plus + plus * 0.25)
     if char_get_bonuses(ch, stat.bonus_trait):
@@ -462,7 +462,7 @@ def do_train(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     else:
         gain, feel, wait = _GAINS[bonus - 1]
         stat.set_progress(specials, stat.progress(specials) + gain + plus)
-        send_to_char(g, ch, "You feel {} @D[@G+{:d}@D]@n\r\n", feel, int32(plus + gain))
+        send_to_char(g, ch, "You feel {} @D[@G+{:d}@D]@n\r\n", feel, plus + gain)
         char_set_wait(ch, wait)
 
     if sensei:
@@ -537,23 +537,23 @@ def do_potential(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
 
 
 # Situps, pushups and meditation: in gravity, each costs (stamina, or ki to meditate) and gains (stamina, power level
-# or ki) more the stronger it is. Situps and pushups count in an int (int32), meditation in an int64_t.
+# or ki) more the stronger it is.
 
 # What the stronger gravities add to the cost
 _HEAVY_GRAVITY = {300: 1000000, 400: 2000000, 500: 7500000, 1000: 15000000, 5000: 25000000, 10000: 50000000}
 
 
-def _exercise_cost(ch: char_data, gravity: int, wrap: Callable[[int], int], weight: int = 0) -> int:
-    """What exercising costs in this gravity, with this weight lifted (by the mind), kept to wrap's width."""
+def _exercise_cost(ch: char_data, gravity: int, weight: int = 0) -> int:
+    """What exercising costs in this gravity, with this weight lifted (by the mind)."""
     cost = 1
     if not char_is_bardock(ch) or gravity != 10:
-        cost = wrap(cost + gravity * ((gravity * 2) + char_get_level(ch)))
+        cost = cost + gravity * ((gravity * 2) + char_get_level(ch))
     else:
-        cost = wrap(cost + gravity * char_get_level(ch))
-    cost = wrap(cost + weight * ((gravity + 1) // 5))
-    cost = wrap(cost + _HEAVY_GRAVITY.get(gravity, 0))
+        cost = cost + gravity * char_get_level(ch)
+    cost = cost + weight * ((gravity + 1) // 5)
+    cost = cost + _HEAVY_GRAVITY.get(gravity, 0)
     if cost < weight:
-        cost = wrap(weight)
+        cost = weight
 
     if cost in (1, 0):
         cost = 25
@@ -563,11 +563,11 @@ def _exercise_cost(ch: char_data, gravity: int, wrap: Callable[[int], int], weig
         cost = int(cost + cost * 0.25)
 
     if char_get_relax_count(ch) >= 464:
-        cost = wrap(cost * 50)
+        cost = cost * 50
     elif char_get_relax_count(ch) >= 232:
-        cost = wrap(cost * 15)
+        cost = cost * 15
     elif char_get_relax_count(ch) >= 116:
-        cost = wrap(cost * 4)
+        cost = cost * 4
     return cost
 
 
@@ -647,33 +647,31 @@ _CHALLENGES = (
 )
 
 
-def _challenge(
-    g: GameWorld, ch: char_data, bonus: int, cost: int, most: int, what: str, ellipsis: str, wrap: Callable[[int], int]
-) -> int:
+def _challenge(g: GameWorld, ch: char_data, bonus: int, cost: int, most: int, what: str, ellipsis: str) -> int:
     """bonus, as the challenge makes it. what is "This gravity is" or the like; ellipsis ends the easy ones and the
     just right"""
     row = next((r for r in _CHALLENGES if (cost >= most // r[0] if r[1] else cost < most // r[0])), None)
     if row is None:
         send_to_char(g, ch, "This gravity is just perfect for you{}\r\n", ellipsis)  # quirk: meditating, too
-        return wrap(bonus * 4)
+        return bonus * 4
     _, _, mult, how, has_ellipsis = row
     send_to_char(g, ch, "{} {}{}\r\n", what, how, ellipsis if has_ellipsis else "")
-    return wrap(bonus * mult) if mult > 0 else bonus // -mult
+    return bonus * mult if mult > 0 else bonus // -mult
 
 
-def _place_bonus(g: GameWorld, ch: char_data, bonus: int, workout_least: int, wrap: Callable[[int], int]) -> int:
+def _place_bonus(g: GameWorld, ch: char_data, bonus: int, workout_least: int) -> int:
     """What the place adds: the time chamber, a workout room (better at 19100 to 19199) or 19800 to 19899's magic.
     The least one gains is 1, 15 in the time chamber, and in a workout room 12 or 6 when the bonus is no more than
     workout_least."""
     room = char_get_in_room(ch)
     if room_flagged(g, room, room_flag.hbtc):
         send_to_char(g, ch, "@rThis place feels like it operates on a different time frame, it feels great...@n\r\n")
-        bonus = wrap(bonus * 10)
+        bonus = bonus * 10
     elif room_flagged(g, room, room_flag.workout):
-        bonus = wrap(bonus * (10 if _in_rooms(ch, 19100, 19199) else 5))
+        bonus = bonus * (10 if _in_rooms(ch, 19100, 19199) else 5)
     elif _in_rooms(ch, 19800, 19899):
         send_to_char(g, ch, "@rThis place feels like... Magic.@n\r\n")
-        bonus = wrap(bonus * 20)
+        bonus = bonus * 20
     if bonus <= 0:
         bonus = 15 if room_flagged(g, room, room_flag.hbtc) else 1
     if bonus <= workout_least and room_flagged(g, room, room_flag.workout):
@@ -744,15 +742,15 @@ def do_situp(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         return
 
     gravity = room_get_gravity(g, char_get_in_room(ch))
-    cost = _exercise_cost(ch, gravity, int32)
+    cost = _exercise_cost(ch, gravity)
     if not _fit_to_exercise(g, ch, cost, 1, "situp"):
         return
 
     bonus = _body_workout(g, ch, gravity, "situp")
-    bonus = _challenge(g, ch, bonus, cost, getMaxST(g, ch), "This gravity is", "...", int32)
+    bonus = _challenge(g, ch, bonus, cost, getMaxST(g, ch), "This gravity is", "...")
     if is_soft_cap(ch, 2, 1.0):
         bonus = 0
-    bonus = _place_bonus(g, ch, bonus, 0, int32)  # quirk: 0, so a workout room never lifts the least
+    bonus = _place_bonus(g, ch, bonus, 0)  # quirk: 0, so a workout room never lifts the least
     bonus += char_get_level(ch) // 20
     if char_is_namek(ch):
         bonus -= bonus // 4
@@ -782,15 +780,15 @@ def do_pushup(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
         return
 
     gravity = room_get_gravity(g, char_get_in_room(ch))
-    cost = _exercise_cost(ch, gravity, int32)
+    cost = _exercise_cost(ch, gravity)
     if not _fit_to_exercise(g, ch, cost, 0, "pushup"):
         return
 
     bonus = _body_workout(g, ch, gravity, "pushup")
-    bonus = _challenge(g, ch, bonus, cost, getMaxPLTrans(g, ch), "This gravity is", "....", int32)
+    bonus = _challenge(g, ch, bonus, cost, getMaxPLTrans(g, ch), "This gravity is", "....")
     if is_soft_cap(ch, 0, 1.0):
         bonus = 0
-    bonus = _place_bonus(g, ch, bonus, 1, int32)
+    bonus = _place_bonus(g, ch, bonus, 1)
     bonus += char_get_level(ch) // 20
     if char_is_namek(ch):
         bonus -= bonus // 4
@@ -942,7 +940,7 @@ def do_meditate(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
         weight += char_get_weight(sitting)
 
     gravity = room_get_gravity(g, char_get_in_room(ch))
-    cost = _exercise_cost(ch, gravity, int64, weight)
+    cost = _exercise_cost(ch, gravity, weight)
     if getCurKI(g, ch) < cost:
         send_to_char(g, ch, "You don't have enough ki!\r\n")
         return
@@ -961,10 +959,10 @@ def do_meditate(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
     tier = _GRAVITIES.get(gravity)
     bonus = _roll(g, tier.mind_lo, tier.mind_hi) if tier is not None else 0
     bonus += (weight + 1) // 500 + 1
-    bonus = _challenge(g, ch, bonus, cost, getMaxKI(g, ch), "The object weight and gravity are", "....", int64)
+    bonus = _challenge(g, ch, bonus, cost, getMaxKI(g, ch), "The object weight and gravity are", "....")
     if is_soft_cap(ch, 1, 1.0):
         bonus = 0
-    bonus = _place_bonus(g, ch, bonus, 1, int64)
+    bonus = _place_bonus(g, ch, bonus, 1)
     if bonus != 1 and char_is_demon(ch) and rand_number(g, 1, 100) >= 80:
         send_to_char(
             g, ch, "Your spirit magnifies the strength of your body! @D[@G+{}@D]@n\r\n", add_commas(bonus // 2)
@@ -1029,7 +1027,7 @@ def _absorbed_gain(g: GameWorld, ch: char_data, leader: char_data, what: str, ne
     send_to_char(g, ch, "@gYou gain +@G{:d}@g permanent {}!@n\r\n", gain, what)
     if (not needs_master or char_get_master(g, ch) is not None) and group_bonus(g, ch, 2) == 7:
         if char_plr_flagged(leader, player_flag.sensem):
-            gbonus = int32(int(gain * 0.15))
+            gbonus = int(gain * 0.15)
             gain += gbonus
             send_to_char(
                 g, ch, "The leader of your group conveys an extra bonus! @D[@G+{}@D]@n \r\n", add_commas(gbonus)

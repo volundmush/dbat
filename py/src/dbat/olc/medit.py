@@ -124,7 +124,7 @@ from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_se
 from dbat.structs import GameWorld, char_data, descriptor_data, mob_vnum, zone_data
 from dbat.systems.class_ import sensei_exists, sensei_name
 from dbat.systems.races import get_size, race_exists, race_name
-from dbat.util.cint import int8, nn
+from dbat.util.cint import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import rand_number
@@ -306,11 +306,11 @@ class mob_editor(olc_session):
         char_set_class(mob, CLASS_NPC_COMMONER)
         mob.weight = rand_number(g, 100, 200)
         mob.height = rand_number(g, 100, 200)
-        mental = int8(rand_number(g, 8, 16))
+        mental = rand_number(g, 8, 16)
         mob.real_abils.wis = mental
         mob.real_abils.intel = mental
         mob.real_abils.str = mental
-        physical = int8(rand_number(g, 8, 16))
+        physical = rand_number(g, 8, 16)
         mob.real_abils.cha = physical
         mob.real_abils.con = physical
         mob.real_abils.dex = physical

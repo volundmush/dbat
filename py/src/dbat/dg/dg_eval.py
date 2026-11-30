@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING
 
 from dbat.dg.expr import compile_expression, expression, kind, max_expression_depth
 from dbat.io.reader import c_atoll
-from dbat.util.cint import int64
 from dbat.util.ctype import is_digit, is_space
 from dbat.util.formatting import str_format
 from dbat.util.stringutils import compare_nocase
@@ -30,9 +29,8 @@ def _is_num(arg: str) -> bool:
     return all(is_digit(c) for c in arg)
 
 
-# Script arithmetic wraps around when it overflows, which is what the game's builds always did in practice. Dividing
-# the smallest number by -1 wraps the same way, where the processor would trap and take the game down.
-def _wrap_div(a: int, b: int) -> int:
+# Script arithmetic is plain Python's: numbers of any size, floor division (PYTHON_PORT.md §8.4).
+def _div(a: int, b: int) -> int:
     """A script's a / b: floor division, and 0 for a divisor of 0 (a script can't raise)."""
     return a // b if b else 0
 
@@ -78,13 +76,13 @@ def eval_op(op: str, lhs_text: str, rhs_text: str) -> str:
     if op == "/=":
         return _bool(str_str(lhs, rhs))
     if op == "*":
-        return str(int64(c_atoll(lhs) * c_atoll(rhs)))
+        return str(c_atoll(lhs) * c_atoll(rhs))
     if op == "/":
-        return str(_wrap_div(c_atoll(lhs), c_atoll(rhs)))
+        return str(_div(c_atoll(lhs), c_atoll(rhs)))
     if op == "+":
-        return str(int64(c_atoll(lhs) + c_atoll(rhs)))
+        return str(c_atoll(lhs) + c_atoll(rhs))
     if op == "-":
-        return str(int64(c_atoll(lhs) - c_atoll(rhs)))
+        return str(c_atoll(lhs) - c_atoll(rhs))
     if op == "!":
         return _bool(not c_atoll(rhs)) if _is_num(rhs) else _bool(not rhs)
     return ""

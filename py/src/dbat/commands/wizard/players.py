@@ -166,7 +166,7 @@ from dbat.systems.races import race_find, racial_body_parts
 from dbat.systems.search import get_char_vis, get_obj_in_list_vis, get_player_vis, isname, search_target
 from dbat.systems.weather import star_phase
 from dbat.util.args import skip_spaces, take_arg, take_word
-from dbat.util.cint import int8, int32, nn
+from dbat.util.cint import nn
 from dbat.util.ctype import is_digit, is_space
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
@@ -864,7 +864,7 @@ def _look(set_: Callable[[char_data, int], None], count: int) -> Callable[[_sett
     def apply(s: _setting) -> bool:
         if s.value < 0 or s.value >= count:
             return s.says("You can't set it to that.\r\n", False)
-        set_(s.vict, int8(s.value))
+        set_(s.vict, s.value)
         return True
 
     return apply
@@ -914,12 +914,12 @@ def _set_frozen(s: _setting) -> bool:
 def _set_level(s: _setting) -> bool:
     if not char_is_npc(s.vict) and s.value > 100:
         return s.says("You can't do that.\r\n", False)
-    char_set_class_level(s.vict, int32(max(0, s.value)))
+    char_set_class_level(s.vict, max(0, s.value))
     return True
 
 
 def _set_room(s: _setting) -> bool:
-    rnum = room_vnum(int32(s.value))
+    rnum = room_vnum(s.value)
     if room_of(s.g, rnum) is None:
         return s.says("No room exists with that number.\r\n", False)
     if char_get_in_room(s.vict) is not None:  # Another Eric Green special.
@@ -961,7 +961,7 @@ def _set_loadroom(s: _setting) -> bool:
 def _set_idnum(s: _setting) -> bool:
     if char_get_idnum(s.ch) == 0 or char_is_npc(s.vict):
         return False
-    char_set_idnum(s.vict, int32(s.value))  # the setter takes an int32_t: C++ wraps the long long
+    char_set_idnum(s.vict, s.value)
     return True
 
 

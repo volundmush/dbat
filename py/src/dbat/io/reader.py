@@ -22,7 +22,7 @@ from dbat.consts.maximums import READ_SIZE
 from dbat.io.files import decode, encode, read_text
 from dbat.io.load_error import load_error
 from dbat.util.cfloat import float32_of
-from dbat.util.cint import INT64_MAX, INT64_MIN, int32, uint32
+from dbat.util.cint import uint32
 from dbat.util.ctype import is_digit, is_space
 from dbat.util.log import mud_log
 from dbat.vnum import vnum, vnum_or_none
@@ -54,8 +54,8 @@ _SPACED_INT = re.compile(r"[ \t\n\v\f\r]*([+-]?[0-9]+)")  # what scan_ints() rea
 
 
 def _read_signed(text: str, at: int) -> tuple[int, int]:
-    """The number at text[at:] after a sign, as strtol() (or strtoll()) reads one into 64 bits: past the range, the
-    largest of that sign. Returns it and where it ended."""
+    """The number at text[at:] after a sign, as strtol() reads one (digits after an optional sign), however large.
+    Returns it and where it ended."""
     negative = False
     if at < len(text) and text[at] in "+-":
         negative = text[at] == "-"
@@ -63,13 +63,11 @@ def _read_signed(text: str, at: int) -> tuple[int, int]:
     start = at
     at = _DIGITS.match(text, at).end()  # type: ignore[union-attr] - it always matches, if only nothing
     magnitude = int(text[start:at]) if at > start else 0
-    if negative:
-        return max(-magnitude, INT64_MIN), at
-    return min(magnitude, INT64_MAX), at
+    return (-magnitude if negative else magnitude), at
 
 
 def c_atol(text: str) -> int:
-    """text as atol() reads it: spaces, a sign and digits, or 0; past a long's range, the largest long of that sign."""
+    """text as atol() reads it: spaces, a sign and digits, or 0 (however large the number)."""
     at = 0
     while at < len(text) and is_space(text[at]):
         at += 1
@@ -129,15 +127,13 @@ def add_string_line(s: str, raw: str) -> tuple[str, bool]:
 
 def scan_ints(text: str, out: MutableSequence[int]) -> int:
     """Numbers read from text as sscanf(text, "%d %d ...") reads them into out, as many as out holds: how many were
-    read, or -1 if the text ran out before the first. Past a long's range, the largest long, then cut to an int
-    (quirk)."""
+    read, or -1 if the text ran out before the first."""
     at = 0
     read = 0
     for i in range(len(out)):
         m = _SPACED_INT.match(text, at)
         if m is not None:  # the usual case, in one step: spaces, a sign and at least one digit
-            value = int(m.group(1))
-            out[i] = int32(INT64_MIN if value < INT64_MIN else INT64_MAX if value > INT64_MAX else value)
+            out[i] = int(m.group(1))
             at = m.end()
             read += 1
             continue
@@ -148,7 +144,7 @@ def scan_ints(text: str, out: MutableSequence[int]) -> int:
         if digits >= len(text) or not is_digit(text[digits]):
             return read  # not a number: a sign alone, even at the end, is a mismatch, not the text running out
         value, at = _read_signed(text, at)
-        out[i] = int32(value)
+        out[i] = value
         read += 1
     return read
 
@@ -337,24 +333,24 @@ class fields:
         return value
 
     def number(self, n: int) -> int:
-        """%d: a number, held to a long's range and then cut to an int (quirk); n if none was read."""
+        """%d: a number; n if none was read."""
         v = self._number()
-        return n if v is None else int32(v)
+        return n if v is None else v
 
     def number64(self, n: int) -> int:
-        """%lld: a number, held to a long long's range; n if none was read."""
+        """%lld: a number; n if none was read (the same as number(), now that neither has a range)."""
         v = self._number()
         return n if v is None else v
 
     def number_vnum[V: vnum](self, family: type[V], v: V) -> V:
         """%d into a vnum of family; v if none was read."""
         n = self._number()
-        return v if n is None else family(int32(n))
+        return v if n is None else family(n)
 
     def number_vnum_or_none[V: vnum](self, family: type[V], v: V | None) -> V | None:
         """%d into a vnum or none: -1 is none; v if nothing was read."""
         n = self._number()
-        return v if n is None else vnum_or_none(family, int32(n))
+        return v if n is None else vnum_or_none(family, n)
 
     def word(self, w: str, width: int | None = None) -> str:
         """%s, or %<width>s: a word of up to width characters; w if none was read."""

@@ -304,7 +304,7 @@ from dbat.systems.spell_parser import skill_name
 from dbat.systems.time import real_time_passed
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.cfloat import float32
-from dbat.util.cint import int32, nn
+from dbat.util.cint import nn
 from dbat.util.ctype import is_digit, lower
 from dbat.util.formatting import printf_digits, printf_width, str_format
 from dbat.util.screen import CCCYN, CCNRM, CCYEL
@@ -770,8 +770,8 @@ def _do_stat_character(g: GameWorld, ch: char_data, k: char_data) -> None:
         logon = asctime_text(char_get_time_logon(k))[:10]
 
         send_to_char(g, ch, "Created: [{}], Last Logon: [{}], Played [{:d}h {:d}m], Age [{:d}]\r\n",
-                     created, logon, int32(char_get_time_played(k)) // 3600,
-                     int32(char_get_time_played(k) % 3600 // 60), age(g, k).year)  # fmt: skip
+                     created, logon, char_get_time_played(k) // 3600,
+                     char_get_time_played(k) % 3600 // 60, age(g, k).year)  # fmt: skip
 
         if char_get_desc(k) is not None:
             send_to_char(g, ch, "@YOwned by User@D: [@C{}@D]@n\r\n", char_get_user(k))
@@ -815,7 +815,7 @@ def _do_stat_character(g: GameWorld, ch: char_data, k: char_data) -> None:
         )
 
     send_to_char(g, ch, "Coins: [{:>9d}], Bank: [{:>9d}] (Total: {:d})\r\n",
-                 char_get_gold(k), char_get_bank_gold(k), int32(char_get_gold(k) + char_get_bank_gold(k)))  # fmt: skip
+                 char_get_gold(k), char_get_bank_gold(k), char_get_gold(k) + char_get_bank_gold(k))  # fmt: skip
 
     send_to_char(g, ch, "Armor: [{:d} ]\r\n", char_get_armor(k))
 
@@ -1126,7 +1126,7 @@ def do_date(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
         send_to_char(g, ch, "Current machine time: {}\r\n", asctime_text(game_now(g)))
         return
     up = game_now(g) - g.boot_time
-    d, h, m = int32(up // 86400), int32(up // 3600 % 24), int32(up // 60 % 60)
+    d, h, m = up // 86400, up // 3600 % 24, up // 60 % 60
     send_to_char(
         g, ch, "Up since {}: {:d} day{}, {:d}:{:02d}\r\n", asctime_text(g.boot_time), d, "" if d == 1 else "s", h, m
     )
@@ -1212,7 +1212,7 @@ def _show_player(g: GameWorld, ch: char_data, value: str) -> None:
 
     send_to_char(g, ch, "Started: {:<20.16}  ", asctime_text(char_get_time_created(vict)))
     send_to_char(g, ch, "Last: {:<20.16}  Played: {:>3d}h {:>2d}m\r\n", asctime_text(char_get_time_logon(vict)),
-                 int32(char_get_time_played(vict) // 3600), int32(char_get_time_played(vict) // 60 % 60))  # fmt: skip
+                 char_get_time_played(vict) // 3600, char_get_time_played(vict) // 60 % 60)  # fmt: skip
     free_char(g, vict)
 
 
@@ -1508,11 +1508,11 @@ _MAX_OBJ_COST = 2000000
 
 
 def _max_gold_allowed(mob: char_data) -> int:
-    return int32(char_get_level(mob) * 3000)
+    return char_get_level(mob) * 3000
 
 
 def _max_exp_allowed(mob: char_data) -> int:
-    return int32(char_get_level(mob) * char_get_level(mob) * 120)
+    return char_get_level(mob) * char_get_level(mob) * 120
 
 
 def _obj_avg_dam(obj: obj_data) -> float:

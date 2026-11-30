@@ -277,7 +277,7 @@ from dbat.systems.search import (
 from dbat.systems.spells import roll_skill
 from dbat.systems.vehicles import drive_in_direction, find_control
 from dbat.util.args import skip_spaces, take_arg
-from dbat.util.cint import int32, nn
+from dbat.util.cint import nn
 from dbat.util.ctype import upper
 from dbat.util.formatting import str_format
 from dbat.util.log import log_death_trap, mud_log
@@ -679,7 +679,7 @@ def _walk_cost(g: GameWorld, ch: char_data) -> int:
     if char_get_level(ch) <= 1:
         return 0
     if gravity > 10 or (gravity == 10 and not char_is_bardock(ch) and not char_is_npc(ch)):
-        return int32((1 + gravity) * gravity)
+        return (1 + gravity) * gravity
     return 1
 
 
@@ -788,9 +788,9 @@ def do_simple_move(g: GameWorld, ch: char_data, dir_: int, need_specials_check: 
     need_movement = _walk_cost(g, ch)
     # Stealth increases your move cost, less if you are good at it
     if char_aff_flagged(ch, aff_flag.hide):
-        need_movement = int32(need_movement * (2 if roll_skill(g, ch, SKILL_HIDE) > 15 else 4))
+        need_movement = need_movement * (2 if roll_skill(g, ch, SKILL_HIDE) > 15 else 4)
     if char_aff_flagged(ch, aff_flag.sneak):
-        need_movement = int32(int(need_movement * (1.2 if roll_skill(g, ch, SKILL_MOVE_SILENTLY) > 15 else 2)))
+        need_movement = int(need_movement * (1.2 if roll_skill(g, ch, SKILL_MOVE_SILENTLY) > 15 else 2))
 
     flight_cost = 0
     if char_aff_flagged(ch, aff_flag.flying) and not char_is_android(ch):
@@ -804,7 +804,7 @@ def do_simple_move(g: GameWorld, ch: char_data, dir_: int, need_specials_check: 
             flight_cost = getMaxKI(g, ch) // (focus * 3)
         else:
             flight_cost = getMaxKI(g, ch) // ((concentration * 2) + (focus * 3))
-        flight_cost = int32(flight_cost)
+        flight_cost = flight_cost
 
     if char_aff_flagged(ch, aff_flag.flying) and getCurKI(g, ch) < flight_cost and not char_is_android(ch):
         decCurKI(g, ch, flight_cost, 0)

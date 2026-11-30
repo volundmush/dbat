@@ -18,7 +18,6 @@ from dbat.consts import (
 )
 from dbat.registry import id_list
 from dbat.structs import GameWorld, extra_descr_data, room_data, room_direction_data, zone_data
-from dbat.util.cint import int8
 from dbat.vnum import obj_vnum, raw_or_none, room_vnum
 
 __all__ = [
@@ -87,7 +86,7 @@ def room_get_light(g: GameWorld, room: room_vnum | None) -> int:
 def room_set_light(g: GameWorld, room: room_vnum | None, v: int) -> None:
     r = room_of(g, room)
     if r is not None:
-        r.light = int8(v)
+        r.light = v
 
 
 def room_get_dir_option(g: GameWorld, room: room_vnum | None, i: int) -> room_direction_data | None:

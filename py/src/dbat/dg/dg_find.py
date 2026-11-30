@@ -50,7 +50,6 @@ from dbat.entities.room_utils import room_of
 from dbat.registry import id_list
 from dbat.structs import GameWorld, char_data, obj_data, room_data
 from dbat.systems.search import get_number, isname, search_target
-from dbat.util.cint import int32
 from dbat.util.formatting import Char, str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import is_number, parse_int, str_eq_nocase
@@ -185,7 +184,7 @@ def find_room(g: GameWorld, n: int) -> room_data | None:
     n -= ROOM_ID_BASE
     if n < 0:
         return None
-    return room_of(g, room_vnum(int32(n)))
+    return room_of(g, room_vnum(n))
 
 
 def trgvar_in_room(g: GameWorld, vnum: room_vnum) -> int:

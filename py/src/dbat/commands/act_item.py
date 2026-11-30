@@ -336,7 +336,7 @@ from dbat.systems.search import (
 from dbat.systems.spec_procs import shop_keeper
 from dbat.systems.vehicles import find_control
 from dbat.util.args import skip_spaces, take_arg
-from dbat.util.cint import int32, nn
+from dbat.util.cint import nn
 from dbat.util.ctype import is_digit, lower
 from dbat.util.formatting import printf_width, str_format
 from dbat.util.log import mud_log
@@ -3163,10 +3163,8 @@ def _full(g: GameWorld, ch: char_data) -> None:
 def _nourished(g: GameWorld, ch: char_data, food: obj_data, percent_eaten: float) -> None:
     """The good of what was eaten, but for a taste."""
     maxfval = max(1, obj_get_value(food, VAL_FOOD_MAXFOODVAL))
-    psbonus = int32(int(float(maxfval + obj_get_value(food, VAL_FOOD_PSBONUS)) * percent_eaten))
-    expbonus = int32(
-        int(float(obj_get_value(food, VAL_FOOD_EXPBONUS)) * ((char_get_level(ch) * 0.4) + 1) * percent_eaten)
-    )
+    psbonus = int(float(maxfval + obj_get_value(food, VAL_FOOD_PSBONUS)) * percent_eaten)
+    expbonus = int(float(obj_get_value(food, VAL_FOOD_EXPBONUS)) * ((char_get_level(ch) * 0.4) + 1) * percent_eaten)
     gain_exp(g, ch, expbonus)
     char_set_practice_points(g, ch, char_get_practice_points(g, ch) + psbonus)
     send_to_char(

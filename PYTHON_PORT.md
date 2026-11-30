@@ -1284,6 +1284,32 @@ changes reviewed.
   with negative remainders, which changes the light and so what the scripts
   see. One golden fixture changes by hand: `roll_aff_duration(-25, 0)` is now
   -2 (the golden fixtures are no longer the C++'s where a change is meant).
+- **Stage 2, wrapping** (`tools/unwrap_calls.py`: 258 calls unwrapped, each
+  file checked as in Stage 1; the structs' 17 integer `_narrow` tables and
+  their `__setattr__` go, as does the accessors' narrowing; `structs.py` and
+  `entities/accessors.py` are maintained by hand from now on). Kept: the RNG's
+  algorithm, and every flag word and bit layout (`ascii_flags`, the wear,
+  shop, guild, trigger, exit and container flags, the shop keeper's packed
+  field). The parsers no longer clamp, so a value saved past the C++'s range
+  loads back whole. What changed, each traced to its cause:
+  - **Skills past 127** no longer wrap. The test players have a skill of 161
+    (stored as -95 before), so every case's saved-player hash changes
+    (121,147 commands, 308,808 techniques), `skillset` shows `161 (Grand
+    Master)`, a majin's `ingest` learns differently (134 techniques), and 50
+    bot journals' output changes (restoring just the skill wrap brings all 50
+    back, the check that proved it).
+  - **Huge typed numbers** stay huge (109 commands): `charge
+    99999999999999999999` is now "too high", not "too low", `news` says the
+    entry doesn't exist, and so on.
+  - **Attributes:** DG's `%self.cha(1000)%` clamps to 100 (it wrapped to 3).
+    A mob a builder gave 200 in an attribute keeps it (capped at 100), where
+    the wrap to -56 had it re-rolled to a small number. That changes the real
+    world's statedump and the damage in 17 of its triggers.
+  - **DG arithmetic** past 2^63 no longer wraps (synthetic trigger 407).
+  - **A trigger's attach type** typed as -3 in trigedit saves as -3 (it
+    wrapped to 253).
+  - The golden parsing fixtures for numbers past 32 bits (24 lines) now expect
+    the number itself.
 
 ### 9.1 Step 1 milestones (`[PROPOSED]`, draft)
 

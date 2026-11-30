@@ -176,7 +176,7 @@ from dbat.entities.character_utils import (
     send_to_imm,
 )
 from dbat.structs import GameWorld, char_data, obj_data
-from dbat.util.cint import int8, int32, int64, nn
+from dbat.util.cint import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import dice, rand_number
@@ -280,7 +280,7 @@ def invalid_class(ch: char_data, obj: obj_data) -> bool:
 
 
 def ability_mod_value(abil: int) -> int:
-    return int8(abil // 2 - 5)
+    return abil // 2 - 5
 
 
 def _choice_skills(g: GameWorld, ch: char_data) -> None:
@@ -469,7 +469,7 @@ def _soften(g: GameWorld, n: int) -> int:
     """advance_level()'s brake on a big gain: a share of it, but no less than its band's floor."""
     for lo, hi, share, floor in _SOFTEN:
         if n >= lo and (hi is None or n < hi):
-            n = int64(int(n * share))
+            n = int(n * share)
             if n < lo:
                 n = rand_number(g, *floor)
             break
@@ -559,12 +559,12 @@ def advance_level(g: GameWorld, ch: char_data, whichclass: int) -> None:
             prac_reward += prac_reward * 0.5
 
         if not char_is_human(ch):
-            add_hp = int64(int((getBasePL(ch) * 0.01) * pl_percent))
+            add_hp = int((getBasePL(ch) * 0.01) * pl_percent)
         else:
-            add_hp = int64(int(((getBasePL(ch) * 0.01) * pl_percent) * 0.8))
-        add_mana = int64(int((getBaseKI(ch) * 0.01) * ki_percent))
-        add_move = int64(int((getBaseST(ch) * 0.01) * st_percent))
-        add_prac = int32(int(prac_reward + ch.aff_abils.intel))
+            add_hp = int(((getBasePL(ch) * 0.01) * pl_percent) * 0.8)
+        add_mana = int((getBaseKI(ch) * 0.01) * ki_percent)
+        add_move = int((getBaseST(ch) * 0.01) * st_percent)
+        add_prac = int(prac_reward + ch.aff_abils.intel)
     add_hp = _soften(g, add_hp)
     add_move = _soften(g, add_move)
     add_mana = _soften(g, add_mana)
@@ -601,15 +601,15 @@ def advance_level(g: GameWorld, ch: char_data, whichclass: int) -> None:
     if char_is_demon(ch) or char_is_kanassan(ch):
         for above, times in ((80, 2.0), (60, 1.75), (50, 1.5), (40, 1.25)):
             if level > above:
-                add_hp = int64(int(add_hp * times))
-                add_mana = int64(int(add_mana * times))
-                add_move = int64(int(add_move * times))
+                add_hp = int(add_hp * times)
+                add_mana = int(add_mana * times)
+                add_move = int(add_move * times)
                 break
     char_set_practice_points(g, ch, char_get_practice_points(g, ch) + add_prac)
     gainBasePL(ch, add_hp, True)
     gainBaseKI(ch, add_mana, True)
     gainBaseST(ch, add_move, True)
-    add_hp, add_mana, add_move = int32(add_hp), int32(add_mana), int32(add_move)  # (through an int)
+    add_hp, add_mana, add_move = add_hp, add_mana, add_move  # (through an int)
     # epic and class feat points no longer exist; epic characters gained only those
     if char_get_class_level(ch) < LVL_EPICSTART:
         char_set_feat_points(g, ch, char_get_feat_points(g, ch) + add_gen_feats)
@@ -826,7 +826,7 @@ def level_exp(ch: char_data, level: int) -> int:
     """The experience ch needs to reach level (1 past the table's end, as the C++ starts its req at 1)."""
     req = _LEVEL_EXP[level] if 0 <= level <= 100 else 1
     if char_is_kai(ch):
-        req = int64(int(req + req * 0.15))
+        req = int(req + req * 0.15)
     return req
 
 

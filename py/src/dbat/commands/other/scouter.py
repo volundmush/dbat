@@ -109,7 +109,6 @@ from dbat.systems.graph import find_first_step
 from dbat.systems.search import search_target
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.cfloat import long_double_div, long_double_times
-from dbat.util.cint import int32
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import CAP, add_commas, fname, parse_int, search_block, str_eq_nocase
@@ -758,9 +757,7 @@ def do_scouter(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
             g,
             ch,
             _READING_KI,
-            add_commas(
-                int32(char_get_mobcharge(vict) * rand_number(g, char_get_level(ch) * 50, char_get_level(ch) * 200))
-            ),
+            add_commas(char_get_mobcharge(vict) * rand_number(g, char_get_level(ch) * 50, char_get_level(ch) * 200)),
         )
     tiredness = next((word for below, word in _STAMINAS if percent < below), "Energetic")
     _reading_line(g, ch, _READING_ST, tiredness)

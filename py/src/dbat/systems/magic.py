@@ -117,7 +117,7 @@ from dbat.entities.relocate import obj_to_char
 from dbat.net.messages import act, act_target
 from dbat.structs import GameWorld, affected_type, char_data, obj_data, obj_vnum
 from dbat.systems.fight import update_pos
-from dbat.util.cint import int32, nn
+from dbat.util.cint import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import dice, rand_number
@@ -465,9 +465,9 @@ def mag_points(g: GameWorld, level: int, ch: char_data | None, victim: char_data
             char_set_conditions(g, victim, HUNGER, 48)
         restore(g, victim, True)
     elif spellnum == ART_WHOLENESS_OF_BODY:
-        healing = int32(getEffMaxPL(g, victim) - getCurPL(g, victim))
+        healing = getEffMaxPL(g, victim) - getCurPL(g, victim)
         healing = max(0, healing)
-        tmp = int32(char_get_ki(nn(ch)) // 2)
+        tmp = char_get_ki(nn(ch)) // 2
         if tmp > healing:
             tmp = healing
         else:

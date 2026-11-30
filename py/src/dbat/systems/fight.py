@@ -262,7 +262,7 @@ from dbat.net.messages import act_target
 from dbat.structs import GameWorld, attack_hit_type, char_data, flag_set, mob_vnum, obj_data, obj_vnum, room_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.races import get_size, race_current_trans_tier
-from dbat.util.cint import int32, int64, nn
+from dbat.util.cint import nn
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas
@@ -1434,7 +1434,7 @@ def _fight_round(g: GameWorld, ch: char_data) -> None:
         act(g, "@WYou crush @C$N@W some more!@n", True, ch, None, held, act_target(act_to.actor))
         act(g, "@C$n@W crushes YOU@W some more!@n", True, ch, None, held, act_target(act_to.vict))
         act(g, "@C$n@W crushes @c$N@W some more!@n", True, ch, None, held, act_target(act_to.notvict))
-        damg = int64(int(char_get_aff_abils_str(ch) * (10 + getEffMaxPL(g, ch) * 0.005)))
+        damg = int(char_get_aff_abils_str(ch) * (10 + getEffMaxPL(g, ch) * 0.005))
         hurt(g, 0, 0, ch, held, None, damg, 0)
     if char_get_grappled(g, ch) is not None and rand_number(g, 1, 2) == 2:
         send_to_char(g, ch, "@CTry 'escape' to break free from the hold!@n\r\n")
@@ -2115,7 +2115,7 @@ def _perform_group_gain(g: GameWorld, ch: char_data, base: int, victim: char_dat
         return
     leader = char_get_master(g, ch) or ch
 
-    share = min(2000000, int32(base * char_get_level(ch)))
+    share = min(2000000, base * char_get_level(ch))
     if not char_is_npc(ch):
         mine, theirs = getEffMaxPL(g, ch), getEffMaxPL(g, victim)
         if char_get_level(ch) >= 100 and mine * 0.025 >= theirs:
@@ -2263,11 +2263,11 @@ def group_gain(g: GameWorld, ch: char_data, victim: char_data) -> None:
     else:
         base = 0
 
-    _perform_group_gain(g, k, int32(base), victim)  # (it takes an int: the C++ narrows the int64_t)
+    _perform_group_gain(g, k, base, victim)
 
     for foll in char_followers(g, k):
         if char_aff_flagged(foll, aff_flag.group) and foll.in_room == ch.in_room:
-            _perform_group_gain(g, foll, int32(base), victim)
+            _perform_group_gain(g, foll, base, victim)
 
 
 def solo_gain(g: GameWorld, ch: char_data, victim: char_data) -> None:

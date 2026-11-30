@@ -139,7 +139,7 @@ from dbat.structs import GameWorld, char_data, id_list, obj_data, room_vnum, sho
 from dbat.systems.search import get_number, get_obj_in_list_num, get_obj_in_list_vis, isname, search_target
 from dbat.util.args import take_arg
 from dbat.util.cfloat import float32
-from dbat.util.cint import int32, nn
+from dbat.util.cint import nn
 from dbat.util.ctype import is_space
 from dbat.util.formatting import printf_width, str_format
 from dbat.util.log import mud_log
@@ -496,14 +496,14 @@ def _f32_times(n: int, f: float) -> float:
 
 def _buy_price(g: GameWorld, obj: obj_data, shop: shop_data, keeper: char_data, buyer: char_data) -> int:
     """What the keeper asks for obj: its cost by the shop's markup, and the buyer's traits."""
-    cost = int32(int(_f32_times(obj_get_cost(obj), shop.profit_buy)))
+    cost = int(_f32_times(obj_get_cost(obj), shop.profit_buy))
     if not char_is_npc(buyer):
         if char_get_bonuses(buyer, BONUS_THRIFTY) > 0:
-            cost = int32(int(cost + cost * 0.2)) if char_is_arlian(buyer) else int32(int(cost - cost * 0.1))
+            cost = int(cost + cost * 0.2) if char_is_arlian(buyer) else int(cost - cost * 0.1)
         elif char_get_bonuses(buyer, BONUS_IMPULSE):
-            cost = int32(int(cost + cost * 0.25))
+            cost = int(cost + cost * 0.25)
         elif char_is_arlian(buyer):
-            cost = int32(int(cost + cost * 0.20))
+            cost = int(cost + cost * 0.20)
     return cost
 
 
@@ -523,16 +523,16 @@ def _sell_price(g: GameWorld, obj: obj_data, shop: shop_data, keeper: char_data,
 
     half = float32(sell_cost_modifier / 2)
     if not char_is_npc(seller) and char_get_bonuses(seller, BONUS_THRIFTY) > 0:
-        haggle = int32(int(_f32_times(obj_get_cost(obj), half)))
+        haggle = int(_f32_times(obj_get_cost(obj), half))
         if char_is_arlian(seller):
-            haggle = int32(int(haggle - haggle * 0.2))
-        haggle = int32(int(haggle + haggle * 0.1))
-        return int32(int(haggle * adjust))
+            haggle = int(haggle - haggle * 0.2)
+        haggle = int(haggle + haggle * 0.1)
+        return int(haggle * adjust)
     if not char_is_npc(seller) and char_is_arlian(seller):
-        haggle = int32(int(_f32_times(obj_get_cost(obj), half)))
-        haggle = int32(int(haggle - haggle * 0.2))
-        return int32(int(haggle * adjust))
-    return int32(int(_f32_times(obj_get_cost(obj), half) * adjust))
+        haggle = int(_f32_times(obj_get_cost(obj), half))
+        haggle = int(haggle - haggle * 0.2)
+        return int(haggle * adjust)
+    return int(_f32_times(obj_get_cost(obj), half) * adjust)
 
 
 def _shopping_app(g: GameWorld, arg: str, ch: char_data, keeper: char_data, shop: shop_data) -> None:

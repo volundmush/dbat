@@ -65,7 +65,7 @@ from dbat.entities.character_utils import (
 )
 from dbat.structs import GameWorld, descriptor_data
 from dbat.systems.class_ import level_exp
-from dbat.util.cint import int32, int64, nn
+from dbat.util.cint import nn
 from dbat.util.formatting import str_format
 from dbat.util.stringutils import CAP, add_commas
 
@@ -93,11 +93,11 @@ def make_prompt(g: GameWorld, d: descriptor_data) -> str:
         if char_get_invis_level(g, ch):
             prompt += str_format("i{:d} ", char_get_invis_level(g, ch))
         if char_prf_flagged(g, ch, pref_flag.dispauto) and char_get_level(ch) >= 500:
-            if int64(getCurPL(g, ch) << 2) < getEffMaxPL(g, ch):
+            if getCurPL(g, ch) * 4 < getEffMaxPL(g, ch):
                 prompt += str_format("PL: {:d} ", getCurPL(g, ch))
-            if int64(getCurST(g, ch) << 2) < getMaxST(g, ch):
+            if getCurST(g, ch) * 4 < getMaxST(g, ch):
                 prompt += str_format("STA: {:d} ", (getCurST(g, ch)))
-            if int64(char_get_ki(ch) << 2) < char_get_max_ki(ch):
+            if char_get_ki(ch) * 4 < char_get_max_ki(ch):
                 prompt += str_format("KI: {:d} ", char_get_ki(ch))
         else:
             prompt += "@w"
@@ -371,7 +371,7 @@ def make_prompt(g: GameWorld, d: descriptor_data) -> str:
                     power = 1
                 if maxpower <= 0:
                     maxpower = 1
-                perc = int32(power * 100 // maxpower)
+                perc = power * 100 // maxpower
                 if perc > 100:
                     prompt += str_format("@D[@CKI@n@Y: @G{:d}{}@D]@n", perc, "@w%")
                 elif perc >= 70:
@@ -397,7 +397,7 @@ def make_prompt(g: GameWorld, d: descriptor_data) -> str:
                     power = 1
                 if maxpower <= 0:
                     maxpower = 1
-                perc = int32(power * 100 // maxpower)
+                perc = power * 100 // maxpower
                 if perc > 100:
                     prompt += str_format("@D[@GSTA@n@Y: @G{:d}{}@D]@n", perc, "@w%")
                 elif perc >= 70:

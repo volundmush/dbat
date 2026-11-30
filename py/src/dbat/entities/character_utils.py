@@ -214,7 +214,7 @@ from dbat.structs import (
     zone_data,
 )
 from dbat.util.cfloat import long_double_times
-from dbat.util.cint import int8, int32, int64, nn, uint16
+from dbat.util.cint import nn
 from dbat.util.formatting import Formattable, str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import axion_dice, rand_number
@@ -685,15 +685,15 @@ def char_get_skills_perf(ch: char_data, i: int) -> int:
 
 
 def char_set_skills_base(ch: char_data, i: int, v: int) -> None:
-    _change_skill(ch, i, "base", int8(v))
+    _change_skill(ch, i, "base", v)
 
 
 def char_set_skills_mod(ch: char_data, i: int, v: int) -> None:
-    _change_skill(ch, i, "mod", int8(v))
+    _change_skill(ch, i, "mod", v)
 
 
 def char_set_skills_perf(ch: char_data, i: int, v: int) -> None:
-    _change_skill(ch, i, "perf", int8(v))
+    _change_skill(ch, i, "perf", v)
 
 
 def char_get_name(ch: char_data) -> str:
@@ -796,10 +796,10 @@ def getEffBasePL(g: GameWorld, ch: char_data) -> int:
 def getMaxPLTrans(g: GameWorld, ch: char_data) -> int:
     form = race_current_form(g, ch)
     if form.flag is not None:
-        total = int64(int(long_double_times(form.bonus + getEffBasePL(g, ch), form.mult)))
+        total = int(long_double_times(form.bonus + getEffBasePL(g, ch), form.mult))
     else:
-        total = int64(int(long_double_times(getEffBasePL(g, ch), form.mult)))
-    return int64(total + ch.max_hit)
+        total = int(long_double_times(getEffBasePL(g, ch), form.mult))
+    return total + ch.max_hit
 
 
 def getMaxPL(g: GameWorld, ch: char_data) -> int:
@@ -807,7 +807,7 @@ def getMaxPL(g: GameWorld, ch: char_data) -> int:
     if ch.kaioken > 0:
         total += total // 10 * ch.kaioken
     if ch.affected_by.test(aff_flag.metamorph):
-        total = int64(int(total + total * 0.6))
+        total = int(total + total * 0.6)
     return total
 
 
@@ -850,14 +850,14 @@ def getEffMaxPL(g: GameWorld, ch: char_data) -> int:
     if char_is_npc(ch):
         return maxpl
     snar = speednar(g, ch)
-    return int64(int(maxpl * (1.0 - snar)))
+    return int(maxpl * (1.0 - snar))
 
 
 def getCurPL(g: GameWorld, ch: char_data) -> int:
     health = clampHealth(ch.health)
     if ch.suppression > 0:
-        return int64(int(getEffMaxPL(g, ch) * min(health, ch.suppression / 100)))
-    return int64(int(getEffMaxPL(g, ch) * health))
+        return int(getEffMaxPL(g, ch) * min(health, ch.suppression / 100))
+    return int(getEffMaxPL(g, ch) * health)
 
 
 def getEffBaseKI(g: GameWorld, ch: char_data) -> int:
@@ -872,14 +872,14 @@ def getEffBaseKI(g: GameWorld, ch: char_data) -> int:
 def getMaxKI(g: GameWorld, ch: char_data) -> int:
     form = race_current_form(g, ch)
     if form.flag is not None:
-        total = int64(int(long_double_times(form.bonus + getEffBaseKI(g, ch), form.mult)))
+        total = int(long_double_times(form.bonus + getEffBaseKI(g, ch), form.mult))
     else:
         total = getEffBaseKI(g, ch)
-    return int64(total + ch.max_ki)
+    return total + ch.max_ki
 
 
 def getCurKI(g: GameWorld, ch: char_data) -> int:
-    return int64(int(getMaxKI(g, ch) * clampHealth(ch.energy)))
+    return int(getMaxKI(g, ch) * clampHealth(ch.energy))
 
 
 def getEffBaseST(g: GameWorld, ch: char_data) -> int:
@@ -894,14 +894,14 @@ def getEffBaseST(g: GameWorld, ch: char_data) -> int:
 def getMaxST(g: GameWorld, ch: char_data) -> int:
     form = race_current_form(g, ch)
     if form.flag is not None:
-        total = int64(int(long_double_times(form.bonus + getEffBaseST(g, ch), form.mult)))
+        total = int(long_double_times(form.bonus + getEffBaseST(g, ch), form.mult))
     else:
         total = getEffBaseST(g, ch)
-    return int64(total + ch.max_move)
+    return total + ch.max_move
 
 
 def getCurST(g: GameWorld, ch: char_data) -> int:
-    return int64(int(getMaxST(g, ch) * clampHealth(ch.stamina)))
+    return int(getMaxST(g, ch) * clampHealth(ch.stamina))
 
 
 def char_get_class_ranks(ch: char_data, whichclass: int) -> int:
@@ -1896,7 +1896,7 @@ def decCurLFPercent(g: GameWorld, ch: char_data, amt: float, floor: int) -> int:
 
 
 def getPercentOfMaxKI(g: GameWorld, ch: char_data, amt: float) -> int:
-    return int64(int(getMaxKI(g, ch) * abs(amt)))
+    return int(getMaxKI(g, ch) * abs(amt))
 
 
 def getMaxHealth(g: GameWorld, ch: char_data) -> int:
@@ -2178,9 +2178,9 @@ def get_measure(ch: char_data, height: int, weight: int) -> int:
     if by is None:
         return 0
     if height > 0:
-        return int32(int(height * by[0]))
+        return int(height * by[0])
     if weight > 0:
-        return int32(int(weight * by[1]))
+        return int(weight * by[1])
     return 0
 
 
@@ -3748,7 +3748,7 @@ def gear_exp(g: GameWorld, ch: char_data, exp: int) -> int:
 
     ratio = 2 * speednar(g, ch)
     ratio += 1.0
-    return int64(int(exp * ratio))
+    return int(exp * ratio)
 
 
 def purge_homing(g: GameWorld, ch: char_data) -> None:
@@ -3938,7 +3938,7 @@ def _can_tolerate_gravity(g: GameWorld, ch: char_data, grav: int) -> bool:
     tolerance = max(0, _sensei_grav_tolerance(ch.chclass))
     if tolerance >= grav:
         return True
-    return getMaxPL(g, ch) >= uint16(_GRAV_THRESHOLDS.get(grav, 0))
+    return getMaxPL(g, ch) >= _GRAV_THRESHOLDS.get(grav, 0)
 
 
 def calcGravCost(g: GameWorld, ch: char_data, num: int) -> bool:
@@ -4009,7 +4009,7 @@ def pcost(g: GameWorld, ch: char_data, ki: float, st: int) -> None:
     """Subtract the stamina or ki required"""
     if char_get_level(ch) > 1 and not char_is_npc(ch):
         if ki == 0:
-            before = int32(getCurST(g, ch))  # (an int in the C++: the stamina is cut to 32 bits)
+            before = getCurST(g, ch)  # (an int in the C++: the stamina is cut to 32 bits)
             if calcGravCost(g, ch, 0):
                 if before > getCurST(g, ch):
                     send_to_char(g, ch, "You exert more stamina in this gravity.\r\n")
@@ -4434,7 +4434,7 @@ def demon_refill_lf(g: GameWorld, ch: char_data, num: int) -> None:
 
 
 def getPercentOfMaxHealth(g: GameWorld, ch: char_data, amt: float) -> int:
-    return int64(int(getMaxPL(g, ch) * abs(amt)))
+    return int(getMaxPL(g, ch) * abs(amt))
 
 
 def isFullLF(ch: char_data) -> bool:

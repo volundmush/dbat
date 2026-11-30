@@ -29,7 +29,6 @@ from dbat.io.writer import text_writer
 from dbat.olc.genolc import flag_letters, genolc_zone_bottom, in_save_list, remove_from_save_list
 from dbat.olc.genzon import create_world_index, find_zone_by_thing
 from dbat.structs import GameWorld, extra_descr_data, room_data, room_direction_data, zone_data
-from dbat.util.cint import int32
 from dbat.util.log import mud_log
 from dbat.vnum import obj_vnum, raw_or_none, room_vnum, vnum_or_none
 
@@ -131,7 +130,7 @@ def _read_room(g: GameWorld, reader: text_reader, vnum: room_vnum) -> None:
             raise reader.fail(f"room #{vnum.value:d}: the file ends before its 'S'")
         match line[:1]:
             case "D":
-                dir_ = int32(c_atol(line[1:]))
+                dir_ = c_atol(line[1:])
                 if dir_ < 0 or dir_ >= NUM_OF_DIRS:
                     raise reader.fail(f"room #{vnum.value:d}: there is no direction D{dir_:d}")
                 _read_exit(reader, room, vnum, dir_)

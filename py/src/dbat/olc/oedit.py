@@ -155,7 +155,7 @@ from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_se
 from dbat.structs import GameWorld, descriptor_data, extra_descr_data, flag_set, obj_data, obj_vnum, zone_data
 from dbat.systems.feats import find_feat_num
 from dbat.systems.spell_parser import find_skill_num, skill_type
-from dbat.util.cint import int32, nn
+from dbat.util.cint import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import parse_int, search_replace
@@ -883,7 +883,7 @@ class object_editor(olc_session):
         type_ = self.obj.type_flag
         _, lo, hi = next((r for r in st.ranges if r[0] == type_), st.otherwise)
         if self.value_number == 4 and type_ == ITEM_ARMOR and n < 0:  # We're storing armor checks as positive numbers
-            n = int32(-n)
+            n = -n
         self.obj.value[self.value_number - 1] = _limit(n, lo, hi)
         if self.value_number == 5:
             self.obj.value[5] = hi
@@ -906,7 +906,7 @@ class object_editor(olc_session):
             if n < 0 or n > 4:
                 _container_flags_menu(g, d, self)
             elif n != 0:
-                obj.value[1] = int32(obj.value[1] ^ (1 << (n - 1)))
+                obj.value[1] = obj.value[1] ^ (1 << (n - 1))
                 self.changed = True
                 self.ask_value(g, d, 2)
             else:

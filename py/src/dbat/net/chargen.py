@@ -216,7 +216,7 @@ from dbat.olc.session import olc_session
 from dbat.structs import GameWorld, char_data, con_state, descriptor_data
 from dbat.systems.class_ import sensei_available_for_race, sensei_find, sensei_is_pc_ok, sensei_name
 from dbat.systems.races import race_find, race_is_playable, race_name, race_rpp_cost, race_valid_sex, racial_body_parts
-from dbat.util.cint import int32, nn
+from dbat.util.cint import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.rng import rand_number
@@ -421,7 +421,7 @@ def _display_bonus_menu(g: GameWorld, ch: char_data, negatives: bool) -> None:
 
 def _trait_choice(arg: str, negatives: bool) -> int:
     """The trait a menu number names, or -1. A number in the negatives menu below 12 names a bonus."""
-    n = int32(c_atol(arg))
+    n = c_atol(arg)
     if n < 1 or n > 51:
         return -1
     n = n + 14 if negatives else n - 1
@@ -1341,7 +1341,7 @@ def _mutant_genome(g: GameWorld, d: descriptor_data, arg: str) -> None:
         write_to_output(g, d, "That is not an acceptable choice!\r\n")
         write_to_output(g, d, "\n@wChoose: ")
     else:
-        choice = int32(c_atol(arg))
+        choice = c_atol(arg)
         if choice < 1 or choice > 10:
             write_to_output(g, d, "That is not an acceptable choice!\r\n")
             return
@@ -1360,7 +1360,7 @@ def _bio_genome(g: GameWorld, d: descriptor_data, arg: str) -> None:
         _show_chosen_genomes(g, d)
         write_to_output(g, d, "\n@wChoose: ")
         return
-    select = int32(c_atol(arg))
+    select = c_atol(arg)
     if select > 8 or select < 1:
         _show_genome_menu(g, d, "@RSelect two genomes to be your primary DNA strains.\n")
         write_to_output(g, d, "@RThat is not an acceptable selection. @WTry again:@n\n")

@@ -72,7 +72,6 @@ from dbat.entities.character_utils import (
 from dbat.net.messages import act, act_target
 from dbat.structs import GameWorld, char_data, obj_data, transform_bonus
 from dbat.systems.transformations import base_form, oozaru_form
-from dbat.util.cint import int64
 from dbat.util.log import mud_log
 from dbat.util.rng import dice
 from dbat.util.stringutils import add_commas, str_eq_nocase
@@ -338,7 +337,7 @@ def race_current_form(g: GameWorld, ch: char_data) -> transform_bonus:
             return base_form
         if char_ether_stream(g, ch):
             bon_mult += 0.5
-        hoshi_form.bonus = int64(int((getBasePL(ch) * 0.1) * bon_mult))
+        hoshi_form.bonus = int((getBasePL(ch) * 0.1) * bon_mult)
         return hoshi_form
     tier = race_current_trans_tier(ch)
     if not tier:
@@ -463,9 +462,8 @@ def _calc_tier(ch: char_data) -> int:
 
 def calc_soft_cap(ch: char_data) -> int:
     """(character_utils.cpp)"""
-    from dbat.util.cint import int64
 
-    return int64(ch.level * race_soft_cap_table(ch)[_calc_tier(ch)])
+    return ch.level * race_soft_cap_table(ch)[_calc_tier(ch)]
 
 
 def bring_to_cap(ch: char_data) -> None:

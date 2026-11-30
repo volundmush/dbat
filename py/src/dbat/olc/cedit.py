@@ -38,7 +38,7 @@ from dbat.olc.session import begin_editing, leave_olc, olc_session, open_session
 from dbat.structs import GameWorld, config_data, descriptor_data, zone_data
 from dbat.systems.spec_assign import assign_rooms
 from dbat.util.cfloat import float32
-from dbat.util.cint import INT32_MAX, int32, nn
+from dbat.util.cint import INT32_MAX, nn
 from dbat.util.ctype import is_digit, is_space
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
@@ -874,9 +874,9 @@ def config_load_option(g: GameWorld, tag: str, value: str, reader: text_reader) 
         case cedit_type.BOOL:
             o.set(c, c_atol(value) != 0)  # as atoi(), and the game only asked whether it was 0
         case cedit_type.ROOM:
-            o.set_room(c, int32(c_atol(value)))  # as atoi()
+            o.set_room(c, c_atol(value))  # as atoi()
         case cedit_type.INT | cedit_type.METHOD:
-            num = int32(c_atol(value))  # as atoi()
+            num = c_atol(value)  # as atoi()
             if o.old_admlevel and num >= c.play.level_cap:
                 num += 1 - c.play.level_cap
             o.set(c, num)

@@ -114,7 +114,7 @@ from dbat.flag_set import flag_set
 from dbat.structs import GameWorld, char_data, descriptor_data, player_special_data
 from dbat.systems.class_ import birth_age, max_age
 from dbat.systems.races import racial_body_parts, set_height_and_weight_by_race
-from dbat.util.cint import int32, int64, nn
+from dbat.util.cint import nn
 from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
 from dbat.value_semantics import assign, reset
@@ -299,7 +299,7 @@ def _scaled(n: int, level: int) -> int:
 
 def _times(n: int, f: float) -> int:
     """n * f, as C++ converts it back to a 64-bit integer."""
-    return int64(int(n * f))
+    return int(n * f)
 
 
 def read_mobile(g: GameWorld, nr: mob_vnum) -> char_data | None:
@@ -404,7 +404,7 @@ def read_mobile(g: GameWorld, nr: mob_vnum) -> char_data | None:
         else:
             char_set_gold(mob, level * rand_number(g, 3, 4) - 85)
         if not char_is_humanoid(mob):
-            char_set_gold(mob, int32(int(char_get_gold(mob) * 0.5)))
+            char_set_gold(mob, int(char_get_gold(mob) * 0.5))
             if char_get_gold(mob) <= 0:
                 char_set_gold(mob, 1)
     if char_get_exp(mob) <= 0 and not char_mob_flagged(mob, mob_flag.dummy):

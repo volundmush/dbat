@@ -152,7 +152,7 @@ from dbat.systems.class_ import do_start
 from dbat.systems.races import race_rpp_refund, racial_body_parts
 from dbat.systems.weather import oozaru_revert, oozaru_transform, star_phase
 from dbat.util.args import is_fill_word, is_reserved_word, skip_spaces
-from dbat.util.cint import int32, nn
+from dbat.util.cint import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import rand_number
@@ -370,7 +370,7 @@ def _pay_login_interest(g: GameWorld, ch: char_data, reconnecting: bool) -> None
     the menu pays 2% (at most 7,500 a day), and says so even when that's nothing. (quirk: two rates)"""
     if g.LASTINTEREST == 0 or char_get_lastint(ch) >= g.LASTINTEREST:
         return
-    diff = int32(g.LASTINTEREST - char_get_lastint(ch))
+    diff = g.LASTINTEREST - char_get_lastint(ch)
     days = max(1, min(3, diff // 86400))
     char_set_lastint(ch, g.LASTINTEREST)
     if reconnecting:
@@ -381,7 +381,7 @@ def _pay_login_interest(g: GameWorld, ch: char_data, reconnecting: bool) -> None
         if char_get_bank_gold(ch) <= 0:
             return
         per_day = min(7500, char_get_bank_gold(ch) // 100 * 2)
-    total = int32(per_day * days)
+    total = per_day * days
     char_set_bank_gold(ch, char_get_bank_gold(ch) + total)
     send_to_char(g, ch, "Interest happened while you were away, {:d} times.\r\n@cBank Interest@D: @Y{}@n\r\n", days,
                  add_commas(total))  # fmt: skip
@@ -966,7 +966,7 @@ def _state_umenu(g: GameWorld, d: descriptor_data, arg: str) -> None:
         if str_eq_nocase(arg, key):
             choose(g, d)
             return
-    _choose_slot(g, d, int32(c_atol(arg)))
+    _choose_slot(g, d, c_atol(arg))
 
 
 def _state_rmotd(g: GameWorld, d: descriptor_data, arg: str) -> None:

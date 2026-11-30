@@ -211,7 +211,7 @@ from dbat.systems.races import (
 )
 from dbat.systems.search import get_char_vis, search_target
 from dbat.util.args import take_arg
-from dbat.util.cint import int32, nn
+from dbat.util.cint import nn
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas, parse_int, str_eq_nocase
@@ -1048,7 +1048,7 @@ def do_spit(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
             g, vict, "You can't manage to spit on them, they are moving around too much!\r\n"
         )  # quirk: told to vict
         return
-    cost = int32(getMaxKI(g, ch) // max(char_get_skill(ch, SKILL_SPIT) // 4, 1) + getMaxKI(g, ch) // 100)
+    cost = getMaxKI(g, ch) // max(char_get_skill(ch, SKILL_SPIT) // 4, 1) + getMaxKI(g, ch) // 100
     if getCurKI(g, ch) < cost:
         send_to_char(g, ch, "You do not have enough ki to petrifiy with your spit!\r\n")
         return
@@ -1695,7 +1695,7 @@ def do_solar(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if not know_skill(g, ch, SKILL_SOLARF) or not limb_ok(g, ch, 0):
         return
     prob, perc = char_get_skill(ch, SKILL_SOLARF), rand_number(g, 0, 101)
-    cost = int32(getMaxKI(g, ch) // (50 if prob >= 75 else 25 if prob >= 50 else 20 if prob >= 25 else 15))
+    cost = getMaxKI(g, ch) // (50 if prob >= 75 else 25 if prob >= 50 else 20 if prob >= 25 else 15)
     if getCurKI(g, ch) < cost:
         send_to_char(g, ch, "You do not have enough ki.\r\n")
         return

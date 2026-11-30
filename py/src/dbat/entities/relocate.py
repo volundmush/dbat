@@ -96,7 +96,6 @@ from dbat.net.messages import act, act_target, send_to_room
 from dbat.structs import GameWorld, char_data, id_list, obj_data, room_direction_data
 from dbat.systems.class_ import invalid_class
 from dbat.systems.races import invalid_race
-from dbat.util.cint import int32
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.vnum import obj_vnum, raw_or_none, room_vnum
@@ -146,7 +145,7 @@ def obj_container_flags(obj: obj_data) -> flag_set[container_flag]:
 
 def obj_set_container_flags(obj: obj_data, flags: flag_set[container_flag]) -> None:
     """(object_utils.cpp)"""
-    obj_set_value(obj, VAL_CONTAINER_FLAGS, int32(flags.word(0)))
+    obj_set_value(obj, VAL_CONTAINER_FLAGS, flags.word(0))
 
 
 def find_vehicle_by_vnum(g: GameWorld, vnum: obj_vnum) -> obj_data | None:

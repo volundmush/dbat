@@ -178,7 +178,7 @@ from dbat.systems.spec_procs import shop_keeper
 from dbat.systems.spell_parser import mag_objectmagic
 from dbat.systems.spells import roll_skill
 from dbat.util.args import skip_spaces, take_arg, take_word
-from dbat.util.cint import int32, nn
+from dbat.util.cint import nn
 from dbat.util.ctype import is_digit
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
@@ -717,7 +717,7 @@ def do_upgrade(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
         send_to_char(g, ch, "It needs to be between 1-1000\r\n")
         return
     tier = next(i for i, least in enumerate(_UPGRADE_TIERS) if char_get_level(ch) >= least)
-    bonus = int32(count * char_get_level(ch) * u.bonus[tier])
+    bonus = count * char_get_level(ch) * u.bonus[tier]
     cost = count * u.cost
     if cost > char_get_upgrade(ch):
         send_to_char(
@@ -1432,7 +1432,7 @@ def _comparable_worth(obj: obj_data) -> int:
     """What compare goes by, for the kinds of things it can compare"""
     if obj_get_type_flag(obj) == ITEM_ARMOR:
         return obj_get_value(obj, VAL_ARMOR_APPLYAC)
-    return int32((1 + obj_get_value(obj, VAL_WEAPON_DAMSIZE)) * obj_get_value(obj, VAL_WEAPON_DAMDICE))
+    return (1 + obj_get_value(obj, VAL_WEAPON_DAMSIZE)) * obj_get_value(obj, VAL_WEAPON_DAMDICE)
 
 
 @ported("do_compare")

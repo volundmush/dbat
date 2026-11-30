@@ -318,7 +318,7 @@ from dbat.entities.room_utils import (
 )
 from dbat.structs import GameWorld, char_data, obj_data, obj_vnum, room_vnum
 from dbat.util.cfloat import long_double_times
-from dbat.util.cint import int64, nn
+from dbat.util.cint import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import axion_dice, large_rand, rand_number
@@ -894,7 +894,7 @@ def _combo_damage(ch: char_data, damage: int, type_: int) -> int:
     elif type_ == 1:
         bonus = damage * 15
 
-    return int64(bonus)
+    return bonus
 
 
 def roll_balance(g: GameWorld, ch: char_data) -> int:
@@ -968,7 +968,7 @@ def gun_dam(g: GameWorld, ch: char_data, wlvl: int) -> int:
     elif char_get_skill(ch, SKILL_GUN) >= 50:
         dmg = int(dmg + dmg * 0.5)
 
-    dmg_prior = int64(dmg * char_get_aff_abils_dex(ch) * (char_get_level(ch) // 5 + 1))
+    dmg_prior = dmg * char_get_aff_abils_dex(ch) * (char_get_level(ch) // 5 + 1)
 
     if dmg_prior <= getEffMaxPL(g, ch) * 0.4:
         dmg = dmg_prior
@@ -3327,7 +3327,7 @@ def damtype(g: GameWorld, ch: char_data, type_: int, skill: int, percent: float)
 
         mob_hit = getCurPL(g, ch)
         max_hit = getEffMaxPL(g, ch)
-        mobperc = int64(mob_hit * 100) // max_hit
+        mobperc = mob_hit * 100 // max_hit
         if 90 <= mobperc < 98:
             dam = int(dam * 0.95)
         elif 80 <= mobperc < 90:
@@ -3390,7 +3390,7 @@ def damtype(g: GameWorld, ch: char_data, type_: int, skill: int, percent: float)
         elif char_get_preference(ch) == PREFERENCE_THROWING:
             dam = int(dam - dam * 0.15)
 
-    return int64(dam)
+    return dam
 
 
 def hurt(

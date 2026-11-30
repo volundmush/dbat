@@ -32,7 +32,7 @@ from dbat.entities.accessors import (
 )
 from dbat.flag_set import flag_set
 from dbat.structs import GameWorld, extra_descr_data, obj_data, obj_spellbook_spell, obj_vnum
-from dbat.util.cint import int32, nn
+from dbat.util.cint import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
@@ -270,8 +270,8 @@ def is_better(obj: obj_data, obj2: obj_data) -> bool:
         value1 = obj_get_value(obj, VAL_ARMOR_APPLYAC)
         value2 = obj_get_value(obj2, VAL_ARMOR_APPLYAC)
     elif obj_get_type_flag(obj) == ITEM_WEAPON:
-        value1 = int32((1 + obj_get_value(obj, VAL_WEAPON_DAMSIZE)) * obj_get_value(obj, VAL_WEAPON_DAMDICE))
-        value2 = int32((1 + obj_get_value(obj2, VAL_WEAPON_DAMSIZE)) * obj_get_value(obj2, VAL_WEAPON_DAMDICE))
+        value1 = (1 + obj_get_value(obj, VAL_WEAPON_DAMSIZE)) * obj_get_value(obj, VAL_WEAPON_DAMDICE)
+        value2 = (1 + obj_get_value(obj2, VAL_WEAPON_DAMSIZE)) * obj_get_value(obj2, VAL_WEAPON_DAMDICE)
     return value1 > value2
 
 

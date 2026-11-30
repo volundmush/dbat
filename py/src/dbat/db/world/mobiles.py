@@ -63,7 +63,6 @@ from dbat.olc.genolc import flag_letters, genolc_zone_bottom, in_save_list, remo
 from dbat.olc.genzon import create_world_index
 from dbat.structs import GameWorld, affected_type, char_data, zone_data
 from dbat.systems.races import get_size, set_height_and_weight_by_race
-from dbat.util.cint import int32
 from dbat.util.ctype import is_space, to_upper
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import str_eq_nocase
@@ -120,7 +119,7 @@ def _set_attack(g: GameWorld, m: char_data, v: str, n: int) -> None:
 
 def _set_abil(name: str) -> Callable[[GameWorld, char_data, str, int], None]:
     def read(g: GameWorld, m: char_data, v: str, n: int) -> None:
-        setattr(m.real_abils, name, _clamp(n, 0, 200))  # an int8_t: 200 is -56 (quirk)
+        setattr(m.real_abils, name, _clamp(n, 0, 200))
 
     return read
 
@@ -176,7 +175,7 @@ def _read_espec(g: GameWorld, mob: char_data, vnum: mob_vnum, line: str) -> None
         for e in _ESPECS:
             if str_eq_nocase(keyword, e.keyword):
                 if e.read is not None:
-                    e.read(g, mob, value, int32(c_atol(value)))
+                    e.read(g, mob, value, c_atol(value))
                 return
     mud_log("SYSERR: Warning: unrecognized espec keyword {} in mob #{:d}", keyword, vnum)
 

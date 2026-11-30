@@ -48,7 +48,6 @@ from dbat.net.input import process_input
 from dbat.net.output import process_output
 from dbat.olc.genolc import save_all
 from dbat.structs import GameWorld, room_vnum
-from dbat.util.cint import int32
 from dbat.util.log import mud_log, mudlog, setup_log
 from dbat.util.rng import circle_srandom
 
@@ -400,7 +399,7 @@ def _read_options(args: list[str], launch: _launch) -> None:
         if not port or not port[0].isdigit():
             print(f"Usage: {args[0]} [-c] [-m] [-q] [-r] [-s] [-d pathname] [port #]")
             sys.exit(1)
-        launch.g.port = int32(c_atol(port))
+        launch.g.port = c_atol(port)
         if launch.g.port <= 1024:
             print(f"SYSERR: Illegal port number {launch.g.port:d}.")
             sys.exit(1)

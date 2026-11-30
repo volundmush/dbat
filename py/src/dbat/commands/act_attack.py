@@ -203,7 +203,7 @@ from dbat.systems.techniques import (
 )
 from dbat.util.args import take_arg, take_word
 from dbat.util.cfloat import long_double_times
-from dbat.util.cint import int32, nn
+from dbat.util.cint import nn
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas, str_eq_nocase
 
@@ -2092,7 +2092,7 @@ def throw_object(g: GameWorld, ch: char_data, argument: str, obj: obj_data, vict
     if not tech_handle_zanzoken(g, ch, vict, "$p"):
         ch.combo = -1
         ch.combhits = 0
-        stcost = int32(getEffMaxPL(g, ch) // 200 + weight)  # (an int in the C++)
+        stcost = getEffMaxPL(g, ch) // 200 + weight  # (an int in the C++)
         char_aff_set(vict, aff_flag.zanzoken, False)
         pcost(g, ch, 0, stcost // 2)
         pcost(g, vict, 0, getEffMaxPL(g, vict) // 200)

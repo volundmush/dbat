@@ -19,7 +19,6 @@ from dbat.io.paths import why_unreadable
 from dbat.io.reader import c_atol, fgets_piece, fields, text_reader
 from dbat.structs import GameWorld
 from dbat.util.cfloat import float32
-from dbat.util.cint import int32
 from dbat.util.ctype import is_digit, lower
 from dbat.util.log import mud_log
 from dbat.util.stringutils import search_block, until_nul
@@ -31,7 +30,7 @@ _VERSION, _EXPERIENCE, _VERNUM, _FORTITUDE, _REFLEX, _WILL, _BASEHIT = range(7)
 
 
 def _atoi(text: str) -> int:
-    return int32(c_atol(text))
+    return c_atol(text)
 
 
 def load_levels(g: GameWorld) -> int:
