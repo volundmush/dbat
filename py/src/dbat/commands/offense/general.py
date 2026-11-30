@@ -42,7 +42,6 @@ from dbat.entities.character_utils import (
     char_get_name,
     char_get_skill,
     char_get_speedi,
-    char_is_android,
     char_is_npc,
     decCurKI,
     getCurKI,
@@ -59,6 +58,7 @@ from dbat.entities.iterate import room_contents, room_people
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.room_utils import room_of
 from dbat.net.messages import act, act_target
+from dbat.races import Race
 from dbat.structs import GameWorld, char_data, obj_vnum, room_vnum
 from dbat.systems.combat import hurt
 from dbat.systems.fight import raw_kill, set_fighting, stop_fighting
@@ -247,7 +247,7 @@ def do_powerup(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     if has_flag(ch, PlayerFlag.AURALIGHT):
         send_to_char(g, ch, "@WYou are concentrating too much on your aura to be able to power up.")
         return
-    if char_is_android(ch):
+    if ch.race is Race.ANDROID:
         send_to_char(g, ch, "@WYou are an android, you do not powerup.@n")
         return
     if ch.suppression > 0:

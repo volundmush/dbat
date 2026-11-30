@@ -10,24 +10,15 @@ from dbat.entities.accessors import char_get_alignment, char_get_fighting, char_
 from dbat.entities.character_utils import (
     char_get_level,
     char_get_original,
-    char_is_android,
-    char_is_arlian,
-    char_is_halfbreed,
-    char_is_human,
     char_is_humanoid,
-    char_is_icer,
-    char_is_konatsu,
-    char_is_majin,
-    char_is_namek,
     char_is_npc,
-    char_is_saiyan,
-    char_is_truffle,
     getCurPL,
     getEffMaxPL,
 )
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import room_people
 from dbat.net.messages import act, act_target, send_to_room
+from dbat.races import Race
 from dbat.structs import GameWorld, char_data
 from dbat.util.rng import rand_number
 
@@ -59,7 +50,7 @@ def _mob_respond(g: GameWorld, ch: char_data | None, vict: char_data | None, spe
                 "hello" in speech or "greet" in speech or "Hello" in speech or "Greet" in speech
             ) and not char_get_fighting(g, vict):
                 send_to_room(g, char_get_in_room(vict), "\r\n")
-                if char_is_human(vict) or char_is_halfbreed(vict):
+                if vict.race is Race.HUMAN or vict.race is Race.HALFBREED:
                     _roll1 = rand_number(g, 1, 4)
                     if _roll1 == 1:
                         act(
@@ -93,7 +84,7 @@ def _mob_respond(g: GameWorld, ch: char_data | None, vict: char_data | None, spe
                             ch,
                             act_target(act_to.room),
                         )
-                elif char_is_saiyan(vict):
+                elif vict.race is Race.SAIYAN:
                     _roll2 = rand_number(g, 1, 4)
                     if _roll2 == 1:
                         act(g, "@w$n@W says, '@CHmph, hi.@W'@n", True, vict, None, ch, act_target(act_to.room))
@@ -119,7 +110,7 @@ def _mob_respond(g: GameWorld, ch: char_data | None, vict: char_data | None, spe
                             ch,
                             act_target(act_to.room),
                         )
-                elif char_is_icer(vict):
+                elif vict.race is Race.ICER:
                     _roll3 = rand_number(g, 1, 4)
                     if _roll3 == 1:
                         act(
@@ -161,7 +152,7 @@ def _mob_respond(g: GameWorld, ch: char_data | None, vict: char_data | None, spe
                             ch,
                             act_target(act_to.room),
                         )
-                elif char_is_konatsu(vict):
+                elif vict.race is Race.KONATSU:
                     _roll4 = rand_number(g, 1, 4)
                     if _roll4 == 1:
                         act(
@@ -187,7 +178,7 @@ def _mob_respond(g: GameWorld, ch: char_data | None, vict: char_data | None, spe
                             ch,
                             act_target(act_to.room),
                         )
-                elif char_is_namek(vict):
+                elif vict.race is Race.NAMEK:
                     _roll5 = rand_number(g, 1, 4)
                     if _roll5 == 1:
                         act(g, "@w$n@W says, '@CHello.@W'@n", True, vict, None, ch, act_target(act_to.room))
@@ -213,7 +204,7 @@ def _mob_respond(g: GameWorld, ch: char_data | None, vict: char_data | None, spe
                         )
                     elif _roll5 == 4:
                         act(g, "@w$n@W says, '@C$N, greetings.@W'@n", True, vict, None, ch, act_target(act_to.room))
-                elif char_is_arlian(vict):
+                elif vict.race is Race.ARLIAN:
                     _roll6 = rand_number(g, 1, 4)
                     if _roll6 == 1:
                         act(g, "@w$n@W says, '@CPeace, stranger.@W'@n", True, vict, None, ch, act_target(act_to.room))
@@ -233,9 +224,9 @@ def _mob_respond(g: GameWorld, ch: char_data | None, vict: char_data | None, spe
                         )
                     elif _roll6 == 4:
                         act(g, "@w$n@W says, '@C...Hello.@W'@n", True, vict, None, ch, act_target(act_to.room))
-                elif char_is_android(vict):
+                elif vict.race is Race.ANDROID:
                     act(g, "@w$n@W says, '@C...@W'@n", True, vict, None, ch, act_target(act_to.room))
-                elif char_is_majin(vict):
+                elif vict.race is Race.MAJIN:
                     _roll7 = rand_number(g, 1, 2)
                     if _roll7 == 1:
                         act(g, "@w$n@W says, '@CHa ha...@W'@n", True, vict, None, ch, act_target(act_to.room))
@@ -249,10 +240,10 @@ def _mob_respond(g: GameWorld, ch: char_data | None, vict: char_data | None, spe
                             ch,
                             act_target(act_to.room),
                         )
-                elif char_is_truffle(vict):
+                elif vict.race is Race.TRUFFLE:
                     _roll8 = rand_number(g, 1, 3)
                     if _roll8 == 1:
-                        if char_is_saiyan(ch):
+                        if ch.race is Race.SAIYAN:
                             act(
                                 g,
                                 "@w$n@W says, '@CEwww, dirty monkey...@W'@n",
@@ -265,7 +256,7 @@ def _mob_respond(g: GameWorld, ch: char_data | None, vict: char_data | None, spe
                         else:
                             act(g, "@w$n@W says, '@CHello.@W'@n", True, vict, None, ch, act_target(act_to.room))
                     elif _roll8 == 2:
-                        if char_is_saiyan(ch):
+                        if ch.race is Race.SAIYAN:
                             act(
                                 g,
                                 "@w$n@W says, '@CEwww, dirty monkey...@W'@n",
@@ -286,7 +277,7 @@ def _mob_respond(g: GameWorld, ch: char_data | None, vict: char_data | None, spe
                                 act_target(act_to.room),
                             )
                     elif _roll8 == 3:
-                        if char_is_saiyan(ch):
+                        if ch.race is Race.SAIYAN:
                             act(
                                 g,
                                 "@w$n@W says, '@CEwww, dirty monkey...@W'@n",

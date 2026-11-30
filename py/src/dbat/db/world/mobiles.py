@@ -39,7 +39,8 @@ from dbat.db.world.load_rules import (
     article_in_lowercase,
     autobalance_starts_bare,
     infravision_unless_human,
-    mob_class_in_range,
+    mob_race,
+    mob_sensei,
     not_dead_yet_cleared,
 )
 from dbat.dg.dg_db_scripts import dg_attach_proto_trigger
@@ -52,7 +53,6 @@ from dbat.entities.character_utils import (
     getCurPL,
     getCurST,
     mob_index_of,
-    race_get_size,
 )
 from dbat.entities.characters import clear_char, mob_stats
 from dbat.entities.flags import set_flag
@@ -139,7 +139,7 @@ _IGNORED = ("Hit", "Mana", "Moves", "AffectV", "Feat", "Skill", "SkillMod", "Cla
 
 _ESPECS = (
     # written, in this order
-    _espec("Size", _set_size, lambda m: get_size(m) if get_size(m) != race_get_size(m.race) else None),
+    _espec("Size", _set_size, lambda m: get_size(m) if get_size(m) != m.race.size else None),
     _espec("BareHandAttack", _set_attack, lambda m: _unless_zero(m.mob_specials.attack_type)),
     _espec("Str", _set_abil("str"), _get_abil("str")),
     _espec("Dex", _set_abil("dex"), _get_abil("dex")),
@@ -225,9 +225,8 @@ def _read_mob_numbers(g: GameWorld, reader: text_reader, mob: char_data, vnum: m
         raise reader.fail(f"mob #{vnum.value:d}: expected its gold, experience, race and class, as '# # # #'")
     mob.gold = four[0]
     mob.exp = 0
-    mob.race = four[2]
-    mob.chclass = four[3]
-    mob_class_in_range(mob, vnum)
+    mob.race = mob_race(four[2], vnum)
+    mob.sensei = mob_sensei(four[3], vnum)
     infravision_unless_human(mob)
     char_set_speaking(mob, SKILL_LANG_COMMON)
 
@@ -348,7 +347,7 @@ def _write_mob(g: GameWorld, out: text_writer, vnum: mob_vnum, mob: char_data) -
         f"{mob.race_level:d} {mob.accuracy_mod:d} {10 - mob.armor // 10:d} "
         f"{getCurPL(g, mob):d}d{getCurKI(g, mob):d}+{getCurST(g, mob):d} "
         f"{mob.mob_specials.damnodice:d}d{mob.mob_specials.damsizedice:d}+0\n"
-        f"{mob.gold:d} 0 {mob.race:d} {mob.chclass if mob.chclass else 0:d}\n"
+        f"{mob.gold:d} 0 {mob.race.id:d} {mob.sensei.id:d}\n"
         f"{mob.position:d} {mob.mob_specials.default_pos:d} {mob.sex:d}\n"
     )
     for e in _ESPECS:

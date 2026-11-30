@@ -42,6 +42,8 @@ from dbat.harness.scenes import (
     Statement,
     Unary,
 )
+from dbat.races import Race
+from dbat.senseis import Sensei
 from dbat.util.cint import cdiv, cmod
 from dbat.vnum import vnum
 
@@ -232,6 +234,8 @@ def convert(v: Any, a: Any, where: str) -> Any:
     if a is int:
         if isinstance(v, GameFlag):
             return v.bit
+        if isinstance(v, (Race, Sensei)):  # a number the C++ took (a mimicked race, say): the id
+            return v.id
         i = _integer(v)
         if i is None:
             if isinstance(v, float):
@@ -366,6 +370,9 @@ def _binary(e: Binary, f: Frame) -> Any:
         return truth(eval_expr(e.left, f), f.where) or truth(eval_expr(e.right, f), f.where)
     lhs = eval_expr(e.left, f)
     rhs = eval_expr(e.right, f)
+    if op in ("+", "-", "*", "/", "%"):  # arithmetic on a race or sensei is on the C++'s number for it (RACE_ICER + 1)
+        lhs = lhs.id if isinstance(lhs, (Race, Sensei)) else lhs
+        rhs = rhs.id if isinstance(rhs, (Race, Sensei)) else rhs
     if op == "|":
 
         def flags(v: Any) -> list[Any]:

@@ -28,6 +28,7 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import each_desc
 from dbat.entities.room_utils import room_of
 from dbat.net.output import write_to_output
+from dbat.races import Race
 from dbat.structs import GameWorld, char_data, descriptor_data, obj_data
 from dbat.util.formatting import str_format
 from dbat.util.rng import rand_number
@@ -281,7 +282,6 @@ def act(
         char_can_see,
         char_get_skill,
         char_in_arena,
-        char_is_mutant,
         char_is_npc,
     )
     from dbat.entities.iterate import each_desc, room_people
@@ -298,7 +298,7 @@ def act(
         dcval = _roll_skill(g, ch, SKILL_MOVE_SILENTLY)  # How difficult to counter?
         if char_get_skill(ch, SKILL_BALANCE):
             dcval += char_get_skill(ch, SKILL_BALANCE) // 10
-        if char_is_mutant(ch) and (ch.genome[0] == 5 or ch.genome[1] == 5):
+        if ch.race is Race.MUTANT and (ch.genome[0] == 5 or ch.genome[1] == 5):
             dcval += 10
         resskill = SKILL_SPOT  # Skill used to resist
     elif target.hide_resist and ch is not None and has_flag(ch, AffFlag.HIDE):

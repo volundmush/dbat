@@ -18,6 +18,8 @@ from typing import Any
 from dbat.flags import GameFlag
 from dbat.harness.scene_names import GAME, KIT, PARTS, WORLD_FIELDS
 from dbat.harness.scenes import SceneError
+from dbat.races import Race
+from dbat.senseis import Sensei
 
 __all__ = ["function", "game_index", "name_value"]
 
@@ -118,9 +120,24 @@ def name_value(name: str, f: Any) -> Any:
 _CONSTANTS: dict[str, Any] = {}
 
 
+def race_or_sensei(name: str) -> Race | Sensei | None:
+    """The scenes (shared with the C++) name races and senseis by the C++'s constants: RACE_SAIYAN, CLASS_ROSHI."""
+    if name.startswith("RACE_"):
+        found = getattr(Race, name[5:], None)
+        return found if isinstance(found, Race) else None
+    if name.startswith("CLASS_"):
+        found = getattr(Sensei, name[6:], None)
+        return found if isinstance(found, Sensei) else None
+    return None
+
+
 def _constant(name: str, where: str) -> Any:
     found = _CONSTANTS.get(name)
     if found is not None:
+        return found
+    found = race_or_sensei(name)
+    if found is not None:
+        _CONSTANTS[name] = found
         return found
     import keyword
 

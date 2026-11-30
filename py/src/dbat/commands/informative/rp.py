@@ -17,7 +17,6 @@ from dbat.consts import (
     ITEM_BOARD,
     ITEM_NOTE,
     LOG_NRM,
-    NUM_RACES,
     POS_SITTING,
     SECT_CITY,
     SECT_INSIDE,
@@ -28,7 +27,6 @@ from dbat.consts import (
     FindFlag,
     RoomFlag,
     act_to,
-    pc_race_types,
 )
 from dbat.db.fileop import player_path
 from dbat.db.players.accounts import readUserIndex
@@ -61,7 +59,6 @@ from dbat.entities.character_utils import (
     assign_affect,
     char_get_name,
     char_get_skill,
-    char_is_namek,
     char_is_npc,
     decCurKI,
     getCurKI,
@@ -91,13 +88,14 @@ from dbat.io.reader import fields, text_reader
 from dbat.io.writer import text_writer
 from dbat.net.accounts import reward_offline_user, save_account
 from dbat.net.messages import act, act_msgs, act_target, act_triple, send_to_room
+from dbat.races import Race
 from dbat.structs import GameWorld, char_data, obj_data
-from dbat.systems.races import race_can_be_mimiced, race_name, race_valid_sex
 from dbat.systems.search import search_target
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
+from dbat.util.match import partial_match
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import AN, CAP, parse_int, str_eq_nocase, until_nul
 from dbat.vnum import obj_vnum, opt_ge, opt_gt, opt_le, opt_lt, raw_or_none, room_vnum
@@ -132,17 +130,17 @@ def do_mimic(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         send_to_char(g, ch, "You do not know how to mimic the appearance of other races.\r\n")
         return
 
-    def can_mimic(r: int) -> bool:
-        return race_can_be_mimiced(r) and race_valid_sex(r, char_get_sex(ch))
+    def can_mimic(r: Race) -> bool:
+        return r.mimicable and r.allows_sex(char_get_sex(ch))
 
     if not arg:
         send_to_char(g, ch, "@CMimic Menu\n@c--------------------@W\r\n")
-        for r in range(NUM_RACES):
+        for r in Race.all():
             if can_mimic(r):
-                send_to_char(g, ch, "{}\n", race_name(r))
+                send_to_char(g, ch, "{}\n", r.name)
         send_to_char(g, ch, "Stop@n\r\n")
         if char_get_mimic(ch):
-            send_to_char(g, ch, "You currently Mimic a {}", pc_race_types[char_get_mimic(ch)])
+            send_to_char(g, ch, "You currently Mimic a {}", nn(Race.by_id(char_get_mimic(ch))).pc_name)
         return
 
     if str_eq_nocase(arg, "stop"):
@@ -170,7 +168,7 @@ def do_mimic(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         char_set_mimic(ch, 0)
         # quirk: goes on, to be told that "stop" is no race
 
-    race = next((r for r in range(NUM_RACES) if can_mimic(r) and str_eq_nocase(arg, race_name(r))), None)
+    race = partial_match(arg, [r for r in Race.all() if can_mimic(r)])
     if race is None:
         send_to_char(
             g, ch, "That is not a race you can change into. Enter mimic without arugments for the mimic menu.\r\n"
@@ -182,7 +180,7 @@ def do_mimic(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     mult = float(1 // prob)  # quirk: whole numbers, so it's free unless the skill is 1
     cost = int(getMaxKI(g, ch) * mult)
 
-    if race == char_get_mimic(ch):
+    if race.id == char_get_mimic(ch):
         send_to_char(g, ch, "You are already mimicing that race. To stop enter 'mimic stop'\r\n")
         return
     if getCurKI(g, ch) < cost:
@@ -209,7 +207,7 @@ def do_mimic(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
             act_target(act_to.room),
         )
         return
-    char_set_mimic(ch, race)
+    char_set_mimic(ch, race.id)
     decCurKI(g, ch, cost, 0)
     buf = str_format(
         "@M$n@m concentrates for a moment and $s features start to blur as light bends around $m. Now $e appears to be {} @M{}!@n",
@@ -230,7 +228,7 @@ def do_mimic(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 def do_kyodaika(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         return
-    if not char_is_namek(ch):
+    if ch.race is not Race.NAMEK:
         send_to_char(g, ch, "You are not a namek!\r\n")
         return
 

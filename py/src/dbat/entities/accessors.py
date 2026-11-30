@@ -20,7 +20,9 @@ from dbat.consts import (
     TradeFlag,
     WearFlag,
 )
+from dbat.races import Race
 from dbat.registry import id_list
+from dbat.senseis import Sensei
 from dbat.structs import (
     GameWorld,
     affected_type,
@@ -202,7 +204,7 @@ def char_set_pfilepos(ch: char_data, v: int) -> None:
     ch.pfilepos = v
 
 
-def char_get_race(ch: char_data) -> int:
+def char_get_race(ch: char_data) -> Race:
     return ch.race
 
 
@@ -1506,8 +1508,8 @@ def char_get_inventory(ch: char_data) -> id_list:
     return ch.carrying
 
 
-def char_set_class(ch: char_data, v: int) -> None:
-    ch.chclass = v
+def char_set_class(ch: char_data, v: Sensei) -> None:
+    ch.sensei = v
 
 
 def char_get_choice(ch: char_data) -> int:
@@ -1634,7 +1636,7 @@ def char_proto_script(ch: char_data) -> list[trig_vnum]:
     return ch.proto_script
 
 
-def char_set_race(ch: char_data, v: int) -> None:
+def char_set_race(ch: char_data, v: Race) -> None:
     ch.race = v
 
 

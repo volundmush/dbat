@@ -38,7 +38,9 @@ from dbat.consts import (
 )
 from dbat.dg.program import program
 from dbat.dg.vars import var_store
+from dbat.races import Race
 from dbat.registry import id_list, id_table, vnum_table
+from dbat.senseis import Sensei
 from dbat.util.formatting import Char
 from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, room_vnum, shop_vnum, trig_vnum, zone_vnum
 
@@ -462,8 +464,8 @@ class char_data:
     title: str = ""
     size: int = 0
     sex: int = 0
-    race: int = 0
-    chclass: int = 0
+    race: Race = Race.HUMAN
+    sensei: Sensei = Sensei.ROSHI
     admlevel: int = 0
     admflags: AdminFlag = field(default_factory=lambda: AdminFlag(0))
     hometown: room_vnum | None = room_vnum(0)

@@ -30,6 +30,8 @@ from dbat.harness import th
 from dbat.harness.cases import REFERENCE, CaseExit, Tally, fork_case, read_transcripts, write_transcript
 from dbat.harness.scene_run import Frame, run_setup
 from dbat.harness.scenes import Entry, Name, Scene, Statement, load_entries, load_scenes
+from dbat.races import Race
+from dbat.senseis import Sensei
 from dbat.structs import GameWorld, char_data
 
 __all__ = ["main", "run_shard"]
@@ -52,8 +54,8 @@ class attacks_entry:
 @dataclass(slots=True)
 class attackers_entry:
     name: str
-    race: int
-    sensei: int
+    race: Race
+    sensei: Sensei
     armed: bool  # wields the fixture's sword, for the slashes
 
 
@@ -88,9 +90,13 @@ def entry_args(e: Entry) -> tuple[list[Any], set[str]]:
 
     args: list[Any] = []
     flags: set[str] = set()
+    from dbat.harness.scene_bindings import race_or_sensei
+
     for w in e.words:
         if isinstance(w, Name):
-            if hasattr(consts, w.name):
+            if (rs := race_or_sensei(w.name)) is not None:
+                args.append(rs)
+            elif hasattr(consts, w.name):
                 args.append(getattr(consts, w.name))
             else:
                 flags.add(w.name)
@@ -111,7 +117,7 @@ def load_grid() -> grid:
                 function("do_" + args[0], "", e.where)  # it must be bound
             gr.attacks.append(attacks_entry(args[0], int(args[1]), "beast" in flags, "area" in flags))
         elif e.kind == "attacker":
-            gr.attackers.append(attackers_entry(args[0], int(args[1]), int(args[2]), "armed" in flags))
+            gr.attackers.append(attackers_entry(args[0], args[1], args[2], "armed" in flags))
         elif e.kind == "situation":
             gr.situations.append(situation(args[0], args[1], "fighting" in flags, e.setup))
         elif e.kind == "target":
@@ -163,7 +169,7 @@ class Driver:
     """One booted game, the cast in the arena, and the grid."""
 
     def __init__(self, gr: grid) -> None:
-        from dbat.consts import ADMLVL_NONE, CLASS_ANDSIX, CLASS_PICCOLO, RACE_ANDROID, RACE_NAMEK, WEAR_WIELD1
+        from dbat.consts import ADMLVL_NONE, WEAR_WIELD1
         from dbat.entities.accessors import char_set_class_level
         from dbat.entities.objects import read_object
         from dbat.entities.relocate import char_from_room, char_to_room, equip_char, obj_to_room
@@ -177,7 +183,7 @@ class Driver:
             char_from_room(g, ch)
             char_to_room(g, ch, vnum)
 
-        self.victim = th.th_player_as(g, "Victim", ADMLVL_NONE, RACE_NAMEK, CLASS_PICCOLO)
+        self.victim = th.th_player_as(g, "Victim", ADMLVL_NONE, Race.NAMEK, Sensei.PICCOLO)
         char_set_class_level(self.victim, 20)  # past the newbie shield
         place(self.victim, ARENA)
         self.att: list[char_data] = []
@@ -194,7 +200,7 @@ class Driver:
         th.th_take_output(g, self.victim)
         cast.chest = read_object(g, obj_vnum(300))  # to aim at
         obj_to_room(g, cast.chest, ARENA)
-        cast.android = th.th_player_as(g, "Andy", ADMLVL_NONE, RACE_ANDROID, CLASS_ANDSIX)
+        cast.android = th.th_player_as(g, "Andy", ADMLVL_NONE, Race.ANDROID, Sensei.ANDSIX)
         char_set_class_level(cast.android, 20)
         place(cast.android, room_vnum(300))
         th.th_take_output(g, cast.android)
@@ -202,7 +208,7 @@ class Driver:
     def play(self, out: list[str], a: int, att: char_data, level: int, perf: int, defence: int, target: str,
              charge: str, sit: situation | None, seed: int) -> None:  # fmt: skip
         """sit is a situation, or None for the grid's plain setup."""
-        from dbat.consts import RACE_MUTANT, SKILL_BLOCK, SKILL_DODGE, SKILL_PARRY
+        from dbat.consts import SKILL_BLOCK, SKILL_DODGE, SKILL_PARRY
         from dbat.entities.character_utils import (
             char_set_skills_base,
             char_set_skills_perf,
@@ -237,7 +243,7 @@ class Driver:
         restoreVitals(victim, False)
         att.charge = getMaxKI(g, att)
         if attack.command == "bite":  # only mutants with the venom genome bite
-            att.race = RACE_MUTANT
+            att.race = Race.MUTANT
             att.genome[1] = 7
         if sit is not None:
             run_setup(sit.setup, Frame(g, att, victim, "", {"skill": attack.skill}, "techniques.grid"))

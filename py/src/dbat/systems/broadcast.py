@@ -8,7 +8,6 @@ from dbat.consts import CON_PLAYING, SKILL_SENSE, WEAR_EYE, ExtraFlag, PlayerFla
 from dbat.entities.accessors import char_get_admlevel, char_get_alignment, char_get_equipment, char_get_invis_level
 from dbat.entities.character_utils import (
     char_get_skill,
-    char_is_android,
     char_is_awake,
     char_is_outside,
     get_i_name,
@@ -24,6 +23,7 @@ from dbat.entities.flags import has_flag
 from dbat.entities.iterate import each_desc
 from dbat.entities.room_utils import room_get_zone, room_of
 from dbat.net.output import write_to_output
+from dbat.races import Race
 from dbat.structs import GameWorld, char_data, obj_data, room_vnum, zone_data
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -122,7 +122,7 @@ def send_to_sense(g: GameWorld, type_: int, messg: str, ch: char_data) -> None:
             continue
         if obj is not None and type_ == 0:
             continue
-        if char_is_android(ch):
+        if ch.race is Race.ANDROID:
             continue
         if ch.in_room == tch.in_room:
             continue
@@ -221,7 +221,7 @@ def send_to_scouter(g: GameWorld, messg: str, ch: char_data, num: int, type_: in
             continue
         if char_get_invis_level(g, ch) > char_get_admlevel(tch):
             continue
-        if char_is_android(ch):
+        if ch.race is Race.ANDROID:
             continue
         if _off_planet(g, ch.in_room, tch.in_room):
             continue

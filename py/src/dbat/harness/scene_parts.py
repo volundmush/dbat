@@ -15,7 +15,6 @@ from typing import Any
 from dbat.consts import (
     ADMLVL_IMPL,
     APPLY_STR,
-    CLASS_TSUNA,
     DRUNK,
     HUNGER,
     ITEM_CAMPFIRE,
@@ -30,8 +29,6 @@ from dbat.consts import (
     NORTH,
     POS_SITTING,
     POS_SLEEPING,
-    RACE_DEMON,
-    RACE_TRUFFLE,
     SCMD_BREW,
     SECT_FIELD,
     SECT_WATER_SWIM,
@@ -73,6 +70,8 @@ from dbat.consts import (
 from dbat.entities.flags import set_flag
 from dbat.harness import scene_kit as kit
 from dbat.harness.scene_kit import ARENA, cast
+from dbat.races import Race
+from dbat.senseis import Sensei
 from dbat.structs import GameWorld, char_data, descriptor_data, obj_data, room_data, room_direction_data, social_messg
 from dbat.vnum import obj_vnum, room_vnum, vnum_or_none
 
@@ -503,7 +502,7 @@ def truffle(g: GameWorld, att: char_data, cost: int, bonuses: int) -> None:
     """... a truffle, the chest worth this much, with bonuses at so many of its places."""
     from dbat.entities.objects import obj_proto_of
 
-    att.race = RACE_TRUFFLE
+    att.race = Race.TRUFFLE
     proto = obj_proto_of(g, obj_vnum(300))
     assert proto is not None
     proto.cost = cost
@@ -723,7 +722,7 @@ def ruby_ready(g: GameWorld, att: char_data, hot: bool = False) -> None:
     """... dressed as a demon, at a lava flow, with a blood ruby."""
     from dbat.entities.room_utils import room_set_geffect
 
-    att.race = RACE_DEMON
+    att.race = Race.DEMON
     _skill(att, SKILL_STYLE, 100)
     room_set_geffect(g, ARENA, 3)
     ruby = kit.holding_as(g, att, "ruby", obj_vnum(6600))
@@ -734,7 +733,7 @@ def ruby_ready(g: GameWorld, att: char_data, hot: bool = False) -> None:
 def tsuna(g: GameWorld, att: char_data, style: int = 100) -> None:
     from dbat.entities.room_utils import room_of
 
-    att.chclass = CLASS_TSUNA
+    att.sensei = Sensei.TSUNA
     _skill(att, SKILL_STYLE, style)
     r = room_of(g, ARENA)
     if r is not None:
@@ -748,7 +747,7 @@ def at_sea(g: GameWorld, att: char_data, where: room_vnum = room_vnum(4600)) -> 
 
 
 def ashes(g: GameWorld, att: char_data) -> None:
-    att.race = RACE_DEMON
+    att.race = Race.DEMON
     att.aff_abils.intel = 100
     spirited(att, 10000000)
     kit.holding_as(g, att, "ash", obj_vnum(1305))
@@ -1052,7 +1051,7 @@ def four_slot_account(g: GameWorld) -> None:
 def deleted_in_slot(g: GameWorld) -> None:
     """The account's first slot holds Gonechar, whose player file is marked deleted (as one deleted with the fast wipe
     off leaves it)."""
-    from dbat.consts import CLASS_ROSHI, RACE_HUMAN, PlayerFlag
+    from dbat.consts import PlayerFlag
     from dbat.db.players.index import create_entry, save_player_index
     from dbat.db.players.pfile import save_char
     from dbat.entities.characters import clear_char, init_char
@@ -1063,8 +1062,8 @@ def deleted_in_slot(g: GameWorld) -> None:
     clear_char(pc)
     pc.player_specials = player_special_data()
     pc.name = "Gonechar"
-    pc.race = RACE_HUMAN
-    pc.chclass = CLASS_ROSHI
+    pc.race = Race.HUMAN
+    pc.sensei = Sensei.ROSHI
     pc.pfilepos = create_entry(g, pc.name)
     init_char(g, pc)
     set_flag(pc, PlayerFlag.DELETED, True)

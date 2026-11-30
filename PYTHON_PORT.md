@@ -1333,6 +1333,82 @@ class RoomFlag(GameFlag):
   activity). `[TODO]` Profile and take the hot paths back (a cached dispatch, or
   plain bit tests where it matters), keeping the API.
 
+### 8.6 Races and senseis as classes (`[DECIDED]`, 2026-11-30)
+
+A race and a sensei are Python classes now, each one shared instance, reached
+through one import:
+
+```python
+from dbat.races import Race
+from dbat.senseis import Sensei
+
+class Saiyan(Race):
+    id, key, name = 1, "saiyan", "Saiyan"
+    ...
+
+if ch.race is Race.SAIYAN and ch.sensei is Sensei.BARDOCK: ...
+```
+
+- **Decided:** `Race.SAIYAN`-style access (the constants keep the old suffixes:
+  `Race.NAMEK` is class `Namekian`, `Race.BIO` class `BioAndroid`); the ids stay
+  only for the legacy files (pfiles, mob files, the statedump, DG's
+  `%actor.race%`/`%actor.class%`, medit's numbered menus, copyover), read
+  through `Race.by_id()`/`Sensei.by_id()` and written as `.id`; `Race.by_key()`
+  and `Race.all()` for the rest. The hierarchy is flat for now (no
+  `Halfbreed(Saiyan)`), so identity checks keep the old meaning.
+- **The class carries the data** the name tables and chains held: names
+  (`name`, `pc_name`, `lower_name`, `abbrev`), `playable`, `mimicable`,
+  `rpp_cost`, can transform or revert, noisy transformations, size, height and
+  weight, body parts; and **the rules** that differ: `allows_sex()` (Namekians
+  are neutral), `soft_caps(ch)`, `soft_cap_type`, `max_transform_tier(ch)`,
+  `trans_table(ch)`, `form_names(ch)`. A sensei has its names, `short`, `style`
+  (its martial art), `pc_ok` and `available_for(race)` (the race-only senseis).
+  `matches(ch)` stands in where a predicate is passed as a value (tables in
+  shops, guilds, training).
+- **Copies:** `copy`/`deepcopy` give the same instance, so a mob copied from
+  its prototype keeps `ch.race is Race.X` true.
+- **`partial_match(text, options, key=str, exact=False)`**
+  (`dbat/util/match.py`) is the general matcher: case-insensitive by design,
+  options sorted by `key` so a tie goes to the first alphabetically, an exact
+  match first, then the first prefix unless `exact`; it gives the option itself
+  or None.
+- **Behaviour changes, reviewed and re-recorded:**
+  - **The legacy senseis are Commoner.** The 16 d20 and NPC class ids (14–27,
+    29, 30) read as `Sensei.COMMONER` (id 28, unselectable, the deliberate
+    catch-all). 24 real mobs used them: Assassin 12400; Blackguard 6600–6604,
+    19200, 19202, 19203; Dragon Disciple 6605; Mystic Theurge 7000–7003, 7007;
+    NPC Expert 6165, 20099; NPC Warrior 6101, 6203; Shadowdancer 800–804. Only
+    the Shadowdancers (the Shrouded Assassins, unused) had behaviour, a throw
+    special and double experience, both dropped. The d20 rank checks
+    (`char_is_assassin()` and the rest) were the level for any class already
+    and stay so. The techniques reference was re-recorded (52 cases now read
+    "Commoner begins to instruct you").
+  - **Chargen and `mimic` match partial names** ("sai" picks Saiyan) over the
+    choices the character has. The wizard `set race` keeps `exact=True`. No
+    transcript changed (the corpus types whole names); `tests/test_races.py`
+    covers it.
+- **Kept:** `mimic` is still an int with 0 meaning none, which is also Human
+  (quirk: a non-mimicking character reads as mimicking Human where code asks).
+  Commoner's `style` is `"\n"`, what the old table gave past its end. medit's
+  "no class" test is `is Sensei.ROSHI` (the C++'s 0). Per-class arrays still
+  count `NUM_CLASSES` and index by `.id`.
+- **Removed:** the `RACE_*`/`CLASS_*` constants, the six name tables and the
+  private ones, `sensei_style`, the `char_is_<race>`/`char_is_<sensei>` helpers
+  and the old free functions (`race_name()`, `sensei_is_pc_ok()` ...).
+  `tools/gen_race_classes.py` wrote the classes from the old tables (checked
+  against them id by id before they went); `tools/races_codemod.py` moved the
+  uses; pyright found the rest. The scene files, shared with the C++, still
+  name `RACE_ANDROID`; the scene resolver maps them.
+- **Verified:** the refactor stages identical in every check (the quick and
+  slow suites, the statedump, the real data, the live server); the two changes
+  differ only as above. **Speed:** pulses on the real world (10 players, 3,000
+  pulses) a mean of 3.58 ms, 31 over 100 ms, worst 510 ms: no worse than after
+  the flags (3.7 ms, 32, 522 ms).
+- `[TODO]` `systems/races.py`'s transformation and revert messages and the
+  unlock checks (`race_echo_transform`, `display_forms`, `check_trans_unlock`)
+  are still `ch.race is Race.X` chains: each race's text should move into its
+  class.
+
 ## 9. Phases
 
 
@@ -3336,3 +3412,5 @@ Traps met while porting the commands (P5):
 | 2026-11-29 | Python's own output becomes the test reference (§8.3): zstd-compressed transcripts in plain git, the real-data checks a local opt-in, the bot's save check a Python round trip with save hashes. |
 | 2026-11-29 | Plain Python numbers (§8.4): `//` and `%` for division, no fixed-width wrapping, Python floats; DG Scripts included; values may grow past the C++'s types. |
 | 2026-11-29 | Flags as `enum.Flag` families (§8.5): `RoomFlag.DARK`, members `NAME = bit, label, description`, names-based form by lowercased member names, one generic `set_flag()` for entities. |
+| 2026-11-30 | Races and senseis as classes (§8.6): `Race.SAIYAN`, one shared instance each, ids only for the legacy files; `partial_match()` as the general matcher, case-insensitive. |
+| 2026-11-30 | The 16 legacy sensei ids fold into Commoner; the Shadowdancers' throw and double experience dropped (the Shrouded Assassins are unused). Chargen and `mimic` match partial names. |

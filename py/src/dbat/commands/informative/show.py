@@ -165,20 +165,10 @@ from dbat.entities.character_utils import (
     char_get_pc_height,
     char_get_pc_weight,
     char_get_skill,
-    char_is_android,
-    char_is_arlian,
-    char_is_bio,
-    char_is_demon,
     char_is_evil,
     char_is_good,
-    char_is_halfbreed,
-    char_is_icer,
-    char_is_majin,
-    char_is_namek,
     char_is_npc,
-    char_is_saiyan,
     char_is_transformed,
-    char_is_truffle,
     char_mafe,
     clampHealth,
     get_i_name,
@@ -199,6 +189,7 @@ from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import obj_get_posted_to
 from dbat.entities.room_utils import room_is_dark, room_of, room_sect
 from dbat.net.messages import act, act_target
+from dbat.races import Race
 from dbat.registry import id_list
 from dbat.structs import GameWorld, char_data, obj_data, obj_vnum, room_vnum
 from dbat.systems.races import get_size, wield_type
@@ -951,19 +942,19 @@ def look_at_char(g: GameWorld, i: char_data, ch: char_data) -> None:
             send_to_char(g, ch, "            @D[@cHead        @D: @GHas.                 @D]@n\r\n")
         if not has_flag(i, PlayerFlag.HEAD):
             send_to_char(g, ch, "            @D[@cHead        @D: @rMissing.             @D]@n\r\n")
-        if ((char_is_saiyan(i) or char_is_halfbreed(i)) and has_flag(i, PlayerFlag.STAIL)) and not has_flag(
+        if ((i.race is Race.SAIYAN or i.race is Race.HALFBREED) and has_flag(i, PlayerFlag.STAIL)) and not has_flag(
             i, PlayerFlag.TAILHIDE
         ):
             send_to_char(g, ch, "            @D[@cTail        @D: @GHas.                 @D]@n\r\n")
         if (
-            (char_is_saiyan(i) or char_is_halfbreed(i))
+            (i.race is Race.SAIYAN or i.race is Race.HALFBREED)
             and (not has_flag(i, PlayerFlag.STAIL))
             and (not has_flag(i, PlayerFlag.TAILHIDE))
         ):
             send_to_char(g, ch, "            @D[@cTail        @D: @rMissing.             @D]@n\r\n")
-        if (char_is_icer(i) or char_is_bio(i)) and has_flag(i, PlayerFlag.TAIL):
+        if (i.race is Race.ICER or i.race is Race.BIO) and has_flag(i, PlayerFlag.TAIL):
             send_to_char(g, ch, "            @D[@cTail        @D: @GHas.                 @D]@n\r\n")
-        if (char_is_icer(i) or char_is_bio(i)) and not has_flag(i, PlayerFlag.TAIL):
+        if (i.race is Race.ICER or i.race is Race.BIO) and not has_flag(i, PlayerFlag.TAIL):
             send_to_char(g, ch, "            @D[@cTail        @D: @rMissing.             @D]@n\r\n")
     send_to_char(g, ch, "\r\n")
     if not char_is_npc(i):
@@ -1025,7 +1016,7 @@ def look_at_char(g: GameWorld, i: char_data, ch: char_data) -> None:
     if not char_is_npc(i):
         if (
             not has_flag(i, PlayerFlag.OOZARU)
-            and (not char_is_icer(i) or not char_is_transformed(i))
+            and (i.race is not Race.ICER or not char_is_transformed(i))
             and char_get_genome(i, 0) < 11
         ):
             send_to_char(
@@ -1036,21 +1027,21 @@ def look_at_char(g: GameWorld, i: char_data, ch: char_data) -> None:
                 char_get_pc_height(g, i),
                 char_get_pc_weight(g, i),
             )
-        elif (char_is_icer(i) and has_flag(i, PlayerFlag.TRANS1)) or (
-            char_is_icer(i) and has_flag(i, PlayerFlag.TRANS2)
+        elif (i.race is Race.ICER and has_flag(i, PlayerFlag.TRANS1)) or (
+            i.race is Race.ICER and has_flag(i, PlayerFlag.TRANS2)
         ):
             num1 = char_get_pc_height(g, i) * 3
             num2 = char_get_pc_weight(g, i) * 4
             send_to_char(
                 g, ch, "is {} sized, about {:d}cm tall,\r\nabout {:d}kg heavy,", size_names[get_size(i)], num1, num2
             )
-        elif char_is_icer(i) and has_flag(i, PlayerFlag.TRANS3):
+        elif i.race is Race.ICER and has_flag(i, PlayerFlag.TRANS3):
             num1 = char_get_pc_height(g, i) * 1.5
             num2 = char_get_pc_weight(g, i) * 2
             send_to_char(
                 g, ch, "is {} sized, about {:d}cm tall,\r\nabout {:d}kg heavy,", size_names[get_size(i)], num1, num2
             )
-        elif char_is_icer(i) and has_flag(i, PlayerFlag.TRANS4):
+        elif i.race is Race.ICER and has_flag(i, PlayerFlag.TRANS4):
             num1 = char_get_pc_height(g, i) * 2
             num2 = char_get_pc_weight(g, i) * 3
             send_to_char(
@@ -1355,7 +1346,7 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
     elif char_is_npc(i):
         send_to_char(g, ch, "@w{}", upper_first(char_get_sdesc(i)))
     elif not char_is_npc(i):
-        if char_is_majin(i) and has_flag(i, AffFlag.LIQUEFIED):
+        if i.race is Race.MAJIN and has_flag(i, AffFlag.LIQUEFIED):
             send_to_char(g, ch, "@wSeveral blobs of {} colored goo spread out here.@n\n", skin_types[char_get_skin(i)])
             return
         if (char_get_admlevel(ch) > 0 or char_get_admlevel(i) > 0) or char_is_npc(ch):
@@ -1368,13 +1359,13 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
                     g, ch, "@wA {} eyed {} {}", eye_types[char_get_eye(i)], char_mafe(i), juggleRaceName(i, False)
                 )
             elif char_get_distfea(i) == DISTFEA_HAIR:
-                if char_is_majin(i):
+                if i.race is Race.MAJIN:
                     send_to_char(g, ch, "@wA {} majin, with a {} forelock,", char_mafe(i), FHA_types[char_get_hairl(i)])
-                elif char_is_namek(i):
+                elif i.race is Race.NAMEK:
                     send_to_char(g, ch, "@wA namek, with {} antennae,", FHA_types[char_get_hairl(i)])
-                elif char_is_arlian(i):
+                elif i.race is Race.ARLIAN:
                     send_to_char(g, ch, "@wA arlian, with {} antennae,", FHA_types[char_get_hairl(i)])
-                elif char_is_icer(i) or char_is_demon(i):
+                elif i.race is Race.ICER or i.race is Race.DEMON:
                     send_to_char(
                         g,
                         ch,
@@ -1404,7 +1395,7 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
                 )
             elif char_get_distfea(i) == DISTFEA_HEIGHT:
                 height = ""
-                if char_is_truffle(i):
+                if i.race is Race.TRUFFLE:
                     if char_get_pc_height(g, i) > 70:
                         height = "very tall"
                     elif char_get_pc_height(g, i) > 55:
@@ -1436,7 +1427,7 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
                 send_to_char(g, ch, "@wA {} {} {}", height, char_mafe(i), juggleRaceName(i, False))
             elif char_get_distfea(i) == DISTFEA_WEIGHT:
                 height = ""
-                if char_is_truffle(i):
+                if i.race is Race.TRUFFLE:
                     if char_get_pc_weight(g, i) > 35:
                         height = "very heavy"
                     elif char_get_pc_weight(g, i) > 25:
@@ -1680,9 +1671,14 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
         act(g, "@w...@r$e has a red aura around $s body!", True, i, None, ch, act_target(act_to.vict))
     if not char_is_npc(i) and has_flag(i, PlayerFlag.SPIRAL):
         act(g, "@w...$e is spinning in a vortex!", False, i, None, ch, act_target(act_to.vict))
-    if char_is_transformed(i) and not char_is_android(i) and not char_is_saiyan(i) and not char_is_halfbreed(i):
+    if (
+        char_is_transformed(i)
+        and i.race is not Race.ANDROID
+        and i.race is not Race.SAIYAN
+        and i.race is not Race.HALFBREED
+    ):
         act(g, "@w...$e has energy crackling around $s body!", True, i, None, ch, act_target(act_to.vict))
-    if char_get_charge(i) and not char_is_saiyan(i) and not char_is_halfbreed(i):
+    if char_get_charge(i) and i.race is not Race.SAIYAN and i.race is not Race.HALFBREED:
         aura = ""
         aura = str_format("@w...$e has a @Ybright@w {} aura around $s body!", aura_types[char_get_aura(i)])
         act(g, aura, True, i, None, ch, act_target(act_to.vict))
@@ -1690,7 +1686,7 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
         not has_flag(i, PlayerFlag.OOZARU)
         and char_get_charge(i)
         and char_is_transformed(i)
-        and (char_is_saiyan(i) or char_is_halfbreed(i))
+        and (i.race is Race.SAIYAN or i.race is Race.HALFBREED)
     ):
         act(
             g,
@@ -1705,7 +1701,7 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
         not has_flag(i, PlayerFlag.OOZARU)
         and char_get_charge(i)
         and not char_is_transformed(i)
-        and (char_is_saiyan(i) or char_is_halfbreed(i))
+        and (i.race is Race.SAIYAN or i.race is Race.HALFBREED)
     ):
         aura = ""
         aura = str_format("@w...$e has a @Ybright@w {} aura around $s body!", aura_types[char_get_aura(i)])
@@ -1714,16 +1710,20 @@ def _list_one_char(g: GameWorld, i: char_data, ch: char_data) -> None:
         not has_flag(i, PlayerFlag.OOZARU)
         and not char_get_charge(i)
         and char_is_transformed(i)
-        and (char_is_saiyan(i) or char_is_halfbreed(i))
+        and (i.race is Race.SAIYAN or i.race is Race.HALFBREED)
     ):
         act(g, "@w...$e has energy crackling around $s body!", True, i, None, ch, act_target(act_to.vict))
-    if has_flag(i, PlayerFlag.OOZARU) and char_get_charge(i) and (char_is_saiyan(i) or char_is_halfbreed(i)):
+    if has_flag(i, PlayerFlag.OOZARU) and char_get_charge(i) and (i.race is Race.SAIYAN or i.race is Race.HALFBREED):
         act(g, "@w...$e is in the form of a @rgreat ape@w!", True, i, None, ch, act_target(act_to.vict))
     if is_affected(i, AffFlag.KYODAIKA):
         act(g, "@w...$e has expanded $s body size@w!", True, i, None, ch, act_target(act_to.vict))
     if has_flag(i, AffFlag.HAYASA):
         act(g, "@w...$e has a soft @cblue@w glow around $s body!", False, i, None, ch, act_target(act_to.vict))
-    if has_flag(i, PlayerFlag.OOZARU) and not char_get_charge(i) and (char_is_saiyan(i) or char_is_halfbreed(i)):
+    if (
+        has_flag(i, PlayerFlag.OOZARU)
+        and not char_get_charge(i)
+        and (i.race is Race.SAIYAN or i.race is Race.HALFBREED)
+    ):
         act(g, "@w...$e has energy crackling around $s @rgreat ape@w body!", True, i, None, ch, act_target(act_to.vict))
     if char_get_feature(i):
         woo = str_format("@C{}@n", char_get_feature(i))

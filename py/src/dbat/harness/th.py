@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import TextIO, cast
 
 from dbat.consts import (
-    CLASS_ROSHI,
     CON_PLAYING,
     CONFIG_FILE,
     MAP_COLS,
@@ -21,7 +20,6 @@ from dbat.consts import (
     MAX_INPUT_LENGTH,
     NEW_OBJ_FILES,
     PLR_FILE,
-    RACE_HUMAN,
 )
 from dbat.db.db import boot_db
 from dbat.db.etc.config_file import load_config
@@ -41,6 +39,8 @@ from dbat.net.connection import add_descriptor, desc_discard_output, desc_output
 from dbat.net.game_loop import game_process_commands
 from dbat.net.input import write_to_q
 from dbat.net.nanny import enter_player_game
+from dbat.races import Race
+from dbat.senseis import Sensei
 from dbat.structs import GameWorld, char_data, descriptor_data, player_special_data
 from dbat.systems.class_ import birth_age, do_start
 from dbat.util.formatting import str_format
@@ -197,10 +197,10 @@ def _new_test_descriptor(g: GameWorld) -> descriptor_data:
 
 def th_player(g: GameWorld, name: str, admlevel: int) -> char_data:
     """Logs a new player in, the way character creation and the menus do."""
-    return th_player_as(g, name, admlevel, RACE_HUMAN, CLASS_ROSHI)
+    return th_player_as(g, name, admlevel, Race.HUMAN, Sensei.ROSHI)
 
 
-def th_player_as(g: GameWorld, name: str, admlevel: int, race: int, sensei: int) -> char_data:
+def th_player_as(g: GameWorld, name: str, admlevel: int, race: Race, sensei: Sensei) -> char_data:
     d = _new_test_descriptor(g)
     ch = char_data()
     clear_char(ch)
@@ -209,7 +209,7 @@ def th_player_as(g: GameWorld, name: str, admlevel: int, race: int, sensei: int)
     d.character = ch
     ch.name = name
     ch.race = race
-    ch.chclass = sensei
+    ch.sensei = sensei
     ch.pfilepos = create_entry(g, ch.name)
     init_char(g, ch)
     ch.time.birth = game_now(g) - birth_age(g, ch)  # what the first load would do anyway

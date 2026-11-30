@@ -38,6 +38,8 @@ from dbat.entities.flags import set_flag
 from dbat.harness import th
 from dbat.harness.cases import REFERENCE, CaseExit, Tally, fork_case, read_transcripts, write_transcript
 from dbat.io.reader import c_atol, fields
+from dbat.races import Race
+from dbat.senseis import Sensei
 from dbat.structs import GameWorld, char_data, descriptor_data
 from dbat.util.asserts import nn
 from dbat.util.stringutils import parse_int
@@ -171,7 +173,7 @@ class _replay:
             got = self._spawn_fields(text[6:])
             if got is not None and len(self.connections) < MAX_CONNECTIONS:
                 label, level, kit, race, sensei = got
-                ch = th.th_player_as(g, label, level, race, sensei)
+                ch = th.th_player_as(g, label, level, nn(Race.by_id(race)), nn(Sensei.by_id(sensei)))
                 _equip_bot(g, ch, kit)
                 self.add_connection(label, nn_desc(ch), -1)
         elif text.startswith("login "):

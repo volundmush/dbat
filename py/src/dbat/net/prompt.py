@@ -44,7 +44,6 @@ from dbat.entities.character_utils import (
     char_get_ki,
     char_get_level,
     char_get_name,
-    char_is_halfbreed,
     char_is_npc,
     getCurHealth,
     getCurHealthPercent,
@@ -61,6 +60,7 @@ from dbat.entities.character_utils import (
     report_party_health,
 )
 from dbat.entities.flags import has_flag
+from dbat.races import Race
 from dbat.structs import GameWorld, descriptor_data
 from dbat.systems.class_ import level_exp
 from dbat.util.asserts import nn
@@ -104,10 +104,10 @@ def make_prompt(g: GameWorld, d: descriptor_data) -> str:
                     "@D[@RSELF-D@r: @w{}@D]@n", ("READY" if has_flag(ch, PlayerFlag.SELFD2) else "PREP")
                 )
                 flagged = True
-            if char_is_halfbreed(ch) and not has_flag(ch, PlayerFlag.FURY) and has_flag(ch, PrefFlag.FURY):
+            if ch.race is Race.HALFBREED and not has_flag(ch, PlayerFlag.FURY) and has_flag(ch, PrefFlag.FURY):
                 prompt += str_format("@D[@mFury@W: @r{:d}@D]@w", char_get_fury(ch))
                 flagged = True
-            if char_is_halfbreed(ch) and has_flag(ch, PlayerFlag.FURY) and has_flag(ch, PrefFlag.FURY):
+            if ch.race is Race.HALFBREED and has_flag(ch, PlayerFlag.FURY) and has_flag(ch, PrefFlag.FURY):
                 prompt += "@D[@mFury@W: @rENGAGED@D]@w"
                 flagged = True
             if has_mail(g, char_get_idnum(ch)) and not has_flag(ch, PrefFlag.NMWARN) and (char_get_admlevel(ch) > 0):

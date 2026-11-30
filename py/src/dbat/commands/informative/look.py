@@ -81,6 +81,7 @@ from dbat.entities.character_utils import char_can_see_in_dark, char_get_name, s
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_is_dark, room_of
 from dbat.name_table import name_table
+from dbat.races import Race
 from dbat.structs import GameWorld, char_data, extra_descr_data, obj_data, room_direction_data
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
@@ -172,26 +173,26 @@ def bringdesc(g: GameWorld, ch: char_data, tch: char_data) -> None:
         _feature_value(g, ch, "Skin Color", _SKIN_COLORS, tch.skin)
         return
 
-    saiyan_like = cu.char_is_saiyan(tch) or cu.char_is_halfbreed(tch)
+    saiyan_like = tch.race is Race.SAIYAN or tch.race is Race.HALFBREED
     super_ = saiyan_like and cu.char_is_transformed(tch)
-    hairy = (cu.char_is_human(tch) or cu.char_is_saiyan(tch) or cu.char_is_konatsu(tch) or cu.char_is_mutant(tch)
-             or cu.char_is_android(tch) or cu.char_is_kai(tch) or cu.char_is_halfbreed(tch) or cu.char_is_truffle(tch)
-             or cu.char_is_hoshijin(tch))  # fmt: skip
+    hairy = (tch.race is Race.HUMAN or tch.race is Race.SAIYAN or tch.race is Race.KONATSU or tch.race is Race.MUTANT
+             or tch.race is Race.ANDROID or tch.race is Race.KAI or tch.race is Race.HALFBREED or tch.race is Race.TRUFFLE
+             or tch.race is Race.HOSHIJIN)  # fmt: skip
     if hairy and super_:
         _super_saiyan_looks(g, ch, tch)
     elif hairy:
         _feature_value(g, ch, "Hair Length", _HAIR_LENGTHS, tch.hairl)
         _feature_value(g, ch, "Hair Style", _HAIR_STYLES, tch.hairs)
         _feature_value(g, ch, "Hair Color", _HAIR_COLORS, tch.hairc)
-    if cu.char_is_demon(tch) or cu.char_is_icer(tch):
+    if tch.race is Race.DEMON or tch.race is Race.ICER:
         _feature_value(g, ch, "Horn Length", _HORN_LENGTHS, tch.hairl)
-    if cu.char_is_namek(tch) or cu.char_is_arlian(tch):
+    if tch.race is Race.NAMEK or tch.race is Race.ARLIAN:
         _feature_value(g, ch, "Ant. Length", _ANTENNA_LENGTHS, tch.hairl)
-    if cu.char_is_arlian(tch) and cu.char_is_female(tch):
+    if tch.race is Race.ARLIAN and cu.char_is_female(tch):
         _feature_value(g, ch, "Wing Color", _HAIR_COLORS, tch.hairc)
-    elif cu.char_is_arlian(tch):
+    elif tch.race is Race.ARLIAN:
         _feature_line(g, ch, "Wing Color", "White.        ")
-    if cu.char_is_majin(tch):
+    if tch.race is Race.MAJIN:
         _feature_value(g, ch, "For. Length", _FORELOCK_LENGTHS, tch.hairl)
     if not super_:
         _feature_value(g, ch, "Eye Color", _EYE_COLORS, tch.eye)

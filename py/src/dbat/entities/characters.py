@@ -5,8 +5,6 @@ from __future__ import annotations
 from dbat.consts import (
     ADMLVL_IMPL,
     ADMLVL_NONE,
-    CLASS_NPC_COMMONER,
-    CLASS_SHADOWDANCER,
     CON_AEDIT,
     CON_ASSEDIT,
     CON_CEDIT,
@@ -83,24 +81,10 @@ from dbat.entities.accessors import (
 )
 from dbat.entities.character_utils import (
     admin_set,
-    char_get_class,
     char_get_level,
     char_get_mob_vnum,
     char_get_name,
-    char_is_android,
-    char_is_bio,
-    char_is_demon,
-    char_is_dragon,
-    char_is_halfbreed,
-    char_is_hoshijin,
-    char_is_human,
     char_is_humanoid,
-    char_is_icer,
-    char_is_konatsu,
-    char_is_majin,
-    char_is_namek,
-    char_is_saiyan,
-    char_is_truffle,
     char_set_skills_base,
     char_set_skills_mod,
     char_set_speaking,
@@ -109,6 +93,8 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
+from dbat.races import Race
+from dbat.senseis import Sensei
 from dbat.structs import GameWorld, char_data, descriptor_data, player_special_data
 from dbat.systems.class_ import birth_age, max_age
 from dbat.systems.races import racial_body_parts, set_height_and_weight_by_race
@@ -160,42 +146,42 @@ def mob_stats(g: GameWorld, mob: char_data) -> None:
         a.dex = roll(start + 5, finish)
         a.con = roll(start + 5, finish)
         a.cha = roll(start, finish)
-    elif char_is_saiyan(mob):
+    elif mob.race is Race.SAIYAN:
         a.str = roll(start + 10, finish)
         a.intel = roll(start, finish - 10)
         a.wis = roll(start, finish - 5)
         a.dex = roll(start, finish)
         a.con = roll(start + 5, finish)
         a.cha = roll(start + 5, finish)
-    elif char_is_konatsu(mob):
+    elif mob.race is Race.KONATSU:
         a.str = roll(start, finish - 10)
         a.intel = roll(start, finish)
         a.wis = roll(start, finish)
         a.dex = roll(start + 10, finish)
         a.con = roll(start, finish)
         a.cha = roll(start, finish)
-    elif char_is_android(mob):
+    elif mob.race is Race.ANDROID:
         a.str = roll(start, finish)
         a.intel = roll(start, finish)
         a.wis = roll(start, finish - 10)
         a.dex = roll(start, finish)
         a.con = roll(start, finish)
         a.cha = roll(start, finish)
-    elif char_is_majin(mob):
+    elif mob.race is Race.MAJIN:
         a.str = roll(start, finish)
         a.intel = roll(start, finish - 10)
         a.wis = roll(start, finish - 5)
         a.dex = roll(start, finish)
         a.con = roll(start + 15, finish)
         a.cha = roll(start, finish)
-    elif char_is_truffle(mob):
+    elif mob.race is Race.TRUFFLE:
         a.str = roll(start, finish - 10)
         a.intel = roll(start + 15, finish)
         a.wis = roll(start, finish)
         a.dex = roll(start, finish)
         a.con = roll(start, finish)
         a.cha = roll(start, finish)
-    elif char_is_icer(mob):
+    elif mob.race is Race.ICER:
         a.str = roll(start + 5, finish)
         a.intel = roll(start, finish)
         a.wis = roll(start, finish)
@@ -312,7 +298,7 @@ def read_mobile(g: GameWorld, nr: mob_vnum) -> char_data | None:
     clear_char(mob)
     char_assign(mob, proto)
 
-    if char_is_hoshijin(mob) and char_get_sex(mob) == SEX_MALE:
+    if mob.race is Race.HOSHIJIN and char_get_sex(mob) == SEX_MALE:
         char_set_hairl(mob, 0)
         char_set_hairc(mob, 0)
         char_set_hairs(mob, 0)
@@ -330,18 +316,23 @@ def read_mobile(g: GameWorld, nr: mob_vnum) -> char_data | None:
     char_set_blocked(mob, None)
     char_set_blocks(mob, None)
 
-    if not char_is_human(mob) and not char_is_saiyan(mob) and not char_is_halfbreed(mob) and not char_is_namek(mob):
+    if (
+        mob.race is not Race.HUMAN
+        and mob.race is not Race.SAIYAN
+        and mob.race is not Race.HALFBREED
+        and mob.race is not Race.NAMEK
+    ):
         char_set_skin(mob, rand_number(g, 0, 11))
-    if char_is_namek(mob):
+    if mob.race is Race.NAMEK:
         char_set_skin(mob, 2)
-    if char_is_human(mob) or char_is_saiyan(mob) or char_is_halfbreed(mob):
+    if mob.race is Race.HUMAN or mob.race is Race.SAIYAN or mob.race is Race.HALFBREED:
         if rand_number(g, 1, 5) <= 2:
             char_set_skin(mob, rand_number(g, 0, 1))
         elif rand_number(g, 1, 5) <= 4:
             char_set_skin(mob, rand_number(g, 4, 5))
         elif rand_number(g, 1, 5) <= 5:
             char_set_skin(mob, rand_number(g, 9, 10))
-    if char_is_saiyan(mob):
+    if mob.race is Race.SAIYAN:
         char_set_hairc(mob, rand_number(g, 1, 2))
         char_set_eye(mob, 1)
 
@@ -410,28 +401,26 @@ def read_mobile(g: GameWorld, nr: mob_vnum) -> char_data | None:
         char_set_exp(mob, _times(char_get_exp(mob), 0.9))
         char_set_exp(mob, char_get_exp(mob) + level // 2)
         char_set_exp(mob, char_get_exp(mob) + level // 3)
-        if char_is_dragon(mob):
+        if mob.race is Race.DRAGON:
             char_set_exp(mob, _times(char_get_exp(mob), 1.4))
-        elif char_is_android(mob):
+        elif mob.race is Race.ANDROID:
             char_set_exp(mob, _times(char_get_exp(mob), 1.25))
-        elif char_is_saiyan(mob):
+        elif mob.race is Race.SAIYAN:
             char_set_exp(mob, _times(char_get_exp(mob), 1.1))
-        elif char_is_bio(mob):
+        elif mob.race is Race.BIO:
             char_set_exp(mob, _times(char_get_exp(mob), 1.2))
-        elif char_is_majin(mob):
+        elif mob.race is Race.MAJIN:
             char_set_exp(mob, _times(char_get_exp(mob), 1.25))
-        elif char_is_demon(mob):
+        elif mob.race is Race.DEMON:
             char_set_exp(mob, _times(char_get_exp(mob), 1.1))
-        elif char_get_class(mob) == CLASS_SHADOWDANCER:
-            char_set_exp(mob, _times(char_get_exp(mob), 2))
         if (
-            char_get_class(mob) == CLASS_NPC_COMMONER
+            mob.sensei == Sensei.COMMONER
             and char_is_humanoid(mob)
-            and not char_is_dragon(mob)
-            and not char_is_android(mob)
-            and not char_is_saiyan(mob)
-            and not char_is_bio(mob)
-            and not char_is_majin(mob)
+            and mob.race is not Race.DRAGON
+            and mob.race is not Race.ANDROID
+            and mob.race is not Race.SAIYAN
+            and mob.race is not Race.BIO
+            and mob.race is not Race.MAJIN
         ):
             char_set_exp(mob, _times(char_get_exp(mob), 0.75))
 

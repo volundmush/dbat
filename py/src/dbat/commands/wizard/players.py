@@ -24,7 +24,6 @@ from dbat.consts import (
     ADMLVL_NONE,
     ADMLVL_VICE,
     AEDIT_PERMISSION,
-    CLASS_UNDEFINED,
     CON_CLOSE,
     CON_PLAYING,
     HEDIT_PERMISSION,
@@ -32,7 +31,6 @@ from dbat.consts import (
     LOG_BRF,
     LOG_NRM,
     NUM_WEARS,
-    RACE_UNDEFINED,
     SCMD_FREEZE,
     SCMD_NOTITLE,
     SCMD_PARDON,
@@ -85,7 +83,6 @@ from dbat.entities.accessors import (
     char_set_basepl,
     char_set_basest,
     char_set_boosts,
-    char_set_class,
     char_set_class_level,
     char_set_clones,
     char_set_conditions,
@@ -111,7 +108,6 @@ from dbat.entities.accessors import (
     char_set_olc_zone,
     char_set_pfilepos,
     char_set_practice_points,
-    char_set_race,
     char_set_racial_pref,
     char_set_real_abils_cha,
     char_set_real_abils_con,
@@ -927,9 +923,9 @@ def _set_room(s: _setting) -> bool:
 
 def _set_class(s: _setting) -> bool:
     sensei = sensei_find(s.val)
-    if sensei == CLASS_UNDEFINED:
+    if sensei is None:
         return s.says("That is not a class.\r\n", False)
-    char_set_class(s.vict, sensei)
+    s.vict.sensei = sensei
     return True
 
 
@@ -1013,9 +1009,9 @@ def _set_olc(s: _setting) -> bool:
 def _set_race(s: _setting) -> bool:
     # quirk: by the setter's sex, not the victim's
     race = race_find(s.val, char_get_sex(s.ch), not char_is_npc(s.vict))
-    if race == RACE_UNDEFINED:
+    if race is None:
         return s.says("That is not a valid race for them.\r\n", False)
-    char_set_race(s.vict, race)
+    s.vict.race = race
     racial_body_parts(s.vict)
     return True
 

@@ -156,9 +156,6 @@ from dbat.entities.character_utils import (
     char_get_level,
     char_get_skill,
     char_has_arms,
-    char_is_android,
-    char_is_hoshijin,
-    char_is_kurzak,
     char_is_npc,
     decCurKI,
     decCurST,
@@ -180,6 +177,8 @@ from dbat.entities.objects import add_unique_id, create_obj, obj_get_vnum, read_
 from dbat.entities.relocate import obj_from_char, obj_from_room, obj_to_char, obj_to_room
 from dbat.entities.room_utils import cook_element, room_of, room_sect
 from dbat.net.messages import act, act_msgs, act_target, act_triple
+from dbat.races import Race
+from dbat.senseis import Sensei
 from dbat.structs import GameWorld, char_data, obj_data, obj_vnum, room_vnum
 from dbat.systems.search import search_target
 from dbat.systems.spell_parser import mag_objectmagic
@@ -904,7 +903,9 @@ def _spin_silk(g: GameWorld, ch: char_data, prob: int, perc: int) -> None:
 
     # Kurzaks are sometimes extraordinarily good at it
     superoll, skill = rand_number(g, 1, 100), char_get_skill(ch, SKILL_SILK)
-    super_chance = 0 if not char_is_kurzak(ch) else 8 if skill >= 100 else 6 if skill >= 60 else 3 if skill >= 40 else 0
+    super_chance = (
+        0 if ch.sensei is not Sensei.KURZAK else 8 if skill >= 100 else 6 if skill >= 60 else 3 if skill >= 40 else 0
+    )
     if super_chance > superoll:
         obj = nn(read_object(g, obj_vnum(16708)))
         obj_to_room(g, obj, char_get_in_room(ch))
@@ -1210,7 +1211,7 @@ def do_runic(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
     cost = int(getMaxKI(g, ch) * 0.05)
     bonus, inkcost = 0, 0
-    if char_is_hoshijin(ch):
+    if ch.race is Race.HOSHIJIN:
         bonus = 10
     else:
         inkcost += 2
@@ -1611,7 +1612,7 @@ def do_feed(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
     if reject(vict, g, ch):
         return
-    if char_is_android(vict):
+    if vict.race is Race.ANDROID:
         send_to_char(g, ch, "They are unaffected by senzu beans.\r\n")
         return
     obj = find_carried(g, ch, search_target(arg2), "You need to give them a senzu.\r\n")

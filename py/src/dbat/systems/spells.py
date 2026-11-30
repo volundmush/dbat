@@ -12,7 +12,6 @@ from dbat.consts import (
     APPLY_FEAT,
     APPLY_NONE,
     APPLY_SKILL,
-    CLASS_KABITO,
     ITEM_ARMOR,
     ITEM_DRINKCON,
     ITEM_FOOD,
@@ -67,6 +66,8 @@ from dbat.consts import (
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_of
 from dbat.name_table import type_name
+from dbat.races import Race
+from dbat.senseis import Sensei
 from dbat.structs import GameWorld, affected_type, char_data, obj_data
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -113,9 +114,7 @@ lazy from dbat.entities.character_utils import (
     char_get_skill,
     char_is_evil,
     char_is_good,
-    char_is_mutant,
     char_is_npc,
-    char_is_saiyan,
     char_pers,
     circle_follow,
     send_to_char,
@@ -155,12 +154,12 @@ def roll_skill(g: GameWorld, ch: char_data, snum: int) -> int:
     if not char_is_npc(ch):
         skval = char_get_skill(ch, snum)
         if snum == SKILL_SPOT:
-            if char_is_mutant(ch) and (ch.genome[0] == 4 or ch.genome[1] == 4):
+            if ch.race is Race.MUTANT and (ch.genome[0] == 4 or ch.genome[1] == 4):
                 skval += 5
         elif snum == SKILL_HIDE:
             if has_flag(ch, AffFlag.LIQUEFIED):
                 skval += 5
-            elif char_is_mutant(ch) and (ch.genome[0] == 5 or ch.genome[1] == 5):
+            elif ch.race is Race.MUTANT and (ch.genome[0] == 5 or ch.genome[1] == 5):
                 skval += 10
     else:
         numb = 0
@@ -375,7 +374,7 @@ def spell_charm(
     # player charming another player - no legal reason for this
     elif not g.config_info.play.pk_allowed and not char_is_npc(victim):
         send_to_char(g, ch, "You fail - shouldn't be doing it anyway.\r\n")
-    elif char_is_saiyan(victim) and rand_number(g, 1, 100) <= 90:
+    elif victim.race is Race.SAIYAN and rand_number(g, 1, 100) <= 90:
         send_to_char(g, ch, "Your victim resists!\r\n")
     elif circle_follow(g, victim, ch):
         send_to_char(g, ch, "Sorry, following in circles cannot be allowed.\r\n")
@@ -568,7 +567,7 @@ def art_abundant_step(
     steps = 0
     i = 0
     r = char_get_in_room(ch)
-    max_ = 10 + char_get_class_ranks(ch, CLASS_KABITO) // 2
+    max_ = 10 + char_get_class_ranks(ch, Sensei.KABITO) // 2
     p = arg
     do_move = acmd("do_move")
 

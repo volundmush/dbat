@@ -66,9 +66,6 @@ from dbat.entities.character_utils import (
     char_get_skill,
     char_get_skills_base,
     char_has_arms,
-    char_is_android,
-    char_is_demon,
-    char_is_konatsu,
     char_is_npc,
     char_set_skills_base,
     check_points,
@@ -84,6 +81,7 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.flags import has_flag
 from dbat.net.messages import act, act_msgs, act_target, act_triple
+from dbat.races import Race
 from dbat.structs import GameWorld, char_data, obj_data
 from dbat.systems.combat import (
     backstab,
@@ -457,7 +455,7 @@ def _weapon_bonuses(s: weapon_shot) -> None:
         elif char_get_skill(s.ch, SKILL_BRAWL) >= 50:
             s.dmg = int(s.dmg + s.dmg * 0.2)
             s.wlvl = 3
-    if _is_style(s, _SLASH_STYLE) and char_is_konatsu(s.ch):
+    if _is_style(s, _SLASH_STYLE) and s.ch.race is Race.KONATSU:
         s.dmg = int(s.dmg + s.dmg * 0.25)
 
 
@@ -520,7 +518,7 @@ def _fireshield_burns(g: GameWorld, ch: char_data, vict: char_data, weapon: obj_
     so)"""
     if getCurPL(g, vict) <= 0 or has_flag(vict, AffFlag.SPIRIT) or not has_flag(vict, AffFlag.FIRESHIELD):
         return
-    if not char_get_bonuses(ch, BONUS_FIREPROOF) and not char_is_demon(ch):
+    if not char_get_bonuses(ch, BONUS_FIREPROOF) and ch.race is not Race.DEMON:
         act_triple(g, FIRESHIELD_BURNS, ch, None, vict)
         damdam = char_get_skill(vict, SKILL_FIRESHIELD) // 2
         hurt(g, 0, 0, vict, None, weapon, damdam, 0)
@@ -588,7 +586,7 @@ def _off_hand_attack(g: GameWorld, ch: char_data) -> None:
     if weapon is None:
         return
     stcost = getEffMaxPL(g, ch) // 150 + weapon.weight
-    if char_is_android(ch):
+    if ch.race is Race.ANDROID:
         stcost = int(stcost * 0.25)
 
     if not can_grav(g, ch):
@@ -673,7 +671,7 @@ def do_attack(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     arg, _ = take_arg(argument)
     stcost = getEffMaxPL(g, ch) // 150
 
-    if char_is_android(ch):
+    if ch.race is Race.ANDROID:
         stcost = int(stcost * 0.25)
     if playing_song(g, ch):
         return
@@ -693,7 +691,7 @@ def do_attack(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
     if not arg and char_get_fighting(g, ch) is None:
         send_to_char(g, ch, "Direct it at who?\r\n")
         return
-    if not char_is_android(ch):
+    if ch.race is not Race.ANDROID:
         stcost += weapon.weight
     else:
         stcost = int(stcost + weapon.weight * 0.25)

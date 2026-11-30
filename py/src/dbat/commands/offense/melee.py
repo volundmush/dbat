@@ -18,13 +18,12 @@ from dbat.consts import (
 from dbat.entities.accessors import char_get_position
 from dbat.entities.character_utils import (
     char_get_skills_base,
-    char_is_frieza,
-    char_is_nail,
     getCurPL,
     setStatusKnockedOut,
 )
 from dbat.entities.flags import has_flag
 from dbat.net.messages import act_msgs, act_triple
+from dbat.senseis import Sensei
 from dbat.structs import GameWorld, char_data
 from dbat.systems.combat import handle_knockdown
 from dbat.util.asserts import nn
@@ -34,7 +33,7 @@ __all__ = ["do_elbow", "do_kick", "do_knee", "do_punch", "do_roundhouse", "do_up
 
 
 def uppercut_cooldown(s: strike_shot) -> int:
-    return 5 if char_is_frieza(s.ch) and char_get_skills_base(s.ch, SKILL_STYLE) >= 75 else 7
+    return 5 if s.ch.sensei is Sensei.FRIEZA and char_get_skills_base(s.ch, SKILL_STYLE) >= 75 else 7
 
 
 def uppercut_knockout(s: strike_shot, where: int) -> None:
@@ -57,7 +56,7 @@ def uppercut_knockout(s: strike_shot, where: int) -> None:
 
 
 def roundhouse_cooldown(s: strike_shot) -> int:
-    return 5 if char_is_nail(s.ch) and char_get_skills_base(s.ch, SKILL_STYLE) >= 75 else 7
+    return 5 if s.ch.sensei is Sensei.NAIL and char_get_skills_base(s.ch, SKILL_STYLE) >= 75 else 7
 
 
 def roundhouse_knockdown(s: strike_shot, where: int) -> None:

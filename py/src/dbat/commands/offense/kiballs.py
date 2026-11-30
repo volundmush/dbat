@@ -49,7 +49,6 @@ from dbat.entities.character_utils import (
     can_grav,
     can_kill,
     char_get_skill,
-    char_is_demon,
     check_points,
     check_skill,
     decCurKI,
@@ -67,6 +66,7 @@ from dbat.entities.iterate import room_people
 from dbat.entities.objects import read_object
 from dbat.entities.relocate import obj_to_room
 from dbat.net.messages import act, act_msgs, act_target
+from dbat.races import Race
 from dbat.structs import GameWorld, char_data, obj_vnum
 from dbat.systems.combat import calc_critical, damtype, handle_cooldown, handle_defender, hurt
 from dbat.systems.search import get_char_vis, search_target
@@ -103,7 +103,7 @@ def blessed_hammer_sanctuary(s: ki_shot) -> None:
 
 
 def blessed_hammer_burn(s: ki_shot) -> None:
-    if not has_flag(nn(s.vict), AffFlag.BURNED) and rand_number(s.g, 1, 4) == 3 and not char_is_demon(nn(s.vict)):
+    if not has_flag(nn(s.vict), AffFlag.BURNED) and rand_number(s.g, 1, 4) == 3 and nn(s.vict).race is not Race.DEMON:
         send_to_char(s.g, nn(s.vict), "@RYou are burned by the attack!@n\r\n")
         send_to_char(s.g, s.ch, "@RThey are burned by the attack!@n\r\n")
         set_flag(nn(s.vict), AffFlag.BURNED, True)

@@ -229,14 +229,8 @@ from dbat.entities.character_utils import (
     char_gold_carry,
     char_has_arms,
     char_is_affected,
-    char_is_android,
-    char_is_demon,
     char_is_humanoid,
-    char_is_majin,
-    char_is_mutant,
-    char_is_namek,
     char_is_npc,
-    char_is_truffle,
     char_set_skills_base,
     decCurHealthPercent,
     decCurST,
@@ -296,6 +290,7 @@ from dbat.entities.room_utils import (
 )
 from dbat.name_table import type_name
 from dbat.net.messages import act, act_msgs, act_target, act_triple
+from dbat.races import Race
 from dbat.structs import (
     GameWorld,
     affected_type,
@@ -1754,13 +1749,13 @@ def _truffle_touch(g: GameWorld, ch: char_data, made: obj_data) -> None:
 
 def _quality(g: GameWorld, ch: char_data, made: obj_data) -> None:
     """The made thing's worth, by how well it was made."""
-    if not char_is_truffle(ch) and axion_dice(g, 8) > char_get_skill(ch, SKILL_BUILD):
+    if ch.race is not Race.TRUFFLE and axion_dice(g, 8) > char_get_skill(ch, SKILL_BUILD):
         send_to_char(g, ch, "@yYou've made an inferior product. Its value will be somewhat less.@n\r\n")
         obj_set_cost(made, int(obj_get_cost(made) - (obj_get_cost(made) * 0.25)))
-    elif char_is_truffle(ch) and axion_dice(g, 18) > char_get_skill(ch, SKILL_BUILD):
+    elif ch.race is Race.TRUFFLE and axion_dice(g, 18) > char_get_skill(ch, SKILL_BUILD):
         send_to_char(g, ch, "@yYou've made an inferior product. Its value will be somewhat less.@n\r\n")
         obj_set_cost(made, int(obj_get_cost(made) - (obj_get_cost(made) * 0.12)))
-    elif int(char_is_truffle(ch)) < char_get_skill(ch, SKILL_BUILD):  # quirk: whether a truffle, against the skill
+    elif int(ch.race is Race.TRUFFLE) < char_get_skill(ch, SKILL_BUILD):  # quirk: whether a truffle, against the skill
         send_to_char(g, ch, "@YYou've made an excellent product. Its value will be somewhat more.@n\r\n")
         obj_set_cost(made, int(obj_get_cost(made) + (obj_get_cost(made) * 0.12)))
 
@@ -1865,7 +1860,7 @@ def do_assemble(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
     add_unique_id(g, made)
     if obj_get_vnum(g, made) != _CAMPFIRE:
         obj_to_char(g, made, ch)
-        if char_is_truffle(ch):
+        if ch.race is Race.TRUFFLE:
             _truffle_touch(g, ch, made)
     else:
         obj_to_room(g, made, ch.in_room)
@@ -1874,7 +1869,7 @@ def do_assemble(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
     act(g, str_format("$n {}s $p.", m.verb), False, ch, made, None, act_target(act_to.room))
     assemblyCheckComponents(g, m.vnum, ch, True)
     _quality(g, ch, made)
-    if char_is_truffle(ch) and rand_number(g, 1, 5) >= 4 and obj_get_cost(made) >= 500:
+    if ch.race is Race.TRUFFLE and rand_number(g, 1, 5) >= 4 and obj_get_cost(made) >= 500:
         _truffle_bonus(g, ch)
 
 
@@ -2145,7 +2140,7 @@ def _get_check_money(g: GameWorld, ch: char_data, obj: obj_data) -> None:
 
 def _scorch(g: GameWorld, holder: char_data, hurt: char_data, obj: obj_data, floor: int) -> None:
     """A hot thing burns the one who takes it up, unless they're fireproof or a demon; `hurt` is who it hurts."""
-    if not has_flag(obj, ExtraFlag.HOT) or char_get_bonuses(holder, BONUS_FIREPROOF) > 0 or char_is_demon(holder):
+    if not has_flag(obj, ExtraFlag.HOT) or char_get_bonuses(holder, BONUS_FIREPROOF) > 0 or holder.race is Race.DEMON:
         return
     decCurHealthPercent(g, hurt, 0.25, floor)
     if char_get_bonuses(holder, BONUS_FIREPRONE) > 0:
@@ -2995,7 +2990,7 @@ def do_drink(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
     if char_is_npc(ch):
         return
-    if char_is_android(ch) or char_get_conditions(g, ch, THIRST) < 0:
+    if ch.race is Race.ANDROID or char_get_conditions(g, ch, THIRST) < 0:
         send_to_char(g, ch, "You need not drink!\r\n")
         return
     if has_flag(ch, PlayerFlag.HEALT):
@@ -3004,7 +2999,7 @@ def do_drink(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if (
         char_get_conditions(g, ch, HUNGER) <= 1
         and char_get_conditions(g, ch, THIRST) >= 2
-        and not char_is_namek(ch)
+        and ch.race is not Race.NAMEK
         and char_get_genome(ch, 0) != 3
         and char_get_genome(ch, 1) != 3
     ):
@@ -3077,7 +3072,7 @@ def do_drink(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     _quenched(g, ch)
 
     if obj_get_value(temp, VAL_DRINKCON_POISON) and (
-        not char_is_mutant(ch) or (char_get_genome(ch, 0) != 7 and char_get_genome(ch, 1) != 7)
+        ch.race is not Race.MUTANT or (char_get_genome(ch, 0) != 7 and char_get_genome(ch, 1) != 7)
     ):
         send_to_char(g, ch, "Oops, it tasted rather strange!\r\n")
         act(g, "$n chokes and utters some strange sounds.", True, ch, None, None, act_target(act_to.room))
@@ -3109,7 +3104,7 @@ _CANDIES = (
 
 
 def _majin_gain(g: GameWorld, ch: char_data, c: _candy) -> None:
-    if not char_is_majin(ch) or char_is_npc(ch):
+    if ch.race is not Race.MAJIN or char_is_npc(ch):
         return
     # Rillao: transloc, add new transes here
     if is_soft_cap(ch, 0, 1.0):
@@ -3140,7 +3135,7 @@ def _majin_gain(g: GameWorld, ch: char_data, c: _candy) -> None:
 
 def _full(g: GameWorld, ch: char_data) -> None:
     send_to_char(
-        g, ch, "You are full, but there's always room for candy!\r\n" if char_is_majin(ch) else "You are full.\r\n"
+        g, ch, "You are full, but there's always room for candy!\r\n" if ch.race is Race.MAJIN else "You are full.\r\n"
     )
 
 
@@ -3172,7 +3167,7 @@ def do_eat(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) ->
 
     if char_is_npc(ch):  # Cannot use GET_COND() on mobs.
         return
-    if char_is_android(ch) or char_get_conditions(g, ch, HUNGER) < 0:
+    if ch.race is Race.ANDROID or char_get_conditions(g, ch, HUNGER) < 0:
         send_to_char(g, ch, "You need not eat!\r\n")
         return
     if has_flag(ch, PlayerFlag.HEALT):

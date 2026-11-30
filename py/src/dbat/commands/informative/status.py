@@ -144,25 +144,9 @@ from dbat.entities.character_utils import (
     char_get_speedi,
     char_get_title,
     char_gold_carry,
-    char_is_android,
-    char_is_arlian,
-    char_is_bio,
-    char_is_demon,
-    char_is_halfbreed,
-    char_is_hoshijin,
-    char_is_human,
-    char_is_icer,
-    char_is_kai,
-    char_is_konatsu,
-    char_is_majin,
-    char_is_mutant,
-    char_is_namek,
     char_is_npc,
-    char_is_saiyan,
-    char_is_truffle,
     char_pers,
     char_sensei_name,
-    char_sensei_style,
     char_set_skills_perf,
     char_true_race_name,
     disp_align,
@@ -192,6 +176,7 @@ from dbat.entities.character_utils import (
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import obj_contents
 from dbat.name_table import name_table
+from dbat.races import Race
 from dbat.structs import room_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.guild import rpp_to_level
@@ -254,7 +239,7 @@ def _evolution_cost(ch: char_data, e: _evolution) -> int:
 
 @ported("do_evolve")
 def do_evolve(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    if not char_is_arlian(ch) or char_is_npc(ch):
+    if ch.race is not Race.ARLIAN or char_is_npc(ch):
         send_to_char(g, ch, "You are not an arlian!\r\n")
         return
 
@@ -428,7 +413,7 @@ def do_score(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         send_to_char(
             g, ch, "  @D|  @CName@D: @W{:>15}@D,   @CTitle@D: @W{:<38}@D|@n\n", char_get_name(ch), char_get_title(ch)
         )
-        if char_is_android(ch):
+        if ch.race is Race.ANDROID:
             send_to_char(
                 g,
                 ch,
@@ -443,7 +428,7 @@ def do_score(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
             "  @D|  @CRace@D: @W{:>10}@D,  @CSensei@D: @W{:>15}@D,     @CArt@D: @W{:<17}@D|@n\n",
             char_true_race_name(ch),
             char_sensei_name(ch),
-            char_sensei_style(ch),
+            ch.sensei.style,
         )
         hei = str_format("{:d}cm", get_measure(ch, char_get_pc_height(g, ch), 0))
         wei = str_format("{:d}kg", get_measure(ch, 0, char_get_pc_weight(g, ch)))
@@ -492,7 +477,7 @@ def do_score(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
             add_commas(getEffBaseKI(g, ch)),
             add_commas(getEffBaseST(g, ch)),
         )
-        if not char_is_android(ch):
+        if ch.race is not Race.ANDROID:
             send_to_char(
                 g,
                 ch,
@@ -565,7 +550,7 @@ def do_score(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         )
         send_to_char(g, ch, "      @D[ @CMax Carry@D| @W{:<15}@D]@n\n", add_commas(char_gold_carry(ch)))
         send_to_char(g, ch, "      @D[  @CInterest@D| @W{:<15}@D]\n", add_commas(char_get_bank_interest(ch)))
-        if char_is_arlian(ch):
+        if ch.race is Race.ARLIAN:
             send_to_char(g, ch, "                             @D<@GEvolution @D>@n\n")
             send_to_char(
                 g,
@@ -678,34 +663,34 @@ _KAI_FORMS: tuple[_transformation, ...] = (
 
 
 def _full_saiyan(ch: char_data) -> bool:
-    return (char_is_saiyan(ch) or char_is_halfbreed(ch)) and not has_flag(ch, PlayerFlag.LSSJ)
+    return (ch.race is Race.SAIYAN or ch.race is Race.HALFBREED) and not has_flag(ch, PlayerFlag.LSSJ)
 
 
 def _legendary(ch: char_data) -> bool:
-    return char_is_saiyan(ch) and has_flag(ch, PlayerFlag.LSSJ)
+    return ch.race is Race.SAIYAN and has_flag(ch, PlayerFlag.LSSJ)
 
 
 # In this order; a hoshijin's forms are its star phases, and are told apart below.
 _RACE_FORMS: tuple[tuple[Callable[[char_data], bool], tuple[_transformation, ...]], ...] = (
-    (char_is_human, _HUMAN_FORMS),
+    (Race.HUMAN.matches, _HUMAN_FORMS),
     (_full_saiyan, _SAIYAN_FORMS),
     (_legendary, _LEGENDARY_FORMS),
-    (char_is_namek, _NAMEK_FORMS),
-    (char_is_icer, _ICER_FORMS),
-    (char_is_konatsu, _KONATSU_FORMS),
-    (char_is_mutant, _MUTANT_FORMS),
-    (char_is_bio, _BIO_FORMS),
-    (char_is_android, _ANDROID_FORMS),
-    (char_is_majin, _MAJIN_FORMS),
-    (char_is_truffle, _TRUFFLE_FORMS),
-    (char_is_kai, _KAI_FORMS),
+    (Race.NAMEK.matches, _NAMEK_FORMS),
+    (Race.ICER.matches, _ICER_FORMS),
+    (Race.KONATSU.matches, _KONATSU_FORMS),
+    (Race.MUTANT.matches, _MUTANT_FORMS),
+    (Race.BIO.matches, _BIO_FORMS),
+    (Race.ANDROID.matches, _ANDROID_FORMS),
+    (Race.MAJIN.matches, _MAJIN_FORMS),
+    (Race.TRUFFLE.matches, _TRUFFLE_FORMS),
+    (Race.KAI.matches, _KAI_FORMS),
 )
 
 
 def _current_form(ch: char_data, vict: char_data) -> str:
     """The form's name, with its colour; "@wNone" for none. Races are told apart in this order, a hoshijin's star
     phases first."""
-    if char_is_hoshijin(vict):
+    if vict.race is Race.HOSHIJIN:
         if char_get_mimic(vict) != 0 and vict is not ch:
             return "@wNone"
         return (
@@ -756,9 +741,9 @@ def _appendages_status(g: GameWorld, ch: char_data) -> None:
             send_to_char(g, ch, "            @D[@c{}@D: @rMissing.         @D]@n\r\n", label)
 
     tail: PlayerFlag | None = None
-    if char_is_saiyan(ch) or char_is_halfbreed(ch):
+    if ch.race is Race.SAIYAN or ch.race is Race.HALFBREED:
         tail = PlayerFlag.STAIL
-    elif char_is_icer(ch) or char_is_bio(ch):
+    elif ch.race is Race.ICER or ch.race is Race.BIO:
         tail = PlayerFlag.TAIL
     if tail is not None:
         if has_flag(ch, tail):
@@ -862,11 +847,11 @@ _PREFERENCES: tuple[tuple[int, str], ...] = (
 
 def _hair_word(ch: char_data) -> str:
     """What one's "hair" is, by race."""
-    if char_is_demon(ch) or char_is_icer(ch):
+    if ch.race is Race.DEMON or ch.race is Race.ICER:
         return "horns are"
-    if char_is_majin(ch):
+    if ch.race is Race.MAJIN:
         return "forelock is"
-    if char_is_namek(ch):
+    if ch.race is Race.NAMEK:
         return "antennae are"
     return "hair is"
 
@@ -934,16 +919,16 @@ def _info_status(g: GameWorld, ch: char_data) -> None:
         send_to_char(g, ch, "         You are surrounded by flames!@n\r\n")
     if char_get_suppression(ch) > 0:
         send_to_char(g, ch, "         You are suppressing current PL to {:d}.\r\n", char_get_suppression(ch))
-    if char_is_majin(ch):
+    if ch.race is Race.MAJIN:
         send_to_char(g, ch, "         You have ingested {:d} people.\r\n", char_get_absorbs(ch))
-    if char_is_bio(ch):
+    if ch.race is Race.BIO:
         send_to_char(g, ch, "         You have {:d} absorbs left.\r\n", char_get_absorbs(ch))
     send_to_char(g, ch, "         You have {} colored aura.\r\n", aura_types[char_get_aura(ch)])
 
     if char_get_level(ch) >= 100:
         send_to_char(g, ch, "         Your strengths are potentially limitless.\r\n")
-    elif (char_is_android(ch) and has_flag(ch, PlayerFlag.ABSORB)) or (
-        not char_is_android(ch) and not char_is_bio(ch) and not char_is_majin(ch)
+    elif (ch.race is Race.ANDROID and has_flag(ch, PlayerFlag.ABSORB)) or (
+        ch.race is not Race.ANDROID and ch.race is not Race.BIO and ch.race is not Race.MAJIN
     ):
         send_to_char(g, ch, "         @R{}@n to SC a stat this level.\r\n", add_commas(calc_soft_cap(ch)))
     else:
@@ -1122,9 +1107,9 @@ def _condition_status(g: GameWorld, ch: char_data) -> None:
             AN(juggleRaceName(ch, False)),
             juggleRaceName(ch, False),
         )
-    if char_is_mutant(ch):
+    if ch.race is Race.MUTANT:
         _genome_status(g, ch, "Your Mutations:\r\n", _MUTATIONS, "")
-    if char_is_bio(ch):
+    if ch.race is Race.BIO:
         _genome_status(g, ch, "Your genes carry:\r\n", _GENES, " DNA")
     if char_get_genome(ch, 0) == 11:
         send_to_char(g, ch, "You have used kyodaika.\r\n")

@@ -110,13 +110,7 @@ from dbat.entities.character_utils import (
     char_get_skill,
     char_get_speedcalc,
     char_has_genome,
-    char_is_android,
-    char_is_bio,
     char_is_cheap_race,
-    char_is_hoshijin,
-    char_is_icer,
-    char_is_mutant,
-    char_is_namek,
     char_is_npc,
     char_is_restricted_race,
     char_moon_ok,
@@ -142,6 +136,7 @@ from dbat.net.accounts import empty_account_slots_named, save_account, userCreat
 from dbat.net.messages import act, act_target
 from dbat.net.output import write_to_output
 from dbat.olc.improved_edit import send_editor_help
+from dbat.races import Race
 from dbat.structs import GameWorld, char_data, chargen_draft, con_state, descriptor_data, player_special_data
 from dbat.systems.broadcast import send_to_scouter, send_to_sense
 from dbat.systems.class_ import do_start
@@ -236,7 +231,7 @@ def reset_session_state(g: GameWorld, ch: char_data) -> None:
             set_flag(ch, aff, False)
     if has_flag(ch, PlayerFlag.KNOCKED):
         set_flag(ch, PlayerFlag.KNOCKED, False)
-    if char_is_android(ch) and not has_flag(ch, AffFlag.INFRAVISION):
+    if ch.race is Race.ANDROID and not has_flag(ch, AffFlag.INFRAVISION):
         set_flag(ch, AffFlag.INFRAVISION, True)
     ch.absorbing_uid = 0
     ch.absorbby_uid = 0
@@ -251,7 +246,7 @@ def reset_session_state(g: GameWorld, ch: char_data) -> None:
     ch.speedboost = int(char_get_speedcalc(g, ch) * 0.5) if has_flag(ch, AffFlag.HAYASA) else 0
     if ch.trp < ch.rp:
         ch.trp = ch.rp
-    if char_is_namek(ch) and char_get_conditions(g, ch, HUNGER) >= 0:
+    if ch.race is Race.NAMEK and char_get_conditions(g, ch, HUNGER) >= 0:
         char_set_conditions(g, ch, HUNGER, -1)
     if has_flag(ch, PlayerFlag.HEALT):
         set_flag(ch, PlayerFlag.HEALT, False)
@@ -263,18 +258,18 @@ def apply_race(g: GameWorld, ch: char_data) -> None:
         oozaru_transform(g, ch)
     else:
         oozaru_revert(g, ch)
-    if char_is_hoshijin(ch):
+    if ch.race is Race.HOSHIJIN:
         day = g.time_info.day
         star_phase(g, ch, 1 if day <= 14 else 2 if day <= 21 else 0)
 
-    if char_is_icer(ch) and not char_get_skill(ch, SKILL_TAILWHIP):
+    if ch.race is Race.ICER and not char_get_skill(ch, SKILL_TAILWHIP):
         char_set_skills_base(ch, SKILL_TAILWHIP, rand_number(g, 20, 30))
-    elif not char_is_icer(ch) and char_get_skill(ch, SKILL_TAILWHIP):
+    elif ch.race is not Race.ICER and char_get_skill(ch, SKILL_TAILWHIP):
         char_set_skills_base(ch, SKILL_TAILWHIP, 0)
-    if char_is_mutant(ch) and char_has_genome(ch, 9) and not char_get_skill(ch, SKILL_TELEPATHY):
+    if ch.race is Race.MUTANT and char_has_genome(ch, 9) and not char_get_skill(ch, SKILL_TELEPATHY):
         char_set_skills_base(ch, SKILL_TELEPATHY, 50)
     if (
-        char_is_bio(ch)
+        ch.race is Race.BIO
         and char_has_genome(ch, 7)
         and not char_get_skill(ch, SKILL_TELEPATHY)
         and not char_get_skill(ch, SKILL_FOCUS)
@@ -1008,7 +1003,7 @@ def _enter_game(g: GameWorld, d: descriptor_data) -> None:
         send_to_char(g, ch, g.config_info.operation.START_MESSG)
     _settle_entered_player(g, ch)
     _login_notices(g, d, False)
-    if not char_is_android(ch):
+    if ch.race is not Race.ANDROID:
         send_to_sense(g, 0, "You sense someone appear suddenly", ch)
         blip = str_format("@D[@GBlip@D]@Y {}\r\n@RSomeone has suddenly entered your scouter detection range!@n.",
                           add_commas(getCurPL(g, ch)))  # fmt: skip

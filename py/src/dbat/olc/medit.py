@@ -12,7 +12,6 @@ from dbat.commands.command import acmd
 from dbat.consts import (
     ADMLVL_BUILDER,
     ADMLVL_IMMORT,
-    CLASS_NPC_COMMONER,
     CON_MEDIT,
     CONTEXT_MEDIT_AC,
     CONTEXT_MEDIT_ACCURACY,
@@ -41,11 +40,8 @@ from dbat.consts import (
     LOG_CMP,
     MAX_PERSONALITIES,
     MOB_TRIGGER,
-    NUM_CLASSES,
     NUM_POSITIONS,
-    NUM_RACES,
     NUM_SIZES,
-    RACE_HUMAN,
     SEX_MALE,
     SIZE_UNDEFINED,
     AffFlag,
@@ -77,7 +73,6 @@ from dbat.entities.accessors import (
     char_set_accuracy_mod,
     char_set_alias,
     char_set_armor,
-    char_set_class,
     char_set_ddesc,
     char_set_exp,
     char_set_gold,
@@ -91,7 +86,6 @@ from dbat.entities.accessors import (
     char_set_size,
 )
 from dbat.entities.character_utils import (
-    char_get_class,
     char_get_name,
     char_reset_aff_abils,
     char_sensei_name,
@@ -101,7 +95,6 @@ from dbat.entities.character_utils import (
     getCurPL,
     getCurST,
     mob_proto_of,
-    race_get_size,
 )
 from dbat.entities.characters import clear_char
 from dbat.entities.flags import has_flag, set_flag, toggle_flag
@@ -116,9 +109,10 @@ from dbat.olc.modify import smash_tilde, string_write, text_slot
 from dbat.olc.oasis import clear_screen
 from dbat.olc.script_editor import script_editor
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_session, yes_or_no
+from dbat.races import Race
+from dbat.senseis import Sensei
 from dbat.structs import GameWorld, char_data, descriptor_data, mob_vnum, zone_data
-from dbat.systems.class_ import sensei_exists, sensei_name
-from dbat.systems.races import get_size, race_exists, race_name
+from dbat.systems.races import get_size
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
@@ -234,16 +228,15 @@ def _aff_flags_menu(g: GameWorld, d: descriptor_data, e: mob_editor) -> None:
 
 def _class_menu(g: GameWorld, d: descriptor_data, e: mob_editor) -> None:
     clear_screen(g, d)
-    for i in range(NUM_CLASSES):
-        if sensei_exists(i):
-            write_to_output(g, d, str_format("@g{:>2d}@n) {}\r\n", i, sensei_name(i)))
+    for s in Sensei.all():
+        write_to_output(g, d, str_format("@g{:>2d}@n) {}\r\n", s.id, s.name))
     write_to_output(g, d, "Enter class number : ")
 
 
 def _race_menu(g: GameWorld, d: descriptor_data, e: mob_editor) -> None:
     clear_screen(g, d)
-    for r in range(NUM_RACES):
-        write_to_output(g, d, str_format("@g{:>2d}@n) {:<20.20}  {}", r, race_name(r), "" if (r + 1) % 2 else "\r\n"))
+    for r in Race.all():
+        write_to_output(g, d, str_format("@g{:>2d}@n) {:<20.20}  {}", r.id, r.name, "" if (r.id + 1) % 2 else "\r\n"))
     write_to_output(g, d, "Enter race number : ")
 
 
@@ -305,7 +298,7 @@ class mob_editor(olc_session):
         mob = char_data()
         clear_char(mob)
         mob.sex = SEX_MALE
-        char_set_class(mob, CLASS_NPC_COMMONER)
+        mob.sensei = Sensei.COMMONER
         mob.weight = rand_number(g, 100, 200)
         mob.height = rand_number(g, 100, 200)
         mental = rand_number(g, 8, 16)
@@ -323,7 +316,7 @@ class mob_editor(olc_session):
         char_set_sdesc(mob, "the unfinished mob")
         char_set_ldesc(mob, "An unfinished mob stands here.\r\n")
         char_set_ddesc(mob, "It looks unfinished.\r\n")
-        mob.race = RACE_HUMAN
+        mob.race = Race.HUMAN
         self.mob = mob
         self.has_mob = True
         self.script.triggers.clear()
@@ -427,15 +420,16 @@ class mob_editor(olc_session):
             char_set_mob_specials_default_pos(m, _limit(n, 0, NUM_POSITIONS - 1))
             self.done(g, d)
         elif a == _KLASS:  # quirk: the answer is ignored, and the class stays
-            if not char_get_class(m):
-                char_set_class(m, CLASS_NPC_COMMONER)
+            if m.sensei is Sensei.ROSHI:  # (the C++'s "no class": number 0)
+                m.sensei = Sensei.COMMONER
             self.done(g, d)
         elif a == _RACE:
-            if not race_exists(n):
+            race = Race.by_id(n)
+            if race is None:
                 write_to_output(g, d, "That's not a race!")
             else:
-                m.race = n
-                char_set_size(m, race_get_size(m.race))  # Change racial size based on race choice.
+                m.race = race
+                char_set_size(m, m.race.size)  # Change racial size based on race choice.
             self.done(g, d)
         elif a == _SIZE:
             char_set_size(m, _limit(n, -1, NUM_SIZES - 1))

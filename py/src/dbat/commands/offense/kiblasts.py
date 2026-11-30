@@ -49,9 +49,6 @@ from dbat.entities.accessors import (
 from dbat.entities.character_utils import (
     char_get_skill,
     char_get_skills_base,
-    char_is_android,
-    char_is_kabito,
-    char_is_piccolo,
     decCurKI,
     getCurPL,
     getEffMaxPL,
@@ -61,6 +58,8 @@ from dbat.entities.character_utils import (
 from dbat.entities.extract import extract_obj
 from dbat.entities.flags import has_flag
 from dbat.net.messages import act, act_msgs, act_target
+from dbat.races import Race
+from dbat.senseis import Sensei
 from dbat.structs import GameWorld, char_data
 from dbat.systems.combat import hurt
 from dbat.util.asserts import nn
@@ -88,7 +87,7 @@ def big_bang_locate(s: ki_shot) -> int:
 
 def balefire_cooldown(s: ki_shot) -> int:
     cool = 8
-    if char_is_piccolo(s.ch):
+    if s.ch.sensei is Sensei.PICCOLO:
         if char_get_skills_base(s.ch, SKILL_STYLE) >= 100:
             cool -= 3
         elif char_get_skills_base(s.ch, SKILL_STYLE) >= 75:
@@ -126,7 +125,7 @@ def shogekiha_mastery(s: ki_shot, prob: int) -> int:
 
 
 def shogekiha_refund(s: ki_shot) -> None:
-    if char_is_kabito(s.ch):
+    if s.ch.sensei is Sensei.KABITO:
         ki_refund(s, 0.15)
 
 
@@ -230,7 +229,7 @@ def kiblast_mastery(s: ki_shot, prob: int) -> int:
 
 
 def kiblast_android(s: ki_shot) -> None:
-    if char_is_android(s.ch):
+    if s.ch.race is Race.ANDROID:
         if char_get_skill(s.ch, SKILL_KIBLAST) >= 100:
             s.dmg = int(s.dmg + s.dmg * 0.15)
         elif char_get_skill(s.ch, SKILL_KIBLAST) >= 60:

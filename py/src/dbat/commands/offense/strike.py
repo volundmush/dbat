@@ -36,7 +36,6 @@ from dbat.entities.character_utils import (
     can_kill,
     chance_to_hit,
     char_get_skills_base,
-    char_is_kabito,
     char_is_npc,
     check_points,
     check_skill,
@@ -54,6 +53,7 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.flags import has_flag
 from dbat.net.messages import act, act_msgs, act_target, act_triple
+from dbat.senseis import Sensei
 from dbat.structs import GameWorld, char_data, obj_data
 from dbat.systems.combat import (
     calc_critical,
@@ -260,7 +260,7 @@ def _at_victim(s: strike_shot) -> None:
     index = check_def(g, vict)  # the victim's parry, block and dodge
     prob = roll_accuracy(g, s.ch, s.skill, False)
     perc = chance_to_hit(g, s.ch)
-    if char_is_kabito(s.ch) and not char_is_npc(s.ch) and char_get_skills_base(s.ch, SKILL_STYLE) >= 75:
+    if s.ch.sensei is Sensei.KABITO and not char_is_npc(s.ch) and char_get_skills_base(s.ch, SKILL_STYLE) >= 75:
         perc = int(perc - perc * 0.2)
     index -= handle_speed(g, s.ch, vict)
     avo = index // 4

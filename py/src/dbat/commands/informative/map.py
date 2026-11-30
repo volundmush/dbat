@@ -40,6 +40,7 @@ from dbat.entities.character_utils import char_get_exit, send_to_char
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_get_dir_option, room_of, room_sect, room_sunken
 from dbat.net.messages import act, act_msgs, act_target
+from dbat.races import Race
 from dbat.structs import GameWorld, char_data
 from dbat.util.formatting import str_format
 from dbat.vnum import room_vnum
@@ -78,7 +79,6 @@ def search_room(g: GameWorld, ch: char_data) -> None:
     from dbat import consts as c
     from dbat.entities.character_utils import (
         char_get_skill,
-        char_is_mutant,
         decCurSTPercent,
         getCurST,
         getMaxST,
@@ -110,9 +110,9 @@ def search_room(g: GameWorld, ch: char_data) -> None:
                        + char_get_skill(vict, c.SKILL_MOVE_SILENTLY))  # fmt: skip
             if has_flag(vict, c.AffFlag.LIQUEFIED):
                 prob = int(prob * 1.5)
-            if char_is_mutant(ch) and (ch.genome[0] == 4 or ch.genome[1] == 4):
+            if ch.race is Race.MUTANT and (ch.genome[0] == 4 or ch.genome[1] == 4):
                 perc += 5
-            if char_is_mutant(vict) and (vict.genome[0] == 5 or vict.genome[1] == 5):
+            if vict.race is Race.MUTANT and (vict.genome[0] == 5 or vict.genome[1] == 5):
                 prob += 10
             terrain += _terrain_bonus(g, vict)
             if perc * bonus >= prob * terrain:  # Found them.
@@ -375,16 +375,16 @@ def do_scan(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
 def search_in_direction(g: GameWorld, ch: char_data, dir_: int) -> None:
     from dbat.consts import SKILL_SEARCH
-    from dbat.entities.character_utils import char_get_skill, char_is_halfbreed, char_is_human, char_is_truffle
+    from dbat.entities.character_utils import char_get_skill
     from dbat.util.stringutils import fname
 
     send_to_char(g, ch, "You search for secret doors.\r\n")
     act(g, "$n searches the area intently.", True, ch, None, None, act_target(act_to.room))
     # SEARCHING is allowed untrained
     skill_lvl = char_get_skill(ch, SKILL_SEARCH)
-    if char_is_truffle(ch) or char_is_human(ch):
+    if ch.race is Race.TRUFFLE or ch.race is Race.HUMAN:
         skill_lvl = skill_lvl + 2
-    if char_is_halfbreed(ch):
+    if ch.race is Race.HALFBREED:
         skill_lvl = skill_lvl + 1
     exit_ = char_get_exit(g, ch, dir_)
     check = skill_lvl > (exit_.dchide if exit_ is not None else 20)

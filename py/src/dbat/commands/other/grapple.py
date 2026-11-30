@@ -93,8 +93,6 @@ from dbat.entities.character_utils import (
     char_get_speedi,
     char_gold_carry,
     char_has_arms,
-    char_is_icer,
-    char_is_majin,
     char_is_npc,
     char_lose_tail,
     char_set_skills_base,
@@ -119,6 +117,7 @@ from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import obj_from_char, obj_to_char, unequip_char
 from dbat.entities.room_utils import room_sect
 from dbat.net.messages import act, act_msgs, act_target, act_triple
+from dbat.races import Race
 from dbat.structs import GameWorld, char_data, obj_data, obj_vnum
 from dbat.systems.combat import hurt
 from dbat.systems.fight import set_fighting, stop_fighting
@@ -160,7 +159,7 @@ class _zanzoken_msgs:
 def _zanzoken_escape(g: GameWorld, ch: char_data, vict: char_data, msgs: _zanzoken_msgs, cost: int) -> bool:
     """An icer (sometimes) or anyone prepared with zanzoken slips away unless ch's own zanzoken is faster, which
     costs both theirs. Returns True if vict got away, having charged ch for trying."""
-    if not (((not char_is_npc(vict) and char_is_icer(vict) and rand_number(g, 1, 30) >= 28) or has_flag(vict, AffFlag.ZANZOKEN))
+    if not (((not char_is_npc(vict) and vict.race is Race.ICER and rand_number(g, 1, 30) >= 28) or has_flag(vict, AffFlag.ZANZOKEN))
              and getCurST(g, vict) >= 1 and char_get_position(vict) != POS_SLEEPING):  # fmt: skip
         return False
     if not has_flag(ch, AffFlag.ZANZOKEN) or char_get_speedi(g, ch) + rand_number(g, 1, 5) < char_get_speedi(
@@ -377,7 +376,7 @@ def do_grapple(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     if hold.grap == 3 and not char_has_arms(g, vict):
         send_to_char(g, ch, "They don't even have an arm to grab onto!\r\n")
         return
-    if hold.grap == 4 and not char_is_majin(ch):
+    if hold.grap == 4 and ch.race is not Race.MAJIN:
         send_to_char(g, ch, "Your body is not flexible enough to wrap around a target!\r\n")
         return
     if hold.revealed:

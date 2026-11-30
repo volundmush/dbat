@@ -59,10 +59,8 @@ from dbat.entities.character_utils import (
     char_get_original,
     char_get_skill,
     char_is_affected,
-    char_is_android,
     char_is_awake,
     char_is_humanoid,
-    char_is_kabito,
     char_is_mob,
     char_is_npc,
     getCurPL,
@@ -77,6 +75,8 @@ from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import obj_get_posted_to
 from dbat.entities.room_utils import room_contents_slot, room_get_zone, room_of, room_sunken
 from dbat.net.messages import act, act_target
+from dbat.races import Race
+from dbat.senseis import Sensei
 from dbat.structs import GameWorld, char_data, obj_data, obj_vnum, shop_data
 from dbat.systems.shop import ok_shop_room, shop_producing
 from dbat.systems.spec_procs import npc_steal, shop_keeper
@@ -344,7 +344,7 @@ def mobile_activity(g: GameWorld) -> None:
 
         # Add new mobile actions here
 
-        if char_is_kabito(ch):
+        if ch.sensei is Sensei.KABITO:
             found = False
             # Is there a shopkeeper around?
             for vict in room_people(g, char_get_in_room(ch)):
@@ -477,7 +477,7 @@ def _mob_taunt(g: GameWorld, ch: char_data) -> None:
                 _taunt(g, ch, vict, _FLYING_TAUNTS[message - 1])
             else:  # They are not flying.
                 message = rand_number(g, 1, 13)
-                if message == 3 and char_is_android(ch):
+                if message == 3 and ch.race is Race.ANDROID:
                     _taunt(g, ch, vict, _ANDROID_SPARKS)
                 else:
                     _taunt(g, ch, vict, _STANDING_TAUNTS[message - 1])

@@ -20,32 +20,6 @@ from dbat.consts import (
     BONUS_COWARD,
     BONUS_HARDWORKER,
     BONUS_SLACKER,
-    CLASS_ANDSIX,
-    CLASS_ASSASSIN,
-    CLASS_BARDOCK,
-    CLASS_BLACKGUARD,
-    CLASS_DABURA,
-    CLASS_DRAGON_DISCIPLE,
-    CLASS_DUELIST,
-    CLASS_DWARVEN_DEFENDER,
-    CLASS_ELDRITCH_KNIGHT,
-    CLASS_FRIEZA,
-    CLASS_GINYU,
-    CLASS_HIEROPHANT,
-    CLASS_HORIZON_WALKER,
-    CLASS_JINTO,
-    CLASS_KABITO,
-    CLASS_KRANE,
-    CLASS_KURZAK,
-    CLASS_LOREMASTER,
-    CLASS_MYSTIC_THEURGE,
-    CLASS_NAIL,
-    CLASS_PICCOLO,
-    CLASS_ROSHI,
-    CLASS_SHADOWDANCER,
-    CLASS_TAPION,
-    CLASS_THAUMATURGIST,
-    CLASS_TSUNA,
     CON_MENU,
     CON_PLAYING,
     DRUNK,
@@ -57,30 +31,6 @@ from dbat.consts import (
     POS_STANDING,
     PREFERENCE_H2H,
     PULSE_1SEC,
-    RACE_ANDROID,
-    RACE_ANIMAL,
-    RACE_ARLIAN,
-    RACE_BIO,
-    RACE_DEMON,
-    RACE_DRAGON,
-    RACE_HALFBREED,
-    RACE_HOSHIJIN,
-    RACE_HUMAN,
-    RACE_ICER,
-    RACE_KAI,
-    RACE_KANASSAN,
-    RACE_KONATSU,
-    RACE_MAJIN,
-    RACE_MECHANICAL,
-    RACE_MUTANT,
-    RACE_NAMEK,
-    RACE_OGRE,
-    RACE_SAIBA,
-    RACE_SAIYAN,
-    RACE_SERPENT,
-    RACE_SPIRIT,
-    RACE_TRUFFLE,
-    RACE_YARDRATIAN,
     SENSE_FILE,
     SEX_MALE,
     SHADOW_DRAGON1_VNUM,
@@ -90,11 +40,6 @@ from dbat.consts import (
     SHADOW_DRAGON5_VNUM,
     SHADOW_DRAGON6_VNUM,
     SHADOW_DRAGON7_VNUM,
-    SIZE_FINE,
-    SIZE_LARGE,
-    SIZE_MEDIUM,
-    SIZE_SMALL,
-    SIZE_TINY,
     SKILL_ELBOW,
     SKILL_ESCAPE_ARTIST,
     SKILL_FIRST,
@@ -126,12 +71,6 @@ from dbat.consts import (
     act_to,
     admin_level_names,
     alignments,
-    class_abbrevs,
-    pc_class_types,
-    pc_race_types,
-    race_abbrevs,
-    race_names,
-    sensei_style,
 )
 from dbat.entities.accessors import (
     char_by_id,
@@ -199,6 +138,8 @@ from dbat.entities.accessors import (
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import char_followers, room_people
 from dbat.entities.room_utils import room_is_light, room_of
+from dbat.races import Race
+from dbat.senseis import Sensei
 from dbat.structs import (
     GameWorld,
     affected_type,
@@ -300,63 +241,30 @@ __all__ = [
     "char_in_arena",
     "char_in_zone",
     "char_is_affected",
-    "char_is_android",
-    "char_is_andsix",
-    "char_is_animal",
-    "char_is_arlian",
     "char_is_assassin",
     "char_is_awake",
-    "char_is_bardock",
-    "char_is_bio",
     "char_is_blackguard",
     "char_is_cheap_race",
-    "char_is_dabura",
     "char_is_dead",
-    "char_is_demon",
-    "char_is_dragon",
     "char_is_dragon_disciple",
     "char_is_duelist",
     "char_is_dwarven_defender",
     "char_is_eldritch_knight",
     "char_is_evil",
     "char_is_female",
-    "char_is_frieza",
-    "char_is_ginyu",
     "char_is_good",
-    "char_is_halfbreed",
     "char_is_hierophant",
     "char_is_horizon_walker",
-    "char_is_hoshijin",
-    "char_is_human",
     "char_is_humanoid",
-    "char_is_icer",
-    "char_is_jinto",
-    "char_is_kabito",
-    "char_is_kai",
-    "char_is_kanassan",
-    "char_is_konatsu",
-    "char_is_krane",
-    "char_is_kurzak",
     "char_is_loremaster",
-    "char_is_majin",
     "char_is_male",
-    "char_is_mechanical",
     "char_is_mob",
-    "char_is_mutant",
     "char_is_mystic_theurge",
-    "char_is_nail",
-    "char_is_namek",
     "char_is_neutral",
     "char_is_nonptrans",
     "char_is_npc",
-    "char_is_ogre",
     "char_is_outside",
-    "char_is_piccolo",
     "char_is_restricted_race",
-    "char_is_roshi",
-    "char_is_saiba",
-    "char_is_saiyan",
-    "char_is_serpent",
     "char_is_shadow_dragon1",
     "char_is_shadow_dragon2",
     "char_is_shadow_dragon3",
@@ -365,13 +273,9 @@ __all__ = [
     "char_is_shadow_dragon6",
     "char_is_shadow_dragon7",
     "char_is_shadowdancer",
-    "char_is_tapion",
     "char_is_thaumaturgist",
     "char_is_transformed",
-    "char_is_truffle",
-    "char_is_tsuna",
     "char_is_weighted",
-    "char_is_yardratian",
     "char_lose_tail",
     "char_mafe",
     "char_moon_ok",
@@ -379,7 +283,6 @@ __all__ = [
     "char_race_abbr",
     "char_reset_aff_abils",
     "char_sensei_name",
-    "char_sensei_style",
     "char_set_carried_by",
     "char_set_carrying",
     "char_set_ki",
@@ -481,7 +384,6 @@ __all__ = [
     "planet_check",
     "playing_song",
     "purge_homing",
-    "race_get_size",
     "read_sense_memory",
     "remove_affect",
     "remove_kaioken",
@@ -542,66 +444,12 @@ def char_get_level(ch: char_data) -> int:
     return ch.level + ch.level_adj + ch.race_level
 
 
-def char_get_class(ch: char_data) -> int:
-    return ch.chclass if ch.chclass else 0
-
-
-def char_is_human(ch: char_data) -> bool:
-    return ch.race == RACE_HUMAN
-
-
-def char_is_saiyan(ch: char_data) -> bool:
-    return ch.race == RACE_SAIYAN
-
-
-def char_is_icer(ch: char_data) -> bool:
-    return ch.race == RACE_ICER
-
-
-def char_is_konatsu(ch: char_data) -> bool:
-    return ch.race == RACE_KONATSU
-
-
-def char_is_android(ch: char_data) -> bool:
-    return ch.race == RACE_ANDROID
-
-
-def char_is_majin(ch: char_data) -> bool:
-    return ch.race == RACE_MAJIN
-
-
-def char_is_truffle(ch: char_data) -> bool:
-    return ch.race == RACE_TRUFFLE
-
-
-def char_is_hoshijin(ch: char_data) -> bool:
-    return ch.race == RACE_HOSHIJIN
-
-
-def char_is_serpent(ch: char_data) -> bool:
-    return ch.race == RACE_SERPENT
-
-
-def char_is_animal(ch: char_data) -> bool:
-    return ch.race == RACE_ANIMAL
+def char_get_class(ch: char_data) -> Sensei:
+    return ch.sensei
 
 
 def char_is_humanoid(ch: char_data) -> bool:
-    return not char_is_serpent(ch) and not char_is_animal(ch)
-
-
-def race_get_size(r_id: int) -> int:
-    match r_id:
-        case _ if r_id == RACE_ANIMAL:
-            return SIZE_FINE
-        case _ if r_id in (RACE_SAIBA, RACE_OGRE):
-            return SIZE_LARGE
-        case _ if r_id == RACE_SPIRIT:
-            return SIZE_TINY
-        case _ if r_id == RACE_TRUFFLE:
-            return SIZE_SMALL
-        case _:
-            return SIZE_MEDIUM
+    return ch.race is not Race.SERPENT and ch.race is not Race.ANIMAL
 
 
 def char_get_speaking(ch: char_data) -> int:
@@ -868,7 +716,7 @@ def getCurST(g: GameWorld, ch: char_data) -> int:
     return int(getMaxST(g, ch) * clampHealth(ch.stamina))
 
 
-def char_get_class_ranks(ch: char_data, whichclass: int) -> int:
+def char_get_class_ranks(ch: char_data, whichclass: Sensei | int) -> int:
     """quirk: every class's ranks are the character's level."""
     return char_get_level(ch)
 
@@ -885,104 +733,48 @@ def char_is_neutral(ch: char_data) -> bool:
     return not char_is_good(ch) and not char_is_evil(ch)
 
 
-def char_is_andsix(ch: char_data) -> bool:
-    return char_get_class(ch) == CLASS_ANDSIX
-
-
-def char_is_bardock(ch: char_data) -> bool:
-    return char_get_class(ch) == CLASS_BARDOCK
-
-
-def char_is_dabura(ch: char_data) -> bool:
-    return char_get_class(ch) == CLASS_DABURA
-
-
-def char_is_ginyu(ch: char_data) -> bool:
-    return char_get_class(ch) == CLASS_GINYU
-
-
-def char_is_jinto(ch: char_data) -> bool:
-    return char_get_class(ch) == CLASS_JINTO
-
-
-def char_is_kabito(ch: char_data) -> bool:
-    return char_get_class(ch) == CLASS_KABITO
-
-
-def char_is_krane(ch: char_data) -> bool:
-    return char_get_class(ch) == CLASS_KRANE
-
-
-def char_is_kurzak(ch: char_data) -> bool:
-    return char_get_class(ch) == CLASS_KURZAK
-
-
-def char_is_nail(ch: char_data) -> bool:
-    return char_get_class(ch) == CLASS_NAIL
-
-
-def char_is_piccolo(ch: char_data) -> bool:
-    return char_get_class(ch) == CLASS_PICCOLO
-
-
-def char_is_roshi(ch: char_data) -> bool:
-    return char_get_class(ch) == CLASS_ROSHI
-
-
-def char_is_frieza(ch: char_data) -> bool:
-    return char_get_class(ch) == CLASS_FRIEZA
-
-
-def char_is_tapion(ch: char_data) -> bool:
-    return char_get_class(ch) == CLASS_TAPION
-
-
-def char_is_tsuna(ch: char_data) -> bool:
-    return char_get_class(ch) == CLASS_TSUNA
-
-
 def char_is_blackguard(ch: char_data) -> bool:
-    return char_get_class_ranks(ch, CLASS_BLACKGUARD) > 0
+    return char_get_level(ch) > 0  # (every class's ranks are the level: see char_get_class_ranks)
 
 
 def char_is_dragon_disciple(ch: char_data) -> bool:
-    return char_get_class_ranks(ch, CLASS_DRAGON_DISCIPLE) > 0
+    return char_get_level(ch) > 0  # (every class's ranks are the level: see char_get_class_ranks)
 
 
 def char_is_duelist(ch: char_data) -> bool:
-    return char_get_class_ranks(ch, CLASS_DUELIST) > 0
+    return char_get_level(ch) > 0  # (every class's ranks are the level: see char_get_class_ranks)
 
 
 def char_is_dwarven_defender(ch: char_data) -> bool:
-    return char_get_class_ranks(ch, CLASS_DWARVEN_DEFENDER) > 0
+    return char_get_level(ch) > 0  # (every class's ranks are the level: see char_get_class_ranks)
 
 
 def char_is_eldritch_knight(ch: char_data) -> bool:
-    return char_get_class_ranks(ch, CLASS_ELDRITCH_KNIGHT) > 0
+    return char_get_level(ch) > 0  # (every class's ranks are the level: see char_get_class_ranks)
 
 
 def char_is_hierophant(ch: char_data) -> bool:
-    return char_get_class_ranks(ch, CLASS_HIEROPHANT) > 0
+    return char_get_level(ch) > 0  # (every class's ranks are the level: see char_get_class_ranks)
 
 
 def char_is_horizon_walker(ch: char_data) -> bool:
-    return char_get_class_ranks(ch, CLASS_HORIZON_WALKER) > 0
+    return char_get_level(ch) > 0  # (every class's ranks are the level: see char_get_class_ranks)
 
 
 def char_is_loremaster(ch: char_data) -> bool:
-    return char_get_class_ranks(ch, CLASS_LOREMASTER) > 0
+    return char_get_level(ch) > 0  # (every class's ranks are the level: see char_get_class_ranks)
 
 
 def char_is_mystic_theurge(ch: char_data) -> bool:
-    return char_get_class_ranks(ch, CLASS_MYSTIC_THEURGE) > 0
+    return char_get_level(ch) > 0  # (every class's ranks are the level: see char_get_class_ranks)
 
 
 def char_is_shadowdancer(ch: char_data) -> bool:
-    return char_get_class_ranks(ch, CLASS_SHADOWDANCER) > 0
+    return char_get_level(ch) > 0  # (every class's ranks are the level: see char_get_class_ranks)
 
 
 def char_is_thaumaturgist(ch: char_data) -> bool:
-    return char_get_class_ranks(ch, CLASS_THAUMATURGIST) > 0
+    return char_get_level(ch) > 0  # (every class's ranks are the level: see char_get_class_ranks)
 
 
 def send_to_char(g: GameWorld, ch: char_data, fmt: str, *args: Formattable) -> int:
@@ -1009,26 +801,6 @@ def char_body_set(ch: char_data, where: int, on: bool) -> None:
 def char_body_flagged(ch: char_data, where: int) -> bool:
     part = BodyPart.from_bit(where)
     return part is not None and part in ch.bodyparts
-
-
-def char_is_halfbreed(ch: char_data) -> bool:
-    return ch.race == RACE_HALFBREED
-
-
-def char_is_namek(ch: char_data) -> bool:
-    return ch.race == RACE_NAMEK
-
-
-def char_is_dragon(ch: char_data) -> bool:
-    return ch.race == RACE_DRAGON
-
-
-def char_is_bio(ch: char_data) -> bool:
-    return ch.race == RACE_BIO
-
-
-def char_is_demon(ch: char_data) -> bool:
-    return ch.race == RACE_DEMON
 
 
 def char_set_player_flag(g: GameWorld, ch: char_data, flag: PlayerFlag, on: bool) -> None:
@@ -1160,7 +932,7 @@ def char_is_transformed(ch: char_data) -> bool:
 
 def _char_oozaru_ok(ch: char_data) -> bool:
     return (
-        (char_is_saiyan(ch) or char_is_halfbreed(ch))
+        (ch.race is Race.SAIYAN or ch.race is Race.HALFBREED)
         and has_flag(ch, PlayerFlag.STAIL)
         and not (char_is_transformed(ch))
     )
@@ -1238,22 +1010,6 @@ def send_to_imm(g: GameWorld, text: str) -> None:
     mud_log("{}", text)
 
 
-def char_is_kai(ch: char_data) -> bool:
-    return ch.race == RACE_KAI
-
-
-def char_is_kanassan(ch: char_data) -> bool:
-    return ch.race == RACE_KANASSAN
-
-
-def char_is_arlian(ch: char_data) -> bool:
-    return ch.race == RACE_ARLIAN
-
-
-def char_is_mutant(ch: char_data) -> bool:
-    return ch.race == RACE_MUTANT
-
-
 def senseCreate(ch: char_data) -> None:
     from dbat.db.fileop import player_path
     from dbat.io.writer import text_writer
@@ -1307,7 +1063,7 @@ def _char_light_ok(g: GameWorld, sub: char_data) -> bool:
         and (
             room_is_light(g, sub.in_room)
             or has_flag(sub, AffFlag.INFRAVISION)
-            or (char_is_mutant(sub) and char_has_genome(sub, 4))
+            or (sub.race is Race.MUTANT and char_has_genome(sub, 4))
             or has_flag(sub, PlayerFlag.AURALIGHT)
         )
     )
@@ -1365,24 +1121,24 @@ def juggleRaceName(ch: char_data, capitalized: bool) -> str:
     """The race ch seems to be: a Hoshijin's mimicked one, a halfbreed's or android's chosen look, a Saiyan with a
     hidden tail as a human."""
     apparent = ch.race
-    if apparent == RACE_HOSHIJIN:
-        if ch.mimic > -1:
-            apparent = ch.mimic
-    elif apparent == RACE_HALFBREED:
+    if apparent == Race.HOSHIJIN:
+        if ch.mimic > -1:  # quirk: 0, not mimicking, reads as race 0, a human
+            apparent = Race.by_id(ch.mimic) or apparent
+    elif apparent == Race.HALFBREED:
         pref = char_get_racial_pref(ch)
         if pref == 1:
-            apparent = RACE_HUMAN
+            apparent = Race.HUMAN
         elif pref == 2:
-            apparent = RACE_SAIYAN
-    elif apparent == RACE_ANDROID:
+            apparent = Race.SAIYAN
+    elif apparent == Race.ANDROID:
         pref = char_get_racial_pref(ch)
         if pref == 2:
-            apparent = RACE_HUMAN
+            apparent = Race.HUMAN
         elif pref == 3:
             return "Robotic-Humanoid" if capitalized else "robotic-humanoid"
-    elif apparent == RACE_SAIYAN and has_flag(ch, PlayerFlag.TAILHIDE):
-        apparent = RACE_HUMAN
-    return pc_race_types[apparent] if capitalized else race_names[apparent]
+    elif apparent == Race.SAIYAN and has_flag(ch, PlayerFlag.TAILHIDE):
+        apparent = Race.HUMAN
+    return apparent.pc_name if capitalized else apparent.lower_name
 
 
 def get_i_name(ch: char_data, vict: char_data | None) -> str:
@@ -1438,7 +1194,7 @@ def char_mafe(ch: char_data) -> str:
 
 
 def char_true_race_name(ch: char_data) -> str:
-    return pc_race_types[ch.race]
+    return ch.race.pc_name
 
 
 def introd_calc(ch: char_data) -> str:
@@ -1449,12 +1205,12 @@ def introd_calc(ch: char_data) -> str:
         return "IAMERROR"
     sex = char_mafe(ch)
     race = juggleRaceName(ch, True)
-    if char_is_halfbreed(ch):
+    if ch.race is Race.HALFBREED:
         if char_get_racial_pref(ch) == 1:
             race = "human"
         elif char_get_racial_pref(ch) == 2:
             race = "saiyan"
-    elif char_is_android(ch):
+    elif ch.race is Race.ANDROID:
         if char_get_racial_pref(ch) == 1:
             race = "android"
         elif char_get_racial_pref(ch) == 2:
@@ -1641,7 +1397,7 @@ def char_can_see_in_dark(g: GameWorld, ch: char_data) -> bool:
     return (
         has_flag(ch, AffFlag.INFRAVISION)
         or (not char_is_npc(ch) and has_flag(ch, PrefFlag.HOLYLIGHT))
-        or (char_is_mutant(ch) and (ch.genome[0] == 4 or ch.genome[1] == 4))
+        or (ch.race is Race.MUTANT and (ch.genome[0] == 4 or ch.genome[1] == 4))
         or has_flag(ch, PlayerFlag.AURALIGHT)
     )
 
@@ -1715,13 +1471,13 @@ def improve_skill(g: GameWorld, ch: char_data, skill: int, num: int) -> None:
     f = char_get_fighting(g, ch)
     if f is not None and char_is_npc(f) and has_flag(f, MobFlag.DUMMY):
         roll -= 100
-    if char_is_truffle(ch) or (char_is_bio(ch) and (ch.genome[0] == 6 or ch.genome[1] == 6)):
+    if ch.race is Race.TRUFFLE or (ch.race is Race.BIO and (ch.genome[0] == 6 or ch.genome[1] == 6)):
         roll = int(roll * 0.5)
-    elif char_is_majin(ch):
+    elif ch.race is Race.MAJIN:
         roll = int(roll + roll * 0.3)
-    elif char_is_bio(ch) and skill == c.SKILL_ABSORB:
+    elif ch.race is Race.BIO and skill == c.SKILL_ABSORB:
         roll = int(roll - roll * 0.15)
-    elif char_is_hoshijin(ch) and skill in tuple(getattr(c, n) for n in _HOSHIJIN_SKILLS):
+    elif ch.race is Race.HOSHIJIN and skill in tuple(getattr(c, n) for n in _HOSHIJIN_SKILLS):
         roll = int(roll * 0.30)
     f = char_get_fighting(g, ch)
     if f is not None and char_is_npc(f) and has_flag(f, MobFlag.DUMMY):
@@ -1737,10 +1493,10 @@ def improve_skill(g: GameWorld, ch: char_data, skill: int, num: int) -> None:
         return
     if percent > 99 or percent <= 0:
         return
-    if char_is_majin(ch) and char_get_skill(ch, skill) >= 75:
+    if ch.race is Race.MAJIN and char_get_skill(ch, skill) >= 75:
         if skill not in _MAJIN_SKILLS:
             return
-    elif char_is_majin(ch) and skill == 425:
+    elif ch.race is Race.MAJIN and skill == 425:
         roll += 250
     newpercent = 1
     percent += newpercent
@@ -1752,7 +1508,7 @@ def improve_skill(g: GameWorld, ch: char_data, skill: int, num: int) -> None:
             send_to_char(g, ch, "You learned a lot by mastering that skill.\r\n")
             if perf_skill(skill):
                 send_to_char(g, ch, "You can now choose a perfection for this skill (help perfection).\r\n")
-            if char_is_konatsu(ch) and skill == c.SKILL_PARRY:
+            if ch.race is Race.KONATSU and skill == c.SKILL_PARRY:
                 char_set_skills_base(ch, skill, char_get_skills_base(ch, skill) + 5)
             if char_get_level(ch) < 100:
                 ch.exp = ch.exp + level_exp(ch, char_get_level(ch) + 1) // 20
@@ -1981,11 +1737,7 @@ def char_gold_carry(ch: char_data) -> int:
 
 
 def char_sensei_name(ch: char_data) -> str:
-    return pc_class_types[ch.chclass]
-
-
-def char_sensei_style(ch: char_data) -> str:
-    return sensei_style[ch.chclass]
+    return ch.sensei.pc_name
 
 
 def align_name(alignment: int) -> str:
@@ -2004,12 +1756,12 @@ def _char_is_grap(g: GameWorld, ch: char_data) -> bool:
 
 
 def _char_is_inferior(ch: char_data) -> bool:
-    return char_is_konatsu(ch) or char_is_demon(ch)
+    return ch.race is Race.KONATSU or ch.race is Race.DEMON
 
 
 def char_get_speedint(g: GameWorld, ch: char_data) -> int:
     cha = char_get_aff_abils_cha(ch)
-    per = 1200 if char_is_bio(ch) else 1000
+    per = 1200 if ch.race is Race.BIO else 1000
     return (cha * char_get_aff_abils_dex(ch)) * (getEffMaxPL(g, ch) // per) // per + (
         cha * (char_get_kaioken(ch) * 100)
     )
@@ -2036,7 +1788,7 @@ def char_get_speedcalc(g: GameWorld, ch: char_data) -> float:
 
 
 def char_get_speedbonus(g: GameWorld, ch: char_data) -> float:
-    if not char_is_arlian(ch):
+    if ch.race is not Race.ARLIAN:
         return 0
     if has_flag(ch, AffFlag.SHELL):
         return char_get_speedvar(g, ch) * -0.5
@@ -2044,7 +1796,7 @@ def char_get_speedbonus(g: GameWorld, ch: char_data) -> float:
 
 
 def char_get_mutboost(g: GameWorld, ch: char_data) -> float:
-    if char_is_mutant(ch) and (char_get_genome(ch, 0) == 1 or char_get_genome(ch, 1) == 1):
+    if ch.race is Race.MUTANT and (char_get_genome(ch, 0) == 1 or char_get_genome(ch, 1) == 1):
         return (char_get_speedcalc(g, ch) + char_get_speedbonus(g, ch) + char_get_speedboost(ch)) * 0.3
     return 0
 
@@ -2080,7 +1832,7 @@ def char_get_posebonus(g: GameWorld, ch: char_data) -> float:
 
 
 def char_get_lifebonus(g: GameWorld, ch: char_data) -> float:
-    if not char_is_arlian(ch):
+    if ch.race is not Race.ARLIAN:
         return 0
     molt = char_get_moltlevel(ch) // 100  # int division, as the C++
     return ((getMaxKI(g, ch) * 0.01) * molt) + ((getMaxST(g, ch) * 0.01) * molt)
@@ -2092,9 +1844,9 @@ def char_get_lifebonuses(g: GameWorld, ch: char_data) -> float:
 
 
 def getMaxLF(g: GameWorld, ch: char_data) -> int:
-    if char_is_demon(ch):
+    if ch.race is Race.DEMON:
         return int((_half_ki_st(g, ch) * 0.75) + char_get_lifebonuses(g, ch))
-    if char_is_konatsu(ch):
+    if ch.race is Race.KONATSU:
         return int((_half_ki_st(g, ch) * 0.85) + char_get_lifebonuses(g, ch))
     return int(_half_ki_st(g, ch) + char_get_lifebonuses(g, ch))
 
@@ -2107,15 +1859,15 @@ def get_measure(ch: char_data, height: int, weight: int) -> int:
     """A height or weight (whichever is given) as a form changes it."""
     by: tuple[float, float] | None = None
     oozaru = has_flag(ch, PlayerFlag.OOZARU)
-    if not oozaru and (not char_is_icer(ch) or not char_is_transformed(ch)) and char_get_genome(ch, 0) < 9:
+    if not oozaru and (ch.race is not Race.ICER or not char_is_transformed(ch)) and char_get_genome(ch, 0) < 9:
         by = (1, 1)
-    elif char_is_icer(ch) and has_flag(ch, PlayerFlag.TRANS1):
+    elif ch.race is Race.ICER and has_flag(ch, PlayerFlag.TRANS1):
         by = (3, 4)
-    elif char_is_icer(ch) and has_flag(ch, PlayerFlag.TRANS2):
+    elif ch.race is Race.ICER and has_flag(ch, PlayerFlag.TRANS2):
         by = (3, 5)
-    elif char_is_icer(ch) and has_flag(ch, PlayerFlag.TRANS3):
+    elif ch.race is Race.ICER and has_flag(ch, PlayerFlag.TRANS3):
         by = (1.5, 2)
-    elif char_is_icer(ch) and has_flag(ch, PlayerFlag.TRANS4):
+    elif ch.race is Race.ICER and has_flag(ch, PlayerFlag.TRANS4):
         by = (2, 3)
     elif oozaru or char_get_genome(ch, 0) == 9:
         by = (10, 50)
@@ -2144,7 +1896,7 @@ def has_group(g: GameWorld, ch: char_data) -> bool:
 def molt_threshold(ch: char_data) -> int:
     """How many evolution points an arlian's next molt takes."""
     max_ = 2000000000 * 250
-    if not char_is_arlian(ch):
+    if ch.race is not Race.ARLIAN:
         return 0
     molt = char_get_moltlevel(ch)
     base = ((molt + 1) * (getBasePL(ch) * 0.02)) * char_get_aff_abils_con(ch)
@@ -2273,7 +2025,7 @@ def can_kill(g: GameWorld, ch: char_data, vict: char_data | None, obj: obj_data 
         if absorbby is not None:
             send_to_char(g, ch, "You are too busy being absorbed by {}!\r\n", char_get_name(absorbby))
             return False
-        if char_get_altitude(vict) != char_get_altitude(ch) and char_is_namek(ch):
+        if char_get_altitude(vict) != char_get_altitude(ch) and ch.race is Race.NAMEK:
             act(g, "@GYou stretch your limbs toward @g$N@G in an attempt to hit $M!@n", True, ch, None, vict,
                 act_target(act_to.actor))  # fmt: skip
             act(g, "@g$n@G stretches $s limbs toward @RYOU@G in an attempt to land a hit!@n", True, ch, None, vict,
@@ -2881,12 +2633,12 @@ def limb_ok(g: GameWorld, ch: char_data, type_: int) -> bool:
 
 
 # A sensei's room, by class
-_SENSEI_ROOMS = {CLASS_ROSHI: 1131, CLASS_KABITO: 12098, CLASS_NAIL: 11683, CLASS_BARDOCK: 2267, CLASS_KRANE: 13012,
-                 CLASS_TAPION: 8233, CLASS_PICCOLO: 1662, CLASS_ANDSIX: 1714, CLASS_DABURA: 6487, CLASS_FRIEZA: 4283,
-                 CLASS_GINYU: 4290, CLASS_JINTO: 3499, CLASS_KURZAK: 16100, CLASS_TSUNA: 15009}  # fmt: skip
+_SENSEI_ROOMS: dict[Sensei, int] = {Sensei.ROSHI: 1131, Sensei.KABITO: 12098, Sensei.NAIL: 11683, Sensei.BARDOCK: 2267, Sensei.KRANE: 13012,
+                 Sensei.TAPION: 8233, Sensei.PICCOLO: 1662, Sensei.ANDSIX: 1714, Sensei.DABURA: 6487, Sensei.FRIEZA: 4283,
+                 Sensei.GINYU: 4290, Sensei.JINTO: 3499, Sensei.KURZAK: 16100, Sensei.TSUNA: 15009}  # fmt: skip
 
 
-def sensei_location_id(s_id: int) -> room_vnum:
+def sensei_location_id(s_id: Sensei) -> room_vnum:
     """Where the sensei of class s_id teaches (300 for none)."""
     return room_vnum(_SENSEI_ROOMS.get(s_id, 300))
 
@@ -2957,14 +2709,14 @@ def init_skill(g: GameWorld, ch: char_data, snum: int) -> int:
     return rand_number(g, low, high)
 
 
-def _race_has_tail(r_id: int) -> bool:
-    return r_id in (RACE_ICER, RACE_BIO, RACE_SAIYAN, RACE_HALFBREED)
+def _race_has_tail(r_id: Race) -> bool:
+    return r_id in (Race.ICER, Race.BIO, Race.SAIYAN, Race.HALFBREED)
 
 
 def char_has_tail(ch: char_data) -> bool:
     if not _race_has_tail(ch.race):
         return False
-    if ch.race in (RACE_ICER, RACE_BIO):
+    if ch.race in (Race.ICER, Race.BIO):
         return has_flag(ch, PlayerFlag.TAIL)
     return has_flag(ch, PlayerFlag.STAIL)
 
@@ -2976,11 +2728,11 @@ def char_lose_tail(g: GameWorld, ch: char_data) -> None:
 
     if not char_has_tail(ch):
         return
-    if ch.race in (RACE_ICER, RACE_BIO):
+    if ch.race in (Race.ICER, Race.BIO):
         set_flag(ch, PlayerFlag.TAIL, False)
         remove_limb(g, ch, 6)
         char_set_tail_growth(ch, 0)
-    elif ch.race in (RACE_SAIYAN, RACE_HALFBREED):
+    elif ch.race in (Race.SAIYAN, Race.HALFBREED):
         set_flag(ch, PlayerFlag.STAIL, False)
         remove_limb(g, ch, 5)
         if has_flag(ch, PlayerFlag.OOZARU):
@@ -2991,7 +2743,7 @@ def char_lose_tail(g: GameWorld, ch: char_data) -> None:
 def trans_req(ch: char_data, trans: int) -> int:
     """The base PL ch's race needs for its form of tier trans, by their transformation class (0 for none)."""
     requirement: int = 0
-    if char_is_human(ch):
+    if ch.race is Race.HUMAN:
         _sw1 = trans
         if _sw1 == 1:
             if char_get_transclass(ch) == 1:
@@ -3021,7 +2773,7 @@ def trans_req(ch: char_data, trans: int) -> int:
                 requirement = 1200000000
             elif char_get_transclass(ch) == 3:
                 requirement = 1100000000
-    if char_is_halfbreed(ch):
+    if ch.race is Race.HALFBREED:
         _sw2 = trans
         if _sw2 == 1:
             if char_get_transclass(ch) == 1:
@@ -3044,7 +2796,7 @@ def trans_req(ch: char_data, trans: int) -> int:
                 requirement = 1050000000
             elif char_get_transclass(ch) == 3:
                 requirement = 950000000
-    if char_is_saiyan(ch):
+    if ch.race is Race.SAIYAN:
         if has_flag(ch, PlayerFlag.LSSJ):
             _sw3 = trans
             if _sw3 == 1:
@@ -3091,7 +2843,7 @@ def trans_req(ch: char_data, trans: int) -> int:
                     requirement = 1625000000
                 elif char_get_transclass(ch) == 3:
                     requirement = 1400000000
-    if char_is_namek(ch):
+    if ch.race is Race.NAMEK:
         _sw5 = trans
         if _sw5 == 1:
             if char_get_transclass(ch) == 1:
@@ -3121,7 +2873,7 @@ def trans_req(ch: char_data, trans: int) -> int:
                 requirement = 900000000
             elif char_get_transclass(ch) == 3:
                 requirement = 875000000
-    if char_is_icer(ch):
+    if ch.race is Race.ICER:
         _sw6 = trans
         if _sw6 == 1:
             if char_get_transclass(ch) == 1:
@@ -3151,7 +2903,7 @@ def trans_req(ch: char_data, trans: int) -> int:
                 requirement = 850000000
             elif char_get_transclass(ch) == 3:
                 requirement = 820000000
-    if char_is_majin(ch):
+    if ch.race is Race.MAJIN:
         _sw7 = trans
         if _sw7 == 1:
             if char_get_transclass(ch) == 1:
@@ -3174,7 +2926,7 @@ def trans_req(ch: char_data, trans: int) -> int:
                 requirement = 1550000000
             elif char_get_transclass(ch) == 3:
                 requirement = 1300000000
-    if char_is_truffle(ch):
+    if ch.race is Race.TRUFFLE:
         _sw8 = trans
         if _sw8 == 1:
             if char_get_transclass(ch) == 1:
@@ -3197,7 +2949,7 @@ def trans_req(ch: char_data, trans: int) -> int:
                 requirement = 1450000000
             elif char_get_transclass(ch) == 3:
                 requirement = 1250000000
-    if char_is_mutant(ch):
+    if ch.race is Race.MUTANT:
         _sw9 = trans
         if _sw9 == 1:
             if char_get_transclass(ch) == 1:
@@ -3220,7 +2972,7 @@ def trans_req(ch: char_data, trans: int) -> int:
                 requirement = 700000000
             elif char_get_transclass(ch) == 3:
                 requirement = 675000000
-    if char_is_kai(ch):
+    if ch.race is Race.KAI:
         _sw10 = trans
         if _sw10 == 1:
             if char_get_transclass(ch) == 1:
@@ -3243,7 +2995,7 @@ def trans_req(ch: char_data, trans: int) -> int:
                 requirement = 1300000000
             elif char_get_transclass(ch) == 3:
                 requirement = 1250000000
-    if char_is_konatsu(ch):
+    if ch.race is Race.KONATSU:
         _sw11 = trans
         if _sw11 == 1:
             if char_get_transclass(ch) == 1:
@@ -3266,7 +3018,7 @@ def trans_req(ch: char_data, trans: int) -> int:
                 requirement = 1400000000
             elif char_get_transclass(ch) == 3:
                 requirement = 1300000000
-    if char_is_android(ch):
+    if ch.race is Race.ANDROID:
         _sw12 = trans
         if _sw12 == 1:
             if char_get_transclass(ch) == 1:
@@ -3310,7 +3062,7 @@ def trans_req(ch: char_data, trans: int) -> int:
                 requirement = 1200000000
             elif char_get_transclass(ch) == 3:
                 requirement = 1100000000
-    if char_is_bio(ch):
+    if ch.race is Race.BIO:
         _sw13 = trans
         if _sw13 == 1:
             if char_get_transclass(ch) == 1:
@@ -3349,9 +3101,9 @@ def char_gain_tail(g: GameWorld, ch: char_data, announce: bool) -> None:
 
     if char_has_tail(ch):
         return
-    if ch.race in (RACE_ICER, RACE_BIO):
+    if ch.race in (Race.ICER, Race.BIO):
         set_flag(ch, PlayerFlag.TAIL, True)
-    elif ch.race in (RACE_SAIYAN, RACE_HALFBREED):
+    elif ch.race in (Race.SAIYAN, Race.HALFBREED):
         set_flag(ch, PlayerFlag.STAIL, True)
         if char_moon_ok(g, ch):
             oozaru_transform(g, ch)
@@ -3432,13 +3184,13 @@ def restore_by(g: GameWorld, ch: char_data, healer: char_data) -> None:
 
 
 # Where a sensei's students start, by class
-_SENSEI_START_ROOMS = {CLASS_ROSHI: 1130, CLASS_KABITO: 12098, CLASS_NAIL: 11683, CLASS_BARDOCK: 2268, CLASS_KRANE: 13009,
-                       CLASS_TAPION: 8231, CLASS_PICCOLO: 1659, CLASS_ANDSIX: 1713, CLASS_DABURA: 6486,
-                       CLASS_FRIEZA: 4282, CLASS_GINYU: 4289, CLASS_JINTO: 3499, CLASS_KURZAK: 16100,
-                       CLASS_TSUNA: 15009}  # fmt: skip
+_SENSEI_START_ROOMS: dict[Sensei, int] = {Sensei.ROSHI: 1130, Sensei.KABITO: 12098, Sensei.NAIL: 11683, Sensei.BARDOCK: 2268, Sensei.KRANE: 13009,
+                       Sensei.TAPION: 8231, Sensei.PICCOLO: 1659, Sensei.ANDSIX: 1713, Sensei.DABURA: 6486,
+                       Sensei.FRIEZA: 4282, Sensei.GINYU: 4289, Sensei.JINTO: 3499, Sensei.KURZAK: 16100,
+                       Sensei.TSUNA: 15009}  # fmt: skip
 
 
-def sensei_start_room(s_id: int) -> room_vnum:
+def sensei_start_room(s_id: Sensei) -> room_vnum:
     return room_vnum(_SENSEI_START_ROOMS.get(s_id, 300))
 
 
@@ -3458,7 +3210,7 @@ def resurrect(g: GameWorld, ch: char_data, mode: int) -> None:
     if droom is not None and droom != room_vnum(0) and droom != room_vnum(1):
         char_to_room(g, ch, droom)
     else:
-        char_to_room(g, ch, sensei_start_room(ch.chclass))
+        char_to_room(g, ch, sensei_start_room(ch.sensei))
     look_at_room(g, char_get_in_room(ch), ch, 0)
 
     dur = 100
@@ -3509,7 +3261,7 @@ def know_skill(g: GameWorld, ch: char_data, skill: int) -> bool:
 def is_soft_cap(ch: char_data, type_: int, mult: float) -> bool:
     """Whether ch has reached the soft cap of their level for a power (type 0 PL, 1 ki, 2 stamina), or for all of
     them together, as their race caps; always for an NPC, never at level 100."""
-    from dbat.systems.races import SOFTCAP_FIXED, SOFTCAP_VARIABLE, calc_soft_cap, race_soft_cap_type
+    from dbat.systems.races import SOFTCAP_FIXED, SOFTCAP_VARIABLE, calc_soft_cap
 
     if char_is_npc(ch):
         return True
@@ -3517,34 +3269,22 @@ def is_soft_cap(ch: char_data, type_: int, mult: float) -> bool:
         return False
     cur_cap = calc_soft_cap(ch) * mult
     against = 0
-    kind = race_soft_cap_type(ch)
+    kind = ch.race.soft_cap_type(ch)
     if kind == SOFTCAP_FIXED:
         against = (getBasePL(ch), getBaseKI(ch), getBaseST(ch))[type_] if 0 <= type_ <= 2 else 0
     elif kind == SOFTCAP_VARIABLE:
         against = getBasePL(ch) + getBaseKI(ch) + getBaseST(ch)
-        if char_is_android(ch) and type_ > 0:
+        if ch.race is Race.ANDROID and type_ > 0:
             cur_cap += type_
     return against >= cur_cap
 
 
 def char_is_assassin(ch: char_data) -> bool:
-    return char_get_class_ranks(ch, CLASS_ASSASSIN) > 0
-
-
-def char_is_saiba(ch: char_data) -> bool:
-    return ch.race == RACE_SAIBA
-
-
-def char_is_ogre(ch: char_data) -> bool:
-    return ch.race == RACE_OGRE
-
-
-def char_is_yardratian(ch: char_data) -> bool:
-    return ch.race == RACE_YARDRATIAN
+    return char_get_level(ch) > 0  # (every class's ranks are the level: see char_get_class_ranks)
 
 
 def char_can_grand_master(ch: char_data) -> bool:
-    return char_is_human(ch)
+    return ch.race is Race.HUMAN
 
 
 def die_follower(g: GameWorld, ch: char_data) -> None:
@@ -3558,11 +3298,11 @@ def die_follower(g: GameWorld, ch: char_data) -> None:
 
 
 def char_class_abbr(ch: char_data) -> str:
-    return class_abbrevs[ch.chclass]
+    return ch.sensei.abbrev
 
 
 def char_race_abbr(ch: char_data) -> str:
-    return race_abbrevs[ch.race]
+    return ch.race.abbrev
 
 
 def ghostify(g: GameWorld, ch: char_data) -> None:
@@ -3728,7 +3468,7 @@ def char_is_shadow_dragon7(g: GameWorld, ch: char_data) -> bool:
 
 def _char_is_fullpssj(ch: char_data) -> bool:
     return (
-        (char_is_saiyan(ch) or char_is_halfbreed(ch))
+        (ch.race is Race.SAIYAN or ch.race is Race.HALFBREED)
         and has_flag(ch, PlayerFlag.FPSSJ)
         and has_flag(ch, PlayerFlag.TRANS1)
     )
@@ -3736,10 +3476,10 @@ def _char_is_fullpssj(ch: char_data) -> bool:
 
 def char_is_nonptrans(ch: char_data) -> bool:
     return (
-        char_is_human(ch)
-        or ((char_is_saiyan(ch) or char_is_halfbreed(ch)) and not _char_is_fullpssj(ch) and not has_flag(ch, PlayerFlag.LSSJ) and not has_flag(ch, PlayerFlag.OOZARU))
-        or char_is_namek(ch) or char_is_mutant(ch) or char_is_icer(ch) or char_is_kai(ch) or char_is_konatsu(ch)
-        or char_is_demon(ch) or char_is_kanassan(ch)
+        ch.race is Race.HUMAN
+        or ((ch.race is Race.SAIYAN or ch.race is Race.HALFBREED) and not _char_is_fullpssj(ch) and not has_flag(ch, PlayerFlag.LSSJ) and not has_flag(ch, PlayerFlag.OOZARU))
+        or ch.race is Race.NAMEK or ch.race is Race.MUTANT or ch.race is Race.ICER or ch.race is Race.KAI or ch.race is Race.KONATSU
+        or ch.race is Race.DEMON or ch.race is Race.KANASSAN
     )  # fmt: skip
 
 
@@ -3849,14 +3589,14 @@ _GRAV_THRESHOLDS = {
 }  # fmt: skip
 
 
-def _sensei_grav_tolerance(s_id: int) -> int:
-    return 10 if s_id == CLASS_BARDOCK else 0
+def _sensei_grav_tolerance(s_id: Sensei) -> int:
+    return 10 if s_id == Sensei.BARDOCK else 0
 
 
 def _can_tolerate_gravity(g: GameWorld, ch: char_data, grav: int) -> bool:
     if char_is_npc(ch):
         return True
-    tolerance = max(0, _sensei_grav_tolerance(ch.chclass))
+    tolerance = max(0, _sensei_grav_tolerance(ch.sensei))
     if tolerance >= grav:
         return True
     return getMaxPL(g, ch) >= _GRAV_THRESHOLDS.get(grav, 0)
@@ -3948,7 +3688,7 @@ def pcost(g: GameWorld, ch: char_data, ki: float, st: int) -> None:
             st = int(st - st * 0.25)
         elif not char_is_npc(ch) and char_get_bonuses(ch, BONUS_SLACKER) > 0:
             st = int(st + st * 0.25)
-        if char_is_icer(ch):
+        if ch.race is Race.ICER:
             for flag, mult in (
                 (PlayerFlag.TRANS1, 1.05),
                 (PlayerFlag.TRANS2, 1.1),
@@ -3989,7 +3729,7 @@ def _armor_evolve(ch: char_data) -> int:
 
 def handle_evolution(g: GameWorld, ch: char_data, dmg: int) -> None:
     # Reject NPCs and non-arlians
-    if char_is_npc(ch) or not char_is_arlian(ch):
+    if char_is_npc(ch) or ch.race is not Race.ARLIAN:
         return
 
     moltgain = int(dmg * 0.5)
@@ -4108,18 +3848,18 @@ def physical_cost(g: GameWorld, ch: char_data, skill: int) -> int:
     if style >= 100:
         result = int(result - result * 0.4)
     elif style >= 75:
-        if char_is_tsuna(ch):
+        if ch.sensei is Sensei.TSUNA:
             result = int(result - result * 0.40)
-        elif char_is_tapion(ch) and skill in (SKILL_PUNCH, SKILL_KICK):
+        elif ch.sensei is Sensei.TAPION and skill in (SKILL_PUNCH, SKILL_KICK):
             result = int(result - result * 0.35)
-        elif char_is_jinto(ch):
+        elif ch.sensei is Sensei.JINTO:
             result = int(result - result * (0.45 if char_get_skills_base(ch, skill) >= 100 else 0.25))
         else:
             result = int(result - result * 0.25)
     elif style >= 50:
         result = int(result - result * 0.25)
 
-    if char_is_android(ch):
+    if ch.race is Race.ANDROID:
         result = int(result * 0.25)
 
     return result
@@ -4141,7 +3881,7 @@ def can_grav(g: GameWorld, ch: char_data) -> bool:
     if (
         need is not None
         and getEffMaxPL(g, ch) < need
-        and (grav != 10 or (not char_is_bardock(ch) and not char_is_npc(ch)))
+        and (grav != 10 or (ch.sensei is not Sensei.BARDOCK and not char_is_npc(ch)))
     ):
         send_to_char(g, ch, "You are hardly able to move in this gravity!\r\n")
         return False
@@ -4166,10 +3906,6 @@ def setStatusKnockedOut(ch: char_data) -> None:
         set_flag(ch, AffFlag.FLYING, False)
         ch.altitude = 0
     ch.position = POS_SLEEPING
-
-
-def char_is_mechanical(ch: char_data) -> bool:
-    return ch.race == RACE_MECHANICAL
 
 
 def _char_can_carry_obj(g: GameWorld, ch: char_data, obj: obj_data) -> bool:
@@ -4281,11 +4017,17 @@ def report_party_health(g: GameWorld, ch: char_data) -> str:
 
 
 def char_is_restricted_race(ch: char_data) -> bool:
-    return char_is_majin(ch) or char_is_saiyan(ch) or char_is_bio(ch) or char_is_hoshijin(ch)
+    return ch.race is Race.MAJIN or ch.race is Race.SAIYAN or ch.race is Race.BIO or ch.race is Race.HOSHIJIN
 
 
 def char_is_cheap_race(ch: char_data) -> bool:
-    return char_is_truffle(ch) or char_is_mutant(ch) or char_is_konatsu(ch) or char_is_demon(ch) or char_is_kanassan(ch)
+    return (
+        ch.race is Race.TRUFFLE
+        or ch.race is Race.MUTANT
+        or ch.race is Race.KONATSU
+        or ch.race is Race.DEMON
+        or ch.race is Race.KANASSAN
+    )
 
 
 def loseBasePLPercent(ch: char_data, amt: float, trans_mult: bool) -> int:
@@ -4340,7 +4082,7 @@ def demon_refill_lf(g: GameWorld, ch: char_data, num: int) -> None:
     from dbat.net.messages import act, act_target
 
     for tch in room_people(g, char_get_in_room(ch)):
-        if not char_is_demon(tch):
+        if tch.race is not Race.DEMON:
             continue
         if getCurLF(g, tch) >= getMaxLF(g, tch):
             continue

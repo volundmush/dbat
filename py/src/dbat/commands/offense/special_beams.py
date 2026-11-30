@@ -22,7 +22,6 @@ from dbat.entities.accessors import char_get_bonuses, char_get_charge, char_get_
 from dbat.entities.character_utils import (
     char_get_skill,
     char_get_skills_perf,
-    char_is_demon,
     decCurLF,
     getCurPL,
     pcost,
@@ -32,6 +31,7 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.room_utils import room_get_geffect, room_set_geffect
 from dbat.net.messages import act, act_msgs, act_target, send_to_room
+from dbat.races import Race
 from dbat.structs import GameWorld, char_data, obj_vnum
 from dbat.systems.combat import calc_critical, check_ruby, damtype, hurt
 from dbat.systems.techniques import tech_handle_burn
@@ -116,7 +116,7 @@ def kousengan_sanctuary(s: ki_shot) -> None:
 
 
 def kousengan_burn(s: ki_shot) -> None:
-    if not has_flag(nn(s.vict), AffFlag.BURNED) and rand_number(s.g, 1, 4) == 3 and not char_is_demon(nn(s.vict)):
+    if not has_flag(nn(s.vict), AffFlag.BURNED) and rand_number(s.g, 1, 4) == 3 and nn(s.vict).race is not Race.DEMON:
         send_to_char(s.g, nn(s.vict), "@RYou are burned by the attack!@n\r\n")
         send_to_char(s.g, s.ch, "@RThey are burned by the attack!@n\r\n")
         set_flag(nn(s.vict), AffFlag.BURNED, True)

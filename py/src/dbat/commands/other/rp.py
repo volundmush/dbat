@@ -79,9 +79,6 @@ from dbat.entities.character_utils import (
     char_get_skill,
     char_get_user,
     char_in_arena,
-    char_is_android,
-    char_is_arlian,
-    char_is_namek,
     char_is_npc,
     decCurKI,
     decCurST,
@@ -106,6 +103,7 @@ from dbat.io.paths import file_size
 from dbat.io.writer import append_file
 from dbat.net.accounts import save_account
 from dbat.net.messages import act, act_target
+from dbat.races import Race
 from dbat.structs import GameWorld, char_data, descriptor_data, obj_data, obj_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.races import bring_to_cap
@@ -382,7 +380,7 @@ def _softcap(g: GameWorld, ch: char_data, arg: str) -> int:
     if char_get_level(ch) >= 100:
         send_to_char(g, ch, "You can't use this at level 100.\r\n")
         return 0
-    if char_is_arlian(ch):
+    if ch.race is Race.ARLIAN:
         send_to_char(g, ch, "This is not available to bugs.\r\n")
         return 0
     if is_soft_cap(ch, 0, 1.0) and is_soft_cap(ch, 1, 1.0) and is_soft_cap(ch, 2, 1.0):
@@ -642,7 +640,7 @@ def hint_system(g: GameWorld, ch: char_data, num: int) -> None:
     """Hint num, or (for 0) one at random"""
     if num == 0:
         num = rand_number(g, 0, 21)
-    if num == 1 and (char_is_android(ch) or char_is_namek(ch)):  # who never eat or drink
+    if num == 1 and (ch.race is Race.ANDROID or ch.race is Race.NAMEK):  # who never eat or drink
         num = 0
     send_to_char(g, ch, "@D[@GHint@D] @G{}@n\r\n", _HINTS[num])
     send_to_char(g, ch, "@D(@gYou can turn off hints with the command 'hints'@D)@n\r\n")

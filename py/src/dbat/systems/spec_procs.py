@@ -30,6 +30,7 @@ from dbat.consts import (
 )
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_of
+from dbat.races import Race
 from dbat.structs import id_list, mob_vnum, obj_data, obj_vnum, player_special_data, room_vnum
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
@@ -96,7 +97,6 @@ lazy from dbat.entities.character_utils import (
     char_get_mob_vnum,
     char_get_name,
     char_gold_carry,
-    char_is_android,
     char_is_awake,
     char_is_npc,
     send_to_char,
@@ -457,7 +457,7 @@ def healtank(g: GameWorld, ch: char_data, me: object, cmd: int, argument: str) -
         if master is not None and master is not ch:
             send_to_char(g, ch, "You can't enter it while following someone!\r\n")
             return True
-        if char_is_android(ch):
+        if ch.race is Race.ANDROID:
             send_to_char(g, ch, "A healing tank will have no effect on you.\r\n")
             return True
         if obj_get_healcharge(htank) <= 0:

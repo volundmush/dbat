@@ -156,41 +156,16 @@ from dbat.entities.character_utils import (
     calcGravCost,
     char_gain_tail,
     char_get_carried_by,
-    char_get_class,
     char_get_level,
     char_get_name,
     char_get_racial_pref,
     char_get_skill,
     char_in_arena,
     char_is_affected,
-    char_is_android,
-    char_is_andsix,
-    char_is_arlian,
-    char_is_bardock,
-    char_is_bio,
-    char_is_dabura,
-    char_is_demon,
     char_is_female,
-    char_is_frieza,
-    char_is_ginyu,
-    char_is_halfbreed,
-    char_is_hoshijin,
-    char_is_human,
     char_is_humanoid,
-    char_is_icer,
-    char_is_kabito,
-    char_is_kanassan,
-    char_is_konatsu,
-    char_is_krane,
-    char_is_mutant,
-    char_is_nail,
-    char_is_namek,
     char_is_npc,
     char_is_outside,
-    char_is_piccolo,
-    char_is_roshi,
-    char_is_saiyan,
-    char_is_tapion,
     cureStatusKnockedOut,
     decCurHealth,
     decCurHealthPercent,
@@ -249,6 +224,8 @@ from dbat.entities.room_utils import (
     room_sunken,
 )
 from dbat.net.messages import act, act_target, send_to_room
+from dbat.races import Race
+from dbat.senseis import Sensei
 from dbat.structs import GameWorld, char_data, id_list, obj_data, obj_vnum, room_vnum
 from dbat.systems.class_ import advance_level, level_exp
 from dbat.systems.fight import death_cry, die, group_gain, mutant_limb_regen, solo_gain, stop_fighting, update_pos
@@ -399,18 +376,18 @@ def gain_exp(g: GameWorld, ch: char_data, gain: int) -> None:
             send_to_char(g, ch, "@rYou have earned enough experience to gain a @ylevel@r.@n\r\n")
 
         if char_get_level(ch) == 100 and char_get_admlevel(ch) < 1:
-            if char_is_kanassan(ch) or char_is_demon(ch):
+            if ch.race is Race.KANASSAN or ch.race is Race.DEMON:
                 diff = int(diff * 1.3)
-            if char_is_android(ch):
+            if ch.race is Race.ANDROID:
                 diff = int(diff * 1.2)
             if char_get_mindlink(g, ch) is not None and gain > 0 and not char_get_linker(ch):
                 gain, read = _mind_read(g, ch, gain)
                 diff = int(diff - read * 0.15)
             if rand_number(g, 1, 5) >= 2:
-                gainBasePL(ch, int(diff * 0.8) if char_is_human(ch) else diff, False)
+                gainBasePL(ch, int(diff * 0.8) if ch.race is Race.HUMAN else diff, False)
                 send_to_char(g, ch, "@D[@G+@Y{} @RPL@D]@n ", add_commas(diff))
             if rand_number(g, 1, 5) >= 2:
-                gainBaseST(ch, int(diff * 0.85) if char_is_halfbreed(ch) else diff, False)
+                gainBaseST(ch, int(diff * 0.85) if ch.race is Race.HALFBREED else diff, False)
                 send_to_char(g, ch, "@D[@G+@Y{} @gSTA@D]@n ", add_commas(diff))
             if rand_number(g, 1, 5) >= 2:
                 gainBaseKI(ch, diff, False)
@@ -432,7 +409,7 @@ _THIRSTY = {
 
 def gain_condition(g: GameWorld, ch: char_data, condition: int, value: int) -> None:
     """A player's hunger, thirst or drunkenness changed by value (held to 0 to 48), and what they feel of it."""
-    if char_is_npc(ch) or char_is_android(ch):
+    if char_is_npc(ch) or ch.race is Race.ANDROID:
         return
     if char_get_conditions(g, ch, condition) < 0:
         return
@@ -462,10 +439,10 @@ def gain_condition(g: GameWorld, ch: char_data, condition: int, value: int) -> N
         send_to_char(g, ch, "You are now sober.\r\n")
 
 
-def gain_level(g: GameWorld, ch: char_data, whichclass: int) -> None:
-    """ch a level up, if their experience is enough."""
-    if whichclass < 0:
-        whichclass = char_get_class(ch)
+def gain_level(g: GameWorld, ch: char_data, whichclass: Sensei | None) -> None:
+    """ch a level up, if their experience is enough (in their own sensei's line, for None)."""
+    if whichclass is None:
+        whichclass = ch.sensei
     if char_get_level(ch) < 100 and char_get_exp(ch) >= level_exp(ch, char_get_level(ch) + 1):
         char_set_class_level(ch, char_get_class_level(ch) + 1)
         advance_level(g, ch, whichclass)
@@ -493,7 +470,7 @@ def gain_exp_regardless(g: GameWorld, ch: char_data, gain: int) -> None:
         ):
             char_set_class_level(ch, char_get_class_level(ch) + 1)
             num_levels += 1
-            advance_level(g, ch, char_get_class(ch))
+            advance_level(g, ch, ch.sensei)
             is_altered = True
 
         if is_altered:
@@ -623,23 +600,23 @@ def _sits_on(g: GameWorld, ch: char_data, vnum: int) -> bool:
 
 def _standing_hoshijin_bonus(ch: char_data) -> bool:
     """Only a Hoshijin in a star phase gains more standing; everyone else, a quarter."""
-    return char_is_hoshijin(ch) and char_get_starphase(ch) > 0
+    return ch.race is Race.HOSHIJIN and char_get_starphase(ch) > 0
 
 
 def _weather_and_place(g: GameWorld, ch: char_data, gain: int, arlian_mult: int) -> int:
     """A female Arlian outdoors gains more."""
-    if char_is_arlian(ch) and char_is_female(ch) and char_is_outside(g, ch):
+    if ch.race is Race.ARLIAN and char_is_female(ch) and char_is_outside(g, ch):
         gain *= arlian_mult
     return gain
 
 
 def _kanassan_hoshijin_tank(g: GameWorld, ch: char_data, gain: int) -> int:
     """Kanassans in rain and underwater, Hoshijin in a star phase, and the healing tank gain more."""
-    if char_is_kanassan(ch) and g.weather_info.sky == SKY_RAINING and char_is_outside(g, ch):
+    if ch.race is Race.KANASSAN and g.weather_info.sky == SKY_RAINING and char_is_outside(g, ch):
         gain = _plus(gain, gain * 0.1)
-    if char_is_kanassan(ch) and room_sunken(g, char_get_in_room(ch)):
+    if ch.race is Race.KANASSAN and room_sunken(g, char_get_in_room(ch)):
         gain *= 16
-    if char_is_hoshijin(ch) and char_get_starphase(ch) > 0:
+    if ch.race is Race.HOSHIJIN and char_get_starphase(ch) > 0:
         gain *= 2
     if has_flag(ch, PlayerFlag.HEALT) and char_get_sits(g, ch) is not None:
         gain *= 20
@@ -653,24 +630,24 @@ def _mana_gain(g: GameWorld, ch: char_data) -> int:
         gain = getMaxKI(g, ch) // 70  # Neat and fast
     else:
         if _in_regen_room(g, ch):
-            if char_is_konatsu(ch):
+            if ch.race is Race.KONATSU:
                 gain = getMaxKI(g, ch) // 12
-            if char_is_mutant(ch):
+            if ch.race is Race.MUTANT:
                 gain = getMaxKI(g, ch) // 11
-            if char_is_arlian(ch):
+            if ch.race is Race.ARLIAN:
                 gain = getMaxKI(g, ch) // 30
-            if not char_is_konatsu(ch) and not char_is_mutant(ch):
+            if ch.race is not Race.KONATSU and ch.race is not Race.MUTANT:
                 gain = getMaxKI(g, ch) // 10
         elif not has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.REGEN):
-            if char_is_konatsu(ch):
+            if ch.race is Race.KONATSU:
                 gain = getMaxKI(g, ch) // 15
-            if char_is_mutant(ch):
+            if ch.race is Race.MUTANT:
                 gain = getMaxKI(g, ch) // 13
-            if not char_is_konatsu(ch) and not char_is_mutant(ch):
+            if ch.race is not Race.KONATSU and ch.race is not Race.MUTANT:
                 gain = getMaxKI(g, ch) // 12
             if has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.BEDROOM):
                 gain = _plus(gain, gain * 0.25)
-            if char_is_arlian(ch):
+            if ch.race is Race.ARLIAN:
                 gain = getMaxKI(g, ch) // 40
         # Position calculations
         pos = char_get_position(ch)
@@ -693,10 +670,10 @@ def _mana_gain(g: GameWorld, ch: char_data) -> int:
         elif pos == POS_RESTING:
             if sits is None:
                 gain += gain // 2
-            elif _sits_on(g, ch, 19090) and not char_is_arlian(ch):
+            elif _sits_on(g, ch, 19090) and ch.race is not Race.ARLIAN:
                 gain *= 2
                 gain = _plus(gain, gain * 0.1)
-            elif _sits_on(g, ch, 19092) and not char_is_arlian(ch):
+            elif _sits_on(g, ch, 19092) and ch.race is not Race.ARLIAN:
                 gain *= 2
                 gain = _plus(gain, gain * 0.3)
             else:
@@ -757,33 +734,33 @@ def _hit_gain(g: GameWorld, ch: char_data) -> int:
         gain = getEffMaxPL(g, ch) // 70  # Neat and fast
     else:
         if _in_regen_room(g, ch):
-            if char_is_human(ch):
+            if ch.race is Race.HUMAN:
                 gain = getEffMaxPL(g, ch) // 20
-            if char_is_arlian(ch):
+            if ch.race is Race.ARLIAN:
                 gain = getEffMaxPL(g, ch) // 30
-            if char_is_namek(ch):
+            if ch.race is Race.NAMEK:
                 gain = getEffMaxPL(g, ch) // 2
-            if char_is_mutant(ch):
+            if ch.race is Race.MUTANT:
                 gain = getEffMaxPL(g, ch) // 11
-            if not char_is_human(ch) and not char_is_namek(ch) and not char_is_mutant(ch):
+            if ch.race is not Race.HUMAN and ch.race is not Race.NAMEK and ch.race is not Race.MUTANT:
                 gain = getEffMaxPL(g, ch) // 10
         elif not has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.REGEN):
-            if char_is_human(ch):
+            if ch.race is Race.HUMAN:
                 gain = getEffMaxPL(g, ch) // 30
-            if char_is_namek(ch):
+            if ch.race is Race.NAMEK:
                 gain = getEffMaxPL(g, ch) // 4
-            if char_is_mutant(ch):
+            if ch.race is Race.MUTANT:
                 gain = getEffMaxPL(g, ch) // 16
-            if char_is_arlian(ch):
+            if ch.race is Race.ARLIAN:
                 gain = getEffMaxPL(g, ch) // 40
-            if not char_is_human(ch) and not char_is_namek(ch) and not char_is_mutant(ch):
+            if ch.race is not Race.HUMAN and ch.race is not Race.NAMEK and ch.race is not Race.MUTANT:
                 gain = getEffMaxPL(g, ch) // 15
             if has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.BEDROOM):
                 gain = _plus(gain, gain * 0.25)
         # Position calculations
         pos = char_get_position(ch)
         sits = char_get_sits(g, ch)
-        absorber = char_is_android(ch) and has_flag(ch, PlayerFlag.ABSORB)
+        absorber = ch.race is Race.ANDROID and has_flag(ch, PlayerFlag.ABSORB)
         if pos == POS_STANDING:
             if not _standing_hoshijin_bonus(ch):
                 gain = gain // 4
@@ -794,7 +771,7 @@ def _hit_gain(g: GameWorld, ch: char_data) -> int:
         elif pos == POS_FIGHTING:
             gain = gain // 4
         elif pos == POS_SLEEPING:
-            if char_is_arlian(ch):
+            if ch.race is Race.ARLIAN:
                 gain *= 3
             elif sits is None:
                 gain *= 2
@@ -808,7 +785,7 @@ def _hit_gain(g: GameWorld, ch: char_data) -> int:
                 gain += gain // 2
             elif absorber:
                 gain = _times(gain, 1.5)
-            elif _sits_on(g, ch, 19090) and not char_is_arlian(ch):
+            elif _sits_on(g, ch, 19090) and ch.race is not Race.ARLIAN:
                 gain = _plus(gain, gain * 1.1)
             else:
                 gain *= 2
@@ -817,7 +794,7 @@ def _hit_gain(g: GameWorld, ch: char_data) -> int:
                 gain += gain // 4
             elif absorber:
                 gain = _times(gain, 0.5)
-            elif _sits_on(g, ch, 19090) and not char_is_arlian(ch):
+            elif _sits_on(g, ch, 19090) and ch.race is not Race.ARLIAN:
                 gain = _plus(gain, gain * 0.6)
             else:
                 gain = _plus(gain, gain * 0.5)
@@ -853,23 +830,23 @@ def _move_gain(g: GameWorld, ch: char_data) -> int:
         gain = getMaxST(g, ch) // 70  # Neat and fast
     else:
         if _in_regen_room(g, ch):
-            if char_is_mutant(ch):
+            if ch.race is Race.MUTANT:
                 gain = getMaxST(g, ch) // 7
-            if char_is_arlian(ch):
+            if ch.race is Race.ARLIAN:
                 gain = getMaxST(g, ch) // 4
-            if not char_is_mutant(ch):
+            if ch.race is not Race.MUTANT:
                 gain = getMaxST(g, ch) // 6
         elif not has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.REGEN):
-            if char_is_mutant(ch):
+            if ch.race is Race.MUTANT:
                 gain = getMaxST(g, ch) // 9
-            if not char_is_mutant(ch):
+            if ch.race is not Race.MUTANT:
                 gain = getMaxST(g, ch) // 8
             if has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.BEDROOM):
                 gain = _plus(gain, gain * 0.25)
         # Position calculations
         pos = char_get_position(ch)
         sits = char_get_sits(g, ch)
-        arlian = char_is_arlian(ch)
+        arlian = ch.race is Race.ARLIAN
         if pos == POS_STANDING:
             gain = gain + gain // 2 if _standing_hoshijin_bonus(ch) else gain // 4
         elif pos == POS_FIGHTING:
@@ -905,7 +882,7 @@ def _move_gain(g: GameWorld, ch: char_data) -> int:
                 gain += gain // 2
 
     gain = _weather_and_place(g, ch, gain, 2)
-    if char_is_namek(ch):
+    if ch.race is Race.NAMEK:
         gain = _times(gain, 0.5)
     gain = _kanassan_hoshijin_tank(g, ch, gain)
     if has_flag(ch, AffFlag.BLESS):
@@ -978,7 +955,7 @@ def _update_flags(g: GameWorld, ch: char_data) -> None:
         send_to_char(g, ch, "The silk ensnaring your arms disolves enough for you to break it!\r\n")
         set_flag(ch, AffFlag.ENSNARED, False)
 
-    saiyan_blood = char_is_saiyan(ch) or char_is_halfbreed(ch)
+    saiyan_blood = ch.race is Race.SAIYAN or ch.race is Race.HALFBREED
     if saiyan_blood and has_flag(ch, PlayerFlag.TRANS1) and not has_flag(ch, PlayerFlag.FPSSJ):
         char_set_absorbs(ch, char_get_absorbs(ch) + 1)
         if char_get_absorbs(ch) >= 300:
@@ -999,11 +976,11 @@ def _update_flags(g: GameWorld, ch: char_data) -> None:
         if (
             (char_get_racial_pref(ch) == 1 and rand_number(g, 1, 50) >= 40)
             or char_get_racial_pref(ch) != 1
-            or char_is_saiyan(ch)
+            or ch.race is Race.SAIYAN
         ):
             _grow_tail(g, ch)
         _tail_grown(g, ch)
-    if not char_is_npc(ch) and not has_flag(ch, PlayerFlag.TAIL) and (char_is_icer(ch) or char_is_bio(ch)):
+    if not char_is_npc(ch) and not has_flag(ch, PlayerFlag.TAIL) and (ch.race is Race.ICER or ch.race is Race.BIO):
         _grow_tail(g, ch)
         _tail_grown(g, ch)
     if has_flag(ch, AffFlag.MBREAK) and rand_number(g, 1, 3 + sick_fail) == 2:
@@ -1039,9 +1016,9 @@ def _update_flags(g: GameWorld, ch: char_data) -> None:
 
 # Senseis' rooms, for those idled out in the newbie area past level 1
 _SENSEI_ROOMS: tuple[tuple[Callable[[char_data], bool], int], ...] = (
-    (char_is_roshi, 1130), (char_is_kabito, 12098), (char_is_nail, 11683), (char_is_bardock, 2268),
-    (char_is_krane, 13009), (char_is_tapion, 8231), (char_is_piccolo, 1659), (char_is_andsix, 1713),
-    (char_is_dabura, 6486), (char_is_frieza, 4282), (char_is_ginyu, 4289),
+    (Sensei.ROSHI.matches, 1130), (Sensei.KABITO.matches, 12098), (Sensei.NAIL.matches, 11683), (Sensei.BARDOCK.matches, 2268),
+    (Sensei.KRANE.matches, 13009), (Sensei.TAPION.matches, 8231), (Sensei.PICCOLO.matches, 1659), (Sensei.ANDSIX.matches, 1713),
+    (Sensei.DABURA.matches, 6486), (Sensei.FRIEZA.matches, 4282), (Sensei.GINYU.matches, 4289),
 )  # fmt: skip
 
 
@@ -1352,13 +1329,13 @@ def _feel_better(g: GameWorld, i: char_data) -> None:
         set_flag(i, PlayerFlag.HEALT, False)
     elif char_get_position(i) == POS_SLEEPING:
         send_to_char(g, i, "@wYour sleep does you some good.@n\r\n")
-        if not char_is_android(i) and char_get_fighting(g, i) is None:
+        if i.race is not Race.ANDROID and char_get_fighting(g, i) is None:
             restoreLF(i, False)
     elif char_get_position(i) == POS_RESTING:
         send_to_char(g, i, "@wYou feel relaxed and better.@n\r\n")
         if (
             not isFullLF(i)
-            and not char_is_android(i)
+            and i.race is not Race.ANDROID
             and char_get_fighting(g, i) is None
             and char_get_suppression(i) <= 0
             and getCurPL(g, i) != getEffMaxPL(g, i)
@@ -1402,7 +1379,7 @@ def _awake_update(g: GameWorld, i: char_data) -> None:
     change = not char_is_npc(i) and not isFullVitals(i)
     if has_flag(i, PlayerFlag.AURALIGHT):
         _aura_light(g, i)
-    if char_is_mutant(i) and (char_get_genome(i, 0) == 6 or char_get_genome(i, 1) == 6):
+    if i.race is Race.MUTANT and (char_get_genome(i, 0) == 6 or char_get_genome(i, 1) == 6):
         mutant_limb_regen(g, i)
     _sleep_and_kaioken(g, i)
     if has_flag(i, AffFlag.BURNED) and rand_number(g, 1, 5) >= 4:
@@ -1419,7 +1396,7 @@ def _awake_update(g: GameWorld, i: char_data) -> None:
     if (
         room_sect(g, char_get_in_room(i)) == SECT_WATER_NOSWIM
         and char_get_carried_by(g, i) is None
-        and not char_is_kanassan(i)
+        and i.race is not Race.KANASSAN
     ):
         _swim(g, i)
     if (
@@ -1431,7 +1408,7 @@ def _awake_update(g: GameWorld, i: char_data) -> None:
     if not has_o2(i) and has_flag(room_of(g, char_get_in_room(i)), RoomFlag.SPACE):
         _breathe(g, i, True)
     if (not has_flag(i, AffFlag.FLYING) and room_get_geffect(g, char_get_in_room(i)) == 6
-            and not has_flag(i, MobFlag.NOKILL) and not char_is_demon(i)):  # fmt: skip
+            and not has_flag(i, MobFlag.NOKILL) and i.race is not Race.DEMON):  # fmt: skip
         _lava_burns(g, i)
     if change and not has_flag(i, AffFlag.POISON):
         _feel_better(g, i)

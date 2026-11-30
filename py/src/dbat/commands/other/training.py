@@ -136,25 +136,11 @@ from dbat.entities.accessors import (
 from dbat.entities.character_utils import (
     char_get_bank_interest,
     char_get_carrying,
-    char_get_class,
     char_get_level,
     char_get_name,
     char_get_skill,
     char_in_arena,
-    char_is_android,
-    char_is_arlian,
-    char_is_bardock,
-    char_is_bio,
-    char_is_demon,
-    char_is_halfbreed,
-    char_is_human,
-    char_is_kanassan,
-    char_is_majin,
-    char_is_namek,
     char_is_npc,
-    char_is_piccolo,
-    char_is_saiyan,
-    char_is_truffle,
     char_moon_ok,
     char_sensei_name,
     decCurKI,
@@ -208,6 +194,8 @@ from dbat.entities.room_utils import (
     room_set_geffect,
 )
 from dbat.net.messages import act, act_msgs, act_target, act_triple
+from dbat.races import Race
+from dbat.senseis import Sensei
 from dbat.structs import GameWorld, char_data, id_list, obj_vnum, player_special_data, room_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.fight import group_bonus, set_fighting
@@ -294,10 +282,10 @@ _STATS = (
 
 # Some races need more (or less) training for some stats: shares of the usual, in _STATS' order
 _RACE_SHARES: tuple[tuple[Callable[[char_data], bool], tuple[float, ...]], ...] = (
-    (char_is_human, (1, 1, 1, 0.75, 0.75, 1)),
-    (char_is_kanassan, (1, 1, 1, 0.4, 0.4, 0.4)),
-    (char_is_halfbreed, (0.75, 1, 1, 0.75, 1, 1)),
-    (char_is_truffle, (1.5, 1, 1.5, 1, 1, 1)),
+    (Race.HUMAN.matches, (1, 1, 1, 0.75, 0.75, 1)),
+    (Race.KANASSAN.matches, (1, 1, 1, 0.4, 0.4, 0.4)),
+    (Race.HALFBREED.matches, (0.75, 1, 1, 0.75, 1, 1)),
+    (Race.TRUFFLE.matches, (1.5, 1, 1.5, 1, 1, 1)),
 )
 
 
@@ -381,7 +369,7 @@ def do_train(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if _in_rooms(ch, 6100, 6135):
         total = int(total + total * 0.15)
 
-    sensei = char_get_in_room(ch) == sensei_location_id(char_get_class(ch))
+    sensei = char_get_in_room(ch) == sensei_location_id(ch.sensei)
     if sensei:
         if not (char_get_gold(ch) >= 8 and char_get_practice_points(g, ch) >= 1):
             send_to_char(g, ch, "It costs 8 Zenni and 1 PS to train with your sensei.\r\n")
@@ -471,7 +459,11 @@ def do_train(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         stat.set_progress(specials, stat.progress(specials) - needed)
         send_to_char(g, ch, "You feel your {} improve!@n\r\n", stat.name)
         stat.set(ch, stat.get(ch) + 1)
-        if char_is_piccolo(ch) and char_is_namek(ch) and level_exp(ch, char_get_level(ch) + 1) - char_get_exp(ch) > 0:
+        if (
+            ch.sensei is Sensei.PICCOLO
+            and ch.race is Race.NAMEK
+            and level_exp(ch, char_get_level(ch) + 1) - char_get_exp(ch) > 0
+        ):
             char_set_exp(ch, int(char_get_exp(ch) + (level_exp(ch, char_get_level(ch) + 1) * 0.25)))
             send_to_char(g, ch, "You gained quite a bit of experience from that!\r\n")
         save_char(g, ch)
@@ -500,11 +492,11 @@ def do_potential(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
         refusal = "You have no potential releases to perform.\r\n"
     elif has_flag(vict, PlayerFlag.PR):
         refusal = "Their potential has already been released\r\n"
-    elif char_is_android(vict):
+    elif vict.race is Race.ANDROID:
         refusal = "They are a machine and have no potential to release.\r\n"
     elif char_get_majinize(vict) > 0:
         refusal = "They are already majinized and have no potential to release.\r\n"
-    elif char_is_majin(vict):
+    elif vict.race is Race.MAJIN:
         refusal = "They have no potential to release...\r\n"
     if refusal:
         send_to_char(g, ch, refusal)
@@ -512,7 +504,7 @@ def do_potential(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
     boost = char_get_skill(ch, SKILL_POTENTIAL) // 2
     set_flag(vict, PlayerFlag.PR, True)
     gainBasePL(vict, getBasePL(vict) // 100 * boost, False)
-    if char_is_halfbreed(vict):
+    if vict.race is Race.HALFBREED:
         gainBaseKI(vict, getBaseKI(vict) // 100 * boost, False)
         gainBaseST(vict, getBaseST(vict) // 100 * boost, False)
     reveal_hiding(g, ch, 0)
@@ -543,7 +535,7 @@ _HEAVY_GRAVITY = {300: 1000000, 400: 2000000, 500: 7500000, 1000: 15000000, 5000
 def _exercise_cost(ch: char_data, gravity: int, weight: int = 0) -> int:
     """What exercising costs in this gravity, with this weight lifted (by the mind)."""
     cost = 1
-    if not char_is_bardock(ch) or gravity != 10:
+    if ch.sensei is not Sensei.BARDOCK or gravity != 10:
         cost = cost + gravity * ((gravity * 2) + char_get_level(ch))
     else:
         cost = cost + gravity * char_get_level(ch)
@@ -695,7 +687,7 @@ def _exercise_wait(ch: char_data, gravity: int) -> None:
 
 def _gains_nothing(ch: char_data) -> bool:
     """The races that exercise for nothing"""
-    return char_is_android(ch) or char_is_bio(ch) or char_is_majin(ch) or char_is_arlian(ch)
+    return ch.race is Race.ANDROID or ch.race is Race.BIO or ch.race is Race.MAJIN or ch.race is Race.ARLIAN
 
 
 def _fit_to_exercise(g: GameWorld, ch: char_data, cost: int, limb: int, what: str) -> bool:
@@ -749,7 +741,7 @@ def do_situp(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         bonus = 0
     bonus = _place_bonus(g, ch, bonus, 0)  # quirk: 0, so a workout room never lifts the least
     bonus += char_get_level(ch) // 20
-    if char_is_namek(ch):
+    if ch.race is Race.NAMEK:
         bonus -= bonus // 4
     if char_get_bonuses(ch, BONUS_HARDWORKER):
         bonus = int(bonus + bonus * 0.5)
@@ -787,14 +779,14 @@ def do_pushup(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
         bonus = 0
     bonus = _place_bonus(g, ch, bonus, 1)
     bonus += char_get_level(ch) // 20
-    if char_is_namek(ch):
+    if ch.race is Race.NAMEK:
         bonus -= bonus // 4
     if char_get_bonuses(ch, BONUS_HARDWORKER):
         bonus = int(bonus + bonus * 0.5)
     if char_get_bonuses(ch, BONUS_LONER):
         bonus = int(bonus + bonus * 0.1)
     send_to_char(g, ch, "You feel slightly stronger @D[@G+{}@D]@n.\r\n", add_commas(bonus))
-    if char_is_human(ch):
+    if ch.race is Race.HUMAN:
         bonus = int(bonus * 0.8)  # quirk: after they're told
     gainBasePL(ch, bonus, True)
     _exercise_wait(ch, gravity)
@@ -803,7 +795,7 @@ def do_pushup(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 
 def _expand_mind(g: GameWorld, ch: char_data) -> None:
     """meditate expand: another skill slot, for practices"""
-    slot_cost = 7000 if char_is_saiyan(ch) else 3500
+    slot_cost = 7000 if ch.race is Race.SAIYAN else 3500
 
     if char_get_practice_points(g, ch) < slot_cost:
         send_to_char(
@@ -960,13 +952,13 @@ def do_meditate(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
     if is_soft_cap(ch, 1, 1.0):
         bonus = 0
     bonus = _place_bonus(g, ch, bonus, 1)
-    if bonus != 1 and char_is_demon(ch) and rand_number(g, 1, 100) >= 80:
+    if bonus != 1 and ch.race is Race.DEMON and rand_number(g, 1, 100) >= 80:
         send_to_char(
             g, ch, "Your spirit magnifies the strength of your body! @D[@G+{}@D]@n\r\n", add_commas(bonus // 2)
         )
         gainBasePL(ch, bonus // 2, False)
     bonus += char_get_level(ch) // 20
-    if char_is_namek(ch):
+    if ch.race is Race.NAMEK:
         bonus += bonus // 2
     if char_get_bonuses(ch, BONUS_LONER):
         bonus = int(bonus + bonus * 0.1)
@@ -1083,7 +1075,7 @@ def _npc_absorb(g: GameWorld, ch: char_data) -> None:
     """A switched-into NPC's absorbing."""
     _absorbing_moved_off(g, ch)
     drained = char_get_absorbing(g, ch)
-    if char_is_android(ch) and drained is not None and rand_number(g, 1, 10) >= 7:
+    if ch.race is Race.ANDROID and drained is not None and rand_number(g, 1, 10) >= 7:
         drain1 = int(getMaxKI(g, ch) * 0.01)
         drain2 = int(getMaxST(g, ch) * 0.01)
         if getCurST(g, drained) - drain2 < 0:
@@ -1114,7 +1106,7 @@ _GOOP_STAGES: dict[int, tuple[str, str | None, str, str | None]] = {
 
 
 def _goop_regenerated(g: GameWorld, ch: char_data) -> None:
-    if char_is_bio(ch):
+    if ch.race is Race.BIO:
         restoreHealth(ch, True)
         act(
             g,
@@ -1134,7 +1126,7 @@ def _goop_regenerated(g: GameWorld, ch: char_data) -> None:
             None,
             act_target(act_to.room),
         )
-    elif char_is_saiyan(ch):  # Zenkai Boost
+    elif ch.race is Race.SAIYAN:  # Zenkai Boost
         setCurHealthPercent(g, ch, 0.5)
         if getCurKIPercent(g, ch) < 0.25:  # if less than 25%, restore up to 25%
             setCurKIPercent(g, ch, 0.25)
@@ -1203,7 +1195,7 @@ def _goop(g: GameWorld, ch: char_data) -> None:
     stage = _GOOP_STAGES.get(char_get_gooptime(ch)) if goop else None
     if stage is not None:
         bio_ch, bio_room, other_ch, other_room = stage
-        to_ch, to_room = (bio_ch, bio_room) if char_is_bio(ch) else (other_ch, other_room)
+        to_ch, to_room = (bio_ch, bio_room) if ch.race is Race.BIO else (other_ch, other_room)
         act(g, to_ch, True, ch, None, None, act_target(act_to.actor))
         if to_room is not None:
             act(g, to_room, True, ch, None, None, act_target(act_to.room))
@@ -1298,7 +1290,7 @@ def _player_tick(g: GameWorld, ch: char_data, cash: bool) -> None:
     check_eq(g, ch)
     _lava(g, ch)
     _absorbing_moved_off(g, ch)
-    if char_is_android(ch):
+    if ch.race is Race.ANDROID:
         _absorb(g, ch)
     vict = char_get_blocks(g, ch)
     if vict is not None and char_get_in_room(vict) != char_get_in_room(ch):

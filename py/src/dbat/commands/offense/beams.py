@@ -30,7 +30,6 @@ from dbat.entities.character_utils import (
     char_get_skills_base,
     char_get_skills_perf,
     char_is_npc,
-    char_is_piccolo,
     decCurKI,
     decCurST,
     getCurPL,
@@ -41,6 +40,7 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.flags import has_flag
 from dbat.net.messages import act, act_msgs, act_target
+from dbat.senseis import Sensei
 from dbat.structs import GameWorld, char_data
 from dbat.systems.combat import hurt
 from dbat.util.asserts import nn
@@ -86,7 +86,7 @@ def dodonpa_wait(s: ki_shot, how: ki_outcome) -> None:
 def masenko_bonus(s: ki_shot) -> None:
     if char_get_skill(s.ch, SKILL_MASENKO) >= 100:
         s.dmg = int(s.dmg + s.dmg * 0.08)
-    if char_is_piccolo(s.ch):
+    if s.ch.sensei is Sensei.PICCOLO:
         if char_get_skills_base(s.ch, SKILL_STYLE) >= 100:
             s.dmg = int(s.dmg + (getMaxKI(s.g, s.ch) * 0.08))
         elif char_get_skills_base(s.ch, SKILL_STYLE) >= 60:

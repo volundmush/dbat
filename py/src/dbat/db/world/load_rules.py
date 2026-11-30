@@ -9,7 +9,6 @@ from dbat.consts import (
     ITEM_HATCH,
     ITEM_PORTAL,
     ITEM_WEAPON,
-    NUM_CLASSES,
     VAL_DOOR_DCHIDE,
     VAL_DOOR_DCLOCK,
     WEAPON_TYPE_AXE,
@@ -30,8 +29,9 @@ from dbat.consts import (
     MobFlag,
     RoomFlag,
 )
-from dbat.entities.character_utils import char_get_class, char_is_human
 from dbat.entities.flags import set_flag
+from dbat.races import Race
+from dbat.senseis import Sensei
 from dbat.structs import char_data, extra_descr_data, obj_data, room_data
 from dbat.util.ctype import to_lower
 from dbat.util.log import mud_log
@@ -46,7 +46,8 @@ __all__ = [
     "gravity_by_flags",
     "gravity_by_vnum",
     "infravision_unless_human",
-    "mob_class_in_range",
+    "mob_race",
+    "mob_sensei",
     "not_dead_yet_cleared",
     "object_charm_cleared",
     "portal_and_hatch_dcs",
@@ -95,16 +96,27 @@ def article_in_lowercase(text: str) -> str:
     return text
 
 
-def mob_class_in_range(mob: char_data, vnum: mob_vnum) -> None:
-    """A mob's class is one there is, or a commoner's."""
-    if char_get_class(mob) < 0 or char_get_class(mob) >= NUM_CLASSES:
-        mud_log("SYSERR: Invalid class {:d} for mob #{:d}", char_get_class(mob), vnum)
-        mob.chclass = 28  # a commoner
+def mob_sensei(n: int, vnum: mob_vnum) -> Sensei:
+    """A mob's sensei by their number: one there is, or a commoner (logged)."""
+    sensei = Sensei.by_id(n)
+    if sensei is None:
+        mud_log("SYSERR: Invalid class {:d} for mob #{:d}", n, vnum)
+        return Sensei.COMMONER
+    return sensei
+
+
+def mob_race(n: int, vnum: mob_vnum) -> Race:
+    """A mob's race by its number: one there is, or a human (logged)."""
+    race = Race.by_id(n)
+    if race is None:
+        mud_log("SYSERR: Invalid race {:d} for mob #{:d}", n, vnum)
+        return Race.HUMAN
+    return race
 
 
 def infravision_unless_human(mob: char_data) -> None:
     """Every mob but a human sees in the dark."""
-    if not char_is_human(mob) and AffFlag.INFRAVISION not in mob.affected_by:
+    if mob.race is not Race.HUMAN and AffFlag.INFRAVISION not in mob.affected_by:
         set_flag(mob, AffFlag.INFRAVISION, True)
 
 

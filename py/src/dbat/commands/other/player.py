@@ -121,7 +121,6 @@ from dbat.entities.character_utils import (
     char_get_skill,
     char_get_title,
     char_get_user,
-    char_is_halfbreed,
     char_is_npc,
     char_race_abbr,
     char_set_skills_base,
@@ -147,6 +146,7 @@ from dbat.io.reader import line_cursor, text_reader
 from dbat.io.writer import append_file
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.net.output import write_to_output
+from dbat.races import Race
 from dbat.structs import GameWorld, char_data, room_vnum
 from dbat.systems.fight import die
 from dbat.systems.guild import list_skills, slot_count
@@ -616,7 +616,7 @@ def do_display(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
             if flag is None:
                 send_to_char(g, ch, "Usage: prompt { P | K | T | S | F | H | G | L | all/on | none/off }\r\n")
                 return
-            if flag == PrefFlag.FURY and not char_is_halfbreed(ch):
+            if flag == PrefFlag.FURY and ch.race is not Race.HALFBREED:
                 send_to_char(g, ch, "Only halfbreeds use fury.\r\n")
             toggle_flag(ch, flag)
     send_to_char(g, ch, g.config_info.play.OK)

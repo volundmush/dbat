@@ -24,7 +24,6 @@ from dbat.consts import (
     BONUS_THICKSKIN,
     BONUS_THINSKIN,
     BONUS_WALL,
-    CLASS_NPC_COMMONER,
     DRUNK,
     DTYPE_HALF,
     DTYPE_HEAD,
@@ -225,7 +224,6 @@ from dbat.entities.character_utils import (
     assign_affect,
     can_kill,
     char_get_carrying,
-    char_get_class,
     char_get_level,
     char_get_name,
     char_get_skill,
@@ -234,27 +232,8 @@ from dbat.entities.character_utils import (
     char_get_suppressed,
     char_has_arms,
     char_in_arena,
-    char_is_android,
-    char_is_andsix,
-    char_is_arlian,
-    char_is_bio,
-    char_is_dabura,
-    char_is_demon,
-    char_is_frieza,
-    char_is_halfbreed,
-    char_is_human,
     char_is_humanoid,
-    char_is_icer,
-    char_is_jinto,
-    char_is_kai,
-    char_is_konatsu,
-    char_is_krane,
-    char_is_majin,
-    char_is_mutant,
-    char_is_namek,
     char_is_npc,
-    char_is_roshi,
-    char_is_saiyan,
     char_set_suppressed,
     cureStatusKnockedOut,
     decCurHealth,
@@ -310,6 +289,8 @@ from dbat.entities.room_utils import (
     room_set_geffect,
     room_sunken,
 )
+from dbat.races import Race
+from dbat.senseis import Sensei
 from dbat.structs import GameWorld, char_data, obj_data, obj_vnum, room_vnum
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -572,9 +553,9 @@ def handle_multihit(g: GameWorld, ch: char_data, vict: char_data) -> None:
         ch.throws = 0
 
     # Racial bonuses
-    if char_is_konatsu(ch):
+    if ch.race is Race.KONATSU:
         perc = int(perc * 1.5)
-    if char_is_bio(ch) and (char_get_genome(ch, 0) == 8 or char_get_genome(ch, 1) == 8):
+    if ch.race is Race.BIO and (char_get_genome(ch, 0) == 8 or char_get_genome(ch, 1) == 8):
         perc = int(perc * 1.4)
 
     if char_is_npc(ch):
@@ -1269,7 +1250,7 @@ def roll_hitloc(g: GameWorld, ch: char_data, vict: char_data, skill: int) -> int
         else:
             skill = rand_number(g, char_get_level(ch), 100)
 
-    if char_is_dabura(ch) and not char_is_npc(ch):
+    if ch.sensei is Sensei.DABURA and not char_is_npc(ch):
         if char_get_skills_base(ch, SKILL_STYLE) >= 75:
             critmax -= 200
 
@@ -1641,7 +1622,7 @@ def huge_update(g: GameWorld) -> None:
                             dge = handle_dodge(g, vict)
                             if (
                                 (
-                                    (not char_is_npc(vict) and char_is_icer(vict) and rand_number(g, 1, 30) >= 28)
+                                    (not char_is_npc(vict) and vict.race is Race.ICER and rand_number(g, 1, 30) >= 28)
                                     or has_flag(vict, AffFlag.ZANZOKEN)
                                 )
                                 and (getCurST(g, vict)) >= 1
@@ -1799,7 +1780,7 @@ def huge_update(g: GameWorld) -> None:
                         dge = handle_dodge(g, vict)
                         if (
                             (
-                                (not char_is_npc(vict) and char_is_icer(vict) and rand_number(g, 1, 30) >= 28)
+                                (not char_is_npc(vict) and vict.race is Race.ICER and rand_number(g, 1, 30) >= 28)
                                 or has_flag(vict, AffFlag.ZANZOKEN)
                             )
                             and (getCurST(g, vict)) >= 1
@@ -1946,7 +1927,7 @@ def huge_update(g: GameWorld) -> None:
                             dge = handle_dodge(g, vict)
                             if (
                                 (
-                                    (not char_is_npc(vict) and char_is_icer(vict) and rand_number(g, 1, 30) >= 28)
+                                    (not char_is_npc(vict) and vict.race is Race.ICER and rand_number(g, 1, 30) >= 28)
                                     or has_flag(vict, AffFlag.ZANZOKEN)
                                 )
                                 and (getCurST(g, vict)) >= 1
@@ -2103,7 +2084,7 @@ def huge_update(g: GameWorld) -> None:
                         dge = handle_dodge(g, vict)
                         if (
                             (
-                                (not char_is_npc(vict) and char_is_icer(vict) and rand_number(g, 1, 30) >= 28)
+                                (not char_is_npc(vict) and vict.race is Race.ICER and rand_number(g, 1, 30) >= 28)
                                 or has_flag(vict, AffFlag.ZANZOKEN)
                             )
                             and (getCurST(g, vict)) >= 1
@@ -2368,7 +2349,9 @@ def homing_update(g: GameWorld) -> None:
                         hurt(g, 0, 0, ch, vict, None, dmg, 1)
                     elif obj_get_vnum(g, k) == obj_vnum(84):
                         dmg = obj_get_kicharge(k)
-                        if dmg > getEffMaxPL(g, vict) // 5 and (not char_is_majin(vict) and not char_is_bio(vict)):
+                        if dmg > getEffMaxPL(g, vict) // 5 and (
+                            vict.race is not Race.MAJIN and vict.race is not Race.BIO
+                        ):
                             act(
                                 g,
                                 "@R$N@r is cut in half by the attack!@n",
@@ -2405,7 +2388,7 @@ def homing_update(g: GameWorld) -> None:
                                 _do("do_get", g, ch, "all.zenni corpse")
                             if not char_is_npc(ch) and (ch != vict) and has_flag(ch, PrefFlag.AUTOLOOT):
                                 _do("do_get", g, ch, "all corpse")
-                        elif dmg > getEffMaxPL(g, vict) // 5 and (char_is_majin(vict) or char_is_bio(vict)):
+                        elif dmg > getEffMaxPL(g, vict) // 5 and (vict.race is Race.MAJIN or vict.race is Race.BIO):
                             if (
                                 char_get_skill(vict, SKILL_REGENERATE) > rand_number(g, 1, 101)
                                 and (getCurKI(g, vict)) >= getMaxKI(g, vict) // 40
@@ -2439,7 +2422,7 @@ def homing_update(g: GameWorld) -> None:
                                 )
                                 decCurKI(g, vict, getMaxKI(g, vict) // 40, 0)
                                 hurt(g, 0, 0, ch, vict, None, dmg, 1)
-                            elif dmg > getEffMaxPL(g, vict) // 5 and (char_is_majin(vict) or char_is_bio(vict)):
+                            elif dmg > getEffMaxPL(g, vict) // 5 and (vict.race is Race.MAJIN or vict.race is Race.BIO):
                                 if (
                                     char_get_skill(vict, SKILL_REGENERATE) > rand_number(g, 1, 101)
                                     and (getCurKI(g, vict)) >= getMaxKI(g, vict) // 40
@@ -2610,7 +2593,7 @@ def _handle_block(g: GameWorld, ch: char_data) -> int:
         if not char_get_skill(ch, SKILL_BLOCK):
             return 0
         num = char_get_skill(ch, SKILL_BLOCK)
-        if char_is_mutant(ch) and (char_get_genome(ch, 0) == 3 or char_get_genome(ch, 1) == 3):
+        if ch.race is Race.MUTANT and (char_get_genome(ch, 0) == 3 or char_get_genome(ch, 1) == 3):
             num += 10
         return num + _style_bonus(ch)
     if not char_is_humanoid(ch):  # Animal/monster types
@@ -2630,7 +2613,7 @@ def handle_dodge(g: GameWorld, ch: char_data) -> int:
         if not char_get_skill(ch, SKILL_DODGE):
             return 0
         num = char_get_skill(ch, SKILL_DODGE)
-        if char_is_mutant(ch) and (char_get_genome(ch, 0) == 3 or char_get_genome(ch, 1) == 3):
+        if ch.race is Race.MUTANT and (char_get_genome(ch, 0) == 3 or char_get_genome(ch, 1) == 3):
             num += 10
         num += _style_bonus(ch)
         survival = char_get_skills_base(ch, SKILL_SURVIVAL)
@@ -2981,7 +2964,7 @@ def dodge_ki(g: GameWorld, ch: char_data, vict: char_data, type_: int, type2: in
             act(g, "@RIt fails to follow after @r$N@R!@n", True, ch, None, vict, act_target(act_to.actor))
             act(g, "@RIt fails to follow after YOU!@n", True, ch, None, vict, act_target(act_to.vict))
             act(g, "@RIt fails to follow after @r$N@R!@n", True, ch, None, vict, act_target(act_to.notvict))
-    if type_ == 2 and (skill2 != 481 or char_is_frieza(ch)):
+    if type_ == 2 and (skill2 != 481 or ch.sensei is Sensei.FRIEZA):
         if skill2 == 481:
             chance = rand_number(g, 25, 50)
             prob = axion_dice(g, 0)
@@ -3023,7 +3006,7 @@ def _damtype_unarmed_infuse(ch: char_data, dam: int) -> int:
     if has_flag(ch, AffFlag.INFUSE):
         half = char_get_skill(ch, SKILL_INFUSE) // 2
         dam += dam // 100 * half
-        if char_is_jinto(ch):
+        if ch.sensei is Sensei.JINTO:
             style = char_get_skills_base(ch, SKILL_STYLE)
             if style >= 100:
                 dam = int(dam + ((dam * 0.01) * half) * 0.5)
@@ -3037,7 +3020,7 @@ def _damtype_unarmed_infuse(ch: char_data, dam: int) -> int:
 def _damtype_unarmed_hasshuken(ch: char_data, dam: int) -> int:
     if has_flag(ch, AffFlag.HASS):
         dam *= 2
-        if char_is_krane(ch):
+        if ch.sensei is Sensei.KRANE:
             skill = char_get_skill(ch, SKILL_HASSHUKEN)
             if skill >= 100:
                 dam = int(dam + dam * 0.3)
@@ -3070,11 +3053,11 @@ def _damtype_focus(ch: char_data, dam: int, focus: int, divby: int) -> int:
 
 def _damtype_unarmed(ch: char_data, skill: int, dam: int) -> int:
     # General Arlian bonus.
-    if char_is_arlian(ch):
+    if ch.race is Race.ARLIAN:
         dam = int(dam + dam * 0.2)
 
     # Sixteen's Iron Hand Bonus.
-    if char_is_andsix(ch) and char_get_skills_base(ch, SKILL_STYLE) >= 75:
+    if ch.sensei is Sensei.ANDSIX and char_get_skills_base(ch, SKILL_STYLE) >= 75:
         dam = int(dam + dam * 0.1)
 
     # Brawler bonus
@@ -3084,12 +3067,12 @@ def _damtype_unarmed(ch: char_data, skill: int, dam: int) -> int:
     if skill == 0:  # Punch.
         dam = _damtype_unarmed_hasshuken_or_infuse(ch, dam)
         # Kame Arts bonus.
-        if char_is_roshi(ch) and char_get_skills_base(ch, SKILL_STYLE) >= 75:
+        if ch.sensei is Sensei.ROSHI and char_get_skills_base(ch, SKILL_STYLE) >= 75:
             dam = int(dam + dam * 0.2)
     elif skill == 1:  # Kick
         dam = _damtype_unarmed_infuse(ch, dam)
         # Crane Arts
-        if char_is_krane(ch) and char_get_skills_base(ch, SKILL_STYLE) >= 75:
+        if ch.sensei is Sensei.KRANE and char_get_skills_base(ch, SKILL_STYLE) >= 75:
             dam = int(dam + dam * 0.2)
     elif skill in (2, 5):  # Elbow, Uppercut
         dam = _damtype_unarmed_hasshuken_or_infuse(ch, dam)
@@ -3100,7 +3083,7 @@ def _damtype_unarmed(ch: char_data, skill: int, dam: int) -> int:
 
 
 def _damtype_human_grandmaster(ch: char_data, skill: int, dam: int) -> int:
-    if char_is_human(ch):
+    if ch.race is Race.HUMAN:
         mult = {101: 1.1, 102: 1.2, 103: 1.3}.get(skill)
         if mult is not None:
             dam = int(dam * mult)
@@ -3113,20 +3096,22 @@ def _damtype_race_ki(is_race: bool, dam: int, bon: int) -> int:
 
 
 def _damtype_human_ki(ch: char_data, dam: int, bon: int) -> int:
-    return _damtype_race_ki(char_is_human(ch), dam, bon)
+    return _damtype_race_ki(ch.race is Race.HUMAN, dam, bon)
 
 
 def _damtype_saiyan_ki(ch: char_data, dam: int, bon: int) -> int:
-    return _damtype_race_ki(char_is_saiyan(ch), dam, bon)
+    return _damtype_race_ki(ch.race is Race.SAIYAN, dam, bon)
 
 
 def _damtype_kai_ki(ch: char_data, dam: int, bon: int) -> int:
-    return _damtype_race_ki(char_is_kai(ch), dam, bon)
+    return _damtype_race_ki(ch.race is Race.KAI, dam, bon)
 
 
 def _damtype_icer_ki(ch: char_data, dam: int, bon: int) -> int:
     return _damtype_race_ki(
-        char_is_icer(ch) or (char_is_bio(ch) and (char_get_genome(ch, 0) == 4 or char_get_genome(ch, 1) == 4)), dam, bon
+        ch.race is Race.ICER or (ch.race is Race.BIO and (char_get_genome(ch, 0) == 4 or char_get_genome(ch, 1) == 4)),
+        dam,
+        bon,
     )
 
 
@@ -3321,7 +3306,7 @@ def damtype(g: GameWorld, ch: char_data, type_: int, skill: int, percent: float)
         elif mobperc <= 29:
             dam = int(dam * 0.60)
 
-        if ch.chclass != CLASS_NPC_COMMONER:
+        if ch.sensei != Sensei.COMMONER:
             dam = int(dam + dam * 0.3)
 
     if ch.kaioken > 0:
@@ -3388,9 +3373,9 @@ def hurt(
     beforered = dmg
     dead = False
     if type_ <= 0:
-        if char_is_saiyan(ch) and has_flag(ch, PlayerFlag.STAIL):
+        if ch.race is Race.SAIYAN and has_flag(ch, PlayerFlag.STAIL):
             dmg = int(dmg + dmg * 0.15)
-        if char_is_namek(ch) and not char_get_equipment(ch, WEAR_HEAD):
+        if ch.race is Race.NAMEK and not char_get_equipment(ch, WEAR_HEAD):
             dmg = int(dmg + dmg * 0.25)
         if group_bonus(g, ch, 2) == 4:
             dmg = int(dmg + dmg * 0.1)
@@ -3442,7 +3427,7 @@ def hurt(
             return
         if char_get_kaioken(ch) > 0:
             dmg += dmg // 100 * (char_get_kaioken(ch) * 2)
-        if char_is_mutant(vict) and (char_get_genome(vict, 0) == 8 or char_get_genome(vict, 1) == 8) and type_ == 0:
+        if vict.race is Race.MUTANT and (char_get_genome(vict, 0) == 8 or char_get_genome(vict, 1) == 8) and type_ == 0:
             drain = int(dmg * 0.1)
             dmg -= drain
             decCurST(g, ch, drain, 1)
@@ -3625,15 +3610,15 @@ def hurt(
                 dmg = int(dmg + dmg * 0.10)
         if has_flag(vict, PlayerFlag.FURY):
             dmg = int(dmg - dmg * 0.1)
-        if char_is_mutant(vict):
+        if vict.race is Race.MUTANT:
             if type_ <= 0:
                 dmg = int(dmg - dmg * 0.3)
             else:
                 dmg = int(dmg - dmg * 0.25)
-        if char_is_majin(vict):
+        if vict.race is Race.MAJIN:
             if type_ <= 0:
                 dmg = int(dmg - dmg * 0.5)
-        if char_is_kai(vict):
+        if vict.race is Race.KAI:
             dmg = int(dmg + dmg * 0.15)
         if char_get_grappling(g, ch) == vict and char_get_grap(ch) == 3:
             dmg += dmg // 100 * 20
@@ -4047,7 +4032,7 @@ def hurt(
                 stop_fighting(g, ch)
             char_set_position(vict, POS_SITTING)
             char_from_room(g, vict)
-            char_to_room(g, vict, sensei_start_room(char_get_class(vict)))
+            char_to_room(g, vict, sensei_start_room(vict.sensei))
             return
         if char_get_grappling(g, vict) and char_get_grappling(g, vict) != ch and type_ == 1:
             act(
@@ -4164,7 +4149,7 @@ def hurt(
                             act_target(act_to.vict),
                         )
                         incCurHealth(g, ch, healhp, True)
-                    if char_is_mutant(ch) and (char_get_genome(ch, 0) == 10 or char_get_genome(ch, 1) == 10):
+                    if ch.race is Race.MUTANT and (char_get_genome(ch, 0) == 10 or char_get_genome(ch, 1) == 10):
                         incCurKI(g, ch, int(dmg * 0.05), True)
                     if not is_sparring(ch) and char_is_npc(vict):
                         if type_ == 0 and rand_number(g, 1, 100) >= 97:
@@ -4211,7 +4196,7 @@ def hurt(
                     group_gain(g, ch, vict)
                 else:
                     solo_gain(g, ch, vict)
-                if char_is_demon(ch) and type_ == 1:
+                if ch.race is Race.DEMON and type_ == 1:
                     set_flag(vict, AffFlag.ASHED, True)
                 die(g, vict, ch)
                 dead = True
@@ -4226,13 +4211,13 @@ def hurt(
                 if type_ == 0 and getCurPL(g, ch) >= getEffMaxPL(g, ch) * 0.5:
                     raise_ = int((getMaxKI(g, ch) * 0.005) + 1)
                     incCurKI(g, ch, raise_, True)
-                if char_is_mutant(ch) and (char_get_genome(ch, 0) == 10 or char_get_genome(ch, 1) == 10):
+                if ch.race is Race.MUTANT and (char_get_genome(ch, 0) == 10 or char_get_genome(ch, 1) == 10):
                     incCurKI(g, ch, int(dmg * 0.05), True)
                 send_to_char(g, ch, "@D[@GDamage@W: @R{}@D]@n", add_commas(dmg))
                 send_to_char(g, vict, "@D[@rDamage@W: @R{}@D]@n\r\n", add_commas(dmg))
                 if char_get_equipment(ch, WEAR_EYE) and vict and not has_flag(ch, PrefFlag.NODEC):
                     if (
-                        char_is_android(vict)
+                        vict.race is Race.ANDROID
                         or (
                             has_flag(nn(char_get_equipment(ch, WEAR_EYE)), ExtraFlag.BSCOUTER)
                             and getCurPL(g, vict) >= 150000
@@ -4257,7 +4242,7 @@ def hurt(
                     send_to_char(g, vict, "@D[@rDamage@W: @BPitiful...@D]@n\r\n")
                     if char_get_equipment(ch, WEAR_EYE) and vict and not has_flag(ch, PrefFlag.NODEC):
                         if (
-                            char_is_android(vict)
+                            vict.race is Race.ANDROID
                             or (
                                 has_flag(nn(char_get_equipment(ch, WEAR_EYE)), ExtraFlag.BSCOUTER)
                                 and getCurPL(g, vict) >= 150000
@@ -4282,7 +4267,7 @@ def hurt(
                     send_to_char(g, vict, "@D[Suppression@W: @G{}@D]@n\r\n", add_commas(char_get_suppressed(vict)))
                     if char_get_equipment(ch, WEAR_EYE) and vict and not has_flag(ch, PrefFlag.NODEC):
                         if (
-                            char_is_android(vict)
+                            vict.race is Race.ANDROID
                             or (
                                 has_flag(nn(char_get_equipment(ch, WEAR_EYE)), ExtraFlag.BSCOUTER)
                                 and getCurPL(g, vict) >= 150000
@@ -4307,7 +4292,7 @@ def hurt(
                     send_to_char(g, vict, "@D[Suppression@W: @G{}@D]@n\r\n", add_commas(char_get_suppressed(vict)))
                     if char_get_equipment(ch, WEAR_EYE) and vict:
                         if (
-                            (char_is_android(vict) and not has_flag(ch, PrefFlag.NODEC))
+                            (vict.race is Race.ANDROID and not has_flag(ch, PrefFlag.NODEC))
                             or (
                                 has_flag(nn(char_get_equipment(ch, WEAR_EYE)), ExtraFlag.BSCOUTER)
                                 and getCurPL(g, vict) >= 150000
@@ -4330,7 +4315,7 @@ def hurt(
             improve_skill(g, ch, SKILL_FOCUS, 1)
         if (
             not is_sparring(ch)
-            and char_is_halfbreed(vict)
+            and vict.race is Race.HALFBREED
             and char_get_fury(vict) < 100
             and not has_flag(vict, PlayerFlag.FURY)
         ):
@@ -4339,13 +4324,16 @@ def hurt(
         if is_sparring(ch) and is_sparring(vict) and char_get_lastattack(ch) != -1:
             _spar_gain(g, ch, vict, type_, dmg)
         if (
-            (char_is_saiyan(ch) or (char_is_bio(ch) and (char_get_genome(ch, 0) == 2 or char_get_genome(ch, 1) == 2)))
+            (
+                ch.race is Race.SAIYAN
+                or (ch.race is Race.BIO and (char_get_genome(ch, 0) == 2 or char_get_genome(ch, 1) == 2))
+            )
             and not char_is_npc(ch)
             and ((is_sparring(ch) and is_sparring(vict)) or (not is_sparring(ch) and not is_sparring(vict)))
         ):
             if char_get_position(ch) != POS_RESTING and char_get_position(vict) != POS_RESTING and dmg > 1:
                 _saiyan_gain(g, ch, vict)
-        if char_is_arlian(vict) and not dead and not is_sparring(vict) and not is_sparring(ch):
+        if vict.race is Race.ARLIAN and not dead and not is_sparring(vict) and not is_sparring(ch):
             handle_evolution(g, vict, dmg)
         if dead:
             corp = ""
@@ -4520,7 +4508,7 @@ def handle_parry(g: GameWorld, ch: char_data) -> int:
     if has_flag(ch, PrefFlag.NOPARRY):
         return -2
     num = char_get_skill(ch, SKILL_PARRY)
-    if char_is_mutant(ch) and (char_get_genome(ch, 0) == 3 or char_get_genome(ch, 1) == 3):
+    if ch.race is Race.MUTANT and (char_get_genome(ch, 0) == 3 or char_get_genome(ch, 1) == 3):
         num += 10
     return num + _style_bonus(ch)
 
@@ -6823,7 +6811,7 @@ def _saiyan_gain(g: GameWorld, ch: char_data, vict: char_data | None) -> None:
             gain += rand_number(g, level * lo, level * hi)
             break
 
-    if char_is_bio(ch) and (char_get_genome(ch, 0) == 2 or char_get_genome(ch, 1) == 2):
+    if ch.race is Race.BIO and (char_get_genome(ch, 0) == 2 or char_get_genome(ch, 1) == 2):
         gain = gain // 2
     if rand_number(g, 1, 22) >= 18 and (level == 100 or level_exp(ch, level + 1) - char_get_exp(ch) > 0):
         if weak:
@@ -6967,11 +6955,13 @@ def _spar_gain(g: GameWorld, ch: char_data | None, vict: char_data | None, type_
                     char_set_practice_points(g, vict, char_get_practice_points(g, vict) - 10)
                     bonus = 2
 
-            if char_is_saiyan(ch):
+            if ch.race is Race.SAIYAN:
                 gaincalc = int(gaincalc + gaincalc * 0.50)
-            if char_is_halfbreed(ch):
+            if ch.race is Race.HALFBREED:
                 gaincalc = int(gaincalc + gaincalc * 0.40)
-            if char_is_icer(ch) or (char_is_bio(ch) and (char_get_genome(ch, 0) == 4 or char_get_genome(ch, 1) == 4)):
+            if ch.race is Race.ICER or (
+                ch.race is Race.BIO and (char_get_genome(ch, 0) == 4 or char_get_genome(ch, 1) == 4)
+            ):
                 gaincalc = int(gaincalc - gaincalc * 0.20)
             if _workout(g, ch.in_room):
                 gaincalc = int(gaincalc * (1.5 if _in_hbtc(g, ch.in_room) else 1.25))
@@ -7025,9 +7015,9 @@ def _spar_gain(g: GameWorld, ch: char_data | None, vict: char_data | None, type_
                 return
             gain = _level_cut(gain, difference)
 
-            if char_is_saiyan(vict) or char_is_halfbreed(vict):
+            if vict.race is Race.SAIYAN or vict.race is Race.HALFBREED:
                 gain = int(gain + gain * 0.30)
-            if char_is_icer(vict):
+            if vict.race is Race.ICER:
                 gain = int(gain - gain * 0.10)
             if _workout(g, ch.in_room):
                 gain = int(gain * (1.5 if _in_hbtc(g, ch.in_room) else 1.25))
@@ -7133,12 +7123,12 @@ def handle_disarm(g: GameWorld, ch: char_data, vict: char_data) -> None:
     if not char_is_npc(ch) and has_flag(ch, PlayerFlag.THANDW):
         roll1 += 5
 
-    if rand_number(g, 1, 100) <= 50 and not char_is_konatsu(ch):
+    if rand_number(g, 1, 100) <= 50 and ch.race is not Race.KONATSU:
         roll1 = -500
     elif rand_number(g, 1, 100) <= 75:
         roll1 = int(roll1 * 1.5)
 
-    if char_is_konatsu(vict):
+    if vict.race is Race.KONATSU:
         roll1 = int(roll1 * 0.75)
 
     if char_get_skill(ch, SKILL_HANDLING) >= axion_dice(g, 10):

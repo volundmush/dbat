@@ -169,14 +169,8 @@ from dbat.entities.character_utils import (
     char_get_name,
     char_get_pc_weight,
     char_get_skill,
-    char_is_android,
     char_is_awake,
-    char_is_bardock,
-    char_is_demon,
     char_is_humanoid,
-    char_is_icer,
-    char_is_kanassan,
-    char_is_majin,
     char_is_npc,
     char_is_outside,
     char_set_carried_by,
@@ -237,6 +231,8 @@ from dbat.net.messages import act, act_msgs, act_target, act_triple, send_to_roo
 from dbat.olc.genolc import can_edit_zone
 from dbat.olc.genzon import find_zone_by_thing
 from dbat.olc.oasis_copy import buildwalk
+from dbat.races import Race
+from dbat.senseis import Sensei
 from dbat.structs import (
     GameWorld,
     char_data,
@@ -660,7 +656,7 @@ def _walk_cost(g: GameWorld, ch: char_data) -> int:
     gravity = room_get_gravity(g, ch.in_room)
     if char_get_level(ch) <= 1:
         return 0
-    if gravity > 10 or (gravity == 10 and not char_is_bardock(ch) and not char_is_npc(ch)):
+    if gravity > 10 or (gravity == 10 and ch.sensei is not Sensei.BARDOCK and not char_is_npc(ch)):
         return (1 + gravity) * gravity
     return 1
 
@@ -670,7 +666,7 @@ def _has_flight(g: GameWorld, ch: char_data) -> bool:
     if has_flag(ch, AdminFlag.WALKANYWHERE):
         return True
     if has_flag(ch, AffFlag.FLYING):
-        if char_is_android(ch) or char_is_npc(ch):
+        if ch.race is Race.ANDROID or char_is_npc(ch):
             return True
         if getCurKI(g, ch) >= char_get_level(ch) + getMaxKI(g, ch) // (char_get_level(ch) * 30):
             return True
@@ -688,7 +684,7 @@ def has_o2(ch: char_data) -> bool:
         return True
     if has_flag(ch, AffFlag.WATERBREATH):
         return True
-    return char_is_kanassan(ch) or char_is_android(ch) or char_is_icer(ch) or char_is_majin(ch)
+    return ch.race is Race.KANASSAN or ch.race is Race.ANDROID or ch.race is Race.ICER or ch.race is Race.MAJIN
 
 
 def do_simple_move(g: GameWorld, ch: char_data, dir_: int, need_specials_check: bool) -> bool:
@@ -732,7 +728,7 @@ def do_simple_move(g: GameWorld, ch: char_data, dir_: int, need_specials_check: 
         and char_is_humanoid(ch)
         and not _has_flight(g, ch)
     ):
-        if char_is_kanassan(ch) or char_is_icer(ch):
+        if ch.race is Race.KANASSAN or ch.race is Race.ICER:
             _tell_both(g, ch, "@CYou swim swiftly.@n", "@c$n@C swims swiftly.@n")
         else:
             if not _check_swim(g, ch):
@@ -740,7 +736,7 @@ def do_simple_move(g: GameWorld, ch: char_data, dir_: int, need_specials_check: 
             _tell_both(g, ch, "@CYou swim through the cold water.@n", "@c$n@C swim through the cold water.@n")
             char_set_wait(ch, PULSE_1SEC)
 
-    if has_flag(room_of(g, ch.in_room), RoomFlag.SPACE) and not char_is_android(ch) and not _check_swim(g, ch):
+    if has_flag(room_of(g, ch.in_room), RoomFlag.SPACE) and ch.race is not Race.ANDROID and not _check_swim(g, ch):
         return False
 
     if room_get_geffect(g, to_room()) == 6 and not char_is_humanoid(ch) and char_is_npc(ch):
@@ -773,7 +769,7 @@ def do_simple_move(g: GameWorld, ch: char_data, dir_: int, need_specials_check: 
         need_movement = int(need_movement * (1.2 if roll_skill(g, ch, SKILL_MOVE_SILENTLY) > 15 else 2))
 
     flight_cost = 0
-    if has_flag(ch, AffFlag.FLYING) and not char_is_android(ch):
+    if has_flag(ch, AffFlag.FLYING) and ch.race is not Race.ANDROID:
         concentration = char_get_skill(ch, SKILL_CONCENTRATION)
         focus = char_get_skill(ch, SKILL_FOCUS)
         if not concentration and not focus:
@@ -786,11 +782,11 @@ def do_simple_move(g: GameWorld, ch: char_data, dir_: int, need_specials_check: 
             flight_cost = getMaxKI(g, ch) // ((concentration * 2) + (focus * 3))
         flight_cost = flight_cost
 
-    if has_flag(ch, AffFlag.FLYING) and getCurKI(g, ch) < flight_cost and not char_is_android(ch):
+    if has_flag(ch, AffFlag.FLYING) and getCurKI(g, ch) < flight_cost and ch.race is not Race.ANDROID:
         decCurKI(g, ch, flight_cost, 0)
         _tell_both(g, ch, "@WYou crash to the ground, too tired to fly anymore!@n", "@W$n@W crashes to the ground!@n")
         set_flag(ch, AffFlag.FLYING, False)
-    elif has_flag(ch, AffFlag.FLYING) and not char_is_android(ch):
+    elif has_flag(ch, AffFlag.FLYING) and ch.race is not Race.ANDROID:
         decCurKI(g, ch, flight_cost, 0)
 
     if getCurST(g, ch) < need_movement and not has_flag(ch, AffFlag.FLYING) and not char_is_npc(ch):
@@ -892,7 +888,11 @@ def do_simple_move(g: GameWorld, ch: char_data, dir_: int, need_specials_check: 
     set_flag(ch, AffFlag.PURSUIT, True)
     char_from_room(g, ch)
     char_to_room(g, ch, nn(room_get_dir_option(g, was_in, dir_)).to_room)
-    if room_get_zone(g, ch.in_room) is not room_get_zone(g, was_in) and not char_is_npc(ch) and not char_is_android(ch):
+    if (
+        room_get_zone(g, ch.in_room) is not room_get_zone(g, was_in)
+        and not char_is_npc(ch)
+        and ch.race is not Race.ANDROID
+    ):
         send_to_sense(g, 0, "You sense someone", ch)
         buf3 = str_format(
             "@D[@GBlip@D]@Y {}\r\n@RSomeone has entered your scouter detection range@n.", add_commas(getCurPL(g, ch))
@@ -962,7 +962,7 @@ def do_simple_move(g: GameWorld, ch: char_data, dir_: int, need_specials_check: 
             set_flag(ch, AffFlag.SNEAK, False)
 
     if room_get_geffect(g, ch.in_room) == 6 or room_get_geffect(g, was_in) == 6:
-        if not char_is_demon(ch) and not has_flag(ch, AffFlag.FLYING) and group_bonus(g, ch, 2) != 14:
+        if ch.race is not Race.DEMON and not has_flag(ch, AffFlag.FLYING) and group_bonus(g, ch, 2) != 14:
             act(g, "@rYour legs are burned by the lava!@n", True, ch, None, None, act_target(act_to.actor))
             act(g, "@R$n@r's legs are burned by the lava!@n", True, ch, None, None, act_target(act_to.room))
             if char_is_npc(ch) and char_is_humanoid(ch) and rand_number(g, 1, 2) == 2:
@@ -973,7 +973,7 @@ def do_simple_move(g: GameWorld, ch: char_data, dir_: int, need_specials_check: 
                 act(g, "@R$n@r has burned to death!@n", True, ch, None, None, act_target(act_to.room))
                 die(g, ch, None)
         drag = char_get_drag(g, ch)
-        if drag is not None and not char_is_demon(drag):
+        if drag is not None and drag.race is not Race.DEMON:
             act(g, "@R$N@r gets burned!@n", True, ch, None, drag, act_target(act_to.actor))
             act(g, "@R$N@r gets burned!@n", True, ch, None, drag, act_target(act_to.room))
             decCurHealth(g, drag, getEffMaxPL(g, drag) // 20, 0)
@@ -1166,7 +1166,7 @@ _HEAVY_GRAVITIES: tuple[tuple[int, int, int], ...] = (
 def _slowed_by_gravity(g: GameWorld, ch: char_data) -> None:
     gravity = room_get_gravity(g, ch.in_room)
     heavy = next((h for h in _HEAVY_GRAVITIES if h[0] == gravity), None)
-    if heavy is None or getEffMaxPL(g, ch) > heavy[1] or (gravity == 10 and char_is_bardock(ch)):
+    if heavy is None or getEffMaxPL(g, ch) > heavy[1] or (gravity == 10 and ch.sensei is Sensei.BARDOCK):
         return
     send_to_char(g, ch, "The gravity slows you down some.\r\n")
     char_set_wait(ch, heavy[2])
@@ -2065,7 +2065,7 @@ def _handle_fall(g: GameWorld, ch: char_data) -> None:
     if (
         room_sect(g, ch.in_room) == SECT_WATER_NOSWIM
         and char_get_carried_by(g, ch) is None
-        and not char_is_kanassan(ch)
+        and ch.race is not Race.KANASSAN
         and getCurST(g, ch) >= getCurCarriedWeight(ch)
     ):
         act(g, "@bYou swim in place.@n", True, ch, None, None, act_target(act_to.actor))
@@ -2139,7 +2139,7 @@ def _fly_to_space(g: GameWorld, ch: char_data, space: room_vnum) -> None:
         act_target(act_to.room),
     )
     send_to_char(g, ch, "@mOOC: Use the command 'land' to return to the planet from here.@n\r\n")
-    if not char_is_android(ch):
+    if ch.race is not Race.ANDROID:
         decCurKI(g, ch, getMaxKI(g, ch) // 10, 0)
     char_set_wait(ch, PULSE_3SEC)
 
@@ -2163,7 +2163,7 @@ def _fly_space(g: GameWorld, ch: char_data) -> None:
     if not char_is_outside(g, ch):
         send_to_char(g, ch, "You are not outside!")
         return
-    if getCurKI(g, ch) < getMaxKI(g, ch) // 10 and not char_is_android(ch):
+    if getCurKI(g, ch) < getMaxKI(g, ch) // 10 and ch.race is not Race.ANDROID:
         send_to_char(g, ch, "You do not have the ki to fly to space.")
         return
     if char_get_fighting(g, ch) is not None:
@@ -2186,7 +2186,7 @@ def _fly_space(g: GameWorld, ch: char_data) -> None:
 
 def _take_off(g: GameWorld, ch: char_data, altitude: int, to_char: str, to_room: str) -> None:
     """Taking off, to this altitude."""
-    if getCurKI(g, ch) < getMaxKI(g, ch) // 100 and not char_is_android(ch):
+    if getCurKI(g, ch) < getMaxKI(g, ch) // 100 and ch.race is not Race.ANDROID:
         send_to_char(g, ch, "You do not have the ki to fly.")
         return
     reveal_hiding(g, ch, 0)
@@ -2225,7 +2225,7 @@ def do_fly(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) ->
     if not char_is_npc(ch) and has_flag(ch, PlayerFlag.PILOTING):
         send_to_char(g, ch, "You are busy piloting a ship!\r\n")
         return
-    if not char_is_npc(ch) and char_get_skill(ch, SKILL_FOCUS) < 30 and not char_is_android(ch):
+    if not char_is_npc(ch) and char_get_skill(ch, SKILL_FOCUS) < 30 and ch.race is not Race.ANDROID:
         send_to_char(g, ch, "You do not have enough focus to hold yourself aloft.\r\n")
         send_to_char(g, ch, "@wOOC@D: @WYou need the skill Focus at @m30@W.@n\r\n")
         return

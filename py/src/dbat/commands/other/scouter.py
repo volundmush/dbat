@@ -74,7 +74,6 @@ from dbat.entities.character_utils import (
     char_has_arms,
     char_in_arena,
     char_in_zone,
-    char_is_android,
     char_is_npc,
     char_sensei_name,
     char_true_race_name,
@@ -99,6 +98,7 @@ from dbat.entities.iterate import char_inventory, each_desc
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.room_utils import room_of
 from dbat.net.messages import act, act_msgs, act_target, act_triple
+from dbat.races import Race
 from dbat.structs import GameWorld, char_data, descriptor_data, obj_data, obj_vnum, room_vnum
 from dbat.systems.graph import find_first_step
 from dbat.systems.search import search_target
@@ -136,7 +136,7 @@ def _telepathy_far(g: GameWorld, ch: char_data, target: str) -> None:
         refusal = "Their mental power oustrips your's by unfathomable measurements!\r\n"
     elif has_flag(ch, AffFlag.SHOCKED):
         refusal = "Your mind has been shocked by telepathic feedback! You are not able to use telepathy right now.\r\n"
-    elif char_is_android(vict):
+    elif vict.race is Race.ANDROID:
         refusal = _ARTIFICIAL
     elif char_get_skill(vict, SKILL_TELEPATHY) + char_get_aff_abils_intel(vict) > char_get_skill(
         ch, SKILL_TELEPATHY
@@ -188,7 +188,7 @@ def _telepathy_link(g: GameWorld, ch: char_data, target: str) -> None:
         refusal = _SENSELESS
     elif char_is_npc(vict):
         refusal = _MINDLESS
-    elif char_is_android(vict):
+    elif vict.race is Race.ANDROID:
         refusal = _ARTIFICIAL
     elif char_get_skill(vict, SKILL_TELEPATHY):
         refusal = "Kinda pointless when you are both telepathic huh?\r\n"
@@ -251,7 +251,7 @@ def _telepathy_read(g: GameWorld, ch: char_data, target: str) -> None:
     if vict is ch:
         send_to_char(g, ch, _SENSELESS)
         return
-    if char_is_android(vict):
+    if vict.race is Race.ANDROID:
         send_to_char(g, ch, _ARTIFICIAL)
         return
     if axion_dice(g, 0) > char_get_skill(ch, SKILL_TELEPATHY):
@@ -318,7 +318,7 @@ def _telepathy_send(g: GameWorld, ch: char_data, target: str, message: str, argu
     if vict is ch:
         send_to_char(g, ch, _SENSELESS)
         return
-    if char_is_android(vict):
+    if vict.race is Race.ANDROID:
         send_to_char(g, ch, _ARTIFICIAL)
         return
     send_to_char(g, ch, "@WYou tell @c{}@W telepathically, @w'@C{}@w'@n\r\n", char_get_name(vict), message)
@@ -662,7 +662,7 @@ def _scouter_scan(g: GameWorld, ch: char_data, obj: obj_data) -> None:
             d.connected != CON_PLAYING
             or who is None
             or who is ch
-            or char_is_android(who)
+            or who.race is Race.ANDROID
             or not planet_check(g, ch, who)
         ):
             continue
@@ -722,7 +722,7 @@ def do_scouter(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     if reject(vict, g, ch):
         return
 
-    if char_is_android(vict):
+    if vict.race is Race.ANDROID:
         act_triple(g, _POINTED, ch, None, vict)
         _reading_top(g, ch)
         _reading_error(g, ch, _READING_PL)

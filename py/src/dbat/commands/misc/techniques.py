@@ -88,7 +88,6 @@ from dbat.entities.accessors import (
     char_get_lastattack,
     char_get_limb_condition,
     char_get_practice_points,
-    char_get_race,
     char_get_real_abils_intel,
     char_get_real_abils_wis,
     char_get_sex,
@@ -105,7 +104,6 @@ from dbat.entities.accessors import (
     char_set_baseki,
     char_set_basepl,
     char_set_basest,
-    char_set_class,
     char_set_class_level,
     char_set_clones,
     char_set_con_cooldown,
@@ -132,7 +130,6 @@ from dbat.entities.accessors import (
     char_set_limb_condition,
     char_set_original,
     char_set_practice_points,
-    char_set_race,
     char_set_real_abils_intel,
     char_set_real_abils_wis,
     char_set_sdesc,
@@ -160,7 +157,6 @@ from dbat.entities.character_utils import (
     assign_affect,
     can_kill,
     char_can_go,
-    char_get_class,
     char_get_exit,
     char_get_level,
     char_get_mob_vnum,
@@ -171,17 +167,7 @@ from dbat.entities.character_utils import (
     char_get_speedcalc,
     char_get_speedi,
     char_has_arms,
-    char_is_android,
-    char_is_arlian,
-    char_is_bio,
-    char_is_demon,
-    char_is_halfbreed,
-    char_is_icer,
-    char_is_kanassan,
-    char_is_majin,
     char_is_npc,
-    char_is_saiyan,
-    char_is_tsuna,
     decCurKI,
     decCurST,
     decCurSTPercent,
@@ -225,6 +211,8 @@ from dbat.entities.room_utils import (
     room_sunken,
 )
 from dbat.net.messages import act, act_msgs, act_target, act_triple, send_to_room
+from dbat.races import Race
+from dbat.senseis import Sensei
 from dbat.structs import GameWorld, affected_type, char_data, mob_vnum, obj_vnum, room_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.combat import handle_cooldown, hurt
@@ -294,8 +282,8 @@ def _generate_multiform(g: GameWorld, ch: char_data) -> None:
     char_set_ldesc(clone, clone_ldesc)
     if char_get_ddesc(ch):
         char_set_ddesc(clone, char_get_ddesc(ch))
-    char_set_race(clone, char_get_race(ch))
-    char_set_class(clone, char_get_class(ch))
+    clone.race = ch.race
+    clone.sensei = ch.sensei
     char_set_alignment(clone, char_get_alignment(ch))
 
     # Make the physical appearance match!
@@ -570,7 +558,7 @@ def _flood_over(g: GameWorld, ch: char_data, vict: char_data, dir_: int, cost: i
         # quirk: act_to.vict with no victim, so vict isn't told
         act(g, "@CYou are protected from the water!@n", True, vict, None, None, act_target(act_to.vict))
         act(g, "@C$n@C is protected from the water!@n", True, vict, None, None, act_target(act_to.room))
-    elif char_is_kanassan(vict):
+    elif vict.race is Race.KANASSAN:
         act(g, "@CYou effortlessly swim against the current.@n", True, vict, None, None, act_target(act_to.actor))
         act(g, "@C$n@C effortlessly swims against the current.@n", True, vict, None, None, act_target(act_to.room))
     elif char_get_skills_base(vict, SKILL_BALANCE) >= axion_dice(g, -10):
@@ -815,7 +803,7 @@ def do_spiritcontrol(g: GameWorld, ch: char_data, argument: str, cmd: int, subcm
 def do_tailhide(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         return
-    if not char_is_saiyan(ch) and not char_is_halfbreed(ch):
+    if ch.race is not Race.SAIYAN and ch.race is not Race.HALFBREED:
         send_to_char(g, ch, "You have no need to hide your tail!\r\n")
         return
     if not has_flag(ch, PlayerFlag.TAILHIDE):
@@ -832,7 +820,7 @@ def do_tailhide(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 def do_nogrow(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         return
-    if not char_is_saiyan(ch) and not char_is_halfbreed(ch):
+    if ch.race is not Race.SAIYAN and ch.race is not Race.HALFBREED:
         send_to_char(g, ch, "What do you mean?\r\n")
         return
     if not has_flag(ch, PlayerFlag.NOGROW):
@@ -935,7 +923,7 @@ def handle_multi_merge(g: GameWorld, form: char_data) -> None:
 def do_moondust(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     cost = int(getMaxST(g, ch) * 0.02)
 
-    if not char_is_arlian(ch) or char_get_sex(ch) != SEX_FEMALE:
+    if ch.race is not Race.ARLIAN or char_get_sex(ch) != SEX_FEMALE:
         send_to_char(g, ch, "You are not an arlian female.\r\n")
         return
     if not has_flag(ch, AffFlag.GROUP):
@@ -1016,7 +1004,7 @@ def do_moondust(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 
 @ported("do_shell")
 def do_shell(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    if not char_is_arlian(ch):
+    if ch.race is not Race.ARLIAN:
         send_to_char(g, ch, "You are not capable of doing that!\r\n")
         return
     if char_get_sex(ch) == SEX_FEMALE:
@@ -1090,7 +1078,7 @@ def do_shell(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 
 @ported("do_liquefy")
 def do_liquefy(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    if not char_is_majin(ch):
+    if ch.race is not Race.MAJIN:
         send_to_char(
             g, ch, "You are not capable of liquefying yourself right now. Try finding a giant blender maybe?\r\n"
         )
@@ -1311,7 +1299,7 @@ def ash_burn(g: GameWorld, ch: char_data | None) -> None:
     for obj in room_contents(g, char_get_in_room(ch)):
         if obj_get_vnum(g, obj) != obj_vnum(1306) or axion_dice(g, 0) <= char_get_aff_abils_con(ch):
             continue
-        if not char_is_android(ch) and not char_is_demon(ch) and not char_is_icer(ch):
+        if ch.race is not Race.ANDROID and ch.race is not Race.DEMON and ch.race is not Race.ICER:
             reveal_hiding(g, ch, 0)
             decCurST(g, ch, int(((getMaxST(g, ch) * 0.005) + 20) * obj_get_cost(obj)), 0)
             act(
@@ -1333,8 +1321,8 @@ def ash_burn(g: GameWorld, ch: char_data | None) -> None:
                 act_target(act_to.room),
             )
         if (
-            not char_is_android(ch)
-            and not char_is_demon(ch)
+            ch.race is not Race.ANDROID
+            and ch.race is not Race.DEMON
             and not char_is_npc(ch)
             and not has_flag(ch, PlayerFlag.EYEC)
             and not has_flag(ch, AffFlag.BLIND)
@@ -1355,7 +1343,7 @@ def ash_burn(g: GameWorld, ch: char_data | None) -> None:
 
 @ported("do_ashcloud")
 def do_ashcloud(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    if not char_is_demon(ch):
+    if ch.race is not Race.DEMON:
         send_to_char(g, ch, "You are not trained in the use of ash and fire!\r\n")
         return
     arg, _ = take_arg(argument)
@@ -1707,7 +1695,7 @@ def do_shimmer(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 
 @ported("do_channel")
 def do_channel(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    if not char_is_demon(ch) or char_get_skills_base(ch, SKILL_STYLE) < 40:
+    if ch.race is not Race.DEMON or char_get_skills_base(ch, SKILL_STYLE) < 40:
         send_to_char(g, ch, "You are not a Demon!\r\n")
         return
 
@@ -1779,7 +1767,7 @@ def do_channel(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 
 @ported("do_hydromancy")
 def do_hydromancy(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    if not char_is_tsuna(ch) or char_get_skills_base(ch, SKILL_STYLE) <= 0:
+    if ch.sensei is not Sensei.TSUNA or char_get_skills_base(ch, SKILL_STYLE) <= 0:
         send_to_char(g, ch, "You know nothing about hydromancy!\r\n")
         return
 
@@ -1830,7 +1818,7 @@ def do_kanso(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "Perform Kanso Suru on who?\r\n")
     if reject(vict, g, ch):
         return
-    if char_is_android(vict):
+    if vict.race is Race.ANDROID:
         send_to_char(g, ch, "Mechanical beings are not effected by this technique.\r\n")
         return
     if not can_kill(g, ch, vict, None, 0):
@@ -2028,8 +2016,8 @@ def do_ensnare(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 @ported("do_adrenaline")
 def do_adrenaline(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     """Let's an Arlian trade Stamina for either PL or Ki"""
-    bio_arlian = char_is_bio(ch) and (char_get_genome(ch, 0) == 6 or char_get_genome(ch, 1) == 6)
-    if not char_is_arlian(ch) and not bio_arlian:
+    bio_arlian = ch.race is Race.BIO and (char_get_genome(ch, 0) == 6 or char_get_genome(ch, 1) == 6)
+    if ch.race is not Race.ARLIAN and not bio_arlian:
         send_to_char(g, ch, "You are not an arlian and do not possess this ability\r\n")
         return
 

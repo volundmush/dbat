@@ -16,7 +16,6 @@ from dataclasses import dataclass
 from dbat.consts import (
     ADMLVL_GOD,
     ADMLVL_IMMORT,
-    CLASS_ROSHI,
     CON_PLAYING,
     DRUNK,
     HUNGER,
@@ -158,7 +157,6 @@ from dbat.entities.accessors import (
     char_get_powerattack,
     char_get_practice_points,
     char_get_preference,
-    char_get_race,
     char_get_race_level,
     char_get_radar1,
     char_get_radar2,
@@ -210,7 +208,6 @@ from dbat.entities.accessors import (
     char_set_blesslvl,
     char_set_bonuses,
     char_set_boosts,
-    char_set_class,
     char_set_class_level,
     char_set_combatexpertise,
     char_set_con_cooldown,
@@ -269,7 +266,6 @@ from dbat.entities.accessors import (
     char_set_powerattack,
     char_set_practice_points,
     char_set_preference,
-    char_set_race,
     char_set_race_level,
     char_set_racial_pref,
     char_set_radar1,
@@ -324,7 +320,6 @@ from dbat.entities.affect import (
     affect_total,
 )
 from dbat.entities.character_utils import (
-    char_get_class,
     char_get_level,
     char_get_name,
     char_get_player_flags,
@@ -336,7 +331,6 @@ from dbat.entities.character_utils import (
     char_get_speaking,
     char_get_suppressed,
     char_get_user,
-    char_is_android,
     char_is_npc,
     char_reset_aff_abils,
     char_set_ki,
@@ -354,8 +348,11 @@ from dbat.io.load_error import load_error
 from dbat.io.reader import ascii_flags, c_atol, c_atoll, fields, text_reader
 from dbat.io.writer import text_writer
 from dbat.olc.genolc import flag_letters
+from dbat.races import Race
+from dbat.senseis import Sensei
 from dbat.structs import GameWorld, affected_type, char_data, obj_data
 from dbat.systems.class_ import birth_age, max_age
+from dbat.util.asserts import nn
 from dbat.util.log import mud_log, mudlog
 from dbat.vnum import raw_or_none, room_vnum, vnum, vnum_or_none, zone_vnum
 
@@ -435,6 +432,26 @@ class pfile_writer:
     def flags(self, tag: str, value: GameFlag) -> None:
         w = value.words()
         self.out.write(f"{tag}: {flag_letters(w[0])} {flag_letters(w[1])} {flag_letters(w[2])} {flag_letters(w[3])}\n")
+
+
+def _read_race(r: pfile_reader) -> None:
+    """The race by its number (one there isn't: a human, logged)."""
+    n = r.as_int()
+    race = Race.by_id(n)
+    if race is None:
+        mud_log("SYSERR: Invalid race {:d} for player {}", n, r.ch.name)
+        race = Race.HUMAN
+    r.ch.race = race
+
+
+def _read_sensei(r: pfile_reader) -> None:
+    """The sensei by their number (one there isn't: a commoner, logged)."""
+    n = r.as_int()
+    sensei = Sensei.by_id(n)
+    if sensei is None:
+        mud_log("SYSERR: Invalid class {:d} for player {}", n, r.ch.name)
+        sensei = Sensei.COMMONER
+    r.ch.sensei = sensei
 
 
 def _read_affects(r: pfile_reader) -> None:
@@ -681,12 +698,8 @@ PFILE_TAGS: tuple[pfile_tag, ...] = (
     pfile_tag(
         "Size", lambda r: char_set_size(r.ch, r.as_int()), lambda w, t: w.unless(t, char_get_size(w.ch), PFDEF_SIZE)
     ),
-    pfile_tag(
-        "Clas", lambda r: char_set_class(r.ch, r.as_int()), lambda w, t: w.unless(t, char_get_class(w.ch), PFDEF_CLASS)
-    ),
-    pfile_tag(
-        "Race", lambda r: char_set_race(r.ch, r.as_int()), lambda w, t: w.unless(t, char_get_race(w.ch), PFDEF_RACE)
-    ),
+    pfile_tag("Clas", lambda r: _read_sensei(r), lambda w, t: w.unless(t, w.ch.sensei.id, PFDEF_CLASS)),
+    pfile_tag("Race", lambda r: _read_race(r), lambda w, t: w.unless(t, w.ch.race.id, PFDEF_RACE)),
     pfile_tag(
         "Raci",
         lambda r: char_set_racial_pref(r.g, r.ch, r.as_int()),
@@ -1265,9 +1278,9 @@ def load_char(g: GameWorld, name: str, ch: char_data) -> int:
         char_set_skills_perf(ch, i, 0)
     char_set_sex(ch, PFDEF_SEX)
     char_set_size(ch, PFDEF_SIZE)
-    char_set_class(ch, CLASS_ROSHI)
+    ch.sensei = Sensei.ROSHI
     char_set_loguser(ch, "NOUSER")
-    char_set_race(ch, PFDEF_RACE)
+    ch.race = nn(Race.by_id(PFDEF_RACE))
     char_set_admlevel(ch, PFDEF_LEVEL)
     char_set_class_level(ch, PFDEF_LEVEL)
     char_set_race_level(ch, PFDEF_LEVEL)
@@ -1410,7 +1423,7 @@ def load_char(g: GameWorld, name: str, ch: char_data) -> int:
             char_set_skills_base(ch, i, 100)
         for c in (HUNGER, THIRST, DRUNK):
             char_set_conditions(g, ch, c, -1)
-    if char_is_android(ch):
+    if ch.race is Race.ANDROID:
         for c in (HUNGER, THIRST, DRUNK):
             char_set_conditions(g, ch, c, -1)
     return id_

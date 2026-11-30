@@ -8,33 +8,8 @@ import dataclasses
 
 from dbat.consts import (
     ADMLVL_IMMORT,
-    NUM_RACES,
     NUM_SEX,
     NUM_WEARS,
-    RACE_ANDROID,
-    RACE_ANIMAL,
-    RACE_ARLIAN,
-    RACE_BIO,
-    RACE_DEMON,
-    RACE_DRAGON,
-    RACE_HALFBREED,
-    RACE_HOSHIJIN,
-    RACE_HUMAN,
-    RACE_ICER,
-    RACE_KAI,
-    RACE_KONATSU,
-    RACE_MAJIN,
-    RACE_MECHANICAL,
-    RACE_MUTANT,
-    RACE_NAMEK,
-    RACE_OGRE,
-    RACE_SAIBA,
-    RACE_SAIYAN,
-    RACE_SERPENT,
-    RACE_SPIRIT,
-    RACE_TRUFFLE,
-    RACE_UNDEFINED,
-    RACE_YARDRATIAN,
     SEX_NEUTRAL,
     SIZE_UNDEFINED,
     ExtraFlag,
@@ -44,7 +19,6 @@ from dbat.consts import (
 from dbat.entities.accessors import (
     char_get_absorbs,
     char_get_practice_points,
-    char_get_race,
     char_get_rp,
     char_get_transclass,
     char_get_transcost,
@@ -58,21 +32,17 @@ from dbat.entities.character_utils import (
     char_body_set,
     char_ether_stream,
     char_get_level,
-    char_is_hoshijin,
-    char_is_human,
-    char_is_icer,
-    char_is_konatsu,
     char_is_npc,
-    char_is_saiyan,
-    race_get_size,
     send_to_char,
     trans_req,
 )
 from dbat.entities.flags import has_flag
 from dbat.net.messages import act, act_target
+from dbat.races import Race
 from dbat.structs import GameWorld, char_data, obj_data, transform_bonus
 from dbat.systems.transformations import base_form, oozaru_form
 from dbat.util.log import mud_log
+from dbat.util.match import partial_match
 from dbat.util.rng import dice
 from dbat.util.stringutils import add_commas, str_eq_nocase
 
@@ -81,9 +51,6 @@ __all__ = [
     "calc_soft_cap",
     "get_size",
     "invalid_race",
-    "race_can_be_mimiced",
-    "race_can_revert",
-    "race_can_transform",
     "race_check_can_transform",
     "race_check_trans_unlock",
     "race_current_form",
@@ -92,52 +59,14 @@ __all__ = [
     "race_display_trans_req",
     "race_echo_revert",
     "race_echo_transform",
-    "race_exists",
     "race_find",
     "race_find_form",
     "race_flag_to_tier",
-    "race_has_noisy_transformations",
-    "race_is_playable",
-    "race_name",
-    "race_rpp_cost",
     "race_rpp_refund",
-    "race_soft_cap_table",
-    "race_soft_cap_type",
-    "race_valid_sex",
     "racial_body_parts",
     "set_height_and_weight_by_race",
     "wield_type",
 ]
-
-# Taken from the SRD under OGL, converted into metric units: (heights (cm) by sex, heightdie: 2d(heightdie) added to
-# height, weights (kg) by sex, weightfac: the added height * weightfac/100 added to weight)
-_HW_INFO: tuple[tuple[tuple[int, int, int], int, tuple[int, int, int], int], ...] = (
-    ((141, 147, 135), 26, (46, 54, 39), 89),  # RACE_HUMAN
-    ((140, 147, 135), 26, (46, 54, 39), 89),  # RACE_SAIYAN
-    ((100, 111, 95), 10, (17, 18, 16), 18),  # RACE_ICER
-    ((121, 124, 109), 20, (52, 59, 45), 125),  # RACE_KONATSU
-    ((137, 140, 135), 20, (40, 45, 36), 89),  # RACE_NAMEK
-    ((141, 150, 140), 10, (46, 54, 39), 89),  # RACE_MUTANT
-    ((135, 135, 135), 15, (37, 39, 36), 63),  # RACE_KANASSAN
-    ((141, 147, 135), 30, (59, 68, 50), 125),  # RACE_HALFBREED
-    ((141, 147, 135), 26, (46, 54, 39), 89),  # RACE_BIO
-    ((141, 147, 135), 26, (46, 54, 39), 89),  # RACE_ANDROID
-    ((141, 147, 135), 26, (46, 54, 39), 89),  # RACE_DEMON
-    ((141, 147, 135), 26, (46, 54, 39), 89),  # RACE_MAJIN
-    ((141, 147, 135), 26, (46, 54, 39), 89),  # RACE_KAI
-    ((40, 50, 45), 16, (16, 24, 9), 8),  # RACE_TRUFFLE
-    ((141, 147, 135), 26, (46, 54, 39), 89),  # RACE_GOBLIN
-    ((141, 147, 135), 26, (46, 54, 39), 89),  # RACE_ANIMAL
-    ((141, 147, 135), 26, (46, 54, 39), 89),  # RACE_ORC
-    ((141, 147, 135), 26, (46, 54, 39), 89),  # RACE_SNAKE
-    ((141, 147, 135), 26, (46, 54, 39), 89),  # RACE_TROLL
-    ((141, 147, 135), 26, (46, 54, 39), 89),  # RACE_MINOTAUR
-    ((141, 147, 135), 26, (46, 54, 39), 89),  # RACE_KOBOLD
-    ((141, 147, 135), 26, (46, 54, 39), 89),  # RACE_LIZARDFOLK
-    ((141, 147, 135), 26, (46, 54, 39), 89),  # RACE_WARHOST
-    ((141, 147, 135), 26, (46, 54, 39), 89),  # RACE_FAERIE
-)
-assert len(_HW_INFO) == NUM_RACES and NUM_SEX == 3
 
 
 def set_height_and_weight_by_race(g: GameWorld, ch: char_data) -> None:
@@ -149,10 +78,7 @@ def set_height_and_weight_by_race(g: GameWorld, ch: char_data) -> None:
     if sex < SEX_NEUTRAL or sex >= NUM_SEX:
         mud_log("Invalid gender in set_height_and_weight_by_race: {:d}", sex)
         sex = SEX_NEUTRAL
-    if race <= RACE_UNDEFINED or race >= NUM_RACES:
-        mud_log("Invalid gender in set_height_and_weight_by_race: {:d}", ch.sex)
-        race = RACE_UNDEFINED + 1  # the first defined race
-    height, heightdie, weight, weightfac = _HW_INFO[race]
+    height, heightdie, weight, weightfac = race.heights, race.height_die, race.weights, race.weight_factor
     mod = dice(g, 2, heightdie)
     ch.height = height[sex] + mod
     mod *= weightfac
@@ -163,7 +89,7 @@ def set_height_and_weight_by_race(g: GameWorld, ch: char_data) -> None:
 def get_size(ch: char_data) -> int:
     """ch's size, its race's if it has none of its own (which is then its own)."""
     if ch.size == SIZE_UNDEFINED:
-        ch.size = race_get_size(ch.race)
+        ch.size = ch.race.size
     return ch.size
 
 
@@ -298,35 +224,11 @@ android_trans_bonus = _table(
 )
 
 
-def race_trans_table(ch: char_data) -> list[transform_bonus]:
-    """The race's forms by tier; none for a race without them."""
-    race = ch.race
-    if race == RACE_ANDROID:
-        return android_trans_bonus_sense if _plr_flagged(ch, PlayerFlag.SENSEM) else android_trans_bonus
-    if race == RACE_SAIYAN:
-        return saiyan_trans_bonus_legendary if _plr_flagged(ch, PlayerFlag.LSSJ) else saiyan_trans_bonus
-    return _TRANS_TABLES.get(race, [])
-
-
-_TRANS_TABLES = {
-    RACE_HUMAN: human_trans_bonus,
-    RACE_NAMEK: namekian_trans_bonus,
-    RACE_ICER: icer_trans_bonus,
-    RACE_KONATSU: konatsu_trans_bonus,
-    RACE_MUTANT: mutant_trans_bonus,
-    RACE_HALFBREED: halfbreed_trans_bonus,
-    RACE_BIO: bio_trans_bonus,
-    RACE_MAJIN: majin_trans_bonus,
-    RACE_KAI: kai_trans_bonus,
-    RACE_TRUFFLE: truffle_trans_bonus,
-}
-
-
 def race_current_form(g: GameWorld, ch: char_data) -> transform_bonus:
     """The form ch is in: its bonus, multiplier and drain."""
     if _plr_flagged(ch, PlayerFlag.OOZARU):
         return oozaru_form
-    if char_is_hoshijin(ch):
+    if ch.race is Race.HOSHIJIN:
         if ch.starphase == 1:  # birth phase
             hoshi_form = dataclasses.replace(hoshi_birth)
             bon_mult = 4.0
@@ -342,7 +244,7 @@ def race_current_form(g: GameWorld, ch: char_data) -> transform_bonus:
     tier = race_current_trans_tier(ch)
     if not tier:
         return base_form
-    table = race_trans_table(ch)
+    table = ch.race.trans_table(ch)
     if not table:
         return base_form
     return table[tier]
@@ -352,55 +254,29 @@ def invalid_race(ch: char_data, obj: obj_data) -> bool:
     """Whether obj is barred to ch's race, by its anti- and only- flags (never for an immortal)."""
     if ch.admlevel >= ADMLVL_IMMORT:
         return False
-    if ExtraFlag.ANTI_HUMAN in obj.extra_flags and char_is_human(ch):
+    if ExtraFlag.ANTI_HUMAN in obj.extra_flags and ch.race is Race.HUMAN:
         return True
-    if ExtraFlag.ANTI_SAIYAN in obj.extra_flags and char_is_saiyan(ch):
+    if ExtraFlag.ANTI_SAIYAN in obj.extra_flags and ch.race is Race.SAIYAN:
         return True
-    if ExtraFlag.ANTI_ICER in obj.extra_flags and char_is_icer(ch):
+    if ExtraFlag.ANTI_ICER in obj.extra_flags and ch.race is Race.ICER:
         return True
-    if ExtraFlag.ANTI_KONATSU in obj.extra_flags and char_is_konatsu(ch):
+    if ExtraFlag.ANTI_KONATSU in obj.extra_flags and ch.race is Race.KONATSU:
         return True
-    if ExtraFlag.ONLY_HUMAN in obj.extra_flags and not char_is_human(ch):
+    if ExtraFlag.ONLY_HUMAN in obj.extra_flags and ch.race is not Race.HUMAN:
         return True
-    if ExtraFlag.ONLY_ICER in obj.extra_flags and not char_is_icer(ch):
+    if ExtraFlag.ONLY_ICER in obj.extra_flags and ch.race is not Race.ICER:
         return True
-    if ExtraFlag.ONLY_SAIYAN in obj.extra_flags and not char_is_saiyan(ch):
+    if ExtraFlag.ONLY_SAIYAN in obj.extra_flags and ch.race is not Race.SAIYAN:
         return True
-    return ExtraFlag.ONLY_KONATSU in obj.extra_flags and not char_is_konatsu(ch)
+    return ExtraFlag.ONLY_KONATSU in obj.extra_flags and ch.race is not Race.KONATSU
 
 
 # Each race's body parts, by wear position: 0 for a part it hasn't got (races.cpp)
-race_bodyparts: tuple[tuple[int, ...], ...] = (
-    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
-    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
-    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
-    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
-    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
-    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
-    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
-    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
-    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
-    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
-    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
-    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
-    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
-    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
-    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
-    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1),
-    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1),
-    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1),
-    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1),
-    (0, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1),
-    (0, 1, 1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
-    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1),
-    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
-    (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
-)
 
 
 def racial_body_parts(ch: char_data) -> None:
     for i in range(1, NUM_WEARS):
-        if race_bodyparts[ch.race][i]:
+        if ch.race.body_parts[i]:
             char_body_set(ch, i, True)
         elif char_body_flagged(ch, i):
             char_body_set(ch, i, False)
@@ -412,43 +288,6 @@ SOFTCAP_VARIABLE = 1
 _SOFT_CAP_VARIABLE = (1500, 4500, 15000, 45000, 60000, 240000, 600000, 750000, 2400000, 4500000)
 _SOFT_CAP_FIXED = (500, 1500, 5000, 15000, 20000, 80000, 200000, 250000, 800000, 1500000)
 _SOFT_CAP_DEMON = (500, 1500, 5000, 25000, 40000, 100000, 250000, 300000, 1000000, 2000000)
-
-
-def race_can_transform(r: int) -> bool:
-    from dbat import consts as c
-
-    return r in (c.RACE_HUMAN, c.RACE_KAI, c.RACE_TRUFFLE, c.RACE_KONATSU, c.RACE_MUTANT, c.RACE_ICER,
-                 c.RACE_HALFBREED, c.RACE_NAMEK, c.RACE_SAIYAN, c.RACE_BIO, c.RACE_MAJIN, c.RACE_ANDROID)  # fmt: skip
-
-
-def race_can_revert(r: int) -> bool:
-    from dbat import consts as c
-
-    if not race_can_transform(r):
-        return False
-    return r not in (c.RACE_MAJIN, c.RACE_ANDROID, c.RACE_BIO, c.RACE_TRUFFLE)
-
-
-def race_soft_cap_table(ch: char_data) -> tuple[int, ...]:
-    from dbat import consts as c
-
-    if ch.race in (c.RACE_DEMON, c.RACE_KANASSAN):
-        return _SOFT_CAP_DEMON
-    if ch.race == c.RACE_ANDROID:
-        return _SOFT_CAP_FIXED if _plr_flagged(ch, PlayerFlag.ABSORB) else _SOFT_CAP_VARIABLE
-    if ch.race in (c.RACE_BIO, c.RACE_MAJIN):
-        return _SOFT_CAP_VARIABLE
-    return _SOFT_CAP_FIXED
-
-
-def race_soft_cap_type(ch: char_data) -> int:
-    from dbat import consts as c
-
-    if ch.race in (c.RACE_BIO, c.RACE_MAJIN):
-        return SOFTCAP_VARIABLE
-    if ch.race == c.RACE_ANDROID:
-        return SOFTCAP_FIXED if _plr_flagged(ch, PlayerFlag.ABSORB) else SOFTCAP_VARIABLE
-    return SOFTCAP_FIXED
 
 
 def _calc_tier(ch: char_data) -> int:
@@ -463,7 +302,7 @@ def _calc_tier(ch: char_data) -> int:
 def calc_soft_cap(ch: char_data) -> int:
     """(character_utils.cpp)"""
 
-    return ch.level * race_soft_cap_table(ch)[_calc_tier(ch)]
+    return ch.level * ch.race.soft_caps(ch)[_calc_tier(ch)]
 
 
 def bring_to_cap(ch: char_data) -> None:
@@ -471,9 +310,9 @@ def bring_to_cap(ch: char_data) -> None:
     from dbat.entities.accessors import getBaseKI, getBasePL, getBaseST
     from dbat.entities.character_utils import gainBaseKI, gainBasePL, gainBaseST
 
-    p_trans = race_can_transform(ch.race) and not race_can_revert(ch.race)
+    p_trans = ch.race.can_transform and not ch.race.can_revert
     cap = calc_soft_cap(ch)
-    if race_soft_cap_type(ch) == SOFTCAP_FIXED:
+    if ch.race.soft_cap_type(ch) == SOFTCAP_FIXED:
         if getBasePL(ch) < cap:
             gainBasePL(ch, cap - getBasePL(ch) - 1, p_trans)
         if getBaseKI(ch) < cap:
@@ -499,55 +338,7 @@ def wield_type(chsize: int, weap: obj_data) -> int:
     return c.WIELD_NONE
 
 
-def race_rpp_cost(r: int) -> bool:
-    """The RPP a race once cost: nothing now (the table is commented out in the C++, and it returns a bool)."""
-    return False
-
-
 # The races' names, as they are shown, by RACE_*
-_RACE_DISPLAY_NAMES = (
-    "Human", "Saiyan", "Icer", "Konatsu", "Namekian", "Mutant", "Kanassan", "Halfbreed",
-    "BioAndroid", "Android", "Demon", "Majin", "Kai", "Truffle", "Hoshijin", "Animal",
-    "Saiba", "Serpent", "Ogre", "Yardratian", "Arlian", "Dragon", "Mechanical", "Spirit",
-)  # fmt: skip
-
-
-def race_exists(r: int) -> bool:
-    return 0 <= r < NUM_RACES
-
-
-def race_name(r: int) -> str:
-    if not race_exists(r):
-        return "Unknown"
-    return _RACE_DISPLAY_NAMES[r]
-
-
-def race_is_playable(r_id: int) -> bool:
-    """(character_utils.cpp) Whether a player may be of the race."""
-    return r_id not in (
-        RACE_ANIMAL,
-        RACE_SAIBA,
-        RACE_SERPENT,
-        RACE_OGRE,
-        RACE_YARDRATIAN,
-        RACE_DRAGON,
-        RACE_MECHANICAL,
-        RACE_SPIRIT,
-    )
-
-
-def race_can_be_mimiced(r: int) -> bool:
-    if r in (RACE_ICER, RACE_NAMEK, RACE_BIO, RACE_DEMON, RACE_MAJIN, RACE_HOSHIJIN, RACE_ARLIAN):
-        return False
-    return race_is_playable(r)
-
-
-def race_valid_sex(r: int, sex: int) -> bool:
-    return sex == SEX_NEUTRAL if r == RACE_NAMEK else True
-
-
-def race_has_noisy_transformations(r: int) -> bool:
-    return r != RACE_ANDROID
 
 
 def race_check_can_transform(g: GameWorld, ch: char_data) -> bool:
@@ -569,19 +360,6 @@ def race_flag_to_tier(flag: PlayerFlag | None) -> int:
     return _TRANS_FLAGS.index(flag) + 1
 
 
-def _race_max_transform_tier(ch: char_data) -> int:
-    race = ch.race
-    if race == RACE_SAIYAN:
-        return 2 if _plr_flagged(ch, PlayerFlag.LSSJ) else 4
-    if race in (RACE_HUMAN, RACE_ICER, RACE_NAMEK, RACE_BIO):
-        return 4
-    if race in (RACE_TRUFFLE, RACE_MUTANT, RACE_HALFBREED, RACE_MAJIN, RACE_KAI, RACE_KONATSU):
-        return 3
-    if race == RACE_ANDROID:
-        return 6
-    return 0
-
-
 # Form names accepted by 'transform <form>', mapped to tiers.
 _TWO_FORM_NAMES = (("first", 1), ("second", 2))
 _THREE_FORM_NAMES = (("first", 1), ("second", 2), ("third", 3))
@@ -591,22 +369,10 @@ _ANDROID_FORM_NAMES = (("1.0", 1), ("2.0", 2), ("3.0", 3), ("4.0", 4), ("5.0", 5
 _MAJIN_FORM_NAMES = (("affinity", 1), ("super", 2), ("true", 3))
 
 
-def _race_form_names(ch: char_data) -> tuple[tuple[str, int], ...]:
-    """the race's form names; none for a race without forms"""
-    race = ch.race
-    if race == RACE_ANDROID:
-        return _ANDROID_FORM_NAMES
-    if race == RACE_BIO:
-        return _BIO_FORM_NAMES
-    if race == RACE_MAJIN:
-        return _MAJIN_FORM_NAMES
-    return {2: _TWO_FORM_NAMES, 3: _THREE_FORM_NAMES, 4: _FOUR_FORM_NAMES}.get(_race_max_transform_tier(ch), ())
-
-
 def race_find_form(ch: char_data, arg: str) -> transform_bonus | None:
     """The form of ch's race named arg (all zeroes for a race with names but no table), or None."""
-    table = race_trans_table(ch)
-    for name, tier in _race_form_names(ch):
+    table = ch.race.trans_table(ch)
+    for name, tier in ch.race.form_names(ch):
         if str_eq_nocase(name, arg):
             return table[tier] if table else transform_bonus()
     return None
@@ -616,11 +382,11 @@ def race_check_trans_unlock(g: GameWorld, ch: char_data, tier: int) -> bool:
     """Whether ch has (or now pays for) the form of tier, telling them what it costs or lacks."""
     # First, check for special requirements which are not 'paid'.
     race = ch.race
-    if race == RACE_BIO:
+    if race == Race.BIO:
         if tier > 3 - char_get_absorbs(ch):
             send_to_char(g, ch, "You need to absorb something to transform!\r\n")
             return False
-    elif race == RACE_MAJIN and tier == 2:
+    elif race == Race.MAJIN and tier == 2:
         if char_get_absorbs(ch) > 0:
             send_to_char(g, ch, "You need to ingest someone before you can use that form.\r\n")
             return False
@@ -629,12 +395,12 @@ def race_check_trans_unlock(g: GameWorld, ch: char_data, tier: int) -> bool:
             return False
 
     # Second, check for RPP requirements.
-    if race == RACE_ANDROID:
+    if race == Race.ANDROID:
         rpp_cost = 0 if tier == 1 else 5 if tier == 6 else 1  # free for androids at first: they pay PS instead
-    elif race == RACE_MAJIN:
+    elif race == Race.MAJIN:
         rpp_cost = 1 if tier == 1 else 2 if tier in (2, 3) else 0
     else:
-        rpp_cost = 2 if _race_max_transform_tier(ch) == tier else 1
+        rpp_cost = 2 if ch.race.max_transform_tier(ch) == tier else 1
 
     if rpp_cost and not char_get_transcost(ch, tier - 1):
         if char_get_rp(ch) < rpp_cost:
@@ -645,7 +411,7 @@ def race_check_trans_unlock(g: GameWorld, ch: char_data, tier: int) -> bool:
         send_to_char(g, ch, "You pay {:d} RPP to permanently unlock this transformation!\r\n", rpp_cost)
 
     # Android upgrades cost PS instead of RPP. But this system has now been standardized so anything can.
-    ps_cost = 50 if race == RACE_ANDROID and tier == 1 else 0
+    ps_cost = 50 if race == Race.ANDROID and tier == 1 else 0
     if ps_cost and not char_get_transcost(ch, tier - 1):
         if char_get_practice_points(g, ch) < 50:
             send_to_char(
@@ -669,8 +435,8 @@ def _bpl_req(ch: char_data, tier: int) -> str:
 
 
 def race_display_forms(g: GameWorld, ch: char_data) -> None:
-    _sw1 = char_get_race(ch)
-    if _sw1 == RACE_HUMAN:
+    _sw1 = ch.race
+    if _sw1 == Race.HUMAN:
         send_to_char(g, ch, "              @YSuper @CHuman@n\r\n")
         send_to_char(g, ch, "@b------------------------------------------------@n\r\n")
         send_to_char(
@@ -698,7 +464,7 @@ def race_display_forms(g: GameWorld, ch: char_data) -> None:
             _bpl_req(ch, 4),
         )
         send_to_char(g, ch, "@b------------------------------------------------@n\r\n")
-    elif _sw1 == RACE_SAIYAN:
+    elif _sw1 == Race.SAIYAN:
         if has_flag(ch, PlayerFlag.LSSJ):
             send_to_char(g, ch, "                @YSuper @CSaiyan@n\r\n")
             send_to_char(g, ch, "@b-------------------------------------------------@n\r\n")
@@ -743,7 +509,7 @@ def race_display_forms(g: GameWorld, ch: char_data) -> None:
                 _bpl_req(ch, 4),
             )
             send_to_char(g, ch, "@b------------------------------------------------@n\r\n")
-    elif _sw1 == RACE_ICER:
+    elif _sw1 == Race.ICER:
         send_to_char(g, ch, "              @YTransform@n\r\n")
         send_to_char(g, ch, "@b------------------------------------------------@n\r\n")
         send_to_char(
@@ -771,7 +537,7 @@ def race_display_forms(g: GameWorld, ch: char_data) -> None:
             _bpl_req(ch, 4),
         )
         send_to_char(g, ch, "@b------------------------------------------------@n\r\n")
-    elif _sw1 == RACE_KONATSU:
+    elif _sw1 == Race.KONATSU:
         send_to_char(g, ch, "              @YShadow@n\r\n")
         send_to_char(g, ch, "@b------------------------------------------------@n\r\n")
         send_to_char(
@@ -793,7 +559,7 @@ def race_display_forms(g: GameWorld, ch: char_data) -> None:
             _bpl_req(ch, 3),
         )
         send_to_char(g, ch, "@b------------------------------------------------@n\r\n")
-    elif _sw1 == RACE_NAMEK:
+    elif _sw1 == Race.NAMEK:
         send_to_char(g, ch, "              @YSuper @CNamek@n\r\n")
         send_to_char(g, ch, "@b------------------------------------------------@n\r\n")
         send_to_char(
@@ -821,7 +587,7 @@ def race_display_forms(g: GameWorld, ch: char_data) -> None:
             _bpl_req(ch, 4),
         )
         send_to_char(g, ch, "@b------------------------------------------------@n\r\n")
-    elif _sw1 == RACE_MUTANT:
+    elif _sw1 == Race.MUTANT:
         send_to_char(g, ch, "              @YMutate@n\r\n")
         send_to_char(g, ch, "@b------------------------------------------------@n\r\n")
         send_to_char(
@@ -843,7 +609,7 @@ def race_display_forms(g: GameWorld, ch: char_data) -> None:
             _bpl_req(ch, 3),
         )
         send_to_char(g, ch, "@b------------------------------------------------@n\r\n")
-    elif _sw1 == RACE_HALFBREED:
+    elif _sw1 == Race.HALFBREED:
         send_to_char(g, ch, "              @YSuper @CSaiyan@n\r\n")
         send_to_char(g, ch, "@b------------------------------------------------@n\r\n")
         send_to_char(
@@ -865,7 +631,7 @@ def race_display_forms(g: GameWorld, ch: char_data) -> None:
             _bpl_req(ch, 3),
         )
         send_to_char(g, ch, "@b------------------------------------------------@n\r\n")
-    elif _sw1 == RACE_BIO:
+    elif _sw1 == Race.BIO:
         send_to_char(g, ch, "              @YPerfection@n\r\n")
         send_to_char(g, ch, "@b------------------------------------------------@n\r\n")
         send_to_char(
@@ -893,7 +659,7 @@ def race_display_forms(g: GameWorld, ch: char_data) -> None:
             _bpl_req(ch, 4),
         )
         send_to_char(g, ch, "@b------------------------------------------------@n\r\n")
-    elif _sw1 == RACE_ANDROID:
+    elif _sw1 == Race.ANDROID:
         send_to_char(g, ch, "              @YUpgrade@n\r\n")
         send_to_char(g, ch, "@b------------------------------------------------@n\r\n")
         send_to_char(
@@ -933,7 +699,7 @@ def race_display_forms(g: GameWorld, ch: char_data) -> None:
             _bpl_req(ch, 6),
         )
         send_to_char(g, ch, "@b------------------------------------------------@n\r\n")
-    elif _sw1 == RACE_MAJIN:
+    elif _sw1 == Race.MAJIN:
         send_to_char(g, ch, "              @YMorph@n\r\n")
         send_to_char(g, ch, "@b------------------------------------------------@n\r\n")
         send_to_char(
@@ -955,7 +721,7 @@ def race_display_forms(g: GameWorld, ch: char_data) -> None:
             _bpl_req(ch, 3),
         )
         send_to_char(g, ch, "@b------------------------------------------------@n\r\n")
-    elif _sw1 == RACE_KAI:
+    elif _sw1 == Race.KAI:
         send_to_char(g, ch, "              @YMystic@n\r\n")
         send_to_char(g, ch, "@b------------------------------------------------@n\r\n")
         send_to_char(
@@ -977,7 +743,7 @@ def race_display_forms(g: GameWorld, ch: char_data) -> None:
             _bpl_req(ch, 3),
         )
         send_to_char(g, ch, "@b------------------------------------------------@n\r\n")
-    elif _sw1 == RACE_TRUFFLE:
+    elif _sw1 == Race.TRUFFLE:
         send_to_char(g, ch, "              @YAscend@n\r\n")
         send_to_char(g, ch, "@b------------------------------------------------@n\r\n")
         send_to_char(
@@ -1014,8 +780,8 @@ def race_display_trans_req(g: GameWorld, ch: char_data) -> None:
 
 
 def race_echo_transform(g: GameWorld, ch: char_data, tier: int) -> None:
-    _sw1 = char_get_race(ch)
-    if _sw1 == RACE_HUMAN:
+    _sw1 = ch.race
+    if _sw1 == Race.HUMAN:
         _sw2 = tier
         if _sw2 == 1:
             act(
@@ -1099,7 +865,7 @@ def race_echo_transform(g: GameWorld, ch: char_data, tier: int) -> None:
             return
         else:
             return
-    elif _sw1 == RACE_ICER:
+    elif _sw1 == Race.ICER:
         _sw3 = tier
         if _sw3 == 1:
             act(
@@ -1181,7 +947,7 @@ def race_echo_transform(g: GameWorld, ch: char_data, tier: int) -> None:
                 act_target(act_to.room),
             )
             return
-    elif _sw1 == RACE_KONATSU:
+    elif _sw1 == Race.KONATSU:
         _sw4 = tier
         if _sw4 == 1:
             act(
@@ -1243,7 +1009,7 @@ def race_echo_transform(g: GameWorld, ch: char_data, tier: int) -> None:
                 act_target(act_to.room),
             )
             return
-    elif _sw1 == RACE_NAMEK:
+    elif _sw1 == Race.NAMEK:
         _sw5 = tier
         if _sw5 == 1:
             act(
@@ -1325,7 +1091,7 @@ def race_echo_transform(g: GameWorld, ch: char_data, tier: int) -> None:
                 act_target(act_to.room),
             )
             return
-    elif _sw1 == RACE_MUTANT:
+    elif _sw1 == Race.MUTANT:
         _sw6 = tier
         if _sw6 == 1:
             act(
@@ -1387,7 +1153,7 @@ def race_echo_transform(g: GameWorld, ch: char_data, tier: int) -> None:
                 act_target(act_to.room),
             )
             return
-    elif _sw1 in (RACE_HALFBREED, RACE_SAIYAN):
+    elif _sw1 in (Race.HALFBREED, Race.SAIYAN):
         _sw7 = tier
         if _sw7 == 1:
             act(
@@ -1489,7 +1255,7 @@ def race_echo_transform(g: GameWorld, ch: char_data, tier: int) -> None:
                 act_target(act_to.room),
             )
             return
-    elif _sw1 == RACE_BIO:
+    elif _sw1 == Race.BIO:
         _sw8 = tier
         if _sw8 == 1:
             act(
@@ -1571,7 +1337,7 @@ def race_echo_transform(g: GameWorld, ch: char_data, tier: int) -> None:
                 act_target(act_to.room),
             )
             return
-    elif _sw1 == RACE_ANDROID:
+    elif _sw1 == Race.ANDROID:
         _sw9 = tier
         if _sw9 == 1 or _sw9 == 2 or _sw9 == 3 or _sw9 == 4 or _sw9 == 5 or _sw9 == 6:
             act(
@@ -1593,7 +1359,7 @@ def race_echo_transform(g: GameWorld, ch: char_data, tier: int) -> None:
                 act_target(act_to.room),
             )
             return
-    elif _sw1 == RACE_MAJIN:
+    elif _sw1 == Race.MAJIN:
         _sw10 = tier
         if _sw10 == 1:
             act(
@@ -1655,7 +1421,7 @@ def race_echo_transform(g: GameWorld, ch: char_data, tier: int) -> None:
                 act_target(act_to.room),
             )
             return
-    elif _sw1 == RACE_KAI:
+    elif _sw1 == Race.KAI:
         _sw11 = tier
         if _sw11 == 1:
             act(
@@ -1717,7 +1483,7 @@ def race_echo_transform(g: GameWorld, ch: char_data, tier: int) -> None:
                 act_target(act_to.room),
             )
             return
-    elif _sw1 == RACE_TRUFFLE:
+    elif _sw1 == Race.TRUFFLE:
         _sw12 = tier
         if _sw12 == 1:
             act(
@@ -1788,8 +1554,8 @@ def race_echo_transform(g: GameWorld, ch: char_data, tier: int) -> None:
 
 
 def race_echo_revert(g: GameWorld, ch: char_data, tier: int) -> None:
-    _sw1 = char_get_race(ch)
-    if _sw1 == RACE_HUMAN:
+    _sw1 = ch.race
+    if _sw1 == Race.HUMAN:
         _sw2 = tier
         if _sw2 == 1:
             act(g, "@wYou revert from @CSuper @cHuman @GFirst@w.@n", True, ch, None, None, act_target(act_to.actor))
@@ -1807,7 +1573,7 @@ def race_echo_revert(g: GameWorld, ch: char_data, tier: int) -> None:
             act(g, "@wYou revert from @CSuper @cHuman @GFourth@w.@n", True, ch, None, None, act_target(act_to.actor))
             act(g, "@w$n@w reverts from @CSuper @cHuman @GFourth@w.@n", True, ch, None, None, act_target(act_to.room))
             return
-    elif _sw1 in (RACE_SAIYAN, RACE_HALFBREED):
+    elif _sw1 in (Race.SAIYAN, Race.HALFBREED):
         _sw3 = tier
         if _sw3 == 4:
             act(g, "@wYou revert from @CSuper @cSaiyan @GFourth@w.@n", True, ch, None, None, act_target(act_to.actor))
@@ -1861,7 +1627,7 @@ def race_echo_revert(g: GameWorld, ch: char_data, tier: int) -> None:
             act(g, "@wYou revert from @CSuper @cSaiyan @GFirst@w.@n", True, ch, None, None, act_target(act_to.actor))
             act(g, "@w$n@w reverts from @CSuper @cSaiyan @GFirst.@n", True, ch, None, None, act_target(act_to.room))
             return
-    elif _sw1 == RACE_ICER:
+    elif _sw1 == Race.ICER:
         _sw4 = tier
         if _sw4 == 4:
             act(g, "@wYou revert from @CTransform @GFourth@w.@n", True, ch, None, None, act_target(act_to.actor))
@@ -1879,7 +1645,7 @@ def race_echo_revert(g: GameWorld, ch: char_data, tier: int) -> None:
             act(g, "@wYou revert from @CTransform @GFirst@w.@n", True, ch, None, None, act_target(act_to.actor))
             act(g, "@w$n@w reverts from @CTransform @GFirst.@n", True, ch, None, None, act_target(act_to.room))
             return
-    elif _sw1 == RACE_KONATSU:
+    elif _sw1 == Race.KONATSU:
         _sw5 = tier
         if _sw5 == 3:
             act(g, "@wYou revert from @CShadow @GThird@w.@n", True, ch, None, None, act_target(act_to.actor))
@@ -1893,7 +1659,7 @@ def race_echo_revert(g: GameWorld, ch: char_data, tier: int) -> None:
             act(g, "@wYou revert from @CShadow @GFirst@w.@n", True, ch, None, None, act_target(act_to.actor))
             act(g, "@w$n@w reverts from @CShadow @GFirst.@n", True, ch, None, None, act_target(act_to.room))
             return
-    elif _sw1 == RACE_NAMEK:
+    elif _sw1 == Race.NAMEK:
         _sw6 = tier
         if _sw6 == 4:
             act(g, "@wYou revert from @CSuper @cNamek @GFourth@w.@n", True, ch, None, None, act_target(act_to.actor))
@@ -1911,7 +1677,7 @@ def race_echo_revert(g: GameWorld, ch: char_data, tier: int) -> None:
             act(g, "@wYou revert from @CSuper @cNamek @GFirst@w.@n", True, ch, None, None, act_target(act_to.actor))
             act(g, "@w$n@w reverts from @CSuper @cNamek @GFirst.@n", True, ch, None, None, act_target(act_to.room))
             return
-    elif _sw1 == RACE_MUTANT:
+    elif _sw1 == Race.MUTANT:
         _sw7 = tier
         if _sw7 == 3:
             act(g, "@wYou revert from @CMutate @GThird@w.@n", True, ch, None, None, act_target(act_to.actor))
@@ -1925,7 +1691,7 @@ def race_echo_revert(g: GameWorld, ch: char_data, tier: int) -> None:
             act(g, "@wYou revert from @CMutate @GFirst@w.@n", True, ch, None, None, act_target(act_to.actor))
             act(g, "@w$n@w reverts from @CMutate @GFirst.@n", True, ch, None, None, act_target(act_to.room))
             return
-    elif _sw1 == RACE_KAI:
+    elif _sw1 == Race.KAI:
         _sw8 = tier
         if _sw8 == 3:
             act(g, "@wYou revert from @CMystic @GThird@w.@n", True, ch, None, None, act_target(act_to.actor))
@@ -1941,18 +1707,11 @@ def race_echo_revert(g: GameWorld, ch: char_data, tier: int) -> None:
             return
 
 
-def race_find(arg: str, sex: int, pc_only: bool) -> int:
-    """The race named arg that may have sex (and be played, if pc_only), or RACE_UNDEFINED."""
-    for r in range(NUM_RACES):
-        if pc_only and not race_is_playable(r):
-            continue
-        if not race_valid_sex(r, sex):
-            continue
-        if str_eq_nocase(arg, _RACE_DISPLAY_NAMES[r]):
-            return r
-    return RACE_UNDEFINED
+def race_find(arg: str, sex: int, pc_only: bool) -> Race | None:
+    """The race named exactly arg (ignoring case) that may have sex, and be played if pc_only; None for none."""
+    return partial_match(arg, [r for r in Race.all() if (r.playable or not pc_only) and r.allows_sex(sex)], exact=True)
 
 
-def race_rpp_refund(r: int) -> int:
+def race_rpp_refund(r: Race) -> int:
     """RPP refunded for deleting a character of race r: none (quirk: the C++'s table is commented out)."""
     return 0

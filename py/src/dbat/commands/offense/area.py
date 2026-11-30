@@ -19,7 +19,6 @@ from dbat.entities.character_utils import (
     chance_to_hit,
     char_get_level,
     char_get_skills_perf,
-    char_is_icer,
     char_is_npc,
     check_points,
     check_skill,
@@ -36,6 +35,7 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import room_people
 from dbat.entities.room_utils import room_of
 from dbat.net.messages import act, act_msgs, act_target, act_triple
+from dbat.races import Race
 from dbat.structs import GameWorld, char_data
 from dbat.systems.combat import damtype, handle_cooldown, handle_dodge, handle_knockdown, hurt
 from dbat.systems.techniques import tech_handle_charge
@@ -104,7 +104,7 @@ def area_fair_game_no_group(g: GameWorld, ch: char_data, vict: char_data) -> boo
 def area_vanishes(g: GameWorld, ch: char_data, vict: char_data, msgs: act_msgs) -> bool:
     """vict vanishes from it with a zanzoken, or as a fast icer might, saying so by msgs and paying for it; or doesn't"""
     if (
-        not ((not char_is_npc(vict) and char_is_icer(vict) and rand_number(g, 1, 30) >= 28) or has_flag(vict, AffFlag.ZANZOKEN))
+        not ((not char_is_npc(vict) and vict.race is Race.ICER and rand_number(g, 1, 30) >= 28) or has_flag(vict, AffFlag.ZANZOKEN))
         or getCurST(g, vict) < 1 or vict.position == POS_SLEEPING
     ):  # fmt: skip
         return False

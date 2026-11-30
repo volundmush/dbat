@@ -46,7 +46,6 @@ from dbat.entities.character_utils import (
     char_get_skill,
     char_get_skills_base,
     char_hmhr,
-    char_is_android,
     char_is_npc,
     get_i_name,
     getCurPL,
@@ -68,6 +67,7 @@ from dbat.entities.room_utils import (
     room_sect,
 )
 from dbat.net.messages import act, act_target
+from dbat.races import Race
 from dbat.structs import GameWorld, char_data, obj_data, obj_vnum, room_vnum
 from dbat.systems.maputils import printmap
 from dbat.systems.search import get_char_vis, search_target
@@ -400,7 +400,7 @@ def do_track(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
     if not arg and fighting is not None:
         vict = fighting
         send_to_char(g, ch, "You focus on the one your are fighting.\r\n")
-        if has_flag(vict, AffFlag.NOTRACK) or char_is_android(vict):
+        if has_flag(vict, AffFlag.NOTRACK) or vict.race is Race.ANDROID:
             send_to_char(g, ch, "You can't sense them.\r\n")
             return
         if not read_sense_memory(g, ch, vict):
@@ -409,7 +409,7 @@ def do_track(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         act(g, "You look at $N@n intently for a moment.", True, ch, None, vict, act_target(act_to.actor))
         act(g, "$n looks at you intently for a moment.", True, ch, None, vict, act_target(act_to.vict))
         act(g, "$n looks at $N@n intently for a moment.", True, ch, None, vict, act_target(act_to.notvict))
-        if not char_is_android(vict):
+        if vict.race is not Race.ANDROID:
             _sense_alignment(g, ch, vict)
             _sense_power(g, ch, vict)
         else:
@@ -423,7 +423,7 @@ def do_track(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
             if i.connected != CON_PLAYING:
                 continue
             other = nn(i.character)
-            if char_is_android(other):
+            if other.race is Race.ANDROID:
                 continue
             if other is ch:
                 continue
@@ -466,7 +466,7 @@ def do_track(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         send_to_char(g, ch, "No one is around by that name.\r\n")
         return
     # We can't track the victim.
-    if has_flag(vict, AffFlag.NOTRACK) or char_is_android(vict):
+    if has_flag(vict, AffFlag.NOTRACK) or vict.race is Race.ANDROID:
         send_to_char(g, ch, "You can't sense them.\r\n")
         return
 
@@ -521,7 +521,7 @@ def do_track(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         act(g, "You look at $N@n intently for a moment.", True, ch, None, vict, act_target(act_to.actor))
         act(g, "$n looks at you intently for a moment.", True, ch, None, vict, act_target(act_to.vict))
         act(g, "$n looks at $N intently for a moment.", True, ch, None, vict, act_target(act_to.notvict))
-        if not char_is_android(vict):
+        if vict.race is not Race.ANDROID:
             _sense_alignment(g, ch, vict)
             _sense_power(g, ch, vict)
             if not read_sense_memory(g, ch, vict):

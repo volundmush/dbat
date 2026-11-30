@@ -124,14 +124,6 @@ from dbat.entities.character_utils import (
     char_get_skills_perf,
     char_get_speedi,
     char_in_arena,
-    char_is_android,
-    char_is_bio,
-    char_is_demon,
-    char_is_icer,
-    char_is_kurzak,
-    char_is_majin,
-    char_is_mechanical,
-    char_is_nail,
     char_is_npc,
     char_set_skills_base,
     char_set_suppressed,
@@ -167,6 +159,8 @@ from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import obj_from_char, obj_to_room
 from dbat.entities.room_utils import room_contents_slot, room_get_gravity, room_of
 from dbat.net.messages import act, act_msgs, act_target, act_triple, act_triple_vict_last
+from dbat.races import Race
+from dbat.senseis import Sensei
 from dbat.structs import GameWorld, char_data, id_list, obj_data, obj_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.combat import (
@@ -224,11 +218,11 @@ __all__ = [
 
 
 def headbutt_cooldown(s: strike_shot) -> int:
-    return 5 if char_is_kurzak(s.ch) and char_get_skill(s.ch, SKILL_HEADBUTT) >= 100 else 6
+    return 5 if s.ch.sensei is Sensei.KURZAK and char_get_skill(s.ch, SKILL_HEADBUTT) >= 100 else 6
 
 
 def kurzak_headbutt(s: strike_shot) -> None:
-    if not char_is_kurzak(s.ch):
+    if s.ch.sensei is not Sensei.KURZAK:
         return
     if char_get_skill(s.ch, SKILL_HEADBUTT) >= 60:
         s.dmg = int(s.dmg + s.dmg * 0.1)
@@ -257,7 +251,7 @@ def headbutt_knockout(s: strike_shot, where: int) -> None:
 
 def headbutt_crit(s: strike_shot) -> float:
     mult = calc_critical(s.g, s.ch, 0)
-    if char_is_kurzak(s.ch) and not char_is_npc(s.ch) and char_get_skills_base(s.ch, SKILL_STYLE) >= 75:
+    if s.ch.sensei is Sensei.KURZAK and not char_is_npc(s.ch) and char_get_skills_base(s.ch, SKILL_STYLE) >= 75:
         mult += 1
     return mult
 
@@ -342,7 +336,7 @@ def seishou_locate(s: ki_shot) -> int:
 
 
 def has_water(s: ki_shot) -> bool:
-    if char_is_android(nn(s.vict)):
+    if nn(s.vict).race is Race.ANDROID:
         send_to_char(s.g, s.ch, "There is not a necessary amount of water in cybernetic creatures.\r\n")
         return False
     return True
@@ -412,7 +406,7 @@ def koteiru_freeze(s: ki_shot, how: ki_outcome) -> None:
     if how != ki_outcome.hit or getCurPL(s.g, nn(s.vict)) <= 1:
         return
     vict = nn(s.vict)
-    if rand_number(s.g, 1, 4) == 1 and not has_flag(vict, AffFlag.FROZEN) and not char_is_demon(vict):
+    if rand_number(s.g, 1, 4) == 1 and not has_flag(vict, AffFlag.FROZEN) and vict.race is not Race.DEMON:
         act(s.g, "@CYour body completely freezes!@n", True, vict, None, None, act_target(act_to.actor))
         act(s.g, "@c$n's@C body completely freezes!@n", True, vict, None, None, act_target(act_to.room))
         set_flag(vict, AffFlag.FROZEN, True)
@@ -1765,7 +1759,7 @@ def do_combine(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     if not char_get_skill(ch, attack_skills[attack]):
         send_to_char(g, ch, "You do not know that skill.\r\n")
         return
-    if attack_skills[attack] == 440 and not char_is_nail(ch):
+    if attack_skills[attack] == 440 and ch.sensei is not Sensei.NAIL:
         send_to_char(g, ch, "Only students of Nail know how to combine that attack effectively.\r\n")
         return
     charged = ch.charge >= getMaxKI(g, ch) * 0.05
@@ -2087,7 +2081,7 @@ def throw_object(g: GameWorld, ch: char_data, argument: str, obj: obj_data, vict
         return
 
     if perc - perc2 // 10 < prob:
-        if has_flag(obj, ExtraFlag.ICE) and char_is_demon(vict):
+        if has_flag(obj, ExtraFlag.ICE) and vict.race is Race.DEMON:
             act_triple_vict_last(g, THROWN_MELTS, ch, obj, vict)
             decCurST(g, ch, getEffMaxPL(g, ch) // 100 + weight, 0)
             extract_obj(g, obj)
@@ -2124,19 +2118,19 @@ def throw_object(g: GameWorld, ch: char_data, argument: str, obj: obj_data, vict
         act_triple(
             g,
             THROWN_METAL
-            if char_is_android(vict) or char_is_mechanical(vict)
-            else (THROWN_GOO if char_is_majin(vict) else THROWN_BLOOD),
+            if vict.race is Race.ANDROID or vict.race is Race.MECHANICAL
+            else (THROWN_GOO if vict.race is Race.MAJIN else THROWN_BLOOD),
             ch,
             None,
             vict,
         )
-        if has_flag(obj, ExtraFlag.ICE) and not char_is_android(vict) and not char_is_icer(vict):
+        if has_flag(obj, ExtraFlag.ICE) and vict.race is not Race.ANDROID and vict.race is not Race.ICER:
             decCurST(g, vict, int((getMaxST(g, vict) * 0.005) + weight), 0)
             act(g, "@mYou lose some stamina to the @ccold@m!@n", True, ch, None, vict, act_target(act_to.vict))
             act(g, "@C$N@m loses some stamina to the @ccold@m!@n", True, ch, None, vict, act_target(act_to.actor))
             act(g, "@C$N@m loses some stamina to the @ccold@m!@n", True, ch, None, vict, act_target(act_to.notvict))
         damage = int(damage * calc_critical(g, ch, 0))
-    if has_flag(obj, ExtraFlag.HOT) and not char_is_demon(vict) and not char_get_bonuses(vict, BONUS_FIREPROOF):
+    if has_flag(obj, ExtraFlag.HOT) and vict.race is not Race.DEMON and not char_get_bonuses(vict, BONUS_FIREPROOF):
         act_triple(g, THROWN_BURNS, ch, None, vict)
         set_flag(vict, AffFlag.BURNED, True)
         damage = int(damage + damage * 0.4)
@@ -2393,7 +2387,7 @@ def do_selfd(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
         set_flag(ch, PlayerFlag.SELFD2, False)
         if has_flag(ch, PlayerFlag.IMMORTAL):
             char_set_con_sdcooldown(ch, 600)
-        if (char_is_majin(ch) or char_is_bio(ch)) and getCurLFPercent(ch) > 0.5:
+        if (ch.race is Race.MAJIN or ch.race is Race.BIO) and getCurLFPercent(ch) > 0.5:
             decCurLFPercent(g, ch, 2, -1)
             set_flag(ch, PlayerFlag.GOOP, True)
             ch.gooptime = 70

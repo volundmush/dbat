@@ -52,11 +52,8 @@ from dbat.entities.character_utils import (
     char_get_level,
     char_get_skill,
     char_get_skills_base,
-    char_is_bardock,
     char_is_humanoid,
-    char_is_mutant,
     char_is_npc,
-    char_is_piccolo,
     check_points,
     getCurPL,
     getCurST,
@@ -79,6 +76,8 @@ from dbat.entities.room_utils import (
     room_set_geffect,
 )
 from dbat.net.messages import act, act_msgs, act_target, act_triple
+from dbat.races import Race
+from dbat.senseis import Sensei
 from dbat.structs import GameWorld, char_data, id_list, room_vnum
 from dbat.systems.combat import (
     calc_critical,
@@ -110,7 +109,7 @@ __all__ = ["do_bite", "do_heeldrop", "do_rogafufuken", "do_slam", "do_tailwhip"]
 
 
 def heeldrop_cooldown(s: strike_shot) -> int:
-    return 7 if char_is_piccolo(s.ch) and char_get_skills_base(s.ch, SKILL_STYLE) >= 75 else 9
+    return 7 if s.ch.sensei is Sensei.PICCOLO and char_get_skills_base(s.ch, SKILL_STYLE) >= 75 else 9
 
 
 def heeldrop_defense(s: strike_shot) -> tuple[int, int, int]:
@@ -149,7 +148,7 @@ def heeldrop_crashdown(s: strike_shot, where: int) -> None:
 
 
 def slam_cooldown(s: strike_shot) -> int:
-    return 7 if char_is_bardock(s.ch) and char_get_skills_base(s.ch, SKILL_STYLE) >= 75 else 9
+    return 7 if s.ch.sensei is Sensei.BARDOCK and char_get_skills_base(s.ch, SKILL_STYLE) >= 75 else 9
 
 
 # What the room shows of an impact: (to_char, to_room if not to_char); an empty one is nothing
@@ -773,7 +772,7 @@ def do_bite(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     vict = None
     obj = None
     if not char_is_npc(ch) and (
-        not char_is_mutant(ch) or (char_get_genome(ch, 0) != 7 and char_get_genome(ch, 1) != 7)
+        ch.race is not Race.MUTANT or (char_get_genome(ch, 0) != 7 and char_get_genome(ch, 1) != 7)
     ):
         send_to_char(g, ch, "You don't want to put that in your mouth, you don't know where it has been!\r\n")
         return

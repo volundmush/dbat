@@ -84,7 +84,6 @@ from dbat.entities.accessors import (
     char_get_master,
     char_get_position,
     char_get_practice_points,
-    char_get_race,
     char_get_real_abils_cha,
     char_get_real_abils_intel,
     char_get_starphase,
@@ -121,18 +120,8 @@ from dbat.entities.character_utils import (
     char_get_name,
     char_get_skill,
     char_get_speedi,
-    char_is_android,
-    char_is_bio,
-    char_is_halfbreed,
-    char_is_hoshijin,
     char_is_humanoid,
-    char_is_icer,
-    char_is_kanassan,
-    char_is_majin,
-    char_is_nail,
-    char_is_namek,
     char_is_npc,
-    char_is_saiyan,
     char_is_transformed,
     check_skill,
     decCurKI,
@@ -189,13 +178,13 @@ from dbat.entities.room_utils import (
 )
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.olc.genzon import find_zone_by_thing
+from dbat.races import Race
+from dbat.senseis import Sensei
 from dbat.structs import GameWorld, affected_type, char_data, obj_data, obj_vnum, room_vnum
 from dbat.systems.broadcast import send_to_scouter, send_to_sense
 from dbat.systems.class_ import level_exp
 from dbat.systems.fight import die, set_fighting
 from dbat.systems.races import (
-    race_can_revert,
-    race_can_transform,
     race_check_can_transform,
     race_check_trans_unlock,
     race_current_form,
@@ -205,7 +194,6 @@ from dbat.systems.races import (
     race_echo_transform,
     race_find_form,
     race_flag_to_tier,
-    race_has_noisy_transformations,
 )
 from dbat.systems.search import get_char_vis, search_target
 from dbat.util.args import take_arg
@@ -541,7 +529,7 @@ def do_kura(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 def do_candy(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
-    if not char_is_majin(ch):
+    if ch.race is not Race.MAJIN:
         send_to_char(g, ch, "You are not a majin, how can you do that?\r\n")
         return
     vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "Turn who into candy?\r\n")
@@ -618,7 +606,7 @@ def do_candy(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) 
 def do_future(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
-    if char_is_npc(ch) or not char_is_kanassan(ch):
+    if char_is_npc(ch) or ch.race is not Race.KANASSAN:
         send_to_char(g, ch, "You are incapable of this ability.\r\n")
         return
     if not arg:
@@ -695,7 +683,7 @@ def do_suppress(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
     if char_is_npc(ch):
         return
     refusal = ""
-    if char_is_android(ch):
+    if ch.race is Race.ANDROID:
         refusal = "You are unable to suppress your powerlevel.\r\n"
     elif char_get_bonuses(ch, BONUS_ARROGANT) > 0:
         refusal = "You are far too arrogant to hide your strength.\r\n"
@@ -904,7 +892,7 @@ def do_fury(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     arg, _ = take_arg(argument)
 
     refusal = ""
-    if not char_is_halfbreed(ch) or char_is_npc(ch):
+    if ch.race is not Race.HALFBREED or char_is_npc(ch):
         refusal = "You are furious, but you'll get over it.\r\n"
     elif has_flag(ch, PlayerFlag.FURY):
         refusal = "You are already furious, your next attack will devestate, hurry use it!\r\n"
@@ -944,7 +932,7 @@ def do_fury(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 def do_majinize(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
-    if not char_is_majin(ch):
+    if ch.race is not Race.MAJIN:
         send_to_char(g, ch, "You are not a majin and can not majinize anyone.\r\n")
         return
     if not arg:
@@ -1303,17 +1291,17 @@ def do_absorb(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
 
     if not check_skill(g, ch, SKILL_ABSORB):
         return
-    if char_is_android(ch) and not limb_ok(g, ch, 0):
+    if ch.race is Race.ANDROID and not limb_ok(g, ch, 0):
         return
-    if not char_is_npc(ch) and char_is_bio(ch) and not has_flag(ch, PlayerFlag.TAIL):
+    if not char_is_npc(ch) and ch.race is Race.BIO and not has_flag(ch, PlayerFlag.TAIL):
         send_to_char(g, ch, "You have no tail!\r\n")
         return
-    if not char_is_android(ch) and not char_is_bio(ch):
+    if ch.race is not Race.ANDROID and ch.race is not Race.BIO:
         send_to_char(g, ch, "You shouldn't have this skill, you are incapable of absorbing.\r\n")
         send_to_imm(g, str_format("ERROR: Absorb skill on {} when they are not a bio or android.", char_get_name(ch)))
         return
     refusal = ""
-    if char_get_fighting(g, ch) and not char_is_android(ch):
+    if char_get_fighting(g, ch) and ch.race is not Race.ANDROID:
         refusal = "You are too busy fighting!\r\n"
     elif char_get_grappled(g, ch):
         refusal = "You are currently being grappled with! Try 'escape'!\r\n"
@@ -1342,7 +1330,7 @@ def do_absorb(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int)
         char_set_absorbing(ch, None)
 
     # an android names whom to absorb from; a bio-android how, then whom
-    android = char_is_android(ch)
+    android = ch.race is Race.ANDROID
     if not arg:
         send_to_char(
             g, ch, "Who do you want to absorb?\r\n" if android else "Syntax: absorb (swallow | extract) (target)\r\n"
@@ -1449,7 +1437,7 @@ def do_regenerate(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: 
     amt = int((getEffMaxPL(g, ch) * 0.01) * num)
     if amt > 1:
         amt = amt // 2
-    if char_is_bio(ch):
+    if ch.race is Race.BIO:
         amt = int(amt * 0.9)
     life, energy = int(getCurLF(g, ch) - amt * 0.8), int(getCurKI(g, ch) - amt * 0.2)
     if (life <= 0 or energy <= 0) and not char_is_npc(ch):
@@ -1513,7 +1501,7 @@ def do_regenerate(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: 
     if char_is_npc(ch):
         return
     _regrow_limbs(g, ch)
-    if not has_flag(ch, PlayerFlag.TAIL) and char_is_bio(ch):
+    if not has_flag(ch, PlayerFlag.TAIL) and ch.race is Race.BIO:
         set_flag(ch, PlayerFlag.TAIL, True)
         act(g, "You regrow your tail!", True, ch, None, None, act_target(act_to.actor))
         act(g, "$n regrows $s tail!", True, ch, None, None, act_target(act_to.room))
@@ -1578,7 +1566,7 @@ def do_kaioken(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
         return
     if (
         not char_is_npc(ch)
-        and (char_is_transformed(ch) or (char_is_hoshijin(ch) and char_get_starphase(ch) > 0))
+        and (char_is_transformed(ch) or (ch.race is Race.HOSHIJIN and char_get_starphase(ch) > 0))
         and x > 5
     ):
         send_to_char(g, ch, "You can not manage a kaioken level higher than 5 when transformed.\r\n")
@@ -1769,7 +1757,7 @@ def _mend(g: GameWorld, ch: char_data, vict: char_data, heal: int) -> None:
     """A healing's mending beyond powerlevel, by ch of vict"""
     self = vict is ch
     # nail's students restore stamina too
-    if char_is_nail(ch):
+    if ch.sensei is Sensei.NAIL:
         skill = char_get_skill(ch, SKILL_HEAL)
         share = 0.4 if skill >= 100 else 0.2 if skill >= 60 else 0.1 if skill >= 40 else 0
         if share > 0:
@@ -1796,15 +1784,19 @@ def _mend(g: GameWorld, ch: char_data, vict: char_data, heal: int) -> None:
             remove_affect(g, vict, AffFlag.HYDROZAP)
     for limb in range(4):
         char_set_limb_condition(vict, limb, 100)
-    if not has_flag(vict, PlayerFlag.TAIL) and (char_is_bio(vict) or char_is_icer(vict)) and not char_is_npc(vict):
+    if (
+        not has_flag(vict, PlayerFlag.TAIL)
+        and (vict.race is Race.BIO or vict.race is Race.ICER)
+        and not char_is_npc(vict)
+    ):
         set_flag(vict, PlayerFlag.TAIL, True)
     if (
         not has_flag(vict, PlayerFlag.STAIL)
-        and (char_is_saiyan(vict) or char_is_halfbreed(vict))
+        and (vict.race is Race.SAIYAN or vict.race is Race.HALFBREED)
         and not char_is_npc(vict)
     ):
         set_flag(vict, PlayerFlag.STAIL, True)
-    if not self and getCurLF(g, vict) <= getMaxLF(g, vict) * 0.5 and not char_is_android(vict):
+    if not self and getCurLF(g, vict) <= getMaxLF(g, vict) * 0.5 and vict.race is not Race.ANDROID:
         incCurLF(g, vict, int(getMaxLF(g, vict) * 0.35), True)
         send_to_char(g, vict, "You feel that your lifeforce has recovered some!\r\n")
 
@@ -1906,7 +1898,7 @@ def do_heal(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
     improve_skill(g, ch, SKILL_HEAL, 0)
     # a namekian of nail's teaching learns a little from healing a companion who needed it
     if (not self and (char_get_master(g, vict) is ch or char_get_master(g, ch) is vict or char_get_master(g, ch) is char_get_master(g, vict))
-            and char_is_nail(ch) and char_is_namek(ch) and level_exp(ch, char_get_level(ch) + 1) - char_get_exp(ch) > 0
+            and ch.sensei is Sensei.NAIL and ch.race is Race.NAMEK and level_exp(ch, char_get_level(ch) + 1) - char_get_exp(ch) > 0
             and getCurPL(g, vict) <= getEffMaxPL(g, vict) * 0.85 and rand_number(g, 1, 3) == 3):  # fmt: skip
         char_set_exp(ch, int(char_get_exp(ch) + level_exp(ch, char_get_level(ch) + 1) * 0.005))
     char_set_wait(ch, PULSE_2SEC)
@@ -2050,7 +2042,7 @@ def _unreachable(g: GameWorld, ch: char_data, tar: char_data) -> str:
         return "You've never sensed them up close so you do not have a good bearing on their ki signal.\r\n"
     if char_get_admlevel(tar) > 0 and char_get_admlevel(ch) < 1:
         return "That immortal prevents you from reaching them.\r\n"
-    if char_is_android(tar) or getCurPL(g, tar) < getCurPL(g, ch) * 0.001 + 1:
+    if tar.race is Race.ANDROID or getCurPL(g, tar) < getCurPL(g, ch) * 0.001 + 1:
         return "You can't sense them well enough.\r\n"
     if (
         not has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.AL)
@@ -2192,7 +2184,7 @@ def do_instant(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
 
 @ported("do_transform")
 def do_transform(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    if not race_can_transform(char_get_race(ch)):
+    if not ch.race.can_transform:
         send_to_char(g, ch, "You do not have a transformation.\r\n")
         return
     npc = char_is_npc(ch)
@@ -2210,7 +2202,7 @@ def do_transform(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
             race_display_trans_req(g, ch)
         return
     cur_form = race_current_form(g, ch)
-    can_revert = race_can_revert(char_get_race(ch))
+    can_revert = ch.race.can_revert
     # If we are in kaioken or something weird like that, prevent transforming.
     if not race_check_can_transform(g, ch):
         return
@@ -2256,7 +2248,7 @@ def do_transform(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: i
     set_flag(ch, trans_flag, True)
     race_echo_transform(g, ch, to_tier)
     reveal_hiding(g, ch, 0)  # No way is this a stealthy process...
-    if race_has_noisy_transformations(char_get_race(ch)):
+    if ch.race.noisy_transformations:
         zone = find_zone_by_thing(g, char_get_in_room(ch))
         if zone is not None:
             send_to_zone(g, "An explosion of power ripples through the surrounding area!\r\n", zone)
@@ -2335,7 +2327,7 @@ def _bandage(g: GameWorld, ch: char_data, target: str, bandages: obj_data) -> No
     if char_is_npc(vict):
         send_to_char(g, ch, "What ever for?\r\n")
         return
-    if char_is_android(vict):
+    if vict.race is Race.ANDROID:
         send_to_char(g, ch, "They are an android!\r\n")
         return
     if has_flag(vict, PlayerFlag.BANDAGED) or has_flag(vict, AffFlag.SPIRIT):

@@ -68,12 +68,12 @@ from dbat.entities.accessors import (
 )
 from dbat.entities.character_utils import (
     char_get_skills_mod,
-    char_is_android,
     char_reset_aff_abils,
     char_set_skills_mod,
     char_unlink_from_affect_list,
 )
 from dbat.entities.flags import set_flag
+from dbat.races import Race
 from dbat.structs import GameWorld, affected_type, char_data
 from dbat.util.log import mud_log
 
@@ -192,7 +192,7 @@ def affect_is_loadable(af: affected_type) -> bool:
 
 
 def affect_modify(g: GameWorld, ch: char_data, loc: int, mod: int, spec: int, bitv: AffFlag, add: bool) -> None:
-    if bitv != AffFlag.INFRAVISION or not char_is_android(ch):
+    if bitv != AffFlag.INFRAVISION or ch.race is not Race.ANDROID:
         set_flag(ch, bitv, add)
     if not add:
         mod = -mod
@@ -202,7 +202,7 @@ def affect_modify(g: GameWorld, ch: char_data, loc: int, mod: int, spec: int, bi
 def affect_modify_ar(g: GameWorld, ch: char_data, loc: int, mod: int, spec: int, bitv: AffFlag, add: bool) -> None:
     """An object's affect: every bit the object sets, those past the affects too, as the file had them."""
     for n in range(FLAG_BITS):
-        if bitv.has_bit(n) and (n != AffFlag.INFRAVISION.bit or not char_is_android(ch)):
+        if bitv.has_bit(n) and (n != AffFlag.INFRAVISION.bit or ch.race is not Race.ANDROID):
             ch.affected_by = ch.affected_by.with_bit(n, add)
     if not add:
         mod = -mod

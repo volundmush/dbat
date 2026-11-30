@@ -13,22 +13,6 @@ from dbat.consts import (
     BONUS_LOYAL,
     BONUS_PRODIGY,
     BONUS_UNFOCUSED,
-    CLASS_ANDSIX,
-    CLASS_BARDOCK,
-    CLASS_DABURA,
-    CLASS_FRIEZA,
-    CLASS_GINYU,
-    CLASS_JINTO,
-    CLASS_KABITO,
-    CLASS_KRANE,
-    CLASS_KURZAK,
-    CLASS_NAIL,
-    CLASS_NPC_COMMONER,
-    CLASS_PICCOLO,
-    CLASS_ROSHI,
-    CLASS_SHADOWDANCER,
-    CLASS_TAPION,
-    CLASS_TSUNA,
     CON_PLAYING,
     DTYPE_HALF,
     DTYPE_HEAD,
@@ -142,35 +126,9 @@ from dbat.entities.character_utils import (
     char_get_skill,
     char_in_arena,
     char_is_affected,
-    char_is_android,
-    char_is_andsix,
-    char_is_animal,
-    char_is_bardock,
-    char_is_bio,
-    char_is_dabura,
-    char_is_dragon,
-    char_is_frieza,
-    char_is_halfbreed,
-    char_is_human,
     char_is_humanoid,
-    char_is_icer,
-    char_is_jinto,
-    char_is_kabito,
-    char_is_kai,
-    char_is_kanassan,
-    char_is_konatsu,
-    char_is_krane,
-    char_is_kurzak,
-    char_is_majin,
-    char_is_mutant,
-    char_is_nail,
-    char_is_namek,
     char_is_nonptrans,
     char_is_npc,
-    char_is_piccolo,
-    char_is_roshi,
-    char_is_saiyan,
-    char_is_serpent,
     char_is_shadow_dragon1,
     char_is_shadow_dragon2,
     char_is_shadow_dragon3,
@@ -178,9 +136,7 @@ from dbat.entities.character_utils import (
     char_is_shadow_dragon5,
     char_is_shadow_dragon6,
     char_is_shadow_dragon7,
-    char_is_tapion,
     char_is_transformed,
-    char_is_tsuna,
     char_is_weighted,
     char_true_race_name,
     cureStatusKnockedOut,
@@ -252,6 +208,8 @@ from dbat.entities.relocate import (
 )
 from dbat.entities.room_utils import room_get_dir_option, room_of
 from dbat.net.messages import act_target
+from dbat.races import Race
+from dbat.senseis import Sensei
 from dbat.structs import GameWorld, attack_hit_type, char_data, mob_vnum, obj_data, obj_vnum, room_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.races import get_size, race_current_trans_tier
@@ -376,8 +334,8 @@ def stop_fighting(g: GameWorld, ch: char_data) -> None:
 
 # The senseis whose group bonus each number is (2 up), as group_bonus() of type 2 tells them
 _SENSEI_BONUSES: tuple[Callable[[char_data], bool], ...] = (
-    char_is_roshi, char_is_krane, char_is_bardock, char_is_nail, char_is_kabito, char_is_andsix, char_is_tapion,
-    char_is_frieza, char_is_tsuna, char_is_piccolo, char_is_kurzak, char_is_jinto, char_is_dabura,
+    Sensei.ROSHI.matches, Sensei.KRANE.matches, Sensei.BARDOCK.matches, Sensei.NAIL.matches, Sensei.KABITO.matches, Sensei.ANDSIX.matches, Sensei.TAPION.matches,
+    Sensei.FRIEZA.matches, Sensei.TSUNA.matches, Sensei.PICCOLO.matches, Sensei.KURZAK.matches, Sensei.JINTO.matches, Sensei.DABURA.matches,
 )  # fmt: skip
 
 
@@ -560,29 +518,29 @@ def _pick_n_throw(g: GameWorld, ch: char_data, buf: str) -> bool:
 
 # The special attack a mob of each sensei makes when fully charged, by how special the moment is: (at least, command,
 # argument; None for the target's name)
-_CLASS_SPECIALS: dict[int, tuple[tuple[int, str, str | None], ...]] = {
-    CLASS_ROSHI: (
+_CLASS_SPECIALS: dict[Sensei, tuple[tuple[int, str, str | None], ...]] = {
+    Sensei.ROSHI: (
         (100, "do_kakusanha", None),
         (80, "do_kienzan", None),
         (70, "do_kamehameha", None),
         (50, "do_barrier", "40"),
         (-1, "do_barrier", "25"),
     ),
-    CLASS_FRIEZA: (
+    Sensei.FRIEZA: (
         (100, "do_deathball", None),
         (80, "do_kienzan", None),
         (70, "do_deathbeam", None),
         (50, "do_barrier", "40"),
         (-1, "do_barrier", "25"),
     ),
-    CLASS_KRANE: (
+    Sensei.KRANE: (
         (100, "do_tribeam", None),
         (80, "do_hass", ""),
         (70, "do_dodonpa", None),
         (50, "do_barrier", "40"),
         (-1, "do_barrier", "25"),
     ),
-    CLASS_PICCOLO: (
+    Sensei.PICCOLO: (
         (100, "do_scatter", None),
         (80, "do_sbc", None),
         (70, "do_masenko", None),
@@ -590,54 +548,54 @@ _CLASS_SPECIALS: dict[int, tuple[tuple[int, str, str | None], ...]] = {
         (50, "do_barrier", "40"),
         (-1, "do_barrier", "25"),
     ),
-    CLASS_BARDOCK: (
+    Sensei.BARDOCK: (
         (100, "do_final", None),
         (80, "do_bigbang", None),
         (70, "do_galikgun", None),
         (50, "do_barrier", "40"),
         (-1, "do_barrier", "25"),
     ),
-    CLASS_ANDSIX: (
+    Sensei.ANDSIX: (
         (100, "do_hellflash", None),
         (80, "do_kousengan", None),
         (70, "do_dualbeam", None),
         (50, "do_barrier", "40"),
         (-1, "do_barrier", "25"),
     ),
-    CLASS_NAIL: (
+    Sensei.NAIL: (
         (100, "do_regenerate", "50"),
         (80, "do_heal", "self"),
         (70, "do_masenko", None),
         (-1, "do_zanzoken", ""),
     ),
-    CLASS_KURZAK: (
+    Sensei.KURZAK: (
         (100, "do_ensnare", None),
         (80, "do_seishou", None),
         (70, "do_renzo", None),
         (50, "do_barrier", "40"),
         (-1, "do_barrier", "25"),
     ),
-    CLASS_JINTO: ((100, "do_nova", None), (80, "do_breaker", None), (70, "do_trip", None), (-1, "do_zanzoken", "40")),
-    CLASS_TSUNA: ((100, "do_koteiru", None), (80, "do_razor", None), (70, "do_spike", None), (-1, "do_barrier", "20")),
-    CLASS_TAPION: (
+    Sensei.JINTO: ((100, "do_nova", None), (80, "do_breaker", None), (70, "do_trip", None), (-1, "do_zanzoken", "40")),
+    Sensei.TSUNA: ((100, "do_koteiru", None), (80, "do_razor", None), (70, "do_spike", None), (-1, "do_barrier", "20")),
+    Sensei.TAPION: (
         (100, "do_pslash", None),
         (80, "do_ddslash", None),
         (70, "do_tslash", None),
         (-1, "do_zanzoken", "40"),
     ),
-    CLASS_KABITO: (
+    Sensei.KABITO: (
         (100, "do_pbarrage", None),
         (80, "do_psyblast", None),
         (70, "do_heal", None),
         (-1, "do_zanzoken", "40"),
     ),
-    CLASS_DABURA: (
+    Sensei.DABURA: (
         (100, "do_hellspear", None),
         (80, "do_honoo", None),
         (70, "do_fireshield", None),
         (-1, "do_zanzoken", "40"),
     ),
-    CLASS_GINYU: (
+    Sensei.GINYU: (
         (100, "do_spiral", None),
         (80, "do_crusher", None),
         (70, "do_eraser", None),
@@ -666,12 +624,12 @@ def _mob_attack(g: GameWorld, ch: char_data, buf: str) -> None:
     if power > 20:
         power = 20
 
-    if ch.chclass == CLASS_NPC_COMMONER:
+    if ch.sensei == Sensei.COMMONER:
         special = 0
 
     dragonpass = True
 
-    if char_is_dragon(ch):
+    if ch.race is Race.DRAGON:
         if char_get_mob_vnum(g, ch) in tuple(mob_vnum(v) for v in range(81, 88)):
             dragonpass = True
             special = rand_number(g, 40, 100)
@@ -681,12 +639,16 @@ def _mob_attack(g: GameWorld, ch: char_data, buf: str) -> None:
     if (
         axion_dice(g, -10) > 90 and getCurHealthPercent(g, ch) <= 0.5 and not has_flag(ch, MobFlag.POWERUP)
         and char_get_mob_vnum(g, ch) != mob_vnum(25)
-        and not (char_is_android(ch) or char_is_animal(ch) or ch.chclass == CLASS_NPC_COMMONER)
+        and not (ch.race is Race.ANDROID or ch.race is Race.ANIMAL or ch.sensei == Sensei.COMMONER)
     ):  # fmt: skip
         _do("do_powerup", g, ch, "")
         return
 
-    if getCurKI(g, ch) >= getMaxKI(g, ch) * 0.05 and char_is_humanoid(ch) and (not char_is_dragon(ch) or dragonpass):
+    if (
+        getCurKI(g, ch) >= getMaxKI(g, ch) * 0.05
+        and char_is_humanoid(ch)
+        and (ch.race is not Race.DRAGON or dragonpass)
+    ):
         if ch.mobcharge <= 0 and rand_number(g, 1, 10) >= 8:
             act(g, "@wAn aura flares up around @R$n@w!@n", True, ch, None, None, act_target(act_to.room))
             ch.mobcharge += 1
@@ -708,22 +670,22 @@ def _mob_attack(g: GameWorld, ch: char_data, buf: str) -> None:
         if has_flag(ch, AffFlag.ENSNARED):
             return
         elif special < 100:  # Normal physical attack
-            if ch.chclass == CLASS_SHADOWDANCER and rand_number(g, 1, 3) == 3:
-                _do("do_throw", g, ch, str_format("ass {}", buf))
-            elif (
-                char_is_android(ch)
+            if (
+                ch.race is Race.ANDROID
                 and has_flag(ch, MobFlag.REPAIR)
                 and getCurPL(g, ch) <= getEffMaxPL(g, ch) * 0.5
                 and rand_number(g, 1, 20) >= 16
             ):
                 _do("do_srepair", g, ch, "")
-            elif char_is_android(ch) and has_flag(ch, MobFlag.ABSORB) and rand_number(g, 1, 20) >= 19:
+            elif ch.race is Race.ANDROID and has_flag(ch, MobFlag.ABSORB) and rand_number(g, 1, 20) >= 19:
                 _do("do_absorb", g, ch, "")  # (the C++ passes its empty buf2)
             elif (
-                (char_is_bio(ch) or char_is_majin(ch))
+                (ch.race is Race.BIO or ch.race is Race.MAJIN)
                 and getCurPL(g, ch) <= getEffMaxPL(g, ch) * 0.5
                 and rand_number(g, 1, 20) >= 17
-            ) or (char_is_namek(ch) and getCurPL(g, ch) <= getEffMaxPL(g, ch) * 0.5 and rand_number(g, 1, 20) == 20):
+            ) or (
+                ch.race is Race.NAMEK and getCurPL(g, ch) <= getEffMaxPL(g, ch) * 0.5 and rand_number(g, 1, 20) == 20
+            ):
                 _do("do_regenerate", g, ch, "25")
             elif _pick_n_throw(g, ch, buf):
                 pass  # This determines if they throw and also handles it
@@ -769,18 +731,18 @@ def _mob_attack(g: GameWorld, ch: char_data, buf: str) -> None:
                 else:
                     _do("do_knee", g, ch, buf)
             elif power <= 14:
-                if (char_is_bardock(ch) or char_is_kurzak(ch)) and rand_number(g, 1, 2) == 2:
+                if (ch.sensei is Sensei.BARDOCK or ch.sensei is Sensei.KURZAK) and rand_number(g, 1, 2) == 2:
                     _do("do_head", g, ch, buf)
-                elif (char_is_icer(ch) or char_is_bio(ch)) and rand_number(g, 1, 2) == 2:
+                elif (ch.race is Race.ICER or ch.race is Race.BIO) and rand_number(g, 1, 2) == 2:
                     _do("do_tailwhip", g, ch, buf)
                 elif rand_number(g, 1, 8) == 8:
                     _do("do_trip", g, ch, buf)
                 else:
                     _do("do_uppercut", g, ch, buf)
             elif power <= 16:
-                if (char_is_bardock(ch) or char_is_kurzak(ch)) and rand_number(g, 1, 2) == 2:
+                if (ch.sensei is Sensei.BARDOCK or ch.sensei is Sensei.KURZAK) and rand_number(g, 1, 2) == 2:
                     _do("do_head", g, ch, buf)
-                elif (char_is_icer(ch) or char_is_bio(ch)) and rand_number(g, 1, 2) == 2:
+                elif (ch.race is Race.ICER or ch.race is Race.BIO) and rand_number(g, 1, 2) == 2:
                     _do("do_tailwhip", g, ch, buf)
                 elif rand_number(g, 1, 8) >= 7:
                     _do("do_trip", g, ch, buf)
@@ -803,40 +765,40 @@ def _mob_attack(g: GameWorld, ch: char_data, buf: str) -> None:
             elif power <= 11:
                 if special > 80:
                     _do("do_zanzoken", g, ch, buf)
-                if char_is_dragon(ch) and rand_number(g, 1, 4) == 4:
+                if ch.race is Race.DRAGON and rand_number(g, 1, 4) == 4:
                     _do("do_breath", g, ch, buf)
                 else:
                     _charged_attack(g, ch, buf, "do_beam")
             elif power <= 14:
                 if special > 80:
                     _do("do_zanzoken", g, ch, buf)
-                if char_is_dragon(ch) and rand_number(g, 1, 4) == 4:
+                if ch.race is Race.DRAGON and rand_number(g, 1, 4) == 4:
                     _do("do_breath", g, ch, buf)
                 else:
                     _charged_attack(g, ch, buf, "do_renzo")
             elif power <= 16:
-                if char_is_dragon(ch) and rand_number(g, 1, 4) == 4:
+                if ch.race is Race.DRAGON and rand_number(g, 1, 4) == 4:
                     _do("do_breath", g, ch, buf)
                 else:
                     _charged_attack(g, ch, buf, "do_tsuihidan")
             elif power <= 18:
-                if char_is_dragon(ch) and rand_number(g, 1, 4) == 4:
+                if ch.race is Race.DRAGON and rand_number(g, 1, 4) == 4:
                     _do("do_breath", g, ch, buf)
                 else:
                     _charged_attack(g, ch, buf, "do_shogekiha")
             else:
-                if char_is_dragon(ch):
+                if ch.race is Race.DRAGON:
                     _do("do_breath", g, ch, buf)
                 if ch.mobcharge == 7:
                     ch.mobcharge = 0
-                    for least, cmd, arg in _CLASS_SPECIALS.get(ch.chclass, ()):
+                    for least, cmd, arg in _CLASS_SPECIALS.get(ch.sensei, ()):
                         if special >= least:
                             _do(cmd, g, ch, buf if arg is None else arg)
                             break
     else:  # Is not a humanoid mob
-        if char_is_serpent(ch) and rand_number(g, 1, 5) == 5:
+        if ch.race is Race.SERPENT and rand_number(g, 1, 5) == 5:
             _do("do_strike", g, ch, buf)
-        elif char_is_dragon(ch) and rand_number(g, 1, 12) >= 10 and char_get_mob_vnum(g, ch) != mob_vnum(17917):
+        elif ch.race is Race.DRAGON and rand_number(g, 1, 12) >= 10 and char_get_mob_vnum(g, ch) != mob_vnum(17917):
             _do("do_breath", g, ch, buf)
         elif rand_number(g, 1, 10) >= 7 and char_get_level(ch) >= 10:
             _do("do_ram", g, ch, buf)
@@ -978,25 +940,25 @@ def _transformed_upkeep(g: GameWorld, ch: char_data) -> None:
             _do("do_transform", g, ch, "revert")
 
     st, mst = getCurST(g, ch), getMaxST(g, ch)
-    strong_saiyan = char_is_saiyan(ch) and getCurLF(g, ch) >= getMaxLF(g, ch) * 0.7
+    strong_saiyan = ch.race is Race.SAIYAN and getCurLF(g, ch) >= getMaxLF(g, ch) * 0.7
     if st >= mst // 800 and has_flag(ch, PlayerFlag.TRANS1):
         if not has_flag(ch, PlayerFlag.FPSSJ):
             decCurST(g, ch, mst // 900 if strong_saiyan else mst // 800, 0)
     elif (
         st >= mst // 600
         and has_flag(ch, PlayerFlag.TRANS2)
-        and not char_is_konatsu(ch)
-        and not char_is_kai(ch)
-        and not char_is_namek(ch)
+        and ch.race is not Race.KONATSU
+        and ch.race is not Race.KAI
+        and ch.race is not Race.NAMEK
     ):
         decCurST(g, ch, mst // 700 if strong_saiyan else mst // 600, 0)
     elif st >= mst // 500 and has_flag(ch, PlayerFlag.TRANS2):
         decCurST(g, ch, mst // 500, 0)
-    elif st >= mst // 400 and has_flag(ch, PlayerFlag.TRANS3) and not char_is_saiyan(ch):
+    elif st >= mst // 400 and has_flag(ch, PlayerFlag.TRANS3) and ch.race is not Race.SAIYAN:
         decCurST(g, ch, mst // 400, 0)
     elif st >= mst // 250 and has_flag(ch, PlayerFlag.TRANS3):
         decCurST(g, ch, mst // 300 if strong_saiyan else mst // 250, 0)
-    elif st >= mst // 200 and has_flag(ch, PlayerFlag.TRANS4) and not char_is_saiyan(ch):
+    elif st >= mst // 200 and has_flag(ch, PlayerFlag.TRANS4) and ch.race is not Race.SAIYAN:
         decCurST(g, ch, mst // 200, 0)
     elif st >= mst // 170 and has_flag(ch, PlayerFlag.TRANS4):
         decCurST(g, ch, mst // 240 if strong_saiyan else mst // 170, 0)
@@ -1082,7 +1044,7 @@ def _charge_round(g: GameWorld, ch: char_data) -> None:
     """A round of charging ki."""
     # (the C++ works perc out twice: the first time, with a truffle's bonus, is overwritten by the second)
     perc = _charge_perc(ch)
-    if char_is_mutant(ch) and perc in (10, 5, 2):
+    if ch.race is Race.MUTANT and perc in (10, 5, 2):
         perc -= 1
     if perc > 1 and char_get_preference(ch) == PREFERENCE_H2H:
         perc = int(perc * 0.5)
@@ -1318,22 +1280,22 @@ def _fight_round(g: GameWorld, ch: char_data) -> None:
         char_set_dragged(dragged, None)
         char_set_drag(ch, None)
 
-    if ch.lifeperc > 0 and ch.health < ch.lifeperc / 100 and getCurLF(g, ch) > 0 and not char_is_android(ch):
+    if ch.lifeperc > 0 and ch.health < ch.lifeperc / 100 and getCurLF(g, ch) > 0 and ch.race is not Race.ANDROID:
         if rand_number(g, 1, 15) >= 14:
             if (
                 getCurLF(g, ch) >= getMaxLF(g, ch) * 0.05
                 or has_flag(ch, AffFlag.HEALGLOW)
-                or (char_is_kanassan(ch) and getCurLF(g, ch) >= getMaxLF(g, ch) * 0.03)
+                or (ch.race is Race.KANASSAN and getCurLF(g, ch) >= getMaxLF(g, ch) * 0.03)
             ):
                 lfcost = int(getMaxLF(g, ch) * 0.05)
-                genome2 = char_is_mutant(ch) and (char_get_genome(ch, 0) == 2 or char_get_genome(ch, 1) == 2)
+                genome2 = ch.race is Race.MUTANT and (char_get_genome(ch, 0) == 2 or char_get_genome(ch, 1) == 2)
                 if char_get_bonuses(ch, BONUS_DIEHARD) > 0 and not genome2:
                     refill = int(getMaxLF(g, ch) * 0.1)
                 elif char_get_bonuses(ch, BONUS_DIEHARD) > 0 and genome2:
                     refill = int(getMaxLF(g, ch) * 0.17)
                 elif genome2:
                     refill = int(getMaxLF(g, ch) * 0.12)
-                elif char_is_kanassan(ch):
+                elif ch.race is Race.KANASSAN:
                     lfcost = int(getMaxLF(g, ch) * 0.03)
                     refill = int(getMaxLF(g, ch) * 0.03)
                 else:
@@ -1430,7 +1392,7 @@ def _fight_round(g: GameWorld, ch: char_data) -> None:
         hurt(g, 0, 0, ch, held, None, damg, 0)
     if char_get_grappled(g, ch) is not None and rand_number(g, 1, 2) == 2:
         send_to_char(g, ch, "@CTry 'escape' to break free from the hold!@n\r\n")
-    if char_is_halfbreed(ch) and has_flag(ch, PlayerFlag.FURY):
+    if ch.race is Race.HALFBREED and has_flag(ch, PlayerFlag.FURY):
         ch.rage_meter += 1
         if ch.rage_meter >= 1000:
             incCurHealthPercent(g, ch, 0.15, True)
@@ -1438,7 +1400,7 @@ def _fight_round(g: GameWorld, ch: char_data) -> None:
             incCurSTPercent(g, ch, 0.15, True)
             send_to_char(g, ch, "Your fury has called forth more of your hidden power and you feel better!\r\n")
 
-    if not char_is_npc(ch) and char_is_transformed(ch) and not char_is_icer(ch) and char_is_nonptrans(ch):
+    if not char_is_npc(ch) and char_is_transformed(ch) and ch.race is not Race.ICER and char_is_nonptrans(ch):
         _transformed_upkeep(g, ch)
 
     if (
@@ -1454,7 +1416,7 @@ def _fight_round(g: GameWorld, ch: char_data) -> None:
         if rand_number(g, 1, 30) >= 25 and ch.position > POS_SITTING:
             _do("do_flee", g, ch, "")
     if (
-        char_is_mutant(ch)
+        ch.race is Race.MUTANT
         and (char_get_genome(ch, 0) == 6 or char_get_genome(ch, 1) == 6)
         and rand_number(g, 1, 200) >= 175
     ):
@@ -1824,7 +1786,7 @@ def _kill_rewards(g: GameWorld, ch: char_data, killer: char_data) -> None:
                 raw_or_none(killer.in_room),
             ),
         )
-    if (char_is_saiyan(killer) and rand_number(g, 1, 2) == 2) or not char_is_saiyan(killer):
+    if (killer.race is Race.SAIYAN and rand_number(g, 1, 2) == 2) or killer.race is not Race.SAIYAN:
         if rand_number(g, 1, 6) >= 5 and (
             level_exp(killer, char_get_level(killer) + 1) - char_get_exp(killer) > 0 or char_get_level(killer) == 100
         ):
@@ -1833,23 +1795,23 @@ def _kill_rewards(g: GameWorld, ch: char_data, killer: char_data) -> None:
                 psreward = int(psreward * 0.2)
             elif char_get_level(killer) > char_get_level(ch) + 2:
                 psreward = int(psreward * 0.5)
-            if char_is_human(killer) or (
-                char_is_bio(killer) and (char_get_genome(killer, 0) == 1 or char_get_genome(killer, 1) == 1)
+            if killer.race is Race.HUMAN or (
+                killer.race is Race.BIO and (char_get_genome(killer, 0) == 1 or char_get_genome(killer, 1) == 1)
             ):
                 psreward = int(psreward * 1.25)
-            if char_is_halfbreed(killer):
+            if killer.race is Race.HALFBREED:
                 psreward = int(psreward * 0.6)
             if (
                 char_is_npc(ch)
                 and has_flag(ch, MobFlag.HUSK)
                 and char_get_practice_points(g, killer) > 50
-                and char_is_bio(ch)
+                and ch.race is Race.BIO
             ):
                 send_to_char(g, killer, "@D[@G+0 @BPS @cCapped at 50 for Absorb@D]@n\r\n")
             else:
                 char_set_practice_points(g, killer, char_get_practice_points(g, killer) + psreward)
                 send_to_char(g, killer, "@D[@G+{:d} @BPS@D]@n\r\n", psreward)
-    if char_is_android(killer) and not char_is_npc(killer) and not has_flag(killer, PlayerFlag.ABSORB):
+    if killer.race is Race.ANDROID and not char_is_npc(killer) and not has_flag(killer, PlayerFlag.ABSORB):
         table = _UPGRADES_REPAIR if has_flag(killer, PlayerFlag.REPAIR) else _UPGRADES
         for above, points in table:
             if char_get_level(killer) > char_get_level(ch) + above:
@@ -1949,7 +1911,7 @@ def raw_kill(g: GameWorld, ch: char_data, killer: char_data | None) -> None:
             send_to_char(g, ch, "You wake up and realise that you died, but only in your mind.\r\n")
         else:
             restore(g, ch, False)
-            teleport_to(g, ch, sensei_start_room(ch.chclass))
+            teleport_to(g, ch, sensei_start_room(ch.sensei))
             send_to_char(
                 g,
                 ch,
@@ -1957,7 +1919,7 @@ def raw_kill(g: GameWorld, ch: char_data, killer: char_data | None) -> None:
             )
 
         if not char_is_npc(ch):
-            if char_is_android(ch) and not has_flag(ch, PlayerFlag.ABSORB) and android_lose and ch.upgrade > 5:
+            if ch.race is Race.ANDROID and not has_flag(ch, PlayerFlag.ABSORB) and android_lose and ch.upgrade > 5:
                 loss = ch.upgrade // 5
                 ch.upgrade -= loss
                 send_to_char(g, ch, "@rYou lose @R{}@r upgrade points!@n\r\n", add_commas(loss))
@@ -1982,7 +1944,7 @@ def die(g: GameWorld, ch: char_data, killer: char_data | None) -> None:
 
     # Saiyan Zenkai mechanic: if at 75% lifeforce or higher, 25% chance of triggering Zenkai.
     if (
-        char_is_saiyan(ch)
+        ch.race is Race.SAIYAN
         and not has_flag(ch, AffFlag.SPIRIT)
         and getCurLFPercent(ch) >= 0.75
         and rand_number(g, 1, 4) == 4
@@ -1993,7 +1955,7 @@ def die(g: GameWorld, ch: char_data, killer: char_data | None) -> None:
         return
 
     # majin and bio regen mechanic skips actually dying...
-    if (char_is_majin(ch) or char_is_bio(ch)) and (
+    if (ch.race is Race.MAJIN or ch.race is Race.BIO) and (
         getCurLF(g, ch) >= getMaxLF(g, ch) * 0.75
         or (has_flag(ch, PlayerFlag.SELFD2) and getCurLF(g, ch) >= getMaxLF(g, ch) * 0.5)
     ):
@@ -2034,7 +1996,7 @@ def die(g: GameWorld, ch: char_data, killer: char_data | None) -> None:
         if char_get_fighting(g, ch) is not None:
             stop_fighting(g, ch)
         ch.position = POS_SITTING
-        teleport_to(g, ch, sensei_start_room(ch.chclass))
+        teleport_to(g, ch, sensei_start_room(ch.sensei))
         return
 
     # Removing some consequences that might happen.
@@ -2144,11 +2106,11 @@ def _perform_group_gain(g: GameWorld, ch: char_data, base: int, victim: char_dat
         share = share // 10
     if char_get_bonuses(ch, BONUS_PRODIGY) > 0:
         share = int(share + share * 0.25)
-    if char_is_saiyan(ch):
+    if ch.race is Race.SAIYAN:
         share = int(share + share * 0.50)
-    if char_is_halfbreed(ch):
+    if ch.race is Race.HALFBREED:
         share = int(share + share * 0.40)
-    if char_is_icer(ch):
+    if ch.race is Race.ICER:
         share = int(share - share * 0.20)
     if char_get_bonuses(ch, BONUS_LOYAL) > 0 and char_get_master(g, ch) is not None:
         share = int(share + share * 0.2)
@@ -2179,7 +2141,7 @@ def _perform_group_gain(g: GameWorld, ch: char_data, base: int, victim: char_dat
             g, ch, "You receive a bonus from your group's leader! @D[@G2{} PL/ST/Ki Regenerated!@D]@n\r\n", "%"
         )
     elif group_bonus(g, ch, 2) == 7:
-        if char_is_android(ch):
+        if ch.race is Race.ANDROID:
             if has_flag(leader, PlayerFlag.ABSORB):
                 incCurKIPercent(g, ch, 0.02, True)
                 incCurSTPercent(g, ch, 0.02, True)
@@ -2290,11 +2252,11 @@ def solo_gain(g: GameWorld, ch: char_data, victim: char_data) -> None:
         exp = exp // 10
     if char_get_bonuses(ch, BONUS_PRODIGY) > 0:
         exp = int(exp + exp * 0.25)
-    if char_is_saiyan(ch):
+    if ch.race is Race.SAIYAN:
         exp = int(exp + exp * 0.50)
-    if char_is_halfbreed(ch):
+    if ch.race is Race.HALFBREED:
         exp = int(exp + exp * 0.40)
-    if char_is_icer(ch):
+    if ch.race is Race.ICER:
         exp = int(exp - exp * 0.20)
     if has_flag(victim, MobFlag.KNOWKAIO):
         exp = int(exp + exp * 0.25)

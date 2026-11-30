@@ -17,40 +17,9 @@ from dbat.consts import (
     BONUS_SLOW,
     BONUS_STURDY,
     BONUS_WIMP,
-    CLASS_ANDSIX,
-    CLASS_BARDOCK,
-    CLASS_DABURA,
-    CLASS_FRIEZA,
-    CLASS_GINYU,
-    CLASS_JINTO,
-    CLASS_KABITO,
-    CLASS_KRANE,
-    CLASS_KURZAK,
-    CLASS_NAIL,
-    CLASS_NPC_COMMONER,
-    CLASS_PICCOLO,
-    CLASS_ROSHI,
-    CLASS_TAPION,
-    CLASS_TSUNA,
-    CLASS_UNDEFINED,
     DRUNK,
     HUNGER,
     LVL_EPICSTART,
-    NUM_CLASSES,
-    RACE_ANDROID,
-    RACE_ARLIAN,
-    RACE_BIO,
-    RACE_DEMON,
-    RACE_HALFBREED,
-    RACE_HOSHIJIN,
-    RACE_HUMAN,
-    RACE_ICER,
-    RACE_KAI,
-    RACE_KANASSAN,
-    RACE_MAJIN,
-    RACE_MUTANT,
-    RACE_SAIYAN,
-    RACE_TRUFFLE,
     SKILL_ABSORB,
     SKILL_BLOCK,
     SKILL_BUILD,
@@ -78,7 +47,6 @@ from dbat.consts import (
     ExtraFlag,
     PlayerFlag,
     PrefFlag,
-    class_names,
 )
 from dbat.entities.accessors import (
     char_get_ability_trains,
@@ -115,7 +83,6 @@ from dbat.entities.accessors import (
     getBaseST,
 )
 from dbat.entities.character_utils import (
-    char_get_class,
     char_get_class_ranks,
     char_get_level,
     char_get_name,
@@ -124,44 +91,17 @@ from dbat.entities.character_utils import (
     char_get_skills_base,
     char_get_user,
     char_has_genome,
-    char_is_android,
-    char_is_andsix,
-    char_is_arlian,
-    char_is_bardock,
-    char_is_bio,
     char_is_blackguard,
-    char_is_dabura,
-    char_is_demon,
     char_is_dragon_disciple,
     char_is_duelist,
     char_is_dwarven_defender,
     char_is_eldritch_knight,
-    char_is_ginyu,
     char_is_hierophant,
     char_is_horizon_walker,
-    char_is_hoshijin,
-    char_is_human,
-    char_is_icer,
-    char_is_jinto,
-    char_is_kabito,
-    char_is_kai,
-    char_is_kanassan,
-    char_is_konatsu,
-    char_is_krane,
-    char_is_kurzak,
     char_is_loremaster,
-    char_is_majin,
-    char_is_mutant,
     char_is_mystic_theurge,
-    char_is_nail,
-    char_is_namek,
-    char_is_piccolo,
-    char_is_roshi,
     char_is_shadowdancer,
-    char_is_tapion,
     char_is_thaumaturgist,
-    char_is_truffle,
-    char_is_tsuna,
     char_set_skills_base,
     char_set_speaking,
     gainBaseKI,
@@ -172,12 +112,15 @@ from dbat.entities.character_utils import (
     send_to_imm,
 )
 from dbat.entities.flags import has_flag, set_flag
+from dbat.races import Race
+from dbat.senseis import Sensei
 from dbat.structs import GameWorld, char_data, obj_data
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
+from dbat.util.match import partial_match
 from dbat.util.rng import dice, rand_number
-from dbat.util.stringutils import add_commas, str_eq_nocase
+from dbat.util.stringutils import add_commas
 from dbat.vnum import obj_vnum
 
 __all__ = [
@@ -191,9 +134,7 @@ __all__ = [
     "invalid_class",
     "level_exp",
     "max_age",
-    "sensei_exists",
     "sensei_find",
-    "sensei_name",
 ]
 
 
@@ -207,51 +148,51 @@ def max_age(ch: char_data) -> int:
 
 def invalid_class(ch: char_data, obj: obj_data) -> bool:
     """Whether obj is barred to ch's class, by its anti- and only- flags."""
-    if ExtraFlag.ANTI_WIZARD in obj.extra_flags and char_is_roshi(ch):
+    if ExtraFlag.ANTI_WIZARD in obj.extra_flags and ch.sensei is Sensei.ROSHI:
         return True
-    if ExtraFlag.ANTI_CLERIC in obj.extra_flags and char_is_piccolo(ch):
+    if ExtraFlag.ANTI_CLERIC in obj.extra_flags and ch.sensei is Sensei.PICCOLO:
         return True
-    if ExtraFlag.ANTI_FIGHTER in obj.extra_flags and char_is_nail(ch):
+    if ExtraFlag.ANTI_FIGHTER in obj.extra_flags and ch.sensei is Sensei.NAIL:
         return True
-    if ExtraFlag.ANTI_ROGUE in obj.extra_flags and char_is_krane(ch):
+    if ExtraFlag.ANTI_ROGUE in obj.extra_flags and ch.sensei is Sensei.KRANE:
         return True
-    if ExtraFlag.ANTI_MONK in obj.extra_flags and char_is_bardock(ch):
+    if ExtraFlag.ANTI_MONK in obj.extra_flags and ch.sensei is Sensei.BARDOCK:
         return True
-    if ExtraFlag.ONLY_MONK in obj.extra_flags and not char_is_bardock(ch):
+    if ExtraFlag.ONLY_MONK in obj.extra_flags and ch.sensei is not Sensei.BARDOCK:
         return True
-    if ExtraFlag.ONLY_WIZARD in obj.extra_flags and not char_is_roshi(ch):
+    if ExtraFlag.ONLY_WIZARD in obj.extra_flags and ch.sensei is not Sensei.ROSHI:
         return True
-    if ExtraFlag.ONLY_JINTO in obj.extra_flags and not char_is_jinto(ch):
+    if ExtraFlag.ONLY_JINTO in obj.extra_flags and ch.sensei is not Sensei.JINTO:
         return True
-    if ExtraFlag.ONLY_CLERIC in obj.extra_flags and not char_is_piccolo(ch):
+    if ExtraFlag.ONLY_CLERIC in obj.extra_flags and ch.sensei is not Sensei.PICCOLO:
         return True
-    if ExtraFlag.ONLY_ROGUE in obj.extra_flags and not char_is_krane(ch):
+    if ExtraFlag.ONLY_ROGUE in obj.extra_flags and ch.sensei is not Sensei.KRANE:
         return True
-    if ExtraFlag.ANTI_ASSASSIN in obj.extra_flags and not char_is_kurzak(ch):
+    if ExtraFlag.ANTI_ASSASSIN in obj.extra_flags and ch.sensei is not Sensei.KURZAK:
         return True
-    if ExtraFlag.ONLY_FIGHTER in obj.extra_flags and not char_is_nail(ch):
+    if ExtraFlag.ONLY_FIGHTER in obj.extra_flags and ch.sensei is not Sensei.NAIL:
         return True
-    if ExtraFlag.ONLY_PALADIN in obj.extra_flags and not char_is_ginyu(ch):
+    if ExtraFlag.ONLY_PALADIN in obj.extra_flags and ch.sensei is not Sensei.GINYU:
         return True
-    if ExtraFlag.ANTI_WIZARD in obj.extra_flags and char_is_roshi(ch):
+    if ExtraFlag.ANTI_WIZARD in obj.extra_flags and ch.sensei is Sensei.ROSHI:
         return True
-    if ExtraFlag.ANTI_PALADIN in obj.extra_flags and char_is_ginyu(ch):
+    if ExtraFlag.ANTI_PALADIN in obj.extra_flags and ch.sensei is Sensei.GINYU:
         return True
-    if ExtraFlag.ANTI_BARBARIAN in obj.extra_flags and char_is_kabito(ch):
+    if ExtraFlag.ANTI_BARBARIAN in obj.extra_flags and ch.sensei is Sensei.KABITO:
         return True
-    if ExtraFlag.ANTI_BARD in obj.extra_flags and char_is_andsix(ch):
+    if ExtraFlag.ANTI_BARD in obj.extra_flags and ch.sensei is Sensei.ANDSIX:
         return True
-    if ExtraFlag.ONLY_BARD in obj.extra_flags and not char_is_andsix(ch):
+    if ExtraFlag.ONLY_BARD in obj.extra_flags and ch.sensei is not Sensei.ANDSIX:
         return True
-    if ExtraFlag.ANTI_RANGER in obj.extra_flags and char_is_dabura(ch):
+    if ExtraFlag.ANTI_RANGER in obj.extra_flags and ch.sensei is Sensei.DABURA:
         return True
-    if ExtraFlag.ANTI_DRUID in obj.extra_flags and char_is_tapion(ch):
+    if ExtraFlag.ANTI_DRUID in obj.extra_flags and ch.sensei is Sensei.TAPION:
         return True
-    if ExtraFlag.ANTI_ARCANE_ARCHER in obj.extra_flags and char_is_jinto(ch):
+    if ExtraFlag.ANTI_ARCANE_ARCHER in obj.extra_flags and ch.sensei is Sensei.JINTO:
         return True
-    if ExtraFlag.ANTI_ARCANE_TRICKSTER in obj.extra_flags and char_is_tsuna(ch):
+    if ExtraFlag.ANTI_ARCANE_TRICKSTER in obj.extra_flags and ch.sensei is Sensei.TSUNA:
         return True
-    if ExtraFlag.ANTI_ARCHMAGE in obj.extra_flags and char_is_kurzak(ch):
+    if ExtraFlag.ANTI_ARCHMAGE in obj.extra_flags and ch.sensei is Sensei.KURZAK:
         return True
     if ExtraFlag.ANTI_BLACKGUARD in obj.extra_flags and char_is_blackguard(ch):
         return True
@@ -287,26 +228,31 @@ def _choice_skills(g: GameWorld, ch: char_data) -> None:
                                  (4, SKILL_SLAM, 20, 30), (5, SKILL_FOCUS, 20, 30)):  # fmt: skip
         if choice == which:
             char_set_skills_base(ch, skill, rand_number(g, lo, hi))
-    if char_is_human(ch):
+    if ch.race is Race.HUMAN:
         char_set_skills_base(ch, SKILL_BUILD, rand_number(g, 5, 15))
-    if char_is_truffle(ch):
+    if ch.race is Race.TRUFFLE:
         char_set_skills_base(ch, SKILL_BUILD, rand_number(g, 15, 25))
-    if char_is_konatsu(ch):
+    if ch.race is Race.KONATSU:
         char_set_skills_base(ch, SKILL_SWORD, rand_number(g, 50, 60))
         char_set_skills_base(ch, SKILL_MOVE_SILENTLY, rand_number(g, 10, 30))
         char_set_skills_base(ch, SKILL_HIDE, rand_number(g, 10, 30))
-    if char_is_tapion(ch) or char_is_ginyu(ch) or char_is_dabura(ch) or char_is_kurzak(ch):
+    if (
+        ch.sensei is Sensei.TAPION
+        or ch.sensei is Sensei.GINYU
+        or ch.sensei is Sensei.DABURA
+        or ch.sensei is Sensei.KURZAK
+    ):
         punch = rand_number(g, 30, 40)
-        if char_is_kurzak(ch) or char_is_tapion(ch):
+        if ch.sensei is Sensei.KURZAK or ch.sensei is Sensei.TAPION:
             punch += rand_number(g, 5, 10)
         char_set_skills_base(ch, SKILL_THROW, punch)
-    if char_is_kai(ch) or char_is_kanassan(ch):
+    if ch.race is Race.KAI or ch.race is Race.KANASSAN:
         char_set_skills_base(ch, SKILL_FOCUS, rand_number(g, 40, 60))
-    if char_is_kanassan(ch):
+    if ch.race is Race.KANASSAN:
         char_set_skills_base(ch, SKILL_CONCENTRATION, rand_number(g, 40, 60))
-    if char_is_kai(ch):
+    if ch.race is Race.KAI:
         char_set_skills_base(ch, SKILL_HEAL, rand_number(g, 30, 50))
-    if char_is_demon(ch):
+    if ch.race is Race.DEMON:
         punch = rand_number(g, 50, 60)
         char_set_skills_base(ch, SKILL_SPEAR, punch)
         char_set_skills_base(ch, SKILL_HONOO, punch)
@@ -327,10 +273,10 @@ def do_start(g: GameWorld, ch: char_data) -> None:
     char_set_level_adj(ch, 0)
     char_set_exp(ch, 1)
 
-    if char_is_android(ch):
+    if ch.race is Race.ANDROID:
         for c, v in ((HUNGER, -1), (THIRST, -1), (DRUNK, -1)):
             char_set_conditions(g, ch, c, v)
-    elif (char_is_bio(ch) and char_has_genome(ch, 3)) or char_is_namek(ch):
+    elif (ch.race is Race.BIO and char_has_genome(ch, 3)) or ch.race is Race.NAMEK:
         for c, v in ((HUNGER, -1), (DRUNK, 0), (THIRST, 48)):
             char_set_conditions(g, ch, c, v)
     else:
@@ -344,24 +290,31 @@ def do_start(g: GameWorld, ch: char_data) -> None:
     set_flag(ch, PlayerFlag.HEAD, True)
 
     char_set_skill_slots(ch, 30)
-    slots = {RACE_HUMAN: 1, RACE_SAIYAN: -1, RACE_TRUFFLE: 2, RACE_HALFBREED: 1, RACE_MAJIN: -1, RACE_KAI: 4}
+    slots: dict[Race, int] = {
+        Race.HUMAN: 1,
+        Race.SAIYAN: -1,
+        Race.TRUFFLE: 2,
+        Race.HALFBREED: 1,
+        Race.MAJIN: -1,
+        Race.KAI: 4,
+    }
     if ch.race in slots:
         char_set_skill_slots(ch, char_get_skill_slots(ch) + slots[ch.race])
-    if char_is_tsuna(ch) or char_is_kabito(ch) or char_is_nail(ch):
+    if ch.sensei is Sensei.TSUNA or ch.sensei is Sensei.KABITO or ch.sensei is Sensei.NAIL:
         char_set_skill_slots(ch, char_get_skill_slots(ch) + 5)
     if char_get_bonuses(ch, BONUS_GMEMORY):
         char_set_skill_slots(ch, char_get_skill_slots(ch) + 2)
     if char_get_bonuses(ch, BONUS_BMEMORY):
         char_set_skill_slots(ch, char_get_skill_slots(ch) - 5)
 
-    if ch.race == RACE_SAIYAN or (ch.race == RACE_HALFBREED and char_get_racial_pref(ch) != 1):
+    if ch.race == Race.SAIYAN or (ch.race == Race.HALFBREED and char_get_racial_pref(ch) != 1):
         set_flag(ch, PlayerFlag.STAIL, True)
-    if ch.race in (RACE_ICER, RACE_BIO):
+    if ch.race in (Race.ICER, Race.BIO):
         set_flag(ch, PlayerFlag.TAIL, True)
-    if ch.race == RACE_MAJIN:
+    if ch.race == Race.MAJIN:
         char_set_absorbs(ch, 0)
         char_set_ingestLearned(ch, 0)
-    if ch.race == RACE_BIO:
+    if ch.race == Race.BIO:
         char_set_absorbs(ch, 3)
     for f in (PrefFlag.VIEWORDER, PrefFlag.DISPMOVE, PrefFlag.DISPKI, PrefFlag.DISPEXP, PrefFlag.DISPTNL):
         set_flag(ch, f, True)
@@ -371,24 +324,22 @@ def do_start(g: GameWorld, ch: char_data) -> None:
     else:
         set_flag(ch, PlayerFlag.FORGET, False)
 
-    if char_is_kai(ch) or char_is_kanassan(ch):
+    if ch.race is Race.KAI or ch.race is Race.KANASSAN:
         char_set_skills_base(ch, SKILL_TELEPATHY, rand_number(g, 15, 30))
-    if char_is_majin(ch) or char_is_namek(ch) or char_is_bio(ch):
+    if ch.race is Race.MAJIN or ch.race is Race.NAMEK or ch.race is Race.BIO:
         char_set_skills_base(ch, SKILL_REGENERATE, rand_number(g, 10, 16))
-    if char_is_android(ch) and has_flag(ch, PlayerFlag.ABSORB):
+    if ch.race is Race.ANDROID and has_flag(ch, PlayerFlag.ABSORB):
         char_set_skills_base(ch, SKILL_ABSORB, rand_number(g, 25, 35))
-    if char_is_bio(ch):
+    if ch.race is Race.BIO:
         char_set_skills_base(ch, SKILL_ABSORB, rand_number(g, 15, 25))
         if char_has_genome(ch, 7):  # Kai Genome bioandroids.
             char_set_skills_base(ch, SKILL_TELEPATHY, 30)
             char_set_skills_base(ch, SKILL_FOCUS, 30)
-    if char_is_arlian(ch):
+    if ch.race is Race.ARLIAN:
         char_set_skills_base(ch, SKILL_SEISHOU, rand_number(g, 30, 50))
-    if char_is_icer(ch):
+    if ch.race is Race.ICER:
         char_set_skills_base(ch, SKILL_TAILWHIP, rand_number(g, 20, 30))
 
-    if char_get_class(ch) < 0 or char_get_class(ch) > NUM_CLASSES:
-        mud_log("Unknown character class {:d} in do_start, resetting.", char_get_class(ch))
     if -51 < ch.alignment < 51:
         set_title(g, ch, "the Warrior")
     if ch.alignment >= 51:
@@ -398,7 +349,7 @@ def do_start(g: GameWorld, ch: char_data) -> None:
     if ch.gold <= 0:
         char_set_gold(ch, dice(g, 3, 6) * 10)
 
-    if ch.race == RACE_ANDROID:  # (every race speaks the common tongue)
+    if ch.race == Race.ANDROID:  # (every race speaks the common tongue)
         set_flag(ch, AffFlag.INFRAVISION, True)
     char_set_skills_base(ch, SKILL_LANG_COMMON, 1)
     char_set_speaking(ch, SKILL_LANG_COMMON)
@@ -406,28 +357,28 @@ def do_start(g: GameWorld, ch: char_data) -> None:
 
     # assign starting items etc...
     obj_to_char(g, read_object(g, obj_vnum(17)), ch)
-    if char_is_hoshijin(ch):
+    if ch.race is Race.HOSHIJIN:
         obj_to_char(g, read_object(g, obj_vnum(3428)), ch)
     obj_to_char(g, read_object(g, obj_vnum(17998)), ch)
 
-    if char_is_tapion(ch) or char_is_ginyu(ch):
+    if ch.sensei is Sensei.TAPION or ch.sensei is Sensei.GINYU:
         obj_to_char(g, read_object(g, obj_vnum(19050)), ch)
         if rand_number(g, 1, 2) == 2:
             obj_to_char(g, read_object(g, obj_vnum(19050)), ch)
         if rand_number(g, 1, 2) == 2:
             obj_to_char(g, read_object(g, obj_vnum(19050)), ch)
-    elif char_is_dabura(ch):
+    elif ch.sensei is Sensei.DABURA:
         obj_to_char(g, read_object(g, obj_vnum(19055)), ch)
         obj_to_char(g, read_object(g, obj_vnum(19055)), ch)
 
     send_to_imm(g, str_format("New character created, {}, by user, {}.", char_get_name(ch), char_get_user(ch)))
-    advance_level(g, ch, char_get_class(ch))
+    advance_level(g, ch, ch.sensei)
 
     char_set_basepl(ch, max(getBasePL(ch), 100))
     char_set_baseki(ch, max(getBaseKI(ch), 100))
     char_set_basest(ch, max(getBaseST(ch), 100))
 
-    if char_is_android(ch) and has_flag(ch, PlayerFlag.SENSEM):
+    if ch.race is Race.ANDROID and has_flag(ch, PlayerFlag.SENSEM):
         char_set_skills_base(ch, SKILL_SENSE, 100)
         gainBasePL(ch, rand_number(g, 400, 500), False)
         gainBaseST(ch, rand_number(g, 400, 500), False)
@@ -442,7 +393,7 @@ def do_start(g: GameWorld, ch: char_data) -> None:
     if g.config_info.operation.siteok_everyone:
         set_flag(ch, PlayerFlag.SITEOK, True)
 
-    if ch.race == RACE_SAIYAN and rand_number(g, 1, 100) >= 95:
+    if ch.race == Race.SAIYAN and rand_number(g, 1, 100) >= 95:
         set_flag(ch, PlayerFlag.LSSJ, True)
         assert ch.desc is not None
         write_to_output(g, ch.desc, "@GYou were one of the few born a Legendary Super Saiyan!@n\r\n")
@@ -511,7 +462,7 @@ def _gain_stat(g: GameWorld, ch: char_data, first: str, first_bonus: int, first_
             raised = True
 
 
-def advance_level(g: GameWorld, ch: char_data, whichclass: int) -> None:
+def advance_level(g: GameWorld, ch: char_data, whichclass: Sensei) -> None:
     """ch's gains for reaching their level: PL, KI, ST, practice sessions, trains, feat points and the rest."""
     from dbat.db.players.pfile import save_char
 
@@ -519,12 +470,9 @@ def advance_level(g: GameWorld, ch: char_data, whichclass: int) -> None:
     add_prac = 1
     add_gen_feats = 0
 
-    if whichclass < 0 or whichclass >= NUM_CLASSES:
-        mud_log("Invalid class {:d} passed to advance_level, resetting.", whichclass)
-        whichclass = 0
-    if not g.config_info.advance.allow_multiclass and whichclass != char_get_class(ch):
+    if not g.config_info.advance.allow_multiclass and whichclass != ch.sensei:
         mud_log("Attempt to gain a second class without multiclass enabled for {}", char_get_name(ch))
-        whichclass = char_get_class(ch)
+        whichclass = ch.sensei
     char_get_class_ranks(ch, whichclass)  # (its switch does nothing)
 
     if char_get_class_level(ch) == 1 and char_get_race_level(ch) < 2:  # Filled in below
@@ -542,20 +490,20 @@ def advance_level(g: GameWorld, ch: char_data, whichclass: int) -> None:
                 ki_percent -= by
                 st_percent -= by
                 break
-        if ch.race == RACE_HUMAN:
+        if ch.race == Race.HUMAN:
             ki_percent += 3
-        elif ch.race in (RACE_SAIYAN, RACE_MAJIN):
+        elif ch.race in (Race.SAIYAN, Race.MAJIN):
             pl_percent += 3
-        elif ch.race == RACE_MUTANT:
+        elif ch.race == Race.MUTANT:
             st_percent += 3
-        elif ch.race == RACE_HALFBREED:
+        elif ch.race == Race.HALFBREED:
             pl_percent += 1.5
             ki_percent += 1.5
             prac_reward -= prac_reward * 0.4
-        elif ch.race == RACE_TRUFFLE:
+        elif ch.race == Race.TRUFFLE:
             prac_reward += prac_reward * 0.5
 
-        if not char_is_human(ch):
+        if ch.race is not Race.HUMAN:
             add_hp = int((getBasePL(ch) * 0.01) * pl_percent)
         else:
             add_hp = int(((getBasePL(ch) * 0.01) * pl_percent) * 0.8)
@@ -573,7 +521,7 @@ def advance_level(g: GameWorld, ch: char_data, whichclass: int) -> None:
     if level == 1 or not level % 3:
         add_gen_feats += 1
 
-    if ch.race == RACE_HUMAN:  # Humans get 4 extra at level 1 and 1 extra per level for adaptability
+    if ch.race == Race.HUMAN:  # Humans get 4 extra at level 1 and 1 extra per level for adaptability
         add_prac += 2
 
     ability_mod_value(ch.aff_abils.con)  # (worked out, and not used)
@@ -595,7 +543,7 @@ def advance_level(g: GameWorld, ch: char_data, whichclass: int) -> None:
         send_to_char(g, ch, "@D[@mPractice Session Bonus!@D]@n\r\n")
         add_prac += rand_number(g, 4, 12)
 
-    if char_is_demon(ch) or char_is_kanassan(ch):
+    if ch.race is Race.DEMON or ch.race is Race.KANASSAN:
         for above, times in ((80, 2.0), (60, 1.75), (50, 1.5), (40, 1.25)):
             if level > above:
                 add_hp = int(add_hp * times)
@@ -626,17 +574,17 @@ def advance_level(g: GameWorld, ch: char_data, whichclass: int) -> None:
     if char_get_bonuses(ch, BONUS_GMEMORY) and level in (20, 40, 60, 80, 100):
         char_set_skill_slots(ch, char_get_skill_slots(ch) + 1)
         send_to_char(g, ch, "@CYou feel like you could remember a new skill!@n\r\n")
-    if char_is_namek(ch) and rand_number(g, 1, 100) <= 5:
+    if ch.race is Race.NAMEK and rand_number(g, 1, 100) <= 5:
         char_set_skill_slots(ch, char_get_skill_slots(ch) + 1)
         send_to_char(g, ch, "@CYou feel as though you could learn another skill.@n\r\n")
-    if char_is_icer(ch) and rand_number(g, 1, 100) <= 25:
+    if ch.race is Race.ICER and rand_number(g, 1, 100) <= 25:
         from dbat.systems.races import bring_to_cap
 
         bring_to_cap(ch)
         send_to_char(g, ch, "@GYou feel your body obtain its current optimal strength!@n\r\n")
 
     if level in _DECADES:
-        if char_is_konatsu(ch):
+        if ch.race is Race.KONATSU:
             _gain_stat(
                 g,
                 ch,
@@ -647,7 +595,7 @@ def advance_level(g: GameWorld, ch: char_data, whichclass: int) -> None:
                 "@GYou feel your speed increase!@n\r\n",
                 "@RBoth agility and speed are capped!@n",
             )
-        elif char_is_mutant(ch):
+        elif ch.race is Race.MUTANT:
             _gain_stat(
                 g,
                 ch,
@@ -658,7 +606,7 @@ def advance_level(g: GameWorld, ch: char_data, whichclass: int) -> None:
                 "@GYou feel your speed increase!@n\r\n",
                 "@RBoth constitution and speed are capped!@n",
             )
-        elif char_is_hoshijin(ch):
+        elif ch.race is Race.HOSHIJIN:
             _gain_stat(
                 g,
                 ch,
@@ -676,7 +624,7 @@ def advance_level(g: GameWorld, ch: char_data, whichclass: int) -> None:
     if char_get_skill(ch, SKILL_POTENTIAL) and rand_number(g, 1, 4) == 4:
         send_to_char(g, ch, "You can now perform another Potential Release.\r\n")
         char_set_boosts(ch, char_get_boosts(ch) + 1)
-    if char_is_majin(ch) and level in (25, 50, 75, 100):
+    if ch.race is Race.MAJIN and level in (25, 50, 75, 100):
         send_to_char(g, ch, "You can now perform another Majinization.\r\n")
         char_set_boosts(ch, char_get_boosts(ch) + 1)
 
@@ -822,7 +770,7 @@ _LEVEL_EXP = (
 def level_exp(ch: char_data, level: int) -> int:
     """The experience ch needs to reach level (1 past the table's end, as the C++ starts its req at 1)."""
     req = _LEVEL_EXP[level] if 0 <= level <= 100 else 1
-    if char_is_kai(ch):
+    if ch.race is Race.KAI:
         req = int(req + req * 0.15)
     return req
 
@@ -851,35 +799,9 @@ def highest_skill_value(level: int, type_: int) -> int:
     return 0
 
 
-_SENSEI_NAMES = {CLASS_ROSHI: "Roshi", CLASS_PICCOLO: "Piccolo", CLASS_KRANE: "Krane", CLASS_NAIL: "Nail",
-                 CLASS_BARDOCK: "Bardock", CLASS_GINYU: "Ginyu", CLASS_FRIEZA: "Frieza", CLASS_TAPION: "Tapion",
-                 CLASS_ANDSIX: "Android 16", CLASS_DABURA: "Dabura", CLASS_KABITO: "Kibito", CLASS_JINTO: "Jinto",
-                 CLASS_TSUNA: "Tsuna", CLASS_KURZAK: "Kurzak", CLASS_NPC_COMMONER: "Commoner"}  # fmt: skip
-
-
-def sensei_exists(s: int) -> bool:
-    return s in _SENSEI_NAMES
-
-
-def sensei_name(s: int) -> str:
-    return _SENSEI_NAMES.get(s, "Unknown")
-
-
-def sensei_find(arg: str) -> int:
-    """The class whose sensei is named arg, or CLASS_UNDEFINED."""
-    return next(
-        (s for s in range(NUM_CLASSES) if sensei_exists(s) and str_eq_nocase(arg, sensei_name(s))), CLASS_UNDEFINED
-    )
-
-
-_SENSEI_ABBRS = {CLASS_ROSHI: "Ro", CLASS_PICCOLO: "Pi", CLASS_KRANE: "Kr", CLASS_NAIL: "Na", CLASS_BARDOCK: "Ba",
-                 CLASS_GINYU: "Gi", CLASS_FRIEZA: "Fr", CLASS_TAPION: "Ta", CLASS_ANDSIX: "16", CLASS_DABURA: "Da",
-                 CLASS_KABITO: "Ki", CLASS_JINTO: "Ji", CLASS_TSUNA: "Ts", CLASS_KURZAK: "Kurzak",
-                 CLASS_NPC_COMMONER: "--"}  # fmt: skip
-
-
-def _sensei_abbr(s: int) -> str:
-    return _SENSEI_ABBRS.get(s, "??")
+def sensei_find(arg: str) -> Sensei | None:
+    """The sensei named exactly arg (ignoring case), or None."""
+    return partial_match(arg, Sensei.all(), exact=True)
 
 
 def class_desc_str(ch: char_data, howlong: int, wantthe: bool) -> str:
@@ -896,15 +818,13 @@ def class_desc_str(ch: char_data, howlong: int, wantthe: bool) -> str:
             if ch.level >= LVL_EPICSTART:
                 out += "Epic "
         # (the C++ sorts the classes by rank here too, and then doesn't use the order)
-        for sen in range(NUM_CLASSES):
-            if not sensei_exists(sen):
-                continue
+        for sen in Sensei.all():
             out += str_format(
                 "{}{}{}{}{}{:d}",
                 buf,
                 buf2,
                 buf,
-                sensei_name(sen) if howlong == 2 else _sensei_abbr(sen),
+                sen.name if howlong == 2 else sen.short,
                 buf3,
                 char_get_class_ranks(ch, sen),
             )
@@ -912,20 +832,9 @@ def class_desc_str(ch: char_data, howlong: int, wantthe: bool) -> str:
             if howlong == 2:
                 buf = " "
         return out
-    rank = char_get_class_ranks(ch, ch.chclass)
-    out += str_format("{}{:d}{}", class_names[ch.chclass], rank, "" if char_get_level(ch) == rank else "+")
+    rank = char_get_class_ranks(ch, ch.sensei)
+    out += str_format("{}{:d}{}", ch.sensei.lower_name, rank, "" if char_get_level(ch) == rank else "+")
     return out
 
 
-def sensei_is_pc_ok(s: int) -> bool:
-    return s != CLASS_NPC_COMMONER and sensei_exists(s)
-
-
 # The senseis only one race may learn from; every other sensei teaches every race but androids.
-_RACE_ONLY = {CLASS_ANDSIX: RACE_ANDROID, CLASS_DABURA: RACE_DEMON, CLASS_TSUNA: RACE_KANASSAN,
-              CLASS_KURZAK: RACE_ARLIAN, CLASS_JINTO: RACE_HOSHIJIN}  # fmt: skip
-
-
-def sensei_available_for_race(s: int, r: int) -> bool:
-    only = _RACE_ONLY.get(s)
-    return r == only if only is not None else r != RACE_ANDROID

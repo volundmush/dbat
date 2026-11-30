@@ -28,9 +28,7 @@ from dbat.entities.accessors import char_get_in_room, char_get_master
 from dbat.entities.character_utils import (
     char_get_skill,
     char_get_skills_base,
-    char_is_nail,
     char_is_npc,
-    char_is_piccolo,
     decCurST,
     getCurPL,
     send_to_char,
@@ -38,6 +36,7 @@ from dbat.entities.character_utils import (
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_get_dmg, room_of, room_set_dmg
 from dbat.net.messages import act, act_msgs, act_target, send_to_room
+from dbat.senseis import Sensei
 from dbat.structs import GameWorld, char_data
 from dbat.systems.combat import hurt
 from dbat.systems.techniques import tech_impact_scenery
@@ -69,7 +68,7 @@ def psychic_barrage_mind(s: ki_shot) -> None:
 
 
 def scatter_shot_cooldown(s: ki_shot) -> int:
-    if not char_is_piccolo(s.ch):
+    if s.ch.sensei is not Sensei.PICCOLO:
         return 8
     style = char_get_skills_base(s.ch, SKILL_STYLE)
     return 5 if style >= 100 else (6 if style >= 75 else (7 if style >= 40 else 8))
@@ -114,7 +113,7 @@ def renzokou_count(s: ki_shot, prob: int, perc: int) -> bool:
     elif prob > perc:
         count = 100
     if count > 0:
-        if char_is_nail(s.ch):
+        if s.ch.sensei is Sensei.NAIL:
             skill = char_get_skill(s.ch, SKILL_RENZO)
             count += 200 if skill >= 100 else (100 if skill >= 60 else (40 if skill >= 40 else 0))
         if rand_number(s.g, 1, 5) >= 5:

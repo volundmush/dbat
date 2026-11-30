@@ -85,7 +85,6 @@ from dbat.consts import (
     SkillKind,
     TradeFlag,
     act_to,
-    sensei_style,
 )
 from dbat.db.players.pfile import save_char
 from dbat.entities.accessors import (
@@ -98,7 +97,6 @@ from dbat.entities.accessors import (
     char_get_master,
     char_get_mimic,
     char_get_practice_points,
-    char_get_race,
     char_get_rp,
     char_get_sdesc,
     char_get_skill_slots,
@@ -114,7 +112,6 @@ from dbat.entities.accessors import (
 from dbat.entities.character_utils import (
     char_can_grand_master,
     char_can_see,
-    char_get_class,
     char_get_class_ranks,
     char_get_level,
     char_get_name,
@@ -122,57 +119,22 @@ from dbat.entities.character_utils import (
     char_get_skills_base,
     char_get_skills_mod,
     char_get_skills_perf,
-    char_is_android,
-    char_is_andsix,
-    char_is_animal,
-    char_is_arlian,
     char_is_assassin,
-    char_is_bardock,
-    char_is_bio,
     char_is_blackguard,
-    char_is_dabura,
-    char_is_demon,
     char_is_dragon_disciple,
     char_is_duelist,
     char_is_dwarven_defender,
     char_is_eldritch_knight,
     char_is_evil,
-    char_is_frieza,
-    char_is_ginyu,
     char_is_good,
-    char_is_halfbreed,
     char_is_hierophant,
     char_is_horizon_walker,
-    char_is_hoshijin,
-    char_is_human,
-    char_is_icer,
-    char_is_jinto,
-    char_is_kabito,
-    char_is_kai,
-    char_is_kanassan,
-    char_is_konatsu,
-    char_is_krane,
-    char_is_kurzak,
     char_is_loremaster,
-    char_is_majin,
-    char_is_mutant,
     char_is_mystic_theurge,
-    char_is_nail,
-    char_is_namek,
     char_is_neutral,
     char_is_npc,
-    char_is_ogre,
-    char_is_piccolo,
-    char_is_roshi,
-    char_is_saiba,
-    char_is_saiyan,
-    char_is_serpent,
     char_is_shadowdancer,
-    char_is_tapion,
     char_is_thaumaturgist,
-    char_is_truffle,
-    char_is_tsuna,
-    char_is_yardratian,
     char_set_skills_base,
     mob_index_of,
     mob_proto_of,
@@ -181,11 +143,12 @@ from dbat.entities.character_utils import (
 from dbat.entities.flags import has_flag
 from dbat.net.accounts import save_account
 from dbat.net.messages import act, act_target
+from dbat.races import Race
+from dbat.senseis import Sensei
 from dbat.structs import GameWorld, char_data, guild_data, guild_vnum, zone_data
 from dbat.systems.class_ import highest_skill_value, level_exp
 from dbat.systems.feats import feat_is_available
 from dbat.systems.local_limits import gain_exp, gain_level
-from dbat.systems.races import race_rpp_cost
 from dbat.systems.search import get_char_vis, search_target
 from dbat.systems.shop import npc_message
 from dbat.systems.spec_procs import guild
@@ -234,7 +197,7 @@ def rpp_to_level(ch: char_data) -> int:
     """(guild.cpp) The RPP the character's next level costs."""
     level = char_get_level(ch)
     if level == 2:
-        return int(race_rpp_cost(char_get_race(ch)))
+        return int(ch.race.rpp_cost)
     if 91 <= level <= 95:
         return 3
     if 96 <= level <= 98:
@@ -252,11 +215,11 @@ _KI_SET = (SKILL_KIBALL, SKILL_KIBLAST, SKILL_BEAM, SKILL_SHOGEKIHA, SKILL_RENZO
 def slot_count(ch: char_data) -> int:
     """How many skill slots ch's skills take: the basic attacks one for each set, and a race's own skills none."""
     free_for = {
-        SKILL_TELEPATHY: char_is_kanassan(ch) or char_is_kai(ch),
-        SKILL_ABSORB: char_is_bio(ch) or char_is_android(ch),
-        SKILL_TAILWHIP: char_is_icer(ch),
-        SKILL_SEISHOU: char_is_arlian(ch),
-        SKILL_REGENERATE: char_is_majin(ch) or char_is_namek(ch) or char_is_bio(ch),
+        SKILL_TELEPATHY: ch.race is Race.KANASSAN or ch.race is Race.KAI,
+        SKILL_ABSORB: ch.race is Race.BIO or ch.race is Race.ANDROID,
+        SKILL_TAILWHIP: ch.race is Race.ICER,
+        SKILL_SEISHOU: ch.race is Race.ARLIAN,
+        SKILL_REGENERATE: ch.race is Race.MAJIN or ch.race is Race.NAMEK or ch.race is Race.BIO,
     }
     known = {i for i in range(SKILL_TABLE_SIZE) if char_get_skill(ch, i) > 0}
     skills = -1 + sum(1 for i in known if i not in _BODY_SET and i not in _KI_SET and not free_for.get(i, False))
@@ -317,7 +280,7 @@ def _calculate_skill_cost(g: GameWorld, ch: char_data, skill: int) -> int:
         SKILL_SPEAR,
         SKILL_BRAWL,
     )
-    if char_is_hoshijin(ch) and skill in hoshijin_skills:
+    if ch.race is Race.HOSHIJIN and skill in hoshijin_skills:
         cost += 5
     if skill == SKILL_INSTANTT:
         cost = 2000 if base == 0 else 50
@@ -527,11 +490,11 @@ def _is_guild_ok_char(g: GameWorld, keeper: char_data, ch: char_data, guild: gui
         return False
 
     noes = (
-        (char_is_roshi, TradeFlag.NOWIZARD), (char_is_piccolo, TradeFlag.NOCLERIC), (char_is_krane, TradeFlag.NOROGUE),
-        (char_is_nail, TradeFlag.NOFIGHTER), (char_is_ginyu, TradeFlag.NOPALADIN), (char_is_frieza, TradeFlag.NOSORCERER),
-        (char_is_tapion, TradeFlag.NODRUID), (char_is_andsix, TradeFlag.NOBARD), (char_is_dabura, TradeFlag.NORANGER),
-        (char_is_bardock, TradeFlag.NOMONK), (char_is_kabito, TradeFlag.NOBARBARIAN), (char_is_jinto, TradeFlag.NOARCANE_ARCHER),
-        (char_is_tsuna, TradeFlag.NOARCANE_TRICKSTER), (char_is_kurzak, TradeFlag.NOARCHMAGE),
+        (Sensei.ROSHI.matches, TradeFlag.NOWIZARD), (Sensei.PICCOLO.matches, TradeFlag.NOCLERIC), (Sensei.KRANE.matches, TradeFlag.NOROGUE),
+        (Sensei.NAIL.matches, TradeFlag.NOFIGHTER), (Sensei.GINYU.matches, TradeFlag.NOPALADIN), (Sensei.FRIEZA.matches, TradeFlag.NOSORCERER),
+        (Sensei.TAPION.matches, TradeFlag.NODRUID), (Sensei.ANDSIX.matches, TradeFlag.NOBARD), (Sensei.DABURA.matches, TradeFlag.NORANGER),
+        (Sensei.BARDOCK.matches, TradeFlag.NOMONK), (Sensei.KABITO.matches, TradeFlag.NOBARBARIAN), (Sensei.JINTO.matches, TradeFlag.NOARCANE_ARCHER),
+        (Sensei.TSUNA.matches, TradeFlag.NOARCANE_TRICKSTER), (Sensei.KURZAK.matches, TradeFlag.NOARCHMAGE),
         (char_is_assassin, TradeFlag.NOASSASSIN), (char_is_blackguard, TradeFlag.NOBLACKGUARD),
         (char_is_dragon_disciple, TradeFlag.NODRAGON_DISCIPLE), (char_is_duelist, TradeFlag.NODUELIST),
         (char_is_dwarven_defender, TradeFlag.NODWARVEN_DEFENDER), (char_is_eldritch_knight, TradeFlag.NOELDRITCH_KNIGHT),
@@ -540,12 +503,12 @@ def _is_guild_ok_char(g: GameWorld, keeper: char_data, ch: char_data, guild: gui
         (char_is_shadowdancer, TradeFlag.NOSHADOWDANCER), (char_is_thaumaturgist, TradeFlag.NOTHAUMATURGIST),
     )  # fmt: skip
     onlies = (
-        (char_is_roshi, TradeFlag.ONLYWIZARD), (char_is_piccolo, TradeFlag.ONLYCLERIC), (char_is_krane, TradeFlag.ONLYROGUE),
-        (char_is_bardock, TradeFlag.ONLYMONK), (char_is_ginyu, TradeFlag.ONLYPALADIN), (char_is_nail, TradeFlag.ONLYFIGHTER),
-        (char_is_frieza, TradeFlag.ONLYSORCERER), (char_is_tapion, TradeFlag.ONLYDRUID), (char_is_andsix, TradeFlag.ONLYBARD),
-        (char_is_dabura, TradeFlag.ONLYRANGER), (char_is_kabito, TradeFlag.ONLYBARBARIAN),
-        (char_is_jinto, TradeFlag.ONLYARCANE_ARCHER), (char_is_tsuna, TradeFlag.ONLYARCANE_TRICKSTER),
-        (char_is_kurzak, TradeFlag.ONLYARCHMAGE), (char_is_assassin, TradeFlag.ONLYASSASSIN),
+        (Sensei.ROSHI.matches, TradeFlag.ONLYWIZARD), (Sensei.PICCOLO.matches, TradeFlag.ONLYCLERIC), (Sensei.KRANE.matches, TradeFlag.ONLYROGUE),
+        (Sensei.BARDOCK.matches, TradeFlag.ONLYMONK), (Sensei.GINYU.matches, TradeFlag.ONLYPALADIN), (Sensei.NAIL.matches, TradeFlag.ONLYFIGHTER),
+        (Sensei.FRIEZA.matches, TradeFlag.ONLYSORCERER), (Sensei.TAPION.matches, TradeFlag.ONLYDRUID), (Sensei.ANDSIX.matches, TradeFlag.ONLYBARD),
+        (Sensei.DABURA.matches, TradeFlag.ONLYRANGER), (Sensei.KABITO.matches, TradeFlag.ONLYBARBARIAN),
+        (Sensei.JINTO.matches, TradeFlag.ONLYARCANE_ARCHER), (Sensei.TSUNA.matches, TradeFlag.ONLYARCANE_TRICKSTER),
+        (Sensei.KURZAK.matches, TradeFlag.ONLYARCHMAGE), (char_is_assassin, TradeFlag.ONLYASSASSIN),
         (char_is_blackguard, TradeFlag.ONLYBLACKGUARD), (char_is_dragon_disciple, TradeFlag.ONLYDRAGON_DISCIPLE),
         (char_is_duelist, TradeFlag.ONLYDUELIST), (char_is_dwarven_defender, TradeFlag.ONLYDWARVEN_DEFENDER),
         (char_is_eldritch_knight, TradeFlag.ONLYELDRITCH_KNIGHT), (char_is_hierophant, TradeFlag.ONLYHIEROPHANT),
@@ -559,13 +522,13 @@ def _is_guild_ok_char(g: GameWorld, keeper: char_data, ch: char_data, guild: gui
         _tell(g, keeper, str_format("{} {}", char_get_name(ch), MSG_TRAINER_DISLIKE_CLASS))
         return False
     races = (
-        (char_is_human, TradeFlag.NOHUMAN), (char_is_saiyan, TradeFlag.NOSAIYAN), (char_is_icer, TradeFlag.NOICER),
-        (char_is_konatsu, TradeFlag.NOKONATSU), (char_is_namek, TradeFlag.NONAMEK), (char_is_mutant, TradeFlag.NOMUTANT),
-        (char_is_kanassan, TradeFlag.NOKANASSAN), (char_is_android, TradeFlag.NOANDROID), (char_is_bio, TradeFlag.NOBIO),
-        (char_is_demon, TradeFlag.NODEMON), (char_is_majin, TradeFlag.NOMAJIN), (char_is_kai, TradeFlag.NOKAI),
-        (char_is_truffle, TradeFlag.NOTRUFFLE), (char_is_hoshijin, TradeFlag.NOGOBLIN), (char_is_animal, TradeFlag.NOANIMAL),
-        (char_is_saiba, TradeFlag.NOORC), (char_is_serpent, TradeFlag.NOSNAKE), (char_is_ogre, TradeFlag.NOTROLL),
-        (char_is_halfbreed, TradeFlag.NOHALFBREED), (char_is_yardratian, TradeFlag.NOMINOTAUR), (char_is_arlian, TradeFlag.NOKOBOLD),
+        (Race.HUMAN.matches, TradeFlag.NOHUMAN), (Race.SAIYAN.matches, TradeFlag.NOSAIYAN), (Race.ICER.matches, TradeFlag.NOICER),
+        (Race.KONATSU.matches, TradeFlag.NOKONATSU), (Race.NAMEK.matches, TradeFlag.NONAMEK), (Race.MUTANT.matches, TradeFlag.NOMUTANT),
+        (Race.KANASSAN.matches, TradeFlag.NOKANASSAN), (Race.ANDROID.matches, TradeFlag.NOANDROID), (Race.BIO.matches, TradeFlag.NOBIO),
+        (Race.DEMON.matches, TradeFlag.NODEMON), (Race.MAJIN.matches, TradeFlag.NOMAJIN), (Race.KAI.matches, TradeFlag.NOKAI),
+        (Race.TRUFFLE.matches, TradeFlag.NOTRUFFLE), (Race.HOSHIJIN.matches, TradeFlag.NOGOBLIN), (Race.ANIMAL.matches, TradeFlag.NOANIMAL),
+        (Race.SAIBA.matches, TradeFlag.NOORC), (Race.SERPENT.matches, TradeFlag.NOSNAKE), (Race.OGRE.matches, TradeFlag.NOTROLL),
+        (Race.HALFBREED.matches, TradeFlag.NOHALFBREED), (Race.YARDRATIAN.matches, TradeFlag.NOMINOTAUR), (Race.ARLIAN.matches, TradeFlag.NOKOBOLD),
     )  # fmt: skip
     if any(is_(ch) and _trade_flagged(guild, flag) for is_, flag in races):
         _tell(g, keeper, str_format("{} {}", char_get_name(ch), MSG_TRAINER_DISLIKE_RACE))
@@ -639,16 +602,16 @@ def _what_does_guild_know(g: GameWorld, guild: guild_data, ch: char_data) -> Non
 
 # The skills a sensei needs trained before a tier 4 skill: the test, the skills (at 40), and what's said
 _TIER4_NEEDS: tuple[tuple[Callable[[char_data], bool], tuple[int, ...], str], ...] = (
-    (char_is_roshi, (SKILL_KAMEHAMEHA, SKILL_KIENZAN), "Kamehameha and Kienzan"),
-    (char_is_tsuna, (SKILL_WRAZOR, SKILL_WSPIKE), "Water Razor and Water Spikes"),
-    (char_is_piccolo, (SKILL_MASENKO, SKILL_SBC), "Masenko and Special Beam Cannon"),
-    (char_is_frieza, (SKILL_DEATHBEAM, SKILL_KIENZAN), "Deathbeam and Kienzan"),
-    (char_is_ginyu, (SKILL_CRUSHER, SKILL_ERASER), "Crusher Ball and Eraser Cannon"),
-    (char_is_bardock, (SKILL_GALIKGUN, SKILL_FINALFLASH), "Galik Gun and Final Flash"),
-    (char_is_tapion, (SKILL_TSLASH, SKILL_DDSLASH), "Twin Slash and Darkness Dragon Slash"),
-    (char_is_nail, (SKILL_MASENKO, SKILL_KOUSENGAN), "Masenko and Kousengan"),
-    (char_is_android, (SKILL_DUALBEAM, SKILL_HELLFLASH), "Dual Beam and Hell Flash"),
-    (char_is_jinto, (SKILL_BREAKER,), "Star Breaker"),
+    (Sensei.ROSHI.matches, (SKILL_KAMEHAMEHA, SKILL_KIENZAN), "Kamehameha and Kienzan"),
+    (Sensei.TSUNA.matches, (SKILL_WRAZOR, SKILL_WSPIKE), "Water Razor and Water Spikes"),
+    (Sensei.PICCOLO.matches, (SKILL_MASENKO, SKILL_SBC), "Masenko and Special Beam Cannon"),
+    (Sensei.FRIEZA.matches, (SKILL_DEATHBEAM, SKILL_KIENZAN), "Deathbeam and Kienzan"),
+    (Sensei.GINYU.matches, (SKILL_CRUSHER, SKILL_ERASER), "Crusher Ball and Eraser Cannon"),
+    (Sensei.BARDOCK.matches, (SKILL_GALIKGUN, SKILL_FINALFLASH), "Galik Gun and Final Flash"),
+    (Sensei.TAPION.matches, (SKILL_TSLASH, SKILL_DDSLASH), "Twin Slash and Darkness Dragon Slash"),
+    (Sensei.NAIL.matches, (SKILL_MASENKO, SKILL_KOUSENGAN), "Masenko and Kousengan"),
+    (Race.ANDROID.matches, (SKILL_DUALBEAM, SKILL_HELLFLASH), "Dual Beam and Hell Flash"),
+    (Sensei.JINTO.matches, (SKILL_BREAKER,), "Star Breaker"),
 )
 
 
@@ -793,8 +756,8 @@ def _handle_grand(g: GameWorld, keeper: char_data, guild: guild_data, ch: char_d
 
 # The most of sense some senseis can practice: the test and the limit
 _SENSE_LIMITS: tuple[tuple[Callable[[char_data], bool], int], ...] = (
-    (char_is_tapion, 75), (char_is_dabura, 75), (char_is_jinto, 75), (char_is_tsuna, 75),
-    (char_is_frieza, 50), (char_is_andsix, 50), (char_is_kurzak, 50), (char_is_ginyu, 50), (char_is_bardock, 50),
+    (Sensei.TAPION.matches, 75), (Sensei.DABURA.matches, 75), (Sensei.JINTO.matches, 75), (Sensei.TSUNA.matches, 75),
+    (Sensei.FRIEZA.matches, 50), (Sensei.ANDSIX.matches, 50), (Sensei.KURZAK.matches, 50), (Sensei.GINYU.matches, 50), (Sensei.BARDOCK.matches, 50),
 )  # fmt: skip
 
 
@@ -829,7 +792,7 @@ def _handle_practice(g: GameWorld, keeper: char_data, guild: guild_data, ch: cha
     if skill_num < 0 or skill_num >= SKILL_TABLE_SIZE:
         send_to_char(g, ch, "@MThat is not a valid skill!@n\r\n")
         return
-    if until_nul(text) in sensei_style[char_get_class(ch)]:
+    if until_nul(text) in ch.sensei.style:
         skill_num = 539
     if skill_num == char_get_forgeting(ch):
         send_to_char(g, ch, "You can't practice that! You are trying to forget it!@n\r\n")
@@ -890,7 +853,7 @@ def _handle_practice(g: GameWorld, keeper: char_data, guild: guild_data, ch: cha
         if skill_num != 539:
             send_to_char(g, ch, "You practice and master the basics!\r\n")
         else:
-            send_to_char(g, ch, "You practice the basics of {}\r\n", sensei_style[char_get_class(ch)])
+            send_to_char(g, ch, "You practice the basics of {}\r\n", ch.sensei.style)
         char_set_skills_base(ch, skill_num, base + rand_number(g, 10, 25))
         char_set_practice_points(g, ch, char_get_practice_points(g, ch) - pointcost)
         if char_get_forgeting(ch) != 0 and char_get_skills_base(ch, char_get_forgeting(ch)) < 30:
@@ -901,12 +864,12 @@ def _handle_practice(g: GameWorld, keeper: char_data, guild: guild_data, ch: cha
     if skill_num != 539:
         send_to_char(g, ch, "You practice for a while and manage to advance your technique. ({:d})\r\n", base + 1)
     else:
-        send_to_char(g, ch, "You practice the basics of {}. ({:d})\r\n", sensei_style[char_get_class(ch)], base + 1)
+        send_to_char(g, ch, "You practice the basics of {}. ({:d})\r\n", ch.sensei.style, base + 1)
     char_set_skills_base(ch, skill_num, base + 1)
     char_set_practice_points(g, ch, char_get_practice_points(g, ch) - pointcost)
     if char_get_skills_base(ch, skill_num) >= 100:
         send_to_char(g, ch, "You learned a lot by mastering that skill.\r\n")
-        if char_is_konatsu(ch) and skill_num == SKILL_PARRY:
+        if ch.race is Race.KONATSU and skill_num == SKILL_PARRY:
             char_set_skills_base(ch, skill_num, char_get_skills_base(ch, skill_num) + 5)
         gain_exp(g, ch, level_exp(ch, char_get_level(ch) + 1) // 20)
     if char_get_forgeting(ch) != 0:
@@ -914,7 +877,7 @@ def _handle_practice(g: GameWorld, keeper: char_data, guild: guild_data, ch: cha
 
 
 def _handle_gain(g: GameWorld, keeper: char_data, guild: guild_data, ch: char_data, argument: str) -> None:
-    whichclass = char_get_class(ch)
+    whichclass = ch.sensei
     rpp_cost = rpp_to_level(ch)
     if char_get_level(ch) < 100 and char_get_exp(ch) >= level_exp(ch, char_get_level(ch) + 1):
         if char_get_rp(ch) < rpp_cost:

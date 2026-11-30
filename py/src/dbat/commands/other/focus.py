@@ -66,11 +66,6 @@ from dbat.entities.character_utils import (
     can_kill,
     char_get_level,
     char_get_skill,
-    char_is_demon,
-    char_is_jinto,
-    char_is_kabito,
-    char_is_kai,
-    char_is_mutant,
     char_is_npc,
     decCurKI,
     getCurKI,
@@ -86,6 +81,8 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.flags import has_flag, set_flag
 from dbat.net.messages import act, act_msgs, act_target, act_triple
+from dbat.races import Race
+from dbat.senseis import Sensei
 from dbat.structs import GameWorld, char_data
 from dbat.systems.class_ import level_exp
 from dbat.systems.fight import set_fighting
@@ -194,7 +191,7 @@ def _focus_buff_on(g: GameWorld, ch: char_data, name: str, b: _focus_buff) -> No
             return
         if not _within_limits(g, ch, ch, b.self_limits):
             return
-        if b.demon_immune and char_is_demon(ch):
+        if b.demon_immune and ch.race is Race.DEMON:
             send_to_char(g, ch, "You are immune to curses!\r\n")
             return
     else:
@@ -206,7 +203,7 @@ def _focus_buff_on(g: GameWorld, ch: char_data, name: str, b: _focus_buff) -> No
             return
         if not _within_limits(g, ch, vict, b.vict_limits) or not _worth_ki(g, ch, vict):
             return
-        if b.demon_immune and char_is_demon(vict):
+        if b.demon_immune and vict.race is Race.DEMON:
             send_to_char(g, ch, "They are immune to curses!\r\n")
             return
     if not _has_ki_for(g, ch, _focus_cost(g, ch), b.self_no_ki if self else b.vict_no_ki):
@@ -264,7 +261,9 @@ def _kai_learns_from_another(g: GameWorld, ch: char_data, vict: char_data, self:
         and has_flag(ch, AffFlag.GROUP)
         and has_flag(vict, AffFlag.GROUP)
     ) and (
-        char_is_kai(ch) and level_exp(ch, char_get_level(ch) + 1) - char_get_exp(ch) > 0 and rand_number(g, 1, 3) == 3
+        ch.race is Race.KAI
+        and level_exp(ch, char_get_level(ch) + 1) - char_get_exp(ch) > 0
+        and rand_number(g, 1, 3) == 3
     ):
         char_set_exp(ch, int(char_get_exp(ch) + (level_exp(ch, char_get_level(ch) + 1) * 0.05)))
 
@@ -276,7 +275,7 @@ _SHARES = ((100, 0.15), (60, 0.10), (40, 0.05))
 def _jinto_enlightens(g: GameWorld, ch: char_data, target: char_data, self: bool) -> None:
     """A jinto's enlightenment, for 15 practices, may give whoever is enlightened a share of their next level"""
     if (
-        char_is_jinto(ch)
+        ch.sensei is Sensei.JINTO
         and level_exp(target, char_get_level(target) + 1) - char_get_exp(target) > 0
         and char_get_practice_points(g, ch) >= 15
         and rand_number(g, 1, 4) >= 3
@@ -306,7 +305,7 @@ def _jinto_enlightens(g: GameWorld, ch: char_data, target: char_data, self: bool
 
 def _bless_level(g: GameWorld, ch: char_data, target: char_data, self: bool) -> None:
     """How well the blessed heal: as well as a kabito blesses themselves, or a kai another (quirk)"""
-    if char_is_kabito(ch) if self else char_is_kai(ch):
+    if ch.sensei is Sensei.KABITO if self else ch.race is Race.KAI:
         char_set_blesslvl(target, char_get_skill(ch, SKILL_BLESS))
     else:
         char_set_blesslvl(target, 0)
@@ -983,7 +982,7 @@ def _poison(g: GameWorld, ch: char_data, name: str) -> None:
     )
     if char_is_npc(vict):
         set_fighting(g, vict, ch)
-    if char_is_mutant(vict) and (char_get_genome(vict, 0) == 7 or char_get_genome(vict, 1) == 7):
+    if vict.race is Race.MUTANT and (char_get_genome(vict, 0) == 7 or char_get_genome(vict, 1) == 7):
         act_triple(
             g,
             act_msgs(

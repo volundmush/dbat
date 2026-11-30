@@ -121,8 +121,6 @@ from dbat.entities.character_utils import (
     char_get_pc_weight,
     char_get_skill,
     char_get_speedi,
-    char_is_android,
-    char_is_majin,
     char_is_npc,
     decCurHealth,
     decCurHealthPercent,
@@ -160,6 +158,7 @@ from dbat.entities.relocate import obj_from_char, obj_to_char, obj_to_room
 from dbat.entities.room_utils import room_of
 from dbat.name_table import type_name
 from dbat.net.messages import act, act_msgs, act_target, act_triple
+from dbat.races import Race
 from dbat.structs import GameWorld, char_data, obj_data, obj_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.fight import die
@@ -506,7 +505,7 @@ def do_form(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -
 
 @ported("do_recharge")
 def do_recharge(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    if char_is_npc(ch) or not char_is_android(ch):
+    if char_is_npc(ch) or ch.race is not Race.ANDROID:
         send_to_char(g, ch, "Only androids can use recharge\r\n")
         return
     if char_get_con_cooldown(ch) > 0:
@@ -545,7 +544,7 @@ def do_recharge(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: in
 
 @ported("do_srepair")
 def do_srepair(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    if not char_is_android(ch):
+    if ch.race is not Race.ANDROID:
         send_to_char(g, ch, "Only androids can use repair, maybe you want 'fix' instead?\r\n")
         return
     if char_get_con_cooldown(ch) > 0:
@@ -672,7 +671,7 @@ def do_upgrade(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
 
-    if char_is_npc(ch) or not char_is_android(ch):
+    if char_is_npc(ch) or ch.race is not Race.ANDROID:
         send_to_char(g, ch, "You are not an android!\r\n")
         return
     if not arg:
@@ -779,7 +778,7 @@ def _takes_after(g: GameWorld, ch: char_data, vict: char_data) -> None:
 
 @ported("do_ingest")
 def do_ingest(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) -> None:
-    if not char_is_majin(ch):
+    if ch.race is not Race.MAJIN:
         send_to_char(g, ch, "You are not a majin, you can not ingest.\r\n")
         return
     arg, _ = take_arg(argument)
@@ -1364,7 +1363,7 @@ def do_use(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) ->
     if subcmd == SCMD_QUAFF:
         if obj_get_type_flag(mag_item) != ITEM_POTION:
             refusal = "You can only swallow beans.\r\n"
-        elif char_is_android(ch):
+        elif ch.race is Race.ANDROID:
             refusal = "You can't swallow beans, you are an android.\r\n"
         elif has_flag(mag_item, ExtraFlag.FORGED):
             refusal = "You can't swallow that, it is fake!\r\n"
@@ -1373,7 +1372,7 @@ def do_use(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) ->
     elif subcmd == SCMD_RECITE:
         if obj_get_type_flag(mag_item) != ITEM_SCROLL:
             refusal = "You can only recite scrolls.\r\n"
-    elif char_is_android(ch):
+    elif ch.race is Race.ANDROID:
         refusal = "You are not biological enough to use these, Tincan.\r\n"
     else:
         _use_supply(g, ch, mag_item)
@@ -1553,7 +1552,7 @@ def do_fix(g: GameWorld, ch: char_data, argument: str, cmd: int, subcmd: int) ->
         send_to_char(g, ch, "Usually you fix SOMETHING.\r\n")
         return
     self = str_eq_nocase("self", arg)
-    if self and not char_is_android(ch):
+    if self and ch.race is not Race.ANDROID:
         send_to_char(g, ch, "Only androids can fix their bodies with repair kits.\r\n")
         return
     obj: obj_data | None = None

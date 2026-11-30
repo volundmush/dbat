@@ -13,7 +13,6 @@ from dbat.consts import (
     MATERIAL_STEEL,
     NUM_OF_DIRS,
     POS_SITTING,
-    RACE_ANDROID,
     SKILL_BLESS,
     SKILL_BLOCK,
     SKILL_BRAWL,
@@ -66,6 +65,8 @@ from dbat.consts import (
 )
 from dbat.entities.flags import set_flag
 from dbat.entities.room_utils import room_of
+from dbat.races import Race
+from dbat.senseis import Sensei
 from dbat.structs import (
     GameWorld,
     affected_type,
@@ -242,12 +243,11 @@ def trains(g: GameWorld, att: char_data, share: float = 0.3) -> None:
 
 
 def with_sensei(g: GameWorld, att: char_data, paid: bool = True) -> None:
-    """... with their sensei (an assassin's is in the town square), who is paid."""
-    from dbat.consts import CLASS_ASSASSIN
+    """... with their sensei (a commoner's is in the town square), who is paid."""
     from dbat.entities.accessors import char_set_practice_points
     from dbat.entities.relocate import char_from_room, char_to_room
 
-    att.chclass = CLASS_ASSASSIN
+    att.sensei = Sensei.COMMONER  # (it was an Assassin, now a Commoner like every old d20 class)
     char_from_room(g, att)
     char_to_room(g, att, room_vnum(300))
     att.gold = 8 if paid else 7
@@ -581,7 +581,7 @@ def empowered(ch: char_data, pl: int) -> None:
 def repair_model(att: char_data) -> None:
     """... an android of the repair model."""
 
-    att.race = RACE_ANDROID
+    att.race = Race.ANDROID
     set_flag(att, PlayerFlag.REPAIR, True)
 
 

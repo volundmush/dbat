@@ -39,7 +39,6 @@ from dbat.entities.character_utils import (
     assign_affect,
     char_get_level,
     char_get_name,
-    char_is_hoshijin,
     char_is_npc,
     char_moon_ok,
     remove_affect,
@@ -50,6 +49,7 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import each_desc, each_obj
 from dbat.entities.room_utils import room_of
 from dbat.net.messages import act, act_target, send_to_moon, send_to_outdoor, send_to_room
+from dbat.races import Race
 from dbat.structs import GameWorld, char_data
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -82,7 +82,7 @@ def oozaru_revert(g: GameWorld, ch: char_data) -> None:
 
 
 def _check_hoshi_phase(g: GameWorld, ch: char_data, type_: int) -> None:
-    if char_is_npc(ch) or char_get_level(ch) < 2 or not char_is_hoshijin(ch):
+    if char_is_npc(ch) or char_get_level(ch) < 2 or ch.race is not Race.HOSHIJIN:
         return
     if type_ == 0:
         if ch.starphase > 0:

@@ -32,9 +32,6 @@ from dbat.entities.character_utils import (
     char_get_skill,
     char_get_speedi,
     char_has_arms,
-    char_is_android,
-    char_is_demon,
-    char_is_icer,
     char_is_npc,
     getCurPL,
     getCurST,
@@ -44,6 +41,7 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_contents_slot, room_get_geffect, room_sect, room_set_geffect
+from dbat.races import Race
 from dbat.structs import GameWorld, char_data, id_list, obj_data, room_vnum
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
@@ -69,7 +67,7 @@ __all__ = [
 def tech_handle_zanzoken(g: GameWorld, ch: char_data, vict: char_data, name: str) -> bool:
     """Whether the attack goes on: False when vict's zanzoken avoids it."""
     if (
-        ((not char_is_npc(vict) and char_is_icer(vict) and rand_number(g, 1, 30) >= 28) or has_flag(vict, AffFlag.ZANZOKEN))
+        ((not char_is_npc(vict) and vict.race is Race.ICER and rand_number(g, 1, 30) >= 28) or has_flag(vict, AffFlag.ZANZOKEN))
         and getCurST(g, vict) >= 1 and vict.position != POS_SLEEPING
     ):  # fmt: skip
         if not has_flag(ch, AffFlag.ZANZOKEN) or (
@@ -194,13 +192,13 @@ def tech_handle_burn(g: GameWorld, ch: char_data, vict: char_data, face: int) ->
     if (
         not has_flag(vict, AffFlag.BURNED)
         and rand_number(g, 1, 4) == face
-        and not char_is_demon(vict)
+        and vict.race is not Race.DEMON
         and not char_get_bonuses(vict, BONUS_FIREPROOF)
     ):
         send_to_char(g, vict, "@RYou are burned by the attack!@n\r\n")
         send_to_char(g, ch, "@RThey are burned by the attack!@n\r\n")
         set_flag(vict, AffFlag.BURNED, True)
-    elif char_get_bonuses(vict, BONUS_FIREPROOF) or char_is_demon(vict):
+    elif char_get_bonuses(vict, BONUS_FIREPROOF) or vict.race is Race.DEMON:
         send_to_char(g, ch, "@RThey appear to be fireproof!@n\r\n")
     elif char_get_bonuses(vict, BONUS_FIREPRONE):
         send_to_char(g, vict, "@RYou are extremely flammable and are burned by the attack!@n\r\n")
@@ -272,7 +270,7 @@ def tech_handle_fireshield(g: GameWorld, ch: char_data, vict: char_data, part: s
         and not has_flag(vict, AffFlag.SPIRIT)
         and has_flag(vict, AffFlag.FIRESHIELD)
         and not char_get_bonuses(ch, BONUS_FIREPROOF)
-        and not char_is_demon(ch)
+        and ch.race is not Race.DEMON
     ):
         part_name = part or "body"
         act(
@@ -317,13 +315,17 @@ def tech_handle_fireshield(g: GameWorld, ch: char_data, vict: char_data, part: s
         getCurPL(g, vict) > 0
         and not has_flag(vict, AffFlag.SPIRIT)
         and has_flag(vict, AffFlag.FIRESHIELD)
-        and (char_get_bonuses(ch, BONUS_FIREPROOF) or char_is_demon(ch))
+        and (char_get_bonuses(ch, BONUS_FIREPROOF) or ch.race is Race.DEMON)
     ):
         send_to_char(g, vict, "@RThey appear to be fireproof!@n\r\n")
 
 
 def tech_handle_android_absorb(g: GameWorld, ch: char_data, vict: char_data) -> bool:
-    if char_is_android(vict) and char_has_arms(g, vict) and char_get_skill(vict, SKILL_ABSORB) > rand_number(g, 1, 140):
+    if (
+        vict.race is Race.ANDROID
+        and char_has_arms(g, vict)
+        and char_get_skill(vict, SKILL_ABSORB) > rand_number(g, 1, 140)
+    ):
         act(
             g,
             "@C$N@W absorbs your ki attack and all your charged ki with $S hand!@n",

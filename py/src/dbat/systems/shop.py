@@ -86,38 +86,19 @@ from dbat.entities.character_utils import (
     char_get_name,
     char_get_skill,
     char_gold_carry,
-    char_is_andsix,
-    char_is_arlian,
     char_is_assassin,
-    char_is_bardock,
     char_is_blackguard,
-    char_is_dabura,
     char_is_dragon_disciple,
     char_is_duelist,
     char_is_dwarven_defender,
     char_is_eldritch_knight,
-    char_is_frieza,
-    char_is_ginyu,
     char_is_hierophant,
     char_is_horizon_walker,
-    char_is_human,
-    char_is_icer,
-    char_is_jinto,
-    char_is_kabito,
-    char_is_konatsu,
-    char_is_krane,
-    char_is_kurzak,
     char_is_loremaster,
     char_is_mystic_theurge,
-    char_is_nail,
     char_is_npc,
-    char_is_piccolo,
-    char_is_roshi,
-    char_is_saiyan,
     char_is_shadowdancer,
-    char_is_tapion,
     char_is_thaumaturgist,
-    char_is_tsuna,
     getMaxCarryWeight,
     improve_skill,
     mob_index_of,
@@ -132,6 +113,8 @@ from dbat.entities.relocate import obj_from_char, obj_to_char
 from dbat.entities.room_utils import room_get_name, room_of
 from dbat.name_table import name_table, type_name
 from dbat.net.messages import act, act_target
+from dbat.races import Race
+from dbat.senseis import Sensei
 from dbat.structs import GameWorld, char_data, id_list, obj_data, room_vnum, shop_data
 from dbat.systems.search import get_number, get_obj_in_list_num, get_obj_in_list_vis, isname, search_target
 from dbat.util.args import take_arg
@@ -229,11 +212,11 @@ def _is_ok_char(g: GameWorld, keeper: char_data, ch: char_data, shop: shop_data)
         return True
 
     classes = (
-        (char_is_roshi, TradeFlag.NOWIZARD), (char_is_piccolo, TradeFlag.NOCLERIC), (char_is_krane, TradeFlag.NOROGUE),
-        (char_is_bardock, TradeFlag.NOMONK), (char_is_ginyu, TradeFlag.NOPALADIN), (char_is_nail, TradeFlag.NOFIGHTER),
-        (char_is_kabito, TradeFlag.NOBARBARIAN), (char_is_frieza, TradeFlag.NOSORCERER), (char_is_andsix, TradeFlag.NOBARD),
-        (char_is_dabura, TradeFlag.NORANGER), (char_is_tapion, TradeFlag.NODRUID), (char_is_jinto, TradeFlag.NOARCANE_ARCHER),
-        (char_is_tsuna, TradeFlag.NOARCANE_TRICKSTER), (char_is_kurzak, TradeFlag.NOARCHMAGE),
+        (Sensei.ROSHI.matches, TradeFlag.NOWIZARD), (Sensei.PICCOLO.matches, TradeFlag.NOCLERIC), (Sensei.KRANE.matches, TradeFlag.NOROGUE),
+        (Sensei.BARDOCK.matches, TradeFlag.NOMONK), (Sensei.GINYU.matches, TradeFlag.NOPALADIN), (Sensei.NAIL.matches, TradeFlag.NOFIGHTER),
+        (Sensei.KABITO.matches, TradeFlag.NOBARBARIAN), (Sensei.FRIEZA.matches, TradeFlag.NOSORCERER), (Sensei.ANDSIX.matches, TradeFlag.NOBARD),
+        (Sensei.DABURA.matches, TradeFlag.NORANGER), (Sensei.TAPION.matches, TradeFlag.NODRUID), (Sensei.JINTO.matches, TradeFlag.NOARCANE_ARCHER),
+        (Sensei.TSUNA.matches, TradeFlag.NOARCANE_TRICKSTER), (Sensei.KURZAK.matches, TradeFlag.NOARCHMAGE),
         (char_is_assassin, TradeFlag.NOASSASSIN), (char_is_blackguard, TradeFlag.NOBLACKGUARD),
         (char_is_dragon_disciple, TradeFlag.NODRAGON_DISCIPLE), (char_is_duelist, TradeFlag.NODUELIST),
         (char_is_dwarven_defender, TradeFlag.NODWARVEN_DEFENDER), (char_is_eldritch_knight, TradeFlag.NOELDRITCH_KNIGHT),
@@ -245,10 +228,10 @@ def _is_ok_char(g: GameWorld, keeper: char_data, ch: char_data, shop: shop_data)
         _tell(g, keeper, str_format("{} {}", char_get_name(ch), MSG_NO_SELL_CLASS))
         return False
     races = (
-        (char_is_human, TradeFlag.NOHUMAN),
-        (char_is_icer, TradeFlag.NOICER),
-        (char_is_saiyan, TradeFlag.NOSAIYAN),
-        (char_is_konatsu, TradeFlag.NOKONATSU),
+        (Race.HUMAN.matches, TradeFlag.NOHUMAN),
+        (Race.ICER.matches, TradeFlag.NOICER),
+        (Race.SAIYAN.matches, TradeFlag.NOSAIYAN),
+        (Race.KONATSU.matches, TradeFlag.NOKONATSU),
     )
     if any(is_(ch) and _trade_flagged(shop, flag) for is_, flag in races):
         _tell(g, keeper, str_format("{} {}", char_get_name(ch), MSG_NO_SELL_RACE))
@@ -489,10 +472,10 @@ def _buy_price(g: GameWorld, obj: obj_data, shop: shop_data, keeper: char_data, 
     cost = int(obj_get_cost(obj) * shop.profit_buy)
     if not char_is_npc(buyer):
         if char_get_bonuses(buyer, BONUS_THRIFTY) > 0:
-            cost = int(cost + cost * 0.2) if char_is_arlian(buyer) else int(cost - cost * 0.1)
+            cost = int(cost + cost * 0.2) if buyer.race is Race.ARLIAN else int(cost - cost * 0.1)
         elif char_get_bonuses(buyer, BONUS_IMPULSE):
             cost = int(cost + cost * 0.25)
-        elif char_is_arlian(buyer):
+        elif buyer.race is Race.ARLIAN:
             cost = int(cost + cost * 0.20)
     return cost
 
@@ -514,11 +497,11 @@ def _sell_price(g: GameWorld, obj: obj_data, shop: shop_data, keeper: char_data,
     half = sell_cost_modifier / 2
     if not char_is_npc(seller) and char_get_bonuses(seller, BONUS_THRIFTY) > 0:
         haggle = int(obj_get_cost(obj) * half)
-        if char_is_arlian(seller):
+        if seller.race is Race.ARLIAN:
             haggle = int(haggle - haggle * 0.2)
         haggle = int(haggle + haggle * 0.1)
         return int(haggle * adjust)
-    if not char_is_npc(seller) and char_is_arlian(seller):
+    if not char_is_npc(seller) and seller.race is Race.ARLIAN:
         haggle = int(obj_get_cost(obj) * half)
         haggle = int(haggle - haggle * 0.2)
         return int(haggle * adjust)

@@ -54,7 +54,6 @@ from dbat.consts import (
     CEDIT_CREATION_METHOD_1,
     CEDIT_CREATION_METHOD_2,
     CEDIT_CREATION_METHOD_3,
-    CLASS_UNDEFINED,
     CON_ALIGN,
     CON_ANDROID,
     CON_AURA,
@@ -135,9 +134,6 @@ from dbat.consts import (
     LOG_CMP,
     LOG_NRM,
     MAX_BONUSES,
-    NUM_CLASSES,
-    NUM_RACES,
-    RACE_UNDEFINED,
     SECS_PER_MUD_YEAR,
     SEX_FEMALE,
     SEX_MALE,
@@ -180,23 +176,7 @@ from dbat.entities.accessors import (
 from dbat.entities.character_utils import (
     align_name,
     char_get_name,
-    char_is_android,
-    char_is_arlian,
-    char_is_bio,
-    char_is_demon,
     char_is_female,
-    char_is_halfbreed,
-    char_is_hoshijin,
-    char_is_human,
-    char_is_icer,
-    char_is_kai,
-    char_is_kanassan,
-    char_is_konatsu,
-    char_is_majin,
-    char_is_mutant,
-    char_is_namek,
-    char_is_saiyan,
-    char_is_truffle,
     char_reset_aff_abils,
     char_sensei_name,
     char_set_skills_base,
@@ -213,12 +193,14 @@ from dbat.net.messages import show_help
 from dbat.net.nanny import enter_state
 from dbat.net.output import write_to_output
 from dbat.olc.session import olc_session
+from dbat.races import Race
+from dbat.senseis import Sensei
 from dbat.structs import GameWorld, char_data, con_state, descriptor_data
-from dbat.systems.class_ import sensei_available_for_race, sensei_find, sensei_is_pc_ok, sensei_name
-from dbat.systems.races import race_find, race_is_playable, race_name, race_rpp_cost, race_valid_sex, racial_body_parts
+from dbat.systems.races import racial_body_parts
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
+from dbat.util.match import partial_match
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import parse_int, str_eq_nocase
 from dbat.vnum import raw_or_none
@@ -233,13 +215,11 @@ def _first_char(s: str) -> str:
 def _display_races_sub(g: GameWorld, d: descriptor_data) -> None:
     ch = nn(d.character)
     i = 0
-    for r in range(NUM_RACES):
-        if not race_is_playable(r) or not race_valid_sex(r, ch.sex):
+    for r in Race.all():
+        if not r.playable or not r.allows_sex(ch.sex):
             continue
         i += 1
-        send_to_char(
-            g, ch, "@C{:<15}@D[@R{:d} RPP@D]@n{}", race_name(r), race_rpp_cost(r), "\r\n" if not i % 2 else "   "
-        )
+        send_to_char(g, ch, "@C{:<15}@D[@R{:d} RPP@D]@n{}", r.name, r.rpp_cost, "\r\n" if not i % 2 else "   ")
 
 
 def _display_races(g: GameWorld, d: descriptor_data) -> None:
@@ -254,11 +234,11 @@ def _display_races(g: GameWorld, d: descriptor_data) -> None:
 def _display_classes_sub(g: GameWorld, d: descriptor_data) -> None:
     ch = nn(d.character)
     i = 0
-    for s in range(NUM_CLASSES):
-        if not sensei_is_pc_ok(s) or not sensei_available_for_race(s, ch.race):
+    for s in Sensei.all():
+        if not s.pc_ok or not s.available_for(ch.race):
             continue
         i += 1
-        send_to_char(g, ch, "@C{}@n{}", sensei_name(s), "\r\n" if not i % 2 else "\t")
+        send_to_char(g, ch, "@C{}@n{}", s.name, "\r\n" if not i % 2 else "\t")
 
 
 def _display_classes(g: GameWorld, d: descriptor_data) -> None:
@@ -433,8 +413,8 @@ def _trait_barred(g: GameWorld, ch: char_data, value: int, negatives: bool) -> b
     for bar in _TRAITS[value].bars:
         applies = (
             (bar.when == _TAKEN and char_get_bonuses(ch, bar.other) > 0)
-            or (bar.when == _ANDROID and char_is_android(ch))
-            or (bar.when == _DEMON and char_is_demon(ch))
+            or (bar.when == _ANDROID and ch.race is Race.ANDROID)
+            or (bar.when == _DEMON and ch.race is Race.DEMON)
         )
         if not applies:
             continue
@@ -524,25 +504,25 @@ def _reject_option(g: GameWorld, d: descriptor_data) -> None:
 
 def _has_hair(ch: char_data) -> bool:
     """Races with hair (rather than horns, a forelock, antennae or nothing)."""
-    return (char_is_human(ch) or char_is_saiyan(ch) or char_is_konatsu(ch) or char_is_mutant(ch) or char_is_android(ch)
-            or char_is_kai(ch) or char_is_halfbreed(ch) or char_is_truffle(ch) or (char_is_hoshijin(ch) and char_is_female(ch)))  # fmt: skip
+    return (ch.race is Race.HUMAN or ch.race is Race.SAIYAN or ch.race is Race.KONATSU or ch.race is Race.MUTANT or ch.race is Race.ANDROID
+            or ch.race is Race.KAI or ch.race is Race.HALFBREED or ch.race is Race.TRUFFLE or (ch.race is Race.HOSHIJIN and char_is_female(ch)))  # fmt: skip
 
 
 def _has_length(ch: char_data) -> bool:
     """Races asked a length: of hair, or of horns, a forelock or antennae."""
     return (
         _has_hair(ch)
-        or char_is_demon(ch)
-        or char_is_icer(ch)
-        or char_is_majin(ch)
-        or char_is_namek(ch)
-        or char_is_arlian(ch)
+        or ch.race is Race.DEMON
+        or ch.race is Race.ICER
+        or ch.race is Race.MAJIN
+        or ch.race is Race.NAMEK
+        or ch.race is Race.ARLIAN
     )
 
 
 def _show_racial_menu(g: GameWorld, d: descriptor_data) -> None:
     """CON_RACIAL: how a halfbreed or an android is first seen"""
-    if char_is_halfbreed(nn(d.character)):
+    if nn(d.character).race is Race.HALFBREED:
         write_to_output(g, d, "@YWhat race do you prefer to by identified with?\r\n")
         write_to_output(
             g,
@@ -567,9 +547,9 @@ def _show_length_menu(g: GameWorld, d: descriptor_data) -> None:
     ch = nn(d.character)
     if _has_hair(ch):
         part, shortest = "Hair", "Bald"
-    elif char_is_demon(ch) or char_is_icer(ch):
+    elif ch.race is Race.DEMON or ch.race is Race.ICER:
         part, shortest = "Horn", "None"
-    elif char_is_majin(ch):
+    elif ch.race is Race.MAJIN:
         part, shortest = "Forelock", "Tiny"
     else:
         part, shortest = "Antenae", "Tiny"
@@ -583,7 +563,7 @@ def _show_length_menu(g: GameWorld, d: descriptor_data) -> None:
 def _show_color_menu(g: GameWorld, d: descriptor_data) -> None:
     """CON_HAIRC: hair colour, or wing colour for female Arlians"""
     write_to_output(
-        g, d, str_format("@Y{} color SELECTION menu:\r\n", "Wing" if char_is_arlian(nn(d.character)) else "Hair")
+        g, d, str_format("@Y{} color SELECTION menu:\r\n", "Wing" if nn(d.character).race is Race.ARLIAN else "Hair")
     )
     write_to_output(g, d, "@D---------------------------------------@n\r\n")
     write_to_output(g, d, "@B1@W)@C Black  @B2@W)@C Brown  @B3@W)@C Blonde\r\n")
@@ -629,11 +609,11 @@ def _show_feature_menu(g: GameWorld, d: descriptor_data) -> None:
     write_to_output(g, d, "@YWhat do you want to be your most distinguishing feature:\r\n")
     write_to_output(g, d, "@D---------------------------------------@n\r\n")
     write_to_output(g, d, "@B1@W)@C My Eyes@n\r\n")
-    if char_is_majin(ch):
+    if ch.race is Race.MAJIN:
         write_to_output(g, d, "@B2@W)@C My Forelock@n\r\n")
-    elif char_is_namek(ch) or char_is_arlian(ch):
+    elif ch.race is Race.NAMEK or ch.race is Race.ARLIAN:
         write_to_output(g, d, "@B2@W)@C My Antennae@n\r\n")
-    elif char_is_icer(ch) or char_is_demon(ch):
+    elif ch.race is Race.ICER or ch.race is Race.DEMON:
         write_to_output(g, d, "@B2@W)@C My Horns@n\r\n")
     elif ch.hairl == HAIRL_BALD:
         write_to_output(g, d, "@B2@W)@C My Baldness@n\r\n")
@@ -653,9 +633,9 @@ _TRUFFLE_SIZES = ((20, 35, 5, 8), (35, 40, 8, 10), (40, 50, 10, 12), (50, 60, 12
 
 def _size_ranges(ch: char_data) -> tuple[tuple[int, int, int, int], ...]:
     """The ranges ch may choose from; Icers get the three smallest normal ones."""
-    if char_is_truffle(ch):
+    if ch.race is Race.TRUFFLE:
         return _TRUFFLE_SIZES
-    return _NORMAL_SIZES[:3] if char_is_icer(ch) else _NORMAL_SIZES
+    return _NORMAL_SIZES[:3] if ch.race is Race.ICER else _NORMAL_SIZES
 
 
 def _show_size_menu(g: GameWorld, d: descriptor_data) -> None:
@@ -828,16 +808,16 @@ def _state_qrace(g: GameWorld, d: descriptor_data, arg: str) -> None:
     if len(arg) == 1:  # T: toggle between the selection and help menus
         enter_state(g, d, CON_RACE_HELP if d.connected == CON_QRACE else CON_QRACE)
         return
-    chosen_race = race_find(arg, ch.sex, True)
-    if chosen_race == RACE_UNDEFINED:
+    chosen_race = partial_match(arg, [r for r in Race.all() if r.playable and r.allows_sex(ch.sex)])
+    if chosen_race is None:
         write_to_output(g, d, "\r\nThat's not a race.\r\nRace: ")
         return
     if d.connected == CON_RACE_HELP:
-        show_help(g, d, race_name(chosen_race))
+        show_help(g, d, chosen_race.name)
         return
-    if race_rpp_cost(chosen_race):
+    if chosen_race.rpp_cost:
         write_to_output(
-            g, d, str_format("\r\n{:d} RPP will be paid upon your first level up.\r\n", race_rpp_cost(chosen_race))
+            g, d, str_format("\r\n{:d} RPP will be paid upon your first level up.\r\n", chosen_race.rpp_cost)
         )
     ch.race = chosen_race
     _next_step(g, d)
@@ -846,7 +826,7 @@ def _state_qrace(g: GameWorld, d: descriptor_data, arg: str) -> None:
 def _state_racial(g: GameWorld, d: descriptor_data, arg: str) -> None:
     """CON_RACIAL"""
     ch = nn(d.character)
-    choice = _menu_choice(arg, "12" if char_is_halfbreed(ch) else "123")
+    choice = _menu_choice(arg, "12" if ch.race is Race.HALFBREED else "123")
     if choice < 0:
         _reject_option(g, d)
         return
@@ -925,19 +905,15 @@ def _state_qclass(g: GameWorld, d: descriptor_data, arg: str) -> None:
         else:
             enter_state(g, d, CON_QCLASS if d.connected == CON_CLASS_HELP else CON_CLASS_HELP)
         return
-    chosen_sensei = sensei_find(arg)
-    if chosen_sensei == CLASS_UNDEFINED:
+    chosen_sensei = partial_match(arg, [s for s in Sensei.all() if s.pc_ok and s.available_for(ch.race)])
+    if chosen_sensei is None:
         write_to_output(g, d, "\r\nThat's not a sensei.\r\nSensei: ")
         return
     if d.connected == CON_CLASS_HELP:
-        show_help(g, d, sensei_name(chosen_sensei))
+        show_help(g, d, chosen_sensei.name)
         return
-    # only the senseis the menu offers this race
-    if not sensei_is_pc_ok(chosen_sensei) or not sensei_available_for_race(chosen_sensei, ch.race):
-        write_to_output(g, d, "\r\nThat's not a sensei.\r\nSensei: ")
-        return
-    ch.chclass = chosen_sensei
-    if not char_is_android(ch):  # an android's model, asked next, says its own
+    ch.sensei = chosen_sensei
+    if ch.race is not Race.ANDROID:  # an android's model, asked next, says its own
         write_to_output(
             g,
             d,
@@ -994,22 +970,22 @@ _STARTING_ABILITIES: tuple[
     ],
     ...,
 ] = (
-    (char_is_saiyan, (12, 18), (12, 18), (8, 16), (8, 14), (8, 18), (8, 16)),
-    (char_is_halfbreed, (10, 18), (10, 18), (8, 18), (8, 18), (8, 18), (8, 18)),
-    (char_is_human, (8, 18), (8, 18), (10, 18), (12, 18), (8, 18), (8, 18)),
-    (char_is_hoshijin, (10, 18), (9, 18), (9, 18), (9, 18), (10, 18), (9, 18)),
-    (char_is_namek, (9, 18), (9, 18), (12, 18), (8, 18), (8, 18), (8, 18)),
-    (char_is_arlian, (15, 20), (15, 20), (8, 16), (8, 16), (8, 18), (8, 18)),
-    (char_is_android, (12, 18), (8, 18), (8, 16), (8, 16), (8, 18), (8, 18)),
-    (char_is_bio, (14, 18), (8, 18), (8, 18), (8, 18), (8, 18), (8, 14)),
-    (char_is_majin, (11, 18), (14, 18), (8, 14), (8, 14), (8, 18), (8, 17)),
-    (char_is_truffle, (8, 14), (8, 14), (8, 18), (14, 18), (8, 18), (8, 18)),
-    (char_is_kai, (9, 18), (8, 18), (14, 18), (10, 18), (8, 18), (8, 18)),
-    (char_is_icer, (10, 18), (12, 18), (8, 18), (8, 18), (8, 15), (8, 18)),
-    (char_is_mutant, (9, 18), (9, 18), (9, 18), (9, 18), (9, 18), (9, 18)),
-    (char_is_kanassan, (8, 16), (8, 16), (12, 18), (12, 18), (8, 18), (8, 18)),
-    (char_is_demon, (11, 18), (8, 18), (10, 18), (10, 18), (8, 18), (8, 18)),
-    (char_is_konatsu, (10, 14), (10, 14), (10, 16), (10, 14), (12, 18), (14, 18)),
+    (Race.SAIYAN.matches, (12, 18), (12, 18), (8, 16), (8, 14), (8, 18), (8, 16)),
+    (Race.HALFBREED.matches, (10, 18), (10, 18), (8, 18), (8, 18), (8, 18), (8, 18)),
+    (Race.HUMAN.matches, (8, 18), (8, 18), (10, 18), (12, 18), (8, 18), (8, 18)),
+    (Race.HOSHIJIN.matches, (10, 18), (9, 18), (9, 18), (9, 18), (10, 18), (9, 18)),
+    (Race.NAMEK.matches, (9, 18), (9, 18), (12, 18), (8, 18), (8, 18), (8, 18)),
+    (Race.ARLIAN.matches, (15, 20), (15, 20), (8, 16), (8, 16), (8, 18), (8, 18)),
+    (Race.ANDROID.matches, (12, 18), (8, 18), (8, 16), (8, 16), (8, 18), (8, 18)),
+    (Race.BIO.matches, (14, 18), (8, 18), (8, 18), (8, 18), (8, 18), (8, 14)),
+    (Race.MAJIN.matches, (11, 18), (14, 18), (8, 14), (8, 14), (8, 18), (8, 17)),
+    (Race.TRUFFLE.matches, (8, 14), (8, 14), (8, 18), (14, 18), (8, 18), (8, 18)),
+    (Race.KAI.matches, (9, 18), (8, 18), (14, 18), (10, 18), (8, 18), (8, 18)),
+    (Race.ICER.matches, (10, 18), (12, 18), (8, 18), (8, 18), (8, 15), (8, 18)),
+    (Race.MUTANT.matches, (9, 18), (9, 18), (9, 18), (9, 18), (9, 18), (9, 18)),
+    (Race.KANASSAN.matches, (8, 16), (8, 16), (12, 18), (12, 18), (8, 18), (8, 18)),
+    (Race.DEMON.matches, (11, 18), (8, 18), (10, 18), (10, 18), (8, 18), (8, 18)),
+    (Race.KONATSU.matches, (10, 14), (10, 14), (10, 16), (10, 14), (12, 18), (14, 18)),
 )
 
 
@@ -1112,7 +1088,7 @@ class _question:
 
 def _long_lived(ch: char_data) -> bool:
     """Question 10's choices: the last two ages depend on the race."""
-    return char_is_kai(ch) or char_is_demon(ch) or char_is_majin(ch)
+    return ch.race is Race.KAI or ch.race is Race.DEMON or ch.race is Race.MAJIN
 
 
 def _show_ages(g: GameWorld, d: descriptor_data) -> None:
@@ -1127,7 +1103,7 @@ def _show_ages(g: GameWorld, d: descriptor_data) -> None:
     write_to_output(g, d, "@BF@W)@C 60@n    @BG@W)@C 65@n\r\n")
     if _long_lived(ch):
         write_to_output(g, d, "@BH@W)@C 500@n   @BI@W)@C 800@n\r\n")
-    elif char_is_namek(ch):
+    elif ch.race is Race.NAMEK:
         write_to_output(g, d, "@BH@W)@C 250@n   @BI@W)@C 400@n\r\n")
     else:
         write_to_output(g, d, "@BH@W)@C 70@n    @BI@W)@C 75@n\r\n")
@@ -1255,7 +1231,7 @@ def _age_chosen(ch: char_data, choice: int) -> int:
     """Question 10's age, by the choice's position: the last two depend on the race."""
     if choice < len(_AGES):
         return _AGES[choice]
-    return _OLD_AGES[0 if _long_lived(ch) else 1 if char_is_namek(ch) else 2][choice - 16]
+    return _OLD_AGES[0 if _long_lived(ch) else 1 if ch.race is Race.NAMEK else 2][choice - 16]
 
 
 def _state_qx(g: GameWorld, d: descriptor_data, arg: str) -> None:
@@ -1265,7 +1241,7 @@ def _state_qx(g: GameWorld, d: descriptor_data, arg: str) -> None:
         _reject_option(g, d)
         return
     d.chargen.age = choice
-    char_set_ccpoints(nn(d.character), 10 if char_is_hoshijin(nn(d.character)) else 5)
+    char_set_ccpoints(nn(d.character), 10 if nn(d.character).race is Race.HOSHIJIN else 5)
     _next_step(g, d)
 
 
@@ -1307,7 +1283,7 @@ def _state_skills(g: GameWorld, d: descriptor_data, arg: str) -> None:
 def _ask_genomes(g: GameWorld, d: descriptor_data) -> None:
     """Entering CON_GENOME: a mutant's mutation, or a bio's two genomes."""
     ch = nn(d.character)
-    if char_is_mutant(ch):
+    if ch.race is Race.MUTANT:
         _show_mutation_menu(g, d, "\n@RSelect a mutation. A second will be chosen automatically..\n", d.chargen.forget)
     else:
         _show_genome_menu(g, d, "\n@RSelect two genomes to be your primary DNA strains.\n")
@@ -1379,7 +1355,7 @@ def _bio_genome(g: GameWorld, d: descriptor_data, arg: str) -> None:
 
 def _state_genome(g: GameWorld, d: descriptor_data, arg: str) -> None:
     """CON_GENOME"""
-    if char_is_mutant(nn(d.character)):
+    if nn(d.character).race is Race.MUTANT:
         _mutant_genome(g, d, arg)
     else:
         _bio_genome(g, d, arg)
@@ -1389,24 +1365,26 @@ def _state_genome(g: GameWorld, d: descriptor_data, arg: str) -> None:
 
 
 def _asked_racial(ch: char_data) -> bool:
-    return char_is_halfbreed(ch) or char_is_android(ch)
+    return ch.race is Race.HALFBREED or ch.race is Race.ANDROID
 
 
 def _asked_sex(ch: char_data) -> bool:
-    return not char_is_namek(ch)
+    return ch.race is not Race.NAMEK
 
 
 def _asked_hair_color(ch: char_data) -> bool:
     """the colour of hair, or of a female Arlian's wings"""
-    return _has_length(ch) and (ch.hairl != HAIRL_BALD if _has_hair(ch) else char_is_arlian(ch) and char_is_female(ch))
+    return _has_length(ch) and (
+        ch.hairl != HAIRL_BALD if _has_hair(ch) else ch.race is Race.ARLIAN and char_is_female(ch)
+    )
 
 
 def _asked_hair_style(ch: char_data) -> bool:
-    return _asked_hair_color(ch) and not char_is_arlian(ch)
+    return _asked_hair_color(ch) and ch.race is not Race.ARLIAN
 
 
 def _asked_genomes(ch: char_data) -> bool:
-    return char_is_bio(ch) or char_is_mutant(ch)
+    return ch.race is Race.BIO or ch.race is Race.MUTANT
 
 
 def _skip_sex(ch: char_data) -> None:
@@ -1450,7 +1428,7 @@ _STEPS = (
     _step(CON_HW),
     _step(CON_AURA),
     _step(CON_QCLASS),
-    _step(CON_ANDROID, char_is_android),
+    _step(CON_ANDROID, Race.ANDROID.matches),
     _step(CON_Q1), _step(CON_Q2), _step(CON_Q3), _step(CON_Q4), _step(CON_Q5), _step(CON_Q6), _step(CON_Q7),
     _step(CON_Q8), _step(CON_Q9), _step(CON_QX),
     _step(CON_ALIGN),
@@ -1495,14 +1473,14 @@ def _apply_draft(g: GameWorld, d: descriptor_data) -> None:
     if dr.forget:
         char_set_practice_points(g, ch, char_get_practice_points(g, ch) + 200)
         set_flag(ch, PlayerFlag.FORGET, True)
-    if char_is_mutant(ch):
+    if ch.race is Race.MUTANT:
         if ch.genome[0] == 3:
             ch.real_abils.dex += 10
         elif ch.genome[0] == 9:
             char_set_skills_base(ch, SKILL_TELEPATHY, 50)
         if ch.genome[1] == 3:  # quirk: a second Innate Telepathy gives none
             ch.real_abils.dex += 10
-    elif char_is_bio(ch) and (ch.genome[0] == 7 or ch.genome[1] == 7):
+    elif ch.race is Race.BIO and (ch.genome[0] == 7 or ch.genome[1] == 7):
         char_set_skills_base(ch, SKILL_TELEPATHY, 30)
         char_set_skills_base(ch, SKILL_FOCUS, 30)
 

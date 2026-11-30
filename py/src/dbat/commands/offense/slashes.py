@@ -37,8 +37,6 @@ from dbat.entities.character_utils import (
     assign_affect,
     char_get_skill,
     char_has_tail,
-    char_is_bio,
-    char_is_majin,
     char_is_npc,
     char_lose_tail,
     decCurKI,
@@ -51,6 +49,7 @@ from dbat.entities.character_utils import (
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.objects import obj_get_vnum
 from dbat.net.messages import act, act_msgs, act_target
+from dbat.races import Race
 from dbat.structs import GameWorld, char_data, obj_vnum
 from dbat.systems.combat import calc_critical, check_ruby, dam_eq_loc, damtype, hurt
 from dbat.systems.fight import die, group_gain, remove_limb, solo_gain
@@ -86,13 +85,13 @@ class cut_msgs:
 def cleave(s: ki_shot, m: cut_msgs) -> bool:
     g = s.g
     vict = nn(s.vict)
-    if s.dmg > getEffMaxPL(g, vict) // 5 and (not char_is_majin(vict) and not char_is_bio(vict)):
+    if s.dmg > getEffMaxPL(g, vict) // 5 and (vict.race is not Race.MAJIN and vict.race is not Race.BIO):
         ki_act(s, m.kills)
         if m.beheads:
             char_set_death_type(vict, DTYPE_HEAD)
             remove_limb(g, vict, 0)
         slay(s)
-    elif s.dmg > getEffMaxPL(g, vict) // 5 and (char_is_majin(vict) or char_is_bio(vict)):
+    elif s.dmg > getEffMaxPL(g, vict) // 5 and (vict.race is Race.MAJIN or vict.race is Race.BIO):
         if (
             char_get_skill(vict, SKILL_REGENERATE) > rand_number(g, 1, 101)
             and (getCurKI(g, vict)) >= getMaxKI(g, vict) // 40
