@@ -26,21 +26,6 @@ from dbat.consts import (
     dirs,
 )
 from dbat.entities import Character, Object
-from dbat.entities.accessors import (
-    char_get_admlevel,
-    char_get_alignment,
-    char_get_fighting,
-    char_get_in_room,
-    char_get_ping,
-    char_get_radar1,
-    char_get_radar2,
-    char_get_radar3,
-    char_get_suppression,
-    char_set_ping,
-    char_set_wait,
-    obj_get_in_room,
-    obj_get_value,
-)
 from dbat.entities.character_utils import (
     char_can_go,
     char_get_skill,
@@ -155,7 +140,7 @@ _BUOYS = (("buoy1", "Buoy One", 1), ("buoy2", "Buoy Two", 2), ("buoy3", "Buoy Th
 
 
 def _buoy(ch: Character, n: int) -> room_vnum | None:
-    return char_get_radar1(ch) if n == 1 else char_get_radar2(ch) if n == 2 else char_get_radar3(ch)
+    return ch.radar1 if n == 1 else ch.radar2 if n == 2 else ch.radar3
 
 
 def _launched(buoy: room_vnum | None) -> bool:
@@ -168,40 +153,40 @@ def do_sradar(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
     noship = False
     arg, _ = take_arg(argument)
 
-    if not has_flag(ch, PlayerFlag.PILOTING) and char_get_admlevel(ch) < 1:
+    if not has_flag(ch, PlayerFlag.PILOTING) and ch.admlevel < 1:
         send_to_char(g, ch, "You are not flying a ship, maybe you want detect?\r\n")
         return
     controls = find_control(g, ch)
-    if controls is None and char_get_admlevel(ch) < 1:
+    if controls is None and ch.admlevel < 1:
         send_to_char(g, ch, "@wYou have nothing to control here!\r\n")
         return
-    if not has_flag(ch, PlayerFlag.PILOTING) and char_get_admlevel(ch) >= 1:
+    if not has_flag(ch, PlayerFlag.PILOTING) and ch.admlevel >= 1:
         noship = True
     else:
-        vehicle = find_vehicle_by_vnum(g, obj_vnum(obj_get_value(nn(controls), 0)))
+        vehicle = find_vehicle_by_vnum(g, obj_vnum(nn(controls).value[(0)]))
         if vehicle is None:
             send_to_char(g, ch, "@wYou can't find anything to pilot.\r\n")
             return
 
-    if not noship and room_sect(g, obj_get_in_room(nn(vehicle))) != SECT_SPACE:
+    if not noship and room_sect(g, nn(vehicle).in_room) != SECT_SPACE:
         send_to_char(g, ch, "@wYour ship is not in space!\r\n")
         return
-    if noship and room_sect(g, char_get_in_room(ch)) != SECT_SPACE:
+    if noship and room_sect(g, ch.in_room) != SECT_SPACE:
         send_to_char(g, ch, "@wYou are not even in space!\r\n")
         return
 
     if not arg:
-        if char_get_admlevel(ch) >= 1 and noship:
-            printmap(g, char_get_in_room(ch), ch, 0, None)
+        if ch.admlevel >= 1 and noship:
+            printmap(g, ch.in_room, ch, 0, None)
         else:
-            printmap(g, obj_get_in_room(nn(vehicle)), ch, 0, obj_get_vnum(g, nn(vehicle)))
+            printmap(g, nn(vehicle).in_room, ch, 0, obj_get_vnum(g, nn(vehicle)))
         return
 
-    if char_get_ping(ch) > 0:
+    if ch.ping > 0:
         send_to_char(g, ch, "@wYou need to wait a few more seconds before pinging a destination again.\r\n")
         return
 
-    origin = char_get_in_room(ch) if noship else obj_get_in_room(nn(vehicle))
+    origin = ch.in_room if noship else nn(vehicle).in_room
     planet = ""
     dir_ = 0
     for typed, name, room in _PLANETS:
@@ -231,7 +216,7 @@ def do_sradar(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
         send_to_char(g, ch, "@wYou should be in space to use the radar.@n\r\n")
     else:
         send_to_char(g, ch, "@wYour radar detects @C{}@w to the @G{}@n\r\n", planet, dirs[dir_])
-    char_set_ping(ch, 5)
+    ch.ping = 5
 
 
 _DRAGONBALLS = tuple(obj_vnum(v) for v in range(20, 27))
@@ -260,7 +245,7 @@ def do_radar(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         send_to_char(g, ch, "You are a freaking mob!\r\n")
         return
 
-    char_set_wait(ch, PULSE_2SEC)
+    ch.wait = PULSE_2SEC
     act(g, "$n holds up a dragon radar and pushes its button.", False, ch, None, None, act_target(act_to.room))
     found = False
     fcount = 0
@@ -272,7 +257,7 @@ def do_radar(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
             if has_flag(obj, ExtraFlag.FORGED):
                 continue
             if obj_get_vnum(g, obj) in _DRAGONBALLS:
-                dir_ = find_first_step(g, char_get_in_room(ch), obj_get_in_room(obj))
+                dir_ = find_first_step(g, ch.in_room, obj.in_room)
                 fcount += 1
                 _radar_report(g, ch, dir_, fcount)
                 found = True
@@ -283,7 +268,7 @@ def do_radar(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
                 if has_flag(obj, ExtraFlag.FORGED):
                     continue
                 if obj_get_vnum(g, obj) in _DRAGONBALLS:
-                    dir_ = find_first_step(g, char_get_in_room(ch), char_get_in_room(tch))
+                    dir_ = find_first_step(g, ch.in_room, tch.in_room)
                     fcount += 1
                     _radar_report(g, ch, dir_, fcount)
                     found = True
@@ -353,7 +338,7 @@ def _sense_power(g: GameWorld, ch: Character, vict: Character) -> None:
 
 def _sense_alignment(g: GameWorld, ch: Character, vict: Character) -> None:
     """quirk: an alignment of exactly 200, -200, 50 or -50 says nothing"""
-    a = char_get_alignment(vict)
+    a = vict.alignment
     if 50 < a < 200:
         send_to_char(g, ch, "You sense slightly pure and good ki from them.\r\n")
     elif 200 < a < 500:
@@ -389,12 +374,12 @@ def do_track(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     if char_is_npc(ch) or not char_get_skill(ch, Skill.SENSE):
         send_to_char(g, ch, "You have no idea how.\r\n")
         return
-    if 0 < char_get_suppression(ch) <= 20:
+    if 0 < ch.suppression <= 20:
         send_to_char(g, ch, "You are concentrating too hard on suppressing your powerlevel at this level of suppression.\r\n")  # fmt: skip
         return
 
     arg, _ = take_arg(argument)
-    fighting = char_get_fighting(g, ch)
+    fighting = ch.fighting
     if not arg and fighting is None:
         send_to_char(g, ch, "Whom are you trying to sense?\r\n")
         return
@@ -440,7 +425,7 @@ def do_track(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
                 if line is not None:
                     send_to_char(g, ch, _POWER_SCAN[line])
                 # What's their alignment?
-                a = char_get_alignment(other)
+                a = other.alignment
                 if a >= 500:
                     send_to_char(g, ch, "@wYou sense an extremely pure and good ki from them.@n\n")
                 elif a > 200:
@@ -472,7 +457,7 @@ def do_track(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         return
 
     if float(getCurPL(g, vict)) < (getCurPL(g, ch) * 0.001) + 1:
-        if char_get_in_room(ch) == char_get_in_room(vict) and not read_sense_memory(g, ch, vict):
+        if ch.in_room == vict.in_room and not read_sense_memory(g, ch, vict):
             send_to_char(g, ch, "Their powerlevel is too weak for you to sense properly, but you will recognise their ki signal from now on.\r\n")  # fmt: skip
             sense_memory_write(g, ch, vict)
         else:
@@ -480,8 +465,8 @@ def do_track(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         return
 
     master = char_get_skills_base(ch, Skill.SENSE) == 100
-    here = char_get_in_room(ch)
-    there = char_get_in_room(vict)
+    here = ch.in_room
+    there = vict.in_room
     elsewhere: str | None = None
     if master:
         for flag, said in _SENSE_PLANETS:
@@ -515,7 +500,7 @@ def do_track(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         return
 
     # They passed the skill check.
-    dir_ = find_first_step(g, char_get_in_room(ch), char_get_in_room(vict))
+    dir_ = find_first_step(g, ch.in_room, vict.in_room)
     if dir_ == BFS_ERROR:
         send_to_char(g, ch, "Hmm.. something seems to be wrong.\r\n")
     elif dir_ == BFS_ALREADY_THERE:
@@ -538,7 +523,7 @@ def do_track(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         send_to_char(g, ch, "You sense them {} from here!\r\n", dirs[dir_])
         if char_get_skills_base(ch, Skill.SENSE) >= 75:
             send_to_char(g, ch, "@WSense@D: @Y{}@n\r\n", sense_location(g, vict))
-            char_set_wait(ch, PULSE_2SEC)
+            ch.wait = PULSE_2SEC
             improve_skill(g, ch, Skill.SENSE, 1)
             improve_skill(g, ch, Skill.SENSE, 1)
             improve_skill(g, ch, Skill.SENSE, 1)

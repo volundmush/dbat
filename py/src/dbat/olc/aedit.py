@@ -21,7 +21,6 @@ from dbat.consts import (
     position_types,
 )
 from dbat.db.text.socials import save_socials
-from dbat.entities.accessors import char_get_olc_zone
 from dbat.entities.character_utils import char_get_name, send_to_char
 from dbat.net.output import write_to_output
 from dbat.olc.genolc import add_to_save_list, remove_from_save_list
@@ -115,7 +114,7 @@ class social_editor(olc_session):
     def log_leaving(self, g: GameWorld, d: descriptor_data) -> None:
         ch = nn(d.character)
         mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "OLC: {} stops editing zone {:d} allowed zone {:d}", char_get_name(ch), -1,
-               raw_or_none(char_get_olc_zone(g, ch)))  # fmt: skip
+               raw_or_none(ch.olc_zone))  # fmt: skip
 
     def menu(self, g: GameWorld, d: descriptor_data) -> None:
         a = self.action

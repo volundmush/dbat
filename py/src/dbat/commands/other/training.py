@@ -51,85 +51,22 @@ from dbat.db.etc.toplist import topWrite
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character
 from dbat.entities.accessors import (
-    char_get_absorbby,
-    char_get_absorbing,
-    char_get_admlevel,
-    char_get_aff_abils_intel,
-    char_get_backstabcool,
-    char_get_bank_gold,
-    char_get_blocks,
-    char_get_bonuses,
-    char_get_boosts,
-    char_get_carry_weight,
-    char_get_combo,
-    char_get_con_cooldown,
-    char_get_con_sdcooldown,
-    char_get_defender,
-    char_get_defending,
-    char_get_drag,
-    char_get_exp,
-    char_get_fighting,
-    char_get_gold,
-    char_get_gooptime,
-    char_get_in_room,
     char_get_linker,
-    char_get_majinize,
-    char_get_master,
-    char_get_mindlink,
     char_get_overf,
-    char_get_ping,
-    char_get_position,
-    char_get_practice_points,
     char_get_real_abils_cha,
     char_get_real_abils_con,
     char_get_real_abils_dex,
     char_get_real_abils_intel,
     char_get_real_abils_str,
     char_get_real_abils_wis,
-    char_get_relax_count,
-    char_get_sits,
-    char_get_skill_slots,
-    char_get_spam,
-    char_get_weight,
-    char_set_absorbby,
-    char_set_absorbing,
-    char_set_backstabcool,
-    char_set_bank_gold,
-    char_set_blocked,
-    char_set_blocks,
-    char_set_boosts,
-    char_set_combhits,
-    char_set_combo,
-    char_set_con_cooldown,
-    char_set_con_sdcooldown,
-    char_set_defender,
-    char_set_defending,
-    char_set_exp,
-    char_set_gold,
-    char_set_gooptime,
-    char_set_lastint,
     char_set_linker,
-    char_set_mindlink,
     char_set_overf,
-    char_set_ping,
-    char_set_practice_points,
     char_set_real_abils_cha,
     char_set_real_abils_con,
     char_set_real_abils_dex,
     char_set_real_abils_intel,
     char_set_real_abils_str,
     char_set_real_abils_wis,
-    char_set_sits,
-    char_set_skill_slots,
-    char_set_spam,
-    char_set_wait,
-    getBaseKI,
-    getBasePL,
-    getBaseST,
-    obj_get_in_room,
-    obj_get_sitting,
-    obj_get_weight,
-    obj_set_sitting,
 )
 from dbat.entities.character_utils import (
     char_get_bank_interest,
@@ -341,7 +278,7 @@ def _stat_cap(ch: Character) -> int:
 
 
 def _in_rooms(ch: Character, lo: int, hi: int) -> bool:
-    room = char_get_in_room(ch)
+    room = ch.in_room
     return opt_ge(room, room_vnum(lo)) and opt_le(room, room_vnum(hi))
 
 
@@ -350,7 +287,7 @@ def do_train(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     if char_is_npc(ch):
         return
 
-    if char_get_carry_weight(ch) > getMaxCarryWeight(g, ch):
+    if ch.carry_weight > getMaxCarryWeight(g, ch):
         send_to_char(g, ch, "You are weighted down too much!\r\n")
         return
 
@@ -362,15 +299,15 @@ def do_train(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         return
 
     # Figure up the weight bonus
-    gravity = room_get_gravity(g, char_get_in_room(ch))
+    gravity = room_get_gravity(g, ch.in_room)
     total = weight * (gravity + 1)
     total += (gravity + 1) ^ 2  # quirk: ^ is exclusive or, not a power
     if _in_rooms(ch, 6100, 6135):
         total = int(total + total * 0.15)
 
-    sensei = char_get_in_room(ch) == sensei_location_id(ch.sensei)
+    sensei = ch.in_room == sensei_location_id(ch.sensei)
     if sensei:
-        if not (char_get_gold(ch) >= 8 and char_get_practice_points(g, ch) >= 1):
+        if not (ch.gold >= 8 and ch.practice_points >= 1):
             send_to_char(g, ch, "It costs 8 Zenni and 1 PS to train with your sensei.\r\n")
             return
         total = int(total + total * 0.85)
@@ -381,13 +318,13 @@ def do_train(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 
     bonus = _training_difficulty(g, ch, total)
     cost = total // 25 + getMaxST(g, ch) // 60 if sensei else total // 20 + getMaxST(g, ch) // 50
-    if char_get_bonuses(ch, BONUS_HARDWORKER):
+    if ch.bonuses[BONUS_HARDWORKER]:
         cost = int(cost - cost * 0.25)
-    if char_get_relax_count(ch) >= 464:
+    if ch.relax_count >= 464:
         cost *= 10
-    elif char_get_relax_count(ch) >= 232:
+    elif ch.relax_count >= 232:
         cost *= 5
-    elif char_get_relax_count(ch) >= 116:
+    elif ch.relax_count >= 116:
         cost *= 2
 
     index = next((i for i, s in enumerate(_STATS) if str_eq_nocase(s.word, arg)), None)
@@ -399,7 +336,7 @@ def do_train(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     if stat.get(ch) == 80:
         send_to_char(g, ch, "Your base {} is maxed!\r\n", stat.name)
         return
-    if stat.get(ch) >= 70 and char_get_bonuses(ch, stat.nega_trait) > 0:
+    if stat.get(ch) >= 70 and ch.bonuses[stat.nega_trait] > 0:
         send_to_char(g, ch, "You're not able to withstand increasing your {} beyond 70.\r\n", stat.name)
         return
     if stat.get(ch) >= _stat_cap(ch):
@@ -427,13 +364,13 @@ def do_train(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     plus = (plus + 75) * 2
     if _in_rooms(ch, 19800, 19899):
         plus = plus * 4
-    if has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.HBTC):
+    if has_flag(room_of(g, ch.in_room), RoomFlag.HBTC):
         plus = plus * 3
-    if char_get_bonuses(ch, BONUS_HARDWORKER):
+    if ch.bonuses[BONUS_HARDWORKER]:
         plus = int(plus + plus * 0.25)
-    if char_get_bonuses(ch, stat.bonus_trait):
+    if ch.bonuses[stat.bonus_trait]:
         plus = int(plus + plus * 0.75)
-    if char_get_bonuses(ch, BONUS_LONER):
+    if ch.bonuses[BONUS_LONER]:
         plus = int(plus + plus * 0.05)
     if sensei:
         plus = int(plus + plus * 0.2)
@@ -442,28 +379,24 @@ def do_train(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     if bonus == 0:
         stat.set_progress(specials, stat.progress(specials) + 1)
         send_to_char(g, ch, "You barely feel any improvement. @D[@G+1@D]@n\r\n")
-        char_set_wait(ch, PULSE_3SEC)
+        ch.wait = PULSE_3SEC
     else:
         gain, feel, wait = _GAINS[bonus - 1]
         stat.set_progress(specials, stat.progress(specials) + gain + plus)
         send_to_char(g, ch, "You feel {} @D[@G+{:d}@D]@n\r\n", feel, plus + gain)
-        char_set_wait(ch, wait)
+        ch.wait = wait
 
     if sensei:
-        char_set_gold(ch, char_get_gold(ch) - 8)
-        char_set_practice_points(g, ch, char_get_practice_points(g, ch) - 1)
+        ch.gold = ch.gold - 8
+        ch.practice_points = ch.practice_points - 1
 
     needed = _training_needed(ch, index)
     if stat.progress(specials) >= needed:
         stat.set_progress(specials, stat.progress(specials) - needed)
         send_to_char(g, ch, "You feel your {} improve!@n\r\n", stat.name)
         stat.set(ch, stat.get(ch) + 1)
-        if (
-            ch.sensei is Sensei.PICCOLO
-            and ch.race is Race.NAMEK
-            and level_exp(ch, char_get_level(ch) + 1) - char_get_exp(ch) > 0
-        ):
-            char_set_exp(ch, int(char_get_exp(ch) + (level_exp(ch, char_get_level(ch) + 1) * 0.25)))
+        if ch.sensei is Sensei.PICCOLO and ch.race is Race.NAMEK and level_exp(ch, char_get_level(ch) + 1) - ch.exp > 0:
+            ch.exp = int(ch.exp + (level_exp(ch, char_get_level(ch) + 1) * 0.25))
             send_to_char(g, ch, "You gained quite a bit of experience from that!\r\n")
         save_char(g, ch)
 
@@ -475,9 +408,7 @@ def do_potential(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
     if not know_skill(g, ch, Skill.POTENTIAL_RELEASE):
         return
     if not arg:
-        send_to_char(
-            g, ch, "Who's potential do you want to release?\r\nPotential Releases: {:d}\r\n", char_get_boosts(ch)
-        )
+        send_to_char(g, ch, "Who's potential do you want to release?\r\nPotential Releases: {:d}\r\n", ch.boosts)
         return
     vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
     if reject(vict, g, ch):
@@ -487,13 +418,13 @@ def do_potential(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
         refusal = "Why would you waste your time releasing their potential?\r\n"
     elif vict is ch:
         refusal = "You can't release your own potential.\r\n"
-    elif char_get_boosts(ch) == 0:
+    elif ch.boosts == 0:
         refusal = "You have no potential releases to perform.\r\n"
     elif has_flag(vict, PlayerFlag.PR):
         refusal = "Their potential has already been released\r\n"
     elif vict.race is Race.ANDROID:
         refusal = "They are a machine and have no potential to release.\r\n"
-    elif char_get_majinize(vict) > 0:
+    elif vict.majinize > 0:
         refusal = "They are already majinized and have no potential to release.\r\n"
     elif vict.race is Race.MAJIN:
         refusal = "They have no potential to release...\r\n"
@@ -502,10 +433,10 @@ def do_potential(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
         return
     boost = char_get_skill(ch, Skill.POTENTIAL_RELEASE) // 2
     set_flag(vict, PlayerFlag.PR, True)
-    gainBasePL(vict, getBasePL(vict) // 100 * boost, False)
+    gainBasePL(vict, vict.basepl // 100 * boost, False)
     if vict.race is Race.HALFBREED:
-        gainBaseKI(vict, getBaseKI(vict) // 100 * boost, False)
-        gainBaseST(vict, getBaseST(vict) // 100 * boost, False)
+        gainBaseKI(vict, vict.baseki // 100 * boost, False)
+        gainBaseST(vict, vict.basest // 100 * boost, False)
     reveal_hiding(g, ch, 0)
     act_triple(
         g,
@@ -521,7 +452,7 @@ def do_potential(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
     )
     for _ in range(4):  # quirk: four times over
         improve_skill(g, ch, Skill.POTENTIAL_RELEASE, 0)
-    char_set_boosts(ch, char_get_boosts(ch) - 1)
+    ch.boosts = ch.boosts - 1
 
 
 # Situps, pushups and meditation: in gravity, each costs (stamina, or ki to meditate) and gains (stamina, power level
@@ -545,16 +476,16 @@ def _exercise_cost(ch: Character, gravity: int, weight: int = 0) -> int:
 
     if cost in (1, 0):
         cost = 25
-    if char_get_bonuses(ch, BONUS_HARDWORKER) > 0:
+    if ch.bonuses[BONUS_HARDWORKER] > 0:
         cost = int(cost - cost * 0.25)
-    elif char_get_bonuses(ch, BONUS_SLACKER) > 0:
+    elif ch.bonuses[BONUS_SLACKER] > 0:
         cost = int(cost + cost * 0.25)
 
-    if char_get_relax_count(ch) >= 464:
+    if ch.relax_count >= 464:
         cost = cost * 50
-    elif char_get_relax_count(ch) >= 232:
+    elif ch.relax_count >= 232:
         cost = cost * 15
-    elif char_get_relax_count(ch) >= 116:
+    elif ch.relax_count >= 116:
         cost = cost * 4
     return cost
 
@@ -651,7 +582,7 @@ def _place_bonus(g: GameWorld, ch: Character, bonus: int, workout_least: int) ->
     """What the place adds: the time chamber, a workout room (better at 19100 to 19199) or 19800 to 19899's magic.
     The least one gains is 1, 15 in the time chamber, and in a workout room 12 or 6 when the bonus is no more than
     workout_least."""
-    room = char_get_in_room(ch)
+    room = ch.in_room
     if has_flag(room_of(g, room), RoomFlag.HBTC):
         send_to_char(g, ch, "@rThis place feels like it operates on a different time frame, it feels great...@n\r\n")
         bonus = bonus * 10
@@ -681,7 +612,7 @@ _EXERCISE_WAITS = (
 def _exercise_wait(ch: Character, gravity: int) -> None:
     wait = next((w for most, w in _EXERCISE_WAITS if gravity <= most), None)
     if wait is not None:
-        char_set_wait(ch, wait)
+        ch.wait = wait
 
 
 def _gains_nothing(ch: Character) -> bool:
@@ -702,7 +633,7 @@ def _fit_to_exercise(g: GameWorld, ch: Character, cost: int, limb: int, what: st
     if has_flag(ch, PlayerFlag.SPAR):
         send_to_char(g, ch, "You shouldn't be sparring if you want to work out, it could be dangerous.\r\n")
         return False
-    if char_get_fighting(g, ch):
+    if ch.fighting:
         send_to_char(g, ch, "You are fighting you moron!\r\n")
         return False
     if has_flag(ch, AffFlag.FLYING):
@@ -716,10 +647,10 @@ def do_situp(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     if char_is_npc(ch):
         send_to_char(g, ch, "You are a mob fool!\r\n")
         return
-    if has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.HELL):
+    if has_flag(room_of(g, ch.in_room), RoomFlag.HELL):
         send_to_char(g, ch, "The fire makes it too hot!\r\n")
         return
-    if char_get_drag(g, ch):
+    if ch.drag:
         send_to_char(g, ch, "You are dragging someone!\r\n")
         return
     if has_flag(ch, PlayerFlag.FISHING):
@@ -729,7 +660,7 @@ def do_situp(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         send_to_char(g, ch, "You are carrying someone!\r\n")
         return
 
-    gravity = room_get_gravity(g, char_get_in_room(ch))
+    gravity = room_get_gravity(g, ch.in_room)
     cost = _exercise_cost(ch, gravity)
     if not _fit_to_exercise(g, ch, cost, 1, "situp"):
         return
@@ -742,9 +673,9 @@ def do_situp(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     bonus += char_get_level(ch) // 20
     if ch.race is Race.NAMEK:
         bonus -= bonus // 4
-    if char_get_bonuses(ch, BONUS_HARDWORKER):
+    if ch.bonuses[BONUS_HARDWORKER]:
         bonus = int(bonus + bonus * 0.5)
-    if char_get_bonuses(ch, BONUS_LONER):
+    if ch.bonuses[BONUS_LONER]:
         bonus = int(bonus + bonus * 0.1)
     send_to_char(g, ch, "You feel slightly more vigorous @D[@G+{}@D]@n.\r\n", add_commas(bonus))
     gainBaseST(ch, bonus, True)
@@ -760,14 +691,14 @@ def do_pushup(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
     if has_flag(ch, PlayerFlag.FISHING):
         send_to_char(g, ch, "Stop fishing first.\r\n")
         return
-    if char_get_drag(g, ch):
+    if ch.drag:
         send_to_char(g, ch, "You are dragging someone!\r\n")
         return
     if char_get_carrying(g, ch):
         send_to_char(g, ch, "You are carrying someone!\r\n")
         return
 
-    gravity = room_get_gravity(g, char_get_in_room(ch))
+    gravity = room_get_gravity(g, ch.in_room)
     cost = _exercise_cost(ch, gravity)
     if not _fit_to_exercise(g, ch, cost, 0, "pushup"):
         return
@@ -780,9 +711,9 @@ def do_pushup(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
     bonus += char_get_level(ch) // 20
     if ch.race is Race.NAMEK:
         bonus -= bonus // 4
-    if char_get_bonuses(ch, BONUS_HARDWORKER):
+    if ch.bonuses[BONUS_HARDWORKER]:
         bonus = int(bonus + bonus * 0.5)
-    if char_get_bonuses(ch, BONUS_LONER):
+    if ch.bonuses[BONUS_LONER]:
         bonus = int(bonus + bonus * 0.1)
     send_to_char(g, ch, "You feel slightly stronger @D[@G+{}@D]@n.\r\n", add_commas(bonus))
     if ch.race is Race.HUMAN:
@@ -796,13 +727,13 @@ def _expand_mind(g: GameWorld, ch: Character) -> None:
     """meditate expand: another skill slot, for practices"""
     slot_cost = 7000 if ch.race is Race.SAIYAN else 3500
 
-    if char_get_practice_points(g, ch) < slot_cost:
+    if ch.practice_points < slot_cost:
         send_to_char(
             g, ch, "You do not have enough practice sessions to expand your mind and ability to remember skills.\r\n"
         )
         send_to_char(g, ch, "{} needed.\r\n", add_commas(slot_cost))
-    elif (char_get_skill_slots(ch) >= 60 and char_get_bonuses(ch, BONUS_GMEMORY) == 0) or (
-        char_get_skill_slots(ch) >= 65 and char_get_bonuses(ch, BONUS_GMEMORY) == 1
+    elif (ch.skill_slots >= 60 and ch.bonuses[BONUS_GMEMORY] == 0) or (
+        ch.skill_slots >= 65 and ch.bonuses[BONUS_GMEMORY] == 1
     ):
         send_to_char(g, ch, "You can not have any more slots through this process.\r\n")
     else:
@@ -811,13 +742,13 @@ def _expand_mind(g: GameWorld, ch: Character) -> None:
             ch,
             "During your meditation you manage to expand your mind and get the feeling you could learn some new skills.\r\n",
         )
-        char_set_skill_slots(ch, char_get_skill_slots(ch) + 1)
-        char_set_practice_points(g, ch, char_get_practice_points(g, ch) - slot_cost)
+        ch.skill_slots = ch.skill_slots + 1
+        ch.practice_points = ch.practice_points - slot_cost
 
 
 def _break_mind_link(g: GameWorld, ch: Character) -> None:
     """meditate break: pushing out the one mind linked with them"""
-    linked = char_get_mindlink(g, ch)
+    linked = ch.mindlink
 
     if linked is None:
         send_to_char(g, ch, "You are not mind linked with anyone.\r\n")
@@ -828,7 +759,7 @@ def _break_mind_link(g: GameWorld, ch: Character) -> None:
     if getCurKI(g, ch) < getMaxKI(g, linked) * 0.05:
         send_to_char(g, ch, "You do not have enough ki to manage a break.\r\n")
         return
-    if char_get_aff_abils_intel(ch) + rand_number(g, -5, 10) >= char_get_aff_abils_intel(linked) + (
+    if ch.aff_abils.intel + rand_number(g, -5, 10) >= linked.aff_abils.intel + (
         char_get_skill(linked, Skill.TELEPATHY) * 0.1
     ):
         act(
@@ -842,12 +773,12 @@ def _break_mind_link(g: GameWorld, ch: Character) -> None:
         )
         act(g, "$n closes their eyes for a few seconds.", False, ch, None, linked, act_target(act_to.room))
         send_to_char(g, linked, "@rYour mind linked target manages to push you out!@n\r\n")
-        if char_get_aff_abils_intel(linked) < axion_dice(g, -10) and not has_flag(linked, AffFlag.SHOCKED):
+        if linked.aff_abils.intel < axion_dice(g, -10) and not has_flag(linked, AffFlag.SHOCKED):
             send_to_char(g, linked, "Your mind is shocked by the flood of mental energy that pushed it out!@n\r\n")
             set_flag(linked, AffFlag.SHOCKED, False)  # quirk: they aren't, though
         char_set_linker(linked, False)
-        char_set_mindlink(linked, None)
-        char_set_mindlink(ch, None)
+        linked.mindlink = None
+        ch.mindlink = None
         return
     act(
         g,
@@ -878,7 +809,7 @@ def do_meditate(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
     if char_is_npc(ch):
         send_to_char(g, ch, "You are a mob fool!\r\n")
         return
-    if has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.HELL):
+    if has_flag(room_of(g, ch.in_room), RoomFlag.HELL):
         send_to_char(g, ch, "The fire makes it too hot!\r\n")
         return
     if has_flag(ch, PlayerFlag.FISHING):
@@ -890,16 +821,16 @@ def do_meditate(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
     if char_get_carrying(g, ch):
         send_to_char(g, ch, "You are carrying someone!\r\n")
         return
-    if char_get_drag(g, ch):
+    if ch.drag:
         send_to_char(g, ch, "You are dragging someone!\r\n")
         return
     if has_flag(ch, PlayerFlag.SPAR):
         send_to_char(g, ch, "You shouldn't be sparring if you want to work out, it could be dangerous.\r\n")
         return
-    if char_get_fighting(g, ch):
+    if ch.fighting:
         send_to_char(g, ch, "You are fighting you moron!\r\n")
         return
-    if char_get_position(ch) != POS_SITTING:
+    if ch.position != POS_SITTING:
         send_to_char(g, ch, "You need to be sitting to meditate.\r\n")
         return
 
@@ -914,7 +845,7 @@ def do_meditate(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
         _break_mind_link(g, ch)
         return
 
-    obj = get_obj_in_list_vis(g, ch, search_target(arg), room_contents_slot(g, char_get_in_room(ch)) or id_list())
+    obj = get_obj_in_list_vis(g, ch, search_target(arg), room_contents_slot(g, ch.in_room) or id_list())
     if obj is None:
         send_to_char(g, ch, syntax)
         return
@@ -922,12 +853,12 @@ def do_meditate(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
         send_to_char(g, ch, "It's frozen to the surface.\r\n")
         return
 
-    weight = obj_get_weight(obj)
-    sitting = obj_get_sitting(g, obj)
+    weight = obj.weight
+    sitting = obj.sitting
     if sitting is not None:
-        weight += char_get_weight(sitting)
+        weight += sitting.weight
 
-    gravity = room_get_gravity(g, char_get_in_room(ch))
+    gravity = room_get_gravity(g, ch.in_room)
     cost = _exercise_cost(ch, gravity, weight)
     if getCurKI(g, ch) < cost:
         send_to_char(g, ch, "You don't have enough ki!\r\n")
@@ -959,7 +890,7 @@ def do_meditate(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
     bonus += char_get_level(ch) // 20
     if ch.race is Race.NAMEK:
         bonus += bonus // 2
-    if char_get_bonuses(ch, BONUS_LONER):
+    if ch.bonuses[BONUS_LONER]:
         bonus = int(bonus + bonus * 0.1)
     send_to_char(g, ch, "You feel your spirit grow stronger @D[@G+{}@D]@n.\r\n", add_commas(bonus))
     gainBaseKI(ch, bonus, True)
@@ -969,11 +900,11 @@ def do_meditate(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
 
 def _absorbing_moved_off(g: GameWorld, ch: Character) -> None:
     """ch stops absorbing someone who's left the room."""
-    target = char_get_absorbing(g, ch)
-    if target is not None and char_get_in_room(ch) != char_get_in_room(target):
+    target = ch.absorbing
+    if target is not None and ch.in_room != target.in_room:
         send_to_char(g, ch, "You stop absorbing {}!\r\n", char_get_name(target))
-        char_set_absorbby(target, None)
-        char_set_absorbing(ch, None)
+        target.absorbby = None
+        ch.absorbing = None
 
 
 def _stop_absorbing(g: GameWorld, ch: Character, target: Character, why: str) -> None:
@@ -989,13 +920,13 @@ def _stop_absorbing(g: GameWorld, ch: Character, target: Character, why: str) ->
     )
     act(g, "@C$n@W stops absorbing stamina and ki from you!@n", True, ch, None, target, act_target(act_to.vict))
     act(g, "@C$n@W stops absorbing stamina and ki from @c$N@w!@n", True, ch, None, target, act_target(act_to.notvict))
-    absorber = nn(char_get_absorbby(g, target))  # quirk: ch, so neither fights the other (set_fighting ignores it)
-    if char_get_fighting(g, ch) is None or char_get_fighting(g, ch) is not target:
+    absorber = nn(target.absorbby)  # quirk: ch, so neither fights the other (set_fighting ignores it)
+    if ch.fighting is None or ch.fighting is not target:
         set_fighting(g, ch, absorber)
-    if char_get_fighting(g, absorber) is None or char_get_fighting(g, absorber) is not ch:
+    if absorber.fighting is None or absorber.fighting is not ch:
         set_fighting(g, absorber, ch)
-    char_set_absorbby(target, None)
-    char_set_absorbing(ch, None)
+    target.absorbby = None
+    ch.absorbing = None
 
 
 def _absorbed_gain(g: GameWorld, ch: Character, leader: Character, what: str, needs_master: bool) -> int | None:
@@ -1013,7 +944,7 @@ def _absorbed_gain(g: GameWorld, ch: Character, leader: Character, what: str, ne
     if level > 90:
         gain *= 4
     send_to_char(g, ch, "@gYou gain +@G{:d}@g permanent {}!@n\r\n", gain, what)
-    if (not needs_master or char_get_master(g, ch) is not None) and group_bonus(g, ch, 2) == 7:
+    if (not needs_master or ch.master is not None) and group_bonus(g, ch, 2) == 7:
         if has_flag(leader, PlayerFlag.SENSEM):
             gbonus = int(gain * 0.15)
             gain += gbonus
@@ -1025,14 +956,14 @@ def _absorbed_gain(g: GameWorld, ch: Character, leader: Character, what: str, ne
 
 def _absorb(g: GameWorld, ch: Character) -> None:
     """An android's absorbing: stopping when the target is drained, and the stamina, ki and gains taken."""
-    target = char_get_absorbing(g, ch)
+    target = ch.absorbing
     if (
         target is not None
         and getCurST(g, target) < getMaxST(g, ch) // 15
         and getCurKI(g, target) < getMaxKI(g, ch) // 15
     ):
         _stop_absorbing(g, ch, target, "they don't have enough for you to take")
-    target = char_get_absorbing(g, ch)
+    target = ch.absorbing
     if target is None or rand_number(g, 1, 9) < 6:
         return
     if not (getCurST(g, target) > getMaxST(g, ch) // 15 or getCurKI(g, target) > getMaxKI(g, ch) // 15):
@@ -1053,7 +984,7 @@ def _absorb(g: GameWorld, ch: Character) -> None:
     sum_ = not is_soft_cap(ch, 0, 1.0)
     mum = not is_soft_cap(ch, 2, 1.0)
     ium = not is_soft_cap(ch, 1, 1.0)
-    leader = char_get_master(g, ch) or ch
+    leader = ch.master or ch
     if sum_ and (gain := _absorbed_gain(g, ch, leader, "powerlevel", False)) is not None:
         gainBasePL(ch, gain, False)
     if mum and (gain := _absorbed_gain(g, ch, leader, "stamina", False)) is not None:
@@ -1073,7 +1004,7 @@ def _absorb(g: GameWorld, ch: Character) -> None:
 def _npc_absorb(g: GameWorld, ch: Character) -> None:
     """A switched-into NPC's absorbing."""
     _absorbing_moved_off(g, ch)
-    drained = char_get_absorbing(g, ch)
+    drained = ch.absorbing
     if ch.race is Race.ANDROID and drained is not None and rand_number(g, 1, 10) >= 7:
         drain1 = int(getMaxKI(g, ch) * 0.01)
         drain2 = int(getMaxST(g, ch) * 0.01)
@@ -1132,9 +1063,9 @@ def _goop_regenerated(g: GameWorld, ch: Character) -> None:
         if getCurSTPercent(g, ch) < 0.25:
             setCurSTPercent(g, ch, 0.25)
         if not char_in_arena(g, ch):
-            zenkai_pl = int(getBasePL(ch) * 0.03)
-            zenkai_ki = int(getBaseKI(ch) * 0.015)
-            zenkai_st = int(getBaseST(ch) * 0.015)
+            zenkai_pl = int(ch.basepl * 0.03)
+            zenkai_ki = int(ch.baseki * 0.015)
+            zenkai_st = int(ch.basest * 0.015)
             gainBasePL(ch, zenkai_pl, False)
             gainBaseKI(ch, zenkai_ki, False)
             gainBaseST(ch, zenkai_st, False)
@@ -1191,18 +1122,18 @@ def _goop_regenerated(g: GameWorld, ch: Character) -> None:
 def _goop(g: GameWorld, ch: Character) -> None:
     """Regenerating from goop, a stage every so many ticks (the timer counts down for everyone)."""
     goop = has_flag(ch, PlayerFlag.GOOP)
-    stage = _GOOP_STAGES.get(char_get_gooptime(ch)) if goop else None
+    stage = _GOOP_STAGES.get(ch.gooptime) if goop else None
     if stage is not None:
         bio_ch, bio_room, other_ch, other_room = stage
         to_ch, to_room = (bio_ch, bio_room) if ch.race is Race.BIO else (other_ch, other_room)
         act(g, to_ch, True, ch, None, None, act_target(act_to.actor))
         if to_room is not None:
             act(g, to_room, True, ch, None, None, act_target(act_to.room))
-        char_set_gooptime(ch, char_get_gooptime(ch) - 1)
-    elif goop and char_get_gooptime(ch) == 0:
+        ch.gooptime = ch.gooptime - 1
+    elif goop and ch.gooptime == 0:
         _goop_regenerated(g, ch)
     else:
-        char_set_gooptime(ch, char_get_gooptime(ch) - 1)
+        ch.gooptime = ch.gooptime - 1
 
 
 _LAVA = ("@RLava spews up violently from the cracks in the ground!@n", "@RThe lava bubbles and gives off tremendous heat!@n",
@@ -1211,7 +1142,7 @@ _LAVA = ("@RLava spews up violently from the cracks in the ground!@n", "@RThe la
 
 def _lava(g: GameWorld, ch: Character) -> None:
     """Lava in the room spreads, now and then."""
-    where = char_get_in_room(ch)
+    where = ch.in_room
     if room_get_geffect(g, where) < 1 or rand_number(g, 1, 100) < 96:
         return
     if room_get_geffect(g, where) <= 4:
@@ -1234,67 +1165,67 @@ def _player_tick(g: GameWorld, ch: Character, cash: bool) -> None:
         demon_refill_lf(g, ch, int(getMaxLF(g, ch) * 0.01))
         if getCurLF(g, ch) < forty_lf:
             incCurLF(g, ch, forty_lf - getCurLF(g, ch), True)
-    if char_get_backstabcool(ch) > 0:
-        char_set_backstabcool(ch, char_get_backstabcool(ch) - 1)
+    if ch.backstabcool > 0:
+        ch.backstabcool = ch.backstabcool - 1
     _goop(g, ch)
-    if char_get_con_cooldown(ch) > 0:
-        char_set_con_cooldown(ch, char_get_con_cooldown(ch) - 2)
-        if char_get_con_cooldown(ch) <= 0:
-            char_set_con_cooldown(ch, 0)
+    if ch.con_cooldown > 0:
+        ch.con_cooldown = ch.con_cooldown - 2
+        if ch.con_cooldown <= 0:
+            ch.con_cooldown = 0
             send_to_char(g, ch, "You can concentrate again.\r\n")
-    if char_get_con_sdcooldown(ch) > 0:
-        char_set_con_sdcooldown(ch, char_get_con_sdcooldown(ch) - 10)
-        if char_get_con_sdcooldown(ch) <= 0:
-            char_set_con_sdcooldown(ch, 0)
+    if ch.con_sdcooldown > 0:
+        ch.con_sdcooldown = ch.con_sdcooldown - 10
+        if ch.con_sdcooldown <= 0:
+            ch.con_sdcooldown = 0
             send_to_char(g, ch, "Your body has recovered from your last selfdestruct.\r\n")
     carrying = char_get_carrying(g, ch)
-    if carrying is not None and char_get_in_room(carrying) != char_get_in_room(ch):
+    if carrying is not None and carrying.in_room != ch.in_room:
         carry_drop(g, ch, 3)
-    defender = char_get_defender(g, ch)
-    if defender is not None and char_get_in_room(ch) != char_get_in_room(defender):
-        char_set_defending(defender, None)
-        char_set_defender(ch, None)
-    defending = char_get_defending(g, ch)
-    if defending is not None and char_get_in_room(ch) != char_get_in_room(defending):
-        char_set_defender(defending, None)
-        char_set_defending(ch, None)
+    defender = ch.defender
+    if defender is not None and ch.in_room != defender.in_room:
+        defender.defending = None
+        ch.defender = None
+    defending = ch.defending
+    if defending is not None and ch.in_room != defending.in_room:
+        defending.defender = None
+        ch.defending = None
     if has_flag(ch, PlayerFlag.TRANSMISSION):
         set_flag(ch, PlayerFlag.TRANSMISSION, False)
-    if char_get_fighting(g, ch) is None and has_flag(ch, AffFlag.POSITION):
+    if ch.fighting is None and has_flag(ch, AffFlag.POSITION):
         set_flag(ch, AffFlag.POSITION, False)
-    chair = char_get_sits(g, ch)
-    if chair is not None and char_get_in_room(ch) != obj_get_in_room(chair):
-        obj_set_sitting(chair, None)
-        char_set_sits(ch, None)
-    if char_get_ping(ch) >= 1:
-        char_set_ping(ch, char_get_ping(ch) - 1)
-        if has_flag(ch, PlayerFlag.PILOTING) and char_get_ping(ch) == 0:
+    chair = ch.sits
+    if chair is not None and ch.in_room != chair.in_room:
+        chair.sitting = None
+        ch.sits = None
+    if ch.ping >= 1:
+        ch.ping = ch.ping - 1
+        if has_flag(ch, PlayerFlag.PILOTING) and ch.ping == 0:
             send_to_char(g, ch, "Your radar is ready to calculate the direction of another destination.\r\n")
-    if char_get_admlevel(ch) < 1 and g.TOPCOUNTDOWN <= 0 and char_get_level(ch) > 0:
+    if ch.admlevel < 1 and g.TOPCOUNTDOWN <= 0 and char_get_level(ch) > 0:
         topWrite(g, ch)
     if has_flag(ch, PlayerFlag.SELFD) and not has_flag(ch, PlayerFlag.SELFD2):
         if rand_number(g, 4, 100) < char_get_skill(ch, Skill.SELF_DESTRUCT):
             send_to_char(g, ch, "You feel you are ready to self destruct!\r\n")
             set_flag(ch, PlayerFlag.SELFD2, True)
-    if char_get_fighting(g, ch) is None and char_get_combo(ch) > -1:
-        char_set_combo(ch, -1)
-        char_set_combhits(ch, 0)
+    if ch.fighting is None and ch.combo > -1:
+        ch.combo = -1
+        ch.combhits = 0
     if char_moon_ok(g, ch):
         oozaru_transform(g, ch)
-    if cash and char_get_bank_gold(ch) > 0:
+    if cash and ch.bank_gold > 0:
         inc = char_get_bank_interest(ch)
-        char_set_lastint(ch, g.LASTINTEREST)
-        char_set_bank_gold(ch, char_get_bank_gold(ch) + inc)
+        ch.lastint = g.LASTINTEREST
+        ch.bank_gold = ch.bank_gold + inc
         send_to_char(g, ch, "@cBank Interest@D: @Y{}@n\r\n", add_commas(inc))
     check_eq(g, ch)
     _lava(g, ch)
     _absorbing_moved_off(g, ch)
     if ch.race is Race.ANDROID:
         _absorb(g, ch)
-    vict = char_get_blocks(g, ch)
-    if vict is not None and char_get_in_room(vict) != char_get_in_room(ch):
-        char_set_blocked(vict, None)
-        char_set_blocks(ch, None)
+    vict = ch.blocks
+    if vict is not None and vict.in_room != ch.in_room:
+        vict.blocked = None
+        ch.blocks = None
     if char_get_overf(ch):
         mudlog(
             g,
@@ -1305,8 +1236,8 @@ def _player_tick(g: GameWorld, ch: Character, cash: bool) -> None:
             char_get_name(ch),
         )
         char_set_overf(ch, False)
-    if char_get_spam(ch) > 0:
-        char_set_spam(ch, 0)
+    if ch.spam > 0:
+        ch.spam = 0
 
 
 def base_update(g: GameWorld) -> None:

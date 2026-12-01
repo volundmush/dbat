@@ -23,13 +23,6 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities import Character, Object
-from dbat.entities.accessors import (
-    char_get_bonuses,
-    char_get_defender,
-    char_get_equipment,
-    char_get_fighting,
-    obj_get_value,
-)
 from dbat.entities.character_utils import (
     can_grav,
     can_kill,
@@ -240,11 +233,11 @@ def _hit_msgs(atk: ki_attack, where: int) -> act_msgs:
 
 def _holds_sword(g: GameWorld, ch: Character) -> bool:
     """A sword technique needs a sword: false, saying so, if ch isn't wielding one"""
-    weapon = char_get_equipment(ch, WEAR_WIELD1)
+    weapon = ch.equipment[WEAR_WIELD1]
     if weapon is None:
         send_to_char(g, ch, "You need to wield a sword to use this.\r\n")
         return False
-    if obj_get_value(weapon, VAL_WEAPON_DAMTYPE) != TYPE_SLASH - TYPE_HIT:
+    if weapon.value[VAL_WEAPON_DAMTYPE] != TYPE_SLASH - TYPE_HIT:
         send_to_char(g, ch, "You are not wielding a sword, you need one to use this technique.\r\n")
         return False
     return True
@@ -295,7 +288,7 @@ def _land(s: ki_shot) -> None:
         return
     spot = (atk.spots or _STANDARD)[where - 1]
     if spot == ki_spot.body:
-        if atk.soft_crit and char_get_bonuses(s.ch, BONUS_SOFT):
+        if atk.soft_crit and s.ch.bonuses[BONUS_SOFT]:
             s.dmg = int(s.dmg * calc_critical(g, s.ch, 2))
         hurt(g, 0, 0, s.ch, vict, None, s.dmg, 1)
         damage_eq(4)  # 1 arms, 2 legs, 3 head, 4 body
@@ -305,7 +298,7 @@ def _land(s: ki_shot) -> None:
         elif not atk.powerhit_crit:
             s.dmg = int(s.dmg * calc_critical(g, s.ch, 0))
         else:
-            s.dmg *= 5 if char_get_bonuses(s.ch, BONUS_POWERHIT) else 3
+            s.dmg *= 5 if s.ch.bonuses[BONUS_POWERHIT] else 3
         hurt(g, 0, 0, s.ch, vict, None, s.dmg, 1)
         damage_eq(3)
     elif spot == ki_spot.arm:
@@ -444,7 +437,7 @@ def _at_victim(s: ki_shot) -> None:
         return
     vict = nn(s.vict)
     if handle_defender(g, vict, s.ch):
-        s.vict = vict = nn(char_get_defender(g, vict))
+        s.vict = vict = nn(vict.defender)
     improve_skill(g, s.ch, atk.skill, 0)
     index = check_def(g, vict)  # the victim's parry, block and dodge
     prob = roll_accuracy(g, s.ch, s.skill, atk.ki_accuracy)
@@ -539,14 +532,10 @@ def perform_ki_attack(g: GameWorld, ch: Character, argument: str, attack: ki_att
         return
     if (not tech_handle_arms(g, ch)) if attack.sword else (attack.needs_arms and not limb_ok(g, ch, 0)):
         return
-    if (
-        attack.needs_free_hand
-        and char_get_equipment(ch, WEAR_WIELD1) is not None
-        and char_get_equipment(ch, WEAR_WIELD2) is not None
-    ):
+    if attack.needs_free_hand and ch.equipment[WEAR_WIELD1] is not None and ch.equipment[WEAR_WIELD2] is not None:
         send_to_char(g, ch, "Your hands are full!\r\n")
         return
-    if not arg and char_get_fighting(g, ch) is None:
+    if not arg and ch.fighting is None:
         send_to_char(g, ch, "Direct it at who?\r\n")
         return
     if attack.sword and attack.sword_checked_early and not _holds_sword(g, ch):

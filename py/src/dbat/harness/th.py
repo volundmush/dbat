@@ -30,7 +30,6 @@ from dbat.db.players.index import create_entry, save_player_index
 from dbat.db.players.pfile import save_char
 from dbat.dg.dg_event import event_init
 from dbat.entities import Character
-from dbat.entities.accessors import char_get_fighting
 from dbat.entities.character_utils import admin_set, char_get_level, char_get_name, getCurKI, getCurPL, getCurST
 from dbat.entities.characters import clear_char, init_char
 from dbat.entities.game_world import game_now, game_world_create
@@ -369,7 +368,7 @@ def th_write_case_record(g: GameWorld, chars: list[Character], full: bool) -> st
             who = g.characters.find(id_)
             if who is None:
                 continue
-            fighting = char_get_fighting(g, who)
+            fighting = who.fighting
             line += str_format(
                 " {}({:d}/{:d}/{:d} pos {:d}{}{})",
                 char_get_name(who),

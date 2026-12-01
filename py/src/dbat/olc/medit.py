@@ -56,35 +56,16 @@ from dbat.dg.dg_db_scripts import assign_triggers
 from dbat.dg.dg_handler import copy_proto_script, extract_script
 from dbat.entities import Character, MobPrototype, Zone
 from dbat.entities.accessors import (
-    char_get_accuracy_mod,
-    char_get_alias,
-    char_get_armor,
-    char_get_ddesc,
-    char_get_exp,
-    char_get_gold,
-    char_get_invis_level,
-    char_get_ldesc,
-    char_get_mob_specials_damnodice,
-    char_get_mob_specials_damsizedice,
-    char_get_mob_specials_default_pos,
-    char_get_olc_zone,
-    char_get_personality,
-    char_get_race_level,
-    char_get_sdesc,
     char_set_accuracy_mod,
     char_set_alias,
     char_set_armor,
-    char_set_ddesc,
     char_set_exp,
     char_set_gold,
     char_set_ldesc,
     char_set_mob_specials_damnodice,
     char_set_mob_specials_damsizedice,
-    char_set_mob_specials_default_pos,
-    char_set_personality,
     char_set_race_level,
     char_set_sdesc,
-    char_set_size,
 )
 from dbat.entities.character_utils import (
     char_get_name,
@@ -313,10 +294,10 @@ class mob_editor(olc_session):
         char_reset_aff_abils(mob)
         set_flag(mob, MobFlag.ISNPC, True)
         mob.nr = None
-        char_set_alias(mob, "mob unfinished")
-        char_set_sdesc(mob, "the unfinished mob")
-        char_set_ldesc(mob, "An unfinished mob stands here.\r\n")
-        char_set_ddesc(mob, "It looks unfinished.\r\n")
+        mob.name = "mob unfinished"
+        mob.short_descr = "the unfinished mob"
+        mob.long_descr = "An unfinished mob stands here.\r\n"
+        mob.description = "It looks unfinished.\r\n"
         mob.race = Race.HUMAN
         self.mob = mob
         self.has_mob = True
@@ -342,12 +323,12 @@ class mob_editor(olc_session):
         clear_screen(g, d)
         write_to_output(g, d, str_format(
             "-- Mob Number:  [@c{:d}@n]\r\n@g1@n) Sex: @y{:<7.7}@n\t         @g2@n) Alias: @y{}\r\n@g3@n) S-Desc: @y{}\r\n@g4@n) L-Desc:-\r\n@y{}@g5@n) D-Desc:-\r\n@y{}@g6@n) Level:       [@c{:>4d}@n],  @g7@n) Alignment:    [@c{:>5d}@n]\r\n@g8@n) Accuracy Mod:[@c{:>4d}@n],  @g9@n) Damage Mod:   [@c{:>5d}@n]\r\n@gA@n) NumDamDice:  [@c{:>4d}@n],  @gB@n) SizeDamDice:  [@c{:>5d}@n]\r\n@gC@n) Num HP Dice: [@c{:>4d}@n],  @gD@n) Size HP Dice: [@c{:>5d}@n],  @gE@n) HP Bonus: [@c{:>5d}@n]\r\n@gF@n) Armor Class: [@c{:>4d}@n],  @gG@n) Exp:      [@c{:d}@n],  @gH@n) Gold:  [@c{:>8d}@n]\r\n",
-            self.vnum, genders[m.sex], char_get_alias(m), char_get_sdesc(m), char_get_ldesc(m), char_get_ddesc(m), char_get_race_level(m),
-            m.alignment, char_get_accuracy_mod(m), 0, char_get_mob_specials_damnodice(m), char_get_mob_specials_damsizedice(m),
-            getCurPL(g, m), getCurKI(g, m), getCurST(g, m), char_get_armor(m), char_get_exp(m), char_get_gold(m)))  # fmt: skip
+            self.vnum, genders[m.sex], m.name, m.short_descr, m.long_descr, m.description, m.race_level,
+            m.alignment, m.accuracy_mod, 0, m.mob_specials.damnodice, m.mob_specials.damsizedice,
+            getCurPL(g, m), getCurKI(g, m), getCurST(g, m), m.armor, m.exp, m.gold))  # fmt: skip
         write_to_output(g, d, str_format(
             "@gI@n) Position   : @y{:<10}@n,\t @gJ@n) Default   : @y{:<10}\r\n@gK@n) Personality: @Y{}@n\r\n@gL@n) NPC Flags  : @c{}\r\n@gM@n) AFF Flags  : @c{}\r\n@gN@n) Class      : @y{:<10}@n,\t @gO@n) Race      : @y{:<10}\r\n@gS@n) Script     : @c{}\r\n@gW@n) Copy mob              ,\t @gX@n) Delete mob\r\n@gY@n) Size       : @y{}\r\n@gZ@n) Wiznet     :\r\n@gQ@n) Quit\r\nEnter choice : ",
-            position_types[m.position], position_types[char_get_mob_specials_default_pos(m)], npc_personality[char_get_personality(m)],
+            position_types[m.position], position_types[m.mob_specials.default_pos], npc_personality[m.personality],
             (m.mob_flags.label_list() or "None "), (m.affected_by.label_list() or "None "), char_sensei_name(m), char_true_race_name(m),
             "Set." if self.script.triggers else "Not Set.", size_names[get_size(m)]))  # fmt: skip
         self.asking = _MAIN_MENU
@@ -402,7 +383,7 @@ class mob_editor(olc_session):
                 self.done(g, d)
                 return
             if n <= MAX_PERSONALITIES:  # menu choice 1..N is npc_personality[0..N-1]
-                char_set_personality(m, n - 1)
+                m.personality = n - 1
             _personality_menu(g, d, self)
         elif a == _NUMBER:
             f = nn(self.number)
@@ -418,7 +399,7 @@ class mob_editor(olc_session):
             m.position = _limit(n, 0, NUM_POSITIONS - 1)
             self.done(g, d)
         elif a == _DEFAULT_POSITION:
-            char_set_mob_specials_default_pos(m, _limit(n, 0, NUM_POSITIONS - 1))
+            m.mob_specials.default_pos = _limit(n, 0, NUM_POSITIONS - 1)
             self.done(g, d)
         elif a == _KLASS:  # quirk: the answer is ignored, and the class stays
             if m.sensei is Sensei.ROSHI:  # (the C++'s "no class": number 0)
@@ -430,10 +411,10 @@ class mob_editor(olc_session):
                 write_to_output(g, d, "That's not a race!")
             else:
                 m.race = race
-                char_set_size(m, m.race.size)  # Change racial size based on race choice.
+                m.size = m.race.size  # Change racial size based on race choice.
             self.done(g, d)
         elif a == _SIZE:
-            char_set_size(m, _limit(n, -1, NUM_SIZES - 1))
+            m.size = _limit(n, -1, NUM_SIZES - 1)
             self.done(g, d)
         elif a == _COPY:
             proto = mob_proto_of(g, mob_vnum(n))
@@ -481,7 +462,7 @@ class mob_editor(olc_session):
             mudlog(
                 g,
                 LOG_CMP,
-                max(ADMLVL_BUILDER, char_get_invis_level(g, ch)),
+                max(ADMLVL_BUILDER, ch.invis_level),
                 True,
                 "OLC: {} edits mob {:d}",
                 char_get_name(ch),
@@ -523,8 +504,8 @@ class mob_editor(olc_session):
             self.asking = _DESCRIPTION
             send_editor_help(g, d)
             write_to_output(g, d, "Enter mob description:\r\n\r\n")
-            if char_get_ddesc(self.mob):
-                write_to_output(g, d, char_get_ddesc(self.mob))
+            if self.mob.description:
+                write_to_output(g, d, self.mob.description)
             string_write(d, text_slot(self.mob, "description"), MAX_MOB_DESC, 0)
             self.changed = True
         elif key == "s":
@@ -566,4 +547,4 @@ def start_mob_editor(g: GameWorld, d: descriptor_data, editor: mob_editor, numbe
     editor.menu(g, d)
     begin_editing(g, d, CON_MEDIT)
     mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", char_get_name(ch), nn(editor.zone).number,
-           raw_or_none(char_get_olc_zone(g, ch)))  # fmt: skip
+           raw_or_none(ch.olc_zone))  # fmt: skip

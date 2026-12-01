@@ -24,24 +24,6 @@ from dbat.consts import (
 from dbat.db.etc.mail_file import has_mail, save_mail_file
 from dbat.db.players.index import get_id_by_name, get_ptable_by_name, player_name_or
 from dbat.entities import Character
-from dbat.entities.accessors import (
-    char_get_admlevel,
-    char_get_desc,
-    char_get_gold,
-    char_get_idnum,
-    char_set_gold,
-    obj_get_action_description,
-    obj_set_action_description,
-    obj_set_cost,
-    obj_set_cost_per_day,
-    obj_set_description,
-    obj_set_item_number,
-    obj_set_name,
-    obj_set_short_description,
-    obj_set_type_flag,
-    obj_set_value,
-    obj_set_weight,
-)
 from dbat.entities.character_utils import (
     char_get_level,
     char_get_name,
@@ -125,7 +107,7 @@ def _cmd_is(g: GameWorld, cmd: int, name: str) -> bool:
 
 
 def postmaster(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) -> bool:
-    if char_get_desc(ch) is None or char_is_npc(ch):
+    if ch.desc is None or char_is_npc(ch):
         return False  # so mobs don't get caught here
     if not (_cmd_is(g, cmd, "mail") or _cmd_is(g, cmd, "check") or _cmd_is(g, cmd, "receive")):
         return False
@@ -146,7 +128,7 @@ def postmaster(g: GameWorld, ch: Character, me: object, cmd: int, argument: str)
 
 
 def _postmaster_send_mail(g: GameWorld, ch: Character, mailman: Character, cmd: int, arg: str) -> None:
-    if char_get_level(ch) < MIN_MAIL_LEVEL and char_get_admlevel(ch) < ADMLVL_IMMORT:
+    if char_get_level(ch) < MIN_MAIL_LEVEL and ch.admlevel < ADMLVL_IMMORT:
         buf = str_format("$n tells you, 'Sorry, you have to be level {:d} to send mail!'", MIN_MAIL_LEVEL)
         act(g, buf, False, mailman, None, ch, act_target(act_to.vict))
         return
@@ -155,7 +137,7 @@ def _postmaster_send_mail(g: GameWorld, ch: Character, mailman: Character, cmd: 
     if not name:  # you'll get no argument from me!
         act(g, "$n tells you, 'You need to specify an addressee!'", False, mailman, None, ch, act_target(act_to.vict))
         return
-    if char_get_gold(ch) < STAMP_PRICE and not has_flag(ch, AdminFlag.MONEY):
+    if ch.gold < STAMP_PRICE and not has_flag(ch, AdminFlag.MONEY):
         buf = str_format(
             "$n tells you, 'A stamp costs {:d} zenni.'\r\n$n tells you, '...which I see you can't afford.'", STAMP_PRICE
         )
@@ -173,17 +155,17 @@ def _postmaster_send_mail(g: GameWorld, ch: Character, mailman: Character, cmd: 
         STAMP_PRICE)  # fmt: skip
     act(g, buf, False, mailman, None, ch, act_target(act_to.vict))
     act(g, "@C$n@w starts writing a letter.@n", True, ch, None, None, act_target(act_to.room))
-    char_set_gold(ch, char_get_gold(ch) - STAMP_PRICE)
+    ch.gold = ch.gold - STAMP_PRICE
     set_flag(ch, PlayerFlag.MAILING, True)  # string_write() sets writing.
 
     # Start writing!
-    d = nn(char_get_desc(ch))
+    d = nn(ch.desc)
     d.draft = ""
     string_write(d, text_slot(d, "draft"), MAX_MAIL_SIZE, recipient)
 
 
 def _postmaster_check_mail(g: GameWorld, ch: Character, mailman: Character, cmd: int, arg: str) -> None:
-    if has_mail(g, char_get_idnum(ch)):
+    if has_mail(g, ch.idnum):
         act(g, "$n tells you, 'You have mail waiting.'", False, mailman, None, ch, act_target(act_to.vict))
     else:
         act(g, "$n tells you, 'Sorry, you don't have any mail waiting.'", False, mailman, None, ch,
@@ -191,38 +173,38 @@ def _postmaster_check_mail(g: GameWorld, ch: Character, mailman: Character, cmd:
 
 
 def _postmaster_receive_mail(g: GameWorld, ch: Character, mailman: Character | None, cmd: int, arg: str) -> None:
-    if not has_mail(g, char_get_idnum(ch)) and mailman is not None:
+    if not has_mail(g, ch.idnum) and mailman is not None:
         act(g, "$n tells you, 'Sorry, you don't have any mail waiting.'", False, mailman, None, ch,
             act_target(act_to.vict))  # fmt: skip
         return
-    while has_mail(g, char_get_idnum(ch)):
+    while has_mail(g, ch.idnum):
         obj = create_obj(g)
-        obj_set_item_number(obj, None)
+        obj.item_number = None
 
-        obj_set_type_flag(obj, ITEM_NOTE)
+        obj.type_flag = ITEM_NOTE
         obj.wear_flags = WearFlag(0)
         set_flag(obj, WearFlag.TAKE, True)
         set_flag(obj, WearFlag.HOLD, True)
-        obj_set_weight(obj, 1)
-        obj_set_cost(obj, 30)
-        obj_set_cost_per_day(obj, 10)
-        obj_set_action_description(obj, _read_delete(g, char_get_idnum(ch)))
-        obj_set_short_description(obj, "@WA piece of mail@n")
-        obj_set_description(obj, "@WSomeone has left a piece of mail here@n")
-        obj_set_name(obj, "mail paper letter")
+        obj.weight = 1
+        obj.cost = 30
+        obj.cost_per_day = 10
+        obj.action_description = _read_delete(g, ch.idnum)
+        obj.short_description = "@WA piece of mail@n"
+        obj.description = "@WSomeone has left a piece of mail here@n"
+        obj.name = "mail paper letter"
         set_flag(obj, ExtraFlag.UNIQUE_SAVE, True)
         add_unique_id(g, obj)
-        obj_set_value(obj, 7, MATERIAL_PAPER)
-        obj_set_value(obj, VAL_NOTE_HEALTH, 100)
-        obj_set_value(obj, VAL_NOTE_MAXHEALTH, 100)
+        obj.value[(7)] = MATERIAL_PAPER
+        obj.value[VAL_NOTE_HEALTH] = 100
+        obj.value[VAL_NOTE_MAXHEALTH] = 100
 
-        if not obj_get_action_description(obj):
-            obj_set_action_description(obj, "Mail system error - please report.  Error #11.\r\n")
+        if not obj.action_description:
+            obj.action_description = "Mail system error - please report.  Error #11.\r\n"
 
         # so it saves
         set_flag(obj, ExtraFlag.UNIQUE_SAVE, True)
 
-        if desc_is_playing(nn(char_get_desc(ch))) and mailman is not None:
+        if desc_is_playing(nn(ch.desc)) and mailman is not None:
             obj_to_char(g, obj, ch)
             act(g, "$n gives you a piece of mail.", False, mailman, None, ch, act_target(act_to.vict))
             act(g, "$N gives $n a piece of mail.", False, ch, None, mailman, act_target(act_to.room))
@@ -232,10 +214,6 @@ def _postmaster_receive_mail(g: GameWorld, ch: Character, mailman: Character | N
 
 def notify_if_playing(g: GameWorld, from_: Character, recipient_id: int) -> None:
     for d in each_desc(g):
-        if (
-            desc_is_playing(d)
-            and char_get_idnum(nn(d.character)) == recipient_id
-            and has_mail(g, char_get_idnum(nn(d.character)))
-        ):
+        if desc_is_playing(d) and nn(d.character).idnum == recipient_id and has_mail(g, nn(d.character).idnum):
             send_to_char(g, nn(d.character), "\r\n\007\007\007@G@lYou have new mudmail from {}.@n\r\n",
                          char_get_name(from_))  # fmt: skip

@@ -92,24 +92,7 @@ from dbat.db.players.aliases import write_aliases
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character
 from dbat.entities.accessors import (
-    char_get_admlevel,
-    char_get_bonuses,
-    char_get_charge,
-    char_get_desc,
-    char_get_gold,
-    char_get_idnum,
-    char_get_invis_level,
     char_get_linker,
-    char_get_master,
-    char_get_mindlink,
-    char_get_olc_zone,
-    char_get_position,
-    char_get_preference,
-    char_get_skill_slots,
-    char_set_combatexpertise,
-    char_set_gold,
-    char_set_invis_level,
-    char_set_load_room,
 )
 from dbat.entities.affect import affect_from_char, affected_by_spell
 from dbat.entities.character_utils import (
@@ -226,18 +209,18 @@ def _remember_load_room(g: GameWorld, ch: Character) -> None:
         and room not in (room_vnum(0), room_vnum(1))
         and (opt_lt(room, room_vnum(19800)) or opt_gt(room, room_vnum(19899)))
     ):
-        char_set_load_room(g, ch, room)
+        ch.load_room = room
 
 
 @ported("do_quit")
 def do_quit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    if char_is_npc(ch) or char_get_desc(ch) is None:
+    if char_is_npc(ch) or ch.desc is None:
         return
     why = _cannot_quit(g, ch)
     if why:
         send_to_char(g, ch, why)
         return
-    mind = char_get_mindlink(g, ch)
+    mind = ch.mindlink
     if mind is not None and not char_get_linker(ch):
         send_to_char(g, ch, "@RYou feel like the mind that is linked with yours is preventing you from quiting!@n\r\n")
         if mind.in_room is not None:
@@ -251,12 +234,12 @@ def do_quit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
         send_to_char(g, ch, "You can not quit while you have dragon balls! Place them somewhere first.")
         return
 
-    desc = nn(char_get_desc(ch))
+    desc = nn(ch.desc)
     if subcmd != SCMD_QUIT:
         send_to_char(g, ch, "You have to type quit--no less, to quit!\r\n")
-    elif char_get_position(ch) == POS_FIGHTING:
+    elif ch.position == POS_FIGHTING:
         send_to_char(g, ch, "No way!  You're fighting for your life!\r\n")
-    elif char_get_position(ch) < POS_STUNNED:
+    elif ch.position < POS_STUNNED:
         send_to_char(g, ch, "You die before your time...\r\n")
         die(g, ch, None)
     else:
@@ -264,13 +247,13 @@ def do_quit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
         mudlog(
             g,
             LOG_NRM,
-            max(ADMLVL_IMMORT, char_get_invis_level(g, ch)),
+            max(ADMLVL_IMMORT, ch.invis_level),
             True,
             "{} has quit the game.",
             char_get_name(ch),
         )
         send_to_char(g, ch, "Goodbye, friend.. Come back soon!\r\n")
-        if ch.followers or char_get_master(g, ch) is not None:
+        if ch.followers or ch.master is not None:
             die_follower(g, ch)
         if ch is auction_seller(g):
             stop_auction(g, AUC_QUIT_CANCEL, None)
@@ -287,7 +270,7 @@ def do_quit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
 
 @ported("do_save")
 def do_save(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    if char_is_npc(ch) or char_get_desc(ch) is None:
+    if char_is_npc(ch) or ch.desc is None:
         return
     # Only tell the char we're saving if they actually typed "save"
     if cmd:
@@ -295,7 +278,7 @@ def do_save(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
         # This prevents item duplication by two PC's using coordinated saves (or one PC with a house) and system
         # crashes. Note that houses are still automatically saved without this enabled. This code assumes that guest
         # immortals aren't trustworthy.
-        if g.config_info.csd.auto_save and char_get_admlevel(ch) < 1:
+        if g.config_info.csd.auto_save and ch.admlevel < 1:
             write_aliases(g, ch)
             save_char(g, ch)
             Crash_crashsave(g, ch)
@@ -343,8 +326,8 @@ def _appear(g: GameWorld, ch: Character) -> None:
 
 @ported("do_visible")
 def do_visible(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    if char_get_admlevel(ch):
-        char_set_invis_level(g, ch, 0)  # perform_immort_vis()
+    if ch.admlevel:
+        ch.invis_level = 0  # perform_immort_vis()
     elif has_flag(ch, AffFlag.INVISIBLE):
         _appear(g, ch)
         send_to_char(g, ch, "You break the spell of invisibility.\r\n")
@@ -372,7 +355,7 @@ def _perform_group(g: GameWorld, ch: Character, vict: Character) -> bool:
     """vict joins ch's group, if they will."""
     if has_flag(vict, AffFlag.GROUP) or not char_can_see(g, ch, vict):
         return False
-    if char_get_bonuses(vict, BONUS_LONER) > 0:
+    if vict.bonuses[BONUS_LONER] > 0:
         act(g, "$n is the loner type and refuses to be in your group.", True, vict, None, ch, act_target(act_to.vict))
         return False
     set_flag(vict, AffFlag.GROUP, True)
@@ -425,7 +408,7 @@ def _print_group(g: GameWorld, ch: Character) -> None:
         send_to_char(g, ch, "But you are not the member of a group!\r\n")
         return
     send_to_char(g, ch, "Your group consists of:\r\n")
-    k = char_get_master(g, ch) or ch
+    k = ch.master or ch
     # quirk: the leader is measured two ways, so between them gets no line, and when both hold, the red one
     buf = ""
     if has_flag(k, AffFlag.GROUP):
@@ -448,13 +431,13 @@ def _print_group(g: GameWorld, ch: Character) -> None:
 def do_group(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     buf, _ = take_arg(argument)
 
-    if char_get_bonuses(ch, BONUS_LONER) > 0:
+    if ch.bonuses[BONUS_LONER] > 0:
         send_to_char(g, ch, "You can not group as you prefer to be alone.\r\n")
         return
     if not buf:
         _print_group(g, ch)
         return
-    if char_get_master(g, ch) is not None:
+    if ch.master is not None:
         act(
             g,
             "You cannot enroll group members without being head of a group.",
@@ -476,7 +459,7 @@ def do_group(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     vict = get_char_vis(g, ch, search_target(buf), FindFlag.CHAR_ROOM)
     if vict is None:
         send_to_char(g, ch, g.config_info.play.NOPERSON)
-    elif char_get_master(g, vict) is not ch and vict is not ch:
+    elif vict.master is not ch and vict is not ch:
         act(g, "$N must follow you to enter your group.", False, ch, None, vict, act_target(act_to.actor))
     elif has_flag(vict, AffFlag.GROUP):
         _kicked_out(g, ch, vict)
@@ -493,7 +476,7 @@ def do_ungroup(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     buf, _ = take_arg(argument)
 
     if not buf:
-        if char_get_master(g, ch) is not None or not has_flag(ch, AffFlag.GROUP):
+        if ch.master is not None or not has_flag(ch, AffFlag.GROUP):
             send_to_char(g, ch, "But you lead no group!\r\n")
             return
         for fol in char_followers(g, ch):
@@ -501,24 +484,24 @@ def do_ungroup(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
                 continue
             set_flag(fol, AffFlag.GROUP, False)
             act(g, "$N has disbanded the group.", True, fol, None, ch, act_target(act_to.actor))
-            char_set_combatexpertise(fol, 0)
+            fol.combatexpertise = 0
             if not has_flag(fol, AffFlag.CHARM):
                 stop_follower(g, fol)
         set_flag(ch, AffFlag.GROUP, False)
-        char_set_combatexpertise(ch, 0)
+        ch.combatexpertise = 0
         send_to_char(g, ch, "You disband the group.\r\n")
         return
     tch = find_char(g, ch, search_target(buf), FindFlag.CHAR_ROOM, "There is no such person!\r\n")
     if reject(tch, g, ch):
         return
-    if char_get_master(g, tch) is not ch:
+    if tch.master is not ch:
         send_to_char(g, ch, "That person is not following you!\r\n")
         return
     if not has_flag(tch, AffFlag.GROUP):
         send_to_char(g, ch, "That person isn't in your group.\r\n")
         return
     set_flag(tch, AffFlag.GROUP, False)
-    char_set_combatexpertise(tch, 0)
+    tch.combatexpertise = 0
     _kicked_out(g, ch, tch)
     if not has_flag(tch, AffFlag.CHARM):
         stop_follower(g, tch)
@@ -536,15 +519,13 @@ def do_split(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     if amount <= 0:
         send_to_char(g, ch, "Sorry, you can't do that.\r\n")
         return
-    if amount > char_get_gold(ch):
+    if amount > ch.gold:
         send_to_char(g, ch, "You don't seem to have that much gold to split.\r\n")
         return
-    char_set_gold(
-        ch, char_get_gold(ch) - amount
-    )  # quirk: before knowing there's anyone to share it with, so it's lost if not
+    ch.gold = ch.gold - amount  # quirk: before knowing there's anyone to share it with, so it's lost if not
 
     # Everyone in the group here shares: the leader, and the players following them (but ch, counted with the leader)
-    k = char_get_master(g, ch) or ch
+    k = ch.master or ch
 
     def shares_here(fol: Character) -> bool:
         return has_flag(fol, AffFlag.GROUP) and not char_is_npc(fol) and fol is not ch and fol.in_room == ch.in_room
@@ -556,7 +537,7 @@ def do_split(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         send_to_char(g, ch, "With whom do you wish to share your gold?\r\n")
         return
     share, rest = amount // num, amount % num
-    char_set_gold(ch, char_get_gold(ch) + share)
+    ch.gold = ch.gold + share
 
     msg = str_format("{} splits {:d} zenni; you receive {:d}.\r\n", char_get_name(ch), amount, share)
     if rest:
@@ -567,19 +548,19 @@ def do_split(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
             char_get_name(ch),
         )
     if has_flag(k, AffFlag.GROUP) and k.in_room == ch.in_room and not char_is_npc(k) and k is not ch:
-        char_set_gold(k, char_get_gold(k) + share)
+        k.gold = k.gold + share
         send_to_char(g, k, "{}", msg)
     for foll in char_followers(g, k):
         if not shares_here(foll):
             continue
-        char_set_gold(foll, char_get_gold(foll) + share)
+        foll.gold = foll.gold + share
         send_to_char(g, foll, "{}", msg)
     send_to_char(g, ch, "You split {:d} zenni among {:d} members -- {:d} zenni each.\r\n", amount, num, share)
     if rest:
         send_to_char(
             g, ch, "{:d} zenni {} not splitable, so you keep the money.\r\n", rest, "was" if rest == 1 else "were"
         )
-        char_set_gold(ch, char_get_gold(ch) + rest)
+        ch.gold = ch.gold + rest
 
 
 # What each letter of prompt shows, in the order all/on and none/off set them
@@ -704,12 +685,12 @@ def _afk_announce(g: GameWorld, ch: Character) -> None:
         act(g, "$n has gone AFK.", True, ch, None, None, act_target(act_to.room))
         return
     act(g, "$n has come back from AFK.", True, ch, None, None, act_target(act_to.room))
-    if has_mail(g, char_get_idnum(ch)):
+    if has_mail(g, ch.idnum):
         send_to_char(g, ch, "You have mail waiting.\r\n")
 
 
 def _immortals_only(g: GameWorld, ch: Character) -> bool:
-    if char_get_admlevel(ch) >= ADMLVL_IMMORT:
+    if ch.admlevel >= ADMLVL_IMMORT:
         return False
     send_to_char(g, ch, "Immortals only, sorry.\r\n")
     return True
@@ -724,15 +705,15 @@ def _buildwalk_log(g: GameWorld, ch: Character) -> None:
         "OLC: {} turned buildwalk {}. Allowed zone {:d}",
         char_get_name(ch),
         "on" if has_flag(ch, PrefFlag.BUILDWALK) else "off",
-        raw_or_none(char_get_olc_zone(g, ch)),
+        raw_or_none(ch.olc_zone),
     )
 
 
 def _cannot_hide(g: GameWorld, ch: Character) -> bool:
-    ki_user = char_get_preference(ch) == PREFERENCE_KI
+    ki_user = ch.preference == PREFERENCE_KI
     if (
-        (char_get_charge(ch) > 0 and not ki_user)
-        or (char_get_charge(ch) > getMaxKI(g, ch) * 0.1 and ki_user)
+        (ch.charge > 0 and not ki_user)
+        or (ch.charge > getMaxKI(g, ch) * 0.1 and ki_user)
         or has_flag(ch, PlayerFlag.POWERUP)
         or has_flag(ch, AffFlag.FLYING)
     ):
@@ -743,7 +724,7 @@ def _cannot_hide(g: GameWorld, ch: Character) -> bool:
         return True
     if char_get_skill(ch, Skill.HIDE):
         return False
-    if slot_count(ch) + 1 > char_get_skill_slots(ch):
+    if slot_count(ch) + 1 > ch.skill_slots:
         send_to_char(g, ch, "@RYou need more skill slots in order to learn this skill.@n\r\n")
         return True
     send_to_char(g, ch, "@GYou learn the very minimal basics to hiding.@n\r\n")
@@ -760,7 +741,7 @@ def _compression_disabled(g: GameWorld, ch: Character) -> bool:
 
 def _test_mode(g: GameWorld, ch: Character) -> bool:
     """Testing mode reports itself, so it never reaches the table's messages."""
-    if char_get_admlevel(ch) < 1:
+    if ch.admlevel < 1:
         send_to_char(g, ch, "You are not an immortal.\r\n")
         return True
     toggle_flag(ch, PrefFlag.TEST)
@@ -1020,7 +1001,7 @@ def do_file(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
     if f is None:
         send_to_char(g, ch, "That is not a valid option!\r\n")
         return
-    if char_get_admlevel(ch) < f[1]:
+    if ch.admlevel < f[1]:
         send_to_char(g, ch, "You are not godly enough to view that file!\r\n")
         return
     req_lines = parse_int(value) if value else 15  # default is the last 15 lines

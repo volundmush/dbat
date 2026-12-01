@@ -182,12 +182,11 @@ def drained(g: GameWorld, ch: Character) -> None:
 
 def creates(g: GameWorld, att: Character, skill: int, concentration: int = 0, practices: int = 0) -> None:
     """att knows how to create things, at this level, with this much concentration."""
-    from dbat.entities.accessors import char_set_practice_points
     from dbat.entities.character_utils import char_set_skills_base
 
     char_set_skills_base(att, Skill.CREATE, skill)
     char_set_skills_base(att, Skill.CONCENTRATION, concentration)
-    char_set_practice_points(g, att, practices)
+    att.practice_points = practices
 
 
 def trains(g: GameWorld, att: Character, share: float = 0.3) -> None:
@@ -210,23 +209,21 @@ def trains(g: GameWorld, att: Character, share: float = 0.3) -> None:
 
 def with_sensei(g: GameWorld, att: Character, paid: bool = True) -> None:
     """... with their sensei (a commoner's is in the town square), who is paid."""
-    from dbat.entities.accessors import char_set_practice_points
     from dbat.entities.relocate import char_from_room, char_to_room
 
     att.sensei = Sensei.COMMONER  # (it was an Assassin, now a Commoner like every old d20 class)
     char_from_room(g, att)
     char_to_room(g, att, room_vnum(300))
     att.gold = 8 if paid else 7
-    char_set_practice_points(g, att, 1)
+    att.practice_points = 1
 
 
 def exercises(g: GameWorld, att: Character, gravity: int, vigor: int = 0) -> None:
     """att exercises at level 50 in this gravity, with this much more stamina, ki and power."""
-    from dbat.entities.accessors import char_set_class_level
     from dbat.entities.character_utils import gainBaseKI, gainBasePL, gainBaseST, restoreVitals
     from dbat.entities.room_utils import room_set_gravity
 
-    char_set_class_level(att, 50)
+    att.level = 50
     room_set_gravity(g, att.in_room, gravity)
     gainBaseST(att, vigor, True)
     gainBaseKI(att, vigor, True)
@@ -392,14 +389,13 @@ def holding(g: GameWorld, att: Character, name: str, type_: int = -1) -> Object:
 
 def at_duel_table(g: GameWorld, att: Character, cards: int) -> Object:
     """... sitting at an official duel table (vnum 604), its own table (600) in the room, with a case of cards."""
-    from dbat.entities.accessors import char_set_sits, obj_set_sitting
     from dbat.entities.relocate import obj_to_obj, obj_to_room
 
     seat = _obj(g, 70)
     renumber(g, seat, obj_vnum(604))
     obj_to_room(g, seat, att.in_room)
-    char_set_sits(att, seat)
-    obj_set_sitting(seat, att)
+    att.sits = seat
+    seat.sitting = att
     att.position = POS_SITTING
     table = _obj(g, 70)
     renumber(g, table, obj_vnum(600))
@@ -521,19 +517,17 @@ def tired(g: GameWorld, victim: Character, sixteenths: int) -> None:
 def grappled_by(victim: Character, by: Character, grap: int = 1) -> None:
     """... the victim tied up with someone: grappling, grappled, absorbing or absorbed by them, with grap as the
     hold."""
-    from dbat.entities.accessors import char_set_grappled, char_set_grappling
 
-    char_set_grappled(victim, by)
-    char_set_grappling(by, victim)
+    victim.grappled = by
+    by.grappling = victim
     victim.grap = grap
     by.grap = grap
 
 
 def absorbed_by(victim: Character, by: Character) -> None:
-    from dbat.entities.accessors import char_set_absorbby, char_set_absorbing
 
-    char_set_absorbby(victim, by)
-    char_set_absorbing(by, victim)
+    victim.absorbby = by
+    by.absorbing = victim
 
 
 def empowered(ch: Character, pl: int) -> None:

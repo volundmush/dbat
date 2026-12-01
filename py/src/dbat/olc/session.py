@@ -5,7 +5,6 @@ leaving an editor share."""
 from __future__ import annotations
 
 from dbat.consts import ADMLVL_IMMORT, CON_PLAYING, LOG_BRF, PlayerFlag, act_to
-from dbat.entities.accessors import char_get_olc_zone
 from dbat.entities.character_utils import char_get_name
 from dbat.entities.flags import set_flag
 from dbat.net.messages import act, act_target
@@ -76,7 +75,7 @@ def log_stops_editing(g: GameWorld, d: descriptor_data, zone: zone_vnum | None) 
     """The "OLC: ... stops editing zone ..." line most editors log when the builder leaves them"""
     ch = nn(d.character)
     mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "OLC: {} stops editing zone {:d} allowed zone {:d}", char_get_name(ch),
-           raw_or_none(zone), raw_or_none(char_get_olc_zone(g, ch)))  # fmt: skip
+           raw_or_none(zone), raw_or_none(ch.olc_zone))  # fmt: skip
 
 
 def olc_parse(g: GameWorld, d: descriptor_data, arg: str) -> None:

@@ -34,19 +34,6 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities import Character, Object
-from dbat.entities.accessors import (
-    char_get_aff_abils_dex,
-    char_get_aff_abils_str,
-    char_get_bonuses,
-    char_get_defender,
-    char_get_equipment,
-    char_get_fighting,
-    char_get_limb_condition,
-    char_get_preference,
-    char_get_skill_slots,
-    char_set_limb_condition,
-    obj_get_value,
-)
 from dbat.entities.character_utils import (
     can_grav,
     can_kill,
@@ -282,7 +269,7 @@ def _off_hand_follows(g: GameWorld, ch: Character, vict: Character | None) -> No
     """A second weapon follows up a blow, as often as dual wielding allows"""
     if (
         vict is not None and getCurPL(g, vict) > 1 and axion_dice(g, 0) < char_get_skill(ch, Skill.DUAL_WIELD)
-        and char_get_equipment(ch, WEAR_WIELD1) is not None and char_get_equipment(ch, WEAR_WIELD2) is not None
+        and ch.equipment[WEAR_WIELD1] is not None and ch.equipment[WEAR_WIELD2] is not None
     ):  # fmt: skip
         _off_hand_attack(g, ch)
 
@@ -308,11 +295,11 @@ def _slash_cuts(s: weapon_shot) -> None:
 
 def _pierce_first(s: weapon_shot) -> bool:
     """The main blow may be a backstab, when not yet fighting; or a dagger finds its mark by dexterity"""
-    if s.main and char_get_fighting(s.g, s.ch) is None and backstab(s.g, s.ch, s.vict, s.wlvl, s.dmg):
+    if s.main and s.ch.fighting is None and backstab(s.g, s.ch, s.vict, s.wlvl, s.dmg):
         _off_hand_follows(s.g, s.ch, s.vict)
         pcost(s.g, s.ch, 0, s.stcost)
         return True
-    s.dmg = int(s.dmg + (s.dmg * 0.01) * (char_get_aff_abils_dex(s.ch) * 0.5))
+    s.dmg = int(s.dmg + (s.dmg * 0.01) * (s.ch.aff_abils.dex * 0.5))
     return False
 
 
@@ -334,7 +321,7 @@ WEAPON_STYLES = (
 
 
 def _style_of(weapon: Object) -> weapon_style:
-    damtype = obj_get_value(weapon, VAL_WEAPON_DAMTYPE) + TYPE_HIT
+    damtype = weapon.value[VAL_WEAPON_DAMTYPE] + TYPE_HIT
     return WEAPON_STYLES[STYLE_DAMTYPES.index(damtype) if damtype in STYLE_DAMTYPES else len(STYLE_DAMTYPES)]
 
 
@@ -466,7 +453,7 @@ OFF_SPOTS = (1, 4, 5, 5, 5)
 
 
 def _aim(s: weapon_shot, roll: int) -> None:
-    if char_get_bonuses(s.ch, BONUS_SOFT) and (roll == 1 or (s.main and roll == 3)):
+    if s.ch.bonuses[BONUS_SOFT] and (roll == 1 or (s.main and roll == 3)):
         s.dmg = int(s.dmg * calc_critical(s.g, s.ch, 2))
     s.hitspot = (MAIN_SPOTS if s.main else OFF_SPOTS)[roll - 1]
 
@@ -508,7 +495,7 @@ def _fireshield_burns(g: GameWorld, ch: Character, vict: Character, weapon: Obje
     so)"""
     if getCurPL(g, vict) <= 0 or has_flag(vict, AffFlag.SPIRIT) or not has_flag(vict, AffFlag.FIRESHIELD):
         return
-    if not char_get_bonuses(ch, BONUS_FIREPROOF) and ch.race is not Race.DEMON:
+    if not ch.bonuses[BONUS_FIREPROOF] and ch.race is not Race.DEMON:
         act_triple(g, FIRESHIELD_BURNS, ch, None, vict)
         damdam = char_get_skill(vict, Skill.FIRESHIELD) // 2
         hurt(g, 0, 0, vict, None, weapon, damdam, 0)
@@ -518,7 +505,7 @@ def _fireshield_burns(g: GameWorld, ch: Character, vict: Character, weapon: Obje
 
 def _learn_or_practise(g: GameWorld, ch: Character, skill: Skill, may: bool, learnt: str) -> None:
     """Learns skill (at 10 to 15) if it hasn't it, has a slot for it, and may; or else practises it"""
-    if not char_get_skill(ch, skill) and slot_count(ch) + 1 <= char_get_skill_slots(ch) and may:
+    if not char_get_skill(ch, skill) and slot_count(ch) + 1 <= ch.skill_slots and may:
         char_set_skills_base(ch, skill, rand_number(g, 10, 15))
         send_to_char(g, ch, "{}", learnt)
     else:
@@ -546,10 +533,10 @@ _ARMS = (
 
 def _strain_broken_arm(g: GameWorld, ch: Character) -> None:
     for arm, other, strained, to_char, to_room in _ARMS:
-        if 0 < char_get_limb_condition(ch, arm) < 50 and char_get_limb_condition(ch, other) < 0:
+        if 0 < ch.limb_condition[arm] < 50 and ch.limb_condition[other] < 0:
             send_to_char(g, ch, "{}", strained)
-            char_set_limb_condition(ch, arm, char_get_limb_condition(ch, arm) - rand_number(g, 3, 5))
-            if char_get_limb_condition(ch, arm) < 0:
+            ch.limb_condition[arm] = ch.limb_condition[arm] - rand_number(g, 3, 5)
+            if ch.limb_condition[arm] < 0:
                 act(g, to_char, True, ch, None, None, act_target(act_to.actor))
                 act(g, to_room, True, ch, None, None, act_target(act_to.room))
             return
@@ -572,7 +559,7 @@ MOB_OFF_HAND_SKILL = (
 
 def _off_hand_attack(g: GameWorld, ch: Character) -> None:
     """The off hand's follow-up, at whoever ch is fighting here"""
-    weapon = char_get_equipment(ch, WEAR_WIELD2)
+    weapon = ch.equipment[WEAR_WIELD2]
     if weapon is None:
         return
     stcost = getEffMaxPL(g, ch) // 150 + weapon.weight
@@ -585,7 +572,7 @@ def _off_hand_attack(g: GameWorld, ch: Character) -> None:
         send_to_char(g, ch, "With what arms!?\r\n")
         return
     _strain_broken_arm(g, ch)
-    if char_get_fighting(g, ch) is None or not check_points(g, ch, 0, stcost):
+    if ch.fighting is None or not check_points(g, ch, 0, stcost):
         return
 
     style = _style_of(weapon)
@@ -605,15 +592,15 @@ def _off_hand_attack(g: GameWorld, ch: Character) -> None:
         _, low, high = next(b for b in MOB_OFF_HAND_SKILL if char_get_level(ch) <= b[0])
         skill = rand_number(g, low, high)
     vict = None
-    foe = char_get_fighting(g, ch)
-    if foe is not None and foe.in_room == ch.in_room:
+    foe = ch.fighting  # looked up again: what ran since the check above may have ended the fight
+    if foe is not None and foe.in_room == ch.in_room:  # pyright: ignore[reportUnnecessaryComparison]
         vict = foe
     if style.gun:
         if ch.gold < 1:
             send_to_char(g, ch, "You do not have enough zenni. You need 1 zenni per shot.\r\n")
             return
         ch.gold -= 1
-    handle_cooldown(g, ch, 4 if char_get_preference(ch) != PREFERENCE_H2H else 8)
+    handle_cooldown(g, ch, 4 if ch.preference != PREFERENCE_H2H else 8)
     if vict is None:  # fighting someone elsewhere
         send_to_char(g, ch, "Error! Please report.\r\n")
         return
@@ -651,7 +638,7 @@ def _off_hand_attack(g: GameWorld, ch: Character) -> None:
     _aim(s, roll)
     _weapon_lands(s)
     if not style.gun:
-        _fireshield_burns(g, ch, vict, char_get_equipment(ch, WEAR_WIELD2), True)
+        _fireshield_burns(g, ch, vict, ch.equipment[WEAR_WIELD2], True)
         pcost(g, ch, 0, stcost)
 
 
@@ -665,10 +652,10 @@ def do_attack(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
         stcost = int(stcost * 0.25)
     if playing_song(g, ch):
         return
-    weapon = char_get_equipment(ch, WEAR_WIELD1)
+    weapon = ch.equipment[WEAR_WIELD1]
     in_main = weapon is not None
     if not in_main:
-        weapon = char_get_equipment(ch, WEAR_WIELD2)
+        weapon = ch.equipment[WEAR_WIELD2]
     if weapon is None:
         send_to_char(
             g,
@@ -678,7 +665,7 @@ def do_attack(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
         return
     if not can_grav(g, ch):
         return
-    if not arg and char_get_fighting(g, ch) is None:
+    if not arg and ch.fighting is None:
         send_to_char(g, ch, "Direct it at who?\r\n")
         return
     if ch.race is not Race.ANDROID:
@@ -699,7 +686,7 @@ def do_attack(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
     # quirk: a gun in the off hand alone is free, and does a weapon's damage, not a gun's
     gun = style.gun and in_main
 
-    handle_cooldown(g, ch, 4 if char_get_preference(ch) != PREFERENCE_H2H else 8)
+    handle_cooldown(g, ch, 4 if ch.preference != PREFERENCE_H2H else 8)
     if gun:
         if ch.gold < GUN_COSTS[wlvl]:
             send_to_char(
@@ -720,7 +707,7 @@ def do_attack(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
         if has_flag(obj, ExtraFlag.BROKEN):
             send_to_char(g, ch, "It is broken already!\r\n")
             return
-        dmg = getCurPL(g, ch) // 10000 + char_get_aff_abils_str(ch)
+        dmg = getCurPL(g, ch) // 10000 + ch.aff_abils.str
         act(g, "@WYou attack $p@W as hard as you can!@n", True, ch, obj, None, act_target(act_to.actor))
         act(g, "@C$n@W attacks $p@W extremely hard!@n", True, ch, obj, None, act_target(act_to.room))
         hurt(g, 0, 0, ch, None, obj, dmg, 0)
@@ -729,7 +716,7 @@ def do_attack(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
         return
 
     if handle_defender(g, vict, ch):
-        vict = nn(char_get_defender(g, vict))
+        vict = nn(vict.defender)
     index = check_def(g, vict)
     prob = roll_accuracy(g, ch, skill, False)
     perc = chance_to_hit(g, ch)
@@ -775,16 +762,16 @@ def do_attack(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
         return
 
     if not style.gun:
-        wield1 = char_get_equipment(ch, WEAR_WIELD1)
+        wield1 = ch.equipment[WEAR_WIELD1]
         if wield1 is not None:
             _fireshield_burns(g, ch, vict, wield1, True)
         else:  # quirk: the victim isn't told when an off hand alone is fireproof
-            _fireshield_burns(g, ch, vict, char_get_equipment(ch, WEAR_WIELD2), False)
+            _fireshield_burns(g, ch, vict, ch.equipment[WEAR_WIELD2], False)
         pcost(g, ch, 0, stcost)
         damage_weapon(g, ch, weapon, vict)
     if not char_is_npc(ch) and has_flag(ch, PlayerFlag.THANDW):
         _learn_or_practise(g, ch, Skill.TWOHAND, True, "@GYou learn the very basics of two-handing your weapon!@n\r\n")
-    off = char_get_equipment(ch, WEAR_WIELD2)
+    off = ch.equipment[WEAR_WIELD2]
     if off is not None:
         _learn_or_practise(
             g, ch, Skill.DUAL_WIELD, off.type_flag != ITEM_LIGHT, "@GYou learn the very basics of dual-wielding!@n\r\n"

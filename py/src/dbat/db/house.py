@@ -30,15 +30,6 @@ from dbat.db.players.index import get_id_by_name, get_name_by_id
 from dbat.db.players.object_records import bag_rows, read_object_records, record_kind, write_object_record
 from dbat.dg.dg_lookup import obj_by_id
 from dbat.entities import Character, Object
-from dbat.entities.accessors import (
-    char_get_idnum,
-    char_get_in_room,
-    char_get_invis_level,
-    obj_get_contains,
-    obj_get_in_obj,
-    obj_get_weight,
-    obj_set_weight,
-)
 from dbat.entities.character_utils import char_get_name, send_to_char
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
@@ -96,12 +87,12 @@ def House_save(g: GameWorld, list_: id_list, out: text_writer, location: int) ->
 
     # Oldest first, each after what it contains.
     for obj in reversed(saved):
-        House_save(g, obj_get_contains(obj), out, min(0, location) - 1)
+        House_save(g, obj.contains, out, min(0, location) - 1)
         write_object_record(g, out, obj, location)
-        tmp = obj_get_in_obj(obj)
+        tmp = obj.in_obj
         while tmp is not None:
-            obj_set_weight(tmp, obj_get_weight(tmp) - obj_get_weight(obj))
-            tmp = obj_get_in_obj(tmp)
+            tmp.weight = tmp.weight - obj.weight
+            tmp = tmp.in_obj
 
 
 def House_restore_weight(g: GameWorld, list_: id_list) -> None:
@@ -109,10 +100,10 @@ def House_restore_weight(g: GameWorld, list_: id_list) -> None:
     for id_ in list_.ids():
         obj = obj_by_id(g, id_)
         if obj is not None:
-            House_restore_weight(g, obj_get_contains(obj))
-            outer = obj_get_in_obj(obj)
+            House_restore_weight(g, obj.contains)
+            outer = obj.in_obj
             if outer is not None:
-                obj_set_weight(outer, obj_get_weight(outer) + obj_get_weight(obj))
+                outer.weight = outer.weight + obj.weight
 
 
 def House_crashsave(g: GameWorld, vnum: room_vnum | None) -> None:
@@ -241,7 +232,7 @@ def House_can_enter(g: GameWorld, ch: Character, house: room_vnum | None) -> boo
     if h.mode in (HOUSE_CLAN, HOUSE_UNOWNED):
         return True
     if h.mode == HOUSE_PRIVATE:
-        return char_get_idnum(ch) == h.owner or char_get_idnum(ch) in h.guests[: h.num_of_guests]
+        return ch.idnum == h.owner or ch.idnum in h.guests[: h.num_of_guests]
     return False
 
 
@@ -415,7 +406,7 @@ def _hcontrol_pay_house(g: GameWorld, ch: Character, arg: str) -> None:
     if i is None:
         send_to_char(g, ch, "Unknown house.\r\n")
         return
-    mudlog(g, LOG_NRM, max(ADMLVL_IMMORT, char_get_invis_level(g, ch)), True, "Payment for house {} collected by {}.",
+    mudlog(g, LOG_NRM, max(ADMLVL_IMMORT, ch.invis_level), True, "Payment for house {} collected by {}.",
            arg, char_get_name(ch))  # fmt: skip
     g.house_control[i].last_payment = game_now(g)
     House_save_control(g)
@@ -442,21 +433,21 @@ def do_hcontrol(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
 def do_house(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
-    if not has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.HOUSE):
+    if not has_flag(room_of(g, ch.in_room), RoomFlag.HOUSE):
         send_to_char(g, ch, "You must be in your house to set guests.\r\n")
         return
-    i = find_house(g, char_get_in_room(ch))
+    i = find_house(g, ch.in_room)
     if i is None:
         send_to_char(g, ch, "Um.. this house seems to be screwed up.\r\n")
         return
     house = g.house_control[i]
-    if char_get_idnum(ch) != house.owner:
+    if ch.idnum != house.owner:
         send_to_char(g, ch, "Only the primary owner can set guests.\r\n")
     elif not arg:
         _House_list_guests(g, ch, i, False)
     elif (id_ := get_id_by_name(g, arg)) < 0:
         send_to_char(g, ch, "No such player.\r\n")
-    elif id_ == char_get_idnum(ch):
+    elif id_ == ch.idnum:
         send_to_char(g, ch, "It's your house!\r\n")
     else:
         for j in range(house.num_of_guests):

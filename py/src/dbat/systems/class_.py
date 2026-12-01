@@ -29,38 +29,7 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.accessors import (
-    char_get_ability_trains,
-    char_get_admlevel,
-    char_get_bonuses,
-    char_get_boosts,
-    char_get_class_level,
-    char_get_feat_points,
-    char_get_practice_points,
-    char_get_race_level,
-    char_get_skill_slots,
-    char_set_ability_trains,
-    char_set_absorbs,
-    char_set_armor,
-    char_set_baseki,
-    char_set_basepl,
-    char_set_basest,
-    char_set_boosts,
-    char_set_class_level,
     char_set_conditions,
-    char_set_exp,
-    char_set_feat_points,
-    char_set_gold,
-    char_set_ingestLearned,
-    char_set_level_adj,
-    char_set_lifeperc,
-    char_set_limb_condition,
-    char_set_practice_points,
-    char_set_race_level,
-    char_set_skill_slots,
-    char_set_transclass,
-    getBaseKI,
-    getBasePL,
-    getBaseST,
 )
 from dbat.entities.character_utils import (
     char_get_class_ranks,
@@ -249,10 +218,10 @@ def do_start(g: GameWorld, ch: Character) -> None:
     from dbat.net.output import write_to_output
     from dbat.systems.local_limits import set_title
 
-    char_set_class_level(ch, 1)
-    char_set_race_level(ch, 0)
-    char_set_level_adj(ch, 0)
-    char_set_exp(ch, 1)
+    ch.level = 1
+    ch.race_level = 0
+    ch.level_adj = 0
+    ch.exp = 1
 
     if ch.race is Race.ANDROID:
         for c, v in ((HUNGER, -1), (THIRST, -1), (DRUNK, -1)):
@@ -267,10 +236,10 @@ def do_start(g: GameWorld, ch: Character) -> None:
     for f in (PrefFlag.AUTOEXIT, PrefFlag.HINTS, PrefFlag.NOMUSIC, PrefFlag.DISPHP):
         set_flag(ch, f, True)
     for limb in range(4):
-        char_set_limb_condition(ch, limb, 100)
+        ch.limb_condition[limb] = 100
     set_flag(ch, PlayerFlag.HEAD, True)
 
-    char_set_skill_slots(ch, 30)
+    ch.skill_slots = 30
     slots: dict[Race, int] = {
         Race.HUMAN: 1,
         Race.SAIYAN: -1,
@@ -280,23 +249,23 @@ def do_start(g: GameWorld, ch: Character) -> None:
         Race.KAI: 4,
     }
     if ch.race in slots:
-        char_set_skill_slots(ch, char_get_skill_slots(ch) + slots[ch.race])
+        ch.skill_slots = ch.skill_slots + slots[ch.race]
     if ch.sensei is Sensei.TSUNA or ch.sensei is Sensei.KABITO or ch.sensei is Sensei.NAIL:
-        char_set_skill_slots(ch, char_get_skill_slots(ch) + 5)
-    if char_get_bonuses(ch, BONUS_GMEMORY):
-        char_set_skill_slots(ch, char_get_skill_slots(ch) + 2)
-    if char_get_bonuses(ch, BONUS_BMEMORY):
-        char_set_skill_slots(ch, char_get_skill_slots(ch) - 5)
+        ch.skill_slots = ch.skill_slots + 5
+    if ch.bonuses[BONUS_GMEMORY]:
+        ch.skill_slots = ch.skill_slots + 2
+    if ch.bonuses[BONUS_BMEMORY]:
+        ch.skill_slots = ch.skill_slots - 5
 
     if ch.race == Race.SAIYAN or (ch.race == Race.HALFBREED and char_get_racial_pref(ch) != 1):
         set_flag(ch, PlayerFlag.STAIL, True)
     if ch.race in (Race.ICER, Race.BIO):
         set_flag(ch, PlayerFlag.TAIL, True)
     if ch.race == Race.MAJIN:
-        char_set_absorbs(ch, 0)
-        char_set_ingestLearned(ch, 0)
+        ch.absorbs = 0
+        ch.ingestLearned = 0
     if ch.race == Race.BIO:
-        char_set_absorbs(ch, 3)
+        ch.absorbs = 3
     for f in (PrefFlag.VIEWORDER, PrefFlag.DISPMOVE, PrefFlag.DISPKI, PrefFlag.DISPEXP, PrefFlag.DISPTNL):
         set_flag(ch, f, True)
 
@@ -328,13 +297,13 @@ def do_start(g: GameWorld, ch: Character) -> None:
     if ch.alignment <= -51:
         set_title(g, ch, "The Villain")
     if ch.gold <= 0:
-        char_set_gold(ch, dice(g, 3, 6) * 10)
+        ch.gold = dice(g, 3, 6) * 10
 
     if ch.race == Race.ANDROID:  # (every race speaks the common tongue)
         set_flag(ch, AffFlag.INFRAVISION, True)
     # (the C++ also set "skill" SKILL_LANG_COMMON, 141, to 1: below the skills' numbers, so it was never kept)
     char_set_speaking(ch, SKILL_LANG_COMMON)
-    char_set_lifeperc(ch, 75)
+    ch.lifeperc = 75
 
     # assign starting items etc...
     obj_to_char(g, read_object(g, obj_vnum(17)), ch)
@@ -355,9 +324,9 @@ def do_start(g: GameWorld, ch: Character) -> None:
     send_to_imm(g, str_format("New character created, {}, by user, {}.", char_get_name(ch), char_get_user(ch)))
     advance_level(g, ch, ch.sensei)
 
-    char_set_basepl(ch, max(getBasePL(ch), 100))
-    char_set_baseki(ch, max(getBaseKI(ch), 100))
-    char_set_basest(ch, max(getBaseST(ch), 100))
+    ch.basepl = max(ch.basepl, 100)
+    ch.baseki = max(ch.baseki, 100)
+    ch.basest = max(ch.basest, 100)
 
     if ch.race is Race.ANDROID and has_flag(ch, PlayerFlag.SENSEM):
         char_set_skills_base(ch, Skill.SENSE, 100)
@@ -369,7 +338,7 @@ def do_start(g: GameWorld, ch: Character) -> None:
     for name in ("str", "con", "intel", "cha", "dex", "wis"):
         setattr(r, name, max(8, min(getattr(r, name), 20)))
 
-    char_set_transclass(ch, rand_number(g, 1, 3))
+    ch.transclass = rand_number(g, 1, 3)
 
     if g.config_info.operation.siteok_everyone:
         set_flag(ch, PlayerFlag.SITEOK, True)
@@ -425,14 +394,14 @@ def _gain_stat(g: GameWorld, ch: Character, first: str, first_bonus: int, first_
     raised = False
     while not raised:
         if getattr(r, first) < 100 and rand_number(g, 1, 2) == 2 and stat_fail != 1:
-            if getattr(r, first) < 45 or char_get_bonuses(ch, first_bonus) <= 0:
+            if getattr(r, first) < 45 or ch.bonuses[first_bonus] <= 0:
                 setattr(r, first, getattr(r, first) + 1)
                 send_to_char(g, ch, first_msg)
                 raised = True
             else:
                 stat_fail += 1
         elif getattr(r, second) < 100 and not raised and stat_fail < 2:
-            if getattr(r, second) < 45 or char_get_bonuses(ch, BONUS_SLOW) > 0:
+            if getattr(r, second) < 45 or ch.bonuses[BONUS_SLOW] > 0:
                 setattr(r, second, getattr(r, second) + 1)
                 send_to_char(g, ch, second_msg)
                 raised = True
@@ -456,8 +425,8 @@ def advance_level(g: GameWorld, ch: Character, whichclass: Sensei) -> None:
         whichclass = ch.sensei
     char_get_class_ranks(ch, whichclass)  # (its switch does nothing)
 
-    if char_get_class_level(ch) == 1 and char_get_race_level(ch) < 2:  # Filled in below
-        char_set_race_level(ch, 0)
+    if ch.level == 1 and ch.race_level < 2:  # Filled in below
+        ch.race_level = 0
 
     level = char_get_level(ch)
     if level >= 1:
@@ -485,11 +454,11 @@ def advance_level(g: GameWorld, ch: Character, whichclass: Sensei) -> None:
             prac_reward += prac_reward * 0.5
 
         if ch.race is not Race.HUMAN:
-            add_hp = int((getBasePL(ch) * 0.01) * pl_percent)
+            add_hp = int((ch.basepl * 0.01) * pl_percent)
         else:
-            add_hp = int(((getBasePL(ch) * 0.01) * pl_percent) * 0.8)
-        add_mana = int((getBaseKI(ch) * 0.01) * ki_percent)
-        add_move = int((getBaseST(ch) * 0.01) * st_percent)
+            add_hp = int(((ch.basepl * 0.01) * pl_percent) * 0.8)
+        add_mana = int((ch.baseki * 0.01) * ki_percent)
+        add_move = int((ch.basest * 0.01) * st_percent)
         add_prac = int(prac_reward + ch.aff_abils.intel)
     add_hp = _soften(g, add_hp)
     add_move = _soften(g, add_move)
@@ -508,9 +477,9 @@ def advance_level(g: GameWorld, ch: Character, whichclass: Sensei) -> None:
     ability_mod_value(ch.aff_abils.con)  # (worked out, and not used)
     if level <= 1:
         gainBasePL(ch, rand_number(g, 1, 20), False)
-        char_set_basepl(ch, max(getBasePL(ch), 250))
-        char_set_baseki(ch, max(getBaseKI(ch), 250))
-        char_set_basest(ch, max(getBaseST(ch), 250))
+        ch.basepl = max(ch.basepl, 250)
+        ch.baseki = max(ch.baseki, 250)
+        ch.basest = max(ch.basest, 250)
         add_prac = 5
         if has_flag(ch, PlayerFlag.SKILLP):
             set_flag(ch, PlayerFlag.SKILLP, False)
@@ -519,7 +488,7 @@ def advance_level(g: GameWorld, ch: Character, whichclass: Sensei) -> None:
             add_prac *= 2
 
     if rand_number(g, 1, 8) == 2:
-        char_set_ability_trains(g, ch, char_get_ability_trains(g, ch) + 1)
+        ch.ability_trains = ch.ability_trains + 1
     if rand_number(g, 1, 4) == 4:
         send_to_char(g, ch, "@D[@mPractice Session Bonus!@D]@n\r\n")
         add_prac += rand_number(g, 4, 12)
@@ -531,14 +500,14 @@ def advance_level(g: GameWorld, ch: Character, whichclass: Sensei) -> None:
                 add_mana = int(add_mana * times)
                 add_move = int(add_move * times)
                 break
-    char_set_practice_points(g, ch, char_get_practice_points(g, ch) + add_prac)
+    ch.practice_points = ch.practice_points + add_prac
     gainBasePL(ch, add_hp, True)
     gainBaseKI(ch, add_mana, True)
     gainBaseST(ch, add_move, True)
     add_hp, add_mana, add_move = add_hp, add_mana, add_move  # (through an int)
     # epic and class feat points no longer exist; epic characters gained only those
-    if char_get_class_level(ch) < LVL_EPICSTART:
-        char_set_feat_points(g, ch, char_get_feat_points(g, ch) + add_gen_feats)
+    if ch.level < LVL_EPICSTART:
+        ch.feat_points = ch.feat_points + add_gen_feats
 
     if ch.admlevel >= ADMLVL_IMMORT:
         for i in range(3):
@@ -552,11 +521,11 @@ def advance_level(g: GameWorld, ch: Character, whichclass: Sensei) -> None:
         add_commas(add_mana),
         add_commas(add_prac),
     )
-    if char_get_bonuses(ch, BONUS_GMEMORY) and level in (20, 40, 60, 80, 100):
-        char_set_skill_slots(ch, char_get_skill_slots(ch) + 1)
+    if ch.bonuses[BONUS_GMEMORY] and level in (20, 40, 60, 80, 100):
+        ch.skill_slots = ch.skill_slots + 1
         send_to_char(g, ch, "@CYou feel like you could remember a new skill!@n\r\n")
     if ch.race is Race.NAMEK and rand_number(g, 1, 100) <= 5:
-        char_set_skill_slots(ch, char_get_skill_slots(ch) + 1)
+        ch.skill_slots = ch.skill_slots + 1
         send_to_char(g, ch, "@CYou feel as though you could learn another skill.@n\r\n")
     if ch.race is Race.ICER and rand_number(g, 1, 100) <= 25:
         from dbat.systems.races import bring_to_cap
@@ -604,10 +573,10 @@ def advance_level(g: GameWorld, ch: Character, whichclass: Sensei) -> None:
 
     if char_get_skill(ch, Skill.POTENTIAL_RELEASE) and rand_number(g, 1, 4) == 4:
         send_to_char(g, ch, "You can now perform another Potential Release.\r\n")
-        char_set_boosts(ch, char_get_boosts(ch) + 1)
+        ch.boosts = ch.boosts + 1
     if ch.race is Race.MAJIN and level in (25, 50, 75, 100):
         send_to_char(g, ch, "You can now perform another Majinization.\r\n")
-        char_set_boosts(ch, char_get_boosts(ch) + 1)
+        ch.boosts = ch.boosts + 1
 
     if level in _DECADES:
         r = ch.real_abils
@@ -617,12 +586,12 @@ def advance_level(g: GameWorld, ch: Character, whichclass: Sensei) -> None:
                                  (BONUS_AGILE, "dex", "@GYour body has grown more agile!@n\r\n"),
                                  (BONUS_QUICK, "cha", "@GYou feel like your speed has improved!@n\r\n"),
                                  (BONUS_STURDY, "con", "@GYour body feels tougher now!@n\r\n")):  # fmt: skip
-            if char_get_bonuses(ch, bonus) > 0:
+            if ch.bonuses[bonus] > 0:
                 setattr(r, name, getattr(r, name) + 2)
                 send_to_char(g, ch, msg)
 
     if level == 1:
-        char_set_armor(ch, 0)
+        ch.armor = 0
     if level == 2:
         g.ERAPLAYERS += 1
     _snoop_check(ch)
@@ -634,10 +603,10 @@ def _snoop_check(ch: Character) -> None:
     d = ch.desc
     if d is None:
         return
-    if d.snooping is not None and char_get_admlevel(nn(d.snooping.character)) >= char_get_admlevel(ch):
+    if d.snooping is not None and nn(d.snooping.character).admlevel >= ch.admlevel:
         d.snooping.snoop_by = None
         d.snooping = None
-    if d.snoop_by is not None and char_get_admlevel(ch) >= char_get_admlevel(nn(d.snoop_by.character)):
+    if d.snoop_by is not None and ch.admlevel >= nn(d.snoop_by.character).admlevel:
         d.snoop_by.snooping = None
         d.snoop_by = None
 

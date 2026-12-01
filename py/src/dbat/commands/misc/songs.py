@@ -25,17 +25,6 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities import Character
-from dbat.entities.accessors import (
-    char_get_barrier,
-    char_get_in_room,
-    char_get_limb_condition,
-    char_get_master,
-    char_get_powerattack,
-    char_set_barrier,
-    char_set_limb_condition,
-    char_set_powerattack,
-    char_set_wait,
-)
 from dbat.entities.character_utils import (
     assign_affect,
     char_get_skill,
@@ -69,11 +58,7 @@ def grouped_with(g: GameWorld, ch: Character, vict: Character) -> bool:
     """Whether ch and vict are in a group together."""
     if not has_flag(ch, AffFlag.GROUP) or not has_flag(vict, AffFlag.GROUP):
         return False
-    return (
-        ch is char_get_master(g, vict)
-        or char_get_master(g, ch) is vict
-        or char_get_master(g, ch) is char_get_master(g, vict)
-    )
+    return ch is vict.master or ch.master is vict or ch.master is vict.master
 
 
 _OUT_OF_KI = "You no longer have the ki necessary to play your song.\r\n"
@@ -131,7 +116,7 @@ def _out_of_ki(g: GameWorld, ch: Character) -> bool:
         return False
     send_to_char(g, ch, _OUT_OF_KI)
     act(g, _STOPS, True, ch, None, None, act_target(act_to.room))
-    char_set_powerattack(ch, 0)
+    ch.powerattack = 0
     return True
 
 
@@ -169,12 +154,12 @@ def _play_safety(g: GameWorld, ch: Character, vict: Character, skill: int) -> No
     incCurHealth(g, vict, restore, True)
     incCurST(g, vict, int(restore * 0.5), True)
     for checked, mended, healed in _LIMBS:
-        if char_get_limb_condition(vict, checked) >= 100:
+        if vict.limb_condition[checked] >= 100:
             continue
-        char_set_limb_condition(vict, mended, int(char_get_limb_condition(vict, mended) + (1 + (skill * 0.1))))
-        if char_get_limb_condition(vict, mended) > 100:
+        vict.limb_condition[mended] = int(vict.limb_condition[mended] + (1 + (skill * 0.1)))
+        if vict.limb_condition[mended] > 100:
             send_to_char(g, vict, healed)
-            char_set_limb_condition(vict, mended, 100)
+            vict.limb_condition[mended] = 100
     if vict is not ch:
         act(
             g,
@@ -205,7 +190,7 @@ def _play_shadow_stitch(g: GameWorld, ch: Character, vict: Character, skill: int
     )
     decCurKI(g, ch, getPercentOfMaxKI(g, ch, 0.001) + skill, 0)
     if not char_is_npc(vict):
-        char_set_wait(vict, PULSE_2SEC)
+        vict.wait = PULSE_2SEC
     else:
         assign_affect(g, vict, AffFlag.SHADOW_STITCH, Skill.MYSTIC_MUSIC, -1, 0, 0, 0, 0, 0, -2)
 
@@ -249,9 +234,9 @@ def _play_shielding(g: GameWorld, ch: Character, vict: Character, skill: int) ->
         vict,
         act_target(act_to.notvict),
     )
-    char_set_barrier(vict, int(char_get_barrier(vict) + (((getMaxKI(g, ch) * 0.005) * (skill * 0.25)) + skill)))
-    if char_get_barrier(vict) >= getMaxKI(g, vict) * 0.75:
-        char_set_barrier(vict, int(getMaxKI(g, vict) * 0.75))
+    vict.barrier = int(vict.barrier + (((getMaxKI(g, ch) * 0.005) * (skill * 0.25)) + skill))
+    if vict.barrier >= getMaxKI(g, vict) * 0.75:
+        vict.barrier = int(getMaxKI(g, vict) * 0.75)
     if not has_flag(vict, AffFlag.SANCTUARY):
         set_flag(vict, AffFlag.SANCTUARY, True)
     decCurKI(g, ch, getPercentOfMaxKI(g, ch, 0.02) + skill, 0)
@@ -278,12 +263,12 @@ def _resolve_song(g: GameWorld, ch: Character) -> None:
     """One verse of ch's song, played to everyone in the room"""
     diceroll = axion_dice(g, 0)
     skill = char_get_skill(ch, Skill.MYSTIC_MUSIC)
-    song = char_get_powerattack(ch)
+    song = ch.powerattack
 
     if _held_instrument(g, ch) is None:
         send_to_char(g, ch, "You do not have an instrument.\r\n")
         act(g, _STOPS, True, ch, None, None, act_target(act_to.room))
-        char_set_powerattack(ch, 0)
+        ch.powerattack = 0
         return
 
     if skill <= diceroll:
@@ -318,7 +303,7 @@ def _resolve_song(g: GameWorld, ch: Character) -> None:
     )
 
     teleport = _destination_of(song)
-    for vict in room_people(g, char_get_in_room(ch)):
+    for vict in room_people(g, ch.in_room):
         if song == SONG_SAFETY:
             if vict is ch or grouped_with(g, ch, vict):
                 _play_safety(g, ch, vict, skill)
@@ -326,7 +311,7 @@ def _resolve_song(g: GameWorld, ch: Character) -> None:
                 return
         elif song == SONG_SHADOW_STITCH:
             # quirk: only allies who have leaders are spared, so a leader's own music stitches them
-            if char_get_master(g, ch) and char_get_master(g, vict) and grouped_with(g, ch, vict):
+            if ch.master and vict.master and grouped_with(g, ch, vict):
                 continue
             if skill > diceroll + 10:
                 _play_shadow_stitch(g, ch, vict, skill)
@@ -345,7 +330,7 @@ def _resolve_song(g: GameWorld, ch: Character) -> None:
         return
     char_from_room(g, ch)
     char_to_room(g, ch, room_vnum(teleport.room))
-    char_set_powerattack(ch, 0)
+    ch.powerattack = 0
     act(
         g,
         str_format(
@@ -391,7 +376,7 @@ _TUNES = (
 def handle_songs(g: GameWorld) -> None:
     """A verse of every song being played (the heartbeat's)."""
     for d in each_desc(g):
-        if desc_is_playing(d) and d.character is not None and char_get_powerattack(d.character) > 0:
+        if desc_is_playing(d) and d.character is not None and d.character.powerattack > 0:
             _resolve_song(g, d.character)
 
 
@@ -406,10 +391,10 @@ def do_song(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
         send_to_char(g, ch, "You do not have an instrument.\r\n")
         return
 
-    if char_get_powerattack(ch):
+    if ch.powerattack:
         act(g, "@cYou stop playing your ocarina.@n", True, ch, None, None, act_target(act_to.actor))
         act(g, "@c$n stops playing their ocarina.@n", True, ch, None, None, act_target(act_to.room))
-        char_set_powerattack(ch, 0)
+        ch.powerattack = 0
         return
 
     skill = char_get_skill(ch, Skill.MYSTIC_MUSIC)
@@ -460,9 +445,9 @@ def do_song(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
                 g, ch, "Syntax: song teleport (earth | vegeta | namek | aether | konack | kanassa | arlia | frigid)\r\n"
             )
             return
-        char_set_powerattack(ch, to.song)
+        ch.powerattack = to.song
     act(g, t.to_char, True, ch, None, None, act_target(act_to.actor))
     act(g, t.to_room, True, ch, None, None, act_target(act_to.room))
     if t.song:
-        char_set_powerattack(ch, t.song)
+        ch.powerattack = t.song
     decCurKI(g, ch, cost, 0)

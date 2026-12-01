@@ -245,14 +245,13 @@ def _player_in_game(g: GameWorld, name: str) -> bool:
 def _equip_bot(g: GameWorld, ch: Character, kit: int) -> None:
     """A low-level character fails most commands at the first check, so give them the means to get further."""
     from dbat.consts import SKILL_TABLE_SIZE, AffFlag, PrefFlag
-    from dbat.entities.accessors import char_set_class_level, char_set_gold
     from dbat.entities.character_utils import char_set_skills_base, restore
     from dbat.entities.objects import read_object
     from dbat.entities.relocate import char_from_room, char_to_room, obj_to_char
 
     state = [kit]
-    char_set_class_level(ch, 1 + _roll(state, 100))
-    char_set_gold(ch, 100000)
+    ch.level = 1 + _roll(state, 100)
+    ch.gold = 100000
     ch.basepl = 1000000
     ch.baseki = 1000000
     ch.basest = 1000000
@@ -414,7 +413,6 @@ def _restart(g: GameWorld, before: dict[str, bytes], out: list[str]) -> None:
     given new unique ids the first time, so then only whether each is still there is noted; then the game is stopped
     and booted again, and each object file must come out as it went in."""
     from dbat.db.players.pfile import load_char, save_char
-    from dbat.entities.accessors import char_set_pfilepos
     from dbat.entities.characters import clear_char
     from dbat.entities.extract import free_char
     from dbat.structs import player_special_data
@@ -447,7 +445,7 @@ def _restart(g: GameWorld, before: dict[str, bytes], out: list[str]) -> None:
         pc.player_specials = player_special_data()
         position = load_char(g, g.player_table[i].name, pc)
         if position >= 0:
-            char_set_pfilepos(pc, position)  # save_char() skips characters without one
+            pc.pfilepos = position  # save_char() skips characters without one
             save_char(g, pc)
         free_char(g, pc)
     _save_zones(g)

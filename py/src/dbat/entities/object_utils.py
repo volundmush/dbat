@@ -21,15 +21,6 @@ from dbat.consts import (
     WearFlag,
 )
 from dbat.entities import Object, ObjectTemplate
-from dbat.entities.accessors import (
-    obj_get_in_room,
-    obj_get_type_flag,
-    obj_get_value,
-    obj_set_cost,
-    obj_set_type_flag,
-    obj_set_value,
-    obj_set_weight,
-)
 from dbat.entities.flags import set_flag
 from dbat.structs import GameWorld, extra_descr_data, obj_spellbook_spell, obj_vnum
 from dbat.util.asserts import nn
@@ -214,14 +205,14 @@ def create_money(g: GameWorld, amount: int) -> Object | None:
             descr.description = "There are is LOT of zenni."
 
     obj.ex_description = [descr]
-    obj_set_type_flag(obj, ITEM_MONEY)
-    obj_set_value(obj, 7, MATERIAL_GOLD)
-    obj_set_value(obj, VAL_ALL_MAXHEALTH, 100)
-    obj_set_value(obj, VAL_ALL_HEALTH, 100)
+    obj.type_flag = ITEM_MONEY
+    obj.value[(7)] = MATERIAL_GOLD
+    obj.value[VAL_ALL_MAXHEALTH] = 100
+    obj.value[VAL_ALL_HEALTH] = 100
     obj.wear_flags = WearFlag(0)
     set_flag(obj, WearFlag.TAKE, True)
-    obj_set_value(obj, VAL_MONEY_SIZE, amount)
-    obj_set_cost(obj, amount)
+    obj.value[VAL_MONEY_SIZE] = amount
+    obj.cost = amount
     obj.item_number = None
     return obj
 
@@ -229,12 +220,12 @@ def create_money(g: GameWorld, amount: int) -> Object | None:
 def is_better(obj: Object, obj2: Object) -> bool:
     """Whether obj is better armour (by its AC) or a better weapon (by its dice) than obj2."""
     value1 = value2 = 0
-    if obj_get_type_flag(obj) == ITEM_ARMOR:
-        value1 = obj_get_value(obj, VAL_ARMOR_APPLYAC)
-        value2 = obj_get_value(obj2, VAL_ARMOR_APPLYAC)
-    elif obj_get_type_flag(obj) == ITEM_WEAPON:
-        value1 = (1 + obj_get_value(obj, VAL_WEAPON_DAMSIZE)) * obj_get_value(obj, VAL_WEAPON_DAMDICE)
-        value2 = (1 + obj_get_value(obj2, VAL_WEAPON_DAMSIZE)) * obj_get_value(obj2, VAL_WEAPON_DAMDICE)
+    if obj.type_flag == ITEM_ARMOR:
+        value1 = obj.value[VAL_ARMOR_APPLYAC]
+        value2 = obj2.value[VAL_ARMOR_APPLYAC]
+    elif obj.type_flag == ITEM_WEAPON:
+        value1 = (1 + obj.value[VAL_WEAPON_DAMSIZE]) * obj.value[VAL_WEAPON_DAMDICE]
+        value2 = (1 + obj2.value[VAL_WEAPON_DAMSIZE]) * obj2.value[VAL_WEAPON_DAMDICE]
     return value1 > value2
 
 
@@ -266,8 +257,8 @@ def broken_update(g: GameWorld) -> None:
             continue
         if rand_number(g, 1, 2) == 2:
             continue
-        health = obj_get_value(k, VAL_ALL_HEALTH)  # Indicated the health of the object in question
-        here = obj_get_in_room(k)
+        health = k.value[VAL_ALL_HEALTH]  # Indicated the health of the object in question
+        here = k.in_room
 
         if obj_get_vnum(g, k) == obj_vnum(11):  # Gravity Generator
             grav_roll = rand_number(g, 0, 13)
@@ -280,7 +271,7 @@ def broken_update(g: GameWorld) -> None:
                 grav_change = True
             if grav_change and here is not None:
                 room_set_gravity(g, here, _RAND_GRAVITY[grav_roll])
-                obj_set_weight(k, _RAND_GRAVITY[grav_roll])
+                k.weight = _RAND_GRAVITY[grav_roll]
                 send_to_room(g, here, "@RThe gravity generator malfunctions! The gravity level has changed!@n\r\n")
 
         if obj_get_vnum(g, k) == obj_vnum(3034) and here is not None:  # ATM

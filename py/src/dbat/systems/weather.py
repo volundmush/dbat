@@ -27,14 +27,6 @@ from dbat.consts import (
 )
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character
-from dbat.entities.accessors import (
-    obj_get_carried_by,
-    obj_get_in_obj,
-    obj_get_in_room,
-    obj_get_short_description,
-    obj_get_value,
-    obj_set_value,
-)
 from dbat.entities.character_utils import (
     MOON_TIMECHECK,
     assign_affect,
@@ -145,32 +137,30 @@ def star_phase(g: GameWorld, ch: Character | None, type_: int) -> None:
 def _grow_plants(g: GameWorld) -> None:
     """Plants in gardens dry out, wither, or grow."""
     for k in each_obj(g):
-        where = obj_get_in_room(k)
+        where = k.in_room
         if where is None:
             continue
-        if obj_get_carried_by(k) is not None or obj_get_in_obj(k) is not None:
+        if k.carried_by is not None or k.in_obj is not None:
             continue
         if not (has_flag(room_of(g, where), RoomFlag.GARDEN1) or has_flag(room_of(g, where), RoomFlag.GARDEN2)):
             continue
-        if -10 < obj_get_value(k, VAL_WATERLEVEL) < 0:
-            obj_set_value(k, VAL_WATERLEVEL, obj_get_value(k, VAL_WATERLEVEL) - 1)
-            if obj_get_value(k, VAL_WATERLEVEL) > -10:
-                send_to_room(g, where, str_format("{}@y withers a bit.\r\n", obj_get_short_description(k)))
+        if -10 < k.value[VAL_WATERLEVEL] < 0:
+            k.value[VAL_WATERLEVEL] = k.value[VAL_WATERLEVEL] - 1
+            if k.value[VAL_WATERLEVEL] > -10:
+                send_to_room(g, where, str_format("{}@y withers a bit.\r\n", k.short_description))
             else:
                 send_to_room(
-                    g, where, str_format("{}@y has withered to a dried up dead husk.\r\n", obj_get_short_description(k))
+                    g, where, str_format("{}@y has withered to a dried up dead husk.\r\n", k.short_description)
                 )
-        elif obj_get_value(k, VAL_WATERLEVEL) >= 0:
-            obj_set_value(k, VAL_WATERLEVEL, obj_get_value(k, VAL_WATERLEVEL) - 1)
-            if obj_get_value(k, VAL_GROWTH) < obj_get_value(k, VAL_MATGOAL) and obj_get_value(
-                k, VAL_MATURITY
-            ) < obj_get_value(k, VAL_MAXMATURE):
-                obj_set_value(k, VAL_GROWTH, obj_get_value(k, VAL_GROWTH) + 1)
-                if obj_get_value(k, VAL_GROWTH) >= obj_get_value(k, VAL_MATGOAL):
-                    obj_set_value(k, VAL_GROWTH, 0)
-                    obj_set_value(k, VAL_MATURITY, obj_get_value(k, VAL_MATURITY) + 1)
-                if obj_get_value(k, VAL_MATURITY) >= obj_get_value(k, VAL_MAXMATURE):
-                    send_to_room(g, where, str_format("{}@G is now fully grown!@n\r\n", obj_get_short_description(k)))
+        elif k.value[VAL_WATERLEVEL] >= 0:
+            k.value[VAL_WATERLEVEL] = k.value[VAL_WATERLEVEL] - 1
+            if k.value[VAL_GROWTH] < k.value[VAL_MATGOAL] and k.value[VAL_MATURITY] < k.value[VAL_MAXMATURE]:
+                k.value[VAL_GROWTH] = k.value[VAL_GROWTH] + 1
+                if k.value[VAL_GROWTH] >= k.value[VAL_MATGOAL]:
+                    k.value[VAL_GROWTH] = 0
+                    k.value[VAL_MATURITY] = k.value[VAL_MATURITY] + 1
+                if k.value[VAL_MATURITY] >= k.value[VAL_MAXMATURE]:
+                    send_to_room(g, where, str_format("{}@G is now fully grown!@n\r\n", k.short_description))
 
 
 def weather_and_time(g: GameWorld, mode: bool) -> None:

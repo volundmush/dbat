@@ -25,16 +25,6 @@ from dbat.consts import (
 )
 from dbat.dg.dg_wizcmd import trig_type_names
 from dbat.entities import Character, Zone, room_utils
-from dbat.entities.accessors import (
-    char_get_class_level,
-    char_get_in_room,
-    char_get_level_adj,
-    char_get_race_level,
-    char_get_sdesc,
-    room_get_zone,
-    shop_get_vnum,
-    shop_rooms,
-)
 from dbat.entities.character_utils import char_sensei_name, char_true_race_name, find_zone, mob_proto_of, send_to_char
 from dbat.entities.objects import obj_proto_of
 from dbat.entities.room_utils import room_get_dir_option, room_of
@@ -60,7 +50,7 @@ def print_zone(g: GameWorld, ch: Character, vnum: zone_vnum) -> None:
 
     bottom, top = zone.bot, zone.top
     in_zone = vnum_range(bottom, top)
-    rooms = sum(1 for _, room in g.rooms.visit() if room_get_zone(room) is zone)
+    rooms = sum(1 for _, room in g.rooms.visit() if room.zone is zone)
     mobiles = sum(1 for v in g.mob_prototypes.vnums() if in_zone.holds(v))
     objects = sum(1 for v in g.object_prototypes.vnums() if in_zone.holds(v))
     triggers = sum(1 for trig in g.trig_index.all() if in_zone.holds(trig.vnum))
@@ -105,7 +95,7 @@ def do_oasis_list(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: 
 
     range_ = _listing()
     if not smin or smin[0] == ".":
-        range_.zone = room_utils.room_get_zone(g, char_get_in_room(ch))
+        range_.zone = room_utils.room_get_zone(g, ch.in_room)
     elif not smax:
         range_.zone = find_zone(g, zone_vnum(parse_int(smin)))
         if range_.zone is None:
@@ -143,7 +133,7 @@ def do_oasis_links(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd:
     arg, _ = take_arg(argument)
 
     if arg == "." or not arg:
-        zrnum = room_utils.room_get_zone(g, char_get_in_room(ch))
+        zrnum = room_utils.room_get_zone(g, ch.in_room)
         zvnum = nn(zrnum).number
     else:
         zvnum = zone_vnum(parse_int(arg))
@@ -209,9 +199,9 @@ def _list_mobiles(g: GameWorld, ch: Character, range_: _listing) -> None:
         mob = nn(mob_proto_of(g, i))
         counter += 1
         send_to_char(g, ch, "@g{:>4d}@n) [@g{:<5d}@n] @[3]{} @C{:<9} @c{:<9} @y[{:>4d}]@n {}\r\n", counter, i,
-                     printf_width(char_get_sdesc(mob), count_color_chars(char_get_sdesc(mob)) + 30, True),
+                     printf_width(mob.short_descr, count_color_chars(mob.short_descr) + 30, True),
                      char_true_race_name(mob), char_sensei_name(mob),
-                     char_get_class_level(mob) + char_get_level_adj(mob) + char_get_race_level(mob),
+                     mob.level + mob.level_adj + mob.race_level,
                      " [TRIG]" if mob.proto_script else "")  # fmt: skip
     if counter == 0:
         send_to_char(g, ch, "None found.\r\n")
@@ -242,11 +232,11 @@ def _list_shops(g: GameWorld, ch: Character, range_: _listing) -> None:
     send_to_char(g, ch, "Index VNum    Shop Room(s)\r\n----- ------- ---------------------------------------------\r\n")
     counter = 0
     for shop in g.shops.all():
-        if not range_.holds(shop_get_vnum(shop)):
+        if not range_.holds(shop.vnum):
             continue
         counter += 1
-        send_to_char(g, ch, "@g{:>4d}@n) [@g{:<5d}@n]", counter, shop_get_vnum(shop))
-        rooms = shop_rooms(shop)
+        send_to_char(g, ch, "@g{:>4d}@n) [@g{:<5d}@n]", counter, shop.vnum)
+        rooms = shop.in_room
         for j, r in enumerate(rooms):  # eight to a line
             send_to_char(g, ch, "{}@c[@y{:d}@c]@n", "\r\n              " if j > 0 and j % 8 == 0 else " ", r)
         if not rooms:

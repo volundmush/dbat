@@ -46,13 +46,6 @@ from dbat.consts import (
 from dbat.db.world.zones import save_zone
 from dbat.dg.dg_scripts import find_trigger
 from dbat.entities import Character, Zone
-from dbat.entities.accessors import (
-    char_get_admlevel,
-    char_get_desc,
-    char_get_invis_level,
-    char_get_olc_zone,
-    char_get_sdesc,
-)
 from dbat.entities.character_utils import char_get_name, mob_proto_of, send_to_char
 from dbat.entities.flags import toggle_flag
 from dbat.entities.objects import obj_proto_of
@@ -243,7 +236,7 @@ def _describe(g: GameWorld, d: descriptor_data, c: reset_com) -> None:
         return nn(obj_proto_of(g, obj_vnum(n))).vnum
 
     if k == "M":
-        text = str_format("{}Load {}@y [@c{:d}@y], Max : {:d}, MaxR {:d}, Chance {:d}", then, char_get_sdesc(nn(mob_proto_of(g, mob_vnum(c.arg1)))),
+        text = str_format("{}Load {}@y [@c{:d}@y], Max : {:d}, MaxR {:d}, Chance {:d}", then, nn(mob_proto_of(g, mob_vnum(c.arg1))).short_descr,
                           nn(mob_proto_of(g, mob_vnum(c.arg1))).vnum, c.arg2, c.arg4, c.arg5)  # fmt: skip
     elif k == "G":
         text = str_format(
@@ -566,13 +559,13 @@ class zone_editor(olc_session):
             write_to_output(g, d, "Enter new zone name : ")
             self.asking = _ZONE_NAME
         elif key == "1":  # We do not want to allow baby builders to tweak this.
-            if char_get_admlevel(ch) <= ADMLVL_BUILDER:
+            if ch.admlevel <= ADMLVL_BUILDER:
                 write_to_output(g, d, "Access Denied.\r\n")
             else:
                 write_to_output(g, d, "Enter new builders list : ")
                 self.asking = _ZONE_BUILDERS
         elif key in ("b", "t"):
-            if char_get_admlevel(ch) < ADMLVL_IMPL:
+            if ch.admlevel < ADMLVL_IMPL:
                 self.menu(g, d)
             elif key == "b":
                 write_to_output(g, d, "Enter new bottom of zone : ")
@@ -623,7 +616,7 @@ class zone_editor(olc_session):
                         save_zone(g, self.zone)
                     else:
                         write_to_output(g, d, "Saving zone info in memory.\r\n")
-                    mudlog(g, LOG_CMP, max(ADMLVL_BUILDER, char_get_invis_level(g, ch)), True, "OLC: {} edits zone info for room {:d}.",
+                    mudlog(g, LOG_CMP, max(ADMLVL_BUILDER, ch.invis_level), True, "OLC: {} edits zone info for room {:d}.",
                            char_get_name(ch), self.room)  # fmt: skip
                 leave_olc(g, d)
         elif a == _MAIN_MENU:
@@ -742,7 +735,7 @@ class zone_editor(olc_session):
 
 def new_zone(g: GameWorld, ch: Character, vzone_num: zone_vnum, bottom: room_vnum, top: room_vnum) -> None:
     result = create_new_zone(g, vzone_num, bottom, top)
-    d = nn(char_get_desc(ch))
+    d = nn(ch.desc)
     if isinstance(result, str):
         write_to_output(g, d, result)
         return
@@ -750,7 +743,7 @@ def new_zone(g: GameWorld, ch: Character, vzone_num: zone_vnum, bottom: room_vnu
     mudlog(
         g,
         LOG_BRF,
-        max(ADMLVL_BUILDER, char_get_invis_level(g, ch)),
+        max(ADMLVL_BUILDER, ch.invis_level),
         True,
         "OLC: {} creates new zone #{:d}",
         char_get_name(ch),
@@ -771,4 +764,4 @@ def start_zone_editor(g: GameWorld, d: descriptor_data, editor: zone_editor, num
     editor.menu(g, d)
     begin_editing(g, d, CON_ZEDIT)
     mudlog(g, LOG_CMP, ADMLVL_IMMORT, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", char_get_name(ch), nn(editor.zone).number,
-           raw_or_none(char_get_olc_zone(g, ch)))  # fmt: skip
+           raw_or_none(ch.olc_zone))  # fmt: skip

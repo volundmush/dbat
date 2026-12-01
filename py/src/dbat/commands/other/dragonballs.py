@@ -34,29 +34,18 @@ from dbat.db.players.pfile import save_char
 from dbat.entities import Character, Object
 from dbat.entities.accessors import (
     char_by_id,
-    char_get_armor,
-    char_get_bank_gold,
-    char_get_droom,
-    char_get_practice_points,
     char_get_real_abils_cha,
     char_get_real_abils_con,
     char_get_real_abils_dex,
     char_get_real_abils_intel,
     char_get_real_abils_str,
     char_get_real_abils_wis,
-    char_get_skill_slots,
-    char_set_armor,
-    char_set_bank_gold,
-    char_set_droom,
-    char_set_practice_points,
     char_set_real_abils_cha,
     char_set_real_abils_con,
     char_set_real_abils_dex,
     char_set_real_abils_intel,
     char_set_real_abils_str,
     char_set_real_abils_wis,
-    char_set_skill_slots,
-    char_set_wait,
 )
 from dbat.entities.character_utils import (
     char_get_name,
@@ -329,21 +318,21 @@ def _raise_by_10(
 
 
 def _more_practice(g: GameWorld, wch: Character) -> None:
-    char_set_practice_points(g, wch, char_get_practice_points(g, wch) + rand_number(g, 2000, 5000))
+    wch.practice_points = wch.practice_points + rand_number(g, 2000, 5000)
 
 
 def _more_armor(g: GameWorld, wch: Character) -> None:
-    char_set_armor(wch, char_get_armor(wch) + 5000)
+    wch.armor = wch.armor + 5000
 
 
 def _more_skill_slots(g: GameWorld, wch: Character) -> None:
     roll = rand_number(g, 1, 3)
     send_to_char(g, wch, "@GYou suddenly feel like you could learn {:d} more skills!@n\r\n", roll)
-    char_set_skill_slots(wch, char_get_skill_slots(wch) + roll)
+    wch.skill_slots = wch.skill_slots + roll
 
 
 def _more_money(g: GameWorld, wch: Character) -> None:
-    char_set_bank_gold(wch, char_get_bank_gold(wch) + 1000000)
+    wch.bank_gold = wch.bank_gold + 1000000
 
 
 def _immunity(g: GameWorld, wch: Character) -> None:
@@ -388,7 +377,7 @@ def _grant_boon(b: _boon) -> Callable[[_wisher], bool]:
             b.logged,
             char_get_name(wch),
         )
-        char_set_wait(w.ch, PULSE_4SEC)
+        w.ch.wait = PULSE_4SEC
         return True
 
     return grant
@@ -397,7 +386,7 @@ def _grant_boon(b: _boon) -> Callable[[_wisher], bool]:
 def _refuse(w: _wisher) -> bool:
     """Power and vitality were wishes once."""
     _shenron_says_no(w.g)
-    char_set_wait(w.ch, PULSE_4SEC)
+    w.ch.wait = PULSE_4SEC
     return False
 
 
@@ -411,14 +400,12 @@ def _not_dead(g: GameWorld, wch: Character) -> None:
 
 def _return_to_life(g: GameWorld, wch: Character, zero_is_300: bool) -> None:
     """quirk: reviving one sends a death room of 0 to room 300, reviving more sends them to room 0"""
-    if room_of(g, char_get_droom(wch)) is None:
-        char_set_droom(wch, room_vnum(300))
-    if room_of(g, char_get_droom(wch)) is None:
+    if room_of(g, wch.droom) is None:
+        wch.droom = room_vnum(300)
+    if room_of(g, wch.droom) is None:
         return
     char_from_room(g, wch)
-    char_to_room(
-        g, wch, room_vnum(300) if zero_is_300 and opt_le(char_get_droom(wch), room_vnum(0)) else char_get_droom(wch)
-    )
+    char_to_room(g, wch, room_vnum(300) if zero_is_300 and opt_le(wch.droom, room_vnum(0)) else wch.droom)
     look_at_room(g, wch.in_room, wch, 0)
     send_to_char(
         g,
@@ -521,7 +508,7 @@ def _revive(w: _wisher) -> bool:
             char_get_name(named[1]),
             char_get_name(named[2]),
         )
-    char_set_wait(w.ch, PULSE_4SEC)
+    w.ch.wait = PULSE_4SEC
     return True
 
 
@@ -550,7 +537,7 @@ def _immortality(w: _wisher) -> bool:
         char_get_name(w.ch),
         char_get_name(w.first()),
     )
-    char_set_wait(w.ch, PULSE_4SEC)
+    w.ch.wait = PULSE_4SEC
     return True
 
 
@@ -586,7 +573,7 @@ def _mortality(w: _wisher) -> bool:
         char_get_name(w.ch),
         char_get_name(w.first()),
     )
-    char_set_wait(w.ch, PULSE_4SEC)
+    w.ch.wait = PULSE_4SEC
     return True
 
 
@@ -619,7 +606,7 @@ def _roleplay(w: _wisher) -> bool:
         ),
     )
     mudlog(g, LOG_NRM, ADMLVL_GOD, True, "Shenron: {} has made a roleplay wish.", char_get_name(w.ch))
-    char_set_wait(w.ch, PULSE_4SEC)
+    w.ch.wait = PULSE_4SEC
     return True
 
 

@@ -58,12 +58,7 @@ from dbat.entities import Character, Object, Room
 from dbat.entities.accessors import (
     char_by_id,
     char_get_conditions,
-    char_get_drag,
-    char_get_fighting,
-    char_get_master,
-    char_get_practice_points,
     char_set_conditions,
-    char_set_practice_points,
     obj_by_id,
 )
 from dbat.entities.character_utils import (
@@ -226,11 +221,11 @@ def _prac(q: field_query, c: Character) -> str:
     if char_is_npc(c) and c.in_room is not None:
         send_to_room(q.g, c.in_room, "Error!: Report this trigger error to the coding authorities!\r\n")
     if q.has_arg():
-        points = char_get_practice_points(q.g, c) + parse_int(q.subfield)
+        points = c.practice_points + parse_int(q.subfield)
         if points >= 0:  # quirk: read again, as the MAX macro did, which an NPC logs a second time
-            points = char_get_practice_points(q.g, c) + parse_int(q.subfield)
-        char_set_practice_points(q.g, c, max(0, points))
-    return _number(char_get_practice_points(q.g, c))
+            points = c.practice_points + parse_int(q.subfield)
+        c.practice_points = max(0, points)
+    return _number(c.practice_points)
 
 
 def _size(q: field_query, c: Character) -> str:
@@ -351,9 +346,8 @@ def _exp(q: field_query, c: Character) -> str:
 
 
 def _deathtime(q: field_query, c: Character) -> str:
-    from dbat.entities.accessors import char_get_deathtime
 
-    return _number(char_get_deathtime(c))
+    return _number(c.deathtime)
 
 
 type _char_get = Callable[[field_query, Character], str | None]
@@ -373,11 +367,11 @@ _CHAR_FIELDS: tuple[tuple[str, _char_get], ...] = (
     ("dead", lambda q, c: _yes_no(has_flag(c, AffFlag.SPIRIT))),
     ("death", _deathtime),
     ("dex", lambda q, c: _ability(q, c, "dex")),
-    ("drag", lambda q, c: _yes_no(not char_is_npc(c) and char_get_drag(q.g, c) is not None)),
+    ("drag", lambda q, c: _yes_no(not char_is_npc(c) and c.drag is not None)),
     ("drunk", lambda q, c: _condition(q, c, DRUNK)),
     ("eq", _eq),
     ("exp", _exp),
-    ("fighting", lambda q, c: _uid_or_none(char_get_fighting(q.g, c))),
+    ("fighting", lambda q, c: _uid_or_none(c.fighting)),
     ("flying", lambda q, c: _yes_no(has_flag(c, AffFlag.FLYING))),
     ("follower", lambda q, c: uid_text(c.followers.newest()) if c.followers else ""),
     ("global", _global_char),
@@ -396,7 +390,7 @@ _CHAR_FIELDS: tuple[tuple[str, _char_get], ...] = (
     ("is_thief", lambda q, c: _player_flag_field(q, c, PlayerFlag.THIEF)),
     ("level", lambda q, c: _number(char_get_level(c))),
     ("mana", _mana),
-    ("master", lambda q, c: _uid_or_none(char_get_master(q.g, c))),
+    ("master", lambda q, c: _uid_or_none(c.master)),
     # the maxima can't be changed by a script: an argument does nothing
     ("maxhitp", lambda q, c: _number(getEffMaxPL(q.g, c))),
     ("maxmana", lambda q, c: _number(getMaxKI(q.g, c))),

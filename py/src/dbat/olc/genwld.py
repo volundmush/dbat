@@ -8,7 +8,6 @@ import dataclasses
 from dbat.consts import ADMLVL_GOD, LOG_BRF, NUM_OF_DIRS, SL_WLD
 from dbat.dg.dg_handler import extract_script
 from dbat.entities import Room
-from dbat.entities.accessors import shop_rooms
 from dbat.entities.iterate import room_contents, room_people
 from dbat.entities.relocate import char_from_room, char_to_room, obj_from_room, obj_to_room
 from dbat.entities.room_utils import room_of
@@ -151,7 +150,7 @@ def delete_room(g: GameWorld, vnum: room_vnum) -> bool:
 
     # Remove this room from all shop lists.
     for shop in g.shops.all():
-        rooms = shop_rooms(shop)
+        rooms = shop.in_room
         for k in range(len(rooms)):
             if rooms[k] == vnum:
                 rooms[k] = room_vnum(0)  # set to the void

@@ -10,22 +10,6 @@ from dbat.consts import NO_ARG, SL_GLD, SL_MOB, SL_SHP, SL_ZON
 from dbat.db.world.mobiles import check_mobile_strings
 from dbat.dg.dg_handler import extract_script
 from dbat.entities import Character, MobPrototype, MobTemplate
-from dbat.entities.accessors import (
-    char_get_alias,
-    char_get_ddesc,
-    char_get_ldesc,
-    char_get_sdesc,
-    char_set_alias,
-    char_set_ddesc,
-    char_set_ldesc,
-    char_set_sdesc,
-    guild_get_gm,
-    guild_get_vnum,
-    guild_set_gm,
-    shop_get_keeper,
-    shop_get_vnum,
-    shop_set_keeper,
-)
 from dbat.entities.affect import affect_remove
 from dbat.entities.character_utils import char_get_mob_vnum, mob_proto_of
 from dbat.entities.characters import char_assign
@@ -111,10 +95,10 @@ def delete_mobile(g: GameWorld, asked: mob_vnum | None) -> mob_vnum | None:
     last_saved_zone: zone_vnum | None = None
     # Update shop keepers.
     for shop in g.shops.all():
-        zvnum = nn(find_zone_by_thing(g, shop_get_vnum(shop).value)).number
+        zvnum = nn(find_zone_by_thing(g, shop.vnum.value)).number
         # Find the shop for this keeper and reset it's keeper to -1 to keep the shop so it could be assigned to someone else
-        if shop_get_keeper(shop) == refpt:
-            shop_set_keeper(shop, None)
+        if shop.keeper == refpt:
+            shop.keeper = None
             if zvnum != last_saved_zone:
                 add_to_save_list(g, zvnum, SL_SHP)
                 last_saved_zone = zvnum
@@ -122,9 +106,9 @@ def delete_mobile(g: GameWorld, asked: mob_vnum | None) -> mob_vnum | None:
     last_saved_zone = None
     # Update guild masters
     for guild in g.guilds.all():
-        if guild_get_gm(guild) == refpt:
-            guild_set_gm(guild, None)
-            zvnum = nn(find_zone_by_thing(g, guild_get_vnum(guild).value)).number
+        if guild.gm == refpt:
+            guild.gm = None
+            zvnum = nn(find_zone_by_thing(g, guild.vnum.value)).number
             if zvnum != last_saved_zone:
                 add_to_save_list(g, zvnum, SL_GLD)
                 last_saved_zone = zvnum
@@ -136,13 +120,13 @@ def delete_mobile(g: GameWorld, asked: mob_vnum | None) -> mob_vnum | None:
 
 def _update_mobile_strings(t: Character, f: MobTemplate) -> None:
     if f.name:
-        char_set_alias(t, char_get_alias(f))
-    if char_get_sdesc(f):
-        char_set_sdesc(t, char_get_sdesc(f))
-    if char_get_ldesc(f):
-        char_set_ldesc(t, char_get_ldesc(f))
-    if char_get_ddesc(f):
-        char_set_ddesc(t, char_get_ddesc(f))
+        t.name = f.name
+    if f.short_descr:
+        t.short_descr = f.short_descr
+    if f.long_descr:
+        t.long_descr = f.long_descr
+    if f.description:
+        t.description = f.description
 
 
 def free_mobile(g: GameWorld, mob: Character | None) -> bool:

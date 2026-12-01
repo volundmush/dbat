@@ -15,7 +15,6 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities import Character
-from dbat.entities.accessors import char_set_wait
 from dbat.entities.character_utils import (
     char_can_go,
     char_get_skill,
@@ -62,7 +61,7 @@ def tribeam_life_force(s: ki_shot) -> None:
 
 def tribeam_stun(s: ki_shot) -> None:
     if not char_is_npc(nn(s.vict)):
-        char_set_wait(nn(s.vict), PULSE_2SEC)
+        nn(s.vict).wait = PULSE_2SEC
 
 
 def dodonpa_drain_ki(s: ki_shot) -> None:
@@ -73,7 +72,7 @@ def dodonpa_drain_ki(s: ki_shot) -> None:
 
 def dodonpa_wait(s: ki_shot, how: ki_outcome) -> None:
     if how != ki_outcome.object and char_get_skills_perf(s.ch, Skill.DODONPA) == 3:
-        char_set_wait(s.ch, PULSE_3SEC)
+        s.ch.wait = PULSE_3SEC
 
 
 def masenko_bonus(s: ki_shot) -> None:
@@ -99,7 +98,7 @@ def kamehameha_refund(s: ki_shot, how: ki_outcome) -> None:
         return
     ki_refund(s, 0.25)
     if char_get_skills_perf(s.ch, Skill.KAMEHAMEHA) == 3:
-        char_set_wait(s.ch, PULSE_3SEC)
+        s.ch.wait = PULSE_3SEC
 
 
 GALIKGUN = ki_attack(

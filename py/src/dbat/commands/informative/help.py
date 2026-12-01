@@ -30,11 +30,6 @@ from dbat.consts import (
 from dbat.db.disabled import check_disabled
 from dbat.entities import Character
 from dbat.entities.accessors import (
-    char_get_admlevel,
-    char_get_desc,
-    char_get_invis_level,
-    char_get_wimp_level,
-    char_set_lastpl,
     ps_of,
 )
 from dbat.entities.character_utils import (
@@ -152,7 +147,7 @@ def search_help(g: GameWorld, argument: str, level: int) -> int | None:
 
 @ported("do_help")
 def do_help(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    if char_get_desc(ch) is None:
+    if ch.desc is None:
         return
 
     text = skip_spaces(argument)
@@ -162,19 +157,19 @@ def do_help(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
         return
 
     if not text:
-        send_to_char(g, ch, g.help if char_get_admlevel(ch) < ADMLVL_IMMORT else g.ihelp)
+        send_to_char(g, ch, g.help if ch.admlevel < ADMLVL_IMMORT else g.ihelp)
         return
 
     text = text.replace(" ", "-")
 
-    topic = search_help(g, until_nul(text), char_get_admlevel(ch))
+    topic = search_help(g, until_nul(text), ch.admlevel)
     if topic is None:
         send_to_char(g, ch, "There is no help on that word.\r\n")
-        if char_get_admlevel(ch) < 3:
+        if ch.admlevel < 3:
             mudlog(
                 g,
                 LOG_NRM,
-                max(ADMLVL_IMPL, 0 if char_is_npc(ch) else char_get_invis_level(g, ch)),
+                max(ADMLVL_IMPL, 0 if char_is_npc(ch) else ch.invis_level),
                 True,
                 "{} tried to get help on {}",
                 char_get_name(ch),
@@ -183,7 +178,7 @@ def do_help(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
         # the entries ch may read that start with the same letter and are within two edits of it
         found = False
         for entry in g.help_table:
-            if entry.min_level > char_get_admlevel(ch) or text[0] != (entry.keywords[:1] or "\0"):
+            if entry.min_level > ch.admlevel or text[0] != (entry.keywords[:1] or "\0"):
                 continue
             if levenshtein_distance(text, entry.keywords) > 2:
                 continue
@@ -192,13 +187,13 @@ def do_help(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
             found = True
             send_to_char(g, ch, "  {}\r\n", entry.keywords)
         return
-    if g.help_table[topic].min_level > char_get_admlevel(ch):
+    if g.help_table[topic].min_level > ch.admlevel:
         send_to_char(g, ch, "There is no help on that word.\r\n")
         return
     buf = "@b~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~@n\n"
     buf += g.help_table[topic].entry
     buf += "@b~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~@n\n"
-    if char_get_admlevel(ch) > 0:
+    if ch.admlevel > 0:
         buf += str_format("@WHelp File Level@w: @D(@R{:d}@D)@n\n", g.help_table[topic].min_level)
     send_to_char(g, ch, buf)
 
@@ -211,7 +206,7 @@ def do_gen_ps(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
             send_to_char(g, ch, g.credits)
         case c.SCMD_NEWS:
             send_to_char(g, ch, g.news)
-            char_set_lastpl(ch, game_now(g))
+            ch.lastpl = game_now(g)
         case c.SCMD_INFO:
             send_to_char(g, ch, g.info)
         case c.SCMD_WIZLIST:
@@ -267,11 +262,9 @@ def do_toggle(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
     def on(flag: PrefFlag) -> bool:
         return has_flag(ch, flag)
 
-    wimp = (
-        "OFF" if char_get_wimp_level(g, ch) == 0 else str_format("{:<3}", printf_digits(char_get_wimp_level(g, ch), 3))
-    )
+    wimp = "OFF" if ch.wimp_level == 0 else str_format("{:<3}", printf_digits(ch.wimp_level, 3))
 
-    if char_get_admlevel(ch):
+    if ch.admlevel:
         send_to_char(
             g,
             ch,
@@ -372,7 +365,7 @@ def do_commands(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
 
         if info.minimum_level < 0 or char_get_level(vict) < info.minimum_level:
             continue
-        if info.minimum_admlevel < 0 or char_get_admlevel(vict) < info.minimum_admlevel:
+        if info.minimum_admlevel < 0 or vict.admlevel < info.minimum_admlevel:
             continue
         if (info.minimum_admlevel >= ADMLVL_IMMORT) != wizhelp:
             continue
@@ -395,7 +388,7 @@ def do_history(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     if not arg or type_ < 0:
         send_to_char(g, ch, "Usage: history <")
         for i in range(NUM_HIST):
-            shown = i != 3 or char_get_admlevel(ch) >= 1  # the fourth is for immortals
+            shown = i != 3 or ch.admlevel >= 1  # the fourth is for immortals
             if shown:
                 send_to_char(g, ch, " {} ", history_types[i])
             if i + 1 == NUM_HIST:

@@ -27,21 +27,7 @@ from dbat.consts import (
 from dbat.db.players.accounts import customWrite
 from dbat.entities import Object
 from dbat.entities.accessors import (
-    char_get_gold,
-    char_get_rp,
-    char_set_gold,
-    char_set_rp,
     obj_by_id,
-    obj_get_description,
-    obj_get_id,
-    obj_get_name,
-    obj_get_short_description,
-    obj_set_description,
-    obj_set_level,
-    obj_set_name,
-    obj_set_short_description,
-    obj_set_size,
-    obj_set_value,
 )
 from dbat.entities.character_utils import char_get_name, send_to_imm
 from dbat.entities.flags import set_flag
@@ -204,11 +190,11 @@ def _restring_quit(g: GameWorld, d: descriptor_data, line: str) -> None:
             write_to_output(g, d, "That item no longer exists. Canceling purchase at no cost.\r\n")
             _finish(d)
             return
-        obj_set_name(obj, order.name)
-        obj_set_short_description(obj, order.short_desc)
-        obj_set_description(obj, order.long_desc)
+        obj.name = order.name
+        obj.short_description = order.short_desc
+        obj.description = order.long_desc
         order.what = _kind.none
-        char_set_gold(ch, char_get_gold(ch) - 5000)
+        ch.gold = ch.gold - 5000
         set_flag(obj, ExtraFlag.RESTRING, True)
         write_to_output(g, d, "Purchase complete.")
         send_to_imm(
@@ -216,7 +202,7 @@ def _restring_quit(g: GameWorld, d: descriptor_data, line: str) -> None:
             str_format(
                 "Restring Eq: {} has bought: {}, which was {}.",
                 char_get_name(ch),
-                obj_get_short_description(obj),
+                obj.short_description,
                 order.was,
             ),
         )
@@ -294,21 +280,21 @@ def _custom_quit(g: GameWorld, d: descriptor_data, line: str) -> None:
     obj_to_char(g, obj, ch)
     if order.weapon == 0 and order.type < len(_CUSTOM_WEAR) and (wear := _CUSTOM_WEAR[order.type]) is not None:
         set_flag(obj, wear, True)
-    obj_set_name(obj, order.name)
-    obj_set_short_description(obj, order.short_desc)
-    obj_set_description(obj, order.long_desc)
+    obj.name = order.name
+    obj.short_description = order.short_desc
+    obj.description = order.long_desc
     if order.weapon != 0:
-        obj_set_value(obj, VAL_WEAPON_DAMTYPE, _CUSTOM_DAMAGE[order.weapon] - TYPE_HIT)
-        obj_set_level(obj, 20)
+        obj.value[VAL_WEAPON_DAMTYPE] = _CUSTOM_DAMAGE[order.weapon] - TYPE_HIT
+        obj.level = 20
     set_flag(obj, ExtraFlag.SLOT2, True)
     order.what = _kind.none
     order.asking = _step.none
-    char_set_rp(ch, char_get_rp(ch) - 20)
+    ch.rp = ch.rp - 20
     d.acct.rpp -= 20
     save_account(d)
-    obj_set_size(obj, get_size(ch))
+    obj.size = get_size(ch)
     set_flag(obj, ExtraFlag.CUSTOM, True)
-    send_to_imm(g, str_format("Custom Eq: {} has bought: {}.", char_get_name(ch), obj_get_short_description(obj)))
+    send_to_imm(g, str_format("Custom Eq: {} has bought: {}.", char_get_name(ch), obj.short_description))
     customWrite(ch, obj)
     log_custom(g, d, obj)
 
@@ -324,9 +310,9 @@ def start_custom_order(g: GameWorld, d: descriptor_data) -> None:
 def start_restring(g: GameWorld, d: descriptor_data, obj: Object) -> None:
     """Starts the restring menu for obj"""
     d.connected = CON_POBJ
-    d.pobj = pobj_order(what=_kind.restring, name=obj_get_name(obj), short_desc=obj_get_short_description(obj),
-                        long_desc=obj_get_description(obj), was=obj_get_short_description(obj), type=1,
-                        restrung_id=obj_get_id(obj))  # fmt: skip
+    d.pobj = pobj_order(what=_kind.restring, name=obj.name, short_desc=obj.short_description,
+                        long_desc=obj.description, was=obj.short_description, type=1,
+                        restrung_id=obj.id)  # fmt: skip
     _main_menu(g, d)
 
 

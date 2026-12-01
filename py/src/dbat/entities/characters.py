@@ -37,47 +37,7 @@ from dbat.dg.dg_handler import copy_proto_script
 from dbat.dg.dg_lookup import char_register, dg_new_mob_uid
 from dbat.entities import Character, MobPrototype
 from dbat.entities.accessors import (
-    char_get_admlevel,
-    char_get_exp,
-    char_get_gold,
-    char_get_sex,
-    char_get_time_birth,
-    char_get_time_logon,
-    char_set_absorbby,
-    char_set_absorbing,
-    char_set_absorbs,
-    char_set_armor,
-    char_set_baseki,
-    char_set_basepl,
-    char_set_basest,
-    char_set_blocked,
-    char_set_blocks,
     char_set_conditions,
-    char_set_cooldown,
-    char_set_exp,
-    char_set_eye,
-    char_set_feat_points,
-    char_set_gold,
-    char_set_hairc,
-    char_set_hairl,
-    char_set_hairs,
-    char_set_hometown,
-    char_set_id,
-    char_set_idnum,
-    char_set_last_tell,
-    char_set_lastpl,
-    char_set_load_room,
-    char_set_race_level,
-    char_set_sits,
-    char_set_skin,
-    char_set_time_birth,
-    char_set_time_created,
-    char_set_time_logon,
-    char_set_time_maxage,
-    char_set_time_played,
-    getBaseKI,
-    getBasePL,
-    getBaseST,
 )
 from dbat.entities.character_utils import (
     admin_set,
@@ -255,8 +215,8 @@ def _dragon_level(g: GameWorld, ch: Character) -> None:
     level = level // count if level > 0 and count > 0 else rand_number(g, 60, 110)
     if level < 50:
         level = rand_number(g, 40, 60)
-    char_set_race_level(ch, 0)
-    char_set_race_level(ch, level + rand_number(g, 5, 20))
+    ch.race_level = 0
+    ch.race_level = level + rand_number(g, 5, 20)
 
 
 # Character's fields that point at other entities, and the array of them: `*mob = *proto` shares what they point at
@@ -302,23 +262,23 @@ def spawn_mobile(proto: MobPrototype) -> Character:
     mob = Character(g)
     mob.from_prototype(proto)
 
-    if mob.race is Race.HOSHIJIN and char_get_sex(mob) == SEX_MALE:
-        char_set_hairl(mob, 0)
-        char_set_hairc(mob, 0)
-        char_set_hairs(mob, 0)
+    if mob.race is Race.HOSHIJIN and mob.sex == SEX_MALE:
+        mob.hairl = 0
+        mob.hairc = 0
+        mob.hairs = 0
     else:
-        char_set_hairl(mob, rand_number(g, 0, 4))
-        char_set_hairc(mob, rand_number(g, 1, 13))
-        char_set_hairs(mob, rand_number(g, 1, 11))
+        mob.hairl = rand_number(g, 0, 4)
+        mob.hairc = rand_number(g, 1, 13)
+        mob.hairs = rand_number(g, 1, 11)
 
-    char_set_eye(mob, rand_number(g, 0, 11))
+    mob.eye = rand_number(g, 0, 11)
 
-    char_set_absorbs(mob, 0)
-    char_set_absorbing(mob, None)
-    char_set_absorbby(mob, None)
-    char_set_sits(mob, None)
-    char_set_blocked(mob, None)
-    char_set_blocks(mob, None)
+    mob.absorbs = 0
+    mob.absorbing = None
+    mob.absorbby = None
+    mob.sits = None
+    mob.blocked = None
+    mob.blocks = None
 
     if (
         mob.race is not Race.HUMAN
@@ -326,19 +286,19 @@ def spawn_mobile(proto: MobPrototype) -> Character:
         and mob.race is not Race.HALFBREED
         and mob.race is not Race.NAMEK
     ):
-        char_set_skin(mob, rand_number(g, 0, 11))
+        mob.skin = rand_number(g, 0, 11)
     if mob.race is Race.NAMEK:
-        char_set_skin(mob, 2)
+        mob.skin = 2
     if mob.race is Race.HUMAN or mob.race is Race.SAIYAN or mob.race is Race.HALFBREED:
         if rand_number(g, 1, 5) <= 2:
-            char_set_skin(mob, rand_number(g, 0, 1))
+            mob.skin = rand_number(g, 0, 1)
         elif rand_number(g, 1, 5) <= 4:
-            char_set_skin(mob, rand_number(g, 4, 5))
+            mob.skin = rand_number(g, 4, 5)
         elif rand_number(g, 1, 5) <= 5:
-            char_set_skin(mob, rand_number(g, 9, 10))
+            mob.skin = rand_number(g, 9, 10)
     if mob.race is Race.SAIYAN:
-        char_set_hairc(mob, rand_number(g, 1, 2))
-        char_set_eye(mob, 1)
+        mob.hairc = rand_number(g, 1, 2)
+        mob.eye = 1
 
     vnum = char_get_mob_vnum(g, mob)
     if vnum is not None and 81 <= vnum.value <= 87:
@@ -353,70 +313,70 @@ def spawn_mobile(proto: MobPrototype) -> Character:
     else:
         mult = rand_number(g, 1250000000, 1500000000)
 
-    char_set_lastpl(mob, game_now(g))
+    mob.lastpl = game_now(g)
     autoset = False
-    if getBasePL(mob) <= 1:
+    if mob.basepl <= 1:
         autoset = True
-        char_set_basepl(mob, level * mult)
-        char_set_basepl(mob, _scaled(getBasePL(mob), level))
+        mob.basepl = level * mult
+        mob.basepl = _scaled(mob.basepl, level)
     if autoset:
-        char_set_baseki(mob, level * mult)
-        char_set_baseki(mob, _scaled(getBaseKI(mob), level))
+        mob.baseki = level * mult
+        mob.baseki = _scaled(mob.baseki, level)
     if autoset:
-        char_set_basest(mob, level * mult)
-        char_set_basest(mob, _scaled(getBaseST(mob), level))
+        mob.basest = level * mult
+        mob.basest = _scaled(mob.basest, level)
     if vnum == mob_vnum(2245):
-        char_set_basepl(mob, rand_number(g, 1, 4))
-        char_set_baseki(mob, rand_number(g, 1, 4))
-        char_set_basest(mob, rand_number(g, 1, 4))
+        mob.basepl = rand_number(g, 1, 4)
+        mob.baseki = rand_number(g, 1, 4)
+        mob.basest = rand_number(g, 1, 4)
 
     roll = _level_roll(_MOB_BASE, level)
     base = rand_number(g, *roll) if roll is not None else rand_number(g, 130000, 180000)
-    char_set_cooldown(mob, 0)
-    if char_get_gold(mob) <= 0 and not has_flag(mob, MobFlag.DUMMY):
+    mob.cooldown = 0
+    if mob.gold <= 0 and not has_flag(mob, MobFlag.DUMMY):
         if level < 4:
-            char_set_gold(mob, level * rand_number(g, 1, 2))
+            mob.gold = level * rand_number(g, 1, 2)
         elif level < 10:
-            char_set_gold(mob, level * rand_number(g, 1, 2) - 1)
+            mob.gold = level * rand_number(g, 1, 2) - 1
         elif level < 20:
-            char_set_gold(mob, level * rand_number(g, 1, 3) - 2)
+            mob.gold = level * rand_number(g, 1, 3) - 2
         elif level < 30:
-            char_set_gold(mob, level * rand_number(g, 1, 3) - 4)
+            mob.gold = level * rand_number(g, 1, 3) - 4
         elif level < 40:
-            char_set_gold(mob, level * rand_number(g, 1, 3) - 6)
+            mob.gold = level * rand_number(g, 1, 3) - 6
         elif level < 50:
-            char_set_gold(mob, level * rand_number(g, 2, 3) - 25)
+            mob.gold = level * rand_number(g, 2, 3) - 25
         elif level < 60:
-            char_set_gold(mob, level * rand_number(g, 2, 3) - 40)
+            mob.gold = level * rand_number(g, 2, 3) - 40
         elif level < 70:
-            char_set_gold(mob, level * rand_number(g, 2, 3) - 50)
+            mob.gold = level * rand_number(g, 2, 3) - 50
         elif level < 80:
-            char_set_gold(mob, level * rand_number(g, 2, 4) - 60)
+            mob.gold = level * rand_number(g, 2, 4) - 60
         elif level < 90:
-            char_set_gold(mob, level * rand_number(g, 2, 4) - 70)
+            mob.gold = level * rand_number(g, 2, 4) - 70
         else:
-            char_set_gold(mob, level * rand_number(g, 3, 4) - 85)
+            mob.gold = level * rand_number(g, 3, 4) - 85
         if not char_is_humanoid(mob):
-            char_set_gold(mob, int(char_get_gold(mob) * 0.5))
-            if char_get_gold(mob) <= 0:
-                char_set_gold(mob, 1)
-    if char_get_exp(mob) <= 0 and not has_flag(mob, MobFlag.DUMMY):
-        char_set_exp(mob, level * base)
-        char_set_exp(mob, _times(char_get_exp(mob), 0.9))
-        char_set_exp(mob, char_get_exp(mob) + level // 2)
-        char_set_exp(mob, char_get_exp(mob) + level // 3)
+            mob.gold = int(mob.gold * 0.5)
+            if mob.gold <= 0:
+                mob.gold = 1
+    if mob.exp <= 0 and not has_flag(mob, MobFlag.DUMMY):
+        mob.exp = level * base
+        mob.exp = _times(mob.exp, 0.9)
+        mob.exp = mob.exp + level // 2
+        mob.exp = mob.exp + level // 3
         if mob.race is Race.DRAGON:
-            char_set_exp(mob, _times(char_get_exp(mob), 1.4))
+            mob.exp = _times(mob.exp, 1.4)
         elif mob.race is Race.ANDROID:
-            char_set_exp(mob, _times(char_get_exp(mob), 1.25))
+            mob.exp = _times(mob.exp, 1.25)
         elif mob.race is Race.SAIYAN:
-            char_set_exp(mob, _times(char_get_exp(mob), 1.1))
+            mob.exp = _times(mob.exp, 1.1)
         elif mob.race is Race.BIO:
-            char_set_exp(mob, _times(char_get_exp(mob), 1.2))
+            mob.exp = _times(mob.exp, 1.2)
         elif mob.race is Race.MAJIN:
-            char_set_exp(mob, _times(char_get_exp(mob), 1.25))
+            mob.exp = _times(mob.exp, 1.25)
         elif mob.race is Race.DEMON:
-            char_set_exp(mob, _times(char_get_exp(mob), 1.1))
+            mob.exp = _times(mob.exp, 1.1)
         if (
             mob.sensei == Sensei.COMMONER
             and char_is_humanoid(mob)
@@ -426,33 +386,33 @@ def spawn_mobile(proto: MobPrototype) -> Character:
             and mob.race is not Race.BIO
             and mob.race is not Race.MAJIN
         ):
-            char_set_exp(mob, _times(char_get_exp(mob), 0.75))
+            mob.exp = _times(mob.exp, 0.75)
 
         if level > 90:
-            char_set_exp(mob, _times(char_get_exp(mob), 0.7))
+            mob.exp = _times(mob.exp, 0.7)
         elif level > 80:
-            char_set_exp(mob, _times(char_get_exp(mob), 0.75))
+            mob.exp = _times(mob.exp, 0.75)
         elif level > 70:
-            char_set_exp(mob, _times(char_get_exp(mob), 0.8))
+            mob.exp = _times(mob.exp, 0.8)
         elif level > 60:
-            char_set_exp(mob, _times(char_get_exp(mob), 0.85))
+            mob.exp = _times(mob.exp, 0.85)
         elif level > 40:
-            char_set_exp(mob, _times(char_get_exp(mob), 0.9))
+            mob.exp = _times(mob.exp, 0.9)
         elif level > 30:
-            char_set_exp(mob, _times(char_get_exp(mob), 0.95))
+            mob.exp = _times(mob.exp, 0.95)
 
-        if char_get_exp(mob) > 20000000:
-            char_set_exp(mob, 20000000)
-        if char_get_exp(mob) < 0:
-            char_set_exp(mob, 0)
+        if mob.exp > 20000000:
+            mob.exp = 20000000
+        if mob.exp < 0:
+            mob.exp = 0
 
-    char_set_time_birth(mob, game_now(g) - birth_age(g, mob))
-    char_set_time_logon(mob, game_now(g))
-    char_set_time_created(mob, char_get_time_logon(mob))  # why not
-    char_set_time_maxage(mob, char_get_time_birth(mob) + max_age(mob))
-    char_set_time_played(mob, 0)
-    char_set_time_logon(mob, game_now(g))
-    char_set_hometown(mob, None)
+    mob.time.birth = game_now(g) - birth_age(g, mob)
+    mob.time.logon = game_now(g)
+    mob.time.created = mob.time.logon  # why not
+    mob.time.maxage = mob.time.birth + max_age(mob)
+    mob.time.played = 0
+    mob.time.logon = game_now(g)
+    mob.hometown = None
 
     if char_is_humanoid(mob):
         set_flag(mob, MobFlag.RARM, True)
@@ -462,7 +422,7 @@ def spawn_mobile(proto: MobPrototype) -> Character:
 
     proto.number += 1
 
-    char_set_id(mob, dg_new_mob_uid(g))
+    mob.id = dg_new_mob_uid(g)
     char_register(g, mob)
 
     copy_proto_script(proto, mob)
@@ -489,7 +449,7 @@ def reset_char(g: GameWorld, ch: Character) -> None:
     ch.carry_weight = 0
     ch.carry_items = 0
     ch.time.logon = game_now(g)
-    char_set_last_tell(g, ch, NO_LAST_TELL)
+    ch.last_tell = NO_LAST_TELL
 
 
 def init_char(g: GameWorld, ch: Character) -> None:
@@ -503,20 +463,20 @@ def init_char(g: GameWorld, ch: Character) -> None:
         ch.player_specials = player_special_data()
 
     ch.admlevel = ADMLVL_NONE
-    char_set_absorbs(ch, 0)
-    char_set_absorbing(ch, None)
-    char_set_absorbby(ch, None)
-    char_set_sits(ch, None)
-    char_set_blocked(ch, None)
-    char_set_blocks(ch, None)
+    ch.absorbs = 0
+    ch.absorbing = None
+    ch.absorbby = None
+    ch.sits = None
+    ch.blocked = None
+    ch.blocks = None
 
     # If this is our first player make him LVL_IMPL.
     if g.top_of_p_table == 0:
         admin_set(g, ch, ADMLVL_IMPL)
         # The implementor never goes through do_start().
-        char_set_baseki(ch, 1000)
-        char_set_basepl(ch, 1000)
-        char_set_basest(ch, 1000)
+        ch.baseki = 1000
+        ch.basepl = 1000
+        ch.basest = 1000
 
     set_title(g, ch, "")
     ch.short_descr = ""
@@ -529,30 +489,31 @@ def init_char(g: GameWorld, ch: Character) -> None:
     ch.time.played = 0
 
     ch.hometown = room_vnum(1)
-    char_set_armor(ch, 0)
+    ch.armor = 0
 
     set_height_and_weight_by_race(g, ch)
 
     i = get_ptable_by_name(g, char_get_name(ch))
     if i != -1:
         g.top_idnum += 1
-        char_set_idnum(ch, g.top_idnum)
+        ch.idnum = g.top_idnum
         g.player_table[i].id = ch.idnum
     else:
         mud_log("SYSERR: init_char: Character '{}' not found in player table.", char_get_name(ch))
 
     for i in Skill:
-        char_set_skills_base(ch, i, 0 if char_get_admlevel(ch) < ADMLVL_IMPL else 100)
+        char_set_skills_base(ch, i, 0 if ch.admlevel < ADMLVL_IMPL else 100)
         char_set_skills_mod(ch, i, 0)
 
     ch.affected_by = AffFlag(0)
 
     for i in range(3):
-        char_set_conditions(g, ch, i, -1 if char_get_admlevel(ch) == ADMLVL_IMPL else 24)
+        # admin_set() above may have made it the implementor (pyright keeps the narrowing across that call)
+        char_set_conditions(g, ch, i, -1 if ch.admlevel == ADMLVL_IMPL else 24)  # pyright: ignore[reportUnnecessaryComparison]
 
-    char_set_load_room(g, ch, None)
+    ch.load_room = None
     char_set_speaking(ch, SKILL_LANG_COMMON)
-    char_set_feat_points(g, ch, 1)
+    ch.feat_points = 1
     # initialize plrobjs so it doesn't complain on startup.
     Crash_crashsave(g, ch)
 

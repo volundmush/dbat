@@ -113,73 +113,7 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.accessors import (
-    char_get_aff_abils_cha,
-    char_get_aff_abils_con,
-    char_get_aff_abils_dex,
-    char_get_aff_abils_intel,
-    char_get_aff_abils_str,
-    char_get_aff_abils_wis,
-    char_get_barrier,
-    char_get_bonuses,
-    char_get_charge,
-    char_get_combhits,
-    char_get_combine,
-    char_get_combo,
     char_get_conditions,
-    char_get_death_type,
-    char_get_defender,
-    char_get_equipment,
-    char_get_exp,
-    char_get_fighting,
-    char_get_fury,
-    char_get_genome,
-    char_get_grap,
-    char_get_grappled,
-    char_get_grappling,
-    char_get_idnum,
-    char_get_in_room,
-    char_get_kaioken,
-    char_get_lastattack,
-    char_get_lifeperc,
-    char_get_limb_condition,
-    char_get_master,
-    char_get_position,
-    char_get_practice_points,
-    char_get_preference,
-    char_get_suppression,
-    char_set_barrier,
-    char_set_charge,
-    char_set_combhits,
-    char_set_combo,
-    char_set_death_type,
-    char_set_exp,
-    char_set_fury,
-    char_set_lastattack,
-    char_set_lasthit,
-    char_set_limb_condition,
-    char_set_position,
-    char_set_practice_points,
-    char_set_suppression,
-    char_set_wait,
-    obj_get_aucter,
-    obj_get_aucTime,
-    obj_get_distance,
-    obj_get_fellow_wall,
-    obj_get_in_room,
-    obj_get_kicharge,
-    obj_get_kitype,
-    obj_get_short_description,
-    obj_get_target,
-    obj_get_type_flag,
-    obj_get_user,
-    obj_get_value,
-    obj_get_weight,
-    obj_set_distance,
-    obj_set_kicharge,
-    obj_set_target,
-    obj_set_user,
-    obj_set_value,
-    obj_set_weight,
 )
 from dbat.entities.character_utils import (
     assign_affect,
@@ -369,7 +303,7 @@ def damage_weapon(g: GameWorld, ch: Character, obj: Object, vict: Character) -> 
 
     pl = getCurPL(g, vict)
     ranking = next((rank for least, rank in _PL_RANKS if pl >= least), 0)
-    material = _MATERIAL_HARDNESS.get(obj_get_value(obj, VAL_ALL_MATERIAL), 1)
+    material = _MATERIAL_HARDNESS.get(obj.value[VAL_ALL_MATERIAL], 1)
 
     result = ranking - material
 
@@ -403,8 +337,8 @@ def damage_weapon(g: GameWorld, ch: Character, obj: Object, vict: Character) -> 
         result = 0
 
     if result > 0:
-        obj_set_value(obj, VAL_ALL_HEALTH, obj_get_value(obj, VAL_ALL_HEALTH) - result)
-        if obj_get_value(obj, VAL_ALL_HEALTH) <= 0:
+        obj.value[VAL_ALL_HEALTH] = obj.value[VAL_ALL_HEALTH] - result
+        if obj.value[VAL_ALL_HEALTH] <= 0:
             act(g, "@RYour @C$p@R shatters on @r$N's@R body!@n", True, ch, obj, vict, act_target(act_to.actor))
             act(g, "@r$n's@R @C$p@R shatters on YOUR body!@n", True, ch, obj, vict, act_target(act_to.vict))
             act(g, "@r$n's@R @C$p@R shatters on @r$N's@R body!@n", True, ch, obj, vict, act_target(act_to.notvict))
@@ -519,8 +453,8 @@ _PHYSICAL_ATTACKS = {
 
 
 def handle_multihit(g: GameWorld, ch: Character, vict: Character) -> None:
-    perc = char_get_aff_abils_dex(ch)
-    prob = char_get_aff_abils_dex(vict)
+    perc = ch.aff_abils.dex
+    prob = vict.aff_abils.dex
 
     # Let's give the victim a bit of automatic favor due to "luck"
     prob += rand_number(g, 1, 15)
@@ -536,7 +470,7 @@ def handle_multihit(g: GameWorld, ch: Character, vict: Character) -> None:
     # Racial bonuses
     if ch.race is Race.KONATSU:
         perc = int(perc * 1.5)
-    if ch.race is Race.BIO and (char_get_genome(ch, 0) == 8 or char_get_genome(ch, 1) == 8):
+    if ch.race is Race.BIO and (ch.genome[(0)] == 8 or ch.genome[(1)] == 8):
         perc = int(perc * 1.4)
 
     if char_is_npc(ch):
@@ -612,10 +546,10 @@ def combine_attacks(g: GameWorld, ch: Character, vict: Character) -> None:
     blockable = True
     same = True
     attsk = 0
-    attavg = char_get_skill(ch, attack_skills[char_get_combine(ch)])
+    attavg = char_get_skill(ch, attack_skills[ch.combine])
     burn = False
     shocked = False
-    _sw4 = char_get_combine(ch)
+    _sw4 = ch.combine
     if _sw4 == 0:
         chbuf = "@WPositioning yourself in the center of your group you call out to your allies to launch a group attack! You cup your hands at your sides and a ball of @Benergy@W forms there. You chant @B'@CKaaaaameeeehaaaameeee@B'@W and then fire a @RKamehameha@W wave at @r$N@W while screaming @B'@CHAAAAAAAAAAAAAAAAAAAAA!@B'@n"
         victbuf = "@Y$n@W calls out to $s allies to launch a group attack against @rYOU@W! @Y$n@W cups $s hands be $s side and chants @B'@CKaaaameeeehaaaameee@B'@W. A ball of energy forms in $s hands and he quickly brings them forward and fires a @RKamehameha @Wat @rYOU@W while screaming @B'@CHAAAAAAAAAAAAAAAAAAAAA!@B'@n"
@@ -713,30 +647,30 @@ def combine_attacks(g: GameWorld, ch: Character, vict: Character) -> None:
     act(g, chbuf, True, ch, None, vict, act_target(act_to.actor))
     act(g, victbuf, True, ch, None, vict, act_target(act_to.vict))
     act(g, rmbuf, True, ch, None, vict, act_target(act_to.notvict))
-    if char_get_charge(ch) >= getMaxKI(g, ch) * maxki:
+    if ch.charge >= getMaxKI(g, ch) * maxki:
         totki = int(totki + getMaxKI(g, ch) * maxki)
-        char_set_charge(ch, int(char_get_charge(ch) - getMaxKI(g, ch) * maxki))
+        ch.charge = int(ch.charge - getMaxKI(g, ch) * maxki)
     else:
-        totki += char_get_charge(ch)
-        char_set_charge(ch, 0)
+        totki += ch.charge
+        ch.charge = 0
     for fol in char_followers(g, ch):
         if not has_flag(fol, AffFlag.GROUP):
             continue
-        if char_get_combine(fol) != char_get_combine(ch):
+        if fol.combine != ch.combine:
             same = False
-        if char_get_charge(fol) >= getMaxKI(g, fol) * maxki:
+        if fol.charge >= getMaxKI(g, fol) * maxki:
             totki = int(totki + getMaxKI(g, fol) * maxki)
-            char_set_charge(fol, int(char_get_charge(fol) - getMaxKI(g, fol) * maxki))
+            fol.charge = int(fol.charge - getMaxKI(g, fol) * maxki)
         else:
-            totki += char_get_charge(fol)
-            char_set_charge(fol, 0)
+            totki += fol.charge
+            fol.charge = 0
         totalmem += 1
-        attavg += char_get_skill(fol, attack_skills[char_get_combine(fol)])
+        attavg += char_get_skill(fol, attack_skills[fol.combine])
         folbuf = str_format(
-            "@Y$n@W times and merges $s @B'@R{}@B'@W into the group attack!@n", attack_names_comp[char_get_combine(fol)]
+            "@Y$n@W times and merges $s @B'@R{}@B'@W into the group attack!@n", attack_names_comp[fol.combine]
         )
         folbuf2 = str_format(
-            "@WYou time and merge your @B'@R{}@B'@W into the group attack!@n", attack_names_comp[char_get_combine(fol)]
+            "@WYou time and merge your @B'@R{}@B'@W into the group attack!@n", attack_names_comp[fol.combine]
         )
         act(g, folbuf, True, fol, None, None, act_target(act_to.room))
         act(g, folbuf2, True, fol, None, None, act_target(act_to.actor))
@@ -744,8 +678,8 @@ def combine_attacks(g: GameWorld, ch: Character, vict: Character) -> None:
     if same:
         totki += bonus
     attsk = attavg // totalmem
-    if char_get_combine(ch) != 5:
-        if attspd + attsk < char_get_skill(vict, Skill.DODGE) + char_get_aff_abils_cha(ch) // 10:
+    if ch.combine != 5:
+        if attspd + attsk < char_get_skill(vict, Skill.DODGE) + ch.aff_abils.cha // 10:
             act(
                 g,
                 "@GYou manage to dodge nimbly through the combined attack of your enemies!@n",
@@ -765,7 +699,7 @@ def combine_attacks(g: GameWorld, ch: Character, vict: Character) -> None:
                 act_target(act_to.room),
             )
             return
-        if blockable and attspd + attsk < char_get_skill(vict, Skill.BLOCK) + char_get_aff_abils_str(ch) // 10:
+        if blockable and attspd + attsk < char_get_skill(vict, Skill.BLOCK) + ch.aff_abils.str // 10:
             act(
                 g,
                 "@GYou manage to effectivly block the combined attack of your enemies with the help of your great strength!@n",
@@ -919,7 +853,7 @@ def gun_dam(g: GameWorld, ch: Character, wlvl: int) -> int:
     elif char_get_skill(ch, Skill.GUN) >= 50:
         dmg = int(dmg + dmg * 0.5)
 
-    dmg_prior = dmg * char_get_aff_abils_dex(ch) * (char_get_level(ch) // 5 + 1)
+    dmg_prior = dmg * ch.aff_abils.dex * (char_get_level(ch) // 5 + 1)
 
     if dmg_prior <= getEffMaxPL(g, ch) * 0.4:
         dmg = dmg_prior
@@ -952,7 +886,7 @@ def backstab(g: GameWorld, ch: Character, vict: Character, wlvl: int, dmg: int) 
 
     chance, bonus = {1: (10, 0.5), 2: (15, 2.0), 3: (20, 3.0), 4: (25, 4.0), 5: (30, 4.0)}.get(wlvl, (0, 0.0))
 
-    if char_get_bonuses(ch, BONUS_POWERHIT):
+    if ch.bonuses[BONUS_POWERHIT]:
         bonus += 2
 
     if char_get_skill(ch, Skill.DAGGER) >= 100:
@@ -966,13 +900,13 @@ def backstab(g: GameWorld, ch: Character, vict: Character, wlvl: int, dmg: int) 
         attacker_roll = (
             char_get_skill(ch, Skill.MOVE_SILENTLY)
             + char_get_skill(ch, Skill.SPOT)
-            + char_get_aff_abils_dex(ch)
+            + ch.aff_abils.dex
             + rand_number(g, -5, 5)
         )
         defender_roll = (
             char_get_skill(vict, Skill.SPOT)
             + char_get_skill(vict, Skill.LISTEN)
-            + char_get_aff_abils_dex(ch)
+            + ch.aff_abils.dex
             + rand_number(g, -5, 5)
         )
 
@@ -1061,27 +995,27 @@ def cut_limb(g: GameWorld, ch: Character, vict: Character, wlvl: int, hitspot: i
     if not char_is_npc(vict):
         # (losing a right arm or a leg sets its condition to 100, quirk: only the left arm's goes to 0)
         if char_has_arms(g, vict) and rand_number(g, 1, 2) == 2:
-            if char_get_limb_condition(vict, 1) > 0:
-                char_set_limb_condition(vict, 1, 0)
+            if vict.limb_condition[(1)] > 0:
+                vict.limb_condition[(1)] = 0
                 if has_flag(vict, PlayerFlag.CLARM):
                     set_flag(vict, PlayerFlag.CLARM, False)
                 _loses(g, ch, vict, "left arm")
                 remove_limb(g, vict, 2)
-            elif char_get_limb_condition(vict, 0) > 0:
-                char_set_limb_condition(vict, 0, 100)
+            elif vict.limb_condition[(0)] > 0:
+                vict.limb_condition[(0)] = 100
                 if has_flag(vict, PlayerFlag.CRARM):
                     set_flag(vict, PlayerFlag.CRARM, False)
                 _loses(g, ch, vict, "right arm")
                 remove_limb(g, vict, 1)
         else:  # It's a leg
-            if char_get_limb_condition(vict, 3) > 0:
-                char_set_limb_condition(vict, 3, 100)
+            if vict.limb_condition[(3)] > 0:
+                vict.limb_condition[(3)] = 100
                 if has_flag(vict, PlayerFlag.CLLEG):
                     set_flag(vict, PlayerFlag.CLLEG, False)
                 _loses(g, ch, vict, "left leg")
                 remove_limb(g, vict, 4)
-            elif char_get_limb_condition(vict, 2) > 0:
-                char_set_limb_condition(vict, 2, 100)
+            elif vict.limb_condition[(2)] > 0:
+                vict.limb_condition[(2)] = 100
                 if has_flag(vict, PlayerFlag.CRLEG):
                     set_flag(vict, PlayerFlag.CRLEG, False)
                 _loses(g, ch, vict, "right leg")
@@ -1136,7 +1070,7 @@ def _advanced_energy(g: GameWorld, ch: Character | None, dmg: int) -> int:
     count = char_get_level(ch)
     add = 0
 
-    if char_get_bonuses(ch, BONUS_LEECH):
+    if ch.bonuses[BONUS_LEECH]:
         rate = float(count) * 0.2
 
         if rate > 0.0:
@@ -1155,7 +1089,7 @@ def _advanced_energy(g: GameWorld, ch: Character | None, dmg: int) -> int:
                 act(g, "@MYou leech some of the energy away!@n", True, ch, None, None, act_target(act_to.actor))
                 act(g, "@m$n@M leeches some of the energy away!@n", True, ch, None, None, act_target(act_to.room))
 
-    if char_get_bonuses(ch, BONUS_INTOLERANT):
+    if ch.bonuses[BONUS_INTOLERANT]:
         rate = float(count) * 0.2
 
         if rate > 0.0:
@@ -1186,9 +1120,9 @@ def _advanced_energy(g: GameWorld, ch: Character | None, dmg: int) -> int:
 
 def roll_accuracy(g: GameWorld, ch: Character, skill: int, kiatt: bool) -> int:
     if not char_is_npc(ch):
-        if char_get_bonuses(ch, BONUS_ACCURATE):
+        if ch.bonuses[BONUS_ACCURATE]:
             skill = int(skill + skill * (0.10 if kiatt else 0.20))
-        elif char_get_bonuses(ch, BONUS_POORDEPTH):
+        elif ch.bonuses[BONUS_POORDEPTH]:
             skill = int(skill - skill * (0.10 if kiatt else 0.20))
 
     if skill < 40:
@@ -1203,20 +1137,20 @@ def calc_critical(g: GameWorld, ch: Character, loc: int) -> float:
     multi = 1.0
 
     if loc == 0:  # Head
-        if char_get_bonuses(ch, BONUS_POWERHIT):
+        if ch.bonuses[BONUS_POWERHIT]:
             if roll <= 15:
                 multi = 4.0
-            elif char_get_bonuses(ch, BONUS_SOFT):
+            elif ch.bonuses[BONUS_SOFT]:
                 multi = 1.0
             else:
                 multi = 2.0
-        elif char_get_bonuses(ch, BONUS_SOFT):
+        elif ch.bonuses[BONUS_SOFT]:
             multi = 1.0
         else:
             multi = 2.0
     elif loc == 1:  # Limb
-        multi = 0.25 if char_get_bonuses(ch, BONUS_SOFT) else 0.5
-    elif char_get_bonuses(ch, BONUS_SOFT):  # Body
+        multi = 0.25 if ch.bonuses[BONUS_SOFT] else 0.5
+    elif ch.bonuses[BONUS_SOFT]:  # Body
         multi = 0.5
 
     return multi
@@ -1247,15 +1181,13 @@ def roll_hitloc(g: GameWorld, ch: Character, vict: Character, skill: int) -> int
         location = rand_number(g, 4, 5)
 
     if not char_is_npc(vict):
-        if location == 4 and char_get_limb_condition(vict, 0) <= 0 and char_get_limb_condition(vict, 1) <= 0:  # No arms
+        if location == 4 and vict.limb_condition[(0)] <= 0 and vict.limb_condition[(1)] <= 0:  # No arms
             location = 5
 
-        if location == 5 and char_get_limb_condition(vict, 2) <= 0 and char_get_limb_condition(vict, 3) <= 0:  # No legs
+        if location == 5 and vict.limb_condition[(2)] <= 0 and vict.limb_condition[(3)] <= 0:  # No legs
             location = 4
 
-        if (
-            location == 4 and char_get_limb_condition(vict, 0) <= 0 and char_get_limb_condition(vict, 1) <= 0
-        ):  # Both failed, make body
+        if location == 4 and vict.limb_condition[(0)] <= 0 and vict.limb_condition[(1)] <= 0:  # Both failed, make body
             location = 1
 
     if char_is_npc(vict):
@@ -1300,9 +1232,9 @@ def _armor_calc(ch: Character, dmg: int, type_: int) -> int:
     bonus = 0.0
 
     for i in range(NUM_WEARS):
-        obj = char_get_equipment(ch, i)
+        obj = ch.equipment[i]
         if obj is not None:
-            found = _MATERIAL_ARMOR.get(obj_get_value(obj, VAL_ALL_MATERIAL))
+            found = _MATERIAL_ARMOR.get(obj.value[VAL_ALL_MATERIAL])
             if found is not None:
                 loc, bonus = found
 
@@ -1367,7 +1299,7 @@ def _hurt_limb(g: GameWorld, ch: Character, vict: Character | None, chance: int,
 
     if not is_sparring(ch) and area in (0, 1):
         for limb, check, clear, name in _HURT_LIMBS[area]:
-            if char_get_limb_condition(vict, limb) - dmg <= 0:
+            if vict.limb_condition[limb] - dmg <= 0:
                 act(
                     g,
                     str_format("@RYour attack @YDESTROYS @r$N's@R {}!@n", name),
@@ -1395,15 +1327,15 @@ def _hurt_limb(g: GameWorld, ch: Character, vict: Character | None, chance: int,
                     vict,
                     act_target(act_to.notvict),
                 )
-                char_set_limb_condition(vict, limb, 0)
+                vict.limb_condition[limb] = 0
                 if has_flag(vict, PlayerFlag.THANDW):
                     set_flag(vict, PlayerFlag.THANDW, False)
                 if has_flag(vict, check):
                     set_flag(vict, clear, False)
                 remove_limb(g, vict, 2)  # quirk: the left arm, whichever limb it was
                 return
-            if char_get_limb_condition(vict, limb) > 0:
-                char_set_limb_condition(vict, limb, char_get_limb_condition(vict, limb) - dmg)
+            if vict.limb_condition[limb] > 0:
+                vict.limb_condition[limb] = vict.limb_condition[limb] - dmg
                 act(
                     g,
                     str_format("@RYour attack hurts @r$N's@R {}!@n", name),
@@ -1480,7 +1412,7 @@ def _eq_damage_aftermath(g: GameWorld, vict: Character) -> None:
 
 
 def _damage_eq(g: GameWorld, vict: Character, location: int) -> None:
-    eq = char_get_equipment(vict, location)
+    eq = vict.equipment[location]
     if eq is not None and rand_number(g, 1, 20) >= 19 and not has_flag(vict, AffFlag.SANCTUARY):
         if has_flag(eq, ExtraFlag.UNBREAKABLE):
             return
@@ -1497,16 +1429,16 @@ def _damage_eq(g: GameWorld, vict: Character, location: int) -> None:
         elif has_flag(vict, AffFlag.BLESS):
             return
 
-        obj_set_value(eq, VAL_ALL_HEALTH, obj_get_value(eq, VAL_ALL_HEALTH) - loss)
-        if obj_get_value(eq, VAL_ALL_HEALTH) <= 0:
-            obj_set_value(eq, VAL_ALL_HEALTH, 0)
+        eq.value[VAL_ALL_HEALTH] = eq.value[VAL_ALL_HEALTH] - loss
+        if eq.value[VAL_ALL_HEALTH] <= 0:
+            eq.value[VAL_ALL_HEALTH] = 0
             set_flag(eq, ExtraFlag.BROKEN, True)
             act(g, "@WYour $p@W completely breaks!@n", False, None, eq, vict, act_target(act_to.vict))
             act(g, "@C$N's@W $p@W completely breaks!@n", False, None, eq, vict, act_target(act_to.notvict))
             perform_remove(g, vict, location)
             if not char_is_npc(vict):
                 save_char(g, vict)
-        elif obj_get_value(eq, VAL_ALL_MATERIAL) in (MATERIAL_LEATHER, MATERIAL_COTTON, MATERIAL_SILK):
+        elif eq.value[VAL_ALL_MATERIAL] in (MATERIAL_LEATHER, MATERIAL_COTTON, MATERIAL_SILK):
             act(g, "@WYour $p@W rips a little!@n", False, None, eq, vict, act_target(act_to.vict))
             act(g, "@C$N's@W $p@W rips a little!@n", False, None, eq, vict, act_target(act_to.notvict))
             _eq_damage_aftermath(g, vict)
@@ -1524,27 +1456,27 @@ def huge_update(g: GameWorld) -> None:
     dmg = 0
     ch = None
     for k in each_obj(g):
-        if obj_get_aucter(k) > 0 and obj_get_aucTime(k) + 604800 <= game_now(g):
-            if obj_get_in_room(k) != room_vnum(0) and obj_get_in_room(k) == room_vnum(80):
-                inroom = obj_get_in_room(k)
+        if k.aucter > 0 and k.aucTime + 604800 <= game_now(g):
+            if k.in_room != room_vnum(0) and k.in_room == room_vnum(80):
+                inroom = k.in_room
                 set_flag(room_of(g, inroom), RoomFlag.HOUSE_CRASH, False)
                 extract_obj(g, k)
                 continue
-        if obj_get_kicharge(k) <= 0:
+        if k.kicharge <= 0:
             continue
         if obj_get_vnum(g, k) != obj_vnum(82) and obj_get_vnum(g, k) != obj_vnum(83):
             continue
-        if obj_get_distance(k) <= 0:
-            if obj_get_kitype(k) is Skill.GENKI_DAMA:
-                if char_get_in_room(nn(obj_get_target(g, k))) == obj_get_in_room(k):
-                    ch = nn(obj_get_user(g, k))
-                    if char_get_in_room(ch) == obj_get_in_room(k):
+        if k.distance <= 0:
+            if k.kitype is Skill.GENKI_DAMA:
+                if nn(k.target).in_room == k.in_room:
+                    ch = nn(k.user)
+                    if ch.in_room == k.in_room:
                         bonus = 2
                     act(
                         g,
                         "@WThe large @cS@Cp@wi@cr@Ci@wt @cB@Co@wm@cb@W descends on YOU! It eclipses everything above you as it crushes down into you! You struggle against it with all your might!@n",
                         True,
-                        nn(obj_get_target(g, k)),
+                        nn(k.target),
                         None,
                         None,
                         act_target(act_to.actor),
@@ -1553,18 +1485,18 @@ def huge_update(g: GameWorld) -> None:
                         g,
                         "@WThe large @cS@Cp@wi@cr@Ci@wt @cB@Co@wm@cb@W descends on @C$n@W! It completely obscures $m from view as it crushes into $s body! It appears to be facing some resistance from $m!@n",
                         True,
-                        nn(obj_get_target(g, k)),
+                        nn(k.target),
                         None,
                         None,
                         act_target(act_to.room),
                     )
-                    send_to_room(g, obj_get_in_room(k), "\r\n")
-                    if getCurPL(g, nn(obj_get_target(g, k))) * bonus < obj_get_kicharge(k) * 5:
+                    send_to_room(g, k.in_room, "\r\n")
+                    if getCurPL(g, nn(k.target)) * bonus < k.kicharge * 5:
                         act(
                             g,
                             "@WYour strength is no match for the power of the attack! It slowly grinds into you before exploding into a massive blast!@n",
                             True,
-                            nn(obj_get_target(g, k)),
+                            nn(k.target),
                             None,
                             None,
                             act_target(act_to.actor),
@@ -1573,28 +1505,28 @@ def huge_update(g: GameWorld) -> None:
                             g,
                             "@C$n@W's strength is no match for the power of the attack! It slowly grinds into $m before exploding into a massive blast!@n",
                             True,
-                            nn(obj_get_target(g, k)),
+                            nn(k.target),
                             None,
                             None,
                             act_target(act_to.room),
                         )
                         skill = init_skill(g, ch, Skill.GENKI_DAMA)
-                        dmg = int(obj_get_kicharge(k) * 1.25)
-                        hurt(g, 0, 0, ch, nn(obj_get_target(g, k)), None, dmg, 1)
+                        dmg = int(k.kicharge * 1.25)
+                        hurt(g, 0, 0, ch, nn(k.target), None, dmg, 1)
                         dmg = dmg // 2
-                        for vict in room_people(g, obj_get_in_room(k)):
+                        for vict in room_people(g, k.in_room):
                             if vict == ch:
                                 continue
                             if has_flag(vict, AffFlag.SPIRIT) and not char_is_npc(vict):
                                 continue
-                            if vict == nn(obj_get_target(g, k)):
+                            if vict == nn(k.target):
                                 continue
                             if has_flag(vict, AffFlag.GROUP):
-                                if char_get_master(g, vict) == ch:
+                                if vict.master == ch:
                                     continue
-                                if char_get_master(g, ch) == vict:
+                                if ch.master == vict:
                                     continue
-                                if char_get_master(g, vict) == char_get_master(g, ch):
+                                if vict.master == ch.master:
                                     continue
                             if char_get_level(vict) <= 8 and not char_is_npc(vict):
                                 continue
@@ -1607,7 +1539,7 @@ def huge_update(g: GameWorld) -> None:
                                     or has_flag(vict, AffFlag.ZANZOKEN)
                                 )
                                 and (getCurST(g, vict)) >= 1
-                                and char_get_position(vict) != POS_SLEEPING
+                                and vict.position != POS_SLEEPING
                             ):
                                 act(
                                     g,
@@ -1683,7 +1615,7 @@ def huge_update(g: GameWorld) -> None:
                                         loss = 0.4
                                     elif count >= 10:
                                         loss = 0.25
-                                    char_set_exp(vict, int(char_get_exp(vict) - char_get_exp(vict) * loss))
+                                    vict.exp = int(vict.exp - vict.exp * loss)
                             act(
                                 g,
                                 "@R$N@r is caught by the explosion!@n",
@@ -1707,8 +1639,8 @@ def huge_update(g: GameWorld) -> None:
                             )
                             hurt(g, 0, 0, ch, vict, None, dmg, 1)
                             continue
-                        room_set_dmg(g, obj_get_in_room(k), 100)
-                        if (zone := find_zone_by_thing(g, char_get_in_room(ch))) is not None:
+                        room_set_dmg(g, k.in_room, 100)
+                        if (zone := find_zone_by_thing(g, ch.in_room)) is not None:
                             send_to_zone(g, "A MASSIVE explosion shakes the entire area!\r\n", zone)
                         extract_obj(g, k)
                         continue
@@ -1717,7 +1649,7 @@ def huge_update(g: GameWorld) -> None:
                             g,
                             "@WYou manage to overpower the attack! You lift up into the sky slowly with it and toss it up and away out of sight!@n",
                             True,
-                            nn(obj_get_target(g, k)),
+                            nn(k.target),
                             None,
                             None,
                             act_target(act_to.actor),
@@ -1726,33 +1658,31 @@ def huge_update(g: GameWorld) -> None:
                             g,
                             "@C$n@W manages to unbelievably overpower the attack! It is lifted up into the sky and tossed away dramaticly!@n",
                             True,
-                            nn(obj_get_target(g, k)),
+                            nn(k.target),
                             None,
                             None,
                             act_target(act_to.room),
                         )
-                        hurt(g, 0, 0, ch, nn(obj_get_target(g, k)), None, 0, 1)
-                        decCurST(g, nn(obj_get_target(g, k)), obj_get_kicharge(k) // 4, 0)
+                        hurt(g, 0, 0, ch, nn(k.target), None, 0, 1)
+                        decCurST(g, nn(k.target), k.kicharge // 4, 0)
                         extract_obj(g, k)
                         continue
-                elif char_get_in_room(nn(obj_get_target(g, k))) != obj_get_in_room(k):
-                    ch = nn(obj_get_user(g, k))
+                elif nn(k.target).in_room != k.in_room:
+                    ch = nn(k.user)
                     send_to_room(
                         g,
-                        obj_get_in_room(k),
+                        k.in_room,
                         "@WThe large @cS@Cp@wi@cr@Ci@wt @cB@Co@wm@cb@W descends on the area! It slowly burns into the ground before exploding magnificently!@n\r\n",
                     )
                     skill = init_skill(g, ch, Skill.GENKI_DAMA)
-                    dmg = obj_get_kicharge(k)
+                    dmg = k.kicharge
                     dmg = dmg // 2
-                    for vict in room_people(g, obj_get_in_room(k)):
+                    for vict in room_people(g, k.in_room):
                         if vict == ch:
                             continue
                         if has_flag(vict, AffFlag.SPIRIT) and not char_is_npc(vict):
                             continue
-                        if has_flag(vict, AffFlag.GROUP) and (
-                            char_get_master(g, vict) == ch or char_get_master(g, ch) == vict
-                        ):
+                        if has_flag(vict, AffFlag.GROUP) and (vict.master == ch or ch.master == vict):
                             continue
                         if char_get_level(vict) <= 8 and not char_is_npc(vict):
                             continue
@@ -1765,7 +1695,7 @@ def huge_update(g: GameWorld) -> None:
                                 or has_flag(vict, AffFlag.ZANZOKEN)
                             )
                             and (getCurST(g, vict)) >= 1
-                            and char_get_position(vict) != POS_SLEEPING
+                            and vict.position != POS_SLEEPING
                         ):
                             act(
                                 g,
@@ -1834,22 +1764,22 @@ def huge_update(g: GameWorld) -> None:
                         act(g, "@R$N@r is caught by the explosion!@n", True, ch, None, vict, act_target(act_to.notvict))
                         hurt(g, 0, 0, ch, vict, None, dmg, 1)
                         continue
-                    room_set_dmg(g, obj_get_in_room(k), 100)
-                    if (zone := find_zone_by_thing(g, char_get_in_room(ch))) is not None:
+                    room_set_dmg(g, k.in_room, 100)
+                    if (zone := find_zone_by_thing(g, ch.in_room)) is not None:
                         send_to_zone(g, "A MASSIVE explosion shakes the entire area!\r\n", zone)
                     extract_obj(g, k)
                     continue
                 continue
-            if obj_get_kitype(k) is Skill.GENOCIDE:
-                if char_get_in_room(nn(obj_get_target(g, k))) == obj_get_in_room(k):
-                    ch = nn(obj_get_user(g, k))
-                    if char_get_in_room(ch) == obj_get_in_room(k):
+            if k.kitype is Skill.GENOCIDE:
+                if nn(k.target).in_room == k.in_room:
+                    ch = nn(k.user)
+                    if ch.in_room == k.in_room:
                         bonus = 2
                     act(
                         g,
                         "@WThe large @mG@Me@wn@mo@Mc@wi@md@Me@W descends on YOU! It eclipses everything above you as it crushes down into you! You struggle against it with all your might!@n",
                         True,
-                        nn(obj_get_target(g, k)),
+                        nn(k.target),
                         None,
                         None,
                         act_target(act_to.actor),
@@ -1858,18 +1788,18 @@ def huge_update(g: GameWorld) -> None:
                         g,
                         "@WThe large @mG@Me@wn@mo@Mc@wi@md@Me@W descends on @C$n@W! It completely obscures $m from view as it crushes into $s body! It appears to be facing some resistance from $m!@n",
                         True,
-                        nn(obj_get_target(g, k)),
+                        nn(k.target),
                         None,
                         None,
                         act_target(act_to.room),
                     )
-                    send_to_room(g, obj_get_in_room(k), "\r\n")
-                    if getCurPL(g, nn(obj_get_target(g, k))) * bonus < obj_get_kicharge(k) * 10:
+                    send_to_room(g, k.in_room, "\r\n")
+                    if getCurPL(g, nn(k.target)) * bonus < k.kicharge * 10:
                         act(
                             g,
                             "@WYour strength is no match for the power of the attack! It slowly grinds into you before exploding into a massive blast!@n",
                             True,
-                            nn(obj_get_target(g, k)),
+                            nn(k.target),
                             None,
                             None,
                             act_target(act_to.actor),
@@ -1878,28 +1808,28 @@ def huge_update(g: GameWorld) -> None:
                             g,
                             "@C$n@W's strength is no match for the power of the attack! It slowly grinds into $m before exploding into a massive blast!@n",
                             True,
-                            nn(obj_get_target(g, k)),
+                            nn(k.target),
                             None,
                             None,
                             act_target(act_to.room),
                         )
                         skill = init_skill(g, ch, Skill.GENOCIDE)
-                        dmg = obj_get_kicharge(k)
-                        hurt(g, 0, 0, ch, nn(obj_get_target(g, k)), None, dmg, 1)
+                        dmg = k.kicharge
+                        hurt(g, 0, 0, ch, nn(k.target), None, dmg, 1)
                         dmg = dmg // 2
-                        for vict in room_people(g, obj_get_in_room(k)):
+                        for vict in room_people(g, k.in_room):
                             if vict == ch:
                                 continue
                             if has_flag(vict, AffFlag.SPIRIT) and not char_is_npc(vict):
                                 continue
-                            if vict == nn(obj_get_target(g, k)):
+                            if vict == nn(k.target):
                                 continue
                             if has_flag(vict, AffFlag.GROUP):
-                                if char_get_master(g, vict) == ch:
+                                if vict.master == ch:
                                     continue
-                                if char_get_master(g, ch) == vict:
+                                if ch.master == vict:
                                     continue
-                                if char_get_master(g, vict) == char_get_master(g, ch):
+                                if vict.master == ch.master:
                                     continue
                             if char_get_level(vict) <= 8 and not char_is_npc(vict):
                                 continue
@@ -1912,7 +1842,7 @@ def huge_update(g: GameWorld) -> None:
                                     or has_flag(vict, AffFlag.ZANZOKEN)
                                 )
                                 and (getCurST(g, vict)) >= 1
-                                and char_get_position(vict) != POS_SLEEPING
+                                and vict.position != POS_SLEEPING
                             ):
                                 act(
                                     g,
@@ -1987,7 +1917,7 @@ def huge_update(g: GameWorld) -> None:
                                         loss = 0.4
                                     elif count >= 10:
                                         loss = 0.25
-                                    char_set_exp(vict, int(char_get_exp(vict) - char_get_exp(vict) * loss))
+                                    vict.exp = int(vict.exp - vict.exp * loss)
                             act(
                                 g,
                                 "@R$N@r is caught by the explosion!@n",
@@ -2011,8 +1941,8 @@ def huge_update(g: GameWorld) -> None:
                             )
                             hurt(g, 0, 0, ch, vict, None, dmg, 1)
                             continue
-                        room_set_dmg(g, obj_get_in_room(k), 100)
-                        if (zone := find_zone_by_thing(g, char_get_in_room(ch))) is not None:
+                        room_set_dmg(g, k.in_room, 100)
+                        if (zone := find_zone_by_thing(g, ch.in_room)) is not None:
                             send_to_zone(g, "A MASSIVE explosion shakes the entire area!\r\n", zone)
                         extract_obj(g, k)
                         continue
@@ -2021,7 +1951,7 @@ def huge_update(g: GameWorld) -> None:
                             g,
                             "@WYou manage to overpower the attack! You lift up into the sky slowly with it and toss it up and away out of sight!@n",
                             True,
-                            nn(obj_get_target(g, k)),
+                            nn(k.target),
                             None,
                             None,
                             act_target(act_to.actor),
@@ -2030,33 +1960,31 @@ def huge_update(g: GameWorld) -> None:
                             g,
                             "@C$n@W manages to unbelievably overpower the attack! It is lifted up into the sky and tossed away dramaticly!@n",
                             True,
-                            nn(obj_get_target(g, k)),
+                            nn(k.target),
                             None,
                             None,
                             act_target(act_to.room),
                         )
-                        hurt(g, 0, 0, ch, nn(obj_get_target(g, k)), None, 0, 1)
-                        decCurST(g, nn(obj_get_target(g, k)), obj_get_kicharge(k) // 4, 0)
+                        hurt(g, 0, 0, ch, nn(k.target), None, 0, 1)
+                        decCurST(g, nn(k.target), k.kicharge // 4, 0)
                         extract_obj(g, k)
                         continue
-                elif char_get_in_room(nn(obj_get_target(g, k))) != obj_get_in_room(k):
-                    ch = nn(obj_get_user(g, k))
+                elif nn(k.target).in_room != k.in_room:
+                    ch = nn(k.user)
                     send_to_room(
                         g,
-                        obj_get_in_room(k),
+                        k.in_room,
                         "@WThe large @mG@Me@wn@mo@Mc@wi@md@Me@W descends on the area! It slowly burns into the ground before exploding magnificantly!@n\r\n",
                     )
                     skill = init_skill(g, ch, Skill.GENOCIDE)
-                    dmg = obj_get_kicharge(k)
+                    dmg = k.kicharge
                     dmg = dmg // 2
-                    for vict in room_people(g, obj_get_in_room(k)):
+                    for vict in room_people(g, k.in_room):
                         if vict == ch:
                             continue
                         if has_flag(vict, AffFlag.SPIRIT) and not char_is_npc(vict):
                             continue
-                        if has_flag(vict, AffFlag.GROUP) and (
-                            char_get_master(g, vict) == ch or char_get_master(g, ch) == vict
-                        ):
+                        if has_flag(vict, AffFlag.GROUP) and (vict.master == ch or ch.master == vict):
                             continue
                         if char_get_level(vict) <= 8 and not char_is_npc(vict):
                             continue
@@ -2069,7 +1997,7 @@ def huge_update(g: GameWorld) -> None:
                                 or has_flag(vict, AffFlag.ZANZOKEN)
                             )
                             and (getCurST(g, vict)) >= 1
-                            and char_get_position(vict) != POS_SLEEPING
+                            and vict.position != POS_SLEEPING
                         ):
                             act(
                                 g,
@@ -2137,8 +2065,8 @@ def huge_update(g: GameWorld) -> None:
                         act(g, "@R$N@r is caught by the explosion!@n", True, ch, None, vict, act_target(act_to.notvict))
                         hurt(g, 0, 0, ch, vict, None, dmg, 1)
                         continue
-                    room_set_dmg(g, obj_get_in_room(k), 100)
-                    if (zone := find_zone_by_thing(g, char_get_in_room(ch))) is not None:
+                    room_set_dmg(g, k.in_room, 100)
+                    if (zone := find_zone_by_thing(g, ch.in_room)) is not None:
                         send_to_zone(g, "A MASSIVE explosion shakes the entire area!\r\n", zone)
                     extract_obj(g, k)
                     continue
@@ -2146,12 +2074,12 @@ def huge_update(g: GameWorld) -> None:
             extract_obj(g, k)
             continue
         act(g, "$p@W descends slowly towards the ground!@n", True, None, k, None, act_target(act_to.room))
-        obj_set_distance(k, obj_get_distance(k) - 1)
+        k.distance = k.distance - 1
 
 
 def homing_update(g: GameWorld) -> None:
     for k in each_obj(g):
-        if obj_get_kicharge(k) <= 0:
+        if k.kicharge <= 0:
             continue
         if (
             obj_get_vnum(g, k) != obj_vnum(80)
@@ -2159,17 +2087,17 @@ def homing_update(g: GameWorld) -> None:
             and obj_get_vnum(g, k) != obj_vnum(84)
         ):
             continue
-        if obj_get_target(g, k) is not None and obj_get_user(g, k) is not None:
-            ch = nn(obj_get_user(g, k))
-            vict = nn(obj_get_target(g, k))
+        if k.target is not None and k.user is not None:
+            ch = nn(k.user)
+            vict = nn(k.target)
             if obj_get_vnum(g, k) == obj_vnum(80):
-                if not obj_get_in_room(k):
+                if not k.in_room:
                     continue
-                if obj_get_in_room(k) != char_get_in_room(vict):
+                if k.in_room != vict.in_room:
                     act(g, "@wThe $p@w pursues after you!@n", True, vict, k, None, act_target(act_to.actor))
                     act(g, "@wThe $p@W pursues after @C$n@w!@n", True, vict, k, None, act_target(act_to.room))
                     obj_from_room(g, k)
-                    obj_to_room(g, k, char_get_in_room(vict))
+                    obj_to_room(g, k, vict.in_room)
                     continue
                 act(
                     g,
@@ -2208,7 +2136,7 @@ def homing_update(g: GameWorld) -> None:
                         None,
                         act_target(act_to.room),
                     )
-                    dmg = obj_get_kicharge(k)
+                    dmg = k.kicharge
                     extract_obj(g, k)
                     hurt(g, 0, 0, ch, vict, None, dmg, 1)
                     continue
@@ -2231,12 +2159,12 @@ def homing_update(g: GameWorld) -> None:
                         None,
                         act_target(act_to.room),
                     )
-                    obj_set_kicharge(k, obj_get_kicharge(k) - (obj_get_kicharge(k) // 10))
-                    if obj_get_kicharge(k) <= 0:
+                    k.kicharge = k.kicharge - (k.kicharge // 10)
+                    if k.kicharge <= 0:
                         send_to_room(
                             g,
-                            obj_get_in_room(k),
-                            str_format("{} has lost all its energy and disappears.\r\n", obj_get_short_description(k)),
+                            k.in_room,
+                            str_format("{} has lost all its energy and disappears.\r\n", k.short_description),
                         )
                         extract_obj(g, k)
                     continue
@@ -2258,13 +2186,13 @@ def homing_update(g: GameWorld) -> None:
                     None,
                     act_target(act_to.room),
                 )
-                if room_get_dmg(g, char_get_in_room(vict)) <= 95:
-                    room_set_dmg(g, char_get_in_room(vict), room_get_dmg(g, char_get_in_room(vict)) + (5))
+                if room_get_dmg(g, vict.in_room) <= 95:
+                    room_set_dmg(g, vict.in_room, room_get_dmg(g, vict.in_room) + (5))
                 extract_obj(g, k)
                 continue
                 continue
             elif obj_get_vnum(g, k) == obj_vnum(81) or obj_get_vnum(g, k) == obj_vnum(84):
-                if obj_get_in_room(k) != char_get_in_room(vict):
+                if k.in_room != vict.in_room:
                     act(
                         g,
                         "@wYou lose sight of @C$N@W and let $p@W fly away!@n",
@@ -2325,11 +2253,11 @@ def homing_update(g: GameWorld) -> None:
                             None,
                             act_target(act_to.room),
                         )
-                        dmg = obj_get_kicharge(k)
+                        dmg = k.kicharge
                         extract_obj(g, k)
                         hurt(g, 0, 0, ch, vict, None, dmg, 1)
                     elif obj_get_vnum(g, k) == obj_vnum(84):
-                        dmg = obj_get_kicharge(k)
+                        dmg = k.kicharge
                         if dmg > getEffMaxPL(g, vict) // 5 and (
                             vict.race is not Race.MAJIN and vict.race is not Race.BIO
                         ):
@@ -2515,12 +2443,12 @@ def homing_update(g: GameWorld) -> None:
                         None,
                         act_target(act_to.room),
                     )
-                    obj_set_kicharge(k, obj_get_kicharge(k) - (obj_get_kicharge(k) // 10))
-                    if obj_get_kicharge(k) <= 0:
+                    k.kicharge = k.kicharge - (k.kicharge // 10)
+                    if k.kicharge <= 0:
                         send_to_room(
                             g,
-                            obj_get_in_room(k),
-                            str_format("{} has lost all its energy and disappears.\r\n", obj_get_short_description(k)),
+                            k.in_room,
+                            str_format("{} has lost all its energy and disappears.\r\n", k.short_description),
                         )
                         extract_obj(g, k)
                     continue
@@ -2542,8 +2470,8 @@ def homing_update(g: GameWorld) -> None:
                     None,
                     act_target(act_to.room),
                 )
-                if room_get_dmg(g, char_get_in_room(vict)) <= 95:
-                    room_set_dmg(g, char_get_in_room(vict), room_get_dmg(g, char_get_in_room(vict)) + (5))
+                if room_get_dmg(g, vict.in_room) <= 95:
+                    room_set_dmg(g, vict.in_room, room_get_dmg(g, vict.in_room) + (5))
                 extract_obj(g, k)
                 continue
 
@@ -2574,7 +2502,7 @@ def _handle_block(g: GameWorld, ch: Character) -> int:
         if not char_get_skill(ch, Skill.BLOCK):
             return 0
         num = char_get_skill(ch, Skill.BLOCK)
-        if ch.race is Race.MUTANT and (char_get_genome(ch, 0) == 3 or char_get_genome(ch, 1) == 3):
+        if ch.race is Race.MUTANT and (ch.genome[(0)] == 3 or ch.genome[(1)] == 3):
             num += 10
         return num + _style_bonus(ch)
     if not char_is_humanoid(ch):  # Animal/monster types
@@ -2594,7 +2522,7 @@ def handle_dodge(g: GameWorld, ch: Character) -> int:
         if not char_get_skill(ch, Skill.DODGE):
             return 0
         num = char_get_skill(ch, Skill.DODGE)
-        if ch.race is Race.MUTANT and (char_get_genome(ch, 0) == 3 or char_get_genome(ch, 1) == 3):
+        if ch.race is Race.MUTANT and (ch.genome[(0)] == 3 or ch.genome[(1)] == 3):
             num += 10
         num += _style_bonus(ch)
         survival = char_get_skills_base(ch, Skill.SURVIVAL)
@@ -2649,22 +2577,22 @@ def handle_defense(g: GameWorld, vict: Character) -> tuple[int, int, int]:
     dge = handle_dodge(g, vict)
 
     if not char_is_npc(vict):
-        if char_get_bonuses(vict, BONUS_WALL):
+        if vict.bonuses[BONUS_WALL]:
             blk = int(blk + char_get_skill(vict, Skill.BLOCK) * 0.20)
 
-        if char_get_bonuses(vict, BONUS_PUSHOVER):
+        if vict.bonuses[BONUS_PUSHOVER]:
             blk = int(blk - char_get_skill(vict, Skill.BLOCK) * 0.20)
 
-        if char_get_equipment(vict, WEAR_WIELD1) is None and char_get_equipment(vict, WEAR_WIELD2) is None:
+        if vict.equipment[WEAR_WIELD1] is None and vict.equipment[WEAR_WIELD2] is None:
             blk += 4
 
         if blk > 110:
             blk = 110
 
-        if char_get_bonuses(vict, BONUS_EVASIVE):
+        if vict.bonuses[BONUS_EVASIVE]:
             dge = int(dge + char_get_skill(vict, Skill.DODGE) * 0.15)
 
-        if char_get_bonuses(vict, BONUS_PUNCHINGBAG):
+        if vict.bonuses[BONUS_PUNCHINGBAG]:
             dge = int(dge - char_get_skill(vict, Skill.DODGE) * 0.15)
 
         if dge > 110:
@@ -2937,10 +2865,10 @@ def dodge_ki(g: GameWorld, ch: Character, vict: Character, type_: int, type2: in
                 return
             obj_to_room(g, obj, ch.in_room)
 
-            obj_set_target(obj, vict)
+            obj.target = vict
             obj.kicharge = damtype(g, ch, type2, skill, 0.2)
             obj.kitype = skill2
-            obj_set_user(obj, ch)
+            obj.user = ch
         else:
             act(g, "@RIt fails to follow after @r$N@R!@n", True, ch, None, vict, act_target(act_to.actor))
             act(g, "@RIt fails to follow after YOU!@n", True, ch, None, vict, act_target(act_to.vict))
@@ -2974,10 +2902,10 @@ def dodge_ki(g: GameWorld, ch: Character, vict: Character, type_: int, type2: in
             return
         obj_to_room(g, obj, ch.in_room)
 
-        obj_set_target(obj, vict)
+        obj.target = vict
         obj.kicharge = damtype(g, ch, type2, skill, 0.3)
         obj.kitype = skill2
-        obj_set_user(obj, ch)
+        obj.user = ch
 
 
 # The damtype helpers take the damage and give it back changed (the C++ changes it through a pointer)
@@ -3019,9 +2947,9 @@ def _damtype_unarmed_hasshuken_or_infuse(ch: Character, dam: int) -> int:
 
 
 def _damtype_unarmed_preference(ch: Character, dam: int) -> int:
-    if char_get_preference(ch) == PREFERENCE_THROWING:
+    if ch.preference == PREFERENCE_THROWING:
         dam = int(dam - dam * 0.15)
-    elif char_get_preference(ch) == PREFERENCE_H2H:
+    elif ch.preference == PREFERENCE_H2H:
         dam = int(dam + dam * 0.20)
     return dam
 
@@ -3042,7 +2970,7 @@ def _damtype_unarmed(ch: Character, skill: int, dam: int) -> int:
         dam = int(dam + dam * 0.1)
 
     # Brawler bonus
-    if char_get_bonuses(ch, BONUS_BRAWLER) > 0:
+    if ch.bonuses[BONUS_BRAWLER] > 0:
         dam = int(dam + dam * 0.2)
 
     if skill == 0:  # Punch.
@@ -3090,7 +3018,7 @@ def _damtype_kai_ki(ch: Character, dam: int, bon: int) -> int:
 
 def _damtype_icer_ki(ch: Character, dam: int, bon: int) -> int:
     return _damtype_race_ki(
-        ch.race is Race.ICER or (ch.race is Race.BIO and (char_get_genome(ch, 0) == 4 or char_get_genome(ch, 1) == 4)),
+        ch.race is Race.ICER or (ch.race is Race.BIO and (ch.genome[(0)] == 4 or ch.genome[(1)] == 4)),
         dam,
         bon,
     )
@@ -3129,14 +3057,14 @@ def _damtype_player_ki(
         if not has_flag(ch, PlayerFlag.THANDW):
             dam = _damtype_unarmed_hasshuken_or_infuse(ch, dam)
 
-        if char_get_bonuses(ch, BONUS_BRAWLER) > 0:
+        if ch.bonuses[BONUS_BRAWLER] > 0:
             dam = int(dam + dam * 0.2)
-        if char_get_preference(ch) == PREFERENCE_KI:
+        if ch.preference == PREFERENCE_KI:
             dam = int(dam - dam * 0.20)
-        if char_get_preference(ch) == PREFERENCE_WEAPON and ch.charge >= getMaxKI(g, ch) * 0.05:
+        if ch.preference == PREFERENCE_WEAPON and ch.charge >= getMaxKI(g, ch) * 0.05:
             dam = int(dam + getMaxKI(g, ch) * 0.05)
             ch.charge = int(ch.charge - getMaxKI(g, ch) * 0.05)
-        elif char_get_preference(ch) == PREFERENCE_WEAPON and ch.charge > 0:
+        elif ch.preference == PREFERENCE_WEAPON and ch.charge > 0:
             dam += ch.charge
             ch.charge = 0
         if group_bonus(g, ch, 2) == 8:
@@ -3165,9 +3093,9 @@ def _damtype_player_ki(
         dam = _damtype_human_ki(ch, dam, 15)
         dam = _damtype_human_grandmaster(ch, skill, dam)
     elif type_ == 23:  # Rogafufuken
-        dam += dam // 100 * char_get_aff_abils_str(ch)
+        dam += dam // 100 * ch.aff_abils.str
         dam = _damtype_focus(ch, dam, focus, 200)
-        if char_get_bonuses(ch, BONUS_BRAWLER) > 0:
+        if ch.bonuses[BONUS_BRAWLER] > 0:
             dam = int(dam + dam * 0.2)
         dam = _damtype_human_grandmaster(ch, skill, dam)
     elif type_ in (25, 26, 27, 28, 30, 31, 54):
@@ -3176,7 +3104,7 @@ def _damtype_player_ki(
             amount = int(getEffMaxPL(g, ch) * hitperc)
             decCurHealth(g, ch, amount, 1)
         if type_ == 27:  # Special Beam Cannon
-            dam += dam // 100 * char_get_aff_abils_intel(ch)
+            dam += dam // 100 * ch.aff_abils.intel
         dam = _damtype_focus(ch, dam, focus, 200)
         dam = _damtype_saiyan_ki(ch, dam, 20)
         dam = _damtype_human_grandmaster(ch, skill, dam)
@@ -3230,18 +3158,18 @@ def damtype(g: GameWorld, ch: Character, type_: int, skill: int, percent: float)
         h2h = _H2H_RANGES.get(type_)
         if h2h is not None:
             base, low_div, high_div = h2h
-            cou1 = base + skill // 4 * (getCurPL(g, ch) // low_div + char_get_aff_abils_str(ch))
-            cou2 = base + skill // 4 * (getCurPL(g, ch) // high_div + char_get_aff_abils_str(ch))
+            cou1 = base + skill // 4 * (getCurPL(g, ch) // low_div + ch.aff_abils.str)
+            cou2 = base + skill // 4 * (getCurPL(g, ch) // high_div + ch.aff_abils.str)
 
         ki = False
         # Set initial damage value.
         if type_ in (-1, 0, 1, 2, 3, 4, 5, 6, 8):
             dam = large_rand(g, cou1, cou2)
-            dam = int(dam + char_get_aff_abils_str(ch) * (dam * 0.005))
+            dam = int(dam + ch.aff_abils.str * (dam * 0.005))
         elif type_ in (51, 52, 56):
             dam = large_rand(g, cou1, cou2)
             dam += char_get_level(ch) * 100
-            dam = int(dam + char_get_aff_abils_str(ch) * (dam * 0.005))
+            dam = int(dam + ch.aff_abils.str * (dam * 0.005))
         else:  # all ki abilities.
             dam = int(getMaxKI(g, ch) * percent)
             ki = True
@@ -3257,7 +3185,7 @@ def damtype(g: GameWorld, ch: Character, type_: int, skill: int, percent: float)
         dam = _damtype_player_ki(g, ch, type_, skill, percent, dam, focus)
     else:
         dam = int((getCurPL(g, ch) * 0.05) + (getEffMaxPL(g, ch) * 0.025))
-        dam = int(dam + (dam * 0.005) * char_get_aff_abils_str(ch))
+        dam = int(dam + (dam * 0.005) * ch.aff_abils.str)
         if char_get_level(ch) >= 120:
             dam = int(dam * 0.25)
         elif char_get_level(ch) >= 110:
@@ -3267,9 +3195,9 @@ def damtype(g: GameWorld, ch: Character, type_: int, skill: int, percent: float)
 
     if char_is_npc(ch):
         if type_ in _PHYSICAL_TYPES:
-            dam = int(dam + char_get_aff_abils_str(ch) * (dam * 0.005))
+            dam = int(dam + ch.aff_abils.str * (dam * 0.005))
         else:
-            dam = int(dam + char_get_aff_abils_intel(ch) * (dam * 0.005))
+            dam = int(dam + ch.aff_abils.intel * (dam * 0.005))
 
         mob_hit = getCurPL(g, ch)
         max_hit = getEffMaxPL(g, ch)
@@ -3330,10 +3258,10 @@ def damtype(g: GameWorld, ch: Character, type_: int, skill: int, percent: float)
         if not char_is_npc(ch) and dam > getEffMaxPL(g, ch) * 0.1:
             dam = int(dam * 0.6)
     else:
-        dam = int(dam + (dam * 0.005) * char_get_aff_abils_intel(ch))
-        if char_get_preference(ch) == PREFERENCE_WEAPON:
+        dam = int(dam + (dam * 0.005) * ch.aff_abils.intel)
+        if ch.preference == PREFERENCE_WEAPON:
             dam = int(dam - dam * 0.25)
-        elif char_get_preference(ch) == PREFERENCE_THROWING:
+        elif ch.preference == PREFERENCE_THROWING:
             dam = int(dam - dam * 0.15)
 
     return dam
@@ -3356,7 +3284,7 @@ def hurt(
     if type_ <= 0:
         if ch.race is Race.SAIYAN and has_flag(ch, PlayerFlag.STAIL):
             dmg = int(dmg + dmg * 0.15)
-        if ch.race is Race.NAMEK and not char_get_equipment(ch, WEAR_HEAD):
+        if ch.race is Race.NAMEK and not ch.equipment[WEAR_HEAD]:
             dmg = int(dmg + dmg * 0.25)
         if group_bonus(g, ch, 2) == 4:
             dmg = int(dmg + dmg * 0.1)
@@ -3370,7 +3298,7 @@ def hurt(
             dmg = int(dmg + dmg * 0.3)
             send_to_room(
                 g,
-                char_get_in_room(ch),
+                ch.in_room,
                 "@wThere is a bright flash of @Yyellow@w light in the wake of the attack!@n\r\n",
             )
     if has_flag(ch, AffFlag.INFUSE) and not has_flag(ch, AffFlag.HASS) and type_ <= 0:
@@ -3378,7 +3306,7 @@ def hurt(
         if dmg > 0:
             if getCurKI(g, ch) - infuse_cost:
                 decCurKI(g, ch, infuse_cost, 0)
-                send_to_room(g, char_get_in_room(ch), "@CA swirl of ki explodes from the attack!@n\r\n")
+                send_to_room(g, ch.in_room, "@CA swirl of ki explodes from the attack!@n\r\n")
             else:
                 act(
                     g,
@@ -3400,15 +3328,15 @@ def hurt(
                 )
                 set_flag(ch, AffFlag.INFUSE, False)
     if vict:
-        if char_get_in_room(vict) == room_vnum(17875):
+        if vict.in_room == room_vnum(17875):
             return
         reveal_hiding(g, vict, 0)
         if has_flag(vict, AffFlag.PARALYZE):
             send_to_char(g, ch, "They are a statue and can't be harmed\r\n")
             return
-        if char_get_kaioken(ch) > 0:
-            dmg += dmg // 100 * (char_get_kaioken(ch) * 2)
-        if vict.race is Race.MUTANT and (char_get_genome(vict, 0) == 8 or char_get_genome(vict, 1) == 8) and type_ == 0:
+        if ch.kaioken > 0:
+            dmg += dmg // 100 * (ch.kaioken * 2)
+        if vict.race is Race.MUTANT and (vict.genome[(0)] == 8 or vict.genome[(1)] == 8) and type_ == 0:
             drain = int(dmg * 0.1)
             dmg -= drain
             decCurST(g, ch, drain, 1)
@@ -3429,23 +3357,16 @@ def hurt(
             if has_flag(vict, PlayerFlag.OOZARU):
                 dmg = int(dmg - dmg * 0.30)
         if type_ > -1:
-            if (
-                char_get_lastattack(ch) != 11
-                and char_get_lastattack(ch) != 39
-                and char_get_lastattack(ch) != 500
-                and char_get_lastattack(ch) < 1000
-            ):
+            if ch.lastattack != 11 and ch.lastattack != 39 and ch.lastattack != 500 and ch.lastattack < 1000:
                 if _handle_combo(g, ch, vict) > 0:
                     if beforered <= 1:
-                        char_set_combo(ch, -1)
-                        char_set_combhits(ch, 0)
+                        ch.combo = -1
+                        ch.combhits = 0
                         send_to_char(g, ch, "@RYou have cut your combo short because you missed your last hit!@n\r\n")
-                    elif char_get_combhits(ch) < _physical_mastery(ch):
+                    elif ch.combhits < _physical_mastery(ch):
                         dmg += _combo_damage(ch, dmg, 0)
-                        if (
-                            char_get_combhits(ch) == 10 or char_get_combhits(ch) == 20 or char_get_combhits(ch) == 30
-                        ) and (
-                            level_exp(ch, char_get_level(ch) + 1) - char_get_exp(ch) > 0 or char_get_level(ch) == 100
+                        if (ch.combhits == 10 or ch.combhits == 20 or ch.combhits == 30) and (
+                            level_exp(ch, char_get_level(ch) + 1) - ch.exp > 0 or char_get_level(ch) == 100
                         ):
                             gain = char_get_level(ch) * 1000
                             if char_get_skill(ch, Skill.FIGHTING_ARTS) >= 100:
@@ -3462,10 +3383,8 @@ def hurt(
                             send_to_char(g, ch, "@D[@mExp@W: @G{}@D]@n\r\n", add_commas(gain))
                     else:
                         dmg += _combo_damage(ch, dmg, 1)
-                        if (
-                            char_get_combhits(ch) == 10 or char_get_combhits(ch) == 20 or char_get_combhits(ch) == 30
-                        ) and (
-                            level_exp(ch, char_get_level(ch) + 1) - char_get_exp(ch) > 0 or char_get_level(ch) == 100
+                        if (ch.combhits == 10 or ch.combhits == 20 or ch.combhits == 30) and (
+                            level_exp(ch, char_get_level(ch) + 1) - ch.exp > 0 or char_get_level(ch) == 100
                         ):
                             gain = char_get_level(ch) * 1000
                             if char_get_skill(ch, Skill.FIGHTING_ARTS) >= 100:
@@ -3480,32 +3399,32 @@ def hurt(
                                 gain = int(gain + gain * 0.1)
                             gain_exp(g, ch, gain)
                             send_to_char(g, ch, "@D[@mExp@W: @G{}@D]@n\r\n", add_commas(gain))
-                        char_set_combo(ch, -1)
-                        char_set_combhits(ch, 0)
-            elif char_get_combhits(ch) > 0 and char_get_lastattack(ch) < 1000:
+                        ch.combo = -1
+                        ch.combhits = 0
+            elif ch.combhits > 0 and ch.lastattack < 1000:
                 send_to_char(g, ch, "@RYou have cut your combo short because you used the wrong attack!@n\r\n")
-                char_set_combo(ch, -1)
-                char_set_combhits(ch, 0)
-        if char_get_lastattack(ch) >= 1000:
-            char_set_lastattack(ch, char_get_lastattack(ch) - (1000))
-        if char_get_preference(vict) == PREFERENCE_KI and char_get_charge(vict) > 0:
+                ch.combo = -1
+                ch.combhits = 0
+        if ch.lastattack >= 1000:
+            ch.lastattack = ch.lastattack - (1000)
+        if vict.preference == PREFERENCE_KI and vict.charge > 0:
             dmg = int(dmg - dmg * 0.08)
         if has_flag(vict, AffFlag.SANCTUARY):
             if char_get_skill(vict, Skill.AQUA_BARRIER):
-                if not room_sunken(g, char_get_in_room(ch)):
+                if not room_sunken(g, ch.in_room):
                     dmg = int(dmg * 0.85)
                 else:
                     dmg = int(dmg * 0.75)
-            if char_get_barrier(vict) - dmg > 0:
+            if vict.barrier - dmg > 0:
                 act(g, "@c$N's@C barrier absorbs the damage!@n", True, ch, None, vict, act_target(act_to.actor))
                 barr = str_format("@CYour barrier absorbs the damage! @D[@B{}@D]@n", add_commas(dmg))
                 act(g, barr, True, ch, None, vict, act_target(act_to.vict))
                 act(g, "@c$N's@C barrier absorbs the damage!@n", True, ch, None, vict, act_target(act_to.notvict))
-                char_set_barrier(vict, char_get_barrier(vict) - (dmg))
+                vict.barrier = vict.barrier - (dmg)
                 dmg = 0
-            elif char_get_barrier(vict) - dmg <= 0:
-                dmg -= char_get_barrier(vict)
-                char_set_barrier(vict, 0)
+            elif vict.barrier - dmg <= 0:
+                dmg -= vict.barrier
+                vict.barrier = 0
                 act(g, "@c$N's@C barrier bursts!@n", True, ch, None, vict, act_target(act_to.actor))
                 act(g, "@CYour barrier bursts!@n", True, ch, None, vict, act_target(act_to.vict))
                 act(g, "@c$N's@C barrier bursts!@n", True, ch, None, vict, act_target(act_to.notvict))
@@ -3523,7 +3442,7 @@ def hurt(
         conlimit = 2000000000
         if type_ == 0:
             vpl = getEffMaxPL(g, vict)
-            vcon = char_get_aff_abils_con(vict)
+            vcon = vict.aff_abils.con
             if vpl < conlimit:
                 index += vpl // 1500 * (vcon // 2)
             elif vpl < conlimit * 2:
@@ -3572,19 +3491,19 @@ def hurt(
             dmg = int(dmg - dmg * 0.1)
         if type_ > 0:
             _advanced_energy(g, vict, dmg)
-            dmg = int(dmg - (dmg * 0.0005) * char_get_aff_abils_wis(vict))
-        if char_get_bonuses(vict, BONUS_LEECH):
+            dmg = int(dmg - (dmg * 0.0005) * vict.aff_abils.wis)
+        if vict.bonuses[BONUS_LEECH]:
             if type_ > 0:
                 dmg = int(dmg - dmg * (char_get_level(vict) // 5 * 0.02))
-        if char_get_bonuses(vict, BONUS_FIREPROOF):
+        if vict.bonuses[BONUS_FIREPROOF]:
             if type_ > 0:
                 dmg = int(dmg - dmg * 0.1)
-        if char_get_bonuses(vict, BONUS_THICKSKIN):
+        if vict.bonuses[BONUS_THICKSKIN]:
             if type_ <= 0:
                 dmg = int(dmg - dmg * 0.20)
             else:
                 dmg = int(dmg - dmg * 0.10)
-        elif char_get_bonuses(vict, BONUS_THINSKIN):
+        elif vict.bonuses[BONUS_THINSKIN]:
             if type_ <= 0:
                 dmg = int(dmg + dmg * 0.20)
             else:
@@ -3601,7 +3520,7 @@ def hurt(
                 dmg = int(dmg - dmg * 0.5)
         if vict.race is Race.KAI:
             dmg = int(dmg + dmg * 0.15)
-        if char_get_grappling(g, ch) == vict and char_get_grap(ch) == 3:
+        if ch.grappling == vict and ch.grap == 3:
             dmg += dmg // 100 * 20
         if not char_is_npc(vict) and char_get_skill(vict, Skill.NANITE_ARMOR):
             nanite = char_get_skill(vict, Skill.NANITE_ARMOR)
@@ -3751,10 +3670,10 @@ def hurt(
                     dmg = int(dmg - (dmg * 0.01) * 5)
         if (
             not has_flag(vict, AffFlag.KNOCKED)
-            and (char_get_position(vict) == POS_SITTING or char_get_position(vict) == POS_RESTING)
+            and (vict.position == POS_SITTING or vict.position == POS_RESTING)
             and char_get_skill(vict, Skill.ROLL) > axion_dice(g, 0)
         ):
-            rollcost = getMaxHealth(g, vict) // 300 * (char_get_aff_abils_str(ch) // 2)
+            rollcost = getMaxHealth(g, vict) // 300 * (ch.aff_abils.str // 2)
             if (getCurST(g, vict)) >= rollcost:
                 act(
                     g,
@@ -3778,7 +3697,7 @@ def hurt(
         ):
             remember(g, vict, ch)
         if char_is_npc(vict) and getCurPL(g, vict) > getEffMaxPL(g, vict) // 4:
-            char_set_lasthit(vict, char_get_idnum(ch))
+            vict.lasthit = ch.idnum
         if has_flag(vict, AffFlag.SLEEP) and rand_number(g, 1, 2) == 2:
             affect_from_char(g, vict, Spell.SLEEP)
             act(g, "@c$N@W seems to be more aware now.@n", True, ch, None, vict, act_target(act_to.actor))
@@ -3788,7 +3707,7 @@ def hurt(
             cureStatusKnockedOut(g, vict, True)
             if char_is_npc(vict) and rand_number(g, 1, 20) >= 12:
                 act(g, "@W$n@W stands up.@n", False, vict, None, None, act_target(act_to.room))
-                char_set_position(vict, POS_STANDING)
+                vict.position = POS_STANDING
         if char_is_npc(ch):
             if char_get_level(ch) > 10:
                 if dmg - index > 0:
@@ -3819,17 +3738,14 @@ def hurt(
             dmg = 0
         if dmg >= 50 and chance > 0:
             _hurt_limb(g, ch, vict, chance, limb, dmg)
-        if (char_is_npc(vict) and dmg > getMaxHealth(g, vict) * 0.7 and char_get_bonuses(ch, BONUS_SADISTIC) > 0) or (
-            char_is_npc(vict)
-            and dmg > getCurHealth(g, vict)
-            and isFullHealth(vict)
-            and char_get_bonuses(ch, BONUS_SADISTIC) > 0
+        if (char_is_npc(vict) and dmg > getMaxHealth(g, vict) * 0.7 and ch.bonuses[BONUS_SADISTIC] > 0) or (
+            char_is_npc(vict) and dmg > getCurHealth(g, vict) and isFullHealth(vict) and ch.bonuses[BONUS_SADISTIC] > 0
         ):
-            char_set_exp(vict, char_get_exp(vict) // 2)
+            vict.exp = vict.exp // 2
         if char_get_carrying(g, vict) and dmg > ((getEffMaxPL(g, vict)) * 0.01) and rand_number(g, 1, 10) >= 8:
             carry_drop(g, vict, 2)
         if (
-            char_get_position(vict) == POS_SITTING
+            vict.position == POS_SITTING
             and char_is_npc(vict)
             and getCurHealth(g, vict) >= (getEffMaxPL(g, vict)) * 0.98
         ):
@@ -3867,12 +3783,12 @@ def hurt(
                 setCurHealth(vict, 1)
                 if char_get_suppressed(vict) > 0:
                     char_set_suppressed(vict, 0)
-                    char_set_suppression(vict, 0)
-                if char_get_fighting(g, vict):
+                    vict.suppression = 0
+                if vict.fighting:
                     stop_fighting(g, vict)
-                if char_get_fighting(g, ch):
+                if ch.fighting:
                     stop_fighting(g, ch)
-                char_set_position(vict, POS_SLEEPING)
+                vict.position = POS_SLEEPING
                 if not char_is_npc(ch):
                     set_flag(vict, AffFlag.KNOCKED, True)
             else:
@@ -3899,7 +3815,7 @@ def hurt(
                 for rew in char_inventory(g, vict):
                     if rew:
                         obj_from_char(g, rew)
-                        obj_to_room(g, rew, char_get_in_room(vict))
+                        obj_to_room(g, rew, vict.in_room)
                         founded = True
                 if founded:
                     act(
@@ -3935,11 +3851,11 @@ def hurt(
                 act_target(act_to.notvict),
             )
             setCurHealth(vict, 1)
-            if char_get_fighting(g, vict):
+            if vict.fighting:
                 stop_fighting(g, vict)
-            if char_get_fighting(g, ch):
+            if ch.fighting:
                 stop_fighting(g, ch)
-            char_set_position(vict, POS_SLEEPING)
+            vict.position = POS_SLEEPING
             if not char_is_npc(ch):
                 set_flag(vict, AffFlag.KNOCKED, True)
         elif is_sparring(ch) and not is_sparring(vict) and char_is_npc(ch):
@@ -3948,7 +3864,7 @@ def hurt(
         elif not is_sparring(ch) and is_sparring(vict) and char_is_npc(vict):
             act(g, "@w$n@w stops sparring!@n", True, ch, None, vict, act_target(act_to.room))
             set_flag(vict, MobFlag.SPAR, False)
-        if char_get_suppressed(vict) > 0 and char_get_suppression(vict) > 0:
+        if char_get_suppressed(vict) > 0 and vict.suppression > 0:
             if char_get_suppressed(vict) > dmg:
                 char_set_suppressed(vict, char_get_suppressed(vict) - (dmg))
                 suppresso = True
@@ -3956,7 +3872,7 @@ def hurt(
                 send_to_char(g, vict, "@GYou no longer have any reserve powerlevel suppressed.@n\r\n")
                 dmg -= char_get_suppressed(vict)
                 char_set_suppressed(vict, 0)
-                char_set_suppression(vict, 0)
+                vict.suppression = 0
         if has_flag(vict, PlayerFlag.IMMORTAL) and not is_sparring(ch) and getCurHealth(g, vict) - dmg <= 0:
             if char_in_arena(g, vict):
                 send_to_all(
@@ -3967,14 +3883,14 @@ def hurt(
                 )
                 char_from_room(g, ch)
                 char_to_room(g, ch, room_vnum(17875))
-                look_at_room(g, char_get_in_room(ch), ch, 0)
+                look_at_room(g, ch.in_room, ch, 0)
                 char_from_room(g, vict)
                 char_to_room(g, vict, room_vnum(17875))
                 setCurHealth(vict, 1)
-                look_at_room(g, char_get_in_room(vict), vict, 0)
-                if char_get_fighting(g, vict):
+                look_at_room(g, vict.in_room, vict, 0)
+                if vict.fighting:
                     stop_fighting(g, vict)
-                if char_get_fighting(g, ch):
+                if ch.fighting:
                     stop_fighting(g, ch)
                 return
             act(
@@ -4007,22 +3923,22 @@ def hurt(
             decCurHealthPercent(g, vict, 1, 1)
             decCurSTPercent(g, vict, 1, 1)
             decCurKIPercent(g, vict, 1, 1)
-            if char_get_fighting(g, vict):
+            if vict.fighting:
                 stop_fighting(g, vict)
-            if char_get_fighting(g, ch):
+            if ch.fighting:
                 stop_fighting(g, ch)
-            char_set_position(vict, POS_SITTING)
+            vict.position = POS_SITTING
             char_from_room(g, vict)
             char_to_room(g, vict, sensei_start_room(vict.sensei))
             return
-        if char_get_grappling(g, vict) and char_get_grappling(g, vict) != ch and type_ == 1:
+        if vict.grappling and vict.grappling != ch and type_ == 1:
             act(
                 g,
                 "@YThe attack hurts YOU as well because you are grappling with $M!@n",
                 True,
                 vict,
                 None,
-                char_get_grappling(g, vict),
+                vict.grappling,
                 act_target(act_to.vict),
             )
             act(
@@ -4031,19 +3947,19 @@ def hurt(
                 True,
                 vict,
                 None,
-                char_get_grappling(g, vict),
+                vict.grappling,
                 act_target(act_to.notvict),
             )
             maindmg = maindmg // 2
-            hurt(g, 0, 0, ch, char_get_grappling(g, vict), None, maindmg, 3)
-        if char_get_grappled(g, vict) and char_get_grappled(g, vict) != ch and type_ == 1:
+            hurt(g, 0, 0, ch, vict.grappling, None, maindmg, 3)
+        if vict.grappled and vict.grappled != ch and type_ == 1:
             act(
                 g,
                 "@YThe attack hurts YOU as well because you are being grappled by $M!@n",
                 True,
                 vict,
                 None,
-                char_get_grappled(g, vict),
+                vict.grappled,
                 act_target(act_to.vict),
             )
             act(
@@ -4052,19 +3968,15 @@ def hurt(
                 True,
                 vict,
                 None,
-                char_get_grappled(g, vict),
+                vict.grappled,
                 act_target(act_to.notvict),
             )
             maindmg = maindmg // 2
-            hurt(g, 0, 0, ch, char_get_grappled(g, vict), None, maindmg, 3)
+            hurt(g, 0, 0, ch, vict.grappled, None, maindmg, 3)
         if not is_sparring(ch) and not has_flag(vict, PlayerFlag.IMMORTAL) and getCurPL(g, vict) - dmg <= 0:
             if getCurPL(g, vict) - dmg <= 0 and not suppresso:
                 decCurHealthPercent(g, vict, 1, 0)
-                if (
-                    not char_is_npc(vict)
-                    and char_get_lifeperc(vict) > 0
-                    and (getCurLF(g, vict)) - (dmg - getCurPL(g, vict)) >= 0
-                ):
+                if not char_is_npc(vict) and vict.lifeperc > 0 and (getCurLF(g, vict)) - (dmg - getCurPL(g, vict)) >= 0:
                     act(g, "@c$N@w barely clings to life!@n", True, ch, None, vict, act_target(act_to.actor))
                     act(g, "@CYou barely cling to life!@n", True, ch, None, vict, act_target(act_to.vict))
                     act(g, "@c$N@w barely clings to life!@n.", True, ch, None, vict, act_target(act_to.notvict))
@@ -4078,8 +3990,8 @@ def hurt(
                     else:
                         incCurHealth(g, vict, char_get_level(vict) * 100, True)
                     return
-                if char_get_death_type(vict) != DTYPE_HEAD:
-                    char_set_death_type(vict, 0)
+                if vict.death_type != DTYPE_HEAD:
+                    vict.death_type = 0
                 if type_ <= 0 and (not char_is_npc(vict) or not has_flag(vict, MobFlag.DUMMY)):
                     _handle_death_msg(g, ch, vict, 0)
                 elif type_ > 0 and (not char_is_npc(vict) or not has_flag(vict, MobFlag.DUMMY)):
@@ -4130,7 +4042,7 @@ def hurt(
                             act_target(act_to.vict),
                         )
                         incCurHealth(g, ch, healhp, True)
-                    if ch.race is Race.MUTANT and (char_get_genome(ch, 0) == 10 or char_get_genome(ch, 1) == 10):
+                    if ch.race is Race.MUTANT and (ch.genome[(0)] == 10 or ch.genome[(1)] == 10):
                         incCurKI(g, ch, int(dmg * 0.05), True)
                     if not is_sparring(ch) and char_is_npc(vict):
                         if type_ == 0 and rand_number(g, 1, 100) >= 97:
@@ -4139,11 +4051,11 @@ def hurt(
                                 ch,
                                 "@YY@yo@Yu @yg@Ya@yi@Yn@y s@Yo@ym@Ye @yb@Yo@yn@Yu@ys @Ye@yx@Yp@ye@Yr@yi@Ye@yn@Yc@ye@Y!@n\r\n",
                             )
-                            gain = int(char_get_exp(vict) * 0.05)
+                            gain = int(vict.exp * 0.05)
                             gain += 1
                             gain_exp(g, ch, gain)
                         elif type_ != 0 and rand_number(g, 1, 100) >= 93:
-                            gain = int(char_get_exp(vict) * 0.05)
+                            gain = int(vict.exp * 0.05)
                             gain += 1
                             gain_exp(g, ch, gain)
                     if is_affected(vict, AffFlag.ECHAINS) and type_ == 0:
@@ -4168,7 +4080,7 @@ def hurt(
                         if char_is_npc(ch):
                             assign_affect(g, vict, AffFlag.ECHAINS, None, -1, 0, 0, 0, 0, 0, -2)
                         else:
-                            char_set_wait(ch, PULSE_3SEC)
+                            ch.wait = PULSE_3SEC
                 elif dmg <= 1:
                     send_to_char(g, ch, "@D[@GDamage@W: @BPitiful...@D]@n\r\n")
                     send_to_char(g, vict, "@D[@rDamage@W: @BPitiful...@D]@n\r\n")
@@ -4184,33 +4096,24 @@ def hurt(
         elif getCurPL(g, vict) - dmg > 0 or suppresso:
             if not suppresso:
                 decCurHealth(g, vict, dmg, 0)
-            if char_get_fighting(g, ch) is None:
+            if ch.fighting is None:
                 set_fighting(g, ch, vict)
-            if char_get_fighting(g, vict) is None:
+            if vict.fighting is None:
                 set_fighting(g, vict, ch)
             if dmg > 1 and not suppresso:
                 if type_ == 0 and getCurPL(g, ch) >= getEffMaxPL(g, ch) * 0.5:
                     raise_ = int((getMaxKI(g, ch) * 0.005) + 1)
                     incCurKI(g, ch, raise_, True)
-                if ch.race is Race.MUTANT and (char_get_genome(ch, 0) == 10 or char_get_genome(ch, 1) == 10):
+                if ch.race is Race.MUTANT and (ch.genome[(0)] == 10 or ch.genome[(1)] == 10):
                     incCurKI(g, ch, int(dmg * 0.05), True)
                 send_to_char(g, ch, "@D[@GDamage@W: @R{}@D]@n", add_commas(dmg))
                 send_to_char(g, vict, "@D[@rDamage@W: @R{}@D]@n\r\n", add_commas(dmg))
-                if char_get_equipment(ch, WEAR_EYE) and vict and not has_flag(ch, PrefFlag.NODEC):
+                if ch.equipment[WEAR_EYE] and vict and not has_flag(ch, PrefFlag.NODEC):
                     if (
                         vict.race is Race.ANDROID
-                        or (
-                            has_flag(nn(char_get_equipment(ch, WEAR_EYE)), ExtraFlag.BSCOUTER)
-                            and getCurPL(g, vict) >= 150000
-                        )
-                        or (
-                            has_flag(nn(char_get_equipment(ch, WEAR_EYE)), ExtraFlag.MSCOUTER)
-                            and getCurPL(g, vict) >= 5000000
-                        )
-                        or (
-                            has_flag(nn(char_get_equipment(ch, WEAR_EYE)), ExtraFlag.ASCOUTER)
-                            and getCurPL(g, vict) >= 15000000
-                        )
+                        or (has_flag(nn(ch.equipment[WEAR_EYE]), ExtraFlag.BSCOUTER) and getCurPL(g, vict) >= 150000)
+                        or (has_flag(nn(ch.equipment[WEAR_EYE]), ExtraFlag.MSCOUTER) and getCurPL(g, vict) >= 5000000)
+                        or (has_flag(nn(ch.equipment[WEAR_EYE]), ExtraFlag.ASCOUTER) and getCurPL(g, vict) >= 15000000)
                     ):
                         send_to_char(g, ch, " @D<@YProcessing@D: @c?????????????@D>@n\r\n")
                     else:
@@ -4221,19 +4124,18 @@ def hurt(
                 if dmg <= 1 and not suppresso and not has_flag(ch, PrefFlag.NODEC):
                     send_to_char(g, ch, "@D[@GDamage@W: @BPitiful...@D]@n")
                     send_to_char(g, vict, "@D[@rDamage@W: @BPitiful...@D]@n\r\n")
-                    if char_get_equipment(ch, WEAR_EYE) and vict and not has_flag(ch, PrefFlag.NODEC):
+                    if ch.equipment[WEAR_EYE] and vict and not has_flag(ch, PrefFlag.NODEC):
                         if (
                             vict.race is Race.ANDROID
                             or (
-                                has_flag(nn(char_get_equipment(ch, WEAR_EYE)), ExtraFlag.BSCOUTER)
-                                and getCurPL(g, vict) >= 150000
+                                has_flag(nn(ch.equipment[WEAR_EYE]), ExtraFlag.BSCOUTER) and getCurPL(g, vict) >= 150000
                             )
                             or (
-                                has_flag(nn(char_get_equipment(ch, WEAR_EYE)), ExtraFlag.MSCOUTER)
+                                has_flag(nn(ch.equipment[WEAR_EYE]), ExtraFlag.MSCOUTER)
                                 and getCurPL(g, vict) >= 5000000
                             )
                             or (
-                                has_flag(nn(char_get_equipment(ch, WEAR_EYE)), ExtraFlag.ASCOUTER)
+                                has_flag(nn(ch.equipment[WEAR_EYE]), ExtraFlag.ASCOUTER)
                                 and getCurPL(g, vict) >= 15000000
                             )
                         ):
@@ -4246,19 +4148,18 @@ def hurt(
                     send_to_char(g, ch, "@D[@GDamage@W: @R{}@D]@n", add_commas(dmg))
                     send_to_char(g, vict, "@D[@rDamage@W: @R{} @c-Suppression-@D]@n\r\n", add_commas(dmg))
                     send_to_char(g, vict, "@D[Suppression@W: @G{}@D]@n\r\n", add_commas(char_get_suppressed(vict)))
-                    if char_get_equipment(ch, WEAR_EYE) and vict and not has_flag(ch, PrefFlag.NODEC):
+                    if ch.equipment[WEAR_EYE] and vict and not has_flag(ch, PrefFlag.NODEC):
                         if (
                             vict.race is Race.ANDROID
                             or (
-                                has_flag(nn(char_get_equipment(ch, WEAR_EYE)), ExtraFlag.BSCOUTER)
-                                and getCurPL(g, vict) >= 150000
+                                has_flag(nn(ch.equipment[WEAR_EYE]), ExtraFlag.BSCOUTER) and getCurPL(g, vict) >= 150000
                             )
                             or (
-                                has_flag(nn(char_get_equipment(ch, WEAR_EYE)), ExtraFlag.MSCOUTER)
+                                has_flag(nn(ch.equipment[WEAR_EYE]), ExtraFlag.MSCOUTER)
                                 and getCurPL(g, vict) >= 5000000
                             )
                             or (
-                                has_flag(nn(char_get_equipment(ch, WEAR_EYE)), ExtraFlag.ASCOUTER)
+                                has_flag(nn(ch.equipment[WEAR_EYE]), ExtraFlag.ASCOUTER)
                                 and getCurPL(g, vict) >= 15000000
                             )
                         ):
@@ -4271,19 +4172,18 @@ def hurt(
                     send_to_char(g, ch, "@D[@GDamage@W: @BPitiful...@D]@n")
                     send_to_char(g, vict, "@D[@rDamage@W: @BPitiful... @c-Suppression-@D]@n\r\n")
                     send_to_char(g, vict, "@D[Suppression@W: @G{}@D]@n\r\n", add_commas(char_get_suppressed(vict)))
-                    if char_get_equipment(ch, WEAR_EYE) and vict:
+                    if ch.equipment[WEAR_EYE] and vict:
                         if (
                             (vict.race is Race.ANDROID and not has_flag(ch, PrefFlag.NODEC))
                             or (
-                                has_flag(nn(char_get_equipment(ch, WEAR_EYE)), ExtraFlag.BSCOUTER)
-                                and getCurPL(g, vict) >= 150000
+                                has_flag(nn(ch.equipment[WEAR_EYE]), ExtraFlag.BSCOUTER) and getCurPL(g, vict) >= 150000
                             )
                             or (
-                                has_flag(nn(char_get_equipment(ch, WEAR_EYE)), ExtraFlag.MSCOUTER)
+                                has_flag(nn(ch.equipment[WEAR_EYE]), ExtraFlag.MSCOUTER)
                                 and getCurPL(g, vict) >= 5000000
                             )
                             or (
-                                has_flag(nn(char_get_equipment(ch, WEAR_EYE)), ExtraFlag.ASCOUTER)
+                                has_flag(nn(ch.equipment[WEAR_EYE]), ExtraFlag.ASCOUTER)
                                 and getCurPL(g, vict) >= 15000000
                             )
                         ):
@@ -4297,22 +4197,19 @@ def hurt(
         if (
             not is_sparring(ch)
             and vict.race is Race.HALFBREED
-            and char_get_fury(vict) < 100
+            and vict.fury < 100
             and not has_flag(vict, PlayerFlag.FURY)
         ):
             send_to_char(g, vict, "@RYour fury increases a little bit!@n\r\n")
-            char_set_fury(vict, char_get_fury(vict) + (1))
-        if is_sparring(ch) and is_sparring(vict) and char_get_lastattack(ch) != -1:
+            vict.fury = vict.fury + (1)
+        if is_sparring(ch) and is_sparring(vict) and ch.lastattack != -1:
             _spar_gain(g, ch, vict, type_, dmg)
         if (
-            (
-                ch.race is Race.SAIYAN
-                or (ch.race is Race.BIO and (char_get_genome(ch, 0) == 2 or char_get_genome(ch, 1) == 2))
-            )
+            (ch.race is Race.SAIYAN or (ch.race is Race.BIO and (ch.genome[(0)] == 2 or ch.genome[(1)] == 2)))
             and not char_is_npc(ch)
             and ((is_sparring(ch) and is_sparring(vict)) or (not is_sparring(ch) and not is_sparring(vict)))
         ):
-            if char_get_position(ch) != POS_RESTING and char_get_position(vict) != POS_RESTING and dmg > 1:
+            if ch.position != POS_RESTING and vict.position != POS_RESTING and dmg > 1:
                 _saiyan_gain(g, ch, vict)
         if vict.race is Race.ARLIAN and not dead and not is_sparring(vict) and not is_sparring(ch):
             handle_evolution(g, vict, dmg)
@@ -4326,7 +4223,7 @@ def hurt(
                     corp = "all corpse"
                     _do("do_get", g, ch, corp)
     elif obj:
-        _sw28 = obj_get_value(obj, VAL_ALL_MATERIAL)
+        _sw28 = obj.value[VAL_ALL_MATERIAL]
         if _sw28 == MATERIAL_STEEL:
             dmg = dmg // 4
         elif _sw28 == MATERIAL_MITHRIL:
@@ -4343,16 +4240,16 @@ def hurt(
             act(g, "$p@w seems unaffected.@n", True, ch, obj, None, act_target(act_to.actor))
             act(g, "$p@w seems unaffected.@n", True, ch, obj, None, act_target(act_to.room))
         elif obj_get_vnum(g, obj) == obj_vnum(79):
-            if obj_get_weight(obj) - dmg > 0:
+            if obj.weight - dmg > 0:
                 if type_ <= 0:
                     if has_flag(ch, AffFlag.INFUSE):
                         dmg *= 10
                     act(g, "$p@w cracks some.@n", True, ch, obj, None, act_target(act_to.actor))
                     act(g, "$p@w cracks some.@n", True, ch, obj, None, act_target(act_to.room))
-                    obj_set_weight(obj, obj_get_weight(obj) - (dmg))
-                    if obj_get_fellow_wall(g, obj):
-                        wall = nn(obj_get_fellow_wall(g, obj))
-                        obj_set_weight(wall, obj_get_weight(wall) - (dmg))
+                    obj.weight = obj.weight - (dmg)
+                    if obj.fellow_wall:
+                        wall = nn(obj.fellow_wall)
+                        wall.weight = wall.weight - (dmg)
                         act(
                             g,
                             "$p@w cracks some. A humanoid shadow can be seen moving on the other side.@n",
@@ -4366,10 +4263,10 @@ def hurt(
                     dmg *= 30
                     act(g, "$p@w melts some.@n", True, ch, obj, None, act_target(act_to.actor))
                     act(g, "$p@w melts some.@n", True, ch, obj, None, act_target(act_to.room))
-                    obj_set_weight(obj, obj_get_weight(obj) - (dmg))
-                    if obj_get_fellow_wall(g, obj):
-                        wall = nn(obj_get_fellow_wall(g, obj))
-                        obj_set_weight(wall, obj_get_weight(wall) - (dmg))
+                    obj.weight = obj.weight - (dmg)
+                    if obj.fellow_wall:
+                        wall = nn(obj.fellow_wall)
+                        wall.weight = wall.weight - (dmg)
                         act(g, "$p@w melts some.@n", True, ch, obj, None, act_target(act_to.room))
             else:
                 if type_ <= 0:
@@ -4396,18 +4293,19 @@ def hurt(
                     act(g, "$p@w is blown away into snow and water!@n", True, ch, obj, None, act_target(act_to.actor))
                     act(g, "$p@w is blown away into snow and water!@n", True, ch, obj, None, act_target(act_to.room))
                     extract_obj(g, obj)
-        elif obj_get_value(obj, VAL_ALL_HEALTH) - dmg > 0:
+        elif obj.value[VAL_ALL_HEALTH] - dmg > 0:
             act(g, "$p@w cracks some.@n", True, ch, obj, None, act_target(act_to.actor))
             act(g, "$p@w cracks some.@n", True, ch, obj, None, act_target(act_to.room))
-            obj_set_value(obj, VAL_ALL_HEALTH, obj_get_value(obj, VAL_ALL_HEALTH) - (dmg))
+            obj.value[VAL_ALL_HEALTH] = obj.value[VAL_ALL_HEALTH] - (dmg)
         else:
             if type_ <= 0:
                 act(g, "$p@w shatters apart!@n", True, ch, obj, None, act_target(act_to.actor))
                 act(g, "$p@w shatters apart!@n", True, ch, obj, None, act_target(act_to.room))
-                obj_set_value(obj, VAL_ALL_HEALTH, 0)
+                obj.value[VAL_ALL_HEALTH] = 0
                 set_flag(obj, ExtraFlag.BROKEN, True)
-                if obj_get_type_flag(obj) == ITEM_DRINKCON and obj_get_type_flag(obj) == ITEM_FOUNTAIN:
-                    obj_set_value(obj, VAL_DRINKCON_HOWFULL, 0)
+                # quirk: one type can't be both, so this never empties it
+                if obj.type_flag == ITEM_DRINKCON and obj.type_flag == ITEM_FOUNTAIN:  # pyright: ignore[reportUnnecessaryComparison]
+                    obj.value[VAL_DRINKCON_HOWFULL] = 0
             elif type_ != 0:
                 act(g, "$p@w is disintegrated!@n", True, ch, obj, None, act_target(act_to.actor))
                 act(g, "$p@w is disintegrated!@n", True, ch, obj, None, act_target(act_to.room))
@@ -4489,7 +4387,7 @@ def handle_parry(g: GameWorld, ch: Character) -> int:
     if has_flag(ch, PrefFlag.NOPARRY):
         return -2
     num = char_get_skill(ch, Skill.PARRY)
-    if ch.race is Race.MUTANT and (char_get_genome(ch, 0) == 3 or char_get_genome(ch, 1) == 3):
+    if ch.race is Race.MUTANT and (ch.genome[(0)] == 3 or ch.genome[(1)] == 3):
         num += 10
     return num + _style_bonus(ch)
 
@@ -4499,14 +4397,14 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
     passed = False
     if char_is_npc(ch):
         return 0
-    _sw29 = char_get_lastattack(ch)
+    _sw29 = ch.lastattack
     if _sw29 in (0, 1, 2, 3, 4, 5, 6, 8, 51, 52, 56):
         passed = True
     else:
-        if char_get_combo(ch) != -1:
+        if ch.combo != -1:
             send_to_char(g, ch, "@RYou have cut your combo short with the wrong attack!@n\r\n")
-        char_set_combo(ch, -1)
-        char_set_combhits(ch, 0)
+        ch.combo = -1
+        ch.combhits = 0
         passed = False
     if not passed:
         return 0
@@ -4527,58 +4425,58 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
     if chance < 1:
         chance = 1
     chance += 25
-    if char_get_lastattack(ch) == 0 or char_get_lastattack(ch) == 1:
+    if ch.lastattack == 0 or ch.lastattack == 1:
         chance -= 10
-    if char_get_lastattack(ch) == 2 or char_get_lastattack(ch) == 3:
+    if ch.lastattack == 2 or ch.lastattack == 3:
         chance -= 5
-    if char_get_combo(ch) <= -1 and rand_number(g, 1, 100) > chance:
+    if ch.combo <= -1 and rand_number(g, 1, 100) > chance:
         while not success:
             _sw30 = rand_number(g, 1, 24)
             if _sw30 in (1, 2, 3, 4, 5):
                 if char_get_skill(ch, Skill.PUNCH) > 0:
                     send_to_char(g, ch, "@GYou have a chance for a COMBO! Try a@R punch @Gnext!@n\r\n")
-                    char_set_combo(ch, 0)
+                    ch.combo = 0
                     success = True
             elif _sw30 in (6, 7, 8, 9, 10):
                 if char_get_skill(ch, Skill.KICK) > 0:
                     send_to_char(g, ch, "@GYou have a chance for a COMBO! Try a@R kick @Gnext!@n\r\n")
-                    char_set_combo(ch, 1)
+                    ch.combo = 1
                     success = True
             elif _sw30 in (11, 12, 13, 14):
                 if char_get_skill(ch, Skill.ELBOW) > 0:
                     send_to_char(g, ch, "@GYou have a chance for a COMBO! Try an@R elbow @Gnext!@n\r\n")
-                    char_set_combo(ch, 2)
+                    ch.combo = 2
                     success = True
             elif _sw30 in (15, 16, 17):
                 if char_get_skill(ch, Skill.KNEE) > 0:
                     send_to_char(g, ch, "@GYou have a chance for a COMBO! Try a@R knee @Gnext!@n\r\n")
-                    char_set_combo(ch, 3)
+                    ch.combo = 3
                     success = True
             elif _sw30 in (18, 19):
                 if char_get_skill(ch, Skill.ROUNDHOUSE) > 0:
                     send_to_char(g, ch, "@GYou have a chance for a COMBO! Try a@R roundhouse @Gnext!@n\r\n")
-                    char_set_combo(ch, 4)
+                    ch.combo = 4
                     success = True
             elif _sw30 in (20, 21):
                 if char_get_skill(ch, Skill.UPPERCUT) > 0:
                     send_to_char(g, ch, "@GYou have a chance for a COMBO! Try an@R uppercut @Gnext!@n\r\n")
-                    char_set_combo(ch, 5)
+                    ch.combo = 5
                     success = True
             elif _sw30 == 22:
                 if char_get_skill(ch, Skill.HEELDROP) > 0:
                     send_to_char(g, ch, "@GYou have a chance for a COMBO! Try a@R heeldrop @Gnext!@n\r\n")
-                    char_set_combo(ch, 8)
+                    ch.combo = 8
                     success = True
             elif _sw30 == 24:
                 if char_get_skill(ch, Skill.SLAM) > 0:
                     send_to_char(g, ch, "@GYou have a chance for a COMBO! Try a@R slam @Gnext!@n\r\n")
-                    char_set_combo(ch, 6)
+                    ch.combo = 6
                     success = True
         return 0
-    if char_get_lastattack(ch) == char_get_combo(ch) and char_get_combhits(ch) < _physical_mastery(ch):
-        char_set_combhits(ch, char_get_combhits(ch) + (1))
+    if ch.lastattack == ch.combo and ch.combhits < _physical_mastery(ch):
+        ch.combhits = ch.combhits + (1)
         while not success:
-            if char_get_combhits(ch) >= 20:
+            if ch.combhits >= 20:
                 _sw31 = rand_number(g, 1, 34)
                 if _sw31 in (1, 2, 3, 4, 5, 6, 7, 8):
                     if char_get_skill(ch, Skill.ELBOW) > 0:
@@ -4586,9 +4484,9 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R elbow@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 2)
+                        ch.combo = 2
                         success = True
                 elif _sw31 in (9, 10, 11, 12, 13, 14, 15, 16):
                     if char_get_skill(ch, Skill.KNEE) > 0:
@@ -4596,9 +4494,9 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rknee@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 3)
+                        ch.combo = 3
                         success = True
                 elif _sw31 in (17, 18, 19, 20, 21):
                     if char_get_skill(ch, Skill.UPPERCUT) > 0:
@@ -4606,9 +4504,9 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R uppercut@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 5)
+                        ch.combo = 5
                         success = True
                 elif _sw31 in (22, 23, 24, 25, 26):
                     if char_get_skill(ch, Skill.ROUNDHOUSE) > 0:
@@ -4616,54 +4514,52 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rroundhouse@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 4)
+                        ch.combo = 4
                         success = True
                 elif _sw31 in (27, 28, 29) or _sw31 in (30, 31, 32, 33, 34):
                     if char_get_skill(ch, Skill.BASH) > 0 and rand_number(g, 1, 2) == 2:
-                        send_to_char(
-                            g, ch, "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", char_get_combhits(ch)
-                        )
-                        char_set_combo(ch, 51)
+                        send_to_char(g, ch, "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
+                        ch.combo = 51
                         success = True
                     elif char_get_skill(ch, Skill.TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
                         send_to_char(
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 56)
+                        ch.combo = 56
                         success = True
                     elif char_get_skill(ch, Skill.HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
                         send_to_char(
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 52)
+                        ch.combo = 52
                         success = True
                     elif char_get_skill(ch, Skill.HEELDROP) > 0:
                         send_to_char(
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheeldrop@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 8)
+                        ch.combo = 8
                         success = True
                     elif char_get_skill(ch, Skill.SLAM) > 0:
                         send_to_char(
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rslam@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 6)
+                        ch.combo = 6
                         success = True
-            elif char_get_combhits(ch) >= 15:
+            elif ch.combhits >= 15:
                 _sw32 = rand_number(g, 1, 36)
                 if _sw32 in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10):
                     if char_get_skill(ch, Skill.ELBOW) > 0:
@@ -4671,9 +4567,9 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R elbow@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 2)
+                        ch.combo = 2
                         success = True
                 elif _sw32 in (11, 12, 13, 14, 15, 16, 17, 18, 19, 20):
                     if char_get_skill(ch, Skill.KNEE) > 0:
@@ -4681,9 +4577,9 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rknee@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 3)
+                        ch.combo = 3
                         success = True
                 elif _sw32 in (21, 22, 23):
                     if char_get_skill(ch, Skill.PUNCH) > 0:
@@ -4691,9 +4587,9 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rpunch@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 0)
+                        ch.combo = 0
                         success = True
                 elif _sw32 in (25, 26, 27):
                     if char_get_skill(ch, Skill.KICK) > 0:
@@ -4701,9 +4597,9 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rkick@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 1)
+                        ch.combo = 1
                         success = True
                 elif _sw32 in (29, 30):
                     if char_get_skill(ch, Skill.UPPERCUT) > 0:
@@ -4711,9 +4607,9 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R uppercut@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 5)
+                        ch.combo = 5
                         success = True
                 elif _sw32 in (31, 32, 33, 34):
                     if char_get_skill(ch, Skill.ROUNDHOUSE) > 0:
@@ -4721,79 +4617,75 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rroundhouse@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 4)
+                        ch.combo = 4
                         success = True
                 elif _sw32 == 35:
                     if char_get_skill(ch, Skill.BASH) > 0 and rand_number(g, 1, 2) == 2:
-                        send_to_char(
-                            g, ch, "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", char_get_combhits(ch)
-                        )
-                        char_set_combo(ch, 51)
+                        send_to_char(g, ch, "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
+                        ch.combo = 51
                         success = True
                     elif char_get_skill(ch, Skill.TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
                         send_to_char(
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 56)
+                        ch.combo = 56
                         success = True
                     elif char_get_skill(ch, Skill.HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
                         send_to_char(
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 52)
+                        ch.combo = 52
                         success = True
                     elif char_get_skill(ch, Skill.SLAM) > 0:
                         send_to_char(
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rslam@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 6)
+                        ch.combo = 6
                         success = True
                 elif _sw32 == 36:
                     if char_get_skill(ch, Skill.BASH) > 0 and rand_number(g, 1, 2) == 2:
-                        send_to_char(
-                            g, ch, "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", char_get_combhits(ch)
-                        )
-                        char_set_combo(ch, 51)
+                        send_to_char(g, ch, "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
+                        ch.combo = 51
                         success = True
                     elif char_get_skill(ch, Skill.TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
                         send_to_char(
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 56)
+                        ch.combo = 56
                         success = True
                     elif char_get_skill(ch, Skill.HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
                         send_to_char(
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 52)
+                        ch.combo = 52
                         success = True
                     elif char_get_skill(ch, Skill.HEELDROP) > 0:
                         send_to_char(
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheeldrop@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 8)
+                        ch.combo = 8
                         success = True
-            elif char_get_combhits(ch) >= 10:
+            elif ch.combhits >= 10:
                 _sw33 = rand_number(g, 1, 34)
                 if _sw33 in (1, 2, 3, 4, 5):
                     if char_get_skill(ch, Skill.ELBOW) > 0:
@@ -4801,9 +4693,9 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R elbow@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 2)
+                        ch.combo = 2
                         success = True
                 elif _sw33 in (6, 7, 8, 9, 10):
                     if char_get_skill(ch, Skill.KNEE) > 0:
@@ -4811,9 +4703,9 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rknee@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 3)
+                        ch.combo = 3
                         success = True
                 elif _sw33 in (11, 12, 13, 14, 15, 16, 17, 18):
                     if char_get_skill(ch, Skill.PUNCH) > 0:
@@ -4821,9 +4713,9 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rpunch@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 0)
+                        ch.combo = 0
                         success = True
                 elif _sw33 in (19, 20, 21, 22, 23, 24, 25, 26):
                     if char_get_skill(ch, Skill.KICK) > 0:
@@ -4831,9 +4723,9 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rkick@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 1)
+                        ch.combo = 1
                         success = True
                 elif _sw33 in (27, 28, 29):
                     if char_get_skill(ch, Skill.UPPERCUT) > 0:
@@ -4841,9 +4733,9 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R uppercut@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 5)
+                        ch.combo = 5
                         success = True
                 elif _sw33 in (30, 31):
                     if char_get_skill(ch, Skill.ROUNDHOUSE) > 0:
@@ -4851,79 +4743,75 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rroundhouse@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 4)
+                        ch.combo = 4
                         success = True
                 elif _sw33 in (32, 33):
                     if char_get_skill(ch, Skill.BASH) > 0 and rand_number(g, 1, 2) == 2:
-                        send_to_char(
-                            g, ch, "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", char_get_combhits(ch)
-                        )
-                        char_set_combo(ch, 51)
+                        send_to_char(g, ch, "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
+                        ch.combo = 51
                         success = True
                     elif char_get_skill(ch, Skill.TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
                         send_to_char(
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 56)
+                        ch.combo = 56
                         success = True
                     elif char_get_skill(ch, Skill.HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
                         send_to_char(
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 52)
+                        ch.combo = 52
                         success = True
                     elif char_get_skill(ch, Skill.SLAM) > 0:
                         send_to_char(
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rslam@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 6)
+                        ch.combo = 6
                         success = True
                 elif _sw33 == 34:
                     if char_get_skill(ch, Skill.BASH) > 0 and rand_number(g, 1, 2) == 2:
-                        send_to_char(
-                            g, ch, "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", char_get_combhits(ch)
-                        )
-                        char_set_combo(ch, 51)
+                        send_to_char(g, ch, "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
+                        ch.combo = 51
                         success = True
                     elif char_get_skill(ch, Skill.TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
                         send_to_char(
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 56)
+                        ch.combo = 56
                         success = True
                     elif char_get_skill(ch, Skill.HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
                         send_to_char(
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 52)
+                        ch.combo = 52
                         success = True
                     elif char_get_skill(ch, Skill.HEELDROP) > 0:
                         send_to_char(
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheeldrop@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 8)
+                        ch.combo = 8
                         success = True
-            elif char_get_combhits(ch) >= 5:
+            elif ch.combhits >= 5:
                 _sw34 = rand_number(g, 1, 30)
                 if _sw34 in (1, 2, 3, 4):
                     if char_get_skill(ch, Skill.ELBOW) > 0:
@@ -4931,9 +4819,9 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R elbow@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 2)
+                        ch.combo = 2
                         success = True
                 elif _sw34 in (5, 6, 7, 8):
                     if char_get_skill(ch, Skill.KNEE) > 0:
@@ -4941,9 +4829,9 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rknee@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 3)
+                        ch.combo = 3
                         success = True
                 elif _sw34 in (9, 10, 11, 12, 13, 14, 15, 16, 17, 18):
                     if char_get_skill(ch, Skill.PUNCH) > 0:
@@ -4951,9 +4839,9 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rpunch@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 0)
+                        ch.combo = 0
                         success = True
                 elif _sw34 in (19, 20, 21, 22):
                     if char_get_skill(ch, Skill.TAILWHIP) > 0 and rand_number(g, 1, 3) == 2:
@@ -4961,16 +4849,14 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 56)
+                        ch.combo = 56
                         success = True
                 elif _sw34 == 23:
                     if char_get_skill(ch, Skill.BASH) > 0 and rand_number(g, 1, 3) == 2:
-                        send_to_char(
-                            g, ch, "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", char_get_combhits(ch)
-                        )
-                        char_set_combo(ch, 51)
+                        send_to_char(g, ch, "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
+                        ch.combo = 51
                         success = True
                 elif _sw34 in (24, 25):
                     if char_get_skill(ch, Skill.HEADBUTT) > 0 and rand_number(g, 1, 3) == 2:
@@ -4978,9 +4864,9 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 52)
+                        ch.combo = 52
                         success = True
                 elif _sw34 == 26:
                     if char_get_skill(ch, Skill.HEELDROP) > 0 and rand_number(g, 1, 3) == 3:
@@ -4988,9 +4874,9 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheeldrop@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 8)
+                        ch.combo = 8
                         success = True
                 elif _sw34 == 27:
                     if char_get_skill(ch, Skill.SLAM) > 0 and rand_number(g, 1, 3) == 3:
@@ -4998,9 +4884,9 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rslam@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 6)
+                        ch.combo = 6
                         success = True
                 elif _sw34 == 28:
                     if char_get_skill(ch, Skill.KICK) > 0:
@@ -5008,9 +4894,9 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rkick@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 1)
+                        ch.combo = 1
                         success = True
                 elif _sw34 == 29:
                     if char_get_skill(ch, Skill.UPPERCUT) > 0:
@@ -5018,9 +4904,9 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R uppercut@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 5)
+                        ch.combo = 5
                         success = True
                 elif _sw34 == 30:
                     if char_get_skill(ch, Skill.ROUNDHOUSE) > 0:
@@ -5028,9 +4914,9 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rroundhouse@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 4)
+                        ch.combo = 4
                         success = True
             else:
                 _sw35 = rand_number(g, 1, 30)
@@ -5040,9 +4926,9 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R elbow@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 2)
+                        ch.combo = 2
                         success = True
                 elif _sw35 in (4, 5, 6):
                     if char_get_skill(ch, Skill.KNEE) > 0:
@@ -5050,9 +4936,9 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rknee@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 3)
+                        ch.combo = 3
                         success = True
                 elif _sw35 in (7, 8, 9, 10):
                     if char_get_skill(ch, Skill.UPPERCUT) > 0 and rand_number(g, 1, 2) == 2:
@@ -5060,9 +4946,9 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R uppercut@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 5)
+                        ch.combo = 5
                         success = True
                 elif _sw35 in (11, 12, 13, 14):
                     if char_get_skill(ch, Skill.ROUNDHOUSE) > 0 and rand_number(g, 1, 2) == 2:
@@ -5070,9 +4956,9 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rroundhouse@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 4)
+                        ch.combo = 4
                         success = True
                 elif _sw35 in (15, 16, 17, 18):
                     if char_get_skill(ch, Skill.PUNCH) > 0:
@@ -5080,52 +4966,50 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rpunch@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 0)
+                        ch.combo = 0
                         success = True
                 elif _sw35 in (19, 20, 21, 22):
                     if char_get_skill(ch, Skill.BASH) > 0 and rand_number(g, 1, 3) == 2:
-                        send_to_char(
-                            g, ch, "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", char_get_combhits(ch)
-                        )
-                        char_set_combo(ch, 51)
+                        send_to_char(g, ch, "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
+                        ch.combo = 51
                         success = True
                     elif char_get_skill(ch, Skill.TAILWHIP) > 0 and rand_number(g, 1, 3) == 2:
                         send_to_char(
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 56)
+                        ch.combo = 56
                         success = True
                     elif char_get_skill(ch, Skill.HEADBUTT) > 0 and rand_number(g, 1, 3) == 2:
                         send_to_char(
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 52)
+                        ch.combo = 52
                         success = True
                     elif char_get_skill(ch, Skill.HEELDROP) > 0 and rand_number(g, 1, 3) == 2:
                         send_to_char(
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheeldrop@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 8)
+                        ch.combo = 8
                         success = True
                     elif char_get_skill(ch, Skill.SLAM) > 0 and rand_number(g, 1, 3) == 2:
                         send_to_char(
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rslam@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 6)
+                        ch.combo = 6
                         success = True
                 elif _sw35 in (23, 24, 25, 26, 27, 28, 29, 30):
                     if char_get_skill(ch, Skill.KICK) > 0:
@@ -5133,27 +5017,27 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
                             g,
                             ch,
                             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rkick@G!@n\r\n",
-                            char_get_combhits(ch),
+                            ch.combhits,
                         )
-                        char_set_combo(ch, 1)
+                        ch.combo = 1
                         success = True
-        return char_get_combhits(ch)
-    if char_get_lastattack(ch) == char_get_combo(ch) and char_get_combhits(ch) >= _physical_mastery(ch):
-        char_set_combhits(ch, char_get_combhits(ch) + (1))
+        return ch.combhits
+    if ch.lastattack == ch.combo and ch.combhits >= _physical_mastery(ch):
+        ch.combhits = ch.combhits + (1)
         send_to_char(
             g,
             ch,
             "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Combo FINISHED for massive damage@G!@n\r\n",
-            char_get_combhits(ch),
+            ch.combhits,
         )
-    elif char_get_combo(ch) != char_get_lastattack(ch) and char_get_combo(ch) > -1:
+    elif ch.combo != ch.lastattack and ch.combo > -1:
         send_to_char(g, ch, "@GCombo failed! Try harder next time!@n\r\n")
-        char_set_combo(ch, -1)
-        char_set_combhits(ch, 0)
+        ch.combo = -1
+        ch.combhits = 0
         return 0
     else:
-        char_set_combo(ch, -1)
-        char_set_combhits(ch, 0)
+        ch.combo = -1
+        ch.combhits = 0
         return 0
     return 0
 
@@ -5172,8 +5056,8 @@ def handle_spiral(g: GameWorld, ch: Character, vict: Character | None, skill: in
         amount = 0.05
     else:
         amount = 0.5
-    if vict is None and char_get_fighting(g, ch):
-        vict = char_get_fighting(g, ch)
+    if vict is None and ch.fighting:
+        vict = ch.fighting
     elif vict is None:
         act(
             g,
@@ -5187,7 +5071,7 @@ def handle_spiral(g: GameWorld, ch: Character, vict: Character | None, skill: in
         act(g, "@C$n@W slows down until $s vortex disappears.@n", True, ch, None, None, act_target(act_to.room))
         set_flag(ch, PlayerFlag.SPIRAL, False)
         return
-    if char_get_charge(ch) <= 0:
+    if ch.charge <= 0:
         act(
             g,
             "@WHaving no more charged ki you slow down until your vortex disappears, and end your attack.@n",
@@ -5279,10 +5163,10 @@ def handle_spiral(g: GameWorld, ch: Character, vict: Character | None, skill: in
                         vict,
                         act_target(act_to.notvict),
                     )
-                    send_to_room(g, char_get_in_room(vict), "@wA bright explosion erupts from the impact!\r\n")
+                    send_to_room(g, vict.in_room, "@wA bright explosion erupts from the impact!\r\n")
                     dodge_ki(g, ch, vict, 0, 45, skill, Skill.SPIRAL_COMET)
-                    if room_get_dmg(g, char_get_in_room(ch)) <= 95:
-                        room_set_dmg(g, char_get_in_room(ch), room_get_dmg(g, char_get_in_room(ch)) + (5))
+                    if room_get_dmg(g, ch.in_room) <= 95:
+                        room_set_dmg(g, ch.in_room, room_get_dmg(g, ch.in_room) + (5))
                     pcost(g, ch, amount, 0)
                     hurt(g, 0, 0, ch, vict, None, 0, 1)
                     return
@@ -5512,11 +5396,11 @@ def handle_spiral(g: GameWorld, ch: Character, vict: Character | None, skill: in
 def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) -> None:
     if type_ == 0:
         if (
-            not room_sunken(g, char_get_in_room(vict))
-            and room_sect(g, char_get_in_room(vict)) != SECT_WATER_SWIM
-            and room_sect(g, char_get_in_room(vict)) != SECT_WATER_NOSWIM
-            and not has_flag(room_of(g, char_get_in_room(vict)), RoomFlag.SPACE)
-            and room_sect(g, char_get_in_room(vict)) != SECT_FLYING
+            not room_sunken(g, vict.in_room)
+            and room_sect(g, vict.in_room) != SECT_WATER_SWIM
+            and room_sect(g, vict.in_room) != SECT_WATER_NOSWIM
+            and not has_flag(room_of(g, vict.in_room), RoomFlag.SPACE)
+            and room_sect(g, vict.in_room) != SECT_FLYING
         ):
             _sw37 = rand_number(g, 1, 5)
             if _sw37 == 1:
@@ -5593,8 +5477,8 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                if char_get_death_type(vict) != DTYPE_HEAD:
-                    char_set_death_type(vict, DTYPE_PULP)
+                if vict.death_type != DTYPE_HEAD:
+                    vict.death_type = DTYPE_PULP
             elif _sw37 == 5:
                 act(
                     g,
@@ -5623,12 +5507,9 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                if char_get_death_type(vict) != DTYPE_HEAD:
-                    char_set_death_type(vict, DTYPE_PULP)
-        elif (
-            room_sect(g, char_get_in_room(vict)) == SECT_WATER_SWIM
-            or room_sect(g, char_get_in_room(vict)) == SECT_WATER_NOSWIM
-        ):
+                if vict.death_type != DTYPE_HEAD:
+                    vict.death_type = DTYPE_PULP
+        elif room_sect(g, vict.in_room) == SECT_WATER_SWIM or room_sect(g, vict.in_room) == SECT_WATER_NOSWIM:
             _sw38 = rand_number(g, 1, 5)
             if _sw38 == 1:
                 act(
@@ -5726,8 +5607,8 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                if char_get_death_type(vict) != DTYPE_HEAD:
-                    char_set_death_type(vict, DTYPE_PULP)
+                if vict.death_type != DTYPE_HEAD:
+                    vict.death_type = DTYPE_PULP
             elif _sw38 == 5:
                 act(
                     g,
@@ -5756,9 +5637,9 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                if char_get_death_type(vict) != DTYPE_HEAD:
-                    char_set_death_type(vict, DTYPE_PULP)
-        elif has_flag(room_of(g, char_get_in_room(vict)), RoomFlag.SPACE):
+                if vict.death_type != DTYPE_HEAD:
+                    vict.death_type = DTYPE_PULP
+        elif has_flag(room_of(g, vict.in_room), RoomFlag.SPACE):
             _sw39 = rand_number(g, 1, 5)
             if _sw39 == 1:
                 act(
@@ -5858,8 +5739,8 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                if char_get_death_type(vict) != DTYPE_HEAD:
-                    char_set_death_type(vict, DTYPE_PULP)
+                if vict.death_type != DTYPE_HEAD:
+                    vict.death_type = DTYPE_PULP
             elif _sw39 == 5:
                 act(
                     g,
@@ -5888,9 +5769,9 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                if char_get_death_type(vict) != DTYPE_HEAD:
-                    char_set_death_type(vict, DTYPE_PULP)
-        elif room_sect(g, char_get_in_room(vict)) == SECT_FLYING:
+                if vict.death_type != DTYPE_HEAD:
+                    vict.death_type = DTYPE_PULP
+        elif room_sect(g, vict.in_room) == SECT_FLYING:
             _sw40 = rand_number(g, 1, 5)
             if _sw40 == 1:
                 act(
@@ -5990,8 +5871,8 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                if char_get_death_type(vict) != DTYPE_HEAD:
-                    char_set_death_type(vict, DTYPE_PULP)
+                if vict.death_type != DTYPE_HEAD:
+                    vict.death_type = DTYPE_PULP
             elif _sw40 == 5:
                 act(
                     g,
@@ -6020,8 +5901,8 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                if char_get_death_type(vict) != DTYPE_HEAD:
-                    char_set_death_type(vict, DTYPE_PULP)
+                if vict.death_type != DTYPE_HEAD:
+                    vict.death_type = DTYPE_PULP
         else:
             _sw41 = rand_number(g, 1, 5)
             if _sw41 == 1:
@@ -6122,8 +6003,8 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                if char_get_death_type(vict) != DTYPE_HEAD:
-                    char_set_death_type(vict, DTYPE_PULP)
+                if vict.death_type != DTYPE_HEAD:
+                    vict.death_type = DTYPE_PULP
             elif _sw41 == 5:
                 act(
                     g,
@@ -6152,15 +6033,15 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                if char_get_death_type(vict) != DTYPE_HEAD:
-                    char_set_death_type(vict, DTYPE_PULP)
+                if vict.death_type != DTYPE_HEAD:
+                    vict.death_type = DTYPE_PULP
     else:
         if (
-            not room_sunken(g, char_get_in_room(vict))
-            and room_sect(g, char_get_in_room(vict)) != SECT_WATER_SWIM
-            and room_sect(g, char_get_in_room(vict)) != SECT_WATER_NOSWIM
-            and not has_flag(room_of(g, char_get_in_room(vict)), RoomFlag.SPACE)
-            and room_sect(g, char_get_in_room(vict)) != SECT_FLYING
+            not room_sunken(g, vict.in_room)
+            and room_sect(g, vict.in_room) != SECT_WATER_SWIM
+            and room_sect(g, vict.in_room) != SECT_WATER_NOSWIM
+            and not has_flag(room_of(g, vict.in_room), RoomFlag.SPACE)
+            and room_sect(g, vict.in_room) != SECT_FLYING
         ):
             _sw42 = rand_number(g, 1, 5)
             if _sw42 == 1:
@@ -6183,7 +6064,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                char_set_death_type(vict, DTYPE_VAPOR)
+                vict.death_type = DTYPE_VAPOR
             elif _sw42 == 2:
                 act(
                     g,
@@ -6212,7 +6093,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                char_set_death_type(vict, DTYPE_HALF)
+                vict.death_type = DTYPE_HALF
             elif _sw42 == 3:
                 act(
                     g,
@@ -6241,7 +6122,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                char_set_death_type(vict, DTYPE_VAPOR)
+                vict.death_type = DTYPE_VAPOR
             elif _sw42 == 4:
                 act(g, "@R$N@r falls down as a smoldering corpse!@n", True, ch, None, vict, act_target(act_to.actor))
                 act(
@@ -6276,10 +6157,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-        elif (
-            room_sect(g, char_get_in_room(vict)) == SECT_WATER_SWIM
-            or room_sect(g, char_get_in_room(vict)) == SECT_WATER_NOSWIM
-        ):
+        elif room_sect(g, vict.in_room) == SECT_WATER_SWIM or room_sect(g, vict.in_room) == SECT_WATER_NOSWIM:
             _sw43 = rand_number(g, 1, 5)
             if _sw43 == 1:
                 act(
@@ -6301,7 +6179,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                char_set_death_type(vict, DTYPE_VAPOR)
+                vict.death_type = DTYPE_VAPOR
             elif _sw43 == 2:
                 act(
                     g,
@@ -6330,7 +6208,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                char_set_death_type(vict, DTYPE_HALF)
+                vict.death_type = DTYPE_HALF
             elif _sw43 == 3:
                 act(
                     g,
@@ -6359,7 +6237,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                char_set_death_type(vict, DTYPE_VAPOR)
+                vict.death_type = DTYPE_VAPOR
             elif _sw43 == 4:
                 act(g, "@R$N@r falls down as a smoldering corpse!@n", True, ch, None, vict, act_target(act_to.actor))
                 act(
@@ -6394,7 +6272,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-        elif has_flag(room_of(g, char_get_in_room(vict)), RoomFlag.SPACE):
+        elif has_flag(room_of(g, vict.in_room), RoomFlag.SPACE):
             _sw44 = rand_number(g, 1, 5)
             if _sw44 == 1:
                 act(
@@ -6416,7 +6294,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                char_set_death_type(vict, DTYPE_VAPOR)
+                vict.death_type = DTYPE_VAPOR
             elif _sw44 == 2:
                 act(
                     g,
@@ -6445,7 +6323,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                char_set_death_type(vict, DTYPE_HALF)
+                vict.death_type = DTYPE_HALF
             elif _sw44 == 3:
                 act(
                     g,
@@ -6474,7 +6352,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                char_set_death_type(vict, DTYPE_VAPOR)
+                vict.death_type = DTYPE_VAPOR
             elif _sw44 == 4:
                 act(g, "@R$N@r floats away as a smoldering corpse!@n", True, ch, None, vict, act_target(act_to.actor))
                 act(
@@ -6515,7 +6393,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-        elif room_sect(g, char_get_in_room(vict)) == SECT_FLYING:
+        elif room_sect(g, vict.in_room) == SECT_FLYING:
             _sw45 = rand_number(g, 1, 5)
             if _sw45 == 1:
                 act(
@@ -6537,7 +6415,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                char_set_death_type(vict, DTYPE_VAPOR)
+                vict.death_type = DTYPE_VAPOR
             elif _sw45 == 2:
                 act(
                     g,
@@ -6566,7 +6444,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                char_set_death_type(vict, DTYPE_HALF)
+                vict.death_type = DTYPE_HALF
             elif _sw45 == 3:
                 act(
                     g,
@@ -6595,7 +6473,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                char_set_death_type(vict, DTYPE_VAPOR)
+                vict.death_type = DTYPE_VAPOR
             elif _sw45 == 4:
                 act(
                     g,
@@ -6674,7 +6552,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                char_set_death_type(vict, DTYPE_VAPOR)
+                vict.death_type = DTYPE_VAPOR
             elif _sw46 == 2:
                 act(
                     g,
@@ -6703,7 +6581,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                char_set_death_type(vict, DTYPE_HALF)
+                vict.death_type = DTYPE_HALF
             elif _sw46 == 3:
                 act(
                     g,
@@ -6732,7 +6610,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                char_set_death_type(vict, DTYPE_VAPOR)
+                vict.death_type = DTYPE_VAPOR
             elif _sw46 == 4:
                 act(g, "@R$N@r falls back as a smoldering corpse!@n", True, ch, None, vict, act_target(act_to.actor))
                 act(
@@ -6792,9 +6670,9 @@ def _saiyan_gain(g: GameWorld, ch: Character, vict: Character | None) -> None:
             gain += rand_number(g, level * lo, level * hi)
             break
 
-    if ch.race is Race.BIO and (char_get_genome(ch, 0) == 2 or char_get_genome(ch, 1) == 2):
+    if ch.race is Race.BIO and (ch.genome[(0)] == 2 or ch.genome[(1)] == 2):
         gain = gain // 2
-    if rand_number(g, 1, 22) >= 18 and (level == 100 or level_exp(ch, level + 1) - char_get_exp(ch) > 0):
+    if rand_number(g, 1, 22) >= 18 and (level == 100 or level_exp(ch, level + 1) - ch.exp > 0):
         if weak:
             send_to_char(g, ch, "@D[@YSaiyan @RBlood@D] @WThey are too weak to inspire your saiyan soul!@n\r\n")
         else:
@@ -6883,7 +6761,7 @@ def _spar_gain(g: GameWorld, ch: Character | None, vict: Character | None, type_
         gravity = room_get_gravity(g, ch.in_room)
         gmult = char_get_level(ch) * (gravity // 5 + 6)
 
-        sh = char_get_equipment(ch, WEAR_SH)
+        sh = ch.equipment[WEAR_SH]
         if sh is not None and obj_get_vnum(g, sh) == obj_vnum(1127):
             gmult *= 4
 
@@ -6899,9 +6777,9 @@ def _spar_gain(g: GameWorld, ch: Character | None, vict: Character | None, type_
         else:
             pl = large_rand(g, int(gmult * 0.4), int(gmult * 0.8))
             ki = large_rand(g, int(gmult * 0.4), int(gmult * 0.8))
-        if level_exp(ch, char_get_level(ch) + 1) - char_get_exp(ch) < 0 and char_get_level(ch) < 100:
+        if level_exp(ch, char_get_level(ch) + 1) - ch.exp < 0 and char_get_level(ch) < 100:
             pl = 0
-        if level_exp(ch, char_get_level(ch) + 1) - char_get_exp(ch) < 0 and char_get_level(ch) < 100:
+        if level_exp(ch, char_get_level(ch) + 1) - ch.exp < 0 and char_get_level(ch) < 100:
             ki = 0
 
         if chance >= rand_number(g, 60, 75):
@@ -6922,7 +6800,7 @@ def _spar_gain(g: GameWorld, ch: Character | None, vict: Character | None, type_
                 return
             gaincalc = _level_cut(gaincalc, difference)
             if not char_is_npc(vict) and has_flag(vict, PrefFlag.INSTRUCT):
-                if char_get_practice_points(g, vict) > 10:
+                if vict.practice_points > 10:
                     send_to_char(g, vict, "You instruct them in proper fighting techniques and strategies.\r\n")
                     act(
                         g,
@@ -6933,22 +6811,20 @@ def _spar_gain(g: GameWorld, ch: Character | None, vict: Character | None, type_
                         vict,
                         act_target(act_to.actor),
                     )
-                    char_set_practice_points(g, vict, char_get_practice_points(g, vict) - 10)
+                    vict.practice_points = vict.practice_points - 10
                     bonus = 2
 
             if ch.race is Race.SAIYAN:
                 gaincalc = int(gaincalc + gaincalc * 0.50)
             if ch.race is Race.HALFBREED:
                 gaincalc = int(gaincalc + gaincalc * 0.40)
-            if ch.race is Race.ICER or (
-                ch.race is Race.BIO and (char_get_genome(ch, 0) == 4 or char_get_genome(ch, 1) == 4)
-            ):
+            if ch.race is Race.ICER or (ch.race is Race.BIO and (ch.genome[(0)] == 4 or ch.genome[(1)] == 4)):
                 gaincalc = int(gaincalc - gaincalc * 0.20)
             if _workout(g, ch.in_room):
                 gaincalc = int(gaincalc * (1.5 if _in_hbtc(g, ch.in_room) else 1.25))
             gain = gear_exp(g, ch, gaincalc)
-            if char_get_practice_points(g, ch) >= pscost:
-                char_set_practice_points(g, ch, char_get_practice_points(g, ch) - pscost)
+            if ch.practice_points >= pscost:
+                ch.practice_points = ch.practice_points - pscost
                 gain = gain * bonus
                 gain_exp(g, ch, gain)
                 send_to_char(g, ch, "@D[@Y+ @G{} @mExp@D]@n ", add_commas(gain))
@@ -6984,7 +6860,7 @@ def _spar_gain(g: GameWorld, ch: Character | None, vict: Character | None, type_
         else:
             st = large_rand(g, int(gmult * 0.4), int(gmult * 0.8))
 
-        if level_exp(vict, char_get_level(vict) + 1) - char_get_exp(vict) < 0 and char_get_level(vict) < 100:
+        if level_exp(vict, char_get_level(vict) + 1) - vict.exp < 0 and char_get_level(vict) < 100:
             st = 0
 
         if chance >= rand_number(g, 60, 75):
@@ -7002,8 +6878,8 @@ def _spar_gain(g: GameWorld, ch: Character | None, vict: Character | None, type_
                 gain = int(gain - gain * 0.10)
             if _workout(g, ch.in_room):
                 gain = int(gain * (1.5 if _in_hbtc(g, ch.in_room) else 1.25))
-            if char_get_practice_points(g, vict) >= pscost:
-                char_set_practice_points(g, vict, char_get_practice_points(g, vict) - pscost)
+            if vict.practice_points >= pscost:
+                vict.practice_points = vict.practice_points - pscost
                 send_to_char(g, vict, "@D[@Y+ @G{} @mExp@D]@n ", add_commas(gain))
                 gain = gear_exp(g, vict, gain)
                 gain_exp(g, vict, gain)
@@ -7025,7 +6901,7 @@ def handle_defender(g: GameWorld, vict: Character, ch: Character) -> bool:
     """Whether vict's defender steps in to take the attack aimed at them."""
     result = False
 
-    defender = char_get_defender(g, vict)
+    defender = vict.defender
     if defender is not None:
         defnum = int((char_get_speedi(g, defender) * 0.01) * rand_number(g, -10, 10))
         chnum = int((char_get_speedi(g, ch) * 0.01) * rand_number(g, -5, 10))
@@ -7098,8 +6974,8 @@ def handle_disarm(g: GameWorld, ch: Character, vict: Character) -> None:
     roll1 = rand_number(g, -10, 10)
     roll2 = rand_number(g, -10, 10)
     handled = False
-    roll1 += char_get_aff_abils_str(ch) + char_get_aff_abils_dex(ch)
-    roll2 += char_get_aff_abils_str(vict) + char_get_aff_abils_dex(vict)
+    roll1 += ch.aff_abils.str + ch.aff_abils.dex
+    roll2 += vict.aff_abils.str + vict.aff_abils.dex
 
     if not char_is_npc(ch) and has_flag(ch, PlayerFlag.THANDW):
         roll1 += 5
@@ -7116,8 +6992,8 @@ def handle_disarm(g: GameWorld, ch: Character, vict: Character) -> None:
         handled = True
 
     if roll1 < roll2:
-        wield1 = char_get_equipment(ch, WEAR_WIELD1)
-        wield2 = char_get_equipment(ch, WEAR_WIELD2)
+        wield1 = ch.equipment[WEAR_WIELD1]
+        wield2 = ch.equipment[WEAR_WIELD2]
         if wield1 is not None and not handled:
             obj = wield1
             act(

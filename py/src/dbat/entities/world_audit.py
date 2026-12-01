@@ -8,7 +8,6 @@ from collections.abc import Callable
 
 from dbat.consts import CON_PLAYING, NUM_OF_DIRS, NUM_WEARS, POS_STANDING
 from dbat.entities import Character, Object
-from dbat.entities import accessors as acc
 from dbat.entities.accessors import char_by_id, obj_by_id
 from dbat.entities.character_utils import char_get_carried_by, char_get_carrying, char_get_name, char_is_npc
 from dbat.entities.objects import obj_get_vnum
@@ -91,16 +90,16 @@ type _get = Callable[[GameWorld, Character], Character | None]
 
 # Pairs that always point at each other: if I'm grappling you, you're grappled by me.
 _PAIRS: tuple[tuple[str, str, str, _get, _get], ...] = (
-    ("grappling_uid", "grappling", "grappled", acc.char_get_grappling, acc.char_get_grappled),
-    ("grappled_uid", "grappled", "grappling", acc.char_get_grappled, acc.char_get_grappling),
-    ("drag_uid", "drag", "dragged", acc.char_get_drag, acc.char_get_dragged),
-    ("dragged_uid", "dragged", "drag", acc.char_get_dragged, acc.char_get_drag),
-    ("absorbing_uid", "absorbing", "absorbby", acc.char_get_absorbing, acc.char_get_absorbby),
-    ("absorbby_uid", "absorbby", "absorbing", acc.char_get_absorbby, acc.char_get_absorbing),
-    ("defender_uid", "defender", "defending", acc.char_get_defender, acc.char_get_defending),
-    ("defending_uid", "defending", "defender", acc.char_get_defending, acc.char_get_defender),
-    ("blocks_uid", "blocks", "blocked", acc.char_get_blocks, acc.char_get_blocked),
-    ("blocked_uid", "blocked", "blocks", acc.char_get_blocked, acc.char_get_blocks),
+    ("grappling_uid", "grappling", "grappled", lambda _g, ch: ch.grappling, lambda _g, ch: ch.grappled),
+    ("grappled_uid", "grappled", "grappling", lambda _g, ch: ch.grappled, lambda _g, ch: ch.grappling),
+    ("drag_uid", "drag", "dragged", lambda _g, ch: ch.drag, lambda _g, ch: ch.dragged),
+    ("dragged_uid", "dragged", "drag", lambda _g, ch: ch.dragged, lambda _g, ch: ch.drag),
+    ("absorbing_uid", "absorbing", "absorbby", lambda _g, ch: ch.absorbing, lambda _g, ch: ch.absorbby),
+    ("absorbby_uid", "absorbby", "absorbing", lambda _g, ch: ch.absorbby, lambda _g, ch: ch.absorbing),
+    ("defender_uid", "defender", "defending", lambda _g, ch: ch.defender, lambda _g, ch: ch.defending),
+    ("defending_uid", "defending", "defender", lambda _g, ch: ch.defending, lambda _g, ch: ch.defender),
+    ("blocks_uid", "blocks", "blocked", lambda _g, ch: ch.blocks, lambda _g, ch: ch.blocked),
+    ("blocked_uid", "blocked", "blocks", lambda _g, ch: ch.blocked, lambda _g, ch: ch.blocks),
 )
 
 
@@ -125,32 +124,31 @@ def _audit_character_links(g: GameWorld, a: _audit, ch: Character) -> None:
           char_get_carrying)  # fmt: skip
 
     # a mind link can be one-way, and a poisoner can poison many
-    if ch.mindlink_uid and not a.has_char(acc.char_get_mindlink(g, ch)):
+    if ch.mindlink_uid and not a.has_char(ch.mindlink):
         a.problem("{}: mind-linked to someone who isn't in the game", name)
-    if ch.poisonby_uid and not a.has_char(acc.char_get_poisonby(g, ch)):
+    if ch.poisonby_uid and not a.has_char(ch.poisonby):
         a.problem("{}: poisoned by someone who isn't in the game", name)
-    if ch.master_uid and not a.has_char(acc.char_get_master(g, ch)):
+    if ch.master_uid and not a.has_char(ch.master):
         a.problem("{}: follows someone who isn't in the game", name)
-    if ch.fighting_uid and not a.has_char(acc.char_get_fighting(g, ch)):
+    if ch.fighting_uid and not a.has_char(ch.fighting):
         a.problem("{}: fighting someone who isn't in the game", name)
 
     if ch.sits_uid:
-        seat = acc.char_get_sits(g, ch)
+        seat = ch.sits
         if seat is None or not a.has_obj(seat):
             a.problem("{}: sits on an object that isn't in the game", name)
-        elif acc.obj_get_sitting(g, seat) is not ch:
+        elif seat.sitting is not ch:
             a.problem("{}: sits on object {:d}, which says otherwise", name, raw_or_none(seat.item_number))
 
 
 def _audit_character_values(g: GameWorld, a: _audit, ch: Character) -> None:
-    from dbat.entities.accessors import char_get_bank_gold
 
     name = char_get_name(ch)
     if ch.position < 0 or ch.position > POS_STANDING:
         a.problem("{}: position {:d} doesn't exist", name, ch.position)
     if ch.gold < 0:
         a.problem("{}: has negative gold", name)
-    if char_get_bank_gold(ch) < 0:
+    if ch.bank_gold < 0:
         a.problem("{}: has negative gold in the bank", name)
     if ch.exp < 0:
         a.problem("{}: has negative experience", name)
@@ -202,10 +200,10 @@ def _audit_character(g: GameWorld, a: _audit, ch: Character) -> None:
             a.problem("{}: wears object {:d} in slot {:d}, which doesn't say so", name,
                       raw_or_none(obj_get_vnum(g, obj)), slot)  # fmt: skip
 
-    other = acc.char_get_fighting(g, ch)
+    other = ch.fighting
     if other is not None and not a.has_char(other):
         a.problem("{}: is fighting someone who isn't in the game", name)
-    other = acc.char_get_master(g, ch)
+    other = ch.master
     if other is not None and not a.has_char(other):
         a.problem("{}: follows someone who isn't in the game", name)
     _audit_character_links(g, a, ch)
@@ -216,7 +214,7 @@ def _audit_character(g: GameWorld, a: _audit, ch: Character) -> None:
         f = char_by_id(g, id_)
         if f is None:
             a.problem("{}: is followed by someone who isn't in the game", name)
-        elif acc.char_get_master(g, f) is not ch:
+        elif f.master is not ch:
             a.problem("{}: lists {} as a follower, who says otherwise", name, char_get_name(f))
 
 
@@ -267,18 +265,18 @@ def _audit_object(g: GameWorld, a: _audit, obj: Object) -> None:
     _audit_object_is_listed(g, a, obj)
 
     if obj.sitting_uid:
-        sitter = acc.obj_get_sitting(g, obj)
+        sitter = obj.sitting
         if sitter is None or not a.has_char(sitter):
             a.problem("object {:d}: sat on by someone who isn't in the game", vnum)
-        elif acc.char_get_sits(g, sitter) is not obj:
+        elif sitter.sits is not obj:
             a.problem("object {:d}: sat on by {}, who says otherwise", vnum, char_get_name(sitter))
-    if obj.user_uid and not a.has_char(acc.obj_get_user(g, obj)):
+    if obj.user_uid and not a.has_char(obj.user):
         a.problem("object {:d}: used by someone who isn't in the game", vnum)
-    if obj.target_uid and not a.has_char(acc.obj_get_target(g, obj)):
+    if obj.target_uid and not a.has_char(obj.target):
         a.problem("object {:d}: targets someone who isn't in the game", vnum)
-    if obj.posted_to_uid and not a.has_obj(acc.obj_get_posted_to(g, obj)):
+    if obj.posted_to_uid and not a.has_obj(obj.posted_to):
         a.problem("object {:d}: posted to an object that isn't in the game", vnum)
-    if obj.fellow_wall_uid and not a.has_obj(acc.obj_get_fellow_wall(g, obj)):
+    if obj.fellow_wall_uid and not a.has_obj(obj.fellow_wall):
         a.problem("object {:d}: joined to a wall that isn't in the game", vnum)
 
     missing = False
@@ -370,7 +368,7 @@ def world_audit(g: GameWorld, report: Callable[[str], None]) -> int:
             stray = True
         elif ch.id != id_:
             a.problem("{}: in the combat list as id {:d}, but says id {:d}", char_get_name(ch), id_, ch.id)
-        elif acc.char_get_fighting(g, ch) is None:
+        elif ch.fighting is None:
             a.problem("{}: is in the combat list, but isn't fighting", char_get_name(ch))
     if stray:
         a.problem("the combat list holds someone who isn't in the game")

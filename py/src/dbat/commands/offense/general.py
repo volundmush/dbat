@@ -21,17 +21,6 @@ from dbat.consts import (
     dirs,
 )
 from dbat.entities import Character
-from dbat.entities.accessors import (
-    char_get_absorbby,
-    char_get_absorbing,
-    char_get_fighting,
-    char_get_grappled,
-    char_get_grappling,
-    char_set_absorbby,
-    char_set_absorbing,
-    obj_get_kicharge,
-    obj_get_user,
-)
 from dbat.entities.character_utils import (
     block_calc,
     char_can_go,
@@ -280,12 +269,12 @@ def do_rescue(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
         send_to_char(g, ch, g.config_info.play.NOPERSON)
     elif helpee is ch:
         send_to_char(g, ch, "You can't help yourself any more than this!\r\n")
-    elif char_get_fighting(g, helpee) is None:
+    elif helpee.fighting is None:
         send_to_char(g, ch, "They are not fighting anyone!\r\n")
-    elif char_get_fighting(g, ch) is not None and not char_is_npc(ch):
+    elif ch.fighting is not None and not char_is_npc(ch):
         send_to_char(g, ch, "You are a little too busy fighting for yourself!\r\n")
     else:
-        opponent = nn(char_get_fighting(g, helpee))
+        opponent = nn(helpee.fighting)
         mobbonus = 0
 
         if char_is_npc(ch):
@@ -329,7 +318,7 @@ def do_rescue(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 
 @ported("do_assist")
 def do_assist(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    if char_get_fighting(g, ch) is not None:
+    if ch.fighting is not None:
         send_to_char(g, ch, "You're already fighting!  How can you assist someone else?\r\n")
         return
     arg, _ = take_arg(argument)
@@ -344,9 +333,9 @@ def do_assist(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
         send_to_char(g, ch, "You can't help yourself any more than this!\r\n")
     else:
         # Hit the same enemy the person you're helping is.
-        opponent = char_get_fighting(g, helpee)
+        opponent = helpee.fighting
         if opponent is None:
-            opponent = next((c for c in room_people(g, ch.in_room) if char_get_fighting(g, c) is helpee), None)
+            opponent = next((c for c in room_people(g, ch.in_room) if c.fighting is helpee), None)
 
         if opponent is None:
             act(g, "But nobody is fighting $M!", True, ch, None, helpee, act_target(act_to.actor))
@@ -358,9 +347,9 @@ def do_assist(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
             send_to_char(g, ch, "You join the fight!\r\n")
             act(g, "$N assists you!", False, helpee, None, ch, act_target(act_to.actor))
             act(g, "$n assists $N.", True, ch, None, helpee, act_target(act_to.notvict))
-            if char_get_fighting(g, ch) is None:
+            if ch.fighting is None:
                 set_fighting(g, ch, opponent)
-            if char_get_fighting(g, opponent) is None:
+            if opponent.fighting is None:
                 set_fighting(g, opponent, ch)
 
 
@@ -393,26 +382,26 @@ def do_flee(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
         send_to_char(g, ch, "You are in pretty bad shape, unable to flee!\r\n")
         return
 
-    if char_get_grappling(g, ch) is not None:
+    if ch.grappling is not None:
         send_to_char(g, ch, "You are grappling with someone!\r\n")
         return
 
-    if char_get_grappled(g, ch) is not None:
+    if ch.grappled is not None:
         send_to_char(g, ch, "You are grappling with someone!\r\n")
         return
 
-    if char_get_absorbing(g, ch) is not None:
+    if ch.absorbing is not None:
         send_to_char(g, ch, "You are absorbing from someone!\r\n")
         return
 
-    if char_get_absorbby(g, ch) is not None:
+    if ch.absorbby is not None:
         send_to_char(g, ch, "You are being absorbed from by someone!\r\n")
         return
 
     if not char_is_npc(ch):
         fail = False
         for obj in room_contents(g, ch.in_room):
-            if obj_get_kicharge(obj) > 0 and obj_get_user(g, obj) is ch:
+            if obj.kicharge > 0 and obj.user is ch:
                 fail = True
         if fail:
             send_to_char(g, ch, "You are too busy controlling your attack!\r\n")
@@ -443,14 +432,14 @@ def do_flee(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
             if not block_calc(g, ch):
                 return
 
-            absorbing = char_get_absorbing(g, ch)
+            absorbing = ch.absorbing
             if absorbing is not None:
                 send_to_char(g, ch, "You are busy absorbing from {}!\r\n", char_get_name(absorbing))
                 return
-            absorbby = char_get_absorbby(g, ch)
+            absorbby = ch.absorbby
             if absorbby is not None:
                 # quirk: reads the skill of whoever ch absorbs, who is no one here (the C++ crashes)
-                if axion_dice(g, 0) < char_get_skill(nn(char_get_absorbing(g, ch)), Skill.ABSORB):
+                if axion_dice(g, 0) < char_get_skill(nn(ch.absorbing), Skill.ABSORB):
                     send_to_char(
                         g, ch, "You are being held by {}, they are absorbing you!\r\n", char_get_name(absorbby)
                     )
@@ -484,8 +473,8 @@ def do_flee(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
                     ch,
                     act_target(act_to.actor),
                 )
-                char_set_absorbing(absorbby, None)
-                char_set_absorbby(ch, None)
+                absorbby.absorbing = None
+                ch.absorbby = None
             if do_simple_move(g, ch, attempt, True):
                 send_to_char(g, ch, "You flee head over heels.\r\n")
                 ch.wait = PULSE_2SEC

@@ -32,7 +32,6 @@ from dbat.consts import (
 )
 from dbat.db.world.guilds import save_guilds
 from dbat.entities import Guild, Zone
-from dbat.entities.accessors import char_get_invis_level, char_get_olc_zone, char_get_sdesc
 from dbat.entities.character_utils import char_get_name, mob_proto_of, send_to_char
 from dbat.io.reader import scan_float
 from dbat.net.output import write_to_output
@@ -162,7 +161,7 @@ class guild_editor(olc_session):
         write_to_output(g, d, str_format(
             "-- Guild Number: [@c{:d}@n]\r\n@g 0@n) Guild Master : [@c{:d}@n] @y{}\r\n@g 1@n) Doesn't know skill:\r\n @y{}\r\n@g 2@n) Player no gold:\r\n @y{}\r\n@g 3@n) Open   :  [@c{:d}@n]\r\n@g 4@n) Close  :  [@c{:d}@n]\r\n@g 5@n) Charge :  [@c{:>3.1f}@n]\r\n@g 6@n) Minlvl :  [@c{:d}@n]\r\n@g 7@n) Who to Train:  @c{}\r\n@g 8@n) Feats Menu\r\n@g 9@n) Skills Menu\r\n@g B@n) Languages Menu\r\n@g Q@n) Quit\r\nEnter Choice : ",
             self.number, nn(mob_proto_of(g, guild.gm)).vnum.value if master else -1,
-            char_get_sdesc(nn(mob_proto_of(g, guild.gm))) if master else "None", guild.no_such_skill, guild.not_enough_gold,
+            nn(mob_proto_of(g, guild.gm)).short_descr if master else "None", guild.no_such_skill, guild.not_enough_gold,
             guild.open, guild.close, guild.charge, guild.minlvl, (guild.with_who.label_list() or "None ")))  # fmt: skip
         self.asking = _MAIN_MENU
 
@@ -202,7 +201,7 @@ class guild_editor(olc_session):
             mudlog(
                 g,
                 LOG_CMP,
-                max(ADMLVL_BUILDER, char_get_invis_level(g, ch)),
+                max(ADMLVL_BUILDER, ch.invis_level),
                 True,
                 "OLC: {} edits guild {:d}",
                 char_get_name(ch),
@@ -291,4 +290,4 @@ def start_guild_editor(g: GameWorld, d: descriptor_data, editor: guild_editor, n
     editor.menu(g, d)
     begin_editing(g, d, CON_GEDIT)
     mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", char_get_name(ch), nn(editor.zone).number,
-           raw_or_none(char_get_olc_zone(g, ch)))  # fmt: skip
+           raw_or_none(ch.olc_zone))  # fmt: skip

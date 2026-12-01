@@ -1,7 +1,5 @@
 """Spells and skills, as libs/dbat/src/systems/spells.cpp: the manual spells and the skill rolls."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 from dbat.consts import (
@@ -71,32 +69,6 @@ from dbat.vnum import raw_or_none
 lazy from dbat.commands.act_item import name_from_drinkcon, name_to_drinkcon, weight_change_object
 lazy from dbat.commands.informative.look import look_at_room
 lazy from dbat.dg.dg_triggers import entry_memory_mtrigger, greet_memory_mtrigger, greet_mtrigger
-lazy from dbat.entities.accessors import (
-    char_get_admlevel,
-    char_get_aff_abils_cha,
-    char_get_aff_abils_intel,
-    char_get_idnum,
-    char_get_in_room,
-    char_get_master,
-    char_get_sex,
-    char_set_master_id,
-    obj_get_bitvector,
-    obj_get_carried_by,
-    obj_get_cost,
-    obj_get_cost_per_day,
-    obj_get_extra_flags,
-    obj_get_in_obj,
-    obj_get_in_room,
-    obj_get_level,
-    obj_get_name,
-    obj_get_short_description,
-    obj_get_type_flag,
-    obj_get_value,
-    obj_get_weight,
-    obj_get_worn_by,
-    obj_set_timer,
-    obj_set_value,
-)
 lazy from dbat.entities.affect import affect_to_char
 lazy from dbat.entities.character_utils import (
     add_follower,
@@ -193,25 +165,25 @@ def spell_create_water(
 ) -> None:
     if obj is None:
         return
-    if obj_get_type_flag(obj) == ITEM_DRINKCON:
-        if obj_get_value(obj, VAL_DRINKCON_LIQUID) != LIQ_WATER and obj_get_value(obj, VAL_DRINKCON_HOWFULL) != 0:
+    if obj.type_flag == ITEM_DRINKCON:
+        if obj.value[VAL_DRINKCON_LIQUID] != LIQ_WATER and obj.value[VAL_DRINKCON_HOWFULL] != 0:
             name_from_drinkcon(g, obj)
-            obj_set_value(obj, VAL_DRINKCON_LIQUID, LIQ_SLIME)
+            obj.value[VAL_DRINKCON_LIQUID] = LIQ_SLIME
             name_to_drinkcon(g, obj, LIQ_SLIME)
         else:
-            water = max(obj_get_value(obj, VAL_DRINKCON_CAPACITY) - obj_get_value(obj, VAL_DRINKCON_HOWFULL), 0)
+            water = max(obj.value[VAL_DRINKCON_CAPACITY] - obj.value[VAL_DRINKCON_HOWFULL], 0)
             if water > 0:
-                if obj_get_value(obj, VAL_DRINKCON_HOWFULL) >= 0:
+                if obj.value[VAL_DRINKCON_HOWFULL] >= 0:
                     name_from_drinkcon(g, obj)
-                obj_set_value(obj, VAL_DRINKCON_LIQUID, LIQ_WATER)
-                obj_set_value(obj, VAL_DRINKCON_HOWFULL, obj_get_value(obj, VAL_DRINKCON_HOWFULL) + water)
+                obj.value[VAL_DRINKCON_LIQUID] = LIQ_WATER
+                obj.value[VAL_DRINKCON_HOWFULL] = obj.value[VAL_DRINKCON_HOWFULL] + water
                 name_to_drinkcon(g, obj, LIQ_WATER)
                 weight_change_object(g, obj, water)
                 act(g, "$p is filled.", False, ch, obj, None, act_target(act_to.actor))
 
 
 def _arrive(g: GameWorld, victim: Character) -> None:
-    look_at_room(g, char_get_in_room(victim), victim, 0)
+    look_at_room(g, victim.in_room, victim, 0)
     entry_memory_mtrigger(g, victim)
     greet_mtrigger(g, victim, -1)
     greet_memory_mtrigger(g, victim)
@@ -274,23 +246,23 @@ def spell_summon(
             send_to_char(g, victim, str_format(
                 "{} just tried to summon you to: {}.\r\n{} failed because you have summon protection on.\r\nType "
                 "NOSUMMON to allow other players to summon you.\r\n",
-                char_get_name(ch), room_get_name(g, char_get_in_room(ch)),
-                "He" if char_get_sex(ch) == SEX_MALE else "She"))  # fmt: skip
+                char_get_name(ch), room_get_name(g, ch.in_room),
+                "He" if ch.sex == SEX_MALE else "She"))  # fmt: skip
             send_to_char(g, ch, str_format("You failed because {} has summon protection on.\r\n",
                                            char_get_name(victim)))  # fmt: skip
             mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, str_format("{} failed summoning {} to {}.", char_get_name(ch),
-                   char_get_name(victim), room_get_name(g, char_get_in_room(ch))))  # fmt: skip
+                   char_get_name(victim), room_get_name(g, ch.in_room)))  # fmt: skip
             return
 
     if has_flag(victim, MobFlag.NOSUMMON) or (
-        char_is_npc(victim) and mag_newsaves(ch, victim, Spell.SUMMON, level, char_get_aff_abils_intel(ch))
+        char_is_npc(victim) and mag_newsaves(ch, victim, Spell.SUMMON, level, ch.aff_abils.intel)
     ):
         send_to_char(g, ch, SUMMON_FAIL)
         return
 
     act(g, "$n disappears suddenly.", True, victim, None, None, act_target(act_to.room))
     char_from_room(g, victim)
-    char_to_room(g, victim, char_get_in_room(ch))
+    char_to_room(g, victim, ch.in_room)
     act(g, "$n arrives suddenly.", True, victim, None, None, act_target(act_to.room))
     act(g, "$n has summoned you!", False, ch, None, victim, act_target(act_to.vict))
     _arrive(g, victim)
@@ -306,23 +278,23 @@ def spell_locate_object(
         send_to_char(g, ch, "You sense nothing.\r\n")
         return
 
-    name = fname(obj_get_name(obj))
+    name = fname(obj.name)
     j = level // 2
     for i in each_obj(g):
         if not j > 0:
             break
-        if not isname(name, obj_get_name(i)):
+        if not isname(name, i.name):
             continue
-        send_to_char(g, ch, upper_first(obj_get_short_description(i)))
-        carrier = obj_get_carried_by(i)
-        worn = obj_get_worn_by(i)
-        inside = obj_get_in_obj(i)
+        send_to_char(g, ch, upper_first(i.short_description))
+        carrier = i.carried_by
+        worn = i.worn_by
+        inside = i.in_obj
         if carrier is not None:
             send_to_char(g, ch, str_format(" is being carried by {}.\r\n", char_pers(g, carrier, ch)))
-        elif obj_get_in_room(i) is not None:
-            send_to_char(g, ch, str_format(" is in {}.\r\n", room_get_name(g, obj_get_in_room(i))))
+        elif i.in_room is not None:
+            send_to_char(g, ch, str_format(" is in {}.\r\n", room_get_name(g, i.in_room)))
         elif inside is not None:
-            send_to_char(g, ch, str_format(" is in {}.\r\n", obj_get_short_description(inside)))
+            send_to_char(g, ch, str_format(" is in {}.\r\n", inside.short_description))
         elif worn is not None:
             send_to_char(g, ch, str_format(" is being worn by {}.\r\n", char_pers(g, worn, ch)))
         else:
@@ -358,21 +330,21 @@ def spell_charm(
         send_to_char(g, ch, "Your victim resists!\r\n")
     elif circle_follow(g, victim, ch):
         send_to_char(g, ch, "Sorry, following in circles cannot be allowed.\r\n")
-    elif mag_newsaves(ch, victim, Spell.CHARM_PERSON, level, char_get_aff_abils_intel(ch)):
+    elif mag_newsaves(ch, victim, Spell.CHARM_PERSON, level, ch.aff_abils.intel):
         send_to_char(g, ch, "Your victim resists!\r\n")
     else:
-        if char_get_master(g, victim) is not None:
+        if victim.master is not None:
             stop_follower(g, victim)
         add_follower(g, victim, ch)
-        char_set_master_id(victim, char_get_idnum(ch))
+        victim.master_id = ch.idnum
 
         af = affected_type()
         af.type = Spell.CHARM_PERSON
         af.duration = 24 * 2
-        if char_get_aff_abils_cha(ch):
-            af.duration = af.duration * char_get_aff_abils_cha(ch)
-        if char_get_aff_abils_intel(victim):
-            af.duration = af.duration // char_get_aff_abils_intel(victim)
+        if ch.aff_abils.cha:
+            af.duration = af.duration * ch.aff_abils.cha
+        if victim.aff_abils.intel:
+            af.duration = af.duration // victim.aff_abils.intel
         af.modifier = 0
         af.location = 0
         af.bitvector = AffFlag.CHARM
@@ -388,40 +360,40 @@ def spell_identify(
 ) -> None:
     if obj is None:
         return
-    kind = obj_get_type_flag(obj)
+    kind = obj.type_flag
     bitbuf = type_name(item_types, kind)
     send_to_char(g, ch, str_format("You feel informed:\r\nObject '{}', Item type: {}\r\n",
-                                   obj_get_short_description(obj), bitbuf))  # fmt: skip
+                                   obj.short_description, bitbuf))  # fmt: skip
 
     # quirk: tested the affects array's address, which is never null, so this always shows
-    bitbuf = obj_get_bitvector(obj).label_list() or "None "
+    bitbuf = obj.bitvector.label_list() or "None "
     send_to_char(g, ch, str_format("Item will give you following abilities:  {}\r\n", bitbuf))
 
-    bitbuf = obj_get_extra_flags(obj).label_list() or "None "
+    bitbuf = obj.extra_flags.label_list() or "None "
     send_to_char(g, ch, str_format("Item is: {}\r\n", bitbuf))
 
-    send_to_char(g, ch, str_format("Weight: {:d}, Value: {:d}, Rent: {:d}, Min Level: {:d}\r\n", obj_get_weight(obj),
-                                   obj_get_cost(obj), obj_get_cost_per_day(obj), obj_get_level(obj)))  # fmt: skip
+    send_to_char(g, ch, str_format("Weight: {:d}, Value: {:d}, Rent: {:d}, Min Level: {:d}\r\n", obj.weight,
+                                   obj.cost, obj.cost_per_day, obj.level))  # fmt: skip
 
     if kind in (ITEM_SCROLL, ITEM_POTION):
         bitbuf = ""  # the spells, each after a space
         for val in (VAL_SCROLL_SPELL1, VAL_SCROLL_SPELL2, VAL_SCROLL_SPELL3):
-            if obj_get_value(obj, val) >= 1:
-                bitbuf += str_format(" {}", skill_name(obj_get_value(obj, val)))
+            if obj.value[val] >= 1:
+                bitbuf += str_format(" {}", skill_name(obj.value[val]))
         send_to_char(g, ch, str_format("This {} casts: {}\r\n", item_types[kind], bitbuf))
     elif kind in (ITEM_WAND, ITEM_STAFF):
         send_to_char(g, ch, str_format(
             "This {} casts: {}\r\nIt has {:d} maximum charge{} and {:d} remaining.\r\n", item_types[kind],
-            skill_name(obj_get_value(obj, VAL_WAND_SPELL)), obj_get_value(obj, VAL_WAND_MAXCHARGES),
-            "" if obj_get_value(obj, VAL_WAND_MAXCHARGES) == 1 else "s", obj_get_value(obj, VAL_WAND_CHARGES)))  # fmt: skip
+            skill_name(obj.value[VAL_WAND_SPELL]), obj.value[VAL_WAND_MAXCHARGES],
+            "" if obj.value[VAL_WAND_MAXCHARGES] == 1 else "s", obj.value[VAL_WAND_CHARGES]))  # fmt: skip
     elif kind == ITEM_WEAPON:
         send_to_char(g, ch, str_format(
             "Damage Dice is '{:d}D{:d}' for an average per-round damage of {:.1f}.\r\n",
-            obj_get_value(obj, VAL_WEAPON_DAMDICE), obj_get_value(obj, VAL_WEAPON_DAMSIZE),
-            ((obj_get_value(obj, VAL_WEAPON_DAMSIZE) + 1) / 2.0) * obj_get_value(obj, VAL_WEAPON_DAMDICE)))  # fmt: skip
+            obj.value[VAL_WEAPON_DAMDICE], obj.value[VAL_WEAPON_DAMSIZE],
+            ((obj.value[VAL_WEAPON_DAMSIZE] + 1) / 2.0) * obj.value[VAL_WEAPON_DAMDICE]))  # fmt: skip
     elif kind == ITEM_ARMOR:
         send_to_char(g, ch, str_format("AC-apply is {:.1f}\r\n",
-                                       obj_get_value(obj, VAL_ARMOR_APPLYAC) / 10))  # fmt: skip
+                                       obj.value[VAL_ARMOR_APPLYAC] / 10))  # fmt: skip
 
     found = False
     for i in range(MAX_OBJ_AFFECT):
@@ -447,7 +419,7 @@ def spell_enchant_weapon(
     if obj is None:
         return
     # Either already enchanted or not a weapon.
-    if obj_get_type_flag(obj) != ITEM_WEAPON or has_flag(obj, ExtraFlag.MAGIC):
+    if obj.type_flag != ITEM_WEAPON or has_flag(obj, ExtraFlag.MAGIC):
         return
     # Make sure no other affections.
     for i in range(MAX_OBJ_AFFECT):
@@ -491,8 +463,8 @@ def spell_detect_poison(
             act(g, "You sense that $E is healthy.", False, ch, None, victim, act_target(act_to.actor))
 
     if obj is not None:
-        if obj_get_type_flag(obj) in (ITEM_DRINKCON, ITEM_FOUNTAIN, ITEM_FOOD):
-            if obj_get_value(obj, VAL_FOOD_POISON):
+        if obj.type_flag in (ITEM_DRINKCON, ITEM_FOUNTAIN, ITEM_FOOD):
+            if obj.value[VAL_FOOD_POISON]:
                 act(g, "You sense that $p has been contaminated.", False, ch, obj, None, act_target(act_to.actor))
             else:
                 act(g, "You sense that $p is safe for consumption.", False, ch, obj, None,
@@ -504,7 +476,7 @@ def spell_detect_poison(
 def spell_portal(
     g: GameWorld, level: int, ch: Character, victim: Character | None, obj: Object | None, arg: str
 ) -> None:
-    rm = nn(room_of(g, char_get_in_room(nn(victim))))  # read before the check, as the C++ does
+    rm = nn(room_of(g, nn(victim).in_room))  # read before the check, as the C++ does
     if victim is None:
         return
 
@@ -512,30 +484,30 @@ def spell_portal(
     if not can_edit_zone(g, ch, zone) and has_flag(nn(zone), ZoneFlag.QUEST):
         send_to_char(g, ch, "That target is in a quest zone.\r\n")
         return
-    if has_flag(nn(zone), ZoneFlag.CLOSED) and char_get_admlevel(ch) < ADMLVL_IMMORT:
+    if has_flag(nn(zone), ZoneFlag.CLOSED) and ch.admlevel < ADMLVL_IMMORT:
         send_to_char(g, ch, "That target is in a closed zone.\r\n")
         return
-    if has_flag(nn(zone), ZoneFlag.NOIMMORT) and char_get_admlevel(ch) < ADMLVL_GRGOD:
+    if has_flag(nn(zone), ZoneFlag.NOIMMORT) and ch.admlevel < ADMLVL_GRGOD:
         send_to_char(g, ch, "That target is in a zone closed to all.\r\n")
         return
 
     # create the portal
     portal = nn(read_object(g, portal_object))
-    obj_set_value(portal, VAL_PORTAL_DEST, raw_or_none(char_get_in_room(victim)))
-    obj_set_value(portal, VAL_PORTAL_HEALTH, 100)
-    obj_set_value(portal, VAL_PORTAL_MAXHEALTH, 100)
-    obj_set_timer(portal, level // 10)
+    portal.value[VAL_PORTAL_DEST] = raw_or_none(victim.in_room)
+    portal.value[VAL_PORTAL_HEALTH] = 100
+    portal.value[VAL_PORTAL_MAXHEALTH] = 100
+    portal.timer = level // 10
     add_unique_id(g, portal)
-    obj_to_room(g, portal, char_get_in_room(ch))
+    obj_to_room(g, portal, ch.in_room)
     act(g, "$n opens a portal in thin air.", True, ch, None, None, act_target(act_to.room))
     act(g, "You open a portal out of thin air.", True, ch, None, None, act_target(act_to.actor))
     # create the portal at the other end
     tportal = nn(read_object(g, portal_object))
-    obj_set_value(tportal, VAL_PORTAL_DEST, raw_or_none(char_get_in_room(ch)))
-    obj_set_value(tportal, VAL_PORTAL_HEALTH, 100)
-    obj_set_value(tportal, VAL_PORTAL_MAXHEALTH, 100)
-    obj_set_timer(tportal, level // 10)
+    tportal.value[VAL_PORTAL_DEST] = raw_or_none(ch.in_room)
+    tportal.value[VAL_PORTAL_HEALTH] = 100
+    tportal.value[VAL_PORTAL_MAXHEALTH] = 100
+    tportal.timer = level // 10
     add_unique_id(g, portal)  # quirk: the first portal again, so the second has no unique id
-    obj_to_room(g, tportal, char_get_in_room(victim))
+    obj_to_room(g, tportal, victim.in_room)
     act(g, "A shimmering portal appears out of thin air.", True, victim, None, None, act_target(act_to.room))
     act(g, "A shimmering portal opens here for you.", True, victim, None, None, act_target(act_to.actor))

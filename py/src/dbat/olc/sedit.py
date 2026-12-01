@@ -58,7 +58,6 @@ from dbat.consts import (
 )
 from dbat.db.world.shops import save_shops
 from dbat.entities import Shop, Zone
-from dbat.entities.accessors import char_get_invis_level, char_get_olc_zone, char_get_sdesc
 from dbat.entities.character_utils import char_get_name, mob_proto_of
 from dbat.entities.objects import obj_proto_of
 from dbat.entities.room_utils import room_of
@@ -284,7 +283,7 @@ class shop_editor(olc_session):
         write_to_output(g, d, str_format(
             "-- Shop Number : [@c{:d}@n]\r\n@g0@n) Keeper      : [@c{:d}@n] @y{}\r\n@g1@n) Open 1      : @c{:>4d}@n          @g2@n) Close 1     : @c{:>4d}\r\n@g3@n) Open 2      : @c{:>4d}@n          @g4@n) Close 2     : @c{:>4d}\r\n@g5@n) Sell rate   : @c{:>1.2f}@n          @g6@n) Buy rate    : @c{:>1.2f}\r\n@g7@n) Keeper no item : @y{}\r\n@g8@n) Player no item : @y{}\r\n@g9@n) Keeper no cash : @y{}\r\n@gA@n) Player no cash : @y{}\r\n@gB@n) Keeper no buy  : @y{}\r\n@gC@n) Buy success    : @y{}\r\n@gD@n) Sell success   : @y{}\r\n@gE@n) No Trade With  : @c{}\r\n@gF@n) Shop flags     : @c{}\r\n@gR@n) Rooms Menu\r\n@gP@n) Products Menu\r\n@gT@n) Accept Types Menu\r\n@gW@n) Copy Shop\r\n@gQ@n) Quit\r\nEnter Choice : ",
             self.number, nn(mob_proto_of(g, shop.keeper)).vnum.value if keeper else -1,
-            char_get_sdesc(nn(mob_proto_of(g, shop.keeper))) if keeper else "None", shop.open1, shop.close1, shop.open2, shop.close2,
+            nn(mob_proto_of(g, shop.keeper)).short_descr if keeper else "None", shop.open1, shop.close1, shop.open2, shop.close2,
             shop.profit_buy, shop.profit_sell, shop.no_such_item1, shop.no_such_item2, shop.missing_cash1, shop.missing_cash2,
             shop.do_not_buy, shop.message_buy, shop.message_sell, (shop.with_who.label_list() or "None "), (shop.bitvector.mask_label_list() or "None ")))  # fmt: skip
         self.asking = _MAIN_MENU
@@ -333,7 +332,7 @@ class shop_editor(olc_session):
             mudlog(
                 g,
                 LOG_CMP,
-                max(ADMLVL_BUILDER, char_get_invis_level(g, ch)),
+                max(ADMLVL_BUILDER, ch.invis_level),
                 True,
                 "OLC: {} edits shop {:d}",
                 char_get_name(ch),
@@ -493,4 +492,4 @@ def start_shop_editor(g: GameWorld, d: descriptor_data, editor: shop_editor, num
     editor.menu(g, d)
     begin_editing(g, d, CON_SEDIT)
     mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", char_get_name(ch), nn(editor.zone).number,
-           raw_or_none(char_get_olc_zone(g, ch)))  # fmt: skip
+           raw_or_none(ch.olc_zone))  # fmt: skip

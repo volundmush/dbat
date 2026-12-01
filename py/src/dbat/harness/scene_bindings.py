@@ -47,6 +47,11 @@ def game_index() -> dict[str, Callable[..., Any]]:
         for name, f in vars(mod).items():
             if inspect.isfunction(f) and f.__module__ == m.name:
                 into.setdefault(name, f)
+    from dbat.harness import legacy_api  # the accessors the game's code no longer calls
+
+    for name, f in vars(legacy_api).items():
+        if inspect.isfunction(f) and f.__module__ == legacy_api.__name__:
+            late.setdefault(name, f)
     for name, f in late.items():
         found.setdefault(name, f)
     _index = found

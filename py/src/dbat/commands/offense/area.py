@@ -14,7 +14,6 @@ from dataclasses import dataclass
 from dbat.commands.offense.ki_attack import charge_share
 from dbat.consts import POS_SLEEPING, POS_STANDING, AffFlag, MobFlag, RoomFlag, act_to
 from dbat.entities import Character
-from dbat.entities.accessors import char_get_master
 from dbat.entities.character_utils import (
     can_grav,
     chance_to_hit,
@@ -91,14 +90,14 @@ def area_fair_game(g: GameWorld, ch: Character, vict: Character) -> bool:
 
 def area_fair_game_ungrouped(g: GameWorld, ch: Character, vict: Character) -> bool:
     """... nor one grouped with the user who leads them or whom they lead"""
-    if has_flag(vict, AffFlag.GROUP) and (char_get_master(g, vict) is ch or char_get_master(g, ch) is vict):
+    if has_flag(vict, AffFlag.GROUP) and (vict.master is ch or ch.master is vict):
         return False
     return area_fair_game(g, ch, vict)
 
 
 def area_fair_game_no_group(g: GameWorld, ch: Character, vict: Character) -> bool:
     """... nor one grouped with the user under the same leader either"""
-    if has_flag(vict, AffFlag.GROUP) and char_get_master(g, vict) is char_get_master(g, ch):
+    if has_flag(vict, AffFlag.GROUP) and vict.master is ch.master:
         return False
     return area_fair_game_ungrouped(g, ch, vict)
 

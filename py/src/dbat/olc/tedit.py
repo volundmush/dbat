@@ -33,7 +33,6 @@ from dbat.consts import (
 )
 from dbat.db.etc.time_file import save_mud_time
 from dbat.entities import Character
-from dbat.entities.accessors import char_get_desc, char_get_lastpl
 from dbat.entities.character_utils import char_get_name, send_to_char
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
@@ -79,7 +78,7 @@ def news_string_cleanup(g: GameWorld, d: descriptor_data, terminator: int) -> No
                     ich = nn(i.character)
                     if has_flag(ich, PlayerFlag.WRITING):
                         continue
-                    if char_get_lastpl(ich) < g.NEWSUPDATE:
+                    if ich.lastpl < g.NEWSUPDATE:
                         send_to_char(g, ich, "\r\n@GA news entry has been made by {}, type 'news {:d}' to see it.@n\r\n",
                                      char_get_name(ch), g.TOP_OF_NEWS)  # fmt: skip
                 acmd("do_reboot")(g, ch, "news", 0, 0)
@@ -135,7 +134,7 @@ class text_file_editor(olc_session):
                     desc_is_playing(i)
                     and ich is not None
                     and not has_flag(ich, PlayerFlag.WRITING)
-                    and char_get_lastpl(ich) < g.NEWSUPDATE
+                    and ich.lastpl < g.NEWSUPDATE
                 ):
                     send_to_char(g, ich, "\r\n@GThe NEWS file has been updated, type 'news' to see it.@n\r\n")
             acmd("do_reboot")(g, ch, "all", 0, 0)
@@ -167,7 +166,7 @@ TEDIT_FILES = {
 
 def start_text_file_editor(g: GameWorld, ch: Character, which: str) -> None:
     """The end of do_tedit(): the text file named by which, opened in the text editor."""
-    d = nn(char_get_desc(ch))
+    d = nn(ch.desc)
     attr, size, filename = TEDIT_FILES[which]
     send_editor_help(g, d)
     send_to_char(g, ch, "Edit file below:\r\n\r\n")

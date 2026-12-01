@@ -31,13 +31,6 @@ from dbat.db.house import House_save_all
 from dbat.db.objsave import Crash_crashsave, Crash_rentsave
 from dbat.db.players.pfile import load_char, save_char
 from dbat.entities import Character
-from dbat.entities.accessors import (
-    char_get_in_room,
-    char_get_load_room,
-    char_get_was_in_room,
-    char_set_load_room,
-    char_set_speedboost,
-)
 from dbat.entities.character_utils import (
     char_get_name,
     char_get_speedcalc,
@@ -143,14 +136,14 @@ def _copyover_recover_player(g: GameWorld, sock: int, name: str, host: str, load
         close_socket(g, d)
         return
     write_to_descriptor(sock, "\n\rFolding complete.\n\r")
-    set_loadroom = char_get_load_room(g, ch)
-    char_set_load_room(g, ch, loadroom)
+    set_loadroom = ch.load_room
+    ch.load_room = loadroom
     enter_player_game(g, d)
-    char_set_load_room(g, ch, set_loadroom)
+    ch.load_room = set_loadroom
     d.connected = CON_PLAYING
-    look_at_room(g, char_get_in_room(ch), ch, 0)
+    look_at_room(g, ch.in_room, ch, 0)
     if has_flag(ch, AffFlag.HAYASA):
-        char_set_speedboost(ch, int(char_get_speedcalc(g, ch) * 0.5))
+        ch.speedboost = int(char_get_speedcalc(g, ch) * 0.5)
 
 
 def _marked_restriction(rest: str) -> int | None:
@@ -213,7 +206,7 @@ def _write_copyover_file(g: GameWorld) -> bool:
         if player is None:
             continue
         room = room_vnum(300)
-        here, was = char_get_in_room(player), char_get_was_in_room(player)
+        here, was = player.in_room, player.was_in_room
         if here is not None and here > room_vnum(1):
             room = here
         elif was is not None and was > room_vnum(1):

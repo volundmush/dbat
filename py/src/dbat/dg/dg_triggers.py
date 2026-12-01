@@ -31,7 +31,7 @@ from dbat.dg.dg_scripts import trig_get_vnum
 from dbat.dg.dg_variables import add_var
 from dbat.dg.run import run_result, script_driver, trigger_ready
 from dbat.entities import Character, Object, Room
-from dbat.entities.accessors import char_by_id, char_get_fighting, obj_by_id
+from dbat.entities.accessors import char_by_id, obj_by_id
 from dbat.entities.character_utils import (
     char_can_see,
     char_is_awake,
@@ -319,7 +319,7 @@ def _speech_matches(t: Trigger, said: str) -> bool:
 
 def _inattentive(g: GameWorld, ch: Character, actor: Character) -> bool:
     """A mob too charmed, asleep or busy to notice actor, or actor itself."""
-    return not char_is_awake(ch) or char_get_fighting(g, ch) is not None or ch is actor or has_flag(ch, AffFlag.CHARM)
+    return not char_is_awake(ch) or ch.fighting is not None or ch is actor or has_flag(ch, AffFlag.CHARM)
 
 
 def _each(g: GameWorld, room: Room | None) -> list[int]:
@@ -573,11 +573,11 @@ def act_mtrigger(
 
 
 def fight_mtrigger(g: GameWorld, ch: Character) -> None:
-    if char_get_fighting(g, ch) is None or has_flag(ch, AffFlag.CHARM):
+    if ch.fighting is None or has_flag(ch, AffFlag.CHARM):
         return
 
     def vars_(t: Trigger) -> None:
-        actor = char_get_fighting(g, ch)
+        actor = ch.fighting
         if actor is not None:
             add_char_uid_var(t, "actor", actor, 0)
         else:
@@ -588,14 +588,14 @@ def fight_mtrigger(g: GameWorld, ch: Character) -> None:
 
 def hitprcnt_mtrigger(g: GameWorld, ch: Character) -> None:
     """Fires when the mob's health is down to the percentage in the trigger's number."""
-    if char_get_fighting(g, ch) is None or has_flag(ch, AffFlag.CHARM):
+    if ch.fighting is None or has_flag(ch, AffFlag.CHARM):
         return
 
     def test(t: Trigger) -> bool:
         return _ready(g, t) and getEffMaxPL(g, ch) != 0 and getCurPL(g, ch) <= getEffMaxPL(g, ch) // 100 * t.narg
 
     def vars_(t: Trigger) -> None:
-        fighting = char_get_fighting(g, ch)
+        fighting = ch.fighting
         assert fighting is not None
         add_char_uid_var(t, "actor", fighting, 0)
 

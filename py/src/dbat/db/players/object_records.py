@@ -30,30 +30,6 @@ from dbat.consts import (
     SPELLBOOK_SIZE,
 )
 from dbat.entities import Character, Object
-from dbat.entities.accessors import (
-    char_get_equipment,
-    obj_get_cost_per_day,
-    obj_get_generation,
-    obj_get_size,
-    obj_get_type_flag,
-    obj_get_unique_id,
-    obj_get_value,
-    obj_get_weight,
-    obj_set_action_description,
-    obj_set_cost,
-    obj_set_cost_per_day,
-    obj_set_description,
-    obj_set_generation,
-    obj_set_item_number,
-    obj_set_name,
-    obj_set_posttype,
-    obj_set_short_description,
-    obj_set_size,
-    obj_set_type_flag,
-    obj_set_unique_id,
-    obj_set_value,
-    obj_set_weight,
-)
 from dbat.entities.affect import affect_checked_specific
 from dbat.entities.objects import create_obj, obj_get_vnum, obj_make_sbinfo, read_object
 from dbat.entities.relocate import (
@@ -105,9 +81,9 @@ def read_object_records(
         temp: Object | None
         if nr == -1:  # then it is unique
             temp = create_obj(g)
-            obj_set_item_number(temp, None)
+            temp.item_number = None
             if kind == record_kind.rent:
-                obj_set_size(temp, SIZE_MEDIUM)
+                temp.size = SIZE_MEDIUM
         elif nr < 0 or nr >= 999999 or (temp := read_object(g, obj_vnum(nr))) is None:
             in_.next()
             continue
@@ -132,23 +108,23 @@ def read_object_records(
             read = values.count == i + 1
         locate = t[0]
         for i in range(8):
-            obj_set_value(temp, i, t[i + 1])
+            temp.value[i] = t[i + 1]
         for i in range(4):  # quirk: a house file's fourth flags word is its third again
             word = f[2 if kind == record_kind.house and i == 3 else i]
             temp.extra_flags = temp.extra_flags.with_word(i, ascii_flags(word, 0, "asciiflag_conv"))
         for i in range(8, 16):
-            obj_set_value(temp, i, t[i + 5])
+            temp.value[i] = t[i + 5]
         if kind == record_kind.house:
             obj_set_posted_to(temp, None)
-            obj_set_posttype(temp, 0)
+            temp.posttype = 0
 
         in_.next()
         if in_.line == "XAP":  # then this is a Xap Obj, requires special care
             text = [in_.string(f"{file_kind} object #{nr}") for _ in range(4)]
-            obj_set_name(temp, text[0] or "undefined")
-            obj_set_short_description(temp, text[1] or "undefined")
-            obj_set_description(temp, text[2] or "undefined")
-            obj_set_action_description(temp, text[3])
+            temp.name = text[0] or "undefined"
+            temp.short_description = text[1] or "undefined"
+            temp.description = text[2] or "undefined"
+            temp.action_description = text[3]
 
             all_ = in_.next()
             numbers = fields(in_.line)
@@ -159,13 +135,13 @@ def read_object_records(
                 all_ = numbers.count == i + 1
             if not all_:
                 raise in_.fail(f"{file_kind} object #{nr}: expected its type, wear flags, weight and costs")
-            obj_set_type_flag(temp, t[0])
+            temp.type_flag = t[0]
             for i in range(4):
                 temp.wear_flags = temp.wear_flags.with_word(i, t[i + 1])
-            obj_set_weight(temp, t[5])
-            obj_set_cost(temp, t[6])
+            temp.weight = t[5]
+            temp.cost = t[6]
             if kind == record_kind.house:  # quirk: a rented object's cost per day is its prototype's
-                obj_set_cost_per_day(temp, t[7])
+                temp.cost_per_day = t[7]
 
             for j in range(MAX_OBJ_AFFECT):  # we're clearing these for good luck
                 temp.affected[j] = obj_affected_type(location=APPLY_NONE, specific=0, modifier=0)
@@ -203,11 +179,11 @@ def read_object_records(
                     gf = fields(in_.line)
                     generation = gf.number64(0)
                     if gf.count == 1:
-                        obj_set_generation(temp, generation)
+                        temp.generation = generation
                     in_.next()
                 elif letter == "U":
                     in_.next()
-                    uid = fields(in_.line).number64(obj_get_unique_id(temp))
+                    uid = fields(in_.line).number64(temp.unique_id)
                     # -1 is an object not yet given one; no real one is negative.
                     if uid < -1:
                         mud_log(
@@ -216,7 +192,7 @@ def read_object_records(
                             uid,
                         )
                         uid = -1
-                    obj_set_unique_id(temp, uid)
+                    temp.unique_id = uid
                     in_.next()
                 elif letter == "S":
                     if j >= SPELLBOOK_SIZE:
@@ -237,7 +213,7 @@ def read_object_records(
                     in_.next()
                 elif letter == "Z":
                     in_.next()
-                    obj_set_size(temp, fields(in_.line).number(obj_get_size(temp)))
+                    temp.size = fields(in_.line).number(temp.size)
                     in_.next()
                 else:  # '#', '$' or anything else ends the object
                     done = True
@@ -250,10 +226,10 @@ def write_object_record(g: GameWorld, out: text_writer, obj: Object, locate: int
     flags = [flag_letters(obj.extra_flags.word(i)) for i in range(4)]
     out.print("#{:d}\n{:d}", raw_or_none(obj_get_vnum(g, obj)), locate)
     for i in range(8):
-        out.print(" {:d}", obj_get_value(obj, i))
+        out.print(" {:d}", obj.value[i])
     out.print(" {} {} {} {}", flags[0], flags[1], flags[2], flags[3])
     for i in range(8, 16):
-        out.print(" {:d}", obj_get_value(obj, i))
+        out.print(" {:d}", obj.value[i])
     out.write("\n")
 
     # every object saves its XAP data (an early return for most once sat here, but its condition was never true)
@@ -267,21 +243,21 @@ def write_object_record(g: GameWorld, out: text_writer, obj: Object, locate: int
     )
     out.print(
         "{:d} {:d} {:d} {:d} {:d} {:d} {:d} {:d}\n",
-        obj_get_type_flag(obj),
+        obj.type_flag,
         int32(obj.wear_flags.word(0)),  # as signed, as always
         int32(obj.wear_flags.word(1)),
         int32(obj.wear_flags.word(2)),
         int32(obj.wear_flags.word(3)),
-        obj_get_weight(obj),
+        obj.weight,
         obj.cost,
-        obj_get_cost_per_day(obj),
+        obj.cost_per_day,
     )
 
-    if obj_get_generation(obj):
-        out.print("G\n{:d}\n", obj_get_generation(obj))
-    if obj_get_unique_id(obj):
-        out.print("U\n{:d}\n", obj_get_unique_id(obj))
-    out.print("Z\n{:d}\n", obj_get_size(obj))
+    if obj.generation:
+        out.print("G\n{:d}\n", obj.generation)
+    if obj.unique_id:
+        out.print("U\n{:d}\n", obj.unique_id)
+    out.print("Z\n{:d}\n", obj.size)
 
     for i in range(MAX_OBJ_AFFECT):
         a = obj.affected[i]
@@ -351,8 +327,8 @@ class bag_rows:
                 if rows[j]:
                     self.spill(j)
             if rows[0]:
-                if obj_get_type_flag(obj) == ITEM_CONTAINER:
-                    worn = locate <= NUM_WEARS and char_get_equipment(self.ch_, locate - 1) is obj
+                if obj.type_flag == ITEM_CONTAINER:
+                    worn = locate <= NUM_WEARS and self.ch_.equipment[(locate - 1)] is obj
                     if worn:  # off, filled and on again
                         obj = unequip_char(self.g_, self.ch_, locate - 1)
                     self.fill(obj, 0)
@@ -370,7 +346,7 @@ class bag_rows:
                 self.spill(j)
             j -= 1
         if j == -locate and rows[j]:
-            if obj_get_type_flag(obj) == ITEM_CONTAINER:
+            if obj.type_flag == ITEM_CONTAINER:
                 self.take(obj)
                 self.fill(obj, j)
                 self.put(obj)

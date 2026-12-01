@@ -58,52 +58,6 @@ from dbat.consts import (
     size_names,
 )
 from dbat.entities import Character, Object
-from dbat.entities.accessors import (
-    char_get_absorbby,
-    char_get_absorbs,
-    char_get_admlevel,
-    char_get_bonuses,
-    char_get_con_cooldown,
-    char_get_equipment,
-    char_get_exp,
-    char_get_eye,
-    char_get_hairl,
-    char_get_height,
-    char_get_in_room,
-    char_get_inventory,
-    char_get_master,
-    char_get_position,
-    char_get_practice_points,
-    char_get_upgrade,
-    char_get_weight,
-    char_get_wimp_level,
-    char_set_absorbs,
-    char_set_con_cooldown,
-    char_set_eye,
-    char_set_hairl,
-    char_set_height,
-    char_set_practice_points,
-    char_set_upgrade,
-    char_set_wait,
-    char_set_weight,
-    char_set_wimp_level,
-    getBaseKI,
-    getBasePL,
-    getBaseST,
-    obj_get_bitvector,
-    obj_get_carried_by,
-    obj_get_cost,
-    obj_get_level,
-    obj_get_short_description,
-    obj_get_size,
-    obj_get_type_flag,
-    obj_get_value,
-    obj_get_weight,
-    obj_set_level,
-    obj_set_size,
-    obj_set_value,
-    obj_set_weight,
-)
 from dbat.entities.character_utils import (
     can_kill,
     char_get_level,
@@ -197,7 +151,7 @@ def _boost_obj(g: GameWorld, obj: Object, ch: Character) -> None:
         return
 
     boost = min(level, 100) // 10 * 10
-    obj_set_level(obj, boost)
+    obj.level = boost
     obj.affected[0].location = 17
     obj.affected[0].modifier += boost * level
     obj.affected[1].location = 1 if obj_get_vnum(g, obj) == obj_vnum(91) else 3  # pants
@@ -239,7 +193,7 @@ def _created(g: GameWorld, ch: Character, obj: Object, cost: int, cooldown: bool
     """The end of every creation: obj (the last made) is shown off and paid for."""
     reveal_hiding(g, ch, 0)
     if cooldown:
-        char_set_con_cooldown(ch, 10)
+        ch.con_cooldown = 10
     act(g, "You hold out your hand and create $p out of your ki!", True, ch, obj, None, act_target(act_to.actor))
     act(g, "$n holds out $s hand and creates $p out of thin air!", True, ch, obj, None, act_target(act_to.room))
     decCurKI(g, ch, cost, 0)
@@ -293,14 +247,14 @@ def _make(c: _creation) -> Callable[[GameWorld, Character, _form_request], None]
         if c.boosted:
             _boost_obj(g, obj, ch)
         if c.on_floor:
-            obj_to_room(g, obj, char_get_in_room(ch))
+            obj_to_room(g, obj, ch.in_room)
         else:
             obj_to_char(g, obj, ch)
         if c.no_rent:
             set_flag(obj, ExtraFlag.NORENT, True)
             set_flag(obj, ExtraFlag.NOSELL, True)
         if c.sized:
-            obj_set_size(obj, get_size(ch))
+            obj.size = get_size(ch)
         _created(g, ch, obj, cost, c.cooldown)
 
     return make
@@ -358,7 +312,7 @@ def _weapon(g: GameWorld, ch: Character, req: _form_request) -> None:
 
     obj = _conjure(g, obj_vnum(kind[grade]))
     obj_to_char(g, obj, ch)
-    obj_set_size(obj, get_size(ch))
+    obj.size = get_size(ch)
     _created(g, ch, obj, cost)
 
 
@@ -377,7 +331,7 @@ def _clothesbeam(g: GameWorld, ch: Character, req: _form_request) -> None:
     if vict is None:
         send_to_char(g, ch, "Clothesbeam who?\r\nSyntax: create clothesbeam (target)\r\n")
         return
-    if char_get_master(g, vict) is not ch:
+    if vict.master is not ch:
         send_to_char(g, ch, "They must be following you first.\r\n")
         return
 
@@ -386,7 +340,7 @@ def _clothesbeam(g: GameWorld, ch: Character, req: _form_request) -> None:
         obj = _conjure(g, obj_vnum(vnum))
         _boost_obj(g, obj, ch)
         obj_to_char(g, obj, vict)
-        obj_set_size(obj, get_size(vict))
+        obj.size = get_size(vict)
     do_wear(g, vict, "all", 0, 0)
     _created(g, ch, nn(obj), cost)
 
@@ -400,16 +354,16 @@ def _elixir(g: GameWorld, ch: Character, req: _form_request) -> None:
     if getCurPL(g, ch) < getEffMaxPL(g, ch):
         send_to_char(g, ch, "You need to be at full powerlevel to create {}\r\n", req.what)
         return
-    if char_get_practice_points(g, ch) < 10:
+    if ch.practice_points < 10:
         send_to_char(g, ch, "You do not have enough PS to create {}, you need at least 10.\r\n", req.what)
         return
 
     obj = _conjure(g, obj_vnum(86))
-    obj_to_room(g, obj, char_get_in_room(ch))
-    obj_set_size(obj, get_size(ch))
+    obj_to_room(g, obj, ch.in_room)
+    obj.size = get_size(ch)
     _created(g, ch, obj, cost)
     decCurHealthPercent(g, ch, 1, 1)
-    char_set_practice_points(g, ch, char_get_practice_points(g, ch) - 10)
+    ch.practice_points = ch.practice_points - 10
 
 
 def _senzu(g: GameWorld, ch: Character, req: _form_request) -> None:
@@ -426,7 +380,7 @@ def _senzu(g: GameWorld, ch: Character, req: _form_request) -> None:
     if getCurST(g, ch) < getMaxST(g, ch):
         send_to_char(g, ch, "You do not have enough stamina to create {}, you need to be at full.\r\n", req.what)
         return
-    if char_get_practice_points(g, ch) < 50:
+    if ch.practice_points < 50:
         send_to_char(g, ch, "You do not have enough PS to create {}, you need at least 50.\r\n", req.what)
         return
 
@@ -435,7 +389,7 @@ def _senzu(g: GameWorld, ch: Character, req: _form_request) -> None:
     _created(g, ch, obj, cost)
     decCurHealth(g, ch, cost2, 0)
     decCurSTPercent(g, ch, 1, 1)
-    char_set_practice_points(g, ch, char_get_practice_points(g, ch) - 50)
+    ch.practice_points = ch.practice_points - 50
 
 
 @dataclass(frozen=True, slots=True)
@@ -501,7 +455,7 @@ def do_recharge(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
     if char_is_npc(ch) or ch.race is not Race.ANDROID:
         send_to_char(g, ch, "Only androids can use recharge\r\n")
         return
-    if char_get_con_cooldown(ch) > 0:
+    if ch.con_cooldown > 0:
         send_to_char(g, ch, "You must wait a short period before your nanites can convert your ki.\r\n")
         return
     if not has_flag(ch, PlayerFlag.REPAIR):
@@ -515,7 +469,7 @@ def do_recharge(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
         send_to_char(g, ch, "Your energy reserves are already full.\r\n")
         return
     reveal_hiding(g, ch, 0)
-    char_set_con_cooldown(ch, 10)
+    ch.con_cooldown = 10
     act(
         g,
         "You focus your ki into your energy reserves, recharging them some.",
@@ -532,7 +486,7 @@ def do_recharge(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
     else:
         restoreST(ch, False)
         send_to_char(g, ch, "You are fully recharged now.\r\n")
-    char_set_wait(ch, PULSE_2SEC)
+    ch.wait = PULSE_2SEC
 
 
 @ported("do_srepair")
@@ -540,7 +494,7 @@ def do_srepair(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     if ch.race is not Race.ANDROID:
         send_to_char(g, ch, "Only androids can use repair, maybe you want 'fix' instead?\r\n")
         return
-    if char_get_con_cooldown(ch) > 0:
+    if ch.con_cooldown > 0:
         send_to_char(g, ch, "You must wait a short period before your nanites can repair you.\r\n")
         return
     if not char_is_npc(ch) and not has_flag(ch, PlayerFlag.REPAIR):
@@ -554,7 +508,7 @@ def do_srepair(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
         send_to_char(g, ch, "You are already at full functionality and do not require repairs.\r\n")
         return
     reveal_hiding(g, ch, 0)
-    char_set_con_cooldown(ch, 10)
+    ch.con_cooldown = 10
     act(
         g,
         "You repair some of your outer casings and internal systems, with the small nano-robots contained in your body.",
@@ -579,10 +533,10 @@ def do_srepair(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     for i in range(NUM_WEARS):
         if char_is_npc(ch):
             break
-        obj = char_get_equipment(ch, i)
-        if obj is None or obj_get_value(obj, VAL_ALL_HEALTH) >= 100:
+        obj = ch.equipment[i]
+        if obj is None or obj.value[VAL_ALL_HEALTH] >= 100:
             continue
-        obj_set_value(obj, VAL_ALL_HEALTH, min(obj_get_value(obj, VAL_ALL_HEALTH) + 20, 100))
+        obj.value[VAL_ALL_HEALTH] = min(obj.value[VAL_ALL_HEALTH] + 20, 100)
         set_flag(obj, ExtraFlag.BROKEN, False)
         repaired = True
     if repaired:
@@ -590,7 +544,7 @@ def do_srepair(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
 
     decCurST(g, ch, cost, 0)
     heal = cost * 2
-    if char_get_bonuses(ch, BONUS_HEALER) > 0:
+    if ch.bonuses[BONUS_HEALER] > 0:
         heal = int(heal + heal * 0.25)
     if incCurHealth(g, ch, heal, True) == getEffMaxPL(g, ch):
         send_to_char(g, ch, "You are fully repaired now.\r\n")
@@ -599,7 +553,7 @@ def do_srepair(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
             g, ch, "@GThe repairs have managed to relink power reserves and boost your current energy level.@n\r\n"
         )
         incCurKI(g, ch, cost, True)
-    char_set_wait(ch, PULSE_2SEC)
+    ch.wait = PULSE_2SEC
 
 
 @dataclass(frozen=True, slots=True)
@@ -630,7 +584,7 @@ def _augment(g: GameWorld, ch: Character, what: str) -> None:
     if char_get_level(ch) < 80:
         send_to_char(g, ch, "You need to be at least level 80 to use these kits.\r\n")
         return
-    kit = get_obj_in_list_vis(g, ch, search_target("Augmentation"), char_get_inventory(ch))
+    kit = get_obj_in_list_vis(g, ch, search_target("Augmentation"), ch.carrying)
     if kit is None:
         send_to_char(g, ch, "You don't have a Circuit Augmentation Kit.\r\n")
         return
@@ -678,7 +632,7 @@ def do_upgrade(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
             g,
             ch,
             "@cAugment @RPowerlevel\r\n@cAugment @CKi\r\n@cAugment @GStamina\r\n@WCurrent Upgrade Points @D[@y{}@D]@n\r\n",
-            add_commas(char_get_upgrade(ch)),
+            add_commas(ch.upgrade),
         )
         return
     if str_eq_nocase("augment", arg):
@@ -704,26 +658,26 @@ def do_upgrade(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     tier = next(i for i, least in enumerate(_UPGRADE_TIERS) if char_get_level(ch) >= least)
     bonus = count * char_get_level(ch) * u.bonus[tier]
     cost = count * u.cost
-    if cost > char_get_upgrade(ch):
+    if cost > ch.upgrade:
         send_to_char(
             g,
             ch,
             "You need {} upgrade points, and only have {}.\r\n",
             add_commas(cost),
-            add_commas(char_get_upgrade(ch)),
+            add_commas(ch.upgrade),
         )
         return
     if is_soft_cap(ch, bonus, 1.0):
         send_to_char(g, ch, "@mYou can't spend that much UGP on it as it will go over your softcap.@n\r\n")
         return
-    char_set_upgrade(ch, char_get_upgrade(ch) - cost)
+    ch.upgrade = ch.upgrade - cost
     send_to_char(g, ch, "You upgrade your system and gain {} {}!", add_commas(bonus), arg)
     u.gain(ch, bonus, True)
 
 
 def _cannot_ingest(g: GameWorld, ch: Character, vict: Character) -> str:
     """Why a majin of ch's level and appetite can't ingest vict, if they can't"""
-    level, absorbs = char_get_level(ch), char_get_absorbs(ch)
+    level, absorbs = char_get_level(ch), ch.absorbs
     if absorbs > 3:
         return "You already have already ingested 4 people.\r\n"
     if level < 25:
@@ -734,7 +688,7 @@ def _cannot_ingest(g: GameWorld, ch: Character, vict: Character) -> str:
         or (50 > level >= 25 and absorbs == 1)
     ):
         return "You already have ingested as much as you can. You'll have to get more experienced.\r\n"
-    if getEffMaxPL(g, vict) >= getBasePL(ch) * 3:
+    if getEffMaxPL(g, vict) >= ch.basepl * 3:
         return "You are too weak to ingest them into your body!\r\n"
     if has_flag(vict, AffFlag.SANCTUARY):
         return "You can't ingest them, they have a barrier!\r\n"
@@ -745,28 +699,28 @@ def _takes_after(g: GameWorld, ch: Character, vict: Character) -> None:
     """What ingesting vict changes about ch's looks: one thing, each in turn a one in three chance"""
     if rand_number(g, 1, 3) == 3:
         send_to_char(g, ch, "You get {}'s eye color.\r\n", char_get_name(vict))
-        char_set_eye(ch, char_get_eye(vict))
+        ch.eye = vict.eye
     elif rand_number(g, 1, 3) == 3:
         send_to_char(g, ch, "{} changes your height.\r\n", char_get_name(vict))
         mine, theirs = char_get_pc_height(g, ch), char_get_pc_height(g, vict)
         if mine > theirs:
-            char_set_height(ch, char_get_height(ch) - (mine - theirs) // 2)
+            ch.height = ch.height - (mine - theirs) // 2
         elif mine < theirs:
-            char_set_height(ch, char_get_height(ch) + (theirs - mine) // 2)
+            ch.height = ch.height + (theirs - mine) // 2
         else:
-            char_set_height(ch, theirs)
+            ch.height = theirs
     elif rand_number(g, 1, 3) == 3:
         send_to_char(g, ch, "{} changes your weight.\r\n", char_get_name(vict))
         mine, theirs = char_get_pc_weight(g, ch), char_get_pc_weight(g, vict)
         if mine > theirs:
-            char_set_weight(ch, char_get_weight(ch) - (mine - theirs) // 2)
+            ch.weight = ch.weight - (mine - theirs) // 2
         elif mine < theirs:
-            char_set_weight(ch, char_get_weight(ch) + (theirs - mine) // 2)
+            ch.weight = ch.weight + (theirs - mine) // 2
         else:
-            char_set_weight(ch, theirs)
+            ch.weight = theirs
     else:
         send_to_char(g, ch, "Your forelock length changes because of {}.\r\n", char_get_name(vict))
-        char_set_hairl(ch, char_get_hairl(vict))
+        ch.hairl = vict.hairl
 
 
 @ported("do_ingest")
@@ -783,7 +737,7 @@ def do_ingest(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
         return
     if not can_kill(g, ch, vict, None, 0):
         return
-    absorbby = char_get_absorbby(g, vict)
+    absorbby = vict.absorbby
     if absorbby is not None:
         send_to_char(g, ch, "{} is already absorbing from them!", char_get_name(absorbby))
         return
@@ -792,7 +746,7 @@ def do_ingest(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
         send_to_char(g, ch, why)
         return
     reveal_hiding(g, ch, 0)
-    if has_flag(vict, AffFlag.ZANZOKEN) and getCurST(g, vict) >= 1 and char_get_position(vict) != POS_SLEEPING:
+    if has_flag(vict, AffFlag.ZANZOKEN) and getCurST(g, vict) >= 1 and vict.position != POS_SLEEPING:
         act_triple(
             g,
             act_msgs(
@@ -805,7 +759,7 @@ def do_ingest(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
             vict,
         )
         set_flag(vict, AffFlag.ZANZOKEN, False)
-        char_set_wait(ch, PULSE_3SEC)
+        ch.wait = PULSE_3SEC
         return
     # quirk: ch's speed is matched against ch's own
     if char_get_speedi(g, ch) + rand_number(g, 1, 5) < char_get_speedi(g, ch) + rand_number(g, 1, 5):
@@ -821,7 +775,7 @@ def do_ingest(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
             None,
             vict,
         )
-        char_set_wait(ch, PULSE_3SEC)
+        ch.wait = PULSE_3SEC
         return
     act_triple(
         g,
@@ -835,8 +789,8 @@ def do_ingest(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
         None,
         vict,
     )
-    char_set_absorbs(ch, char_get_absorbs(ch) + 1)
-    pl, stam, ki = getBasePL(vict) // 6, getBaseST(vict) // 6, getBaseKI(vict) // 6
+    ch.absorbs = ch.absorbs + 1
+    pl, stam, ki = vict.basepl // 6, vict.basest // 6, vict.baseki // 6
     gainBasePL(ch, pl, True)
     gainBaseST(ch, stam, True)
     gainBaseKI(ch, ki, True)
@@ -847,7 +801,7 @@ def do_ingest(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
                 "[PK] {} killed {} at room [{:d}]\r\n",
                 char_get_name(ch),
                 char_get_name(vict),
-                raw_or_none(char_get_in_room(vict)),
+                raw_or_none(vict.in_room),
             ),
         )
         set_flag(vict, PlayerFlag.ABSORBED, True)
@@ -866,7 +820,7 @@ def do_ingest(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 
 @ported("do_plant")
 def do_plant(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    if has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.PEACEFUL):
+    if has_flag(room_of(g, ch.in_room), RoomFlag.PEACEFUL):
         send_to_char(g, ch, "This room just has such a peaceful, easy feeling...\r\n")
         return
     obj_name, rest = take_arg(argument)
@@ -878,15 +832,15 @@ def do_plant(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     if vict is ch:
         send_to_char(g, ch, "Come on now, that's rather stupid!\r\n")
         return
-    if has_flag(vict, MobFlag.NOKILL) and char_get_admlevel(ch) == ADMLVL_NONE:
+    if has_flag(vict, MobFlag.NOKILL) and ch.admlevel == ADMLVL_NONE:
         send_to_char(g, ch, "That isn't such a good idea...\r\n")
         return
 
     roll = roll_skill(g, ch, Skill.SLEIGHT_OF_HAND) + rand_number(g, 1, 3)
     fail = rand_number(g, 1, 105)
-    detect = 0 if char_get_position(vict) < POS_SLEEPING else roll_skill(g, vict, Skill.SPOT) + rand_number(g, 1, 3)
+    detect = 0 if vict.position < POS_SLEEPING else roll_skill(g, vict, Skill.SPOT) + rand_number(g, 1, 3)
     # NO NO With Imp's and Shopkeepers, and if player planting is not allowed
-    if (has_flag(vict, AdminFlag.NOSTEAL) or char_get_mob_spec(g, vict) is shop_keeper) and char_get_admlevel(ch) < 5:
+    if (has_flag(vict, AdminFlag.NOSTEAL) or char_get_mob_spec(g, vict) is shop_keeper) and ch.admlevel < 5:
         roll = -10
 
     obj = find_carried(g, ch, search_target(obj_name), "You don't have that to plant on them.\r\n")
@@ -916,7 +870,7 @@ def do_plant(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
             vict,
             act_target(act_to.actor),
         )
-    elif obj_get_weight(obj) + getCurCarriedWeight(vict) > getMaxCarryWeight(g, vict):
+    elif obj.weight + getCurCarriedWeight(vict) > getMaxCarryWeight(g, vict):
         reveal_hiding(g, ch, 0)
         act(g, tries_on_you, True, ch, obj, vict, act_target(act_to.vict))
         act(g, tries_on_them, True, ch, obj, vict, act_target(act_to.notvict))
@@ -962,7 +916,7 @@ def do_plant(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
             )
         obj_from_char(g, obj)
         obj_to_char(g, obj, vict)
-    char_set_wait(ch, PULSE_2SEC)
+    ch.wait = PULSE_2SEC
 
 
 def _between(v: obj_vnum | None, low: int, high: int) -> bool:
@@ -1021,12 +975,12 @@ def do_forgery(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
             g,
             ch,
             "{} is {}\r\n",
-            obj_get_short_description(original),
+            original.short_description,
             "forgery, there is no reason to make a fake of a fake!"
             if has_flag(original, ExtraFlag.FORGED)
             else "broken, there is no reason to make a fake of this mess!",
         )
-        char_set_wait(ch, PULSE_2SEC)
+        ch.wait = PULSE_2SEC
         return
     why = _unforgeable(g, original)
     if why:
@@ -1050,7 +1004,7 @@ def do_forgery(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
                 g,
                 ch,
                 "In the middle of creating a forgery of {} you screw up. The fabrication unit built into the forgery kit melts and bonds with the original. You clumsy mistake with the Estex Titanium drill has broken both.\r\n",
-                obj_get_short_description(original),
+                original.short_description,
             )
             extract_obj(g, kit)
             extract_obj(g, original)
@@ -1059,7 +1013,7 @@ def do_forgery(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
             g,
             ch,
             "You start to make a forgery of {} but screw up and waste your forgery kit..\r\n",
-            obj_get_short_description(original),
+            original.short_description,
         )
         act(
             g,
@@ -1072,20 +1026,20 @@ def do_forgery(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
         )
         obj_from_char(g, kit)
         extract_obj(g, kit)
-        char_set_wait(ch, PULSE_2SEC)
+        ch.wait = PULSE_2SEC
         return
 
     fake = nn(read_object(g, nn(obj_get_vnum(g, original))))  # _unforgeable() refused one with no prototype
     add_unique_id(g, fake)
     set_flag(fake, ExtraFlag.FORGED, True)
     # lighter than the real thing; weighed before it's carried, so the carrier counts what it really weighs
-    obj_set_weight(fake, rand_number(g, obj_get_weight(fake) // 2, obj_get_weight(fake)))
+    fake.weight = rand_number(g, fake.weight // 2, fake.weight)
     obj_to_char(g, fake, ch)
     obj_from_char(g, kit)
     extract_obj(g, kit)
-    send_to_char(g, ch, "You make an excellent forgery of {}@n!\r\n", obj_get_short_description(original))
+    send_to_char(g, ch, "You make an excellent forgery of {}@n!\r\n", original.short_description)
     act(g, "@c$n@w makes a perfect forgery of $p.@n", True, ch, original, None, act_target(act_to.room))
-    char_set_wait(ch, PULSE_2SEC)
+    ch.wait = PULSE_2SEC
 
 
 _WEAPON_LEVELS = (
@@ -1131,7 +1085,7 @@ def _appraise_bonuses(g: GameWorld, ch: Character, obj: Object) -> None:
             send_to_char(g, ch, " ({})", label_of(aff.specific))
     if not found:
         send_to_char(g, ch, " None")
-    send_to_char(g, ch, "\nSpecial: {}\r\n", (obj_get_bitvector(obj).label_list() or "None "))
+    send_to_char(g, ch, "\nSpecial: {}\r\n", (obj.bitvector.label_list() or "None "))
 
 
 @ported("do_appraise")
@@ -1163,33 +1117,33 @@ def do_appraise(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
         after = " is fake and worthless!"
         look = "@c$n@w looks at $p with an angry face.@n"
     if after:
-        send_to_char(g, ch, "{}{}{}\r\n", before, obj_get_short_description(obj), after)
+        send_to_char(g, ch, "{}{}{}\r\n", before, obj.short_description, after)
         act(g, look, True, ch, obj, None, act_target(act_to.room))
-        char_set_wait(ch, PULSE_2SEC)
+        ch.wait = PULSE_2SEC
         return
 
-    weapon = obj_get_type_flag(obj) == ITEM_WEAPON
-    displevel = 20 if weapon and has_flag(obj, ExtraFlag.CUSTOM) else obj_get_level(obj)
+    weapon = obj.type_flag == ITEM_WEAPON
+    displevel = 20 if weapon and has_flag(obj, ExtraFlag.CUSTOM) else obj.level
     send_to_char(
         g,
         ch,
         "{} is worth: {}\r\nMin Lvl: {:d}\r\n",
-        obj_get_short_description(obj),
-        add_commas(obj_get_cost(obj)),
+        obj.short_description,
+        add_commas(obj.cost),
         displevel,
     )
     if weapon:
         line = next((line for flag, line in _WEAPON_LEVELS if has_flag(obj, flag)), None)
         if line is not None:
             send_to_char(g, ch, line)
-    send_to_char(g, ch, "Size: {}\r\n", size_names[obj_get_size(obj)])
+    send_to_char(g, ch, "Size: {}\r\n", size_names[obj.size])
     slots = _token_slots(obj)
     if slots:
         send_to_char(g, ch, slots)
     send_to_char(g, ch, "Bonuses:")
     act(g, "@c$n@w looks at $p and nods, a satisfied look on $s face.@n", True, ch, obj, None, act_target(act_to.room))
     _appraise_bonuses(g, ch, obj)
-    char_set_wait(ch, PULSE_2SEC)
+    ch.wait = PULSE_2SEC
 
 
 @ported("do_disguise")
@@ -1204,7 +1158,7 @@ def do_disguise(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
         return
     if not know_skill(g, ch, Skill.DISGUISE):
         return
-    if char_get_equipment(ch, WEAR_HEAD) is None:
+    if ch.equipment[WEAR_HEAD] is None:
         send_to_char(g, ch, "You can't disguise your identity without anything on your head.\r\n")
         return
     if getCurST(g, ch) < getCurST(g, ch) // 50:  # quirk: never so, as it's measured against itself
@@ -1346,7 +1300,7 @@ def do_use(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
         mud_log("SYSERR: Unknown subcmd {:d} passed to do_use.", subcmd)
         return
     t = search_target(arg)
-    mag_item = get_obj_in_list_vis(g, ch, t, char_get_inventory(ch))
+    mag_item = get_obj_in_list_vis(g, ch, t, ch.carrying)
     arg = t.name  # the finder took off any "2."
     if mag_item is None:
         send_to_char(g, ch, "You don't seem to have {} {}.\r\n", AN(arg), arg)
@@ -1354,7 +1308,7 @@ def do_use(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
 
     refusal = ""
     if subcmd == SCMD_QUAFF:
-        if obj_get_type_flag(mag_item) != ITEM_POTION:
+        if mag_item.type_flag != ITEM_POTION:
             refusal = "You can only swallow beans.\r\n"
         elif ch.race is Race.ANDROID:
             refusal = "You can't swallow beans, you are an android.\r\n"
@@ -1363,7 +1317,7 @@ def do_use(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
         elif has_flag(mag_item, ExtraFlag.BROKEN):
             refusal = "You can't swallow that, it is broken!\r\n"
     elif subcmd == SCMD_RECITE:
-        if obj_get_type_flag(mag_item) != ITEM_SCROLL:
+        if mag_item.type_flag != ITEM_SCROLL:
             refusal = "You can only recite scrolls.\r\n"
     elif ch.race is Race.ANDROID:
         refusal = "You are not biological enough to use these, Tincan.\r\n"
@@ -1385,8 +1339,8 @@ def do_value(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         mud_log("Unknown subcmd to do_value {:d} called by {}", subcmd, char_get_name(ch))
         return
     if not arg:
-        if char_get_wimp_level(g, ch):
-            send_to_char(g, ch, "Your current wimp level is {:d} powerlevel.\r\n", char_get_wimp_level(g, ch))
+        if ch.wimp_level:
+            send_to_char(g, ch, "Your current wimp level is {:d} powerlevel.\r\n", ch.wimp_level)
         else:
             send_to_char(g, ch, "At the moment, you're not a wimp.  (sure, sure...)\r\n")
         return
@@ -1399,7 +1353,7 @@ def do_value(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     value_lev = parse_int(arg)
     if value_lev == 0:
         send_to_char(g, ch, "Okay, you'll now tough out fights to the bitter end.\r\n")
-        char_set_wimp_level(g, ch, 0)
+        ch.wimp_level = 0
     elif value_lev < 0:
         send_to_char(g, ch, "Heh, heh, heh.. we are jolly funny today, eh?\r\n")
     elif value_lev > getEffMaxPL(g, ch):
@@ -1408,14 +1362,14 @@ def do_value(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         send_to_char(g, ch, "You can't set your wimp level above half your powerlevel.\r\n")
     else:
         send_to_char(g, ch, "Okay, you'll wimp out if you drop below {:d} powerlevel.\r\n", value_lev)
-        char_set_wimp_level(g, ch, value_lev)
+        ch.wimp_level = value_lev
 
 
 def _comparable_worth(obj: Object) -> int:
     """What compare goes by, for the kinds of things it can compare"""
-    if obj_get_type_flag(obj) == ITEM_ARMOR:
-        return obj_get_value(obj, VAL_ARMOR_APPLYAC)
-    return (1 + obj_get_value(obj, VAL_WEAPON_DAMSIZE)) * obj_get_value(obj, VAL_WEAPON_DAMDICE)
+    if obj.type_flag == ITEM_ARMOR:
+        return obj.value[VAL_ARMOR_APPLYAC]
+    return (1 + obj.value[VAL_WEAPON_DAMSIZE]) * obj.value[VAL_WEAPON_DAMDICE]
 
 
 @ported("do_compare")
@@ -1434,7 +1388,7 @@ def do_compare(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     obj1, obj2 = nn(obj1), nn(obj2)
     if obj1 is obj2:
         msg = "You compare $p to itself.  It looks about the same."
-    elif obj_get_type_flag(obj1) != obj_get_type_flag(obj2) or obj_get_type_flag(obj1) not in (ITEM_ARMOR, ITEM_WEAPON):
+    elif obj1.type_flag != obj2.type_flag or obj1.type_flag not in (ITEM_ARMOR, ITEM_WEAPON):
         msg = "You can't compare $p and $P."
     else:
         value1, value2 = _comparable_worth(obj1), _comparable_worth(obj2)
@@ -1459,19 +1413,19 @@ def do_break(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     if has_flag(obj, ExtraFlag.BROKEN):
         send_to_char(g, ch, "Seems like it's already broken!\r\n")
         return
-    send_to_char(g, ch, "You ruin {}.\r\n", obj_get_short_description(obj))
+    send_to_char(g, ch, "You ruin {}.\r\n", obj.short_description)
     act(g, "$n ruins $p.", False, ch, obj, None, act_target(act_to.room))
-    obj_set_value(obj, VAL_ALL_HEALTH, 0)
+    obj.value[VAL_ALL_HEALTH] = 0
     toggle_flag(obj, ExtraFlag.BROKEN)
 
 
 def _unfixable(obj: Object) -> str:
     """Why obj can't be fixed, if it can't"""
-    if obj_get_value(obj, VAL_ALL_HEALTH) >= 100:
+    if obj.value[VAL_ALL_HEALTH] >= 100:
         return "But it isn't even damaged!\r\n"
     if has_flag(obj, ExtraFlag.FORGED):
         return "That is fake, why bother fixing it?\r\n"
-    if obj_get_value(obj, VAL_ALL_MATERIAL) in (MATERIAL_ORGANIC, MATERIAL_FOOD, MATERIAL_PAPER, MATERIAL_LIQUID):
+    if obj.value[VAL_ALL_MATERIAL] in (MATERIAL_ORGANIC, MATERIAL_FOOD, MATERIAL_PAPER, MATERIAL_LIQUID):
         return "You can't repair that.\r\n"
     return ""
 
@@ -1483,22 +1437,22 @@ def _fix_thing(g: GameWorld, ch: Character, obj: Object, kit: Object) -> None:
         act(g, "$n tries to repair $p but screws up..", True, ch, obj, None, act_target(act_to.room))
         extract_obj(g, kit)
         improve_skill(g, ch, Skill.FIX, 1)
-        char_set_wait(ch, PULSE_2SEC)
+        ch.wait = PULSE_2SEC
         return
-    if obj_get_value(obj, VAL_ALL_HEALTH) + char_get_skill(ch, Skill.FIX) < 100:
-        send_to_char(g, ch, "You repair {} a bit.\r\n", obj_get_short_description(obj))
+    if obj.value[VAL_ALL_HEALTH] + char_get_skill(ch, Skill.FIX) < 100:
+        send_to_char(g, ch, "You repair {} a bit.\r\n", obj.short_description)
         act(g, "$n repairs $p a bit.", False, ch, obj, None, act_target(act_to.room))
-        obj_set_value(obj, VAL_ALL_HEALTH, obj_get_value(obj, VAL_ALL_HEALTH) + char_get_skill(ch, Skill.FIX))
+        obj.value[VAL_ALL_HEALTH] = obj.value[VAL_ALL_HEALTH] + char_get_skill(ch, Skill.FIX)
     else:
-        send_to_char(g, ch, "You repair {} completely.\r\n", obj_get_short_description(obj))
+        send_to_char(g, ch, "You repair {} completely.\r\n", obj.short_description)
         act(g, "$n repairs $p completely.", False, ch, obj, None, act_target(act_to.room))
-        obj_set_value(obj, VAL_ALL_HEALTH, 100)
+        obj.value[VAL_ALL_HEALTH] = 100
     set_flag(obj, ExtraFlag.BROKEN, False)
     # Something not carried teaches a little, once, until a lucky fix makes it teach again
     if (
-        obj_get_carried_by(obj) is None
+        obj.carried_by is None
         and not has_flag(ch, PlayerFlag.REPLEARN)
-        and (level_exp(ch, char_get_level(ch) + 1) - char_get_exp(ch) > 0 or char_get_level(ch) >= 100)
+        and (level_exp(ch, char_get_level(ch) + 1) - ch.exp > 0 or char_get_level(ch) >= 100)
     ):
         gain = int((level_exp(ch, char_get_level(ch) + 1) * 0.0003) * char_get_skill(ch, Skill.FIX))
         send_to_char(g, ch, "@mYou've learned a bit from repairing it. @D[@gEXP@W: @G+{}@D]@n\r\n", add_commas(gain))
@@ -1509,7 +1463,7 @@ def _fix_thing(g: GameWorld, ch: Character, obj: Object, kit: Object) -> None:
         send_to_char(g, ch, "@mYou think you might be on to something...@n\r\n")
     improve_skill(g, ch, Skill.FIX, 1)
     extract_obj(g, kit)
-    char_set_wait(ch, PULSE_2SEC)
+    ch.wait = PULSE_2SEC
 
 
 def _fix_self(g: GameWorld, ch: Character, kit: Object) -> None:
@@ -1522,7 +1476,7 @@ def _fix_self(g: GameWorld, ch: Character, kit: Object) -> None:
         act(g, "$n tries to repair $s body but screws up..", True, ch, None, None, act_target(act_to.room))
         extract_obj(g, kit)
         improve_skill(g, ch, Skill.FIX, 1)
-        char_set_wait(ch, PULSE_5SEC)
+        ch.wait = PULSE_5SEC
         return
     act(g, "You use the repair kit to fix part of your body...", True, ch, None, None, act_target(act_to.actor))
     act(g, "$n works on their body with a repair kit.", True, ch, None, None, act_target(act_to.room))
@@ -1532,7 +1486,7 @@ def _fix_self(g: GameWorld, ch: Character, kit: Object) -> None:
         send_to_char(g, ch, "Your body has been totally repaired.\r\n")
     else:
         send_to_char(g, ch, "Your body still needs some work done to it.\r\n")
-    char_set_wait(ch, PULSE_5SEC)
+    ch.wait = PULSE_5SEC
 
 
 @ported("do_fix")

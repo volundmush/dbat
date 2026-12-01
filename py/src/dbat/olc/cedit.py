@@ -26,7 +26,6 @@ from dbat.consts import (
     creation_methods,
 )
 from dbat.entities import Zone
-from dbat.entities.accessors import char_get_invis_level
 from dbat.entities.character_utils import char_get_name, send_to_char
 from dbat.entities.room_utils import room_of
 from dbat.io.reader import c_atol, c_atoll, c_strtod, strtof_prefix, text_reader
@@ -1182,7 +1181,7 @@ class config_editor(olc_session):
         mudlog(
             g,
             LOG_CMP,
-            max(ADMLVL_BUILDER, char_get_invis_level(g, ch)),
+            max(ADMLVL_BUILDER, ch.invis_level),
             True,
             "OLC: {} modifies the game configuration.",
             char_get_name(ch),

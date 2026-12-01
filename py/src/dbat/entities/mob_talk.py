@@ -7,7 +7,6 @@ from __future__ import annotations
 
 from dbat.consts import SEX_FEMALE, SEX_MALE, MobFlag, act_to
 from dbat.entities import Character
-from dbat.entities.accessors import char_get_alignment, char_get_fighting, char_get_in_room, char_get_sex
 from dbat.entities.character_utils import (
     char_get_level,
     char_get_original,
@@ -47,10 +46,8 @@ def mob_talk(g: GameWorld, ch: Character, speech: str) -> None:
 def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, speech: str) -> bool:
     if ch is not None and vict is not None:  # noqa: SIM102 - as the C++ nests them
         if not char_is_npc(ch) and char_is_npc(vict):
-            if (
-                "hello" in speech or "greet" in speech or "Hello" in speech or "Greet" in speech
-            ) and not char_get_fighting(g, vict):
-                send_to_room(g, char_get_in_room(vict), "\r\n")
+            if ("hello" in speech or "greet" in speech or "Hello" in speech or "Greet" in speech) and not vict.fighting:
+                send_to_room(g, vict.in_room, "\r\n")
                 if vict.race is Race.HUMAN or vict.race is Race.HALFBREED:
                     _roll1 = rand_number(g, 1, 4)
                     if _roll1 == 1:
@@ -300,8 +297,8 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                             )
                 else:
                     act(g, "Hmph, yeah hi.", True, vict, None, ch, act_target(act_to.room))
-            if ("spar" in speech or "Spar" in speech) and not char_get_fighting(g, vict):
-                send_to_room(g, char_get_in_room(vict), "\r\n")
+            if ("spar" in speech or "Spar" in speech) and not vict.fighting:
+                send_to_room(g, vict.in_room, "\r\n")
                 if char_get_original(g, vict) == ch:
                     act(
                         g,
@@ -314,7 +311,7 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                     )
                     set_flag(vict, MobFlag.SPAR, True)
                     return False
-                if char_get_level(vict) > 4 and char_get_alignment(vict) >= 0:
+                if char_get_level(vict) > 4 and vict.alignment >= 0:
                     remember = int(vict.mob_specials.memory.contains(ch.idnum))
                     if remember == True:  # noqa: E712
                         act(
@@ -413,7 +410,7 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                         )
                         set_flag(vict, MobFlag.SPAR, True)
                     return False
-                if char_get_level(vict) > 4 and char_get_alignment(vict) < 0:
+                if char_get_level(vict) > 4 and vict.alignment < 0:
                     act(
                         g,
                         "@w$n@W says, '@CSpar? I don't play games, I play for blood...@W'@n",
@@ -435,10 +432,10 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                 )
                 return True
             if "goodbye" in speech or "Goodbye" in speech or "bye" in speech or "Bye" in speech:
-                send_to_room(g, char_get_in_room(vict), "\r\n")
-                if char_get_alignment(vict) >= 0:
-                    if char_get_sex(vict) == SEX_MALE:
-                        if char_get_sex(ch) == SEX_FEMALE:
+                send_to_room(g, vict.in_room, "\r\n")
+                if vict.alignment >= 0:
+                    if vict.sex == SEX_MALE:
+                        if ch.sex == SEX_FEMALE:
                             act(
                                 g,
                                 "@w$n@W says, '@C$N, goodbye babe.@W'@n",
@@ -450,16 +447,16 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                             )
                         else:
                             act(g, "@w$n@W says, '@C$N, goodbye.@W'@n", True, vict, None, ch, act_target(act_to.room))
-                    elif char_get_sex(vict) == SEX_FEMALE:
-                        if char_get_sex(ch) == SEX_MALE:
+                    elif vict.sex == SEX_FEMALE:
+                        if ch.sex == SEX_MALE:
                             act(g, "@w$n@W says, '@C$N, goodbye...@W'@n", True, vict, None, ch, act_target(act_to.room))
                         else:
                             act(g, "@w$n@W says, '@C$N, bye.@W'@n", True, vict, None, ch, act_target(act_to.room))
                     else:
                         act(g, "@w$n@W says, '@C$N, goodbye.@W'@n", True, vict, None, ch, act_target(act_to.room))
-                if char_get_alignment(vict) < 0:
-                    if char_get_sex(vict) == SEX_MALE:
-                        if char_get_sex(ch) == SEX_FEMALE:
+                if vict.alignment < 0:
+                    if vict.sex == SEX_MALE:
+                        if ch.sex == SEX_FEMALE:
                             act(
                                 g,
                                 "@w$n@W says, '@CGoodbye. Eh heh heh.@W'@n",
@@ -479,8 +476,8 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                                 ch,
                                 act_target(act_to.room),
                             )
-                    elif char_get_sex(vict) == SEX_FEMALE:
-                        if char_get_sex(ch) == SEX_MALE:
+                    elif vict.sex == SEX_FEMALE:
+                        if ch.sex == SEX_MALE:
                             act(
                                 g, "@w$n@W says, '@CGoodbye then...@W'@n", True, vict, None, ch, act_target(act_to.room)
                             )
@@ -497,8 +494,8 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                     else:
                         act(g, "@w$n@W says, '@CFine get lost.@W'@n", True, vict, None, ch, act_target(act_to.room))
             if "train" in speech or "Train" in speech or "exercise" in speech or "Exercise" in speech:
-                send_to_room(g, char_get_in_room(vict), "\r\n")
-                if char_get_alignment(vict) >= 0 and not has_flag(vict, MobFlag.NOKILL):
+                send_to_room(g, vict.in_room, "\r\n")
+                if vict.alignment >= 0 and not has_flag(vict, MobFlag.NOKILL):
                     if char_get_level(vict) > 4 and char_get_level(vict) < 10:
                         act(
                             g,
@@ -549,7 +546,7 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                             ch,
                             act_target(act_to.room),
                         )
-                if char_get_alignment(vict) < 0 and not has_flag(vict, MobFlag.NOKILL):
+                if vict.alignment < 0 and not has_flag(vict, MobFlag.NOKILL):
                     if char_get_level(vict) > 4 and char_get_level(vict) < 10:
                         act(
                             g,

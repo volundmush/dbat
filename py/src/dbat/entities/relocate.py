@@ -30,38 +30,6 @@ from dbat.consts import (
 from dbat.db.etc.auction import auc_load
 from dbat.dg.dg_lookup import obj_by_id
 from dbat.entities import Character, Object, ObjectTemplate
-from dbat.entities.accessors import (
-    char_get_armor,
-    char_get_carry_items,
-    char_get_carry_weight,
-    char_get_equipment,
-    char_get_fighting,
-    char_get_in_room,
-    char_get_kaioken,
-    char_set_armor,
-    char_set_carry_items,
-    char_set_carry_weight,
-    char_set_equipment,
-    obj_get_action_description,
-    obj_get_carried_by,
-    obj_get_in_obj,
-    obj_get_in_room,
-    obj_get_type_flag,
-    obj_get_value,
-    obj_get_weight,
-    obj_set_carried_by,
-    obj_set_description,
-    obj_set_in_obj,
-    obj_set_in_room,
-    obj_set_level,
-    obj_set_lload,
-    obj_set_name,
-    obj_set_short_description,
-    obj_set_value,
-    obj_set_weight,
-    obj_set_worn_by,
-    obj_set_worn_on,
-)
 from dbat.entities.affect import affect_modify_ar, affect_total
 from dbat.entities.character_utils import (
     char_by_id,
@@ -126,25 +94,25 @@ def obj_set_posted_to(obj: Object, v: Object | None) -> None:
 
 def obj_get_exit(g: GameWorld, obj: Object, door: int) -> room_direction_data | None:
     """(object_utils.cpp)"""
-    return room_get_dir_option(g, obj_get_in_room(obj), door)
+    return room_get_dir_option(g, obj.in_room, door)
 
 
 def obj_container_flags(obj: ObjectTemplate) -> ContainerFlag:
     """(object_utils.cpp)"""
     flags = ContainerFlag(0)
-    flags = flags.with_word(0, obj_get_value(obj, VAL_CONTAINER_FLAGS))
+    flags = flags.with_word(0, obj.value[VAL_CONTAINER_FLAGS])
     return flags
 
 
 def obj_set_container_flags(obj: ObjectTemplate, flags: ContainerFlag) -> None:
     """(object_utils.cpp)"""
-    obj_set_value(obj, VAL_CONTAINER_FLAGS, flags.word(0))
+    obj.value[VAL_CONTAINER_FLAGS] = flags.word(0)
 
 
 def find_vehicle_by_vnum(g: GameWorld, vnum: obj_vnum) -> Object | None:
     """(systems/vehicles.cpp) A vehicle of that vnum lying in a room, if there is one."""
     for _, i in g.objects.visit():
-        if obj_get_type_flag(i) == ITEM_VEHICLE and obj_get_in_room(i) is not None and obj_get_vnum(g, i) == vnum:
+        if i.type_flag == ITEM_VEHICLE and i.in_room is not None and obj_get_vnum(g, i) == vnum:
             return i
     return None
 
@@ -181,7 +149,7 @@ def obj_to_room(g: GameWorld, object_: Object | None, room: room_vnum | None) ->
     assert room is not None
     if (
         has_flag(room_of(g, room), RoomFlag.GARDEN1) or has_flag(room_of(g, room), RoomFlag.GARDEN2)
-    ) and obj_get_type_flag(object_) != ITEM_PLANT:
+    ) and object_.type_flag != ITEM_PLANT:
         from dbat.entities.extract import extract_obj
 
         send_to_room(
@@ -201,58 +169,58 @@ def obj_to_room(g: GameWorld, object_: Object | None, room: room_vnum | None) ->
     contents = room_contents_slot(g, room)
     assert contents is not None
     contents.add(object_.id)
-    obj_set_in_room(object_, room)
-    obj_set_carried_by(object_, None)
-    obj_set_lload(object_, game_now(g))
+    object_.in_room = room
+    object_.carried_by = None
+    object_.lload = game_now(g)
     vnum = obj_get_vnum(g, object_)
     if (
-        obj_get_type_flag(object_) == ITEM_VEHICLE
+        object_.type_flag == ITEM_VEHICLE
         and ExtraFlag.UNBREAKABLE not in object_.extra_flags
         and _vnum_above(vnum, 19199)
     ):
         set_flag(object_, ExtraFlag.UNBREAKABLE, True)
     if (
-        obj_get_type_flag(object_) == ITEM_HATCH
+        object_.type_flag == ITEM_HATCH
         and not _vnum_above(vnum, 19199)
         and (_vnum_between(vnum, 18800, 18999) or _vnum_between(vnum, 19100, 19199))
     ):
-        hnum = obj_vnum(obj_get_value(object_, 0))
+        hnum = obj_vnum(object_.value[(0)])
         house = read_object(g, hnum)
-        obj_to_room(g, house, room_vnum(obj_get_value(object_, 6)))
+        obj_to_room(g, house, room_vnum(object_.value[(6)]))
         obj_set_container_flags(object_, obj_container_flags(object_) | ContainerFlag.CLOSED | ContainerFlag.LOCKED)
-    if obj_get_type_flag(object_) == ITEM_HATCH and obj_get_value(object_, 0) > 1 and _vnum_above(vnum, 19199):
-        vehicle = find_vehicle_by_vnum(g, obj_vnum(obj_get_value(object_, VAL_HATCH_DEST)))
+    if object_.type_flag == ITEM_HATCH and object_.value[(0)] > 1 and _vnum_above(vnum, 19199):
+        vehicle = find_vehicle_by_vnum(g, obj_vnum(object_.value[VAL_HATCH_DEST]))
         if vehicle is None:
-            if room_of(g, room_vnum(obj_get_value(object_, 3))) is not None:
-                vehicle = read_object(g, obj_vnum(obj_get_value(object_, 0)))
-                obj_to_room(g, vehicle, room_vnum(obj_get_value(object_, 3)))
-                if obj_get_action_description(object_):
+            if room_of(g, room_vnum(object_.value[(3)])) is not None:
+                vehicle = read_object(g, obj_vnum(object_.value[(0)]))
+                obj_to_room(g, vehicle, room_vnum(object_.value[(3)]))
+                if object_.action_description:
                     if vehicle is None:
                         raise AssertionError("naming a vehicle with no prototype: the C++ dereferences null")
                     nick = nick2 = ""
                     vv = obj_get_vnum(g, vehicle)
                     if _vnum_between(vv, 46000, 46099):
-                        nick = str_format("Saiyan Pod {}", obj_get_action_description(object_))
+                        nick = str_format("Saiyan Pod {}", object_.action_description)
                         nick2 = str_format(
-                            "@wA @Ys@ya@Yi@yy@Ya@yn @Dp@Wo@Dd@w named @D(@C{}@D)@w", obj_get_action_description(object_)
+                            "@wA @Ys@ya@Yi@yy@Ya@yn @Dp@Wo@Dd@w named @D(@C{}@D)@w", object_.action_description
                         )
                     elif _vnum_between(vv, 46100, 46199):
-                        nick = str_format("EDI Xenofighter MK. II {}", obj_get_action_description(object_))
+                        nick = str_format("EDI Xenofighter MK. II {}", object_.action_description)
                         nick2 = str_format(
                             "@wAn @YE@yD@YI @CX@ce@Wn@Do@Cf@ci@Wg@Dh@Wt@ce@Cr @RMK. II @wnamed @D(@C{}@D)@w",
-                            obj_get_action_description(object_),
+                            object_.action_description,
                         )
                     nick3 = str_format("{} is resting here@w", nick2)
-                    obj_set_name(vehicle, nick)
-                    obj_set_short_description(vehicle, nick2)
-                    obj_set_description(vehicle, nick3)
+                    vehicle.name = nick
+                    vehicle.short_description = nick2
+                    vehicle.description = nick3
                 obj_set_container_flags(
                     object_, obj_container_flags(object_) | ContainerFlag.CLOSED | ContainerFlag.LOCKED
                 )
             else:
                 mud_log("Hatch load: Hatch with no vehicle load room: #{:d}!", raw_or_none(obj_get_vnum(g, object_)))
     down = obj_get_exit(g, object_, 5)
-    if down is not None and room_sect(g, obj_get_in_room(object_)) in (SECT_UNDERWATER, SECT_WATER_NOSWIM):
+    if down is not None and room_sect(g, object_.in_room) in (SECT_UNDERWATER, SECT_WATER_NOSWIM):
         act(g, "$p @Bsinks to deeper waters.@n", True, None, object_, None, act_target(act_to.room))
         numb = down.to_room
         obj_from_room(g, object_)
@@ -260,50 +228,50 @@ def obj_to_room(g: GameWorld, object_: Object | None, room: room_vnum | None) ->
     down = obj_get_exit(g, object_, 5)
     if (
         down is not None
-        and room_sect(g, obj_get_in_room(object_)) == SECT_FLYING
+        and room_sect(g, object_.in_room) == SECT_FLYING
         and (vnum is None or vnum.value < 80 or vnum.value > 83)
     ):
         act(g, "$p @Cfalls down.@n", True, None, object_, None, act_target(act_to.room))
         numb = down.to_room
         obj_from_room(g, object_)
         obj_to_room(g, object_, numb)
-        if room_sect(g, obj_get_in_room(object_)) != SECT_FLYING:
+        if room_sect(g, object_.in_room) != SECT_FLYING:
             act(g, "$p @Cfalls down and smacks the ground.@n", True, None, object_, None, act_target(act_to.room))
-    if obj_get_value(object_, 0) != 0 and vnum in (obj_vnum(16705), obj_vnum(16706), obj_vnum(16707)):
-        obj_set_level(object_, obj_get_value(object_, 0))
+    if object_.value[(0)] != 0 and vnum in (obj_vnum(16705), obj_vnum(16706), obj_vnum(16707)):
+        object_.level = object_.value[(0)]
     if has_flag(room_of(g, room), RoomFlag.HOUSE):
         set_flag(room_of(g, room), RoomFlag.HOUSE_CRASH, True)
 
 
 def obj_from_room(g: GameWorld, object_: Object | None) -> None:
     """Takes an object from a room."""
-    if object_ is None or obj_get_in_room(object_) is None:
+    if object_ is None or object_.in_room is None:
         mud_log(
             "SYSERR: NULL object ({}) or obj not in a room ({:d}) passed to obj_from_room",
             "(nil)" if object_ is None else "obj",
-            raw_or_none(obj_get_in_room(object_)) if object_ is not None else -1,
+            raw_or_none(object_.in_room) if object_ is not None else -1,
         )
         return
 
     obj = obj_get_posted_to(g, object_)
-    if obj is not None and obj_get_in_obj(object_) is None:
+    if obj is not None and object_.in_obj is None:
         if object_.posttype <= 0:
             text = str_format("{}@W shakes loose from {}@W.@n\r\n", obj.short_description, object_.short_description)
         else:
             text = str_format("{}@W comes loose from {}@W.@n\r\n", object_.short_description, obj.short_description)
-        send_to_room(g, obj_get_in_room(obj), text)
+        send_to_room(g, obj.in_room, text)
         obj_set_posted_to(obj, None)
         obj.posttype = 0
         obj_set_posted_to(object_, None)
         object_.posttype = 0
 
-    contents = room_contents_slot(g, obj_get_in_room(object_))
+    contents = room_contents_slot(g, object_.in_room)
     assert contents is not None
     contents.remove(object_.id)
 
-    if has_flag(room_of(g, obj_get_in_room(object_)), RoomFlag.HOUSE):
-        set_flag(room_of(g, obj_get_in_room(object_)), RoomFlag.HOUSE_CRASH, True)
-    obj_set_in_room(object_, None)
+    if has_flag(room_of(g, object_.in_room), RoomFlag.HOUSE):
+        set_flag(room_of(g, object_.in_room), RoomFlag.HOUSE_CRASH, True)
+    object_.in_room = None
 
 
 def obj_to_obj(g: GameWorld, obj: Object | None, obj_to: Object | None) -> None:
@@ -320,29 +288,29 @@ def obj_to_obj(g: GameWorld, obj: Object | None, obj_to: Object | None) -> None:
 
     _check_registered(g, obj, "obj_to_obj")
     obj_to.contains.add(obj.id)
-    obj_set_in_obj(obj, obj_to)
+    obj.in_obj = obj_to
 
     # Only add weight to container, or back to carrier for non-eternal containers. Eternal means max capacity < 0
-    in_obj = obj_get_in_obj(obj)
+    in_obj = obj.in_obj
     assert in_obj is not None
-    if obj_get_value(in_obj, VAL_CONTAINER_CAPACITY) > 0:
+    if in_obj.value[VAL_CONTAINER_CAPACITY] > 0:
         tmp_obj = in_obj
-        while (outer := obj_get_in_obj(tmp_obj)) is not None:
-            obj_set_weight(tmp_obj, obj_get_weight(tmp_obj) + obj_get_weight(obj))
+        while (outer := tmp_obj.in_obj) is not None:
+            tmp_obj.weight = tmp_obj.weight + obj.weight
             tmp_obj = outer
 
         # top level object. Subtract weight from inventory if necessary.
-        obj_set_weight(tmp_obj, obj_get_weight(tmp_obj) + obj_get_weight(obj))
-        carrier = obj_get_carried_by(tmp_obj)
+        tmp_obj.weight = tmp_obj.weight + obj.weight
+        carrier = tmp_obj.carried_by
         if carrier is not None:
-            char_set_carry_weight(carrier, char_get_carry_weight(carrier) + obj_get_weight(obj))
-    if obj_get_in_room(obj_to) is not None and has_flag(room_of(g, obj_get_in_room(obj_to)), RoomFlag.HOUSE):
-        set_flag(room_of(g, obj_get_in_room(obj_to)), RoomFlag.HOUSE_CRASH, True)
+            carrier.carry_weight = carrier.carry_weight + obj.weight
+    if obj_to.in_room is not None and has_flag(room_of(g, obj_to.in_room), RoomFlag.HOUSE):
+        set_flag(room_of(g, obj_to.in_room), RoomFlag.HOUSE_CRASH, True)
 
 
 def obj_from_obj(g: GameWorld, obj: Object) -> None:
     """Removes an object from an object."""
-    obj_from = obj_get_in_obj(obj)
+    obj_from = obj.in_obj
     if obj_from is None:
         mud_log("SYSERR: ({}): trying to illegally extract obj from obj.", "relocate.cpp")
         return
@@ -350,22 +318,22 @@ def obj_from_obj(g: GameWorld, obj: Object) -> None:
 
     # Subtract weight from containers container. Only worry about weight for non-eternal containers. Eternal means
     # max capacity < 0
-    if obj_get_value(obj_from, VAL_CONTAINER_CAPACITY) > 0:
+    if obj_from.value[VAL_CONTAINER_CAPACITY] > 0:
         temp = obj_from
-        while (outer := obj_get_in_obj(temp)) is not None:
-            obj_set_weight(temp, obj_get_weight(temp) - obj_get_weight(obj))
+        while (outer := temp.in_obj) is not None:
+            temp.weight = temp.weight - obj.weight
             temp = outer
 
         # Subtract weight from char that carries the object
-        obj_set_weight(temp, obj_get_weight(temp) - obj_get_weight(obj))
-        carrier = obj_get_carried_by(temp)
+        temp.weight = temp.weight - obj.weight
+        carrier = temp.carried_by
         if carrier is not None:
-            char_set_carry_weight(carrier, char_get_carry_weight(carrier) - obj_get_weight(obj))
+            carrier.carry_weight = carrier.carry_weight - obj.weight
 
-    if obj_get_in_room(obj_from) is not None and has_flag(room_of(g, obj_get_in_room(obj_from)), RoomFlag.HOUSE):
-        set_flag(room_of(g, obj_get_in_room(obj_from)), RoomFlag.HOUSE_CRASH, True)
+    if obj_from.in_room is not None and has_flag(room_of(g, obj_from.in_room), RoomFlag.HOUSE):
+        set_flag(room_of(g, obj_from.in_room), RoomFlag.HOUSE_CRASH, True)
 
-    obj_set_in_obj(obj, None)
+    obj.in_obj = None
 
 
 def obj_to_char(g: GameWorld, object_: Object | None, ch: Character | None) -> None:
@@ -375,40 +343,38 @@ def obj_to_char(g: GameWorld, object_: Object | None, ch: Character | None) -> N
         return
     _check_registered(g, object_, "obj_to_char")
     ch.carrying.add(object_.id)
-    obj_set_carried_by(object_, ch)
-    obj_set_in_room(object_, None)
-    char_set_carry_weight(ch, char_get_carry_weight(ch) + obj_get_weight(object_))
-    char_set_carry_items(ch, char_get_carry_items(ch) + 1)
-    if (
-        char_get_kaioken(ch) <= 0 and not has_flag(ch, AffFlag.METAMORPH)
-    ) and ExtraFlag.THROW not in object_.extra_flags:
+    object_.carried_by = ch
+    object_.in_room = None
+    ch.carry_weight = ch.carry_weight + object_.weight
+    ch.carry_items = ch.carry_items + 1
+    if (ch.kaioken <= 0 and not has_flag(ch, AffFlag.METAMORPH)) and ExtraFlag.THROW not in object_.extra_flags:
         pass
     elif getCurPL(g, ch) > getEffMaxPL(g, ch):
-        if char_get_kaioken(ch) > 0:
+        if ch.kaioken > 0:
             send_to_char(g, ch, "@RThe strain of the weight has reduced your kaioken somewhat!@n\n")
         elif has_flag(ch, AffFlag.METAMORPH):
             send_to_char(g, ch, "@RYour metamorphosis strains under the additional weight!@n\n")
 
     # set flag for crash-save system, but not on mobs!
-    if obj_get_value(object_, 0) != 0 and obj_get_vnum(g, object_) in (
+    if object_.value[(0)] != 0 and obj_get_vnum(g, object_) in (
         obj_vnum(16705),
         obj_vnum(16706),
         obj_vnum(16707),
     ):
-        obj_set_level(object_, obj_get_value(object_, 0))
+        object_.level = object_.value[(0)]
     if not char_is_npc(ch):
         set_flag(ch, PlayerFlag.CRASH, True)
 
 
 def obj_weight_changed(g: GameWorld, obj: Object, change: int) -> None:
-    outer = obj_get_in_obj(obj)
+    outer = obj.in_obj
     while outer is not None:
-        obj_set_weight(outer, obj_get_weight(outer) + change)
+        outer.weight = outer.weight + change
         obj = outer
-        outer = obj_get_in_obj(outer)
-    carrier = obj_get_carried_by(obj)
+        outer = outer.in_obj
+    carrier = obj.carried_by
     if carrier is not None:
-        char_set_carry_weight(carrier, char_get_carry_weight(carrier) + change)
+        carrier.carry_weight = carrier.carry_weight + change
 
 
 def obj_from_char(g: GameWorld, object_: Object | None) -> None:
@@ -416,7 +382,7 @@ def obj_from_char(g: GameWorld, object_: Object | None) -> None:
     if object_ is None:
         mud_log("SYSERR: NULL object passed to obj_from_char.")
         return
-    ch = obj_get_carried_by(object_)
+    ch = object_.carried_by
     assert ch is not None
     ch.carrying.remove(object_.id)
 
@@ -424,27 +390,27 @@ def obj_from_char(g: GameWorld, object_: Object | None) -> None:
     if not char_is_npc(ch):
         set_flag(ch, PlayerFlag.CRASH, True)
 
-    char_set_carry_weight(ch, char_get_carry_weight(ch) - obj_get_weight(object_))
-    char_set_carry_items(ch, char_get_carry_items(ch) - 1)
+    ch.carry_weight = ch.carry_weight - object_.weight
+    ch.carry_items = ch.carry_items - 1
 
-    if obj_get_value(object_, 0) != 0 and obj_get_vnum(g, object_) in (
+    if object_.value[(0)] != 0 and obj_get_vnum(g, object_) in (
         obj_vnum(16705),
         obj_vnum(16706),
         obj_vnum(16707),
     ):
-        obj_set_level(object_, obj_get_value(object_, 0))
+        object_.level = object_.value[(0)]
 
-    obj_set_carried_by(object_, None)
+    object_.carried_by = None
 
 
 def _apply_ac(ch: Character, eq_pos: int) -> int:
     """The effect of a piece of armor in position eq_pos."""
-    obj = char_get_equipment(ch, eq_pos)
+    obj = ch.equipment[eq_pos]
     if obj is None:
         raise AssertionError("apply_ac() of nothing (core_dump())")
-    if obj_get_type_flag(obj) != ITEM_ARMOR:
+    if obj.type_flag != ITEM_ARMOR:
         return 0
-    return obj_get_value(obj, VAL_ARMOR_APPLYAC)
+    return obj.value[VAL_ARMOR_APPLYAC]
 
 
 def invalid_align(ch: Character, obj: Object) -> bool:
@@ -459,13 +425,13 @@ def equip_char(g: GameWorld, ch: Character, obj: Object, pos: int) -> None:
     if pos < 0 or pos >= NUM_WEARS:
         raise AssertionError("equip_char() at no position (core_dump())")
 
-    if char_get_equipment(ch, pos) is not None:
+    if ch.equipment[pos] is not None:
         mud_log("SYSERR: Char is already equipped: {}, {}", char_get_name(ch), obj.short_description)
         return
-    if obj_get_carried_by(obj) is not None:
+    if obj.carried_by is not None:
         mud_log("SYSERR: EQUIP: Obj is carried_by when equip.")
         return
-    if obj_get_in_room(obj) is not None:
+    if obj.in_room is not None:
         mud_log("SYSERR: EQUIP: Obj is in_room when equip.")
         return
     if invalid_align(ch, obj) or invalid_class(ch, obj) or invalid_race(ch, obj):
@@ -475,16 +441,16 @@ def equip_char(g: GameWorld, ch: Character, obj: Object, pos: int) -> None:
         obj_to_char(g, obj, ch)
         return
 
-    char_set_equipment(ch, pos, obj)
-    obj_set_worn_by(obj, ch)
-    obj_set_worn_on(obj, pos)
+    ch.equipment[pos] = obj
+    obj.worn_by = ch
+    obj.worn_on = pos
 
-    if obj_get_type_flag(obj) == ITEM_ARMOR:
-        char_set_armor(ch, char_get_armor(ch) + _apply_ac(ch, pos))
+    if obj.type_flag == ITEM_ARMOR:
+        ch.armor = ch.armor + _apply_ac(ch, pos)
 
-    if char_get_in_room(ch) is not None:
-        if obj_get_type_flag(obj) == ITEM_LIGHT and obj_get_value(obj, VAL_LIGHT_HOURS):  # if light is ON
-            room_set_light(g, char_get_in_room(ch), room_get_light(g, char_get_in_room(ch)) + 1)
+    if ch.in_room is not None:
+        if obj.type_flag == ITEM_LIGHT and obj.value[VAL_LIGHT_HOURS]:  # if light is ON
+            room_set_light(g, ch.in_room, room_get_light(g, ch.in_room) + 1)
     else:
         mud_log("SYSERR: IN_ROOM(ch) = NOWHERE when equipping char {}.", char_get_name(ch))
 
@@ -496,24 +462,24 @@ def equip_char(g: GameWorld, ch: Character, obj: Object, pos: int) -> None:
 
 
 def unequip_char(g: GameWorld, ch: Character, pos: int) -> Object:
-    if pos < 0 or pos >= NUM_WEARS or char_get_equipment(ch, pos) is None:
+    if pos < 0 or pos >= NUM_WEARS or ch.equipment[pos] is None:
         raise AssertionError("unequip_char() of nothing (core_dump())")
 
-    obj = char_get_equipment(ch, pos)
+    obj = ch.equipment[pos]
     assert obj is not None
-    obj_set_worn_by(obj, None)
-    obj_set_worn_on(obj, -1)
+    obj.worn_by = None
+    obj.worn_on = -1
 
-    if obj_get_type_flag(obj) == ITEM_ARMOR:
-        char_set_armor(ch, char_get_armor(ch) - _apply_ac(ch, pos))
+    if obj.type_flag == ITEM_ARMOR:
+        ch.armor = ch.armor - _apply_ac(ch, pos)
 
-    if char_get_in_room(ch) is not None:
-        if obj_get_type_flag(obj) == ITEM_LIGHT and obj_get_value(obj, VAL_LIGHT_HOURS):  # if light is ON
-            room_set_light(g, char_get_in_room(ch), room_get_light(g, char_get_in_room(ch)) - 1)
+    if ch.in_room is not None:
+        if obj.type_flag == ITEM_LIGHT and obj.value[VAL_LIGHT_HOURS]:  # if light is ON
+            room_set_light(g, ch.in_room, room_get_light(g, ch.in_room) - 1)
     else:
         mud_log("SYSERR: IN_ROOM(ch) = NOWHERE when unequipping char {}.", char_get_name(ch))
 
-    char_set_equipment(ch, pos, None)
+    ch.equipment[pos] = None
 
     for j in range(MAX_OBJ_AFFECT):
         a = obj.affected[j]
@@ -542,15 +508,15 @@ def char_to_room(g: GameWorld, ch: Character | None, room: room_vnum | None) -> 
     ch.in_room = room
 
     for i in range(NUM_WEARS):
-        eq = char_get_equipment(ch, i)
-        if eq is not None and obj_get_type_flag(eq) == ITEM_LIGHT and obj_get_value(eq, VAL_LIGHT_HOURS):
+        eq = ch.equipment[i]
+        if eq is not None and eq.type_flag == ITEM_LIGHT and eq.value[VAL_LIGHT_HOURS]:
             room_set_light(g, room, room_get_light(g, room) + 1)
 
     if has_flag(ch, PlayerFlag.AURALIGHT):
         room_set_light(g, room, room_get_light(g, room) + 1)
 
     # Stop fighting now, if we left.
-    foe = char_get_fighting(g, ch)
+    foe = ch.fighting
     if foe is not None and ch.in_room != foe.in_room and not has_flag(ch, AffFlag.PURSUIT):
         stop_fighting(g, foe)
         stop_fighting(g, ch)
@@ -566,14 +532,14 @@ def char_from_room(g: GameWorld, ch: Character | None) -> None:
     if ch is None or ch.in_room is None:
         mud_log("SYSERR: NULL character or NOWHERE in {}, char_from_room", "relocate.cpp")
         return
-    if char_get_fighting(g, ch) is not None and not has_flag(ch, AffFlag.PURSUIT):
+    if ch.fighting is not None and not has_flag(ch, AffFlag.PURSUIT):
         stop_fighting(g, ch)
-    if has_flag(ch, AffFlag.PURSUIT) and char_get_fighting(g, ch) is None:
+    if has_flag(ch, AffFlag.PURSUIT) and ch.fighting is None:
         set_flag(ch, AffFlag.PURSUIT, False)
 
     for i in range(NUM_WEARS):
-        eq = char_get_equipment(ch, i)
-        if eq is not None and obj_get_type_flag(eq) == ITEM_LIGHT and obj_get_value(eq, VAL_LIGHT_HOURS):
+        eq = ch.equipment[i]
+        if eq is not None and eq.type_flag == ITEM_LIGHT and eq.value[VAL_LIGHT_HOURS]:
             room_set_light(g, ch.in_room, room_get_light(g, ch.in_room) - 1)
 
     if has_flag(ch, PlayerFlag.AURALIGHT):

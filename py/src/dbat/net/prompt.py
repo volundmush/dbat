@@ -20,25 +20,7 @@ from dbat.consts import (
 )
 from dbat.db.etc.mail_file import has_mail
 from dbat.entities.accessors import (
-    char_get_admlevel,
-    char_get_barrier,
-    char_get_charge,
-    char_get_combo,
     char_get_conditions,
-    char_get_drag,
-    char_get_exp,
-    char_get_fury,
-    char_get_gold,
-    char_get_idnum,
-    char_get_invis_level,
-    char_get_kaioken,
-    char_get_max_ki,
-    char_get_position,
-    char_get_powerattack,
-    char_get_practice_points,
-    char_get_sits,
-    char_set_charge,
-    obj_get_short_description,
 )
 from dbat.entities.character_utils import (
     char_get_ki,
@@ -88,14 +70,14 @@ def make_prompt(g: GameWorld, d: descriptor_data) -> str:
             prompt = "Enter Message> "
     elif d.connected == CON_PLAYING and not char_is_npc(nn(ch)):
         ch = nn(ch)
-        if char_get_invis_level(g, ch):
-            prompt += str_format("i{:d} ", char_get_invis_level(g, ch))
+        if ch.invis_level:
+            prompt += str_format("i{:d} ", ch.invis_level)
         if has_flag(ch, PrefFlag.DISPAUTO) and char_get_level(ch) >= 500:
             if getCurPL(g, ch) * 4 < getEffMaxPL(g, ch):
                 prompt += str_format("PL: {:d} ", getCurPL(g, ch))
             if getCurST(g, ch) * 4 < getMaxST(g, ch):
                 prompt += str_format("STA: {:d} ", (getCurST(g, ch)))
-            if char_get_ki(ch) * 4 < char_get_max_ki(ch):
+            if char_get_ki(ch) * 4 < ch.max_ki:
                 prompt += str_format("KI: {:d} ", char_get_ki(ch))
         else:
             prompt += "@w"
@@ -105,30 +87,30 @@ def make_prompt(g: GameWorld, d: descriptor_data) -> str:
                 )
                 flagged = True
             if ch.race is Race.HALFBREED and not has_flag(ch, PlayerFlag.FURY) and has_flag(ch, PrefFlag.FURY):
-                prompt += str_format("@D[@mFury@W: @r{:d}@D]@w", char_get_fury(ch))
+                prompt += str_format("@D[@mFury@W: @r{:d}@D]@w", ch.fury)
                 flagged = True
             if ch.race is Race.HALFBREED and has_flag(ch, PlayerFlag.FURY) and has_flag(ch, PrefFlag.FURY):
                 prompt += "@D[@mFury@W: @rENGAGED@D]@w"
                 flagged = True
-            if has_mail(g, char_get_idnum(ch)) and not has_flag(ch, PrefFlag.NMWARN) and (char_get_admlevel(ch) > 0):
+            if has_mail(g, ch.idnum) and not has_flag(ch, PrefFlag.NMWARN) and (ch.admlevel > 0):
                 prompt += "CHECK MAIL - "
                 flagged = True
-            if char_get_kaioken(ch) > 0 and char_get_admlevel(ch) > 0:
-                prompt += str_format("KAIOKEN X{:d} - ", char_get_kaioken(ch))
+            if ch.kaioken > 0 and ch.admlevel > 0:
+                prompt += str_format("KAIOKEN X{:d} - ", ch.kaioken)
                 flagged = True
-            if char_get_powerattack(ch) > 0:
-                prompt += str_format("{} - ", song_types[char_get_powerattack(ch)])
+            if ch.powerattack > 0:
+                prompt += str_format("{} - ", song_types[ch.powerattack])
                 flagged = True
-            if char_get_kaioken(ch) > 0 and char_get_admlevel(ch) <= 0:
-                prompt += str_format("KAIOKEN X{:d} - ", char_get_kaioken(ch))
+            if ch.kaioken > 0 and ch.admlevel <= 0:
+                prompt += str_format("KAIOKEN X{:d} - ", ch.kaioken)
                 flagged = True
-            if has_mail(g, char_get_idnum(ch)) and (char_get_admlevel(ch) <= 0) and not has_flag(ch, PrefFlag.NMWARN):
+            if has_mail(g, ch.idnum) and (ch.admlevel <= 0) and not has_flag(ch, PrefFlag.NMWARN):
                 prompt += "CHECK MAIL - "
                 flagged = True
             if d.snooping and d.snooping.character is not None:
                 prompt += str_format("Snooping: ({}) - ", char_get_name(d.snooping.character))
                 flagged = True
-            dragged = char_get_drag(g, ch)
+            dragged = ch.drag
             if dragged is not None:
                 prompt += str_format("Dragging: ({}) - ", char_get_name(dragged))
                 flagged = True
@@ -147,37 +129,37 @@ def make_prompt(g: GameWorld, d: descriptor_data) -> str:
             if has_flag(ch, PlayerFlag.NOSHOUT):
                 prompt += "MUTED - "
                 flagged = True
-            if char_get_combo(ch) == 51:
+            if ch.combo == 51:
                 prompt += "Combo (Bash) - "
                 flagged = True
-            if char_get_combo(ch) == 52:
+            if ch.combo == 52:
                 prompt += "Combo (Headbutt) - "
                 flagged = True
-            if char_get_combo(ch) == 56:
+            if ch.combo == 56:
                 prompt += "Combo (Tailwhip) - "
                 flagged = True
-            if char_get_combo(ch) == 0:
+            if ch.combo == 0:
                 prompt += "Combo (Punch) - "
                 flagged = True
-            if char_get_combo(ch) == 1:
+            if ch.combo == 1:
                 prompt += "Combo (Kick) - "
                 flagged = True
-            if char_get_combo(ch) == 2:
+            if ch.combo == 2:
                 prompt += "Combo (Elbow) - "
                 flagged = True
-            if char_get_combo(ch) == 3:
+            if ch.combo == 3:
                 prompt += "Combo (Knee) - "
                 flagged = True
-            if char_get_combo(ch) == 4:
+            if ch.combo == 4:
                 prompt += "Combo (Roundhouse) - "
                 flagged = True
-            if char_get_combo(ch) == 5:
+            if ch.combo == 5:
                 prompt += "Combo (Uppercut) - "
                 flagged = True
-            if char_get_combo(ch) == 6:
+            if ch.combo == 6:
                 prompt += "Combo (Slam) - "
                 flagged = True
-            if char_get_combo(ch) == 8:
+            if ch.combo == 8:
                 prompt += "Combo (Heeldrop) - "
                 flagged = True
             if has_flag(ch, PrefFlag.AFK) and not has_flag(ch, PrefFlag.NODEC):
@@ -188,25 +170,25 @@ def make_prompt(g: GameWorld, d: descriptor_data) -> str:
                 flagged = True
             if flagged:
                 prompt += "@n\n"
-            if (char_get_sits(g, ch) and has_flag(ch, PlayerFlag.HEALT)) and not has_flag(ch, PrefFlag.NODEC):
+            if (ch.sits and has_flag(ch, PlayerFlag.HEALT)) and not has_flag(ch, PrefFlag.NODEC):
                 prompt += "@c<@CFloating inside a healing tank@c>@n\r\n"
                 flagged = True
-            if (char_get_sits(g, ch) and char_get_position(ch) == POS_SITTING) and not has_flag(ch, PrefFlag.NODEC):
-                prompt += str_format("Sitting on: {}\r\n", obj_get_short_description(nn(char_get_sits(g, ch))))
+            if (ch.sits and ch.position == POS_SITTING) and not has_flag(ch, PrefFlag.NODEC):
+                prompt += str_format("Sitting on: {}\r\n", nn(ch.sits).short_description)
                 flagged = True
-            if (char_get_sits(g, ch) and char_get_position(ch) == POS_RESTING) and not has_flag(ch, PrefFlag.NODEC):
-                prompt += str_format("Resting on: {}\r\n", obj_get_short_description(nn(char_get_sits(g, ch))))
+            if (ch.sits and ch.position == POS_RESTING) and not has_flag(ch, PrefFlag.NODEC):
+                prompt += str_format("Resting on: {}\r\n", nn(ch.sits).short_description)
                 flagged = True
-            if (char_get_sits(g, ch) and char_get_position(ch) == POS_SLEEPING) and not has_flag(ch, PrefFlag.NODEC):
-                prompt += str_format("Sleeping on: {}\r\n", obj_get_short_description(nn(char_get_sits(g, ch))))
+            if (ch.sits and ch.position == POS_SLEEPING) and not has_flag(ch, PrefFlag.NODEC):
+                prompt += str_format("Sleeping on: {}\r\n", nn(ch.sits).short_description)
                 flagged = True
             if has_flag(ch, AffFlag.POSITION) and not has_flag(ch, PrefFlag.NODEC):
                 prompt += "(Best Position)\r\n"
                 flagged = True
-            if float(char_get_charge(ch)) < getMaxKI(g, ch) * 0.01 and char_get_charge(ch) > 0:
-                char_set_charge(ch, 0)
-            if char_get_charge(ch) > 0:
-                charge = char_get_charge(ch)
+            if float(ch.charge) < getMaxKI(g, ch) * 0.01 and ch.charge > 0:
+                ch.charge = 0
+            if ch.charge > 0:
+                charge = ch.charge
                 if not has_flag(ch, PrefFlag.NODEC) and not has_flag(ch, PrefFlag.DISPERC):
                     if charge >= getMaxKI(g, ch):
                         prompt += "@CCharge @D[@G==@D<@RMAX@D>@G===@D]@n\n"
@@ -251,8 +233,8 @@ def make_prompt(g: GameWorld, d: descriptor_data) -> str:
                     else:
                         prompt += "@CCharge @D[@g----------@D]@n\n"
                 if has_flag(ch, PrefFlag.DISPERC) and not has_flag(ch, PrefFlag.NODEC):
-                    if char_get_charge(ch) > 0:
-                        perc = char_get_charge(ch) * 100 // getMaxKI(g, ch)
+                    if ch.charge > 0:
+                        perc = ch.charge * 100 // getMaxKI(g, ch)
                         prompt += str_format("@D[@BCharge@Y: @C{:d}{}@D]@n\n", perc, "%")
                 if has_flag(ch, PrefFlag.NODEC):
                     if charge > 0:
@@ -262,45 +244,45 @@ def make_prompt(g: GameWorld, d: descriptor_data) -> str:
                 prompt += "@D(@rF@RI@YR@rE@RS@YH@rI@RE@YL@rD@D)@n\n"
             if has_flag(ch, AffFlag.SANCTUARY):
                 if has_flag(ch, PrefFlag.DISPERC) and not has_flag(ch, PrefFlag.NODEC):
-                    if char_get_barrier(ch) > 0:
-                        perc = char_get_barrier(ch) * 100 // getMaxKI(g, ch)
+                    if ch.barrier > 0:
+                        perc = ch.barrier * 100 // getMaxKI(g, ch)
                         prompt += str_format("@D[@GBarrier@Y: @B{:d}{}@D]@n\n", perc, "%")
                 if not has_flag(ch, PrefFlag.NODEC) and not has_flag(ch, PrefFlag.DISPERC):
-                    if float(char_get_barrier(ch)) >= getMaxKI(g, ch) * 0.75:
+                    if float(ch.barrier) >= getMaxKI(g, ch) * 0.75:
                         prompt += "@BBarrier @D[@C==MAX==@D]@n\n"
-                    elif float(char_get_barrier(ch)) >= getMaxKI(g, ch) * 0.70:
+                    elif float(ch.barrier) >= getMaxKI(g, ch) * 0.70:
                         prompt += "@BBarrier @D[@C=======@D]@n\n"
-                    elif float(char_get_barrier(ch)) >= getMaxKI(g, ch) * 0.65:
+                    elif float(ch.barrier) >= getMaxKI(g, ch) * 0.65:
                         prompt += "@BBarrier @D[@C======-@D]@n\n"
-                    elif float(char_get_barrier(ch)) >= getMaxKI(g, ch) * 0.60:
+                    elif float(ch.barrier) >= getMaxKI(g, ch) * 0.60:
                         prompt += "@BBarrier @D[@C======@c-@D]@n\n"
-                    elif float(char_get_barrier(ch)) >= getMaxKI(g, ch) * 0.55:
+                    elif float(ch.barrier) >= getMaxKI(g, ch) * 0.55:
                         prompt += "@BBarrier @D[@C=====-@c-@D]@n\n"
-                    elif float(char_get_barrier(ch)) >= getMaxKI(g, ch) * 0.50:
+                    elif float(ch.barrier) >= getMaxKI(g, ch) * 0.50:
                         prompt += "@BBarrier @D[@C=====@c--@D]@n\n"
-                    elif float(char_get_barrier(ch)) >= getMaxKI(g, ch) * 0.45:
+                    elif float(ch.barrier) >= getMaxKI(g, ch) * 0.45:
                         prompt += "@BBarrier @D[@C====-@c--@D]@n\n"
-                    elif float(char_get_barrier(ch)) >= getMaxKI(g, ch) * 0.40:
+                    elif float(ch.barrier) >= getMaxKI(g, ch) * 0.40:
                         prompt += "@BBarrier @D[@C====@c---@D]@n\n"
-                    elif float(char_get_barrier(ch)) >= getMaxKI(g, ch) * 0.35:
+                    elif float(ch.barrier) >= getMaxKI(g, ch) * 0.35:
                         prompt += "@BBarrier @D[@C===-@c---@D]@n\n"
-                    elif float(char_get_barrier(ch)) >= getMaxKI(g, ch) * 0.30:
+                    elif float(ch.barrier) >= getMaxKI(g, ch) * 0.30:
                         prompt += "@BBarrier @D[@C===@c----@D]@n\n"
-                    elif float(char_get_barrier(ch)) >= getMaxKI(g, ch) * 0.25:
+                    elif float(ch.barrier) >= getMaxKI(g, ch) * 0.25:
                         prompt += "@BBarrier @D[@C==-@c----@D]@n\n"
-                    elif float(char_get_barrier(ch)) >= getMaxKI(g, ch) * 0.20:
+                    elif float(ch.barrier) >= getMaxKI(g, ch) * 0.20:
                         prompt += "@BBarrier @D[@C==@c-----@D]@n\n"
-                    elif float(char_get_barrier(ch)) >= getMaxKI(g, ch) * 0.15:
+                    elif float(ch.barrier) >= getMaxKI(g, ch) * 0.15:
                         prompt += "@BBarrier @D[@C=-@c-----@D]@n\n"
-                    elif float(char_get_barrier(ch)) >= getMaxKI(g, ch) * 0.10:
+                    elif float(ch.barrier) >= getMaxKI(g, ch) * 0.10:
                         prompt += "@BBarrier @D[@C=@c------@D]@n\n"
-                    elif float(char_get_barrier(ch)) >= getMaxKI(g, ch) * 0.05:
+                    elif float(ch.barrier) >= getMaxKI(g, ch) * 0.05:
                         prompt += "@BBarrier @D[@C-@c------@D]@n\n"
-                    elif float(char_get_barrier(ch)) < getMaxKI(g, ch) * 0.05:
+                    elif float(ch.barrier) < getMaxKI(g, ch) * 0.05:
                         prompt += "@BBarrier @D[@C--Low-@D]@n\n"
                 if has_flag(ch, PrefFlag.NODEC):
-                    if char_get_barrier(ch) > 0:
-                        perc = char_get_barrier(ch) * 100 // getMaxKI(g, ch)
+                    if ch.barrier > 0:
+                        perc = ch.barrier * 100 // getMaxKI(g, ch)
                         prompt += str_format("A barrier charged to {:d} percent surrounds you.@n\n", perc)
             if not has_flag(ch, PrefFlag.DISPERC):
                 if has_flag(ch, PrefFlag.DISPHP):
@@ -384,7 +366,7 @@ def make_prompt(g: GameWorld, d: descriptor_data) -> str:
                     prompt += str_format("@D[@GSTA@n@Y: @r{:d}{}@D]@n", perc, "@w%")
             if has_flag(ch, PrefFlag.DISPTNL) and char_get_level(ch) < 100:
                 prompt += str_format(
-                    "@D[@yTNL@Y: @W{}@D]@n", add_commas(level_exp(ch, char_get_level(ch) + 1) - char_get_exp(ch))
+                    "@D[@yTNL@Y: @W{}@D]@n", add_commas(level_exp(ch, char_get_level(ch) + 1) - ch.exp)
                 )
             if has_flag(ch, PrefFlag.DISTIME):
                 prompt += str_format(
@@ -393,9 +375,9 @@ def make_prompt(g: GameWorld, d: descriptor_data) -> str:
                     ("PM" if g.time_info.hours >= 12 else "AM"),
                 )
             if has_flag(ch, PrefFlag.DISGOLD):
-                prompt += str_format("@D[@YZen@y: @W{}@D]@n", add_commas(char_get_gold(ch)))
+                prompt += str_format("@D[@YZen@y: @W{}@D]@n", add_commas(ch.gold))
             if has_flag(ch, PrefFlag.DISPRAC):
-                prompt += str_format("@D[@mPS@y: @W{}@D]@n", add_commas(char_get_practice_points(g, ch)))
+                prompt += str_format("@D[@mPS@y: @W{}@D]@n", add_commas(ch.practice_points))
             if has_flag(ch, PrefFlag.DISHUTH):
                 hun = char_get_conditions(g, ch, HUNGER)
                 thir = char_get_conditions(g, ch, THIRST)

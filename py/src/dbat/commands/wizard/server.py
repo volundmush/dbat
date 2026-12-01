@@ -21,7 +21,6 @@ from dbat.consts import (
     SCMD_SHUTDOWN,
 )
 from dbat.entities import Character
-from dbat.entities.accessors import char_get_admlevel, char_set_wait
 from dbat.entities.character_utils import char_can_see, char_get_name, send_to_char
 from dbat.entities.iterate import each_desc
 from dbat.io.paths import touch
@@ -59,10 +58,10 @@ def do_lag(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
             who is None or not char_get_name(who) or not str_eq_nocase(char_get_name(who), arg)
         ):  # or still at the login menus
             continue
-        if char_get_admlevel(who) > char_get_admlevel(ch):
+        if who.admlevel > ch.admlevel:
             send_to_char(g, ch, "Sorry, you've been outranked.\r\n")
             continue
-        char_set_wait(who, num * PULSE_1SEC)
+        who.wait = num * PULSE_1SEC
         found = True
     if not found:
         send_to_char(g, ch, "That player isn't around.\r\n")
@@ -163,7 +162,7 @@ def do_dc(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> 
     if d is None:
         send_to_char(g, ch, "No such connection.\r\n")
         return
-    if d.character is not None and char_get_admlevel(d.character) >= char_get_admlevel(ch):
+    if d.character is not None and d.character.admlevel >= ch.admlevel:
         if not char_can_see(g, ch, d.character):
             send_to_char(g, ch, "No such connection.\r\n")
         else:
@@ -226,7 +225,7 @@ def do_wizlock(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
 
 @ported("do_saveall")
 def do_saveall(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    if char_get_admlevel(ch) < ADMLVL_BUILDER:
+    if ch.admlevel < ADMLVL_BUILDER:
         send_to_char(g, ch, "You are not holy enough to use this privelege.\n\r")
     else:
         save_all(g)

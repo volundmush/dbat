@@ -24,20 +24,6 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities import Character
-from dbat.entities.accessors import (
-    char_get_aff_abils_intel,
-    char_get_charge,
-    char_get_defender,
-    char_get_fighting,
-    char_get_in_room,
-    char_get_master,
-    char_set_charge,
-    obj_set_distance,
-    obj_set_kicharge,
-    obj_set_kitype,
-    obj_set_target,
-    obj_set_user,
-)
 from dbat.entities.character_utils import (
     can_grav,
     can_kill,
@@ -526,15 +512,13 @@ class charged_ball:
 
 
 def genki_gather(g: GameWorld, ch: Character) -> None:
-    for friend_char in room_people(g, char_get_in_room(ch)):
+    for friend_char in room_people(g, ch.in_room):
         if friend_char == ch:
             continue
         if has_flag(friend_char, AffFlag.GROUP) and (
-            char_get_master(g, friend_char) == ch
-            or char_get_master(g, ch) == friend_char
-            or char_get_master(g, friend_char) == char_get_master(g, ch)
+            friend_char.master == ch or ch.master == friend_char or friend_char.master == ch.master
         ):
-            char_set_charge(ch, char_get_charge(ch) + getCurKI(g, ch) // 10)
+            ch.charge = ch.charge + getCurKI(g, ch) // 10
             decCurKI(g, ch, getCurKI(g, ch) // 20, 0)
 
 
@@ -580,18 +564,18 @@ def form_charged_ball(g: GameWorld, ch: Character, argument: str, b: charged_bal
     arg2, rest = take_arg(rest)
     if not can_grav(g, ch) or not check_skill(g, ch, b.skill) or not limb_ok(g, ch, 0):
         return
-    if (not arg) and not char_get_fighting(g, ch):
+    if (not arg) and not ch.fighting:
         send_to_char(g, ch, "Direct it at who?\r\n")
         return
     ok, attperc = tech_handle_charge(g, ch, arg2, minimum, attperc)
     if not ok:
         return
-    if getMaxKI(g, ch) * attperc > char_get_charge(ch):
+    if getMaxKI(g, ch) * attperc > ch.charge:
         attperc = charge_share(g, ch)
     if not check_points(g, ch, int(getMaxKI(g, ch) * minimum), 0):
         return
     if not arg or (vict := get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)) is None:
-        foe = char_get_fighting(g, ch)
+        foe = ch.fighting
         if foe is not None and foe.in_room == ch.in_room:
             vict = foe
         else:
@@ -600,7 +584,7 @@ def form_charged_ball(g: GameWorld, ch: Character, argument: str, b: charged_bal
     if not can_kill(g, ch, vict, None, 3):
         return
     if handle_defender(g, vict, ch):
-        vict = nn(char_get_defender(g, vict))
+        vict = nn(vict.defender)
     prob = init_skill(g, ch, b.skill)
     perc = rand_number(g, 1, 115)
     if prob < perc - 20:
@@ -614,7 +598,7 @@ def form_charged_ball(g: GameWorld, ch: Character, argument: str, b: charged_bal
         return
     if b.gather is not None:
         b.gather(g, ch)
-    dista = int(15 - (char_get_aff_abils_intel(ch) * 0.1))
+    dista = int(15 - (ch.aff_abils.intel * 0.1))
     if char_get_skill(ch, b.skill) >= 100:
         dista -= 3
     elif char_get_skill(ch, b.skill) >= 60:
@@ -622,14 +606,14 @@ def form_charged_ball(g: GameWorld, ch: Character, argument: str, b: charged_bal
     elif char_get_skill(ch, b.skill) >= 40:
         dista -= 1
     obj = nn(read_object(g, b.vnum))
-    obj_to_room(g, obj, char_get_in_room(vict))
+    obj_to_room(g, obj, vict.in_room)
     if b.charge_bonus:
-        char_set_charge(ch, char_get_charge(ch) + getEffMaxPL(g, ch) // 10)
-    obj_set_target(obj, vict)
-    obj_set_kicharge(obj, damtype(g, ch, b.damtype, prob, attperc))
-    obj_set_kitype(obj, b.skill)
-    obj_set_user(obj, ch)
-    obj_set_distance(obj, dista)
+        ch.charge = ch.charge + getEffMaxPL(g, ch) // 10
+    obj.target = vict
+    obj.kicharge = damtype(g, ch, b.damtype, prob, attperc)
+    obj.kitype = b.skill
+    obj.user = ch
+    obj.distance = dista
     pcost(g, ch, attperc, 0)
     act(g, b.formed.to_char, b.formed.hide, ch, None, vict, act_target(act_to.actor))
     act(g, b.formed.to_vict, b.formed.hide, ch, None, vict, act_target(act_to.vict))

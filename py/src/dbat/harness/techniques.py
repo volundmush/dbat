@@ -173,7 +173,6 @@ class Driver:
 
     def __init__(self, gr: grid) -> None:
         from dbat.consts import ADMLVL_NONE, WEAR_WIELD1
-        from dbat.entities.accessors import char_set_class_level
         from dbat.entities.objects import read_object
         from dbat.entities.relocate import char_from_room, char_to_room, equip_char, obj_to_room
         from dbat.harness.scene_kit import ARENA, cast
@@ -187,12 +186,12 @@ class Driver:
             char_to_room(g, ch, vnum)
 
         self.victim = th.th_player_as(g, "Victim", ADMLVL_NONE, Race.NAMEK, Sensei.PICCOLO)
-        char_set_class_level(self.victim, 20)  # past the newbie shield
+        self.victim.level = 20  # past the newbie shield
         place(self.victim, ARENA)
         self.att: list[Character] = []
         for a in gr.attackers:
             ch = th.th_player_as(g, a.name, ADMLVL_NONE, a.race, a.sensei)
-            char_set_class_level(ch, 20)
+            ch.level = 20
             place(ch, ARENA)
             if a.armed:
                 sword = read_object(g, obj_vnum(301))
@@ -204,7 +203,7 @@ class Driver:
         cast.chest = read_object(g, obj_vnum(300))  # to aim at
         obj_to_room(g, cast.chest, ARENA)
         cast.android = th.th_player_as(g, "Andy", ADMLVL_NONE, Race.ANDROID, Sensei.ANDSIX)
-        char_set_class_level(cast.android, 20)
+        cast.android.level = 20
         place(cast.android, room_vnum(300))
         th.th_take_output(g, cast.android)
 

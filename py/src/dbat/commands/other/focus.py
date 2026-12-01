@@ -34,19 +34,6 @@ from dbat.entities.accessors import (
     char_get_aff_abils_intel,
     char_get_aff_abils_str,
     char_get_aff_abils_wis,
-    char_get_bonuses,
-    char_get_charge,
-    char_get_exp,
-    char_get_genome,
-    char_get_master,
-    char_get_practice_points,
-    char_set_altitude,
-    char_set_blesslvl,
-    char_set_exp,
-    char_set_poisonby,
-    char_set_position,
-    char_set_practice_points,
-    char_set_wait,
 )
 from dbat.entities.affect import affect_from_char
 from dbat.entities.character_utils import (
@@ -162,7 +149,7 @@ class _focus_buff:
 
 def _within_limits(g: GameWorld, ch: Character, target: Character, limits: tuple[_focus_limit, ...]) -> bool:
     for lim in limits:
-        if char_get_bonuses(target, lim.bonus) > 0 and lim.stat(target) + lim.rise > 70:
+        if target.bonuses[lim.bonus] > 0 and lim.stat(target) + lim.rise > 70:
             send_to_char(g, ch, "{}", lim.msg)
             return False
     return True
@@ -216,13 +203,13 @@ def _focus_buff_on(g: GameWorld, ch: Character, name: str, b: _focus_buff) -> No
         if self and b.self_sets_flag:
             set_flag(ch, b.aff, True)
         decCurKI(g, ch, _focus_cost(g, ch), 0)
-        duration = roll_aff_duration(g, char_get_aff_abils_intel(ch), b.duration_add)
+        duration = roll_aff_duration(g, ch.aff_abils.intel, b.duration_add)
         assign_affect(g, target, b.aff, b.skill, duration, str_, con, intel, agl, wis, spd)
     else:
         duration = (
-            char_get_aff_abils_intel(ch) // 20
+            ch.aff_abils.intel // 20
             if self and b.self_flat_duration
-            else roll_aff_duration(g, char_get_aff_abils_intel(ch), b.duration_add)
+            else roll_aff_duration(g, ch.aff_abils.intel, b.duration_add)
         )
         assign_affect(g, target, b.aff, b.skill, duration, str_, con, intel, agl, wis, spd)
         decCurKI(g, ch, _focus_cost(g, ch), 0)
@@ -242,19 +229,11 @@ def _kai_learns_from_another(g: GameWorld, ch: Character, vict: Character, self:
     if self:
         return
     if (
-        (
-            char_get_master(g, vict) is ch
-            or char_get_master(g, ch) is vict
-            or char_get_master(g, ch) is char_get_master(g, vict)
-        )
+        (vict.master is ch or ch.master is vict or ch.master is vict.master)
         and has_flag(ch, AffFlag.GROUP)
         and has_flag(vict, AffFlag.GROUP)
-    ) and (
-        ch.race is Race.KAI
-        and level_exp(ch, char_get_level(ch) + 1) - char_get_exp(ch) > 0
-        and rand_number(g, 1, 3) == 3
-    ):
-        char_set_exp(ch, int(char_get_exp(ch) + (level_exp(ch, char_get_level(ch) + 1) * 0.05)))
+    ) and (ch.race is Race.KAI and level_exp(ch, char_get_level(ch) + 1) - ch.exp > 0 and rand_number(g, 1, 3) == 3):
+        ch.exp = int(ch.exp + (level_exp(ch, char_get_level(ch) + 1) * 0.05))
 
 
 # A jinto's enlightenment shares by skill: the first it's at least
@@ -265,17 +244,17 @@ def _jinto_enlightens(g: GameWorld, ch: Character, target: Character, self: bool
     """A jinto's enlightenment, for 15 practices, may give whoever is enlightened a share of their next level"""
     if (
         ch.sensei is Sensei.JINTO
-        and level_exp(target, char_get_level(target) + 1) - char_get_exp(target) > 0
-        and char_get_practice_points(g, ch) >= 15
+        and level_exp(target, char_get_level(target) + 1) - target.exp > 0
+        and ch.practice_points >= 15
         and rand_number(g, 1, 4) >= 3
     ):
-        char_set_practice_points(g, ch, char_get_practice_points(g, ch) - 15)
+        ch.practice_points = ch.practice_points - 15
         skill = char_get_skill(ch, Skill.ENLIGHTEN)
         share = next((share for least, share in _SHARES if skill >= least), None)
         if share is None:
             return
         gain = int(level_exp(target, char_get_level(target) + 1) * share)
-        char_set_exp(target, char_get_exp(target) + gain)
+        target.exp = target.exp + gain
         if self:
             send_to_char(
                 g,
@@ -295,9 +274,9 @@ def _jinto_enlightens(g: GameWorld, ch: Character, target: Character, self: bool
 def _bless_level(g: GameWorld, ch: Character, target: Character, self: bool) -> None:
     """How well the blessed heal: as well as a kabito blesses themselves, or a kai another (quirk)"""
     if ch.sensei is Sensei.KABITO if self else ch.race is Race.KAI:
-        char_set_blesslvl(target, char_get_skill(ch, Skill.BLESS))
+        target.blesslvl = char_get_skill(ch, Skill.BLESS)
     else:
-        char_set_blesslvl(target, 0)
+        target.blesslvl = 0
 
 
 def _blessed(g: GameWorld, ch: Character, target: Character, self: bool) -> None:
@@ -717,7 +696,7 @@ def _yoikominminken(g: GameWorld, ch: Character, name: str) -> None:
         return
     if not _has_ki_for(g, ch, _focus_cost(g, ch), "You do not have enough ki to use Yoikominminken.\r\n"):
         return
-    if char_get_bonuses(vict, BONUS_INSOMNIAC):
+    if vict.bonuses[BONUS_INSOMNIAC]:
         decCurKI(g, ch, _focus_cost(g, ch), 0)
         reveal_hiding(g, ch, 0)
         act_triple(
@@ -734,7 +713,7 @@ def _yoikominminken(g: GameWorld, ch: Character, name: str) -> None:
         )
         return
     if char_get_skill(ch, Skill.YOIKOMINMINKEN) < axion_dice(g, 0) or (
-        char_get_aff_abils_intel(ch) + rand_number(g, 1, 3) < char_get_aff_abils_intel(vict) + rand_number(g, 1, 5)
+        ch.aff_abils.intel + rand_number(g, 1, 3) < vict.aff_abils.intel + rand_number(g, 1, 5)
     ):
         decCurKI(g, ch, _focus_cost(g, ch), 0)
         reveal_hiding(g, ch, 0)
@@ -767,10 +746,10 @@ def _yoikominminken(g: GameWorld, ch: Character, name: str) -> None:
         None,
         vict,
     )
-    char_set_position(vict, POS_SLEEPING)
+    vict.position = POS_SLEEPING
     if has_flag(vict, AffFlag.FLYING):
         set_flag(vict, AffFlag.FLYING, False)
-        char_set_altitude(vict, 0)
+        vict.altitude = 0
 
 
 def _vigor(g: GameWorld, ch: Character, name: str) -> None:
@@ -815,13 +794,13 @@ def _vigor(g: GameWorld, ch: Character, name: str) -> None:
                 None,
                 vict,
             )
-        char_set_wait(ch, PULSE_2SEC)
+        ch.wait = PULSE_2SEC
         return
     if self and getCurST(g, ch) >= getMaxST(g, ch):
         send_to_char(g, ch, "You already have full stamina.\r\n")
         return
     target = ch if self else nn(vict)
-    if char_get_bonuses(ch, BONUS_HEALER) > 0:
+    if ch.bonuses[BONUS_HEALER] > 0:
         incCurST(g, target, getMaxKI(g, target) // 8, True)  # quirk: the target's max ki, not the user's
         decCurKI(g, ch, getMaxKI(g, ch) // 8, 0)
     else:
@@ -851,7 +830,7 @@ def _vigor(g: GameWorld, ch: Character, name: str) -> None:
             None,
             vict,
         )
-    char_set_wait(ch, PULSE_2SEC)
+    ch.wait = PULSE_2SEC
 
 
 def _cure(g: GameWorld, ch: Character, name: str) -> None:
@@ -971,7 +950,7 @@ def _poison(g: GameWorld, ch: Character, name: str) -> None:
     )
     if char_is_npc(vict):
         set_fighting(g, vict, ch)
-    if vict.race is Race.MUTANT and (char_get_genome(vict, 0) == 7 or char_get_genome(vict, 1) == 7):
+    if vict.race is Race.MUTANT and (vict.genome[(0)] == 7 or vict.genome[(1)] == 7):
         act_triple(
             g,
             act_msgs(
@@ -985,11 +964,11 @@ def _poison(g: GameWorld, ch: Character, name: str) -> None:
             vict,
         )
         return
-    char_set_poisonby(vict, ch)
-    if char_get_charge(vict) > 0:
+    vict.poisonby = ch
+    if vict.charge > 0:
         send_to_char(g, vict, "You lose your concentration and release your charged ki!\r\n")
         acmd("do_charge")(g, vict, "release", 0, 0)
-    duration = char_get_aff_abils_intel(ch) // 20
+    duration = ch.aff_abils.intel // 20
     assign_affect(g, vict, AffFlag.POISON, Skill.POISON, duration, 0, 0, 0, 0, 0, 0)
 
 

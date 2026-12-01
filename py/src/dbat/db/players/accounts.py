@@ -11,7 +11,6 @@ from __future__ import annotations
 from dbat.consts import CUSTOME_FILE, INTRO_FILE, READ_SIZE, USER_FILE
 from dbat.db.fileop import player_path
 from dbat.entities import Character, Object
-from dbat.entities.accessors import obj_get_short_description
 from dbat.entities.character_utils import char_get_name, char_is_npc, send_to_char
 from dbat.io.load_error import load_error
 from dbat.io.reader import fields, text_reader
@@ -164,7 +163,7 @@ def customWrite(ch: Character, obj: Object) -> None:
             if not str_eq_nocase(prev, line):
                 out.print("{}\n", line)
             prev = line
-    out.print("{}\n\n", obj_get_short_description(obj))
+    out.print("{}\n\n", obj.short_description)
     out.commit()
 
 

@@ -13,7 +13,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, TypeIs
 
-from dbat.entities.accessors import char_get_in_room, char_get_inventory, obj_get_contains
 from dbat.entities.character_utils import send_to_char
 from dbat.entities.room_utils import room_contents_slot
 from dbat.registry import id_list
@@ -50,17 +49,17 @@ def _found[T](it: T | None, why: str) -> T | Rejected:
 
 def find_carried(g: GameWorld, ch: Character, word: search_target, why: str) -> Object | Rejected:
     """Something ch carries."""
-    return _found(get_obj_in_list_vis(g, ch, word, char_get_inventory(ch)), why)
+    return _found(get_obj_in_list_vis(g, ch, word, ch.carrying), why)
 
 
 def find_in_room(g: GameWorld, ch: Character, word: search_target, why: str) -> Object | Rejected:
     """Something ch sees in the room."""
-    return _found(get_obj_in_list_vis(g, ch, word, room_contents_slot(g, char_get_in_room(ch)) or id_list()), why)
+    return _found(get_obj_in_list_vis(g, ch, word, room_contents_slot(g, ch.in_room) or id_list()), why)
 
 
 def find_inside(g: GameWorld, ch: Character, word: search_target, container: Object, why: str) -> Object | Rejected:
     """Something ch sees inside the container."""
-    return _found(get_obj_in_list_vis(g, ch, word, obj_get_contains(container)), why)
+    return _found(get_obj_in_list_vis(g, ch, word, container.contains), why)
 
 
 def find_char(g: GameWorld, ch: Character, word: search_target, where: FindFlag, why: str) -> Character | Rejected:

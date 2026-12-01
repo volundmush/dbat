@@ -110,16 +110,7 @@ from dbat.dg.dg_db_scripts import assign_triggers
 from dbat.dg.dg_handler import copy_proto_script, extract_script
 from dbat.entities import Object, ObjectPrototype, Zone
 from dbat.entities.accessors import (
-    char_get_admlevel,
-    char_get_invis_level,
-    char_get_olc_zone,
     obj_by_id,
-    obj_get_sitting,
-    obj_get_target,
-    obj_get_user,
-    obj_set_sitting,
-    obj_set_target,
-    obj_set_user,
 )
 from dbat.entities.affect import affect_checked_specific
 from dbat.entities.character_utils import char_get_level, char_get_name, send_to_char
@@ -730,7 +721,7 @@ class object_editor(olc_session):
             mudlog(
                 g,
                 LOG_CMP,
-                max(ADMLVL_BUILDER, char_get_invis_level(g, ch)),
+                max(ADMLVL_BUILDER, ch.invis_level),
                 True,
                 "OLC: {} edits obj {:d}",
                 char_get_name(ch),
@@ -778,9 +769,9 @@ class object_editor(olc_session):
         live.worn_on = was.worn_on
         live.in_obj = was.in_obj
         live.contains = was.contains
-        obj_set_sitting(live, obj_get_sitting(g, was))
-        obj_set_user(live, obj_get_user(g, was))
-        obj_set_target(live, obj_get_target(g, was))
+        live.sitting = was.sitting
+        live.user = was.user
+        live.target = was.target
         live.id = was.id  # the same object still: whatever refers to it by id keeps it
         obj_weight_changed(g, live, live.weight - was.weight)
 
@@ -789,7 +780,7 @@ class object_editor(olc_session):
             copy_proto_script(nn(obj_proto_of(g, proto_vnum)), live)
             assign_triggers(g, live)
         set_flag(live, ExtraFlag.UNIQUE_SAVE, True)
-        mudlog(g, LOG_CMP, max(ADMLVL_BUILDER, char_get_invis_level(g, ch)), True, "OLC: {} iedit a unique #{:d}", char_get_name(ch),
+        mudlog(g, LOG_CMP, max(ADMLVL_BUILDER, ch.invis_level), True, "OLC: {} iedit a unique #{:d}", char_get_name(ch),
                raw_or_none(obj_get_vnum(g, live)))  # fmt: skip
         # quirk: without the leaving's log line
         set_flag(ch, PlayerFlag.WRITING, False)
@@ -966,7 +957,7 @@ class object_editor(olc_session):
             self.apply_list(g, d)
         else:
             # deny builders another of an apply already there
-            if char_get_admlevel(nn(d.character)) < ADMLVL_GRGOD and any(a.location == n for a in applies):
+            if nn(d.character).admlevel < ADMLVL_GRGOD and any(a.location == n for a in applies):
                 write_to_output(g, d, "Object already has that apply.")
                 return
             applies[self.slot].location = n
@@ -1078,7 +1069,7 @@ def start_object_editor(g: GameWorld, d: descriptor_data, editor: object_editor,
     editor.menu(g, d)
     begin_editing(g, d, CON_OEDIT)
     mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", char_get_name(ch), nn(editor.zone).number,
-           raw_or_none(char_get_olc_zone(g, ch)))  # fmt: skip
+           raw_or_none(ch.olc_zone))  # fmt: skip
 
 
 def start_iedit(g: GameWorld, d: descriptor_data, k: Object) -> None:

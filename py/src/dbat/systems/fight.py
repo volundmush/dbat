@@ -56,58 +56,8 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.accessors import (
-    char_affects,
-    char_get_absorbby,
-    char_get_absorbing,
-    char_get_aff_abils_intel,
-    char_get_aff_abils_str,
-    char_get_aff_abils_wis,
-    char_get_alias,
-    char_get_blocked,
-    char_get_blocks,
-    char_get_bonuses,
     char_get_conditions,
-    char_get_drag,
-    char_get_dragged,
-    char_get_equipment,
-    char_get_exp,
-    char_get_fighting,
-    char_get_genome,
-    char_get_grappled,
-    char_get_grappling,
-    char_get_idnum,
-    char_get_in_room,
-    char_get_limb_condition,
-    char_get_master,
-    char_get_original,
-    char_get_practice_points,
-    char_get_preference,
-    char_get_sits,
-    char_get_wimp_level,
-    char_set_absorbby,
-    char_set_absorbing,
-    char_set_blocked,
-    char_set_blocks,
     char_set_conditions,
-    char_set_drag,
-    char_set_dragged,
-    char_set_fighting,
-    char_set_grappled,
-    char_set_grappling,
-    char_set_limb_condition,
-    char_set_practice_points,
-    char_set_sits,
-    getCurLFPercent,
-    obj_set_cost_per_day,
-    obj_set_description,
-    obj_set_in_room,
-    obj_set_item_number,
-    obj_set_name,
-    obj_set_short_description,
-    obj_set_sitting,
-    obj_set_type_flag,
-    obj_set_value,
-    obj_set_weight,
 )
 from dbat.entities.character_utils import (
     block_calc,
@@ -262,7 +212,7 @@ def update_pos(g: GameWorld, victim: Character) -> None:
         return
     if getCurPL(g, victim) > 0 and victim.position > POS_STUNNED:
         return
-    if victim.position == POS_SITTING and char_get_fighting(g, victim) is not None:
+    if victim.position == POS_SITTING and victim.fighting is not None:
         return
     if getCurPL(g, victim) > 0:
         victim.position = POS_STANDING
@@ -302,12 +252,12 @@ def set_fighting(g: GameWorld, ch: Character, vict: Character) -> None:
     if ch is vict:
         return
 
-    if char_get_fighting(g, ch) is not None:  # they carry on with whoever they were already fighting
+    if ch.fighting is not None:  # they carry on with whoever they were already fighting
         return
 
     g.combat_list.add(ch.id, ch)
 
-    char_set_fighting(ch, vict)
+    ch.fighting = vict
 
     # (sitting and sleeping stay as they are: the C++ sets each to itself)
 
@@ -361,7 +311,7 @@ def group_bonus(g: GameWorld, ch: Character, type_: int) -> int:
                     return bonus
             return 0
         return 0
-    master = char_get_master(g, ch)
+    master = ch.master
     if master is not None:
         if not has_flag(master, AffFlag.GROUP):
             return 0
@@ -391,8 +341,8 @@ def death_cry(g: GameWorld, ch: Character) -> None:
 def remove_limb(g: GameWorld, vict: Character, num: int) -> None:
     """A body part of vict's (0 head, 1-4 arms and legs, 5 and 6 tails) left lying in their room."""
     BodyPart = create_obj(g)
-    obj_set_item_number(BodyPart, None)
-    obj_set_in_room(BodyPart, None)
+    BodyPart.item_number = None
+    BodyPart.in_room = None
     match num:
         case 0:
             part = str_format("@C{}@w's bloody head@n", char_get_name(vict))
@@ -423,23 +373,23 @@ def remove_limb(g: GameWorld, vict: Character, num: int) -> None:
         case _:
             part = str_format("@w{} body part@n", char_true_race_name(vict))
             buf = "body part"
-    obj_set_name(BodyPart, buf)
+    BodyPart.name = buf
     buf2 = str_format("@wA {} is lying here@n", part) if num > 0 else str_format("{}@w is lying here@n", part)
-    obj_set_description(BodyPart, buf2)
-    obj_set_short_description(BodyPart, part)
-    obj_set_type_flag(BodyPart, ITEM_OTHER)
+    BodyPart.description = buf2
+    BodyPart.short_description = part
+    BodyPart.type_flag = ITEM_OTHER
     set_flag(BodyPart, WearFlag.TAKE, True)
     set_flag(BodyPart, ExtraFlag.UNIQUE_SAVE, True)
-    obj_set_value(BodyPart, 0, 0)
-    obj_set_value(BodyPart, 1, 0)
-    obj_set_value(BodyPart, 2, 0)
-    obj_set_value(BodyPart, 3, 0)
-    obj_set_value(BodyPart, 4, 1)
-    obj_set_value(BodyPart, 5, 1)
-    obj_set_weight(BodyPart, rand_number(g, 4, 10))
-    obj_set_cost_per_day(BodyPart, 0)
+    BodyPart.value[(0)] = 0
+    BodyPart.value[(1)] = 0
+    BodyPart.value[(2)] = 0
+    BodyPart.value[(3)] = 0
+    BodyPart.value[(4)] = 1
+    BodyPart.value[(5)] = 1
+    BodyPart.weight = rand_number(g, 4, 10)
+    BodyPart.cost_per_day = 0
     add_unique_id(g, BodyPart)
-    obj_to_room(g, BodyPart, char_get_in_room(vict))
+    obj_to_room(g, BodyPart, vict.in_room)
 
 
 def _do(name: str, g: GameWorld, ch: Character, argument: str) -> None:
@@ -454,7 +404,7 @@ _LIMB_NAMES = ("right arm", "left arm", "right leg", "left leg")
 
 def mutant_limb_regen(g: GameWorld, ch: Character) -> None:
     for i, name in enumerate(_LIMB_NAMES):
-        if 0 < char_get_limb_condition(ch, i) < 50:
+        if 0 < ch.limb_condition[i] < 50:
             act(
                 g,
                 str_format("The bones in your {} have mended them selves.", name),
@@ -473,8 +423,8 @@ def mutant_limb_regen(g: GameWorld, ch: Character) -> None:
                 None,
                 act_target(act_to.room),
             )
-            char_set_limb_condition(ch, i, 100)
-        elif char_get_limb_condition(ch, i) <= 0:
+            ch.limb_condition[i] = 100
+        elif ch.limb_condition[i] <= 0:
             # quirk: every limb regrows as the right arm
             act(
                 g,
@@ -494,7 +444,7 @@ def mutant_limb_regen(g: GameWorld, ch: Character) -> None:
                 None,
                 act_target(act_to.room),
             )
-            char_set_limb_condition(ch, i, 100)
+            ch.limb_condition[i] = 100
 
 
 def _pick_n_throw(g: GameWorld, ch: Character, buf: str) -> bool:
@@ -693,7 +643,7 @@ def _mob_attack(g: GameWorld, ch: Character, buf: str) -> None:
                 else:
                     _do("do_kaioken", g, ch, "5")
             elif power <= 5:
-                if char_get_equipment(ch, WEAR_WIELD1) is not None:
+                if ch.equipment[WEAR_WIELD1] is not None:
                     _do("do_attack", g, ch, buf)
                 elif rand_number(g, 1, 5) == 5:
                     _do("do_kick", g, ch, buf)
@@ -702,7 +652,7 @@ def _mob_attack(g: GameWorld, ch: Character, buf: str) -> None:
                 else:
                     _do("do_punch", g, ch, buf)
             elif power <= 8:
-                if char_get_equipment(ch, WEAR_WIELD1) is not None:
+                if ch.equipment[WEAR_WIELD1] is not None:
                     _do("do_attack", g, ch, buf)
                 elif rand_number(g, 1, 5) == 5:
                     _do("do_punch", g, ch, buf)
@@ -811,7 +761,7 @@ def _cleanup_arena_watch(g: GameWorld, ch: Character) -> None:
 
         watcher = nn(d.character)
         if has_flag(watcher, PrefFlag.ARENAWATCH):
-            if watcher.arenawatch == char_get_idnum(ch):
+            if watcher.arenawatch == ch.idnum:
                 set_flag(watcher, PrefFlag.ARENAWATCH, False)
                 watcher.arenawatch = -1
 
@@ -966,7 +916,7 @@ def _powerup_round(g: GameWorld, ch: Character) -> None:
     gmaxhit = getEffMaxPL(g, ch)
     gki = getCurKI(g, ch)
     gmaxki = getMaxKI(g, ch)
-    ki_pref = char_get_preference(ch) == PREFERENCE_KI
+    ki_pref = ch.preference == PREFERENCE_KI
 
     if ghit >= gmaxhit and gki >= gmaxki // 20 and not ki_pref:
         if gki >= gmaxki * 0.5:
@@ -1042,7 +992,7 @@ def _charge_round(g: GameWorld, ch: Character) -> None:
     perc = _charge_perc(ch)
     if ch.race is Race.MUTANT and perc in (10, 5, 2):
         perc -= 1
-    if perc > 1 and char_get_preference(ch) == PREFERENCE_H2H:
+    if perc > 1 and ch.preference == PREFERENCE_H2H:
         perc = int(perc * 0.5)
     if getCurKI(g, ch) <= 0:
         send_to_char(g, ch, "You can not charge anymore, you have charged all your energy!\r\n")
@@ -1140,7 +1090,7 @@ def _flee_from_flier(g: GameWorld, ch: Character, message: str) -> bool:
 def _mob_defense(g: GameWorld, ch: Character) -> bool:
     """Mobile Defense System: what a fighting mob does with its round. False when it attacked, and its round goes on;
     True when the round is over (the C++'s continue)."""
-    foe = nn(char_get_fighting(g, ch))
+    foe = nn(ch.fighting)
     if (
         has_flag(foe, AffFlag.FLYING)
         and not has_flag(ch, AffFlag.FLYING)
@@ -1172,11 +1122,7 @@ def _mob_defense(g: GameWorld, ch: Character) -> bool:
     if ch.position == POS_RESTING and sec_roll_check(g, ch):
         _do("do_stand", g, ch, "")
         return True
-    if (
-        char_is_affected(ch, AffFlag.PARA)
-        and char_is_npc(ch)
-        and char_get_aff_abils_intel(ch) + 10 < rand_number(g, 1, 60)
-    ):
+    if char_is_affected(ch, AffFlag.PARA) and char_is_npc(ch) and ch.aff_abils.intel + 10 < rand_number(g, 1, 60):
         act(g, "@yYou fail to overcome your paralysis!@n", True, ch, None, None, act_target(act_to.actor))
         act(g, "@Y$n @ystruggles with $s paralysis!@n", True, ch, None, None, act_target(act_to.room))
         return True
@@ -1185,7 +1131,7 @@ def _mob_defense(g: GameWorld, ch: Character) -> bool:
         _do("do_stand", g, ch, "")
         return True
 
-    vict = nn(char_get_fighting(g, ch))
+    vict = nn(ch.fighting)
     buf = str_format("{}", char_get_name(vict))
     if (
         ch.in_room == vict.in_room and not has_flag(ch, MobFlag.DUMMY) and not has_flag(ch, AffFlag.KNOCKED)
@@ -1260,21 +1206,21 @@ def _fight_round(g: GameWorld, ch: Character) -> None:
     if char_is_npc(ch) and char_is_affected(ch, AffFlag.FROZEN):
         return
     if (
-        char_get_grappling(g, ch) is None and char_get_grappled(g, ch) is None and char_get_fighting(g, ch) is None
+        ch.grappling is None and ch.grappled is None and ch.fighting is None
         and not has_flag(ch, PlayerFlag.CHARGE) and not has_flag(ch, PlayerFlag.POWERUP) and ch.charge <= 0
         and not char_is_transformed(ch)
     ):  # fmt: skip
         return
-    foe = char_get_fighting(g, ch)
+    foe = ch.fighting
     if foe is not None and foe.in_room != ch.in_room:
         stop_fighting(g, foe)
         stop_fighting(g, ch)
-    dragged = char_get_drag(g, ch)
-    if char_get_fighting(g, ch) is not None and dragged is not None:
+    dragged = ch.drag
+    if ch.fighting is not None and dragged is not None:
         act(g, "@WYou are forced to stop dragging @C$N@W!@n", True, ch, None, dragged, act_target(act_to.actor))
         act(g, "@C$n@W is forced to stop dragging @c$N@W!@n", True, ch, None, dragged, act_target(act_to.room))
-        char_set_dragged(dragged, None)
-        char_set_drag(ch, None)
+        dragged.dragged = None
+        ch.drag = None
 
     if ch.lifeperc > 0 and ch.health < ch.lifeperc / 100 and getCurLF(g, ch) > 0 and ch.race is not Race.ANDROID:
         if rand_number(g, 1, 15) >= 14:
@@ -1284,10 +1230,10 @@ def _fight_round(g: GameWorld, ch: Character) -> None:
                 or (ch.race is Race.KANASSAN and getCurLF(g, ch) >= getMaxLF(g, ch) * 0.03)
             ):
                 lfcost = int(getMaxLF(g, ch) * 0.05)
-                genome2 = ch.race is Race.MUTANT and (char_get_genome(ch, 0) == 2 or char_get_genome(ch, 1) == 2)
-                if char_get_bonuses(ch, BONUS_DIEHARD) > 0 and not genome2:
+                genome2 = ch.race is Race.MUTANT and (ch.genome[(0)] == 2 or ch.genome[(1)] == 2)
+                if ch.bonuses[BONUS_DIEHARD] > 0 and not genome2:
                     refill = int(getMaxLF(g, ch) * 0.1)
-                elif char_get_bonuses(ch, BONUS_DIEHARD) > 0 and genome2:
+                elif ch.bonuses[BONUS_DIEHARD] > 0 and genome2:
                     refill = int(getMaxLF(g, ch) * 0.17)
                 elif genome2:
                     refill = int(getMaxLF(g, ch) * 0.12)
@@ -1307,7 +1253,7 @@ def _fight_round(g: GameWorld, ch: Character) -> None:
 
     if not has_flag(ch, AffFlag.POSITION):
         if roll_balance(g, ch) > axion_dice(g, 0) and rand_number(g, 1, 10) >= 7:
-            vict = char_get_fighting(g, ch)
+            vict = ch.fighting
             if vict is not None:
                 if not has_flag(vict, AffFlag.POSITION):
                     act(
@@ -1363,7 +1309,7 @@ def _fight_round(g: GameWorld, ch: Character) -> None:
         act(g, "@YYou are moved out of your position!@n", True, ch, None, None, act_target(act_to.actor))
         act(g, "@y$n@Y is moved out of $s position!@n", True, ch, None, None, act_target(act_to.room))
         set_flag(ch, AffFlag.POSITION, False)
-    held = char_get_grappling(g, ch)
+    held = ch.grappling
     if held is not None and ch.grap == 2 and rand_number(g, 1, 11) >= 8:
         if getCurST(g, held) >= getMaxST(g, held) // 8:
             act(g, "@WYou choke @C$N@W!@n", True, ch, None, held, act_target(act_to.actor))
@@ -1377,16 +1323,16 @@ def _fight_round(g: GameWorld, ch: Character) -> None:
             set_flag(held, AffFlag.KNOCKED, True)
             held.position = POS_SLEEPING
             held.grap = -1
-            char_set_grappled(held, None)
-            char_set_grappling(ch, None)
+            held.grappled = None
+            ch.grappling = None
             ch.grap = -1
     elif held is not None and ch.grap == 4 and rand_number(g, 1, 12) >= 8:
         act(g, "@WYou crush @C$N@W some more!@n", True, ch, None, held, act_target(act_to.actor))
         act(g, "@C$n@W crushes YOU@W some more!@n", True, ch, None, held, act_target(act_to.vict))
         act(g, "@C$n@W crushes @c$N@W some more!@n", True, ch, None, held, act_target(act_to.notvict))
-        damg = int(char_get_aff_abils_str(ch) * (10 + getEffMaxPL(g, ch) * 0.005))
+        damg = int(ch.aff_abils.str * (10 + getEffMaxPL(g, ch) * 0.005))
         hurt(g, 0, 0, ch, held, None, damg, 0)
-    if char_get_grappled(g, ch) is not None and rand_number(g, 1, 2) == 2:
+    if ch.grappled is not None and rand_number(g, 1, 2) == 2:
         send_to_char(g, ch, "@CTry 'escape' to break free from the hold!@n\r\n")
     if ch.race is Race.HALFBREED and has_flag(ch, PlayerFlag.FURY):
         ch.rage_meter += 1
@@ -1400,24 +1346,20 @@ def _fight_round(g: GameWorld, ch: Character) -> None:
         _transformed_upkeep(g, ch)
 
     if (
-        not char_is_npc(ch) and char_get_wimp_level(g, ch) and getCurPL(g, ch) < char_get_wimp_level(g, ch) and getCurPL(g, ch) > 0
-        and char_get_fighting(g, ch) is not None
+        not char_is_npc(ch) and ch.wimp_level and getCurPL(g, ch) < ch.wimp_level and getCurPL(g, ch) > 0
+        and ch.fighting is not None
     ):  # fmt: skip
         send_to_char(g, ch, "You wimp out, and attempt to flee!\r\n")
         _do("do_flee", g, ch, "")
     if (
         char_is_npc(ch) and getCurPL(g, ch) < getEffMaxPL(g, ch) // 10 and getCurPL(g, ch) > 0
-        and char_get_fighting(g, ch) is not None and not has_flag(ch, MobFlag.SENTINEL)
+        and ch.fighting is not None and not has_flag(ch, MobFlag.SENTINEL)
     ):  # fmt: skip
         if rand_number(g, 1, 30) >= 25 and ch.position > POS_SITTING:
             _do("do_flee", g, ch, "")
-    if (
-        ch.race is Race.MUTANT
-        and (char_get_genome(ch, 0) == 6 or char_get_genome(ch, 1) == 6)
-        and rand_number(g, 1, 200) >= 175
-    ):
+    if ch.race is Race.MUTANT and (ch.genome[(0)] == 6 or ch.genome[(1)] == 6) and rand_number(g, 1, 200) >= 175:
         mutant_limb_regen(g, ch)
-    if not char_is_npc(ch) and has_flag(ch, PlayerFlag.DISGUISED) and char_get_fighting(g, ch) is not None:
+    if not char_is_npc(ch) and has_flag(ch, PlayerFlag.DISGUISED) and ch.fighting is not None:
         if char_get_skill(ch, Skill.DISGUISE) < rand_number(g, 1, 125):
             send_to_char(g, ch, "Your disguise comes off because of your swift movements!\r\n")
             set_flag(ch, PlayerFlag.DISGUISED, False)
@@ -1446,18 +1388,13 @@ def _fight_round(g: GameWorld, ch: Character) -> None:
         and ch.position > POS_STUNNED
         and not char_is_affected(ch, AffFlag.FROZEN)
     ):
-        if char_get_fighting(g, ch) is not None:
+        if ch.fighting is not None:
             _do("do_flee", g, ch, "")
     # Mobile Defense System
-    if (
-        char_is_npc(ch)
-        and char_get_grappled(g, ch) is not None
-        and not has_flag(ch, MobFlag.DUMMY)
-        and rand_number(g, 1, 5) >= 4
-    ):
+    if char_is_npc(ch) and ch.grappled is not None and not has_flag(ch, MobFlag.DUMMY) and rand_number(g, 1, 5) >= 4:
         _do("do_escape", g, ch, "")
         return
-    if char_get_fighting(g, ch) is not None and char_is_npc(ch) and not has_flag(ch, MobFlag.DUMMY):
+    if ch.fighting is not None and char_is_npc(ch) and not has_flag(ch, MobFlag.DUMMY):
         if _mob_defense(g, ch):
             return
     if ch.position <= POS_RESTING and has_flag(ch, PlayerFlag.POWERUP):
@@ -1472,15 +1409,15 @@ def _fight_round(g: GameWorld, ch: Character) -> None:
         send_to_char(g, ch, "You stop charging and release all your pent up energy!\r\n")
         _aura_gone(g, ch)
         _release_charge(g, ch)
-    if has_flag(ch, PlayerFlag.CHARGE) and char_get_bonuses(ch, BONUS_UNFOCUSED) > 0 and rand_number(g, 1, 80) >= 70:
+    if has_flag(ch, PlayerFlag.CHARGE) and ch.bonuses[BONUS_UNFOCUSED] > 0 and rand_number(g, 1, 80) >= 70:
         send_to_char(g, ch, "You lose concentration due to your unfocused mind and release your charged energy!\r\n")
         _aura_gone(g, ch)
         _release_charge(g, ch)
     if ch.charge >= getMaxKI(g, ch) // 2:
         improve_skill(g, ch, Skill.CONCENTRATION, 1)
     if (
-        not has_flag(ch, PlayerFlag.CHARGE) and rand_number(g, 1, 40) >= 38 and char_get_fighting(g, ch) is None
-        and (char_get_preference(ch) != PREFERENCE_KI or ch.charge > getMaxKI(g, ch) * 0.1)
+        not has_flag(ch, PlayerFlag.CHARGE) and rand_number(g, 1, 40) >= 38 and ch.fighting is None
+        and (ch.preference != PREFERENCE_KI or ch.charge > getMaxKI(g, ch) * 0.1)
     ):  # fmt: skip
         if ch.charge >= getMaxKI(g, ch) // 100:
             send_to_char(g, ch, "You lose some of your energy slowly.\r\n")
@@ -1540,9 +1477,9 @@ def _corpse_basics(g: GameWorld, corpse: Object, ch: Character) -> None:
 
     set_flag(corpse, WearFlag.TAKE, True)
     set_flag(corpse, ExtraFlag.NODONATE, True)
-    obj_set_value(corpse, VAL_CONTAINER_CAPACITY, 0)  # You can't store stuff in a corpse
-    obj_set_value(corpse, VAL_CONTAINER_CORPSE, 1)  # corpse identifier
-    obj_set_value(corpse, VAL_CONTAINER_OWNER, ch.pfilepos)  # corpse identifier
+    corpse.value[VAL_CONTAINER_CAPACITY] = 0  # You can't store stuff in a corpse
+    corpse.value[VAL_CONTAINER_CORPSE] = 1  # corpse identifier
+    corpse.value[VAL_CONTAINER_OWNER] = ch.pfilepos  # corpse identifier
     corpse.weight = char_get_pc_weight(g, ch) + ch.carry_weight
     corpse.cost_per_day = 100000
 
@@ -1615,25 +1552,25 @@ _CORPSE_LOOK = ("corpse {}", "The corpse of {} is lying here", "the remains of {
 def _handle_corpse_condition(corpse: Object, ch: Character) -> None:
     """This handles how corpses are viewed. How many limbs they have. If they were disintergrated, blown in half, beat
     to a pulp, etc. - Iovan 3/2/2011"""
-    obj_set_value(corpse, VAL_CORPSE_HEAD, 1)
-    obj_set_value(corpse, VAL_CORPSE_RARM, 1)
-    obj_set_value(corpse, VAL_CORPSE_LARM, 1)
-    obj_set_value(corpse, VAL_CORPSE_RLEG, 1)
-    obj_set_value(corpse, VAL_CORPSE_LLEG, 1)
+    corpse.value[VAL_CORPSE_HEAD] = 1
+    corpse.value[VAL_CORPSE_RARM] = 1
+    corpse.value[VAL_CORPSE_LARM] = 1
+    corpse.value[VAL_CORPSE_RLEG] = 1
+    corpse.value[VAL_CORPSE_LLEG] = 1
 
     name, description, short = _CORPSE_LOOKS.get(ch.death_type, _CORPSE_LOOK)
     corpse.name = str_format(name, char_get_name(ch))
     corpse.description = str_format(description, char_get_name(ch))
     corpse.short_description = str_format(short, char_get_name(ch))
     if ch.death_type == DTYPE_HEAD:
-        obj_set_value(corpse, VAL_CORPSE_HEAD, 0)
+        corpse.value[VAL_CORPSE_HEAD] = 0
 
     if not char_is_npc(ch):  # Let's set the corpse's limbs
         for i, val in enumerate((VAL_CORPSE_RARM, VAL_CORPSE_LARM, VAL_CORPSE_RLEG, VAL_CORPSE_LLEG)):
-            if char_get_limb_condition(ch, i) <= 0:
-                obj_set_value(corpse, val, 0)
-            elif char_get_limb_condition(ch, i) < 50:
-                obj_set_value(corpse, val, 2)
+            if ch.limb_condition[i] <= 0:
+                corpse.value[val] = 0
+            elif ch.limb_condition[i] < 50:
+                corpse.value[val] = 2
 
 
 def _make_corpse(g: GameWorld, ch: Character, tch: Character | None) -> None:
@@ -1656,9 +1593,9 @@ def _make_corpse(g: GameWorld, ch: Character, tch: Character | None) -> None:
                 meat = nn(read_object(g, obj_vnum(1612)))
                 obj_to_char(g, meat, ch)
                 meat.short_description = str_format("@RRaw {}@R Steak@n", char_get_name(ch))
-                meat.name = str_format("Raw {} Steak", char_get_alias(ch))
+                meat.name = str_format("Raw {} Steak", ch.name)
                 meat.description = str_format("@wA @Rraw {}@R steak@w is lying here@n", char_get_name(ch))
-                obj_set_value(meat, 7, 14)
+                meat.value[(7)] = 14
 
     _corpse_basics(g, corpse, ch)
     if char_is_npc(ch):
@@ -1682,9 +1619,9 @@ def _make_corpse(g: GameWorld, ch: Character, tch: Character | None) -> None:
 
         # transfer character's equipment to the corpse
         for i in range(NUM_WEARS):
-            if char_get_equipment(ch, i) is not None:
-                remove_otrigger(g, nn(char_get_equipment(ch, i)), ch)
-                if char_get_equipment(ch, i) is not None:  # its script can purge it
+            if ch.equipment[i] is not None:
+                remove_otrigger(g, nn(ch.equipment[i]), ch)
+                if ch.equipment[i] is not None:  # its script can purge it
                     obj_to_obj(g, nn(unequip_char(g, ch, i)), corpse)
     # transfer gold
     if ch.gold > 0 and not has_flag(ch, MobFlag.HUSK):
@@ -1707,47 +1644,47 @@ def _loadmap(g: GameWorld, ch: Character) -> None:
 
 def _final_combat_resolve(g: GameWorld, ch: Character) -> None:
     """Let's clean up necessary things after "death" """
-    chair = char_get_sits(g, ch)
+    chair = ch.sits
     if chair is not None:
-        char_set_sits(ch, None)
-        obj_set_sitting(chair, None)
+        ch.sits = None
+        chair.sitting = None
     if not char_is_npc(ch) and ch.clones > 0:
         for clone in each_char(g):
-            if char_is_npc(clone) and char_get_mob_vnum(g, clone) == mob_vnum(25) and char_get_original(g, clone) is ch:
+            if char_is_npc(clone) and char_get_mob_vnum(g, clone) == mob_vnum(25) and clone.original is ch:
                 handle_multi_merge(g, clone)
     if char_get_carrying(g, ch) is not None:
         carry_drop(g, ch, 2)
     carrier = char_get_carried_by(g, ch)
     if carrier is not None:
         carry_drop(g, carrier, 2)
-    if (other := char_get_drag(g, ch)) is not None:
-        char_set_dragged(other, None)
-        char_set_drag(ch, None)
-    if (other := char_get_dragged(g, ch)) is not None:
-        char_set_drag(other, None)
-        char_set_dragged(ch, None)
-    if (other := char_get_grappling(g, ch)) is not None:
+    if (other := ch.drag) is not None:
+        other.dragged = None
+        ch.drag = None
+    if (other := ch.dragged) is not None:
+        other.drag = None
+        ch.dragged = None
+    if (other := ch.grappling) is not None:
         other.grap = -1
-        char_set_grappled(other, None)
-        char_set_grappling(ch, None)
+        other.grappled = None
+        ch.grappling = None
         ch.grap = -1
-    if (other := char_get_grappled(g, ch)) is not None:
+    if (other := ch.grappled) is not None:
         other.grap = -1
-        char_set_grappling(other, None)
-        char_set_grappled(ch, None)
+        other.grappling = None
+        ch.grappled = None
         ch.grap = -1
-    if (other := char_get_blocked(g, ch)) is not None:
-        char_set_blocks(other, None)
-        char_set_blocked(ch, None)
-    if (other := char_get_blocks(g, ch)) is not None:
-        char_set_blocked(other, None)
-        char_set_blocks(ch, None)
-    if (other := char_get_absorbing(g, ch)) is not None:
-        char_set_absorbby(other, None)
-        char_set_absorbing(ch, None)
-    if (other := char_get_absorbby(g, ch)) is not None:
-        char_set_absorbing(other, None)
-        char_set_absorbby(ch, None)
+    if (other := ch.blocked) is not None:
+        other.blocks = None
+        ch.blocked = None
+    if (other := ch.blocks) is not None:
+        other.blocked = None
+        ch.blocks = None
+    if (other := ch.absorbing) is not None:
+        other.absorbby = None
+        ch.absorbing = None
+    if (other := ch.absorbby) is not None:
+        other.absorbing = None
+        ch.absorbby = None
 
 
 # What death does to a player, by where they die
@@ -1784,28 +1721,23 @@ def _kill_rewards(g: GameWorld, ch: Character, killer: Character) -> None:
         )
     if (killer.race is Race.SAIYAN and rand_number(g, 1, 2) == 2) or killer.race is not Race.SAIYAN:
         if rand_number(g, 1, 6) >= 5 and (
-            level_exp(killer, char_get_level(killer) + 1) - char_get_exp(killer) > 0 or char_get_level(killer) == 100
+            level_exp(killer, char_get_level(killer) + 1) - killer.exp > 0 or char_get_level(killer) == 100
         ):
-            psreward = int(char_get_aff_abils_wis(killer) * 0.35)
+            psreward = int(killer.aff_abils.wis * 0.35)
             if char_get_level(killer) > char_get_level(ch) + 5:
                 psreward = int(psreward * 0.2)
             elif char_get_level(killer) > char_get_level(ch) + 2:
                 psreward = int(psreward * 0.5)
             if killer.race is Race.HUMAN or (
-                killer.race is Race.BIO and (char_get_genome(killer, 0) == 1 or char_get_genome(killer, 1) == 1)
+                killer.race is Race.BIO and (killer.genome[(0)] == 1 or killer.genome[(1)] == 1)
             ):
                 psreward = int(psreward * 1.25)
             if killer.race is Race.HALFBREED:
                 psreward = int(psreward * 0.6)
-            if (
-                char_is_npc(ch)
-                and has_flag(ch, MobFlag.HUSK)
-                and char_get_practice_points(g, killer) > 50
-                and ch.race is Race.BIO
-            ):
+            if char_is_npc(ch) and has_flag(ch, MobFlag.HUSK) and killer.practice_points > 50 and ch.race is Race.BIO:
                 send_to_char(g, killer, "@D[@G+0 @BPS @cCapped at 50 for Absorb@D]@n\r\n")
             else:
-                char_set_practice_points(g, killer, char_get_practice_points(g, killer) + psreward)
+                killer.practice_points = killer.practice_points + psreward
                 send_to_char(g, killer, "@D[@G+{:d} @BPS@D]@n\r\n", psreward)
     if killer.race is Race.ANDROID and not char_is_npc(killer) and not has_flag(killer, PlayerFlag.ABSORB):
         table = _UPGRADES_REPAIR if has_flag(killer, PlayerFlag.REPAIR) else _UPGRADES
@@ -1822,11 +1754,11 @@ def _kill_rewards(g: GameWorld, ch: Character, killer: Character) -> None:
 
 
 def raw_kill(g: GameWorld, ch: Character, killer: Character | None) -> None:
-    if char_get_fighting(g, ch) is not None:
+    if ch.fighting is not None:
         stop_fighting(g, ch)
 
-    while char_affects(ch):
-        affect_remove(g, ch, char_affects(ch)[0])
+    while ch.affected:
+        affect_remove(g, ch, ch.affected[0])
 
     # To make ordinary commands work in scripts.  welcor
     if ch.position not in (POS_SITTING, POS_SLEEPING, POS_RESTING):
@@ -1870,11 +1802,11 @@ def raw_kill(g: GameWorld, ch: Character, killer: Character | None) -> None:
             else:
                 set_flag(ch, PlayerFlag.ABSORBED, False)
         _final_combat_resolve(g, ch)
-        if char_get_fighting(g, ch) is not None:
+        if ch.fighting is not None:
             stop_fighting(g, ch)
 
         for k in each_fighting(g):
-            if char_get_fighting(g, k) is ch:
+            if k.fighting is ch:
                 stop_fighting(g, k)
 
         android_lose = True
@@ -1890,7 +1822,7 @@ def raw_kill(g: GameWorld, ch: Character, killer: Character | None) -> None:
             ghostify(g, ch)
             purge_homing(g, ch)
             if char_get_level(ch) > 0 and has_group(g, ch):
-                if char_get_master(g, ch) is not None:
+                if ch.master is not None:
                     group_bonus(g, ch, 1)
                 else:
                     group_bonus(g, ch, 0)
@@ -1939,12 +1871,7 @@ def die(g: GameWorld, ch: Character, killer: Character | None) -> None:
     # First there are a few mechanics which can prevent death. They are checked first.
 
     # Saiyan Zenkai mechanic: if at 75% lifeforce or higher, 25% chance of triggering Zenkai.
-    if (
-        ch.race is Race.SAIYAN
-        and not has_flag(ch, AffFlag.SPIRIT)
-        and getCurLFPercent(ch) >= 0.75
-        and rand_number(g, 1, 4) == 4
-    ):
+    if ch.race is Race.SAIYAN and not has_flag(ch, AffFlag.SPIRIT) and ch.life >= 0.75 and rand_number(g, 1, 4) == 4:
         set_flag(ch, PlayerFlag.GOOP, True)
         ch.gooptime = 0
         decCurLFPercent(g, ch, 0.5, 0)
@@ -1989,7 +1916,7 @@ def die(g: GameWorld, ch: Character, killer: Character | None) -> None:
             char_set_conditions(g, ch, HUNGER, 48)
         if char_get_conditions(g, ch, THIRST) >= 0:
             char_set_conditions(g, ch, THIRST, 48)
-        if char_get_fighting(g, ch) is not None:
+        if ch.fighting is not None:
             stop_fighting(g, ch)
         ch.position = POS_SITTING
         teleport_to(g, ch, sensei_start_room(ch.sensei))
@@ -2059,7 +1986,7 @@ def die(g: GameWorld, ch: Character, killer: Character | None) -> None:
 def _perform_group_gain(g: GameWorld, ch: Character, base: int, victim: Character) -> None:
     if char_in_arena(g, ch):
         return
-    leader = char_get_master(g, ch) or ch
+    leader = ch.master or ch
 
     share = min(2000000, base * char_get_level(ch))
     if not char_is_npc(ch):
@@ -2082,25 +2009,25 @@ def _perform_group_gain(g: GameWorld, ch: Character, base: int, victim: Characte
             share = int(share * 0.65)
         elif mine >= theirs:
             share = int(share * 0.7)
-    if victim.lasthit != 0 and victim.lasthit != char_get_idnum(ch):
+    if victim.lasthit != 0 and victim.lasthit != ch.idnum:
         checkit = False
         for fol in char_followers(g, ch):
-            if has_flag(fol, AffFlag.GROUP) and victim.lasthit == char_get_idnum(fol):
+            if has_flag(fol, AffFlag.GROUP) and victim.lasthit == fol.idnum:
                 checkit = True
-        master = char_get_master(g, ch)
-        if not checkit and master is not None and char_get_idnum(master) == victim.lasthit:
+        master = ch.master
+        if not checkit and master is not None and master.idnum == victim.lasthit:
             checkit = True
         if not checkit and master is not None:
             for foll in char_followers(g, master):
                 if foll is not ch:
-                    if has_flag(foll, AffFlag.GROUP) and victim.lasthit == char_get_idnum(foll):
+                    if has_flag(foll, AffFlag.GROUP) and victim.lasthit == foll.idnum:
                         checkit = True
         if not checkit:
             send_to_char(g, ch, "@RYou didn't do most of the work for this kill.@n\r\n")
             share = 1
     if char_is_npc(victim) and has_flag(victim, MobFlag.HUSK):
         share = share // 10
-    if char_get_bonuses(ch, BONUS_PRODIGY) > 0:
+    if ch.bonuses[BONUS_PRODIGY] > 0:
         share = int(share + share * 0.25)
     if ch.race is Race.SAIYAN:
         share = int(share + share * 0.50)
@@ -2108,9 +2035,9 @@ def _perform_group_gain(g: GameWorld, ch: Character, base: int, victim: Characte
         share = int(share + share * 0.40)
     if ch.race is Race.ICER:
         share = int(share - share * 0.20)
-    if char_get_bonuses(ch, BONUS_LOYAL) > 0 and char_get_master(g, ch) is not None:
+    if ch.bonuses[BONUS_LOYAL] > 0 and ch.master is not None:
         share = int(share + share * 0.2)
-    if char_get_master(g, ch) is not None and char_get_master(g, ch) is not ch:
+    if ch.master is not None and ch.master is not ch:
         share = int(share + share * 0.15)
     if has_flag(victim, MobFlag.KNOWKAIO):
         share = int(share + share * 0.25)
@@ -2122,7 +2049,7 @@ def _perform_group_gain(g: GameWorld, ch: Character, base: int, victim: Characte
     bonus = group_bonus(g, ch, 2)
     if bonus == 2:
         send_to_char(g, ch, "You receive a bonus from your group's leader! @D[@G+2 PS!@D]@n\r\n")
-        char_set_practice_points(g, ch, char_get_practice_points(g, ch) + 2)
+        ch.practice_points = ch.practice_points + 2
     elif group_bonus(g, ch, 2) == 3:
         send_to_char(g, ch, "You receive a bonus from your group's leader! @D[@G+5{} Exp!@D]@n\r\n", "%")
         share = int(share + share * 0.05)
@@ -2174,7 +2101,7 @@ def _perform_group_gain(g: GameWorld, ch: Character, base: int, victim: Characte
 
 
 def group_gain(g: GameWorld, ch: Character, victim: Character) -> None:
-    k = char_get_master(g, ch) or ch
+    k = ch.master or ch
 
     if has_flag(k, AffFlag.GROUP) and k.in_room == ch.in_room:
         tot_levels = char_get_level(k)
@@ -2194,7 +2121,7 @@ def group_gain(g: GameWorld, ch: Character, victim: Character) -> None:
         return
 
     # round up to the next highest tot_members
-    tot_gain = char_get_exp(victim) + tot_members - 1
+    tot_gain = victim.exp + tot_members - 1
 
     # prevent illegal xp creation when killing players
     if not char_is_npc(victim):
@@ -2218,11 +2145,11 @@ def group_gain(g: GameWorld, ch: Character, victim: Character) -> None:
 
 def solo_gain(g: GameWorld, ch: Character, victim: Character) -> None:
     if char_is_npc(ch):
-        original = char_get_original(g, ch)
+        original = ch.original
         if original is not None:
             ch = original
 
-    exp = min(2000000, char_get_exp(victim))
+    exp = min(2000000, victim.exp)
 
     # Calculate level-difference penalty
     if not char_is_npc(ch):
@@ -2241,12 +2168,12 @@ def solo_gain(g: GameWorld, ch: Character, victim: Character) -> None:
             exp = int(exp * 0.25)
         elif mine * 0.5 >= theirs:
             exp = int(exp * 0.5)
-    if victim.lasthit != 0 and victim.lasthit != char_get_idnum(ch):
+    if victim.lasthit != 0 and victim.lasthit != ch.idnum:
         send_to_char(g, ch, "@RYou didn't do most of the work for this victory.@n\r\n")
         exp = 1
     if char_is_npc(victim) and has_flag(victim, MobFlag.HUSK):
         exp = exp // 10
-    if char_get_bonuses(ch, BONUS_PRODIGY) > 0:
+    if ch.bonuses[BONUS_PRODIGY] > 0:
         exp = int(exp + exp * 0.25)
     if ch.race is Race.SAIYAN:
         exp = int(exp + exp * 0.50)

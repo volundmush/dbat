@@ -46,21 +46,6 @@ from dbat.consts import (
 )
 from dbat.db.boards import board_respond, board_vnum_of, write_board_message
 from dbat.entities import Character, Object
-from dbat.entities.accessors import (
-    char_get_bonuses,
-    char_get_desc,
-    char_get_last_tell,
-    char_get_master,
-    char_get_rp,
-    char_get_spam,
-    char_get_voice,
-    char_set_freeze_level,
-    char_set_last_tell,
-    char_set_rp,
-    char_set_spam,
-    char_set_voice,
-    obj_get_action_description,
-)
 from dbat.entities.character_utils import (
     char_can_see,
     char_can_see_obj,
@@ -162,7 +147,7 @@ def do_voice(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     text = skip_spaces(argument)
     if char_is_npc(ch):
         return
-    if char_get_bonuses(ch, BONUS_MUTE) > 0:
+    if ch.bonuses[BONUS_MUTE] > 0:
         send_to_char(g, ch, "You're mute. You don't need to describe your voice.\r\n")
         return
     if not text:
@@ -174,19 +159,19 @@ def do_voice(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     if "@" in text:
         send_to_char(g, ch, "You can not use colorcode in voice descriptions.\r\n")
         return
-    changing = bool(char_get_voice(ch))
-    if changing and char_get_rp(ch) < 1:
+    changing = bool(ch.voice)
+    if changing and ch.rp < 1:
         send_to_char(
             g, ch, "Your voice has already been set. You will need at least 1 RPP to be able to change it.\r\n"
         )
         return
     send_to_char(g, ch, "Your voice has now been set to: {}\r\n", text)
-    char_set_voice(ch, text)
+    ch.voice = text
     if not changing:
         return
-    char_set_rp(ch, char_get_rp(ch) - 1)
+    ch.rp = ch.rp - 1
     assert ch.desc is not None
-    ch.desc.acct.rpp = char_get_rp(ch)
+    ch.desc.acct.rpp = ch.rp
     save_account(ch.desc)
     send_to_char(g, ch, "@D(@cRPP@W: @w-1@D)@n\n\n")
 
@@ -266,7 +251,7 @@ def do_say(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
     from dbat.entities.mob_talk import mob_talk
 
     text = [skip_spaces(argument)]
-    if char_get_bonuses(ch, BONUS_MUTE) > 0:
+    if ch.bonuses[BONUS_MUTE] > 0:
         if ch.in_room is not None and ch.in_room > room_vnum(160):
             send_to_char(g, ch, "You are mute and unable to talk though.\r\n")
             return
@@ -339,7 +324,7 @@ def do_gsay(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
     if not argument:
         send_to_char(g, ch, "Yes, but WHAT do you want to group-say?\r\n")
         return
-    master = char_get_master(g, ch)
+    master = ch.master
     leader = master if master is not None else ch
     said = [argument]
     as_act = str_format("$n@W tells the group @W'@G{}@W'@n\r\n", said[0])
@@ -386,7 +371,7 @@ def _perform_tell(g: GameWorld, ch: Character, vict: Character, arg: str) -> Non
         add_history(g, ch, told, HIST_TELL)
 
     if not char_is_npc(vict) and not char_is_npc(ch):
-        char_set_last_tell(g, vict, ch.idnum)
+        vict.last_tell = ch.idnum
 
 
 def _is_tell_ok(g: GameWorld, ch: Character, vict: Character) -> bool:
@@ -479,14 +464,14 @@ def do_reply(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         send_to_char(g, ch, "This is the past, you can't send tells!\r\n")
         return
     text = skip_spaces(argument)
-    if char_get_last_tell(g, ch) == NO_LAST_TELL:
+    if ch.last_tell == NO_LAST_TELL:
         send_to_char(g, ch, "You have nobody to reply to!\r\n")
         return
     if not text:
         send_to_char(g, ch, "What is your reply?\r\n")
         return
     # Found by idnum, so a reply reaches someone who has logged out and back in
-    last = char_get_last_tell(g, ch)
+    last = ch.last_tell
     tch = next((c for c in each_char(g) if not char_is_npc(c) and c.idnum == last), None)
     if tch is None:
         send_to_char(g, ch, "They are no longer playing.\r\n")
@@ -560,7 +545,7 @@ def _handle_whisper(g: GameWorld, buf: list[str], ch: Character, vict: Character
 
 @ported("do_spec_comm")
 def do_spec_comm(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    if char_get_bonuses(ch, BONUS_MUTE) > 0:
+    if ch.bonuses[BONUS_MUTE] > 0:
         send_to_char(g, ch, "You are mute and unable to talk though.\r\n")
         return
     how = next(t for t in _QUIET_TALKS if t.subcmd in (subcmd, -1) or t.subcmd < 0)
@@ -667,13 +652,13 @@ def do_write(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         act(g, "You can't write on $p.", False, ch, paper, None, act_target(act_to.actor))
         return
     # Something on it, display it as that's in input buffer.
-    if obj_get_action_description(paper):
+    if paper.action_description:
         send_to_char(g, ch, "There's something written on it already:\r\n")
-        send_to_char(g, ch, "{}", obj_get_action_description(paper))
+        send_to_char(g, ch, "{}", paper.action_description)
     act(g, "$n begins to jot down a note.", True, ch, None, None, act_target(act_to.room))
     set_flag(paper, ExtraFlag.UNIQUE_SAVE, True)
-    send_editor_help(g, nn(char_get_desc(ch)))
-    string_write(nn(char_get_desc(ch)), text_slot(paper, "action_description"), MAX_NOTE_LENGTH, 0)
+    send_editor_help(g, nn(ch.desc))
+    string_write(nn(ch.desc), text_slot(paper, "action_description"), MAX_NOTE_LENGTH, 0)
 
 
 @ported("do_page")
@@ -812,7 +797,7 @@ def _heard_as(g: GameWorld, ch: Character, who: Character, subcmd: int, text: li
 
 def _count_spam(g: GameWorld, ch: Character) -> None:
     """Three channel lines in a row freeze a mortal, who is told so with everyone else."""
-    if char_get_spam(ch) >= 3 and ch.admlevel < 1:
+    if ch.spam >= 3 and ch.admlevel < 1:
         send_to_imm(g, str_format("SPAMMING: {} has been frozen for spamming!\r\n", char_get_name(ch)))
         send_to_all(
             g,
@@ -822,9 +807,9 @@ def _count_spam(g: GameWorld, ch: Character) -> None:
             ),
         )
         set_flag(ch, PlayerFlag.FROZEN, True)
-        char_set_freeze_level(g, ch, 1)
-    elif char_get_spam(ch) < 3:
-        char_set_spam(ch, char_get_spam(ch) + 1)
+        ch.freeze_level = 1
+    elif ch.spam < 3:
+        ch.spam = ch.spam + 1
 
 
 @ported("do_gen_comm")
@@ -841,7 +826,7 @@ def do_gen_comm(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
     if has_flag(room_of(g, ch.in_room), RoomFlag.SOUNDPROOF):
         send_to_char(g, ch, "The walls seem to absorb your words.\r\n")
         return
-    if subcmd == SCMD_SHOUT and char_get_bonuses(ch, BONUS_MUTE) > 0:
+    if subcmd == SCMD_SHOUT and ch.bonuses[BONUS_MUTE] > 0:
         send_to_char(g, ch, "You are mute and are incapable of speech.\r\n")
         return
 

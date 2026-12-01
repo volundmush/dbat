@@ -209,9 +209,8 @@ _DIR_SHOUTED = ("NORTH", "EAST", "SOUTH", "WEST", "UP", "DOWN", "NORTHWEST", "NO
 
 
 def _exit_keyword(exit_: room_direction_data) -> str:
-    from dbat.entities.accessors import exit_keyword
 
-    return exit_keyword(exit_)
+    return exit_.keyword
 
 
 def _exit_seen_by_immortal(g: GameWorld, ch: Character, exit_: room_direction_data, dir_: str, door: int,

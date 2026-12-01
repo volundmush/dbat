@@ -21,7 +21,6 @@ from dbat.consts import (
 )
 from dbat.db.text.help import save_help
 from dbat.db.world.boot import index_boot
-from dbat.entities.accessors import char_get_alias
 from dbat.entities.character_utils import char_get_name, send_to_imm
 from dbat.net.output import write_to_output
 from dbat.olc.genolc import add_to_save_list, remove_from_save_list
@@ -113,7 +112,7 @@ class help_editor(olc_session):
             g,
             str_format(
                 "@gHedit@D: @w{}@G has just edited and saved, @Y{}@G.@n",
-                char_get_alias(nn(d.character)),
+                nn(d.character).name,
                 self.help.keywords,
             ),
         )

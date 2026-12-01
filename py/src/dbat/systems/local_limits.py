@@ -60,91 +60,10 @@ from dbat.db.text.textfiles import reboot_wizlists
 from dbat.dg.dg_triggers import timer_otrigger
 from dbat.entities import Character, Object
 from dbat.entities.accessors import (
-    char_get_absorbs,
-    char_get_admlevel,
-    char_get_aff_abils_con,
-    char_get_barrier,
-    char_get_bonuses,
-    char_get_carry_weight,
-    char_get_charge,
-    char_get_class_level,
     char_get_conditions,
-    char_get_equipment,
-    char_get_exp,
-    char_get_fighting,
-    char_get_foodr,
-    char_get_genome,
-    char_get_in_room,
-    char_get_inventory,
-    char_get_invis_level,
-    char_get_kaioken,
-    char_get_limb_condition,
     char_get_linker,
-    char_get_load_room,
-    char_get_mindlink,
-    char_get_poisonby,
-    char_get_position,
-    char_get_preference,
-    char_get_real_abils_cha,
-    char_get_real_abils_con,
-    char_get_real_abils_dex,
-    char_get_real_abils_intel,
-    char_get_real_abils_str,
-    char_get_real_abils_wis,
-    char_get_regen,
-    char_get_relax_count,
-    char_get_sits,
-    char_get_sleeptime,
-    char_get_starphase,
-    char_get_suppression,
-    char_get_tail_growth,
-    char_get_timer,
-    char_get_was_in_room,
-    char_set_absorbs,
-    char_set_aggtimer,
-    char_set_barrier,
-    char_set_carry_weight,
-    char_set_charge,
-    char_set_class_level,
     char_set_conditions,
-    char_set_exp,
-    char_set_foodr,
-    char_set_limb_condition,
-    char_set_load_room,
-    char_set_position,
-    char_set_real_abils_cha,
-    char_set_real_abils_con,
-    char_set_real_abils_dex,
-    char_set_real_abils_intel,
-    char_set_real_abils_str,
-    char_set_real_abils_wis,
-    char_set_relax_count,
-    char_set_sits,
-    char_set_sleeptime,
-    char_set_tail_growth,
-    char_set_timer,
-    char_set_was_in_room,
     obj_by_id,
-    obj_get_carried_by,
-    obj_get_contains,
-    obj_get_cost,
-    obj_get_healcharge,
-    obj_get_in_obj,
-    obj_get_in_room,
-    obj_get_lload,
-    obj_get_name,
-    obj_get_short_description,
-    obj_get_sitting,
-    obj_get_timer,
-    obj_get_type_flag,
-    obj_get_value,
-    obj_get_weight,
-    obj_get_worn_by,
-    obj_set_healcharge,
-    obj_set_sitting,
-    obj_set_timer,
-    obj_set_value,
-    obj_set_weight,
 )
 from dbat.entities.character_utils import (
     calcGravCost,
@@ -286,7 +205,7 @@ def timed_dt(g: GameWorld, ch: Character | None) -> None:
 
     if room_get_timed(g, ch.in_room) == 0:
         for vict in room_people(g, ch.in_room):
-            if char_is_npc(vict) or char_get_admlevel(vict) >= ADMLVL_IMMORT:
+            if char_is_npc(vict) or vict.admlevel >= ADMLVL_IMMORT:
                 continue
             if has_flag(vict, PlayerFlag.NOTDEADYET):  # the dead already: extract_char() just sets it
                 continue
@@ -300,7 +219,7 @@ def _mind_read(g: GameWorld, ch: Character, gain: int) -> tuple[int, int]:
     amount read (0 for none)."""
     from dbat.net.messages import act, act_target
 
-    reader = nn(char_get_mindlink(g, ch))
+    reader = nn(ch.mindlink)
     if char_get_level(ch) + 20 < char_get_level(reader) or char_get_level(ch) - 20 > char_get_level(reader):
         send_to_char(g, reader, "The level difference between the two of you is too great to gain from mind read.\r\n")
         return gain, 0
@@ -342,40 +261,40 @@ def gain_exp(g: GameWorld, ch: Character, gain: int) -> None:
 
     if char_is_npc(ch):
         # A kill pays at least 1, which can be more than the mob had.
-        char_set_exp(ch, max(0, char_get_exp(ch) + gain))
+        ch.exp = max(0, ch.exp + gain)
         return
 
     if gain > 0:
         gain = min(g.config_info.play.max_exp_gain, gain)  # put a cap on the max gain per kill
-        obj = char_get_equipment(ch, WEAR_SH)
+        obj = ch.equipment[WEAR_SH]
         if obj is not None and obj_get_vnum(g, obj) == obj_vnum(1127):
             spar = gain
             gain = int(gain + gain * 2.5)
             spar = gain - spar
             send_to_char(g, ch, "@D[@BBooster EXP@W: @G+{}@D]\r\n", add_commas(spar))
         if char_get_level(ch) < 100:
-            if char_get_mindlink(g, ch) is not None and gain > 0 and not char_get_linker(ch):
+            if ch.mindlink is not None and gain > 0 and not char_get_linker(ch):
                 gain, _ = _mind_read(g, ch, gain)
             difff = level_exp(ch, char_get_level(ch) + 1) * 5
             if (
                 char_get_level(ch) <= 90
                 and (
-                    level_exp(ch, char_get_level(ch) + 1) - (char_get_exp(ch) + gain)
+                    level_exp(ch, char_get_level(ch) + 1) - (ch.exp + gain)
                     <= (level_exp(ch, char_get_level(ch) + 1) - difff)
                 )
-            ) or (char_get_level(ch) >= 91 and level_exp(ch, char_get_level(ch) + 1) - char_get_exp(ch) <= -1):
+            ) or (char_get_level(ch) >= 91 and level_exp(ch, char_get_level(ch) + 1) - ch.exp <= -1):
                 send_to_char(g, ch, "@WYou -@RNEED@W- to @ylevel@W you can't hold any more experience.@n\r\n")
             else:
-                char_set_exp(ch, char_get_exp(ch) + gain)
-        if char_get_level(ch) < 100 and char_get_exp(ch) >= level_exp(ch, char_get_level(ch) + 1):
+                ch.exp = ch.exp + gain
+        if char_get_level(ch) < 100 and ch.exp >= level_exp(ch, char_get_level(ch) + 1):
             send_to_char(g, ch, "@rYou have earned enough experience to gain a @ylevel@r.@n\r\n")
 
-        if char_get_level(ch) == 100 and char_get_admlevel(ch) < 1:
+        if char_get_level(ch) == 100 and ch.admlevel < 1:
             if ch.race is Race.KANASSAN or ch.race is Race.DEMON:
                 diff = int(diff * 1.3)
             if ch.race is Race.ANDROID:
                 diff = int(diff * 1.2)
-            if char_get_mindlink(g, ch) is not None and gain > 0 and not char_get_linker(ch):
+            if ch.mindlink is not None and gain > 0 and not char_get_linker(ch):
                 gain, read = _mind_read(g, ch, gain)
                 diff = int(diff - read * 0.15)
             if rand_number(g, 1, 5) >= 2:
@@ -389,9 +308,9 @@ def gain_exp(g: GameWorld, ch: Character, gain: int) -> None:
                 send_to_char(g, ch, "@D[@G+@Y{} @CKi@D]@n", add_commas(diff))
     elif gain < 0:
         gain = max(-g.config_info.play.max_exp_loss, gain)  # Cap max exp lost per death
-        char_set_exp(ch, char_get_exp(ch) + gain)
-        if char_get_exp(ch) < 0:
-            char_set_exp(ch, 0)
+        ch.exp = ch.exp + gain
+        if ch.exp < 0:
+            ch.exp = 0
 
 
 _HUNGRY = {1: "You are extremely hungry!\r\n", 9: "You are hungry!\r\n", 19: "You could use something to eat.\r\n"}
@@ -438,13 +357,13 @@ def gain_level(g: GameWorld, ch: Character, whichclass: Sensei | None) -> None:
     """ch a level up, if their experience is enough (in their own sensei's line, for None)."""
     if whichclass is None:
         whichclass = ch.sensei
-    if char_get_level(ch) < 100 and char_get_exp(ch) >= level_exp(ch, char_get_level(ch) + 1):
-        char_set_class_level(ch, char_get_class_level(ch) + 1)
+    if char_get_level(ch) < 100 and ch.exp >= level_exp(ch, char_get_level(ch) + 1):
+        ch.level = ch.level + 1
         advance_level(g, ch, whichclass)
-        mudlog(g, LOG_BRF, max(ADMLVL_IMMORT, char_get_invis_level(g, ch)), True, "{} advanced level to level {:d}.",
+        mudlog(g, LOG_BRF, max(ADMLVL_IMMORT, ch.invis_level), True, "{} advanced level to level {:d}.",
                char_get_name(ch), char_get_level(ch))  # fmt: skip
         send_to_char(g, ch, "You rise a level!\r\n")
-        char_set_exp(ch, char_get_exp(ch) - level_exp(ch, char_get_level(ch)))
+        ch.exp = ch.exp - level_exp(ch, char_get_level(ch))
         write_aliases(g, ch)
         save_char(g, ch)
 
@@ -455,21 +374,19 @@ def gain_exp_regardless(g: GameWorld, ch: Character, gain: int) -> None:
     num_levels = 0
 
     gain = int(gain * float(g.config_info.play.exp_multiplier))
-    char_set_exp(ch, char_get_exp(ch) + gain)
-    if char_get_exp(ch) < 0:
-        char_set_exp(ch, 0)
+    ch.exp = ch.exp + gain
+    if ch.exp < 0:
+        ch.exp = 0
 
     if not char_is_npc(ch):
-        while char_get_level(ch) < g.config_info.play.level_cap - 1 and char_get_exp(ch) >= level_exp(
-            ch, char_get_level(ch) + 1
-        ):
-            char_set_class_level(ch, char_get_class_level(ch) + 1)
+        while char_get_level(ch) < g.config_info.play.level_cap - 1 and ch.exp >= level_exp(ch, char_get_level(ch) + 1):
+            ch.level = ch.level + 1
             num_levels += 1
             advance_level(g, ch, ch.sensei)
             is_altered = True
 
         if is_altered:
-            mudlog(g, LOG_BRF, max(ADMLVL_IMMORT, char_get_invis_level(g, ch)), True,
+            mudlog(g, LOG_BRF, max(ADMLVL_IMMORT, ch.invis_level), True,
                    "{} advanced {:d} level{} to level {:d}.", char_get_name(ch), num_levels,
                    "" if num_levels == 1 else "s", char_get_level(ch))  # fmt: skip
             if num_levels == 1:
@@ -502,13 +419,13 @@ def _barrier_shed(g: GameWorld, ch: Character) -> None:
     barrier = char_get_skill(ch, Skill.BARRIER)
     concentrate = char_get_skill(ch, Skill.CONCENTRATION)
     rate = next((r for least, r in _BARRIER_RATES if barrier >= least), 0.3)
-    loss = int(char_get_barrier(ch) * rate)
+    loss = int(ch.barrier * rate)
     recharge = 0
     if concentrate >= chance:
         recharge = _times(loss, 0.5)
-    char_set_barrier(ch, char_get_barrier(ch) - loss)
-    if char_get_barrier(ch) <= 0:
-        char_set_barrier(ch, 0)
+    ch.barrier = ch.barrier - loss
+    if ch.barrier <= 0:
+        ch.barrier = 0
         act(g, "@cYour barrier disappears.@n", True, ch, None, None, act_target(act_to.actor))
         act(g, "@c$n@c's barrier disappears.@n", True, ch, None, None, act_target(act_to.room))
     else:
@@ -528,7 +445,7 @@ _BARRIER_RATES = ((100, 0.01), (95, 0.02), (90, 0.04), (80, 0.08), (70, 0.10), (
 
 def _healthy_check(g: GameWorld, ch: Character) -> None:
     """If they have the Healthy trait then they have a chance to lose each of these"""
-    if not char_get_bonuses(ch, BONUS_HEALTHY) or char_get_position(ch) != POS_SLEEPING:
+    if not ch.bonuses[BONUS_HEALTHY] or ch.position != POS_SLEEPING:
         return
     roll = rand_number(g, 1, 100)
     lucky = roll >= 70
@@ -564,7 +481,7 @@ def _healthy_check(g: GameWorld, ch: Character) -> None:
         change = True
     if has_flag(ch, AffFlag.KNOCKED) and lucky:
         set_flag(ch, AffFlag.KNOCKED, False)
-        char_set_position(ch, POS_SITTING)
+        ch.position = POS_SITTING
         change = True
     if change:
         send_to_char(g, ch, "@CYou feel your body recover from all its ailments!@n\r\n")
@@ -574,7 +491,7 @@ def _wearing_stardust(g: GameWorld, ch: Character) -> bool:
     """quirk: 26 pieces of stardust armour, with only NUM_WEARS - 1 places to wear them: never"""
     count = 0
     for i in range(1, NUM_WEARS):
-        obj = char_get_equipment(ch, i)
+        obj = ch.equipment[i]
         if obj is not None and raw_or_none(obj_get_vnum(g, obj)) in range(1110, 1120):
             count += 1
     return count == 26
@@ -582,20 +499,20 @@ def _wearing_stardust(g: GameWorld, ch: Character) -> bool:
 
 def _in_regen_room(g: GameWorld, ch: Character) -> bool:
     """A regen room, or a badly damaged one for a Destroyer."""
-    where = char_get_in_room(ch)
+    where = ch.in_room
     return has_flag(room_of(g, where), RoomFlag.REGEN) or (
-        char_get_bonuses(ch, BONUS_DESTROYER) > 0 and room_get_dmg(g, where) >= 75
+        ch.bonuses[BONUS_DESTROYER] > 0 and room_get_dmg(g, where) >= 75
     )
 
 
 def _sits_on(g: GameWorld, ch: Character, vnum: int) -> bool:
-    chair = char_get_sits(g, ch)
+    chair = ch.sits
     return chair is not None and obj_get_vnum(g, chair) == obj_vnum(vnum)
 
 
 def _standing_hoshijin_bonus(ch: Character) -> bool:
     """Only a Hoshijin in a star phase gains more standing; everyone else, a quarter."""
-    return ch.race is Race.HOSHIJIN and char_get_starphase(ch) > 0
+    return ch.race is Race.HOSHIJIN and ch.starphase > 0
 
 
 def _weather_and_place(g: GameWorld, ch: Character, gain: int, arlian_mult: int) -> int:
@@ -609,11 +526,11 @@ def _kanassan_hoshijin_tank(g: GameWorld, ch: Character, gain: int) -> int:
     """Kanassans in rain and underwater, Hoshijin in a star phase, and the healing tank gain more."""
     if ch.race is Race.KANASSAN and g.weather_info.sky == SKY_RAINING and char_is_outside(g, ch):
         gain = _plus(gain, gain * 0.1)
-    if ch.race is Race.KANASSAN and room_sunken(g, char_get_in_room(ch)):
+    if ch.race is Race.KANASSAN and room_sunken(g, ch.in_room):
         gain *= 16
-    if ch.race is Race.HOSHIJIN and char_get_starphase(ch) > 0:
+    if ch.race is Race.HOSHIJIN and ch.starphase > 0:
         gain *= 2
-    if has_flag(ch, PlayerFlag.HEALT) and char_get_sits(g, ch) is not None:
+    if has_flag(ch, PlayerFlag.HEALT) and ch.sits is not None:
         gain *= 20
     return gain
 
@@ -633,20 +550,20 @@ def _mana_gain(g: GameWorld, ch: Character) -> int:
                 gain = getMaxKI(g, ch) // 30
             if ch.race is not Race.KONATSU and ch.race is not Race.MUTANT:
                 gain = getMaxKI(g, ch) // 10
-        elif not has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.REGEN):
+        elif not has_flag(room_of(g, ch.in_room), RoomFlag.REGEN):
             if ch.race is Race.KONATSU:
                 gain = getMaxKI(g, ch) // 15
             if ch.race is Race.MUTANT:
                 gain = getMaxKI(g, ch) // 13
             if ch.race is not Race.KONATSU and ch.race is not Race.MUTANT:
                 gain = getMaxKI(g, ch) // 12
-            if has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.BEDROOM):
+            if has_flag(room_of(g, ch.in_room), RoomFlag.BEDROOM):
                 gain = _plus(gain, gain * 0.25)
             if ch.race is Race.ARLIAN:
                 gain = getMaxKI(g, ch) // 40
         # Position calculations
-        pos = char_get_position(ch)
-        sits = char_get_sits(g, ch)
+        pos = ch.position
+        sits = ch.sits
         if pos == POS_STANDING:
             gain = gain + gain // 2 if _standing_hoshijin_bonus(ch) else gain // 4
         elif pos == POS_FIGHTING:
@@ -683,7 +600,7 @@ def _mana_gain(g: GameWorld, ch: Character) -> int:
             else:
                 gain = _plus(gain, gain * 0.5)
 
-    if char_get_in_room(ch) is not None and cook_element(g, char_get_in_room(ch)) == 1:
+    if ch.in_room is not None and cook_element(g, ch.in_room) == 1:
         gain = _plus(gain, gain * 0.2)
     gain = _weather_and_place(g, ch, gain, 4)
     gain = _kanassan_hoshijin_tank(g, ch, gain)
@@ -711,13 +628,13 @@ def _mana_gain(g: GameWorld, ch: Character) -> int:
         gain *= 2
     if has_flag(ch, AffFlag.CURSE):
         gain = gain // 5
-    if char_get_foodr(ch) > 0 and rand_number(g, 1, 2) == 2:
-        char_set_foodr(ch, char_get_foodr(ch) - 1)
+    if ch.foodr > 0 and rand_number(g, 1, 2) == 2:
+        ch.foodr = ch.foodr - 1
     if not char_is_npc(ch) and has_flag(ch, PrefFlag.HINTS) and rand_number(g, 1, 5) == 5:
         hint_system(g, ch, 0)
     if has_flag(ch, AffFlag.POISON):
         gain = gain // 4
-    if cook_element(g, char_get_in_room(ch)) == 1:
+    if cook_element(g, ch.in_room) == 1:
         gain *= 2
     return gain
 
@@ -739,7 +656,7 @@ def _hit_gain(g: GameWorld, ch: Character) -> int:
                 gain = getEffMaxPL(g, ch) // 11
             if ch.race is not Race.HUMAN and ch.race is not Race.NAMEK and ch.race is not Race.MUTANT:
                 gain = getEffMaxPL(g, ch) // 10
-        elif not has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.REGEN):
+        elif not has_flag(room_of(g, ch.in_room), RoomFlag.REGEN):
             if ch.race is Race.HUMAN:
                 gain = getEffMaxPL(g, ch) // 30
             if ch.race is Race.NAMEK:
@@ -750,11 +667,11 @@ def _hit_gain(g: GameWorld, ch: Character) -> int:
                 gain = getEffMaxPL(g, ch) // 40
             if ch.race is not Race.HUMAN and ch.race is not Race.NAMEK and ch.race is not Race.MUTANT:
                 gain = getEffMaxPL(g, ch) // 15
-            if has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.BEDROOM):
+            if has_flag(room_of(g, ch.in_room), RoomFlag.BEDROOM):
                 gain = _plus(gain, gain * 0.25)
         # Position calculations
-        pos = char_get_position(ch)
-        sits = char_get_sits(g, ch)
+        pos = ch.position
+        sits = ch.sits
         absorber = ch.race is Race.ANDROID and has_flag(ch, PlayerFlag.ABSORB)
         if pos == POS_STANDING:
             if not _standing_hoshijin_bonus(ch):
@@ -809,12 +726,12 @@ def _hit_gain(g: GameWorld, ch: Character) -> int:
         set_flag(ch, PlayerFlag.FURY, False)
     if has_flag(ch, AffFlag.POISON):
         gain = gain // 4
-    if cook_element(g, char_get_in_room(ch)) == 1:
+    if cook_element(g, ch.in_room) == 1:
         gain *= 2
     if not char_is_npc(ch) and has_flag(ch, PlayerFlag.ABSORB):
         gain = gain // 8
-    if char_get_regen(ch) > 0:
-        gain = _plus(gain, (gain * 0.01) * char_get_regen(ch))
+    if ch.regen > 0:
+        gain = _plus(gain, (gain * 0.01) * ch.regen)
     return gain
 
 
@@ -831,16 +748,16 @@ def _move_gain(g: GameWorld, ch: Character) -> int:
                 gain = getMaxST(g, ch) // 4
             if ch.race is not Race.MUTANT:
                 gain = getMaxST(g, ch) // 6
-        elif not has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.REGEN):
+        elif not has_flag(room_of(g, ch.in_room), RoomFlag.REGEN):
             if ch.race is Race.MUTANT:
                 gain = getMaxST(g, ch) // 9
             if ch.race is not Race.MUTANT:
                 gain = getMaxST(g, ch) // 8
-            if has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.BEDROOM):
+            if has_flag(room_of(g, ch.in_room), RoomFlag.BEDROOM):
                 gain = _plus(gain, gain * 0.25)
         # Position calculations
-        pos = char_get_position(ch)
-        sits = char_get_sits(g, ch)
+        pos = ch.position
+        sits = ch.sits
         arlian = ch.race is Race.ARLIAN
         if pos == POS_STANDING:
             gain = gain + gain // 2 if _standing_hoshijin_bonus(ch) else gain // 4
@@ -889,39 +806,39 @@ def _move_gain(g: GameWorld, ch: Character) -> int:
     if not calcGravCost(g, ch, 0):
         send_to_char(g, ch, "This gravity is wearing you out!\r\n")
         gain = gain // 4
-    if has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.AURA):
+    if has_flag(room_of(g, ch.in_room), RoomFlag.AURA):
         gain = getMaxST(g, ch) - getCurST(g, ch)
-    if cook_element(g, char_get_in_room(ch)) == 1:
+    if cook_element(g, ch.in_room) == 1:
         gain *= 2
-    if char_get_regen(ch) > 0:
-        gain = _plus(gain, (gain * 0.01) * char_get_regen(ch))
+    if ch.regen > 0:
+        gain = _plus(gain, (gain * 0.01) * ch.regen)
     return gain
 
 
 def _grow_tail(g: GameWorld, ch: Character) -> None:
-    char_set_tail_growth(ch, char_get_tail_growth(ch) + 1)
+    ch.tail_growth = ch.tail_growth + 1
 
 
 def _tail_grown(g: GameWorld, ch: Character) -> None:
-    if char_get_tail_growth(ch) >= 10:
+    if ch.tail_growth >= 10:
         send_to_char(g, ch, "@wYour tail grows back.@n\r\n")
         act(g, "$n@w's tail grows back.@n", True, ch, None, None, act_target(act_to.room))
         char_gain_tail(g, ch, True)
-        char_set_tail_growth(ch, 0)
+        ch.tail_growth = 0
 
 
 def _lose_int_wis(g: GameWorld, ch: Character) -> None:
-    char_set_real_abils_intel(ch, char_get_real_abils_intel(ch) - 1)
-    char_set_real_abils_wis(ch, char_get_real_abils_wis(ch) - 1)
+    ch.real_abils.intel = ch.real_abils.intel - 1
+    ch.real_abils.wis = ch.real_abils.wis - 1
     send_to_char(g, ch, "@RDue to the stress you've lost 1 Intelligence and Wisdom!@n\r\n")
-    if char_get_real_abils_wis(ch) < 4:
-        char_set_real_abils_wis(ch, 4)
-    if char_get_real_abils_intel(ch) < 4:
-        char_set_real_abils_intel(ch, 4)
+    if ch.real_abils.wis < 4:
+        ch.real_abils.wis = 4
+    if ch.real_abils.intel < 4:
+        ch.real_abils.intel = 4
 
 
 def _update_flags(g: GameWorld, ch: Character) -> None:
-    if char_get_bonuses(ch, BONUS_LATE) and char_get_position(ch) == POS_SLEEPING and rand_number(g, 1, 3) == 3:
+    if ch.bonuses[BONUS_LATE] and ch.position == POS_SLEEPING and rand_number(g, 1, 3) == 3:
         if (
             getCurPL(g, ch) >= getEffMaxPL(g, ch)
             and getCurST(g, ch) >= getMaxST(g, ch)
@@ -929,21 +846,21 @@ def _update_flags(g: GameWorld, ch: Character) -> None:
         ):
             send_to_char(g, ch, "You FINALLY wake up.\r\n")
             act(g, "$n wakes up.", True, ch, None, None, act_target(act_to.room))
-            char_set_position(ch, POS_SITTING)
+            ch.position = POS_SITTING
 
-    if has_flag(ch, AffFlag.KNOCKED) and char_get_fighting(g, ch) is None:
+    if has_flag(ch, AffFlag.KNOCKED) and ch.fighting is None:
         cureStatusKnockedOut(g, ch, True)
 
     _barrier_shed(g, ch)
 
     if (
         has_flag(ch, AffFlag.FIRESHIELD)
-        and char_get_fighting(g, ch) is None
+        and ch.fighting is None
         and rand_number(g, 1, 101) > char_get_skill(ch, Skill.FIRESHIELD)
     ):
         send_to_char(g, ch, "Your fireshield disappears.\r\n")
         set_flag(ch, AffFlag.FIRESHIELD, False)
-    if has_flag(ch, AffFlag.ZANZOKEN) and char_get_fighting(g, ch) is None and rand_number(g, 1, 3) == 2:
+    if has_flag(ch, AffFlag.ZANZOKEN) and ch.fighting is None and rand_number(g, 1, 3) == 2:
         send_to_char(g, ch, "You lose concentration and no longer are ready to zanzoken.\r\n")
         set_flag(ch, AffFlag.ZANZOKEN, False)
     if has_flag(ch, AffFlag.ENSNARED) and rand_number(g, 1, 3) == 2:
@@ -952,15 +869,15 @@ def _update_flags(g: GameWorld, ch: Character) -> None:
 
     saiyan_blood = ch.race is Race.SAIYAN or ch.race is Race.HALFBREED
     if saiyan_blood and has_flag(ch, PlayerFlag.TRANS1) and not has_flag(ch, PlayerFlag.FPSSJ):
-        char_set_absorbs(ch, char_get_absorbs(ch) + 1)
-        if char_get_absorbs(ch) >= 300:
+        ch.absorbs = ch.absorbs + 1
+        if ch.absorbs >= 300:
             send_to_char(
                 g,
                 ch,
                 "You have mastered the base Super Saiyan transformation and achieved Full Power Super Saiyan! Super Saiyan First can now be maintained effortlessly.\r\n",
             )
             set_flag(ch, PlayerFlag.FPSSJ, True)
-            char_set_absorbs(ch, 0)
+            ch.absorbs = 0
 
     if (
         not char_is_npc(ch)
@@ -1019,38 +936,38 @@ _SENSEI_ROOMS: tuple[tuple[Callable[[Character], bool], int], ...] = (
 
 def _void_load_room(g: GameWorld, ch: Character) -> None:
     """Where an idler pulled into the void comes back to."""
-    here = nn(char_get_in_room(ch))
+    here = nn(ch.in_room)
     if here in (room_vnum(0), room_vnum(1)):
-        char_set_load_room(g, ch, char_get_load_room(g, ch))
+        ch.load_room = ch.load_room
     if not has_flag(room_of(g, here), RoomFlag.PAST) and (here < room_vnum(19800) or here > room_vnum(19899)):
-        char_set_load_room(g, ch, here)
+        ch.load_room = here
     if has_flag(room_of(g, here), RoomFlag.PAST):
-        char_set_load_room(g, ch, room_vnum(1561))
+        ch.load_room = room_vnum(1561)
     if room_vnum(2002) <= here <= room_vnum(2011):
-        char_set_load_room(g, ch, room_vnum(1960))
+        ch.load_room = room_vnum(1960)
     if here == room_vnum(2069):
-        char_set_load_room(g, ch, room_vnum(2017))
+        ch.load_room = room_vnum(2017)
     if here == room_vnum(2070):
-        char_set_load_room(g, ch, room_vnum(2046))
+        ch.load_room = room_vnum(2046)
     if room_vnum(101) <= here <= room_vnum(139):
         if char_get_level(ch) == 1:
-            char_set_load_room(g, ch, room_vnum(100))
-            char_set_exp(ch, 0)
+            ch.load_room = room_vnum(100)
+            ch.exp = 0
         else:
             for is_sensei, room in _SENSEI_ROOMS:
                 if is_sensei(ch):
-                    char_set_load_room(g, ch, room_vnum(room))
+                    ch.load_room = room_vnum(room)
 
 
 def _check_idling(g: GameWorld, ch: Character) -> None:
     if dball_count(g, ch):
         return
-    char_set_timer(ch, char_get_timer(ch) + 1)
-    if char_get_timer(ch) <= g.config_info.play.idle_void:
+    ch.timer = ch.timer + 1
+    if ch.timer <= g.config_info.play.idle_void:
         return
-    if char_get_was_in_room(ch) is None and char_get_in_room(ch) is not None:
-        char_set_was_in_room(ch, char_get_in_room(ch))
-        fighting = char_get_fighting(g, ch)
+    if ch.was_in_room is None and ch.in_room is not None:
+        ch.was_in_room = ch.in_room
+        fighting = ch.fighting
         if fighting is not None:
             stop_fighting(g, fighting)
             stop_fighting(g, ch)
@@ -1060,8 +977,8 @@ def _check_idling(g: GameWorld, ch: Character) -> None:
         save_char(g, ch)
         char_from_room(g, ch)
         char_to_room(g, ch, room_vnum(1))
-    elif char_get_timer(ch) > g.config_info.play.idle_rent_time:
-        if char_get_in_room(ch) is not None:
+    elif ch.timer > g.config_info.play.idle_rent_time:
+        if ch.in_room is not None:
             char_from_room(g, ch)
             char_to_room(g, ch, room_vnum(3))
         d = ch.desc
@@ -1087,7 +1004,7 @@ def _heal_limb(g: GameWorld, ch: Character) -> None:
     recovered = False
     if has_flag(ch, PlayerFlag.BANDAGED):
         healrate += 10
-    pos = char_get_position(ch)
+    pos = ch.position
     if pos == POS_SITTING:
         healrate += 1
     elif pos == POS_RESTING:
@@ -1097,7 +1014,7 @@ def _heal_limb(g: GameWorld, ch: Character) -> None:
 
     if healrate > 0:
         for i, (name, shown, full) in enumerate(_LIMBS):
-            cond = char_get_limb_condition(ch, i)
+            cond = ch.limb_condition[i]
             if 0 < cond < 50:
                 if cond + healrate >= 50:
                     act(
@@ -1118,33 +1035,33 @@ def _heal_limb(g: GameWorld, ch: Character) -> None:
                         None,
                         act_target(act_to.room),
                     )
-                    char_set_limb_condition(ch, i, cond + healrate)
+                    ch.limb_condition[i] = cond + healrate
                     recovered = True
                 else:
-                    char_set_limb_condition(ch, i, cond + healrate)
+                    ch.limb_condition[i] = cond + healrate
                     send_to_char(g, ch, "Your {} feels a little better @D[@G{:d}{}@D/@g100{}@D]@n.\r\n", name,
-                                 char_get_limb_condition(ch, shown), "%", "%")  # fmt: skip
+                                 ch.limb_condition[shown], "%", "%")  # fmt: skip
             elif cond + healrate < 100:
-                char_set_limb_condition(ch, i, cond + healrate)
+                ch.limb_condition[i] = cond + healrate
                 send_to_char(g, ch, "Your {} feels a little better @D[@G{:d}{}@D/@g100{}@D]@n.\r\n", name,
-                             char_get_limb_condition(ch, i), "%", "%")  # fmt: skip
+                             ch.limb_condition[i], "%", "%")  # fmt: skip
             elif cond < 100 and cond + healrate >= 100:
-                char_set_limb_condition(ch, i, 100)
+                ch.limb_condition[i] = 100
                 send_to_char(g, ch, full)
 
-        if not has_flag(ch, PlayerFlag.BANDAGED) and recovered and axion_dice(g, -10) > char_get_aff_abils_con(ch):
-            char_set_real_abils_str(ch, char_get_real_abils_str(ch) - 1)
-            char_set_real_abils_dex(ch, char_get_real_abils_dex(ch) - 1)
-            char_set_real_abils_cha(ch, char_get_real_abils_cha(ch) - 1)
+        if not has_flag(ch, PlayerFlag.BANDAGED) and recovered and axion_dice(g, -10) > ch.aff_abils.con:
+            ch.real_abils.str = ch.real_abils.str - 1
+            ch.real_abils.dex = ch.real_abils.dex - 1
+            ch.real_abils.cha = ch.real_abils.cha - 1
             send_to_char(g, ch, "@RYou lose 1 Strength, Agility, and Speed!\r\n")
-            if char_get_real_abils_str(ch) < 4:
-                char_set_real_abils_str(ch, 4)
-            if char_get_real_abils_con(ch) < 4:
-                char_set_real_abils_con(ch, 4)
-            if char_get_real_abils_dex(ch) < 4:
-                char_set_real_abils_dex(ch, 4)
-            if char_get_real_abils_cha(ch) < 4:
-                char_set_real_abils_cha(ch, 4)
+            if ch.real_abils.str < 4:
+                ch.real_abils.str = 4
+            if ch.real_abils.con < 4:
+                ch.real_abils.con = 4
+            if ch.real_abils.dex < 4:
+                ch.real_abils.dex = 4
+            if ch.real_abils.cha < 4:
+                ch.real_abils.cha = 4
             save_char(g, ch)
 
     if has_flag(ch, PlayerFlag.BANDAGED) and recovered:
@@ -1160,9 +1077,9 @@ def _has_timer_trigger(obj: Object) -> bool:
 def _update_object(g: GameWorld, obj: Object, use: int) -> None:
     """(handler.cpp) Runs down the timers of obj and what it contains"""
     # dont update objects with a timer trigger
-    if not _has_timer_trigger(obj) and obj_get_timer(obj) > 0:
-        obj_set_timer(obj, obj_get_timer(obj) - use)
-    _update_objects(g, obj_get_contains(obj), use)
+    if not _has_timer_trigger(obj) and obj.timer > 0:
+        obj.timer = obj.timer - use
+    _update_objects(g, obj.contains, use)
 
 
 def _update_objects(g: GameWorld, contents: id_list, use: int) -> None:
@@ -1175,45 +1092,41 @@ def _update_objects(g: GameWorld, contents: id_list, use: int) -> None:
 def _update_char_objects(g: GameWorld, ch: Character) -> None:
     """(handler.cpp) Lights burning down, and the timers of everything ch wears and carries."""
     for i in range(NUM_WEARS):
-        eq = char_get_equipment(ch, i)
+        eq = ch.equipment[i]
         if eq is None:
             continue
-        if (
-            obj_get_type_flag(eq) == ITEM_LIGHT
-            and obj_get_value(eq, VAL_LIGHT_HOURS) > 0
-            and obj_get_value(eq, VAL_LIGHT_TIME) <= 0
-        ):
-            obj_set_value(eq, VAL_LIGHT_HOURS, obj_get_value(eq, VAL_LIGHT_HOURS) - 1)
-            j = obj_get_value(eq, VAL_LIGHT_HOURS)
-            obj_set_value(eq, VAL_LIGHT_TIME, 3)
+        if eq.type_flag == ITEM_LIGHT and eq.value[VAL_LIGHT_HOURS] > 0 and eq.value[VAL_LIGHT_TIME] <= 0:
+            eq.value[VAL_LIGHT_HOURS] = eq.value[VAL_LIGHT_HOURS] - 1
+            j = eq.value[VAL_LIGHT_HOURS]
+            eq.value[VAL_LIGHT_TIME] = 3
             if j == 1:
                 send_to_char(g, ch, "Your light begins to flicker and fade.\r\n")
                 act(g, "$n's light begins to flicker and fade.", False, ch, None, None, act_target(act_to.room))
             elif j == 0:
                 send_to_char(g, ch, "Your light sputters out and dies.\r\n")
                 act(g, "$n's light sputters out and dies.", False, ch, None, None, act_target(act_to.room))
-                room_set_light(g, char_get_in_room(ch), room_get_light(g, char_get_in_room(ch)) - 1)
-        elif obj_get_type_flag(eq) == ITEM_LIGHT and obj_get_value(eq, VAL_LIGHT_HOURS) > 0:
-            obj_set_value(eq, VAL_LIGHT_TIME, obj_get_value(eq, VAL_LIGHT_TIME) - 1)
+                room_set_light(g, ch.in_room, room_get_light(g, ch.in_room) - 1)
+        elif eq.type_flag == ITEM_LIGHT and eq.value[VAL_LIGHT_HOURS] > 0:
+            eq.value[VAL_LIGHT_TIME] = eq.value[VAL_LIGHT_TIME] - 1
         _update_object(g, eq, 2)
-    if char_get_inventory(ch):
-        _update_objects(g, char_get_inventory(ch), 1)
+    if ch.carrying:
+        _update_objects(g, ch.carrying, 1)
 
 
 def _relax(g: GameWorld, i: Character) -> None:
     """A player relaxes in a house, and unrelaxes elsewhere."""
-    if has_flag(room_of(g, char_get_in_room(i)), RoomFlag.HOUSE):
-        char_set_relax_count(i, char_get_relax_count(i) + 1)
-    elif char_get_relax_count(i) >= 464:
-        char_set_relax_count(i, char_get_relax_count(i) - 4)
-    elif char_get_relax_count(i) >= 232:
-        char_set_relax_count(i, char_get_relax_count(i) - 3)
-    elif char_get_relax_count(i) > 0 and rand_number(g, 1, 3) == 3:
-        char_set_relax_count(i, char_get_relax_count(i) - 2)
+    if has_flag(room_of(g, i.in_room), RoomFlag.HOUSE):
+        i.relax_count = i.relax_count + 1
+    elif i.relax_count >= 464:
+        i.relax_count = i.relax_count - 4
+    elif i.relax_count >= 232:
+        i.relax_count = i.relax_count - 3
+    elif i.relax_count > 0 and rand_number(g, 1, 3) == 3:
+        i.relax_count = i.relax_count - 2
     else:
-        char_set_relax_count(i, char_get_relax_count(i) - 1)
-    if char_get_relax_count(i) < 0:
-        char_set_relax_count(i, 0)
+        i.relax_count = i.relax_count - 1
+    if i.relax_count < 0:
+        i.relax_count = 0
 
 
 def _aura_light(g: GameWorld, i: Character) -> None:
@@ -1224,18 +1137,18 @@ def _aura_light(g: GameWorld, i: Character) -> None:
         send_to_char(g, i, "You don't have enough energy to keep the aura active.\r\n")
         act(g, "$n's aura slowly stops shining and fades.\r\n", True, i, None, None, act_target(act_to.room))
         set_flag(i, PlayerFlag.AURALIGHT, False)
-        room_set_light(g, char_get_in_room(i), room_get_light(g, char_get_in_room(i)) - 1)
+        room_set_light(g, i.in_room, room_get_light(g, i.in_room) - 1)
 
 
 def _sleep_and_kaioken(g: GameWorld, i: Character) -> None:
-    x = char_get_kaioken(i) * 5 + 5
-    if char_get_sleeptime(i) > 0 and char_get_position(i) != POS_SLEEPING:
-        char_set_sleeptime(i, char_get_sleeptime(i) - 1)
-    if char_get_sleeptime(i) < 8 and char_get_position(i) == POS_SLEEPING:
-        char_set_sleeptime(i, char_get_sleeptime(i) + rand_number(g, 2, 4))
-        if char_get_sleeptime(i) > 8:
-            char_set_sleeptime(i, 8)
-    if char_get_kaioken(i) > 0:
+    x = i.kaioken * 5 + 5
+    if i.sleeptime > 0 and i.position != POS_SLEEPING:
+        i.sleeptime = i.sleeptime - 1
+    if i.sleeptime < 8 and i.position == POS_SLEEPING:
+        i.sleeptime = i.sleeptime + rand_number(g, 2, 4)
+        if i.sleeptime > 8:
+            i.sleeptime = 8
+    if i.kaioken > 0:
         improve_skill(g, i, Skill.KAIOKEN, -1)
         if char_get_skill(i, Skill.KAIOKEN) < rand_number(g, 1, x) or getCurST(g, i) <= getMaxST(g, i) // 10:
             remove_kaioken(g, i, 2)
@@ -1304,17 +1217,17 @@ def _leave_tank(g: GameWorld, i: Character, chair: Object) -> None:
     act(g, "You step out of the now empty healing tank.", True, i, None, None, act_target(act_to.actor))
     act(g, "@C$n@w steps out of the now empty healing tank.@n", True, i, None, None, act_target(act_to.room))
     set_flag(i, PlayerFlag.HEALT, False)
-    obj_set_sitting(chair, None)
-    char_set_sits(i, None)
+    chair.sitting = None
+    i.sits = None
 
 
 def _feel_better(g: GameWorld, i: Character) -> None:
     """A player not at full vitals, and not poisoned, says how the rest went."""
-    chair = char_get_sits(g, i)
+    chair = i.sits
     if has_flag(i, PlayerFlag.HEALT) and chair is not None:
         send_to_char(g, i, "@wThe healing tank works wonders on your injuries.@n\r\n")
-        obj_set_healcharge(chair, obj_get_healcharge(chair) - rand_number(g, 1, 2))
-        if obj_get_healcharge(chair) == 0:
+        chair.healcharge = chair.healcharge - rand_number(g, 1, 2)
+        if chair.healcharge == 0:
             send_to_char(g, i, "@wThe healing tank is now too low on energy to heal you.\r\n")
             _leave_tank(g, i, chair)
         elif isFullVitals(i):
@@ -1322,22 +1235,22 @@ def _feel_better(g: GameWorld, i: Character) -> None:
             _leave_tank(g, i, chair)
     elif has_flag(i, PlayerFlag.HEALT) and chair is None:
         set_flag(i, PlayerFlag.HEALT, False)
-    elif char_get_position(i) == POS_SLEEPING:
+    elif i.position == POS_SLEEPING:
         send_to_char(g, i, "@wYour sleep does you some good.@n\r\n")
-        if i.race is not Race.ANDROID and char_get_fighting(g, i) is None:
+        if i.race is not Race.ANDROID and i.fighting is None:
             restoreLF(i, False)
-    elif char_get_position(i) == POS_RESTING:
+    elif i.position == POS_RESTING:
         send_to_char(g, i, "@wYou feel relaxed and better.@n\r\n")
         if (
             not isFullLF(i)
             and i.race is not Race.ANDROID
-            and char_get_fighting(g, i) is None
-            and char_get_suppression(i) <= 0
+            and i.fighting is None
+            and i.suppression <= 0
             and getCurPL(g, i) != getEffMaxPL(g, i)
         ):
             incCurLFPercent(g, i, 0.15, True)
             send_to_char(g, i, "@CYou feel more lively.@n\r\n")
-    elif char_get_position(i) == POS_SITTING:
+    elif i.position == POS_SITTING:
         send_to_char(g, i, "@wYou feel rested and better.@n\r\n")
     else:
         send_to_char(g, i, "You feel slightly better.\r\n")
@@ -1348,7 +1261,7 @@ _POISON_COSTS = ((100, 0.01), (80, 0.02), (50, 0.03), (30, 0.04), (20, 0.05))
 
 
 def _poison(g: GameWorld, i: Character) -> None:
-    con = char_get_aff_abils_con(i)
+    con = i.aff_abils.con
     cost = next((c for least, c in _POISON_COSTS if con >= least), 0.06)
     if getCurPL(g, i) - getEffMaxPL(g, i) * cost > 0:
         send_to_char(g, i, "You puke as the poison burns through your blood.\r\n")
@@ -1357,7 +1270,7 @@ def _poison(g: GameWorld, i: Character) -> None:
         return
     send_to_char(g, i, "The poison claims your life!\r\n")
     act(g, "$n pukes up blood and falls down dead!", True, i, None, None, act_target(act_to.room))
-    poisoner = char_get_poisonby(g, i)
+    poisoner = i.poisonby
     if poisoner is not None:
         if has_flag(poisoner, AffFlag.GROUP):
             group_gain(g, poisoner, i)
@@ -1374,7 +1287,7 @@ def _awake_update(g: GameWorld, i: Character) -> None:
     change = not char_is_npc(i) and not isFullVitals(i)
     if has_flag(i, PlayerFlag.AURALIGHT):
         _aura_light(g, i)
-    if i.race is Race.MUTANT and (char_get_genome(i, 0) == 6 or char_get_genome(i, 1) == 6):
+    if i.race is Race.MUTANT and (i.genome[(0)] == 6 or i.genome[(1)] == 6):
         mutant_limb_regen(g, i)
     _sleep_and_kaioken(g, i)
     if has_flag(i, AffFlag.BURNED) and rand_number(g, 1, 5) >= 4:
@@ -1389,33 +1302,29 @@ def _awake_update(g: GameWorld, i: Character) -> None:
         _heal_limb(g, i)
 
     if (
-        room_sect(g, char_get_in_room(i)) == SECT_WATER_NOSWIM
+        room_sect(g, i.in_room) == SECT_WATER_NOSWIM
         and char_get_carried_by(g, i) is None
         and i.race is not Race.KANASSAN
     ):
         _swim(g, i)
-    if (
-        not has_o2(i)
-        and room_sunken(g, char_get_in_room(i))
-        and not has_flag(room_of(g, char_get_in_room(i)), RoomFlag.SPACE)
-    ):
+    if not has_o2(i) and room_sunken(g, i.in_room) and not has_flag(room_of(g, i.in_room), RoomFlag.SPACE):
         _breathe(g, i, False)
-    if not has_o2(i) and has_flag(room_of(g, char_get_in_room(i)), RoomFlag.SPACE):
+    if not has_o2(i) and has_flag(room_of(g, i.in_room), RoomFlag.SPACE):
         _breathe(g, i, True)
-    if (not has_flag(i, AffFlag.FLYING) and room_get_geffect(g, char_get_in_room(i)) == 6
+    if (not has_flag(i, AffFlag.FLYING) and room_get_geffect(g, i.in_room) == 6
             and not has_flag(i, MobFlag.NOKILL) and i.race is not Race.DEMON):  # fmt: skip
         _lava_burns(g, i)
     if change and not has_flag(i, AffFlag.POISON):
         _feel_better(g, i)
     if has_flag(i, AffFlag.POISON):
         _poison(g, i)
-    if char_get_position(i) <= POS_STUNNED:
+    if i.position <= POS_STUNNED:
         update_pos(g, i)
 
 
 def _point_update_characters(g: GameWorld) -> None:
     for i in each_char(g):
-        if not char_is_npc(i) and char_get_in_room(i) is not None:
+        if not char_is_npc(i) and i.in_room is not None:
             _relax(g, i)
         if rand_number(g, 1, 2) == 2:
             gain_condition(g, i, HUNGER, -1)
@@ -1424,22 +1333,22 @@ def _point_update_characters(g: GameWorld) -> None:
         if rand_number(g, 1, 2) == 2:
             gain_condition(g, i, DRUNK, -1)
         if char_is_npc(i):
-            char_set_aggtimer(i, 0)
+            i.aggtimer = 0
 
-        if char_get_position(i) >= POS_STUNNED:
+        if i.position >= POS_STUNNED:
             _awake_update(g, i)
-        elif char_get_position(i) in (POS_INCAP, POS_MORTALLYW):
+        elif i.position in (POS_INCAP, POS_MORTALLYW):
             continue
         max_ki = getMaxKI(g, i)
-        if (float(getCurKI(g, i)) >= max_ki * 0.5 and float(char_get_charge(i)) < max_ki * 0.1
-                and char_get_preference(i) == PREFERENCE_KI and not has_flag(i, PlayerFlag.AURALIGHT)):  # fmt: skip
-            char_set_charge(i, int(max_ki * 0.1))
+        if (float(getCurKI(g, i)) >= max_ki * 0.5 and float(i.charge) < max_ki * 0.1
+                and i.preference == PREFERENCE_KI and not has_flag(i, PlayerFlag.AURALIGHT)):  # fmt: skip
+            i.charge = int(max_ki * 0.1)
         if not char_is_npc(i):
             _update_char_objects(g, i)
-            if char_get_admlevel(i) < g.config_info.play.idle_max_level:
+            if i.admlevel < g.config_info.play.idle_max_level:
                 _check_idling(g, i)
             else:
-                char_set_timer(i, char_get_timer(i) + 1)
+                i.timer = i.timer + 1
 
 
 def _people(g: GameWorld, where: room_vnum) -> id_list:
@@ -1448,7 +1357,7 @@ def _people(g: GameWorld, where: room_vnum) -> id_list:
 
 def _flies(g: GameWorld, j: Object, text: str) -> None:
     """A rotting corpse's message to the first in its room, and the room. A room with nobody hears nothing."""
-    where = obj_get_in_room(j)
+    where = j.in_room
     if where is None or not _people(g, where):
         return
     first = first_char(g, _people(g, where))
@@ -1462,19 +1371,19 @@ _DECAY = {5: "@DFlies start to gather around $p@D.@n", 3: "@DA cloud of flies ha
 
 def _corpse(g: GameWorld, j: Object) -> bool:
     """A corpse rots; True if it's gone, its contents left where it was."""
-    if obj_get_timer(j) > 0:
-        obj_set_timer(j, obj_get_timer(j) - 1)
-    name = obj_get_name(j)
+    if j.timer > 0:
+        j.timer = j.timer - 1
+    name = j.name
     if "android" not in name and "Android" not in name and not has_flag(j, ExtraFlag.BURIED):
-        text = _DECAY.get(obj_get_timer(j))
+        text = _DECAY.get(j.timer)
         if text is not None:
             _flies(g, j, text)
-    if obj_get_timer(j):
+    if j.timer:
         return False
-    carrier = obj_get_carried_by(j)
+    carrier = j.carried_by
     if carrier is not None:
         act(g, "$p decays in your hands.", False, carrier, j, None, act_target(act_to.actor))
-        where = obj_get_in_room(j)
+        where = j.in_room
         if where is not None and _people(g, where):
             first = first_char(g, _people(g, where))
             text = (
@@ -1486,12 +1395,12 @@ def _corpse(g: GameWorld, j: Object) -> bool:
             act(g, text, True, first, j, None, act_target(act_to.actor))
     for jj in obj_contents(g, j):
         obj_from_obj(g, jj)
-        if obj_get_in_obj(j) is not None:
-            obj_to_obj(g, jj, obj_get_in_obj(j))
-        elif obj_get_carried_by(j) is not None:
-            obj_to_room(g, jj, char_get_in_room(nn(obj_get_carried_by(j))))
-        elif obj_get_in_room(j) is not None:
-            obj_to_room(g, jj, obj_get_in_room(j))
+        if j.in_obj is not None:
+            obj_to_obj(g, jj, j.in_obj)
+        elif j.carried_by is not None:
+            obj_to_room(g, jj, nn(j.carried_by).in_room)
+        elif j.in_room is not None:
+            obj_to_room(g, jj, j.in_room)
         else:
             mud_log("SYSERR: Assertion failed at point_update_objects()!")  # the C++'s core_dump()
     extract_obj(g, j)
@@ -1505,7 +1414,7 @@ def _melt(weight: int, share: float) -> float:
 
 def _glacial_wall(g: GameWorld, j: Object) -> bool:
     """The glacial wall melts in lava, or a little anyway; True if it's gone."""
-    where = obj_get_in_room(j)
+    where = j.in_room
     if 1 <= room_get_geffect(g, where) <= 5:
         send_to_room(
             g,
@@ -1513,21 +1422,21 @@ def _glacial_wall(g: GameWorld, j: Object) -> bool:
             "The heat from the lava melts a great deal of the glacial wall and the lava cools a bit in turn.\r\n",
         )
         room_set_geffect(g, where, room_get_geffect(g, where) - 1)
-        if _melt(obj_get_weight(j), 0.025) > 0:
-            obj_set_weight(j, int(_melt(obj_get_weight(j), 0.025)))
+        if _melt(j.weight, 0.025) > 0:
+            j.weight = int(_melt(j.weight, 0.025))
             return False
-    elif _melt(obj_get_weight(j), 0.025) > 0:
-        obj_set_weight(j, int(_melt(obj_get_weight(j), 0.025)))
+    elif _melt(j.weight, 0.025) > 0:
+        j.weight = int(_melt(j.weight, 0.025))
         send_to_room(
             g,
             where,
-            str_format("The glacial wall blocking off the {} direction melts some what.\r\n", dirs[obj_get_cost(j)]),
+            str_format("The glacial wall blocking off the {} direction melts some what.\r\n", dirs[j.cost]),
         )
         return False
     send_to_room(
         g,
         where,
-        str_format("The glacial wall blocking off the {} direction melts completely away.\r\n", dirs[obj_get_cost(j)]),
+        str_format("The glacial wall blocking off the {} direction melts completely away.\r\n", dirs[j.cost]),
     )
     extract_obj(g, j)
     return True
@@ -1536,26 +1445,26 @@ def _glacial_wall(g: GameWorld, j: Object) -> bool:
 def _ice(g: GameWorld, j: Object) -> bool:
     """Ice melts; True if it's gone."""
     if obj_get_vnum(g, j) == obj_vnum(79):
-        if obj_get_in_room(j) is not None and rand_number(g, 1, 2) == 2:
+        if j.in_room is not None and rand_number(g, 1, 2) == 2:
             return _glacial_wall(g, j)
         return False
-    carrier = obj_get_carried_by(j)
-    if carrier is not None and obj_get_in_obj(j) is None:
-        melt = int(5 + obj_get_weight(j) * 0.02)
-        if _melt(obj_get_weight(j), 0.02) > 0:
-            obj_set_weight(j, obj_get_weight(j) - melt)
-            send_to_char(g, carrier, "{} @wmelts a little.\r\n", obj_get_short_description(j))
-            char_set_carry_weight(carrier, char_get_carry_weight(carrier) - melt)
+    carrier = j.carried_by
+    if carrier is not None and j.in_obj is None:
+        melt = int(5 + j.weight * 0.02)
+        if _melt(j.weight, 0.02) > 0:
+            j.weight = j.weight - melt
+            send_to_char(g, carrier, "{} @wmelts a little.\r\n", j.short_description)
+            carrier.carry_weight = carrier.carry_weight - melt
             return False
-        send_to_char(g, carrier, "{} @wmelts completely away.\r\n", obj_get_short_description(j))
+        send_to_char(g, carrier, "{} @wmelts completely away.\r\n", j.short_description)
         extract_obj(g, j)
         return True
-    if obj_get_in_room(j) is not None:
-        if _melt(obj_get_weight(j), 0.02) > 0:
-            obj_set_weight(j, int(_melt(obj_get_weight(j), 0.02)))
-            send_to_room(g, obj_get_in_room(j), str_format("{} @wmelts a little.\r\n", obj_get_short_description(j)))
+    if j.in_room is not None:
+        if _melt(j.weight, 0.02) > 0:
+            j.weight = int(_melt(j.weight, 0.02))
+            send_to_room(g, j.in_room, str_format("{} @wmelts a little.\r\n", j.short_description))
             return False
-        send_to_room(g, obj_get_in_room(j), str_format("{} @wmelts completely away.\r\n", obj_get_short_description(j)))
+        send_to_room(g, j.in_room, str_format("{} @wmelts completely away.\r\n", j.short_description))
         extract_obj(g, j)
         return True
     return False
@@ -1563,11 +1472,11 @@ def _ice(g: GameWorld, j: Object) -> bool:
 
 def _burns_out(g: GameWorld, j: Object, to_room: str, to_first: str) -> bool:
     """A portal or a flare counts down; True if it's gone."""
-    if obj_get_timer(j) > 0:
-        obj_set_timer(j, obj_get_timer(j) - 1)
-    if obj_get_timer(j) != 0:
+    if j.timer > 0:
+        j.timer = j.timer - 1
+    if j.timer != 0:
         return False
-    where = obj_get_in_room(j)
+    where = j.in_room
     if where is not None:
         first = first_char(g, _people(g, where))
         act(g, to_room, True, first, j, None, act_target(act_to.room))
@@ -1579,29 +1488,29 @@ def _burns_out(g: GameWorld, j: Object, to_room: str, to_first: str) -> bool:
 def _point_update_objects(g: GameWorld) -> None:
     for j in each_obj(g):
         # Let's get rid of dropped norent items.
-        if (has_flag(j, ExtraFlag.NORENT) and obj_get_worn_by(j) is None and obj_get_carried_by(j) is None
+        if (has_flag(j, ExtraFlag.NORENT) and j.worn_by is None and j.carried_by is None
                 and auction_obj(g) is not j and obj_get_vnum(g, j) != obj_vnum(7200)):  # fmt: skip
-            diff = game_now(g) - obj_get_lload(j)
-            if diff > 240 and obj_get_lload(j) > 0:
+            diff = game_now(g) - j.lload
+            if diff > 240 and j.lload > 0:
                 mud_log(
                     "No rent object ({}) extracted from room ({:d})",
-                    obj_get_short_description(j),
-                    raw_or_none(obj_get_in_room(j)),
+                    j.short_description,
+                    raw_or_none(j.in_room),
                 )
                 extract_obj(g, j)
                 continue
 
-        if obj_get_type_flag(j) == ITEM_HATCH:
-            vehicle = find_vehicle_by_vnum(g, obj_vnum(obj_get_value(j, VAL_HATCH_DEST)))
+        if j.type_flag == ITEM_HATCH:
+            vehicle = find_vehicle_by_vnum(g, obj_vnum(j.value[VAL_HATCH_DEST]))
             if vehicle is not None:
-                obj_set_value(j, 3, raw_or_none(obj_get_in_room(vehicle)))
+                j.value[(3)] = raw_or_none(vehicle.in_room)
 
         if obj_is_corpse(j) and _corpse(g, j):
             continue
 
-        if obj_get_vnum(g, j) == obj_vnum(65) and obj_get_healcharge(j) < 20 and obj_get_sitting(g, j) is None:
-            obj_set_healcharge(j, obj_get_healcharge(j) + rand_number(g, 0, 1))
-        if obj_get_type_flag(j) == ITEM_PORTAL:
+        if obj_get_vnum(g, j) == obj_vnum(65) and j.healcharge < 20 and j.sitting is None:
+            j.healcharge = j.healcharge + rand_number(g, 0, 1)
+        if j.type_flag == ITEM_PORTAL:
             if _burns_out(g, j, "A glowing portal fades from existence.", "A glowing portal fades from existence."):
                 continue
         elif obj_get_vnum(g, j) == obj_vnum(1306):
@@ -1613,9 +1522,9 @@ def _point_update_objects(g: GameWorld) -> None:
             if _ice(g, j):
                 continue
         # If the timer is set, count it down and at 0, try the trigger
-        elif obj_get_timer(j) > 0:
-            obj_set_timer(j, obj_get_timer(j) - 1)
-            if not obj_get_timer(j):
+        elif j.timer > 0:
+            j.timer = j.timer - 1
+            if not j.timer:
                 timer_otrigger(g, j)  # it can purge anything: the loop passes over whatever goes
 
 

@@ -20,7 +20,6 @@ from dbat.consts import (
     XNAME_FILE,
 )
 from dbat.entities import Character
-from dbat.entities.accessors import char_get_invis_level
 from dbat.entities.character_utils import char_get_name, send_to_char
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.game_world import game_now
@@ -163,7 +162,7 @@ def do_ban(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
     ban_node.next = g.ban_list
     g.ban_list = ban_node
 
-    mudlog(g, LOG_NRM, max(ADMLVL_GOD, char_get_invis_level(g, ch)), True, "{} has banned {} for {} players.",
+    mudlog(g, LOG_NRM, max(ADMLVL_GOD, ch.invis_level), True, "{} has banned {} for {} players.",
            char_get_name(ch), site, BAN_TYPES[ban_node.type])  # fmt: skip
     send_to_char(g, ch, "Site banned.\r\n")
     save_ban_list(g)
@@ -190,7 +189,7 @@ def do_unban(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         if before is not None:
             before.next = ban_node.next
     send_to_char(g, ch, "Site unbanned.\r\n")
-    mudlog(g, LOG_NRM, max(ADMLVL_GOD, char_get_invis_level(g, ch)), True, "{} removed the {}-player ban on {}.",
+    mudlog(g, LOG_NRM, max(ADMLVL_GOD, ch.invis_level), True, "{} removed the {}-player ban on {}.",
            char_get_name(ch), BAN_TYPES[ban_node.type], ban_node.site)  # fmt: skip
     save_ban_list(g)
 

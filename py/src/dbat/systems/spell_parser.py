@@ -41,13 +41,6 @@ from dbat.util.args import take_arg
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 lazy from dbat.dg.dg_triggers import consume_otrigger
-lazy from dbat.entities.accessors import (
-    char_get_in_room,
-    obj_get_action_description,
-    obj_get_type_flag,
-    obj_get_value,
-    obj_set_value,
-)
 lazy from dbat.entities.character_utils import send_to_char
 lazy from dbat.entities.extract import extract_obj
 lazy from dbat.entities.iterate import room_people
@@ -179,37 +172,37 @@ def mag_objectmagic(g: GameWorld, ch: Character, obj: Object, argument: str) -> 
     k, tch, tobj = generic_find(
         g, arg, FindFlag.CHAR_ROOM | FindFlag.OBJ_INV | FindFlag.OBJ_ROOM | FindFlag.OBJ_EQUIP, ch
     )
-    kind = obj_get_type_flag(obj)
+    kind = obj.type_flag
 
     if kind == ITEM_STAFF:
         act(g, "You tap $p three times on the ground.", False, ch, obj, None, act_target(act_to.actor))
-        if obj_get_action_description(obj):
-            act(g, obj_get_action_description(obj), False, ch, obj, None, act_target(act_to.room))
+        if obj.action_description:
+            act(g, obj.action_description, False, ch, obj, None, act_target(act_to.room))
         else:
             act(g, "$n taps $p three times on the ground.", False, ch, obj, None, act_target(act_to.room))
 
-        if obj_get_value(obj, VAL_STAFF_CHARGES) <= 0:
+        if obj.value[VAL_STAFF_CHARGES] <= 0:
             send_to_char(g, ch, "It seems powerless.\r\n")
             act(g, "Nothing seems to happen.", False, ch, obj, None, act_target(act_to.room))
         else:
-            obj_set_value(obj, VAL_STAFF_CHARGES, obj_get_value(obj, VAL_STAFF_CHARGES) - 1)
+            obj.value[VAL_STAFF_CHARGES] = obj.value[VAL_STAFF_CHARGES] - 1
             set_flag(ch, AffFlag.NEXTNOACTION, True)
             # Level to cast spell at.
-            level = obj_get_value(obj, VAL_STAFF_LEVEL) or DEFAULT_STAFF_LVL
+            level = obj.value[VAL_STAFF_LEVEL] or DEFAULT_STAFF_LVL
             # Problem : Area/mass spells on staves can cause crashes.
             # Solution: Remove the special nature of area/mass spells on staves.
             # Problem : People like that behavior.
             # Solution: We special case the area/mass spells here.
-            staff_spell = Spell.by_id(obj_get_value(obj, VAL_STAFF_SPELL))
+            staff_spell = Spell.by_id(obj.value[VAL_STAFF_SPELL])
             if staff_spell is not None and spell_has_routine(staff_spell, MagRoutine.MASSES | MagRoutine.AREAS):
-                i = sum(1 for _ in room_people(g, char_get_in_room(ch)))
+                i = sum(1 for _ in room_people(g, ch.in_room))
                 while i > 0:
                     i -= 1
-                    call_magic(g, ch, None, None, obj_get_value(obj, VAL_STAFF_SPELL), level, CAST_STAFF)
+                    call_magic(g, ch, None, None, obj.value[VAL_STAFF_SPELL], level, CAST_STAFF)
             else:
-                for vict in room_people(g, char_get_in_room(ch)):
+                for vict in room_people(g, ch.in_room):
                     if ch is not vict:
-                        call_magic(g, ch, vict, None, obj_get_value(obj, VAL_STAFF_SPELL), level, CAST_STAFF)
+                        call_magic(g, ch, vict, None, obj.value[VAL_STAFF_SPELL], level, CAST_STAFF)
     elif kind == ITEM_WAND:
         if k == FindFlag.CHAR_ROOM:
             if tch is ch:
@@ -217,17 +210,17 @@ def mag_objectmagic(g: GameWorld, ch: Character, obj: Object, argument: str) -> 
                 act(g, "$n points $p at $mself.", False, ch, obj, None, act_target(act_to.room))
             else:
                 act(g, "You point $p at $N.", False, ch, obj, tch, act_target(act_to.actor))
-                if obj_get_action_description(obj):
-                    act(g, obj_get_action_description(obj), False, ch, obj, tch, act_target(act_to.room))
+                if obj.action_description:
+                    act(g, obj.action_description, False, ch, obj, tch, act_target(act_to.room))
                 else:
                     act(g, "$n points $p at $N.", True, ch, obj, tch, act_target(act_to.room))
         elif tobj is not None:
             act(g, "You point $p at $P.", False, ch, obj, tobj, act_target(act_to.actor))
-            if obj_get_action_description(obj):
-                act(g, obj_get_action_description(obj), False, ch, obj, tobj, act_target(act_to.room))
+            if obj.action_description:
+                act(g, obj.action_description, False, ch, obj, tobj, act_target(act_to.room))
             else:
                 act(g, "$n points $p at $P.", True, ch, obj, tobj, act_target(act_to.room))
-        elif (wand_spell := Spell.by_id(obj_get_value(obj, VAL_WAND_SPELL))) is not None and bool(
+        elif (wand_spell := Spell.by_id(obj.value[VAL_WAND_SPELL])) is not None and bool(
             wand_spell.routines & MagRoutine.AREAS | MagRoutine.MASSES
         ):
             # Wands with area spells don't need to be pointed.
@@ -237,17 +230,17 @@ def mag_objectmagic(g: GameWorld, ch: Character, obj: Object, argument: str) -> 
             act(g, "At what should $p be pointed?", False, ch, obj, None, act_target(act_to.actor))
             return
 
-        if obj_get_value(obj, VAL_WAND_CHARGES) <= 0:
+        if obj.value[VAL_WAND_CHARGES] <= 0:
             send_to_char(g, ch, "It seems powerless.\r\n")
             act(g, "Nothing seems to happen.", False, ch, obj, None, act_target(act_to.room))
             return
-        obj_set_value(obj, VAL_WAND_CHARGES, obj_get_value(obj, VAL_WAND_CHARGES) - 1)
+        obj.value[VAL_WAND_CHARGES] = obj.value[VAL_WAND_CHARGES] - 1
         set_flag(ch, AffFlag.NEXTNOACTION, True)
-        if obj_get_value(obj, VAL_WAND_LEVEL):
-            call_magic(g, ch, tch, tobj, obj_get_value(obj, VAL_WAND_SPELL), obj_get_value(obj, VAL_WAND_LEVEL),
+        if obj.value[VAL_WAND_LEVEL]:
+            call_magic(g, ch, tch, tobj, obj.value[VAL_WAND_SPELL], obj.value[VAL_WAND_LEVEL],
                        CAST_WAND)  # fmt: skip
         else:
-            call_magic(g, ch, tch, tobj, obj_get_value(obj, VAL_WAND_SPELL), DEFAULT_WAND_LVL, CAST_WAND)
+            call_magic(g, ch, tch, tobj, obj.value[VAL_WAND_SPELL], DEFAULT_WAND_LVL, CAST_WAND)
     elif kind == ITEM_SCROLL:
         if arg:
             if k is None:
@@ -257,14 +250,14 @@ def mag_objectmagic(g: GameWorld, ch: Character, obj: Object, argument: str) -> 
             tch = ch
 
         act(g, "You recite $p which dissolves.", True, ch, obj, None, act_target(act_to.actor))
-        if obj_get_action_description(obj):
-            act(g, obj_get_action_description(obj), False, ch, obj, tch, act_target(act_to.room))
+        if obj.action_description:
+            act(g, obj.action_description, False, ch, obj, tch, act_target(act_to.room))
         else:
             act(g, "$n recites $p.", False, ch, obj, None, act_target(act_to.room))
 
         set_flag(ch, AffFlag.NEXTNOACTION, True)
         for i in range(1, 4):
-            if call_magic(g, ch, tch, tobj, obj_get_value(obj, i), obj_get_value(obj, VAL_SCROLL_LEVEL),
+            if call_magic(g, ch, tch, tobj, obj.value[i], obj.value[VAL_SCROLL_LEVEL],
                           CAST_SCROLL) <= 0:  # fmt: skip
                 break
         extract_obj(g, obj)
@@ -273,14 +266,14 @@ def mag_objectmagic(g: GameWorld, ch: Character, obj: Object, argument: str) -> 
             return
 
         act(g, "You swallow $p.", False, ch, obj, None, act_target(act_to.actor))
-        if obj_get_action_description(obj):
-            act(g, obj_get_action_description(obj), False, ch, obj, None, act_target(act_to.room))
+        if obj.action_description:
+            act(g, obj.action_description, False, ch, obj, None, act_target(act_to.room))
         else:
             act(g, "$n swallows $p.", True, ch, obj, None, act_target(act_to.room))
 
         set_flag(ch, AffFlag.NEXTNOACTION, True)
         for i in range(1, 4):
-            if call_magic(g, ch, ch, None, obj_get_value(obj, i), obj_get_value(obj, VAL_POTION_LEVEL),
+            if call_magic(g, ch, ch, None, obj.value[i], obj.value[VAL_POTION_LEVEL],
                           CAST_POTION) <= 0:  # fmt: skip
                 break
         extract_obj(g, obj)

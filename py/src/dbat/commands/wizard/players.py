@@ -52,28 +52,6 @@ from dbat.db.players.accounts import readUserIndex
 from dbat.db.players.pfile import load_char, save_char
 from dbat.entities import Character
 from dbat.entities.accessors import (
-    char_get_admlevel,
-    char_get_aff_abils_cha,
-    char_get_aff_abils_con,
-    char_get_aff_abils_dex,
-    char_get_aff_abils_intel,
-    char_get_aff_abils_str,
-    char_get_aff_abils_wis,
-    char_get_class_level,
-    char_get_desc,
-    char_get_equipment,
-    char_get_exp,
-    char_get_freeze_level,
-    char_get_idnum,
-    char_get_in_room,
-    char_get_inventory,
-    char_get_invis_level,
-    char_get_load_room,
-    char_get_practice_points,
-    char_get_rp,
-    char_get_sex,
-    char_get_trp,
-    char_get_upgrade,
     char_set_ability_trains,
     char_set_absorbs,
     char_set_alignment,
@@ -84,31 +62,21 @@ from dbat.entities.accessors import (
     char_set_basepl,
     char_set_basest,
     char_set_boosts,
-    char_set_class_level,
     char_set_clones,
     char_set_conditions,
     char_set_dcount,
-    char_set_desc,
     char_set_droom,
     char_set_exp,
     char_set_eye,
     char_set_feat_points,
     char_set_feature,
-    char_set_freeze_level,
     char_set_gold,
     char_set_hairc,
     char_set_hairl,
     char_set_hairs,
-    char_set_height,
-    char_set_idnum,
-    char_set_invis_level,
-    char_set_load_room,
     char_set_max_hit,
     char_set_max_mana,
     char_set_max_move,
-    char_set_olc_zone,
-    char_set_pfilepos,
-    char_set_practice_points,
     char_set_racial_pref,
     char_set_real_abils_cha,
     char_set_real_abils_con,
@@ -116,16 +84,10 @@ from dbat.entities.accessors import (
     char_set_real_abils_intel,
     char_set_real_abils_str,
     char_set_real_abils_wis,
-    char_set_rp,
-    char_set_sex,
     char_set_skill_slots,
     char_set_skin,
-    char_set_time_birth,
     char_set_transclass,
-    char_set_trp,
     char_set_upgrade,
-    char_set_weight,
-    obj_get_name,
 )
 from dbat.entities.affect import affect_remove, affect_total
 from dbat.entities.character_utils import (
@@ -281,16 +243,16 @@ def _lock_write(g: GameWorld, ch: Character, name: str) -> None:
 
 
 def _perform_immort_invis(g: GameWorld, ch: Character, level: int) -> None:
-    for tch in room_people(g, char_get_in_room(ch)):
+    for tch in room_people(g, ch.in_room):
         if tch is ch:
             continue
-        if char_get_invis_level(g, ch) <= char_get_admlevel(tch) < level:
+        if ch.invis_level <= tch.admlevel < level:
             act(g, "You blink and suddenly realize that $n is gone.", False, ch, None, tch, act_target(act_to.vict))
-        if char_get_admlevel(tch) < char_get_invis_level(g, ch) and char_get_admlevel(tch) >= level:
+        if tch.admlevel < ch.invis_level and tch.admlevel >= level:
             act(
                 g, "You suddenly realize that $n is standing beside you.", False, ch, None, tch, act_target(act_to.vict)
             )
-    char_set_invis_level(g, ch, level)
+    ch.invis_level = level
     send_to_char(g, ch, "Your invisibility level is {:d}.\r\n", level)
 
 
@@ -388,10 +350,10 @@ def do_reward(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
                 "ROLEPLAY: {} has had {:d} RP points deducted by {}.", char_get_name(vict), amt, char_get_name(ch)
             ),
         )
-    char_set_rp(vict, char_get_rp(vict) + amt)
+    vict.rp = vict.rp + amt
     if 0 < amt <= 29:
-        char_set_trp(vict, char_get_trp(vict) + amt)
-    d = nn(char_get_desc(vict))
+        vict.trp = vict.trp + amt
+    d = nn(vict.desc)
     d.acct.rpp += amt
     save_account(d)
 
@@ -423,7 +385,7 @@ def do_permission(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: 
 
 @ported("do_interest")
 def do_interest(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    if char_get_admlevel(ch) < 5:
+    if ch.admlevel < 5:
         send_to_char(g, ch, "Huh!?\r\n")
         return
     if g.INTERESTTIME > 0:
@@ -452,14 +414,14 @@ def do_hell(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
     if vict is None:
         _lock_write(g, ch, arg)
         return
-    d = char_get_desc(vict)
+    d = vict.desc
     Crash_rentsave(g, vict, 0)
     extract_char(g, vict)
     _lock_write(g, ch, char_get_name(vict))
     if d is not None and d.connected != CON_PLAYING:
         d.connected = CON_CLOSE
         d.character = None
-        char_set_desc(vict, None)
+        vict.desc = None
 
 
 @ported("do_advance")
@@ -484,10 +446,10 @@ def do_advance(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     newlevel = parse_int(level)
     if newlevel <= 0:
         if str_eq_nocase("demote", level):
-            char_set_class_level(victim, 1)
-            char_set_basepl(victim, 150)
-            char_set_baseki(victim, 150)
-            char_set_basest(victim, 150)
+            victim.level = 1
+            victim.basepl = 150
+            victim.baseki = 150
+            victim.basest = 150
             send_to_char(g, ch, "They have now been demoted!\r\n")
             send_to_char(g, victim, "You were demoted to level 1!\r\n")
             return
@@ -527,25 +489,19 @@ def do_advance(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
             oldlevel,
         )
 
-    gain_exp_regardless(g, victim, level_exp(victim, newlevel) - char_get_exp(victim))
+    gain_exp_regardless(g, victim, level_exp(victim, newlevel) - victim.exp)
     save_char(g, victim)
 
 
 @ported("do_handout")
 def do_handout(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    if char_get_admlevel(ch) < 3:
+    if ch.admlevel < 3:
         send_to_char(g, ch, "You can't do that.\r\n")
         return
     for j in each_desc(g):
         who = j.character
-        if (
-            desc_is_playing(j)
-            and who is not None
-            and ch is not who
-            and char_get_admlevel(who) <= 0
-            and not char_is_npc(who)
-        ):
-            char_set_practice_points(g, who, char_get_practice_points(g, who) + 10)
+        if desc_is_playing(j) and who is not None and ch is not who and who.admlevel <= 0 and not char_is_npc(who):
+            who.practice_points = who.practice_points + 10
 
     send_to_all(g, str_format("@g{}@G hands out 10 practice sessions to everyone!@n\r\n", char_get_name(ch)))
     mud_log("{} gave a handout of 10 PS to everyone.", char_get_name(ch))
@@ -570,7 +526,7 @@ def do_restore(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     vict = find_char(g, ch, search_target(buf), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
     if reject(vict, g, ch):
         return
-    if not char_is_npc(vict) and ch is not vict and char_get_admlevel(vict) >= char_get_admlevel(ch):
+    if not char_is_npc(vict) and ch is not vict and vict.admlevel >= ch.admlevel:
         send_to_char(g, ch, "They don't need your help.\r\n")
         return
     restore_by(g, vict, ch)
@@ -580,7 +536,7 @@ def do_restore(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
 
 
 def perform_immort_vis(g: GameWorld, ch: Character) -> None:
-    char_set_invis_level(g, ch, 0)
+    ch.invis_level = 0
 
 
 @ported("do_invis")
@@ -591,13 +547,13 @@ def do_invis(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 
     arg, _ = take_arg(argument)
     if not arg:
-        if char_get_invis_level(g, ch) > 0:
+        if ch.invis_level > 0:
             perform_immort_vis(g, ch)
         else:
-            _perform_immort_invis(g, ch, char_get_admlevel(ch))
+            _perform_immort_invis(g, ch, ch.admlevel)
         return
     level = parse_int(arg)
-    if level > char_get_admlevel(ch):
+    if level > ch.admlevel:
         send_to_char(g, ch, "You can't go invisible above your own level.\r\n")
     elif level < 1:
         perform_immort_vis(g, ch)
@@ -606,7 +562,7 @@ def do_invis(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 
 
 def _wiz_log_level(g: GameWorld, ch: Character) -> int:
-    return max(ADMLVL_GOD, char_get_invis_level(g, ch))
+    return max(ADMLVL_GOD, ch.invis_level)
 
 
 # What each of the wizutil commands does to vict; False if nothing was done, and nothing is to be saved
@@ -615,8 +571,8 @@ def _wiz_log_level(g: GameWorld, ch: Character) -> int:
 def _reroll(g: GameWorld, ch: Character, vict: Character) -> bool:
     send_to_char(g, ch, "Rerolling is not possible at this time, bug Iovan about it...\r\n")
     mud_log("(GC) {} has rerolled {}.", char_get_name(ch), char_get_name(vict))
-    send_to_char(g, ch, "New stats: Str {:d}, Int {:d}, Wis {:d}, Dex {:d}, Con {:d}, Cha {:d}\r\n", char_get_aff_abils_str(vict), char_get_aff_abils_intel(vict),
-                 char_get_aff_abils_wis(vict), char_get_aff_abils_dex(vict), char_get_aff_abils_con(vict), char_get_aff_abils_cha(vict))  # fmt: skip
+    send_to_char(g, ch, "New stats: Str {:d}, Int {:d}, Wis {:d}, Dex {:d}, Con {:d}, Cha {:d}\r\n", vict.aff_abils.str, vict.aff_abils.intel,
+                 vict.aff_abils.wis, vict.aff_abils.dex, vict.aff_abils.con, vict.aff_abils.cha)  # fmt: skip
     return True
 
 
@@ -677,7 +633,7 @@ def _freeze(g: GameWorld, ch: Character, vict: Character) -> bool:
     refusal = ""
     if ch is vict:
         refusal = "Oh, yeah, THAT'S real smart...\r\n"
-    elif char_get_admlevel(ch) <= char_get_admlevel(vict):
+    elif ch.admlevel <= vict.admlevel:
         refusal = "Pfft...\r\n"
     elif has_flag(vict, PlayerFlag.FROZEN):
         refusal = "Your victim is already pretty cold.\r\n"
@@ -685,7 +641,7 @@ def _freeze(g: GameWorld, ch: Character, vict: Character) -> bool:
         send_to_char(g, ch, refusal)
         return False
     set_flag(vict, PlayerFlag.FROZEN, True)
-    char_set_freeze_level(g, vict, char_get_admlevel(ch))
+    vict.freeze_level = ch.admlevel
     send_to_char(
         g, vict, "A bitter wind suddenly rises and drains every erg of heat from your body!\r\nYou feel frozen!\r\n"
     )
@@ -699,12 +655,12 @@ def _thaw(g: GameWorld, ch: Character, vict: Character) -> bool:
     if not has_flag(vict, PlayerFlag.FROZEN):
         send_to_char(g, ch, "Sorry, your victim is not morbidly encased in ice at the moment.\r\n")
         return False
-    if char_get_freeze_level(g, vict) > char_get_admlevel(ch):
+    if vict.freeze_level > ch.admlevel:
         send_to_char(
             g,
             ch,
             "Sorry, a level {:d} God froze {}... you can't unfreeze {}.\r\n",
-            char_get_freeze_level(g, vict),
+            vict.freeze_level,
             char_get_name(vict),
             char_hmhr(vict),
         )
@@ -752,7 +708,7 @@ def do_wizutil(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     if char_is_npc(vict):
         send_to_char(g, ch, "You can't do that to a mob!\r\n")
         return
-    if char_get_admlevel(vict) > char_get_admlevel(ch):
+    if vict.admlevel > ch.admlevel:
         send_to_char(g, ch, "Hmmm...you'd better not.\r\n")
         return
     util = _WIZUTILS.get(subcmd)
@@ -795,7 +751,7 @@ class _setting:
         mudlog(
             g,
             LOG_NRM,
-            max(ADMLVL_GOD, char_get_invis_level(g, ch)),
+            max(ADMLVL_GOD, ch.invis_level),
             True,
             "SET: {} has set {} for {}.",
             char_get_name(ch),
@@ -808,7 +764,7 @@ class _setting:
         return True
 
     def not_godly_enough(self) -> bool:
-        if char_get_admlevel(self.ch) >= ADMLVL_IMPL or self.ch is self.vict:
+        if self.ch.admlevel >= ADMLVL_IMPL or self.ch is self.vict:
             return False
         send_to_char(self.g, self.ch, "You aren't godly enough for that!\r\n")
         return True
@@ -874,9 +830,9 @@ def _cant_set(s: _setting) -> bool:
 
 
 def _practices(s: _setting) -> bool:
-    if not char_get_class_level(s.vict):
+    if not s.vict.level:
         return _does_nothing(s)  # race practices (skill_points) no longer exist
-    char_set_practice_points(s.g, s.vict, s.clamp(0, 10000))
+    s.vict.practice_points = s.clamp(0, 10000)
     return s.logged("PS")
 
 
@@ -895,7 +851,7 @@ def _set_nosummon(s: _setting) -> bool:
 def _set_invis(s: _setting) -> bool:
     if s.not_godly_enough():
         return False
-    char_set_invis_level(s.g, s.vict, s.clamp(0, char_get_admlevel(s.vict)))
+    s.vict.invis_level = s.clamp(0, s.vict.admlevel)
     return True
 
 
@@ -908,7 +864,7 @@ def _set_frozen(s: _setting) -> bool:
 def _set_level(s: _setting) -> bool:
     if not char_is_npc(s.vict) and s.value > 100:
         return s.says("You can't do that.\r\n", False)
-    char_set_class_level(s.vict, max(0, s.value))
+    s.vict.level = max(0, s.value)
     return True
 
 
@@ -916,7 +872,7 @@ def _set_room(s: _setting) -> bool:
     rnum = room_vnum(s.value)
     if room_of(s.g, rnum) is None:
         return s.says("No room exists with that number.\r\n", False)
-    if char_get_in_room(s.vict) is not None:  # Another Eric Green special.
+    if s.vict.in_room is not None:  # Another Eric Green special.
         char_from_room(s.g, s.vict)
     char_to_room(s.g, s.vict, rnum)
     return True
@@ -933,7 +889,7 @@ def _set_class(s: _setting) -> bool:
 def _set_loadroom(s: _setting) -> bool:
     if str_eq_nocase(s.val, "off"):
         set_flag(s.vict, PlayerFlag.LOADROOM, False)
-        char_set_load_room(s.g, s.vict, None)
+        s.vict.load_room = None
         return True
     if not is_number(s.val):
         return s.says("Must be 'off' or a room's virtual number.\r\n", False)
@@ -941,28 +897,28 @@ def _set_loadroom(s: _setting) -> bool:
     if room_of(s.g, room) is None:
         return s.says("That room does not exist!\r\n", False)
     set_flag(s.vict, PlayerFlag.LOADROOM, True)
-    char_set_load_room(s.g, s.vict, room)
+    s.vict.load_room = room
     send_to_char(
         s.g,
         s.ch,
         "{} will enter at room #{:d}.\r\n",
         char_get_name(s.vict),
-        raw_or_none(char_get_load_room(s.g, s.vict)),
+        raw_or_none(s.vict.load_room),
     )
     return True
 
 
 def _set_idnum(s: _setting) -> bool:
-    if char_get_idnum(s.ch) == 0 or char_is_npc(s.vict):
+    if s.ch.idnum == 0 or char_is_npc(s.vict):
         return False
-    char_set_idnum(s.vict, s.value)
+    s.vict.idnum = s.value
     return True
 
 
 def _set_passwd(s: _setting) -> bool:
-    if char_get_idnum(s.ch) > 1:
+    if s.ch.idnum > 1:
         return s.says("Please don't use this command, yet.\r\n", False)
-    if char_get_admlevel(s.ch) < 10:
+    if s.ch.admlevel < 10:
         return s.says("NO.\r\n", False)
     return True
 
@@ -971,7 +927,7 @@ def _set_sex(s: _setting) -> bool:
     sex = search_block(s.val, genders, False)
     if sex < 0:
         return s.says("Must be 'male', 'female', or 'neutral'.\r\n", False)
-    char_set_sex(s.vict, sex)
+    s.vict.sex = sex
     return True
 
 
@@ -979,37 +935,37 @@ def _set_age(s: _setting) -> bool:
     if s.value < 2 or s.value > 20000:  # Arbitrary limits.
         return s.says("Ages 2 to 20000 accepted.\r\n", False)
     # May not display the exact age specified, due to the integer division used elsewhere. -gg 5/27/98
-    char_set_time_birth(s.vict, game_now(s.g) - (s.value * SECS_PER_MUD_YEAR))
+    s.vict.time.birth = game_now(s.g) - (s.value * SECS_PER_MUD_YEAR)
     return True
 
 
 def _set_height(s: _setting) -> bool:
-    char_set_height(s.vict, s.value)
+    s.vict.height = s.value
     return _affects_again(s)
 
 
 def _set_weight(s: _setting) -> bool:
-    char_set_weight(s.vict, s.value)
+    s.vict.weight = s.value
     return _affects_again(s)
 
 
 def _set_olc(s: _setting) -> bool:
     if is_abbrev(s.val, "socials") or is_abbrev(s.val, "actions"):
-        char_set_olc_zone(s.g, s.vict, AEDIT_PERMISSION)
+        s.vict.olc_zone = AEDIT_PERMISSION
     elif is_abbrev(s.val, "hedit"):
-        char_set_olc_zone(s.g, s.vict, HEDIT_PERMISSION)
+        s.vict.olc_zone = HEDIT_PERMISSION
     elif is_abbrev(s.val, "off"):
-        char_set_olc_zone(s.g, s.vict, None)
+        s.vict.olc_zone = None
     elif not is_number(s.val):
         return s.says("Value must be either 'socials', 'actions', 'hedit', 'off' or a zone number.\r\n", False)
     else:
-        char_set_olc_zone(s.g, s.vict, vnum_or_none(zone_vnum, parse_int(s.val)))
+        s.vict.olc_zone = vnum_or_none(zone_vnum, parse_int(s.val))
     return True
 
 
 def _set_race(s: _setting) -> bool:
     # quirk: by the setter's sex, not the victim's
-    race = race_find(s.val, char_get_sex(s.ch), not char_is_npc(s.vict))
+    race = race_find(s.val, s.ch.sex, not char_is_npc(s.vict))
     if race is None:
         return s.says("That is not a valid race for them.\r\n", False)
     s.vict.race = race
@@ -1018,17 +974,17 @@ def _set_race(s: _setting) -> bool:
 
 
 def _set_adminlevel(s: _setting) -> bool:
-    if char_get_admlevel(s.vict) >= char_get_admlevel(s.ch) and s.vict is not s.ch:
+    if s.vict.admlevel >= s.ch.admlevel and s.vict is not s.ch:
         return s.says("Permission denied.\r\n", False)
-    if s.value < ADMLVL_NONE or s.value > char_get_admlevel(s.ch):
+    if s.value < ADMLVL_NONE or s.value > s.ch.admlevel:
         return s.says("You can't set it to that.\r\n", False)
-    if char_get_admlevel(s.vict) != s.value:
+    if s.vict.admlevel != s.value:
         admin_set(s.g, s.vict, s.value)
     return True
 
 
 def _set_phase(s: _setting) -> bool:
-    if char_get_desc(s.vict) is None:
+    if s.vict.desc is None:
         return s.says("They aren't even in the game!\r\n", True)
     star_phase(s.g, s.vict, s.clamp(0, 2))
     return True
@@ -1159,9 +1115,7 @@ _SET_FIELDS = (
         ADMLVL_GRGOD,
         _BOTH,
         _NUMBER,
-        lambda s: (char_set_upgrade(s.vict, char_get_upgrade(s.vict) + s.clamp(1, 1000)), s.logged("upgrade points"))[
-            1
-        ],
+        lambda s: (char_set_upgrade(s.vict, s.vict.upgrade + s.clamp(1, 1000)), s.logged("upgrade points"))[1],
     ),
     _set_field("aura", ADMLVL_IMMORT, _BOTH, _NUMBER, _logged_set(char_set_aura, "aura", 0, 8)),
     _set_field("trp", ADMLVL_GRGOD, _BOTH, _NUMBER, lambda s: s.says("Use the reward command.\r\n", True)),
@@ -1212,15 +1166,10 @@ def _strtoll(s: str) -> int:
 
 def _perform_set(g: GameWorld, ch: Character, vict: Character, f: _set_field, val_arg: str) -> bool:
     # Check to make sure all the levels are correct
-    if (
-        char_get_admlevel(ch) != ADMLVL_IMPL
-        and not char_is_npc(vict)
-        and char_get_admlevel(ch) <= char_get_admlevel(vict)
-        and vict is not ch
-    ):
+    if ch.admlevel != ADMLVL_IMPL and not char_is_npc(vict) and ch.admlevel <= vict.admlevel and vict is not ch:
         send_to_char(g, ch, "Maybe that's not such a great idea...\r\n")
         return False
-    if char_get_admlevel(ch) < f.level:
+    if ch.admlevel < f.level:
         send_to_char(g, ch, "You are not godly enough for that!\r\n")
         return False
 
@@ -1298,7 +1247,7 @@ def do_set(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
             free_char(g, vict)
             send_to_char(g, ch, "There is no such player.\r\n")
             return
-        if char_get_admlevel(vict) >= char_get_admlevel(ch):
+        if vict.admlevel >= ch.admlevel:
             free_char(g, vict)
             send_to_char(g, ch, "Sorry, you can't do that.\r\n")
             return
@@ -1306,7 +1255,7 @@ def do_set(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
     # save the character if a change was made
     if _perform_set(g, ch, vict, _find_set_field(field), value):
         if is_file:
-            char_set_pfilepos(vict, player_i)
+            vict.pfilepos = player_i
             save_char(g, vict)
             send_to_char(g, ch, "Saved in file.\r\n")
         elif not char_is_npc(vict):
@@ -1342,13 +1291,13 @@ def do_chown(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     # What they wear by that name comes off first
     taken_off = False
     for i in range(NUM_WEARS):
-        worn = char_get_equipment(victim, i)
-        if worn is not None and char_can_see_obj(g, ch, worn) and isname(buf2, obj_get_name(worn)):
+        worn = victim.equipment[i]
+        if worn is not None and char_can_see_obj(g, ch, worn) and isname(buf2, worn.name):
             obj_to_char(g, unequip_char(g, victim, i), victim)
             taken_off = True
     # then it's looked for, as the victim sees, among what they carry
     t = search_target(buf2)
-    obj = get_obj_in_list_vis(g, victim, t, char_get_inventory(victim))
+    obj = get_obj_in_list_vis(g, victim, t, victim.carrying)
     buf2 = t.name  # the finder took off any "2."
     if obj is None and not taken_off:
         send_to_char(g, ch, "{} does not appear to have the {}.\r\n", char_get_name(victim), buf2)

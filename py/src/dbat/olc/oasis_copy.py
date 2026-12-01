@@ -8,9 +8,7 @@ import copy
 
 from dbat.consts import ADMLVL_IMMORT, SL_WLD, PrefFlag, abbr_dirs, dirs, rev_dir
 from dbat.entities import Character, Room, Zone
-from dbat.entities.accessors import char_get_desc, char_get_in_room
 from dbat.entities.character_utils import (
-    char_get_admlevel,
     char_get_exit,
     char_get_name,
     char_is_npc,
@@ -71,24 +69,24 @@ def buildwalk(g: GameWorld, ch: Character, dir_: int) -> bool:
     """A new room made that way, for an immortal walking with buildwalk on; whether one was."""
     from dbat.olc.oasis import send_cannot_edit
 
-    if not char_is_npc(ch) and has_flag(ch, PrefFlag.BUILDWALK) and char_get_admlevel(ch) >= ADMLVL_IMMORT:
-        here_zone = nn(room_get_zone(g, char_get_in_room(ch)))
+    if not char_is_npc(ch) and has_flag(ch, PrefFlag.BUILDWALK) and ch.admlevel >= ADMLVL_IMMORT:
+        here_zone = nn(room_get_zone(g, ch.in_room))
         if not can_edit_zone(g, ch, here_zone):
             send_cannot_edit(g, ch, here_zone.number)
         elif (vnum := _redit_find_new_vnum(g, here_zone)) is None:
             send_to_char(g, ch, "No free vnums are available in this zone!\r\n")
         else:
-            d = nn(char_get_desc(ch))
+            d = nn(ch.desc)
             open_session(g, d, _room_maker(here_zone), "buildwalk()")
             room = Room(g)
             room.name = "New BuildWalk Room"
             room.description = str_format("This unfinished room was created by {}.\r\n", char_get_name(ch))
             redit_save_internally(g, room, vnum, here_zone, [])  # a free one was found
             # Link rooms
-            room_set_dir_option(g, char_get_in_room(ch), dir_, room_direction_data())  # char_set_exit()
+            room_set_dir_option(g, ch.in_room, dir_, room_direction_data())  # char_set_exit()
             nn(char_get_exit(g, ch, dir_)).to_room = vnum
             room_set_dir_option(g, vnum, rev_dir[dir_], room_direction_data())
-            nn(room_get_dir_option(g, vnum, rev_dir[dir_])).to_room = char_get_in_room(ch)
+            nn(room_get_dir_option(g, vnum, rev_dir[dir_])).to_room = ch.in_room
             # Report room creation to user
             send_to_char(g, ch, "@yRoom #{:d} created by BuildWalk.@n\r\n", raw_or_none(vnum))
             leave_olc(g, d)
@@ -116,7 +114,7 @@ def do_dig(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
     dir_ = search_block(sdir, abbr_dirs, False)
     if dir_ < 0:
         dir_ = search_block(sdir, dirs, False)
-    here = char_get_in_room(ch)
+    here = ch.in_room
     zone = room_get_zone(g, here)
 
     if dir_ < 0:
@@ -154,7 +152,7 @@ def do_dig(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
         return
     # Now we know the builder is allowed to make the link. If the room doesn't exist, create it.
     if room_of(g, rrnum) is None:
-        d = nn(char_get_desc(ch))
+        d = nn(ch.desc)
         open_session(g, d, _room_maker(zone), "do_dig")
         room = Room(g)
         room.name = new_room_name or "An unfinished room"
@@ -185,7 +183,7 @@ def do_dig(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
         back = nn(room_get_dir_option(g, rrnum, rev_dir[dir_]))
         back.general_description = ""
         back.keyword = ""
-        back.to_room = char_get_in_room(ch)
+        back.to_room = ch.in_room
         add_to_save_list(g, nn(room_get_zone(g, rrnum)).number, SL_WLD)
         save_rooms(g, room_get_zone(g, rrnum))
 
@@ -202,7 +200,7 @@ def do_rcopy(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 
     if not arg2:
         tvnum = room_vnum(parse_int(arg))
-        rvnum = char_get_in_room(ch)
+        rvnum = ch.in_room
     else:
         rvnum = room_vnum(parse_int(arg2))
         tvnum = room_vnum(parse_int(arg))

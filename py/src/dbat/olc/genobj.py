@@ -7,16 +7,6 @@ from __future__ import annotations
 
 from dbat.consts import NO_ARG, SL_OBJ, SL_SHP, SL_ZON
 from dbat.entities import Object, ObjectPrototype
-from dbat.entities.accessors import (
-    obj_get_sitting,
-    obj_get_target,
-    obj_get_user,
-    obj_set_sitting,
-    obj_set_target,
-    obj_set_user,
-    shop_get_vnum,
-    shop_products,
-)
 from dbat.entities.extract import extract_obj, free_extracted_objects
 from dbat.entities.iterate import each_obj, first_obj, obj_contents
 from dbat.entities.objects import obj_assign, obj_get_vnum, obj_proto_of
@@ -81,9 +71,9 @@ def _update_objects(g: GameWorld, refobj: ObjectPrototype) -> int:
         obj.worn_on = swap.worn_on
         obj.in_obj = swap.in_obj
         obj.contains = swap.contains
-        obj_set_sitting(obj, obj_get_sitting(g, swap))
-        obj_set_user(obj, obj_get_user(g, swap))
-        obj_set_target(obj, obj_get_target(g, swap))
+        obj.sitting = swap.sitting
+        obj.user = swap.user
+        obj.target = swap.target
         # This copy keeps its identity: scripts and the registry find it by id.
         obj.id = swap.id
         obj.script = swap.script
@@ -146,11 +136,11 @@ def delete_object(g: GameWorld, vnum: obj_vnum | None) -> obj_vnum | None:
 
     # Shops stop producing it.
     for shop in g.shops.all():
-        products = shop_products(shop)
+        products = shop.producing
         before = len(products)
         products[:] = [p for p in products if p != rnum]
         if len(products) != before:
-            zone = find_zone_by_thing(g, shop_get_vnum(shop).value)
+            zone = find_zone_by_thing(g, shop.vnum.value)
             if zone is not None:
                 add_to_save_list(g, zone.number, SL_SHP)
 

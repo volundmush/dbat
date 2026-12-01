@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 from dbat.consts import ITEM_LIGHT, NUM_WEARS, FindFlag, find_dots
 from dbat.entities import Character, Object
-from dbat.entities.accessors import char_by_id, char_get_alias, obj_by_id
+from dbat.entities.accessors import char_by_id, obj_by_id
 from dbat.entities.character_utils import char_can_see, char_can_see_obj, char_is_npc, get_i_name, juggleRaceName
 from dbat.entities.iterate import room_people
 from dbat.entities.room_utils import room_of
@@ -421,7 +421,7 @@ def get_char_room(g: GameWorld, t: search_target, room: room_vnum | None) -> Cha
     for i in room_people(g, room):
         if not t.number:
             break
-        if isname(t.name, char_get_alias(i)):
+        if isname(t.name, i.name):
             t.number -= 1
             if t.number == 0:
                 return i

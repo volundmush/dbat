@@ -6,7 +6,6 @@ from collections.abc import Callable
 
 from dbat.consts import INTRO_FILE
 from dbat.entities import Character
-from dbat.entities.accessors import char_get_admlevel, char_get_bank_gold, char_get_gold, char_get_trp
 from dbat.entities.character_utils import char_get_name, char_get_user, char_is_npc, getEffMaxPL, getMaxKI, getMaxST
 from dbat.io.load_error import load_error
 from dbat.io.paths import player_file
@@ -67,8 +66,8 @@ _SECTIONS: tuple[tuple[str, Callable[[GameWorld, Character], int], bool], ...] =
     ("powerlevel", lambda g, ch: getEffMaxPL(g, ch), False),
     ("ki", lambda g, ch: getMaxKI(g, ch), False),
     ("stamina", lambda g, ch: getMaxST(g, ch), False),
-    ("zenni", lambda g, ch: char_get_bank_gold(ch) + char_get_gold(ch), False),
-    ("RPP", lambda g, ch: char_get_trp(ch), True),
+    ("zenni", lambda g, ch: ch.bank_gold + ch.gold, False),
+    ("RPP", lambda g, ch: ch.trp, True),
 )
 _PLACES = 5 * len(_SECTIONS)
 
@@ -81,7 +80,7 @@ def _set_place(g: GameWorld, x: int, points: int, name: str) -> None:
 def topWrite(g: GameWorld, ch: Character) -> None:
     """Puts ch on the toplist where they now belong, moving those below down a place, and saves it if anything
     changed."""
-    if char_get_admlevel(ch) > 0 or char_is_npc(ch):
+    if ch.admlevel > 0 or char_is_npc(ch):
         return
     if not g.TOPLOADED:
         return

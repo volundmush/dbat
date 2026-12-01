@@ -9,7 +9,6 @@ from dbat.consts import (
     AffFlag,
 )
 from dbat.entities import Character
-from dbat.entities.accessors import char_get_position
 from dbat.entities.character_utils import (
     char_get_skills_base,
     getCurPL,
@@ -58,7 +57,7 @@ def roundhouse_knockdown(s: strike_shot, where: int) -> None:
     if (
         where == 2
         and not has_flag(nn(s.vict), AffFlag.FLYING)
-        and char_get_position(nn(s.vict)) == POS_STANDING
+        and nn(s.vict).position == POS_STANDING
         and rand_number(s.g, 1, 8) >= 7
     ):
         handle_knockdown(s.g, nn(s.vict))

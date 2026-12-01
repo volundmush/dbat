@@ -20,7 +20,6 @@ from dbat.db.etc.hcontrol import house_flags_number
 from dbat.dg.dg_lookup import obj_by_id
 from dbat.dg.dg_scripts import trig_get_vnum
 from dbat.dg.program import program
-from dbat.entities.accessors import char_get_armor, char_get_cooldown
 from dbat.entities.character_utils import (
     char_by_id,
     char_get_level,
@@ -557,7 +556,7 @@ def char_instances(g: GameWorld, out: TextIO) -> None:
                 c.carry_items,
                 c.lastpl,
                 c.timer,
-                char_get_cooldown(c),
+                c.cooldown,
             )
         )
         t, r, a = c.time, c.real_abils, c.aff_abils
@@ -590,7 +589,7 @@ def char_instances(g: GameWorld, out: TextIO) -> None:
                 bits(c.mob_flags),  # pyright: ignore[reportArgumentType]
                 bits(c.affected_by),  # pyright: ignore[reportArgumentType]
                 bits(c.bodyparts),  # pyright: ignore[reportArgumentType]
-                char_get_armor(c),
+                c.armor,
             )
         )
         eq = "".join(str_format(" {:d}={:d}", i, e.id) for i, e in enumerate(c.equipment) if e is not None)

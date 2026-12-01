@@ -56,17 +56,6 @@ from dbat.consts import (
     AffFlag,
 )
 from dbat.entities import Character
-from dbat.entities.accessors import (
-    char_affects,
-    char_get_tlevel,
-    char_set_aff_abils_cha,
-    char_set_aff_abils_con,
-    char_set_aff_abils_dex,
-    char_set_aff_abils_intel,
-    char_set_aff_abils_str,
-    char_set_aff_abils_wis,
-    char_set_tlevel,
-)
 from dbat.entities.character_utils import (
     char_get_skills_mod,
     char_reset_aff_abils,
@@ -95,28 +84,28 @@ __all__ = [
 
 def _add_all(ch: Character, mod: int) -> None:
     a = ch.aff_abils
-    char_set_aff_abils_str(ch, a.str + mod)
-    char_set_aff_abils_intel(ch, a.intel + mod)
-    char_set_aff_abils_wis(ch, a.wis + mod)
-    char_set_aff_abils_dex(ch, a.dex + mod)
-    char_set_aff_abils_con(ch, a.con + mod)
-    char_set_aff_abils_cha(ch, a.cha + mod)
+    ch.aff_abils.str = a.str + mod
+    ch.aff_abils.intel = a.intel + mod
+    ch.aff_abils.wis = a.wis + mod
+    ch.aff_abils.dex = a.dex + mod
+    ch.aff_abils.con = a.con + mod
+    ch.aff_abils.cha = a.cha + mod
 
 
 def aff_apply_modify(g: GameWorld, ch: Character, loc: int, mod: int, spec: int, msg: str) -> None:
     a = ch.aff_abils
     if loc == APPLY_STR:
-        char_set_aff_abils_str(ch, a.str + mod)
+        ch.aff_abils.str = a.str + mod
     elif loc == APPLY_DEX:
-        char_set_aff_abils_dex(ch, a.dex + mod)
+        ch.aff_abils.dex = a.dex + mod
     elif loc == APPLY_INT:
-        char_set_aff_abils_intel(ch, a.intel + mod)
+        ch.aff_abils.intel = a.intel + mod
     elif loc == APPLY_WIS:
-        char_set_aff_abils_wis(ch, a.wis + mod)
+        ch.aff_abils.wis = a.wis + mod
     elif loc == APPLY_CON:
-        char_set_aff_abils_con(ch, a.con + mod)
+        ch.aff_abils.con = a.con + mod
     elif loc == APPLY_CHA:
-        char_set_aff_abils_cha(ch, a.cha + mod)
+        ch.aff_abils.cha = a.cha + mod
     elif loc == APPLY_AGE:
         ch.time.birth = ch.time.birth - mod * SECS_PER_MUD_YEAR
     elif loc == APPLY_CHAR_WEIGHT:
@@ -140,7 +129,7 @@ def aff_apply_modify(g: GameWorld, ch: Character, loc: int, mod: int, spec: int,
     elif loc == APPLY_LIFEMAX:
         ch.lifebonus = ch.lifebonus + mod
     elif loc == APPLY_TURN_LEVEL:
-        char_set_tlevel(g, ch, char_get_tlevel(g, ch) + mod)
+        ch.tlevel = ch.tlevel + mod
     elif loc == APPLY_SKILL:
         skill = Skill.by_id(spec)  # (a number that's no skill changes nothing a character keeps)
         if skill is not None:
@@ -234,12 +223,12 @@ def affect_total(g: GameWorld, ch: Character) -> None:
 
     # Make certain values are between 0..100, not < 0 and not > 100!
     b, a = ch.bonuses, ch.aff_abils
-    char_set_aff_abils_str(ch, max(0, min(a.str, 70 if b[BONUS_WIMP] > 0 else 100)))
-    char_set_aff_abils_intel(ch, max(0, min(a.intel, 70 if b[BONUS_DULL] > 0 else 100)))
-    char_set_aff_abils_wis(ch, max(0, min(a.wis, 70 if b[BONUS_FOOLISH] > 0 else 100)))
-    char_set_aff_abils_cha(ch, max(0, min(a.cha, 70 if b[BONUS_SLOW] > 0 else 100)))
-    char_set_aff_abils_dex(ch, max(0, min(a.dex, 70 if b[BONUS_CLUMSY] > 0 else 100)))
-    char_set_aff_abils_con(ch, max(0, min(a.con, 70 if b[BONUS_FRAIL] > 0 else 100)))
+    ch.aff_abils.str = max(0, min(a.str, 70 if b[BONUS_WIMP] > 0 else 100))
+    ch.aff_abils.intel = max(0, min(a.intel, 70 if b[BONUS_DULL] > 0 else 100))
+    ch.aff_abils.wis = max(0, min(a.wis, 70 if b[BONUS_FOOLISH] > 0 else 100))
+    ch.aff_abils.cha = max(0, min(a.cha, 70 if b[BONUS_SLOW] > 0 else 100))
+    ch.aff_abils.dex = max(0, min(a.dex, 70 if b[BONUS_CLUMSY] > 0 else 100))
+    ch.aff_abils.con = max(0, min(a.con, 70 if b[BONUS_FRAIL] > 0 else 100))
 
 
 def affect_to_char(g: GameWorld, ch: Character, af: affected_type) -> None:
@@ -289,7 +278,7 @@ def affect_join(
 ) -> None:
     """af added to ch, in place of the first affect of the same type, location and specific (af's duration and
     modifier first added to or averaged with that one's, as asked)."""
-    for hjp in list(char_affects(ch)):
+    for hjp in list(ch.affected):
         if hjp.type == af.type and hjp.location == af.location and hjp.specific == af.specific:
             if add_dur:
                 af.duration += hjp.duration

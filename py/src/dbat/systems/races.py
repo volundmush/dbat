@@ -16,16 +16,6 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities import Character, MobTemplate, Object
-from dbat.entities.accessors import (
-    char_get_practice_points,
-    char_get_rp,
-    char_get_transclass,
-    char_get_transcost,
-    char_set_practice_points,
-    char_set_rp,
-    char_set_transcost,
-    getBasePL,
-)
 from dbat.entities.character_utils import (
     char_body_flagged,
     char_body_set,
@@ -236,7 +226,7 @@ def race_current_form(g: GameWorld, ch: Character) -> transform_bonus:
             return base_form
         if char_ether_stream(g, ch):
             bon_mult += 0.5
-        hoshi_form.bonus = int((getBasePL(ch) * 0.1) * bon_mult)
+        hoshi_form.bonus = int((ch.basepl * 0.1) * bon_mult)
         return hoshi_form
     tier = race_current_trans_tier(ch)
     if not tier:
@@ -299,18 +289,17 @@ def calc_soft_cap(ch: Character) -> int:
 
 def bring_to_cap(ch: Character) -> None:
     """(commands/other/training.cpp)"""
-    from dbat.entities.accessors import getBaseKI, getBasePL, getBaseST
     from dbat.entities.character_utils import gainBaseKI, gainBasePL, gainBaseST
 
     p_trans = ch.race.can_transform and not ch.race.can_revert
     cap = calc_soft_cap(ch)
     if ch.race.soft_cap_type(ch) == SOFTCAP_FIXED:
-        if getBasePL(ch) < cap:
-            gainBasePL(ch, cap - getBasePL(ch) - 1, p_trans)
-        if getBaseKI(ch) < cap:
-            gainBaseKI(ch, cap - getBaseKI(ch) - 1, p_trans)
-        if getBaseST(ch) < cap:
-            gainBaseST(ch, cap - getBaseST(ch) - 1, p_trans)
+        if ch.basepl < cap:
+            gainBasePL(ch, cap - ch.basepl - 1, p_trans)
+        if ch.baseki < cap:
+            gainBaseKI(ch, cap - ch.baseki - 1, p_trans)
+        if ch.basest < cap:
+            gainBaseST(ch, cap - ch.basest - 1, p_trans)
 
 
 def wield_type(chsize: int, weap: Object) -> int:
@@ -366,17 +355,17 @@ def race_check_trans_unlock(g: GameWorld, ch: Character, tier: int) -> bool:
         return False
 
     rpp_cost = ch.race.unlock_rpp_cost(ch, tier)
-    if rpp_cost and not char_get_transcost(ch, tier - 1):
-        if char_get_rp(ch) < rpp_cost:
+    if rpp_cost and not ch.transcost[(tier - 1)]:
+        if ch.rp < rpp_cost:
             send_to_char(g, ch, "You need {:d} RPP in order to unlock this transformation.\r\n", rpp_cost)
             return False
-        char_set_rp(ch, char_get_rp(ch) - rpp_cost)
-        char_set_transcost(ch, tier - 1, 1)
+        ch.rp = ch.rp - rpp_cost
+        ch.transcost[(tier - 1)] = 1
         send_to_char(g, ch, "You pay {:d} RPP to permanently unlock this transformation!\r\n", rpp_cost)
 
     ps_cost = ch.race.unlock_ps_cost(tier)  # Android upgrades cost PS instead of RPP; anything can
-    if ps_cost and not char_get_transcost(ch, tier - 1):
-        if char_get_practice_points(g, ch) < ps_cost:
+    if ps_cost and not ch.transcost[(tier - 1)]:
+        if ch.practice_points < ps_cost:
             send_to_char(
                 g,
                 ch,
@@ -384,8 +373,8 @@ def race_check_trans_unlock(g: GameWorld, ch: Character, tier: int) -> bool:
                 ps_cost,
             )
             return False
-        char_set_practice_points(g, ch, char_get_practice_points(g, ch) - ps_cost)
-        char_set_transcost(ch, tier - 1, 1)
+        ch.practice_points = ch.practice_points - ps_cost
+        ch.transcost[(tier - 1)] = 1
         send_to_char(g, ch, "You pay {:d} PS to permanently unlock this transformation!\r\n", ps_cost)
 
     return True
@@ -393,7 +382,7 @@ def race_check_trans_unlock(g: GameWorld, ch: Character, tier: int) -> bool:
 
 def _bpl_req(ch: Character, tier: int) -> str:
     """A form's base PL requirement as race_display_forms() shows it: hidden until ch is within three quarters."""
-    return add_commas(trans_req(ch, tier)) if getBasePL(ch) >= trans_req(ch, tier) * 0.75 else "??????????"
+    return add_commas(trans_req(ch, tier)) if ch.basepl >= trans_req(ch, tier) * 0.75 else "??????????"
 
 
 def race_display_forms(g: GameWorld, ch: Character) -> None:
@@ -410,7 +399,7 @@ def race_display_forms(g: GameWorld, ch: Character) -> None:
 
 
 def race_display_trans_req(g: GameWorld, ch: Character) -> None:
-    _sw1 = char_get_transclass(ch)
+    _sw1 = ch.transclass
     if _sw1 == 1:
         send_to_char(g, ch, "\r\n@RYou have @rterrible@R transformation BPL Requirements.@n\r\n")
     elif _sw1 == 2:

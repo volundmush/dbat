@@ -23,18 +23,6 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities import Character
-from dbat.entities.accessors import (
-    char_get_aff_abils_con,
-    char_get_aff_abils_intel,
-    char_get_aff_abils_str,
-    char_get_bonuses,
-    char_get_defender,
-    char_get_fighting,
-    char_get_genome,
-    char_get_position,
-    char_set_poisonby,
-    char_set_position,
-)
 from dbat.entities.character_utils import (
     assign_affect,
     can_grav,
@@ -201,10 +189,8 @@ def slam_crater(s: strike_shot, where: int) -> None:
             vict,
         )
         setStatusKnockedOut(vict)
-    elif (char_get_position(vict) == POS_STANDING or char_get_position(vict) == POS_FIGHTING) and not has_flag(
-        vict, AffFlag.KNOCKED
-    ):
-        char_set_position(vict, POS_SITTING)
+    elif (vict.position == POS_STANDING or vict.position == POS_FIGHTING) and not has_flag(vict, AffFlag.KNOCKED):
+        vict.position = POS_SITTING
     if room_get_dmg(g, here()) > 95 or has_flag(room_of(g, here()), RoomFlag.SPACE):
         return
     act_triple(
@@ -246,7 +232,7 @@ def tailwhip_knockdown(s: strike_shot, where: int) -> None:
     if (
         where <= 3
         and not has_flag(nn(s.vict), AffFlag.FLYING)
-        and char_get_position(nn(s.vict)) == POS_STANDING
+        and nn(s.vict).position == POS_STANDING
         and rand_number(s.g, 1, 8) >= (6 if where == 2 else 7)
     ):
         handle_knockdown(s.g, nn(s.vict))
@@ -623,7 +609,7 @@ def bite_victim(g: GameWorld, ch: Character, vict: Character, skill: int, stcost
     if not can_kill(g, ch, vict, None, 0):
         return
     if handle_defender(g, vict, ch):
-        vict = nn(char_get_defender(g, vict))
+        vict = nn(vict.defender)
     index = check_def(g, vict)
     prob = roll_accuracy(g, ch, skill, True)
     perc = chance_to_hit(g, ch)
@@ -734,15 +720,15 @@ def bite_victim(g: GameWorld, ch: Character, vict: Character, skill: int, stcost
         act_triple(g, bite_msgs, ch, None, vict)
         if bite_crit != 2:
             dmg = int(dmg * calc_critical(g, ch, bite_crit))
-        elif char_get_bonuses(ch, BONUS_SOFT):
+        elif ch.bonuses[BONUS_SOFT]:
             dmg = int(dmg * calc_critical(g, ch, 2))
         hurt(g, 0, 0, ch, vict, None, dmg, 0)
         dam_eq_loc(g, vict, bite_eq)
-    if not char_is_npc(ch) and axion_dice(g, 0) > char_get_aff_abils_con(vict) and rand_number(g, 1, 5) == 5:
+    if not char_is_npc(ch) and axion_dice(g, 0) > vict.aff_abils.con and rand_number(g, 1, 5) == 5:
         act(g, "@R$N@r was poisoned by your bite!@n", True, ch, None, vict, act_target(act_to.actor))
         act(g, "@rYou were poisoned by the bite!@n", True, ch, None, vict, act_target(act_to.vict))
-        char_set_poisonby(vict, ch)
-        duration = char_get_aff_abils_intel(ch) // 50 + 1
+        vict.poisonby = ch
+        duration = ch.aff_abils.intel // 50 + 1
         assign_affect(g, vict, AffFlag.POISON, Skill.POISON, duration, 0, 0, 0, 0, 0, 0)
     pcost(g, ch, 0, stcost)
 
@@ -763,14 +749,12 @@ def do_bite(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
     arg, _ = take_arg(argument)
     vict = None
     obj = None
-    if not char_is_npc(ch) and (
-        ch.race is not Race.MUTANT or (char_get_genome(ch, 0) != 7 and char_get_genome(ch, 1) != 7)
-    ):
+    if not char_is_npc(ch) and (ch.race is not Race.MUTANT or (ch.genome[(0)] != 7 and ch.genome[(1)] != 7)):
         send_to_char(g, ch, "You don't want to put that in your mouth, you don't know where it has been!\r\n")
         return
     if not can_grav(g, ch):
         return
-    if (not arg) and not char_get_fighting(g, ch):
+    if (not arg) and not ch.fighting:
         return
     if not check_points(g, ch, 0, getEffMaxPL(g, ch) // 200):
         return
@@ -779,7 +763,7 @@ def do_bite(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
         skill = 60
     # whoever is named, or else whoever ch is fighting here, or else something here
     if not arg or (vict := get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)) is None:
-        foe = char_get_fighting(g, ch)
+        foe = ch.fighting
         if foe is not None and foe.in_room == ch.in_room:
             vict = foe
         elif (
@@ -792,7 +776,7 @@ def do_bite(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
         return
     if not can_kill(g, ch, None, obj, 0):
         return
-    dmg = getCurPL(g, ch) // 10000 + char_get_aff_abils_str(ch)
+    dmg = getCurPL(g, ch) // 10000 + ch.aff_abils.str
     act(
         g, "@C$n@W bites $p@W extremely hard!@n", True, ch, obj, None, act_target(act_to.room)
     )  # quirk: the biter isn't told

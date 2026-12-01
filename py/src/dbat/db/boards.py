@@ -39,14 +39,6 @@ from dbat.consts import (
 from dbat.db.players.index import get_id_by_name
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character, Object, ObjectPrototype, ObjectTemplate
-from dbat.entities.accessors import (
-    char_get_admlevel,
-    char_get_desc,
-    char_get_lboard,
-    char_set_lboard,
-    obj_get_short_description,
-    obj_get_value,
-)
 from dbat.entities.character_utils import (
     char_get_name,
     char_is_npc,
@@ -251,17 +243,17 @@ def load_board(g: GameWorld, board_vnum: obj_vnum) -> board_info | None:
         mud_log("Board vnum {:d}, Version {:d}", board.vnum, board.version)
     else:
         if (
-            t[0] != obj_get_value(obj, VAL_BOARD_READ)
-            or t[1] != obj_get_value(obj, VAL_BOARD_WRITE)
-            or t[2] != obj_get_value(obj, VAL_BOARD_ERASE)
+            t[0] != obj.value[VAL_BOARD_READ]
+            or t[1] != obj.value[VAL_BOARD_WRITE]
+            or t[2] != obj.value[VAL_BOARD_ERASE]
         ):
             mud_log(
                 "Mismatch in board <-> object read/write/remove settings for board [vnum: {:d}]. Correcting.",
                 board_vnum,
             )
-        board.read_lvl = obj_get_value(obj, VAL_BOARD_READ)
-        board.write_lvl = obj_get_value(obj, VAL_BOARD_WRITE)
-        board.remove_lvl = obj_get_value(obj, VAL_BOARD_ERASE)
+        board.read_lvl = obj.value[VAL_BOARD_READ]
+        board.write_lvl = obj.value[VAL_BOARD_WRITE]
+        board.remove_lvl = obj.value[VAL_BOARD_ERASE]
         board.version = t[4]
     board.num_messages = t[3]
 
@@ -345,9 +337,9 @@ def create_new_board(g: GameWorld, board_vnum: obj_vnum) -> board_info | None:
         cap = g.config_info.play.level_cap
         board.read_lvl = board.write_lvl = board.remove_lvl = cap
     else:
-        board.read_lvl = obj_get_value(obj, VAL_BOARD_READ)
-        board.write_lvl = obj_get_value(obj, VAL_BOARD_WRITE)
-        board.remove_lvl = obj_get_value(obj, VAL_BOARD_ERASE)
+        board.read_lvl = obj.value[VAL_BOARD_READ]
+        board.write_lvl = obj.value[VAL_BOARD_WRITE]
+        board.remove_lvl = obj.value[VAL_BOARD_ERASE]
     board.vnum = board_vnum
     board.version = CURRENT_BOARD_VER
 
@@ -434,7 +426,7 @@ def _mark_board_visited(g: GameWorld, ch: Character, vnum: obj_vnum) -> None:
     """Records that ch has just looked at a special board."""
     sb = _find_special_board(vnum)
     if sb is not None:
-        char_set_lboard(ch, sb[1], game_now(g))
+        ch.lboard[sb[1]] = game_now(g)
 
 
 def _announce_new_post(g: GameWorld, vnum: obj_vnum) -> None:
@@ -454,24 +446,24 @@ def _announce_new_post(g: GameWorld, vnum: obj_vnum) -> None:
         tch = nn(d.character)
         if has_flag(tch, PlayerFlag.WRITING):
             continue
-        if admin_only and char_get_admlevel(tch) < 1:
+        if admin_only and tch.admlevel < 1:
             continue
-        if getattr(g, newest) > char_get_lboard(tch, lboard):
+        if getattr(g, newest) > tch.lboard[lboard]:
             send_to_char(g, tch, "\r\n@GThere is a new {} Board Post.@n\r\n", label)
 
 
 def board_login_notices(g: GameWorld, ch: Character) -> None:
     """The new posts ch is told of as they come into the game."""
-    admin = char_get_admlevel(ch) >= 1
-    if admin and char_get_lboard(ch, 1) < g.BOARDNEWIMM:
+    admin = ch.admlevel >= 1
+    if admin and ch.lboard[(1)] < g.BOARDNEWIMM:
         send_to_char(g, ch, "\r\n@GMake sure to check the immortal board, there is a new post there.@n\r\n")
-    if admin and char_get_lboard(ch, 2) < g.BOARDNEWCOD:
+    if admin and ch.lboard[(2)] < g.BOARDNEWCOD:
         send_to_char(g, ch, "\r\n@GMake sure to check the request file, it has been updated.@n\r\n")
-    if admin and char_get_lboard(ch, 4) < g.BOARDNEWBUI:
+    if admin and ch.lboard[(4)] < g.BOARDNEWBUI:
         send_to_char(g, ch, "\r\n@GMake sure to check the builder board, there is a new post there.@n\r\n")
-    if admin and char_get_lboard(ch, 3) < g.BOARDNEWDUO:
+    if admin and ch.lboard[(3)] < g.BOARDNEWDUO:
         send_to_char(g, ch, "\r\n@GMake sure to check punishment board, there is a new post there.@n\r\n")
-    if char_get_lboard(ch, 0) < g.BOARDNEWMORT:
+    if ch.lboard[(0)] < g.BOARDNEWMORT:
         send_to_char(g, ch, "\r\n@GThere is a new bulletin board post.@n\r\n")
 
 
@@ -557,7 +549,7 @@ def _send_board_banner(g: GameWorld, ch: Character, obj: ObjectTemplate | None, 
         send_to_char(g, ch, "@rO@b============================================================================@rO@n\n")
         send_to_char(g, ch, _USAGE)
         return
-    send_to_char(g, ch, "@W                  This is the {:>20}\r\n", obj_get_short_description(obj))
+    send_to_char(g, ch, "@W                  This is the {:>20}\r\n", obj.short_description)
     send_to_char(
         g,
         ch,
@@ -578,7 +570,7 @@ def show_board(g: GameWorld, board_vnum: obj_vnum, ch: Character) -> None:
     if board is None:
         send_to_char(g, ch, "Error: Your board could not be found. Please report.\n")
         return
-    if char_get_admlevel(ch) < board.read_lvl:
+    if ch.admlevel < board.read_lvl:
         send_to_char(g, ch, "You try but fail to understand the holy words.\r\n")
         return
 
@@ -629,7 +621,7 @@ def board_display_msg(g: GameWorld, board_vnum: obj_vnum, ch: Character, arg: in
     if board is None:
         send_to_char(g, ch, "Error: Your board could not be found. Please report.\n")
         return
-    if char_get_admlevel(ch) < board.read_lvl:
+    if ch.admlevel < board.read_lvl:
         send_to_char(g, ch, "You try but fail to understand the holy words.\r\n")
         return
     if board.messages is None:
@@ -670,7 +662,7 @@ def _start_post(g: GameWorld, board: board_info, msg: board_msg, ch: Character) 
     board.num_messages = max(board.num_messages + 1, 1)
     _add_message_head(board, msg)
     set_flag(ch, PlayerFlag.WRITING, True)
-    string_write(nn(char_get_desc(ch)), text_slot(msg, "data"), MAX_MESSAGE_LENGTH, board.vnum.value + BOARD_MAGIC)
+    string_write(nn(ch.desc), text_slot(msg, "data"), MAX_MESSAGE_LENGTH, board.vnum.value + BOARD_MAGIC)
     _announce_new_post(g, board.vnum)
 
 
@@ -679,14 +671,14 @@ def write_board_message(g: GameWorld, board_vnum: obj_vnum, ch: Character, arg: 
     if char_is_npc(ch):
         send_to_char(g, ch, "Orwellian police thwart your attempt at free speech.\r\n")
         return
-    if char_get_desc(ch) is None:
+    if ch.desc is None:
         return
     board = locate_board(g, board_vnum)
     if board is None:
         send_to_char(g, ch, "Error: Your board could not be found. Please report.\n")
         mud_log("Error in write_board_msg - board #{:d}", raw_or_none(board_vnum))
         return
-    if char_get_admlevel(ch) < board.write_lvl:
+    if ch.admlevel < board.write_lvl:
         send_to_char(g, ch, "You are not holy enough to write on this board.\r\n")
         return
 
@@ -703,17 +695,17 @@ def write_board_message(g: GameWorld, board_vnum: obj_vnum, ch: Character, arg: 
 
 def board_respond(g: GameWorld, board_vnum: obj_vnum, ch: Character, mnum: int) -> None:
     """A new message begun on the board, quoting the one numbered so."""
-    if char_get_desc(ch) is None:
+    if ch.desc is None:
         return
     board = locate_board(g, board_vnum)
     if board is None:
         send_to_char(g, ch, "Error: Your board could not be found. Please report.\n")
         mud_log("Error in board_respond - board #{:d}", raw_or_none(board_vnum))
         return
-    if char_get_admlevel(ch) < board.write_lvl:
+    if ch.admlevel < board.write_lvl:
         send_to_char(g, ch, "You are not holy enough to write on this board.\r\n")
         return
-    if char_get_admlevel(ch) < board.read_lvl:
+    if ch.admlevel < board.read_lvl:
         send_to_char(g, ch, "You are not holy enough to respond to this board.\r\n")
         return
     if has_flag(ch, PrefFlag.VIEWORDER):
@@ -732,7 +724,7 @@ def board_respond(g: GameWorld, board_vnum: obj_vnum, ch: Character, mnum: int) 
     msg.data = str_format(
         "\t@D------- @cQuoted message @D-------@w\r\n{}\t@D   ------- @cEnd Quote @D-------@w\r\n", other.data
     )
-    write_to_output(g, nn(char_get_desc(ch)), msg.data)
+    write_to_output(g, nn(ch.desc), msg.data)
     _start_post(g, board, msg, ch)
 
 
@@ -759,11 +751,7 @@ def remove_board_msg(g: GameWorld, board_vnum: obj_vnum, ch: Character, arg: int
     if obj is None:
         mud_log("Board doesn't exists! Weird.")
         return
-    if (
-        not has_flag(obj, ExtraFlag.CBOARD)
-        and char_get_admlevel(ch) < board.remove_lvl
-        and msg.name != char_get_name(ch)
-    ):
+    if not has_flag(obj, ExtraFlag.CBOARD) and ch.admlevel < board.remove_lvl and msg.name != char_get_name(ch):
         send_to_char(g, ch, "You can't remove other people's messages.\r\n")
         return
     if message_being_written(g, msg):

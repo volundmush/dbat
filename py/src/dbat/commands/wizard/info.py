@@ -120,81 +120,9 @@ from dbat.dg.dg_scripts import find_trigger
 from dbat.dg.dg_wizcmd import do_sstat_character, do_sstat_object, do_sstat_room, find_uid_name
 from dbat.entities import Character, MobPrototype, MobTemplate, Object, ObjectTemplate, Room, Zone
 from dbat.entities.accessors import (
-    char_affects,
     char_by_id,
-    char_get_admlevel,
-    char_get_aff_abils_cha,
-    char_get_aff_abils_con,
-    char_get_aff_abils_dex,
-    char_get_aff_abils_intel,
-    char_get_aff_abils_str,
-    char_get_aff_abils_wis,
-    char_get_affected_by,
-    char_get_alias,
-    char_get_alignment,
-    char_get_armor,
-    char_get_bank_gold,
-    char_get_bonuses,
-    char_get_carry_weight,
-    char_get_class_level,
     char_get_conditions,
-    char_get_dcount,
-    char_get_ddesc,
-    char_get_desc,
-    char_get_droom,
-    char_get_equipment,
-    char_get_exp,
-    char_get_fighting,
-    char_get_followers,
-    char_get_gold,
-    char_get_hometown,
-    char_get_id,
-    char_get_idnum,
-    char_get_in_room,
-    char_get_inventory,
-    char_get_lastpl,
-    char_get_ldesc,
-    char_get_level_adj,
-    char_get_lifeperc,
-    char_get_load_room,
-    char_get_loguser,
-    char_get_master,
-    char_get_master_id,
-    char_get_memory,
-    char_get_mob_flags,
-    char_get_mob_specials_damnodice,
-    char_get_mob_specials_damsizedice,
-    char_get_mob_specials_default_pos,
-    char_get_nr,
-    char_get_olc_zone,
-    char_get_position,
-    char_get_proto_script,
-    char_get_race_level,
-    char_get_raw_title,
-    char_get_sdesc,
-    char_get_sex,
-    char_get_sits,
-    char_get_time_created,
-    char_get_time_logon,
-    char_get_time_played,
-    char_get_timer,
-    exit_description,
-    exit_keyword,
-    getBaseKI,
-    getBasePL,
-    getBaseST,
     obj_by_id,
-    obj_get_action_description,
-    obj_get_generation,
-    obj_get_healcharge,
-    obj_get_item_number,
-    obj_get_lload,
-    obj_get_proto_script,
-    obj_get_room_loaded,
-    obj_get_short_description,
-    obj_get_sitting,
-    obj_get_unique_id,
-    obj_get_value,
 )
 from dbat.entities.assemblies import assemblyListToChar
 from dbat.entities.character_utils import (
@@ -367,19 +295,17 @@ def do_finddoor(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
             vnum = obj_get_vnum(g, obj)
     if vnum is not None:
         assert obj is not None
-        buf = str_format("Doors unlocked by key [{:d}] {} are:\r\n", vnum.value, obj_get_short_description(obj))
+        buf = str_format("Doors unlocked by key [{:d}] {} are:\r\n", vnum.value, obj.short_description)
         for i in g.rooms.vnums():
             for d in range(NUM_OF_DIRS):
                 ex = room_get_dir_option(g, i, d)
                 if ex is not None and ex.key != obj_vnum(0) and ex.key == vnum:  # a key of 0 is passed over
                     num += 1
-                    buf += str_format("[{:>3d}] Room {:d}, {} ({})\r\n", num, i.value, dirs[d], exit_keyword(ex))
+                    buf += str_format("[{:>3d}] Room {:d}, {} ({})\r\n", num, i.value, dirs[d], ex.keyword)
         if num > 0:
             send_to_char(g, ch, buf)
         else:
-            send_to_char(
-                g, ch, "No doors were found for key [{:d}] {}.\r\n", vnum.value, obj_get_short_description(obj)
-            )
+            send_to_char(g, ch, "No doors were found for key [{:d}] {}.\r\n", vnum.value, obj.short_description)
 
 
 # What vnum lists, by the word for it: every kind the word abbreviates is listed
@@ -438,29 +364,29 @@ def _list_zone_commands_room(g: GameWorld, ch: Character, rvnum: room_vnum) -> N
             # start listing
             if c == "M":
                 send_to_char(g, ch, "{}Load {}@y [@c{:d}@y], MaxMud : {:d}, MaxR : {:d}, Chance : {:d}\r\n",
-                             then, char_get_sdesc(nn(mob_proto_of(g, mob_vnum(z.arg1)))),
+                             then, nn(mob_proto_of(g, mob_vnum(z.arg1))).short_descr,
                              nn(mob_proto_of(g, mob_vnum(z.arg1))).vnum.value, z.arg2, z.arg4, z.arg5)  # fmt: skip
             elif c == "G":
                 send_to_char(g, ch, "{}Give it {}@y [@c{:d}@y], Max : {:d}, Chance : {:d}\r\n",
-                             then, obj_get_short_description(nn(obj_proto_of(g, obj_vnum(z.arg1)))),
+                             then, nn(obj_proto_of(g, obj_vnum(z.arg1))).short_description,
                              nn(obj_proto_of(g, obj_vnum(z.arg1))).vnum.value, z.arg2, z.arg5)  # fmt: skip
             elif c == "O":
                 send_to_char(g, ch, "{}Load {}@y [@c{:d}@y], Max : {:d}, MaxR : {:d}, Chance : {:d}\r\n",
-                             then, obj_get_short_description(nn(obj_proto_of(g, obj_vnum(z.arg1)))),
+                             then, nn(obj_proto_of(g, obj_vnum(z.arg1))).short_description,
                              nn(obj_proto_of(g, obj_vnum(z.arg1))).vnum.value, z.arg2, z.arg4, z.arg5)  # fmt: skip
             elif c == "E":
                 send_to_char(g, ch, "{}Equip with {}@y [@c{:d}@y], {}, Max : {:d}, Chance : {:d}\r\n",
-                             then, obj_get_short_description(nn(obj_proto_of(g, obj_vnum(z.arg1)))),
+                             then, nn(obj_proto_of(g, obj_vnum(z.arg1))).short_description,
                              nn(obj_proto_of(g, obj_vnum(z.arg1))).vnum.value, BodyPart.labels()[z.arg3], z.arg2, z.arg5)  # fmt: skip
             elif c == "P":
                 send_to_char(g, ch, "{}Put {}@y [@c{:d}@y] in {}@y [@c{:d}@y], Max : {:d}, Chance : {:d}\r\n",
-                             then, obj_get_short_description(nn(obj_proto_of(g, obj_vnum(z.arg1)))),
+                             then, nn(obj_proto_of(g, obj_vnum(z.arg1))).short_description,
                              nn(obj_proto_of(g, obj_vnum(z.arg1))).vnum.value,
-                             obj_get_short_description(nn(obj_proto_of(g, obj_vnum(z.arg3)))),
+                             nn(obj_proto_of(g, obj_vnum(z.arg3))).short_description,
                              nn(obj_proto_of(g, obj_vnum(z.arg3))).vnum.value, z.arg2, z.arg5)  # fmt: skip
             elif c == "R":
                 send_to_char(g, ch, "{}Remove {}@y [@c{:d}@y] from room.\r\n",
-                             then, obj_get_short_description(nn(obj_proto_of(g, obj_vnum(z.arg2)))),
+                             then, nn(obj_proto_of(g, obj_vnum(z.arg2))).short_description,
                              nn(obj_proto_of(g, obj_vnum(z.arg2))).vnum.value)  # fmt: skip
             elif c == "D":
                 send_to_char(g, ch, "{}Set door {} as {}.\r\n", then, dirs[z.arg2],
@@ -480,13 +406,13 @@ def _list_zone_commands_room(g: GameWorld, ch: Character, rvnum: room_vnum) -> N
 
 
 def _do_stat_room(g: GameWorld, ch: Character) -> None:
-    rm = nn(room_of(g, char_get_in_room(ch)))
+    rm = nn(room_of(g, ch.in_room))
 
     send_to_char(g, ch, "Room name: @c{}@n\r\n", rm.name)
 
     buf2 = type_name(sector_types, rm.sector_type)
     send_to_char(g, ch, "Zone: [{:>3d}], VNum: [@g{:>5d}@n], RNum: [{:>5d}], IDNum: [{:>5d}], Type: {}\r\n",
-                 nn(rm.zone).number.value, rm.number.value, raw_or_none(char_get_in_room(ch)),
+                 nn(rm.zone).number.value, rm.number.value, raw_or_none(ch.in_room),
                  rm.number.value + ROOM_ID_BASE, buf2)  # fmt: skip
 
     buf2 = rm.room_flags.label_list() or "None "
@@ -525,7 +451,7 @@ def _do_stat_room(g: GameWorld, ch: Character) -> None:
             if not char_can_see_obj(g, ch, j):
                 continue
 
-            column += send_to_char(g, ch, "{} {}", "," if found else "", obj_get_short_description(j))
+            column += send_to_char(g, ch, "{} {}", "," if found else "", j.short_description)
             found += 1
             if column >= 62:
                 send_to_char(g, ch, "{}\r\n", "," if _next_obj_in(g, rm.contents, j) else "")
@@ -543,9 +469,9 @@ def _do_stat_room(g: GameWorld, ch: Character) -> None:
         buf2 = ex.exit_info.mask_label_list() or "None "
 
         send_to_char(g, ch, "Exit @c{:<5}@n:  To: [{}], Key: [{:>5d}], Keywrd: {}, Type: {}\r\n  DC Lock: [{:>2d}], DC Hide: [{:>2d}], DC Skill: [{:>4}], DC Move: [{:>2d}]\r\n{}",
-                     dirs[i], buf1, raw_or_none(ex.key), (exit_keyword(ex) or "None"), buf2,
+                     dirs[i], buf1, raw_or_none(ex.key), (ex.keyword or "None"), buf2,
                      ex.dclock, ex.dchide, "None" if ex.dcskill is None else ex.dcskill.label, ex.dcmove,
-                     (exit_description(ex) or "  No exit description.\r\n"))  # fmt: skip
+                     (ex.general_description or "  No exit description.\r\n"))  # fmt: skip
 
     # check the room for a script
     do_sstat_room(g, ch, rm)
@@ -555,30 +481,28 @@ def _do_stat_room(g: GameWorld, ch: Character) -> None:
 
 def _do_stat_object(g: GameWorld, ch: Character, j: Object) -> None:
     vnum = raw_or_none(obj_get_vnum(g, j))  # printed: -1 for one with no prototype
-    if obj_get_lload(j) > 0:
-        send_to_char(g, ch, "LOADED DROPPED: [{}]\r\n", asctime_text(obj_get_lload(j)))
+    if j.lload > 0:
+        send_to_char(g, ch, "LOADED DROPPED: [{}]\r\n", asctime_text(j.lload))
     if obj_get_vnum(g, j) == obj_vnum(65):
-        send_to_char(g, ch, "Healing Tank Charge Level: [{:d}]\r\n", obj_get_healcharge(j))
+        send_to_char(g, ch, "Healing Tank Charge Level: [{:d}]\r\n", j.healcharge)
     send_to_char(g, ch, "Name: '{}', Keywords: {}, Size: {}\r\n",
-                 (obj_get_short_description(j) or "<None>"), j.name, size_names[j.size])  # fmt: skip
+                 (j.short_description or "<None>"), j.name, size_names[j.size])  # fmt: skip
 
     buf = type_name(item_types, j.type_flag)
     send_to_char(g, ch, "VNum: [@g{:>5d}@n], RNum: [{:>5d}], Idnum: [{:>5d}], Type: {}, SpecProc: {}\r\n",
-                 vnum, raw_or_none(obj_get_item_number(j)), j.id, buf, "Exists" if obj_get_spec(g, j) else "None")  # fmt: skip
+                 vnum, raw_or_none(j.item_number), j.id, buf, "Exists" if obj_get_spec(g, j) else "None")  # fmt: skip
 
-    generation = obj_get_generation(j)
-    send_to_char(
-        g, ch, "Generation time: @g{}@nUnique ID: @g{:d}@n\r\n", asctime_text(generation) + "\n", obj_get_unique_id(j)
-    )
+    generation = j.generation
+    send_to_char(g, ch, "Generation time: @g{}@nUnique ID: @g{:d}@n\r\n", asctime_text(generation) + "\n", j.unique_id)
 
     send_to_char(g, ch, "Object Hit Points: [ @g{:>3d}@n/@g{:>3d}@n]\r\n",
-                 obj_get_value(j, VAL_ALL_HEALTH), obj_get_value(j, VAL_ALL_MAXHEALTH))  # fmt: skip
+                 j.value[VAL_ALL_HEALTH], j.value[VAL_ALL_MAXHEALTH])  # fmt: skip
 
-    send_to_char(g, ch, "Object loaded in room: @y{:d}@n\r\n", raw_or_none(obj_get_room_loaded(j)))
+    send_to_char(g, ch, "Object loaded in room: @y{:d}@n\r\n", raw_or_none(j.room_loaded))
 
-    send_to_char(g, ch, "Object Material: @y{}@n\r\n", material_names[obj_get_value(j, 7)])
+    send_to_char(g, ch, "Object Material: @y{}@n\r\n", material_names[j.value[(7)]])
 
-    sitter = obj_get_sitting(g, j)
+    sitter = j.sitting
     if sitter is not None:
         send_to_char(g, ch, "HOLDING: {}\r\n", char_get_name(sitter))
 
@@ -605,71 +529,69 @@ def _do_stat_object(g: GameWorld, ch: Character, j: Object) -> None:
 
     # NOTE: In order to make it this far, we must already be able to see the character holding the object. Therefore,
     # we do not need CAN_SEE().
-    send_to_char(g, ch, "In object: {}, ", obj_get_short_description(j.in_obj) if j.in_obj is not None else "None")
+    send_to_char(g, ch, "In object: {}, ", j.in_obj.short_description if j.in_obj is not None else "None")
     send_to_char(g, ch, "Carried by: {}, ", char_get_name(j.carried_by) if j.carried_by is not None else "Nobody")
     send_to_char(g, ch, "Worn by: {}\r\n", char_get_name(j.worn_by) if j.worn_by is not None else "Nobody")
 
     t = j.type_flag
     if t == ITEM_LIGHT:
-        if obj_get_value(j, VAL_LIGHT_HOURS) == -1:
+        if j.value[VAL_LIGHT_HOURS] == -1:
             send_to_char(g, ch, "Hours left: Infinite\r\n")
         else:
-            send_to_char(g, ch, "Hours left: [{:d}]\r\n", obj_get_value(j, VAL_LIGHT_HOURS))
+            send_to_char(g, ch, "Hours left: [{:d}]\r\n", j.value[VAL_LIGHT_HOURS])
     elif t == ITEM_SCROLL:
-        send_to_char(g, ch, "Spell: (Level {:d}) {}\r\n", obj_get_value(j, VAL_SCROLL_LEVEL),
-                     skill_name(obj_get_value(j, VAL_SCROLL_SPELL1)))  # fmt: skip
+        send_to_char(g, ch, "Spell: (Level {:d}) {}\r\n", j.value[VAL_SCROLL_LEVEL],
+                     skill_name(j.value[VAL_SCROLL_SPELL1]))  # fmt: skip
     elif t == ITEM_POTION:
-        send_to_char(g, ch, "Spells: (Level {:d}) {}, {}, {}\r\n", obj_get_value(j, VAL_POTION_LEVEL),
-                     skill_name(obj_get_value(j, VAL_POTION_SPELL1)),
-                     skill_name(obj_get_value(j, VAL_POTION_SPELL2)),
-                     skill_name(obj_get_value(j, VAL_POTION_SPELL3)))  # fmt: skip
+        send_to_char(g, ch, "Spells: (Level {:d}) {}, {}, {}\r\n", j.value[VAL_POTION_LEVEL],
+                     skill_name(j.value[VAL_POTION_SPELL1]),
+                     skill_name(j.value[VAL_POTION_SPELL2]),
+                     skill_name(j.value[VAL_POTION_SPELL3]))  # fmt: skip
     elif t in (ITEM_WAND, ITEM_STAFF):
         send_to_char(g, ch, "Spell: {} at level {:d}, {:d} (of {:d}) charges remaining\r\n",
-                     skill_name(obj_get_value(j, VAL_STAFF_SPELL)), obj_get_value(j, VAL_STAFF_LEVEL),
-                     obj_get_value(j, VAL_STAFF_CHARGES), obj_get_value(j, VAL_STAFF_MAXCHARGES))  # fmt: skip
+                     skill_name(j.value[VAL_STAFF_SPELL]), j.value[VAL_STAFF_LEVEL],
+                     j.value[VAL_STAFF_CHARGES], j.value[VAL_STAFF_MAXCHARGES])  # fmt: skip
     elif t == ITEM_WEAPON:
         send_to_char(g, ch, "Weapon Type: {}, Todam: {:d}d{:d}, Message type: {:d}\r\n",
-                     weapon_type[obj_get_value(j, VAL_WEAPON_SKILL)], obj_get_value(j, VAL_WEAPON_DAMDICE),
-                     obj_get_value(j, VAL_WEAPON_DAMSIZE), obj_get_value(j, VAL_WEAPON_DAMTYPE))  # fmt: skip
+                     weapon_type[j.value[VAL_WEAPON_SKILL]], j.value[VAL_WEAPON_DAMDICE],
+                     j.value[VAL_WEAPON_DAMSIZE], j.value[VAL_WEAPON_DAMTYPE])  # fmt: skip
         send_to_char(
             g,
             ch,
             "Average damage per round {:.1f}\r\n",
-            ((obj_get_value(j, VAL_WEAPON_DAMSIZE) + 1) / 2.0) * obj_get_value(j, VAL_WEAPON_DAMDICE),
+            ((j.value[VAL_WEAPON_DAMSIZE] + 1) / 2.0) * j.value[VAL_WEAPON_DAMDICE],
         )
-        send_to_char(
-            g, ch, "Crit type: {}, Crit range: {:d}-20\r\n", crit_type[obj_get_value(j, 6)], 20 - obj_get_value(j, 8)
-        )
+        send_to_char(g, ch, "Crit type: {}, Crit range: {:d}-20\r\n", crit_type[j.value[(6)]], 20 - j.value[(8)])
     elif t == ITEM_ARMOR:
         send_to_char(
             g,
             ch,
             "Armor Type: {}, AC-apply: [{:d}]\r\n",
-            armor_type[obj_get_value(j, VAL_ARMOR_SKILL)],
-            obj_get_value(j, VAL_ARMOR_APPLYAC),
+            armor_type[j.value[VAL_ARMOR_SKILL]],
+            j.value[VAL_ARMOR_APPLYAC],
         )
         send_to_char(g, ch, "Max dex bonus: {:d}, Armor penalty: {:d}, Spell failure: {:d}\r\n",
-                     obj_get_value(j, VAL_ARMOR_MAXDEXMOD), obj_get_value(j, VAL_ARMOR_CHECK), obj_get_value(j, VAL_ARMOR_SPELLFAIL))  # fmt: skip
+                     j.value[VAL_ARMOR_MAXDEXMOD], j.value[VAL_ARMOR_CHECK], j.value[VAL_ARMOR_SPELLFAIL])  # fmt: skip
     elif t == ITEM_TRAP:
         send_to_char(
             g,
             ch,
             "Spell: {:d}, - Hitpoints: {:d}\r\n",
-            obj_get_value(j, VAL_TRAP_SPELL),
-            obj_get_value(j, VAL_TRAP_HITPOINTS),
+            j.value[VAL_TRAP_SPELL],
+            j.value[VAL_TRAP_HITPOINTS],
         )
     elif t == ITEM_CONTAINER:
         buf = obj_container_flags(j).mask_label_list() or "None "
         send_to_char(g, ch, "Weight capacity: {:d}, Lock Type: {}, Key Num: {:d}, Corpse: {}\r\n",
-                     obj_get_value(j, VAL_CONTAINER_CAPACITY), buf, obj_get_value(j, VAL_CONTAINER_KEY),
-                     _yesno(obj_get_value(j, VAL_CONTAINER_CORPSE)))  # fmt: skip
+                     j.value[VAL_CONTAINER_CAPACITY], buf, j.value[VAL_CONTAINER_KEY],
+                     _yesno(j.value[VAL_CONTAINER_CORPSE]))  # fmt: skip
     elif t in (ITEM_DRINKCON, ITEM_FOUNTAIN):
-        buf = type_name(drinks, obj_get_value(j, VAL_DRINKCON_LIQUID))
+        buf = type_name(drinks, j.value[VAL_DRINKCON_LIQUID])
         send_to_char(g, ch, "Capacity: {:d}, Contains: {:d}, Poisoned: {}, Liquid: {}\r\n",
-                     obj_get_value(j, VAL_DRINKCON_CAPACITY), obj_get_value(j, VAL_DRINKCON_HOWFULL),
-                     _yesno(obj_get_value(j, VAL_DRINKCON_POISON)), buf)  # fmt: skip
+                     j.value[VAL_DRINKCON_CAPACITY], j.value[VAL_DRINKCON_HOWFULL],
+                     _yesno(j.value[VAL_DRINKCON_POISON]), buf)  # fmt: skip
     elif t == ITEM_NOTE:
-        send_to_char(g, ch, "Tongue: {:d}\r\n", obj_get_value(j, VAL_NOTE_LANGUAGE))
+        send_to_char(g, ch, "Tongue: {:d}\r\n", j.value[VAL_NOTE_LANGUAGE])
     elif t == ITEM_KEY:
         pass  # Nothing
     elif t == ITEM_FOOD:
@@ -677,14 +599,14 @@ def _do_stat_object(g: GameWorld, ch: Character, j: Object) -> None:
             g,
             ch,
             "Makes full: {:d}, Poisoned: {}\r\n",
-            obj_get_value(j, VAL_FOOD_FOODVAL),
-            _yesno(obj_get_value(j, VAL_FOOD_POISON)),
+            j.value[VAL_FOOD_FOODVAL],
+            _yesno(j.value[VAL_FOOD_POISON]),
         )
     elif t == ITEM_MONEY:
-        send_to_char(g, ch, "Coins: {:d}\r\n", obj_get_value(j, VAL_MONEY_SIZE))
+        send_to_char(g, ch, "Coins: {:d}\r\n", j.value[VAL_MONEY_SIZE])
     else:
         send_to_char(g, ch, "Values 0-12: [{:d}] [{:d}] [{:d}] [{:d}] [{:d}] [{:d}] [{:d}] [{:d}] [{:d}] [{:d}] [{:d}] [{:d}]\r\n",
-                     *(obj_get_value(j, n) for n in range(12)))  # fmt: skip
+                     *(j.value[n] for n in range(12)))  # fmt: skip
 
     # I deleted the "equipment status" code from here because it seemed more or less useless and just takes up
     # valuable screen space.
@@ -695,7 +617,7 @@ def _do_stat_object(g: GameWorld, ch: Character, j: Object) -> None:
 
         found = 0
         for j2 in obj_contents(g, j):
-            column += send_to_char(g, ch, "{} {}", "," if found else "", obj_get_short_description(j2))
+            column += send_to_char(g, ch, "{} {}", "," if found else "", j2.short_description)
             found += 1
             if column >= 62:
                 send_to_char(g, ch, "{}\r\n", "," if _next_obj_in(g, j.contains, j2) else "")
@@ -728,56 +650,52 @@ def _do_stat_character(g: GameWorld, ch: Character, k: Character) -> None:
     found = 0
 
     if char_is_npc(k):
-        send_to_char(g, ch, "LOADED AT: [{}]\r\n", asctime_text(char_get_lastpl(k)))
-    buf = type_name(genders, char_get_sex(k))
+        send_to_char(g, ch, "LOADED AT: [{}]\r\n", asctime_text(k.lastpl))
+    buf = type_name(genders, k.sex)
     send_to_char(g, ch, "{} {} '{}'  IDNum: [{:>5d}], In room [{:>5d}], Loadroom : [{:>5d}]\r\n",
                  buf, "PC" if not char_is_npc(k) else ("NPC" if not char_is_mob(g, k) else "MOB"),
-                 char_get_name(k), char_get_id(k) if char_is_npc(k) else char_get_idnum(k), raw_or_none(char_get_in_room(k)),
-                 raw_or_none(char_get_hometown(k)) if char_is_npc(k) else raw_or_none(char_get_load_room(g, k)))  # fmt: skip
+                 char_get_name(k), k.id if char_is_npc(k) else k.idnum, raw_or_none(k.in_room),
+                 raw_or_none(k.hometown) if char_is_npc(k) else raw_or_none(k.load_room))  # fmt: skip
 
-    send_to_char(g, ch, "DROOM: [{:>5d}]\r\n", raw_or_none(char_get_droom(k)))
+    send_to_char(g, ch, "DROOM: [{:>5d}]\r\n", raw_or_none(k.droom))
     if char_is_mob(g, k):
-        if char_get_master_id(k) > -1:
-            buf = str_format(", Master: {}", player_name_or(g, char_get_master_id(k), ""))  # none: "(null)", once
-        else:
-            buf = ""
-        send_to_char(g, ch, "Keyword: {}, VNum: [{:>5d}], RNum: [{:>5d}]{}\r\n", char_get_alias(k),
-                     raw_or_none(char_get_mob_vnum(g, k)), raw_or_none(char_get_nr(k)), buf)  # fmt: skip
+        # none: "(null)", once
+        buf = str_format(", Master: {}", player_name_or(g, k.master_id, "")) if k.master_id > -1 else ""
+        send_to_char(g, ch, "Keyword: {}, VNum: [{:>5d}], RNum: [{:>5d}]{}\r\n", k.name,
+                     raw_or_none(char_get_mob_vnum(g, k)), raw_or_none(k.nr), buf)  # fmt: skip
     else:
-        send_to_char(g, ch, "Title: {}\r\n", (char_get_raw_title(k) or "<None>"))
+        send_to_char(g, ch, "Title: {}\r\n", (k.title or "<None>"))
 
-    send_to_char(g, ch, "L-Des: {}@n", (char_get_ldesc(k) or "<None>\r\n"))
+    send_to_char(g, ch, "L-Des: {}@n", (k.long_descr or "<None>\r\n"))
     if g.config_info.advance.allow_multiclass:
         buf = class_desc_str(k, 1, False)
     else:
         buf = str_format("{}", char_sensei_name(k))
     buf2 = str_format("{}", char_true_race_name(k))
     send_to_char(g, ch, "Class: {}, Race: {}, Lev: [@y{:>2d}({:d}HD+{:d}cl+{:d})@n], XP: [@y{:d}@n]\r\n",
-                 buf, buf2, char_get_level(k), char_get_race_level(k),
-                 char_get_class_level(k), char_get_level_adj(k), char_get_exp(k))  # fmt: skip
+                 buf, buf2, char_get_level(k), k.race_level,
+                 k.level, k.level_adj, k.exp)  # fmt: skip
 
     if not char_is_npc(k):
-        created = asctime_text(char_get_time_created(k))[:10]
-        logon = asctime_text(char_get_time_logon(k))[:10]
+        created = asctime_text(k.time.created)[:10]
+        logon = asctime_text(k.time.logon)[:10]
 
         send_to_char(g, ch, "Created: [{}], Last Logon: [{}], Played [{:d}h {:d}m], Age [{:d}]\r\n",
-                     created, logon, char_get_time_played(k) // 3600,
-                     char_get_time_played(k) % 3600 // 60, age(g, k).year)  # fmt: skip
+                     created, logon, k.time.played // 3600,
+                     k.time.played % 3600 // 60, age(g, k).year)  # fmt: skip
 
-        if char_get_desc(k) is not None:
+        if k.desc is not None:
             send_to_char(g, ch, "@YOwned by User@D: [@C{}@D]@n\r\n", char_get_user(k))
         else:
-            send_to_char(g, ch, "@YOwned by User@D: [@C{}@D]@n\r\n", char_get_loguser(k))
+            send_to_char(g, ch, "@YOwned by User@D: [@C{}@D]@n\r\n", k.loguser)
         if not char_is_npc(k):
-            send_to_char(g, ch, "@RCharacter Deaths@D: @r{:d}@n\r\n", char_get_dcount(k))
+            send_to_char(g, ch, "@RCharacter Deaths@D: @r{:d}@n\r\n", k.dcount)
 
-        send_to_char(
-            g, ch, "Hometown: [{:d}], Align: [{:>4d}]", raw_or_none(char_get_hometown(k)), char_get_alignment(k)
-        )
+        send_to_char(g, ch, "Hometown: [{:d}], Align: [{:>4d}]", raw_or_none(k.hometown), k.alignment)
 
         # Display OLC zone for immorts
-        if char_get_admlevel(k) >= ADMLVL_BUILDER:
-            olc_zone = char_get_olc_zone(g, k)
+        if k.admlevel >= ADMLVL_BUILDER:
+            olc_zone = k.olc_zone
             if olc_zone == AEDIT_PERMISSION:
                 send_to_char(g, ch, ", OLC[@cActions@n]")
             elif olc_zone == HEDIT_PERMISSION:
@@ -788,44 +706,42 @@ def _do_stat_character(g: GameWorld, ch: Character, k: Character) -> None:
                 send_to_char(g, ch, ", OLC: [@c{:d}@n]", olc_zone.value)
         send_to_char(g, ch, "\r\n")
     send_to_char(g, ch, "Str: [@c{:d}@n]  Int: [@c{:d}@n]  Wis: [@c{:d}@n]  Dex: [@c{:d}@n]  Con: [@c{:d}@n]  Cha: [@c{:d}@n]\r\n",
-                 char_get_aff_abils_str(k), char_get_aff_abils_intel(k), char_get_aff_abils_wis(k), char_get_aff_abils_dex(k),
-                 char_get_aff_abils_con(k), char_get_aff_abils_cha(k))  # fmt: skip
+                 k.aff_abils.str, k.aff_abils.intel, k.aff_abils.wis, k.aff_abils.dex,
+                 k.aff_abils.con, k.aff_abils.cha)  # fmt: skip
 
     send_to_char(g, ch, "PL :[@g{:>12}@n]  KI :[@g{:>12}@n]  ST :[@g{:>12}@n]\r\n",
                  add_commas(getCurPL(g, k)), add_commas(getCurKI(g, k)), add_commas(getCurST(g, k)))  # fmt: skip
     send_to_char(g, ch, "MPL:[@g{:>12}@n]  MKI:[@g{:>12}@n]  MST:[@g{:>12}@n]\r\n",
                  add_commas(getEffMaxPL(g, k)), add_commas(getMaxKI(g, k)), add_commas(getMaxST(g, k)))  # fmt: skip
     send_to_char(g, ch, "BPL:[@g{:>12}@n]  BKI:[@g{:>12}@n]  BST:[@g{:>12}@n]\r\n",
-                 add_commas(getBasePL(k)), add_commas(getBaseKI(k)), add_commas(getBaseST(k)))  # fmt: skip
+                 add_commas(k.basepl), add_commas(k.baseki), add_commas(k.basest))  # fmt: skip
     send_to_char(g, ch, "LF :[@g{:>12}@n]  MLF:[@g{:>12}@n]  LFP:[@g{:>3d}@n]\r\n",
-                 add_commas(getCurLF(g, k)), add_commas(getMaxLF(g, k)), char_get_lifeperc(k))  # fmt: skip
+                 add_commas(getCurLF(g, k)), add_commas(getMaxLF(g, k)), k.lifeperc)  # fmt: skip
 
-    if char_get_admlevel(k):
-        send_to_char(
-            g, ch, "Admin Level: [@y{:d} - {}@n]\r\n", char_get_admlevel(k), admin_level_names[char_get_admlevel(k)]
-        )
+    if k.admlevel:
+        send_to_char(g, ch, "Admin Level: [@y{:d} - {}@n]\r\n", k.admlevel, admin_level_names[k.admlevel])
 
     send_to_char(g, ch, "Coins: [{:>9d}], Bank: [{:>9d}] (Total: {:d})\r\n",
-                 char_get_gold(k), char_get_bank_gold(k), char_get_gold(k) + char_get_bank_gold(k))  # fmt: skip
+                 k.gold, k.bank_gold, k.gold + k.bank_gold)  # fmt: skip
 
-    send_to_char(g, ch, "Armor: [{:d} ]\r\n", char_get_armor(k))
+    send_to_char(g, ch, "Armor: [{:d} ]\r\n", k.armor)
 
-    buf = type_name(position_types, char_get_position(k))
-    fighting = char_get_fighting(g, k)
+    buf = type_name(position_types, k.position)
+    fighting = k.fighting
     send_to_char(g, ch, "Pos: {}, Fighting: {}", buf, char_get_name(fighting) if fighting is not None else "Nobody")
 
-    desc = char_get_desc(k)
+    desc = k.desc
     if desc is not None:
         buf = type_name(connected_types, desc.connected)
         send_to_char(g, ch, ", Connected: {}", buf)
 
     if char_is_npc(k):
-        buf = type_name(position_types, char_get_mob_specials_default_pos(k))
+        buf = type_name(position_types, k.mob_specials.default_pos)
         send_to_char(g, ch, ", Default position: {}\r\n", buf)
-        buf = char_get_mob_flags(k).label_list() or "None "
+        buf = k.mob_flags.label_list() or "None "
         send_to_char(g, ch, "NPC flags: @c{}@n\r\n", buf)
     else:
-        send_to_char(g, ch, ", Idle Timer (in tics) [{:d}]\r\n", char_get_timer(k))
+        send_to_char(g, ch, ", Idle Timer (in tics) [{:d}]\r\n", k.timer)
 
         buf = char_get_player_flags(g, k).label_list() or "None "
         send_to_char(g, ch, "PLR: @c{}@n\r\n", buf)
@@ -834,13 +750,13 @@ def _do_stat_character(g: GameWorld, ch: Character, k: Character) -> None:
         send_to_char(g, ch, "PRF: @g{}@n\r\n", buf)
 
     if char_is_mob(g, k):
-        damsize = char_get_mob_specials_damsizedice(k)
-        damno = char_get_mob_specials_damnodice(k)
+        damsize = k.mob_specials.damsizedice
+        damno = k.mob_specials.damnodice
         send_to_char(g, ch, "Mob Spec-Proc: {}, NPC Bare Hand Dam: {:d}d{:d}\r\n",
-                     "Exists" if nn(mob_proto_of(g, char_get_nr(k))).func else "None", damno, damsize)  # fmt: skip
+                     "Exists" if nn(mob_proto_of(g, k.nr)).func else "None", damno, damsize)  # fmt: skip
         send_to_char(g, ch, "Average damage per round {:.1f} ({:.1f} [BHD] + {:d} [STR MOD])\r\n",
-                     ((damsize + 1) / 2.0) * damno + ability_mod_value(char_get_aff_abils_str(k)),
-                     ((damsize + 1) / 2.0) * damno, ability_mod_value(char_get_aff_abils_str(k)))  # fmt: skip
+                     ((damsize + 1) / 2.0) * damno + ability_mod_value(k.aff_abils.str),
+                     ((damsize + 1) / 2.0) * damno, ability_mod_value(k.aff_abils.str))  # fmt: skip
 
     counts = 0
     i = 0
@@ -852,7 +768,7 @@ def _do_stat_character(g: GameWorld, ch: Character, k: Character) -> None:
     total += i
     i2 = 0
     for i in range(NUM_WEARS):
-        eq = char_get_equipment(k, i)
+        eq = k.equipment[i]
         if eq is not None:
             i2 += 1
             total += check_insidebag(g, eq, 0.5) + 1
@@ -860,7 +776,7 @@ def _do_stat_character(g: GameWorld, ch: Character, k: Character) -> None:
         g,
         ch,
         "Carried: weight: {:d}, Total Items (includes bagged items): {:d}, EQ: {:d}\r\n",
-        char_get_carry_weight(k),
+        k.carry_weight,
         total,
         i2,
     )
@@ -869,11 +785,11 @@ def _do_stat_character(g: GameWorld, ch: Character, k: Character) -> None:
         send_to_char(g, ch, "Hunger: {:d}, Thirst: {:d}, Drunk: {:d}\r\n",
                      char_get_conditions(g, k, HUNGER), char_get_conditions(g, k, THIRST), char_get_conditions(g, k, DRUNK))  # fmt: skip
 
-    master = char_get_master(g, k)
+    master = k.master
     column = send_to_char(
         g, ch, "Master is: {}, Followers are:", char_get_name(master) if master is not None else "<none>"
     )
-    if not char_get_followers(k):
+    if not k.followers:
         send_to_char(g, ch, " <none>\r\n")
     else:
         followers = list(char_followers(g, k))
@@ -887,16 +803,16 @@ def _do_stat_character(g: GameWorld, ch: Character, k: Character) -> None:
         if column != 0:
             send_to_char(g, ch, "\r\n")
 
-    chair = char_get_sits(g, k)
+    chair = k.sits
     if chair is not None:
-        send_to_char(g, ch, "Is on: {}@n\r\n", obj_get_short_description(chair))
+        send_to_char(g, ch, "Is on: {}@n\r\n", chair.short_description)
 
     # Showing the bitvector
-    buf = char_get_affected_by(k).label_list() or "None "
+    buf = k.affected_by.label_list() or "None "
     send_to_char(g, ch, "AFF: @y{}@n\r\n", buf)
 
     # Routine to show what spells a char is affected by
-    for aff in char_affects(k):
+    for aff in k.affected:
         send_to_char(g, ch, "SPL: ({:>3d}hr) @c{:<21}@n ", aff.duration + 1, skill_name(aff.type))
 
         if aff.modifier:
@@ -913,7 +829,7 @@ def _do_stat_character(g: GameWorld, ch: Character, k: Character) -> None:
     # check mobiles for a script
     if char_is_npc(k):
         do_sstat_character(g, ch, k)
-        mem = char_get_memory(k)
+        mem = k.memory
         if mem is not None:
             send_to_char(g, ch, "Script memory:\r\n  Remember             Command\r\n")
             while mem is not None:
@@ -931,7 +847,7 @@ def _do_stat_character(g: GameWorld, ch: Character, k: Character) -> None:
         send_to_char(g, ch, "Bonuses/Negatives:\r\n")
 
         for x in range(30):
-            if char_get_bonuses(k, x) > 0:
+            if k.bonuses[x] > 0:
                 send_to_char(g, ch, "@c{}@n\n" if x < 15 else "@r{}@n\n", _TRAIT_NAMES[x])
                 track += 1
         if track <= 0:
@@ -1007,7 +923,7 @@ def _stat_file(g: GameWorld, ch: Character, name: str) -> None:
         free_char(g, victim)
         return
     char_to_room(g, victim, room_vnum(0))
-    if char_get_admlevel(victim) > char_get_admlevel(ch):
+    if victim.admlevel > ch.admlevel:
         send_to_char(g, ch, "Sorry, you can't do that.\r\n")
     else:
         _do_stat_character(g, ch, victim)
@@ -1042,12 +958,12 @@ def _stat_anything(g: GameWorld, ch: Character, name: str) -> None:
     t.number = get_number(t)
 
     if (obj := get_obj_in_equip_vis(g, ch, t, char_get_equipment_array(ch))) is not None or (
-        obj := get_obj_in_list_vis(g, ch, t, char_get_inventory(ch))
+        obj := get_obj_in_list_vis(g, ch, t, ch.carrying)
     ) is not None:
         _do_stat_object(g, ch, obj)
     elif (victim := get_char_vis(g, ch, t, FindFlag.CHAR_ROOM)) is not None:
         _do_stat_character(g, ch, victim)
-    elif (obj := get_obj_in_list_vis(g, ch, t, room_contents_slot(g, char_get_in_room(ch)) or id_list())) is not None:
+    elif (obj := get_obj_in_list_vis(g, ch, t, room_contents_slot(g, ch.in_room) or id_list())) is not None:
         _do_stat_object(g, ch, obj)
     elif (victim := get_char_vis(g, ch, t, FindFlag.CHAR_WORLD)) is not None:
         _do_stat_character(g, ch, victim)
@@ -1133,12 +1049,12 @@ def do_last(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
     vict = _new_player_specials(g)
     if load_char(g, arg, vict) < 0:
         send_to_char(g, ch, "There is no such player.\r\n")
-    elif char_get_admlevel(vict) > char_get_admlevel(ch) and char_get_admlevel(ch) < ADMLVL_IMPL:
+    elif vict.admlevel > ch.admlevel and ch.admlevel < ADMLVL_IMPL:
         send_to_char(g, ch, "You are not sufficiently godly for that!\r\n")
     else:
-        logon = char_get_time_logon(vict)
+        logon = vict.time.logon
         host = nn(vict.player_specials).host
-        send_to_char(g, ch, "[{:>5d}] [{:>2d} {} {}] {:<12} : {:<18} : {:<20}\r\n", char_get_idnum(vict), char_get_level(vict),
+        send_to_char(g, ch, "[{:>5d}] [{:>2d} {} {}] {:<12} : {:<18} : {:<20}\r\n", vict.idnum, char_get_level(vict),
                      char_race_abbr(vict), char_class_abbr(vict), char_get_name(vict), host if host else "(NOHOST)",
                      asctime_text(logon) + "\n")  # fmt: skip
     free_char(g, vict)  # refused or not
@@ -1172,7 +1088,7 @@ def _zone_summary(g: GameWorld, zone: Zone, listall: bool) -> str:
 def _show_zones(g: GameWorld, ch: Character, value: str) -> None:
     buf = ""
     if value == ".":
-        buf = _zone_summary(g, nn(room_get_zone(g, char_get_in_room(ch))), True)
+        buf = _zone_summary(g, nn(room_get_zone(g, ch.in_room)), True)
     elif value and is_number(value):
         zone = find_zone(g, zone_vnum(parse_int(value)))
         if zone is None:
@@ -1195,15 +1111,15 @@ def _show_player(g: GameWorld, ch: Character, value: str) -> None:
         free_char(g, vict)
         return
     send_to_char(g, ch, "Player: {:<12} ({}) [{:>2d} {} {}]\r\n", char_get_name(vict),
-                 genders[char_get_sex(vict)], char_get_level(vict), char_class_abbr(vict), char_race_abbr(vict))  # fmt: skip
+                 genders[vict.sex], char_get_level(vict), char_class_abbr(vict), char_race_abbr(vict))  # fmt: skip
     send_to_char(g, ch, "Au: {:<8d}  Bal: {:<8d}  Exp: {:d}  Align: {:<5d}\r\n",
-                 char_get_gold(vict), char_get_bank_gold(vict), char_get_exp(vict), char_get_alignment(vict))  # fmt: skip
+                 vict.gold, vict.bank_gold, vict.exp, vict.alignment)  # fmt: skip
     if g.config_info.advance.allow_multiclass:
         send_to_char(g, ch, "Class ranks: {}\r\n", class_desc_str(vict, 1, False))
 
-    send_to_char(g, ch, "Started: {:<20.16}  ", asctime_text(char_get_time_created(vict)))
-    send_to_char(g, ch, "Last: {:<20.16}  Played: {:>3d}h {:>2d}m\r\n", asctime_text(char_get_time_logon(vict)),
-                 char_get_time_played(vict) // 3600, char_get_time_played(vict) // 60 % 60)  # fmt: skip
+    send_to_char(g, ch, "Started: {:<20.16}  ", asctime_text(vict.time.created))
+    send_to_char(g, ch, "Last: {:<20.16}  Played: {:>3d}h {:>2d}m\r\n", asctime_text(vict.time.logon),
+                 vict.time.played // 3600, vict.time.played // 60 % 60)  # fmt: skip
     free_char(g, vict)
 
 
@@ -1221,7 +1137,7 @@ def _show_stats(g: GameWorld, ch: Character, value: str) -> None:
             mobiles += 1
         elif char_can_see(g, ch, tch):
             players += 1
-            if char_get_desc(tch) is not None:
+            if tch.desc is not None:
                 connected += 1
     objects = sum(1 for _ in each_obj(g))
     send_to_char(g, ch,
@@ -1250,7 +1166,7 @@ def _show_errors(g: GameWorld, ch: Character, value: str) -> None:
                     CCNRM(g, ch, C_BRI),
                     dirs[dir_],
                 )
-            if ex.to_room is None and not exit_description(ex):
+            if ex.to_room is None and not ex.general_description:
                 k += 1
                 buf += str_format(
                     "{:>2d}: (Nowhere) [{:>5d}] {}{} ({})\r\n",
@@ -1286,9 +1202,9 @@ def _show_snoop(g: GameWorld, ch: Character, value: str) -> None:
     for d in each_desc(g):
         if d.snooping is None or d.character is None:
             continue
-        if d.connected != CON_PLAYING or char_get_admlevel(ch) < char_get_admlevel(d.character):
+        if d.connected != CON_PLAYING or ch.admlevel < d.character.admlevel:
             continue
-        if not char_can_see(g, ch, d.character) or char_get_in_room(d.character) is None:
+        if not char_can_see(g, ch, d.character) or d.character.in_room is None:
             continue
         count += 1
         send_to_char(
@@ -1339,7 +1255,7 @@ def _show_affects(unit: str) -> Callable[[GameWorld, Character, str], None]:
         text = ""
         for who in victs:
             text += str_format("Name: {}\r\n", char_get_name(who))
-            for aff in char_affects(who):
+            for aff in who.affected:
                 text += str_format("SPL: ({:>3d}{}) @c{:<21}@n ", aff.duration + 1, unit, skill_name(aff.type))
                 if aff.modifier:
                     text += str_format("{:+d} to {}", aff.modifier, apply_types[aff.location])
@@ -1383,7 +1299,7 @@ def do_show(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
         send_to_char(g, ch, "Game Info options:\r\n")
         shown = 0
         for name, level, _ in _SHOW_FIELDS[1:]:
-            if level <= char_get_admlevel(ch):
+            if level <= ch.admlevel:
                 shown += 1
                 send_to_char(g, ch, "{:<15}{}", name, "\r\n" if not shown % 5 else "")
         send_to_char(g, ch, "\r\n")
@@ -1393,7 +1309,7 @@ def do_show(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
     value, _ = take_arg(rest)
 
     it = next((f for f in _SHOW_FIELDS if f[0].startswith(field)), None)
-    if it is not None and char_get_admlevel(ch) < it[1]:
+    if it is not None and ch.admlevel < it[1]:
         send_to_char(g, ch, "You are not godly enough for that!\r\n")
         return
     if it is None or it[2] is None:
@@ -1507,7 +1423,7 @@ def _max_exp_allowed(mob: MobTemplate) -> int:
 
 
 def _obj_avg_dam(obj: ObjectTemplate) -> float:
-    return ((obj_get_value(obj, 2) + 1) / 2.0) * obj_get_value(obj, 1)
+    return ((obj.value[(2)] + 1) / 2.0) * obj.value[(1)]
 
 
 # Armor class limits: the wear flag, the max. AC allowed for this body part, and a phrase for the error message
@@ -1559,10 +1475,7 @@ def do_zcheck(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 
     zarg, _ = take_arg(argument)
 
-    if not zarg or zarg == ".":
-        zrnum = room_get_zone(g, char_get_in_room(ch))
-    else:
-        zrnum = find_zone(g, zone_vnum(parse_int(zarg)))
+    zrnum = room_get_zone(g, ch.in_room) if not zarg or zarg == "." else find_zone(g, zone_vnum(parse_int(zarg)))
 
     if zrnum is None:
         send_to_char(g, ch, "Check what zone ?\r\n")
@@ -1575,23 +1488,23 @@ def do_zcheck(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
     for mvnum in g.mob_prototypes.vnums():
         if find_zone_by_thing(g, nn(mob_proto_of(g, mvnum)).vnum) is zrnum:  # is mob in this zone?
             mob = nn(mob_proto_of(g, mvnum))
-            if char_get_alias(mob) == "mob unfinished":
+            if mob.name == "mob unfinished":
                 found = True
                 buf += "- Alias hasn't been set.\r\n"
 
-            if char_get_sdesc(mob) == "the unfinished mob":
+            if mob.short_descr == "the unfinished mob":
                 found = True
                 buf += "- Short description hasn't been set.\r\n"
 
-            if char_get_ldesc(mob).startswith("An unfinished mob stands here."):
+            if mob.long_descr.startswith("An unfinished mob stands here."):
                 found = True
                 buf += "- Long description hasn't been set.\r\n"
 
-            if char_get_ddesc(mob):
-                if char_get_ddesc(mob).startswith("It looks unfinished."):
+            if mob.description:
+                if mob.description.startswith("It looks unfinished."):
                     found = True
                     buf += "- Description hasn't been set.\r\n"
-                elif not char_get_ddesc(mob).startswith("   "):
+                elif not mob.description.startswith("   "):
                     found = True
                     buf += "- Description hasn't been formatted. (/fi)\r\n"
 
@@ -1600,18 +1513,14 @@ def do_zcheck(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
                 buf += str_format("- Is level {:d} (limit: 1-{:d})\r\n", char_get_level(mob), _MAX_LEVEL_ALLOWED)
 
             # avg. dam per round of combat
-            avg_dam = (char_get_mob_specials_damsizedice(mob) / 2.0) * char_get_mob_specials_damnodice(mob)
+            avg_dam = (mob.mob_specials.damsizedice / 2.0) * mob.mob_specials.damnodice
             if avg_dam > _MAX_MOB_DAM_ALLOWED:
                 found = True
                 buf += str_format(
                     "- average damage of {:>4.1f} is too high (limit: {:d})\r\n", avg_dam, _MAX_MOB_DAM_ALLOWED
                 )
 
-            if (
-                char_get_mob_specials_damsizedice(mob) == 1
-                and char_get_mob_specials_damnodice(mob) == 1
-                and char_get_level(mob) == 0
-            ):
+            if mob.mob_specials.damsizedice == 1 and mob.mob_specials.damnodice == 1 and char_get_level(mob) == 0:
                 found = True
                 buf += str_format(
                     "- Needs to be fixed - {}Autogenerate!{}\r\n", CCYEL(g, ch, C_NRM), CCNRM(g, ch, C_NRM)
@@ -1622,13 +1531,13 @@ def do_zcheck(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
                 found = True
                 buf += "- Both aggresive and agressive to align.\r\n"
 
-            if char_get_gold(mob) > _max_gold_allowed(mob):
+            if mob.gold > _max_gold_allowed(mob):
                 found = True
-                buf += str_format("- Set to {:d} Gold (limit : {:d}).\r\n", char_get_gold(mob), _max_gold_allowed(mob))
+                buf += str_format("- Set to {:d} Gold (limit : {:d}).\r\n", mob.gold, _max_gold_allowed(mob))
 
-            if char_get_exp(mob) > _max_exp_allowed(mob):
+            if mob.exp > _max_exp_allowed(mob):
                 found = True
-                buf += str_format("- Has {:d} experience (limit: {:d})\r\n", char_get_exp(mob), _max_exp_allowed(mob))
+                buf += str_format("- Has {:d} experience (limit: {:d})\r\n", mob.exp, _max_exp_allowed(mob))
             # quirk: reads aff_flag::tamed alone, meant aff_flag::group, aff_flag::charm or aff_flag::poison: their
             # numbers or-ed as bits, 9 | 22 | 12 is 31
             if has_flag(mob, AffFlag.TAMED):
@@ -1657,22 +1566,22 @@ def do_zcheck(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
             obj = nn(obj_proto_of(g, ovnum))
             t = obj.type_flag
             if t == ITEM_MONEY:
-                value = obj_get_value(obj, 1)
+                value = obj.value[(1)]
                 if value > _max_gold_allowed(nn(mob)):  # quirk: the last mob checked's limit (none crashes the C++)
                     found = True
                     buf += str_format(
                         "- Is worth {:d} (money limit {:d} coins).\r\n", value, _max_gold_allowed(nn(mob))
                     )
             elif t == ITEM_WEAPON:
-                if obj_get_value(obj, 3) >= NUM_ATTACK_TYPES:
+                if obj.value[(3)] >= NUM_ATTACK_TYPES:
                     found = True
-                    buf += str_format("- has out of range attack type {:d}.\r\n", obj_get_value(obj, 3))
+                    buf += str_format("- has out of range attack type {:d}.\r\n", obj.value[(3)])
 
                 if _obj_avg_dam(obj) > _MAX_DAM_ALLOWED:
                     found = True
                     buf += str_format("- Damroll is {:>2.1f} (limit {:d})\r\n", _obj_avg_dam(obj), _MAX_DAM_ALLOWED)
             elif t == ITEM_ARMOR:
-                ac = obj_get_value(obj, 0)
+                ac = obj.value[(0)]
                 for j in range(_TOTAL_WEAR_CHECKS):
                     bit, ac_allowed, message = _ZARMOR[j]
                     if has_flag(obj, bit) and ac > ac_allowed:
@@ -1705,7 +1614,7 @@ def do_zcheck(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
                 found = True
                 buf += str_format("- has min level set to {:d} (max {:d}).\r\n", obj.level, ADMLVL_IMMORT - 1)
 
-            if obj_get_action_description(obj) and obj.type_flag not in (ITEM_STAFF, ITEM_WAND, ITEM_SCROLL, ITEM_NOTE):
+            if obj.action_description and obj.type_flag not in (ITEM_STAFF, ITEM_WAND, ITEM_SCROLL, ITEM_NOTE):
                 found = True
                 buf += "- has action_description set, but is inappropriate type.\r\n"
 
@@ -1755,7 +1664,7 @@ def do_zcheck(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
                     ch,
                     "[{:>5d}] {:<30}: \r\n{}",
                     raw_or_none(obj_get_vnum(g, obj)),
-                    obj_get_short_description(obj),
+                    obj.short_description,
                     buf,
                 )
             buf = ""
@@ -1853,7 +1762,7 @@ def _mob_checkload(g: GameWorld, ch: Character, mvnum: mob_vnum) -> None:
         ch,
         "Checking load info for the mob [{:d}] {}...\r\n",
         mvnum.value,
-        char_get_sdesc(nn(mob_proto_of(g, mrnum))),
+        nn(mob_proto_of(g, mrnum)).short_descr,
     )
 
     for zone in g.zones.all():
@@ -1887,7 +1796,7 @@ def _obj_checkload(g: GameWorld, ch: Character, ovnum: obj_vnum) -> None:
         ch,
         "Checking load info for the obj [{:d}] {}...\r\n",
         ovnum.value,
-        obj_get_short_description(nn(obj_proto_of(g, ornum))),
+        nn(obj_proto_of(g, ornum)).short_description,
     )
 
     for zone in g.zones.all():
@@ -1921,12 +1830,12 @@ def _obj_checkload(g: GameWorld, ch: Character, ovnum: obj_vnum) -> None:
             elif c == "G":  # obj_to_char
                 if obj_vnum(z.arg1) == ornum:
                     send_to_char(g, ch, "  [{:>5d}] {} (Given to {} [{:d}][{:d} Max])\r\n", lastroom_v.value, room_get_name(g, lastroom_r),
-                                 char_get_sdesc(nn(mob_proto_of(g, lastmob_r))), nn(mob_proto_of(g, lastmob_r)).vnum.value, z.arg2)  # fmt: skip
+                                 nn(mob_proto_of(g, lastmob_r)).short_descr, nn(mob_proto_of(g, lastmob_r)).vnum.value, z.arg2)  # fmt: skip
                     count += 1
             elif c == "E":  # object to equipment list
                 if obj_vnum(z.arg1) == ornum:
                     send_to_char(g, ch, "  [{:>5d}] {} (Equipped to {} [{:d}][{:d} Max])\r\n", lastroom_v.value, room_get_name(g, lastroom_r),
-                                 char_get_sdesc(nn(mob_proto_of(g, lastmob_r))), nn(mob_proto_of(g, lastmob_r)).vnum.value, z.arg2)  # fmt: skip
+                                 nn(mob_proto_of(g, lastmob_r)).short_descr, nn(mob_proto_of(g, lastmob_r)).vnum.value, z.arg2)  # fmt: skip
                     count += 1
             elif c == "R":  # rem obj from room
                 lastroom_v = room_vnum(z.arg1)
@@ -1983,11 +1892,11 @@ def _trg_checkload(g: GameWorld, ch: Character, tvnum: trig_vnum) -> None:
                     continue
                 if z.arg1 == MOB_TRIGGER:
                     send_to_char(g, ch, "mob [{:>5d}] {:<60} (zedit room {:>5d})\r\n", nn(mob_proto_of(g, lastmob_r)).vnum.value,
-                                 char_get_sdesc(nn(mob_proto_of(g, lastmob_r))), lastroom_v.value)  # fmt: skip
+                                 nn(mob_proto_of(g, lastmob_r)).short_descr, lastroom_v.value)  # fmt: skip
                     found = True
                 elif z.arg1 == OBJ_TRIGGER:
                     send_to_char(g, ch, "obj [{:>5d}] {:<60}  (zedit room {:d})\r\n", nn(obj_proto_of(g, lastobj_r)).vnum.value,
-                                 obj_get_short_description(nn(obj_proto_of(g, lastobj_r))), lastroom_v.value)  # fmt: skip
+                                 nn(obj_proto_of(g, lastobj_r)).short_description, lastroom_v.value)  # fmt: skip
                     found = True
                 elif z.arg1 == WLD_TRIGGER:
                     send_to_char(
@@ -1996,26 +1905,26 @@ def _trg_checkload(g: GameWorld, ch: Character, tvnum: trig_vnum) -> None:
                     found = True
 
     for i in g.mob_prototypes.vnums():
-        for vnum in char_get_proto_script(nn(mob_proto_of(g, i))):
+        for vnum in nn(mob_proto_of(g, i)).proto_script:
             if vnum == tvnum:
                 send_to_char(
                     g,
                     ch,
                     "mob [{:>5d}] {}\r\n",
                     nn(mob_proto_of(g, i)).vnum.value,
-                    char_get_sdesc(nn(mob_proto_of(g, i))),
+                    nn(mob_proto_of(g, i)).short_descr,
                 )
                 found = True
 
     for j in g.object_prototypes.vnums():
-        for vnum in obj_get_proto_script(nn(obj_proto_of(g, j))):
+        for vnum in nn(obj_proto_of(g, j)).proto_script:
             if vnum == tvnum:
                 send_to_char(
                     g,
                     ch,
                     "obj [{:>5d}] {}\r\n",
                     nn(obj_proto_of(g, j)).vnum.value,
-                    obj_get_short_description(nn(obj_proto_of(g, j))),
+                    nn(obj_proto_of(g, j)).short_description,
                 )
                 found = True
 

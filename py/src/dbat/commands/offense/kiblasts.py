@@ -30,15 +30,6 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities import Character
-from dbat.entities.accessors import (
-    char_get_barrier,
-    char_get_charge,
-    char_set_barrier,
-    char_set_charge,
-    obj_get_kicharge,
-    obj_get_user,
-    obj_set_kicharge,
-)
 from dbat.entities.character_utils import (
     char_get_skill,
     char_get_skills_base,
@@ -99,10 +90,10 @@ def balefire_steady(s: ki_shot, prob: int) -> int:
 
 
 def hell_flash_barrier(s: ki_shot) -> None:
-    if char_get_barrier(nn(s.vict)) > 0:
-        char_set_barrier(nn(s.vict), char_get_barrier(nn(s.vict)) - (s.dmg))
-        if char_get_barrier(nn(s.vict)) <= 0:
-            char_set_barrier(nn(s.vict), 1)
+    if nn(s.vict).barrier > 0:
+        nn(s.vict).barrier -= s.dmg
+        if nn(s.vict).barrier <= 0:
+            nn(s.vict).barrier = 1
 
 
 def shogekiha_mastery(s: ki_shot, prob: int) -> int:
@@ -152,14 +143,15 @@ def shogekiha_dissipate(s: ki_shot) -> None:
             nn(s.vict),
             act_target(act_to.notvict),
         )
-        char_set_charge(nn(s.vict), int(char_get_charge(nn(s.vict)) - char_get_charge(nn(s.vict)) * 0.25))
+        vict = nn(s.vict)
+        vict.charge = int(vict.charge - vict.charge * 0.25)
 
 
 def shogekiha_at_object(s: ki_shot) -> bool:
     g = s.g
     ch = s.ch
     obj = nn(s.obj)
-    if obj_get_kicharge(obj) > 0 and char_get_charge(ch) > obj_get_kicharge(obj):
+    if obj.kicharge > 0 and ch.charge > obj.kicharge:
         act(
             g,
             "@WYou leap at $p@W with your arms spread out to your sides. As you are about to make contact with $p@W you scream and shatter the attack with your ki!@n",
@@ -178,10 +170,10 @@ def shogekiha_at_object(s: ki_shot) -> bool:
             None,
             act_target(act_to.room),
         )
-        obj_set_kicharge(obj, obj_get_kicharge(obj) - (char_get_charge(ch)))
+        obj.kicharge = obj.kicharge - (ch.charge)
         extract_obj(g, obj)
         return True
-    if obj_get_kicharge(obj) > 0 and char_get_charge(ch) < obj_get_kicharge(obj):
+    if obj.kicharge > 0 and ch.charge < obj.kicharge:
         act(
             g,
             "@WYou leap at $p@W with your arms spread out to your sides. As you are about to make contact with $p@W you scream and weaken the attack with your ki before taking the rest of the attack in the chest!@n",
@@ -200,10 +192,10 @@ def shogekiha_at_object(s: ki_shot) -> bool:
             None,
             act_target(act_to.room),
         )
-        obj_set_kicharge(obj, obj_get_kicharge(obj) - (char_get_charge(ch)))
-        char_set_charge(ch, 0)
-        s.dmg = obj_get_kicharge(obj)
-        hurt(g, 0, 0, nn(obj_get_user(g, obj)), ch, None, s.dmg, 0)
+        obj.kicharge = obj.kicharge - (ch.charge)
+        ch.charge = 0
+        s.dmg = obj.kicharge
+        hurt(g, 0, 0, nn(obj.user), ch, None, s.dmg, 0)
         extract_obj(g, obj)
         return True
     return False

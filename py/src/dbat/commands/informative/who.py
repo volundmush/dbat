@@ -42,22 +42,6 @@ from dbat.db.players.accounts import readUserIndex
 from dbat.db.players.pfile import load_char
 from dbat.dg.dg_scripts import trig_get_vnum
 from dbat.entities import Character
-from dbat.entities.accessors import (
-    char_get_admlevel,
-    char_get_alias,
-    char_get_in_room,
-    char_get_invis_level,
-    char_get_script,
-    char_get_timer,
-    obj_get_carried_by,
-    obj_get_in_obj,
-    obj_get_in_room,
-    obj_get_name,
-    obj_get_proto_script,
-    obj_get_script,
-    obj_get_short_description,
-    obj_get_worn_by,
-)
 from dbat.entities.character_utils import (
     char_can_see,
     char_can_see_obj,
@@ -126,7 +110,7 @@ _WHO_RANKS: tuple[tuple[str, int, int], ...] = (
 
 
 def _in_rank(tch: Character, rank: tuple[str, int, int]) -> bool:
-    return rank[1] <= char_get_admlevel(tch) <= rank[2]
+    return rank[1] <= tch.admlevel <= rank[2]
 
 
 def _player_of(d: descriptor_data) -> Character | None:
@@ -179,17 +163,17 @@ def _who_line(g: GameWorld, ch: Character, d: descriptor_data, tch: Character) -
         ch,
         "{}               @D<@C{:<12}@D> {}@w{}",
         line_color,
-        char_get_name(tch) if char_get_admlevel(ch) > 0 or char_get_admlevel(tch) > 0 else char_get_user(tch),
-        usr if char_get_admlevel(ch) > 0 else "",
+        char_get_name(tch) if ch.admlevel > 0 or tch.admlevel > 0 else char_get_user(tch),
+        usr if ch.admlevel > 0 else "",
         line_color,
     )
 
-    if char_get_admlevel(tch):
-        send_to_char(g, ch, " ({})", admin_level_names[char_get_admlevel(tch)])
-    if d.snooping is not None and d.snooping.character is not ch and char_get_admlevel(ch) >= 3:
+    if tch.admlevel:
+        send_to_char(g, ch, " ({})", admin_level_names[tch.admlevel])
+    if d.snooping is not None and d.snooping.character is not ch and ch.admlevel >= 3:
         send_to_char(g, ch, " (Snoop: {})", char_get_name(nn(d.snooping.character)))
-    if char_get_invis_level(g, tch):
-        send_to_char(g, ch, " (i{:d})", char_get_invis_level(g, tch))
+    if tch.invis_level:
+        send_to_char(g, ch, " (i{:d})", tch.invis_level)
     elif has_flag(tch, AffFlag.INVISIBLE):
         send_to_char(g, ch, " (invis)")
 
@@ -207,7 +191,7 @@ def _who_line(g: GameWorld, ch: Character, d: descriptor_data, tch: Character) -
         send_to_char(g, ch, "{}", tag)
     for flag, tag, immortals_see_only in _WHO_FLAGS:
         has = has_flag(tch, flag)
-        if has and (not immortals_see_only or char_get_admlevel(ch) >= ADMLVL_IMMORT):
+        if has and (not immortals_see_only or ch.admlevel >= ADMLVL_IMMORT):
             send_to_char(g, ch, "{}", tag)
     send_to_char(g, ch, "@n\r\n")
 
@@ -221,7 +205,7 @@ def do_who(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
         return char_can_see(g, ch, tch) and 0 <= char_get_level(tch) <= g.config_info.play.level_cap
 
     def hidden(tch: Character) -> bool:
-        return has_flag(tch, PrefFlag.HIDE) and tch is not ch and char_get_admlevel(ch) < ADMLVL_IMMORT
+        return has_flag(tch, PrefFlag.HIDE) and tch is not ch and ch.admlevel < ADMLVL_IMMORT
 
     send_to_char(
         g,
@@ -339,28 +323,24 @@ def do_users(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
                 continue
             if not char_can_see(g, ch, tch) or char_get_level(tch) < low or char_get_level(tch) > high:
                 continue
-            if has_flag(tch, PrefFlag.HIDE) and tch is not ch and char_get_admlevel(ch) < ADMLVL_IMMORT:
+            if has_flag(tch, PrefFlag.HIDE) and tch is not ch and ch.admlevel < ADMLVL_IMMORT:
                 continue
             if outlaws and not has_flag(tch, PlayerFlag.KILLER) and not has_flag(tch, PlayerFlag.THIEF):
                 continue
-            if char_get_invis_level(g, tch) > char_get_admlevel(ch):
+            if tch.invis_level > ch.admlevel:
                 continue
 
         timeptr = asctime_text(d.login_time)[11:19]  # the time of day
 
         state = "Switched" if d.connected == CON_PLAYING and d.original is not None else connected_types[d.connected]
         idletime = ""
-        if (
-            d.character is not None
-            and d.connected == CON_PLAYING
-            and char_get_admlevel(d.character) <= char_get_admlevel(ch)
-        ):
-            idletime = str_format("{:>3d}", char_get_timer(d.character) * SECS_PER_MUD_HOUR // SECS_PER_REAL_MIN)
+        if d.character is not None and d.connected == CON_PLAYING and d.character.admlevel <= ch.admlevel:
+            idletime = str_format("{:>3d}", d.character.timer * SECS_PER_MUD_HOUR // SECS_PER_REAL_MIN)
 
-        if d.original is not None and char_get_alias(d.original):
-            alias = char_get_alias(d.original)
-        elif d.character is not None and char_get_alias(d.character):
-            alias = char_get_alias(d.character)
+        if d.original is not None and d.original.name:
+            alias = d.original.name
+        elif d.character is not None and d.character.name:
+            alias = d.character.name
         else:
             alias = "UNDEFINED"
         user = d.acct.user or "UNKNOWN"
@@ -388,11 +368,11 @@ def _perform_mortal_where(g: GameWorld, ch: Character, arg: str) -> None:
             if d.connected != CON_PLAYING or d.character is ch:
                 continue
             i = d.original if d.original is not None else d.character
-            if i is None or char_get_in_room(i) is None or not char_can_see(g, ch, i):
+            if i is None or i.in_room is None or not char_can_see(g, ch, i):
                 continue
-            if room_get_zone(g, char_get_in_room(ch)) != room_get_zone(g, char_get_in_room(i)):
+            if room_get_zone(g, ch.in_room) != room_get_zone(g, i.in_room):
                 continue
-            send_to_char(g, ch, "{:<20} - {}\r\n", char_get_name(i), room_get_name(g, char_get_in_room(i)))
+            send_to_char(g, ch, "{:<20} - {}\r\n", char_get_name(i), room_get_name(g, i.in_room))
         return
 
     # only the first by that name
@@ -400,50 +380,46 @@ def _perform_mortal_where(g: GameWorld, ch: Character, arg: str) -> None:
         (
             c
             for c in each_char(g)
-            if char_get_in_room(c) is not None
+            if c.in_room is not None
             and c is not ch
             and char_can_see(g, ch, c)
-            and room_get_zone(g, char_get_in_room(c)) == room_get_zone(g, char_get_in_room(ch))
-            and isname(arg, char_get_alias(c))
+            and room_get_zone(g, c.in_room) == room_get_zone(g, ch.in_room)
+            and isname(arg, c.name)
         ),
         None,
     )
     if tch is None:
         send_to_char(g, ch, "Nobody around by that name.\r\n")
         return
-    send_to_char(g, ch, "{:<25} - {}\r\n", char_get_name(tch), room_get_name(g, char_get_in_room(tch)))
+    send_to_char(g, ch, "{:<25} - {}\r\n", char_get_name(tch), room_get_name(g, tch.in_room))
 
 
 def _print_object_location(g: GameWorld, num: int, obj: Object, ch: Character, recur: bool) -> None:
     if num > 0:
-        send_to_char(g, ch, "O{:>3d}. {:<25} - ", num, obj_get_short_description(obj))
+        send_to_char(g, ch, "O{:>3d}. {:<25} - ", num, obj.short_description)
     else:
         send_to_char(g, ch, "{:>33}", " - ")
 
-    if obj_get_script(obj) is not None and obj_get_proto_script(obj):
-        send_to_char(g, ch, "[T{:d}]", obj_get_proto_script(obj)[0])
+    if obj.script is not None and obj.proto_script:
+        send_to_char(g, ch, "[T{:d}]", obj.proto_script[0])
 
-    carried_by = obj_get_carried_by(obj)
-    worn_by = obj_get_worn_by(obj)
-    in_obj = obj_get_in_obj(obj)
-    if obj_get_in_room(obj) is not None:
-        send_to_char(
-            g, ch, "[{:>5d}] {}\r\n", raw_or_none(obj_get_in_room(obj)), room_get_name(g, obj_get_in_room(obj))
-        )
+    carried_by = obj.carried_by
+    worn_by = obj.worn_by
+    in_obj = obj.in_obj
+    if obj.in_room is not None:
+        send_to_char(g, ch, "[{:>5d}] {}\r\n", raw_or_none(obj.in_room), room_get_name(g, obj.in_room))
     elif carried_by is not None:
         send_to_char(
             g,
             ch,
             "carried by {} in room [{:d}]\r\n",
             char_pers(g, carried_by, ch),
-            raw_or_none(char_get_in_room(carried_by)),
+            raw_or_none(carried_by.in_room),
         )
     elif worn_by is not None:
-        send_to_char(
-            g, ch, "worn by {} in room [{:d}]\r\n", char_pers(g, worn_by, ch), raw_or_none(char_get_in_room(worn_by))
-        )
+        send_to_char(g, ch, "worn by {} in room [{:d}]\r\n", char_pers(g, worn_by, ch), raw_or_none(worn_by.in_room))
     elif in_obj is not None:
-        send_to_char(g, ch, "inside {}{}\r\n", obj_get_short_description(in_obj), ", which is" if recur else " ")
+        send_to_char(g, ch, "inside {}{}\r\n", in_obj.short_description, ", which is" if recur else " ")
         if recur:
             _print_object_location(g, 0, in_obj, ch, recur)
     else:
@@ -478,7 +454,7 @@ def _perform_immort_where(g: GameWorld, ch: Character, arg: str) -> None:
         mudlog(
             g,
             LOG_NRM,
-            max(ADMLVL_GRGOD, char_get_invis_level(g, ch)),
+            max(ADMLVL_GRGOD, ch.invis_level),
             True,
             "GODCMD: {} has checked where to check player locations",
             char_get_name(ch),
@@ -492,7 +468,7 @@ def _perform_immort_where(g: GameWorld, ch: Character, arg: str) -> None:
             if not desc_is_playing(d):
                 continue
             i = d.original if d.original is not None else d.character
-            if i is None or not char_can_see(g, ch, i) or char_get_in_room(i) is None:
+            if i is None or not char_can_see(g, ch, i) or i.in_room is None:
                 continue
             if d.original is not None:
                 body = nn(d.character)
@@ -501,8 +477,8 @@ def _perform_immort_where(g: GameWorld, ch: Character, arg: str) -> None:
                     ch,
                     "{:<20} - [{:>5d}]   {} (in {})\r\n",
                     char_get_name(i),
-                    raw_or_none(char_get_in_room(body)),
-                    room_get_name(g, char_get_in_room(body)),
+                    raw_or_none(body.in_room),
+                    room_get_name(g, body.in_room),
                     char_get_name(body),
                 )
             else:
@@ -511,16 +487,16 @@ def _perform_immort_where(g: GameWorld, ch: Character, arg: str) -> None:
                     ch,
                     "{:<20} - [{:>5d}]   {:<14} {}\r\n",
                     char_get_name(i),
-                    raw_or_none(char_get_in_room(i)),
-                    _planet_name(g, char_get_in_room(i)),
-                    room_get_name(g, char_get_in_room(i)),
+                    raw_or_none(i.in_room),
+                    _planet_name(g, i.in_room),
+                    room_get_name(g, i.in_room),
                 )
         return
 
     mudlog(
         g,
         LOG_NRM,
-        max(ADMLVL_GRGOD, char_get_invis_level(g, ch)),
+        max(ADMLVL_GRGOD, ch.invis_level),
         True,
         "GODCMD: {} has checked where for the location of {}",
         char_get_name(ch),
@@ -528,7 +504,7 @@ def _perform_immort_where(g: GameWorld, ch: Character, arg: str) -> None:
     )
     num = 0
     for tch in each_char(g):
-        if not char_can_see(g, ch, tch) or char_get_in_room(tch) is None or not isname(arg, char_get_alias(tch)):
+        if not char_can_see(g, ch, tch) or tch.in_room is None or not isname(arg, tch.name):
             continue
         num += 1
         send_to_char(
@@ -537,10 +513,10 @@ def _perform_immort_where(g: GameWorld, ch: Character, arg: str) -> None:
             "M{:>3d}. {:<25} - [{:>5d}] {:<25}",
             num,
             char_get_name(tch),
-            raw_or_none(char_get_in_room(tch)),
-            room_get_name(g, char_get_in_room(tch)),
+            raw_or_none(tch.in_room),
+            room_get_name(g, tch.in_room),
         )
-        script = char_get_script(tch)
+        script = tch.script
         if char_is_npc(tch) and script is not None:
             trigs = nn(script.trig_list)
             if trigs.next is None:
@@ -549,7 +525,7 @@ def _perform_immort_where(g: GameWorld, ch: Character, arg: str) -> None:
                 send_to_char(g, ch, "[TRIGS] ")
         send_to_char(g, ch, "\r\n")
     for k in each_obj(g):
-        if char_can_see_obj(g, ch, k) and isname(arg, obj_get_name(k)):
+        if char_can_see_obj(g, ch, k) and isname(arg, k.name):
             num += 1
             _print_object_location(g, num, k, ch, True)
     if not num:
@@ -562,7 +538,7 @@ def _perform_immort_where(g: GameWorld, ch: Character, arg: str) -> None:
 def do_where(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
-    if has_flag(ch, AdminFlag.FULLWHERE) or char_get_admlevel(ch) > 4:
+    if has_flag(ch, AdminFlag.FULLWHERE) or ch.admlevel > 4:
         _perform_immort_where(g, ch, arg)
     else:
         _perform_mortal_where(g, ch, arg)
@@ -630,9 +606,9 @@ def do_whois(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         free_char(g, victim)
         return
     send_to_char(g, ch, "@D~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~@n\r\n")
-    if char_get_admlevel(victim) >= ADMLVL_IMMORT:
+    if victim.admlevel >= ADMLVL_IMMORT:
         send_to_char(g, ch, "@cName     @D: @G{}\r\n", char_get_name(victim))
-        send_to_char(g, ch, "@cImm Level@D: @G{}\r\n", _IMMLEVELS[char_get_admlevel(victim)])
+        send_to_char(g, ch, "@cImm Level@D: @G{}\r\n", _IMMLEVELS[victim.admlevel])
         send_to_char(g, ch, "@cTitle    @D: @G{}\r\n", char_get_title(victim))
     else:
         send_to_char(

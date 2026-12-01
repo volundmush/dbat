@@ -155,23 +155,6 @@ from dbat.consts import (
 from dbat.db.players.index import create_entry, save_player_index
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character
-from dbat.entities.accessors import (
-    char_get_bonuses,
-    char_get_ccpoints,
-    char_get_gold,
-    char_get_negcount,
-    char_get_olc_zone,
-    char_get_practice_points,
-    char_set_bonuses,
-    char_set_ccpoints,
-    char_set_gold,
-    char_set_negcount,
-    char_set_practice_points,
-    char_set_rp,
-    getBaseKI,
-    getBasePL,
-    getBaseST,
-)
 from dbat.entities.character_utils import (
     align_name,
     char_get_name,
@@ -378,7 +361,7 @@ def _display_bonus_menu(g: GameWorld, ch: Character, negatives: bool) -> None:
                 "@C{:<2d}@D)@c {} <@g{}@D>\n",
                 x + 1,
                 _TRAITS[x].line,
-                "X" if char_get_bonuses(ch, x) > 0 else " ",
+                "X" if ch.bonuses[x] > 0 else " ",
             )
         send_to_char(g, ch, "\n")
         send_to_char(g, ch, "\n@CN@D)@c Show Negatives@n\n")
@@ -391,12 +374,12 @@ def _display_bonus_menu(g: GameWorld, ch: Character, negatives: bool) -> None:
                 "@R{:<2d}@D)@r {} <@g{}@D>\n",
                 y - 14,
                 _TRAITS[y].line,
-                "X" if char_get_bonuses(ch, y) > 0 else " ",
+                "X" if ch.bonuses[y] > 0 else " ",
             )
         send_to_char(g, ch, "\n@CB@D)@c Show Bonuses@n\n")
     send_to_char(g, ch, "@CX@D)@c Exit Traits Section and complete your character@n\n")
     send_to_char(g, ch, "@D---------------------------------------\n[@WCurrent Points Pool@W: @y{:d}@D] [@WPTS From Neg@W: @y{:d}@D]@w\n",
-                 char_get_ccpoints(ch), char_get_negcount(ch))  # fmt: skip
+                 ch.ccpoints, ch.negcount)  # fmt: skip
 
 
 def _trait_choice(arg: str, negatives: bool) -> int:
@@ -412,7 +395,7 @@ def _trait_barred(g: GameWorld, ch: Character, value: int, negatives: bool) -> b
     """Whether something stops ch taking the trait; if so, shows the menu again and says what."""
     for bar in _TRAITS[value].bars:
         applies = (
-            (bar.when == _TAKEN and char_get_bonuses(ch, bar.other) > 0)
+            (bar.when == _TAKEN and ch.bonuses[bar.other] > 0)
             or (bar.when == _ANDROID and ch.race is Race.ANDROID)
             or (bar.when == _DEMON and ch.race is Race.DEMON)
         )
@@ -434,15 +417,15 @@ def _exchange_ccpoints(g: GameWorld, ch: Character, value: int) -> None:
     negatives = nn(ch.desc).connected != CON_BONUS
     t = _TRAITS[value]
 
-    if char_get_bonuses(ch, value) > 0:
-        if char_get_ccpoints(ch) - t.cost < 0:
+    if ch.bonuses[value] > 0:
+        if ch.ccpoints - t.cost < 0:
             _display_bonus_menu(g, ch, negatives)
             send_to_char(g, ch, "@RYou must unselect some bonus traits first.\r\n")
             return
-        char_set_ccpoints(ch, char_get_ccpoints(ch) - t.cost)
+        ch.ccpoints = ch.ccpoints - t.cost
         if t.cost > 0:
-            char_set_negcount(ch, char_get_negcount(ch) - t.cost)
-        char_set_bonuses(ch, value, 0)
+            ch.negcount = ch.negcount - t.cost
+        ch.bonuses[value] = 0
         _display_bonus_menu(g, ch, negatives)
         send_to_char(g, ch, "@GYou cancel your selection of {}.\r\n", t.name)
         return
@@ -452,14 +435,14 @@ def _exchange_ccpoints(g: GameWorld, ch: Character, value: int) -> None:
             _display_bonus_menu(g, ch, negatives)
             send_to_char(g, ch, "@RYou are not in the negatives menu, enter B to switch.\r\n")  # quirk: N switches
             return
-        if char_get_ccpoints(ch) + t.cost < 0:
+        if ch.ccpoints + t.cost < 0:
             _display_bonus_menu(g, ch, negatives)
             send_to_char(g, ch, "@RYou do not have enough points for {}.\r\n", t.name)
             return
         if _trait_barred(g, ch, value, negatives):
             return
-        char_set_ccpoints(ch, char_get_ccpoints(ch) + t.cost)
-        char_set_bonuses(ch, value, 1)
+        ch.ccpoints = ch.ccpoints + t.cost
+        ch.bonuses[value] = 1
         _display_bonus_menu(g, ch, negatives)
         send_to_char(g, ch, "@GYou select the bonus {}\r\n", t.name)
         return
@@ -470,7 +453,7 @@ def _exchange_ccpoints(g: GameWorld, ch: Character, value: int) -> None:
         return
     count = 0  # the points the negatives taken give
     for x in range(14, MAX_BONUSES):
-        if char_get_bonuses(ch, x) > 1:
+        if ch.bonuses[x] > 1:
             count += _TRAITS[x].cost
     if t.cost + count > 10:
         _display_bonus_menu(g, ch, negatives)
@@ -478,9 +461,9 @@ def _exchange_ccpoints(g: GameWorld, ch: Character, value: int) -> None:
         return
     if _trait_barred(g, ch, value, negatives):
         return
-    char_set_ccpoints(ch, char_get_ccpoints(ch) + t.cost)
-    char_set_negcount(ch, char_get_negcount(ch) + t.cost)
-    char_set_bonuses(ch, value, 2)
+    ch.ccpoints = ch.ccpoints + t.cost
+    ch.negcount = ch.negcount + t.cost
+    ch.bonuses[value] = 2
     _display_bonus_menu(g, ch, negatives)
     send_to_char(g, ch, "@GYou select the negative {}\r\n", t.name)
 
@@ -765,11 +748,11 @@ def _ask_bonuses(g: GameWorld, d: descriptor_data, choose: str) -> None:
 def _finish_bonuses(g: GameWorld, d: descriptor_data) -> None:
     """Leaving the traits menus: unspent creation points become practice sessions."""
     ch = nn(d.character)
-    char_set_negcount(ch, 0)
+    ch.negcount = 0
     write_to_output(g, d, "\r\n@wTo check the bonuses/negatives you have in game use the status command")
-    if char_get_ccpoints(ch) > 0:
+    if ch.ccpoints > 0:
         write_to_output(g, d, "\r\n@GYour left over points were spent on Practice Sessions@w")
-        char_set_practice_points(g, ch, char_get_practice_points(g, ch) + 100 * char_get_ccpoints(ch))
+        ch.practice_points = ch.practice_points + 100 * ch.ccpoints
     write_to_output(g, d, "\r\n*** PRESS RETURN: ")
     d.connected = CON_QROLLSTATS
 
@@ -1191,15 +1174,15 @@ def _apply_answer(g: GameWorld, ch: Character, a: _answer) -> None:
     if a.alignment:
         ch.alignment = ch.alignment + a.alignment
     if a.gold_add:
-        char_set_gold(ch, char_get_gold(ch) + a.gold_add)
+        ch.gold = ch.gold + a.gold_add
     if a.gold_set >= 0:
-        char_set_gold(ch, a.gold_set)
+        ch.gold = a.gold_set
     if a.pl.how != _NONE:
-        ch.basepl = getBasePL(ch) + _gained(g, ch, a.pl)
+        ch.basepl = ch.basepl + _gained(g, ch, a.pl)
     if a.st.how != _NONE:
-        ch.basest = getBaseST(ch) + _gained(g, ch, a.st)
+        ch.basest = ch.basest + _gained(g, ch, a.st)
     if a.ki.how != _NONE:
-        ch.baseki = getBaseKI(ch) + _gained(g, ch, a.ki)
+        ch.baseki = ch.baseki + _gained(g, ch, a.ki)
     _add_ability(ch, a.raise_, 1)
     if a.choice:
         ch.choice = a.choice
@@ -1241,7 +1224,7 @@ def _state_qx(g: GameWorld, d: descriptor_data, arg: str) -> None:
         _reject_option(g, d)
         return
     d.chargen.age = choice
-    char_set_ccpoints(nn(d.character), 10 if nn(d.character).race is Race.HOSHIJIN else 5)
+    nn(d.character).ccpoints = 10 if nn(d.character).race is Race.HOSHIJIN else 5
     _next_step(g, d)
 
 
@@ -1471,7 +1454,7 @@ def _apply_draft(g: GameWorld, d: descriptor_data) -> None:
         loseBasePLPercent(ch, 0.2, False)
         _add_ability(ch, rand_number(g, 1, 6), -1)  # and lose a random point of one ability
     if dr.forget:
-        char_set_practice_points(g, ch, char_get_practice_points(g, ch) + 200)
+        ch.practice_points = ch.practice_points + 200
         set_flag(ch, PlayerFlag.FORGET, True)
     if ch.race is Race.MUTANT:
         if ch.genome[0] == 3:
@@ -1503,11 +1486,11 @@ def _state_traits(g: GameWorld, d: descriptor_data, arg: str) -> None:
     elif str_eq_nocase(arg, "x"):
         _apply_draft(g, d)
         if negatives:  # negatives can take base stats to zero or below
-            if getBasePL(ch) <= 0:
+            if ch.basepl <= 0:
                 ch.basepl = 90
-            if getBaseKI(ch) <= 0:
+            if ch.baseki <= 0:
                 ch.baseki = 90
-            if getBaseST(ch) <= 0:
+            if ch.basest <= 0:
                 ch.basest = 90
         _finish_bonuses(g, d)
     elif (value := _trait_choice(arg, negatives)) == -1:
@@ -1558,7 +1541,7 @@ def _state_qstats(g: GameWorld, d: descriptor_data, arg: str) -> None:
         d.olc = None
     _finish_creation(g, d)
     ch = nn(d.character)
-    char_set_rp(ch, d.acct.rpp)
+    ch.rp = d.acct.rpp
     a = ch.aff_abils
     total = a.str // 2 + a.con // 2 + a.wis // 2 + a.intel // 2 + a.dex // 2 + a.cha // 2
     total -= 30
@@ -1622,7 +1605,7 @@ class stat_points(olc_session):
         """only on a disconnection: creation ends the points itself"""
         ch = nn(d.character)
         mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "OLC: {} stops editing zone {:d} allowed zone {:d}", char_get_name(ch),
-               raw_or_none(None), raw_or_none(char_get_olc_zone(g, ch)))  # fmt: skip
+               raw_or_none(None), raw_or_none(ch.olc_zone))  # fmt: skip
 
     def menu(self, g: GameWorld, d: descriptor_data) -> None:
         ch = nn(d.character)

@@ -103,45 +103,6 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities import Character, Object
-from dbat.entities.accessors import (
-    char_get_absorbby,
-    char_get_absorbing,
-    char_get_accuracy,
-    char_get_accuracy_mod,
-    char_get_aff_abils_intel,
-    char_get_bonuses,
-    char_get_desc,
-    char_get_equipment,
-    char_get_fighting,
-    char_get_fishstate,
-    char_get_gold,
-    char_get_grappled,
-    char_get_grappling,
-    char_get_in_room,
-    char_get_practice_points,
-    char_set_accuracy_mod,
-    char_set_fishstate,
-    char_set_practice_points,
-    char_set_wait,
-    obj_get_cost,
-    obj_get_name,
-    obj_get_size,
-    obj_get_type_flag,
-    obj_get_value,
-    obj_get_weight,
-    obj_set_cost,
-    obj_set_cost_per_day,
-    obj_set_description,
-    obj_set_in_room,
-    obj_set_item_number,
-    obj_set_level,
-    obj_set_name,
-    obj_set_short_description,
-    obj_set_size,
-    obj_set_type_flag,
-    obj_set_value,
-    obj_set_weight,
-)
 from dbat.entities.character_utils import (
     assign_affect,
     char_get_level,
@@ -205,14 +166,14 @@ _NOT_EVEN = "You are not even fishing!\r\n"
 
 
 def _has_pole(ch: Character) -> bool:
-    pole = char_get_equipment(ch, WEAR_WIELD2)
-    return pole is not None and obj_get_type_flag(pole) == ITEM_FISHPOLE
+    pole = ch.equipment[WEAR_WIELD2]
+    return pole is not None and pole.type_flag == ITEM_FISHPOLE
 
 
 def _stop_fishing(ch: Character) -> None:
     set_flag(ch, PlayerFlag.FISHING, False)
-    char_set_accuracy_mod(ch, 0)
-    char_set_fishstate(ch, FISH_NOFISH)
+    ch.accuracy_mod = 0
+    ch.fishstate = FISH_NOFISH
 
 
 # Where fish of which kinds are caught: four kinds from first, from the most common up (fresh, planet, first)
@@ -225,7 +186,7 @@ _FISHING_WATERS = (
 
 
 def _catch_fish(g: GameWorld, ch: Character, quality: int) -> None:
-    here = char_get_in_room(ch)
+    here = ch.in_room
     fresh = has_flag(room_of(g, here), RoomFlag.FISHFRESH)
     num = 1000
     first = next(
@@ -265,31 +226,31 @@ def _catch_fish(g: GameWorld, ch: Character, quality: int) -> None:
 
     if quality <= 0 and rand_number(g, 1, 20) >= 17:
         quality += rand_number(g, 2, 7)
-    pole = nn(char_get_equipment(ch, WEAR_WIELD2))
-    if obj_get_value(pole, 0) * 2 >= axion_dice(g, 0):
+    pole = nn(ch.equipment[WEAR_WIELD2])
+    if pole.value[(0)] * 2 >= axion_dice(g, 0):
         quality += 2
-    elif obj_get_value(pole, 0) >= axion_dice(g, 0):
+    elif pole.value[(0)] >= axion_dice(g, 0):
         quality += 1
 
     if quality <= 1:
         weight = rand_number(g, 0, 2)
     elif quality <= 3:
         weight = rand_number(g, 3, 4)
-        obj_set_cost(fish, int(obj_get_cost(fish) + (obj_get_cost(fish) * 0.20)))
-        obj_set_value(fish, 0, obj_get_value(fish, 0) + 1)
+        fish.cost = int(fish.cost + (fish.cost * 0.20))
+        fish.value[(0)] = fish.value[(0)] + 1
     elif quality <= 6:
         weight = rand_number(g, 5, 9)
-        obj_set_cost(fish, int(obj_get_cost(fish) + (obj_get_cost(fish) * 0.5)))
-        obj_set_value(fish, 0, obj_get_value(fish, 0) + 3)
+        fish.cost = int(fish.cost + (fish.cost * 0.5))
+        fish.value[(0)] = fish.value[(0)] + 3
     else:
         weight = rand_number(g, 10, 15)
-        obj_set_cost(fish, obj_get_cost(fish) + (obj_get_cost(fish) * 2))
-        obj_set_value(fish, 0, obj_get_value(fish, 0) + 5)
-    obj_set_weight(fish, obj_get_weight(fish) + weight)
+        fish.cost = fish.cost + (fish.cost * 2)
+        fish.value[(0)] = fish.value[(0)] + 5
+    fish.weight = fish.weight + weight
 
-    obj_set_value(pole, 0, 0)
-    obj_to_room(g, fish, char_get_in_room(ch))
-    fish_weight = obj_get_weight(fish)  # before the get, whose triggers may take the fish
+    pole.value[(0)] = 0
+    obj_to_room(g, fish, ch.in_room)
+    fish_weight = fish.weight  # before the get, whose triggers may take the fish
     do_get(g, ch, "fish", 0, 0)
     send_to_char(g, ch, "@D[@cFish Weight@D: @G{:d}@D]@n\r\n", fish_weight)
     _stop_fishing(ch)
@@ -297,10 +258,10 @@ def _catch_fish(g: GameWorld, ch: Character, quality: int) -> None:
 
 def _fish_tick(g: GameWorld, ch: Character) -> None:
     """A pulse of ch's fishing"""
-    if char_get_accuracy_mod(ch) <= 0 and char_get_fishstate(ch) == FISH_REELING:  # We've caught it
-        if char_get_accuracy(ch) >= rand_number(g, 60, 100):
+    if ch.accuracy_mod <= 0 and ch.fishstate == FISH_REELING:  # We've caught it
+        if ch.accuracy >= rand_number(g, 60, 100):
             quality = rand_number(g, 0, 3) + rand_number(g, 0, 3) + rand_number(g, 0, 3)
-        elif char_get_accuracy(ch) >= rand_number(g, 45, 60):
+        elif ch.accuracy >= rand_number(g, 45, 60):
             quality = rand_number(g, 0, 3) + rand_number(g, 0, 3)
         else:
             quality = rand_number(g, 0, 3)
@@ -309,19 +270,17 @@ def _fish_tick(g: GameWorld, ch: Character) -> None:
     if rand_number(g, 1, 5) < 3:
         return
 
-    state = char_get_fishstate(ch)
+    state = ch.fishstate
     if state == FISH_REELING and rand_number(g, 1, 100) <= 80:
-        if char_get_accuracy(ch) >= 80:
-            char_set_accuracy_mod(ch, char_get_accuracy_mod(ch) - rand_number(g, 6, 10))
-        elif char_get_accuracy(ch) >= 40:
-            char_set_accuracy_mod(ch, char_get_accuracy_mod(ch) - rand_number(g, 5, 8))
+        if ch.accuracy >= 80:
+            ch.accuracy_mod = ch.accuracy_mod - rand_number(g, 6, 10)
+        elif ch.accuracy >= 40:
+            ch.accuracy_mod = ch.accuracy_mod - rand_number(g, 5, 8)
         else:
-            char_set_accuracy_mod(ch, char_get_accuracy_mod(ch) - rand_number(g, 1, 4))
+            ch.accuracy_mod = ch.accuracy_mod - rand_number(g, 1, 4)
         act(g, "@CYou reel the line on your pole some.@n", True, ch, None, None, act_target(act_to.actor))
         act(g, "@c$n@C reels the line on $s pole slowly.@n", True, ch, None, None, act_target(act_to.room))
-        send_to_char(
-            g, ch, "@D[@wDistance@D: @Y{:d}@D]@n\r\n", char_get_accuracy_mod(ch) if char_get_accuracy_mod(ch) > 0 else 0
-        )
+        send_to_char(g, ch, "@D[@wDistance@D: @Y{:d}@D]@n\r\n", ch.accuracy_mod if ch.accuracy_mod > 0 else 0)
     elif state == FISH_REELING and rand_number(g, 1, 58) <= 55:
         act(
             g,
@@ -344,17 +303,17 @@ def _fish_tick(g: GameWorld, ch: Character) -> None:
             act_target(act_to.actor),
         )
         act(g, "@c$n@C frowns and then begins to reel in $s line.@n", True, ch, None, None, act_target(act_to.room))
-        char_set_accuracy_mod(ch, 0)
-        char_set_fishstate(ch, FISH_NOFISH)
+        ch.accuracy_mod = 0
+        ch.fishstate = FISH_NOFISH
         set_flag(ch, PlayerFlag.FISHING, False)
         if state == FISH_REELING and _has_pole(ch):  # the bait goes with a fish that was being reeled
-            obj_set_value(nn(char_get_equipment(ch, WEAR_WIELD2)), 0, 0)
+            nn(ch.equipment[WEAR_WIELD2]).value[(0)] = 0
     elif state == FISH_BITE and rand_number(g, 1, 20) >= 12:
         act(g, "@CYou feel as if the fish has stopped biting...@n", True, ch, None, None, act_target(act_to.actor))
-        char_set_fishstate(ch, FISH_NOFISH)
+        ch.fishstate = FISH_NOFISH
     elif state not in (FISH_HOOKED, FISH_BITE) and (
-        (has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.FISHFRESH) and rand_number(g, 1, 10) >= 8)
-        or (not has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.FISHFRESH) and rand_number(g, 1, 20) >= 18)
+        (has_flag(room_of(g, ch.in_room), RoomFlag.FISHFRESH) and rand_number(g, 1, 10) >= 8)
+        or (not has_flag(room_of(g, ch.in_room), RoomFlag.FISHFRESH) and rand_number(g, 1, 20) >= 18)
     ):
         act(
             g,
@@ -365,30 +324,30 @@ def _fish_tick(g: GameWorld, ch: Character) -> None:
             None,
             act_target(act_to.actor),
         )
-        char_set_fishstate(ch, FISH_BITE)
+        ch.fishstate = FISH_BITE
 
 
 def _fish_cast(g: GameWorld, ch: Character) -> None:
     if has_flag(ch, PlayerFlag.FISHING):
         send_to_char(g, ch, "You are already fishing! Syntax: fish stop\r\n")
         return
-    if not has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.FISHING):
+    if not has_flag(room_of(g, ch.in_room), RoomFlag.FISHING):
         send_to_char(g, ch, "This is not an area you can fish at.\r\n")
         return
     if has_flag(ch, AffFlag.FLYING):
         send_to_char(g, ch, "You can't fish while flying.\r\n")
         return
-    if char_get_fighting(g, ch):
+    if ch.fighting:
         send_to_char(g, ch, "You can't fish while fighting!\r\n")
         return
-    pole = char_get_equipment(ch, WEAR_WIELD2)
+    pole = ch.equipment[WEAR_WIELD2]
     if pole is None:
         send_to_char(g, ch, _NO_POLE)
         return
-    if obj_get_type_flag(pole) != ITEM_FISHPOLE:
+    if pole.type_flag != ITEM_FISHPOLE:
         send_to_char(g, ch, _NOT_POLE)
         return
-    if obj_get_value(pole, 0) == 0:
+    if pole.value[(0)] == 0:
         send_to_char(g, ch, "There is no bait on your line!\r\n")
         return
     reveal_hiding(g, ch, 0)
@@ -410,16 +369,16 @@ def _fish_cast(g: GameWorld, ch: Character) -> None:
         None,
         act_target(act_to.room),
     )
-    char_set_accuracy_mod(ch, rand_number(g, 30, 80))
+    ch.accuracy_mod = rand_number(g, 30, 80)
     set_flag(ch, PlayerFlag.FISHING, True)
-    send_to_char(g, ch, "@D[@wDistance@D: @Y{:d}@D]@n\r\n", char_get_accuracy_mod(ch))
+    send_to_char(g, ch, "@D[@wDistance@D: @Y{:d}@D]@n\r\n", ch.accuracy_mod)
 
 
 def _fish_hook(g: GameWorld, ch: Character) -> None:
     if not has_flag(ch, PlayerFlag.FISHING):
         send_to_char(g, ch, _NOT_EVEN)
         return
-    state = char_get_fishstate(ch)
+    state = ch.fishstate
     if state == FISH_NOFISH:
         send_to_char(g, ch, "You do not have a fish biting on your line.\r\n")
         return
@@ -429,7 +388,7 @@ def _fish_hook(g: GameWorld, ch: Character) -> None:
     if state == FISH_HOOKED:
         send_to_char(g, ch, "You already have the fish hooked! Reel it in!\r\n")
         return
-    if axion_dice(g, -18) > char_get_accuracy(ch):
+    if axion_dice(g, -18) > ch.accuracy:
         reveal_hiding(g, ch, 0)
         act(
             g,
@@ -449,7 +408,7 @@ def _fish_hook(g: GameWorld, ch: Character) -> None:
             None,
             act_target(act_to.room),
         )
-        char_set_fishstate(ch, FISH_NOFISH)
+        ch.fishstate = FISH_NOFISH
         return
     reveal_hiding(g, ch, 0)
     act(
@@ -470,18 +429,18 @@ def _fish_hook(g: GameWorld, ch: Character) -> None:
         None,
         act_target(act_to.room),
     )
-    char_set_fishstate(ch, FISH_REELING)
+    ch.fishstate = FISH_REELING
 
 
 def _fish_apply(g: GameWorld, ch: Character, what: str) -> None:
-    pole = char_get_equipment(ch, WEAR_WIELD2)
+    pole = ch.equipment[WEAR_WIELD2]
     if pole is None:
         send_to_char(g, ch, _NO_POLE)
         return
-    if obj_get_type_flag(pole) != ITEM_FISHPOLE:
+    if pole.type_flag != ITEM_FISHPOLE:
         send_to_char(g, ch, _NOT_POLE)
         return
-    if obj_get_value(pole, 0) != 0:
+    if pole.value[(0)] != 0:
         send_to_char(g, ch, "Your fishing pole already has bait on its hook.\r\n")
         return
     if not what:
@@ -490,13 +449,13 @@ def _fish_apply(g: GameWorld, ch: Character, what: str) -> None:
     bait = find_carried(g, ch, search_target(what), "You don't have that bait.\r\n")
     if reject(bait, g, ch):
         return
-    if obj_get_type_flag(bait) != ITEM_FISHBAIT:
+    if bait.type_flag != ITEM_FISHBAIT:
         send_to_char(g, ch, "That isn't fishing bait!\r\n")
         return
     reveal_hiding(g, ch, 0)
     act(g, "@CYou carefully apply the $p@C to your hook.@n", True, ch, bait, None, act_target(act_to.actor))
     act(g, "@c$n@C carefully applies $p@C to $s fishing pole's hook.@n", True, ch, bait, None, act_target(act_to.room))
-    obj_set_value(pole, 0, obj_get_cost(bait))
+    pole.value[(0)] = bait.cost
     extract_obj(g, bait)
 
 
@@ -527,23 +486,23 @@ def _combine_ink(g: GameWorld, ch: Character, first: str, second: str) -> None:
     if obj_get_vnum(g, obj) != obj_vnum(3424) or obj_get_vnum(g, obj2) != obj_vnum(3424):
         send_to_char(g, ch, "That is not an ink bottle!\r\n")
         return
-    if obj_get_value(obj, 6) <= 0:
+    if obj.value[(6)] <= 0:
         send_to_char(g, ch, "There isn't any ink in the first bottle!\r\n")
         return
-    if obj_get_value(obj2, 6) <= 0:
+    if obj2.value[(6)] <= 0:
         send_to_char(g, ch, "There isn't any ink in the second bottle!\r\n")
         return
     # The fuller bottle takes the other's ink, up to 24
     into, from_ = obj, obj2
-    if obj_get_value(obj2, 6) > obj_get_value(obj, 6):
+    if obj2.value[(6)] > obj.value[(6)]:
         into, from_ = from_, into
-    obj_set_value(into, 6, min(obj_get_value(into, 6) + obj_get_value(from_, 6), 24))
+    into.value[(6)] = min(into.value[(6)] + from_.value[(6)], 24)
     send_to_char(g, ch, "You combine the ink of the two bottles into one bottle, and discard the leftovers.\r\n")
     extract_obj(g, from_)
 
 
 def _extract_ink(g: GameWorld, ch: Character, obj: Object, skill: int, chance: int) -> None:
-    if obj_get_value(obj, VAL_MAXMATURE) != 0 and obj_get_value(obj, VAL_MATURITY) < obj_get_value(obj, VAL_MAXMATURE):
+    if obj.value[VAL_MAXMATURE] != 0 and obj.value[VAL_MATURITY] < obj.value[VAL_MAXMATURE]:
         send_to_char(g, ch, "It's not mature enough to extract from!\r\n")
         return
     bottle = None  # the last empty one carried
@@ -554,7 +513,7 @@ def _extract_ink(g: GameWorld, ch: Character, obj: Object, skill: int, chance: i
     if bottle is None:
         send_to_char(g, ch, "You do not have an empty bottle to put the extracted ink in.\r\n")
         return
-    if obj_get_value(bottle, 6) + 4 >= 24:
+    if bottle.value[(6)] + 4 >= 24:
         cost += int(getMaxKI(g, ch) * 0.5)
     if getCurKI(g, ch) < cost:
         send_to_char(g, ch, "You do not have enough ki! @D[@rNeeded@D: @R{}@D]@n\r\n", add_commas(cost))
@@ -582,7 +541,7 @@ def _extract_ink(g: GameWorld, ch: Character, obj: Object, skill: int, chance: i
         )
         improve_skill(g, ch, Skill.EXTRACT, 0)
         extract_obj(g, obj)
-        char_set_wait(ch, PULSE_3SEC)
+        ch.wait = PULSE_3SEC
         return
     act(
         g,
@@ -603,11 +562,11 @@ def _extract_ink(g: GameWorld, ch: Character, obj: Object, skill: int, chance: i
         act_target(act_to.room),
     )
     extract_obj(g, obj)
-    obj_set_value(bottle, 6, obj_get_value(bottle, 6) + rand_number(g, 4, 6))
-    if obj_get_value(bottle, 6) >= 24:  # A full bottle is sealed with ki
+    bottle.value[(6)] = bottle.value[(6)] + rand_number(g, 4, 6)
+    if bottle.value[(6)] >= 24:  # A full bottle is sealed with ki
         filled = nn(read_object(g, obj_vnum(3424)))
         extract_obj(g, bottle)
-        obj_set_value(filled, 6, 24)
+        filled.value[(6)] = 24
         obj_to_char(g, filled, ch)
         decCurKI(g, ch, 0, 0)
         act(
@@ -635,7 +594,7 @@ def _extract_ink(g: GameWorld, ch: Character, obj: Object, skill: int, chance: i
             "You will need to fill the bottle before giving it a final infusion of ki to complete the process.\r\n",
         )
     improve_skill(g, ch, Skill.EXTRACT, 0)
-    char_set_wait(ch, PULSE_3SEC)
+    ch.wait = PULSE_3SEC
 
 
 # ---- runes ----
@@ -752,7 +711,7 @@ def _write_rune(
     send_to_char(g, ch, "@D[@B{:d}@b ink used.@D]@n\r\n", inkcost)
 
     if effect.affect == AffFlag.DONTUSE:
-        char_set_practice_points(g, vict, char_get_practice_points(g, vict) + 125)
+        vict.practice_points = vict.practice_points + 125
         send_to_char(
             g,
             vict,
@@ -767,8 +726,8 @@ def _write_rune(
             send_to_char(g, vict, "{} @D(@WLasts@D: @w{:d}@D)@n\r\n", effect.gained, duration)
         assign_affect(g, vict, effect.affect, effect.spell, duration, 0, 0, 0, 0, 0, 0)
 
-    obj_set_value(bottle, 6, obj_get_value(bottle, 6) - inkcost)
-    if obj_get_value(bottle, 6) <= 0:  # The bottle is left empty
+    bottle.value[(6)] = bottle.value[(6)] - inkcost
+    if bottle.value[(6)] <= 0:  # The bottle is left empty
         extract_obj(g, bottle)
         obj_to_char(g, nn(read_object(g, obj_vnum(3423))), ch)
 
@@ -844,19 +803,19 @@ def _weave_silk(g: GameWorld, ch: Character, what: str, prob: int, perc: int) ->
             act_target(act_to.room),
         )
         extract_obj(g, obj)
-        char_set_wait(ch, PULSE_4SEC)
+        ch.wait = PULSE_4SEC
         return
 
     _, vnum, keyword = piece
     weaved = nn(read_object(g, obj_vnum(vnum)))
-    obj_to_room(g, weaved, char_get_in_room(ch))
+    obj_to_room(g, weaved, ch.in_room)
     bundle = obj_get_vnum(g, obj)
     grade = next((s for s in _SILK_GRADES if bundle == obj_vnum(s.bundle)), _PLAIN_SILK)
     weaved.affected[0].location = 17
     weaved.affected[0].modifier = 500 * grade.armor_mult
-    obj_set_cost(weaved, int(obj_get_cost(weaved) * grade.price))
-    obj_set_value(weaved, 0, grade.level)
-    obj_set_level(weaved, grade.level)
+    weaved.cost = int(weaved.cost * grade.price)
+    weaved.value[(0)] = grade.level
+    weaved.level = grade.level
     if grade.str_ > 0:
         weaved.affected[1].location = 1
         weaved.affected[1].modifier = grade.str_
@@ -883,15 +842,15 @@ def _weave_silk(g: GameWorld, ch: Character, what: str, prob: int, perc: int) ->
     )
     do_get(g, ch, keyword, 0, 0)
     extract_obj(g, obj)
-    char_set_wait(ch, PULSE_4SEC)
+    ch.wait = PULSE_4SEC
 
 
 def _spin_silk(g: GameWorld, ch: Character, prob: int, perc: int) -> None:
-    cost = int(((getMaxKI(g, ch) * 0.01) * (prob * 0.20)) + (char_get_aff_abils_intel(ch) * char_get_level(ch)))
+    cost = int(((getMaxKI(g, ch) * 0.01) * (prob * 0.20)) + (ch.aff_abils.intel * char_get_level(ch)))
     if getCurKI(g, ch) < cost:
         send_to_char(g, ch, "You do not have enough ki to weave any bundles of silk.\r\n")
         return
-    char_set_wait(ch, PULSE_3SEC)
+    ch.wait = PULSE_3SEC
 
     # Kurzaks are sometimes extraordinarily good at it
     superoll, skill = rand_number(g, 1, 100), char_get_skill(ch, Skill.SILK)
@@ -900,7 +859,7 @@ def _spin_silk(g: GameWorld, ch: Character, prob: int, perc: int) -> None:
     )
     if super_chance > superoll:
         obj = nn(read_object(g, obj_vnum(16708)))
-        obj_to_room(g, obj, char_get_in_room(ch))
+        obj_to_room(g, obj, ch.in_room)
         act(
             g,
             "@YYou concentrate your ki into your silk sacs and begin to spit silk out of your mouth. You gently weave the silk and in no time at all you have a $p@Y piled at your feet!@n",
@@ -946,7 +905,7 @@ def _spin_silk(g: GameWorld, ch: Character, prob: int, perc: int) -> None:
         return
     vnum = next(v for least, v in _SILK_BUNDLES if prob >= least)
     obj = nn(read_object(g, obj_vnum(vnum)))
-    obj_to_room(g, obj, char_get_in_room(ch))
+    obj_to_room(g, obj, ch.in_room)
     act(
         g,
         "@WYou concentrate your ki into your silk sacs and begin to spit silk out of your mouth. You gently weave the silk and in no time at all you have a $p@W piled at your feet!@n",
@@ -1077,12 +1036,12 @@ def _gather_ingredients(g: GameWorld, ch: Character, d: _dish, use_up: bool) -> 
 def do_restring(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
-    d = char_get_desc(ch)
+    d = ch.desc
     if (
-        d is None or opt_lt(char_get_in_room(ch), room_vnum(178)) or opt_gt(char_get_in_room(ch), room_vnum(184))
+        d is None or opt_lt(ch.in_room, room_vnum(178)) or opt_gt(ch.in_room, room_vnum(184))
     ):  # the menu needs someone typing
         return
-    if char_get_gold(ch) < 5000:
+    if ch.gold < 5000:
         send_to_char(g, ch, "You need at least 5,000 zenni to initiate an equipment restring.\r\n")
         return
     obj = find_carried(
@@ -1096,7 +1055,7 @@ def do_restring(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
     if has_flag(obj, ExtraFlag.CUSTOM):
         send_to_char(g, ch, "You can not restring a custom piece. Why? Because you already restrung it you dummy.\r\n")
         return
-    start_restring(g, nn(char_get_desc(ch)), obj)
+    start_restring(g, nn(ch.desc), obj)
 
 
 @ported("do_fish")
@@ -1125,7 +1084,7 @@ def fish_update(g: GameWorld) -> None:
     for ch in each_char(g):
         if not has_flag(ch, PlayerFlag.FISHING):
             continue
-        if not has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.FISHING) or not _has_pole(ch):
+        if not has_flag(room_of(g, ch.in_room), RoomFlag.FISHING) or not _has_pole(ch):
             _stop_fishing(ch)
         else:
             _fish_tick(g, ch)
@@ -1167,7 +1126,7 @@ def do_runic(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     skill = char_get_skill(ch, Skill.RUNIC)
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
-    if char_get_fighting(g, ch):
+    if ch.fighting:
         send_to_char(g, ch, "You are too busy fighting to write runes!\r\n")
         return
     if not arg or not arg2:
@@ -1190,9 +1149,9 @@ def do_runic(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     bottle: Object | None = None
     amount = 0
     for obj in char_inventory(g, ch):
-        if obj_get_vnum(g, obj) == obj_vnum(3424) and obj_get_value(obj, 6) > amount:
+        if obj_get_vnum(g, obj) == obj_vnum(3424) and obj.value[(6)] > amount:
             bottle = obj
-            amount = obj_get_value(obj, 6)
+            amount = obj.value[(6)]
     brush = any(obj_get_vnum(g, obj) == obj_vnum(3427) for obj in char_inventory(g, ch))
     if bottle is None:
         send_to_char(g, ch, "You do not have a bottle with enough ink in it.\r\n")
@@ -1236,7 +1195,7 @@ def do_runic(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         extract_obj(g, bottle)
         improve_skill(g, ch, Skill.RUNIC, 1)
         decCurKI(g, ch, cost, 0)
-        char_set_wait(ch, PULSE_3SEC)
+        ch.wait = PULSE_3SEC
         return
     if skill + bonus < axion_dice(g, 0):
         decCurKI(g, ch, cost, 0)
@@ -1259,8 +1218,8 @@ def do_runic(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
             act_target(act_to.room),
         )
         improve_skill(g, ch, Skill.RUNIC, 1)
-        obj_set_value(bottle, 6, max(obj_get_value(bottle, 6) - rand_number(g, 1, 3), 0))
-        char_set_wait(ch, PULSE_3SEC)
+        bottle.value[(6)] = max(bottle.value[(6)] - rand_number(g, 1, 3), 0)
+        ch.wait = PULSE_3SEC
         return
 
     r = next((r for r in _RUNES if str_eq_nocase(arg2, r.word)), None)
@@ -1288,7 +1247,7 @@ def do_runic(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     if not r.practised:
         return
     improve_skill(g, ch, Skill.RUNIC, 1)
-    char_set_wait(ch, PULSE_3SEC)
+    ch.wait = PULSE_3SEC
 
 
 @ported("do_resize")
@@ -1311,7 +1270,7 @@ def do_resize(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
     if not wearable_obj(obj):
         send_to_char(g, ch, "That is not equipment! You can only resize equipment.\r\n")
         return
-    if getCurST(g, ch) < obj_get_weight(obj) + getMaxST(g, ch) // 40:
+    if getCurST(g, ch) < obj.weight + getMaxST(g, ch) // 40:
         send_to_char(g, ch, "You do not have enough stamina to resize this object at this time.\r\n")
         return
 
@@ -1322,7 +1281,7 @@ def do_resize(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
     else:
         send_to_char(g, ch, "Syntax: resize (obj) (small | medium)\r\n")
         return
-    if obj_get_size(obj) == size:
+    if obj.size == size:
         send_to_char(
             g,
             ch,
@@ -1333,8 +1292,8 @@ def do_resize(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
         return
     act(g, "@WYou carefully adjust the size of @c$p@W.@n", True, ch, obj, None, act_target(act_to.actor))
     act(g, "@C$n@W carefully adjusts the size of @c$p@W.@n", True, ch, obj, None, act_target(act_to.room))
-    obj_set_size(obj, size)
-    decCurST(g, ch, obj_get_weight(obj) + getMaxST(g, ch) // 40, 0)
+    obj.size = size
+    decCurST(g, ch, obj.weight + getMaxST(g, ch) // 40, 0)
 
 
 @ported("do_bury")
@@ -1343,10 +1302,10 @@ def do_bury(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
     if not char_has_arms(g, ch):
         send_to_char(g, ch, "You have no arms!\r\n")
         return
-    if char_get_grappling(g, ch) or char_get_grappled(g, ch):
+    if ch.grappling or ch.grappled:
         send_to_char(g, ch, "You are busy grappling with someone!\r\n")
         return
-    if char_get_absorbing(g, ch) or char_get_absorbby(g, ch):
+    if ch.absorbing or ch.absorbby:
         send_to_char(g, ch, "You are busy struggling with someone!\r\n")
         return
 
@@ -1356,14 +1315,14 @@ def do_bury(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
         send_to_char(g, ch, "Syntax: dig [bury (item) | uncover]\r\n")
         return
 
-    sect = room_sect(g, char_get_in_room(ch))
+    sect = room_sect(g, ch.in_room)
     if sect not in (SECT_FIELD, SECT_HILLS, SECT_FOREST, SECT_DESERT, SECT_MOUNTAIN):
         send_to_char(g, ch, "You are not in a room with enough available dirt or sand to dig.\r\n")
         return
     sand = sect == SECT_DESERT
 
     fobj: Object | None = None  # the last buried here
-    for buried in room_contents(g, char_get_in_room(ch)):
+    for buried in room_contents(g, ch.in_room):
         if has_flag(buried, ExtraFlag.BURIED):
             fobj = buried
 
@@ -1416,7 +1375,7 @@ def do_bury(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
                 act_target(act_to.room),
             )
         obj_from_char(g, obj)
-        obj_to_room(g, obj, char_get_in_room(ch))
+        obj_to_room(g, obj, ch.in_room)
         set_flag(obj, ExtraFlag.BURIED, True)
         return
     if not str_eq_nocase(arg, "uncover"):
@@ -1489,7 +1448,7 @@ def do_cook(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
 
     if char_is_npc(ch):
         return
-    cook_elem = cook_element(g, char_get_in_room(ch))
+    cook_elem = cook_element(g, ch.in_room)
     if not cook_elem:
         send_to_char(g, ch, "You need a campfire or Flambus Stove nearby to cook.\r\n")
         return
@@ -1552,13 +1511,13 @@ def do_cook(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
             act_target(act_to.room),
         )
         improve_skill(g, ch, Skill.COOKING, 0)
-        char_set_wait(ch, PULSE_2SEC)
+        ch.wait = PULSE_2SEC
         return
 
     meal = nn(read_object(g, d.meal))
     obj_to_char(g, meal, ch)
     psbonus, expbonus = d.psbonus, d.expbonus
-    if char_get_bonuses(ch, BONUS_RECIPE):
+    if ch.bonuses[BONUS_RECIPE]:
         psbonus += 1
         expbonus += 3
     act(
@@ -1585,9 +1544,9 @@ def do_cook(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
         psbonus = int((skill * 0.10) * psbonus)
     if expbonus > 0:
         expbonus = skill * expbonus
-    obj_set_value(meal, VAL_FOOD_PSBONUS, psbonus)
-    obj_set_value(meal, VAL_FOOD_EXPBONUS, expbonus)
-    char_set_wait(ch, PULSE_2SEC)
+    meal.value[VAL_FOOD_PSBONUS] = psbonus
+    meal.value[VAL_FOOD_EXPBONUS] = expbonus
+    ch.wait = PULSE_2SEC
 
 
 @ported("do_feed")
@@ -1610,7 +1569,7 @@ def do_feed(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
     obj = find_carried(g, ch, search_target(arg2), "You need to give them a senzu.\r\n")
     if reject(obj, g, ch):
         return
-    if obj_get_type_flag(obj) != ITEM_POTION:
+    if obj.type_flag != ITEM_POTION:
         send_to_char(g, ch, "You can only feed senzu beans.\r\n")
         return
     if has_flag(obj, ExtraFlag.FORGED):
@@ -1619,7 +1578,7 @@ def do_feed(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
     if has_flag(obj, ExtraFlag.BROKEN):
         send_to_char(g, ch, "They can't swallow that, it is broken!\r\n")
         return
-    if char_get_fighting(g, vict):
+    if vict.fighting:
         send_to_char(g, ch, "They are a bit busy at the moment!\r\n")
         return
     if not grouped_with(g, ch, vict):
@@ -1653,13 +1612,13 @@ def do_spoil(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     obj = find_in_room(g, ch, search_target(arg), "No corpse around here by that name.\r\n")
     if reject(obj, g, ch):
         return
-    if obj_get_value(obj, VAL_CORPSE_HEAD) == 0:
+    if obj.value[VAL_CORPSE_HEAD] == 0:
         send_to_char(g, ch, "That corpse is already missing its head.\r\n")
         return
 
     # A blade cuts it off; the weapon in the first hand, if there is one, else the second
-    weapon = char_get_equipment(ch, WEAR_WIELD1) or char_get_equipment(ch, WEAR_WIELD2)
-    damtype = obj_get_value(weapon, VAL_WEAPON_DAMTYPE) if weapon is not None else -1
+    weapon = ch.equipment[WEAR_WIELD1] or ch.equipment[WEAR_WIELD2]
+    damtype = weapon.value[VAL_WEAPON_DAMTYPE] if weapon is not None else -1
     if damtype in (TYPE_SLASH - TYPE_HIT, TYPE_PIERCE - TYPE_HIT, TYPE_STAB - TYPE_HIT):
         act(
             g,
@@ -1682,31 +1641,31 @@ def do_spoil(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
             act_target(act_to.room),
         )
         act(g, "@WYou reach down and @rtear@W the head off of @R$p@W!@n", True, ch, obj, None, act_target(act_to.actor))
-    obj_set_value(obj, VAL_CORPSE_HEAD, 0)
+    obj.value[VAL_CORPSE_HEAD] = 0
 
     head = create_obj(g)
-    obj_set_item_number(head, None)
-    obj_set_in_room(head, None)
-    part = obj_get_name(obj)
+    head.item_number = None
+    head.in_room = None
+    part = obj.name
     for word in ("headless", "corpse", "half", "burnt", "chunks", "beaten", "bloody"):
         part = search_replace(part, word, "")
     part = trim(part)
-    obj_set_name(head, str_format("bloody head {}", part))
-    obj_set_description(head, str_format("@wThe bloody head of {}@w is lying here@n", part))
-    obj_set_short_description(head, str_format("@wThe bloody head of {}@w@n", part))
+    head.name = str_format("bloody head {}", part)
+    head.description = str_format("@wThe bloody head of {}@w is lying here@n", part)
+    head.short_description = str_format("@wThe bloody head of {}@w@n", part)
 
-    obj_set_type_flag(head, ITEM_OTHER)
+    head.type_flag = ITEM_OTHER
     set_flag(head, WearFlag.TAKE, True)
     set_flag(head, ExtraFlag.UNIQUE_SAVE, True)
-    obj_set_value(head, 0, 0)
-    obj_set_value(head, 1, 0)
-    obj_set_value(head, 2, 0)
-    obj_set_value(head, 3, 0)
-    obj_set_value(head, 4, 1)
-    obj_set_value(head, 5, 1)
-    obj_set_weight(head, rand_number(g, 4, 10))
-    obj_set_cost_per_day(head, 0)
+    head.value[(0)] = 0
+    head.value[(1)] = 0
+    head.value[(2)] = 0
+    head.value[(3)] = 0
+    head.value[(4)] = 1
+    head.value[(5)] = 1
+    head.weight = rand_number(g, 4, 10)
+    head.cost_per_day = 0
     add_unique_id(g, head)
-    obj_to_room(g, head, char_get_in_room(ch))
+    obj_to_room(g, head, ch.in_room)
     obj_from_room(g, head)
     obj_to_char(g, head, ch)

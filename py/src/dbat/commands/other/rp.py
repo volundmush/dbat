@@ -31,44 +31,24 @@ from dbat.consts import (
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character, Object
 from dbat.entities.accessors import (
-    char_get_admlevel,
     char_get_aff_abils_cha,
     char_get_aff_abils_con,
     char_get_aff_abils_dex,
     char_get_aff_abils_intel,
     char_get_aff_abils_str,
     char_get_aff_abils_wis,
-    char_get_bank_gold,
-    char_get_bonuses,
-    char_get_desc,
-    char_get_exp,
-    char_get_fighting,
-    char_get_inventory,
-    char_get_mindlink,
-    char_get_practice_points,
     char_get_real_abils_cha,
     char_get_real_abils_con,
     char_get_real_abils_dex,
     char_get_real_abils_intel,
     char_get_real_abils_str,
     char_get_real_abils_wis,
-    char_get_rp,
-    char_get_skill_slots,
-    char_set_alignment,
-    char_set_aura,
-    char_set_bank_gold,
-    char_set_exp,
-    char_set_practice_points,
     char_set_real_abils_cha,
     char_set_real_abils_con,
     char_set_real_abils_dex,
     char_set_real_abils_intel,
     char_set_real_abils_str,
     char_set_real_abils_wis,
-    char_set_rp,
-    char_set_skill_slots,
-    char_set_wait,
-    obj_get_short_description,
 )
 from dbat.entities.character_utils import (
     assign_affect,
@@ -142,7 +122,7 @@ def log_custom(g: GameWorld, d: descriptor_data, obj: Object) -> None:
     assert d.character is not None
     if not append_file(CUSTOM_FILE, str_format("@D[@cUser@W: @R{:<20} @cName@W: @C{:<20} @cCustom@W: @Y{}@D]\n",
                                                char_get_user(d.character), char_get_name(d.character),
-                                               obj_get_short_description(obj))):  # fmt: skip
+                                               obj.short_description)):  # fmt: skip
         print("SYSERR: log_custom", file=sys.stderr)
 
 
@@ -153,17 +133,17 @@ _NOT_ACCEPTABLE = "That is not an acceptable option for changing alignment.\r\n"
 
 def _short_of(g: GameWorld, ch: Character, pay: int, why: str = _SHORT_OF_RPP) -> bool:
     """Sends why and returns True when ch can't pay."""
-    if char_get_rp(ch) >= pay:
+    if ch.rp >= pay:
         return False
     send_to_char(g, ch, "{}", why)
     return True
 
 
 def _pay_rpp(g: GameWorld, ch: Character, pay: int) -> None:
-    char_set_rp(ch, char_get_rp(ch) - pay)
-    d = char_get_desc(ch)
+    ch.rp = ch.rp - pay
+    d = ch.desc
     assert d is not None
-    d.acct.rpp = char_get_rp(ch)
+    d.acct.rpp = ch.rp
     save_account(d)
     save_char(g, ch)
     send_to_char(g, ch, "@R{:d}@W RPP paid for your selection. Enjoy!@n\r\n", pay)
@@ -206,7 +186,7 @@ def _show_rewards(g: GameWorld, ch: Character) -> None:
         g, ch, " @C15@D)@c Extra Skillslot     @D[@G  3 RPP @D] @C16@D)@R Disabled              @D[@G -- RPP @D]@n\n"
     )
     send_to_char(g, ch, "@b  ------------------------------------------------------------------@n\n")
-    send_to_char(g, ch, "@D                           [@YYour RPP@D:@G {:>3d}@D]@n\n", char_get_rp(ch))
+    send_to_char(g, ch, "@D                           [@YYour RPP@D:@G {:>3d}@D]@n\n", ch.rp)
     send_to_char(g, ch, "\nSyntax: rpp (num)\n")
 
 
@@ -230,7 +210,7 @@ def _house_capsule(g: GameWorld, ch: Character, arg: str) -> int:
 def _custom_equipment(g: GameWorld, ch: Character, arg: str) -> int:
     if _short_of(g, ch, 20, "You need at least 20 RPP to initiate a custom equipment build.\r\n"):
         return 0
-    start_custom_order(g, nn(char_get_desc(ch)))
+    start_custom_order(g, nn(ch.desc))
     return 0
 
 
@@ -263,14 +243,14 @@ def _alignment(g: GameWorld, ch: Character, arg: str) -> int:
         send_to_char(g, ch, "{}", _NOT_ACCEPTABLE)
         return 0
     send_to_char(g, ch, "You change your alignment to {}.\r\n", it.says)
-    char_set_alignment(ch, it.value)
+    ch.alignment = it.value
     return 20
 
 
 def _zenni(g: GameWorld, ch: Character, arg: str) -> int:
     if _short_of(g, ch, 1):
         return 0
-    char_set_bank_gold(ch, char_get_bank_gold(ch) + 7500)
+    ch.bank_gold = ch.bank_gold + 7500
     send_to_char(g, ch, "Your bank zenni has been increased by 7,500\r\n")
     return 1
 
@@ -320,7 +300,7 @@ def _raise_stat(g: GameWorld, ch: Character, arg: str) -> int:
     if it is None:
         send_to_char(g, ch, "{}", _NOT_ACCEPTABLE)
         return 0
-    if char_get_bonuses(ch, it.negative) > 0 and it.real(ch) >= 70:
+    if ch.bonuses[it.negative] > 0 and it.real(ch) >= 70:
         send_to_char(g, ch, "You can't because that stat maxes at 70 due to a trait negative.\r\n")
         return 0
     if it.current(ch) >= 100:
@@ -334,7 +314,7 @@ def _raise_stat(g: GameWorld, ch: Character, arg: str) -> int:
 def _practice(g: GameWorld, ch: Character, arg: str) -> int:
     if _short_of(g, ch, 4):
         return 0
-    char_set_practice_points(g, ch, char_get_practice_points(g, ch) + 750)
+    ch.practice_points = ch.practice_points + 750
     send_to_char(g, ch, "Your practices have been increased by 750\r\n")
     return 4
 
@@ -346,10 +326,10 @@ def _experience(g: GameWorld, ch: Character, arg: str) -> int:
     if char_get_level(ch) >= 100:
         send_to_char(g, ch, "You can not buy experience anymore at your level. I think you know why.\r\n")
         return 0
-    if level_exp(ch, char_get_level(ch) + 1) - char_get_exp(ch) < 0:
+    if level_exp(ch, char_get_level(ch) + 1) - ch.exp < 0:
         send_to_char(g, ch, "You can not buy experience anymore UNTIL you level.\r\n")
         return 0
-    char_set_exp(ch, int(char_get_exp(ch) + (level_exp(ch, char_get_level(ch) + 1) * 0.52)))
+    ch.exp = int(ch.exp + (level_exp(ch, char_get_level(ch) + 1) * 0.52))
     send_to_char(g, ch, "You gained 50{} of the entire experience needed for your next level.\r\n", "%")
     return pay
 
@@ -368,7 +348,7 @@ def _aura(g: GameWorld, ch: Character, arg: str) -> int:
     if it is None:
         send_to_char(g, ch, "{}", _NOT_ACCEPTABLE)
         return 0
-    char_set_aura(ch, it)
+    ch.aura = it
     send_to_char(g, ch, "You change your aura to {}.\r\n", _AURAS[it])
     return 2
 
@@ -409,7 +389,7 @@ def _feature(g: GameWorld, ch: Character, arg: str) -> int:
 def _restring(g: GameWorld, ch: Character, arg: str) -> int:
     if _short_of(g, ch, 1, "You need at least 1 RPP to initiate an equipment restring.\r\n"):
         return 0
-    obj = get_obj_in_list_vis(g, ch, search_target(arg), char_get_inventory(ch))
+    obj = get_obj_in_list_vis(g, ch, search_target(arg), ch.carrying)
     if obj is None:
         send_to_char(g, ch, "You don't have a that equipment to restring in your inventory.\r\n")
         send_to_char(g, ch, "Syntax: rpp 14 (obj name)\r\n")
@@ -417,17 +397,17 @@ def _restring(g: GameWorld, ch: Character, arg: str) -> int:
     if has_flag(obj, ExtraFlag.CUSTOM):
         send_to_char(g, ch, "You can not restring a custom piece. Why? Cause I say so. :P\r\n")
         return 0
-    start_restring(g, nn(char_get_desc(ch)), obj)
+    start_restring(g, nn(ch.desc), obj)
     return 0
 
 
 def _skillslot(g: GameWorld, ch: Character, arg: str) -> int:
     if _short_of(g, ch, 3, "You do not have enough RPP in your bank for that selection.\r\n"):
         return 0
-    if char_get_skill_slots(ch) >= (65 if char_get_bonuses(ch, BONUS_GMEMORY) else 60):
+    if ch.skill_slots >= (65 if ch.bonuses[BONUS_GMEMORY] else 60):
         send_to_char(g, ch, "You are already at your skillslot cap.\r\n")
         return 0
-    char_set_skill_slots(ch, char_get_skill_slots(ch) + 1)
+    ch.skill_slots = ch.skill_slots + 1
     return 3
 
 
@@ -529,7 +509,7 @@ def do_commune(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
             None,
             act_target(act_to.room),
         )
-    char_set_wait(ch, PULSE_2SEC)
+    ch.wait = PULSE_2SEC
 
 
 # The poses struck, as the user and the room see them
@@ -562,15 +542,15 @@ def do_pose(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
         refusal = "You do not have enough stamina to pull off such an exciting pose!\r\n"
     elif is_affected(ch, AffFlag.SPECIAL_POSE):
         refusal = "You are already feeling good and confident from a previous pose.\r\n"
-    elif char_get_fighting(g, ch):
+    elif ch.fighting:
         refusal = "You are too busy to pose right now!\r\n"
     if refusal:
         send_to_char(g, ch, refusal)
         return
     prob, perc = char_get_skill(ch, Skill.SPECIAL_POSE), rand_number(g, 1, 70)
-    if char_get_real_abils_str(ch) + 8 > 70 and char_get_bonuses(ch, BONUS_WIMP) > 0:
+    if ch.real_abils.str + 8 > 70 and ch.bonuses[BONUS_WIMP] > 0:
         refusal = "You can't handle having your strength increased beyond 70.\r\n"
-    elif char_get_real_abils_dex(ch) + 8 > 70 and char_get_bonuses(ch, BONUS_CLUMSY) > 0:
+    elif ch.real_abils.dex + 8 > 70 and ch.bonuses[BONUS_CLUMSY] > 0:
         refusal = "You can't handle having your agility increased beyond 70.\r\n"
     if refusal:
         send_to_char(g, ch, refusal)
@@ -656,14 +636,14 @@ def do_think(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         refusal = "Lol, no.\r\n"
     elif char_get_skill(ch, Skill.TELEPATHY):
         refusal = "You can just use telepathy.\r\n"
-    elif char_get_mindlink(g, ch) is None:
+    elif ch.mindlink is None:
         refusal = "No one has linked with your mind.\r\n"
     elif not argument:
         refusal = "Syntax: think (message)\r\n"
     if refusal:
         send_to_char(g, ch, refusal)
         return
-    tch = char_get_mindlink(g, ch)
+    tch = ch.mindlink
     assert tch is not None
     send_to_char(g, ch, "@c{}@w reads your thoughts, '@C{}@w'@n\r\n", char_get_name(tch), argument)
     send_to_char(g, tch, "@c{}@w thinks, '@C{}@w'@n\r\n", char_get_name(ch), argument)
@@ -671,8 +651,8 @@ def do_think(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         g,
         str_format(
             "@GTELEPATHY: @C{}@G telepaths @c{}, @W'@w{}@W'@n",
-            char_get_name(ch) if char_get_admlevel(ch) > 0 else char_get_user(ch),
-            char_get_name(tch) if char_get_admlevel(tch) > 0 else char_get_user(tch),
+            char_get_name(ch) if ch.admlevel > 0 else char_get_user(ch),
+            char_get_name(tch) if tch.admlevel > 0 else char_get_user(tch),
             argument,
         ),
     )

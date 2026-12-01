@@ -24,25 +24,6 @@ from dbat.consts import (
 )
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character
-from dbat.entities.accessors import (
-    char_get_carry_items,
-    char_get_carry_weight,
-    char_get_desc,
-    char_get_feature,
-    char_get_idnum,
-    char_get_in_room,
-    char_get_preference,
-    char_get_rbank,
-    char_get_rp,
-    char_get_sex,
-    char_set_arenawatch,
-    char_set_feature,
-    char_set_preference,
-    char_set_rbank,
-    char_set_rp,
-    obj_set_size,
-    obj_set_weight,
-)
 from dbat.entities.character_utils import (
     char_can_carry_n,
     char_get_level,
@@ -149,9 +130,9 @@ def _receipt(g: GameWorld, ch: Character, item: _rpp_item) -> None:
 def _hand_over(g: GameWorld, ch: Character, vnum: obj_vnum, heavy: int) -> None:
     obj = nn(read_object(g, vnum))
     if heavy:
-        obj_set_weight(obj, heavy)
+        obj.weight = heavy
     obj_to_char(g, obj, ch)
-    obj_set_size(obj, get_size(ch))
+    obj.size = get_size(ch)
 
 
 @ported("do_preference")
@@ -163,7 +144,7 @@ def do_preference(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: 
     if not arg:
         send_to_char(g, ch, "Syntax: preference (throw | weapon | hand | ki)\r\n")
         return
-    if char_get_preference(ch) > 0:
+    if ch.preference > 0:
         send_to_char(g, ch, "You've already chosen a specialization. No going back.\r\n")
         return
 
@@ -172,7 +153,7 @@ def do_preference(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: 
         send_to_char(g, ch, "Syntax: preference (throw | weapon | hand | ki)\r\n")
         return
     send_to_char(g, ch, found.chosen)
-    char_set_preference(ch, found.preference)
+    ch.preference = found.preference
     if found.preference != PREFERENCE_THROWING:
         return
     # Throwers get better at it
@@ -195,19 +176,19 @@ def rpp_feature(g: GameWorld, ch: Character, arg: str) -> None:
     if len(arg) > 60:
         send_to_char(g, ch, "Please limit it to 60 characters.\r\n")
         return
-    if cost > char_get_rbank(ch):
+    if cost > ch.rbank:
         send_to_char(g, ch, "You do not have enough RPP in your Bank for that!\r\n")
         return
 
-    change = bool(char_get_feature(ch))
-    sex = "She" if char_get_sex(ch) == SEX_FEMALE else "He" if char_get_sex(ch) == SEX_MALE else "It"
+    change = bool(ch.feature)
+    sex = "She" if ch.sex == SEX_FEMALE else "He" if ch.sex == SEX_MALE else "It"
     line = str_format("...{} has {}.", sex, arg)
-    char_set_rbank(ch, char_get_rbank(ch) - cost)
+    ch.rbank = ch.rbank - cost
     send_to_char(g, ch, "@R{:d}@W RPP paid for your selection. Enjoy!@n\r\n", cost)
     send_to_char(
         g, ch, "You now have the following line underneath you when someone sees you in a room as:\n@C{}@n\r\n", line
     )
-    char_set_feature(ch, line)
+    ch.feature = line
     if change:
         send_to_imm(
             g,
@@ -317,9 +298,9 @@ def do_arena(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     if str_eq_nocase(arg, "stop"):
         send_to_char(g, ch, "You stop viewing what's going on in the arena.\r\n")
         set_flag(ch, PrefFlag.ARENAWATCH, False)
-        char_set_arenawatch(ch, -1)
+        ch.arenawatch = -1
         return
-    if char_get_in_room(ch) != room_vnum(17875):
+    if ch.in_room != room_vnum(17875):
         send_to_char(g, ch, "You are not close enough to the arena floor to see it.\r\n")
         return
 
@@ -339,7 +320,7 @@ def do_arena(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
                 continue
             act(
                 g,
-                str_format("@YFighter Number@D: @w{:d}, $N.@n", char_get_idnum(d.character)),
+                str_format("@YFighter Number@D: @w{:d}, $N.@n", d.character.idnum),
                 True,
                 ch,
                 None,
@@ -358,7 +339,7 @@ def do_arena(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     fighting = any(
         d.connected == CON_PLAYING
         and d.character is not None
-        and char_get_idnum(d.character) == num
+        and d.character.idnum == num
         and char_in_arena(g, d.character)
         for d in each_desc(g)
     )
@@ -376,7 +357,7 @@ def do_arena(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     )
     act(g, "@C$n@w starts watching the action in the arena.@n", True, ch, None, None, act_target(act_to.room))
     set_flag(ch, PrefFlag.ARENAWATCH, True)
-    char_set_arenawatch(ch, num)
+    ch.arenawatch = num
 
 
 def disp_rpp_store(g: GameWorld, ch: Character) -> None:
@@ -404,13 +385,13 @@ def handle_rpp_store(g: GameWorld, ch: Character, choice: int) -> None:
         return
     item = _RPP_STORE[choice - 1]
 
-    if char_get_rp(ch) < item.cost:
+    if ch.rp < item.cost:
         send_to_char(g, ch, "You do not have enough RPP to afford that option.\r\n")
         return
-    if char_get_carry_weight(ch) + item.weight > getMaxCarryWeight(g, ch):
+    if ch.carry_weight + item.weight > getMaxCarryWeight(g, ch):
         send_to_char(g, ch, "You can not carry that much weight at this moment.\r\n")
         return
-    if char_get_carry_items(ch) + item.count > char_can_carry_n(ch):
+    if ch.carry_items + item.count > char_can_carry_n(ch):
         if item.crowded_receipt:
             send_to_char(g, ch, "@R{:d}@W RPP from your Bank paid for your selection. Enjoy!@n\r\n", item.cost)
         else:
@@ -424,10 +405,10 @@ def handle_rpp_store(g: GameWorld, ch: Character, choice: int) -> None:
         _hand_over(g, ch, obj_vnum(v), item.heavy)
         if item.doubled is not None and v >= item.doubled:
             _hand_over(g, ch, obj_vnum(v), item.heavy)
-    char_set_rp(ch, char_get_rp(ch) - item.cost)
-    d = char_get_desc(ch)
+    ch.rp = ch.rp - item.cost
+    d = ch.desc
     assert d is not None
-    d.acct.rpp = char_get_rp(ch)
+    d.acct.rpp = ch.rp
     save_account(d)
     save_char(g, ch)
     _receipt(g, ch, item)

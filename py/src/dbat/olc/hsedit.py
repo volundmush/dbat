@@ -28,7 +28,6 @@ from dbat.db.etc.hcontrol import House_save_control
 from dbat.db.house import House_delete_file, find_house
 from dbat.db.players.index import get_id_by_name, get_name_by_id, player_name_or
 from dbat.entities import Zone
-from dbat.entities.accessors import char_get_idnum, char_get_olc_zone
 from dbat.entities.character_utils import char_get_name, send_to_char
 from dbat.entities.flags import set_flag
 from dbat.entities.game_world import game_now
@@ -252,7 +251,7 @@ class house_editor(olc_session):
             at = next((k for k in range(n) if house.guests[k] == guest_id), None)
             if guest_id < 0:
                 send_to_char(g, ch, "No such player.\r\n")
-            elif guest_id == char_get_idnum(ch):
+            elif guest_id == ch.idnum:
                 send_to_char(g, ch, "House owner should not be in the guest list!\r\n")
             elif a == _GUEST_ADD and at is not None:
                 send_to_char(g, ch, "That player is already in the guest list!.\r\n")
@@ -475,4 +474,4 @@ def start_house_editor(g: GameWorld, d: descriptor_data, editor: house_editor, n
     editor.menu(g, d)
     begin_editing(g, d, CON_HSEDIT)
     mudlog(g, LOG_CMP, ADMLVL_BUILDER, True, "OLC: (hsedit) {} starts editing zone {:d} allowed zone {:d}", char_get_name(ch), nn(editor.zone).number,
-           raw_or_none(char_get_olc_zone(g, ch)))  # fmt: skip
+           raw_or_none(ch.olc_zone))  # fmt: skip

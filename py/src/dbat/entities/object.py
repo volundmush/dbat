@@ -116,6 +116,51 @@ class Object(ObjectTemplate):
     fellow_wall_uid: int = 0
 
     @property
+    def sitting(self) -> Character | None:
+        """By id (sitting_uid): None if it's 0 or names no character now."""
+        return self.world.characters.find(self.sitting_uid) if self.sitting_uid else None
+
+    @sitting.setter
+    def sitting(self, v: Character | None) -> None:
+        self.sitting_uid = v.id if v is not None else 0
+
+    @property
+    def posted_to(self) -> Object | None:
+        """By id (posted_to_uid): None if it's 0 or names no object now."""
+        return self.world.objects.find(self.posted_to_uid) if self.posted_to_uid else None
+
+    @posted_to.setter
+    def posted_to(self, v: Object | None) -> None:
+        self.posted_to_uid = v.id if v is not None else 0
+
+    @property
+    def fellow_wall(self) -> Object | None:
+        """By id (fellow_wall_uid): None if it's 0 or names no object now."""
+        return self.world.objects.find(self.fellow_wall_uid) if self.fellow_wall_uid else None
+
+    @fellow_wall.setter
+    def fellow_wall(self, v: Object | None) -> None:
+        self.fellow_wall_uid = v.id if v is not None else 0
+
+    @property
+    def target(self) -> Character | None:
+        """By id (target_uid): None if it's 0 or names no character now."""
+        return self.world.characters.find(self.target_uid) if self.target_uid else None
+
+    @target.setter
+    def target(self, v: Character | None) -> None:
+        self.target_uid = v.id if v is not None else 0
+
+    @property
+    def user(self) -> Character | None:
+        """By id (user_uid): None if it's 0 or names no character now."""
+        return self.world.characters.find(self.user_uid) if self.user_uid else None
+
+    @user.setter
+    def user(self, v: Character | None) -> None:
+        self.user_uid = v.id if v is not None else 0
+
+    @property
     def uid(self) -> int:
         """The number DG Scripts know it by (its id)."""
         return self.id

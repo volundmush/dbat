@@ -22,7 +22,6 @@ lazy from dbat.dg.dg_scripts import find_trigger, trig_get_vnum
 lazy from dbat.dg.errors import obj_room
 lazy from dbat.dg.program import keyword_name
 lazy from dbat.dg.run import run_state
-lazy from dbat.entities.accessors import char_get_id, char_get_in_room, obj_get_id, obj_get_short_description
 lazy from dbat.entities.character_utils import char_get_mob_vnum, char_get_name, send_to_char
 lazy from dbat.entities.iterate import each_char, each_obj
 lazy from dbat.entities.objects import obj_get_vnum
@@ -501,10 +500,10 @@ def _owner_text(g: GameWorld, go: Character | Object | Room) -> str:
     """What a script is on, for builders, as the error context names it."""
     if isinstance(go, Character):
         return str_format("mob '{}' #{:d} uid {:d} in room {:d}", char_get_name(go), raw_or_none(char_get_mob_vnum(g, go)),
-                          char_get_id(go), raw_or_none(char_get_in_room(go)))  # fmt: skip
+                          go.id, raw_or_none(go.in_room))  # fmt: skip
     if isinstance(go, Object):
-        return str_format("obj '{}' #{:d} uid {:d} in room {:d}", obj_get_short_description(go),
-                          raw_or_none(obj_get_vnum(g, go)), obj_get_id(go), raw_or_none(obj_room(go)))  # fmt: skip
+        return str_format("obj '{}' #{:d} uid {:d} in room {:d}", go.short_description,
+                          raw_or_none(obj_get_vnum(g, go)), go.id, raw_or_none(obj_room(go)))  # fmt: skip
     return str_format("room '{}' #{:d}", go.name, go.number)
 
 

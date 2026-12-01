@@ -22,7 +22,8 @@ from dbat.skills import Skill
 from dbat.structs import abil_data, mob_special_data, time_data
 from dbat.util.asserts import nn
 from dbat.value_semantics import assign, reset
-from dbat.vnum import mob_vnum, room_vnum, trig_vnum
+from dbat.vnum import mob_vnum, room_vnum, trig_vnum, zone_vnum
+lazy from dbat.entities.accessors import ps_or_log
 
 if TYPE_CHECKING:
     from dbat.entities import Object
@@ -239,6 +240,402 @@ class Character(MobTemplate):
     original_uid: int = 0
     clones: int = 0
     relax_count: int = 0
+
+    @property
+    def fighting(self) -> Character | None:
+        """By id (fighting_uid): None if it's 0 or names no character now."""
+        return self.world.characters.find(self.fighting_uid) if self.fighting_uid else None
+
+    @fighting.setter
+    def fighting(self, v: Character | None) -> None:
+        self.fighting_uid = v.id if v is not None else 0
+
+    @property
+    def sits(self) -> Object | None:
+        """By id (sits_uid): None if it's 0 or names no object now."""
+        return self.world.objects.find(self.sits_uid) if self.sits_uid else None
+
+    @sits.setter
+    def sits(self, v: Object | None) -> None:
+        self.sits_uid = v.id if v is not None else 0
+
+    @property
+    def mindlink(self) -> Character | None:
+        """By id (mindlink_uid): None if it's 0 or names no character now."""
+        return self.world.characters.find(self.mindlink_uid) if self.mindlink_uid else None
+
+    @mindlink.setter
+    def mindlink(self, v: Character | None) -> None:
+        self.mindlink_uid = v.id if v is not None else 0
+
+    @property
+    def drag(self) -> Character | None:
+        """By id (drag_uid): None if it's 0 or names no character now."""
+        return self.world.characters.find(self.drag_uid) if self.drag_uid else None
+
+    @drag.setter
+    def drag(self, v: Character | None) -> None:
+        self.drag_uid = v.id if v is not None else 0
+
+    @property
+    def dragged(self) -> Character | None:
+        """By id (dragged_uid): None if it's 0 or names no character now."""
+        return self.world.characters.find(self.dragged_uid) if self.dragged_uid else None
+
+    @dragged.setter
+    def dragged(self, v: Character | None) -> None:
+        self.dragged_uid = v.id if v is not None else 0
+
+    @property
+    def grappling(self) -> Character | None:
+        """By id (grappling_uid): None if it's 0 or names no character now."""
+        return self.world.characters.find(self.grappling_uid) if self.grappling_uid else None
+
+    @grappling.setter
+    def grappling(self, v: Character | None) -> None:
+        self.grappling_uid = v.id if v is not None else 0
+
+    @property
+    def grappled(self) -> Character | None:
+        """By id (grappled_uid): None if it's 0 or names no character now."""
+        return self.world.characters.find(self.grappled_uid) if self.grappled_uid else None
+
+    @grappled.setter
+    def grappled(self, v: Character | None) -> None:
+        self.grappled_uid = v.id if v is not None else 0
+
+    @property
+    def original(self) -> Character | None:
+        """By id (original_uid): None if it's 0 or names no character now."""
+        return self.world.characters.find(self.original_uid) if self.original_uid else None
+
+    @original.setter
+    def original(self, v: Character | None) -> None:
+        self.original_uid = v.id if v is not None else 0
+
+    @property
+    def defender(self) -> Character | None:
+        """By id (defender_uid): None if it's 0 or names no character now."""
+        return self.world.characters.find(self.defender_uid) if self.defender_uid else None
+
+    @defender.setter
+    def defender(self, v: Character | None) -> None:
+        self.defender_uid = v.id if v is not None else 0
+
+    @property
+    def defending(self) -> Character | None:
+        """By id (defending_uid): None if it's 0 or names no character now."""
+        return self.world.characters.find(self.defending_uid) if self.defending_uid else None
+
+    @defending.setter
+    def defending(self, v: Character | None) -> None:
+        self.defending_uid = v.id if v is not None else 0
+
+    @property
+    def blocks(self) -> Character | None:
+        """By id (blocks_uid): None if it's 0 or names no character now."""
+        return self.world.characters.find(self.blocks_uid) if self.blocks_uid else None
+
+    @blocks.setter
+    def blocks(self, v: Character | None) -> None:
+        self.blocks_uid = v.id if v is not None else 0
+
+    @property
+    def blocked(self) -> Character | None:
+        """By id (blocked_uid): None if it's 0 or names no character now."""
+        return self.world.characters.find(self.blocked_uid) if self.blocked_uid else None
+
+    @blocked.setter
+    def blocked(self, v: Character | None) -> None:
+        self.blocked_uid = v.id if v is not None else 0
+
+    @property
+    def absorbing(self) -> Character | None:
+        """By id (absorbing_uid): None if it's 0 or names no character now."""
+        return self.world.characters.find(self.absorbing_uid) if self.absorbing_uid else None
+
+    @absorbing.setter
+    def absorbing(self, v: Character | None) -> None:
+        self.absorbing_uid = v.id if v is not None else 0
+
+    @property
+    def absorbby(self) -> Character | None:
+        """By id (absorbby_uid): None if it's 0 or names no character now."""
+        return self.world.characters.find(self.absorbby_uid) if self.absorbby_uid else None
+
+    @absorbby.setter
+    def absorbby(self, v: Character | None) -> None:
+        self.absorbby_uid = v.id if v is not None else 0
+
+    @property
+    def gauntlet(self) -> int:
+        """A player's; for an NPC, logged, and 0."""
+        ps = ps_or_log(self, "gauntlet")
+        return ps.gauntlet if ps is not None else 0
+
+    @gauntlet.setter
+    def gauntlet(self, v: int) -> None:
+        ps = ps_or_log(self, "gauntlet")
+        if ps is not None:
+            ps.gauntlet = v
+
+    @property
+    def tlevel(self) -> int:
+        """A player's; for an NPC, logged, and 0."""
+        ps = ps_or_log(self, "tlevel")
+        return ps.tlevel if ps is not None else 0
+
+    @tlevel.setter
+    def tlevel(self, v: int) -> None:
+        ps = ps_or_log(self, "tlevel")
+        if ps is not None:
+            ps.tlevel = v
+
+    @property
+    def load_room(self) -> room_vnum | None:
+        """A player's; for an NPC, logged, and room_vnum(0)."""
+        ps = ps_or_log(self, "load_room")
+        return ps.load_room if ps is not None else room_vnum(0)
+
+    @load_room.setter
+    def load_room(self, v: room_vnum | None) -> None:
+        ps = ps_or_log(self, "load_room")
+        if ps is not None:
+            ps.load_room = v
+
+    @property
+    def practice_points(self) -> int:
+        """A player's; for an NPC, logged, and 0."""
+        ps = ps_or_log(self, "practice_points")
+        return ps.practice_points if ps is not None else 0
+
+    @practice_points.setter
+    def practice_points(self, v: int) -> None:
+        ps = ps_or_log(self, "practice_points")
+        if ps is not None:
+            ps.practice_points = v
+
+    @property
+    def ability_trains(self) -> int:
+        """A player's; for an NPC, logged, and 0."""
+        ps = ps_or_log(self, "ability_trains")
+        return ps.ability_trains if ps is not None else 0
+
+    @ability_trains.setter
+    def ability_trains(self, v: int) -> None:
+        ps = ps_or_log(self, "ability_trains")
+        if ps is not None:
+            ps.ability_trains = v
+
+    @property
+    def trainstr(self) -> int:
+        """A player's; for an NPC, logged, and 0."""
+        ps = ps_or_log(self, "trainstr")
+        return ps.trainstr if ps is not None else 0
+
+    @trainstr.setter
+    def trainstr(self, v: int) -> None:
+        ps = ps_or_log(self, "trainstr")
+        if ps is not None:
+            ps.trainstr = v
+
+    @property
+    def trainint(self) -> int:
+        """A player's; for an NPC, logged, and 0."""
+        ps = ps_or_log(self, "trainint")
+        return ps.trainint if ps is not None else 0
+
+    @trainint.setter
+    def trainint(self, v: int) -> None:
+        ps = ps_or_log(self, "trainint")
+        if ps is not None:
+            ps.trainint = v
+
+    @property
+    def traincon(self) -> int:
+        """A player's; for an NPC, logged, and 0."""
+        ps = ps_or_log(self, "traincon")
+        return ps.traincon if ps is not None else 0
+
+    @traincon.setter
+    def traincon(self, v: int) -> None:
+        ps = ps_or_log(self, "traincon")
+        if ps is not None:
+            ps.traincon = v
+
+    @property
+    def trainwis(self) -> int:
+        """A player's; for an NPC, logged, and 0."""
+        ps = ps_or_log(self, "trainwis")
+        return ps.trainwis if ps is not None else 0
+
+    @trainwis.setter
+    def trainwis(self, v: int) -> None:
+        ps = ps_or_log(self, "trainwis")
+        if ps is not None:
+            ps.trainwis = v
+
+    @property
+    def trainagl(self) -> int:
+        """A player's; for an NPC, logged, and 0."""
+        ps = ps_or_log(self, "trainagl")
+        return ps.trainagl if ps is not None else 0
+
+    @trainagl.setter
+    def trainagl(self, v: int) -> None:
+        ps = ps_or_log(self, "trainagl")
+        if ps is not None:
+            ps.trainagl = v
+
+    @property
+    def trainspd(self) -> int:
+        """A player's; for an NPC, logged, and 0."""
+        ps = ps_or_log(self, "trainspd")
+        return ps.trainspd if ps is not None else 0
+
+    @trainspd.setter
+    def trainspd(self, v: int) -> None:
+        ps = ps_or_log(self, "trainspd")
+        if ps is not None:
+            ps.trainspd = v
+
+    @property
+    def invis_level(self) -> int:
+        """A player's; for an NPC, logged, and 0."""
+        ps = ps_or_log(self, "invis_level")
+        return ps.invis_level if ps is not None else 0
+
+    @invis_level.setter
+    def invis_level(self, v: int) -> None:
+        ps = ps_or_log(self, "invis_level")
+        if ps is not None:
+            ps.invis_level = v
+
+    @property
+    def wimp_level(self) -> int:
+        """A player's; for an NPC, logged, and 0."""
+        ps = ps_or_log(self, "wimp_level")
+        return ps.wimp_level if ps is not None else 0
+
+    @wimp_level.setter
+    def wimp_level(self, v: int) -> None:
+        ps = ps_or_log(self, "wimp_level")
+        if ps is not None:
+            ps.wimp_level = v
+
+    @property
+    def freeze_level(self) -> int:
+        """A player's; for an NPC, logged, and 0."""
+        ps = ps_or_log(self, "freeze_level")
+        return ps.freeze_level if ps is not None else 0
+
+    @freeze_level.setter
+    def freeze_level(self, v: int) -> None:
+        ps = ps_or_log(self, "freeze_level")
+        if ps is not None:
+            ps.freeze_level = v
+
+    @property
+    def bad_pws(self) -> int:
+        """A player's; for an NPC, logged, and 0."""
+        ps = ps_or_log(self, "bad_pws")
+        return ps.bad_pws if ps is not None else 0
+
+    @bad_pws.setter
+    def bad_pws(self, v: int) -> None:
+        ps = ps_or_log(self, "bad_pws")
+        if ps is not None:
+            ps.bad_pws = v
+
+    @property
+    def poofin(self) -> str:
+        """A player's; for an NPC, logged, and ""."""
+        ps = ps_or_log(self, "poofin")
+        return ps.poofin if ps is not None else ""
+
+    @poofin.setter
+    def poofin(self, v: str) -> None:
+        ps = ps_or_log(self, "poofin")
+        if ps is not None:
+            ps.poofin = v
+
+    @property
+    def poofout(self) -> str:
+        """A player's; for an NPC, logged, and ""."""
+        ps = ps_or_log(self, "poofout")
+        return ps.poofout if ps is not None else ""
+
+    @poofout.setter
+    def poofout(self, v: str) -> None:
+        ps = ps_or_log(self, "poofout")
+        if ps is not None:
+            ps.poofout = v
+
+    @property
+    def olc_zone(self) -> zone_vnum | None:
+        """A player's; for an NPC, logged, and zone_vnum(0)."""
+        ps = ps_or_log(self, "olc_zone")
+        return ps.olc_zone if ps is not None else zone_vnum(0)
+
+    @olc_zone.setter
+    def olc_zone(self, v: zone_vnum | None) -> None:
+        ps = ps_or_log(self, "olc_zone")
+        if ps is not None:
+            ps.olc_zone = v
+
+    @property
+    def last_tell(self) -> int:
+        """A player's; for an NPC, logged, and 0."""
+        ps = ps_or_log(self, "last_tell")
+        return ps.last_tell if ps is not None else 0
+
+    @last_tell.setter
+    def last_tell(self, v: int) -> None:
+        ps = ps_or_log(self, "last_tell")
+        if ps is not None:
+            ps.last_tell = v
+
+    @property
+    def host(self) -> str:
+        """A player's; for an NPC, logged, and ""."""
+        ps = ps_or_log(self, "host")
+        return ps.host if ps is not None else ""
+
+    @host.setter
+    def host(self, v: str) -> None:
+        ps = ps_or_log(self, "host")
+        if ps is not None:
+            ps.host = v
+
+    @property
+    def feat_points(self) -> int:
+        """A player's; for an NPC, logged, and 0."""
+        ps = ps_or_log(self, "feat_points")
+        return ps.feat_points if ps is not None else 0
+
+    @feat_points.setter
+    def feat_points(self, v: int) -> None:
+        ps = ps_or_log(self, "feat_points")
+        if ps is not None:
+            ps.feat_points = v
+
+    @property
+    def master(self) -> Character | None:
+        """By id (master_uid): None if it's 0 or names no character now."""
+        return self.world.characters.find(self.master_uid) if self.master_uid else None
+
+    @master.setter
+    def master(self, v: Character | None) -> None:
+        self.master_uid = v.id if v is not None else 0
+
+    @property
+    def poisonby(self) -> Character | None:
+        """By id (poisonby_uid): None if it's 0 or names no character now."""
+        return self.world.characters.find(self.poisonby_uid) if self.poisonby_uid else None
+
+    @poisonby.setter
+    def poisonby(self, v: Character | None) -> None:
+        self.poisonby_uid = v.id if v is not None else 0
 
     @property
     def uid(self) -> int:

@@ -26,19 +26,6 @@ from dbat.dg.dg_db_scripts import assign_triggers
 from dbat.dg.dg_handler import copy_proto_script
 from dbat.dg.dg_lookup import dg_new_obj_uid, obj_register, obj_unregister
 from dbat.entities import Character, Object, ObjectPrototype, ObjectTemplate
-from dbat.entities.accessors import (
-    obj_get_generation,
-    obj_get_type_flag,
-    obj_get_unique_id,
-    obj_get_value,
-    obj_set_foob,
-    obj_set_generation,
-    obj_set_healcharge,
-    obj_set_id,
-    obj_set_room_loaded,
-    obj_set_unique_id,
-    obj_set_value,
-)
 from dbat.entities.character_utils import char_get_name
 from dbat.entities.flags import set_flag
 from dbat.entities.game_world import game_now
@@ -123,23 +110,21 @@ def obj_assign(obj: Object, proto: Object) -> None:
 def add_unique_id(g: GameWorld, obj: Object) -> None:
     if g.obj_unique_hash_pools is None:
         init_obj_unique_hash(g)
-    if obj_get_unique_id(obj) < 0:  # none yet: circle_random() is below 2^31, so a new one is never negative
+    if obj.unique_id < 0:  # none yet: circle_random() is below 2^31, so a new one is never negative
         # a long long is no bigger than a long on Linux, so the C++'s two-number branch is never taken
-        obj_set_unique_id(obj, circle_random(g))
+        obj.unique_id = circle_random(g)
     if g.config_info.play.all_items_unique and ExtraFlag.UNIQUE_SAVE not in obj.extra_flags:
         set_flag(obj, ExtraFlag.UNIQUE_SAVE, True)
     pools = _pools(g)
-    i = obj_get_unique_id(obj) % NUM_OBJ_UNIQUE_POOLS
-    pools[i] = obj_unique_hash_elem(
-        generation=obj_get_generation(obj), unique_id=obj_get_unique_id(obj), obj=obj, next_e=pools[i]
-    )
+    i = obj.unique_id % NUM_OBJ_UNIQUE_POOLS
+    pools[i] = obj_unique_hash_elem(generation=obj.generation, unique_id=obj.unique_id, obj=obj, next_e=pools[i])
 
 
 def remove_unique_id(g: GameWorld, obj: Object | None) -> None:
-    if obj is None or obj_get_unique_id(obj) < 0 or g.obj_unique_hash_pools is None:
+    if obj is None or obj.unique_id < 0 or g.obj_unique_hash_pools is None:
         return
     pools = _pools(g)
-    i = obj_get_unique_id(obj) % NUM_OBJ_UNIQUE_POOLS
+    i = obj.unique_id % NUM_OBJ_UNIQUE_POOLS
     prev: obj_unique_hash_elem | None = None
     elem = pools[i]
     while elem is not None:
@@ -168,8 +153,8 @@ def _log_dupe_objects(g: GameWorld, obj1: Object, obj2: Object) -> None:
         "DUPE: Dupe object found: {} [{:d}] [{:d}:{:d}]",
         obj1.short_description or "<No name>",
         raw_or_none(obj_get_vnum(g, obj1)),
-        obj_get_generation(obj1),
-        obj_get_unique_id(obj1),
+        obj1.generation,
+        obj1.unique_id,
     )
     for which, o in (("First", obj1), ("Newer", obj2)):
         room = g.rooms.find(o.in_room) if o.in_room is not None else None
@@ -188,13 +173,13 @@ def _log_dupe_objects(g: GameWorld, obj1: Object, obj2: Object) -> None:
 
 
 def check_unique_id(g: GameWorld, obj: Object | None) -> None:
-    if obj is None or obj_get_unique_id(obj) < 0:  # -1 for none; no real one is negative
+    if obj is None or obj.unique_id < 0:  # -1 for none; no real one is negative
         return
-    elem = _pools(g)[obj_get_unique_id(obj) % NUM_OBJ_UNIQUE_POOLS]
+    elem = _pools(g)[obj.unique_id % NUM_OBJ_UNIQUE_POOLS]
     while elem is not None:
         if elem.obj is obj:
             mud_log("SYSERR: check_unique_id checking for existing object?!")
-        if elem.generation == obj_get_generation(obj) and elem.unique_id == obj_get_unique_id(obj):
+        if elem.generation == obj.generation and elem.unique_id == obj.unique_id:
             assert elem.obj is not None
             _log_dupe_objects(g, elem.obj, obj)
             set_flag(obj, ExtraFlag.PURGE, True)
@@ -205,10 +190,10 @@ def create_obj(g: GameWorld) -> Object:
     """A new object of no prototype, added to the object list."""
     obj = Object(g)
     clear_object(obj)
-    obj_set_id(obj, dg_new_obj_uid(g))
+    obj.id = dg_new_obj_uid(g)
     obj_register(g, obj)
-    obj_set_generation(obj, game_now(g))
-    obj_set_unique_id(obj, -1)
+    obj.generation = game_now(g)
+    obj.unique_id = -1
     assign_triggers(g, obj)
     return obj
 
@@ -227,24 +212,24 @@ def spawn_object(proto: ObjectPrototype) -> Object:
     g = proto.world
     obj = Object(g)
     obj.from_prototype(proto)
-    obj_set_room_loaded(obj, None)
+    obj.room_loaded = None
 
     proto.number += 1
 
-    obj_set_id(obj, dg_new_obj_uid(g))
+    obj.id = dg_new_obj_uid(g)
     obj_register(g, obj)
 
-    obj_set_generation(obj, game_now(g))
-    obj_set_unique_id(obj, -1)
+    obj.generation = game_now(g)
+    obj.unique_id = -1
 
     copy_proto_script(proto, obj)
     assign_triggers(g, obj)
     if obj_get_vnum(g, obj) == obj_vnum(65):
-        obj_set_healcharge(obj, 20)
-    if obj_get_type_flag(obj) == ITEM_FOOD:
-        if obj_get_value(obj, 1) == 0:
-            obj_set_value(obj, 1, obj_get_value(obj, VAL_FOOD_FOODVAL))
-        obj_set_foob(obj, obj_get_value(obj, 1))
+        obj.healcharge = 20
+    if obj.type_flag == ITEM_FOOD:
+        if obj.value[(1)] == 0:
+            obj.value[(1)] = obj.value[VAL_FOOD_FOODVAL]
+        obj.foob = obj.value[(1)]
     return obj
 
 

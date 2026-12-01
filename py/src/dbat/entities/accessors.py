@@ -9,35 +9,14 @@ dbat.entities.character_utils and the rest.
 
 from __future__ import annotations
 
-from dbat.consts import (
-    AdminFlag,
-    AffFlag,
-    BodyPart,
-    ExtraFlag,
-    MobFlag,
-    RoomFlag,
-    ShopFlag,
-    TradeFlag,
-    WearFlag,
-)
-from dbat.entities import Character, Guild, MobTemplate, Object, ObjectTemplate, Room, Shop, Zone
-from dbat.races import Race
-from dbat.registry import id_list
-from dbat.senseis import Sensei
+from dbat.entities import Character, Guild, MobTemplate, Object, ObjectTemplate, Room, Zone
 from dbat.skills import Skill
 from dbat.structs import (
     GameWorld,
-    affected_type,
-    descriptor_data,
-    extra_descr_data,
     player_special_data,
-    room_direction_data,
-    script_data,
-    script_memory,
-    shop_buy_data,
 )
 from dbat.util.log import mud_log
-from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, raw_or_none, room_vnum, shop_vnum, trig_vnum, zone_vnum
+from dbat.vnum import raw_or_none, room_vnum, zone_vnum
 
 
 def char_by_id(g: GameWorld, id_: int) -> Character | None:
@@ -76,84 +55,24 @@ def getBaseST(ch: MobTemplate) -> int:
     return ch.basest
 
 
-def getCurLFPercent(ch: Character) -> float:
-    return ch.life
-
-
-def char_get_mob_flags(ch: MobTemplate) -> MobFlag:
-    return ch.mob_flags
-
-
-def char_get_affected_by(ch: MobTemplate) -> AffFlag:
-    return ch.affected_by
-
-
-def char_get_admflags(ch: Character) -> AdminFlag:
-    return ch.admflags
-
-
-def char_get_in_room(ch: Character) -> room_vnum | None:
-    return ch.in_room
-
-
-def char_set_in_room(ch: Character, v: room_vnum | None) -> None:
-    ch.in_room = v
-
-
-def char_get_was_in_room(ch: Character) -> room_vnum | None:
-    return ch.was_in_room
-
-
-def char_set_was_in_room(ch: Character, v: room_vnum | None) -> None:
-    ch.was_in_room = v
-
-
-def char_get_pc_name(ch: MobTemplate) -> str:
-    return ch.name
-
-
 def char_set_pc_name(ch: MobTemplate, v: str) -> None:
     ch.name = v
-
-
-def char_get_starphase(ch: Character) -> int:
-    return ch.starphase
 
 
 def char_set_starphase(ch: Character, v: int) -> None:
     ch.starphase = v
 
 
-def char_get_mimic(ch: Character) -> Race | None:
-    return ch.mimic
-
-
-def char_get_voice(ch: Character) -> str:
-    return ch.voice
-
-
 def char_set_voice(ch: Character, v: str) -> None:
     ch.voice = v
-
-
-def char_get_transclass(ch: Character) -> int:
-    return ch.transclass
 
 
 def char_set_transclass(ch: Character, v: int) -> None:
     ch.transclass = v
 
 
-def char_get_feature(ch: Character) -> str:
-    return ch.feature
-
-
 def char_set_feature(ch: Character, v: str) -> None:
     ch.feature = v
-
-
-def char_get_loguser(ch: Character) -> str:
-    return ch.loguser
 
 
 def char_set_loguser(ch: Character, v: str) -> None:
@@ -168,156 +87,72 @@ def char_set_admlevel(ch: Character, v: int) -> None:
     ch.admlevel = v
 
 
-def char_get_class_level(ch: MobTemplate) -> int:
-    return ch.level
-
-
 def char_set_class_level(ch: MobTemplate, v: int) -> None:
     ch.level = v
-
-
-def char_get_level_adj(ch: MobTemplate) -> int:
-    return ch.level_adj
 
 
 def char_set_level_adj(ch: MobTemplate, v: int) -> None:
     ch.level_adj = v
 
 
-def char_get_race_level(ch: MobTemplate) -> int:
-    return ch.race_level
-
-
 def char_set_race_level(ch: MobTemplate, v: int) -> None:
     ch.race_level = v
-
-
-def char_get_pfilepos(ch: Character) -> int:
-    return ch.pfilepos
-
-
-def char_set_pfilepos(ch: Character, v: int) -> None:
-    ch.pfilepos = v
-
-
-def char_get_race(ch: MobTemplate) -> Race:
-    return ch.race
-
-
-def char_get_hairl(ch: Character) -> int:
-    return ch.hairl
 
 
 def char_set_hairl(ch: Character, v: int) -> None:
     ch.hairl = v
 
 
-def char_get_hairc(ch: Character) -> int:
-    return ch.hairc
-
-
 def char_set_hairc(ch: Character, v: int) -> None:
     ch.hairc = v
-
-
-def char_get_hairs(ch: Character) -> int:
-    return ch.hairs
 
 
 def char_set_hairs(ch: Character, v: int) -> None:
     ch.hairs = v
 
 
-def char_get_skin(ch: Character) -> int:
-    return ch.skin
-
-
 def char_set_skin(ch: Character, v: int) -> None:
     ch.skin = v
-
-
-def char_get_eye(ch: Character) -> int:
-    return ch.eye
 
 
 def char_set_eye(ch: Character, v: int) -> None:
     ch.eye = v
 
 
-def char_get_distfea(ch: Character) -> int:
-    return ch.distfea
-
-
 def char_set_distfea(ch: Character, v: int) -> None:
     ch.distfea = v
-
-
-def char_get_hometown(ch: Character) -> room_vnum | None:
-    return ch.hometown
 
 
 def char_set_hometown(ch: Character, v: room_vnum | None) -> None:
     ch.hometown = v
 
 
-def char_get_weight(ch: MobTemplate) -> int:
-    return ch.weight
-
-
 def char_set_weight(ch: MobTemplate, v: int) -> None:
     ch.weight = v
-
-
-def char_get_height(ch: MobTemplate) -> int:
-    return ch.height
 
 
 def char_set_height(ch: MobTemplate, v: int) -> None:
     ch.height = v
 
 
-def char_get_sex(ch: MobTemplate) -> int:
-    return ch.sex
-
-
 def char_set_sex(ch: MobTemplate, v: int) -> None:
     ch.sex = v
-
-
-def char_get_rp(ch: Character) -> int:
-    return ch.rp
 
 
 def char_set_rp(ch: Character, v: int) -> None:
     ch.rp = v
 
 
-def char_get_rbank(ch: Character) -> int:
-    return ch.rbank
-
-
 def char_set_rbank(ch: Character, v: int) -> None:
     ch.rbank = v
-
-
-def char_get_trp(ch: Character) -> int:
-    return ch.trp
 
 
 def char_set_trp(ch: Character, v: int) -> None:
     ch.trp = v
 
 
-def char_get_suppression(ch: Character) -> int:
-    return ch.suppression
-
-
 def char_set_suppression(ch: Character, v: int) -> None:
     ch.suppression = v
-
-
-def char_get_rdisplay(ch: Character) -> str:
-    return ch.rdisplay
 
 
 def char_set_rdisplay(ch: Character, v: str) -> None:
@@ -328,124 +163,40 @@ def char_get_aff_abils_str(ch: MobTemplate) -> int:
     return ch.aff_abils.str
 
 
-def char_set_aff_abils_str(ch: MobTemplate, v: int) -> None:
-    ch.aff_abils.str = v
-
-
 def char_get_aff_abils_dex(ch: MobTemplate) -> int:
     return ch.aff_abils.dex
-
-
-def char_set_aff_abils_dex(ch: MobTemplate, v: int) -> None:
-    ch.aff_abils.dex = v
 
 
 def char_get_aff_abils_intel(ch: MobTemplate) -> int:
     return ch.aff_abils.intel
 
 
-def char_set_aff_abils_intel(ch: MobTemplate, v: int) -> None:
-    ch.aff_abils.intel = v
-
-
 def char_get_aff_abils_wis(ch: MobTemplate) -> int:
     return ch.aff_abils.wis
-
-
-def char_set_aff_abils_wis(ch: MobTemplate, v: int) -> None:
-    ch.aff_abils.wis = v
 
 
 def char_get_aff_abils_con(ch: MobTemplate) -> int:
     return ch.aff_abils.con
 
 
-def char_set_aff_abils_con(ch: MobTemplate, v: int) -> None:
-    ch.aff_abils.con = v
-
-
 def char_get_aff_abils_cha(ch: MobTemplate) -> int:
     return ch.aff_abils.cha
-
-
-def char_set_aff_abils_cha(ch: MobTemplate, v: int) -> None:
-    ch.aff_abils.cha = v
-
-
-def char_get_exp(ch: MobTemplate) -> int:
-    return ch.exp
 
 
 def char_set_exp(ch: MobTemplate, v: int) -> None:
     ch.exp = v
 
 
-def char_get_death_type(ch: Character) -> int:
-    return ch.death_type
-
-
-def char_set_death_type(ch: Character, v: int) -> None:
-    ch.death_type = v
-
-
-def char_get_sleeptime(ch: Character) -> int:
-    return ch.sleeptime
-
-
-def char_set_sleeptime(ch: Character, v: int) -> None:
-    ch.sleeptime = v
-
-
-def char_get_foodr(ch: Character) -> int:
-    return ch.foodr
-
-
-def char_set_foodr(ch: Character, v: int) -> None:
-    ch.foodr = v
-
-
-def char_get_altitude(ch: Character) -> int:
-    return ch.altitude
-
-
-def char_set_altitude(ch: Character, v: int) -> None:
-    ch.altitude = v
-
-
-def char_get_charge(ch: Character) -> int:
-    return ch.charge
-
-
 def char_set_charge(ch: Character, v: int) -> None:
     ch.charge = v
-
-
-def char_get_chargeto(ch: Character) -> int:
-    return ch.chargeto
-
-
-def char_set_chargeto(ch: Character, v: int) -> None:
-    ch.chargeto = v
-
-
-def char_get_armor(ch: MobTemplate) -> int:
-    return ch.armor
 
 
 def char_set_armor(ch: MobTemplate, v: int) -> None:
     ch.armor = v
 
 
-def char_get_max_ki(ch: Character) -> int:
-    return ch.max_ki
-
-
 def char_set_max_ki(ch: Character, v: int) -> None:
     ch.max_ki = v
-
-
-def char_get_droom(ch: Character) -> room_vnum | None:
-    return ch.droom
 
 
 def char_set_droom(ch: Character, v: room_vnum | None) -> None:
@@ -460,508 +211,164 @@ def char_set_overf(ch: Character, v: bool) -> None:
     ch.overf = bool(v)
 
 
-def char_get_spam(ch: Character) -> int:
-    return ch.spam
-
-
-def char_set_spam(ch: Character, v: int) -> None:
-    ch.spam = v
-
-
-def char_get_lastpl(ch: Character) -> int:
-    return ch.lastpl
-
-
 def char_set_lastpl(ch: Character, v: int) -> None:
     ch.lastpl = v
-
-
-def char_get_deathtime(ch: Character) -> int:
-    return ch.deathtime
 
 
 def char_set_deathtime(ch: Character, v: int) -> None:
     ch.deathtime = v
 
 
-def char_get_rewtime(ch: Character) -> int:
-    return ch.rewtime
-
-
 def char_set_rewtime(ch: Character, v: int) -> None:
     ch.rewtime = v
-
-
-def char_get_dcount(ch: Character) -> int:
-    return ch.dcount
 
 
 def char_set_dcount(ch: Character, v: int) -> None:
     ch.dcount = v
 
 
-def char_get_lboard(ch: Character, i: int) -> int:
-    return ch.lboard[i]
-
-
 def char_set_lboard(ch: Character, i: int, v: int) -> None:
     ch.lboard[i] = v
-
-
-def char_get_limb_condition(ch: Character, i: int) -> int:
-    return ch.limb_condition[i]
 
 
 def char_set_limb_condition(ch: Character, i: int, v: int) -> None:
     ch.limb_condition[i] = v
 
 
-def char_get_powerattack(ch: Character) -> int:
-    return ch.powerattack
-
-
 def char_set_powerattack(ch: Character, v: int) -> None:
     ch.powerattack = v
-
-
-def char_get_bonuses(ch: Character, i: int) -> int:
-    return ch.bonuses[i]
-
-
-def char_set_bonuses(ch: Character, i: int, v: int) -> None:
-    ch.bonuses[i] = v
-
-
-def char_get_transcost(ch: Character, i: int) -> int:
-    return ch.transcost[i]
-
-
-def char_set_transcost(ch: Character, i: int, v: int) -> None:
-    ch.transcost[i] = v
-
-
-def char_get_ccpoints(ch: Character) -> int:
-    return ch.ccpoints
 
 
 def char_set_ccpoints(ch: Character, v: int) -> None:
     ch.ccpoints = v
 
 
-def char_get_negcount(ch: Character) -> int:
-    return ch.negcount
-
-
-def char_set_negcount(ch: Character, v: int) -> None:
-    ch.negcount = v
-
-
-def char_get_genome(ch: Character, i: int) -> int:
-    return ch.genome[i]
-
-
 def char_set_genome(ch: Character, i: int, v: int) -> None:
     ch.genome[i] = v
-
-
-def char_get_combo(ch: Character) -> int:
-    return ch.combo
-
-
-def char_set_combo(ch: Character, v: int) -> None:
-    ch.combo = v
-
-
-def char_get_lastattack(ch: Character) -> int:
-    return ch.lastattack
-
-
-def char_set_lastattack(ch: Character, v: int) -> None:
-    ch.lastattack = v
-
-
-def char_get_combhits(ch: Character) -> int:
-    return ch.combhits
-
-
-def char_set_combhits(ch: Character, v: int) -> None:
-    ch.combhits = v
-
-
-def char_get_aura(ch: Character) -> int:
-    return ch.aura
 
 
 def char_set_aura(ch: Character, v: int) -> None:
     ch.aura = v
 
 
-def char_get_radar1(ch: Character) -> room_vnum | None:
-    return ch.radar1
-
-
 def char_set_radar1(ch: Character, v: room_vnum | None) -> None:
     ch.radar1 = v
-
-
-def char_get_radar2(ch: Character) -> room_vnum | None:
-    return ch.radar2
 
 
 def char_set_radar2(ch: Character, v: room_vnum | None) -> None:
     ch.radar2 = v
 
 
-def char_get_radar3(ch: Character) -> room_vnum | None:
-    return ch.radar3
-
-
 def char_set_radar3(ch: Character, v: room_vnum | None) -> None:
     ch.radar3 = v
-
-
-def char_get_ping(ch: Character) -> int:
-    return ch.ping
-
-
-def char_set_ping(ch: Character, v: int) -> None:
-    ch.ping = v
-
-
-def char_get_skill_slots(ch: Character) -> int:
-    return ch.skill_slots
 
 
 def char_set_skill_slots(ch: Character, v: int) -> None:
     ch.skill_slots = v
 
 
-def char_get_tail_growth(ch: Character) -> int:
-    return ch.tail_growth
-
-
 def char_set_tail_growth(ch: Character, v: int) -> None:
     ch.tail_growth = v
-
-
-def char_get_rage_meter(ch: Character) -> int:
-    return ch.rage_meter
-
-
-def char_set_rage_meter(ch: Character, v: int) -> None:
-    ch.rage_meter = v
-
-
-def char_get_personality(ch: MobTemplate) -> int:
-    return ch.personality
-
-
-def char_set_personality(ch: MobTemplate, v: int) -> None:
-    ch.personality = v
-
-
-def char_get_combine(ch: Character) -> int:
-    return ch.combine
-
-
-def char_set_combine(ch: Character, v: int) -> None:
-    ch.combine = v
-
-
-def char_get_preference(ch: Character) -> int:
-    return ch.preference
 
 
 def char_set_preference(ch: Character, v: int) -> None:
     ch.preference = v
 
 
-def char_get_relax_count(ch: Character) -> int:
-    return ch.relax_count
-
-
 def char_set_relax_count(ch: Character, v: int) -> None:
     ch.relax_count = v
-
-
-def char_get_blesslvl(ch: Character) -> int:
-    return ch.blesslvl
 
 
 def char_set_blesslvl(ch: Character, v: int) -> None:
     ch.blesslvl = v
 
 
-def char_get_asb(ch: Character) -> int:
-    return ch.asb
-
-
-def char_set_asb(ch: Character, v: int) -> None:
-    ch.asb = v
-
-
-def char_get_regen(ch: Character) -> int:
-    return ch.regen
-
-
-def char_set_regen(ch: Character, v: int) -> None:
-    ch.regen = v
-
-
-def char_get_lifeperc(ch: Character) -> int:
-    return ch.lifeperc
-
-
 def char_set_lifeperc(ch: Character, v: int) -> None:
     ch.lifeperc = v
-
-
-def char_get_speedboost(ch: Character) -> int:
-    return ch.speedboost
-
-
-def char_set_speedboost(ch: Character, v: int) -> None:
-    ch.speedboost = v
-
-
-def char_get_backstabcool(ch: Character) -> int:
-    return ch.backstabcool
-
-
-def char_set_backstabcool(ch: Character, v: int) -> None:
-    ch.backstabcool = v
-
-
-def char_get_con_cooldown(ch: Character) -> int:
-    return ch.con_cooldown
 
 
 def char_set_con_cooldown(ch: Character, v: int) -> None:
     ch.con_cooldown = v
 
 
-def char_get_barrier(ch: Character) -> int:
-    return ch.barrier
-
-
 def char_set_barrier(ch: Character, v: int) -> None:
     ch.barrier = v
-
-
-def char_get_gold(ch: MobTemplate) -> int:
-    return ch.gold
 
 
 def char_set_gold(ch: MobTemplate, v: int) -> None:
     ch.gold = v
 
 
-def char_get_kaioken(ch: Character) -> int:
-    return ch.kaioken
-
-
 def char_set_kaioken(ch: Character, v: int) -> None:
     ch.kaioken = v
-
-
-def char_get_boosts(ch: Character) -> int:
-    return ch.boosts
 
 
 def char_set_boosts(ch: Character, v: int) -> None:
     ch.boosts = v
 
 
-def char_get_majinize(ch: Character) -> int:
-    return ch.majinize
-
-
 def char_set_majinize(ch: Character, v: int) -> None:
     ch.majinize = v
-
-
-def char_get_majinizer(ch: Character) -> int:
-    return ch.majinizer
 
 
 def char_set_majinizer(ch: Character, v: int) -> None:
     ch.majinizer = v
 
 
-def char_get_fury(ch: Character) -> int:
-    return ch.fury
-
-
 def char_set_fury(ch: Character, v: int) -> None:
     ch.fury = v
-
-
-def char_get_upgrade(ch: Character) -> int:
-    return ch.upgrade
 
 
 def char_set_upgrade(ch: Character, v: int) -> None:
     ch.upgrade = v
 
 
-def char_get_forgeting(ch: Character) -> Skill | None:
-    return ch.forgeting
-
-
 def char_set_forgeting(ch: Character, v: Skill | None) -> None:
     ch.forgeting = v
-
-
-def char_get_forgetcount(ch: Character) -> int:
-    return ch.forgetcount
 
 
 def char_set_forgetcount(ch: Character, v: int) -> None:
     ch.forgetcount = v
 
 
-def char_get_bank_gold(ch: Character) -> int:
-    return ch.bank_gold
-
-
 def char_set_bank_gold(ch: Character, v: int) -> None:
     ch.bank_gold = v
-
-
-def char_get_accuracy(ch: Character) -> int:
-    return ch.accuracy
 
 
 def char_set_accuracy(ch: Character, v: int) -> None:
     ch.accuracy = v
 
 
-def char_get_fishstate(ch: Character) -> int:
-    return ch.fishstate
-
-
-def char_set_fishstate(ch: Character, v: int) -> None:
-    ch.fishstate = v
-
-
-def char_get_accuracy_mod(ch: MobTemplate) -> int:
-    return ch.accuracy_mod
-
-
 def char_set_accuracy_mod(ch: MobTemplate, v: int) -> None:
     ch.accuracy_mod = v
-
-
-def char_get_moltexp(ch: Character) -> int:
-    return ch.moltexp
 
 
 def char_set_moltexp(ch: Character, v: int) -> None:
     ch.moltexp = v
 
 
-def char_get_moltlevel(ch: Character) -> int:
-    return ch.moltlevel
-
-
 def char_set_moltlevel(ch: Character, v: int) -> None:
     ch.moltlevel = v
-
-
-def char_get_con_sdcooldown(ch: Character) -> int:
-    return ch.con_sdcooldown
 
 
 def char_set_con_sdcooldown(ch: Character, v: int) -> None:
     ch.con_sdcooldown = v
 
 
-def char_get_ingestLearned(ch: Character) -> int:
-    return ch.ingestLearned
-
-
 def char_set_ingestLearned(ch: Character, v: int) -> None:
     ch.ingestLearned = v
-
-
-def char_get_position(ch: MobTemplate) -> int:
-    return ch.position
 
 
 def char_set_position(ch: MobTemplate, v: int) -> None:
     ch.position = v
 
 
-def char_get_idnum(ch: Character) -> int:
-    return ch.idnum
-
-
 def char_set_idnum(ch: Character, v: int) -> None:
     ch.idnum = v
 
 
-def char_get_id(ch: Character) -> int:
-    return ch.id
-
-
-def char_set_id(ch: Character, v: int) -> None:
-    ch.id = v
-
-
-def char_get_carry_weight(ch: Character) -> int:
-    return ch.carry_weight
-
-
-def char_set_carry_weight(ch: Character, v: int) -> None:
-    ch.carry_weight = v
-
-
-def char_get_carry_items(ch: Character) -> int:
-    return ch.carry_items
-
-
-def char_set_carry_items(ch: Character, v: int) -> None:
-    ch.carry_items = v
-
-
-def char_get_fighting(g: GameWorld, ch: Character) -> Character | None:
-    return char_by_id(g, ch.fighting_uid) if ch.fighting_uid else None
-
-
-def char_set_fighting(ch: Character, v: Character | None) -> None:
-    ch.fighting_uid = v.id if v is not None else 0
-
-
-def char_get_combatexpertise(ch: Character) -> int:
-    return ch.combatexpertise
-
-
-def char_set_combatexpertise(ch: Character, v: int) -> None:
-    ch.combatexpertise = v
-
-
-def char_get_alignment(ch: MobTemplate) -> int:
-    return ch.alignment
-
-
 def char_set_alignment(ch: MobTemplate, v: int) -> None:
     ch.alignment = v
-
-
-def char_get_sits(g: GameWorld, ch: Character) -> Object | None:
-    return obj_by_id(g, ch.sits_uid) if ch.sits_uid else None
-
-
-def char_set_sits(ch: Character, v: Object | None) -> None:
-    ch.sits_uid = v.id if v is not None else 0
-
-
-def char_get_mindlink(g: GameWorld, ch: Character) -> Character | None:
-    return char_by_id(g, ch.mindlink_uid) if ch.mindlink_uid else None
-
-
-def char_set_mindlink(ch: Character, v: Character | None) -> None:
-    ch.mindlink_uid = v.id if v is not None else 0
 
 
 def char_get_linker(ch: Character) -> bool:
@@ -972,226 +379,26 @@ def char_set_linker(ch: Character, v: bool) -> None:
     ch.linker = bool(v)
 
 
-def char_get_lasthit(ch: Character) -> int:
-    return ch.lasthit
-
-
-def char_set_lasthit(ch: Character, v: int) -> None:
-    ch.lasthit = v
-
-
-def char_get_drag(g: GameWorld, ch: Character) -> Character | None:
-    return char_by_id(g, ch.drag_uid) if ch.drag_uid else None
-
-
-def char_set_drag(ch: Character, v: Character | None) -> None:
-    ch.drag_uid = v.id if v is not None else 0
-
-
-def char_get_dragged(g: GameWorld, ch: Character) -> Character | None:
-    return char_by_id(g, ch.dragged_uid) if ch.dragged_uid else None
-
-
-def char_set_dragged(ch: Character, v: Character | None) -> None:
-    ch.dragged_uid = v.id if v is not None else 0
-
-
-def char_get_grappling(g: GameWorld, ch: Character) -> Character | None:
-    return char_by_id(g, ch.grappling_uid) if ch.grappling_uid else None
-
-
-def char_set_grappling(ch: Character, v: Character | None) -> None:
-    ch.grappling_uid = v.id if v is not None else 0
-
-
-def char_get_grappled(g: GameWorld, ch: Character) -> Character | None:
-    return char_by_id(g, ch.grappled_uid) if ch.grappled_uid else None
-
-
-def char_set_grappled(ch: Character, v: Character | None) -> None:
-    ch.grappled_uid = v.id if v is not None else 0
-
-
-def char_get_grap(ch: Character) -> int:
-    return ch.grap
-
-
-def char_set_grap(ch: Character, v: int) -> None:
-    ch.grap = v
-
-
 def char_get_original(g: GameWorld, ch: Character) -> Character | None:
     return char_by_id(g, ch.original_uid) if ch.original_uid else None
-
-
-def char_set_original(ch: Character, v: Character | None) -> None:
-    ch.original_uid = v.id if v is not None else 0
-
-
-def char_get_clones(ch: Character) -> int:
-    return ch.clones
 
 
 def char_set_clones(ch: Character, v: int) -> None:
     ch.clones = v
 
 
-def char_get_defender(g: GameWorld, ch: Character) -> Character | None:
-    return char_by_id(g, ch.defender_uid) if ch.defender_uid else None
-
-
-def char_set_defender(ch: Character, v: Character | None) -> None:
-    ch.defender_uid = v.id if v is not None else 0
-
-
-def char_get_defending(g: GameWorld, ch: Character) -> Character | None:
-    return char_by_id(g, ch.defending_uid) if ch.defending_uid else None
-
-
-def char_set_defending(ch: Character, v: Character | None) -> None:
-    ch.defending_uid = v.id if v is not None else 0
-
-
-def char_get_blocks(g: GameWorld, ch: Character) -> Character | None:
-    return char_by_id(g, ch.blocks_uid) if ch.blocks_uid else None
-
-
-def char_set_blocks(ch: Character, v: Character | None) -> None:
-    ch.blocks_uid = v.id if v is not None else 0
-
-
-def char_get_blocked(g: GameWorld, ch: Character) -> Character | None:
-    return char_by_id(g, ch.blocked_uid) if ch.blocked_uid else None
-
-
-def char_set_blocked(ch: Character, v: Character | None) -> None:
-    ch.blocked_uid = v.id if v is not None else 0
-
-
-def char_get_absorbing(g: GameWorld, ch: Character) -> Character | None:
-    return char_by_id(g, ch.absorbing_uid) if ch.absorbing_uid else None
-
-
-def char_set_absorbing(ch: Character, v: Character | None) -> None:
-    ch.absorbing_uid = v.id if v is not None else 0
-
-
-def char_get_absorbby(g: GameWorld, ch: Character) -> Character | None:
-    return char_by_id(g, ch.absorbby_uid) if ch.absorbby_uid else None
-
-
-def char_set_absorbby(ch: Character, v: Character | None) -> None:
-    ch.absorbby_uid = v.id if v is not None else 0
-
-
-def char_get_listenroom(ch: Character) -> room_vnum | None:
-    return ch.listenroom
-
-
-def char_set_listenroom(ch: Character, v: room_vnum | None) -> None:
-    ch.listenroom = v
-
-
-def char_get_eavesdir(ch: Character) -> int:
-    return ch.eavesdir
-
-
-def char_set_eavesdir(ch: Character, v: int) -> None:
-    ch.eavesdir = v
-
-
-def char_get_absorbs(ch: Character) -> int:
-    return ch.absorbs
-
-
 def char_set_absorbs(ch: Character, v: int) -> None:
     ch.absorbs = v
-
-
-def char_get_lastint(ch: Character) -> int:
-    return ch.lastint
 
 
 def char_set_lastint(ch: Character, v: int) -> None:
     ch.lastint = v
 
 
-def char_get_bodyparts(ch: Character) -> BodyPart:
-    return ch.bodyparts
-
-
-def char_get_equipment(ch: Character, i: int) -> Object | None:
-    return ch.equipment[i]
-
-
-def char_set_equipment(ch: Character, i: int, v: Object | None) -> None:
-    ch.equipment[i] = v
-
-
-def char_get_nr(ch: MobTemplate) -> mob_vnum | None:
-    return ch.nr
-
-
-def char_set_nr(ch: MobTemplate, v: mob_vnum | None) -> None:
-    ch.nr = v
-
-
-def char_get_mob_specials_default_pos(ch: MobTemplate) -> int:
-    return ch.mob_specials.default_pos
-
-
-def char_set_mob_specials_default_pos(ch: MobTemplate, v: int) -> None:
-    ch.mob_specials.default_pos = v
-
-
-def char_get_mob_specials_memory(ch: MobTemplate) -> id_list:
-    return ch.mob_specials.memory
-
-
-def char_get_cooldown(ch: Character) -> int:
-    return ch.cooldown
-
-
-def char_set_cooldown(ch: Character, v: int) -> None:
-    ch.cooldown = v
-
-
-def char_get_arenawatch(ch: Character) -> int:
-    return ch.arenawatch
-
-
-def char_set_arenawatch(ch: Character, v: int) -> None:
-    ch.arenawatch = v
-
-
-def char_get_wait(ch: Character) -> int:
-    return ch.wait
-
-
-def char_set_wait(ch: Character, v: int) -> None:
-    ch.wait = v
-
-
-def char_get_gauntlet(g: GameWorld, ch: Character) -> int:
-    ps = ps_of(g, ch, "gauntlet")
-    return ps.gauntlet if ps is not None else 0
-
-
 def char_set_gauntlet(g: GameWorld, ch: Character, v: int) -> None:
     ps = ps_of(g, ch, "gauntlet")
     if ps is not None:
         ps.gauntlet = v
-
-
-def char_get_tlevel(g: GameWorld, ch: Character) -> int:
-    ps = ps_of(g, ch, "tlevel")
-    return ps.tlevel if ps is not None else 0
-
-
-def char_set_tlevel(g: GameWorld, ch: Character, v: int) -> None:
-    ps = ps_of(g, ch, "tlevel")
-    if ps is not None:
-        ps.tlevel = v
 
 
 def char_set_racial_pref(g: GameWorld, ch: Character, v: int) -> None:
@@ -1211,20 +418,10 @@ def char_set_conditions(g: GameWorld, ch: Character, i: int, v: int) -> None:
         ps.conditions[i] = v
 
 
-def char_get_load_room(g: GameWorld, ch: Character) -> room_vnum | None:
-    ps = ps_of(g, ch, "load_room")
-    return ps.load_room if ps is not None else room_vnum(0)
-
-
 def char_set_load_room(g: GameWorld, ch: Character, v: room_vnum | None) -> None:
     ps = ps_of(g, ch, "load_room")
     if ps is not None:
         ps.load_room = v
-
-
-def char_get_practice_points(g: GameWorld, ch: Character) -> int:
-    ps = ps_of(g, ch, "practice_points")
-    return ps.practice_points if ps is not None else 0
 
 
 def char_set_practice_points(g: GameWorld, ch: Character, v: int) -> None:
@@ -1233,20 +430,10 @@ def char_set_practice_points(g: GameWorld, ch: Character, v: int) -> None:
         ps.practice_points = v
 
 
-def char_get_ability_trains(g: GameWorld, ch: Character) -> int:
-    ps = ps_of(g, ch, "ability_trains")
-    return ps.ability_trains if ps is not None else 0
-
-
 def char_set_ability_trains(g: GameWorld, ch: Character, v: int) -> None:
     ps = ps_of(g, ch, "ability_trains")
     if ps is not None:
         ps.ability_trains = v
-
-
-def char_get_trainstr(g: GameWorld, ch: Character) -> int:
-    ps = ps_of(g, ch, "trainstr")
-    return ps.trainstr if ps is not None else 0
 
 
 def char_set_trainstr(g: GameWorld, ch: Character, v: int) -> None:
@@ -1255,20 +442,10 @@ def char_set_trainstr(g: GameWorld, ch: Character, v: int) -> None:
         ps.trainstr = v
 
 
-def char_get_trainint(g: GameWorld, ch: Character) -> int:
-    ps = ps_of(g, ch, "trainint")
-    return ps.trainint if ps is not None else 0
-
-
 def char_set_trainint(g: GameWorld, ch: Character, v: int) -> None:
     ps = ps_of(g, ch, "trainint")
     if ps is not None:
         ps.trainint = v
-
-
-def char_get_traincon(g: GameWorld, ch: Character) -> int:
-    ps = ps_of(g, ch, "traincon")
-    return ps.traincon if ps is not None else 0
 
 
 def char_set_traincon(g: GameWorld, ch: Character, v: int) -> None:
@@ -1277,20 +454,10 @@ def char_set_traincon(g: GameWorld, ch: Character, v: int) -> None:
         ps.traincon = v
 
 
-def char_get_trainwis(g: GameWorld, ch: Character) -> int:
-    ps = ps_of(g, ch, "trainwis")
-    return ps.trainwis if ps is not None else 0
-
-
 def char_set_trainwis(g: GameWorld, ch: Character, v: int) -> None:
     ps = ps_of(g, ch, "trainwis")
     if ps is not None:
         ps.trainwis = v
-
-
-def char_get_trainagl(g: GameWorld, ch: Character) -> int:
-    ps = ps_of(g, ch, "trainagl")
-    return ps.trainagl if ps is not None else 0
 
 
 def char_set_trainagl(g: GameWorld, ch: Character, v: int) -> None:
@@ -1299,20 +466,10 @@ def char_set_trainagl(g: GameWorld, ch: Character, v: int) -> None:
         ps.trainagl = v
 
 
-def char_get_trainspd(g: GameWorld, ch: Character) -> int:
-    ps = ps_of(g, ch, "trainspd")
-    return ps.trainspd if ps is not None else 0
-
-
 def char_set_trainspd(g: GameWorld, ch: Character, v: int) -> None:
     ps = ps_of(g, ch, "trainspd")
     if ps is not None:
         ps.trainspd = v
-
-
-def char_get_invis_level(g: GameWorld, ch: Character) -> int:
-    ps = ps_of(g, ch, "invis_level")
-    return ps.invis_level if ps is not None else 0
 
 
 def char_set_invis_level(g: GameWorld, ch: Character, v: int) -> None:
@@ -1321,20 +478,10 @@ def char_set_invis_level(g: GameWorld, ch: Character, v: int) -> None:
         ps.invis_level = v
 
 
-def char_get_wimp_level(g: GameWorld, ch: Character) -> int:
-    ps = ps_of(g, ch, "wimp_level")
-    return ps.wimp_level if ps is not None else 0
-
-
 def char_set_wimp_level(g: GameWorld, ch: Character, v: int) -> None:
     ps = ps_of(g, ch, "wimp_level")
     if ps is not None:
         ps.wimp_level = v
-
-
-def char_get_freeze_level(g: GameWorld, ch: Character) -> int:
-    ps = ps_of(g, ch, "freeze_level")
-    return ps.freeze_level if ps is not None else 0
 
 
 def char_set_freeze_level(g: GameWorld, ch: Character, v: int) -> None:
@@ -1343,20 +490,10 @@ def char_set_freeze_level(g: GameWorld, ch: Character, v: int) -> None:
         ps.freeze_level = v
 
 
-def char_get_bad_pws(g: GameWorld, ch: Character) -> int:
-    ps = ps_of(g, ch, "bad_pws")
-    return ps.bad_pws if ps is not None else 0
-
-
 def char_set_bad_pws(g: GameWorld, ch: Character, v: int) -> None:
     ps = ps_of(g, ch, "bad_pws")
     if ps is not None:
         ps.bad_pws = v
-
-
-def char_get_poofin(g: GameWorld, ch: Character) -> str:
-    ps = ps_of(g, ch, "poofin")
-    return ps.poofin if ps is not None else ""
 
 
 def char_set_poofin(g: GameWorld, ch: Character, v: str) -> None:
@@ -1365,20 +502,10 @@ def char_set_poofin(g: GameWorld, ch: Character, v: str) -> None:
         ps.poofin = v
 
 
-def char_get_poofout(g: GameWorld, ch: Character) -> str:
-    ps = ps_of(g, ch, "poofout")
-    return ps.poofout if ps is not None else ""
-
-
 def char_set_poofout(g: GameWorld, ch: Character, v: str) -> None:
     ps = ps_of(g, ch, "poofout")
     if ps is not None:
         ps.poofout = v
-
-
-def char_get_olc_zone(g: GameWorld, ch: Character) -> zone_vnum | None:
-    ps = ps_of(g, ch, "olc_zone")
-    return ps.olc_zone if ps is not None else zone_vnum(0)
 
 
 def char_set_olc_zone(g: GameWorld, ch: Character, v: zone_vnum | None) -> None:
@@ -1387,31 +514,10 @@ def char_set_olc_zone(g: GameWorld, ch: Character, v: zone_vnum | None) -> None:
         ps.olc_zone = v
 
 
-def char_get_last_tell(g: GameWorld, ch: Character) -> int:
-    ps = ps_of(g, ch, "last_tell")
-    return ps.last_tell if ps is not None else 0
-
-
-def char_set_last_tell(g: GameWorld, ch: Character, v: int) -> None:
-    ps = ps_of(g, ch, "last_tell")
-    if ps is not None:
-        ps.last_tell = v
-
-
-def char_get_host(g: GameWorld, ch: Character) -> str:
-    ps = ps_of(g, ch, "host")
-    return ps.host if ps is not None else ""
-
-
 def char_set_host(g: GameWorld, ch: Character, v: str) -> None:
     ps = ps_of(g, ch, "host")
     if ps is not None:
         ps.host = v
-
-
-def char_get_feat_points(g: GameWorld, ch: Character) -> int:
-    ps = ps_of(g, ch, "feat_points")
-    return ps.feat_points if ps is not None else 0
 
 
 def char_set_feat_points(g: GameWorld, ch: Character, v: int) -> None:
@@ -1420,72 +526,24 @@ def char_set_feat_points(g: GameWorld, ch: Character, v: int) -> None:
         ps.feat_points = v
 
 
-def char_get_alias(ch: MobTemplate) -> str:
-    return ch.name
-
-
 def char_set_alias(ch: MobTemplate, v: str) -> None:
     ch.name = v
-
-
-def char_get_sdesc(ch: MobTemplate) -> str:
-    return ch.short_descr
 
 
 def char_set_sdesc(ch: MobTemplate, v: str) -> None:
     ch.short_descr = v
 
 
-def char_get_ldesc(ch: MobTemplate) -> str:
-    return ch.long_descr
-
-
 def char_set_ldesc(ch: MobTemplate, v: str) -> None:
     ch.long_descr = v
-
-
-def char_get_ddesc(ch: MobTemplate) -> str:
-    return ch.description
-
-
-def char_set_ddesc(ch: MobTemplate, v: str) -> None:
-    ch.description = v
-
-
-def char_get_mob_specials_damnodice(ch: MobTemplate) -> int:
-    return ch.mob_specials.damnodice
 
 
 def char_set_mob_specials_damnodice(ch: MobTemplate, v: int) -> None:
     ch.mob_specials.damnodice = v
 
 
-def char_get_mob_specials_damsizedice(ch: MobTemplate) -> int:
-    return ch.mob_specials.damsizedice
-
-
 def char_set_mob_specials_damsizedice(ch: MobTemplate, v: int) -> None:
     ch.mob_specials.damsizedice = v
-
-
-def char_get_mob_specials_attack_type(ch: MobTemplate) -> int:
-    return ch.mob_specials.attack_type
-
-
-def char_set_mob_specials_attack_type(ch: MobTemplate, v: int) -> None:
-    ch.mob_specials.attack_type = v
-
-
-def char_affects(ch: MobTemplate) -> list[affected_type]:
-    return ch.affected
-
-
-def char_get_aggtimer(ch: Character) -> int:
-    return ch.aggtimer
-
-
-def char_set_aggtimer(ch: Character, v: int) -> None:
-    ch.aggtimer = v
 
 
 def char_set_baseki(ch: MobTemplate, v: int) -> None:
@@ -1500,86 +558,6 @@ def char_set_basest(ch: MobTemplate, v: int) -> None:
     ch.basest = v
 
 
-def char_get_inventory(ch: Character) -> id_list:
-    return ch.carrying
-
-
-def char_set_class(ch: MobTemplate, v: Sensei) -> None:
-    ch.sensei = v
-
-
-def char_get_choice(ch: Character) -> int:
-    return ch.choice
-
-
-def char_set_choice(ch: Character, v: int) -> None:
-    ch.choice = v
-
-
-def char_get_desc(ch: Character) -> descriptor_data | None:
-    return ch.desc
-
-
-def char_set_desc(ch: Character, v: descriptor_data | None) -> None:
-    ch.desc = v
-
-
-def char_set_energy(ch: MobTemplate, v: float) -> None:
-    ch.energy = v
-
-
-def char_get_followers(ch: Character) -> id_list:
-    return ch.followers
-
-
-def char_get_gooptime(ch: Character) -> int:
-    return ch.gooptime
-
-
-def char_set_gooptime(ch: Character, v: int) -> None:
-    ch.gooptime = v
-
-
-def char_get_health(ch: MobTemplate) -> float:
-    return ch.health
-
-
-def char_set_health(ch: MobTemplate, v: float) -> None:
-    ch.health = v
-
-
-def char_set_life(ch: Character, v: float) -> None:
-    ch.life = v
-
-
-def char_get_raw_lifebonus(ch: Character) -> int:
-    return ch.lifebonus
-
-
-def char_set_raw_lifebonus(ch: Character, v: int) -> None:
-    ch.lifebonus = v
-
-
-def char_get_master(g: GameWorld, ch: Character) -> Character | None:
-    return char_by_id(g, ch.master_uid) if ch.master_uid else None
-
-
-def char_set_master(ch: Character, v: Character | None) -> None:
-    ch.master_uid = v.id if v is not None else 0
-
-
-def char_get_master_id(ch: Character) -> int:
-    return ch.master_id
-
-
-def char_set_master_id(ch: Character, v: int) -> None:
-    ch.master_id = v
-
-
-def char_get_max_hit(ch: MobTemplate) -> int:
-    return ch.max_hit
-
-
 def char_set_max_hit(ch: MobTemplate, v: int) -> None:
     ch.max_hit = v
 
@@ -1588,52 +566,8 @@ def char_set_max_mana(ch: MobTemplate, v: int) -> None:
     ch.max_mana = v
 
 
-def char_get_max_move(ch: MobTemplate) -> int:
-    return ch.max_move
-
-
 def char_set_max_move(ch: MobTemplate, v: int) -> None:
     ch.max_move = v
-
-
-def char_get_memory(ch: Character) -> script_memory | None:
-    return ch.memory
-
-
-def char_set_memory(ch: Character, v: script_memory | None) -> None:
-    ch.memory = v
-
-
-def char_set_mimic(ch: Character, v: Race | None) -> None:
-    ch.mimic = v
-
-
-def char_get_mobcharge(ch: Character) -> int:
-    return ch.mobcharge
-
-
-def char_set_mobcharge(ch: Character, v: int) -> None:
-    ch.mobcharge = v
-
-
-def char_get_poisonby(g: GameWorld, ch: Character) -> Character | None:
-    return char_by_id(g, ch.poisonby_uid) if ch.poisonby_uid else None
-
-
-def char_set_poisonby(ch: Character, v: Character | None) -> None:
-    ch.poisonby_uid = v.id if v is not None else 0
-
-
-def char_get_proto_script(ch: MobTemplate) -> list[trig_vnum]:
-    return ch.proto_script
-
-
-def char_proto_script(ch: MobTemplate) -> list[trig_vnum]:
-    return ch.proto_script
-
-
-def char_set_race(ch: MobTemplate, v: Race) -> None:
-    ch.race = v
 
 
 def char_get_real_abils_cha(ch: MobTemplate) -> int:
@@ -1684,176 +618,28 @@ def char_set_real_abils_wis(ch: MobTemplate, v: int) -> None:
     ch.real_abils.wis = v
 
 
-def char_get_script(ch: Character) -> script_data | None:
-    return ch.script
-
-
-def char_set_script(ch: Character, v: script_data | None) -> None:
-    ch.script = v
-
-
-def char_get_size(ch: MobTemplate) -> int:
-    return ch.size
-
-
 def char_set_size(ch: MobTemplate, v: int) -> None:
     ch.size = v
-
-
-def char_set_stamina(ch: MobTemplate, v: float) -> None:
-    ch.stamina = v
-
-
-def char_get_temp_prompt(ch: Character) -> str:
-    return ch.temp_prompt
-
-
-def char_get_throws(ch: Character) -> int:
-    return ch.throws
-
-
-def char_set_throws(ch: Character, v: int) -> None:
-    ch.throws = v
-
-
-def char_get_time_birth(ch: Character) -> int:
-    return ch.time.birth
 
 
 def char_set_time_birth(ch: Character, v: int) -> None:
     ch.time.birth = v
 
 
-def char_get_time_created(ch: Character) -> int:
-    return ch.time.created
-
-
 def char_set_time_created(ch: Character, v: int) -> None:
     ch.time.created = v
-
-
-def char_get_time_logon(ch: Character) -> int:
-    return ch.time.logon
 
 
 def char_set_time_logon(ch: Character, v: int) -> None:
     ch.time.logon = v
 
 
-def char_get_time_maxage(ch: Character) -> int:
-    return ch.time.maxage
-
-
 def char_set_time_maxage(ch: Character, v: int) -> None:
     ch.time.maxage = v
 
 
-def char_get_time_played(ch: Character) -> int:
-    return ch.time.played
-
-
 def char_set_time_played(ch: Character, v: int) -> None:
     ch.time.played = v
-
-
-def char_get_timer(ch: Character) -> int:
-    return ch.timer
-
-
-def char_set_timer(ch: Character, v: int) -> None:
-    ch.timer = v
-
-
-def char_get_raw_title(ch: Character) -> str:
-    return ch.title
-
-
-def char_set_raw_title(ch: Character, v: str) -> None:
-    ch.title = v
-
-
-def obj_get_level(obj: ObjectTemplate) -> int:
-    return obj.level
-
-
-def obj_set_level(obj: ObjectTemplate, v: int) -> None:
-    obj.level = v
-
-
-def obj_get_bitvector(obj: ObjectTemplate) -> AffFlag:
-    return obj.bitvector
-
-
-def obj_get_type_flag(obj: ObjectTemplate) -> int:
-    return obj.type_flag
-
-
-def obj_set_type_flag(obj: ObjectTemplate, v: int) -> None:
-    obj.type_flag = v
-
-
-def obj_get_cost(obj: ObjectTemplate) -> int:
-    return obj.cost
-
-
-def obj_set_cost(obj: ObjectTemplate, v: int) -> None:
-    obj.cost = v
-
-
-def obj_get_cost_per_day(obj: ObjectTemplate) -> int:
-    return obj.cost_per_day
-
-
-def obj_set_cost_per_day(obj: ObjectTemplate, v: int) -> None:
-    obj.cost_per_day = v
-
-
-def obj_get_extra_flags(obj: ObjectTemplate) -> ExtraFlag:
-    return obj.extra_flags
-
-
-def obj_get_wear_flags(obj: ObjectTemplate) -> WearFlag:
-    return obj.wear_flags
-
-
-def obj_get_value(obj: ObjectTemplate, i: int) -> int:
-    return obj.value[i]
-
-
-def obj_set_value(obj: ObjectTemplate, i: int, v: int) -> None:
-    obj.value[i] = v
-
-
-def obj_get_weight(obj: ObjectTemplate) -> int:
-    return obj.weight
-
-
-def obj_set_weight(obj: ObjectTemplate, v: int) -> None:
-    obj.weight = v
-
-
-def obj_get_timer(obj: ObjectTemplate) -> int:
-    return obj.timer
-
-
-def obj_set_timer(obj: ObjectTemplate, v: int) -> None:
-    obj.timer = v
-
-
-def obj_get_sitting(g: GameWorld, obj: Object) -> Character | None:
-    return char_by_id(g, obj.sitting_uid) if obj.sitting_uid else None
-
-
-def obj_set_sitting(obj: Object, v: Character | None) -> None:
-    obj.sitting_uid = v.id if v is not None else 0
-
-
-def obj_get_posttype(obj: Object) -> int:
-    return obj.posttype
-
-
-def obj_set_posttype(obj: Object, v: int) -> None:
-    obj.posttype = v
 
 
 def obj_get_posted_to(g: GameWorld, obj: Object) -> Object | None:
@@ -1864,292 +650,8 @@ def obj_set_posted_to(obj: Object, v: Object | None) -> None:
     obj.posted_to_uid = v.id if v is not None else 0
 
 
-def obj_get_fellow_wall(g: GameWorld, obj: Object) -> Object | None:
-    return obj_by_id(g, obj.fellow_wall_uid) if obj.fellow_wall_uid else None
-
-
-def obj_set_fellow_wall(obj: Object, v: Object | None) -> None:
-    obj.fellow_wall_uid = v.id if v is not None else 0
-
-
-def obj_get_aucter(obj: Object) -> int:
-    return obj.aucter
-
-
-def obj_set_aucter(obj: Object, v: int) -> None:
-    obj.aucter = v
-
-
-def obj_get_curBidder(obj: Object) -> int:
-    return obj.curBidder
-
-
-def obj_set_curBidder(obj: Object, v: int) -> None:
-    obj.curBidder = v
-
-
-def obj_get_auctname(obj: Object) -> str:
-    return obj.auctname
-
-
-def obj_set_auctname(obj: Object, v: str) -> None:
-    obj.auctname = v
-
-
-def obj_get_aucTime(obj: Object) -> int:
-    return obj.aucTime
-
-
-def obj_set_aucTime(obj: Object, v: int) -> None:
-    obj.aucTime = v
-
-
-def obj_get_bid(obj: Object) -> int:
-    return obj.bid
-
-
-def obj_set_bid(obj: Object, v: int) -> None:
-    obj.bid = v
-
-
-def obj_get_startbid(obj: Object) -> int:
-    return obj.startbid
-
-
-def obj_set_startbid(obj: Object, v: int) -> None:
-    obj.startbid = v
-
-
-def obj_get_foob(obj: Object) -> int:
-    return obj.foob
-
-
-def obj_set_foob(obj: Object, v: int) -> None:
-    obj.foob = v
-
-
-def obj_get_target(g: GameWorld, obj: Object) -> Character | None:
-    return char_by_id(g, obj.target_uid) if obj.target_uid else None
-
-
-def obj_set_target(obj: Object, v: Character | None) -> None:
-    obj.target_uid = v.id if v is not None else 0
-
-
-def obj_get_kicharge(obj: Object) -> int:
-    return obj.kicharge
-
-
-def obj_set_kicharge(obj: Object, v: int) -> None:
-    obj.kicharge = v
-
-
-def obj_get_kitype(obj: Object) -> Skill | None:
-    return obj.kitype
-
-
-def obj_set_kitype(obj: Object, v: Skill | None) -> None:
-    obj.kitype = v
-
-
-def obj_get_user(g: GameWorld, obj: Object) -> Character | None:
-    return char_by_id(g, obj.user_uid) if obj.user_uid else None
-
-
-def obj_set_user(obj: Object, v: Character | None) -> None:
-    obj.user_uid = v.id if v is not None else 0
-
-
-def obj_get_distance(obj: Object) -> int:
-    return obj.distance
-
-
-def obj_set_distance(obj: Object, v: int) -> None:
-    obj.distance = v
-
-
-def obj_get_scoutfreq(obj: Object) -> int:
-    return obj.scoutfreq
-
-
-def obj_set_scoutfreq(obj: Object, v: int) -> None:
-    obj.scoutfreq = v
-
-
-def obj_get_healcharge(obj: Object) -> int:
-    return obj.healcharge
-
-
-def obj_set_healcharge(obj: Object, v: int) -> None:
-    obj.healcharge = v
-
-
-def obj_get_lload(obj: Object) -> int:
-    return obj.lload
-
-
-def obj_set_lload(obj: Object, v: int) -> None:
-    obj.lload = v
-
-
-def obj_get_size(obj: ObjectTemplate) -> int:
-    return obj.size
-
-
-def obj_set_size(obj: ObjectTemplate, v: int) -> None:
-    obj.size = v
-
-
-def obj_get_item_number(obj: ObjectTemplate) -> obj_vnum | None:
-    return obj.item_number
-
-
-def obj_set_item_number(obj: ObjectTemplate, v: obj_vnum | None) -> None:
-    obj.item_number = v
-
-
-def obj_get_short_description(obj: ObjectTemplate) -> str:
-    return obj.short_description
-
-
-def obj_get_room_loaded(obj: Object) -> room_vnum | None:
-    return obj.room_loaded
-
-
-def obj_set_room_loaded(obj: Object, v: room_vnum | None) -> None:
-    obj.room_loaded = v
-
-
-def obj_get_id(obj: Object) -> int:
-    return obj.id
-
-
-def obj_set_id(obj: Object, v: int) -> None:
-    obj.id = v
-
-
-def obj_get_in_room(obj: Object) -> room_vnum | None:
-    return obj.in_room
-
-
-def obj_set_in_room(obj: Object, v: room_vnum | None) -> None:
-    obj.in_room = v
-
-
-def obj_get_action_description(obj: ObjectTemplate) -> str:
-    return obj.action_description
-
-
 def obj_set_action_description(obj: ObjectTemplate, v: str) -> None:
     obj.action_description = v
-
-
-def obj_get_carried_by(obj: Object) -> Character | None:
-    return obj.carried_by
-
-
-def obj_set_carried_by(obj: Object, v: Character | None) -> None:
-    obj.carried_by = v
-
-
-def obj_get_contains(obj: Object) -> id_list:
-    return obj.contains
-
-
-def obj_get_description(obj: ObjectTemplate) -> str:
-    return obj.description
-
-
-def obj_set_description(obj: ObjectTemplate, v: str) -> None:
-    obj.description = v
-
-
-def obj_get_ex_description(obj: ObjectTemplate) -> list[extra_descr_data]:
-    return obj.ex_description
-
-
-def obj_get_generation(obj: Object) -> int:
-    return obj.generation
-
-
-def obj_set_generation(obj: Object, v: int) -> None:
-    obj.generation = v
-
-
-def obj_get_in_obj(obj: Object) -> Object | None:
-    return obj.in_obj
-
-
-def obj_set_in_obj(obj: Object, v: Object | None) -> None:
-    obj.in_obj = v
-
-
-def obj_get_name(obj: ObjectTemplate) -> str:
-    return obj.name
-
-
-def obj_set_name(obj: ObjectTemplate, v: str) -> None:
-    obj.name = v
-
-
-def obj_get_proto_script(obj: ObjectTemplate) -> list[trig_vnum]:
-    return obj.proto_script
-
-
-def obj_proto_script(obj: Object) -> list[trig_vnum]:
-    return obj.proto_script
-
-
-def obj_get_script(obj: Object) -> script_data | None:
-    return obj.script
-
-
-def obj_set_script(obj: Object, v: script_data | None) -> None:
-    obj.script = v
-
-
-def obj_set_short_description(obj: ObjectTemplate, v: str) -> None:
-    obj.short_description = v
-
-
-def obj_get_unique_id(obj: Object) -> int:
-    return obj.unique_id
-
-
-def obj_set_unique_id(obj: Object, v: int) -> None:
-    obj.unique_id = v
-
-
-def obj_get_worn_by(obj: Object) -> Character | None:
-    return obj.worn_by
-
-
-def obj_set_worn_by(obj: Object, v: Character | None) -> None:
-    obj.worn_by = v
-
-
-def obj_get_worn_on(obj: Object) -> int:
-    return obj.worn_on
-
-
-def obj_set_worn_on(obj: Object, v: int) -> None:
-    obj.worn_on = v
-
-
-def exit_keyword(exit: room_direction_data) -> str:
-    return exit.keyword
-
-
-def exit_description(exit: room_direction_data) -> str:
-    return exit.general_description
-
-
-def room_get_contents(room: Room) -> id_list:
-    return room.contents
-
-
-def room_get_description(room: Room) -> str:
-    return room.description
 
 
 def room_set_description(room: Room, v: str) -> None:
@@ -2158,14 +660,6 @@ def room_set_description(room: Room, v: str) -> None:
 
 def room_get_dmg(room: Room) -> int:
     return room.dmg
-
-
-def room_get_ex_description(room: Room) -> list[extra_descr_data]:
-    return room.ex_description
-
-
-def room_get_func(room: Room) -> object | None:
-    return room.func
 
 
 def room_get_geffect(room: Room) -> int:
@@ -2180,56 +674,8 @@ def room_get_name(room: Room) -> str:
     return room.name
 
 
-def room_set_name(room: Room, v: str) -> None:
-    room.name = v
-
-
-def room_get_number(room: Room) -> room_vnum:
-    return room.number
-
-
-def room_set_number(room: Room, v: room_vnum) -> None:
-    room.number = v
-
-
-def room_get_people(room: Room) -> id_list:
-    return room.people
-
-
-def room_get_proto_script(room: Room) -> list[trig_vnum]:
-    return room.proto_script
-
-
-def room_proto_script(room: Room) -> list[trig_vnum]:
-    return room.proto_script
-
-
-def room_get_room_flags(room: Room) -> RoomFlag:
-    return room.room_flags
-
-
-def room_get_script(room: Room) -> script_data | None:
-    return room.script
-
-
-def room_set_script(room: Room, v: script_data | None) -> None:
-    room.script = v
-
-
-def room_get_sector_type(room: Room) -> int:
-    return room.sector_type
-
-
-def room_set_sector_type(room: Room, v: int) -> None:
-    room.sector_type = v
-
-
 def room_get_zone(room: Room) -> Zone | None:
     return room.zone
-
-
-def room_set_zone(room: Room, v: Zone | None) -> None:
-    room.zone = v
 
 
 def zone_get_min_level(g: GameWorld, zone: Zone) -> int:
@@ -2238,270 +684,6 @@ def zone_get_min_level(g: GameWorld, zone: Zone) -> int:
 
 def zone_get_max_level(g: GameWorld, zone: Zone) -> int:
     return zone.max_level
-
-
-def shop_get_vnum(shop: Shop) -> shop_vnum:
-    return shop.vnum
-
-
-def shop_set_vnum(shop: Shop, v: shop_vnum) -> None:
-    shop.vnum = v
-
-
-def shop_get_keeper(shop: Shop) -> mob_vnum | None:
-    return shop.keeper
-
-
-def shop_set_keeper(shop: Shop, v: mob_vnum | None) -> None:
-    shop.keeper = v
-
-
-def shop_get_open1(shop: Shop) -> int:
-    return shop.open1
-
-
-def shop_set_open1(shop: Shop, v: int) -> None:
-    shop.open1 = v
-
-
-def shop_get_close1(shop: Shop) -> int:
-    return shop.close1
-
-
-def shop_set_close1(shop: Shop, v: int) -> None:
-    shop.close1 = v
-
-
-def shop_get_open2(shop: Shop) -> int:
-    return shop.open2
-
-
-def shop_set_open2(shop: Shop, v: int) -> None:
-    shop.open2 = v
-
-
-def shop_get_close2(shop: Shop) -> int:
-    return shop.close2
-
-
-def shop_set_close2(shop: Shop, v: int) -> None:
-    shop.close2 = v
-
-
-def shop_get_bank(shop: Shop) -> int:
-    return shop.bankAccount
-
-
-def shop_set_bank(shop: Shop, v: int) -> None:
-    shop.bankAccount = v
-
-
-def shop_get_temper(shop: Shop) -> int:
-    return shop.temper1
-
-
-def shop_set_temper(shop: Shop, v: int) -> None:
-    shop.temper1 = v
-
-
-def shop_get_bitvector(shop: Shop) -> ShopFlag:
-    return shop.bitvector
-
-
-def shop_get_lastsort(shop: Shop) -> int:
-    return shop.lastsort
-
-
-def shop_set_lastsort(shop: Shop, v: int) -> None:
-    shop.lastsort = v
-
-
-def shop_get_profit_buy(shop: Shop) -> float:
-    return shop.profit_buy
-
-
-def shop_set_profit_buy(shop: Shop, v: float) -> None:
-    shop.profit_buy = v
-
-
-def shop_get_profit_sell(shop: Shop) -> float:
-    return shop.profit_sell
-
-
-def shop_set_profit_sell(shop: Shop, v: float) -> None:
-    shop.profit_sell = v
-
-
-def shop_get_func(shop: Shop) -> object | None:
-    return shop.func
-
-
-def shop_set_func(shop: Shop, v: object | None) -> None:
-    shop.func = v
-
-
-def shop_get_with_who(shop: Shop) -> TradeFlag:
-    return shop.with_who
-
-
-def shop_products(shop: Shop) -> list[obj_vnum]:
-    return shop.producing
-
-
-def shop_rooms(shop: Shop) -> list[room_vnum]:
-    return shop.in_room
-
-
-def shop_buy_types(shop: Shop) -> list[shop_buy_data]:
-    return shop.type
-
-
-def shop_get_no_such_item1(shop: Shop) -> str:
-    return shop.no_such_item1
-
-
-def shop_set_no_such_item1(shop: Shop, v: str) -> None:
-    shop.no_such_item1 = v
-
-
-def shop_get_no_such_item2(shop: Shop) -> str:
-    return shop.no_such_item2
-
-
-def shop_set_no_such_item2(shop: Shop, v: str) -> None:
-    shop.no_such_item2 = v
-
-
-def shop_get_missing_cash1(shop: Shop) -> str:
-    return shop.missing_cash1
-
-
-def shop_set_missing_cash1(shop: Shop, v: str) -> None:
-    shop.missing_cash1 = v
-
-
-def shop_get_missing_cash2(shop: Shop) -> str:
-    return shop.missing_cash2
-
-
-def shop_set_missing_cash2(shop: Shop, v: str) -> None:
-    shop.missing_cash2 = v
-
-
-def shop_get_do_not_buy(shop: Shop) -> str:
-    return shop.do_not_buy
-
-
-def shop_set_do_not_buy(shop: Shop, v: str) -> None:
-    shop.do_not_buy = v
-
-
-def shop_get_message_buy(shop: Shop) -> str:
-    return shop.message_buy
-
-
-def shop_set_message_buy(shop: Shop, v: str) -> None:
-    shop.message_buy = v
-
-
-def shop_get_message_sell(shop: Shop) -> str:
-    return shop.message_sell
-
-
-def shop_set_message_sell(shop: Shop, v: str) -> None:
-    shop.message_sell = v
-
-
-def shop_buy_get_type(buy: shop_buy_data) -> int:
-    return buy.type
-
-
-def shop_buy_set_type(buy: shop_buy_data, v: int) -> None:
-    buy.type = v
-
-
-def shop_buy_get_keywords(buy: shop_buy_data) -> str:
-    return buy.keywords
-
-
-def shop_buy_set_keywords(buy: shop_buy_data, v: str) -> None:
-    buy.keywords = v
-
-
-def guild_get_vnum(guild: Guild) -> guild_vnum:
-    return guild.vnum
-
-
-def guild_set_vnum(guild: Guild, v: guild_vnum) -> None:
-    guild.vnum = v
-
-
-def guild_get_gm(guild: Guild) -> mob_vnum | None:
-    return guild.gm
-
-
-def guild_set_gm(guild: Guild, v: mob_vnum | None) -> None:
-    guild.gm = v
-
-
-def guild_get_open(guild: Guild) -> int:
-    return guild.open
-
-
-def guild_set_open(guild: Guild, v: int) -> None:
-    guild.open = v
-
-
-def guild_get_close(guild: Guild) -> int:
-    return guild.close
-
-
-def guild_set_close(guild: Guild, v: int) -> None:
-    guild.close = v
-
-
-def guild_get_func(guild: Guild) -> object | None:
-    return guild.func
-
-
-def guild_set_func(guild: Guild, v: object | None) -> None:
-    guild.func = v
-
-
-def guild_get_charge(guild: Guild) -> float:
-    return guild.charge
-
-
-def guild_set_charge(guild: Guild, v: float) -> None:
-    guild.charge = v
-
-
-def guild_get_minlvl(guild: Guild) -> int:
-    return guild.minlvl
-
-
-def guild_set_minlvl(guild: Guild, v: int) -> None:
-    guild.minlvl = v
-
-
-def guild_get_with_who(guild: Guild) -> TradeFlag:
-    return guild.with_who
-
-
-def guild_get_no_such_skill(guild: Guild) -> str:
-    return guild.no_such_skill
-
-
-def guild_set_no_such_skill(guild: Guild, v: str) -> None:
-    guild.no_such_skill = v
-
-
-def guild_get_not_enough_gold(guild: Guild) -> str:
-    return guild.not_enough_gold
-
-
-def guild_set_not_enough_gold(guild: Guild, v: str) -> None:
-    guild.not_enough_gold = v
 
 
 def guild_get_skill(guild: Guild, n: int) -> bool:

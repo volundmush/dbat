@@ -19,15 +19,6 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities import Character, Object
-from dbat.entities.accessors import (
-    char_get_aff_abils_str,
-    char_get_bonuses,
-    char_get_defender,
-    char_get_equipment,
-    char_get_fighting,
-    char_get_limb_condition,
-    char_set_limb_condition,
-)
 from dbat.entities.character_utils import (
     can_grav,
     can_kill,
@@ -189,10 +180,10 @@ def _legs_ok(g: GameWorld, ch: Character) -> bool:
         ),
     )
     for limb, other, worse, gone_char, gone_room in legs:
-        if 0 < char_get_limb_condition(ch, limb) < 50 and char_get_limb_condition(ch, other) < 0:
+        if 0 < ch.limb_condition[limb] < 50 and ch.limb_condition[other] < 0:
             send_to_char(g, ch, worse)
-            char_set_limb_condition(ch, limb, char_get_limb_condition(ch, limb) - rand_number(g, 3, 5))
-            if char_get_limb_condition(ch, limb) < 0:
+            ch.limb_condition[limb] = ch.limb_condition[limb] - rand_number(g, 3, 5)
+            if ch.limb_condition[limb] < 0:
                 act(g, gone_char, True, ch, None, None, act_target(act_to.actor))
                 act(g, gone_room, True, ch, None, None, act_target(act_to.room))
             break
@@ -221,7 +212,7 @@ def _land(s: strike_shot) -> None:
     leg = limb = eq = 0  # hurt()'s first two arguments; dam_eq_loc(): 1 arms, 2 legs, 3 head, 4 body
     spot = (atk.spots or _STANDARD)[where - 1]
     if spot == strike_spot.body:
-        if char_get_bonuses(s.ch, BONUS_SOFT):
+        if s.ch.bonuses[BONUS_SOFT]:
             s.dmg = int(s.dmg * calc_critical(g, s.ch, 2))
         eq = 4
     elif spot == strike_spot.head:
@@ -253,7 +244,7 @@ def _at_victim(s: strike_shot) -> None:
         return
     vict = nn(s.vict)
     if handle_defender(g, vict, s.ch):
-        s.vict = vict = nn(char_get_defender(g, vict))
+        s.vict = vict = nn(vict.defender)
     improve_skill(g, s.ch, atk.skill, atk.improve_mode)
     index = check_def(g, vict)  # the victim's parry, block and dodge
     prob = roll_accuracy(g, s.ch, s.skill, False)
@@ -328,7 +319,7 @@ def _at_object(s: strike_shot) -> None:
     # can_kill() refuses a broken object, so it is never broken here
     if not can_kill(g, s.ch, None, s.obj, 0):
         return
-    s.dmg = getCurPL(g, s.ch) // 10000 + char_get_aff_abils_str(s.ch)
+    s.dmg = getCurPL(g, s.ch) // 10000 + s.ch.aff_abils.str
     act(g, s.attack.obj_to_char, s.attack.obj_hide, s.ch, s.obj, None, act_target(act_to.actor))
     act(g, s.attack.obj_to_room, s.attack.obj_hide, s.ch, s.obj, None, act_target(act_to.room))
     hurt(g, 0, 0, s.ch, None, s.obj, s.dmg, 0)
@@ -349,7 +340,7 @@ def perform_strike(g: GameWorld, ch: Character, argument: str, attack: strike_at
     if attack.needs == strike_needs.hands:
         if not limb_ok(g, ch, 0):
             return
-        if char_get_equipment(ch, WEAR_WIELD1) is not None and char_get_equipment(ch, WEAR_WIELD2) is not None:
+        if ch.equipment[WEAR_WIELD1] is not None and ch.equipment[WEAR_WIELD2] is not None:
             send_to_char(g, ch, "Your hands are full!\r\n")
             return
     elif attack.needs == strike_needs.legs:
@@ -359,7 +350,7 @@ def perform_strike(g: GameWorld, ch: Character, argument: str, attack: strike_at
         if not has_flag(ch, PlayerFlag.TAIL) and not char_is_npc(ch):
             send_to_char(g, ch, "You have no tail!\r\n")
             return
-    if not arg and char_get_fighting(g, ch) is None:
+    if not arg and ch.fighting is None:
         send_to_char(g, ch, "Direct it at who?\r\n")
         return
     if not check_points(g, ch, 0, getEffMaxPL(g, ch) // attack.stamina_share):

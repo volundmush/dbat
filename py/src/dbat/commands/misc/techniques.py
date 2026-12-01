@@ -42,100 +42,8 @@ from dbat.consts import (
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character
 from dbat.entities.accessors import (
-    char_get_absorbby,
-    char_get_absorbing,
-    char_get_admlevel,
-    char_get_aff_abils_con,
-    char_get_aff_abils_intel,
-    char_get_aff_abils_wis,
-    char_get_alias,
-    char_get_alignment,
-    char_get_aura,
-    char_get_class_level,
-    char_get_clones,
-    char_get_con_cooldown,
     char_get_conditions,
-    char_get_ddesc,
-    char_get_defender,
-    char_get_defending,
-    char_get_distfea,
-    char_get_drag,
-    char_get_exp,
-    char_get_eye,
-    char_get_fighting,
-    char_get_genome,
-    char_get_grappled,
-    char_get_grappling,
-    char_get_hairc,
-    char_get_hairl,
-    char_get_hairs,
-    char_get_height,
-    char_get_in_room,
-    char_get_lastattack,
-    char_get_limb_condition,
-    char_get_practice_points,
-    char_get_real_abils_intel,
-    char_get_real_abils_wis,
-    char_get_sex,
-    char_get_sits,
-    char_get_size,
-    char_get_skin,
-    char_get_tail_growth,
-    char_get_transclass,
-    char_get_weight,
-    char_set_alias,
-    char_set_alignment,
-    char_set_arenawatch,
-    char_set_aura,
-    char_set_baseki,
-    char_set_basepl,
-    char_set_basest,
-    char_set_class_level,
-    char_set_clones,
-    char_set_con_cooldown,
     char_set_conditions,
-    char_set_ddesc,
-    char_set_defender,
-    char_set_defending,
-    char_set_distfea,
-    char_set_drag,
-    char_set_dragged,
-    char_set_droom,
-    char_set_exp,
-    char_set_eye,
-    char_set_genome,
-    char_set_grappled,
-    char_set_grappling,
-    char_set_hairc,
-    char_set_hairl,
-    char_set_hairs,
-    char_set_height,
-    char_set_lastattack,
-    char_set_ldesc,
-    char_set_lifeperc,
-    char_set_limb_condition,
-    char_set_original,
-    char_set_practice_points,
-    char_set_real_abils_intel,
-    char_set_real_abils_wis,
-    char_set_sdesc,
-    char_set_sex,
-    char_set_size,
-    char_set_skin,
-    char_set_speedboost,
-    char_set_tail_growth,
-    char_set_transclass,
-    char_set_wait,
-    char_set_weight,
-    getBaseKI,
-    getBasePL,
-    getBaseST,
-    obj_get_cost,
-    obj_get_weight,
-    obj_set_cost,
-    obj_set_fellow_wall,
-    obj_set_timer,
-    obj_set_weight,
 )
 from dbat.entities.affect import affect_join
 from dbat.entities.character_utils import (
@@ -259,72 +167,72 @@ def _generate_multiform(g: GameWorld, ch: Character) -> None:
         send_to_imm(g, "Multiform Clone doesn't exist!")
         return
 
-    clone_name = str_format("{}'s Clone", char_get_alias(ch))
-    clone_sdesc = str_format("{}'s @CClone@n", char_get_alias(ch))
-    clone_ldesc = str_format("{}'s @CClone@w is standing here.@n\n", char_get_alias(ch))
+    clone_name = str_format("{}'s Clone", ch.name)
+    clone_sdesc = str_format("{}'s @CClone@n", ch.name)
+    clone_ldesc = str_format("{}'s @CClone@w is standing here.@n\n", ch.name)
 
     clone = nn(read_mobile(g, clone_vnum))
-    char_set_alias(clone, clone_name)
-    char_set_sdesc(clone, clone_sdesc)
-    char_set_ldesc(clone, clone_ldesc)
-    if char_get_ddesc(ch):
-        char_set_ddesc(clone, char_get_ddesc(ch))
+    clone.name = clone_name
+    clone.short_descr = clone_sdesc
+    clone.long_descr = clone_ldesc
+    if ch.description:
+        clone.description = ch.description
     clone.race = ch.race
     clone.sensei = ch.sensei
-    char_set_alignment(clone, char_get_alignment(ch))
+    clone.alignment = ch.alignment
 
     # Make the physical appearance match!
-    char_set_sex(clone, char_get_sex(ch))
-    char_set_hairl(clone, char_get_hairl(ch))
-    char_set_hairs(clone, char_get_hairs(ch))
-    char_set_hairc(clone, char_get_hairc(ch))
-    char_set_skin(clone, char_get_skin(ch))
-    char_set_eye(clone, char_get_eye(ch))
-    char_set_distfea(clone, char_get_distfea(ch))
-    char_set_aura(clone, char_get_aura(ch))
+    clone.sex = ch.sex
+    clone.hairl = ch.hairl
+    clone.hairs = ch.hairs
+    clone.hairc = ch.hairc
+    clone.skin = ch.skin
+    clone.eye = ch.eye
+    clone.distfea = ch.distfea
+    clone.aura = ch.aura
 
-    char_set_weight(clone, char_get_weight(ch))
-    char_set_height(clone, char_get_height(ch))
-    char_set_size(clone, char_get_size(ch))
-    char_set_class_level(clone, char_get_class_level(ch))
+    clone.weight = ch.weight
+    clone.height = ch.height
+    clone.size = ch.size
+    clone.level = ch.level
     clone.time = dataclasses.replace(ch.time)  # char_copy_time()
 
-    char_set_tail_growth(clone, char_get_tail_growth(ch))
-    char_set_transclass(ch, char_get_transclass(ch))  # quirk: sets ch's own, not the clone's
+    clone.tail_growth = ch.tail_growth
+    ch.transclass = ch.transclass  # quirk: sets ch's own, not the clone's
 
     # Copying these values, but it shouldn't matter because clones no longer work this way.
-    char_set_basepl(clone, getBasePL(ch))
-    char_set_baseki(clone, getBaseKI(ch))
-    char_set_basest(clone, getBaseST(ch))
+    clone.basepl = ch.basepl
+    clone.baseki = ch.baseki
+    clone.basest = ch.basest
 
     # Bioandroid Genome copy...
-    char_set_genome(clone, 0, char_get_genome(ch, 0))
-    char_set_genome(clone, 1, char_get_genome(ch, 1))
+    clone.genome[(0)] = ch.genome[(0)]
+    clone.genome[(1)] = ch.genome[(1)]
 
     for limb in range(3):  # quirk: the left leg isn't copied
         clone.limbs[limb] = ch.limbs[limb]
-        char_set_limb_condition(clone, limb, char_get_limb_condition(ch, limb))
+        clone.limb_condition[limb] = ch.limb_condition[limb]
 
-    char_set_clones(ch, char_get_clones(ch) + 1)
-    char_set_original(clone, ch)
-    char_to_room(g, clone, char_get_in_room(ch))
+    ch.clones = ch.clones + 1
+    clone.original = ch
+    char_to_room(g, clone, ch.in_room)
     add_follower(g, clone, ch)
 
 
 def _let_go(g: GameWorld, ch: Character) -> None:
     """A grappler, a grappled one or someone dragged can't hold on to liquid"""
-    grappled = char_get_grappled(g, ch)
+    grappled = ch.grappled
     if grappled is not None:
-        char_set_grappling(grappled, None)
-        char_set_grappled(ch, None)
-    grappling = char_get_grappling(g, ch)
+        grappled.grappling = None
+        ch.grappled = None
+    grappling = ch.grappling
     if grappling is not None:
-        char_set_grappled(grappling, None)
-        char_set_grappling(ch, None)
-    drag = char_get_drag(g, ch)
+        grappling.grappled = None
+        ch.grappling = None
+    drag = ch.drag
     if drag is not None:
-        char_set_dragged(drag, None)
-        char_set_drag(ch, None)
+        drag.dragged = None
+        ch.drag = None
 
 
 def _liquefy_cost(g: GameWorld, ch: Character) -> float:
@@ -372,7 +280,7 @@ def _liquefy_explode(g: GameWorld, ch: Character, target: str) -> None:
         return
     if axion_dice(g, 0) > char_get_level(ch):
         _liquefy_fumble(g, ch)
-        char_set_wait(ch, PULSE_3SEC)
+        ch.wait = PULSE_3SEC
         return
     if char_get_speedi(g, ch) < char_get_speedi(g, vict):
         act_triple(
@@ -388,11 +296,11 @@ def _liquefy_explode(g: GameWorld, ch: Character, target: str) -> None:
             vict,
         )
         decCurKI(g, ch, int(_liquefy_cost(g, ch)), 0)
-        if not char_get_fighting(g, ch):
+        if not ch.fighting:
             set_fighting(g, ch, vict)
-        if not char_get_fighting(g, vict):
+        if not vict.fighting:
             set_fighting(g, vict, ch)
-        char_set_wait(ch, PULSE_3SEC)
+        ch.wait = PULSE_3SEC
         return
     if getCurPL(g, ch) < getCurPL(g, vict) * 2:
         act_triple(
@@ -410,7 +318,7 @@ def _liquefy_explode(g: GameWorld, ch: Character, target: str) -> None:
         decCurKI(g, ch, int(_liquefy_cost(g, ch)), 0)
         dmg = int(getEffMaxPL(g, ch) * 0.08)
         hurt(g, 0, 0, ch, vict, None, dmg, 0)
-        char_set_wait(ch, PULSE_3SEC)
+        ch.wait = PULSE_3SEC
         return
     act_triple(
         g,
@@ -529,14 +437,14 @@ def _hydromancy_spike(g: GameWorld, ch: Character, skill: int, chance: int) -> N
         None,
         act_target(act_to.vict),
     )
-    if obj_get_weight(obj) + getCurCarriedWeight(ch) <= getMaxCarryWeight(g, ch):
+    if obj.weight + getCurCarriedWeight(ch) <= getMaxCarryWeight(g, ch):
         obj_to_char(g, obj, ch)
     else:
         send_to_char(g, ch, "You are unable to hold it and so let it go at your feet.\r\n")
         act(g, "@C$n@w drops an ice spike.@n", True, ch, None, None, act_target(act_to.room))
-        obj_to_room(g, obj, char_get_in_room(ch))
+        obj_to_room(g, obj, ch.in_room)
     improve_skill(g, ch, Skill.FIGHTING_ARTS, 1)
-    char_set_con_cooldown(ch, 10)
+    ch.con_cooldown = 10
 
 
 def _flood_over(g: GameWorld, ch: Character, vict: Character, dir_: int, cost: int) -> None:
@@ -618,8 +526,8 @@ def _hydromancy_flood(g: GameWorld, ch: Character, where: str, skill: int, chanc
         send_to_char(g, ch, "You can not flood the water that direction!\r\n")
         return
 
-    last = char_get_lastattack(ch)
-    char_set_lastattack(ch, 500)
+    last = ch.lastattack
+    ch.lastattack = 500
     if skill < chance:
         act(
             g,
@@ -640,7 +548,7 @@ def _hydromancy_flood(g: GameWorld, ch: Character, where: str, skill: int, chanc
             act_target(act_to.room),
         )
         decCurKI(g, ch, cost, 0)
-        char_set_wait(ch, PULSE_2SEC)
+        ch.wait = PULSE_2SEC
         return  # quirk: lastattack stays 500
     decCurKI(g, ch, cost, 0)
     act(
@@ -661,13 +569,13 @@ def _hydromancy_flood(g: GameWorld, ch: Character, where: str, skill: int, chanc
         None,
         act_target(act_to.room),
     )
-    for vict in room_people(g, char_get_in_room(ch)):
+    for vict in room_people(g, ch.in_room):
         if vict is not ch:
             _flood_over(g, ch, vict, dir_, cost)
     room_set_geffect(g, nn(char_get_exit(g, ch, dir_)).to_room, -3)
-    char_set_lastattack(ch, last)
-    char_set_wait(ch, PULSE_2SEC)
-    char_set_con_cooldown(ch, 15)
+    ch.lastattack = last
+    ch.wait = PULSE_2SEC
+    ch.con_cooldown = 15
 
 
 @dataclass(frozen=True, slots=True)
@@ -827,10 +735,10 @@ def do_multiform(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
     arg, _ = take_arg(argument)
 
     if str_eq_nocase(arg, "merge"):
-        if not any(_is_clone_of(g, tch, ch) for tch in room_people(g, char_get_in_room(ch))):
+        if not any(_is_clone_of(g, tch, ch) for tch in room_people(g, ch.in_room)):
             send_to_char(g, ch, "You have no multiforms present to merge with!\r\n")
             return
-        for tch in room_people(g, char_get_in_room(ch)):
+        for tch in room_people(g, ch.in_room):
             if _is_clone_of(g, tch, ch):
                 extract_char(g, tch)
         return
@@ -839,7 +747,7 @@ def do_multiform(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
         send_to_char(g, ch, "Huh? Try help multiform\r\n")
         return
     cost = int((getMaxKI(g, ch) * 0.005) + (getMaxST(g, ch) * 0.005) + 2)
-    penalty = rand_number(g, 8, 15) if char_get_fighting(g, ch) else 0
+    penalty = rand_number(g, 8, 15) if ch.fighting else 0
     roll = axion_dice(g, penalty)
     cost = int(cost * (char_get_skill(ch, Skill.MULTIFORM) * 0.2))
 
@@ -902,7 +810,7 @@ def handle_multi_merge(g: GameWorld, form: Character) -> None:
 
     send_to_char(g, ch, "@YYou merge with one of your forms!@n\r\n")
     act(g, "@y$n@Y merges with one of his multiforms!@n\r\n", True, ch, None, None, act_target(act_to.room))
-    char_set_clones(ch, max(0, char_get_clones(ch) - 1))
+    ch.clones = max(0, ch.clones - 1)
     extract_char(g, form)
 
 
@@ -910,7 +818,7 @@ def handle_multi_merge(g: GameWorld, form: Character) -> None:
 def do_moondust(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     cost = int(getMaxST(g, ch) * 0.02)
 
-    if ch.race is not Race.ARLIAN or char_get_sex(ch) != SEX_FEMALE:
+    if ch.race is not Race.ARLIAN or ch.sex != SEX_FEMALE:
         send_to_char(g, ch, "You are not an arlian female.\r\n")
         return
     if not has_flag(ch, AffFlag.GROUP):
@@ -926,7 +834,7 @@ def do_moondust(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
         return
 
     chance = axion_dice(g, 0)
-    if chance > char_get_aff_abils_wis(ch) + rand_number(g, 1, 10):
+    if chance > ch.aff_abils.wis + rand_number(g, 1, 10):
         act(
             g,
             "@GYou spread your wings and begin to concentrate. Your wings begin to glow a soft sea green color. As you prepare to release a cloud of your charged wing dust you lose focus and the power you had begun to charge into your wings dissipates.@n",
@@ -946,11 +854,11 @@ def do_moondust(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
             act_target(act_to.room),
         )
         decCurST(g, ch, cost, 0)
-        char_set_wait(ch, PULSE_1SEC)
+        ch.wait = PULSE_1SEC
         return
     incCurHealth(g, ch, heal, True)
     decCurST(g, ch, cost, 0)
-    char_set_wait(ch, PULSE_1SEC)
+    ch.wait = PULSE_1SEC
 
     act(
         g,
@@ -972,7 +880,7 @@ def do_moondust(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
     )
     send_to_char(g, ch, "@RHeal@Y: @C{}@n\r\n", add_commas(heal))
 
-    for vict in room_people(g, char_get_in_room(ch)):
+    for vict in room_people(g, ch.in_room):
         if vict is ch or not grouped_with(g, ch, vict):
             continue
         incCurHealth(g, vict, heal, True)
@@ -994,7 +902,7 @@ def do_shell(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     if ch.race is not Race.ARLIAN:
         send_to_char(g, ch, "You are not capable of doing that!\r\n")
         return
-    if char_get_sex(ch) == SEX_FEMALE:
+    if ch.sex == SEX_FEMALE:
         send_to_char(g, ch, "Sorry, you can't do that.\r\n")
         return
     if has_flag(ch, AffFlag.SHELL):
@@ -1021,7 +929,7 @@ def do_shell(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     if getCurST(g, ch) < getMaxST(g, ch) * 0.2:
         send_to_char(g, ch, "You do not have enough stamina to grow your armored carapace.@n\r\n")
         return
-    if axion_dice(g, 0) > char_get_aff_abils_con(ch) + rand_number(g, 1, 10):
+    if axion_dice(g, 0) > ch.aff_abils.con + rand_number(g, 1, 10):
         act(
             g,
             "@mYou crouch down and begin to focus on your body's carapace cells encouraging them to multiply! However your control is lacking and you ultimately fail to grow your armor very much.@n",
@@ -1091,7 +999,7 @@ def do_liquefy(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
             act_target(act_to.actor),
         )
         set_flag(ch, AffFlag.LIQUEFIED, False)
-        char_set_wait(ch, PULSE_3SEC)
+        ch.wait = PULSE_3SEC
         return
 
     arg, rest = take_arg(argument)
@@ -1152,10 +1060,10 @@ def do_lifeforce(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
             ch,
             "Your will just isn't in the fight, huh?\nYou will not use up life force to maintain your PL period.\r\n",
         )
-        char_set_lifeperc(ch, 0)
+        ch.lifeperc = 0
         return
     send_to_char(g, ch, "Your life force will automatically kick in at {:d}% of your optimal PL.\r\n", setting)
-    char_set_lifeperc(ch, setting)
+    ch.lifeperc = setting
 
 
 @ported("do_defend")
@@ -1163,7 +1071,7 @@ def do_defend(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
     arg, _ = take_arg(argument)
 
     if not arg:
-        defending = char_get_defending(g, ch)
+        defending = ch.defending
         if defending is None:
             send_to_char(g, ch, "Defend who?\r\n")
             return
@@ -1179,8 +1087,8 @@ def do_defend(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
             None,
             defending,
         )
-        char_set_defender(defending, None)
-        char_set_defending(ch, None)
+        defending.defender = None
+        ch.defending = None
         return
 
     vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "You can't seem to find that person.\r\n")
@@ -1202,12 +1110,12 @@ def do_defend(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
         vict,
     )
     # Each has only one, so whoever was paired with these two is let go, and told.
-    defending = char_get_defending(g, ch)
+    defending = ch.defending
     if defending is not None:
         if defending is not vict:
             act(g, "@y$n@Y stops defending you.@n", False, ch, None, defending, act_target(act_to.vict))
-        char_set_defender(defending, None)
-    defender = char_get_defender(g, vict)
+        defending.defender = None
+    defender = vict.defender
     if defender is not None:
         if defender is not ch:
             act(
@@ -1219,9 +1127,9 @@ def do_defend(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
                 defender,
                 act_target(act_to.vict),
             )
-        char_set_defending(defender, None)
-    char_set_defender(vict, ch)
-    char_set_defending(ch, vict)
+        defender.defending = None
+    vict.defender = ch
+    ch.defending = vict
 
 
 @ported("do_scry")
@@ -1244,7 +1152,7 @@ def do_scry(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
     if char_is_npc(vict):
         send_to_char(g, ch, "No using this on mobs!\r\n")
         return
-    if char_get_practice_points(g, ch) < cost:
+    if ch.practice_points < cost:
         send_to_char(g, ch, "You do not have enough PS to Oracle Scry!\r\n")
         return
 
@@ -1253,27 +1161,27 @@ def do_scry(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
         "@GYou focus your mind and begin to allow the flood of images and energy to roar through your mind. You then allow those thoughts to make their way into the mind of @c$N@G. You can hardly comprehend the vastness of the information flooding in, yet still glimpse bits and pieces of your own destiny.@n",
         "@GYou see @C$n@G begin to focus, and then without warning, your mind is flooded painfully with images, energy and information. The data streams in a mad torrent through your psyche, and just when you think snapping is possible, the voice of @C$n@G comes to you and eases and guides you. You see images of potential futures, information not yet known, knowledge yet undiscovered. Though you could not fully  grasp what is to come, you feel more prepared at facing the unknown.@n",
         "@C$n@W appears to be performing some sort of ritual or something with @c$N@W.@n", True), ch, None, vict)  # fmt: skip
-    boost = int(char_get_aff_abils_intel(ch) * 0.5)
-    gainBasePL(vict, int((getBasePL(vict) * 0.01) * boost), False)
-    gainBaseKI(vict, int((getBaseKI(vict) * 0.01) * boost), False)
-    gainBaseST(vict, int((getBaseST(vict) * 0.01) * boost), False)
+    boost = int(ch.aff_abils.intel * 0.5)
+    gainBasePL(vict, int((vict.basepl * 0.01) * boost), False)
+    gainBaseKI(vict, int((vict.baseki * 0.01) * boost), False)
+    gainBaseST(vict, int((vict.basest * 0.01) * boost), False)
 
     send_to_char(
         g,
         vict,
         "Your Powerlevel, Ki, and Stamina have improved drastically! On top of that your Intelligence and Wisdom have improved permanantly!\r\n",
     )
-    char_set_real_abils_intel(vict, char_get_real_abils_intel(vict) + 2)
-    char_set_real_abils_wis(vict, char_get_real_abils_wis(vict) + 2)
-    char_set_practice_points(g, ch, char_get_practice_points(g, ch) - cost)
+    vict.real_abils.intel = vict.real_abils.intel + 2
+    vict.real_abils.wis = vict.real_abils.wis + 2
+    ch.practice_points = ch.practice_points - cost
     if char_get_level(ch) >= 100:
         gainBaseAllPercent(ch, 0.025, True)
         send_to_char(g, ch, "Your Powerlevel, Ki, and Stamina have improved!\r\n")
         return
     send_to_char(g, ch, "@D[@mPractice Sessions@D:@R -2000@D]@n\r\n")
-    needed = level_exp(ch, char_get_level(ch) + 1) - char_get_exp(ch)
+    needed = level_exp(ch, char_get_level(ch) + 1) - ch.exp
     if needed > 0:
-        char_set_exp(ch, char_get_exp(ch) + needed)
+        ch.exp = ch.exp + needed
         send_to_char(g, ch, "The remaining experience needed for your next level up has been gained!@n\r\n")
     else:
         send_to_char(g, ch, "Due to already having enough experience to level up you gain no expereince.\r\n")
@@ -1281,14 +1189,14 @@ def do_scry(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
 
 def ash_burn(g: GameWorld, ch: Character | None) -> None:
     """The burning ash clouds in ch's room choke and blind them (the heartbeat's)."""
-    if ch is None or char_get_in_room(ch) is None:
+    if ch is None or ch.in_room is None:
         return
-    for obj in room_contents(g, char_get_in_room(ch)):
-        if obj_get_vnum(g, obj) != obj_vnum(1306) or axion_dice(g, 0) <= char_get_aff_abils_con(ch):
+    for obj in room_contents(g, ch.in_room):
+        if obj_get_vnum(g, obj) != obj_vnum(1306) or axion_dice(g, 0) <= ch.aff_abils.con:
             continue
         if ch.race is not Race.ANDROID and ch.race is not Race.DEMON and ch.race is not Race.ICER:
             reveal_hiding(g, ch, 0)
-            decCurST(g, ch, int(((getMaxST(g, ch) * 0.005) + 20) * obj_get_cost(obj)), 0)
+            decCurST(g, ch, int(((getMaxST(g, ch) * 0.005) + 20) * obj.cost), 0)
             act(
                 g,
                 "@RYou choke on the the burning hot @Da@Ws@wh@Dc@Wl@wo@Du@Wd@R!@n",
@@ -1342,7 +1250,7 @@ def do_ashcloud(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
     for obj in char_inventory(g, ch):
         if obj_get_vnum(g, obj) == obj_vnum(1305):
             ash = obj
-    if any(obj_get_vnum(g, obj) == obj_vnum(1306) for obj in room_contents(g, char_get_in_room(ch))):
+    if any(obj_get_vnum(g, obj) == obj_vnum(1306) for obj in room_contents(g, ch.in_room)):
         send_to_char(
             g, ch, "You can not pile more ash into the air without causing it to clump together and settle.\r\n"
         )
@@ -1356,17 +1264,17 @@ def do_ashcloud(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
         return
     intel_mult, ki_share, timer, thickness, aftershock = _ASH_SIZES[level - 1]
 
-    cost = int((getMaxKI(g, ch) * ki_share) + (char_get_aff_abils_intel(ch) * intel_mult))
+    cost = int((getMaxKI(g, ch) * ki_share) + (ch.aff_abils.intel * intel_mult))
     if getCurKI(g, ch) < cost:
         send_to_char(g, ch, "You do not have enough ki!\r\n")
         return
-    if room_sunken(g, char_get_in_room(ch)):
+    if room_sunken(g, ch.in_room):
         send_to_char(g, ch, "You can not create an ashcloud here, because it is too wet.\r\n")
         return
-    if room_sect(g, char_get_in_room(ch)) == SECT_SPACE:
+    if room_sect(g, ch.in_room) == SECT_SPACE:
         send_to_char(g, ch, "You can not create an ashcloud in space.\r\n")
         return
-    if char_get_aff_abils_intel(ch) < axion_dice(g, -10):
+    if ch.aff_abils.intel < axion_dice(g, -10):
         reveal_hiding(g, ch, 0)
         act(
             g,
@@ -1410,12 +1318,12 @@ def do_ashcloud(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
         act_target(act_to.room),
     )
     if aftershock:
-        send_to_room(g, char_get_in_room(ch), aftershock)
+        send_to_room(g, ch.in_room, aftershock)
     cloud = nn(read_object(g, obj_vnum(1306)))
-    obj_to_room(g, cloud, char_get_in_room(ch))
+    obj_to_room(g, cloud, ch.in_room)
     extract_obj(g, ash)
-    obj_set_timer(cloud, timer)
-    obj_set_cost(cloud, thickness)
+    cloud.timer = timer
+    cloud.cost = thickness
     ash_burn(g, ch)
 
 
@@ -1450,7 +1358,7 @@ def do_healglow(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
             else "They already have a healing glow surrounding their body.\r\n",
         )
         return
-    if char_get_fighting(g, vict):
+    if vict.fighting:
         send_to_char(g, ch, "You are too busy fighting!@n\r\n" if vict is ch else "They are too busy fighting!@n\r\n")
         return
     cost = int(getMaxKI(g, ch) * 0.5)
@@ -1506,7 +1414,7 @@ def do_metamorph(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
         return
     if not know_skill(g, ch, Skill.DARK_METAMORPHOSIS):
         return
-    if char_get_alignment(ch) >= 51:
+    if ch.alignment >= 51:
         send_to_char(g, ch, "Your heart is too pure to use that technique!\r\n")
         return
 
@@ -1518,7 +1426,7 @@ def do_metamorph(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
         send_to_char(g, ch, "You do not have enough ki. You need {}.\r\n", add_commas(cost))
         return
 
-    chance, perc = axion_dice(g, 0), char_get_aff_abils_wis(ch) * 2
+    chance, perc = axion_dice(g, 0), ch.aff_abils.wis * 2
     if 60 < perc < 100:
         perc = 100
     elif perc < 100:
@@ -1563,9 +1471,7 @@ def do_metamorph(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
         None,
         act_target(act_to.room),
     )
-    assign_affect(
-        g, ch, AffFlag.METAMORPH, Skill.DARK_METAMORPHOSIS, char_get_aff_abils_intel(ch) // 12, 0, 0, 0, 0, 0, 0
-    )
+    assign_affect(g, ch, AffFlag.METAMORPH, Skill.DARK_METAMORPHOSIS, ch.aff_abils.intel // 12, 0, 0, 0, 0, 0, 0)
     incCurHealthPercent(g, ch, 0.6, True)
 
 
@@ -1575,7 +1481,7 @@ def do_shimmer(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
 
     if not char_is_npc(ch) and has_flag(ch, PrefFlag.ARENAWATCH):
         set_flag(ch, PrefFlag.ARENAWATCH, False)
-        char_set_arenawatch(ch, -1)
+        ch.arenawatch = -1
         send_to_char(g, ch, "You stop watching the arena action.\r\n")
     if not str_eq_nocase(char_get_name(ch), "Anubis"):
         send_to_char(g, ch, "You do not even know how to perform that skill!\r\n")
@@ -1586,7 +1492,7 @@ def do_shimmer(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     if has_flag(ch, PlayerFlag.HEALT):
         send_to_char(g, ch, "You are inside a healing tank!\r\n")
         return
-    if opt_ge(char_get_in_room(ch), room_vnum(19800)) and opt_le(char_get_in_room(ch), room_vnum(19899)):
+    if opt_ge(ch.in_room, room_vnum(19800)) and opt_le(ch.in_room, room_vnum(19899)):
         send_to_char(g, ch, "@rYou are in a pocket dimension!@n\r\n")
         return
     if not arg:
@@ -1611,17 +1517,17 @@ def do_shimmer(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
             _shimmer_usage(g, ch)
             return
 
-    if skill < perc or (char_get_fighting(g, ch) and rand_number(g, 1, 2) <= 1):
+    if skill < perc or (ch.fighting and rand_number(g, 1, 2) <= 1):
         if tar is ch:
             send_to_char(g, ch, _SHIMMER_SELF)
             return
         send_to_char(g, ch, "You prepare to move instantly but mess up the process and waste some of your ki!\r\n")
         decCurKI(g, ch, cost, 0)
-        char_set_wait(ch, PULSE_2SEC)
+        ch.wait = PULSE_2SEC
         return
 
     reveal_hiding(g, ch, 0)
-    char_set_wait(ch, PULSE_2SEC)
+    ch.wait = PULSE_2SEC
     if tar is None:
         decCurKI(g, ch, cost, 0)
         act(
@@ -1647,16 +1553,16 @@ def do_shimmer(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     if tar is ch:
         send_to_char(g, ch, _SHIMMER_SELF)
         return
-    if char_get_grappling(g, ch) and char_get_grappling(g, ch) is tar:
+    if ch.grappling and ch.grappling is tar:
         send_to_char(g, ch, "You are already in the same room with them and are grappling with them!\r\n")
         return
-    if char_get_admlevel(tar) > 0 and char_get_admlevel(ch) < 1:
+    if tar.admlevel > 0 and ch.admlevel < 1:
         send_to_char(g, ch, "That immortal prevents you from reaching them.\r\n")
         return
-    if has_flag(room_of(g, char_get_in_room(tar)), RoomFlag.NOINSTANT):
+    if has_flag(room_of(g, tar.in_room), RoomFlag.NOINSTANT):
         send_to_char(g, ch, "You can not go there as it is a protected area!\r\n")
         return
-    grappling, drag, grappled = char_get_grappling(g, ch), char_get_drag(g, ch), char_get_grappled(g, ch)
+    grappling, drag, grappled = ch.grappling, ch.drag, ch.grappled
     if (
         (grappling is not None and has_flag(grappling, AffFlag.SPIRIT))
         or (drag is not None and has_flag(drag, AffFlag.SPIRIT))
@@ -1705,7 +1611,7 @@ def do_channel(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     if ruby is None:
         send_to_char(g, ch, "You do not have any uncharged blood rubies.\r\n")
         return
-    if room_get_geffect(g, char_get_in_room(ch)) <= 0:
+    if room_get_geffect(g, ch.in_room) <= 0:
         send_to_char(g, ch, "There is no lava here!\r\n")
         return
 
@@ -1748,10 +1654,10 @@ def do_channel(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
             None,
             act_target(act_to.room),
         )
-        room_set_geffect(g, char_get_in_room(ch), 0)
+        room_set_geffect(g, ch.in_room, 0)
         set_flag(ruby, ExtraFlag.HOT, True)
     decCurKI(g, ch, cost, 0)
-    char_set_wait(ch, PULSE_1SEC)
+    ch.wait = PULSE_1SEC
 
 
 @ported("do_hydromancy")
@@ -1761,9 +1667,9 @@ def do_hydromancy(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: 
         return
 
     skill, chance = char_get_skills_base(ch, Skill.FIGHTING_ARTS), axion_dice(g, 0)
-    cost = getMaxKI(g, ch) // 12 - (char_get_aff_abils_intel(ch) * char_get_level(ch))
+    cost = getMaxKI(g, ch) // 12 - (ch.aff_abils.intel * char_get_level(ch))
 
-    here = char_get_in_room(ch)
+    here = ch.in_room
     if (
         room_get_geffect(g, here) >= 0
         and room_sect(g, here) != SECT_WATER_SWIM
@@ -1779,7 +1685,7 @@ def do_hydromancy(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: 
     if getCurKI(g, ch) < cost:
         send_to_char(g, ch, "You do not have enough ki to manipulate any water around you.\r\n")
         return
-    if char_get_con_cooldown(ch) > 0:
+    if ch.con_cooldown > 0:
         send_to_char(g, ch, "You must wait a short period before concentrating again.\r\n")
         return
 
@@ -1813,10 +1719,10 @@ def do_kanso(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     if not can_kill(g, ch, vict, None, 0):
         return
 
-    cost = getMaxKI(g, ch) // char_get_aff_abils_intel(ch)
-    dice, skill, pdice = axion_dice(g, -5), char_get_aff_abils_intel(ch), axion_dice(g, 0)
+    cost = getMaxKI(g, ch) // ch.aff_abils.intel
+    dice, skill, pdice = axion_dice(g, -5), ch.aff_abils.intel, axion_dice(g, 0)
     dam = rand_number(g, 1, 4)
-    if char_get_aff_abils_wis(ch) > axion_dice(g, -5):  # Bonus based on wisdom
+    if ch.aff_abils.wis > axion_dice(g, -5):  # Bonus based on wisdom
         dam += 1
 
     if getCurKI(g, ch) < cost:
@@ -1836,7 +1742,7 @@ def do_kanso(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
             vict,
         )
         decCurKI(g, ch, cost, 0)
-        char_set_wait(ch, PULSE_2SEC)
+        ch.wait = PULSE_2SEC
         return
 
     act_triple(
@@ -1857,7 +1763,7 @@ def do_kanso(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     char_set_conditions(g, vict, THIRST, max(char_get_conditions(g, vict, THIRST) - dam, 0))
     char_set_conditions(g, ch, THIRST, min(char_get_conditions(g, ch, THIRST) + dam, 48))
     incCurHealth(g, ch, int((getEffMaxPL(g, ch) * 0.01) * dam), True)
-    char_set_wait(ch, PULSE_2SEC)
+    ch.wait = PULSE_2SEC
 
     if not is_affected(vict, AffFlag.HYDROZAP):  # Drop their AGL/CON if not already lowered
         send_to_char(g, vict, "@RYou feel less agile and your muscles ache!@n\r\n")
@@ -1929,7 +1835,7 @@ def do_hayasa(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
         af.location = APPLY_NONE
         af.bitvector = AffFlag.HAYASA
         affect_join(g, ch, af, False, False, False, False)
-        char_set_speedboost(ch, int(char_get_speedcalc(g, ch) * 0.5))
+        ch.speedboost = int(char_get_speedcalc(g, ch) * 0.5)
         reveal_hiding(g, ch, 0)
         act(
             g,
@@ -1950,7 +1856,7 @@ def do_hayasa(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
             act_target(act_to.room),
         )
     improve_skill(g, ch, Skill.HAYASA, 1)
-    char_set_wait(ch, PULSE_2SEC)
+    ch.wait = PULSE_2SEC
 
 
 @ported("do_ensnare")
@@ -1994,7 +1900,7 @@ def do_ensnare(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     extract_obj(g, obj)
     if outcome.ensnares:
         set_flag(vict, AffFlag.ENSNARED, True)
-    char_set_wait(ch, PULSE_3SEC)
+    ch.wait = PULSE_3SEC
     improve_skill(g, ch, Skill.ENSNARE, 0)
     if outcome.vict_zanzoken_spent:
         set_flag(vict, AffFlag.ZANZOKEN, False)
@@ -2005,7 +1911,7 @@ def do_ensnare(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
 @ported("do_adrenaline")
 def do_adrenaline(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Let's an Arlian trade Stamina for either PL or Ki"""
-    bio_arlian = ch.race is Race.BIO and (char_get_genome(ch, 0) == 6 or char_get_genome(ch, 1) == 6)
+    bio_arlian = ch.race is Race.BIO and (ch.genome[(0)] == 6 or ch.genome[(1)] == 6)
     if ch.race is not Race.ARLIAN and not bio_arlian:
         send_to_char(g, ch, "You are not an arlian and do not possess this ability\r\n")
         return
@@ -2020,11 +1926,11 @@ def do_adrenaline(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: 
         return
 
     percent = parse_int(arg2) * 0.01
-    if getCurST(g, ch) - (getBasePL(ch) * percent) < 0:  # quirk: measured against base PL, though stamina is traded
+    if getCurST(g, ch) - (ch.basepl * percent) < 0:  # quirk: measured against base PL, though stamina is traded
         send_to_char(g, ch, "You do not have enough stamina to trade for adrenaline!\r\n")
         return
 
-    trade = int(getBaseST(ch) * percent)
+    trade = int(ch.basest * percent)
     if str_eq_nocase(arg, "pl"):
         act(
             g,
@@ -2077,7 +1983,7 @@ def do_fireshield(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: 
     if has_flag(ch, AffFlag.SANCTUARY):
         send_to_char(g, ch, "You are covered in a barrier!\r\n")
         return
-    if room_sunken(g, char_get_in_room(ch)):
+    if room_sunken(g, ch.in_room):
         send_to_char(g, ch, "There is way too much water here!\r\n")
         return
     cost = int(getMaxKI(g, ch) * 0.03)
@@ -2138,13 +2044,13 @@ def do_warppool(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
         return
     if not know_skill(g, ch, Skill.WARP_POOL):
         return
-    if char_get_grappling(g, ch) or char_get_grappled(g, ch):
+    if ch.grappling or ch.grappled:
         send_to_char(g, ch, "You are grappling with someone!\r\n")
         return
-    if char_get_absorbing(g, ch) or char_get_absorbby(g, ch):
+    if ch.absorbing or ch.absorbby:
         send_to_char(g, ch, "You are struggling with someone!\r\n")
         return
-    if char_get_sits(g, ch):
+    if ch.sits:
         send_to_char(g, ch, "You should get up first.\r\n")
         return
 
@@ -2160,7 +2066,7 @@ def do_warppool(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
     if getCurKI(g, ch) < cost:
         send_to_char(g, ch, "You do not have enough ki to perform the technique.\r\n")
         return
-    if not _at_sea(g, char_get_in_room(ch)):
+    if not _at_sea(g, ch.in_room):
         send_to_char(g, ch, "You must be on or in a sea or ocean for warp pool to work.\r\n")
         return
 
@@ -2173,7 +2079,7 @@ def do_warppool(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
         )
         return
     _, flag, already, room = sea
-    if has_flag(room_of(g, char_get_in_room(ch)), flag):
+    if has_flag(room_of(g, ch.in_room), flag):
         send_to_char(g, ch, already)
         return
 
@@ -2239,13 +2145,13 @@ def do_obstruct(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
         return
     if not know_skill(g, ch, Skill.HYOGA_KABE):
         return
-    if has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.PEACEFUL):
+    if has_flag(room_of(g, ch.in_room), RoomFlag.PEACEFUL):
         send_to_char(g, ch, "You can not use this in such a peaceful area.\r\n")
         return
-    if room_sect(g, char_get_in_room(ch)) == SECT_SPACE or has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.SPACE):
+    if room_sect(g, ch.in_room) == SECT_SPACE or has_flag(room_of(g, ch.in_room), RoomFlag.SPACE):
         send_to_char(g, ch, "You can not wall off the vastness of space.\r\n")
         return
-    if room_sect(g, char_get_in_room(ch)) == SECT_FLYING:
+    if room_sect(g, ch.in_room) == SECT_FLYING:
         send_to_char(g, ch, "You can not create gravity defying glacial walls.\r\n")
         return
 
@@ -2296,18 +2202,14 @@ def do_obstruct(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
         decCurKI(g, ch, cost, 0)
         improve_skill(g, ch, Skill.HYOGA_KABE, 0)
         return
-    newroom = nn(room_get_dir_option(g, char_get_in_room(ch), dir_)).to_room
+    newroom = nn(room_get_dir_option(g, ch.in_room, dir_)).to_room
     if has_flag(room_of(g, newroom), RoomFlag.PEACEFUL):
         send_to_char(g, ch, "You can not block off a peaceful area.\r\n")
         return
 
     # A wall already there, facing this way, is melted instead
     wall = next(
-        (
-            obj
-            for obj in room_contents(g, newroom)
-            if obj_get_vnum(g, obj) == obj_vnum(79) and obj_get_cost(obj) == dir2
-        ),
+        (obj for obj in room_contents(g, newroom) if obj_get_vnum(g, obj) == obj_vnum(79) and obj.cost == dir2),
         None,
     )
     if wall is not None:
@@ -2336,22 +2238,20 @@ def do_obstruct(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
     far_side = nn(read_object(g, obj_vnum(79)))
     obj_to_room(g, far_side, newroom)
     near_side = nn(read_object(g, obj_vnum(79)))
-    obj_to_room(g, near_side, char_get_in_room(ch))
+    obj_to_room(g, near_side, ch.in_room)
 
-    strength = int(
-        (((char_get_aff_abils_intel(ch) * skill) * char_get_aff_abils_wis(ch)) * 20) + (getMaxKI(g, ch) * 0.001)
-    )
+    strength = int((((ch.aff_abils.intel * skill) * ch.aff_abils.wis) * 20) + (getMaxKI(g, ch) * 0.001))
     for times in (20, 15, 10, 5, 2):
         if strength > getEffMaxPL(g, ch) * times:
             strength = getEffMaxPL(g, ch) + strength // times
             break
 
-    obj_set_cost(far_side, dir2)
-    obj_set_weight(far_side, strength)
-    obj_set_cost(near_side, dir_)
-    obj_set_weight(near_side, strength)
-    obj_set_fellow_wall(far_side, near_side)
-    obj_set_fellow_wall(near_side, far_side)
+    far_side.cost = dir2
+    far_side.weight = strength
+    near_side.cost = dir_
+    near_side.weight = strength
+    far_side.fellow_wall = near_side
+    near_side.fellow_wall = far_side
     act(
         g,
         "@CYou concentrate and channel your ki. A wall of water starts to form in such a way to block off the direction of your choice. As the wall becomes complete it freezes solid by your will!@n",
@@ -2392,7 +2292,7 @@ def do_dimizu(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 
     skill = char_get_skill(ch, Skill.DIMIZU_TORIDE)
     prob = axion_dice(g, 0)
-    here = char_get_in_room(ch)
+    here = ch.in_room
 
     if room_get_geffect(g, here) < 0:
         act(
@@ -2414,7 +2314,7 @@ def do_dimizu(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
             act_target(act_to.room),
         )
         room_set_geffect(g, here, 0)
-        char_set_wait(ch, PULSE_1SEC)
+        ch.wait = PULSE_1SEC
         return
     if room_sect(g, here) == SECT_UNDERWATER:
         send_to_char(g, ch, "The area is already underwater!\r\n")
@@ -2478,8 +2378,8 @@ def do_beacon(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
     if has_flag(ch, AffFlag.SPIRIT):
         send_to_char(g, ch, "You are dead. You can not stake out a room to return to upon revival.\r\n")
         return
-    if opt_ge(char_get_in_room(ch), room_vnum(0)) and opt_le(char_get_in_room(ch), room_vnum(14)):
+    if opt_ge(ch.in_room, room_vnum(0)) and opt_le(ch.in_room, room_vnum(14)):
         send_to_char(g, ch, "You can not stake out an immortal room to be revived in.\r\n")
         return
     send_to_char(g, ch, "You stake out the room you are in and will return to it if you die and are revived.\r\n")
-    char_set_droom(ch, char_get_in_room(ch))
+    ch.droom = ch.in_room

@@ -21,13 +21,6 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities import Character, Object
-from dbat.entities.accessors import (
-    char_get_aff_abils_con,
-    char_get_bonuses,
-    char_get_fighting,
-    char_get_limb_condition,
-    char_set_limb_condition,
-)
 from dbat.entities.character_utils import (
     char_get_skill,
     char_get_speedi,
@@ -178,7 +171,7 @@ def tech_handle_targeting(g: GameWorld, ch: Character, arg: str) -> tuple[bool, 
     by that name. (whether there is one, the victim, the object)"""
     vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM) if arg else None
     if vict is None:
-        foe = char_get_fighting(g, ch)
+        foe = ch.fighting
         if foe is not None and foe.in_room == ch.in_room:
             return True, foe, None
         obj = get_obj_in_list_vis(g, ch, search_target(arg), room_contents_slot(g, ch.in_room) or id_list())
@@ -194,14 +187,14 @@ def tech_handle_burn(g: GameWorld, ch: Character, vict: Character, face: int) ->
         not has_flag(vict, AffFlag.BURNED)
         and rand_number(g, 1, 4) == face
         and vict.race is not Race.DEMON
-        and not char_get_bonuses(vict, BONUS_FIREPROOF)
+        and not vict.bonuses[BONUS_FIREPROOF]
     ):
         send_to_char(g, vict, "@RYou are burned by the attack!@n\r\n")
         send_to_char(g, ch, "@RThey are burned by the attack!@n\r\n")
         set_flag(vict, AffFlag.BURNED, True)
-    elif char_get_bonuses(vict, BONUS_FIREPROOF) or vict.race is Race.DEMON:
+    elif vict.bonuses[BONUS_FIREPROOF] or vict.race is Race.DEMON:
         send_to_char(g, ch, "@RThey appear to be fireproof!@n\r\n")
-    elif char_get_bonuses(vict, BONUS_FIREPRONE):
+    elif vict.bonuses[BONUS_FIREPRONE]:
         send_to_char(g, vict, "@RYou are extremely flammable and are burned by the attack!@n\r\n")
         send_to_char(g, ch, "@RThey are easily burned!@n\r\n")
         set_flag(vict, AffFlag.BURNED, True)
@@ -270,7 +263,7 @@ def tech_handle_fireshield(g: GameWorld, ch: Character, vict: Character, part: s
         getCurPL(g, vict) > 0
         and not has_flag(vict, AffFlag.SPIRIT)
         and has_flag(vict, AffFlag.FIRESHIELD)
-        and not char_get_bonuses(ch, BONUS_FIREPROOF)
+        and not ch.bonuses[BONUS_FIREPROOF]
         and ch.race is not Race.DEMON
     ):
         part_name = part or "body"
@@ -304,11 +297,11 @@ def tech_handle_fireshield(g: GameWorld, ch: Character, vict: Character, part: s
         dmg = int(getMaxKI(g, vict) * 0.02)
         vict.lastattack += 1000
         hurt(g, 0, 0, vict, ch, None, dmg, 0)
-        if char_get_bonuses(ch, BONUS_FIREPRONE):
+        if ch.bonuses[BONUS_FIREPRONE]:
             send_to_char(g, ch, "@RYou are extremely flammable and are burned by the attack!@n\r\n")
             send_to_char(g, vict, "@RThey are easily burned!@n\r\n")
             set_flag(ch, AffFlag.BURNED, True)
-        elif char_get_aff_abils_con(ch) < axion_dice(g, 0):
+        elif ch.aff_abils.con < axion_dice(g, 0):
             send_to_char(g, ch, "@RYou are badly burned!@n\r\n")
             send_to_char(g, vict, "@RThey are burned!@n\r\n")
             set_flag(ch, AffFlag.BURNED, True)
@@ -316,7 +309,7 @@ def tech_handle_fireshield(g: GameWorld, ch: Character, vict: Character, part: s
         getCurPL(g, vict) > 0
         and not has_flag(vict, AffFlag.SPIRIT)
         and has_flag(vict, AffFlag.FIRESHIELD)
-        and (char_get_bonuses(ch, BONUS_FIREPROOF) or ch.race is Race.DEMON)
+        and (ch.bonuses[BONUS_FIREPROOF] or ch.race is Race.DEMON)
     ):
         send_to_char(g, vict, "@RThey appear to be fireproof!@n\r\n")
 
@@ -384,16 +377,16 @@ def tech_handle_arms(g: GameWorld, ch: Character) -> bool:
     if not char_has_arms(g, ch):
         send_to_char(g, ch, "You have no available arms!\r\n")
         return False
-    if 0 < char_get_limb_condition(ch, 0) < 50 and char_get_limb_condition(ch, 1) < 0:
+    if 0 < ch.limb_condition[(0)] < 50 and ch.limb_condition[(1)] < 0:
         send_to_char(g, ch, "Using your broken right arm has damaged it more!@n\r\n")
-        char_set_limb_condition(ch, 0, char_get_limb_condition(ch, 0) - rand_number(g, 3, 5))
-        if char_get_limb_condition(ch, 0) < 0:
+        ch.limb_condition[(0)] = ch.limb_condition[(0)] - rand_number(g, 3, 5)
+        if ch.limb_condition[(0)] < 0:
             act(g, "@RYour right arm has fallen apart!@n", True, ch, None, None, act_target(act_to.actor))
             act(g, "@r$n@R's right arm has fallen apart!@n", True, ch, None, None, act_target(act_to.room))
-    elif 0 < char_get_limb_condition(ch, 1) < 50 and char_get_limb_condition(ch, 0) < 0:
+    elif 0 < ch.limb_condition[(1)] < 50 and ch.limb_condition[(0)] < 0:
         send_to_char(g, ch, "Using your broken left arm has damaged it more!@n\r\n")
-        char_set_limb_condition(ch, 1, char_get_limb_condition(ch, 1) - rand_number(g, 3, 5))
-        if char_get_limb_condition(ch, 1) < 0:
+        ch.limb_condition[(1)] = ch.limb_condition[(1)] - rand_number(g, 3, 5)
+        if ch.limb_condition[(1)] < 0:
             act(g, "@RYour left arm has fallen apart!@n", True, ch, None, None, act_target(act_to.actor))
             act(g, "@r$n@R's left arm has fallen apart!@n", True, ch, None, None, act_target(act_to.room))
     return True

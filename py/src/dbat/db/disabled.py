@@ -10,7 +10,6 @@ import os
 from dbat.commands.command import CMD_INFO
 from dbat.consts import ADMLVL_IMMORT, DISABLED_FILE, END_MARKER, LOG_BRF
 from dbat.entities import Character
-from dbat.entities.accessors import char_get_admlevel
 from dbat.entities.character_utils import char_get_level, char_get_name, char_is_npc, send_to_char
 from dbat.io.load_error import load_error
 from dbat.io.reader import fields, text_reader
@@ -91,7 +90,7 @@ def do_disable(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
 
     if p is not None:  # this command is disabled
         # Was it disabled by a higher level imm?
-        if char_get_admlevel(ch) < p.level:
+        if ch.admlevel < p.level:
             send_to_char(g, ch, "This command was disabled by a higher power.\r\n")
             return
         if g.disabled_first is p:  # REMOVE_FROM_LIST
@@ -114,7 +113,7 @@ def do_disable(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
         if (
             CMD_INFO[i].command.startswith(text)
             and char_get_level(ch) >= CMD_INFO[i].minimum_level
-            and char_get_admlevel(ch) >= CMD_INFO[i].minimum_admlevel
+            and ch.admlevel >= CMD_INFO[i].minimum_admlevel
         ):
             break
         i += 1
@@ -131,7 +130,7 @@ def do_disable(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     p = disabled_data()
     p.command = CMD_INFO[i]
     p.disabled_by = char_get_name(ch)  # save name of disabler
-    p.level = char_get_admlevel(ch)  # save level of disabler
+    p.level = ch.admlevel  # save level of disabler
     p.subcmd = CMD_INFO[i].subcmd  # the subcommand if any
     p.next = g.disabled_first
     g.disabled_first = p  # add before the current first element

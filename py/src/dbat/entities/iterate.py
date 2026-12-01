@@ -150,9 +150,8 @@ def char_followers(g: GameWorld, ch: Character) -> Iterator[Character]:
     """The characters following ch; one who has stopped following ch by their turn is passed over."""
 
     def master_id(f: Character) -> int:
-        from dbat.entities.accessors import char_get_master
 
-        m = char_get_master(g, f)
+        m = f.master
         return m.id if m is not None else 0
 
     entries: list[tuple[int, int]] = []

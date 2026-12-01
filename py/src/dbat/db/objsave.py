@@ -59,21 +59,6 @@ from dbat.db.players.object_records import bag_rows, read_object_records, record
 from dbat.db.players.pfile import save_char
 from dbat.dg.dg_lookup import obj_by_id
 from dbat.entities import Character, Object
-from dbat.entities.accessors import (
-    char_get_bank_gold,
-    char_get_equipment,
-    char_get_gold,
-    char_get_inventory,
-    char_get_invis_level,
-    obj_get_contains,
-    obj_get_cost_per_day,
-    obj_get_in_obj,
-    obj_get_short_description,
-    obj_get_type_flag,
-    obj_get_value,
-    obj_get_weight,
-    obj_set_weight,
-)
 from dbat.entities.character_utils import (
     char_get_level,
     char_get_name,
@@ -166,17 +151,17 @@ def Crash_write_safe_file(g: GameWorld, ch: Character, rentcode: int, cost: int,
         rentcode,
         game_now(g),
         cost,
-        char_get_gold(ch),
-        char_get_bank_gold(ch),
+        ch.gold,
+        ch.bank_gold,
         0,
     )
     for j in range(NUM_WEARS):
-        eq = char_get_equipment(ch, j)
+        eq = ch.equipment[j]
         if eq is not None:
             Crash_save(g, eq, out, j + 1)
             Crash_restore_weight(g, eq)
-    Crash_save_list(g, char_get_inventory(ch), out, 0)
-    Crash_restore_weight_list(g, char_get_inventory(ch))
+    Crash_save_list(g, ch.carrying, out, 0)
+    Crash_restore_weight_list(g, ch.carrying)
     return out.commit()
 
 
@@ -237,7 +222,7 @@ def auto_equip(g: GameWorld, ch: Character, obj: Object, location: int) -> None:
             location = LOC_INVENTORY
 
         if location > 0:  # Wearable.
-            if char_get_equipment(ch, j) is None:
+            if ch.equipment[j] is None:
                 # Check the characters's alignment to prevent them from being zapped through the auto-equipping.
                 if invalid_align(ch, obj) or invalid_class(ch, obj):
                     location = LOC_INVENTORY
@@ -317,12 +302,12 @@ def Crash_save(g: GameWorld, obj: Object | None, out: text_writer, location: int
     """Saves obj after what it contains, taking their weight off the containers until Crash_restore_weight()."""
     if obj is None:
         return
-    Crash_save_list(g, obj_get_contains(obj), out, min(0, location) - 1)
+    Crash_save_list(g, obj.contains, out, min(0, location) - 1)
     write_object_record(g, out, obj, location)
-    tmp = obj_get_in_obj(obj)
+    tmp = obj.in_obj
     while tmp is not None:
-        obj_set_weight(tmp, obj_get_weight(tmp) - obj_get_weight(obj))
-        tmp = obj_get_in_obj(tmp)
+        tmp.weight = tmp.weight - obj.weight
+        tmp = tmp.in_obj
 
 
 def Crash_save_list(g: GameWorld, list_: id_list, out: text_writer, location: int) -> None:
@@ -333,10 +318,10 @@ def Crash_save_list(g: GameWorld, list_: id_list, out: text_writer, location: in
 
 def Crash_restore_weight(g: GameWorld, obj: Object | None) -> None:
     if obj is not None:
-        Crash_restore_weight_list(g, obj_get_contains(obj))
-        outer = obj_get_in_obj(obj)
+        Crash_restore_weight_list(g, obj.contains)
+        outer = obj.in_obj
         if outer is not None:
-            obj_set_weight(outer, obj_get_weight(outer) + obj_get_weight(obj))
+            outer.weight = outer.weight + obj.weight
 
 
 def Crash_restore_weight_list(g: GameWorld, list_: id_list) -> None:
@@ -385,7 +370,7 @@ def Crash_load(g: GameWorld, ch: Character) -> int:
         mudlog(
             g,
             LOG_NRM,
-            max(ADMLVL_IMMORT, char_get_invis_level(g, ch)),
+            max(ADMLVL_IMMORT, ch.invis_level),
             True,
             "{} loading backup object file {}.",
             char_get_name(ch),
@@ -403,7 +388,7 @@ def Crash_load(g: GameWorld, ch: Character) -> int:
     mudlog(
         g,
         LOG_NRM,
-        max(ADMLVL_IMMORT, char_get_invis_level(g, ch)),
+        max(ADMLVL_IMMORT, ch.invis_level),
         True,
         "{} entering game with no equipment. Loading backup failed.",
         char_get_name(ch),
@@ -436,7 +421,7 @@ def Crash_load_file(g: GameWorld, ch: Character, file: text_reader) -> int:
     level, message = _RENT_MESSAGES.get(
         orig_rent_code, (LOG_BRF, "WARNING: {} entering game with undefined rent code.")
     )
-    mudlog(g, level, max(ADMLVL_IMMORT, char_get_invis_level(g, ch)), True, message, char_get_name(ch))
+    mudlog(g, level, max(ADMLVL_IMMORT, ch.invis_level), True, message, char_get_name(ch))
 
     if not in_.eof:
         in_.next()
@@ -450,10 +435,10 @@ def Crash_load_file(g: GameWorld, ch: Character, file: text_reader) -> int:
         num_objs += 1
         check_unique_id(g, temp)
         add_unique_id(g, temp)
-        if obj_get_type_flag(temp) == ITEM_DRINKCON:
+        if temp.type_flag == ITEM_DRINKCON:
             name_from_drinkcon(g, temp)
-            if obj_get_value(temp, 1) != 0:
-                name_to_drinkcon(g, temp, obj_get_value(temp, 2))
+            if temp.value[(1)] != 0:
+                name_to_drinkcon(g, temp, temp.value[(2)])
         if obj_get_vnum(g, temp) in (obj_vnum(20099), obj_vnum(20098)) and ExtraFlag.UNBREAKABLE in temp.extra_flags:
             set_flag(temp, ExtraFlag.UNBREAKABLE, False)
         auto_equip(g, ch, temp, locate)
@@ -469,7 +454,7 @@ def Crash_load_file(g: GameWorld, ch: Character, file: text_reader) -> int:
     mudlog(
         g,
         LOG_NRM,
-        max(ADMLVL_IMMORT, char_get_invis_level(g, ch)),
+        max(ADMLVL_IMMORT, ch.invis_level),
         True,
         "{} (level {:d}) has {:d} objects (max {:d}).",
         char_get_name(ch),
@@ -588,9 +573,7 @@ def Crash_listrent(g: GameWorld, ch: Character, name: str) -> None:
         if nr != -1:
             if obj_proto_of(g, obj_vnum(nr)) is not None:
                 obj = nn(read_object(g, obj_vnum(nr)))
-                buf += str_format(
-                    "[{:>5d}] ({:>5d}au) {:<20}\r\n", nr, obj_get_cost_per_day(obj), obj_get_short_description(obj)
-                )
+                buf += str_format("[{:>5d}] ({:>5d}au) {:<20}\r\n", nr, obj.cost_per_day, obj.short_description)
                 extract_obj(g, obj)
             else:
                 buf += str_format("[-----] NONEXISTANT OBJECT #{:d}\r\n", nr)

@@ -20,13 +20,6 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities import Character
-from dbat.entities.accessors import (
-    char_get_bonuses,
-    char_get_equipment,
-    char_get_limb_condition,
-    char_set_death_type,
-    char_set_limb_condition,
-)
 from dbat.entities.character_utils import (
     assign_affect,
     char_get_skill,
@@ -83,7 +76,7 @@ def cleave(s: ki_shot, m: cut_msgs) -> bool:
     if s.dmg > getEffMaxPL(g, vict) // 5 and (vict.race is not Race.MAJIN and vict.race is not Race.BIO):
         ki_act(s, m.kills)
         if m.beheads:
-            char_set_death_type(vict, DTYPE_HEAD)
+            vict.death_type = DTYPE_HEAD
             remove_limb(g, vict, 0)
         slay(s)
     elif s.dmg > getEffMaxPL(g, vict) // 5 and (vict.race is Race.MAJIN or vict.race is Race.BIO):
@@ -97,7 +90,7 @@ def cleave(s: ki_shot, m: cut_msgs) -> bool:
         else:
             ki_act(s, m.kills)
             if m.beheads:
-                char_set_death_type(vict, DTYPE_HEAD)
+                vict.death_type = DTYPE_HEAD
             slay(s)
     else:
         hurt(g, 0, 0, s.ch, vict, None, s.dmg, 1)
@@ -124,13 +117,13 @@ def sever(s: ki_shot, m: sever_msgs, left_limb: int, right_limb: int, odds: int 
         act(g, a.to_room, True, s.ch, None, vict, act_target(act_to.vict if m.told_to_vict else act_to.notvict))
 
     if rand_number(g, 1, 100) >= odds and not char_is_npc(vict) and not has_flag(vict, AffFlag.SANCTUARY):
-        if char_get_limb_condition(vict, left_limb - 1) > 0 and not is_sparring(s.ch) and rand_number(g, 1, 2) == 2:
+        if vict.limb_condition[(left_limb - 1)] > 0 and not is_sparring(s.ch) and rand_number(g, 1, 2) == 2:
             say(m.left)
-            char_set_limb_condition(vict, left_limb - 1, 0)
+            vict.limb_condition[(left_limb - 1)] = 0
             remove_limb(g, vict, left_limb)
-        elif char_get_limb_condition(vict, right_limb - 1) > 0 and not is_sparring(s.ch):
+        elif vict.limb_condition[(right_limb - 1)] > 0 and not is_sparring(s.ch):
             say(m.right)
-            char_set_limb_condition(vict, right_limb - 1, 0)
+            vict.limb_condition[(right_limb - 1)] = 0
             remove_limb(g, vict, right_limb)
 
 
@@ -141,7 +134,7 @@ def cut_tail(s: ki_shot, m: act_msgs) -> None:
 
 
 def twin_slash_weapon(s: ki_shot) -> None:
-    wobj = nn(char_get_equipment(s.ch, WEAR_WIELD1))
+    wobj = nn(s.ch.equipment[WEAR_WIELD1])
     wlvl = 0
     if has_flag(wobj, ExtraFlag.WEAPLVL1):
         wlvl = 1
@@ -216,7 +209,7 @@ def twin_slash_hit(s: ki_shot, where: int, sever_odds: int) -> bool:
     g = s.g
     _sw1 = where
     if _sw1 == 1:
-        if char_get_bonuses(s.ch, BONUS_SOFT):
+        if s.ch.bonuses[BONUS_SOFT]:
             s.dmg = int(s.dmg * calc_critical(g, s.ch, 2))
         hurt(g, 0, 0, s.ch, nn(s.vict), None, s.dmg, 1)
         dam_eq_loc(g, nn(s.vict), 4)
@@ -254,9 +247,9 @@ def zen_strike(s: ki_shot, where: int) -> bool:
 def phoenix_slash_fire(s: ki_shot) -> None:
     if check_ruby(s.g, s.ch) == 1:
         s.dmg = int(s.dmg + s.dmg * 0.2)
-    if char_get_bonuses(nn(s.vict), BONUS_FIREPROOF):
+    if nn(s.vict).bonuses[BONUS_FIREPROOF]:
         s.dmg = int(s.dmg - s.dmg * 0.4)
-    elif char_get_bonuses(nn(s.vict), BONUS_FIREPRONE):
+    elif nn(s.vict).bonuses[BONUS_FIREPRONE]:
         s.dmg = int(s.dmg + s.dmg * 0.4)
     set_flag(nn(s.vict), AffFlag.ASHED, True)
 

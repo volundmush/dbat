@@ -30,21 +30,8 @@ from dbat.consts import (
 from dbat.dg.dg_triggers import load_otrigger
 from dbat.entities import Character, Object
 from dbat.entities.accessors import (
-    char_affects,
-    char_get_aff_abils_intel,
     char_get_conditions,
-    char_get_in_room,
-    char_get_master,
-    char_get_position,
-    char_get_race_level,
-    char_get_speedboost,
     char_set_conditions,
-    char_set_position,
-    char_set_speedboost,
-    obj_get_type_flag,
-    obj_get_value,
-    obj_get_weight,
-    obj_set_value,
 )
 from dbat.entities.affect import affect_from_char, affect_join, affect_remove, affected_by_spell
 from dbat.entities.character_utils import (
@@ -87,7 +74,7 @@ MAX_SPELL_AFFECTS = 5  # change if more needed
 def affect_update(g: GameWorld) -> None:
     """Called from the heartbeat (causes spells to wear off)."""
     for i in each_affected(g):
-        affects = list(char_affects(i))  # only the one at hand is removed, so what follows it stays as listed
+        affects = list(i.affected)  # only the one at hand is removed, so what follows it stays as listed
         for n, af in enumerate(affects):
             next_ = affects[n + 1] if n + 1 < len(affects) else None
             if af.duration >= 1:
@@ -96,8 +83,8 @@ def affect_update(g: GameWorld) -> None:
                 if af.type is not None and (next_ is None or next_.type != af.type or next_.duration > 0):
                     if isinstance(af.type, Spell) and af.type.wear_off_msg:  # (a skill's says nothing)
                         send_to_char(g, i, str_format("{}\r\n", af.type.wear_off_msg))
-                    if char_get_speedboost(i) > 0 and af.type == Spell.HAYASA:
-                        char_set_speedboost(i, 0)
+                    if i.speedboost > 0 and af.type == Spell.HAYASA:
+                        i.speedboost = 0
                 affect_remove(g, i, af)
 
 
@@ -118,7 +105,7 @@ def _new_affects(spellnum: Spell) -> list[affected_type]:
 
 
 def _saved(g: GameWorld, level: int, ch: Character, victim: Character, spellnum: Spell) -> bool:
-    if mag_newsaves(ch, victim, spellnum, level, char_get_aff_abils_intel(ch)):
+    if mag_newsaves(ch, victim, spellnum, level, ch.aff_abils.intel):
         if bool(spellnum.save_flags & MagSave.PARTIAL | MagSave.NONE):
             send_to_char(g, victim, "@g*save*@y You avoid any lasting affects.@n\r\n")
             return True
@@ -279,10 +266,10 @@ def mag_affects(g: GameWorld, level: int, ch: Character | None, victim: Characte
             return
         af[0].duration = 4 + level // 4
         af[0].bitvector = AffFlag.SLEEP
-        if char_get_position(victim) > POS_SLEEPING:
+        if victim.position > POS_SLEEPING:
             send_to_char(g, victim, "You feel very sleepy...  Zzzz......\r\n")
             act(g, "$n goes to sleep.", True, victim, None, None, act_target(act_to.room))
-            char_set_position(victim, POS_SLEEPING)
+            victim.position = POS_SLEEPING
     elif spellnum == Spell.BULL_STRENGTH:
         af[0].location = APPLY_STR
         af[0].duration = level
@@ -336,9 +323,9 @@ def mag_groups(g: GameWorld, level: int, ch: Character | None, spellnum: Spell) 
         return
     if not has_flag(ch, AffFlag.GROUP):
         return
-    k = char_get_master(g, ch) or ch
+    k = ch.master or ch
     for tch in char_followers(g, k):
-        if char_get_in_room(tch) != char_get_in_room(ch):
+        if tch.in_room != ch.in_room:
             continue
         if not has_flag(tch, AffFlag.GROUP):
             continue
@@ -353,7 +340,7 @@ def mag_groups(g: GameWorld, level: int, ch: Character | None, spellnum: Spell) 
 def mag_masses(g: GameWorld, level: int, ch: Character | None, spellnum: Spell) -> None:
     """Mass spells affect every creature in the room except the caster. No spells of this class currently
     implemented."""
-    for tch in room_people(g, char_get_in_room(nn(ch))):
+    for tch in room_people(g, nn(ch).in_room):
         if tch is ch:
             continue
 
@@ -372,7 +359,7 @@ def mag_areas(g: GameWorld, level: int, ch: Character | None, spellnum: Spell) -
     if to_room:
         act(g, to_room, False, ch, None, None, act_target(act_to.room))
 
-    for tch in room_people(g, char_get_in_room(ch)):
+    for tch in room_people(g, ch.in_room):
         # The skips: 1: the caster, 2: immortals, 3: if no pk on this mud, skips over all players, 4: pets (charmed
         # NPCs)
         if tch is ch:
@@ -453,7 +440,7 @@ def mag_alter_objs(g: GameWorld, level: int, ch: Character | None, obj: Object |
         return
 
     if spellnum == Spell.BLESSED:
-        if not has_flag(obj, ExtraFlag.BLESS) and obj_get_weight(obj) <= 5 * level:
+        if not has_flag(obj, ExtraFlag.BLESS) and obj.weight <= 5 * level:
             set_flag(obj, ExtraFlag.BLESS, True)
             to_char = "$p glows briefly."
     elif spellnum == Spell.INVISIBILITY:
@@ -463,20 +450,18 @@ def mag_alter_objs(g: GameWorld, level: int, ch: Character | None, obj: Object |
             set_flag(obj, ExtraFlag.INVISIBLE, True)
             to_char = "$p vanishes."
     elif spellnum == Spell.POISON:
-        if obj_get_type_flag(obj) in (ITEM_DRINKCON, ITEM_FOUNTAIN, ITEM_FOOD) and not obj_get_value(
-            obj, VAL_FOOD_POISON
-        ):
-            obj_set_value(obj, VAL_FOOD_POISON, 1)
+        if obj.type_flag in (ITEM_DRINKCON, ITEM_FOUNTAIN, ITEM_FOOD) and not obj.value[VAL_FOOD_POISON]:
+            obj.value[VAL_FOOD_POISON] = 1
             to_char = "$p steams briefly."
     elif spellnum == Spell.REMOVE_CURSE:
         if has_flag(obj, ExtraFlag.NODROP):
             set_flag(obj, ExtraFlag.NODROP, False)
-            if obj_get_type_flag(obj) == ITEM_WEAPON:
-                obj_set_value(obj, VAL_WEAPON_DAMSIZE, obj_get_value(obj, VAL_WEAPON_DAMSIZE) + 1)
+            if obj.type_flag == ITEM_WEAPON:
+                obj.value[VAL_WEAPON_DAMSIZE] = obj.value[VAL_WEAPON_DAMSIZE] + 1
             to_char = "$p briefly glows blue."
     elif spellnum == Spell.NEUTRALIZE_POISON:
-        if obj_get_type_flag(obj) in (ITEM_DRINKCON, ITEM_FOUNTAIN, ITEM_FOOD) and obj_get_value(obj, VAL_FOOD_POISON):
-            obj_set_value(obj, VAL_FOOD_POISON, 0)
+        if obj.type_flag in (ITEM_DRINKCON, ITEM_FOUNTAIN, ITEM_FOOD) and obj.value[VAL_FOOD_POISON]:
+            obj.value[VAL_FOOD_POISON] = 0
             to_char = "$p steams briefly."
 
     if not to_char:
@@ -537,7 +522,7 @@ def mag_affectsv(g: GameWorld, level: int, ch: Character | None, victim: Charact
         to_vict = "You glow briefly with a silvery light."
         to_room = "$n glows briefly with a silvery light."
     elif spellnum == Spell.DAZE:
-        if char_get_race_level(victim) < 5:
+        if victim.race_level < 5:
             af[0].bitvector = AffFlag.NEXTNOACTION
         accum_duration = False
         to_vict = "You are struck dumb by a flash of bright light!"

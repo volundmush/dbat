@@ -34,7 +34,6 @@ from dbat.consts import (
 from dbat.db.boards import board_discard_message, locate_board, save_board
 from dbat.db.mail import notify_if_playing, store_mail
 from dbat.entities import Character
-from dbat.entities.accessors import char_get_idnum
 from dbat.entities.character_utils import (
     char_get_name,
     char_is_npc,
@@ -237,7 +236,7 @@ def _playing_string_cleanup(g: GameWorld, d: descriptor_data, action: int, slot:
     ch = nn(d.character)
     if has_flag(ch, PlayerFlag.MAILING):
         if action == STRINGADD_SAVE and d.edit_text:
-            store_mail(g, d.mail_to, char_get_idnum(ch), d.edit_text)
+            store_mail(g, d.mail_to, ch.idnum, d.edit_text)
             write_to_output(g, d, "Message sent!\r\n")
             notify_if_playing(g, ch, d.mail_to)
         else:

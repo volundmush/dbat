@@ -77,28 +77,8 @@ from dbat.dg.dg_lookup import char_register
 from dbat.dg.dg_triggers import greet_memory_mtrigger, greet_mtrigger
 from dbat.entities import Character
 from dbat.entities.accessors import (
-    char_get_admlevel,
-    char_get_alias,
-    char_get_bank_gold,
     char_get_conditions,
-    char_get_ddesc,
-    char_get_idnum,
-    char_get_invis_level,
-    char_get_lastint,
-    char_get_lastpl,
-    char_get_load_room,
-    char_get_master,
-    char_get_rewtime,
-    char_get_trp,
-    char_set_alias,
-    char_set_bank_gold,
     char_set_conditions,
-    char_set_invis_level,
-    char_set_lastint,
-    char_set_rewtime,
-    char_set_rp,
-    char_set_time_logon,
-    char_set_trp,
 )
 from dbat.entities.character_utils import (
     add_follower,
@@ -172,7 +152,7 @@ def customCreate(d: descriptor_data) -> None:
 
 
 def start_room(g: GameWorld, ch: Character) -> room_vnum:
-    load_room = char_get_load_room(g, ch)
+    load_room = ch.load_room
     rooms = g.config_info.room_nums
     # If char was saved with NOWHERE, or the room is gone...
     if room_of(g, load_room) is None:
@@ -201,7 +181,7 @@ def place_player(g: GameWorld, d: descriptor_data) -> int:
     read_saved_vars(ch)
     for check in each_char(g):
         if (
-            char_get_master(g, check) is None
+            check.master is None
             and char_is_npc(check)
             and check.master_id == ch.idnum
             and has_flag(check, AffFlag.CHARM)
@@ -285,7 +265,7 @@ def enter_player_game(g: GameWorld, d: descriptor_data) -> int:
     read_aliases(g, ch)
     racial_body_parts(ch)
     if has_flag(ch, PlayerFlag.INVSTART):
-        char_set_invis_level(g, ch, char_get_level(ch))
+        ch.invis_level = char_get_level(ch)
 
     load_result = place_player(g, d)
     if not d.acct.customfile:
@@ -358,21 +338,21 @@ def _parse_name(typed: str) -> str | None:
 def _pay_login_interest(g: GameWorld, ch: Character, reconnecting: bool) -> None:
     """Interest owed since the last payout, for one to three days. Reconnecting pays the bank's own rate; entering from
     the menu pays 2% (at most 7,500 a day), and says so even when that's nothing. (quirk: two rates)"""
-    if g.LASTINTEREST == 0 or char_get_lastint(ch) >= g.LASTINTEREST:
+    if g.LASTINTEREST == 0 or ch.lastint >= g.LASTINTEREST:
         return
-    diff = g.LASTINTEREST - char_get_lastint(ch)
+    diff = g.LASTINTEREST - ch.lastint
     days = max(1, min(3, diff // 86400))
-    char_set_lastint(ch, g.LASTINTEREST)
+    ch.lastint = g.LASTINTEREST
     if reconnecting:
         per_day = char_get_bank_interest(ch)
         if not per_day:
             return
     else:
-        if char_get_bank_gold(ch) <= 0:
+        if ch.bank_gold <= 0:
             return
-        per_day = min(7500, char_get_bank_gold(ch) // 100 * 2)
+        per_day = min(7500, ch.bank_gold // 100 * 2)
     total = per_day * days
-    char_set_bank_gold(ch, char_get_bank_gold(ch) + total)
+    ch.bank_gold = ch.bank_gold + total
     send_to_char(g, ch, "Interest happened while you were away, {:d} times.\r\n@cBank Interest@D: @Y{}@n\r\n", days,
                  add_commas(total))  # fmt: skip
 
@@ -380,13 +360,13 @@ def _pay_login_interest(g: GameWorld, ch: Character, reconnecting: bool) -> None
 def _login_notices(g: GameWorld, d: descriptor_data, reconnecting: bool) -> None:
     """Mail, the boards, the news and interest."""
     ch = nn(d.character)
-    if has_mail(g, char_get_idnum(ch)):
+    if has_mail(g, ch.idnum):
         if reconnecting:
             write_to_output(g, d, "You have mail waiting.\r\n")
         else:
             send_to_char(g, ch, "\r\nYou have mail waiting.\r\n")
     board_login_notices(g, ch)
-    if char_get_lastpl(ch) < g.NEWSUPDATE:
+    if ch.lastpl < g.NEWSUPDATE:
         send_to_char(g, ch, "\r\n@GThe NEWS file has been updated, type 'news {:d}' to see the latest entry or 'news list' to see available entries.@n\r\n",
                      g.LASTNEWS)  # fmt: skip
     _pay_login_interest(g, ch, reconnecting)
@@ -403,11 +383,11 @@ def _close_other_connections(g: GameWorld, d: descriptor_data) -> tuple[Characte
     if any (an immortal's that was switched away from, or one in use), and how."""
     target: Character | None = None
     how = _NONE
-    id_ = char_get_idnum(nn(d.character))
+    id_ = nn(d.character).idnum
     for k in each_desc(g):
         if k is d:
             continue
-        if k.original is not None and char_get_idnum(k.original) == id_:
+        if k.original is not None and k.original.idnum == id_:
             # Original descriptor was switched, booting it and restoring normal body control.
             write_to_output(g, d, "\r\nMultiple login detected -- disconnecting.\r\n")
             k.connected = CON_CLOSE
@@ -418,10 +398,10 @@ def _close_other_connections(g: GameWorld, d: descriptor_data) -> tuple[Characte
                 k.character.desc = None
             k.character = None
             k.original = None
-        elif k.character is not None and char_get_idnum(k.character) == id_ and k.original is not None:
+        elif k.character is not None and k.character.idnum == id_ and k.original is not None:
             # Character taking over their own body, while an immortal was switched to it.
             acmd("do_return")(g, k.character, "", 0, 0)
-        elif k.character is not None and char_get_idnum(k.character) == id_:
+        elif k.character is not None and k.character.idnum == id_:
             # Character taking over their own body.
             if target is None and k.connected == CON_PLAYING:
                 write_to_output(g, k, "\r\nThis body has been usurped!\r\n")
@@ -443,7 +423,7 @@ def _sweep_linkless_bodies(g: GameWorld, id_: int, target: Character | None, how
     """Of the character's bodies left with no connection, keeps the first as the target if there's none yet, and
     extracts the rest (theoretically there are none)."""
     for ch in each_char(g):
-        if char_is_npc(ch) or char_get_idnum(ch) != id_ or ch.desc is not None or ch is target:
+        if char_is_npc(ch) or ch.idnum != id_ or ch.desc is not None or ch is target:
             continue
         if target is None:
             target = ch
@@ -461,11 +441,11 @@ def _reconnected(g: GameWorld, d: descriptor_data) -> None:
     ch = nn(d.character)
     write_to_output(g, d, "Reconnecting.\r\n")
     _pay_player_count_rewards(g, _update_player_count(g))
-    char_set_time_logon(ch, game_now(g))
+    ch.time.logon = game_now(g)
     act(g, "$n has reconnected.", True, ch, None, None, act_target(act_to.room))
-    mudlog(g, LOG_NRM, max(ADMLVL_NONE, char_get_invis_level(g, ch)), True, "{} [{}] has reconnected.",
+    mudlog(g, LOG_NRM, max(ADMLVL_NONE, ch.invis_level), True, "{} [{}] has reconnected.",
            char_get_name(ch), d.host)  # fmt: skip
-    char_set_rp(ch, d.acct.rpp)
+    ch.rp = d.acct.rpp
     _login_notices(g, d, True)
 
 
@@ -474,15 +454,15 @@ def _usurped(g: GameWorld, d: descriptor_data) -> None:
     write_to_output(g, d, "You take over your own body, already in use!\r\n")
     act(g, "$n suddenly keels over in pain, surrounded by a white aura...\r\n$n's body has been taken over by a new spirit!",
         True, ch, None, None, act_target(act_to.room))  # fmt: skip
-    char_set_rp(ch, d.acct.rpp)
-    mudlog(g, LOG_NRM, max(ADMLVL_IMMORT, char_get_invis_level(g, ch)), True,
+    ch.rp = d.acct.rpp
+    mudlog(g, LOG_NRM, max(ADMLVL_IMMORT, ch.invis_level), True,
            "{} has re-logged in ... disconnecting old socket.", char_get_name(ch))  # fmt: skip
 
 
 def _unswitched(g: GameWorld, d: descriptor_data) -> None:
     ch = nn(d.character)
     write_to_output(g, d, "Reconnecting to unswitched char.")
-    mudlog(g, LOG_NRM, max(ADMLVL_IMMORT, char_get_invis_level(g, ch)), True, "{} [{}] has reconnected.",
+    mudlog(g, LOG_NRM, max(ADMLVL_IMMORT, ch.invis_level), True, "{} [{}] has reconnected.",
            char_get_name(ch), d.host)  # fmt: skip
 
 
@@ -490,7 +470,7 @@ def _perform_dupe_check(g: GameWorld, d: descriptor_data) -> bool:
     """Disconnects anyone else in the character d has logged in as. If its body is in the game, d takes it over and is
     playing: True. Otherwise False, and logging in goes on."""
     target, how = _close_other_connections(g, d)
-    target, how = _sweep_linkless_bodies(g, char_get_idnum(nn(d.character)), target, how)
+    target, how = _sweep_linkless_bodies(g, nn(d.character).idnum, target, how)
     if target is None:
         return False
     free_char(g, nn(d.character))  # get rid of the old char
@@ -531,13 +511,13 @@ def _payout(g: GameWorld, num: int) -> None:
     rpp = min(num, 2) + 1
     for k in each_desc(g):
         ch = k.character
-        if desc_is_playing(k) and ch is not None and char_get_admlevel(ch) <= 0 and char_get_rewtime(ch) < g.LASTPAYOUT:
+        if desc_is_playing(k) and ch is not None and ch.admlevel <= 0 and ch.rewtime < g.LASTPAYOUT:
             k.acct.rpp += rpp
-            char_set_rp(ch, k.acct.rpp)
-            char_set_trp(ch, char_get_trp(ch) + rpp)
+            ch.rp = k.acct.rpp
+            ch.trp = ch.trp + rpp
             save_account(k)
             send_to_char(g, ch, _PAYOUT_WHY[rpp - 1])
-            char_set_rewtime(ch, g.LASTPAYOUT)
+            ch.rewtime = g.LASTPAYOUT
 
 
 def _acceptable_name(g: GameWorld, typed: str) -> str | None:
@@ -579,9 +559,9 @@ def _start_new_character(g: GameWorld, d: descriptor_data, name: str) -> None:
         write_to_output(g, d, "Invalid name, please try another.\r\nName: ")
         return
     ch = nn(d.character)
-    char_set_alias(ch, CAP(name))
-    char_set_rp(ch, d.acct.rpp)
-    d.acct.slots[d.writenew - 1] = char_get_alias(ch)
+    ch.name = CAP(name)
+    ch.rp = d.acct.rpp
+    d.acct.slots[d.writenew - 1] = ch.name
     save_account(d)
     d.chargen = chargen_draft()
     enter_state(g, d, CON_QRACE)
@@ -601,10 +581,10 @@ def _remake_deleted_character(g: GameWorld, d: descriptor_data, name: str) -> No
         write_to_output(g, d, "@YInvalid name@n, please try @Canother.@n\r\nName: ")
         return
     ch = _new_character(g, d)
-    char_set_alias(ch, CAP(name))
+    ch.name = CAP(name)
     # no place in the player index: the old one's emptied, and finishing creation makes a new one
     set_flag(ch, PrefFlag.COLOR, True)
-    char_set_rp(ch, d.acct.rpp)
+    ch.rp = d.acct.rpp
     d.chargen = chargen_draft()
     enter_state(g, d, CON_QRACE)
 
@@ -636,7 +616,7 @@ def _log_in_character(g: GameWorld, d: descriptor_data) -> None:
         return
     d.idle_tics = 0
     write_to_output(g, d, str_format("\r\n{}\r\n{}", g.motd, g.config_info.operation.MENU))
-    char_set_rp(ch, d.acct.rpp)
+    ch.rp = d.acct.rpp
     d.connected = CON_MENU
 
 
@@ -695,7 +675,7 @@ def _state_name_cnfrm(g: GameWorld, d: descriptor_data, arg: str) -> None:
         d.connected = CON_NEWPASSWD
     elif _first_char(arg) in ("n", "N"):
         write_to_output(g, d, "Okay, what IS it, then? ")
-        char_set_alias(ch, "")
+        ch.name = ""
         d.connected = CON_GET_NAME
     else:
         write_to_output(g, d, "Please type Yes or No: ")
@@ -970,9 +950,9 @@ def _settle_entered_player(g: GameWorld, ch: Character) -> None:
     Void if it's gone), else room 300; otherwise they look around where they are."""
     here = ch.in_room
     low = here is None or here <= room_vnum(1)  # (none counts as below everything, as an empty optional does)
-    if low and char_get_load_room(g, ch) is not None:
+    if low and ch.load_room is not None:
         char_from_room(g, ch)
-        char_to_room(g, ch, _room_or_void(g, char_get_load_room(g, ch)))
+        char_to_room(g, ch, _room_or_void(g, ch.load_room))
     elif low:
         char_from_room(g, ch)
         char_to_room(g, ch, _room_or_void(g, room_vnum(300)))
@@ -991,7 +971,7 @@ def _enter_game(g: GameWorld, d: descriptor_data) -> None:
     act(g, "$n has entered the game.", True, ch, None, None, act_target(act_to.room))
 
     oldcount = _update_player_count(g)
-    char_set_time_logon(ch, game_now(g))
+    ch.time.logon = game_now(g)
     greet_mtrigger(g, ch, -1)
     greet_memory_mtrigger(g, ch)
     d.connected = CON_PLAYING
@@ -1030,8 +1010,8 @@ def _state_menu(g: GameWorld, d: descriptor_data, arg: str) -> None:
     elif c == "1":
         _enter_game(g, d)
     elif c == "2":
-        if char_get_ddesc(ch):
-            write_to_output(g, d, str_format("Current description:\r\n{}", char_get_ddesc(ch)))
+        if ch.description:
+            write_to_output(g, d, str_format("Current description:\r\n{}", ch.description))
         write_to_output(g, d, "Enter the new text you'd like others to see when they look at you.\r\n")
         send_editor_help(g, d)
         string_edit_begin(d, text_slot(ch, "description"), EXDSCR_LENGTH)
@@ -1095,7 +1075,7 @@ def _state_delcnf2(g: GameWorld, d: descriptor_data, arg: str) -> None:
             write_to_output(g, d, "You try to kill yourself, but the ice stops you.\r\nCharacter not deleted.\r\n\r\n")
             d.connected = CON_CLOSE
             return
-        if char_get_admlevel(ch) < ADMLVL_GRGOD:
+        if ch.admlevel < ADMLVL_GRGOD:
             set_flag(ch, PlayerFlag.DELETED, True)
         save_char(g, ch)
         Crash_delete_file(char_get_name(ch))

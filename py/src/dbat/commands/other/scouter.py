@@ -35,34 +35,7 @@ from dbat.consts import (
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character, Object
 from dbat.entities.accessors import (
-    char_get_admlevel,
-    char_get_aff_abils_cha,
-    char_get_aff_abils_con,
-    char_get_aff_abils_dex,
-    char_get_aff_abils_intel,
-    char_get_aff_abils_str,
-    char_get_aff_abils_wis,
-    char_get_alignment,
-    char_get_bank_gold,
-    char_get_bonuses,
-    char_get_charge,
-    char_get_equipment,
-    char_get_gold,
-    char_get_id,
-    char_get_in_room,
-    char_get_limb_condition,
-    char_get_listenroom,
-    char_get_mindlink,
-    char_get_mobcharge,
-    char_get_position,
-    char_get_voice,
-    char_set_eavesdir,
     char_set_linker,
-    char_set_listenroom,
-    char_set_mindlink,
-    exit_keyword,
-    obj_get_scoutfreq,
-    obj_set_scoutfreq,
 )
 from dbat.entities.character_utils import (
     char_get_exit,
@@ -132,17 +105,18 @@ def _telepathy_far(g: GameWorld, ch: Character, target: str) -> None:
         refusal = _SENSELESS
     elif char_is_npc(vict):
         refusal = _MINDLESS
-    elif char_get_admlevel(vict) > char_get_admlevel(ch):
+    elif vict.admlevel > ch.admlevel:
         refusal = "Their mental power oustrips your's by unfathomable measurements!\r\n"
     elif has_flag(ch, AffFlag.SHOCKED):
         refusal = "Your mind has been shocked by telepathic feedback! You are not able to use telepathy right now.\r\n"
     elif vict.race is Race.ANDROID:
         refusal = _ARTIFICIAL
-    elif char_get_skill(vict, Skill.TELEPATHY) + char_get_aff_abils_intel(vict) > char_get_skill(
-        ch, Skill.TELEPATHY
-    ) + char_get_aff_abils_intel(ch):
+    elif (
+        char_get_skill(vict, Skill.TELEPATHY) + vict.aff_abils.intel
+        > char_get_skill(ch, Skill.TELEPATHY) + ch.aff_abils.intel
+    ):
         refusal = "They throw off your attempt with their own telepathic abilities!\r\n"
-    elif char_get_in_room(ch) == char_get_in_room(vict):
+    elif ch.in_room == vict.in_room:
         refusal = "They are in the same room as you!\r\n"
     elif has_flag(vict, AffFlag.BLIND):
         refusal = "They are blind!\r\n"
@@ -151,9 +125,9 @@ def _telepathy_far(g: GameWorld, ch: Character, target: str) -> None:
     if refusal:
         send_to_char(g, ch, refusal)
         return
-    look_at_room(g, char_get_in_room(vict), ch, 0)
+    look_at_room(g, vict.in_room, ch, 0)
     send_to_char(g, ch, "You see all this through their eyes!\r\n")
-    if char_get_aff_abils_intel(vict) > char_get_aff_abils_intel(ch):
+    if vict.aff_abils.intel > ch.aff_abils.intel:
         send_to_char(g, ch, "You feel like someone was using your mind for something...\r\n")
     _telepathy_cost(g, ch)
 
@@ -162,7 +136,7 @@ def _telepathy_link(g: GameWorld, ch: Character, target: str) -> None:
     """telepathy link: breaking the link ch has, or making one with vict"""
     if char_is_npc(ch):
         return
-    linked = char_get_mindlink(g, ch)
+    linked = ch.mindlink
     if linked is not None:
         act_triple(
             g,
@@ -176,8 +150,8 @@ def _telepathy_link(g: GameWorld, ch: Character, target: str) -> None:
             None,
             linked,
         )
-        char_set_mindlink(linked, None)
-        char_set_mindlink(ch, None)
+        linked.mindlink = None
+        ch.mindlink = None
         char_set_linker(ch, False)
         return
     vict = find_char(g, ch, search_target(target), FindFlag.CHAR_WORLD, "Link with the mind of who?\r\n")
@@ -192,12 +166,12 @@ def _telepathy_link(g: GameWorld, ch: Character, target: str) -> None:
         refusal = _ARTIFICIAL
     elif char_get_skill(vict, Skill.TELEPATHY):
         refusal = "Kinda pointless when you are both telepathic huh?\r\n"
-    elif char_get_mindlink(g, vict) is not None:
+    elif vict.mindlink is not None:
         refusal = "Someone else is already telepathically linked with them.\r\n"
     if refusal:
         send_to_char(g, ch, refusal)
         return
-    if char_get_skill(ch, Skill.TELEPATHY) < axion_dice(g, int(char_get_aff_abils_intel(vict) * 0.1)):
+    if char_get_skill(ch, Skill.TELEPATHY) < axion_dice(g, int(vict.aff_abils.intel * 0.1)):
         act(
             g,
             "@R$n@r tried to link $s mind with yours, but you manage to force a break in the link!@n",
@@ -230,8 +204,8 @@ def _telepathy_link(g: GameWorld, ch: Character, target: str) -> None:
         vict,
     )
     send_to_char(g, vict, "@wIf this is undesirable, Try: meditate break@n\r\n")
-    char_set_mindlink(vict, ch)
-    char_set_mindlink(ch, vict)
+    vict.mindlink = ch
+    ch.mindlink = vict
     char_set_linker(ch, True)
 
 
@@ -292,22 +266,22 @@ def _telepathy_read(g: GameWorld, ch: Character, target: str) -> None:
     send_to_char(g, ch, "@GName      @D: @W{}@n\r\n", char_get_name(vict))
     send_to_char(g, ch, "@GRace      @D: @W{}@n\r\n", char_true_race_name(vict))
     send_to_char(g, ch, "@GSensei    @D: @W{}@n\r\n", char_sensei_name(vict))
-    send_to_char(g, ch, "@GStr       @D: @W{:d}@n\r\n", char_get_aff_abils_str(vict))
-    send_to_char(g, ch, "@GCon       @D: @W{:d}@n\r\n", char_get_aff_abils_con(vict))
-    send_to_char(g, ch, "@GInt       @D: @W{:d}@n\r\n", char_get_aff_abils_intel(vict))
-    send_to_char(g, ch, "@GWis       @D: @W{:d}@n\r\n", char_get_aff_abils_wis(vict))
-    send_to_char(g, ch, "@GSpd       @D: @W{:d}@n\r\n", char_get_aff_abils_cha(vict))
-    send_to_char(g, ch, "@GAgi       @D: @W{:d}@n\r\n", char_get_aff_abils_dex(vict))
-    send_to_char(g, ch, "@GZenni     @D: @W{}@n\r\n", add_commas(char_get_gold(vict)))
-    send_to_char(g, ch, "@GBank Zenni@D: @W{}@n\r\n", add_commas(char_get_bank_gold(vict)))
-    alignment = char_get_alignment(vict)
+    send_to_char(g, ch, "@GStr       @D: @W{:d}@n\r\n", vict.aff_abils.str)
+    send_to_char(g, ch, "@GCon       @D: @W{:d}@n\r\n", vict.aff_abils.con)
+    send_to_char(g, ch, "@GInt       @D: @W{:d}@n\r\n", vict.aff_abils.intel)
+    send_to_char(g, ch, "@GWis       @D: @W{:d}@n\r\n", vict.aff_abils.wis)
+    send_to_char(g, ch, "@GSpd       @D: @W{:d}@n\r\n", vict.aff_abils.cha)
+    send_to_char(g, ch, "@GAgi       @D: @W{:d}@n\r\n", vict.aff_abils.dex)
+    send_to_char(g, ch, "@GZenni     @D: @W{}@n\r\n", add_commas(vict.gold))
+    send_to_char(g, ch, "@GBank Zenni@D: @W{}@n\r\n", add_commas(vict.bank_gold))
+    alignment = vict.alignment
     send_to_char(g, ch, "@GAlignment @D: @w{}@n\r\n", next(word for above, word in _ALIGNMENTS if alignment > above))
     improve_skill(g, ch, Skill.TELEPATHY, 0)
 
 
 def _telepathy_send(g: GameWorld, ch: Character, target: str, message: str, argument: str) -> None:
     """telepathy (target) (message), or to whoever ch is linked with, all of what they typed"""
-    vict = char_get_mindlink(g, ch)
+    vict = ch.mindlink
     if vict is None:
         found = find_char(g, ch, search_target(target), FindFlag.CHAR_WORLD, "Send your thoughts to who?\r\n")
         if reject(found, g, ch):
@@ -327,8 +301,8 @@ def _telepathy_send(g: GameWorld, ch: Character, target: str, message: str, argu
         g,
         str_format(
             "@GTELEPATHY: @C{}@G telepaths @c{}, @W'@w{}@W'@n",
-            char_get_name(ch) if char_get_admlevel(ch) > 0 else char_get_user(ch),
-            char_get_name(vict) if char_get_admlevel(vict) > 0 else char_get_user(vict),
+            char_get_name(ch) if ch.admlevel > 0 else char_get_user(ch),
+            char_get_name(vict) if vict.admlevel > 0 else char_get_user(vict),
             message,
         ),
     )
@@ -369,10 +343,10 @@ def do_telepathy(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
 def do_eavesdrop(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     buf, _ = take_arg(argument)
 
-    if opt_gt(char_get_listenroom(ch), room_vnum(0)):
+    if opt_gt(ch.listenroom, room_vnum(0)):
         send_to_char(g, ch, "You stop eavesdropping.\r\n")
-        char_set_listenroom(ch, room_vnum(0))
-        char_set_eavesdir(ch, -1)
+        ch.listenroom = room_vnum(0)
+        ch.eavesdir = -1
         return
     if not buf:
         send_to_char(g, ch, "In which direction would you like to eavesdrop?\r\n")
@@ -386,27 +360,27 @@ def do_eavesdrop(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
     ex = char_get_exit(g, ch, dir_)
     if ex is None:
         send_to_char(g, ch, "There is not a room there...\r\n")
-    elif ExitFlag.CLOSED in ex.exit_info and exit_keyword(ex):
-        send_to_char(g, ch, "The {} is closed.\r\n", fname(exit_keyword(ex)))
+    elif ExitFlag.CLOSED in ex.exit_info and ex.keyword:
+        send_to_char(g, ch, "The {} is closed.\r\n", fname(ex.keyword))
     else:
-        char_set_listenroom(ch, ex.to_room)
-        char_set_eavesdir(ch, dir_)
+        ch.listenroom = ex.to_room
+        ch.eavesdir = dir_
         send_to_char(g, ch, "Okay.\r\n")
 
 
 def check_eq(g: GameWorld, ch: Character) -> None:
     """Takes off the first thing ch can no longer wear: broken, or held by an arm they've lost"""
     for i in range(NUM_WEARS):
-        obj = char_get_equipment(ch, i)
+        obj = ch.equipment[i]
         if obj is None:
             continue
         if has_flag(obj, ExtraFlag.BROKEN):
             to_char = "@W$p@W falls apart and you remove it.@n"
             to_room = "@W$p@W falls apart and @C$n@W remove it.@n"
-        elif obj is char_get_equipment(ch, WEAR_WIELD1) and char_get_limb_condition(ch, 0) <= 0:
+        elif obj is ch.equipment[WEAR_WIELD1] and ch.limb_condition[(0)] <= 0:
             to_char = "@WWithout your right arm you let go of @c$p@W!@n"
             to_room = "@C$n@W lets go of @c$p@W!@n"
-        elif obj is char_get_equipment(ch, WEAR_WIELD2) and char_get_limb_condition(ch, 1) <= 0:
+        elif obj is ch.equipment[WEAR_WIELD2] and ch.limb_condition[(1)] <= 0:
             to_char = "@WWithout your left arm you let go of @c$p@W!@n"
             to_room = "@C$n@W lets go of @c$p@W!@n"
         else:
@@ -427,7 +401,7 @@ def _in_pocket_dimension(room: room_vnum | None) -> bool:
 
 def _snet_blocked(g: GameWorld, ch: Character) -> str:
     """Where a scouter's message can't come from"""
-    room = char_get_in_room(ch)
+    room = ch.in_room
     if has_flag(room_of(g, room), RoomFlag.HBTC):
         return "This is a different dimension!\r\n"
     if char_in_arena(g, ch):
@@ -444,7 +418,7 @@ def _snet_blocked(g: GameWorld, ch: Character) -> str:
 def _snet_reaches(g: GameWorld, ch: Character, d: descriptor_data) -> bool:
     """Whether a mortal with a scouter is where ch's message can reach them"""
     assert d.character is not None
-    from_, there = char_get_in_room(ch), char_get_in_room(d.character)
+    from_, there = ch.in_room, d.character.in_room
     if d.connected != CON_PLAYING or there == from_:
         return False
     if has_flag(room_of(g, there), RoomFlag.HBTC) or has_flag(room_of(g, there), RoomFlag.PAST):
@@ -454,7 +428,7 @@ def _snet_reaches(g: GameWorld, ch: Character, d: descriptor_data) -> bool:
         room_of(g, there), RoomFlag.AL
     ) != has_flag(room_of(g, from_), RoomFlag.AL):
         return False
-    if char_get_position(d.character) == POS_SLEEPING:
+    if d.character.position == POS_SLEEPING:
         return False
     return not _in_pocket_dimension(there)
 
@@ -471,7 +445,7 @@ def do_snet(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
     if blocked:
         send_to_char(g, ch, blocked)
         return
-    obj = char_get_equipment(ch, WEAR_EYE)
+    obj = ch.equipment[WEAR_EYE]
     if obj is None:
         send_to_char(g, ch, "You do not have a scouter on.\r\n")
         return
@@ -487,11 +461,11 @@ def do_snet(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
             send_to_char(g, ch, "Call what personal scouter number?\r\n")
             return
     if str_eq_nocase(arg, "check"):
-        send_to_char(g, ch, "Your personal scouter number is: {:d}\r\n", char_get_id(ch))
+        send_to_char(g, ch, "Your personal scouter number is: {:d}\r\n", ch.id)
         return
     channel = parse_int(arg) if call <= -1 else 0
     if channel > 0:
-        obj_set_scoutfreq(obj, min(channel, 999))
+        obj.scoutfreq = min(channel, 999)
         act(g, "@wYou push some buttons on $p@w and change its channel.", True, ch, obj, None, act_target(act_to.actor))
         act(
             g,
@@ -503,16 +477,16 @@ def do_snet(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
             act_target(act_to.room),
         )
         return
-    if char_get_bonuses(ch, BONUS_MUTE) > 0:
+    if ch.bonuses[BONUS_MUTE] > 0:
         send_to_char(g, ch, "You are unable to speak though.\r\n")
         return
-    if obj_get_scoutfreq(obj) == 0:
-        obj_set_scoutfreq(obj, 1)
+    if obj.scoutfreq == 0:
+        obj.scoutfreq = 1
 
     # said on the scouter's frequency, broadcast to all of them ("*"), or a call to one scouter by its number
     kind = _CALL if call > -1 else _BROADCAST if str_eq_nocase(arg, "*") else _BAND
-    freq = obj_get_scoutfreq(obj)
-    voice = char_get_voice(ch) or "A generic voice"
+    freq = obj.scoutfreq
+    voice = ch.voice or "A generic voice"
 
     def said() -> str:
         """quirk: CAP() capitalises arg itself, so on a band ch's own echo below is capitalised only if someone heard
@@ -533,7 +507,7 @@ def do_snet(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
         if who is None or who is ch:
             continue
         # It will always be heard and logged for admin.
-        if char_get_admlevel(who) > 0:
+        if who.admlevel > 0:
             tag = (
                 band
                 if kind == _BAND
@@ -547,17 +521,17 @@ def do_snet(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
             continue
         if not _snet_reaches(g, ch, d):
             continue
-        theirs = char_get_equipment(who, WEAR_EYE)
+        theirs = who.equipment[WEAR_EYE]
         if theirs is None:
             continue
-        if obj_get_scoutfreq(theirs) == 0:
-            obj_set_scoutfreq(theirs, 1)
-        if kind == _BAND and obj_get_scoutfreq(theirs) == freq:
+        if theirs.scoutfreq == 0:
+            theirs.scoutfreq = 1
+        if kind == _BAND and theirs.scoutfreq == freq:
             tag = band
         elif kind == _BROADCAST:
             tag = broadcast
-        elif kind == _CALL and char_get_id(who) == call:
-            tag = str_format("@D[@R#@W{:d} @Ycalling YOU@D]", char_get_id(ch))
+        elif kind == _CALL and who.id == call:
+            tag = str_format("@D[@R#@W{:d} @Ycalling YOU@D]", ch.id)
             reached = True
         else:
             continue
@@ -596,9 +570,7 @@ def do_snet(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
     if kind == _CALL:
         if not reached:
             send_to_char(g, ch, "@mThe transmission didn't reach them.@n\r\n")
-    elif has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.RHELL) or has_flag(
-        room_of(g, char_get_in_room(ch)), RoomFlag.AL
-    ):
+    elif has_flag(room_of(g, ch.in_room), RoomFlag.RHELL) or has_flag(room_of(g, ch.in_room), RoomFlag.AL):
         send_to_char(g, ch, "@mThe transmission only reaches those who are in the afterlife.@n\r\n")
 
 
@@ -667,7 +639,7 @@ def _scouter_scan(g: GameWorld, ch: Character, obj: Object) -> None:
         ):
             continue
         pathway = ""
-        dir_ = find_first_step(g, char_get_in_room(ch), char_get_in_room(who))
+        dir_ = find_first_step(g, ch.in_room, who.in_room)
         if dir_ == BFS_ERROR:
             pathway = "@rERROR"
         elif dir_ == BFS_ALREADY_THERE:
@@ -707,7 +679,7 @@ def do_scouter(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     if not char_has_arms(g, ch):
         send_to_char(g, ch, "You have no available arms!\r\n")
         return
-    obj = char_get_equipment(ch, WEAR_EYE)
+    obj = ch.equipment[WEAR_EYE]
     if obj is None:
         send_to_char(g, ch, "You do not even have a scouter!")
         return
@@ -746,13 +718,13 @@ def do_scouter(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     _reading_top(g, ch)
     _reading_line(g, ch, _READING_PL, add_commas(getCurPL(g, vict)))
     if not char_is_npc(vict):
-        _reading_line(g, ch, _READING_KI, add_commas(char_get_charge(vict)))
+        _reading_line(g, ch, _READING_KI, add_commas(vict.charge))
     else:
         _reading_line(
             g,
             ch,
             _READING_KI,
-            add_commas(char_get_mobcharge(vict) * rand_number(g, char_get_level(ch) * 50, char_get_level(ch) * 200)),
+            add_commas(vict.mobcharge * rand_number(g, char_get_level(ch) * 50, char_get_level(ch) * 200)),
         )
     tiredness = next((word for below, word in _STAMINAS if percent < below), "Energetic")
     _reading_line(g, ch, _READING_ST, tiredness)

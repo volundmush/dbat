@@ -29,7 +29,6 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities import Character
-from dbat.entities.accessors import char_get_admlevel, char_get_desc, char_get_in_room, char_set_lastpl, char_set_wait
 from dbat.entities.character_utils import (
     char_can_see,
     char_get_name,
@@ -184,7 +183,7 @@ def _named_in(g: GameWorld, ch: Character, text: str) -> tuple[Character | None,
     """The first other person in the room the text names as "*Name" (or by the name ch knows them by), and that name
     (capitalised: CAP() changes it in place)"""
     name = ""
-    for vict in room_people(g, char_get_in_room(ch)):
+    for vict in room_people(g, ch.in_room):
         if vict is ch:
             continue
         name = CAP(str_format("*{}", char_get_name(vict)))
@@ -249,8 +248,8 @@ def do_news(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
             send_to_char(g, ch, "That news entry does not exist.\r\n")
             return
         send_to_char(g, ch, "{}\r\n", buf)
-        char_set_lastpl(ch, game_now(g))
-        char_set_wait(ch, PULSE_1SEC)
+        ch.lastpl = game_now(g)
+        ch.wait = PULSE_1SEC
         return
     if not str_eq_nocase(arg, "list"):
         send_to_char(g, ch, _NEWS_SYNTAX)
@@ -259,15 +258,15 @@ def do_news(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
     if entries <= 0:
         send_to_char(g, ch, "The news file is empty right now.\r\n")
         return
-    char_set_lastpl(ch, game_now(g))
-    char_set_wait(ch, PULSE_1SEC)
+    ch.lastpl = game_now(g)
+    ch.wait = PULSE_1SEC
     send_to_char(g, ch, buf)
 
 
 @ported("do_newsedit")
 def do_newsedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Write the news entry"""
-    if char_get_admlevel(ch) < 1 or char_is_npc(ch):
+    if ch.admlevel < 1 or char_is_npc(ch):
         return
 
     if not argument:
@@ -298,7 +297,7 @@ def do_newsedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
     send_to_char(g, ch, "between paragraphs you will need to enter a single space and\n")
     send_to_char(g, ch, "not just push enter. Happy editing!@n\n")
     send_to_char(g, ch, "@D---------------------------------------------------------@n\n")
-    d = nn(char_get_desc(ch))
+    d = nn(ch.desc)
     send_editor_help(g, d)
     d.newsbuf = skip_spaces(argument)
     g.TOP_OF_NEWS = lookup
@@ -435,7 +434,7 @@ def do_wiznet(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
             number, after = take_word(after)
             msg = skip_spaces(after)
             level = max(parse_int(number), ADMLVL_IMMORT)
-            if level > char_get_admlevel(ch):
+            if level > ch.admlevel:
                 send_to_char(g, ch, "You can't wizline above your own level.\r\n")
                 return
         elif emote:
@@ -446,7 +445,7 @@ def do_wiznet(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
             if (
                 d.connected != CON_PLAYING
                 or d.character is None
-                or char_get_admlevel(d.character) < ADMLVL_IMMORT
+                or d.character.admlevel < ADMLVL_IMMORT
                 or not char_can_see(g, ch, d.character)
             ):
                 continue
@@ -471,9 +470,9 @@ def do_wiznet(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 
     for d in each_desc(g):
         who = d.character
-        if (not desc_is_playing(d) or who is None or char_get_admlevel(who) < level or has_flag(who, PrefFlag.NOWIZ)
+        if (not desc_is_playing(d) or who is None or who.admlevel < level or has_flag(who, PrefFlag.NOWIZ)
                 or has_flag(who, PlayerFlag.MAILING)  # quirk: reads MAILING (WRITING | MAILING, 4 | 5), meant WRITING or MAILING
-                or (d is char_get_desc(ch) and has_flag(who, PrefFlag.NOREPEAT))):  # fmt: skip
+                or (d is ch.desc and has_flag(who, PrefFlag.NOREPEAT))):  # fmt: skip
             continue
         line = seen if char_can_see(g, who, ch) else unseen
         send_to_char(g, who, line)

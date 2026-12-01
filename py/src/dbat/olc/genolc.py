@@ -108,7 +108,6 @@ def npc_msg_format_problem(msg: str, allow_int: bool) -> str | None:
 
 def can_edit_zone(g: GameWorld, ch: Character, rnum: Zone | None) -> bool:
     """(oasis.cpp) Whether ch may edit the zone: a high enough admin, one of its builders, or its assigned builder."""
-    from dbat.entities.accessors import char_get_olc_zone
     from dbat.entities.character_utils import char_get_name, char_is_npc
     from dbat.systems.search import is_name
 
@@ -121,7 +120,7 @@ def can_edit_zone(g: GameWorld, ch: Character, rnum: Zone | None) -> bool:
     # always access if a player helped build the zone in the first place
     if is_name(char_get_name(ch), rnum.builders):
         return True
-    zone = char_get_olc_zone(g, ch)
+    zone = ch.olc_zone
     # no access if you haven't been assigned a zone
     if zone is None:
         return False

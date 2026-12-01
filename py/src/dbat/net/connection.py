@@ -32,7 +32,6 @@ from dbat.consts import (
 from dbat.db.etc.bans import isbanned
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character
-from dbat.entities.accessors import char_get_invis_level
 from dbat.entities.character_utils import char_get_name, char_is_npc
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.extract import free_char
@@ -235,7 +234,7 @@ def close_socket(g: GameWorld, d: descriptor_data) -> None:
             # We are guaranteed to have a person.
             act(g, "$n has lost $s link.", True, link_challenged, None, None, act_target(act_to.room))
             save_char(g, link_challenged)
-            mudlog(g, LOG_NRM, max(ADMLVL_IMMORT, char_get_invis_level(g, link_challenged)), True, "Closing link to: {}.",
+            mudlog(g, LOG_NRM, max(ADMLVL_IMMORT, link_challenged.invis_level), True, "Closing link to: {}.",
                    char_get_name(link_challenged))  # fmt: skip
         else:
             free_char(g, d.character)

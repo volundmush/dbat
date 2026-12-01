@@ -19,7 +19,6 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities import Character
-from dbat.entities.accessors import char_get_in_room, char_get_master
 from dbat.entities.character_utils import (
     char_get_skill,
     char_get_skills_base,
@@ -477,11 +476,7 @@ def kakusanha_worth(g: GameWorld, ch: Character, vict: Character) -> bool:
     if (
         has_flag(vict, AffFlag.GROUP)
         and not char_is_npc(vict)
-        and (
-            char_get_master(g, vict) == ch
-            or char_get_master(g, ch) == vict
-            or char_get_master(g, vict) == char_get_master(g, ch)
-        )
+        and (vict.master == ch or ch.master == vict or vict.master == ch.master)
     ):
         return False
     return area_fair_game(g, ch, vict)
@@ -499,7 +494,7 @@ def kakusanha_damage(s: area_shot) -> None:
 
 
 def kakusanha_impacts(s: area_shot) -> None:
-    here = char_get_in_room(s.ch)
+    here = s.ch.in_room
     missed = 5 - s.count
     if s.count >= 5 or has_flag(room_of(s.g, here), RoomFlag.SPACE):
         return

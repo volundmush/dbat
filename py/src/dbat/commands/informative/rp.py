@@ -31,30 +31,6 @@ from dbat.db.fileop import player_path
 from dbat.db.players.accounts import readUserIndex
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character, Object
-from dbat.entities.accessors import (
-    char_get_desc,
-    char_get_in_room,
-    char_get_invis_level,
-    char_get_mimic,
-    char_get_position,
-    char_get_rp,
-    char_get_sex,
-    char_get_sits,
-    char_get_trp,
-    char_set_mimic,
-    char_set_rdisplay,
-    char_set_rp,
-    char_set_trp,
-    obj_get_action_description,
-    obj_get_in_room,
-    obj_get_name,
-    obj_get_short_description,
-    obj_get_type_flag,
-    obj_set_action_description,
-    obj_set_name,
-    obj_set_posttype,
-    obj_set_short_description,
-)
 from dbat.entities.character_utils import (
     assign_affect,
     char_get_name,
@@ -132,7 +108,7 @@ def do_mimic(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         return
 
     def can_mimic(r: Race) -> bool:
-        return r.mimicable and r.allows_sex(char_get_sex(ch))
+        return r.mimicable and r.allows_sex(ch.sex)
 
     if not arg:
         send_to_char(g, ch, "@CMimic Menu\n@c--------------------@W\r\n")
@@ -140,13 +116,13 @@ def do_mimic(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
             if can_mimic(r):
                 send_to_char(g, ch, "{}\n", r.name)
         send_to_char(g, ch, "Stop@n\r\n")
-        mimicked = char_get_mimic(ch)
+        mimicked = ch.mimic
         if mimicked is not None:
             send_to_char(g, ch, "You currently Mimic a {}", mimicked.pc_name)
         return
 
     if str_eq_nocase(arg, "stop"):
-        if char_get_mimic(ch) is None:
+        if ch.mimic is None:
             send_to_char(g, ch, "You are not imitating another race.\r\n")
             return
         act(
@@ -167,7 +143,7 @@ def do_mimic(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
             None,
             act_target(act_to.room),
         )
-        char_set_mimic(ch, None)
+        ch.mimic = None
         # quirk: goes on, to be told that "stop" is no race
 
     race = partial_match(arg, [r for r in Race.all() if can_mimic(r)])
@@ -182,7 +158,7 @@ def do_mimic(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     mult = float(1 // prob)  # quirk: whole numbers, so it's free unless the skill is 1
     cost = int(getMaxKI(g, ch) * mult)
 
-    if race is char_get_mimic(ch):
+    if race is ch.mimic:
         send_to_char(g, ch, "You are already mimicing that race. To stop enter 'mimic stop'\r\n")
         return
     if getCurKI(g, ch) < cost:
@@ -209,7 +185,7 @@ def do_mimic(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
             act_target(act_to.room),
         )
         return
-    char_set_mimic(ch, race)
+    ch.mimic = race
     decCurKI(g, ch, cost, 0)
     buf = str_format(
         "@M$n@m concentrates for a moment and $s features start to blur as light bends around $m. Now $e appears to be {} @M{}!@n",
@@ -278,14 +254,14 @@ def do_table(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     if reject(card, g, ch):
         return
 
-    buf = str_format("$n looks at {} on {}.\r\n", obj_get_short_description(card), obj_get_short_description(table))
+    buf = str_format("$n looks at {} on {}.\r\n", card.short_description, table.short_description)
     act(g, buf, True, ch, None, None, act_target(act_to.room))
-    send_to_char(g, ch, "{}", obj_get_action_description(card))
+    send_to_char(g, ch, "{}", card.action_description)
 
 
 def _at_duel_table(g: GameWorld, ch: Character) -> bool:
     """Whether ch sits at one of the official duel tables."""
-    sits = char_get_sits(g, ch)
+    sits = ch.sits
     if sits is None:
         send_to_char(g, ch, "You are not sitting at a duel table.\r\n")
         return False
@@ -318,7 +294,7 @@ def do_draw(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
     obj_from_obj(g, card)
     obj_to_char(g, card, ch)
     act(g, "$n draws a card from $s $p.\r\n", True, ch, box, None, act_target(act_to.room))
-    send_to_char(g, ch, "You draw a card.\r\n{}\r\n", obj_get_action_description(card))
+    send_to_char(g, ch, "You draw a card.\r\n{}\r\n", card.action_description)
 
 
 @ported("do_shuffle")
@@ -352,7 +328,7 @@ def do_shuffle(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
             obj_to_obj(g, card, box)
     send_to_char(g, ch, "You shuffle the cards carefully.\r\n")
     act(g, "$n shuffles their deck.", True, ch, None, None, act_target(act_to.room))
-    send_to_room(g, char_get_in_room(ch), str_format("There were {:d} cards in the deck.\r\n", total))
+    send_to_room(g, ch.in_room, str_format("There were {:d} cards in the deck.\r\n", total))
 
 
 @ported("do_hand")
@@ -365,7 +341,7 @@ def do_hand(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
         for card in char_inventory(g, ch):
             if _is_card(card):
                 count += 1
-                send_to_char(g, ch, "{}\r\n", obj_get_short_description(card))
+                send_to_char(g, ch, "{}\r\n", card.short_description)
         act(g, "$n looks at $s hand.", True, ch, None, None, act_target(act_to.room))
         if count == 0:
             send_to_char(g, ch, "No cards.")
@@ -406,24 +382,22 @@ def do_post(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
     obj = find_carried(g, ch, search_target(arg), "You don't seem to have that.\r\n")
     if reject(obj, g, ch):
         return
-    if obj_get_type_flag(obj) != ITEM_NOTE:
+    if obj.type_flag != ITEM_NOTE:
         send_to_char(g, ch, "You can only post notepaper.\r\n")
         return
-    if has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.GARDEN1) or has_flag(
-        room_of(g, char_get_in_room(ch)), RoomFlag.GARDEN2
-    ):
+    if has_flag(room_of(g, ch.in_room), RoomFlag.GARDEN1) or has_flag(room_of(g, ch.in_room), RoomFlag.GARDEN2):
         send_to_char(g, ch, "You can not post on things in a garden.\r\n")
         return
 
     if not arg2:
-        if room_sect(g, char_get_in_room(ch)) != SECT_INSIDE and room_sect(g, char_get_in_room(ch)) != SECT_CITY:
+        if room_sect(g, ch.in_room) != SECT_INSIDE and room_sect(g, ch.in_room) != SECT_CITY:
             send_to_char(g, ch, "You are not near any general structure you can post it on.\r\n")
             return
         act(g, "@WYou post $p@W on a nearby structure.@n", True, ch, obj, None, act_target(act_to.actor))
         act(g, "@C$n@W posts $p@W on a nearby structure.@n", True, ch, obj, None, act_target(act_to.room))
         obj_from_char(g, obj)
-        obj_to_room(g, obj, char_get_in_room(ch))
-        obj_set_posttype(obj, 1)
+        obj_to_room(g, obj, ch.in_room)
+        obj.posttype = 1
         return
     obj2 = find_in_room(g, ch, search_target(arg2), "You can't seem to find the thing you want to post it on.\r\n")
     if reject(obj2, g, ch):
@@ -431,26 +405,24 @@ def do_post(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
     if obj_get_posted_to(g, obj2) is not None:
         send_to_char(g, ch, "It already has something posted on it. Get that first if you want to post.\r\n")
         return
-    if obj_get_type_flag(obj2) == ITEM_BOARD:
+    if obj2.type_flag == ITEM_BOARD:
         send_to_char(g, ch, "Boards come with their own means of posting messages.\r\n")
         return
-    buf = str_format("@C$n@W posts {}@W on {}@W.@n", obj_get_short_description(obj), obj_get_short_description(obj2))
-    send_to_char(
-        g, ch, "@WYou post {}@W on {}@W.@n\r\n", obj_get_short_description(obj), obj_get_short_description(obj2)
-    )
+    buf = str_format("@C$n@W posts {}@W on {}@W.@n", obj.short_description, obj2.short_description)
+    send_to_char(g, ch, "@WYou post {}@W on {}@W.@n\r\n", obj.short_description, obj2.short_description)
     act(g, buf, True, ch, None, None, act_target(act_to.room))
     obj_from_char(g, obj)
-    obj_to_room(g, obj, char_get_in_room(ch))
-    obj_set_posttype(obj, 2)
+    obj_to_room(g, obj, ch.in_room)
+    obj.posttype = 2
     obj_set_posted_to(obj, obj2)
     obj_set_posted_to(obj2, obj)
 
 
 @ported("do_play")
 def do_play(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    sits = char_get_sits(g, ch)
+    sits = ch.sits
     if (
-        char_get_position(ch) != POS_SITTING
+        ch.position != POS_SITTING
         or sits is None
         or opt_lt(obj_get_vnum(g, sits), obj_vnum(604))
         or opt_gt(obj_get_vnum(g, sits), obj_vnum(607))
@@ -469,7 +441,7 @@ def do_play(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
     # the seat's own table, 4 vnums below it: the last one in the room
     table_vnum = obj_vnum(raw_or_none(obj_get_vnum(g, sits)) - 4)
     table: Object | None = None
-    for obj in room_contents(g, char_get_in_room(ch)):
+    for obj in room_contents(g, ch.in_room):
         if obj_get_vnum(g, obj) == table_vnum:
             table = obj
     if table is None:
@@ -486,7 +458,7 @@ def _nickname_ship(g: GameWorld, ch: Character, nick: str) -> None:
     ship = next(
         (
             o
-            for o in room_contents(g, char_get_in_room(ch))
+            for o in room_contents(g, ch.in_room)
             if opt_ge(obj_get_vnum(g, o), obj_vnum(45000)) and opt_le(obj_get_vnum(g, o), obj_vnum(45999))
         ),
         None,
@@ -497,14 +469,14 @@ def _nickname_ship(g: GameWorld, ch: Character, nick: str) -> None:
     if "@" in nick:
         send_to_char(g, ch, "You can't nickname a ship and use color codes. Sorry.\r\n")
         return
-    obj_set_action_description(ship, CAP(nick))
+    ship.action_description = CAP(nick)
     # its interior, 1000 vnums on: gone, and the ship put back to show its new name
     interior = obj_vnum(raw_or_none(obj_get_vnum(g, ship)) + 1000)  # quirk: 999 for a ship with no prototype
     for k in each_obj(g):
         if obj_get_vnum(g, k) != interior:
             continue
         extract_obj(g, k)
-        was_in = obj_get_in_room(ship)
+        was_in = ship.in_room
         obj_from_room(g, ship)
         obj_to_room(g, ship, was_in)
 
@@ -534,18 +506,18 @@ def do_nickname(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
 
     assert not isinstance(item, Rejected)
     obj = item
-    if "nicknamed" in obj_get_short_description(obj):
-        send_to_char(g, ch, "{}@w has already been nicknamed.@n\r\n", obj_get_short_description(obj))
+    if "nicknamed" in obj.short_description:
+        send_to_char(g, ch, "{}@w has already been nicknamed.@n\r\n", obj.short_description)
         return
-    if "corpse" in obj_get_name(obj):
-        send_to_char(g, ch, "{}@w is a corpse!@n\r\n", obj_get_short_description(obj))
+    if "corpse" in obj.name:
+        send_to_char(g, ch, "{}@w is a corpse!@n\r\n", obj.short_description)
         return
-    send_to_char(g, ch, "@wYou nickname {}@w as '@C{}@w'.@n\r\n", obj_get_short_description(obj), arg2)
+    send_to_char(g, ch, "@wYou nickname {}@w as '@C{}@w'.@n\r\n", obj.short_description, arg2)
     arg2 = CAP(arg2)
-    nick = str_format("{} @wnicknamed @D(@C{}@D)@n", obj_get_short_description(obj), arg2)
-    nick2 = str_format("{} {}", obj_get_name(obj), arg2)
-    obj_set_short_description(obj, nick)
-    obj_set_name(obj, nick2)
+    nick = str_format("{} @wnicknamed @D(@C{}@D)@n", obj.short_description, arg2)
+    nick2 = str_format("{} {}", obj.name, arg2)
+    obj.short_description = nick
+    obj.name = nick2
 
 
 _SHOWOFF = act_msgs(
@@ -716,8 +688,8 @@ def do_rptrans(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     if amt <= 0:
         send_to_char(g, ch, "Are you being funny?\r\n")
         return
-    if amt > char_get_rp(ch):
-        send_to_char(g, ch, "@WYou only have @C{:d}@W RPP!@n\r\n", char_get_rp(ch))
+    if amt > ch.rp:
+        send_to_char(g, ch, "@WYou only have @C{:d}@W RPP!@n\r\n", ch.rp)
         return
     if not readUserIndex(arg):
         send_to_char(g, ch, "That is not a recognised user file.\r\n")
@@ -731,21 +703,21 @@ def do_rptrans(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     if vict is None:
         reward_offline_user(g, arg, amt)
     else:
-        char_set_rp(vict, char_get_rp(vict) + amt)
-        nn(char_get_desc(vict)).acct.rpp += amt
-        save_account(char_get_desc(vict))
-        char_set_trp(vict, char_get_trp(vict) + amt)
+        vict.rp = vict.rp + amt
+        nn(vict.desc).acct.rpp += amt
+        save_account(vict.desc)
+        vict.trp = vict.trp + amt
         save_char(g, vict)
         send_to_char(g, vict, "@W{} gives @C{:d}@W of their RPP to you. How nice!\r\n", char_get_name(ch), amt)
-    char_set_rp(ch, char_get_rp(ch) - amt)
-    nn(char_get_desc(ch)).acct.rpp -= amt
-    save_account(char_get_desc(ch))
+    ch.rp = ch.rp - amt
+    nn(ch.desc).acct.rpp -= amt
+    save_account(ch.desc)
     arg = CAP(arg)
     send_to_char(g, ch, "@WYou exchange @C{:d}@W RPP to user @c{}@W for a warm fuzzy feeling.\r\n", amt, arg)
     mudlog(
         g,
         LOG_NRM,
-        max(ADMLVL_IMPL, char_get_invis_level(g, ch)),
+        max(ADMLVL_IMPL, ch.invis_level),
         True,
         "EXCHANGE: {} gave {:d} RPP to user {}",
         char_get_name(ch),
@@ -763,7 +735,7 @@ def do_rdisplay(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
     text = skip_spaces(argument)
     if not text:
         send_to_char(g, ch, "Clearing room display.\r\n")
-        char_set_rdisplay(ch, "Empty")
+        ch.rdisplay = "Empty"
     else:
         send_to_char(g, ch, "You set your display to; {}\r\n", text)
-        char_set_rdisplay(ch, text)
+        ch.rdisplay = text

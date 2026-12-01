@@ -622,11 +622,10 @@ def ring(g: GameWorld, att: Character, slots: list[ExtraFlag], stats: list[int] 
 
 def seated(att: Character) -> None:
     """... sitting on the chest."""
-    from dbat.entities.accessors import char_set_sits, obj_set_sitting
 
     assert cast.chest is not None
-    char_set_sits(att, cast.chest)
-    obj_set_sitting(cast.chest, att)
+    att.sits = cast.chest
+    cast.chest.sitting = att
 
 
 def spirited(ch: Character, ki: int) -> None:
@@ -795,10 +794,9 @@ def carrying(g: GameWorld, att: Character, victim: Character) -> None:
 
 
 def dragging(att: Character, victim: Character) -> None:
-    from dbat.entities.accessors import char_set_drag, char_set_dragged
 
-    char_set_drag(att, victim)
-    char_set_dragged(victim, att)
+    att.drag = victim
+    victim.dragged = att
 
 
 def thing_named(g: GameWorld, name: str, type_: int, values: list[tuple[int, int]] | None = None,
@@ -812,11 +810,10 @@ def thing_named(g: GameWorld, name: str, type_: int, values: list[tuple[int, int
 def _movement_seated_on(g: GameWorld, ch: Character, type_: int, position: int = POS_SITTING,
                         name: str = "seat") -> Object:  # fmt: skip
     """... sitting on a seat of this type."""
-    from dbat.entities.accessors import char_set_sits, obj_set_sitting
 
     seat = thing_named(g, name, type_)
-    char_set_sits(ch, seat)
-    obj_set_sitting(seat, ch)
+    ch.sits = seat
+    seat.sitting = ch
     ch.position = position
     return seat
 
@@ -982,10 +979,9 @@ def typed(g: GameWorld, att: Character, type_: int) -> Object:
 
 
 def _wizard_seated_on(ch: Character, seat: Object) -> None:
-    from dbat.entities.accessors import char_set_sits, obj_set_sitting
 
-    char_set_sits(ch, seat)
-    obj_set_sitting(seat, ch)
+    ch.sits = seat
+    seat.sitting = ch
 
 
 def the_dummy(g: GameWorld) -> Character | None:
@@ -1151,17 +1147,15 @@ def constant(part: str, name: str) -> Any:
 
 
 def zone_3(g: GameWorld, ch: Character) -> None:
-    from dbat.entities.accessors import char_set_olc_zone
     from dbat.vnum import zone_vnum
 
-    char_set_olc_zone(g, ch, zone_vnum(3))
+    ch.olc_zone = zone_vnum(3)
 
 
 def zone_4(g: GameWorld, ch: Character) -> None:
-    from dbat.entities.accessors import char_set_olc_zone
     from dbat.vnum import zone_vnum
 
-    char_set_olc_zone(g, ch, zone_vnum(4))
+    ch.olc_zone = zone_vnum(4)
 
 
 def ten_players(g: GameWorld, ch: Character) -> None:
@@ -1175,10 +1169,9 @@ def ten_players(g: GameWorld, ch: Character) -> None:
 
 def rich(g: GameWorld, ch: Character) -> None:
     """With RPP and zenni to spend"""
-    from dbat.entities.accessors import char_set_gold, char_set_rp
 
-    char_set_rp(ch, 400)
-    char_set_gold(ch, 100000)
+    ch.rp = 400
+    ch.gold = 100000
 
 
 def droid_only(g: GameWorld, ch: Character) -> None:

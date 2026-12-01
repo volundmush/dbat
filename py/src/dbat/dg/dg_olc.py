@@ -35,7 +35,6 @@ from dbat.dg.dg_wizcmd import trig_type_names
 from dbat.dg.errors import report_compile_errors
 from dbat.dg.program import lex
 from dbat.entities import Zone
-from dbat.entities.accessors import char_get_invis_level, char_get_olc_zone
 from dbat.entities.character_utils import char_get_name
 from dbat.name_table import name_table
 from dbat.net.output import write_to_output
@@ -192,7 +191,7 @@ class trigger_editor(olc_session):
                 mudlog(
                     g,
                     LOG_CMP,
-                    max(ADMLVL_BUILDER, char_get_invis_level(g, ch)),
+                    max(ADMLVL_BUILDER, ch.invis_level),
                     True,
                     "OLC: {} edits trigger {:d}",
                     char_get_name(ch),
@@ -290,7 +289,7 @@ def start_trigger_editor(g: GameWorld, d: descriptor_data, editor: trigger_edito
     editor.menu(g, d)
     begin_editing(g, d, CON_TRIGEDIT)
     mudlog(g, LOG_CMP, ADMLVL_IMMORT, True, "OLC: {} starts editing zone {:d} [trigger](allowed zone {:d})", char_get_name(ch), nn(editor.zone).number,
-           raw_or_none(char_get_olc_zone(g, ch)))  # fmt: skip
+           raw_or_none(ch.olc_zone))  # fmt: skip
 
 
 def format_script(g: GameWorld, d: descriptor_data) -> bool:

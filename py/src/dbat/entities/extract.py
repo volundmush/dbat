@@ -10,48 +10,6 @@ from dbat.db.players.pfile import save_char
 from dbat.dg.dg_handler import extract_script, free_extracted_triggers
 from dbat.dg.dg_lookup import char_unregister, obj_unregister
 from dbat.entities import Character, Object
-from dbat.entities.accessors import (
-    char_get_absorbby,
-    char_get_absorbing,
-    char_get_blocked,
-    char_get_blocks,
-    char_get_defender,
-    char_get_defending,
-    char_get_drag,
-    char_get_dragged,
-    char_get_fighting,
-    char_get_grappled,
-    char_get_grappling,
-    char_get_idnum,
-    char_get_in_room,
-    char_get_master,
-    char_get_mindlink,
-    char_get_poisonby,
-    char_get_sits,
-    char_set_absorbby,
-    char_set_absorbing,
-    char_set_blocked,
-    char_set_blocks,
-    char_set_defender,
-    char_set_defending,
-    char_set_drag,
-    char_set_dragged,
-    char_set_grap,
-    char_set_grappled,
-    char_set_grappling,
-    char_set_mindlink,
-    char_set_poisonby,
-    char_set_sits,
-    obj_get_fellow_wall,
-    obj_get_sitting,
-    obj_get_target,
-    obj_get_user,
-    obj_set_fellow_wall,
-    obj_set_posttype,
-    obj_set_sitting,
-    obj_set_target,
-    obj_set_user,
-)
 from dbat.entities.affect import affect_remove
 from dbat.entities.character_utils import (
     char_get_carried_by,
@@ -105,24 +63,24 @@ def extract_obj(g: GameWorld, obj: Object) -> None:
         obj_from_obj(g, obj)
 
     # Get rid of the contents of the object, as well.
-    wall = obj_get_fellow_wall(g, obj)
+    wall = obj.fellow_wall
     if wall is not None and obj_get_vnum(g, obj) == obj_vnum(79):
-        obj_set_fellow_wall(obj, None)
-        obj_set_fellow_wall(wall, None)
+        obj.fellow_wall = None
+        wall.fellow_wall = None
         extract_obj(g, wall)
-    ch = obj_get_sitting(g, obj)
+    ch = obj.sitting
     if ch is not None:
-        obj_set_sitting(obj, None)
-        char_set_sits(ch, None)
+        obj.sitting = None
+        ch.sits = None
     obj2 = obj_get_posted_to(g, obj)
     if obj2 is not None and obj.in_obj is None:
         obj_set_posted_to(obj2, None)
-        obj_set_posttype(obj2, 0)
+        obj2.posttype = 0
         obj_set_posted_to(obj, None)
-    if obj_get_target(g, obj) is not None:
-        obj_set_target(obj, None)
-    if obj_get_user(g, obj) is not None:
-        obj_set_user(obj, None)
+    if obj.target is not None:
+        obj.target = None
+    if obj.user is not None:
+        obj.user = None
 
     while obj.contains:
         inner = g.objects.find(obj.contains.newest())
@@ -185,7 +143,7 @@ def _purge_homing(g: GameWorld, ch: Character) -> None:
         obj = g.objects.find(id_)
         if obj is None or obj_get_vnum(g, obj) not in (obj_vnum(80), obj_vnum(81)):
             continue
-        if obj_get_target(g, obj) is ch or obj_get_user(g, obj) is ch:
+        if obj.target is ch or obj.user is ch:
             act(g, "$p @wloses its target and flies off into the distance.@n", True, None, obj, None,
                 act_target(act_to.room))  # fmt: skip
             extract_obj(g, obj)
@@ -217,19 +175,19 @@ def extract_char_final(g: GameWorld, ch: Character) -> None:
             for d in each_desc(g):
                 if d is ch.desc:
                     continue
-                if d.character is not None and char_get_idnum(ch) == char_get_idnum(d.character):
+                if d.character is not None and ch.idnum == d.character.idnum:
                     d.connected = CON_CLOSE
             ch.desc.connected = CON_MENU
             write_to_output(g, ch.desc, g.config_info.operation.MENU)
 
     # On with the character's assets...
-    if ch.followers or char_get_master(g, ch) is not None:
+    if ch.followers or ch.master is not None:
         die_follower(g, ch)
 
-    chair = char_get_sits(g, ch)
+    chair = ch.sits
     if chair is not None:
-        obj_set_sitting(chair, None)
-        char_set_sits(ch, None)
+        chair.sitting = None
+        ch.sits = None
 
     if char_is_npc(ch) and char_get_mob_vnum(g, ch) == mob_vnum(25) and char_get_original(g, ch) is not None:
         handle_multi_merge(g, ch)
@@ -240,67 +198,67 @@ def extract_char_final(g: GameWorld, ch: Character) -> None:
 
     _purge_homing(g, ch)
 
-    mind = char_get_mindlink(g, ch)
+    mind = ch.mindlink
     if mind is not None:
-        char_set_mindlink(mind, None)
-        char_set_mindlink(ch, None)
+        mind.mindlink = None
+        ch.mindlink = None
 
     from dbat.commands.act_movement import carry_drop
     from dbat.net.messages import act, act_target
 
-    if (grappling := char_get_grappling(g, ch)) is not None:
+    if (grappling := ch.grappling) is not None:
         act(g, "@WYou stop grappling with @C$N@W!@n", True, ch, None, grappling, act_target(act_to.actor))
         act(g, "@C$n@W stops grappling with @c$N@W!@n", True, ch, None, grappling, act_target(act_to.room))
-        char_set_grap(grappling, -1)
-        char_set_grappled(grappling, None)
-        char_set_grappling(ch, None)
-        char_set_grap(ch, -1)
-    if (grappled := char_get_grappled(g, ch)) is not None:
+        grappling.grap = -1
+        grappling.grappled = None
+        ch.grappling = None
+        ch.grap = -1
+    if (grappled := ch.grappled) is not None:
         act(g, "@WYou stop being grappled with by @C$N@W!@n", True, ch, None, grappled, act_target(act_to.actor))
         act(g, "@C$n@W stops being grappled with by @c$N@W!@n", True, ch, None, grappled, act_target(act_to.room))
-        char_set_grap(grappled, -1)
-        char_set_grappling(grappled, None)
-        char_set_grappled(ch, None)
-        char_set_grap(ch, -1)
+        grappled.grap = -1
+        grappled.grappling = None
+        ch.grappled = None
+        ch.grap = -1
 
     if char_get_carrying(g, ch) is not None:
         carry_drop(g, ch, 3)
     if (carrier := char_get_carried_by(g, ch)) is not None:
         carry_drop(g, carrier, 3)
 
-    if char_get_poisonby(g, ch) is not None:
-        char_set_poisonby(ch, None)
+    if ch.poisonby is not None:
+        ch.poisonby = None
 
-    if (drag := char_get_drag(g, ch)) is not None:
+    if (drag := ch.drag) is not None:
         act(g, "@WYou stop dragging @C$N@W!@n", True, ch, None, drag, act_target(act_to.actor))
         act(g, "@C$n@W stops dragging @c$N@W!@n", True, ch, None, drag, act_target(act_to.room))
-        char_set_dragged(drag, None)
-        char_set_drag(ch, None)
-    if (dragger := char_get_dragged(g, ch)) is not None:
+        drag.dragged = None
+        ch.drag = None
+    if (dragger := ch.dragged) is not None:
         act(g, "@WYou stop being dragged by @C$N@W!@n", True, ch, None, dragger, act_target(act_to.actor))
         act(g, "@C$n@W stops being dragged by @c$N@W!@n", True, ch, None, dragger, act_target(act_to.room))
-        char_set_drag(dragger, None)
-        char_set_dragged(ch, None)
+        dragger.drag = None
+        ch.dragged = None
 
-    if (defender := char_get_defender(g, ch)) is not None:
-        char_set_defending(defender, None)
-        char_set_defender(ch, None)
-    if (defending := char_get_defending(g, ch)) is not None:
-        char_set_defender(defending, None)
-        char_set_defending(ch, None)
+    if (defender := ch.defender) is not None:
+        defender.defending = None
+        ch.defender = None
+    if (defending := ch.defending) is not None:
+        defending.defender = None
+        ch.defending = None
 
-    if (blocked := char_get_blocked(g, ch)) is not None:
-        char_set_blocks(blocked, None)
-        char_set_blocked(ch, None)
-    if (blocks := char_get_blocks(g, ch)) is not None:
-        char_set_blocked(blocks, None)
-        char_set_blocks(ch, None)
-    if (absorbing := char_get_absorbing(g, ch)) is not None:
-        char_set_absorbby(absorbing, None)
-        char_set_absorbing(ch, None)
-    if (absorbby := char_get_absorbby(g, ch)) is not None:
-        char_set_absorbing(absorbby, None)
-        char_set_absorbby(ch, None)
+    if (blocked := ch.blocked) is not None:
+        blocked.blocks = None
+        ch.blocked = None
+    if (blocks := ch.blocks) is not None:
+        blocks.blocked = None
+        ch.blocks = None
+    if (absorbing := ch.absorbing) is not None:
+        absorbing.absorbby = None
+        ch.absorbing = None
+    if (absorbby := ch.absorbby) is not None:
+        absorbby.absorbing = None
+        ch.absorbby = None
 
     # transfer objects to room, if any
     while ch.carrying:
@@ -314,11 +272,11 @@ def extract_char_final(g: GameWorld, ch: Character) -> None:
         if ch.equipment[i] is not None:
             obj_to_room(g, unequip_char(g, ch, i), ch.in_room)
 
-    if char_get_fighting(g, ch) is not None:
+    if ch.fighting is not None:
         stop_fighting(g, ch)
 
     for k in each_fighting(g):
-        if char_get_fighting(g, k) is ch:
+        if k.fighting is ch:
             stop_fighting(g, k)
 
     char_from_room(g, ch)
@@ -360,7 +318,7 @@ def extract_char(g: GameWorld, ch: Character) -> None:
         if (
             char_is_npc(fol)
             and has_flag(fol, AffFlag.CHARM)
-            and (char_get_in_room(fol) == char_get_in_room(ch) or char_get_in_room(ch) == room_vnum(1))
+            and (fol.in_room == ch.in_room or ch.in_room == room_vnum(1))
         ):
             # transfer objects to char, if any
             while (obj := first_obj(g, fol.carrying)) is not None:

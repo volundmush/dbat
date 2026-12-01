@@ -14,7 +14,6 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities import Character
-from dbat.entities.accessors import char_get_bonuses, char_get_charge, char_get_in_room, char_set_charge, char_set_wait
 from dbat.entities.character_utils import (
     char_get_skill,
     char_get_skills_perf,
@@ -41,9 +40,9 @@ __all__ = ["do_deathbeam", "do_honoo", "do_kousengan", "do_psyblast", "do_sbc"]
 def honoo_flames(s: ki_shot, hitspot: int) -> int:
     if check_ruby(s.g, s.ch):
         s.dmg = int(s.dmg + s.dmg * 0.2)
-    if char_get_bonuses(nn(s.vict), BONUS_FIREPROOF):
+    if nn(s.vict).bonuses[BONUS_FIREPROOF]:
         s.dmg = int(s.dmg - s.dmg * 0.4)
-    elif char_get_bonuses(nn(s.vict), BONUS_FIREPRONE):
+    elif nn(s.vict).bonuses[BONUS_FIREPRONE]:
         s.dmg = int(s.dmg + s.dmg * 0.4)
     set_flag(nn(s.vict), AffFlag.ASHED, True)
     return hitspot
@@ -54,7 +53,7 @@ def honoo_burn(s: ki_shot) -> None:
 
 
 def honoo_evaporate(s: ki_shot) -> None:
-    here = char_get_in_room(s.ch)
+    here = s.ch.in_room
     if room_get_geffect(s.g, here) < -1:
         send_to_room(s.g, here, "The water surrounding the area evaporates some!\r\n")
         room_set_geffect(s.g, here, room_get_geffect(s.g, here) + 1)
@@ -91,10 +90,10 @@ def honoo_at_object(s: ki_shot) -> bool:
 def psychic_blast_mind(s: ki_shot) -> None:
     g = s.g
     vict = nn(s.vict)
-    if char_get_charge(vict) > 0 and rand_number(g, 1, 3) == 2:
-        char_set_charge(vict, char_get_charge(vict) - s.dmg // 5)
-        if char_get_charge(vict) < 0:
-            char_set_charge(vict, 0)
+    if vict.charge > 0 and rand_number(g, 1, 3) == 2:
+        vict.charge = vict.charge - s.dmg // 5
+        if vict.charge < 0:
+            vict.charge = 0
         send_to_char(g, vict, "@RYou lose some of your charged ki!@n\r\n")
     if not has_flag(vict, AffFlag.SHOCKED) and rand_number(g, 1, 4) == 4 and not has_flag(vict, AffFlag.SANCTUARY):
         act(g, "@MYour mind has been shocked!@n", True, vict, None, None, act_target(act_to.actor))
@@ -133,7 +132,7 @@ def deathbeam_life_force(s: ki_shot) -> None:
 
 def deathbeam_wait(s: ki_shot, how: ki_outcome) -> None:
     if char_get_skills_perf(s.ch, Skill.DEATHBEAM) == 3:
-        char_set_wait(s.ch, PULSE_3SEC)
+        s.ch.wait = PULSE_3SEC
 
 
 HONOO = ki_attack(

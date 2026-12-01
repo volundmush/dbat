@@ -427,7 +427,6 @@ def do_mgoto(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     """Lets the mobile goto any location it wishes that is not private."""
     from dbat.commands.wizard.world import find_target_room
     from dbat.dg.dg_triggers import enter_wtrigger
-    from dbat.entities.accessors import char_get_fighting
     from dbat.entities.relocate import char_from_room, char_to_room
     from dbat.systems.fight import stop_fighting
 
@@ -444,7 +443,7 @@ def do_mgoto(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     location = find_target_room(g, ch, arg)
     if location is None:
         return
-    if char_get_fighting(g, ch) is not None:
+    if ch.fighting is not None:
         stop_fighting(g, ch)
     char_from_room(g, ch)
     char_to_room(g, ch, location)
@@ -654,7 +653,6 @@ def do_mforget(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
 def do_mtransform(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Transforms into a different mobile."""
     from dbat.entities import Object
-    from dbat.entities.accessors import char_get_fighting, char_get_master
     from dbat.entities.characters import char_assign, read_mobile
     from dbat.entities.extract import extract_char
     from dbat.entities.relocate import char_to_room, equip_char, unequip_char
@@ -696,14 +694,14 @@ def do_mtransform(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: 
     tmpmob.script = ch.script
     tmpmob.memory = ch.memory
     tmpmob.followers = ch.followers
-    master = char_get_master(g, ch)
+    master = ch.master
     tmpmob.master_uid = master.id if master is not None else 0
     tmpmob.was_in_room = ch.was_in_room
     tmpmob.gold = ch.gold
     tmpmob.position = ch.position
     tmpmob.carry_weight = ch.carry_weight
     tmpmob.carry_items = ch.carry_items
-    fighting = char_get_fighting(g, ch)
+    fighting = ch.fighting
     tmpmob.fighting_uid = fighting.id if fighting is not None else 0
     char_assign(ch, tmpmob)
 
@@ -747,7 +745,6 @@ def do_mdoor(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 
 @ported("do_mfollow")
 def do_mfollow(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    from dbat.entities.accessors import char_get_master
     from dbat.entities.character_utils import circle_follow
 
     if not _mob_cmd_allowed(g, ch, True):
@@ -767,12 +764,12 @@ def do_mfollow(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
         if leader is None:
             _mob_log(g, ch, str_format("mfollow: victim ({}) not found", t.name))
             return
-    if char_get_master(g, ch) is leader:  # already following
+    if ch.master is leader:  # already following
         return
-    if has_flag(ch, AffFlag.CHARM) and char_get_master(g, ch) is not None:  # can't override charm
+    if has_flag(ch, AffFlag.CHARM) and ch.master is not None:  # can't override charm
         return
     # stop following someone else first
-    master = char_get_master(g, ch)
+    master = ch.master
     if master is not None:
         master.followers.remove(ch.id)
         ch.master_uid = 0

@@ -59,65 +59,8 @@ from dbat.consts import (
 from dbat.entities import Character, MobPrototype, MobTemplate, Object, Zone
 from dbat.entities.accessors import (
     char_by_id,
-    char_get_absorbby,
-    char_get_absorbing,
-    char_get_admlevel,
-    char_get_aff_abils_cha,
-    char_get_aff_abils_con,
-    char_get_aff_abils_dex,
-    char_get_aff_abils_intel,
-    char_get_alignment,
-    char_get_altitude,
-    char_get_bank_gold,
-    char_get_blesslvl,
-    char_get_blocked,
-    char_get_bonuses,
-    char_get_carry_items,
-    char_get_carry_weight,
-    char_get_charge,
-    char_get_combatexpertise,
     char_get_conditions,
-    char_get_droom,
-    char_get_equipment,
-    char_get_fighting,
-    char_get_genome,
-    char_get_grap,
-    char_get_grappled,
-    char_get_grappling,
-    char_get_id,
-    char_get_in_room,
-    char_get_invis_level,
-    char_get_kaioken,
-    char_get_limb_condition,
-    char_get_majinize,
-    char_get_master,
-    char_get_moltlevel,
-    char_get_position,
-    char_get_powerattack,
-    char_get_practice_points,
-    char_get_preference,
-    char_get_speedboost,
-    char_get_transclass,
-    char_set_altitude,
-    char_set_blocked,
-    char_set_blocks,
-    char_set_combatexpertise,
     char_set_conditions,
-    char_set_deathtime,
-    char_set_kaioken,
-    char_set_limb_condition,
-    char_set_master,
-    char_set_position,
-    char_set_practice_points,
-    char_set_tail_growth,
-    char_set_wait,
-    getBaseKI,
-    getBasePL,
-    getBaseST,
-    obj_get_sitting,
-    obj_get_target,
-    obj_get_user,
-    obj_get_weight,
     ps_of,
 )
 from dbat.entities.flags import has_flag, set_flag
@@ -948,7 +891,7 @@ def admin_set(g: GameWorld, ch: Character, value: int) -> None:
     if ch.admlevel == value:
         return
     if ch.admlevel < value:  # Promotion
-        mudlog(g, LOG_BRF, max(ADMLVL_IMMORT, char_get_invis_level(g, ch)), True, "{} promoted from {} to {}",
+        mudlog(g, LOG_BRF, max(ADMLVL_IMMORT, ch.invis_level), True, "{} promoted from {} to {}",
                char_get_name(ch), admin_level_names[ch.admlevel], admin_level_names[value])  # fmt: skip
         while ch.admlevel < value:
             ch.admlevel += 1
@@ -964,7 +907,7 @@ def admin_set(g: GameWorld, ch: Character, value: int) -> None:
             set_flag(ch, PrefFlag.HOLYLIGHT, True)
         return
     # Demotion
-    mudlog(g, LOG_BRF, max(ADMLVL_IMMORT, char_get_invis_level(g, ch)), True, "{} demoted from {} to {}",
+    mudlog(g, LOG_BRF, max(ADMLVL_IMMORT, ch.invis_level), True, "{} demoted from {} to {}",
            char_get_name(ch), admin_level_names[ch.admlevel], admin_level_names[value])  # fmt: skip
     while ch.admlevel > value:
         for f in _DEFAULT_ADMIN_FLAGS[ch.admlevel]:
@@ -1068,7 +1011,7 @@ def _char_imm_can_see(g: GameWorld, sub: Character, obj: Character) -> bool:
 def char_can_see(g: GameWorld, sub: Character, obj: Character) -> bool:
     """Whether sub can see obj: itself always; otherwise by obj's invisibility level, the light, and hiding."""
     return sub is obj or (
-        sub.admlevel >= (0 if char_is_npc(obj) else char_get_invis_level(g, obj))
+        sub.admlevel >= (0 if char_is_npc(obj) else obj.invis_level)
         and _char_imm_can_see(g, sub, obj)
         and (not has_flag(obj, AffFlag.HIDE) or sub.admlevel > 0)
     )
@@ -1254,13 +1197,12 @@ def decCurHealth(g: GameWorld, ch: Character, amt: int, floor: int) -> int:
 
 def circle_follow(g: GameWorld, ch: Character, victim: Character) -> bool:
     """Whether ch following victim would make a circle."""
-    from dbat.entities.accessors import char_get_master
 
     k: Character | None = victim
     while k is not None:
         if k is ch:
             return True
-        k = char_get_master(g, k)
+        k = k.master
     return False
 
 
@@ -1399,9 +1341,8 @@ def is_sparring(ch: Character) -> bool:
 
 
 def _char_spar_train(g: GameWorld, ch: Character) -> bool:
-    from dbat.entities.accessors import char_get_fighting
 
-    f = char_get_fighting(g, ch)
+    f = ch.fighting
     return (f is not None and not char_is_npc(ch) and has_flag(ch, PlayerFlag.SPAR) and not char_is_npc(f)
             and has_flag(f, PlayerFlag.SPAR))  # fmt: skip
 
@@ -1444,7 +1385,6 @@ def improve_skill(g: GameWorld, ch: Character, skill: Skill, num: int) -> None:
     is truncated, as C++ stores it back.)"""
     from dbat import consts as c
     from dbat.commands.informative.status import perf_skill
-    from dbat.entities.accessors import char_get_asb, char_get_bonuses, char_get_fighting, char_get_forgeting
     from dbat.systems.class_ import level_exp
     from dbat.util.rng import rand_number
 
@@ -1456,7 +1396,7 @@ def improve_skill(g: GameWorld, ch: Character, skill: Skill, num: int) -> None:
         num = 2
     if has_flag(ch, AffFlag.SHOCKED):
         return
-    if char_get_forgeting(ch) == skill:
+    if ch.forgeting == skill:
         return
     if char_get_skills_base(ch, skill) >= 90:
         roll += 800
@@ -1465,7 +1405,7 @@ def improve_skill(g: GameWorld, ch: Character, skill: Skill, num: int) -> None:
     elif char_get_skills_base(ch, skill) >= 50:
         roll += 400
     if skill in (Skill.PARRY, Skill.DODGE, Skill.BARRIER, Skill.BLOCK, Skill.ZANZOKEN, Skill.TOUGH_SKIN):
-        if char_get_bonuses(ch, c.BONUS_MASOCHISTIC) > 0:
+        if ch.bonuses[c.BONUS_MASOCHISTIC] > 0:
             return
     if not _char_spar_train(g, ch):
         if num == 0:
@@ -1478,7 +1418,7 @@ def improve_skill(g: GameWorld, ch: Character, skill: Skill, num: int) -> None:
         roll -= 400
     else:
         roll -= 200
-    f = char_get_fighting(g, ch)
+    f = ch.fighting
     if f is not None and char_is_npc(f) and has_flag(f, MobFlag.DUMMY):
         roll -= 100
     if ch.race is Race.TRUFFLE or (ch.race is Race.BIO and (ch.genome[0] == 6 or ch.genome[1] == 6)):
@@ -1489,15 +1429,15 @@ def improve_skill(g: GameWorld, ch: Character, skill: Skill, num: int) -> None:
         roll = int(roll - roll * 0.15)
     elif ch.race is Race.HOSHIJIN and skill in _HOSHIJIN_SKILLS:
         roll = int(roll * 0.30)
-    f = char_get_fighting(g, ch)
+    f = ch.fighting
     if f is not None and char_is_npc(f) and has_flag(f, MobFlag.DUMMY):
         roll -= 100
-    if char_get_bonuses(ch, c.BONUS_QUICK_STUDY) > 0:
+    if ch.bonuses[c.BONUS_QUICK_STUDY] > 0:
         roll = int(roll - roll * 0.25)
-    elif char_get_bonuses(ch, c.BONUS_SLOW_LEARNER) > 0:
+    elif ch.bonuses[c.BONUS_SLOW_LEARNER] > 0:
         roll = int(roll + roll * 0.25)
-    if char_get_asb(ch) > 0:
-        roll = int(roll - (roll * 0.01) * char_get_asb(ch))
+    if ch.asb > 0:
+        roll = int(roll - (roll * 0.01) * ch.asb)
     roll = max(roll, 300)
     if rand_number(g, 1, roll) > (ch.aff_abils.intel * 2) + ch.aff_abils.wis:
         return
@@ -1632,7 +1572,7 @@ def gainBaseAllPercent(ch: Character, amt: float, trans_mult: bool) -> None:
 def apply_kaioken(g: GameWorld, ch: Character, times: int, announce: bool) -> None:
     from dbat.net.messages import act, act_target
 
-    char_set_kaioken(ch, times)
+    ch.kaioken = times
     set_flag(ch, PlayerFlag.POWERUP, False)
     if announce:
         send_to_char(g, ch, "@rA dark red aura bursts up around your body as you achieve Kaioken x {:d}!@n\r\n", times)
@@ -1644,9 +1584,9 @@ def remove_kaioken(g: GameWorld, ch: Character, announce: int) -> None:
     """ch out of kaioken, if in it: announce 1 dropping out, 2 losing focus, else nothing said."""
     from dbat.net.messages import act, act_target
 
-    if not char_get_kaioken(ch):
+    if not ch.kaioken:
         return
-    char_set_kaioken(ch, 0)
+    ch.kaioken = 0
     if announce == 1:
         send_to_char(g, ch, "You drop out of kaioken.\r\n")
         act(g, "$n@w drops out of kaioken.@n", True, ch, None, None, act_target(act_to.room))
@@ -1730,7 +1670,7 @@ def reveal_hiding(g: GameWorld, ch: Character, type_: int) -> None:
 
 
 def char_get_bank_interest(ch: Character) -> int:
-    return min(25000, int(char_get_bank_gold(ch) * 0.04))
+    return min(25000, int(ch.bank_gold * 0.04))
 
 
 def char_get_title(ch: Character) -> str:
@@ -1758,11 +1698,11 @@ def align_name(alignment: int) -> str:
 
 
 def disp_align(ch: Character) -> str:
-    return align_name(char_get_alignment(ch))
+    return align_name(ch.alignment)
 
 
 def _char_is_grap(g: GameWorld, ch: Character) -> bool:
-    return char_get_grappling(g, ch) is not None or char_get_grappled(g, ch) is not None
+    return ch.grappling is not None or ch.grappled is not None
 
 
 def _char_is_inferior(ch: MobTemplate) -> bool:
@@ -1770,11 +1710,9 @@ def _char_is_inferior(ch: MobTemplate) -> bool:
 
 
 def char_get_speedint(g: GameWorld, ch: Character) -> int:
-    cha = char_get_aff_abils_cha(ch)
+    cha = ch.aff_abils.cha
     per = 1200 if ch.race is Race.BIO else 1000
-    return (cha * char_get_aff_abils_dex(ch)) * (getEffMaxPL(g, ch) // per) // per + (
-        cha * (char_get_kaioken(ch) * 100)
-    )
+    return (cha * ch.aff_abils.dex) * (getEffMaxPL(g, ch) // per) // per + (cha * (ch.kaioken * 100))
 
 
 def char_get_speedvem(g: GameWorld, ch: Character) -> float:
@@ -1782,16 +1720,12 @@ def char_get_speedvem(g: GameWorld, ch: Character) -> float:
 
 
 def char_get_speedvar(g: GameWorld, ch: Character) -> float:
-    return (
-        char_get_speedvem(g, ch)
-        if char_get_speedvem(g, ch) > char_get_aff_abils_cha(ch)
-        else char_get_aff_abils_cha(ch)
-    )
+    return char_get_speedvem(g, ch) if char_get_speedvem(g, ch) > ch.aff_abils.cha else ch.aff_abils.cha
 
 
 def char_get_speedcalc(g: GameWorld, ch: Character) -> float:
     if _char_is_grap(g, ch):
-        return char_get_aff_abils_cha(ch)
+        return ch.aff_abils.cha
     if _char_is_inferior(ch) and has_flag(ch, AffFlag.FLYING):
         return char_get_speedvar(g, ch) * 1.25
     return char_get_speedvar(g, ch)
@@ -1806,13 +1740,13 @@ def char_get_speedbonus(g: GameWorld, ch: Character) -> float:
 
 
 def char_get_mutboost(g: GameWorld, ch: Character) -> float:
-    if ch.race is Race.MUTANT and (char_get_genome(ch, 0) == 1 or char_get_genome(ch, 1) == 1):
-        return (char_get_speedcalc(g, ch) + char_get_speedbonus(g, ch) + char_get_speedboost(ch)) * 0.3
+    if ch.race is Race.MUTANT and (ch.genome[(0)] == 1 or ch.genome[(1)] == 1):
+        return (char_get_speedcalc(g, ch) + char_get_speedbonus(g, ch) + ch.speedboost) * 0.3
     return 0
 
 
 def char_get_speedi(g: GameWorld, ch: Character) -> float:
-    return char_get_speedcalc(g, ch) + char_get_speedbonus(g, ch) + char_get_speedboost(ch) + char_get_mutboost(g, ch)
+    return char_get_speedcalc(g, ch) + char_get_speedbonus(g, ch) + ch.speedboost + char_get_mutboost(g, ch)
 
 
 def _half_ki_st(g: GameWorld, ch: Character) -> float:
@@ -1822,7 +1756,7 @@ def _half_ki_st(g: GameWorld, ch: Character) -> float:
 def char_get_blessbonus(g: GameWorld, ch: Character) -> float:
     if not has_flag(ch, AffFlag.BLESS):
         return 0
-    lvl = char_get_blesslvl(ch)
+    lvl = ch.blesslvl
     if lvl >= 100:
         return _half_ki_st(g, ch) * 0.1
     if lvl >= 60:
@@ -1844,7 +1778,7 @@ def char_get_posebonus(g: GameWorld, ch: Character) -> float:
 def char_get_lifebonus(g: GameWorld, ch: Character) -> float:
     if ch.race is not Race.ARLIAN:
         return 0
-    molt = char_get_moltlevel(ch) // 100  # int division, as the C++
+    molt = ch.moltlevel // 100  # int division, as the C++
     return ((getMaxKI(g, ch) * 0.01) * molt) + ((getMaxST(g, ch) * 0.01) * molt)
 
 
@@ -1869,7 +1803,7 @@ def get_measure(ch: Character, height: int, weight: int) -> int:
     """A height or weight (whichever is given) as a form changes it."""
     by: tuple[float, float] | None = None
     oozaru = has_flag(ch, PlayerFlag.OOZARU)
-    if not oozaru and (ch.race is not Race.ICER or not char_is_transformed(ch)) and char_get_genome(ch, 0) < 9:
+    if not oozaru and (ch.race is not Race.ICER or not char_is_transformed(ch)) and ch.genome[(0)] < 9:
         by = (1, 1)
     elif ch.race is Race.ICER and has_flag(ch, PlayerFlag.TRANS1):
         by = (3, 4)
@@ -1879,7 +1813,7 @@ def get_measure(ch: Character, height: int, weight: int) -> int:
         by = (1.5, 2)
     elif ch.race is Race.ICER and has_flag(ch, PlayerFlag.TRANS4):
         by = (2, 3)
-    elif oozaru or char_get_genome(ch, 0) == 9:
+    elif oozaru or ch.genome[(0)] == 9:
         by = (10, 50)
     if by is None:
         return 0
@@ -1897,7 +1831,7 @@ def has_group(g: GameWorld, ch: Character) -> bool:
         from dbat.entities.iterate import char_followers
 
         return any(has_flag(fol, AffFlag.GROUP) for fol in char_followers(g, ch))
-    master = char_get_master(g, ch)
+    master = ch.master
     if master is not None:
         return has_flag(master, AffFlag.GROUP)
     return False
@@ -1908,8 +1842,8 @@ def molt_threshold(ch: Character) -> int:
     max_ = 2000000000 * 250
     if ch.race is not Race.ARLIAN:
         return 0
-    molt = char_get_moltlevel(ch)
-    base = ((molt + 1) * (getBasePL(ch) * 0.02)) * char_get_aff_abils_con(ch)
+    molt = ch.moltlevel
+    base = ((molt + 1) * (ch.basepl * 0.02)) * ch.aff_abils.con
     if molt < 100:
         threshold = int(int(base / 4) * 0.25)
     elif molt < 200:
@@ -1957,13 +1891,13 @@ def can_kill(g: GameWorld, ch: Character, vict: Character | None, obj: Object | 
     if not char_is_npc(ch) and has_flag(ch, PlayerFlag.HEALT):
         send_to_char(g, ch, "You are inside a healing tank!\r\n")
         return False
-    if char_get_carry_weight(ch) > getMaxCarryWeight(g, ch):
+    if ch.carry_weight > getMaxCarryWeight(g, ch):
         send_to_char(g, ch, "You are weighted down too much!\r\n")
         return False
     if vict is not None:
-        if getCurPL(g, vict) <= 0 and char_get_fighting(g, vict):
+        if getCurPL(g, vict) <= 0 and vict.fighting:
             return False
-        if has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.PEACEFUL):
+        if has_flag(room_of(g, ch.in_room), RoomFlag.PEACEFUL):
             send_to_char(g, ch, "This room just has such a peaceful, easy feeling...\r\n")
             return False
         if vict is ch:
@@ -1984,28 +1918,28 @@ def can_kill(g: GameWorld, ch: Character, vict: Character | None, obj: Object | 
         if has_flag(vict, MobFlag.NOKILL):
             send_to_char(g, ch, "But they are not to be killed!\r\n")
             return False
-        if char_get_majinize(ch) == char_get_id(vict):
+        if ch.majinize == vict.id:
             send_to_char(g, ch, "You can not harm your master!\r\n")
             return False
-        if (char_get_bonuses(ch, BONUS_COWARD) > 0
+        if (ch.bonuses[BONUS_COWARD] > 0
                 and float(getEffMaxPL(g, vict)) > float(getEffMaxPL(g, ch)) + (getEffMaxPL(g, ch) * 0.5)
-                and not char_get_fighting(g, ch)):  # fmt: skip
+                and not ch.fighting):  # fmt: skip
             send_to_char(
                 g, ch, "You are too cowardly to start anything with someone so much stronger than yourself!\r\n"
             )
             return False
-        if char_get_majinize(vict) == char_get_id(ch):
+        if vict.majinize == ch.id:
             send_to_char(g, ch, "You can not harm your servant.\r\n")
             return False
-        if ((char_get_grappling(g, ch) and char_get_grap(ch) != 3)
-                or (char_get_grappled(g, ch) and char_get_grap(ch) in (1, 4))):  # fmt: skip
+        if ((ch.grappling and ch.grap != 3)
+                or (ch.grappled and ch.grap in (1, 4))):  # fmt: skip
             send_to_char(g, ch, "You are too busy grappling!{}\r\n",
-                         " Try 'escape'!" if char_get_grappled(g, ch) is not None else "")  # fmt: skip
+                         " Try 'escape'!" if ch.grappled is not None else "")  # fmt: skip
             return False
-        if char_get_grappling(g, ch) and char_get_grappling(g, ch) is not vict:
+        if ch.grappling and ch.grappling is not vict:
             send_to_char(g, ch, "You can't reach that far in your current position!\r\n")
             return False
-        if char_get_grappled(g, ch) and char_get_grappled(g, ch) is not vict:
+        if ch.grappled and ch.grappled is not vict:
             send_to_char(g, ch, "You can't reach that far in your current position!\r\n")
             return False
         if (not char_is_npc(ch) and not char_is_npc(vict) and has_flag(ch, AffFlag.SPIRIT)
@@ -2027,15 +1961,15 @@ def can_kill(g: GameWorld, ch: Character, vict: Character | None, obj: Object | 
                 "Due to the nature of their current technique anything less than a Tier 4 or AOE attack will not work on them.\r\n",
             )
             return False
-        absorbing = char_get_absorbing(g, ch)
+        absorbing = ch.absorbing
         if absorbing is not None:
             send_to_char(g, ch, "You are too busy absorbing {}!\r\n", char_get_name(absorbing))
             return False
-        absorbby = char_get_absorbby(g, ch)
+        absorbby = ch.absorbby
         if absorbby is not None:
             send_to_char(g, ch, "You are too busy being absorbed by {}!\r\n", char_get_name(absorbby))
             return False
-        if char_get_altitude(vict) != char_get_altitude(ch) and ch.race is Race.NAMEK:
+        if vict.altitude != ch.altitude and ch.race is Race.NAMEK:
             act(g, "@GYou stretch your limbs toward @g$N@G in an attempt to hit $M!@n", True, ch, None, vict,
                 act_target(act_to.actor))  # fmt: skip
             act(g, "@g$n@G stretches $s limbs toward @RYOU@G in an attempt to land a hit!@n", True, ch, None, vict,
@@ -2049,31 +1983,21 @@ def can_kill(g: GameWorld, ch: Character, vict: Character | None, obj: Object | 
         if not has_flag(ch, AffFlag.FLYING) and has_flag(vict, AffFlag.FLYING) and num == 0:
             send_to_char(g, ch, "They are too far above you.\r\n")
             return False
-        if (
-            not char_is_npc(ch)
-            and char_get_altitude(ch) > char_get_altitude(vict)
-            and not char_is_npc(vict)
-            and num == 0
-        ):
-            if char_get_altitude(vict) < 0:
-                char_set_altitude(vict, char_get_altitude(ch))
+        if not char_is_npc(ch) and ch.altitude > vict.altitude and not char_is_npc(vict) and num == 0:
+            if vict.altitude < 0:
+                vict.altitude = ch.altitude
                 return True
             send_to_char(g, ch, "You are too far above them.\r\n")
             return False
-        if (
-            not char_is_npc(ch)
-            and char_get_altitude(ch) < char_get_altitude(vict)
-            and not char_is_npc(vict)
-            and num == 0
-        ):
-            if char_get_altitude(vict) > 2:
-                char_set_altitude(vict, char_get_altitude(ch))
+        if not char_is_npc(ch) and ch.altitude < vict.altitude and not char_is_npc(vict) and num == 0:
+            if vict.altitude > 2:
+                vict.altitude = ch.altitude
                 return True
             send_to_char(g, ch, "They are too far above you.\r\n")
             return False
         return True
     if obj is not None:
-        if has_flag(room_of(g, char_get_in_room(ch)), RoomFlag.PEACEFUL):
+        if has_flag(room_of(g, ch.in_room), RoomFlag.PEACEFUL):
             send_to_char(g, ch, "This room just has such a peaceful, easy feeling...\r\n")
             return False
         if has_flag(obj, ExtraFlag.UNBREAKABLE) and obj_get_vnum(g, obj) not in _BREAKABLE_UNBREAKABLES:
@@ -2163,7 +2087,7 @@ def stop_follower(g: GameWorld, ch: Character) -> None:
     """Called when stop following persons, or stopping charm. This will NOT do if a character quits/dies!!"""
     from dbat.net.messages import act, act_target
 
-    master = char_get_master(g, ch)
+    master = ch.master
     if master is None:
         mud_log("SYSERR: Assertion failed at stop_follower()!")  # the C++'s core_dump()
         return
@@ -2174,21 +2098,21 @@ def stop_follower(g: GameWorld, ch: Character) -> None:
         act(g, "$n stops following you.", True, ch, None, master, act_target(act_to.vict))
 
     if has_group(g, ch):
-        char_set_combatexpertise(ch, 0)
+        ch.combatexpertise = 0
 
     master.followers.remove(ch.id)
-    char_set_master(ch, None)
+    ch.master = None
 
 
 def add_follower(g: GameWorld, ch: Character, leader: Character) -> None:
     """ch follows leader. Do NOT call this before having checked if a circle of followers will arise."""
     from dbat.net.messages import act, act_target
 
-    if char_get_master(g, ch) is not None:
+    if ch.master is not None:
         mud_log("SYSERR: Assertion failed at add_follower()!")  # the C++'s core_dump()
         return
 
-    char_set_master(ch, leader)
+    ch.master = leader
     leader.followers.add(ch.id)
 
     act(g, "You now follow $N.", False, ch, None, leader, act_target(act_to.actor))
@@ -2219,45 +2143,37 @@ def _escapes(g: GameWorld, ch: Character, blocker: Character, how: str) -> None:
         blocker,
         act_target(act_to.actor),
     )
-    char_set_blocked(ch, None)
-    char_set_blocks(blocker, None)
+    ch.blocked = None
+    blocker.blocks = None
 
 
 def block_calc(g: GameWorld, ch: Character) -> bool:
     """Whether ch gets past whoever blocks their way (saying so either way)."""
     from dbat.net.messages import act, act_target
 
-    blocker = char_get_blocked(g, ch)
+    blocker = ch.blocked
     if blocker is None:
         return True
 
-    if char_get_speedi(g, ch) < char_get_speedi(g, blocker) and char_get_position(blocker) > POS_SITTING:
+    if char_get_speedi(g, ch) < char_get_speedi(g, blocker) and blocker.position > POS_SITTING:
         if not has_flag(blocker, AffFlag.BLIND) and not has_flag(blocker, PlayerFlag.EYEC):
-            minimum = min(char_get_aff_abils_cha(blocker) + rand_number(g, 5, 20), 100)
+            minimum = min(blocker.aff_abils.cha + rand_number(g, 5, 20), 100)
             escape = char_get_skill(ch, Skill.ESCAPE)
             if not escape or (escape and escape < rand_number(g, minimum, 120)):
                 act(g, "$n tries to leave, but can't outrun $N!", True, ch, None, blocker, act_target(act_to.notvict))
                 act(g, "$n tries to leave, but can't outrun you!", True, ch, None, blocker, act_target(act_to.vict))
                 act(g, "You try to leave, but can't outrun $N!", True, ch, None, blocker, act_target(act_to.actor))
-                if (
-                    has_flag(ch, AffFlag.FLYING)
-                    and not has_flag(blocker, AffFlag.FLYING)
-                    and char_get_altitude(ch) == 1
-                ):
+                if has_flag(ch, AffFlag.FLYING) and not has_flag(blocker, AffFlag.FLYING) and ch.altitude == 1:
                     send_to_char(g, blocker, "You're now floating in the air.\r\n")
                     set_flag(blocker, AffFlag.FLYING, True)
-                    char_set_altitude(blocker, char_get_altitude(ch))
-                elif (
-                    has_flag(ch, AffFlag.FLYING)
-                    and not has_flag(blocker, AffFlag.FLYING)
-                    and char_get_altitude(ch) == 2
-                ):
+                    blocker.altitude = ch.altitude
+                elif has_flag(ch, AffFlag.FLYING) and not has_flag(blocker, AffFlag.FLYING) and ch.altitude == 2:
                     send_to_char(g, blocker, "You're now floating high in the sky.\r\n")
                     set_flag(blocker, AffFlag.FLYING, True)
-                    char_set_altitude(blocker, char_get_altitude(ch))
+                    blocker.altitude = ch.altitude
                 return False
         _escapes(g, ch, blocker, "'s attempted block")
-    elif char_get_position(blocker) <= POS_SITTING:
+    elif blocker.position <= POS_SITTING:
         _escapes(g, ch, blocker, "")
     else:
         _escapes(g, ch, blocker, "'s attempted block")
@@ -2273,7 +2189,7 @@ def planet_check(g: GameWorld, ch: Character | None, vict: Character | None) -> 
     if vict is None:
         mud_log("ERROR: planet_check called without vict!")
         return False
-    if char_get_admlevel(vict) > 0:
+    if vict.admlevel > 0:
         return False
     here, there = ch.in_room, vict.in_room
     for flag in (
@@ -2308,7 +2224,7 @@ def sense_location(g: GameWorld, ch: Character) -> str:
     from dbat.olc.genzon import find_zone_by_thing
 
     message: str = ""  # a place none of the cases name
-    roomnum = char_get_in_room(ch)
+    roomnum = ch.in_room
     num = zone_place(g, find_zone_by_thing(g, roomnum))
     if num == 2:
         message = "East of Nexus City"
@@ -2575,16 +2491,16 @@ def char_has_arms(g: GameWorld, ch: Character) -> bool:
     """Whether ch has an arm to use (an NPC's, a sound one, or a cybernetic one), and isn't held so it can't."""
     arms = (
         (char_is_npc(ch) and (has_flag(ch, MobFlag.LARM) or has_flag(ch, MobFlag.RARM)))
-        or char_get_limb_condition(ch, 0) > 0
-        or char_get_limb_condition(ch, 1) > 0
+        or ch.limb_condition[(0)] > 0
+        or ch.limb_condition[(1)] > 0
         or has_flag(ch, PlayerFlag.CRARM)
         or has_flag(ch, PlayerFlag.CLARM)
     )
-    grappling, grappled = char_get_grappling(g, ch), char_get_grappled(g, ch)
+    grappling, grappled = ch.grappling, ch.grappled
     free = (
         (grappling is None and grappled is None)
-        or (grappling is not None and char_get_grap(ch) == 3)
-        or (grappled is not None and char_get_grap(ch) != 1 and char_get_grap(ch) != 4)
+        or (grappling is not None and ch.grap == 3)
+        or (grappled is not None and ch.grap != 1 and ch.grap != 4)
     )
     return arms and free
 
@@ -2593,16 +2509,16 @@ def _char_has_legs(g: GameWorld, ch: Character) -> bool:
     """Whether ch has a leg to use, and isn't held so it can't (unlike an arm, a wrap leaves the legs free)."""
     legs = (
         (char_is_npc(ch) and (has_flag(ch, MobFlag.LLEG) or has_flag(ch, MobFlag.RLEG)))
-        or char_get_limb_condition(ch, 2) > 0
-        or char_get_limb_condition(ch, 3) > 0
+        or ch.limb_condition[(2)] > 0
+        or ch.limb_condition[(3)] > 0
         or has_flag(ch, PlayerFlag.CRLEG)
         or has_flag(ch, PlayerFlag.CLLEG)
     )
-    grappling, grappled = char_get_grappling(g, ch), char_get_grappled(g, ch)
+    grappling, grappled = ch.grappling, ch.grappled
     free = (
         (grappling is None and grappled is None)
-        or (grappling is not None and char_get_grap(ch) == 3)
-        or (grappled is not None and char_get_grap(ch) != 1)
+        or (grappling is not None and ch.grap == 3)
+        or (grappled is not None and ch.grap != 1)
     )
     return legs and free
 
@@ -2613,10 +2529,10 @@ def limb_ok(g: GameWorld, ch: Character, type_: int) -> bool:
 
     if char_is_npc(ch):
         return not (has_flag(ch, AffFlag.ENSNARED) and rand_number(g, 1, 100) <= 90)
-    if char_get_grappling(g, ch) and char_get_grap(ch) != 3:
+    if ch.grappling and ch.grap != 3:
         send_to_char(g, ch, "You are too busy grappling!\r\n")
         return False
-    if char_get_grappled(g, ch) and char_get_grap(ch) in (1, 4):
+    if ch.grappled and ch.grap in (1, 4):
         send_to_char(g, ch, "You are unable to move while in this hold! Try using 'escape' to get out of it!\r\n")
         return False
     if playing_song(g, ch):
@@ -2627,13 +2543,13 @@ def limb_ok(g: GameWorld, ch: Character, type_: int) -> bool:
             return False
         if has_flag(ch, AffFlag.ENSNARED) and rand_number(g, 1, 100) <= 90:
             send_to_char(g, ch, "You are unable to move your arms while bound by this strong silk!\r\n")
-            char_set_wait(ch, PULSE_1SEC)
+            ch.wait = PULSE_1SEC
             return False
         if has_flag(ch, AffFlag.ENSNARED):
             act(g, "You manage to break the silk ensnaring your arms!", True, ch, None, None, act_target(act_to.actor))
             act(g, "$n manages to break the silk ensnaring $s arms!", True, ch, None, None, act_target(act_to.room))
             set_flag(ch, AffFlag.ENSNARED, False)
-        if char_get_equipment(ch, WEAR_WIELD1) and char_get_equipment(ch, WEAR_WIELD2):
+        if ch.equipment[WEAR_WIELD1] and ch.equipment[WEAR_WIELD2]:
             send_to_char(g, ch, "Your hands are full!\r\n")
             return False
     elif type_ > 0 and not _char_has_legs(g, ch):
@@ -2686,7 +2602,7 @@ def char_in_zone(g: GameWorld, ch: Character) -> zone_vnum:
     """The number of the zone ch is in (who must be in a room)."""
     from dbat.entities.room_utils import room_get_zone
 
-    return nn(room_get_zone(g, char_get_in_room(ch))).number
+    return nn(room_get_zone(g, ch.in_room)).number
 
 
 def check_skill(g: GameWorld, ch: Character, skill: Skill) -> bool:
@@ -2696,7 +2612,7 @@ def check_skill(g: GameWorld, ch: Character, skill: Skill) -> bool:
 
 def playing_song(g: GameWorld, ch: Character) -> bool:
     """Whether ch is playing a song, telling them so."""
-    if char_get_powerattack(ch) > 0:
+    if ch.powerattack > 0:
         send_to_char(g, ch, "You are currently playing a song! Enter the song command in order to stop!\r\n")
         return True
     return False
@@ -2741,13 +2657,13 @@ def char_lose_tail(g: GameWorld, ch: Character) -> None:
     if ch.race in (Race.ICER, Race.BIO):
         set_flag(ch, PlayerFlag.TAIL, False)
         remove_limb(g, ch, 6)
-        char_set_tail_growth(ch, 0)
+        ch.tail_growth = 0
     elif ch.race in (Race.SAIYAN, Race.HALFBREED):
         set_flag(ch, PlayerFlag.STAIL, False)
         remove_limb(g, ch, 5)
         if has_flag(ch, PlayerFlag.OOZARU):
             oozaru_revert(g, ch)
-        char_set_tail_growth(ch, 0)
+        ch.tail_growth = 0
 
 
 def trans_req(ch: Character, trans: int) -> int:
@@ -2756,351 +2672,351 @@ def trans_req(ch: Character, trans: int) -> int:
     if ch.race is Race.HUMAN:
         _sw1 = trans
         if _sw1 == 1:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 1500000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 1800000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 2100000
         elif _sw1 == 2:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 37500000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 35000000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 32500000
         elif _sw1 == 3:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 200000000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 190000000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 185000000
         elif _sw1 == 4:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 1400000000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 1200000000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 1100000000
     if ch.race is Race.HALFBREED:
         _sw2 = trans
         if _sw2 == 1:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 1500000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 1400000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 1200000
         elif _sw2 == 2:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 60000000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 55000000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 50000000
         elif _sw2 == 3:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 1200000000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 1050000000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 950000000
     if ch.race is Race.SAIYAN:
         if has_flag(ch, PlayerFlag.LSSJ):
             _sw3 = trans
             if _sw3 == 1:
-                if char_get_transclass(ch) == 1:
+                if ch.transclass == 1:
                     requirement = 600000
-                elif char_get_transclass(ch) == 2:
+                elif ch.transclass == 2:
                     requirement = 500000
-                elif char_get_transclass(ch) == 3:
+                elif ch.transclass == 3:
                     requirement = 450000
             elif _sw3 == 2:
-                if char_get_transclass(ch) == 1:
+                if ch.transclass == 1:
                     requirement = 300000000
-                elif char_get_transclass(ch) == 2:
+                elif ch.transclass == 2:
                     requirement = 250000000
-                elif char_get_transclass(ch) == 3:
+                elif ch.transclass == 3:
                     requirement = 225000000
         else:
             _sw4 = trans
             if _sw4 == 1:
-                if char_get_transclass(ch) == 1:
+                if ch.transclass == 1:
                     requirement = 1400000
-                elif char_get_transclass(ch) == 2:
+                elif ch.transclass == 2:
                     requirement = 1200000
-                elif char_get_transclass(ch) == 3:
+                elif ch.transclass == 3:
                     requirement = 1100000
             elif _sw4 == 2:
-                if char_get_transclass(ch) == 1:
+                if ch.transclass == 1:
                     requirement = 60000000
-                elif char_get_transclass(ch) == 2:
+                elif ch.transclass == 2:
                     requirement = 55000000
-                elif char_get_transclass(ch) == 3:
+                elif ch.transclass == 3:
                     requirement = 50000000
             elif _sw4 == 3:
-                if char_get_transclass(ch) == 1:
+                if ch.transclass == 1:
                     requirement = 160000000
-                elif char_get_transclass(ch) == 2:
+                elif ch.transclass == 2:
                     requirement = 150000000
-                elif char_get_transclass(ch) == 3:
+                elif ch.transclass == 3:
                     requirement = 140000000
             elif _sw4 == 4:
-                if char_get_transclass(ch) == 1:
+                if ch.transclass == 1:
                     requirement = 1800000000
-                elif char_get_transclass(ch) == 2:
+                elif ch.transclass == 2:
                     requirement = 1625000000
-                elif char_get_transclass(ch) == 3:
+                elif ch.transclass == 3:
                     requirement = 1400000000
     if ch.race is Race.NAMEK:
         _sw5 = trans
         if _sw5 == 1:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 400000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 360000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 335000
         elif _sw5 == 2:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 10000000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 9500000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 8000000
         elif _sw5 == 3:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 240000000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 220000000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 200000000
         elif _sw5 == 4:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 950000000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 900000000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 875000000
     if ch.race is Race.ICER:
         _sw6 = trans
         if _sw6 == 1:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 550000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 500000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 450000
         elif _sw6 == 2:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 20000000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 17500000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 15000000
         elif _sw6 == 3:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 180000000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 150000000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 125000000
         elif _sw6 == 4:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 880000000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 850000000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 820000000
     if ch.race is Race.MAJIN:
         _sw7 = trans
         if _sw7 == 1:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 2400000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 2200000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 2000000
         elif _sw7 == 2:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 50000000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 45000000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 40000000
         elif _sw7 == 3:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 1800000000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 1550000000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 1300000000
     if ch.race is Race.TRUFFLE:
         _sw8 = trans
         if _sw8 == 1:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 3800000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 3600000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 3500000
         elif _sw8 == 2:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 400000000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 300000000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 200000000
         elif _sw8 == 3:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 1550000000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 1450000000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 1250000000
     if ch.race is Race.MUTANT:
         _sw9 = trans
         if _sw9 == 1:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 200000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 180000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 160000
         elif _sw9 == 2:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 30000000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 27500000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 25000000
         elif _sw9 == 3:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 750000000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 700000000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 675000000
     if ch.race is Race.KAI:
         _sw10 = trans
         if _sw10 == 1:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 3250000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 3000000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 2850000
         elif _sw10 == 2:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 700000000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 650000000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 625000000
         elif _sw10 == 3:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 1500000000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 1300000000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 1250000000
     if ch.race is Race.KONATSU:
         _sw11 = trans
         if _sw11 == 1:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 2000000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 1800000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 1600000
         elif _sw11 == 2:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 250000000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 225000000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 200000000
         elif _sw11 == 3:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 1600000000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 1400000000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 1300000000
     if ch.race is Race.ANDROID:
         _sw12 = trans
         if _sw12 == 1:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 1200000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 1000000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 850000
         elif _sw12 == 2:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 8500000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 8000000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 7750000
         elif _sw12 == 3:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 55000000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 50000000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 40000000
         elif _sw12 == 4:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 325000000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 300000000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 275000000
         elif _sw12 == 5:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 900000000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 800000000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 750000000
         elif _sw12 == 6:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 1300000000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 1200000000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 1100000000
     if ch.race is Race.BIO:
         _sw13 = trans
         if _sw13 == 1:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 2000000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 1800000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 1700000
         elif _sw13 == 2:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 30000000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 25000000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 20000000
         elif _sw13 == 3:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 235000000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 220000000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 210000000
         elif _sw13 == 4:
-            if char_get_transclass(ch) == 1:
+            if ch.transclass == 1:
                 requirement = 1500000000
-            elif char_get_transclass(ch) == 2:
+            elif ch.transclass == 2:
                 requirement = 1300000000
-            elif char_get_transclass(ch) == 3:
+            elif ch.transclass == 3:
                 requirement = 1150000000
     return requirement
 
@@ -3129,9 +3045,9 @@ def cureStatusKnockedOut(g: GameWorld, ch: Character, announce: bool) -> None:
             send_to_char(g, ch, "You are no longer knocked out, and wake up!@n\r\n")
         carrier = char_get_carried_by(g, ch)
         if carrier is not None:
-            carry_drop(g, carrier, 0 if char_get_alignment(carrier) > 50 else 1)
+            carry_drop(g, carrier, 0 if carrier.alignment > 50 else 1)
         set_flag(ch, AffFlag.KNOCKED, False)
-        char_set_position(ch, POS_SITTING)
+        ch.position = POS_SITTING
 
 
 def _cureStatusBurn(g: GameWorld, ch: Character, announce: bool) -> None:
@@ -3159,11 +3075,11 @@ _LIMB_NAMES = ("", "right arm", "left arm", "right leg", "left leg")
 def _restoreLimbs(g: GameWorld, ch: Character, announce: bool) -> None:
     for limb in range(1, 5):
         if announce:
-            if char_get_limb_condition(ch, limb - 1) <= 0:
+            if ch.limb_condition[(limb - 1)] <= 0:
                 send_to_char(g, ch, "Your {} grows back!\r\n", _LIMB_NAMES[limb])
-            elif char_get_limb_condition(ch, limb - 1) < 50:
+            elif ch.limb_condition[(limb - 1)] < 50:
                 send_to_char(g, ch, "Your {} is no longer broken!\r\n", _LIMB_NAMES[limb])
-        char_set_limb_condition(ch, limb - 1, 100)
+        ch.limb_condition[(limb - 1)] = 100
     char_gain_tail(g, ch, announce)
 
 
@@ -3216,12 +3132,12 @@ def resurrect(g: GameWorld, ch: Character, mode: int) -> None:
     set_flag(ch, AffFlag.SPIRIT, False)
     set_flag(ch, PlayerFlag.PDEATH, False)
     char_from_room(g, ch)
-    droom = char_get_droom(ch)
+    droom = ch.droom
     if droom is not None and droom != room_vnum(0) and droom != room_vnum(1):
         char_to_room(g, ch, droom)
     else:
         char_to_room(g, ch, sensei_start_room(ch.sensei))
-    look_at_room(g, char_get_in_room(ch), ch, 0)
+    look_at_room(g, ch.in_room, ch, 0)
 
     dur = 100
     if mode == 1:
@@ -3247,11 +3163,11 @@ def resurrect(g: GameWorld, ch: Character, mode: int) -> None:
         assign_affect(g, ch, AffFlag.WEAKENED_STATE, Skill.WARP_POOL, dur, str_, con, intel, agl, wis, spd)
         if losschance >= 100:
             psloss = rand_number(g, 100, 300)
-            char_set_practice_points(g, ch, char_get_practice_points(g, ch) - psloss)
+            ch.practice_points = ch.practice_points - psloss
             send_to_char(g, ch, "@R...and a loss of @r{:d}@R PS!@n", psloss)
-            if char_get_practice_points(g, ch) < 0:
-                char_set_practice_points(g, ch, 0)
-    char_set_deathtime(ch, 0)
+            if ch.practice_points < 0:
+                ch.practice_points = 0
+    ch.deathtime = 0
     act(g, "$n's body forms in a pool of @Bblue light@n.", True, ch, None, None, act_target(act_to.room))
 
 
@@ -3282,9 +3198,9 @@ def is_soft_cap(ch: Character, type_: int, mult: float) -> bool:
     against = 0
     kind = ch.race.soft_cap_type(ch)
     if kind == SOFTCAP_FIXED:
-        against = (getBasePL(ch), getBaseKI(ch), getBaseST(ch))[type_] if 0 <= type_ <= 2 else 0
+        against = (ch.basepl, ch.baseki, ch.basest)[type_] if 0 <= type_ <= 2 else 0
     elif kind == SOFTCAP_VARIABLE:
-        against = getBasePL(ch) + getBaseKI(ch) + getBaseST(ch)
+        against = ch.basepl + ch.baseki + ch.basest
         if ch.race is Race.ANDROID and type_ > 0:
             cur_cap += type_
     return against >= cur_cap
@@ -3302,7 +3218,7 @@ def die_follower(g: GameWorld, ch: Character) -> None:
     """Called when a character that follows/is followed dies."""
     from dbat.entities.iterate import char_followers
 
-    if char_get_master(g, ch) is not None:
+    if ch.master is not None:
         stop_follower(g, ch)
     for fol in char_followers(g, ch):
         stop_follower(g, fol)
@@ -3385,7 +3301,7 @@ def dispel_ash(g: GameWorld, ch: Character) -> None:
     if ash is not None:
         roll = axion_dice(g, 0)
         bonus = {3: 0, 2: 10, 1: 20}.get(ash.cost)
-        if bonus is not None and char_get_aff_abils_intel(ch) + bonus > roll:
+        if bonus is not None and ch.aff_abils.intel + bonus > roll:
             act(
                 g,
                 "@GYou clear the air with the shockwaves of your power!@n",
@@ -3431,7 +3347,7 @@ def purge_homing(g: GameWorld, ch: Character) -> None:
 
     for obj in room_contents(g, ch.in_room):
         if obj_get_vnum(g, obj) in (obj_vnum(80), obj_vnum(81)):
-            if obj_get_target(g, obj) is ch or obj_get_user(g, obj) is ch:
+            if obj.target is ch or obj.user is ch:
                 act(
                     g,
                     "$p @wloses its target and flies off into the distance.@n",
@@ -3545,9 +3461,9 @@ def roll_pursue(g: GameWorld, ch: Character | None, vict: Character | None) -> b
         set_flag(vict, AffFlag.PURSUIT, False)
         return True
     send_to_char(g, ch, "@RYou fail to pursue after them!@n\r\n")
-    if char_get_fighting(g, ch) is not None:
+    if ch.fighting is not None:
         stop_fighting(g, ch)
-    if char_get_fighting(g, vict) is not None:
+    if vict.fighting is not None:
         stop_fighting(g, vict)
     return False
 
@@ -3636,7 +3552,7 @@ _CHARGE_NEEDED = (49, 44, 39, 34, 29, 24, 19, 14, 9, 4)
 
 def check_points(g: GameWorld, ch: Character, ki: int, st: int) -> bool:
     """Whether they have enough stamina or charged ki to preform the skill"""
-    if char_get_preference(ch) == PREFERENCE_H2H and ch.charge >= getMaxKI(g, ch) * 0.1:
+    if ch.preference == PREFERENCE_H2H and ch.charge >= getMaxKI(g, ch) * 0.1:
         st = int(st - st * 0.5)
 
     fail = False
@@ -3695,9 +3611,9 @@ def pcost(g: GameWorld, ch: Character, ki: float, st: int) -> None:
             st += st // 20 * ch.kaioken
         if has_flag(ch, AffFlag.HASS):
             st = int(st + st * 0.3)
-        if not char_is_npc(ch) and char_get_bonuses(ch, BONUS_HARDWORKER) > 0:
+        if not char_is_npc(ch) and ch.bonuses[BONUS_HARDWORKER] > 0:
             st = int(st - st * 0.25)
-        elif not char_is_npc(ch) and char_get_bonuses(ch, BONUS_SLACKER) > 0:
+        elif not char_is_npc(ch) and ch.bonuses[BONUS_SLACKER] > 0:
             st = int(st + st * 0.25)
         if ch.race is Race.ICER:
             for flag, mult in (
@@ -3709,7 +3625,7 @@ def pcost(g: GameWorld, ch: Character, ki: float, st: int) -> None:
                 if has_flag(ch, flag):
                     st = int(st * mult)
                     break
-        if char_get_preference(ch) == PREFERENCE_H2H and ch.charge >= getMaxKI(g, ch) * 0.1:
+        if ch.preference == PREFERENCE_H2H and ch.charge >= getMaxKI(g, ch) * 0.1:
             st = int(st - st * 0.5)
             ch.charge -= st
             if ch.charge < 0:
@@ -3778,8 +3694,8 @@ def handle_evolution(g: GameWorld, ch: Character, dmg: int) -> None:
             elif rand_number(g, 1, 4) >= 3:
                 rand1 += 0.01
                 rand2 += 0.01
-            plgain = int(getBasePL(ch) * rand1)
-            stamgain = int(getBaseST(ch) * rand2)
+            plgain = int(ch.basepl * rand1)
+            stamgain = int(ch.basest * rand2)
             armorgain = _armor_evolve(ch)
             gainBasePL(ch, plgain, False)
             gainBaseST(ch, stamgain, False)
@@ -3920,15 +3836,13 @@ def setStatusKnockedOut(ch: Character) -> None:
 
 
 def _char_can_carry_obj(g: GameWorld, ch: Character, obj: Object) -> bool:
-    return char_get_carry_weight(ch) + obj_get_weight(obj) <= getMaxCarryWeight(g, ch) and char_get_carry_items(
-        ch
-    ) + 1 <= char_can_carry_n(ch)
+    return ch.carry_weight + obj.weight <= getMaxCarryWeight(g, ch) and ch.carry_items + 1 <= char_can_carry_n(ch)
 
 
 def char_can_get_obj(g: GameWorld, ch: Character, obj: Object) -> bool:
     return (
         has_flag(obj, WearFlag.TAKE)
-        and obj_get_sitting(g, obj) is None
+        and obj.sitting is None
         and _char_can_carry_obj(g, ch, obj)
         and char_can_see_obj(g, ch, obj)
     )
@@ -3951,7 +3865,7 @@ _PARTY_EXCOL = ("@r", "@R", "@R", "@M", "@M", "@M", "@G", "@g", "@w")
 def _party_member(g: GameWorld, member: Character) -> tuple[int, int, int, int]:
     """A party member's health for report_party_health(): (PL percent, its colour, charge percent, stamina's place)."""
     plperc = getCurPL(g, member) * 100 // getEffMaxPL(g, member)
-    kiperc = char_get_charge(member) * 100 // getMaxKI(g, member)
+    kiperc = member.charge * 100 // getMaxKI(g, member)
     plc = 3 if plperc >= 80 else 2 if plperc >= 50 else 1 if plperc >= 30 else 0
     st = getCurST(g, member)
     most = getMaxST(g, member)
@@ -3978,7 +3892,7 @@ def report_party_health(g: GameWorld, ch: Character) -> str:
     """The group's health, four members across, for the prompt."""
     if not has_flag(ch, AffFlag.GROUP):
         return ""
-    if not ch.followers and char_get_master(g, ch) is None:
+    if not ch.followers and ch.master is None:
         return ""
 
     party: list[Character] = []
@@ -3990,7 +3904,7 @@ def report_party_health(g: GameWorld, ch: Character) -> str:
 
     if ch.followers:
         heading = str_format("@D[@BG@D]-------@mF@D------- -------@mF@D------- -------@mF@D------- -------@mF@D-------[@BG@D] <@RV@Y{}@R>@n\n",
-                             add_commas(char_get_combatexpertise(ch)))  # fmt: skip
+                             add_commas(ch.combatexpertise))  # fmt: skip
         count = 0
         for fol in char_followers(g, ch):
             if not has_flag(fol, AffFlag.GROUP):
@@ -4000,7 +3914,7 @@ def report_party_health(g: GameWorld, ch: Character) -> str:
                 if count <= 4:
                     add(fol)
     else:
-        master = char_get_master(g, ch)
+        master = ch.master
         if master is None or not has_flag(master, AffFlag.GROUP):
             return ""
         heading = "@D[@BG@D]-------@YL@D------- -------@mF@D------- -------@mF@D------- -------@mF@D-------[@BG@D]@n\n"
@@ -4092,7 +4006,7 @@ def demon_refill_lf(g: GameWorld, ch: Character, num: int) -> None:
     """Each demon in ch's room short of life force feeds ch some (quirk: ch is refilled, the demon told it drew)."""
     from dbat.net.messages import act, act_target
 
-    for tch in room_people(g, char_get_in_room(ch)):
+    for tch in room_people(g, ch.in_room):
         if tch.race is not Race.DEMON:
             continue
         if getCurLF(g, tch) >= getMaxLF(g, tch):

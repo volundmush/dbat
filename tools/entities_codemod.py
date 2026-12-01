@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """The entities plan's rewrites (PYTHON_PORT.md §8.8), stage by stage.
 
-    py/.venv/bin/python tools/entities_codemod.py rename     # E1: the classes renamed and moved to dbat.entities
+    py/.venv/bin/python tools/entities_codemod.py rename      # E1: the classes renamed and moved to dbat.entities
+    py/.venv/bin/python tools/entities_codemod.py accessors   # E3: the simple accessors made field reads and writes
+    py/.venv/bin/python tools/entities_codemod.py properties  # E3: id references and player-only fields made properties
 
 rename: char_data -> Character and the rest (CLASSES), by whole word in py/src and py/tests (the names are unique);
 each class moves from dbat/structs.py to its own module (MODULES), re-exported lazily by dbat/entities/__init__.py;
@@ -177,10 +179,282 @@ def rename() -> None:
     subprocess.run([sys.executable, "-m", "ruff", "format", "-q", "src", "tests"], cwd=PY)
 
 
+ACCESSORS = SRC / "entities" / "accessors.py"
+LEGACY = SRC / "harness" / "legacy_api.py"
+_ATOMS = (ast.Name, ast.Attribute, ast.Call, ast.Subscript)
+
+
+def _plain(e: ast.AST) -> bool:
+    return all(isinstance(n, (ast.Name, ast.Attribute, ast.Subscript, ast.Constant, ast.Load, ast.Store)) for n in ast.walk(e))
+
+
+def inlinable() -> dict[str, tuple[str, list[str], str]]:
+    """The accessors whose body is one field read (`return x.f`, `return x.a.b`, `return x.f[i]`) or one field write
+    (`x.f = v`), each parameter used once: name -> (get or set, parameters, the field expression with each parameter
+    a placeholder)."""
+    table: dict[str, tuple[str, list[str], str]] = {}
+    for f in ast.parse(ACCESSORS.read_text()).body:
+        if not isinstance(f, ast.FunctionDef) or f.args.defaults or f.args.kwonlyargs or f.args.vararg:
+            continue
+        body = [s for s in f.body if not (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant))]
+        params = [a.arg for a in f.args.args]
+        if len(body) != 1:
+            continue
+        s = body[0]
+        if isinstance(s, ast.Return) and isinstance(s.value, (ast.Attribute, ast.Subscript)) and _plain(s.value):
+            kind, field_expr, rest = "get", s.value, []
+        elif (isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.targets[0], (ast.Attribute, ast.Subscript))
+              and _plain(s.targets[0]) and isinstance(s.value, ast.Name) and s.value.id == params[-1]):  # fmt: skip
+            kind, field_expr, rest = "set", s.targets[0], [s.value.id]
+        else:
+            continue
+        used = [n.id for n in ast.walk(field_expr) if isinstance(n, ast.Name)] + rest
+        if sorted(used) != sorted(params) or len(set(used)) != len(used):
+            continue
+        tmpl = ast.parse(ast.unparse(field_expr), mode="eval").body
+        for n in ast.walk(tmpl):
+            if isinstance(n, ast.Name):
+                n.id = f"__P{params.index(n.id)}__"
+        table[f.name] = (kind, params, ast.unparse(tmpl))
+    return table
+
+
+def _arg_text(e: Edits, a: ast.expr, as_base: bool) -> str:
+    t = e.text(a)
+    if isinstance(a, ast.NamedExpr) or (as_base and not isinstance(a, _ATOMS)):
+        return f"({t})"
+    return t
+
+
+def rewrite_accessors(table: dict[str, tuple[str, list[str], str]]) -> list[str]:
+    """Each call of an inlinable accessor imported from dbat.entities.accessors made its field expression; a setter
+    only as a statement, and not where both the target's and the value's arguments call something (the order they're
+    worked out in would change). Returns what was left, for a hand."""
+    left: list[str] = []
+    for p in files():
+        if p in (ACCESSORS, LEGACY):
+            continue
+        source = p.read_text()
+        tree = ast.parse(source)
+        imported = {a.asname or a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)
+                    and n.module == "dbat.entities.accessors" for a in n.names if a.name == (a.asname or a.name)}  # fmt: skip
+        defined = {n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.ClassDef))}
+        names = (imported - defined) & set(table)
+        if not names:
+            continue
+        parents: dict[ast.AST, ast.AST] = {}
+        for n in ast.walk(tree):
+            for c in ast.iter_child_nodes(n):
+                parents[c] = n
+        e = Edits(source)
+        done: list[ast.Call] = []
+        for n in ast.walk(tree):
+            if not (isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in names):
+                continue
+            kind, params, tmpl = table[n.func.id]
+            where = f"{p.relative_to(PY)}:{n.lineno}"
+            if n.keywords or len(n.args) != len(params) or any(isinstance(a, ast.Starred) for a in n.args):
+                left.append(f"{where} {n.func.id}: unusual arguments")
+                continue
+            if "#" in e.text(n):
+                left.append(f"{where} {n.func.id}: a comment inside the call")
+                continue
+            dropped = [a for i, a in enumerate(n.args) if f"__P{i}__" not in tmpl and (kind == "get" or i < len(n.args) - 1)]
+            if any(not _plain(a) for a in dropped):  # an argument the field doesn't need (the world) mustn't do anything
+                left.append(f"{where} {n.func.id}: an argument left out would have been worked out")
+                continue
+            # nested accessor calls inside the arguments: leave this one for a second pass
+            if any(isinstance(x, ast.Call) and isinstance(x.func, ast.Name) and x.func.id in names
+                   for a in n.args for x in ast.walk(a)):  # fmt: skip
+                continue
+            if kind == "get":
+                out = tmpl
+                for i, a in enumerate(n.args):
+                    out = out.replace(f"__P{i}__", _arg_text(e, a, as_base=True))
+                e.replace(n, out)
+                done.append(n)
+            else:
+                if not isinstance(parents.get(n), ast.Expr):
+                    continue  # in an expression (a lambda's): kept as a call
+                target_args, value = n.args[:-1], n.args[-1]
+                if any(isinstance(x, ast.Call) for x in ast.walk(value)) and any(
+                    isinstance(x, ast.Call) for a in target_args for x in ast.walk(a)
+                ):
+                    left.append(f"{where} {n.func.id}: both sides call something")
+                    continue
+                out = tmpl
+                for i, a in enumerate(target_args):
+                    out = out.replace(f"__P{i}__", _arg_text(e, a, as_base=True))
+                e.replace(n, f"{out} = {_arg_text(e, value, as_base=False)}")
+                done.append(n)
+        t = e.apply()
+        if t != source:
+            p.write_text(t)
+    return left
+
+
+def _referenced() -> set[str]:
+    names: set[str] = set()
+    for p in files():
+        if p in (ACCESSORS, LEGACY):
+            continue
+        tree = ast.parse(p.read_text())
+        imports = {id(a) for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) for a in n.names}
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Name):
+                names.add(n.id)
+            elif isinstance(n, ast.alias) and id(n) not in imports:
+                names.add(n.name)
+    return names
+
+
+def prune_accessors(table: dict[str, tuple[str, list[str], str]]) -> list[str]:
+    """Deletes the inlined accessors nothing uses now; those the scene files call move, as they are, to
+    dbat/harness/legacy_api.py."""
+    sys.path.insert(0, str(PY / "src"))
+    from dbat.harness.scene_names import GAME
+
+    used = _referenced()
+    source = ACCESSORS.read_text()
+    tree = ast.parse(source)
+    lines = source.splitlines(keepends=True)
+    gone: list[str] = []
+    legacy: list[str] = []
+    cuts: list[tuple[int, int]] = []
+    for f in tree.body:
+        if isinstance(f, ast.FunctionDef) and f.name in table and f.name not in used:
+            start, end = f.lineno - 1, f.end_lineno or f.lineno
+            if f.name in GAME:
+                legacy.append("".join(lines[start:end]))
+            cuts.append((start, end))
+            gone.append(f.name)
+    for start, end in sorted(cuts, reverse=True):
+        while end < len(lines) and lines[end].strip() == "":
+            end += 1
+        del lines[start:end]
+    ACCESSORS.write_text("".join(lines))
+    if legacy and LEGACY.exists():  # a later stage's: after the earlier ones (ruff sorts the imports it needs)
+        header_end = source.index("\n\n\ndef ")
+        head = source[:header_end].split('"""', 2)[2]
+        old = LEGACY.read_text()
+        doc_end = old.index('"""', 3) + 3
+        LEGACY.write_text(old[:doc_end] + head + old[doc_end:].rstrip("\n") + "\n\n\n" + "\n\n".join(legacy))
+    elif legacy:
+        header_end = source.index("\n\n\ndef ")  # the accessors' module header: their imports
+        head = source[:header_end].split('"""', 2)[2]  # without its docstring
+        LEGACY.write_text(
+            '"""The simple accessors the scene files (shared with the frozen C++) still call by their C++ names, moved '
+            "here as they were\nwhen the game's code took to reading and writing the fields themselves (PYTHON_PORT.md "
+            '§8.8). dbat.harness.scene_bindings\nfinds them; nothing else should use them."""' + head + "\n\n\n"
+            + "\n\n".join(legacy)
+        )
+    return gone
+
+
+def accessors() -> None:
+    table = inlinable()
+    print(f"{len(table)} inlinable accessors")
+    left: list[str] = []
+    for _ in range(4):  # nested calls (an accessor's argument another's) come out a pass at a time
+        left = rewrite_accessors(table)
+    gone = prune_accessors(table)
+    print(f"{len(gone)} removed; left for a hand:", *sorted(set(left)), sep="\n  ")
+    subprocess.run([sys.executable, "-m", "ruff", "check", "--fix", "-q", "--select", "I,F401", "src", "tests"], cwd=PY)
+    subprocess.run([sys.executable, "-m", "ruff", "format", "-q", "src", "tests"], cwd=PY)
+
+
+_REF = re.compile(r"return (char|obj)_by_id\(g, (\w+)\.(\w+)_uid\) if \2\.\3_uid else None")
+_PS = re.compile(r'ps = ps_of\(g, ch, "(\w+)"\)\n    return ps\.\1 if ps is not None else (.+)')
+CHARACTER = SRC / "entities" / "character" / "__init__.py"
+OBJECT = SRC / "entities" / "object.py"
+
+
+def property_accessors() -> tuple[dict[str, tuple[str, list[str], str]], dict[Path, list[str]]]:
+    """The id references (char_get_fighting(g, ch) -> ch.fighting) and the player-only fields
+    (char_get_gauntlet(g, ch) -> ch.gauntlet): the call table, and the properties each class gets."""
+    source = ACCESSORS.read_text()
+    fns = {f.name: f for f in ast.parse(source).body if isinstance(f, ast.FunctionDef)}
+    table: dict[str, tuple[str, list[str], str]] = {}
+    props: dict[Path, list[str]] = {CHARACTER: [], OBJECT: []}
+    for name, f in fns.items():
+        text = ast.get_source_segment(source, f) or ""
+        setter = name.replace("_get_", "_set_")
+        if setter not in fns or not name.startswith(("char_get_", "obj_get_")):
+            continue
+        returns = ast.unparse(f.returns) if f.returns is not None else "None"
+        set_params = [a.arg for a in fns[setter].args.args]
+        if m := _REF.search(text):
+            field = m.group(3)
+            what = "Character" if m.group(1) == "char" else "Object"
+            table_name = "characters" if what == "Character" else "objects"
+            props[CHARACTER if name.startswith("char_") else OBJECT].append(
+                f"""    @property
+    def {field}(self) -> {returns}:
+        \"\"\"By id ({field}_uid): None if it's 0 or names no {what.lower()} now.\"\"\"
+        return self.world.{table_name}.find(self.{field}_uid) if self.{field}_uid else None
+
+    @{field}.setter
+    def {field}(self, v: {what} | None) -> None:
+        self.{field}_uid = v.id if v is not None else 0
+""")
+        elif m := _PS.search(text):
+            field = m.group(1)
+            props[CHARACTER].append(
+                f"""    @property
+    def {field}(self) -> {returns}:
+        \"\"\"A player's; for an NPC, logged, and {m.group(2)}.\"\"\"
+        ps = ps_or_log(self, "{field}")
+        return ps.{field} if ps is not None else {m.group(2)}
+
+    @{field}.setter
+    def {field}(self, v: {returns}) -> None:
+        ps = ps_or_log(self, "{field}")
+        if ps is not None:
+            ps.{field} = v
+""")
+        else:
+            continue
+        params = [a.arg for a in f.args.args]
+        table[name] = ("get", params, f"__P{params.index(params[-1])}__.{field}")
+        table[setter] = ("set", set_params, f"__P{len(set_params) - 2}__.{field}")
+    return table, props
+
+
+def add_properties(props: dict[Path, list[str]]) -> None:
+    for path, code in props.items():
+        if not code:
+            continue
+        s = path.read_text()
+        anchor = "\n    @property\n    def uid(self) -> int:"
+        assert s.count(anchor) == 1, path
+        s = s.replace(anchor, "\n" + "\n".join(code) + anchor)
+        if "ps_or_log" in "".join(code) and "def ps_or_log" not in s:
+            s = s.replace("\nfrom dbat.entities.entity import Entity\n",
+                          "\nfrom dbat.entities.entity import Entity\nlazy from dbat.entities.accessors import ps_or_log\n", 1)
+        path.write_text(s)
+
+
+def properties() -> None:
+    table, props = property_accessors()
+    print(f"{len(table)} accessors to properties")
+    add_properties(props)
+    left: list[str] = []
+    for _ in range(4):
+        left = rewrite_accessors(table)
+    gone = prune_accessors(table)
+    print(f"{len(gone)} removed; left for a hand:", *sorted(set(left)), sep="\n  ")
+    subprocess.run([sys.executable, "-m", "ruff", "check", "--fix", "-q", "--select", "I,F401", "src", "tests"], cwd=PY)
+    subprocess.run([sys.executable, "-m", "ruff", "format", "-q", "src", "tests"], cwd=PY)
+
+
 def main() -> None:
     match sys.argv[1:]:
         case ["rename"]:
             rename()
+        case ["accessors"]:
+            accessors()
+        case ["properties"]:
+            properties()
         case _:
             sys.exit(__doc__)
 

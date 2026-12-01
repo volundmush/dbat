@@ -6,7 +6,6 @@ from __future__ import annotations
 from dbat.commands.informative.rp import readIntro
 from dbat.consts import CON_PLAYING, WEAR_EYE, ExtraFlag, PlayerFlag, RoomFlag
 from dbat.entities import Character, Object, Zone
-from dbat.entities.accessors import char_get_admlevel, char_get_alignment, char_get_equipment, char_get_invis_level
 from dbat.entities.character_utils import (
     char_get_skill,
     char_is_awake,
@@ -85,7 +84,7 @@ def _stronger_or_weaker(g: GameWorld, ch: Character, tch: Character) -> str:
 
 
 def _aura(ch: Character) -> str:
-    align = char_get_alignment(ch)
+    align = ch.alignment
     if align >= 1000:
         return ", with a @wsaintly@Y aura,"
     if align >= 500:
@@ -113,7 +112,7 @@ def send_to_sense(g: GameWorld, type_: int, messg: str, ch: Character) -> None:
         if i.connected != CON_PLAYING:
             continue
         tch = nn(i.character)
-        obj = char_get_equipment(tch, WEAR_EYE)
+        obj = tch.equipment[WEAR_EYE]
         if tch is ch:
             continue
         if not char_get_skill(tch, Skill.SENSE):
@@ -214,14 +213,14 @@ def send_to_scouter(g: GameWorld, messg: str, ch: Character, num: int, type_: in
         if i.connected != CON_PLAYING:
             continue
         tch = nn(i.character)
-        obj = char_get_equipment(tch, WEAR_EYE)
+        obj = tch.equipment[WEAR_EYE]
         if tch is ch:
             continue
         if (room_get_zone(g, ch.in_room) is not room_get_zone(g, tch.in_room) and type_ == 0) or not char_is_awake(tch):
             continue
         if has_flag(room_of(g, ch.in_room), RoomFlag.SHIP):
             continue
-        if char_get_invis_level(g, ch) > char_get_admlevel(tch):
+        if ch.invis_level > tch.admlevel:
             continue
         if ch.race is Race.ANDROID:
             continue
