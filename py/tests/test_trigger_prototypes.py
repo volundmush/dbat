@@ -3,10 +3,14 @@ counts it; an instance's vnum is its prototype's; and trigedit's copy quirk (ins
 
 from __future__ import annotations
 
+import io
+import sys
+
 from dbat.dg.program import lex
 from dbat.dg.scripts import extract_trigger
 from dbat.dg.triggers import Trigger, TriggerPrototype
 from dbat.entities.game_world import game_world_create
+from dbat.util.log import set_logfile
 from dbat.vnum import trig_vnum
 
 
@@ -38,8 +42,14 @@ def test_extract_uncounts() -> None:
 
 
 def test_unnamed() -> None:
-    proto = _proto(300, "")
-    assert proto.spawn().name == "unnamed trigger"
+    log = io.StringIO()
+    set_logfile(log)
+    try:
+        proto = _proto(300, "")
+        assert proto.spawn().name == "unnamed trigger"
+    finally:
+        set_logfile(sys.stderr)
+    assert "Trigger with no name! (300)" in log.getvalue()
 
 
 def test_trigedit_copy_quirk() -> None:

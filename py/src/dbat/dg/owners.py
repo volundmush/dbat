@@ -191,7 +191,7 @@ class ObjectOwner(_HasScripts):
                           raw_or_none(obj_room(self)))  # fmt: skip
 
     def run_script_command(self: Object, line: str) -> None:
-        from dbat.dg.commands.object import obj_command_interpreter
+        from dbat.dg.commands.tables import obj_command_interpreter
 
         obj_command_interpreter(self.world, self, line)
 
@@ -268,7 +268,7 @@ class RoomOwner(_HasScripts):
         return str_format("room '{}' #{:d}", self.name, self.number)
 
     def run_script_command(self: Room, line: str) -> None:
-        from dbat.dg.commands.room import wld_command_interpreter
+        from dbat.dg.commands.tables import wld_command_interpreter
 
         wld_command_interpreter(self.world, self, line)
 
