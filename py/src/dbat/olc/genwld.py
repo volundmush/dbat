@@ -6,7 +6,6 @@ from __future__ import annotations
 import dataclasses
 
 from dbat.consts import ADMLVL_GOD, LOG_BRF, NUM_OF_DIRS, SL_WLD
-from dbat.dg.scripts import extract_script
 from dbat.entities import Room
 from dbat.entities.iterate import room_contents, room_people
 from dbat.entities.relocate import char_to_room, obj_to_room
@@ -65,8 +64,7 @@ def add_room(g: GameWorld, room: Room) -> room_vnum | None:
     vnum = room.number
     slot = room_of(g, vnum)
     if slot is not None:
-        if slot.script is not None:
-            extract_script(g, slot)
+        slot.scripts.extract()
         people, contents = slot.people, slot.contents
         # copy_room(): Don't put people and objects in two locations.
         free_room_strings(slot)
@@ -118,8 +116,7 @@ def delete_room(g: GameWorld, vnum: room_vnum) -> bool:
         char_to_room(g, ppl, room_vnum(0))
 
     free_room_strings(room)
-    if room.script is not None:
-        extract_script(g, room)
+    room.scripts.extract()
     room.proto_script.clear()
 
     # Exits to this room go nowhere, or are removed if they had nothing to show.

@@ -52,8 +52,6 @@ from dbat.consts import (
     size_names,
 )
 from dbat.db.world.mobiles import save_mobiles
-from dbat.dg.scripts import copy_proto_script, extract_script
-from dbat.dg.triggers import assign_triggers
 from dbat.entities import Character, MobPrototype, Zone
 from dbat.entities.character_utils import (
     find_zone,
@@ -440,10 +438,8 @@ class mob_editor(olc_session):
                 for live in list(g.each_character()):  # and those in the game
                     if live.nr != self.vnum:
                         continue
-                    if live.script is not None:
-                        extract_script(g, live)
-                    copy_proto_script(proto, live)
-                    assign_triggers(g, live)
+                    live.scripts.extract()
+                    live.scripts.assign_from_prototype(proto)
             mudlog(
                 g,
                 LOG_CMP,

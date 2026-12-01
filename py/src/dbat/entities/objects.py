@@ -22,8 +22,6 @@ from dbat.consts import (
     weapon_type,
 )
 from dbat.dg.registry import new_object_id, register_object
-from dbat.dg.scripts import copy_proto_script
-from dbat.dg.triggers import assign_triggers
 from dbat.entities import Character, Object, ObjectPrototype, ObjectTemplate
 from dbat.entities.flags import set_flag
 from dbat.entities.game_world import game_now
@@ -164,7 +162,7 @@ def create_obj(g: GameWorld) -> Object:
     register_object(g, obj)
     obj.generation = game_now(g)
     obj.unique_id = -1
-    assign_triggers(g, obj)
+    obj.scripts.assign_from_prototype()
     return obj
 
 
@@ -192,8 +190,7 @@ def spawn_object(proto: ObjectPrototype) -> Object:
     obj.generation = game_now(g)
     obj.unique_id = -1
 
-    copy_proto_script(proto, obj)
-    assign_triggers(g, obj)
+    obj.scripts.assign_from_prototype(proto)
     if obj_get_vnum(g, obj) == obj_vnum(65):
         obj.healcharge = 20
     if obj.type_flag == ITEM_FOOD:

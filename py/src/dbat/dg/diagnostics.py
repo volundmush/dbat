@@ -60,13 +60,11 @@ def _find_actor(g: GameWorld, trig: Trigger) -> None:
 
 def begin(g: GameWorld, go: Character | Object | Room, trig: Trigger) -> None:
     """Starts g.dg_ctx describing trig's run on go."""
-    from dbat.consts import ROOM_ID_BASE, WLD_TRIGGER
+    from dbat.consts import WLD_TRIGGER
     from dbat.dg.language import trig_get_vnum
     from dbat.dg.triggers import owner_type
-    from dbat.entities import Character, Object
     from dbat.entities.room_utils import room_of
     from dbat.structs import dg_run_ctx
-    from dbat.vnum import raw_or_none
 
     ctx = g.dg_ctx = dg_run_ctx()
     ctx.active = True
@@ -77,21 +75,9 @@ def begin(g: GameWorld, go: Character | Object | Room, trig: Trigger) -> None:
     ctx.room_vnum = -1
     _find_actor(g, trig)
 
-    room = None
-    if isinstance(go, Character):
-        ctx.owner_name = go.display_name()
-        ctx.owner_vnum = raw_or_none(go.mob_vnum())
-        ctx.owner_uid = go.id
-        room = go.in_room
-    elif isinstance(go, Object):
-        ctx.owner_name = go.short_description
-        ctx.owner_vnum = raw_or_none(go.item_number)
-        ctx.owner_uid = go.id
-        room = obj_room(go)
-    else:
-        ctx.owner_name = go.name
-        ctx.owner_vnum = go.number.value
-        ctx.owner_uid = go.number.value + ROOM_ID_BASE
+    ctx.owner_name, ctx.owner_vnum = go.script_label()
+    ctx.owner_uid = go.uid
+    room = go.script_room()
 
     if ctx.owner_type == WLD_TRIGGER:
         ctx.room_vnum = ctx.owner_vnum

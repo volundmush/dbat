@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from dbat.consts import POS_STANDING, SIZE_UNDEFINED, AdminFlag, AffFlag, BodyPart, MobFlag
+from dbat.dg.owners import CharacterOwner
 from dbat.entities.character.affects import Affects, AffectsTemplate
 from dbat.entities.character.appearance import Appearance, AppearanceTemplate
 from dbat.entities.character.body import Body
@@ -130,6 +131,7 @@ class Character(
     Skills,
     Status,
     Vitals,
+    CharacterOwner,
 ):
     """A player or a mob in the game (dbat/characters.hpp)."""
 

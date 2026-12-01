@@ -301,9 +301,7 @@ def _find_target(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trig
 def _process_attach(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd: str) -> None:
     """A script attaching a trigger to something."""
     from dbat.dg.diagnostics import script_log
-    from dbat.dg.scripts import dg_ensure_script
     from dbat.dg.triggers import read_trigger
-    from dbat.dg.wizard import add_trigger
     from dbat.entities import Character
     from dbat.util.args import skip_spaces, take_arg
     from dbat.util.stringutils import parse_int
@@ -327,15 +325,12 @@ def _process_attach(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: T
         script_log(g, "Trigger: {}, VNum {:d}. attach invalid target: '{}'", trig.name, trig_get_vnum(g, trig),
                    target.display_name())  # fmt: skip
         return
-    target.script = dg_ensure_script(target.script)
-    add_trigger(g, target.script, newtrig, -1)
+    target.scripts.attach(newtrig)
 
 
 def _process_detach(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd: str) -> None:
     """A script detaching a trigger from something: all of them, or the one named; a thing left with none loses its
     script."""
-    from dbat.dg.scripts import extract_script
-    from dbat.dg.wizard import remove_trigger
     from dbat.util.args import skip_spaces, take_arg
 
     _, id_p = take_arg(cmd)  # "detach"
@@ -348,31 +343,26 @@ def _process_detach(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: T
     if target is None:
         _log_arg(g, trig, "detach invalid id arg: '{}'", cmd)
         return
-    script = target.script
-    if script is None:
+    scripts = target.scripts
+    if target.script is None:
         return
     if trignum_s == "all":
-        extract_script(g, target)
+        scripts.extract()
         return
-    if remove_trigger(g, script, trignum_s) and not script.triggers:
-        extract_script(g, target)
+    if scripts.detach(trignum_s) and not scripts.triggers():
+        scripts.extract()
 
 
 def _makeuid_var(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd: str) -> None:
     """makeuid <variable> <id> | <mob|obj|room> <name>: the variable gets the UID."""
-    from dbat.consts import MOB_TRIGGER, OBJ_TRIGGER, ROOM_ID_BASE, UID_CHAR, WLD_TRIGGER
+    from dbat.consts import ROOM_ID_BASE, UID_CHAR
     from dbat.dg import uids as F
-    from dbat.dg.diagnostics import obj_room
     from dbat.dg.expressions import evaluate_text
-    from dbat.dg.triggers import owner_type
     from dbat.dg.variables import add_var
-    from dbat.entities import Character, Object, Room
-    from dbat.systems.search import get_char_room_vis, get_obj_in_list_vis, search_target
     from dbat.util.args import skip_spaces, take_word
     from dbat.util.formatting import Char, str_format
     from dbat.util.stringutils import is_abbrev, parse_int
 
-    type_ = owner_type(go)
     _, cmd = take_word(cmd)  # makeuid
     varname, cmd = take_word(cmd)  # variable name
     arg, cmd = take_word(cmd)  # numerical id or 'obj' 'mob' or 'room'
@@ -392,46 +382,15 @@ def _makeuid_var(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trig
             _log_arg(g, trig, "makeuid needs name: '{}'", cmd)
             return
         if is_abbrev(arg, "mob"):
-            c = None
-            if type_ == WLD_TRIGGER:
-                assert isinstance(go, Room)
-                c = F.get_char_in_room(g, go, name)
-            elif type_ == OBJ_TRIGGER:
-                assert isinstance(go, Object)
-                c = F.get_char_near_obj(g, go, name)
-            elif type_ == MOB_TRIGGER:
-                assert isinstance(go, Character)
-                c = get_char_room_vis(g, go, search_target(name))
+            c = go.makeuid_character(name)
             if c is not None:
                 uid = F.uid_text(c.id)
         elif is_abbrev(arg, "obj"):
-            o = None
-            if type_ == WLD_TRIGGER:
-                assert isinstance(go, Room)
-                o = F.get_obj_in_room(g, go, name)
-            elif type_ == OBJ_TRIGGER:
-                assert isinstance(go, Object)
-                o = F.get_obj_near_obj(g, go, name)
-            elif type_ == MOB_TRIGGER:  # the second search reads the name as the first left it
-                assert isinstance(go, Character)
-                t = search_target(name)
-                o = get_obj_in_list_vis(g, go, t, go.carrying)
-                if o is None:
-                    room = g.rooms.find(go.in_room) if go.in_room is not None else None
-                    if room is not None:
-                        o = get_obj_in_list_vis(g, go, search_target(t.name), room.contents)
+            o = go.makeuid_object(name)
             if o is not None:
                 uid = F.uid_text(o.id)
         elif is_abbrev(arg, "room"):
-            if type_ == WLD_TRIGGER:
-                assert isinstance(go, Room)
-                r = go.number
-            elif type_ == OBJ_TRIGGER:
-                assert isinstance(go, Object)
-                r = obj_room(go)
-            else:
-                assert isinstance(go, Character)
-                r = go.in_room
+            r = go.script_room()
             if r is not None and g.rooms.find(r) is not None:
                 uid = F.uid_text(r.value + ROOM_ID_BASE)
         else:
@@ -760,24 +719,13 @@ _DG_COMMANDS: tuple[tuple[str, Callable[[CommandCall], CommandResult]], ...] = (
 
 def run_command(c: CommandCall) -> CommandResult:
     """Runs a DG command, or else the owner's own."""
-    from dbat.commands.command_interpreter import command_interpreter
-    from dbat.entities import Character, Object
     from dbat.util.stringutils import str_eq_nocase
 
     for prefix, run in _DG_COMMANDS:
         if len(c.cmd) >= len(prefix) and str_eq_nocase(c.cmd[: len(prefix)], prefix):
             return run(c)
 
-    if isinstance(c.go, Character):
-        command_interpreter(c.g, c.go, c.cmd)
-    elif isinstance(c.go, Object):
-        from dbat.dg.commands.object import obj_command_interpreter
-
-        obj_command_interpreter(c.g, c.go, c.cmd)
-    else:
-        from dbat.dg.commands.room import wld_command_interpreter
-
-        wld_command_interpreter(c.g, c.go, c.cmd)
+    c.go.run_script_command(c.cmd)
     if c.g.dg_owner_purged:
         c.runner.gone[0] = True
         return CommandResult.stop

@@ -27,8 +27,6 @@ from dbat.consts import (
     MobFlag,
 )
 from dbat.dg.registry import new_mob_id, register_character
-from dbat.dg.scripts import copy_proto_script
-from dbat.dg.triggers import assign_triggers
 from dbat.entities import Character, MobPrototype
 from dbat.entities.character_utils import (
     mob_proto_of,
@@ -307,8 +305,7 @@ def spawn_mobile(proto: MobPrototype) -> Character:
     mob.id = new_mob_id(g)
     register_character(g, mob)
 
-    copy_proto_script(proto, mob)
-    assign_triggers(g, mob)
+    mob.scripts.assign_from_prototype(proto)
     racial_body_parts(mob)
 
     if vnum is not None and 800 <= vnum.value <= 805:

@@ -2,28 +2,22 @@
 
 from __future__ import annotations
 
-from dbat.consts import ADMLVL_BUILDER, LOG_BRF, MOB_TRIGGER, OBJ_TRIGGER, WLD_TRIGGER
+from dbat.consts import ADMLVL_BUILDER, LOG_BRF, OBJ_TRIGGER
 from dbat.dg.language import find_trigger
-from dbat.dg.scripts import dg_ensure_script
-from dbat.dg.wizard import add_trigger
 from dbat.entities import Character, Object, ObjectTemplate, Room
 from dbat.io.reader import fields
 from dbat.structs import GameWorld, Trigger, trig_index_data
 from dbat.util.log import mud_log, mudlog
-from dbat.vnum import raw_or_none, trig_vnum
+from dbat.vnum import trig_vnum
 
-__all__ = ["assign_triggers", "owner_type", "read_trigger", "read_trigger_line", "trig_data_copy"]
+__all__ = ["owner_type", "read_trigger", "read_trigger_line", "trig_data_copy"]
 
 type owner_ptr = Character | Object | Room
 
 
 def owner_type(owner: owner_ptr | ObjectTemplate) -> int:
-    """MOB_TRIGGER, OBJ_TRIGGER or WLD_TRIGGER, as the owner is a character, an object or a room."""
-    if isinstance(owner, Character):
-        return MOB_TRIGGER
-    if isinstance(owner, ObjectTemplate):  # an object, or (as a world file is read) a prototype
-        return OBJ_TRIGGER
-    return WLD_TRIGGER
+    """MOB_TRIGGER, OBJ_TRIGGER or WLD_TRIGGER: owner.trigger_kind()."""
+    return owner.trigger_kind()
 
 
 def trig_data_copy(this: Trigger, trg: Trigger) -> None:
@@ -74,47 +68,8 @@ def read_trigger_line(g: GameWorld, line: str, proto: Character | ObjectTemplate
 
     rnum = find_trigger(g, vnum)
     if rnum is None:
-        if isinstance(proto, Character):
-            mudlog(g, LOG_BRF, ADMLVL_BUILDER, True,
-                   "SYSERR: dg_read_trigger: Trigger vnum #{:d} asked for but non-existant! (mob: {} - {:d})",
-                   vnum, proto.name, raw_or_none(proto.nr))  # fmt: skip
-        elif isinstance(proto, Room):
-            mudlog(g, LOG_BRF, ADMLVL_BUILDER, True,
-                   "SYSERR: dg_read_trigger: Trigger vnum #{:d} asked for but non-existant! (room:{:d})",
-                   vnum, proto.number)  # fmt: skip
-        else:
-            mudlog(g, LOG_BRF, ADMLVL_BUILDER, True,
-                   "SYSERR: Trigger vnum #{:d} asked for but non-existant! (Object: {} - {:d})",
-                   vnum, proto.short_description, raw_or_none(proto.item_number))  # fmt: skip
+        proto.log_missing_prototype_trigger(vnum)
         return
 
     proto.proto_script.append(vnum)
-    if isinstance(proto, Room):
-        trig = read_trigger(g, rnum)
-        assert trig is not None
-        proto.script = dg_ensure_script(proto.script)
-        add_trigger(g, proto.script, trig, -1)
-
-
-def assign_triggers(g: GameWorld, i: owner_ptr) -> None:
-    """A new instance's triggers, from its proto_script: each attached, or logged if it no longer exists."""
-    for vnum in i.proto_script:
-        rnum = find_trigger(g, vnum)
-        if rnum is not None:
-            trig = read_trigger(g, rnum)
-            assert trig is not None
-            i.script = dg_ensure_script(i.script)
-            add_trigger(g, i.script, trig, -1)
-            continue
-        if isinstance(i, Character):
-            index = g.mob_prototypes.find(i.nr) if i.nr is not None else None
-            assert index is not None
-            mudlog(g, LOG_BRF, ADMLVL_BUILDER, True, "SYSERR: trigger #{:d} non-existant, for mob #{:d}",
-                   vnum, index.vnum)  # fmt: skip
-        elif isinstance(i, Object):
-            oindex = g.object_prototypes.find(i.item_number) if i.item_number is not None else None
-            assert oindex is not None
-            mud_log("SYSERR: trigger #{:d} non-existant, for obj #{:d}", vnum, oindex.vnum)
-        else:
-            mudlog(g, LOG_BRF, ADMLVL_BUILDER, True, "SYSERR: trigger #{:d} non-existant, for room #{:d}",
-                   vnum, i.number)  # fmt: skip
+    proto.take_prototype_trigger(rnum)

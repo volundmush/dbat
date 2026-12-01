@@ -1,5 +1,5 @@
-"""The script commands for immortals, as libs/dbat/src/dg/dg_wizcmd.cpp: add_trigger(), which loading uses, and attach
-and detach. (Their imports are made where they run: the loaders import this module.)"""
+"""The script commands for immortals, as libs/dbat/src/dg/dg_wizcmd.cpp: attach and detach. (Their
+imports are made where they run: the loaders import this module.)"""
 
 # ruff: noqa: E501 - made from the C++ one for one
 
@@ -16,7 +16,6 @@ from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import is_abbrev, parse_int
 from dbat.vnum import raw_or_none, trig_vnum
-lazy from dbat.dg.diagnostics import obj_room
 lazy from dbat.dg.interpreter import RunState
 lazy from dbat.dg.language import find_trigger, trig_get_vnum
 lazy from dbat.dg.program import keyword_name
@@ -28,17 +27,14 @@ lazy from dbat.dg.uids import (
     object_by_uid,
     room_by_uid,
 )
-lazy from dbat.entities.objects import obj_get_vnum
 
 __all__ = [
-    "add_trigger",
     "do_attach",
     "do_detach",
     "do_tcheck",
     "do_tstat",
     "do_vdelete",
     "name_of_uid",
-    "remove_trigger",
     "stat_character_scripts",
     "stat_object_scripts",
     "stat_room_scripts",
@@ -46,51 +42,35 @@ __all__ = [
 ]
 
 
-def add_trigger(g: GameWorld, sc: script_data, t: Trigger, loc: int) -> None:
-    """Adds t to sc's triggers at place loc: 0 is first, and a negative place (or one past the end) is last. Gives t
-    an id if it has none, and registers it."""
-    count = len(sc.triggers)
-    sc.triggers.insert(0 if not loc else count if loc < 0 else min(loc, count - 1) + 1, t)
-    sc.types |= t.trigger_type
-    if not t.id:
-        g.max_trig_id += 1
-        t.id = g.max_trig_id
-    g.triggers.add(t.id, t)
-
-
 def _attach_new(g: GameWorld, ch: Character, go: Character | Object | Room, tn: trig_vnum,
                 loc: int) -> Trigger | None:  # fmt: skip
-    """Attaches a new instance of trigger tn to go's script, at place loc as add_trigger() takes it; None, having told
+    """Attaches a new instance of trigger tn to go's script, at place loc as Scripts.attach() takes it; None, having told
     ch, if there's no such trigger."""
     from dbat.dg.language import find_trigger
-    from dbat.dg.scripts import dg_ensure_script
     from dbat.dg.triggers import read_trigger
 
     trig = read_trigger(g, find_trigger(g, tn))
     if trig is None:
         ch.send("That trigger does not exist.\r\n")
         return None
-    go.script = dg_ensure_script(go.script)
-    add_trigger(g, go.script, trig, loc)
+    go.scripts.attach(trig, loc)
     return trig
 
 
 def _detach_from(g: GameWorld, ch: Character, go: Character | Object | Room, trigger: str | None,
                  what: str) -> None:  # fmt: skip
-    """Removes the trigger named (as remove_trigger() takes it), or "all" of them, from go's script, telling ch; what
+    """Removes the trigger named (as Scripts.detach() takes it), or "all" of them, from go's script, telling ch; what
     is go as "All triggers removed from ..." names it. No trigger named finds none."""
-    from dbat.dg.scripts import extract_script
     from dbat.util.stringutils import str_eq_nocase
 
-    sc = go.script
+    scripts = go.scripts
     if trigger is not None and str_eq_nocase(trigger, "all"):
-        extract_script(g, go)
+        scripts.extract()
         ch.send("All triggers removed from {}.\r\n", what)
-    elif trigger is not None and remove_trigger(g, sc, trigger):
+    elif trigger is not None and scripts.detach(trigger):
         ch.send("Trigger removed.\r\n")
-        assert sc is not None
-        if not sc.triggers:
-            extract_script(g, go)
+        if not scripts.triggers():
+            scripts.extract()
     else:
         ch.send("That trigger was not found.\r\n")
 
@@ -200,56 +180,6 @@ def do_attach(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 
     else:
         ch.send("Please specify 'mob', 'obj', or 'room'.\r\n")
-
-
-def remove_trigger(g: GameWorld, sc: script_data | None, name: str) -> bool:
-    """Removes the trigger name names from sc: "N.name" is the Nth trigger by that name, and a plain name the
-    first; a number is the trigger in that place or with that vnum, whichever comes first. False if there's none."""
-    from dbat.dg.scripts import extract_trigger
-    from dbat.systems.search import isname
-    from dbat.util.ctype import is_digit
-    from dbat.util.stringutils import parse_int
-
-    if sc is None:
-        return False
-    by_name = False
-    num = 0  # a count, or a trigger's vnum
-    dot = name.find(".")
-    word = name
-    if dot != -1 or not name or not is_digit(name[0]):
-        by_name = True
-        if dot != -1:
-            num = parse_int(name[:dot])
-            word = name[dot + 1 :]
-    else:
-        num = parse_int(word)
-
-    found: Trigger | None = None
-    n = 0
-    for i in sc.triggers:
-        if by_name:
-            if isname(word, i.name):
-                n += 1
-                if n >= num:
-                    found = i
-                    break
-        else:
-            n += 1
-            assert i.index is not None
-            if n >= num or i.index.vnum == trig_vnum(num):
-                found = i
-                break
-    if found is None:
-        return False
-    at = sc.triggers.index(found)
-    found.removed_next = sc.triggers[at + 1] if at + 1 < len(sc.triggers) else None
-    del sc.triggers[at]
-    extract_trigger(g, found)
-    # update the script type bitvector
-    sc.types = 0
-    for t in sc.triggers:
-        sc.types |= t.trigger_type
-    return True
 
 
 def do_detach(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
@@ -471,13 +401,7 @@ def _do_stat_trigger(g: GameWorld, ch: Character, trig: Trigger | None) -> None:
 
 def _owner_text(g: GameWorld, go: Character | Object | Room) -> str:
     """What a script is on, for builders, as the error context names it."""
-    if isinstance(go, Character):
-        return str_format("mob '{}' #{:d} uid {:d} in room {:d}", go.display_name(), raw_or_none(go.mob_vnum()),
-                          go.id, raw_or_none(go.in_room))  # fmt: skip
-    if isinstance(go, Object):
-        return str_format("obj '{}' #{:d} uid {:d} in room {:d}", go.short_description,
-                          raw_or_none(obj_get_vnum(g, go)), go.id, raw_or_none(obj_room(go)))  # fmt: skip
-    return str_format("room '{}' #{:d}", go.name, go.number)
+    return go.script_description()
 
 
 def _each_script(g: GameWorld) -> Iterator[tuple[Character | Object | Room, script_data]]:

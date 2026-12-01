@@ -73,15 +73,10 @@ def cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd
     victim: str | None = None  # the target's name, if anything follows the spell
 
     # need to get the caster or the room of the temporary caster
-    if isinstance(go, Character):
-        caster = go
-    elif isinstance(go, Room):
-        caster_room = go
-    else:
-        caster_room = dg_room_of_obj(g, go)
-        if caster_room is None:
-            script_log(g, "dg_do_cast: unknown room for object-caster!")
-            return
+    caster, caster_room = go.cast_origin(g)
+    if caster is None and caster_room is None:  # an object nowhere
+        script_log(g, "dg_do_cast: unknown room for object-caster!")
+        return
 
     # get: blank, spell name, target name
     blank, rest = _take_quote_piece(cmd)
@@ -135,10 +130,9 @@ def cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd
             script_log(g, "dg_cast: Cannot load the caster mob!")
             return
         # set the caster's name to that of the object, or the gods....
-        if isinstance(go, Object):
-            caster.short_descr = go.short_description
-        elif isinstance(go, Room):
-            caster.short_descr = "The gods"
+        name = go.stand_in_caster_name()
+        if name is not None:
+            caster.short_descr = name
         assert caster_room is not None
         caster_room.people.add(caster.id)  # there, without char_to_room()'s side effects
         caster.in_room = caster_room.number

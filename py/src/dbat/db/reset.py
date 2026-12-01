@@ -17,14 +17,13 @@ from dbat.consts import (
 )
 from dbat.dg.language import find_trigger
 from dbat.dg.triggers import read_trigger
-from dbat.dg.wizard import add_trigger
-from dbat.entities import Zone
+from dbat.entities import Character, Object, Room, Zone
 from dbat.entities.character_utils import find_zone
 from dbat.entities.characters import read_mobile
 from dbat.entities.flags import has_flag
 from dbat.entities.relocate import char_to_room
 from dbat.entities.room_utils import room_of
-from dbat.structs import GameWorld, reset_com, script_data
+from dbat.structs import GameWorld, reset_com
 from dbat.util.formatting import Char
 from dbat.util.log import mud_log, mudlog
 from dbat.vnum import mob_vnum, room_vnum, trig_vnum, zone_vnum
@@ -91,12 +90,12 @@ def log_zone_error(g: GameWorld, zone: Zone, cmd: reset_com, message: str) -> No
 DISABLED = Char.of("*")
 
 
-def attach(g: GameWorld, sc: script_data, vnum: int) -> None:
-    """A 'T' command's trigger: a new instance of it, last in sc."""
+def attach(g: GameWorld, owner: Character | Object | Room, vnum: int) -> None:
+    """A 'T' command's trigger: a new instance of it, last in owner's scripts."""
     trig = read_trigger(g, find_trigger(g, trig_vnum(vnum)))
     if trig is None:
         raise AssertionError("a reset's trigger that doesn't exist: the C++ adds a null trigger")
-    add_trigger(g, sc, trig, -1)
+    owner.scripts.attach(trig)
 
 
 def is_empty(g: GameWorld, zone_nr: Zone | None) -> bool:

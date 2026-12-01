@@ -89,6 +89,7 @@ if TYPE_CHECKING:
     from dbat.dg.triggers import owner_ptr
     from dbat.entities import Character, Object, Room
     from dbat.structs import GameWorld, Trigger, script_data
+    from dbat.vnum import room_vnum
 
 
 def add_var(store: Variables, name: str, value: str, id_: int) -> None:
@@ -203,22 +204,13 @@ def _find_variable(sc: script_data | None, trig: Trigger | None, var: str) -> Va
     return vd
 
 
-def _owner_room(g: GameWorld, go: owner_ptr):
-    from dbat.dg.diagnostics import obj_room
-    from dbat.entities import Character, Object
-
-    if isinstance(go, Character):
-        return go.in_room
-    if isinstance(go, Object):
-        return obj_room(go)
-    return go.number
+def _owner_room(g: GameWorld, go: owner_ptr) -> room_vnum | None:
+    return go.script_room()
 
 
 def _random_char(g: GameWorld, go: owner_ptr) -> str:
     """%random.char%: someone in the owner's room, a mob choosing only among those it sees."""
-    from dbat.dg.events import Gods, is_valid_target
     from dbat.dg.uids import uid_text
-    from dbat.entities import Character
     from dbat.util.rng import rand_number
 
     chosen: Character | None = None
@@ -228,10 +220,7 @@ def _random_char(g: GameWorld, go: owner_ptr) -> str:
         who = g.characters.find(id_)
         if who is None:
             continue
-        if isinstance(go, Character):
-            if who is go or not is_valid_target(g, who, Gods.allow) or not go.can_see(who):
-                continue
-        elif not is_valid_target(g, who, Gods.allow):
+        if not go.may_pick_randomly(who):
             continue
         if not rand_number(g, 0, count):
             chosen = who
@@ -315,27 +304,7 @@ def _special(name: str, g: GameWorld, go: owner_ptr, field: str, subfield: str) 
 
 def _find_by_name(g: GameWorld, go: owner_ptr, name: str) -> Character | Object | Room | None:
     """What a script owned by go finds by name: as a mob would, as an object would, or as a room would."""
-    from dbat.dg import uids as F
-    from dbat.entities import Character, Object
-
-    if isinstance(go, Character):
-        room = g.rooms.find(go.in_room) if go.in_room is not None else None
-        for found in (
-            lambda: F.get_object_in_equip(g, go, name),
-            lambda: F.find_in_list(g, name, go.carrying),
-            lambda: F.get_char_in_room(g, room, name) if go.in_room is not None else None,
-            lambda: F.find_in_list(g, name, room.contents) if room is not None else None,
-            lambda: F.find_character_anywhere(g, name),
-            lambda: F.find_object_anywhere(g, name),
-            lambda: F.find_room(g, name),
-        ):
-            what = found()
-            if what is not None:
-                return what
-        return None
-    if isinstance(go, Object):
-        return F.get_char_by_obj(g, go, name) or F.get_obj_by_obj(g, go, name) or F.find_room(g, name)
-    return F.get_char_by_room(g, go, name) or F.get_obj_by_room(g, go, name) or F.find_room(g, name)
+    return go.find_for_script(name)
 
 
 def replacement(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger | None, type_: int,

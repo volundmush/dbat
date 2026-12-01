@@ -18,6 +18,7 @@ from dbat.consts import (
     SUN_SET,
     RoomFlag,
 )
+from dbat.dg.owners import RoomOwner
 from dbat.entities.components import Occupants, RoomInventory
 from dbat.entities.entity import Entity
 from dbat.registry import id_list
@@ -31,7 +32,7 @@ __all__ = ["Room"]
 
 
 @dataclass(slots=True, eq=False)
-class Room(Entity):
+class Room(Entity, RoomOwner):
     """dbat/rooms.hpp"""
 
     number: room_vnum = room_vnum(0)

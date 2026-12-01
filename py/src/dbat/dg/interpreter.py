@@ -21,7 +21,6 @@ from dbat.dg.program import (
     node,
 )
 from dbat.dg.triggers import owner_ptr
-from dbat.entities import Character, Object
 from dbat.structs import GameWorld, Trigger, script_data
 from dbat.util.log import mud_log
 
@@ -250,25 +249,19 @@ def _run_trigger(g: GameWorld, go: owner_ptr, trig: Trigger, mode: int, gone: li
     """Runs trig on go: from its first line (TRIG_NEW, as the dispatchers start it) or from where it waited
     (TRIG_RESTART). Gives the script's return value."""
     from dbat.dg.diagnostics import script_log
-    from dbat.dg.scripts import extract_script
-    from dbat.vnum import raw_or_none
 
     if stubbed:  # the patched C++ returns at its first instruction
         return 1
     sc = go.script
     if g.script_depth > MAX_SCRIPT_DEPTH:
         script_log(g, "Trigger {:d} recursed beyond maximum allowed depth.", trig_get_vnum(g, trig))
-        if isinstance(go, Character):
-            script_log(g, "It was attached to {} [{:d}]", go.display_name(), raw_or_none(go.mob_vnum()))
-        elif isinstance(go, Object):
-            script_log(g, "It was attached to {} [{:d}]", go.short_description, raw_or_none(go.item_number))
-        else:
-            script_log(g, "It was attached to {} [{:d}]", go.name, go.number)
-        # extract_script() works on rooms, but on mobiles and objects, it will be called again if the caller is
+        label, number = go.script_label()
+        script_log(g, "It was attached to {} [{:d}]", label, number)
+        # extracting works on rooms, but on mobiles and objects, it will be called again if the caller is
         # load_mtrigger or load_otrigger; if it is one of these, we must make sure the script is not just reloaded on
         # the next mob. We make the calling code decide how to handle it, so it doesn't get totally removed unless
         # it's a load_xtrigger().
-        extract_script(g, go)
+        go.scripts.extract()
         return SCRIPT_ERROR_CODE
 
     g.script_depth += 1

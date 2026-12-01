@@ -106,8 +106,6 @@ from dbat.consts import (
 )
 from dbat.db.boards import create_new_board, locate_board, save_board
 from dbat.db.world.objects import save_objects
-from dbat.dg.scripts import copy_proto_script, extract_script
-from dbat.dg.triggers import assign_triggers
 from dbat.entities import Object, ObjectPrototype, Zone
 from dbat.entities.affect import affect_checked_specific
 from dbat.entities.flags import set_flag, toggle_flag
@@ -707,10 +705,8 @@ class object_editor(olc_session):
                 for live in list(g.each_object()):  # and those in the game
                     if live.item_number != self.vnum:
                         continue
-                    if live.script is not None:
-                        extract_script(g, live)
-                    copy_proto_script(proto, live)
-                    assign_triggers(g, live)
+                    live.scripts.extract()
+                    live.scripts.assign_from_prototype(proto)
             mudlog(
                 g,
                 LOG_CMP,
@@ -749,9 +745,7 @@ class object_editor(olc_session):
             leave_olc(g, d)
             return
         ch.send("\r\nCommitting iedit changes.\r\n")
-        if live.script is not None:  # remove any old scripts
-            extract_script(g, live)
-            live.script = None
+        live.scripts.extract()  # remove any old scripts
 
         was = Object(g)
         obj_assign(was, live)
@@ -770,8 +764,7 @@ class object_editor(olc_session):
 
         proto_vnum = obj_get_vnum(g, live)
         if proto_vnum is not None:
-            copy_proto_script(nn(obj_proto_of(g, proto_vnum)), live)
-            assign_triggers(g, live)
+            live.scripts.assign_from_prototype(nn(obj_proto_of(g, proto_vnum)))
         set_flag(live, ExtraFlag.UNIQUE_SAVE, True)
         mudlog(g, LOG_CMP, max(ADMLVL_BUILDER, ch.invis_level), True, "OLC: {} iedit a unique #{:d}", ch.display_name(),
                raw_or_none(obj_get_vnum(g, live)))  # fmt: skip

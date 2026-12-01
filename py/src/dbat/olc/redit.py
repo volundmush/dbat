@@ -51,7 +51,6 @@ from dbat.consts import (
     sector_types,
 )
 from dbat.db.world.rooms import save_rooms
-from dbat.dg.triggers import assign_triggers
 from dbat.entities import Room, Zone
 from dbat.entities.flags import toggle_flag
 from dbat.entities.objects import read_object
@@ -521,7 +520,7 @@ def redit_save_internally(g: GameWorld, room: Room, vnum: room_vnum, zone: Zone,
     add_room(g, room)
     there = nn(room_of(g, vnum))
     there.proto_script = list(triggers)
-    assign_triggers(g, there)
+    there.scripts.assign_from_prototype()
 
 
 def start_room_editor(g: GameWorld, d: descriptor_data, editor: room_editor, number: int) -> None:

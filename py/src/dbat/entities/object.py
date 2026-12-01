@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from dbat.consts import AffFlag, ExtraFlag, WearFlag
+from dbat.dg.owners import ObjectOwner
 from dbat.entities.components import ContainerInventory, object_leave
 from dbat.entities.entity import Entity
 from dbat.registry import id_list
@@ -34,7 +35,6 @@ lazy from dbat.consts import (
     ContainerFlag,
 )
 lazy from dbat.dg.registry import unregister_object
-lazy from dbat.dg.scripts import extract_script
 lazy from dbat.entities.flags import set_flag
 lazy from dbat.entities.object_utils import WEARABLE
 lazy from dbat.entities.objects import (
@@ -59,7 +59,7 @@ __all__ = ["Object", "ObjectPrototype", "ObjectTemplate"]
 
 
 @dataclass(slots=True, eq=False)
-class ObjectTemplate(Entity):
+class ObjectTemplate(Entity, ObjectOwner):
     """What a prototype and the objects made from it share (dbat/objects.hpp)."""
 
     item_number: obj_vnum | None = obj_vnum(0)  # the prototype's vnum
@@ -404,8 +404,7 @@ class Object(ObjectTemplate):
             assert index is not None
             index.number -= 1
 
-        if self.script is not None:
-            extract_script(g, self)
+        self.scripts.extract()
 
         # Gone from the game now, but freed later, so that whoever still holds a pointer to it this pulse holds memory.
         self.retire()
@@ -415,8 +414,7 @@ class Object(ObjectTemplate):
         """(objects.cpp) What is left of an extracted object, released."""
         g = self.world
         remove_unique_id(g, self)
-        if self.script is not None:
-            extract_script(g, self)
+        self.scripts.extract()
         unregister_object(g, self)
 
     def exit(self, door: int) -> room_direction_data | None:

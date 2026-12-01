@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from dbat.consts import NO_ARG, SL_GLD, SL_MOB, SL_SHP, SL_ZON
 from dbat.db.world.mobiles import check_mobile_strings
-from dbat.dg.scripts import extract_script
 from dbat.entities import Character, MobPrototype, MobTemplate
 from dbat.entities.character_utils import mob_proto_of
 from dbat.entities.characters import char_assign
@@ -132,6 +131,5 @@ def free_mobile(g: GameWorld, mob: Character | None) -> bool:
     while mob.affected:
         mob.remove_affect(mob.affected[0])
     # free any assigned scripts
-    if mob.script is not None:
-        extract_script(g, mob)
+    mob.scripts.extract()
     return True

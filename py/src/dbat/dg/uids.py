@@ -106,14 +106,7 @@ class OwnerRef:
 
     @staticmethod
     def of(go: owner_ptr) -> OwnerRef:
-        kind = (
-            OwnerKind.mob
-            if isinstance(go, Character)
-            else OwnerKind.obj
-            if isinstance(go, Object)
-            else (OwnerKind.room)
-        )
-        return OwnerRef(kind, go.uid)
+        return OwnerRef(go.owner_kind(), go.uid)
 
     def resolve(self, g: GameWorld) -> owner_ptr | None:
         if self.kind == OwnerKind.mob:

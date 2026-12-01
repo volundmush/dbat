@@ -23,7 +23,6 @@ lazy from dbat.consts import (
 )
 lazy from dbat.db.reset import DISABLED, attach, log_zone_error, post_reset, pre_reset
 lazy from dbat.dg.events import load_mtrigger, load_otrigger, reset_wtrigger, wear_otrigger
-lazy from dbat.dg.scripts import dg_ensure_script
 lazy from dbat.dg.uids import object_by_uid
 lazy from dbat.dg.variables import add_var
 lazy from dbat.entities import Character, Object
@@ -282,20 +281,17 @@ class Zone(Entity):
 
             elif c == "T":  # trigger command
                 if cmd.arg1 == MOB_TRIGGER and tmob is not None:
-                    tmob.script = dg_ensure_script(tmob.script)
-                    attach(g, tmob.script, cmd.arg2)
+                    attach(g, tmob, cmd.arg2)
                     last_cmd = True
                 elif cmd.arg1 == OBJ_TRIGGER and tobj is not None:
-                    tobj.script = dg_ensure_script(tobj.script)
-                    attach(g, tobj.script, cmd.arg2)
+                    attach(g, tobj, cmd.arg2)
                     last_cmd = True
                 elif cmd.arg1 == WLD_TRIGGER:
                     room = room_of(g, room_vnum(cmd.arg3))
                     if room is None:
                         zone_error("Invalid room number in trigger assignment")
                         raise AssertionError("a trigger for a room that doesn't exist: the C++ dereferences null")
-                    room.script = dg_ensure_script(room.script)
-                    attach(g, room.script, cmd.arg2)
+                    attach(g, room, cmd.arg2)
                     last_cmd = True
 
             elif c == "V":

@@ -28,7 +28,6 @@ lazy from dbat.consts import (
 lazy from dbat.db.objsave import Crash_delete_crashfile
 lazy from dbat.db.players.pfile import save_char
 lazy from dbat.dg.registry import unregister_character
-lazy from dbat.dg.scripts import extract_script
 lazy from dbat.entities import Character
 lazy from dbat.entities.character_utils import mob_proto_of
 lazy from dbat.entities.characters import desc_is_playing
@@ -229,8 +228,7 @@ class Lifecycle:
             if index is not None:  # prototyped, and still is
                 index.number -= 1
             self.mob_specials.memory.clear()  # clearMemory()
-            if self.script is not None:
-                extract_script(g, self)
+            self.scripts.extract()
             self.memory = []  # extract_script_mem()
         else:
             save_char(g, self)
@@ -249,8 +247,7 @@ class Lifecycle:
         # first: removing an affect can change skills, which live in the player data freed below
         while self.affected:
             self.remove_affect(self.affected[0])
-        if self.script is not None:
-            extract_script(g, self)
+        self.scripts.extract()
         if self.desc is not None:
             self.desc.character = None
         unregister_character(g, self)  # if it is the one registered under its id
