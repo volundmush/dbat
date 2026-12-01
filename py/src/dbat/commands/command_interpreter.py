@@ -20,7 +20,6 @@ from dbat.consts import (
     act_to,
 )
 from dbat.db.disabled import check_disabled
-from dbat.dg.events import command_mtrigger, command_otrigger, command_wtrigger
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag
 from dbat.entities.objects import obj_proto_of
@@ -31,6 +30,7 @@ from dbat.util.args import skip_spaces
 from dbat.util.ctype import is_alpha, is_space, to_lower
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import str_eq_nocase
+lazy from dbat.dg import events
 
 __all__ = ["command_interpreter", "special"]
 
@@ -154,12 +154,7 @@ def command_interpreter(g: GameWorld, ch: Character, argument: str) -> None:
     if arg == "-":
         return
     # Since all command triggers check for valid_dg_target before acting, the levelcheck here has been removed.
-    cont = command_wtrigger(g, ch, arg, line)  # any world triggers ?
-    if not cont and not ch.is_dead():
-        cont = command_mtrigger(g, ch, arg, line)  # any mobile triggers ?
-    if not cont and not ch.is_dead():
-        cont = command_otrigger(g, ch, arg, line)  # any object triggers ?
-    if cont or ch.is_dead():
+    if events.command(ch, arg, line):
         return  # yes, command trigger took over, or forced them away
 
     cmds = g.complete_cmd_info

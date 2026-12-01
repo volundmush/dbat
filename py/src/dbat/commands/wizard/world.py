@@ -32,7 +32,6 @@ from dbat.consts import (
     act_to,
 )
 from dbat.db.objsave import delete_inv_backup
-from dbat.dg.events import enter_wtrigger, load_mtrigger, load_otrigger
 from dbat.entities import Character
 from dbat.entities.character_utils import (
     find_zone,
@@ -57,6 +56,7 @@ from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.stringutils import is_abbrev, is_number, parse_int, str_eq_nocase
 from dbat.vnum import raw_or_none, room_vnum
+lazy from dbat.dg import events
 
 __all__ = [
     "do_at",
@@ -146,7 +146,7 @@ def _transfer(g: GameWorld, ch: Character, victim: Character) -> None:
     act(g, "$n arrives from a puff of smoke.", False, victim, None, None, act_target(act_to.room))
     act(g, "$n has transferred you!", False, ch, None, victim, act_target(act_to.vict))
     look_at_room(g, victim.in_room, victim, 0)
-    enter_wtrigger(g, nn(room_of(g, victim.in_room)), victim, -1)
+    events.enter(nn(room_of(g, victim.in_room)), victim, -1)
 
 
 def _stop_snooping(g: GameWorld, ch: Character) -> None:
@@ -266,7 +266,7 @@ def do_goto(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
         act_target(act_to.room),
     )
     look_at_room(g, ch.in_room, ch, 0)
-    enter_wtrigger(g, nn(room_of(g, ch.in_room)), ch, -1)
+    events.enter(nn(room_of(g, ch.in_room)), ch, -1)
 
 
 @ported("do_trans")
@@ -340,7 +340,7 @@ def do_teleport(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
     act(g, "$n arrives from a puff of smoke.", False, victim, None, None, act_target(act_to.room))
     act(g, "$n has teleported you!", False, ch, None, victim, act_target(act_to.vict))
     look_at_room(g, victim.in_room, victim, 0)
-    enter_wtrigger(g, nn(room_of(g, victim.in_room)), victim, -1)
+    events.enter(nn(room_of(g, victim.in_room)), victim, -1)
 
 
 def snoop_check(ch: Character | None) -> None:
@@ -470,7 +470,7 @@ def do_load(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
             act(g, "$n makes a quaint, magical gesture with one hand.", True, ch, None, None, act_target(act_to.room))
             act(g, "$n has created $N!", False, ch, None, mob, act_target(act_to.room))
             act(g, "You create $N.", False, ch, None, mob, act_target(act_to.actor))
-            load_mtrigger(g, mob)
+            events.load(mob)
         return
     if not is_abbrev(kind, "obj"):
         ch.send("That'll have to be either 'obj' or 'mob'.\r\n")
@@ -492,7 +492,7 @@ def do_load(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
         act(g, "$n makes a strange magical gesture.", True, ch, None, None, act_target(act_to.room))
         act(g, "$n has created $p!", False, ch, obj, None, act_target(act_to.room))
         act(g, "You create $p.", False, ch, obj, None, act_target(act_to.actor))
-        load_otrigger(g, obj)
+        events.load(obj)
 
 
 @ported("do_purge")

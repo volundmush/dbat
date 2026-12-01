@@ -17,7 +17,7 @@ from dbat.util.formatting import str_format
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import parse_int, str_eq_nocase
 lazy from dbat.commands.command_interpreter import command_interpreter
-lazy from dbat.dg.events import Gods, is_valid_target
+lazy from dbat.dg.dispatch import Gods, is_valid_target
 
 __all__ = ["damage", "do_mdamage", "do_mforce", "do_mforget", "do_mheal", "do_mkill", "do_mremember", "force"]
 

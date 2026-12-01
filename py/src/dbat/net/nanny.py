@@ -72,7 +72,6 @@ from dbat.db.players.aliases import delete_aliases, read_aliases
 from dbat.db.players.index import get_ptable_by_name, remove_player
 from dbat.db.players.pfile import load_char, save_char
 from dbat.db.players.script_vars import read_saved_vars
-from dbat.dg.events import greet_memory_mtrigger, greet_mtrigger
 from dbat.dg.registry import register_character
 from dbat.dg.scripts import delete_saved
 from dbat.entities import Character
@@ -105,6 +104,7 @@ from dbat.util.rng import rand_number
 from dbat.util.stringutils import CAP, add_commas, search_replace, str_eq_nocase
 from dbat.vnum import room_vnum
 lazy from dbat.db.context_help import context_help
+lazy from dbat.dg import events
 lazy from dbat.net.chargen import CHARGEN_STATES
 lazy from dbat.olc.modify import string_edit_begin, text_slot
 lazy from dbat.olc.obj_edit import pobj_edit_parse
@@ -941,8 +941,8 @@ def _enter_game(g: GameWorld, d: descriptor_data) -> None:
 
     oldcount = _update_player_count(g)
     ch.time.logon = game_now(g)
-    greet_mtrigger(g, ch, -1)
-    greet_memory_mtrigger(g, ch)
+    events.greet(ch, -1)
+    events.greet_remembered(ch)
     d.connected = CON_PLAYING
     _pay_player_count_rewards(g, oldcount)
 

@@ -1,1045 +1,218 @@
-"""The trigger dispatchers, as libs/dbat/src/dg/dg_triggers.cpp. Every dispatcher fires its owner's triggers of one
-type through _fire(): it says which of them fire (the test), what variables each gets before it runs, and whether to go
-on to the next after one has run. What differs between them is only that, and what they make of the result."""
+"""What the game tells the scripts: one function per event (a greeting, a command, something dropped ...), which fires
+the triggers of every mob, object and room it concerns, in the order the game always has (PYTHON_PORT.md §8.9). The
+triggers of one kind are fired by dbat.dg.dispatch, which the scripts harness also calls one at a time.
+
+Where the game fires an event in different ways from different places, that is a parameter here (drop's to_floor),
+or the parts are separate events (a mob's entry, the room's enter, the greetings), called as each place calls them."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from enum import IntEnum
+from typing import TYPE_CHECKING
 
-from dbat.consts import (
-    ADMLVL_IMMORT,
-    NUM_OF_DIRS,
-    NUM_WEARS,
-    SCRIPT_ERROR_CODE,
-    TRIG_NEW,
-    UID_CHAR,
-    AffFlag,
-    ExtraFlag,
-    MobTrig,
-    ObjTrig,
-    OcmdWhere,
-    PrefFlag,
-    WldTrig,
-    cmd_door,
-    consume_cmd,
-    dirs,
-    rev_dir,
-)
-from dbat.dg.interpreter import RunResult, run, trigger_ready
-from dbat.dg.triggers import Trigger, owner_ptr
-from dbat.dg.variables import add_var
-from dbat.entities import Character, Object, Room
-from dbat.entities.flags import has_flag
+from dbat.dg import dispatch as d
+from dbat.entities import Character, Object
 from dbat.entities.room_utils import room_of
-from dbat.registry import id_list
-from dbat.structs import GameWorld, script_data, script_memory
-from dbat.util.args import skip_spaces
-from dbat.util.ctype import is_punct, is_space, to_lower
-from dbat.util.formatting import Char, str_format
-from dbat.util.log import mudlog
-from dbat.util.rng import rand_number
-from dbat.util.stringutils import str_eq_nocase
+from dbat.util.asserts import nn
+
+if TYPE_CHECKING:
+    from dbat.consts import consume_cmd
+    from dbat.entities import Room
+    from dbat.vnum import room_vnum
 
 __all__ = [
-    "Gods",
-    "act_mtrigger",
-    "add_char_uid_var",
-    "add_obj_uid_var",
-    "bribe_mtrigger",
-    "cast_mtrigger",
-    "cast_otrigger",
-    "cast_wtrigger",
-    "command_mtrigger",
-    "command_otrigger",
-    "command_wtrigger",
-    "consume_otrigger",
-    "death_mtrigger",
-    "door_mtrigger",
-    "door_wtrigger",
-    "drop_otrigger",
-    "drop_wtrigger",
-    "enter_wtrigger",
-    "entry_memory_mtrigger",
-    "entry_mtrigger",
-    "fight_mtrigger",
-    "get_otrigger",
-    "give_otrigger",
-    "greet_memory_mtrigger",
-    "greet_mtrigger",
-    "hitprcnt_mtrigger",
-    "is_valid_target",
-    "leave_mtrigger",
-    "leave_otrigger",
-    "leave_wtrigger",
-    "load_mtrigger",
-    "load_otrigger",
-    "object_by_uid",
-    "random_mtrigger",
-    "random_otrigger",
-    "random_wtrigger",
-    "receive_mtrigger",
-    "remove_otrigger",
-    "reset_wtrigger",
-    "speech_mtrigger",
-    "speech_wtrigger",
-    "time_mtrigger",
-    "time_otrigger",
-    "time_wtrigger",
-    "timer_otrigger",
-    "wear_otrigger",
+    "act",
+    "bribe",
+    "cast",
+    "command",
+    "consume",
+    "death",
+    "door",
+    "drop",
+    "enter",
+    "entry",
+    "entry_remembered",
+    "fight",
+    "get",
+    "give",
+    "greet",
+    "greet_remembered",
+    "hit_percent",
+    "leave",
+    "load",
+    "remove",
+    "reset",
+    "speech",
+    "timer",
+    "wear",
 ]
 
 
-class Gods(IntEnum):
-    """valid_dg_target()'s gods: whether the ones who can't be forced are refused."""
-
-    allow = 0
-    refuse = 1
+# ---- coming and going -----------------------------------------------------------------------------------------------
 
 
-def _bits(*types: MobTrig | ObjTrig | WldTrig) -> int:
-    return type(types[0]).combine(list(types)).word(0)  # pyright: ignore[reportArgumentType]
-
-
-# What _fire() does after a trigger has run: True is "stop"
-def _stop_at_first(_: RunResult) -> bool:
-    return True
-
-
-def _go_on(_: RunResult) -> bool:
-    return False
-
-
-def _no_vars(_: Trigger) -> None:
-    pass
-
-
-def _ready(g: GameWorld, t: Trigger) -> bool:
-    """Whether t can run now: it compiled and isn't running already."""
-    return trigger_ready(g, t, t.trigger_type)
-
-
-def _chance(g: GameWorld, t: Trigger) -> bool:
-    """Whether t's chance comes up: the percentage in its number."""
-    return rand_number(g, 1, 100) <= t.narg
-
-
-def _ready_and_chance(g: GameWorld) -> Callable[[Trigger], bool]:
-    """The usual test: ready, then its chance comes up."""
-    return lambda t: _ready(g, t) and _chance(g, t)
-
-
-def _ready_only(g: GameWorld) -> Callable[[Trigger], bool]:
-    return lambda t: _ready(g, t)
-
-
-def _fire(
-    g: GameWorld,
-    owner: owner_ptr,
-    types: int,
-    test: Callable[[Trigger], bool],
-    vars_: Callable[[Trigger], None],
-    stop: Callable[[RunResult], bool],
-) -> RunResult | None:
-    """Fires owner's triggers of the types (bits of its family's word), in order: each that test(t) says fires (test
-    is asked only of triggers of the types, and calls _ready() itself, so that what it checks comes in the order the
-    dispatcher always had) gets its variables from vars_(t) and runs; stop(result) says whether to stop there. The
-    last run's result, or None if none ran. (A trigger removed by an earlier one stays in the list until the pulse
-    ends, and runs no more.)"""
-    sc = owner.script
-    if sc is None or not (sc.types & types):
-        return None
-    last: RunResult | None = None
-    t: Trigger | None = sc.triggers[0] if sc.triggers else None
-    while t is not None:
-        # walked as the C++'s linked list was, live: a trigger the run attaches or detaches is seen or passed over,
-        # and from one the run removed, the walk goes on from what followed it then
-        if (t.trigger_type & types) and test(t):
-            vars_(t)
-            last = run(g, owner, t, TRIG_NEW)
-            if stop(last):
-                break
-        t = _next_trigger(sc, t)
-    return last
-
-
-def _next_trigger(sc: script_data, t: Trigger) -> Trigger | None:
-    """What follows t in sc's triggers now, or, if t has left them, what followed it when it did."""
-    triggers = sc.triggers
-    if t in triggers:
-        at = triggers.index(t) + 1
-        return triggers[at] if at < len(triggers) else None
-    return t.removed_next
-
-
-def _has_type(owner: owner_ptr, types: int) -> bool:
-    return owner.script is not None and bool(owner.script.types & types)
-
-
-def add_char_uid_var(trig: Trigger, name: str, c: Character, context: int) -> None:
-    """(dg_variables.cpp) Sets trigger variable name to c's UID, so the script can use %name% to refer to it."""
-    add_var(trig.var_list, name, str_format("{:c}{:d}", Char(UID_CHAR), c.id), context)
-
-
-def add_obj_uid_var(trig: Trigger, name: str, o: Object, context: int) -> None:
-    """(dg_variables.cpp) Sets trigger variable name to o's UID."""
-    add_var(trig.var_list, name, str_format("{:c}{:d}", Char(UID_CHAR), o.id), context)
-
-
-def is_valid_target(g: GameWorld, ch: Character, gods: Gods) -> bool:
-    """(dg_misc.cpp) Whether a script may act on ch: anyone in a room but the gods it isn't to force, and those with
-    nohassle on."""
-    if ch.in_room is None:
-        return False  # on the way out of the game, such as someone who has just quit
-    if ch.is_npc():
-        return True  # all npcs are allowed as targets
-    if ch.admlevel < ADMLVL_IMMORT:
-        return True  # as well as all mortals
-    if gods == Gods.refuse and ch.admlevel >= 2 and not has_flag(ch, PrefFlag.TEST):
-        return False  # LVL_GOD has the advance command. Can't allow them to be forced.
-    return not has_flag(ch, PrefFlag.NOHASSLE) or has_flag(ch, PrefFlag.TEST)
-
-
-def object_by_uid(g: GameWorld, n: int) -> Object | None:
-    """(dg_lookup.cpp) The object of UID n: dbat.dg.uids.find_obj()."""
-    from dbat.dg.uids import object_by_uid as found
-
-    return found(g, n)
-
-
-def _set_direction(t: Trigger, dir_: int, coming_from: bool) -> None:
-    """Sets %direction%: dir's name, or the one it comes from, or "none"."""
-    if 0 <= dir_ < NUM_OF_DIRS:
-        add_var(t.var_list, "direction", dirs[rev_dir[dir_] if coming_from else dir_], 0)
-    else:
-        add_var(t.var_list, "direction", "none", 0)
-
-
-def _set_spell(g: GameWorld, t: Trigger, spellnum: int) -> None:
-    """Sets %spell% and %spellname%."""
-    from dbat.systems.spell_parser import skill_name
-
-    add_var(t.var_list, "spell", str_format("{:d}", spellnum), 0)
-    add_var(t.var_list, "spellname", skill_name(spellnum), 0)
-
-
-def _has_text(g: GameWorld, t: Trigger, what: str) -> bool:
-    """Whether t has the text it needs; if not, that's logged as a 'what' trigger with none."""
-    if t.arglist:
-        return True
-    from dbat.consts import ADMLVL_BUILDER, LOG_NRM
-
-    mudlog(g, LOG_NRM, ADMLVL_BUILDER, True, "SYSERR: {} Trigger #{:d} has no text argument!", what, t.vnum())
-    return False
-
-
-def _command_matches(t: Trigger, cmd: str) -> bool:
-    """Whether a command trigger's text starts cmd, ignoring case, or is '*' for any command."""
-    word = t.arglist
-    return word[0] == "*" or (len(cmd) >= len(word) and str_eq_nocase(cmd[: len(word)], word))
-
-
-def _set_command_vars(t: Trigger, actor: Character, cmd: str, argument: str) -> None:
-    """Sets a command trigger's %actor%, %arg% and %cmd%."""
-    add_char_uid_var(t, "actor", actor, 0)
-    add_var(t.var_list, "arg", skip_spaces(argument), 0)
-    add_var(t.var_list, "cmd", skip_spaces(cmd), 0)
-
-
-def find_nocase(text: str, sub: str) -> int:
-    """Where sub is first found in text, ignoring case, or -1. quirk: after a partial match it carries on from where
-    that failed, not from the next character, as str_str() always has, so "aaab" isn't found in "aaaab"."""
-    if not sub:
-        return -1
-    at = 0
-    while at < len(text):
-        t = 0
-        while at < len(text) and to_lower(text[at]) != to_lower(sub[t]):
-            at += 1
-        start = at
-        while t < len(sub) and at < len(text) and to_lower(text[at]) == to_lower(sub[t]):
-            t += 1
-            at += 1
-        if t == len(sub):
-            return start
-    return -1
-
-
-def is_substring(sub: str, text: str) -> bool:
-    """Whether sub is in text as a whole word or words, between spaces, punctuation or the ends (the first time
-    only)."""
-    s = find_nocase(text, sub)
-    if s == -1:
+def leave(actor: Character, direction: int, from_room: room_vnum | None) -> bool:
+    """actor about to leave from_room that way: the mobs there, the room, then the objects lying in it, any of which
+    can stop them. Leaving stops too if a trigger has moved them out of from_room."""
+    g = actor.world
+    if not d.mob_leave(g, actor, direction) or actor.in_room != from_room:
         return False
-    end = s + len(sub)
-
-    def separates(c: str) -> bool:
-        return is_space(c) or is_punct(c)
-
-    return (s == 0 or separates(text[s - 1])) and (end == len(text) or separates(text[end]))
-
-
-def _take_phrase(text: str) -> tuple[str, str]:
-    """The next word of text, or "phrase" in double quotes, and the rest; "" when there is none."""
-    from dbat.dg.expressions import matching_quote
-
-    text = skip_spaces(text)
-    if not text:
-        return "", text
-    if text[0] == '"':
-        close = matching_quote(text, 0)  # quirk: with no closing quote, the last character is left off
-        phrase = text[1:close] if close else ""
-        return phrase, text[close + 1 :]
-    end = 0
-    while end < len(text) and not is_space(text[end]) and text[end] != '"':
-        end += 1
-    return text[:end], text[end:]
-
-
-def word_matches(text: str, wordlist: str) -> bool:
-    """Whether text has one of the words or "phrases" in wordlist, or wordlist is "*"."""
-    if wordlist.startswith("*"):
-        return True
-    # quirk: an empty "" ends the list
-    phrase, wordlist = _take_phrase(wordlist)
-    while phrase:
-        if is_substring(phrase, text):
-            return True
-        phrase, wordlist = _take_phrase(wordlist)
-    return False
-
-
-def _speech_matches(t: Trigger, said: str) -> bool:
-    """Whether a speech or act trigger's text is in what was said: any of its words if its number is set, else all
-    of it."""
-    return word_matches(said, t.arglist) if t.narg else is_substring(t.arglist, said)
-
-
-def _inattentive(g: GameWorld, ch: Character, actor: Character) -> bool:
-    """A mob too charmed, asleep or busy to notice actor, or actor itself."""
-    return not ch.is_awake() or ch.fighting is not None or ch is actor or has_flag(ch, AffFlag.CHARM)
-
-
-def _each(g: GameWorld, room: Room | None) -> list[int]:
-    return room.people.ids() if room is not None else []
-
-
-def _person(g: GameWorld, id_: int) -> Character | None:
-    return g.characters.find(id_)
-
-
-def _memory_of(ch: Character) -> list[script_memory]:
-    """ch's memory as it is now (a script run in the loop can change it)."""
-    return ch.memory
-
-
-def _command_interpreter(g: GameWorld, ch: Character, line: str) -> None:
-    from dbat.commands.command_interpreter import command_interpreter
-
-    command_interpreter(g, ch, line)
-
-
-# ---- mob triggers ----------------------------------------------------------------------------------------------
-
-
-def random_mtrigger(g: GameWorld, ch: Character) -> None:
-    """Called only while someone without nohassle is in the zone."""
-    if has_flag(ch, AffFlag.CHARM):
-        return
-    _fire(g, ch, _bits(MobTrig.RANDOM), _ready_and_chance(g), _no_vars, _stop_at_first)
-
-
-def bribe_mtrigger(g: GameWorld, ch: Character, actor: Character, amount: int) -> None:
-    if has_flag(ch, AffFlag.CHARM):
-        return
-
-    def vars_(t: Trigger) -> None:
-        add_var(t.var_list, "amount", str_format("{:d}", amount), 0)
-        add_char_uid_var(t, "actor", actor, 0)
-
-    _fire(g, ch, _bits(MobTrig.BRIBE), lambda t: _ready(g, t) and amount >= t.narg, vars_, _stop_at_first)
-
-
-def greet_memory_mtrigger(g: GameWorld, actor: Character) -> None:
-    if not is_valid_target(g, actor, Gods.allow):
-        return
-    for id_ in _each(g, room_of(g, actor.in_room)):
-        ch = _person(g, id_)
-        if ch is None or not ch.memory or _inattentive(g, ch, actor):
-            continue
-        # find memory line with command only
-        mem = next((m for m in ch.memory if m.id == actor.id), None)
-        if mem is None:
-            continue
-        mid = mem.id
-        if mem.cmd:
-            _command_interpreter(g, ch, mem.cmd)  # a copy: the command can forget the memory; no script
-        else:  # if a command was not performed execute the memory script
-            mob = ch
-            _fire(
-                g,
-                ch,
-                _bits(MobTrig.MEMORY),
-                lambda t, mob=mob: mob.can_see(actor) and _ready(g, t) and _chance(g, t),
-                lambda t: add_char_uid_var(t, "actor", actor, 0),
-                _stop_at_first,
-            )
-        # delete the memory, if what just ran didn't: it can use mforget
-        link = next((m for m in ch.memory if m.id == mid), None)
-        if link is not None:
-            ch.memory.remove(link)
-
-
-def greet_mtrigger(g: GameWorld, actor: Character, dir_: int) -> bool:
-    final = True
-    if not is_valid_target(g, actor, Gods.allow):
-        return True
-    greet, greet_all = _bits(MobTrig.GREET), _bits(MobTrig.GREET_ALL)
-    for id_ in _each(g, room_of(g, actor.in_room)):
-        ch = _person(g, id_)
-        if ch is None or not _has_type(ch, greet | greet_all) or _inattentive(g, ch, actor):
-            continue
-        if not _has_type(ch, greet_all) and actor.is_npc():
-            continue
-
-        def test(t: Trigger, ch: Character = ch) -> bool:
-            return (
-                (((t.trigger_type & greet) and ch.can_see(actor)) or bool(t.trigger_type & greet_all))
-                and _ready(g, t)
-                and _chance(g, t)
-            )
-
-        def vars_(t: Trigger) -> None:
-            _set_direction(t, dir_, True)
-            add_char_uid_var(t, "actor", actor, 0)
-
-        def after(r: RunResult) -> bool:
-            nonlocal final
-            if not r.value:
-                final = False
-            return False
-
-        # every greeting runs, and any one of them can stop the actor
-        _fire(g, ch, greet | greet_all, test, vars_, after)
-    return final
-
-
-def entry_memory_mtrigger(g: GameWorld, ch: Character) -> None:
-    if not ch.memory or has_flag(ch, AffFlag.CHARM):
-        return
-    for id_ in _each(g, room_of(g, ch.in_room)):
-        actor = _person(g, id_)
-        if actor is None:
-            continue
-        if not _memory_of(ch):
-            break
-        if actor is ch:
-            continue
-        mem = ch.memory[0] if ch.memory else None
-        while mem is not None:
-            at = ch.memory.index(mem)
-            next_mem = ch.memory[at + 1] if at + 1 < len(ch.memory) else None
-            if actor.id != mem.id:
-                mem = next_mem
-                continue
-            # unlink it first: the command or trigger below may change ch->memory (mforget) or purge ch
-            ch.memory.remove(mem)
-            if mem.cmd:
-                _command_interpreter(g, ch, mem.cmd)
-            else:
-                who = actor
-                _fire(
-                    g,
-                    ch,
-                    _bits(MobTrig.MEMORY),
-                    _ready_and_chance(g),
-                    lambda t, who=who: add_char_uid_var(t, "actor", who, 0),
-                    _stop_at_first,
-                )
-            if not ch.memory:
-                return
-            # carry on only if the next memory survived
-            mem = next_mem if next_mem is not None and next_mem in ch.memory else None
-
-
-def entry_mtrigger(g: GameWorld, ch: Character) -> bool:
-    if has_flag(ch, AffFlag.CHARM):
-        return True
-    r = _fire(g, ch, _bits(MobTrig.ENTRY), _ready_and_chance(g), _no_vars, _stop_at_first)
-    return r is None or r.value != 0
-
-
-def command_mtrigger(g: GameWorld, actor: Character, cmd: str, argument: str) -> bool:
-    # prevent people we like from becoming trapped :P
-    if not is_valid_target(g, actor, Gods.refuse):
+    if not d.room_leave(g, nn(room_of(g, actor.in_room)), actor, direction) or actor.in_room != from_room:
         return False
-    for id_ in _each(g, room_of(g, actor.in_room)):
-        ch = _person(g, id_)
-        if ch is None or has_flag(ch, AffFlag.CHARM) or actor is ch:
-            continue
-        # each that matches runs, until one takes the command
-        r = _fire(
-            g,
-            ch,
-            _bits(MobTrig.COMMAND),
-            lambda t: _ready(g, t) and _has_text(g, t, "Command") and _command_matches(t, cmd),
-            lambda t: _set_command_vars(t, actor, cmd, argument),
-            lambda ran: bool(ran.value),
-        )
-        if r is not None and r.value:
-            return True
-    return False
+    return d.object_leave(g, room_of(g, actor.in_room), actor, direction) and actor.in_room == from_room
 
 
-def speech_mtrigger(g: GameWorld, actor: Character, str_: str) -> None:
-    for id_ in _each(g, room_of(g, actor.in_room)):
-        ch = _person(g, id_)
-        if ch is None or not ch.is_awake() or has_flag(ch, AffFlag.CHARM) or actor is ch:
-            continue
-
-        def vars_(t: Trigger) -> None:
-            add_char_uid_var(t, "actor", actor, 0)
-            add_var(t.var_list, "speech", str_, 0)
-
-        _fire(
-            g,
-            ch,
-            _bits(MobTrig.SPEECH),
-            lambda t: _ready(g, t) and _has_text(g, t, "Speech") and _speech_matches(t, str_),
-            vars_,
-            _stop_at_first,
-        )
+def entry(mob: Character) -> bool:
+    """mob has come into a room: its own entry triggers, any of which can send it back."""
+    return d.mob_entry(mob.world, mob)
 
 
-def act_mtrigger(
-    g: GameWorld,
-    ch: Character,
-    str_: str,
-    actor: Character | None,
-    victim: Character | None,
-    object_: Object | None,
-    target: Object | None,
-    arg: str = "",
-) -> None:
-    """str_ is what ch saw, ending in "\\r\\n"; arg is unused."""
-    if has_flag(ch, AffFlag.CHARM) or actor is ch:
-        return
-
-    def vars_(t: Trigger) -> None:
-        if actor is not None:
-            add_char_uid_var(t, "actor", actor, 0)
-        if victim is not None:
-            add_char_uid_var(t, "victim", victim, 0)
-        if object_ is not None:
-            add_obj_uid_var(t, "object", object_, 0)
-        if target is not None:
-            add_obj_uid_var(t, "target", target, 0)
-        # %arg% is the line without its leading spaces, up to the "\r\n"
-        cut = str_.find("\r")
-        a = skip_spaces(str_)
-        start = len(str_) - len(a)
-        if cut != -1 and cut >= start:  # quirk: a line starting "\r\n" keeps all the rest
-            a = a[: cut - start]
-        add_var(t.var_list, "arg", a, 0)
-
-    _fire(
-        g,
-        ch,
-        _bits(MobTrig.ACT),
-        lambda t: _ready(g, t) and _has_text(g, t, "Act") and _speech_matches(t, str_),
-        vars_,
-        _stop_at_first,
-    )
+def enter(room: Room, actor: Character, direction: int) -> bool:
+    """actor has come into room (from that direction, -1 for none): its enter triggers, any of which can send them
+    back."""
+    return d.room_enter(actor.world, room, actor, direction)
 
 
-def fight_mtrigger(g: GameWorld, ch: Character) -> None:
-    if ch.fighting is None or has_flag(ch, AffFlag.CHARM):
-        return
-
-    def vars_(t: Trigger) -> None:
-        actor = ch.fighting
-        if actor is not None:
-            add_char_uid_var(t, "actor", actor, 0)
-        else:
-            add_var(t.var_list, "actor", "nobody", 0)
-
-    _fire(g, ch, _bits(MobTrig.FIGHT), _ready_and_chance(g), vars_, _stop_at_first)
+def entry_remembered(mob: Character) -> None:
+    """mob has come into a room: what it remembers of each one there (mremember) runs."""
+    d.mob_entry_remembered(mob.world, mob)
 
 
-def hitprcnt_mtrigger(g: GameWorld, ch: Character) -> None:
-    """Fires when the mob's health is down to the percentage in the trigger's number."""
-    if ch.fighting is None or has_flag(ch, AffFlag.CHARM):
-        return
-
-    def test(t: Trigger) -> bool:
-        return (
-            _ready(g, t)
-            and ch.effective_maximum_power_level() != 0
-            and ch.current_power_level() <= ch.effective_maximum_power_level() // 100 * t.narg
-        )
-
-    def vars_(t: Trigger) -> None:
-        fighting = ch.fighting
-        assert fighting is not None
-        add_char_uid_var(t, "actor", fighting, 0)
-
-    _fire(g, ch, _bits(MobTrig.HITPRCNT), test, vars_, _stop_at_first)
+def greet(actor: Character, direction: int) -> bool:
+    """actor has come into a room (from that direction, -1 for none): the mobs there greet them, and any of them can
+    send them back."""
+    return d.mob_greet(actor.world, actor, direction)
 
 
-def receive_mtrigger(g: GameWorld, ch: Character, actor: Character, obj: Object) -> bool:
-    id_ = obj.id
-    if has_flag(ch, AffFlag.CHARM):
-        return True
+def greet_remembered(actor: Character) -> None:
+    """actor has come into a room: each mob there that remembers them acts on it."""
+    d.mob_greet_remembered(actor.world, actor)
 
-    def vars_(t: Trigger) -> None:
-        add_char_uid_var(t, "actor", actor, 0)
-        add_obj_uid_var(t, "object", obj, 0)
 
-    r = _fire(g, ch, _bits(MobTrig.RECEIVE), _ready_and_chance(g), vars_, _stop_at_first)
-    if r is None:
-        return True
-    # by id, because plenty of scripts purge what they're given
-    if actor.is_dead() or ch.is_dead():
+def door(actor: Character, subcmd: int, direction: int) -> bool:
+    """actor opening, closing, locking, unlocking or picking (subcmd) the door that way: the mobs in the room, then
+    the room, any of which can stop them."""
+    g = actor.world
+    return d.mob_door(g, actor, subcmd, direction) and d.room_door(g, actor, subcmd, direction)
+
+
+# ---- saying and doing ---------------------------------------------------------------------------------------------
+
+
+def command(actor: Character, cmd: str, argument: str) -> bool:
+    """actor typing a command: the room's command triggers, then the mobs', then the objects' (worn, carried, then on
+    the floor), until one takes it over. Whether one did, or the actor died: either way the command is done."""
+    g = actor.world
+    taken = d.room_command(g, actor, cmd, argument)
+    if not taken and not actor.is_dead():
+        taken = d.mob_command(g, actor, cmd, argument)
+    if not taken and not actor.is_dead():
+        taken = d.object_command(g, actor, cmd, argument)
+    return taken or actor.is_dead()
+
+
+def speech(actor: Character, text: str) -> None:
+    """actor said text: the mobs in the room, then the room."""
+    g = actor.world
+    d.mob_speech(g, actor, text)
+    d.room_speech(g, actor, text)
+
+
+def act(mob: Character, text: str, actor: Character | None, victim: Character | None, obj: Object | None,
+        target: Object | None) -> None:  # fmt: skip
+    """mob saw text (an act() message, ending in "\\r\\n") about actor, victim, obj and target."""
+    d.mob_act(mob.world, mob, text, actor, victim, obj, target)
+
+
+def cast(caster: Character, victim: Character | None, obj: Object | None, spellnum: int) -> bool:
+    """caster casting spellnum at victim or obj: the room, the object, then the victim, any of which can stop it, as
+    can the caster dying or the object being purged."""
+    g = caster.world
+    obj_id = obj.id if obj is not None else 0
+
+    def gone() -> bool:
+        return caster.is_dead() or (obj is not None and d.object_by_uid(g, obj_id) is None)
+
+    if not d.room_cast(g, caster, victim, obj, spellnum) or gone():
         return False
-    found = object_by_uid(g, id_)
-    if found is None or found.carried_by is not actor:
+    if not d.object_cast(g, caster, obj, spellnum):
         return False
-    return r.value != 0
+    return d.mob_cast(g, caster, victim, spellnum) and not gone()
 
 
-def death_mtrigger(g: GameWorld, ch: Character, actor: Character | None) -> bool:
-    if has_flag(ch, AffFlag.CHARM):
+# ---- fighting -----------------------------------------------------------------------------------------------------
+
+
+def fight(mob: Character) -> None:
+    """A round of mob's fight."""
+    d.mob_fight(mob.world, mob)
+
+
+def hit_percent(mob: Character) -> None:
+    """mob has been hurt: its triggers for its health falling to a percentage."""
+    d.mob_hit_percent(mob.world, mob)
+
+
+def death(mob: Character, killer: Character | None) -> bool:
+    """mob is dying: whether its death cry is still to come (none of its triggers returned 0)."""
+    return d.mob_death(mob.world, mob, killer)
+
+
+# ---- things -------------------------------------------------------------------------------------------------------
+
+
+def load(thing: Character | Object) -> bool:
+    """thing (a mob or an object) has just been made: its load triggers. False if they purged the object."""
+    if isinstance(thing, Character):
+        d.mob_load(thing.world, thing)
         return True
-
-    def vars_(t: Trigger) -> None:
-        if actor is not None:
-            add_char_uid_var(t, "actor", actor, 0)
-
-    r = _fire(g, ch, _bits(MobTrig.DEATH), _ready_and_chance(g), vars_, _stop_at_first)
-    return r is None or r.value != 0
+    return d.object_load(thing.world, thing)
 
 
-def load_mtrigger(g: GameWorld, ch: Character) -> None:
-    r = _fire(g, ch, _bits(MobTrig.LOAD), _ready_and_chance(g), _no_vars, _stop_at_first)
-    # recursed beyond reasonable depth: make sure this mob is the last one in the load chain
-    if r is not None and r.value == SCRIPT_ERROR_CODE and ch.nr is not None:
-        proto = g.mob_prototypes.find(ch.nr)
-        assert proto is not None
-        proto.proto_script.clear()
+def get(obj: Object, actor: Character) -> bool:
+    """actor picking obj up: its get triggers, which can stop them."""
+    return d.object_get(actor.world, obj, actor)
 
 
-def cast_mtrigger(g: GameWorld, actor: Character, ch: Character | None, spellnum: int) -> bool:
-    if ch is None or has_flag(ch, AffFlag.CHARM):
-        return True
-
-    def vars_(t: Trigger) -> None:
-        add_char_uid_var(t, "actor", actor, 0)
-        _set_spell(g, t, spellnum)
-
-    r = _fire(g, ch, _bits(MobTrig.CAST), _ready_and_chance(g), vars_, _stop_at_first)
-    return r is None or r.value != 0
-
-
-def leave_mtrigger(g: GameWorld, actor: Character, dir_: int) -> bool:
-    if not is_valid_target(g, actor, Gods.allow):
-        return True
-    for id_ in _each(g, room_of(g, actor.in_room)):
-        ch = _person(g, id_)
-        if ch is None or _inattentive(g, ch, actor):
-            continue
-
-        def vars_(t: Trigger) -> None:
-            _set_direction(t, dir_, False)
-            add_char_uid_var(t, "actor", actor, 0)
-
-        r = _fire(g, ch, _bits(MobTrig.LEAVE), _ready_and_chance(g), vars_, _stop_at_first)
-        if r is not None:
-            return r.value != 0
-    return True
-
-
-def door_mtrigger(g: GameWorld, actor: Character, subcmd: int, dir_: int) -> bool:
-    for id_ in _each(g, room_of(g, actor.in_room)):
-        ch = _person(g, id_)
-        if ch is None or _inattentive(g, ch, actor):
-            continue
-
-        def vars_(t: Trigger) -> None:
-            add_var(t.var_list, "cmd", cmd_door[subcmd], 0)
-            _set_direction(t, dir_, False)
-            add_char_uid_var(t, "actor", actor, 0)
-
-        mob = ch
-        r = _fire(
-            g,
-            ch,
-            _bits(MobTrig.DOOR),
-            lambda t, mob=mob: mob.can_see(actor) and _ready(g, t) and _chance(g, t),
-            vars_,
-            _stop_at_first,
-        )
-        if r is not None:
-            return r.value != 0
-    return True
-
-
-def _at_its_hour(g: GameWorld) -> Callable[[Trigger], bool]:
-    """A time trigger fires when the hour is the one in its number, and gets %time%."""
-    return lambda t: _ready(g, t) and g.time_info.hours == t.narg
-
-
-def _set_time(g: GameWorld) -> Callable[[Trigger], None]:
-    return lambda t: add_var(t.var_list, "time", str_format("{:d}", g.time_info.hours), 0)
-
-
-def time_mtrigger(g: GameWorld, ch: Character) -> None:
-    if has_flag(ch, AffFlag.CHARM):
-        return
-    _fire(g, ch, _bits(MobTrig.TIME), _at_its_hour(g), _set_time(g), _stop_at_first)
-
-
-# ---- object triggers -------------------------------------------------------------------------------------------
-
-
-def random_otrigger(g: GameWorld, obj: Object) -> None:
-    _fire(g, obj, _bits(ObjTrig.RANDOM), _ready_and_chance(g), _no_vars, _stop_at_first)
-
-
-def timer_otrigger(g: GameWorld, obj: Object) -> None:
-    """Every timer trigger runs."""
-    _fire(g, obj, _bits(ObjTrig.TIMER), _ready_only(g), _no_vars, _go_on)
-
-
-def get_otrigger(g: GameWorld, obj: Object, actor: Character) -> bool:
-    r = _fire(
-        g,
-        obj,
-        _bits(ObjTrig.GET),
-        _ready_and_chance(g),
-        lambda t: add_char_uid_var(t, "actor", actor, 0),
-        _stop_at_first,
-    )
-    if r is None:
-        return True
-    # no get if the actor was killed (the mud would choke on obj_to_char) or the object purged
-    if actor.is_dead() or r.owner_gone:
+def drop(obj: Object, actor: Character, to_floor: bool) -> bool:
+    """actor letting go of obj: its drop triggers, then, if it is going to the floor (dropped, not put, junked or
+    donated), the room's. Either can stop it."""
+    g = actor.world
+    if not d.object_drop(g, obj, actor):
         return False
-    return r.value != 0
+    return not to_floor or d.room_drop(g, obj, actor)
 
 
-def _narg_hears(narg: int, where: OcmdWhere) -> bool:
-    return bool((narg & 0xFFFFFFFF) & where.word(0))
+def give(obj: Object, giver: Character, receiver: Character) -> bool:
+    """giver handing obj to receiver: its give triggers, then the receiver's receive triggers. Either can stop it."""
+    g = giver.world
+    return d.object_give(g, obj, giver, receiver) and d.mob_receive(g, receiver, giver, obj)
 
 
-def _cmd_otrig(g: GameWorld, obj: Object | None, actor: Character, cmd: str, argument: str, type_: OcmdWhere) -> bool:
-    """Runs obj's command triggers for where the actor has it (type_), until one takes the command or purges obj."""
-    if obj is None:
-        return False
-    r = _fire(
-        g,
-        obj,
-        _bits(ObjTrig.COMMAND),
-        lambda t: (
-            _ready(g, t) and _narg_hears(t.narg, type_) and _has_text(g, t, "O-Command") and _command_matches(t, cmd)
-        ),
-        lambda t: _set_command_vars(t, actor, cmd, argument),
-        lambda ran: bool(ran.value) or ran.owner_gone,
-    )
-    return r is not None and (bool(r.value) or r.owner_gone)
+def bribe(mob: Character, actor: Character, amount: int) -> None:
+    """actor gave mob amount gold."""
+    d.mob_bribe(mob.world, mob, actor, amount)
 
 
-def _cmd_otrig_list(g: GameWorld, list_: id_list, actor: Character, cmd: str, argument: str, type_: OcmdWhere) -> bool:
-    """Runs the command triggers on a list of objects, returning True if one of them took the command. (A script can
-    purge any object at all: the loop passes over whatever goes.)"""
-    for id_ in list_.ids():
-        o = g.objects.find(id_)
-        if o is None:
-            continue
-        forged = ExtraFlag.FORGED in o.extra_flags
-        if _cmd_otrig(g, o, actor, cmd, argument, type_) and not forged:
-            return True
-        if actor.is_dead():
-            return True
-    return False
+def wear(obj: Object, actor: Character, where: int) -> bool:
+    """actor putting obj on: its wear triggers, which can stop them."""
+    return d.object_wear(actor.world, obj, actor, where)
 
 
-def command_otrigger(g: GameWorld, actor: Character, cmd: str, argument: str) -> bool:
-    # prevent people we like from becoming trapped :P
-    if not is_valid_target(g, actor, Gods.refuse):
-        return False
-    for i in range(NUM_WEARS):
-        obj = actor.worn[i]
-        if obj is not None:
-            forged = ExtraFlag.FORGED in obj.extra_flags
-            if (_cmd_otrig(g, obj, actor, cmd, argument, OcmdWhere.EQUIP) and not forged) or actor.is_dead():
-                return True
-    if _cmd_otrig_list(g, actor.carrying, actor, cmd, argument, OcmdWhere.INVEN):
-        return True
-    room = room_of(g, actor.in_room)
-    return room is not None and _cmd_otrig_list(g, room.contents, actor, cmd, argument, OcmdWhere.ROOM)
+def remove(obj: Object, actor: Character) -> bool:
+    """actor taking obj off: its remove triggers, which can stop them."""
+    return d.object_remove(actor.world, obj, actor)
 
 
-def _run_unless_purged(r: RunResult | None) -> bool:
-    """Whether the first trigger, of wear, remove or consume, that runs lets the action go on (its script's return
-    value not 0); no if it purged the object."""
-    if r is None:
-        return True
-    return not r.owner_gone and r.value != 0
+def consume(obj: Object, actor: Character, how: consume_cmd) -> bool:
+    """actor eating, drinking or quaffing obj: its consume triggers, which can stop them."""
+    return d.object_consume(actor.world, obj, actor, how)
 
 
-def wear_otrigger(g: GameWorld, obj: Object, actor: Character, where: int) -> bool:
-    return _run_unless_purged(
-        _fire(
-            g,
-            obj,
-            _bits(ObjTrig.WEAR),
-            _ready_only(g),
-            lambda t: add_char_uid_var(t, "actor", actor, 0),
-            _stop_at_first,
-        )
-    )
+def timer(obj: Object) -> None:
+    """obj's timer has run out."""
+    d.object_timer(obj.world, obj)
 
 
-def remove_otrigger(g: GameWorld, obj: Object, actor: Character) -> bool:
-    if not is_valid_target(g, actor, Gods.refuse):
-        return True
-    return _run_unless_purged(
-        _fire(
-            g,
-            obj,
-            _bits(ObjTrig.REMOVE),
-            _ready_only(g),
-            lambda t: add_char_uid_var(t, "actor", actor, 0),
-            _stop_at_first,
-        )
-    )
-
-
-def drop_otrigger(g: GameWorld, obj: Object, actor: Character) -> bool:
-    """A purged object leaves nothing to drop."""
-    return _run_unless_purged(
-        _fire(
-            g,
-            obj,
-            _bits(ObjTrig.DROP),
-            _ready_and_chance(g),
-            lambda t: add_char_uid_var(t, "actor", actor, 0),
-            _stop_at_first,
-        )
-    )
-
-
-def give_otrigger(g: GameWorld, obj: Object, actor: Character, victim: Character) -> bool:
-    def vars_(t: Trigger) -> None:
-        add_char_uid_var(t, "actor", actor, 0)
-        add_char_uid_var(t, "victim", victim, 0)
-
-    r = _fire(g, obj, _bits(ObjTrig.GIVE), _ready_and_chance(g), vars_, _stop_at_first)
-    if r is None:
-        return True
-    # no give if the object was purged, or the giver no longer has it
-    if r.owner_gone or obj.carried_by is not actor:
-        return False
-    return r.value != 0
-
-
-def load_otrigger(g: GameWorld, obj: Object) -> bool:
-    """False if a load trigger purged obj."""
-    r = _fire(g, obj, _bits(ObjTrig.LOAD), _ready_and_chance(g), _no_vars, _stop_at_first)
-    if r is None:
-        return True
-    if r.owner_gone:
-        return False
-    # recursed beyond reasonable depth: make sure this object is the last one in the load chain
-    if r.value == SCRIPT_ERROR_CODE and obj.item_number is not None:
-        proto = g.object_prototypes.find(obj.item_number)
-        assert proto is not None
-        proto.proto_script.clear()
-    return True
-
-
-def cast_otrigger(g: GameWorld, actor: Character, obj: Object | None, spellnum: int) -> bool:
-    if obj is None:
-        return True
-
-    def vars_(t: Trigger) -> None:
-        add_char_uid_var(t, "actor", actor, 0)
-        _set_spell(g, t, spellnum)
-
-    r = _fire(g, obj, _bits(ObjTrig.CAST), _ready_and_chance(g), vars_, _stop_at_first)
-    if r is None:
-        return True
-    # the spell has nothing left to work on, or nobody left to cast it
-    if r.owner_gone or actor.is_dead():
-        return False
-    return r.value != 0
-
-
-def leave_otrigger(g: GameWorld, room: Room | None, actor: Character, dir_: int) -> bool:
-    """Every leave trigger on every object in the room runs, and any one of them can stop the actor."""
-    final = True
-    if not is_valid_target(g, actor, Gods.allow):
-        return True
-    if room is None:
-        return True
-
-    def vars_(t: Trigger) -> None:
-        _set_direction(t, dir_, False)
-        add_char_uid_var(t, "actor", actor, 0)
-
-    def after(r: RunResult) -> bool:
-        nonlocal final
-        if r.value == 0:
-            final = False
-        return False
-
-    for id_ in room.contents.ids():
-        obj = g.objects.find(id_)
-        if obj is not None:
-            _fire(g, obj, _bits(ObjTrig.LEAVE), _ready_and_chance(g), vars_, after)
-    return final
-
-
-def consume_otrigger(g: GameWorld, obj: Object, actor: Character, cmd: consume_cmd) -> bool:
-    def vars_(t: Trigger) -> None:
-        add_char_uid_var(t, "actor", actor, 0)
-        add_var(
-            t.var_list,
-            "command",
-            {consume_cmd.eat: "eat", consume_cmd.drink: "drink", consume_cmd.quaff: "quaff"}[cmd],
-            0,
-        )
-
-    return _run_unless_purged(_fire(g, obj, _bits(ObjTrig.CONSUME), _ready_only(g), vars_, _stop_at_first))
-
-
-def time_otrigger(g: GameWorld, obj: Object) -> None:
-    _fire(g, obj, _bits(ObjTrig.TIME), _at_its_hour(g), _set_time(g), _stop_at_first)
-
-
-# ---- world triggers --------------------------------------------------------------------------------------------
-
-
-def reset_wtrigger(g: GameWorld, room: Room) -> None:
-    _fire(g, room, _bits(WldTrig.RESET), _ready_and_chance(g), _no_vars, _stop_at_first)
-
-
-def random_wtrigger(g: GameWorld, room: Room) -> None:
-    _fire(g, room, _bits(WldTrig.RANDOM), _ready_and_chance(g), _no_vars, _stop_at_first)
-
-
-def enter_wtrigger(g: GameWorld, room: Room, actor: Character, dir_: int) -> bool:
-    def vars_(t: Trigger) -> None:
-        _set_direction(t, dir_, True)
-        add_char_uid_var(t, "actor", actor, 0)
-
-    r = _fire(g, room, _bits(WldTrig.ENTER), _ready_and_chance(g), vars_, _stop_at_first)
-    return r is None or r.value != 0
-
-
-def _actor_room_with(g: GameWorld, actor: Character | None, type_: WldTrig) -> Room | None:
-    """The room the actor is in, if it has triggers of type and there is an actor."""
-    if actor is None:
-        return None
-    room = room_of(g, actor.in_room)
-    if room is None or not _has_type(room, _bits(type_)):
-        return None
-    return room
-
-
-def command_wtrigger(g: GameWorld, actor: Character, cmd: str, argument: str) -> bool:
-    room = _actor_room_with(g, actor, WldTrig.COMMAND)
-    # prevent people we like from becoming trapped :P
-    if room is None or not is_valid_target(g, actor, Gods.refuse):
-        return False
-    r = _fire(
-        g,
-        room,
-        _bits(WldTrig.COMMAND),
-        lambda t: _ready(g, t) and _has_text(g, t, "W-Command") and _command_matches(t, cmd),
-        lambda t: _set_command_vars(t, actor, cmd, argument),
-        _stop_at_first,
-    )
-    return r is not None and r.value != 0
-
-
-def speech_wtrigger(g: GameWorld, actor: Character, str_: str) -> None:
-    room = _actor_room_with(g, actor, WldTrig.SPEECH)
-    if room is None:
-        return
-
-    def vars_(t: Trigger) -> None:
-        add_char_uid_var(t, "actor", actor, 0)
-        add_var(t.var_list, "speech", str_, 0)
-
-    _fire(
-        g,
-        room,
-        _bits(WldTrig.SPEECH),
-        lambda t: _ready(g, t) and _has_text(g, t, "W-Speech") and (t.arglist[0] == "*" or _speech_matches(t, str_)),
-        vars_,
-        _stop_at_first,
-    )
-
-
-def drop_wtrigger(g: GameWorld, obj: Object, actor: Character) -> bool:
-    room = _actor_room_with(g, actor, WldTrig.DROP)
-    if room is None:
-        return True
-
-    def vars_(t: Trigger) -> None:
-        add_char_uid_var(t, "actor", actor, 0)
-        add_obj_uid_var(t, "object", obj, 0)
-
-    r = _fire(g, room, _bits(WldTrig.DROP), _ready_and_chance(g), vars_, _stop_at_first)
-    if r is None:
-        return True
-    return obj.carried_by is actor and r.value != 0
-
-
-def cast_wtrigger(g: GameWorld, actor: Character, vict: Character | None, obj: Object | None, spellnum: int) -> bool:
-    room = _actor_room_with(g, actor, WldTrig.CAST)
-    if room is None:
-        return True
-
-    def vars_(t: Trigger) -> None:
-        add_char_uid_var(t, "actor", actor, 0)
-        if vict is not None:
-            add_char_uid_var(t, "victim", vict, 0)
-        if obj is not None:
-            add_obj_uid_var(t, "object", obj, 0)
-        _set_spell(g, t, spellnum)
-
-    r = _fire(g, room, _bits(WldTrig.CAST), _ready_and_chance(g), vars_, _stop_at_first)
-    return r is None or r.value != 0
-
-
-def leave_wtrigger(g: GameWorld, room: Room, actor: Character, dir_: int) -> bool:
-    if not is_valid_target(g, actor, Gods.allow):
-        return True
-
-    def vars_(t: Trigger) -> None:
-        _set_direction(t, dir_, False)
-        add_char_uid_var(t, "actor", actor, 0)
-
-    r = _fire(g, room, _bits(WldTrig.LEAVE), _ready_and_chance(g), vars_, _stop_at_first)
-    return r is None or r.value != 0
-
-
-def door_wtrigger(g: GameWorld, actor: Character, subcmd: int, dir_: int) -> bool:
-    room = _actor_room_with(g, actor, WldTrig.DOOR)
-    if room is None:
-        return True
-
-    def vars_(t: Trigger) -> None:
-        add_var(t.var_list, "cmd", cmd_door[subcmd], 0)
-        _set_direction(t, dir_, False)
-        add_char_uid_var(t, "actor", actor, 0)
-
-    r = _fire(g, room, _bits(WldTrig.DOOR), _ready_and_chance(g), vars_, _stop_at_first)
-    return r is None or r.value != 0
-
-
-def time_wtrigger(g: GameWorld, room: Room) -> None:
-    _fire(g, room, _bits(WldTrig.TIME), _at_its_hour(g), _set_time(g), _stop_at_first)
+def reset(room: Room) -> None:
+    """room's zone has reset."""
+    d.room_reset(room.world, room)

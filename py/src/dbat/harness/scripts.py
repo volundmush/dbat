@@ -47,7 +47,7 @@ from dbat.consts import (
 )
 from dbat.db.fileop import player_path
 from dbat.db.players.script_vars import save_char_vars
-from dbat.dg import events as T
+from dbat.dg import dispatch as T
 from dbat.dg import interpreter as dg_run
 from dbat.dg.language import check_hour_triggers, check_random_triggers
 from dbat.dg.scheduler import event_process, queue_empty
@@ -325,53 +325,53 @@ def _fire_mob(g: GameWorld, s: stage, type_: int) -> str:
     text = _c_string(words)
     cmd = _c_string(_first_word(words))
     if type_ == _bit(MobTrig.RANDOM):
-        T.random_mtrigger(g, mob)
+        T.mob_random(g, mob)
         return "ran"
     if type_ == _bit(MobTrig.COMMAND):
-        return str_format("{:d}", int(T.command_mtrigger(g, s.actor, cmd, "")))
+        return str_format("{:d}", int(T.mob_command(g, s.actor, cmd, "")))
     if type_ == _bit(MobTrig.SPEECH):
-        T.speech_mtrigger(g, s.actor, text)
+        T.mob_speech(g, s.actor, text)
         return "ran"
     if type_ == _bit(MobTrig.ACT):  # as act() sends it, ending in a line break
-        T.act_mtrigger(g, mob, (words + "\r\n")[: MAX_INPUT_LENGTH + 1], s.actor, s.witness, s.prop, None, "")
+        T.mob_act(g, mob, (words + "\r\n")[: MAX_INPUT_LENGTH + 1], s.actor, s.witness, s.prop, None, "")
         return "ran"
     if type_ == _bit(MobTrig.DEATH):
-        return str_format("{:d}", int(T.death_mtrigger(g, mob, s.actor)))
+        return str_format("{:d}", int(T.mob_death(g, mob, s.actor)))
     if type_ in (_bit(MobTrig.GREET), _bit(MobTrig.GREET_ALL)):
-        return str_format("{:d}", int(T.greet_mtrigger(g, s.actor, 0)))
+        return str_format("{:d}", int(T.mob_greet(g, s.actor, 0)))
     if type_ == _bit(MobTrig.ENTRY):
-        return str_format("{:d}", int(T.entry_mtrigger(g, mob)))
+        return str_format("{:d}", int(T.mob_entry(g, mob)))
     if type_ == _bit(MobTrig.RECEIVE):
-        return str_format("{:d}", int(T.receive_mtrigger(g, mob, s.actor, s.prop))) if s.prop else "no prop"
+        return str_format("{:d}", int(T.mob_receive(g, mob, s.actor, s.prop))) if s.prop else "no prop"
     if type_ == _bit(MobTrig.FIGHT):
         set_fighting(g, mob, s.actor)
-        T.fight_mtrigger(g, mob)
+        T.mob_fight(g, mob)
         return "ran"
     if type_ == _bit(MobTrig.HITPRCNT):
         set_fighting(g, mob, s.actor)
-        T.hitprcnt_mtrigger(g, mob)
+        T.mob_hit_percent(g, mob)
         return "ran"
     if type_ == _bit(MobTrig.BRIBE):
-        T.bribe_mtrigger(g, mob, s.actor, max(s.t.narg, 1))
+        T.mob_bribe(g, mob, s.actor, max(s.t.narg, 1))
         return "ran"
     if type_ == _bit(MobTrig.LOAD):
-        T.load_mtrigger(g, mob)
+        T.mob_load(g, mob)
         return "ran"
     if type_ == _bit(MobTrig.MEMORY):
-        T.greet_memory_mtrigger(g, s.actor)
+        T.mob_greet_remembered(g, s.actor)
         if _owner_here(g, s):
             again = _owner_mob(g, s)
             assert again is not None
-            T.entry_memory_mtrigger(g, again)
+            T.mob_entry_remembered(g, again)
         return "ran"
     if type_ == _bit(MobTrig.CAST):
-        return str_format("{:d}", int(T.cast_mtrigger(g, s.actor, mob, CAST_SPELL)))
+        return str_format("{:d}", int(T.mob_cast(g, s.actor, mob, CAST_SPELL)))
     if type_ == _bit(MobTrig.LEAVE):
-        return str_format("{:d}", int(T.leave_mtrigger(g, s.actor, 0)))
+        return str_format("{:d}", int(T.mob_leave(g, s.actor, 0)))
     if type_ == _bit(MobTrig.DOOR):
-        return str_format("{:d}", int(T.door_mtrigger(g, s.actor, 0, 0)))
+        return str_format("{:d}", int(T.mob_door(g, s.actor, 0, 0)))
     if type_ == _bit(MobTrig.TIME):
-        T.time_mtrigger(g, mob)
+        T.mob_hour(g, mob)
         return "ran"
     return ""
 
@@ -381,35 +381,35 @@ def _fire_obj(g: GameWorld, s: stage, type_: int) -> str:
     assert obj is not None and s.actor is not None and s.witness is not None
     cmd = _c_string(_first_word(_words_for(s.t)))
     if type_ == _bit(ObjTrig.RANDOM):
-        T.random_otrigger(g, obj)
+        T.object_random(g, obj)
         return "ran"
     if type_ == _bit(ObjTrig.COMMAND):
-        return str_format("{:d}", int(T.command_otrigger(g, s.actor, cmd, "")))
+        return str_format("{:d}", int(T.object_command(g, s.actor, cmd, "")))
     if type_ == _bit(ObjTrig.TIMER):
-        T.timer_otrigger(g, obj)
+        T.object_timer(g, obj)
         return "ran"
     if type_ == _bit(ObjTrig.GET):
-        return str_format("{:d}", int(T.get_otrigger(g, obj, s.actor)))
+        return str_format("{:d}", int(T.object_get(g, obj, s.actor)))
     if type_ == _bit(ObjTrig.DROP):
-        return str_format("{:d}", int(T.drop_otrigger(g, obj, s.actor)))
+        return str_format("{:d}", int(T.object_drop(g, obj, s.actor)))
     if type_ == _bit(ObjTrig.GIVE):
-        return str_format("{:d}", int(T.give_otrigger(g, obj, s.actor, s.witness)))
+        return str_format("{:d}", int(T.object_give(g, obj, s.actor, s.witness)))
     if type_ == _bit(ObjTrig.WEAR):
-        return str_format("{:d}", int(T.wear_otrigger(g, obj, s.actor, 0)))
+        return str_format("{:d}", int(T.object_wear(g, obj, s.actor, 0)))
     if type_ == _bit(ObjTrig.REMOVE):
-        return str_format("{:d}", int(T.remove_otrigger(g, obj, s.actor)))
+        return str_format("{:d}", int(T.object_remove(g, obj, s.actor)))
     if type_ == _bit(ObjTrig.LOAD):
-        return str_format("{:d}", int(T.load_otrigger(g, obj)))
+        return str_format("{:d}", int(T.object_load(g, obj)))
     if type_ == _bit(ObjTrig.CAST):
-        return str_format("{:d}", int(T.cast_otrigger(g, s.actor, obj, CAST_SPELL)))
+        return str_format("{:d}", int(T.object_cast(g, s.actor, obj, CAST_SPELL)))
     if type_ == _bit(ObjTrig.LEAVE):
-        return str_format("{:d}", int(T.leave_otrigger(g, room_of(g, s.room), s.actor, 0)))
+        return str_format("{:d}", int(T.object_leave(g, room_of(g, s.room), s.actor, 0)))
     if type_ == _bit(ObjTrig.CONSUME):
         from dbat.consts import consume_cmd
 
-        return str_format("{:d}", int(T.consume_otrigger(g, obj, s.actor, consume_cmd.eat)))
+        return str_format("{:d}", int(T.object_consume(g, obj, s.actor, consume_cmd.eat)))
     if type_ == _bit(ObjTrig.TIME):
-        T.time_otrigger(g, obj)
+        T.object_hour(g, obj)
         return "ran"
     return ""
 
@@ -421,28 +421,28 @@ def _fire_room(g: GameWorld, s: stage, type_: int) -> str:
     text = _c_string(words)
     cmd = _c_string(_first_word(words))
     if type_ == _bit(WldTrig.RANDOM):
-        T.random_wtrigger(g, room)
+        T.room_random(g, room)
         return "ran"
     if type_ == _bit(WldTrig.COMMAND):
-        return str_format("{:d}", int(T.command_wtrigger(g, s.actor, cmd, "")))
+        return str_format("{:d}", int(T.room_command(g, s.actor, cmd, "")))
     if type_ == _bit(WldTrig.SPEECH):
-        T.speech_wtrigger(g, s.actor, text)
+        T.room_speech(g, s.actor, text)
         return "ran"
     if type_ == _bit(WldTrig.RESET):
-        T.reset_wtrigger(g, room)
+        T.room_reset(g, room)
         return "ran"
     if type_ == _bit(WldTrig.ENTER):
-        return str_format("{:d}", int(T.enter_wtrigger(g, room, s.actor, 0)))
+        return str_format("{:d}", int(T.room_enter(g, room, s.actor, 0)))
     if type_ == _bit(WldTrig.DROP):
-        return str_format("{:d}", int(T.drop_wtrigger(g, s.prop, s.actor))) if s.prop else "no prop"
+        return str_format("{:d}", int(T.room_drop(g, s.prop, s.actor))) if s.prop else "no prop"
     if type_ == _bit(WldTrig.CAST):
-        return str_format("{:d}", int(T.cast_wtrigger(g, s.actor, s.witness, None, CAST_SPELL)))
+        return str_format("{:d}", int(T.room_cast(g, s.actor, s.witness, None, CAST_SPELL)))
     if type_ == _bit(WldTrig.LEAVE):
-        return str_format("{:d}", int(T.leave_wtrigger(g, room, s.actor, 0)))
+        return str_format("{:d}", int(T.room_leave(g, room, s.actor, 0)))
     if type_ == _bit(WldTrig.DOOR):
-        return str_format("{:d}", int(T.door_wtrigger(g, s.actor, 0, 0)))
+        return str_format("{:d}", int(T.room_door(g, s.actor, 0, 0)))
     if type_ == _bit(WldTrig.TIME):
-        T.time_wtrigger(g, room)
+        T.room_hour(g, room)
         return "ran"
     return ""
 

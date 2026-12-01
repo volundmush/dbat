@@ -65,6 +65,7 @@ from dbat.util.formatting import str_format
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import AN, CAP, delete_doubledollar, parse_int, search_block, search_replace, str_eq_nocase
 from dbat.vnum import room_vnum
+lazy from dbat.dg import events
 lazy from dbat.olc.modify import string_write, text_slot
 
 __all__ = [
@@ -229,7 +230,6 @@ def _say_verb(text: str) -> str:
 def do_say(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.commands.informative.help import add_history
     from dbat.commands.other.dragonballs import shenron_hears
-    from dbat.dg.events import speech_mtrigger, speech_wtrigger
     from dbat.entities.mob_talk import mob_talk
 
     text = [skip_spaces(argument)]
@@ -264,8 +264,7 @@ def do_say(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
             return
 
     # trigger check
-    speech_mtrigger(g, ch, text[0])
-    speech_wtrigger(g, ch, text[0])
+    events.speech(ch, text[0])
     if not g.SHENRON or ch.in_room != g.DRAGONR:
         mob_talk(g, ch, text[0])
 

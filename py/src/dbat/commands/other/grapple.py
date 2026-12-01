@@ -34,7 +34,6 @@ from dbat.consts import (
     PlayerFlag,
     act_to,
 )
-from dbat.dg.events import give_otrigger, receive_mtrigger
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.objects import obj_get_vnum
@@ -54,6 +53,7 @@ from dbat.util.log import mudlog
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas, str_eq_nocase
 from dbat.vnum import opt_ge, opt_le
+lazy from dbat.dg import events
 
 __all__ = ["do_block", "do_drag", "do_escape", "do_grapple", "do_rip", "do_steal", "do_stop", "do_trip"]
 
@@ -789,7 +789,7 @@ def _unstealable(g: GameWorld, obj: Object, worn: bool) -> str:
 
 def _cannot_take(g: GameWorld, ch: Character, vict: Character, obj: Object, worn: bool) -> str:
     """Why ch can't take obj from vict, if they can't"""
-    if not give_otrigger(g, obj, vict, ch) or not receive_mtrigger(g, ch, vict, obj):
+    if not events.give(obj, vict, ch):
         return "Impossible!\r\n"
     why = _unstealable(g, obj, worn)
     if why:

@@ -257,9 +257,9 @@ def _run_trigger(g: GameWorld, go: owner_ptr, trig: Trigger, mode: int, gone: li
         label, number = go.script_label()
         script_log(g, "It was attached to {} [{:d}]", label, number)
         # extracting works on rooms, but on mobiles and objects, it will be called again if the caller is
-        # load_mtrigger or load_otrigger; if it is one of these, we must make sure the script is not just reloaded on
+        # mob_load or object_load; if it is one of these, we must make sure the script is not just reloaded on
         # the next mob. We make the calling code decide how to handle it, so it doesn't get totally removed unless
-        # it's a load_xtrigger().
+        # it's a load trigger.
         go.scripts.extract()
         return SCRIPT_ERROR_CODE
 

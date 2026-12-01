@@ -28,6 +28,7 @@ from dbat.util.formatting import str_format
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import compare_nocase_n
 from dbat.vnum import room_vnum
+lazy from dbat.dg import events
 
 __all__ = [
     "act",
@@ -137,7 +138,6 @@ def _text_in(slot: object | None) -> str:
 def _perform_act(g: GameWorld, orig: str, ch: Character | None, obj: Object | None, vict_obj: object | None,
                  to: Character) -> None:  # fmt: skip
     """The message as to sees it, with its $ codes worked out, sent to to's connection and to its act triggers."""
-    from dbat.dg.events import act_mtrigger
     from dbat.util.stringutils import CAP, fname
 
     room = MAX_STRING_LENGTH - 3  # the most of the message kept, before its "\r\n"
@@ -240,7 +240,7 @@ def _perform_act(g: GameWorld, orig: str, ch: Character | None, obj: Object | No
         write_to_output(g, to.desc, CAP(message))
 
     if to.is_npc() and g.dg_act_check and to is not ch:
-        act_mtrigger(g, to, message, ch, dg_victim, obj, dg_target)
+        events.act(to, message, ch, dg_victim, obj, dg_target)
 
     g.last_act_message = message
 

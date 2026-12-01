@@ -27,7 +27,6 @@ from dbat.consts import (
     MobFlag,
     act_to,
 )
-from dbat.dg.events import load_otrigger
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import room_people
@@ -40,6 +39,7 @@ from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import dice, rand_number
+lazy from dbat.dg import events
 
 __all__ = [
     "affect_update",
@@ -478,7 +478,7 @@ def mag_creations(g: GameWorld, level: int, ch: Character | None, spellnum: Spel
     ch.inventory.add(tobj)
     act(g, "$n creates $p.", False, ch, tobj, None, act_target(act_to.room))
     act(g, "You create $p.", False, ch, tobj, None, act_target(act_to.actor))
-    load_otrigger(g, tobj)
+    events.load(tobj)
 
 
 def mag_affectsv(g: GameWorld, level: int, ch: Character | None, victim: Character | None, spellnum: Spell) -> None:

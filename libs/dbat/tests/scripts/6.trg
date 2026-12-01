@@ -26,6 +26,7 @@ obj loads and purges~
 %load% obj 300 %actor%
 %load% obj 300 %actor% wield
 %load% mob 300
+%load% mob 300 310
 %load% mob 99999
 %load% obj 99999
 %load% thing 300

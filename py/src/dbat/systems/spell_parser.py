@@ -40,7 +40,7 @@ from dbat.structs import GameWorld
 from dbat.util.args import take_arg
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
-lazy from dbat.dg.events import consume_otrigger
+lazy from dbat.dg import events
 lazy from dbat.entities.iterate import room_people
 lazy from dbat.net.messages import act, act_target
 lazy from dbat.systems.search import generic_find
@@ -77,8 +77,6 @@ def call_magic(g: GameWorld, caster: Character, cvict: Character | None, ovict: 
     """The very heart of the entire magic system: all invocations of all types of magic come through here. A magic
     item's number (an int, from its values) may be no spell: past the old table, nothing happens (0); within it, the
     cast triggers still fire, and then nothing (as for 0, legal but silently ignored, to make callers simpler)."""
-    from dbat.dg.events import cast_mtrigger, cast_otrigger, cast_wtrigger
-    from dbat.dg.uids import object_by_uid
     from dbat.net.messages import act, act_target
     from dbat.systems import magic as m
 
@@ -88,20 +86,7 @@ def call_magic(g: GameWorld, caster: Character, cvict: Character | None, ovict: 
     sinfo = spell if isinstance(spell, Spell) else Spell.by_id(spellnum)
 
     # Any of these scripts can purge the object or force the caster away.
-    ovict_id = ovict.id if ovict is not None else 0
-    if (
-        not cast_wtrigger(g, caster, cvict, ovict, spellnum)
-        or caster.is_dead()
-        or (ovict is not None and object_by_uid(g, ovict_id) is None)
-    ):
-        return 0
-    if not cast_otrigger(g, caster, ovict, spellnum):
-        return 0
-    if (
-        not cast_mtrigger(g, caster, cvict, spellnum)
-        or caster.is_dead()
-        or (ovict is not None and object_by_uid(g, ovict_id) is None)
-    ):
+    if not events.cast(caster, cvict, ovict, spellnum):
         return 0
 
     if sinfo is None:  # no spell (an unfilled number, or a skill's): it has no routines
@@ -259,7 +244,7 @@ def mag_objectmagic(g: GameWorld, ch: Character, obj: Object, argument: str) -> 
                 break
         obj.extract()
     elif kind == ITEM_POTION:
-        if not consume_otrigger(g, obj, ch, consume_cmd.quaff):  # check trigger
+        if not events.consume(obj, ch, consume_cmd.quaff):  # check trigger
             return
 
         act(g, "You swallow $p.", False, ch, obj, None, act_target(act_to.actor))

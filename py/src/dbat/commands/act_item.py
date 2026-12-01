@@ -137,17 +137,6 @@ from dbat.consts import (
 from dbat.db.boards import board_vnum_of, remove_board_msg
 from dbat.db.etc.auction import auc_save
 from dbat.db.players.index import player_name_or
-from dbat.dg.events import (
-    bribe_mtrigger,
-    consume_otrigger,
-    drop_otrigger,
-    drop_wtrigger,
-    get_otrigger,
-    give_otrigger,
-    receive_mtrigger,
-    remove_otrigger,
-    wear_otrigger,
-)
 from dbat.entities import Character, Object
 from dbat.entities.assemblies import assemblyCheckComponents, assemblyFindAssembly, assemblyGetType
 from dbat.entities.character_utils import (
@@ -217,6 +206,7 @@ from dbat.util.stringutils import (
     until_nul,
 )
 from dbat.vnum import dataclass, opt_ge, opt_gt, opt_le, opt_lt, raw_or_none
+lazy from dbat.dg import events
 
 __all__ = [
     "check_insidebag",
@@ -1766,7 +1756,7 @@ def _can_put(g: GameWorld, ch: Character, obj: Object, cont: Object) -> bool:
 
 
 def _perform_put(g: GameWorld, ch: Character, obj: Object, cont: Object) -> None:
-    if not drop_otrigger(g, obj, ch) or not _can_put(g, ch, obj, cont):
+    if not events.drop(obj, ch, to_floor=False) or not _can_put(g, ch, obj, cont):
         return
 
     obj.leave()
@@ -1996,7 +1986,7 @@ def _perform_get_from_container(g: GameWorld, ch: Character, obj: Object, cont: 
     if _at_another_table(g, ch, cont):
         ch.send("You aren't playing at that table!\r\n")
         return
-    if not get_otrigger(g, obj, ch):
+    if not events.get(obj, ch):
         return
     obj.leave()
     ch.inventory.add(obj)
@@ -2162,7 +2152,7 @@ def perform_get_from_room(g: GameWorld, ch: Character, obj: Object) -> bool:
     if _in_garden(g, ch.in_room):
         ch.send("You can't get things from a garden. Help garden.\r\n")
         return False
-    if not _can_take_obj(g, ch, obj) or not get_otrigger(g, obj, ch):
+    if not _can_take_obj(g, ch, obj) or not events.get(obj, ch):
         return False
     obj.leave()
     ch.inventory.add(obj)
@@ -2256,7 +2246,7 @@ def _perform_drop_gold(g: GameWorld, ch: Character, amount: int, mode: int, rdr:
             obj_to_room(g, obj, rdr)
             act(g, "$p suddenly appears in a puff of orange smoke!", False, None, obj, None, act_target(act_to.room))
         else:
-            if not drop_wtrigger(g, obj, ch):
+            if not events.drop(obj, ch, to_floor=True):  # (money has no triggers of its own)
                 obj.extract()
                 return
             act(g, str_format("$n drops {}.", money_desc(amount)), True, ch, None, None, act_target(act_to.room))
@@ -2302,9 +2292,7 @@ def _can_drop_dragon_ball(g: GameWorld, ch: Character, obj: Object, mode: int, s
 
 
 def _perform_drop(g: GameWorld, ch: Character, obj: Object, mode: int, sname: str, rdr: room_vnum | None) -> None:
-    if not drop_otrigger(g, obj, ch):
-        return
-    if mode == SCMD_DROP and not drop_wtrigger(g, obj, ch):
+    if not events.drop(obj, ch, to_floor=mode == SCMD_DROP):
         return
 
     def refuse(why: str) -> None:
@@ -2528,7 +2516,7 @@ def _cant_take(g: GameWorld, ch: Character, vict: Character, obj: Object, why: s
 
 
 def _perform_give(g: GameWorld, ch: Character, vict: Character, obj: Object) -> None:
-    if not give_otrigger(g, obj, ch, vict) or not receive_mtrigger(g, vict, ch, obj):
+    if not events.give(obj, ch, vict):
         return
 
     if has_flag(obj, ExtraFlag.NODROP):
@@ -2608,7 +2596,7 @@ def _perform_give_gold(g: GameWorld, ch: Character, vict: Character, amount: int
     if pays:
         ch.gold = ch.gold - amount
     vict.gold = vict.gold + amount
-    bribe_mtrigger(g, vict, ch, amount)
+    events.bribe(vict, ch, amount)
 
 
 def _give_counted(g: GameWorld, ch: Character, amount: int, rest: str) -> None:
@@ -2826,7 +2814,7 @@ def do_drink(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
             ch.send("You can't find it!\r\n")
             return
         on_ground = True
-    if not _drinkable(g, ch, temp, on_ground) or not consume_otrigger(g, temp, ch, consume_cmd.drink):
+    if not _drinkable(g, ch, temp, on_ground) or not events.consume(temp, ch, consume_cmd.drink):
         return
 
     if subcmd == SCMD_DRINK:
@@ -2994,7 +2982,7 @@ def do_eat(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
     if food.type_flag not in (ITEM_FOOD, ITEM_YUM):
         ch.send("You can't eat THAT!\r\n")
         return
-    if not consume_otrigger(g, food, ch, consume_cmd.eat):  # check trigger
+    if not events.consume(food, ch, consume_cmd.eat):  # check trigger
         return
 
     sweet = next((c for c in _CANDIES if c.vnum == obj_get_vnum(g, food)), None)
@@ -3385,7 +3373,7 @@ def perform_wear(g: GameWorld, ch: Character, obj: Object, where: int) -> None:
         ch.send("{}", _ALREADY_WEARING[where])
         return
     # See if a trigger disallows it
-    if not wear_otrigger(g, obj, ch, where) or obj.carried_by is not ch:
+    if not events.wear(obj, ch, where) or obj.carried_by is not ch:
         return
     if obj.type_flag == ITEM_WEAPON and has_flag(obj, ExtraFlag.CUSTOM) and ch.total_level() < 20:
         ch.send("You are not experienced enough to hold that.\r\n")
@@ -3525,7 +3513,7 @@ def perform_remove(g: GameWorld, ch: Character, pos: int) -> None:
     if ch.carry_items >= ch.maximum_carried_items():
         act(g, "$p: your arms are full!", False, ch, obj, None, act_target(act_to.actor))
         return
-    if not remove_otrigger(g, obj, ch):
+    if not events.remove(obj, ch):
         return
     if pos == WEAR_WIELD1 and has_flag(ch, PlayerFlag.THANDW):
         set_flag(ch, PlayerFlag.THANDW, False)

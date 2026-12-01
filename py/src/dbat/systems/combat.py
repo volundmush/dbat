@@ -143,7 +143,7 @@ lazy from dbat.commands.act_movement import carry_drop
 lazy from dbat.commands.command import acmd
 lazy from dbat.commands.informative.look import look_at_room
 lazy from dbat.db.players.pfile import save_char
-lazy from dbat.dg.events import hitprcnt_mtrigger
+lazy from dbat.dg import events
 lazy from dbat.dg.messages import send_to_zone
 lazy from dbat.entities.objects import obj_get_vnum, read_object
 lazy from dbat.entities.relocate import char_to_room, obj_to_room
@@ -3623,7 +3623,7 @@ def hurt(
                 _do("do_stand", g, vict, "")
                 vict.lose_stamina(rollcost, 0)
         if vict.is_npc():
-            hitprcnt_mtrigger(g, vict)
+            events.hit_percent(vict)
         if (
             vict.is_humanoid()
             and not ch.is_npc()

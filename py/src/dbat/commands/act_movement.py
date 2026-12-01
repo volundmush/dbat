@@ -76,18 +76,6 @@ from dbat.consts import (
     rev_dir,
 )
 from dbat.db.house import House_can_enter
-from dbat.dg.events import (
-    door_mtrigger,
-    door_wtrigger,
-    enter_wtrigger,
-    entry_memory_mtrigger,
-    entry_mtrigger,
-    greet_memory_mtrigger,
-    greet_mtrigger,
-    leave_mtrigger,
-    leave_otrigger,
-    leave_wtrigger,
-)
 from dbat.entities import Character, Object
 from dbat.entities.character_utils import (
     roll_pursue,
@@ -146,6 +134,7 @@ from dbat.util.log import log_death_trap, mud_log
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import AN, add_commas, fname, search_block, str_eq_nocase, until_nul
 from dbat.vnum import opt_gt, vnum_or_none
+lazy from dbat.dg import events
 
 __all__ = [
     "carry_drop",
@@ -576,11 +565,7 @@ def do_simple_move(g: GameWorld, ch: Character, dir_: int, need_specials_check: 
         return False
 
     # blocked by a leave trigger ? (and prevent teleport crashes)
-    if not leave_mtrigger(g, ch, dir_) or ch.in_room != was_in:
-        return False
-    if not leave_wtrigger(g, nn(room_of(g, ch.in_room)), ch, dir_) or ch.in_room != was_in:
-        return False
-    if not leave_otrigger(g, room_of(g, ch.in_room), ch, dir_) or ch.in_room != was_in:
+    if not events.leave(ch, dir_, was_in):
         return False
     # charmed?
     master = ch.master
@@ -762,7 +747,7 @@ def do_simple_move(g: GameWorld, ch: Character, dir_: int, need_specials_check: 
         send_to_scouter(g, buf3, ch, 0, 0)
     # move them first, then move them back if they aren't allowed to go.
     # see if an entry trigger disallows the move
-    if not entry_mtrigger(g, ch) or not enter_wtrigger(g, nn(room_of(g, ch.in_room)), ch, dir_):
+    if not events.entry(ch) or not events.enter(nn(room_of(g, ch.in_room)), ch, dir_):
         ch.leave()
         char_to_room(g, ch, was_in)
         set_flag(ch, AffFlag.PURSUIT, False)
@@ -853,13 +838,13 @@ def do_simple_move(g: GameWorld, ch: Character, dir_: int, need_specials_check: 
         ch.extract()
         return False
 
-    entry_memory_mtrigger(g, ch)
-    if not greet_mtrigger(g, ch, dir_):
+    events.entry_remembered(ch)
+    if not events.greet(ch, dir_):
         ch.leave()
         char_to_room(g, ch, was_in)
         look_at_room(g, ch.in_room, ch, 0)
     else:
-        greet_memory_mtrigger(g, ch)
+        events.greet_remembered(ch)
     if willfall:
         _handle_fall(g, ch)
         drag = ch.drag
@@ -1353,7 +1338,7 @@ def _do_doorcmd(g: GameWorld, ch: Character, obj: Object | None, door: int, scmd
             char_to_room(g, ch, room_vnum(obj.value[VAL_PORTAL_DEST]))
         hatch = _last_of(room_contents(g, ch.in_room), lambda item: item.type_flag == ITEM_HATCH)
 
-    if not door_mtrigger(g, ch, scmd, door) or not door_wtrigger(g, ch, scmd, door):
+    if not events.door(ch, scmd, door):
         return
 
     buf = str_format("$n {}s ", _CMD_DOOR[scmd])
@@ -1659,7 +1644,7 @@ def _do_simple_enter(g: GameWorld, ch: Character, obj: Object, need_specials_che
     char_to_room(g, ch, dest_room)
 
     # move them first, then move them back if they aren't allowed to go. see if an entry trigger disallows the move
-    if not entry_mtrigger(g, ch):
+    if not events.entry(ch):
         ch.leave()
         char_to_room(g, ch, was_in)
         return False
@@ -1679,8 +1664,8 @@ def _do_simple_enter(g: GameWorld, ch: Character, obj: Object, need_specials_che
         ch.extract()
         return False
 
-    entry_memory_mtrigger(g, ch)
-    greet_memory_mtrigger(g, ch)
+    events.entry_remembered(ch)
+    events.greet_remembered(ch)
     return True
 
 
@@ -1801,7 +1786,7 @@ def _do_simple_leave(g: GameWorld, ch: Character, obj: Object, need_specials_che
     char_to_room(g, ch, dest_room)
 
     # move them first, then move them back if they aren't allowed to go. see if an entry trigger disallows the move
-    if not entry_mtrigger(g, ch):
+    if not events.entry(ch):
         ch.leave()
         char_to_room(g, ch, was_in)
         return False
@@ -1829,8 +1814,8 @@ def _do_simple_leave(g: GameWorld, ch: Character, obj: Object, need_specials_che
         ch.extract()
         return False
 
-    entry_memory_mtrigger(g, ch)
-    greet_memory_mtrigger(g, ch)
+    events.entry_remembered(ch)
+    events.greet_remembered(ch)
     return True
 
 

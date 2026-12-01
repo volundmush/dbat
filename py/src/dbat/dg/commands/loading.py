@@ -18,6 +18,7 @@ from dbat.util.ctype import is_digit
 from dbat.util.formatting import str_format
 from dbat.util.stringutils import is_abbrev, is_number, parse_int
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum
+lazy from dbat.dg import events
 
 __all__ = ["do_mjunk", "do_mload", "do_mpurge", "do_mtransform", "dupe", "load", "otransform", "purge"]
 
@@ -25,16 +26,14 @@ __all__ = ["do_mjunk", "do_mload", "do_mpurge", "do_mtransform", "dupe", "load",
 def load(r: AnyRunner, argument: str) -> None:
     """mload, oload, wload <mob|obj> <vnum> [<room> | <who or container> [<wear position>]]: a mob loaded into the
     owner's room (or the room numbered), an object into it (or onto, or into, who or what is named)."""
-    from dbat.dg.events import load_mtrigger, load_otrigger
     from dbat.entities.characters import read_mobile
     from dbat.entities.objects import read_object
     from dbat.entities.relocate import char_to_room, obj_to_room
 
-    g, mob, room_runs = r.g, isinstance(r, MobRunner), r.letter == "w"
+    g, room_runs = r.g, r.letter == "w"
     type_, target = take_arg(argument)
-    vnum, target = take_arg(target)  # what follows the type and number, as it is
-    if mob:
-        target = skip_spaces(target)  # quirk: only a mob's skips the spaces before it
+    vnum, rest = take_arg(target)
+    target = skip_spaces(rest)  # what follows the type and number (fixed: the C++'s oload and wload kept the space)
     number = parse_int(vnum) if vnum and is_number(vnum) else 0
     if not type_ or not vnum or not is_number(vnum) or number < 0:
         r.log(str_format("{}load: bad syntax", r.letter))
@@ -58,7 +57,7 @@ def load(r: AnyRunner, argument: str) -> None:
             return
         char_to_room(g, loaded, rnum)
         r.set_lastloaded(loaded.id)
-        load_mtrigger(g, loaded)
+        events.load(loaded)
         return
     if not is_abbrev(type_, "obj"):
         r.log(str_format("{}load: bad type", r.letter))
@@ -81,7 +80,7 @@ def load(r: AnyRunner, argument: str) -> None:
             obj_to_room(g, object_, room)
         if room_runs:
             r.set_lastloaded(object_.id)
-        load_otrigger(g, object_)
+        events.load(object_)
         return
     who, target = take_arg(target)
     where, target = take_arg(target)
@@ -91,19 +90,19 @@ def load(r: AnyRunner, argument: str) -> None:
             pos = wear_position(where)
             if pos >= 0 and found.worn[pos] is None and can_wear_on_pos(object_, pos):
                 found.equipment.equip(object_, pos)
-                load_otrigger(g, object_)
+                events.load(object_)
                 return
         found.inventory.add(object_)
-        load_otrigger(g, object_)
+        events.load(object_)
         return
     if found is not None and found.type_flag == ITEM_CONTAINER:
         found.inventory.add(object_)
-        load_otrigger(g, object_)
+        events.load(object_)
         return
     # neither char nor container found - just dump it in room
     object_.add_unique_id()
     obj_to_room(g, object_, room)
-    load_otrigger(g, object_)
+    events.load(object_)
 
 
 def purge(r: AnyRunner, argument: str) -> None:

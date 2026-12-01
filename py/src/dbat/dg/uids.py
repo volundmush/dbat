@@ -44,7 +44,7 @@ from dbat.consts import (
     WearFlag,
 )
 from dbat.dg.diagnostics import context_text, obj_room
-from dbat.dg.events import Gods, is_valid_target
+from dbat.dg.dispatch import Gods, is_valid_target
 from dbat.entities import Character, Object, Room
 from dbat.entities.room_utils import room_of
 from dbat.registry import id_list

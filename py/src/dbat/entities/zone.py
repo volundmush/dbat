@@ -22,7 +22,7 @@ lazy from dbat.consts import (
     RoomFlag,
 )
 lazy from dbat.db.reset import DISABLED, attach, log_zone_error, post_reset, pre_reset
-lazy from dbat.dg.events import load_mtrigger, load_otrigger, reset_wtrigger, wear_otrigger
+lazy from dbat.dg import events
 lazy from dbat.dg.uids import object_by_uid
 lazy from dbat.dg.variables import add_var
 lazy from dbat.entities import Character, Object
@@ -125,7 +125,7 @@ class Zone(Entity):
                     # Set the mobs loadroom for room_max checks.
                     mob.hometown = vnum_or_none(room_vnum, cmd.arg3)
 
-                    load_mtrigger(g, mob)
+                    events.load(mob)
                     tmob = mob
                     last_cmd = True
                     mob_load = True
@@ -167,7 +167,7 @@ class Zone(Entity):
                         obj.room_loaded = vnum_or_none(room_vnum, cmd.arg3)
 
                         last_cmd = True
-                        tobj = obj if load_otrigger(g, obj) else None
+                        tobj = obj if events.load(obj) else None
                         obj_load = True
                     else:
                         obj = read_object(g, obj_vnum(cmd.arg1))
@@ -195,7 +195,7 @@ class Zone(Entity):
                     obj.add_unique_id()
                     obj_to.inventory.add(obj)
                     last_cmd = True
-                    tobj = obj if load_otrigger(g, obj) else None
+                    tobj = obj if events.load(obj) else None
                 else:
                     last_cmd = False
                 tmob = None
@@ -215,7 +215,7 @@ class Zone(Entity):
                     if mob.special_procedure() is not shop_keeper:
                         obj.randomize()
                     last_cmd = True
-                    tobj = obj if load_otrigger(g, obj) else None
+                    tobj = obj if events.load(obj) else None
                 else:
                     last_cmd = False
                 tmob = None
@@ -236,15 +236,15 @@ class Zone(Entity):
                         obj.add_unique_id()
                         obj.in_room = mob.in_room
                         tobj = None
-                        if load_otrigger(g, obj):
+                        if events.load(obj):
                             obj_id = obj.id
-                            if wear_otrigger(g, obj, mob, cmd.arg3):
+                            if events.wear(obj, mob, cmd.arg3):
                                 obj.in_room = None
                                 mob.equipment.equip(obj, cmd.arg3)
                                 tobj = obj
                             elif (
                                 kept := object_by_uid(g, obj_id)
-                            ) is not None:  # wear_otrigger also says no if it was purged
+                            ) is not None:  # object_wear also says no if it was purged
                                 mob.inventory.add(kept)
                                 tobj = kept
                         last_cmd = True
@@ -324,13 +324,13 @@ class Zone(Entity):
 
         self.age = 0
 
-        # handle reset_wtrigger's
+        # handle room_reset's
         for v in range(self.bot, self.top + 1):
             rrnum = room_vnum(v)
             r = room_of(g, rrnum)
             if r is None:
                 continue
-            reset_wtrigger(g, r)
+            events.reset(r)
             if RoomFlag.AURA in r.room_flags and rand_number(g, 1, 5) >= 4:
                 send_to_room(g, rrnum, "The aura of regeneration covering the surrounding area disappears.\r\n")
                 set_flag(r, RoomFlag.AURA, False)

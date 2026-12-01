@@ -131,7 +131,7 @@ class CharacterOwner(_HasScripts):
 
     def may_pick_randomly(self: Character, who: Character) -> bool:
         """%random.char%: someone else the mob sees."""
-        from dbat.dg.events import Gods, is_valid_target
+        from dbat.dg.dispatch import Gods, is_valid_target
 
         return who is not self and is_valid_target(self.world, who, Gods.allow) and self.can_see(who)
 
@@ -212,7 +212,7 @@ class ObjectOwner(_HasScripts):
         return F.get_obj_near_obj(self.world, self, name)
 
     def may_pick_randomly(self: Object, who: Character) -> bool:
-        from dbat.dg.events import Gods, is_valid_target
+        from dbat.dg.dispatch import Gods, is_valid_target
 
         return is_valid_target(self.world, who, Gods.allow)
 
@@ -289,7 +289,7 @@ class RoomOwner(_HasScripts):
         return F.get_obj_in_room(self.world, self, name)
 
     def may_pick_randomly(self: Room, who: Character) -> bool:
-        from dbat.dg.events import Gods, is_valid_target
+        from dbat.dg.dispatch import Gods, is_valid_target
 
         return is_valid_target(self.world, who, Gods.allow)
 

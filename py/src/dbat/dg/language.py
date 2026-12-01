@@ -113,15 +113,15 @@ def _check(
 def check_random_triggers(g: GameWorld) -> None:
     """Every PULSE_SCRIPT, the random triggers: a mob's or room's only while its zone has someone in it, or if it is
     global."""
-    from dbat.dg import events as t
+    from dbat.dg import dispatch as t
 
-    _check(g, "random", t.random_mtrigger, t.random_otrigger, t.random_wtrigger)
+    _check(g, "random", t.mob_random, t.object_random, t.room_random)
 
 
 def check_hour_triggers(g: GameWorld) -> None:
-    from dbat.dg import events as t
+    from dbat.dg import dispatch as t
 
-    _check(g, "time", t.time_mtrigger, t.time_otrigger, t.time_wtrigger)
+    _check(g, "time", t.mob_hour, t.object_hour, t.room_hour)
 
 
 # ---- waits -------------------------------------------------------------------------------------------------------

@@ -87,7 +87,7 @@ def new_object_id(g: GameWorld) -> int:
 def contains_nocase(cs: str, ct: str) -> bool:
     """Whether ct is in cs, ignoring case. quirk: after a partial match the search goes on from where it failed, not
     from the next character."""
-    from dbat.dg.events import find_nocase
+    from dbat.dg.dispatch import find_nocase
 
     return find_nocase(cs, ct) != -1
 

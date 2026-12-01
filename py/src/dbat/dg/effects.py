@@ -1,5 +1,5 @@
 """What the script commands share, as libs/dbat/src/dg/dg_misc.cpp: dg_cast, dg_affect, script damage, and the door
-fields of mdoor, odoor and wdoor. (valid_dg_target() is in dg_triggers, which needed it first.)"""
+fields of mdoor, odoor and wdoor. (valid_dg_target() is dispatch.is_valid_target().)"""
 
 from __future__ import annotations
 

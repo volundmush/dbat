@@ -90,7 +90,7 @@ lazy from dbat.commands.misc.techniques import handle_multi_merge
 lazy from dbat.db.etc.time_file import save_mud_time
 lazy from dbat.db.objsave import Crash_delete_crashfile, Crash_rentsave
 lazy from dbat.db.players.pfile import save_char
-lazy from dbat.dg.events import death_mtrigger, fight_mtrigger, remove_otrigger
+lazy from dbat.dg import events
 lazy from dbat.net.messages import act, send_to_all, send_to_room
 lazy from dbat.systems.broadcast import send_to_scouter, send_to_sense, send_to_worlds
 lazy from dbat.systems.combat import handle_spiral, hurt, roll_balance
@@ -663,7 +663,7 @@ def _mob_attack(g: GameWorld, ch: Character, buf: str) -> None:
         else:
             _do("do_bite", g, ch, buf)
 
-    fight_mtrigger(g, ch)
+    events.fight(ch)
 
 
 def _cleanup_arena_watch(g: GameWorld, ch: Character) -> None:
@@ -1532,7 +1532,7 @@ def _make_corpse(g: GameWorld, ch: Character, tch: Character | None) -> None:
         # transfer character's equipment to the corpse
         for i in range(NUM_WEARS):
             if ch.worn[i] is not None:
-                remove_otrigger(g, nn(ch.worn[i]), ch)
+                events.remove(nn(ch.worn[i]), ch)
                 if ch.worn[i] is not None:  # its script can purge it
                     corpse.inventory.add(nn(ch.equipment.unequip(i)))
     # transfer gold
@@ -1678,7 +1678,7 @@ def raw_kill(g: GameWorld, ch: Character, killer: Character | None) -> None:
 
     if killer is not None and not killer.is_npc():
         _kill_rewards(g, ch, killer)
-        if death_mtrigger(g, ch, killer):
+        if events.death(ch, killer):
             death_cry(g, ch)
     else:
         death_cry(g, ch)

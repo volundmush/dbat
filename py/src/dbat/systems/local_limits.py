@@ -57,7 +57,6 @@ from dbat.consts import (
 from dbat.db.players.aliases import write_aliases
 from dbat.db.players.pfile import save_char
 from dbat.db.text.textfiles import reboot_wizlists
-from dbat.dg.events import timer_otrigger
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
@@ -98,6 +97,7 @@ lazy from dbat.commands.act_item import auction_obj
 lazy from dbat.commands.act_movement import has_o2
 lazy from dbat.commands.other.dragonballs import dball_count
 lazy from dbat.db.objsave import Crash_rentsave
+lazy from dbat.dg import events
 
 __all__ = [
     "gain_condition",
@@ -1447,7 +1447,7 @@ def _point_update_objects(g: GameWorld) -> None:
         elif j.timer > 0:
             j.timer = j.timer - 1
             if not j.timer:
-                timer_otrigger(g, j)  # it can purge anything: the loop passes over whatever goes
+                events.timer(j)  # it can purge anything: the loop passes over whatever goes
 
 
 def point_update(g: GameWorld) -> None:

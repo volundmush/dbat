@@ -28,6 +28,7 @@ room loads and purges~
 %load% mob 99999
 %load% obj 99999
 %load% mob 300 99999
+%load% mob 300 310
 %load% thing 300
 %load%
 %purge% nobody

@@ -18,7 +18,8 @@ from dbat.util.ctype import is_digit
 from dbat.util.formatting import str_format
 from dbat.util.stringutils import parse_int, str_eq_nocase
 from dbat.vnum import mob_vnum, room_vnum
-lazy from dbat.dg.events import Gods, enter_wtrigger, is_valid_target
+lazy from dbat.dg import events
+lazy from dbat.dg.dispatch import Gods, is_valid_target
 lazy from dbat.entities.relocate import char_to_room
 
 __all__ = ["at", "do_mat", "do_mfollow", "do_mgoto", "do_mteleport", "ogoto", "teleport"]
@@ -32,7 +33,7 @@ def _move(g: GameWorld, ch: Character, to: room_vnum) -> None:
     char_to_room(g, ch, to)
     there = room_of(g, ch.in_room)
     assert there is not None
-    enter_wtrigger(g, there, ch, -1)
+    events.enter(there, ch, -1)
 
 
 def teleport(r: ObjectRunner | RoomRunner, argument: str) -> None:
@@ -137,7 +138,7 @@ def do_mteleport(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
                 char_to_room(g, tch, target)
                 to = room_of(g, ch.in_room)  # quirk: the mob's room, and the mob, not the one teleported
                 assert to is not None
-                enter_wtrigger(g, to, ch, -1)
+                events.enter(to, ch, -1)
     else:
         t = search_target(arg1)
         vict = r.victim(t, FindFlag.CHAR_WORLD)
