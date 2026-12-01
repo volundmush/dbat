@@ -106,7 +106,7 @@ from dbat.entities.extract import extract_char, free_char
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
 from dbat.entities.iterate import each_char, each_desc
-from dbat.entities.relocate import char_from_room, char_to_room
+from dbat.entities.relocate import char_to_room
 from dbat.entities.room_utils import room_of
 from dbat.io.reader import c_atol
 from dbat.io.writer import text_writer
@@ -431,7 +431,7 @@ def _sweep_linkless_bodies(g: GameWorld, id_: int, target: Character | None, how
             continue
         # we've found a duplicate - blow him away, dumping his eq in limbo.
         if ch.in_room is not None:
-            char_from_room(g, ch)
+            ch.leave()
         char_to_room(g, ch, room_vnum(1))
         extract_char(g, ch)
     return target, how
@@ -951,10 +951,10 @@ def _settle_entered_player(g: GameWorld, ch: Character) -> None:
     here = ch.in_room
     low = here is None or here <= room_vnum(1)  # (none counts as below everything, as an empty optional does)
     if low and ch.load_room is not None:
-        char_from_room(g, ch)
+        ch.leave()
         char_to_room(g, ch, _room_or_void(g, ch.load_room))
     elif low:
-        char_from_room(g, ch)
+        ch.leave()
         char_to_room(g, ch, _room_or_void(g, room_vnum(300)))
     else:
         look_at_room(g, ch.in_room, ch, 0)
@@ -996,7 +996,7 @@ def _enter_game(g: GameWorld, d: descriptor_data) -> None:
     d.has_prompt = False
     # We've updated to 3.1 - some bits might be set wrongly:
     set_flag(ch, PrefFlag.BUILDWALK, False)
-    if ch.equipment[WEAR_WIELD1] is None and has_flag(ch, PlayerFlag.THANDW):
+    if ch.worn[WEAR_WIELD1] is None and has_flag(ch, PlayerFlag.THANDW):
         set_flag(ch, PlayerFlag.THANDW, False)
 
 

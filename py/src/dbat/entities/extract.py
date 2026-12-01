@@ -23,18 +23,12 @@ from dbat.entities.character_utils import (
     mob_proto_of,
 )
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import char_followers, each_char, each_desc, each_fighting, first_obj
+from dbat.entities.iterate import each_char, each_desc, each_fighting
 from dbat.entities.objects import obj_get_vnum, obj_proto_of, obj_retire, remove_unique_id
 from dbat.entities.relocate import (
-    char_from_room,
-    obj_from_char,
-    obj_from_obj,
-    obj_from_room,
     obj_get_posted_to,
     obj_set_posted_to,
-    obj_to_char,
     obj_to_room,
-    unequip_char,
 )
 from dbat.entities.room_utils import room_of
 from dbat.net.messages import act, act_target
@@ -53,14 +47,10 @@ __all__ = ["extract_char", "extract_char_final", "extract_obj", "finish_extracti
 def extract_obj(g: GameWorld, obj: Object) -> None:
     """obj, and what it holds, out of the game: gone from where it was and from the lists, and kept (in
     extracted_objects) until the pulse ends, so that whoever still holds it this pulse holds something."""
-    if obj.worn_by is not None and unequip_char(g, obj.worn_by, obj.worn_on) is not obj:
+    if obj.worn_by is not None and obj.worn_by.equipment.unequip(obj.worn_on) is not obj:
         mud_log("SYSERR: Inconsistent worn_by and worn_on pointers!!")
-    if obj.in_room is not None:
-        obj_from_room(g, obj)
-    elif obj.carried_by is not None:
-        obj_from_char(g, obj)
-    elif obj.in_obj is not None:
-        obj_from_obj(g, obj)
+    if obj.in_room is not None or obj.carried_by is not None or obj.in_obj is not None:
+        obj.leave()
 
     # Get rid of the contents of the object, as well.
     wall = obj.fellow_wall
@@ -181,7 +171,7 @@ def extract_char_final(g: GameWorld, ch: Character) -> None:
             write_to_output(g, ch.desc, g.config_info.operation.MENU)
 
     # On with the character's assets...
-    if ch.followers or ch.master is not None:
+    if ch.follower_ids or ch.master is not None:
         die_follower(g, ch)
 
     chair = ch.sits
@@ -264,13 +254,13 @@ def extract_char_final(g: GameWorld, ch: Character) -> None:
     while ch.carrying:
         obj = g.objects.find(ch.carrying.newest())
         assert obj is not None
-        obj_from_char(g, obj)
+        obj.leave()
         obj_to_room(g, obj, ch.in_room)
 
     # transfer equipment to room, if any
     for i in range(NUM_WEARS):
-        if ch.equipment[i] is not None:
-            obj_to_room(g, unequip_char(g, ch, i), ch.in_room)
+        if ch.worn[i] is not None:
+            obj_to_room(g, ch.equipment.unequip(i), ch.in_room)
 
     if ch.fighting is not None:
         stop_fighting(g, ch)
@@ -279,7 +269,7 @@ def extract_char_final(g: GameWorld, ch: Character) -> None:
         if k.fighting is ch:
             stop_fighting(g, k)
 
-    char_from_room(g, ch)
+    ch.leave()
 
     if char_is_npc(ch):
         index = mob_proto_of(g, ch.nr) if ch.nr is not None else None
@@ -314,20 +304,20 @@ def extract_char(g: GameWorld, ch: Character) -> None:
             return
         set_flag(ch, PlayerFlag.NOTDEADYET, True)
 
-    for fol in char_followers(g, ch):
+    for fol in ch.followers:
         if (
             char_is_npc(fol)
             and has_flag(fol, AffFlag.CHARM)
             and (fol.in_room == ch.in_room or ch.in_room == room_vnum(1))
         ):
             # transfer objects to char, if any
-            while (obj := first_obj(g, fol.carrying)) is not None:
-                obj_from_char(g, obj)
-                obj_to_char(g, obj, ch)
+            while (obj := fol.inventory.first()) is not None:
+                obj.leave()
+                ch.inventory.add(obj)
             # transfer equipment to char, if any
             for i in range(NUM_WEARS):
-                if fol.equipment[i] is not None:
-                    obj_to_char(g, nn(unequip_char(g, fol, i)), ch)
+                if fol.worn[i] is not None:
+                    ch.inventory.add(nn(fol.equipment.unequip(i)))
             extract_char(g, fol)
 
     g.extractions_pending += 1

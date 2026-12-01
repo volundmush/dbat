@@ -19,7 +19,7 @@ from dbat.dg.dg_find import (
 from dbat.dg.errors import script_log
 from dbat.entities import Room
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import first_char, obj_list, room_people
+from dbat.entities.iterate import room_people
 from dbat.entities.room_utils import room_of
 from dbat.structs import GameWorld
 from dbat.util.args import skip_spaces, take_arg, take_word
@@ -49,8 +49,8 @@ def _act_to_room(g: GameWorld, text: str, room: Room) -> None:
         return
     # since you can't use act(..., act_to.room) for an room, send it act_to.room and act_to.actor for some char in
     # the room. (just dont use $n or you might get strange results)
-    act(g, text, False, first_char(g, room.people), None, None, act_target(act_to.room))
-    act(g, text, False, first_char(g, room.people), None, None, act_target(act_to.actor))
+    act(g, text, False, room.occupants.first(), None, None, act_target(act_to.room))
+    act(g, text, False, room.occupants.first(), None, None, act_target(act_to.actor))
 
 
 # ---- World commands -----------------------------------------------------------------------------------------------
@@ -195,7 +195,7 @@ def do_wdoor(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> 
 
 def do_wteleport(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.dg.dg_triggers import dg_gods, enter_wtrigger, valid_dg_target
-    from dbat.entities.relocate import char_from_room, char_to_room
+    from dbat.entities.relocate import char_to_room
 
     arg1, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
@@ -214,7 +214,7 @@ def do_wteleport(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int)
         for tch in room_people(g, room):
             if not valid_dg_target(g, tch, dg_gods.allow):
                 continue
-            char_from_room(g, tch)
+            tch.leave()
             char_to_room(g, tch, target)
             to = room_of(g, tch.in_room)
             assert to is not None
@@ -223,7 +223,7 @@ def do_wteleport(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int)
         ch = get_char_by_room(g, room, arg1)
         if ch is not None:
             if valid_dg_target(g, ch, dg_gods.allow):
-                char_from_room(g, ch)
+                ch.leave()
                 char_to_room(g, ch, target)
                 to = room_of(g, ch.in_room)
                 assert to is not None
@@ -263,7 +263,7 @@ def do_wpurge(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) ->
         for tch in room_people(g, room):
             if char_is_npc(tch):
                 extract_char(g, tch)
-        for item in obj_list(g, room.contents):
+        for item in room.inventory:
             extract_obj(g, item)
         return
 
@@ -288,7 +288,7 @@ def do_wload(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> 
     from dbat.dg.dg_variables import add_var
     from dbat.entities.characters import read_mobile
     from dbat.entities.objects import add_unique_id, read_object
-    from dbat.entities.relocate import char_to_room, equip_char, obj_to_char, obj_to_obj, obj_to_room
+    from dbat.entities.relocate import char_to_room, obj_to_room
     from dbat.util.ctype import is_digit
 
     type_, target = take_arg(argument)
@@ -334,16 +334,16 @@ def do_wload(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> 
         if tch is not None:
             if where:
                 pos = find_eq_pos_script(where)
-                if pos >= 0 and tch.equipment[pos] is None and can_wear_on_pos(object_, pos):
-                    equip_char(g, tch, object_, pos)
+                if pos >= 0 and tch.worn[pos] is None and can_wear_on_pos(object_, pos):
+                    tch.equipment.equip(object_, pos)
                     load_otrigger(g, object_)
                     return
-            obj_to_char(g, object_, tch)
+            tch.inventory.add(object_)
             load_otrigger(g, object_)
             return
         cnt = get_obj_in_room(g, room, who)
         if cnt is not None and cnt.type_flag == ITEM_CONTAINER:
-            obj_to_obj(g, object_, cnt)
+            cnt.inventory.add(object_)
             load_otrigger(g, object_)
             return
         # neither char nor container found - just dump it in room

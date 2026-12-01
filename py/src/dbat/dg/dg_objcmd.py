@@ -19,7 +19,7 @@ from dbat.dg.dg_find import (
 from dbat.dg.errors import obj_room, script_log
 from dbat.entities import Object
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import first_char, room_contents, room_people
+from dbat.entities.iterate import room_contents, room_people
 from dbat.entities.room_utils import room_of
 from dbat.structs import GameWorld
 from dbat.util.args import skip_spaces, take_arg, take_word
@@ -80,7 +80,7 @@ def _people(g: GameWorld, room: room_vnum | None) -> bool:
 def _first(g: GameWorld, room: room_vnum | None):
     r = room_of(g, room)
     assert r is not None
-    ch = first_char(g, r.people)
+    ch = r.occupants.first()
     assert ch is not None
     return ch
 
@@ -202,7 +202,6 @@ def do_otransform(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: in
     containers!)"""
     from dbat.entities.extract import extract_obj
     from dbat.entities.objects import obj_assign, read_object
-    from dbat.entities.relocate import equip_char, unequip_char
 
     arg, _ = take_arg(argument)
     if not arg:
@@ -221,7 +220,7 @@ def do_otransform(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: in
     if obj.worn_by is not None:
         pos = obj.worn_on
         wearer = obj.worn_by
-        unequip_char(g, obj.worn_by, pos)
+        obj.worn_by.equipment.unequip(pos)
 
     # move new obj info over to old object and delete new obj
     tmpobj = Object(g)
@@ -238,7 +237,7 @@ def do_otransform(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: in
     obj_assign(obj, tmpobj)
 
     if wearer is not None:
-        equip_char(g, wearer, obj, pos)
+        wearer.equipment.equip(obj, pos)
     extract_obj(g, o)
 
 
@@ -281,7 +280,7 @@ def do_opurge(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -
 
 def do_ogoto(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> None:
     """(ogoto) Written by Iovan -- 4/5/10. Allows objects to move into specific rooms on their own."""
-    from dbat.entities.relocate import obj_from_room, obj_to_room
+    from dbat.entities.relocate import obj_to_room
 
     arg1, _ = take_arg(argument)
     if not arg1:
@@ -293,13 +292,13 @@ def do_ogoto(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) ->
     elif obj.in_room is None:
         _obj_log(g, obj, "ogoto tried to leave nowhere")
     else:
-        obj_from_room(g, obj)
+        obj.leave()
         obj_to_room(g, obj, target)
 
 
 def do_oteleport(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.dg.dg_triggers import dg_gods, enter_wtrigger, valid_dg_target
-    from dbat.entities.relocate import char_from_room, char_to_room
+    from dbat.entities.relocate import char_to_room
 
     arg1, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
@@ -316,7 +315,7 @@ def do_oteleport(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int
         for tch in room_people(g, rm):
             if not valid_dg_target(g, tch, dg_gods.allow):
                 continue
-            char_from_room(g, tch)
+            tch.leave()
             char_to_room(g, tch, target)
             to = room_of(g, tch.in_room)
             assert to is not None
@@ -325,7 +324,7 @@ def do_oteleport(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int
         ch = get_char_by_obj(g, obj, arg1)
         if ch is not None:
             if valid_dg_target(g, ch, dg_gods.allow):
-                char_from_room(g, ch)
+                ch.leave()
                 char_to_room(g, ch, target)
                 to = room_of(g, ch.in_room)
                 assert to is not None
@@ -339,7 +338,7 @@ def do_dgoload(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) 
     from dbat.dg.dg_variables import add_var
     from dbat.entities.characters import read_mobile
     from dbat.entities.objects import add_unique_id, read_object
-    from dbat.entities.relocate import char_to_room, equip_char, obj_to_char, obj_to_obj, obj_to_room
+    from dbat.entities.relocate import char_to_room, obj_to_room
 
     type_, target = take_arg(argument)
     vnum, target = take_arg(target)  # what follows the type and number, as it is
@@ -388,16 +387,16 @@ def do_dgoload(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) 
         if tch is not None:
             if where:
                 pos = find_eq_pos_script(where)
-                if pos >= 0 and tch.equipment[pos] is None and can_wear_on_pos(object_, pos):
-                    equip_char(g, tch, object_, pos)
+                if pos >= 0 and tch.worn[pos] is None and can_wear_on_pos(object_, pos):
+                    tch.equipment.equip(object_, pos)
                     load_otrigger(g, object_)
                     return
-            obj_to_char(g, object_, tch)
+            tch.inventory.add(object_)
             load_otrigger(g, object_)
             return
         cnt = get_obj_near_obj(g, obj, who)
         if cnt is not None and cnt.type_flag == ITEM_CONTAINER:
-            obj_to_obj(g, object_, cnt)
+            cnt.inventory.add(object_)
             load_otrigger(g, object_)
             return
         # neither char nor container found - just dump it in room

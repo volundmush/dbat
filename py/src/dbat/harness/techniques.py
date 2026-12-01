@@ -174,7 +174,7 @@ class Driver:
     def __init__(self, gr: grid) -> None:
         from dbat.consts import ADMLVL_NONE, WEAR_WIELD1
         from dbat.entities.objects import read_object
-        from dbat.entities.relocate import char_from_room, char_to_room, equip_char, obj_to_room
+        from dbat.entities.relocate import char_to_room, obj_to_room
         from dbat.harness.scene_kit import ARENA, cast
         from dbat.vnum import obj_vnum, room_vnum
 
@@ -182,7 +182,7 @@ class Driver:
         self.g = g = th.th_boot_at(TRANSCRIPT_TIME)
 
         def place(ch: Character, vnum: room_vnum) -> None:
-            char_from_room(g, ch)
+            ch.leave()
             char_to_room(g, ch, vnum)
 
         self.victim = th.th_player_as(g, "Victim", ADMLVL_NONE, Race.NAMEK, Sensei.PICCOLO)
@@ -196,7 +196,7 @@ class Driver:
             if a.armed:
                 sword = read_object(g, obj_vnum(301))
                 assert sword is not None
-                equip_char(g, ch, sword, WEAR_WIELD1)
+                ch.equipment.equip(sword, WEAR_WIELD1)
             th.th_take_output(g, ch)
             self.att.append(ch)
         th.th_take_output(g, self.victim)

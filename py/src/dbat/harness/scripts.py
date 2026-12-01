@@ -55,7 +55,7 @@ from dbat.entities import Character, Object
 from dbat.entities.character_utils import char_get_name
 from dbat.entities.characters import read_mobile
 from dbat.entities.objects import read_object
-from dbat.entities.relocate import char_from_room, char_to_room, equip_char, obj_from_char, obj_to_char, obj_to_room
+from dbat.entities.relocate import char_to_room, obj_to_room
 from dbat.entities.room_utils import room_of
 from dbat.harness import th
 from dbat.harness.cases import REFERENCE, Outcome, Tally, read_transcripts, write_transcript
@@ -238,7 +238,7 @@ def _player_in(g: GameWorld, name: str, admlevel: int, room: room_vnum) -> Chara
         with open(path, "w", encoding="utf-8") as fl:
             fl.write("savedvar 0 a saved value\nincontext 5 in context five\n\nbare\n")
     ch = th.th_player(g, name, admlevel)
-    char_from_room(g, ch)
+    ch.leave()
     char_to_room(g, ch, room)
     th.th_take_output(g, ch)
     return ch
@@ -479,7 +479,7 @@ def _set_stage(g: GameWorld, s: stage, out: list[str]) -> bool:
             return False
         obj = read_object(g, obj_vnum(v))
         assert obj is not None
-        obj_to_char(g, obj, builder)
+        builder.inventory.add(obj)
         s.owner_id = obj.id
         th.th_type(g, builder, str_format("detach obj {:d} all", v))
         attach = str_format("attach obj {:d} {:d}", t.vnum, v)
@@ -489,7 +489,7 @@ def _set_stage(g: GameWorld, s: stage, out: list[str]) -> bool:
     th.th_type(g, builder, attach)
     out.append(str_format("== setup: {}", th.th_output(builder)))
     th.th_take_output(g, builder)
-    char_from_room(g, builder)
+    builder.leave()
     char_to_room(g, builder, away)
 
     s.actor = _player_in(g, "Actor", 0, s.room)
@@ -497,11 +497,11 @@ def _set_stage(g: GameWorld, s: stage, out: list[str]) -> bool:
     prop = _first_obj_from(g, 0, 999999)
     if prop != -1:
         s.prop = read_object(g, obj_vnum(prop))
-        obj_to_char(g, s.prop, s.actor)
+        s.actor.inventory.add(s.prop)
     if t.attach == OBJ_TRIGGER:  # where the object would be for its triggers to fire
         obj = _owner_obj(g, s)
         assert obj is not None
-        obj_from_char(g, obj)
+        obj.leave()
         carried = bool(
             t.types
             & (_bit(ObjTrig.DROP) | _bit(ObjTrig.GIVE) | _bit(ObjTrig.WEAR) | _bit(ObjTrig.REMOVE)
@@ -514,9 +514,9 @@ def _set_stage(g: GameWorld, s: stage, out: list[str]) -> bool:
         if commanded:
             pos = find_eq_pos(g, s.actor, obj, "")
         if pos >= 0:
-            equip_char(g, s.actor, obj, pos)
+            s.actor.equipment.equip(obj, pos)
         elif carried:
-            obj_to_char(g, obj, s.actor)
+            s.actor.inventory.add(obj)
         else:
             obj_to_room(g, obj, s.room)
     return True

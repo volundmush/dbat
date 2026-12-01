@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from dbat.consts import ROOM_ID_BASE, RoomFlag
+from dbat.entities.components import Occupants, RoomInventory
 from dbat.entities.entity import Entity
 from dbat.registry import id_list
 from dbat.vnum import room_vnum, trig_vnum
@@ -44,3 +45,13 @@ class Room(Entity):
     def uid(self) -> int:
         """The number DG Scripts know it by: ROOM_ID_BASE past its vnum."""
         return self.number.value + ROOM_ID_BASE
+
+    @property
+    def inventory(self) -> RoomInventory:
+        """What lies here."""
+        return RoomInventory(self)
+
+    @property
+    def occupants(self) -> Occupants:
+        """Who is here."""
+        return Occupants(self)

@@ -112,15 +112,12 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
-from dbat.entities.iterate import each_char, each_obj, first_char, obj_contents, room_people
+from dbat.entities.iterate import each_char, each_obj, first_char, room_people
 from dbat.entities.object_utils import obj_is_corpse
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import (
-    char_from_room,
     char_to_room,
     find_vehicle_by_vnum,
-    obj_from_obj,
-    obj_to_obj,
     obj_to_room,
 )
 from dbat.entities.room_utils import (
@@ -266,7 +263,7 @@ def gain_exp(g: GameWorld, ch: Character, gain: int) -> None:
 
     if gain > 0:
         gain = min(g.config_info.play.max_exp_gain, gain)  # put a cap on the max gain per kill
-        obj = ch.equipment[WEAR_SH]
+        obj = ch.worn[WEAR_SH]
         if obj is not None and obj_get_vnum(g, obj) == obj_vnum(1127):
             spar = gain
             gain = int(gain + gain * 2.5)
@@ -491,7 +488,7 @@ def _wearing_stardust(g: GameWorld, ch: Character) -> bool:
     """quirk: 26 pieces of stardust armour, with only NUM_WEARS - 1 places to wear them: never"""
     count = 0
     for i in range(1, NUM_WEARS):
-        obj = ch.equipment[i]
+        obj = ch.worn[i]
         if obj is not None and raw_or_none(obj_get_vnum(g, obj)) in range(1110, 1120):
             count += 1
     return count == 26
@@ -975,11 +972,11 @@ def _check_idling(g: GameWorld, ch: Character) -> None:
         act(g, "$n disappears into the void.", True, ch, None, None, act_target(act_to.room))
         send_to_char(g, ch, "You have been idle, and are pulled into a void.\r\n")
         save_char(g, ch)
-        char_from_room(g, ch)
+        ch.leave()
         char_to_room(g, ch, room_vnum(1))
     elif ch.timer > g.config_info.play.idle_rent_time:
         if ch.in_room is not None:
-            char_from_room(g, ch)
+            ch.leave()
             char_to_room(g, ch, room_vnum(3))
         d = ch.desc
         if d is not None:
@@ -1092,7 +1089,7 @@ def _update_objects(g: GameWorld, contents: id_list, use: int) -> None:
 def _update_char_objects(g: GameWorld, ch: Character) -> None:
     """(handler.cpp) Lights burning down, and the timers of everything ch wears and carries."""
     for i in range(NUM_WEARS):
-        eq = ch.equipment[i]
+        eq = ch.worn[i]
         if eq is None:
             continue
         if eq.type_flag == ITEM_LIGHT and eq.value[VAL_LIGHT_HOURS] > 0 and eq.value[VAL_LIGHT_TIME] <= 0:
@@ -1393,10 +1390,10 @@ def _corpse(g: GameWorld, j: Object) -> bool:
             )
             act(g, text, True, first, j, None, act_target(act_to.room))
             act(g, text, True, first, j, None, act_target(act_to.actor))
-    for jj in obj_contents(g, j):
-        obj_from_obj(g, jj)
+    for jj in j.inventory:
+        jj.leave()
         if j.in_obj is not None:
-            obj_to_obj(g, jj, j.in_obj)
+            j.in_obj.inventory.add(jj)
         elif j.carried_by is not None:
             obj_to_room(g, jj, nn(j.carried_by).in_room)
         elif j.in_room is not None:

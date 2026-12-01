@@ -228,7 +228,6 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.flags import has_flag
 from dbat.entities.game_world import game_now
-from dbat.entities.relocate import equip_char, unequip_char
 from dbat.flags import GameFlag
 from dbat.io.load_error import load_error
 from dbat.io.reader import ascii_flags, c_atol, c_atoll, fields, text_reader
@@ -1258,7 +1257,7 @@ def load_char(g: GameWorld, name: str, ch: Character) -> int:
     ch.time.maxage = 0
     ch.time.created = 0
     ch.time.birth = 0
-    ch.followers.clear()
+    ch.follower_ids.clear()
     ps = ch.player_specials
     assert ps is not None
     for i in range(NUM_COLOR):
@@ -1323,7 +1322,7 @@ def save_char(g: GameWorld, ch: Character) -> None:
     # remove affects from eq and spells (from char_to_store)
     char_eq: list[Object | None] = []
     for i in range(NUM_WEARS):
-        char_eq.append(unequip_char(g, ch, i) if ch.equipment[i] is not None else None)
+        char_eq.append(ch.equipment.unequip(i) if ch.worn[i] is not None else None)
 
     tmp_aff: list[affected_type] = []
     for i in range(MAX_AFFECT):
@@ -1354,7 +1353,7 @@ def save_char(g: GameWorld, ch: Character) -> None:
     for i in range(NUM_WEARS):
         obj = char_eq[i]
         if obj is not None:
-            equip_char(g, ch, obj, i)
+            ch.equipment.equip(obj, i)
 
     id_ = get_ptable_by_name(g, char_get_name(ch))
     if id_ < 0:

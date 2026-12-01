@@ -592,7 +592,7 @@ def char_instances(g: GameWorld, out: TextIO) -> None:
                 c.armor,
             )
         )
-        eq = "".join(str_format(" {:d}={:d}", i, e.id) for i, e in enumerate(c.equipment) if e is not None)
+        eq = "".join(str_format(" {:d}={:d}", i, e.id) for i, e in enumerate(c.worn) if e is not None)
         if eq:
             out.write(f"  equipment{eq}\n")
         if c.carrying:

@@ -94,9 +94,8 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.extract import extract_obj
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import char_inventory, room_people
+from dbat.entities.iterate import room_people
 from dbat.entities.objects import add_unique_id, obj_get_vnum, read_object
-from dbat.entities.relocate import obj_from_char, obj_to_char
 from dbat.entities.room_utils import (
     room_get_gravity,
     room_get_light,
@@ -525,7 +524,7 @@ def do_candy(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         else 53
     )
     send_to_char(g, ch, "You grab the candy as it falls.\r\n")
-    obj_to_char(g, nn(read_object(g, candy)), ch)
+    ch.inventory.add(nn(read_object(g, candy)))
     set_flag(vict, MobFlag.HUSK, True)
     die(g, vict, ch)
 
@@ -725,7 +724,7 @@ def _sound_kit(g: GameWorld, ch: Character, vnum: int) -> Object | None:
     return next(
         (
             obj
-            for obj in char_inventory(g, ch)
+            for obj in ch.inventory
             if obj_get_vnum(g, obj) == obj_vnum(vnum)
             and not has_flag(obj, ExtraFlag.BROKEN)
             and not has_flag(obj, ExtraFlag.FORGED)
@@ -808,7 +807,7 @@ def do_implant(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
             act_target(act_to.room),
         )
     set_flag(vict, flag, True)
-    obj_from_char(g, limb)
+    limb.leave()
     extract_obj(g, limb)
 
 
@@ -2231,7 +2230,7 @@ def _construct_aid(g: GameWorld, ch: Character, p: _medical_product, kit: Object
         act(g, p.made_seen, True, ch, None, None, act_target(act_to.room))
         product = nn(read_object(g, obj_vnum(p.vnum)))
         add_unique_id(g, product)
-        obj_to_char(g, product, ch)
+        ch.inventory.add(product)
         extract_obj(g, kit)
         improve_skill(g, ch, Skill.FIRST_AID, 1)
     ch.wait = PULSE_3SEC

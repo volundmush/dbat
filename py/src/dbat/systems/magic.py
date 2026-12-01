@@ -41,9 +41,8 @@ from dbat.entities.character_utils import (
     send_to_char,
 )
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import char_followers, each_affected, room_people
+from dbat.entities.iterate import each_affected, room_people
 from dbat.entities.objects import add_unique_id, read_object
-from dbat.entities.relocate import obj_to_char
 from dbat.net.messages import act, act_target
 from dbat.skills import Spell
 from dbat.structs import GameWorld, affected_type, obj_vnum
@@ -324,7 +323,7 @@ def mag_groups(g: GameWorld, level: int, ch: Character | None, spellnum: Spell) 
     if not has_flag(ch, AffFlag.GROUP):
         return
     k = ch.master or ch
-    for tch in char_followers(g, k):
+    for tch in k.followers:
         if tch.in_room != ch.in_room:
             continue
         if not has_flag(tch, AffFlag.GROUP):
@@ -487,7 +486,7 @@ def mag_creations(g: GameWorld, level: int, ch: Character | None, spellnum: Spel
         mud_log(str_format("SYSERR: spell_creations, spell {:d}, obj {:d}: obj not found", spellnum.id, z))
         return
     add_unique_id(g, tobj)
-    obj_to_char(g, tobj, ch)
+    ch.inventory.add(tobj)
     act(g, "$n creates $p.", False, ch, tobj, None, act_target(act_to.room))
     act(g, "You create $p.", False, ch, tobj, None, act_target(act_to.actor))
     load_otrigger(g, tobj)

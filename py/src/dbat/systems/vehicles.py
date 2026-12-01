@@ -40,9 +40,9 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import char_inventory, each_desc, obj_list, room_contents
+from dbat.entities.iterate import each_desc, obj_list, room_contents
 from dbat.entities.objects import obj_get_vnum
-from dbat.entities.relocate import find_vehicle_by_vnum, invalid_align, obj_from_room, obj_get_exit, obj_to_room
+from dbat.entities.relocate import find_vehicle_by_vnum, invalid_align, obj_get_exit, obj_to_room
 from dbat.entities.room_utils import (
     room_contents_slot,
     room_get_dir_option,
@@ -77,7 +77,7 @@ def find_control(g: GameWorld, ch: Character) -> Object | None:
     room = room_of(g, ch.in_room)
     controls = _get_obj_in_list_type(g, ITEM_CONTROL, room.contents if room is not None else id_list())
     if controls is None:
-        for item in char_inventory(g, ch):
+        for item in ch.inventory:
             if controls is not None:
                 break
             if char_can_see_obj(g, ch, item) and item.type_flag == ITEM_CONTROL:
@@ -85,7 +85,7 @@ def find_control(g: GameWorld, ch: Character) -> Object | None:
     if controls is None:
         j = 0
         while j < NUM_WEARS and controls is None:
-            eq = ch.equipment[j]
+            eq = ch.worn[j]
             if eq is not None and char_can_see_obj(g, ch, eq) and eq.type_flag == ITEM_CONTROL:
                 controls = eq
             j += 1
@@ -117,7 +117,7 @@ def drive_in_direction(g: GameWorld, ch: Character, vehicle: Object, dir_: int) 
         )
 
         was_in = vehicle.in_room
-        obj_from_room(g, vehicle)
+        vehicle.leave()
         obj_to_room(g, vehicle, nn(room_get_dir_option(g, was_in, dir_)).to_room)
         controls = find_control(g, ch)
         if controls is not None:
@@ -493,7 +493,7 @@ def _drive_into_vehicle(g: GameWorld, ch: Character, vehicle: Object, arg: str) 
         else:
             send_to_room(g, vehicle.in_room, str_format("{} @wenters {}.\n\r", vehicle.short_description,
                                                                  vehicle_in_out.short_description))  # fmt: skip
-            obj_from_room(g, vehicle)
+            vehicle.leave()
             obj_to_room(g, vehicle, is_going_to)
             is_in = vehicle.in_room
             if ch.desc is not None:
@@ -515,7 +515,7 @@ def _drive_outof_vehicle(g: GameWorld, ch: Character, vehicle: Object) -> None:
         return
     send_to_room(g, vehicle.in_room, str_format("{} @wexits {}.\r\n", vehicle.short_description,
                                                          vehicle_in_out.short_description))  # fmt: skip
-    obj_from_room(g, vehicle)
+    vehicle.leave()
     obj_to_room(g, vehicle, vehicle_in_out.in_room)
 
     roar = "@wThe @De@Wn@wg@Di@wn@We@Ds@w of the ship @rr@Ro@ra@Rr@w as it moves."
@@ -550,7 +550,7 @@ def _warp_to(g: GameWorld, ch: Character, vehicle: Object, to: room_vnum | None)
         True, ch, None, None, act_target(act_to.room))  # fmt: skip
     send_to_room(g, vehicle.in_room, str_format(
         "{} @Bbegins to glow bright blue before disappearing in a flash of light!@n\r\n", vehicle.short_description))  # fmt: skip
-    obj_from_room(g, vehicle)
+    vehicle.leave()
     obj_to_room(g, vehicle, to)
     send_to_room(g, vehicle.in_room, str_format(
         "@BSuddenly in a flash of blue light @n{} @B appears instantly!@n\r\n", vehicle.short_description))  # fmt: skip
@@ -785,7 +785,7 @@ def _land(g: GameWorld, ch: Character, vehicle: Object, arg2: str) -> None:
             act_target(act_to.actor))  # fmt: skip
         act(g, "@wThe ship slams into the ground and forms a small crater!@n", False, ch, None, None,
             act_target(act_to.room))  # fmt: skip
-        obj_from_room(g, vehicle)
+        vehicle.leave()
         obj_to_room(g, vehicle, land_location)
     else:
         where = vehicle.in_room
@@ -796,7 +796,7 @@ def _land(g: GameWorld, ch: Character, vehicle: Object, arg2: str) -> None:
             pads, aborts = orbit
             pad = next((room for typed, room in pads if str_eq_nocase(arg2, typed)), None)
             if pad is not None:
-                obj_from_room(g, vehicle)
+                vehicle.leave()
                 obj_to_room(g, vehicle, room_vnum(pad))
             elif aborts:
                 act(g, "@wLanding sequence aborted, improper coordinates.@n", False, ch, None, None,
@@ -845,7 +845,7 @@ def _launch(g: GameWorld, ch: Character, controls: Object, vehicle: Object) -> N
         controls.value[(2)] = controls.value[(2)] - 1
         if controls.value[(2)] < 0:
             controls.value[(2)] = 0
-    obj_from_room(g, vehicle)
+    vehicle.leave()
     obj_to_room(g, vehicle, room_vnum(orbit))
     look_at_room(g, vehicle.in_room, ch, 0)
     fuel = controls.value[(2)]

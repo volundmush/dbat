@@ -66,7 +66,7 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.extract import extract_obj
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import char_inventory, each_desc
+from dbat.entities.iterate import each_desc
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.room_utils import room_of
 from dbat.net.messages import act, act_msgs, act_target, act_triple
@@ -371,16 +371,16 @@ def do_eavesdrop(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
 def check_eq(g: GameWorld, ch: Character) -> None:
     """Takes off the first thing ch can no longer wear: broken, or held by an arm they've lost"""
     for i in range(NUM_WEARS):
-        obj = ch.equipment[i]
+        obj = ch.worn[i]
         if obj is None:
             continue
         if has_flag(obj, ExtraFlag.BROKEN):
             to_char = "@W$p@W falls apart and you remove it.@n"
             to_room = "@W$p@W falls apart and @C$n@W remove it.@n"
-        elif obj is ch.equipment[WEAR_WIELD1] and ch.limb_condition[(0)] <= 0:
+        elif obj is ch.worn[WEAR_WIELD1] and ch.limb_condition[(0)] <= 0:
             to_char = "@WWithout your right arm you let go of @c$p@W!@n"
             to_room = "@C$n@W lets go of @c$p@W!@n"
-        elif obj is ch.equipment[WEAR_WIELD2] and ch.limb_condition[(1)] <= 0:
+        elif obj is ch.worn[WEAR_WIELD2] and ch.limb_condition[(1)] <= 0:
             to_char = "@WWithout your left arm you let go of @c$p@W!@n"
             to_room = "@C$n@W lets go of @c$p@W!@n"
         else:
@@ -392,7 +392,7 @@ def check_eq(g: GameWorld, ch: Character) -> None:
 
 
 def _has_scanner(g: GameWorld, ch: Character) -> bool:
-    return any(obj_get_vnum(g, obj) == obj_vnum(13600) for obj in char_inventory(g, ch))
+    return any(obj_get_vnum(g, obj) == obj_vnum(13600) for obj in ch.inventory)
 
 
 def _in_pocket_dimension(room: room_vnum | None) -> bool:
@@ -445,7 +445,7 @@ def do_snet(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
     if blocked:
         send_to_char(g, ch, blocked)
         return
-    obj = ch.equipment[WEAR_EYE]
+    obj = ch.worn[WEAR_EYE]
     if obj is None:
         send_to_char(g, ch, "You do not have a scouter on.\r\n")
         return
@@ -521,7 +521,7 @@ def do_snet(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
             continue
         if not _snet_reaches(g, ch, d):
             continue
-        theirs = who.equipment[WEAR_EYE]
+        theirs = who.worn[WEAR_EYE]
         if theirs is None:
             continue
         if theirs.scoutfreq == 0:
@@ -679,7 +679,7 @@ def do_scouter(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     if not char_has_arms(g, ch):
         send_to_char(g, ch, "You have no available arms!\r\n")
         return
-    obj = ch.equipment[WEAR_EYE]
+    obj = ch.worn[WEAR_EYE]
     if obj is None:
         send_to_char(g, ch, "You do not even have a scouter!")
         return

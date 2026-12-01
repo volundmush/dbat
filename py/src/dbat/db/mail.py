@@ -36,7 +36,6 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
 from dbat.entities.iterate import each_desc
 from dbat.entities.objects import add_unique_id, create_obj
-from dbat.entities.relocate import obj_to_char
 from dbat.net.messages import act, act_target
 from dbat.structs import GameWorld, mail_letter
 from dbat.util.args import take_arg
@@ -205,7 +204,7 @@ def _postmaster_receive_mail(g: GameWorld, ch: Character, mailman: Character | N
         set_flag(obj, ExtraFlag.UNIQUE_SAVE, True)
 
         if desc_is_playing(nn(ch.desc)) and mailman is not None:
-            obj_to_char(g, obj, ch)
+            ch.inventory.add(obj)
             act(g, "$n gives you a piece of mail.", False, mailman, None, ch, act_target(act_to.vict))
             act(g, "$N gives $n a piece of mail.", False, ch, None, mailman, act_target(act_to.room))
         else:

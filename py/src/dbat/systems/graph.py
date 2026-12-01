@@ -43,7 +43,7 @@ from dbat.entities.character_utils import (
     sense_memory_write,
 )
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import char_inventory, each_desc, room_contents, room_people
+from dbat.entities.iterate import each_desc, room_contents, room_people
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import find_vehicle_by_vnum
 from dbat.entities.room_utils import (
@@ -236,7 +236,7 @@ def _radar_report(g: GameWorld, ch: Character, dir_: int, fcount: int) -> None:
 def do_radar(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     found2 = any(
         obj_get_vnum(g, o) == obj_vnum(12) and not has_flag(o, ExtraFlag.BROKEN) and not has_flag(o, ExtraFlag.FORGED)
-        for o in char_inventory(g, ch)
+        for o in ch.inventory
     )
     if not found2:
         send_to_char(g, ch, "You do not even have a dragon radar!\r\n")
@@ -264,7 +264,7 @@ def do_radar(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         for tch in room_people(g, room):
             if tch is ch:
                 continue
-            for obj in char_inventory(g, tch):
+            for obj in tch.inventory:
                 if has_flag(obj, ExtraFlag.FORGED):
                     continue
                 if obj_get_vnum(g, obj) in _DRAGONBALLS:

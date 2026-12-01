@@ -4,6 +4,7 @@
     py/.venv/bin/python tools/entities_codemod.py rename      # E1: the classes renamed and moved to dbat.entities
     py/.venv/bin/python tools/entities_codemod.py accessors   # E3: the simple accessors made field reads and writes
     py/.venv/bin/python tools/entities_codemod.py properties  # E3: id references and player-only fields made properties
+    py/.venv/bin/python tools/entities_codemod.py components  # E4: moves and walks made the components' methods
 
 rename: char_data -> Character and the rest (CLASSES), by whole word in py/src and py/tests (the names are unique);
 each class moves from dbat/structs.py to its own module (MODULES), re-exported lazily by dbat/entities/__init__.py;
@@ -447,8 +448,93 @@ def properties() -> None:
     subprocess.run([sys.executable, "-m", "ruff", "format", "-q", "src", "tests"], cwd=PY)
 
 
+# E4: the moves and walks made the components'. name -> (its modules, its parameters, the new text over them)
+_MOVES = ("dbat.entities.relocate",)
+_WALKS = ("dbat.entities.iterate",)
+COMPONENT_CALLS: dict[str, tuple[tuple[str, ...], int, str]] = {
+    "obj_to_char": (_MOVES, 3, "{2}.inventory.add({1})"),
+    "obj_to_obj": (_MOVES, 3, "{2}.inventory.add({1})"),
+    "obj_from_char": (_MOVES, 2, "{1}.leave()"),
+    "obj_from_room": (_MOVES, 2, "{1}.leave()"),
+    "obj_from_obj": (_MOVES, 2, "{1}.leave()"),
+    "equip_char": (_MOVES, 4, "{1}.equipment.equip({2}, {3})"),
+    "unequip_char": (_MOVES, 3, "{1}.equipment.unequip({2})"),
+    "char_from_room": (_MOVES, 2, "{1}.leave()"),
+    "char_inventory": (_WALKS, 2, "{1}.inventory"),
+    "obj_contents": (_WALKS, 2, "{1}.inventory"),
+    "char_followers": (_WALKS, 2, "{1}.followers"),
+}
+# the walks handed a raw list: which component that list is, by the field it's read from
+_LIST_OF = {"carrying": "inventory", "contains": "inventory", "contents": "inventory", "people": "occupants",
+            "follower_ids": "followers"}  # fmt: skip
+LIST_CALLS: dict[str, tuple[int, str]] = {
+    "first_obj": (2, "{L}.first()"),
+    "first_char": (2, "{L}.first()"),
+    "obj_list": (2, "{L}"),
+    "char_list": (2, "{L}"),
+    "obj_list_from": (3, "{L}.starting_at({2})"),
+    "char_list_from": (3, "{L}.starting_at({2})"),
+}
+
+
+def rewrite_components() -> list[str]:
+    left: list[str] = []
+    for p in files():
+        if p.name in ("relocate.py", "iterate.py", "components.py", "legacy_api.py"):
+            continue
+        source = p.read_text()
+        tree = ast.parse(source)
+        imported = {a.asname or a.name: n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)
+                    for a in n.names}  # fmt: skip
+        e = Edits(source)
+        for n in ast.walk(tree):
+            if not (isinstance(n, ast.Call) and isinstance(n.func, ast.Name)) or n.keywords:
+                continue
+            name = n.func.id
+            where = f"{p.relative_to(PY)}:{n.lineno} {name}"
+            if name in COMPONENT_CALLS and imported.get(name) in COMPONENT_CALLS[name][0]:
+                _, count, tmpl = COMPONENT_CALLS[name]
+            elif name in LIST_CALLS and imported.get(name) in _WALKS:
+                count, tmpl = LIST_CALLS[name]
+                lst = n.args[1] if len(n.args) > 1 else None
+                if not (isinstance(lst, ast.Attribute) and lst.attr in _LIST_OF):
+                    left.append(f"{where}: a list not read from an entity's field")
+                    continue
+                tmpl = tmpl.replace("{L}", f"{_arg_text(e, lst.value, as_base=True)}.{_LIST_OF[lst.attr]}")
+            else:
+                continue
+            if len(n.args) != count or any(isinstance(a, ast.Starred) for a in n.args) or "#" in e.text(n):
+                left.append(f"{where}: unusual arguments")
+                continue
+            if not _plain(n.args[0]):  # the world, which the new form doesn't take
+                left.append(f"{where}: the world argument does something")
+                continue
+            if any(isinstance(x, ast.Call) and isinstance(x.func, ast.Name)
+                   and (x.func.id in COMPONENT_CALLS or x.func.id in LIST_CALLS) for a in n.args for x in ast.walk(a)):
+                continue  # an inner one first, next pass
+            out = tmpl
+            for i, a in enumerate(n.args):
+                out = out.replace(f"{{{i}}}", _arg_text(e, a, as_base=tmpl.startswith(f"{{{i}}}.")))
+            e.replace(n, out)
+        t = e.apply()
+        if t != source:
+            p.write_text(t)
+    return left
+
+
+def components() -> None:
+    left: list[str] = []
+    for _ in range(4):
+        left = rewrite_components()
+    print("left for a hand:", *sorted(set(left)), sep="\n  ")
+    subprocess.run([sys.executable, "-m", "ruff", "check", "--fix", "-q", "--select", "I,F401", "src", "tests"], cwd=PY)
+    subprocess.run([sys.executable, "-m", "ruff", "format", "-q", "src", "tests"], cwd=PY)
+
+
 def main() -> None:
     match sys.argv[1:]:
+        case ["components"]:
+            components()
         case ["rename"]:
             rename()
         case ["accessors"]:

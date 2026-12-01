@@ -33,14 +33,8 @@ from dbat.entities import Character, Object
 from dbat.entities.affect import affect_checked_specific
 from dbat.entities.objects import create_obj, obj_get_vnum, obj_make_sbinfo, read_object
 from dbat.entities.relocate import (
-    equip_char,
-    obj_from_char,
-    obj_from_room,
     obj_set_posted_to,
-    obj_to_char,
-    obj_to_obj,
     obj_to_room,
-    unequip_char,
 )
 from dbat.io.reader import ascii_flags, fields, line_cursor
 from dbat.io.writer import text_writer
@@ -291,15 +285,15 @@ class bag_rows:
 
     def put(self, obj: Object) -> None:
         if self.ch_ is not None:
-            obj_to_char(self.g_, obj, self.ch_)
+            self.ch_.inventory.add(obj)
         else:
             obj_to_room(self.g_, obj, self.room_)
 
     def take(self, obj: Object) -> None:
         if self.ch_ is not None:
-            obj_from_char(self.g_, obj)
+            obj.leave()
         else:
-            obj_from_room(self.g_, obj)
+            obj.leave()
 
     def spill(self, row: int) -> None:
         """The objects of a row whose container has gone: back to the inventory, or the room."""
@@ -310,7 +304,7 @@ class bag_rows:
     def fill(self, container: Object, row: int) -> None:
         container.contains.clear()  # should be empty - but who knows
         for obj in self.rows_[row]:
-            obj_to_obj(self.g_, obj, container)
+            container.inventory.add(obj)
         self.rows_[row].clear()
 
     def place(self, obj: Object, locate: int) -> None:
@@ -328,12 +322,12 @@ class bag_rows:
                     self.spill(j)
             if rows[0]:
                 if obj.type_flag == ITEM_CONTAINER:
-                    worn = locate <= NUM_WEARS and self.ch_.equipment[(locate - 1)] is obj
+                    worn = locate <= NUM_WEARS and self.ch_.worn[(locate - 1)] is obj
                     if worn:  # off, filled and on again
-                        obj = unequip_char(self.g_, self.ch_, locate - 1)
+                        obj = self.ch_.equipment.unequip(locate - 1)
                     self.fill(obj, 0)
                     if worn:
-                        equip_char(self.g_, self.ch_, obj, locate - 1)
+                        self.ch_.equipment.equip(obj, locate - 1)
                 else:
                     self.spill(0)
             return

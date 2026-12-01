@@ -8,9 +8,9 @@ from __future__ import annotations
 from dbat.consts import NO_ARG, SL_OBJ, SL_SHP, SL_ZON
 from dbat.entities import Object, ObjectPrototype
 from dbat.entities.extract import extract_obj, free_extracted_objects
-from dbat.entities.iterate import each_obj, first_obj, obj_contents
+from dbat.entities.iterate import each_obj
 from dbat.entities.objects import obj_assign, obj_get_vnum, obj_proto_of
-from dbat.entities.relocate import obj_from_obj, obj_to_char, obj_to_obj, obj_to_room, obj_weight_changed
+from dbat.entities.relocate import obj_to_room, obj_weight_changed
 from dbat.entities.zone_utils import zone_get_cmd
 from dbat.olc.genolc import add_to_save_list
 from dbat.olc.genzon import find_zone_by_thing
@@ -78,7 +78,7 @@ def _update_objects(g: GameWorld, refobj: ObjectPrototype) -> int:
         obj.id = swap.id
         obj.script = swap.script
         # What it holds still counts towards its weight, and whoever carries it needs to know the change.
-        contents = sum(inner.weight for inner in obj_contents(g, obj))
+        contents = sum(inner.weight for inner in obj.inventory)
         obj.weight = obj.weight + contents
         obj_weight_changed(g, obj, obj.weight - swap.weight)
     return count
@@ -115,16 +115,16 @@ def delete_object(g: GameWorld, vnum: obj_vnum | None) -> obj_vnum | None:
     while (tmp := _first_object_of_proto(g, obj)) is not None:
         # extract_obj() will just axe contents.
         while tmp.contains:
-            content = nn(first_obj(g, tmp.contains))
-            obj_from_obj(g, content)
+            content = nn(tmp.inventory.first())
+            content.leave()
             if tmp.in_room is not None:
                 obj_to_room(g, content, tmp.in_room)
             elif tmp.carried_by is not None:
-                obj_to_char(g, content, tmp.carried_by)
+                tmp.carried_by.inventory.add(content)
             elif tmp.worn_by is not None:
-                obj_to_char(g, content, tmp.worn_by)
+                tmp.worn_by.inventory.add(content)
             elif tmp.in_obj is not None:
-                obj_to_obj(g, content, tmp.in_obj)
+                tmp.in_obj.inventory.add(content)
             else:
                 extract_obj(g, content)  # tmp is nowhere, so there's nowhere to put it
         # Remove from g.objects, etc. - handles weight changes, and similar.

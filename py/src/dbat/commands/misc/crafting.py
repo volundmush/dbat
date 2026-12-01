@@ -123,10 +123,10 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.extract import extract_obj
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import char_inventory, each_char, room_contents
+from dbat.entities.iterate import each_char, room_contents
 from dbat.entities.object_utils import wearable_obj
 from dbat.entities.objects import add_unique_id, create_obj, obj_get_vnum, read_object
-from dbat.entities.relocate import obj_from_char, obj_from_room, obj_to_char, obj_to_room
+from dbat.entities.relocate import obj_to_room
 from dbat.entities.room_utils import cook_element, room_of, room_sect
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
@@ -166,7 +166,7 @@ _NOT_EVEN = "You are not even fishing!\r\n"
 
 
 def _has_pole(ch: Character) -> bool:
-    pole = ch.equipment[WEAR_WIELD2]
+    pole = ch.worn[WEAR_WIELD2]
     return pole is not None and pole.type_flag == ITEM_FISHPOLE
 
 
@@ -226,7 +226,7 @@ def _catch_fish(g: GameWorld, ch: Character, quality: int) -> None:
 
     if quality <= 0 and rand_number(g, 1, 20) >= 17:
         quality += rand_number(g, 2, 7)
-    pole = nn(ch.equipment[WEAR_WIELD2])
+    pole = nn(ch.worn[WEAR_WIELD2])
     if pole.value[(0)] * 2 >= axion_dice(g, 0):
         quality += 2
     elif pole.value[(0)] >= axion_dice(g, 0):
@@ -307,7 +307,7 @@ def _fish_tick(g: GameWorld, ch: Character) -> None:
         ch.fishstate = FISH_NOFISH
         set_flag(ch, PlayerFlag.FISHING, False)
         if state == FISH_REELING and _has_pole(ch):  # the bait goes with a fish that was being reeled
-            nn(ch.equipment[WEAR_WIELD2]).value[(0)] = 0
+            nn(ch.worn[WEAR_WIELD2]).value[(0)] = 0
     elif state == FISH_BITE and rand_number(g, 1, 20) >= 12:
         act(g, "@CYou feel as if the fish has stopped biting...@n", True, ch, None, None, act_target(act_to.actor))
         ch.fishstate = FISH_NOFISH
@@ -340,7 +340,7 @@ def _fish_cast(g: GameWorld, ch: Character) -> None:
     if ch.fighting:
         send_to_char(g, ch, "You can't fish while fighting!\r\n")
         return
-    pole = ch.equipment[WEAR_WIELD2]
+    pole = ch.worn[WEAR_WIELD2]
     if pole is None:
         send_to_char(g, ch, _NO_POLE)
         return
@@ -433,7 +433,7 @@ def _fish_hook(g: GameWorld, ch: Character) -> None:
 
 
 def _fish_apply(g: GameWorld, ch: Character, what: str) -> None:
-    pole = ch.equipment[WEAR_WIELD2]
+    pole = ch.worn[WEAR_WIELD2]
     if pole is None:
         send_to_char(g, ch, _NO_POLE)
         return
@@ -506,7 +506,7 @@ def _extract_ink(g: GameWorld, ch: Character, obj: Object, skill: int, chance: i
         send_to_char(g, ch, "It's not mature enough to extract from!\r\n")
         return
     bottle = None  # the last empty one carried
-    for item in char_inventory(g, ch):
+    for item in ch.inventory:
         if obj_get_vnum(g, item) == obj_vnum(3423):
             bottle = item
     cost = int((getMaxKI(g, ch) * 0.35) + 500)
@@ -567,7 +567,7 @@ def _extract_ink(g: GameWorld, ch: Character, obj: Object, skill: int, chance: i
         filled = nn(read_object(g, obj_vnum(3424)))
         extract_obj(g, bottle)
         filled.value[(6)] = 24
-        obj_to_char(g, filled, ch)
+        ch.inventory.add(filled)
         decCurKI(g, ch, 0, 0)
         act(
             g,
@@ -729,7 +729,7 @@ def _write_rune(
     bottle.value[(6)] = bottle.value[(6)] - inkcost
     if bottle.value[(6)] <= 0:  # The bottle is left empty
         extract_obj(g, bottle)
-        obj_to_char(g, nn(read_object(g, obj_vnum(3423))), ch)
+        ch.inventory.add(nn(read_object(g, obj_vnum(3423))))
 
 
 # ---- silk ----
@@ -775,7 +775,7 @@ def _weave_silk(g: GameWorld, ch: Character, what: str, prob: int, perc: int) ->
     if not what:
         send_to_char(g, ch, "Syntax: silk weave (head | wrist | belt)\r\n")
         return
-    obj = next((o for o in char_inventory(g, ch) if valid_silk(g, o) and not has_flag(o, ExtraFlag.FORGED)), None)
+    obj = next((o for o in ch.inventory if valid_silk(g, o) and not has_flag(o, ExtraFlag.FORGED)), None)
     if obj is None:
         send_to_char(g, ch, "You do not have an acceptable bundle of silk in your inventory!\r\n")
         return
@@ -1007,7 +1007,7 @@ def _gather_ingredients(g: GameWorld, ch: Character, d: _dish, use_up: bool) -> 
     for kind, count in d.portions:
         needed[kind] += count
 
-    for obj in char_inventory(g, ch):
+    for obj in ch.inventory:
         v = obj_get_vnum(g, obj)
         k = -1 if v is None or v == obj_vnum(0) else _ingredient_of(v)
         if k < 0 or needed[k] <= 0:
@@ -1148,11 +1148,11 @@ def do_runic(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     # The fullest bottle of ink, the first of them
     bottle: Object | None = None
     amount = 0
-    for obj in char_inventory(g, ch):
+    for obj in ch.inventory:
         if obj_get_vnum(g, obj) == obj_vnum(3424) and obj.value[(6)] > amount:
             bottle = obj
             amount = obj.value[(6)]
-    brush = any(obj_get_vnum(g, obj) == obj_vnum(3427) for obj in char_inventory(g, ch))
+    brush = any(obj_get_vnum(g, obj) == obj_vnum(3427) for obj in ch.inventory)
     if bottle is None:
         send_to_char(g, ch, "You do not have a bottle with enough ink in it.\r\n")
         return
@@ -1374,7 +1374,7 @@ def do_bury(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
                 None,
                 act_target(act_to.room),
             )
-        obj_from_char(g, obj)
+        obj.leave()
         obj_to_room(g, obj, ch.in_room)
         set_flag(obj, ExtraFlag.BURIED, True)
         return
@@ -1515,7 +1515,7 @@ def do_cook(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
         return
 
     meal = nn(read_object(g, d.meal))
-    obj_to_char(g, meal, ch)
+    ch.inventory.add(meal)
     psbonus, expbonus = d.psbonus, d.expbonus
     if ch.bonuses[BONUS_RECIPE]:
         psbonus += 1
@@ -1617,7 +1617,7 @@ def do_spoil(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         return
 
     # A blade cuts it off; the weapon in the first hand, if there is one, else the second
-    weapon = ch.equipment[WEAR_WIELD1] or ch.equipment[WEAR_WIELD2]
+    weapon = ch.worn[WEAR_WIELD1] or ch.worn[WEAR_WIELD2]
     damtype = weapon.value[VAL_WEAPON_DAMTYPE] if weapon is not None else -1
     if damtype in (TYPE_SLASH - TYPE_HIT, TYPE_PIERCE - TYPE_HIT, TYPE_STAB - TYPE_HIT):
         act(
@@ -1667,5 +1667,5 @@ def do_spoil(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     head.cost_per_day = 0
     add_unique_id(g, head)
     obj_to_room(g, head, ch.in_room)
-    obj_from_room(g, head)
-    obj_to_char(g, head, ch)
+    head.leave()
+    ch.inventory.add(head)

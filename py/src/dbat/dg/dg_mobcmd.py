@@ -33,7 +33,7 @@ from dbat.entities.character_utils import (
     send_to_char,
 )
 from dbat.entities.flags import has_flag
-from dbat.entities.iterate import char_inventory, each_desc, room_contents, room_people
+from dbat.entities.iterate import each_desc, room_contents, room_people
 from dbat.entities.room_utils import room_of
 from dbat.structs import GameWorld, script_memory
 from dbat.systems.search import (
@@ -200,7 +200,6 @@ def do_mjunk(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     """Lets the mobile destroy an object in its inventory; it can also destroy a worn object, and items using
     all.xxxxx or just plain all of them."""
     from dbat.entities.extract import extract_obj
-    from dbat.entities.relocate import unequip_char
     from dbat.systems.search import find_all_dots
 
     if not _mob_cmd_allowed(g, ch, True):
@@ -214,20 +213,20 @@ def do_mjunk(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 
     if dotmode == find_dots.indiv:
         # Thanks to Carlos Myers for fixing the line below
-        pos = get_obj_pos_in_equip_vis(g, ch, _search(t), ch.equipment)
+        pos = get_obj_pos_in_equip_vis(g, ch, _search(t), ch.worn)
         if pos >= 0:
-            extract_obj(g, unequip_char(g, ch, pos))
+            extract_obj(g, ch.equipment.unequip(pos))
             return
         obj = get_obj_in_list_vis(g, ch, _search(t), ch.carrying)
         if obj is not None:
             extract_obj(g, obj)
         return
-    for item in char_inventory(g, ch):
+    for item in ch.inventory:
         if dotmode == find_dots.all or isname(t.name, item.name):
             extract_obj(g, item)
     # Thanks to Carlos Myers for fixing the line below
-    while (pos := get_obj_pos_in_equip_vis(g, ch, _search(t), ch.equipment)) >= 0:
-        extract_obj(g, unequip_char(g, ch, pos))
+    while (pos := get_obj_pos_in_equip_vis(g, ch, _search(t), ch.worn)) >= 0:
+        extract_obj(g, ch.equipment.unequip(pos))
 
 
 @ported("do_mechoaround")
@@ -315,7 +314,7 @@ def do_mload(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     from dbat.entities.characters import read_mobile
     from dbat.entities.object_utils import randomize_eq
     from dbat.entities.objects import add_unique_id, read_object
-    from dbat.entities.relocate import char_to_room, equip_char, obj_to_char, obj_to_obj, obj_to_room
+    from dbat.entities.relocate import char_to_room, obj_to_room
 
     if not _mob_cmd_allowed(g, ch, True):
         return
@@ -356,7 +355,7 @@ def do_mload(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         if not target:
             add_unique_id(g, object_)
             if WearFlag.TAKE in object_.wear_flags:
-                obj_to_char(g, object_, ch)
+                ch.inventory.add(object_)
             else:
                 obj_to_room(g, object_, ch.in_room)
             load_otrigger(g, object_)
@@ -368,16 +367,16 @@ def do_mload(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         if tch is not None:
             if arg2:
                 pos = find_eq_pos_script(arg2)
-                if pos >= 0 and tch.equipment[pos] is None and can_wear_on_pos(object_, pos):
-                    equip_char(g, tch, object_, pos)
+                if pos >= 0 and tch.worn[pos] is None and can_wear_on_pos(object_, pos):
+                    tch.equipment.equip(object_, pos)
                     load_otrigger(g, object_)
                     return
-            obj_to_char(g, object_, tch)
+            tch.inventory.add(object_)
             load_otrigger(g, object_)
             return
         cnt = get_obj(g, t.name) if _first(t.name) == _UID else get_obj_vis(g, ch, _search(t))
         if cnt is not None and cnt.type_flag == ITEM_CONTAINER:
-            obj_to_obj(g, object_, cnt)
+            cnt.inventory.add(object_)
             load_otrigger(g, object_)
             return
         # neither char nor container found - just dump it in room
@@ -427,7 +426,7 @@ def do_mgoto(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     """Lets the mobile goto any location it wishes that is not private."""
     from dbat.commands.wizard.world import find_target_room
     from dbat.dg.dg_triggers import enter_wtrigger
-    from dbat.entities.relocate import char_from_room, char_to_room
+    from dbat.entities.relocate import char_to_room
     from dbat.systems.fight import stop_fighting
 
     if not _mob_cmd_allowed(g, ch, True):
@@ -445,7 +444,7 @@ def do_mgoto(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         return
     if ch.fighting is not None:
         stop_fighting(g, ch)
-    char_from_room(g, ch)
+    ch.leave()
     char_to_room(g, ch, location)
     to = room_of(g, ch.in_room)
     assert to is not None
@@ -457,7 +456,7 @@ def do_mat(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
     """Lets the mobile do a command at another location. Very useful."""
     from dbat.commands.command_interpreter import command_interpreter
     from dbat.commands.wizard.world import find_target_room
-    from dbat.entities.relocate import char_from_room, char_to_room
+    from dbat.entities.relocate import char_to_room
 
     if not _mob_cmd_allowed(g, ch, True):
         return
@@ -470,12 +469,12 @@ def do_mat(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
         _mob_log(g, ch, "mat: invalid location")
         return
     original = ch.in_room
-    char_from_room(g, ch)
+    ch.leave()
     char_to_room(g, ch, location)
     command_interpreter(g, ch, rest)
     # See if 'ch' still exists before continuing! Handles 'at XXXX quit' case.
     if ch.in_room == location:
-        char_from_room(g, ch)
+        ch.leave()
         char_to_room(g, ch, original)
 
 
@@ -485,7 +484,7 @@ def do_mteleport(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
     location."""
     from dbat.commands.wizard.world import find_target_room
     from dbat.dg.dg_triggers import dg_gods, enter_wtrigger, valid_dg_target
-    from dbat.entities.relocate import char_from_room, char_to_room
+    from dbat.entities.relocate import char_to_room
 
     if not _mob_cmd_allowed(g, ch, True):
         return
@@ -504,7 +503,7 @@ def do_mteleport(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
             return
         for tch in room_people(g, ch.in_room):
             if valid_dg_target(g, tch, dg_gods.allow):
-                char_from_room(g, tch)
+                tch.leave()
                 char_to_room(g, tch, target)
                 to = room_of(g, ch.in_room)  # quirk: the mob's room, and the mob, not the one teleported
                 assert to is not None
@@ -516,7 +515,7 @@ def do_mteleport(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
             _mob_log(g, ch, str_format("mteleport: victim ({}) does not exist", t.name))
             return
         if valid_dg_target(g, vict, dg_gods.allow):
-            char_from_room(g, vict)
+            vict.leave()
             char_to_room(g, vict, target)
             to = room_of(g, vict.in_room)
             assert to is not None
@@ -655,7 +654,7 @@ def do_mtransform(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: 
     from dbat.entities import Object
     from dbat.entities.characters import char_assign, read_mobile
     from dbat.entities.extract import extract_char
-    from dbat.entities.relocate import char_to_room, equip_char, unequip_char
+    from dbat.entities.relocate import char_to_room
 
     this_rnum = ch.nr
     if not _mob_cmd_allowed(g, ch, True):
@@ -678,8 +677,8 @@ def do_mtransform(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: 
     # move new obj info over to old object and delete new obj
     obj: list[Object | None] = [None] * NUM_WEARS
     for pos in range(NUM_WEARS):
-        if ch.equipment[pos] is not None:
-            obj[pos] = unequip_char(g, ch, pos)
+        if ch.worn[pos] is not None:
+            obj[pos] = ch.equipment.unequip(pos)
 
     # put the mob in the same room as ch so extract will work
     char_to_room(g, m, ch.in_room)
@@ -693,7 +692,7 @@ def do_mtransform(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: 
     tmpmob.proto_script = ch.proto_script
     tmpmob.script = ch.script
     tmpmob.memory = ch.memory
-    tmpmob.followers = ch.followers
+    tmpmob.follower_ids = ch.follower_ids
     master = ch.master
     tmpmob.master_uid = master.id if master is not None else 0
     tmpmob.was_in_room = ch.was_in_room
@@ -708,7 +707,7 @@ def do_mtransform(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: 
     for pos in range(NUM_WEARS):
         o = obj[pos]
         if o is not None:
-            equip_char(g, ch, o, pos)
+            ch.equipment.equip(o, pos)
     ch.nr = this_rnum
     extract_char(g, m)
 
@@ -771,7 +770,7 @@ def do_mfollow(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     # stop following someone else first
     master = ch.master
     if master is not None:
-        master.followers.remove(ch.id)
+        master.follower_ids.remove(ch.id)
         ch.master_uid = 0
     if ch is leader:
         return
@@ -779,7 +778,7 @@ def do_mfollow(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
         _mob_log(g, ch, "mfollow: Following in circles.")
         return
     ch.master_uid = leader.id
-    leader.followers.add(ch.id)
+    leader.follower_ids.add(ch.id)
 
 
 @ported("do_mrecho")

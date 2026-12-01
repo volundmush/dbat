@@ -57,9 +57,9 @@ from dbat.entities.character_utils import (
 from dbat.entities.characters import read_mobile
 from dbat.entities.extract import extract_char, extract_obj
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import char_inventory, each_desc
+from dbat.entities.iterate import each_desc
 from dbat.entities.objects import obj_get_vnum, read_object
-from dbat.entities.relocate import char_from_room, char_to_room, obj_from_char, obj_to_char
+from dbat.entities.relocate import char_to_room
 from dbat.entities.room_utils import room_of, room_sect
 from dbat.net.messages import act, act_target, send_to_planet, send_to_room
 from dbat.olc.genzon import find_zone_by_thing
@@ -152,7 +152,7 @@ def wishSYS(g: GameWorld) -> None:
         if count == 290:
             dragon = char_by_id(g, g.EDRAGON_uid)
             if dragon is not None:
-                char_from_room(g, dragon)
+                dragon.leave()
                 char_to_room(g, dragon, g.DRAGONR)
         elif count == 0:
             dragon = char_by_id(g, g.EDRAGON_uid)
@@ -219,7 +219,7 @@ def do_summon(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
         return
     # all seven, and none of them fakes
     held = [False] * 7
-    for obj in char_inventory(g, ch):
+    for obj in ch.inventory:
         ball = _dragon_ball_index(g, obj)
         if ball is not None and not has_flag(obj, ExtraFlag.FORGED):
             held[ball] = True
@@ -256,12 +256,12 @@ def do_summon(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 
     # the first of each ball carried is used up; quirk: a fake can be used up in place of the real one
     used = [False] * 7
-    for obj in char_inventory(g, ch):
+    for obj in ch.inventory:
         ball = _dragon_ball_index(g, obj)
         if ball is None or used[ball]:
             continue
         used[ball] = True
-        obj_from_char(g, obj)
+        obj.leave()
         extract_obj(g, obj)
     if mob_proto_of(g, mob_vnum(21)) is None:
         send_to_imm(g, "Shenron doesn't exist!")
@@ -273,7 +273,7 @@ def do_summon(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 
 def dball_count(g: GameWorld, ch: Character) -> bool:
     """Whether ch carries any dragon ball, fake or not."""
-    return any(_dragon_ball_index(g, obj) is not None for obj in char_inventory(g, ch))
+    return any(_dragon_ball_index(g, obj) is not None for obj in ch.inventory)
 
 
 # Wishes: what Shenron does with what is said to him.
@@ -404,7 +404,7 @@ def _return_to_life(g: GameWorld, wch: Character, zero_is_300: bool) -> None:
         wch.droom = room_vnum(300)
     if room_of(g, wch.droom) is None:
         return
-    char_from_room(g, wch)
+    wch.leave()
     char_to_room(g, wch, room_vnum(300) if zero_is_300 and opt_le(wch.droom, room_vnum(0)) else wch.droom)
     look_at_room(g, wch.in_room, wch, 0)
     send_to_char(
@@ -581,7 +581,7 @@ def _senzus(w: _wisher) -> bool:
     """quirk: the one wishing gets the senzus, and has no wait"""
     g = w.g
     for _ in range(10):
-        obj_to_char(g, read_object(g, obj_vnum(1)), w.ch)
+        w.ch.inventory.add(read_object(g, obj_vnum(1)))
     send_to_room(
         g,
         g.DRAGONR,

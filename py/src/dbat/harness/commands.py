@@ -80,7 +80,7 @@ def run_shard(transcript: str, shard: int, shards: int, only: str | None) -> Tal
     """Shard `shard` of `shards`, as the C++ ran it, compared with that part's transcript."""
     from dbat.consts import ADMLVL_NONE
     from dbat.entities.objects import read_object
-    from dbat.entities.relocate import char_from_room, char_to_room, obj_to_char
+    from dbat.entities.relocate import char_to_room
     from dbat.entities.world_audit import world_audit
     from dbat.util.formatting import str_format
     from dbat.util.rng import circle_srandom
@@ -94,7 +94,7 @@ def run_shard(transcript: str, shard: int, shards: int, only: str | None) -> Tal
     try:
 
         def place(ch: Character, vnum: room_vnum) -> None:
-            char_from_room(g, ch)
+            ch.leave()
             char_to_room(g, ch, vnum)
 
         victim = th.th_player(g, "Victim", ADMLVL_NONE)
@@ -105,7 +105,7 @@ def run_shard(transcript: str, shard: int, shards: int, only: str | None) -> Tal
             place(ch, room_vnum(301))
             for vnum in (301, 302, 300):
                 obj = read_object(g, obj_vnum(vnum))
-                obj_to_char(g, obj, ch)
+                ch.inventory.add(obj)
             players.append(ch)
         chars = [victim, *players]
         for ch in chars:

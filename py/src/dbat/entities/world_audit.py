@@ -191,7 +191,7 @@ def _audit_character(g: GameWorld, a: _audit, ch: Character) -> None:
         a.problem("{}: carries an object that isn't in the game", name)
 
     for slot in range(NUM_WEARS):
-        obj = ch.equipment[slot]
+        obj = ch.worn[slot]
         if obj is None:
             continue
         if not a.has_obj(obj):
@@ -208,9 +208,9 @@ def _audit_character(g: GameWorld, a: _audit, ch: Character) -> None:
         a.problem("{}: follows someone who isn't in the game", name)
     _audit_character_links(g, a, ch)
     _audit_character_values(g, a, ch)
-    if ch.followers.has_duplicates():
+    if ch.follower_ids.has_duplicates():
         a.problem("{}: lists a follower twice", name)
-    for id_ in ch.followers.ids():
+    for id_ in ch.follower_ids.ids():
         f = char_by_id(g, id_)
         if f is None:
             a.problem("{}: is followed by someone who isn't in the game", name)
@@ -239,7 +239,7 @@ def _audit_object_is_listed(g: GameWorld, a: _audit, obj: Object) -> None:
     if (
         wearer is not None
         and a.has_char(wearer)
-        and (obj.worn_on < 0 or obj.worn_on >= NUM_WEARS or wearer.equipment[obj.worn_on] is not obj)
+        and (obj.worn_on < 0 or obj.worn_on >= NUM_WEARS or wearer.worn[obj.worn_on] is not obj)
     ):
         a.problem("object {:d}: says {} wears it, but isn't in that slot", vnum, char_get_name(wearer))
     if outer is not None and a.has_obj(outer) and not _list_has_object(outer.contains, obj):

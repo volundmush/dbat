@@ -142,22 +142,20 @@ def listeners(victim: Character, skill: int) -> None:
 
 
 def thing(g: GameWorld, ch: Character, name: str, type_: int) -> Object:
-    from dbat.entities.relocate import obj_to_char
 
     obj = _obj(g, 70)
     obj.name = name
     obj.type_flag = type_
-    obj_to_char(g, obj, ch)
+    ch.inventory.add(obj)
     return obj
 
 
 def held(g: GameWorld, ch: Character, name: str, type_: int) -> Object:
-    from dbat.entities.relocate import equip_char
 
     obj = _obj(g, 70)
     obj.name = name
     obj.type_flag = type_
-    equip_char(g, ch, obj, WEAR_WIELD2)
+    ch.equipment.equip(obj, WEAR_WIELD2)
     return obj
 
 
@@ -215,10 +213,9 @@ def make(g: GameWorld, m: made) -> Object:
 
 def carry(g: GameWorld, ch: Character, m: made) -> Object:
     """... carrying it."""
-    from dbat.entities.relocate import obj_to_char
 
     obj = make(g, m)
-    obj_to_char(g, obj, ch)
+    ch.inventory.add(obj)
     return obj
 
 
@@ -233,19 +230,17 @@ def here(g: GameWorld, m: made, room: room_vnum = ARENA) -> Object:
 
 def inside(g: GameWorld, cont: Object, m: made) -> Object:
     """... it in that container."""
-    from dbat.entities.relocate import obj_to_obj
 
     obj = make(g, m)
-    obj_to_obj(g, obj, cont)
+    cont.inventory.add(obj)
     return obj
 
 
 def worn(g: GameWorld, ch: Character, m: made, where: int) -> Object:
     """... wearing it there."""
-    from dbat.entities.relocate import equip_char
 
     obj = make(g, m)
-    equip_char(g, ch, obj, where)
+    ch.equipment.equip(obj, where)
     return obj
 
 
@@ -266,9 +261,8 @@ def stuffed(g: GameWorld, count: int) -> None:
 def bare(g: GameWorld, ch: Character) -> None:
     """... carrying nothing, not even the souls players start with."""
     from dbat.entities.extract import extract_obj
-    from dbat.entities.iterate import char_inventory
 
-    for obj in char_inventory(g, ch):
+    for obj in ch.inventory:
         extract_obj(g, obj)
 
 
@@ -315,10 +309,9 @@ def armless(ch: Character) -> None:
 
 def unarmed(g: GameWorld, ch: Character) -> None:
     from dbat.entities.extract import extract_obj
-    from dbat.entities.relocate import unequip_char
 
-    if ch.equipment[WEAR_WIELD1] is not None:
-        extract_obj(g, unequip_char(g, ch, WEAR_WIELD1))
+    if ch.worn[WEAR_WIELD1] is not None:
+        extract_obj(g, ch.equipment.unequip(WEAR_WIELD1))
 
 
 def conditions(g: GameWorld, ch: Character, hunger: int, thirst: int, drunk: int = 0) -> None:
@@ -451,10 +444,9 @@ def toolkit(g: GameWorld, att: Character, health: int = 100) -> None:
 
 
 def parts(g: GameWorld, att: Character, build: int = 100) -> None:
-    from dbat.entities.relocate import obj_to_char
 
-    obj_to_char(g, _obj(g, 301), att)
-    obj_to_char(g, _obj(g, 302), att)
+    att.inventory.add(_obj(g, 301))
+    att.inventory.add(_obj(g, 302))
     _skill(att, Skill.BUILD, build)
 
 
@@ -469,22 +461,20 @@ def named_proto(g: GameWorld, vnum: obj_vnum, name: str) -> None:
 
 
 def campfire(g: GameWorld, att: Character, survival: int = 50) -> None:
-    from dbat.entities.relocate import obj_to_char
 
     named_proto(g, obj_vnum(1611), "campfire")
     _game("assemblyCreate")(g, obj_vnum(1611), SCMD_BREW)
     _game("assemblyAddComponent")(g, obj_vnum(1611), obj_vnum(302), True, False)
-    obj_to_char(g, _obj(g, 302), att)
+    att.inventory.add(_obj(g, 302))
     _skill(att, Skill.SURVIVAL, survival)
 
 
 def beacon(g: GameWorld, att: Character, build: int) -> None:
-    from dbat.entities.relocate import obj_to_char
 
     named_proto(g, obj_vnum(5001), "signal beacon")
     _game("assemblyCreate")(g, obj_vnum(5001), SCMD_BREW)
     _game("assemblyAddComponent")(g, obj_vnum(5001), obj_vnum(301), True, False)
-    obj_to_char(g, _obj(g, 301), att)
+    att.inventory.add(_obj(g, 301))
     _skill(att, Skill.BUILD, build)
 
 
@@ -509,12 +499,11 @@ def bag(g: GameWorld, att: Character, capacity: int = 100, flags: list[ExtraFlag
 
 
 def sheath(g: GameWorld, att: Character, holds: int, swords: int) -> Object:
-    from dbat.entities.relocate import obj_to_char, obj_to_obj
 
     obj = make(g, made(name="sheath", type=ITEM_CONTAINER, weight=holds, values=[(0, 100)], flags=[ExtraFlag.SHEATH]))
     for _ in range(swords):
-        obj_to_obj(g, _obj(g, 301), obj)
-    obj_to_char(g, obj, att)
+        obj.inventory.add(_obj(g, 301))
+    att.inventory.add(obj)
     return obj
 
 
@@ -553,11 +542,10 @@ def bread(g: GameWorld, att: Character, food: int = 10, flags: list[ExtraFlag] |
 def wearable(g: GameWorld, att: Character, name: str, wear: WearFlag, flags: list[ExtraFlag] | None = None,
              level: int = 0, type_: int = -1) -> Object:  # fmt: skip
     """wear: something that goes there."""
-    from dbat.entities.relocate import obj_to_char
 
     obj = make(g, made(name=name, type=type_, flags=list(flags or []), wear=[wear]))
     obj.level = level
-    obj_to_char(g, obj, att)
+    att.inventory.add(obj)
     return obj
 
 
@@ -643,13 +631,12 @@ def named(att: Character, name: str) -> None:
 def silk(g: GameWorld, att: Character, vnum: obj_vnum = obj_vnum(16703), forged: bool = False) -> Object:
     """... a bundle of silk of this vnum."""
     from dbat.entities.objects import read_object
-    from dbat.entities.relocate import obj_to_char
 
     obj = read_object(g, vnum)
     assert obj is not None
     if forged:
         set_flag(obj, ExtraFlag.FORGED, True)
-    obj_to_char(g, obj, att)
+    att.inventory.add(obj)
     return obj
 
 
@@ -956,7 +943,6 @@ def account_named(g: GameWorld, ch: Character, user: str, playing: bool = True) 
 def one_of_a_kind(g: GameWorld, att: Character) -> Object:
     """... carrying something one of a kind, with no prototype."""
     from dbat.entities.objects import add_unique_id, create_obj
-    from dbat.entities.relocate import obj_to_char
 
     obj = create_obj(g)
     obj.item_number = None
@@ -966,7 +952,7 @@ def one_of_a_kind(g: GameWorld, att: Character) -> Object:
     obj.type_flag = ITEM_OTHER
     obj.wear_flags = obj.wear_flags.with_flag(WearFlag.TAKE, True)
     add_unique_id(g, obj)
-    obj_to_char(g, obj, att)
+    att.inventory.add(obj)
     return obj
 
 
@@ -1177,10 +1163,9 @@ def rich(g: GameWorld, ch: Character) -> None:
 def droid_only(g: GameWorld, ch: Character) -> None:
     """A mortal holding the remodeling droid"""
     from dbat.entities.objects import read_object
-    from dbat.entities.relocate import obj_to_char
     from dbat.vnum import obj_vnum
 
-    obj_to_char(g, read_object(g, obj_vnum(19094)), ch)
+    ch.inventory.add(read_object(g, obj_vnum(19094)))
 
 
 def remodelable(g: GameWorld, ch: Character) -> None:

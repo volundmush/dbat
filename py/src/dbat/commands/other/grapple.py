@@ -69,7 +69,6 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.objects import obj_get_vnum
-from dbat.entities.relocate import obj_from_char, obj_to_char, unequip_char
 from dbat.entities.room_utils import room_sect
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
@@ -912,14 +911,14 @@ def _steal_worn(g: GameWorld, ch: Character, vict: Character, arg: str, prob: in
     """Something vict wears, which can only be taken while they sleep"""
     eq_pos = 0
     while eq_pos < NUM_WEARS:
-        worn = vict.equipment[eq_pos]
+        worn = vict.worn[eq_pos]
         if worn is not None and isname(arg, worn.name) and char_can_see_obj(g, ch, worn):
             break
         eq_pos += 1
     if eq_pos == NUM_WEARS:
         act(g, "$E isn't wearing that item.", False, ch, None, vict, act_target(act_to.actor))
         return
-    obj = nn(vict.equipment[eq_pos])
+    obj = nn(vict.worn[eq_pos])
     if vict.position > POS_SLEEPING:
         send_to_char(g, ch, "Steal worn equipment from them while they are awake? That's a stupid idea...\r\n")
         return
@@ -952,7 +951,7 @@ def _steal_worn(g: GameWorld, ch: Character, vict: Character, arg: str, prob: in
         send_to_char(g, vict, "You feel your body being disturbed.\r\n")
         improve_skill(g, vict, Skill.SPOT, 1)
     # quirk: unlike anything else stolen, this isn't logged and doesn't mark the victim
-    obj_to_char(g, unequip_char(g, vict, eq_pos), ch)
+    ch.inventory.add(vict.equipment.unequip(eq_pos))
     improve_skill(g, ch, Skill.SLEIGHT_OF_HAND, 1)
 
 
@@ -978,8 +977,8 @@ def _steal_carried(g: GameWorld, ch: Character, vict: Character, obj: Object, pr
         _caught_stealing(g, ch, vict, True)
         return
     act(g, "You steal $p from $N.", False, ch, obj, vict, act_target(act_to.actor))
-    obj_from_char(g, obj)
-    obj_to_char(g, obj, ch)
+    obj.leave()
+    ch.inventory.add(obj)
     _theft_logged(g, ch, vict, obj.short_description)
     if axion_dice(g, 0) > prob:
         reveal_hiding(g, ch, 0)

@@ -214,7 +214,6 @@ def do_start(g: GameWorld, ch: Character) -> None:
     """A new player's first level: conditions, preferences, skills, starting gold and equipment, and the level."""
     from dbat.db.players.pfile import save_char
     from dbat.entities.objects import read_object
-    from dbat.entities.relocate import obj_to_char
     from dbat.net.output import write_to_output
     from dbat.systems.local_limits import set_title
 
@@ -306,20 +305,20 @@ def do_start(g: GameWorld, ch: Character) -> None:
     ch.lifeperc = 75
 
     # assign starting items etc...
-    obj_to_char(g, read_object(g, obj_vnum(17)), ch)
+    ch.inventory.add(read_object(g, obj_vnum(17)))
     if ch.race is Race.HOSHIJIN:
-        obj_to_char(g, read_object(g, obj_vnum(3428)), ch)
-    obj_to_char(g, read_object(g, obj_vnum(17998)), ch)
+        ch.inventory.add(read_object(g, obj_vnum(3428)))
+    ch.inventory.add(read_object(g, obj_vnum(17998)))
 
     if ch.sensei is Sensei.TAPION or ch.sensei is Sensei.GINYU:
-        obj_to_char(g, read_object(g, obj_vnum(19050)), ch)
+        ch.inventory.add(read_object(g, obj_vnum(19050)))
         if rand_number(g, 1, 2) == 2:
-            obj_to_char(g, read_object(g, obj_vnum(19050)), ch)
+            ch.inventory.add(read_object(g, obj_vnum(19050)))
         if rand_number(g, 1, 2) == 2:
-            obj_to_char(g, read_object(g, obj_vnum(19050)), ch)
+            ch.inventory.add(read_object(g, obj_vnum(19050)))
     elif ch.sensei is Sensei.DABURA:
-        obj_to_char(g, read_object(g, obj_vnum(19055)), ch)
-        obj_to_char(g, read_object(g, obj_vnum(19055)), ch)
+        ch.inventory.add(read_object(g, obj_vnum(19055)))
+        ch.inventory.add(read_object(g, obj_vnum(19055)))
 
     send_to_imm(g, str_format("New character created, {}, by user, {}.", char_get_name(ch), char_get_user(ch)))
     advance_level(g, ch, ch.sensei)
@@ -730,7 +729,7 @@ def dex_mod_capped(ch: Character) -> int:
     from dbat.consts import ITEM_ARMOR, VAL_ARMOR_MAXDEXMOD, WEAR_BODY
 
     mod = ability_mod_value(ch.aff_abils.dex)
-    armor = ch.equipment[WEAR_BODY]
+    armor = ch.worn[WEAR_BODY]
     if armor is not None and armor.type_flag == ITEM_ARMOR:
         mod = min(mod, armor.value[VAL_ARMOR_MAXDEXMOD])
     return mod

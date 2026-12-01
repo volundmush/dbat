@@ -76,7 +76,6 @@ from dbat.entities.character_utils import (
 from dbat.entities.flags import has_flag
 from dbat.entities.game_world import game_now
 from dbat.entities.objects import read_object
-from dbat.entities.relocate import obj_to_char
 from dbat.io.paths import file_size
 from dbat.io.writer import append_file
 from dbat.net.accounts import save_account
@@ -203,7 +202,7 @@ def _house_capsule(g: GameWorld, ch: Character, arg: str) -> int:
     if _short_of(g, ch, 6500, "Nice try but you don't have enough RPP for that.\r\n"):
         return 0
     send_to_char(g, ch, "You now have an Excel House Capsule!\r\n")
-    obj_to_char(g, read_object(g, obj_vnum(6)), ch)
+    ch.inventory.add(read_object(g, obj_vnum(6)))
     return 6500
 
 

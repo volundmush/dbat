@@ -120,7 +120,6 @@ from dbat.entities.character_utils import (
 from dbat.entities.extract import extract_char
 from dbat.entities.flags import has_flag, set_flag, toggle_flag
 from dbat.entities.game_world import game_now
-from dbat.entities.iterate import char_followers
 from dbat.entities.room_utils import room_of
 from dbat.io.load_error import load_error
 from dbat.io.paths import file_size
@@ -253,7 +252,7 @@ def do_quit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
             char_get_name(ch),
         )
         send_to_char(g, ch, "Goodbye, friend.. Come back soon!\r\n")
-        if ch.followers or ch.master is not None:
+        if ch.follower_ids or ch.master is not None:
             die_follower(g, ch)
         if ch is auction_seller(g):
             stop_auction(g, AUC_QUIT_CANCEL, None)
@@ -418,7 +417,7 @@ def _print_group(g: GameWorld, ch: Character) -> None:
         if getCurPL(g, k) <= (getEffMaxPL(g, k) - getCurCarriedWeight(k)) // 10:
             buf = _group_line(g, k, "L", True)
         act(g, buf, False, ch, None, k, act_target(act_to.actor))
-    for fol in char_followers(g, k):
+    for fol in k.followers:
         if not has_flag(fol, AffFlag.GROUP):
             continue
         send_to_char(g, ch, "@D----------------@n\r\n")
@@ -451,7 +450,7 @@ def do_group(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     if str_eq_nocase(buf, "all"):
         _perform_group(g, ch, ch)
         found = 0
-        for foll in char_followers(g, ch):
+        for foll in ch.followers:
             found += _perform_group(g, ch, foll)
         if not found:
             send_to_char(g, ch, "Everyone following you is already in your group.\r\n")
@@ -479,7 +478,7 @@ def do_ungroup(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
         if ch.master is not None or not has_flag(ch, AffFlag.GROUP):
             send_to_char(g, ch, "But you lead no group!\r\n")
             return
-        for fol in char_followers(g, ch):
+        for fol in ch.followers:
             if not has_flag(fol, AffFlag.GROUP):
                 continue
             set_flag(fol, AffFlag.GROUP, False)
@@ -531,7 +530,7 @@ def do_split(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         return has_flag(fol, AffFlag.GROUP) and not char_is_npc(fol) and fol is not ch and fol.in_room == ch.in_room
 
     num = (1 if has_flag(k, AffFlag.GROUP) and k.in_room == ch.in_room else 0) + sum(
-        1 for fol in char_followers(g, k) if shares_here(fol)
+        1 for fol in k.followers if shares_here(fol)
     )
     if num <= 0 or not has_flag(ch, AffFlag.GROUP):
         send_to_char(g, ch, "With whom do you wish to share your gold?\r\n")
@@ -550,7 +549,7 @@ def do_split(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     if has_flag(k, AffFlag.GROUP) and k.in_room == ch.in_room and not char_is_npc(k) and k is not ch:
         k.gold = k.gold + share
         send_to_char(g, k, "{}", msg)
-    for foll in char_followers(g, k):
+    for foll in k.followers:
         if not shares_here(foll):
             continue
         foll.gold = foll.gold + share

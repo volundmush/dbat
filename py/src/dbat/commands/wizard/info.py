@@ -161,12 +161,9 @@ from dbat.entities.extract import extract_char, extract_char_final, extract_obj,
 from dbat.entities.flags import has_flag
 from dbat.entities.game_world import game_now
 from dbat.entities.iterate import (
-    char_followers,
-    char_inventory,
     each_char,
     each_desc,
     each_obj,
-    obj_contents,
     room_contents,
     room_people,
 )
@@ -616,7 +613,7 @@ def _do_stat_object(g: GameWorld, ch: Character, j: Object) -> None:
         column = 9  # ^^^ strlen ^^^
 
         found = 0
-        for j2 in obj_contents(g, j):
+        for j2 in j.inventory:
             column += send_to_char(g, ch, "{} {}", "," if found else "", j2.short_description)
             found += 1
             if column >= 62:
@@ -760,7 +757,7 @@ def _do_stat_character(g: GameWorld, ch: Character, k: Character) -> None:
 
     counts = 0
     i = 0
-    for item in char_inventory(g, k):
+    for item in k.inventory:
         counts += check_insidebag(g, item, 0.5)
         counts += 1
         i += 1
@@ -768,7 +765,7 @@ def _do_stat_character(g: GameWorld, ch: Character, k: Character) -> None:
     total += i
     i2 = 0
     for i in range(NUM_WEARS):
-        eq = k.equipment[i]
+        eq = k.worn[i]
         if eq is not None:
             i2 += 1
             total += check_insidebag(g, eq, 0.5) + 1
@@ -789,10 +786,10 @@ def _do_stat_character(g: GameWorld, ch: Character, k: Character) -> None:
     column = send_to_char(
         g, ch, "Master is: {}, Followers are:", char_get_name(master) if master is not None else "<none>"
     )
-    if not k.followers:
+    if not k.follower_ids:
         send_to_char(g, ch, " <none>\r\n")
     else:
-        followers = list(char_followers(g, k))
+        followers = list(k.followers)
         for n, f in enumerate(followers):
             column += send_to_char(g, ch, "{} {}", "," if found else "", char_pers(g, f, ch))
             found += 1

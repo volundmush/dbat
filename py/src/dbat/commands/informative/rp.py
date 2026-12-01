@@ -46,16 +46,11 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.extract import extract_obj
 from dbat.entities.flags import has_flag
-from dbat.entities.iterate import char_inventory, each_desc, each_obj, obj_contents, room_contents
+from dbat.entities.iterate import each_desc, each_obj, room_contents
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import (
-    obj_from_char,
-    obj_from_obj,
-    obj_from_room,
     obj_get_posted_to,
     obj_set_posted_to,
-    obj_to_char,
-    obj_to_obj,
     obj_to_room,
 )
 from dbat.entities.room_utils import room_of, room_sect
@@ -287,12 +282,12 @@ def do_draw(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
     if reject(box, g, ch):
         return
 
-    card = next(iter(obj_contents(g, box)), None)
+    card = next(iter(box.inventory), None)
     if card is None:
         send_to_char(g, ch, "You don't have any cards in the case!\r\n")
         return
-    obj_from_obj(g, card)
-    obj_to_char(g, card, ch)
+    card.leave()
+    ch.inventory.add(card)
     act(g, "$n draws a card from $s $p.\r\n", True, ch, box, None, act_target(act_to.room))
     send_to_char(g, ch, "You draw a card.\r\n{}\r\n", card.action_description)
 
@@ -305,14 +300,14 @@ def do_shuffle(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     if reject(box, g, ch):
         return
 
-    count = sum(1 for o in obj_contents(g, box) if _is_card(o))
+    count = sum(1 for o in box.inventory if _is_card(o))
     if count <= 0:
         send_to_char(g, ch, "You don't have any cards in the case!\r\n")
         return
     total = count
     # quirk: everything in the case goes to room 48, but only the cards come back
-    for obj in obj_contents(g, box):
-        obj_from_obj(g, obj)
+    for obj in box.inventory:
+        obj.leave()
         obj_to_room(g, obj, room_vnum(48))
     # Back in the case: each card a quarter of the time, round and round, until only one is left, which goes last.
     while count > 0:
@@ -324,8 +319,8 @@ def do_shuffle(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
             if count < 1:
                 continue
             count -= 1
-            obj_from_room(g, card)
-            obj_to_obj(g, card, box)
+            card.leave()
+            box.inventory.add(card)
     send_to_char(g, ch, "You shuffle the cards carefully.\r\n")
     act(g, "$n shuffles their deck.", True, ch, None, None, act_target(act_to.room))
     send_to_room(g, ch.in_room, str_format("There were {:d} cards in the deck.\r\n", total))
@@ -338,7 +333,7 @@ def do_hand(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
 
     if str_eq_nocase("look", arg):
         send_to_char(g, ch, "@CYour hand contains:\r\n@D---------------------------@n\r\n")
-        for card in char_inventory(g, ch):
+        for card in ch.inventory:
             if _is_card(card):
                 count += 1
                 send_to_char(g, ch, "{}\r\n", card.short_description)
@@ -358,7 +353,7 @@ def do_hand(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
         act(
             g, "@C$n's hand contains:\r\n@D---------------------------@n", True, ch, None, None, act_target(act_to.room)
         )
-        for card in char_inventory(g, ch):
+        for card in ch.inventory:
             if _is_card(card):
                 count += 1
                 act(g, "$p", True, ch, card, None, act_target(act_to.room))
@@ -395,7 +390,7 @@ def do_post(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
             return
         act(g, "@WYou post $p@W on a nearby structure.@n", True, ch, obj, None, act_target(act_to.actor))
         act(g, "@C$n@W posts $p@W on a nearby structure.@n", True, ch, obj, None, act_target(act_to.room))
-        obj_from_char(g, obj)
+        obj.leave()
         obj_to_room(g, obj, ch.in_room)
         obj.posttype = 1
         return
@@ -411,7 +406,7 @@ def do_post(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
     buf = str_format("@C$n@W posts {}@W on {}@W.@n", obj.short_description, obj2.short_description)
     send_to_char(g, ch, "@WYou post {}@W on {}@W.@n\r\n", obj.short_description, obj2.short_description)
     act(g, buf, True, ch, None, None, act_target(act_to.room))
-    obj_from_char(g, obj)
+    obj.leave()
     obj_to_room(g, obj, ch.in_room)
     obj.posttype = 2
     obj_set_posted_to(obj, obj2)
@@ -450,8 +445,8 @@ def do_play(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
 
     act(g, "You play $p on your table.", True, ch, card, None, act_target(act_to.actor))
     act(g, "$n plays $p on $s table.", True, ch, card, None, act_target(act_to.room))
-    obj_from_char(g, card)
-    obj_to_obj(g, card, table)
+    card.leave()
+    table.inventory.add(card)
 
 
 def _nickname_ship(g: GameWorld, ch: Character, nick: str) -> None:
@@ -477,7 +472,7 @@ def _nickname_ship(g: GameWorld, ch: Character, nick: str) -> None:
             continue
         extract_obj(g, k)
         was_in = ship.in_room
-        obj_from_room(g, ship)
+        ship.leave()
         obj_to_room(g, ship, was_in)
 
 

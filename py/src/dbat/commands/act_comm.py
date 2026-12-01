@@ -63,7 +63,7 @@ from dbat.entities.character_utils import (
     send_to_imm,
 )
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import char_followers, char_inventory, each_char, each_desc, room_contents, room_people
+from dbat.entities.iterate import each_char, each_desc, room_contents, room_people
 from dbat.entities.room_utils import room_get_zone, room_of
 from dbat.name_table import name_table
 from dbat.net.messages import act, act_msgs, act_target, act_triple, send_to_all
@@ -329,7 +329,7 @@ def do_gsay(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
     said = [argument]
     as_act = str_format("$n@W tells the group @W'@G{}@W'@n\r\n", said[0])
     _tell_group_member(g, ch, leader, said, as_act, False)
-    for fol in char_followers(g, leader):
+    for fol in leader.followers:
         _tell_group_member(g, ch, fol, said, as_act, True)
     if has_flag(ch, PrefFlag.NOREPEAT):
         send_to_char(g, ch, _ok(g))
@@ -587,7 +587,7 @@ def do_spec_comm(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
 
 
 def _board_at_hand(g: GameWorld, ch: Character) -> Object | None:
-    board = next((o for o in char_inventory(g, ch) if o.type_flag == ITEM_BOARD), None)
+    board = next((o for o in ch.inventory if o.type_flag == ITEM_BOARD), None)
     if board is not None:
         return board
     return next((o for o in room_contents(g, ch.in_room) if o.type_flag == ITEM_BOARD), None)
@@ -617,7 +617,7 @@ def _writing_things(
     if not named_pen and paper.type_flag != ITEM_NOTE:
         send_to_char(g, ch, "That thing has nothing to do with writing.\r\n")
         return None
-    held = ch.equipment[WEAR_WIELD2]
+    held = ch.worn[WEAR_WIELD2]
     if held is None:
         send_to_char(g, ch, "You can't write with {} {} alone.\r\n", AN(papername.name), papername.name)
         return None

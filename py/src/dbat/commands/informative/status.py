@@ -106,7 +106,6 @@ from dbat.entities.character_utils import (
     send_to_char,
 )
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import obj_contents
 from dbat.name_table import name_table
 from dbat.races import Race
 from dbat.skills import Ability, Skill, Spell
@@ -840,7 +839,7 @@ def _info_status(g: GameWorld, ch: Character) -> None:
     if feature == DISTFEA_WEIGHT:
         send_to_char(g, ch, "         Your weight is your most distinctive feature.\r\n")
 
-    scouter = ch.equipment[WEAR_EYE]
+    scouter = ch.worn[WEAR_EYE]
     if scouter is not None:
         if scouter.scoutfreq == 0:
             scouter.scoutfreq = 1
@@ -1200,7 +1199,7 @@ def do_inventory(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
 def do_equipment(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     send_to_char(g, ch, "        @YEquipment Being Worn\r\n@D-------------------------------------@w\r\n")
     for i in range(1, NUM_WEARS):
-        obj = ch.equipment[i]
+        obj = ch.worn[i]
         wielded = i in (WEAR_WIELD1, WEAR_WIELD2)
 
         if obj is None:
@@ -1219,7 +1218,7 @@ def do_equipment(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
         show_obj_to_char(g, obj, ch, SHOW_OBJ_SHORT)
         if not has_flag(obj, ExtraFlag.SHEATH):
             continue
-        for thing in obj_contents(g, obj):
+        for thing in obj.inventory:
             # quirk: the arrow is coloured on a sheath worn, not on one wielded
             send_to_char(g, ch, "@D  ---- @YSheathed@D ----> @n" if wielded else "@D  ---- @YSheathed@D ----@c> @n")
             show_obj_to_char(g, thing, ch, SHOW_OBJ_SHORT)

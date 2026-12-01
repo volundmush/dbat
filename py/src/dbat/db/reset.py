@@ -40,7 +40,7 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import room_contents
 from dbat.entities.object_utils import randomize_eq
 from dbat.entities.objects import add_unique_id, obj_get_vnum, obj_proto_of, read_object
-from dbat.entities.relocate import char_to_room, equip_char, obj_to_char, obj_to_obj, obj_to_room
+from dbat.entities.relocate import char_to_room, obj_to_room
 from dbat.entities.room_utils import room_get_dir_option, room_of, room_sect
 from dbat.net.messages import send_to_room
 from dbat.structs import GameWorld, reset_com, script_data
@@ -242,7 +242,7 @@ def reset_zone(g: GameWorld, zone: Zone) -> None:
                     cmd.command = _DISABLED
                     continue
                 add_unique_id(g, obj)
-                obj_to_obj(g, obj, obj_to)
+                obj_to.inventory.add(obj)
                 last_cmd = True
                 tobj = obj if load_otrigger(g, obj) else None
             else:
@@ -260,7 +260,7 @@ def reset_zone(g: GameWorld, zone: Zone) -> None:
                 obj = read_object(g, obj_vnum(cmd.arg1))
                 assert obj is not None
                 add_unique_id(g, obj)
-                obj_to_char(g, obj, mob)
+                mob.inventory.add(obj)
                 if char_get_mob_spec(g, mob) is not shop_keeper:
                     randomize_eq(g, obj)
                 last_cmd = True
@@ -289,10 +289,10 @@ def reset_zone(g: GameWorld, zone: Zone) -> None:
                         obj_id = obj.id
                         if wear_otrigger(g, obj, mob, cmd.arg3):
                             obj.in_room = None
-                            equip_char(g, mob, obj, cmd.arg3)
+                            mob.equipment.equip(obj, cmd.arg3)
                             tobj = obj
                         elif (kept := find_obj(g, obj_id)) is not None:  # wear_otrigger also says no if it was purged
-                            obj_to_char(g, kept, mob)
+                            mob.inventory.add(kept)
                             tobj = kept
                     last_cmd = True
             else:

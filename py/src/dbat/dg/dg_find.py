@@ -242,10 +242,10 @@ def get_obj_in_list(g: GameWorld, name: str, list_: id_list) -> Object | None:
 def get_object_in_equip(g: GameWorld, ch: Character, name: str) -> Object | None:
     if name.startswith(_UID):
         id_ = parse_int(name[1:])
-        return next((o for o in ch.equipment if o is not None and o.id == id_), None)
+        return next((o for o in ch.worn if o is not None and o.id == id_), None)
     if is_number(name):
         ovnum = obj_vnum(parse_int(name))
-        return next((o for o in ch.equipment if o is not None and o.item_number == ovnum), None)
+        return next((o for o in ch.worn if o is not None and o.item_number == ovnum), None)
     t = search_target(name)
     number = get_number(t)
     if not number:
@@ -254,7 +254,7 @@ def get_object_in_equip(g: GameWorld, ch: Character, name: str) -> Object | None
     for j in range(NUM_WEARS):
         if n > number:
             break
-        o = ch.equipment[j]
+        o = ch.worn[j]
         if o is not None and isname(t.name, o.name):
             n += 1
             if n == number:

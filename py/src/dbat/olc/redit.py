@@ -56,7 +56,6 @@ from dbat.entities import Room, Zone
 from dbat.entities.character_utils import char_get_name
 from dbat.entities.flags import toggle_flag
 from dbat.entities.objects import read_object
-from dbat.entities.relocate import obj_to_char
 from dbat.entities.room_utils import room_of
 from dbat.name_table import type_name
 from dbat.net.messages import act, act_target
@@ -369,7 +368,7 @@ class room_editor(olc_session):
                     None,
                     act_target(act_to.room),
                 )
-                obj_to_char(g, read_object(g, REMODEL_DROID), ch)
+                ch.inventory.add(read_object(g, REMODEL_DROID))
             return
 
         redit_save_internally(g, self.room, self.vnum, nn(self.zone), self.script.triggers)

@@ -20,8 +20,6 @@ if TYPE_CHECKING:
     from dbat.vnum import room_vnum
 
 __all__ = [
-    "char_followers",
-    "char_inventory",
     "char_list",
     "char_list_from",
     "each_affected",
@@ -31,7 +29,6 @@ __all__ = [
     "each_obj",
     "first_char",
     "first_obj",
-    "obj_contents",
     "obj_list",
     "obj_list_from",
     "place_of",
@@ -96,16 +93,13 @@ def each_desc(g: GameWorld) -> Iterator[descriptor_data]:
     return _walk([(num, 0) for num, _ in g.descriptors.visit()], g.descriptors.find, lambda _: 0)
 
 
-_NONE = id_list()
-
-
 def room_people(g: GameWorld, room: room_vnum | Room | None) -> Iterator[Character]:
     """The characters in a room (by its vnum, or the room itself)."""
     from dbat.entities import Room
     from dbat.entities.room_utils import room_of
 
     r = room if isinstance(room, Room) else room_of(g, room)
-    return _chars_in_room_list(g, r.people if r is not None else _NONE)
+    return iter(r.occupants) if r is not None else iter(())
 
 
 def room_contents(g: GameWorld, room: room_vnum | Room | None) -> Iterator[Object]:
@@ -114,17 +108,7 @@ def room_contents(g: GameWorld, room: room_vnum | Room | None) -> Iterator[Objec
     from dbat.entities.room_utils import room_of
 
     r = room if isinstance(room, Room) else room_of(g, room)
-    return _objs_in_content_list(g, r.contents if r is not None else _NONE)
-
-
-def char_inventory(g: GameWorld, ch: Character) -> Iterator[Object]:
-    """What a character carries, not what it wears."""
-    return _objs_in_content_list(g, ch.carrying)
-
-
-def obj_contents(g: GameWorld, obj: Object) -> Iterator[Object]:
-    """What is inside a container."""
-    return _objs_in_content_list(g, obj.contains)
+    return iter(r.inventory) if r is not None else iter(())
 
 
 def obj_list(g: GameWorld, list_: id_list) -> Iterator[Object]:
@@ -144,22 +128,6 @@ def first_obj(g: GameWorld, list_: id_list) -> Object | None:
 
 def first_char(g: GameWorld, list_: id_list) -> Character | None:
     return char_by_id(g, list_.newest()) if list_ else None
-
-
-def char_followers(g: GameWorld, ch: Character) -> Iterator[Character]:
-    """The characters following ch; one who has stopped following ch by their turn is passed over."""
-
-    def master_id(f: Character) -> int:
-
-        m = f.master
-        return m.id if m is not None else 0
-
-    entries: list[tuple[int, int]] = []
-    for id_ in ch.followers.ids():
-        f = char_by_id(g, id_)
-        if f is not None:
-            entries.append((id_, master_id(f)))
-    return _walk(entries, lambda id_: char_by_id(g, id_), master_id)
 
 
 def obj_list_from(g: GameWorld, list_: id_list, start: Object | None) -> Iterator[Object]:

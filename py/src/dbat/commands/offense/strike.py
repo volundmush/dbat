@@ -340,7 +340,7 @@ def perform_strike(g: GameWorld, ch: Character, argument: str, attack: strike_at
     if attack.needs == strike_needs.hands:
         if not limb_ok(g, ch, 0):
             return
-        if ch.equipment[WEAR_WIELD1] is not None and ch.equipment[WEAR_WIELD2] is not None:
+        if ch.worn[WEAR_WIELD1] is not None and ch.worn[WEAR_WIELD2] is not None:
             send_to_char(g, ch, "Your hands are full!\r\n")
             return
     elif attack.needs == strike_needs.legs:

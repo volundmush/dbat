@@ -784,7 +784,7 @@ def command_otrigger(g: GameWorld, actor: Character, cmd: str, argument: str) ->
     if not valid_dg_target(g, actor, dg_gods.refuse):
         return False
     for i in range(NUM_WEARS):
-        obj = actor.equipment[i]
+        obj = actor.worn[i]
         if obj is not None:
             forged = ExtraFlag.FORGED in obj.extra_flags
             if (_cmd_otrig(g, obj, actor, cmd, argument, OcmdWhere.EQUIP) and not forged) or char_is_dead(actor):

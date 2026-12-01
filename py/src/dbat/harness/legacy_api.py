@@ -4,6 +4,8 @@ dbat.harness.scene_bindings finds them; nothing else should use them."""
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 from dbat.entities import Character, MobTemplate, Object, ObjectTemplate, Room
 from dbat.entities.accessors import ps_of
 from dbat.races import Race
@@ -12,6 +14,7 @@ from dbat.structs import (
     GameWorld,
     descriptor_data,
 )
+from dbat.util.log import mud_log
 from dbat.vnum import room_vnum
 
 
@@ -116,7 +119,7 @@ def char_set_eavesdir(ch: Character, v: int) -> None:
 
 
 def char_get_equipment(ch: Character, i: int) -> Object | None:
-    return ch.equipment[i]
+    return ch.worn[i]
 
 
 def char_set_arenawatch(ch: Character, v: int) -> None:
@@ -267,3 +270,43 @@ def obj_set_sitting(obj: Object, v: Character | None) -> None:
 
 def obj_set_user(obj: Object, v: Character | None) -> None:
     obj.user_uid = v.id if v is not None else 0
+
+
+def obj_to_obj(g: GameWorld, obj: Object | None, obj_to: Object | None) -> None:
+    """Puts an object in a container (container.inventory.add())."""
+    if obj_to is None:
+        mud_log(
+            "SYSERR: NULL object ({}) or same source ({}) and target ({} VNUM: {:d}) obj passed to obj_to_obj.",
+            "obj",
+            "obj",
+            "obj",
+            -1,
+        )
+        return
+    obj_to.inventory.add(obj)
+
+
+def obj_from_char(g: GameWorld, object_: Object | None) -> None:
+    """Takes an object from its carrier (obj.leave())."""
+    if object_ is None:
+        mud_log("SYSERR: NULL object passed to obj_from_char.")
+        return
+    assert object_.carried_by is not None
+    object_.leave()
+
+
+def equip_char(g: GameWorld, ch: Character, obj: Object, pos: int) -> None:
+    ch.equipment.equip(obj, pos)
+
+
+def char_from_room(g: GameWorld, ch: Character | None) -> None:
+    """Moves a character out of their room (ch.leave())."""
+    if ch is None:
+        mud_log("SYSERR: NULL character or NOWHERE in {}, char_from_room", "relocate.cpp")
+        return
+    ch.leave()
+
+
+def char_inventory(g: GameWorld, ch: Character) -> Iterator[Object]:
+    """What a character carries (ch.inventory)."""
+    return iter(ch.inventory)

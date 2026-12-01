@@ -221,7 +221,7 @@ def _dragon_level(g: GameWorld, ch: Character) -> None:
 
 # Character's fields that point at other entities, and the array of them: `*mob = *proto` shares what they point at
 _CHAR_POINTERS = frozenset({"desc", "script", "memory"})
-_CHAR_POINTER_ARRAYS = frozenset({"equipment"})
+_CHAR_POINTER_ARRAYS = frozenset({"worn"})
 
 
 def char_assign(ch: Character, proto: Character) -> None:
@@ -438,8 +438,8 @@ def spawn_mobile(proto: MobPrototype) -> Character:
 def reset_char(g: GameWorld, ch: Character) -> None:
     """A character as it enters the game: nowhere, holding and following nothing, standing."""
     for i in range(NUM_WEARS):
-        ch.equipment[i] = None
-    ch.followers.clear()
+        ch.worn[i] = None
+    ch.follower_ids.clear()
     ch.master_uid = 0
     ch.in_room = None
     ch.carrying.clear()

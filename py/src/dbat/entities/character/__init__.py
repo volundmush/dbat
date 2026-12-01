@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from dbat.consts import POS_STANDING, SIZE_UNDEFINED, AdminFlag, AffFlag, BodyPart, MobFlag
+from dbat.entities.components import CarriedInventory, Equipment, Followers, character_leave
 from dbat.entities.entity import Entity
 from dbat.races import Race
 from dbat.registry import id_list
@@ -26,7 +27,7 @@ from dbat.vnum import mob_vnum, room_vnum, trig_vnum, zone_vnum
 lazy from dbat.entities.accessors import ps_or_log
 
 if TYPE_CHECKING:
-    from dbat.entities import Object
+    from dbat.entities import Object, Room
     from dbat.structs import affected_type, descriptor_data, player_special_data, script_data, script_memory
 
 __all__ = ["Character", "MobPrototype", "MobTemplate"]
@@ -125,7 +126,7 @@ class Character(MobTemplate):
     rdisplay: str = ""
     voice: str = ""
     player_specials: player_special_data | None = None
-    equipment: list[Object | None] = field(default_factory=lambda: [None] * 23)
+    worn: list[Object | None] = field(default_factory=lambda: [None] * 23)
     carrying: id_list = field(default_factory=lambda: id_list())
     carry_weight: int = 0
     carry_items: int = 0
@@ -133,7 +134,7 @@ class Character(MobTemplate):
     loguser: str = ""
     script: script_data | None = None
     memory: script_memory | None = None
-    followers: id_list = field(default_factory=lambda: id_list())
+    follower_ids: id_list = field(default_factory=lambda: id_list())
     master_uid: int = 0
     master_id: int = 0
     fighting_uid: int = 0
@@ -641,6 +642,30 @@ class Character(MobTemplate):
     def uid(self) -> int:
         """The number DG Scripts know it by (its id)."""
         return self.id
+
+    @property
+    def inventory(self) -> CarriedInventory:
+        """What it carries (not what it wears)."""
+        return CarriedInventory(self)
+
+    @property
+    def equipment(self) -> Equipment:
+        """What it wears, by position."""
+        return Equipment(self)
+
+    @property
+    def followers(self) -> Followers:
+        """Who follows it."""
+        return Followers(self)
+
+    @property
+    def room(self) -> Room | None:
+        """The room it's in."""
+        return self.world.rooms.find(self.in_room) if self.in_room is not None else None
+
+    def leave(self) -> None:
+        """Out of its room, and then in none (char_from_room())."""
+        character_leave(self)
 
     @property
     def prototype(self) -> MobPrototype | None:

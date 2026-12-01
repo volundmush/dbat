@@ -47,7 +47,7 @@ from dbat.entities.character_utils import (
 from dbat.entities.extract import extract_obj
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
-from dbat.entities.iterate import char_inventory, each_char, room_contents, room_people
+from dbat.entities.iterate import each_char, room_contents, room_people
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import obj_get_posted_to
 from dbat.entities.room_utils import room_contents_slot, room_get_zone, room_of, room_sunken
@@ -276,7 +276,7 @@ def mobile_activity(g: GameWorld) -> None:
                 for shop in g.shops.all():
                     if shop.keeper == ch.nr:
                         shopnr = shop
-                for sobj in char_inventory(g, ch):
+                for sobj in ch.inventory:
                     if shopnr is not None and not shop_producing(
                         g, sobj, shopnr
                     ):  # a builder can take a keeper's shop away

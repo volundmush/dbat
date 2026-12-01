@@ -86,9 +86,8 @@ from dbat.entities.character_utils import (
     send_to_imm,
 )
 from dbat.entities.flags import has_flag
-from dbat.entities.iterate import char_inventory, each_char, each_obj, first_obj, obj_list
+from dbat.entities.iterate import each_char, each_obj, obj_list
 from dbat.entities.objects import add_unique_id, obj_get_vnum, obj_proto_of, read_object
-from dbat.entities.relocate import obj_from_char, obj_to_char
 from dbat.entities.room_utils import room_get_name, room_of
 from dbat.name_table import name_table, type_name
 from dbat.net.messages import act, act_target
@@ -633,9 +632,9 @@ def _shopping_buy(g: GameWorld, arg: str, ch: Character, keeper: Character, shop
             obj = nn(read_object(g, nn(obj.item_number)))  # a product has a prototype
             add_unique_id(g, obj)
         else:
-            obj_from_char(g, obj)
+            obj.leave()
             shop.lastsort -= 1
-        obj_to_char(g, obj, ch)
+        ch.inventory.add(obj)
         if has_flag(obj, ExtraFlag.MATURE):
             obj.value[VAL_MAXMATURE] = 6
 
@@ -668,7 +667,7 @@ def _shopping_buy(g: GameWorld, arg: str, ch: Character, keeper: Character, shop
     if not money:
         keeper.gold = keeper.gold + goldamt
 
-    tempstr = _times_message(first_obj(g, ch.carrying), "", bought)
+    tempstr = _times_message(ch.inventory.first(), "", bought)
     act(g, str_format("$n buys {}.", tempstr), False, ch, obj, None, act_target(act_to.room))
     _tell(g, keeper, npc_message(shop.message_buy, char_get_name(ch), goldamt))
     send_to_char(g, ch, "You now have {}.\r\n", tempstr)
@@ -718,8 +717,8 @@ def _slide_obj(g: GameWorld, obj: Object, keeper: Character, shop: Shop) -> Obje
         return obj_proto_of(g, produced)
     shop.lastsort += 1
     # it goes just after the first copy of it, to keep them together, or first if there is none
-    copy = next((o for o in char_inventory(g, keeper) if _same_obj(obj, o)), None)
-    obj_to_char(g, obj, keeper)
+    copy = next((o for o in keeper.inventory if _same_obj(obj, o)), None)
+    keeper.inventory.add(obj)
     if copy is not None:
         keeper.carrying.place_after(obj.id, copy.id)
     return obj
@@ -728,15 +727,15 @@ def _slide_obj(g: GameWorld, obj: Object, keeper: Character, shop: Shop) -> Obje
 def _sort_keeper_objs(g: GameWorld, keeper: Character, shop: Shop) -> None:
     taken: list[Object] = []
     while shop.lastsort < keeper.carry_items:
-        temp = nn(first_obj(g, keeper.carrying))
-        obj_from_char(g, temp)
+        temp = nn(keeper.inventory.first())
+        temp.leave()
         taken.append(temp)
 
     # the last one taken first
     while taken:
         temp = taken.pop()
         if shop_producing(g, temp, shop) and get_obj_in_list_num(g, nn(temp.item_number), keeper.carrying) is None:
-            obj_to_char(g, temp, keeper)
+            keeper.inventory.add(temp)
             shop.lastsort += 1
         else:
             _slide_obj(g, temp, keeper, shop)
@@ -775,7 +774,7 @@ def _shopping_sell(g: GameWorld, arg: str, ch: Character, keeper: Character, sho
         goldamt += charged
         keeper.gold = keeper.gold - charged
         sold += 1
-        obj_from_char(g, obj)
+        obj.leave()
         _slide_obj(g, obj, keeper, shop)  # Seems we don't use return value.
         obj = _get_selling_obj(g, ch, t, keeper, shop, False)
 
@@ -871,7 +870,7 @@ def _shopping_list(g: GameWorld, arg: str, ch: Character, keeper: Character, sho
 
     name, _ = take_arg(arg)
     buf = " ##   Available   Item                             Min. Lvl       Cost\r\n----------------------------------------------------------------------\r\n"
-    for obj in char_inventory(g, keeper):
+    for obj in keeper.inventory:
         if not char_can_see_obj(g, ch, obj) or obj.cost <= 0:
             continue
         if last_obj is None:

@@ -112,7 +112,7 @@ def send_to_sense(g: GameWorld, type_: int, messg: str, ch: Character) -> None:
         if i.connected != CON_PLAYING:
             continue
         tch = nn(i.character)
-        obj = tch.equipment[WEAR_EYE]
+        obj = tch.worn[WEAR_EYE]
         if tch is ch:
             continue
         if not char_get_skill(tch, Skill.SENSE):
@@ -213,7 +213,7 @@ def send_to_scouter(g: GameWorld, messg: str, ch: Character, num: int, type_: in
         if i.connected != CON_PLAYING:
             continue
         tch = nn(i.character)
-        obj = tch.equipment[WEAR_EYE]
+        obj = tch.worn[WEAR_EYE]
         if tch is ch:
             continue
         if (room_get_zone(g, ch.in_room) is not room_get_zone(g, tch.in_room) and type_ == 0) or not char_is_awake(tch):

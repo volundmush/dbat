@@ -204,7 +204,7 @@ def affect_modify_ar(g: GameWorld, ch: Character, loc: int, mod: int, spec: int,
 
 def _equipment_affects(g: GameWorld, ch: Character, add: bool) -> None:
     for i in range(NUM_WEARS):
-        obj = ch.equipment[i]
+        obj = ch.worn[i]
         if obj is not None:
             for j in range(MAX_OBJ_AFFECT):
                 af = obj.affected[j]

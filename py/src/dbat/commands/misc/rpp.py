@@ -41,7 +41,6 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import each_desc
 from dbat.entities.object_utils import wearable_obj
 from dbat.entities.objects import read_object
-from dbat.entities.relocate import obj_to_char
 from dbat.net.accounts import save_account
 from dbat.net.messages import act, act_target, arena_watch
 from dbat.skills import Skill
@@ -131,7 +130,7 @@ def _hand_over(g: GameWorld, ch: Character, vnum: obj_vnum, heavy: int) -> None:
     obj = nn(read_object(g, vnum))
     if heavy:
         obj.weight = heavy
-    obj_to_char(g, obj, ch)
+    ch.inventory.add(obj)
     obj.size = get_size(ch)
 
 

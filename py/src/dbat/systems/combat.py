@@ -173,7 +173,7 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
-from dbat.entities.iterate import char_followers, char_inventory, each_obj, room_contents, room_people
+from dbat.entities.iterate import each_obj, room_contents, room_people
 from dbat.entities.room_utils import (
     room_get_dmg,
     room_get_geffect,
@@ -203,7 +203,7 @@ lazy from dbat.dg.dg_triggers import hitprcnt_mtrigger
 lazy from dbat.entities.affect import affect_from_char
 lazy from dbat.entities.extract import extract_char, extract_obj
 lazy from dbat.entities.objects import obj_get_vnum, read_object
-lazy from dbat.entities.relocate import char_from_room, char_to_room, obj_from_char, obj_from_room, obj_to_room
+lazy from dbat.entities.relocate import char_to_room, obj_to_room
 lazy from dbat.net.messages import act, act_target, send_to_all, send_to_room
 lazy from dbat.olc.genzon import find_zone_by_thing
 lazy from dbat.systems.class_ import level_exp
@@ -653,7 +653,7 @@ def combine_attacks(g: GameWorld, ch: Character, vict: Character) -> None:
     else:
         totki += ch.charge
         ch.charge = 0
-    for fol in char_followers(g, ch):
+    for fol in ch.followers:
         if not has_flag(fol, AffFlag.GROUP):
             continue
         if fol.combine != ch.combine:
@@ -728,14 +728,14 @@ def combine_attacks(g: GameWorld, ch: Character, vict: Character) -> None:
             set_flag(vict, AffFlag.SHOCKED, True)
     hurt(g, 0, 0, ch, vict, None, totki, 1)
     if same:
-        for foll in char_followers(g, ch):
+        for foll in ch.followers:
             send_to_char(g, foll, "@YS@yy@Yn@ye@Yr@yg@Yi@ys@Yt@yi@Yc @yB@Yo@yn@Yu@ys@Y!@n\r\n")
         send_to_char(g, ch, "@YS@yy@Yn@ye@Yr@yg@Yi@ys@Yt@yi@Yc @yB@Yo@yn@Yu@ys@Y!@n\r\n")
 
 
 def check_ruby(g: GameWorld, ch: Character) -> bool:
     ruby = None
-    for obj in char_inventory(g, ch):
+    for obj in ch.inventory:
         if ruby is None and obj_get_vnum(g, obj) == obj_vnum(6600) and has_flag(obj, ExtraFlag.HOT):
             ruby = obj
 
@@ -1232,7 +1232,7 @@ def _armor_calc(ch: Character, dmg: int, type_: int) -> int:
     bonus = 0.0
 
     for i in range(NUM_WEARS):
-        obj = ch.equipment[i]
+        obj = ch.worn[i]
         if obj is not None:
             found = _MATERIAL_ARMOR.get(obj.value[VAL_ALL_MATERIAL])
             if found is not None:
@@ -1412,7 +1412,7 @@ def _eq_damage_aftermath(g: GameWorld, vict: Character) -> None:
 
 
 def _damage_eq(g: GameWorld, vict: Character, location: int) -> None:
-    eq = vict.equipment[location]
+    eq = vict.worn[location]
     if eq is not None and rand_number(g, 1, 20) >= 19 and not has_flag(vict, AffFlag.SANCTUARY):
         if has_flag(eq, ExtraFlag.UNBREAKABLE):
             return
@@ -2096,7 +2096,7 @@ def homing_update(g: GameWorld) -> None:
                 if k.in_room != vict.in_room:
                     act(g, "@wThe $p@w pursues after you!@n", True, vict, k, None, act_target(act_to.actor))
                     act(g, "@wThe $p@W pursues after @C$n@w!@n", True, vict, k, None, act_target(act_to.room))
-                    obj_from_room(g, k)
+                    k.leave()
                     obj_to_room(g, k, vict.in_room)
                     continue
                 act(
@@ -2583,7 +2583,7 @@ def handle_defense(g: GameWorld, vict: Character) -> tuple[int, int, int]:
         if vict.bonuses[BONUS_PUSHOVER]:
             blk = int(blk - char_get_skill(vict, Skill.BLOCK) * 0.20)
 
-        if vict.equipment[WEAR_WIELD1] is None and vict.equipment[WEAR_WIELD2] is None:
+        if vict.worn[WEAR_WIELD1] is None and vict.worn[WEAR_WIELD2] is None:
             blk += 4
 
         if blk > 110:
@@ -3284,7 +3284,7 @@ def hurt(
     if type_ <= 0:
         if ch.race is Race.SAIYAN and has_flag(ch, PlayerFlag.STAIL):
             dmg = int(dmg + dmg * 0.15)
-        if ch.race is Race.NAMEK and not ch.equipment[WEAR_HEAD]:
+        if ch.race is Race.NAMEK and not ch.worn[WEAR_HEAD]:
             dmg = int(dmg + dmg * 0.25)
         if group_bonus(g, ch, 2) == 4:
             dmg = int(dmg + dmg * 0.1)
@@ -3812,9 +3812,9 @@ def hurt(
                 )
                 solo_gain(g, ch, vict)
                 founded = False
-                for rew in char_inventory(g, vict):
+                for rew in vict.inventory:
                     if rew:
-                        obj_from_char(g, rew)
+                        rew.leave()
                         obj_to_room(g, rew, vict.in_room)
                         founded = True
                 if founded:
@@ -3881,10 +3881,10 @@ def hurt(
                         "@R{}@r manages to defeat @R{}@r in the Arena!@n\r\n", char_get_name(ch), char_get_name(vict)
                     ),
                 )
-                char_from_room(g, ch)
+                ch.leave()
                 char_to_room(g, ch, room_vnum(17875))
                 look_at_room(g, ch.in_room, ch, 0)
-                char_from_room(g, vict)
+                vict.leave()
                 char_to_room(g, vict, room_vnum(17875))
                 setCurHealth(vict, 1)
                 look_at_room(g, vict.in_room, vict, 0)
@@ -3928,7 +3928,7 @@ def hurt(
             if ch.fighting:
                 stop_fighting(g, ch)
             vict.position = POS_SITTING
-            char_from_room(g, vict)
+            vict.leave()
             char_to_room(g, vict, sensei_start_room(vict.sensei))
             return
         if vict.grappling and vict.grappling != ch and type_ == 1:
@@ -4108,12 +4108,12 @@ def hurt(
                     incCurKI(g, ch, int(dmg * 0.05), True)
                 send_to_char(g, ch, "@D[@GDamage@W: @R{}@D]@n", add_commas(dmg))
                 send_to_char(g, vict, "@D[@rDamage@W: @R{}@D]@n\r\n", add_commas(dmg))
-                if ch.equipment[WEAR_EYE] and vict and not has_flag(ch, PrefFlag.NODEC):
+                if ch.worn[WEAR_EYE] and vict and not has_flag(ch, PrefFlag.NODEC):
                     if (
                         vict.race is Race.ANDROID
-                        or (has_flag(nn(ch.equipment[WEAR_EYE]), ExtraFlag.BSCOUTER) and getCurPL(g, vict) >= 150000)
-                        or (has_flag(nn(ch.equipment[WEAR_EYE]), ExtraFlag.MSCOUTER) and getCurPL(g, vict) >= 5000000)
-                        or (has_flag(nn(ch.equipment[WEAR_EYE]), ExtraFlag.ASCOUTER) and getCurPL(g, vict) >= 15000000)
+                        or (has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.BSCOUTER) and getCurPL(g, vict) >= 150000)
+                        or (has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.MSCOUTER) and getCurPL(g, vict) >= 5000000)
+                        or (has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.ASCOUTER) and getCurPL(g, vict) >= 15000000)
                     ):
                         send_to_char(g, ch, " @D<@YProcessing@D: @c?????????????@D>@n\r\n")
                     else:
@@ -4124,20 +4124,12 @@ def hurt(
                 if dmg <= 1 and not suppresso and not has_flag(ch, PrefFlag.NODEC):
                     send_to_char(g, ch, "@D[@GDamage@W: @BPitiful...@D]@n")
                     send_to_char(g, vict, "@D[@rDamage@W: @BPitiful...@D]@n\r\n")
-                    if ch.equipment[WEAR_EYE] and vict and not has_flag(ch, PrefFlag.NODEC):
+                    if ch.worn[WEAR_EYE] and vict and not has_flag(ch, PrefFlag.NODEC):
                         if (
                             vict.race is Race.ANDROID
-                            or (
-                                has_flag(nn(ch.equipment[WEAR_EYE]), ExtraFlag.BSCOUTER) and getCurPL(g, vict) >= 150000
-                            )
-                            or (
-                                has_flag(nn(ch.equipment[WEAR_EYE]), ExtraFlag.MSCOUTER)
-                                and getCurPL(g, vict) >= 5000000
-                            )
-                            or (
-                                has_flag(nn(ch.equipment[WEAR_EYE]), ExtraFlag.ASCOUTER)
-                                and getCurPL(g, vict) >= 15000000
-                            )
+                            or (has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.BSCOUTER) and getCurPL(g, vict) >= 150000)
+                            or (has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.MSCOUTER) and getCurPL(g, vict) >= 5000000)
+                            or (has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.ASCOUTER) and getCurPL(g, vict) >= 15000000)
                         ):
                             send_to_char(g, ch, " @D<@YProcessing@D: @c?????????????@D>@n\r\n")
                         else:
@@ -4148,20 +4140,12 @@ def hurt(
                     send_to_char(g, ch, "@D[@GDamage@W: @R{}@D]@n", add_commas(dmg))
                     send_to_char(g, vict, "@D[@rDamage@W: @R{} @c-Suppression-@D]@n\r\n", add_commas(dmg))
                     send_to_char(g, vict, "@D[Suppression@W: @G{}@D]@n\r\n", add_commas(char_get_suppressed(vict)))
-                    if ch.equipment[WEAR_EYE] and vict and not has_flag(ch, PrefFlag.NODEC):
+                    if ch.worn[WEAR_EYE] and vict and not has_flag(ch, PrefFlag.NODEC):
                         if (
                             vict.race is Race.ANDROID
-                            or (
-                                has_flag(nn(ch.equipment[WEAR_EYE]), ExtraFlag.BSCOUTER) and getCurPL(g, vict) >= 150000
-                            )
-                            or (
-                                has_flag(nn(ch.equipment[WEAR_EYE]), ExtraFlag.MSCOUTER)
-                                and getCurPL(g, vict) >= 5000000
-                            )
-                            or (
-                                has_flag(nn(ch.equipment[WEAR_EYE]), ExtraFlag.ASCOUTER)
-                                and getCurPL(g, vict) >= 15000000
-                            )
+                            or (has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.BSCOUTER) and getCurPL(g, vict) >= 150000)
+                            or (has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.MSCOUTER) and getCurPL(g, vict) >= 5000000)
+                            or (has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.ASCOUTER) and getCurPL(g, vict) >= 15000000)
                         ):
                             send_to_char(g, ch, " @D<@YProcessing@D: @c?????????????@D>@n\r\n")
                         else:
@@ -4172,20 +4156,12 @@ def hurt(
                     send_to_char(g, ch, "@D[@GDamage@W: @BPitiful...@D]@n")
                     send_to_char(g, vict, "@D[@rDamage@W: @BPitiful... @c-Suppression-@D]@n\r\n")
                     send_to_char(g, vict, "@D[Suppression@W: @G{}@D]@n\r\n", add_commas(char_get_suppressed(vict)))
-                    if ch.equipment[WEAR_EYE] and vict:
+                    if ch.worn[WEAR_EYE] and vict:
                         if (
                             (vict.race is Race.ANDROID and not has_flag(ch, PrefFlag.NODEC))
-                            or (
-                                has_flag(nn(ch.equipment[WEAR_EYE]), ExtraFlag.BSCOUTER) and getCurPL(g, vict) >= 150000
-                            )
-                            or (
-                                has_flag(nn(ch.equipment[WEAR_EYE]), ExtraFlag.MSCOUTER)
-                                and getCurPL(g, vict) >= 5000000
-                            )
-                            or (
-                                has_flag(nn(ch.equipment[WEAR_EYE]), ExtraFlag.ASCOUTER)
-                                and getCurPL(g, vict) >= 15000000
-                            )
+                            or (has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.BSCOUTER) and getCurPL(g, vict) >= 150000)
+                            or (has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.MSCOUTER) and getCurPL(g, vict) >= 5000000)
+                            or (has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.ASCOUTER) and getCurPL(g, vict) >= 15000000)
                         ):
                             send_to_char(g, ch, " @D<@YProcessing@D: @c?????????????@D>@n\r\n")
                         else:
@@ -6761,7 +6737,7 @@ def _spar_gain(g: GameWorld, ch: Character | None, vict: Character | None, type_
         gravity = room_get_gravity(g, ch.in_room)
         gmult = char_get_level(ch) * (gravity // 5 + 6)
 
-        sh = ch.equipment[WEAR_SH]
+        sh = ch.worn[WEAR_SH]
         if sh is not None and obj_get_vnum(g, sh) == obj_vnum(1127):
             gmult *= 4
 
@@ -6992,8 +6968,8 @@ def handle_disarm(g: GameWorld, ch: Character, vict: Character) -> None:
         handled = True
 
     if roll1 < roll2:
-        wield1 = ch.equipment[WEAR_WIELD1]
-        wield2 = ch.equipment[WEAR_WIELD2]
+        wield1 = ch.worn[WEAR_WIELD1]
+        wield2 = ch.worn[WEAR_WIELD2]
         if wield1 is not None and not handled:
             obj = wield1
             act(
@@ -7025,7 +7001,7 @@ def handle_disarm(g: GameWorld, ch: Character, vict: Character) -> None:
             )
             perform_remove(g, ch, 16)
             if obj_get_vnum(g, obj) != obj_vnum(20098):
-                obj_from_char(g, obj)
+                obj.leave()
                 obj_to_room(g, obj, ch.in_room)
         elif wield1 is not None and handled:
             obj = wield1
@@ -7116,5 +7092,5 @@ def handle_disarm(g: GameWorld, ch: Character, vict: Character) -> None:
             )
             perform_remove(g, ch, 17)
             if obj_get_vnum(g, obj) != obj_vnum(20098):
-                obj_from_char(g, obj)
+                obj.leave()
                 obj_to_room(g, obj, ch.in_room)

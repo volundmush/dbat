@@ -78,11 +78,11 @@ def _obj(g: GameWorld, vnum: int) -> Object:
 
 
 def clear_arena(g: GameWorld, a: Character | None, b: Character | None, c: Character | None = None) -> None:
-    from dbat.entities.relocate import char_from_room, char_to_room
+    from dbat.entities.relocate import char_to_room
 
     for who in _people(g, ARENA):
         if who is not a and who is not b and who is not c:
-            char_from_room(g, who)
+            who.leave()
             char_to_room(g, who, room_vnum(300))
 
 
@@ -90,14 +90,13 @@ def missile(g: GameWorld, att: Character, damtype: int = TYPE_SLASH - TYPE_HIT, 
             flag: ExtraFlag | None = None) -> Object:  # fmt: skip
     """A sword in att's hands for throwing (steel, slashing, three pounds, at full health), made into what is
     asked."""
-    from dbat.entities.relocate import obj_to_char
 
     obj = _obj(g, 301)
     obj.value[VAL_WEAPON_DAMTYPE] = damtype
     obj.value[VAL_ALL_MATERIAL] = material
     if flag is not None:
         set_flag(obj, flag, True)
-    obj_to_char(g, obj, att)
+    att.inventory.add(obj)
     return obj
 
 
@@ -117,15 +116,14 @@ def wield(g: GameWorld, att: Character, damtype: int, pos: int = WEAR_WIELD1, fl
     """att wields a sword made into this damage type in pos, in place of whatever was there."""
     from dbat.entities.character_utils import char_set_skills_base
     from dbat.entities.extract import extract_obj
-    from dbat.entities.relocate import equip_char, unequip_char
 
-    if att.equipment[pos] is not None:
-        extract_obj(g, unequip_char(g, att, pos))
+    if att.worn[pos] is not None:
+        extract_obj(g, att.equipment.unequip(pos))
     obj = _obj(g, 301)
     obj.value[VAL_WEAPON_DAMTYPE] = damtype
     if flag is not None:
         set_flag(obj, flag, True)
-    equip_char(g, att, obj, pos)
+    att.equipment.equip(obj, pos)
     for skill in (Skill.SWORD, Skill.DAGGER, Skill.CLUB, Skill.SPEAR, Skill.GUN, Skill.BRAWL):  # to hit with it
         char_set_skills_base(att, skill, 100)
     return obj
@@ -134,10 +132,9 @@ def wield(g: GameWorld, att: Character, damtype: int, pos: int = WEAR_WIELD1, fl
 def off_hand(g: GameWorld, att: Character, damtype: int) -> None:
     """... in the off hand alone."""
     from dbat.entities.extract import extract_obj
-    from dbat.entities.relocate import unequip_char
 
-    if att.equipment[WEAR_WIELD1] is not None:
-        extract_obj(g, unequip_char(g, att, WEAR_WIELD1))
+    if att.worn[WEAR_WIELD1] is not None:
+        extract_obj(g, att.equipment.unequip(WEAR_WIELD1))
     wield(g, att, damtype, WEAR_WIELD2)
 
 
@@ -194,12 +191,11 @@ def trains(g: GameWorld, att: Character, share: float = 0.3) -> None:
     their power level."""
     from dbat.entities import accessors as a
     from dbat.entities.character_utils import getEffMaxPL
-    from dbat.entities.relocate import obj_to_char
     from dbat.entities.room_utils import room_set_gravity
 
     obj = _obj(g, 70)
     obj.weight = 1
-    obj_to_char(g, obj, att)
+    att.inventory.add(obj)
     a.char_set_class_level(att, 70)
     for set_ in (a.char_set_real_abils_str, a.char_set_real_abils_cha, a.char_set_real_abils_con,
                  a.char_set_real_abils_intel, a.char_set_real_abils_wis, a.char_set_real_abils_dex):  # fmt: skip
@@ -209,10 +205,10 @@ def trains(g: GameWorld, att: Character, share: float = 0.3) -> None:
 
 def with_sensei(g: GameWorld, att: Character, paid: bool = True) -> None:
     """... with their sensei (a commoner's is in the town square), who is paid."""
-    from dbat.entities.relocate import char_from_room, char_to_room
+    from dbat.entities.relocate import char_to_room
 
     att.sensei = Sensei.COMMONER  # (it was an Assassin, now a Commoner like every old d20 class)
-    char_from_room(g, att)
+    att.leave()
     char_to_room(g, att, room_vnum(300))
     att.gold = 8 if paid else 7
     att.practice_points = 1
@@ -313,13 +309,12 @@ def renumber(g: GameWorld, obj: Object, vnum: obj_vnum) -> None:
 
 def carries_as(g: GameWorld, att: Character, vnum: obj_vnum, name: str = "item70 tool") -> Object:
     """... carrying something standing in for gardening gear (or a plant) of this vnum."""
-    from dbat.entities.relocate import obj_to_char
 
     obj = _obj(g, 70)
     renumber(g, obj, vnum)
     obj.name = name
     obj.weight = 1
-    obj_to_char(g, obj, att)
+    att.inventory.add(obj)
     return obj
 
 
@@ -376,20 +371,19 @@ def player_named(g: GameWorld, att: Character, name: str) -> Character | None:
 
 def holding(g: GameWorld, att: Character, name: str, type_: int = -1) -> Object:
     """... holding item70 under another name, of another type."""
-    from dbat.entities.relocate import obj_to_char
 
     obj = _obj(g, 70)
     obj.name = name
     obj.weight = 1
     if type_ >= 0:
         obj.type_flag = type_
-    obj_to_char(g, obj, att)
+    att.inventory.add(obj)
     return obj
 
 
 def at_duel_table(g: GameWorld, att: Character, cards: int) -> Object:
     """... sitting at an official duel table (vnum 604), its own table (600) in the room, with a case of cards."""
-    from dbat.entities.relocate import obj_to_obj, obj_to_room
+    from dbat.entities.relocate import obj_to_room
 
     seat = _obj(g, 70)
     renumber(g, seat, obj_vnum(604))
@@ -407,7 +401,7 @@ def at_duel_table(g: GameWorld, att: Character, cards: int) -> Object:
         card.name = "card"
         card.weight = 0
         set_flag(card, ExtraFlag.ANTI_HIEROPHANT, True)
-        obj_to_obj(g, card, box)
+        box.inventory.add(card)
     return table
 
 
@@ -476,22 +470,21 @@ def described(list_: list[extra_descr_data], keyword: str) -> None:
 
 def scouter_on(g: GameWorld, ch: Character, flag: ExtraFlag | None = None, freq: int = 0) -> Object:
     """... a scouter on ch's eye (item70), flagged as asked and tuned to freq."""
-    from dbat.entities.relocate import equip_char
 
     obj = _obj(g, 70)
     obj.name = "scouter"
     if flag is not None:
         set_flag(obj, flag, True)
     obj.scoutfreq = freq
-    equip_char(g, ch, obj, WEAR_EYE)
+    ch.equipment.equip(obj, WEAR_EYE)
     return obj
 
 
 def away(g: GameWorld, ch: Character, freq: int = -1) -> None:
     """... moved to room 300, by the arena, wearing a scouter on freq unless it's -1."""
-    from dbat.entities.relocate import char_from_room, char_to_room
+    from dbat.entities.relocate import char_to_room
 
-    char_from_room(g, ch)
+    ch.leave()
     char_to_room(g, ch, room_vnum(300))
     if freq >= 0:
         scouter_on(g, ch, None, freq)
@@ -554,13 +547,12 @@ def holding_as(g: GameWorld, att: Character, name: str, vnum: obj_vnum, type_: i
 
 def wearing(g: GameWorld, att: Character, name: str, where: int, type_: int = -1) -> Object:
     """... wearing item70, named so, where asked."""
-    from dbat.entities.relocate import equip_char
 
     obj = _obj(g, 70)
     obj.name = name
     if type_ >= 0:
         obj.type_flag = type_
-    equip_char(g, att, obj, where)
+    att.equipment.equip(obj, where)
     return obj
 
 
@@ -635,22 +627,21 @@ def room_stock(g: GameWorld, vnum: room_vnum) -> None:
 
 
 def moved(g: GameWorld, ch: Character, to: room_vnum) -> None:
-    from dbat.entities.relocate import char_from_room, char_to_room
+    from dbat.entities.relocate import char_to_room
 
     room_stock(g, to)
-    char_from_room(g, ch)
+    ch.leave()
     char_to_room(g, ch, to)
 
 
 def laden(g: GameWorld, att: Character) -> None:
     """... carrying as much weight as can be carried."""
     from dbat.entities.character_utils import getMaxCarryWeight
-    from dbat.entities.relocate import obj_to_char
 
     rock = _obj(g, 70)
     rock.name = "boulder"
     rock.weight = getMaxCarryWeight(g, att) - att.carry_weight
-    obj_to_char(g, rock, att)
+    att.inventory.add(rock)
 
 
 def crowded(g: GameWorld, att: Character) -> None:
@@ -725,17 +716,15 @@ def fresh_affect() -> affected_type:
 
 
 def first_obj_in(g: GameWorld, room: room_vnum) -> Object | None:
-    from dbat.entities.iterate import first_obj
     from dbat.entities.room_utils import room_of
 
     r = room_of(g, room)
-    return first_obj(g, r.contents) if r is not None else None
+    return r.inventory.first() if r is not None else None
 
 
 def first_carried(g: GameWorld, ch: Character) -> Object | None:
-    from dbat.entities.iterate import first_obj
 
-    return first_obj(g, ch.carrying)
+    return ch.inventory.first()
 
 
 def affect_of(obj: Object, i: int) -> obj_affected_type:

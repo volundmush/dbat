@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from dbat.consts import AffFlag, ExtraFlag, WearFlag
+from dbat.entities.components import ContainerInventory, object_leave
 from dbat.entities.entity import Entity
 from dbat.registry import id_list
 from dbat.skills import Skill
@@ -24,7 +25,7 @@ from dbat.value_semantics import assign, reset
 from dbat.vnum import obj_vnum, room_vnum, trig_vnum
 
 if TYPE_CHECKING:
-    from dbat.entities import Character
+    from dbat.entities import Character, Room
     from dbat.structs import extra_descr_data, obj_spellbook_spell, script_data
 
 __all__ = ["Object", "ObjectPrototype", "ObjectTemplate"]
@@ -164,6 +165,26 @@ class Object(ObjectTemplate):
     def uid(self) -> int:
         """The number DG Scripts know it by (its id)."""
         return self.id
+
+    @property
+    def inventory(self) -> ContainerInventory:
+        """What it holds (a container's contents)."""
+        return ContainerInventory(self)
+
+    @property
+    def room(self) -> Room | None:
+        """The room it's in, or its carrier's, wearer's or container's."""
+        if self.in_room is not None:
+            return self.world.rooms.find(self.in_room)
+        holder = self.carried_by or self.worn_by
+        if holder is not None:
+            return holder.room
+        return self.in_obj.room if self.in_obj is not None else None
+
+    def leave(self) -> None:
+        """Out of its carrier, container or room, and then nowhere (obj_from_char(), obj_from_obj(),
+        obj_from_room()); worn, it comes off with its wearer's equipment.unequip()."""
+        object_leave(self)
 
     @property
     def prototype(self) -> ObjectPrototype | None:

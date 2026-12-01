@@ -199,7 +199,7 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
-from dbat.entities.iterate import char_inventory, each_desc, first_obj, obj_contents, obj_list_from, room_contents
+from dbat.entities.iterate import each_desc, first_obj, obj_list_from, room_contents
 from dbat.entities.object_utils import (
     create_money,
     is_better,
@@ -207,15 +207,8 @@ from dbat.entities.object_utils import (
 )
 from dbat.entities.objects import add_unique_id, obj_get_vnum, read_object
 from dbat.entities.relocate import (
-    equip_char,
     invalid_align,
-    obj_from_char,
-    obj_from_obj,
-    obj_from_room,
-    obj_to_char,
-    obj_to_obj,
     obj_to_room,
-    unequip_char,
 )
 from dbat.entities.room_utils import (
     room_contents_slot,
@@ -322,7 +315,7 @@ def check_insidebag(g: GameWorld, cont: Object, mult: float) -> int:
     C++'s int keeps it), and each container inside once more."""
     count = 0
     containers = 0
-    for inside in obj_contents(g, cont):
+    for inside in cont.inventory:
         count += 1
         if inside.type_flag == ITEM_CONTAINER:
             count += check_insidebag(g, inside, mult)
@@ -418,7 +411,7 @@ def auction_set_obj(g: GameWorld, obj: Object | None) -> None:
 def _last_carried(g: GameWorld, ch: Character, pick: Callable[[Object], bool]) -> Object | None:
     """The last of ch's things that pick chooses."""
     found = None
-    for obj in char_inventory(g, ch):
+    for obj in ch.inventory:
         if pick(obj):
             found = obj
     return found
@@ -575,7 +568,7 @@ def _harvest_plant(g: GameWorld, ch: Character, plant: Object) -> None:
                 ),
             )
             return
-        obj_to_char(g, fruit, ch)
+        ch.inventory.add(fruit)
     send_to_char(g, ch, "@YYou harvest @D[@G{:d}@D]@Y @g{}@Y!@n\r\n", reward, nn(fruit).short_description)
 
     if h.kills:
@@ -642,7 +635,7 @@ def _collect_soil(g: GameWorld, ch: Character) -> None:
         return
     _, kind, lo, hi = next(row for row in _SOIL_GRADES if row[0] is None or has_flag(room_of(g, ch.in_room), row[0]))
     soil = nn(read_object(g, _SOIL))
-    obj_to_char(g, soil, ch)
+    ch.inventory.add(soil)
     act(
         g,
         str_format("@yYou sink your shovel into the soft ground and manage to dig up a pile of {}!@n", kind),
@@ -771,8 +764,8 @@ def _dig(t: _tending) -> None:
         return
     t.tell("@GYou calmly dig up @g$p@G.@n", "@g$n@G calmly digs up @g$p@G.@n")
     t.tire()
-    obj_from_room(t.g, t.plant)
-    obj_to_char(t.g, t.plant, t.ch)
+    t.plant.leave()
+    t.ch.inventory.add(t.plant)
     t.plant.value[VAL_SOILQ] = 0
     _worked(t.g, t.ch)
 
@@ -809,7 +802,7 @@ def _plant(t: _tending) -> None:
         "@GYou dig a proper sized hole and plant @g$p@G in it.@n",
         "@g$n@G digs a proper sized hole in a planter and plants @g$p@G in it.@n",
     )
-    obj_from_char(t.g, t.plant)
+    t.plant.leave()
     obj_to_room(t.g, t.plant, t.ch.in_room)
     t.tire()
     t.plant.value[VAL_MAXMATURE] = 6
@@ -839,8 +832,8 @@ def _pick(t: _tending) -> None:
         "@GYou grab a hold of @g$p@G and carefully pick it out of the soil.@n",
         "@g$n@G grabs a hold of @g$p@G and carefully picks it out of the soil.@n",
     )
-    obj_from_room(t.g, t.plant)
-    obj_to_char(t.g, t.plant, t.ch)
+    t.plant.leave()
+    t.ch.inventory.add(t.plant)
     t.tire()
     _worked(t.g, t.ch)
 
@@ -911,7 +904,7 @@ def _has_housekey(g: GameWorld, ch: Character, house: Object) -> bool:
     # quirk: a copied house is no one's
     if has_flag(house, ExtraFlag.DUPLICATE):
         return False
-    return any(obj_get_vnum(g, key) == _house_key(g, house) for key in char_inventory(g, ch))
+    return any(obj_get_vnum(g, key) == _house_key(g, house) for key in ch.inventory)
 
 
 # What houses sell for, by their vnums; each has four rooms, from its key's vnum
@@ -959,7 +952,7 @@ def _sell_house(g: GameWorld, ch: Character, house: Object) -> None:
             room = room_vnum(raw)
             while contents := room_contents_slot(g, room):
                 extract_obj(g, nn(first_obj(g, contents)))
-    for held in char_inventory(g, ch):
+    for held in ch.inventory:
         if obj_get_vnum(g, held) == key:
             extract_obj(g, held)
     obj_to_room(g, create_money(g, money), ch.in_room)
@@ -1052,7 +1045,7 @@ def _deploy_house(g: GameWorld, ch: Character, capsule: Object) -> None:
         door.value[(0)] = raw + 1 if room != room_vnum(18800) else 18802
         door.value[(2)] = raw
         obj_to_room(g, door, room)
-        obj_to_char(g, read_object(g, obj_vnum(raw)), ch)  # its key; quirk: the object numbered as its first room
+        ch.inventory.add(read_object(g, obj_vnum(raw)))  # its key; quirk: the object numbered as its first room
         act_triple(
             g,
             act_msgs(
@@ -1130,10 +1123,10 @@ def do_twohand(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
         act(g, "$n stops wielding $s weapon with both hands.", True, ch, None, None, act_target(act_to.room))
         set_flag(ch, PlayerFlag.THANDW, False)
         return
-    if ch.equipment[WEAR_WIELD1] is None:
+    if ch.worn[WEAR_WIELD1] is None:
         send_to_char(g, ch, "You need to wield a sword to use this.\r\n")
         return
-    if ch.equipment[WEAR_WIELD2] is not None:
+    if ch.worn[WEAR_WIELD2] is not None:
         send_to_char(g, ch, "You have something in your offhand already and can't two hand wield your main weapon.\r\n")
         return
     if ch.limb_condition[(0)] <= 0 or ch.limb_condition[(1)] <= 0:
@@ -1206,11 +1199,11 @@ def _auction_return(g: GameWorld, ch: Character) -> None:
     """The thing on auction, back to ch."""
     obj = nn(auction_obj(g))
     send_to_char(g, ch, CAP(str_format("{} flies out the sky and into your hands.\r\n", obj.short_description)))
-    obj_to_char(g, obj, ch)
+    ch.inventory.add(obj)
 
 
 def _start_auction(g: GameWorld, ch: Character, obj: Object, bid: int) -> None:
-    obj_from_char(g, obj)
+    obj.leave()
     auction_set_obj(g, obj)
     auction_set_seller(g, ch)
     auction_set_buyer(g, None)
@@ -1228,7 +1221,7 @@ def _auction_sold(g: GameWorld) -> None:
     seller, buyer, obj = nn(auction_seller(g)), nn(auction_buyer(g)), nn(auction_obj(g))
 
     _auc_send_to_all(g, _auction_message(AUC_SOLD, g.curbid), True)
-    obj_to_char(g, obj, buyer)
+    buyer.inventory.add(obj)
     send_to_char(
         g,
         buyer,
@@ -1542,7 +1535,7 @@ def _place_bid(g: GameWorld, ch: Character, lot: Object, amount: int) -> None:
     mud_log("AUCTION: {} has bid {} on {}", char_get_name(ch), lot.short_description, add_commas(amount))
     for d in each_desc(g):
         tch = d.character
-        if d.connected != CON_PLAYING or tch is None or char_is_npc(tch) or tch.equipment[WEAR_EYE] is None:
+        if d.connected != CON_PLAYING or tch is None or char_is_npc(tch) or tch.worn[WEAR_EYE] is None:
             continue
         if tch is ch:
             send_to_char(
@@ -1566,7 +1559,7 @@ def _place_bid(g: GameWorld, ch: Character, lot: Object, amount: int) -> None:
 def do_bid(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if char_is_npc(ch):
         return
-    if ch.equipment[WEAR_EYE] is None:
+    if ch.worn[WEAR_EYE] is None:
         send_to_char(g, ch, "You need a scouter to make an auction bid.\r\n")
         return
     if has_flag(room_of(g, ch.in_room), RoomFlag.HBTC):
@@ -1693,7 +1686,7 @@ def do_assemble(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
     text = skip_spaces(argument)
     tool: Object | None = None
 
-    for kit in char_inventory(g, ch):
+    for kit in ch.inventory:
         if obj_get_vnum(g, kit) != _TOOLKIT or kit.value[VAL_ALL_HEALTH] <= 0:
             continue
         tool = kit
@@ -1777,7 +1770,7 @@ def do_assemble(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
         return
     add_unique_id(g, made)
     if obj_get_vnum(g, made) != _CAMPFIRE:
-        obj_to_char(g, made, ch)
+        ch.inventory.add(made)
         if ch.race is Race.TRUFFLE:
             _truffle_touch(g, ch, made)
     else:
@@ -1811,7 +1804,7 @@ def _sheath_fits(g: GameWorld, ch: Character, obj: Object, sheath: Object) -> bo
         send_to_char(g, ch, "That is made to only hold weapons.\r\n")
         return False
     count = minus = 0
-    for item in obj_contents(g, sheath):
+    for item in sheath.inventory:
         minus += item.weight
         count += 1
     holds = sheath.weight - minus
@@ -1863,8 +1856,8 @@ def _perform_put(g: GameWorld, ch: Character, obj: Object, cont: Object) -> None
     if not drop_otrigger(g, obj, ch) or not _can_put(g, ch, obj, cont):
         return
 
-    obj_from_char(g, obj)
-    obj_to_obj(g, obj, cont)
+    obj.leave()
+    cont.inventory.add(obj)
     if not has_flag(obj, ExtraFlag.ANTI_HIEROPHANT):
         act(g, "$n puts $p in $P.", True, ch, obj, cont, act_target(act_to.room))
     else:
@@ -1886,7 +1879,7 @@ def _perform_put(g: GameWorld, ch: Character, obj: Object, cont: Object) -> None
         act(g, "You put $p in $P.", False, ch, obj, cont, act_target(act_to.actor))
     # What's put in a portal or a vehicle goes where it leads
     if cont.type_flag in (ITEM_PORTAL, ITEM_VEHICLE):
-        obj_from_obj(g, obj)
+        obj.leave()
         obj_to_room(g, obj, room_vnum(cont.value[VAL_CONTAINER_CAPACITY]))
         if cont.type_flag == ITEM_PORTAL:
             act(g, "What? $U$p disappears from $P in a puff of smoke!", True, ch, obj, cont, act_target(act_to.room))
@@ -1904,7 +1897,7 @@ def _put_some(g: GameWorld, ch: Character, what: str, cont: Object, howmany: int
     if obj is cont and howmany == 1:
         send_to_char(g, ch, "You attempt to fold it into itself, but fail.\r\n")
         return
-    for match in obj_list_from(g, ch.carrying, obj):
+    for match in ch.inventory.starting_at(obj):
         if not howmany:
             break
         if not obj_named_and_visible(g, ch, what, match) or match is cont:
@@ -1916,7 +1909,7 @@ def _put_some(g: GameWorld, ch: Character, what: str, cont: Object, howmany: int
 def _put_all(g: GameWorld, ch: Character, what: str, dotmode: find_dots, cont: Object) -> None:
     """put all <container>, or put all.<object> <container>"""
     found = False
-    for item in char_inventory(g, ch):
+    for item in ch.inventory:
         if item is not cont and char_can_see_obj(g, ch, item) and (dotmode == find_dots.all or isname(what, item.name)):
             found = True
             _perform_put(g, ch, item, cont)
@@ -1982,7 +1975,7 @@ def item_check(g: GameWorld, obj: Object, ch: Character) -> None:
     if invalid_align(ch, obj) or invalid_class(ch, obj):
         return
     if obj.type_flag == ITEM_WEAPON:
-        wielded = ch.equipment[WEAR_WIELD1]
+        wielded = ch.worn[WEAR_WIELD1]
         if wielded is None:
             perform_wear(g, ch, obj, WEAR_WIELD1)
         elif is_better(obj, wielded):
@@ -1992,7 +1985,7 @@ def item_check(g: GameWorld, obj: Object, ch: Character) -> None:
         where = find_eq_pos(g, ch, obj, "")
         if where < 0:  # armor with nowhere to wear it
             return
-        worn = ch.equipment[where]
+        worn = ch.worn[where]
         if worn is None:
             perform_wear(g, ch, obj, where)
         elif is_better(obj, worn):
@@ -2095,8 +2088,8 @@ def _perform_get_from_container(g: GameWorld, ch: Character, obj: Object, cont: 
         return
     if not get_otrigger(g, obj, ch):
         return
-    obj_from_obj(g, obj)
-    obj_to_char(g, obj, ch)
+    obj.leave()
+    ch.inventory.add(obj)
     drawn = has_flag(cont, ExtraFlag.SHEATH)
     act(g, "You draw $p from $P." if drawn else "You get $p from $P.", False, ch, obj, cont, act_target(act_to.actor))
     act(g, "$n draws $p from $P." if drawn else "$n gets $p from $P.", True, ch, obj, cont, act_target(act_to.room))
@@ -2128,7 +2121,7 @@ def _get_from_container(
                 act_target(act_to.actor),
             )
             return
-        for match in obj_list_from(g, cont.contains, obj):
+        for match in cont.inventory.starting_at(obj):
             if not obj_named_and_visible(g, ch, arg, match):
                 continue
             if not howmany:
@@ -2140,7 +2133,7 @@ def _get_from_container(
         send_to_char(g, ch, "Get all of what?\r\n")
         return
     found = False
-    for item in obj_contents(g, cont):
+    for item in cont.inventory:
         if char_can_see_obj(g, ch, item) and (dotmode == find_dots.all or isname(arg, item.name)):
             found = True
             _perform_get_from_container(g, ch, item, cont, mode)
@@ -2236,7 +2229,7 @@ def _get_from_all(g: GameWorld, ch: Character, what: str, from_: str, dotmode: f
             found = True
             act(g, "$p is not a container.", False, ch, cont, None, act_target(act_to.actor))
 
-    for thing in char_inventory(g, ch):
+    for thing in ch.inventory:
         from_each(thing, FindFlag.OBJ_INV)
     for item in room_contents(g, ch.in_room):
         from_each(item, FindFlag.OBJ_ROOM)
@@ -2261,8 +2254,8 @@ def perform_get_from_room(g: GameWorld, ch: Character, obj: Object) -> bool:
         return False
     if not _can_take_obj(g, ch, obj) or not get_otrigger(g, obj, ch):
         return False
-    obj_from_room(g, obj)
-    obj_to_char(g, obj, ch)
+    obj.leave()
+    ch.inventory.add(obj)
     _tell_both(g, ch, obj, "You get $p.", "$n gets $p.")
     _scorch(g, ch, ch, obj, 1)
     _taken(g, ch, obj)
@@ -2386,7 +2379,7 @@ def _can_drop_dragon_ball(g: GameWorld, ch: Character, obj: Object, mode: int, s
         return False
     if mode == SCMD_DROP and has_flag(obj, ExtraFlag.NORENT):
         act(g, "You drop $p but it gets lost on the ground!", False, ch, obj, None, act_target(act_to.actor))
-        obj_from_char(g, obj)
+        obj.leave()
         extract_obj(g, obj)
         return False
     if has_flag(room_of(g, here), RoomFlag.NOINSTANT):
@@ -2421,7 +2414,7 @@ def _perform_drop(g: GameWorld, ch: Character, obj: Object, mode: int, sname: st
 
     act(g, str_format("You {} $p.", sname), False, ch, obj, None, act_target(act_to.actor))
     act(g, str_format("$n {}s $p.", sname), True, ch, obj, None, act_target(act_to.room))
-    obj_from_char(g, obj)
+    obj.leave()
 
     if mode == SCMD_DONATE:
         obj_to_room(g, obj, rdr)
@@ -2526,7 +2519,7 @@ def do_drop(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
                 "The save room you are in can not hold anymore items! (150 max, count of items in containers is halved)\r\n",
             )
             return
-        for match in obj_list_from(g, ch.carrying, obj):
+        for match in ch.inventory.starting_at(obj):
             if not obj_named_and_visible(g, ch, arg, match):
                 continue
             _perform_drop(g, ch, match, mode, sname, rdr)
@@ -2561,7 +2554,7 @@ def do_drop(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
         if not ch.carrying:
             send_to_char(g, ch, "You don't seem to be carrying anything.\r\n")
             return
-        for thing in char_inventory(g, ch):
+        for thing in ch.inventory:
             drop_or_note(thing)
         if full:
             send_to_char(g, ch, _SAVE_ROOM_FULL)
@@ -2576,7 +2569,7 @@ def do_drop(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
         if obj is None:
             send_to_char(g, ch, "You don't seem to have any {}s.\r\n", arg)
             return
-        for match in obj_list_from(g, ch.carrying, obj):
+        for match in ch.inventory.starting_at(obj):
             if obj_named_and_visible(g, ch, arg, match):
                 drop_or_note(match)
         if full:
@@ -2626,7 +2619,7 @@ def _cant_take(g: GameWorld, ch: Character, vict: Character, obj: Object, why: s
         obj,
         vict,
     )
-    obj_from_char(g, obj)
+    obj.leave()
     obj_to_room(g, obj, ch.in_room)
 
 
@@ -2663,8 +2656,8 @@ def _perform_give(g: GameWorld, ch: Character, vict: Character, obj: Object) -> 
             vict,
         )
         return
-    obj_from_char(g, obj)
-    obj_to_char(g, obj, vict)
+    obj.leave()
+    vict.inventory.add(obj)
     act_triple(g, act_msgs("You give $p to $N.", "$n gives you $p.", "$n gives $p to $N.", True), ch, obj, vict)
     # quirk: the one burned isn't the one hurt, who is the giver
     _scorch(g, vict, ch, obj, 1)
@@ -2738,7 +2731,7 @@ def _give_counted(g: GameWorld, ch: Character, amount: int, rest: str) -> None:
     if obj is None:
         send_to_char(g, ch, "You don't seem to have any {}s.\r\n", arg)
         return
-    for match in obj_list_from(g, ch.carrying, obj):
+    for match in ch.inventory.starting_at(obj):
         if not obj_named_and_visible(g, ch, arg, match):
             continue
         if not amount:
@@ -2782,7 +2775,7 @@ def do_give(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
     if not ch.carrying:
         send_to_char(g, ch, "You don't seem to be holding anything.\r\n")
         return
-    for item in char_inventory(g, ch):
+    for item in ch.inventory:
         if char_can_see_obj(g, ch, item) and (dotmode == find_dots.all or isname(arg, item.name)):
             _give_and_log(g, ch, vict, item)
 
@@ -2794,13 +2787,13 @@ def weight_change_object(g: GameWorld, obj: Object, weight: int) -> None:
     if obj.in_room is not None:
         obj.weight = obj.weight + weight
     elif carrier is not None:
-        obj_from_char(g, obj)
+        obj.leave()
         obj.weight = obj.weight + weight
-        obj_to_char(g, obj, carrier)
+        carrier.inventory.add(obj)
     elif holder is not None:
-        obj_from_obj(g, obj)
+        obj.leave()
         obj.weight = obj.weight + weight
-        obj_to_obj(g, obj, holder)
+        holder.inventory.add(obj)
     else:
         mud_log("SYSERR: Unknown attempt to subtract weight from an object.")
 
@@ -2865,7 +2858,7 @@ def _drinkable(g: GameWorld, ch: Character, temp: Object, on_ground: bool) -> bo
                 temp,
                 None,
             )
-            obj_from_char(g, temp)
+            temp.leave()
             extract_obj(g, temp)
             restoreKI(ch, True)
             gain_condition(g, ch, THIRST, 8)
@@ -3393,7 +3386,7 @@ def _hands(ch: Character) -> int:
     """How many hands ch's weapons take."""
     x = 0
     for pos in (WEAR_WIELD1, WEAR_WIELD2):
-        held = ch.equipment[pos]
+        held = ch.worn[pos]
         if held is not None:
             x += 2 if _two_handed(ch, held) else 1
     return x
@@ -3430,7 +3423,7 @@ def _unworn_why(g: GameWorld, ch: Character, obj: Object) -> bool:
 def _wear_all(g: GameWorld, ch: Character) -> None:
     """wear all"""
     items_worn = 0
-    for thing in char_inventory(g, ch):
+    for thing in ch.inventory:
         if not char_can_see_obj(g, ch, thing):
             continue
         where = find_eq_pos(g, ch, thing, "")
@@ -3461,7 +3454,7 @@ def _wear_all_of(g: GameWorld, ch: Character, what: str) -> None:
     if char_get_level(ch) < obj.level:
         send_to_char(g, ch, "You are not experienced enough to use that.\r\n")
         return
-    for match in obj_list_from(g, ch.carrying, obj):
+    for match in ch.inventory.starting_at(obj):
         if not obj_named_and_visible(g, ch, what, match):
             continue
         where = find_eq_pos(g, ch, match, "")
@@ -3482,7 +3475,7 @@ def perform_wear(g: GameWorld, ch: Character, obj: Object, where: int) -> None:
         send_to_char(g, ch, "Seems like your body type doesn't really allow that.\r\n")
         return
     # for neck, finger, and wrist, try pos 2 if pos 1 is already full
-    if where in (WEAR_FINGER_R, WEAR_NECK_1, WEAR_WRIST_R, WEAR_EAR_R, WEAR_WIELD1) and ch.equipment[where] is not None:
+    if where in (WEAR_FINGER_R, WEAR_NECK_1, WEAR_WRIST_R, WEAR_EAR_R, WEAR_WIELD1) and ch.worn[where] is not None:
         where += 1
 
     # checks for 2H sanity
@@ -3493,7 +3486,7 @@ def perform_wear(g: GameWorld, ch: Character, obj: Object, where: int) -> None:
     ):
         send_to_char(g, ch, "Seems like you might not have enough free hands.\r\n")
         return
-    if ch.equipment[where] is not None:
+    if ch.worn[where] is not None:
         send_to_char(g, ch, "{}", _ALREADY_WEARING[where])
         return
     # See if a trigger disallows it
@@ -3503,8 +3496,8 @@ def perform_wear(g: GameWorld, ch: Character, obj: Object, where: int) -> None:
         send_to_char(g, ch, "You are not experienced enough to hold that.\r\n")
         return
     _wear_message(g, ch, obj, where)
-    obj_from_char(g, obj)
-    equip_char(g, ch, obj, where)
+    obj.leave()
+    ch.equipment.equip(obj, where)
 
 
 @ported("do_wear")
@@ -3628,7 +3621,7 @@ def do_grab(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
 def perform_remove(g: GameWorld, ch: Character, pos: int) -> None:
     """ch takes off what they wear at pos, if they can."""
     previous = getCurPL(g, ch)
-    obj = ch.equipment[pos]
+    obj = ch.worn[pos]
 
     if obj is None:
         mud_log("SYSERR: perform_remove: bad pos {:d} passed.", pos)
@@ -3643,7 +3636,7 @@ def perform_remove(g: GameWorld, ch: Character, pos: int) -> None:
         return
     if pos == WEAR_WIELD1 and has_flag(ch, PlayerFlag.THANDW):
         set_flag(ch, PlayerFlag.THANDW, False)
-    obj_to_char(g, unequip_char(g, ch, pos), ch)
+    ch.inventory.add(ch.equipment.unequip(pos))
     _tell_both(g, ch, obj, "You stop using $p.", "$n stops using $p.")
     if previous > getCurPL(g, ch):
         act(
@@ -3668,7 +3661,7 @@ def do_remove(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
         send_to_char(g, ch, "Remove what?\r\n")
         return
     # A board's message, by its number, first
-    board = next((o for o in char_inventory(g, ch) if o.type_flag == ITEM_BOARD), None)
+    board = next((o for o in ch.inventory if o.type_flag == ITEM_BOARD), None)
     if board is None:
         board = next((o for o in room_contents(g, ch.in_room) if o.type_flag == ITEM_BOARD), None)
     if board is not None and is_digit(arg[0]):
@@ -3684,7 +3677,7 @@ def do_remove(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
     if dotmode in (find_dots.all, find_dots.alldot):
         found = False
         for i in range(NUM_WEARS):
-            worn = ch.equipment[i]
+            worn = ch.worn[i]
             if worn is not None and (
                 dotmode == find_dots.all or (char_can_see_obj(g, ch, worn) and isname(arg, worn.name))
             ):

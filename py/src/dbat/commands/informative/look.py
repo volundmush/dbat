@@ -316,8 +316,7 @@ def _do_auto_exits(g: GameWorld, target_room: room_vnum | None, ch: Character, e
 
     # Is the character using a working light source?
     has_light = any(
-        eq is not None and eq.type_flag == c.ITEM_LIGHT and eq.value[c.VAL_LIGHT_HOURS]
-        for eq in ch.equipment[: c.NUM_WEARS]
+        eq is not None and eq.type_flag == c.ITEM_LIGHT and eq.value[c.VAL_LIGHT_HOURS] for eq in ch.worn[: c.NUM_WEARS]
     ) or has_flag(ch, PlayerFlag.AURALIGHT)
     sees_all = has_flag(ch, c.AdminFlag.SEESECRET) or ch.admlevel > 4  # Immortals see everything
 
@@ -628,9 +627,7 @@ def look_at_room(g: GameWorld, target_room: room_vnum | None, ch: Character, ign
 
 def _look_in_direction(g: GameWorld, ch: Character, dir_: int) -> None:
     from dbat.entities.character_utils import char_get_exit
-    from dbat.entities.iterate import char_inventory
     from dbat.entities.objects import obj_get_vnum, read_object
-    from dbat.entities.relocate import obj_to_char
     from dbat.vnum import obj_vnum
 
     exit_ = char_get_exit(g, ch, dir_)
@@ -639,9 +636,9 @@ def _look_in_direction(g: GameWorld, ch: Character, dir_: int) -> None:
         return
     if exit_.general_description:
         send_to_char(g, ch, "{}", exit_.general_description)
-    elif next((o for o in char_inventory(g, ch) if obj_get_vnum(g, o) == obj_vnum(17)), None) is None:
+    elif next((o for o in ch.inventory if obj_get_vnum(g, o) == obj_vnum(17)), None) is None:
         send_to_char(g, ch, "You were unable to discern anything about that direction. Try looking again...\r\n")
-        obj_to_char(g, read_object(g, obj_vnum(17)), ch)
+        ch.inventory.add(read_object(g, obj_vnum(17)))
     kw = _exit_keyword(exit_)
     if ExitFlag.ISDOOR in exit_.exit_info and kw:
         if ExitFlag.SECRET not in exit_.exit_info and ExitFlag.CLOSED in exit_.exit_info:
@@ -844,13 +841,13 @@ def _tell_of_thing(g: GameWorld, ch: Character, thing: Object) -> None:
 def _read_board(g: GameWorld, ch: Character, arg: str) -> None:
     """Reading: the board ch carries or sees, its message number, or else what's named looked at."""
     from dbat.consts import ITEM_BOARD
-    from dbat.entities.iterate import char_inventory, room_contents
+    from dbat.entities.iterate import room_contents
     from dbat.systems.search import isname
     from dbat.util.args import take_arg
     from dbat.util.ctype import is_digit
     from dbat.util.stringutils import parse_int
 
-    obj = next((o for o in char_inventory(g, ch) if o.type_flag == ITEM_BOARD), None)
+    obj = next((o for o in ch.inventory if o.type_flag == ITEM_BOARD), None)
     if obj is None:
         obj = next((o for o in room_contents(g, ch.in_room) if o.type_flag == ITEM_BOARD), None)
     if obj is None:
@@ -875,7 +872,7 @@ def _look_at_target(g: GameWorld, ch: Character, arg: str, cmread: bool) -> None
     from dbat import consts as c
     from dbat.commands.informative.show import look_at_char, show_obj_modifiers, show_obj_to_char
     from dbat.entities.character_utils import char_can_see_obj
-    from dbat.entities.iterate import char_inventory, room_contents
+    from dbat.entities.iterate import room_contents
     from dbat.entities.room_utils import room_of
     from dbat.net.messages import act_msgs, act_triple
     from dbat.systems.search import generic_find, get_number, isname, search_target
@@ -920,7 +917,7 @@ def _look_at_target(g: GameWorld, ch: Character, arg: str, cmread: bool) -> None
     found = False
     j = 0
     while j < c.NUM_WEARS and not found:
-        eq = ch.equipment[j]
+        eq = ch.worn[j]
         j += 1
         if eq is None or not char_can_see_obj(g, ch, eq):
             continue
@@ -934,7 +931,7 @@ def _look_at_target(g: GameWorld, ch: Character, arg: str, cmread: bool) -> None
         if isname(arg, eq.name):
             _tell_of_item(g, ch, eq, False)
         found = True
-    for item in char_inventory(g, ch):
+    for item in ch.inventory:
         if found:
             break
         if not char_can_see_obj(g, ch, item):

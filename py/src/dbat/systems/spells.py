@@ -85,7 +85,7 @@ lazy from dbat.entities.character_utils import (
 )
 lazy from dbat.entities.iterate import each_obj
 lazy from dbat.entities.objects import add_unique_id, read_object
-lazy from dbat.entities.relocate import char_from_room, char_to_room, obj_to_room
+lazy from dbat.entities.relocate import char_to_room, obj_to_room
 lazy from dbat.entities.room_utils import room_get_name
 lazy from dbat.net.messages import act, act_target
 lazy from dbat.olc.genolc import can_edit_zone
@@ -195,7 +195,7 @@ def spell_recall(
     if victim is None or char_is_npc(victim):
         return
     act(g, "$n disappears.", True, victim, None, None, act_target(act_to.room))
-    char_from_room(g, victim)
+    victim.leave()
     char_to_room(g, victim, g.r_mortal_start_room)
     act(g, "$n appears in the middle of the room.", True, victim, None, None, act_target(act_to.room))
     _arrive(g, victim)
@@ -213,7 +213,7 @@ def spell_teleport(
         if not has_flag(room_of(g, to_room), RoomFlag.HOUSE):
             break
     act(g, "$n slowly fades out of existence and is gone.", False, victim, None, None, act_target(act_to.room))
-    char_from_room(g, victim)
+    victim.leave()
     char_to_room(g, victim, to_room)
     act(g, "$n slowly fades into existence.", False, victim, None, None, act_target(act_to.room))
     _arrive(g, victim)
@@ -261,7 +261,7 @@ def spell_summon(
         return
 
     act(g, "$n disappears suddenly.", True, victim, None, None, act_target(act_to.room))
-    char_from_room(g, victim)
+    victim.leave()
     char_to_room(g, victim, ch.in_room)
     act(g, "$n arrives suddenly.", True, victim, None, None, act_target(act_to.room))
     act(g, "$n has summoned you!", False, ch, None, victim, act_target(act_to.vict))

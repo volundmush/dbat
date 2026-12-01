@@ -81,7 +81,7 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.extract import extract_obj
 from dbat.entities.flags import has_flag
-from dbat.entities.iterate import char_inventory, each_desc
+from dbat.entities.iterate import each_desc
 from dbat.entities.objects import obj_get_vnum, obj_proto_of
 from dbat.entities.room_utils import room_contents_slot, room_of
 from dbat.net.messages import act, act_target
@@ -270,7 +270,7 @@ def do_oasis_redit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd:
         return
 
     # A mortal remodels with a droid, which is used up
-    droid = next((o for o in char_inventory(g, ch) if obj_get_vnum(g, o) == REMODEL_DROID), None)
+    droid = next((o for o in ch.inventory if obj_get_vnum(g, o) == REMODEL_DROID), None)
     if not builder:
         if droid is None:
             send_to_char(g, ch, "You do not have a R.A.D. Remodeling Assistance Droid.\r\n")

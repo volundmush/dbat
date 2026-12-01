@@ -98,9 +98,8 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.extract import extract_obj
 from dbat.entities.flags import has_flag, set_flag, toggle_flag
-from dbat.entities.iterate import char_inventory
 from dbat.entities.objects import add_unique_id, obj_get_vnum, read_object
-from dbat.entities.relocate import obj_from_char, obj_to_char, obj_to_room
+from dbat.entities.relocate import obj_to_room
 from dbat.entities.room_utils import room_of
 from dbat.name_table import type_name
 from dbat.net.messages import act, act_msgs, act_target, act_triple
@@ -249,7 +248,7 @@ def _make(c: _creation) -> Callable[[GameWorld, Character, _form_request], None]
         if c.on_floor:
             obj_to_room(g, obj, ch.in_room)
         else:
-            obj_to_char(g, obj, ch)
+            ch.inventory.add(obj)
         if c.no_rent:
             set_flag(obj, ExtraFlag.NORENT, True)
             set_flag(obj, ExtraFlag.NOSELL, True)
@@ -311,7 +310,7 @@ def _weapon(g: GameWorld, ch: Character, req: _form_request) -> None:
         return
 
     obj = _conjure(g, obj_vnum(kind[grade]))
-    obj_to_char(g, obj, ch)
+    ch.inventory.add(obj)
     obj.size = get_size(ch)
     _created(g, ch, obj, cost)
 
@@ -339,7 +338,7 @@ def _clothesbeam(g: GameWorld, ch: Character, req: _form_request) -> None:
     for vnum in (92, 91, 1528, 1528, 1532):  # gi, pants, two wristbands, boots
         obj = _conjure(g, obj_vnum(vnum))
         _boost_obj(g, obj, ch)
-        obj_to_char(g, obj, vict)
+        vict.inventory.add(obj)
         obj.size = get_size(vict)
     do_wear(g, vict, "all", 0, 0)
     _created(g, ch, nn(obj), cost)
@@ -385,7 +384,7 @@ def _senzu(g: GameWorld, ch: Character, req: _form_request) -> None:
         return
 
     obj = _conjure(g, obj_vnum(1))
-    obj_to_char(g, obj, ch)
+    ch.inventory.add(obj)
     _created(g, ch, obj, cost)
     decCurHealth(g, ch, cost2, 0)
     decCurSTPercent(g, ch, 1, 1)
@@ -533,7 +532,7 @@ def do_srepair(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     for i in range(NUM_WEARS):
         if char_is_npc(ch):
             break
-        obj = ch.equipment[i]
+        obj = ch.worn[i]
         if obj is None or obj.value[VAL_ALL_HEALTH] >= 100:
             continue
         obj.value[VAL_ALL_HEALTH] = min(obj.value[VAL_ALL_HEALTH] + 20, 100)
@@ -597,7 +596,7 @@ def _augment(g: GameWorld, ch: Character, what: str) -> None:
     if u is None:
         send_to_char(g, ch, "What do you want to augment? Powerlevel, ki, or stamina?\r\n")
         return
-    obj_from_char(g, kit)
+    kit.leave()
     extract_obj(g, kit)
     act(
         g,
@@ -914,8 +913,8 @@ def do_plant(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
                 vict,
                 act_target(act_to.actor),
             )
-        obj_from_char(g, obj)
-        obj_to_char(g, obj, vict)
+        obj.leave()
+        vict.inventory.add(obj)
     ch.wait = PULSE_2SEC
 
 
@@ -942,7 +941,7 @@ def _usable_kit(g: GameWorld, ch: Character, vnum: obj_vnum) -> Object | None:
     return next(
         (
             obj
-            for obj in char_inventory(g, ch)
+            for obj in ch.inventory
             if obj_get_vnum(g, obj) == vnum
             and not has_flag(obj, ExtraFlag.BROKEN)
             and not has_flag(obj, ExtraFlag.FORGED)
@@ -1024,7 +1023,7 @@ def do_forgery(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
             None,
             act_target(act_to.room),
         )
-        obj_from_char(g, kit)
+        kit.leave()
         extract_obj(g, kit)
         ch.wait = PULSE_2SEC
         return
@@ -1034,8 +1033,8 @@ def do_forgery(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     set_flag(fake, ExtraFlag.FORGED, True)
     # lighter than the real thing; weighed before it's carried, so the carrier counts what it really weighs
     fake.weight = rand_number(g, fake.weight // 2, fake.weight)
-    obj_to_char(g, fake, ch)
-    obj_from_char(g, kit)
+    ch.inventory.add(fake)
+    kit.leave()
     extract_obj(g, kit)
     send_to_char(g, ch, "You make an excellent forgery of {}@n!\r\n", original.short_description)
     act(g, "@c$n@w makes a perfect forgery of $p.@n", True, ch, original, None, act_target(act_to.room))
@@ -1158,7 +1157,7 @@ def do_disguise(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
         return
     if not know_skill(g, ch, Skill.DISGUISE):
         return
-    if ch.equipment[WEAR_HEAD] is None:
+    if ch.worn[WEAR_HEAD] is None:
         send_to_char(g, ch, "You can't disguise your identity without anything on your head.\r\n")
         return
     if getCurST(g, ch) < getCurST(g, ch) // 50:  # quirk: never so, as it's measured against itself

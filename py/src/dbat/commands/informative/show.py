@@ -121,7 +121,7 @@ from dbat.entities.character_utils import (
     send_to_char,
 )
 from dbat.entities.flags import has_flag
-from dbat.entities.iterate import char_inventory, char_list, char_list_from, obj_contents, obj_list, obj_list_from
+from dbat.entities.iterate import char_list, char_list_from, obj_list, obj_list_from
 from dbat.entities.object_utils import obj_get_sbinfo, obj_is_corpse
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import obj_get_posted_to
@@ -1015,7 +1015,7 @@ def look_at_char(g: GameWorld, i: Character, ch: Character) -> None:
     found = False
     j = 0
     while not found and j < NUM_WEARS:
-        eq = i.equipment[j]
+        eq = i.worn[j]
         if eq is not None and char_can_see_obj(g, ch, eq):
             found = True
         j += 1
@@ -1026,13 +1026,13 @@ def look_at_char(g: GameWorld, i: Character, ch: Character) -> None:
         else:
             act(g, "The disguised person is using:", False, i, None, ch, act_target(act_to.vict))
         for j in range(NUM_WEARS):
-            eq = i.equipment[j]
+            eq = i.worn[j]
             if eq is not None and char_can_see_obj(g, ch, eq) and (j != WEAR_WIELD1 and j != WEAR_WIELD2):
                 send_to_char(g, ch, "{}", wear_where[j])
                 show_obj_to_char(g, eq, ch, SHOW_OBJ_SHORT)
                 if has_flag(eq, ExtraFlag.SHEATH):
                     sheath = eq
-                    for thing in obj_contents(g, sheath):
+                    for thing in sheath.inventory:
                         if thing:
                             send_to_char(g, ch, "@D  ---- @YSheathed@D ----@c> @n")
                             show_obj_to_char(g, thing, ch, SHOW_OBJ_SHORT)
@@ -1041,7 +1041,7 @@ def look_at_char(g: GameWorld, i: Character, ch: Character) -> None:
                 show_obj_to_char(g, eq, ch, SHOW_OBJ_SHORT)
                 if has_flag(eq, ExtraFlag.SHEATH):
                     sheath = eq
-                    for item in obj_contents(g, sheath):
+                    for item in sheath.inventory:
                         if item:
                             send_to_char(g, ch, "@D  ---- @YSheathed@D ----@c> @n")
                             show_obj_to_char(g, item, ch, SHOW_OBJ_SHORT)
@@ -1054,7 +1054,7 @@ def look_at_char(g: GameWorld, i: Character, ch: Character) -> None:
         if char_can_see(g, i, ch):
             act(g, "$n tries to evaluate what you have in your inventory.", True, ch, None, i, act_target(act_to.vict))
         if char_get_skill(ch, Skill.KEEN_SIGHT) > axion_dice(g, 0) and (not char_is_npc(i) or ch.admlevel > 1):
-            for tmp_obj in char_inventory(g, i):
+            for tmp_obj in i.inventory:
                 if char_can_see_obj(g, ch, tmp_obj) and (
                     has_flag(ch, AdminFlag.SEEINV) or (rand_number(g, 0, 20) < char_get_level(ch))
                 ):

@@ -32,7 +32,6 @@ from dbat.entities.accessors import (
 from dbat.entities.character_utils import char_get_name, send_to_imm
 from dbat.entities.flags import set_flag
 from dbat.entities.objects import read_object
-from dbat.entities.relocate import obj_to_char
 from dbat.net.accounts import save_account
 from dbat.net.output import write_to_output
 from dbat.structs import GameWorld, descriptor_data, obj_vnum, pobj_order
@@ -277,7 +276,7 @@ def _custom_quit(g: GameWorld, d: descriptor_data, line: str) -> None:
     write_to_output(g, d, "@wPurchase complete.@n\r\n")
     d.connected = CON_PLAYING
     obj = nn(read_object(g, _CUSTOM_ARMOR if order.weapon == 0 else _CUSTOM_WEAPON))
-    obj_to_char(g, obj, ch)
+    ch.inventory.add(obj)
     if order.weapon == 0 and order.type < len(_CUSTOM_WEAR) and (wear := _CUSTOM_WEAR[order.type]) is not None:
         set_flag(obj, wear, True)
     obj.name = order.name

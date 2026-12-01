@@ -138,18 +138,15 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.extract import extract_char
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import char_followers, char_inventory, room_contents, room_people
+from dbat.entities.iterate import room_contents, room_people
 from dbat.entities.object_utils import (
     obj_container_flags,
 )
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import (
-    char_from_room,
     char_to_room,
     find_vehicle_by_vnum,
-    obj_from_room,
     obj_set_container_flags,
-    obj_to_char,
     obj_to_room,
 )
 from dbat.entities.room_utils import (
@@ -255,11 +252,11 @@ def _feels_moved(g: GameWorld, body: Character) -> bool:
 
 def _bring(g: GameWorld, ch: Character, held: Character) -> None:
     """ch, arrived, brings along someone held so, with their seat if they're on one."""
-    char_from_room(g, held)
+    held.leave()
     char_to_room(g, held, ch.in_room)
     seat = held.sits
     if seat is not None:
-        obj_from_room(g, seat)
+        seat.leave()
         obj_to_room(g, seat, ch.in_room)
 
 
@@ -268,14 +265,14 @@ def handle_teleport(g: GameWorld, ch: Character, tar: Character | None, location
     if location == room_vnum(0) and tar is None:
         mud_log("ERROR: handle_teleport called without a destination.")
         return
-    char_from_room(g, ch)
+    ch.leave()
     char_to_room(g, ch, location if location != room_vnum(0) else nn(tar).in_room)
 
     act(g, "@w$n@w appears in an instant out of nowhere!@n", True, ch, None, None, act_target(act_to.room))
 
     # Players held come along; mobs are let go of
     def follows(held: Character, how: str) -> None:
-        char_from_room(g, held)
+        held.leave()
         char_to_room(g, held, ch.in_room)
         act(g, how, True, held, None, ch, act_target(act_to.notvict))
 
@@ -550,10 +547,10 @@ def do_land(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
         "You descend through the upper atmosphere, and coming down through the clouds you land quickly on the ground below.\r\n",
     )
     # Where it will be, as sensed from there, told to those it leaves
-    char_from_room(g, ch)
+    ch.leave()
     char_to_room(g, ch, landing)
     where = sense_location(g, ch)
-    char_from_room(g, ch)
+    ch.leave()
     char_to_room(g, ch, was_in)
     act(
         g,
@@ -564,7 +561,7 @@ def do_land(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
         None,
         act_target(act_to.room),
     )
-    char_from_room(g, ch)
+    ch.leave()
     char_to_room(g, ch, landing)
     zone = find_zone_by_thing(g, ch.in_room)
     if zone is not None:
@@ -606,7 +603,7 @@ def _has_flight(g: GameWorld, ch: Character) -> bool:
         _handle_fall(g, ch)
         return False
     # non-wearable flying items in inventory will do it
-    return any(has_flag(obj, AffFlag.FLYING) and find_eq_pos(g, ch, obj, "") < 0 for obj in char_inventory(g, ch))
+    return any(has_flag(obj, AffFlag.FLYING) and find_eq_pos(g, ch, obj, "") < 0 for obj in ch.inventory)
 
 
 def has_o2(ch: Character) -> bool:
@@ -813,7 +810,7 @@ def do_simple_move(g: GameWorld, ch: Character, dir_: int, need_specials_check: 
     if char_get_carrying(g, ch) is not None:
         act(g, "@C$n@w carries @c$N@w with $m.@n", True, ch, None, char_get_carrying(g, ch), act_target(act_to.room))
     set_flag(ch, AffFlag.PURSUIT, True)
-    char_from_room(g, ch)
+    ch.leave()
     char_to_room(g, ch, nn(room_get_dir_option(g, was_in, dir_)).to_room)
     if (
         room_get_zone(g, ch.in_room) is not room_get_zone(g, was_in)
@@ -828,7 +825,7 @@ def do_simple_move(g: GameWorld, ch: Character, dir_: int, need_specials_check: 
     # move them first, then move them back if they aren't allowed to go.
     # see if an entry trigger disallows the move
     if not entry_mtrigger(g, ch) or not enter_wtrigger(g, nn(room_of(g, ch.in_room)), ch, dir_):
-        char_from_room(g, ch)
+        ch.leave()
         char_to_room(g, ch, was_in)
         set_flag(ch, AffFlag.PURSUIT, False)
         return False
@@ -862,7 +859,7 @@ def do_simple_move(g: GameWorld, ch: Character, dir_: int, need_specials_check: 
     if carrying is not None:
         act(g, "@wYou carry @C$N@w with you.@n", True, ch, None, carrying, act_target(act_to.actor))
         act(g, "@C$n@w carries @c$N@w with $m.@n", True, ch, None, carrying, act_target(act_to.room))
-        char_from_room(g, carrying)
+        carrying.leave()
         char_to_room(g, carrying, ch.in_room)
         if _feels_moved(g, carrying):
             send_to_char(g, carrying, "You feel your sleeping body being moved.\r\n")
@@ -920,7 +917,7 @@ def do_simple_move(g: GameWorld, ch: Character, dir_: int, need_specials_check: 
 
     entry_memory_mtrigger(g, ch)
     if not greet_mtrigger(g, ch, dir_):
-        char_from_room(g, ch)
+        ch.leave()
         char_to_room(g, ch, was_in)
         look_at_room(g, ch.in_room, ch, 0)
     else:
@@ -970,14 +967,14 @@ def perform_move(g: GameWorld, ch: Character, dir_: int, need_specials_check: bo
                 send_to_char(g, ch, "That direction has a glacial wall blocking it.\r\n")
                 return False
 
-        if not ch.followers:
+        if not ch.follower_ids:
             return do_simple_move(g, ch, dir_, need_specials_check)
 
         was_in = ch.in_room
         if not do_simple_move(g, ch, dir_, need_specials_check):
             return False
 
-        for fol in char_followers(g, ch):
+        for fol in ch.followers:
             if fol.in_room != was_in or fol.position < POS_STANDING:
                 continue
             if not has_flag(ch, AffFlag.ZANZOKEN) or (has_flag(ch, AffFlag.GROUP) and has_flag(fol, AffFlag.GROUP)):
@@ -1311,9 +1308,9 @@ def _find_door(g: GameWorld, ch: Character, type_: str, dir_: str, cmdname: str)
 def _has_key(g: GameWorld, ch: Character, key: obj_vnum | None) -> bool:
     if key == obj_vnum(1):
         return True
-    if any(obj_get_vnum(g, o) == key for o in char_inventory(g, ch)):
+    if any(obj_get_vnum(g, o) == key for o in ch.inventory):
         return True
-    return any((eq := ch.equipment[i]) is not None and obj_get_vnum(g, eq) == key for i in range(NUM_WEARS))
+    return any((eq := ch.worn[i]) is not None and obj_get_vnum(g, eq) == key for i in range(NUM_WEARS))
 
 
 @dataclass(frozen=True, slots=True)
@@ -1418,7 +1415,7 @@ def _do_doorcmd(g: GameWorld, ch: Character, obj: Object | None, door: int, scmd
     elif obj is not None and obj.type_flag == ITEM_VEHICLE:
         if room_of(g, room_vnum(obj.value[VAL_PORTAL_DEST])) is not None:
             num = ch.in_room
-            char_from_room(g, ch)
+            ch.leave()
             char_to_room(g, ch, room_vnum(obj.value[VAL_PORTAL_DEST]))
         hatch = _last_of(room_contents(g, ch.in_room), lambda item: item.type_flag == ITEM_HATCH)
 
@@ -1460,7 +1457,7 @@ def _do_doorcmd(g: GameWorld, ch: Character, obj: Object | None, door: int, scmd
             vehicle = None
         if obj is not None and obj.type_flag == ITEM_VEHICLE and hatch is not None:
             to(ch.in_room, hatch)
-            char_from_room(g, ch)
+            ch.leave()
             char_to_room(g, ch, num)
             if not d.you:
                 pass  # locks are silent
@@ -1548,7 +1545,7 @@ def _ok_pick(
         obj_get_vnum(g, obj) == obj_vnum(18)
         and not has_flag(obj, ExtraFlag.BROKEN)
         and not has_flag(obj, ExtraFlag.FORGED)
-        for obj in char_inventory(g, ch)
+        for obj in ch.inventory
     ):
         send_to_char(g, ch, "You need a lock picking kit.\r\n")
         return False
@@ -1735,12 +1732,12 @@ def _do_simple_enter(g: GameWorld, ch: Character, obj: Object, need_specials_che
         act(g, "@C$n@w drags @c$N@w with $m.@n", True, ch, None, ch.drag, act_target(act_to.room))
     if char_get_carrying(g, ch) is not None:
         act(g, "@C$n@w carries @c$N@w with $m.@n", True, ch, None, char_get_carrying(g, ch), act_target(act_to.room))
-    char_from_room(g, ch)
+    ch.leave()
     char_to_room(g, ch, dest_room)
 
     # move them first, then move them back if they aren't allowed to go. see if an entry trigger disallows the move
     if not entry_mtrigger(g, ch):
-        char_from_room(g, ch)
+        ch.leave()
         char_to_room(g, ch, was_in)
         return False
 
@@ -1782,7 +1779,7 @@ def _perform_enter_obj(g: GameWorld, ch: Character, obj: Object, need_specials_c
                 return False
             could_move = _do_simple_enter(g, ch, obj, need_specials_check)
             if could_move:
-                for fol in char_followers(g, ch):
+                for fol in ch.followers:
                     if fol.in_room == was_in and fol.position >= POS_STANDING:
                         act(g, "You follow $N.\r\n", False, fol, None, ch, act_target(act_to.actor))
                         _perform_enter_obj(g, fol, obj, True)
@@ -1877,12 +1874,12 @@ def _do_simple_leave(g: GameWorld, ch: Character, obj: Object, need_specials_che
         act(g, "@C$n@w drags @c$N@w with $m.@n", True, ch, None, ch.drag, act_target(act_to.room))
     if char_get_carrying(g, ch) is not None:
         act(g, "@C$n@w carries @c$N@w with $m.@n", True, ch, None, char_get_carrying(g, ch), act_target(act_to.room))
-    char_from_room(g, ch)
+    ch.leave()
     char_to_room(g, ch, dest_room)
 
     # move them first, then move them back if they aren't allowed to go. see if an entry trigger disallows the move
     if not entry_mtrigger(g, ch):
-        char_from_room(g, ch)
+        ch.leave()
         char_to_room(g, ch, was_in)
         return False
 
@@ -1926,7 +1923,7 @@ def _perform_leave_obj(g: GameWorld, ch: Character, obj: Object, need_specials_c
     elif vnum_or_none(room_vnum, obj.value[VAL_HATCH_DEST]) is not None:
         could_move = _do_simple_leave(g, ch, obj, need_specials_check)
         if could_move:
-            for fol in char_followers(g, ch):
+            for fol in ch.followers:
                 if fol.in_room == was_in and fol.position >= POS_STANDING:
                     act(g, "You follow $N.\r\n", False, fol, None, ch, act_target(act_to.actor))
                     _perform_leave_obj(g, fol, obj, True)
@@ -1964,11 +1961,11 @@ def _handle_fall(g: GameWorld, ch: Character) -> None:
     """ch falling down through the sky to the ground below, and swimming or drowning if it's deep water."""
     while (down := char_get_exit(g, ch, 5)) is not None and room_sect(g, ch.in_room) == SECT_FLYING:
         room = down.to_room
-        char_from_room(g, ch)
+        ch.leave()
         char_to_room(g, ch, room)
         carrying = char_get_carrying(g, ch)
         if carrying is not None:
-            char_from_room(g, carrying)
+            carrying.leave()
             char_to_room(g, carrying, room)
         if char_get_exit(g, ch, 5) is None or room_sect(g, ch.in_room) != SECT_FLYING:
             act(g, "@r$n slams into the ground!@n", True, ch, None, None, act_target(act_to.room))
@@ -2042,7 +2039,7 @@ def _fly_to_space(g: GameWorld, ch: Character, space: room_vnum) -> None:
         "@CYou blast off from the ground and rocket through the air. Your speed increases until you manage to reach the brink of space!@n",
         "@C$n blasts off from the ground and rockets through the air. You quickly lose sight of $m as $e continues upward!@n",
     )
-    char_from_room(g, ch)
+    ch.leave()
     char_to_room(g, ch, space)
     act(
         g,
@@ -2177,8 +2174,8 @@ def _leave_seat(g: GameWorld, ch: Character, but_chairs: bool) -> None:
         and not (but_chairs and seat.type_flag == ITEM_CHAIR)
         and ch.carry_weight + seat.weight <= getMaxCarryWeight(g, ch)
     ):
-        obj_from_room(g, seat)
-        obj_to_char(g, seat, ch)
+        seat.leave()
+        ch.inventory.add(seat)
         act_triple(g, act_msgs("You pick up $p.", "", "$n picks up $p.", True), ch, seat, None)
     seat.sitting = None
     ch.sits = None

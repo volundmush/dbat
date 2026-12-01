@@ -130,26 +130,17 @@ from dbat.entities.character_utils import (
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
 from dbat.entities.iterate import (
-    char_followers,
-    char_inventory,
     each_char,
     each_desc,
     each_fighting,
-    first_obj,
-    obj_contents,
     room_contents,
 )
 from dbat.entities.object_utils import create_money
 from dbat.entities.objects import add_unique_id, create_obj, obj_get_vnum, read_object
 from dbat.entities.relocate import (
-    char_from_room,
     char_to_room,
-    obj_from_char,
-    obj_to_char,
-    obj_to_obj,
     obj_to_room,
     object_list_new_owner,
-    unequip_char,
 )
 from dbat.entities.room_utils import room_get_dir_option, room_of
 from dbat.net.messages import act_target
@@ -292,13 +283,12 @@ def _sensei_bonus(ch: Character) -> int:
 def group_bonus(g: GameWorld, ch: Character, type_: int) -> int:
     """What being in a group gives ch: type 0 or 1, a follower's life force swelling at a comrade's death; type 2, the
     number of the leader's sensei's bonus (1 for none, 0 out of a group)."""
-    from dbat.entities.iterate import char_followers
 
     if not has_flag(ch, AffFlag.GROUP):
         return 0
 
-    if ch.followers:
-        for fol in char_followers(g, ch):
+    if ch.follower_ids:
+        for fol in ch.followers:
             if not has_flag(fol, AffFlag.GROUP):
                 continue
             if type_ in (0, 1):
@@ -643,7 +633,7 @@ def _mob_attack(g: GameWorld, ch: Character, buf: str) -> None:
                 else:
                     _do("do_kaioken", g, ch, "5")
             elif power <= 5:
-                if ch.equipment[WEAR_WIELD1] is not None:
+                if ch.worn[WEAR_WIELD1] is not None:
                     _do("do_attack", g, ch, buf)
                 elif rand_number(g, 1, 5) == 5:
                     _do("do_kick", g, ch, buf)
@@ -652,7 +642,7 @@ def _mob_attack(g: GameWorld, ch: Character, buf: str) -> None:
                 else:
                     _do("do_punch", g, ch, buf)
             elif power <= 8:
-                if ch.equipment[WEAR_WIELD1] is not None:
+                if ch.worn[WEAR_WIELD1] is not None:
                     _do("do_attack", g, ch, buf)
                 elif rand_number(g, 1, 5) == 5:
                     _do("do_punch", g, ch, buf)
@@ -1081,7 +1071,7 @@ def _flee_from_flier(g: GameWorld, ch: Character, message: str) -> bool:
     if rand_number(g, 1, 30) >= 22 and not block_calc(g, ch):
         act(g, message, True, ch, None, None, act_target(act_to.room))
         while ch.carrying:
-            extract_obj(g, nn(first_obj(g, ch.carrying)))
+            extract_obj(g, nn(ch.inventory.first()))
         extract_char(g, ch)
         return True
     return False
@@ -1487,7 +1477,7 @@ def _corpse_basics(g: GameWorld, corpse: Object, ch: Character) -> None:
 def _transfer_gold(g: GameWorld, ch: Character, corpse: Object) -> None:
     if char_is_npc(ch) or ch.desc is not None:
         money = nn(create_money(g, ch.gold))
-        obj_to_obj(g, money, corpse)
+        corpse.inventory.add(money)
     ch.gold = 0
 
 
@@ -1506,18 +1496,18 @@ def _make_pcorpse(g: GameWorld, ch: Character) -> None:
     corpse.timer = g.config_info.play.max_pc_corpse_time
     set_flag(corpse, ExtraFlag.UNIQUE_SAVE, True)
 
-    for obj in char_inventory(g, ch):
+    for obj in ch.inventory:
         v = obj_get_vnum(g, obj)
         if (
             v is not None and v < obj_vnum(19900) and v != obj_vnum(17998)
         ):  # (no prototype: the C++'s nullopt sorts first)
             if obj_vnum(18800) <= v <= obj_vnum(18999) or obj_vnum(19100) <= v <= obj_vnum(19199):
                 continue
-            obj_from_char(g, obj)
-            obj_to_obj(g, obj, corpse)
+            obj.leave()
+            corpse.inventory.add(obj)
         elif v is None:
-            obj_from_char(g, obj)
-            obj_to_obj(g, obj, corpse)
+            obj.leave()
+            corpse.inventory.add(obj)
 
     # transfer gold
     if ch.gold > 0:
@@ -1591,7 +1581,7 @@ def _make_corpse(g: GameWorld, ch: Character, tch: Character | None) -> None:
             if not char_is_humanoid(ch) and has_flag(tch, PrefFlag.CARVE) and axion_dice(g, 0) < skill:
                 send_to_char(g, tch, "The choice edible meat is preserved because of your skill.\r\n")
                 meat = nn(read_object(g, obj_vnum(1612)))
-                obj_to_char(g, meat, ch)
+                ch.inventory.add(meat)
                 meat.short_description = str_format("@RRaw {}@R Steak@n", char_get_name(ch))
                 meat.name = str_format("Raw {} Steak", ch.name)
                 meat.description = str_format("@wA @Rraw {}@R steak@w is lying here@n", char_get_name(ch))
@@ -1605,24 +1595,24 @@ def _make_corpse(g: GameWorld, ch: Character, tch: Character | None) -> None:
     set_flag(corpse, ExtraFlag.UNIQUE_SAVE, True)
 
     if has_flag(ch, MobFlag.HUSK):
-        for obj in char_inventory(g, ch):
-            obj_from_char(g, obj)
+        for obj in ch.inventory:
+            obj.leave()
             extract_obj(g, obj)
 
     if not has_flag(ch, MobFlag.HUSK):
         # transfer character's inventory to the corpse
         corpse.contains = ch.carrying.copy()
-        for o in obj_contents(g, corpse):
+        for o in corpse.inventory:
             o.in_obj = corpse
         object_list_new_owner(g, corpse.contains, None)
         corpse.carried_by = None
 
         # transfer character's equipment to the corpse
         for i in range(NUM_WEARS):
-            if ch.equipment[i] is not None:
-                remove_otrigger(g, nn(ch.equipment[i]), ch)
-                if ch.equipment[i] is not None:  # its script can purge it
-                    obj_to_obj(g, nn(unequip_char(g, ch, i)), corpse)
+            if ch.worn[i] is not None:
+                remove_otrigger(g, nn(ch.worn[i]), ch)
+                if ch.worn[i] is not None:  # its script can purge it
+                    corpse.inventory.add(nn(ch.equipment.unequip(i)))
     # transfer gold
     if ch.gold > 0 and not has_flag(ch, MobFlag.HUSK):
         # following 'if' clause added to fix gold duplication loophole -gg 3/3/2002
@@ -1639,7 +1629,7 @@ def _make_corpse(g: GameWorld, ch: Character, tch: Character | None) -> None:
 
 def _loadmap(g: GameWorld, ch: Character) -> None:
     if not char_is_npc(ch):
-        obj_to_char(g, nn(read_object(g, obj_vnum(17))), ch)
+        ch.inventory.add(nn(read_object(g, obj_vnum(17))))
 
 
 def _final_combat_resolve(g: GameWorld, ch: Character) -> None:
@@ -1947,7 +1937,7 @@ def die(g: GameWorld, ch: Character, killer: Character | None) -> None:
             send_to_all(
                 g, str_format("@R{}@r dies in the water of the Arena and is disqualified!@n\r\n", char_get_name(ch))
             )
-        char_from_room(g, ch)
+        ch.leave()
         char_to_room(g, ch, room_vnum(17875))
         decCurHealthPercent(g, ch, 1, 1)
         look_at_room(g, ch.in_room, ch, 0)
@@ -2011,14 +2001,14 @@ def _perform_group_gain(g: GameWorld, ch: Character, base: int, victim: Characte
             share = int(share * 0.7)
     if victim.lasthit != 0 and victim.lasthit != ch.idnum:
         checkit = False
-        for fol in char_followers(g, ch):
+        for fol in ch.followers:
             if has_flag(fol, AffFlag.GROUP) and victim.lasthit == fol.idnum:
                 checkit = True
         master = ch.master
         if not checkit and master is not None and master.idnum == victim.lasthit:
             checkit = True
         if not checkit and master is not None:
-            for foll in char_followers(g, master):
+            for foll in master.followers:
                 if foll is not ch:
                     if has_flag(foll, AffFlag.GROUP) and victim.lasthit == foll.idnum:
                         checkit = True
@@ -2110,7 +2100,7 @@ def group_gain(g: GameWorld, ch: Character, victim: Character) -> None:
         tot_levels = 0
         tot_members = 0
 
-    for fol in char_followers(g, k):
+    for fol in k.followers:
         if has_flag(fol, AffFlag.GROUP) and fol.in_room == ch.in_room:
             if not char_is_weighted(g, fol) or getEffMaxPL(g, fol) >= getEffMaxPL(g, ch) * 0.5:
                 tot_levels += char_get_level(fol)
@@ -2138,7 +2128,7 @@ def group_gain(g: GameWorld, ch: Character, victim: Character) -> None:
 
     _perform_group_gain(g, k, base, victim)
 
-    for foll in char_followers(g, k):
+    for foll in k.followers:
         if has_flag(foll, AffFlag.GROUP) and foll.in_room == ch.in_room:
             _perform_group_gain(g, foll, base, victim)
 

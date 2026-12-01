@@ -247,7 +247,7 @@ def _equip_bot(g: GameWorld, ch: Character, kit: int) -> None:
     from dbat.consts import SKILL_TABLE_SIZE, AffFlag, PrefFlag
     from dbat.entities.character_utils import char_set_skills_base, restore
     from dbat.entities.objects import read_object
-    from dbat.entities.relocate import char_from_room, char_to_room, obj_to_char
+    from dbat.entities.relocate import char_to_room
 
     state = [kit]
     ch.level = 1 + _roll(state, 100)
@@ -270,8 +270,8 @@ def _equip_bot(g: GameWorld, ch: Character, kit: int) -> None:
     for _ in range(_roll(state, 8) + 2):
         vnums = g.object_prototypes.vnums()
         n = _roll(state, g.object_prototypes.size())
-        obj_to_char(g, read_object(g, vnums[n]) if n < len(vnums) else None, ch)
-    char_from_room(g, ch)
+        ch.inventory.add(read_object(g, vnums[n]) if n < len(vnums) else None)
+    ch.leave()
     char_to_room(g, ch, g.rooms.nth(_roll(state, g.rooms.size())))
 
 

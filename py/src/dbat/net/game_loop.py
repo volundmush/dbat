@@ -25,7 +25,7 @@ from dbat.entities.character_utils import char_aliases
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.iterate import each_desc
 from dbat.entities.object_utils import broken_update
-from dbat.entities.relocate import char_from_room, char_to_room
+from dbat.entities.relocate import char_to_room
 from dbat.net.connection import check_idle_menu, check_idle_passwords, close_socket
 from dbat.net.input import get_from_q, process_input
 from dbat.net.messages import act, act_target
@@ -100,7 +100,7 @@ def game_process_commands(g: GameWorld) -> None:
             ch.timer = 0
             if d.connected == CON_PLAYING and ch.was_in_room is not None:
                 if ch.in_room is not None:
-                    char_from_room(g, ch)
+                    ch.leave()
                 char_to_room(g, ch, ch.was_in_room)
                 ch.was_in_room = None
                 act(g, "$n has returned.", True, ch, None, None, act_target(act_to.room))

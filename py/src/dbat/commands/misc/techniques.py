@@ -93,9 +93,9 @@ from dbat.entities.character_utils import (
 from dbat.entities.characters import read_mobile
 from dbat.entities.extract import extract_char, extract_obj
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import char_inventory, room_contents, room_people
+from dbat.entities.iterate import room_contents, room_people
 from dbat.entities.objects import obj_get_vnum, read_object
-from dbat.entities.relocate import char_from_room, char_to_room, obj_to_char, obj_to_room
+from dbat.entities.relocate import char_to_room, obj_to_room
 from dbat.entities.room_utils import (
     room_get_dir_option,
     room_get_geffect,
@@ -438,7 +438,7 @@ def _hydromancy_spike(g: GameWorld, ch: Character, skill: int, chance: int) -> N
         act_target(act_to.vict),
     )
     if obj.weight + getCurCarriedWeight(ch) <= getMaxCarryWeight(g, ch):
-        obj_to_char(g, obj, ch)
+        ch.inventory.add(obj)
     else:
         send_to_char(g, ch, "You are unable to hold it and so let it go at your feet.\r\n")
         act(g, "@C$n@w drops an ice spike.@n", True, ch, None, None, act_target(act_to.room))
@@ -1247,7 +1247,7 @@ def do_ashcloud(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
         return
 
     ash = None  # the last carried
-    for obj in char_inventory(g, ch):
+    for obj in ch.inventory:
         if obj_get_vnum(g, obj) == obj_vnum(1305):
             ash = obj
     if any(obj_get_vnum(g, obj) == obj_vnum(1306) for obj in room_contents(g, ch.in_room)):
@@ -1601,11 +1601,7 @@ def do_channel(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
         return
 
     ruby = next(
-        (
-            obj
-            for obj in char_inventory(g, ch)
-            if obj_get_vnum(g, obj) == obj_vnum(6600) and not has_flag(obj, ExtraFlag.HOT)
-        ),
+        (obj for obj in ch.inventory if obj_get_vnum(g, obj) == obj_vnum(6600) and not has_flag(obj, ExtraFlag.HOT)),
         None,
     )
     if ruby is None:
@@ -1864,7 +1860,7 @@ def do_ensnare(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     if not know_skill(g, ch, Skill.ENSNARE):
         return
 
-    obj = next((o for o in char_inventory(g, ch) if valid_silk(g, o) and not has_flag(o, ExtraFlag.FORGED)), None)
+    obj = next((o for o in ch.inventory if valid_silk(g, o) and not has_flag(o, ExtraFlag.FORGED)), None)
     if obj is None:
         send_to_char(g, ch, "You do not have a bundle of silk to ensnare an opponent with!\r\n")
         return
@@ -2124,7 +2120,7 @@ def do_warppool(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
         act_target(act_to.room),
     )
     improve_skill(g, ch, Skill.WARP_POOL, 1)
-    char_from_room(g, ch)
+    ch.leave()
     char_to_room(g, ch, room_vnum(room))
     act(
         g,

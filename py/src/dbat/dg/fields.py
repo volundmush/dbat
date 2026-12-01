@@ -189,11 +189,11 @@ def _eq(q: field_query, c: Character) -> str:
     if not q.has_arg():
         return ""
     if q.subfield[0] == "*":  # whether anything is worn
-        return "1" if any(e is not None for e in c.equipment[:NUM_WEARS]) else ""
+        return "1" if any(e is not None for e in c.worn[:NUM_WEARS]) else ""
     pos = find_eq_pos_script(q.subfield)
-    if pos < 0 or c.equipment[pos] is None:
+    if pos < 0 or c.worn[pos] is None:
         return ""
-    eq = c.equipment[pos]
+    eq = c.worn[pos]
     assert eq is not None
     return uid_text(eq.id)
 
@@ -373,7 +373,7 @@ _CHAR_FIELDS: tuple[tuple[str, _char_get], ...] = (
     ("exp", _exp),
     ("fighting", lambda q, c: _uid_or_none(c.fighting)),
     ("flying", lambda q, c: _yes_no(has_flag(c, AffFlag.FLYING))),
-    ("follower", lambda q, c: uid_text(c.followers.newest()) if c.followers else ""),
+    ("follower", lambda q, c: uid_text(c.follower_ids.newest()) if c.follower_ids else ""),
     ("global", _global_char),
     ("gold", _zenni),
     ("has_item", lambda q, c: _number(int(_char_has_item(q.g, q.subfield, c))) if q.has_arg() else ""),

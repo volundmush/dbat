@@ -269,7 +269,7 @@ def _off_hand_follows(g: GameWorld, ch: Character, vict: Character | None) -> No
     """A second weapon follows up a blow, as often as dual wielding allows"""
     if (
         vict is not None and getCurPL(g, vict) > 1 and axion_dice(g, 0) < char_get_skill(ch, Skill.DUAL_WIELD)
-        and ch.equipment[WEAR_WIELD1] is not None and ch.equipment[WEAR_WIELD2] is not None
+        and ch.worn[WEAR_WIELD1] is not None and ch.worn[WEAR_WIELD2] is not None
     ):  # fmt: skip
         _off_hand_attack(g, ch)
 
@@ -559,7 +559,7 @@ MOB_OFF_HAND_SKILL = (
 
 def _off_hand_attack(g: GameWorld, ch: Character) -> None:
     """The off hand's follow-up, at whoever ch is fighting here"""
-    weapon = ch.equipment[WEAR_WIELD2]
+    weapon = ch.worn[WEAR_WIELD2]
     if weapon is None:
         return
     stcost = getEffMaxPL(g, ch) // 150 + weapon.weight
@@ -638,7 +638,7 @@ def _off_hand_attack(g: GameWorld, ch: Character) -> None:
     _aim(s, roll)
     _weapon_lands(s)
     if not style.gun:
-        _fireshield_burns(g, ch, vict, ch.equipment[WEAR_WIELD2], True)
+        _fireshield_burns(g, ch, vict, ch.worn[WEAR_WIELD2], True)
         pcost(g, ch, 0, stcost)
 
 
@@ -652,10 +652,10 @@ def do_attack(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
         stcost = int(stcost * 0.25)
     if playing_song(g, ch):
         return
-    weapon = ch.equipment[WEAR_WIELD1]
+    weapon = ch.worn[WEAR_WIELD1]
     in_main = weapon is not None
     if not in_main:
-        weapon = ch.equipment[WEAR_WIELD2]
+        weapon = ch.worn[WEAR_WIELD2]
     if weapon is None:
         send_to_char(
             g,
@@ -762,16 +762,16 @@ def do_attack(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
         return
 
     if not style.gun:
-        wield1 = ch.equipment[WEAR_WIELD1]
+        wield1 = ch.worn[WEAR_WIELD1]
         if wield1 is not None:
             _fireshield_burns(g, ch, vict, wield1, True)
         else:  # quirk: the victim isn't told when an off hand alone is fireproof
-            _fireshield_burns(g, ch, vict, ch.equipment[WEAR_WIELD2], False)
+            _fireshield_burns(g, ch, vict, ch.worn[WEAR_WIELD2], False)
         pcost(g, ch, 0, stcost)
         damage_weapon(g, ch, weapon, vict)
     if not char_is_npc(ch) and has_flag(ch, PlayerFlag.THANDW):
         _learn_or_practise(g, ch, Skill.TWOHAND, True, "@GYou learn the very basics of two-handing your weapon!@n\r\n")
-    off = ch.equipment[WEAR_WIELD2]
+    off = ch.worn[WEAR_WIELD2]
     if off is not None:
         _learn_or_practise(
             g, ch, Skill.DUAL_WIELD, off.type_flag != ITEM_LIGHT, "@GYou learn the very basics of dual-wielding!@n\r\n"

@@ -172,7 +172,7 @@ def assemblyCheckComponents(g: GameWorld, lVnum: obj_vnum, pCharacter: Character
     """Whether pCharacter has every part of the assembly (carried, or in the room where it may be); the parts used
     up are extracted if extract_yes and all are there, the rest put back where they were."""
     from dbat.entities.extract import extract_obj
-    from dbat.entities.relocate import obj_from_char, obj_from_room, obj_to_char, obj_to_room
+    from dbat.entities.relocate import obj_to_room
     from dbat.entities.room_utils import room_contents_slot
     from dbat.registry import id_list
     from dbat.systems.search import get_obj_in_list_num
@@ -196,17 +196,19 @@ def assemblyCheckComponents(g: GameWorld, lVnum: obj_vnum, pCharacter: Character
         if obj_proto_of(g, part.lVnum) is None:
             ok = False
         elif part.bInRoom:
-            found[i] = get_obj_in_list_num(g, part.lVnum, room_contents_slot(g, pCharacter.in_room) or id_list())
-            if found[i] is None:
+            found[i] = part_obj = get_obj_in_list_num(
+                g, part.lVnum, room_contents_slot(g, pCharacter.in_room) or id_list()
+            )
+            if part_obj is None:
                 ok = False
             else:
-                obj_from_room(g, found[i])
+                part_obj.leave()
         else:
-            found[i] = get_obj_in_list_num(g, part.lVnum, pCharacter.carrying)
-            if found[i] is None:
+            found[i] = part_obj = get_obj_in_list_num(g, part.lVnum, pCharacter.carrying)
+            if part_obj is None:
                 ok = False
             else:
-                obj_from_char(g, found[i])
+                part_obj.leave()
 
     for i, obj in enumerate(found):
         if obj is None:
@@ -217,7 +219,7 @@ def assemblyCheckComponents(g: GameWorld, lVnum: obj_vnum, pCharacter: Character
         elif part.bInRoom:
             obj_to_room(g, obj, pCharacter.in_room)
         else:
-            obj_to_char(g, obj, pCharacter)
+            pCharacter.inventory.add(obj)
     return ok
 
 

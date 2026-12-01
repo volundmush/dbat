@@ -59,7 +59,7 @@ lazy from dbat.entities.extract import extract_obj, free_char
 lazy from dbat.entities.game_world import game_now
 lazy from dbat.entities.iterate import each_char, each_desc, first_obj, room_contents, room_people
 lazy from dbat.entities.objects import obj_get_vnum
-lazy from dbat.entities.relocate import char_to_room, obj_from_char, obj_from_room, obj_to_char, obj_to_room
+lazy from dbat.entities.relocate import char_to_room, obj_to_room
 lazy from dbat.entities.room_utils import (
     room_contents_slot,
     room_get_gravity,
@@ -227,7 +227,7 @@ def _scouter_news(g: GameWorld, ch: Character, text: str) -> None:
             continue
         if d.character is ch:
             continue
-        if nn(d.character).equipment[WEAR_EYE] is not None:
+        if nn(d.character).worn[WEAR_EYE] is not None:
             send_to_char(g, nn(d.character), text)
 
 
@@ -255,8 +255,8 @@ def auction(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) ->
                          obj.short_description)  # fmt: skip
             _scouter_news(g, ch, str_format("@RScouter Auction News@D: @GThe auction of @w{}@G has been canceled.\r\n",
                                             obj.short_description))  # fmt: skip
-            obj_from_room(g, obj)
-            obj_to_char(g, obj, ch)
+            obj.leave()
+            ch.inventory.add(obj)
             auc_save(g)
 
         if not found:
@@ -285,8 +285,8 @@ def auction(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) ->
                 continue
 
             ch.gold = ch.gold - obj.bid
-            obj_from_room(g, obj)
-            obj_to_char(g, obj, ch)
+            obj.leave()
+            ch.inventory.add(obj)
             send_to_char(g, ch, "You pay {} zenni and receive the item.\r\n", add_commas(obj.bid))
             auc_save(g)
 
@@ -299,10 +299,10 @@ def auction(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) ->
                 if other.idnum == obj.aucter:
                     founded = True
                     other.bank_gold = other.bank_gold + obj.bid
-                    if other.equipment[WEAR_EYE] is not None:
+                    if other.worn[WEAR_EYE] is not None:
                         send_to_char(g, other, "@RScouter Auction News@D: @GSomeone has purchased your @w{}@G and you had the money put in your bank account.\r\n",
                                      obj.short_description)  # fmt: skip
-                elif other.equipment[WEAR_EYE] is not None:
+                elif other.worn[WEAR_EYE] is not None:
                     send_to_char(g, other, "@RScouter Auction News@D: @GSomeone has purchased the @w{}@G that was on auction.\r\n",
                                  obj.short_description)  # fmt: skip
 
@@ -358,7 +358,7 @@ def auction(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) ->
         obj2.auctname = char_get_name(ch)
         obj2.aucTime = game_now(g)
         obj2.curBidder = -1
-        obj_from_char(g, obj2)
+        obj2.leave()
         obj_to_room(g, obj2, auct_room)
         auc_save(g)
         send_to_char(g, ch, "You place {} on auction for {} zenni.\r\n", obj2.short_description,

@@ -392,7 +392,7 @@ def generic_find(g: GameWorld, arg: str, where: FindFlag, ch: Character
             return FindFlag.CHAR_WORLD, found, None
     if FindFlag.OBJ_EQUIP in where:
         for i in range(NUM_WEARS):
-            eq = ch.equipment[i]
+            eq = ch.worn[i]
             if eq is not None and isname(t.name, eq.name):
                 t.number -= 1
                 if t.number == 0:

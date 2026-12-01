@@ -49,7 +49,7 @@ from dbat.entities.extract import extract_char, extract_obj
 from dbat.entities.flags import has_flag
 from dbat.entities.iterate import each_desc, first_obj, room_contents, room_people
 from dbat.entities.objects import add_unique_id, obj_get_vnum, obj_proto_of, read_object
-from dbat.entities.relocate import char_from_room, char_to_room, obj_from_char, obj_to_char, obj_to_room
+from dbat.entities.relocate import char_to_room, obj_to_room
 from dbat.entities.room_utils import room_contents_slot, room_get_zone, room_of
 from dbat.net.messages import act, act_target, send_to_all, send_to_room
 from dbat.olc.genolc import can_edit_zone, genolc_zone_bottom
@@ -147,7 +147,7 @@ def find_target_room(g: GameWorld, ch: Character, rawroomstr: str) -> room_vnum 
 def _transfer(g: GameWorld, ch: Character, victim: Character) -> None:
     """victim, by ch's doing, to where ch is"""
     act(g, "$n disappears in a mushroom cloud.", False, victim, None, None, act_target(act_to.room))
-    char_from_room(g, victim)
+    victim.leave()
     char_to_room(g, victim, ch.in_room)
     act(g, "$n arrives from a puff of smoke.", False, victim, None, None, act_target(act_to.room))
     act(g, "$n has transferred you!", False, ch, None, victim, act_target(act_to.vict))
@@ -186,8 +186,8 @@ def do_transobj(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
             return
         act(g, "You send $p to $N.", True, ch, obj, to, act_target(act_to.actor))
         act(g, "$n sends $p across the universe to you.", True, ch, obj, to, act_target(act_to.vict))
-        obj_from_char(g, obj)
-        obj_to_char(g, obj, to)
+        obj.leave()
+        to.inventory.add(obj)
         return
 
     # Everyone gets a copy, made from its prototype
@@ -200,7 +200,7 @@ def do_transobj(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
         if not desc_is_playing(d) or who is None or char_is_npc(who) or who is ch:
             continue
         act(g, "$N sends $p across the universe to you.", True, who, obj, ch, act_target(act_to.actor))
-        obj_to_char(g, read_object(g, num), who)
+        who.inventory.add(read_object(g, num))
 
 
 @ported("do_recall")
@@ -212,7 +212,7 @@ def do_recall(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
     act(g, "$n disappears in a burst of light!", False, ch, None, None, act_target(act_to.room))
     if room_of(g, room_vnum(2)) is None:
         return
-    char_from_room(g, ch)
+    ch.leave()
     char_to_room(g, ch, room_vnum(2))
     look_at_room(g, ch.in_room, ch, 0)
     ch.load_room = ch.in_room
@@ -234,11 +234,11 @@ def do_at(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> 
         return
 
     original_loc = ch.in_room
-    char_from_room(g, ch)
+    ch.leave()
     char_to_room(g, ch, location)
     command_interpreter(g, ch, command)
     if ch.in_room == location:  # unless the command took them elsewhere
-        char_from_room(g, ch)
+        ch.leave()
         char_to_room(g, ch, original_loc)
 
 
@@ -260,7 +260,7 @@ def do_goto(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
         None,
         act_target(act_to.room),
     )
-    char_from_room(g, ch)
+    ch.leave()
     char_to_room(g, ch, location)
     act(
         g,
@@ -341,7 +341,7 @@ def do_teleport(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
         return
     send_to_char(g, ch, g.config_info.play.OK)
     act(g, "$n disappears in a puff of smoke.", False, victim, None, None, act_target(act_to.room))
-    char_from_room(g, victim)
+    victim.leave()
     char_to_room(g, victim, target)
     act(g, "$n arrives from a puff of smoke.", False, victim, None, None, act_target(act_to.room))
     act(g, "$n has teleported you!", False, ch, None, victim, act_target(act_to.vict))
@@ -492,7 +492,7 @@ def do_load(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
             send_to_imm(g, str_format("LOAD: {} has loaded a {}", char_get_name(ch), obj.short_description))
             log_imm_action(g, str_format("LOAD: {} has loaded a {}", char_get_name(ch), obj.short_description))
         if g.config_info.play.load_into_inventory:
-            obj_to_char(g, obj, ch)
+            ch.inventory.add(obj)
         else:
             obj_to_room(g, obj, ch.in_room)
         act(g, "$n makes a strange magical gesture.", True, ch, None, None, act_target(act_to.room))
@@ -516,7 +516,7 @@ def do_purge(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
             while inventory := tch.carrying:
                 extract_obj(g, nn(first_obj(g, inventory)))
             for i in range(NUM_WEARS):
-                worn = tch.equipment[i]
+                worn = tch.worn[i]
                 if worn is not None:
                     extract_obj(g, worn)
             extract_char(g, tch)

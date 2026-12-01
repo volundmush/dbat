@@ -68,7 +68,7 @@ from dbat.entities.character_utils import (
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
 from dbat.entities.objects import add_unique_id, check_unique_id, obj_get_vnum, obj_proto_of, read_object
-from dbat.entities.relocate import equip_char, invalid_align, obj_to_char
+from dbat.entities.relocate import invalid_align
 from dbat.io.load_error import load_error
 from dbat.io.paths import why_unreadable
 from dbat.io.reader import fields, line_cursor, text_reader
@@ -156,7 +156,7 @@ def Crash_write_safe_file(g: GameWorld, ch: Character, rentcode: int, cost: int,
         0,
     )
     for j in range(NUM_WEARS):
-        eq = ch.equipment[j]
+        eq = ch.worn[j]
         if eq is not None:
             Crash_save(g, eq, out, j + 1)
             Crash_restore_weight(g, eq)
@@ -222,12 +222,12 @@ def auto_equip(g: GameWorld, ch: Character, obj: Object, location: int) -> None:
             location = LOC_INVENTORY
 
         if location > 0:  # Wearable.
-            if ch.equipment[j] is None:
+            if ch.worn[j] is None:
                 # Check the characters's alignment to prevent them from being zapped through the auto-equipping.
                 if invalid_align(ch, obj) or invalid_class(ch, obj):
                     location = LOC_INVENTORY
                 else:
-                    equip_char(g, ch, obj, j)
+                    ch.equipment.equip(obj, j)
             else:  # Oops, saved a player with double equipment?
                 mudlog(
                     g,
@@ -240,7 +240,7 @@ def auto_equip(g: GameWorld, ch: Character, obj: Object, location: int) -> None:
                 )
                 location = LOC_INVENTORY
     if location <= 0:  # Inventory
-        obj_to_char(g, obj, ch)
+        ch.inventory.add(obj)
 
 
 def Crash_delete_file(name: str) -> bool:
@@ -511,14 +511,13 @@ def _Crash_extract_norents(g: GameWorld, obj: Object | None) -> None:
 
 
 def _Crash_extract_norent_eq(g: GameWorld, ch: Character) -> None:
-    from dbat.entities.relocate import obj_to_char, unequip_char
 
     for j in range(NUM_WEARS):
-        worn = ch.equipment[j]
+        worn = ch.worn[j]
         if worn is None:
             continue
         if _Crash_is_unrentable(worn):
-            obj_to_char(g, unequip_char(g, ch, j), ch)
+            ch.inventory.add(ch.equipment.unequip(j))
         else:
             _Crash_extract_norents(g, worn)
 
@@ -532,8 +531,8 @@ def Crash_rentsave(g: GameWorld, ch: Character, cost: int) -> None:
     if not Crash_write_safe_file(g, ch, RENT_RENTED, cost, "rentsave"):
         return
     for j in range(NUM_WEARS):
-        if ch.equipment[j] is not None:
-            _Crash_extract_objs(g, ch.equipment[j])
+        if ch.worn[j] is not None:
+            _Crash_extract_objs(g, ch.worn[j])
     _Crash_extract_from(g, ch.carrying.ids(), False)
 
 

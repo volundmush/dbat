@@ -40,9 +40,9 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import char_inventory, each_desc, room_people
+from dbat.entities.iterate import each_desc, room_people
 from dbat.entities.objects import obj_get_vnum
-from dbat.entities.relocate import char_from_room, char_to_room
+from dbat.entities.relocate import char_to_room
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.skills import Skill
 from dbat.structs import GameWorld, obj_vnum, room_vnum
@@ -103,7 +103,7 @@ def _song_name(song: int) -> str:
 def _held_instrument(g: GameWorld, ch: Character) -> obj_vnum | None:
     """The vnum of the last ocarina ch carries, if any"""
     instrument = None
-    for obj in char_inventory(g, ch):
+    for obj in ch.inventory:
         v = obj_get_vnum(g, obj)
         if v in (obj_vnum(8802), obj_vnum(8807)):
             instrument = v
@@ -255,7 +255,7 @@ def _teleport_listener(g: GameWorld, ch: Character, vict: Character, to: _destin
         None,
         vict,
     )
-    char_from_room(g, vict)
+    vict.leave()
     char_to_room(g, vict, room_vnum(to.room))
 
 
@@ -328,7 +328,7 @@ def _resolve_song(g: GameWorld, ch: Character) -> None:
     # The player goes last
     if teleport is None:
         return
-    char_from_room(g, ch)
+    ch.leave()
     char_to_room(g, ch, room_vnum(teleport.room))
     ch.powerattack = 0
     act(

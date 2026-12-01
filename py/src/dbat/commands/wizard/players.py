@@ -108,7 +108,7 @@ from dbat.entities.extract import extract_char, free_char
 from dbat.entities.flags import has_flag, set_flag, toggle_flag
 from dbat.entities.game_world import game_now
 from dbat.entities.iterate import each_desc, room_people
-from dbat.entities.relocate import char_from_room, char_to_room, obj_from_char, obj_to_char, unequip_char
+from dbat.entities.relocate import char_to_room
 from dbat.entities.room_utils import room_of
 from dbat.io.load_error import load_error
 from dbat.io.reader import fields, line_cursor, text_reader
@@ -873,7 +873,7 @@ def _set_room(s: _setting) -> bool:
     if room_of(s.g, rnum) is None:
         return s.says("No room exists with that number.\r\n", False)
     if s.vict.in_room is not None:  # Another Eric Green special.
-        char_from_room(s.g, s.vict)
+        s.vict.leave()
     char_to_room(s.g, s.vict, rnum)
     return True
 
@@ -1291,9 +1291,9 @@ def do_chown(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     # What they wear by that name comes off first
     taken_off = False
     for i in range(NUM_WEARS):
-        worn = victim.equipment[i]
+        worn = victim.worn[i]
         if worn is not None and char_can_see_obj(g, ch, worn) and isname(buf2, worn.name):
-            obj_to_char(g, unequip_char(g, victim, i), victim)
+            victim.inventory.add(victim.equipment.unequip(i))
             taken_off = True
     # then it's looked for, as the victim sees, among what they carry
     t = search_target(buf2)
@@ -1331,7 +1331,10 @@ def do_chown(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         victim,
         act_target(act_to.actor),
     )
-    obj_from_char(g, obj)
-    obj_to_char(g, obj, ch)
+    if obj is None:  # (the quirk above) the C++'s move of nothing, logged
+        mud_log("SYSERR: NULL object passed to obj_from_char.")
+    else:
+        obj.leave()
+    ch.inventory.add(obj)
     save_char(g, ch)
     save_char(g, victim)

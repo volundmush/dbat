@@ -64,7 +64,7 @@ from dbat.entities.accessors import (
     ps_of,
 )
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import char_followers, room_people
+from dbat.entities.iterate import room_people
 from dbat.entities.room_utils import room_is_light, room_of
 from dbat.races import Race
 from dbat.senseis import Sensei
@@ -557,7 +557,7 @@ def getMaxCarryWeight(g: GameWorld, ch: Character) -> int:
 def _getCurGearWeight(ch: Character) -> int:
     total_weight = 0
     for i in range(NUM_WEARS):
-        eq = ch.equipment[i]
+        eq = ch.worn[i]
         if eq is not None:
             total_weight += eq.weight
     return total_weight
@@ -1827,10 +1827,8 @@ def get_measure(ch: Character, height: int, weight: int) -> int:
 def has_group(g: GameWorld, ch: Character) -> bool:
     if not has_flag(ch, AffFlag.GROUP):
         return False
-    if ch.followers:
-        from dbat.entities.iterate import char_followers
-
-        return any(has_flag(fol, AffFlag.GROUP) for fol in char_followers(g, ch))
+    if ch.follower_ids:
+        return any(has_flag(fol, AffFlag.GROUP) for fol in ch.followers)
     master = ch.master
     if master is not None:
         return has_flag(master, AffFlag.GROUP)
@@ -2080,7 +2078,7 @@ def incCurLFPercent(g: GameWorld, ch: Character, amt: float, limit_max: bool) ->
 
 
 def char_get_equipment_array(ch: Character) -> list[Object | None]:
-    return ch.equipment
+    return ch.worn
 
 
 def stop_follower(g: GameWorld, ch: Character) -> None:
@@ -2100,7 +2098,7 @@ def stop_follower(g: GameWorld, ch: Character) -> None:
     if has_group(g, ch):
         ch.combatexpertise = 0
 
-    master.followers.remove(ch.id)
+    master.follower_ids.remove(ch.id)
     ch.master = None
 
 
@@ -2113,7 +2111,7 @@ def add_follower(g: GameWorld, ch: Character, leader: Character) -> None:
         return
 
     ch.master = leader
-    leader.followers.add(ch.id)
+    leader.follower_ids.add(ch.id)
 
     act(g, "You now follow $N.", False, ch, None, leader, act_target(act_to.actor))
     if ch.in_room is not None and leader.in_room is not None and char_can_see(g, leader, ch):
@@ -2549,7 +2547,7 @@ def limb_ok(g: GameWorld, ch: Character, type_: int) -> bool:
             act(g, "You manage to break the silk ensnaring your arms!", True, ch, None, None, act_target(act_to.actor))
             act(g, "$n manages to break the silk ensnaring $s arms!", True, ch, None, None, act_target(act_to.room))
             set_flag(ch, AffFlag.ENSNARED, False)
-        if ch.equipment[WEAR_WIELD1] and ch.equipment[WEAR_WIELD2]:
+        if ch.worn[WEAR_WIELD1] and ch.worn[WEAR_WIELD2]:
             send_to_char(g, ch, "Your hands are full!\r\n")
             return False
     elif type_ > 0 and not _char_has_legs(g, ch):
@@ -3124,14 +3122,14 @@ def resurrect(g: GameWorld, ch: Character, mode: int) -> None:
     """A dead player back among the living: mode 1 an immortal's raising, others leave them weakened (0 for 40 hours,
     2 for 50, any other for 100)."""
     from dbat.commands.informative.look import look_at_room
-    from dbat.entities.relocate import char_from_room, char_to_room
+    from dbat.entities.relocate import char_to_room
     from dbat.net.messages import act, act_target
 
     restore(g, ch, True)
     set_flag(ch, AffFlag.ETHEREAL, False)
     set_flag(ch, AffFlag.SPIRIT, False)
     set_flag(ch, PlayerFlag.PDEATH, False)
-    char_from_room(g, ch)
+    ch.leave()
     droom = ch.droom
     if droom is not None and droom != room_vnum(0) and droom != room_vnum(1):
         char_to_room(g, ch, droom)
@@ -3216,11 +3214,10 @@ def char_can_grand_master(ch: MobTemplate) -> bool:
 
 def die_follower(g: GameWorld, ch: Character) -> None:
     """Called when a character that follows/is followed dies."""
-    from dbat.entities.iterate import char_followers
 
     if ch.master is not None:
         stop_follower(g, ch)
-    for fol in char_followers(g, ch):
+    for fol in ch.followers:
         stop_follower(g, fol)
 
 
@@ -3254,10 +3251,10 @@ def ghostify(g: GameWorld, ch: Character) -> None:
 
 def teleport_to(g: GameWorld, ch: Character, rnum: room_vnum | None) -> None:
     from dbat.commands.informative.look import look_at_room
-    from dbat.entities.relocate import char_from_room, char_to_room
+    from dbat.entities.relocate import char_to_room
     from dbat.systems.fight import update_pos
 
-    char_from_room(g, ch)
+    ch.leave()
     char_to_room(g, ch, rnum)
     look_at_room(g, ch.in_room, ch, 0)
     update_pos(g, ch)
@@ -3416,8 +3413,7 @@ def char_is_weighted(g: GameWorld, ch: Character) -> bool:
 
 
 def roll_pursue(g: GameWorld, ch: Character | None, vict: Character | None) -> bool:
-    from dbat.entities.iterate import char_followers
-    from dbat.entities.relocate import char_from_room, char_to_room
+    from dbat.entities.relocate import char_to_room
     from dbat.systems.fight import stop_fighting
 
     perc = axion_dice(g, 0)
@@ -3441,14 +3437,14 @@ def roll_pursue(g: GameWorld, ch: Character | None, vict: Character | None) -> b
     if skill > perc:
         inroom = ch.in_room
         act(g, "@C$n@R pursues after the fleeing @c$N@R!@n", True, ch, None, vict, act_target(act_to.notvict))
-        char_from_room(g, ch)
+        ch.leave()
         char_to_room(g, ch, vict.in_room)
         act(g, "@GYou pursue right after @c$N@G!@n", True, ch, None, vict, act_target(act_to.actor))
         act(g, "@C$n@R pursues after you!@n", True, ch, None, vict, act_target(act_to.vict))
         act(g, "@C$n@R pursues after the fleeing @c$N@R!@n", True, ch, None, vict, act_target(act_to.notvict))
 
-        if ch.followers:
-            for fol in char_followers(g, ch):
+        if ch.follower_ids:
+            for fol in ch.followers:
                 if (
                     fol.in_room == inroom and fol.position >= POS_STANDING
                     and (not has_flag(ch, AffFlag.ZANZOKEN) or (has_flag(ch, AffFlag.GROUP) and has_flag(fol, AffFlag.GROUP)))
@@ -3456,7 +3452,7 @@ def roll_pursue(g: GameWorld, ch: Character | None, vict: Character | None) -> b
                     act(g, "You follow $N.", True, fol, None, ch, act_target(act_to.actor))
                     act(g, "$n follows after $N.", True, fol, None, ch, act_target(act_to.notvict))
                     act(g, "$n follows after you.", True, fol, None, ch, act_target(act_to.vict))
-                    char_from_room(g, fol)
+                    fol.leave()
                     char_to_room(g, fol, ch.in_room)
         set_flag(vict, AffFlag.PURSUIT, False)
         return True
@@ -3892,7 +3888,7 @@ def report_party_health(g: GameWorld, ch: Character) -> str:
     """The group's health, four members across, for the prompt."""
     if not has_flag(ch, AffFlag.GROUP):
         return ""
-    if not ch.followers and ch.master is None:
+    if not ch.follower_ids and ch.master is None:
         return ""
 
     party: list[Character] = []
@@ -3902,11 +3898,11 @@ def report_party_health(g: GameWorld, ch: Character) -> str:
         party.append(member)
         health.append(_party_member(g, member))
 
-    if ch.followers:
+    if ch.follower_ids:
         heading = str_format("@D[@BG@D]-------@mF@D------- -------@mF@D------- -------@mF@D------- -------@mF@D-------[@BG@D] <@RV@Y{}@R>@n\n",
                              add_commas(ch.combatexpertise))  # fmt: skip
         count = 0
-        for fol in char_followers(g, ch):
+        for fol in ch.followers:
             if not has_flag(fol, AffFlag.GROUP):
                 continue
             if fol is not ch:
@@ -3920,7 +3916,7 @@ def report_party_health(g: GameWorld, ch: Character) -> str:
         heading = "@D[@BG@D]-------@YL@D------- -------@mF@D------- -------@mF@D------- -------@mF@D-------[@BG@D]@n\n"
         add(master)
         count = 1
-        for foll in char_followers(g, master):
+        for foll in master.followers:
             if not has_flag(foll, AffFlag.GROUP):
                 continue
             if foll is not ch:

@@ -104,7 +104,7 @@ def special(g: GameWorld, ch: Character, cmd: int, arg: str) -> bool:
     if in_a_room and room is not None and room.func is not None and room.func(g, ch, room, cmd, arg):  # type: ignore[operator]
         return True
     for j in range(NUM_WEARS):
-        eq = ch.equipment[j]
+        eq = ch.worn[j]
         if eq is not None:
             func = _obj_spec(g, eq)
             if func is not None and func(g, ch, eq, cmd, arg):  # type: ignore[operator]

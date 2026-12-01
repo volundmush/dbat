@@ -233,7 +233,7 @@ def _hit_msgs(atk: ki_attack, where: int) -> act_msgs:
 
 def _holds_sword(g: GameWorld, ch: Character) -> bool:
     """A sword technique needs a sword: false, saying so, if ch isn't wielding one"""
-    weapon = ch.equipment[WEAR_WIELD1]
+    weapon = ch.worn[WEAR_WIELD1]
     if weapon is None:
         send_to_char(g, ch, "You need to wield a sword to use this.\r\n")
         return False
@@ -532,7 +532,7 @@ def perform_ki_attack(g: GameWorld, ch: Character, argument: str, attack: ki_att
         return
     if (not tech_handle_arms(g, ch)) if attack.sword else (attack.needs_arms and not limb_ok(g, ch, 0)):
         return
-    if attack.needs_free_hand and ch.equipment[WEAR_WIELD1] is not None and ch.equipment[WEAR_WIELD2] is not None:
+    if attack.needs_free_hand and ch.worn[WEAR_WIELD1] is not None and ch.worn[WEAR_WIELD2] is not None:
         send_to_char(g, ch, "Your hands are full!\r\n")
         return
     if not arg and ch.fighting is None:

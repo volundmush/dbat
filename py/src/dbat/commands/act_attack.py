@@ -102,9 +102,9 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.extract import extract_obj
 from dbat.entities.flags import has_flag, set_flag, toggle_flag
-from dbat.entities.iterate import char_followers, room_people
+from dbat.entities.iterate import room_people
 from dbat.entities.objects import obj_get_vnum
-from dbat.entities.relocate import obj_from_char, obj_to_room
+from dbat.entities.relocate import obj_to_room
 from dbat.entities.room_utils import room_contents_slot, room_get_gravity, room_of
 from dbat.net.messages import act, act_msgs, act_target, act_triple, act_triple_vict_last
 from dbat.races import Race
@@ -1652,7 +1652,7 @@ def tell_group(g: GameWorld, ch: Character, say: Callable[[Character], None]) ->
     leader = nn(ch.master)
 
     say(leader)
-    for fol in char_followers(g, leader):
+    for fol in leader.followers:
         if fol is not ch:
             say(fol)
 
@@ -1695,7 +1695,7 @@ def do_combine(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
         combine_syntax(g, ch, "Follower Cancel")
         return
     if attack == 5:  # twin slash
-        weapon = ch.equipment[WEAR_WIELD1]
+        weapon = ch.worn[WEAR_WIELD1]
         if weapon is None:
             send_to_char(g, ch, "You need to wield a sword to use this technique.\r\n")
             return
@@ -1723,7 +1723,7 @@ def do_combine(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
         ch.combine = attack
         readied = any(
             has_flag(fol, AffFlag.GROUP) and fol.combine != -1 and fol.charge >= getMaxKI(g, fol) * 0.05
-            for fol in char_followers(g, ch)
+            for fol in ch.followers
         )
         if readied:
             combine_attacks(g, ch, vict)
@@ -1941,7 +1941,7 @@ def throw_follow_up(
     """After a throw that didn't vanish: it tires, and if it was thrown well enough (better unarmed), it is thrown
     again, at most the times rolled, by do_throw() as typed"""
     decCurST(g, ch, getEffMaxPL(g, ch) // 200 + weight, 0)
-    if ch.equipment[WEAR_WIELD1] is None and ch.equipment[WEAR_WIELD2] is None:
+    if ch.worn[WEAR_WIELD1] is None and ch.worn[WEAR_WIELD2] is None:
         perc += unarmed
     throws = ch.throws
     if perc + ch.aff_abils.cha >= needed and multithrow and getCurPL(g, vict) > 1 and throws >= 1:
@@ -2018,7 +2018,7 @@ def throw_object(g: GameWorld, ch: Character, argument: str, obj: Object, vict: 
         set_flag(vict, AffFlag.ZANZOKEN, False)
         pcost(g, ch, 0, stcost // 2)
         pcost(g, vict, 0, getEffMaxPL(g, vict) // 200)
-        obj_from_char(g, obj)
+        obj.leave()
         obj_to_room(g, obj, vict.in_room)
         return
 
@@ -2034,7 +2034,7 @@ def throw_object(g: GameWorld, ch: Character, argument: str, obj: Object, vict: 
             obj.value[VAL_ALL_HEALTH] = obj.value[VAL_ALL_HEALTH] - odam // 2
         ch.lastattack = -50
         hurt(g, 0, 0, ch, vict, None, 0, 0)
-        obj_from_char(g, obj)
+        obj.leave()
         obj_to_room(g, obj, vict.in_room)
         throw_follow_up(g, ch, argument, vict, weight, perc, 20, chance + penalty, multithrow)
         return
@@ -2081,7 +2081,7 @@ def throw_object(g: GameWorld, ch: Character, argument: str, obj: Object, vict: 
     if obj_get_vnum(g, obj) in (obj_vnum(5899), obj_vnum(5898)):
         damage = int(damage * 0.35)
     hurt(g, 0, 0, ch, vict, None, damage, 0)
-    obj_from_char(g, obj)
+    obj.leave()
     obj_to_room(g, obj, vict.in_room)
     throw_follow_up(g, ch, argument, vict, weight, perc, 12, chance + penalty, multithrow)
 

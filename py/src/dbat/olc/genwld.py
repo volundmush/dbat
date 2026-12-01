@@ -9,7 +9,7 @@ from dbat.consts import ADMLVL_GOD, LOG_BRF, NUM_OF_DIRS, SL_WLD
 from dbat.dg.dg_handler import extract_script
 from dbat.entities import Room
 from dbat.entities.iterate import room_contents, room_people
-from dbat.entities.relocate import char_from_room, char_to_room, obj_from_room, obj_to_room
+from dbat.entities.relocate import char_to_room, obj_to_room
 from dbat.entities.room_utils import room_of
 from dbat.entities.zone_utils import zone_get_cmd
 from dbat.olc.genolc import add_to_save_list, text_or_undefined
@@ -112,10 +112,10 @@ def delete_room(g: GameWorld, vnum: room_vnum) -> bool:
 
     # Dump the contents of this room into the Void. We could also just extract the people, mobs, and objects here.
     for obj in list(room_contents(g, vnum)):
-        obj_from_room(g, obj)
+        obj.leave()
         obj_to_room(g, obj, room_vnum(0))
     for ppl in list(room_people(g, vnum)):
-        char_from_room(g, ppl)
+        ppl.leave()
         char_to_room(g, ppl, room_vnum(0))
 
     free_room_strings(room)
