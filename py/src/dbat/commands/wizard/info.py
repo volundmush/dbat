@@ -700,7 +700,7 @@ def _do_stat_character(g: GameWorld, ch: Character, k: Character) -> None:
         if k.memory:
             ch.send("Script memory:\r\n  Remember             Command\r\n")
             for mem in k.memory:
-                mc = dg_find.character_by_uid(g, mem.id)
+                mc = dg_find.character_by_uid(g, dg_find.Uid(dg_find.UidKind.CHARACTER, mem.id))
                 if mc is None:
                     ch.send("  ** Corrupted!\r\n")
                 elif mem.cmd:

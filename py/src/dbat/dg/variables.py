@@ -222,7 +222,7 @@ def _random_char(g: GameWorld, go: owner_ptr) -> str:
         if not rand_number(g, 0, count):
             chosen = who
         count += 1
-    return uid_text(chosen.id) if chosen is not None else ""
+    return uid_text(chosen) if chosen is not None else ""
 
 
 def _random_dir(g: GameWorld, go: owner_ptr) -> str:
@@ -350,7 +350,7 @@ def plain_value(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigg
     if vd is not None:
         return vd.value
     if str_eq_nocase(var, "self"):  # the owner's own, even for X.global(self)
-        return uid_text(go.uid)
+        return uid_text(go)
     if str_eq_nocase(var, "global"):  # so "remote varname %global%" will work
         return str(ROOM_ID_BASE)
     if str_eq_nocase(var, "ctime"):

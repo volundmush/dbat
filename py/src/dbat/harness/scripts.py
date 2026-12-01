@@ -637,9 +637,11 @@ def run(
     only: str | None,
     stubbed: bool = False,
     record_to: str | Path | None = None,
+    own_reference: bool = False,
 ) -> tuple[list[str], bool]:
     """Every trigger's case, compared with the transcript; with record_to, what ran is written there as the new
-    reference. The report and whether every case was the same."""
+    reference. The report and whether every case was the same (against Python's own reference, own_reference, a
+    pending case is not: see Tally.ok())."""
     from dbat.harness import cases as cases_module
 
     global synthetic_zone, saved_variables
@@ -654,7 +656,7 @@ def run(
         g = th.th_boot_at(TRANSCRIPT_TIME)
     except NotImplementedError as e:  # the boot's own triggers reached something not yet ported
         os.chdir(here)
-        return [f"every case pending: the boot reached {e}"], True
+        return [f"every case pending: the boot reached {e}"], not own_reference
     cases_module.recording = record_to is not None
     tally = Tally()
     try:
@@ -677,7 +679,7 @@ def run(
         os.chdir(here)
     if record_to is not None:
         write_transcript(record_to, tally.record or [])
-    return tally.summary(), tally.ok()
+    return tally.summary(), tally.ok(pending_allowed=not own_reference)
 
 
 USAGE = """usage: python -m dbat.harness.scripts SET [--record] [VNUM-PREFIX]
@@ -716,7 +718,8 @@ def main() -> int:
         if record and only:
             print("--record runs every case: it can't take a VNUM-PREFIX", file=sys.stderr)
             return 2
-        report, ok = run(transcript, world, synthetic, only, record_to=transcript if record else None)
+        report, ok = run(transcript, world, synthetic, only, record_to=transcript if record else None,
+                         own_reference=True)  # fmt: skip
         print("\n".join(report))
         return 0 if ok or record else 1
     if record:

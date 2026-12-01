@@ -23,7 +23,7 @@ lazy from dbat.consts import (
 )
 lazy from dbat.db.reset import DISABLED, attach, log_zone_error, post_reset, pre_reset
 lazy from dbat.dg import events
-lazy from dbat.dg.uids import object_by_uid
+lazy from dbat.dg.uids import object_by_id
 lazy from dbat.entities import Character, Object
 lazy from dbat.entities.characters import read_mobile
 lazy from dbat.entities.extract import finish_extractions
@@ -242,7 +242,7 @@ class Zone(Entity):
                                 mob.equipment.equip(obj, cmd.arg3)
                                 tobj = obj
                             elif (
-                                kept := object_by_uid(g, obj_id)
+                                kept := object_by_id(g, obj_id)
                             ) is not None:  # object_wear also says no if it was purged
                                 mob.inventory.add(kept)
                                 tobj = kept

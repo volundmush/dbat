@@ -20,11 +20,10 @@ lazy from dbat.dg.interpreter import RunState
 lazy from dbat.dg.program import keyword_name
 lazy from dbat.dg.triggers import Trigger, TriggerPrototype, TriggerTemplate
 lazy from dbat.dg.uids import (
-    character_by_uid,
+    Uid,
+    find_by_uid,
     find_character_anywhere,
     find_object_anywhere,
-    object_by_uid,
-    room_by_uid,
 )
 
 __all__ = [
@@ -296,7 +295,7 @@ def name_of_uid(g: GameWorld, uid: str) -> str:
     obj = find_object_anywhere(g, uid)
     if obj is not None:
         return str_format("{}", obj.name)
-    return str_format("uid = {}, (not found)", uid[1:])
+    return str_format("uid = {}, (not found)", uid)
 
 
 def _script_stat(g: GameWorld, ch: Character, sc: script_data) -> None:
@@ -471,21 +470,16 @@ def do_vdelete(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
         return
 
     # find the target script from the uid number
-    uid = parse_int(uid_s)
-    if uid <= 0:
+    uid = Uid.parse(uid_s, bare=True)
+    if uid is None:
         ch.send("vdelete: illegal id specified.\r\n")
         return
 
-    room = room_by_uid(g, uid)
-    if room is not None:
-        sc_remote = room.script
-    elif (mob := character_by_uid(g, uid)) is not None:
-        sc_remote = mob.script
-    elif (obj := object_by_uid(g, uid)) is not None:
-        sc_remote = obj.script
-    else:
+    thing = find_by_uid(g, uid)
+    if thing is None:
         ch.send("vdelete: cannot resolve specified id.\r\n")
         return
+    sc_remote = thing.script
 
     if sc_remote is None:
         ch.send("That id represents no global variables.(1)\r\n")

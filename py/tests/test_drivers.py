@@ -24,4 +24,4 @@ SLOW = ["commands", "techniques", "bot"]
 @pytest.mark.parametrize("driver", [*QUICK, *(pytest.param(d, marks=pytest.mark.slow) for d in SLOW)])
 def test_no_case_differs(driver: str) -> None:
     tally = run_parallel(REFERENCE / driver, f"dbat.harness.{driver}", None)
-    assert tally.ok(), "\n".join(tally.summary())
+    assert tally.ok(pending_allowed=False), "\n".join(tally.summary())

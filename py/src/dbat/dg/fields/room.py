@@ -24,7 +24,7 @@ from dbat.consts import (
 from dbat.dg.diagnostics import script_log
 from dbat.dg.fields import FieldQuery, FieldTable
 from dbat.dg.fields import number as _number
-from dbat.dg.uids import uid_text
+from dbat.dg.uids import character_uid, object_uid, room_uid, uid_text
 from dbat.entities import Room
 from dbat.name_table import type_name
 from dbat.util.stringutils import parse_int, str_eq_nocase
@@ -47,7 +47,7 @@ def _exit_field(dir_: int) -> Callable[[FieldQuery, Room], str]:
         if str_eq_nocase(q.subfield, "key"):
             return _number(raw_or_none(ex.key))
         if str_eq_nocase(q.subfield, "room"):
-            return uid_text(ex.to_room.value + ROOM_ID_BASE) if ex.to_room is not None else ""
+            return room_uid(ex.to_room) if ex.to_room is not None else ""
         return ""  # quirk: any other argument gives nothing, and no warning
 
     return get
@@ -55,11 +55,11 @@ def _exit_field(dir_: int) -> Callable[[FieldQuery, Room], str]:
 
 def _contents_room(q: FieldQuery, r: Room) -> str:
     if not q.has_arg():  # the newest thing there
-        return uid_text(r.contents.newest()) if r.contents else ""
+        return object_uid(r.contents.newest()) if r.contents else ""
     for id_ in r.contents.ids():
         obj = q.g.objects.find(id_)
         if obj is not None and raw_or_none(obj.item_number) == parse_int(q.subfield):  # quirk: -1 matches unique ones
-            return uid_text(obj.id)
+            return uid_text(obj)
     return ""
 
 
@@ -121,7 +121,7 @@ fields("fishing", lambda q, r: "1" if RoomFlag.FISHING in r.room_flags else "0")
 fields.path("gravity", "gravity")
 fields("id", lambda q, r: _number(r.number.value + ROOM_ID_BASE) if q.g.rooms.find(r.number) is not None else "")
 fields.path("name", "name")
-fields("people", lambda q, r: uid_text(r.people.newest()) if r.people else "")
+fields("people", lambda q, r: character_uid(r.people.newest()) if r.people else "")
 fields("roomflag", _roomflag)
 fields("sector", lambda q, r: type_name(sector_types, r.sector_type))
 fields("vnum", _vnum_room)

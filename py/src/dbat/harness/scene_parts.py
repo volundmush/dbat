@@ -617,7 +617,8 @@ def spirited(ch: Character, ki: int) -> None:
 
 
 def named(att: Character, name: str) -> None:
-    _game("char_set_pc_name")(att, name)
+    """... called this (the C++'s char_set_pc_name())."""
+    att.name = name
 
 
 def silk(g: GameWorld, att: Character, vnum: obj_vnum = obj_vnum(16703), forged: bool = False) -> Object:

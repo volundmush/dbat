@@ -56,7 +56,7 @@ def load(r: AnyRunner, argument: str) -> None:
             r.log(r.choose("mload: bad mob vnum", "oload: bad mob vnum", "mload: bad mob vnum"))  # quirk: wload's
             return
         char_to_room(g, loaded, rnum)
-        r.set_lastloaded(loaded.id)
+        r.set_lastloaded(loaded)
         events.load(loaded)
         return
     if not is_abbrev(type_, "obj"):
@@ -68,7 +68,7 @@ def load(r: AnyRunner, argument: str) -> None:
         r.log(str_format("{}load: bad object vnum", r.letter))
         return
     if not room_runs:  # quirk: a room's lastloaded is only what it loads to itself, below
-        r.set_lastloaded(object_.id)
+        r.set_lastloaded(object_)
     if isinstance(r, MobRunner):
         object_.randomize()
     # special handling to make objects able to load on a person/in a container/worn etc.
@@ -79,7 +79,7 @@ def load(r: AnyRunner, argument: str) -> None:
         else:
             obj_to_room(g, object_, room)
         if room_runs:
-            r.set_lastloaded(object_.id)
+            r.set_lastloaded(object_)
         events.load(object_)
         return
     who, target = take_arg(target)

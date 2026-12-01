@@ -11,7 +11,6 @@ from dbat.consts import (
     NUM_WEARS,
     POS_SLEEPING,
     POS_STANDING,
-    ROOM_ID_BASE,
     SEX_MALE,
     THIRST,
     AffFlag,
@@ -25,7 +24,15 @@ from dbat.dg.diagnostics import script_log
 from dbat.dg.fields import FieldQuery, FieldTable
 from dbat.dg.fields import number as _number
 from dbat.dg.fields import yes_no as _yes_no
-from dbat.dg.uids import count_items, get_object_in_equip, uid_text, wear_position
+from dbat.dg.uids import (
+    character_uid,
+    count_items,
+    get_object_in_equip,
+    object_uid,
+    room_uid,
+    uid_text,
+    wear_position,
+)
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
 from dbat.flags import GameFlag
@@ -82,7 +89,7 @@ def _player_flag_field(q: FieldQuery, c: Character, flag: PlayerFlag) -> str:
 
 
 def _uid_or_none(c: Character | None) -> str:
-    return uid_text(c.id) if c is not None else ""
+    return uid_text(c) if c is not None else ""
 
 
 def _points(q: FieldQuery, c: Character, inc: Callable[[Character, int, bool], int],
@@ -113,16 +120,16 @@ def _eq(q: FieldQuery, c: Character) -> str:
         return ""
     eq = c.worn[pos]
     assert eq is not None
-    return uid_text(eq.id)
+    return uid_text(eq)
 
 
 def _inventory(q: FieldQuery, c: Character) -> str:
     if not q.has_arg():  # the newest thing carried
-        return uid_text(c.carrying.newest()) if c.carrying else ""
+        return object_uid(c.carrying.newest()) if c.carrying else ""
     for id_ in c.carrying.ids():
         obj = q.g.objects.find(id_)
         if obj is not None and raw_or_none(obj.item_number) == parse_int(q.subfield):  # quirk: -1 matches unique ones
-            return uid_text(obj.id)
+            return uid_text(obj)
     return ""
 
 
@@ -302,7 +309,7 @@ fields("eq", _eq)
 fields("exp", _exp)
 fields("fighting", lambda q, c: _uid_or_none(c.fighting))
 fields("flying", lambda q, c: _yes_no(has_flag(c, AffFlag.FLYING)))
-fields("follower", lambda q, c: uid_text(c.follower_ids.newest()) if c.follower_ids else "")
+fields("follower", lambda q, c: character_uid(c.follower_ids.newest()) if c.follower_ids else "")
 fields("global", _global_char)
 fields("gold", _zenni)
 fields("has_item", lambda q, c: _number(int(_char_has_item(q.g, q.subfield, c))) if q.has_arg() else "")
@@ -332,7 +339,7 @@ fields("pos", _pos)
 fields("prac", _prac)
 fields("pref", lambda q, c: _named_flag(q, PrefFlag, lambda f: has_flag(c, f)))
 fields("race", lambda q, c: c.race.pc_name)
-fields("room", lambda q, c: uid_text(c.in_room.value + ROOM_ID_BASE if c.in_room is not None else ROOM_ID_BASE))
+fields("room", lambda q, c: room_uid(c.in_room))
 fields("rpp", _rpp)
 fields("sex", lambda q, c: genders[c.sex])
 fields("size", _size)

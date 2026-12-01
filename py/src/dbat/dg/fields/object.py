@@ -6,7 +6,6 @@ from collections.abc import Callable
 
 from dbat.consts import (
     ITEM_CONTAINER,
-    ROOM_ID_BASE,
     VAL_ALL_HEALTH,
     AffFlag,
     ExtraFlag,
@@ -16,7 +15,7 @@ from dbat.consts import (
 from dbat.dg.diagnostics import obj_room, script_log
 from dbat.dg.fields import FieldQuery, FieldTable
 from dbat.dg.fields import number as _number
-from dbat.dg.uids import count_items, uid_text
+from dbat.dg.uids import count_items, object_uid, room_uid, uid_text
 from dbat.entities import Object
 from dbat.entities.flags import set_flag
 from dbat.flags import GameFlag
@@ -100,7 +99,7 @@ def _next_in_list(q: FieldQuery, o: Object) -> str:
         lst = None
     nxt = lst.after(o.id) if lst is not None else 0
     found = q.g.objects.find(nxt) if nxt else None
-    return uid_text(found.id) if found is not None else ""
+    return uid_text(found) if found is not None else ""
 
 
 def _size_obj(q: FieldQuery, o: Object) -> str:
@@ -159,8 +158,8 @@ def _unknown(q: FieldQuery, o: Object, in_table: bool) -> str:
 fields = FieldTable(Object, _unknown)
 
 fields("affects", lambda q, o: _has_flag(q, AffFlag, o.bitvector))
-fields("carried_by", lambda q, o: uid_text(o.carried_by.id) if o.carried_by is not None else "")
-fields("contents", lambda q, o: uid_text(o.contains.newest()) if o.contains else "")
+fields("carried_by", lambda q, o: uid_text(o.carried_by) if o.carried_by is not None else "")
+fields("contents", lambda q, o: object_uid(o.contains.newest()) if o.contains else "")
 fields("cost", _cost)
 fields("cost_per_day", _cost_per_day)
 fields("count", lambda q, o: _number(_count_in(q, o)) if o.type_flag == ITEM_CONTAINER else "0")
@@ -168,13 +167,13 @@ fields("extra", lambda q, o: _has_flag(q, ExtraFlag, o.extra_flags))
 fields("has_in", lambda q, o: "1" if o.type_flag == ITEM_CONTAINER and _count_in(q, o) else "0")
 fields("health", _health)
 fields.path("id", "id")
-fields("is_inroom", lambda q, o: uid_text(o.in_room.value + ROOM_ID_BASE) if o.in_room is not None else "")
+fields("is_inroom", lambda q, o: room_uid(o.in_room) if o.in_room is not None else "")
 fields("is_pc", lambda q, o: "-1")
 fields("itemflag", _itemflag)
 fields.path("level", "level")
 fields("name", _name_obj)
 fields("next_in_list", _next_in_list)
-fields("room", lambda q, o: uid_text(r.value + ROOM_ID_BASE) if (r := obj_room(o)) is not None else "")
+fields("room", lambda q, o: room_uid(r) if (r := obj_room(o)) is not None else "")
 fields("setaffects", lambda q, o: _toggle_flag(q, AffFlag, o, "bitvector"))
 fields("setextra", lambda q, o: _toggle_flag(q, ExtraFlag, o, "extra_flags"))
 fields("shortdesc", _shortdesc)
@@ -185,4 +184,4 @@ for _n in range(8):
     fields(f"val{_n}", _value(_n))
 fields("vnum", _vnum_obj)
 fields("weight", _weight)
-fields("worn_by", lambda q, o: uid_text(o.worn_by.id) if o.worn_by is not None else "")
+fields("worn_by", lambda q, o: uid_text(o.worn_by) if o.worn_by is not None else "")

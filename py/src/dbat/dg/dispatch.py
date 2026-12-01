@@ -14,7 +14,6 @@ from dbat.consts import (
     NUM_WEARS,
     SCRIPT_ERROR_CODE,
     TRIG_NEW,
-    UID_CHAR,
     AffFlag,
     ExtraFlag,
     MobTrig,
@@ -36,10 +35,12 @@ from dbat.registry import id_list
 from dbat.structs import GameWorld, script_data, script_memory
 from dbat.util.args import skip_spaces
 from dbat.util.ctype import is_punct, is_space, to_lower
-from dbat.util.formatting import Char, str_format
+from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import str_eq_nocase
+lazy from dbat.dg.uids import object_by_id as _object_by_id
+lazy from dbat.dg.uids import uid_text
 
 __all__ = [
     "Gods",
@@ -64,7 +65,7 @@ __all__ = [
     "mob_random",
     "mob_receive",
     "mob_speech",
-    "object_by_uid",
+    "object_by_id",
     "object_cast",
     "object_command",
     "object_consume",
@@ -179,12 +180,12 @@ def _has_type(owner: owner_ptr, types: int) -> bool:
 
 def add_char_uid_var(trig: Trigger, name: str, c: Character, context: int) -> None:
     """(dg_variables.cpp) Sets trigger variable name to c's UID, so the script can use %name% to refer to it."""
-    trig.var_list.set(name, str_format("{:c}{:d}", Char(UID_CHAR), c.id), context)
+    trig.var_list.set(name, uid_text(c), context)
 
 
 def add_obj_uid_var(trig: Trigger, name: str, o: Object, context: int) -> None:
     """(dg_variables.cpp) Sets trigger variable name to o's UID."""
-    trig.var_list.set(name, str_format("{:c}{:d}", Char(UID_CHAR), o.id), context)
+    trig.var_list.set(name, uid_text(o), context)
 
 
 def is_valid_target(g: GameWorld, ch: Character, gods: Gods) -> bool:
@@ -201,11 +202,9 @@ def is_valid_target(g: GameWorld, ch: Character, gods: Gods) -> bool:
     return not has_flag(ch, PrefFlag.NOHASSLE) or has_flag(ch, PrefFlag.TEST)
 
 
-def object_by_uid(g: GameWorld, n: int) -> Object | None:
-    """(dg_lookup.cpp) The object of UID n: dbat.dg.uids.find_obj()."""
-    from dbat.dg.uids import object_by_uid as found
-
-    return found(g, n)
+def object_by_id(g: GameWorld, id_: int) -> Object | None:
+    """The object of that id: dbat.dg.uids.object_by_id()."""
+    return _object_by_id(g, id_)
 
 
 def _set_direction(t: Trigger, dir_: int, coming_from: bool) -> None:
@@ -602,7 +601,7 @@ def mob_receive(g: GameWorld, ch: Character, actor: Character, obj: Object) -> b
     # by id, because plenty of scripts purge what they're given
     if actor.is_dead() or ch.is_dead():
         return False
-    found = object_by_uid(g, id_)
+    found = object_by_id(g, id_)
     if found is None or found.carried_by is not actor:
         return False
     return r.value != 0

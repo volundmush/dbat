@@ -24,12 +24,12 @@ from dbat.dg.uids import (
     get_obj_by_obj,
     get_obj_in_room,
     get_obj_near_obj,
+    uid_text,
 )
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_of
 from dbat.util.args import take_arg
 from dbat.util.ctype import is_digit
-from dbat.util.formatting import Char, str_format
 from dbat.util.stringutils import parse_int
 from dbat.vnum import raw_or_none, room_vnum
 lazy from dbat.systems.search import get_char_room_vis, get_char_vis, get_obj_vis, search_target
@@ -91,12 +91,12 @@ class Runner[O: Character | Object | Room]:
 
         return search_block(word, dirs, False)
 
-    def set_lastloaded(self, id_: int) -> None:
+    def set_lastloaded(self, thing: Character | Object) -> None:
         """The owner's script global "lastloaded": what it loaded last."""
 
         sc = self.owner.script
         if sc is not None:  # It _should_ have, but it might be detached.
-            sc.global_vars.set("lastloaded", str_format("{:c}{:d}", Char(UID_CHAR), id_), 0)
+            sc.global_vars.set("lastloaded", uid_text(thing), 0)
 
 
 def mob_cmd_allowed(g: GameWorld, ch: Character, check_charm: bool) -> bool:

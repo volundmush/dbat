@@ -24,5 +24,5 @@ def test_no_case_differs(name: str) -> None:
     transcript, world, synthetic = reference_for(name)
     if not transcript.exists():
         pytest.skip(f"no {transcript}: record it with python -m dbat.harness.scripts {name} --record")
-    report, ok = run(transcript, world, synthetic, None)
+    report, ok = run(transcript, world, synthetic, None, own_reference=True)
     assert ok, "\n".join(report)

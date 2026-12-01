@@ -130,7 +130,7 @@ def cast(caster: Character, victim: Character | None, obj: Object | None, spelln
     obj_id = obj.id if obj is not None else 0
 
     def gone() -> bool:
-        return caster.is_dead() or (obj is not None and d.object_by_uid(g, obj_id) is None)
+        return caster.is_dead() or (obj is not None and d.object_by_id(g, obj_id) is None)
 
     if not d.room_cast(g, caster, victim, obj, spellnum) or gone():
         return False

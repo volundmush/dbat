@@ -247,5 +247,9 @@ class Tally:
             lines.append(f"  {n} {why}")
         return lines
 
-    def ok(self) -> bool:
-        return self.differ == 0 and self.missing == 0 and self.gone == 0
+    def ok(self, pending_allowed: bool = True) -> bool:
+        """No case differs, is new or is gone; and, unless pending_allowed, none is pending. Against Python's own
+        reference a pending case it has as pending too is the same, so one counted pending once ran: what it checked
+        is no longer checked (as when the game loses a function a scene calls). Against an old C++ transcript pending
+        is only what isn't ported yet."""
+        return self.differ == 0 and self.missing == 0 and self.gone == 0 and (pending_allowed or self.pending == 0)

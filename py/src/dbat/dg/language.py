@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 from dbat.structs import GameWorld
 from dbat.vnum import trig_vnum
 lazy from dbat.dg.triggers import Trigger
+lazy from dbat.dg.uids import Uid
 
 if TYPE_CHECKING:
     from dbat.dg.interpreter import _runner  # pyright: ignore[reportPrivateUsage]
@@ -63,11 +64,11 @@ def _word_has(sc: script_data | None, bits: int) -> bool:
 
 def _run_object_triggers(g: GameWorld, bits: int, run: Callable[[GameWorld, Object], None]) -> None:
     """By id, because a trigger can purge any object at all, including the next one in the list."""
-    from dbat.dg.uids import object_by_uid
+    from dbat.dg.uids import object_by_id
 
     ids = [id_ for id_, thing in g.objects.visit() if _word_has(thing.script, bits)]
     for id_ in ids:
-        obj = object_by_uid(g, id_)
+        obj = object_by_id(g, id_)
         if obj is not None and _word_has(obj.script, bits):
             run(g, obj)
 
@@ -271,17 +272,15 @@ def evaluate_command(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: 
 
 def _find_target(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger,
                  id_text: str) -> Character | Object | Room | None:  # fmt: skip
-    """The thing an attach or detach id names, worked out as an expression."""
+    """The thing an attach or detach id names (a UID, or the bare number %x.id% gives), worked out as an
+    expression."""
     from dbat.dg.expressions import evaluate_text
-    from dbat.dg.uids import character_by_uid, object_by_uid, room_by_uid
-    from dbat.util.stringutils import parse_int
+    from dbat.dg.uids import Uid, find_by_uid
 
-    if not id_text or parse_int(id_text) == 0:
+    if Uid.parse(id_text, bare=True) is None:
         return None
-    id_ = parse_int(evaluate_text(g, id_text, go, sc, trig))  # parse and locate the id specified
-    if not id_:
-        return None
-    return character_by_uid(g, id_) or object_by_uid(g, id_) or room_by_uid(g, id_)
+    uid = Uid.parse(evaluate_text(g, id_text, go, sc, trig), bare=True)
+    return find_by_uid(g, uid) if uid is not None else None
 
 
 def _process_attach(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd: str) -> None:
@@ -339,8 +338,9 @@ def _process_detach(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: T
 
 
 def _makeuid_var(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd: str) -> None:
-    """makeuid <variable> <id> | <mob|obj|room> <name>: the variable gets the UID."""
-    from dbat.consts import ROOM_ID_BASE, UID_CHAR
+    """makeuid <variable> <id> | <mob|obj|room> <name>: the variable gets the UID (an id is the bare number %x.id%
+    gives)."""
+    from dbat.consts import UID_CHAR
     from dbat.dg import uids as F
     from dbat.dg.expressions import evaluate_text
     from dbat.util.args import skip_spaces, take_word
@@ -360,7 +360,9 @@ def _makeuid_var(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trig
         _log_arg(g, trig, "makeuid invalid id arg: '{}'", cmd)
         return
     if parse_int(arg) != 0:  # easy, if you pass an id number
-        uid = str_format("{:c}{}", Char(UID_CHAR), evaluate_text(g, arg, go, sc, trig))
+        number = evaluate_text(g, arg, go, sc, trig)
+        parsed = F.Uid.parse(number, bare=True)
+        uid = str(parsed) if parsed is not None else str_format("{:c}{}", Char(UID_CHAR), number)
     else:  # a lot more work without it
         if not name:
             _log_arg(g, trig, "makeuid needs name: '{}'", cmd)
@@ -368,15 +370,15 @@ def _makeuid_var(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trig
         if is_abbrev(arg, "mob"):
             c = go.makeuid_character(name)
             if c is not None:
-                uid = F.uid_text(c.id)
+                uid = F.uid_text(c)
         elif is_abbrev(arg, "obj"):
             o = go.makeuid_object(name)
             if o is not None:
-                uid = F.uid_text(o.id)
+                uid = F.uid_text(o)
         elif is_abbrev(arg, "room"):
             r = go.script_room()
             if r is not None and g.rooms.find(r) is not None:
-                uid = F.uid_text(r.value + ROOM_ID_BASE)
+                uid = F.room_uid(r)
         else:
             _log_arg(g, trig, "makeuid syntax error: '{}'", cmd)
             return
@@ -411,29 +413,23 @@ def _process_unset(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: str
         trig.var_list.erase(var)
 
 
-def _find_remote_script(g: GameWorld, trig: Trigger, uid: int) -> tuple[bool, script_data | None, bool]:
-    """The script of the thing uid names, as remote and rdelete find it: (found, the script, whether it is a
-    player's). Not found is logged."""
+def _find_remote_script(g: GameWorld, trig: Trigger, uid: Uid, uid_p: str) -> tuple[bool, script_data | None, bool]:
+    """The script of the thing uid (given as uid_p) names, as remote and rdelete find it: (found, the script, whether
+    it is a player's). Not found is logged."""
     from dbat.dg.diagnostics import script_log
-    from dbat.dg.uids import character_by_uid, object_by_uid, room_by_uid
+    from dbat.dg.uids import find_by_uid
+    from dbat.entities import Character
 
-    room = room_by_uid(g, uid)
-    if room is not None:
-        return True, room.script, False
-    mob = character_by_uid(g, uid)
-    if mob is not None:
-        return True, mob.script, not mob.is_npc()
-    obj = object_by_uid(g, uid)
-    if obj is not None:
-        return True, obj.script, False
-    script_log(g, "Trigger: {}, VNum {:d}. remote: uid '{:d}' invalid", trig.name, trig.vnum(), uid)
-    return False, None, False
+    thing = find_by_uid(g, uid)
+    if thing is None:
+        script_log(g, "Trigger: {}, VNum {:d}. remote: uid '{}' invalid", trig.name, trig.vnum(), uid_p)
+        return False, None, False
+    return True, thing.script, isinstance(thing, Character) and not thing.is_npc()
 
 
 def _process_remote(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: str) -> None:
     """remote <variable_name> <uid>: copies a locally owned variable to the globals of another script."""
     from dbat.util.args import take_arg, take_word
-    from dbat.util.stringutils import parse_int
 
     _, rest = take_word(cmd)  # "remote"
     var, rest = take_arg(rest)
@@ -448,13 +444,13 @@ def _process_remote(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: st
     if vd is None:
         _log_arg(g, trig, "local var '{}' not found in remote call", var)
         return
-    uid = parse_int(uid_p)  # find the target script from the uid number
-    if uid <= 0:
+    uid = Uid.parse(uid_p, bare=True)  # find the target script from the uid (or %x.id%'s number)
+    if uid is None:
         _log_arg(g, trig, "remote: illegal uid '{}'", uid_p)
         return
     # for all but PC's, context comes from the existing context. for PC's, context is 0 (global)
     context = vd.context
-    found, sc_remote, is_player = _find_remote_script(g, trig, uid)
+    found, sc_remote, is_player = _find_remote_script(g, trig, uid, uid_p)
     if not found:
         return
     if is_player:
@@ -467,7 +463,6 @@ def _process_remote(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: st
 def _process_rdelete(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: str) -> None:
     """rdelete <variable_name> <uid>: deletes a variable from the globals of another script."""
     from dbat.util.args import take_arg, take_word
-    from dbat.util.stringutils import parse_int
 
     _, rest = take_word(cmd)  # "rdelete"
     var, rest = take_arg(rest)
@@ -475,11 +470,11 @@ def _process_rdelete(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: s
     if not var or not uid_p:
         _log_arg(g, trig, "rdelete: invalid arguments '{}'", cmd)
         return
-    uid = parse_int(uid_p)
-    if uid <= 0:
+    uid = Uid.parse(uid_p, bare=True)
+    if uid is None:
         _log_arg(g, trig, "rdelete: illegal uid '{}'", uid_p)
         return
-    found, sc_remote, _ = _find_remote_script(g, trig, uid)
+    found, sc_remote, _ = _find_remote_script(g, trig, uid, uid_p)
     if not found or sc_remote is None:
         return  # no script to delete a trigger from
     assert sc is not None
