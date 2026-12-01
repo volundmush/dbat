@@ -5,6 +5,7 @@
     py/.venv/bin/python tools/entities_codemod.py accessors   # E3: the simple accessors made field reads and writes
     py/.venv/bin/python tools/entities_codemod.py properties  # E3: id references and player-only fields made properties
     py/.venv/bin/python tools/entities_codemod.py components  # E4: moves and walks made the components' methods
+    py/.venv/bin/python tools/entities_codemod.py methods     # E5: the functions of e5_renames.py made methods
 
 rename: char_data -> Character and the rest (CLASSES), by whole word in py/src and py/tests (the names are unique);
 each class moves from dbat/structs.py to its own module (MODULES), re-exported lazily by dbat/entities/__init__.py;
@@ -535,6 +536,10 @@ def main() -> None:
     match sys.argv[1:]:
         case ["components"]:
             components()
+        case ["methods"]:
+            import e5_methods
+
+            e5_methods.main()
         case ["rename"]:
             rename()
         case ["accessors"]:

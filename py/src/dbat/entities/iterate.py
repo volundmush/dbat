@@ -16,17 +16,13 @@ from dbat.structs import id_table
 
 if TYPE_CHECKING:
     from dbat.entities import Character, Object, Room
-    from dbat.structs import GameWorld, descriptor_data
+    from dbat.structs import GameWorld
     from dbat.vnum import room_vnum
 
 __all__ = [
     "char_list",
     "char_list_from",
-    "each_affected",
-    "each_char",
-    "each_desc",
-    "each_fighting",
-    "each_obj",
+    "each_member_of",
     "first_char",
     "first_obj",
     "obj_list",
@@ -34,6 +30,7 @@ __all__ = [
     "place_of",
     "room_contents",
     "room_people",
+    "walk",
 ]
 
 type obj_place = tuple[room_vnum | None, int, int, int]
@@ -49,7 +46,7 @@ def place_of(o: Object) -> obj_place:
     )
 
 
-def _walk[T, K](
+def walk[T, K](
     entries: list[tuple[int, K]], resolve: Callable[[int], T | None], where: Callable[[T], K]
 ) -> Iterator[T]:
     for id_, key in entries:
@@ -65,7 +62,7 @@ def _chars_in_room_list(g: GameWorld, list_: id_list) -> Iterator[Character]:
         ch = char_by_id(g, id_)
         if ch is not None:
             entries.append((id_, ch.in_room))
-    return _walk(entries, lambda id_: char_by_id(g, id_), lambda ch: ch.in_room)
+    return walk(entries, lambda id_: char_by_id(g, id_), lambda ch: ch.in_room)
 
 
 def _objs_in_content_list(g: GameWorld, list_: id_list) -> Iterator[Object]:
@@ -75,22 +72,7 @@ def _objs_in_content_list(g: GameWorld, list_: id_list) -> Iterator[Object]:
         o = obj_by_id(g, id_)
         if o is not None:
             entries.append((id_, place_of(o)))
-    return _walk(entries, lambda id_: obj_by_id(g, id_), place_of)
-
-
-def each_char(g: GameWorld) -> Iterator[Character]:
-    """Every character in the game, NPCs and players alike."""
-    return _walk([(id_, 0) for id_, _ in g.characters.visit()], lambda id_: char_by_id(g, id_), lambda _: 0)
-
-
-def each_obj(g: GameWorld) -> Iterator[Object]:
-    """Every object in the game, wherever it is."""
-    return _walk([(id_, 0) for id_, _ in g.objects.visit()], lambda id_: obj_by_id(g, id_), lambda _: 0)
-
-
-def each_desc(g: GameWorld) -> Iterator[descriptor_data]:
-    """Every connection, playing or not."""
-    return _walk([(num, 0) for num, _ in g.descriptors.visit()], g.descriptors.find, lambda _: 0)
+    return walk(entries, lambda id_: obj_by_id(g, id_), place_of)
 
 
 def room_people(g: GameWorld, room: room_vnum | Room | None) -> Iterator[Character]:
@@ -138,14 +120,14 @@ def obj_list_from(g: GameWorld, list_: id_list, start: Object | None) -> Iterato
         return iter(())
     if not list_.contains(start.id):
         entries.append((start.id, place_of(start)))
-        return _walk(entries, lambda id_: obj_by_id(g, id_), place_of)
+        return walk(entries, lambda id_: obj_by_id(g, id_), place_of)
     on = False
     for id_ in list_.ids():
         on = on or id_ == start.id
         o = obj_by_id(g, id_) if on else None
         if o is not None:
             entries.append((id_, place_of(o)))
-    return _walk(entries, lambda id_: obj_by_id(g, id_), place_of)
+    return walk(entries, lambda id_: obj_by_id(g, id_), place_of)
 
 
 def char_list_from(g: GameWorld, list_: id_list, start: Character | None) -> Iterator[Character]:
@@ -159,18 +141,10 @@ def char_list_from(g: GameWorld, list_: id_list, start: Character | None) -> Ite
         ch = char_by_id(g, id_) if on else None
         if ch is not None:
             entries.append((id_, ch.in_room))
-    return _walk(entries, lambda id_: char_by_id(g, id_), lambda ch: ch.in_room)
+    return walk(entries, lambda id_: char_by_id(g, id_), lambda ch: ch.in_room)
 
 
-def _each_member_of(list_: id_table[Character]) -> Iterator[Character]:
+def each_member_of(list_: id_table[Character]) -> Iterator[Character]:
     """The characters in a list of them (the fighting, the affected), found through the list itself: a player at the
     menu is unregistered, but their affects still wear off."""
-    return _walk([(id_, 0) for id_, _ in list_.visit()], list_.find, lambda _: 0)
-
-
-def each_fighting(g: GameWorld) -> Iterator[Character]:
-    return _each_member_of(g.combat_list)
-
-
-def each_affected(g: GameWorld) -> Iterator[Character]:
-    return _each_member_of(g.affect_list)
+    return walk([(id_, 0) for id_, _ in list_.visit()], list_.find, lambda _: 0)

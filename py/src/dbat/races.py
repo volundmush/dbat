@@ -187,6 +187,9 @@ class Race:
         """The practice points unlocking the form of tier costs, once."""
         return 0
 
+    def has_tail(self) -> bool:
+        return self in (Race.ICER, Race.BIO, Race.SAIYAN, Race.HALFBREED)
+
 
 def _table(name: str) -> list[transform_bonus]:
     from dbat.systems import races

@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING
 
 from dbat.consts import LOG_BRF, AffFlag
 from dbat.entities import Character, Object, Room
-from dbat.entities.character_utils import char_get_name, char_is_npc
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_get_name
 from dbat.skills import Spell
@@ -62,9 +61,7 @@ def do_dg_cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigge
     from dbat.dg.dg_find import get_char, get_obj
     from dbat.dg.dg_scripts import trig_get_vnum
     from dbat.dg.errors import script_log
-    from dbat.entities.character_utils import char_get_level
     from dbat.entities.characters import read_mobile
-    from dbat.entities.extract import extract_char
     from dbat.systems.spell_parser import call_magic
     from dbat.util.args import take_arg
 
@@ -146,9 +143,9 @@ def do_dg_cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigge
         caster_room.people.add(caster.id)  # there, without char_to_room()'s side effects
         caster.in_room = caster_room.number
         call_magic(g, caster, tch, tobj, sinfo, DG_SPELL_LEVEL, CAST_SPELL, arg)
-        extract_char(g, caster)
+        caster.extract()
     else:
-        call_magic(g, caster, tch, tobj, sinfo, char_get_level(caster), CAST_SPELL, arg)
+        call_magic(g, caster, tch, tobj, sinfo, caster.total_level(), CAST_SPELL, arg)
 
 
 _APPLY_TYPE = 1
@@ -162,7 +159,6 @@ def do_dg_affect(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trig
     from dbat.dg.dg_find import get_char
     from dbat.dg.dg_scripts import trig_get_vnum
     from dbat.dg.errors import script_log
-    from dbat.entities.affect import affect_from_char, affect_to_char
     from dbat.structs import affected_type
     from dbat.util.args import skip_spaces, take_word
     from dbat.util.stringutils import parse_int, str_eq_nocase
@@ -213,7 +209,7 @@ def do_dg_affect(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trig
         return
 
     if str_eq_nocase(value_p, "off"):
-        affect_from_char(g, ch, Spell.SCRIPT_INFLICTED)
+        ch.remove_affects_of(Spell.SCRIPT_INFLICTED)
         return
 
     # add the affect
@@ -229,49 +225,47 @@ def do_dg_affect(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trig
         found = AffFlag.from_bit(i)  # found among the affects' names above
         assert found is not None
         af.bitvector = found
-    affect_to_char(g, ch, af)
+    ch.add_affect(af)
 
 
 def _send_char_pos(g: GameWorld, ch: Character, dam: int) -> None:
     from dbat.consts import POS_DEAD, POS_INCAP, POS_MORTALLYW, POS_STUNNED, act_to
-    from dbat.entities.character_utils import getCurPL, getEffMaxPL, send_to_char
     from dbat.net.messages import act, act_target
 
     room = act_target(act_to.room)
     if ch.position == POS_MORTALLYW:
         act(g, "$n is mortally wounded, and will die soon, if not aided.", True, ch, None, None, room)
-        send_to_char(g, ch, "You are mortally wounded, and will die soon, if not aided.\r\n")
+        ch.send("You are mortally wounded, and will die soon, if not aided.\r\n")
     elif ch.position == POS_INCAP:
         act(g, "$n is incapacitated and will slowly die, if not aided.", True, ch, None, None, room)
-        send_to_char(g, ch, "You are incapacitated and will slowly die, if not aided.\r\n")
+        ch.send("You are incapacitated and will slowly die, if not aided.\r\n")
     elif ch.position == POS_STUNNED:
         act(g, "$n is stunned, but will probably regain consciousness again.", True, ch, None, None, room)
-        send_to_char(g, ch, "You're stunned, but will probably regain consciousness again.\r\n")
+        ch.send("You're stunned, but will probably regain consciousness again.\r\n")
     elif ch.position == POS_DEAD:
         act(g, "$n is dead!  R.I.P.", False, ch, None, None, room)
-        send_to_char(g, ch, "You are dead!  Sorry...\r\n")
+        ch.send("You are dead!  Sorry...\r\n")
     else:  # >= POSITION SLEEPING
-        if dam > (getEffMaxPL(g, ch) >> 2):
+        if dam > (ch.effective_maximum_power_level() >> 2):
             act(g, "That really did HURT!", False, ch, None, None, act_target(act_to.actor))
-        if getCurPL(g, ch) < (getEffMaxPL(g, ch) >> 2):
-            send_to_char(g, ch, "@rYou wish that your wounds would stop BLEEDING so much!@n\r\n")
+        if ch.current_power_level() < (ch.effective_maximum_power_level() >> 2):
+            ch.send("@rYou wish that your wounds would stop BLEEDING so much!@n\r\n")
 
 
 def script_damage(g: GameWorld, vict: Character, dam: int) -> None:
     from dbat.consts import POS_DEAD, AdminFlag
-    from dbat.entities.character_utils import decCurHealth, send_to_char
     from dbat.systems.fight import update_pos
 
     if has_flag(vict, AdminFlag.NODAMAGE) and dam > 0:
-        send_to_char(g, vict, "Being the cool immortal you are, you sidestep a trap, obviously placed to kill you.\r\n")
+        vict.send("Being the cool immortal you are, you sidestep a trap, obviously placed to kill you.\r\n")
         return
-    decCurHealth(g, vict, dam, 0)
+    vict.lose_health(dam, 0)
     update_pos(g, vict)
     _send_char_pos(g, vict, dam)
     if vict.position == POS_DEAD:
-        if not char_is_npc(vict):
+        if not vict.is_npc():
             mudlog(
-                g, LOG_BRF, 0, True, "{} killed by script at {}", char_get_name(vict), room_get_name(g, vict.in_room)
+                g, LOG_BRF, 0, True, "{} killed by script at {}", vict.display_name(), room_get_name(g, vict.in_room)
             )
         die(g, vict, None)
 

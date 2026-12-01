@@ -30,8 +30,7 @@ from dbat.db.players.index import create_entry, save_player_index
 from dbat.db.players.pfile import save_char
 from dbat.dg.dg_event import event_init
 from dbat.entities import Character
-from dbat.entities.character_utils import admin_set, char_get_level, char_get_name, getCurKI, getCurPL, getCurST
-from dbat.entities.characters import clear_char, init_char
+from dbat.entities.characters import clear_char
 from dbat.entities.game_world import game_now, game_world_create
 from dbat.entities.room_utils import room_of
 from dbat.io.files import read_text
@@ -211,16 +210,16 @@ def th_player_as(g: GameWorld, name: str, admlevel: int, race: Race, sensei: Sen
     ch.race = race
     ch.sensei = sensei
     ch.pfilepos = create_entry(g, ch.name)
-    init_char(g, ch)
+    ch.init_new_player()
     ch.time.birth = game_now(g) - birth_age(g, ch)  # what the first load would do anyway
     save_char(g, ch)
     save_player_index(g)
 
     enter_player_game(g, d)
     d.connected = CON_PLAYING
-    if char_get_level(ch) == 0:
+    if ch.total_level() == 0:
         do_start(g, ch)
-    admin_set(g, ch, admlevel)
+    ch.set_admin_level(admlevel)
     th_take_output(g, ch)
     return ch
 
@@ -349,15 +348,15 @@ def th_write_case_record(g: GameWorld, chars: list[Character], full: bool) -> st
     of each unless full), and who and what is in the fixture's rooms."""
     out = [str_format("rng {:d}\n", g.rng_seed)]
     for ch in chars:
-        out.append(str_format("== {} sees:\n{}\n", char_get_name(ch), th_output(ch)))
+        out.append(str_format("== {} sees:\n{}\n", ch.display_name(), th_output(ch)))
         Crash_crashsave(g, ch)
         save_char(g, ch)
-        path = player_path(PLR_FILE, char_get_name(ch))
+        path = player_path(PLR_FILE, ch.display_name())
         if path is not None:
-            out.append(str_format("== {} saved: {}", char_get_name(ch), _saved_text(th_file_text(path), full)))
-        path = player_path(NEW_OBJ_FILES, char_get_name(ch))
+            out.append(str_format("== {} saved: {}", ch.display_name(), _saved_text(th_file_text(path), full)))
+        path = player_path(NEW_OBJ_FILES, ch.display_name())
         if path is not None:
-            out.append(str_format("== {} carries: {}", char_get_name(ch), _saved_text(th_file_text(path), full)))
+            out.append(str_format("== {} carries: {}", ch.display_name(), _saved_text(th_file_text(path), full)))
     for n in range(300, 400):
         v = room_vnum(n)
         r = room_of(g, v)
@@ -371,13 +370,13 @@ def th_write_case_record(g: GameWorld, chars: list[Character], full: bool) -> st
             fighting = who.fighting
             line += str_format(
                 " {}({:d}/{:d}/{:d} pos {:d}{}{})",
-                char_get_name(who),
-                getCurPL(g, who),
-                getCurKI(g, who),
-                getCurST(g, who),
+                who.display_name(),
+                who.current_power_level(),
+                who.current_ki(),
+                who.current_stamina(),
                 who.position,
                 " fighting " if fighting is not None else "",
-                char_get_name(fighting) if fighting is not None else "",
+                fighting.display_name() if fighting is not None else "",
             )
         for id_ in r.contents.ids():
             obj = g.objects.find(id_)

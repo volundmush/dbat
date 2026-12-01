@@ -9,6 +9,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, ClassVar, cast
 
+lazy from dbat.entities.character_utils import SENSEI_ROOMS, SENSEI_START_ROOMS
+lazy from dbat.vnum import room_vnum
+
 if TYPE_CHECKING:
     from dbat.entities import Character
     from dbat.races import Race
@@ -96,6 +99,16 @@ class Sensei:
     def available_for(self, race: Race) -> bool:
         """Whether it teaches the race: its one race, or every race but androids."""
         return race.key == self.only_race if self.only_race is not None else race.key != "android"
+
+    def location_id(self) -> room_vnum:
+        """Where the sensei of class s_id teaches (300 for none)."""
+        return room_vnum(SENSEI_ROOMS.get(self, 300))
+
+    def start_room(self) -> room_vnum:
+        return room_vnum(SENSEI_START_ROOMS.get(self, 300))
+
+    def gravity_tolerance(self) -> int:
+        return 10 if self == Sensei.BARDOCK else 0
 
 
 class Roshi(Sensei):

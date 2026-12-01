@@ -5,27 +5,18 @@ this is the vnum one."""
 from __future__ import annotations
 
 from dbat.consts import (
-    ITEM_CAMPFIRE,
-    SECT_CITY,
-    SECT_IMPORTANT,
     SECT_INSIDE,
-    SECT_SHOP,
-    SECT_SPACE,
-    SUN_DARK,
-    SUN_SET,
-    RoomFlag,
 )
 from dbat.entities import Room, Zone
 from dbat.registry import id_list
 from dbat.structs import GameWorld, extra_descr_data, room_direction_data
-from dbat.vnum import obj_vnum, raw_or_none, room_vnum
+from dbat.vnum import raw_or_none, room_vnum
 
 __all__ = [
     "cook_element",
     "num_pc_in_room",
     "room_contents_slot",
     "room_ex_description",
-    "room_ex_description_slot",
     "room_get_dir_option",
     "room_get_dmg",
     "room_get_geffect",
@@ -81,43 +72,20 @@ def room_get_dir_option(g: GameWorld, room: room_vnum | None, i: int) -> room_di
 
 
 def cook_element(g: GameWorld, room: room_vnum | None) -> int:
-    """A campfire in the room (1), or the grill (2, object 19093): the last of them found, newest first."""
-    found = 0
+    """The room's cooking fire (Room.cooking_fire()); none for no room."""
     r = room_of(g, room)
-    if r is None:
-        return 0
-    for id_ in r.contents.ids():
-        obj = g.objects.find(id_)
-        if obj is None:
-            continue
-        if obj.type_flag == ITEM_CAMPFIRE:
-            found = 1
-        elif obj.item_number == obj_vnum(19093):
-            found = 2
-    return found
+    return r.cooking_fire() if r is not None else 0
 
 
 def room_is_dark(g: GameWorld, room: room_vnum | None) -> bool:
+    """Room.is_dark(); no such room is logged and lit."""
     r = room_of(g, room)
     if r is None:
         from dbat.util.log import mud_log
 
         mud_log("room_is_dark: Invalid room {:d}.", raw_or_none(room))
         return False
-    if r.light:
-        return False
-    if cook_element(g, room):
-        return False
-    flags = r.room_flags
-    if RoomFlag.NOINSTANT in flags:
-        return RoomFlag.DARK in flags
-    if RoomFlag.DARK in flags:
-        return True
-    if RoomFlag.INDOORS in flags:
-        return False
-    if r.sector_type in (SECT_INSIDE, SECT_CITY, SECT_IMPORTANT, SECT_SHOP, SECT_SPACE):
-        return False
-    return g.weather_info.sunlight in (SUN_SET, SUN_DARK)
+    return r.is_dark()
 
 
 def room_is_light(g: GameWorld, room: room_vnum | None) -> bool:
@@ -161,11 +129,9 @@ def room_get_zone(g: GameWorld, room: room_vnum | None) -> Zone | None:
 
 
 def room_sunken(g: GameWorld, room: room_vnum | None) -> bool:
-    """Under water: a mystical cube of it, or the sector."""
-    from dbat.consts import SECT_UNDERWATER
-
+    """Room.is_sunken(); no room (SECT_INSIDE, no gravity effect) isn't."""
     r = room_of(g, room)
-    return (r.geffect if r is not None else 0) < 0 or room_sect(g, room) == SECT_UNDERWATER
+    return r.is_sunken() if r is not None else False
 
 
 def room_get_name(g: GameWorld, room: room_vnum | None) -> str:
@@ -175,11 +141,8 @@ def room_get_name(g: GameWorld, room: room_vnum | None) -> str:
 
 
 def num_pc_in_room(g: GameWorld, room: Room | None) -> int:
-    """How many players are in the room."""
-    from dbat.entities.character_utils import char_is_npc
-    from dbat.entities.iterate import room_people
-
-    return sum(1 for ch in room_people(g, room) if not char_is_npc(ch))
+    """Room.player_count(); none for no room."""
+    return room.player_count() if room is not None else 0
 
 
 def room_get_timed(g: GameWorld, room: room_vnum | None) -> int:
@@ -218,8 +181,3 @@ def room_set_dmg(g: GameWorld, room: room_vnum | None, v: int) -> None:
     r = room_of(g, room)
     if r is not None:
         r.dmg = v
-
-
-def room_ex_description_slot(room: Room) -> list[extra_descr_data]:
-    """The room's extra descriptions, the list itself."""
-    return room.ex_description

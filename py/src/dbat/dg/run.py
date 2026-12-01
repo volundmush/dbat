@@ -251,7 +251,6 @@ def _run_trigger(g: GameWorld, go: owner_ptr, trig: Trigger, mode: int, gone: li
     (TRIG_RESTART). Gives the script's return value."""
     from dbat.dg.dg_handler import extract_script
     from dbat.dg.errors import script_log
-    from dbat.entities.character_utils import char_get_mob_vnum, char_get_name
     from dbat.vnum import raw_or_none
 
     if stubbed:  # the patched C++ returns at its first instruction
@@ -260,7 +259,7 @@ def _run_trigger(g: GameWorld, go: owner_ptr, trig: Trigger, mode: int, gone: li
     if g.script_depth > MAX_SCRIPT_DEPTH:
         script_log(g, "Trigger {:d} recursed beyond maximum allowed depth.", trig_get_vnum(g, trig))
         if isinstance(go, Character):
-            script_log(g, "It was attached to {} [{:d}]", char_get_name(go), raw_or_none(char_get_mob_vnum(g, go)))
+            script_log(g, "It was attached to {} [{:d}]", go.display_name(), raw_or_none(go.mob_vnum()))
         elif isinstance(go, Object):
             script_log(g, "It was attached to {} [{:d}]", go.short_description, raw_or_none(go.item_number))
         else:

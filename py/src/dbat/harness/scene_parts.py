@@ -86,9 +86,8 @@ def _obj(g: GameWorld, vnum: int) -> Object:
 
 
 def _skill(ch: Character, skill: Skill, v: int) -> None:
-    from dbat.entities.character_utils import char_set_skills_base
 
-    char_set_skills_base(ch, skill, v)
+    ch.set_skill_base(skill, v)
 
 
 # ---- comm (act.comm.cpp's) -----------------------------------------------------------------------------------------
@@ -100,10 +99,9 @@ def languages_off(g: GameWorld) -> None:
 
 def speaks(ch: Character, language: int, skill: int = 50) -> None:
     """... speaking a language, known this well."""
-    from dbat.entities.character_utils import char_set_speaking
 
     # (the C++ also set the language as a skill: below the skills' numbers, so never kept)
-    char_set_speaking(ch, language)
+    ch.set_speaking(language)
 
 
 def prefers(g: GameWorld, ch: Character, flag: PrefFlag) -> None:
@@ -260,28 +258,25 @@ def stuffed(g: GameWorld, count: int) -> None:
 
 def bare(g: GameWorld, ch: Character) -> None:
     """... carrying nothing, not even the souls players start with."""
-    from dbat.entities.extract import extract_obj
 
     for obj in ch.inventory:
-        extract_obj(g, obj)
+        obj.extract()
 
 
 def swept(g: GameWorld) -> None:
     """... the arena's floor swept of everything."""
-    from dbat.entities.extract import extract_obj
     from dbat.entities.iterate import room_contents
 
     for obj in room_contents(g, ARENA):
-        extract_obj(g, obj)
+        obj.extract()
 
 
 def _dummy_here(g: GameWorld) -> Character | None:
-    from dbat.entities.character_utils import char_is_npc
     from dbat.entities.iterate import room_people
     from dbat.systems.search import isname
 
     for c in room_people(g, ARENA):
-        if char_is_npc(c) and isname("dummy", c.name):
+        if c.is_npc() and isname("dummy", c.name):
             return c
     return None
 
@@ -308,10 +303,9 @@ def armless(ch: Character) -> None:
 
 
 def unarmed(g: GameWorld, ch: Character) -> None:
-    from dbat.entities.extract import extract_obj
 
     if ch.worn[WEAR_WIELD1] is not None:
-        extract_obj(g, ch.equipment.unequip(WEAR_WIELD1))
+        ch.equipment.unequip(WEAR_WIELD1).extract()
 
 
 def conditions(g: GameWorld, ch: Character, hunger: int, thirst: int, drunk: int = 0) -> None:
@@ -520,16 +514,15 @@ def thirsty(g: GameWorld, att: Character, thirst: int = 10, hunger: int = 20, dr
 
 def wellspring(g: GameWorld, att: Character, drained_all: bool = True, deep: bool = False) -> None:
     """... a wellspring, with a deep well of ki if asked, spent or nearly so."""
-    from dbat.entities.character_utils import decCurKI, restoreVitals
 
     _skill(att, Skill.WELLSPRING, 50)
     if deep:
         att.baseki = 1000000000
-        restoreVitals(att, False)
+        att.restore_vitals(False)
     if drained_all:
         kit.drained(g, att)
     else:
-        decCurKI(g, att, 1, 0)
+        att.lose_ki(1, 0)
 
 
 def bread(g: GameWorld, att: Character, food: int = 10, flags: list[ExtraFlag] | None = None, poison: int = 0,
@@ -618,10 +611,9 @@ def seated(att: Character) -> None:
 
 def spirited(ch: Character, ki: int) -> None:
     """... with this much more ki than usual."""
-    from dbat.entities.character_utils import restoreVitals
 
     ch.baseki = ki
-    restoreVitals(ch, False)
+    ch.restore_vitals(False)
 
 
 def named(att: Character, name: str) -> None:
@@ -898,9 +890,8 @@ NEWS = ("#1 First news\nThe first.\nThe first.\nTHE FIRST.\nAnd more.\n#2 Second
 
 def imm(g: GameWorld, att: Character, level: int = ADMLVL_IMPL) -> None:
     """... an immortal of this level, with the powers it brings."""
-    from dbat.entities.character_utils import admin_set
 
-    admin_set(g, att, level)
+    att.set_admin_level(level)
 
 
 def news_file(text: str) -> None:
@@ -942,7 +933,7 @@ def account_named(g: GameWorld, ch: Character, user: str, playing: bool = True) 
 
 def one_of_a_kind(g: GameWorld, att: Character) -> Object:
     """... carrying something one of a kind, with no prototype."""
-    from dbat.entities.objects import add_unique_id, create_obj
+    from dbat.entities.objects import create_obj
 
     obj = create_obj(g)
     obj.item_number = None
@@ -951,7 +942,7 @@ def one_of_a_kind(g: GameWorld, att: Character) -> Object:
     obj.short_description = "a bloody head"
     obj.type_flag = ITEM_OTHER
     obj.wear_flags = obj.wear_flags.with_flag(WearFlag.TAKE, True)
-    add_unique_id(g, obj)
+    obj.add_unique_id()
     att.inventory.add(obj)
     return obj
 
@@ -1026,8 +1017,7 @@ def deleted_in_slot(g: GameWorld) -> None:
     from dbat.consts import PlayerFlag
     from dbat.db.players.index import create_entry, save_player_index
     from dbat.db.players.pfile import save_char
-    from dbat.entities.characters import clear_char, init_char
-    from dbat.entities.extract import free_char
+    from dbat.entities.characters import clear_char
     from dbat.structs import player_special_data
 
     pc = Character(g)
@@ -1037,11 +1027,11 @@ def deleted_in_slot(g: GameWorld) -> None:
     pc.race = Race.HUMAN
     pc.sensei = Sensei.ROSHI
     pc.pfilepos = create_entry(g, pc.name)
-    init_char(g, pc)
+    pc.init_new_player()
     set_flag(pc, PlayerFlag.DELETED, True)
     save_char(g, pc)
     save_player_index(g)
-    free_char(g, pc)
+    pc.free()
     _account_file(40, 3, "Gonechar")
 
 

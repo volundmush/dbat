@@ -14,23 +14,6 @@ from dataclasses import dataclass
 from dbat.commands.offense.ki_attack import charge_share
 from dbat.consts import POS_SLEEPING, POS_STANDING, AffFlag, MobFlag, RoomFlag, act_to
 from dbat.entities import Character
-from dbat.entities.character_utils import (
-    can_grav,
-    chance_to_hit,
-    char_get_level,
-    char_get_skills_perf,
-    char_is_npc,
-    check_points,
-    check_skill,
-    getCurST,
-    getEffMaxPL,
-    getMaxKI,
-    improve_skill,
-    init_skill,
-    limb_ok,
-    pcost,
-    send_to_char,
-)
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import room_people
 from dbat.entities.room_utils import room_of
@@ -81,9 +64,9 @@ class area_knockdown(enum.Enum):
 def area_fair_game(g: GameWorld, ch: Character, vict: Character) -> bool:
     """Who an area attack is fair game for: anyone else but a player's spirit, a player under the newbie shield or a mob
     no one may kill"""
-    if has_flag(vict, AffFlag.SPIRIT) and not char_is_npc(vict):
+    if has_flag(vict, AffFlag.SPIRIT) and not vict.is_npc():
         return False
-    if char_get_level(vict) <= 8 and not char_is_npc(vict):
+    if vict.total_level() <= 8 and not vict.is_npc():
         return False
     return not has_flag(vict, MobFlag.NOKILL)
 
@@ -105,13 +88,13 @@ def area_fair_game_no_group(g: GameWorld, ch: Character, vict: Character) -> boo
 def area_vanishes(g: GameWorld, ch: Character, vict: Character, msgs: act_msgs) -> bool:
     """vict vanishes from it with a zanzoken, or as a fast icer might, saying so by msgs and paying for it; or doesn't"""
     if (
-        not ((not char_is_npc(vict) and vict.race is Race.ICER and rand_number(g, 1, 30) >= 28) or has_flag(vict, AffFlag.ZANZOKEN))
-        or getCurST(g, vict) < 1 or vict.position == POS_SLEEPING
+        not ((not vict.is_npc() and vict.race is Race.ICER and rand_number(g, 1, 30) >= 28) or has_flag(vict, AffFlag.ZANZOKEN))
+        or vict.current_stamina() < 1 or vict.position == POS_SLEEPING
     ):  # fmt: skip
         return False
     act_triple(g, msgs, ch, None, vict)
     set_flag(vict, AffFlag.ZANZOKEN, False)
-    pcost(g, vict, 0, getEffMaxPL(g, vict) // 200)
+    vict.pay_points(0, vict.effective_maximum_power_level() // 200)
     return True
 
 
@@ -175,10 +158,10 @@ def _act_pair(g: GameWorld, msgs: act_msgs, ch: Character) -> None:
 
 
 def _pay(s: area_shot) -> None:
-    if s.attack.perfections and char_get_skills_perf(s.ch, s.attack.skill) == 3 and s.attperc > s.minimum:
-        pcost(s.g, s.ch, s.attperc - 0.05, 0)
+    if s.attack.perfections and s.ch.skill_perfection(s.attack.skill) == 3 and s.attperc > s.minimum:
+        s.ch.pay_points(s.attperc - 0.05, 0)
     else:
-        pcost(s.g, s.ch, s.attperc, 0)
+        s.ch.pay_points(s.attperc, 0)
 
 
 def _catch_everyone(s: area_shot) -> None:
@@ -202,10 +185,10 @@ def _catch_everyone(s: area_shot) -> None:
         if dge + rand_number(g, atk.dodge_low, 5) > s.skill:
             act_triple(g, atk.escape, ch, None, vict)
             if atk.dodge_improves_first:
-                improve_skill(g, vict, Skill.DODGE, 0)
+                vict.improve_skill(Skill.DODGE, 0)
             hurt(g, 0, 0, ch, vict, None, 0, 1)
             if not atk.dodge_improves_first:
-                improve_skill(g, vict, Skill.DODGE, 0)
+                vict.improve_skill(Skill.DODGE, 0)
             continue
         act_triple(g, atk.hit, ch, None, vict)
         if (
@@ -219,9 +202,9 @@ def _catch_everyone(s: area_shot) -> None:
 def perform_area_attack(g: GameWorld, ch: Character, argument: str, attack: area_attack) -> None:
     s = area_shot(g, ch, attack, attack.attperc, attack.minimum)
     arg, _ = take_arg(argument)  # how much of the charge to use
-    perfection = char_get_skills_perf(ch, attack.skill) if attack.perfections else 0
+    perfection = ch.skill_perfection(attack.skill) if attack.perfections else 0
 
-    if not can_grav(g, ch) or not check_skill(g, ch, attack.skill) or not limb_ok(g, ch, 0):
+    if not ch.can_bear_gravity() or not ch.check_skill(attack.skill) or not ch.limbs_usable(0):
         return
     if perfection == 1:
         s.attperc += 0.05
@@ -232,14 +215,14 @@ def perform_area_attack(g: GameWorld, ch: Character, argument: str, attack: area
     ok, s.attperc = tech_handle_charge(g, ch, arg, s.minimum, s.attperc)
     if not ok:
         return
-    if getMaxKI(g, ch) * s.attperc > ch.charge:
+    if ch.maximum_ki() * s.attperc > ch.charge:
         s.attperc = charge_share(g, ch)
-    if not check_points(g, ch, int(getMaxKI(g, ch) * s.minimum), 0):
+    if not ch.has_points_for(int(ch.maximum_ki() * s.minimum), 0):
         return
     if not attack.in_peace and has_flag(room_of(g, ch.in_room), RoomFlag.PEACEFUL):
-        send_to_char(g, ch, "This room just has such a peaceful, easy feeling...\r\n")
+        ch.send("This room just has such a peaceful, easy feeling...\r\n")
         return
-    s.skill = init_skill(g, ch, attack.skill)
+    s.skill = ch.skill_for_attempt(attack.skill)
     if perfection == 2:
         s.skill += 5
 
@@ -247,12 +230,12 @@ def perform_area_attack(g: GameWorld, ch: Character, argument: str, attack: area
         if vict is not ch and attack.worth(g, ch, vict):
             s.count += 1
     if s.count <= 0:
-        send_to_char(g, ch, "There is no one worth targeting around.\r\n")
+        ch.send("There is no one worth targeting around.\r\n")
         return
 
     if attack.cooldown_first and attack.cooldown_first_early:
         handle_cooldown(g, ch, attack.cooldown_first)
-    perc = chance_to_hit(g, ch)
+    perc = ch.chance_to_hit()
     if attack.before_roll is not None:
         attack.before_roll(s)
     if attack.cooldown_first and not attack.cooldown_first_early:
@@ -260,7 +243,7 @@ def perform_area_attack(g: GameWorld, ch: Character, argument: str, attack: area
     if s.skill < perc:
         _act_pair(g, attack.fail, ch)
         _pay(s)
-        improve_skill(g, ch, attack.skill, 0)
+        ch.improve_skill(attack.skill, 0)
         return
 
     _act_pair(g, attack.launch, ch)
@@ -271,6 +254,6 @@ def perform_area_attack(g: GameWorld, ch: Character, argument: str, attack: area
     if attack.after is not None:
         attack.after(s)
     _pay(s)
-    improve_skill(g, ch, attack.skill, 0)
+    ch.improve_skill(attack.skill, 0)
     if attack.cooldown_last:
         handle_cooldown(g, ch, attack.cooldown_last)

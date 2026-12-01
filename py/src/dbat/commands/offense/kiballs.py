@@ -24,22 +24,6 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities import Character
-from dbat.entities.character_utils import (
-    can_grav,
-    can_kill,
-    char_get_skill,
-    check_points,
-    check_skill,
-    decCurKI,
-    getCurKI,
-    getEffMaxPL,
-    getMaxKI,
-    improve_skill,
-    init_skill,
-    limb_ok,
-    pcost,
-    send_to_char,
-)
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import room_people
 from dbat.entities.objects import read_object
@@ -84,8 +68,8 @@ def blessed_hammer_sanctuary(s: ki_shot) -> None:
 
 def blessed_hammer_burn(s: ki_shot) -> None:
     if not has_flag(nn(s.vict), AffFlag.BURNED) and rand_number(s.g, 1, 4) == 3 and nn(s.vict).race is not Race.DEMON:
-        send_to_char(s.g, nn(s.vict), "@RYou are burned by the attack!@n\r\n")
-        send_to_char(s.g, s.ch, "@RThey are burned by the attack!@n\r\n")
+        nn(s.vict).send("@RYou are burned by the attack!@n\r\n")
+        s.ch.send("@RThey are burned by the attack!@n\r\n")
         set_flag(nn(s.vict), AffFlag.BURNED, True)
 
 
@@ -518,8 +502,8 @@ def genki_gather(g: GameWorld, ch: Character) -> None:
         if has_flag(friend_char, AffFlag.GROUP) and (
             friend_char.master == ch or ch.master == friend_char or friend_char.master == ch.master
         ):
-            ch.charge = ch.charge + getCurKI(g, ch) // 10
-            decCurKI(g, ch, getCurKI(g, ch) // 20, 0)
+            ch.charge = ch.charge + ch.current_ki() // 10
+            ch.lose_ki(ch.current_ki() // 20, 0)
 
 
 GENOCIDE = charged_ball(
@@ -562,65 +546,65 @@ def form_charged_ball(g: GameWorld, ch: Character, argument: str, b: charged_bal
     vict = None
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
-    if not can_grav(g, ch) or not check_skill(g, ch, b.skill) or not limb_ok(g, ch, 0):
+    if not ch.can_bear_gravity() or not ch.check_skill(b.skill) or not ch.limbs_usable(0):
         return
     if (not arg) and not ch.fighting:
-        send_to_char(g, ch, "Direct it at who?\r\n")
+        ch.send("Direct it at who?\r\n")
         return
     ok, attperc = tech_handle_charge(g, ch, arg2, minimum, attperc)
     if not ok:
         return
-    if getMaxKI(g, ch) * attperc > ch.charge:
+    if ch.maximum_ki() * attperc > ch.charge:
         attperc = charge_share(g, ch)
-    if not check_points(g, ch, int(getMaxKI(g, ch) * minimum), 0):
+    if not ch.has_points_for(int(ch.maximum_ki() * minimum), 0):
         return
     if not arg or (vict := get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)) is None:
         foe = ch.fighting
         if foe is not None and foe.in_room == ch.in_room:
             vict = foe
         else:
-            send_to_char(g, ch, "No one around here by that name.\r\n")
+            ch.send("No one around here by that name.\r\n")
             return
-    if not can_kill(g, ch, vict, None, 3):
+    if not ch.can_kill(vict, None, 3):
         return
     if handle_defender(g, vict, ch):
         vict = nn(vict.defender)
-    prob = init_skill(g, ch, b.skill)
+    prob = ch.skill_for_attempt(b.skill)
     perc = rand_number(g, 1, 115)
     if prob < perc - 20:
         act(g, b.fail_to_char, True, ch, None, None, act_target(act_to.actor))
         act(g, b.fail_to_room, True, ch, None, None, act_target(act_to.room))
         hurt(g, 0, 0, ch, vict, None, 0, 1)
-        pcost(g, ch, attperc, 0)
+        ch.pay_points(attperc, 0)
         if b.cooldown:
             handle_cooldown(g, ch, b.cooldown)
-        improve_skill(g, ch, b.skill, 2)
+        ch.improve_skill(b.skill, 2)
         return
     if b.gather is not None:
         b.gather(g, ch)
     dista = int(15 - (ch.aff_abils.intel * 0.1))
-    if char_get_skill(ch, b.skill) >= 100:
+    if ch.skill(b.skill) >= 100:
         dista -= 3
-    elif char_get_skill(ch, b.skill) >= 60:
+    elif ch.skill(b.skill) >= 60:
         dista -= 2
-    elif char_get_skill(ch, b.skill) >= 40:
+    elif ch.skill(b.skill) >= 40:
         dista -= 1
     obj = nn(read_object(g, b.vnum))
     obj_to_room(g, obj, vict.in_room)
     if b.charge_bonus:
-        ch.charge = ch.charge + getEffMaxPL(g, ch) // 10
+        ch.charge = ch.charge + ch.effective_maximum_power_level() // 10
     obj.target = vict
     obj.kicharge = damtype(g, ch, b.damtype, prob, attperc)
     obj.kitype = b.skill
     obj.user = ch
     obj.distance = dista
-    pcost(g, ch, attperc, 0)
+    ch.pay_points(attperc, 0)
     act(g, b.formed.to_char, b.formed.hide, ch, None, vict, act_target(act_to.actor))
     act(g, b.formed.to_vict, b.formed.hide, ch, None, vict, act_target(act_to.vict))
     act(g, b.formed.to_room, b.formed.hide, ch, None, vict, act_target(act_to.notvict))
     if b.cooldown:
         handle_cooldown(g, ch, b.cooldown)
-    improve_skill(g, ch, b.skill, 2)
+    ch.improve_skill(b.skill, 2)
 
 
 @ported("do_geno")

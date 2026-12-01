@@ -10,7 +10,6 @@ import os
 from dbat.commands.command import CMD_INFO
 from dbat.consts import ADMLVL_IMMORT, DISABLED_FILE, END_MARKER, LOG_BRF
 from dbat.entities import Character
-from dbat.entities.character_utils import char_get_level, char_get_name, char_is_npc, send_to_char
 from dbat.io.load_error import load_error
 from dbat.io.reader import fields, text_reader
 from dbat.io.writer import text_writer
@@ -67,19 +66,19 @@ def check_disabled(g: GameWorld, command: command_info) -> bool:
 
 
 def do_disable(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    if char_is_npc(ch):
-        send_to_char(g, ch, "Monsters can't disable commands, silly.\r\n")
+    if ch.is_npc():
+        ch.send("Monsters can't disable commands, silly.\r\n")
         return
 
     text = skip_spaces(argument)
     if not text:  # Nothing specified. Show disabled commands.
         if g.disabled_first is None:  # Any disabled at all ?
-            send_to_char(g, ch, "There are no disabled commands.\r\n")
+            ch.send("There are no disabled commands.\r\n")
         else:
-            send_to_char(g, ch, "Commands that are currently disabled:\r\n\r\n Command       Disabled by     Level\r\n-----------   --------------  -------\r\n")  # fmt: skip
+            ch.send("Commands that are currently disabled:\r\n\r\n Command       Disabled by     Level\r\n-----------   --------------  -------\r\n")  # fmt: skip
             p = g.disabled_first
             while p is not None:
-                send_to_char(g, ch, " {:<12}   {:<12}    {:>3d}\r\n", nn(p.command).command, p.disabled_by, p.level)
+                ch.send(" {:<12}   {:<12}    {:>3d}\r\n", nn(p.command).command, p.disabled_by, p.level)
                 p = p.next
         return
 
@@ -91,7 +90,7 @@ def do_disable(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     if p is not None:  # this command is disabled
         # Was it disabled by a higher level imm?
         if ch.admlevel < p.level:
-            send_to_char(g, ch, "This command was disabled by a higher power.\r\n")
+            ch.send("This command was disabled by a higher power.\r\n")
             return
         if g.disabled_first is p:  # REMOVE_FROM_LIST
             g.disabled_first = p.next
@@ -101,8 +100,8 @@ def do_disable(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
                 before = before.next
             if before is not None:
                 before.next = p.next
-        send_to_char(g, ch, "Command '{}' enabled.\r\n", nn(p.command).command)
-        mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "(GC) {} has enabled the command '{}'.", char_get_name(ch),
+        ch.send("Command '{}' enabled.\r\n", nn(p.command).command)
+        mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "(GC) {} has enabled the command '{}'.", ch.display_name(),
                nn(p.command).command)  # fmt: skip
         _save_disabled(g)  # save to disk
         return
@@ -112,7 +111,7 @@ def do_disable(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     while CMD_INFO[i].command != "\n":
         if (
             CMD_INFO[i].command.startswith(text)
-            and char_get_level(ch) >= CMD_INFO[i].minimum_level
+            and ch.total_level() >= CMD_INFO[i].minimum_level
             and ch.admlevel >= CMD_INFO[i].minimum_admlevel
         ):
             break
@@ -120,22 +119,22 @@ def do_disable(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
 
     # Found?
     if CMD_INFO[i].command == "\n":
-        send_to_char(g, ch, "You don't know of any such command.\r\n")
+        ch.send("You don't know of any such command.\r\n")
         return
     if CMD_INFO[i].command == "disable":
-        send_to_char(g, ch, "You cannot disable the disable command.\r\n")
+        ch.send("You cannot disable the disable command.\r\n")
         return
 
     # Disable the command
     p = disabled_data()
     p.command = CMD_INFO[i]
-    p.disabled_by = char_get_name(ch)  # save name of disabler
+    p.disabled_by = ch.display_name()  # save name of disabler
     p.level = ch.admlevel  # save level of disabler
     p.subcmd = CMD_INFO[i].subcmd  # the subcommand if any
     p.next = g.disabled_first
     g.disabled_first = p  # add before the current first element
-    send_to_char(g, ch, "Command '{}' disabled.\r\n", p.command.command)
-    mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "(GC) {} has disabled the command '{}'.", char_get_name(ch),
+    ch.send("Command '{}' disabled.\r\n", p.command.command)
+    mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "(GC) {} has disabled the command '{}'.", ch.display_name(),
            p.command.command)  # fmt: skip
     _save_disabled(g)  # save to disk
 

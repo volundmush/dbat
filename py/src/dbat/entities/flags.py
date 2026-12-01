@@ -101,14 +101,12 @@ class _MobFlags:
     they were one bit of act once; nothing sets it on a player today)."""
 
     def has(self, ch: MobTemplate, flag: MobFlag) -> bool:
-        from dbat.entities.character_utils import char_is_npc
 
-        return char_is_npc(ch) and flag in ch.mob_flags
+        return ch.is_npc() and flag in ch.mob_flags
 
     def set(self, ch: MobTemplate, flag: MobFlag, on: bool) -> None:
-        from dbat.entities.character_utils import char_is_npc
 
-        if char_is_npc(ch):
+        if ch.is_npc():
             ch.mob_flags = ch.mob_flags.with_flag(flag, on)
         elif flag is MobFlag.ISNPC and isinstance(ch, Character) and ch.player_specials is not None:
             ch.player_specials.player_flags = ch.player_specials.player_flags.with_bit(MobFlag.ISNPC.bit, on)
@@ -122,22 +120,17 @@ class _ContainerFlags:
     """A container's flags, kept in its value array."""
 
     def has(self, obj: ObjectTemplate, flag: ContainerFlag) -> bool:
-        from dbat.entities.object_utils import obj_container_flags
 
-        return flag in obj_container_flags(obj)
+        return flag in obj.container_flags()
 
     def set(self, obj: ObjectTemplate, flag: ContainerFlag, on: bool) -> None:
-        from dbat.entities.object_utils import obj_container_flags
-        from dbat.entities.relocate import obj_set_container_flags
 
-        obj_set_container_flags(obj, obj_container_flags(obj).with_flag(flag, on))
+        obj.set_container_flags(obj.container_flags().with_flag(flag, on))
 
     def toggle(self, obj: ObjectTemplate, flag: ContainerFlag) -> bool:
-        from dbat.entities.object_utils import obj_container_flags
-        from dbat.entities.relocate import obj_set_container_flags
 
-        flags = obj_container_flags(obj) ^ flag
-        obj_set_container_flags(obj, flags)
+        flags = obj.container_flags() ^ flag
+        obj.set_container_flags(flags)
         return flag in flags
 
 

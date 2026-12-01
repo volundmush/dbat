@@ -19,14 +19,41 @@ from dbat.entities.components import ContainerInventory, object_leave
 from dbat.entities.entity import Entity
 from dbat.registry import id_list
 from dbat.skills import Skill
-from dbat.structs import obj_affected_type
+from dbat.structs import obj_affected_type, obj_spellbook_spell
 from dbat.util.asserts import nn
 from dbat.value_semantics import assign, reset
 from dbat.vnum import obj_vnum, room_vnum, trig_vnum
+lazy from dbat.consts import (
+    ITEM_ARMOR,
+    ITEM_WEAPON,
+    SPELLBOOK_SIZE,
+    VAL_ARMOR_APPLYAC,
+    VAL_CONTAINER_FLAGS,
+    VAL_WEAPON_DAMDICE,
+    VAL_WEAPON_DAMSIZE,
+    ContainerFlag,
+)
+lazy from dbat.dg.dg_handler import extract_script
+lazy from dbat.dg.dg_lookup import obj_unregister
+lazy from dbat.entities.flags import set_flag
+lazy from dbat.entities.object_utils import WEARABLE
+lazy from dbat.entities.objects import (
+    NUM_OBJ_UNIQUE_POOLS,
+    init_obj_unique_hash,
+    obj_get_vnum,
+    obj_proto_of,
+    obj_unique_hash_elem,
+    remove_unique_id,
+    unique_hash_pools,
+)
+lazy from dbat.entities.room_utils import room_get_dir_option
+lazy from dbat.structs import room_direction_data
+lazy from dbat.util.log import mud_log
+lazy from dbat.util.rng import circle_random, rand_number
 
 if TYPE_CHECKING:
     from dbat.entities import Character, Room
-    from dbat.structs import extra_descr_data, obj_spellbook_spell, script_data
+    from dbat.structs import extra_descr_data, script_data
 
 __all__ = ["Object", "ObjectPrototype", "ObjectTemplate"]
 
@@ -60,6 +87,22 @@ class ObjectTemplate(Entity):
         """self's template fields given frm's by value (its lists, flags, affects, extra descriptions and spellbook
         are self's own); the rest of self as it was."""
         assign(self, frm, only=ObjectTemplate)
+
+    def make_spellbook(self) -> list[obj_spellbook_spell]:
+        """obj's spellbook, made if it has none (object_utils.cpp)."""
+        if self.sbinfo is None:
+            self.sbinfo = [obj_spellbook_spell() for _ in range(SPELLBOOK_SIZE)]
+        return self.sbinfo
+
+    def container_flags(self) -> ContainerFlag:
+        """VAL_CONTAINER_FLAGS's value as container flags (with_word() keeps its low 32 bits, as the C++'s word)."""
+        from dbat.consts import VAL_CONTAINER_FLAGS
+
+        return ContainerFlag(0).with_word(0, self.value[VAL_CONTAINER_FLAGS])
+
+    def set_container_flags(self, flags: ContainerFlag) -> None:
+        """(object_utils.cpp)"""
+        self.value[VAL_CONTAINER_FLAGS] = flags.word(0)
 
 
 @dataclass(slots=True, eq=False)
@@ -203,3 +246,205 @@ class Object(ObjectTemplate):
         object's, as a prototype's own were."""
         self.clear()
         self.copy_template(proto)
+
+    def is_wearable(self) -> bool:
+        return any(f in self.wear_flags for f in WEARABLE)
+
+    def randomize(self) -> None:
+        """A mob's equipment's stat bonuses varied by a roll each, and maybe one or two added, and its slots."""
+        g = self.world
+        if not self.is_wearable() or ExtraFlag.NORANDOM in self.extra_flags:
+            return
+        roll = rand_number(g, 2, 12)
+        slot1 = slot2 = 1
+        # which of the stats (1 strength, 2 agility, 3 intelligence, 4 wisdom, 5 constitution, 6 speed) it has
+        has = [False] * 7
+        for slot in range(6):
+            stat = self.affected[slot].location
+            value = self.affected[slot].modifier
+            if 1 <= stat <= 6:  # the same for each stat
+                if roll == 12:
+                    value += 3
+                elif roll >= 9:
+                    value += 2
+                elif roll >= 6:
+                    value += 1
+                elif roll == 3:
+                    value -= 1
+                elif roll <= 2:
+                    value -= 2
+                if self.level >= 80:
+                    if value <= 0:
+                        value = 1
+                elif self.level >= 60 and value < 0:
+                    value = 0
+                if value == 0:
+                    self.affected[slot].location = 0
+                    self.affected[slot].modifier = 0
+                else:
+                    self.affected[slot].modifier = value
+                    has[stat] = True
+            elif stat == 0:
+                if slot == 1:
+                    slot1 = 0
+                elif slot == 2:
+                    slot2 = 0
+            roll = rand_number(g, 2, 12)
+
+        if slot1 == 0:
+            # the first stat it hasn't got whose roll of 1 in 6 comes up
+            for stat in range(1, 7):
+                if not has[stat] and rand_number(g, 1, 6) == 1:
+                    has[stat] = True
+                    self.affected[0].location = stat
+                    self.affected[0].modifier = 1
+                    break
+        if slot2 == 0 and roll >= 10:
+            for stat in range(1, 7):  # quirk: what it adds here isn't counted as had
+                if not has[stat] and rand_number(g, 1, 6) == 1:
+                    self.affected[1].location = stat
+                    self.affected[1].modifier = 1
+                    break
+        dice = rand_number(g, 2, 12)
+        if dice >= 10:
+            set_flag(self, ExtraFlag.SLOT2, True)
+        elif dice >= 7:
+            set_flag(self, ExtraFlag.SLOT1, True)
+
+    def article(self) -> str:
+        """The article for obj's name: "an" before a vowel (quirk: and for no name, where strchr() found its '\\0')."""
+        first = self.name[0] if self.name else "\0"
+        return "an" if first == "\0" or first in "aeiouAEIOU" else "a"
+
+    def spellbook(self) -> list[obj_spellbook_spell] | None:
+        return self.sbinfo
+
+    def is_corpse(self) -> bool:
+        from dbat.consts import ITEM_CONTAINER, VAL_CONTAINER_CORPSE
+
+        return self.type_flag == ITEM_CONTAINER and self.value[VAL_CONTAINER_CORPSE] == 1
+
+    def is_better_than(self, obj2: Object) -> bool:
+        """Whether obj is better armour (by its AC) or a better weapon (by its dice) than obj2."""
+        value1 = value2 = 0
+        if self.type_flag == ITEM_ARMOR:
+            value1 = self.value[VAL_ARMOR_APPLYAC]
+            value2 = obj2.value[VAL_ARMOR_APPLYAC]
+        elif self.type_flag == ITEM_WEAPON:
+            value1 = (1 + self.value[VAL_WEAPON_DAMSIZE]) * self.value[VAL_WEAPON_DAMDICE]
+            value2 = (1 + obj2.value[VAL_WEAPON_DAMSIZE]) * obj2.value[VAL_WEAPON_DAMDICE]
+        return value1 > value2
+
+    def special_procedure(self) -> object | None:
+        """The special procedure of obj's prototype, if it has one."""
+        g = self.world
+        from dbat.entities.objects import obj_proto_of
+
+        if obj_proto_of(g, self.item_number) is None:
+            return None
+        ix = obj_proto_of(g, self.item_number)
+        return ix.func if ix is not None else None
+
+    def retire(self) -> None:
+        g = self.world
+        remove_unique_id(g, self)
+        obj_unregister(g, self)
+
+    def add_unique_id(self) -> None:
+        g = self.world
+        if g.obj_unique_hash_pools is None:
+            init_obj_unique_hash(g)
+        if self.unique_id < 0:  # none yet: circle_random() is below 2^31, so a new one is never negative
+            # a long long is no bigger than a long on Linux, so the C++'s two-number branch is never taken
+            self.unique_id = circle_random(g)
+        if g.config_info.play.all_items_unique and ExtraFlag.UNIQUE_SAVE not in self.extra_flags:
+            set_flag(self, ExtraFlag.UNIQUE_SAVE, True)
+        pools = unique_hash_pools(g)
+        i = self.unique_id % NUM_OBJ_UNIQUE_POOLS
+        pools[i] = obj_unique_hash_elem(generation=self.generation, unique_id=self.unique_id, obj=self, next_e=pools[i])
+
+    def extract(self) -> None:
+        """obj, and what it holds, out of the game: gone from where it was and from the lists, and kept (in
+        extracted_objects) until the pulse ends, so that whoever still holds it this pulse holds something."""
+        g = self.world
+        if self.worn_by is not None and self.worn_by.equipment.unequip(self.worn_on) is not self:
+            mud_log("SYSERR: Inconsistent worn_by and worn_on pointers!!")
+        if self.in_room is not None or self.carried_by is not None or self.in_obj is not None:
+            self.leave()
+
+        # Get rid of the contents of the object, as well.
+        wall = self.fellow_wall
+        if wall is not None and obj_get_vnum(g, self) == obj_vnum(79):
+            self.fellow_wall = None
+            wall.fellow_wall = None
+            wall.extract()
+        ch = self.sitting
+        if ch is not None:
+            self.sitting = None
+            ch.sits = None
+        obj2 = self.posted_to
+        if obj2 is not None and self.in_obj is None:
+            obj2.posted_to = None
+            obj2.posttype = 0
+            self.posted_to = None
+        if self.target is not None:
+            self.target = None
+        if self.user is not None:
+            self.user = None
+
+        while self.contains:
+            inner = g.objects.find(self.contains.newest())
+            assert inner is not None
+            inner.extract()
+
+        obj_unregister(g, self)
+
+        if self.item_number is not None:
+            index = obj_proto_of(g, self.item_number)
+            assert index is not None
+            index.number -= 1
+
+        if self.script is not None:
+            extract_script(g, self)
+
+        # Gone from the game now, but freed later, so that whoever still holds a pointer to it this pulse holds memory.
+        self.retire()
+        g.extracted_objects.append(self)
+
+    def free(self) -> None:
+        """(objects.cpp) What is left of an extracted object, released."""
+        g = self.world
+        remove_unique_id(g, self)
+        if self.script is not None:
+            extract_script(g, self)
+        obj_unregister(g, self)
+
+    def exit(self, door: int) -> room_direction_data | None:
+        """(object_utils.cpp)"""
+        g = self.world
+        return room_get_dir_option(g, self.in_room, door)
+
+    def weight_changed(self, change: int) -> None:
+        outer = self.in_obj
+        while outer is not None:
+            outer.weight = outer.weight + change
+            self = outer
+            outer = outer.in_obj
+        carrier = self.carried_by
+        if carrier is not None:
+            carrier.carry_weight = carrier.carry_weight + change
+
+    def short_description_for(self, vict: Character) -> str:
+        return self.short_description if vict.can_see_object(self) else "something"
+
+    def name_for(self, vict: Character) -> str:
+        from dbat.util.stringutils import fname
+
+        return fname(self.name) if vict.can_see_object(self) else "something"
+
+    def forbids_alignment_of(self, ch: Character) -> bool:
+        if ExtraFlag.ANTI_EVIL in self.extra_flags and ch.is_evil():
+            return True
+        if ExtraFlag.ANTI_GOOD in self.extra_flags and ch.is_good():
+            return True
+        return ExtraFlag.ANTI_NEUTRAL in self.extra_flags and ch.is_neutral()

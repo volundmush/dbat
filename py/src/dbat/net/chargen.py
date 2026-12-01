@@ -157,17 +157,7 @@ from dbat.db.players.pfile import save_char
 from dbat.entities import Character
 from dbat.entities.character_utils import (
     align_name,
-    char_get_name,
-    char_is_female,
-    char_reset_aff_abils,
-    char_sensei_name,
-    char_set_skills_base,
-    char_true_race_name,
-    loseBasePLPercent,
-    roll_stats,
-    send_to_char,
 )
-from dbat.entities.characters import init_char
 from dbat.entities.flags import set_flag
 from dbat.entities.game_world import game_now
 from dbat.io.reader import c_atol
@@ -202,16 +192,16 @@ def _display_races_sub(g: GameWorld, d: descriptor_data) -> None:
         if not r.playable or not r.allows_sex(ch.sex):
             continue
         i += 1
-        send_to_char(g, ch, "@C{:<15}@D[@R{:d} RPP@D]@n{}", r.name, r.rpp_cost, "\r\n" if not i % 2 else "   ")
+        ch.send("@C{:<15}@D[@R{:d} RPP@D]@n{}", r.name, r.rpp_cost, "\r\n" if not i % 2 else "   ")
 
 
 def _display_races(g: GameWorld, d: descriptor_data) -> None:
     ch = nn(d.character)
-    send_to_char(g, ch, "\r\n@YRace SELECTION menu:\r\n@D---------------------------------------\r\n@n")
+    ch.send("\r\n@YRace SELECTION menu:\r\n@D---------------------------------------\r\n@n")
     _display_races_sub(g, d)
-    send_to_char(g, ch, "\n @BR@W) @CRandom Race Selection!\r\n@n")
-    send_to_char(g, ch, "\n @BT@W) @CToggle between SELECTION/HELP Menu\r\n@n")
-    send_to_char(g, ch, "\n@WRace: @n")
+    ch.send("\n @BR@W) @CRandom Race Selection!\r\n@n")
+    ch.send("\n @BT@W) @CToggle between SELECTION/HELP Menu\r\n@n")
+    ch.send("\n@WRace: @n")
 
 
 def _display_classes_sub(g: GameWorld, d: descriptor_data) -> None:
@@ -221,32 +211,32 @@ def _display_classes_sub(g: GameWorld, d: descriptor_data) -> None:
         if not s.pc_ok or not s.available_for(ch.race):
             continue
         i += 1
-        send_to_char(g, ch, "@C{}@n{}", s.name, "\r\n" if not i % 2 else "\t")
+        ch.send("@C{}@n{}", s.name, "\r\n" if not i % 2 else "\t")
 
 
 def _display_classes(g: GameWorld, d: descriptor_data) -> None:
     ch = nn(d.character)
-    send_to_char(g, ch, "\r\n@YSensei SELECTION menu:\r\n@D--------------------------------------\r\n@n")
+    ch.send("\r\n@YSensei SELECTION menu:\r\n@D--------------------------------------\r\n@n")
     _display_classes_sub(g, d)
-    send_to_char(g, ch, "\n @BR@W) @CRandom Sensei Selection!\r\n@n")
-    send_to_char(g, ch, "\n @BT@W) @CToggle between SELECTION/HELP Menu\r\n@n")
-    send_to_char(g, ch, "\n@WSensei: @n")
+    ch.send("\n @BR@W) @CRandom Sensei Selection!\r\n@n")
+    ch.send("\n @BT@W) @CToggle between SELECTION/HELP Menu\r\n@n")
+    ch.send("\n@WSensei: @n")
 
 
 def _display_races_help(g: GameWorld, d: descriptor_data) -> None:
     ch = nn(d.character)
-    send_to_char(g, ch, "\r\n@YRace HELP menu:\r\n@G--------------------------------------------\r\n@n")
+    ch.send("\r\n@YRace HELP menu:\r\n@G--------------------------------------------\r\n@n")
     _display_races_sub(g, d)
-    send_to_char(g, ch, "\n @BT@W) @CToggle between SELECTION/HELP Menu\r\n@n")
-    send_to_char(g, ch, "\n@WHelp on Race #: @n")
+    ch.send("\n @BT@W) @CToggle between SELECTION/HELP Menu\r\n@n")
+    ch.send("\n@WHelp on Race #: @n")
 
 
 def _display_classes_help(g: GameWorld, d: descriptor_data) -> None:
     ch = nn(d.character)
-    send_to_char(g, ch, "\r\n@YClass HELP menu:\r\n@G-------------------------------------------\r\n@n")
+    ch.send("\r\n@YClass HELP menu:\r\n@G-------------------------------------------\r\n@n")
     _display_classes_sub(g, d)
-    send_to_char(g, ch, "\n @BT@W) @CToggle between SELECTION/HELP Menu\r\n@n")
-    send_to_char(g, ch, "\n@WHelp on Class #: @n")
+    ch.send("\n @BT@W) @CToggle between SELECTION/HELP Menu\r\n@n")
+    ch.send("\n@WHelp on Class #: @n")
 
 
 # ---- Traits: the bonuses and negatives --------------------------------
@@ -353,33 +343,18 @@ def trait_name(i: int) -> str:
 def _display_bonus_menu(g: GameWorld, ch: Character, negatives: bool) -> None:
     """The bonuses menu (numbered from 1) or the negatives menu (numbered from 12), with the points left."""
     if not negatives:
-        send_to_char(g, ch, "\r\n@YBonus Trait SELECTION menu:\r\n@D---------------------------------------\r\n@n")
+        ch.send("\r\n@YBonus Trait SELECTION menu:\r\n@D---------------------------------------\r\n@n")
         for x in range(FIRST_NEGATIVE):
-            send_to_char(
-                g,
-                ch,
-                "@C{:<2d}@D)@c {} <@g{}@D>\n",
-                x + 1,
-                _TRAITS[x].line,
-                "X" if ch.bonuses[x] > 0 else " ",
-            )
-        send_to_char(g, ch, "\n")
-        send_to_char(g, ch, "\n@CN@D)@c Show Negatives@n\n")
+            ch.send("@C{:<2d}@D)@c {} <@g{}@D>\n", x + 1, _TRAITS[x].line, "X" if ch.bonuses[x] > 0 else " ")
+        ch.send("\n")
+        ch.send("\n@CN@D)@c Show Negatives@n\n")
     else:
-        send_to_char(g, ch, "@YNegative Trait SELECTION menu:\r\n@D---------------------------------------\r\n@n")
+        ch.send("@YNegative Trait SELECTION menu:\r\n@D---------------------------------------\r\n@n")
         for y in range(FIRST_NEGATIVE, MAX_BONUSES):
-            send_to_char(
-                g,
-                ch,
-                "@R{:<2d}@D)@r {} <@g{}@D>\n",
-                y - 14,
-                _TRAITS[y].line,
-                "X" if ch.bonuses[y] > 0 else " ",
-            )
-        send_to_char(g, ch, "\n@CB@D)@c Show Bonuses@n\n")
-    send_to_char(g, ch, "@CX@D)@c Exit Traits Section and complete your character@n\n")
-    send_to_char(g, ch, "@D---------------------------------------\n[@WCurrent Points Pool@W: @y{:d}@D] [@WPTS From Neg@W: @y{:d}@D]@w\n",
-                 ch.ccpoints, ch.negcount)  # fmt: skip
+            ch.send("@R{:<2d}@D)@r {} <@g{}@D>\n", y - 14, _TRAITS[y].line, "X" if ch.bonuses[y] > 0 else " ")
+        ch.send("\n@CB@D)@c Show Bonuses@n\n")
+    ch.send("@CX@D)@c Exit Traits Section and complete your character@n\n")
+    ch.send("@D---------------------------------------\n[@WCurrent Points Pool@W: @y{:d}@D] [@WPTS From Neg@W: @y{:d}@D]@w\n", ch.ccpoints, ch.negcount)  # fmt: skip
 
 
 def _trait_choice(arg: str, negatives: bool) -> int:
@@ -403,11 +378,11 @@ def _trait_barred(g: GameWorld, ch: Character, value: int, negatives: bool) -> b
             continue
         _display_bonus_menu(g, ch, negatives)
         if bar.says:
-            send_to_char(g, ch, bar.says)
+            ch.send(bar.says)
         elif bar.when == _TAKEN:
-            send_to_char(g, ch, "@R{} and {} are mutually exclusive.\n\n", _TRAITS[bar.other].name, _TRAITS[value].name)
+            ch.send("@R{} and {} are mutually exclusive.\n\n", _TRAITS[bar.other].name, _TRAITS[value].name)
         else:
-            send_to_char(g, ch, "You can not take {} as an android!@n\r\n", _TRAITS[value].name)
+            ch.send("You can not take {} as an android!@n\r\n", _TRAITS[value].name)
         return True
     return False
 
@@ -420,36 +395,36 @@ def _exchange_ccpoints(g: GameWorld, ch: Character, value: int) -> None:
     if ch.bonuses[value] > 0:
         if ch.ccpoints - t.cost < 0:
             _display_bonus_menu(g, ch, negatives)
-            send_to_char(g, ch, "@RYou must unselect some bonus traits first.\r\n")
+            ch.send("@RYou must unselect some bonus traits first.\r\n")
             return
         ch.ccpoints = ch.ccpoints - t.cost
         if t.cost > 0:
             ch.negcount = ch.negcount - t.cost
         ch.bonuses[value] = 0
         _display_bonus_menu(g, ch, negatives)
-        send_to_char(g, ch, "@GYou cancel your selection of {}.\r\n", t.name)
+        ch.send("@GYou cancel your selection of {}.\r\n", t.name)
         return
 
     if not negatives:
         if value >= FIRST_NEGATIVE:
             _display_bonus_menu(g, ch, negatives)
-            send_to_char(g, ch, "@RYou are not in the negatives menu, enter B to switch.\r\n")  # quirk: N switches
+            ch.send("@RYou are not in the negatives menu, enter B to switch.\r\n")  # quirk: N switches
             return
         if ch.ccpoints + t.cost < 0:
             _display_bonus_menu(g, ch, negatives)
-            send_to_char(g, ch, "@RYou do not have enough points for {}.\r\n", t.name)
+            ch.send("@RYou do not have enough points for {}.\r\n", t.name)
             return
         if _trait_barred(g, ch, value, negatives):
             return
         ch.ccpoints = ch.ccpoints + t.cost
         ch.bonuses[value] = 1
         _display_bonus_menu(g, ch, negatives)
-        send_to_char(g, ch, "@GYou select the bonus {}\r\n", t.name)
+        ch.send("@GYou select the bonus {}\r\n", t.name)
         return
 
     if value < FIRST_NEGATIVE:
         _display_bonus_menu(g, ch, negatives)
-        send_to_char(g, ch, "@RYou are not in the bonuses menu, enter B to switch.\r\n")
+        ch.send("@RYou are not in the bonuses menu, enter B to switch.\r\n")
         return
     count = 0  # the points the negatives taken give
     for x in range(14, MAX_BONUSES):
@@ -457,7 +432,7 @@ def _exchange_ccpoints(g: GameWorld, ch: Character, value: int) -> None:
             count += _TRAITS[x].cost
     if t.cost + count > 10:
         _display_bonus_menu(g, ch, negatives)
-        send_to_char(g, ch, "@RYou can not have more than +10 points from negatives.\r\n")
+        ch.send("@RYou can not have more than +10 points from negatives.\r\n")
         return
     if _trait_barred(g, ch, value, negatives):
         return
@@ -465,7 +440,7 @@ def _exchange_ccpoints(g: GameWorld, ch: Character, value: int) -> None:
     ch.negcount = ch.negcount + t.cost
     ch.bonuses[value] = 2
     _display_bonus_menu(g, ch, negatives)
-    send_to_char(g, ch, "@GYou select the negative {}\r\n", t.name)
+    ch.send("@GYou select the negative {}\r\n", t.name)
 
 
 # ---- Menu helpers ----------------------------------------------------
@@ -488,7 +463,7 @@ def _reject_option(g: GameWorld, d: descriptor_data) -> None:
 def _has_hair(ch: Character) -> bool:
     """Races with hair (rather than horns, a forelock, antennae or nothing)."""
     return (ch.race is Race.HUMAN or ch.race is Race.SAIYAN or ch.race is Race.KONATSU or ch.race is Race.MUTANT or ch.race is Race.ANDROID
-            or ch.race is Race.KAI or ch.race is Race.HALFBREED or ch.race is Race.TRUFFLE or (ch.race is Race.HOSHIJIN and char_is_female(ch)))  # fmt: skip
+            or ch.race is Race.KAI or ch.race is Race.HALFBREED or ch.race is Race.TRUFFLE or (ch.race is Race.HOSHIJIN and ch.is_female()))  # fmt: skip
 
 
 def _has_length(ch: Character) -> bool:
@@ -770,13 +745,13 @@ def _finish_creation(g: GameWorld, d: descriptor_data) -> None:
     if ch.pfilepos < 0:
         ch.pfilepos = create_entry(g, ch.name)
     # Now GET_NAME() will work properly.
-    init_char(g, ch)
+    ch.init_new_player()
     save_char(g, ch)
     save_player_index(g)
     write_to_output(g, d, str_format("{}\r\n*** PRESS RETURN: ", g.motd))
     d.connected = CON_RMOTD
-    mudlog(g, LOG_CMP, ADMLVL_GOD, True, "New player: {} [{} {}]", char_get_name(ch), char_true_race_name(ch),
-           char_sensei_name(ch))  # fmt: skip
+    mudlog(g, LOG_CMP, ADMLVL_GOD, True, "New player: {} [{} {}]", ch.display_name(), ch.true_race_name(),
+           ch.sensei_name())  # fmt: skip
 
 
 # ---- Race and sex -----------------------------------------------------
@@ -1040,7 +1015,7 @@ def _gained(g: GameWorld, ch: Character, how: _gain) -> int:
     if how.how == _TAKE:
         return -rand_number(g, how.lo, how.hi)
     if how.how == _DICE:
-        return roll_stats(g, ch, how.lo, how.hi)
+        return ch.roll_stats(how.lo, how.hi)
     return 0
 
 
@@ -1357,9 +1332,7 @@ def _asked_sex(ch: Character) -> bool:
 
 def _asked_hair_color(ch: Character) -> bool:
     """the colour of hair, or of a female Arlian's wings"""
-    return _has_length(ch) and (
-        ch.hairl != HAIRL_BALD if _has_hair(ch) else ch.race is Race.ARLIAN and char_is_female(ch)
-    )
+    return _has_length(ch) and (ch.hairl != HAIRL_BALD if _has_hair(ch) else ch.race is Race.ARLIAN and ch.is_female())
 
 
 def _asked_hair_style(ch: Character) -> bool:
@@ -1451,7 +1424,7 @@ def _apply_draft(g: GameWorld, d: descriptor_data) -> None:
     ch.time.birth = game_now(g) - _age_chosen(ch, dr.age) * SECS_PER_MUD_YEAR
     if dr.alignment > 0:  # at a cost
         ch.alignment = _ALIGNMENTS[dr.alignment - 1]
-        loseBasePLPercent(ch, 0.2, False)
+        ch.lose_base_power_level_percent(0.2, False)
         _add_ability(ch, rand_number(g, 1, 6), -1)  # and lose a random point of one ability
     if dr.forget:
         ch.practice_points = ch.practice_points + 200
@@ -1460,12 +1433,12 @@ def _apply_draft(g: GameWorld, d: descriptor_data) -> None:
         if ch.genome[0] == 3:
             ch.real_abils.dex += 10
         elif ch.genome[0] == 9:
-            char_set_skills_base(ch, Skill.TELEPATHY, 50)
+            ch.set_skill_base(Skill.TELEPATHY, 50)
         if ch.genome[1] == 3:  # quirk: a second Innate Telepathy gives none
             ch.real_abils.dex += 10
     elif ch.race is Race.BIO and (ch.genome[0] == 7 or ch.genome[1] == 7):
-        char_set_skills_base(ch, Skill.TELEPATHY, 30)
-        char_set_skills_base(ch, Skill.FOCUS, 30)
+        ch.set_skill_base(Skill.TELEPATHY, 30)
+        ch.set_skill_base(Skill.FOCUS, 30)
 
 
 def _state_traits(g: GameWorld, d: descriptor_data, arg: str) -> None:
@@ -1474,14 +1447,14 @@ def _state_traits(g: GameWorld, d: descriptor_data, arg: str) -> None:
     ch = nn(d.character)
     if not arg:
         _display_bonus_menu(g, ch, negatives)
-        send_to_char(g, ch, "@wChoose: ")
+        ch.send("@wChoose: ")
     elif str_eq_nocase(arg, "n" if negatives else "b"):
         _display_bonus_menu(g, ch, negatives)
-        send_to_char(g, ch, "@RYou are already in that menu.\r\n")
-        send_to_char(g, ch, "@wChoose: ")
+        ch.send("@RYou are already in that menu.\r\n")
+        ch.send("@wChoose: ")
     elif str_eq_nocase(arg, "b" if negatives else "n"):
         _display_bonus_menu(g, ch, not negatives)
-        send_to_char(g, ch, "@wChoose: ")
+        ch.send("@wChoose: ")
         d.connected = CON_BONUS if negatives else CON_NEGATIVE
     elif str_eq_nocase(arg, "x"):
         _apply_draft(g, d)
@@ -1495,11 +1468,11 @@ def _state_traits(g: GameWorld, d: descriptor_data, arg: str) -> None:
         _finish_bonuses(g, d)
     elif (value := _trait_choice(arg, negatives)) == -1:
         _display_bonus_menu(g, ch, negatives)
-        send_to_char(g, ch, "@RThat is not an option.\r\n")
-        send_to_char(g, ch, "@wChoose: ")
+        ch.send("@RThat is not an option.\r\n")
+        ch.send("@wChoose: ")
     else:
         _exchange_ccpoints(g, ch, value)
-        send_to_char(g, ch, "@wChoose: ")
+        ch.send("@wChoose: ")
 
 
 def _state_qrollstats(g: GameWorld, d: descriptor_data, arg: str) -> None:
@@ -1604,16 +1577,14 @@ class stat_points(olc_session):
     def log_leaving(self, g: GameWorld, d: descriptor_data) -> None:
         """only on a disconnection: creation ends the points itself"""
         ch = nn(d.character)
-        mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "OLC: {} stops editing zone {:d} allowed zone {:d}", char_get_name(ch),
+        mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "OLC: {} stops editing zone {:d} allowed zone {:d}", ch.display_name(),
                raw_or_none(None), raw_or_none(ch.olc_zone))  # fmt: skip
 
     def menu(self, g: GameWorld, d: descriptor_data) -> None:
         ch = nn(d.character)
         r = ch.real_abils
-        send_to_char(g, ch,
-                     "\r\n@W-<[@y==========@B[ @YCWG @B]@y==========@W]>-\r\n <| Total Points Left: @m{:>3d}@W    |>     You should select the letter of the score you\r\n <|                           |>     wish to adjust.  When prompted, enter the new score,\r\n <| = Select a stat:          |>     NOT the amount to add.  NOTE: If you quit before you\r\n <| @BS@W) @rStrength     : @m{:>3d}@W     |>     assign all the points, you will lose them forever.\r\n <| @BD@W) @rDexterity    : @m{:>3d}@W     |>     If your points are at zero, you may still reassign\r\n <| @BN@W) @rConstitution : @m{:>3d}@W     |>     points by lowering any statistic, then add those\r\n <| @BI@W) @rIntelligence : @m{:>3d}@W     |>     points to the statistic of your choice.\r\n <| @BW@W) @rWisdom       : @m{:>3d}@W     |>\r\n <| @BC@W) @rCharisma     : @m{:>3d}@W     |>\r\n <| @BQ@W) @CQuit@W                   |>\r\n-<[@y===========================@W]>-@n\r\n\r\n",
-                     self.points, r.str, r.dex, r.con, r.intel, r.wis, r.cha)  # fmt: skip
-        send_to_char(g, ch, "Enter Letter to Change: ")
+        ch.send("\r\n@W-<[@y==========@B[ @YCWG @B]@y==========@W]>-\r\n <| Total Points Left: @m{:>3d}@W    |>     You should select the letter of the score you\r\n <|                           |>     wish to adjust.  When prompted, enter the new score,\r\n <| = Select a stat:          |>     NOT the amount to add.  NOTE: If you quit before you\r\n <| @BS@W) @rStrength     : @m{:>3d}@W     |>     assign all the points, you will lose them forever.\r\n <| @BD@W) @rDexterity    : @m{:>3d}@W     |>     If your points are at zero, you may still reassign\r\n <| @BN@W) @rConstitution : @m{:>3d}@W     |>     points by lowering any statistic, then add those\r\n <| @BI@W) @rIntelligence : @m{:>3d}@W     |>     points to the statistic of your choice.\r\n <| @BW@W) @rWisdom       : @m{:>3d}@W     |>\r\n <| @BC@W) @rCharisma     : @m{:>3d}@W     |>\r\n <| @BQ@W) @CQuit@W                   |>\r\n-<[@y===========================@W]>-@n\r\n\r\n", self.points, r.str, r.dex, r.con, r.intel, r.wis, r.cha)  # fmt: skip
+        ch.send("Enter Letter to Change: ")
         self.asking = None
 
     def assign(self, g: GameWorld, stat: int, line: str) -> int:
@@ -1665,7 +1636,7 @@ def parse_stats(g: GameWorld, d: descriptor_data, line: str) -> bool:
     stat = next((name for key, name in _STATS if key == choice), None)
     if choice != "\0" and stat is not None:
         pool.asking = stat
-        send_to_char(g, ch, "Enter new value: ")
+        ch.send("Enter new value: ")
     else:
         pool.menu(g, d)
     return False
@@ -1674,4 +1645,4 @@ def parse_stats(g: GameWorld, d: descriptor_data, line: str) -> bool:
 def cedit_creation(g: GameWorld, ch: Character) -> None:
     """(class.cpp) The configured creation method's stats; every method is the same now."""
     racial_body_parts(ch)
-    char_reset_aff_abils(ch)
+    ch.reset_affected_abilities()

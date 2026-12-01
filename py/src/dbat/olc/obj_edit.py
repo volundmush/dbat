@@ -29,7 +29,7 @@ from dbat.entities import Object
 from dbat.entities.accessors import (
     obj_by_id,
 )
-from dbat.entities.character_utils import char_get_name, send_to_imm
+from dbat.entities.character_utils import send_to_imm
 from dbat.entities.flags import set_flag
 from dbat.entities.objects import read_object
 from dbat.net.accounts import save_account
@@ -200,7 +200,7 @@ def _restring_quit(g: GameWorld, d: descriptor_data, line: str) -> None:
             g,
             str_format(
                 "Restring Eq: {} has bought: {}, which was {}.",
-                char_get_name(ch),
+                ch.display_name(),
                 obj.short_description,
                 order.was,
             ),
@@ -208,7 +208,7 @@ def _restring_quit(g: GameWorld, d: descriptor_data, line: str) -> None:
         _finish(d)
     elif str_eq_nocase(line, "no") or str_eq_nocase(line, "n"):
         write_to_output(g, d, "Canceling purchase at no cost.\r\n")
-        send_to_imm(g, str_format("Restring Eq: {} has canceled their equipment restring.", char_get_name(ch)))
+        send_to_imm(g, str_format("Restring Eq: {} has canceled their equipment restring.", ch.display_name()))
         _finish(d)
     else:
         write_to_output(g, d, "Save current changes and be charged?\r\nYes or No\r\n")
@@ -267,7 +267,7 @@ def _custom_quit(g: GameWorld, d: descriptor_data, line: str) -> None:
     ch = nn(d.character)
     if str_eq_nocase(line, "n"):
         write_to_output(g, d, "Canceling purchase at no cost.\r\n")
-        send_to_imm(g, str_format("Custom Eq: {} has canceled their custom eq construction.", char_get_name(ch)))
+        send_to_imm(g, str_format("Custom Eq: {} has canceled their custom eq construction.", ch.display_name()))
         _finish(d)
         return
     if not str_eq_nocase(line, "y"):  # quirk: anything else is ignored, and the question not asked again
@@ -293,7 +293,7 @@ def _custom_quit(g: GameWorld, d: descriptor_data, line: str) -> None:
     save_account(d)
     obj.size = get_size(ch)
     set_flag(obj, ExtraFlag.CUSTOM, True)
-    send_to_imm(g, str_format("Custom Eq: {} has bought: {}.", char_get_name(ch), obj.short_description))
+    send_to_imm(g, str_format("Custom Eq: {} has bought: {}.", ch.display_name(), obj.short_description))
     customWrite(ch, obj)
     log_custom(g, d, obj)
 

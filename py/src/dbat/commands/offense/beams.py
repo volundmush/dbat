@@ -15,20 +15,6 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities import Character
-from dbat.entities.character_utils import (
-    char_can_go,
-    char_get_skill,
-    char_get_skills_base,
-    char_get_skills_perf,
-    char_is_npc,
-    decCurKI,
-    decCurST,
-    getCurPL,
-    getEffMaxPL,
-    getMaxKI,
-    getMaxLF,
-    send_to_char,
-)
 from dbat.entities.flags import has_flag
 from dbat.net.messages import act, act_msgs, act_target
 from dbat.senseis import Sensei
@@ -51,53 +37,53 @@ __all__ = [
 
 
 def tribeam_life_force(s: ki_shot) -> None:
-    if char_get_skill(s.ch, Skill.TRIBEAM) >= 100:
-        s.dmg = int(s.dmg + (getMaxLF(s.g, s.ch)) * 0.20)
-    elif char_get_skill(s.ch, Skill.TRIBEAM) >= 60:
-        s.dmg = int(s.dmg + (getMaxLF(s.g, s.ch)) * 0.10)
-    elif char_get_skill(s.ch, Skill.TRIBEAM) >= 40:
-        s.dmg = int(s.dmg + (getMaxLF(s.g, s.ch)) * 0.05)
+    if s.ch.skill(Skill.TRIBEAM) >= 100:
+        s.dmg = int(s.dmg + (s.ch.maximum_life_force()) * 0.20)
+    elif s.ch.skill(Skill.TRIBEAM) >= 60:
+        s.dmg = int(s.dmg + (s.ch.maximum_life_force()) * 0.10)
+    elif s.ch.skill(Skill.TRIBEAM) >= 40:
+        s.dmg = int(s.dmg + (s.ch.maximum_life_force()) * 0.05)
 
 
 def tribeam_stun(s: ki_shot) -> None:
-    if not char_is_npc(nn(s.vict)):
+    if not nn(s.vict).is_npc():
         nn(s.vict).wait = PULSE_2SEC
 
 
 def dodonpa_drain_ki(s: ki_shot) -> None:
     if rand_number(s.g, 1, 3) == 2:
-        decCurKI(s.g, nn(s.vict), s.dmg // 4, 0)
-        send_to_char(s.g, nn(s.vict), "@RYou feel some of your ki drained away by the attack!@n\r\n")
+        nn(s.vict).lose_ki(s.dmg // 4, 0)
+        nn(s.vict).send("@RYou feel some of your ki drained away by the attack!@n\r\n")
 
 
 def dodonpa_wait(s: ki_shot, how: ki_outcome) -> None:
-    if how != ki_outcome.object and char_get_skills_perf(s.ch, Skill.DODONPA) == 3:
+    if how != ki_outcome.object and s.ch.skill_perfection(Skill.DODONPA) == 3:
         s.ch.wait = PULSE_3SEC
 
 
 def masenko_bonus(s: ki_shot) -> None:
-    if char_get_skill(s.ch, Skill.MASENKO) >= 100:
+    if s.ch.skill(Skill.MASENKO) >= 100:
         s.dmg = int(s.dmg + s.dmg * 0.08)
     if s.ch.sensei is Sensei.PICCOLO:
-        if char_get_skills_base(s.ch, Skill.FIGHTING_ARTS) >= 100:
-            s.dmg = int(s.dmg + (getMaxKI(s.g, s.ch) * 0.08))
-        elif char_get_skills_base(s.ch, Skill.FIGHTING_ARTS) >= 60:
-            s.dmg = int(s.dmg + (getMaxKI(s.g, s.ch) * 0.05))
-        elif char_get_skills_base(s.ch, Skill.FIGHTING_ARTS) >= 40:
-            s.dmg = int(s.dmg + (getMaxKI(s.g, s.ch) * 0.03))
+        if s.ch.skill_base(Skill.FIGHTING_ARTS) >= 100:
+            s.dmg = int(s.dmg + (s.ch.maximum_ki() * 0.08))
+        elif s.ch.skill_base(Skill.FIGHTING_ARTS) >= 60:
+            s.dmg = int(s.dmg + (s.ch.maximum_ki() * 0.05))
+        elif s.ch.skill_base(Skill.FIGHTING_ARTS) >= 40:
+            s.dmg = int(s.dmg + (s.ch.maximum_ki() * 0.03))
 
 
 def masenko_drain_stamina(s: ki_shot) -> None:
     if rand_number(s.g, 1, 2) == 2 and not has_flag(nn(s.vict), AffFlag.SANCTUARY):
-        send_to_char(s.g, nn(s.vict), "@RThe attack seems to have taken a toll on your stamina!@n\r\n")
-        decCurST(s.g, nn(s.vict), s.dmg // 4, 0)
+        nn(s.vict).send("@RThe attack seems to have taken a toll on your stamina!@n\r\n")
+        nn(s.vict).lose_stamina(s.dmg // 4, 0)
 
 
 def kamehameha_refund(s: ki_shot, how: ki_outcome) -> None:
     if how == ki_outcome.absorbed:
         return
     ki_refund(s, 0.25)
-    if char_get_skills_perf(s.ch, Skill.KAMEHAMEHA) == 3:
+    if s.ch.skill_perfection(Skill.KAMEHAMEHA) == 3:
         s.ch.wait = PULSE_3SEC
 
 
@@ -505,13 +491,13 @@ KAMEHAMEHA = ki_attack(
 
 
 def dualbeam_aim(s: ki_shot, hitspot: int) -> int:
-    if char_get_skill(s.ch, Skill.DUAL_BEAM) >= 100:
+    if s.ch.skill(Skill.DUAL_BEAM) >= 100:
         if rand_number(s.g, 1, 100) >= 60:
             hitspot = 2
-    elif char_get_skill(s.ch, Skill.DUAL_BEAM) >= 60:
+    elif s.ch.skill(Skill.DUAL_BEAM) >= 60:
         if rand_number(s.g, 1, 100) >= 80:
             hitspot = 2
-    elif char_get_skill(s.ch, Skill.DUAL_BEAM) >= 40:
+    elif s.ch.skill(Skill.DUAL_BEAM) >= 40:
         if rand_number(s.g, 1, 100) >= 95:
             hitspot = 2
     return hitspot
@@ -534,16 +520,16 @@ def beam_knockback(s: ki_shot, how: ki_outcome) -> None:
         master_chance = 5
     if master_chance >= master_roll:
         master_pass = True
-    if getCurPL(g, vict) > 0 and s.dmg > getEffMaxPL(g, vict) // 4 and master_pass:
+    if vict.current_power_level() > 0 and s.dmg > vict.effective_maximum_power_level() // 4 and master_pass:
         attempt = rand_number(g, 0, NUM_OF_DIRS)
         count = 0
         while count < 12:
             attempt = count
-            if char_can_go(g, vict, attempt):
+            if vict.can_go(attempt):
                 count = 12
             else:
                 count += 1
-        if char_can_go(g, vict, attempt):
+        if vict.can_go(attempt):
             act(g, "$N@W is pushed away by the blast!@n", True, ch, None, vict, act_target(act_to.actor))
             act(g, "@WYou are pushed away by the blast!@n", True, ch, None, vict, act_target(act_to.vict))
             act(g, "$N@W is pushed away by the blast!@n", True, ch, None, vict, act_target(act_to.notvict))

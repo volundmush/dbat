@@ -107,82 +107,73 @@ def group(g: GameWorld, leader: Character, follower: Character) -> None:
     add_follower = game_index().get("add_follower")
     if add_follower is None:
         raise NotImplementedError("the game's add_follower(): P5")
-    add_follower(g, follower, leader)
+    follower.follow(leader)
     set_flag(leader, AffFlag.GROUP, True)
     set_flag(follower, AffFlag.GROUP, True)
 
 
 def wield(g: GameWorld, att: Character, damtype: int, pos: int = WEAR_WIELD1, flag: ExtraFlag | None = None) -> Object:
     """att wields a sword made into this damage type in pos, in place of whatever was there."""
-    from dbat.entities.character_utils import char_set_skills_base
-    from dbat.entities.extract import extract_obj
 
     if att.worn[pos] is not None:
-        extract_obj(g, att.equipment.unequip(pos))
+        att.equipment.unequip(pos).extract()
     obj = _obj(g, 301)
     obj.value[VAL_WEAPON_DAMTYPE] = damtype
     if flag is not None:
         set_flag(obj, flag, True)
     att.equipment.equip(obj, pos)
     for skill in (Skill.SWORD, Skill.DAGGER, Skill.CLUB, Skill.SPEAR, Skill.GUN, Skill.BRAWL):  # to hit with it
-        char_set_skills_base(att, skill, 100)
+        att.set_skill_base(skill, 100)
     return obj
 
 
 def off_hand(g: GameWorld, att: Character, damtype: int) -> None:
     """... in the off hand alone."""
-    from dbat.entities.extract import extract_obj
 
     if att.worn[WEAR_WIELD1] is not None:
-        extract_obj(g, att.equipment.unequip(WEAR_WIELD1))
+        att.equipment.unequip(WEAR_WIELD1).extract()
     wield(g, att, damtype, WEAR_WIELD2)
 
 
 def dual(g: GameWorld, att: Character, damtype: int, mastery: int = 100) -> None:
     """... and a sword in the main hand, and a mastery of the two."""
-    from dbat.entities.character_utils import char_set_skills_base
 
     wield(g, att, TYPE_SLASH - TYPE_HIT)
     wield(g, att, damtype, WEAR_WIELD2)
-    char_set_skills_base(att, Skill.DUAL_WIELD, mastery)
+    att.set_skill_base(Skill.DUAL_WIELD, mastery)
 
 
 def two_handed(att: Character, mastery: int) -> None:
-    from dbat.entities.character_utils import char_set_skills_base
 
     set_flag(att, PlayerFlag.THANDW, True)
-    char_set_skills_base(att, Skill.TWOHAND, mastery)
+    att.set_skill_base(Skill.TWOHAND, mastery)
 
 
 def defends(victim: Character) -> None:
-    from dbat.entities.character_utils import char_set_skills_base
 
-    char_set_skills_base(victim, Skill.BLOCK, 100)
-    char_set_skills_base(victim, Skill.DODGE, 100)
-    char_set_skills_base(victim, Skill.PARRY, 100)
+    victim.set_skill_base(Skill.BLOCK, 100)
+    victim.set_skill_base(Skill.DODGE, 100)
+    victim.set_skill_base(Skill.PARRY, 100)
 
 
 def focuses(att: Character, level: int) -> None:
     """att knows every focus at this level."""
-    from dbat.entities.character_utils import char_set_skills_base
 
     for skill in (Skill.TOUGH_SKIN, Skill.MIGHT, Skill.WITHER, Skill.ENLIGHTEN, Skill.GENIUS, Skill.FLEX, Skill.BLESS,
                   Skill.CURSE, Skill.YOIKOMINMINKEN, Skill.VIGOR, Skill.CURE_POISON, Skill.POISON):  # fmt: skip
-        char_set_skills_base(att, skill, level)
+        att.set_skill_base(skill, level)
 
 
 def drained(g: GameWorld, ch: Character) -> None:
-    from dbat.entities.character_utils import decCurKI, getMaxKI
 
-    decCurKI(g, ch, getMaxKI(g, ch), 0)
+    ch.lose_ki(ch.maximum_ki(), 0)
 
 
 def creates(g: GameWorld, att: Character, skill: int, concentration: int = 0, practices: int = 0) -> None:
     """att knows how to create things, at this level, with this much concentration."""
-    from dbat.entities.character_utils import char_set_skills_base
 
-    char_set_skills_base(att, Skill.CREATE, skill)
-    char_set_skills_base(att, Skill.CONCENTRATION, concentration)
+    att.set_skill_base(Skill.CREATE, skill)
+    att.set_skill_base(Skill.CONCENTRATION, concentration)
     att.practice_points = practices
 
 
@@ -190,7 +181,6 @@ def trains(g: GameWorld, att: Character, share: float = 0.3) -> None:
     """att trains at level 70 with every stat at 30, carrying 1 in gravity that makes the training about this share of
     their power level."""
     from dbat.entities import accessors as a
-    from dbat.entities.character_utils import getEffMaxPL
     from dbat.entities.room_utils import room_set_gravity
 
     obj = _obj(g, 70)
@@ -200,7 +190,7 @@ def trains(g: GameWorld, att: Character, share: float = 0.3) -> None:
     for set_ in (a.char_set_real_abils_str, a.char_set_real_abils_cha, a.char_set_real_abils_con,
                  a.char_set_real_abils_intel, a.char_set_real_abils_wis, a.char_set_real_abils_dex):  # fmt: skip
         set_(att, 30)
-    room_set_gravity(g, att.in_room, int(getEffMaxPL(g, att) * share))
+    room_set_gravity(g, att.in_room, int(att.effective_maximum_power_level() * share))
 
 
 def with_sensei(g: GameWorld, att: Character, paid: bool = True) -> None:
@@ -216,15 +206,14 @@ def with_sensei(g: GameWorld, att: Character, paid: bool = True) -> None:
 
 def exercises(g: GameWorld, att: Character, gravity: int, vigor: int = 0) -> None:
     """att exercises at level 50 in this gravity, with this much more stamina, ki and power."""
-    from dbat.entities.character_utils import gainBaseKI, gainBasePL, gainBaseST, restoreVitals
     from dbat.entities.room_utils import room_set_gravity
 
     att.level = 50
     room_set_gravity(g, att.in_room, gravity)
-    gainBaseST(att, vigor, True)
-    gainBaseKI(att, vigor, True)
-    gainBasePL(att, vigor, True)
-    restoreVitals(att, False)
+    att.gain_base_stamina(vigor, True)
+    att.gain_base_ki(vigor, True)
+    att.gain_base_power_level(vigor, True)
+    att.restore_vitals(False)
 
 
 def to_lift(g: GameWorld, att: Character, weight: int = 1) -> Object:
@@ -250,7 +239,7 @@ def lasting(g: GameWorld, att: Character, skill: str) -> None:
             assign_affect = game_index().get("assign_affect")
             if assign_affect is None:
                 raise NotImplementedError("the game's assign_affect(): P5")
-            assign_affect(g, att, AffFlag.INFUSE, i, 5, 0, 0, 0, 0, 0, 0)
+            att.assign_affect(AffFlag.INFUSE, i, 5, 0, 0, 0, 0, 0, 0)
             return
 
 
@@ -265,11 +254,10 @@ def before_shenron(g: GameWorld, att: Character, dragon: Character, wishes: int 
 
 def the_dead(g: GameWorld, att: Character, alive: str = "") -> None:
     """... and every player there dead, but `alive`."""
-    from dbat.entities.character_utils import char_get_name, char_is_npc
 
     for c in _people(g, att.in_room):
-        if not char_is_npc(c):
-            set_flag(c, AffFlag.SPIRIT, char_get_name(c) != alive)
+        if not c.is_npc():
+            set_flag(c, AffFlag.SPIRIT, c.display_name() != alive)
 
 
 def _snooped(g: GameWorld, att: Character) -> Iterator[Character]:
@@ -320,10 +308,9 @@ def carries_as(g: GameWorld, att: Character, vnum: obj_vnum, name: str = "item70
 
 def gardening(g: GameWorld, att: Character, skill: int, seedling: obj_vnum = obj_vnum(250)) -> Object | None:
     """... a gardener of this skill, in a garden of the arena, by a seedling of this vnum planted there."""
-    from dbat.entities.character_utils import char_set_skills_base
     from dbat.entities.relocate import obj_to_room
 
-    char_set_skills_base(att, Skill.GARDENING, skill)
+    att.set_skill_base(Skill.GARDENING, skill)
     room_set_flag(g, ARENA, RoomFlag.GARDEN1, True)
     if seedling.value < 0:
         return None
@@ -361,10 +348,9 @@ def toplist_of(places: int) -> None:
 
 def player_named(g: GameWorld, att: Character, name: str) -> Character | None:
     """... another player there, by name."""
-    from dbat.entities.character_utils import char_get_name, char_is_npc
 
     for c in _people(g, att.in_room):
-        if not char_is_npc(c) and char_get_name(c) == name:
+        if not c.is_npc() and c.display_name() == name:
             return c
     return None
 
@@ -492,19 +478,17 @@ def away(g: GameWorld, ch: Character, freq: int = -1) -> None:
 
 def telepath(g: GameWorld, att: Character, victim: Character, victim_away: bool = True) -> None:
     """... a telepath, the victim away by the arena unless asked."""
-    from dbat.entities.character_utils import char_set_skills_base
 
-    char_set_skills_base(att, Skill.TELEPATHY, 100)
+    att.set_skill_base(Skill.TELEPATHY, 100)
     if victim_away:
         away(g, victim)
 
 
 def tired(g: GameWorld, victim: Character, sixteenths: int) -> None:
     """... with the victim at sixteenths/16 of their stamina."""
-    from dbat.entities.character_utils import decCurST, getCurST, getMaxST
     from dbat.util.cint import cdiv
 
-    decCurST(g, victim, getCurST(g, victim) - cdiv(getMaxST(g, victim) * sixteenths, 16), 0)
+    victim.lose_stamina(victim.current_stamina() - cdiv(victim.maximum_stamina() * sixteenths, 16), 0)
 
 
 def grappled_by(victim: Character, by: Character, grap: int = 1) -> None:
@@ -525,10 +509,9 @@ def absorbed_by(victim: Character, by: Character) -> None:
 
 def empowered(ch: Character, pl: int) -> None:
     """... ch with this much more power than usual."""
-    from dbat.entities.character_utils import restoreVitals
 
     ch.basepl = pl
-    restoreVitals(ch, False)
+    ch.restore_vitals(False)
 
 
 def repair_model(att: Character) -> None:
@@ -571,12 +554,11 @@ def enchanted(obj: Object) -> None:
 
 def medical_stock(g: GameWorld) -> None:
     """... with the medical supplies a construction kit makes in the world, which the fixture lacks."""
-    from dbat.entities.extract import extract_obj
 
     for vnum in (381, 382, 383, 385):
         spare = _obj(g, 70)
         renumber(g, spare, obj_vnum(vnum))
-        extract_obj(g, spare)
+        spare.extract()
 
 
 def dragon_balls(g: GameWorld, att: Character, stars: list[int], forged: int = 0) -> None:
@@ -590,14 +572,13 @@ def dragon_balls(g: GameWorld, att: Character, stars: list[int], forged: int = 0
 
 def stock(g: GameWorld, vnums: list[obj_vnum]) -> None:
     """... with prototypes for these vnums, which the fixture lacks."""
-    from dbat.entities.extract import extract_obj
 
     for vnum in vnums:
         if g.object_prototypes.find(vnum) is not None:
             continue
         spare = _obj(g, 70)
         renumber(g, spare, vnum)
-        extract_obj(g, spare)
+        spare.extract()
 
 
 def mob_stock(g: GameWorld, vnum: mob_vnum) -> None:
@@ -636,19 +617,17 @@ def moved(g: GameWorld, ch: Character, to: room_vnum) -> None:
 
 def laden(g: GameWorld, att: Character) -> None:
     """... carrying as much weight as can be carried."""
-    from dbat.entities.character_utils import getMaxCarryWeight
 
     rock = _obj(g, 70)
     rock.name = "boulder"
-    rock.weight = getMaxCarryWeight(g, att) - att.carry_weight
+    rock.weight = att.maximum_carry_weight() - att.carry_weight
     att.inventory.add(rock)
 
 
 def crowded(g: GameWorld, att: Character) -> None:
     """... carrying as many things as can be carried."""
-    from dbat.entities.character_utils import char_can_carry_n
 
-    while att.carry_items < char_can_carry_n(att):
+    while att.carry_items < att.maximum_carried_items():
         holding(g, att, "pebble")
 
 
@@ -732,16 +711,14 @@ def affect_of(obj: Object, i: int) -> obj_affected_type:
 
 
 def fireshielded(victim: Character) -> None:
-    from dbat.entities.character_utils import char_set_skills_base
 
     set_flag(victim, AffFlag.FIRESHIELD, True)
-    char_set_skills_base(victim, Skill.FIRESHIELD, 80)
+    victim.set_skill_base(Skill.FIRESHIELD, 80)
 
 
 def throw_ready(att: Character) -> None:
-    from dbat.entities.character_utils import char_set_skills_base
 
-    char_set_skills_base(att, Skill.THROW, 100)
+    att.set_skill_base(Skill.THROW, 100)
 
 
 def th_type(g: GameWorld, ch: Character, line: str) -> None:

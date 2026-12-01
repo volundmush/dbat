@@ -10,7 +10,6 @@ from dbat.consts import ADMLVL_GOD, LOG_NRM, SCRIPT_VARS_FILE
 from dbat.db.fileop import player_path
 from dbat.dg.dg_variables import add_var
 from dbat.entities import Character
-from dbat.entities.character_utils import char_get_name, char_is_npc
 from dbat.io.load_error import load_error
 from dbat.io.reader import c_atol, text_reader
 from dbat.io.writer import text_writer
@@ -26,13 +25,13 @@ def read_saved_vars(ch: Character) -> None:
     if ch.script is not None:  # from inside the game, the vars aren't removed: don't make them again
         return
     ch.script = script_data()  # the script, which holds the vars, comes first: later calls to "remote" need one
-    fn = player_path(SCRIPT_VARS_FILE, char_get_name(ch))
+    fn = player_path(SCRIPT_VARS_FILE, ch.display_name())
     try:
         if fn is None:
             raise load_error("", 0, "")
         reader = text_reader.open(fn)
     except load_error:
-        mud_log("{} had no variable file", char_get_name(ch))
+        mud_log("{} had no variable file", ch.display_name())
         return
     while (line := reader.line()) is not None:
         name, rest = take_word(line)
@@ -42,9 +41,9 @@ def read_saved_vars(ch: Character) -> None:
 
 def save_char_vars(g: GameWorld, ch: Character) -> None:
     """Saves a character's variables out to disk."""
-    if ch.script is None or char_is_npc(ch):  # no script, and so no variables, while the player is logging in
+    if ch.script is None or ch.is_npc():  # no script, and so no variables, while the player is logging in
         return
-    fn = player_path(SCRIPT_VARS_FILE, char_get_name(ch))
+    fn = player_path(SCRIPT_VARS_FILE, ch.display_name())
     if fn is None:
         return
     variables = ch.script.global_vars

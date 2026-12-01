@@ -5,7 +5,6 @@ from __future__ import annotations
 
 from dbat.consts import CON_PLAYING, LARGE_BUFSIZE, MAX_SOCK_BUF, SMALL_BUFSIZE, PrefFlag
 from dbat.entities import Character
-from dbat.entities.character_utils import char_is_npc
 from dbat.entities.flags import has_flag
 from dbat.io.files import encode
 from dbat.net.colour import colourize
@@ -105,7 +104,7 @@ def process_output(g: GameWorld, t: descriptor_data) -> int:
 
     # add the extra CRLF if the person isn't in compact mode
     ch = t.character
-    if t.connected == CON_PLAYING and ch is not None and not char_is_npc(ch) and not has_flag(ch, PrefFlag.COMPACT):
+    if t.connected == CON_PLAYING and ch is not None and not ch.is_npc() and not has_flag(ch, PrefFlag.COMPACT):
         packet += "\r\n"
 
     # add a prompt

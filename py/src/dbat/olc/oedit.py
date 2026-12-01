@@ -113,12 +113,8 @@ from dbat.entities.accessors import (
     obj_by_id,
 )
 from dbat.entities.affect import affect_checked_specific
-from dbat.entities.character_utils import char_get_level, char_get_name, send_to_char
 from dbat.entities.flags import set_flag, toggle_flag
-from dbat.entities.iterate import each_obj
-from dbat.entities.object_utils import obj_container_flags, obj_get_sbinfo
-from dbat.entities.objects import clear_object, obj_assign, obj_get_vnum, obj_make_sbinfo, obj_proto_of
-from dbat.entities.relocate import obj_weight_changed
+from dbat.entities.objects import clear_object, obj_assign, obj_get_vnum, obj_proto_of
 from dbat.name_table import type_name
 from dbat.net.messages import act, act_target
 from dbat.net.output import write_to_output
@@ -340,7 +336,7 @@ def _armor_menu(g: GameWorld, d: descriptor_data, e: object_editor) -> None:
 def _container_flags_menu(g: GameWorld, d: descriptor_data, e: object_editor) -> None:
     clear_screen(g, d)
     write_to_output(g, d, str_format("@g1@n) CLOSEABLE\r\n@g2@n) PICKPROOF\r\n@g3@n) CLOSED\r\n@g4@n) LOCKED\r\nContainer flags: @c{}@n\r\nEnter flag, 0 to quit : ",
-                                     (obj_container_flags(e.obj).mask_label_list() or "None ")))  # fmt: skip
+                                     (e.obj.container_flags().mask_label_list() or "None ")))  # fmt: skip
 
 
 def _liquid_menu(g: GameWorld, d: descriptor_data, e: object_editor) -> None:
@@ -711,7 +707,7 @@ class object_editor(olc_session):
             else:
                 proto = nn(obj_proto_of(g, self.vnum))
                 proto.proto_script = list(self.script.triggers)  # for new copies
-                for live in list(each_obj(g)):  # and those in the game
+                for live in list(g.each_object()):  # and those in the game
                     if live.item_number != self.vnum:
                         continue
                     if live.script is not None:
@@ -724,7 +720,7 @@ class object_editor(olc_session):
                 max(ADMLVL_BUILDER, ch.invis_level),
                 True,
                 "OLC: {} edits obj {:d}",
-                char_get_name(ch),
+                ch.display_name(),
                 self.vnum,
             )
             if g.config_info.operation.auto_save_olc:
@@ -752,10 +748,10 @@ class object_editor(olc_session):
         ch = nn(d.character)
         live = obj_by_id(g, self.individual_id)
         if live is None:  # it was extracted while being edited
-            send_to_char(g, ch, "\r\nThat object no longer exists. Changes discarded.\r\n")
+            ch.send("\r\nThat object no longer exists. Changes discarded.\r\n")
             leave_olc(g, d)
             return
-        send_to_char(g, ch, "\r\nCommitting iedit changes.\r\n")
+        ch.send("\r\nCommitting iedit changes.\r\n")
         if live.script is not None:  # remove any old scripts
             extract_script(g, live)
             live.script = None
@@ -773,14 +769,14 @@ class object_editor(olc_session):
         live.user = was.user
         live.target = was.target
         live.id = was.id  # the same object still: whatever refers to it by id keeps it
-        obj_weight_changed(g, live, live.weight - was.weight)
+        live.weight_changed(live.weight - was.weight)
 
         proto_vnum = obj_get_vnum(g, live)
         if proto_vnum is not None:
             copy_proto_script(nn(obj_proto_of(g, proto_vnum)), live)
             assign_triggers(g, live)
         set_flag(live, ExtraFlag.UNIQUE_SAVE, True)
-        mudlog(g, LOG_CMP, max(ADMLVL_BUILDER, ch.invis_level), True, "OLC: {} iedit a unique #{:d}", char_get_name(ch),
+        mudlog(g, LOG_CMP, max(ADMLVL_BUILDER, ch.invis_level), True, "OLC: {} iedit a unique #{:d}", ch.display_name(),
                raw_or_none(obj_get_vnum(g, live)))  # fmt: skip
         # quirk: without the leaving's log line
         set_flag(ch, PlayerFlag.WRITING, False)
@@ -984,7 +980,7 @@ class object_editor(olc_session):
 
     def prompt_spellbook_menu(self, g: GameWorld, d: descriptor_data) -> None:
         clear_screen(g, d)
-        book = obj_get_sbinfo(self.obj)
+        book = self.obj.spellbook()
         for counter in range(SPELLBOOK_SIZE):
             end = "\r\n" if not (counter + 1) % 3 else ""
             if book is not None and book[counter].spellname != 0 and book[counter].spellname < MAX_SPELLS:
@@ -1020,23 +1016,23 @@ class object_editor(olc_session):
 
     def spellbook_answer(self, g: GameWorld, d: descriptor_data, n: int) -> None:
         if n == 0:
-            book = obj_get_sbinfo(self.obj)
+            book = self.obj.spellbook()
             if book is not None:
                 book[self.slot].spellname = 0
                 book[self.slot].pages = 0
             else:
-                obj_make_sbinfo(self.obj)
+                self.obj.make_spellbook()
             self.prompt_spellbook_menu(g, d)
             return
         if n < 0 or n >= SKILL_TABLE_SIZE:
             self.spell_list(g, d)
             return
         # deny builders another of a spell already there (quirk: by their level, not their admin level)
-        book = obj_get_sbinfo(self.obj)
-        if char_get_level(nn(d.character)) < ADMLVL_IMPL and book is not None and any(s.spellname == n for s in book):
+        book = self.obj.spellbook()
+        if nn(d.character).total_level() < ADMLVL_IMPL and book is not None and any(s.spellname == n for s in book):
             write_to_output(g, d, "Object already has that spell.")
             return
-        book = obj_make_sbinfo(self.obj)
+        book = self.obj.make_spellbook()
         book[self.slot].spellname = n
         spell = Spell.by_id(n)  # (a skill's or an unfilled number's level was 0)
         book[self.slot].pages = max(1, (spell.spell_level if spell is not None else 0) * 2)
@@ -1068,7 +1064,7 @@ def start_object_editor(g: GameWorld, d: descriptor_data, editor: object_editor,
         editor.edit_new()
     editor.menu(g, d)
     begin_editing(g, d, CON_OEDIT)
-    mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", char_get_name(ch), nn(editor.zone).number,
+    mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
            raw_or_none(ch.olc_zone))  # fmt: skip
 
 

@@ -255,16 +255,14 @@ def do_wforce(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) ->
 
 def do_wpurge(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> None:
     """Purges all objects and npcs in room, or the specified object or mob."""
-    from dbat.entities.character_utils import char_is_npc
-    from dbat.entities.extract import extract_char, extract_obj
 
     arg, _ = take_arg(argument)
     if not arg:  # purge all
         for tch in room_people(g, room):
-            if char_is_npc(tch):
-                extract_char(g, tch)
+            if tch.is_npc():
+                tch.extract()
         for item in room.inventory:
-            extract_obj(g, item)
+            item.extract()
         return
 
     uid = arg[0] == chr(UID_CHAR)
@@ -272,14 +270,14 @@ def do_wpurge(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) ->
     if ch is None:
         obj = get_obj(g, arg) if uid else get_obj_in_room(g, room, arg)
         if obj is not None:
-            extract_obj(g, obj)
+            obj.extract()
         else:
             _wld_log(g, room, "wpurge: bad argument")
         return
-    if not char_is_npc(ch):
+    if not ch.is_npc():
         _wld_log(g, room, "wpurge: purging a PC")
         return
-    extract_char(g, ch)
+    ch.extract()
 
 
 def do_wload(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> None:
@@ -287,7 +285,7 @@ def do_wload(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> 
     from dbat.dg.dg_triggers import load_mtrigger, load_otrigger
     from dbat.dg.dg_variables import add_var
     from dbat.entities.characters import read_mobile
-    from dbat.entities.objects import add_unique_id, read_object
+    from dbat.entities.objects import read_object
     from dbat.entities.relocate import char_to_room, obj_to_room
     from dbat.util.ctype import is_digit
 
@@ -322,7 +320,7 @@ def do_wload(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> 
             return
         # special handling to make objects able to load on a person/in a container/worn etc.
         if not target:
-            add_unique_id(g, object_)
+            object_.add_unique_id()
             obj_to_room(g, object_, room.number)
             if room.script is not None:  # It _should_ have, but it might be detached.
                 add_var(room.script.global_vars, "lastloaded", str_format("{:c}{:d}", Char(UID_CHAR), object_.id), 0)
@@ -347,7 +345,7 @@ def do_wload(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> 
             load_otrigger(g, object_)
             return
         # neither char nor container found - just dump it in room
-        add_unique_id(g, object_)
+        object_.add_unique_id()
         obj_to_room(g, object_, room.number)
         load_otrigger(g, object_)
     else:

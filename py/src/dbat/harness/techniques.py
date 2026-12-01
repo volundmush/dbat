@@ -210,12 +210,6 @@ class Driver:
     def play(self, out: list[str], a: int, att: Character, level: int, perf: int, defence: int, target: str,
              charge: str, sit: situation | None, seed: int) -> None:  # fmt: skip
         """sit is a situation, or None for the grid's plain setup."""
-        from dbat.entities.character_utils import (
-            char_set_skills_base,
-            char_set_skills_perf,
-            getMaxKI,
-            restoreVitals,
-        )
         from dbat.entities.characters import read_mobile
         from dbat.entities.relocate import char_to_room
         from dbat.harness.scene_kit import ARENA
@@ -235,14 +229,14 @@ class Driver:
 
         circle_srandom(g, seed)
         if attack.skill is not None:
-            char_set_skills_base(att, attack.skill, _int8(level))
-            char_set_skills_perf(att, attack.skill, _int8(perf))
-        char_set_skills_base(victim, Skill.BLOCK, _int8(defence))
-        char_set_skills_base(victim, Skill.DODGE, _int8(defence))
-        char_set_skills_base(victim, Skill.PARRY, _int8(defence))
-        restoreVitals(att, False)
-        restoreVitals(victim, False)
-        att.charge = getMaxKI(g, att)
+            att.set_skill_base(attack.skill, _int8(level))
+            att.set_skill_perfection(attack.skill, _int8(perf))
+        victim.set_skill_base(Skill.BLOCK, _int8(defence))
+        victim.set_skill_base(Skill.DODGE, _int8(defence))
+        victim.set_skill_base(Skill.PARRY, _int8(defence))
+        att.restore_vitals(False)
+        victim.restore_vitals(False)
+        att.charge = att.maximum_ki()
         if attack.command == "bite":  # only mutants with the venom genome bite
             att.race = Race.MUTANT
             att.genome[1] = 7
@@ -267,7 +261,6 @@ class Driver:
         out.append(th.th_write_case_record(g, chars, False))
 
     def play_scene(self, out: list[str], part: str, att: Character, sc: Scene, seed: int) -> None:
-        from dbat.entities.character_utils import char_set_skills_base, getMaxKI, restoreVitals
         from dbat.entities.characters import read_mobile
         from dbat.entities.relocate import char_to_room
         from dbat.harness.scene_kit import ARENA, cast
@@ -285,12 +278,12 @@ class Driver:
             char_to_room(g, att, ARENA)
             chars = [victim, cast.helper]  # and the player it stands in for stays out of it
         circle_srandom(g, seed)
-        char_set_skills_base(victim, Skill.BLOCK, 0)
-        char_set_skills_base(victim, Skill.DODGE, 0)
-        char_set_skills_base(victim, Skill.PARRY, 0)
-        restoreVitals(att, False)
-        restoreVitals(victim, False)
-        att.charge = getMaxKI(g, att)
+        victim.set_skill_base(Skill.BLOCK, 0)
+        victim.set_skill_base(Skill.DODGE, 0)
+        victim.set_skill_base(Skill.PARRY, 0)
+        att.restore_vitals(False)
+        victim.restore_vitals(False)
+        att.charge = att.maximum_ki()
         run_setup(sc.setup, Frame(g, att, victim, part, {}, sc.where))
         if sc.fighting and dummy is not None:
             _set_fighting(g, att, dummy)

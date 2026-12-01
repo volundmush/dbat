@@ -11,7 +11,7 @@ from dbat.db.fileop import player_path
 from dbat.db.players.accounts import customRead, read_account_file, write_account
 from dbat.db.players.index import get_ptable_by_name, remove_player
 from dbat.entities import Character
-from dbat.entities.character_utils import send_to_char, send_to_imm
+from dbat.entities.character_utils import send_to_imm
 from dbat.net.output import write_to_output
 from dbat.structs import GameWorld, account, descriptor_data
 from dbat.util.asserts import nn
@@ -64,25 +64,25 @@ def fingerUser(g: GameWorld, ch: Character, name: str) -> None:
     path = player_path(USER_FILE, name)
 
     if path is None:
-        send_to_char(g, ch, "That user doesn't exist.\r\n")
+        ch.send("That user doesn't exist.\r\n")
         return
     if not read_account_file(path, a):
-        send_to_char(g, ch, "That user is bugged! Report to Iovan.\r\n")
+        ch.send("That user is bugged! Report to Iovan.\r\n")
         return
 
-    send_to_char(g, ch, "@D[@gUsername   @D: @w{:<30}@D]@n\r\n", a.user)
-    send_to_char(g, ch, "@D[@gEmail      @D: @w{:<30}@D]@n\r\n", a.email)
+    ch.send("@D[@gUsername   @D: @w{:<30}@D]@n\r\n", a.user)
+    ch.send("@D[@gEmail      @D: @w{:<30}@D]@n\r\n", a.email)
     if ch.admlevel > 4:
-        send_to_char(g, ch, "@D[@gPass       @D: @w{:<30}@D]@n\r\n", a.pass_)
+        ch.send("@D[@gPass       @D: @w{:<30}@D]@n\r\n", a.pass_)
     elif ch.admlevel > 0:
-        send_to_char(g, ch, "@D[@gPass       @D: @w{:<30}@D]@n\r\n", "??????????")
-    send_to_char(g, ch, "@D[@gTotal Slots@D: @w{:<30d}@D]@n\r\n", a.total)
-    send_to_char(g, ch, "@D[@gRP Points  @D: @w{:<30d}@D]@n\r\n", a.rpp)
+        ch.send("@D[@gPass       @D: @w{:<30}@D]@n\r\n", "??????????")
+    ch.send("@D[@gTotal Slots@D: @w{:<30d}@D]@n\r\n", a.total)
+    ch.send("@D[@gRP Points  @D: @w{:<30d}@D]@n\r\n", a.rpp)
     if ch.admlevel > 0:
-        send_to_char(g, ch, "@D[@gRP Bank    @D: @w{:<30d}@D]@n (unused!)\r\n", a.rbank)
+        ch.send("@D[@gRP Bank    @D: @w{:<30d}@D]@n (unused!)\r\n", a.rbank)
         for n in range(1, MAX_ACCOUNT_SLOTS + 1):
-            send_to_char(g, ch, "@D[@gCh. Slot {:d} @D: @w{:<30}@D]@n\r\n", n, a.slots[n - 1])
-        send_to_char(g, ch, "\n")
+            ch.send("@D[@gCh. Slot {:d} @D: @w{:<30}@D]@n\r\n", n, a.slots[n - 1])
+        ch.send("\n")
         customRead(g, nn(ch.desc), 1, name)
 
 

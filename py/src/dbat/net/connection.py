@@ -32,12 +32,9 @@ from dbat.consts import (
 from dbat.db.etc.bans import isbanned
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character
-from dbat.entities.character_utils import char_get_name, char_is_npc
 from dbat.entities.characters import clear_char, desc_is_playing
-from dbat.entities.extract import free_char
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
-from dbat.entities.iterate import each_desc
 from dbat.net import platform
 from dbat.net.input import flush_input_queue
 from dbat.net.messages import act, act_target
@@ -174,7 +171,7 @@ def new_descriptor(g: GameWorld) -> int:
 def game_add_connection(g: GameWorld, desc: int, host: str) -> int:
     """Takes on a connected socket, unless the game is full or the site isn't welcome."""
     # make sure we have room for it
-    if sum(1 for _ in each_desc(g)) >= g.config_info.operation.max_playing:
+    if sum(1 for _ in g.each_connection()) >= g.config_info.operation.max_playing:
         write_to_descriptor(desc, "Sorry, CircleMUD is full right now... please try again later!\r\n")
         platform.close(desc)
         return 0
@@ -182,7 +179,7 @@ def game_add_connection(g: GameWorld, desc: int, host: str) -> int:
     site = host[:HOST_LENGTH]
 
     # one host may not take all the slots
-    from_same_ip = sum(1 for other in each_desc(g) if other.host == site)
+    from_same_ip = sum(1 for other in g.each_connection() if other.host == site)
     if from_same_ip >= MAX_CONNECTIONS_PER_IP:
         write_to_descriptor(desc, "Too many connections from your address. Please close some and try again.\r\n")
         platform.close(desc)
@@ -205,7 +202,7 @@ def game_add_connection(g: GameWorld, desc: int, host: str) -> int:
 
 
 def close_all_sockets(g: GameWorld) -> None:
-    for d in each_desc(g):
+    for d in g.each_connection():
         close_socket(g, d)
 
 
@@ -227,7 +224,7 @@ def close_socket(g: GameWorld, d: descriptor_data) -> None:
         # If we're switched, this resets the mobile taken.
         d.character.desc = None
         # Plug memory leak, from Eric Green.
-        if not char_is_npc(d.character) and has_flag(d.character, PlayerFlag.MAILING) and d.str is not None:
+        if not d.character.is_npc() and has_flag(d.character, PlayerFlag.MAILING) and d.str is not None:
             d.str = None  # the letter being written, in d.draft
         if desc_is_playing(d) or d.connected == CON_DISCONNECT:
             link_challenged = d.original if d.original is not None else d.character
@@ -235,9 +232,9 @@ def close_socket(g: GameWorld, d: descriptor_data) -> None:
             act(g, "$n has lost $s link.", True, link_challenged, None, None, act_target(act_to.room))
             save_char(g, link_challenged)
             mudlog(g, LOG_NRM, max(ADMLVL_IMMORT, link_challenged.invis_level), True, "Closing link to: {}.",
-                   char_get_name(link_challenged))  # fmt: skip
+                   link_challenged.display_name())  # fmt: skip
         else:
-            free_char(g, d.character)
+            d.character.free()
             d.character = None  # (free_char() can't clear it: ->desc was cut above)
     else:
         mudlog(g, LOG_CMP, ADMLVL_IMMORT, True, "Losing descriptor without char.")
@@ -262,7 +259,7 @@ def _leave_olc(g: GameWorld, d: descriptor_data) -> None:
 def _time_out_idle(g: GameWorld, states: tuple[int, ...], warning: str) -> None:
     """Connections idle in one of states: the first time they're found, they're given a tic's grace (and warning, if
     there is one); the next, they're closed."""
-    for d in each_desc(g):
+    for d in g.each_connection():
         if d.connected not in states:
             continue
         if not d.idle_tics:

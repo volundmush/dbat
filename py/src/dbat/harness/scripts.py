@@ -52,7 +52,6 @@ from dbat.dg import run as dg_run
 from dbat.dg.dg_event import event_process, queue_empty
 from dbat.dg.dg_scripts import check_time_triggers, script_trigger_check
 from dbat.entities import Character, Object
-from dbat.entities.character_utils import char_get_name
 from dbat.entities.characters import read_mobile
 from dbat.entities.objects import read_object
 from dbat.entities.relocate import char_to_room, obj_to_room
@@ -571,7 +570,7 @@ def play(g: GameWorld, t: trigger) -> str:
     for id_ in room.people.ids():
         who = g.characters.find(id_)
         if who is not None:
-            line += str_format(" {}", char_get_name(who))
+            line += str_format(" {}", who.display_name())
     for id_ in room.contents.ids():
         o = g.objects.find(id_)
         if o is not None:

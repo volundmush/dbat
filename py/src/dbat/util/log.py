@@ -44,7 +44,6 @@ def mud_log(text: str, *args: Formattable) -> None:
 def mudlog(g: object, type_: int, level: int, file: bool, text: str, *args: Formattable) -> None:
     """mud_log() if file, and the text to the immortals playing at level or above whose log setting takes type_."""
     from dbat.consts import ADMLVL_IMMORT, CON_PLAYING, PlayerFlag, PrefFlag
-    from dbat.entities.character_utils import send_to_char
     from dbat.structs import GameWorld
 
     if args:
@@ -62,13 +61,12 @@ def mudlog(g: object, type_: int, level: int, file: bool, text: str, *args: Form
             continue
         if type_ > (1 if PrefFlag.LOG1 in ps.pref else 0) + (2 if PrefFlag.LOG2 in ps.pref else 0):
             continue
-        send_to_char(g, ch, "@g[ {} ]\r\n@n", text)
+        ch.send("@g[ {} ]\r\n@n", text)
 
 
 def log_death_trap(g: GameWorld, ch: Character) -> None:
     """A death trap hit, logged."""
     from dbat.consts import ADMLVL_IMMORT, LOG_BRF
-    from dbat.entities.character_utils import char_get_name
     from dbat.entities.room_utils import room_get_name
     from dbat.vnum import raw_or_none
 
@@ -78,7 +76,7 @@ def log_death_trap(g: GameWorld, ch: Character) -> None:
         ADMLVL_IMMORT,
         True,
         "{} hit death trap #{:d} ({})",
-        char_get_name(ch),
+        ch.display_name(),
         raw_or_none(ch.in_room),
         room_get_name(g, ch.in_room),
     )

@@ -41,8 +41,6 @@ from dbat.util.args import take_arg
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 lazy from dbat.dg.dg_triggers import consume_otrigger
-lazy from dbat.entities.character_utils import send_to_char
-lazy from dbat.entities.extract import extract_obj
 lazy from dbat.entities.iterate import room_people
 lazy from dbat.net.messages import act, act_target
 lazy from dbat.systems.search import generic_find
@@ -81,7 +79,6 @@ def call_magic(g: GameWorld, caster: Character, cvict: Character | None, ovict: 
     cast triggers still fire, and then nothing (as for 0, legal but silently ignored, to make callers simpler)."""
     from dbat.dg.dg_find import find_obj
     from dbat.dg.dg_triggers import cast_mtrigger, cast_otrigger, cast_wtrigger
-    from dbat.entities.character_utils import char_is_dead, send_to_char
     from dbat.net.messages import act, act_target
     from dbat.systems import magic as m
 
@@ -94,7 +91,7 @@ def call_magic(g: GameWorld, caster: Character, cvict: Character | None, ovict: 
     ovict_id = ovict.id if ovict is not None else 0
     if (
         not cast_wtrigger(g, caster, cvict, ovict, spellnum)
-        or char_is_dead(caster)
+        or caster.is_dead()
         or (ovict is not None and find_obj(g, ovict_id) is None)
     ):
         return 0
@@ -102,7 +99,7 @@ def call_magic(g: GameWorld, caster: Character, cvict: Character | None, ovict: 
         return 0
     if (
         not cast_mtrigger(g, caster, cvict, spellnum)
-        or char_is_dead(caster)
+        or caster.is_dead()
         or (ovict is not None and find_obj(g, ovict_id) is None)
     ):
         return 0
@@ -114,7 +111,7 @@ def call_magic(g: GameWorld, caster: Character, cvict: Character | None, ovict: 
         and caster.admlevel < ADMLVL_IMPL
         and (sinfo.violent or MagRoutine.DAMAGE in sinfo.routines)
     ):
-        send_to_char(g, caster, "A flash of white light fills the room, dispelling your violent magic!\r\n")
+        caster.send("A flash of white light fills the room, dispelling your violent magic!\r\n")
         act(g, "White light from no particular source suddenly fills the room, then vanishes.", False, caster, None,
             None, act_target(act_to.room))  # fmt: skip
         return 0
@@ -182,7 +179,7 @@ def mag_objectmagic(g: GameWorld, ch: Character, obj: Object, argument: str) -> 
             act(g, "$n taps $p three times on the ground.", False, ch, obj, None, act_target(act_to.room))
 
         if obj.value[VAL_STAFF_CHARGES] <= 0:
-            send_to_char(g, ch, "It seems powerless.\r\n")
+            ch.send("It seems powerless.\r\n")
             act(g, "Nothing seems to happen.", False, ch, obj, None, act_target(act_to.room))
         else:
             obj.value[VAL_STAFF_CHARGES] = obj.value[VAL_STAFF_CHARGES] - 1
@@ -231,7 +228,7 @@ def mag_objectmagic(g: GameWorld, ch: Character, obj: Object, argument: str) -> 
             return
 
         if obj.value[VAL_WAND_CHARGES] <= 0:
-            send_to_char(g, ch, "It seems powerless.\r\n")
+            ch.send("It seems powerless.\r\n")
             act(g, "Nothing seems to happen.", False, ch, obj, None, act_target(act_to.room))
             return
         obj.value[VAL_WAND_CHARGES] = obj.value[VAL_WAND_CHARGES] - 1
@@ -260,7 +257,7 @@ def mag_objectmagic(g: GameWorld, ch: Character, obj: Object, argument: str) -> 
             if call_magic(g, ch, tch, tobj, obj.value[i], obj.value[VAL_SCROLL_LEVEL],
                           CAST_SCROLL) <= 0:  # fmt: skip
                 break
-        extract_obj(g, obj)
+        obj.extract()
     elif kind == ITEM_POTION:
         if not consume_otrigger(g, obj, ch, consume_cmd.quaff):  # check trigger
             return
@@ -276,7 +273,7 @@ def mag_objectmagic(g: GameWorld, ch: Character, obj: Object, argument: str) -> 
             if call_magic(g, ch, ch, None, obj.value[i], obj.value[VAL_POTION_LEVEL],
                           CAST_POTION) <= 0:  # fmt: skip
                 break
-        extract_obj(g, obj)
+        obj.extract()
     else:
         mud_log(str_format("SYSERR: Unknown object_type {:d} in mag_objectmagic.", kind))
 

@@ -56,7 +56,7 @@ from dbat.db.world.load_rules import (
 from dbat.dg.dg_db_scripts import dg_attach_proto_trigger
 from dbat.entities import ObjectTemplate, Zone
 from dbat.entities.affect import affect_checked_specific
-from dbat.entities.objects import clear_object, obj_make_sbinfo
+from dbat.entities.objects import clear_object
 from dbat.io.reader import ascii_flags, fields, scan_ints, text_reader
 from dbat.io.writer import text_writer
 from dbat.olc.genolc import flag_letters, genolc_zone_bottom, in_save_list, remove_from_save_list
@@ -206,7 +206,7 @@ def _read_object(g: GameWorld, reader: text_reader, vnum: obj_vnum) -> None:
                     raise reader.fail(f"object #{vnum.value:d} has more than {SPELLBOOK_SIZE:d} spells and affects")
                 s = [0, 0]
                 _read_after(reader, vnum, "S", s, 2, "its spell and pages")
-                spell = obj_make_sbinfo(obj)[slot]
+                spell = obj.make_spellbook()[slot]
                 spell.spellname, spell.pages = s
                 slot += 1
             case "T":

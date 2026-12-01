@@ -126,11 +126,10 @@ def test_what_forms_cost() -> None:
 def test_mimic() -> None:
     """A hoshijin looks like the race they mimic, and like a hoshijin when they mimic none (None, not the old 0 that
     was also Human); mimicking Human works like any other race."""
-    from dbat.entities.character_utils import juggleRaceName
 
     ch = _ch(Race.HOSHIJIN)
-    assert ch.mimic is None and juggleRaceName(ch, True) == "Hoshijin"
+    assert ch.mimic is None and ch.apparent_race_name(True) == "Hoshijin"
     ch.mimic = Race.HUMAN
-    assert juggleRaceName(ch, False) == "human"
+    assert ch.apparent_race_name(False) == "human"
     ch.mimic = Race.SAIYAN
-    assert juggleRaceName(ch, True) == "Saiyan"
+    assert ch.apparent_race_name(True) == "Saiyan"

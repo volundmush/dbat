@@ -43,21 +43,9 @@ lazy from dbat.commands.act_item import do_drop
 lazy from dbat.db.etc.auction import auc_save
 lazy from dbat.db.players.accounts import rIntro
 lazy from dbat.db.players.pfile import load_char, save_char
-lazy from dbat.entities.character_utils import (
-    add_follower,
-    char_can_see,
-    char_get_level,
-    char_get_mob_vnum,
-    char_get_name,
-    char_gold_carry,
-    char_is_awake,
-    char_is_npc,
-    send_to_char,
-)
 lazy from dbat.entities.characters import clear_char, read_mobile
-lazy from dbat.entities.extract import extract_obj, free_char
 lazy from dbat.entities.game_world import game_now
-lazy from dbat.entities.iterate import each_char, each_desc, first_obj, room_contents, room_people
+lazy from dbat.entities.iterate import first_obj, room_contents, room_people
 lazy from dbat.entities.objects import obj_get_vnum
 lazy from dbat.entities.relocate import char_to_room, obj_to_room
 lazy from dbat.entities.room_utils import (
@@ -107,7 +95,7 @@ def _cmd_is(g: GameWorld, cmd: int, name: str) -> bool:
 def dump(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) -> bool:
     while (k := first_obj(g, room_contents_slot(g, ch.in_room) or id_list())) is not None:
         act(g, "$p vanishes in a puff of smoke!", False, None, k, None, act_target(act_to.room))
-        extract_obj(g, k)
+        k.extract()
 
     if not _cmd_is(g, cmd, "drop"):
         return False
@@ -118,12 +106,12 @@ def dump(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) -> bo
     while (k := first_obj(g, room_contents_slot(g, ch.in_room) or id_list())) is not None:
         act(g, "$p vanishes in a puff of smoke!", False, None, k, None, act_target(act_to.room))
         value += max(1, min(50, k.cost // 10))
-        extract_obj(g, k)
+        k.extract()
 
     if value:
-        send_to_char(g, ch, "You are awarded for outstanding performance.\r\n")
+        ch.send("You are awarded for outstanding performance.\r\n")
         act(g, "$n has been awarded for being a good citizen.", True, ch, None, None, act_target(act_to.room))
-        if char_get_level(ch) < 3:
+        if ch.total_level() < 3:
             gain_exp(g, ch, value)
         else:
             ch.gold = ch.gold + value
@@ -137,7 +125,7 @@ def dump(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) -> bo
 
 def num_players_in_room(g: GameWorld, room: room_vnum | None) -> int:
     num_players = 0
-    for i in each_desc(g):
+    for i in g.each_connection():
         if i.connected != CON_PLAYING:
             continue
         if i.character is None:
@@ -154,14 +142,14 @@ def num_players_in_room(g: GameWorld, room: room_vnum | None) -> int:
 
 def check_mob_in_room(g: GameWorld, mob: mob_vnum, room: room_vnum | None) -> bool:
     found = False
-    for i in each_char(g):
-        if char_get_mob_vnum(g, i) == mob and i.in_room == room:
+    for i in g.each_character():
+        if i.mob_vnum() == mob and i.in_room == room:
             found = True
     return found
 
 
 def _pet_price(pet: Character) -> int:
-    return char_get_level(pet) * 300
+    return pet.total_level() * 300
 
 
 def pet_shops(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) -> bool:
@@ -171,23 +159,23 @@ def pet_shops(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) 
     pet_room = following.number if following is not None else None
 
     if _cmd_is(g, cmd, "list"):
-        send_to_char(g, ch, "Available pets are:\r\n")
+        ch.send("Available pets are:\r\n")
         for tch in room_people(g, pet_room):
             # No, you can't have the Implementor as a pet if he's in there.
-            if not char_is_npc(tch):
+            if not tch.is_npc():
                 continue
-            send_to_char(g, ch, "{:>8d} - {}\r\n", _pet_price(tch), char_get_name(tch))
+            ch.send("{:>8d} - {}\r\n", _pet_price(tch), tch.display_name())
         return True
     if _cmd_is(g, cmd, "buy"):
         which, rest = take_arg(argument)
         pet_name, rest = take_arg(rest)
 
         pet = get_char_room(g, search_target(which), pet_room)
-        if pet is None or not char_is_npc(pet):
-            send_to_char(g, ch, "There is no such pet!\r\n")
+        if pet is None or not pet.is_npc():
+            ch.send("There is no such pet!\r\n")
             return True
         if ch.gold < _pet_price(pet):
-            send_to_char(g, ch, "You don't have enough zenni!\r\n")
+            ch.send("You don't have enough zenni!\r\n")
             return True
         ch.gold = ch.gold - _pet_price(pet)
 
@@ -201,14 +189,14 @@ def pet_shops(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) 
             pet.description = str_format("{}A small sign on a chain around the neck says 'My name is {}'\r\n",
                                            pet.description, pet_name)  # fmt: skip
         char_to_room(g, pet, ch.in_room)
-        add_follower(g, pet, ch)
+        pet.follow(ch)
         pet.master_id = ch.idnum
 
         # Be certain that pets can't get/carry/use/wield/wear items
         pet.carry_weight = 1000
         pet.carry_items = 100
 
-        send_to_char(g, ch, "May you enjoy your pet.\r\n")
+        ch.send("May you enjoy your pet.\r\n")
         act(g, "$n buys $N as a pet.", False, ch, None, pet, act_target(act_to.room))
         return True
 
@@ -222,13 +210,13 @@ def _plural(n: int) -> str:
 
 def _scouter_news(g: GameWorld, ch: Character, text: str) -> None:
     """text to everyone else playing who wears a scouter."""
-    for d in each_desc(g):
-        if d.connected != CON_PLAYING or char_is_npc(nn(d.character)):
+    for d in g.each_connection():
+        if d.connected != CON_PLAYING or nn(d.character).is_npc():
             continue
         if d.character is ch:
             continue
         if nn(d.character).worn[WEAR_EYE] is not None:
-            send_to_char(g, nn(d.character), text)
+            nn(d.character).send(text)
 
 
 def auction(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) -> bool:
@@ -242,17 +230,15 @@ def auction(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) ->
             found = True
 
             if obj.curBidder != -1 and obj.aucTime + 518400 > game_now(g):
-                send_to_char(g, ch, "Unable to cancel. Someone has already bid on it and their bid license hasn't expired.\r\n")  # fmt: skip
+                ch.send("Unable to cancel. Someone has already bid on it and their bid license hasn't expired.\r\n")  # fmt: skip
                 remain = (obj.aucTime + 518400) - game_now(g)
                 day = remain % 604800 // 86400
                 hour = remain % 86400 // 3600
                 minu = remain % 3600 // 60
-                send_to_char(g, ch, "Time Till License Expiration: {:d} day{}, {:d} hour{}, {:d} minute{}.\r\n", day,
-                             _plural(day), hour, _plural(hour), minu, _plural(minu))  # fmt: skip
+                ch.send("Time Till License Expiration: {:d} day{}, {:d} hour{}, {:d} minute{}.\r\n", day, _plural(day), hour, _plural(hour), minu, _plural(minu))  # fmt: skip
                 continue
 
-            send_to_char(g, ch, "@wYou cancel the auction of {}@w and it is returned to you.@n\r\n",
-                         obj.short_description)  # fmt: skip
+            ch.send("@wYou cancel the auction of {}@w and it is returned to you.@n\r\n", obj.short_description)  # fmt: skip
             _scouter_news(g, ch, str_format("@RScouter Auction News@D: @GThe auction of @w{}@G has been canceled.\r\n",
                                             obj.short_description))  # fmt: skip
             obj.leave()
@@ -260,7 +246,7 @@ def auction(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) ->
             auc_save(g)
 
         if not found:
-            send_to_char(g, ch, "There are no items being auctioned by you.\r\n")
+            ch.send("There are no items being auctioned by you.\r\n")
         return True
 
     if _cmd_is(g, cmd, "pickup"):
@@ -273,25 +259,23 @@ def auction(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) ->
             if obj.aucter <= 0:
                 continue
             if obj.bid > ch.gold:
-                send_to_char(g, ch, "Unable to purchase {}, you don't have enough money on hand.\r\n",
-                             obj.short_description)  # fmt: skip
+                ch.send("Unable to purchase {}, you don't have enough money on hand.\r\n", obj.short_description)  # fmt: skip
                 continue
             if obj.aucTime + 86400 > game_now(g):
                 remain = (obj.aucTime + 86400) - game_now(g)
                 hour = remain % 86400 // 3600
                 minu = remain % 3600 // 60
-                send_to_char(g, ch, "Unable to purchase {}, minimum time to bid is 24 hours. {:d} hour{} and {:d} minute{} remain.\r\n",
-                             obj.short_description, hour, _plural(hour), minu, _plural(minu))  # fmt: skip
+                ch.send("Unable to purchase {}, minimum time to bid is 24 hours. {:d} hour{} and {:d} minute{} remain.\r\n", obj.short_description, hour, _plural(hour), minu, _plural(minu))  # fmt: skip
                 continue
 
             ch.gold = ch.gold - obj.bid
             obj.leave()
             ch.inventory.add(obj)
-            send_to_char(g, ch, "You pay {} zenni and receive the item.\r\n", add_commas(obj.bid))
+            ch.send("You pay {} zenni and receive the item.\r\n", add_commas(obj.bid))
             auc_save(g)
 
-            for d in each_desc(g):
-                if d.connected != CON_PLAYING or char_is_npc(nn(d.character)):
+            for d in g.each_connection():
+                if d.connected != CON_PLAYING or nn(d.character).is_npc():
                     continue
                 other = nn(d.character)
                 if other is ch:
@@ -300,11 +284,9 @@ def auction(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) ->
                     founded = True
                     other.bank_gold = other.bank_gold + obj.bid
                     if other.worn[WEAR_EYE] is not None:
-                        send_to_char(g, other, "@RScouter Auction News@D: @GSomeone has purchased your @w{}@G and you had the money put in your bank account.\r\n",
-                                     obj.short_description)  # fmt: skip
+                        other.send("@RScouter Auction News@D: @GSomeone has purchased your @w{}@G and you had the money put in your bank account.\r\n", obj.short_description)  # fmt: skip
                 elif other.worn[WEAR_EYE] is not None:
-                    send_to_char(g, other, "@RScouter Auction News@D: @GSomeone has purchased the @w{}@G that was on auction.\r\n",
-                                 obj.short_description)  # fmt: skip
+                    other.send("@RScouter Auction News@D: @GSomeone has purchased the @w{}@G that was on auction.\r\n", obj.short_description)  # fmt: skip
 
             if not founded:
                 vict = Character(g)
@@ -312,15 +294,15 @@ def auction(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) ->
                 vict.player_specials = player_special_data()
                 player_i = load_char(g, obj.auctname, vict)
                 if player_i <= -1:
-                    free_char(g, vict)
+                    vict.free()
                     continue
                 vict.bank_gold = vict.bank_gold + obj.bid
                 vict.pfilepos = player_i
                 save_char(g, vict)
-                free_char(g, vict)
+                vict.free()
 
         if not found:
-            send_to_char(g, ch, "There are no items that you have bid on.\r\n")
+            ch.send("There are no items that you have bid on.\r\n")
         return True
 
     if _cmd_is(g, cmd, "auction"):
@@ -328,17 +310,17 @@ def auction(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) ->
         arg2, rest = take_arg(rest)
 
         if not arg or not arg2:
-            send_to_char(g, ch, "Auction what item and for how much?\r\n")
+            ch.send("Auction what item and for how much?\r\n")
             return True
 
         value = parse_int(arg2)
 
         obj2 = get_obj_in_list_vis(g, ch, search_target(arg), ch.carrying)
         if obj2 is None:
-            send_to_char(g, ch, "You don't have that item to auction.\r\n")
+            ch.send("You don't have that item to auction.\r\n")
             return True
         if value <= 999:
-            send_to_char(g, ch, "Do not auction anything for less than 1,000 zenni.\r\n")
+            ch.send("Do not auction anything for less than 1,000 zenni.\r\n")
             return True
         if has_flag(obj2, ExtraFlag.BROKEN):
             act(g, "$P is broken and we will not accept it.", False, ch, None, obj2, act_target(act_to.actor))
@@ -355,15 +337,14 @@ def auction(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) ->
         obj2.bid = value
         obj2.startbid = obj2.bid
         obj2.aucter = ch.id
-        obj2.auctname = char_get_name(ch)
+        obj2.auctname = ch.display_name()
         obj2.aucTime = game_now(g)
         obj2.curBidder = -1
         obj2.leave()
         obj_to_room(g, obj2, auct_room)
         auc_save(g)
-        send_to_char(g, ch, "You place {} on auction for {} zenni.\r\n", obj2.short_description,
-                     add_commas(obj2.bid))  # fmt: skip
-        mud_log(str_format("AUCTION: {} places {} on auction for {}", char_get_name(ch),
+        ch.send("You place {} on auction for {} zenni.\r\n", obj2.short_description, add_commas(obj2.bid))  # fmt: skip
+        mud_log(str_format("AUCTION: {} places {} on auction for {}", ch.display_name(),
                            obj2.short_description, add_commas(obj2.bid)))  # fmt: skip
         _scouter_news(g, ch, str_format(
             "@RScouter Auction News@D: @GThe item, @w{}@G, has been placed on auction for @Y{}@G zenni.@n\r\n",
@@ -400,31 +381,31 @@ def healtank(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) -
     if htank is None:
         return False
     if not arg:
-        send_to_char(g, ch, _HTANK_HELP)
+        ch.send(_HTANK_HELP)
         return True
 
     if str_eq_nocase("enter", arg):
         if has_flag(ch, PlayerFlag.HEALT):
-            send_to_char(g, ch, "You are already inside a healing tank!\r\n")
+            ch.send("You are already inside a healing tank!\r\n")
             return True
         master = ch.master
         if master is not None and master is not ch:
-            send_to_char(g, ch, "You can't enter it while following someone!\r\n")
+            ch.send("You can't enter it while following someone!\r\n")
             return True
         if ch.race is Race.ANDROID:
-            send_to_char(g, ch, "A healing tank will have no effect on you.\r\n")
+            ch.send("A healing tank will have no effect on you.\r\n")
             return True
         if htank.healcharge <= 0:
-            send_to_char(g, ch, "That healing tank needs to recharge, wait a while.\r\n")
+            ch.send("That healing tank needs to recharge, wait a while.\r\n")
             return True
         if has_flag(htank, ExtraFlag.BROKEN):
-            send_to_char(g, ch, "It is broken! You will need to fix it yourself or wait for someone else to fix it.\r\n")  # fmt: skip
+            ch.send("It is broken! You will need to fix it yourself or wait for someone else to fix it.\r\n")  # fmt: skip
             return True
         if ch.sits is not None:
-            send_to_char(g, ch, "You are already on something.\r\n")
+            ch.send("You are already on something.\r\n")
             return True
         if htank.sitting is not None:
-            send_to_char(g, ch, "Someone else is already inside that healing tank!\r\n")
+            ch.send("Someone else is already inside that healing tank!\r\n")
             return True
         ch.charge = 0
         set_flag(ch, PlayerFlag.CHARGE, False)
@@ -440,7 +421,7 @@ def healtank(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) -
         return True
     if str_eq_nocase("exit", arg):
         if not has_flag(ch, PlayerFlag.HEALT):
-            send_to_char(g, ch, "You are not inside a healing tank.\r\n")
+            ch.send("You are not inside a healing tank.\r\n")
             return True
         act(
             g,
@@ -460,13 +441,13 @@ def healtank(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) -
     if str_eq_nocase("check", arg):
         charge = htank.healcharge
         if 0 < charge < 20:
-            send_to_char(g, ch, "The healing tank has {:d} bars of energy displayed on its meter.\r\n", charge)
+            ch.send("The healing tank has {:d} bars of energy displayed on its meter.\r\n", charge)
         elif charge <= 0:
-            send_to_char(g, ch, "The healing tank has no energy displayed on its meter.\r\n")
+            ch.send("The healing tank has no energy displayed on its meter.\r\n")
         else:
-            send_to_char(g, ch, "The healing tank has full energy shown on its meter.\r\n")
+            ch.send("The healing tank has full energy shown on its meter.\r\n")
         return True
-    send_to_char(g, ch, _HTANK_HELP)
+    ch.send(_HTANK_HELP)
     return True
 
 
@@ -491,13 +472,12 @@ def augmenter(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) 
 
     r = ch.real_abils
     if not arg:
-        send_to_char(g, ch, "@D                        -----@WBody Augmentations@D-----@n\r\n")
+        ch.send("@D                        -----@WBody Augmentations@D-----@n\r\n")
         for label, field in (("@RStrength    ", "str"), ("@BIntelligence", "intel"), ("@CWisdom      ", "wis"),
                              ("@GConstitution", "con"), ("@mAgility     ", "dex"), ("@YSpeed       ", "cha")):  # fmt: skip
             stat = getattr(r, field)
-            send_to_char(g, ch, label + "@y: @WCurrently measured at @w{:d}@W, cost to augment @Y{}@W.@n\r\n", stat,
-                         add_commas(stat * 1200))  # fmt: skip
-        send_to_char(g, ch, "\r\n")
+            ch.send(label + "@y: @WCurrently measured at @w{:d}@W, cost to augment @Y{}@W.@n\r\n", stat, add_commas(stat * 1200))  # fmt: skip
+        ch.send("\r\n")
         return True
 
     for words, field, capped in _AUGMENTS:
@@ -506,9 +486,9 @@ def augmenter(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) 
         stat = getattr(r, field)
         cost = stat * 1200
         if stat >= 100:
-            send_to_char(g, ch, capped)
+            ch.send(capped)
         elif ch.gold < cost:
-            send_to_char(g, ch, "You can not afford the price!\r\n")
+            ch.send("You can not afford the price!\r\n")
         else:  # They can augment it!
             act(g, "@WThe machine's arm moves out and quickly augments your body with microscopic attachments.@n",
                 True, ch, None, None, act_target(act_to.actor))  # fmt: skip
@@ -518,7 +498,7 @@ def augmenter(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) 
             ch.gold = ch.gold - cost
             save_char(g, ch)
         return True
-    send_to_char(g, ch, "Syntax: augment [str | con | int | wis | agi | spe]\r\n")
+    ch.send("Syntax: augment [str | con | int | wis | agi | spe]\r\n")
     return True
 
 
@@ -535,7 +515,7 @@ _GRAVITY_ROOM = "@W$n@w pushes some buttons on the gravity generator, and you fe
 
 
 def _gravity_set(g: GameWorld, ch: Character, obj: Object, how: str, gravity: int, weight: int, aura: bool) -> None:
-    send_to_char(g, ch, "You punch in " + how + " gravity on the generator. " + _GRAVITY_HUM)
+    ch.send("You punch in " + how + " gravity on the generator. " + _GRAVITY_HUM)
     act(g, _GRAVITY_ROOM, True, ch, None, None, act_target(act_to.room))
     room = ch.in_room
     if aura and has_flag(room_of(g, room), RoomFlag.AURA):
@@ -553,27 +533,27 @@ def gravity(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) ->
         return False
     if not arg:
         for line in _GRAVITY_HELP:
-            send_to_char(g, ch, line)
+            ch.send(line)
         return True
     obj = nn(found)
     if has_flag(obj, ExtraFlag.BROKEN):
-        send_to_char(g, ch, "It's broken!\r\n")
+        ch.send("It's broken!\r\n")
         return True
 
     room = ch.in_room
     heavy_world = has_flag(room_of(g, room), RoomFlag.VEGETA) or has_flag(room_of(g, room), RoomFlag.GRAVITYX10)
     if str_eq_nocase("N", arg) or str_eq_nocase("n", arg) or str_eq_nocase("0", arg):
         if obj.weight == 0:
-            send_to_char(g, ch, "The gravity generator is already set to that.\r\n")
+            ch.send("The gravity generator is already set to that.\r\n")
             return True
         _gravity_set(g, ch, obj, "normal", 10 if heavy_world else 0, 0, False)
         return True
     if str_eq_nocase("10", arg):
         if obj.weight == 10:
-            send_to_char(g, ch, "The gravity generator is already set to that.\r\n")
+            ch.send("The gravity generator is already set to that.\r\n")
             return True
         if room_get_gravity(g, room) == 10 and heavy_world:
-            send_to_char(g, ch, "The gravity around you is already at that.\r\n")
+            ch.send("The gravity around you is already at that.\r\n")
             return True
         if heavy_world:
             _gravity_set(g, ch, obj, "normal", 10, 0, True)
@@ -583,13 +563,13 @@ def gravity(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) ->
     for setting, said in _GRAVITIES:
         if str_eq_nocase(str(setting), arg):
             if obj.weight == setting:
-                send_to_char(g, ch, "The gravity generator is already set to that.\r\n")
+                ch.send("The gravity generator is already set to that.\r\n")
                 return True
             _gravity_set(g, ch, obj, said + " times", setting, setting, True)
             return True
-    send_to_char(g, ch, "That is not a proper command for this device.\r\n")
+    ch.send("That is not a proper command for this device.\r\n")
     for line in _GRAVITY_HELP:
-        send_to_char(g, ch, line)
+        ch.send(line)
     return True
 
 
@@ -600,30 +580,30 @@ def bank(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) -> bo
 
     if _cmd_is(g, cmd, "balance"):
         if broken:
-            send_to_char(g, ch, "The ATM is broken!\r\n")
+            ch.send("The ATM is broken!\r\n")
             return True
         if ch.bank_gold > 0:
-            send_to_char(g, ch, "Your current balance is {:d} zenni.\r\n", ch.bank_gold)
+            ch.send("Your current balance is {:d} zenni.\r\n", ch.bank_gold)
         else:
-            send_to_char(g, ch, "You currently have no money deposited.\r\n")
+            ch.send("You currently have no money deposited.\r\n")
         return True
 
     if _cmd_is(g, cmd, "wire"):
         arg, rest = take_arg(argument)
         arg2, rest = take_arg(rest)
         if broken:
-            send_to_char(g, ch, "The ATM is broken!\r\n")
+            ch.send("The ATM is broken!\r\n")
             return True
         amount = parse_int(arg)
         if amount <= 0:
-            send_to_char(g, ch, "How much do you want to transfer?\r\n")
+            ch.send("How much do you want to transfer?\r\n")
             return True
         fee = amount + amount // 100
         if ch.bank_gold < fee:
-            send_to_char(g, ch, "You don't have that much zenni in the bank (plus 1{} charge)!\r\n", "%")
+            ch.send("You don't have that much zenni in the bank (plus 1{} charge)!\r\n", "%")
             return True
         if not arg2:
-            send_to_char(g, ch, "You want to transfer it to who?!\r\n")
+            ch.send("You want to transfer it to who?!\r\n")
             return True
         vict = get_player_vis(g, ch, search_target(arg2), FindFlag.CHAR_WORLD)
         if vict is None:
@@ -633,79 +613,76 @@ def bank(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) -> bo
             name = rIntro(ch, arg2)
             player_i = load_char(g, name, vict)
             if player_i <= -1:
-                free_char(g, vict)
-                send_to_char(g, ch, "That person doesn't exist.\r\n")
+                vict.free()
+                ch.send("That person doesn't exist.\r\n")
                 return True
             d = nn(ch.desc)
             if not d.acct.user:
-                send_to_char(g, ch, "There is an error. Report to Iovan.")
+                ch.send("There is an error. Report to Iovan.")
                 return True
-            if any(str_eq_nocase(char_get_name(vict), slot) for slot in d.acct.slots):
-                send_to_char(g, ch, "You can not transfer money to your own offline characters...")
-                free_char(g, vict)
+            if any(str_eq_nocase(vict.display_name(), slot) for slot in d.acct.slots):
+                ch.send("You can not transfer money to your own offline characters...")
+                vict.free()
                 return True
             vict.bank_gold = vict.bank_gold + amount
             ch.bank_gold = ch.bank_gold - fee
             vict.pfilepos = player_i
             mudlog(g, LOG_NRM, max(ADMLVL_IMPL, ch.invis_level), True,
-                   "EXCHANGE: {} gave {} zenni to user {}", char_get_name(ch), add_commas(amount),
-                   char_get_name(vict))  # fmt: skip
+                   "EXCHANGE: {} gave {} zenni to user {}", ch.display_name(), add_commas(amount),
+                   vict.display_name())  # fmt: skip
             save_char(g, vict)
-            free_char(g, vict)
+            vict.free()
         else:
             vict.bank_gold = vict.bank_gold + amount
             ch.bank_gold = ch.bank_gold - fee
-            send_to_char(g, vict, "@WYou have just had @Y{}@W zenni wired into your bank account.@n\r\n",
-                         add_commas(amount))  # fmt: skip
-        send_to_char(g, ch, "You transfer {} zenni to them.\r\n", add_commas(amount))
+            vict.send("@WYou have just had @Y{}@W zenni wired into your bank account.@n\r\n", add_commas(amount))  # fmt: skip
+        ch.send("You transfer {} zenni to them.\r\n", add_commas(amount))
         act(g, "$n makes a bank transaction.", True, ch, None, None, act_target(act_to.room))
         return True
 
     if _cmd_is(g, cmd, "deposit"):
         if broken:
-            send_to_char(g, ch, "The ATM is broken!\r\n")
+            ch.send("The ATM is broken!\r\n")
             return True
         amount = parse_int(argument)
         if amount <= 0:
-            send_to_char(g, ch, "How much do you want to deposit?\r\n")
+            ch.send("How much do you want to deposit?\r\n")
             return True
         if ch.gold < amount:
-            send_to_char(g, ch, "You don't have that much zenni!\r\n")
+            ch.send("You don't have that much zenni!\r\n")
             return True
         ch.gold = ch.gold - amount
         ch.bank_gold = ch.bank_gold + amount
-        send_to_char(g, ch, "You deposit {:d} zenni.\r\n", amount)
+        ch.send("You deposit {:d} zenni.\r\n", amount)
         act(g, "$n makes a bank transaction.", True, ch, None, None, act_target(act_to.room))
         return True
 
     if _cmd_is(g, cmd, "withdraw"):
         if broken:
-            send_to_char(g, ch, "The ATM is broken!\r\n")
+            ch.send("The ATM is broken!\r\n")
             return True
         amount = parse_int(argument)
         if amount <= 0:
-            send_to_char(g, ch, "How much do you want to withdraw?\r\n")
+            ch.send("How much do you want to withdraw?\r\n")
             return True
         if ch.bank_gold < amount:
-            send_to_char(g, ch, "You don't have that much zenni!\r\n")
+            ch.send("You don't have that much zenni!\r\n")
             return True
         if ch.bank_gold - (amount + (1 + amount // 100)) < 0:
             amount = amount + amount // 100 if amount >= 100 else amount + 1
-            send_to_char(g, ch, "You need at least {} in the bank with the 1 percent withdraw fee.\r\n",
-                         add_commas(amount))  # fmt: skip
+            ch.send("You need at least {} in the bank with the 1 percent withdraw fee.\r\n", add_commas(amount))  # fmt: skip
             return True
-        if ch.gold + amount > char_gold_carry(ch):
-            send_to_char(g, ch, "You can only carry {} zenni, you left the rest.\r\n", add_commas(char_gold_carry(ch)))
-            diff = (ch.gold + amount) - char_gold_carry(ch)
-            ch.gold = char_gold_carry(ch)
+        if ch.gold + amount > ch.maximum_gold():
+            ch.send("You can only carry {} zenni, you left the rest.\r\n", add_commas(ch.maximum_gold()))
+            diff = (ch.gold + amount) - ch.maximum_gold()
+            ch.gold = ch.maximum_gold()
             amount -= diff
             if amount >= 100:
                 num = amount // 100
                 ch.bank_gold = ch.bank_gold - (amount + num)
             else:
                 ch.bank_gold = ch.bank_gold - (amount + 1)
-            send_to_char(g, ch, "You withdraw {} zenni,  and pay {} in withdraw fees.\r\n.\r\n", add_commas(amount),
-                         add_commas(num))  # fmt: skip
+            ch.send("You withdraw {} zenni,  and pay {} in withdraw fees.\r\n.\r\n", add_commas(amount), add_commas(num))  # fmt: skip
             act(g, "$n makes a bank transaction.", True, ch, None, None, act_target(act_to.room))
             return True
         ch.gold = ch.gold + amount
@@ -714,8 +691,7 @@ def bank(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) -> bo
             ch.bank_gold = ch.bank_gold - (amount + num)
         else:
             ch.bank_gold = ch.bank_gold - (amount + 1)
-        send_to_char(g, ch, "You withdraw {} zenni, and pay {} in withdraw fees.\r\n", add_commas(amount),
-                     add_commas(num))  # fmt: skip
+        ch.send("You withdraw {} zenni, and pay {} in withdraw fees.\r\n", add_commas(amount), add_commas(num))  # fmt: skip
         act(g, "$n makes a bank transaction.", True, ch, None, None, act_target(act_to.room))
         return True
     return False
@@ -732,7 +708,6 @@ def shop_keeper(g: GameWorld, ch: Character, me: object, cmd: int, argument: str
     """(shop.cpp) A shopkeeper's commands: buying, selling, valuing, listing, appraising, and stealing (systems.shop
     does them)."""
     from dbat.entities import Character as _char_data
-    from dbat.entities.character_utils import char_is_awake
 
     keeper = me
     assert isinstance(keeper, _char_data)
@@ -747,7 +722,7 @@ def shop_keeper(g: GameWorld, ch: Character, me: object, cmd: int, argument: str
         return False
     if ch.in_room not in shop.in_room:  # ok_shop_room()
         return False
-    if not char_is_awake(keeper):
+    if not keeper.is_awake():
         return False
     from dbat.systems.shop import shop_command  # shop assigns this as the keepers' procedure
 
@@ -757,7 +732,6 @@ def shop_keeper(g: GameWorld, ch: Character, me: object, cmd: int, argument: str
 def guild(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) -> bool:
     """(guild.cpp) A guildmaster's commands: practice, gain, forget, study, grand (systems.guild does them)."""
     from dbat.entities import Character as _char_data
-    from dbat.entities.character_utils import char_is_awake
 
     keeper = me
     assert isinstance(keeper, _char_data)
@@ -767,7 +741,7 @@ def guild(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) -> b
     if guild_nr.func is not None and guild_nr.func(g, ch, me, cmd, argument):  # type: ignore[operator]
         return True  # the mob's own special
     # Is the GM able to train?
-    if not char_is_awake(keeper):
+    if not keeper.is_awake():
         return False
     from dbat.systems.guild import guild_command  # guild assigns this as the masters' procedure
 
@@ -775,16 +749,16 @@ def guild(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) -> b
 
 
 def npc_steal(g: GameWorld, ch: Character, victim: Character) -> None:
-    if char_is_npc(victim):
+    if victim.is_npc():
         return
-    if char_is_npc(ch):
+    if ch.is_npc():
         return
     if has_flag(victim, AdminFlag.NOSTEAL):
         return
-    if not char_can_see(g, ch, victim):
+    if not ch.can_see(victim):
         return
 
-    if char_is_awake(victim) and rand_number(g, 0, char_get_level(ch)) == 0:
+    if victim.is_awake() and rand_number(g, 0, ch.total_level()) == 0:
         act(g, "You discover that $n has $s hands in your wallet.", False, ch, None, victim, act_target(act_to.vict))
         act(g, "$n tries to steal zenni from $N.", True, ch, None, victim, act_target(act_to.notvict))
     else:

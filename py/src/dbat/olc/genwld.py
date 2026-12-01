@@ -11,7 +11,6 @@ from dbat.entities import Room
 from dbat.entities.iterate import room_contents, room_people
 from dbat.entities.relocate import char_to_room, obj_to_room
 from dbat.entities.room_utils import room_of
-from dbat.entities.zone_utils import zone_get_cmd
 from dbat.olc.genolc import add_to_save_list, text_or_undefined
 from dbat.structs import Char, GameWorld, room_direction_data, room_vnum
 from dbat.util.asserts import nn
@@ -137,7 +136,7 @@ def delete_room(g: GameWorld, vnum: room_vnum) -> bool:
     # Cancel the zone commands that used this room.
     for zone in g.zones.all():
         j = 0
-        while (c := chr((cmd := zone_get_cmd(g, zone, j)).command.code)) != "S":
+        while (c := chr((cmd := zone.cmd[j]).command.code)) != "S":
             if c in "MOTV":
                 if room_vnum(cmd.arg3) == vnum:
                     cmd.command = Char.of("*")  # Cancel command.

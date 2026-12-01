@@ -32,7 +32,7 @@ from dbat.consts import (
 )
 from dbat.db.world.guilds import save_guilds
 from dbat.entities import Guild, Zone
-from dbat.entities.character_utils import char_get_name, mob_proto_of, send_to_char
+from dbat.entities.character_utils import mob_proto_of
 from dbat.io.reader import scan_float
 from dbat.net.output import write_to_output
 from dbat.olc.gengld import add_guild, copy_guild, find_guild
@@ -195,7 +195,7 @@ class guild_editor(olc_session):
             return
         ch = nn(d.character)
         if save:
-            send_to_char(g, ch, "Saving Guild to memory.\r\n")
+            ch.send("Saving Guild to memory.\r\n")
             self.guild.vnum = self.number
             add_guild(g, self.guild)
             mudlog(
@@ -204,7 +204,7 @@ class guild_editor(olc_session):
                 max(ADMLVL_BUILDER, ch.invis_level),
                 True,
                 "OLC: {} edits guild {:d}",
-                char_get_name(ch),
+                ch.display_name(),
                 self.number,
             )
             if g.config_info.operation.auto_save_olc:
@@ -289,5 +289,5 @@ def start_guild_editor(g: GameWorld, d: descriptor_data, editor: guild_editor, n
         editor.edit_new()
     editor.menu(g, d)
     begin_editing(g, d, CON_GEDIT)
-    mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", char_get_name(ch), nn(editor.zone).number,
+    mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
            raw_or_none(ch.olc_zone))  # fmt: skip

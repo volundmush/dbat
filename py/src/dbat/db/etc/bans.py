@@ -20,10 +20,8 @@ from dbat.consts import (
     XNAME_FILE,
 )
 from dbat.entities import Character
-from dbat.entities.character_utils import char_get_name, send_to_char
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.game_world import game_now
-from dbat.entities.iterate import each_desc
 from dbat.io.load_error import load_error
 from dbat.io.paths import why_unreadable
 from dbat.io.reader import fields, text_reader
@@ -124,37 +122,37 @@ _BAN_LIST_FORMAT = "{:<40.40}  {:<8.8}  {:<10.10}  {:<16.16}\r\n"
 def do_ban(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if not argument:
         if g.ban_list is None:
-            send_to_char(g, ch, "No sites are banned.\r\n")
+            ch.send("No sites are banned.\r\n")
             return
-        send_to_char(g, ch, _BAN_LIST_FORMAT, "Banned Site Name", "Ban Type", "Banned On", "Banned By")
+        ch.send(_BAN_LIST_FORMAT, "Banned Site Name", "Ban Type", "Banned On", "Banned By")
         dashes = "---------------------------------"
-        send_to_char(g, ch, _BAN_LIST_FORMAT, dashes, dashes, dashes, dashes)
+        ch.send(_BAN_LIST_FORMAT, dashes, dashes, dashes, dashes)
         node = g.ban_list
         while node is not None:
             # quirk: nine characters of the date, as a ten-byte copy of it held
             timestr = asctime_text(node.date)[:9] if node.date else "Unknown"
-            send_to_char(g, ch, _BAN_LIST_FORMAT, node.site, BAN_TYPES[node.type], timestr, node.name)
+            ch.send(_BAN_LIST_FORMAT, node.site, BAN_TYPES[node.type], timestr, node.name)
             node = node.next
         return
 
     flag, rest = take_arg(argument)
     site, rest = take_arg(rest)
     if not site or not flag:
-        send_to_char(g, ch, "Usage: ban {all | select | new} site_name\r\n")
+        ch.send("Usage: ban {all | select | new} site_name\r\n")
         return
     if not (str_eq_nocase(flag, "select") or str_eq_nocase(flag, "all") or str_eq_nocase(flag, "new")):
-        send_to_char(g, ch, "Flag must be ALL, SELECT, or NEW.\r\n")
+        ch.send("Flag must be ALL, SELECT, or NEW.\r\n")
         return
     node = g.ban_list
     while node is not None:
         if str_eq_nocase(node.site, until_nul(site)):
-            send_to_char(g, ch, "That site has already been banned -- unban it to change the ban type.\r\n")
+            ch.send("That site has already been banned -- unban it to change the ban type.\r\n")
             return
         node = node.next
 
     ban_node = ban_list_element()
     ban_node.site = until_nul(site)[:BANNED_SITE_LENGTH].lower()
-    ban_node.name = until_nul(char_get_name(ch))[:MAX_NAME_LENGTH]
+    ban_node.name = until_nul(ch.display_name())[:MAX_NAME_LENGTH]
     ban_node.date = game_now(g)
     for i in range(BAN_NEW, BAN_ALL + 1):
         if str_eq_nocase(flag, BAN_TYPES[i]):
@@ -163,21 +161,21 @@ def do_ban(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
     g.ban_list = ban_node
 
     mudlog(g, LOG_NRM, max(ADMLVL_GOD, ch.invis_level), True, "{} has banned {} for {} players.",
-           char_get_name(ch), site, BAN_TYPES[ban_node.type])  # fmt: skip
-    send_to_char(g, ch, "Site banned.\r\n")
+           ch.display_name(), site, BAN_TYPES[ban_node.type])  # fmt: skip
+    ch.send("Site banned.\r\n")
     save_ban_list(g)
 
 
 def do_unban(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     site, _ = take_arg(argument)
     if not site:
-        send_to_char(g, ch, "A site to unban might help.\r\n")
+        ch.send("A site to unban might help.\r\n")
         return
     ban_node = g.ban_list
     while ban_node is not None and not str_eq_nocase(ban_node.site, until_nul(site)):
         ban_node = ban_node.next
     if ban_node is None:
-        send_to_char(g, ch, "That site is not currently banned.\r\n")
+        ch.send("That site is not currently banned.\r\n")
         return
     # REMOVE_FROM_LIST
     if g.ban_list is ban_node:
@@ -188,18 +186,18 @@ def do_unban(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
             before = before.next
         if before is not None:
             before.next = ban_node.next
-    send_to_char(g, ch, "Site unbanned.\r\n")
+    ch.send("Site unbanned.\r\n")
     mudlog(g, LOG_NRM, max(ADMLVL_GOD, ch.invis_level), True, "{} removed the {}-player ban on {}.",
-           char_get_name(ch), BAN_TYPES[ban_node.type], ban_node.site)  # fmt: skip
+           ch.display_name(), BAN_TYPES[ban_node.type], ban_node.site)  # fmt: skip
     save_ban_list(g)
 
 
 def Valid_Name(g: GameWorld, newname: str) -> bool:
     """Whether newname may be a character's: not being made on another connection (a creating character's idnum is
     -1), with a vowel, and with nothing in the invalid list in it."""
-    for dt in each_desc(g):
+    for dt in g.each_connection():
         ch = dt.character
-        if ch is not None and char_get_name(ch) and str_eq_nocase(char_get_name(ch), newname) and ch.idnum == -1:
+        if ch is not None and ch.display_name() and str_eq_nocase(ch.display_name(), newname) and ch.idnum == -1:
             return desc_is_playing(dt)
     # invalid if it has no vowels
     if not any(c in "aeiouyAEIOUY" for c in newname):

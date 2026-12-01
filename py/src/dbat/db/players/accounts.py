@@ -11,7 +11,6 @@ from __future__ import annotations
 from dbat.consts import CUSTOME_FILE, INTRO_FILE, READ_SIZE, USER_FILE
 from dbat.db.fileop import player_path
 from dbat.entities import Character, Object
-from dbat.entities.character_utils import char_get_name, char_is_npc, send_to_char
 from dbat.io.load_error import load_error
 from dbat.io.reader import fields, text_reader
 from dbat.io.writer import text_writer
@@ -146,7 +145,7 @@ def readUserIndex(name: str) -> bool:
 def customWrite(ch: Character, obj: Object) -> None:
     """obj's short description added to the customs file of ch's account, without the lines that repeat the one
     before (which go as it is rewritten)."""
-    if char_is_npc(ch):
+    if ch.is_npc():
         return
     path = player_path(CUSTOME_FILE, nn(ch.desc).acct.user)
     if path is None:
@@ -187,7 +186,7 @@ def customRead(g: GameWorld, d: descriptor_data, type_: int, name: str) -> None:
         if type_ != 1:  # quirk: someone else's shows its repeats
             prev = line
     if type_ == 1:
-        send_to_char(g, nn(d.character), buf)
+        nn(d.character).send(buf)
     else:
         write_to_output(g, d, buf)
 
@@ -195,9 +194,9 @@ def customRead(g: GameWorld, d: descriptor_data, type_: int, name: str) -> None:
 def rIntro(ch: Character, arg: str) -> str:
     """For transfering money or doing things with an offline player: whose name ch knows by arg, or "NOTHING"."""
     name = "NOTHING"
-    if char_is_npc(ch):
+    if ch.is_npc():
         return name
-    path = player_path(INTRO_FILE, char_get_name(ch))
+    path = player_path(INTRO_FILE, ch.display_name())
     if path is None:
         return name
     try:

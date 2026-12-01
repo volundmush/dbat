@@ -21,17 +21,6 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities import Character, Object
-from dbat.entities.character_utils import (
-    char_get_skill,
-    char_get_speedi,
-    char_has_arms,
-    char_is_npc,
-    getCurPL,
-    getCurST,
-    getMaxKI,
-    incCurKI,
-    send_to_char,
-)
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_contents_slot, room_get_geffect, room_sect, room_set_geffect
 from dbat.races import Race
@@ -61,12 +50,11 @@ __all__ = [
 def tech_handle_zanzoken(g: GameWorld, ch: Character, vict: Character, name: str) -> bool:
     """Whether the attack goes on: False when vict's zanzoken avoids it."""
     if (
-        ((not char_is_npc(vict) and vict.race is Race.ICER and rand_number(g, 1, 30) >= 28) or has_flag(vict, AffFlag.ZANZOKEN))
-        and getCurST(g, vict) >= 1 and vict.position != POS_SLEEPING
+        ((not vict.is_npc() and vict.race is Race.ICER and rand_number(g, 1, 30) >= 28) or has_flag(vict, AffFlag.ZANZOKEN))
+        and vict.current_stamina() >= 1 and vict.position != POS_SLEEPING
     ):  # fmt: skip
         if not has_flag(ch, AffFlag.ZANZOKEN) or (
-            has_flag(ch, AffFlag.ZANZOKEN)
-            and char_get_speedi(g, ch) + rand_number(g, 1, 5) < char_get_speedi(g, vict) + rand_number(g, 1, 5)
+            has_flag(ch, AffFlag.ZANZOKEN) and ch.speed() + rand_number(g, 1, 5) < vict.speed() + rand_number(g, 1, 5)
         ):
             act(
                 g,
@@ -153,10 +141,8 @@ def tech_handle_charge(g: GameWorld, ch: Character, arg: str, minimum: float, at
     if arg:
         adjust = float(parse_int(arg)) * 0.01
         if adjust < 0.01 or adjust > 1.00:
-            send_to_char(
-                g,
-                ch,
-                "If you are going to supply a percentage of your charge to use then use an acceptable number (1-100)\r\n",
+            ch.send(
+                "If you are going to supply a percentage of your charge to use then use an acceptable number (1-100)\r\n"
             )
             return False, attperc
         if minimum <= adjust < attperc:
@@ -176,7 +162,7 @@ def tech_handle_targeting(g: GameWorld, ch: Character, arg: str) -> tuple[bool, 
             return True, foe, None
         obj = get_obj_in_list_vis(g, ch, search_target(arg), room_contents_slot(g, ch.in_room) or id_list())
         if obj is None:
-            send_to_char(g, ch, "Nothing around here by that name.\r\n")
+            ch.send("Nothing around here by that name.\r\n")
             return False, None, None
         return True, None, obj
     return True, vict, None
@@ -189,14 +175,14 @@ def tech_handle_burn(g: GameWorld, ch: Character, vict: Character, face: int) ->
         and vict.race is not Race.DEMON
         and not vict.bonuses[BONUS_FIREPROOF]
     ):
-        send_to_char(g, vict, "@RYou are burned by the attack!@n\r\n")
-        send_to_char(g, ch, "@RThey are burned by the attack!@n\r\n")
+        vict.send("@RYou are burned by the attack!@n\r\n")
+        ch.send("@RThey are burned by the attack!@n\r\n")
         set_flag(vict, AffFlag.BURNED, True)
     elif vict.bonuses[BONUS_FIREPROOF] or vict.race is Race.DEMON:
-        send_to_char(g, ch, "@RThey appear to be fireproof!@n\r\n")
+        ch.send("@RThey appear to be fireproof!@n\r\n")
     elif vict.bonuses[BONUS_FIREPRONE]:
-        send_to_char(g, vict, "@RYou are extremely flammable and are burned by the attack!@n\r\n")
-        send_to_char(g, ch, "@RThey are easily burned!@n\r\n")
+        vict.send("@RYou are extremely flammable and are burned by the attack!@n\r\n")
+        ch.send("@RThey are easily burned!@n\r\n")
         set_flag(vict, AffFlag.BURNED, True)
 
 
@@ -260,7 +246,7 @@ def tech_handle_fireshield(g: GameWorld, ch: Character, vict: Character, part: s
     from dbat.systems.combat import hurt
 
     if (
-        getCurPL(g, vict) > 0
+        vict.current_power_level() > 0
         and not has_flag(vict, AffFlag.SPIRIT)
         and has_flag(vict, AffFlag.FIRESHIELD)
         and not ch.bonuses[BONUS_FIREPROOF]
@@ -294,32 +280,28 @@ def tech_handle_fireshield(g: GameWorld, ch: Character, vict: Character, part: s
             vict,
             act_target(act_to.notvict),
         )
-        dmg = int(getMaxKI(g, vict) * 0.02)
+        dmg = int(vict.maximum_ki() * 0.02)
         vict.lastattack += 1000
         hurt(g, 0, 0, vict, ch, None, dmg, 0)
         if ch.bonuses[BONUS_FIREPRONE]:
-            send_to_char(g, ch, "@RYou are extremely flammable and are burned by the attack!@n\r\n")
-            send_to_char(g, vict, "@RThey are easily burned!@n\r\n")
+            ch.send("@RYou are extremely flammable and are burned by the attack!@n\r\n")
+            vict.send("@RThey are easily burned!@n\r\n")
             set_flag(ch, AffFlag.BURNED, True)
         elif ch.aff_abils.con < axion_dice(g, 0):
-            send_to_char(g, ch, "@RYou are badly burned!@n\r\n")
-            send_to_char(g, vict, "@RThey are burned!@n\r\n")
+            ch.send("@RYou are badly burned!@n\r\n")
+            vict.send("@RThey are burned!@n\r\n")
             set_flag(ch, AffFlag.BURNED, True)
     elif (
-        getCurPL(g, vict) > 0
+        vict.current_power_level() > 0
         and not has_flag(vict, AffFlag.SPIRIT)
         and has_flag(vict, AffFlag.FIRESHIELD)
         and (ch.bonuses[BONUS_FIREPROOF] or ch.race is Race.DEMON)
     ):
-        send_to_char(g, vict, "@RThey appear to be fireproof!@n\r\n")
+        vict.send("@RThey appear to be fireproof!@n\r\n")
 
 
 def tech_handle_android_absorb(g: GameWorld, ch: Character, vict: Character) -> bool:
-    if (
-        vict.race is Race.ANDROID
-        and char_has_arms(g, vict)
-        and char_get_skill(vict, Skill.ABSORB) > rand_number(g, 1, 140)
-    ):
+    if vict.race is Race.ANDROID and vict.has_arms() and vict.skill(Skill.ABSORB) > rand_number(g, 1, 140):
         act(
             g,
             "@C$N@W absorbs your ki attack and all your charged ki with $S hand!@n",
@@ -348,11 +330,11 @@ def tech_handle_android_absorb(g: GameWorld, ch: Character, vict: Character) -> 
             act_target(act_to.notvict),
         )
         amot = ch.charge  # (an int in the C++)
-        if char_is_npc(ch):
-            amot = getMaxKI(g, ch) // 20
-        if vict.charge + amot > getMaxKI(g, vict):
-            incCurKI(g, vict, getMaxKI(g, vict) - vict.charge, True)
-            vict.charge = getMaxKI(g, vict)
+        if ch.is_npc():
+            amot = ch.maximum_ki() // 20
+        if vict.charge + amot > vict.maximum_ki():
+            vict.gain_ki(vict.maximum_ki() - vict.charge, True)
+            vict.charge = vict.maximum_ki()
         else:
             vict.charge += amot
         return True
@@ -374,17 +356,17 @@ def tech_handle_crashdown(g: GameWorld, ch: Character, vict: Character) -> None:
 
 
 def tech_handle_arms(g: GameWorld, ch: Character) -> bool:
-    if not char_has_arms(g, ch):
-        send_to_char(g, ch, "You have no available arms!\r\n")
+    if not ch.has_arms():
+        ch.send("You have no available arms!\r\n")
         return False
     if 0 < ch.limb_condition[(0)] < 50 and ch.limb_condition[(1)] < 0:
-        send_to_char(g, ch, "Using your broken right arm has damaged it more!@n\r\n")
+        ch.send("Using your broken right arm has damaged it more!@n\r\n")
         ch.limb_condition[(0)] = ch.limb_condition[(0)] - rand_number(g, 3, 5)
         if ch.limb_condition[(0)] < 0:
             act(g, "@RYour right arm has fallen apart!@n", True, ch, None, None, act_target(act_to.actor))
             act(g, "@r$n@R's right arm has fallen apart!@n", True, ch, None, None, act_target(act_to.room))
     elif 0 < ch.limb_condition[(1)] < 50 and ch.limb_condition[(0)] < 0:
-        send_to_char(g, ch, "Using your broken left arm has damaged it more!@n\r\n")
+        ch.send("Using your broken left arm has damaged it more!@n\r\n")
         ch.limb_condition[(1)] = ch.limb_condition[(1)] - rand_number(g, 3, 5)
         if ch.limb_condition[(1)] < 0:
             act(g, "@RYour left arm has fallen apart!@n", True, ch, None, None, act_target(act_to.actor))

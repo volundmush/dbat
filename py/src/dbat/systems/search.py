@@ -12,7 +12,6 @@ from dataclasses import dataclass
 from dbat.consts import ITEM_LIGHT, NUM_WEARS, FindFlag, find_dots
 from dbat.entities import Character, Object
 from dbat.entities.accessors import char_by_id, obj_by_id
-from dbat.entities.character_utils import char_can_see, char_can_see_obj, char_is_npc, get_i_name, juggleRaceName
 from dbat.entities.iterate import room_people
 from dbat.entities.room_utils import room_of
 from dbat.registry import id_list
@@ -120,17 +119,17 @@ def _goes_by(ch: Character, i: Character, name: str) -> bool:
     def named(known: str) -> bool:
         return str_eq_nocase(known, name) or _contains(known, name)
 
-    if ch.admlevel < 1 and i.admlevel < 1 and not char_is_npc(ch) and not char_is_npc(i):  # noqa: SIM102
-        if not named(juggleRaceName(i, True)):
+    if ch.admlevel < 1 and i.admlevel < 1 and not ch.is_npc() and not i.is_npc():  # noqa: SIM102
+        if not named(i.apparent_race_name(True)):
             if readIntro(ch, i) == 1:
-                if not named(get_i_name(ch, i)):
+                if not named(ch.introduced_name(i)):
                     return False
             else:
                 return False
-    if ch.admlevel >= 1 or i.admlevel >= 1 or char_is_npc(ch) or char_is_npc(i):  # noqa: SIM102
-        if not named(i.name) and not named(juggleRaceName(i, True)):
-            if not char_is_npc(ch) and not char_is_npc(i) and readIntro(ch, i) == 1:
-                if not named(get_i_name(ch, i)):
+    if ch.admlevel >= 1 or i.admlevel >= 1 or ch.is_npc() or i.is_npc():  # noqa: SIM102
+        if not named(i.name) and not named(i.apparent_race_name(True)):
+            if not ch.is_npc() and not i.is_npc() and readIntro(ch, i) == 1:
+                if not named(ch.introduced_name(i)):
                     return False
             else:
                 return False
@@ -146,13 +145,13 @@ def get_player_vis(g: GameWorld, ch: Character, t: search_target, inroom: FindFl
     _count(t)
     assert t.number is not None
     for _, i in list(g.characters.visit()):
-        if char_is_npc(i):
+        if i.is_npc():
             continue
         if inroom == FindFlag.CHAR_ROOM and i.in_room != ch.in_room:
             continue
         if not _goes_by(ch, i, t.name):
             continue
-        if not char_can_see(g, ch, i):
+        if not ch.can_see(i):
             continue
         t.number -= 1
         if t.number != 0:
@@ -172,7 +171,7 @@ def get_char_room_vis(g: GameWorld, ch: Character, t: search_target) -> Characte
         return get_player_vis(g, ch, search_target(t.name), FindFlag.CHAR_ROOM)
 
     def found(i: Character) -> bool:
-        if not char_can_see(g, ch, i):
+        if not ch.can_see(i):
             return False
         assert t.number is not None
         t.number -= 1
@@ -184,7 +183,7 @@ def get_char_room_vis(g: GameWorld, ch: Character, t: search_target) -> Characte
             continue
         if not t.number:
             break
-        npc_or_imm = char_is_npc(i) or char_is_npc(ch) or i.admlevel > 0 or ch.admlevel > 0
+        npc_or_imm = i.is_npc() or ch.is_npc() or i.admlevel > 0 or ch.admlevel > 0
         if str_eq_nocase(t.name, "last") and i.lasthit != 0 and i.lasthit == ch.idnum:
             if found(i):
                 return i
@@ -197,34 +196,34 @@ def get_char_room_vis(g: GameWorld, ch: Character, t: search_target) -> Characte
             if found(i):
                 return i
             continue
-        both_pcs = not char_is_npc(i) and not char_is_npc(ch)
+        both_pcs = not i.is_npc() and not ch.is_npc()
         if both_pcs:
             t.name = CAP(t.name)  # quirk: the caller's name, capitalised as the scan reaches here
-            if str_eq_nocase(get_i_name(ch, i), t.name) and i is not ch:
+            if str_eq_nocase(ch.introduced_name(i), t.name) and i is not ch:
                 if found(i):
                     return i
                 continue
             t.name = CAP(t.name)
-            if _contains(get_i_name(ch, i), t.name) and i is not ch:
+            if _contains(ch.introduced_name(i), t.name) and i is not ch:
                 if found(i):
                     return i
                 continue
-        if not char_is_npc(i):
+        if not i.is_npc():
             t.name = CAP(t.name)
-            if juggleRaceName(i, True) == t.name and i is not ch:
+            if i.apparent_race_name(True) == t.name and i is not ch:
                 if found(i):
                     return i
                 continue
             t.name = CAP(t.name)
-            if _contains(juggleRaceName(i, True), t.name) and i is not ch:
+            if _contains(i.apparent_race_name(True), t.name) and i is not ch:
                 if found(i):
                     return i
                 continue
-            if juggleRaceName(i, True) == t.name and i is not ch:
+            if i.apparent_race_name(True) == t.name and i is not ch:
                 if found(i):
                     return i
                 continue
-            if _contains(juggleRaceName(i, True), t.name) and i is not ch and found(i):
+            if _contains(i.apparent_race_name(True), t.name) and i is not ch and found(i):
                 return i
     return None
 
@@ -260,7 +259,7 @@ def get_char_vis(g: GameWorld, ch: Character, t: search_target, where: FindFlag)
 
 
 def obj_named_and_visible(g: GameWorld, ch: Character, name: str, obj: Object) -> bool:
-    return isname(name, obj.name) and (char_can_see_obj(g, ch, obj) or obj.type_flag == ITEM_LIGHT)
+    return isname(name, obj.name) and (ch.can_see_object(obj) or obj.type_flag == ITEM_LIGHT)
 
 
 def get_obj_in_list_vis(g: GameWorld, ch: Character, t: search_target, list_: id_list) -> Object | None:
@@ -298,7 +297,7 @@ def get_obj_vis(g: GameWorld, ch: Character, t: search_target) -> Object | None:
     for _, item in list(g.objects.visit()):  # ok.. no luck yet. scan the entire obj list
         if not t.number:
             break
-        if isname(t.name, item.name) and char_can_see_obj(g, ch, item):
+        if isname(t.name, item.name) and ch.can_see_object(item):
             t.number -= 1
             if t.number == 0:
                 return item
@@ -312,7 +311,7 @@ def get_obj_pos_in_equip_vis(g: GameWorld, ch: Character, t: search_target, equi
         return -1
     for j in range(NUM_WEARS):
         eq = equipment[j]
-        if eq is not None and char_can_see_obj(g, ch, eq) and isname(t.name, eq.name):
+        if eq is not None and ch.can_see_object(eq) and isname(t.name, eq.name):
             t.number -= 1
             if t.number == 0:
                 return j

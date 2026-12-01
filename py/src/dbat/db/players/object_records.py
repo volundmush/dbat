@@ -31,9 +31,8 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.affect import affect_checked_specific
-from dbat.entities.objects import create_obj, obj_get_vnum, obj_make_sbinfo, read_object
+from dbat.entities.objects import create_obj, obj_get_vnum, read_object
 from dbat.entities.relocate import (
-    obj_set_posted_to,
     obj_to_room,
 )
 from dbat.io.reader import ascii_flags, fields, line_cursor
@@ -109,7 +108,7 @@ def read_object_records(
         for i in range(8, 16):
             temp.value[i] = t[i + 5]
         if kind == record_kind.house:
-            obj_set_posted_to(temp, None)
+            temp.posted_to = None
             temp.posttype = 0
 
         in_.next()
@@ -200,7 +199,7 @@ def read_object_records(
                     # quirk: a rented spellbook's pages aren't read; a house's are, as many as the spellbook holds
                     # (past them, the old reader wrote past its end)
                     if kind == record_kind.house and j < SPELLBOOK_SIZE:
-                        book = obj_make_sbinfo(temp)
+                        book = temp.make_spellbook()
                         book[j].spellname = t[0]
                         book[j].pages = t[1]
                     j += 1

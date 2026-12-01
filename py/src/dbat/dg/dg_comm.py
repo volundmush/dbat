@@ -37,15 +37,6 @@ def _take_name(text: str, p: int) -> tuple[str, int]:
 
 def _sub_write_to_char(g: GameWorld, ch: Character, pieces: list[_sub_piece]) -> None:
     """The message as ch sees it."""
-    from dbat.entities.character_utils import (
-        char_can_see,
-        char_hmhr,
-        char_hshr,
-        char_hssh,
-        char_pers,
-        obj_shortdesc_for,
-        send_to_char,
-    )
     from dbat.util.ctype import to_upper
 
     sb: list[str] = []
@@ -54,26 +45,26 @@ def _sub_write_to_char(g: GameWorld, ch: Character, pieces: list[_sub_piece]) ->
         who = piece.ch
         t = piece.type
         if t == "~":
-            sb.append("someone" if who is None else "you" if who is ch else char_pers(g, who, ch))
+            sb.append("someone" if who is None else "you" if who is ch else who.name_seen_by(ch))
         elif t == "|":
             if who is None:
                 sb.append("someone's")
             elif who is ch:
                 sb.append("your")
             else:
-                sb.append(char_pers(g, who, ch))
+                sb.append(who.name_seen_by(ch))
                 sb.append("'s")
         elif t == "^":
-            sb.append("its" if who is None or not char_can_see(g, ch, who) else "your" if who is ch else char_hshr(who))
+            sb.append("its" if who is None or not ch.can_see(who) else "your" if who is ch else who.his_her())
         elif t == "&":
-            sb.append("it" if who is None or not char_can_see(g, ch, who) else "you" if who is ch else char_hssh(who))
+            sb.append("it" if who is None or not ch.can_see(who) else "you" if who is ch else who.he_she())
         elif t == "*":
-            sb.append("it" if who is None or not char_can_see(g, ch, who) else "you" if who is ch else char_hmhr(who))
+            sb.append("it" if who is None or not ch.can_see(who) else "you" if who is ch else who.him_her())
         elif t == "_":
-            sb.append("something" if piece.obj is None else obj_shortdesc_for(g, piece.obj, ch))
+            sb.append("something" if piece.obj is None else piece.obj.short_description_for(ch))
     text = "".join(sb) + "\n\r"
     text = to_upper(text[0]) + text[1:]
-    send_to_char(g, ch, "{}", text)
+    ch.send("{}", text)
 
 
 def sub_write(g: GameWorld, arg: str, ch: Character, targets: act_to) -> None:
@@ -125,16 +116,14 @@ def sub_write(g: GameWorld, arg: str, ch: Character, targets: act_to) -> None:
 
 
 def send_to_zone(g: GameWorld, messg: str, zone: Zone) -> None:
-    from dbat.entities.character_utils import char_is_awake
-    from dbat.entities.iterate import each_desc
     from dbat.entities.room_utils import room_of
     from dbat.net.output import write_to_output
 
     if not messg:
         return
-    for i in each_desc(g):
+    for i in g.each_connection():
         c = i.character
-        if not i.connected and c is not None and char_is_awake(c) and c.in_room is not None:
+        if not i.connected and c is not None and c.is_awake() and c.in_room is not None:
             r = room_of(g, c.in_room)
             if (r.zone if r is not None else None) is zone:
                 write_to_output(g, i, messg)

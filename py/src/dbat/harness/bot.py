@@ -118,7 +118,6 @@ class _replay:
                 self._fingerprint_bytes(data)
 
     def take_all_output(self) -> None:
-        from dbat.entities.iterate import each_desc
         from dbat.io.files import encode
         from dbat.net.connection import desc_discard_output, desc_output
 
@@ -127,7 +126,7 @@ class _replay:
             if c.peer >= 0:
                 self._mask(c.d)
                 self._send_real_output(c)
-        for d in each_desc(self.g):
+        for d in self.g.each_connection():
             self._mask(d)
             self._fingerprint_bytes(encode(desc_output(d)))
             desc_discard_output(self.g, d)
@@ -235,17 +234,14 @@ def nn_desc(ch: Character) -> descriptor_data:
 
 
 def _player_in_game(g: GameWorld, name: str) -> bool:
-    from dbat.entities.character_utils import char_get_name, char_is_npc
-    from dbat.entities.iterate import each_char
     from dbat.util.stringutils import str_eq_nocase
 
-    return any(not char_is_npc(ch) and str_eq_nocase(char_get_name(ch), name) for ch in each_char(g))
+    return any(not ch.is_npc() and str_eq_nocase(ch.display_name(), name) for ch in g.each_character())
 
 
 def _equip_bot(g: GameWorld, ch: Character, kit: int) -> None:
     """A low-level character fails most commands at the first check, so give them the means to get further."""
     from dbat.consts import SKILL_TABLE_SIZE, AffFlag, PrefFlag
-    from dbat.entities.character_utils import char_set_skills_base, restore
     from dbat.entities.objects import read_object
     from dbat.entities.relocate import char_to_room
 
@@ -261,12 +257,12 @@ def _equip_bot(g: GameWorld, ch: Character, kit: int) -> None:
             value = 1 + _roll(state, 100)
             skill = Skill.by_id(n)
             if skill is not None:
-                char_set_skills_base(ch, skill, value)
+                ch.set_skill_base(skill, value)
     for _ in range(_roll(state, 4)):
         set_flag(ch, nn(AffFlag.from_bit(_roll(state, AffFlag.count()))), True)
     for _ in range(_roll(state, 4)):
         set_flag(ch, nn(PrefFlag.from_bit(_roll(state, PrefFlag.count()))), True)
-    restore(g, ch, False)
+    ch.restore(False)
     for _ in range(_roll(state, 8) + 2):
         vnums = g.object_prototypes.vnums()
         n = _roll(state, g.object_prototypes.size())
@@ -301,9 +297,8 @@ def _save_everything(g: GameWorld) -> None:
     from dbat.db.objsave import Crash_crashsave, Crash_save_all
     from dbat.db.players.pfile import save_char
     from dbat.entities.characters import desc_is_playing
-    from dbat.entities.iterate import each_desc
 
-    for d in each_desc(g):
+    for d in g.each_connection():
         if d.character is not None and desc_is_playing(d):
             Crash_crashsave(g, d.character)  # first, as it clears the flag saying it needs doing
             save_char(g, d.character)
@@ -414,7 +409,6 @@ def _restart(g: GameWorld, before: dict[str, bytes], out: list[str]) -> None:
     and booted again, and each object file must come out as it went in."""
     from dbat.db.players.pfile import load_char, save_char
     from dbat.entities.characters import clear_char
-    from dbat.entities.extract import free_char
     from dbat.structs import player_special_data
 
     when = g.pinned_time
@@ -447,7 +441,7 @@ def _restart(g: GameWorld, before: dict[str, bytes], out: list[str]) -> None:
         if position >= 0:
             pc.pfilepos = position  # save_char() skips characters without one
             save_char(g, pc)
-        free_char(g, pc)
+        pc.free()
     _save_zones(g)
     _note_changes("../first", ".", out, skip="plrobjs")
     _return_all_players(g)

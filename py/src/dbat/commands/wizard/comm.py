@@ -30,18 +30,12 @@ from dbat.consts import (
 )
 from dbat.entities import Character
 from dbat.entities.character_utils import (
-    char_can_see,
-    char_get_name,
-    char_get_user,
-    char_is_npc,
-    get_i_name,
-    send_to_char,
     send_to_imm,
 )
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
-from dbat.entities.iterate import each_desc, room_people
+from dbat.entities.iterate import room_people
 from dbat.io.load_error import load_error
 from dbat.io.reader import fields, line_cursor, text_reader
 from dbat.name_table import name_table
@@ -186,11 +180,11 @@ def _named_in(g: GameWorld, ch: Character, text: str) -> tuple[Character | None,
     for vict in room_people(g, ch.in_room):
         if vict is ch:
             continue
-        name = CAP(str_format("*{}", char_get_name(vict)))
+        name = CAP(str_format("*{}", vict.display_name()))
         if name in text:
             return vict, name
-        if not char_is_npc(vict) and readIntro(ch, vict) == 1:
-            name = CAP(str_format("*{}", get_i_name(ch, vict)))
+        if not vict.is_npc() and readIntro(ch, vict) == 1:
+            name = CAP(str_format("*{}", ch.introduced_name(vict)))
             if name in text:
                 return vict, name
     return None, name
@@ -210,15 +204,15 @@ def _announce(g: GameWorld, ch: Character, argument: str, before: str, after: st
     """text to everyone playing, between before and after, and to ch unless they don't want it repeated"""
     text = delete_doubledollar(skip_spaces(argument))
     if not text:
-        send_to_char(g, ch, "That must be a mistake...\r\n")
+        ch.send("That must be a mistake...\r\n")
         return
-    for pt in each_desc(g):
+    for pt in g.each_connection():
         if desc_is_playing(pt) and pt.character is not None and pt.character is not ch:
-            send_to_char(g, pt.character, "{}{}{}\r\n", before, text, after)
-    if not char_is_npc(ch) and has_flag(ch, PrefFlag.NOREPEAT):
-        send_to_char(g, ch, g.config_info.play.OK)
+            pt.character.send("{}{}{}\r\n", before, text, after)
+    if not ch.is_npc() and has_flag(ch, PrefFlag.NOREPEAT):
+        ch.send(g.config_info.play.OK)
     else:
-        send_to_char(g, ch, "{}{}{}\r\n", before, text, after)
+        ch.send("{}{}{}\r\n", before, text, after)
 
 
 _LOGTYPES = name_table(("off", "brief", "normal", "complete"))
@@ -227,12 +221,12 @@ _LOGTYPES = name_table(("off", "brief", "normal", "complete"))
 @ported("do_news")
 def do_news(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Read the news entry"""
-    if char_is_npc(ch):
+    if ch.is_npc():
         return
 
     arg, _ = take_arg(argument)
     if not arg:
-        send_to_char(g, ch, _NEWS_SYNTAX)
+        ch.send(_NEWS_SYNTAX)
         return
 
     lookup = parse_int(arg)
@@ -245,38 +239,38 @@ def do_news(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
     if lookup > 0:
         buf = _read_news_entry(fl, lookup)
         if buf is None:
-            send_to_char(g, ch, "That news entry does not exist.\r\n")
+            ch.send("That news entry does not exist.\r\n")
             return
-        send_to_char(g, ch, "{}\r\n", buf)
+        ch.send("{}\r\n", buf)
         ch.lastpl = game_now(g)
         ch.wait = PULSE_1SEC
         return
     if not str_eq_nocase(arg, "list"):
-        send_to_char(g, ch, _NEWS_SYNTAX)
+        ch.send(_NEWS_SYNTAX)
         return
     entries, buf = _list_news(fl)
     if entries <= 0:
-        send_to_char(g, ch, "The news file is empty right now.\r\n")
+        ch.send("The news file is empty right now.\r\n")
         return
     ch.lastpl = game_now(g)
     ch.wait = PULSE_1SEC
-    send_to_char(g, ch, buf)
+    ch.send(buf)
 
 
 @ported("do_newsedit")
 def do_newsedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Write the news entry"""
-    if ch.admlevel < 1 or char_is_npc(ch):
+    if ch.admlevel < 1 or ch.is_npc():
         return
 
     if not argument:
-        send_to_char(g, ch, "Syntax: newsedit (title)\r\n")
+        ch.send("Syntax: newsedit (title)\r\n")
         return
     if len(argument) > 50:
-        send_to_char(g, ch, "Limit of 50 characters for title.\r\n")
+        ch.send("Limit of 50 characters for title.\r\n")
         return
     if "#" in argument:
-        send_to_char(g, ch, "# is a forbidden character for news entries as it is used by the file system.\r\n")
+        ch.send("# is a forbidden character for news entries as it is used by the file system.\r\n")
         return
 
     try:
@@ -290,13 +284,13 @@ def do_newsedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
         return
 
     act(g, "$n begins to edit the news.", True, ch, None, None, act_target(act_to.room))
-    send_to_char(g, ch, "@D----------------------=[@GNews Edit@D]=----------------------@n\n")
-    send_to_char(g, ch, " @RRemember that using # in newsedit is not possible. That\n")
-    send_to_char(g, ch, "character will be eaten because it is required for the news\n")
-    send_to_char(g, ch, "file as a delimiter. Also if you want to create an empty line\n")
-    send_to_char(g, ch, "between paragraphs you will need to enter a single space and\n")
-    send_to_char(g, ch, "not just push enter. Happy editing!@n\n")
-    send_to_char(g, ch, "@D---------------------------------------------------------@n\n")
+    ch.send("@D----------------------=[@GNews Edit@D]=----------------------@n\n")
+    ch.send(" @RRemember that using # in newsedit is not possible. That\n")
+    ch.send("character will be eaten because it is required for the news\n")
+    ch.send("file as a delimiter. Also if you want to create an empty line\n")
+    ch.send("between paragraphs you will need to enter a single space and\n")
+    ch.send("not just push enter. Happy editing!@n\n")
+    ch.send("@D---------------------------------------------------------@n\n")
     d = nn(ch.desc)
     send_editor_help(g, d)
     d.newsbuf = skip_spaces(argument)
@@ -311,7 +305,7 @@ def do_newsedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
 def do_echo(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     text = skip_spaces(argument)
     if not text:
-        send_to_char(g, ch, "Yes.. but what?\r\n")
+        ch.send("Yes.. but what?\r\n")
         return
 
     tch, name = _named_in(g, ch, text)
@@ -326,14 +320,12 @@ def do_echo(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
         buf = _emote_markup("$n " + text, tch, name)
     else:
         buf = text
-    if not char_is_npc(ch) and has_flag(ch, PrefFlag.NOREPEAT):
-        send_to_char(g, ch, g.config_info.play.OK)
+    if not ch.is_npc() and has_flag(ch, PrefFlag.NOREPEAT):
+        ch.send(g.config_info.play.OK)
     if no_name:
         act(
             g,
-            str_format(
-                "@D(@GOOC@W: @gSmote by user {}@D)@n", char_get_name(ch) if char_is_npc(ch) else char_get_user(ch)
-            ),
+            str_format("@D(@GOOC@W: @gSmote by user {}@D)@n", ch.display_name() if ch.is_npc() else ch.account_name()),
             False,
             ch,
             None,
@@ -356,36 +348,34 @@ def do_send(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
     buf = skip_spaces(rest)
 
     if not arg:
-        send_to_char(g, ch, "Send what to who?\r\n")
+        ch.send("Send what to who?\r\n")
         return
     vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
     if reject(vict, g, ch):
         return
-    send_to_char(g, vict, "{}\r\n", buf)
+    vict.send("{}\r\n", buf)
     if has_flag(ch, PrefFlag.NOREPEAT):
-        send_to_char(g, ch, "Sent.\r\n")
+        ch.send("Sent.\r\n")
     else:
-        send_to_char(g, ch, "You send '{}' to {}.\r\n", buf, char_get_name(vict))
+        ch.send("You send '{}' to {}.\r\n", buf, vict.display_name())
 
 
 @ported("do_syslog")
 def do_syslog(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
     if not arg:
-        send_to_char(
-            g,
-            ch,
+        ch.send(
             "Your syslog is currently {}.\r\n",
             _LOGTYPES[(1 if has_flag(ch, PrefFlag.LOG1) else 0) + (2 if has_flag(ch, PrefFlag.LOG2) else 0)],
         )
         return
     tp = search_block(arg, _LOGTYPES, False)
     if tp == -1:
-        send_to_char(g, ch, "Usage: syslog { Off | Brief | Normal | Complete }\r\n")
+        ch.send("Usage: syslog { Off | Brief | Normal | Complete }\r\n")
         return
     set_flag(ch, PrefFlag.LOG1, (tp & 1) != 0)
     set_flag(ch, PrefFlag.LOG2, (tp & 2) != 0)
-    send_to_char(g, ch, "Your syslog is now {}.\r\n", _LOGTYPES[tp])
+    ch.send("Your syslog is now {}.\r\n", _LOGTYPES[tp])
 
 
 @ported("do_gecho")
@@ -400,7 +390,7 @@ def do_ginfo(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 
 @ported("do_poofset")
 def do_poofset(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    if char_is_npc(ch):
+    if ch.is_npc():
         return
     specials = nn(ch.player_specials)
     if subcmd == SCMD_POOFIN:
@@ -409,7 +399,7 @@ def do_poofset(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
         specials.poofout = skip_spaces(argument)
     else:
         return
-    send_to_char(g, ch, g.config_info.play.OK)
+    ch.send(g.config_info.play.OK)
 
 
 @ported("do_wiznet")
@@ -420,10 +410,8 @@ def do_wiznet(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
     msg = delete_doubledollar(skip_spaces(argument))  # what's left to send
 
     if not msg:
-        send_to_char(
-            g,
-            ch,
-            "Usage: wiznet <text> | #<level> <text> | *<emotetext> |\r\n        wiznet @<level> *<emotetext> | wiz @\r\n",
+        ch.send(
+            "Usage: wiznet <text> | #<level> <text> | *<emotetext> |\r\n        wiznet @<level> *<emotetext> | wiz @\r\n"
         )
         return
     if msg[0] in "*#":
@@ -435,48 +423,45 @@ def do_wiznet(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
             msg = skip_spaces(after)
             level = max(parse_int(number), ADMLVL_IMMORT)
             if level > ch.admlevel:
-                send_to_char(g, ch, "You can't wizline above your own level.\r\n")
+                ch.send("You can't wizline above your own level.\r\n")
                 return
         elif emote:
             msg = msg[1:]
     elif msg[0] == "@":
-        send_to_char(g, ch, "God channel status:\r\n")
-        for d in each_desc(g):
+        ch.send("God channel status:\r\n")
+        for d in g.each_connection():
             if (
                 d.connected != CON_PLAYING
                 or d.character is None
                 or d.character.admlevel < ADMLVL_IMMORT
-                or not char_can_see(g, ch, d.character)
+                or not ch.can_see(d.character)
             ):
                 continue
-            send_to_char(g, ch, "  {}{}{}{}\r\n", printf_width(char_get_name(d.character), MAX_NAME_LENGTH, True),
-                         " (Writing)" if has_flag(d.character, PlayerFlag.WRITING) else "",
-                         " (Writing mail)" if has_flag(d.character, PlayerFlag.MAILING) else "",
-                         " (Offline)" if has_flag(d.character, PrefFlag.NOWIZ) else "")  # fmt: skip
+            ch.send("  {}{}{}{}\r\n", printf_width(d.character.display_name(), MAX_NAME_LENGTH, True), " (Writing)" if has_flag(d.character, PlayerFlag.WRITING) else "", " (Writing mail)" if has_flag(d.character, PlayerFlag.MAILING) else "", " (Offline)" if has_flag(d.character, PrefFlag.NOWIZ) else "")  # fmt: skip
         return
     elif msg[0] == "\\":
         msg = msg[1:]
     if has_flag(ch, PrefFlag.NOWIZ):
-        send_to_char(g, ch, "You are offline!\r\n")
+        ch.send("You are offline!\r\n")
         return
     said = skip_spaces(msg)
     if not said:
-        send_to_char(g, ch, "Don't bother the gods like that!\r\n")
+        ch.send("Don't bother the gods like that!\r\n")
         return
 
     level_tag = str_format("<@C{:d}@D> ", level) if level > ADMLVL_IMMORT else ""
-    seen = str_format("@c{}@D: {}@G{}{}@n\r\n", char_get_name(ch), level_tag, "<--- " if emote else "", said)
+    seen = str_format("@c{}@D: {}@G{}{}@n\r\n", ch.display_name(), level_tag, "<--- " if emote else "", said)
     unseen = str_format("@cSomeone@D: {}@G{}{}@n\r\n", level_tag, "<--- " if emote else "", said)
 
-    for d in each_desc(g):
+    for d in g.each_connection():
         who = d.character
         if (not desc_is_playing(d) or who is None or who.admlevel < level or has_flag(who, PrefFlag.NOWIZ)
                 or has_flag(who, PlayerFlag.MAILING)  # quirk: reads MAILING (WRITING | MAILING, 4 | 5), meant WRITING or MAILING
                 or (d is ch.desc and has_flag(who, PrefFlag.NOREPEAT))):  # fmt: skip
             continue
-        line = seen if char_can_see(g, who, ch) else unseen
-        send_to_char(g, who, line)
+        line = seen if who.can_see(ch) else unseen
+        who.send(line)
         add_history(g, who, line, HIST_WIZNET)
 
     if has_flag(ch, PrefFlag.NOREPEAT):
-        send_to_char(g, ch, g.config_info.play.OK)
+        ch.send(g.config_info.play.OK)

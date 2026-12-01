@@ -23,7 +23,7 @@ from dbat.consts import (
     SL_ZON,
 )
 from dbat.entities import Character, Zone
-from dbat.entities.character_utils import find_zone, send_to_char
+from dbat.entities.character_utils import find_zone
 from dbat.net.output import write_to_output
 from dbat.structs import GameWorld, descriptor_data, save_list_data
 from dbat.util.asserts import nn
@@ -108,17 +108,16 @@ def npc_msg_format_problem(msg: str, allow_int: bool) -> str | None:
 
 def can_edit_zone(g: GameWorld, ch: Character, rnum: Zone | None) -> bool:
     """(oasis.cpp) Whether ch may edit the zone: a high enough admin, one of its builders, or its assigned builder."""
-    from dbat.entities.character_utils import char_get_name, char_is_npc
     from dbat.systems.search import is_name
 
     # no access if called with bad arguments
-    if ch.desc is None or char_is_npc(ch) or rnum is None:
+    if ch.desc is None or ch.is_npc() or rnum is None:
         return False
     # always access if ch is high enough level
     if ch.admlevel >= ADMLVL_GRGOD:
         return True
     # always access if a player helped build the zone in the first place
-    if is_name(char_get_name(ch), rnum.builders):
+    if is_name(ch.display_name(), rnum.builders):
         return True
     zone = ch.olc_zone
     # no access if you haven't been assigned a zone
@@ -191,15 +190,15 @@ def add_to_save_list(g: GameWorld, zone: zone_vnum | None, type_: int) -> bool:
 
 def do_show_save_list(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if not g.save_list:
-        send_to_char(g, ch, "All world files are up to date.\r\n")
+        ch.send("All world files are up to date.\r\n")
         return
-    send_to_char(g, ch, "The following files need saving:\r\n")
+    ch.send("The following files need saving:\r\n")
     types = _save_types()
     for item in reversed(g.save_list):  # newest first
         if item.type != SL_CFG:
-            send_to_char(g, ch, " - {} data for zone {:d}.\r\n", types[item.type][1], item.zone)
+            ch.send(" - {} data for zone {:d}.\r\n", types[item.type][1], item.zone)
         else:
-            send_to_char(g, ch, " - Game configuration data.\r\n")
+            ch.send(" - Game configuration data.\r\n")
 
 
 def olc_list_columns(g: GameWorld, d: descriptor_data, names: Sequence[str], count: int, first_number: int, gap: str,

@@ -157,7 +157,6 @@ def _random_char(g: GameWorld, go: owner_ptr) -> str:
     from dbat.dg.dg_triggers import dg_gods, valid_dg_target
     from dbat.entities import Character
     from dbat.entities.accessors import char_by_id
-    from dbat.entities.character_utils import char_can_see
     from dbat.util.rng import rand_number
 
     chosen: Character | None = None
@@ -168,7 +167,7 @@ def _random_char(g: GameWorld, go: owner_ptr) -> str:
         if who is None:
             continue
         if isinstance(go, Character):
-            if who is go or not valid_dg_target(g, who, dg_gods.allow) or not char_can_see(g, go, who):
+            if who is go or not valid_dg_target(g, who, dg_gods.allow) or not go.can_see(who):
                 continue
         elif not valid_dg_target(g, who, dg_gods.allow):
             continue
@@ -202,7 +201,6 @@ def _special(name: str, g: GameWorld, go: owner_ptr, field: str, subfield: str) 
     from dbat.dg.dg_find import item_in_list, trgvar_in_room
     from dbat.dg.errors import script_log
     from dbat.entities.accessors import char_by_id
-    from dbat.entities.character_utils import char_get_mob_vnum
     from dbat.util.rng import rand_number
     from dbat.util.stringutils import parse_int, str_eq_nocase
     from dbat.vnum import raw_or_none, room_vnum
@@ -241,7 +239,7 @@ def _special(name: str, g: GameWorld, go: owner_ptr, field: str, subfield: str) 
         count = 0
         for id_ in room.people.ids():
             vict = char_by_id(g, id_)
-            if vict is not None and raw_or_none(char_get_mob_vnum(g, vict)) == mvnum:  # quirk: -1 counts players
+            if vict is not None and raw_or_none(vict.mob_vnum()) == mvnum:  # quirk: -1 counts players
                 count += 1
         return str(count)
     if str_eq_nocase(name, "random"):

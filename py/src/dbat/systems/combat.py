@@ -116,64 +116,12 @@ from dbat.entities.accessors import (
     char_get_conditions,
 )
 from dbat.entities.character_utils import (
-    assign_affect,
-    can_kill,
-    char_get_carrying,
-    char_get_level,
-    char_get_name,
-    char_get_skill,
-    char_get_skills_base,
-    char_get_speedi,
-    char_get_suppressed,
-    char_has_arms,
-    char_in_arena,
-    char_is_humanoid,
-    char_is_npc,
-    char_set_suppressed,
-    cureStatusKnockedOut,
-    decCurHealth,
-    decCurHealthPercent,
-    decCurKI,
-    decCurKIPercent,
-    decCurLF,
-    decCurLFPercent,
-    decCurST,
-    decCurSTPercent,
-    gainBaseKI,
-    gainBasePL,
-    gainBaseST,
-    gear_exp,
-    getCurHealth,
-    getCurKI,
-    getCurLF,
-    getCurPL,
-    getCurST,
-    getEffMaxPL,
-    getMaxHealth,
-    getMaxKI,
-    getMaxLF,
-    getMaxST,
-    getPercentOfMaxKI,
-    handle_evolution,
     handle_speed,
-    improve_skill,
-    incCurHealth,
-    incCurKI,
-    init_skill,
-    is_affected,
-    is_soft_cap,
-    is_sparring,
-    isFullHealth,
-    pcost,
-    reveal_hiding,
-    send_to_char,
     send_to_imm,
-    sensei_start_room,
-    setCurHealth,
 )
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
-from dbat.entities.iterate import each_obj, room_contents, room_people
+from dbat.entities.iterate import room_contents, room_people
 from dbat.entities.room_utils import (
     room_get_dmg,
     room_get_geffect,
@@ -200,8 +148,6 @@ lazy from dbat.commands.informative.look import look_at_room
 lazy from dbat.db.players.pfile import save_char
 lazy from dbat.dg.dg_comm import send_to_zone
 lazy from dbat.dg.dg_triggers import hitprcnt_mtrigger
-lazy from dbat.entities.affect import affect_from_char
-lazy from dbat.entities.extract import extract_char, extract_obj
 lazy from dbat.entities.objects import obj_get_vnum, read_object
 lazy from dbat.entities.relocate import char_to_room, obj_to_room
 lazy from dbat.net.messages import act, act_target, send_to_all, send_to_room
@@ -301,7 +247,7 @@ def damage_weapon(g: GameWorld, ch: Character, obj: Object, vict: Character) -> 
     if has_flag(obj, ExtraFlag.UNBREAKABLE):
         return
 
-    pl = getCurPL(g, vict)
+    pl = vict.current_power_level()
     ranking = next((rank for least, rank in _PL_RANKS if pl >= least), 0)
     material = _MATERIAL_HARDNESS.get(obj.value[VAL_ALL_MATERIAL], 1)
 
@@ -315,7 +261,7 @@ def damage_weapon(g: GameWorld, ch: Character, obj: Object, vict: Character) -> 
     elif has_flag(ch, AffFlag.BLESS):
         result = 0
 
-    if char_get_skill(ch, Skill.HANDLING) >= axion_dice(g, 10):
+    if ch.skill(Skill.HANDLING) >= axion_dice(g, 10):
         act(
             g,
             "@GYour superior handling prevents @C$p@G from being damaged.@n",
@@ -473,7 +419,7 @@ def handle_multihit(g: GameWorld, ch: Character, vict: Character) -> None:
     if ch.race is Race.BIO and (ch.genome[(0)] == 8 or ch.genome[(1)] == 8):
         perc = int(perc * 1.4)
 
-    if char_is_npc(ch):
+    if ch.is_npc():
         perc = int(perc - perc * 0.3)
 
     # Weapons have less chance to multihit
@@ -482,7 +428,7 @@ def handle_multihit(g: GameWorld, ch: Character, vict: Character) -> None:
 
     amt = 70
 
-    style = char_get_skill(ch, Skill.FIGHTING_ARTS)
+    style = ch.skill(Skill.FIGHTING_ARTS)
     for least, cut in ((100, 0.1), (80, 0.08), (60, 0.06), (40, 0.04), (20, 0.02)):
         if style >= least:
             amt = int(amt - amt * cut)
@@ -523,7 +469,7 @@ def handle_multihit(g: GameWorld, ch: Character, vict: Character) -> None:
         )
         ch.throws += 1
         set_flag(ch, PlayerFlag.MULTIHIT, True)
-        buf = str_format("{}", char_get_name(vict))
+        buf = str_format("{}", vict.display_name())
         if ch.combo > -1:
             attack = _PHYSICAL_ATTACKS.get(ch.combo)
             if attack is not None:
@@ -546,7 +492,7 @@ def combine_attacks(g: GameWorld, ch: Character, vict: Character) -> None:
     blockable = True
     same = True
     attsk = 0
-    attavg = char_get_skill(ch, attack_skills[ch.combine])
+    attavg = ch.skill(attack_skills[ch.combine])
     burn = False
     shocked = False
     _sw4 = ch.combine
@@ -556,21 +502,21 @@ def combine_attacks(g: GameWorld, ch: Character, vict: Character) -> None:
         rmbuf = "@Y$n@W calls out to $s allies to launch a group attack against @r$N@W! @Y$n@W cups $s hands be $s side and chants @B'@CKaaaameeeehaaaameee@B'@W. A ball of energy forms in $s hands and he quickly brings them forward and fires a @RKamehameha @Wat @r$N@W while screaming @B'@CHAAAAAAAAAAAAAAAAAAAAA!@B'@n@n"
         maxki = 0.15
         attspd += 2
-        bonus = int(bonus + getMaxST(g, ch) * 0.02)
+        bonus = int(bonus + ch.maximum_stamina() * 0.02)
     elif _sw4 == 1:
         chbuf = "@WPositioning yourself in the center of your group you call out to your allies to launch a group attack! You throw your hands forward and launch a purple beam of energy at @r$N@n while shouting @B'@mGalik Gun!@B'@W"
         victbuf = "@Y$n@W calls out to $s allies to launch a group attack against @rYOU@W! @Y$n@W throws $s arms forward and launches a purple beam at @rYOU@W while shouting @B'@mGalik Gun!@B'@n"
         rmbuf = "@Y$n@W calls out to $s allies to launch a group attack against @r$N@W! @Y$n@W throws $s arms forward and launches a purple beam at @r$N@W while shouting @B'@mGalik Gun!@B'@n"
         maxki = 0.15
         attspd += 1
-        bonus = int(bonus + getMaxKI(g, ch) * 0.5)
+        bonus = int(bonus + ch.maximum_ki() * 0.5)
     elif _sw4 == 2:
         chbuf = "@WPositioning yourself in the center of your group you call out to your allies to launch a group attack! You raise your hands above your head with one resting atop the other and begin to pour your charged energy to that point. As soon as the energy is ready you shout @B'@RMasenko Ha!@B'@W and bringing your hands down you launch a bright reddish orange beam at @r$N@W!@n"
         victbuf = "@Y$n@W calls out to $s allies to launch a group attack against @rYOU@W! @Y$n@W raises $s hands above $s head and energy quicly pools there. Suddenly $e brings $s hands down and shouts @B'@RMasenko Ha!@B'@W as a bright reddish orange beam launches toward @rYOU!@n"
         rmbuf = "@Y$n@W calls out to $s allies to launch a group attack against @r$N@W! @Y$n@W raises $s hands above $s head and energy quicly pools there. Suddenly $e brings $s hands down and shouts @B'@RMasenko Ha!@B'@W as a bright reddish orange beam launches toward @r$N!@n"
         maxki = 0.15
         attspd += 1
-        bonus = int(bonus + getMaxKI(g, ch) * 0.5)
+        bonus = int(bonus + ch.maximum_ki() * 0.5)
     elif _sw4 == 3:
         chbuf = "@WPositioning yourself in the center of your group you call out to your allies to launch a group attack! With a quick motion you point at @r$N@W and launch a lightning fast @MDeathbeam@W!@n"
         victbuf = "@Y$n@W calls out to $s allies to launch a group attack against @rYOU@W! With a quick motion $e points $s finger at @rYOU@W and launches a lightning fast @MDeathbeam@W!@n"
@@ -620,13 +566,13 @@ def combine_attacks(g: GameWorld, ch: Character, vict: Character) -> None:
         rmbuf = "@Y$n@W calls out to $s allies to launch a group attack against @r$N@W! @Y$n@W forms a triangle with $s hands and aims the center at @r$N@W! With the sudden shout @B'@YTribeam@B'@W a large beam of energy flashes toward @r$N!@n"
         maxki = 0.2
         attspd += 2
-        bonus = int(bonus + getEffMaxPL(g, ch) * 0.5)
+        bonus = int(bonus + ch.effective_maximum_power_level() * 0.5)
     elif _sw4 == 11:
         chbuf = "@WPositioning yourself in the center of your group, you call out to your allies to launch a group attack! You raise your right hand above your head as dark red energy begins to pool in your slightly cupped hand, while purple arcs of electricity flow up your left arm. Slamming both hands together, you shout @B'@YStarbreaker@B'@W and release your prepared energy at $M in the form of a ball!@n"
         victbuf = "@Y$n@W calls out to $s allies to launch a group attack against @rYOU@W! @Y$n@W raises $s right hand, pooling dark red energy in the palm. @Y$n@W slams both their hands together, shouting @B'@YStarbreaker@B'@W, a ball of energy flashes toward @rYOU!@n"
         rmbuf = "@Y$n@W calls out to $s allies to launch a group attack against @r$N@W! @Y$n@W raises their right hand above their head, pooling dark red energy. @Y$n@W slams both their hands together, shouting @B'@YStarbreaker@B'@W, a ball of energy flashes toward @r$N!@n"
         maxki = 0.2
-        bonus = int(bonus + getMaxKI(g, ch) * 0.6)
+        bonus = int(bonus + ch.maximum_ki() * 0.6)
     elif _sw4 == 12:
         chbuf = "@WPositioning yourself in the center of your group you call out to your allies to launch a group attack! You open your mouth and aim at @r$N@W. You grunt as you release your prepared energy at $M in the form of a beam!"
         victbuf = "@Y$n@W calls out to $s allies to launch a group attack against @rYOU@W! @Y$n@W opens $s mouth and aims at @rYOUW! With the sudden grunt, a large beam flashes towards @rYOU@n!"
@@ -640,16 +586,16 @@ def combine_attacks(g: GameWorld, ch: Character, vict: Character) -> None:
         maxki = 0.125
         attspd += 6
     else:
-        send_to_imm(g, str_format("ERROR: Combine attacks failure for: {}", char_get_name(ch)))
-        send_to_char(g, ch, "An error has been logged. Be patient while waiting for Iovan's response.\r\n")
+        send_to_imm(g, str_format("ERROR: Combine attacks failure for: {}", ch.display_name()))
+        ch.send("An error has been logged. Be patient while waiting for Iovan's response.\r\n")
         return
     totki = 0
     act(g, chbuf, True, ch, None, vict, act_target(act_to.actor))
     act(g, victbuf, True, ch, None, vict, act_target(act_to.vict))
     act(g, rmbuf, True, ch, None, vict, act_target(act_to.notvict))
-    if ch.charge >= getMaxKI(g, ch) * maxki:
-        totki = int(totki + getMaxKI(g, ch) * maxki)
-        ch.charge = int(ch.charge - getMaxKI(g, ch) * maxki)
+    if ch.charge >= ch.maximum_ki() * maxki:
+        totki = int(totki + ch.maximum_ki() * maxki)
+        ch.charge = int(ch.charge - ch.maximum_ki() * maxki)
     else:
         totki += ch.charge
         ch.charge = 0
@@ -658,14 +604,14 @@ def combine_attacks(g: GameWorld, ch: Character, vict: Character) -> None:
             continue
         if fol.combine != ch.combine:
             same = False
-        if fol.charge >= getMaxKI(g, fol) * maxki:
-            totki = int(totki + getMaxKI(g, fol) * maxki)
-            fol.charge = int(fol.charge - getMaxKI(g, fol) * maxki)
+        if fol.charge >= fol.maximum_ki() * maxki:
+            totki = int(totki + fol.maximum_ki() * maxki)
+            fol.charge = int(fol.charge - fol.maximum_ki() * maxki)
         else:
             totki += fol.charge
             fol.charge = 0
         totalmem += 1
-        attavg += char_get_skill(fol, attack_skills[fol.combine])
+        attavg += fol.skill(attack_skills[fol.combine])
         folbuf = str_format(
             "@Y$n@W times and merges $s @B'@R{}@B'@W into the group attack!@n", attack_names_comp[fol.combine]
         )
@@ -679,7 +625,7 @@ def combine_attacks(g: GameWorld, ch: Character, vict: Character) -> None:
         totki += bonus
     attsk = attavg // totalmem
     if ch.combine != 5:
-        if attspd + attsk < char_get_skill(vict, Skill.DODGE) + ch.aff_abils.cha // 10:
+        if attspd + attsk < vict.skill(Skill.DODGE) + ch.aff_abils.cha // 10:
             act(
                 g,
                 "@GYou manage to dodge nimbly through the combined attack of your enemies!@n",
@@ -699,7 +645,7 @@ def combine_attacks(g: GameWorld, ch: Character, vict: Character) -> None:
                 act_target(act_to.room),
             )
             return
-        if blockable and attspd + attsk < char_get_skill(vict, Skill.BLOCK) + ch.aff_abils.str // 10:
+        if blockable and attspd + attsk < vict.skill(Skill.BLOCK) + ch.aff_abils.str // 10:
             act(
                 g,
                 "@GYou manage to effectivly block the combined attack of your enemies with the help of your great strength!@n",
@@ -729,8 +675,8 @@ def combine_attacks(g: GameWorld, ch: Character, vict: Character) -> None:
     hurt(g, 0, 0, ch, vict, None, totki, 1)
     if same:
         for foll in ch.followers:
-            send_to_char(g, foll, "@YS@yy@Yn@ye@Yr@yg@Yi@ys@Yt@yi@Yc @yB@Yo@yn@Yu@ys@Y!@n\r\n")
-        send_to_char(g, ch, "@YS@yy@Yn@ye@Yr@yg@Yi@ys@Yt@yi@Yc @yB@Yo@yn@Yu@ys@Y!@n\r\n")
+            foll.send("@YS@yy@Yn@ye@Yr@yg@Yi@ys@Yt@yi@Yc @yB@Yo@yn@Yu@ys@Y!@n\r\n")
+        ch.send("@YS@yy@Yn@ye@Yr@yg@Yi@ys@Yt@yi@Yc @yB@Yo@yn@Yu@ys@Y!@n\r\n")
 
 
 def check_ruby(g: GameWorld, ch: Character) -> bool:
@@ -750,7 +696,7 @@ def check_ruby(g: GameWorld, ch: Character) -> bool:
             act_target(act_to.actor),
         )
         act(g, "@R$n's@R $p@R flares up and disappears!@n", True, ch, ruby, None, act_target(act_to.room))
-        extract_obj(g, ruby)
+        ruby.extract()
         return True
     return False
 
@@ -786,14 +732,14 @@ def roll_balance(g: GameWorld, ch: Character) -> int:
     """For getting into a better combat position"""
     chance = 0
 
-    if char_is_npc(ch):
-        level = char_get_level(ch)
+    if ch.is_npc():
+        level = ch.total_level()
         for least, lo, hi in ((100, 80, 100), (80, 75, 90), (70, 70, 80), (60, 65, 75), (50, 50, 60)):
             if level >= least:
                 chance = rand_number(g, lo, hi)
                 break
-    elif char_get_skill(ch, Skill.BALANCE) > 50:
-        chance = char_get_skill(ch, Skill.BALANCE)
+    elif ch.skill(Skill.BALANCE) > 50:
+        chance = ch.skill(Skill.BALANCE)
 
     return chance
 
@@ -801,14 +747,14 @@ def roll_balance(g: GameWorld, ch: Character) -> int:
 def handle_knockdown(g: GameWorld, ch: Character) -> None:
     chance = 0
 
-    if char_is_npc(ch):
-        level = char_get_level(ch)
+    if ch.is_npc():
+        level = ch.total_level()
         for least, lo, hi in ((100, 35, 45), (90, 25, 35), (70, 15, 25), (50, 10, 15), (30, 5, 10)):
             if level >= least:
                 chance = rand_number(g, lo, hi)
                 break
     else:
-        chance = int(char_get_skill(ch, Skill.BALANCE) * 0.5)
+        chance = int(ch.skill(Skill.BALANCE) * 0.5)
 
     if chance > axion_dice(g, 0):
         act(
@@ -836,7 +782,7 @@ def handle_knockdown(g: GameWorld, ch: Character) -> None:
 
 
 def boom_headshot(g: GameWorld, ch: Character) -> bool:
-    skill = char_get_skills_base(ch, Skill.TWOHAND)
+    skill = ch.skill_base(Skill.TWOHAND)
 
     if skill >= 100 and rand_number(g, 1, 5) >= 3:
         return True
@@ -848,17 +794,17 @@ def boom_headshot(g: GameWorld, ch: Character) -> bool:
 def gun_dam(g: GameWorld, ch: Character, wlvl: int) -> int:
     dmg = {1: 50, 2: 200, 3: 750, 4: 2000, 5: 7500}.get(wlvl, 100)
 
-    if char_get_skill(ch, Skill.GUN) >= 100:
+    if ch.skill(Skill.GUN) >= 100:
         dmg *= 2
-    elif char_get_skill(ch, Skill.GUN) >= 50:
+    elif ch.skill(Skill.GUN) >= 50:
         dmg = int(dmg + dmg * 0.5)
 
-    dmg_prior = dmg * ch.aff_abils.dex * (char_get_level(ch) // 5 + 1)
+    dmg_prior = dmg * ch.aff_abils.dex * (ch.total_level() // 5 + 1)
 
-    if dmg_prior <= getEffMaxPL(g, ch) * 0.4:
+    if dmg_prior <= ch.effective_maximum_power_level() * 0.4:
         dmg = dmg_prior
     else:
-        dmg = int(getEffMaxPL(g, ch) * 0.4)
+        dmg = int(ch.effective_maximum_power_level() * 0.4)
 
     return dmg
 
@@ -866,16 +812,16 @@ def gun_dam(g: GameWorld, ch: Character, wlvl: int) -> int:
 def club_stamina(g: GameWorld, ch: Character, vict: Character, wlvl: int, dmg: int) -> None:
     drain = {1: 0.05, 2: 0.1, 3: 0.15, 4: 0.2, 5: 0.25}.get(wlvl, 0.0)
 
-    if char_get_skill(ch, Skill.CLUB) >= 100:
+    if ch.skill(Skill.CLUB) >= 100:
         drain += 0.1
-    elif char_get_skill(ch, Skill.CLUB) >= 50:
+    elif ch.skill(Skill.CLUB) >= 50:
         drain += 0.05
 
     drained = int(dmg * drain)
-    decCurST(g, vict, drained, 0)
+    vict.lose_stamina(drained, 0)
 
-    send_to_char(g, ch, "@D[@YVictim's @GStamina @cLoss@W: @g{}@D]@n\r\n", add_commas(drained))
-    send_to_char(g, vict, "@D[@rYour @GStamina @cLoss@W: @g{}@D]@n\r\n", add_commas(drained))
+    ch.send("@D[@YVictim's @GStamina @cLoss@W: @g{}@D]@n\r\n", add_commas(drained))
+    vict.send("@D[@rYour @GStamina @cLoss@W: @g{}@D]@n\r\n", add_commas(drained))
 
 
 def backstab(g: GameWorld, ch: Character, vict: Character, wlvl: int, dmg: int) -> bool:
@@ -889,26 +835,16 @@ def backstab(g: GameWorld, ch: Character, vict: Character, wlvl: int, dmg: int) 
     if ch.bonuses[BONUS_POWERHIT]:
         bonus += 2
 
-    if char_get_skill(ch, Skill.DAGGER) >= 100:
+    if ch.skill(Skill.DAGGER) >= 100:
         chance += 20
-    elif char_get_skill(ch, Skill.DAGGER) >= 50:
+    elif ch.skill(Skill.DAGGER) >= 50:
         chance += 10
 
     ch.backstabcool = 10
 
     if chance >= roll_to_beat:
-        attacker_roll = (
-            char_get_skill(ch, Skill.MOVE_SILENTLY)
-            + char_get_skill(ch, Skill.SPOT)
-            + ch.aff_abils.dex
-            + rand_number(g, -5, 5)
-        )
-        defender_roll = (
-            char_get_skill(vict, Skill.SPOT)
-            + char_get_skill(vict, Skill.LISTEN)
-            + ch.aff_abils.dex
-            + rand_number(g, -5, 5)
-        )
+        attacker_roll = ch.skill(Skill.MOVE_SILENTLY) + ch.skill(Skill.SPOT) + ch.aff_abils.dex + rand_number(g, -5, 5)
+        defender_roll = vict.skill(Skill.SPOT) + vict.skill(Skill.LISTEN) + ch.aff_abils.dex + rand_number(g, -5, 5)
 
         if attacker_roll > defender_roll:
             act(
@@ -953,9 +889,9 @@ def _loses(g: GameWorld, ch: Character, vict: Character, limb: str) -> None:
 
 def _auto_loot(g: GameWorld, ch: Character, vict: Character) -> None:
     """A player's autogold and autoloot, after a kill."""
-    if not char_is_npc(ch) and ch is not vict and has_flag(ch, PrefFlag.AUTOGOLD):
+    if not ch.is_npc() and ch is not vict and has_flag(ch, PrefFlag.AUTOGOLD):
         _do("do_get", g, ch, "all.zenni corpse")
-    if not char_is_npc(ch) and ch is not vict and has_flag(ch, PrefFlag.AUTOLOOT):
+    if not ch.is_npc() and ch is not vict and has_flag(ch, PrefFlag.AUTOLOOT):
         _do("do_get", g, ch, "all corpse")
 
 
@@ -965,9 +901,9 @@ def cut_limb(g: GameWorld, ch: Character, vict: Character, wlvl: int, hitspot: i
 
     chance, decap = {1: (25, 0), 2: (50, 0), 3: (100, 5), 4: (200, 10), 5: (200, 50)}.get(wlvl, (0, 0))
 
-    if char_get_skill(ch, Skill.SWORD) >= 100:
+    if ch.skill(Skill.SWORD) >= 100:
         chance += 100
-    elif char_get_skill(ch, Skill.SWORD) >= 50:
+    elif ch.skill(Skill.SWORD) >= 50:
         chance += 50
 
     if decap >= roll_to_beat and hitspot == 4:
@@ -975,7 +911,7 @@ def cut_limb(g: GameWorld, ch: Character, vict: Character, wlvl: int, hitspot: i
     elif chance < roll_to_beat:
         return
 
-    if getCurPL(g, vict) <= 1:
+    if vict.current_power_level() <= 1:
         return
 
     if decapitate:
@@ -992,9 +928,9 @@ def cut_limb(g: GameWorld, ch: Character, vict: Character, wlvl: int, hitspot: i
         _auto_loot(g, ch, vict)
         return
     # We've only succeeded in removing a limb.
-    if not char_is_npc(vict):
+    if not vict.is_npc():
         # (losing a right arm or a leg sets its condition to 100, quirk: only the left arm's goes to 0)
-        if char_has_arms(g, vict) and rand_number(g, 1, 2) == 2:
+        if vict.has_arms() and rand_number(g, 1, 2) == 2:
             if vict.limb_condition[(1)] > 0:
                 vict.limb_condition[(1)] = 0
                 if has_flag(vict, PlayerFlag.CLARM):
@@ -1021,7 +957,7 @@ def cut_limb(g: GameWorld, ch: Character, vict: Character, wlvl: int, hitspot: i
                 _loses(g, ch, vict, "right leg")
                 remove_limb(g, vict, 3)
     else:  # It's a npc
-        if char_has_arms(g, vict) and rand_number(g, 1, 2) == 2:
+        if vict.has_arms() and rand_number(g, 1, 2) == 2:
             if has_flag(vict, MobFlag.LARM):
                 set_flag(vict, MobFlag.LARM, False)
                 remove_limb(g, vict, 2)
@@ -1048,11 +984,11 @@ _PHYSICAL_SKILLS = (
 
 
 def _count_physical(ch: Character) -> int:
-    return sum(1 for skill in _PHYSICAL_SKILLS if char_get_skill(ch, skill) >= 1)
+    return sum(1 for skill in _PHYSICAL_SKILLS if ch.skill(skill) >= 1)
 
 
 def _physical_mastery(ch: Character) -> int:
-    count = 22 + sum(1 for skill in _PHYSICAL_SKILLS if char_get_skill(ch, skill) >= 100)
+    count = 22 + sum(1 for skill in _PHYSICAL_SKILLS if ch.skill(skill) >= 100)
 
     if count == 26:
         count += 1
@@ -1067,7 +1003,7 @@ def _advanced_energy(g: GameWorld, ch: Character | None, dmg: int) -> int:
         return 0
 
     rate = 0.0
-    count = char_get_level(ch)
+    count = ch.total_level()
     add = 0
 
     if ch.bonuses[BONUS_LEECH]:
@@ -1075,15 +1011,13 @@ def _advanced_energy(g: GameWorld, ch: Character | None, dmg: int) -> int:
 
         if rate > 0.0:
             add = int(dmg * rate)
-            if ch.charge + add > getMaxKI(g, ch):
-                if ch.charge < getMaxKI(g, ch):
-                    ch.charge = getMaxKI(g, ch)
+            if ch.charge + add > ch.maximum_ki():
+                if ch.charge < ch.maximum_ki():
+                    ch.charge = ch.maximum_ki()
                     act(g, "@MYou leech some of the energy away!@n", True, ch, None, None, act_target(act_to.actor))
                     act(g, "@m$n@M leeches some of the energy away!@n", True, ch, None, None, act_target(act_to.room))
                 else:
-                    send_to_char(
-                        g, ch, "@MYou can't leech because there is too much charged energy for you to handle!@n\r\n"
-                    )
+                    ch.send("@MYou can't leech because there is too much charged energy for you to handle!@n\r\n")
             else:
                 ch.charge += add
                 act(g, "@MYou leech some of the energy away!@n", True, ch, None, None, act_target(act_to.actor))
@@ -1112,14 +1046,14 @@ def _advanced_energy(g: GameWorld, ch: Character | None, dmg: int) -> int:
                     None,
                     act_target(act_to.room),
                 )
-                decCurHealth(g, ch, ch.charge // 4, 1)
+                ch.lose_health(ch.charge // 4, 1)
             add = int(dmg * rate)
 
     return add
 
 
 def roll_accuracy(g: GameWorld, ch: Character, skill: int, kiatt: bool) -> int:
-    if not char_is_npc(ch):
+    if not ch.is_npc():
         if ch.bonuses[BONUS_ACCURATE]:
             skill = int(skill + skill * (0.10 if kiatt else 0.20))
         elif ch.bonuses[BONUS_POORDEPTH]:
@@ -1159,14 +1093,14 @@ def calc_critical(g: GameWorld, ch: Character, loc: int) -> float:
 def roll_hitloc(g: GameWorld, ch: Character, vict: Character, skill: int) -> int:
     critmax = 1000
 
-    if char_is_npc(ch):
-        if char_get_level(ch) > 100:
-            skill = rand_number(g, char_get_level(ch), char_get_level(ch) + 10)
+    if ch.is_npc():
+        if ch.total_level() > 100:
+            skill = rand_number(g, ch.total_level(), ch.total_level() + 10)
         else:
-            skill = rand_number(g, char_get_level(ch), 100)
+            skill = rand_number(g, ch.total_level(), 100)
 
-    if ch.sensei is Sensei.DABURA and not char_is_npc(ch):
-        if char_get_skills_base(ch, Skill.FIGHTING_ARTS) >= 75:
+    if ch.sensei is Sensei.DABURA and not ch.is_npc():
+        if ch.skill_base(Skill.FIGHTING_ARTS) >= 75:
             critmax -= 200
 
     critical = rand_number(g, 80, critmax)
@@ -1180,7 +1114,7 @@ def roll_hitloc(g: GameWorld, ch: Character, vict: Character, skill: int) -> int
     else:
         location = rand_number(g, 4, 5)
 
-    if not char_is_npc(vict):
+    if not vict.is_npc():
         if location == 4 and vict.limb_condition[(0)] <= 0 and vict.limb_condition[(1)] <= 0:  # No arms
             location = 5
 
@@ -1190,7 +1124,7 @@ def roll_hitloc(g: GameWorld, ch: Character, vict: Character, skill: int) -> int
         if location == 4 and vict.limb_condition[(0)] <= 0 and vict.limb_condition[(1)] <= 0:  # Both failed, make body
             location = 1
 
-    if char_is_npc(vict):
+    if vict.is_npc():
         if location == 4 and not has_flag(vict, MobFlag.RARM) and not has_flag(vict, MobFlag.LARM):
             location = 5
 
@@ -1220,7 +1154,7 @@ _MATERIAL_ARMOR = {
 
 
 def _armor_calc(ch: Character, dmg: int, type_: int) -> int:
-    if char_is_npc(ch):
+    if ch.is_npc():
         return 0
 
     armor = ch.armor
@@ -1263,13 +1197,13 @@ _HURT_LIMBS = (
 
 def _hurt_limb(g: GameWorld, ch: Character, vict: Character | None, chance: int, area: int, power: int) -> None:
     """For Destroying or Breaking Limbs"""
-    if vict is None or char_is_npc(vict):
+    if vict is None or vict.is_npc():
         return
 
     if chance > axion_dice(g, 100):
         return
 
-    pl = getEffMaxPL(g, vict)
+    pl = vict.effective_maximum_power_level()
     if power > pl * 0.5:
         dmg = rand_number(g, 25, 40)
     elif power > pl * 0.25:
@@ -1297,7 +1231,7 @@ def _hurt_limb(g: GameWorld, ch: Character, vict: Character | None, chance: int,
     if dmg <= 0:
         return
 
-    if not is_sparring(ch) and area in (0, 1):
+    if not ch.is_sparring() and area in (0, 1):
         for limb, check, clear, name in _HURT_LIMBS[area]:
             if vict.limb_condition[limb] - dmg <= 0:
                 act(
@@ -1378,7 +1312,7 @@ _EQ_AREAS = {
 def dam_eq_loc(g: GameWorld, vict: Character | None, area: int) -> None:
     """For damaging equipment when hit. Area is 4 possible hit locations in an attack: 1 Arms, 2 legs, 3 head, and 4
     body."""
-    if vict is None or getCurPL(g, vict) <= 0:
+    if vict is None or vict.current_power_level() <= 0:
         return
 
     places = _EQ_AREAS.get(area)
@@ -1388,7 +1322,7 @@ def dam_eq_loc(g: GameWorld, vict: Character | None, area: int) -> None:
 
 def _eq_damage_aftermath(g: GameWorld, vict: Character) -> None:
     if has_flag(vict, AffFlag.BLESS):
-        send_to_char(g, vict, "@c...But your blessing seems to have partly mended this damage.@n\r\n")
+        vict.send("@c...But your blessing seems to have partly mended this damage.@n\r\n")
         act(
             g,
             "@c...but @C$N's@c body glows blue for a moment and the damage mends a little.@n",
@@ -1399,7 +1333,7 @@ def _eq_damage_aftermath(g: GameWorld, vict: Character) -> None:
             act_target(act_to.notvict),
         )
     elif has_flag(vict, AffFlag.CURSE):
-        send_to_char(g, vict, "@r...and your curse seems to have made the damage three times worse!@n\r\n")
+        vict.send("@r...and your curse seems to have made the damage three times worse!@n\r\n")
         act(
             g,
             "@c...but @C$N's@c body glows red for a moment and the damage grow three times worse!@n",
@@ -1436,7 +1370,7 @@ def _damage_eq(g: GameWorld, vict: Character, location: int) -> None:
             act(g, "@WYour $p@W completely breaks!@n", False, None, eq, vict, act_target(act_to.vict))
             act(g, "@C$N's@W $p@W completely breaks!@n", False, None, eq, vict, act_target(act_to.notvict))
             perform_remove(g, vict, location)
-            if not char_is_npc(vict):
+            if not vict.is_npc():
                 save_char(g, vict)
         elif eq.value[VAL_ALL_MATERIAL] in (MATERIAL_LEATHER, MATERIAL_COTTON, MATERIAL_SILK):
             act(g, "@WYour $p@W rips a little!@n", False, None, eq, vict, act_target(act_to.vict))
@@ -1455,12 +1389,12 @@ def huge_update(g: GameWorld) -> None:
     count = 0
     dmg = 0
     ch = None
-    for k in each_obj(g):
+    for k in g.each_object():
         if k.aucter > 0 and k.aucTime + 604800 <= game_now(g):
             if k.in_room != room_vnum(0) and k.in_room == room_vnum(80):
                 inroom = k.in_room
                 set_flag(room_of(g, inroom), RoomFlag.HOUSE_CRASH, False)
-                extract_obj(g, k)
+                k.extract()
                 continue
         if k.kicharge <= 0:
             continue
@@ -1491,7 +1425,7 @@ def huge_update(g: GameWorld) -> None:
                         act_target(act_to.room),
                     )
                     send_to_room(g, k.in_room, "\r\n")
-                    if getCurPL(g, nn(k.target)) * bonus < k.kicharge * 5:
+                    if nn(k.target).current_power_level() * bonus < k.kicharge * 5:
                         act(
                             g,
                             "@WYour strength is no match for the power of the attack! It slowly grinds into you before exploding into a massive blast!@n",
@@ -1510,14 +1444,14 @@ def huge_update(g: GameWorld) -> None:
                             None,
                             act_target(act_to.room),
                         )
-                        skill = init_skill(g, ch, Skill.GENKI_DAMA)
+                        skill = ch.skill_for_attempt(Skill.GENKI_DAMA)
                         dmg = int(k.kicharge * 1.25)
                         hurt(g, 0, 0, ch, nn(k.target), None, dmg, 1)
                         dmg = dmg // 2
                         for vict in room_people(g, k.in_room):
                             if vict == ch:
                                 continue
-                            if has_flag(vict, AffFlag.SPIRIT) and not char_is_npc(vict):
+                            if has_flag(vict, AffFlag.SPIRIT) and not vict.is_npc():
                                 continue
                             if vict == nn(k.target):
                                 continue
@@ -1528,17 +1462,17 @@ def huge_update(g: GameWorld) -> None:
                                     continue
                                 if vict.master == ch.master:
                                     continue
-                            if char_get_level(vict) <= 8 and not char_is_npc(vict):
+                            if vict.total_level() <= 8 and not vict.is_npc():
                                 continue
                             if has_flag(vict, MobFlag.NOKILL):
                                 continue
                             dge = handle_dodge(g, vict)
                             if (
                                 (
-                                    (not char_is_npc(vict) and vict.race is Race.ICER and rand_number(g, 1, 30) >= 28)
+                                    (not vict.is_npc() and vict.race is Race.ICER and rand_number(g, 1, 30) >= 28)
                                     or has_flag(vict, AffFlag.ZANZOKEN)
                                 )
-                                and (getCurST(g, vict)) >= 1
+                                and (vict.current_stamina()) >= 1
                                 and vict.position != POS_SLEEPING
                             ):
                                 act(
@@ -1569,7 +1503,7 @@ def huge_update(g: GameWorld) -> None:
                                     act_target(act_to.notvict),
                                 )
                                 set_flag(vict, AffFlag.ZANZOKEN, False)
-                                pcost(g, vict, 0, getEffMaxPL(g, vict) // 200)
+                                vict.pay_points(0, vict.effective_maximum_power_level() // 200)
                                 hurt(g, 0, 0, ch, vict, None, 0, 1)
                                 continue
                             if dge + rand_number(g, -10, 5) > skill:
@@ -1601,11 +1535,11 @@ def huge_update(g: GameWorld) -> None:
                                     act_target(act_to.notvict),
                                 )
                                 hurt(g, 0, 0, ch, vict, None, 0, 1)
-                                improve_skill(g, vict, Skill.DODGE, 0)
+                                vict.improve_skill(Skill.DODGE, 0)
                                 continue
                             count += 1
-                            if char_is_npc(vict) and count > 10:
-                                if getCurPL(g, vict) < dmg:
+                            if vict.is_npc() and count > 10:
+                                if vict.current_power_level() < dmg:
                                     loss = 0.0
                                     if count >= 30:
                                         loss = 0.80
@@ -1642,7 +1576,7 @@ def huge_update(g: GameWorld) -> None:
                         room_set_dmg(g, k.in_room, 100)
                         if (zone := find_zone_by_thing(g, ch.in_room)) is not None:
                             send_to_zone(g, "A MASSIVE explosion shakes the entire area!\r\n", zone)
-                        extract_obj(g, k)
+                        k.extract()
                         continue
                     else:
                         act(
@@ -1664,8 +1598,8 @@ def huge_update(g: GameWorld) -> None:
                             act_target(act_to.room),
                         )
                         hurt(g, 0, 0, ch, nn(k.target), None, 0, 1)
-                        decCurST(g, nn(k.target), k.kicharge // 4, 0)
-                        extract_obj(g, k)
+                        nn(k.target).lose_stamina(k.kicharge // 4, 0)
+                        k.extract()
                         continue
                 elif nn(k.target).in_room != k.in_room:
                     ch = nn(k.user)
@@ -1674,27 +1608,27 @@ def huge_update(g: GameWorld) -> None:
                         k.in_room,
                         "@WThe large @cS@Cp@wi@cr@Ci@wt @cB@Co@wm@cb@W descends on the area! It slowly burns into the ground before exploding magnificently!@n\r\n",
                     )
-                    skill = init_skill(g, ch, Skill.GENKI_DAMA)
+                    skill = ch.skill_for_attempt(Skill.GENKI_DAMA)
                     dmg = k.kicharge
                     dmg = dmg // 2
                     for vict in room_people(g, k.in_room):
                         if vict == ch:
                             continue
-                        if has_flag(vict, AffFlag.SPIRIT) and not char_is_npc(vict):
+                        if has_flag(vict, AffFlag.SPIRIT) and not vict.is_npc():
                             continue
                         if has_flag(vict, AffFlag.GROUP) and (vict.master == ch or ch.master == vict):
                             continue
-                        if char_get_level(vict) <= 8 and not char_is_npc(vict):
+                        if vict.total_level() <= 8 and not vict.is_npc():
                             continue
                         if has_flag(vict, MobFlag.NOKILL):
                             continue
                         dge = handle_dodge(g, vict)
                         if (
                             (
-                                (not char_is_npc(vict) and vict.race is Race.ICER and rand_number(g, 1, 30) >= 28)
+                                (not vict.is_npc() and vict.race is Race.ICER and rand_number(g, 1, 30) >= 28)
                                 or has_flag(vict, AffFlag.ZANZOKEN)
                             )
-                            and (getCurST(g, vict)) >= 1
+                            and (vict.current_stamina()) >= 1
                             and vict.position != POS_SLEEPING
                         ):
                             act(
@@ -1725,7 +1659,7 @@ def huge_update(g: GameWorld) -> None:
                                 act_target(act_to.notvict),
                             )
                             set_flag(vict, AffFlag.ZANZOKEN, False)
-                            pcost(g, vict, 0, getEffMaxPL(g, vict) // 200)
+                            vict.pay_points(0, vict.effective_maximum_power_level() // 200)
                             hurt(g, 0, 0, ch, vict, None, 0, 1)
                             continue
                         if dge + rand_number(g, -10, 5) > skill:
@@ -1757,7 +1691,7 @@ def huge_update(g: GameWorld) -> None:
                                 act_target(act_to.notvict),
                             )
                             hurt(g, 0, 0, ch, vict, None, 0, 1)
-                            improve_skill(g, vict, Skill.DODGE, 0)
+                            vict.improve_skill(Skill.DODGE, 0)
                             continue
                         act(g, "@R$N@r is caught by the explosion!@n", True, ch, None, vict, act_target(act_to.actor))
                         act(g, "@RYou are caught by the explosion!@n", True, ch, None, vict, act_target(act_to.vict))
@@ -1767,7 +1701,7 @@ def huge_update(g: GameWorld) -> None:
                     room_set_dmg(g, k.in_room, 100)
                     if (zone := find_zone_by_thing(g, ch.in_room)) is not None:
                         send_to_zone(g, "A MASSIVE explosion shakes the entire area!\r\n", zone)
-                    extract_obj(g, k)
+                    k.extract()
                     continue
                 continue
             if k.kitype is Skill.GENOCIDE:
@@ -1794,7 +1728,7 @@ def huge_update(g: GameWorld) -> None:
                         act_target(act_to.room),
                     )
                     send_to_room(g, k.in_room, "\r\n")
-                    if getCurPL(g, nn(k.target)) * bonus < k.kicharge * 10:
+                    if nn(k.target).current_power_level() * bonus < k.kicharge * 10:
                         act(
                             g,
                             "@WYour strength is no match for the power of the attack! It slowly grinds into you before exploding into a massive blast!@n",
@@ -1813,14 +1747,14 @@ def huge_update(g: GameWorld) -> None:
                             None,
                             act_target(act_to.room),
                         )
-                        skill = init_skill(g, ch, Skill.GENOCIDE)
+                        skill = ch.skill_for_attempt(Skill.GENOCIDE)
                         dmg = k.kicharge
                         hurt(g, 0, 0, ch, nn(k.target), None, dmg, 1)
                         dmg = dmg // 2
                         for vict in room_people(g, k.in_room):
                             if vict == ch:
                                 continue
-                            if has_flag(vict, AffFlag.SPIRIT) and not char_is_npc(vict):
+                            if has_flag(vict, AffFlag.SPIRIT) and not vict.is_npc():
                                 continue
                             if vict == nn(k.target):
                                 continue
@@ -1831,17 +1765,17 @@ def huge_update(g: GameWorld) -> None:
                                     continue
                                 if vict.master == ch.master:
                                     continue
-                            if char_get_level(vict) <= 8 and not char_is_npc(vict):
+                            if vict.total_level() <= 8 and not vict.is_npc():
                                 continue
                             if has_flag(vict, MobFlag.NOKILL):
                                 continue
                             dge = handle_dodge(g, vict)
                             if (
                                 (
-                                    (not char_is_npc(vict) and vict.race is Race.ICER and rand_number(g, 1, 30) >= 28)
+                                    (not vict.is_npc() and vict.race is Race.ICER and rand_number(g, 1, 30) >= 28)
                                     or has_flag(vict, AffFlag.ZANZOKEN)
                                 )
-                                and (getCurST(g, vict)) >= 1
+                                and (vict.current_stamina()) >= 1
                                 and vict.position != POS_SLEEPING
                             ):
                                 act(
@@ -1872,7 +1806,7 @@ def huge_update(g: GameWorld) -> None:
                                     act_target(act_to.notvict),
                                 )
                                 set_flag(vict, AffFlag.ZANZOKEN, False)
-                                pcost(g, vict, 0, getEffMaxPL(g, vict) // 200)
+                                vict.pay_points(0, vict.effective_maximum_power_level() // 200)
                                 continue
                             if dge + rand_number(g, -10, 5) > skill:
                                 act(
@@ -1903,11 +1837,11 @@ def huge_update(g: GameWorld) -> None:
                                     act_target(act_to.notvict),
                                 )
                                 hurt(g, 0, 0, ch, vict, None, 0, 1)
-                                improve_skill(g, vict, Skill.DODGE, 0)
+                                vict.improve_skill(Skill.DODGE, 0)
                                 continue
                             count += 1
-                            if char_is_npc(vict) and count > 10:
-                                if getCurPL(g, vict) < dmg:
+                            if vict.is_npc() and count > 10:
+                                if vict.current_power_level() < dmg:
                                     loss = 0.0
                                     if count >= 30:
                                         loss = 0.80
@@ -1944,7 +1878,7 @@ def huge_update(g: GameWorld) -> None:
                         room_set_dmg(g, k.in_room, 100)
                         if (zone := find_zone_by_thing(g, ch.in_room)) is not None:
                             send_to_zone(g, "A MASSIVE explosion shakes the entire area!\r\n", zone)
-                        extract_obj(g, k)
+                        k.extract()
                         continue
                     else:
                         act(
@@ -1966,8 +1900,8 @@ def huge_update(g: GameWorld) -> None:
                             act_target(act_to.room),
                         )
                         hurt(g, 0, 0, ch, nn(k.target), None, 0, 1)
-                        decCurST(g, nn(k.target), k.kicharge // 4, 0)
-                        extract_obj(g, k)
+                        nn(k.target).lose_stamina(k.kicharge // 4, 0)
+                        k.extract()
                         continue
                 elif nn(k.target).in_room != k.in_room:
                     ch = nn(k.user)
@@ -1976,27 +1910,27 @@ def huge_update(g: GameWorld) -> None:
                         k.in_room,
                         "@WThe large @mG@Me@wn@mo@Mc@wi@md@Me@W descends on the area! It slowly burns into the ground before exploding magnificantly!@n\r\n",
                     )
-                    skill = init_skill(g, ch, Skill.GENOCIDE)
+                    skill = ch.skill_for_attempt(Skill.GENOCIDE)
                     dmg = k.kicharge
                     dmg = dmg // 2
                     for vict in room_people(g, k.in_room):
                         if vict == ch:
                             continue
-                        if has_flag(vict, AffFlag.SPIRIT) and not char_is_npc(vict):
+                        if has_flag(vict, AffFlag.SPIRIT) and not vict.is_npc():
                             continue
                         if has_flag(vict, AffFlag.GROUP) and (vict.master == ch or ch.master == vict):
                             continue
-                        if char_get_level(vict) <= 8 and not char_is_npc(vict):
+                        if vict.total_level() <= 8 and not vict.is_npc():
                             continue
                         if has_flag(vict, MobFlag.NOKILL):
                             continue
                         dge = handle_dodge(g, vict)
                         if (
                             (
-                                (not char_is_npc(vict) and vict.race is Race.ICER and rand_number(g, 1, 30) >= 28)
+                                (not vict.is_npc() and vict.race is Race.ICER and rand_number(g, 1, 30) >= 28)
                                 or has_flag(vict, AffFlag.ZANZOKEN)
                             )
-                            and (getCurST(g, vict)) >= 1
+                            and (vict.current_stamina()) >= 1
                             and vict.position != POS_SLEEPING
                         ):
                             act(
@@ -2027,7 +1961,7 @@ def huge_update(g: GameWorld) -> None:
                                 act_target(act_to.notvict),
                             )
                             set_flag(vict, AffFlag.ZANZOKEN, False)
-                            pcost(g, vict, 0, getEffMaxPL(g, vict) // 200)
+                            vict.pay_points(0, vict.effective_maximum_power_level() // 200)
                             continue
                         if dge + rand_number(g, -10, 5) > skill:
                             act(
@@ -2058,7 +1992,7 @@ def huge_update(g: GameWorld) -> None:
                                 act_target(act_to.notvict),
                             )
                             hurt(g, 0, 0, ch, vict, None, 0, 1)
-                            improve_skill(g, vict, Skill.DODGE, 0)
+                            vict.improve_skill(Skill.DODGE, 0)
                             continue
                         act(g, "@R$N@r is caught by the explosion!@n", True, ch, None, vict, act_target(act_to.actor))
                         act(g, "@RYou are caught by the explosion!@n", True, ch, None, vict, act_target(act_to.vict))
@@ -2068,17 +2002,17 @@ def huge_update(g: GameWorld) -> None:
                     room_set_dmg(g, k.in_room, 100)
                     if (zone := find_zone_by_thing(g, ch.in_room)) is not None:
                         send_to_zone(g, "A MASSIVE explosion shakes the entire area!\r\n", zone)
-                    extract_obj(g, k)
+                    k.extract()
                     continue
                 continue
-            extract_obj(g, k)
+            k.extract()
             continue
         act(g, "$p@W descends slowly towards the ground!@n", True, None, k, None, act_target(act_to.room))
         k.distance = k.distance - 1
 
 
 def homing_update(g: GameWorld) -> None:
-    for k in each_obj(g):
+    for k in g.each_object():
         if k.kicharge <= 0:
             continue
         if (
@@ -2137,7 +2071,7 @@ def homing_update(g: GameWorld) -> None:
                         act_target(act_to.room),
                     )
                     dmg = k.kicharge
-                    extract_obj(g, k)
+                    k.extract()
                     hurt(g, 0, 0, ch, vict, None, dmg, 1)
                     continue
                 if rand_number(g, 1, 3) > 1:
@@ -2166,7 +2100,7 @@ def homing_update(g: GameWorld) -> None:
                             k.in_room,
                             str_format("{} has lost all its energy and disappears.\r\n", k.short_description),
                         )
-                        extract_obj(g, k)
+                        k.extract()
                     continue
                 act(
                     g,
@@ -2188,7 +2122,7 @@ def homing_update(g: GameWorld) -> None:
                 )
                 if room_get_dmg(g, vict.in_room) <= 95:
                     room_set_dmg(g, vict.in_room, room_get_dmg(g, vict.in_room) + (5))
-                extract_obj(g, k)
+                k.extract()
                 continue
                 continue
             elif obj_get_vnum(g, k) == obj_vnum(81) or obj_get_vnum(g, k) == obj_vnum(84):
@@ -2212,7 +2146,7 @@ def homing_update(g: GameWorld) -> None:
                         vict,
                         act_target(act_to.notvict),
                     )
-                    extract_obj(g, k)
+                    k.extract()
                     continue
                 act(
                     g,
@@ -2254,11 +2188,11 @@ def homing_update(g: GameWorld) -> None:
                             act_target(act_to.room),
                         )
                         dmg = k.kicharge
-                        extract_obj(g, k)
+                        k.extract()
                         hurt(g, 0, 0, ch, vict, None, dmg, 1)
                     elif obj_get_vnum(g, k) == obj_vnum(84):
                         dmg = k.kicharge
-                        if dmg > getEffMaxPL(g, vict) // 5 and (
+                        if dmg > vict.effective_maximum_power_level() // 5 and (
                             vict.race is not Race.MAJIN and vict.race is not Race.BIO
                         ):
                             act(
@@ -2293,14 +2227,16 @@ def homing_update(g: GameWorld) -> None:
                                 group_gain(g, ch, vict)
                             else:
                                 solo_gain(g, ch, vict)
-                            if not char_is_npc(ch) and (ch != vict) and has_flag(ch, PrefFlag.AUTOGOLD):
+                            if not ch.is_npc() and (ch != vict) and has_flag(ch, PrefFlag.AUTOGOLD):
                                 _do("do_get", g, ch, "all.zenni corpse")
-                            if not char_is_npc(ch) and (ch != vict) and has_flag(ch, PrefFlag.AUTOLOOT):
+                            if not ch.is_npc() and (ch != vict) and has_flag(ch, PrefFlag.AUTOLOOT):
                                 _do("do_get", g, ch, "all corpse")
-                        elif dmg > getEffMaxPL(g, vict) // 5 and (vict.race is Race.MAJIN or vict.race is Race.BIO):
+                        elif dmg > vict.effective_maximum_power_level() // 5 and (
+                            vict.race is Race.MAJIN or vict.race is Race.BIO
+                        ):
                             if (
-                                char_get_skill(vict, Skill.REGENERATE) > rand_number(g, 1, 101)
-                                and (getCurKI(g, vict)) >= getMaxKI(g, vict) // 40
+                                vict.skill(Skill.REGENERATE) > rand_number(g, 1, 101)
+                                and (vict.current_ki()) >= vict.maximum_ki() // 40
                             ):
                                 act(
                                     g,
@@ -2329,12 +2265,14 @@ def homing_update(g: GameWorld) -> None:
                                     vict,
                                     act_target(act_to.notvict),
                                 )
-                                decCurKI(g, vict, getMaxKI(g, vict) // 40, 0)
+                                vict.lose_ki(vict.maximum_ki() // 40, 0)
                                 hurt(g, 0, 0, ch, vict, None, dmg, 1)
-                            elif dmg > getEffMaxPL(g, vict) // 5 and (vict.race is Race.MAJIN or vict.race is Race.BIO):
+                            elif dmg > vict.effective_maximum_power_level() // 5 and (
+                                vict.race is Race.MAJIN or vict.race is Race.BIO
+                            ):
                                 if (
-                                    char_get_skill(vict, Skill.REGENERATE) > rand_number(g, 1, 101)
-                                    and (getCurKI(g, vict)) >= getMaxKI(g, vict) // 40
+                                    vict.skill(Skill.REGENERATE) > rand_number(g, 1, 101)
+                                    and (vict.current_ki()) >= vict.maximum_ki() // 40
                                 ):
                                     act(
                                         g,
@@ -2363,7 +2301,7 @@ def homing_update(g: GameWorld) -> None:
                                         vict,
                                         act_target(act_to.notvict),
                                     )
-                                    decCurKI(g, vict, getMaxKI(g, vict) // 40, 0)
+                                    vict.lose_ki(vict.maximum_ki() // 40, 0)
                                     hurt(g, 0, 0, ch, vict, None, dmg, 1)
                                 else:
                                     act(
@@ -2398,9 +2336,9 @@ def homing_update(g: GameWorld) -> None:
                                         group_gain(g, ch, vict)
                                     else:
                                         solo_gain(g, ch, vict)
-                                    if not char_is_npc(ch) and (ch != vict) and has_flag(ch, PrefFlag.AUTOGOLD):
+                                    if not ch.is_npc() and (ch != vict) and has_flag(ch, PrefFlag.AUTOGOLD):
                                         _do("do_get", g, ch, "all.zenni corpse")
-                                    if not char_is_npc(ch) and (ch != vict) and has_flag(ch, PrefFlag.AUTOLOOT):
+                                    if not ch.is_npc() and (ch != vict) and has_flag(ch, PrefFlag.AUTOLOOT):
                                         _do("do_get", g, ch, "all corpse")
                         else:
                             act(
@@ -2422,7 +2360,7 @@ def homing_update(g: GameWorld) -> None:
                                 act_target(act_to.room),
                             )
                             hurt(g, 0, 0, ch, vict, None, dmg, 1)
-                        extract_obj(g, k)
+                        k.extract()
                     continue
                 if rand_number(g, 1, 3) > 1:
                     act(
@@ -2450,7 +2388,7 @@ def homing_update(g: GameWorld) -> None:
                             k.in_room,
                             str_format("{} has lost all its energy and disappears.\r\n", k.short_description),
                         )
-                        extract_obj(g, k)
+                        k.extract()
                     continue
                 act(
                     g,
@@ -2472,19 +2410,19 @@ def homing_update(g: GameWorld) -> None:
                 )
                 if room_get_dmg(g, vict.in_room) <= 95:
                     room_set_dmg(g, vict.in_room, room_get_dmg(g, vict.in_room) + (5))
-                extract_obj(g, k)
+                k.extract()
                 continue
 
 
 def _style_bonus(ch: Character) -> int:
     """A player's defense bonus from their fighting style."""
-    style = char_get_skills_base(ch, Skill.FIGHTING_ARTS)
+    style = ch.skill_base(Skill.FIGHTING_ARTS)
     return next((b for least, b in ((100, 5), (80, 4), (60, 3), (40, 2), (20, 1)) if style >= least), 0)
 
 
 def _smart_mob_roll(g: GameWorld, ch: Character, tiers: tuple[tuple[int, int, int], ...]) -> int:
     """A humanoid mob's defense roll, by its level: (at least, low, high), else 15 up to its level."""
-    level = char_get_level(ch)
+    level = ch.total_level()
     for least, lo, hi in tiers:
         if level >= least:
             return rand_number(g, lo, hi)
@@ -2498,15 +2436,15 @@ def _handle_block(g: GameWorld, ch: Character) -> int:
     if axion_dice(g, 0) <= 4:  # Critical failure
         return 1
 
-    if not char_is_npc(ch):  # Players
-        if not char_get_skill(ch, Skill.BLOCK):
+    if not ch.is_npc():  # Players
+        if not ch.skill(Skill.BLOCK):
             return 0
-        num = char_get_skill(ch, Skill.BLOCK)
+        num = ch.skill(Skill.BLOCK)
         if ch.race is Race.MUTANT and (ch.genome[(0)] == 3 or ch.genome[(1)] == 3):
             num += 10
         return num + _style_bonus(ch)
-    if not char_is_humanoid(ch):  # Animal/monster types
-        top = char_get_level(ch) // 4
+    if not ch.is_humanoid():  # Animal/monster types
+        top = ch.total_level() // 4
         if top < 5:
             top = 6
         return rand_number(g, 5, top)
@@ -2518,14 +2456,14 @@ def handle_dodge(g: GameWorld, ch: Character) -> int:
     if axion_dice(g, 0) <= 4:  # Critical failure
         return 1
 
-    if not char_is_npc(ch):  # Players
-        if not char_get_skill(ch, Skill.DODGE):
+    if not ch.is_npc():  # Players
+        if not ch.skill(Skill.DODGE):
             return 0
-        num = char_get_skill(ch, Skill.DODGE)
+        num = ch.skill(Skill.DODGE)
         if ch.race is Race.MUTANT and (ch.genome[(0)] == 3 or ch.genome[(1)] == 3):
             num += 10
         num += _style_bonus(ch)
-        survival = char_get_skills_base(ch, Skill.SURVIVAL)
+        survival = ch.skill_base(Skill.SURVIVAL)
         if survival >= 100:
             num += 3
         elif survival >= 75:
@@ -2533,7 +2471,7 @@ def handle_dodge(g: GameWorld, ch: Character) -> int:
         elif survival >= 50:
             num += 1
         # (quirk: only the top tier reads roll, the rest read survival)
-        if char_get_skills_base(ch, Skill.ROLL) >= 100:
+        if ch.skill_base(Skill.ROLL) >= 100:
             num += 5
         elif survival >= 80:
             num += 4
@@ -2546,8 +2484,8 @@ def handle_dodge(g: GameWorld, ch: Character) -> int:
         if group_bonus(g, ch, 2) == 8:
             num = int(num + num * 0.05)
         return num
-    if not char_is_humanoid(ch):  # Animal/monster types
-        top = (char_get_level(ch) + 1) // 8
+    if not ch.is_humanoid():  # Animal/monster types
+        top = (ch.total_level() + 1) // 8
         if top < 5:
             top = 6
         return rand_number(g, 5, top)
@@ -2576,12 +2514,12 @@ def handle_defense(g: GameWorld, vict: Character) -> tuple[int, int, int]:
     blk = _handle_block(g, vict)
     dge = handle_dodge(g, vict)
 
-    if not char_is_npc(vict):
+    if not vict.is_npc():
         if vict.bonuses[BONUS_WALL]:
-            blk = int(blk + char_get_skill(vict, Skill.BLOCK) * 0.20)
+            blk = int(blk + vict.skill(Skill.BLOCK) * 0.20)
 
         if vict.bonuses[BONUS_PUSHOVER]:
-            blk = int(blk - char_get_skill(vict, Skill.BLOCK) * 0.20)
+            blk = int(blk - vict.skill(Skill.BLOCK) * 0.20)
 
         if vict.worn[WEAR_WIELD1] is None and vict.worn[WEAR_WIELD2] is None:
             blk += 4
@@ -2590,10 +2528,10 @@ def handle_defense(g: GameWorld, vict: Character) -> tuple[int, int, int]:
             blk = 110
 
         if vict.bonuses[BONUS_EVASIVE]:
-            dge = int(dge + char_get_skill(vict, Skill.DODGE) * 0.15)
+            dge = int(dge + vict.skill(Skill.DODGE) * 0.15)
 
         if vict.bonuses[BONUS_PUNCHINGBAG]:
-            dge = int(dge - char_get_skill(vict, Skill.DODGE) * 0.15)
+            dge = int(dge - vict.skill(Skill.DODGE) * 0.15)
 
         if dge > 110:
             dge = 110
@@ -2625,7 +2563,7 @@ def parry_ki(
     for tch in room_people(g, ch.in_room):
         if tch is ch or tch is vict:
             continue
-        if not can_kill(g, ch, tch, None, 1):
+        if not ch.can_kill(tch, None, 1):
             continue
 
         if rand_number(g, 1, 101) >= 90 and not foundv:
@@ -2877,11 +2815,11 @@ def dodge_ki(g: GameWorld, ch: Character, vict: Character, type_: int, type2: in
         if skill2 is Skill.KIENZAN:
             chance = rand_number(g, 25, 50)
             prob = axion_dice(g, 0)
-            if char_get_skill(ch, Skill.KIENZAN) >= 100:
+            if ch.skill(Skill.KIENZAN) >= 100:
                 chance = int(chance + chance * 0.8)
-            elif char_get_skill(ch, Skill.KIENZAN) >= 60:
+            elif ch.skill(Skill.KIENZAN) >= 60:
                 chance = int(chance + chance * 0.5)
-            elif char_get_skill(ch, Skill.KIENZAN) >= 40:
+            elif ch.skill(Skill.KIENZAN) >= 40:
                 chance = int(chance + chance * 0.25)
             if chance < prob:
                 return
@@ -2913,10 +2851,10 @@ def dodge_ki(g: GameWorld, ch: Character, vict: Character, type_: int, type2: in
 
 def _damtype_unarmed_infuse(ch: Character, dam: int) -> int:
     if has_flag(ch, AffFlag.INFUSE):
-        half = char_get_skill(ch, Skill.INFUSE) // 2
+        half = ch.skill(Skill.INFUSE) // 2
         dam += dam // 100 * half
         if ch.sensei is Sensei.JINTO:
-            style = char_get_skills_base(ch, Skill.FIGHTING_ARTS)
+            style = ch.skill_base(Skill.FIGHTING_ARTS)
             if style >= 100:
                 dam = int(dam + ((dam * 0.01) * half) * 0.5)
             elif style >= 60:
@@ -2930,7 +2868,7 @@ def _damtype_unarmed_hasshuken(ch: Character, dam: int) -> int:
     if has_flag(ch, AffFlag.HASS):
         dam *= 2
         if ch.sensei is Sensei.KRANE:
-            skill = char_get_skill(ch, Skill.HASSHUKEN)
+            skill = ch.skill(Skill.HASSHUKEN)
             if skill >= 100:
                 dam = int(dam + dam * 0.3)
             elif skill >= 60:
@@ -2966,7 +2904,7 @@ def _damtype_unarmed(ch: Character, skill: int, dam: int) -> int:
         dam = int(dam + dam * 0.2)
 
     # Sixteen's Iron Hand Bonus.
-    if ch.sensei is Sensei.ANDSIX and char_get_skills_base(ch, Skill.FIGHTING_ARTS) >= 75:
+    if ch.sensei is Sensei.ANDSIX and ch.skill_base(Skill.FIGHTING_ARTS) >= 75:
         dam = int(dam + dam * 0.1)
 
     # Brawler bonus
@@ -2976,12 +2914,12 @@ def _damtype_unarmed(ch: Character, skill: int, dam: int) -> int:
     if skill == 0:  # Punch.
         dam = _damtype_unarmed_hasshuken_or_infuse(ch, dam)
         # Kame Arts bonus.
-        if ch.sensei is Sensei.ROSHI and char_get_skills_base(ch, Skill.FIGHTING_ARTS) >= 75:
+        if ch.sensei is Sensei.ROSHI and ch.skill_base(Skill.FIGHTING_ARTS) >= 75:
             dam = int(dam + dam * 0.2)
     elif skill == 1:  # Kick
         dam = _damtype_unarmed_infuse(ch, dam)
         # Crane Arts
-        if ch.sensei is Sensei.KRANE and char_get_skills_base(ch, Skill.FIGHTING_ARTS) >= 75:
+        if ch.sensei is Sensei.KRANE and ch.skill_base(Skill.FIGHTING_ARTS) >= 75:
             dam = int(dam + dam * 0.2)
     elif skill in (2, 5):  # Elbow, Uppercut
         dam = _damtype_unarmed_hasshuken_or_infuse(ch, dam)
@@ -3061,9 +2999,9 @@ def _damtype_player_ki(
             dam = int(dam + dam * 0.2)
         if ch.preference == PREFERENCE_KI:
             dam = int(dam - dam * 0.20)
-        if ch.preference == PREFERENCE_WEAPON and ch.charge >= getMaxKI(g, ch) * 0.05:
-            dam = int(dam + getMaxKI(g, ch) * 0.05)
-            ch.charge = int(ch.charge - getMaxKI(g, ch) * 0.05)
+        if ch.preference == PREFERENCE_WEAPON and ch.charge >= ch.maximum_ki() * 0.05:
+            dam = int(dam + ch.maximum_ki() * 0.05)
+            ch.charge = int(ch.charge - ch.maximum_ki() * 0.05)
         elif ch.preference == PREFERENCE_WEAPON and ch.charge > 0:
             dam += ch.charge
             ch.charge = 0
@@ -3099,10 +3037,10 @@ def _damtype_player_ki(
             dam = int(dam + dam * 0.2)
         dam = _damtype_human_grandmaster(ch, skill, dam)
     elif type_ in (25, 26, 27, 28, 30, 31, 54):
-        if type_ == 26 and not char_is_npc(ch) and percent > 0.15:  # Tribeam
+        if type_ == 26 and not ch.is_npc() and percent > 0.15:  # Tribeam
             hitperc = (percent - 0.15) * 5
-            amount = int(getEffMaxPL(g, ch) * hitperc)
-            decCurHealth(g, ch, amount, 1)
+            amount = int(ch.effective_maximum_power_level() * hitperc)
+            ch.lose_health(amount, 1)
         if type_ == 27:  # Special Beam Cannon
             dam += dam // 100 * ch.aff_abils.intel
         dam = _damtype_focus(ch, dam, focus, 200)
@@ -3126,7 +3064,7 @@ def _damtype_player_ki(
         dam = _damtype_focus(ch, dam, focus, 200)
     elif type_ == 49:  # Hell Spiral
         dam = _damtype_focus(ch, dam, focus, 200)
-        if not char_is_npc(ch):
+        if not ch.is_npc():
             if has_flag(ch, PlayerFlag.TRANS6):
                 dam += dam
             else:
@@ -3146,9 +3084,9 @@ def damtype(g: GameWorld, ch: Character, type_: int, skill: int, percent: float)
     focus = 0
 
     # Player damages based on attack
-    if not char_is_npc(ch):
-        if char_get_skill(ch, Skill.FOCUS):
-            focus = char_get_skill(ch, Skill.FOCUS)
+    if not ch.is_npc():
+        if ch.skill(Skill.FOCUS):
+            focus = ch.skill(Skill.FOCUS)
         if type_ != -2:
             ch.lastattack = type_
         else:
@@ -3158,8 +3096,8 @@ def damtype(g: GameWorld, ch: Character, type_: int, skill: int, percent: float)
         h2h = _H2H_RANGES.get(type_)
         if h2h is not None:
             base, low_div, high_div = h2h
-            cou1 = base + skill // 4 * (getCurPL(g, ch) // low_div + ch.aff_abils.str)
-            cou2 = base + skill // 4 * (getCurPL(g, ch) // high_div + ch.aff_abils.str)
+            cou1 = base + skill // 4 * (ch.current_power_level() // low_div + ch.aff_abils.str)
+            cou2 = base + skill // 4 * (ch.current_power_level() // high_div + ch.aff_abils.str)
 
         ki = False
         # Set initial damage value.
@@ -3168,39 +3106,39 @@ def damtype(g: GameWorld, ch: Character, type_: int, skill: int, percent: float)
             dam = int(dam + ch.aff_abils.str * (dam * 0.005))
         elif type_ in (51, 52, 56):
             dam = large_rand(g, cou1, cou2)
-            dam += char_get_level(ch) * 100
+            dam += ch.total_level() * 100
             dam = int(dam + ch.aff_abils.str * (dam * 0.005))
         else:  # all ki abilities.
-            dam = int(getMaxKI(g, ch) * percent)
+            dam = int(ch.maximum_ki() * percent)
             ki = True
 
         # ki type move pre-processing
         per_level = _KI_PER_LEVEL.get(type_)
         if per_level is not None:
-            dam += char_get_level(ch) * per_level
+            dam += ch.total_level() * per_level
 
         if ki:
             dam = int(dam * 1.25)
 
         dam = _damtype_player_ki(g, ch, type_, skill, percent, dam, focus)
     else:
-        dam = int((getCurPL(g, ch) * 0.05) + (getEffMaxPL(g, ch) * 0.025))
+        dam = int((ch.current_power_level() * 0.05) + (ch.effective_maximum_power_level() * 0.025))
         dam = int(dam + (dam * 0.005) * ch.aff_abils.str)
-        if char_get_level(ch) >= 120:
+        if ch.total_level() >= 120:
             dam = int(dam * 0.25)
-        elif char_get_level(ch) >= 110:
+        elif ch.total_level() >= 110:
             dam = int(dam * 0.45)
-        elif char_get_level(ch) >= 100:
+        elif ch.total_level() >= 100:
             dam = int(dam * 0.75)
 
-    if char_is_npc(ch):
+    if ch.is_npc():
         if type_ in _PHYSICAL_TYPES:
             dam = int(dam + ch.aff_abils.str * (dam * 0.005))
         else:
             dam = int(dam + ch.aff_abils.intel * (dam * 0.005))
 
-        mob_hit = getCurPL(g, ch)
-        max_hit = getEffMaxPL(g, ch)
+        mob_hit = ch.current_power_level()
+        max_hit = ch.effective_maximum_power_level()
         mobperc = mob_hit * 100 // max_hit
         if 90 <= mobperc < 98:
             dam = int(dam * 0.95)
@@ -3235,7 +3173,7 @@ def damtype(g: GameWorld, ch: Character, type_: int, skill: int, percent: float)
             act_target(act_to.room),
         )
         if rand_number(g, 1, 10) >= 7:
-            send_to_char(g, ch, "You feel less angry.\r\n")
+            ch.send("You feel less angry.\r\n")
             set_flag(ch, PlayerFlag.FURY, False)
     elif has_flag(ch, PlayerFlag.FURY):
         dam *= 2
@@ -3253,9 +3191,9 @@ def damtype(g: GameWorld, ch: Character, type_: int, skill: int, percent: float)
     # End of Fury Mode for halfbreeds
 
     if type_ in _PUNCHES:
-        if not char_is_npc(ch):
+        if not ch.is_npc():
             dam = int(dam - dam * 0.08)
-        if not char_is_npc(ch) and dam > getEffMaxPL(g, ch) * 0.1:
+        if not ch.is_npc() and dam > ch.effective_maximum_power_level() * 0.1:
             dam = int(dam * 0.6)
     else:
         dam = int(dam + (dam * 0.005) * ch.aff_abils.intel)
@@ -3302,10 +3240,10 @@ def hurt(
                 "@wThere is a bright flash of @Yyellow@w light in the wake of the attack!@n\r\n",
             )
     if has_flag(ch, AffFlag.INFUSE) and not has_flag(ch, AffFlag.HASS) and type_ <= 0:
-        infuse_cost = getPercentOfMaxKI(g, ch, 0.005)
+        infuse_cost = ch.percent_of_maximum_ki(0.005)
         if dmg > 0:
-            if getCurKI(g, ch) - infuse_cost:
-                decCurKI(g, ch, infuse_cost, 0)
+            if ch.current_ki() - infuse_cost:
+                ch.lose_ki(infuse_cost, 0)
                 send_to_room(g, ch.in_room, "@CA swirl of ki explodes from the attack!@n\r\n")
             else:
                 act(
@@ -3330,16 +3268,16 @@ def hurt(
     if vict:
         if vict.in_room == room_vnum(17875):
             return
-        reveal_hiding(g, vict, 0)
+        vict.reveal_hiding(0)
         if has_flag(vict, AffFlag.PARALYZE):
-            send_to_char(g, ch, "They are a statue and can't be harmed\r\n")
+            ch.send("They are a statue and can't be harmed\r\n")
             return
         if ch.kaioken > 0:
             dmg += dmg // 100 * (ch.kaioken * 2)
         if vict.race is Race.MUTANT and (vict.genome[(0)] == 8 or vict.genome[(1)] == 8) and type_ == 0:
             drain = int(dmg * 0.1)
             dmg -= drain
-            decCurST(g, ch, drain, 1)
+            ch.lose_stamina(drain, 1)
             act(g, "@Y$N's rubbery body makes hitting it tiring!@n", True, ch, None, vict, act_target(act_to.actor))
             act(
                 g,
@@ -3350,10 +3288,10 @@ def hurt(
                 vict,
                 act_target(act_to.vict),
             )
-        if not char_is_npc(ch):
+        if not ch.is_npc():
             if has_flag(ch, PlayerFlag.OOZARU):
                 dmg = int(dmg + dmg * 0.30)
-        if not char_is_npc(vict):
+        if not vict.is_npc():
             if has_flag(vict, PlayerFlag.OOZARU):
                 dmg = int(dmg - dmg * 0.30)
         if type_ > -1:
@@ -3362,47 +3300,47 @@ def hurt(
                     if beforered <= 1:
                         ch.combo = -1
                         ch.combhits = 0
-                        send_to_char(g, ch, "@RYou have cut your combo short because you missed your last hit!@n\r\n")
+                        ch.send("@RYou have cut your combo short because you missed your last hit!@n\r\n")
                     elif ch.combhits < _physical_mastery(ch):
                         dmg += _combo_damage(ch, dmg, 0)
                         if (ch.combhits == 10 or ch.combhits == 20 or ch.combhits == 30) and (
-                            level_exp(ch, char_get_level(ch) + 1) - ch.exp > 0 or char_get_level(ch) == 100
+                            level_exp(ch, ch.total_level() + 1) - ch.exp > 0 or ch.total_level() == 100
                         ):
-                            gain = char_get_level(ch) * 1000
-                            if char_get_skill(ch, Skill.FIGHTING_ARTS) >= 100:
+                            gain = ch.total_level() * 1000
+                            if ch.skill(Skill.FIGHTING_ARTS) >= 100:
                                 gain += gain * 2
-                            elif char_get_skill(ch, Skill.FIGHTING_ARTS) >= 80:
+                            elif ch.skill(Skill.FIGHTING_ARTS) >= 80:
                                 gain = int(gain + gain * 0.4)
-                            elif char_get_skill(ch, Skill.FIGHTING_ARTS) >= 60:
+                            elif ch.skill(Skill.FIGHTING_ARTS) >= 60:
                                 gain = int(gain + gain * 0.3)
-                            elif char_get_skill(ch, Skill.FIGHTING_ARTS) >= 40:
+                            elif ch.skill(Skill.FIGHTING_ARTS) >= 40:
                                 gain = int(gain + gain * 0.2)
-                            elif char_get_skill(ch, Skill.FIGHTING_ARTS) >= 20:
+                            elif ch.skill(Skill.FIGHTING_ARTS) >= 20:
                                 gain = int(gain + gain * 0.1)
                             gain_exp(g, ch, gain)
-                            send_to_char(g, ch, "@D[@mExp@W: @G{}@D]@n\r\n", add_commas(gain))
+                            ch.send("@D[@mExp@W: @G{}@D]@n\r\n", add_commas(gain))
                     else:
                         dmg += _combo_damage(ch, dmg, 1)
                         if (ch.combhits == 10 or ch.combhits == 20 or ch.combhits == 30) and (
-                            level_exp(ch, char_get_level(ch) + 1) - ch.exp > 0 or char_get_level(ch) == 100
+                            level_exp(ch, ch.total_level() + 1) - ch.exp > 0 or ch.total_level() == 100
                         ):
-                            gain = char_get_level(ch) * 1000
-                            if char_get_skill(ch, Skill.FIGHTING_ARTS) >= 100:
+                            gain = ch.total_level() * 1000
+                            if ch.skill(Skill.FIGHTING_ARTS) >= 100:
                                 gain += gain * 2
-                            elif char_get_skill(ch, Skill.FIGHTING_ARTS) >= 80:
+                            elif ch.skill(Skill.FIGHTING_ARTS) >= 80:
                                 gain = int(gain + gain * 0.4)
-                            elif char_get_skill(ch, Skill.FIGHTING_ARTS) >= 60:
+                            elif ch.skill(Skill.FIGHTING_ARTS) >= 60:
                                 gain = int(gain + gain * 0.3)
-                            elif char_get_skill(ch, Skill.FIGHTING_ARTS) >= 40:
+                            elif ch.skill(Skill.FIGHTING_ARTS) >= 40:
                                 gain = int(gain + gain * 0.2)
-                            elif char_get_skill(ch, Skill.FIGHTING_ARTS) >= 20:
+                            elif ch.skill(Skill.FIGHTING_ARTS) >= 20:
                                 gain = int(gain + gain * 0.1)
                             gain_exp(g, ch, gain)
-                            send_to_char(g, ch, "@D[@mExp@W: @G{}@D]@n\r\n", add_commas(gain))
+                            ch.send("@D[@mExp@W: @G{}@D]@n\r\n", add_commas(gain))
                         ch.combo = -1
                         ch.combhits = 0
             elif ch.combhits > 0 and ch.lastattack < 1000:
-                send_to_char(g, ch, "@RYou have cut your combo short because you used the wrong attack!@n\r\n")
+                ch.send("@RYou have cut your combo short because you used the wrong attack!@n\r\n")
                 ch.combo = -1
                 ch.combhits = 0
         if ch.lastattack >= 1000:
@@ -3410,7 +3348,7 @@ def hurt(
         if vict.preference == PREFERENCE_KI and vict.charge > 0:
             dmg = int(dmg - dmg * 0.08)
         if has_flag(vict, AffFlag.SANCTUARY):
-            if char_get_skill(vict, Skill.AQUA_BARRIER):
+            if vict.skill(Skill.AQUA_BARRIER):
                 if not room_sunken(g, ch.in_room):
                     dmg = int(dmg * 0.85)
                 else:
@@ -3429,7 +3367,7 @@ def hurt(
                 act(g, "@CYour barrier bursts!@n", True, ch, None, vict, act_target(act_to.vict))
                 act(g, "@c$N's@C barrier bursts!@n", True, ch, None, vict, act_target(act_to.notvict))
                 set_flag(vict, AffFlag.SANCTUARY, False)
-        if has_flag(vict, AffFlag.FIRESHIELD) and rand_number(g, 1, 200) < char_get_skill(vict, Skill.FIRESHIELD):
+        if has_flag(vict, AffFlag.FIRESHIELD) and rand_number(g, 1, 200) < vict.skill(Skill.FIRESHIELD):
             act(g, "@c$N's@C fireshield repels the damage!@n", True, ch, None, vict, act_target(act_to.actor))
             act(g, "@CYour fireshield repels the damage!@n", True, ch, None, vict, act_target(act_to.vict))
             act(g, "@c$N's@C fireshield repels the damage!@n", True, ch, None, vict, act_target(act_to.notvict))
@@ -3441,7 +3379,7 @@ def hurt(
             dmg = 0
         conlimit = 2000000000
         if type_ == 0:
-            vpl = getEffMaxPL(g, vict)
+            vpl = vict.effective_maximum_power_level()
             vcon = vict.aff_abils.con
             if vpl < conlimit:
                 index += vpl // 1500 * (vcon // 2)
@@ -3463,29 +3401,29 @@ def hurt(
                 index += vpl // 22000 * (vcon // 2)
             elif vpl > conlimit * 30:
                 index += vpl // 25000 * (vcon // 2)
-        if (char_is_npc(vict) and char_get_level(vict) > 0) or (char_is_npc(vict) and char_get_level(vict) < 40):
+        if (vict.is_npc() and vict.total_level() > 0) or (vict.is_npc() and vict.total_level() < 40):
             index = index // 3
         index += _armor_calc(vict, dmg, type_)
         if has_flag(vict, AffFlag.STONESKIN):
-            if char_get_level(vict) < 20:
-                index += char_get_level(vict) * 250
-            elif char_get_level(vict) < 30:
-                index += char_get_level(vict) * 500
-            elif char_get_level(vict) < 50:
-                index += char_get_level(vict) * 1000
-            elif char_get_level(vict) < 60:
-                index += char_get_level(vict) * 2000
-            elif char_get_level(vict) < 70:
-                index += char_get_level(vict) * 5000
-            elif char_get_level(vict) < 90:
-                index += char_get_level(vict) * 10000
-            elif char_get_level(vict) <= 100:
-                index += char_get_level(vict) * 25000
+            if vict.total_level() < 20:
+                index += vict.total_level() * 250
+            elif vict.total_level() < 30:
+                index += vict.total_level() * 500
+            elif vict.total_level() < 50:
+                index += vict.total_level() * 1000
+            elif vict.total_level() < 60:
+                index += vict.total_level() * 2000
+            elif vict.total_level() < 70:
+                index += vict.total_level() * 5000
+            elif vict.total_level() < 90:
+                index += vict.total_level() * 10000
+            elif vict.total_level() <= 100:
+                index += vict.total_level() * 25000
         if has_flag(vict, AffFlag.SHELL):
             dmg = int(dmg * 0.75)
-        if is_affected(vict, AffFlag.WITHER):
+        if vict.has_affect_setting(AffFlag.WITHER):
             dmg = int(dmg + (dmg * 0.01) * 20)
-        if not char_is_npc(vict) and char_get_conditions(g, vict, DRUNK) > 4:
+        if not vict.is_npc() and char_get_conditions(g, vict, DRUNK) > 4:
             dmg = int(dmg - (dmg * 0.001) * char_get_conditions(g, vict, DRUNK))
         if has_flag(vict, AffFlag.EARMOR):
             dmg = int(dmg - dmg * 0.1)
@@ -3494,7 +3432,7 @@ def hurt(
             dmg = int(dmg - (dmg * 0.0005) * vict.aff_abils.wis)
         if vict.bonuses[BONUS_LEECH]:
             if type_ > 0:
-                dmg = int(dmg - dmg * (char_get_level(vict) // 5 * 0.02))
+                dmg = int(dmg - dmg * (vict.total_level() // 5 * 0.02))
         if vict.bonuses[BONUS_FIREPROOF]:
             if type_ > 0:
                 dmg = int(dmg - dmg * 0.1)
@@ -3522,8 +3460,8 @@ def hurt(
             dmg = int(dmg + dmg * 0.15)
         if ch.grappling == vict and ch.grap == 3:
             dmg += dmg // 100 * 20
-        if not char_is_npc(vict) and char_get_skill(vict, Skill.NANITE_ARMOR):
-            nanite = char_get_skill(vict, Skill.NANITE_ARMOR)
+        if not vict.is_npc() and vict.skill(Skill.NANITE_ARMOR):
+            nanite = vict.skill(Skill.NANITE_ARMOR)
             perc = rand_number(g, 1, 220)
             if has_flag(vict, PlayerFlag.SENSEM):
                 perc = rand_number(g, 1, 176)
@@ -3671,10 +3609,10 @@ def hurt(
         if (
             not has_flag(vict, AffFlag.KNOCKED)
             and (vict.position == POS_SITTING or vict.position == POS_RESTING)
-            and char_get_skill(vict, Skill.ROLL) > axion_dice(g, 0)
+            and vict.skill(Skill.ROLL) > axion_dice(g, 0)
         ):
-            rollcost = getMaxHealth(g, vict) // 300 * (ch.aff_abils.str // 2)
-            if (getCurST(g, vict)) >= rollcost:
+            rollcost = vict.maximum_health() // 300 * (ch.aff_abils.str // 2)
+            if (vict.current_stamina()) >= rollcost:
                 act(
                     g,
                     "@GYou roll to your feet in an agile fashion!@n",
@@ -3686,37 +3624,37 @@ def hurt(
                 )
                 act(g, "@G$n rolls to $s feet in an agile fashion!@n", True, vict, None, None, act_target(act_to.room))
                 _do("do_stand", g, vict, "")
-                decCurST(g, vict, rollcost, 0)
-        if char_is_npc(vict):
+                vict.lose_stamina(rollcost, 0)
+        if vict.is_npc():
             hitprcnt_mtrigger(g, vict)
         if (
-            char_is_humanoid(vict)
-            and not char_is_npc(ch)
-            and char_is_npc(vict)
-            and (not is_sparring(ch) or not is_sparring(vict))
+            vict.is_humanoid()
+            and not ch.is_npc()
+            and vict.is_npc()
+            and (not ch.is_sparring() or not vict.is_sparring())
         ):
             remember(g, vict, ch)
-        if char_is_npc(vict) and getCurPL(g, vict) > getEffMaxPL(g, vict) // 4:
+        if vict.is_npc() and vict.current_power_level() > vict.effective_maximum_power_level() // 4:
             vict.lasthit = ch.idnum
         if has_flag(vict, AffFlag.SLEEP) and rand_number(g, 1, 2) == 2:
-            affect_from_char(g, vict, Spell.SLEEP)
+            vict.remove_affects_of(Spell.SLEEP)
             act(g, "@c$N@W seems to be more aware now.@n", True, ch, None, vict, act_target(act_to.actor))
             act(g, "@WYou are no longer so sleepy.@n", True, ch, None, vict, act_target(act_to.vict))
             act(g, "@c$N@W seems to be more aware now.@n", True, ch, None, vict, act_target(act_to.notvict))
         if has_flag(vict, AffFlag.KNOCKED) and rand_number(g, 1, 12) >= 11:
-            cureStatusKnockedOut(g, vict, True)
-            if char_is_npc(vict) and rand_number(g, 1, 20) >= 12:
+            vict.cure_knockout(True)
+            if vict.is_npc() and rand_number(g, 1, 20) >= 12:
                 act(g, "@W$n@W stands up.@n", False, vict, None, None, act_target(act_to.room))
                 vict.position = POS_STANDING
-        if char_is_npc(ch):
-            if char_get_level(ch) > 10:
+        if ch.is_npc():
+            if ch.total_level() > 10:
                 if dmg - index > 0:
                     dmg -= index
                 elif dmg - index <= 0 and dmg >= 1:
                     dmg = 1
-            elif char_get_level(ch) <= 10:
+            elif ch.total_level() <= 10:
                 dmg = int(dmg * 0.8)
-        if not char_is_npc(ch):
+        if not ch.is_npc():
             if dmg >= 1:
                 if (dmg + (dmg * 0.5)) - index <= 0:
                     dmg = 1
@@ -3738,21 +3676,25 @@ def hurt(
             dmg = 0
         if dmg >= 50 and chance > 0:
             _hurt_limb(g, ch, vict, chance, limb, dmg)
-        if (char_is_npc(vict) and dmg > getMaxHealth(g, vict) * 0.7 and ch.bonuses[BONUS_SADISTIC] > 0) or (
-            char_is_npc(vict) and dmg > getCurHealth(g, vict) and isFullHealth(vict) and ch.bonuses[BONUS_SADISTIC] > 0
+        if (vict.is_npc() and dmg > vict.maximum_health() * 0.7 and ch.bonuses[BONUS_SADISTIC] > 0) or (
+            vict.is_npc() and dmg > vict.current_health() and vict.is_full_health() and ch.bonuses[BONUS_SADISTIC] > 0
         ):
             vict.exp = vict.exp // 2
-        if char_get_carrying(g, vict) and dmg > ((getEffMaxPL(g, vict)) * 0.01) and rand_number(g, 1, 10) >= 8:
+        if (
+            vict.carried_character()
+            and dmg > ((vict.effective_maximum_power_level()) * 0.01)
+            and rand_number(g, 1, 10) >= 8
+        ):
             carry_drop(g, vict, 2)
         if (
             vict.position == POS_SITTING
-            and char_is_npc(vict)
-            and getCurHealth(g, vict) >= (getEffMaxPL(g, vict)) * 0.98
+            and vict.is_npc()
+            and vict.current_health() >= (vict.effective_maximum_power_level()) * 0.98
         ):
             _do("do_stand", g, vict, "")
         suppresso = False
-        if is_sparring(ch) and is_sparring(vict) and (char_get_suppressed(vict) + getCurHealth(g, vict)) - dmg <= 0:
-            if not char_is_npc(vict):
+        if ch.is_sparring() and vict.is_sparring() and (vict.suppressed() + vict.current_health()) - dmg <= 0:
+            if not vict.is_npc():
                 act(
                     g,
                     "@c$N@w falls down unconscious, and you stop sparring with $M.@n",
@@ -3780,16 +3722,16 @@ def hurt(
                     vict,
                     act_target(act_to.notvict),
                 )
-                setCurHealth(vict, 1)
-                if char_get_suppressed(vict) > 0:
-                    char_set_suppressed(vict, 0)
+                vict.set_current_health(1)
+                if vict.suppressed() > 0:
+                    vict.set_suppressed(0)
                     vict.suppression = 0
                 if vict.fighting:
                     stop_fighting(g, vict)
                 if ch.fighting:
                     stop_fighting(g, ch)
                 vict.position = POS_SLEEPING
-                if not char_is_npc(ch):
+                if not ch.is_npc():
                     set_flag(vict, AffFlag.KNOCKED, True)
             else:
                 act(
@@ -3827,10 +3769,10 @@ def hurt(
                         vict,
                         act_target(act_to.actor),
                     )
-                setCurHealth(vict, 0)
-                extract_char(g, vict)
+                vict.set_current_health(0)
+                vict.extract()
                 return
-        elif is_sparring(ch) and (char_get_suppressed(vict) + getCurPL(g, vict)) - dmg <= 0:
+        elif ch.is_sparring() and (vict.suppressed() + vict.current_power_level()) - dmg <= 0:
             act(
                 g,
                 "@c$N@w falls down unconscious, and you spare $S life.@n",
@@ -3850,35 +3792,35 @@ def hurt(
                 vict,
                 act_target(act_to.notvict),
             )
-            setCurHealth(vict, 1)
+            vict.set_current_health(1)
             if vict.fighting:
                 stop_fighting(g, vict)
             if ch.fighting:
                 stop_fighting(g, ch)
             vict.position = POS_SLEEPING
-            if not char_is_npc(ch):
+            if not ch.is_npc():
                 set_flag(vict, AffFlag.KNOCKED, True)
-        elif is_sparring(ch) and not is_sparring(vict) and char_is_npc(ch):
+        elif ch.is_sparring() and not vict.is_sparring() and ch.is_npc():
             act(g, "@w$n@w stops sparring!@n", True, ch, None, vict, act_target(act_to.room))
             set_flag(ch, MobFlag.SPAR, False)
-        elif not is_sparring(ch) and is_sparring(vict) and char_is_npc(vict):
+        elif not ch.is_sparring() and vict.is_sparring() and vict.is_npc():
             act(g, "@w$n@w stops sparring!@n", True, ch, None, vict, act_target(act_to.room))
             set_flag(vict, MobFlag.SPAR, False)
-        if char_get_suppressed(vict) > 0 and vict.suppression > 0:
-            if char_get_suppressed(vict) > dmg:
-                char_set_suppressed(vict, char_get_suppressed(vict) - (dmg))
+        if vict.suppressed() > 0 and vict.suppression > 0:
+            if vict.suppressed() > dmg:
+                vict.set_suppressed(vict.suppressed() - (dmg))
                 suppresso = True
-            elif char_get_suppressed(vict) <= dmg:
-                send_to_char(g, vict, "@GYou no longer have any reserve powerlevel suppressed.@n\r\n")
-                dmg -= char_get_suppressed(vict)
-                char_set_suppressed(vict, 0)
+            elif vict.suppressed() <= dmg:
+                vict.send("@GYou no longer have any reserve powerlevel suppressed.@n\r\n")
+                dmg -= vict.suppressed()
+                vict.set_suppressed(0)
                 vict.suppression = 0
-        if has_flag(vict, PlayerFlag.IMMORTAL) and not is_sparring(ch) and getCurHealth(g, vict) - dmg <= 0:
-            if char_in_arena(g, vict):
+        if has_flag(vict, PlayerFlag.IMMORTAL) and not ch.is_sparring() and vict.current_health() - dmg <= 0:
+            if vict.in_arena():
                 send_to_all(
                     g,
                     str_format(
-                        "@R{}@r manages to defeat @R{}@r in the Arena!@n\r\n", char_get_name(ch), char_get_name(vict)
+                        "@R{}@r manages to defeat @R{}@r in the Arena!@n\r\n", ch.display_name(), vict.display_name()
                     ),
                 )
                 ch.leave()
@@ -3886,7 +3828,7 @@ def hurt(
                 look_at_room(g, ch.in_room, ch, 0)
                 vict.leave()
                 char_to_room(g, vict, room_vnum(17875))
-                setCurHealth(vict, 1)
+                vict.set_current_health(1)
                 look_at_room(g, vict.in_room, vict, 0)
                 if vict.fighting:
                     stop_fighting(g, vict)
@@ -3920,16 +3862,16 @@ def hurt(
                 vict,
                 act_target(act_to.notvict),
             )
-            decCurHealthPercent(g, vict, 1, 1)
-            decCurSTPercent(g, vict, 1, 1)
-            decCurKIPercent(g, vict, 1, 1)
+            vict.lose_health_percent(1, 1)
+            vict.lose_stamina_percent(1, 1)
+            vict.lose_ki_percent(1, 1)
             if vict.fighting:
                 stop_fighting(g, vict)
             if ch.fighting:
                 stop_fighting(g, ch)
             vict.position = POS_SITTING
             vict.leave()
-            char_to_room(g, vict, sensei_start_room(vict.sensei))
+            char_to_room(g, vict, vict.sensei.start_room())
             return
         if vict.grappling and vict.grappling != ch and type_ == 1:
             act(
@@ -3973,28 +3915,32 @@ def hurt(
             )
             maindmg = maindmg // 2
             hurt(g, 0, 0, ch, vict.grappled, None, maindmg, 3)
-        if not is_sparring(ch) and not has_flag(vict, PlayerFlag.IMMORTAL) and getCurPL(g, vict) - dmg <= 0:
-            if getCurPL(g, vict) - dmg <= 0 and not suppresso:
-                decCurHealthPercent(g, vict, 1, 0)
-                if not char_is_npc(vict) and vict.lifeperc > 0 and (getCurLF(g, vict)) - (dmg - getCurPL(g, vict)) >= 0:
+        if not ch.is_sparring() and not has_flag(vict, PlayerFlag.IMMORTAL) and vict.current_power_level() - dmg <= 0:
+            if vict.current_power_level() - dmg <= 0 and not suppresso:
+                vict.lose_health_percent(1, 0)
+                if (
+                    not vict.is_npc()
+                    and vict.lifeperc > 0
+                    and (vict.current_life_force()) - (dmg - vict.current_power_level()) >= 0
+                ):
                     act(g, "@c$N@w barely clings to life!@n", True, ch, None, vict, act_target(act_to.actor))
                     act(g, "@CYou barely cling to life!@n", True, ch, None, vict, act_target(act_to.vict))
                     act(g, "@c$N@w barely clings to life!@n.", True, ch, None, vict, act_target(act_to.notvict))
-                    lifeloss = dmg - getCurPL(g, vict)
-                    decCurLF(g, vict, lifeloss, 0)
-                    send_to_char(g, vict, "@D[@CLifeforce@D: @R-{}@D]\n", add_commas(lifeloss))
-                    if (getCurLF(g, vict)) >= (getMaxLF(g, vict)) * 0.05:
-                        send_to_char(g, vict, "@YYou recover a bit thanks to your strong life force.@n\r\n")
-                        incCurHealth(g, vict, int(getMaxLF(g, vict) * 0.05), True)
-                        decCurLFPercent(g, vict, 0.05, 0)
+                    lifeloss = dmg - vict.current_power_level()
+                    vict.lose_life_force(lifeloss, 0)
+                    vict.send("@D[@CLifeforce@D: @R-{}@D]\n", add_commas(lifeloss))
+                    if (vict.current_life_force()) >= (vict.maximum_life_force()) * 0.05:
+                        vict.send("@YYou recover a bit thanks to your strong life force.@n\r\n")
+                        vict.gain_health(int(vict.maximum_life_force() * 0.05), True)
+                        vict.lose_life_force_percent(0.05, 0)
                     else:
-                        incCurHealth(g, vict, char_get_level(vict) * 100, True)
+                        vict.gain_health(vict.total_level() * 100, True)
                     return
                 if vict.death_type != DTYPE_HEAD:
                     vict.death_type = 0
-                if type_ <= 0 and (not char_is_npc(vict) or not has_flag(vict, MobFlag.DUMMY)):
+                if type_ <= 0 and (not vict.is_npc() or not has_flag(vict, MobFlag.DUMMY)):
                     _handle_death_msg(g, ch, vict, 0)
-                elif type_ > 0 and (not char_is_npc(vict) or not has_flag(vict, MobFlag.DUMMY)):
+                elif type_ > 0 and (not vict.is_npc() or not has_flag(vict, MobFlag.DUMMY)):
                     _handle_death_msg(g, ch, vict, 1)
                 else:
                     act(
@@ -4016,13 +3962,16 @@ def hurt(
                         act_target(act_to.room),
                     )
                 if dmg > 1:
-                    if type_ <= 0 and getCurPL(g, ch) >= getEffMaxPL(g, ch) * 0.5:
-                        raise_ = int((getMaxKI(g, ch) * 0.005) + 1)
-                        incCurKI(g, ch, raise_, True)
-                    send_to_char(g, ch, "@D[@GDamage@W: @R{}@D]@n\r\n", add_commas(dmg))
-                    send_to_char(g, vict, "@D[@rDamage@W: @R{}@D]@n\r\n", add_commas(dmg))
-                    healhp = int(getEffMaxPL(g, vict) * 0.12)
-                    if has_flag(ch, AffFlag.METAMORPH) and getCurPL(g, ch) <= getEffMaxPL(g, ch):
+                    if type_ <= 0 and ch.current_power_level() >= ch.effective_maximum_power_level() * 0.5:
+                        raise_ = int((ch.maximum_ki() * 0.005) + 1)
+                        ch.gain_ki(raise_, True)
+                    ch.send("@D[@GDamage@W: @R{}@D]@n\r\n", add_commas(dmg))
+                    vict.send("@D[@rDamage@W: @R{}@D]@n\r\n", add_commas(dmg))
+                    healhp = int(vict.effective_maximum_power_level() * 0.12)
+                    if (
+                        has_flag(ch, AffFlag.METAMORPH)
+                        and ch.current_power_level() <= ch.effective_maximum_power_level()
+                    ):
                         act(
                             g,
                             "@RYour dark aura saps some of @r$N's@R life energy!@n",
@@ -4041,15 +3990,13 @@ def hurt(
                             vict,
                             act_target(act_to.vict),
                         )
-                        incCurHealth(g, ch, healhp, True)
+                        ch.gain_health(healhp, True)
                     if ch.race is Race.MUTANT and (ch.genome[(0)] == 10 or ch.genome[(1)] == 10):
-                        incCurKI(g, ch, int(dmg * 0.05), True)
-                    if not is_sparring(ch) and char_is_npc(vict):
+                        ch.gain_ki(int(dmg * 0.05), True)
+                    if not ch.is_sparring() and vict.is_npc():
                         if type_ == 0 and rand_number(g, 1, 100) >= 97:
-                            send_to_char(
-                                g,
-                                ch,
-                                "@YY@yo@Yu @yg@Ya@yi@Yn@y s@Yo@ym@Ye @yb@Yo@yn@Yu@ys @Ye@yx@Yp@ye@Yr@yi@Ye@yn@Yc@ye@Y!@n\r\n",
+                            ch.send(
+                                "@YY@yo@Yu @yg@Ya@yi@Yn@y s@Yo@ym@Ye @yb@Yo@yn@Yu@ys @Ye@yx@Yp@ye@Yr@yi@Ye@yn@Yc@ye@Y!@n\r\n"
                             )
                             gain = int(vict.exp * 0.05)
                             gain += 1
@@ -4058,7 +4005,7 @@ def hurt(
                             gain = int(vict.exp * 0.05)
                             gain += 1
                             gain_exp(g, ch, gain)
-                    if is_affected(vict, AffFlag.ECHAINS) and type_ == 0:
+                    if vict.has_affect_setting(AffFlag.ECHAINS) and type_ == 0:
                         act(
                             g,
                             "@CEthereal chains burn into existence! They quickly latch onto @RYOUR@C body and begin temporarily hampering $s actions!@n",
@@ -4077,14 +4024,14 @@ def hurt(
                             vict,
                             act_target(act_to.room),
                         )
-                        if char_is_npc(ch):
-                            assign_affect(g, vict, AffFlag.ECHAINS, None, -1, 0, 0, 0, 0, 0, -2)
+                        if ch.is_npc():
+                            vict.assign_affect(AffFlag.ECHAINS, None, -1, 0, 0, 0, 0, 0, -2)
                         else:
                             ch.wait = PULSE_3SEC
                 elif dmg <= 1:
-                    send_to_char(g, ch, "@D[@GDamage@W: @BPitiful...@D]@n\r\n")
-                    send_to_char(g, vict, "@D[@rDamage@W: @BPitiful...@D]@n\r\n")
-                decCurHealthPercent(g, vict, 1, 0)
+                    ch.send("@D[@GDamage@W: @BPitiful...@D]@n\r\n")
+                    vict.send("@D[@rDamage@W: @BPitiful...@D]@n\r\n")
+                vict.lose_health_percent(1, 0)
                 if has_flag(ch, AffFlag.GROUP):
                     group_gain(g, ch, vict)
                 else:
@@ -4093,109 +4040,144 @@ def hurt(
                     set_flag(vict, AffFlag.ASHED, True)
                 die(g, vict, ch)
                 dead = True
-        elif getCurPL(g, vict) - dmg > 0 or suppresso:
+        elif vict.current_power_level() - dmg > 0 or suppresso:
             if not suppresso:
-                decCurHealth(g, vict, dmg, 0)
+                vict.lose_health(dmg, 0)
             if ch.fighting is None:
                 set_fighting(g, ch, vict)
             if vict.fighting is None:
                 set_fighting(g, vict, ch)
             if dmg > 1 and not suppresso:
-                if type_ == 0 and getCurPL(g, ch) >= getEffMaxPL(g, ch) * 0.5:
-                    raise_ = int((getMaxKI(g, ch) * 0.005) + 1)
-                    incCurKI(g, ch, raise_, True)
+                if type_ == 0 and ch.current_power_level() >= ch.effective_maximum_power_level() * 0.5:
+                    raise_ = int((ch.maximum_ki() * 0.005) + 1)
+                    ch.gain_ki(raise_, True)
                 if ch.race is Race.MUTANT and (ch.genome[(0)] == 10 or ch.genome[(1)] == 10):
-                    incCurKI(g, ch, int(dmg * 0.05), True)
-                send_to_char(g, ch, "@D[@GDamage@W: @R{}@D]@n", add_commas(dmg))
-                send_to_char(g, vict, "@D[@rDamage@W: @R{}@D]@n\r\n", add_commas(dmg))
+                    ch.gain_ki(int(dmg * 0.05), True)
+                ch.send("@D[@GDamage@W: @R{}@D]@n", add_commas(dmg))
+                vict.send("@D[@rDamage@W: @R{}@D]@n\r\n", add_commas(dmg))
                 if ch.worn[WEAR_EYE] and vict and not has_flag(ch, PrefFlag.NODEC):
                     if (
                         vict.race is Race.ANDROID
-                        or (has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.BSCOUTER) and getCurPL(g, vict) >= 150000)
-                        or (has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.MSCOUTER) and getCurPL(g, vict) >= 5000000)
-                        or (has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.ASCOUTER) and getCurPL(g, vict) >= 15000000)
+                        or (
+                            has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.BSCOUTER) and vict.current_power_level() >= 150000
+                        )
+                        or (
+                            has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.MSCOUTER)
+                            and vict.current_power_level() >= 5000000
+                        )
+                        or (
+                            has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.ASCOUTER)
+                            and vict.current_power_level() >= 15000000
+                        )
                     ):
-                        send_to_char(g, ch, " @D<@YProcessing@D: @c?????????????@D>@n\r\n")
+                        ch.send(" @D<@YProcessing@D: @c?????????????@D>@n\r\n")
                     else:
-                        send_to_char(g, ch, " @D<@YProcessing@D: @c{}@D>@n\r\n", add_commas(getCurPL(g, vict)))
+                        ch.send(" @D<@YProcessing@D: @c{}@D>@n\r\n", add_commas(vict.current_power_level()))
                 else:
-                    send_to_char(g, ch, "\r\n")
-            elif not char_is_npc(ch):
+                    ch.send("\r\n")
+            elif not ch.is_npc():
                 if dmg <= 1 and not suppresso and not has_flag(ch, PrefFlag.NODEC):
-                    send_to_char(g, ch, "@D[@GDamage@W: @BPitiful...@D]@n")
-                    send_to_char(g, vict, "@D[@rDamage@W: @BPitiful...@D]@n\r\n")
+                    ch.send("@D[@GDamage@W: @BPitiful...@D]@n")
+                    vict.send("@D[@rDamage@W: @BPitiful...@D]@n\r\n")
                     if ch.worn[WEAR_EYE] and vict and not has_flag(ch, PrefFlag.NODEC):
                         if (
                             vict.race is Race.ANDROID
-                            or (has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.BSCOUTER) and getCurPL(g, vict) >= 150000)
-                            or (has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.MSCOUTER) and getCurPL(g, vict) >= 5000000)
-                            or (has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.ASCOUTER) and getCurPL(g, vict) >= 15000000)
+                            or (
+                                has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.BSCOUTER)
+                                and vict.current_power_level() >= 150000
+                            )
+                            or (
+                                has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.MSCOUTER)
+                                and vict.current_power_level() >= 5000000
+                            )
+                            or (
+                                has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.ASCOUTER)
+                                and vict.current_power_level() >= 15000000
+                            )
                         ):
-                            send_to_char(g, ch, " @D<@YProcessing@D: @c?????????????@D>@n\r\n")
+                            ch.send(" @D<@YProcessing@D: @c?????????????@D>@n\r\n")
                         else:
-                            send_to_char(g, ch, " @D<@YProcessing@D: @c{}@D>@n\r\n", add_commas(getCurPL(g, vict)))
+                            ch.send(" @D<@YProcessing@D: @c{}@D>@n\r\n", add_commas(vict.current_power_level()))
                     else:
-                        send_to_char(g, ch, "\r\n")
+                        ch.send("\r\n")
                 elif dmg > 1 and suppresso and not has_flag(ch, PrefFlag.NODEC):
-                    send_to_char(g, ch, "@D[@GDamage@W: @R{}@D]@n", add_commas(dmg))
-                    send_to_char(g, vict, "@D[@rDamage@W: @R{} @c-Suppression-@D]@n\r\n", add_commas(dmg))
-                    send_to_char(g, vict, "@D[Suppression@W: @G{}@D]@n\r\n", add_commas(char_get_suppressed(vict)))
+                    ch.send("@D[@GDamage@W: @R{}@D]@n", add_commas(dmg))
+                    vict.send("@D[@rDamage@W: @R{} @c-Suppression-@D]@n\r\n", add_commas(dmg))
+                    vict.send("@D[Suppression@W: @G{}@D]@n\r\n", add_commas(vict.suppressed()))
                     if ch.worn[WEAR_EYE] and vict and not has_flag(ch, PrefFlag.NODEC):
                         if (
                             vict.race is Race.ANDROID
-                            or (has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.BSCOUTER) and getCurPL(g, vict) >= 150000)
-                            or (has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.MSCOUTER) and getCurPL(g, vict) >= 5000000)
-                            or (has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.ASCOUTER) and getCurPL(g, vict) >= 15000000)
+                            or (
+                                has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.BSCOUTER)
+                                and vict.current_power_level() >= 150000
+                            )
+                            or (
+                                has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.MSCOUTER)
+                                and vict.current_power_level() >= 5000000
+                            )
+                            or (
+                                has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.ASCOUTER)
+                                and vict.current_power_level() >= 15000000
+                            )
                         ):
-                            send_to_char(g, ch, " @D<@YProcessing@D: @c?????????????@D>@n\r\n")
+                            ch.send(" @D<@YProcessing@D: @c?????????????@D>@n\r\n")
                         else:
-                            send_to_char(g, ch, " @D<@YProcessing@D: @c{}@D>@n\r\n", add_commas(getCurPL(g, vict)))
+                            ch.send(" @D<@YProcessing@D: @c{}@D>@n\r\n", add_commas(vict.current_power_level()))
                     else:
-                        send_to_char(g, ch, "\r\n")
+                        ch.send("\r\n")
                 elif dmg <= 1 and suppresso and not has_flag(ch, PrefFlag.NODEC):
-                    send_to_char(g, ch, "@D[@GDamage@W: @BPitiful...@D]@n")
-                    send_to_char(g, vict, "@D[@rDamage@W: @BPitiful... @c-Suppression-@D]@n\r\n")
-                    send_to_char(g, vict, "@D[Suppression@W: @G{}@D]@n\r\n", add_commas(char_get_suppressed(vict)))
+                    ch.send("@D[@GDamage@W: @BPitiful...@D]@n")
+                    vict.send("@D[@rDamage@W: @BPitiful... @c-Suppression-@D]@n\r\n")
+                    vict.send("@D[Suppression@W: @G{}@D]@n\r\n", add_commas(vict.suppressed()))
                     if ch.worn[WEAR_EYE] and vict:
                         if (
                             (vict.race is Race.ANDROID and not has_flag(ch, PrefFlag.NODEC))
-                            or (has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.BSCOUTER) and getCurPL(g, vict) >= 150000)
-                            or (has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.MSCOUTER) and getCurPL(g, vict) >= 5000000)
-                            or (has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.ASCOUTER) and getCurPL(g, vict) >= 15000000)
+                            or (
+                                has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.BSCOUTER)
+                                and vict.current_power_level() >= 150000
+                            )
+                            or (
+                                has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.MSCOUTER)
+                                and vict.current_power_level() >= 5000000
+                            )
+                            or (
+                                has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.ASCOUTER)
+                                and vict.current_power_level() >= 15000000
+                            )
                         ):
-                            send_to_char(g, ch, " @D<@YProcessing@D: @c?????????????@D>@n\r\n")
+                            ch.send(" @D<@YProcessing@D: @c?????????????@D>@n\r\n")
                         else:
-                            send_to_char(g, ch, " @D<@YProcessing@D: @c{}@D>@n\r\n", add_commas(getCurPL(g, vict)))
+                            ch.send(" @D<@YProcessing@D: @c{}@D>@n\r\n", add_commas(vict.current_power_level()))
                     else:
-                        send_to_char(g, ch, "\r\n")
-        if char_get_skill(ch, Skill.FOCUS) and type_ == 1:
-            improve_skill(g, ch, Skill.FOCUS, 1)
+                        ch.send("\r\n")
+        if ch.skill(Skill.FOCUS) and type_ == 1:
+            ch.improve_skill(Skill.FOCUS, 1)
         if (
-            not is_sparring(ch)
+            not ch.is_sparring()
             and vict.race is Race.HALFBREED
             and vict.fury < 100
             and not has_flag(vict, PlayerFlag.FURY)
         ):
-            send_to_char(g, vict, "@RYour fury increases a little bit!@n\r\n")
+            vict.send("@RYour fury increases a little bit!@n\r\n")
             vict.fury = vict.fury + (1)
-        if is_sparring(ch) and is_sparring(vict) and ch.lastattack != -1:
+        if ch.is_sparring() and vict.is_sparring() and ch.lastattack != -1:
             _spar_gain(g, ch, vict, type_, dmg)
         if (
             (ch.race is Race.SAIYAN or (ch.race is Race.BIO and (ch.genome[(0)] == 2 or ch.genome[(1)] == 2)))
-            and not char_is_npc(ch)
-            and ((is_sparring(ch) and is_sparring(vict)) or (not is_sparring(ch) and not is_sparring(vict)))
+            and not ch.is_npc()
+            and ((ch.is_sparring() and vict.is_sparring()) or (not ch.is_sparring() and not vict.is_sparring()))
         ):
             if ch.position != POS_RESTING and vict.position != POS_RESTING and dmg > 1:
                 _saiyan_gain(g, ch, vict)
-        if vict.race is Race.ARLIAN and not dead and not is_sparring(vict) and not is_sparring(ch):
-            handle_evolution(g, vict, dmg)
+        if vict.race is Race.ARLIAN and not dead and not vict.is_sparring() and not ch.is_sparring():
+            vict.evolve(dmg)
         if dead:
             corp = ""
             if not has_flag(ch, PlayerFlag.SELFD2):
-                if not char_is_npc(ch) and (ch != vict) and has_flag(ch, PrefFlag.AUTOGOLD):
+                if not ch.is_npc() and (ch != vict) and has_flag(ch, PrefFlag.AUTOGOLD):
                     corp = "all.zenni corpse"
                     _do("do_get", g, ch, corp)
-                if not char_is_npc(ch) and (ch != vict) and has_flag(ch, PrefFlag.AUTOLOOT):
+                if not ch.is_npc() and (ch != vict) and has_flag(ch, PrefFlag.AUTOLOOT):
                     corp = "all corpse"
                     _do("do_get", g, ch, corp)
     elif obj:
@@ -4264,11 +4246,11 @@ def hurt(
                         None,
                         act_target(act_to.room),
                     )
-                    extract_obj(g, obj)
+                    obj.extract()
                 else:
                     act(g, "$p@w is blown away into snow and water!@n", True, ch, obj, None, act_target(act_to.actor))
                     act(g, "$p@w is blown away into snow and water!@n", True, ch, obj, None, act_target(act_to.room))
-                    extract_obj(g, obj)
+                    obj.extract()
         elif obj.value[VAL_ALL_HEALTH] - dmg > 0:
             act(g, "$p@w cracks some.@n", True, ch, obj, None, act_target(act_to.actor))
             act(g, "$p@w cracks some.@n", True, ch, obj, None, act_target(act_to.room))
@@ -4285,7 +4267,7 @@ def hurt(
             elif type_ != 0:
                 act(g, "$p@w is disintegrated!@n", True, ch, obj, None, act_target(act_to.actor))
                 act(g, "$p@w is disintegrated!@n", True, ch, obj, None, act_target(act_to.room))
-                extract_obj(g, obj)
+                obj.extract()
     else:
         mud_log("Log: Error with hurt.\n")
 
@@ -4311,19 +4293,19 @@ def handle_cooldown(g: GameWorld, ch: Character, cooldown: int) -> None:
     Allowing for a more balanced and interesting attack cooldown system. - Iovan 2/25/2011"""
     # Let's clear any cooldown they may accidently have so it doesn't stack. This is only for NPCs as player cooldown
     # is handled through the stock descriptor_list command interpreter. This also initializes cooldown
-    if not char_is_npc(ch):
+    if not ch.is_npc():
         if has_flag(ch, PlayerFlag.MULTIHIT):
             set_flag(ch, PlayerFlag.MULTIHIT, False)
             return
 
-    if char_is_npc(ch):
+    if ch.is_npc():
         ch.cooldown = 0
 
-    reveal_hiding(g, ch, 0)
+    ch.reveal_hiding(0)
     base = cooldown
 
     # Ok calculating speed.
-    cspd = int(char_get_speedi(g, ch))
+    cspd = int(ch.speed())
 
     wait_calc = 10 - next((cut for above, cut in _SPEED_WAITS if cspd > above), 0)
 
@@ -4340,7 +4322,7 @@ def handle_cooldown(g: GameWorld, ch: Character, cooldown: int) -> None:
     # handle_cooldown.
     cooldown *= wait_calc
     cooldown += base
-    if not char_is_npc(ch):
+    if not ch.is_npc():
         if cooldown <= 0:  # Can't have this.
             cooldown = 10
         ch.wait = _PULSE_CDS[_cooldown_step(cooldown) - 1]
@@ -4353,16 +4335,16 @@ def handle_parry(g: GameWorld, ch: Character) -> int:
     if axion_dice(g, 0) <= 4:  # Critical failure
         return 1
 
-    if char_is_npc(ch):
+    if ch.is_npc():
         # Non-humanoids are only rarely capable of parrying against weak players. Never against strong players.
         # Humanoids get progressively better at parry the higher level they are.
-        if not char_is_humanoid(ch):
+        if not ch.is_humanoid():
             return rand_number(g, 0, 5)
         return _smart_mob_roll(g, ch, ((110, 90, 105), (100, 85, 95), (80, 70, 85), (40, 50, 70)))
 
     if has_flag(ch, PrefFlag.NOPARRY):
         return -2
-    num = char_get_skill(ch, Skill.PARRY)
+    num = ch.skill(Skill.PARRY)
     if ch.race is Race.MUTANT and (ch.genome[(0)] == 3 or ch.genome[(1)] == 3):
         num += 10
     return num + _style_bonus(ch)
@@ -4371,14 +4353,14 @@ def handle_parry(g: GameWorld, ch: Character) -> int:
 def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
     success = False
     passed = False
-    if char_is_npc(ch):
+    if ch.is_npc():
         return 0
     _sw29 = ch.lastattack
     if _sw29 in (0, 1, 2, 3, 4, 5, 6, 8, 51, 52, 56):
         passed = True
     else:
         if ch.combo != -1:
-            send_to_char(g, ch, "@RYou have cut your combo short with the wrong attack!@n\r\n")
+            ch.send("@RYou have cut your combo short with the wrong attack!@n\r\n")
         ch.combo = -1
         ch.combhits = 0
         passed = False
@@ -4387,8 +4369,8 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
     if _count_physical(ch) < 3:
         return 0
     chance = 0
-    chspeed = int(char_get_speedi(g, ch))
-    victspeed = int(char_get_speedi(g, vict))
+    chspeed = int(ch.speed())
+    victspeed = int(vict.speed())
     # a victim with no speed at all: the attacker is infinitely faster
     speedPercentage = chspeed / victspeed * 100.0 if victspeed != 0 else math.inf
     if speedPercentage < 1:
@@ -4409,43 +4391,43 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
         while not success:
             _sw30 = rand_number(g, 1, 24)
             if _sw30 in (1, 2, 3, 4, 5):
-                if char_get_skill(ch, Skill.PUNCH) > 0:
-                    send_to_char(g, ch, "@GYou have a chance for a COMBO! Try a@R punch @Gnext!@n\r\n")
+                if ch.skill(Skill.PUNCH) > 0:
+                    ch.send("@GYou have a chance for a COMBO! Try a@R punch @Gnext!@n\r\n")
                     ch.combo = 0
                     success = True
             elif _sw30 in (6, 7, 8, 9, 10):
-                if char_get_skill(ch, Skill.KICK) > 0:
-                    send_to_char(g, ch, "@GYou have a chance for a COMBO! Try a@R kick @Gnext!@n\r\n")
+                if ch.skill(Skill.KICK) > 0:
+                    ch.send("@GYou have a chance for a COMBO! Try a@R kick @Gnext!@n\r\n")
                     ch.combo = 1
                     success = True
             elif _sw30 in (11, 12, 13, 14):
-                if char_get_skill(ch, Skill.ELBOW) > 0:
-                    send_to_char(g, ch, "@GYou have a chance for a COMBO! Try an@R elbow @Gnext!@n\r\n")
+                if ch.skill(Skill.ELBOW) > 0:
+                    ch.send("@GYou have a chance for a COMBO! Try an@R elbow @Gnext!@n\r\n")
                     ch.combo = 2
                     success = True
             elif _sw30 in (15, 16, 17):
-                if char_get_skill(ch, Skill.KNEE) > 0:
-                    send_to_char(g, ch, "@GYou have a chance for a COMBO! Try a@R knee @Gnext!@n\r\n")
+                if ch.skill(Skill.KNEE) > 0:
+                    ch.send("@GYou have a chance for a COMBO! Try a@R knee @Gnext!@n\r\n")
                     ch.combo = 3
                     success = True
             elif _sw30 in (18, 19):
-                if char_get_skill(ch, Skill.ROUNDHOUSE) > 0:
-                    send_to_char(g, ch, "@GYou have a chance for a COMBO! Try a@R roundhouse @Gnext!@n\r\n")
+                if ch.skill(Skill.ROUNDHOUSE) > 0:
+                    ch.send("@GYou have a chance for a COMBO! Try a@R roundhouse @Gnext!@n\r\n")
                     ch.combo = 4
                     success = True
             elif _sw30 in (20, 21):
-                if char_get_skill(ch, Skill.UPPERCUT) > 0:
-                    send_to_char(g, ch, "@GYou have a chance for a COMBO! Try an@R uppercut @Gnext!@n\r\n")
+                if ch.skill(Skill.UPPERCUT) > 0:
+                    ch.send("@GYou have a chance for a COMBO! Try an@R uppercut @Gnext!@n\r\n")
                     ch.combo = 5
                     success = True
             elif _sw30 == 22:
-                if char_get_skill(ch, Skill.HEELDROP) > 0:
-                    send_to_char(g, ch, "@GYou have a chance for a COMBO! Try a@R heeldrop @Gnext!@n\r\n")
+                if ch.skill(Skill.HEELDROP) > 0:
+                    ch.send("@GYou have a chance for a COMBO! Try a@R heeldrop @Gnext!@n\r\n")
                     ch.combo = 8
                     success = True
             elif _sw30 == 24:
-                if char_get_skill(ch, Skill.SLAM) > 0:
-                    send_to_char(g, ch, "@GYou have a chance for a COMBO! Try a@R slam @Gnext!@n\r\n")
+                if ch.skill(Skill.SLAM) > 0:
+                    ch.send("@GYou have a chance for a COMBO! Try a@R slam @Gnext!@n\r\n")
                     ch.combo = 6
                     success = True
         return 0
@@ -4455,559 +4437,294 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
             if ch.combhits >= 20:
                 _sw31 = rand_number(g, 1, 34)
                 if _sw31 in (1, 2, 3, 4, 5, 6, 7, 8):
-                    if char_get_skill(ch, Skill.ELBOW) > 0:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R elbow@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    if ch.skill(Skill.ELBOW) > 0:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R elbow@G!@n\r\n", ch.combhits)
                         ch.combo = 2
                         success = True
                 elif _sw31 in (9, 10, 11, 12, 13, 14, 15, 16):
-                    if char_get_skill(ch, Skill.KNEE) > 0:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rknee@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    if ch.skill(Skill.KNEE) > 0:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rknee@G!@n\r\n", ch.combhits)
                         ch.combo = 3
                         success = True
                 elif _sw31 in (17, 18, 19, 20, 21):
-                    if char_get_skill(ch, Skill.UPPERCUT) > 0:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R uppercut@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    if ch.skill(Skill.UPPERCUT) > 0:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R uppercut@G!@n\r\n", ch.combhits)
                         ch.combo = 5
                         success = True
                 elif _sw31 in (22, 23, 24, 25, 26):
-                    if char_get_skill(ch, Skill.ROUNDHOUSE) > 0:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rroundhouse@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    if ch.skill(Skill.ROUNDHOUSE) > 0:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rroundhouse@G!@n\r\n", ch.combhits)
                         ch.combo = 4
                         success = True
                 elif _sw31 in (27, 28, 29) or _sw31 in (30, 31, 32, 33, 34):
-                    if char_get_skill(ch, Skill.BASH) > 0 and rand_number(g, 1, 2) == 2:
-                        send_to_char(g, ch, "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
+                    if ch.skill(Skill.BASH) > 0 and rand_number(g, 1, 2) == 2:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
                         ch.combo = 51
                         success = True
-                    elif char_get_skill(ch, Skill.TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    elif ch.skill(Skill.TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n", ch.combhits)
                         ch.combo = 56
                         success = True
-                    elif char_get_skill(ch, Skill.HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    elif ch.skill(Skill.HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n", ch.combhits)
                         ch.combo = 52
                         success = True
-                    elif char_get_skill(ch, Skill.HEELDROP) > 0:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheeldrop@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    elif ch.skill(Skill.HEELDROP) > 0:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheeldrop@G!@n\r\n", ch.combhits)
                         ch.combo = 8
                         success = True
-                    elif char_get_skill(ch, Skill.SLAM) > 0:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rslam@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    elif ch.skill(Skill.SLAM) > 0:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rslam@G!@n\r\n", ch.combhits)
                         ch.combo = 6
                         success = True
             elif ch.combhits >= 15:
                 _sw32 = rand_number(g, 1, 36)
                 if _sw32 in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10):
-                    if char_get_skill(ch, Skill.ELBOW) > 0:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R elbow@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    if ch.skill(Skill.ELBOW) > 0:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R elbow@G!@n\r\n", ch.combhits)
                         ch.combo = 2
                         success = True
                 elif _sw32 in (11, 12, 13, 14, 15, 16, 17, 18, 19, 20):
-                    if char_get_skill(ch, Skill.KNEE) > 0:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rknee@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    if ch.skill(Skill.KNEE) > 0:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rknee@G!@n\r\n", ch.combhits)
                         ch.combo = 3
                         success = True
                 elif _sw32 in (21, 22, 23):
-                    if char_get_skill(ch, Skill.PUNCH) > 0:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rpunch@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    if ch.skill(Skill.PUNCH) > 0:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rpunch@G!@n\r\n", ch.combhits)
                         ch.combo = 0
                         success = True
                 elif _sw32 in (25, 26, 27):
-                    if char_get_skill(ch, Skill.KICK) > 0:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rkick@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    if ch.skill(Skill.KICK) > 0:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rkick@G!@n\r\n", ch.combhits)
                         ch.combo = 1
                         success = True
                 elif _sw32 in (29, 30):
-                    if char_get_skill(ch, Skill.UPPERCUT) > 0:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R uppercut@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    if ch.skill(Skill.UPPERCUT) > 0:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R uppercut@G!@n\r\n", ch.combhits)
                         ch.combo = 5
                         success = True
                 elif _sw32 in (31, 32, 33, 34):
-                    if char_get_skill(ch, Skill.ROUNDHOUSE) > 0:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rroundhouse@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    if ch.skill(Skill.ROUNDHOUSE) > 0:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rroundhouse@G!@n\r\n", ch.combhits)
                         ch.combo = 4
                         success = True
                 elif _sw32 == 35:
-                    if char_get_skill(ch, Skill.BASH) > 0 and rand_number(g, 1, 2) == 2:
-                        send_to_char(g, ch, "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
+                    if ch.skill(Skill.BASH) > 0 and rand_number(g, 1, 2) == 2:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
                         ch.combo = 51
                         success = True
-                    elif char_get_skill(ch, Skill.TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    elif ch.skill(Skill.TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n", ch.combhits)
                         ch.combo = 56
                         success = True
-                    elif char_get_skill(ch, Skill.HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    elif ch.skill(Skill.HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n", ch.combhits)
                         ch.combo = 52
                         success = True
-                    elif char_get_skill(ch, Skill.SLAM) > 0:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rslam@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    elif ch.skill(Skill.SLAM) > 0:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rslam@G!@n\r\n", ch.combhits)
                         ch.combo = 6
                         success = True
                 elif _sw32 == 36:
-                    if char_get_skill(ch, Skill.BASH) > 0 and rand_number(g, 1, 2) == 2:
-                        send_to_char(g, ch, "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
+                    if ch.skill(Skill.BASH) > 0 and rand_number(g, 1, 2) == 2:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
                         ch.combo = 51
                         success = True
-                    elif char_get_skill(ch, Skill.TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    elif ch.skill(Skill.TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n", ch.combhits)
                         ch.combo = 56
                         success = True
-                    elif char_get_skill(ch, Skill.HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    elif ch.skill(Skill.HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n", ch.combhits)
                         ch.combo = 52
                         success = True
-                    elif char_get_skill(ch, Skill.HEELDROP) > 0:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheeldrop@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    elif ch.skill(Skill.HEELDROP) > 0:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheeldrop@G!@n\r\n", ch.combhits)
                         ch.combo = 8
                         success = True
             elif ch.combhits >= 10:
                 _sw33 = rand_number(g, 1, 34)
                 if _sw33 in (1, 2, 3, 4, 5):
-                    if char_get_skill(ch, Skill.ELBOW) > 0:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R elbow@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    if ch.skill(Skill.ELBOW) > 0:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R elbow@G!@n\r\n", ch.combhits)
                         ch.combo = 2
                         success = True
                 elif _sw33 in (6, 7, 8, 9, 10):
-                    if char_get_skill(ch, Skill.KNEE) > 0:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rknee@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    if ch.skill(Skill.KNEE) > 0:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rknee@G!@n\r\n", ch.combhits)
                         ch.combo = 3
                         success = True
                 elif _sw33 in (11, 12, 13, 14, 15, 16, 17, 18):
-                    if char_get_skill(ch, Skill.PUNCH) > 0:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rpunch@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    if ch.skill(Skill.PUNCH) > 0:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rpunch@G!@n\r\n", ch.combhits)
                         ch.combo = 0
                         success = True
                 elif _sw33 in (19, 20, 21, 22, 23, 24, 25, 26):
-                    if char_get_skill(ch, Skill.KICK) > 0:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rkick@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    if ch.skill(Skill.KICK) > 0:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rkick@G!@n\r\n", ch.combhits)
                         ch.combo = 1
                         success = True
                 elif _sw33 in (27, 28, 29):
-                    if char_get_skill(ch, Skill.UPPERCUT) > 0:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R uppercut@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    if ch.skill(Skill.UPPERCUT) > 0:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R uppercut@G!@n\r\n", ch.combhits)
                         ch.combo = 5
                         success = True
                 elif _sw33 in (30, 31):
-                    if char_get_skill(ch, Skill.ROUNDHOUSE) > 0:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rroundhouse@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    if ch.skill(Skill.ROUNDHOUSE) > 0:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rroundhouse@G!@n\r\n", ch.combhits)
                         ch.combo = 4
                         success = True
                 elif _sw33 in (32, 33):
-                    if char_get_skill(ch, Skill.BASH) > 0 and rand_number(g, 1, 2) == 2:
-                        send_to_char(g, ch, "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
+                    if ch.skill(Skill.BASH) > 0 and rand_number(g, 1, 2) == 2:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
                         ch.combo = 51
                         success = True
-                    elif char_get_skill(ch, Skill.TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    elif ch.skill(Skill.TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n", ch.combhits)
                         ch.combo = 56
                         success = True
-                    elif char_get_skill(ch, Skill.HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    elif ch.skill(Skill.HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n", ch.combhits)
                         ch.combo = 52
                         success = True
-                    elif char_get_skill(ch, Skill.SLAM) > 0:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rslam@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    elif ch.skill(Skill.SLAM) > 0:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rslam@G!@n\r\n", ch.combhits)
                         ch.combo = 6
                         success = True
                 elif _sw33 == 34:
-                    if char_get_skill(ch, Skill.BASH) > 0 and rand_number(g, 1, 2) == 2:
-                        send_to_char(g, ch, "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
+                    if ch.skill(Skill.BASH) > 0 and rand_number(g, 1, 2) == 2:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
                         ch.combo = 51
                         success = True
-                    elif char_get_skill(ch, Skill.TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    elif ch.skill(Skill.TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n", ch.combhits)
                         ch.combo = 56
                         success = True
-                    elif char_get_skill(ch, Skill.HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    elif ch.skill(Skill.HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n", ch.combhits)
                         ch.combo = 52
                         success = True
-                    elif char_get_skill(ch, Skill.HEELDROP) > 0:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheeldrop@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    elif ch.skill(Skill.HEELDROP) > 0:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheeldrop@G!@n\r\n", ch.combhits)
                         ch.combo = 8
                         success = True
             elif ch.combhits >= 5:
                 _sw34 = rand_number(g, 1, 30)
                 if _sw34 in (1, 2, 3, 4):
-                    if char_get_skill(ch, Skill.ELBOW) > 0:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R elbow@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    if ch.skill(Skill.ELBOW) > 0:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R elbow@G!@n\r\n", ch.combhits)
                         ch.combo = 2
                         success = True
                 elif _sw34 in (5, 6, 7, 8):
-                    if char_get_skill(ch, Skill.KNEE) > 0:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rknee@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    if ch.skill(Skill.KNEE) > 0:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rknee@G!@n\r\n", ch.combhits)
                         ch.combo = 3
                         success = True
                 elif _sw34 in (9, 10, 11, 12, 13, 14, 15, 16, 17, 18):
-                    if char_get_skill(ch, Skill.PUNCH) > 0:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rpunch@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    if ch.skill(Skill.PUNCH) > 0:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rpunch@G!@n\r\n", ch.combhits)
                         ch.combo = 0
                         success = True
                 elif _sw34 in (19, 20, 21, 22):
-                    if char_get_skill(ch, Skill.TAILWHIP) > 0 and rand_number(g, 1, 3) == 2:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    if ch.skill(Skill.TAILWHIP) > 0 and rand_number(g, 1, 3) == 2:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n", ch.combhits)
                         ch.combo = 56
                         success = True
                 elif _sw34 == 23:
-                    if char_get_skill(ch, Skill.BASH) > 0 and rand_number(g, 1, 3) == 2:
-                        send_to_char(g, ch, "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
+                    if ch.skill(Skill.BASH) > 0 and rand_number(g, 1, 3) == 2:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
                         ch.combo = 51
                         success = True
                 elif _sw34 in (24, 25):
-                    if char_get_skill(ch, Skill.HEADBUTT) > 0 and rand_number(g, 1, 3) == 2:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    if ch.skill(Skill.HEADBUTT) > 0 and rand_number(g, 1, 3) == 2:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n", ch.combhits)
                         ch.combo = 52
                         success = True
                 elif _sw34 == 26:
-                    if char_get_skill(ch, Skill.HEELDROP) > 0 and rand_number(g, 1, 3) == 3:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheeldrop@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    if ch.skill(Skill.HEELDROP) > 0 and rand_number(g, 1, 3) == 3:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheeldrop@G!@n\r\n", ch.combhits)
                         ch.combo = 8
                         success = True
                 elif _sw34 == 27:
-                    if char_get_skill(ch, Skill.SLAM) > 0 and rand_number(g, 1, 3) == 3:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rslam@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    if ch.skill(Skill.SLAM) > 0 and rand_number(g, 1, 3) == 3:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rslam@G!@n\r\n", ch.combhits)
                         ch.combo = 6
                         success = True
                 elif _sw34 == 28:
-                    if char_get_skill(ch, Skill.KICK) > 0:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rkick@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    if ch.skill(Skill.KICK) > 0:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rkick@G!@n\r\n", ch.combhits)
                         ch.combo = 1
                         success = True
                 elif _sw34 == 29:
-                    if char_get_skill(ch, Skill.UPPERCUT) > 0:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R uppercut@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    if ch.skill(Skill.UPPERCUT) > 0:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R uppercut@G!@n\r\n", ch.combhits)
                         ch.combo = 5
                         success = True
                 elif _sw34 == 30:
-                    if char_get_skill(ch, Skill.ROUNDHOUSE) > 0:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rroundhouse@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    if ch.skill(Skill.ROUNDHOUSE) > 0:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rroundhouse@G!@n\r\n", ch.combhits)
                         ch.combo = 4
                         success = True
             else:
                 _sw35 = rand_number(g, 1, 30)
                 if _sw35 in (1, 2, 3):
-                    if char_get_skill(ch, Skill.ELBOW) > 0:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R elbow@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    if ch.skill(Skill.ELBOW) > 0:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R elbow@G!@n\r\n", ch.combhits)
                         ch.combo = 2
                         success = True
                 elif _sw35 in (4, 5, 6):
-                    if char_get_skill(ch, Skill.KNEE) > 0:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rknee@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    if ch.skill(Skill.KNEE) > 0:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rknee@G!@n\r\n", ch.combhits)
                         ch.combo = 3
                         success = True
                 elif _sw35 in (7, 8, 9, 10):
-                    if char_get_skill(ch, Skill.UPPERCUT) > 0 and rand_number(g, 1, 2) == 2:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R uppercut@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    if ch.skill(Skill.UPPERCUT) > 0 and rand_number(g, 1, 2) == 2:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R uppercut@G!@n\r\n", ch.combhits)
                         ch.combo = 5
                         success = True
                 elif _sw35 in (11, 12, 13, 14):
-                    if char_get_skill(ch, Skill.ROUNDHOUSE) > 0 and rand_number(g, 1, 2) == 2:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rroundhouse@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    if ch.skill(Skill.ROUNDHOUSE) > 0 and rand_number(g, 1, 2) == 2:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rroundhouse@G!@n\r\n", ch.combhits)
                         ch.combo = 4
                         success = True
                 elif _sw35 in (15, 16, 17, 18):
-                    if char_get_skill(ch, Skill.PUNCH) > 0:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rpunch@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    if ch.skill(Skill.PUNCH) > 0:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rpunch@G!@n\r\n", ch.combhits)
                         ch.combo = 0
                         success = True
                 elif _sw35 in (19, 20, 21, 22):
-                    if char_get_skill(ch, Skill.BASH) > 0 and rand_number(g, 1, 3) == 2:
-                        send_to_char(g, ch, "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
+                    if ch.skill(Skill.BASH) > 0 and rand_number(g, 1, 3) == 2:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
                         ch.combo = 51
                         success = True
-                    elif char_get_skill(ch, Skill.TAILWHIP) > 0 and rand_number(g, 1, 3) == 2:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    elif ch.skill(Skill.TAILWHIP) > 0 and rand_number(g, 1, 3) == 2:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n", ch.combhits)
                         ch.combo = 56
                         success = True
-                    elif char_get_skill(ch, Skill.HEADBUTT) > 0 and rand_number(g, 1, 3) == 2:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    elif ch.skill(Skill.HEADBUTT) > 0 and rand_number(g, 1, 3) == 2:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n", ch.combhits)
                         ch.combo = 52
                         success = True
-                    elif char_get_skill(ch, Skill.HEELDROP) > 0 and rand_number(g, 1, 3) == 2:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheeldrop@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    elif ch.skill(Skill.HEELDROP) > 0 and rand_number(g, 1, 3) == 2:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheeldrop@G!@n\r\n", ch.combhits)
                         ch.combo = 8
                         success = True
-                    elif char_get_skill(ch, Skill.SLAM) > 0 and rand_number(g, 1, 3) == 2:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rslam@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    elif ch.skill(Skill.SLAM) > 0 and rand_number(g, 1, 3) == 2:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rslam@G!@n\r\n", ch.combhits)
                         ch.combo = 6
                         success = True
                 elif _sw35 in (23, 24, 25, 26, 27, 28, 29, 30):
-                    if char_get_skill(ch, Skill.KICK) > 0:
-                        send_to_char(
-                            g,
-                            ch,
-                            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rkick@G!@n\r\n",
-                            ch.combhits,
-                        )
+                    if ch.skill(Skill.KICK) > 0:
+                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rkick@G!@n\r\n", ch.combhits)
                         ch.combo = 1
                         success = True
         return ch.combhits
     if ch.lastattack == ch.combo and ch.combhits >= _physical_mastery(ch):
         ch.combhits = ch.combhits + (1)
-        send_to_char(
-            g,
-            ch,
-            "@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Combo FINISHED for massive damage@G!@n\r\n",
-            ch.combhits,
-        )
+        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Combo FINISHED for massive damage@G!@n\r\n", ch.combhits)
     elif ch.combo != ch.lastattack and ch.combo > -1:
-        send_to_char(g, ch, "@GCombo failed! Try harder next time!@n\r\n")
+        ch.send("@GCombo failed! Try harder next time!@n\r\n")
         ch.combo = -1
         ch.combhits = 0
         return 0
@@ -5073,11 +4790,11 @@ def handle_spiral(g: GameWorld, ch: Character, vict: Character | None, skill: in
             prob -= 69
         pry, blk, dge, prob = tech_handle_posmodifier(vict, pry, blk, dge, prob)
         if not tech_handle_zanzoken(g, ch, vict, "Spiral Comet Blast"):
-            pcost(g, ch, amount, 0)
-            pcost(g, vict, 0, getEffMaxPL(g, vict) // 200)
+            ch.pay_points(amount, 0)
+            vict.pay_points(0, vict.effective_maximum_power_level() // 200)
             return
         if prob < perc:
-            if (getCurST(g, vict)) > 0:
+            if (vict.current_stamina()) > 0:
                 if blk > rand_number(g, 1, 130):
                     act(
                         g,
@@ -5106,7 +4823,7 @@ def handle_spiral(g: GameWorld, ch: Character, vict: Character | None, skill: in
                         vict,
                         act_target(act_to.notvict),
                     )
-                    pcost(g, ch, amount, 0)
+                    ch.pay_points(amount, 0)
                     dmg = damtype(g, ch, 10, skill, 0.05)
                     dmg = dmg // 4
                     hurt(g, 0, 0, ch, vict, None, dmg, 1)
@@ -5143,7 +4860,7 @@ def handle_spiral(g: GameWorld, ch: Character, vict: Character | None, skill: in
                     dodge_ki(g, ch, vict, 0, 45, skill, Skill.SPIRAL_COMET)
                     if room_get_dmg(g, ch.in_room) <= 95:
                         room_set_dmg(g, ch.in_room, room_get_dmg(g, ch.in_room) + (5))
-                    pcost(g, ch, amount, 0)
+                    ch.pay_points(amount, 0)
                     hurt(g, 0, 0, ch, vict, None, 0, 1)
                     return
                 act(
@@ -5173,7 +4890,7 @@ def handle_spiral(g: GameWorld, ch: Character, vict: Character | None, skill: in
                     vict,
                     act_target(act_to.notvict),
                 )
-                pcost(g, ch, amount, 0)
+                ch.pay_points(amount, 0)
                 hurt(g, 0, 0, ch, vict, None, 0, 1)
                 return
             act(
@@ -5203,7 +4920,7 @@ def handle_spiral(g: GameWorld, ch: Character, vict: Character | None, skill: in
                 vict,
                 act_target(act_to.notvict),
             )
-            pcost(g, ch, amount, 0)
+            ch.pay_points(amount, 0)
             hurt(g, 0, 0, ch, vict, None, 0, 1)
             return
         if first:
@@ -5364,7 +5081,7 @@ def handle_spiral(g: GameWorld, ch: Character, vict: Character | None, skill: in
             dmg = dmg // 2
             dam_eq_loc(g, vict, 2)
             hurt(g, 1, 190, ch, vict, None, dmg, 1)
-        pcost(g, ch, amount, 0)
+        ch.pay_points(amount, 0)
         return
     return
 
@@ -6628,17 +6345,17 @@ _SAIYAN_BLOOD = ((99, 300, 500), (80, 150, 200), (60, 80, 100), (50, 20, 25), (4
 
 
 def _saiyan_gain(g: GameWorld, ch: Character, vict: Character | None) -> None:
-    level = char_get_level(ch)
+    level = ch.total_level()
     gain = rand_number(g, level * 6, level * 8)
     weak = False
 
     if vict is None:
         return
 
-    if char_is_npc(ch):
+    if ch.is_npc():
         return
 
-    if getEffMaxPL(g, vict) < getEffMaxPL(g, ch) // 10:
+    if vict.effective_maximum_power_level() < ch.effective_maximum_power_level() // 10:
         weak = True
 
     for above, lo, hi in _SAIYAN_BLOOD:
@@ -6650,34 +6367,25 @@ def _saiyan_gain(g: GameWorld, ch: Character, vict: Character | None) -> None:
         gain = gain // 2
     if rand_number(g, 1, 22) >= 18 and (level == 100 or level_exp(ch, level + 1) - ch.exp > 0):
         if weak:
-            send_to_char(g, ch, "@D[@YSaiyan @RBlood@D] @WThey are too weak to inspire your saiyan soul!@n\r\n")
+            ch.send("@D[@YSaiyan @RBlood@D] @WThey are too weak to inspire your saiyan soul!@n\r\n")
         else:
-            available = [stat for stat in (0, 1, 2) if not is_soft_cap(ch, stat, 1.5)]
+            available = [stat for stat in (0, 1, 2) if not ch.at_soft_cap(stat, 1.5)]
 
             if not available:
-                send_to_char(g, ch, "@D[@YSaiyan @RBlood@D] @WYou feel you have reached your current limits.@n\r\n")
+                ch.send("@D[@YSaiyan @RBlood@D] @WYou feel you have reached your current limits.@n\r\n")
                 return
 
             choice = available[rand_number(g, 0, len(available) - 1)]
 
             if choice == 0:
-                gainBasePL(ch, gain, False)
-                send_to_char(
-                    g, ch, "@D[@YSaiyan @RBlood@D] @WYou feel slightly stronger. @D[@G+{}@D]@n\r\n", add_commas(gain)
-                )
+                ch.gain_base_power_level(gain, False)
+                ch.send("@D[@YSaiyan @RBlood@D] @WYou feel slightly stronger. @D[@G+{}@D]@n\r\n", add_commas(gain))
             elif choice == 1:
-                gainBaseKI(ch, gain, False)
-                send_to_char(
-                    g, ch, "@D[@YSaiyan @RBlood@D] @WYou feel your spirit grow. @D[@G+{}@D]@n\r\n", add_commas(gain)
-                )
+                ch.gain_base_ki(gain, False)
+                ch.send("@D[@YSaiyan @RBlood@D] @WYou feel your spirit grow. @D[@G+{}@D]@n\r\n", add_commas(gain))
             else:
-                gainBaseST(ch, gain, False)
-                send_to_char(
-                    g,
-                    ch,
-                    "@D[@YSaiyan @RBlood@D] @WYou feel slightly more vigorous. @D[@G+{}@D]@n\r\n",
-                    add_commas(gain),
-                )
+                ch.gain_base_stamina(gain, False)
+                ch.send("@D[@YSaiyan @RBlood@D] @WYou feel slightly more vigorous. @D[@G+{}@D]@n\r\n", add_commas(gain))
 
 
 # A sparring partner's experience, by level: (at least, per level)
@@ -6725,9 +6433,9 @@ def _spar_gain(g: GameWorld, ch: Character | None, vict: Character | None, type_
     difference = 0
     pl = ki = st = 0
 
-    if ch is not None and not char_is_npc(ch):
+    if ch is not None and not ch.is_npc():
         assert vict is not None
-        if dmg > getEffMaxPL(g, vict) // 10:
+        if dmg > vict.effective_maximum_power_level() // 10:
             chance = rand_number(g, 20, 100)
         else:
             chance = rand_number(g, 1, 75)
@@ -6735,7 +6443,7 @@ def _spar_gain(g: GameWorld, ch: Character | None, vict: Character | None, type_
         chance = _relaxed(ch, chance)
 
         gravity = room_get_gravity(g, ch.in_room)
-        gmult = char_get_level(ch) * (gravity // 5 + 6)
+        gmult = ch.total_level() * (gravity // 5 + 6)
 
         sh = ch.worn[WEAR_SH]
         if sh is not None and obj_get_vnum(g, sh) == obj_vnum(1127):
@@ -6753,31 +6461,31 @@ def _spar_gain(g: GameWorld, ch: Character | None, vict: Character | None, type_
         else:
             pl = large_rand(g, int(gmult * 0.4), int(gmult * 0.8))
             ki = large_rand(g, int(gmult * 0.4), int(gmult * 0.8))
-        if level_exp(ch, char_get_level(ch) + 1) - ch.exp < 0 and char_get_level(ch) < 100:
+        if level_exp(ch, ch.total_level() + 1) - ch.exp < 0 and ch.total_level() < 100:
             pl = 0
-        if level_exp(ch, char_get_level(ch) + 1) - ch.exp < 0 and char_get_level(ch) < 100:
+        if level_exp(ch, ch.total_level() + 1) - ch.exp < 0 and ch.total_level() < 100:
             ki = 0
 
         if chance >= rand_number(g, 60, 75):
-            num = _spar_num(char_get_level(ch))
+            num = _spar_num(ch.total_level())
             # (vict is never null here: the C++ has already read its PL)
-            if char_is_npc(vict):
+            if vict.is_npc():
                 num = int(num * 0.7)
                 gaincalc = int(num * 1.5)
                 type_ = 3
             else:
                 gaincalc = large_rand(g, int(num * 0.7), num)
-                if char_get_level(ch) > char_get_level(vict):
-                    difference = char_get_level(ch) - char_get_level(vict)
-                elif char_get_level(ch) < char_get_level(vict):
-                    difference = char_get_level(vict) - char_get_level(ch)
+                if ch.total_level() > vict.total_level():
+                    difference = ch.total_level() - vict.total_level()
+                elif ch.total_level() < vict.total_level():
+                    difference = vict.total_level() - ch.total_level()
             if difference >= 51:
-                send_to_char(g, ch, "The difference in your levels is too great for you to gain anything.\r\n")
+                ch.send("The difference in your levels is too great for you to gain anything.\r\n")
                 return
             gaincalc = _level_cut(gaincalc, difference)
-            if not char_is_npc(vict) and has_flag(vict, PrefFlag.INSTRUCT):
+            if not vict.is_npc() and has_flag(vict, PrefFlag.INSTRUCT):
                 if vict.practice_points > 10:
-                    send_to_char(g, vict, "You instruct them in proper fighting techniques and strategies.\r\n")
+                    vict.send("You instruct them in proper fighting techniques and strategies.\r\n")
                     act(
                         g,
                         "You take $N's instruction to heart and gain more experience.\r\n",
@@ -6798,30 +6506,27 @@ def _spar_gain(g: GameWorld, ch: Character | None, vict: Character | None, type_
                 gaincalc = int(gaincalc - gaincalc * 0.20)
             if _workout(g, ch.in_room):
                 gaincalc = int(gaincalc * (1.5 if _in_hbtc(g, ch.in_room) else 1.25))
-            gain = gear_exp(g, ch, gaincalc)
+            gain = ch.gear_experience(gaincalc)
             if ch.practice_points >= pscost:
                 ch.practice_points = ch.practice_points - pscost
                 gain = gain * bonus
                 gain_exp(g, ch, gain)
-                send_to_char(g, ch, "@D[@Y+ @G{} @mExp@D]@n ", add_commas(gain))
+                ch.send("@D[@Y+ @G{} @mExp@D]@n ", add_commas(gain))
                 if type_ == 0 and rand_number(g, 1, 5) >= 4:
-                    send_to_char(g, ch, "@D[@Y+ @R{} @rPL@D]@n ", add_commas(pl) if pl > 0 else "SOFT-CAP")
-                    gainBasePL(ch, pl, False)
+                    ch.send("@D[@Y+ @R{} @rPL@D]@n ", add_commas(pl) if pl > 0 else "SOFT-CAP")
+                    ch.gain_base_power_level(pl, False)
                 elif type_ == 1 and rand_number(g, 1, 5) >= 4:
-                    send_to_char(g, ch, "@D[@Y+ @C{} @cKi@D]@n ", add_commas(ki) if ki > 0 else "SOFT-CAP")
-                    gainBaseKI(ch, ki, False)
-                send_to_char(g, ch, "@D[@R- @M{:d} @mPS@D]@n ", pscost)
-                send_to_char(g, ch, "\r\n")
+                    ch.send("@D[@Y+ @C{} @cKi@D]@n ", add_commas(ki) if ki > 0 else "SOFT-CAP")
+                    ch.gain_base_ki(ki, False)
+                ch.send("@D[@R- @M{:d} @mPS@D]@n ", pscost)
+                ch.send("\r\n")
             else:
-                send_to_char(
-                    g,
-                    ch,
-                    "@RYou need at least {:d} Practice Sessions in order to gain while sparring here.@n\r\n",
-                    pscost,
+                ch.send(
+                    "@RYou need at least {:d} Practice Sessions in order to gain while sparring here.@n\r\n", pscost
                 )
 
-    if vict is not None and ch is not None and not char_is_npc(vict) and not char_is_npc(ch):
-        if dmg > getEffMaxPL(g, vict) // 4:
+    if vict is not None and ch is not None and not vict.is_npc() and not ch.is_npc():
+        if dmg > vict.effective_maximum_power_level() // 4:
             chance = rand_number(g, 1, 100)
         else:
             chance = rand_number(g, 1, 70)
@@ -6829,22 +6534,22 @@ def _spar_gain(g: GameWorld, ch: Character | None, vict: Character | None, type_
         chance = _relaxed(vict, chance)
 
         gravity = room_get_gravity(g, ch.in_room)
-        gmult = char_get_level(vict) * (gravity // 5 + 6)
+        gmult = vict.total_level() * (gravity // 5 + 6)
         if has_flag(room_of(g, vict.in_room), RoomFlag.WORKOUT) or has_flag(room_of(g, ch.in_room), RoomFlag.HBTC):
             gmult = int(gmult * (1.75 if _in_hbtc(g, vict.in_room) else 1.25))
             st = large_rand(g, int(gmult * 0.8), int(gmult * 1.2))
         else:
             st = large_rand(g, int(gmult * 0.4), int(gmult * 0.8))
 
-        if level_exp(vict, char_get_level(vict) + 1) - vict.exp < 0 and char_get_level(vict) < 100:
+        if level_exp(vict, vict.total_level() + 1) - vict.exp < 0 and vict.total_level() < 100:
             st = 0
 
         if chance >= rand_number(g, 60, 75):
-            num = _spar_num(char_get_level(vict))
+            num = _spar_num(vict.total_level())
             gain = large_rand(g, int(num * 0.7), num)
 
             if difference > 50:
-                send_to_char(g, ch, "The difference in your levels is too great for you to gain anything.\r\n")
+                ch.send("The difference in your levels is too great for you to gain anything.\r\n")
                 return
             gain = _level_cut(gain, difference)
 
@@ -6856,20 +6561,17 @@ def _spar_gain(g: GameWorld, ch: Character | None, vict: Character | None, type_
                 gain = int(gain * (1.5 if _in_hbtc(g, ch.in_room) else 1.25))
             if vict.practice_points >= pscost:
                 vict.practice_points = vict.practice_points - pscost
-                send_to_char(g, vict, "@D[@Y+ @G{} @mExp@D]@n ", add_commas(gain))
-                gain = gear_exp(g, vict, gain)
+                vict.send("@D[@Y+ @G{} @mExp@D]@n ", add_commas(gain))
+                gain = vict.gear_experience(gain)
                 gain_exp(g, vict, gain)
                 if rand_number(g, 1, 5) >= 4:
-                    send_to_char(g, vict, "@D[@Y+ @G{} @gSt@D]@n ", add_commas(st) if st > 0 else "SOFT-CAP")
-                    gainBaseST(vict, st, False)
-                send_to_char(g, vict, "@D[@R- @M{:d} @mPS@D]@n ", pscost)
-                send_to_char(g, vict, "\r\n")
+                    vict.send("@D[@Y+ @G{} @gSt@D]@n ", add_commas(st) if st > 0 else "SOFT-CAP")
+                    vict.gain_base_stamina(st, False)
+                vict.send("@D[@R- @M{:d} @mPS@D]@n ", pscost)
+                vict.send("\r\n")
             else:
-                send_to_char(
-                    g,
-                    vict,
-                    "@RYou need at least {:d} Practice Sessions in order to gain while sparring here.@n\r\n",
-                    pscost,
+                vict.send(
+                    "@RYou need at least {:d} Practice Sessions in order to gain while sparring here.@n\r\n", pscost
                 )
 
 
@@ -6879,10 +6581,10 @@ def handle_defender(g: GameWorld, vict: Character, ch: Character) -> bool:
 
     defender = vict.defender
     if defender is not None:
-        defnum = int((char_get_speedi(g, defender) * 0.01) * rand_number(g, -10, 10))
-        chnum = int((char_get_speedi(g, ch) * 0.01) * rand_number(g, -5, 10))
+        defnum = int((defender.speed() * 0.01) * rand_number(g, -10, 10))
+        chnum = int((ch.speed() * 0.01) * rand_number(g, -5, 10))
         if (
-            char_get_speedi(g, defender) + defnum > char_get_speedi(g, ch) + chnum
+            defender.speed() + defnum > ch.speed() + chnum
             and defender.in_room == vict.in_room
             and defender.position > POS_SITTING
         ):
@@ -6953,7 +6655,7 @@ def handle_disarm(g: GameWorld, ch: Character, vict: Character) -> None:
     roll1 += ch.aff_abils.str + ch.aff_abils.dex
     roll2 += vict.aff_abils.str + vict.aff_abils.dex
 
-    if not char_is_npc(ch) and has_flag(ch, PlayerFlag.THANDW):
+    if not ch.is_npc() and has_flag(ch, PlayerFlag.THANDW):
         roll1 += 5
 
     if rand_number(g, 1, 100) <= 50 and ch.race is not Race.KONATSU:
@@ -6964,7 +6666,7 @@ def handle_disarm(g: GameWorld, ch: Character, vict: Character) -> None:
     if vict.race is Race.KONATSU:
         roll1 = int(roll1 * 0.75)
 
-    if char_get_skill(ch, Skill.HANDLING) >= axion_dice(g, 10):
+    if ch.skill(Skill.HANDLING) >= axion_dice(g, 10):
         handled = True
 
     if roll1 < roll2:

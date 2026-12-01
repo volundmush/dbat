@@ -21,26 +21,6 @@ from dbat.consts import (
     dirs,
 )
 from dbat.entities import Character
-from dbat.entities.character_utils import (
-    block_calc,
-    char_can_go,
-    char_can_see,
-    char_get_exit,
-    char_get_level,
-    char_get_name,
-    char_get_skill,
-    char_get_speedi,
-    char_is_npc,
-    decCurKI,
-    getCurKI,
-    getCurPL,
-    getEffMaxPL,
-    getMaxKI,
-    incCurKI,
-    null_affect,
-    reveal_hiding,
-    send_to_char,
-)
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import room_contents, room_people
 from dbat.entities.objects import obj_get_vnum
@@ -79,106 +59,97 @@ def do_charge(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
     arg, _ = take_arg(argument)
 
     if has_flag(ch, PlayerFlag.AURALIGHT):
-        send_to_char(g, ch, "@WYou are concentrating too much on your aura to be able to charge.")
+        ch.send("@WYou are concentrating too much on your aura to be able to charge.")
         return
     if has_flag(ch, PlayerFlag.HEALT):
-        send_to_char(g, ch, "You are inside a healing tank!\r\n")
+        ch.send("You are inside a healing tank!\r\n")
         return
     if has_flag(ch, AffFlag.MBREAK):
-        send_to_char(g, ch, "Your mind is still strained from psychic attacks...\r\n")
+        ch.send("Your mind is still strained from psychic attacks...\r\n")
         return
     if has_flag(ch, AffFlag.POISON):
-        send_to_char(g, ch, "You feel too sick from the poison to concentrate.\r\n")
+        ch.send("You feel too sick from the poison to concentrate.\r\n")
         return
     if not arg:
-        send_to_char(g, ch, "Charge, yes. How much percent though?\r\n")
-        send_to_char(g, ch, "[ 1 - 100 | cancel | release]\r\n")
+        ch.send("Charge, yes. How much percent though?\r\n")
+        ch.send("[ 1 - 100 | cancel | release]\r\n")
         return
     if str_eq_nocase("release", arg) and has_flag(ch, PlayerFlag.CHARGE) and ch.charge <= 0:
-        send_to_char(g, ch, "Try cancel instead, you have nothing charged up yet!\r\n")
+        ch.send("Try cancel instead, you have nothing charged up yet!\r\n")
         return
     if str_eq_nocase("release", arg) and has_flag(ch, PlayerFlag.CHARGE) and ch.charge > 0:
-        send_to_char(g, ch, "You stop charging and release your pent up energy.\r\n")
+        ch.send("You stop charging and release your pent up energy.\r\n")
         _aura_gone(g, ch)
-        incCurKI(g, ch, ch.charge, True)
+        ch.gain_ki(ch.charge, True)
         ch.charge = 0
         ch.chargeto = 0
         set_flag(ch, PlayerFlag.CHARGE, False)
         return
     if str_eq_nocase("release", arg) and ch.charge > 0:
-        send_to_char(g, ch, "You release your pent up energy.\r\n")
+        ch.send("You release your pent up energy.\r\n")
         _aura_gone(g, ch)
-        incCurKI(g, ch, ch.charge, True)
+        ch.gain_ki(ch.charge, True)
         ch.charge = 0
         ch.chargeto = 0
         return
     if str_eq_nocase("cancel", arg) and has_flag(ch, PlayerFlag.CHARGE):
-        send_to_char(g, ch, "You stop charging.\r\n")
+        ch.send("You stop charging.\r\n")
         _aura_gone(g, ch)
         set_flag(ch, PlayerFlag.CHARGE, False)
         ch.chargeto = 0
         return
     if str_eq_nocase("cancel", arg) and not has_flag(ch, PlayerFlag.CHARGE):
-        send_to_char(g, ch, "You are not even charging!\r\n")
+        ch.send("You are not even charging!\r\n")
         return
-    if getCurKI(g, ch) < getMaxKI(g, ch) // 100:
-        send_to_char(g, ch, "You don't even have enough ki!\r\n")
+    if ch.current_ki() < ch.maximum_ki() // 100:
+        ch.send("You don't even have enough ki!\r\n")
         return
     amt = parse_int(arg)
     if amt > 0:
         if amt >= 101:
-            send_to_char(g, ch, "You have set it too high!\r\n")
+            ch.send("You have set it too high!\r\n")
             return
         if has_flag(ch, AffFlag.SPIRITCONTROL):
             diff = 0
-            if getCurKI(g, ch) < ((getMaxKI(g, ch) * 0.01) * amt) + 1:
-                diff = int((((getMaxKI(g, ch) * 0.01) * amt) + 1) - getCurKI(g, ch))
+            if ch.current_ki() < ((ch.maximum_ki() * 0.01) * amt) + 1:
+                diff = int((((ch.maximum_ki() * 0.01) * amt) + 1) - ch.current_ki())
             chance = 15
-            chance -= char_get_skill(ch, Skill.SPIRIT_CONTROL) // 10
+            chance -= ch.skill(Skill.SPIRIT_CONTROL) // 10
             if chance < 10:
                 chance = 10
             elif chance > 15:
                 chance = 15
 
             if chance > rand_number(g, 1, 100):
-                send_to_char(
-                    g, ch, "The rush of ki that you try to pool temporarily overwhelms you and you lose control!\r\n"
-                )
-                null_affect(g, ch, AffFlag.SPIRITCONTROL)
+                ch.send("The rush of ki that you try to pool temporarily overwhelms you and you lose control!\r\n")
+                ch.remove_empty_affects_setting(AffFlag.SPIRITCONTROL)
                 return
-            spiritcost = int(getMaxKI(g, ch) * 0.05)
-            if char_get_skill(ch, Skill.SPIRIT_CONTROL) >= 100:
-                spiritcost = int(getMaxKI(g, ch) * 0.01)
-            reveal_hiding(g, ch, 0)
-            send_to_char(
-                g,
-                ch,
+            spiritcost = int(ch.maximum_ki() * 0.05)
+            if ch.skill(Skill.SPIRIT_CONTROL) >= 100:
+                spiritcost = int(ch.maximum_ki() * 0.01)
+            ch.reveal_hiding(0)
+            ch.send(
                 "Your {} colored aura flashes up around you as you instantly take control of the ki you needed!\r\n",
                 aura_types[ch.aura],
             )
-            send_to_char(g, ch, "@D[@RCost@D: @r{}@D]@n\r\n", add_commas(spiritcost))
+            ch.send("@D[@RCost@D: @r{}@D]@n\r\n", add_commas(spiritcost))
             bloom = str_format("@wA {} aura flashes up brightly around $n@w!@n", aura_types[ch.aura])
             act(g, bloom, True, ch, None, None, act_target(act_to.room))
-            ch.charge = int((((getMaxKI(g, ch) * 0.01) * amt) + 1) - diff)
-            decCurKI(g, ch, int((((getMaxKI(g, ch) * 0.01) * amt) + 1) - diff + spiritcost), 0)
+            ch.charge = int((((ch.maximum_ki() * 0.01) * amt) + 1) - diff)
+            ch.lose_ki(int((((ch.maximum_ki() * 0.01) * amt) + 1) - diff + spiritcost), 0)
         else:
-            reveal_hiding(g, ch, 0)
-            send_to_char(
-                g,
-                ch,
-                "You begin to charge some energy, as a {} aura begins to burn around you!\r\n",
-                aura_types[ch.aura],
-            )
+            ch.reveal_hiding(0)
+            ch.send("You begin to charge some energy, as a {} aura begins to burn around you!\r\n", aura_types[ch.aura])
             bloom = str_format("@wA {} aura flashes up brightly around $n@w!@n", aura_types[ch.aura])
             act(g, bloom, True, ch, None, None, act_target(act_to.room))
-            ch.chargeto = int(((getMaxKI(g, ch) * 0.01) * amt) + 1)
+            ch.chargeto = int(((ch.maximum_ki() * 0.01) * amt) + 1)
             ch.charge += 1
             set_flag(ch, PlayerFlag.CHARGE, True)
     elif amt < 1 and ch.in_room != room_vnum(1562):
-        send_to_char(g, ch, "You have set it too low!\r\n")
+        ch.send("You have set it too low!\r\n")
         return
     else:
-        send_to_char(g, ch, "That is an invalid argument.\r\n")
+        ch.send("That is an invalid argument.\r\n")
 
 
 # How a powerup shakes the area, by the max PL below which it does: (below, to the user, to the room)
@@ -221,7 +192,7 @@ _POWERUP_TOP = (
 
 
 def _powerup_begins(g: GameWorld, ch: Character) -> None:
-    pl = getEffMaxPL(g, ch)
+    pl = ch.effective_maximum_power_level()
     to_char, to_room = next(((c, r) for below, c, r in _POWERUP_STARTS if pl < below), _POWERUP_TOP)
     act(g, to_char, True, ch, None, None, act_target(act_to.actor))
     act(g, to_room, True, ch, None, None, act_target(act_to.room))
@@ -229,30 +200,30 @@ def _powerup_begins(g: GameWorld, ch: Character) -> None:
 
 @ported("do_powerup")
 def do_powerup(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    if char_is_npc(ch):
+    if ch.is_npc():
         set_flag(ch, MobFlag.POWERUP, True)
         _powerup_begins(g, ch)
         return
     if has_flag(ch, PlayerFlag.AURALIGHT):
-        send_to_char(g, ch, "@WYou are concentrating too much on your aura to be able to power up.")
+        ch.send("@WYou are concentrating too much on your aura to be able to power up.")
         return
     if ch.race is Race.ANDROID:
-        send_to_char(g, ch, "@WYou are an android, you do not powerup.@n")
+        ch.send("@WYou are an android, you do not powerup.@n")
         return
     if ch.suppression > 0:
-        send_to_char(g, ch, "@WYou currently have your powerlevel suppressed to {:d} percent.@n", ch.suppression)
+        ch.send("@WYou currently have your powerlevel suppressed to {:d} percent.@n", ch.suppression)
         return
     if has_flag(ch, PlayerFlag.POWERUP):
-        send_to_char(g, ch, "@WYou stop powering up.@n")
+        ch.send("@WYou stop powering up.@n")
         set_flag(ch, PlayerFlag.POWERUP, False)
         return
-    if getCurPL(g, ch) >= getEffMaxPL(g, ch):
-        send_to_char(g, ch, "@WYou are already at max!@n")
+    if ch.current_power_level() >= ch.effective_maximum_power_level():
+        ch.send("@WYou are already at max!@n")
         return
-    if getCurKI(g, ch) < getMaxKI(g, ch) // 20:
-        send_to_char(g, ch, "@WYou do not have enough ki to powerup!@n")
+    if ch.current_ki() < ch.maximum_ki() // 20:
+        ch.send("@WYou do not have enough ki to powerup!@n")
         return
-    reveal_hiding(g, ch, 0)
+    ch.reveal_hiding(0)
     _powerup_begins(g, ch)
     set_flag(ch, PlayerFlag.POWERUP, True)
 
@@ -262,24 +233,24 @@ def do_rescue(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
     arg, _ = take_arg(argument)
 
     if not arg:
-        send_to_char(g, ch, "Whom do you wish to rescue?\r\n")
+        ch.send("Whom do you wish to rescue?\r\n")
         return
     helpee = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)
     if helpee is None:
-        send_to_char(g, ch, g.config_info.play.NOPERSON)
+        ch.send(g.config_info.play.NOPERSON)
     elif helpee is ch:
-        send_to_char(g, ch, "You can't help yourself any more than this!\r\n")
+        ch.send("You can't help yourself any more than this!\r\n")
     elif helpee.fighting is None:
-        send_to_char(g, ch, "They are not fighting anyone!\r\n")
-    elif ch.fighting is not None and not char_is_npc(ch):
-        send_to_char(g, ch, "You are a little too busy fighting for yourself!\r\n")
+        ch.send("They are not fighting anyone!\r\n")
+    elif ch.fighting is not None and not ch.is_npc():
+        ch.send("You are a little too busy fighting for yourself!\r\n")
     else:
         opponent = nn(helpee.fighting)
         mobbonus = 0
 
-        if char_is_npc(ch):
-            mobbonus = int(char_get_speedi(g, ch) * 0.2)
-        if char_get_speedi(g, ch) + mobbonus < char_get_speedi(g, opponent) and rand_number(g, 1, 3) != 3:
+        if ch.is_npc():
+            mobbonus = int(ch.speed() * 0.2)
+        if ch.speed() + mobbonus < opponent.speed() and rand_number(g, 1, 3) != 3:
             act(
                 g,
                 "@GYou leap towards @g$N@G and try to rescue $M but are too slow!@n",
@@ -312,25 +283,25 @@ def do_rescue(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
         act(g, "@g$n@G leaps in front of you! You are rescued!@n", True, ch, None, helpee, act_target(act_to.vict))
         act(g, "@g$n@G leaps in front of @g$N@G and rescues $M!@n", True, ch, None, helpee, act_target(act_to.notvict))
         stop_fighting(g, opponent)
-        hurt(g, 0, 0, ch, opponent, None, rand_number(g, 1, char_get_level(ch)), 1)
-        hurt(g, 0, 0, opponent, ch, None, rand_number(g, 1, char_get_level(ch)), 1)
+        hurt(g, 0, 0, ch, opponent, None, rand_number(g, 1, ch.total_level()), 1)
+        hurt(g, 0, 0, opponent, ch, None, rand_number(g, 1, ch.total_level()), 1)
 
 
 @ported("do_assist")
 def do_assist(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if ch.fighting is not None:
-        send_to_char(g, ch, "You're already fighting!  How can you assist someone else?\r\n")
+        ch.send("You're already fighting!  How can you assist someone else?\r\n")
         return
     arg, _ = take_arg(argument)
 
     if not arg:
-        send_to_char(g, ch, "Whom do you wish to assist?\r\n")
+        ch.send("Whom do you wish to assist?\r\n")
         return
     helpee = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)
     if helpee is None:
-        send_to_char(g, ch, g.config_info.play.NOPERSON)
+        ch.send(g.config_info.play.NOPERSON)
     elif helpee is ch:
-        send_to_char(g, ch, "You can't help yourself any more than this!\r\n")
+        ch.send("You can't help yourself any more than this!\r\n")
     else:
         # Hit the same enemy the person you're helping is.
         opponent = helpee.fighting
@@ -339,12 +310,12 @@ def do_assist(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 
         if opponent is None:
             act(g, "But nobody is fighting $M!", True, ch, None, helpee, act_target(act_to.actor))
-        elif not char_can_see(g, ch, opponent):
+        elif not ch.can_see(opponent):
             act(g, "You can't see who is fighting $M!", True, ch, None, helpee, act_target(act_to.actor))
         # prevent accidental pkill
         else:
-            reveal_hiding(g, ch, 0)
-            send_to_char(g, ch, "You join the fight!\r\n")
+            ch.reveal_hiding(0)
+            ch.send("You join the fight!\r\n")
             act(g, "$N assists you!", False, helpee, None, ch, act_target(act_to.actor))
             act(g, "$n assists $N.", True, ch, None, helpee, act_target(act_to.notvict))
             if ch.fighting is None:
@@ -355,18 +326,18 @@ def do_assist(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 
 @ported("do_kill")
 def do_kill(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    if char_is_npc(ch) or not has_flag(ch, AdminFlag.INSTANTKILL):
+    if ch.is_npc() or not has_flag(ch, AdminFlag.INSTANTKILL):
         return
     arg, _ = take_arg(argument)
 
     if not arg:
-        send_to_char(g, ch, "Kill who?\r\n")
+        ch.send("Kill who?\r\n")
         return
     vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)
     if vict is None:
-        send_to_char(g, ch, "They aren't here.\r\n")
+        ch.send("They aren't here.\r\n")
     elif ch is vict:
-        send_to_char(g, ch, "Your mother would be so sad.. :(\r\n")
+        ch.send("Your mother would be so sad.. :(\r\n")
     else:
         act(g, "You chop $M to pieces!  Ah!  The blood!", True, ch, None, vict, act_target(act_to.actor))
         act(g, "$N chops you to pieces!", True, vict, None, ch, act_target(act_to.actor))
@@ -379,32 +350,32 @@ def do_flee(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
     arg, _ = take_arg(argument)
 
     if ch.position < POS_RESTING:
-        send_to_char(g, ch, "You are in pretty bad shape, unable to flee!\r\n")
+        ch.send("You are in pretty bad shape, unable to flee!\r\n")
         return
 
     if ch.grappling is not None:
-        send_to_char(g, ch, "You are grappling with someone!\r\n")
+        ch.send("You are grappling with someone!\r\n")
         return
 
     if ch.grappled is not None:
-        send_to_char(g, ch, "You are grappling with someone!\r\n")
+        ch.send("You are grappling with someone!\r\n")
         return
 
     if ch.absorbing is not None:
-        send_to_char(g, ch, "You are absorbing from someone!\r\n")
+        ch.send("You are absorbing from someone!\r\n")
         return
 
     if ch.absorbby is not None:
-        send_to_char(g, ch, "You are being absorbed from by someone!\r\n")
+        ch.send("You are being absorbed from by someone!\r\n")
         return
 
-    if not char_is_npc(ch):
+    if not ch.is_npc():
         fail = False
         for obj in room_contents(g, ch.in_room):
             if obj.kicharge > 0 and obj.user is ch:
                 fail = True
         if fail:
-            send_to_char(g, ch, "You are too busy controlling your attack!\r\n")
+            ch.send("You are too busy controlling your attack!\r\n")
             return
 
     for _ in range(12):
@@ -417,33 +388,29 @@ def do_flee(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
                 attempt = rand_number(g, 0, NUM_OF_DIRS - 1)  # Select a random direction
         else:
             attempt = rand_number(g, 0, NUM_OF_DIRS - 1)  # Select a random direction
-        if char_can_go(g, ch, attempt) and not has_flag(
-            room_of(g, nn(char_get_exit(g, ch, attempt)).to_room), RoomFlag.DEATH
-        ):
+        if ch.can_go(attempt) and not has_flag(room_of(g, nn(ch.exit(attempt)).to_room), RoomFlag.DEATH):
             act(g, "$n panics, and attempts to flee!", True, ch, None, None, act_target(act_to.room))
-            if char_is_npc(ch) and has_flag(room_of(g, nn(char_get_exit(g, ch, attempt)).to_room), RoomFlag.NOMOB):
+            if ch.is_npc() and has_flag(room_of(g, nn(ch.exit(attempt)).to_room), RoomFlag.NOMOB):
                 return
 
             for wall in room_contents(g, ch.in_room):
                 if obj_get_vnum(g, wall) == obj_vnum(79) and wall.cost == attempt:
-                    send_to_char(g, ch, "That direction has a glacial wall blocking it.\r\n")
+                    ch.send("That direction has a glacial wall blocking it.\r\n")
                     return
 
-            if not block_calc(g, ch):
+            if not ch.gets_past_blockers():
                 return
 
             absorbing = ch.absorbing
             if absorbing is not None:
-                send_to_char(g, ch, "You are busy absorbing from {}!\r\n", char_get_name(absorbing))
+                ch.send("You are busy absorbing from {}!\r\n", absorbing.display_name())
                 return
             absorbby = ch.absorbby
             if absorbby is not None:
                 # quirk: reads the skill of whoever ch absorbs, who is no one here (the C++ crashes)
-                if axion_dice(g, 0) < char_get_skill(nn(ch.absorbing), Skill.ABSORB):
-                    send_to_char(
-                        g, ch, "You are being held by {}, they are absorbing you!\r\n", char_get_name(absorbby)
-                    )
-                    send_to_char(g, absorbby, "{} struggles in your grasp!\r\n", char_get_name(ch))
+                if axion_dice(g, 0) < nn(ch.absorbing).skill(Skill.ABSORB):  # pyright: ignore[reportUnknownMemberType]
+                    ch.send("You are being held by {}, they are absorbing you!\r\n", absorbby.display_name())
+                    absorbby.send("{} struggles in your grasp!\r\n", ch.display_name())
                     ch.wait = PULSE_2SEC
                     return
                 act(
@@ -476,10 +443,10 @@ def do_flee(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
                 absorbby.absorbing = None
                 ch.absorbby = None
             if do_simple_move(g, ch, attempt, True):
-                send_to_char(g, ch, "You flee head over heels.\r\n")
+                ch.send("You flee head over heels.\r\n")
                 ch.wait = PULSE_2SEC
             else:
                 act(g, "$n tries to flee, but can't!", True, ch, None, None, act_target(act_to.room))
                 ch.wait = PULSE_2SEC
             return
-    send_to_char(g, ch, "PANIC!  You couldn't escape!\r\n")
+    ch.send("PANIC!  You couldn't escape!\r\n")

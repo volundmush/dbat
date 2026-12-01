@@ -9,7 +9,6 @@ from typing import Any
 from dbat.commands.command import CMD_INFO, acmd, ported
 from dbat.consts import ADMLVL_NONE
 from dbat.entities import Character
-from dbat.entities.character_utils import char_get_name, send_to_char
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_of
 from dbat.structs import GameWorld, command_info
@@ -75,19 +74,19 @@ def do_action(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 
     act_nr = _find_action(g, cmd)
     if act_nr < 0:
-        send_to_char(g, ch, "That action is not supported.\r\n")
+        ch.send("That action is not supported.\r\n")
         return
     action = g.soc_mess_list[act_nr]
     hide = bool(action.hide)
     if not argument:
-        send_to_char(g, ch, "{}\r\n", _message_text(action.char_no_arg))
+        ch.send("{}\r\n", _message_text(action.char_no_arg))
         act(g, _message_text(action.others_no_arg), hide, ch, None, None, act_target(act_to.room))
         return
 
     arg, rest = take_arg(argument)
     part, rest = take_arg(rest)
     if not action.char_body_found and part:
-        send_to_char(g, ch, "Sorry, this social does not support body parts.\r\n")
+        ch.send("Sorry, this social does not support body parts.\r\n")
         return
     if not action.char_found:  # the target word only counts for socials that take one
         arg = ""
@@ -108,16 +107,16 @@ def do_action(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
                 act(g, _message_text(action.others_obj_found), hide, ch, targ, None, act_target(act_to.room))
                 return
         if action.not_found:
-            send_to_char(g, ch, "{}\r\n", _message_text(action.not_found))
+            ch.send("{}\r\n", _message_text(action.not_found))
         else:
-            send_to_char(g, ch, "I don't see anything by that name here.\r\n")
+            ch.send("I don't see anything by that name here.\r\n")
         return
 
     if vict is ch:
         if action.char_auto:
-            send_to_char(g, ch, "{}\r\n", _message_text(action.char_auto))
+            ch.send("{}\r\n", _message_text(action.char_auto))
         else:
-            send_to_char(g, ch, "Erm, no.\r\n")
+            ch.send("Erm, no.\r\n")
         act(g, _message_text(action.others_auto), hide, ch, None, None, act_target(act_to.room))
         return
 
@@ -156,16 +155,16 @@ def do_insult(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 
     arg, _ = take_arg(argument)
     if not arg:
-        send_to_char(g, ch, "I'm sure you don't want to insult *everybody*...\r\n")
+        ch.send("I'm sure you don't want to insult *everybody*...\r\n")
         return
     victim = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)
     if victim is None:
-        send_to_char(g, ch, "Can't hear you!\r\n")
+        ch.send("Can't hear you!\r\n")
         return
     if victim is ch:
-        send_to_char(g, ch, "You feel insulted.\r\n")
+        ch.send("You feel insulted.\r\n")
         return
-    send_to_char(g, ch, "You insult {}.\r\n", char_get_name(victim))
+    ch.send("You insult {}.\r\n", victim.display_name())
     roll = rand_number(g, 0, 2)
     insult = (_SEXED_INSULTS[int(ch.sex == SEX_MALE)][int(victim.sex == SEX_MALE)] if roll == 0
               else "$n calls your mother a bitch!" if roll == 1 else "$n tells you to get lost!")  # fmt: skip
@@ -176,7 +175,6 @@ def do_insult(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 @ported("do_gmote")
 def do_gmote(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.consts import FindFlag, RoomFlag, act_to
-    from dbat.entities.character_utils import char_get_user
     from dbat.net.messages import act, act_target
     from dbat.systems.search import get_char_vis, search_target
     from dbat.util.args import skip_spaces, take_word
@@ -194,29 +192,29 @@ def do_gmote(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 
     act_nr = _find_action(g, cmd)
     if act_nr < 0:
-        out = str_format("@D[@BOOC@D: @g{} {}@n@D]", char_get_user(ch) if ch.admlevel < 1 else char_get_name(ch),
+        out = str_format("@D[@BOOC@D: @g{} {}@n@D]", ch.account_name() if ch.admlevel < 1 else ch.display_name(),
                          argument)  # fmt: skip
         act(g, out, False, ch, None, vict, act_target(act_to.gmote))
         return
     if has_flag(room_of(g, ch.in_room), RoomFlag.SOUNDPROOF):
-        send_to_char(g, ch, "The walls seem to absorb your actions.\r\n")
+        ch.send("The walls seem to absorb your actions.\r\n")
         return
     action = g.soc_mess_list[act_nr]
     if not action.char_found:
         arg = ""
     if not arg:
         if not _message_text(action.others_no_arg):
-            send_to_char(g, ch, "Who are you going to do that to?\r\n")
+            ch.send("Who are you going to do that to?\r\n")
             return
         seen = _message_text(action.others_no_arg)
     else:
         vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_WORLD)
         if vict is None:
-            send_to_char(g, ch, "{}\r\n", _message_text(action.not_found))
+            ch.send("{}\r\n", _message_text(action.not_found))
             return
         if vict is ch:
             if not _message_text(action.others_auto):
-                send_to_char(g, ch, "{}\r\n", _message_text(action.char_auto))
+                ch.send("{}\r\n", _message_text(action.char_auto))
                 return
             seen = _message_text(action.others_auto)
         elif vict.position < action.min_victim_position:

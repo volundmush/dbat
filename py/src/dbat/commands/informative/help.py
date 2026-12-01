@@ -32,13 +32,6 @@ from dbat.entities import Character
 from dbat.entities.accessors import (
     ps_of,
 )
-from dbat.entities.character_utils import (
-    char_get_level,
-    char_get_name,
-    char_is_npc,
-    char_is_outside,
-    send_to_char,
-)
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
 from dbat.name_table import name_table
@@ -78,17 +71,13 @@ def do_time(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
     day = t.day + 1  # day in [1..30]
     weekday = day % 6  # 30 days in a month, 6 days a week
 
-    send_to_char(
-        g,
-        ch,
+    ch.send(
         "It is {:d} o'clock {}, on {}.\r\n",
         12 if t.hours % 12 == 0 else t.hours % 12,
         "PM" if t.hours >= 12 else "AM",
         weekdays[weekday],
     )
-    send_to_char(
-        g, ch, "The {:d}{} Day of the {}, Year {:d}.\r\n", day, _ordinal_suffix(day), month_name[t.month], t.year
-    )
+    ch.send("The {:d}{} Day of the {}, Year {:d}.\r\n", day, _ordinal_suffix(day), month_name[t.month], t.year)
 
 
 _SKY_LOOK = ("cloudless", "cloudy", "rainy", "lit by flashes of lightning")
@@ -97,26 +86,16 @@ _SKY_LOOK = ("cloudless", "cloudy", "rainy", "lit by flashes of lightning")
 @ported("do_weather")
 def do_weather(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     w = g.weather_info
-    if char_is_outside(g, ch):
-        send_to_char(
-            g,
-            ch,
+    if ch.is_outside():
+        ch.send(
             "The sky is {} and {}.\r\n",
             _SKY_LOOK[w.sky],
             "you feel a warm wind from south" if w.change >= 0 else "your foot tells you bad weather is due",
         )
         if has_flag(ch, AdminFlag.KNOWWEATHER):
-            send_to_char(
-                g,
-                ch,
-                "Pressure: {:d} (change: {:d}), Sky: {:d} ({})\r\n",
-                w.pressure,
-                w.change,
-                w.sky,
-                _SKY_LOOK[w.sky],
-            )
+            ch.send("Pressure: {:d} (change: {:d}), Sky: {:d} ({})\r\n", w.pressure, w.change, w.sky, _SKY_LOOK[w.sky])
     else:
-        send_to_char(g, ch, "You have no feeling about the weather at all.\r\n")
+        ch.send("You have no feeling about the weather at all.\r\n")
 
 
 def search_help(g: GameWorld, argument: str, level: int) -> int | None:
@@ -153,26 +132,26 @@ def do_help(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
     text = skip_spaces(argument)
 
     if not g.help_table:
-        send_to_char(g, ch, "No help available.\r\n")
+        ch.send("No help available.\r\n")
         return
 
     if not text:
-        send_to_char(g, ch, g.help if ch.admlevel < ADMLVL_IMMORT else g.ihelp)
+        ch.send(g.help if ch.admlevel < ADMLVL_IMMORT else g.ihelp)
         return
 
     text = text.replace(" ", "-")
 
     topic = search_help(g, until_nul(text), ch.admlevel)
     if topic is None:
-        send_to_char(g, ch, "There is no help on that word.\r\n")
+        ch.send("There is no help on that word.\r\n")
         if ch.admlevel < 3:
             mudlog(
                 g,
                 LOG_NRM,
-                max(ADMLVL_IMPL, 0 if char_is_npc(ch) else ch.invis_level),
+                max(ADMLVL_IMPL, 0 if ch.is_npc() else ch.invis_level),
                 True,
                 "{} tried to get help on {}",
-                char_get_name(ch),
+                ch.display_name(),
                 text,
             )
         # the entries ch may read that start with the same letter and are within two edits of it
@@ -183,19 +162,19 @@ def do_help(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
             if levenshtein_distance(text, entry.keywords) > 2:
                 continue
             if not found:
-                send_to_char(g, ch, "\r\nDid you mean:\r\n")
+                ch.send("\r\nDid you mean:\r\n")
             found = True
-            send_to_char(g, ch, "  {}\r\n", entry.keywords)
+            ch.send("  {}\r\n", entry.keywords)
         return
     if g.help_table[topic].min_level > ch.admlevel:
-        send_to_char(g, ch, "There is no help on that word.\r\n")
+        ch.send("There is no help on that word.\r\n")
         return
     buf = "@b~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~@n\n"
     buf += g.help_table[topic].entry
     buf += "@b~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~@n\n"
     if ch.admlevel > 0:
         buf += str_format("@WHelp File Level@w: @D(@R{:d}@D)@n\n", g.help_table[topic].min_level)
-    send_to_char(g, ch, buf)
+    ch.send(buf)
 
 
 @ported("do_gen_ps")
@@ -203,30 +182,30 @@ def do_gen_ps(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
     """Shows one of the fixed text files (credits, news, motd, ...)"""
     match subcmd:
         case c.SCMD_CREDITS:
-            send_to_char(g, ch, g.credits)
+            ch.send(g.credits)
         case c.SCMD_NEWS:
-            send_to_char(g, ch, g.news)
+            ch.send(g.news)
             ch.lastpl = game_now(g)
         case c.SCMD_INFO:
-            send_to_char(g, ch, g.info)
+            ch.send(g.info)
         case c.SCMD_WIZLIST:
-            send_to_char(g, ch, g.wizlist)
+            ch.send(g.wizlist)
         case c.SCMD_IMMLIST:
-            send_to_char(g, ch, g.immlist)
+            ch.send(g.immlist)
         case c.SCMD_HANDBOOK:
-            send_to_char(g, ch, g.handbook)
+            ch.send(g.handbook)
         case c.SCMD_POLICIES:
-            send_to_char(g, ch, str_format("--------------------\r\n{}\r\n--------------------\r\n", g.policies))
+            ch.send(str_format("--------------------\r\n{}\r\n--------------------\r\n", g.policies))
         case c.SCMD_MOTD:
-            send_to_char(g, ch, g.motd)
+            ch.send(g.motd)
         case c.SCMD_IMOTD:
-            send_to_char(g, ch, g.imotd)
+            ch.send(g.imotd)
         case c.SCMD_CLEAR:
-            send_to_char(g, ch, "\033[H\033[J")
+            ch.send("\033[H\033[J")
         case c.SCMD_VERSION:
             pass
         case c.SCMD_WHOAMI:
-            send_to_char(g, ch, "{}\r\n", char_get_name(ch))
+            ch.send("{}\r\n", ch.display_name())
         case _:
             mud_log("SYSERR: Unhandled case in do_gen_ps. ({:d})", subcmd)
 
@@ -240,10 +219,10 @@ def do_color(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 
     tp = -1 if not arg else search_block(arg, _CTYPES.names, False)
     if tp == -1:
-        send_to_char(g, ch, "Usage: color [ off | on ]\r\n")
+        ch.send("Usage: color [ off | on ]\r\n")
         return
     set_flag(ch, PrefFlag.COLOR, tp == C_ON)
-    send_to_char(g, ch, "Your color is now @o{}@n.\r\n", _CTYPES[tp])
+    ch.send("Your color is now @o{}@n.\r\n", _CTYPES[tp])
 
 
 def _onoff(a: bool) -> str:
@@ -256,7 +235,7 @@ def _yesno(a: bool) -> str:
 
 @ported("do_toggle")
 def do_toggle(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    if char_is_npc(ch):
+    if ch.is_npc():
         return
 
     def on(flag: PrefFlag) -> bool:
@@ -265,25 +244,19 @@ def do_toggle(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
     wimp = "OFF" if ch.wimp_level == 0 else str_format("{:<3}", printf_digits(ch.wimp_level, 3))
 
     if ch.admlevel:
-        send_to_char(
-            g,
-            ch,
+        ch.send(
             "      Buildwalk: {:<3}    Clear Screen in OLC: {:<3}\r\n",
             _onoff(on(PrefFlag.BUILDWALK)),
             _onoff(on(PrefFlag.CLS)),
         )
-        send_to_char(
-            g,
-            ch,
+        ch.send(
             "      No Hassle: {:<3}          Holylight: {:<3}         Room Flags: {:<3}\r\n",
             _onoff(on(PrefFlag.NOHASSLE)),
             _onoff(on(PrefFlag.HOLYLIGHT)),
             _onoff(on(PrefFlag.ROOMFLAGS)),
         )
 
-    send_to_char(
-        g,
-        ch,
+    ch.send(
         "Hit Pnt Display: {:<3}         Brief Mode: {:<3}     Summon Protect: {:<3}\r\n   Move Display: {:<3}       Compact Mode: {:<3}           On Quest: {:<3}\r\n    Exp Display: {:<3}             NoTell: {:<3}       Repeat Comm.: {:<3}\r\n     Ki Display: {:<3}               Deaf: {:<3}         Wimp Level: {:<3}\r\n Gossip Channel: {:<3}    Auction Channel: {:<3}      Grats Channel: {:<3}\r\n      Auto Loot: {:<3}          Auto Gold: {:<3}        Color Level: {}\r\n     Auto Split: {:<3}           Auto Sac: {:<3}           Auto Mem: {:<3}\r\n     View Order: {:<3}        Auto Assist: {:<3}     Auto Show Exit: {:<3}\r\n    TNL Display: {:<3}    ",
         _onoff(on(PrefFlag.DISPHP)),
         _onoff(on(PrefFlag.BRIEF)),
@@ -313,7 +286,7 @@ def do_toggle(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
     )
 
     if g.config_info.play.enable_compression:
-        send_to_char(g, ch, "    Compression: {:<3}\r\n", _onoff(not on(PrefFlag.NOCOMPRESS)))
+        ch.send("    Compression: {:<3}\r\n", _onoff(not on(PrefFlag.NOCOMPRESS)))
 
 
 def sort_commands(g: GameWorld) -> None:
@@ -332,25 +305,23 @@ def do_commands(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
 
     if arg:
         who = find_char(g, ch, search_target(arg), FindFlag.CHAR_WORLD, "Who is that?\r\n")
-        if not isinstance(who, Rejected) and char_is_npc(who):
+        if not isinstance(who, Rejected) and who.is_npc():
             who = Rejected("Who is that?\r\n")
         if reject(who, g, ch):
             return
         vict = who
-        if char_get_level(ch) < char_get_level(vict):
-            send_to_char(g, ch, "You can't see the commands of people above your level.\r\n")
+        if ch.total_level() < vict.total_level():
+            ch.send("You can't see the commands of people above your level.\r\n")
             return
 
     socials = subcmd == SCMD_SOCIALS
     wizhelp = subcmd == SCMD_WIZHELP
 
-    send_to_char(
-        g,
-        ch,
+    ch.send(
         "The following {}{} are available to {}:\r\n",
         "privileged " if wizhelp else "",
         "socials" if socials else "commands",
-        "you" if vict is ch else char_get_name(vict),
+        "you" if vict is ch else vict.display_name(),
     )
 
     sort_info = g.cmd_sort_info
@@ -363,7 +334,7 @@ def do_commands(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
         info = g.complete_cmd_info[sort_info[cmd_num]]
         cmd_num += 1
 
-        if info.minimum_level < 0 or char_get_level(vict) < info.minimum_level:
+        if info.minimum_level < 0 or vict.total_level() < info.minimum_level:
             continue
         if info.minimum_admlevel < 0 or vict.admlevel < info.minimum_admlevel:
             continue
@@ -373,11 +344,11 @@ def do_commands(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
             continue
 
         label = str_format("({})", info.command) if check_disabled(g, info) else info.command
-        send_to_char(g, ch, "{:<11}{}", label, "\r\n" if no % 7 == 0 else "")
+        ch.send("{:<11}{}", label, "\r\n" if no % 7 == 0 else "")
         no += 1
 
     if no % 7 != 1:
-        send_to_char(g, ch, "\r\n")
+        ch.send("\r\n")
 
 
 @ported("do_history")
@@ -386,30 +357,30 @@ def do_history(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
 
     type_ = search_block(arg, history_types.names, False)
     if not arg or type_ < 0:
-        send_to_char(g, ch, "Usage: history <")
+        ch.send("Usage: history <")
         for i in range(NUM_HIST):
             shown = i != 3 or ch.admlevel >= 1  # the fourth is for immortals
             if shown:
-                send_to_char(g, ch, " {} ", history_types[i])
+                ch.send(" {} ", history_types[i])
             if i + 1 == NUM_HIST:
-                send_to_char(g, ch, ">\r\n")
+                ch.send(">\r\n")
             elif shown:
-                send_to_char(g, ch, "|")
+                ch.send("|")
         return
 
     ps = ps_of(g, ch, "comm_hist")
     history = ps.comm_hist[type_] if ps is not None else None
     if not history or not history[0]:
-        send_to_char(g, ch, "You have no history in that channel.\r\n")
+        ch.send("You have no history in that channel.\r\n")
         return
     for line in history:
-        send_to_char(g, ch, line)
+        ch.send(line)
 
 
 def add_history(g: GameWorld, ch: Character, text: str, type_: int) -> None:
     """text, stamped with the hour and minute (local time, as localtime() gives it), added to ch's history of that
     type and to the whole of it."""
-    if char_is_npc(ch) or ch.player_specials is None:
+    if ch.is_npc() or ch.player_specials is None:
         return
     history = ch.player_specials.comm_hist[type_]
     now = time.localtime(game_now(g))

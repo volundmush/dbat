@@ -11,6 +11,7 @@ semantics")."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+lazy from collections.abc import Iterator
 
 from dbat.c_enum import c_enum
 from dbat.consts import (
@@ -28,6 +29,8 @@ from dbat.skills import Ability, Skill
 from dbat.util.formatting import Char
 from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, room_vnum, shop_vnum, trig_vnum, zone_vnum
 lazy from dbat.entities import Character, Guild, MobPrototype, Object, ObjectPrototype, Room, Shop, Zone
+lazy from dbat.entities.accessors import char_by_id, obj_by_id
+lazy from dbat.entities.iterate import each_member_of, walk
 
 __all__ = [
     "SIZEOF",
@@ -1176,6 +1179,24 @@ class GameWorld:
         self.zones = vnum_table[zone_vnum, Zone](lambda: Zone(self))
         self.shops = vnum_table[shop_vnum, Shop](lambda: Shop(self))
         self.guilds = vnum_table[guild_vnum, Guild](lambda: Guild(self))
+
+    def each_character(self) -> Iterator[Character]:
+        """Every character in the game, NPCs and players alike."""
+        return walk([(id_, 0) for id_, _ in self.characters.visit()], lambda id_: char_by_id(self, id_), lambda _: 0)
+
+    def each_object(self) -> Iterator[Object]:
+        """Every object in the game, wherever it is."""
+        return walk([(id_, 0) for id_, _ in self.objects.visit()], lambda id_: obj_by_id(self, id_), lambda _: 0)
+
+    def each_connection(self) -> Iterator[descriptor_data]:
+        """Every connection, playing or not."""
+        return walk([(num, 0) for num, _ in self.descriptors.visit()], self.descriptors.find, lambda _: 0)
+
+    def each_fighting(self) -> Iterator[Character]:
+        return each_member_of(self.combat_list)
+
+    def each_affected(self) -> Iterator[Character]:
+        return each_member_of(self.affect_list)
 
 
 @dataclass(slots=True, eq=False)

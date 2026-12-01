@@ -29,7 +29,6 @@ from dbat.consts import (
 from dbat.db.text.levels import load_levels
 from dbat.db.world.boot import index_boot
 from dbat.entities import Character
-from dbat.entities.character_utils import send_to_char
 from dbat.io.load_error import load_error
 from dbat.io.paths import why_unreadable
 from dbat.io.reader import chopped_piece, fgets_piece, text_reader
@@ -129,25 +128,25 @@ def do_reboot(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 
     if str_eq_nocase(arg, "all") or arg[:1] == "*":
         if load_levels(g) < 0:
-            send_to_char(g, ch, "Cannot read level configurations\r\n")
+            ch.send("Cannot read level configurations\r\n")
         for keyword in _RELOAD_ALL_ORDER:
             all_says = _CANT_READ[keyword][1]
             if not reload_page(g, keyword) and all_says:
-                send_to_char(g, ch, "{}", all_says)
+                ch.send("{}", all_says)
         _reload_help(g)
     elif str_eq_nocase(arg, "levels"):
         if load_levels(g) < 0:
-            send_to_char(g, ch, "Cannot read level configurations\r\n")
+            ch.send("Cannot read level configurations\r\n")
     elif str_eq_nocase(arg, "xhelp"):
         _reload_help(g)
     elif (page := next((p[0] for p in PAGES if str_eq_nocase(p[0], arg)), None)) is not None:
         if not reload_page(g, page):
-            send_to_char(g, ch, "{}", _CANT_READ[page][0])
+            ch.send("{}", _CANT_READ[page][0])
     else:
-        send_to_char(g, ch, "Unknown reload option.\r\n")
+        ch.send("Unknown reload option.\r\n")
         return
 
-    send_to_char(g, ch, g.config_info.play.OK)
+    ch.send(g.config_info.play.OK)
 
 
 def reboot_wizlists(g: GameWorld) -> None:

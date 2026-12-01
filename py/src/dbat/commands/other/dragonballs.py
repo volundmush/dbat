@@ -48,16 +48,11 @@ from dbat.entities.accessors import (
     char_set_real_abils_wis,
 )
 from dbat.entities.character_utils import (
-    char_get_name,
     mob_proto_of,
-    reveal_hiding,
-    send_to_char,
     send_to_imm,
 )
 from dbat.entities.characters import read_mobile
-from dbat.entities.extract import extract_char, extract_obj
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import each_desc
 from dbat.entities.objects import obj_get_vnum, read_object
 from dbat.entities.relocate import char_to_room
 from dbat.entities.room_utils import room_of, room_sect
@@ -157,7 +152,7 @@ def wishSYS(g: GameWorld) -> None:
         elif count == 0:
             dragon = char_by_id(g, g.EDRAGON_uid)
             if dragon is not None:
-                extract_char(g, dragon)
+                dragon.extract()
             g.SHENRON = False
         g.DRAGONC -= 1
         if count == 0:
@@ -188,7 +183,7 @@ def wishSYS(g: GameWorld) -> None:
         char_to_room(g, read_mobile(g, vnum), getattr(g, field_))
     dragon = char_by_id(g, g.EDRAGON_uid)
     if dragon is not None:
-        extract_char(g, dragon)
+        dragon.extract()
     g.SHENRON = False
     g.DRAGONC = 0
 
@@ -209,13 +204,13 @@ def _dragon_ball_index(g: GameWorld, obj: Object) -> int | None:
 @ported("do_summon")
 def do_summon(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if not has_flag(room_of(g, ch.in_room), RoomFlag.EARTH):
-        send_to_char(g, ch, "@wYou can not summon Shenron when you are not on earth.@n\r\n")
+        ch.send("@wYou can not summon Shenron when you are not on earth.@n\r\n")
         return
     if has_flag(room_of(g, ch.in_room), RoomFlag.NOINSTANT) or has_flag(room_of(g, ch.in_room), RoomFlag.PEACEFUL):
-        send_to_char(g, ch, "You can not summon shenron in this protected area!\r\n")
+        ch.send("You can not summon shenron in this protected area!\r\n")
         return
     if room_sect(g, ch.in_room) == SECT_INSIDE:
-        send_to_char(g, ch, "Go outside to summon Shenron!\r\n")
+        ch.send("Go outside to summon Shenron!\r\n")
         return
     # all seven, and none of them fakes
     held = [False] * 7
@@ -224,10 +219,10 @@ def do_summon(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
         if ball is not None and not has_flag(obj, ExtraFlag.FORGED):
             held[ball] = True
     if not all(held):
-        send_to_char(g, ch, "@wYou do not have all the dragon balls and can not summon the dragon!@n\r\n")
+        ch.send("@wYou do not have all the dragon balls and can not summon the dragon!@n\r\n")
         return
 
-    reveal_hiding(g, ch, 0)
+    ch.reveal_hiding(0)
     act(
         g,
         "@WYou place the dragon balls on the ground and with both hands outstretched towards them you say '@CArise Eternal Dragon Shenron!@W'@n",
@@ -262,7 +257,7 @@ def do_summon(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
             continue
         used[ball] = True
         obj.leave()
-        extract_obj(g, obj)
+        obj.extract()
     if mob_proto_of(g, mob_vnum(21)) is None:
         send_to_imm(g, "Shenron doesn't exist!")
         return
@@ -327,7 +322,7 @@ def _more_armor(g: GameWorld, wch: Character) -> None:
 
 def _more_skill_slots(g: GameWorld, wch: Character) -> None:
     roll = rand_number(g, 1, 3)
-    send_to_char(g, wch, "@GYou suddenly feel like you could learn {:d} more skills!@n\r\n", roll)
+    wch.send("@GYou suddenly feel like you could learn {:d} more skills!@n\r\n", roll)
     wch.skill_slots = wch.skill_slots + roll
 
 
@@ -358,7 +353,7 @@ def _grant_boon(b: _boon) -> Callable[[_wisher], bool]:
             g.DRAGONR,
             str_format(
                 "@wShenron says, '@CYour wish has been granted, {} {}!{}@w'@n\r\n",
-                char_get_name(wch),
+                wch.display_name(),
                 b.granted,
                 _second_wish(g),
             ),
@@ -373,9 +368,9 @@ def _grant_boon(b: _boon) -> Callable[[_wisher], bool]:
             ADMLVL_GOD,
             True,
             "Shenron: {} has made {} on {}.",
-            char_get_name(w.ch),
+            w.ch.display_name(),
             b.logged,
-            char_get_name(wch),
+            wch.display_name(),
         )
         w.ch.wait = PULSE_4SEC
         return True
@@ -394,7 +389,7 @@ def _not_dead(g: GameWorld, wch: Character) -> None:
     send_to_room(
         g,
         g.DRAGONR,
-        str_format("@wShenron says, '@C{} is not dead, and can not be revived.@w'@n\r\n", char_get_name(wch)),
+        str_format("@wShenron says, '@C{} is not dead, and can not be revived.@w'@n\r\n", wch.display_name()),
     )
 
 
@@ -407,10 +402,8 @@ def _return_to_life(g: GameWorld, wch: Character, zero_is_300: bool) -> None:
     wch.leave()
     char_to_room(g, wch, room_vnum(300) if zero_is_300 and opt_le(wch.droom, room_vnum(0)) else wch.droom)
     look_at_room(g, wch.in_room, wch, 0)
-    send_to_char(
-        g,
-        wch,
-        "@wYou smile as the golden halo above your head disappears! You have returned to life where you had last died!@n\r\n",
+    wch.send(
+        "@wYou smile as the golden halo above your head disappears! You have returned to life where you had last died!@n\r\n"
     )
     set_flag(wch, AffFlag.SPIRIT, False)
     set_flag(wch, AffFlag.ETHEREAL, False)
@@ -433,7 +426,7 @@ def _revive(w: _wisher) -> bool:
             g.DRAGONR,
             str_format(
                 "@wShenron says, '@CYour wish has been granted, {} has returned to life!{}@w'@n\r\n",
-                char_get_name(named[0]),
+                named[0].display_name(),
                 _second_wish(g),
             ),
         )
@@ -445,8 +438,8 @@ def _revive(w: _wisher) -> bool:
             ADMLVL_GOD,
             True,
             "Shenron: {} has made a revive wish on {}.",
-            char_get_name(w.ch),
-            char_get_name(named[0]),
+            w.ch.display_name(),
+            named[0].display_name(),
         )
         return True  # quirk: no wait for this one
 
@@ -466,8 +459,8 @@ def _revive(w: _wisher) -> bool:
             g.DRAGONR,
             str_format(
                 "@wShenron says, '@CYour wish has been granted, {} and {} have returned to life!{}@w'@n\r\n",
-                char_get_name(named[0]),
-                char_get_name(named[1]),
+                named[0].display_name(),
+                named[1].display_name(),
                 _second_wish(g),
             ),
         )
@@ -477,9 +470,9 @@ def _revive(w: _wisher) -> bool:
             g.DRAGONR,
             str_format(
                 "@wShenron says, '@CYour wish has been granted, {}, {}, and {} have returned to life!!{}@w'@n\r\n",
-                char_get_name(named[0]),
-                char_get_name(named[1]),
-                char_get_name(named[2]),
+                named[0].display_name(),
+                named[1].display_name(),
+                named[2].display_name(),
                 _second_wish(g),
             ),
         )
@@ -494,8 +487,8 @@ def _revive(w: _wisher) -> bool:
             ADMLVL_GOD,
             True,
             "Shenron: {} has made a revive wish on {}.",
-            char_get_name(w.ch),
-            char_get_name(named[1]),
+            w.ch.display_name(),
+            named[1].display_name(),
         )
     else:
         mudlog(
@@ -504,9 +497,9 @@ def _revive(w: _wisher) -> bool:
             ADMLVL_GOD,
             True,
             "Shenron: {} has made a revive wish on {} and {}.",
-            char_get_name(w.ch),
-            char_get_name(named[1]),
-            char_get_name(named[2]),
+            w.ch.display_name(),
+            named[1].display_name(),
+            named[2].display_name(),
         )
     w.ch.wait = PULSE_4SEC
     return True
@@ -521,7 +514,7 @@ def _immortality(w: _wisher) -> bool:
         g,
         g.DRAGONR,
         str_format(
-            "@wShenron says, '@CYour wish has been granted, {} is now immortal!@w'@n\r\n", char_get_name(w.first())
+            "@wShenron says, '@CYour wish has been granted, {} is now immortal!@w'@n\r\n", w.first().display_name()
         ),
     )
     set_flag(w.first(), PlayerFlag.IMMORTAL, True)
@@ -534,8 +527,8 @@ def _immortality(w: _wisher) -> bool:
         ADMLVL_GOD,
         True,
         "Shenron: {} has made a immortal wish on {}.",
-        char_get_name(w.ch),
-        char_get_name(w.first()),
+        w.ch.display_name(),
+        w.first().display_name(),
     )
     w.ch.wait = PULSE_4SEC
     return True
@@ -558,7 +551,7 @@ def _mortality(w: _wisher) -> bool:
         g.DRAGONR,
         str_format(
             "@wShenron says, '@CYour wish has been granted, {} is now mortal!{}@w'@n\r\n",
-            char_get_name(w.first()),
+            w.first().display_name(),
             _second_wish(g),
         ),
     )
@@ -570,8 +563,8 @@ def _mortality(w: _wisher) -> bool:
         ADMLVL_GOD,
         True,
         "Shenron: {} has made a mortal wish on {}.",
-        char_get_name(w.ch),
-        char_get_name(w.first()),
+        w.ch.display_name(),
+        w.first().display_name(),
     )
     w.ch.wait = PULSE_4SEC
     return True
@@ -587,12 +580,12 @@ def _senzus(w: _wisher) -> bool:
         g.DRAGONR,
         str_format(
             "@wShenron says, '@CYour wish has been granted, {} now possesses 10 senzus!{}@w'@n\r\n",
-            char_get_name(w.first()),
+            w.first().display_name(),
             _second_wish(g),
         ),
     )
     g.SELFISHMETER += 1
-    mudlog(g, LOG_NRM, ADMLVL_GOD, True, "Shenron: {} has made a senzu wish.", char_get_name(w.ch))
+    mudlog(g, LOG_NRM, ADMLVL_GOD, True, "Shenron: {} has made a senzu wish.", w.ch.display_name())
     return True
 
 
@@ -602,10 +595,10 @@ def _roleplay(w: _wisher) -> bool:
         g,
         g.DRAGONR,
         str_format(
-            "@wShenron says, '@CYour wish has been granted, {}!{}@w'@n\r\n", char_get_name(w.first()), _second_wish(g)
+            "@wShenron says, '@CYour wish has been granted, {}!{}@w'@n\r\n", w.first().display_name(), _second_wish(g)
         ),
     )
-    mudlog(g, LOG_NRM, ADMLVL_GOD, True, "Shenron: {} has made a roleplay wish.", char_get_name(w.ch))
+    mudlog(g, LOG_NRM, ADMLVL_GOD, True, "Shenron: {} has made a roleplay wish.", w.ch.display_name())
     w.ch.wait = PULSE_4SEC
     return True
 
@@ -706,8 +699,8 @@ def shenron_hears(g: GameWorld, ch: Character, text: str) -> bool:
         return True
 
     w = _wisher(g, ch)
-    for d in each_desc(g):
-        if d.connected != CON_PLAYING or d.character is None or char_get_name(d.character) not in text:
+    for d in g.each_connection():
+        if d.connected != CON_PLAYING or d.character is None or d.character.display_name() not in text:
             continue
         if None in w.named:
             w.named[w.named.index(None)] = d.character

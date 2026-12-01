@@ -61,29 +61,7 @@ from dbat.entities.accessors import (
     char_set_conditions,
     obj_by_id,
 )
-from dbat.entities.character_utils import (
-    char_can_see,
-    char_get_level,
-    char_get_mob_vnum,
-    char_get_name,
-    char_get_skill,
-    char_is_npc,
-    char_set_skills_base,
-    decCurHealth,
-    decCurKI,
-    decCurST,
-    getCurKI,
-    getCurPL,
-    getCurST,
-    getEffMaxPL,
-    getMaxKI,
-    getMaxST,
-    incCurHealth,
-    incCurKI,
-    incCurST,
-)
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.relocate import obj_weight_changed
 from dbat.flags import GameFlag
 from dbat.io.reader import c_atoll
 from dbat.name_table import type_name
@@ -167,15 +145,15 @@ def _uid_or_none(c: Character | None) -> str:
     return uid_text(c.id) if c is not None else ""
 
 
-def _points(q: field_query, c: Character, inc: Callable[[GameWorld, Character, int, bool], int],
-            dec: Callable[[GameWorld, Character, int, int], int]) -> None:  # fmt: skip
+def _points(q: field_query, c: Character, inc: Callable[[Character, int, bool], int],
+            dec: Callable[[Character, int, int], int]) -> None:  # fmt: skip
     """Raising (or, for nothing or less, lowering) health, ki or stamina by the argument."""
     if q.has_arg():
         addition = c_atoll(q.subfield)
         if addition > 0:
-            inc(q.g, c, addition, True)
+            inc(c, addition, True)
         else:
-            dec(q.g, c, addition, 0)
+            dec(c, addition, 0)
 
 
 def _char_has_item(g: GameWorld, item: str, ch: Character) -> bool:
@@ -218,7 +196,7 @@ def _pos(q: field_query, c: Character) -> str:
 
 
 def _prac(q: field_query, c: Character) -> str:
-    if char_is_npc(c) and c.in_room is not None:
+    if c.is_npc() and c.in_room is not None:
         send_to_room(q.g, c.in_room, "Error!: Report this trigger error to the coding authorities!\r\n")
     if q.has_arg():
         points = c.practice_points + parse_int(q.subfield)
@@ -238,13 +216,13 @@ def _size(q: field_query, c: Character) -> str:
 
 def _skillset(q: field_query, c: Character) -> str:
     """skillset("<skill name>" <amount>): a field, which gives nothing."""
-    if not char_is_npc(c) and q.has_arg():
+    if not c.is_npc() and q.has_arg():
         skillname, rest = take_quoted(q.subfield)
         rest = skip_spaces(rest)
         if rest and is_number(rest):
             skillnum = Skill.find(skillname)
             if skillnum is not None:
-                char_set_skills_base(c, skillnum, max(0, min(100, parse_int(rest))))
+                c.set_skill_base(skillnum, max(0, min(100, parse_int(rest))))
     return ""
 
 
@@ -253,14 +231,14 @@ def _skill_percent(g: GameWorld, ch: Character, skill: str) -> str:
     skillnum = Skill.find(skill)
     if skillnum is None:
         return "unknown skill"
-    return _number(char_get_skill(ch, skillnum))
+    return _number(ch.skill(skillnum))
 
 
 def _vnum_char(q: field_query, c: Character) -> str:
     if q.has_arg():
-        return _number(int(raw_or_none(char_get_mob_vnum(q.g, c)) == parse_int(q.subfield)) if char_is_npc(c) else -1)
+        return _number(int(raw_or_none(c.mob_vnum()) == parse_int(q.subfield)) if c.is_npc() else -1)
     # -1 for a player, which is deprecated: %actor.is_pc% says so --Welcor 09/03
-    return _number(raw_or_none(char_get_mob_vnum(q.g, c))) if char_is_npc(c) else "-1"
+    return _number(raw_or_none(c.mob_vnum())) if c.is_npc() else "-1"
 
 
 def _global_char(q: field_query, c: Character) -> str:
@@ -268,7 +246,7 @@ def _global_char(q: field_query, c: Character) -> str:
     owner is."""
     from dbat.dg.dg_variables import plain_variable
 
-    if not char_is_npc(c) or c.script is None:
+    if not c.is_npc() or c.script is None:
         return ""
     return plain_variable(q.g, q.go, c.script, None, MOB_TRIGGER, q.subfield)
 
@@ -280,7 +258,7 @@ def _carrying(q: field_query, c: Character) -> bool:
 
 def _canbeseen(q: field_query, c: Character) -> str:
     self_ = q.go if isinstance(q.go, Character) else None
-    return _yes_no(not (q.type == MOB_TRIGGER and self_ is not None and not char_can_see(q.g, self_, c)))
+    return _yes_no(not (q.type == MOB_TRIGGER and self_ is not None and not self_.can_see(c)))
 
 
 def _next_in_room(q: field_query, c: Character) -> str:
@@ -320,20 +298,20 @@ def _rpp(q: field_query, c: Character) -> str:
 
 
 def _hitp(q: field_query, c: Character) -> str:
-    _points(q, c, incCurHealth, decCurHealth)
+    _points(q, c, Character.gain_health, Character.lose_health)
     if q.has_arg():
         update_pos(q.g, c)
-    return _number(getCurPL(q.g, c))
+    return _number(c.current_power_level())
 
 
 def _mana(q: field_query, c: Character) -> str:
-    _points(q, c, incCurKI, decCurKI)
-    return _number(getCurKI(q.g, c))
+    _points(q, c, Character.gain_ki, Character.lose_ki)
+    return _number(c.current_ki())
 
 
 def _move(q: field_query, c: Character) -> str:
-    _points(q, c, incCurST, decCurST)
-    return _number(getCurST(q.g, c))
+    _points(q, c, Character.gain_stamina, Character.lose_stamina)
+    return _number(c.current_stamina())
 
 
 def _exp(q: field_query, c: Character) -> str:
@@ -359,15 +337,15 @@ _CHAR_FIELDS: tuple[tuple[str, _char_get], ...] = (
     ("align", _align),
     ("bank", _bank),
     ("canbeseen", _canbeseen),
-    ("carry", lambda q, c: _yes_no(not char_is_npc(c) and _carrying(q, c))),
+    ("carry", lambda q, c: _yes_no(not c.is_npc() and _carrying(q, c))),
     ("cha", lambda q, c: _ability(q, c, "cha")),
     ("clan", lambda q, c: "0"),
-    ("class", lambda q, c: "blank" if char_is_npc(c) else c.sensei.pc_name),
+    ("class", lambda q, c: "blank" if c.is_npc() else c.sensei.pc_name),
     ("con", lambda q, c: _ability(q, c, "con")),
     ("dead", lambda q, c: _yes_no(has_flag(c, AffFlag.SPIRIT))),
     ("death", _deathtime),
     ("dex", lambda q, c: _ability(q, c, "dex")),
-    ("drag", lambda q, c: _yes_no(not char_is_npc(c) and c.drag is not None)),
+    ("drag", lambda q, c: _yes_no(not c.is_npc() and c.drag is not None)),
     ("drunk", lambda q, c: _condition(q, c, DRUNK)),
     ("eq", _eq),
     ("exp", _exp),
@@ -386,17 +364,17 @@ _CHAR_FIELDS: tuple[tuple[str, _char_get], ...] = (
     ("int", lambda q, c: _ability(q, c, "intel")),
     ("inventory", _inventory),
     ("is_killer", lambda q, c: _player_flag_field(q, c, PlayerFlag.KILLER)),
-    ("is_pc", lambda q, c: _yes_no(not char_is_npc(c))),
+    ("is_pc", lambda q, c: _yes_no(not c.is_npc())),
     ("is_thief", lambda q, c: _player_flag_field(q, c, PlayerFlag.THIEF)),
-    ("level", lambda q, c: _number(char_get_level(c))),
+    ("level", lambda q, c: _number(c.total_level())),
     ("mana", _mana),
     ("master", lambda q, c: _uid_or_none(c.master)),
     # the maxima can't be changed by a script: an argument does nothing
-    ("maxhitp", lambda q, c: _number(getEffMaxPL(q.g, c))),
-    ("maxmana", lambda q, c: _number(getMaxKI(q.g, c))),
-    ("maxmove", lambda q, c: _number(getMaxST(q.g, c))),
+    ("maxhitp", lambda q, c: _number(c.effective_maximum_power_level())),
+    ("maxmana", lambda q, c: _number(c.maximum_ki())),
+    ("maxmove", lambda q, c: _number(c.maximum_stamina())),
     ("move", _move),
-    ("name", lambda q, c: char_get_name(c)),
+    ("name", lambda q, c: c.display_name()),
     ("next_in_room", _next_in_room),
     ("plr", lambda q, c: _named_flag(q, PlayerFlag, lambda f: has_flag(c, f))),
     ("pos", _pos),
@@ -411,7 +389,7 @@ _CHAR_FIELDS: tuple[tuple[str, _char_get], ...] = (
     ("skillset", _skillset),
     ("str", lambda q, c: _ability(q, c, "str")),
     ("thirst", lambda q, c: _condition(q, c, THIRST)),
-    ("tnl", lambda q, c: _number(level_exp(c, char_get_level(c) + 1))),
+    ("tnl", lambda q, c: _number(level_exp(c, c.total_level() + 1))),
     ("varexists", lambda q, c: _yes_no(c.script is not None and c.script.global_vars.find(q.subfield) is not None)),
     ("vnum", _vnum_char),
     ("weight", lambda q, c: _number(c.weight)),
@@ -540,7 +518,7 @@ def _weight(q: field_query, o: Object) -> str:
         before = o.weight
         # an argument of 0, or what isn't a number, makes it weigh nothing
         o.weight = max(0, addition + o.weight) if addition else 0
-        obj_weight_changed(q.g, o, o.weight - before)
+        o.weight_changed(o.weight - before)
     return _number(o.weight)
 
 

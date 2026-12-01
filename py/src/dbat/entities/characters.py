@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 from dbat.consts import (
-    ADMLVL_IMPL,
-    ADMLVL_NONE,
     CON_AEDIT,
     CON_ASSEDIT,
     CON_CEDIT,
@@ -23,56 +21,32 @@ from dbat.consts import (
     CON_TEDIT,
     CON_TRIGEDIT,
     CON_ZEDIT,
-    NO_LAST_TELL,
-    NUM_WEARS,
     POS_STANDING,
     SEX_MALE,
     SIZE_UNDEFINED,
-    SKILL_LANG_COMMON,
-    AffFlag,
     MobFlag,
 )
 from dbat.dg.dg_db_scripts import assign_triggers
 from dbat.dg.dg_handler import copy_proto_script
 from dbat.dg.dg_lookup import char_register, dg_new_mob_uid
 from dbat.entities import Character, MobPrototype
-from dbat.entities.accessors import (
-    char_set_conditions,
-)
 from dbat.entities.character_utils import (
-    admin_set,
-    char_get_level,
-    char_get_mob_vnum,
-    char_get_name,
-    char_is_humanoid,
-    char_set_skills_base,
-    char_set_skills_mod,
-    char_set_speaking,
     mob_proto_of,
 )
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
 from dbat.races import Race
 from dbat.senseis import Sensei
-from dbat.skills import Skill
-from dbat.structs import GameWorld, descriptor_data, player_special_data
+from dbat.structs import GameWorld, descriptor_data
 from dbat.systems.class_ import birth_age, max_age
-from dbat.systems.races import racial_body_parts, set_height_and_weight_by_race
+from dbat.systems.races import racial_body_parts
 from dbat.util.asserts import nn
 from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
 from dbat.value_semantics import assign, reset
-from dbat.vnum import mob_vnum, raw_or_none, room_vnum
+from dbat.vnum import mob_vnum, raw_or_none
 
-__all__ = [
-    "char_assign",
-    "clear_char",
-    "init_char",
-    "mob_stats",
-    "read_mobile",
-    "reset_char",
-    "vnum_mobile",
-]
+__all__ = ["char_assign", "clear_char", "read_mobile", "vnum_mobile"]
 
 
 def clear_char(ch: Character | MobPrototype) -> None:
@@ -86,84 +60,6 @@ def clear_char(ch: Character | MobPrototype) -> None:
     ch.position = POS_STANDING
     ch.mob_specials.default_pos = POS_STANDING
     ch.size = SIZE_UNDEFINED
-
-
-def mob_stats(g: GameWorld, mob: Character) -> None:
-    """An E mob's abilities, rolled for its level and race."""
-    start = int(char_get_level(mob) * 0.5)
-    finish = char_get_level(mob)
-    if finish < 20:
-        finish = 20
-    a = mob.real_abils
-
-    def roll(lo: int, hi: int) -> int:
-        return rand_number(g, lo, hi)
-
-    # each in the order the C++ rolls them: str, intel, wis, dex, con, cha
-    if not char_is_humanoid(mob):
-        a.str = roll(start, finish)
-        a.intel = roll(start, finish) - 30
-        a.wis = roll(start, finish) - 30
-        a.dex = roll(start + 5, finish)
-        a.con = roll(start + 5, finish)
-        a.cha = roll(start, finish)
-    elif mob.race is Race.SAIYAN:
-        a.str = roll(start + 10, finish)
-        a.intel = roll(start, finish - 10)
-        a.wis = roll(start, finish - 5)
-        a.dex = roll(start, finish)
-        a.con = roll(start + 5, finish)
-        a.cha = roll(start + 5, finish)
-    elif mob.race is Race.KONATSU:
-        a.str = roll(start, finish - 10)
-        a.intel = roll(start, finish)
-        a.wis = roll(start, finish)
-        a.dex = roll(start + 10, finish)
-        a.con = roll(start, finish)
-        a.cha = roll(start, finish)
-    elif mob.race is Race.ANDROID:
-        a.str = roll(start, finish)
-        a.intel = roll(start, finish)
-        a.wis = roll(start, finish - 10)
-        a.dex = roll(start, finish)
-        a.con = roll(start, finish)
-        a.cha = roll(start, finish)
-    elif mob.race is Race.MAJIN:
-        a.str = roll(start, finish)
-        a.intel = roll(start, finish - 10)
-        a.wis = roll(start, finish - 5)
-        a.dex = roll(start, finish)
-        a.con = roll(start + 15, finish)
-        a.cha = roll(start, finish)
-    elif mob.race is Race.TRUFFLE:
-        a.str = roll(start, finish - 10)
-        a.intel = roll(start + 15, finish)
-        a.wis = roll(start, finish)
-        a.dex = roll(start, finish)
-        a.con = roll(start, finish)
-        a.cha = roll(start, finish)
-    elif mob.race is Race.ICER:
-        a.str = roll(start + 5, finish)
-        a.intel = roll(start, finish)
-        a.wis = roll(start, finish)
-        a.dex = roll(start, finish)
-        a.con = roll(start, finish)
-        a.cha = roll(start + 10, finish)
-    else:
-        a.str = roll(start, finish)
-        a.intel = roll(start, finish)
-        a.wis = roll(start, finish)
-        a.dex = roll(start, finish)
-        a.con = roll(start, finish)
-        a.cha = roll(start, finish)
-
-    # held to 100, and one under 5 rerolled from 5 to 8, in this order (dex last)
-    for name in ("str", "intel", "wis", "con", "cha", "dex"):
-        v = getattr(a, name)
-        if v > 100:
-            setattr(a, name, 100)
-        elif v < 5:
-            setattr(a, name, roll(5, 8))
 
 
 # read_mobile()'s rolls by level: (lowest level, highest level, the roll's range), for the power multiplier and the
@@ -203,20 +99,6 @@ _PLAYING = frozenset({CON_TEDIT, CON_REDIT, CON_MEDIT, CON_OEDIT, CON_ZEDIT, CON
 def desc_is_playing(d: descriptor_data) -> bool:
     """(descriptor_utils.cpp) Whether d is in the game: playing, or in an editor."""
     return d.connected in _PLAYING
-
-
-def _dragon_level(g: GameWorld, ch: Character) -> None:
-    """A dragon's level: the players' average, or a roll if there are none."""
-    level = count = 0
-    for _, d in g.descriptors.visit():
-        if desc_is_playing(d) and d.character is not None and d.character.admlevel < 1:
-            level += char_get_level(d.character)
-            count += 1
-    level = level // count if level > 0 and count > 0 else rand_number(g, 60, 110)
-    if level < 50:
-        level = rand_number(g, 40, 60)
-    ch.race_level = 0
-    ch.race_level = level + rand_number(g, 5, 20)
 
 
 # Character's fields that point at other entities, and the array of them: `*mob = *proto` shares what they point at
@@ -300,11 +182,11 @@ def spawn_mobile(proto: MobPrototype) -> Character:
         mob.hairc = rand_number(g, 1, 2)
         mob.eye = 1
 
-    vnum = char_get_mob_vnum(g, mob)
+    vnum = mob.mob_vnum()
     if vnum is not None and 81 <= vnum.value <= 87:
-        _dragon_level(g, mob)
+        mob.roll_dragon_level()
 
-    level = char_get_level(mob)
+    level = mob.total_level()
     roll = _level_roll(_MOB_MULT, level)
     if roll is not None:
         mult = rand_number(g, *roll)
@@ -356,7 +238,7 @@ def spawn_mobile(proto: MobPrototype) -> Character:
             mob.gold = level * rand_number(g, 2, 4) - 70
         else:
             mob.gold = level * rand_number(g, 3, 4) - 85
-        if not char_is_humanoid(mob):
+        if not mob.is_humanoid():
             mob.gold = int(mob.gold * 0.5)
             if mob.gold <= 0:
                 mob.gold = 1
@@ -379,7 +261,7 @@ def spawn_mobile(proto: MobPrototype) -> Character:
             mob.exp = _times(mob.exp, 1.1)
         if (
             mob.sensei == Sensei.COMMONER
-            and char_is_humanoid(mob)
+            and mob.is_humanoid()
             and mob.race is not Race.DRAGON
             and mob.race is not Race.ANDROID
             and mob.race is not Race.SAIYAN
@@ -414,7 +296,7 @@ def spawn_mobile(proto: MobPrototype) -> Character:
     mob.time.logon = game_now(g)
     mob.hometown = None
 
-    if char_is_humanoid(mob):
+    if mob.is_humanoid():
         set_flag(mob, MobFlag.RARM, True)
         set_flag(mob, MobFlag.LARM, True)
         set_flag(mob, MobFlag.RLEG, True)
@@ -435,92 +317,8 @@ def spawn_mobile(proto: MobPrototype) -> Character:
     return mob
 
 
-def reset_char(g: GameWorld, ch: Character) -> None:
-    """A character as it enters the game: nowhere, holding and following nothing, standing."""
-    for i in range(NUM_WEARS):
-        ch.worn[i] = None
-    ch.follower_ids.clear()
-    ch.master_uid = 0
-    ch.in_room = None
-    ch.carrying.clear()
-    ch.fighting_uid = 0
-    ch.position = POS_STANDING
-    ch.mob_specials.default_pos = POS_STANDING
-    ch.carry_weight = 0
-    ch.carry_items = 0
-    ch.time.logon = game_now(g)
-    ch.last_tell = NO_LAST_TELL
-
-
-def init_char(g: GameWorld, ch: Character) -> None:
-    """A new player's starting state, as character creation leaves it."""
-    from dbat.db.objsave import Crash_crashsave
-    from dbat.db.players.index import get_ptable_by_name
-    from dbat.systems.local_limits import set_title
-
-    # create a player_special structure
-    if ch.player_specials is None:
-        ch.player_specials = player_special_data()
-
-    ch.admlevel = ADMLVL_NONE
-    ch.absorbs = 0
-    ch.absorbing = None
-    ch.absorbby = None
-    ch.sits = None
-    ch.blocked = None
-    ch.blocks = None
-
-    # If this is our first player make him LVL_IMPL.
-    if g.top_of_p_table == 0:
-        admin_set(g, ch, ADMLVL_IMPL)
-        # The implementor never goes through do_start().
-        ch.baseki = 1000
-        ch.basepl = 1000
-        ch.basest = 1000
-
-    set_title(g, ch, "")
-    ch.short_descr = ""
-    ch.long_descr = ""
-    ch.description = ""
-
-    ch.time.created = game_now(g)
-    ch.time.logon = ch.time.created
-    ch.time.maxage = ch.time.birth + max_age(ch)
-    ch.time.played = 0
-
-    ch.hometown = room_vnum(1)
-    ch.armor = 0
-
-    set_height_and_weight_by_race(g, ch)
-
-    i = get_ptable_by_name(g, char_get_name(ch))
-    if i != -1:
-        g.top_idnum += 1
-        ch.idnum = g.top_idnum
-        g.player_table[i].id = ch.idnum
-    else:
-        mud_log("SYSERR: init_char: Character '{}' not found in player table.", char_get_name(ch))
-
-    for i in Skill:
-        char_set_skills_base(ch, i, 0 if ch.admlevel < ADMLVL_IMPL else 100)
-        char_set_skills_mod(ch, i, 0)
-
-    ch.affected_by = AffFlag(0)
-
-    for i in range(3):
-        # admin_set() above may have made it the implementor (pyright keeps the narrowing across that call)
-        char_set_conditions(g, ch, i, -1 if ch.admlevel == ADMLVL_IMPL else 24)  # pyright: ignore[reportUnnecessaryComparison]
-
-    ch.load_room = None
-    char_set_speaking(ch, SKILL_LANG_COMMON)
-    ch.feat_points = 1
-    # initialize plrobjs so it doesn't complain on startup.
-    Crash_crashsave(g, ch)
-
-
 def vnum_mobile(g: GameWorld, searchname: str, ch: Character) -> int:
     """The mob prototypes whose aliases searchname names, listed to ch; how many there were."""
-    from dbat.entities.character_utils import send_to_char
     from dbat.systems.search import isname
 
     found = 0
@@ -528,9 +326,7 @@ def vnum_mobile(g: GameWorld, searchname: str, ch: Character) -> int:
         proto = nn(mob_proto_of(g, nr))
         if isname(searchname, proto.name):
             found += 1
-            send_to_char(
-                g,
-                ch,
+            ch.send(
                 "{:>3d}. [{:>5d}] {:<40} {}\r\n",
                 found,
                 raw_or_none(nn(mob_proto_of(g, nr)).vnum),

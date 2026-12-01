@@ -24,26 +24,7 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.character_utils import (
-    can_grav,
-    can_kill,
-    chance_to_hit,
-    char_get_skill,
-    char_get_skills_perf,
-    char_is_npc,
-    check_points,
-    check_skill,
-    getCurPL,
-    getCurST,
-    getEffMaxPL,
-    getMaxKI,
     handle_speed,
-    improve_skill,
-    incCurKI,
-    init_skill,
-    limb_ok,
-    pcost,
-    playing_song,
-    send_to_char,
 )
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_get_dmg, room_set_dmg
@@ -235,10 +216,10 @@ def _holds_sword(g: GameWorld, ch: Character) -> bool:
     """A sword technique needs a sword: false, saying so, if ch isn't wielding one"""
     weapon = ch.worn[WEAR_WIELD1]
     if weapon is None:
-        send_to_char(g, ch, "You need to wield a sword to use this.\r\n")
+        ch.send("You need to wield a sword to use this.\r\n")
         return False
     if weapon.value[VAL_WEAPON_DAMTYPE] != TYPE_SLASH - TYPE_HIT:
-        send_to_char(g, ch, "You are not wielding a sword, you need one to use this technique.\r\n")
+        ch.send("You are not wielding a sword, you need one to use this technique.\r\n")
         return False
     return True
 
@@ -248,17 +229,17 @@ def _dodge_damtype(atk: ki_attack) -> int:
 
 
 def _perfection(s: ki_shot) -> int:
-    return char_get_skills_perf(s.ch, s.attack.skill) if s.attack.perfection else 0
+    return s.ch.skill_perfection(s.attack.skill) if s.attack.perfection else 0
 
 
 def _pay(s: ki_shot, how: ki_outcome) -> None:
     """The attacker pays for the attack: perfection 3 takes 5% off, if that leaves at least the minimum."""
     if s.attack.cost is not None:
-        pcost(s.g, s.ch, s.attack.cost(s, how), 0)
+        s.ch.pay_points(s.attack.cost(s, how), 0)
     elif _perfection(s) == 3 and s.attperc > s.minimum:
-        pcost(s.g, s.ch, s.attperc - 0.05, 0)
+        s.ch.pay_points(s.attperc - 0.05, 0)
     else:
-        pcost(s.g, s.ch, s.attperc, 0)
+        s.ch.pay_points(s.attperc, 0)
     if s.attack.after_paying is not None:
         s.attack.after_paying(s, how)
 
@@ -276,7 +257,7 @@ def _land(s: ki_shot) -> None:
     s.dmg = damtype(g, s.ch, atk.damtype, s.skill, s.attperc)
     if atk.bonus_damage is not None:
         atk.bonus_damage(s)
-    s.pl_before = getCurPL(g, vict)
+    s.pl_before = vict.current_power_level()
     where = atk.locate(s) if atk.locate is not None else roll_hitloc(g, s.ch, vict, s.skill)
     if atk.aim is not None:
         where = atk.aim(s, where)
@@ -342,7 +323,7 @@ def _shoot_once(s: ki_shot, prob: int, perc: int, pry: int, blk: int, dge: int, 
         dodge_ki(g, s.ch, vict, atk.steers, _dodge_damtype(atk), s.skill, atk.skill)
 
     if (not atk.through(s, prob, perc)) if atk.through is not None else prob < perc - 20:
-        if getCurST(g, vict) <= 0:
+        if vict.current_stamina() <= 0:
             ki_act(s, atk.miss_spent)
             if atk.steers:
                 steer()
@@ -355,20 +336,20 @@ def _shoot_once(s: ki_shot, prob: int, perc: int, pry: int, blk: int, dge: int, 
             return ki_outcome.spent
         if atk.absorb != ki_absorb.none and tech_handle_android_absorb(g, s.ch, vict):
             if atk.absorb == ki_absorb.costs_one:
-                pcost(g, s.ch, 1, 0)
+                s.ch.pay_points(1, 0)
             else:
                 _pay(s, ki_outcome.absorbed)
             return ki_outcome.absorbed
         if (
             atk.parry.to_char
             and pry > rand_number(g, 1, 140)
-            and (not char_is_npc(vict) or not has_flag(vict, MobFlag.DUMMY))
+            and (not vict.is_npc() or not has_flag(vict, MobFlag.DUMMY))
         ):
             ki_act(s, atk.parry)
             if atk.on_parry is not None:
                 atk.on_parry(s)
                 return ki_outcome.blocked
-            pcost(g, vict, 0, getEffMaxPL(g, vict) // 200)
+            vict.pay_points(0, vict.effective_maximum_power_level() // 200)
             if atk.parry_returns:
                 parry_ki(g, s.attperc, s.ch, vict, atk.parry_name or atk.name, prob, perc, s.skill, atk.damtype)
             pay_if(ki_outcome.blocked)
@@ -380,10 +361,10 @@ def _shoot_once(s: ki_shot, prob: int, perc: int, pry: int, blk: int, dge: int, 
         if atk.blockable and avoids(blk):
             ki_act(s, atk.block)
             if atk.block_improves:
-                improve_skill(g, vict, Skill.BLOCK, 0)
+                vict.improve_skill(Skill.BLOCK, 0)
             pay_if(ki_outcome.blocked)
             if atk.block_tires:
-                pcost(g, vict, 0, getEffMaxPL(g, vict) // 500)
+                vict.pay_points(0, vict.effective_maximum_power_level() // 500)
             s.dmg = damtype(g, s.ch, atk.block_damtype or atk.damtype, s.skill, s.attperc) // 4
             hurt(g, 0, 0, s.ch, vict, None, s.dmg, 1)
             return ki_outcome.blocked
@@ -395,7 +376,7 @@ def _shoot_once(s: ki_shot, prob: int, perc: int, pry: int, blk: int, dge: int, 
                 dodge_ki(g, s.ch, vict, atk.dodge_kind, _dodge_damtype(atk), s.skill, atk.skill)
                 _scatter_damage(g, s)
                 if atk.dodge_improves:
-                    improve_skill(g, vict, Skill.DODGE, 0)
+                    vict.improve_skill(Skill.DODGE, 0)
             pay_if(ki_outcome.dodged)
             hurt(g, 0, 0, s.ch, vict, None, 0, 1)
             return ki_outcome.dodged
@@ -410,7 +391,7 @@ def _shoot_once(s: ki_shot, prob: int, perc: int, pry: int, blk: int, dge: int, 
         atk.before_landing(s)
     for _ in range(s.landings):
         _land(s)
-        if getCurPL(g, vict) <= 0:
+        if vict.current_power_level() <= 0:
             break
     if atk.after_hit is not None:
         atk.after_hit(s)
@@ -431,19 +412,19 @@ def _at_victim(s: ki_shot) -> None:
     g = s.g
     atk = s.attack
 
-    if not can_kill(g, s.ch, s.vict, None, atk.kill_mode):
+    if not s.ch.can_kill(s.vict, None, atk.kill_mode):
         return
     if atk.victim_ok is not None and not atk.victim_ok(s):
         return
     vict = nn(s.vict)
     if handle_defender(g, vict, s.ch):
         s.vict = vict = nn(vict.defender)
-    improve_skill(g, s.ch, atk.skill, 0)
+    s.ch.improve_skill(atk.skill, 0)
     index = check_def(g, vict)  # the victim's parry, block and dodge
     prob = roll_accuracy(g, s.ch, s.skill, atk.ki_accuracy)
     if _perfection(s) == 2:
         prob += 5
-    perc = atk.to_hit(s) if atk.to_hit is not None else chance_to_hit(g, s.ch)
+    perc = atk.to_hit(s) if atk.to_hit is not None else s.ch.chance_to_hit()
     index -= handle_speed(g, s.ch, vict)
     avo = index // 4
     pry, blk, dge = handle_defense(g, vict)
@@ -454,7 +435,7 @@ def _at_victim(s: ki_shot) -> None:
 
     if not tech_handle_zanzoken(g, s.ch, vict, atk.name):
         if atk.homing:
-            pcost(g, vict, 0, getEffMaxPL(g, vict) // 200)
+            vict.pay_points(0, vict.effective_maximum_power_level() // 200)
             dodge_ki(g, s.ch, vict, 1, _dodge_damtype(atk), s.skill, atk.skill)
             hurt(g, 0, 0, s.ch, vict, None, 0, 1)
             _pay(s, ki_outcome.zanzoken)
@@ -463,7 +444,7 @@ def _at_victim(s: ki_shot) -> None:
             if atk.guided:
                 dodge_ki(g, s.ch, vict, 2, _dodge_damtype(atk), s.skill, atk.skill)
                 hurt(g, 0, 0, s.ch, vict, None, 0, 1)
-            pcost(g, vict, 0, getEffMaxPL(g, vict) // 200)
+            vict.pay_points(0, vict.effective_maximum_power_level() // 200)
         if atk.finish is not None:
             atk.finish(s, ki_outcome.zanzoken)
         return
@@ -472,9 +453,11 @@ def _at_victim(s: ki_shot) -> None:
         last = shot == atk.shots
         if shot > 1:
             prob -= prob // 5
-        elif atk.shots > 1 and (has_flag(vict, AffFlag.SPIRIT) or getCurPL(g, vict) <= 0) and not char_is_npc(vict):
+        elif (
+            atk.shots > 1 and (has_flag(vict, AffFlag.SPIRIT) or vict.current_power_level() <= 0) and not vict.is_npc()
+        ):
             return
-        if _shoot(s, prob, perc, pry, blk, dge, last) == ki_outcome.hit and getCurPL(g, vict) <= 0:
+        if _shoot(s, prob, perc, pry, blk, dge, last) == ki_outcome.hit and vict.current_power_level() <= 0:
             if not last:
                 _pay(s, ki_outcome.hit)
             return
@@ -484,10 +467,10 @@ def _at_object(s: ki_shot) -> None:
     g = s.g
 
     if s.attack.no_objects:
-        send_to_char(g, s.ch, s.attack.no_objects)
+        s.ch.send(s.attack.no_objects)
         return
     # can_kill() refuses a broken object, so it is never broken here
-    if not can_kill(g, s.ch, None, s.obj, 1):
+    if not s.ch.can_kill(None, s.obj, 1):
         return
     if s.attack.on_object is not None and s.attack.on_object(s):
         return
@@ -495,7 +478,7 @@ def _at_object(s: ki_shot) -> None:
     act(g, s.attack.obj_to_char, s.attack.obj_hide, s.ch, s.obj, None, act_target(act_to.actor))
     act(g, s.attack.obj_to_room, s.attack.obj_hide, s.ch, s.obj, None, act_target(act_to.room))
     hurt(g, 0, 0, s.ch, None, s.obj, s.dmg, 0)
-    pcost(g, s.ch, s.attperc, 0)
+    s.ch.pay_points(s.attperc, 0)
     if s.attack.after_paying is not None:
         s.attack.after_paying(s, ki_outcome.object)
 
@@ -507,18 +490,18 @@ def ki_act(s: ki_shot, m: act_msgs) -> None:
 
 def ki_refund(s: ki_shot, share: float) -> None:
     """For hooks: the attacker gets back this share of what the attack cost, at full skill (60 gets 0.1, 40 0.05)"""
-    skill = char_get_skill(s.ch, s.attack.skill)
+    skill = s.ch.skill(s.attack.skill)
     if skill >= 100:
-        incCurKI(s.g, s.ch, int((getMaxKI(s.g, s.ch) * s.attperc) * share), True)
+        s.ch.gain_ki(int((s.ch.maximum_ki() * s.attperc) * share), True)
     elif skill >= 60:
-        incCurKI(s.g, s.ch, int((getMaxKI(s.g, s.ch) * s.attperc) * 0.1), True)
+        s.ch.gain_ki(int((s.ch.maximum_ki() * s.attperc) * 0.1), True)
     elif skill >= 40:
-        incCurKI(s.g, s.ch, int((getMaxKI(s.g, s.ch) * s.attperc) * 0.05), True)
+        s.ch.gain_ki(int((s.ch.maximum_ki() * s.attperc) * 0.05), True)
 
 
 def charge_share(g: GameWorld, ch: Character) -> float:
     """What share of their max ki ch has charged."""
-    return ch.charge / getMaxKI(g, ch)
+    return ch.charge / ch.maximum_ki()
 
 
 def perform_ki_attack(g: GameWorld, ch: Character, argument: str, attack: ki_attack) -> None:
@@ -526,17 +509,17 @@ def perform_ki_attack(g: GameWorld, ch: Character, argument: str, attack: ki_att
     arg, rest = take_arg(argument)
     arg2, _ = take_arg(rest)
 
-    if attack.not_while_singing and playing_song(g, ch):
+    if attack.not_while_singing and ch.is_playing_song():
         return
-    if not can_grav(g, ch) or not check_skill(g, ch, attack.skill):
+    if not ch.can_bear_gravity() or not ch.check_skill(attack.skill):
         return
-    if (not tech_handle_arms(g, ch)) if attack.sword else (attack.needs_arms and not limb_ok(g, ch, 0)):
+    if (not tech_handle_arms(g, ch)) if attack.sword else (attack.needs_arms and not ch.limbs_usable(0)):
         return
     if attack.needs_free_hand and ch.worn[WEAR_WIELD1] is not None and ch.worn[WEAR_WIELD2] is not None:
-        send_to_char(g, ch, "Your hands are full!\r\n")
+        ch.send("Your hands are full!\r\n")
         return
     if not arg and ch.fighting is None:
-        send_to_char(g, ch, "Direct it at who?\r\n")
+        ch.send("Direct it at who?\r\n")
         return
     if attack.sword and attack.sword_checked_early and not _holds_sword(g, ch):
         return
@@ -553,18 +536,16 @@ def perform_ki_attack(g: GameWorld, ch: Character, argument: str, attack: ki_att
     ok, s.attperc = tech_handle_charge(g, ch, arg2, s.minimum, s.attperc)
     if not ok:
         return
-    if getMaxKI(g, ch) * s.attperc > ch.charge:
+    if ch.maximum_ki() * s.attperc > ch.charge:
         s.attperc = charge_share(g, ch)
-    if not check_points(
-        g,
-        ch,
-        int(getMaxKI(g, ch) * s.minimum),
-        getEffMaxPL(g, ch) // attack.stamina_share if attack.stamina_share else 0,
+    if not ch.has_points_for(
+        int(ch.maximum_ki() * s.minimum),
+        ch.effective_maximum_power_level() // attack.stamina_share if attack.stamina_share else 0,
     ):
         return
     if attack.sword and not attack.sword_checked_early and not _holds_sword(g, ch):
         return
-    s.skill = init_skill(g, ch, attack.skill)
+    s.skill = ch.skill_for_attempt(attack.skill)
     if not attack.targets_first:
         found, s.vict, s.obj = tech_handle_targeting(g, ch, arg)
         if not found:

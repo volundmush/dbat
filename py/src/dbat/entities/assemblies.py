@@ -171,7 +171,6 @@ def assemblySaveAssemblies(g: GameWorld) -> None:
 def assemblyCheckComponents(g: GameWorld, lVnum: obj_vnum, pCharacter: Character | None, extract_yes: bool) -> bool:
     """Whether pCharacter has every part of the assembly (carried, or in the room where it may be); the parts used
     up are extracted if extract_yes and all are there, the rest put back where they were."""
-    from dbat.entities.extract import extract_obj
     from dbat.entities.relocate import obj_to_room
     from dbat.entities.room_utils import room_contents_slot
     from dbat.registry import id_list
@@ -215,7 +214,7 @@ def assemblyCheckComponents(g: GameWorld, lVnum: obj_vnum, pCharacter: Character
             continue
         part = assembly.pComponents[i]
         if part.bExtract and ok and extract_yes:
-            extract_obj(g, obj)
+            obj.extract()
         elif part.bInRoom:
             obj_to_room(g, obj, pCharacter.in_room)
         else:
@@ -248,55 +247,50 @@ def assemblyFindAssembly(g: GameWorld, pszAssemblyName: str) -> obj_vnum | None:
 
 def assemblyListToChar(g: GameWorld, pCharacter: Character | None) -> None:
     """Every assembly and its components (show assemblies)."""
-    from dbat.entities.character_utils import send_to_char
     from dbat.entities.objects import obj_proto_of
 
     if pCharacter is None:
         mud_log("SYSERR: assemblyListAssembliesToChar(): NULL 'pCharacter'.")
         return
     if not g.g_pAssemblyTable:
-        send_to_char(g, pCharacter, "No assemblies exist.\r\n")
+        pCharacter.send("No assemblies exist.\r\n")
         return
 
-    send_to_char(g, pCharacter, "The following assemblies exists:\r\n")
+    pCharacter.send("The following assemblies exists:\r\n")
     for i in range(g.g_lNumAssemblies):
         a = g.g_pAssemblyTable[i]
         proto = obj_proto_of(g, a.lVnum)
         if proto is None:
-            send_to_char(g, pCharacter, "[-----] ***RESERVED***\r\n")
+            pCharacter.send("[-----] ***RESERVED***\r\n")
             mud_log("SYSERR: assemblyListToChar(): Invalid vnum #{:d} in assembly table.", raw_or_none(a.lVnum))
             continue
-        send_to_char(
-            g,
-            pCharacter,
+        pCharacter.send(
             str_format(
                 "[{:>5d}] {} ({})\r\n",
                 raw_or_none(a.lVnum),
                 proto.short_description,
                 type_name(AssemblyTypes, a.uchAssemblyType),
-            ),
+            )
         )
         for j in range(a.lNumComponents):
             c = a.pComponents[j]
             part = obj_proto_of(g, c.lVnum)
             if part is None:
-                send_to_char(g, pCharacter, " -----: ***RESERVED***\r\n")
+                pCharacter.send(" -----: ***RESERVED***\r\n")
                 mud_log(
                     "SYSERR: assemblyListToChar(): Invalid component vnum #{:d} in assembly for vnum #{:d}.",
                     raw_or_none(c.lVnum),
                     raw_or_none(a.lVnum),
                 )
             else:
-                send_to_char(
-                    g,
-                    pCharacter,
+                pCharacter.send(
                     str_format(
                         " {:>5d}: {:<20.20} Extract={:<3.3} InRoom={:<3.3}\r\n",
                         raw_or_none(c.lVnum),
                         part.short_description,
                         "Yes" if c.bExtract else "No",
                         "Yes" if c.bInRoom else "No",
-                    ),
+                    )
                 )
 
 

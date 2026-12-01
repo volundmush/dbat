@@ -21,9 +21,7 @@ from dbat.consts import (
     act_to,
 )
 from dbat.db.players.aliases import find_alias, perform_complex_alias
-from dbat.entities.character_utils import char_aliases
 from dbat.entities.characters import desc_is_playing
-from dbat.entities.iterate import each_desc
 from dbat.entities.object_utils import broken_update
 from dbat.entities.relocate import char_to_room
 from dbat.net.connection import check_idle_menu, check_idle_passwords, close_socket
@@ -53,7 +51,7 @@ def perform_alias(g: GameWorld, d: descriptor_data, line: str) -> tuple[bool, st
     assert ch is not None
     if ch.player_specials is None:  # Mobs don't have aliases.
         return False, line
-    aliases = char_aliases(g, ch)
+    aliases = ch.aliases()
     if not aliases:  # bail out immediately if the guy doesn't have any aliases
         return False, line
     # find the alias we're supposed to match
@@ -128,16 +126,15 @@ def game_process_commands(g: GameWorld) -> None:
 def game_finish_descriptors(g: GameWorld) -> None:
     """Marks the end of a pass over the input: prompts anyone left without output, closes anyone who is leaving."""
     from dbat.consts import CON_CLOSE, CON_DISCONNECT
-    from dbat.entities.iterate import each_desc
     from dbat.net.output import write_to_output
 
     # Print prompts for other descriptors who had no other output
-    for d in each_desc(g):
+    for d in g.each_connection():
         if not d.has_prompt:
             write_to_output(g, d, "@n")
             d.has_prompt = True
     # Kick out folks in the CON_CLOSE or CON_DISCONNECT state
-    for d in each_desc(g):
+    for d in g.each_connection():
         if d.connected in (CON_CLOSE, CON_DISCONNECT):
             close_socket(g, d)
 
@@ -168,7 +165,7 @@ def _dg_log_uid_stats(g: GameWorld) -> None:
 
 def _record_usage(g: GameWorld) -> None:
     sockets_connected = sockets_playing = 0
-    for d in each_desc(g):
+    for d in g.each_connection():
         sockets_connected += 1
         if desc_is_playing(d):
             sockets_playing += 1

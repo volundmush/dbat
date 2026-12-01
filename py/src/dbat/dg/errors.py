@@ -41,7 +41,6 @@ def _find_actor(g: GameWorld, trig: Trigger) -> None:
     """The name of the trigger's actor, from its variable."""
     from dbat.consts import UID_CHAR
     from dbat.entities.accessors import char_by_id, obj_by_id
-    from dbat.entities.character_utils import char_get_name
     from dbat.io.reader import c_atol
 
     actor = trig.var_list.find("actor")
@@ -51,7 +50,7 @@ def _find_actor(g: GameWorld, trig: Trigger) -> None:
     ctx = g.dg_ctx
     ch = char_by_id(g, uid)
     if ch is not None:
-        ctx.actor = char_get_name(ch)
+        ctx.actor = ch.display_name()
     else:
         obj = obj_by_id(g, uid)
         if obj is None:
@@ -66,7 +65,6 @@ def dg_ctx_begin(g: GameWorld, go: Character | Object | Room, trig: Trigger) -> 
     from dbat.dg.dg_db_scripts import owner_type
     from dbat.dg.dg_scripts import trig_get_vnum
     from dbat.entities import Character, Object
-    from dbat.entities.character_utils import char_get_mob_vnum, char_get_name
     from dbat.entities.room_utils import room_of
     from dbat.structs import dg_run_ctx
     from dbat.vnum import raw_or_none
@@ -82,8 +80,8 @@ def dg_ctx_begin(g: GameWorld, go: Character | Object | Room, trig: Trigger) -> 
 
     room = None
     if isinstance(go, Character):
-        ctx.owner_name = char_get_name(go)
-        ctx.owner_vnum = raw_or_none(char_get_mob_vnum(g, go))
+        ctx.owner_name = go.display_name()
+        ctx.owner_vnum = raw_or_none(go.mob_vnum())
         ctx.owner_uid = go.id
         room = go.in_room
     elif isinstance(go, Object):
@@ -137,7 +135,6 @@ def dg_context(g: GameWorld) -> str:
 def script_log(g: GameWorld, text: str, *args: Formattable) -> None:
     """Logs an error caused by a script to the system log, and tells the builders who are listening."""
     from dbat.consts import ADMLVL_BUILDER, CON_PLAYING, LOG_NRM, PlayerFlag, PrefFlag
-    from dbat.entities.character_utils import send_to_char
 
     if args:
         text = str_format(text, *args)
@@ -152,7 +149,7 @@ def script_log(g: GameWorld, text: str, *args: Formattable) -> None:
             continue
         if (1 if PrefFlag.LOG1 in ps.pref else 0) + (2 if PrefFlag.LOG2 in ps.pref else 0) < LOG_NRM:
             continue
-        send_to_char(g, ch, "@g[ {}{} ]\r\n@n", text, ctx)
+        ch.send("@g[ {}{} ]\r\n@n", text, ctx)
 
 
 def report_compile_errors(g: GameWorld, trig: Trigger, d: descriptor_data | None = None) -> None:

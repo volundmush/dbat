@@ -21,7 +21,7 @@ from dbat.consts import (
 )
 from dbat.db.text.help import save_help
 from dbat.db.world.boot import index_boot
-from dbat.entities.character_utils import char_get_name, send_to_imm
+from dbat.entities.character_utils import send_to_imm
 from dbat.net.output import write_to_output
 from dbat.olc.genolc import add_to_save_list, remove_from_save_list
 from dbat.olc.improved_edit import send_editor_help
@@ -61,7 +61,7 @@ class help_editor(olc_session):
         g.HEDITS = False
 
     def log_leaving(self, g: GameWorld, d: descriptor_data) -> None:
-        mudlog(g, LOG_CMP, ADMLVL_IMMORT, True, "OLC: {} stops editing help files.", char_get_name(nn(d.character)))
+        mudlog(g, LOG_CMP, ADMLVL_IMMORT, True, "OLC: {} stops editing help files.", nn(d.character).display_name())
 
     def text_done(self, g: GameWorld, d: descriptor_data, action: int) -> None:
         if self.asking == _ENTRY:
@@ -247,4 +247,4 @@ def start_help_editor(g: GameWorld, d: descriptor_data, arg: str) -> None:
         editor.ask_edit(g, d)
         editor.asking = _CONFIRM_EDIT
     begin_editing(g, d, CON_HEDIT)
-    mudlog(g, LOG_CMP, ADMLVL_IMMORT, True, "OLC: {} starts editing help files.", char_get_name(ch))
+    mudlog(g, LOG_CMP, ADMLVL_IMMORT, True, "OLC: {} starts editing help files.", ch.display_name())

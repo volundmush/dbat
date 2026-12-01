@@ -21,8 +21,6 @@ from dbat.consts import (
     SCMD_SHUTDOWN,
 )
 from dbat.entities import Character
-from dbat.entities.character_utils import char_can_see, char_get_name, send_to_char
-from dbat.entities.iterate import each_desc
 from dbat.io.paths import touch
 from dbat.net.copyover import execute_copyover, game_info
 from dbat.net.messages import send_to_all
@@ -43,28 +41,28 @@ def do_lag(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
     if not arg or not arg2:
-        send_to_char(g, ch, "Syntax: lag (target) (number of seconds)\r\n")
+        ch.send("Syntax: lag (target) (number of seconds)\r\n")
         return
 
     num = parse_int(arg2)
     if num <= 0 or num > 5:
-        send_to_char(g, ch, "Keep it between 1 to 5 seconds please.\r\n")
+        ch.send("Keep it between 1 to 5 seconds please.\r\n")
         return
 
     found = False
-    for d in each_desc(g):
+    for d in g.each_connection():
         who = d.character
         if (
-            who is None or not char_get_name(who) or not str_eq_nocase(char_get_name(who), arg)
+            who is None or not who.display_name() or not str_eq_nocase(who.display_name(), arg)
         ):  # or still at the login menus
             continue
         if who.admlevel > ch.admlevel:
-            send_to_char(g, ch, "Sorry, you've been outranked.\r\n")
+            ch.send("Sorry, you've been outranked.\r\n")
             continue
         who.wait = num * PULSE_1SEC
         found = True
     if not found:
-        send_to_char(g, ch, "That player isn't around.\r\n")
+        ch.send("That player isn't around.\r\n")
 
 
 # What "shutdown <option>" announces and does: (option ("" for none), "(GC) <this> by <who>.", announced, the file
@@ -81,16 +79,16 @@ _SHUTDOWN_MODES = (
 @ported("do_shutdown")
 def do_shutdown(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if subcmd != SCMD_SHUTDOWN:
-        send_to_char(g, ch, "If you want to shut something down, say so!\r\n")
+        ch.send("If you want to shut something down, say so!\r\n")
         return
     arg, _ = take_arg(argument)
 
     mode = next((m for m in _SHUTDOWN_MODES if (not m[0] if not arg else str_eq_nocase(arg, m[0]))), None)
     if mode is None:
-        send_to_char(g, ch, "Unknown shutdown option.\r\n")
+        ch.send("Unknown shutdown option.\r\n")
         return
     _, logged, announced, touched, reboot = mode
-    mud_log("(GC) {} by {}.", logged, char_get_name(ch))
+    mud_log("(GC) {} by {}.", logged, ch.display_name())
     send_to_all(g, announced)
     if touched:
         touch(touched)
@@ -108,26 +106,24 @@ def do_copyover(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
         return
     if is_abbrev(arg, "cancel") or is_abbrev(arg, "stop"):
         if not g.copyover_timer:
-            send_to_char(g, ch, "A timed copyover has not been started!\r\n")
+            ch.send("A timed copyover has not been started!\r\n")
         else:
             g.copyover_timer = 0
             game_info(g, "Copyover cancelled")
     elif is_abbrev(arg, "help"):
-        send_to_char(g, ch, "COPYOVER\r\n\r\n")
-        send_to_char(
-            g,
-            ch,
-            "Usage: @ycopyover@n           - Perform an immediate copyover\r\n       @ycopyover <seconds>@n - Start a timed copyover\r\n       @ycopyover cancel@n    - Stop a timed copyover\r\n\r\n",
+        ch.send("COPYOVER\r\n\r\n")
+        ch.send(
+            "Usage: @ycopyover@n           - Perform an immediate copyover\r\n       @ycopyover <seconds>@n - Start a timed copyover\r\n       @ycopyover cancel@n    - Stop a timed copyover\r\n\r\n"
         )
-        send_to_char(g, ch, "A timed copyover will produce an automatic warning when it starts, and then\r\n")
-        send_to_char(g, ch, "every minute.  During the last minute, there will be more frequent warnings.\r\n")
+        ch.send("A timed copyover will produce an automatic warning when it starts, and then\r\n")
+        ch.send("every minute.  During the last minute, there will be more frequent warnings.\r\n")
     else:
         secs = parse_int(arg)
         if not secs or secs < 0:
-            send_to_char(g, ch, "Type @ycopyover help@n for usage info.")
+            ch.send("Type @ycopyover help@n for usage info.")
         else:
             g.copyover_timer = secs
-            mud_log("-- Timed Copyover started by {} - {:d} seconds until copyover --", char_get_name(ch), secs)
+            mud_log("-- Timed Copyover started by {} - {:d} seconds until copyover --", ch.display_name(), secs)
             if secs >= 60:
                 if secs % 60:
                     game_info(
@@ -156,23 +152,23 @@ def do_dc(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> 
     arg, _ = take_arg(argument)
     num_to_dc = parse_int(arg)
     if not num_to_dc:
-        send_to_char(g, ch, "Usage: DC <user number> (type USERS for a list)\r\n")
+        ch.send("Usage: DC <user number> (type USERS for a list)\r\n")
         return
-    d = next((conn for conn in each_desc(g) if conn.desc_num == num_to_dc), None)
+    d = next((conn for conn in g.each_connection() if conn.desc_num == num_to_dc), None)
     if d is None:
-        send_to_char(g, ch, "No such connection.\r\n")
+        ch.send("No such connection.\r\n")
         return
     if d.character is not None and d.character.admlevel >= ch.admlevel:
-        if not char_can_see(g, ch, d.character):
-            send_to_char(g, ch, "No such connection.\r\n")
+        if not ch.can_see(d.character):
+            ch.send("No such connection.\r\n")
         else:
-            send_to_char(g, ch, "Umm.. maybe that's not such a good idea...\r\n")
+            ch.send("Umm.. maybe that's not such a good idea...\r\n")
         return
 
     # CON_DISCONNECT closes an in-game socket, CON_CLOSE one out of the game; someone disconnected by two immortals in
     # the same 1/10th of a second is caught here. -gg
     if d.connected in (CON_DISCONNECT, CON_CLOSE):
-        send_to_char(g, ch, "They're already being disconnected.\r\n")
+        ch.send("They're already being disconnected.\r\n")
     else:
         # Remember that we can disconnect people not in the game and that rather confuses the code when it expected
         # there to be a character context.
@@ -180,8 +176,8 @@ def do_dc(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> 
             d.connected = CON_DISCONNECT
         else:
             d.connected = CON_CLOSE
-        send_to_char(g, ch, "Connection #{:d} closed.\r\n", num_to_dc)
-        mud_log("(GC) Connection closed by {}.", char_get_name(ch))
+        ch.send("Connection #{:d} closed.\r\n", num_to_dc)
+        mud_log("(GC) Connection closed by {}.", ch.display_name())
 
 
 @ported("do_wizlock")
@@ -190,33 +186,33 @@ def do_wizlock(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
 
     if not arg:
         if g.circle_restrict == 0:
-            send_to_char(g, ch, "The game is currently completely open.\r\n")
+            ch.send("The game is currently completely open.\r\n")
         elif g.circle_restrict == 1:
-            send_to_char(g, ch, "The game is currently closed to new players.\r\n")
+            ch.send("The game is currently closed to new players.\r\n")
         else:
-            send_to_char(g, ch, "Only level {:d} and above may enter the game currently.\r\n", g.circle_restrict)
+            ch.send("Only level {:d} and above may enter the game currently.\r\n", g.circle_restrict)
         return
 
     value = parse_int(arg)
     if value < 0 or value > 101:
-        send_to_char(g, ch, "Invalid wizlock value.\r\n")
+        ch.send("Invalid wizlock value.\r\n")
         return
     g.circle_restrict = value
-    name = char_get_name(ch)
+    name = ch.display_name()
     if value == 0:
-        send_to_char(g, ch, "The game is now completely open.\r\n")
+        ch.send("The game is now completely open.\r\n")
         send_to_all(g, str_format("@RWIZLOCK@D: @WThe game has been completely opened by @C{}@W.@n", name))
         mud_log("WIZLOCK: The game has been completely opened by {}.", name)
     elif value == 1:
-        send_to_char(g, ch, "The game is now closed to new players.\r\n")
+        ch.send("The game is now closed to new players.\r\n")
         send_to_all(g, str_format("@RWIZLOCK@D: @WThe game is now closed to new players by @C{}@W.@n", name))
         mud_log("WIZLOCK: The game is now closed to new players by {}.", name)
     elif value == 101:
-        send_to_char(g, ch, "The game is now closed to non-imms.\r\n")
+        ch.send("The game is now closed to non-imms.\r\n")
         send_to_all(g, str_format("@RWIZLOCK@D: @WThe game is now closed to non-imms by @C{}@W.@n", name))
         mud_log("WIZLOCK: The game is now closed to non-imms by {}.", name)
     else:
-        send_to_char(g, ch, "Only level {:d}+ may enter the game now.\r\n", value)
+        ch.send("Only level {:d}+ may enter the game now.\r\n", value)
         send_to_all(
             g, str_format("@RWIZLOCK@D: @WLevel {:d}+ only can enter the game now, thanks to @C{}@W.@n", value, name)
         )
@@ -226,14 +222,14 @@ def do_wizlock(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
 @ported("do_saveall")
 def do_saveall(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if ch.admlevel < ADMLVL_BUILDER:
-        send_to_char(g, ch, "You are not holy enough to use this privelege.\n\r")
+        ch.send("You are not holy enough to use this privelege.\n\r")
     else:
         save_all(g)
         House_save_all(g)
-        send_to_char(g, ch, "World and house files saved.\n\r")
+        ch.send("World and house files saved.\n\r")
 
 
 @ported("do_wizupdate")
 def do_wizupdate(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     run_autowiz(g)
-    send_to_char(g, ch, "Wizlists updated.\n\r")
+    ch.send("Wizlists updated.\n\r")

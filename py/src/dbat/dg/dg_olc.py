@@ -35,7 +35,6 @@ from dbat.dg.dg_wizcmd import trig_type_names
 from dbat.dg.errors import report_compile_errors
 from dbat.dg.program import lex
 from dbat.entities import Zone
-from dbat.entities.character_utils import char_get_name
 from dbat.name_table import name_table
 from dbat.net.output import write_to_output
 from dbat.olc.genolc import text_or_undefined
@@ -194,7 +193,7 @@ class trigger_editor(olc_session):
                     max(ADMLVL_BUILDER, ch.invis_level),
                     True,
                     "OLC: {} edits trigger {:d}",
-                    char_get_name(ch),
+                    ch.display_name(),
                     self.vnum,
                 )
                 leave_olc(g, d)
@@ -288,7 +287,7 @@ def start_trigger_editor(g: GameWorld, d: descriptor_data, editor: trigger_edito
         editor.edit_new()
     editor.menu(g, d)
     begin_editing(g, d, CON_TRIGEDIT)
-    mudlog(g, LOG_CMP, ADMLVL_IMMORT, True, "OLC: {} starts editing zone {:d} [trigger](allowed zone {:d})", char_get_name(ch), nn(editor.zone).number,
+    mudlog(g, LOG_CMP, ADMLVL_IMMORT, True, "OLC: {} starts editing zone {:d} [trigger](allowed zone {:d})", ch.display_name(), nn(editor.zone).number,
            raw_or_none(ch.olc_zone))  # fmt: skip
 
 

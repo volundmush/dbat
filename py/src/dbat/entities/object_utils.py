@@ -6,143 +6,31 @@ generated: dbat.entities.accessors)."""
 from __future__ import annotations
 
 from dbat.consts import (
-    ITEM_ARMOR,
     ITEM_MONEY,
-    ITEM_WEAPON,
     MATERIAL_GOLD,
     VAL_ALL_HEALTH,
     VAL_ALL_MAXHEALTH,
-    VAL_ARMOR_APPLYAC,
     VAL_MONEY_SIZE,
-    VAL_WEAPON_DAMDICE,
-    VAL_WEAPON_DAMSIZE,
-    ContainerFlag,
-    ExtraFlag,
     WearFlag,
 )
-from dbat.entities import Object, ObjectTemplate
+from dbat.entities import Object
 from dbat.entities.flags import set_flag
-from dbat.structs import GameWorld, extra_descr_data, obj_spellbook_spell, obj_vnum
+from dbat.structs import GameWorld, extra_descr_data, obj_vnum
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import CAP
-lazy from dbat.entities.iterate import each_obj
 lazy from dbat.entities.objects import obj_get_vnum
 lazy from dbat.entities.relocate import obj_to_room
 lazy from dbat.entities.room_utils import room_set_gravity
 lazy from dbat.net.messages import send_to_room
 
-__all__ = [
-    "broken_update",
-    "create_money",
-    "is_better",
-    "money_desc",
-    "obj_container_flags",
-    "obj_ex_description_slot",
-    "obj_get_sbinfo",
-    "obj_get_spec",
-    "obj_is_corpse",
-    "obj_sana",
-    "randomize_eq",
-    "wearable_obj",
-]
+__all__ = ["WEARABLE", "broken_update", "create_money", "money_desc"]
 
-_WEARABLE = (WearFlag.FINGER, WearFlag.NECK, WearFlag.BODY, WearFlag.HEAD, WearFlag.LEGS, WearFlag.FEET,
+WEARABLE = (WearFlag.FINGER, WearFlag.NECK, WearFlag.BODY, WearFlag.HEAD, WearFlag.LEGS, WearFlag.FEET,
              WearFlag.HANDS, WearFlag.ARMS, WearFlag.SHIELD, WearFlag.ABOUT, WearFlag.WAIST, WearFlag.WRIST,
              WearFlag.WIELD, WearFlag.EYE, WearFlag.PACK, WearFlag.SH, WearFlag.EAR)  # fmt: skip
-
-
-def wearable_obj(obj: Object) -> bool:
-    return any(f in obj.wear_flags for f in _WEARABLE)
-
-
-def randomize_eq(g: GameWorld, obj: Object) -> None:
-    """A mob's equipment's stat bonuses varied by a roll each, and maybe one or two added, and its slots."""
-    if not wearable_obj(obj) or ExtraFlag.NORANDOM in obj.extra_flags:
-        return
-    roll = rand_number(g, 2, 12)
-    slot1 = slot2 = 1
-    # which of the stats (1 strength, 2 agility, 3 intelligence, 4 wisdom, 5 constitution, 6 speed) it has
-    has = [False] * 7
-    for slot in range(6):
-        stat = obj.affected[slot].location
-        value = obj.affected[slot].modifier
-        if 1 <= stat <= 6:  # the same for each stat
-            if roll == 12:
-                value += 3
-            elif roll >= 9:
-                value += 2
-            elif roll >= 6:
-                value += 1
-            elif roll == 3:
-                value -= 1
-            elif roll <= 2:
-                value -= 2
-            if obj.level >= 80:
-                if value <= 0:
-                    value = 1
-            elif obj.level >= 60 and value < 0:
-                value = 0
-            if value == 0:
-                obj.affected[slot].location = 0
-                obj.affected[slot].modifier = 0
-            else:
-                obj.affected[slot].modifier = value
-                has[stat] = True
-        elif stat == 0:
-            if slot == 1:
-                slot1 = 0
-            elif slot == 2:
-                slot2 = 0
-        roll = rand_number(g, 2, 12)
-
-    if slot1 == 0:
-        # the first stat it hasn't got whose roll of 1 in 6 comes up
-        for stat in range(1, 7):
-            if not has[stat] and rand_number(g, 1, 6) == 1:
-                has[stat] = True
-                obj.affected[0].location = stat
-                obj.affected[0].modifier = 1
-                break
-    if slot2 == 0 and roll >= 10:
-        for stat in range(1, 7):  # quirk: what it adds here isn't counted as had
-            if not has[stat] and rand_number(g, 1, 6) == 1:
-                obj.affected[1].location = stat
-                obj.affected[1].modifier = 1
-                break
-    dice = rand_number(g, 2, 12)
-    if dice >= 10:
-        set_flag(obj, ExtraFlag.SLOT2, True)
-    elif dice >= 7:
-        set_flag(obj, ExtraFlag.SLOT1, True)
-
-
-def obj_sana(obj: Object) -> str:
-    """The article for obj's name: "an" before a vowel (quirk: and for no name, where strchr() found its '\\0')."""
-    first = obj.name[0] if obj.name else "\0"
-    return "an" if first == "\0" or first in "aeiouAEIOU" else "a"
-
-
-def obj_get_sbinfo(obj: Object) -> list[obj_spellbook_spell] | None:
-    return obj.sbinfo
-
-
-def obj_is_corpse(obj: Object) -> bool:
-    from dbat.consts import ITEM_CONTAINER, VAL_CONTAINER_CORPSE
-
-    return obj.type_flag == ITEM_CONTAINER and obj.value[VAL_CONTAINER_CORPSE] == 1
-
-
-def obj_container_flags(obj: ObjectTemplate) -> ContainerFlag:
-    """VAL_CONTAINER_FLAGS's value as container flags."""
-    from dbat.consts import VAL_CONTAINER_FLAGS
-    from dbat.util.cint import uint32
-
-    flags = ContainerFlag(0)
-    flags = flags.with_word(0, uint32(obj.value[VAL_CONTAINER_FLAGS]))
-    return flags
 
 
 # The words for a pile of money, by how much it is at most
@@ -217,33 +105,6 @@ def create_money(g: GameWorld, amount: int) -> Object | None:
     return obj
 
 
-def is_better(obj: Object, obj2: Object) -> bool:
-    """Whether obj is better armour (by its AC) or a better weapon (by its dice) than obj2."""
-    value1 = value2 = 0
-    if obj.type_flag == ITEM_ARMOR:
-        value1 = obj.value[VAL_ARMOR_APPLYAC]
-        value2 = obj2.value[VAL_ARMOR_APPLYAC]
-    elif obj.type_flag == ITEM_WEAPON:
-        value1 = (1 + obj.value[VAL_WEAPON_DAMSIZE]) * obj.value[VAL_WEAPON_DAMDICE]
-        value2 = (1 + obj2.value[VAL_WEAPON_DAMSIZE]) * obj2.value[VAL_WEAPON_DAMDICE]
-    return value1 > value2
-
-
-def obj_get_spec(g: GameWorld, obj: Object) -> object | None:
-    """The special procedure of obj's prototype, if it has one."""
-    from dbat.entities.objects import obj_proto_of
-
-    if obj_proto_of(g, obj.item_number) is None:
-        return None
-    ix = obj_proto_of(g, obj.item_number)
-    return ix.func if ix is not None else None
-
-
-def obj_ex_description_slot(obj: Object) -> list[extra_descr_data]:
-    """The object's extra descriptions, the list itself."""
-    return obj.ex_description
-
-
 _RAND_GRAVITY = (0, 10, 20, 30, 40, 50, 100, 200, 300, 400, 500, 1000, 5000, 10000)
 
 
@@ -252,7 +113,7 @@ def broken_update(g: GameWorld) -> None:
     quirk: once a generator's gravity changes, every generator after it in the pass changes too"""
     dice = rand_number(g, 2, 12)
     grav_change = False
-    for k in each_obj(g):
+    for k in g.each_object():
         if k.carried_by is not None:
             continue
         if rand_number(g, 1, 2) == 2:

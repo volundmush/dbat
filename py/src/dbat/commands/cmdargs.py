@@ -13,7 +13,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, TypeIs
 
-from dbat.entities.character_utils import send_to_char
 from dbat.entities.room_utils import room_contents_slot
 from dbat.registry import id_list
 from dbat.systems.search import get_char_vis, get_obj_in_list_vis, get_player_vis
@@ -39,7 +38,7 @@ def reject(p: object, g: GameWorld, ch: Character) -> TypeIs[Rejected]:
     (p comes first, unlike the C++'s reject(g, ch, p), since a type check can only narrow its first argument.)"""
     if not isinstance(p, Rejected):
         return False
-    send_to_char(g, ch, p.why)
+    ch.send(p.why)
     return True
 
 

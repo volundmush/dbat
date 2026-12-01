@@ -25,21 +25,9 @@ from dbat.consts import (
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character
 from dbat.entities.character_utils import (
-    char_can_carry_n,
-    char_get_level,
-    char_get_name,
-    char_get_skills_base,
-    char_get_user,
-    char_in_arena,
-    char_is_npc,
-    char_set_skills_base,
-    getMaxCarryWeight,
-    send_to_char,
     send_to_imm,
 )
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import each_desc
-from dbat.entities.object_utils import wearable_obj
 from dbat.entities.objects import read_object
 from dbat.net.accounts import save_account
 from dbat.net.messages import act, act_target, arena_watch
@@ -52,7 +40,6 @@ from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import parse_int, str_eq_nocase
-lazy from dbat.entities.extract import extract_obj
 
 __all__ = ["disp_rpp_store", "do_arena", "do_instill", "do_preference", "handle_rpp_store", "rpp_feature"]
 
@@ -121,9 +108,9 @@ _RPP_STORE = (
 
 def _receipt(g: GameWorld, ch: Character, item: _rpp_item) -> None:
     if item.bank_wording:
-        send_to_char(g, ch, "@R{:d}@W RPP from your Bank paid for your selection. Enjoy!@n\r\n", item.cost)
+        ch.send("@R{:d}@W RPP from your Bank paid for your selection. Enjoy!@n\r\n", item.cost)
     else:
-        send_to_char(g, ch, "@R{:d}@W RPP paid for your selection. Enjoy!@n\r\n", item.cost)
+        ch.send("@R{:d}@W RPP paid for your selection. Enjoy!@n\r\n", item.cost)
 
 
 def _hand_over(g: GameWorld, ch: Character, vnum: obj_vnum, heavy: int) -> None:
@@ -136,81 +123,75 @@ def _hand_over(g: GameWorld, ch: Character, vnum: obj_vnum, heavy: int) -> None:
 
 @ported("do_preference")
 def do_preference(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    if char_is_npc(ch):
+    if ch.is_npc():
         return
 
     arg, _ = take_arg(argument)
     if not arg:
-        send_to_char(g, ch, "Syntax: preference (throw | weapon | hand | ki)\r\n")
+        ch.send("Syntax: preference (throw | weapon | hand | ki)\r\n")
         return
     if ch.preference > 0:
-        send_to_char(g, ch, "You've already chosen a specialization. No going back.\r\n")
+        ch.send("You've already chosen a specialization. No going back.\r\n")
         return
 
     found = next((s for s in _SPECIALIZATIONS if str_eq_nocase(arg, s.name)), None)
     if found is None:
-        send_to_char(g, ch, "Syntax: preference (throw | weapon | hand | ki)\r\n")
+        ch.send("Syntax: preference (throw | weapon | hand | ki)\r\n")
         return
-    send_to_char(g, ch, found.chosen)
+    ch.send(found.chosen)
     ch.preference = found.preference
     if found.preference != PREFERENCE_THROWING:
         return
     # Throwers get better at it
-    if char_get_skills_base(ch, Skill.THROW) <= 90:
-        char_set_skills_base(ch, Skill.THROW, char_get_skills_base(ch, Skill.THROW) + 10)
-    elif char_get_skills_base(ch, Skill.THROW) < 100:
-        char_set_skills_base(ch, Skill.THROW, 100)
+    if ch.skill_base(Skill.THROW) <= 90:
+        ch.set_skill_base(Skill.THROW, ch.skill_base(Skill.THROW) + 10)
+    elif ch.skill_base(Skill.THROW) < 100:
+        ch.set_skill_base(Skill.THROW, 100)
 
 
 def rpp_feature(g: GameWorld, ch: Character, arg: str) -> None:
     cost = 2
 
     if not arg:
-        send_to_char(
-            g,
-            ch,
-            "Syntax: rpp 13 (description)\nExample: rpp 13 a large red scar on his face\nDisplayed to others: He has a large red scar on his face.\r\n",
+        ch.send(
+            "Syntax: rpp 13 (description)\nExample: rpp 13 a large red scar on his face\nDisplayed to others: He has a large red scar on his face.\r\n"
         )
         return
     if len(arg) > 60:
-        send_to_char(g, ch, "Please limit it to 60 characters.\r\n")
+        ch.send("Please limit it to 60 characters.\r\n")
         return
     if cost > ch.rbank:
-        send_to_char(g, ch, "You do not have enough RPP in your Bank for that!\r\n")
+        ch.send("You do not have enough RPP in your Bank for that!\r\n")
         return
 
     change = bool(ch.feature)
     sex = "She" if ch.sex == SEX_FEMALE else "He" if ch.sex == SEX_MALE else "It"
     line = str_format("...{} has {}.", sex, arg)
     ch.rbank = ch.rbank - cost
-    send_to_char(g, ch, "@R{:d}@W RPP paid for your selection. Enjoy!@n\r\n", cost)
-    send_to_char(
-        g, ch, "You now have the following line underneath you when someone sees you in a room as:\n@C{}@n\r\n", line
-    )
+    ch.send("@R{:d}@W RPP paid for your selection. Enjoy!@n\r\n", cost)
+    ch.send("You now have the following line underneath you when someone sees you in a room as:\n@C{}@n\r\n", line)
     ch.feature = line
     if change:
         send_to_imm(
             g,
             str_format(
                 "{} has altered their extra description. Make sure the reason is legit! If it is then reimb them 2 RPP.\r\n",
-                char_get_user(ch),
+                ch.account_name(),
             ),
         )
-        send_to_char(
-            g, ch, "The immortals have been notified about this change. It had better have been for a good reason.\r\n"
-        )
-    mud_log("{} RPP Feature: '{}' Check for rule compliance.", char_get_user(ch), line)
+        ch.send("The immortals have been notified about this change. It had better have been for a good reason.\r\n")
+    mud_log("{} RPP Feature: '{}' Check for rule compliance.", ch.account_name(), line)
 
 
 @ported("do_instill")
 def do_instill(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    if char_is_npc(ch):
+    if ch.is_npc():
         return
 
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
     if not arg or not arg2:
-        send_to_char(g, ch, _INSTILL_SYNTAX)
+        ch.send(_INSTILL_SYNTAX)
         return
     token = find_carried(g, ch, search_target(arg), _INSTILL_SYNTAX)
     if reject(token, g, ch):
@@ -220,19 +201,19 @@ def do_instill(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
         return
 
     if not has_flag(token, ExtraFlag.TOKEN):
-        send_to_char(g, ch, "That is not a token.\r\n")
+        ch.send("That is not a token.\r\n")
         return
     if has_flag(token, ExtraFlag.FORGED):
-        send_to_char(g, ch, "That token is a forgery!\r\n")
+        ch.send("That token is a forgery!\r\n")
         return
-    if not wearable_obj(obj):
-        send_to_char(g, ch, "You can only instill tokens into equipment.\r\n")
+    if not obj.is_wearable():
+        ch.send("You can only instill tokens into equipment.\r\n")
         return
     if not has_flag(obj, ExtraFlag.SLOT1) and not has_flag(obj, ExtraFlag.SLOT2):
-        send_to_char(g, ch, "That piece of equipment does not have any slots.\r\n")
+        ch.send("That piece of equipment does not have any slots.\r\n")
         return
     if has_flag(obj, ExtraFlag.SLOTS_FILLED):
-        send_to_char(g, ch, "That piece of equipment has already had its token slots filled. This can not be reversed.")
+        ch.send("That piece of equipment has already had its token slots filled. This can not be reversed.")
         return
 
     affects = obj.affected
@@ -240,7 +221,7 @@ def do_instill(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     same = next((a for a in affects if a.location == stat), None)
     empty = next((a for a in affects if a.location == 0), None)
     if same is None and empty is None:
-        send_to_char(g, ch, "This already has as many different stats as it can hold.\r\n")
+        ch.send("This already has as many different stats as it can hold.\r\n")
         return
 
     act(
@@ -262,7 +243,7 @@ def do_instill(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
         act_target(act_to.room),
     )
     raise_ = token.affected[0].modifier
-    extract_obj(g, token)
+    token.extract()
 
     if has_flag(obj, ExtraFlag.SLOT1):
         set_flag(obj, ExtraFlag.SLOTS_FILLED, True)
@@ -284,28 +265,26 @@ def do_instill(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
 def do_arena(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
-    if char_in_arena(g, ch):
-        send_to_char(g, ch, "You are too busy competing to be a spectator.\r\n")
+    if ch.in_arena():
+        ch.send("You are too busy competing to be a spectator.\r\n")
         return
     if not arg:
-        send_to_char(
-            g,
-            ch,
-            "Syntax: arena (fighter number of participant)\r\n        arena look\r\n        arena scan\r\n        arena stop\r\n",
+        ch.send(
+            "Syntax: arena (fighter number of participant)\r\n        arena look\r\n        arena scan\r\n        arena stop\r\n"
         )
         return
     if str_eq_nocase(arg, "stop"):
-        send_to_char(g, ch, "You stop viewing what's going on in the arena.\r\n")
+        ch.send("You stop viewing what's going on in the arena.\r\n")
         set_flag(ch, PrefFlag.ARENAWATCH, False)
         ch.arenawatch = -1
         return
     if ch.in_room != room_vnum(17875):
-        send_to_char(g, ch, "You are not close enough to the arena floor to see it.\r\n")
+        ch.send("You are not close enough to the arena floor to see it.\r\n")
         return
 
     if str_eq_nocase(arg, "look"):
         if not has_flag(ch, PrefFlag.ARENAWATCH):
-            send_to_char(g, ch, "You are not even watching anyone in the arena.\r\n")
+            ch.send("You are not even watching anyone in the arena.\r\n")
             return
         if arena_watch(g, ch) is not None:
             look_at_room(g, arena_watch(g, ch), ch, 0)
@@ -313,9 +292,9 @@ def do_arena(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 
     if str_eq_nocase(arg, "scan"):
         found = False
-        send_to_char(g, ch, "@D---@CFighters in the arena@D---@n\r\n")
-        for d in each_desc(g):
-            if d.connected != CON_PLAYING or d.character is None or not char_in_arena(g, d.character):
+        ch.send("@D---@CFighters in the arena@D---@n\r\n")
+        for d in g.each_connection():
+            if d.connected != CON_PLAYING or d.character is None or not d.character.in_arena():
                 continue
             act(
                 g,
@@ -328,22 +307,19 @@ def do_arena(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
             )
             found = True
         if not found:
-            send_to_char(g, ch, "@wNone.@n\r\n")
+            ch.send("@wNone.@n\r\n")
         return
 
     num = parse_int(arg)
     if num < 0:
-        send_to_char(g, ch, "That is not a valid fighter number\r\n")
+        ch.send("That is not a valid fighter number\r\n")
         return
     fighting = any(
-        d.connected == CON_PLAYING
-        and d.character is not None
-        and d.character.idnum == num
-        and char_in_arena(g, d.character)
-        for d in each_desc(g)
+        d.connected == CON_PLAYING and d.character is not None and d.character.idnum == num and d.character.in_arena()
+        for d in g.each_connection()
     )
     if not fighting:
-        send_to_char(g, ch, "A fighter with such a number was not found in the arena.\r\n")
+        ch.send("A fighter with such a number was not found in the arena.\r\n")
         return
     act(
         g,
@@ -361,43 +337,43 @@ def do_arena(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 
 def disp_rpp_store(g: GameWorld, ch: Character) -> None:
     """This handles displaying the rpp item store to a player."""
-    send_to_char(g, ch, "@m                        RPP Item Store@n\n")
-    send_to_char(g, ch, "@D~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~@n\n")
-    send_to_char(g, ch, "@GItem Name                      @gRPP Cost        @cChoice Number   @yMin Lvl@n\n")
-    send_to_char(g, ch, "@WStardust Equipment Set         @D[@Y20@D]            @D[ @C1@D]            @w50@n\n")
-    send_to_char(g, ch, "@WPlatinum Masamune (Sword Skill)@D[@Y 5@D]            @D[ @C2@D]            @w40@n\n")
-    send_to_char(g, ch, "@WObsidian Dirk (Dagger Skill)   @D[@Y 5@D]            @D[ @C3@D]            @w40@n\n")
-    send_to_char(g, ch, "@WEmerald Javelin (Spear Skill)  @D[@Y 5@D]            @D[ @C4@D]            @w40@n\n")
-    send_to_char(g, ch, "@WIvory Cane (Club Skill)        @D[@Y 5@D]            @D[ @C5@D]            @w40@n\n")
-    send_to_char(g, ch, "@WHyper X65 Cannon (Gun Skill)   @D[@Y 5@D]            @D[ @C6@D]            @w40@n\n")
-    send_to_char(g, ch, "@WJagged Rock (Brawl skill)      @D[@Y 5@D]            @D[ @C7@D]            @w40@n\n")
-    send_to_char(g, ch, "@WKachin Mountain                @D[@Y 8@D]            @D[ @C8@D]@n\n")
-    send_to_char(g, ch, "@WSpar Booster                   @D[@Y15@D]            @D[ @C9@D]@n\n")
-    send_to_char(g, ch, "@D~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~@n\n")
-    send_to_char(g, ch, "@wSyntax: rpp 12 (choice number)@n\r\n")
+    ch.send("@m                        RPP Item Store@n\n")
+    ch.send("@D~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~@n\n")
+    ch.send("@GItem Name                      @gRPP Cost        @cChoice Number   @yMin Lvl@n\n")
+    ch.send("@WStardust Equipment Set         @D[@Y20@D]            @D[ @C1@D]            @w50@n\n")
+    ch.send("@WPlatinum Masamune (Sword Skill)@D[@Y 5@D]            @D[ @C2@D]            @w40@n\n")
+    ch.send("@WObsidian Dirk (Dagger Skill)   @D[@Y 5@D]            @D[ @C3@D]            @w40@n\n")
+    ch.send("@WEmerald Javelin (Spear Skill)  @D[@Y 5@D]            @D[ @C4@D]            @w40@n\n")
+    ch.send("@WIvory Cane (Club Skill)        @D[@Y 5@D]            @D[ @C5@D]            @w40@n\n")
+    ch.send("@WHyper X65 Cannon (Gun Skill)   @D[@Y 5@D]            @D[ @C6@D]            @w40@n\n")
+    ch.send("@WJagged Rock (Brawl skill)      @D[@Y 5@D]            @D[ @C7@D]            @w40@n\n")
+    ch.send("@WKachin Mountain                @D[@Y 8@D]            @D[ @C8@D]@n\n")
+    ch.send("@WSpar Booster                   @D[@Y15@D]            @D[ @C9@D]@n\n")
+    ch.send("@D~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~@n\n")
+    ch.send("@wSyntax: rpp 12 (choice number)@n\r\n")
 
 
 def handle_rpp_store(g: GameWorld, ch: Character, choice: int) -> None:
     """This handles buying an item from the rpp item store."""
     if choice < 1 or choice > len(_RPP_STORE):
-        send_to_char(g, ch, "That is not a selection option!\r\n")
+        ch.send("That is not a selection option!\r\n")
         return
     item = _RPP_STORE[choice - 1]
 
     if ch.rp < item.cost:
-        send_to_char(g, ch, "You do not have enough RPP to afford that option.\r\n")
+        ch.send("You do not have enough RPP to afford that option.\r\n")
         return
-    if ch.carry_weight + item.weight > getMaxCarryWeight(g, ch):
-        send_to_char(g, ch, "You can not carry that much weight at this moment.\r\n")
+    if ch.carry_weight + item.weight > ch.maximum_carry_weight():
+        ch.send("You can not carry that much weight at this moment.\r\n")
         return
-    if ch.carry_items + item.count > char_can_carry_n(ch):
+    if ch.carry_items + item.count > ch.maximum_carried_items():
         if item.crowded_receipt:
-            send_to_char(g, ch, "@R{:d}@W RPP from your Bank paid for your selection. Enjoy!@n\r\n", item.cost)
+            ch.send("@R{:d}@W RPP from your Bank paid for your selection. Enjoy!@n\r\n", item.cost)
         else:
-            send_to_char(g, ch, "You have too many items on you to carry anymore at this moment.\r\n")
+            ch.send("You have too many items on you to carry anymore at this moment.\r\n")
         return
-    if char_get_level(ch) < item.min_level:
-        send_to_char(g, ch, "You are below the minimum level to equip it.\r\n")
+    if ch.total_level() < item.min_level:
+        ch.send("You are below the minimum level to equip it.\r\n")
         return
 
     for v in range(item.first, item.last + 1):
@@ -411,4 +387,4 @@ def handle_rpp_store(g: GameWorld, ch: Character, choice: int) -> None:
     save_account(d)
     save_char(g, ch)
     _receipt(g, ch, item)
-    send_to_imm(g, str_format("RPP Purchase: {} {:d}", char_get_name(ch), item.cost))
+    send_to_imm(g, str_format("RPP Purchase: {} {:d}", ch.display_name(), item.cost))

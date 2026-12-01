@@ -53,7 +53,6 @@ from dbat.consts import (
 from dbat.db.world.rooms import save_rooms
 from dbat.dg.dg_db_scripts import assign_triggers
 from dbat.entities import Room, Zone
-from dbat.entities.character_utils import char_get_name
 from dbat.entities.flags import toggle_flag
 from dbat.entities.objects import read_object
 from dbat.entities.room_utils import room_of
@@ -378,7 +377,7 @@ class room_editor(olc_session):
             max(ADMLVL_BUILDER, ch.invis_level),
             True,
             "OLC: {} edits room {:d}.",
-            char_get_name(ch),
+            ch.display_name(),
             self.vnum,
         )
         if g.config_info.operation.auto_save_olc:
@@ -547,5 +546,5 @@ def start_room_editor(g: GameWorld, d: descriptor_data, editor: room_editor, num
 
     editor.menu(g, d)
     begin_editing(g, d, CON_REDIT)
-    mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", char_get_name(ch), nn(editor.zone).number,
+    mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
            raw_or_none(ch.olc_zone))  # fmt: skip

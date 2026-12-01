@@ -38,7 +38,6 @@ from dbat.db.etc.time_file import read_time_file
 from dbat.db.house import House_boot
 from dbat.db.objsave import update_obj_file
 from dbat.db.players.index import build_player_index, clean_pfiles
-from dbat.db.reset import reset_zone
 from dbat.db.text.levels import load_levels
 from dbat.db.text.socials import read_socials
 from dbat.db.text.textfiles import load_text_pages
@@ -161,7 +160,7 @@ def boot_db(g: GameWorld, *, stop_at_first_reset: bool = False) -> None:
 
     for i in g.zones.all():
         mud_log("Resetting #{:d}: {} (rooms {:d}-{:d}).", i.number, i.name, i.bot, i.top)
-        reset_zone(g, i)
+        i.reset()
 
     g.reset_q.clear()
 

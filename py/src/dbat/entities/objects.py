@@ -12,7 +12,6 @@ from dbat.consts import (
     ITEM_FOOD,
     ITEM_WEAPON,
     LOG_BRF,
-    SPELLBOOK_SIZE,
     VAL_ALL_MATERIAL,
     VAL_ARMOR_SKILL,
     VAL_FOOD_FOODVAL,
@@ -24,34 +23,30 @@ from dbat.consts import (
 )
 from dbat.dg.dg_db_scripts import assign_triggers
 from dbat.dg.dg_handler import copy_proto_script
-from dbat.dg.dg_lookup import dg_new_obj_uid, obj_register, obj_unregister
+from dbat.dg.dg_lookup import dg_new_obj_uid, obj_register
 from dbat.entities import Character, Object, ObjectPrototype, ObjectTemplate
-from dbat.entities.character_utils import char_get_name
 from dbat.entities.flags import set_flag
 from dbat.entities.game_world import game_now
-from dbat.structs import GameWorld, obj_spellbook_spell
+from dbat.structs import GameWorld
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
-from dbat.util.rng import circle_random
 from dbat.value_semantics import assign, reset
 from dbat.vnum import obj_vnum, raw_or_none
 
 __all__ = [
-    "add_unique_id",
     "check_unique_id",
     "clear_object",
     "create_obj",
     "init_obj_unique_hash",
     "obj_assign",
     "obj_get_vnum",
-    "obj_make_sbinfo",
     "obj_proto_of",
-    "obj_retire",
     "read_object",
     "remove_unique_id",
     "spawn_object",
     "sprintuniques",
+    "unique_hash_pools",
     "vnum_armortype",
     "vnum_material",
     "vnum_object",
@@ -73,7 +68,7 @@ def init_obj_unique_hash(g: GameWorld) -> None:
     g.obj_unique_hash_pools = [None] * NUM_OBJ_UNIQUE_POOLS
 
 
-def _pools(g: GameWorld) -> list[obj_unique_hash_elem | None]:
+def unique_hash_pools(g: GameWorld) -> list[obj_unique_hash_elem | None]:
     pools = g.obj_unique_hash_pools
     assert isinstance(pools, list)
     return pools  # pyright: ignore[reportUnknownVariableType]
@@ -90,13 +85,6 @@ def obj_proto_of(g: GameWorld, vnum: obj_vnum | None) -> ObjectPrototype | None:
     return g.object_prototypes.find(vnum) if vnum is not None else None
 
 
-def obj_make_sbinfo(obj: ObjectTemplate) -> list[obj_spellbook_spell]:
-    """obj's spellbook, made if it has none (object_utils.cpp)."""
-    if obj.sbinfo is None:
-        obj.sbinfo = [obj_spellbook_spell() for _ in range(SPELLBOOK_SIZE)]
-    return obj.sbinfo
-
-
 # Object's fields that point at other entities: `*obj = *proto` copies the pointer, not what it points at
 _POINTERS = frozenset({"carried_by", "worn_by", "in_obj", "script"})
 
@@ -107,23 +95,10 @@ def obj_assign(obj: Object, proto: Object) -> None:
     assign(obj, proto, pointers=_POINTERS)
 
 
-def add_unique_id(g: GameWorld, obj: Object) -> None:
-    if g.obj_unique_hash_pools is None:
-        init_obj_unique_hash(g)
-    if obj.unique_id < 0:  # none yet: circle_random() is below 2^31, so a new one is never negative
-        # a long long is no bigger than a long on Linux, so the C++'s two-number branch is never taken
-        obj.unique_id = circle_random(g)
-    if g.config_info.play.all_items_unique and ExtraFlag.UNIQUE_SAVE not in obj.extra_flags:
-        set_flag(obj, ExtraFlag.UNIQUE_SAVE, True)
-    pools = _pools(g)
-    i = obj.unique_id % NUM_OBJ_UNIQUE_POOLS
-    pools[i] = obj_unique_hash_elem(generation=obj.generation, unique_id=obj.unique_id, obj=obj, next_e=pools[i])
-
-
 def remove_unique_id(g: GameWorld, obj: Object | None) -> None:
     if obj is None or obj.unique_id < 0 or g.obj_unique_hash_pools is None:
         return
-    pools = _pools(g)
+    pools = unique_hash_pools(g)
     i = obj.unique_id % NUM_OBJ_UNIQUE_POOLS
     prev: obj_unique_hash_elem | None = None
     elem = pools[i]
@@ -137,11 +112,6 @@ def remove_unique_id(g: GameWorld, obj: Object | None) -> None:
         else:
             prev = elem
         elem = tmp
-
-
-def obj_retire(g: GameWorld, obj: Object) -> None:
-    remove_unique_id(g, obj)
-    obj_unregister(g, obj)
 
 
 def _log_dupe_objects(g: GameWorld, obj1: Object, obj2: Object) -> None:
@@ -167,15 +137,15 @@ def _log_dupe_objects(g: GameWorld, obj1: Object, obj2: Object) -> None:
             raw_or_none(o.in_room),
             "Nowhere" if o.in_room is None else (room.name if room is not None else ""),
             o.in_obj.short_description if o.in_obj is not None else "None",
-            char_get_name(o.carried_by) if o.carried_by is not None else "Nobody",
-            char_get_name(o.worn_by) if o.worn_by is not None else "Nobody",
+            o.carried_by.display_name() if o.carried_by is not None else "Nobody",
+            o.worn_by.display_name() if o.worn_by is not None else "Nobody",
         )
 
 
 def check_unique_id(g: GameWorld, obj: Object | None) -> None:
     if obj is None or obj.unique_id < 0:  # -1 for none; no real one is negative
         return
-    elem = _pools(g)[obj.unique_id % NUM_OBJ_UNIQUE_POOLS]
+    elem = unique_hash_pools(g)[obj.unique_id % NUM_OBJ_UNIQUE_POOLS]
     while elem is not None:
         if elem.obj is obj:
             mud_log("SYSERR: check_unique_id checking for existing object?!")
@@ -244,16 +214,13 @@ def clear_object(obj: Object | ObjectPrototype) -> None:
 
 def _vnum_listing(g: GameWorld, ch: Character, matches: Callable[[ObjectPrototype], bool]) -> int:
     """The object prototypes that match, listed to ch; how many there were."""
-    from dbat.entities.character_utils import send_to_char
 
     found = 0
     for nr in g.object_prototypes.vnums():
         proto = nn(obj_proto_of(g, nr))
         if matches(proto):
             found += 1
-            send_to_char(
-                g,
-                ch,
+            ch.send(
                 "{:>3d}. [{:>5d}] {:<40} {}\r\n",
                 found,
                 raw_or_none(nn(obj_proto_of(g, nr)).vnum),
@@ -293,7 +260,7 @@ def vnum_armortype(g: GameWorld, searchname: str, ch: Character) -> int:
 
 def sprintuniques(g: GameWorld, low: obj_vnum, high: obj_vnum) -> str:
     """The unique objects of vnums low to high, by hash pool (show uniques)."""
-    pools = _pools(g) if g.obj_unique_hash_pools is not None else []
+    pools = unique_hash_pools(g) if g.obj_unique_hash_pools is not None else []
     if not any(pools):
         return "No objects in unique hash.\r\n"
     out = str_format("Unique object hashes (vnums {:d} - {:d})\r\n", low.value, high.value)

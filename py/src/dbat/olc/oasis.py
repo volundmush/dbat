@@ -72,16 +72,9 @@ from dbat.db.world.zones import save_zone
 from dbat.entities import Character, Zone
 from dbat.entities.assemblies import assemblyCreate, assemblyDestroy, assemblySaveAssemblies
 from dbat.entities.character_utils import (
-    char_get_equipment_array,
-    char_get_name,
-    char_is_npc,
-    char_pers,
     find_zone,
-    send_to_char,
 )
-from dbat.entities.extract import extract_obj
 from dbat.entities.flags import has_flag
-from dbat.entities.iterate import each_desc
 from dbat.entities.objects import obj_get_vnum, obj_proto_of
 from dbat.entities.room_utils import room_contents_slot, room_of
 from dbat.net.messages import act, act_target
@@ -159,12 +152,12 @@ def clear_screen(g: GameWorld, d: descriptor_data) -> None:
 
 
 def send_cannot_edit(g: GameWorld, ch: Character, zone: zone_vnum | None) -> None:
-    send_to_char(g, ch, "You do not have permission to edit zone {:d}.", raw_or_none(zone))
+    ch.send("You do not have permission to edit zone {:d}.", raw_or_none(zone))
     own = ch.olc_zone
     if own is not None:
-        send_to_char(g, ch, "  Try zone {:d}.", own)
-    send_to_char(g, ch, "\r\n")
-    mudlog(g, LOG_BRF, ADMLVL_IMPL, True, "OLC: {} tried to edit zone {:d} allowed zone {:d}", char_get_name(ch),
+        ch.send("  Try zone {:d}.", own)
+    ch.send("\r\n")
+    mudlog(g, LOG_BRF, ADMLVL_IMPL, True, "OLC: {} tried to edit zone {:d} allowed zone {:d}", ch.display_name(),
            raw_or_none(zone), raw_or_none(ch.olc_zone))  # fmt: skip
 
 
@@ -183,14 +176,14 @@ def zone_to_save(g: GameWorld, ch: Character, named: str, lowest_own: zone_vnum 
     if number == -1:  # quirk: a number that wraps to -1, as 4294967295 does, names none
         number = None
     if number is None:
-        send_to_char(g, ch, "Save which zone?\r\n")
+        ch.send("Save which zone?\r\n")
     return number
 
 
 def zone_to_edit(g: GameWorld, ch: Character, number: int, by_zone_number: bool) -> Zone | None:
     zone = find_zone(g, zone_vnum(number)) if by_zone_number else find_zone_by_thing(g, number)
     if zone is None:
-        send_to_char(g, ch, "Sorry, there is no zone for that number!\r\n")
+        ch.send("Sorry, there is no zone for that number!\r\n")
         return None
     if not can_edit_zone(g, ch, zone):
         send_cannot_edit(g, ch, zone.number)
@@ -200,9 +193,9 @@ def zone_to_edit(g: GameWorld, ch: Character, number: int, by_zone_number: bool)
 
 def save_zone_files(g: GameWorld, ch: Character, zone: Zone, things: str, info: str,
                     save: Callable[[GameWorld, Zone], bool]) -> None:  # fmt: skip
-    send_to_char(g, ch, "Saving all {} in zone {:d}.\r\n", things, zone.number)
+    ch.send("Saving all {} in zone {:d}.\r\n", things, zone.number)
     mudlog(g, LOG_CMP, max(ADMLVL_BUILDER, ch.invis_level), True, "OLC: {} saves {} for zone {:d}.",
-           char_get_name(ch), info, zone.number)  # fmt: skip
+           ch.display_name(), info, zone.number)  # fmt: skip
     save(g, zone)
 
 
@@ -210,7 +203,7 @@ def _number_or_save(g: GameWorld, ch: Character, buf1: str, buf2: str) -> tuple[
     """A number typed, or "save" and a zone: (going on, the number from "save" if any, whether it was "save")."""
     if not buf1[0].isdigit():
         if not str_eq_nocase("save", buf1):
-            send_to_char(g, ch, "Yikes!  Stop that, someone will get hurt!\r\n")
+            ch.send("Yikes!  Stop that, someone will get hurt!\r\n")
             return False, None, False
         chosen = zone_to_save(g, ch, buf2)
         return chosen is not None, chosen, True
@@ -223,7 +216,7 @@ def do_oasis(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     from dbat.olc.oasis_list import do_oasis_links, do_oasis_list
 
     # No screwing around as a mobile.
-    if char_is_npc(ch) or ch.desc is None:
+    if ch.is_npc() or ch.desc is None:
         return
     # Prevent forcing people in OLC to edit other stuff: 'force' hands the line to command_interpreter() whatever the
     # victim's state, and someone in OLC has their input go to nanny() instead. -- Welcor 09/03 (thanks to Mark
@@ -266,20 +259,20 @@ def do_oasis_redit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd:
         buf2, rest = take_arg(rest)
 
     if not builder and not has_flag(room_of(g, ch.in_room), RoomFlag.CANREMODEL):
-        send_to_char(g, ch, "You can not remodel this room.\r\n")
+        ch.send("You can not remodel this room.\r\n")
         return
 
     # A mortal remodels with a droid, which is used up
     droid = next((o for o in ch.inventory if obj_get_vnum(g, o) == REMODEL_DROID), None)
     if not builder:
         if droid is None:
-            send_to_char(g, ch, "You do not have a R.A.D. Remodeling Assistance Droid.\r\n")
+            ch.send("You do not have a R.A.D. Remodeling Assistance Droid.\r\n")
             return
         act(g, "@GYou open up the computer panel on the droid and begin to program its remodeling routine.@n", True, ch,
             None, None, act_target(act_to.actor))  # fmt: skip
         act(g, "@g$n@G opens up a computer panel on some kind of small spherical droid and begins to program it.@n",
             True, ch, None, None, act_target(act_to.room))  # fmt: skip
-        extract_obj(g, droid)
+        droid.extract()
 
     chosen: int | None = None  # the number given, or from "save"
     save = False
@@ -288,7 +281,7 @@ def do_oasis_redit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd:
         chosen = here.value if here is not None else None
     elif not buf1[0].isdigit():
         if not str_eq_nocase("save", buf1):
-            send_to_char(g, ch, "Yikes!  Stop that, someone will get hurt!\r\n")
+            ch.send("Yikes!  Stop that, someone will get hurt!\r\n")
             return
         save = True
         chosen = zone_to_save(g, ch, buf2, zone_vnum(0))
@@ -296,11 +289,11 @@ def do_oasis_redit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd:
             return
     number = chosen if chosen is not None else parse_int(buf1)
 
-    for dd in each_desc(g):
+    for dd in g.each_connection():
         session = dd.olc
         # quirk: after "save", the zone's number read as a room's
         if dd.connected == CON_REDIT and isinstance(session, room_editor) and session.vnum == room_vnum(number):
-            send_to_char(g, ch, "That room is currently being edited by {}.\r\n", char_pers(g, nn(dd.character), ch))
+            ch.send("That room is currently being edited by {}.\r\n", nn(dd.character).name_seen_by(ch))
             return
 
     d = nn(ch.desc)
@@ -309,7 +302,7 @@ def do_oasis_redit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd:
 
     editor.zone = find_zone(g, zone_vnum(number)) if save else find_zone_by_thing(g, number)
     if editor.zone is None:
-        send_to_char(g, ch, "Sorry, there is no zone for that number!\r\n")
+        ch.send("Sorry, there is no zone for that number!\r\n")
         d.olc = None
         return
     if builder and not can_edit_zone(g, ch, editor.zone):
@@ -329,17 +322,17 @@ def do_oasis_oedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd:
     buf2, rest = take_arg(rest)
 
     if not buf1:
-        send_to_char(g, ch, "Specify an object VNUM to edit.\r\n")
+        ch.send("Specify an object VNUM to edit.\r\n")
         return
     going, chosen, save = _number_or_save(g, ch, buf1, buf2)
     if not going:
         return
     number = chosen if chosen is not None else parse_int(buf1)
 
-    for dd in each_desc(g):
+    for dd in g.each_connection():
         session = dd.olc
         if dd.connected == CON_OEDIT and isinstance(session, object_editor) and session.vnum == obj_vnum(number):
-            send_to_char(g, ch, "That object is currently being edited by {}.\r\n", char_pers(g, nn(dd.character), ch))
+            ch.send("That object is currently being edited by {}.\r\n", nn(dd.character).name_seen_by(ch))
             return
 
     d = nn(ch.desc)
@@ -360,9 +353,9 @@ def do_iedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     arg, _ = take_arg(argument)
 
     if not arg or not argument:  # quirk: and looks for it all the same
-        send_to_char(g, ch, "You must supply an object name.\r\n")
+        ch.send("You must supply an object name.\r\n")
 
-    k = get_obj_in_equip_vis(g, ch, search_target(arg), char_get_equipment_array(ch))
+    k = get_obj_in_equip_vis(g, ch, search_target(arg), ch.worn)
     if k is None:
         k = get_obj_in_list_vis(g, ch, search_target(arg), ch.carrying)
     if k is None:
@@ -370,7 +363,7 @@ def do_iedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     if k is None:
         k = get_obj_vis(g, ch, search_target(arg))
     if k is None:
-        send_to_char(g, ch, "Couldn't find that object. Sorry.\r\n")
+        ch.send("Couldn't find that object. Sorry.\r\n")
         return
 
     start_iedit(g, nn(ch.desc), k)
@@ -381,17 +374,17 @@ def do_oasis_medit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd:
     buf2, rest = take_arg(rest)
 
     if not buf1:
-        send_to_char(g, ch, "Specify a mobile VNUM to edit.\r\n")
+        ch.send("Specify a mobile VNUM to edit.\r\n")
         return
     going, chosen, save = _number_or_save(g, ch, buf1, buf2)
     if not going:
         return
     number = chosen if chosen is not None else parse_int(buf1)
 
-    for dd in each_desc(g):
+    for dd in g.each_connection():
         session = dd.olc
         if dd.connected == CON_MEDIT and isinstance(session, mob_editor) and session.vnum == mob_vnum(number):
-            send_to_char(g, ch, "That mobile is currently being edited by {}.\r\n", char_get_name(nn(dd.character)))
+            ch.send("That mobile is currently being edited by {}.\r\n", nn(dd.character).display_name())
             return
 
     d = nn(ch.desc)
@@ -425,7 +418,7 @@ def do_oasis_zedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd:
                 return
         elif ch.admlevel >= ADMLVL_IMPL:
             if not str_eq_nocase("new", buf1) or not skip_spaces(rest):
-                send_to_char(g, ch, "Format: zedit new <zone number> <bottom-room> <upper-room>\r\n")
+                ch.send("Format: zedit new <zone number> <bottom-room> <upper-room>\r\n")
             else:
                 bottom, rest = take_arg(rest)
                 top, rest = take_arg(rest)
@@ -440,15 +433,15 @@ def do_oasis_zedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd:
                 )
             return
         else:
-            send_to_char(g, ch, "Yikes!  Stop that, someone will get hurt!\r\n")
+            ch.send("Yikes!  Stop that, someone will get hurt!\r\n")
             return
     number = chosen if chosen is not None else parse_int(buf1)
 
-    for dd in each_desc(g):
+    for dd in g.each_connection():
         session = dd.olc
         # quirk: after "save", the zone's number read as a room's
         if dd.connected == CON_ZEDIT and isinstance(session, zone_editor) and session.room == room_vnum(number):
-            send_to_char(g, ch, "That zone is currently being edited by {}.\r\n", char_pers(g, nn(dd.character), ch))
+            ch.send("That zone is currently being edited by {}.\r\n", nn(dd.character).name_seen_by(ch))
             return
 
     d = nn(ch.desc)
@@ -459,9 +452,9 @@ def do_oasis_zedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd:
         d.olc = None
         return
     if save:
-        send_to_char(g, ch, "Saving all zone information for zone {:d}.\r\n", zone.number)
+        ch.send("Saving all zone information for zone {:d}.\r\n", zone.number)
         mudlog(g, LOG_CMP, max(ADMLVL_BUILDER, ch.invis_level), True,
-               "OLC: {} saves zone information for zone {:d}.", char_get_name(ch), zone.number)  # fmt: skip
+               "OLC: {} saves zone information for zone {:d}.", ch.display_name(), zone.number)  # fmt: skip
         save_zone(g, zone)
         d.olc = None
         return
@@ -473,17 +466,17 @@ def do_oasis_sedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd:
     buf2, rest = take_arg(rest)
 
     if not buf1:
-        send_to_char(g, ch, "Specify a shop VNUM to edit.\r\n")
+        ch.send("Specify a shop VNUM to edit.\r\n")
         return
     going, chosen, save = _number_or_save(g, ch, buf1, buf2)
     if not going:
         return
     number = chosen if chosen is not None else parse_int(buf1)
 
-    for dd in each_desc(g):
+    for dd in g.each_connection():
         session = dd.olc
         if dd.connected == CON_SEDIT and isinstance(session, shop_editor) and session.number == shop_vnum(number):
-            send_to_char(g, ch, "That shop is currently being edited by {}.\r\n", char_pers(g, nn(dd.character), ch))
+            ch.send("That shop is currently being edited by {}.\r\n", nn(dd.character).name_seen_by(ch))
             return
 
     d = nn(ch.desc)
@@ -505,17 +498,17 @@ def do_oasis_gedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd:
     buf2, rest = take_arg(rest)
 
     if not buf1:
-        send_to_char(g, ch, "Specify a guild VNUM to edit.\r\n")
+        ch.send("Specify a guild VNUM to edit.\r\n")
         return
     going, chosen, save = _number_or_save(g, ch, buf1, buf2)
     if not going:
         return
     number = chosen if chosen is not None else parse_int(buf1)
 
-    for dd in each_desc(g):
+    for dd in g.each_connection():
         session = dd.olc
         if dd.connected == CON_GEDIT and isinstance(session, guild_editor) and session.number == guild_vnum(number):
-            send_to_char(g, ch, "That guild is currently being edited by {}.\r\n", char_pers(g, nn(dd.character), ch))
+            ch.send("That guild is currently being edited by {}.\r\n", nn(dd.character).name_seen_by(ch))
             return
 
     d = nn(ch.desc)
@@ -537,29 +530,29 @@ def do_oasis_hedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd:
     d = ch.desc
 
     # No building as a mob or while being forced.
-    if char_is_npc(ch) or d is None or d.connected != CON_PLAYING:
+    if ch.is_npc() or d is None or d.connected != CON_PLAYING:
         return
     if g.HEDITS:
-        send_to_char(g, ch, "Sorry, only one person can edit help files at a time.\r\n")
+        ch.send("Sorry, only one person can edit help files at a time.\r\n")
         return
     # quirk: no one is both, so no one is refused
-    if ch.admlevel < 4 and str_eq_nocase("Tepsih", char_get_name(ch)) and str_eq_nocase("Rogoshen", char_get_name(ch)):
-        send_to_char(g, ch, "Sorry you are incapable of editing help files at this time.\r\n")
+    if ch.admlevel < 4 and str_eq_nocase("Tepsih", ch.display_name()) and str_eq_nocase("Rogoshen", ch.display_name()):
+        ch.send("Sorry you are incapable of editing help files at this time.\r\n")
         return
 
     arg, _ = take_arg(argument)
     if not arg:
-        send_to_char(g, ch, "Please specify a help entry to edit.\r\n")
+        ch.send("Please specify a help entry to edit.\r\n")
         return
     if str_eq_nocase("save", arg):
         mudlog(g, LOG_CMP, max(ADMLVL_BUILDER, ch.invis_level), True, "OLC: {} saves help files.",
-               char_get_name(ch))  # fmt: skip
+               ch.display_name())  # fmt: skip
         if save_help(g):  # otherwise still listed as unsaved
             remove_from_save_list(g, HEDIT_PERMISSION, SL_HLP)
             # Reboot the help files.
             g.help_table.clear()
             index_boot(g, DB_BOOT_HLP)
-        send_to_char(g, ch, "Saving help files.\r\n")
+        ch.send("Saving help files.\r\n")
         return
 
     start_help_editor(g, d, arg)
@@ -577,7 +570,7 @@ def do_oasis_hsedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd
         chosen = here.value if here is not None else None
     elif not buf1[0].isdigit():
         if not str_eq_nocase("save", buf1):
-            send_to_char(g, ch, "Yikes!  Stop that, someone will get hurt!\r\n")
+            ch.send("Yikes!  Stop that, someone will get hurt!\r\n")
             return
         save = True
         chosen = zone_to_save(g, ch, buf2)
@@ -586,11 +579,11 @@ def do_oasis_hsedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd
     number = chosen if chosen is not None else parse_int(buf1)
 
     # Check that whatever it is isn't already being edited.
-    for dd in each_desc(g):
+    for dd in g.each_connection():
         session = dd.olc
         # quirk: after "save", the zone's number read as a room's
         if dd.connected == CON_HSEDIT and isinstance(session, house_editor) and session.number == room_vnum(number):
-            send_to_char(g, ch, "That house is currently being edited by {}.\r\n", char_pers(g, nn(dd.character), ch))
+            ch.send("That house is currently being edited by {}.\r\n", nn(dd.character).name_seen_by(ch))
             return
 
     d = nn(ch.desc)
@@ -599,21 +592,20 @@ def do_oasis_hsedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd
 
     zone = editor.zone = find_zone(g, zone_vnum(number)) if save else find_zone_by_thing(g, number)
     if zone is None:
-        send_to_char(g, ch, "Sorry, there is no zone for that number!\r\n")
+        ch.send("Sorry, there is no zone for that number!\r\n")
         d.olc = None
         return
     # Everyone but IMPLs can only edit zones they have been assigned.
     if not can_edit_zone(g, ch, zone):
-        send_to_char(g, ch, " You do not have permission to edit zone {:d}. Try zone {:d}.\r\n", zone.number,
-                     raw_or_none(ch.olc_zone))  # fmt: skip
-        mudlog(g, LOG_BRF, ADMLVL_BUILDER, True, "OLC: {} tried to edit zone {:d} allowed zone {:d}", char_get_name(ch),
+        ch.send(" You do not have permission to edit zone {:d}. Try zone {:d}.\r\n", zone.number, raw_or_none(ch.olc_zone))  # fmt: skip
+        mudlog(g, LOG_BRF, ADMLVL_BUILDER, True, "OLC: {} tried to edit zone {:d} allowed zone {:d}", ch.display_name(),
                zone.number, raw_or_none(ch.olc_zone))  # fmt: skip
         d.olc = None
         return
     if save:
-        send_to_char(g, ch, "Saving all houses in zone {:d}.\r\n", zone.number)
+        ch.send("Saving all houses in zone {:d}.\r\n", zone.number)
         mudlog(g, LOG_CMP, max(ADMLVL_BUILDER, ch.invis_level), True,
-               "OLC: {} saves house info for zone {:d}.", char_get_name(ch), zone.number)  # fmt: skip
+               "OLC: {} saves house info for zone {:d}.", ch.display_name(), zone.number)  # fmt: skip
         House_save_control(g)
         d.olc = None
         return
@@ -622,29 +614,29 @@ def do_oasis_hsedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd
 
 def do_oasis_aedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if not g.config_info.operation.use_new_socials:
-        send_to_char(g, ch, "Socials cannot be edited at the moment.\r\n")
+        ch.send("Socials cannot be edited at the moment.\r\n")
         return
     if ch.olc_zone != AEDIT_PERMISSION and ch.admlevel < ADMLVL_BUILDER:
-        send_to_char(g, ch, "You don't have access to editing socials.\r\n")
+        ch.send("You don't have access to editing socials.\r\n")
         return
-    for dd in each_desc(g):
+    for dd in g.each_connection():
         if dd.connected == CON_AEDIT:
-            send_to_char(g, ch, "Sorry, only one can edit socials at a time.\r\n")
+            ch.send("Sorry, only one can edit socials at a time.\r\n")
             return
 
     arg, _ = take_arg(argument)
     if not arg:
-        send_to_char(g, ch, "Please specify a social to edit.\r\n")
+        ch.send("Please specify a social to edit.\r\n")
         return
 
     d = nn(ch.desc)
     if str_eq_nocase("save", arg):
         mudlog(g, LOG_CMP, max(ADMLVL_BUILDER, ch.invis_level), True, "OLC: {} saves socials.",
-               char_get_name(ch))  # fmt: skip
-        send_to_char(g, ch, "Writing social file..\r\n")
+               ch.display_name())  # fmt: skip
+        ch.send("Writing social file..\r\n")
         if save_socials(g):  # otherwise still listed as unsaved
             remove_from_save_list(g, AEDIT_PERMISSION, SL_ACT)
-        send_to_char(g, ch, "Done.\r\n")
+        ch.send("Done.\r\n")
         return
 
     start_social_editor(g, d, arg)
@@ -669,18 +661,18 @@ _MESSAGES = (
 
 
 def do_astat(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    if char_is_npc(ch):
+    if ch.is_npc():
         return
     arg, _ = take_arg(argument)
     if not arg:
-        send_to_char(g, ch, "Astat which social?\r\n")
+        ch.send("Astat which social?\r\n")
         return
 
     i = 0
     while i <= g.top_of_socialt and not is_abbrev(arg, g.soc_mess_list[i].command):
         i += 1
     if i > g.top_of_socialt:
-        send_to_char(g, ch, "No such social.\r\n")
+        ch.send("No such social.\r\n")
         return
 
     social = g.soc_mess_list[i]
@@ -688,24 +680,20 @@ def do_astat(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     for key, label, field in _MESSAGES:
         text: str | None = getattr(social, field)
         messages += str_format("{}) {}: @c{}@n\r\n", key, label, text if text is not None else "")
-    send_to_char(g, ch,
-                 "n) Command         : @y{:<15.15}@n 1) Sort as Command : @y{:<15.15}@n\r\n2) Min Position[CH]: @c{:<8.8}@n        3) Min Position[VT]: @c{:<8.8}@n\r\n4) Min Level   [CH]: @c{:<3d}@n             5) Show if Invis   : @c{}@n\r\n{}",
-                 social.command, social.sort_as, position_types[social.min_char_position],
-                 position_types[social.min_victim_position], social.min_level_char,
-                 "HIDDEN" if social.hide else "NOT HIDDEN", messages)  # fmt: skip
+    ch.send("n) Command         : @y{:<15.15}@n 1) Sort as Command : @y{:<15.15}@n\r\n2) Min Position[CH]: @c{:<8.8}@n        3) Min Position[VT]: @c{:<8.8}@n\r\n4) Min Level   [CH]: @c{:<3d}@n             5) Show if Invis   : @c{}@n\r\n{}", social.command, social.sort_as, position_types[social.min_char_position], position_types[social.min_victim_position], social.min_level_char, "HIDDEN" if social.hide else "NOT HIDDEN", messages)  # fmt: skip
 
 
 def do_oasis_trigedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     argument = skip_spaces(argument)
     if not argument or not argument[0].isdigit():
-        send_to_char(g, ch, "Specify a trigger VNUM to edit.\r\n")
+        ch.send("Specify a trigger VNUM to edit.\r\n")
         return
     number = trig_vnum(parse_int(argument))
 
-    for dd in each_desc(g):
+    for dd in g.each_connection():
         session = dd.olc
         if dd.connected == CON_TRIGEDIT and isinstance(session, trigger_editor) and session.vnum == number:
-            send_to_char(g, ch, "That trigger is currently being edited by {}.\r\n", char_get_name(nn(dd.character)))
+            ch.send("That trigger is currently being edited by {}.\r\n", nn(dd.character).display_name())
             return
 
     d = nn(ch.desc)
@@ -722,33 +710,33 @@ def do_oasis_cedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd:
     buf1, _ = take_arg(argument)
 
     if ch.admlevel < ADMLVL_GRGOD:
-        send_to_char(g, ch, "You can't modify the game configuration.\r\n")
+        ch.send("You can't modify the game configuration.\r\n")
         return
     if not buf1:
         start_config_editor(g, nn(ch.desc))
         return
     if not str_eq_nocase("save", buf1):
-        send_to_char(g, ch, "Yikes!  Stop that, someone will get hurt!\r\n")
+        ch.send("Yikes!  Stop that, someone will get hurt!\r\n")
         return
 
-    send_to_char(g, ch, "Saving the game configuration.\r\n")
+    ch.send("Saving the game configuration.\r\n")
     mudlog(g, LOG_CMP, max(ADMLVL_BUILDER, ch.invis_level), True, "OLC: {} saves the game configuration.",
-           char_get_name(ch))  # fmt: skip
+           ch.display_name())  # fmt: skip
     save_config(g, None)
 
 
 def _assedit_usage(g: GameWorld, d: descriptor_data) -> None:
-    send_to_char(g, nn(d.character), "Usage: assedit <vnum>\r\n")
-    send_to_char(g, nn(d.character), "     : assedit new <vnum>\r\n")
-    send_to_char(g, nn(d.character), "     : assedit delete <vnum>\r\n")
+    nn(d.character).send("Usage: assedit <vnum>\r\n")
+    nn(d.character).send("     : assedit new <vnum>\r\n")
+    nn(d.character).send("     : assedit delete <vnum>\r\n")
 
 
 def do_assedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    if char_is_npc(ch):
+    if ch.is_npc():
         return
-    for dd in each_desc(g):
+    for dd in g.each_connection():
         if dd.connected == CON_ASSEDIT:
-            send_to_char(g, ch, "Assemblies are already being editted by someone.\r\n")
+            ch.send("Assemblies are already being editted by someone.\r\n")
             return
 
     buf, rest = take_arg(argument)
@@ -761,14 +749,14 @@ def do_assedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
             if not buf2[:1].isdigit():
                 _assedit_usage(g, d)
             elif obj_proto_of(g, obj_vnum(parse_int(buf2))) is None:
-                send_to_char(g, actor, "You need to create the assembly object before you can create the new assembly.\r\n")  # fmt: skip
+                actor.send("You need to create the assembly object before you can create the new assembly.\r\n")  # fmt: skip
             else:
                 assemblyCreate(g, obj_vnum(parse_int(buf2)), 0)
-                send_to_char(g, actor, "Assembly Created.\r\n")
+                actor.send("Assembly Created.\r\n")
                 assemblySaveAssemblies(g)
         elif compare_nocase_n("delete", buf, 6) == 0 and buf and buf2[:1].isdigit():
             assemblyDestroy(g, obj_vnum(parse_int(buf2)))
-            send_to_char(g, actor, "Assembly Deleted.\r\n")
+            actor.send("Assembly Deleted.\r\n")
             assemblySaveAssemblies(g)
         else:
             _assedit_usage(g, d)
@@ -796,26 +784,26 @@ def do_tedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 
     field, _ = take_arg(argument)
     if not field:
-        send_to_char(g, ch, "Files available to be edited:\r\n")
+        ch.send("Files available to be edited:\r\n")
         i = 0
         for name, level in fields:
             if ch.admlevel >= level:
-                send_to_char(g, ch, "{:<11.11} ", name)
+                ch.send("{:<11.11} ", name)
                 i += 1
                 if not i % 7:
-                    send_to_char(g, ch, "\r\n")
+                    ch.send("\r\n")
         if i % 7:
-            send_to_char(g, ch, "\r\n")
+            ch.send("\r\n")
         if i == 0:
-            send_to_char(g, ch, "None.\r\n")
+            ch.send("None.\r\n")
         return
 
     found = next(((name, level) for name, level in fields if name.startswith(field)), None)
     if found is None:
-        send_to_char(g, ch, "Invalid text editor option.\r\n")
+        ch.send("Invalid text editor option.\r\n")
         return
     if ch.admlevel < found[1]:
-        send_to_char(g, ch, "You are not godly enough for that!\r\n")
+        ch.send("You are not godly enough for that!\r\n")
         return
 
     # set up editor stats
@@ -826,7 +814,7 @@ def do_tedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 def do_helpcheck(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     buf = ""
     count = 0
-    send_to_char(g, ch, "Commands without help entries:\r\n")
+    ch.send("Commands without help entries:\r\n")
     action = acmd("do_action")
     i = 1
     while g.complete_cmd_info[i].command != "\n":
@@ -842,15 +830,15 @@ def do_helpcheck(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
     if count % 3:
         buf += "\r\n"
     if ch.desc is not None:
-        send_to_char(g, ch, buf)
+        ch.send(buf)
 
 
 def do_hindex(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     text = skip_spaces(argument)
     if not text:
-        send_to_char(g, ch, "Usage: hindex <string>\r\n")
+        ch.send("Usage: hindex <string>\r\n")
         if g.help_table and ch.admlevel > 0:
-            send_to_char(g, ch, "\r\n@D[@Y{:d}@y Help files in index.@D]@n\r\n", len(g.help_table))
+            ch.send("\r\n@D[@Y{:d}@y Help files in index.@D]@n\r\n", len(g.help_table))
         return
 
     count = 0
@@ -865,4 +853,4 @@ def do_hindex(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
         buf += "  None.\r\n"
     if count > 0 and ch.admlevel > 0:
         buf += str_format("  {:d} Help files in index.\r\n", count)
-    send_to_char(g, ch, buf)
+    ch.send(buf)

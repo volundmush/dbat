@@ -212,7 +212,6 @@ class CarriedInventory(Inventory):
 
     def add(self, obj: Object | None) -> None:
         """obj_to_char()"""
-        from dbat.entities.character_utils import char_is_npc, getCurPL, getEffMaxPL, send_to_char
         from dbat.entities.flags import has_flag, set_flag
 
         ch = self._owner
@@ -228,25 +227,24 @@ class CarriedInventory(Inventory):
         ch.carry_items = ch.carry_items + 1
         if (ch.kaioken <= 0 and not has_flag(ch, AffFlag.METAMORPH)) and ExtraFlag.THROW not in obj.extra_flags:
             pass
-        elif getCurPL(g, ch) > getEffMaxPL(g, ch):
+        elif ch.current_power_level() > ch.effective_maximum_power_level():
             if ch.kaioken > 0:
-                send_to_char(g, ch, "@RThe strain of the weight has reduced your kaioken somewhat!@n\n")
+                ch.send("@RThe strain of the weight has reduced your kaioken somewhat!@n\n")
             elif has_flag(ch, AffFlag.METAMORPH):
-                send_to_char(g, ch, "@RYour metamorphosis strains under the additional weight!@n\n")
+                ch.send("@RYour metamorphosis strains under the additional weight!@n\n")
         # set flag for crash-save system, but not on mobs!
         _special_level(obj)
-        if not char_is_npc(ch):
+        if not ch.is_npc():
             set_flag(ch, PlayerFlag.CRASH, True)
 
     def remove(self, obj: Object) -> None:
         """obj_from_char()"""
-        from dbat.entities.character_utils import char_is_npc
         from dbat.entities.flags import set_flag
 
         ch = self._owner
         ch.carrying.remove(obj.id)
         # set flag for crash-save system, but not on mobs!
-        if not char_is_npc(ch):
+        if not ch.is_npc():
             set_flag(ch, PlayerFlag.CRASH, True)
         ch.carry_weight = ch.carry_weight - obj.weight
         ch.carry_items = ch.carry_items - 1
@@ -375,7 +373,7 @@ def object_to_room(g: GameWorld, obj: Object | None, room: room_vnum | None) -> 
     from dbat.entities.flags import has_flag, set_flag
     from dbat.entities.game_world import game_now
     from dbat.entities.objects import obj_get_vnum, read_object
-    from dbat.entities.relocate import find_vehicle_by_vnum, obj_container_flags, obj_get_exit, obj_set_container_flags
+    from dbat.entities.relocate import find_vehicle_by_vnum
     from dbat.entities.room_utils import room_of, room_sect
     from dbat.net.messages import act, act_target, send_to_room
 
@@ -389,8 +387,6 @@ def object_to_room(g: GameWorld, obj: Object | None, room: room_vnum | None) -> 
         return
     assert room is not None
     if (has_flag(r, RoomFlag.GARDEN1) or has_flag(r, RoomFlag.GARDEN2)) and obj.type_flag != ITEM_PLANT:
-        from dbat.entities.extract import extract_obj
-
         send_to_room(
             g,
             room,
@@ -400,7 +396,7 @@ def object_to_room(g: GameWorld, obj: Object | None, room: room_vnum | None) -> 
                 obj.short_description,
             ),
         )
-        extract_obj(g, obj)
+        obj.extract()
         return
     if room == room_vnum(80):
         auc_load(obj)
@@ -419,7 +415,7 @@ def object_to_room(g: GameWorld, obj: Object | None, room: room_vnum | None) -> 
     ):
         house = read_object(g, obj_vnum(obj.value[0]))
         object_to_room(g, house, room_vnum(obj.value[6]))
-        obj_set_container_flags(obj, obj_container_flags(obj) | ContainerFlag.CLOSED | ContainerFlag.LOCKED)
+        obj.set_container_flags(obj.container_flags() | ContainerFlag.CLOSED | ContainerFlag.LOCKED)
     if obj.type_flag == ITEM_HATCH and obj.value[0] > 1 and _vnum_above(vnum, 19199):
         vehicle = find_vehicle_by_vnum(g, obj_vnum(obj.value[VAL_HATCH_DEST]))
         if vehicle is None:
@@ -446,16 +442,16 @@ def object_to_room(g: GameWorld, obj: Object | None, room: room_vnum | None) -> 
                     vehicle.name = nick
                     vehicle.short_description = nick2
                     vehicle.description = nick3
-                obj_set_container_flags(obj, obj_container_flags(obj) | ContainerFlag.CLOSED | ContainerFlag.LOCKED)
+                obj.set_container_flags(obj.container_flags() | ContainerFlag.CLOSED | ContainerFlag.LOCKED)
             else:
                 mud_log("Hatch load: Hatch with no vehicle load room: #{:d}!", raw_or_none(obj_get_vnum(g, obj)))
-    down = obj_get_exit(g, obj, 5)
+    down = obj.exit(5)
     if down is not None and room_sect(g, obj.in_room) in (SECT_UNDERWATER, SECT_WATER_NOSWIM):
         act(g, "$p @Bsinks to deeper waters.@n", True, None, obj, None, act_target(act_to.room))
         numb = down.to_room
         r.inventory.remove(obj)
         object_to_room(g, obj, numb)
-    down = obj_get_exit(g, obj, 5)
+    down = obj.exit(5)
     if down is not None and room_sect(g, obj.in_room) == SECT_FLYING and (vnum is None or not 80 <= vnum.value <= 83):
         act(g, "$p @Cfalls down.@n", True, None, obj, None, act_target(act_to.room))
         numb = down.to_room
@@ -488,7 +484,6 @@ class Occupants(_CharacterList):
 
 def character_to_room(g: GameWorld, ch: Character | None, room: room_vnum | None) -> None:
     """char_to_room()"""
-    from dbat.entities.character_utils import char_get_name, char_is_npc
     from dbat.entities.flags import has_flag, set_flag
     from dbat.entities.room_utils import room_get_light, room_of, room_set_light
     from dbat.systems.fight import stop_fighting
@@ -500,7 +495,7 @@ def character_to_room(g: GameWorld, ch: Character | None, room: room_vnum | None
     if g.characters.find(ch.id) is not ch:
         mud_log(
             "SYSERR: char_to_room: {} (id {:d}) isn't registered, so the room can't list them.",
-            char_get_name(ch),
+            ch.display_name(),
             ch.id,
         )
     r.people.add(ch.id)
@@ -515,7 +510,7 @@ def character_to_room(g: GameWorld, ch: Character | None, room: room_vnum | None
     if foe is not None and ch.in_room != foe.in_room and not has_flag(ch, AffFlag.PURSUIT):
         stop_fighting(g, foe)
         stop_fighting(g, ch)
-    if not char_is_npc(ch) and has_flag(ch, PrefFlag.ARENAWATCH):
+    if not ch.is_npc() and has_flag(ch, PrefFlag.ARENAWATCH):
         set_flag(ch, PrefFlag.ARENAWATCH, False)
         ch.arenawatch = -1
 
@@ -559,9 +554,6 @@ class Equipment:
     def equip(self, obj: Object, pos: int) -> None:
         """equip_char(): obj, which must be nowhere, worn at pos; one the character can't wear goes to its
         inventory instead."""
-        from dbat.entities.affect import affect_modify_ar, affect_total
-        from dbat.entities.character_utils import char_get_name
-        from dbat.entities.relocate import invalid_align
         from dbat.entities.room_utils import room_get_light, room_set_light
         from dbat.net.messages import act, act_target
         from dbat.systems.class_ import invalid_class
@@ -572,7 +564,7 @@ class Equipment:
         if pos < 0 or pos >= NUM_WEARS:
             raise AssertionError("equip_char() at no position (core_dump())")
         if ch.worn[pos] is not None:
-            mud_log("SYSERR: Char is already equipped: {}, {}", char_get_name(ch), obj.short_description)
+            mud_log("SYSERR: Char is already equipped: {}, {}", ch.display_name(), obj.short_description)
             return
         if obj.carried_by is not None:
             mud_log("SYSERR: EQUIP: Obj is carried_by when equip.")
@@ -580,7 +572,7 @@ class Equipment:
         if obj.in_room is not None:
             mud_log("SYSERR: EQUIP: Obj is in_room when equip.")
             return
-        if invalid_align(ch, obj) or invalid_class(ch, obj) or invalid_race(ch, obj):
+        if obj.forbids_alignment_of(ch) or invalid_class(ch, obj) or invalid_race(ch, obj):
             act(g, "You stop wearing $p as something prevents you.", False, ch, obj, None, act_target(act_to.actor))
             act(g, "$n stops wearing $p as something prevents $m.", False, ch, obj, None, act_target(act_to.room))
             # Changed to drop in inventory instead of the ground.
@@ -595,16 +587,14 @@ class Equipment:
             if obj.type_flag == ITEM_LIGHT and obj.value[VAL_LIGHT_HOURS]:  # if light is ON
                 room_set_light(g, ch.in_room, room_get_light(g, ch.in_room) + 1)
         else:
-            mud_log("SYSERR: IN_ROOM(ch) = NOWHERE when equipping char {}.", char_get_name(ch))
+            mud_log("SYSERR: IN_ROOM(ch) = NOWHERE when equipping char {}.", ch.display_name())
         for j in range(MAX_OBJ_AFFECT):
             a = obj.affected[j]
-            affect_modify_ar(g, ch, a.location, a.modifier, a.specific, obj.bitvector, True)
-        affect_total(g, ch)
+            ch.modify_object_affect(a.location, a.modifier, a.specific, obj.bitvector, True)
+        ch.affect_total()
 
     def unequip(self, pos: int) -> Object:
         """unequip_char(): what is worn at pos, taken off (and then nowhere)."""
-        from dbat.entities.affect import affect_modify_ar, affect_total
-        from dbat.entities.character_utils import char_get_name
         from dbat.entities.room_utils import room_get_light, room_set_light
 
         ch = self._owner
@@ -620,12 +610,12 @@ class Equipment:
             if obj.type_flag == ITEM_LIGHT and obj.value[VAL_LIGHT_HOURS]:  # if light is ON
                 room_set_light(g, ch.in_room, room_get_light(g, ch.in_room) - 1)
         else:
-            mud_log("SYSERR: IN_ROOM(ch) = NOWHERE when unequipping char {}.", char_get_name(ch))
+            mud_log("SYSERR: IN_ROOM(ch) = NOWHERE when unequipping char {}.", ch.display_name())
         ch.worn[pos] = None
         for j in range(MAX_OBJ_AFFECT):
             a = obj.affected[j]
-            affect_modify_ar(g, ch, a.location, a.modifier, a.specific, obj.bitvector, False)
-        affect_total(g, ch)
+            ch.modify_object_affect(a.location, a.modifier, a.specific, obj.bitvector, False)
+        ch.affect_total()
         return obj
 
 

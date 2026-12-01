@@ -306,7 +306,6 @@ def _process_attach(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: T
     from dbat.dg.dg_wizcmd import add_trigger
     from dbat.dg.errors import script_log
     from dbat.entities import Character
-    from dbat.entities.character_utils import char_get_name, char_is_npc
     from dbat.util.args import skip_spaces, take_arg
     from dbat.util.stringutils import parse_int
 
@@ -325,9 +324,9 @@ def _process_attach(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: T
     if newtrig is None:
         _log_arg(g, trig, "attach invalid trigger: '{}'", trignum_s)
         return
-    if isinstance(target, Character) and not char_is_npc(target):
+    if isinstance(target, Character) and not target.is_npc():
         script_log(g, "Trigger: {}, VNum {:d}. attach invalid target: '{}'", trig.name, trig_get_vnum(g, trig),
-                   char_get_name(target))  # fmt: skip
+                   target.display_name())  # fmt: skip
         return
     target.script = dg_ensure_script(target.script)
     add_trigger(g, target.script, newtrig, -1)
@@ -475,14 +474,13 @@ def _find_remote_script(g: GameWorld, trig: Trigger, uid: int) -> tuple[bool, sc
     player's). Not found is logged."""
     from dbat.dg.dg_find import find_char, find_obj, find_room
     from dbat.dg.errors import script_log
-    from dbat.entities.character_utils import char_is_npc
 
     room = find_room(g, uid)
     if room is not None:
         return True, room.script, False
     mob = find_char(g, uid)
     if mob is not None:
-        return True, mob.script, not char_is_npc(mob)
+        return True, mob.script, not mob.is_npc()
     obj = find_obj(g, uid)
     if obj is not None:
         return True, obj.script, False

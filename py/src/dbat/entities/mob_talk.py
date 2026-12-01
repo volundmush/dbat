@@ -7,14 +7,6 @@ from __future__ import annotations
 
 from dbat.consts import SEX_FEMALE, SEX_MALE, MobFlag, act_to
 from dbat.entities import Character
-from dbat.entities.character_utils import (
-    char_get_level,
-    char_get_original,
-    char_is_humanoid,
-    char_is_npc,
-    getCurPL,
-    getEffMaxPL,
-)
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import room_people
 from dbat.net.messages import act, act_target, send_to_room
@@ -28,12 +20,12 @@ __all__ = ["mob_talk"]
 def mob_talk(g: GameWorld, ch: Character, speech: str) -> None:
     vict = None
     stop = 1
-    if char_is_npc(ch):
+    if ch.is_npc():
         return
     for tch in room_people(g, ch.in_room):
-        if not char_is_npc(tch):
+        if not tch.is_npc():
             continue
-        if not char_is_humanoid(tch):
+        if not tch.is_humanoid():
             continue
         if stop == 0:
             continue
@@ -45,7 +37,7 @@ def mob_talk(g: GameWorld, ch: Character, speech: str) -> None:
 
 def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, speech: str) -> bool:
     if ch is not None and vict is not None:  # noqa: SIM102 - as the C++ nests them
-        if not char_is_npc(ch) and char_is_npc(vict):
+        if not ch.is_npc() and vict.is_npc():
             if ("hello" in speech or "greet" in speech or "Hello" in speech or "Greet" in speech) and not vict.fighting:
                 send_to_room(g, vict.in_room, "\r\n")
                 if vict.race is Race.HUMAN or vict.race is Race.HALFBREED:
@@ -299,7 +291,7 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                     act(g, "Hmph, yeah hi.", True, vict, None, ch, act_target(act_to.room))
             if ("spar" in speech or "Spar" in speech) and not vict.fighting:
                 send_to_room(g, vict.in_room, "\r\n")
-                if char_get_original(g, vict) == ch:
+                if vict.original == ch:
                     act(
                         g,
                         "@w$n@W says, '@C$N, sure. I'll spar with you.@W'@n",
@@ -311,7 +303,7 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                     )
                     set_flag(vict, MobFlag.SPAR, True)
                     return False
-                if char_get_level(vict) > 4 and vict.alignment >= 0:
+                if vict.total_level() > 4 and vict.alignment >= 0:
                     remember = int(vict.mob_specials.memory.contains(ch.idnum))
                     if remember == True:  # noqa: E712
                         act(
@@ -349,7 +341,7 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                     if has_flag(vict, MobFlag.DUMMY):
                         act(g, "@w$n@W says, '@C...@W'@n", True, vict, None, ch, act_target(act_to.room))
                         return True
-                    if getEffMaxPL(g, ch) > getEffMaxPL(g, vict) * 2:
+                    if ch.effective_maximum_power_level() > vict.effective_maximum_power_level() * 2:
                         act(
                             g,
                             "@w$n@W says, '@C$N, no way will I spar. I already know I would lose badly.@W'@n",
@@ -360,7 +352,7 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                             act_target(act_to.room),
                         )
                         return True
-                    if getEffMaxPL(g, vict) > getEffMaxPL(g, ch) * 2:
+                    if vict.effective_maximum_power_level() > ch.effective_maximum_power_level() * 2:
                         act(
                             g,
                             "@w$n@W says, '@C$N, you wouldn't last very long.@W'@n",
@@ -371,7 +363,7 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                             act_target(act_to.room),
                         )
                         return True
-                    if getCurPL(g, vict) < getEffMaxPL(g, vict) * 0.8:
+                    if vict.current_power_level() < vict.effective_maximum_power_level() * 0.8:
                         act(
                             g,
                             "@w$n@W says, '@C$N, I need to recover first.@W'@n",
@@ -410,7 +402,7 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                         )
                         set_flag(vict, MobFlag.SPAR, True)
                     return False
-                if char_get_level(vict) > 4 and vict.alignment < 0:
+                if vict.total_level() > 4 and vict.alignment < 0:
                     act(
                         g,
                         "@w$n@W says, '@CSpar? I don't play games, I play for blood...@W'@n",
@@ -496,7 +488,7 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
             if "train" in speech or "Train" in speech or "exercise" in speech or "Exercise" in speech:
                 send_to_room(g, vict.in_room, "\r\n")
                 if vict.alignment >= 0 and not has_flag(vict, MobFlag.NOKILL):
-                    if char_get_level(vict) > 4 and char_get_level(vict) < 10:
+                    if vict.total_level() > 4 and vict.total_level() < 10:
                         act(
                             g,
                             "@w$n@W says, '@CTraining is good for the body. I think I may need to go workout myself.@W'@n",
@@ -506,7 +498,7 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                             ch,
                             act_target(act_to.room),
                         )
-                    if char_get_level(vict) >= 10 and char_get_level(vict) < 30:
+                    if vict.total_level() >= 10 and vict.total_level() < 30:
                         act(
                             g,
                             "@w$n@W says, '@CI think I might need a little more training...@W'@n",
@@ -516,7 +508,7 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                             ch,
                             act_target(act_to.room),
                         )
-                    if char_get_level(vict) >= 30 and char_get_level(vict) < 60:
+                    if vict.total_level() >= 30 and vict.total_level() < 60:
                         act(
                             g,
                             "@w$n@W says, '@CI'm pretty tough already. Though I should probably work on my skills.@W'@n",
@@ -526,7 +518,7 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                             ch,
                             act_target(act_to.room),
                         )
-                    if char_get_level(vict) >= 60:
+                    if vict.total_level() >= 60:
                         act(
                             g,
                             "@w$n@W says, '@CI'm on top of my game.@W'@n",
@@ -536,7 +528,7 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                             ch,
                             act_target(act_to.room),
                         )
-                    if char_get_level(vict) < 5:
+                    if vict.total_level() < 5:
                         act(
                             g,
                             "@w$n@W says, '@CI really need to bust ass and train.@W'@n",
@@ -547,7 +539,7 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                             act_target(act_to.room),
                         )
                 if vict.alignment < 0 and not has_flag(vict, MobFlag.NOKILL):
-                    if char_get_level(vict) > 4 and char_get_level(vict) < 10:
+                    if vict.total_level() > 4 and vict.total_level() < 10:
                         act(
                             g,
                             "@w$n@W says, '@CWell maybe I could use some more training.@W'@n",
@@ -557,7 +549,7 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                             ch,
                             act_target(act_to.room),
                         )
-                    if char_get_level(vict) >= 10 and char_get_level(vict) < 30:
+                    if vict.total_level() >= 10 and vict.total_level() < 30:
                         act(
                             g,
                             "@w$n@W says, '@CTrain? Yeah it has become harder to take what I want....@W'@n",
@@ -567,7 +559,7 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                             ch,
                             act_target(act_to.room),
                         )
-                    if char_get_level(vict) >= 30 and char_get_level(vict) < 60:
+                    if vict.total_level() >= 30 and vict.total_level() < 60:
                         act(
                             g,
                             "@w$n@W says, '@CTrain? I don't need to train to take you!@W'@n",
@@ -577,7 +569,7 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                             ch,
                             act_target(act_to.room),
                         )
-                    if char_get_level(vict) >= 60:
+                    if vict.total_level() >= 60:
                         act(
                             g,
                             "@w$n@W says, '@CTraining won't save you when I tire of your continued life.@W'@n",
@@ -587,7 +579,7 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                             ch,
                             act_target(act_to.room),
                         )
-                    if char_get_level(vict) < 5:
+                    if vict.total_level() < 5:
                         act(
                             g,
                             "@w$n@W says, '@CYes. I need to train so I can reach the top. Then everyone will have to listen to me!@W'@n",

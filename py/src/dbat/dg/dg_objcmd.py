@@ -147,7 +147,6 @@ def do_ozoneecho(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int
 
 def do_osend(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.dg.dg_comm import sub_write
-    from dbat.entities.character_utils import char_get_name
     from dbat.net.messages import act, act_target
     from dbat.util.stringutils import search_replace
 
@@ -165,7 +164,7 @@ def do_osend(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) ->
             sub_write(g, msg, ch, act_to.actor)
         elif subcmd == SCMD_OECHOAROUND:
             text = msg
-            who = char_get_name(ch)
+            who = ch.display_name()
             if who:  # empty for a mob with no short description
                 text = search_replace(text, who, "$n")
             act(g, text, True, ch, None, None, act_target(act_to.room))
@@ -200,7 +199,6 @@ def do_otimer(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -
 def do_otransform(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> None:
     """Transforms into a different object. (Note: this shouldn't be used with containers unless both objects are
     containers!)"""
-    from dbat.entities.extract import extract_obj
     from dbat.entities.objects import obj_assign, read_object
 
     arg, _ = take_arg(argument)
@@ -238,7 +236,7 @@ def do_otransform(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: in
 
     if wearer is not None:
         wearer.equipment.equip(obj, pos)
-    extract_obj(g, o)
+    o.extract()
 
 
 def do_dupe(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> None:
@@ -247,19 +245,17 @@ def do_dupe(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> 
 
 def do_opurge(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> None:
     """Purges all objects and npcs in room, or the specified object or mob."""
-    from dbat.entities.character_utils import char_is_npc
-    from dbat.entities.extract import extract_char, extract_obj
 
     arg, _ = take_arg(argument)
     if not arg:  # purge all
         rm = obj_room(obj)
         if rm is not None:
             for tch in room_people(g, rm):
-                if char_is_npc(tch):
-                    extract_char(g, tch)
+                if tch.is_npc():
+                    tch.extract()
             for item in room_contents(g, rm):
                 if item is not obj:
-                    extract_obj(g, item)
+                    item.extract()
         return
 
     ch = get_char_by_obj(g, obj, arg)
@@ -268,14 +264,14 @@ def do_opurge(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -
         if o is not None:
             if o is obj:
                 g.dg_owner_purged = True
-            extract_obj(g, o)
+            o.extract()
         else:
             _obj_log(g, obj, "opurge: bad argument")
         return
-    if not char_is_npc(ch):
+    if not ch.is_npc():
         _obj_log(g, obj, "opurge: purging a PC")
         return
-    extract_char(g, ch)
+    ch.extract()
 
 
 def do_ogoto(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> None:
@@ -337,7 +333,7 @@ def do_dgoload(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) 
     from dbat.dg.dg_triggers import load_mtrigger, load_otrigger
     from dbat.dg.dg_variables import add_var
     from dbat.entities.characters import read_mobile
-    from dbat.entities.objects import add_unique_id, read_object
+    from dbat.entities.objects import read_object
     from dbat.entities.relocate import char_to_room, obj_to_room
 
     type_, target = take_arg(argument)
@@ -377,7 +373,7 @@ def do_dgoload(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) 
             add_var(obj.script.global_vars, "lastloaded", str_format("{:c}{:d}", Char(UID_CHAR), object_.id), 0)
         # special handling to make objects able to load on a person/in a container/worn etc.
         if not target:
-            add_unique_id(g, object_)
+            object_.add_unique_id()
             obj_to_room(g, object_, room)
             load_otrigger(g, object_)
             return
@@ -400,7 +396,7 @@ def do_dgoload(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) 
             load_otrigger(g, object_)
             return
         # neither char nor container found - just dump it in room
-        add_unique_id(g, object_)
+        object_.add_unique_id()
         obj_to_room(g, object_, room)
         load_otrigger(g, object_)
     else:
@@ -486,8 +482,7 @@ def do_osetval(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) 
 
 def do_oat(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> None:
     """Submitted by PurpleOnyx."""
-    from dbat.entities.extract import extract_obj
-    from dbat.entities.objects import add_unique_id, obj_get_vnum, read_object
+    from dbat.entities.objects import obj_get_vnum, read_object
     from dbat.entities.relocate import obj_to_room
 
     loc: room_vnum | None = None
@@ -512,11 +507,11 @@ def do_oat(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> N
     object_ = read_object(g, vnum if vnum is not None else obj_vnum(-1))  # none reads no object, as -1 did
     if object_ is None:
         return
-    add_unique_id(g, object_)
+    object_.add_unique_id()
     obj_to_room(g, object_, loc)
     obj_command_interpreter(g, object_, command)
     if object_.in_room == loc:
-        extract_obj(g, object_)
+        object_.extract()
 
 
 _OBJ_CMD_INFO: tuple[tuple[str, _OCMD | None, int], ...] = (

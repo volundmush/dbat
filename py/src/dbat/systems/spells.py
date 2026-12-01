@@ -69,22 +69,7 @@ from dbat.vnum import raw_or_none
 lazy from dbat.commands.act_item import name_from_drinkcon, name_to_drinkcon, weight_change_object
 lazy from dbat.commands.informative.look import look_at_room
 lazy from dbat.dg.dg_triggers import entry_memory_mtrigger, greet_memory_mtrigger, greet_mtrigger
-lazy from dbat.entities.affect import affect_to_char
-lazy from dbat.entities.character_utils import (
-    add_follower,
-    char_get_level,
-    char_get_name,
-    char_get_skill,
-    char_is_evil,
-    char_is_good,
-    char_is_npc,
-    char_pers,
-    circle_follow,
-    send_to_char,
-    stop_follower,
-)
-lazy from dbat.entities.iterate import each_obj
-lazy from dbat.entities.objects import add_unique_id, read_object
+lazy from dbat.entities.objects import read_object
 lazy from dbat.entities.relocate import char_to_room, obj_to_room
 lazy from dbat.entities.room_utils import room_get_name
 lazy from dbat.net.messages import act, act_target
@@ -113,8 +98,8 @@ def roll_skill(g: GameWorld, ch: Character, snum: Skill) -> int:
     from dbat.systems.class_ import ability_mod_value, dex_mod_capped
 
     skval = 0
-    if not char_is_npc(ch):
-        skval = char_get_skill(ch, snum)
+    if not ch.is_npc():
+        skval = ch.skill(snum)
         if snum == Skill.SPOT:
             if ch.race is Race.MUTANT and (ch.genome[0] == 4 or ch.genome[1] == 4):
                 skval += 5
@@ -127,11 +112,11 @@ def roll_skill(g: GameWorld, ch: Character, snum: Skill) -> int:
         numb = 0
         for top, lo, hi in ((10, 15, 30), (20, 20, 40), (30, 40, 60), (60, 60, 80), (80, 70, 90), (90, 80, 95),
                             (100, 90, 100)):  # fmt: skip
-            if char_get_level(ch) <= top:  # each that applies rolls again (quirk: so the last such roll counts)
+            if ch.total_level() <= top:  # each that applies rolls again (quirk: so the last such roll counts)
                 numb = rand_number(g, lo, hi)
         skval = numb
-    if snum == Skill.SPOT and char_get_skill(ch, Skill.LISTEN):
-        skval += char_get_skill(ch, Skill.LISTEN) // 10
+    if snum == Skill.SPOT and ch.skill(Skill.LISTEN):
+        skval += ch.skill(Skill.LISTEN) // 10
     # (only skills come here: the spells' branch, and the log for neither, went with the table)
     info = snum
     if not skval and SkillFlag.NEEDTRAIN in info.flags:
@@ -192,7 +177,7 @@ def _arrive(g: GameWorld, victim: Character) -> None:
 def spell_recall(
     g: GameWorld, level: int, ch: Character, victim: Character | None, obj: Object | None, arg: str
 ) -> None:
-    if victim is None or char_is_npc(victim):
+    if victim is None or victim.is_npc():
         return
     act(g, "$n disappears.", True, victim, None, None, act_target(act_to.room))
     victim.leave()
@@ -204,7 +189,7 @@ def spell_recall(
 def spell_teleport(
     g: GameWorld, level: int, ch: Character, victim: Character | None, obj: Object | None, arg: str
 ) -> None:
-    if victim is None or char_is_npc(victim):
+    if victim is None or victim.is_npc():
         return
     while True:
         to_room = g.rooms.nth(rand_number(g, 0, len(g.rooms) - 1))
@@ -227,8 +212,8 @@ def spell_summon(
 ) -> None:
     if victim is None:
         return
-    if char_get_level(victim) > level + 3:
-        send_to_char(g, ch, SUMMON_FAIL)
+    if victim.total_level() > level + 3:
+        ch.send(SUMMON_FAIL)
         return
 
     if not g.config_info.play.pk_allowed:
@@ -239,25 +224,25 @@ def spell_summon(
                 False, ch, None, victim, act_target(act_to.actor))  # fmt: skip
             return
         if (
-            not char_is_npc(victim)
+            not victim.is_npc()
             and not has_flag(victim, PrefFlag.SUMMONABLE)
             and not has_flag(victim, PlayerFlag.KILLER)
         ):
-            send_to_char(g, victim, str_format(
+            victim.send(str_format(
                 "{} just tried to summon you to: {}.\r\n{} failed because you have summon protection on.\r\nType "
                 "NOSUMMON to allow other players to summon you.\r\n",
-                char_get_name(ch), room_get_name(g, ch.in_room),
+                ch.display_name(), room_get_name(g, ch.in_room),
                 "He" if ch.sex == SEX_MALE else "She"))  # fmt: skip
-            send_to_char(g, ch, str_format("You failed because {} has summon protection on.\r\n",
-                                           char_get_name(victim)))  # fmt: skip
-            mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, str_format("{} failed summoning {} to {}.", char_get_name(ch),
-                   char_get_name(victim), room_get_name(g, ch.in_room)))  # fmt: skip
+            ch.send(str_format("You failed because {} has summon protection on.\r\n",
+                                           victim.display_name()))  # fmt: skip
+            mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, str_format("{} failed summoning {} to {}.", ch.display_name(),
+                   victim.display_name(), room_get_name(g, ch.in_room)))  # fmt: skip
             return
 
     if has_flag(victim, MobFlag.NOSUMMON) or (
-        char_is_npc(victim) and mag_newsaves(ch, victim, Spell.SUMMON, level, ch.aff_abils.intel)
+        victim.is_npc() and mag_newsaves(ch, victim, Spell.SUMMON, level, ch.aff_abils.intel)
     ):
-        send_to_char(g, ch, SUMMON_FAIL)
+        ch.send(SUMMON_FAIL)
         return
 
     act(g, "$n disappears suddenly.", True, victim, None, None, act_target(act_to.room))
@@ -275,34 +260,34 @@ def spell_locate_object(
     # object with that keyword. Since we're passed the object and not the keyword we can only guess at what the player
     # originally meant to search for. -gg
     if obj is None:
-        send_to_char(g, ch, "You sense nothing.\r\n")
+        ch.send("You sense nothing.\r\n")
         return
 
     name = fname(obj.name)
     j = level // 2
-    for i in each_obj(g):
+    for i in g.each_object():
         if not j > 0:
             break
         if not isname(name, i.name):
             continue
-        send_to_char(g, ch, upper_first(i.short_description))
+        ch.send(upper_first(i.short_description))
         carrier = i.carried_by
         worn = i.worn_by
         inside = i.in_obj
         if carrier is not None:
-            send_to_char(g, ch, str_format(" is being carried by {}.\r\n", char_pers(g, carrier, ch)))
+            ch.send(str_format(" is being carried by {}.\r\n", carrier.name_seen_by(ch)))
         elif i.in_room is not None:
-            send_to_char(g, ch, str_format(" is in {}.\r\n", room_get_name(g, i.in_room)))
+            ch.send(str_format(" is in {}.\r\n", room_get_name(g, i.in_room)))
         elif inside is not None:
-            send_to_char(g, ch, str_format(" is in {}.\r\n", inside.short_description))
+            ch.send(str_format(" is in {}.\r\n", inside.short_description))
         elif worn is not None:
-            send_to_char(g, ch, str_format(" is being worn by {}.\r\n", char_pers(g, worn, ch)))
+            ch.send(str_format(" is being worn by {}.\r\n", worn.name_seen_by(ch)))
         else:
-            send_to_char(g, ch, "'s location is uncertain.\r\n")
+            ch.send("'s location is uncertain.\r\n")
         j -= 1
 
     if j == level // 2:
-        send_to_char(g, ch, "You sense nothing.\r\n")
+        ch.send("You sense nothing.\r\n")
 
 
 def spell_charm(
@@ -312,30 +297,30 @@ def spell_charm(
         return
 
     if victim is ch:
-        send_to_char(g, ch, "You like yourself even better!\r\n")
-    elif not char_is_npc(victim) and not has_flag(victim, PrefFlag.SUMMONABLE):
-        send_to_char(g, ch, "You fail because SUMMON protection is on!\r\n")
+        ch.send("You like yourself even better!\r\n")
+    elif not victim.is_npc() and not has_flag(victim, PrefFlag.SUMMONABLE):
+        ch.send("You fail because SUMMON protection is on!\r\n")
     elif has_flag(victim, AffFlag.SANCTUARY):
-        send_to_char(g, ch, "Your victim is protected by sanctuary!\r\n")
+        ch.send("Your victim is protected by sanctuary!\r\n")
     elif has_flag(victim, MobFlag.NOCHARM):
-        send_to_char(g, ch, "Your victim resists!\r\n")
+        ch.send("Your victim resists!\r\n")
     elif has_flag(ch, AffFlag.CHARM):
-        send_to_char(g, ch, "You can't have any followers of your own!\r\n")
-    elif has_flag(victim, AffFlag.CHARM) or level < char_get_level(victim):
-        send_to_char(g, ch, "You fail.\r\n")
+        ch.send("You can't have any followers of your own!\r\n")
+    elif has_flag(victim, AffFlag.CHARM) or level < victim.total_level():
+        ch.send("You fail.\r\n")
     # player charming another player - no legal reason for this
-    elif not g.config_info.play.pk_allowed and not char_is_npc(victim):
-        send_to_char(g, ch, "You fail - shouldn't be doing it anyway.\r\n")
+    elif not g.config_info.play.pk_allowed and not victim.is_npc():
+        ch.send("You fail - shouldn't be doing it anyway.\r\n")
     elif victim.race is Race.SAIYAN and rand_number(g, 1, 100) <= 90:
-        send_to_char(g, ch, "Your victim resists!\r\n")
-    elif circle_follow(g, victim, ch):
-        send_to_char(g, ch, "Sorry, following in circles cannot be allowed.\r\n")
+        ch.send("Your victim resists!\r\n")
+    elif victim.would_follow_in_circle(ch):
+        ch.send("Sorry, following in circles cannot be allowed.\r\n")
     elif mag_newsaves(ch, victim, Spell.CHARM_PERSON, level, ch.aff_abils.intel):
-        send_to_char(g, ch, "Your victim resists!\r\n")
+        ch.send("Your victim resists!\r\n")
     else:
         if victim.master is not None:
-            stop_follower(g, victim)
-        add_follower(g, victim, ch)
+            victim.stop_following()
+        victim.follow(ch)
         victim.master_id = ch.idnum
 
         af = affected_type()
@@ -348,10 +333,10 @@ def spell_charm(
         af.modifier = 0
         af.location = 0
         af.bitvector = AffFlag.CHARM
-        affect_to_char(g, victim, af)
+        victim.add_affect(af)
 
         act(g, "Isn't $n just such a nice fellow?", False, ch, None, victim, act_target(act_to.vict))
-        if char_is_npc(victim):
+        if victim.is_npc():
             set_flag(victim, MobFlag.SPEC, False)
 
 
@@ -362,17 +347,17 @@ def spell_identify(
         return
     kind = obj.type_flag
     bitbuf = type_name(item_types, kind)
-    send_to_char(g, ch, str_format("You feel informed:\r\nObject '{}', Item type: {}\r\n",
+    ch.send(str_format("You feel informed:\r\nObject '{}', Item type: {}\r\n",
                                    obj.short_description, bitbuf))  # fmt: skip
 
     # quirk: tested the affects array's address, which is never null, so this always shows
     bitbuf = obj.bitvector.label_list() or "None "
-    send_to_char(g, ch, str_format("Item will give you following abilities:  {}\r\n", bitbuf))
+    ch.send(str_format("Item will give you following abilities:  {}\r\n", bitbuf))
 
     bitbuf = obj.extra_flags.label_list() or "None "
-    send_to_char(g, ch, str_format("Item is: {}\r\n", bitbuf))
+    ch.send(str_format("Item is: {}\r\n", bitbuf))
 
-    send_to_char(g, ch, str_format("Weight: {:d}, Value: {:d}, Rent: {:d}, Min Level: {:d}\r\n", obj.weight,
+    ch.send(str_format("Weight: {:d}, Value: {:d}, Rent: {:d}, Min Level: {:d}\r\n", obj.weight,
                                    obj.cost, obj.cost_per_day, obj.level))  # fmt: skip
 
     if kind in (ITEM_SCROLL, ITEM_POTION):
@@ -380,19 +365,19 @@ def spell_identify(
         for val in (VAL_SCROLL_SPELL1, VAL_SCROLL_SPELL2, VAL_SCROLL_SPELL3):
             if obj.value[val] >= 1:
                 bitbuf += str_format(" {}", skill_name(obj.value[val]))
-        send_to_char(g, ch, str_format("This {} casts: {}\r\n", item_types[kind], bitbuf))
+        ch.send(str_format("This {} casts: {}\r\n", item_types[kind], bitbuf))
     elif kind in (ITEM_WAND, ITEM_STAFF):
-        send_to_char(g, ch, str_format(
+        ch.send(str_format(
             "This {} casts: {}\r\nIt has {:d} maximum charge{} and {:d} remaining.\r\n", item_types[kind],
             skill_name(obj.value[VAL_WAND_SPELL]), obj.value[VAL_WAND_MAXCHARGES],
             "" if obj.value[VAL_WAND_MAXCHARGES] == 1 else "s", obj.value[VAL_WAND_CHARGES]))  # fmt: skip
     elif kind == ITEM_WEAPON:
-        send_to_char(g, ch, str_format(
+        ch.send(str_format(
             "Damage Dice is '{:d}D{:d}' for an average per-round damage of {:.1f}.\r\n",
             obj.value[VAL_WEAPON_DAMDICE], obj.value[VAL_WEAPON_DAMSIZE],
             ((obj.value[VAL_WEAPON_DAMSIZE] + 1) / 2.0) * obj.value[VAL_WEAPON_DAMDICE]))  # fmt: skip
     elif kind == ITEM_ARMOR:
-        send_to_char(g, ch, str_format("AC-apply is {:.1f}\r\n",
+        ch.send(str_format("AC-apply is {:.1f}\r\n",
                                        obj.value[VAL_ARMOR_APPLYAC] / 10))  # fmt: skip
 
     found = False
@@ -400,7 +385,7 @@ def spell_identify(
         aff = obj.affected[i]
         if aff.location != APPLY_NONE and aff.modifier != 0:
             if not found:
-                send_to_char(g, ch, "Can affect you as :\r\n")
+                ch.send("Can affect you as :\r\n")
                 found = True
             bitbuf = type_name(apply_types, aff.location)
             if aff.location == APPLY_FEAT:
@@ -409,7 +394,7 @@ def spell_identify(
                 buf2 = str_format(" ({})", label_of(aff.specific))
             else:
                 buf2 = ""
-            send_to_char(g, ch, str_format("   Affects: {}{} By {:d}\r\n", bitbuf, buf2, aff.modifier))
+            ch.send(str_format("   Affects: {}{} By {:d}\r\n", bitbuf, buf2, aff.modifier))
 
 
 def spell_enchant_weapon(
@@ -438,10 +423,10 @@ def spell_enchant_weapon(
             obj.affected[i].modifier = 1 + int(level >= 20)
             break
 
-    if char_is_good(ch):
+    if ch.is_good():
         set_flag(obj, ExtraFlag.ANTI_EVIL, True)
         act(g, "$p glows blue.", False, ch, obj, None, act_target(act_to.actor))
-    elif char_is_evil(ch):
+    elif ch.is_evil():
         set_flag(obj, ExtraFlag.ANTI_GOOD, True)
         act(g, "$p glows red.", False, ch, obj, None, act_target(act_to.actor))
     else:
@@ -454,9 +439,9 @@ def spell_detect_poison(
     if victim is not None:
         if victim is ch:
             if has_flag(victim, AffFlag.POISON):
-                send_to_char(g, ch, "You can sense poison in your blood.\r\n")
+                ch.send("You can sense poison in your blood.\r\n")
             else:
-                send_to_char(g, ch, "You feel healthy.\r\n")
+                ch.send("You feel healthy.\r\n")
         elif has_flag(victim, AffFlag.POISON):
             act(g, "You sense that $E is poisoned.", False, ch, None, victim, act_target(act_to.actor))
         else:
@@ -470,7 +455,7 @@ def spell_detect_poison(
                 act(g, "You sense that $p is safe for consumption.", False, ch, obj, None,
                     act_target(act_to.actor))  # fmt: skip
         else:
-            send_to_char(g, ch, "You sense that it should not be consumed.\r\n")
+            ch.send("You sense that it should not be consumed.\r\n")
 
 
 def spell_portal(
@@ -482,13 +467,13 @@ def spell_portal(
 
     zone = rm.zone
     if not can_edit_zone(g, ch, zone) and has_flag(nn(zone), ZoneFlag.QUEST):
-        send_to_char(g, ch, "That target is in a quest zone.\r\n")
+        ch.send("That target is in a quest zone.\r\n")
         return
     if has_flag(nn(zone), ZoneFlag.CLOSED) and ch.admlevel < ADMLVL_IMMORT:
-        send_to_char(g, ch, "That target is in a closed zone.\r\n")
+        ch.send("That target is in a closed zone.\r\n")
         return
     if has_flag(nn(zone), ZoneFlag.NOIMMORT) and ch.admlevel < ADMLVL_GRGOD:
-        send_to_char(g, ch, "That target is in a zone closed to all.\r\n")
+        ch.send("That target is in a zone closed to all.\r\n")
         return
 
     # create the portal
@@ -497,7 +482,7 @@ def spell_portal(
     portal.value[VAL_PORTAL_HEALTH] = 100
     portal.value[VAL_PORTAL_MAXHEALTH] = 100
     portal.timer = level // 10
-    add_unique_id(g, portal)
+    portal.add_unique_id()
     obj_to_room(g, portal, ch.in_room)
     act(g, "$n opens a portal in thin air.", True, ch, None, None, act_target(act_to.room))
     act(g, "You open a portal out of thin air.", True, ch, None, None, act_target(act_to.actor))
@@ -507,7 +492,7 @@ def spell_portal(
     tportal.value[VAL_PORTAL_HEALTH] = 100
     tportal.value[VAL_PORTAL_MAXHEALTH] = 100
     tportal.timer = level // 10
-    add_unique_id(g, portal)  # quirk: the first portal again, so the second has no unique id
+    portal.add_unique_id()  # quirk: the first portal again, so the second has no unique id
     obj_to_room(g, tportal, victim.in_room)
     act(g, "A shimmering portal appears out of thin air.", True, victim, None, None, act_target(act_to.room))
     act(g, "A shimmering portal opens here for you.", True, victim, None, None, act_target(act_to.actor))

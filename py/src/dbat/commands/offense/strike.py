@@ -20,24 +20,7 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.character_utils import (
-    can_grav,
-    can_kill,
-    chance_to_hit,
-    char_get_skills_base,
-    char_is_npc,
-    check_points,
-    check_skill,
-    getCurPL,
-    getCurST,
-    getEffMaxPL,
     handle_speed,
-    improve_skill,
-    init_skill,
-    limb_ok,
-    pcost,
-    physical_cost,
-    playing_song,
-    send_to_char,
 )
 from dbat.entities.flags import has_flag
 from dbat.net.messages import act, act_msgs, act_target, act_triple
@@ -161,7 +144,7 @@ class strike_attack:
 
 def _legs_ok(g: GameWorld, ch: Character) -> bool:
     """A kicker's legs: false, saying so, if they can't kick; a broken leg, if the other is gone, is hurt further"""
-    if not limb_ok(g, ch, 1):
+    if not ch.limbs_usable(1):
         return False
     legs = (
         (
@@ -181,7 +164,7 @@ def _legs_ok(g: GameWorld, ch: Character) -> bool:
     )
     for limb, other, worse, gone_char, gone_room in legs:
         if 0 < ch.limb_condition[limb] < 50 and ch.limb_condition[other] < 0:
-            send_to_char(g, ch, worse)
+            ch.send(worse)
             ch.limb_condition[limb] = ch.limb_condition[limb] - rand_number(g, 3, 5)
             if ch.limb_condition[limb] < 0:
                 act(g, gone_char, True, ch, None, None, act_target(act_to.actor))
@@ -191,7 +174,7 @@ def _legs_ok(g: GameWorld, ch: Character) -> bool:
 
 
 def _pay(s: strike_shot, stamina: int) -> None:
-    pcost(s.g, s.ch, 0, stamina)
+    s.ch.pay_points(0, stamina)
 
 
 def _land(s: strike_shot) -> None:
@@ -240,16 +223,16 @@ def _at_victim(s: strike_shot) -> None:
     def avoids(chance: int) -> bool:  # the victim blocks or dodges it
         return chance > (rand_number(g, 1, atk.avoid_die) if atk.avoid_die else axion_dice(g, 10))
 
-    if not can_kill(g, s.ch, s.vict, None, 0):
+    if not s.ch.can_kill(s.vict, None, 0):
         return
     vict = nn(s.vict)
     if handle_defender(g, vict, s.ch):
         s.vict = vict = nn(vict.defender)
-    improve_skill(g, s.ch, atk.skill, atk.improve_mode)
+    s.ch.improve_skill(atk.skill, atk.improve_mode)
     index = check_def(g, vict)  # the victim's parry, block and dodge
     prob = roll_accuracy(g, s.ch, s.skill, False)
-    perc = chance_to_hit(g, s.ch)
-    if s.ch.sensei is Sensei.KABITO and not char_is_npc(s.ch) and char_get_skills_base(s.ch, Skill.FIGHTING_ARTS) >= 75:
+    perc = s.ch.chance_to_hit()
+    if s.ch.sensei is Sensei.KABITO and not s.ch.is_npc() and s.ch.skill_base(Skill.FIGHTING_ARTS) >= 75:
         perc = int(perc - perc * 0.2)
     index -= handle_speed(g, s.ch, vict)
     avo = index // 4
@@ -262,11 +245,11 @@ def _at_victim(s: strike_shot) -> None:
             s.ch.combo = -1
             s.ch.combhits = 0
         _pay(s, s.stcost // 2)
-        pcost(g, vict, 0, getEffMaxPL(g, vict) // 200)
+        vict.pay_points(0, vict.effective_maximum_power_level() // 200)
         return
 
     if prob < perc - 20:
-        if getCurST(g, vict) <= 0:
+        if vict.current_stamina() <= 0:
             act_triple(g, atk.miss_spent, s.ch, None, vict)
             if atk.spent_hurts_first:
                 hurt(g, 0, 0, s.ch, vict, None, 0, 0)
@@ -275,20 +258,20 @@ def _at_victim(s: strike_shot) -> None:
                 _pay(s, s.stcost // 2)
                 hurt(g, 0, 0, s.ch, vict, None, 0, 0)
             return
-        if pry > rand_number(g, 1, 140) and (not char_is_npc(vict) or not has_flag(vict, MobFlag.DUMMY)):
+        if pry > rand_number(g, 1, 140) and (not vict.is_npc() or not has_flag(vict, MobFlag.DUMMY)):
             act_triple(g, atk.parry, s.ch, None, vict)
-            improve_skill(g, vict, Skill.PARRY, 0)
+            vict.improve_skill(Skill.PARRY, 0)
             _pay(s, s.stcost // 2)
-            pcost(g, vict, 0, getEffMaxPL(g, vict) // 500)
+            vict.pay_points(0, vict.effective_maximum_power_level() // 500)
             s.dmg = damtype(g, vict, -2, s.skill, 0)
             s.dmg = int(s.dmg * calc_critical(g, s.ch, atk.parry_crit))
             hurt(g, 0, 0, vict, s.ch, None, s.dmg, -1)  # the counterblow
             return
         if avoids(blk):
             act_triple(g, atk.block, s.ch, None, vict)
-            improve_skill(g, vict, Skill.BLOCK, 0)
+            vict.improve_skill(Skill.BLOCK, 0)
             _pay(s, s.stcost // 2)
-            pcost(g, vict, 0, getEffMaxPL(g, vict) // 500)
+            vict.pay_points(0, vict.effective_maximum_power_level() // 500)
             s.dmg = (
                 damtype(g, s.ch, atk.block_damtype if atk.block_damtype is not None else atk.damtype, s.skill, 0) // 4
             )
@@ -296,7 +279,7 @@ def _at_victim(s: strike_shot) -> None:
             return
         if avoids(dge):
             act_triple(g, atk.dodge, s.ch, None, vict)
-            improve_skill(g, vict, Skill.DODGE, 0)
+            vict.improve_skill(Skill.DODGE, 0)
             _pay(s, s.stcost // 2)
             hurt(g, 0, 0, s.ch, vict, None, 0, 0)
             return
@@ -317,9 +300,9 @@ def _at_object(s: strike_shot) -> None:
     g = s.g
 
     # can_kill() refuses a broken object, so it is never broken here
-    if not can_kill(g, s.ch, None, s.obj, 0):
+    if not s.ch.can_kill(None, s.obj, 0):
         return
-    s.dmg = getCurPL(g, s.ch) // 10000 + s.ch.aff_abils.str
+    s.dmg = s.ch.current_power_level() // 10000 + s.ch.aff_abils.str
     act(g, s.attack.obj_to_char, s.attack.obj_hide, s.ch, s.obj, None, act_target(act_to.actor))
     act(g, s.attack.obj_to_room, s.attack.obj_hide, s.ch, s.obj, None, act_target(act_to.room))
     hurt(g, 0, 0, s.ch, None, s.obj, s.dmg, 0)
@@ -327,35 +310,35 @@ def _at_object(s: strike_shot) -> None:
 
 
 def perform_strike(g: GameWorld, ch: Character, argument: str, attack: strike_attack) -> None:
-    s = strike_shot(g, ch, attack, stcost=physical_cost(g, ch, attack.skill))
+    s = strike_shot(g, ch, attack, stcost=ch.physical_cost(attack.skill))
     arg, _ = take_arg(argument)
 
-    if attack.not_while_singing and playing_song(g, ch):
+    if attack.not_while_singing and ch.is_playing_song():
         return
     if attack.skill_before_grav:
-        if not check_skill(g, ch, attack.skill) or not can_grav(g, ch):
+        if not ch.check_skill(attack.skill) or not ch.can_bear_gravity():
             return
-    elif not can_grav(g, ch) or not check_skill(g, ch, attack.skill):
+    elif not ch.can_bear_gravity() or not ch.check_skill(attack.skill):
         return
     if attack.needs == strike_needs.hands:
-        if not limb_ok(g, ch, 0):
+        if not ch.limbs_usable(0):
             return
         if ch.worn[WEAR_WIELD1] is not None and ch.worn[WEAR_WIELD2] is not None:
-            send_to_char(g, ch, "Your hands are full!\r\n")
+            ch.send("Your hands are full!\r\n")
             return
     elif attack.needs == strike_needs.legs:
         if not _legs_ok(g, ch):
             return
     elif attack.needs == strike_needs.tail:
-        if not has_flag(ch, PlayerFlag.TAIL) and not char_is_npc(ch):
-            send_to_char(g, ch, "You have no tail!\r\n")
+        if not has_flag(ch, PlayerFlag.TAIL) and not ch.is_npc():
+            ch.send("You have no tail!\r\n")
             return
     if not arg and ch.fighting is None:
-        send_to_char(g, ch, "Direct it at who?\r\n")
+        ch.send("Direct it at who?\r\n")
         return
-    if not check_points(g, ch, 0, getEffMaxPL(g, ch) // attack.stamina_share):
+    if not ch.has_points_for(0, ch.effective_maximum_power_level() // attack.stamina_share):
         return
-    s.skill = init_skill(g, ch, attack.skill)
+    s.skill = ch.skill_for_attempt(attack.skill)
     found, s.vict, s.obj = tech_handle_targeting(g, ch, arg)
     if not found:
         return

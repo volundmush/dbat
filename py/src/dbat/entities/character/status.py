@@ -1,0 +1,179 @@
+"""Character methods: status (PYTHON_PORT.md §8.8). A mixin: Character (or MobTemplate, for the
+*Template class) inherits it; its methods annotate self as that class, which pyright allows only
+with reportGeneralTypeIssues off here."""
+
+# pyright: reportGeneralTypeIssues=false
+
+from __future__ import annotations
+
+lazy from dbat.consts import (
+    ADMLVL_IMMORT,
+    LOG_BRF,
+    POS_SLEEPING,
+    SHADOW_DRAGON1_VNUM,
+    SHADOW_DRAGON2_VNUM,
+    SHADOW_DRAGON3_VNUM,
+    SHADOW_DRAGON4_VNUM,
+    SHADOW_DRAGON5_VNUM,
+    SHADOW_DRAGON6_VNUM,
+    SHADOW_DRAGON7_VNUM,
+    MobFlag,
+    PlayerFlag,
+    PrefFlag,
+    admin_level_names,
+)
+lazy from dbat.entities import Character, MobTemplate
+lazy from dbat.entities.accessors import char_set_conditions, ps_of
+lazy from dbat.entities.character_utils import DEFAULT_ADMIN_FLAGS, mob_proto_of
+lazy from dbat.entities.flags import has_flag, set_flag
+lazy from dbat.senseis import Sensei
+lazy from dbat.structs import alias_data
+lazy from dbat.util.formatting import Formattable, str_format
+lazy from dbat.util.log import mudlog
+lazy from dbat.vnum import mob_vnum
+
+__all__ = ["Status", "StatusTemplate"]
+
+
+class Status:
+    __slots__ = ()
+
+    def send(self: Character, fmt: str, *args: Formattable) -> int:
+        """Sends ch the text (formatted as str_format() formats it, if there are args): nothing for a character with no
+        descriptor. Writing to a descriptor is networking (P4)."""
+        g = self.world
+        text = str_format(fmt, *args) if args else fmt
+        if self.desc is not None and text:
+            from dbat.net.output import write_to_output
+
+            return write_to_output(g, self.desc, text)
+        return 0
+
+    def sensei_ranks(self: Character, whichclass: Sensei | int) -> int:
+        """quirk: every class's ranks are the character's level."""
+        return self.total_level()
+
+    def is_dead(self: Character) -> bool:
+        return has_flag(self, PlayerFlag.NOTDEADYET) or has_flag(self, MobFlag.NOTDEADYET)
+
+    def is_newbie(self: Character) -> bool:
+        return self.total_level() < 9
+
+    def is_assassin(self: Character) -> bool:
+        return self.total_level() > 0  # (every class's ranks are the level: see char_get_class_ranks)
+
+    def has_class_ranks(self: Character) -> bool:
+        return self.total_level() > 0  # (every class's ranks are the level: see char_get_class_ranks)
+
+    def _is_shadow_dragon_vnum(self: Character, vnum: mob_vnum) -> bool:
+        return self.is_npc() and self.mob_vnum() == vnum
+
+    def is_shadow_dragon(self: Character, n: int) -> bool:
+        """Whether this is shadow dragon n, 1 to 7 (char_is_shadow_dragon1() ... 7())."""
+        vnums = (SHADOW_DRAGON1_VNUM, SHADOW_DRAGON2_VNUM, SHADOW_DRAGON3_VNUM, SHADOW_DRAGON4_VNUM,
+                 SHADOW_DRAGON5_VNUM, SHADOW_DRAGON6_VNUM, SHADOW_DRAGON7_VNUM)  # fmt: skip
+        return self._is_shadow_dragon_vnum(vnums[n - 1])
+
+    def player_flags(self: Character) -> PlayerFlag:
+        """A PC's player flags; an NPC's read as none (and what's written to them is lost, as the C++'s static is)."""
+        g = self.world
+        ps = ps_of(g, self, "player_flags")
+        return ps.player_flags if ps is not None else PlayerFlag(0)
+
+    def set_player_flag(self: Character, flag: PlayerFlag, on: bool) -> None:
+        """Sets or clears a PC's player flag; an NPC's is lost (logged), as char_get_player_flags() reads it."""
+        g = self.world
+        ps = ps_of(g, self, "player_flags")
+        if ps is not None:
+            ps.player_flags = ps.player_flags.with_flag(flag, on)
+
+    def preferences(self: Character) -> PrefFlag:
+        """A PC's preferences; an NPC's read as none (and what's written to them is lost)."""
+        g = self.world
+        ps = ps_of(g, self, "pref")
+        return ps.pref if ps is not None else PrefFlag(0)
+
+    def racial_preference(self: Character) -> int:
+        return self.player_specials.racial_pref if self.player_specials is not None else 0
+
+    def aliases(self: Character) -> list[alias_data] | None:
+        g = self.world
+        ps = ps_of(g, self, "aliases")
+        return ps.aliases if ps is not None else None
+
+    def special_procedure(self: Character) -> object | None:
+        """The special procedure of ch's prototype, if ch is a mob."""
+        g = self.world
+        if not self.is_mob():
+            return None
+        ix = mob_proto_of(g, self.nr)
+        assert ix is not None
+        return ix.func
+
+    def set_admin_level(self: Character, value: int) -> None:
+        """ch promoted or demoted to admin level value, a level at a time, with each level's flags."""
+        g = self.world
+        from dbat.systems.local_limits import run_autowiz
+
+        orig = self.admlevel
+        if self.admlevel == value:
+            return
+        if self.admlevel < value:  # Promotion
+            mudlog(g, LOG_BRF, max(ADMLVL_IMMORT, self.invis_level), True, "{} promoted from {} to {}",
+                   self.display_name(), admin_level_names[self.admlevel], admin_level_names[value])  # fmt: skip
+            while self.admlevel < value:
+                self.admlevel += 1
+                for f in DEFAULT_ADMIN_FLAGS[self.admlevel]:
+                    set_flag(self, f, True)
+            run_autowiz(g)
+            if orig < ADMLVL_IMMORT <= value:
+                for f in (PrefFlag.LOG2, PrefFlag.HOLYLIGHT, PrefFlag.ROOMFLAGS, PrefFlag.AUTOEXIT):
+                    set_flag(self, f, True)
+            if self.admlevel >= ADMLVL_IMMORT:
+                for i in range(3):
+                    char_set_conditions(g, self, i, -1)
+                set_flag(self, PrefFlag.HOLYLIGHT, True)
+            return
+        # Demotion
+        mudlog(g, LOG_BRF, max(ADMLVL_IMMORT, self.invis_level), True, "{} demoted from {} to {}",
+               self.display_name(), admin_level_names[self.admlevel], admin_level_names[value])  # fmt: skip
+        while self.admlevel > value:
+            for f in DEFAULT_ADMIN_FLAGS[self.admlevel]:
+                set_flag(self, f, False)
+            self.admlevel -= 1
+        run_autowiz(g)
+        if orig >= ADMLVL_IMMORT > value:
+            for f in (PrefFlag.LOG1, PrefFlag.LOG2, PrefFlag.NOHASSLE, PrefFlag.HOLYLIGHT, PrefFlag.ROOMFLAGS):
+                set_flag(self, f, False)
+
+    def unlink_from_affect_list(self: Character) -> None:
+        g = self.world
+        g.affect_list.remove(self.id, self)
+
+    def is_playing_song(self: Character) -> bool:
+        """Whether ch is playing a song, telling them so."""
+        if self.powerattack > 0:
+            self.send("You are currently playing a song! Enter the song command in order to stop!\r\n")
+            return True
+        return False
+
+
+class StatusTemplate:
+    __slots__ = ()
+
+    def is_npc(self: MobTemplate) -> bool:
+        """No player_specials is what makes a character an NPC (a prototype is one: it has none)."""
+        return not isinstance(self, Character) or self.player_specials is None
+
+    def is_mob(self: MobTemplate) -> bool:
+        """An NPC with a prototype (a prototype goes only after every copy of it)."""
+        return self.is_npc() and self.nr is not None
+
+    def mob_vnum(self: MobTemplate) -> mob_vnum | None:
+        return self.nr if self.is_mob() else None
+
+    def total_level(self: MobTemplate) -> int:
+        return self.level + self.level_adj + self.race_level
+
+    def is_awake(self: MobTemplate) -> bool:
+        return self.position > POS_SLEEPING

@@ -29,17 +29,10 @@ from dbat.db.players.pfile import save_char
 from dbat.entities import Character
 from dbat.entities.character_utils import (
     MOON_TIMECHECK,
-    assign_affect,
-    char_get_level,
-    char_get_name,
-    char_is_npc,
-    char_moon_ok,
-    remove_affect,
     send_to_imm,
 )
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import each_desc, each_obj
 from dbat.entities.room_utils import room_of
 from dbat.net.messages import act, act_target, send_to_moon, send_to_outdoor, send_to_room
 from dbat.races import Race
@@ -75,7 +68,7 @@ def oozaru_revert(g: GameWorld, ch: Character) -> None:
 
 
 def _check_hoshi_phase(g: GameWorld, ch: Character, type_: int) -> None:
-    if char_is_npc(ch) or char_get_level(ch) < 2 or ch.race is not Race.HOSHIJIN:
+    if ch.is_npc() or ch.total_level() < 2 or ch.race is not Race.HOSHIJIN:
         return
     if type_ == 0:
         if ch.starphase > 0:
@@ -99,15 +92,15 @@ def _check_hoshi_phase(g: GameWorld, ch: Character, type_: int) -> None:
                 True, ch, None, None, act_target(act_to.room))  # fmt: skip
             _phase_powerup(g, ch, 2)
     else:
-        send_to_imm(g, str_format("Strange Error in star_phase by: {}", char_get_name(ch)))
+        send_to_imm(g, str_format("Strange Error in star_phase by: {}", ch.display_name()))
 
 
 def _phase_powerup(g: GameWorld, ch: Character, phase: int) -> None:
     """quirk: the death phase takes the bonus away and returns before the phase is set, so it stays where it was"""
-    if char_is_npc(ch):
+    if ch.is_npc():
         return
     # clear existing bonus...
-    remove_affect(g, ch, AffFlag.STARPHASE)
+    ch.remove_affects_setting(AffFlag.STARPHASE)
     if phase == 0:
         return
     if phase == 1:
@@ -115,10 +108,10 @@ def _phase_powerup(g: GameWorld, ch: Character, phase: int) -> None:
     elif phase == 2:
         bonus = 8
     else:
-        send_to_imm(g, str_format("Error: phase_powerup called with GET_PHASE equal to zero by: {}", char_get_name(ch)))
+        send_to_imm(g, str_format("Error: phase_powerup called with GET_PHASE equal to zero by: {}", ch.display_name()))
         return
     if bonus > 0:
-        assign_affect(g, ch, AffFlag.STARPHASE, None, -1, bonus, 0, 0, 0, 0, bonus)
+        ch.assign_affect(AffFlag.STARPHASE, None, -1, bonus, 0, 0, 0, 0, bonus)
     ch.starphase = phase
     save_char(g, ch)
 
@@ -128,7 +121,7 @@ def star_phase(g: GameWorld, ch: Character | None, type_: int) -> None:
     if ch is not None:
         _check_hoshi_phase(g, ch, type_)
         return
-    for d in each_desc(g):
+    for d in g.each_connection():
         if not desc_is_playing(d):
             continue
         _check_hoshi_phase(g, nn(d.character), type_)
@@ -136,7 +129,7 @@ def star_phase(g: GameWorld, ch: Character | None, type_: int) -> None:
 
 def _grow_plants(g: GameWorld) -> None:
     """Plants in gardens dry out, wither, or grow."""
-    for k in each_obj(g):
+    for k in g.each_object():
         where = k.in_room
         if where is None:
             continue
@@ -216,16 +209,16 @@ def _another_hour(g: GameWorld, mode: bool) -> None:
 
 
 def _oozaru_add(g: GameWorld) -> None:
-    for d in each_desc(g):
+    for d in g.each_connection():
         if not desc_is_playing(d):
             continue
         ch = nn(d.character)
-        if char_moon_ok(g, ch) and not has_flag(ch, PlayerFlag.OOZARU):
+        if ch.moon_ok() and not has_flag(ch, PlayerFlag.OOZARU):
             oozaru_transform(g, ch)
 
 
 def _oozaru_drop(g: GameWorld) -> None:
-    for d in each_desc(g):
+    for d in g.each_connection():
         if not desc_is_playing(d):
             continue
         oozaru_revert(g, nn(d.character))

@@ -22,8 +22,6 @@ lazy from dbat.dg.dg_scripts import find_trigger, trig_get_vnum
 lazy from dbat.dg.errors import obj_room
 lazy from dbat.dg.program import keyword_name
 lazy from dbat.dg.run import run_state
-lazy from dbat.entities.character_utils import char_get_mob_vnum, char_get_name, send_to_char
-lazy from dbat.entities.iterate import each_char, each_obj
 lazy from dbat.entities.objects import obj_get_vnum
 
 __all__ = [
@@ -72,11 +70,10 @@ def _attach_new(g: GameWorld, ch: Character, go: Character | Object | Room, tn: 
     from dbat.dg.dg_db_scripts import read_trigger
     from dbat.dg.dg_handler import dg_ensure_script
     from dbat.dg.dg_scripts import find_trigger
-    from dbat.entities.character_utils import send_to_char
 
     trig = read_trigger(g, find_trigger(g, tn))
     if trig is None:
-        send_to_char(g, ch, "That trigger does not exist.\r\n")
+        ch.send("That trigger does not exist.\r\n")
         return None
     go.script = dg_ensure_script(go.script)
     add_trigger(g, go.script, trig, loc)
@@ -88,31 +85,29 @@ def _detach_from(g: GameWorld, ch: Character, go: Character | Object | Room, tri
     """Removes the trigger named (as remove_trigger() takes it), or "all" of them, from go's script, telling ch; what
     is go as "All triggers removed from ..." names it. No trigger named finds none."""
     from dbat.dg.dg_handler import extract_script
-    from dbat.entities.character_utils import send_to_char
     from dbat.util.stringutils import str_eq_nocase
 
     sc = go.script
     if trigger is not None and str_eq_nocase(trigger, "all"):
         extract_script(g, go)
-        send_to_char(g, ch, "All triggers removed from {}.\r\n", what)
+        ch.send("All triggers removed from {}.\r\n", what)
     elif trigger is not None and remove_trigger(g, sc, trigger):
-        send_to_char(g, ch, "Trigger removed.\r\n")
+        ch.send("Trigger removed.\r\n")
         assert sc is not None
         if sc.trig_list is None:
             extract_script(g, go)
     else:
-        send_to_char(g, ch, "That trigger was not found.\r\n")
+        ch.send("That trigger was not found.\r\n")
 
 
 def _first_mob_numbered(g: GameWorld, ch: Character, num: int) -> Character | None:
     """The first in ch's room whose mob vnum is num (quirk: -1 finds anyone not a mob)."""
     from dbat.entities.accessors import char_by_id
-    from dbat.entities.character_utils import char_get_mob_vnum
 
     room = g.rooms.find(ch.in_room) if ch.in_room is not None else None
     for id_ in room.people.ids() if room is not None else []:
         v = char_by_id(g, id_)
-        if v is not None and raw_or_none(char_get_mob_vnum(g, v)) == num:
+        if v is not None and raw_or_none(v.mob_vnum()) == num:
             return v
     return None
 
@@ -134,7 +129,6 @@ def _room_ids(g: GameWorld, ch: Character) -> list[int]:
 def do_attach(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.commands.wizard.world import find_target_room
     from dbat.consts import FindFlag
-    from dbat.entities.character_utils import char_get_mob_vnum, char_is_npc, send_to_char
     from dbat.olc.genolc import can_edit_zone
     from dbat.systems.search import get_char_vis, get_obj_vis, search_target
     from dbat.util.args import take_arg
@@ -147,7 +141,7 @@ def do_attach(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
     loc_name, rest = take_arg(rest)
 
     if not arg or not targ_name or not trig_name:
-        send_to_char(g, ch, "Usage: attach { mob | obj | room } { trigger } { name } [ location ]\r\n")
+        ch.send("Usage: attach { mob | obj | room } { trigger } { name } [ location ]\r\n")
         return
 
     num_arg = parse_int(targ_name)
@@ -160,19 +154,18 @@ def do_attach(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
         if victim is None:  # search room for one with this vnum
             victim = _first_mob_numbered(g, ch, num_arg)
             if victim is None:
-                send_to_char(g, ch, "That mob does not exist.\r\n")
+                ch.send("That mob does not exist.\r\n")
                 return
-        if not char_is_npc(victim):
-            send_to_char(g, ch, "Players can't have scripts.\r\n")
+        if not victim.is_npc():
+            ch.send("Players can't have scripts.\r\n")
             return
         if not can_edit_zone(g, ch, here.zone if here is not None else None):
-            send_to_char(g, ch, "You can only attach triggers in your own zone\r\n")
+            ch.send("You can only attach triggers in your own zone\r\n")
             return
         trig = _attach_new(g, ch, victim, tn, loc)
         if trig is None:
             return
-        send_to_char(g, ch, "Trigger {:d} ({}) attached to {} [{:d}].\r\n", tn, trig.name, victim.short_descr,
-                     raw_or_none(char_get_mob_vnum(g, victim)))  # fmt: skip
+        ch.send("Trigger {:d} ({}) attached to {} [{:d}].\r\n", tn, trig.name, victim.short_descr, raw_or_none(victim.mob_vnum()))  # fmt: skip
 
     elif is_abbrev(arg, "object") or is_abbrev(arg, "otr"):
         obj = get_obj_vis(g, ch, search_target(targ_name))
@@ -181,16 +174,15 @@ def do_attach(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
             if obj is None:  # search inventory for one with this vnum
                 obj = _first_obj_numbered(g, ch.carrying.ids(), num_arg)
                 if obj is None:
-                    send_to_char(g, ch, "That object does not exist.\r\n")
+                    ch.send("That object does not exist.\r\n")
                     return
         if not can_edit_zone(g, ch, here.zone if here is not None else None):
-            send_to_char(g, ch, "You can only attach triggers in your own zone\r\n")
+            ch.send("You can only attach triggers in your own zone\r\n")
             return
         trig = _attach_new(g, ch, obj, tn, loc)
         if trig is None:
             return
-        send_to_char(g, ch, "Trigger {:d} ({}) attached to {} [{:d}].\r\n", tn, trig.name,
-                     obj.short_description or obj.name, raw_or_none(obj.item_number))  # fmt: skip
+        ch.send("Trigger {:d} ({}) attached to {} [{:d}].\r\n", tn, trig.name, obj.short_description or obj.name, raw_or_none(obj.item_number))  # fmt: skip
 
     elif is_abbrev(arg, "room") or is_abbrev(arg, "wtr"):
         if "." in targ_name:
@@ -200,20 +192,20 @@ def do_attach(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
         else:
             rnum = None
         if rnum is None:
-            send_to_char(g, ch, "You need to supply a room number or . for current room.\r\n")
+            ch.send("You need to supply a room number or . for current room.\r\n")
             return
         room = g.rooms.find(rnum)
         if not can_edit_zone(g, ch, room.zone if room is not None else None):
-            send_to_char(g, ch, "You can only attach triggers in your own zone\r\n")
+            ch.send("You can only attach triggers in your own zone\r\n")
             return
         assert room is not None
         trig = _attach_new(g, ch, room, tn, loc)
         if trig is None:
             return
-        send_to_char(g, ch, "Trigger {:d} ({}) attached to room {:d}.\r\n", tn, trig.name, raw_or_none(rnum))
+        ch.send("Trigger {:d} ({}) attached to room {:d}.\r\n", tn, trig.name, raw_or_none(rnum))
 
     else:
-        send_to_char(g, ch, "Please specify 'mob', 'obj', or 'room'.\r\n")
+        ch.send("Please specify 'mob', 'obj', or 'room'.\r\n")
 
 
 def remove_trigger(g: GameWorld, sc: script_data | None, name: str) -> bool:
@@ -272,7 +264,6 @@ def remove_trigger(g: GameWorld, sc: script_data | None, name: str) -> bool:
 
 def do_detach(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.consts import FindFlag
-    from dbat.entities.character_utils import char_get_mob_vnum, char_is_npc, send_to_char
     from dbat.olc.genolc import can_edit_zone
     from dbat.olc.genzon import find_zone_by_thing
     from dbat.systems.search import (
@@ -294,7 +285,7 @@ def do_detach(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
     arg3, rest = take_arg(rest)
 
     if not arg1 or not arg2:
-        send_to_char(g, ch, "Usage: detach [ mob | object | room ] { target } { trigger | 'all' }\r\n")
+        ch.send("Usage: detach [ mob | object | room ] { target } { trigger | 'all' }\r\n")
         return
 
     num_arg = parse_int(arg2)  # vnum of mob/obj, if given
@@ -302,11 +293,11 @@ def do_detach(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
     if str_eq_nocase(arg1, "room") or str_eq_nocase(arg1, "wtr"):
         room = g.rooms.find(ch.in_room) if ch.in_room is not None else None
         if not can_edit_zone(g, ch, room.zone if room is not None else None):
-            send_to_char(g, ch, "You can only detach triggers in your own zone\r\n")
+            ch.send("You can only detach triggers in your own zone\r\n")
             return
         assert room is not None
         if room.script is None:
-            send_to_char(g, ch, "This room does not have any triggers.\r\n")
+            ch.send("This room does not have any triggers.\r\n")
         else:
             _detach_from(g, ch, room, arg2, "room")
         return
@@ -316,10 +307,10 @@ def do_detach(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
         if victim is None:  # search room for one with this vnum
             victim = _first_mob_numbered(g, ch, num_arg)
             if victim is None:
-                send_to_char(g, ch, "No such mobile around.\r\n")
+                ch.send("No such mobile around.\r\n")
                 return
         if not arg3:
-            send_to_char(g, ch, "You must specify a trigger to remove.\r\n")
+            ch.send("You must specify a trigger to remove.\r\n")
         else:
             trigger = arg3
     elif is_abbrev(arg1, "object") or str_eq_nocase(arg1, "otr"):
@@ -329,10 +320,10 @@ def do_detach(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
             if obj is None:  # search inventory for one with this vnum
                 obj = _first_obj_numbered(g, ch.carrying.ids(), num_arg)
                 if obj is None:  # give up
-                    send_to_char(g, ch, "No such object around.\r\n")
+                    ch.send("No such object around.\r\n")
                     return
         if not arg3:
-            send_to_char(g, ch, "You must specify a trigger to remove.\r\n")
+            ch.send("You must specify a trigger to remove.\r\n")
         else:
             trigger = arg3
     else:
@@ -350,23 +341,23 @@ def do_detach(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
         if obj is None and victim is None:
             obj = get_obj_vis(g, ch, search_target(arg1))
         if obj is None and victim is None:
-            send_to_char(g, ch, "Nothing around by that name.\r\n")
+            ch.send("Nothing around by that name.\r\n")
         trigger = arg2
 
     if victim is not None:
-        if not char_is_npc(victim):
-            send_to_char(g, ch, "Players don't have triggers.\r\n")
+        if not victim.is_npc():
+            ch.send("Players don't have triggers.\r\n")
         elif victim.script is None:
-            send_to_char(g, ch, "That mob doesn't have any triggers.\r\n")
-        elif not can_edit_zone(g, ch, find_zone_by_thing(g, raw_or_none(char_get_mob_vnum(g, victim)))):
-            send_to_char(g, ch, "You can only detach triggers in your own zone\r\n")
+            ch.send("That mob doesn't have any triggers.\r\n")
+        elif not can_edit_zone(g, ch, find_zone_by_thing(g, raw_or_none(victim.mob_vnum()))):
+            ch.send("You can only detach triggers in your own zone\r\n")
         else:
             _detach_from(g, ch, victim, trigger, victim.short_descr)
     elif obj is not None:
         if obj.script is None:
-            send_to_char(g, ch, "That object doesn't have any triggers.\r\n")
+            ch.send("That object doesn't have any triggers.\r\n")
         elif not can_edit_zone(g, ch, find_zone_by_thing(g, raw_or_none(obj.item_number))):
-            send_to_char(g, ch, "You can only detach triggers in your own zone\r\n")
+            ch.send("You can only detach triggers in your own zone\r\n")
         else:
             _detach_from(g, ch, obj, trigger, obj.short_description or obj.name)
 
@@ -393,73 +384,67 @@ def find_uid_name(g: GameWorld, uid: str) -> str:
 
 def _script_stat(g: GameWorld, ch: Character, sc: script_data) -> None:
     """general function to display stats on script sc"""
-    send_to_char(g, ch, "Global Variables: {}\r\n", "None" if sc.global_vars.empty() else "")
-    send_to_char(g, ch, "Global context: {:d}\r\n", sc.context)
+    ch.send("Global Variables: {}\r\n", "None" if sc.global_vars.empty() else "")
+    ch.send("Global context: {:d}\r\n", sc.context)
 
     for tv in sc.global_vars:
         namebuf = str_format("{}:{:d}", tv.name, tv.context)
         shown = find_uid_name(g, tv.value) if tv.value[:1] == chr(UID_CHAR) else tv.value
-        send_to_char(g, ch, "    {:>15}:  {}\r\n", namebuf if tv.context else tv.name, shown)
+        ch.send("    {:>15}:  {}\r\n", namebuf if tv.context else tv.name, shown)
 
     t = sc.trig_list
     while t is not None:
-        send_to_char(
-            g,
-            ch,
+        ch.send(
             "\r\n  Trigger: @y{}@n, VNum: [@y{:>5d}@n], RNum: [{:>5d}]\r\n",
             t.name,
             raw_or_none(trig_get_vnum(g, t)),
             g.trig_index.place(nn(trig_get_vnum(g, t))),
         )
         if t.attach_type == OBJ_TRIGGER:
-            send_to_char(g, ch, "  Trigger Intended Assignment: Objects\r\n")
+            ch.send("  Trigger Intended Assignment: Objects\r\n")
         elif t.attach_type == WLD_TRIGGER:
-            send_to_char(g, ch, "  Trigger Intended Assignment: Rooms\r\n")
+            ch.send("  Trigger Intended Assignment: Rooms\r\n")
         else:
-            send_to_char(g, ch, "  Trigger Intended Assignment: Mobiles\r\n")
+            ch.send("  Trigger Intended Assignment: Mobiles\r\n")
         buf1 = trig_type_names(t.attach_type, t.trigger_type)
-        send_to_char(
-            g, ch, "  Trigger Type: {}, Numeric Arg: {:d}, Arg list: {}\r\n", buf1, t.narg, t.arglist or "None"
-        )
+        ch.send("  Trigger Type: {}, Numeric Arg: {:d}, Arg list: {}\r\n", buf1, t.narg, t.arglist or "None")
 
         if t.wait_event is not None:
             run = t.run
             assert isinstance(run, run_state)
             next_line = run.next_line()
-            send_to_char(
-                g,
-                ch,
+            ch.send(
                 "    Wait: {:d}, Current line: {}\r\n",
                 event_time(g, t.wait_event),
                 next_line.text if next_line is not None else "End of Script",
             )
-            send_to_char(g, ch, "  Variables: {}\r\n", "None" if t.var_list.empty() else "")
+            ch.send("  Variables: {}\r\n", "None" if t.var_list.empty() else "")
             for tv in t.var_list:
                 shown = find_uid_name(g, tv.value) if tv.value[:1] == chr(UID_CHAR) else tv.value
-                send_to_char(g, ch, "    {:>15}:  {}\r\n", tv.name, shown)
+                ch.send("    {:>15}:  {}\r\n", tv.name, shown)
         t = t.next
 
 
 def do_sstat_room(g: GameWorld, ch: Character, rm: Room) -> None:
-    send_to_char(g, ch, "Triggers:\r\n")
+    ch.send("Triggers:\r\n")
     if rm.script is None:
-        send_to_char(g, ch, "  None.\r\n")
+        ch.send("  None.\r\n")
         return
     _script_stat(g, ch, rm.script)
 
 
 def do_sstat_object(g: GameWorld, ch: Character, j: Object) -> None:
-    send_to_char(g, ch, "Triggers:\r\n")
+    ch.send("Triggers:\r\n")
     if j.script is None:
-        send_to_char(g, ch, "  None.\r\n")
+        ch.send("  None.\r\n")
         return
     _script_stat(g, ch, j.script)
 
 
 def do_sstat_character(g: GameWorld, ch: Character, k: Character) -> None:
-    send_to_char(g, ch, "Script information:\r\n")
+    ch.send("Script information:\r\n")
     if k.script is None:
-        send_to_char(g, ch, "  None.\r\n")
+        ch.send("  None.\r\n")
         return
     _script_stat(g, ch, k.script)
 
@@ -493,13 +478,13 @@ def _do_stat_trigger(g: GameWorld, ch: Character, trig: Trigger | None) -> None:
         for e in prog.errors:
             sb += str_format("  line {:d}: {}\r\n", prog.lines[e.line].number, e.message)
 
-    send_to_char(g, ch, sb)
+    ch.send(sb)
 
 
 def _owner_text(g: GameWorld, go: Character | Object | Room) -> str:
     """What a script is on, for builders, as the error context names it."""
     if isinstance(go, Character):
-        return str_format("mob '{}' #{:d} uid {:d} in room {:d}", char_get_name(go), raw_or_none(char_get_mob_vnum(g, go)),
+        return str_format("mob '{}' #{:d} uid {:d} in room {:d}", go.display_name(), raw_or_none(go.mob_vnum()),
                           go.id, raw_or_none(go.in_room))  # fmt: skip
     if isinstance(go, Object):
         return str_format("obj '{}' #{:d} uid {:d} in room {:d}", go.short_description,
@@ -509,10 +494,10 @@ def _owner_text(g: GameWorld, go: Character | Object | Room) -> str:
 
 def _each_script(g: GameWorld) -> Iterator[tuple[Character | Object | Room, script_data]]:
     """Each thing in the game with a script, and the script."""
-    for mob in each_char(g):
+    for mob in g.each_character():
         if mob.script is not None:
             yield mob, mob.script
-    for obj in each_obj(g):
+    for obj in g.each_object():
         if obj.script is not None:
             yield obj, obj.script
     for _, room in g.rooms.visit():
@@ -575,13 +560,13 @@ def do_vdelete(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     uid_s, rest = take_arg(rest)
 
     if not var or not uid_s:
-        send_to_char(g, ch, "Usage: vdelete { <variablename> | * | all } <id>\r\n")
+        ch.send("Usage: vdelete { <variablename> | * | all } <id>\r\n")
         return
 
     # find the target script from the uid number
     uid = parse_int(uid_s)
     if uid <= 0:
-        send_to_char(g, ch, "vdelete: illegal id specified.\r\n")
+        ch.send("vdelete: illegal id specified.\r\n")
         return
 
     room = find_room(g, uid)
@@ -592,23 +577,23 @@ def do_vdelete(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     elif (obj := find_obj(g, uid)) is not None:
         sc_remote = obj.script
     else:
-        send_to_char(g, ch, "vdelete: cannot resolve specified id.\r\n")
+        ch.send("vdelete: cannot resolve specified id.\r\n")
         return
 
     if sc_remote is None:
-        send_to_char(g, ch, "That id represents no global variables.(1)\r\n")
+        ch.send("That id represents no global variables.(1)\r\n")
         return
     if sc_remote.global_vars.empty():
-        send_to_char(g, ch, "That id represents no global variables.(2)\r\n")
+        ch.send("That id represents no global variables.(2)\r\n")
         return
     if var[0] == "*" or is_abbrev(var, "all"):
         sc_remote.global_vars.clear()
-        send_to_char(g, ch, "All variables deleted from that id.\r\n")
+        ch.send("All variables deleted from that id.\r\n")
         return
     if not sc_remote.global_vars.erase(var):
-        send_to_char(g, ch, "That variable cannot be located.\r\n")
+        ch.send("That variable cannot be located.\r\n")
         return
-    send_to_char(g, ch, "Deleted.\r\n")
+    ch.send("Deleted.\r\n")
 
 
 def do_tstat(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
@@ -616,12 +601,12 @@ def do_tstat(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     if s:
         rnum = find_trigger(g, trig_vnum(parse_int(s)))
         if rnum is None:
-            send_to_char(g, ch, "That vnum does not exist.\r\n")
+            ch.send("That vnum does not exist.\r\n")
             return
         _do_stat_trigger(g, ch, rnum.proto)
-        send_to_char(g, ch, _instances_text(g, rnum))
+        ch.send(_instances_text(g, rnum))
     else:
-        send_to_char(g, ch, "Usage: tstat <vnum>\r\n")
+        ch.send("Usage: tstat <vnum>\r\n")
 
 
 def do_tcheck(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
@@ -631,17 +616,17 @@ def do_tcheck(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
     if arg:
         rnum = find_trigger(g, trig_vnum(parse_int(arg)))
         if rnum is None:
-            send_to_char(g, ch, "That vnum does not exist.\r\n")
+            ch.send("That vnum does not exist.\r\n")
             return
         proto = nn(rnum.proto)
         prog = nn(proto.program)
         if prog.runs():
-            send_to_char(g, ch, "Trigger #{:d} compiles.\r\n", rnum.vnum)
+            ch.send("Trigger #{:d} compiles.\r\n", rnum.vnum)
             return
         out = str_format("Trigger #{:d} '{}' does not run:\r\n", rnum.vnum, proto.name)
         for e in prog.errors:
             out += str_format("  line {:d}: {}\r\n", prog.lines[e.line].number, e.message)
-        send_to_char(g, ch, out)
+        ch.send(out)
         return
 
     out = ""
@@ -658,7 +643,6 @@ def do_tcheck(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
                           str_format(" (and {:d} more)", len(prog.errors) - 1) if len(prog.errors) > 1 else "")  # fmt: skip
 
     if not broken:
-        send_to_char(g, ch, "Every trigger compiles.\r\n")
+        ch.send("Every trigger compiles.\r\n")
         return
-    send_to_char(g, ch, "{:d} of {:d} triggers do not compile, and never run:\r\n{}Use tcheck <vnum> for all of one's errors.\r\n",
-                 broken, g.trig_index.size(), out)  # fmt: skip
+    ch.send("{:d} of {:d} triggers do not compile, and never run:\r\n{}Use tcheck <vnum> for all of one's errors.\r\n", broken, g.trig_index.size(), out)  # fmt: skip

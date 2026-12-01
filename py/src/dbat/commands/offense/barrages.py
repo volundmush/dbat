@@ -19,14 +19,6 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities import Character
-from dbat.entities.character_utils import (
-    char_get_skill,
-    char_get_skills_base,
-    char_is_npc,
-    decCurST,
-    getCurPL,
-    send_to_char,
-)
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_get_dmg, room_of, room_set_dmg
 from dbat.net.messages import act, act_msgs, act_target, send_to_room
@@ -65,7 +57,7 @@ def psychic_barrage_mind(s: ki_shot) -> None:
 def scatter_shot_cooldown(s: ki_shot) -> int:
     if s.ch.sensei is not Sensei.PICCOLO:
         return 8
-    style = char_get_skills_base(s.ch, Skill.FIGHTING_ARTS)
+    style = s.ch.skill_base(Skill.FIGHTING_ARTS)
     return 5 if style >= 100 else (6 if style >= 75 else (7 if style >= 40 else 8))
 
 
@@ -83,11 +75,9 @@ def renzokou_mastery(s: ki_shot, prob: int) -> int:
     elif half_chance >= roll:
         s.mastery = 2
     if s.mastery == 1:
-        send_to_char(s.g, s.ch, "@GYour mastery of the technique has made your use of energy more efficient!@n\r\n")
+        s.ch.send("@GYour mastery of the technique has made your use of energy more efficient!@n\r\n")
     elif s.mastery == 2:
-        send_to_char(
-            s.g, s.ch, "@GYour mastery of the technique has made your use of energy as efficient as possible!@n\r\n"
-        )
+        s.ch.send("@GYour mastery of the technique has made your use of energy as efficient as possible!@n\r\n")
     return prob
 
 
@@ -109,7 +99,7 @@ def renzokou_count(s: ki_shot, prob: int, perc: int) -> bool:
         count = 100
     if count > 0:
         if s.ch.sensei is Sensei.NAIL:
-            skill = char_get_skill(s.ch, Skill.RENZOKOU_ENERGY_DAN)
+            skill = s.ch.skill(Skill.RENZOKOU_ENERGY_DAN)
             count += 200 if skill >= 100 else (100 if skill >= 60 else (40 if skill >= 40 else 0))
         if rand_number(s.g, 1, 5) >= 5:
             count += rand_number(s.g, -15, 25)
@@ -146,7 +136,7 @@ def tsuihidan_mastery(s: ki_shot, prob: int) -> int:
 def tsuihidan_sap(s: ki_shot) -> None:
     if not s.mastery:
         return
-    decCurST(s.g, nn(s.vict), s.dmg, 0)
+    nn(s.vict).lose_stamina(s.dmg, 0)
     ki_act(
         s,
         act_msgs(
@@ -471,11 +461,11 @@ def do_scatter(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
 
 
 def kakusanha_worth(g: GameWorld, ch: Character, vict: Character) -> bool:
-    if getCurPL(g, vict) <= 0:
+    if vict.current_power_level() <= 0:
         return False
     if (
         has_flag(vict, AffFlag.GROUP)
-        and not char_is_npc(vict)
+        and not vict.is_npc()
         and (vict.master == ch or ch.master == vict or vict.master == ch.master)
     ):
         return False
@@ -483,7 +473,7 @@ def kakusanha_worth(g: GameWorld, ch: Character, vict: Character) -> bool:
 
 
 def kakusanha_caught(g: GameWorld, ch: Character, vict: Character) -> bool:
-    return area_fair_game_ungrouped(g, ch, vict) and getCurPL(g, vict) > 0
+    return area_fair_game_ungrouped(g, ch, vict) and vict.current_power_level() > 0
 
 
 def kakusanha_damage(s: area_shot) -> None:

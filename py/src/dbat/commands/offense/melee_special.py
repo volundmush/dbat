@@ -24,25 +24,7 @@ from dbat.consts import (
 )
 from dbat.entities import Character
 from dbat.entities.character_utils import (
-    assign_affect,
-    can_grav,
-    can_kill,
-    chance_to_hit,
-    char_get_level,
-    char_get_skill,
-    char_get_skills_base,
-    char_is_humanoid,
-    char_is_npc,
-    check_points,
-    getCurPL,
-    getCurST,
-    getEffMaxPL,
     handle_speed,
-    improve_skill,
-    init_skill,
-    pcost,
-    send_to_char,
-    setStatusKnockedOut,
 )
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import (
@@ -89,7 +71,7 @@ __all__ = ["do_bite", "do_heeldrop", "do_rogafufuken", "do_slam", "do_tailwhip"]
 
 
 def heeldrop_cooldown(s: strike_shot) -> int:
-    return 7 if s.ch.sensei is Sensei.PICCOLO and char_get_skills_base(s.ch, Skill.FIGHTING_ARTS) >= 75 else 9
+    return 7 if s.ch.sensei is Sensei.PICCOLO and s.ch.skill_base(Skill.FIGHTING_ARTS) >= 75 else 9
 
 
 def heeldrop_defense(s: strike_shot) -> tuple[int, int, int]:
@@ -106,15 +88,15 @@ def heeldrop_defense(s: strike_shot) -> tuple[int, int, int]:
         (100, 70, 100),
     )
     pry = blk = dge = 0
-    if not char_is_npc(nn(s.vict)):
+    if not nn(s.vict).is_npc():
         pry = handle_parry(s.g, nn(s.vict))
-        blk = char_get_skill(nn(s.vict), Skill.BLOCK)
-        dge = char_get_skill(nn(s.vict), Skill.DODGE)
+        blk = nn(s.vict).skill(Skill.BLOCK)
+        dge = nn(s.vict).skill(Skill.DODGE)
         return pry, blk, dge
     for level, lo, hi in mobs:
-        if char_get_level(s.ch) > level:
+        if s.ch.total_level() > level:
             continue
-        if char_is_humanoid(nn(s.vict)):
+        if nn(s.vict).is_humanoid():
             pry = rand_number(s.g, lo, hi)
             blk = rand_number(s.g, lo, hi)
         dge = rand_number(s.g, lo, hi)
@@ -128,7 +110,7 @@ def heeldrop_crashdown(s: strike_shot, where: int) -> None:
 
 
 def slam_cooldown(s: strike_shot) -> int:
-    return 7 if s.ch.sensei is Sensei.BARDOCK and char_get_skills_base(s.ch, Skill.FIGHTING_ARTS) >= 75 else 9
+    return 7 if s.ch.sensei is Sensei.BARDOCK and s.ch.skill_base(Skill.FIGHTING_ARTS) >= 75 else 9
 
 
 # What the room shows of an impact: (to_char, to_room if not to_char); an empty one is nothing
@@ -178,7 +160,7 @@ def slam_crater(s: strike_shot, where: int) -> None:
         return
     if not has_flag(vict, AffFlag.KNOCKED) and (
         rand_number(g, 1, 4) >= 3
-        and (getCurPL(g, vict) > getCurPL(g, s.ch) // 5)
+        and (vict.current_power_level() > s.ch.current_power_level() // 5)
         and not has_flag(vict, AffFlag.SANCTUARY)
     ):
         act_triple(
@@ -188,7 +170,7 @@ def slam_crater(s: strike_shot, where: int) -> None:
             None,
             vict,
         )
-        setStatusKnockedOut(vict)
+        vict.knock_out()
     elif (vict.position == POS_STANDING or vict.position == POS_FIGHTING) and not has_flag(vict, AffFlag.KNOCKED):
         vict.position = POS_SITTING
     if room_get_dmg(g, here()) > 95 or has_flag(room_of(g, here()), RoomFlag.SPACE):
@@ -240,9 +222,9 @@ def tailwhip_knockdown(s: strike_shot, where: int) -> None:
 
 def rogafufuken_counterblow(s: ki_shot) -> None:
     g = s.g
-    improve_skill(g, nn(s.vict), Skill.PARRY, 0)
-    pcost(g, s.ch, 0, getEffMaxPL(g, nn(s.vict)) // 300)
-    pcost(g, nn(s.vict), 0, getEffMaxPL(g, nn(s.vict)) // 500)
+    nn(s.vict).improve_skill(Skill.PARRY, 0)
+    s.ch.pay_points(0, nn(s.vict).effective_maximum_power_level() // 300)
+    nn(s.vict).pay_points(0, nn(s.vict).effective_maximum_power_level() // 500)
     s.dmg = damtype(g, nn(s.vict), -2, s.skill, s.attperc)
     s.dmg = int(s.dmg * calc_critical(g, s.ch, 1))
     hurt(g, 0, 0, nn(s.vict), s.ch, None, s.dmg, -1)
@@ -606,24 +588,24 @@ def bite_victim(g: GameWorld, ch: Character, vict: Character, skill: int, stcost
     dge = 2
     blk = 2
     dmg = 0
-    if not can_kill(g, ch, vict, None, 0):
+    if not ch.can_kill(vict, None, 0):
         return
     if handle_defender(g, vict, ch):
         vict = nn(vict.defender)
     index = check_def(g, vict)
     prob = roll_accuracy(g, ch, skill, True)
-    perc = chance_to_hit(g, ch)
+    perc = ch.chance_to_hit()
     index -= handle_speed(g, ch, vict)
     avo = index // 4
     pry, blk, dge = handle_defense(g, vict)
     prob -= avo
     pry, blk, dge, prob = tech_handle_posmodifier(vict, pry, blk, dge, prob)
     if not tech_handle_zanzoken(g, ch, vict, "bite"):
-        pcost(g, ch, 0, stcost // 2)
-        pcost(g, vict, 0, getEffMaxPL(g, vict) // 200)
+        ch.pay_points(0, stcost // 2)
+        vict.pay_points(0, vict.effective_maximum_power_level() // 200)
         return
     if prob < perc - 20:
-        if getCurST(g, vict) <= 0:
+        if vict.current_stamina() <= 0:
             act_triple(
                 g,
                 act_msgs(
@@ -636,10 +618,10 @@ def bite_victim(g: GameWorld, ch: Character, vict: Character, skill: int, stcost
                 None,
                 vict,
             )
-            pcost(g, ch, 0, stcost // 2)
+            ch.pay_points(0, stcost // 2)
             hurt(g, 0, 0, ch, vict, None, 0, 0)
             return
-        if pry > rand_number(g, 1, 140) and (not char_is_npc(vict) or not has_flag(vict, MobFlag.DUMMY)):
+        if pry > rand_number(g, 1, 140) and (not vict.is_npc() or not has_flag(vict, MobFlag.DUMMY)):
             act_triple(
                 g,
                 act_msgs(
@@ -652,9 +634,9 @@ def bite_victim(g: GameWorld, ch: Character, vict: Character, skill: int, stcost
                 None,
                 vict,
             )
-            improve_skill(g, vict, Skill.PARRY, 0)
-            pcost(g, ch, 0, stcost // 2)
-            pcost(g, vict, 0, getEffMaxPL(g, vict) // 500)
+            vict.improve_skill(Skill.PARRY, 0)
+            ch.pay_points(0, stcost // 2)
+            vict.pay_points(0, vict.effective_maximum_power_level() // 500)
             dmg = damtype(g, vict, -1, skill, 0)
             dmg = int(dmg * calc_critical(g, ch, 1))
             hurt(g, 0, 0, vict, ch, None, dmg, -1)
@@ -672,9 +654,9 @@ def bite_victim(g: GameWorld, ch: Character, vict: Character, skill: int, stcost
                 None,
                 vict,
             )
-            improve_skill(g, vict, Skill.BLOCK, 0)
-            pcost(g, ch, 0, stcost // 2)
-            pcost(g, vict, 0, getEffMaxPL(g, vict) // 500)
+            vict.improve_skill(Skill.BLOCK, 0)
+            ch.pay_points(0, stcost // 2)
+            vict.pay_points(0, vict.effective_maximum_power_level() // 500)
             dmg = damtype(g, ch, 6, skill, 0) // 4
             hurt(g, 0, 0, ch, vict, None, dmg, 0)
             return
@@ -691,8 +673,8 @@ def bite_victim(g: GameWorld, ch: Character, vict: Character, skill: int, stcost
                 None,
                 vict,
             )
-            improve_skill(g, vict, Skill.DODGE, 0)
-            pcost(g, ch, 0, stcost // 2)
+            vict.improve_skill(Skill.DODGE, 0)
+            ch.pay_points(0, stcost // 2)
             hurt(g, 0, 0, ch, vict, None, 0, 0)
             return
         act_triple(
@@ -707,11 +689,11 @@ def bite_victim(g: GameWorld, ch: Character, vict: Character, skill: int, stcost
             None,
             vict,
         )
-        pcost(g, ch, 0, stcost // 2)
+        ch.pay_points(0, stcost // 2)
         hurt(g, 0, 0, ch, vict, None, 0, 0)
         return
     dmg = damtype(g, ch, 8, skill, 0)
-    if not char_is_npc(ch):
+    if not ch.is_npc():
         dmg = damtype(g, ch, 0, skill, 0)
     dmg = int(dmg + dmg * 0.25)
     where = roll_hitloc(g, ch, vict, skill)
@@ -724,13 +706,13 @@ def bite_victim(g: GameWorld, ch: Character, vict: Character, skill: int, stcost
             dmg = int(dmg * calc_critical(g, ch, 2))
         hurt(g, 0, 0, ch, vict, None, dmg, 0)
         dam_eq_loc(g, vict, bite_eq)
-    if not char_is_npc(ch) and axion_dice(g, 0) > vict.aff_abils.con and rand_number(g, 1, 5) == 5:
+    if not ch.is_npc() and axion_dice(g, 0) > vict.aff_abils.con and rand_number(g, 1, 5) == 5:
         act(g, "@R$N@r was poisoned by your bite!@n", True, ch, None, vict, act_target(act_to.actor))
         act(g, "@rYou were poisoned by the bite!@n", True, ch, None, vict, act_target(act_to.vict))
         vict.poisonby = ch
         duration = ch.aff_abils.intel // 50 + 1
-        assign_affect(g, vict, AffFlag.POISON, Skill.POISON, duration, 0, 0, 0, 0, 0, 0)
-    pcost(g, ch, 0, stcost)
+        vict.assign_affect(AffFlag.POISON, Skill.POISON, duration, 0, 0, 0, 0, 0, 0)
+    ch.pay_points(0, stcost)
 
 
 @ported("do_rogafufuken")
@@ -745,20 +727,20 @@ def do_heeldrop(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
 
 @ported("do_bite")
 def do_bite(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    stcost = 20 + (getEffMaxPL(g, ch) // 500)
+    stcost = 20 + (ch.effective_maximum_power_level() // 500)
     arg, _ = take_arg(argument)
     vict = None
     obj = None
-    if not char_is_npc(ch) and (ch.race is not Race.MUTANT or (ch.genome[(0)] != 7 and ch.genome[(1)] != 7)):
-        send_to_char(g, ch, "You don't want to put that in your mouth, you don't know where it has been!\r\n")
+    if not ch.is_npc() and (ch.race is not Race.MUTANT or (ch.genome[(0)] != 7 and ch.genome[(1)] != 7)):
+        ch.send("You don't want to put that in your mouth, you don't know where it has been!\r\n")
         return
-    if not can_grav(g, ch):
+    if not ch.can_bear_gravity():
         return
     if (not arg) and not ch.fighting:
         return
-    if not check_points(g, ch, 0, getEffMaxPL(g, ch) // 200):
+    if not ch.has_points_for(0, ch.effective_maximum_power_level() // 200):
         return
-    skill = init_skill(g, ch, Skill.PUNCH)
+    skill = ch.skill_for_attempt(Skill.PUNCH)
     if skill <= 0:
         skill = 60
     # whoever is named, or else whoever ch is fighting here, or else something here
@@ -774,14 +756,14 @@ def do_bite(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
     if vict:
         bite_victim(g, ch, vict, skill, stcost)
         return
-    if not can_kill(g, ch, None, obj, 0):
+    if not ch.can_kill(None, obj, 0):
         return
-    dmg = getCurPL(g, ch) // 10000 + ch.aff_abils.str
+    dmg = ch.current_power_level() // 10000 + ch.aff_abils.str
     act(
         g, "@C$n@W bites $p@W extremely hard!@n", True, ch, obj, None, act_target(act_to.room)
     )  # quirk: the biter isn't told
     hurt(g, 0, 0, ch, None, obj, dmg, 0)
-    pcost(g, ch, 0, stcost)
+    ch.pay_points(0, stcost)
 
 
 @ported("do_slam")

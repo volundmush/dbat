@@ -14,14 +14,6 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities import Character
-from dbat.entities.character_utils import (
-    char_get_skill,
-    char_get_skills_perf,
-    decCurLF,
-    getCurPL,
-    pcost,
-    send_to_char,
-)
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.room_utils import room_get_geffect, room_set_geffect
@@ -83,7 +75,7 @@ def honoo_at_object(s: ki_shot) -> bool:
     act(g, s.attack.obj_to_char, False, s.ch, s.obj, None, act_target(act_to.actor))
     act(g, s.attack.obj_to_room, False, s.ch, s.obj, None, act_target(act_to.room))
     hurt(g, 0, 0, s.ch, None, s.obj, s.dmg, 0)
-    pcost(g, s.ch, s.attperc, 0)
+    s.ch.pay_points(s.attperc, 0)
     return True
 
 
@@ -94,7 +86,7 @@ def psychic_blast_mind(s: ki_shot) -> None:
         vict.charge = vict.charge - s.dmg // 5
         if vict.charge < 0:
             vict.charge = 0
-        send_to_char(g, vict, "@RYou lose some of your charged ki!@n\r\n")
+        vict.send("@RYou lose some of your charged ki!@n\r\n")
     if not has_flag(vict, AffFlag.SHOCKED) and rand_number(g, 1, 4) == 4 and not has_flag(vict, AffFlag.SANCTUARY):
         act(g, "@MYour mind has been shocked!@n", True, vict, None, None, act_target(act_to.actor))
         act(g, "@M$n@m's mind has been shocked!@n", True, vict, None, None, act_target(act_to.room))
@@ -113,25 +105,25 @@ def kousengan_sanctuary(s: ki_shot) -> None:
 
 def kousengan_burn(s: ki_shot) -> None:
     if not has_flag(nn(s.vict), AffFlag.BURNED) and rand_number(s.g, 1, 4) == 3 and nn(s.vict).race is not Race.DEMON:
-        send_to_char(s.g, nn(s.vict), "@RYou are burned by the attack!@n\r\n")
-        send_to_char(s.g, s.ch, "@RThey are burned by the attack!@n\r\n")
+        nn(s.vict).send("@RYou are burned by the attack!@n\r\n")
+        s.ch.send("@RThey are burned by the attack!@n\r\n")
         set_flag(nn(s.vict), AffFlag.BURNED, True)
 
 
 def deathbeam_life_force(s: ki_shot) -> None:
-    skill = char_get_skill(s.ch, Skill.DEATHBEAM)
-    if getCurPL(s.g, nn(s.vict)) < 2:
+    skill = s.ch.skill(Skill.DEATHBEAM)
+    if nn(s.vict).current_power_level() < 2:
         return
     if skill >= 100:
-        decCurLF(s.g, nn(s.vict), int(s.dmg * 0.4), -1)
+        nn(s.vict).lose_life_force(int(s.dmg * 0.4), -1)
     elif skill >= 60:
-        decCurLF(s.g, nn(s.vict), int(s.dmg * 0.2), -1)
+        nn(s.vict).lose_life_force(int(s.dmg * 0.2), -1)
     elif skill >= 40:
-        decCurLF(s.g, nn(s.vict), int(s.dmg * 0.05), -1)
+        nn(s.vict).lose_life_force(int(s.dmg * 0.05), -1)
 
 
 def deathbeam_wait(s: ki_shot, how: ki_outcome) -> None:
-    if char_get_skills_perf(s.ch, Skill.DEATHBEAM) == 3:
+    if s.ch.skill_perfection(Skill.DEATHBEAM) == 3:
         s.ch.wait = PULSE_3SEC
 
 

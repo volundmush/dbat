@@ -20,19 +20,6 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities import Character
-from dbat.entities.character_utils import (
-    assign_affect,
-    char_get_skill,
-    char_has_tail,
-    char_is_npc,
-    char_lose_tail,
-    decCurKI,
-    getCurKI,
-    getEffMaxPL,
-    getMaxKI,
-    is_sparring,
-    pcost,
-)
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.objects import obj_get_vnum
 from dbat.net.messages import act, act_msgs, act_target
@@ -57,9 +44,9 @@ def slay(s: ki_shot) -> None:
         group_gain(g, ch, vict)
     else:
         solo_gain(g, ch, vict)
-    if not char_is_npc(ch) and (ch is not vict) and has_flag(ch, PrefFlag.AUTOGOLD):
+    if not ch.is_npc() and (ch is not vict) and has_flag(ch, PrefFlag.AUTOGOLD):
         acmd("do_get")(g, ch, "all.zenni corpse", 0, 0)
-    if not char_is_npc(ch) and (ch is not vict) and has_flag(ch, PrefFlag.AUTOLOOT):
+    if not ch.is_npc() and (ch is not vict) and has_flag(ch, PrefFlag.AUTOLOOT):
         acmd("do_get")(g, ch, "all corpse", 0, 0)
 
 
@@ -73,19 +60,18 @@ class cut_msgs:
 def cleave(s: ki_shot, m: cut_msgs) -> bool:
     g = s.g
     vict = nn(s.vict)
-    if s.dmg > getEffMaxPL(g, vict) // 5 and (vict.race is not Race.MAJIN and vict.race is not Race.BIO):
+    if s.dmg > vict.effective_maximum_power_level() // 5 and (
+        vict.race is not Race.MAJIN and vict.race is not Race.BIO
+    ):
         ki_act(s, m.kills)
         if m.beheads:
             vict.death_type = DTYPE_HEAD
             remove_limb(g, vict, 0)
         slay(s)
-    elif s.dmg > getEffMaxPL(g, vict) // 5 and (vict.race is Race.MAJIN or vict.race is Race.BIO):
-        if (
-            char_get_skill(vict, Skill.REGENERATE) > rand_number(g, 1, 101)
-            and (getCurKI(g, vict)) >= getMaxKI(g, vict) // 40
-        ):
+    elif s.dmg > vict.effective_maximum_power_level() // 5 and (vict.race is Race.MAJIN or vict.race is Race.BIO):
+        if vict.skill(Skill.REGENERATE) > rand_number(g, 1, 101) and (vict.current_ki()) >= vict.maximum_ki() // 40:
             ki_act(s, m.regenerates)
-            decCurKI(g, vict, getMaxKI(g, vict) // 40, 0)
+            vict.lose_ki(vict.maximum_ki() // 40, 0)
             hurt(g, 0, 0, s.ch, vict, None, s.dmg, 1)
         else:
             ki_act(s, m.kills)
@@ -116,21 +102,21 @@ def sever(s: ki_shot, m: sever_msgs, left_limb: int, right_limb: int, odds: int 
         act(g, a.to_vict, True, s.ch, None, vict, act_target(act_to.vict))
         act(g, a.to_room, True, s.ch, None, vict, act_target(act_to.vict if m.told_to_vict else act_to.notvict))
 
-    if rand_number(g, 1, 100) >= odds and not char_is_npc(vict) and not has_flag(vict, AffFlag.SANCTUARY):
-        if vict.limb_condition[(left_limb - 1)] > 0 and not is_sparring(s.ch) and rand_number(g, 1, 2) == 2:
+    if rand_number(g, 1, 100) >= odds and not vict.is_npc() and not has_flag(vict, AffFlag.SANCTUARY):
+        if vict.limb_condition[(left_limb - 1)] > 0 and not s.ch.is_sparring() and rand_number(g, 1, 2) == 2:
             say(m.left)
             vict.limb_condition[(left_limb - 1)] = 0
             remove_limb(g, vict, left_limb)
-        elif vict.limb_condition[(right_limb - 1)] > 0 and not is_sparring(s.ch):
+        elif vict.limb_condition[(right_limb - 1)] > 0 and not s.ch.is_sparring():
             say(m.right)
             vict.limb_condition[(right_limb - 1)] = 0
             remove_limb(g, vict, right_limb)
 
 
 def cut_tail(s: ki_shot, m: act_msgs) -> None:
-    if char_has_tail(nn(s.vict)):
+    if nn(s.vict).has_tail():
         ki_act(s, m)
-        char_lose_tail(s.g, nn(s.vict))
+        nn(s.vict).lose_tail()
 
 
 def twin_slash_weapon(s: ki_shot) -> None:
@@ -146,11 +132,11 @@ def twin_slash_weapon(s: ki_shot) -> None:
         wlvl = 4
     elif has_flag(wobj, ExtraFlag.WEAPLVL5):
         wlvl = 5
-    if char_get_skill(s.ch, Skill.TWIN_SLASH) >= 100:
+    if s.ch.skill(Skill.TWIN_SLASH) >= 100:
         s.dmg = int(s.dmg + (s.dmg * 0.05) * wlvl)
-    elif char_get_skill(s.ch, Skill.TWIN_SLASH) >= 60:
+    elif s.ch.skill(Skill.TWIN_SLASH) >= 60:
         s.dmg = int(s.dmg + (s.dmg * 0.02) * wlvl)
-    elif char_get_skill(s.ch, Skill.TWIN_SLASH) >= 40:
+    elif s.ch.skill(Skill.TWIN_SLASH) >= 40:
         s.dmg = int(s.dmg + (s.dmg * 0.01) * wlvl)
 
 
@@ -272,16 +258,16 @@ def phoenix_slash_at_object(s: ki_shot) -> bool:
     act(s.g, s.attack.obj_to_char, s.attack.obj_hide, s.ch, s.obj, None, act_target(act_to.actor))
     act(s.g, s.attack.obj_to_room, s.attack.obj_hide, s.ch, s.obj, None, act_target(act_to.room))
     hurt(s.g, 0, 0, s.ch, None, s.obj, s.dmg, 0)
-    pcost(s.g, s.ch, s.attperc, 0)
+    s.ch.pay_points(s.attperc, 0)
     return True
 
 
 def darkness_dragon_slash_bonus(s: ki_shot) -> None:
-    if char_get_skill(s.ch, Skill.DARKNESS_DRAGON_SLASH) >= 100:
+    if s.ch.skill(Skill.DARKNESS_DRAGON_SLASH) >= 100:
         s.dmg = int(s.dmg + s.dmg * 0.15)
-    elif char_get_skill(s.ch, Skill.DARKNESS_DRAGON_SLASH) >= 60:
+    elif s.ch.skill(Skill.DARKNESS_DRAGON_SLASH) >= 60:
         s.dmg = int(s.dmg + s.dmg * 0.10)
-    elif char_get_skill(s.ch, Skill.DARKNESS_DRAGON_SLASH) >= 40:
+    elif s.ch.skill(Skill.DARKNESS_DRAGON_SLASH) >= 40:
         s.dmg = int(s.dmg + s.dmg * 0.05)
 
 
@@ -290,15 +276,15 @@ def darkness_dragon_slash_blind(s: ki_shot) -> None:
         act(s.g, "@mYou are struck blind temporarily!@n", True, nn(s.vict), None, None, act_target(act_to.actor))
         act(s.g, "@c$n@m is struck blind by the attack!@n", True, nn(s.vict), None, None, act_target(act_to.room))
         duration = 1
-        assign_affect(s.g, nn(s.vict), AffFlag.BLIND, Skill.SOLAR_FLARE, duration, 0, 0, 0, 0, 0, 0)
+        nn(s.vict).assign_affect(AffFlag.BLIND, Skill.SOLAR_FLARE, duration, 0, 0, 0, 0, 0, 0)
 
 
 def kienzan_bonus(s: ki_shot) -> None:
-    if char_get_skill(s.ch, Skill.KIENZAN) >= 100:
+    if s.ch.skill(Skill.KIENZAN) >= 100:
         s.dmg = int(s.dmg + s.dmg * 0.25)
-    elif char_get_skill(s.ch, Skill.KIENZAN) >= 60:
+    elif s.ch.skill(Skill.KIENZAN) >= 60:
         s.dmg = int(s.dmg + s.dmg * 0.15)
-    elif char_get_skill(s.ch, Skill.KIENZAN) >= 40:
+    elif s.ch.skill(Skill.KIENZAN) >= 40:
         s.dmg = int(s.dmg + s.dmg * 0.05)
 
 

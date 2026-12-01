@@ -60,34 +60,12 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object, ObjectPrototype, ObjectTemplate, Shop
 from dbat.entities.character_utils import (
-    char_can_carry_n,
-    char_can_see,
-    char_can_see_obj,
-    char_get_name,
-    char_get_skill,
-    char_gold_carry,
-    char_is_assassin,
-    char_is_blackguard,
-    char_is_dragon_disciple,
-    char_is_duelist,
-    char_is_dwarven_defender,
-    char_is_eldritch_knight,
-    char_is_hierophant,
-    char_is_horizon_walker,
-    char_is_loremaster,
-    char_is_mystic_theurge,
-    char_is_npc,
-    char_is_shadowdancer,
-    char_is_thaumaturgist,
-    getMaxCarryWeight,
-    improve_skill,
     mob_proto_of,
-    send_to_char,
     send_to_imm,
 )
 from dbat.entities.flags import has_flag
-from dbat.entities.iterate import each_char, each_obj, obj_list
-from dbat.entities.objects import add_unique_id, obj_get_vnum, obj_proto_of, read_object
+from dbat.entities.iterate import obj_list
+from dbat.entities.objects import obj_get_vnum, obj_proto_of, read_object
 from dbat.entities.room_utils import room_get_name, room_of
 from dbat.name_table import name_table, type_name
 from dbat.net.messages import act, act_target
@@ -115,7 +93,6 @@ from dbat.util.stringutils import (
     until_nul,
 )
 from dbat.vnum import raw_or_none, vnum_range
-lazy from dbat.entities.extract import extract_obj  # lazy: extract saves objects, which reach the shops
 
 __all__ = [
     "assign_the_shopkeepers",
@@ -173,7 +150,7 @@ def _tell(g: GameWorld, keeper: Character, text: str) -> None:
 
 
 def _is_ok_char(g: GameWorld, keeper: Character, ch: Character, shop: Shop) -> bool:
-    if not char_can_see(g, keeper, ch):
+    if not keeper.can_see(ch):
         acmd("do_say")(g, keeper, MSG_NO_SEE_CHAR, g.cmd_say, 0)
         return False
     if has_flag(ch, AdminFlag.ALLSHOPS):
@@ -185,9 +162,9 @@ def _is_ok_char(g: GameWorld, keeper: Character, ch: Character, shop: Shop) -> b
         or (align < 0 and _trade_flagged(shop, TradeFlag.NOEVIL))
         or (align == 0 and _trade_flagged(shop, TradeFlag.NONEUTRAL))
     ):
-        _tell(g, keeper, str_format("{} {}", char_get_name(ch), MSG_NO_SELL_ALIGN))
+        _tell(g, keeper, str_format("{} {}", ch.display_name(), MSG_NO_SELL_ALIGN))
         return False
-    if char_is_npc(ch):
+    if ch.is_npc():
         return True
 
     classes = (
@@ -196,15 +173,15 @@ def _is_ok_char(g: GameWorld, keeper: Character, ch: Character, shop: Shop) -> b
         (Sensei.KABITO.matches, TradeFlag.NOBARBARIAN), (Sensei.FRIEZA.matches, TradeFlag.NOSORCERER), (Sensei.ANDSIX.matches, TradeFlag.NOBARD),
         (Sensei.DABURA.matches, TradeFlag.NORANGER), (Sensei.TAPION.matches, TradeFlag.NODRUID), (Sensei.JINTO.matches, TradeFlag.NOARCANE_ARCHER),
         (Sensei.TSUNA.matches, TradeFlag.NOARCANE_TRICKSTER), (Sensei.KURZAK.matches, TradeFlag.NOARCHMAGE),
-        (char_is_assassin, TradeFlag.NOASSASSIN), (char_is_blackguard, TradeFlag.NOBLACKGUARD),
-        (char_is_dragon_disciple, TradeFlag.NODRAGON_DISCIPLE), (char_is_duelist, TradeFlag.NODUELIST),
-        (char_is_dwarven_defender, TradeFlag.NODWARVEN_DEFENDER), (char_is_eldritch_knight, TradeFlag.NOELDRITCH_KNIGHT),
-        (char_is_hierophant, TradeFlag.NOHIEROPHANT), (char_is_horizon_walker, TradeFlag.NOHORIZON_WALKER),
-        (char_is_loremaster, TradeFlag.NOLOREMASTER), (char_is_mystic_theurge, TradeFlag.NOMYSTIC_THEURGE),
-        (char_is_shadowdancer, TradeFlag.NOSHADOWDANCER), (char_is_thaumaturgist, TradeFlag.NOTHAUMATURGIST),
+        (Character.is_assassin, TradeFlag.NOASSASSIN), (Character.has_class_ranks, TradeFlag.NOBLACKGUARD),
+        (Character.has_class_ranks, TradeFlag.NODRAGON_DISCIPLE), (Character.has_class_ranks, TradeFlag.NODUELIST),
+        (Character.has_class_ranks, TradeFlag.NODWARVEN_DEFENDER), (Character.has_class_ranks, TradeFlag.NOELDRITCH_KNIGHT),
+        (Character.has_class_ranks, TradeFlag.NOHIEROPHANT), (Character.has_class_ranks, TradeFlag.NOHORIZON_WALKER),
+        (Character.has_class_ranks, TradeFlag.NOLOREMASTER), (Character.has_class_ranks, TradeFlag.NOMYSTIC_THEURGE),
+        (Character.has_class_ranks, TradeFlag.NOSHADOWDANCER), (Character.has_class_ranks, TradeFlag.NOTHAUMATURGIST),
     )  # fmt: skip
     if any(is_(ch) and _trade_flagged(shop, flag) for is_, flag in classes):
-        _tell(g, keeper, str_format("{} {}", char_get_name(ch), MSG_NO_SELL_CLASS))
+        _tell(g, keeper, str_format("{} {}", ch.display_name(), MSG_NO_SELL_CLASS))
         return False
     races = (
         (Race.HUMAN.matches, TradeFlag.NOHUMAN),
@@ -213,17 +190,17 @@ def _is_ok_char(g: GameWorld, keeper: Character, ch: Character, shop: Shop) -> b
         (Race.KONATSU.matches, TradeFlag.NOKONATSU),
     )
     if any(is_(ch) and _trade_flagged(shop, flag) for is_, flag in races):
-        _tell(g, keeper, str_format("{} {}", char_get_name(ch), MSG_NO_SELL_RACE))
+        _tell(g, keeper, str_format("{} {}", ch.display_name(), MSG_NO_SELL_RACE))
         return False
     return True
 
 
 def _is_ok_obj(g: GameWorld, keeper: Character, ch: Character, obj: Object, shop: Shop) -> bool:
     if has_flag(obj, ExtraFlag.BROKEN) and _trade_flagged(shop, TradeFlag.NOBROKEN):
-        _tell(g, keeper, str_format("{} {}", char_get_name(ch), MSG_NO_BUY_BROKEN))
+        _tell(g, keeper, str_format("{} {}", ch.display_name(), MSG_NO_BUY_BROKEN))
         return False
     if has_flag(obj, ExtraFlag.FORGED):
-        _tell(g, keeper, str_format("{} that piece of junk is an obvious forgery!", char_get_name(ch)))
+        _tell(g, keeper, str_format("{} that piece of junk is an obvious forgery!", ch.display_name()))
         return False
     return True
 
@@ -402,7 +379,7 @@ def _get_slide_obj_vis(g: GameWorld, ch: Character, name: str, list_: id_list) -
     for i in obj_list(g, list_):
         if j > number:
             break
-        if isname(t.name, i.name) and char_can_see_obj(g, ch, i) and not _same_obj(last_match, i):
+        if isname(t.name, i.name) and ch.can_see_object(i) and not _same_obj(last_match, i):
             if j == number:
                 return i
             last_match = i
@@ -419,7 +396,7 @@ def _get_hash_obj_vis(g: GameWorld, ch: Character, name: str, list_: id_list) ->
         return None
     last_obj: Object | None = None
     for loop in obj_list(g, list_):
-        if char_can_see_obj(g, ch, loop) and loop.cost > 0 and not _same_obj(last_obj, loop):
+        if ch.can_see_object(loop) and loop.cost > 0 and not _same_obj(last_obj, loop):
             qindex -= 1
             if qindex == 0:
                 return loop
@@ -436,10 +413,10 @@ def _get_purchase_obj(g: GameWorld, ch: Character, arg: str, keeper: Character, 
             obj = _get_slide_obj_vis(g, ch, name, keeper.carrying)
         if obj is None:
             if msg:
-                _tell(g, keeper, npc_message(shop.no_such_item1, char_get_name(ch)))
+                _tell(g, keeper, npc_message(shop.no_such_item1, ch.display_name()))
             return None
         if obj.cost <= 0:
-            extract_obj(g, obj)
+            obj.extract()
             continue
         return obj
 
@@ -447,7 +424,7 @@ def _get_purchase_obj(g: GameWorld, ch: Character, arg: str, keeper: Character, 
 def _buy_price(g: GameWorld, obj: Object, shop: Shop, keeper: Character, buyer: Character) -> int:
     """What the keeper asks for obj: its cost by the shop's markup, and the buyer's traits."""
     cost = int(obj.cost * shop.profit_buy)
-    if not char_is_npc(buyer):
+    if not buyer.is_npc():
         if buyer.bonuses[BONUS_THRIFTY] > 0:
             cost = int(cost + cost * 0.2) if buyer.race is Race.ARLIAN else int(cost - cost * 0.1)
         elif buyer.bonuses[BONUS_IMPULSE]:
@@ -466,19 +443,19 @@ def _sell_price(g: GameWorld, obj: Object, shop: Shop, keeper: Character, seller
 
     adjust = 1.0
     vnum = obj_get_vnum(g, obj)
-    for k in each_obj(g):
+    for k in g.each_object():
         if obj_get_vnum(g, k) == vnum:
             adjust -= 0.00025
     adjust = max(adjust, 0.15)
 
     half = sell_cost_modifier / 2
-    if not char_is_npc(seller) and seller.bonuses[BONUS_THRIFTY] > 0:
+    if not seller.is_npc() and seller.bonuses[BONUS_THRIFTY] > 0:
         haggle = int(obj.cost * half)
         if seller.race is Race.ARLIAN:
             haggle = int(haggle - haggle * 0.2)
         haggle = int(haggle + haggle * 0.1)
         return int(haggle * adjust)
-    if not char_is_npc(seller) and seller.race is Race.ARLIAN:
+    if not seller.is_npc() and seller.race is Race.ARLIAN:
         haggle = int(obj.cost * half)
         haggle = int(haggle - haggle * 0.2)
         return int(haggle * adjust)
@@ -491,7 +468,7 @@ def _shopping_app(g: GameWorld, arg: str, ch: Character, keeper: Character, shop
     if shop.lastsort < keeper.carry_items:
         _sort_keeper_objs(g, keeper, shop)
     if not arg:
-        _tell(g, keeper, str_format("{} What do you want to appraise?", char_get_name(ch)))
+        _tell(g, keeper, str_format("{} What do you want to appraise?", ch.display_name()))
         return
     obj = _get_purchase_obj(g, ch, arg, keeper, shop, True)
     if obj is None:
@@ -517,12 +494,12 @@ def _shopping_app(g: GameWorld, arg: str, ch: Character, keeper: Character, shop
         act_target(act_to.room),
     )
 
-    if not char_get_skill(ch, Skill.APPRAISE):
-        send_to_char(g, ch, "You are unskilled at appraising.\r\n")
+    if not ch.skill(Skill.APPRAISE):
+        ch.send("You are unskilled at appraising.\r\n")
         return
-    improve_skill(g, ch, Skill.APPRAISE, 1)
-    if char_get_skill(ch, Skill.APPRAISE) < rand_number(g, 1, 101):
-        send_to_char(g, ch, "@wYou were completely stumped about the worth of {}@n\r\n", obj.short_description)
+    ch.improve_skill(Skill.APPRAISE, 1)
+    if ch.skill(Skill.APPRAISE) < rand_number(g, 1, 101):
+        ch.send("@wYou were completely stumped about the worth of {}@n\r\n", obj.short_description)
         ch.wait = PULSE_2SEC
         return
     displevel = obj.level
@@ -530,27 +507,27 @@ def _shopping_app(g: GameWorld, arg: str, ch: Character, keeper: Character, shop
         displevel = 20
 
     health = obj.value[VAL_ALL_HEALTH]
-    send_to_char(g, ch, "@c---------------------------------------------------------------@n\n")
-    send_to_char(g, ch, "@GItem Name   @W: @w{}@n\n", obj.short_description)
-    send_to_char(g, ch, "@GTrue Value  @W: @Y{}@n\n", add_commas(obj.cost))
-    send_to_char(g, ch, "@GItem Min LVL@W: @w{:d}@n\n", displevel)
+    ch.send("@c---------------------------------------------------------------@n\n")
+    ch.send("@GItem Name   @W: @w{}@n\n", obj.short_description)
+    ch.send("@GTrue Value  @W: @Y{}@n\n", add_commas(obj.cost))
+    ch.send("@GItem Min LVL@W: @w{:d}@n\n", displevel)
     colour = "@C" if health >= 100 else "@y" if health >= 50 else "@r" if health >= 1 else "@D"
-    send_to_char(g, ch, "@GCondition   @W: " + colour + "{:d}{}@n\n", health, "%")
-    send_to_char(g, ch, "@GItem Size   @W:@w {}@n\n", size_names[obj.size])
-    send_to_char(g, ch, "@GItem Weight @W: @w{}@n\n", add_commas(obj.weight))
+    ch.send("@GCondition   @W: " + colour + "{:d}{}@n\n", health, "%")
+    ch.send("@GItem Size   @W:@w {}@n\n", size_names[obj.size])
+    ch.send("@GItem Weight @W: @w{}@n\n", add_commas(obj.weight))
     slot1, slot2 = has_flag(obj, ExtraFlag.SLOT1), has_flag(obj, ExtraFlag.SLOT2)
     slot_one, filled = has_flag(obj, ExtraFlag.SLOT_ONE), has_flag(obj, ExtraFlag.SLOTS_FILLED)
     if slot1 and not filled:
-        send_to_char(g, ch, "GToken Slots  @W: @m0/1@n\n")
+        ch.send("GToken Slots  @W: @m0/1@n\n")
     elif slot1 and filled:
-        send_to_char(g, ch, "GToken Slots  @W: @m1/1@n\n")
+        ch.send("GToken Slots  @W: @m1/1@n\n")
     elif slot2 and not slot_one and not filled:
-        send_to_char(g, ch, "GToken Slots  @W: @m0/2@n\n")
+        ch.send("GToken Slots  @W: @m0/2@n\n")
     elif slot2 and slot_one and not filled:
-        send_to_char(g, ch, "GToken Slots  @W: @m1/2@n\n")
+        ch.send("GToken Slots  @W: @m1/2@n\n")
     elif slot2 and not filled:
-        send_to_char(g, ch, "GToken Slots  @W: @m2/2@n\n")
-    send_to_char(g, ch, "@GWear Loc.   @W:@w{}\n", search_replace((obj.wear_flags.label_list() or "None "), "TAKE", ""))
+        ch.send("GToken Slots  @W: @m2/2@n\n")
+    ch.send("@GWear Loc.   @W:@w{}\n", search_replace((obj.wear_flags.label_list() or "None "), "TAKE", ""))
     if obj.type_flag == ITEM_WEAPON:
         grades = (
             (ExtraFlag.WEAPLVL1, 1, 5),
@@ -561,28 +538,24 @@ def _shopping_app(g: GameWorld, arg: str, ch: Character, keeper: Character, shop
         )
         grade = next(((lvl, bonus) for flag, lvl, bonus in grades if has_flag(obj, flag)), None)
         if grade is not None:
-            send_to_char(
-                g,
-                ch,
+            ch.send(
                 str_format("@GWeapon Level@W: @D[@C{:d}@D]\n@GDamage Bonus@W: @D[@w{:d}", grade[0], grade[1])
                 + "{}@D]@n\r\n",
                 "%",
             )
-    send_to_char(g, ch, "@GItem Bonuses@W:@w")
+    ch.send("@GItem Bonuses@W:@w")
     found = 0
     for aff in obj.affected[:MAX_OBJ_AFFECT]:
         if aff.modifier:
-            send_to_char(
-                g, ch, "{} {:+d} to {}", "," if found else "", aff.modifier, type_name(apply_types.names, aff.location)
-            )
+            ch.send("{} {:+d} to {}", "," if found else "", aff.modifier, type_name(apply_types.names, aff.location))
             found += 1
             if aff.location == APPLY_FEAT:
-                send_to_char(g, ch, " ({})", g.feat_list[aff.specific].name)
+                ch.send(" ({})", g.feat_list[aff.specific].name)
             elif aff.location == APPLY_SKILL:
-                send_to_char(g, ch, " ({})", label_of(aff.specific))
-    send_to_char(g, ch, " None@n" if not found else "@n")
-    send_to_char(g, ch, "\n@GSpecial     @W:@w {}", (obj.bitvector.label_list() or "None "))
-    send_to_char(g, ch, "\n@c---------------------------------------------------------------@n\n")
+                ch.send(" ({})", label_of(aff.specific))
+    ch.send(" None@n" if not found else "@n")
+    ch.send("\n@GSpecial     @W:@w {}", obj.bitvector.label_list() or "None ")
+    ch.send("\n@c---------------------------------------------------------------@n\n")
 
 
 def _shopping_buy(g: GameWorld, arg: str, ch: Character, keeper: Character, shop: Shop) -> None:
@@ -597,40 +570,40 @@ def _shopping_buy(g: GameWorld, arg: str, ch: Character, keeper: Character, shop
 
     buynum, arg = _transaction_amt(arg)
     if buynum < 0:
-        _tell(g, keeper, str_format("{} A negative amount?  Try selling me something.", char_get_name(ch)))
+        _tell(g, keeper, str_format("{} A negative amount?  Try selling me something.", ch.display_name()))
         return
     if not arg or not buynum:
-        _tell(g, keeper, str_format("{} What do you want to buy?", char_get_name(ch)))
+        _tell(g, keeper, str_format("{} What do you want to buy?", ch.display_name()))
         return
     obj = _get_purchase_obj(g, ch, arg, keeper, shop, True)
     if obj is None:
         return
 
     if _buy_price(g, obj, shop, keeper, ch) > ch.gold and not money:
-        _tell(g, keeper, npc_message(shop.missing_cash2, char_get_name(ch)))
+        _tell(g, keeper, npc_message(shop.missing_cash2, ch.display_name()))
         if shop.temper1 == 0:
-            acmd("do_action")(g, keeper, char_get_name(ch), g.cmd_puke, 0)
+            acmd("do_action")(g, keeper, ch.display_name(), g.cmd_puke, 0)
         elif shop.temper1 == 1:
             acmd("do_echo")(g, keeper, "smokes on his joint.", g.cmd_emote, SCMD_EMOTE)
         return
-    if ch.carry_items + 1 > char_can_carry_n(ch):
-        send_to_char(g, ch, "{}: You can't carry any more items.\r\n", fname(obj.name))
+    if ch.carry_items + 1 > ch.maximum_carried_items():
+        ch.send("{}: You can't carry any more items.\r\n", fname(obj.name))
         return
-    if ch.carry_weight + obj.weight > getMaxCarryWeight(g, ch):
-        send_to_char(g, ch, "{}: You can't carry that much weight.\r\n", fname(obj.name))
+    if ch.carry_weight + obj.weight > ch.maximum_carry_weight():
+        ch.send("{}: You can't carry that much weight.\r\n", fname(obj.name))
         return
     while (
         obj is not None
         and (ch.gold >= _buy_price(g, obj, shop, keeper, ch) or money)
-        and ch.carry_items < char_can_carry_n(ch)
+        and ch.carry_items < ch.maximum_carried_items()
         and bought < buynum
-        and ch.carry_weight + obj.weight <= getMaxCarryWeight(g, ch)
+        and ch.carry_weight + obj.weight <= ch.maximum_carry_weight()
     ):
         bought += 1
         # Test if producing shop !
         if shop_producing(g, obj, shop):
             obj = nn(read_object(g, nn(obj.item_number)))  # a product has a prototype
-            add_unique_id(g, obj)
+            obj.add_unique_id()
         else:
             obj.leave()
             shop.lastsort -= 1
@@ -643,7 +616,7 @@ def _shopping_buy(g: GameWorld, arg: str, ch: Character, keeper: Character, shop
         if not money:
             ch.gold = ch.gold - charged
         else:
-            text = str_format("IMM PURCHASE: {} has purchased {} for free.", char_get_name(ch), obj.short_description)
+            text = str_format("IMM PURCHASE: {} has purchased {} for free.", ch.display_name(), obj.short_description)
             send_to_imm(g, text)
             log_imm_action(g, text)
 
@@ -654,23 +627,23 @@ def _shopping_buy(g: GameWorld, arg: str, ch: Character, keeper: Character, shop
 
     if bought < buynum:
         if obj is None or not _same_obj(last_obj, obj):
-            buf = str_format("{} I only have {:d} to sell you.", char_get_name(ch), bought)
+            buf = str_format("{} I only have {:d} to sell you.", ch.display_name(), bought)
         elif ch.gold < _buy_price(g, obj, shop, keeper, ch):
-            buf = str_format("{} You can only afford {:d}.", char_get_name(ch), bought)
-        elif ch.carry_items >= char_can_carry_n(ch):
-            buf = str_format("{} You can only hold {:d}.", char_get_name(ch), bought)
-        elif ch.carry_weight + obj.weight > getMaxCarryWeight(g, ch):
-            buf = str_format("{} You can only carry {:d}.", char_get_name(ch), bought)
+            buf = str_format("{} You can only afford {:d}.", ch.display_name(), bought)
+        elif ch.carry_items >= ch.maximum_carried_items():
+            buf = str_format("{} You can only hold {:d}.", ch.display_name(), bought)
+        elif ch.carry_weight + obj.weight > ch.maximum_carry_weight():
+            buf = str_format("{} You can only carry {:d}.", ch.display_name(), bought)
         else:
-            buf = str_format("{} Something screwy only gave you {:d}.", char_get_name(ch), bought)
+            buf = str_format("{} Something screwy only gave you {:d}.", ch.display_name(), bought)
         _tell(g, keeper, buf)
     if not money:
         keeper.gold = keeper.gold + goldamt
 
     tempstr = _times_message(ch.inventory.first(), "", bought)
     act(g, str_format("$n buys {}.", tempstr), False, ch, obj, None, act_target(act_to.room))
-    _tell(g, keeper, npc_message(shop.message_buy, char_get_name(ch), goldamt))
-    send_to_char(g, ch, "You now have {}.\r\n", tempstr)
+    _tell(g, keeper, npc_message(shop.message_buy, ch.display_name(), goldamt))
+    ch.send("You now have {}.\r\n", tempstr)
 
     if ShopFlag.BANK_MONEY in shop.bitvector and keeper.gold > MAX_OUTSIDE_BANK:
         shop.bankAccount += keeper.gold - MAX_OUTSIDE_BANK
@@ -684,7 +657,7 @@ def _get_selling_obj(
     obj = get_obj_in_list_vis(g, ch, t, ch.carrying)
     if obj is None:
         if msg:
-            _tell(g, keeper, npc_message(shop.no_such_item2, char_get_name(ch)))
+            _tell(g, keeper, npc_message(shop.no_such_item2, ch.display_name()))
         return None
     result = _trade_with(g, obj, shop)
     if result == OBJECT_OK:
@@ -692,14 +665,14 @@ def _get_selling_obj(
     if not msg:
         return None
     if result == OBJECT_NOVAL:
-        buf = str_format("{} You've got to be kidding, that thing is worthless!", char_get_name(ch))
+        buf = str_format("{} You've got to be kidding, that thing is worthless!", ch.display_name())
     elif result == OBJECT_NOTOK:
-        buf = npc_message(shop.do_not_buy, char_get_name(ch))
+        buf = npc_message(shop.do_not_buy, ch.display_name())
     elif result == OBJECT_DEAD:
-        buf = str_format("{} {}", char_get_name(ch), MSG_NO_USED_WANDSTAFF)
+        buf = str_format("{} {}", ch.display_name(), MSG_NO_USED_WANDSTAFF)
     else:
         mud_log("SYSERR: Illegal return value of {:d} from trade_with() ({})", result, "shop.cpp")
-        buf = str_format("{} An error has occurred.", char_get_name(ch))
+        buf = str_format("{} An error has occurred.", ch.display_name())
     _tell(g, keeper, buf)
     return None
 
@@ -713,7 +686,7 @@ def _slide_obj(g: GameWorld, obj: Object, keeper: Character, shop: Shop) -> Obje
     # Extract the object if it is identical to one produced
     if shop_producing(g, obj, shop):
         produced = nn(obj.item_number)  # a product has a prototype
-        extract_obj(g, obj)
+        obj.extract()
         return obj_proto_of(g, produced)
     shop.lastsort += 1
     # it goes just after the first copy of it, to keep them together, or first if there is none
@@ -748,10 +721,10 @@ def _shopping_sell(g: GameWorld, arg: str, ch: Character, keeper: Character, sho
         return
     sellnum, arg = _transaction_amt(arg)
     if sellnum < 0:
-        _tell(g, keeper, str_format("{} A negative amount?  Try buying something.", char_get_name(ch)))
+        _tell(g, keeper, str_format("{} A negative amount?  Try buying something.", ch.display_name()))
         return
     if not arg or not sellnum:
-        _tell(g, keeper, str_format("{} What do you want to sell??", char_get_name(ch)))
+        _tell(g, keeper, str_format("{} What do you want to sell??", ch.display_name()))
         return
     name, _ = take_arg(arg)
     t = search_target(name)
@@ -760,12 +733,12 @@ def _shopping_sell(g: GameWorld, arg: str, ch: Character, keeper: Character, sho
         return
 
     if obj.type_flag == ITEM_PLANT and obj.value[VAL_WATERLEVEL] <= -10:
-        _tell(g, keeper, str_format("{} That thing is dead!", char_get_name(ch)))
+        _tell(g, keeper, str_format("{} That thing is dead!", ch.display_name()))
         return
     if not _is_ok_obj(g, keeper, ch, obj, shop):
         return
     if keeper.gold + shop.bankAccount < _sell_price(g, obj, shop, keeper, ch):
-        _tell(g, keeper, npc_message(shop.missing_cash1, char_get_name(ch)))
+        _tell(g, keeper, npc_message(shop.missing_cash1, ch.display_name()))
         return
     while (
         obj is not None and keeper.gold + shop.bankAccount >= _sell_price(g, obj, shop, keeper, ch) and sold < sellnum
@@ -780,29 +753,29 @@ def _shopping_sell(g: GameWorld, arg: str, ch: Character, keeper: Character, sho
 
     if sold < sellnum:
         if obj is None:
-            buf = str_format("{} You only have {:d} of those.", char_get_name(ch), sold)
+            buf = str_format("{} You only have {:d} of those.", ch.display_name(), sold)
         elif keeper.gold + shop.bankAccount < _sell_price(g, obj, shop, keeper, ch):
-            buf = str_format("{} I can only afford to buy {:d} of those.", char_get_name(ch), sold)
+            buf = str_format("{} I can only afford to buy {:d} of those.", ch.display_name(), sold)
         else:
-            buf = str_format("{} Something really screwy made me buy {:d}.", char_get_name(ch), sold)
+            buf = str_format("{} Something really screwy made me buy {:d}.", ch.display_name(), sold)
         _tell(g, keeper, buf)
     act(
         g,
-        str_format("$n sells something to {}.\r\n", char_get_name(keeper)),
+        str_format("$n sells something to {}.\r\n", keeper.display_name()),
         False,
         ch,
         obj,
         None,
         act_target(act_to.room),
     )
-    _tell(g, keeper, npc_message(shop.message_sell, char_get_name(ch), goldamt))
+    _tell(g, keeper, npc_message(shop.message_sell, ch.display_name(), goldamt))
 
-    send_to_char(g, ch, "The shopkeeper gives you {} zenni.\r\n", add_commas(goldamt))
-    if ch.gold + goldamt > char_gold_carry(ch):
-        goldamt = (ch.gold + goldamt) - char_gold_carry(ch)
-        ch.gold = char_gold_carry(ch)
+    ch.send("The shopkeeper gives you {} zenni.\r\n", add_commas(goldamt))
+    if ch.gold + goldamt > ch.maximum_gold():
+        goldamt = (ch.gold + goldamt) - ch.maximum_gold()
+        ch.gold = ch.maximum_gold()
         ch.bank_gold = ch.bank_gold + goldamt
-        send_to_char(g, ch, "You couldn't hold all of the money. The rest was deposited for you.\r\n")
+        ch.send("You couldn't hold all of the money. The rest was deposited for you.\r\n")
     else:
         ch.gold = ch.gold + goldamt
 
@@ -816,7 +789,7 @@ def _shopping_value(g: GameWorld, arg: str, ch: Character, keeper: Character, sh
     if not _is_ok(g, keeper, ch, shop):
         return
     if not arg:
-        _tell(g, keeper, str_format("{} What do you want me to evaluate??", char_get_name(ch)))
+        _tell(g, keeper, str_format("{} What do you want me to evaluate??", ch.display_name()))
         return
     name, _ = take_arg(arg)
     obj = _get_selling_obj(g, ch, search_target(name), keeper, shop, True)
@@ -827,7 +800,7 @@ def _shopping_value(g: GameWorld, arg: str, ch: Character, keeper: Character, sh
     _tell(
         g,
         keeper,
-        str_format("{} I'll give you {:d} zenni for that!", char_get_name(ch), _sell_price(g, obj, shop, keeper, ch)),
+        str_format("{} I'll give you {:d} zenni for that!", ch.display_name(), _sell_price(g, obj, shop, keeper, ch)),
     )
 
 
@@ -871,7 +844,7 @@ def _shopping_list(g: GameWorld, arg: str, ch: Character, keeper: Character, sho
     name, _ = take_arg(arg)
     buf = " ##   Available   Item                             Min. Lvl       Cost\r\n----------------------------------------------------------------------\r\n"
     for obj in keeper.inventory:
-        if not char_can_see_obj(g, ch, obj) or obj.cost <= 0:
+        if not ch.can_see_object(obj) or obj.cost <= 0:
             continue
         if last_obj is None:
             last_obj = obj
@@ -887,14 +860,14 @@ def _shopping_list(g: GameWorld, arg: str, ch: Character, keeper: Character, sho
             last_obj = obj
     lindex += 1
     if last_obj is None:  # we actually have nothing in our list for sale, period
-        send_to_char(g, ch, "Currently, there is nothing for sale.\r\n")
+        ch.send("Currently, there is nothing for sale.\r\n")
     elif name and not found:  # nothing the char was looking for was found
-        send_to_char(g, ch, "Presently, none of those are for sale.\r\n")
+        ch.send("Presently, none of those are for sale.\r\n")
     else:
         if not name or isname(name, last_obj.name):  # show last obj
             buf += _list_object(g, last_obj, cnt, lindex, shop, keeper, ch)
         buf += str_format("@W[@wYour Zenni@D: @Y{}@W]", add_commas(ch.gold))
-        send_to_char(g, ch, buf)
+        ch.send(buf)
 
 
 def ok_shop_room(g: GameWorld, shop: Shop, room: room_vnum | None) -> bool:
@@ -909,7 +882,7 @@ def shop_command(g: GameWorld, ch: Character, keeper: Character, shop: Shop, cmd
             argm = str_format("$N shouts '{}'", MSG_NO_STEAL_HERE)
             act(g, argm, False, ch, None, keeper, act_target(act_to.actor))
             act(g, argm, False, ch, None, keeper, act_target(act_to.room))
-            acmd("do_action")(g, keeper, char_get_name(ch), g.cmd_slap, 0)
+            acmd("do_action")(g, keeper, ch.display_name(), g.cmd_slap, 0)
             return True
         return False
     actions = {
@@ -988,21 +961,21 @@ def _list_all_shops(g: GameWorld, ch: Character) -> None:
             shop.profit_buy,
             _customer_string(g, shop, False),
         )
-    send_to_char(g, ch, buf)
+    ch.send(buf)
 
 
 def _wrapped(g: GameWorld, ch: Character, items: list[str], column: int) -> bool:
     """Each item, with ", " between, wrapped at 78 columns (from 12); False if one couldn't be sent."""
     for sindex, buf1 in enumerate(items):
         if sindex:
-            send_to_char(g, ch, ", ")
+            ch.send(", ")
             column += 2
         linelen = len(buf1)
         # Implementing word-wrapping: assumes screen-size == 80
         if linelen + column >= 78 and column >= 20:
-            send_to_char(g, ch, "\r\n            ")
+            ch.send("\r\n            ")
             column = 12  # 12 is to line up with the label printed first, and spaces above.
-        if not send_to_char(g, ch, buf1):
+        if not ch.send(buf1):
             return False
         column += linelen
     return True
@@ -1014,9 +987,9 @@ def _list_detailed_shop(g: GameWorld, ch: Character, shop: Shop) -> None:
         place += 1
         if other is shop:
             break
-    send_to_char(g, ch, "Vnum:       [{:>5d}], Rnum: [{:>5d}]\r\n", raw_or_none(shop.vnum), place)
+    ch.send("Vnum:       [{:>5d}], Rnum: [{:>5d}]\r\n", raw_or_none(shop.vnum), place)
 
-    send_to_char(g, ch, "Rooms:      ")
+    ch.send("Rooms:      ")
     rooms = [
         str_format("{} (#{:d})", room_get_name(g, temp), raw_or_none(temp))
         if room_of(g, temp) is not None
@@ -1026,35 +999,31 @@ def _list_detailed_shop(g: GameWorld, ch: Character, shop: Shop) -> None:
     if not _wrapped(g, ch, rooms, 12):
         return
     if not rooms:
-        send_to_char(g, ch, "Rooms:      None!")
+        ch.send("Rooms:      None!")
 
-    send_to_char(g, ch, "\r\nShopkeeper: ")
+    ch.send("\r\nShopkeeper: ")
     if shop.keeper is not None:
-        send_to_char(
-            g,
-            ch,
+        ch.send(
             "{} (#{:d}), Special Function: {}\r\n",
-            char_get_name(nn(mob_proto_of(g, shop.keeper))),
+            nn(mob_proto_of(g, shop.keeper)).display_name(),
             raw_or_none(nn(mob_proto_of(g, shop.keeper)).vnum),
             "YES" if shop.func is not None else "NO",
         )
-        k = next((i for i in each_char(g) if i.nr == shop.keeper), None)  # get_char_num()
+        k = next((i for i in g.each_character() if i.nr == shop.keeper), None)  # get_char_num()
         if k is not None:
-            send_to_char(
-                g,
-                ch,
+            ch.send(
                 "Coins:      [{:>9d}], Bank: [{:>9d}] (Total: {:d})\r\n",
                 k.gold,
                 shop.bankAccount,
                 k.gold + shop.bankAccount,
             )
     else:
-        send_to_char(g, ch, "<NONE>\r\n")
+        ch.send("<NONE>\r\n")
 
     customers = _customer_string(g, shop, True)
-    send_to_char(g, ch, "Customers:  {}\r\n", customers or "None")
+    ch.send("Customers:  {}\r\n", customers or "None")
 
-    send_to_char(g, ch, "Produces:   ")
+    ch.send("Produces:   ")
     products = [
         str_format("{} (#{:d})", nn(obj_proto_of(g, p)).short_description, raw_or_none(nn(obj_proto_of(g, p)).vnum))
         for p in shop.producing
@@ -1062,18 +1031,16 @@ def _list_detailed_shop(g: GameWorld, ch: Character, shop: Shop) -> None:
     if not _wrapped(g, ch, products, 12):
         return
     if not products:
-        send_to_char(g, ch, "Produces:   Nothing!")
+        ch.send("Produces:   Nothing!")
 
-    send_to_char(g, ch, "\r\nBuys:       ")
+    ch.send("\r\nBuys:       ")
     buys = [str_format("{} (#{:d}) [{}]", item_types[b.type], b.type, b.keywords or "all") for b in shop.type]
     if not _wrapped(g, ch, buys, 12):
         return
     if not buys:
-        send_to_char(g, ch, "Buys:       Nothing!")
+        ch.send("Buys:       Nothing!")
 
-    send_to_char(
-        g,
-        ch,
+    ch.send(
         "\r\nBuy at:     [{:>4.2f}], Sell at: [{:>4.2f}], Open: [{:d}-{:d}, {:d}-{:d}]\r\n",
         shop.profit_sell,
         shop.profit_buy,
@@ -1082,7 +1049,7 @@ def _list_detailed_shop(g: GameWorld, ch: Character, shop: Shop) -> None:
         shop.open2,
         shop.close2,
     )
-    send_to_char(g, ch, "Bits:       {}\r\n", (shop.bitvector.mask_label_list() or "None "))
+    ch.send("Bits:       {}\r\n", shop.bitvector.mask_label_list() or "None ")
 
 
 def show_shops(g: GameWorld, ch: Character, arg: str) -> None:
@@ -1093,7 +1060,7 @@ def show_shops(g: GameWorld, ch: Character, arg: str) -> None:
     if arg == ".":
         shop = next((s for s in g.shops.all() if ok_shop_room(g, s, ch.in_room)), None)
         if shop is None:
-            send_to_char(g, ch, "This isn't a shop!\r\n")
+            ch.send("This isn't a shop!\r\n")
             return
     elif is_number(arg):
         n = parse_int(arg)  # the shop's place in the list
@@ -1101,7 +1068,7 @@ def show_shops(g: GameWorld, ch: Character, arg: str) -> None:
     else:
         shop = None
     if shop is None:
-        send_to_char(g, ch, "Illegal shop number.\r\n")
+        ch.send("Illegal shop number.\r\n")
         return
     _list_detailed_shop(g, ch, shop)
 

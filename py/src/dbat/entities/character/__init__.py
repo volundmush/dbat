@@ -14,6 +14,19 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from dbat.consts import POS_STANDING, SIZE_UNDEFINED, AdminFlag, AffFlag, BodyPart, MobFlag
+from dbat.entities.character.affects import Affects, AffectsTemplate
+from dbat.entities.character.appearance import Appearance, AppearanceTemplate
+from dbat.entities.character.body import Body
+from dbat.entities.character.carrying import Carrying
+from dbat.entities.character.combat import Combat, CombatTemplate
+from dbat.entities.character.following import Following
+from dbat.entities.character.forms import Forms
+from dbat.entities.character.lifecycle import Lifecycle
+from dbat.entities.character.places import Places
+from dbat.entities.character.senses import Senses
+from dbat.entities.character.skills import Skills, SkillsTemplate
+from dbat.entities.character.status import Status, StatusTemplate
+from dbat.entities.character.vitals import Vitals, VitalsTemplate
 from dbat.entities.components import CarriedInventory, Equipment, Followers, character_leave
 from dbat.entities.entity import Entity
 from dbat.races import Race
@@ -34,7 +47,9 @@ __all__ = ["Character", "MobPrototype", "MobTemplate"]
 
 
 @dataclass(slots=True, eq=False)
-class MobTemplate(Entity):
+class MobTemplate(
+    Entity, AffectsTemplate, AppearanceTemplate, CombatTemplate, SkillsTemplate, StatusTemplate, VitalsTemplate
+):
     """What a mob prototype and the mobs made from it share; a player has these fields too (dbat/characters.hpp)."""
 
     nr: mob_vnum | None = mob_vnum(0)
@@ -101,7 +116,22 @@ class MobPrototype(MobTemplate):
 
 
 @dataclass(slots=True, eq=False)
-class Character(MobTemplate):
+class Character(
+    MobTemplate,
+    Affects,
+    Appearance,
+    Body,
+    Carrying,
+    Combat,
+    Following,
+    Forms,
+    Lifecycle,
+    Places,
+    Senses,
+    Skills,
+    Status,
+    Vitals,
+):
     """A player or a mob in the game (dbat/characters.hpp)."""
 
     id: int = 0

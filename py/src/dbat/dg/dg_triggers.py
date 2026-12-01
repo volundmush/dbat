@@ -32,14 +32,6 @@ from dbat.dg.dg_variables import add_var
 from dbat.dg.run import run_result, script_driver, trigger_ready
 from dbat.entities import Character, Object, Room
 from dbat.entities.accessors import char_by_id, obj_by_id
-from dbat.entities.character_utils import (
-    char_can_see,
-    char_is_awake,
-    char_is_dead,
-    char_is_npc,
-    getCurPL,
-    getEffMaxPL,
-)
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_of
 from dbat.registry import id_list
@@ -191,7 +183,7 @@ def valid_dg_target(g: GameWorld, ch: Character, gods: dg_gods) -> bool:
     nohassle on."""
     if ch.in_room is None:
         return False  # on the way out of the game, such as someone who has just quit
-    if char_is_npc(ch):
+    if ch.is_npc():
         return True  # all npcs are allowed as targets
     if ch.admlevel < ADMLVL_IMMORT:
         return True  # as well as all mortals
@@ -319,7 +311,7 @@ def _speech_matches(t: Trigger, said: str) -> bool:
 
 def _inattentive(g: GameWorld, ch: Character, actor: Character) -> bool:
     """A mob too charmed, asleep or busy to notice actor, or actor itself."""
-    return not char_is_awake(ch) or ch.fighting is not None or ch is actor or has_flag(ch, AffFlag.CHARM)
+    return not ch.is_awake() or ch.fighting is not None or ch is actor or has_flag(ch, AffFlag.CHARM)
 
 
 def _each(g: GameWorld, room: Room | None) -> list[int]:
@@ -384,7 +376,7 @@ def greet_memory_mtrigger(g: GameWorld, actor: Character) -> None:
                 g,
                 ch,
                 _bits(MobTrig.MEMORY),
-                lambda t, mob=mob: char_can_see(g, mob, actor) and _ready(g, t) and _chance(g, t),
+                lambda t, mob=mob: mob.can_see(actor) and _ready(g, t) and _chance(g, t),
                 lambda t: add_char_uid_var(t, "actor", actor, 0),
                 _stop_at_first,
             )
@@ -410,12 +402,12 @@ def greet_mtrigger(g: GameWorld, actor: Character, dir_: int) -> bool:
         ch = _person(g, id_)
         if ch is None or not _has_type(ch, greet | greet_all) or _inattentive(g, ch, actor):
             continue
-        if not _has_type(ch, greet_all) and char_is_npc(actor):
+        if not _has_type(ch, greet_all) and actor.is_npc():
             continue
 
         def test(t: Trigger, ch: Character = ch) -> bool:
             return (
-                (((t.trigger_type & greet) and char_can_see(g, ch, actor)) or bool(t.trigger_type & greet_all))
+                (((t.trigger_type & greet) and ch.can_see(actor)) or bool(t.trigger_type & greet_all))
                 and _ready(g, t)
                 and _chance(g, t)
             )
@@ -514,7 +506,7 @@ def command_mtrigger(g: GameWorld, actor: Character, cmd: str, argument: str) ->
 def speech_mtrigger(g: GameWorld, actor: Character, str_: str) -> None:
     for id_ in _each(g, room_of(g, actor.in_room)):
         ch = _person(g, id_)
-        if ch is None or not char_is_awake(ch) or has_flag(ch, AffFlag.CHARM) or actor is ch:
+        if ch is None or not ch.is_awake() or has_flag(ch, AffFlag.CHARM) or actor is ch:
             continue
 
         def vars_(t: Trigger) -> None:
@@ -592,7 +584,11 @@ def hitprcnt_mtrigger(g: GameWorld, ch: Character) -> None:
         return
 
     def test(t: Trigger) -> bool:
-        return _ready(g, t) and getEffMaxPL(g, ch) != 0 and getCurPL(g, ch) <= getEffMaxPL(g, ch) // 100 * t.narg
+        return (
+            _ready(g, t)
+            and ch.effective_maximum_power_level() != 0
+            and ch.current_power_level() <= ch.effective_maximum_power_level() // 100 * t.narg
+        )
 
     def vars_(t: Trigger) -> None:
         fighting = ch.fighting
@@ -615,7 +611,7 @@ def receive_mtrigger(g: GameWorld, ch: Character, actor: Character, obj: Object)
     if r is None:
         return True
     # by id, because plenty of scripts purge what they're given
-    if char_is_dead(actor) or char_is_dead(ch):
+    if actor.is_dead() or ch.is_dead():
         return False
     found = find_obj(g, id_)
     if found is None or found.carried_by is not actor:
@@ -690,7 +686,7 @@ def door_mtrigger(g: GameWorld, actor: Character, subcmd: int, dir_: int) -> boo
             g,
             ch,
             _bits(MobTrig.DOOR),
-            lambda t, mob=mob: char_can_see(g, mob, actor) and _ready(g, t) and _chance(g, t),
+            lambda t, mob=mob: mob.can_see(actor) and _ready(g, t) and _chance(g, t),
             vars_,
             _stop_at_first,
         )
@@ -738,7 +734,7 @@ def get_otrigger(g: GameWorld, obj: Object, actor: Character) -> bool:
     if r is None:
         return True
     # no get if the actor was killed (the mud would choke on obj_to_char) or the object purged
-    if char_is_dead(actor) or r.owner_gone:
+    if actor.is_dead() or r.owner_gone:
         return False
     return r.value != 0
 
@@ -774,7 +770,7 @@ def _cmd_otrig_list(g: GameWorld, list_: id_list, actor: Character, cmd: str, ar
         forged = ExtraFlag.FORGED in o.extra_flags
         if _cmd_otrig(g, o, actor, cmd, argument, type_) and not forged:
             return True
-        if char_is_dead(actor):
+        if actor.is_dead():
             return True
     return False
 
@@ -787,7 +783,7 @@ def command_otrigger(g: GameWorld, actor: Character, cmd: str, argument: str) ->
         obj = actor.worn[i]
         if obj is not None:
             forged = ExtraFlag.FORGED in obj.extra_flags
-            if (_cmd_otrig(g, obj, actor, cmd, argument, OcmdWhere.EQUIP) and not forged) or char_is_dead(actor):
+            if (_cmd_otrig(g, obj, actor, cmd, argument, OcmdWhere.EQUIP) and not forged) or actor.is_dead():
                 return True
     if _cmd_otrig_list(g, actor.carrying, actor, cmd, argument, OcmdWhere.INVEN):
         return True
@@ -886,7 +882,7 @@ def cast_otrigger(g: GameWorld, actor: Character, obj: Object | None, spellnum: 
     if r is None:
         return True
     # the spell has nothing left to work on, or nobody left to cast it
-    if r.owner_gone or char_is_dead(actor):
+    if r.owner_gone or actor.is_dead():
         return False
     return r.value != 0
 

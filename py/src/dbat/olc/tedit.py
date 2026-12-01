@@ -33,11 +33,9 @@ from dbat.consts import (
 )
 from dbat.db.etc.time_file import save_mud_time
 from dbat.entities import Character
-from dbat.entities.character_utils import char_get_name, send_to_char
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
-from dbat.entities.iterate import each_desc
 from dbat.io.writer import append_file, text_writer
 from dbat.net.messages import act, act_target
 from dbat.net.output import write_to_output
@@ -64,7 +62,7 @@ def news_string_cleanup(g: GameWorld, d: descriptor_data, terminator: int) -> No
             tmstr = asctime_text(game_now(g))
             draft = d.draft.replace("\r", "")
             entry = str_format("#{:d} {}\n@cUpdated By@D: @C{:<13} @cDate@D: @Y{}@n\n{}\n", g.TOP_OF_NEWS, d.newsbuf,
-                               char_get_name(ch), tmstr, draft)  # fmt: skip
+                               ch.display_name(), tmstr, draft)  # fmt: skip
             if not append_file(storage, entry):
                 mudlog(g, LOG_CMP, ADMLVL_IMPL, True, "SYSERR: Can't write file '{}'.", storage)
                 write_to_output(g, d, "The news file couldn't be opened; your entry was not saved.\r\n")
@@ -72,15 +70,14 @@ def news_string_cleanup(g: GameWorld, d: descriptor_data, terminator: int) -> No
                 d.newsbuf = ""
                 g.NEWSUPDATE = game_now(g)
                 save_mud_time(g, g.time_info)
-                for i in each_desc(g):
+                for i in g.each_connection():
                     if not desc_is_playing(i):
                         continue
                     ich = nn(i.character)
                     if has_flag(ich, PlayerFlag.WRITING):
                         continue
                     if ich.lastpl < g.NEWSUPDATE:
-                        send_to_char(g, ich, "\r\n@GA news entry has been made by {}, type 'news {:d}' to see it.@n\r\n",
-                                     char_get_name(ch), g.TOP_OF_NEWS)  # fmt: skip
+                        ich.send("\r\n@GA news entry has been made by {}, type 'news {:d}' to see it.@n\r\n", ch.display_name(), g.TOP_OF_NEWS)  # fmt: skip
                 acmd("do_reboot")(g, ch, "news", 0, 0)
     elif terminator == STRINGADD_ABORT:
         write_to_output(g, d, "Edit aborted.\r\n")
@@ -103,7 +100,7 @@ class text_file_editor(olc_session):
         pass  # the text editor has every line
 
     def log_leaving(self, g: GameWorld, d: descriptor_data) -> None:
-        mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "OLC: {} stops editing text files.", char_get_name(nn(d.character)))
+        mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "OLC: {} stops editing text files.", nn(d.character).display_name())
 
     def save(self, g: GameWorld, d: descriptor_data, slot: text_slot) -> bool:
         """Writes the text to the file (the news with a heading); False, and the builder told, if it couldn't"""
@@ -117,18 +114,18 @@ class text_file_editor(olc_session):
             if news:
                 stamp = time.asctime(time.localtime(game_now(g)))
                 fl.print("\n-----------------------------------------------\n@Y{} @cUpdated By@D: @C{}@n\r\n-----------------------------------------------\n{}\n",
-                         stamp, char_get_name(ch), text)  # fmt: skip
+                         stamp, ch.display_name(), text)  # fmt: skip
             else:
                 fl.write(until_nul(text))
         if not fl.commit():
             write_to_output(g, d, "Could not write the file; nothing was changed.\r\n")
             return False
-        mudlog(g, LOG_CMP, ADMLVL_GOD, True, "OLC: {} saves '{}'.", char_get_name(ch), self.file)
+        mudlog(g, LOG_CMP, ADMLVL_GOD, True, "OLC: {} saves '{}'.", ch.display_name(), self.file)
         write_to_output(g, d, "Saved.\r\n")
         if news:
             g.NEWSUPDATE = game_now(g)
             save_mud_time(g, g.time_info)
-            for i in each_desc(g):
+            for i in g.each_connection():
                 ich = i.character
                 if (
                     desc_is_playing(i)
@@ -136,7 +133,7 @@ class text_file_editor(olc_session):
                     and not has_flag(ich, PlayerFlag.WRITING)
                     and ich.lastpl < g.NEWSUPDATE
                 ):
-                    send_to_char(g, ich, "\r\n@GThe NEWS file has been updated, type 'news' to see it.@n\r\n")
+                    ich.send("\r\n@GThe NEWS file has been updated, type 'news' to see it.@n\r\n")
             acmd("do_reboot")(g, ch, "all", 0, 0)
         return True
 
@@ -169,11 +166,11 @@ def start_text_file_editor(g: GameWorld, ch: Character, which: str) -> None:
     d = nn(ch.desc)
     attr, size, filename = TEDIT_FILES[which]
     send_editor_help(g, d)
-    send_to_char(g, ch, "Edit file below:\r\n\r\n")
+    ch.send("Edit file below:\r\n\r\n")
     open_session(g, d, text_file_editor(filename), "do_tedit")
     buffer = getattr(g, attr)
     if buffer:
-        send_to_char(g, ch, "{}", until_nul(buffer))
+        ch.send("{}", until_nul(buffer))
     string_write(d, text_slot(g, attr), size, 0)
     act(g, "$n begins editing a text file.", True, ch, None, None, act_target(act_to.room))
     set_flag(ch, PlayerFlag.WRITING, True)

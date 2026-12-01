@@ -25,9 +25,8 @@ __all__ = [
 
 
 def _clrlevel(g: GameWorld, ch: Character) -> int:
-    from dbat.entities.character_utils import char_is_npc
 
-    return (1 if has_flag(ch, PrefFlag.COLOR) else 0) if not char_is_npc(ch) else 0
+    return (1 if has_flag(ch, PrefFlag.COLOR) else 0) if not ch.is_npc() else 0
 
 
 def COLOR_LEV(g: GameWorld, ch: Character) -> int:

@@ -6,7 +6,6 @@ from collections.abc import Callable
 
 from dbat.consts import INTRO_FILE
 from dbat.entities import Character
-from dbat.entities.character_utils import char_get_name, char_get_user, char_is_npc, getEffMaxPL, getMaxKI, getMaxST
 from dbat.io.load_error import load_error
 from dbat.io.paths import player_file
 from dbat.io.reader import fields, text_reader
@@ -63,9 +62,9 @@ def save_toplist(g: GameWorld) -> None:
 # The toplist's sections, five places each, in the order g.topname and g.toppoint hold them: the label, the value, and
 # whether it's listed by the account's name rather than the character's
 _SECTIONS: tuple[tuple[str, Callable[[GameWorld, Character], int], bool], ...] = (
-    ("powerlevel", lambda g, ch: getEffMaxPL(g, ch), False),
-    ("ki", lambda g, ch: getMaxKI(g, ch), False),
-    ("stamina", lambda g, ch: getMaxST(g, ch), False),
+    ("powerlevel", lambda g, ch: ch.effective_maximum_power_level(), False),
+    ("ki", lambda g, ch: ch.maximum_ki(), False),
+    ("stamina", lambda g, ch: ch.maximum_stamina(), False),
     ("zenni", lambda g, ch: ch.bank_gold + ch.gold, False),
     ("RPP", lambda g, ch: ch.trp, True),
 )
@@ -80,7 +79,7 @@ def _set_place(g: GameWorld, x: int, points: int, name: str) -> None:
 def topWrite(g: GameWorld, ch: Character) -> None:
     """Puts ch on the toplist where they now belong, moving those below down a place, and saves it if anything
     changed."""
-    if ch.admlevel > 0 or char_is_npc(ch):
+    if ch.admlevel > 0 or ch.is_npc():
         return
     if not g.TOPLOADED:
         return
@@ -94,7 +93,7 @@ def topWrite(g: GameWorld, ch: Character) -> None:
 
     write_em = False
     for section, (label, value, by_account) in enumerate(_SECTIONS):
-        name = char_get_user(ch) if by_account else char_get_name(ch)
+        name = ch.account_name() if by_account else ch.display_name()
         start = section * 5
         finish = start + 5
         location = -1

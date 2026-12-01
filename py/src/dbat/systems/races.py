@@ -16,14 +16,6 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities import Character, MobTemplate, Object
-from dbat.entities.character_utils import (
-    char_body_flagged,
-    char_body_set,
-    char_ether_stream,
-    char_is_npc,
-    send_to_char,
-    trans_req,
-)
 from dbat.net.messages import act, act_target
 from dbat.races import SOFTCAP_FIXED, Race
 from dbat.structs import GameWorld, transform_bonus
@@ -58,7 +50,7 @@ __all__ = [
 
 def set_height_and_weight_by_race(g: GameWorld, ch: Character) -> None:
     """An NPC's height and weight, rolled for its race and sex."""
-    if not char_is_npc(ch):
+    if not ch.is_npc():
         return
     race = ch.race
     sex = ch.sex
@@ -91,7 +83,7 @@ _TRANS_FLAGS = (
 
 
 def _plr_flagged(ch: Character, flag: PlayerFlag) -> bool:
-    return not char_is_npc(ch) and ch.player_specials is not None and flag in ch.player_specials.player_flags
+    return not ch.is_npc() and ch.player_specials is not None and flag in ch.player_specials.player_flags
 
 
 def race_current_trans_tier(ch: Character) -> int:
@@ -224,7 +216,7 @@ def race_current_form(g: GameWorld, ch: Character) -> transform_bonus:
             bon_mult = 8.0
         else:  # 0, the death phase, or any other
             return base_form
-        if char_ether_stream(g, ch):
+        if ch.in_ether_stream():
             bon_mult += 0.5
         hoshi_form.bonus = int((ch.basepl * 0.1) * bon_mult)
         return hoshi_form
@@ -264,9 +256,9 @@ def invalid_race(ch: Character, obj: Object) -> bool:
 def racial_body_parts(ch: Character) -> None:
     for i in range(1, NUM_WEARS):
         if ch.race.body_parts[i]:
-            char_body_set(ch, i, True)
-        elif char_body_flagged(ch, i):
-            char_body_set(ch, i, False)
+            ch.set_body_part(i, True)
+        elif ch.has_body_part(i):
+            ch.set_body_part(i, False)
 
 
 _SOFT_CAP_FIXED = (500, 1500, 5000, 15000, 20000, 80000, 200000, 250000, 800000, 1500000)
@@ -289,17 +281,16 @@ def calc_soft_cap(ch: Character) -> int:
 
 def bring_to_cap(ch: Character) -> None:
     """(commands/other/training.cpp)"""
-    from dbat.entities.character_utils import gainBaseKI, gainBasePL, gainBaseST
 
     p_trans = ch.race.can_transform and not ch.race.can_revert
     cap = calc_soft_cap(ch)
     if ch.race.soft_cap_type(ch) == SOFTCAP_FIXED:
         if ch.basepl < cap:
-            gainBasePL(ch, cap - ch.basepl - 1, p_trans)
+            ch.gain_base_power_level(cap - ch.basepl - 1, p_trans)
         if ch.baseki < cap:
-            gainBaseKI(ch, cap - ch.baseki - 1, p_trans)
+            ch.gain_base_ki(cap - ch.baseki - 1, p_trans)
         if ch.basest < cap:
-            gainBaseST(ch, cap - ch.basest - 1, p_trans)
+            ch.gain_base_stamina(cap - ch.basest - 1, p_trans)
 
 
 def wield_type(chsize: int, weap: Object) -> int:
@@ -323,10 +314,10 @@ def race_check_can_transform(g: GameWorld, ch: Character) -> bool:
     """Whether ch can transform just now (not as an oozaru, nor in kaioken), telling them why not."""
     # No point checking for Saiyan/Halfbreed because it's just as expensive to check for the Oozaru flag.
     if _plr_flagged(ch, PlayerFlag.OOZARU):
-        send_to_char(g, ch, "You are the great Oozaru right now and can't transform!\r\n")
+        ch.send("You are the great Oozaru right now and can't transform!\r\n")
         return False
     if ch.kaioken > 0:
-        send_to_char(g, ch, "You are in kaioken right now and can't transform!\r\n")
+        ch.send("You are in kaioken right now and can't transform!\r\n")
         return False
     return True
 
@@ -351,72 +342,71 @@ def race_check_trans_unlock(g: GameWorld, ch: Character, tier: int) -> bool:
     """Whether ch has (or now pays for) the form of tier, telling them what it costs or lacks."""
     problem = ch.race.unlock_problem(ch, tier)  # a requirement that isn't paid
     if problem:
-        send_to_char(g, ch, problem)
+        ch.send(problem)
         return False
 
     rpp_cost = ch.race.unlock_rpp_cost(ch, tier)
     if rpp_cost and not ch.transcost[(tier - 1)]:
         if ch.rp < rpp_cost:
-            send_to_char(g, ch, "You need {:d} RPP in order to unlock this transformation.\r\n", rpp_cost)
+            ch.send("You need {:d} RPP in order to unlock this transformation.\r\n", rpp_cost)
             return False
         ch.rp = ch.rp - rpp_cost
         ch.transcost[(tier - 1)] = 1
-        send_to_char(g, ch, "You pay {:d} RPP to permanently unlock this transformation!\r\n", rpp_cost)
+        ch.send("You pay {:d} RPP to permanently unlock this transformation!\r\n", rpp_cost)
 
     ps_cost = ch.race.unlock_ps_cost(tier)  # Android upgrades cost PS instead of RPP; anything can
     if ps_cost and not ch.transcost[(tier - 1)]:
         if ch.practice_points < ps_cost:
-            send_to_char(
-                g,
-                ch,
-                "You need {:d} practice points in order to obtain a transformation for the first time.\r\n",
-                ps_cost,
+            ch.send(
+                "You need {:d} practice points in order to obtain a transformation for the first time.\r\n", ps_cost
             )
             return False
         ch.practice_points = ch.practice_points - ps_cost
         ch.transcost[(tier - 1)] = 1
-        send_to_char(g, ch, "You pay {:d} PS to permanently unlock this transformation!\r\n", ps_cost)
+        ch.send("You pay {:d} PS to permanently unlock this transformation!\r\n", ps_cost)
 
     return True
 
 
 def _bpl_req(ch: Character, tier: int) -> str:
     """A form's base PL requirement as race_display_forms() shows it: hidden until ch is within three quarters."""
-    return add_commas(trans_req(ch, tier)) if ch.basepl >= trans_req(ch, tier) * 0.75 else "??????????"
+    return (
+        add_commas(ch.transformation_requirement(tier))
+        if ch.basepl >= ch.transformation_requirement(tier) * 0.75
+        else "??????????"
+    )
 
 
 def race_display_forms(g: GameWorld, ch: Character) -> None:
     """'transform' alone: ch's forms with their base PL requirements."""
     menu = ch.race.forms(ch)
     if menu is None:
-        send_to_char(g, ch, "You do not have a transformation.\r\n")
+        ch.send("You do not have a transformation.\r\n")
         return
-    send_to_char(g, ch, menu.header)
-    send_to_char(g, ch, menu.divider)
+    ch.send(menu.header)
+    ch.send(menu.divider)
     for tier, label in enumerate(menu.rows, 1):
-        send_to_char(g, ch, label + "@R-@G {} BPL Req\r\n", _bpl_req(ch, tier))
-    send_to_char(g, ch, menu.divider)
+        ch.send(label + "@R-@G {} BPL Req\r\n", _bpl_req(ch, tier))
+    ch.send(menu.divider)
 
 
 def race_display_trans_req(g: GameWorld, ch: Character) -> None:
     _sw1 = ch.transclass
     if _sw1 == 1:
-        send_to_char(g, ch, "\r\n@RYou have @rterrible@R transformation BPL Requirements.@n\r\n")
+        ch.send("\r\n@RYou have @rterrible@R transformation BPL Requirements.@n\r\n")
     elif _sw1 == 2:
-        send_to_char(g, ch, "\r\n@CYou have @caverage@C transformation BPL Requirements.@n\r\n")
+        ch.send("\r\n@CYou have @caverage@C transformation BPL Requirements.@n\r\n")
     elif _sw1 == 3:
-        send_to_char(g, ch, "\r\n@GYou have @gGREAT@G transformation BPL Requirements.@n\r\n")
+        ch.send("\r\n@GYou have @gGREAT@G transformation BPL Requirements.@n\r\n")
 
 
 def race_echo_transform(g: GameWorld, ch: Character, tier: int) -> None:
     """Tells ch and the room about ch transforming to tier."""
     echo = ch.race.transform_echo(ch, tier)
     if echo is None:
-        send_to_char(
-            g,
-            ch,
+        ch.send(
             "You strain and scream and... hold on, you don't have a transformation. How did this happen? Go tell an "
-            "admin!\r\n",
+            "admin!\r\n"
         )
         return
     act(g, echo[0], True, ch, None, None, act_target(act_to.actor))

@@ -58,7 +58,7 @@ from dbat.consts import (
 )
 from dbat.db.world.shops import save_shops
 from dbat.entities import Shop, Zone
-from dbat.entities.character_utils import char_get_name, mob_proto_of
+from dbat.entities.character_utils import mob_proto_of
 from dbat.entities.objects import obj_proto_of
 from dbat.entities.room_utils import room_of
 from dbat.io.reader import scan_float
@@ -335,7 +335,7 @@ class shop_editor(olc_session):
                 max(ADMLVL_BUILDER, ch.invis_level),
                 True,
                 "OLC: {} edits shop {:d}",
-                char_get_name(ch),
+                ch.display_name(),
                 self.number,
             )
             if g.config_info.operation.auto_save_olc:
@@ -491,5 +491,5 @@ def start_shop_editor(g: GameWorld, d: descriptor_data, editor: shop_editor, num
         editor.edit_new()
     editor.menu(g, d)
     begin_editing(g, d, CON_SEDIT)
-    mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", char_get_name(ch), nn(editor.zone).number,
+    mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
            raw_or_none(ch.olc_zone))  # fmt: skip

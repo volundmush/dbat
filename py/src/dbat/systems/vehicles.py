@@ -28,21 +28,13 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.character_utils import (
-    char_can_go,
-    char_can_see_in_dark,
-    char_can_see_obj,
-    char_get_carrying,
-    char_get_name,
-    char_has_arms,
-    char_is_npc,
     room_planet_zenith,
-    send_to_char,
 )
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import each_desc, obj_list, room_contents
+from dbat.entities.iterate import obj_list, room_contents
 from dbat.entities.objects import obj_get_vnum
-from dbat.entities.relocate import find_vehicle_by_vnum, invalid_align, obj_get_exit, obj_to_room
+from dbat.entities.relocate import find_vehicle_by_vnum, obj_to_room
 from dbat.entities.room_utils import (
     room_contents_slot,
     room_get_dir_option,
@@ -80,13 +72,13 @@ def find_control(g: GameWorld, ch: Character) -> Object | None:
         for item in ch.inventory:
             if controls is not None:
                 break
-            if char_can_see_obj(g, ch, item) and item.type_flag == ITEM_CONTROL:
+            if ch.can_see_object(item) and item.type_flag == ITEM_CONTROL:
                 controls = item
     if controls is None:
         j = 0
         while j < NUM_WEARS and controls is None:
             eq = ch.worn[j]
-            if eq is not None and char_can_see_obj(g, ch, eq) and eq.type_flag == ITEM_CONTROL:
+            if eq is not None and ch.can_see_object(eq) and eq.type_flag == ITEM_CONTROL:
                 controls = eq
             j += 1
     return controls
@@ -94,20 +86,20 @@ def find_control(g: GameWorld, ch: Character) -> Object | None:
 
 def drive_in_direction(g: GameWorld, ch: Character, vehicle: Object, dir_: int) -> None:
     """The ship flown a room that way, burning fuel, if it can go."""
-    ex = obj_get_exit(g, vehicle, dir_)
+    ex = vehicle.exit(dir_)
     if ex is None or ex.to_room is None:
-        send_to_char(g, ch, "@wApparently {} doesn't exist there.\r\n", dirs[dir_])
+        ch.send("@wApparently {} doesn't exist there.\r\n", dirs[dir_])
     elif ExitFlag.CLOSED in ex.exit_info:
         # But the door is closed
         if ex.keyword:
-            send_to_char(g, ch, "@wThe {} seems to be closed.\r\n", fname(ex.keyword))
+            ch.send("@wThe {} seems to be closed.\r\n", fname(ex.keyword))
         else:
-            send_to_char(g, ch, "@wIt seems to be closed.\r\n")
+            ch.send("@wIt seems to be closed.\r\n")
     elif not has_flag(room_of(g, ex.to_room), RoomFlag.VEHICLE) and not has_flag(
         room_of(g, ex.to_room), RoomFlag.SPACE
     ):
         # But the vehicle can't go that way
-        send_to_char(g, ch, "@wThe ship can't fit there!\r\n")
+        ch.send("@wThe ship can't fit there!\r\n")
     else:
         # But nothing!  Let's go that way!
         send_to_room(
@@ -145,15 +137,13 @@ def drive_in_direction(g: GameWorld, ch: Character, vehicle: Object, dir_: int) 
                 None,
                 act_target(act_to.room),
             )
-        send_to_char(g, ch, "@wThe ship flies onward:\r\n")
+        ch.send("@wThe ship flies onward:\r\n")
         look_at_room(g, is_in, ch, 0)
         if controls is not None:
             fuel = controls.value[(2)]
-            send_to_char(
-                g, ch, "@RFUEL@D: {}{}@n\r\n", "@G" if fuel >= 200 else "@Y" if fuel >= 100 else "@r", add_commas(fuel)
-            )
+            ch.send("@RFUEL@D: {}{}@n\r\n", "@G" if fuel >= 200 else "@Y" if fuel >= 100 else "@r", add_commas(fuel))
         for door in range(NUM_OF_DIRS):
-            if char_can_go(g, ch, door):
+            if ch.can_go(door):
                 send_to_room(
                     g,
                     nn(room_get_dir_option(g, ch.in_room, door)).to_room,
@@ -222,10 +212,10 @@ def _disp_ship_locations(g: GameWorld, ch: Character, vehicle: Object) -> None:
     where = vehicle.in_room
     lines = _SHIP_LOCATIONS.get(where.value) if where is not None else None
     if lines is None:
-        send_to_char(g, ch, "You are not above a planet!\r\n")
+        ch.send("You are not above a planet!\r\n")
         return
     for line in lines:
-        send_to_char(g, ch, line)
+        ch.send(line)
 
 
 # Where a ship lands: by the room it orbits, (the place's name, the room, and the range a random number added to it is
@@ -379,13 +369,13 @@ def _ship_land_location(g: GameWorld, ch: Character, vehicle: Object, arg: str) 
     where = vehicle.in_room
     orbit = _LANDINGS.get(where.value) if where is not None else None
     if orbit is None:
-        send_to_char(g, ch, "You are not above a planet!\r\n")
+        ch.send("You are not above a planet!\r\n")
         return None
     places, unknown, fallback = orbit
     for name, room, spread in places:
         if str_eq_nocase(arg, name):
             return room_vnum(room + rand_number(g, spread[0], spread[1])) if spread is not None else room_vnum(room)
-    send_to_char(g, ch, unknown)
+    ch.send(unknown)
     return room_vnum(fallback)
 
 
@@ -476,20 +466,20 @@ _PADS: dict[int, tuple[tuple[tuple[str, int], ...], bool]] = {
 
 def _drive_into_vehicle(g: GameWorld, ch: Character, vehicle: Object, arg: str) -> None:
     if not arg:
-        send_to_char(g, ch, "@wDrive into what?\r\n")
+        ch.send("@wDrive into what?\r\n")
         return
     vehicle_in_out = get_obj_in_list_vis(g, ch, search_target(arg),
                                          room_contents_slot(g, vehicle.in_room) or id_list())  # fmt: skip
     if vehicle_in_out is None:
-        send_to_char(g, ch, "@wNothing here by that name!\r\n")
+        ch.send("@wNothing here by that name!\r\n")
     elif vehicle_in_out.type_flag != ITEM_VEHICLE:
-        send_to_char(g, ch, "@wThat's not a ship.\r\n")
+        ch.send("@wThat's not a ship.\r\n")
     elif vehicle is vehicle_in_out:
-        send_to_char(g, ch, "@wMy, we are in a clever mood today, aren't we.\r\n")
+        ch.send("@wMy, we are in a clever mood today, aren't we.\r\n")
     else:
         is_going_to = room_vnum(vehicle_in_out.value[(0)])
         if not has_flag(room_of(g, is_going_to), RoomFlag.VEHICLE):
-            send_to_char(g, ch, "@wThat ship can't carry other ships.")
+            ch.send("@wThat ship can't carry other ships.")
         else:
             send_to_room(g, vehicle.in_room, str_format("{} @wenters {}.\n\r", vehicle.short_description,
                                                                  vehicle_in_out.short_description))  # fmt: skip
@@ -498,7 +488,7 @@ def _drive_into_vehicle(g: GameWorld, ch: Character, vehicle: Object, arg: str) 
             is_in = vehicle.in_room
             if ch.desc is not None:
                 act(g, "", True, ch, None, None, act_target(act_to.room))
-            send_to_char(g, ch, "@wThe ship flies onward:\r\n")
+            ch.send("@wThe ship flies onward:\r\n")
             look_at_room(g, vehicle.in_room, ch, 0)
             send_to_room(g, is_in, str_format("{} @wenters.\r\n", vehicle.short_description))
 
@@ -507,11 +497,11 @@ def _drive_outof_vehicle(g: GameWorld, ch: Character, vehicle: Object) -> None:
     """Drive our vehicle out of another vehicle."""
     hatch = _get_obj_in_list_type(g, ITEM_HATCH, room_contents_slot(g, vehicle.in_room) or id_list())
     if hatch is None:
-        send_to_char(g, ch, "@wNowhere to pilot out of.\r\n")
+        ch.send("@wNowhere to pilot out of.\r\n")
         return
     vehicle_in_out = find_vehicle_by_vnum(g, obj_vnum(hatch.value[(0)]))
     if vehicle_in_out is None:
-        send_to_char(g, ch, "@wYou can't pilot out anywhere!\r\n")
+        ch.send("@wYou can't pilot out anywhere!\r\n")
         return
     send_to_room(g, vehicle.in_room, str_format("{} @wexits {}.\r\n", vehicle.short_description,
                                                          vehicle_in_out.short_description))  # fmt: skip
@@ -521,10 +511,10 @@ def _drive_outof_vehicle(g: GameWorld, ch: Character, vehicle: Object) -> None:
     roar = "@wThe @De@Wn@wg@Di@wn@We@Ds@w of the ship @rr@Ro@ra@Rr@w as it moves."
     if ch.desc is not None:
         act(g, roar, True, ch, None, None, act_target(act_to.room))
-    send_to_char(g, ch, "@wThe ship flies onward:\r\n")
+    ch.send("@wThe ship flies onward:\r\n")
     look_at_room(g, vehicle.in_room, ch, 0)
     for door in range(NUM_OF_DIRS):
-        if char_can_go(g, ch, door):
+        if ch.can_go(door):
             send_to_room(g, nn(room_get_dir_option(g, ch.in_room, door)).to_room, roar + "\r\n")
     send_to_room(g, vehicle.in_room, str_format("{} @wflies out of {}.\r\n", vehicle.short_description,
                                                          vehicle_in_out.short_description))  # fmt: skip
@@ -559,41 +549,41 @@ def _warp_to(g: GameWorld, ch: Character, vehicle: Object, to: room_vnum | None)
 def do_warp(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Drive out vehicle in a certain direction."""
     arg, _ = take_arg(argument)
-    if char_is_npc(ch):
+    if ch.is_npc():
         return
-    if not char_has_arms(g, ch):
-        send_to_char(g, ch, "You have no arms!\r\n")
+    if not ch.has_arms():
+        ch.send("You have no arms!\r\n")
         return
     if not has_flag(ch, PlayerFlag.PILOTING):
-        send_to_char(g, ch, "@wYou need to be seated in the pilot's seat.\r\n[Enter: Pilot ready/unready]\r\n")
+        ch.send("@wYou need to be seated in the pilot's seat.\r\n[Enter: Pilot ready/unready]\r\n")
         return
     controls = find_control(g, ch)
     if controls is None:
-        send_to_char(g, ch, "@wYou have nothing to control here!\r\n")
+        ch.send("@wYou have nothing to control here!\r\n")
         return
     vehicle = find_vehicle_by_vnum(g, obj_vnum(controls.value[(0)]))
     if vehicle is None:
-        send_to_char(g, ch, "@wYou can't find anything to pilot.\r\n")
+        ch.send("@wYou can't find anything to pilot.\r\n")
         return
     if not arg:
-        send_to_char(g, ch, _WARP_SYNTAX)
+        ch.send(_WARP_SYNTAX)
         return
     places = ("earth", "vegeta", "namek", "konack", "frigid", "aether", "buoy1", "buoy2", "buoy3")
     if not any(str_eq_nocase(arg, p) for p in places):
-        send_to_char(g, ch, _WARP_SYNTAX)
+        ch.send(_WARP_SYNTAX)
         return
     # quirk: asks of room 1 or room 0, the negation of where the ship is
     if has_flag(room_of(g, room_vnum(1 if vehicle.in_room == room_vnum(0) else 0)), RoomFlag.SPACE):
-        send_to_char(g, ch, "Your ship needs to be in space to utilize its Instant Travel Warp Accelerator.\r\n")
+        ch.send("Your ship needs to be in space to utilize its Instant Travel Warp Accelerator.\r\n")
         return
     if obj_get_vnum(g, vehicle) != obj_vnum(18400):
-        send_to_char(g, ch, "Your ship is not outfitted with an Instant Travel Warp Accelerator.\r\n")
+        ch.send("Your ship is not outfitted with an Instant Travel Warp Accelerator.\r\n")
         return
 
     for typed, to, orbit in _WARPS:
         if str_eq_nocase(arg, typed):
             if vehicle.in_room in (room_vnum(to), room_vnum(orbit)):
-                send_to_char(g, ch, "Your ship is already there!\r\n")
+                ch.send("Your ship is already there!\r\n")
                 return
             _warp_to(g, ch, vehicle, room_vnum(to))
             return
@@ -601,15 +591,15 @@ def do_warp(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
         if str_eq_nocase(arg, typed):
             buoy = _buoy(ch, n)
             if buoy is None or buoy <= room_vnum(0):
-                send_to_char(g, ch, "You have not launched that buoy!\r\n")
+                ch.send("You have not launched that buoy!\r\n")
                 return
             if vehicle.in_room == buoy:
-                send_to_char(g, ch, "Your ship is already there!\r\n")
+                ch.send("Your ship is already there!\r\n")
                 return
             _warp_to(g, ch, vehicle, buoy)
             return
     mud_log("ERROR: Ship Instant Warp Failure! Unknown argument!")
-    send_to_char(g, ch, "ERROR\r\n")
+    ch.send("ERROR\r\n")
 
 
 def _buoy(ch: Character, n: int) -> room_vnum | None:
@@ -678,20 +668,20 @@ def _drive_pilot(g: GameWorld, ch: Character, argument: str, controls: Object, v
     arg2 = skip_spaces(rest)
 
     if controls.value[(2)] <= 0:
-        send_to_char(g, ch, "Your ship doesn't have enough fuel to move.\r\n")
+        ch.send("Your ship doesn't have enough fuel to move.\r\n")
         return
 
     if not arg:
-        send_to_char(g, ch, "@wPilot, yes, but where?\r\n")
+        ch.send("@wPilot, yes, but where?\r\n")
         return
     if is_abbrev(arg, "into") or is_abbrev(arg, "onto"):  # Driving into another vehicle
         _drive_into_vehicle(g, ch, vehicle, arg2)
         return
-    if is_abbrev(arg, "out") and obj_get_exit(g, vehicle, OUTDIR) is None:
+    if is_abbrev(arg, "out") and vehicle.exit(OUTDIR) is None:
         _drive_outof_vehicle(g, ch, vehicle)
         return
     if not has_flag(vehicle, ContainerFlag.CLOSED):
-        send_to_char(g, ch, "@wThe hatch is open, are you insane!?\r\n")
+        ch.send("@wThe hatch is open, are you insane!?\r\n")
         return
 
     for words, dir_ in _DRIVE_DIRS:
@@ -708,15 +698,15 @@ def _drive_pilot(g: GameWorld, ch: Character, argument: str, controls: Object, v
         _launch(g, ch, controls, vehicle)
     elif str_eq_nocase(arg, "mark"):
         if not arg2 or not any(str_eq_nocase(arg2, n) for n in ("1", "2", "3")):
-            send_to_char(g, ch, "@wWhich marker are you wanting to launch? 1, 2, or 3?\r\n")
+            ch.send("@wWhich marker are you wanting to launch? 1, 2, or 3?\r\n")
             return
         if not has_flag(room_of(g, vehicle.in_room), RoomFlag.SPACE):
-            send_to_char(g, ch, "@wYou need to be in space to launch a marker buoy.\r\n")
+            ch.send("@wYou need to be in space to launch a marker buoy.\r\n")
             return
         for n in (1, 2, 3):
             if str_eq_nocase(arg2, str(n)):
                 if _launched(_buoy(ch, n)):
-                    send_to_char(g, ch, "@wYou need to 'deactivate' that marker.\r\n")
+                    ch.send("@wYou need to 'deactivate' that marker.\r\n")
                     return
                 act(g, "@wYou enter a unique code and launch a marker buoy.@n\r\n", False, ch, None, None,
                     act_target(act_to.actor))  # fmt: skip
@@ -724,45 +714,45 @@ def _drive_pilot(g: GameWorld, ch: Character, argument: str, controls: Object, v
                 _set_buoy(ch, n, vehicle.in_room)
     elif str_eq_nocase(arg, "deactivate"):
         if not arg2:
-            send_to_char(g, ch, "@wWhich marker are you wanting to launch? 1, 2, or 3?\r\n")
+            ch.send("@wWhich marker are you wanting to launch? 1, 2, or 3?\r\n")
             return
         if not any(str_eq_nocase(arg2, n) for n in ("1", "2", "3")):
-            send_to_char(g, ch, "@wWhich marker are you wanting to deactivate? 1, 2, or 3?\r\n")
+            ch.send("@wWhich marker are you wanting to deactivate? 1, 2, or 3?\r\n")
             return
         for n in (1, 2, 3):
             if str_eq_nocase(arg2, str(n)):
                 if not _launched(_buoy(ch, n)):
-                    send_to_char(g, ch, "@wYou haven't launched that buoy yet.\r\n")
+                    ch.send("@wYou haven't launched that buoy yet.\r\n")
                     return
                 act(g, str_format("@wYou enter buoy {}'s code and command it to deactivate.@n\r\n", _BUOY_NAMES[n - 1]),
                     False, ch, None, None, act_target(act_to.actor))  # fmt: skip
                 act(g, "@C$n@w manipulates the ship controls.@n\r\n", False, ch, None, None, act_target(act_to.room))
                 _set_buoy(ch, n, room_vnum(0))
     else:
-        send_to_char(g, ch, "@wThats not a valid direction.\r\n")
-        send_to_char(g, ch, "Try one of these.\r\n")
-        send_to_char(g, ch, "[ north/n  | south/s  | east/e  |  west/w  ]\r\n")
-        send_to_char(g, ch, "[ up/u | down/d | northeast/ne/northe | northwest/nw/northw]\r\n")
-        send_to_char(g, ch, "[  southeast/se/southe  |  southwest/sw/southw]\r\n")
-        send_to_char(g, ch, "[  into  |  onto  |  inside  |  outside  ]@n\r\n")
-        send_to_char(g, ch, "[ land | launch ]@n\r\n")
+        ch.send("@wThats not a valid direction.\r\n")
+        ch.send("Try one of these.\r\n")
+        ch.send("[ north/n  | south/s  | east/e  |  west/w  ]\r\n")
+        ch.send("[ up/u | down/d | northeast/ne/northe | northwest/nw/northw]\r\n")
+        ch.send("[  southeast/se/southe  |  southwest/sw/southw]\r\n")
+        ch.send("[  into  |  onto  |  inside  |  outside  ]@n\r\n")
+        ch.send("[ land | launch ]@n\r\n")
 
 
 def _land(g: GameWorld, ch: Character, vehicle: Object, arg2: str) -> None:
     pads_typed = ("1", "2", "3", "4")
     if not arg2:
         if obj_vnum(46000) <= nn(obj_get_vnum(g, vehicle)) <= obj_vnum(46099):
-            send_to_char(g, ch, "@wLand on which pad? 1, 2, 3 or 4?\r\n")
-            send_to_char(g, ch, "@CSpecial Ship Ability@D: @wpilot land (area name)\n@GExample@D: @wpilot land Nexus City\r\n")  # fmt: skip
+            ch.send("@wLand on which pad? 1, 2, 3 or 4?\r\n")
+            ch.send("@CSpecial Ship Ability@D: @wpilot land (area name)\n@GExample@D: @wpilot land Nexus City\r\n")  # fmt: skip
             _disp_ship_locations(g, ch, vehicle)
         else:
-            send_to_char(g, ch, "@wLand on which pad? 1, 2, 3 or 4?\r\n")
+            ch.send("@wLand on which pad? 1, 2, 3 or 4?\r\n")
         return
     land_location: room_vnum | None = room_vnum(50)
     on_pad = any(str_eq_nocase(arg2, p) for p in pads_typed)
     if nn(obj_get_vnum(g, vehicle)) > obj_vnum(46099):
         if not on_pad:
-            send_to_char(g, ch, "@wLand on which pad? 1, 2, 3 or 4?\r\n")
+            ch.send("@wLand on which pad? 1, 2, 3 or 4?\r\n")
             return
     elif not on_pad:
         land_location = _ship_land_location(g, ch, vehicle, arg2)
@@ -791,7 +781,7 @@ def _land(g: GameWorld, ch: Character, vehicle: Object, arg2: str) -> None:
         where = vehicle.in_room
         orbit = _PADS.get(where.value) if where is not None else None
         if orbit is None:
-            send_to_char(g, ch, "@wYou are not where you can land, you need to be in a planet's low orbit.@n\r\n")
+            ch.send("@wYou are not where you can land, you need to be in a planet's low orbit.@n\r\n")
         else:
             pads, aborts = orbit
             pad = next((room for typed, room in pads if str_eq_nocase(arg2, typed)), None)
@@ -828,7 +818,7 @@ def _launch(g: GameWorld, ch: Character, controls: Object, vehicle: Object) -> N
         None,
     )
     if orbit is None:
-        send_to_char(g, ch, "@wYou are not on a planet.@n\r\n")
+        ch.send("@wYou are not on a planet.@n\r\n")
         return
     act(g, "@wYou set the controls to launch.@n", False, ch, None, None, act_target(act_to.actor))
     act(g, "@C$n @wmanipulates the ship controls.@n", False, ch, None, None, act_target(act_to.room))
@@ -849,72 +839,70 @@ def _launch(g: GameWorld, ch: Character, controls: Object, vehicle: Object) -> N
     obj_to_room(g, vehicle, room_vnum(orbit))
     look_at_room(g, vehicle.in_room, ch, 0)
     fuel = controls.value[(2)]
-    send_to_char(
-        g, ch, "@RFUEL@D: {}{}@n\r\n", "@G" if fuel >= 200 else "@Y" if fuel >= 100 else "@r", add_commas(fuel)
-    )
+    ch.send("@RFUEL@D: {}{}@n\r\n", "@G" if fuel >= 200 else "@Y" if fuel >= 100 else "@r", add_commas(fuel))
 
 
 def do_drive(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg3, _ = take_arg(argument)
 
-    if not char_has_arms(g, ch):
-        send_to_char(g, ch, "You have no arms!\r\n")
+    if not ch.has_arms():
+        ch.send("You have no arms!\r\n")
         return
 
-    if str_eq_nocase(arg3, "unready") and not char_is_npc(ch):
+    if str_eq_nocase(arg3, "unready") and not ch.is_npc():
         if not has_flag(ch, PlayerFlag.PILOTING):
-            send_to_char(g, ch, "You are already not flying the ship!\r\n")
+            ch.send("You are already not flying the ship!\r\n")
             return
         act(g, "@w$n stands up and stops piloting the ship.", True, ch, None, None, act_target(act_to.room))
-        send_to_char(g, ch, "@wYou stand up from the pilot's seat.\r\n")
+        ch.send("@wYou stand up from the pilot's seat.\r\n")
         ch.position = POS_STANDING
         set_flag(ch, PlayerFlag.PILOTING, False)
         return
-    if str_eq_nocase(arg3, "ready") and not char_is_npc(ch):
+    if str_eq_nocase(arg3, "ready") and not ch.is_npc():
         if find_control(g, ch) is None:
-            send_to_char(g, ch, "@wYou have nothing to control here!\r\n")
+            ch.send("@wYou have nothing to control here!\r\n")
             return
         if has_flag(ch, PlayerFlag.PILOTING):
-            send_to_char(g, ch, "@wYou are already piloting the ship, try [pilot unready].\r\n")
+            ch.send("@wYou are already piloting the ship, try [pilot unready].\r\n")
             return
-        if char_get_carrying(g, ch) is not None:
-            send_to_char(g, ch, "@wYou are busy carrying someone.\r\n")
+        if ch.carried_character() is not None:
+            ch.send("@wYou are busy carrying someone.\r\n")
             return
         if ch.drag is not None:
-            send_to_char(g, ch, "@wYou are busy dragging someone.\r\n")
+            ch.send("@wYou are busy dragging someone.\r\n")
             return
-        for d in each_desc(g):
+        for d in g.each_connection():
             if not desc_is_playing(d):
                 continue
             other = nn(d.character)
             if other is ch:
                 continue
             if has_flag(other, PlayerFlag.PILOTING) and other.in_room == ch.in_room:
-                send_to_char(g, ch, "@w{} is already piloting the ship!\r\n", char_get_name(other))
+                ch.send("@w{} is already piloting the ship!\r\n", other.display_name())
                 return
         set_flag(ch, PlayerFlag.PILOTING, True)
         act(g, "@w$n sits down and begins piloting the ship.", True, ch, None, None, act_target(act_to.room))
         ch.position = POS_SITTING
-        send_to_char(g, ch, "@wYou take a seat in the pilot's chair.\r\n")
+        ch.send("@wYou take a seat in the pilot's chair.\r\n")
         return
 
     if not has_flag(ch, PlayerFlag.PILOTING):
-        send_to_char(g, ch, "@wYou need to be seated in the pilot's seat.\r\n[Enter: Pilot ready/unready]\r\n")
+        ch.send("@wYou need to be seated in the pilot's seat.\r\n[Enter: Pilot ready/unready]\r\n")
         return
     if ch.position < POS_SLEEPING:
-        send_to_char(g, ch, "@wYou can't see anything but stars!\r\n")
+        ch.send("@wYou can't see anything but stars!\r\n")
         return
     if has_flag(ch, AffFlag.BLIND):
-        send_to_char(g, ch, "@wYou can't see a damned thing, you're blind!\r\n")
+        ch.send("@wYou can't see a damned thing, you're blind!\r\n")
         return
-    if room_is_dark(g, ch.in_room) and not char_can_see_in_dark(g, ch):
-        send_to_char(g, ch, "@wIt is pitch black...\r\n")
+    if room_is_dark(g, ch.in_room) and not ch.can_see_in_dark():
+        ch.send("@wIt is pitch black...\r\n")
         return
     controls = find_control(g, ch)
     if controls is None:
-        send_to_char(g, ch, "@wYou have nothing to control here!\r\n")
+        ch.send("@wYou have nothing to control here!\r\n")
         return
-    if invalid_align(ch, controls) or invalid_class(ch, controls) or invalid_race(ch, controls):
+    if controls.forbids_alignment_of(ch) or invalid_class(ch, controls) or invalid_race(ch, controls):
         act(g, "@wYou are zapped by $p@w and instantly step away from it.", False, ch, controls, None,
             act_target(act_to.actor))  # fmt: skip
         act(g, "@w$n@w is zapped by $p@w and instantly steps away from it.", False, ch, controls, None,
@@ -922,6 +910,6 @@ def do_drive(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         return
     vehicle = find_vehicle_by_vnum(g, obj_vnum(controls.value[(0)]))
     if vehicle is None:
-        send_to_char(g, ch, "@wYou can't find anything to pilot.\r\n")
+        ch.send("@wYou can't find anything to pilot.\r\n")
         return
     _drive_pilot(g, ch, argument, controls, vehicle)

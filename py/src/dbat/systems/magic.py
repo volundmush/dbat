@@ -33,16 +33,9 @@ from dbat.entities.accessors import (
     char_get_conditions,
     char_set_conditions,
 )
-from dbat.entities.affect import affect_from_char, affect_join, affect_remove, affected_by_spell
-from dbat.entities.character_utils import (
-    char_get_level,
-    char_is_npc,
-    restore,
-    send_to_char,
-)
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import each_affected, room_people
-from dbat.entities.objects import add_unique_id, read_object
+from dbat.entities.iterate import room_people
+from dbat.entities.objects import read_object
 from dbat.net.messages import act, act_target
 from dbat.skills import Spell
 from dbat.structs import GameWorld, affected_type, obj_vnum
@@ -72,7 +65,7 @@ MAX_SPELL_AFFECTS = 5  # change if more needed
 
 def affect_update(g: GameWorld) -> None:
     """Called from the heartbeat (causes spells to wear off)."""
-    for i in each_affected(g):
+    for i in g.each_affected():
         affects = list(i.affected)  # only the one at hand is removed, so what follows it stays as listed
         for n, af in enumerate(affects):
             next_ = affects[n + 1] if n + 1 < len(affects) else None
@@ -81,10 +74,10 @@ def affect_update(g: GameWorld) -> None:
             elif af.duration == 0:
                 if af.type is not None and (next_ is None or next_.type != af.type or next_.duration > 0):
                     if isinstance(af.type, Spell) and af.type.wear_off_msg:  # (a skill's says nothing)
-                        send_to_char(g, i, str_format("{}\r\n", af.type.wear_off_msg))
+                        i.send(str_format("{}\r\n", af.type.wear_off_msg))
                     if i.speedboost > 0 and af.type == Spell.HAYASA:
                         i.speedboost = 0
-                affect_remove(g, i, af)
+                i.remove_affect(af)
 
 
 def mag_newsaves(ch: Character, victim: Character, spellnum: Spell, level: int, cast_stat: int) -> bool:
@@ -106,7 +99,7 @@ def _new_affects(spellnum: Spell) -> list[affected_type]:
 def _saved(g: GameWorld, level: int, ch: Character, victim: Character, spellnum: Spell) -> bool:
     if mag_newsaves(ch, victim, spellnum, level, ch.aff_abils.intel):
         if bool(spellnum.save_flags & MagSave.PARTIAL | MagSave.NONE):
-            send_to_char(g, victim, "@g*save*@y You avoid any lasting affects.@n\r\n")
+            victim.send("@g*save*@y You avoid any lasting affects.@n\r\n")
             return True
     return False
 
@@ -116,15 +109,15 @@ def _refused(
 ) -> bool:
     # If this is a mob that has this affect set in its mob file, do not perform the affect. This prevents people from
     # un-sancting mobs by sancting them and waiting for it to fade, for example.
-    if char_is_npc(victim) and not affected_by_spell(victim, spellnum):
+    if victim.is_npc() and not victim.is_affected_by(spellnum):
         for a in af:
             if has_flag(victim, a.bitvector):
-                send_to_char(g, ch, g.config_info.play.NOEFFECT)
+                ch.send(g.config_info.play.NOEFFECT)
                 return True
     # If the victim is already affected by this spell, and the spell does not have an accumulative effect, then fail
     # the spell.
-    if affected_by_spell(victim, spellnum) and not accum:
-        send_to_char(g, ch, g.config_info.play.NOEFFECT)
+    if victim.is_affected_by(spellnum) and not accum:
+        ch.send(g.config_info.play.NOEFFECT)
         return True
     return False
 
@@ -152,7 +145,7 @@ def mag_affects(g: GameWorld, level: int, ch: Character | None, victim: Characte
     elif spellnum == Spell.MAGE_ARMOR:
         af[0].location = APPLY_AC
         af[0].modifier = 40
-        af[0].duration = 1 * char_get_level(ch)
+        af[0].duration = 1 * ch.total_level()
         accum_duration = False
         to_vict = "You feel someone protecting you."
     elif spellnum == Spell.BLESSED:
@@ -166,7 +159,7 @@ def mag_affects(g: GameWorld, level: int, ch: Character | None, victim: Characte
         to_vict = "You feel righteous."
     elif spellnum == Spell.BLINDNESS:
         if has_flag(victim, MobFlag.NOBLIND):
-            send_to_char(g, ch, "You fail.\r\n")
+            ch.send("You fail.\r\n")
             return
         af[0].location = APPLY_ACCURACY
         af[0].modifier = -4
@@ -259,14 +252,14 @@ def mag_affects(g: GameWorld, level: int, ch: Character | None, victim: Characte
         to_vict = "A white aura momentarily surrounds you."
         to_room = "$n is surrounded by a white aura."
     elif spellnum in (Spell.SLEEP, Spell.HAYASA):
-        if not g.config_info.play.pk_allowed and not char_is_npc(ch) and not char_is_npc(victim):
+        if not g.config_info.play.pk_allowed and not ch.is_npc() and not victim.is_npc():
             return
         if has_flag(victim, MobFlag.NOSLEEP):
             return
         af[0].duration = 4 + level // 4
         af[0].bitvector = AffFlag.SLEEP
         if victim.position > POS_SLEEPING:
-            send_to_char(g, victim, "You feel very sleepy...  Zzzz......\r\n")
+            victim.send("You feel very sleepy...  Zzzz......\r\n")
             act(g, "$n goes to sleep.", True, victim, None, None, act_target(act_to.room))
             victim.position = POS_SLEEPING
     elif spellnum == Spell.BULL_STRENGTH:
@@ -287,7 +280,7 @@ def mag_affects(g: GameWorld, level: int, ch: Character | None, victim: Characte
         accum_duration = True
         to_vict = "You feel webbing between your toes."
     elif spellnum == Spell.STONESKIN:
-        af[0].duration = 1 * char_get_level(ch)
+        af[0].duration = 1 * ch.total_level()
         accum_duration = False
         to_vict = "Your skin hardens into stone!"
 
@@ -296,7 +289,7 @@ def mag_affects(g: GameWorld, level: int, ch: Character | None, victim: Characte
 
     for a in af:
         if a.bitvector != AffFlag.DONTUSE or a.location != APPLY_NONE:
-            affect_join(g, victim, a, accum_duration, False, accum_affect, False)
+            victim.join_affect(a, accum_duration, False, accum_affect, False)
 
     if to_vict:
         act(g, to_vict, False, victim, None, ch, act_target(act_to.actor))
@@ -365,9 +358,9 @@ def mag_areas(g: GameWorld, level: int, ch: Character | None, spellnum: Spell) -
             continue
         if has_flag(tch, AdminFlag.NODAMAGE):
             continue
-        if not g.config_info.play.pk_allowed and not char_is_npc(ch) and not char_is_npc(tch):
+        if not g.config_info.play.pk_allowed and not ch.is_npc() and not tch.is_npc():
             continue
-        if not char_is_npc(ch) and char_is_npc(tch) and has_flag(tch, AffFlag.CHARM):
+        if not ch.is_npc() and tch.is_npc() and has_flag(tch, AffFlag.CHARM):
             continue
         # Doesn't matter if they die here so we don't check. -gg 6/24/98
         mag_damage(level, ch, tch, spellnum)
@@ -381,19 +374,19 @@ def mag_points(g: GameWorld, level: int, ch: Character | None, victim: Character
 
     if spellnum == Spell.CURE_LIGHT:
         healing = dice(g, 1, 8) + min(level, 5)
-        send_to_char(g, victim, "You feel better.\r\n")
+        victim.send("You feel better.\r\n")
     elif spellnum == Spell.CURE_CRITIC:
         healing = dice(g, 4, 8) + min(level, 20)
-        send_to_char(g, victim, "You feel a lot better!\r\n")
+        victim.send("You feel a lot better!\r\n")
     elif spellnum == Spell.HEAL:
         healing = 100 + dice(g, 3, 8)
-        send_to_char(g, victim, "A warm feeling floods your body.\r\n")
+        victim.send("A warm feeling floods your body.\r\n")
         if has_flag(nn(ch), AffFlag.CDEATH):
-            send_to_char(g, nn(ch), "Your nerves settle slightly\r\n")
+            nn(ch).send("Your nerves settle slightly\r\n")
     elif spellnum == Spell.SENSU:
         if char_get_conditions(g, victim, HUNGER) > -1:
             char_set_conditions(g, victim, HUNGER, 48)
-        restore(g, victim, True)
+        victim.restore(True)
     # (the C++'s ART_WHOLENESS_OF_BODY branch: 1001, past the table, never reached)
     del healing
     update_pos(g, victim)
@@ -422,12 +415,12 @@ def mag_unaffects(g: GameWorld, level: int, ch: Character | None, victim: Charac
     else:
         return
 
-    if not affected_by_spell(victim, spell):
+    if not victim.is_affected_by(spell):
         if msg_not_affected:
-            send_to_char(g, nn(ch), g.config_info.play.NOEFFECT)
+            nn(ch).send(g.config_info.play.NOEFFECT)
         return
 
-    affect_from_char(g, victim, spell)
+    victim.remove_affects_of(spell)
     act(g, to_vict, False, victim, None, ch, act_target(act_to.actor))
     if to_room:
         act(g, to_room, True, victim, None, ch, act_target(act_to.room))
@@ -464,7 +457,7 @@ def mag_alter_objs(g: GameWorld, level: int, ch: Character | None, obj: Object |
             to_char = "$p steams briefly."
 
     if not to_char:
-        send_to_char(g, nn(ch), g.config_info.play.NOEFFECT)
+        nn(ch).send(g.config_info.play.NOEFFECT)
     else:
         act(g, to_char, True, ch, obj, None, act_target(act_to.actor))
         act(g, to_char, True, ch, obj, None, act_target(act_to.room))
@@ -477,15 +470,15 @@ def mag_creations(g: GameWorld, level: int, ch: Character | None, spellnum: Spel
     if spellnum == Spell.CREATE_FOOD:
         z = obj_vnum(10)
     else:
-        send_to_char(g, ch, "Spell unimplemented, it would seem.\r\n")
+        ch.send("Spell unimplemented, it would seem.\r\n")
         return
 
     tobj = read_object(g, z)
     if tobj is None:
-        send_to_char(g, ch, "I seem to have goofed.\r\n")
+        ch.send("I seem to have goofed.\r\n")
         mud_log(str_format("SYSERR: spell_creations, spell {:d}, obj {:d}: obj not found", spellnum.id, z))
         return
-    add_unique_id(g, tobj)
+    tobj.add_unique_id()
     ch.inventory.add(tobj)
     act(g, "$n creates $p.", False, ch, tobj, None, act_target(act_to.room))
     act(g, "You create $p.", False, ch, tobj, None, act_target(act_to.actor))
@@ -544,7 +537,7 @@ def mag_affectsv(g: GameWorld, level: int, ch: Character | None, victim: Charact
         to_room = "$n appears, ready for action."
     elif spellnum == Spell.FLARE:
         if has_flag(victim, MobFlag.NOBLIND):
-            send_to_char(g, ch, "You fail.\r\n")
+            ch.send("You fail.\r\n")
             return
         af[0].location = APPLY_ACCURACY
         af[0].modifier = -1

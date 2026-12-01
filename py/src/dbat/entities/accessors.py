@@ -43,18 +43,6 @@ def ps_or_log(ch: Character, field: str) -> player_special_data | None:
     return None
 
 
-def getBasePL(ch: MobTemplate) -> int:
-    return ch.basepl
-
-
-def getBaseKI(ch: MobTemplate) -> int:
-    return ch.baseki
-
-
-def getBaseST(ch: MobTemplate) -> int:
-    return ch.basest
-
-
 def char_set_pc_name(ch: MobTemplate, v: str) -> None:
     ch.name = v
 
@@ -379,10 +367,6 @@ def char_set_linker(ch: Character, v: bool) -> None:
     ch.linker = bool(v)
 
 
-def char_get_original(g: GameWorld, ch: Character) -> Character | None:
-    return char_by_id(g, ch.original_uid) if ch.original_uid else None
-
-
 def char_set_clones(ch: Character, v: int) -> None:
     ch.clones = v
 
@@ -640,14 +624,6 @@ def char_set_time_maxage(ch: Character, v: int) -> None:
 
 def char_set_time_played(ch: Character, v: int) -> None:
     ch.time.played = v
-
-
-def obj_get_posted_to(g: GameWorld, obj: Object) -> Object | None:
-    return obj_by_id(g, obj.posted_to_uid) if obj.posted_to_uid else None
-
-
-def obj_set_posted_to(obj: Object, v: Object | None) -> None:
-    obj.posted_to_uid = v.id if v is not None else 0
 
 
 def obj_set_action_description(obj: ObjectTemplate, v: str) -> None:

@@ -26,7 +26,6 @@ from dbat.consts import (
     creation_methods,
 )
 from dbat.entities import Zone
-from dbat.entities.character_utils import char_get_name, send_to_char
 from dbat.entities.room_utils import room_of
 from dbat.io.reader import c_atol, c_atoll, c_strtod, strtof_prefix, text_reader
 from dbat.io.writer import text_writer
@@ -1016,7 +1015,7 @@ class config_editor(olc_session):
             ADMLVL_IMMORT,
             True,
             "OLC: {} stops editing the game configuration",
-            char_get_name(nn(d.character)),
+            nn(d.character).display_name(),
         )
 
     def install(self, g: GameWorld) -> None:
@@ -1163,7 +1162,7 @@ class config_editor(olc_session):
             return
         found.set(self.config, not found.get(self.config))
         if found.note:
-            send_to_char(g, nn(d.character), found.note)
+            nn(d.character).send(found.note)
         self.show_submenu(g, d, self.submenu)
 
     def save_answer(self, g: GameWorld, d: descriptor_data, line: str) -> None:
@@ -1184,7 +1183,7 @@ class config_editor(olc_session):
             max(ADMLVL_BUILDER, ch.invis_level),
             True,
             "OLC: {} modifies the game configuration.",
-            char_get_name(ch),
+            ch.display_name(),
         )
         leave_olc(g, d)
         if g.config_info.operation.auto_save_olc:
@@ -1219,4 +1218,4 @@ def start_config_editor(g: GameWorld, d: descriptor_data) -> None:
     open_session(g, d, editor, "")
     editor.menu(g, d)
     begin_editing(g, d, CON_CEDIT)
-    mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "OLC: {} starts editing the game configuration.", char_get_name(ch))
+    mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "OLC: {} starts editing the game configuration.", ch.display_name())

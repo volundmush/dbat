@@ -9,7 +9,6 @@ from collections.abc import Callable
 from dbat.consts import CON_PLAYING, NUM_OF_DIRS, NUM_WEARS, POS_STANDING
 from dbat.entities import Character, Object
 from dbat.entities.accessors import char_by_id, obj_by_id
-from dbat.entities.character_utils import char_get_carried_by, char_get_carrying, char_get_name, char_is_npc
 from dbat.entities.objects import obj_get_vnum
 from dbat.registry import id_list
 from dbat.structs import GameWorld, descriptor_data
@@ -67,7 +66,7 @@ def _audit_rooms(g: GameWorld, a: _audit) -> None:
             if ch is None:
                 missing = True
             elif ch.in_room != vnum:
-                a.problem("room {:d}: {} is listed here, but says room {:d}", vnum.value, char_get_name(ch),
+                a.problem("room {:d}: {} is listed here, but says room {:d}", vnum.value, ch.display_name(),
                           raw_or_none(ch.in_room))  # fmt: skip
         if missing:
             a.problem("room {:d}: a person here isn't in the game", vnum.value)
@@ -110,18 +109,23 @@ def _pair(g: GameWorld, a: _audit, ch: Character, name: str, uid: int, mine: str
         if partner is None or not a.has_char(partner):
             a.problem("{}: {} someone who isn't in the game", name, mine)
         elif get_theirs(g, partner) is not ch:
-            a.problem("{}: {} {}, whose {} says otherwise", name, mine, char_get_name(partner), theirs)
+            a.problem("{}: {} {}, whose {} says otherwise", name, mine, partner.display_name(), theirs)
 
 
 def _audit_character_links(g: GameWorld, a: _audit, ch: Character) -> None:
-    name = char_get_name(ch)
+    name = ch.display_name()
     ps = ch.player_specials
     for field, mine, theirs, get_mine, get_theirs in _PAIRS:
         _pair(g, a, ch, name, getattr(ch, field), mine, theirs, get_mine, get_theirs)
-    _pair(g, a, ch, name, ps.carrying_uid if ps is not None else 0, "carrying", "carried_by", char_get_carrying,
-          char_get_carried_by)  # fmt: skip
-    _pair(g, a, ch, name, ps.carried_by_uid if ps is not None else 0, "carried_by", "carrying", char_get_carried_by,
-          char_get_carrying)  # fmt: skip
+
+    def carrying(_g: GameWorld, c: Character) -> Character | None:
+        return c.carried_character()
+
+    def carrier(_g: GameWorld, c: Character) -> Character | None:
+        return c.carrier()
+
+    _pair(g, a, ch, name, ps.carrying_uid if ps is not None else 0, "carrying", "carried_by", carrying, carrier)
+    _pair(g, a, ch, name, ps.carried_by_uid if ps is not None else 0, "carried_by", "carrying", carrier, carrying)
 
     # a mind link can be one-way, and a poisoner can poison many
     if ch.mindlink_uid and not a.has_char(ch.mindlink):
@@ -143,7 +147,7 @@ def _audit_character_links(g: GameWorld, a: _audit, ch: Character) -> None:
 
 def _audit_character_values(g: GameWorld, a: _audit, ch: Character) -> None:
 
-    name = char_get_name(ch)
+    name = ch.display_name()
     if ch.position < 0 or ch.position > POS_STANDING:
         a.problem("{}: position {:d} doesn't exist", name, ch.position)
     if ch.gold < 0:
@@ -168,7 +172,7 @@ def _audit_character_values(g: GameWorld, a: _audit, ch: Character) -> None:
 def _audit_character(g: GameWorld, a: _audit, ch: Character) -> None:
     from dbat.entities.room_utils import room_of
 
-    name = char_get_name(ch)
+    name = ch.display_name()
     room = ch.in_room
     if room is not None and not _valid_room(g, room):
         a.problem("{}: in room index {:d}, which doesn't exist", name, raw_or_none(room))
@@ -215,7 +219,7 @@ def _audit_character(g: GameWorld, a: _audit, ch: Character) -> None:
         if f is None:
             a.problem("{}: is followed by someone who isn't in the game", name)
         elif f.master is not ch:
-            a.problem("{}: lists {} as a follower, who says otherwise", name, char_get_name(f))
+            a.problem("{}: lists {} as a follower, who says otherwise", name, f.display_name())
 
 
 def _list_has_object(list_: id_list, obj: Object) -> bool:
@@ -235,13 +239,13 @@ def _audit_object_is_listed(g: GameWorld, a: _audit, obj: Object) -> None:
         if not _list_has_object(r.contents, obj):
             a.problem("object {:d}: says room {:d}, but isn't listed there", vnum, raw_or_none(room))
     if owner is not None and a.has_char(owner) and not _list_has_object(owner.carrying, obj):
-        a.problem("object {:d}: says {} carries it, but isn't in the inventory", vnum, char_get_name(owner))
+        a.problem("object {:d}: says {} carries it, but isn't in the inventory", vnum, owner.display_name())
     if (
         wearer is not None
         and a.has_char(wearer)
         and (obj.worn_on < 0 or obj.worn_on >= NUM_WEARS or wearer.worn[obj.worn_on] is not obj)
     ):
-        a.problem("object {:d}: says {} wears it, but isn't in that slot", vnum, char_get_name(wearer))
+        a.problem("object {:d}: says {} wears it, but isn't in that slot", vnum, wearer.display_name())
     if outer is not None and a.has_obj(outer) and not _list_has_object(outer.contains, obj):
         a.problem("object {:d}: says it's inside object {:d}, but isn't listed there", vnum,
                   raw_or_none(obj_get_vnum(g, outer)))  # fmt: skip
@@ -269,7 +273,7 @@ def _audit_object(g: GameWorld, a: _audit, obj: Object) -> None:
         if sitter is None or not a.has_char(sitter):
             a.problem("object {:d}: sat on by someone who isn't in the game", vnum)
         elif sitter.sits is not obj:
-            a.problem("object {:d}: sat on by {}, who says otherwise", vnum, char_get_name(sitter))
+            a.problem("object {:d}: sat on by {}, who says otherwise", vnum, sitter.display_name())
     if obj.user_uid and not a.has_char(obj.user):
         a.problem("object {:d}: used by someone who isn't in the game", vnum)
     if obj.target_uid and not a.has_char(obj.target):
@@ -326,7 +330,7 @@ def _audit_index_counts(g: GameWorld, a: _audit) -> None:
         a.problem("object: prototype {:d} doesn't exist", vnums[i])
         i += 1
 
-    mobs = sorted(ch.nr.value for _, ch in g.characters.visit() if char_is_npc(ch) and ch.nr is not None)
+    mobs = sorted(ch.nr.value for _, ch in g.characters.visit() if ch.is_npc() and ch.nr is not None)
     i = 0
     for r, mindex in g.mob_prototypes.visit():
         found = 0
@@ -356,7 +360,7 @@ def world_audit(g: GameWorld, report: Callable[[str], None]) -> int:
     for id_, ch in g.characters.visit():
         _audit_character(g, a, ch)
         if ch.id != id_:
-            a.problem("{}: registered as id {:d}, but says id {:d}", char_get_name(ch), id_, ch.id)
+            a.problem("{}: registered as id {:d}, but says id {:d}", ch.display_name(), id_, ch.id)
     for id_, obj in g.objects.visit():
         _audit_object(g, a, obj)
         if obj.id != id_:
@@ -367,9 +371,9 @@ def world_audit(g: GameWorld, report: Callable[[str], None]) -> int:
         if not a.has_char(ch):
             stray = True
         elif ch.id != id_:
-            a.problem("{}: in the combat list as id {:d}, but says id {:d}", char_get_name(ch), id_, ch.id)
+            a.problem("{}: in the combat list as id {:d}, but says id {:d}", ch.display_name(), id_, ch.id)
         elif ch.fighting is None:
-            a.problem("{}: is in the combat list, but isn't fighting", char_get_name(ch))
+            a.problem("{}: is in the combat list, but isn't fighting", ch.display_name())
     if stray:
         a.problem("the combat list holds someone who isn't in the game")
 

@@ -34,12 +34,6 @@ from dbat.consts import (
 from dbat.db.boards import board_discard_message, locate_board, save_board
 from dbat.db.mail import notify_if_playing, store_mail
 from dbat.entities import Character
-from dbat.entities.character_utils import (
-    char_get_name,
-    char_is_npc,
-    char_set_skills_base,
-    send_to_char,
-)
 from dbat.entities.flags import has_flag, set_flag
 from dbat.net.output import write_to_output
 from dbat.olc.improved_edit import improved_editor_execute
@@ -61,25 +55,25 @@ def do_skillset(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
     name, rest = take_arg(argument)
 
     if not name:  # no arguments. print an informative text
-        send_to_char(g, ch, "Syntax: skillset <name> '<skill>' <value>\r\nSkill being one of the following:\r\n")
+        ch.send("Syntax: skillset <name> '<skill>' <value>\r\nSkill being one of the following:\r\n")
         qend = 0
         for i in range(SKILL_TABLE_SIZE):
             if label_of(i) == UNUSED_LABEL:  # This is valid.
                 continue
-            send_to_char(g, ch, "{:>18}", label_of(i))
+            ch.send("{:>18}", label_of(i))
             if qend % 4 == 3:
-                send_to_char(g, ch, "\r\n")
+                ch.send("\r\n")
             qend += 1
         if qend % 4 != 0:
-            send_to_char(g, ch, "\r\n")
+            ch.send("\r\n")
         return
 
     vict = get_char_vis(g, ch, search_target(name), FindFlag.CHAR_WORLD)
     if vict is None:
-        send_to_char(g, ch, g.config_info.play.NOPERSON)
+        ch.send(g.config_info.play.NOPERSON)
         return
-    if char_is_npc(vict):
-        send_to_char(g, ch, "NPCs don't have skills.\r\n")
+    if vict.is_npc():
+        ch.send("NPCs don't have skills.\r\n")
         return
     rest = skip_spaces(rest)
 
@@ -92,37 +86,37 @@ def do_skillset(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
         if g.config_info.play.enable_languages:
             text += "\r\nLanguages:\r\n"
             text += print_skills_by_type(g, vict, SkillKind.SKILL | SkillKind.LANG, "")
-        send_to_char(g, ch, text)
+        ch.send(text)
         return
 
     if rest[0] != "'":
-        send_to_char(g, ch, "Skill must be enclosed in: ''\r\n")
+        ch.send("Skill must be enclosed in: ''\r\n")
         return
     # Locate the closing quote; the magic words between are lowercased
     close = rest.find("'", 1)
     if close == -1:
-        send_to_char(g, ch, "Skill must be enclosed in: ''\r\n")
+        ch.send("Skill must be enclosed in: ''\r\n")
         return
     skillname = rest[1:close].lower()
     skill = Skill.find(skillname)
     if skill is None:
-        send_to_char(g, ch, "Unrecognized skill.\r\n")
+        ch.send("Unrecognized skill.\r\n")
         return
     rest = rest[close + 1 :]  # skip to next parameter
     buf, rest = take_arg(rest)
 
     if not buf:
-        send_to_char(g, ch, "Learned value expected.\r\n")
+        ch.send("Learned value expected.\r\n")
         return
     value = parse_int(buf)
     if value < 0:
-        send_to_char(g, ch, "Minimum value for learned is 0.\r\n")
+        ch.send("Minimum value for learned is 0.\r\n")
         return
 
-    char_set_skills_base(vict, skill, value)
-    mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "skillset: {} changed {}'s '{}' to {:d}.", char_get_name(ch),
-           char_get_name(vict), skill.label, value)  # fmt: skip
-    send_to_char(g, ch, "You change {}'s {} to {:d}.\r\n", char_get_name(vict), skill.label, value)
+    vict.set_skill_base(skill, value)
+    mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "skillset: {} changed {}'s '{}' to {:d}.", ch.display_name(),
+           vict.display_name(), skill.label, value)  # fmt: skip
+    ch.send("You change {}'s {} to {:d}.\r\n", vict.display_name(), skill.label, value)
 
 
 # ---- the text editor ----
@@ -161,7 +155,7 @@ def string_edit_begin(d: descriptor_data, target: text_slot, length: int) -> Non
 
 def string_write(d: descriptor_data, writeto: text_slot, length: int, mailto: int) -> None:
     """Starts writing to writeto: string_edit_begin(), as a player who is writing (mailto is the letter's recipient)."""
-    if d.character is not None and not char_is_npc(d.character):
+    if d.character is not None and not d.character.is_npc():
         set_flag(d.character, PlayerFlag.WRITING, True)
     string_edit_begin(d, writeto, length)
     d.mail_to = mailto
@@ -186,12 +180,12 @@ def string_add(g: GameWorld, d: descriptor_data, typed: str) -> None:
         pass  # nothing to add
     elif not d.edit_text:
         if len(line) + 3 > d.max_str:  # \r\n\0
-            send_to_char(g, nn(d.character), "String too long - Truncated.\r\n")
+            nn(d.character).send("String too long - Truncated.\r\n")
             d.edit_text = line[: d.max_str - 3] + "\r\n"
         else:
             d.edit_text = line
     elif len(line) + len(d.edit_text) + 3 > d.max_str:  # \r\n\0
-        send_to_char(g, nn(d.character), "String too long.  Last line skipped.\r\n")
+        nn(d.character).send("String too long.  Last line skipped.\r\n")
         action = STRINGADD_ACTION  # No appending \r\n\0, but still let them save.
     else:
         d.edit_text += line
@@ -225,7 +219,7 @@ def string_add(g: GameWorld, d: descriptor_data, typed: str) -> None:
         d.edit_text = ""
         d.mail_to = 0
         d.max_str = 0
-        if d.character is not None and not char_is_npc(d.character):
+        if d.character is not None and not d.character.is_npc():
             set_flag(d.character, PlayerFlag.MAILING, False)
             set_flag(d.character, PlayerFlag.WRITING, False)
     elif action != STRINGADD_ACTION and len(d.edit_text) + 3 <= d.max_str:  # 3 = \r\n\0

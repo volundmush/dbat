@@ -94,30 +94,9 @@ from dbat.entities import Character
 from dbat.entities.accessors import (
     char_get_linker,
 )
-from dbat.entities.affect import affect_from_char, affected_by_spell
 from dbat.entities.character_utils import (
-    char_can_see,
-    char_class_abbr,
-    char_get_level,
-    char_get_name,
-    char_get_skill,
-    char_get_title,
-    char_get_user,
-    char_is_npc,
-    char_race_abbr,
-    char_set_skills_base,
-    die_follower,
-    getCurCarriedWeight,
-    getCurKI,
-    getCurPL,
-    getCurST,
-    getEffMaxPL,
-    getMaxKI,
-    send_to_char,
     send_to_imm,
-    stop_follower,
 )
-from dbat.entities.extract import extract_char
 from dbat.entities.flags import has_flag, set_flag, toggle_flag
 from dbat.entities.game_world import game_now
 from dbat.entities.room_utils import room_of
@@ -172,7 +151,7 @@ __all__ = [
 
 @ported("do_spar")
 def do_spar(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    if char_is_npc(ch):
+    if ch.is_npc():
         return
     if has_flag(ch, PlayerFlag.SPAR):
         act(g, "@wYou cease your sparring stance.@n", False, ch, None, None, act_target(act_to.actor))
@@ -213,33 +192,33 @@ def _remember_load_room(g: GameWorld, ch: Character) -> None:
 
 @ported("do_quit")
 def do_quit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    if char_is_npc(ch) or ch.desc is None:
+    if ch.is_npc() or ch.desc is None:
         return
     why = _cannot_quit(g, ch)
     if why:
-        send_to_char(g, ch, why)
+        ch.send(why)
         return
     mind = ch.mindlink
     if mind is not None and not char_get_linker(ch):
-        send_to_char(g, ch, "@RYou feel like the mind that is linked with yours is preventing you from quiting!@n\r\n")
+        ch.send("@RYou feel like the mind that is linked with yours is preventing you from quiting!@n\r\n")
         if mind.in_room is not None:
             look_at_room(g, mind.in_room, ch, 0)
-            send_to_char(g, ch, "You get an impression of where this interference is originating from.\r\n")
+            ch.send("You get an impression of where this interference is originating from.\r\n")
         return
     if ch.in_room == room_vnum(2070):
-        send_to_char(g, ch, "You can't quit here!\r\n")
+        ch.send("You can't quit here!\r\n")
         return
     if dball_count(g, ch):
-        send_to_char(g, ch, "You can not quit while you have dragon balls! Place them somewhere first.")
+        ch.send("You can not quit while you have dragon balls! Place them somewhere first.")
         return
 
     desc = nn(ch.desc)
     if subcmd != SCMD_QUIT:
-        send_to_char(g, ch, "You have to type quit--no less, to quit!\r\n")
+        ch.send("You have to type quit--no less, to quit!\r\n")
     elif ch.position == POS_FIGHTING:
-        send_to_char(g, ch, "No way!  You're fighting for your life!\r\n")
+        ch.send("No way!  You're fighting for your life!\r\n")
     elif ch.position < POS_STUNNED:
-        send_to_char(g, ch, "You die before your time...\r\n")
+        ch.send("You die before your time...\r\n")
         die(g, ch, None)
     else:
         act(g, "$n has left the game.", True, ch, None, None, act_target(act_to.room))
@@ -249,17 +228,17 @@ def do_quit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
             max(ADMLVL_IMMORT, ch.invis_level),
             True,
             "{} has quit the game.",
-            char_get_name(ch),
+            ch.display_name(),
         )
-        send_to_char(g, ch, "Goodbye, friend.. Come back soon!\r\n")
+        ch.send("Goodbye, friend.. Come back soon!\r\n")
         if ch.follower_ids or ch.master is not None:
-            die_follower(g, ch)
+            ch.drop_followers()
         if ch is auction_seller(g):
             stop_auction(g, AUC_QUIT_CANCEL, None)
         # If someone is quitting in their house, let them load back here. (The past was refused above.)
         _remember_load_room(g, ch)
         Crash_rentsave(g, ch, 0)
-        extract_char(g, ch)  # Char is saved before extracting.
+        ch.extract()  # Char is saved before extracting.
     # Remove any snoopers
     if desc.snoop_by is not None:
         write_to_output(g, desc.snoop_by, "Your victim is no longer among us.\r\n")
@@ -269,11 +248,11 @@ def do_quit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
 
 @ported("do_save")
 def do_save(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    if char_is_npc(ch) or ch.desc is None:
+    if ch.is_npc() or ch.desc is None:
         return
     # Only tell the char we're saving if they actually typed "save"
     if cmd:
-        send_to_char(g, ch, "Saving.\r\n")
+        ch.send("Saving.\r\n")
         # This prevents item duplication by two PC's using coordinated saves (or one PC with a house) and system
         # crashes. Note that houses are still automatically saved without this enabled. This code assumes that guest
         # immortals aren't trustworthy.
@@ -293,29 +272,29 @@ def do_save(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
 def do_not_here(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """generic function for commands which are normally overridden by special procedures - i.e., shop commands, mail
     commands, etc."""
-    send_to_char(g, ch, "Sorry, but you cannot do that here!\r\n")
+    ch.send("Sorry, but you cannot do that here!\r\n")
 
 
 @ported("do_practice")
 def do_practice(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
     if arg:
-        send_to_char(g, ch, "You can only practice skills with your trainer.\r\n")
+        ch.send("You can only practice skills with your trainer.\r\n")
     else:
-        send_to_char(g, ch, "Use the skills command unless you are at your trainer.\r\n")
+        ch.send("Use the skills command unless you are at your trainer.\r\n")
 
 
 @ported("do_skills")
 def do_skills(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
-    if not char_is_npc(ch):
+    if not ch.is_npc():
         list_skills(g, ch, arg)
 
 
 def _appear(g: GameWorld, ch: Character) -> None:
     """(fight.cpp) ch visible again."""
-    if affected_by_spell(ch, Spell.INVISIBILITY):
-        affect_from_char(g, ch, Spell.INVISIBILITY)
+    if ch.is_affected_by(Spell.INVISIBILITY):
+        ch.remove_affects_of(Spell.INVISIBILITY)
     if has_flag(ch, AffFlag.INVISIBLE):
         set_flag(ch, AffFlag.INVISIBLE, False)
     if has_flag(ch, AffFlag.HIDE):
@@ -329,30 +308,30 @@ def do_visible(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
         ch.invis_level = 0  # perform_immort_vis()
     elif has_flag(ch, AffFlag.INVISIBLE):
         _appear(g, ch)
-        send_to_char(g, ch, "You break the spell of invisibility.\r\n")
+        ch.send("You break the spell of invisibility.\r\n")
     else:
-        send_to_char(g, ch, "You are already visible.\r\n")
+        ch.send("You are already visible.\r\n")
 
 
 @ported("do_title")
 def do_title(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     text = delete_doubledollar(skip_spaces(argument))
-    if char_is_npc(ch):
-        send_to_char(g, ch, "Your title is fine... go away.\r\n")
+    if ch.is_npc():
+        ch.send("Your title is fine... go away.\r\n")
     elif has_flag(ch, PlayerFlag.NOTITLE):
-        send_to_char(g, ch, "You can't title yourself -- you shouldn't have abused it!\r\n")
+        ch.send("You can't title yourself -- you shouldn't have abused it!\r\n")
     elif "(" in text or ")" in text:
-        send_to_char(g, ch, "Titles can't contain the ( or ) characters.\r\n")
+        ch.send("Titles can't contain the ( or ) characters.\r\n")
     elif len(text) > MAX_TITLE_LENGTH:
-        send_to_char(g, ch, "Sorry, titles can't be longer than {:d} characters.\r\n", MAX_TITLE_LENGTH)
+        ch.send("Sorry, titles can't be longer than {:d} characters.\r\n", MAX_TITLE_LENGTH)
     else:
         set_title(g, ch, until_nul(text))
-        send_to_char(g, ch, "Okay, you're now {} {}.\r\n", char_get_name(ch), char_get_title(ch))
+        ch.send("Okay, you're now {} {}.\r\n", ch.display_name(), ch.display_title())
 
 
 def _perform_group(g: GameWorld, ch: Character, vict: Character) -> bool:
     """vict joins ch's group, if they will."""
-    if has_flag(vict, AffFlag.GROUP) or not char_can_see(g, ch, vict):
+    if has_flag(vict, AffFlag.GROUP) or not ch.can_see(vict):
         return False
     if vict.bonuses[BONUS_LONER] > 0:
         act(g, "$n is the loner type and refuses to be in your group.", True, vict, None, ch, act_target(act_to.vict))
@@ -392,38 +371,38 @@ def _group_line(g: GameWorld, k: Character, role: str, low: bool) -> str:
         "@g{}@D: @w$N @W- @D[@RPL@Y: @{}{} @CKi@Y: @c{} @GST@Y: @c{}@D] [@w{:>2d} {} {}@D]{}",
         role,
         "r" if low else "c",
-        add_commas(getCurPL(g, k)),
-        add_commas(getCurKI(g, k)),
-        add_commas(getCurST(g, k)),
-        char_get_level(k),
-        char_class_abbr(k),
-        char_race_abbr(k),
+        add_commas(k.current_power_level()),
+        add_commas(k.current_ki()),
+        add_commas(k.current_stamina()),
+        k.total_level(),
+        k.sensei_abbreviation(),
+        k.race_abbreviation(),
         "@n" if role == "L" else "",
     )
 
 
 def _print_group(g: GameWorld, ch: Character) -> None:
     if not has_flag(ch, AffFlag.GROUP):
-        send_to_char(g, ch, "But you are not the member of a group!\r\n")
+        ch.send("But you are not the member of a group!\r\n")
         return
-    send_to_char(g, ch, "Your group consists of:\r\n")
+    ch.send("Your group consists of:\r\n")
     k = ch.master or ch
     # quirk: the leader is measured two ways, so between them gets no line, and when both hold, the red one
     buf = ""
     if has_flag(k, AffFlag.GROUP):
-        send_to_char(g, ch, "@D----------------@n\r\n")
-        if getCurPL(g, k) > getEffMaxPL(g, k) // 10:
+        ch.send("@D----------------@n\r\n")
+        if k.current_power_level() > k.effective_maximum_power_level() // 10:
             buf = _group_line(g, k, "L", False)
-        if getCurPL(g, k) <= (getEffMaxPL(g, k) - getCurCarriedWeight(k)) // 10:
+        if k.current_power_level() <= (k.effective_maximum_power_level() - k.carried_weight()) // 10:
             buf = _group_line(g, k, "L", True)
         act(g, buf, False, ch, None, k, act_target(act_to.actor))
     for fol in k.followers:
         if not has_flag(fol, AffFlag.GROUP):
             continue
-        send_to_char(g, ch, "@D----------------@n\r\n")
-        low = getCurPL(g, fol) <= (getEffMaxPL(g, fol) - getCurCarriedWeight(fol)) // 10
+        ch.send("@D----------------@n\r\n")
+        low = fol.current_power_level() <= (fol.effective_maximum_power_level() - fol.carried_weight()) // 10
         act(g, _group_line(g, fol, "F", low), False, ch, None, fol, act_target(act_to.actor))
-    send_to_char(g, ch, "@D----------------@n\r\n")
+    ch.send("@D----------------@n\r\n")
 
 
 @ported("do_group")
@@ -431,7 +410,7 @@ def do_group(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     buf, _ = take_arg(argument)
 
     if ch.bonuses[BONUS_LONER] > 0:
-        send_to_char(g, ch, "You can not group as you prefer to be alone.\r\n")
+        ch.send("You can not group as you prefer to be alone.\r\n")
         return
     if not buf:
         _print_group(g, ch)
@@ -453,11 +432,11 @@ def do_group(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         for foll in ch.followers:
             found += _perform_group(g, ch, foll)
         if not found:
-            send_to_char(g, ch, "Everyone following you is already in your group.\r\n")
+            ch.send("Everyone following you is already in your group.\r\n")
         return
     vict = get_char_vis(g, ch, search_target(buf), FindFlag.CHAR_ROOM)
     if vict is None:
-        send_to_char(g, ch, g.config_info.play.NOPERSON)
+        ch.send(g.config_info.play.NOPERSON)
     elif vict.master is not ch and vict is not ch:
         act(g, "$N must follow you to enter your group.", False, ch, None, vict, act_target(act_to.actor))
     elif has_flag(vict, AffFlag.GROUP):
@@ -465,7 +444,7 @@ def do_group(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         set_flag(vict, AffFlag.GROUP, False)
     else:
         if not has_flag(ch, AffFlag.GROUP):
-            send_to_char(g, ch, "You form a group, with you as leader.\r\n")
+            ch.send("You form a group, with you as leader.\r\n")
             set_flag(ch, AffFlag.GROUP, True)
         _perform_group(g, ch, vict)
 
@@ -476,7 +455,7 @@ def do_ungroup(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
 
     if not buf:
         if ch.master is not None or not has_flag(ch, AffFlag.GROUP):
-            send_to_char(g, ch, "But you lead no group!\r\n")
+            ch.send("But you lead no group!\r\n")
             return
         for fol in ch.followers:
             if not has_flag(fol, AffFlag.GROUP):
@@ -485,41 +464,41 @@ def do_ungroup(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
             act(g, "$N has disbanded the group.", True, fol, None, ch, act_target(act_to.actor))
             fol.combatexpertise = 0
             if not has_flag(fol, AffFlag.CHARM):
-                stop_follower(g, fol)
+                fol.stop_following()
         set_flag(ch, AffFlag.GROUP, False)
         ch.combatexpertise = 0
-        send_to_char(g, ch, "You disband the group.\r\n")
+        ch.send("You disband the group.\r\n")
         return
     tch = find_char(g, ch, search_target(buf), FindFlag.CHAR_ROOM, "There is no such person!\r\n")
     if reject(tch, g, ch):
         return
     if tch.master is not ch:
-        send_to_char(g, ch, "That person is not following you!\r\n")
+        ch.send("That person is not following you!\r\n")
         return
     if not has_flag(tch, AffFlag.GROUP):
-        send_to_char(g, ch, "That person isn't in your group.\r\n")
+        ch.send("That person isn't in your group.\r\n")
         return
     set_flag(tch, AffFlag.GROUP, False)
     tch.combatexpertise = 0
     _kicked_out(g, ch, tch)
     if not has_flag(tch, AffFlag.CHARM):
-        stop_follower(g, tch)
+        tch.stop_following()
 
 
 @ported("do_split")
 def do_split(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    if char_is_npc(ch):
+    if ch.is_npc():
         return
     buf, _ = take_arg(argument)
     if not is_number(buf):
-        send_to_char(g, ch, "How much zenni do you wish to split with your group?\r\n")
+        ch.send("How much zenni do you wish to split with your group?\r\n")
         return
     amount = parse_int(buf)
     if amount <= 0:
-        send_to_char(g, ch, "Sorry, you can't do that.\r\n")
+        ch.send("Sorry, you can't do that.\r\n")
         return
     if amount > ch.gold:
-        send_to_char(g, ch, "You don't seem to have that much gold to split.\r\n")
+        ch.send("You don't seem to have that much gold to split.\r\n")
         return
     ch.gold = ch.gold - amount  # quirk: before knowing there's anyone to share it with, so it's lost if not
 
@@ -527,38 +506,36 @@ def do_split(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     k = ch.master or ch
 
     def shares_here(fol: Character) -> bool:
-        return has_flag(fol, AffFlag.GROUP) and not char_is_npc(fol) and fol is not ch and fol.in_room == ch.in_room
+        return has_flag(fol, AffFlag.GROUP) and not fol.is_npc() and fol is not ch and fol.in_room == ch.in_room
 
     num = (1 if has_flag(k, AffFlag.GROUP) and k.in_room == ch.in_room else 0) + sum(
         1 for fol in k.followers if shares_here(fol)
     )
     if num <= 0 or not has_flag(ch, AffFlag.GROUP):
-        send_to_char(g, ch, "With whom do you wish to share your gold?\r\n")
+        ch.send("With whom do you wish to share your gold?\r\n")
         return
     share, rest = amount // num, amount % num
     ch.gold = ch.gold + share
 
-    msg = str_format("{} splits {:d} zenni; you receive {:d}.\r\n", char_get_name(ch), amount, share)
+    msg = str_format("{} splits {:d} zenni; you receive {:d}.\r\n", ch.display_name(), amount, share)
     if rest:
         msg += str_format(
             "{:d} zenni {} not splitable, so {} keeps the money.\r\n",
             rest,
             "was" if rest == 1 else "were",
-            char_get_name(ch),
+            ch.display_name(),
         )
-    if has_flag(k, AffFlag.GROUP) and k.in_room == ch.in_room and not char_is_npc(k) and k is not ch:
+    if has_flag(k, AffFlag.GROUP) and k.in_room == ch.in_room and not k.is_npc() and k is not ch:
         k.gold = k.gold + share
-        send_to_char(g, k, "{}", msg)
+        k.send("{}", msg)
     for foll in k.followers:
         if not shares_here(foll):
             continue
         foll.gold = foll.gold + share
-        send_to_char(g, foll, "{}", msg)
-    send_to_char(g, ch, "You split {:d} zenni among {:d} members -- {:d} zenni each.\r\n", amount, num, share)
+        foll.send("{}", msg)
+    ch.send("You split {:d} zenni among {:d} members -- {:d} zenni each.\r\n", amount, num, share)
     if rest:
-        send_to_char(
-            g, ch, "{:d} zenni {} not splitable, so you keep the money.\r\n", rest, "was" if rest == 1 else "were"
-        )
+        ch.send("{:d} zenni {} not splitable, so you keep the money.\r\n", rest, "was" if rest == 1 else "were")
         ch.gold = ch.gold + rest
 
 
@@ -579,12 +556,12 @@ _PROMPT_PARTS: tuple[tuple[str, PrefFlag], ...] = (
 
 @ported("do_display")
 def do_display(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    if char_is_npc(ch):
-        send_to_char(g, ch, "Mosters don't need displays.  Go away.\r\n")
+    if ch.is_npc():
+        ch.send("Mosters don't need displays.  Go away.\r\n")
         return
     argument = skip_spaces(argument)
     if not argument:
-        send_to_char(g, ch, "Usage: prompt { P | K | T | S | F | H | G | L | C | M | all/on | none/off }\r\n")
+        ch.send("Usage: prompt { P | K | T | S | F | H | G | L | C | M | all/on | none/off }\r\n")
         return
     all_ = str_eq_nocase(argument, "on") or str_eq_nocase(argument, "all")
     if all_ or str_eq_nocase(argument, "off") or str_eq_nocase(argument, "none"):
@@ -594,12 +571,12 @@ def do_display(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
         for c in argument:
             flag = next((f for letter, f in _PROMPT_PARTS if letter == lower(c)), None)
             if flag is None:
-                send_to_char(g, ch, "Usage: prompt { P | K | T | S | F | H | G | L | all/on | none/off }\r\n")
+                ch.send("Usage: prompt { P | K | T | S | F | H | G | L | all/on | none/off }\r\n")
                 return
             if flag == PrefFlag.FURY and ch.race is not Race.HALFBREED:
-                send_to_char(g, ch, "Only halfbreeds use fury.\r\n")
+                ch.send("Only halfbreeds use fury.\r\n")
             toggle_flag(ch, flag)
-    send_to_char(g, ch, g.config_info.play.OK)
+    ch.send(g.config_info.play.OK)
 
 
 # Where bug, typo and idea (report) are filed
@@ -612,15 +589,15 @@ def do_gen_write(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
     if filename is None:
         return
     tmp = asctime_text(game_now(g))
-    if char_is_npc(ch):
-        send_to_char(g, ch, "Monsters can't have ideas - Go away.\r\n")
+    if ch.is_npc():
+        ch.send("Monsters can't have ideas - Go away.\r\n")
         return
     text = delete_doubledollar(skip_spaces(argument))
     if not text:
-        send_to_char(g, ch, "That must be a mistake...\r\n")
+        ch.send("That must be a mistake...\r\n")
         return
     send_to_imm(
-        g, str_format("[A new {} has been filed by: {}]\r\n", g.complete_cmd_info[cmd].command, char_get_name(ch))
+        g, str_format("[A new {} has been filed by: {}]\r\n", g.complete_cmd_info[cmd].command, ch.display_name())
     )
 
     try:
@@ -629,21 +606,21 @@ def do_gen_write(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
         print(f"SYSERR: Can't stat() file: {e.strerror}", file=sys.stderr)
         return
     if size >= g.config_info.operation.max_filesize:
-        send_to_char(g, ch, "Sorry, the file is full right now.. try again later.\r\n")
+        ch.send("Sorry, the file is full right now.. try again later.\r\n")
         return
     entry = str_format(
         "@D[@WUser: @c{:<10}@D] [@WChar: @C{:<10}@D] [@WRoom: @G{:<4d}@D] [@WDate: @Y{:>6.6}@D]@b \n-----------@w\n{}\n@D-------------------------------@n\n",
-        char_get_user(ch),
-        char_get_name(ch),
+        ch.account_name(),
+        ch.display_name(),
         raw_or_none(ch.in_room),
         tmp[4:],
         text,
     )
     if not append_file(filename, entry):
         print("SYSERR: do_gen_write", file=sys.stderr)
-        send_to_char(g, ch, "Could not open the file.  Sorry.\r\n")
+        ch.send("Could not open the file.  Sorry.\r\n")
         return
-    send_to_char(g, ch, "Okay.  Thanks!\r\n")
+    ch.send("Okay.  Thanks!\r\n")
 
 
 @dataclass(frozen=True, slots=True)
@@ -685,13 +662,13 @@ def _afk_announce(g: GameWorld, ch: Character) -> None:
         return
     act(g, "$n has come back from AFK.", True, ch, None, None, act_target(act_to.room))
     if has_mail(g, ch.idnum):
-        send_to_char(g, ch, "You have mail waiting.\r\n")
+        ch.send("You have mail waiting.\r\n")
 
 
 def _immortals_only(g: GameWorld, ch: Character) -> bool:
     if ch.admlevel >= ADMLVL_IMMORT:
         return False
-    send_to_char(g, ch, "Immortals only, sorry.\r\n")
+    ch.send("Immortals only, sorry.\r\n")
     return True
 
 
@@ -699,10 +676,10 @@ def _buildwalk_log(g: GameWorld, ch: Character) -> None:
     mudlog(
         g,
         LOG_CMP,
-        char_get_level(ch),
+        ch.total_level(),
         True,
         "OLC: {} turned buildwalk {}. Allowed zone {:d}",
-        char_get_name(ch),
+        ch.display_name(),
         "on" if has_flag(ch, PrefFlag.BUILDWALK) else "off",
         raw_or_none(ch.olc_zone),
     )
@@ -712,41 +689,41 @@ def _cannot_hide(g: GameWorld, ch: Character) -> bool:
     ki_user = ch.preference == PREFERENCE_KI
     if (
         (ch.charge > 0 and not ki_user)
-        or (ch.charge > getMaxKI(g, ch) * 0.1 and ki_user)
+        or (ch.charge > ch.maximum_ki() * 0.1 and ki_user)
         or has_flag(ch, PlayerFlag.POWERUP)
         or has_flag(ch, AffFlag.FLYING)
     ):
-        send_to_char(g, ch, "You stand out too much to hide right now!\r\n")
+        ch.send("You stand out too much to hide right now!\r\n")
         return True
     if has_flag(ch, PlayerFlag.HEALT):
-        send_to_char(g, ch, "You are inside a healing tank!\r\n")
+        ch.send("You are inside a healing tank!\r\n")
         return True
-    if char_get_skill(ch, Skill.HIDE):
+    if ch.skill(Skill.HIDE):
         return False
     if slot_count(ch) + 1 > ch.skill_slots:
-        send_to_char(g, ch, "@RYou need more skill slots in order to learn this skill.@n\r\n")
+        ch.send("@RYou need more skill slots in order to learn this skill.@n\r\n")
         return True
-    send_to_char(g, ch, "@GYou learn the very minimal basics to hiding.@n\r\n")
-    char_set_skills_base(ch, Skill.HIDE, rand_number(g, 1, 5))
+    ch.send("@GYou learn the very minimal basics to hiding.@n\r\n")
+    ch.set_skill_base(Skill.HIDE, rand_number(g, 1, 5))
     return False
 
 
 def _compression_disabled(g: GameWorld, ch: Character) -> bool:
     if g.config_info.play.enable_compression:
         return False
-    send_to_char(g, ch, "Sorry, compression is globally disabled.\r\n")
+    ch.send("Sorry, compression is globally disabled.\r\n")
     return True
 
 
 def _test_mode(g: GameWorld, ch: Character) -> bool:
     """Testing mode reports itself, so it never reaches the table's messages."""
     if ch.admlevel < 1:
-        send_to_char(g, ch, "You are not an immortal.\r\n")
+        ch.send("You are not an immortal.\r\n")
         return True
     toggle_flag(ch, PrefFlag.TEST)
-    send_to_char(g, ch, "Okay. Testing is now: {}\r\n", "On" if has_flag(ch, PrefFlag.TEST) else "Off")
+    ch.send("Okay. Testing is now: {}\r\n", "On" if has_flag(ch, PrefFlag.TEST) else "Off")
     if has_flag(ch, PrefFlag.TEST):
-        send_to_char(g, ch, "Make sure to remove nohassle as well.\r\n")
+        ch.send("Make sure to remove nohassle as well.\r\n")
     return True
 
 
@@ -948,7 +925,7 @@ assert all(t.subcmd == i for i, t in enumerate(_GEN_TOGGLES)), "_GEN_TOGGLES is 
 
 @ported("do_gen_tog")
 def do_gen_tog(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    if char_is_npc(ch):
+    if ch.is_npc():
         return
     if subcmd < 0 or subcmd >= len(_GEN_TOGGLES):
         mud_log("SYSERR: Unknown subcmd {:d} in do_gen_toggle.", subcmd)
@@ -959,7 +936,7 @@ def do_gen_tog(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     on = nn(toggle.flip)(g, ch)
     if toggle.after is not None:
         toggle.after(g, ch)
-    send_to_char(g, ch, "{}", toggle.on if on else toggle.off)
+    ch.send("{}", toggle.on if on else toggle.off)
 
 
 # What file can show, to immortals of at least the level
@@ -989,19 +966,19 @@ def do_file(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
     if not argument:
         buf = "USAGE: file <option> <num lines>\r\n\r\nFile options:\r\n"
         for name, level, path in _FILES[1:]:  # quirk: listed by level, not admin level
-            if level <= char_get_level(ch):
+            if level <= ch.total_level():
                 buf += str_format("{:<15}{}\r\n", name, path)
-        send_to_char(g, ch, buf)
+        ch.send(buf)
         return
     field_, rest = take_arg(argument)
     value, rest = take_arg(rest)
 
     f = next((row for row in _FILES if row[0].startswith(field_)), None)
     if f is None:
-        send_to_char(g, ch, "That is not a valid option!\r\n")
+        ch.send("That is not a valid option!\r\n")
         return
     if ch.admlevel < f[1]:
-        send_to_char(g, ch, "You are not godly enough to view that file!\r\n")
+        ch.send("You are not godly enough to view that file!\r\n")
         return
     req_lines = parse_int(value) if value else 15  # default is the last 15 lines
 
@@ -1030,4 +1007,4 @@ def do_file(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
         if cur_line > num_lines - req_lines:
             buf += str_format("{}\r\n", again.line)
         again.next()
-    send_to_char(g, ch, buf)
+    ch.send(buf)

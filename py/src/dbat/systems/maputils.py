@@ -7,7 +7,6 @@ from __future__ import annotations
 
 from dbat.consts import ITEM_VEHICLE, MAP_COLS, MAP_ROWS, RoomFlag
 from dbat.entities import Character
-from dbat.entities.character_utils import send_to_char
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_get_dir_option, room_of
 from dbat.io.files import read_text
@@ -21,7 +20,6 @@ __all__ = ["printmap", "update_space"]
 
 
 def _ping_ship(g: GameWorld, vnum: obj_vnum | None, vnum2: obj_vnum | None) -> None:
-    from dbat.entities.iterate import each_char
     from dbat.net.messages import send_to_room
     from dbat.systems.vehicles import find_control
 
@@ -29,7 +27,7 @@ def _ping_ship(g: GameWorld, vnum: obj_vnum | None, vnum2: obj_vnum | None) -> N
     found = False
     if vnum2 is None:
         return
-    for tch in each_char(g):
+    for tch in g.each_character():
         if not found:
             obj = find_control(g, tch)
             if obj is None:
@@ -136,7 +134,7 @@ def printmap(g: GameWorld, rnum: room_vnum | None, ch: Character, type_: int, vn
     buf = "\n"
     sightradius = 12 if type_ == 0 else 4
     if type_ == 0:
-        send_to_char(g, ch, "@b______________________________________________________________________@n\n")
+        ch.send("@b______________________________________________________________________@n\n")
     for y in range(cy - sightradius, cy + sightradius + 1):
         if type_ == 0:
             buf += _KEY[count] if count < len(_KEY) else "                  @b| "
@@ -174,9 +172,9 @@ def printmap(g: GameWorld, rnum: room_vnum | None, ch: Character, type_: int, vn
                 buf += _getmapchar(g, g.mapnums[y][x], ch, start, vnum)
         buf += "\n"
         lasty = 0
-    send_to_char(g, ch, buf)
+    ch.send(buf)
     if type_ == 0:
-        send_to_char(g, ch, "\n@b______________________________________________________________________@n")
+        ch.send("\n@b______________________________________________________________________@n")
 
 
 def update_space(g: GameWorld) -> None:

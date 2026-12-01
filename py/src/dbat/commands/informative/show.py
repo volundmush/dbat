@@ -89,42 +89,12 @@ from dbat.consts import (
 )
 from dbat.db.boards import board_vnum_of, show_board
 from dbat.entities import Character, Object
-from dbat.entities.affect import affected_by_spell
 from dbat.entities.character_utils import (
-    char_can_see,
-    char_can_see_in_dark,
-    char_can_see_obj,
-    char_get_age_years,
-    char_get_carried_by,
-    char_get_carrying,
-    char_get_level,
-    char_get_mob_vnum,
-    char_get_name,
-    char_get_pc_height,
-    char_get_pc_weight,
-    char_get_skill,
-    char_is_evil,
-    char_is_good,
-    char_is_npc,
-    char_is_transformed,
-    char_mafe,
     clampHealth,
-    get_i_name,
-    getCurPL,
-    getEffMaxPL,
-    improve_skill,
-    introd_calc,
-    is_affected,
-    is_sparring,
-    juggleRaceName,
-    obj_shortdesc_for,
-    send_to_char,
 )
 from dbat.entities.flags import has_flag
 from dbat.entities.iterate import char_list, char_list_from, obj_list, obj_list_from
-from dbat.entities.object_utils import obj_get_sbinfo, obj_is_corpse
 from dbat.entities.objects import obj_get_vnum
-from dbat.entities.relocate import obj_get_posted_to
 from dbat.entities.room_utils import room_is_dark, room_of, room_sect
 from dbat.net.messages import act, act_target
 from dbat.races import Race
@@ -159,57 +129,41 @@ def _see_plant(g: GameWorld, obj: Object, ch: Character) -> None:
     if water >= 0:
         _sw1 = obj.value[VAL_MATURITY]
         if _sw1 == 0:
-            send_to_char(
-                g,
-                ch,
-                "@wA @G{}@y seed@w has been planted here. @D(@C{:d} Water Hours@D)@n\r\n",
-                obj.short_description,
-                water,
+            ch.send(
+                "@wA @G{}@y seed@w has been planted here. @D(@C{:d} Water Hours@D)@n\r\n", obj.short_description, water
             )
         elif _sw1 == 1:
-            send_to_char(
-                g,
-                ch,
+            ch.send(
                 "@wA very young @G{}@w has sprouted from a planter here. @D(@C{:d} Water Hours@D)@n\r\n",
                 obj.short_description,
                 water,
             )
         elif _sw1 == 2:
-            send_to_char(
-                g,
-                ch,
+            ch.send(
                 "@wA half grown @G{}@w is in a planter here. @D(@C{:d} Water Hours@D)@n\r\n",
                 obj.short_description,
                 water,
             )
         elif _sw1 == 3:
-            send_to_char(
-                g,
-                ch,
+            ch.send(
                 "@wA mature @G{}@w is growing in a planter here. @D(@C{:d} Water Hours@D)@n\r\n",
                 obj.short_description,
                 water,
             )
         elif _sw1 == 4:
-            send_to_char(
-                g,
-                ch,
+            ch.send(
                 "@wA mature @G{}@w is flowering in a planter here. @D(@C{:d} Water Hours@D)@n\r\n",
                 obj.short_description,
                 water,
             )
         elif _sw1 == 5:
-            send_to_char(
-                g,
-                ch,
+            ch.send(
                 "@wA mature @G{}@w that is close to harvestable is here. @D(@C{:d} Water Hours@D)@n\r\n",
                 obj.short_description,
                 water,
             )
         elif _sw1 == 6:
-            send_to_char(
-                g,
-                ch,
+            ch.send(
                 "@wA @Rharvestable @G{}@w is in the planter here. @D(@C{:d} Water Hours@D)@n\r\n",
                 obj.short_description,
                 water,
@@ -218,40 +172,33 @@ def _see_plant(g: GameWorld, obj: Object, ch: Character) -> None:
             pass
     else:
         if water > -4:
-            send_to_char(g, ch, "@yA @G{}@y that is looking a bit @rdry@y, is here.@n\r\n", obj.short_description)
+            ch.send("@yA @G{}@y that is looking a bit @rdry@y, is here.@n\r\n", obj.short_description)
         elif water > -10:
-            send_to_char(g, ch, "@yA @G{}@y that is looking extremely @rdry@y, is here.@n\r\n", obj.short_description)
+            ch.send("@yA @G{}@y that is looking extremely @rdry@y, is here.@n\r\n", obj.short_description)
         elif water <= -10:
-            send_to_char(
-                g,
-                ch,
-                "@yA @G{}@y that is completely @rdead@y and @rwithered@y, is here.@n\r\n",
-                obj.short_description,
-            )
+            ch.send("@yA @G{}@y that is completely @rdead@y and @rwithered@y, is here.@n\r\n", obj.short_description)
 
 
 _weapon_disp = ("Sword", "Dagger", "Spear", "Club", "Gun", "Brawling")
 
 
 def display_spells(g: GameWorld, ch: Character, obj: Object) -> None:
-    send_to_char(g, ch, "The spellbook contains the following spells:\r\n")
-    send_to_char(g, ch, "@c---@wSpell Name@c------------------------------------@w# of pages@c-----@n\r\n")
-    sb = obj_get_sbinfo(obj)
+    ch.send("The spellbook contains the following spells:\r\n")
+    ch.send("@c---@wSpell Name@c------------------------------------@w# of pages@c-----@n\r\n")
+    sb = obj.spellbook()
     if not sb:
         return
     for i in range(SPELLBOOK_SIZE):
         if sb[i].spellname != 0:
             if sb[i].spellname > MAX_SPELLS:
                 continue
-            send_to_char(
-                g, ch, "@y{:<20}@n					[@R{:>2d}@n]\r\n", label_of(sb[i].spellname), sb[i].pages
-            )
+            ch.send("@y{:<20}@n					[@R{:>2d}@n]\r\n", label_of(sb[i].spellname), sb[i].pages)
 
 
 def display_scroll(g: GameWorld, ch: Character, obj: Object) -> None:
-    send_to_char(g, ch, "The scroll contains the following spell:\r\n")
-    send_to_char(g, ch, "@c---@wSpell Name@c---------------------------------------------------@n\r\n")
-    send_to_char(g, ch, "@y{:<20}@n\r\n", skill_name(obj.value[VAL_SCROLL_SPELL1]))
+    ch.send("The scroll contains the following spell:\r\n")
+    ch.send("@c---@wSpell Name@c---------------------------------------------------@n\r\n")
+    ch.send("@y{:<20}@n\r\n", skill_name(obj.value[VAL_SCROLL_SPELL1]))
     return
 
 
@@ -260,18 +207,18 @@ def show_obj_to_char(g: GameWorld, obj: Object, ch: Character, mode: int) -> Non
         mud_log("SYSERR: NULL pointer in show_obj_to_char(): obj={} ch={}", as_pointer(obj), as_pointer(ch))
         return
     spotted = False
-    if char_get_skill(ch, Skill.SPOT) > rand_number(g, 20, 110):
+    if ch.skill(Skill.SPOT) > rand_number(g, 20, 110):
         spotted = True
     _sw2 = mode
     if _sw2 == SHOW_OBJ_LONG:
-        if obj.description.startswith(".") and (char_is_npc(ch) or not has_flag(ch, PrefFlag.HOLYLIGHT)):
+        if obj.description.startswith(".") and (ch.is_npc() or not has_flag(ch, PrefFlag.HOLYLIGHT)):
             return
         if obj.type_flag == ITEM_VEHICLE and ch.in_room == room_vnum(obj.value[(0)]):
             return
         if obj.sitting and ch.admlevel < 1:
             return
         if obj.sitting and ch.admlevel >= 1:
-            send_to_char(g, ch, "@D(@YBeing Used@D)@w")
+            ch.send("@D(@YBeing Used@D)@w")
         if obj.type_flag == ITEM_PLANT and (
             has_flag(room_of(g, obj.in_room), RoomFlag.GARDEN1) or has_flag(room_of(g, obj.in_room), RoomFlag.GARDEN2)
         ):
@@ -279,7 +226,7 @@ def show_obj_to_char(g: GameWorld, obj: Object, ch: Character, mode: int) -> Non
             return
         if has_flag(obj, ExtraFlag.BURIED):
             bury = ""
-            if not obj_is_corpse(obj):
+            if not obj.is_corpse():
                 if obj.weight < 10:
                     bury = "small mound of"
                 elif obj.weight < 50:
@@ -291,239 +238,235 @@ def show_obj_to_char(g: GameWorld, obj: Object, ch: Character, mode: int) -> Non
             else:
                 bury = "recent grave covered by"
             if spotted and room_sect(g, obj.in_room) != SECT_DESERT:
-                send_to_char(g, ch, "@yA {} soft dirt is here.@n\r\n", bury)
+                ch.send("@yA {} soft dirt is here.@n\r\n", bury)
                 return
             if spotted and room_sect(g, obj.in_room) == SECT_DESERT:
-                send_to_char(g, ch, "@YA {} soft sand is here.@n\r\n", bury)
+                ch.send("@YA {} soft sand is here.@n\r\n", bury)
                 return
             return
         if obj_get_vnum(g, obj) == obj_vnum(11):
-            send_to_char(g, ch, "@wA gravity generator, set to {}x gravity, is built here", add_commas(obj.weight))
+            ch.send("@wA gravity generator, set to {}x gravity, is built here", add_commas(obj.weight))
         elif obj_get_vnum(g, obj) == obj_vnum(79):
-            send_to_char(
-                g,
-                ch,
+            ch.send(
                 "@wA @cG@Cl@wa@cc@Ci@wa@cl @wW@ca@Cl@wl @D[@C{}@D]@w is blocking access to the @G{}@w direction",
                 add_commas(obj.weight),
                 dirs[obj.cost],
             )
         else:
-            send_to_char(g, ch, "@w")
-            if not char_is_npc(ch) and has_flag(ch, PrefFlag.ROOMFLAGS):
-                if obj_get_posted_to(g, obj) is None:
-                    send_to_char(g, ch, "@D[@G{:d}@D]@w ", raw_or_none(obj_get_vnum(g, obj)))
+            ch.send("@w")
+            if not ch.is_npc() and has_flag(ch, PrefFlag.ROOMFLAGS):
+                if obj.posted_to is None:
+                    ch.send("@D[@G{:d}@D]@w ", raw_or_none(obj_get_vnum(g, obj)))
                     if obj.script and obj.proto_script:
-                        send_to_char(g, ch, "@D[@wT{:d}@D]@w ", obj.proto_script[0])
+                        ch.send("@D[@wT{:d}@D]@w ", obj.proto_script[0])
                 else:
                     if obj.posttype <= 0:
-                        send_to_char(g, ch, "@D[@G{:d}@D]@w ", raw_or_none(obj_get_vnum(g, obj)))
+                        ch.send("@D[@G{:d}@D]@w ", raw_or_none(obj_get_vnum(g, obj)))
                         if obj.script and obj.proto_script:
-                            send_to_char(g, ch, "@D[@wT{:d}@D]@w ", obj.proto_script[0])
+                            ch.send("@D[@wT{:d}@D]@w ", obj.proto_script[0])
             if obj.posttype > 0:
-                if obj_get_posted_to(g, obj):
+                if obj.posted_to:
                     return
-                send_to_char(g, ch, "{}@w, has been posted here.@n", obj.short_description)
+                ch.send("{}@w, has been posted here.@n", obj.short_description)
             else:
                 if not has_flag(obj, ExtraFlag.BURIED):
-                    send_to_char(g, ch, "{}@n", obj.description)
+                    ch.send("{}@n", obj.description)
             if obj.type_flag == ITEM_VEHICLE:
                 if not has_flag(obj, ContainerFlag.CLOSED) and opt_gt(obj_get_vnum(g, obj), obj_vnum(19199)):
-                    send_to_char(g, ch, "\r\n@c...its outer hatch is open@n")
+                    ch.send("\r\n@c...its outer hatch is open@n")
                 elif not has_flag(obj, ContainerFlag.CLOSED) and opt_le(obj_get_vnum(g, obj), obj_vnum(19199)):
-                    send_to_char(g, ch, "\r\n@c...its door is open@n")
-            if obj.type_flag == ITEM_CONTAINER and not obj_is_corpse(obj):
+                    ch.send("\r\n@c...its door is open@n")
+            if obj.type_flag == ITEM_CONTAINER and not obj.is_corpse():
                 if not has_flag(obj, ContainerFlag.CLOSED) and not has_flag(obj, ExtraFlag.SHEATH):
-                    send_to_char(g, ch, ". @D[@G-open-@D]@n")
+                    ch.send(". @D[@G-open-@D]@n")
                 elif not has_flag(obj, ExtraFlag.SHEATH):
-                    send_to_char(g, ch, ". @D[@rclosed@D]@n")
+                    ch.send(". @D[@rclosed@D]@n")
             if obj.type_flag == ITEM_HATCH:
                 if not has_flag(obj, ContainerFlag.CLOSED):
-                    send_to_char(g, ch, ", it is open")
+                    ch.send(", it is open")
                 elif has_flag(obj, ContainerFlag.CLOSED):
-                    send_to_char(g, ch, ", it is closed")
+                    ch.send(", it is closed")
                 if has_flag(obj, ContainerFlag.LOCKED):
-                    send_to_char(g, ch, " and locked@n")
+                    ch.send(" and locked@n")
                 else:
-                    send_to_char(g, ch, "@n")
+                    ch.send("@n")
             if obj.type_flag == ITEM_FOOD:
                 if obj.value[VAL_FOOD_FOODVAL] < obj.foob:
-                    send_to_char(g, ch, ", and it has been ate on@n")
+                    ch.send(", and it has been ate on@n")
     elif _sw2 == SHOW_OBJ_SHORT:
-        if not char_is_npc(ch) and has_flag(ch, PrefFlag.ROOMFLAGS):
-            send_to_char(g, ch, "[{:d}] ", raw_or_none(obj_get_vnum(g, obj)))
+        if not ch.is_npc() and has_flag(ch, PrefFlag.ROOMFLAGS):
+            ch.send("[{:d}] ", raw_or_none(obj_get_vnum(g, obj)))
             if obj.script and obj.proto_script:
-                send_to_char(g, ch, "[T{:d}] ", obj.proto_script[0])
+                ch.send("[T{:d}] ", obj.proto_script[0])
         if has_flag(ch, PrefFlag.IHEALTH):
-            send_to_char(g, ch, "@D<@gH@D: @C{:d}@D>@w {}", obj.value[VAL_ALL_HEALTH], obj.short_description)
+            ch.send("@D<@gH@D: @C{:d}@D>@w {}", obj.value[VAL_ALL_HEALTH], obj.short_description)
         else:
-            send_to_char(g, ch, "{}", obj.short_description)
+            ch.send("{}", obj.short_description)
         if obj.type_flag == ITEM_FOOD:
             if obj.value[VAL_FOOD_FOODVAL] < obj.foob:
-                send_to_char(g, ch, ", and it has been ate on.@n")
+                ch.send(", and it has been ate on.@n")
         if obj_get_vnum(g, obj) == obj_vnum(255):
             _sw3 = obj.value[(0)]
             if _sw3 in (0, 1):
-                send_to_char(g, ch, " @D[@wQuality @RC@D]@n")
+                ch.send(" @D[@wQuality @RC@D]@n")
             elif _sw3 == 2:
-                send_to_char(g, ch, " @D[@wQuality @RC+@D]@n")
+                ch.send(" @D[@wQuality @RC+@D]@n")
             elif _sw3 == 3:
-                send_to_char(g, ch, " @D[@wQuality @yC++@D]@n")
+                ch.send(" @D[@wQuality @yC++@D]@n")
             elif _sw3 == 4:
-                send_to_char(g, ch, " @D[@wQuality @yB@D]@n")
+                ch.send(" @D[@wQuality @yB@D]@n")
             elif _sw3 == 5:
-                send_to_char(g, ch, " @D[@wQuality @CB+@D]@n")
+                ch.send(" @D[@wQuality @CB+@D]@n")
             elif _sw3 == 6:
-                send_to_char(g, ch, " @D[@wQuality @CB++@D]@n")
+                ch.send(" @D[@wQuality @CB++@D]@n")
             elif _sw3 == 7:
-                send_to_char(g, ch, " @D[@wQuality @CA@D]@n")
+                ch.send(" @D[@wQuality @CA@D]@n")
             elif _sw3 == 8:
-                send_to_char(g, ch, " @D[@wQuality @GA+@D]@n")
+                ch.send(" @D[@wQuality @GA+@D]@n")
         if obj_get_vnum(g, obj) == obj_vnum(3424):
-            send_to_char(g, ch, " @D[@bInk Remaining@D: @w{:d}@D]@n", obj.value[(6)])
+            ch.send(" @D[@bInk Remaining@D: @w{:d}@D]@n", obj.value[(6)])
         if obj_get_vnum(g, obj) == obj_vnum(3423):
-            send_to_char(g, ch, " @D[@B{:d}@D/@B24 Inks@D]@n", obj.value[(6)])
+            ch.send(" @D[@B{:d}@D/@B24 Inks@D]@n", obj.value[(6)])
         if has_flag(obj, ExtraFlag.THROW):
-            send_to_char(g, ch, " @D[@RThrow Only@D]@n")
+            ch.send(" @D[@RThrow Only@D]@n")
         if obj.type_flag == ITEM_PLANT and not has_flag(obj, ExtraFlag.MATURE):
             if obj.value[VAL_WATERLEVEL] < -9:
-                send_to_char(g, ch, "@D[@RDead@D]@n")
+                ch.send("@D[@RDead@D]@n")
             else:
                 _sw4 = obj.value[VAL_MATURITY]
                 if _sw4 == 0:
-                    send_to_char(g, ch, " @D[@ySeed@D]@n")
+                    ch.send(" @D[@ySeed@D]@n")
                 elif _sw4 == 1:
-                    send_to_char(g, ch, " @D[@GSprout@D]@n")
+                    ch.send(" @D[@GSprout@D]@n")
                 elif _sw4 == 2:
-                    send_to_char(g, ch, " @D[@GYoung@D]@n")
+                    ch.send(" @D[@GYoung@D]@n")
                 elif _sw4 == 3:
-                    send_to_char(g, ch, " @D[@GMature@D]@n")
+                    ch.send(" @D[@GMature@D]@n")
                 elif _sw4 == 4:
-                    send_to_char(g, ch, " @D[@GBudding@D]@n")
+                    ch.send(" @D[@GBudding@D]@n")
                 elif _sw4 == 5:
-                    send_to_char(g, ch, "@D[@GClose Harvest@D]@n")
+                    ch.send("@D[@GClose Harvest@D]@n")
                 elif _sw4 == 6:
-                    send_to_char(g, ch, "@D[@gHarvest@D]@n")
-        if obj.type_flag == ITEM_CONTAINER and not obj_is_corpse(obj):
+                    ch.send("@D[@gHarvest@D]@n")
+        if obj.type_flag == ITEM_CONTAINER and not obj.is_corpse():
             if not has_flag(obj, ContainerFlag.CLOSED) and not has_flag(obj, ExtraFlag.SHEATH):
-                send_to_char(g, ch, " @D[@G-open-@D]@n")
+                ch.send(" @D[@G-open-@D]@n")
             elif not has_flag(obj, ExtraFlag.SHEATH):
-                send_to_char(g, ch, " @D[@rclosed@D]@n")
+                ch.send(" @D[@rclosed@D]@n")
         if has_flag(obj, ExtraFlag.DUPLICATE):
-            send_to_char(g, ch, " @D[@YDuplicate@D]@n")
+            ch.send(" @D[@YDuplicate@D]@n")
     elif _sw2 == SHOW_OBJ_ACTION:
         _sw5 = obj.type_flag
         if _sw5 == ITEM_NOTE:
             if obj.action_description:
                 notebuf = str_format("There is something written on it:\r\n\r\n{}", obj.action_description)
-                send_to_char(g, ch, notebuf)
+                ch.send(notebuf)
             else:
-                send_to_char(g, ch, "There appears to be nothing written on it.\r\n")
+                ch.send("There appears to be nothing written on it.\r\n")
             return
         elif _sw5 == ITEM_BOARD:
             show_board(g, board_vnum_of(g, obj), ch)
         elif _sw5 == ITEM_CONTROL:
-            send_to_char(
-                g,
-                ch,
+            ch.send(
                 "@RFUEL@D: {}{}@n\r\n",
-                ("@G" if obj.value[(2)] >= 200 else ("@Y" if obj.value[(2)] >= 100 else "@r")),
+                "@G" if obj.value[(2)] >= 200 else ("@Y" if obj.value[(2)] >= 100 else "@r"),
                 add_commas(obj.value[(2)]),
             )
         elif _sw5 == ITEM_DRINKCON:
-            send_to_char(g, ch, "It looks like a drink container.\r\n")
+            ch.send("It looks like a drink container.\r\n")
         elif _sw5 == ITEM_LIGHT:
             if obj.value[VAL_LIGHT_HOURS] == -1:
-                send_to_char(g, ch, "Light Cycles left: Infinite\r\n")
+                ch.send("Light Cycles left: Infinite\r\n")
             else:
-                send_to_char(g, ch, "Light Cycles left: [{:d}]\r\n", obj.value[VAL_LIGHT_HOURS])
+                ch.send("Light Cycles left: [{:d}]\r\n", obj.value[VAL_LIGHT_HOURS])
         elif _sw5 == ITEM_FOOD:
             if obj.foob >= 4:
                 if obj.value[VAL_FOOD_FOODVAL] < obj.foob / 4:
-                    send_to_char(g, ch, "Condition of the food: Almost gone.\r\n")
+                    ch.send("Condition of the food: Almost gone.\r\n")
                 elif obj.value[VAL_FOOD_FOODVAL] < obj.foob / 2:
-                    send_to_char(g, ch, "Condition of the food: Half Eaten.")
+                    ch.send("Condition of the food: Half Eaten.")
                 elif obj.value[VAL_FOOD_FOODVAL] < obj.foob:
-                    send_to_char(g, ch, "Condition of the food: Partially Eaten.")
+                    ch.send("Condition of the food: Partially Eaten.")
                 elif obj.value[VAL_FOOD_FOODVAL] == obj.foob:
-                    send_to_char(g, ch, "Condition of the food: Whole.")
+                    ch.send("Condition of the food: Whole.")
             elif obj.foob > 0:
                 if obj.value[VAL_FOOD_FOODVAL] < obj.foob:
-                    send_to_char(g, ch, "Condition of the food: Almost gone.")
+                    ch.send("Condition of the food: Almost gone.")
                 elif obj.value[VAL_FOOD_FOODVAL] == obj.foob:
-                    send_to_char(g, ch, "Condition of the food: Whole.")
+                    ch.send("Condition of the food: Whole.")
             else:
-                send_to_char(g, ch, "Condition of the food: Insignificant.")
+                ch.send("Condition of the food: Insignificant.")
         elif _sw5 == ITEM_SPELLBOOK:
-            send_to_char(g, ch, "It looks like an arcane tome.\r\n")
+            ch.send("It looks like an arcane tome.\r\n")
             display_spells(g, ch, obj)
         elif _sw5 == ITEM_SCROLL:
-            send_to_char(g, ch, "It looks like an arcane scroll.\r\n")
+            ch.send("It looks like an arcane scroll.\r\n")
             display_scroll(g, ch, obj)
         elif _sw5 == ITEM_VEHICLE:
             if opt_gt(obj_get_vnum(g, obj), obj_vnum(19199)):
-                send_to_char(g, ch, "@YSyntax@D: @CUnlock hatch\r\n")
-                send_to_char(g, ch, "@YSyntax@D: @COpen hatch\r\n")
-                send_to_char(g, ch, "@YSyntax@D: @CClose hatch\r\n")
-                send_to_char(g, ch, "@YSyntax@D: @CEnter hatch\r\n")
+                ch.send("@YSyntax@D: @CUnlock hatch\r\n")
+                ch.send("@YSyntax@D: @COpen hatch\r\n")
+                ch.send("@YSyntax@D: @CClose hatch\r\n")
+                ch.send("@YSyntax@D: @CEnter hatch\r\n")
             else:
-                send_to_char(g, ch, "@YSyntax@D: @CUnlock door\r\n")
-                send_to_char(g, ch, "@YSyntax@D: @COpen door\r\n")
-                send_to_char(g, ch, "@YSyntax@D: @CClose door\r\n")
-                send_to_char(g, ch, "@YSyntax@D: @CEnter door\r\n")
+                ch.send("@YSyntax@D: @CUnlock door\r\n")
+                ch.send("@YSyntax@D: @COpen door\r\n")
+                ch.send("@YSyntax@D: @CClose door\r\n")
+                ch.send("@YSyntax@D: @CEnter door\r\n")
         elif _sw5 == ITEM_HATCH:
             if opt_gt(obj_get_vnum(g, obj), obj_vnum(19199)):
-                send_to_char(g, ch, "@YSyntax@D: @CUnlock hatch\r\n")
-                send_to_char(g, ch, "@YSyntax@D: @COpen hatch\r\n")
-                send_to_char(g, ch, "@YSyntax@D: @CClose hatch\r\n")
-                send_to_char(g, ch, "@YSyntax@D: @CLeave@n\r\n")
+                ch.send("@YSyntax@D: @CUnlock hatch\r\n")
+                ch.send("@YSyntax@D: @COpen hatch\r\n")
+                ch.send("@YSyntax@D: @CClose hatch\r\n")
+                ch.send("@YSyntax@D: @CLeave@n\r\n")
             else:
-                send_to_char(g, ch, "@YSyntax@D: @CUnlock door\r\n")
-                send_to_char(g, ch, "@YSyntax@D: @COpen door\r\n")
-                send_to_char(g, ch, "@YSyntax@D: @CClose door\r\n")
-                send_to_char(g, ch, "@YSyntax@D: @CEnter door\r\n")
+                ch.send("@YSyntax@D: @CUnlock door\r\n")
+                ch.send("@YSyntax@D: @COpen door\r\n")
+                ch.send("@YSyntax@D: @CClose door\r\n")
+                ch.send("@YSyntax@D: @CEnter door\r\n")
         elif _sw5 == ITEM_WINDOW:
             from dbat.commands.informative.look import look_out_window
 
             look_out_window(g, ch, obj.name)
             return
         else:
-            if not obj_is_corpse(obj):
-                send_to_char(g, ch, "You see nothing special..\r\n")
+            if not obj.is_corpse():
+                ch.send("You see nothing special..\r\n")
             else:
                 mention = False
-                send_to_char(g, ch, "This corpse has ")
+                ch.send("This corpse has ")
                 if obj.value[VAL_CORPSE_HEAD] == 0:
-                    send_to_char(g, ch, "no head,")
+                    ch.send("no head,")
                     mention = True
                 if obj.value[VAL_CORPSE_RARM] == 0:
-                    send_to_char(g, ch, "no right arm, ")
+                    ch.send("no right arm, ")
                     mention = True
                 elif obj.value[VAL_CORPSE_RARM] == 2:
-                    send_to_char(g, ch, "a broken right arm, ")
+                    ch.send("a broken right arm, ")
                     mention = True
                 if obj.value[VAL_CORPSE_LARM] == 0:
-                    send_to_char(g, ch, "no left arm, ")
+                    ch.send("no left arm, ")
                     mention = True
                 elif obj.value[VAL_CORPSE_LARM] == 2:
-                    send_to_char(g, ch, "a broken left arm, ")
+                    ch.send("a broken left arm, ")
                     mention = True
                 if obj.value[VAL_CORPSE_RLEG] == 0:
-                    send_to_char(g, ch, "no right leg, ")
+                    ch.send("no right leg, ")
                     mention = True
                 elif obj.value[VAL_CORPSE_RLEG] == 2:
-                    send_to_char(g, ch, "a broken right leg, ")
+                    ch.send("a broken right leg, ")
                     mention = True
                 if obj.value[VAL_CORPSE_LLEG] == 0:
-                    send_to_char(g, ch, "no left leg, ")
+                    ch.send("no left leg, ")
                     mention = True
                 elif obj.value[VAL_CORPSE_LLEG] == 2:
-                    send_to_char(g, ch, "a broken left leg, ")
+                    ch.send("a broken left leg, ")
                     mention = True
                 if not mention:
-                    send_to_char(g, ch, "nothing missing from it but life.")
+                    ch.send("nothing missing from it but life.")
                 else:
-                    send_to_char(g, ch, "and is dead.")
-                send_to_char(g, ch, "\r\n")
+                    ch.send("and is dead.")
+                ch.send("\r\n")
         if obj.type_flag == ITEM_WEAPON:
             num = 0
             if obj.value[VAL_WEAPON_DAMTYPE] == TYPE_PIERCE - TYPE_HIT:
@@ -538,94 +481,86 @@ def show_obj_to_char(g: GameWorld, obj: Object, ch: Character, mode: int) -> Non
                 num = 4
             else:
                 num = 5
-            send_to_char(g, ch, "The weapon type of {}@n is '{}'.\r\n", obj.short_description, _weapon_disp[num])
-            send_to_char(g, ch, "You could wield it {}.\r\n", wield_names[wield_type(get_size(ch), obj)])
+            ch.send("The weapon type of {}@n is '{}'.\r\n", obj.short_description, _weapon_disp[num])
+            ch.send("You could wield it {}.\r\n", wield_names[wield_type(get_size(ch), obj)])
         diag_obj_to_char(g, obj, ch)
-        send_to_char(
-            g,
-            ch,
-            "It appears to be made of {}, and weighs {}",
-            material_names[obj.value[(7)]],
-            add_commas(obj.weight),
-        )
+        ch.send("It appears to be made of {}, and weighs {}", material_names[obj.value[(7)]], add_commas(obj.weight))
     else:
         mud_log("SYSERR: Bad display mode ({:d}) in show_obj_to_char().", mode)
         return
     if show_obj_modifiers(g, obj, ch) or (mode != SHOW_OBJ_ACTION):
-        send_to_char(g, ch, "\r\n")
+        ch.send("\r\n")
 
 
 def show_obj_modifiers(g: GameWorld, obj: Object, ch: Character) -> bool:
     found = False
     if has_flag(obj, ExtraFlag.INVISIBLE):
-        send_to_char(g, ch, " (invisible)")
+        ch.send(" (invisible)")
         found = True
     if has_flag(obj, ExtraFlag.BLESS) and has_flag(ch, AffFlag.DETECT_ALIGN):
-        send_to_char(g, ch, " ..It glows blue!")
+        ch.send(" ..It glows blue!")
         found = True
     if has_flag(obj, ExtraFlag.MAGIC) and has_flag(ch, AffFlag.DETECT_MAGIC):
-        send_to_char(g, ch, " ..It glows yellow!")
+        ch.send(" ..It glows yellow!")
         found = True
     if has_flag(obj, ExtraFlag.GLOW):
-        send_to_char(g, ch, " @D(@GGlowing@D)@n")
+        ch.send(" @D(@GGlowing@D)@n")
         found = True
     if has_flag(obj, ExtraFlag.HOT):
-        send_to_char(g, ch, " @D(@RHOT@D)@n")
+        ch.send(" @D(@RHOT@D)@n")
         found = True
     if has_flag(obj, ExtraFlag.HUM):
-        send_to_char(g, ch, " @D(@RHumming@D)@n")
+        ch.send(" @D(@RHumming@D)@n")
         found = True
     if has_flag(obj, ExtraFlag.SLOT2):
         if has_flag(obj, ExtraFlag.SLOT_ONE) and not has_flag(obj, ExtraFlag.SLOTS_FILLED):
-            send_to_char(g, ch, " @D[@m1/2 Tokens@D]@n")
+            ch.send(" @D[@m1/2 Tokens@D]@n")
         elif has_flag(obj, ExtraFlag.SLOTS_FILLED):
-            send_to_char(g, ch, " @D[@m2/2 Tokens@D]@n")
+            ch.send(" @D[@m2/2 Tokens@D]@n")
         else:
-            send_to_char(g, ch, " @D[@m0/2 Tokens@D]@n")
+            ch.send(" @D[@m0/2 Tokens@D]@n")
         found = True
     if has_flag(obj, ExtraFlag.SLOT1):
         if has_flag(obj, ExtraFlag.SLOTS_FILLED):
-            send_to_char(g, ch, " @D[@m1/1 Tokens@D]@n")
+            ch.send(" @D[@m1/1 Tokens@D]@n")
         else:
-            send_to_char(g, ch, " @D[@m0/1 Tokens@D]@n")
+            ch.send(" @D[@m0/1 Tokens@D]@n")
         found = True
     if obj.kicharge > 0:
         num = (obj.distance * 20) + rand_number(g, 1, 5)
-        send_to_char(g, ch, " {:d} meters away", num)
+        ch.send(" {:d} meters away", num)
         found = True
     if has_flag(obj, ExtraFlag.CUSTOM):
-        send_to_char(g, ch, " @D(@YCUSTOM@D)@n")
+        ch.send(" @D(@YCUSTOM@D)@n")
     if has_flag(obj, ExtraFlag.RESTRING):
-        send_to_char(g, ch, " @D(@R{}@D)@n", (obj.name if ch.admlevel > 0 else "*"))
+        ch.send(" @D(@R{}@D)@n", obj.name if ch.admlevel > 0 else "*")
     if has_flag(obj, ExtraFlag.BROKEN):
         if (
             obj.value[VAL_ALL_MATERIAL] == MATERIAL_STEEL
             or obj.value[VAL_ALL_MATERIAL] == MATERIAL_MITHRIL
             or obj.value[VAL_ALL_MATERIAL] == MATERIAL_METAL
         ):
-            send_to_char(g, ch, ", and appears to be twisted and broken.")
+            ch.send(", and appears to be twisted and broken.")
         elif obj.value[VAL_ALL_MATERIAL] == MATERIAL_WOOD:
-            send_to_char(g, ch, ", and is broken into hundreds of splinters.")
+            ch.send(", and is broken into hundreds of splinters.")
         elif obj.value[VAL_ALL_MATERIAL] == MATERIAL_GLASS:
-            send_to_char(g, ch, ", and is shattered on the ground.")
+            ch.send(", and is shattered on the ground.")
         elif obj.value[VAL_ALL_MATERIAL] == MATERIAL_STONE:
-            send_to_char(g, ch, ", and is a pile of rubble.")
+            ch.send(", and is a pile of rubble.")
         else:
-            send_to_char(g, ch, ", and is broken.")
+            ch.send(", and is broken.")
         found = True
     else:
         if obj.type_flag != ITEM_BOARD:
             if obj.type_flag != ITEM_CONTAINER:
-                send_to_char(g, ch, ".")
-            if not char_is_npc(ch) and obj_get_posted_to(g, obj) and obj.posttype <= 0:
-                obj2 = obj_get_posted_to(g, obj)
+                ch.send(".")
+            if not ch.is_npc() and obj.posted_to and obj.posttype <= 0:
+                obj2 = obj.posted_to
                 dvnum = ""
                 dvnum = str_format("@D[@G{:d}@D] @w", raw_or_none(obj_get_vnum(g, obj2)))
-                send_to_char(
-                    g,
-                    ch,
+                ch.send(
                     "\n...{}{} has been posted to it.",
-                    (dvnum if has_flag(ch, PrefFlag.ROOMFLAGS) else ""),
+                    dvnum if has_flag(ch, PrefFlag.ROOMFLAGS) else "",
                     nn(obj2).short_description,
                 )
         found = True
@@ -670,19 +605,19 @@ def list_obj_to_char(g: GameWorld, list_: id_list, ch: Character, mode: int, sho
             if next((j for j in obj_list(g, list_) if j is i or stacks(j)), None) is not i:
                 continue
             for j in obj_list_from(g, list_, i):
-                if stacks(j) and char_can_see_obj(g, ch, j):
+                if stacks(j) and ch.can_see_object(j):
                     num += 1
-                    if d is i and not char_can_see_obj(g, ch, d):
+                    if d is i and not ch.can_see_object(d):
                         d = j
-        if (char_can_see_obj(g, ch, d) and ((not d.description.startswith(".")
+        if (ch.can_see_object(d) and ((not d.description.startswith(".")
                                              and not d.short_description.startswith("."))
                                             or has_flag(ch, PrefFlag.HOLYLIGHT))) or d.type_flag == ITEM_LIGHT:  # fmt: skip
             if num > 1:
-                send_to_char(g, ch, "@D(@Rx@Y{:>2d}@D)@n ", num)
+                ch.send("@D(@Rx@Y{:>2d}@D)@n ", num)
             show_obj_to_char(g, d, ch, mode)
             found = True
     if not found and show:
-        send_to_char(g, ch, " Nothing.\r\n")
+        ch.send(" Nothing.\r\n")
 
 
 _OBJ_DIAGNOSIS = (
@@ -698,7 +633,7 @@ _OBJ_DIAGNOSIS = (
 
 
 def diag_obj_to_char(g: GameWorld, obj: Object, ch: Character) -> None:
-    objs = obj_shortdesc_for(g, obj, ch)
+    objs = obj.short_description_for(ch)
     max_health = obj.value[VAL_ALL_MAXHEALTH]
     percent = 100 * obj.value[VAL_ALL_HEALTH] // max_health if max_health > 0 else 0  # How could MAX_HIT be < 1??
     ar_index = 0
@@ -706,7 +641,7 @@ def diag_obj_to_char(g: GameWorld, obj: Object, ch: Character) -> None:
         if percent >= _OBJ_DIAGNOSIS[ar_index][0]:
             break
         ar_index += 1
-    send_to_char(g, ch, "\r\n{} {}\r\n", upper_first(objs), _OBJ_DIAGNOSIS[ar_index][1])
+    ch.send("\r\n{} {}\r\n", upper_first(objs), _OBJ_DIAGNOSIS[ar_index][1])
 
 
 _CHAR_DIAGNOSIS = (
@@ -730,7 +665,7 @@ def diag_char_to_char(g: GameWorld, i: Character, ch: Character) -> None:
     ar_index = 0
     while _CHAR_DIAGNOSIS[ar_index][0] >= 0:
         if percent >= _CHAR_DIAGNOSIS[ar_index][0]:
-            send_to_char(g, ch, "{}\r\n", _CHAR_DIAGNOSIS[ar_index][1])
+            ch.send("{}\r\n", _CHAR_DIAGNOSIS[ar_index][1])
             return
         ar_index += 1
 
@@ -741,337 +676,295 @@ def look_at_char(g: GameWorld, i: Character, ch: Character) -> None:
     if not ch.desc:
         return
     if i.description:
-        send_to_char(g, ch, "{}", i.description)
+        ch.send("{}", i.description)
     if not has_flag(i, MobFlag.JUSTDESC):
         from dbat.commands.informative.look import bringdesc
 
         bringdesc(g, ch, i)
-    send_to_char(g, ch, "\r\n")
-    if not char_is_npc(i):
+    ch.send("\r\n")
+    if not i.is_npc():
         if i.limb_condition[((1) - 1)] >= 50 and not has_flag(i, PlayerFlag.CRARM):
-            send_to_char(
-                g,
-                ch,
+            ch.send(
                 "            @D[@cRight Arm   @D: @G{:>2d}{}@D/@g100{}        @D]@n\r\n",
                 i.limb_condition[((1) - 1)],
                 "%",
                 "%",
             )
         elif i.limb_condition[((1) - 1)] > 0 and not has_flag(i, PlayerFlag.CRARM):
-            send_to_char(
-                g,
-                ch,
+            ch.send(
                 "            @D[@cRight Arm   @D: @rBroken @y{:>2d}{}@D/@g100{} @D]@n\r\n",
                 i.limb_condition[((1) - 1)],
                 "%",
                 "%",
             )
         elif i.limb_condition[((1) - 1)] > 0 and has_flag(i, PlayerFlag.CRARM):
-            send_to_char(
-                g,
-                ch,
+            ch.send(
                 "            @D[@cRight Arm   @D: @cCybernetic @G{:>2d}{}@D/@G100{}@D]@n\r\n",
                 i.limb_condition[((1) - 1)],
                 "%",
                 "%",
             )
         elif i.limb_condition[((1) - 1)] <= 0:
-            send_to_char(g, ch, "            @D[@cRight Arm   @D: @rMissing.            @D]@n\r\n")
+            ch.send("            @D[@cRight Arm   @D: @rMissing.            @D]@n\r\n")
         if i.limb_condition[((2) - 1)] >= 50 and not has_flag(i, PlayerFlag.CLARM):
-            send_to_char(
-                g,
-                ch,
+            ch.send(
                 "            @D[@cLeft Arm    @D: @G{:>2d}{}@D/@g100{}        @D]@n\r\n",
                 i.limb_condition[((2) - 1)],
                 "%",
                 "%",
             )
         elif i.limb_condition[((2) - 1)] > 0 and not has_flag(i, PlayerFlag.CLARM):
-            send_to_char(
-                g,
-                ch,
+            ch.send(
                 "            @D[@cLeft Arm    @D: @rBroken @y{:>2d}{}@D/@g100{} @D]@n\r\n",
                 i.limb_condition[((2) - 1)],
                 "%",
                 "%",
             )
         elif i.limb_condition[((2) - 1)] > 0 and has_flag(i, PlayerFlag.CLARM):
-            send_to_char(
-                g,
-                ch,
+            ch.send(
                 "            @D[@cLeft Arm    @D: @cCybernetic @G{:>2d}{}@D/@G100{}@D]@n\r\n",
                 i.limb_condition[((2) - 1)],
                 "%",
                 "%",
             )
         elif i.limb_condition[((2) - 1)] <= 0:
-            send_to_char(g, ch, "            @D[@cLeft Arm    @D: @rMissing.            @D]@n\r\n")
+            ch.send("            @D[@cLeft Arm    @D: @rMissing.            @D]@n\r\n")
         if i.limb_condition[((3) - 1)] >= 50 and not has_flag(i, PlayerFlag.CLARM):
-            send_to_char(
-                g,
-                ch,
+            ch.send(
                 "            @D[@cRight Leg   @D: @G{:>2d}{}@D/@g100{}        @D]@n\r\n",
                 i.limb_condition[((3) - 1)],
                 "%",
                 "%",
             )
         elif i.limb_condition[((3) - 1)] > 0 and not has_flag(i, PlayerFlag.CRLEG):
-            send_to_char(
-                g,
-                ch,
+            ch.send(
                 "            @D[@cRight Leg   @D: @rBroken @y{:>2d}{}@D/@g100{} @D]@n\r\n",
                 i.limb_condition[((3) - 1)],
                 "%",
                 "%",
             )
         elif i.limb_condition[((3) - 1)] > 0 and has_flag(i, PlayerFlag.CRLEG):
-            send_to_char(
-                g,
-                ch,
+            ch.send(
                 "            @D[@cRight Leg   @D: @cCybernetic @G{:>2d}{}@D/@G100{}@D]@n\r\n",
                 i.limb_condition[((3) - 1)],
                 "%",
                 "%",
             )
         elif i.limb_condition[((3) - 1)] <= 0:
-            send_to_char(g, ch, "            @D[@cRight Leg   @D: @rMissing.            @D]@n\r\n")
+            ch.send("            @D[@cRight Leg   @D: @rMissing.            @D]@n\r\n")
         if i.limb_condition[((4) - 1)] >= 50 and not has_flag(i, PlayerFlag.CLLEG):
-            send_to_char(
-                g,
-                ch,
+            ch.send(
                 "            @D[@cLeft Leg    @D: @G{:>2d}{}@D/@g100{}        @D]@n\r\n",
                 i.limb_condition[((4) - 1)],
                 "%",
                 "%",
             )
         elif i.limb_condition[((4) - 1)] > 0 and not has_flag(i, PlayerFlag.CLLEG):
-            send_to_char(
-                g,
-                ch,
+            ch.send(
                 "            @D[@cLeft Leg    @D: @rBroken @y{:>2d}{}@D/@g100{} @D]@n\r\n",
                 i.limb_condition[((4) - 1)],
                 "%",
                 "%",
             )
         elif i.limb_condition[((4) - 1)] > 0 and has_flag(i, PlayerFlag.CLLEG):
-            send_to_char(
-                g,
-                ch,
+            ch.send(
                 "            @D[@cLeft Leg    @D: @cCybernetic @G{:>2d}{}@D/@G100{}@D]@n\r\n",
                 i.limb_condition[((4) - 1)],
                 "%",
                 "%",
             )
         elif i.limb_condition[((4) - 1)] <= 0:
-            send_to_char(g, ch, "            @D[@cLeft Leg    @D: @rMissing.             @D]@n\r\n")
+            ch.send("            @D[@cLeft Leg    @D: @rMissing.             @D]@n\r\n")
         if has_flag(i, PlayerFlag.HEAD):
-            send_to_char(g, ch, "            @D[@cHead        @D: @GHas.                 @D]@n\r\n")
+            ch.send("            @D[@cHead        @D: @GHas.                 @D]@n\r\n")
         if not has_flag(i, PlayerFlag.HEAD):
-            send_to_char(g, ch, "            @D[@cHead        @D: @rMissing.             @D]@n\r\n")
+            ch.send("            @D[@cHead        @D: @rMissing.             @D]@n\r\n")
         if ((i.race is Race.SAIYAN or i.race is Race.HALFBREED) and has_flag(i, PlayerFlag.STAIL)) and not has_flag(
             i, PlayerFlag.TAILHIDE
         ):
-            send_to_char(g, ch, "            @D[@cTail        @D: @GHas.                 @D]@n\r\n")
+            ch.send("            @D[@cTail        @D: @GHas.                 @D]@n\r\n")
         if (
             (i.race is Race.SAIYAN or i.race is Race.HALFBREED)
             and (not has_flag(i, PlayerFlag.STAIL))
             and (not has_flag(i, PlayerFlag.TAILHIDE))
         ):
-            send_to_char(g, ch, "            @D[@cTail        @D: @rMissing.             @D]@n\r\n")
+            ch.send("            @D[@cTail        @D: @rMissing.             @D]@n\r\n")
         if (i.race is Race.ICER or i.race is Race.BIO) and has_flag(i, PlayerFlag.TAIL):
-            send_to_char(g, ch, "            @D[@cTail        @D: @GHas.                 @D]@n\r\n")
+            ch.send("            @D[@cTail        @D: @GHas.                 @D]@n\r\n")
         if (i.race is Race.ICER or i.race is Race.BIO) and not has_flag(i, PlayerFlag.TAIL):
-            send_to_char(g, ch, "            @D[@cTail        @D: @rMissing.             @D]@n\r\n")
-    send_to_char(g, ch, "\r\n")
-    if not char_is_npc(i):
-        send_to_char(g, ch, "            @D[@mClan        @D: @W{:<20}@D]@n\r\n", "None.")
-    if not char_is_npc(i):
-        send_to_char(g, ch, "\r\n         @D----------------------------------------@n\r\n")
+            ch.send("            @D[@cTail        @D: @rMissing.             @D]@n\r\n")
+    ch.send("\r\n")
+    if not i.is_npc():
+        ch.send("            @D[@mClan        @D: @W{:<20}@D]@n\r\n", "None.")
+    if not i.is_npc():
+        ch.send("\r\n         @D----------------------------------------@n\r\n")
         from dbat.commands.informative.status import trans_check
 
         trans_check(g, ch, i)
-        send_to_char(g, ch, "         @D----------------------------------------@n\r\n")
-    send_to_char(g, ch, "\r\n")
-    if not has_flag(i, PlayerFlag.DISGUISED) and (readIntro(ch, i) == 1 and not char_is_npc(i)):
+        ch.send("         @D----------------------------------------@n\r\n")
+    ch.send("\r\n")
+    if not has_flag(i, PlayerFlag.DISGUISED) and (readIntro(ch, i) == 1 and not i.is_npc()):
         if i.sex == SEX_NEUTRAL:
-            send_to_char(
-                g,
-                ch,
+            ch.send(
                 "{} appears to be {} {}, ",
-                get_i_name(ch, i),
-                AN(juggleRaceName(i, True)),
-                juggleRaceName(i, False),
+                ch.introduced_name(i),
+                AN(i.apparent_race_name(True)),
+                i.apparent_race_name(False),
             )
         else:
-            send_to_char(
-                g,
-                ch,
+            ch.send(
                 "{} appears to be {} {} {}, ",
-                get_i_name(ch, i),
-                AN(char_mafe(i)),
-                char_mafe(i),
-                juggleRaceName(i, False),
+                ch.introduced_name(i),
+                AN(i.male_female()),
+                i.male_female(),
+                i.apparent_race_name(False),
             )
-    elif ch == i or char_is_npc(i):
+    elif ch == i or i.is_npc():
         if i.sex == SEX_NEUTRAL:
-            send_to_char(
-                g,
-                ch,
+            ch.send(
                 "{} appears to be {} {}, ",
-                upper_first(char_get_name(i)),
-                AN(juggleRaceName(i, True)),
-                juggleRaceName(i, False),
+                upper_first(i.display_name()),
+                AN(i.apparent_race_name(True)),
+                i.apparent_race_name(False),
             )
         else:
-            send_to_char(
-                g,
-                ch,
+            ch.send(
                 "{} appears to be {} {} {}, ",
-                upper_first(char_get_name(i)),
-                AN(char_mafe(i)),
-                char_mafe(i),
-                juggleRaceName(i, False),
+                upper_first(i.display_name()),
+                AN(i.male_female()),
+                i.male_female(),
+                i.apparent_race_name(False),
             )
     else:
         if i.sex == SEX_NEUTRAL:
-            send_to_char(g, ch, "Appears to be {} {}, ", AN(juggleRaceName(i, True)), juggleRaceName(i, False))
+            ch.send("Appears to be {} {}, ", AN(i.apparent_race_name(True)), i.apparent_race_name(False))
         else:
-            send_to_char(g, ch, "Appears to be {} {} {}, ", AN(char_mafe(i)), char_mafe(i), juggleRaceName(i, False))
-    if char_is_npc(i):
-        send_to_char(g, ch, "is {} sized, and\r\n", size_names[get_size(i)])
-    if not char_is_npc(i):
+            ch.send("Appears to be {} {} {}, ", AN(i.male_female()), i.male_female(), i.apparent_race_name(False))
+    if i.is_npc():
+        ch.send("is {} sized, and\r\n", size_names[get_size(i)])
+    if not i.is_npc():
         if (
             not has_flag(i, PlayerFlag.OOZARU)
-            and (i.race is not Race.ICER or not char_is_transformed(i))
+            and (i.race is not Race.ICER or not i.is_transformed())
             and i.genome[(0)] < 11
         ):
-            send_to_char(
-                g,
-                ch,
+            ch.send(
                 "is {} sized, about {:d}cm tall,\r\nabout {:d}kg heavy,",
                 size_names[get_size(i)],
-                char_get_pc_height(g, i),
-                char_get_pc_weight(g, i),
+                i.pc_height(),
+                i.pc_weight(),
             )
         elif (i.race is Race.ICER and has_flag(i, PlayerFlag.TRANS1)) or (
             i.race is Race.ICER and has_flag(i, PlayerFlag.TRANS2)
         ):
-            num1 = char_get_pc_height(g, i) * 3
-            num2 = char_get_pc_weight(g, i) * 4
-            send_to_char(
-                g, ch, "is {} sized, about {:d}cm tall,\r\nabout {:d}kg heavy,", size_names[get_size(i)], num1, num2
-            )
+            num1 = i.pc_height() * 3
+            num2 = i.pc_weight() * 4
+            ch.send("is {} sized, about {:d}cm tall,\r\nabout {:d}kg heavy,", size_names[get_size(i)], num1, num2)
         elif i.race is Race.ICER and has_flag(i, PlayerFlag.TRANS3):
-            num1 = char_get_pc_height(g, i) * 1.5
-            num2 = char_get_pc_weight(g, i) * 2
-            send_to_char(
-                g, ch, "is {} sized, about {:d}cm tall,\r\nabout {:d}kg heavy,", size_names[get_size(i)], num1, num2
-            )
+            num1 = i.pc_height() * 1.5
+            num2 = i.pc_weight() * 2
+            ch.send("is {} sized, about {:d}cm tall,\r\nabout {:d}kg heavy,", size_names[get_size(i)], num1, num2)
         elif i.race is Race.ICER and has_flag(i, PlayerFlag.TRANS4):
-            num1 = char_get_pc_height(g, i) * 2
-            num2 = char_get_pc_weight(g, i) * 3
-            send_to_char(
-                g, ch, "is {} sized, about {:d}cm tall,\r\nabout {:d}kg heavy,", size_names[get_size(i)], num1, num2
-            )
+            num1 = i.pc_height() * 2
+            num2 = i.pc_weight() * 3
+            ch.send("is {} sized, about {:d}cm tall,\r\nabout {:d}kg heavy,", size_names[get_size(i)], num1, num2)
         elif has_flag(i, PlayerFlag.OOZARU) or i.genome[(0)] == 11:
-            num1 = char_get_pc_height(g, i) * 10
-            num2 = char_get_pc_weight(g, i) * 50
-            send_to_char(
-                g, ch, "is {} sized, about {:d}cm tall,\r\nabout {:d}kg heavy,", size_names[get_size(i)], num1, num2
-            )
+            num1 = i.pc_height() * 10
+            num2 = i.pc_weight() * 50
+            ch.send("is {} sized, about {:d}cm tall,\r\nabout {:d}kg heavy,", size_names[get_size(i)], num1, num2)
         if i == ch:
-            send_to_char(g, ch, " and ")
-        elif char_get_age_years(g, ch) >= char_get_age_years(g, i) + 30:
-            send_to_char(g, ch, " appears to be very much younger than you, and ")
-        elif char_get_age_years(g, ch) >= char_get_age_years(g, i) + 25:
-            send_to_char(g, ch, " appears to be much younger than you, and ")
-        elif char_get_age_years(g, ch) >= char_get_age_years(g, i) + 15:
-            send_to_char(g, ch, " appears to be a good amount younger than you, and ")
-        elif char_get_age_years(g, ch) >= char_get_age_years(g, i) + 10:
-            send_to_char(g, ch, " appears to be about a decade younger than you, and ")
-        elif char_get_age_years(g, ch) >= char_get_age_years(g, i) + 5:
-            send_to_char(g, ch, " appears to be several years younger than you, and ")
-        elif char_get_age_years(g, ch) >= char_get_age_years(g, i) + 2:
-            send_to_char(g, ch, " appears to be a bit younger than you, and ")
-        elif char_get_age_years(g, ch) > char_get_age_years(g, i):
-            send_to_char(g, ch, " appears to be slightly younger than you, and ")
-        elif char_get_age_years(g, ch) == char_get_age_years(g, i):
-            send_to_char(g, ch, " appears to be the same age as you, and ")
-        if char_get_age_years(g, i) >= char_get_age_years(g, ch) + 30:
-            send_to_char(g, ch, " appears to be very much older than you, and ")
-        elif char_get_age_years(g, i) >= char_get_age_years(g, ch) + 25:
-            send_to_char(g, ch, " appears to be much older than you, and ")
-        elif char_get_age_years(g, i) >= char_get_age_years(g, ch) + 15:
-            send_to_char(g, ch, " appears to be a good amount older than you, and ")
-        elif char_get_age_years(g, i) >= char_get_age_years(g, ch) + 10:
-            send_to_char(g, ch, " appears to be about a decade older than you, and ")
-        elif char_get_age_years(g, i) >= char_get_age_years(g, ch) + 5:
-            send_to_char(g, ch, " appears to be several years older than you, and ")
-        elif char_get_age_years(g, i) >= char_get_age_years(g, ch) + 2:
-            send_to_char(g, ch, " appears to be a bit older than you, and ")
-        elif char_get_age_years(g, i) > char_get_age_years(g, ch):
-            send_to_char(g, ch, " appears to be slightly older than you, and ")
+            ch.send(" and ")
+        elif ch.age_years() >= i.age_years() + 30:
+            ch.send(" appears to be very much younger than you, and ")
+        elif ch.age_years() >= i.age_years() + 25:
+            ch.send(" appears to be much younger than you, and ")
+        elif ch.age_years() >= i.age_years() + 15:
+            ch.send(" appears to be a good amount younger than you, and ")
+        elif ch.age_years() >= i.age_years() + 10:
+            ch.send(" appears to be about a decade younger than you, and ")
+        elif ch.age_years() >= i.age_years() + 5:
+            ch.send(" appears to be several years younger than you, and ")
+        elif ch.age_years() >= i.age_years() + 2:
+            ch.send(" appears to be a bit younger than you, and ")
+        elif ch.age_years() > i.age_years():
+            ch.send(" appears to be slightly younger than you, and ")
+        elif ch.age_years() == i.age_years():
+            ch.send(" appears to be the same age as you, and ")
+        if i.age_years() >= ch.age_years() + 30:
+            ch.send(" appears to be very much older than you, and ")
+        elif i.age_years() >= ch.age_years() + 25:
+            ch.send(" appears to be much older than you, and ")
+        elif i.age_years() >= ch.age_years() + 15:
+            ch.send(" appears to be a good amount older than you, and ")
+        elif i.age_years() >= ch.age_years() + 10:
+            ch.send(" appears to be about a decade older than you, and ")
+        elif i.age_years() >= ch.age_years() + 5:
+            ch.send(" appears to be several years older than you, and ")
+        elif i.age_years() >= ch.age_years() + 2:
+            ch.send(" appears to be a bit older than you, and ")
+        elif i.age_years() > ch.age_years():
+            ch.send(" appears to be slightly older than you, and ")
     diag_char_to_char(g, i, ch)
     found = False
     j = 0
     while not found and j < NUM_WEARS:
         eq = i.worn[j]
-        if eq is not None and char_can_see_obj(g, ch, eq):
+        if eq is not None and ch.can_see_object(eq):
             found = True
         j += 1
-    if found and (not char_is_npc(ch) and not has_flag(ch, PrefFlag.NOEQSEE)):
-        send_to_char(g, ch, "\r\n")
+    if found and (not ch.is_npc() and not has_flag(ch, PrefFlag.NOEQSEE)):
+        ch.send("\r\n")
         if not has_flag(i, PlayerFlag.DISGUISED):
             act(g, "$n is using:", False, i, None, ch, act_target(act_to.vict))
         else:
             act(g, "The disguised person is using:", False, i, None, ch, act_target(act_to.vict))
         for j in range(NUM_WEARS):
             eq = i.worn[j]
-            if eq is not None and char_can_see_obj(g, ch, eq) and (j != WEAR_WIELD1 and j != WEAR_WIELD2):
-                send_to_char(g, ch, "{}", wear_where[j])
+            if eq is not None and ch.can_see_object(eq) and (j != WEAR_WIELD1 and j != WEAR_WIELD2):
+                ch.send("{}", wear_where[j])
                 show_obj_to_char(g, eq, ch, SHOW_OBJ_SHORT)
                 if has_flag(eq, ExtraFlag.SHEATH):
                     sheath = eq
                     for thing in sheath.inventory:
                         if thing:
-                            send_to_char(g, ch, "@D  ---- @YSheathed@D ----@c> @n")
+                            ch.send("@D  ---- @YSheathed@D ----@c> @n")
                             show_obj_to_char(g, thing, ch, SHOW_OBJ_SHORT)
-            elif eq is not None and char_can_see_obj(g, ch, eq) and (not has_flag(i, PlayerFlag.THANDW)):
-                send_to_char(g, ch, "{}", wear_where[j])
+            elif eq is not None and ch.can_see_object(eq) and (not has_flag(i, PlayerFlag.THANDW)):
+                ch.send("{}", wear_where[j])
                 show_obj_to_char(g, eq, ch, SHOW_OBJ_SHORT)
                 if has_flag(eq, ExtraFlag.SHEATH):
                     sheath = eq
                     for item in sheath.inventory:
                         if item:
-                            send_to_char(g, ch, "@D  ---- @YSheathed@D ----@c> @n")
+                            ch.send("@D  ---- @YSheathed@D ----@c> @n")
                             show_obj_to_char(g, item, ch, SHOW_OBJ_SHORT)
-            elif eq is not None and char_can_see_obj(g, ch, eq) and (has_flag(i, PlayerFlag.THANDW)):
-                send_to_char(g, ch, "@c<@CWielded by B. Hands@c>@n ")
+            elif eq is not None and ch.can_see_object(eq) and (has_flag(i, PlayerFlag.THANDW)):
+                ch.send("@c<@CWielded by B. Hands@c>@n ")
                 show_obj_to_char(g, eq, ch, SHOW_OBJ_SHORT)
-    if ch != i and ((char_get_skill(ch, Skill.KEEN_SIGHT) and has_flag(ch, AffFlag.SNEAK)) or ch.admlevel):
+    if ch != i and ((ch.skill(Skill.KEEN_SIGHT) and has_flag(ch, AffFlag.SNEAK)) or ch.admlevel):
         found = False
         act(g, "\r\nYou attempt to peek at $s inventory:", False, i, None, ch, act_target(act_to.vict))
-        if char_can_see(g, i, ch):
+        if i.can_see(ch):
             act(g, "$n tries to evaluate what you have in your inventory.", True, ch, None, i, act_target(act_to.vict))
-        if char_get_skill(ch, Skill.KEEN_SIGHT) > axion_dice(g, 0) and (not char_is_npc(i) or ch.admlevel > 1):
+        if ch.skill(Skill.KEEN_SIGHT) > axion_dice(g, 0) and (not i.is_npc() or ch.admlevel > 1):
             for tmp_obj in i.inventory:
-                if char_can_see_obj(g, ch, tmp_obj) and (
-                    has_flag(ch, AdminFlag.SEEINV) or (rand_number(g, 0, 20) < char_get_level(ch))
+                if ch.can_see_object(tmp_obj) and (
+                    has_flag(ch, AdminFlag.SEEINV) or (rand_number(g, 0, 20) < ch.total_level())
                 ):
                     show_obj_to_char(g, tmp_obj, ch, SHOW_OBJ_SHORT)
                     found = True
-            improve_skill(g, ch, Skill.KEEN_SIGHT, 1)
-        elif char_is_npc(i) and ch.admlevel < 2:
+            ch.improve_skill(Skill.KEEN_SIGHT, 1)
+        elif i.is_npc() and ch.admlevel < 2:
             return
         else:
             act(g, "You are unsure about $s inventory.", False, i, None, ch, act_target(act_to.vict))
-            if char_can_see(g, i, ch):
+            if i.can_see(ch):
                 act(g, "$n didn't seem to get a good enough look.", True, ch, None, i, act_target(act_to.vict))
-            improve_skill(g, ch, Skill.KEEN_SIGHT, 1)
+            ch.improve_skill(Skill.KEEN_SIGHT, 1)
             return
         if not found:
-            send_to_char(g, ch, "You can't see anything.\r\n")
-            improve_skill(g, ch, Skill.KEEN_SIGHT, 1)
+            ch.send("You can't see anything.\r\n")
+            ch.improve_skill(Skill.KEEN_SIGHT, 1)
 
 
 def _list_one_char(g: GameWorld, i: Character, ch: Character) -> None:
@@ -1088,11 +981,11 @@ def _list_one_char(g: GameWorld, i: Character, ch: Character) -> None:
         "!FIGHTING!",
         " is standing here",
     )
-    if not char_is_npc(ch) and has_flag(ch, PrefFlag.ROOMFLAGS) and char_is_npc(i):
-        send_to_char(g, ch, "@D[@G{:d}@D]@w {}", raw_or_none(char_get_mob_vnum(g, i)), ("[TRIG] " if i.script else ""))
-    if char_is_npc(i) and i.long_descr and i.position == i.mob_specials.default_pos and not i.fighting:
-        send_to_char(g, ch, "{}", i.long_descr)
-        if char_is_npc(i):
+    if not ch.is_npc() and has_flag(ch, PrefFlag.ROOMFLAGS) and i.is_npc():
+        ch.send("@D[@G{:d}@D]@w {}", raw_or_none(i.mob_vnum()), "[TRIG] " if i.script else "")
+    if i.is_npc() and i.long_descr and i.position == i.mob_specials.default_pos and not i.fighting:
+        ch.send("{}", i.long_descr)
+        if i.is_npc():
             health = i.health
             if health <= 0.1:
                 act(g, "@R...Should be DEAD soon.@w", True, i, None, ch, act_target(act_to.vict))
@@ -1123,11 +1016,11 @@ def _list_one_char(g: GameWorld, i: Character, ch: Character) -> None:
             act(g, "...$e is in the air!", False, i, None, ch, act_target(act_to.vict))
         if has_flag(i, AffFlag.FLYING) and i.altitude == 2:
             act(g, "...$e is high in the air!", False, i, None, ch, act_target(act_to.vict))
-        if has_flag(i, AffFlag.SANCTUARY) and not char_get_skill(i, Skill.AQUA_BARRIER):
+        if has_flag(i, AffFlag.SANCTUARY) and not i.skill(Skill.AQUA_BARRIER):
             act(g, "...$e has a barrier around $s body!", False, i, None, ch, act_target(act_to.vict))
         if has_flag(i, AffFlag.FIRESHIELD):
             act(g, "...$e has @rf@Rl@Ya@rm@Re@Ys@w around $s body!", False, i, None, ch, act_target(act_to.vict))
-        if has_flag(i, AffFlag.SANCTUARY) and char_get_skill(i, Skill.AQUA_BARRIER):
+        if has_flag(i, AffFlag.SANCTUARY) and i.skill(Skill.AQUA_BARRIER):
             act(
                 g,
                 "...$e has a @Gbarrier@w of @cwater@w and @Cki@w around $s body!",
@@ -1137,7 +1030,7 @@ def _list_one_char(g: GameWorld, i: Character, ch: Character) -> None:
                 ch,
                 act_target(act_to.vict),
             )
-        if not char_is_npc(i) and has_flag(i, PlayerFlag.SPIRAL):
+        if not i.is_npc() and has_flag(i, PlayerFlag.SPIRAL):
             act(g, "...$e is spinning in a vortex!", False, i, None, ch, act_target(act_to.vict))
         if i.charge:
             act(g, "...$e has a bright %s aura around $s body!", False, i, None, ch, act_target(act_to.vict))
@@ -1155,128 +1048,103 @@ def _list_one_char(g: GameWorld, i: Character, ch: Character) -> None:
             act(g, "@w...$e has a soft @cblue@w glow around $s body!", False, i, None, ch, act_target(act_to.vict))
         if has_flag(i, AffFlag.BLIND):
             act(g, "...$e is groping around blindly!", False, i, None, ch, act_target(act_to.vict))
-        if affected_by_spell(i, Spell.FAERIE_FIRE):
+        if i.is_affected_by(Spell.FAERIE_FIRE):
             act(g, "@m...$e @mis outlined with purple fire!@m", False, i, None, ch, act_target(act_to.vict))
         if i.feature:
             woo = str_format("@C{}@n", i.feature)
             act(g, woo, False, i, None, ch, act_target(act_to.vict))
         return
-    if char_is_npc(i) and not i.fighting and i.position != POS_SITTING and i.position != POS_SLEEPING:
-        send_to_char(g, ch, "@w{}", upper_first(i.short_descr))
-    elif char_is_npc(i) and i.grappled and i.grappled == ch:
-        send_to_char(g, ch, "@w{} is being grappled with by YOU!", upper_first(i.short_descr))
-    elif char_is_npc(i) and i.grappled and i.grappled != ch:
-        send_to_char(
-            g,
-            ch,
+    if i.is_npc() and not i.fighting and i.position != POS_SITTING and i.position != POS_SLEEPING:
+        ch.send("@w{}", upper_first(i.short_descr))
+    elif i.is_npc() and i.grappled and i.grappled == ch:
+        ch.send("@w{} is being grappled with by YOU!", upper_first(i.short_descr))
+    elif i.is_npc() and i.grappled and i.grappled != ch:
+        ch.send(
             "@w{} is being absorbed from by {}!",
             upper_first(i.short_descr),
-            (
-                get_i_name(ch, i.grappled)
-                if readIntro(ch, i.grappled) == 1
-                else AN(juggleRaceName(nn(i.grappled), True))
-            ),
+            ch.introduced_name(i.grappled)
+            if readIntro(ch, i.grappled) == 1
+            else AN(nn(i.grappled).apparent_race_name(True)),
         )
-    elif char_is_npc(i) and i.absorbby and i.absorbby == ch:
-        send_to_char(g, ch, "@w{} is being absorbed from by YOU!", upper_first(i.short_descr))
-    elif char_is_npc(i) and i.absorbby and i.absorbby != ch:
-        send_to_char(
-            g,
-            ch,
+    elif i.is_npc() and i.absorbby and i.absorbby == ch:
+        ch.send("@w{} is being absorbed from by YOU!", upper_first(i.short_descr))
+    elif i.is_npc() and i.absorbby and i.absorbby != ch:
+        ch.send(
             "@w{} is being absorbed from by {}!",
             upper_first(i.short_descr),
-            (
-                get_i_name(ch, i.absorbby)
-                if readIntro(ch, i.absorbby) == 1
-                else AN(juggleRaceName(nn(i.absorbby), True))
-            ),
+            ch.introduced_name(i.absorbby)
+            if readIntro(ch, i.absorbby) == 1
+            else AN(nn(i.absorbby).apparent_race_name(True)),
         )
     elif (
-        char_is_npc(i)
+        i.is_npc()
         and i.fighting
         and i.fighting != ch
         and i.position != POS_SITTING
         and i.position != POS_SLEEPING
-        and is_sparring(i)
+        and i.is_sparring()
     ):
-        send_to_char(
-            g,
-            ch,
+        ch.send(
             "@w{} is sparring with {}!",
             upper_first(i.short_descr),
-            (
-                char_get_name(nn(i.fighting))
-                if ch.admlevel
-                else (
-                    get_i_name(ch, i.fighting)
-                    if readIntro(ch, i.fighting) == 1
-                    else juggleRaceName(nn(i.fighting), False)
-                )
+            nn(i.fighting).display_name()
+            if ch.admlevel
+            else (
+                ch.introduced_name(i.fighting)
+                if readIntro(ch, i.fighting) == 1
+                else nn(i.fighting).apparent_race_name(False)
             ),
         )
     elif (
-        char_is_npc(i)
+        i.is_npc()
         and i.fighting
-        and is_sparring(i)
+        and i.is_sparring()
         and i.fighting == ch
         and i.position != POS_SITTING
         and i.position != POS_SLEEPING
     ):
-        send_to_char(g, ch, "@w{} is sparring with you!", upper_first(i.short_descr))
-    elif (
-        char_is_npc(i) and i.fighting and i.fighting != ch and i.position != POS_SITTING and i.position != POS_SLEEPING
-    ):
-        send_to_char(
-            g,
-            ch,
+        ch.send("@w{} is sparring with you!", upper_first(i.short_descr))
+    elif i.is_npc() and i.fighting and i.fighting != ch and i.position != POS_SITTING and i.position != POS_SLEEPING:
+        ch.send(
             "@w{} is fighting {}!",
             upper_first(i.short_descr),
-            (
-                char_get_name(nn(i.fighting))
-                if ch.admlevel
-                else (
-                    get_i_name(ch, i.fighting)
-                    if readIntro(ch, i.fighting) == 1
-                    else juggleRaceName(nn(i.fighting), False)
-                )
+            nn(i.fighting).display_name()
+            if ch.admlevel
+            else (
+                ch.introduced_name(i.fighting)
+                if readIntro(ch, i.fighting) == 1
+                else nn(i.fighting).apparent_race_name(False)
             ),
         )
-    elif (
-        char_is_npc(i) and i.fighting and i.fighting == ch and i.position != POS_SITTING and i.position != POS_SLEEPING
-    ):
-        send_to_char(g, ch, "@w{} is fighting YOU!", upper_first(i.short_descr))
-    elif char_is_npc(i) and i.fighting and i.position == POS_SITTING:
-        send_to_char(g, ch, "@w{} is sitting here.", upper_first(i.short_descr))
-    elif char_is_npc(i) and i.fighting and i.position == POS_SLEEPING:
-        send_to_char(g, ch, "@w{} is sleeping here.", upper_first(i.short_descr))
-    elif char_is_npc(i):
-        send_to_char(g, ch, "@w{}", upper_first(i.short_descr))
-    elif not char_is_npc(i):
+    elif i.is_npc() and i.fighting and i.fighting == ch and i.position != POS_SITTING and i.position != POS_SLEEPING:
+        ch.send("@w{} is fighting YOU!", upper_first(i.short_descr))
+    elif i.is_npc() and i.fighting and i.position == POS_SITTING:
+        ch.send("@w{} is sitting here.", upper_first(i.short_descr))
+    elif i.is_npc() and i.fighting and i.position == POS_SLEEPING:
+        ch.send("@w{} is sleeping here.", upper_first(i.short_descr))
+    elif i.is_npc():
+        ch.send("@w{}", upper_first(i.short_descr))
+    elif not i.is_npc():
         if i.race is Race.MAJIN and has_flag(i, AffFlag.LIQUEFIED):
-            send_to_char(g, ch, "@wSeveral blobs of {} colored goo spread out here.@n\n", skin_types[i.skin])
+            ch.send("@wSeveral blobs of {} colored goo spread out here.@n\n", skin_types[i.skin])
             return
-        if (ch.admlevel > 0 or i.admlevel > 0) or char_is_npc(ch):
-            send_to_char(g, ch, "@w{}", i.name)
+        if (ch.admlevel > 0 or i.admlevel > 0) or ch.is_npc():
+            ch.send("@w{}", i.name)
         elif not has_flag(i, PlayerFlag.DISGUISED) and readIntro(ch, i) == 1:
-            send_to_char(g, ch, "@w{}", get_i_name(ch, i))
+            ch.send("@w{}", ch.introduced_name(i))
         elif not has_flag(i, PlayerFlag.DISGUISED) and readIntro(ch, i) != 1:
             if i.distfea == DISTFEA_EYE:
-                send_to_char(g, ch, "@wA {} eyed {} {}", eye_types[i.eye], char_mafe(i), juggleRaceName(i, False))
+                ch.send("@wA {} eyed {} {}", eye_types[i.eye], i.male_female(), i.apparent_race_name(False))
             elif i.distfea == DISTFEA_HAIR:
                 if i.race is Race.MAJIN:
-                    send_to_char(g, ch, "@wA {} majin, with a {} forelock,", char_mafe(i), FHA_types[i.hairl])
+                    ch.send("@wA {} majin, with a {} forelock,", i.male_female(), FHA_types[i.hairl])
                 elif i.race is Race.NAMEK:
-                    send_to_char(g, ch, "@wA namek, with {} antennae,", FHA_types[i.hairl])
+                    ch.send("@wA namek, with {} antennae,", FHA_types[i.hairl])
                 elif i.race is Race.ARLIAN:
-                    send_to_char(g, ch, "@wA arlian, with {} antennae,", FHA_types[i.hairl])
+                    ch.send("@wA arlian, with {} antennae,", FHA_types[i.hairl])
                 elif i.race is Race.ICER or i.race is Race.DEMON:
-                    send_to_char(
-                        g,
-                        ch,
-                        "@wA {} {}, with {} horns",
-                        char_mafe(i),
-                        juggleRaceName(i, False),
-                        FHA_types[i.hairl],
+                    ch.send(
+                        "@wA {} {}, with {} horns", i.male_female(), i.apparent_race_name(False), FHA_types[i.hairl]
                     )
                 else:
                     blarg = str_format(
@@ -1285,248 +1153,230 @@ def _list_one_char(g: GameWorld, i: Character, ch: Character) -> None:
                         hairc_types[i.hairc],
                         hairs_types[i.hairs],
                     )
-                    send_to_char(
-                        g,
-                        ch,
+                    ch.send(
                         "@wA {} {}, with {}",
-                        char_mafe(i),
-                        juggleRaceName(i, False),
-                        ("a bald head" if i.hairl == 0 else (blarg)),
+                        i.male_female(),
+                        i.apparent_race_name(False),
+                        "a bald head" if i.hairl == 0 else (blarg),
                     )
             elif i.distfea == DISTFEA_SKIN:
-                send_to_char(g, ch, "@wA {} skinned {} {}", skin_types[i.skin], char_mafe(i), juggleRaceName(i, False))
+                ch.send("@wA {} skinned {} {}", skin_types[i.skin], i.male_female(), i.apparent_race_name(False))
             elif i.distfea == DISTFEA_HEIGHT:
                 height = ""
                 if i.race is Race.TRUFFLE:
-                    if char_get_pc_height(g, i) > 70:
+                    if i.pc_height() > 70:
                         height = "very tall"
-                    elif char_get_pc_height(g, i) > 55:
+                    elif i.pc_height() > 55:
                         height = "tall"
-                    elif char_get_pc_height(g, i) > 35:
+                    elif i.pc_height() > 35:
                         height = "average height"
                     else:
                         height = "short"
                 elif has_flag(i, PlayerFlag.OOZARU) or i.genome[(0)] == 11:
-                    if char_get_pc_height(g, i) * 10 > 2000:
+                    if i.pc_height() * 10 > 2000:
                         height = "very tall"
-                    elif char_get_pc_height(g, i) * 10 > 1800:
+                    elif i.pc_height() * 10 > 1800:
                         height = "tall"
-                    elif char_get_pc_height(g, i) * 10 > 1500:
+                    elif i.pc_height() * 10 > 1500:
                         height = "average height"
                     else:
                         height = "short"
                 else:
-                    if char_get_pc_height(g, i) > 200:
+                    if i.pc_height() > 200:
                         height = "very tall"
-                    elif char_get_pc_height(g, i) > 180:
+                    elif i.pc_height() > 180:
                         height = "tall"
-                    elif char_get_pc_height(g, i) > 150:
+                    elif i.pc_height() > 150:
                         height = "average height"
-                    elif char_get_pc_height(g, i) > 120:
+                    elif i.pc_height() > 120:
                         height = "short"
                     else:
                         height = "very short"
-                send_to_char(g, ch, "@wA {} {} {}", height, char_mafe(i), juggleRaceName(i, False))
+                ch.send("@wA {} {} {}", height, i.male_female(), i.apparent_race_name(False))
             elif i.distfea == DISTFEA_WEIGHT:
                 height = ""
                 if i.race is Race.TRUFFLE:
-                    if char_get_pc_weight(g, i) > 35:
+                    if i.pc_weight() > 35:
                         height = "very heavy"
-                    elif char_get_pc_weight(g, i) > 25:
+                    elif i.pc_weight() > 25:
                         height = "heavy"
-                    elif char_get_pc_weight(g, i) > 15:
+                    elif i.pc_weight() > 15:
                         height = "average weight"
                     else:
                         height = "welterweight"
                 elif has_flag(i, PlayerFlag.OOZARU) or i.genome[(0)] == 11:
-                    if char_get_pc_weight(g, i) * 50 > 6000:
+                    if i.pc_weight() * 50 > 6000:
                         height = "very heavy"
-                    elif char_get_pc_weight(g, i) * 50 > 5000:
+                    elif i.pc_weight() * 50 > 5000:
                         height = "heavy"
-                    elif char_get_pc_weight(g, i) * 50 > 4000:
+                    elif i.pc_weight() * 50 > 4000:
                         height = "average weight"
-                    elif char_get_pc_weight(g, i) * 50 > 3000:
+                    elif i.pc_weight() * 50 > 3000:
                         height = "lightweight"
                     else:
                         height = "welterweight"
                 else:
-                    if char_get_pc_weight(g, i) > 120:
+                    if i.pc_weight() > 120:
                         height = "very heavy"
-                    elif char_get_pc_weight(g, i) > 100:
+                    elif i.pc_weight() > 100:
                         height = "heavy"
-                    elif char_get_pc_weight(g, i) > 80:
+                    elif i.pc_weight() > 80:
                         height = "average weight"
-                    elif char_get_pc_weight(g, i) > 60:
+                    elif i.pc_weight() > 60:
                         height = "lightweight"
                     else:
                         height = "welterweight"
-                send_to_char(g, ch, "@wA {} {} {}", height, char_mafe(i), juggleRaceName(i, False))
+                ch.send("@wA {} {} {}", height, i.male_female(), i.apparent_race_name(False))
         else:
-            send_to_char(g, ch, "@wA disguised {} {}", char_mafe(i), juggleRaceName(i, False))
-    if not char_is_npc(i) or not i.fighting:
+            ch.send("@wA disguised {} {}", i.male_female(), i.apparent_race_name(False))
+    if not i.is_npc() or not i.fighting:
         if has_flag(i, AffFlag.INVISIBLE):
-            send_to_char(g, ch, ", is invisible")
+            ch.send(", is invisible")
             count = True
         if has_flag(i, AffFlag.ETHEREAL):
-            send_to_char(g, ch, ", has a halo")
+            ch.send(", has a halo")
             count = True
         if has_flag(i, AffFlag.HIDE) and i != ch:
-            send_to_char(g, ch, ", is hiding")
-            if char_get_skill(i, Skill.HIDE) and not char_is_npc(ch) and i != ch:
-                improve_skill(g, i, Skill.HIDE, 1)
+            ch.send(", is hiding")
+            if i.skill(Skill.HIDE) and not ch.is_npc() and i != ch:
+                i.improve_skill(Skill.HIDE, 1)
             count = True
-        if not char_is_npc(i) and not i.desc:
-            send_to_char(g, ch, ", has a blank stare")
+        if not i.is_npc() and not i.desc:
+            ch.send(", has a blank stare")
             count = True
-        if not char_is_npc(i) and has_flag(i, PlayerFlag.WRITING):
-            send_to_char(g, ch, ", is writing")
+        if not i.is_npc() and has_flag(i, PlayerFlag.WRITING):
+            ch.send(", is writing")
             count = True
-        if not char_is_npc(i) and has_flag(i, PrefFlag.BUILDWALK):
-            send_to_char(g, ch, ", is buildwalking")
+        if not i.is_npc() and has_flag(i, PrefFlag.BUILDWALK):
+            ch.send(", is buildwalking")
             count = True
-        if not char_is_npc(i) and i.absorbing and i.absorbing != ch:
-            send_to_char(g, ch, ", is absorbing from {}", char_get_name(nn(i.absorbing)))
+        if not i.is_npc() and i.absorbing and i.absorbing != ch:
+            ch.send(", is absorbing from {}", nn(i.absorbing).display_name())
             count = True
-        if not char_is_npc(i) and i.grappling and i.grappling != ch:
-            send_to_char(
-                g,
-                ch,
+        if not i.is_npc() and i.grappling and i.grappling != ch:
+            ch.send(
                 ", is grappling with {}",
-                (get_i_name(ch, i.grappling) if readIntro(ch, i.grappling) == 1 else introd_calc(nn(i.grappling))),
+                ch.introduced_name(i.grappling)
+                if readIntro(ch, i.grappling) == 1
+                else nn(i.grappling).unintroduced_description(),
             )
             count = True
-        if not char_is_npc(i) and char_get_carrying(g, i) and char_get_carrying(g, i) != ch:
-            send_to_char(
-                g,
-                ch,
+        if not i.is_npc() and i.carried_character() and i.carried_character() != ch:
+            ch.send(
                 ", is carrying {}",
-                (
-                    get_i_name(ch, char_get_carrying(g, i))
-                    if readIntro(ch, char_get_carrying(g, i)) == 1
-                    else introd_calc(nn(char_get_carrying(g, i)))
-                ),
+                ch.introduced_name(i.carried_character())
+                if readIntro(ch, i.carried_character()) == 1
+                else nn(i.carried_character()).unintroduced_description(),
             )
             count = True
-        if not char_is_npc(i) and char_get_carried_by(g, i) and char_get_carried_by(g, i) != ch:
-            send_to_char(
-                g,
-                ch,
+        if not i.is_npc() and i.carrier() and i.carrier() != ch:
+            ch.send(
                 ", is being carried by {}",
-                (
-                    get_i_name(ch, char_get_carried_by(g, i))
-                    if readIntro(ch, char_get_carried_by(g, i)) == 1
-                    else introd_calc(nn(char_get_carried_by(g, i)))
-                ),
+                ch.introduced_name(i.carrier())
+                if readIntro(ch, i.carrier()) == 1
+                else nn(i.carrier()).unintroduced_description(),
             )
             count = True
-        if not char_is_npc(i) and i.grappling and i.grappling == ch:
-            send_to_char(g, ch, ", is grappling with YOU")
+        if not i.is_npc() and i.grappling and i.grappling == ch:
+            ch.send(", is grappling with YOU")
             count = True
-        if not char_is_npc(i) and i.absorbing and i.absorbing == ch:
-            send_to_char(g, ch, ", is absorbing from YOU")
+        if not i.is_npc() and i.absorbing and i.absorbing == ch:
+            ch.send(", is absorbing from YOU")
             count = True
-        if not char_is_npc(i) and ch.absorbing and ch.absorbing == i:
-            send_to_char(g, ch, ", is being absorbed from by YOU")
+        if not i.is_npc() and ch.absorbing and ch.absorbing == i:
+            ch.send(", is being absorbed from by YOU")
             count = True
-        if not char_is_npc(i) and ch.grappling and ch.grappling == i:
-            send_to_char(g, ch, ", is being grappled with by YOU")
+        if not i.is_npc() and ch.grappling and ch.grappling == i:
+            ch.send(", is being grappled with by YOU")
             count = True
-        if not char_is_npc(i) and char_get_carrying(g, ch) and char_get_carrying(g, ch) == i:
-            send_to_char(g, ch, ", is being carried by you")
+        if not i.is_npc() and ch.carried_character() and ch.carried_character() == i:
+            ch.send(", is being carried by you")
             count = True
-        if not char_is_npc(ch) and not char_is_npc(i) and i.fighting:
+        if not ch.is_npc() and not i.is_npc() and i.fighting:
             if not has_flag(i, PlayerFlag.SPAR) or (
                 has_flag(i, PlayerFlag.SPAR)
-                and (not has_flag(nn(i.fighting), PlayerFlag.SPAR) or char_is_npc(nn(i.fighting)))
+                and (not has_flag(nn(i.fighting), PlayerFlag.SPAR) or nn(i.fighting).is_npc())
             ):
-                send_to_char(g, ch, ", is here fighting ")
+                ch.send(", is here fighting ")
             if has_flag(i, PlayerFlag.SPAR) and has_flag(nn(i.fighting), PlayerFlag.SPAR):
-                send_to_char(g, ch, ", is here sparring ")
+                ch.send(", is here sparring ")
             if i.fighting == ch:
-                send_to_char(g, ch, "@rYOU@w")
+                ch.send("@rYOU@w")
                 count = True
             else:
                 if i.in_room == nn(i.fighting).in_room:
-                    send_to_char(
-                        g,
-                        ch,
+                    ch.send(
                         "{}",
-                        (
-                            char_get_name(nn(i.fighting))
-                            if ch.admlevel
-                            else (
-                                get_i_name(ch, i.fighting)
-                                if readIntro(ch, i.fighting) == 1
-                                else juggleRaceName(nn(i.fighting), False)
-                            )
+                        nn(i.fighting).display_name()
+                        if ch.admlevel
+                        else (
+                            ch.introduced_name(i.fighting)
+                            if readIntro(ch, i.fighting) == 1
+                            else nn(i.fighting).apparent_race_name(False)
                         ),
                     )
                     count = True
                 else:
-                    send_to_char(g, ch, "someone who has already left!")
+                    ch.send("someone who has already left!")
     if i.sits:
         chair = i.sits
         if has_flag(i, PlayerFlag.HEALT):
-            send_to_char(g, ch, "@w is floating inside a healing tank.")
+            ch.send("@w is floating inside a healing tank.")
         elif count:
-            send_to_char(g, ch, ",@w and{} on {}.", positions[i.position], nn(chair).short_description)
+            ch.send(",@w and{} on {}.", positions[i.position], nn(chair).short_description)
         elif not count:
-            send_to_char(g, ch, "@w{} on {}.", positions[i.position], nn(chair).short_description)
-    elif not has_flag(i, PlayerFlag.PILOTING) and not i.sits and (not char_is_npc(i) or not i.fighting):
+            ch.send("@w{} on {}.", positions[i.position], nn(chair).short_description)
+    elif not has_flag(i, PlayerFlag.PILOTING) and not i.sits and (not i.is_npc() or not i.fighting):
         if count:
-            send_to_char(g, ch, "@w, and{}.", positions[i.position])
+            ch.send("@w, and{}.", positions[i.position])
         if not count:
-            send_to_char(g, ch, "@w{}.", positions[i.position])
+            ch.send("@w{}.", positions[i.position])
     elif has_flag(i, PlayerFlag.PILOTING):
-        send_to_char(g, ch, "@w, is sitting in the pilot's chair.\r\n")
+        ch.send("@w, is sitting in the pilot's chair.\r\n")
     else:
-        if i.fighting and not char_is_npc(ch) and not char_is_npc(i):
+        if i.fighting and not ch.is_npc() and not i.is_npc():
             if not has_flag(i, PlayerFlag.SPAR):
-                send_to_char(g, ch, ", is here fighting ")
+                ch.send(", is here fighting ")
             if has_flag(i, PlayerFlag.SPAR):
-                send_to_char(g, ch, ", is here sparring ")
+                ch.send(", is here sparring ")
             if i.fighting == ch:
-                send_to_char(g, ch, "@rYOU@w!")
+                ch.send("@rYOU@w!")
             else:
                 if i.in_room == nn(i.fighting).in_room:
-                    send_to_char(
-                        g,
-                        ch,
+                    ch.send(
                         "{}!",
-                        (
-                            char_get_name(nn(i.fighting))
-                            if ch.admlevel
-                            else (
-                                get_i_name(ch, i.fighting)
-                                if readIntro(ch, i.fighting) == 1
-                                else juggleRaceName(nn(i.fighting), False)
-                            )
+                        nn(i.fighting).display_name()
+                        if ch.admlevel
+                        else (
+                            ch.introduced_name(i.fighting)
+                            if readIntro(ch, i.fighting) == 1
+                            else nn(i.fighting).apparent_race_name(False)
                         ),
                     )
                 else:
-                    send_to_char(g, ch, "someone who has already left!")
-        elif not char_is_npc(i):
-            send_to_char(g, ch, " is here struggling with thin air.")
+                    ch.send("someone who has already left!")
+        elif not i.is_npc():
+            ch.send(" is here struggling with thin air.")
     if has_flag(ch, AffFlag.DETECT_ALIGN):
-        if char_is_evil(i):
-            send_to_char(g, ch, " (@rRed@[3] Aura)")
-        elif char_is_good(i):
-            send_to_char(g, ch, " (@bBlue@[3] Aura)")
-    if not char_is_npc(i) and has_flag(i, PrefFlag.AFK):
-        send_to_char(g, ch, " @D(@RAFK@D)")
-    elif not char_is_npc(i) and i.timer > 3:
-        send_to_char(g, ch, " @D(@RIDLE@D)")
-    send_to_char(g, ch, "@n\r\n")
+        if i.is_evil():
+            ch.send(" (@rRed@[3] Aura)")
+        elif i.is_good():
+            ch.send(" (@bBlue@[3] Aura)")
+    if not i.is_npc() and has_flag(i, PrefFlag.AFK):
+        ch.send(" @D(@RAFK@D)")
+    elif not i.is_npc() and i.timer > 3:
+        ch.send(" @D(@RIDLE@D)")
+    ch.send("@n\r\n")
     if opt_gt(i.listenroom, room_vnum(0)):
         eaves = str_format("@w...$e is spying on everything to the @c{}@w.", dirs[i.eavesdir])
         act(g, eaves, True, i, None, ch, act_target(act_to.vict))
-    if not char_is_npc(i):
+    if not i.is_npc():
         if has_flag(i, PlayerFlag.FISHING):
             act(g, "@w...$e is @Cfishing@w.@n", True, i, None, ch, act_target(act_to.vict))
     if has_flag(i, PlayerFlag.AURALIGHT):
         bloom = str_format("...is surrounded by a bright {} aura.@n", aura_types[i.aura])
         act(g, bloom, True, i, None, ch, act_target(act_to.vict))
-    if has_flag(i, AffFlag.SANCTUARY) and not char_get_skill(i, Skill.AQUA_BARRIER):
+    if has_flag(i, AffFlag.SANCTUARY) and not i.skill(Skill.AQUA_BARRIER):
         act(g, "@w...$e has a @bbarrier@w around $s body!", True, i, None, ch, act_target(act_to.vict))
     if has_flag(i, AffFlag.FIRESHIELD):
         act(g, "@w...$e has @rf@Rl@Ya@rm@Re@Ys@w around $s body!", False, i, None, ch, act_target(act_to.vict))
@@ -1542,7 +1392,7 @@ def _list_one_char(g: GameWorld, i: Character, ch: Character) -> None:
             ch,
             act_target(act_to.vict),
         )
-    if has_flag(i, AffFlag.SANCTUARY) and char_get_skill(i, Skill.AQUA_BARRIER):
+    if has_flag(i, AffFlag.SANCTUARY) and i.skill(Skill.AQUA_BARRIER):
         act(
             g,
             "@w...$e has a @bbarrier@w of @cwater@w and @CKi@w around $s body!",
@@ -1558,14 +1408,9 @@ def _list_one_char(g: GameWorld, i: Character, ch: Character) -> None:
         act(g, "@w...$e is high in the air!", True, i, None, ch, act_target(act_to.vict))
     if i.kaioken > 0:
         act(g, "@w...@r$e has a red aura around $s body!", True, i, None, ch, act_target(act_to.vict))
-    if not char_is_npc(i) and has_flag(i, PlayerFlag.SPIRAL):
+    if not i.is_npc() and has_flag(i, PlayerFlag.SPIRAL):
         act(g, "@w...$e is spinning in a vortex!", False, i, None, ch, act_target(act_to.vict))
-    if (
-        char_is_transformed(i)
-        and i.race is not Race.ANDROID
-        and i.race is not Race.SAIYAN
-        and i.race is not Race.HALFBREED
-    ):
+    if i.is_transformed() and i.race is not Race.ANDROID and i.race is not Race.SAIYAN and i.race is not Race.HALFBREED:
         act(g, "@w...$e has energy crackling around $s body!", True, i, None, ch, act_target(act_to.vict))
     if i.charge and i.race is not Race.SAIYAN and i.race is not Race.HALFBREED:
         aura = ""
@@ -1574,7 +1419,7 @@ def _list_one_char(g: GameWorld, i: Character, ch: Character) -> None:
     if (
         not has_flag(i, PlayerFlag.OOZARU)
         and i.charge
-        and char_is_transformed(i)
+        and i.is_transformed()
         and (i.race is Race.SAIYAN or i.race is Race.HALFBREED)
     ):
         act(
@@ -1589,7 +1434,7 @@ def _list_one_char(g: GameWorld, i: Character, ch: Character) -> None:
     if (
         not has_flag(i, PlayerFlag.OOZARU)
         and i.charge
-        and not char_is_transformed(i)
+        and not i.is_transformed()
         and (i.race is Race.SAIYAN or i.race is Race.HALFBREED)
     ):
         aura = ""
@@ -1598,13 +1443,13 @@ def _list_one_char(g: GameWorld, i: Character, ch: Character) -> None:
     if (
         not has_flag(i, PlayerFlag.OOZARU)
         and not i.charge
-        and char_is_transformed(i)
+        and i.is_transformed()
         and (i.race is Race.SAIYAN or i.race is Race.HALFBREED)
     ):
         act(g, "@w...$e has energy crackling around $s body!", True, i, None, ch, act_target(act_to.vict))
     if has_flag(i, PlayerFlag.OOZARU) and i.charge and (i.race is Race.SAIYAN or i.race is Race.HALFBREED):
         act(g, "@w...$e is in the form of a @rgreat ape@w!", True, i, None, ch, act_target(act_to.vict))
-    if is_affected(i, AffFlag.KYODAIKA):
+    if i.has_affect_setting(AffFlag.KYODAIKA):
         act(g, "@w...$e has expanded $s body size@w!", True, i, None, ch, act_target(act_to.vict))
     if has_flag(i, AffFlag.HAYASA):
         act(g, "@w...$e has a soft @cblue@w glow around $s body!", False, i, None, ch, act_target(act_to.vict))
@@ -1623,8 +1468,8 @@ def list_char_to_char(g: GameWorld, list_: id_list, ch: Character) -> None:
     hidden: list[Character] = []
     for i in char_list(g, list_):
         if has_flag(i, AffFlag.HIDE) and roll_resisted(g, i, Skill.HIDE, ch, Skill.SPOT):
-            if char_get_skill(i, Skill.HIDE) and not char_is_npc(ch) and i is not ch:
-                improve_skill(g, i, Skill.HIDE, 1)
+            if i.skill(Skill.HIDE) and not ch.is_npc() and i is not ch:
+                i.improve_skill(Skill.HIDE, 1)
             hidden.append(i)
 
     def is_hidden(x: Character) -> bool:
@@ -1632,12 +1477,12 @@ def list_char_to_char(g: GameWorld, list_: id_list, ch: Character) -> None:
 
     for i in char_list(g, list_):
         # hide npcs whose description starts with a '.' from non-holylighted people - Idea from Elaseth of TBA
-        if ch is i or (not char_is_npc(ch) and not has_flag(ch, PrefFlag.HOLYLIGHT) and char_is_npc(i)
+        if ch is i or (not ch.is_npc() and not has_flag(ch, PrefFlag.HOLYLIGHT) and i.is_npc()
                        and i.long_descr.startswith(".")):  # fmt: skip
             continue
         if is_hidden(i):
             continue
-        if char_can_see(g, ch, i):
+        if ch.can_see(i):
             num = 0
             if g.config_info.play.stack_mobs:
                 # How many other occurences of this mob are there?
@@ -1647,8 +1492,11 @@ def list_char_to_char(g: GameWorld, list_: id_list, ch: Character) -> None:
                         and i.position == j.position
                         and i.affected_by == j.affected_by
                         and (i.fighting is None and j.fighting is None)
-                        and (getCurPL(g, i) == getEffMaxPL(g, i) and getCurPL(g, j) == getEffMaxPL(g, j))
-                        and char_get_name(i) == char_get_name(j)
+                        and (
+                            i.current_power_level() == i.effective_maximum_power_level()
+                            and j.current_power_level() == j.effective_maximum_power_level()
+                        )
+                        and i.display_name() == j.display_name()
                         and not is_hidden(j)
                     )
 
@@ -1659,10 +1507,10 @@ def list_char_to_char(g: GameWorld, list_: id_list, ch: Character) -> None:
                     if stacks(j):
                         num += 1
             # Now show this mob's name and other stuff
-            send_to_char(g, ch, "@w")
+            ch.send("@w")
             if num > 1:
-                send_to_char(g, ch, "@D(@Rx@Y{:>2d}@D)@n ", num)
+                ch.send("@D(@Rx@Y{:>2d}@D)@n ", num)
             _list_one_char(g, i, ch)
-            send_to_char(g, ch, "@n")
-        elif room_is_dark(g, ch.in_room) and not char_can_see_in_dark(g, ch) and has_flag(i, AffFlag.INFRAVISION):
-            send_to_char(g, ch, "@wYou see a pair of glowing red eyes looking your way.@n\r\n")
+            ch.send("@n")
+        elif room_is_dark(g, ch.in_room) and not ch.can_see_in_dark() and has_flag(i, AffFlag.INFRAVISION):
+            ch.send("@wYou see a pair of glowing red eyes looking your way.@n\r\n")

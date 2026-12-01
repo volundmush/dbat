@@ -44,17 +44,11 @@ from dbat.db.world.load_rules import (
 )
 from dbat.dg.dg_db_scripts import dg_attach_proto_trigger
 from dbat.entities import Character, MobPrototype, MobTemplate, Zone
-from dbat.entities.affect import affect_checked_specific, affect_is_loadable, affect_to_char
+from dbat.entities.affect import affect_checked_specific, affect_is_loadable
 from dbat.entities.character_utils import (
-    char_get_name,
-    char_reset_aff_abils,
-    char_set_speaking,
-    getCurKI,
-    getCurPL,
-    getCurST,
     mob_proto_of,
 )
-from dbat.entities.characters import clear_char, mob_stats
+from dbat.entities.characters import clear_char
 from dbat.entities.flags import set_flag
 from dbat.io.reader import ascii_flags, c_atol, fields, scan_ints, text_reader
 from dbat.io.writer import text_writer
@@ -89,9 +83,9 @@ def _affect(g: GameWorld, mob: Character, value: str, number: int) -> None:
     af.bitvector = bit if bit is not None else AffFlag.DONTUSE
     af.specific = affect_checked_specific(n[3], n[5])
     if bit is not None and affect_is_loadable(af):
-        affect_to_char(g, mob, af)
+        mob.add_affect(af)
     else:
-        mud_log("SYSERR: mob {} has an impossible affect: {}", char_get_name(mob), value)
+        mud_log("SYSERR: mob {} has an impossible affect: {}", mob.display_name(), value)
 
 
 def _str_add(g: GameWorld, mob: Character, value: str, number: int) -> None:
@@ -229,7 +223,7 @@ def _read_mob_numbers(g: GameWorld, reader: text_reader, mob: Character, vnum: m
     mob.race = mob_race(four[2], vnum)
     mob.sensei = mob_sensei(four[3], vnum)
     infravision_unless_human(mob)
-    char_set_speaking(mob, SKILL_LANG_COMMON)
+    mob.set_speaking(SKILL_LANG_COMMON)
 
     three = four[:3]
     if (line := reader.line()) is None or scan_ints(line, three) != 3:
@@ -238,7 +232,7 @@ def _read_mob_numbers(g: GameWorld, reader: text_reader, mob: Character, vnum: m
     mob.mob_specials.default_pos = three[1]
     mob.sex = three[2]
 
-    char_set_speaking(mob, MIN_LANGUAGES)
+    mob.set_speaking(MIN_LANGUAGES)
     set_height_and_weight_by_race(g, mob)
     autobalance_starts_bare(mob)
 
@@ -303,14 +297,14 @@ def _read_mob(g: GameWorld, reader: text_reader, vnum: mob_vnum) -> None:
         case "E":  # an enhanced one, with especs
             _read_mob_numbers(g, reader, mob, vnum)
             _read_especs(reader, g, mob, vnum)
-            mob_stats(g, mob)
+            mob.roll_mob_stats()
         case _:
             raise reader.fail(f"mob #{vnum.value:d}: there is no mob type '{kind}', only S and E")
 
     while reader.peek_letter() == "T":
         dg_attach_proto_trigger(g, reader.line() or "", mob)
 
-    char_reset_aff_abils(mob)
+    mob.reset_affected_abilities()
     proto.copy_template(mob)
 
 
@@ -347,7 +341,7 @@ def _write_mob(g: GameWorld, out: text_writer, vnum: mob_vnum, mob: MobPrototype
     out.write(
         f"{' '.join(flags)} {mob.alignment:d} E\n"
         f"{mob.race_level:d} {mob.accuracy_mod:d} {10 - mob.armor // 10:d} "
-        f"{getCurPL(g, made):d}d{getCurKI(g, made):d}+{getCurST(g, made):d} "
+        f"{made.current_power_level():d}d{made.current_ki():d}+{made.current_stamina():d} "
         f"{mob.mob_specials.damnodice:d}d{mob.mob_specials.damsizedice:d}+0\n"
         f"{mob.gold:d} 0 {mob.race.id:d} {mob.sensei.id:d}\n"
         f"{mob.position:d} {mob.mob_specials.default_pos:d} {mob.sex:d}\n"

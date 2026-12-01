@@ -89,25 +89,13 @@ from dbat.entities.accessors import (
     char_set_transclass,
     char_set_upgrade,
 )
-from dbat.entities.affect import affect_remove, affect_total
 from dbat.entities.character_utils import (
-    admin_set,
-    char_can_see_obj,
-    char_get_level,
-    char_get_name,
-    char_get_title,
-    char_hmhr,
-    char_is_npc,
-    char_set_player_flag,
-    restore_by,
-    send_to_char,
     send_to_imm,
 )
 from dbat.entities.characters import clear_char, desc_is_playing
-from dbat.entities.extract import extract_char, free_char
 from dbat.entities.flags import has_flag, set_flag, toggle_flag
 from dbat.entities.game_world import game_now
-from dbat.entities.iterate import each_desc, room_people
+from dbat.entities.iterate import room_people
 from dbat.entities.relocate import char_to_room
 from dbat.entities.room_utils import room_of
 from dbat.io.load_error import load_error
@@ -161,14 +149,14 @@ def _onoff(a: bool) -> str:
 
 
 def _print_lockout(g: GameWorld, ch: Character) -> None:
-    if char_is_npc(ch):
+    if ch.is_npc():
         return
 
     path = player_path(INTRO_FILE, "lockout")
     try:
         file = text_reader.open(path or "")
     except load_error:
-        send_to_char(g, ch, "The lockout file does not exist.")
+        ch.send("The lockout file does not exist.")
         return
     lines = line_cursor(file)
     # Two names to a line, each once
@@ -187,7 +175,7 @@ def _print_lockout(g: GameWorld, ch: Character) -> None:
     if odd:
         buf += "\n"
     buf += "@b------------------[ @RLOCKOUT @b]------------------@n\n"
-    send_to_char(g, ch, buf)
+    ch.send(buf)
 
 
 def _lock_write(g: GameWorld, ch: Character, name: str) -> None:
@@ -198,7 +186,7 @@ def _lock_write(g: GameWorld, ch: Character, name: str) -> None:
     try:
         file = text_reader.open(path or "")
     except load_error:
-        send_to_char(g, ch, "The lockout file does not exist.")
+        ch.send("The lockout file does not exist.")
         return
     lines = line_cursor(file)
     # At least 498 entries are read, the last name standing in for those past the end, as it always has
@@ -224,7 +212,7 @@ def _lock_write(g: GameWorld, ch: Character, name: str) -> None:
             str_format(
                 "@rLOCKOUT@D: @WThe character, @C{}@W, was locked out of the MUD by @c{}@W.@n\r\n",
                 capped,
-                char_get_name(ch),
+                ch.display_name(),
             ),
         )
     else:
@@ -233,11 +221,11 @@ def _lock_write(g: GameWorld, ch: Character, name: str) -> None:
             str_format(
                 "@rLOCKOUT@D: @WThe character, @C{}@W, has had lockout removed by @c{}@W.@n\r\n",
                 capped,
-                char_get_name(ch),
+                ch.display_name(),
             ),
         )
-    mud_log("LOCKOUT: {} sentenced by {}.", capped, char_get_name(ch))
-    log_imm_action(g, str_format("LOCKOUT: {} sentenced by {}.", capped, char_get_name(ch)))
+    mud_log("LOCKOUT: {} sentenced by {}.", capped, ch.display_name())
+    log_imm_action(g, str_format("LOCKOUT: {} sentenced by {}.", capped, ch.display_name()))
     if not out.commit():
         mud_log("ERROR: could not save Lockout File, {}.", nn(path))
 
@@ -253,7 +241,7 @@ def _perform_immort_invis(g: GameWorld, ch: Character, level: int) -> None:
                 g, "You suddenly realize that $n is standing beside you.", False, ch, None, tch, act_target(act_to.vict)
             )
     ch.invis_level = level
-    send_to_char(g, ch, "Your invisibility level is {:d}.\r\n", level)
+    ch.send("Your invisibility level is {:d}.\r\n", level)
 
 
 # The senior immortals, whom no one can lock out
@@ -265,16 +253,16 @@ def do_approve(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     arg, _ = take_arg(argument)
 
     if not arg:
-        send_to_char(g, ch, "What player do you want to approve as having an acceptable bio?\r\n")
+        ch.send("What player do you want to approve as having an acceptable bio?\r\n")
         return
     found = find_char(g, ch, search_target(arg), FindFlag.CHAR_WORLD, "That player is not in the game.\r\n")
     if reject(found, g, ch):
         return
     if has_flag(found, PlayerFlag.BIOGR):
-        send_to_char(g, ch, "They have already been approved. If this was made in error inform Iovan.\r\n")
+        ch.send("They have already been approved. If this was made in error inform Iovan.\r\n")
         return
     set_flag(found, PlayerFlag.BIOGR, True)
-    send_to_char(g, ch, "They have now been approved.\r\n")
+    ch.send("They have now been approved.\r\n")
 
 
 @ported("do_reward")
@@ -283,71 +271,65 @@ def do_reward(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
     arg2, rest = take_arg(rest)
 
     if not arg or not arg2:
-        send_to_char(g, ch, "Syntax: reward (target) (amount)\r\nThis is either a positive number or a negative.\r\n")
+        ch.send("Syntax: reward (target) (amount)\r\nThis is either a positive number or a negative.\r\n")
         return
     if not readUserIndex(arg):
-        send_to_char(g, ch, "That is not a recognised user file.\r\n")
+        ch.send("That is not a recognised user file.\r\n")
         return
     amt = parse_int(arg2)
     if amt == 0:
-        send_to_char(g, ch, "That is pointless don't you think? Try an amount higher than 0.\r\n")
+        ch.send("That is pointless don't you think? Try an amount higher than 0.\r\n")
         return
 
     vict: Character | None = None  # the last of the user's characters playing
-    for k in each_desc(g):
+    for k in g.each_connection():
         if (
             k.connected == CON_PLAYING
             and k.character is not None
-            and not char_is_npc(k.character)
+            and not k.character.is_npc()
             and str_eq_nocase(k.acct.user, arg)
         ):
             vict = k.character
 
     if vict is None:  # offline: the user file takes it
         if amt > 0:
-            send_to_char(g, ch, "@WYou award user @C{} @D(@G{:d}@D)@W RP points.@n\r\n", arg, amt)
+            ch.send("@WYou award user @C{} @D(@G{:d}@D)@W RP points.@n\r\n", arg, amt)
             send_to_imm(
-                g, str_format("ROLEPLAY: User {} has been awarded {:d} RP points by {}.", arg, amt, char_get_name(ch))
+                g, str_format("ROLEPLAY: User {} has been awarded {:d} RP points by {}.", arg, amt, ch.display_name())
             )
         else:
-            send_to_char(g, ch, "@WYou deduct @D(@G{:d}@D)@W RP points from user @C{}@W.@n\r\n", amt, arg)
+            ch.send("@WYou deduct @D(@G{:d}@D)@W RP points from user @C{}@W.@n\r\n", amt, arg)
             send_to_imm(
-                g, str_format("ROLEPLAY: User {} has had {:d} RP points deducted by {}.", arg, amt, char_get_name(ch))
+                g, str_format("ROLEPLAY: User {} has had {:d} RP points deducted by {}.", arg, amt, ch.display_name())
             )
         log_imm_action(
-            g, str_format("ROLEPLAY: {} has been awarded {:d} RP points by {}.", arg, amt, char_get_name(ch))
+            g, str_format("ROLEPLAY: {} has been awarded {:d} RP points by {}.", arg, amt, ch.display_name())
         )  # quirk: says awarded for a deduction too
         reward_offline_user(g, arg, amt)
         return
 
     if amt > 0:
-        send_to_char(g, ch, "@WYou award @C{} @D(@G{:d}@D)@W RP points.@n\r\n", char_get_name(vict), amt)
-        send_to_char(
-            g,
-            vict,
-            "@D[@YROLEPLAY@D] @WYou have been awarded @D(@G{:d}@D)@W RP points by @C{}@W.@n\r\n",
-            amt,
-            char_get_name(ch),
+        ch.send("@WYou award @C{} @D(@G{:d}@D)@W RP points.@n\r\n", vict.display_name(), amt)
+        vict.send(
+            "@D[@YROLEPLAY@D] @WYou have been awarded @D(@G{:d}@D)@W RP points by @C{}@W.@n\r\n", amt, ch.display_name()
         )
-        send_to_imm(g, str_format("ROLEPLAY: {} has been awarded {:d} RP points by {}.", arg, amt, char_get_name(ch)))
+        send_to_imm(g, str_format("ROLEPLAY: {} has been awarded {:d} RP points by {}.", arg, amt, ch.display_name()))
         log_imm_action(
-            g, str_format("ROLEPLAY: {} has been awarded {:d} RP points by {}.", arg, amt, char_get_name(ch))
+            g, str_format("ROLEPLAY: {} has been awarded {:d} RP points by {}.", arg, amt, ch.display_name())
         )
     else:
-        send_to_char(g, ch, "@WYou deduct @D(@G{:d}@D)@W RP points from @C{}@W.@n\r\n", amt, char_get_name(vict))
-        send_to_char(
-            g, vict, "@D[@YROLEPLAY@D] @C{}@W deducts @D(@G{:d}@D)@W RP points from you.@n\r\n", char_get_name(ch), amt
-        )
+        ch.send("@WYou deduct @D(@G{:d}@D)@W RP points from @C{}@W.@n\r\n", amt, vict.display_name())
+        vict.send("@D[@YROLEPLAY@D] @C{}@W deducts @D(@G{:d}@D)@W RP points from you.@n\r\n", ch.display_name(), amt)
         send_to_imm(
             g,
             str_format(
-                "ROLEPLAY: {} has had {:d} RP points deducted by {}.", char_get_name(vict), amt, char_get_name(ch)
+                "ROLEPLAY: {} has had {:d} RP points deducted by {}.", vict.display_name(), amt, ch.display_name()
             ),
         )
         log_imm_action(
             g,
             str_format(
-                "ROLEPLAY: {} has had {:d} RP points deducted by {}.", char_get_name(vict), amt, char_get_name(ch)
+                "ROLEPLAY: {} has had {:d} RP points deducted by {}.", vict.display_name(), amt, ch.display_name()
             ),
         )
     vict.rp = vict.rp + amt
@@ -364,34 +346,34 @@ def do_permission(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: 
     arg2, rest = take_arg(rest)
 
     if str_eq_nocase("restrict", arg):
-        send_to_char(g, ch, "You have restricted character creation to standard race slection.\r\n")
-        send_to_imm(g, str_format("PERMISSION: {} restricted races again.", char_get_name(ch)))
+        ch.send("You have restricted character creation to standard race slection.\r\n")
+        send_to_imm(g, str_format("PERMISSION: {} restricted races again.", ch.display_name()))
         g.MAJIN_ALLOWED = False  # quirk: saiyans stay allowed
         return
     if not str_eq_nocase("unrestrict", arg):
-        send_to_char(g, ch, "You want to @Grestrict@n or @Gunrestrict@n?\r\n")
+        ch.send("You want to @Grestrict@n or @Gunrestrict@n?\r\n")
         return
     if str_eq_nocase("saiyan", arg2):
-        send_to_char(g, ch, "You have unrestricted saiyans for the very next character creation.\r\n")
-        send_to_imm(g, str_format("PERMISSION: {} unrestricted saiyans.", char_get_name(ch)))
+        ch.send("You have unrestricted saiyans for the very next character creation.\r\n")
+        send_to_imm(g, str_format("PERMISSION: {} unrestricted saiyans.", ch.display_name()))
         g.SAIYAN_ALLOWED = True
     elif str_eq_nocase("majin", arg2):
-        send_to_char(g, ch, "You have unrestricted majins for the very next character creation.\r\n")
-        send_to_imm(g, str_format("PERMISSION: {} unrestricted majins.", char_get_name(ch)))
+        ch.send("You have unrestricted majins for the very next character creation.\r\n")
+        send_to_imm(g, str_format("PERMISSION: {} unrestricted majins.", ch.display_name()))
         g.MAJIN_ALLOWED = True
     else:
-        send_to_char(g, ch, "You want to unrestrict which race? @Gsaiyan @nor @Gmajin@n?\r\n")
+        ch.send("You want to unrestrict which race? @Gsaiyan @nor @Gmajin@n?\r\n")
 
 
 @ported("do_interest")
 def do_interest(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if ch.admlevel < 5:
-        send_to_char(g, ch, "Huh!?\r\n")
+        ch.send("Huh!?\r\n")
         return
     if g.INTERESTTIME > 0:
-        send_to_char(g, ch, "INTEREST TIME: [{}]\r\n", asctime_text(g.INTERESTTIME))
+        ch.send("INTEREST TIME: [{}]\r\n", asctime_text(g.INTERESTTIME))
         return
-    send_to_char(g, ch, "Interest time has been initiated!\r\n")
+    ch.send("Interest time has been initiated!\r\n")
     g.INTERESTTIME = game_now(g) + 86400
     g.LASTINTEREST = game_now(g) + 86400
 
@@ -401,10 +383,10 @@ def do_hell(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
     arg, _ = take_arg(argument)
 
     if not arg:
-        send_to_char(g, ch, "Syntax: lockout (character)\n        lockout list\r\n")
+        ch.send("Syntax: lockout (character)\n        lockout list\r\n")
         return
     if any(str_eq_nocase(arg, name) for name in _SENIOR_IMMORTALS):
-        send_to_char(g, ch, "What are you smoking? You can't lockout senior imms.\r\n")
+        ch.send("What are you smoking? You can't lockout senior imms.\r\n")
         return
     if str_eq_nocase(arg, "list"):
         _print_lockout(g, ch)
@@ -416,8 +398,8 @@ def do_hell(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
         return
     d = vict.desc
     Crash_rentsave(g, vict, 0)
-    extract_char(g, vict)
-    _lock_write(g, ch, char_get_name(vict))
+    vict.extract()
+    _lock_write(g, ch, vict.display_name())
     if d is not None and d.connected != CON_PLAYING:
         d.connected = CON_CLOSE
         d.character = None
@@ -430,18 +412,18 @@ def do_advance(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     level, rest = take_arg(rest)
 
     if not name:
-        send_to_char(g, ch, "Advance who?\r\n")
+        ch.send("Advance who?\r\n")
         return
     victim = get_char_vis(g, ch, search_target(name), FindFlag.CHAR_WORLD)
     if victim is None:
-        send_to_char(g, ch, "That player is not here.\r\n")
+        ch.send("That player is not here.\r\n")
         return
 
-    if char_is_npc(victim):
-        send_to_char(g, ch, "NO!  Not on NPC's.\r\n")
+    if victim.is_npc():
+        ch.send("NO!  Not on NPC's.\r\n")
         return
     if not level:
-        send_to_char(g, ch, "[ 1 - 100 | demote ]\r\n")
+        ch.send("[ 1 - 100 | demote ]\r\n")
         return
     newlevel = parse_int(level)
     if newlevel <= 0:
@@ -450,20 +432,20 @@ def do_advance(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
             victim.basepl = 150
             victim.baseki = 150
             victim.basest = 150
-            send_to_char(g, ch, "They have now been demoted!\r\n")
-            send_to_char(g, victim, "You were demoted to level 1!\r\n")
+            ch.send("They have now been demoted!\r\n")
+            victim.send("You were demoted to level 1!\r\n")
             return
-        send_to_char(g, ch, "That's not a level!\r\n")
+        ch.send("That's not a level!\r\n")
         return
     if newlevel > 100:
-        send_to_char(g, ch, "100 is the highest possible level.\r\n")
+        ch.send("100 is the highest possible level.\r\n")
         return
-    if newlevel == char_get_level(victim):
-        send_to_char(g, ch, "They are already at that level.\r\n")
+    if newlevel == victim.total_level():
+        ch.send("They are already at that level.\r\n")
         return
-    oldlevel = char_get_level(victim)
-    if newlevel < char_get_level(victim):
-        send_to_char(g, ch, "You cannot demote a player.\r\n")
+    oldlevel = victim.total_level()
+    if newlevel < victim.total_level():
+        ch.send("You cannot demote a player.\r\n")
     else:
         act(g, "$n makes some strange gestures.\r\n"
             "A strange feeling comes upon you, like a giant hand, light comes down\r\n"
@@ -474,17 +456,17 @@ def do_advance(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
             "Suddenly a silent explosion of light snaps you back to reality.\r\n\r\n"
             "You feel slightly different.", False, ch, None, victim, act_target(act_to.vict))  # fmt: skip
 
-    send_to_char(g, ch, g.config_info.play.OK)
+    ch.send(g.config_info.play.OK)
 
     if newlevel < oldlevel:
         mud_log(
-            "(GC) {} demoted {} from level {:d} to {:d}.", char_get_name(ch), char_get_name(victim), oldlevel, newlevel
+            "(GC) {} demoted {} from level {:d} to {:d}.", ch.display_name(), victim.display_name(), oldlevel, newlevel
         )
     else:
         mud_log(
             "(GC) {} has advanced {} to level {:d} (from {:d})",
-            char_get_name(ch),
-            char_get_name(victim),
+            ch.display_name(),
+            victim.display_name(),
             newlevel,
             oldlevel,
         )
@@ -496,16 +478,16 @@ def do_advance(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
 @ported("do_handout")
 def do_handout(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if ch.admlevel < 3:
-        send_to_char(g, ch, "You can't do that.\r\n")
+        ch.send("You can't do that.\r\n")
         return
-    for j in each_desc(g):
+    for j in g.each_connection():
         who = j.character
-        if desc_is_playing(j) and who is not None and ch is not who and who.admlevel <= 0 and not char_is_npc(who):
+        if desc_is_playing(j) and who is not None and ch is not who and who.admlevel <= 0 and not who.is_npc():
             who.practice_points = who.practice_points + 10
 
-    send_to_all(g, str_format("@g{}@G hands out 10 practice sessions to everyone!@n\r\n", char_get_name(ch)))
-    mud_log("{} gave a handout of 10 PS to everyone.", char_get_name(ch))
-    log_imm_action(g, str_format("HANDOUT: {} has handed out 10 PS to everyone.", char_get_name(ch)))
+    send_to_all(g, str_format("@g{}@G hands out 10 practice sessions to everyone!@n\r\n", ch.display_name()))
+    mud_log("{} gave a handout of 10 PS to everyone.", ch.display_name())
+    log_imm_action(g, str_format("HANDOUT: {} has handed out 10 PS to everyone.", ch.display_name()))
 
 
 @ported("do_restore")
@@ -513,26 +495,26 @@ def do_restore(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     buf, _ = take_arg(argument)
 
     if not buf:
-        send_to_char(g, ch, "Whom do you wish to restore?\r\n")
+        ch.send("Whom do you wish to restore?\r\n")
         return
     if is_abbrev(buf, "all"):
-        send_to_imm(g, str_format("[Log: {} restored all.]", char_get_name(ch)))
-        log_imm_action(g, str_format("RESTORE: {} has restored all players.", char_get_name(ch)))
-        for j in each_desc(g):
+        send_to_imm(g, str_format("[Log: {} restored all.]", ch.display_name()))
+        log_imm_action(g, str_format("RESTORE: {} has restored all players.", ch.display_name()))
+        for j in g.each_connection():
             if desc_is_playing(j) and j.character is not None:
-                restore_by(g, j.character, ch)
-        send_to_char(g, ch, "Okay.\r\n")
+                j.character.restore_by(ch)
+        ch.send("Okay.\r\n")
         return
     vict = find_char(g, ch, search_target(buf), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
     if reject(vict, g, ch):
         return
-    if not char_is_npc(vict) and ch is not vict and vict.admlevel >= ch.admlevel:
-        send_to_char(g, ch, "They don't need your help.\r\n")
+    if not vict.is_npc() and ch is not vict and vict.admlevel >= ch.admlevel:
+        ch.send("They don't need your help.\r\n")
         return
-    restore_by(g, vict, ch)
-    send_to_char(g, ch, g.config_info.play.OK)
-    send_to_imm(g, str_format("[Log: {} restored {}.]", char_get_name(ch), char_get_name(vict)))
-    log_imm_action(g, str_format("RESTORE: {} has restored {}.", char_get_name(ch), char_get_name(vict)))
+    vict.restore_by(ch)
+    ch.send(g.config_info.play.OK)
+    send_to_imm(g, str_format("[Log: {} restored {}.]", ch.display_name(), vict.display_name()))
+    log_imm_action(g, str_format("RESTORE: {} has restored {}.", ch.display_name(), vict.display_name()))
 
 
 def perform_immort_vis(g: GameWorld, ch: Character) -> None:
@@ -541,8 +523,8 @@ def perform_immort_vis(g: GameWorld, ch: Character) -> None:
 
 @ported("do_invis")
 def do_invis(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    if char_is_npc(ch):
-        send_to_char(g, ch, "You can't do that!\r\n")
+    if ch.is_npc():
+        ch.send("You can't do that!\r\n")
         return
 
     arg, _ = take_arg(argument)
@@ -554,7 +536,7 @@ def do_invis(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         return
     level = parse_int(arg)
     if level > ch.admlevel:
-        send_to_char(g, ch, "You can't go invisible above your own level.\r\n")
+        ch.send("You can't go invisible above your own level.\r\n")
     elif level < 1:
         perform_immort_vis(g, ch)
     else:
@@ -569,22 +551,21 @@ def _wiz_log_level(g: GameWorld, ch: Character) -> int:
 
 
 def _reroll(g: GameWorld, ch: Character, vict: Character) -> bool:
-    send_to_char(g, ch, "Rerolling is not possible at this time, bug Iovan about it...\r\n")
-    mud_log("(GC) {} has rerolled {}.", char_get_name(ch), char_get_name(vict))
-    send_to_char(g, ch, "New stats: Str {:d}, Int {:d}, Wis {:d}, Dex {:d}, Con {:d}, Cha {:d}\r\n", vict.aff_abils.str, vict.aff_abils.intel,
-                 vict.aff_abils.wis, vict.aff_abils.dex, vict.aff_abils.con, vict.aff_abils.cha)  # fmt: skip
+    ch.send("Rerolling is not possible at this time, bug Iovan about it...\r\n")
+    mud_log("(GC) {} has rerolled {}.", ch.display_name(), vict.display_name())
+    ch.send("New stats: Str {:d}, Int {:d}, Wis {:d}, Dex {:d}, Con {:d}, Cha {:d}\r\n", vict.aff_abils.str, vict.aff_abils.intel, vict.aff_abils.wis, vict.aff_abils.dex, vict.aff_abils.con, vict.aff_abils.cha)  # fmt: skip
     return True
 
 
 def _pardon(g: GameWorld, ch: Character, vict: Character) -> bool:
     if not has_flag(vict, PlayerFlag.THIEF) and not has_flag(vict, PlayerFlag.KILLER):
-        send_to_char(g, ch, "Your victim is not flagged.\r\n")
+        ch.send("Your victim is not flagged.\r\n")
         return False
     set_flag(vict, PlayerFlag.THIEF, False)
     set_flag(vict, PlayerFlag.KILLER, False)
-    send_to_char(g, ch, "Pardoned.\r\n")
-    send_to_char(g, vict, "You have been pardoned by the Gods!\r\n")
-    mudlog(g, LOG_BRF, _wiz_log_level(g, ch), True, "(GC) {} pardoned by {}", char_get_name(vict), char_get_name(ch))
+    ch.send("Pardoned.\r\n")
+    vict.send("You have been pardoned by the Gods!\r\n")
+    mudlog(g, LOG_BRF, _wiz_log_level(g, ch), True, "(GC) {} pardoned by {}", vict.display_name(), ch.display_name())
     return True
 
 
@@ -597,10 +578,10 @@ def _notitle(g: GameWorld, ch: Character, vict: Character) -> bool:
         True,
         "(GC) Notitle {} for {} by {}.",
         _onoff(result),
-        char_get_name(vict),
-        char_get_name(ch),
+        vict.display_name(),
+        ch.display_name(),
     )
-    send_to_char(g, ch, "(GC) Notitle {} for {} by {}.\r\n", _onoff(result), char_get_name(vict), char_get_name(ch))
+    ch.send("(GC) Notitle {} for {} by {}.\r\n", _onoff(result), vict.display_name(), ch.display_name())
     return True
 
 
@@ -613,17 +594,17 @@ def _squelch(g: GameWorld, ch: Character, vict: Character) -> bool:
         True,
         "(GC) Squelch {} for {} by {}.",
         _onoff(result),
-        char_get_name(vict),
-        char_get_name(ch),
+        vict.display_name(),
+        ch.display_name(),
     )
-    send_to_char(g, ch, "(GC) Mute turned {} for {} by {}.\r\n", _onoff(result), char_get_name(vict), char_get_name(ch))
+    ch.send("(GC) Mute turned {} for {} by {}.\r\n", _onoff(result), vict.display_name(), ch.display_name())
     send_to_all(
         g,
         str_format(
             "@D[@RMUTE@D] @C{}@W has had mute turned @r{}@W by @C{}@W.\r\n",
-            char_get_name(vict),
+            vict.display_name(),
             _onoff(result),
-            char_get_name(ch),
+            ch.display_name(),
         ),
     )
     return True
@@ -638,37 +619,33 @@ def _freeze(g: GameWorld, ch: Character, vict: Character) -> bool:
     elif has_flag(vict, PlayerFlag.FROZEN):
         refusal = "Your victim is already pretty cold.\r\n"
     if refusal:
-        send_to_char(g, ch, refusal)
+        ch.send(refusal)
         return False
     set_flag(vict, PlayerFlag.FROZEN, True)
     vict.freeze_level = ch.admlevel
-    send_to_char(
-        g, vict, "A bitter wind suddenly rises and drains every erg of heat from your body!\r\nYou feel frozen!\r\n"
-    )
-    send_to_char(g, ch, "Frozen.\r\n")
+    vict.send("A bitter wind suddenly rises and drains every erg of heat from your body!\r\nYou feel frozen!\r\n")
+    ch.send("Frozen.\r\n")
     act(g, "A sudden cold wind conjured from nowhere freezes $n!", False, vict, None, None, act_target(act_to.room))
-    mudlog(g, LOG_BRF, _wiz_log_level(g, ch), True, "(GC) {} frozen by {}.", char_get_name(vict), char_get_name(ch))
+    mudlog(g, LOG_BRF, _wiz_log_level(g, ch), True, "(GC) {} frozen by {}.", vict.display_name(), ch.display_name())
     return True
 
 
 def _thaw(g: GameWorld, ch: Character, vict: Character) -> bool:
     if not has_flag(vict, PlayerFlag.FROZEN):
-        send_to_char(g, ch, "Sorry, your victim is not morbidly encased in ice at the moment.\r\n")
+        ch.send("Sorry, your victim is not morbidly encased in ice at the moment.\r\n")
         return False
     if vict.freeze_level > ch.admlevel:
-        send_to_char(
-            g,
-            ch,
+        ch.send(
             "Sorry, a level {:d} God froze {}... you can't unfreeze {}.\r\n",
             vict.freeze_level,
-            char_get_name(vict),
-            char_hmhr(vict),
+            vict.display_name(),
+            vict.him_her(),
         )
         return False
-    mudlog(g, LOG_BRF, _wiz_log_level(g, ch), True, "(GC) {} un-frozen by {}.", char_get_name(vict), char_get_name(ch))
+    mudlog(g, LOG_BRF, _wiz_log_level(g, ch), True, "(GC) {} un-frozen by {}.", vict.display_name(), ch.display_name())
     set_flag(vict, PlayerFlag.FROZEN, False)
-    send_to_char(g, vict, "A fireball suddenly explodes in front of you, melting the ice!\r\nYou feel thawed.\r\n")
-    send_to_char(g, ch, "Thawed.\r\n")
+    vict.send("A fireball suddenly explodes in front of you, melting the ice!\r\nYou feel thawed.\r\n")
+    ch.send("Thawed.\r\n")
     act(g, "A sudden fireball conjured from nowhere thaws $n!", False, vict, None, None, act_target(act_to.room))
     return True
 
@@ -676,10 +653,10 @@ def _thaw(g: GameWorld, ch: Character, vict: Character) -> bool:
 def _unaffect(g: GameWorld, ch: Character, vict: Character) -> bool:
     # quirk: the C++ tested the affects array's address, never null, so never says the victim has none
     while vict.affected:
-        affect_remove(g, vict, vict.affected[0])
+        vict.remove_affect(vict.affected[0])
     vict.affected_by = AffFlag(0)
-    send_to_char(g, vict, "There is a brief flash of light!\r\nYou feel slightly different.\r\n")
-    send_to_char(g, ch, "All spells removed.\r\n")
+    vict.send("There is a brief flash of light!\r\nYou feel slightly different.\r\n")
+    ch.send("All spells removed.\r\n")
     return True
 
 
@@ -700,16 +677,16 @@ def do_wizutil(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     arg, _ = take_arg(argument)
 
     if not arg:
-        send_to_char(g, ch, "Yes, but for whom?!?\r\n")
+        ch.send("Yes, but for whom?!?\r\n")
         return
     vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_WORLD, "There is no such player.\r\n")
     if reject(vict, g, ch):
         return
-    if char_is_npc(vict):
-        send_to_char(g, ch, "You can't do that to a mob!\r\n")
+    if vict.is_npc():
+        ch.send("You can't do that to a mob!\r\n")
         return
     if vict.admlevel > ch.admlevel:
-        send_to_char(g, ch, "Hmmm...you'd better not.\r\n")
+        ch.send("Hmmm...you'd better not.\r\n")
         return
     util = _WIZUTILS.get(subcmd)
     if util is None:
@@ -742,7 +719,7 @@ class _setting:
         return self.value
 
     def says(self, text: str, done: bool) -> bool:
-        send_to_char(self.g, self.ch, "{}", text)
+        self.ch.send("{}", text)
         return done
 
     def logged(self, what: str, totals: bool = False) -> bool:
@@ -754,19 +731,19 @@ class _setting:
             max(ADMLVL_GOD, ch.invis_level),
             True,
             "SET: {} has set {} for {}.",
-            char_get_name(ch),
+            ch.display_name(),
             what,
-            char_get_name(vict),
+            vict.display_name(),
         )
-        log_imm_action(g, str_format("SET: {} has set {} for {}.", char_get_name(ch), what, char_get_name(vict)))
+        log_imm_action(g, str_format("SET: {} has set {} for {}.", ch.display_name(), what, vict.display_name()))
         if totals:
-            affect_total(g, vict)
+            vict.affect_total()
         return True
 
     def not_godly_enough(self) -> bool:
         if self.ch.admlevel >= ADMLVL_IMPL or self.ch is self.vict:
             return False
-        send_to_char(self.g, self.ch, "You aren't godly enough for that!\r\n")
+        self.ch.send("You aren't godly enough for that!\r\n")
         return True
 
 
@@ -780,7 +757,7 @@ def _pref(flag: PrefFlag) -> Callable[[_setting], bool]:
 
 def _act_flag(flag: PlayerFlag) -> Callable[[_setting], bool]:
     def apply(s: _setting) -> bool:
-        char_set_player_flag(s.g, s.vict, flag, s.on)
+        s.vict.set_player_flag(flag, s.on)
         return True
 
     return apply
@@ -796,13 +773,13 @@ def _condition(condition: int) -> Callable[[_setting], bool]:
     def apply(s: _setting) -> bool:
         if str_eq_nocase(s.val, "off"):
             char_set_conditions(s.g, s.vict, condition, -1)
-            send_to_char(s.g, s.ch, "{}'s {} now off.\r\n", char_get_name(s.vict), s.field)
+            s.ch.send("{}'s {} now off.\r\n", s.vict.display_name(), s.field)
             return True
         if not is_number(s.val):
             return s.says("Must be 'off' or a value from 0 to 48.\r\n", False)
         s.value = parse_int(s.val)
         char_set_conditions(s.g, s.vict, condition, s.clamp(0, 48))
-        send_to_char(s.g, s.ch, "{}'s {} set to {:d}.\r\n", char_get_name(s.vict), s.field, s.value)
+        s.ch.send("{}'s {} set to {:d}.\r\n", s.vict.display_name(), s.field, s.value)
         return True
 
     return apply
@@ -821,7 +798,7 @@ def _look(set_: Callable[[Character, int], None], count: int) -> Callable[[_sett
 
 
 def _affects_again(s: _setting) -> bool:
-    affect_total(s.g, s.vict)
+    s.vict.affect_total()
     return True
 
 
@@ -838,13 +815,13 @@ def _practices(s: _setting) -> bool:
 
 def _set_title(s: _setting) -> bool:
     set_title(s.g, s.vict, s.val)
-    send_to_char(s.g, s.ch, "{}'s title is now: {}\r\n", char_get_name(s.vict), char_get_title(s.vict))
+    s.ch.send("{}'s title is now: {}\r\n", s.vict.display_name(), s.vict.display_title())
     return True
 
 
 def _set_nosummon(s: _setting) -> bool:
     _pref(PrefFlag.SUMMONABLE)(s)
-    send_to_char(s.g, s.ch, "Nosummon {} for {}.\r\n", _onoff(not s.on), char_get_name(s.vict))
+    s.ch.send("Nosummon {} for {}.\r\n", _onoff(not s.on), s.vict.display_name())
     return True
 
 
@@ -862,7 +839,7 @@ def _set_frozen(s: _setting) -> bool:
 
 
 def _set_level(s: _setting) -> bool:
-    if not char_is_npc(s.vict) and s.value > 100:
+    if not s.vict.is_npc() and s.value > 100:
         return s.says("You can't do that.\r\n", False)
     s.vict.level = max(0, s.value)
     return True
@@ -898,18 +875,12 @@ def _set_loadroom(s: _setting) -> bool:
         return s.says("That room does not exist!\r\n", False)
     set_flag(s.vict, PlayerFlag.LOADROOM, True)
     s.vict.load_room = room
-    send_to_char(
-        s.g,
-        s.ch,
-        "{} will enter at room #{:d}.\r\n",
-        char_get_name(s.vict),
-        raw_or_none(s.vict.load_room),
-    )
+    s.ch.send("{} will enter at room #{:d}.\r\n", s.vict.display_name(), raw_or_none(s.vict.load_room))
     return True
 
 
 def _set_idnum(s: _setting) -> bool:
-    if s.ch.idnum == 0 or char_is_npc(s.vict):
+    if s.ch.idnum == 0 or s.vict.is_npc():
         return False
     s.vict.idnum = s.value
     return True
@@ -965,7 +936,7 @@ def _set_olc(s: _setting) -> bool:
 
 def _set_race(s: _setting) -> bool:
     # quirk: by the setter's sex, not the victim's
-    race = race_find(s.val, s.ch.sex, not char_is_npc(s.vict))
+    race = race_find(s.val, s.ch.sex, not s.vict.is_npc())
     if race is None:
         return s.says("That is not a valid race for them.\r\n", False)
     s.vict.race = race
@@ -979,7 +950,7 @@ def _set_adminlevel(s: _setting) -> bool:
     if s.value < ADMLVL_NONE or s.value > s.ch.admlevel:
         return s.says("You can't set it to that.\r\n", False)
     if s.vict.admlevel != s.value:
-        admin_set(s.g, s.vict, s.value)
+        s.vict.set_admin_level(s.value)
     return True
 
 
@@ -1166,19 +1137,19 @@ def _strtoll(s: str) -> int:
 
 def _perform_set(g: GameWorld, ch: Character, vict: Character, f: _set_field, val_arg: str) -> bool:
     # Check to make sure all the levels are correct
-    if ch.admlevel != ADMLVL_IMPL and not char_is_npc(vict) and ch.admlevel <= vict.admlevel and vict is not ch:
-        send_to_char(g, ch, "Maybe that's not such a great idea...\r\n")
+    if ch.admlevel != ADMLVL_IMPL and not vict.is_npc() and ch.admlevel <= vict.admlevel and vict is not ch:
+        ch.send("Maybe that's not such a great idea...\r\n")
         return False
     if ch.admlevel < f.level:
-        send_to_char(g, ch, "You are not godly enough for that!\r\n")
+        ch.send("You are not godly enough for that!\r\n")
         return False
 
     # Make sure the PC/NPC is correct
-    if char_is_npc(vict) and not (f.pcnpc & _NPC):
-        send_to_char(g, ch, "You can't do that to a beast!\r\n")
+    if vict.is_npc() and not (f.pcnpc & _NPC):
+        ch.send("You can't do that to a beast!\r\n")
         return False
-    if not char_is_npc(vict) and not (f.pcnpc & _PC):
-        send_to_char(g, ch, "That can only be done to a beast!\r\n")
+    if not vict.is_npc() and not (f.pcnpc & _PC):
+        ch.send("That can only be done to a beast!\r\n")
         return False
 
     s = _setting(g, ch, vict, val_arg, f.name, 0, False)
@@ -1186,14 +1157,14 @@ def _perform_set(g: GameWorld, ch: Character, vict: Character, f: _set_field, va
         off = val_arg in ("off", "no")
         s.on = val_arg in ("on", "yes")
         if not s.on and not off:
-            send_to_char(g, ch, "Value must be 'on' or 'off'.\r\n")
+            ch.send("Value must be 'on' or 'off'.\r\n")
             return False
-        send_to_char(g, ch, "{} {} for {}.\r\n", f.name, _onoff(s.on), char_get_name(vict))
+        ch.send("{} {} for {}.\r\n", f.name, _onoff(s.on), vict.display_name())
     elif f.type == _NUMBER:
         s.value = _strtoll(val_arg)
-        send_to_char(g, ch, "{}'s {} set to {:d}.\r\n", char_get_name(vict), f.name, s.value)
+        ch.send("{}'s {} set to {:d}.\r\n", vict.display_name(), f.name, s.value)
     else:
-        send_to_char(g, ch, g.config_info.play.OK)
+        ch.send(g.config_info.play.OK)
 
     return f.apply(s)
 
@@ -1220,7 +1191,7 @@ def do_set(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
     value = skip_spaces(rest)  # the rest of the line
 
     if not name or not field:
-        send_to_char(g, ch, "Usage: set <victim> <field> <value>\r\n")
+        ch.send("Usage: set <victim> <field> <value>\r\n")
         return
 
     # find the target
@@ -1228,13 +1199,13 @@ def do_set(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
     if is_player:
         found = get_player_vis(g, ch, search_target(name), FindFlag.CHAR_WORLD)
         if found is None:
-            send_to_char(g, ch, "There is no such player.\r\n")
+            ch.send("There is no such player.\r\n")
             return
         vict = found
     elif not is_file:
         found = get_char_vis(g, ch, search_target(name), FindFlag.CHAR_WORLD)
         if found is None:
-            send_to_char(g, ch, "There is no such creature.\r\n")
+            ch.send("There is no such creature.\r\n")
             return
         vict = found
     else:
@@ -1244,12 +1215,12 @@ def do_set(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
         vict.player_specials = player_special_data()
         player_i = load_char(g, name, vict)
         if player_i < 0:
-            free_char(g, vict)
-            send_to_char(g, ch, "There is no such player.\r\n")
+            vict.free()
+            ch.send("There is no such player.\r\n")
             return
         if vict.admlevel >= ch.admlevel:
-            free_char(g, vict)
-            send_to_char(g, ch, "Sorry, you can't do that.\r\n")
+            vict.free()
+            ch.send("Sorry, you can't do that.\r\n")
             return
 
     # save the character if a change was made
@@ -1257,13 +1228,13 @@ def do_set(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
         if is_file:
             vict.pfilepos = player_i
             save_char(g, vict)
-            send_to_char(g, ch, "Saved in file.\r\n")
-        elif not char_is_npc(vict):
+            ch.send("Saved in file.\r\n")
+        elif not vict.is_npc():
             save_char(g, vict)
 
     # free the memory if we allocated it earlier
     if is_file:
-        free_char(g, vict)
+        vict.free()
 
 
 @ported("do_chown")
@@ -1272,7 +1243,7 @@ def do_chown(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     buf3, rest = take_arg(rest)
 
     if not buf2:
-        send_to_char(g, ch, "Syntax: chown <object> <character>.\r\n")
+        ch.send("Syntax: chown <object> <character>.\r\n")
         return
     victim = find_char(g, ch, search_target(buf3), FindFlag.CHAR_WORLD, "No one by that name here.\r\n")
     if reject(victim, g, ch):
@@ -1280,19 +1251,19 @@ def do_chown(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     refusal = ""
     if victim is ch:
         refusal = "Are you sure you're feeling ok?\r\n"
-    elif char_get_level(victim) >= char_get_level(ch):
+    elif victim.total_level() >= ch.total_level():
         refusal = "That's really not such a good idea.\r\n"
     elif not buf3:
         refusal = "Syntax: chown <object> <character>.\r\n"
     if refusal:
-        send_to_char(g, ch, refusal)
+        ch.send(refusal)
         return
 
     # What they wear by that name comes off first
     taken_off = False
     for i in range(NUM_WEARS):
         worn = victim.worn[i]
-        if worn is not None and char_can_see_obj(g, ch, worn) and isname(buf2, worn.name):
+        if worn is not None and ch.can_see_object(worn) and isname(buf2, worn.name):
             victim.inventory.add(victim.equipment.unequip(i))
             taken_off = True
     # then it's looked for, as the victim sees, among what they carry
@@ -1300,7 +1271,7 @@ def do_chown(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     obj = get_obj_in_list_vis(g, victim, t, victim.carrying)
     buf2 = t.name  # the finder took off any "2."
     if obj is None and not taken_off:
-        send_to_char(g, ch, "{} does not appear to have the {}.\r\n", char_get_name(victim), buf2)
+        ch.send("{} does not appear to have the {}.\r\n", victim.display_name(), buf2)
         return
     # quirk: if something came off but can't be found, the gestures are made with nothing
 

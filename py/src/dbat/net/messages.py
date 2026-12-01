@@ -19,9 +19,7 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.accessors import char_by_id
-from dbat.entities.character_utils import char_get_skill
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import each_desc
 from dbat.entities.room_utils import room_of
 from dbat.net.output import write_to_output
 from dbat.races import Race
@@ -69,22 +67,20 @@ def send_to_room(g: GameWorld, room: room_vnum | None, text: str) -> None:
             write_to_output(g, d, str_format("@c-----@CArena@c-----@n\r\n{}\r\n@c-----@CArena@c-----@n\r\n", text))
         if ch.listenroom is not None and ch.listenroom.value > 0:
             roll = rand_number(g, 1, 101)
-            if ch.listenroom == room and char_get_skill(ch, Skill.EAVESDROP) > roll:
+            if ch.listenroom == room and ch.skill(Skill.EAVESDROP) > roll:
                 write_to_output(g, d, str_format("-----Eavesdrop-----\r\n{}\r\n-----Eavesdrop-----\r\n", text))
 
 
 def arena_watch(g: GameWorld, ch: Character) -> room_vnum | None:
     """The room of the arena fighter ch watches, or None (and ch stops watching) if there is none."""
-    from dbat.entities.character_utils import char_in_arena
-    from dbat.entities.iterate import each_desc
 
     found = False
     room: room_vnum | None = None
-    for d in each_desc(g):
+    for d in g.each_connection():
         if d.connected != CON_PLAYING:
             continue
         assert d.character is not None
-        if char_in_arena(g, d.character) and ch.arenawatch == d.character.idnum:
+        if d.character.in_arena() and ch.arenawatch == d.character.idnum:
             found = True
             room = d.character.in_room
     if not found:
@@ -143,8 +139,6 @@ def _perform_act(g: GameWorld, orig: str, ch: Character | None, obj: Object | No
                  to: Character) -> None:  # fmt: skip
     """The message as to sees it, with its $ codes worked out, sent to to's connection and to its act triggers."""
     from dbat.dg.dg_triggers import act_mtrigger
-    from dbat.entities import character_utils as cu
-    from dbat.entities.object_utils import obj_sana
     from dbat.util.stringutils import CAP, fname
 
     room = MAX_STRING_LENGTH - 3  # the most of the message kept, before its "\r\n"
@@ -183,42 +177,42 @@ def _perform_act(g: GameWorld, orig: str, ch: Character | None, obj: Object | No
         at += 1
         if code == "n":
             assert ch is not None
-            i = cu.char_pers(g, ch, to)
+            i = ch.name_seen_by(to)
         elif code == "N":
-            i = cu.char_pers(g, vict_char(), to) if vict_obj is not None else ACTNULL
+            i = vict_char().name_seen_by(to) if vict_obj is not None else ACTNULL
             dg_victim = vict_char() if vict_obj is not None else None
         elif code == "m":
             assert ch is not None
-            i = cu.char_hmhr(ch)
+            i = ch.him_her()
         elif code == "M":
-            i = cu.char_hmhr(vict_char()) if vict_obj is not None else ACTNULL
+            i = vict_char().him_her() if vict_obj is not None else ACTNULL
             dg_victim = vict_char() if vict_obj is not None else None
         elif code == "s":
             assert ch is not None
-            i = cu.char_hshr(ch)
+            i = ch.his_her()
         elif code == "S":
-            i = cu.char_hshr(vict_char()) if vict_obj is not None else ACTNULL
+            i = vict_char().his_her() if vict_obj is not None else ACTNULL
             dg_victim = vict_char() if vict_obj is not None else None
         elif code == "e":
             assert ch is not None
-            i = cu.char_hssh(ch)
+            i = ch.he_she()
         elif code == "E":
-            i = cu.char_hssh(vict_char()) if vict_obj is not None else ACTNULL
+            i = vict_char().he_she() if vict_obj is not None else ACTNULL
             dg_victim = vict_char() if vict_obj is not None else None
         elif code == "o":
-            i = cu.obj_fname_for(g, obj, to) if obj is not None else ACTNULL
+            i = obj.name_for(to) if obj is not None else ACTNULL
         elif code == "O":
-            i = cu.obj_fname_for(g, vict_object(), to) if vict_obj is not None else ACTNULL
+            i = vict_object().name_for(to) if vict_obj is not None else ACTNULL
             dg_target = vict_object() if vict_obj is not None else None
         elif code == "p":
-            i = cu.obj_shortdesc_for(g, obj, to) if obj is not None else ACTNULL
+            i = obj.short_description_for(to) if obj is not None else ACTNULL
         elif code == "P":
-            i = cu.obj_shortdesc_for(g, vict_object(), to) if vict_obj is not None else ACTNULL
+            i = vict_object().short_description_for(to) if vict_obj is not None else ACTNULL
             dg_target = vict_object() if vict_obj is not None else None
         elif code == "a":
-            i = obj_sana(obj) if obj is not None else ACTNULL
+            i = obj.article() if obj is not None else ACTNULL
         elif code == "A":
-            i = obj_sana(vict_object()) if vict_obj is not None else ACTNULL
+            i = vict_object().article() if vict_obj is not None else ACTNULL
             dg_target = vict_object() if vict_obj is not None else None
         elif code == "T":
             i = _text_in(vict_obj)
@@ -246,7 +240,7 @@ def _perform_act(g: GameWorld, orig: str, ch: Character | None, obj: Object | No
     if to.desc is not None:
         write_to_output(g, to.desc, CAP(message))
 
-    if cu.char_is_npc(to) and g.dg_act_check and to is not ch:
+    if to.is_npc() and g.dg_act_check and to is not ch:
         act_mtrigger(g, to, message, ch, dg_victim, obj, dg_target)
 
     g.last_act_message = message
@@ -275,13 +269,7 @@ def act(
 ) -> str | None:
     """Tells whom target says about something ch did, with obj and vict_obj (a character, an object or text); the
     message the last act() made (quirk: even when it sent nothing this time), or None if there has been none."""
-    from dbat.entities.character_utils import (
-        char_can_see,
-        char_get_skill,
-        char_in_arena,
-        char_is_npc,
-    )
-    from dbat.entities.iterate import each_desc, room_people
+    from dbat.entities.iterate import room_people
 
     dcval = resskill = 0
     to_sleeping = target.even_asleep
@@ -293,15 +281,15 @@ def act(
 
     if target.sneak_resist and ch is not None and has_flag(ch, AffFlag.SNEAK):
         dcval = _roll_skill(g, ch, Skill.MOVE_SILENTLY)  # How difficult to counter?
-        if char_get_skill(ch, Skill.BALANCE):
-            dcval += char_get_skill(ch, Skill.BALANCE) // 10
+        if ch.skill(Skill.BALANCE):
+            dcval += ch.skill(Skill.BALANCE) // 10
         if ch.race is Race.MUTANT and (ch.genome[0] == 5 or ch.genome[1] == 5):
             dcval += 10
         resskill = Skill.SPOT  # Skill used to resist
     elif target.hide_resist and ch is not None and has_flag(ch, AffFlag.HIDE):
         dcval = _roll_skill(g, ch, Skill.HIDE)
-        if char_get_skill(ch, Skill.BALANCE):
-            dcval += char_get_skill(ch, Skill.BALANCE) // 10
+        if ch.skill(Skill.BALANCE):
+            dcval += ch.skill(Skill.BALANCE) // 10
         resskill = Skill.SPOT
 
     g.dg_act_check = int(not target.no_trig)
@@ -322,12 +310,12 @@ def act(
         return None
 
     if type_ == act_to.gmote:
-        for i in each_desc(g):
+        for i in g.each_connection():
             c = i.character
             if (
                 not i.connected
                 and c is not None
-                and (char_is_npc(c) or not has_flag(c, PrefFlag.NOGOSS))  # someone switched
+                and (c.is_npc() or not has_flag(c, PrefFlag.NOGOSS))  # someone switched
                 and not (c.player_specials is not None and PlayerFlag.WRITING in c.player_specials.player_flags)
                 and not has_flag(room_of(g, c.in_room), RoomFlag.SOUNDPROOF)
             ):
@@ -349,14 +337,14 @@ def act(
         return None
 
     if type_.value & act_to.room.value:  # quirk: act_to.notvict too, which has the bit
-        for d in each_desc(g):
+        for d in g.each_connection():
             if d.connected != CON_PLAYING:
                 continue
             dc = d.character
             assert dc is not None
             if (
                 ch is not None
-                and char_in_arena(g, ch)
+                and ch.in_arena()
                 and has_flag(dc, PrefFlag.ARENAWATCH)
                 and arena_watch(g, dc) == ch.in_room
             ):
@@ -366,17 +354,15 @@ def act(
                 roll = rand_number(g, 1, 101)
                 if not resskill or _roll_skill(g, dc, resskill) >= dcval:
                     eavesdrop = str_format("-----Eavesdrop-----\r\n{}\r\n-----Eavesdrop-----\r\n", str_)
-                    if (
-                        ch is not None and dc.listenroom == ch.in_room and char_get_skill(dc, Skill.EAVESDROP) > roll
-                    ) or (
-                        obj is not None and dc.listenroom == obj.in_room and char_get_skill(dc, Skill.EAVESDROP) > roll
+                    if (ch is not None and dc.listenroom == ch.in_room and dc.skill(Skill.EAVESDROP) > roll) or (
+                        obj is not None and dc.listenroom == obj.in_room and dc.skill(Skill.EAVESDROP) > roll
                     ):
                         _perform_act(g, eavesdrop, ch, obj, vict_obj, dc)
 
     for to in room_people(g, room):
         if not sendok(to, to_sleeping) or to is ch:
             continue
-        if hide_invisible and ch is not None and not char_can_see(g, to, ch):
+        if hide_invisible and ch is not None and not to.can_see(ch):
             continue
         if type_ != act_to.room and to is vict_obj:
             continue
@@ -388,9 +374,8 @@ def act(
 
 def send_to_all(g: GameWorld, text: str) -> None:
     """text to everyone playing."""
-    from dbat.entities.iterate import each_desc
 
-    for i in each_desc(g):
+    for i in g.each_connection():
         if i.connected != CON_PLAYING:
             continue
         write_to_output(g, i, text)
@@ -423,19 +408,18 @@ def act_triple_vict_last(g: GameWorld, m: act_msgs, ch: Character | None, obj: O
 
 def send_to_planet(g: GameWorld, type_: int, planet: RoomFlag, text: str) -> None:
     """text to everyone awake on the planet (type 0), or to those outside there who spot it."""
-    from dbat.entities.character_utils import char_get_skill, char_is_awake, char_is_outside
     from dbat.net.output import write_to_output
     from dbat.util.rng import axion_dice
 
     if not text:
         return
-    for i in each_desc(g):
+    for i in g.each_connection():
         tch = i.character
         if i.connected != CON_PLAYING or tch is None:
             continue
-        if not char_is_awake(tch) or not has_flag(room_of(g, tch.in_room), planet):
+        if not tch.is_awake() or not has_flag(room_of(g, tch.in_room), planet):
             continue
-        if type_ == 0 or (char_is_outside(g, tch) and char_get_skill(tch, Skill.SPOT) >= axion_dice(g, -5)):
+        if type_ == 0 or (tch.is_outside() and tch.skill(Skill.SPOT) >= axion_dice(g, -5)):
             write_to_output(g, i, text)
 
 
@@ -457,29 +441,25 @@ def show_help(g: GameWorld, t: descriptor_data, entry: str) -> None:
 
 def send_to_outdoor(g: GameWorld, text: str) -> None:
     """text to everyone playing who's awake and outdoors."""
-    from dbat.entities.character_utils import char_is_awake, char_is_outside
-    from dbat.entities.iterate import each_desc
 
     if not text:
         return
-    for i in each_desc(g):
+    for i in g.each_connection():
         if i.connected != CON_PLAYING or i.character is None:
             continue
-        if not char_is_awake(i.character) or not char_is_outside(g, i.character):
+        if not i.character.is_awake() or not i.character.is_outside():
             continue
         write_to_output(g, i, text)
 
 
 def send_to_moon(g: GameWorld, text: str) -> None:
     """text to everyone playing who's awake and can see a moon."""
-    from dbat.entities.character_utils import char_has_moon, char_is_awake
-    from dbat.entities.iterate import each_desc
 
     if not text:
         return
-    for i in each_desc(g):
+    for i in g.each_connection():
         if i.connected != CON_PLAYING or i.character is None:
             continue
-        if not char_is_awake(i.character) or not char_has_moon(g, i.character):
+        if not i.character.is_awake() or not i.character.has_moon():
             continue
         write_to_output(g, i, text)

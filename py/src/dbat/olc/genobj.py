@@ -7,11 +7,9 @@ from __future__ import annotations
 
 from dbat.consts import NO_ARG, SL_OBJ, SL_SHP, SL_ZON
 from dbat.entities import Object, ObjectPrototype
-from dbat.entities.extract import extract_obj, free_extracted_objects
-from dbat.entities.iterate import each_obj
+from dbat.entities.extract import free_extracted_objects
 from dbat.entities.objects import obj_assign, obj_get_vnum, obj_proto_of
-from dbat.entities.relocate import obj_to_room, obj_weight_changed
-from dbat.entities.zone_utils import zone_get_cmd
+from dbat.entities.relocate import obj_to_room
 from dbat.olc.genolc import add_to_save_list
 from dbat.olc.genzon import find_zone_by_thing
 from dbat.structs import Char, GameWorld, obj_vnum
@@ -56,7 +54,7 @@ def _update_objects(g: GameWorld, refobj: ObjectPrototype) -> int:
     """Fix all existing objects to have these values: every object in the game made from this prototype is replaced
     with the new one, keeping where it is, who uses it, its identity and its script."""
     count = 0
-    for obj in list(each_obj(g)):
+    for obj in list(g.each_object()):
         if obj.item_number != refobj.item_number:
             continue
         count += 1
@@ -80,7 +78,7 @@ def _update_objects(g: GameWorld, refobj: ObjectPrototype) -> int:
         # What it holds still counts towards its weight, and whoever carries it needs to know the change.
         contents = sum(inner.weight for inner in obj.inventory)
         obj.weight = obj.weight + contents
-        obj_weight_changed(g, obj, obj.weight - swap.weight)
+        obj.weight_changed(obj.weight - swap.weight)
     return count
 
 
@@ -96,7 +94,7 @@ def _index_object(g: GameWorld, obj: Object, ovnum: obj_vnum, ornum: obj_vnum) -
 
 
 def _first_object_of_proto(g: GameWorld, proto: ObjectPrototype) -> Object | None:
-    return next((obj for obj in each_obj(g) if obj.item_number == proto.item_number), None)
+    return next((obj for obj in g.each_object() if obj.item_number == proto.item_number), None)
 
 
 def delete_object(g: GameWorld, vnum: obj_vnum | None) -> obj_vnum | None:
@@ -126,9 +124,9 @@ def delete_object(g: GameWorld, vnum: obj_vnum | None) -> obj_vnum | None:
             elif tmp.in_obj is not None:
                 tmp.in_obj.inventory.add(content)
             else:
-                extract_obj(g, content)  # tmp is nowhere, so there's nowhere to put it
+                content.extract()  # tmp is nowhere, so there's nowhere to put it
         # Remove from g.objects, etc. - handles weight changes, and similar.
-        extract_obj(g, tmp)
+        tmp.extract()
 
     # No copy is left to share these, now that they have all been extracted and freed.
     free_extracted_objects(g, rnum)
@@ -149,7 +147,7 @@ def delete_object(g: GameWorld, vnum: obj_vnum | None) -> obj_vnum | None:
     for zone in g.zones.all():
         changed = False
         cmd_no = 0
-        while (c := chr((cmd := zone_get_cmd(g, zone, cmd_no)).command.code)) != "S":
+        while (c := chr((cmd := zone.cmd[cmd_no]).command.code)) != "S":
             if c == "P":  # the object put, or what it's put in
                 if obj_vnum(cmd.arg1) == rnum or obj_vnum(cmd.arg3) == rnum:
                     cmd.command = star

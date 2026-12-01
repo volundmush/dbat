@@ -47,23 +47,10 @@ from dbat.consts import (
 from dbat.db.boards import board_respond, board_vnum_of, write_board_message
 from dbat.entities import Character, Object
 from dbat.entities.character_utils import (
-    char_can_see,
-    char_can_see_obj,
-    char_get_language,
-    char_get_level,
-    char_get_name,
-    char_get_skill,
-    char_get_speaking,
-    char_get_user,
-    char_in_arena,
-    char_is_awake,
-    char_is_npc,
-    char_set_speaking,
-    send_to_char,
     send_to_imm,
 )
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import each_char, each_desc, room_contents, room_people
+from dbat.entities.iterate import room_contents, room_people
 from dbat.entities.room_utils import room_get_zone, room_of
 from dbat.name_table import name_table
 from dbat.net.messages import act, act_msgs, act_target, act_triple, send_to_all
@@ -104,30 +91,28 @@ def _ok(g: GameWorld) -> str:
 
 def _public_name(ch: Character) -> str:
     """How ch is named on the channels and in tells: by name if an immortal, else by account."""
-    return char_get_name(ch) if ch.admlevel > 0 else char_get_user(ch)
+    return ch.display_name() if ch.admlevel > 0 else ch.account_name()
 
 
 def _tongue(listener: Character, ch: Character) -> str:
     """ ", in an unfamiliar tongue," unless the listener knows what ch speaks."""
-    return "," if char_get_language(listener, char_get_speaking(ch)) else ", in an unfamiliar tongue,"
+    return "," if listener.language(ch.speaking()) else ", in an unfamiliar tongue,"
 
 
 def _list_languages(g: GameWorld, ch: Character) -> None:
     a = 0
-    send_to_char(g, ch, "Languages:\r\n[")
+    ch.send("Languages:\r\n[")
     for i in range(MIN_LANGUAGES, MAX_LANGUAGES + 1):
-        if char_get_language(ch, i):
-            send_to_char(
-                g,
-                ch,
+        if ch.language(i):
+            ch.send(
                 "{} {}{}{}",
                 "," if a != 0 else "",
-                "@r" if char_get_speaking(ch) == i else "@n",
+                "@r" if ch.speaking() == i else "@n",
                 _languages[i - MIN_LANGUAGES],
                 "@n",
             )
             a += 1
-    send_to_char(g, ch, "{} ]\r\n", " None!" if a == 0 else "")
+    ch.send("{} ]\r\n", " None!" if a == 0 else "")
 
 
 def _garble_text(g: GameWorld, text: list[str], known: int, lang: int) -> None:
@@ -145,27 +130,25 @@ def do_voice(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     from dbat.net.accounts import save_account
 
     text = skip_spaces(argument)
-    if char_is_npc(ch):
+    if ch.is_npc():
         return
     if ch.bonuses[BONUS_MUTE] > 0:
-        send_to_char(g, ch, "You're mute. You don't need to describe your voice.\r\n")
+        ch.send("You're mute. You don't need to describe your voice.\r\n")
         return
     if not text:
-        send_to_char(g, ch, "What are you changing your voice description to?\r\n")
+        ch.send("What are you changing your voice description to?\r\n")
         return
     if len(text) > 75:
-        send_to_char(g, ch, "Your voice description can not be longer than 75 characters.\r\n")
+        ch.send("Your voice description can not be longer than 75 characters.\r\n")
         return
     if "@" in text:
-        send_to_char(g, ch, "You can not use colorcode in voice descriptions.\r\n")
+        ch.send("You can not use colorcode in voice descriptions.\r\n")
         return
     changing = bool(ch.voice)
     if changing and ch.rp < 1:
-        send_to_char(
-            g, ch, "Your voice has already been set. You will need at least 1 RPP to be able to change it.\r\n"
-        )
+        ch.send("Your voice has already been set. You will need at least 1 RPP to be able to change it.\r\n")
         return
-    send_to_char(g, ch, "Your voice has now been set to: {}\r\n", text)
+    ch.send("Your voice has now been set to: {}\r\n", text)
     ch.voice = text
     if not changing:
         return
@@ -173,33 +156,33 @@ def do_voice(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     assert ch.desc is not None
     ch.desc.acct.rpp = ch.rp
     save_account(ch.desc)
-    send_to_char(g, ch, "@D(@cRPP@W: @w-1@D)@n\n\n")
+    ch.send("@D(@cRPP@W: @w-1@D)@n\n\n")
 
 
 @ported("do_languages")
 def do_languages(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if not g.config_info.play.enable_languages:
-        send_to_char(g, ch, "But everyone already understands everyone else!\r\n")
+        ch.send("But everyone already understands everyone else!\r\n")
         return
     arg, _ = take_arg(argument)
     if not arg:
         _list_languages(g, ch)
         return
     known = search_block(arg, _languages, False)
-    if known < 0 or MIN_LANGUAGES + known > MAX_LANGUAGES or not char_get_language(ch, MIN_LANGUAGES + known):
-        send_to_char(g, ch, "You do not know of any such language.\r\n")
+    if known < 0 or MIN_LANGUAGES + known > MAX_LANGUAGES or not ch.language(MIN_LANGUAGES + known):
+        ch.send("You do not know of any such language.\r\n")
         return
-    char_set_speaking(ch, MIN_LANGUAGES + known)
-    send_to_char(g, ch, "You now speak {}.\r\n", _languages[known])
+    ch.set_speaking(MIN_LANGUAGES + known)
+    ch.send("You now speak {}.\r\n", _languages[known])
 
 
 @ported("do_osay")
 def do_osay(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     argument = skip_spaces(argument)
-    if char_is_npc(ch):
+    if ch.is_npc():
         return
     if not argument:
-        send_to_char(g, ch, "Yes, but WHAT do you want to osay?\r\n")
+        ch.send("Yes, but WHAT do you want to osay?\r\n")
         return
     mine = str_format("@WYou @D[@mOSAY@D] @W'@w{}@W'@n", argument)
     theirs = str_format(
@@ -222,18 +205,17 @@ def _strip_address(text: list[str], name: str) -> bool:
 def _addressed(g: GameWorld, ch: Character, text: list[str]) -> Character | None:
     """Who in the room, if anyone, ch is talking to. Later ones win."""
     from dbat.commands.informative.rp import readIntro
-    from dbat.entities.character_utils import get_i_name
 
     to = None
     for tch in room_people(g, ch.in_room):
         if tch is ch or tch.desc is None:
             continue
-        if _strip_address(text, char_get_name(tch)):
+        if _strip_address(text, tch.display_name()):
             to = tch
             continue
-        if char_is_npc(tch) or char_is_npc(ch) or readIntro(ch, tch) != 1:
+        if tch.is_npc() or ch.is_npc() or readIntro(ch, tch) != 1:
             continue
-        if _strip_address(text, get_i_name(ch, tch)):
+        if _strip_address(text, ch.introduced_name(tch)):
             to = tch
     return to
 
@@ -253,12 +235,12 @@ def do_say(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
     text = [skip_spaces(argument)]
     if ch.bonuses[BONUS_MUTE] > 0:
         if ch.in_room is not None and ch.in_room > room_vnum(160):
-            send_to_char(g, ch, "You are mute and unable to talk though.\r\n")
+            ch.send("You are mute and unable to talk though.\r\n")
             return
-        send_to_char(g, ch, "You are mute and unable to talk though. You will be allowed to just for MUD School.")
+        ch.send("You are mute and unable to talk though. You will be allowed to just for MUD School.")
 
     if not text[0]:
-        send_to_char(g, ch, "Yes, but WHAT do you want to say?\r\n")
+        ch.send("Yes, but WHAT do you want to say?\r\n")
         return
 
     verb = _say_verb(text[0])
@@ -271,11 +253,11 @@ def do_say(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
             g, str_format("@w$n @Wsays to @g$N@W, '@C{}@W'@n", text[0]), True, ch, None, sch, act_target(act_to.notvict)
         )
 
-    if not char_is_npc(ch) and has_flag(ch, PrefFlag.NOREPEAT):
-        send_to_char(g, ch, _ok(g))
+    if not ch.is_npc() and has_flag(ch, PrefFlag.NOREPEAT):
+        ch.send(_ok(g))
     else:
         said = str_format("@WYou {}, '@C{}@W'@n\r\n", verb, text[0])
-        send_to_char(g, ch, said)
+        ch.send(said)
         add_history(g, ch, said, HIST_SAY)
         # quirk: with norepeat on, Shenron doesn't hear wishes
         if not shenron_hears(g, ch, text[0]):
@@ -292,20 +274,18 @@ def _tell_group_member(
     g: GameWorld, ch: Character, who: Character, said: list[str], as_act: str, garbled: bool
 ) -> None:
     """One of ch's group hears what ch told it."""
-    if not has_flag(who, AffFlag.GROUP) or who is ch or not char_is_awake(who):
+    if not has_flag(who, AffFlag.GROUP) or who is ch or not who.is_awake():
         return
     if not g.config_info.play.enable_languages:
         act(g, as_act, True, ch, None, who, act_target(act_to.vict, even_asleep=garbled))
         return
     # quirk: the garbling of what's said piles up, from each follower to the next
-    if garbled and not char_is_npc(ch) and not char_is_npc(who):
-        _garble_text(g, said, char_get_language(who, char_get_speaking(ch)), char_get_speaking(ch))
+    if garbled and not ch.is_npc() and not who.is_npc():
+        _garble_text(g, said, who.language(ch.speaking()), ch.speaking())
     # quirk: the leader hears it in green, the followers in white
-    send_to_char(
-        g,
-        who,
+    who.send(
         "{}@W tells the group{} @W'{}{}@W'@n\r\n",
-        char_get_name(ch) if char_can_see(g, who, ch) else "Someone",
+        ch.display_name() if who.can_see(ch) else "Someone",
         _tongue(who, ch),
         "" if garbled else "@G",
         said[0],
@@ -316,13 +296,13 @@ def _tell_group_member(
 def do_gsay(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     argument = skip_spaces(argument)
     if not has_flag(ch, AffFlag.GROUP):
-        send_to_char(g, ch, "But you are not the member of a group!\r\n")
+        ch.send("But you are not the member of a group!\r\n")
         return
-    if char_in_arena(g, ch):
-        send_to_char(g, ch, "Lol, no.\r\n")
+    if ch.in_arena():
+        ch.send("Lol, no.\r\n")
         return
     if not argument:
-        send_to_char(g, ch, "Yes, but WHAT do you want to group-say?\r\n")
+        ch.send("Yes, but WHAT do you want to group-say?\r\n")
         return
     master = ch.master
     leader = master if master is not None else ch
@@ -332,9 +312,9 @@ def do_gsay(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
     for fol in leader.followers:
         _tell_group_member(g, ch, fol, said, as_act, True)
     if has_flag(ch, PrefFlag.NOREPEAT):
-        send_to_char(g, ch, _ok(g))
+        ch.send(_ok(g))
     else:
-        send_to_char(g, ch, "@WYou tell the group, '@G{}@W'@n\r\n", argument)
+        ch.send("@WYou tell the group, '@G{}@W'@n\r\n", argument)
 
 
 def _perform_tell(g: GameWorld, ch: Character, vict: Character, arg: str) -> None:
@@ -344,58 +324,58 @@ def _perform_tell(g: GameWorld, ch: Character, vict: Character, arg: str) -> Non
     if languages:
         heard = str_format(
             "@[13]{} tells you{} '{}@[13]'@n\r\n",
-            char_get_name(ch) if char_can_see(g, vict, ch) else "Someone",
+            ch.display_name() if vict.can_see(ch) else "Someone",
             _tongue(vict, ch),
             arg,
         )
-    elif char_is_npc(ch):
-        heard = str_format("@Y{}@Y tells you '{}'@n\r\n", char_get_name(ch), arg)
+    elif ch.is_npc():
+        heard = str_format("@Y{}@Y tells you '{}'@n\r\n", ch.display_name(), arg)
     elif vict.admlevel < 1:
         heard = str_format("@Y{}@Y tells you '{}'@n\r\n", _public_name(ch), arg)
     else:
-        heard = str_format("@Y{}({})@Y tells you '{}'@n\r\n", char_get_user(ch), char_get_name(ch), arg)
-    send_to_char(g, vict, heard)
+        heard = str_format("@Y{}({})@Y tells you '{}'@n\r\n", ch.account_name(), ch.display_name(), arg)
+    vict.send(heard)
     # a mob's tell is kept in the history only when languages are on
-    if languages or not char_is_npc(ch):
+    if languages or not ch.is_npc():
         add_history(g, vict, heard, HIST_TELL)
 
-    if char_is_npc(ch) or has_flag(ch, PrefFlag.NOREPEAT):
-        send_to_char(g, ch, _ok(g))
+    if ch.is_npc() or has_flag(ch, PrefFlag.NOREPEAT):
+        ch.send(_ok(g))
     else:
         told = str_format("@YYou tell {}, '{}'@n\r\n", _public_name(vict), arg)
-        if ch.admlevel < 5 and vict.admlevel < 5 and not char_is_npc(vict):
+        if ch.admlevel < 5 and vict.admlevel < 5 and not vict.is_npc():
             send_to_imm(
                 g, str_format("@GTELL: @C{}@G tells @c{}, @W'@w{}@W'@n", _public_name(ch), _public_name(vict), arg)
             )
-        send_to_char(g, ch, told)
+        ch.send(told)
         add_history(g, ch, told, HIST_TELL)
 
-    if not char_is_npc(vict) and not char_is_npc(ch):
+    if not vict.is_npc() and not ch.is_npc():
         vict.last_tell = ch.idnum
 
 
 def _is_tell_ok(g: GameWorld, ch: Character, vict: Character) -> bool:
     """Whether ch may tell vict something, saying why not."""
-    mortal, to_mortal, player = ch.admlevel < 1, vict.admlevel < 1, not char_is_npc(ch)
+    mortal, to_mortal, player = ch.admlevel < 1, vict.admlevel < 1, not ch.is_npc()
     asleep_too = act_target(act_to.actor, even_asleep=True)
     if ch is vict:
-        send_to_char(g, ch, "You try to tell yourself something.\r\n")
-    elif player and char_get_level(ch) < 3 and to_mortal:
-        send_to_char(g, ch, "You need to be level 3 or higher to send or receive tells")
+        ch.send("You try to tell yourself something.\r\n")
+    elif player and ch.total_level() < 3 and to_mortal:
+        ch.send("You need to be level 3 or higher to send or receive tells")
     elif player and has_flag(ch, PrefFlag.AFK) and mortal:
-        send_to_char(g, ch, "You can't send tells when AFK.\r\n")
+        ch.send("You can't send tells when AFK.\r\n")
     elif player and has_flag(vict, PrefFlag.AFK):
         if not mortal:  # an immortal reaches them anyway
             return True
-        send_to_char(g, ch, "They are AFK right now, try later.\r\n")
-    elif not char_is_npc(vict) and char_get_level(vict) < 3 and mortal:
-        send_to_char(g, ch, "They need to be level 3 or higher to send or receive tells")
+        ch.send("They are AFK right now, try later.\r\n")
+    elif not vict.is_npc() and vict.total_level() < 3 and mortal:
+        ch.send("They need to be level 3 or higher to send or receive tells")
     elif player and has_flag(ch, PrefFlag.NOTELL) and to_mortal:
-        send_to_char(g, ch, "You can't tell other people while you have notell on.\r\n")
+        ch.send("You can't tell other people while you have notell on.\r\n")
     elif has_flag(room_of(g, ch.in_room), RoomFlag.SOUNDPROOF) and to_mortal:
-        send_to_char(g, ch, "The walls seem to absorb your words.\r\n")
-    elif char_is_npc(vict):
-        send_to_char(g, ch, "You can't send tells to mobs.\r\n")
+        ch.send("The walls seem to absorb your words.\r\n")
+    elif vict.is_npc():
+        ch.send("You can't send tells to mobs.\r\n")
     elif vict.desc is None:  # linkless
         act(g, "$E's linkless at the moment.", False, ch, None, vict, asleep_too)
     elif has_flag(vict, PlayerFlag.WRITING):
@@ -417,15 +397,15 @@ def _player_by_account(g: GameWorld, name: str) -> Character | None:
 
     def matches(k: descriptor_data) -> bool:
         c = k.character
-        if k.connected != CON_PLAYING or c is None or char_is_npc(c) or not k.acct.user:
+        if k.connected != CON_PLAYING or c is None or c.is_npc() or not k.acct.user:
             return False
         return (
             str_eq_nocase(k.acct.user, name)
             or _until_nul(name) in _until_nul(k.acct.user)
-            or ((str_eq_nocase(char_get_name(c), name) or name in char_get_name(c)) and c.admlevel > 0)
+            or ((str_eq_nocase(c.display_name(), name) or name in c.display_name()) and c.admlevel > 0)
         )
 
-    d = next((k for k in each_desc(g) if matches(k)), None)
+    d = next((k for k in g.each_connection() if matches(k)), None)
     return d.character if d is not None else None
 
 
@@ -436,18 +416,18 @@ def do_tell(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
     who, rest = take_word(argument)
     what = skip_spaces(rest)
     if not who or not what:
-        send_to_char(g, ch, "Who do you wish to tell what??\r\n")
+        ch.send("Who do you wish to tell what??\r\n")
         return
-    if not char_is_npc(ch):
+    if not ch.is_npc():
         who = CAP(who)
         vict = _player_by_account(g, who)
         if vict is None:
-            send_to_char(g, ch, "No user around with that name.")
+            ch.send("No user around with that name.")
             return
     else:
         vict = get_player_vis(g, ch, search_target(who), FindFlag.CHAR_WORLD)
         if vict is None:
-            send_to_char(g, ch, g.config_info.play.NOPERSON)
+            ch.send(g.config_info.play.NOPERSON)
             return
     if _is_tell_ok(g, ch, vict):
         _perform_tell(g, ch, vict, what)
@@ -455,26 +435,26 @@ def do_tell(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
 
 @ported("do_reply")
 def do_reply(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    if char_is_npc(ch):
+    if ch.is_npc():
         return
     if has_flag(room_of(g, ch.in_room), RoomFlag.HBTC):
-        send_to_char(g, ch, "This is a different dimension!\r\n")
+        ch.send("This is a different dimension!\r\n")
         return
     if has_flag(room_of(g, ch.in_room), RoomFlag.PAST):
-        send_to_char(g, ch, "This is the past, you can't send tells!\r\n")
+        ch.send("This is the past, you can't send tells!\r\n")
         return
     text = skip_spaces(argument)
     if ch.last_tell == NO_LAST_TELL:
-        send_to_char(g, ch, "You have nobody to reply to!\r\n")
+        ch.send("You have nobody to reply to!\r\n")
         return
     if not text:
-        send_to_char(g, ch, "What is your reply?\r\n")
+        ch.send("What is your reply?\r\n")
         return
     # Found by idnum, so a reply reaches someone who has logged out and back in
     last = ch.last_tell
-    tch = next((c for c in each_char(g) if not char_is_npc(c) and c.idnum == last), None)
+    tch = next((c for c in g.each_character() if not c.is_npc() and c.idnum == last), None)
     if tch is None:
-        send_to_char(g, ch, "They are no longer playing.\r\n")
+        ch.send("They are no longer playing.\r\n")
     elif _is_tell_ok(g, ch, tch):
         _perform_tell(g, ch, tch, text)
 
@@ -522,21 +502,19 @@ _HEARINGS = ((0, "everything"), (10, "a lot of"), (20, "some of"), (30, "little 
 
 def _handle_whisper(g: GameWorld, buf: list[str], ch: Character, vict: Character) -> None:
     for tch in room_people(g, ch.in_room):
-        if char_is_npc(tch) or tch is ch or tch is vict or not char_get_skill(tch, Skill.LISTEN):
+        if tch.is_npc() or tch is ch or tch is vict or not tch.skill(Skill.LISTEN):
             continue
-        skill = char_get_skill(tch, Skill.LISTEN)
+        skill = tch.skill(Skill.LISTEN)
         roll1 = rand_number(g, 10, 30)
         roll = rand_number(g, roll1, 110)
         heard = next((i for i, (short_by, _) in enumerate(_HEARINGS) if skill + short_by >= roll), None)
         if heard is None:
-            send_to_char(g, tch, "@WYou were unable to overhear anything that was whispered.@n\r\n")
+            tch.send("@WYou were unable to overhear anything that was whispered.@n\r\n")
             continue
         if heard == 0:
-            send_to_char(g, tch, "@WYou overhear everything whispered, @W'@m{}@W'@n\r\n", _overhear(g, buf, 3))
+            tch.send("@WYou overhear everything whispered, @W'@m{}@W'@n\r\n", _overhear(g, buf, 3))
         else:
-            send_to_char(
-                g,
-                tch,
+            tch.send(
                 "@WYou overhear {} what is whispered, @W'@m{}@W'@n\r\n",
                 _HEARINGS[heard][1],
                 _overhear(g, buf, 3 - heard),
@@ -546,31 +524,31 @@ def _handle_whisper(g: GameWorld, buf: list[str], ch: Character, vict: Character
 @ported("do_spec_comm")
 def do_spec_comm(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     if ch.bonuses[BONUS_MUTE] > 0:
-        send_to_char(g, ch, "You are mute and unable to talk though.\r\n")
+        ch.send("You are mute and unable to talk though.\r\n")
         return
     how = next(t for t in _QUIET_TALKS if t.subcmd in (subcmd, -1) or t.subcmd < 0)
     who, rest = take_word(argument)
     what = [skip_spaces(rest)]
     if not who or not what[0]:
-        send_to_char(g, ch, "Whom do you want to {}.. and what??\r\n", how.sing)
+        ch.send("Whom do you want to {}.. and what??\r\n", how.sing)
         return
     vict = get_char_vis(g, ch, search_target(who), FindFlag.CHAR_ROOM)
     if vict is None:
-        send_to_char(g, ch, g.config_info.play.NOPERSON)
+        ch.send(g.config_info.play.NOPERSON)
         return
     if vict is ch:
-        send_to_char(g, ch, "You can't get your mouth close enough to your ear...\r\n")
+        ch.send("You can't get your mouth close enough to your ear...\r\n")
         return
     if g.config_info.play.enable_languages:
         garbled = [what[0]]
-        _garble_text(g, garbled, char_get_language(vict, char_get_speaking(ch)), char_get_speaking(ch))
+        _garble_text(g, garbled, vict.language(ch.speaking()), ch.speaking())
         heard = str_format("$n {} you{} '{}'", how.plur, _tongue(vict, ch), garbled[0])
     else:
         heard = str_format("@c$n @W{} you '@m{}@W'@n", how.plur, what[0])
     act(g, heard, False, ch, None, vict, act_target(act_to.vict))
 
-    if not char_is_npc(ch) and has_flag(ch, PrefFlag.NOREPEAT):
-        send_to_char(g, ch, _ok(g))
+    if not ch.is_npc() and has_flag(ch, PrefFlag.NOREPEAT):
+        ch.send(_ok(g))
     else:
         act(
             g,
@@ -601,28 +579,28 @@ def _writing_things(
     if penname.name:  # both named
         paper = get_obj_in_list_vis(g, ch, papername, ch.carrying)
         if paper is None:
-            send_to_char(g, ch, "You have no {}.\r\n", papername.name)
+            ch.send("You have no {}.\r\n", papername.name)
             return None
         pen = get_obj_in_list_vis(g, ch, penname, ch.carrying)
         if pen is None:
-            send_to_char(g, ch, "You have no {}.\r\n", penname.name)
+            ch.send("You have no {}.\r\n", penname.name)
             return None
         return paper, pen
     # one named, the other held
     paper = get_obj_in_list_vis(g, ch, papername, ch.carrying)
     if paper is None:
-        send_to_char(g, ch, "There is no {} in your inventory.\r\n", papername.name)
+        ch.send("There is no {} in your inventory.\r\n", papername.name)
         return None
     named_pen = paper.type_flag == ITEM_PEN
     if not named_pen and paper.type_flag != ITEM_NOTE:
-        send_to_char(g, ch, "That thing has nothing to do with writing.\r\n")
+        ch.send("That thing has nothing to do with writing.\r\n")
         return None
     held = ch.worn[WEAR_WIELD2]
     if held is None:
-        send_to_char(g, ch, "You can't write with {} {} alone.\r\n", AN(papername.name), papername.name)
+        ch.send("You can't write with {} {} alone.\r\n", AN(papername.name), papername.name)
         return None
-    if not char_can_see_obj(g, ch, held):
-        send_to_char(g, ch, "The stuff in your hand is invisible!  Yeech!!\r\n")
+    if not ch.can_see_object(held):
+        ch.send("The stuff in your hand is invisible!  Yeech!!\r\n")
         return None
     return (held, paper) if named_pen else (paper, held)
 
@@ -639,7 +617,7 @@ def do_write(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     if ch.desc is None:
         return
     if not papername:
-        send_to_char(g, ch, "write on [what] with [what pen?]\r\n")
+        ch.send("write on [what] with [what pen?]\r\n")
         return
     found = _writing_things(g, ch, search_target(papername), search_target(penname))
     if found is None:
@@ -653,8 +631,8 @@ def do_write(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         return
     # Something on it, display it as that's in input buffer.
     if paper.action_description:
-        send_to_char(g, ch, "There's something written on it already:\r\n")
-        send_to_char(g, ch, "{}", paper.action_description)
+        ch.send("There's something written on it already:\r\n")
+        ch.send("{}", paper.action_description)
     act(g, "$n begins to jot down a note.", True, ch, None, None, act_target(act_to.room))
     set_flag(paper, ExtraFlag.UNIQUE_SAVE, True)
     send_editor_help(g, nn(ch.desc))
@@ -665,28 +643,28 @@ def do_write(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 def do_page(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, rest = take_word(argument)
     buf2 = skip_spaces(rest)
-    if char_is_npc(ch):
-        send_to_char(g, ch, "Monsters can't page.. go away.\r\n")
+    if ch.is_npc():
+        ch.send("Monsters can't page.. go away.\r\n")
         return
     if not arg:
-        send_to_char(g, ch, "Whom do you wish to page?\r\n")
+        ch.send("Whom do you wish to page?\r\n")
         return
     buf = str_format("\007\007*$n* {}", buf2)
     if str_eq_nocase(arg, "all"):
         if not has_flag(ch, AdminFlag.TELLALL):
-            send_to_char(g, ch, "You will never be godly enough to do that!\r\n")
+            ch.send("You will never be godly enough to do that!\r\n")
             return
-        for d in each_desc(g):
+        for d in g.each_connection():
             if d.connected == CON_PLAYING and d.character is not None:
                 act(g, buf, False, ch, None, d.character, act_target(act_to.vict))
         return
     vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_WORLD)
     if vict is None:
-        send_to_char(g, ch, "There is no such person in the game!\r\n")
+        ch.send("There is no such person in the game!\r\n")
         return
     act(g, buf, False, ch, None, vict, act_target(act_to.vict))
     if has_flag(ch, PrefFlag.NOREPEAT):
-        send_to_char(g, ch, _ok(g))
+        ch.send(_ok(g))
     else:
         act(g, buf, False, ch, None, vict, act_target(act_to.actor))
 
@@ -753,14 +731,12 @@ def _hears(g: GameWorld, ch: Character, i: descriptor_data, subcmd: int) -> bool
     who = i.character
     if i.connected != CON_PLAYING or i is ch.desc or who is None:
         return False
-    if not char_is_npc(who) and (has_flag(who, _CHANNELS[subcmd].off_flag) or has_flag(who, PlayerFlag.WRITING)):
+    if not who.is_npc() and (has_flag(who, _CHANNELS[subcmd].off_flag) or has_flag(who, PlayerFlag.WRITING)):
         return False
     if has_flag(room_of(g, who.in_room), RoomFlag.SOUNDPROOF):
         return False
     # a shout carries through the zone, to those awake
-    return subcmd != SCMD_SHOUT or (
-        room_get_zone(g, ch.in_room) is room_get_zone(g, who.in_room) and char_is_awake(who)
-    )
+    return subcmd != SCMD_SHOUT or (room_get_zone(g, ch.in_room) is room_get_zone(g, who.in_room) and who.is_awake())
 
 
 def _heard_as(g: GameWorld, ch: Character, who: Character, subcmd: int, text: list[str]) -> str:
@@ -768,7 +744,7 @@ def _heard_as(g: GameWorld, ch: Character, who: Character, subcmd: int, text: li
     c = _CHANNELS[subcmd]
     if g.config_info.play.enable_languages:
         # quirk: the garbling of what's said piles up, from each listener to the next
-        _garble_text(g, text, char_get_language(who, char_get_speaking(ch)), char_get_speaking(ch))
+        _garble_text(g, text, who.language(ch.speaking()), ch.speaking())
         return str_format(
             "{}{} {}s{} '{}@n'{}", c.colour, _public_name(ch), c.name, _tongue(who, ch), text[0], c.colour
         )
@@ -779,31 +755,31 @@ def _heard_as(g: GameWorld, ch: Character, who: Character, subcmd: int, text: li
         return str_format("{}@W$n@W {}s@W, '@w{}@W'@n{}", c.colour, c.name, t, c.colour)
     if ch.admlevel > 0:
         return str_format("{}@W$n {}s@W, '@w{}@W'@n{}", c.colour, c.name, t, c.colour)
-    if not char_is_npc(ch) and has_flag(ch, PrefFlag.HIDE) and ch is not who:
+    if not ch.is_npc() and has_flag(ch, PrefFlag.HIDE) and ch is not who:
         if who.admlevel < ADMLVL_IMMORT:
             return str_format("{}@WAnonymous Player {}s@W, '@w{}@W'@n{}", c.colour, c.name, t, c.colour)
         return str_format(
             "{}@W{}(H) {}s@W, '@w{}@W'@n{}",
             c.colour,
-            char_get_name(ch) if who.admlevel > 0 else char_get_user(ch),
+            ch.display_name() if who.admlevel > 0 else ch.account_name(),
             c.name,
             t,
             c.colour,
         )
     if who.admlevel > 0:
-        return str_format("{}@W{} ($n) {}s@W, '@w{}@W'@n{}", c.colour, char_get_user(ch), c.name, t, c.colour)
-    return str_format("{}@W{} {}s@W, '@w{}@W'@n{}", c.colour, char_get_user(ch), c.name, t, c.colour)
+        return str_format("{}@W{} ($n) {}s@W, '@w{}@W'@n{}", c.colour, ch.account_name(), c.name, t, c.colour)
+    return str_format("{}@W{} {}s@W, '@w{}@W'@n{}", c.colour, ch.account_name(), c.name, t, c.colour)
 
 
 def _count_spam(g: GameWorld, ch: Character) -> None:
     """Three channel lines in a row freeze a mortal, who is told so with everyone else."""
     if ch.spam >= 3 and ch.admlevel < 1:
-        send_to_imm(g, str_format("SPAMMING: {} has been frozen for spamming!\r\n", char_get_name(ch)))
+        send_to_imm(g, str_format("SPAMMING: {} has been frozen for spamming!\r\n", ch.display_name()))
         send_to_all(
             g,
             str_format(
                 "@rSPAMMING@D: @C{}@w has been frozen for spamming, let that be a lesson to 'em.@n\r\n",
-                char_get_name(ch),
+                ch.display_name(),
             ),
         )
         set_flag(ch, PlayerFlag.FROZEN, True)
@@ -821,13 +797,13 @@ def do_gen_comm(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
     if ch.desc is None:
         return
     if has_flag(ch, PlayerFlag.NOSHOUT):
-        send_to_char(g, ch, "{}", _CHANNELS[subcmd].cant)
+        ch.send("{}", _CHANNELS[subcmd].cant)
         return
     if has_flag(room_of(g, ch.in_room), RoomFlag.SOUNDPROOF):
-        send_to_char(g, ch, "The walls seem to absorb your words.\r\n")
+        ch.send("The walls seem to absorb your words.\r\n")
         return
     if subcmd == SCMD_SHOUT and ch.bonuses[BONUS_MUTE] > 0:
-        send_to_char(g, ch, "You are mute and are incapable of speech.\r\n")
+        ch.send("You are mute and are incapable of speech.\r\n")
         return
 
     text = skip_spaces(argument)
@@ -840,27 +816,25 @@ def do_gen_comm(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
 
     c = _CHANNELS[subcmd]
     # level_can_shout defined in config.c
-    if char_get_level(ch) < g.config_info.play.level_can_shout:
-        send_to_char(
-            g, ch, "You must be at least level {:d} before you can {}.\r\n", g.config_info.play.level_can_shout, c.name
-        )
+    if ch.total_level() < g.config_info.play.level_can_shout:
+        ch.send("You must be at least level {:d} before you can {}.\r\n", g.config_info.play.level_can_shout, c.name)
         return
-    if not char_is_npc(ch) and has_flag(ch, c.off_flag):
-        send_to_char(g, ch, "{}", c.not_on)
+    if not ch.is_npc() and has_flag(ch, c.off_flag):
+        ch.send("{}", c.not_on)
         return
     if not text:
-        send_to_char(g, ch, "Yes, {}, fine, {} we must, but WHAT???\r\n", c.name, c.name)
+        ch.send("Yes, {}, fine, {} we must, but WHAT???\r\n", c.name, c.name)
         return
     held = [delete_doubledollar(text)]
 
-    if not char_is_npc(ch) and has_flag(ch, PrefFlag.NOREPEAT):
-        send_to_char(g, ch, _ok(g))
+    if not ch.is_npc() and has_flag(ch, PrefFlag.NOREPEAT):
+        ch.send(_ok(g))
     else:
         said = str_format("{}@WYou {}@W, '@w{}@W'{}@n\r\n", c.colour, c.name, held[0], c.colour)
-        send_to_char(g, ch, said)
+        ch.send(said)
         add_history(g, ch, said, c.history)
 
-    for i in each_desc(g):
+    for i in g.each_connection():
         if not _hears(g, ch, i, subcmd):
             continue
         assert i.character is not None
@@ -874,18 +848,18 @@ def do_gen_comm(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
 
 @ported("do_respond")
 def do_respond(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    if char_is_npc(ch):
-        send_to_char(g, ch, "As a mob, you never bothered to learn to read or write.\r\n")
+    if ch.is_npc():
+        ch.send("As a mob, you never bothered to learn to read or write.\r\n")
         return
     board = _board_at_hand(g, ch)
     if board is None:
-        send_to_char(g, ch, "Sorry, you may only reply to messages posted on a board.\r\n")
+        ch.send("Sorry, you may only reply to messages posted on a board.\r\n")
         return
     number, _ = take_arg(argument)
     if not number:
-        send_to_char(g, ch, "Respond to what?\r\n")
+        ch.send("Respond to what?\r\n")
         return
     if not is_digit(number[0]) or not parse_int(number):
-        send_to_char(g, ch, "You must type the number of the message you wish to reply to.\r\n")
+        ch.send("You must type the number of the message you wish to reply to.\r\n")
         return
     board_respond(g, board_vnum_of(g, board), ch, parse_int(number))

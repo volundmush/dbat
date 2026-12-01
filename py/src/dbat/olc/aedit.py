@@ -21,7 +21,6 @@ from dbat.consts import (
     position_types,
 )
 from dbat.db.text.socials import save_socials
-from dbat.entities.character_utils import char_get_name, send_to_char
 from dbat.net.output import write_to_output
 from dbat.olc.genolc import add_to_save_list, remove_from_save_list
 from dbat.olc.session import begin_editing, leave_olc, olc_session, open_session
@@ -113,7 +112,7 @@ class social_editor(olc_session):
 
     def log_leaving(self, g: GameWorld, d: descriptor_data) -> None:
         ch = nn(d.character)
-        mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "OLC: {} stops editing zone {:d} allowed zone {:d}", char_get_name(ch), -1,
+        mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "OLC: {} stops editing zone {:d} allowed zone {:d}", ch.display_name(), -1,
                raw_or_none(ch.olc_zone))  # fmt: skip
 
     def menu(self, g: GameWorld, d: descriptor_data) -> None:
@@ -191,7 +190,7 @@ class social_editor(olc_session):
             if answer in ("y", "Y"):
                 command = action.command
                 self.save(g)
-                mudlog(g, LOG_CMP, ADMLVL_IMPL, True, "OLC: {} edits action {}", char_get_name(ch), command)
+                mudlog(g, LOG_CMP, ADMLVL_IMPL, True, "OLC: {} edits action {}", ch.display_name(), command)
                 leave_olc(g, d)
                 write_to_output(g, d, "Action saved to disk.\r\n")
             elif answer in ("n", "N"):
@@ -305,9 +304,9 @@ def start_social_editor(g: GameWorld, d: descriptor_data, arg: str) -> None:
     if not editor.find_from(g, 0):
         i = find_named_command(g, arg)
         if i != -1:
-            send_to_char(g, ch, "The '{}' command already exists ({}).\r\n", arg, g.complete_cmd_info[i].command)
+            ch.send("The '{}' command already exists ({}).\r\n", arg, g.complete_cmd_info[i].command)
             leave_olc(g, d)
             return
     editor.ask(g, d)
     begin_editing(g, d, CON_AEDIT)
-    mudlog(g, LOG_CMP, ADMLVL_IMMORT, True, "OLC: {} starts editing actions.", char_get_name(ch))
+    mudlog(g, LOG_CMP, ADMLVL_IMMORT, True, "OLC: {} starts editing actions.", ch.display_name())

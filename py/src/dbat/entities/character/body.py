@@ -1,0 +1,172 @@
+"""Character methods: body (PYTHON_PORT.md §8.8). A mixin: Character (or MobTemplate, for the
+*Template class) inherits it; its methods annotate self as that class, which pyright allows only
+with reportGeneralTypeIssues off here."""
+
+# pyright: reportGeneralTypeIssues=false
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+lazy from dbat.consts import PULSE_1SEC, WEAR_WIELD1, WEAR_WIELD2, AffFlag, BodyPart, MobFlag, PlayerFlag, act_to
+lazy from dbat.entities import Character
+lazy from dbat.entities.character_utils import LIMB_NAMES
+lazy from dbat.entities.flags import has_flag, set_flag
+lazy from dbat.races import Race
+lazy from dbat.util.rng import rand_number
+
+if TYPE_CHECKING:
+    pass
+
+__all__ = ["Body"]
+
+
+class Body:
+    __slots__ = ()
+
+    def set_body_part(self: Character, where: int, on: bool) -> None:
+        part = BodyPart.from_bit(where)
+        if part is not None:
+            self.bodyparts = self.bodyparts.with_flag(part, on)
+
+    def has_body_part(self: Character, where: int) -> bool:
+        part = BodyPart.from_bit(where)
+        return part is not None and part in self.bodyparts
+
+    def has_genome(self: Character, i: int) -> bool:
+        return self.genome[0] == i or self.genome[1] == i
+
+    def has_tail(self: Character) -> bool:
+        if not self.race.has_tail():
+            return False
+        if self.race in (Race.ICER, Race.BIO):
+            return has_flag(self, PlayerFlag.TAIL)
+        return has_flag(self, PlayerFlag.STAIL)
+
+    def lose_tail(self: Character) -> None:
+        """ch's tail, if they have one, off: left lying in the room, an oozaru reverting."""
+        g = self.world
+        from dbat.systems.fight import remove_limb
+        from dbat.systems.weather import oozaru_revert
+
+        if not self.has_tail():
+            return
+        if self.race in (Race.ICER, Race.BIO):
+            set_flag(self, PlayerFlag.TAIL, False)
+            remove_limb(g, self, 6)
+            self.tail_growth = 0
+        elif self.race in (Race.SAIYAN, Race.HALFBREED):
+            set_flag(self, PlayerFlag.STAIL, False)
+            remove_limb(g, self, 5)
+            if has_flag(self, PlayerFlag.OOZARU):
+                oozaru_revert(g, self)
+            self.tail_growth = 0
+
+    def gain_tail(self: Character, announce: bool) -> None:
+        """ch's tail back, if their race has one and they lack it (a saiyan's, under a full moon, makes an oozaru)."""
+        g = self.world
+        from dbat.systems.weather import oozaru_transform
+
+        if self.has_tail():
+            return
+        if self.race in (Race.ICER, Race.BIO):
+            set_flag(self, PlayerFlag.TAIL, True)
+        elif self.race in (Race.SAIYAN, Race.HALFBREED):
+            set_flag(self, PlayerFlag.STAIL, True)
+            if self.moon_ok():
+                oozaru_transform(g, self)
+
+    def has_arms(self: Character) -> bool:
+        """Whether ch has an arm to use (an NPC's, a sound one, or a cybernetic one), and isn't held so it can't."""
+        arms = (
+            (self.is_npc() and (has_flag(self, MobFlag.LARM) or has_flag(self, MobFlag.RARM)))
+            or self.limb_condition[(0)] > 0
+            or self.limb_condition[(1)] > 0
+            or has_flag(self, PlayerFlag.CRARM)
+            or has_flag(self, PlayerFlag.CLARM)
+        )
+        grappling, grappled = self.grappling, self.grappled
+        free = (
+            (grappling is None and grappled is None)
+            or (grappling is not None and self.grap == 3)
+            or (grappled is not None and self.grap != 1 and self.grap != 4)
+        )
+        return arms and free
+
+    def _has_legs(self: Character) -> bool:
+        """Whether ch has a leg to use, and isn't held so it can't (unlike an arm, a wrap leaves the legs free)."""
+        legs = (
+            (self.is_npc() and (has_flag(self, MobFlag.LLEG) or has_flag(self, MobFlag.RLEG)))
+            or self.limb_condition[(2)] > 0
+            or self.limb_condition[(3)] > 0
+            or has_flag(self, PlayerFlag.CRLEG)
+            or has_flag(self, PlayerFlag.CLLEG)
+        )
+        grappling, grappled = self.grappling, self.grappled
+        free = (
+            (grappling is None and grappled is None)
+            or (grappling is not None and self.grap == 3)
+            or (grappled is not None and self.grap != 1)
+        )
+        return legs and free
+
+    def limbs_usable(self: Character, type_: int) -> bool:
+        """Whether ch can use their arms (type_ 0) or legs (more than 0) just now, telling them why not."""
+        g = self.world
+        from dbat.net.messages import act, act_target
+
+        if self.is_npc():
+            return not (has_flag(self, AffFlag.ENSNARED) and rand_number(g, 1, 100) <= 90)
+        if self.grappling and self.grap != 3:
+            self.send("You are too busy grappling!\r\n")
+            return False
+        if self.grappled and self.grap in (1, 4):
+            self.send("You are unable to move while in this hold! Try using 'escape' to get out of it!\r\n")
+            return False
+        if self.is_playing_song():
+            return False
+        if type_ == 0:
+            if not self.has_arms():
+                self.send("You have no available arms!\r\n")
+                return False
+            if has_flag(self, AffFlag.ENSNARED) and rand_number(g, 1, 100) <= 90:
+                self.send("You are unable to move your arms while bound by this strong silk!\r\n")
+                self.wait = PULSE_1SEC
+                return False
+            if has_flag(self, AffFlag.ENSNARED):
+                act(
+                    g,
+                    "You manage to break the silk ensnaring your arms!",
+                    True,
+                    self,
+                    None,
+                    None,
+                    act_target(act_to.actor),
+                )
+                act(
+                    g,
+                    "$n manages to break the silk ensnaring $s arms!",
+                    True,
+                    self,
+                    None,
+                    None,
+                    act_target(act_to.room),
+                )
+                set_flag(self, AffFlag.ENSNARED, False)
+            if self.worn[WEAR_WIELD1] and self.worn[WEAR_WIELD2]:
+                self.send("Your hands are full!\r\n")
+                return False
+        elif type_ > 0 and not self._has_legs():
+            self.send("You have no working legs!\r\n")
+            return False
+        return True
+
+    def restore_limbs(self: Character, announce: bool) -> None:
+        for limb in range(1, 5):
+            if announce:
+                if self.limb_condition[(limb - 1)] <= 0:
+                    self.send("Your {} grows back!\r\n", LIMB_NAMES[limb])
+                elif self.limb_condition[(limb - 1)] < 50:
+                    self.send("Your {} is no longer broken!\r\n", LIMB_NAMES[limb])
+            self.limb_condition[(limb - 1)] = 100
+        self.gain_tail(announce)

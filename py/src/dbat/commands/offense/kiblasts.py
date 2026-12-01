@@ -30,16 +30,6 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities import Character
-from dbat.entities.character_utils import (
-    char_get_skill,
-    char_get_skills_base,
-    decCurKI,
-    getCurPL,
-    getEffMaxPL,
-    getMaxKI,
-    setStatusKnockedOut,
-)
-from dbat.entities.extract import extract_obj
 from dbat.entities.flags import has_flag
 from dbat.net.messages import act, act_msgs, act_target
 from dbat.races import Race
@@ -58,12 +48,12 @@ BIG_BANG_SPOTS = (ki_spot.body, ki_spot.head, ki_spot.head, ki_spot.body, ki_spo
 
 
 def eraser_drain(s: ki_shot, how: ki_outcome) -> None:
-    if char_get_skill(s.ch, Skill.ERASER_CANNON) >= 100:
-        decCurKI(s.g, s.ch, int((getMaxKI(s.g, s.ch) * s.attperc) * 0.15), 0)
-    elif char_get_skill(s.ch, Skill.ERASER_CANNON) >= 60:
-        decCurKI(s.g, s.ch, int((getMaxKI(s.g, s.ch) * s.attperc) * 0.1), 0)
-    elif char_get_skill(s.ch, Skill.ERASER_CANNON) >= 40:
-        decCurKI(s.g, s.ch, int((getMaxKI(s.g, s.ch) * s.attperc) * 0.05), 0)
+    if s.ch.skill(Skill.ERASER_CANNON) >= 100:
+        s.ch.lose_ki(int((s.ch.maximum_ki() * s.attperc) * 0.15), 0)
+    elif s.ch.skill(Skill.ERASER_CANNON) >= 60:
+        s.ch.lose_ki(int((s.ch.maximum_ki() * s.attperc) * 0.1), 0)
+    elif s.ch.skill(Skill.ERASER_CANNON) >= 40:
+        s.ch.lose_ki(int((s.ch.maximum_ki() * s.attperc) * 0.05), 0)
 
 
 def big_bang_locate(s: ki_shot) -> int:
@@ -73,11 +63,11 @@ def big_bang_locate(s: ki_shot) -> int:
 def balefire_cooldown(s: ki_shot) -> int:
     cool = 8
     if s.ch.sensei is Sensei.PICCOLO:
-        if char_get_skills_base(s.ch, Skill.FIGHTING_ARTS) >= 100:
+        if s.ch.skill_base(Skill.FIGHTING_ARTS) >= 100:
             cool -= 3
-        elif char_get_skills_base(s.ch, Skill.FIGHTING_ARTS) >= 75:
+        elif s.ch.skill_base(Skill.FIGHTING_ARTS) >= 75:
             cool -= 2
-        elif char_get_skills_base(s.ch, Skill.FIGHTING_ARTS) >= 40:
+        elif s.ch.skill_base(Skill.FIGHTING_ARTS) >= 40:
             cool -= 1
     if cool < 1:
         cool = 1
@@ -171,7 +161,7 @@ def shogekiha_at_object(s: ki_shot) -> bool:
             act_target(act_to.room),
         )
         obj.kicharge = obj.kicharge - (ch.charge)
-        extract_obj(g, obj)
+        obj.extract()
         return True
     if obj.kicharge > 0 and ch.charge < obj.kicharge:
         act(
@@ -196,7 +186,7 @@ def shogekiha_at_object(s: ki_shot) -> bool:
         ch.charge = 0
         s.dmg = obj.kicharge
         hurt(g, 0, 0, nn(obj.user), ch, None, s.dmg, 0)
-        extract_obj(g, obj)
+        obj.extract()
         return True
     return False
 
@@ -216,11 +206,11 @@ def kiblast_mastery(s: ki_shot, prob: int) -> int:
 
 def kiblast_android(s: ki_shot) -> None:
     if s.ch.race is Race.ANDROID:
-        if char_get_skill(s.ch, Skill.KIBLAST) >= 100:
+        if s.ch.skill(Skill.KIBLAST) >= 100:
             s.dmg = int(s.dmg + s.dmg * 0.15)
-        elif char_get_skill(s.ch, Skill.KIBLAST) >= 60:
+        elif s.ch.skill(Skill.KIBLAST) >= 60:
             s.dmg = int(s.dmg + s.dmg * 0.10)
-        elif char_get_skill(s.ch, Skill.KIBLAST) >= 40:
+        elif s.ch.skill(Skill.KIBLAST) >= 40:
             s.dmg = int(s.dmg + s.dmg * 0.05)
 
 
@@ -229,14 +219,14 @@ def kiblast_knockout(s: ki_shot) -> None:
     vict = nn(s.vict)
     if (
         s.mastery
-        and s.pl_before > getCurPL(g, vict)
-        and (s.pl_before - getCurPL(g, vict) > (getEffMaxPL(g, vict)) * 0.025)
+        and s.pl_before > vict.current_power_level()
+        and (s.pl_before - vict.current_power_level() > (vict.effective_maximum_power_level()) * 0.025)
     ):
         if not has_flag(vict, AffFlag.KNOCKED) and not has_flag(vict, AffFlag.SANCTUARY):
             act(g, "@C$N@W is knocked out!@n", True, s.ch, None, vict, act_target(act_to.actor))
             act(g, "@WYou are knocked out!@n", True, s.ch, None, vict, act_target(act_to.vict))
             act(g, "@C$N@W is knocked out!@n", True, s.ch, None, vict, act_target(act_to.notvict))
-            setStatusKnockedOut(vict)
+            vict.knock_out()
 
 
 ERASER = ki_attack(
@@ -698,12 +688,12 @@ def do_hellflash(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
 
 
 def bakuhatsuha_damage(s: area_shot) -> None:
-    if char_get_skill(s.ch, Skill.BAKUHATSUHA) >= 100:
-        s.dmg = int(s.dmg + getEffMaxPL(s.g, s.ch) * 0.08)
-    elif char_get_skill(s.ch, Skill.BAKUHATSUHA) >= 60:
-        s.dmg = int(s.dmg + getEffMaxPL(s.g, s.ch) * 0.04)
-    elif char_get_skill(s.ch, Skill.BAKUHATSUHA) >= 40:
-        s.dmg = int(s.dmg + getEffMaxPL(s.g, s.ch) * 0.02)
+    if s.ch.skill(Skill.BAKUHATSUHA) >= 100:
+        s.dmg = int(s.dmg + s.ch.effective_maximum_power_level() * 0.08)
+    elif s.ch.skill(Skill.BAKUHATSUHA) >= 60:
+        s.dmg = int(s.dmg + s.ch.effective_maximum_power_level() * 0.04)
+    elif s.ch.skill(Skill.BAKUHATSUHA) >= 40:
+        s.dmg = int(s.dmg + s.ch.effective_maximum_power_level() * 0.02)
     if s.count == 2:
         s.dmg = s.dmg // 100 * 75
     elif s.count == 3:

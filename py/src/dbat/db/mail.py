@@ -24,18 +24,10 @@ from dbat.consts import (
 from dbat.db.etc.mail_file import has_mail, save_mail_file
 from dbat.db.players.index import get_id_by_name, get_ptable_by_name, player_name_or
 from dbat.entities import Character
-from dbat.entities.character_utils import (
-    char_get_level,
-    char_get_name,
-    char_is_npc,
-    send_to_char,
-)
 from dbat.entities.characters import desc_is_playing
-from dbat.entities.extract import extract_obj
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
-from dbat.entities.iterate import each_desc
-from dbat.entities.objects import add_unique_id, create_obj
+from dbat.entities.objects import create_obj
 from dbat.net.messages import act, act_target
 from dbat.structs import GameWorld, mail_letter
 from dbat.util.args import take_arg
@@ -106,12 +98,12 @@ def _cmd_is(g: GameWorld, cmd: int, name: str) -> bool:
 
 
 def postmaster(g: GameWorld, ch: Character, me: object, cmd: int, argument: str) -> bool:
-    if ch.desc is None or char_is_npc(ch):
+    if ch.desc is None or ch.is_npc():
         return False  # so mobs don't get caught here
     if not (_cmd_is(g, cmd, "mail") or _cmd_is(g, cmd, "check") or _cmd_is(g, cmd, "receive")):
         return False
     if g.no_mail:
-        send_to_char(g, ch, "Sorry, the mail system is having technical difficulties.\r\n")
+        ch.send("Sorry, the mail system is having technical difficulties.\r\n")
         return False
 
     mailman = me
@@ -127,7 +119,7 @@ def postmaster(g: GameWorld, ch: Character, me: object, cmd: int, argument: str)
 
 
 def _postmaster_send_mail(g: GameWorld, ch: Character, mailman: Character, cmd: int, arg: str) -> None:
-    if char_get_level(ch) < MIN_MAIL_LEVEL and ch.admlevel < ADMLVL_IMMORT:
+    if ch.total_level() < MIN_MAIL_LEVEL and ch.admlevel < ADMLVL_IMMORT:
         buf = str_format("$n tells you, 'Sorry, you have to be level {:d} to send mail!'", MIN_MAIL_LEVEL)
         act(g, buf, False, mailman, None, ch, act_target(act_to.vict))
         return
@@ -192,7 +184,7 @@ def _postmaster_receive_mail(g: GameWorld, ch: Character, mailman: Character | N
         obj.description = "@WSomeone has left a piece of mail here@n"
         obj.name = "mail paper letter"
         set_flag(obj, ExtraFlag.UNIQUE_SAVE, True)
-        add_unique_id(g, obj)
+        obj.add_unique_id()
         obj.value[(7)] = MATERIAL_PAPER
         obj.value[VAL_NOTE_HEALTH] = 100
         obj.value[VAL_NOTE_MAXHEALTH] = 100
@@ -208,11 +200,10 @@ def _postmaster_receive_mail(g: GameWorld, ch: Character, mailman: Character | N
             act(g, "$n gives you a piece of mail.", False, mailman, None, ch, act_target(act_to.vict))
             act(g, "$N gives $n a piece of mail.", False, ch, None, mailman, act_target(act_to.room))
         else:
-            extract_obj(g, obj)
+            obj.extract()
 
 
 def notify_if_playing(g: GameWorld, from_: Character, recipient_id: int) -> None:
-    for d in each_desc(g):
+    for d in g.each_connection():
         if desc_is_playing(d) and nn(d.character).idnum == recipient_id and has_mail(g, nn(d.character).idnum):
-            send_to_char(g, nn(d.character), "\r\n\007\007\007@G@lYou have new mudmail from {}.@n\r\n",
-                         char_get_name(from_))  # fmt: skip
+            nn(d.character).send("\r\n\007\007\007@G@lYou have new mudmail from {}.@n\r\n", from_.display_name())

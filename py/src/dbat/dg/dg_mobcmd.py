@@ -25,15 +25,8 @@ from dbat.consts import (
 from dbat.dg.dg_find import can_wear_on_pos, find_eq_pos_script, get_char, get_obj, get_room
 from dbat.dg.errors import script_log
 from dbat.entities import Character
-from dbat.entities.character_utils import (
-    char_get_mob_vnum,
-    char_get_name,
-    char_is_humanoid,
-    char_is_npc,
-    send_to_char,
-)
 from dbat.entities.flags import has_flag
-from dbat.entities.iterate import each_desc, room_contents, room_people
+from dbat.entities.iterate import room_contents, room_people
 from dbat.entities.room_utils import room_of
 from dbat.structs import GameWorld, script_memory
 from dbat.systems.search import (
@@ -81,18 +74,18 @@ _UID = chr(UID_CHAR)
 
 def _mob_log(g: GameWorld, mob: Character, text: str) -> None:
     """Attaches mob's name and vnum to msg and sends it to script_log."""
-    script_log(g, "Mob ({}, VNum {:d}):: {}", mob.short_descr, raw_or_none(char_get_mob_vnum(g, mob)), text)
+    script_log(g, "Mob ({}, VNum {:d}):: {}", mob.short_descr, raw_or_none(mob.mob_vnum()), text)
 
 
 def _mob_cmd_allowed(g: GameWorld, ch: Character, check_charm: bool) -> bool:
     """The check every mob command starts with: only NPCs may use them, and a player switched into one only if an
     implementor. check_charm also refuses a charmed mob, so players can't order their followers to run these."""
     desc = ch.desc
-    mob_or_impl = char_is_npc(ch) and (
+    mob_or_impl = ch.is_npc() and (
         desc is None or (desc.original is not None and desc.original.admlevel >= ADMLVL_IMPL)
     )
     if not mob_or_impl:
-        send_to_char(g, ch, "Huh?!?\r\n")
+        ch.send("Huh?!?\r\n")
         return False
     return not (check_charm and has_flag(ch, AffFlag.CHARM))
 
@@ -144,7 +137,6 @@ def do_masound(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
 @ported("do_mheal")
 def do_mheal(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Heals a stat of the mob."""
-    from dbat.entities.character_utils import incCurHealthPercent, incCurKIPercent, incCurSTPercent
 
     if not _mob_cmd_allowed(g, ch, False):
         return
@@ -155,11 +147,11 @@ def do_mheal(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         return
     num = float(parse_int(arg2))
     if str_eq_nocase(arg, "pl"):
-        incCurHealthPercent(g, ch, num, True)
+        ch.gain_health_percent(num, True)
     elif str_eq_nocase(arg, "ki"):
-        incCurKIPercent(g, ch, num, True)
+        ch.gain_ki_percent(num, True)
     elif str_eq_nocase(arg, "st"):
-        incCurSTPercent(g, ch, num, True)
+        ch.gain_stamina_percent(num, True)
     else:
         _mob_log(g, ch, "mheal called with wrong argument [pl | ki | st]")
 
@@ -182,11 +174,11 @@ def do_mkill(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     if victim is ch:
         _mob_log(g, ch, "mkill: victim is self")
         return
-    if not char_is_npc(victim) and has_flag(victim, PrefFlag.NOHASSLE):
+    if not victim.is_npc() and has_flag(victim, PrefFlag.NOHASSLE):
         _mob_log(g, ch, "mkill: target has nohassle on")
         return
-    buf = char_get_name(victim)
-    if char_is_humanoid(ch):
+    buf = victim.display_name()
+    if ch.is_humanoid():
         attack = ("do_punch", "do_kick", "do_elbow", "do_knee", "do_kick", "do_punch", "do_punch")[
             rand_number(g, 1, 7) - 1
         ]
@@ -199,7 +191,6 @@ def do_mkill(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 def do_mjunk(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Lets the mobile destroy an object in its inventory; it can also destroy a worn object, and items using
     all.xxxxx or just plain all of them."""
-    from dbat.entities.extract import extract_obj
     from dbat.systems.search import find_all_dots
 
     if not _mob_cmd_allowed(g, ch, True):
@@ -215,24 +206,23 @@ def do_mjunk(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         # Thanks to Carlos Myers for fixing the line below
         pos = get_obj_pos_in_equip_vis(g, ch, _search(t), ch.worn)
         if pos >= 0:
-            extract_obj(g, ch.equipment.unequip(pos))
+            ch.equipment.unequip(pos).extract()
             return
         obj = get_obj_in_list_vis(g, ch, _search(t), ch.carrying)
         if obj is not None:
-            extract_obj(g, obj)
+            obj.extract()
         return
     for item in ch.inventory:
         if dotmode == find_dots.all or isname(t.name, item.name):
-            extract_obj(g, item)
+            item.extract()
     # Thanks to Carlos Myers for fixing the line below
     while (pos := get_obj_pos_in_equip_vis(g, ch, _search(t), ch.worn)) >= 0:
-        extract_obj(g, ch.equipment.unequip(pos))
+        ch.equipment.unequip(pos).extract()
 
 
 @ported("do_mechoaround")
 def do_mechoaround(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Prints the message to everyone in the room other than the mob and victim."""
-    from dbat.entities.character_utils import char_get_name
     from dbat.net.messages import act, act_target
     from dbat.util.stringutils import search_replace
 
@@ -248,7 +238,7 @@ def do_mechoaround(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd:
     if victim is None:
         _mob_log(g, ch, str_format("mechoaround: victim ({}) does not exist", t.name))
         return
-    name = char_get_name(victim)
+    name = victim.display_name()
     if name:  # empty for a mob with no short description
         p = search_replace(p, name, "$n")
     act(g, p, True, victim, None, None, act_target(act_to.room))
@@ -312,8 +302,7 @@ def do_mload(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     from dbat.dg.dg_triggers import load_mtrigger, load_otrigger
     from dbat.dg.dg_variables import add_var
     from dbat.entities.characters import read_mobile
-    from dbat.entities.object_utils import randomize_eq
-    from dbat.entities.objects import add_unique_id, read_object
+    from dbat.entities.objects import read_object
     from dbat.entities.relocate import char_to_room, obj_to_room
 
     if not _mob_cmd_allowed(g, ch, True):
@@ -350,10 +339,10 @@ def do_mload(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
             return
         if ch.script is not None:  # It _should_ have, but it might be detached.
             add_var(ch.script.global_vars, "lastloaded", str_format("{:c}{:d}", Char(UID_CHAR), object_.id), 0)
-        randomize_eq(g, object_)
+        object_.randomize()
         # special handling to make objects able to load on a person/in a container/worn etc.
         if not target:
-            add_unique_id(g, object_)
+            object_.add_unique_id()
             if WearFlag.TAKE in object_.wear_flags:
                 ch.inventory.add(object_)
             else:
@@ -380,7 +369,7 @@ def do_mload(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
             load_otrigger(g, object_)
             return
         # neither char nor container found - just dump it in room
-        add_unique_id(g, object_)
+        object_.add_unique_id()
         obj_to_room(g, object_, ch.in_room)
         load_otrigger(g, object_)
     else:
@@ -391,17 +380,16 @@ def do_mload(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 def do_mpurge(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Lets the mobile purge all objects and other npcs in the room, or a specified object or mob in the room. It can
     purge itself, but this will be the last command it does."""
-    from dbat.entities.extract import extract_char, extract_obj
 
     if not _mob_cmd_allowed(g, ch, True):
         return
     arg, _ = take_arg(argument)
     if not arg:  # 'purge'
         for tch in room_people(g, ch.in_room):
-            if char_is_npc(tch) and tch is not ch:
-                extract_char(g, tch)
+            if tch.is_npc() and tch is not ch:
+                tch.extract()
         for item in room_contents(g, ch.in_room):
-            extract_obj(g, item)
+            item.extract()
         return
 
     t = search_target(arg)
@@ -409,16 +397,16 @@ def do_mpurge(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
     if victim is None:
         obj = get_obj(g, t.name) if _first(t.name) == _UID else get_obj_vis(g, ch, _search(t))
         if obj is not None:
-            extract_obj(g, obj)
+            obj.extract()
         else:
             _mob_log(g, ch, "mpurge: bad argument")
         return
-    if not char_is_npc(victim):
+    if not victim.is_npc():
         _mob_log(g, ch, "mpurge: purging a PC")
         return
     if victim is ch:
         g.dg_owner_purged = True
-    extract_char(g, victim)
+    victim.extract()
 
 
 @ported("do_mgoto")
@@ -436,7 +424,7 @@ def do_mgoto(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         _mob_log(g, ch, "mgoto called with no argument")
         return
     location = find_target_room(g, ch, arg)
-    if location is None and char_get_mob_vnum(g, ch) != mob_vnum(3):
+    if location is None and ch.mob_vnum() != mob_vnum(3):
         _mob_log(g, ch, "mgoto: invalid location")
         return
     location = find_target_room(g, ch, arg)
@@ -549,7 +537,6 @@ def do_mforce(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
     in the room with the mobile."""
     from dbat.commands.command_interpreter import command_interpreter
     from dbat.dg.dg_triggers import dg_gods, valid_dg_target
-    from dbat.entities.character_utils import char_can_see, char_get_level
 
     if not _mob_cmd_allowed(g, ch, True):
         return
@@ -558,7 +545,7 @@ def do_mforce(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
         _mob_log(g, ch, "mforce: bad syntax")
         return
     if str_eq_nocase(arg, "all"):
-        for i in each_desc(g):
+        for i in g.each_connection():
             vch = i.character
             if vch is None:
                 continue
@@ -566,8 +553,8 @@ def do_mforce(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
                 vch is not ch
                 and not i.connected
                 and vch.in_room == ch.in_room
-                and char_get_level(vch) < char_get_level(ch)
-                and char_can_see(g, ch, vch)
+                and vch.total_level() < ch.total_level()
+                and ch.can_see(vch)
                 and valid_dg_target(g, vch, dg_gods.refuse)
             ):
                 command_interpreter(g, vch, rest)
@@ -653,14 +640,13 @@ def do_mtransform(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: 
     """Transforms into a different mobile."""
     from dbat.entities import Object
     from dbat.entities.characters import char_assign, read_mobile
-    from dbat.entities.extract import extract_char
     from dbat.entities.relocate import char_to_room
 
     this_rnum = ch.nr
     if not _mob_cmd_allowed(g, ch, True):
         return
     if ch.desc is not None:
-        send_to_char(g, ch, "You've got no VNUM to return to, dummy! try 'switch'\r\n")
+        ch.send("You've got no VNUM to return to, dummy! try 'switch'\r\n")
         return
     arg, _ = take_arg(argument)
     if not arg:
@@ -709,7 +695,7 @@ def do_mtransform(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: 
         if o is not None:
             ch.equipment.equip(o, pos)
     ch.nr = this_rnum
-    extract_char(g, m)
+    m.extract()
 
 
 @ported("do_mdoor")
@@ -744,7 +730,6 @@ def do_mdoor(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 
 @ported("do_mfollow")
 def do_mfollow(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    from dbat.entities.character_utils import circle_follow
 
     if not _mob_cmd_allowed(g, ch, True):
         return
@@ -774,7 +759,7 @@ def do_mfollow(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
         ch.master_uid = 0
     if ch is leader:
         return
-    if circle_follow(g, ch, leader):
+    if ch.would_follow_in_circle(leader):
         _mob_log(g, ch, "mfollow: Following in circles.")
         return
     ch.master_uid = leader.id

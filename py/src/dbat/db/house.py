@@ -30,7 +30,6 @@ from dbat.db.players.index import get_id_by_name, get_name_by_id
 from dbat.db.players.object_records import bag_rows, read_object_records, record_kind, write_object_record
 from dbat.dg.dg_lookup import obj_by_id
 from dbat.entities import Character, Object
-from dbat.entities.character_utils import char_get_name, send_to_char
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
 from dbat.entities.relocate import obj_to_room
@@ -240,31 +239,30 @@ def _House_list_guests(g: GameWorld, ch: Character, i: int, quiet: bool) -> None
     house = g.house_control[i]
     if house.num_of_guests == 0:
         if not quiet:
-            send_to_char(g, ch, "  Guests: None\r\n")
+            ch.send("  Guests: None\r\n")
         return
 
-    send_to_char(g, ch, "  Guests: ")
+    ch.send("  Guests: ")
     num_printed = 0
     for j in range(house.num_of_guests):
         temp = get_name_by_id(g, house.guests[j])  # Avoid <UNDEF>. -gg 6/21/98
         if temp is None:
             continue
         num_printed += 1
-        send_to_char(g, ch, "{} ", upper_first(temp))
+        ch.send("{} ", upper_first(temp))
     if num_printed == 0:
-        send_to_char(g, ch, "all dead")
-    send_to_char(g, ch, "\r\n")
+        ch.send("all dead")
+    ch.send("\r\n")
 
 
 def hcontrol_list_houses(g: GameWorld, ch: Character) -> None:
     if not g.num_of_houses:
-        send_to_char(g, ch, "No houses have been defined.\r\n")
+        ch.send("No houses have been defined.\r\n")
         return
 
-    send_to_char(
-        g,
-        ch,
-        "Address  Atrium  Build Date  Guests  Owner        Last Paymt\r\n-------  ------  ----------  ------  ------------ ----------\r\n",  # noqa: E501
+    ch.send(
+        "Address  Atrium  Build Date  Guests  Owner        Last Paymt\r\n"
+        "-------  ------  ----------  ------  ------------ ----------\r\n"
     )
     for i in range(g.num_of_houses):
         house = g.house_control[i]
@@ -273,9 +271,7 @@ def hcontrol_list_houses(g: GameWorld, ch: Character) -> None:
             continue
         built_on = asctime_text(house.built_on)[:10] if house.built_on else "Unknown"
         last_pay = asctime_text(house.last_payment)[:10] if house.last_payment else "None"
-        send_to_char(
-            g,
-            ch,
+        ch.send(
             "{:>7d} {:<10}    {:>2d}    {:<12} {}\r\n",
             raw_or_none(house.vnum),
             built_on,
@@ -298,47 +294,47 @@ HCONTROL_FORMAT = (
 
 def _hcontrol_build_house(g: GameWorld, ch: Character, arg: str) -> None:
     if g.num_of_houses >= MAX_HOUSES:
-        send_to_char(g, ch, "Max houses already defined.\r\n")
+        ch.send("Max houses already defined.\r\n")
         return
 
     # first arg: house's vnum
     arg1, arg = take_arg(arg)
     if not arg1:
-        send_to_char(g, ch, HCONTROL_FORMAT)
+        ch.send(HCONTROL_FORMAT)
         return
     virt_house = room_vnum(parse_int(arg1))
     real_house = virt_house
     if room_of(g, real_house) is None:
-        send_to_char(g, ch, "No such room exists.\r\n")
+        ch.send("No such room exists.\r\n")
         return
     if find_house(g, virt_house) is not None:
-        send_to_char(g, ch, "House already exists.\r\n")
+        ch.send("House already exists.\r\n")
         return
 
     # second arg: direction of house's exit
     arg1, arg = take_arg(arg)
     if not arg1:
-        send_to_char(g, ch, HCONTROL_FORMAT)
+        ch.send(HCONTROL_FORMAT)
         return
     exit_num = search_block(arg1, dirs, False)
     if exit_num < 0:
         exit_num = search_block(arg1, abbr_dirs, False)
     if exit_num < 0:
-        send_to_char(g, ch, "'{}' is not a valid direction.\r\n", arg1)
+        ch.send("'{}' is not a valid direction.\r\n", arg1)
         return
     exit_ = room_get_dir_option(g, real_house, exit_num)
     if exit_ is None or exit_.to_room is None:
-        send_to_char(g, ch, "There is no exit {} from room {:d}.\r\n", dirs[exit_num], virt_house)
+        ch.send("There is no exit {} from room {:d}.\r\n", dirs[exit_num], virt_house)
         return
 
     # third arg: player's name
     arg1, arg = take_arg(arg)
     if not arg1:
-        send_to_char(g, ch, HCONTROL_FORMAT)
+        ch.send(HCONTROL_FORMAT)
         return
     owner = get_id_by_name(g, arg1)
     if owner < 0:
-        send_to_char(g, ch, "Unknown player '{}'.\r\n", arg1)
+        ch.send("Unknown player '{}'.\r\n", arg1)
         return
 
     temp_house = house_control_rec()
@@ -356,17 +352,17 @@ def _hcontrol_build_house(g: GameWorld, ch: Character, arg: str) -> None:
     set_flag(room_of(g, real_house), RoomFlag.HOUSE, True)
     House_crashsave(g, virt_house)
 
-    send_to_char(g, ch, "House built.  Mazel tov!\r\n")
+    ch.send("House built.  Mazel tov!\r\n")
     House_save_control(g)
 
 
 def _hcontrol_destroy_house(g: GameWorld, ch: Character, arg: str) -> None:
     if not arg:
-        send_to_char(g, ch, HCONTROL_FORMAT)
+        ch.send(HCONTROL_FORMAT)
         return
     i = find_house(g, room_vnum(parse_int(arg)))
     if i is None:
-        send_to_char(g, ch, "Unknown house.\r\n")
+        ch.send("Unknown house.\r\n")
         return
     real_atrium = g.house_control[i].atrium
     if room_of(g, real_atrium) is None:
@@ -387,7 +383,7 @@ def _hcontrol_destroy_house(g: GameWorld, ch: Character, arg: str) -> None:
         _assign(g.house_control[j], g.house_control[j + 1])
     g.num_of_houses -= 1
 
-    send_to_char(g, ch, "House deleted.\r\n")
+    ch.send("House deleted.\r\n")
     House_save_control(g)
 
     # Now, reset the room_flag.atrium flag on all existing houses' atriums, just in case the house we just deleted
@@ -400,17 +396,17 @@ def _hcontrol_destroy_house(g: GameWorld, ch: Character, arg: str) -> None:
 
 def _hcontrol_pay_house(g: GameWorld, ch: Character, arg: str) -> None:
     if not arg:
-        send_to_char(g, ch, HCONTROL_FORMAT)
+        ch.send(HCONTROL_FORMAT)
         return
     i = find_house(g, room_vnum(parse_int(arg)))
     if i is None:
-        send_to_char(g, ch, "Unknown house.\r\n")
+        ch.send("Unknown house.\r\n")
         return
     mudlog(g, LOG_NRM, max(ADMLVL_IMMORT, ch.invis_level), True, "Payment for house {} collected by {}.",
-           arg, char_get_name(ch))  # fmt: skip
+           arg, ch.display_name())  # fmt: skip
     g.house_control[i].last_payment = game_now(g)
     House_save_control(g)
-    send_to_char(g, ch, "Payment recorded.\r\n")
+    ch.send("Payment recorded.\r\n")
 
 
 def do_hcontrol(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
@@ -427,28 +423,28 @@ def do_hcontrol(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
     elif is_abbrev(arg1, "show"):
         hcontrol_list_houses(g, ch)
     else:
-        send_to_char(g, ch, HCONTROL_FORMAT)
+        ch.send(HCONTROL_FORMAT)
 
 
 def do_house(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not has_flag(room_of(g, ch.in_room), RoomFlag.HOUSE):
-        send_to_char(g, ch, "You must be in your house to set guests.\r\n")
+        ch.send("You must be in your house to set guests.\r\n")
         return
     i = find_house(g, ch.in_room)
     if i is None:
-        send_to_char(g, ch, "Um.. this house seems to be screwed up.\r\n")
+        ch.send("Um.. this house seems to be screwed up.\r\n")
         return
     house = g.house_control[i]
     if ch.idnum != house.owner:
-        send_to_char(g, ch, "Only the primary owner can set guests.\r\n")
+        ch.send("Only the primary owner can set guests.\r\n")
     elif not arg:
         _House_list_guests(g, ch, i, False)
     elif (id_ := get_id_by_name(g, arg)) < 0:
-        send_to_char(g, ch, "No such player.\r\n")
+        ch.send("No such player.\r\n")
     elif id_ == ch.idnum:
-        send_to_char(g, ch, "It's your house!\r\n")
+        ch.send("It's your house!\r\n")
     else:
         for j in range(house.num_of_guests):
             if house.guests[j] == id_:
@@ -457,13 +453,13 @@ def do_house(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
                     house.guests[k] = house.guests[k + 1] if k + 1 < MAX_GUESTS else 0
                 house.num_of_guests -= 1
                 House_save_control(g)
-                send_to_char(g, ch, "Guest deleted.\r\n")
+                ch.send("Guest deleted.\r\n")
                 return
         if house.num_of_guests == MAX_GUESTS:
-            send_to_char(g, ch, "You have too many guests.\r\n")
+            ch.send("You have too many guests.\r\n")
             return
         j = house.num_of_guests
         house.num_of_guests += 1
         house.guests[j] = id_
         House_save_control(g)
-        send_to_char(g, ch, "Guest added.\r\n")
+        ch.send("Guest added.\r\n")

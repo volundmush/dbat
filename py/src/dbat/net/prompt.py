@@ -22,25 +22,6 @@ from dbat.db.etc.mail_file import has_mail
 from dbat.entities.accessors import (
     char_get_conditions,
 )
-from dbat.entities.character_utils import (
-    char_get_ki,
-    char_get_level,
-    char_get_name,
-    char_is_npc,
-    getCurHealth,
-    getCurHealthPercent,
-    getCurKI,
-    getCurPL,
-    getCurST,
-    getEffMaxPL,
-    getMaxKI,
-    getMaxPL,
-    getMaxPLTrans,
-    getMaxST,
-    has_group,
-    isWeightedPL,
-    report_party_health,
-)
 from dbat.entities.flags import has_flag
 from dbat.races import Race
 from dbat.structs import GameWorld, descriptor_data
@@ -68,17 +49,17 @@ def make_prompt(g: GameWorld, d: descriptor_data) -> str:
             prompt = "Enter Mail Message(/h for editor help)> "
         else:
             prompt = "Enter Message> "
-    elif d.connected == CON_PLAYING and not char_is_npc(nn(ch)):
+    elif d.connected == CON_PLAYING and not nn(ch).is_npc():
         ch = nn(ch)
         if ch.invis_level:
             prompt += str_format("i{:d} ", ch.invis_level)
-        if has_flag(ch, PrefFlag.DISPAUTO) and char_get_level(ch) >= 500:
-            if getCurPL(g, ch) * 4 < getEffMaxPL(g, ch):
-                prompt += str_format("PL: {:d} ", getCurPL(g, ch))
-            if getCurST(g, ch) * 4 < getMaxST(g, ch):
-                prompt += str_format("STA: {:d} ", (getCurST(g, ch)))
-            if char_get_ki(ch) * 4 < ch.max_ki:
-                prompt += str_format("KI: {:d} ", char_get_ki(ch))
+        if has_flag(ch, PrefFlag.DISPAUTO) and ch.total_level() >= 500:
+            if ch.current_power_level() * 4 < ch.effective_maximum_power_level():
+                prompt += str_format("PL: {:d} ", ch.current_power_level())
+            if ch.current_stamina() * 4 < ch.maximum_stamina():
+                prompt += str_format("STA: {:d} ", (ch.current_stamina()))
+            if ch.ki() * 4 < ch.max_ki:
+                prompt += str_format("KI: {:d} ", ch.ki())
         else:
             prompt += "@w"
             if has_flag(ch, PlayerFlag.SELFD):
@@ -108,11 +89,11 @@ def make_prompt(g: GameWorld, d: descriptor_data) -> str:
                 prompt += "CHECK MAIL - "
                 flagged = True
             if d.snooping and d.snooping.character is not None:
-                prompt += str_format("Snooping: ({}) - ", char_get_name(d.snooping.character))
+                prompt += str_format("Snooping: ({}) - ", d.snooping.character.display_name())
                 flagged = True
             dragged = ch.drag
             if dragged is not None:
-                prompt += str_format("Dragging: ({}) - ", char_get_name(dragged))
+                prompt += str_format("Dragging: ({}) - ", dragged.display_name())
                 flagged = True
             if has_flag(ch, PrefFlag.BUILDWALK):
                 prompt += "BUILDWALKING - "
@@ -185,121 +166,121 @@ def make_prompt(g: GameWorld, d: descriptor_data) -> str:
             if has_flag(ch, AffFlag.POSITION) and not has_flag(ch, PrefFlag.NODEC):
                 prompt += "(Best Position)\r\n"
                 flagged = True
-            if float(ch.charge) < getMaxKI(g, ch) * 0.01 and ch.charge > 0:
+            if float(ch.charge) < ch.maximum_ki() * 0.01 and ch.charge > 0:
                 ch.charge = 0
             if ch.charge > 0:
                 charge = ch.charge
                 if not has_flag(ch, PrefFlag.NODEC) and not has_flag(ch, PrefFlag.DISPERC):
-                    if charge >= getMaxKI(g, ch):
+                    if charge >= ch.maximum_ki():
                         prompt += "@CCharge @D[@G==@D<@RMAX@D>@G===@D]@n\n"
-                    elif float(charge) >= getMaxKI(g, ch) * 0.95:
+                    elif float(charge) >= ch.maximum_ki() * 0.95:
                         prompt += "@CCharge @D[@G=========-@D]@n\n"
-                    elif float(charge) >= getMaxKI(g, ch) * 0.9:
+                    elif float(charge) >= ch.maximum_ki() * 0.9:
                         prompt += "@CCharge @D[@G=========@g-@D]@n\n"
-                    elif float(charge) >= getMaxKI(g, ch) * 0.85:
+                    elif float(charge) >= ch.maximum_ki() * 0.85:
                         prompt += "@CCharge @D[@G========-@g-@D]@n\n"
-                    elif float(charge) >= getMaxKI(g, ch) * 0.80:
+                    elif float(charge) >= ch.maximum_ki() * 0.80:
                         prompt += "@CCharge @D[@G========@g--@D]@n\n"
-                    elif float(charge) >= getMaxKI(g, ch) * 0.75:
+                    elif float(charge) >= ch.maximum_ki() * 0.75:
                         prompt += "@CCharge @D[@G=======-@g--@D]@n\n"
-                    elif float(charge) >= getMaxKI(g, ch) * 0.70:
+                    elif float(charge) >= ch.maximum_ki() * 0.70:
                         prompt += "@CCharge @D[@G=======@g---@D]@n\n"
-                    elif float(charge) >= getMaxKI(g, ch) * 0.65:
+                    elif float(charge) >= ch.maximum_ki() * 0.65:
                         prompt += "@CCharge @D[@G======-@g---@D]@n\n"
-                    elif float(charge) >= getMaxKI(g, ch) * 0.60:
+                    elif float(charge) >= ch.maximum_ki() * 0.60:
                         prompt += "@CCharge @D[@G======@g----@D]@n\n"
-                    elif float(charge) >= getMaxKI(g, ch) * 0.55:
+                    elif float(charge) >= ch.maximum_ki() * 0.55:
                         prompt += "@CCharge @D[@G=====-@g----@D]@n\n"
-                    elif float(charge) >= getMaxKI(g, ch) * 0.50:
+                    elif float(charge) >= ch.maximum_ki() * 0.50:
                         prompt += "@CCharge @D[@G=====@g-----@D]@n\n"
-                    elif float(charge) >= getMaxKI(g, ch) * 0.45:
+                    elif float(charge) >= ch.maximum_ki() * 0.45:
                         prompt += "@CCharge @D[@G====-@g-----@D]@n\n"
-                    elif float(charge) >= getMaxKI(g, ch) * 0.40:
+                    elif float(charge) >= ch.maximum_ki() * 0.40:
                         prompt += "@CCharge @D[@G====@g------@D]@n\n"
-                    elif float(charge) >= getMaxKI(g, ch) * 0.35:
+                    elif float(charge) >= ch.maximum_ki() * 0.35:
                         prompt += "@CCharge @D[@G===-@g------@D]@n\n"
-                    elif float(charge) >= getMaxKI(g, ch) * 0.30:
+                    elif float(charge) >= ch.maximum_ki() * 0.30:
                         prompt += "@CCharge @D[@G===@g-------@D]@n\n"
-                    elif float(charge) >= getMaxKI(g, ch) * 0.25:
+                    elif float(charge) >= ch.maximum_ki() * 0.25:
                         prompt += "@CCharge @D[@G==-@g-------@D]@n\n"
-                    elif float(charge) >= getMaxKI(g, ch) * 0.20:
+                    elif float(charge) >= ch.maximum_ki() * 0.20:
                         prompt += "@CCharge @D[@G==@g--------@D]@n\n"
-                    elif float(charge) >= getMaxKI(g, ch) * 0.15:
+                    elif float(charge) >= ch.maximum_ki() * 0.15:
                         prompt += "@CCharge @D[@G=-@g--------@D]@n\n"
-                    elif float(charge) >= getMaxKI(g, ch) * 0.10:
+                    elif float(charge) >= ch.maximum_ki() * 0.10:
                         prompt += "@CCharge @D[@G=@g---------@D]@n\n"
-                    elif float(charge) >= getMaxKI(g, ch) * 0.05:
+                    elif float(charge) >= ch.maximum_ki() * 0.05:
                         prompt += "@CCharge @D[@G-@g---------@D]@n\n"
                     else:
                         prompt += "@CCharge @D[@g----------@D]@n\n"
                 if has_flag(ch, PrefFlag.DISPERC) and not has_flag(ch, PrefFlag.NODEC):
                     if ch.charge > 0:
-                        perc = ch.charge * 100 // getMaxKI(g, ch)
+                        perc = ch.charge * 100 // ch.maximum_ki()
                         prompt += str_format("@D[@BCharge@Y: @C{:d}{}@D]@n\n", perc, "%")
                 if has_flag(ch, PrefFlag.NODEC):
                     if charge > 0:
-                        perc = charge * 100 // getMaxKI(g, ch)
+                        perc = charge * 100 // ch.maximum_ki()
                         prompt += str_format("Ki is charged to {:d} percent.\n", perc)
             if has_flag(ch, AffFlag.FIRESHIELD):
                 prompt += "@D(@rF@RI@YR@rE@RS@YH@rI@RE@YL@rD@D)@n\n"
             if has_flag(ch, AffFlag.SANCTUARY):
                 if has_flag(ch, PrefFlag.DISPERC) and not has_flag(ch, PrefFlag.NODEC):
                     if ch.barrier > 0:
-                        perc = ch.barrier * 100 // getMaxKI(g, ch)
+                        perc = ch.barrier * 100 // ch.maximum_ki()
                         prompt += str_format("@D[@GBarrier@Y: @B{:d}{}@D]@n\n", perc, "%")
                 if not has_flag(ch, PrefFlag.NODEC) and not has_flag(ch, PrefFlag.DISPERC):
-                    if float(ch.barrier) >= getMaxKI(g, ch) * 0.75:
+                    if float(ch.barrier) >= ch.maximum_ki() * 0.75:
                         prompt += "@BBarrier @D[@C==MAX==@D]@n\n"
-                    elif float(ch.barrier) >= getMaxKI(g, ch) * 0.70:
+                    elif float(ch.barrier) >= ch.maximum_ki() * 0.70:
                         prompt += "@BBarrier @D[@C=======@D]@n\n"
-                    elif float(ch.barrier) >= getMaxKI(g, ch) * 0.65:
+                    elif float(ch.barrier) >= ch.maximum_ki() * 0.65:
                         prompt += "@BBarrier @D[@C======-@D]@n\n"
-                    elif float(ch.barrier) >= getMaxKI(g, ch) * 0.60:
+                    elif float(ch.barrier) >= ch.maximum_ki() * 0.60:
                         prompt += "@BBarrier @D[@C======@c-@D]@n\n"
-                    elif float(ch.barrier) >= getMaxKI(g, ch) * 0.55:
+                    elif float(ch.barrier) >= ch.maximum_ki() * 0.55:
                         prompt += "@BBarrier @D[@C=====-@c-@D]@n\n"
-                    elif float(ch.barrier) >= getMaxKI(g, ch) * 0.50:
+                    elif float(ch.barrier) >= ch.maximum_ki() * 0.50:
                         prompt += "@BBarrier @D[@C=====@c--@D]@n\n"
-                    elif float(ch.barrier) >= getMaxKI(g, ch) * 0.45:
+                    elif float(ch.barrier) >= ch.maximum_ki() * 0.45:
                         prompt += "@BBarrier @D[@C====-@c--@D]@n\n"
-                    elif float(ch.barrier) >= getMaxKI(g, ch) * 0.40:
+                    elif float(ch.barrier) >= ch.maximum_ki() * 0.40:
                         prompt += "@BBarrier @D[@C====@c---@D]@n\n"
-                    elif float(ch.barrier) >= getMaxKI(g, ch) * 0.35:
+                    elif float(ch.barrier) >= ch.maximum_ki() * 0.35:
                         prompt += "@BBarrier @D[@C===-@c---@D]@n\n"
-                    elif float(ch.barrier) >= getMaxKI(g, ch) * 0.30:
+                    elif float(ch.barrier) >= ch.maximum_ki() * 0.30:
                         prompt += "@BBarrier @D[@C===@c----@D]@n\n"
-                    elif float(ch.barrier) >= getMaxKI(g, ch) * 0.25:
+                    elif float(ch.barrier) >= ch.maximum_ki() * 0.25:
                         prompt += "@BBarrier @D[@C==-@c----@D]@n\n"
-                    elif float(ch.barrier) >= getMaxKI(g, ch) * 0.20:
+                    elif float(ch.barrier) >= ch.maximum_ki() * 0.20:
                         prompt += "@BBarrier @D[@C==@c-----@D]@n\n"
-                    elif float(ch.barrier) >= getMaxKI(g, ch) * 0.15:
+                    elif float(ch.barrier) >= ch.maximum_ki() * 0.15:
                         prompt += "@BBarrier @D[@C=-@c-----@D]@n\n"
-                    elif float(ch.barrier) >= getMaxKI(g, ch) * 0.10:
+                    elif float(ch.barrier) >= ch.maximum_ki() * 0.10:
                         prompt += "@BBarrier @D[@C=@c------@D]@n\n"
-                    elif float(ch.barrier) >= getMaxKI(g, ch) * 0.05:
+                    elif float(ch.barrier) >= ch.maximum_ki() * 0.05:
                         prompt += "@BBarrier @D[@C-@c------@D]@n\n"
-                    elif float(ch.barrier) < getMaxKI(g, ch) * 0.05:
+                    elif float(ch.barrier) < ch.maximum_ki() * 0.05:
                         prompt += "@BBarrier @D[@C--Low-@D]@n\n"
                 if has_flag(ch, PrefFlag.NODEC):
                     if ch.barrier > 0:
-                        perc = ch.barrier * 100 // getMaxKI(g, ch)
+                        perc = ch.barrier * 100 // ch.maximum_ki()
                         prompt += str_format("A barrier charged to {:d} percent surrounds you.@n\n", perc)
             if not has_flag(ch, PrefFlag.DISPERC):
                 if has_flag(ch, PrefFlag.DISPHP):
                     col = "n"
-                    if getMaxPL(g, ch) > getMaxPLTrans(g, ch):
+                    if ch.maximum_power_level() > ch.maximum_power_level_in_form():
                         col = "g"
-                    elif isWeightedPL(g, ch):
+                    elif ch.is_weighted_power_level():
                         col = "m"
-                    elif getCurHealthPercent(g, ch) > 0.5:
+                    elif ch.current_health_percent() > 0.5:
                         col = "c"
-                    elif getCurHealthPercent(g, ch) > 0.1:
+                    elif ch.current_health_percent() > 0.1:
                         col = "y"
-                    elif getCurHealthPercent(g, ch) <= 0.1:
+                    elif ch.current_health_percent() <= 0.1:
                         col = "r"
-                    prompt += str_format("@D[@RPL@n@Y: @{}{}@D]@n", col, add_commas(getCurPL(g, ch)))
+                    prompt += str_format("@D[@RPL@n@Y: @{}{}@D]@n", col, add_commas(ch.current_power_level()))
             elif has_flag(ch, PrefFlag.DISPHP):
-                perc = (float(getCurHealth(g, ch)) / float(getMaxPLTrans(g, ch))) * 100
+                perc = (float(ch.current_health()) / float(ch.maximum_power_level_in_form())) * 100
                 col = "n"
                 if perc > 100:
                     col = "g"
@@ -313,15 +294,15 @@ def make_prompt(g: GameWorld, d: descriptor_data) -> str:
                     col = "r"
                 prompt += str_format("@D[@RPL@n@Y: @{}{:d}{}@D]@n", col, int(perc), "@w%")
             if not has_flag(ch, PrefFlag.DISPERC):
-                if has_flag(ch, PrefFlag.DISPKI) and getCurKI(g, ch) > getMaxKI(g, ch) // 2:
-                    prompt += str_format("@D[@CKI@Y: @c{}@D]@n", add_commas(getCurKI(g, ch)))
-                elif has_flag(ch, PrefFlag.DISPKI) and getCurKI(g, ch) > getMaxKI(g, ch) // 10:
-                    prompt += str_format("@D[@CKI@Y: @y{}@D]@n", add_commas(getCurKI(g, ch)))
-                elif has_flag(ch, PrefFlag.DISPKI) and getCurKI(g, ch) <= getMaxKI(g, ch) // 10:
-                    prompt += str_format("@D[@CKI@Y: @r{}@D]@n", add_commas(getCurKI(g, ch)))
+                if has_flag(ch, PrefFlag.DISPKI) and ch.current_ki() > ch.maximum_ki() // 2:
+                    prompt += str_format("@D[@CKI@Y: @c{}@D]@n", add_commas(ch.current_ki()))
+                elif has_flag(ch, PrefFlag.DISPKI) and ch.current_ki() > ch.maximum_ki() // 10:
+                    prompt += str_format("@D[@CKI@Y: @y{}@D]@n", add_commas(ch.current_ki()))
+                elif has_flag(ch, PrefFlag.DISPKI) and ch.current_ki() <= ch.maximum_ki() // 10:
+                    prompt += str_format("@D[@CKI@Y: @r{}@D]@n", add_commas(ch.current_ki()))
             elif has_flag(ch, PrefFlag.DISPKI):
-                power = getCurKI(g, ch)
-                maxpower = getMaxKI(g, ch)
+                power = ch.current_ki()
+                maxpower = ch.maximum_ki()
                 perc = 0
                 if power <= 0:
                     power = 1
@@ -339,15 +320,15 @@ def make_prompt(g: GameWorld, d: descriptor_data) -> str:
                 else:
                     prompt += str_format("@D[@CKI@n@Y: @r{:d}{}@D]@n", perc, "@w%")
             if not has_flag(ch, PrefFlag.DISPERC):
-                if has_flag(ch, PrefFlag.DISPMOVE) and getCurST(g, ch) > getMaxST(g, ch) // 2:
-                    prompt += str_format("@D[@GSTA@Y: @c{}@D]@n", add_commas(getCurST(g, ch)))
-                elif has_flag(ch, PrefFlag.DISPMOVE) and getCurST(g, ch) > getMaxST(g, ch) // 10:
-                    prompt += str_format("@D[@GSTA@Y: @y{}@D]@n", add_commas(getCurST(g, ch)))
-                elif has_flag(ch, PrefFlag.DISPMOVE) and getCurST(g, ch) <= getMaxST(g, ch) // 10:
-                    prompt += str_format("@D[@GSTA@Y: @r{}@D]@n", add_commas(getCurST(g, ch)))
+                if has_flag(ch, PrefFlag.DISPMOVE) and ch.current_stamina() > ch.maximum_stamina() // 2:
+                    prompt += str_format("@D[@GSTA@Y: @c{}@D]@n", add_commas(ch.current_stamina()))
+                elif has_flag(ch, PrefFlag.DISPMOVE) and ch.current_stamina() > ch.maximum_stamina() // 10:
+                    prompt += str_format("@D[@GSTA@Y: @y{}@D]@n", add_commas(ch.current_stamina()))
+                elif has_flag(ch, PrefFlag.DISPMOVE) and ch.current_stamina() <= ch.maximum_stamina() // 10:
+                    prompt += str_format("@D[@GSTA@Y: @r{}@D]@n", add_commas(ch.current_stamina()))
             elif has_flag(ch, PrefFlag.DISPMOVE):
-                power = getCurST(g, ch)
-                maxpower = getMaxST(g, ch)
+                power = ch.current_stamina()
+                maxpower = ch.maximum_stamina()
                 perc = 0
                 if power <= 0:
                     power = 1
@@ -364,10 +345,8 @@ def make_prompt(g: GameWorld, d: descriptor_data) -> str:
                     prompt += str_format("@D[@GSTA@n@Y: @y{:d}{}@D]@n", perc, "@w%")
                 else:
                     prompt += str_format("@D[@GSTA@n@Y: @r{:d}{}@D]@n", perc, "@w%")
-            if has_flag(ch, PrefFlag.DISPTNL) and char_get_level(ch) < 100:
-                prompt += str_format(
-                    "@D[@yTNL@Y: @W{}@D]@n", add_commas(level_exp(ch, char_get_level(ch) + 1) - ch.exp)
-                )
+            if has_flag(ch, PrefFlag.DISPTNL) and ch.total_level() < 100:
+                prompt += str_format("@D[@yTNL@Y: @W{}@D]@n", add_commas(level_exp(ch, ch.total_level() + 1) - ch.exp))
             if has_flag(ch, PrefFlag.DISTIME):
                 prompt += str_format(
                     "@D[@W{:>2d} {}@D]@n",
@@ -418,13 +397,13 @@ def make_prompt(g: GameWorld, d: descriptor_data) -> str:
                     prompt += "@D[@mThir@y: @WDehydrated@D]@n"
                 else:
                     prompt += "@D[@mThir@y: @WN/A@D]@n"
-            if has_group(g, ch) and not has_flag(ch, PrefFlag.GHEALTH):
-                prompt += str_format("\n{}", report_party_health(g, ch))
+            if ch.has_group() and not has_flag(ch, PrefFlag.GHEALTH):
+                prompt += str_format("\n{}", ch.party_health_report())
             prompt += "\n"
         if len(prompt) < 5:
             prompt += ">\n"
-    elif d.connected == CON_PLAYING and char_is_npc(nn(ch)):
-        name = char_get_name(nn(ch))
+    elif d.connected == CON_PLAYING and nn(ch).is_npc():
+        name = nn(ch).display_name()
         prompt = str_format("{}>\n", CAP(name))
     if len(prompt) >= MAX_PROMPT_LENGTH:
         prompt = prompt[: MAX_PROMPT_LENGTH - 1]  # the room process_output() keeps for it

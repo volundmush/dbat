@@ -31,15 +31,9 @@ from dbat.db.house import House_save_all
 from dbat.db.objsave import Crash_crashsave, Crash_rentsave
 from dbat.db.players.pfile import load_char, save_char
 from dbat.entities import Character
-from dbat.entities.character_utils import (
-    char_get_name,
-    char_get_speedcalc,
-    char_is_npc,
-)
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
-from dbat.entities.iterate import each_char, each_desc
 from dbat.io.load_error import load_error
 from dbat.io.reader import fields, text_reader
 from dbat.io.writer import text_writer
@@ -59,7 +53,7 @@ __all__ = ["copyover_check", "copyover_recover", "execute_copyover", "game_info"
 
 def game_info(g: GameWorld, text: str) -> None:
     """A copyover notice to everyone playing (or editing rooms, objects or mobs)."""
-    for i in each_desc(g):
+    for i in g.each_connection():
         if i.connected != CON_PLAYING and i.connected not in (CON_REDIT, CON_OEDIT, CON_MEDIT):
             continue
         if i.character is None:
@@ -92,7 +86,7 @@ def _close_orphaned_sockets(g: GameWorld) -> None:
     would otherwise wait forever on a game that doesn't know they're there."""
     closed = 0
     for h in platform.open_sockets():
-        claimed = h == g.listener or any(d.sock == h for d in each_desc(g))
+        claimed = h == g.listener or any(d.sock == h for d in g.each_connection())
         if not claimed:
             write_to_descriptor(h, "\n\rSomething went wrong during the folding. Please log back in.\n\r")
             platform.close(h)
@@ -143,7 +137,7 @@ def _copyover_recover_player(g: GameWorld, sock: int, name: str, host: str, load
     d.connected = CON_PLAYING
     look_at_room(g, ch.in_room, ch, 0)
     if has_flag(ch, AffFlag.HAYASA):
-        ch.speedboost = int(char_get_speedcalc(g, ch) * 0.5)
+        ch.speedboost = int(ch.situational_speed() * 0.5)
 
 
 def _marked_restriction(rest: str) -> int | None:
@@ -195,13 +189,13 @@ def copyover_recover(g: GameWorld) -> None:
 def _copyover_player(d: descriptor_data) -> Character | None:
     """Whoever a connection's player really is: someone switched into a mob is still themselves."""
     player = d.original if d.original is not None else d.character
-    return player if player is not None and not char_is_npc(player) and desc_is_playing(d) else None
+    return player if player is not None and not player.is_npc() and desc_is_playing(d) else None
 
 
 def _write_copyover_file(g: GameWorld) -> bool:
     """Who to bring back, and how. Returns False, having changed nothing, if it can't all be written down."""
     out = text_writer(COPYOVER_FILE)
-    for d in each_desc(g):
+    for d in g.each_connection():
         player = _copyover_player(d)
         if player is None:
             continue
@@ -211,7 +205,7 @@ def _write_copyover_file(g: GameWorld) -> bool:
             room = here
         elif was is not None and was > room_vnum(1):
             room = was
-        out.print("{:d} {} {} {:d} {}\n", d.sock if isinstance(d.sock, int) else -1, char_get_name(player), d.host or "unknown", room,
+        out.print("{:d} {} {} {:d} {}\n", d.sock if isinstance(d.sock, int) else -1, player.display_name(), d.host or "unknown", room,
                   d.acct.user or "Empty")  # fmt: skip
     # After the end marker, so that an older server ignores it. What else outlives the process goes here.
     out.print("-1 restrict {:d}\n", g.circle_restrict)
@@ -220,9 +214,9 @@ def _write_copyover_file(g: GameWorld) -> bool:
 
 def _save_players_without_connections(g: GameWorld) -> None:
     """Saves everyone in the game who has no connection to bring back: link-dead players."""
-    for ch in list(each_char(g)):
-        connected = ch.desc is not None or any(d.original is ch for d in each_desc(g))
-        if not char_is_npc(ch) and not connected:
+    for ch in list(g.each_character()):
+        connected = ch.desc is not None or any(d.original is ch for d in g.each_connection())
+        if not ch.is_npc() and not connected:
             Crash_crashsave(g, ch)
             save_char(g, ch)
 
@@ -263,7 +257,7 @@ def execute_copyover(g: GameWorld) -> None:
     _save_players_without_connections(g)
 
     kept: list[int] = []
-    for d in list(each_desc(g)):
+    for d in list(g.each_connection()):
         player = _copyover_player(d)
         sock = d.sock if isinstance(d.sock, int) else platform.no_handle
         if player is None:

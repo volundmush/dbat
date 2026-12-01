@@ -27,23 +27,11 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.character_utils import (
-    char_can_go,
-    char_get_skill,
-    char_get_skills_base,
-    char_hmhr,
-    char_is_npc,
-    get_i_name,
-    getCurPL,
-    improve_skill,
     planet_check,
-    read_sense_memory,
     room_planet_zenith,
-    send_to_char,
-    sense_location,
-    sense_memory_write,
 )
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import each_desc, room_contents, room_people
+from dbat.entities.iterate import room_contents, room_people
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import find_vehicle_by_vnum
 from dbat.entities.room_utils import (
@@ -154,25 +142,25 @@ def do_sradar(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
     arg, _ = take_arg(argument)
 
     if not has_flag(ch, PlayerFlag.PILOTING) and ch.admlevel < 1:
-        send_to_char(g, ch, "You are not flying a ship, maybe you want detect?\r\n")
+        ch.send("You are not flying a ship, maybe you want detect?\r\n")
         return
     controls = find_control(g, ch)
     if controls is None and ch.admlevel < 1:
-        send_to_char(g, ch, "@wYou have nothing to control here!\r\n")
+        ch.send("@wYou have nothing to control here!\r\n")
         return
     if not has_flag(ch, PlayerFlag.PILOTING) and ch.admlevel >= 1:
         noship = True
     else:
         vehicle = find_vehicle_by_vnum(g, obj_vnum(nn(controls).value[(0)]))
         if vehicle is None:
-            send_to_char(g, ch, "@wYou can't find anything to pilot.\r\n")
+            ch.send("@wYou can't find anything to pilot.\r\n")
             return
 
     if not noship and room_sect(g, nn(vehicle).in_room) != SECT_SPACE:
-        send_to_char(g, ch, "@wYour ship is not in space!\r\n")
+        ch.send("@wYour ship is not in space!\r\n")
         return
     if noship and room_sect(g, ch.in_room) != SECT_SPACE:
-        send_to_char(g, ch, "@wYou are not even in space!\r\n")
+        ch.send("@wYou are not even in space!\r\n")
         return
 
     if not arg:
@@ -183,7 +171,7 @@ def do_sradar(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
         return
 
     if ch.ping > 0:
-        send_to_char(g, ch, "@wYou need to wait a few more seconds before pinging a destination again.\r\n")
+        ch.send("@wYou need to wait a few more seconds before pinging a destination again.\r\n")
         return
 
     origin = ch.in_room if noship else nn(vehicle).in_room
@@ -197,7 +185,7 @@ def do_sradar(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
     else:
         for typed, _, n in _BUOYS:
             if str_eq_nocase(arg, typed) and not _launched(_buoy(ch, n)):
-                send_to_char(g, ch, "@wYou haven't launched that buoy.\r\n")
+                ch.send("@wYou haven't launched that buoy.\r\n")
                 return
         for typed, name, n in _BUOYS:
             if str_eq_nocase(arg, typed) and _launched(_buoy(ch, n)):
@@ -205,17 +193,17 @@ def do_sradar(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
                 planet = name
                 break
         else:
-            send_to_char(g, ch, "@wThat is not an existing planet.@n\r\n")
+            ch.send("@wThat is not an existing planet.@n\r\n")
             return
 
     if dir_ == BFS_ERROR:
-        send_to_char(g, ch, "Hmm.. something seems to be wrong.\r\n")
+        ch.send("Hmm.. something seems to be wrong.\r\n")
     elif dir_ == BFS_ALREADY_THERE:
-        send_to_char(g, ch, "@wThe radar shows that your are already there.@n\r\n")
+        ch.send("@wThe radar shows that your are already there.@n\r\n")
     elif dir_ == BFS_NO_PATH:
-        send_to_char(g, ch, "@wYou should be in space to use the radar.@n\r\n")
+        ch.send("@wYou should be in space to use the radar.@n\r\n")
     else:
-        send_to_char(g, ch, "@wYour radar detects @C{}@w to the @G{}@n\r\n", planet, dirs[dir_])
+        ch.send("@wYour radar detects @C{}@w to the @G{}@n\r\n", planet, dirs[dir_])
     ch.ping = 5
 
 
@@ -224,13 +212,13 @@ _DRAGONBALLS = tuple(obj_vnum(v) for v in range(20, 27))
 
 def _radar_report(g: GameWorld, ch: Character, dir_: int, fcount: int) -> None:
     if dir_ == BFS_ERROR:
-        send_to_char(g, ch, "Hmm.. something seems to be wrong.\r\n")
+        ch.send("Hmm.. something seems to be wrong.\r\n")
     elif dir_ == BFS_ALREADY_THERE:
-        send_to_char(g, ch, "@D<@G{:d}@D>@w The radar detects a dragonball right here!\r\n", fcount)
+        ch.send("@D<@G{:d}@D>@w The radar detects a dragonball right here!\r\n", fcount)
     elif dir_ == BFS_NO_PATH:
-        send_to_char(g, ch, "@D<@G{:d}@D>@w The radar detects a faint dragonball signal, but can not direct you further.\r\n", fcount)  # fmt: skip
+        ch.send("@D<@G{:d}@D>@w The radar detects a faint dragonball signal, but can not direct you further.\r\n", fcount)  # fmt: skip
     else:
-        send_to_char(g, ch, "@D<@G{:d}@D>@w The radar detects a dragonball {} of here.\r\n", fcount, dirs[dir_])
+        ch.send("@D<@G{:d}@D>@w The radar detects a dragonball {} of here.\r\n", fcount, dirs[dir_])
 
 
 def do_radar(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
@@ -239,10 +227,10 @@ def do_radar(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         for o in ch.inventory
     )
     if not found2:
-        send_to_char(g, ch, "You do not even have a dragon radar!\r\n")
+        ch.send("You do not even have a dragon radar!\r\n")
         return
-    if char_is_npc(ch):
-        send_to_char(g, ch, "You are a freaking mob!\r\n")
+    if ch.is_npc():
+        ch.send("You are a freaking mob!\r\n")
         return
 
     ch.wait = PULSE_2SEC
@@ -273,7 +261,7 @@ def do_radar(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
                     _radar_report(g, ch, dir_, fcount)
                     found = True
     if not found:
-        send_to_char(g, ch, "The radar didn't detect any dragonballs on the planet.\r\n")
+        ch.send("The radar didn't detect any dragonballs on the planet.\r\n")
 
 
 # How strong someone sensed is, as the endings of "Their power is ..." and of scan's "a power that is ...", strongest
@@ -331,28 +319,28 @@ def _power_line(vict_pl: int, ch_pl: int) -> int | None:
 
 
 def _sense_power(g: GameWorld, ch: Character, vict: Character) -> None:
-    line = _power_line(getCurPL(g, vict), getCurPL(g, ch))
+    line = _power_line(vict.current_power_level(), ch.current_power_level())
     if line is not None:
-        send_to_char(g, ch, "Their power is " + _POWER_THEIR[line])
+        ch.send("Their power is " + _POWER_THEIR[line])
 
 
 def _sense_alignment(g: GameWorld, ch: Character, vict: Character) -> None:
     """quirk: an alignment of exactly 200, -200, 50 or -50 says nothing"""
     a = vict.alignment
     if 50 < a < 200:
-        send_to_char(g, ch, "You sense slightly pure and good ki from them.\r\n")
+        ch.send("You sense slightly pure and good ki from them.\r\n")
     elif 200 < a < 500:
-        send_to_char(g, ch, "You sense a pure and good ki from them.\r\n")
+        ch.send("You sense a pure and good ki from them.\r\n")
     elif a >= 500:
-        send_to_char(g, ch, "You sense an extremely pure and good ki from them.\r\n")
+        ch.send("You sense an extremely pure and good ki from them.\r\n")
     elif -200 < a < -50:
-        send_to_char(g, ch, "You sense slightly sour and evil ki from them.\r\n")
+        ch.send("You sense slightly sour and evil ki from them.\r\n")
     elif -500 < a < -200:
-        send_to_char(g, ch, "You sense a sour and evil ki from them.\r\n")
+        ch.send("You sense a sour and evil ki from them.\r\n")
     elif a <= -500:
-        send_to_char(g, ch, "You sense an extremely evil ki from them.\r\n")
+        ch.send("You sense an extremely evil ki from them.\r\n")
     elif -50 < a < 50:
-        send_to_char(g, ch, "You sense slightly mild indefinable ki from them.\r\n")
+        ch.send("You sense slightly mild indefinable ki from them.\r\n")
 
 
 # track's planets for a master of sense: (the room flag, what it says)
@@ -371,27 +359,27 @@ _SENSE_PLANETS = (
 
 def do_track(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     # The character must have the track skill.
-    if char_is_npc(ch) or not char_get_skill(ch, Skill.SENSE):
-        send_to_char(g, ch, "You have no idea how.\r\n")
+    if ch.is_npc() or not ch.skill(Skill.SENSE):
+        ch.send("You have no idea how.\r\n")
         return
     if 0 < ch.suppression <= 20:
-        send_to_char(g, ch, "You are concentrating too hard on suppressing your powerlevel at this level of suppression.\r\n")  # fmt: skip
+        ch.send("You are concentrating too hard on suppressing your powerlevel at this level of suppression.\r\n")  # fmt: skip
         return
 
     arg, _ = take_arg(argument)
     fighting = ch.fighting
     if not arg and fighting is None:
-        send_to_char(g, ch, "Whom are you trying to sense?\r\n")
+        ch.send("Whom are you trying to sense?\r\n")
         return
     if not arg and fighting is not None:
         vict = fighting
-        send_to_char(g, ch, "You focus on the one your are fighting.\r\n")
+        ch.send("You focus on the one your are fighting.\r\n")
         if has_flag(vict, AffFlag.NOTRACK) or vict.race is Race.ANDROID:
-            send_to_char(g, ch, "You can't sense them.\r\n")
+            ch.send("You can't sense them.\r\n")
             return
-        if not read_sense_memory(g, ch, vict):
-            send_to_char(g, ch, "You will remember their ki signal from now on.\r\n")
-            sense_memory_write(g, ch, vict)
+        if not ch.read_sense_memory(vict):
+            ch.send("You will remember their ki signal from now on.\r\n")
+            ch.write_sense_memory(vict)
         act(g, "You look at $N@n intently for a moment.", True, ch, None, vict, act_target(act_to.actor))
         act(g, "$n looks at you intently for a moment.", True, ch, None, vict, act_target(act_to.vict))
         act(g, "$n looks at $N@n intently for a moment.", True, ch, None, vict, act_target(act_to.notvict))
@@ -399,13 +387,13 @@ def do_track(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
             _sense_alignment(g, ch, vict)
             _sense_power(g, ch, vict)
         else:
-            send_to_char(g, ch, "You can't sense their powerlevel as they are a machine.\r\n")
+            ch.send("You can't sense their powerlevel as they are a machine.\r\n")
         return
 
     # Scanning the entire planet.
     if str_eq_nocase(arg, "scan"):
         count = 0
-        for i in each_desc(g):
+        for i in g.each_connection():
             if i.connected != CON_PLAYING:
                 continue
             other = nn(i.character)
@@ -413,58 +401,58 @@ def do_track(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
                 continue
             if other is ch:
                 continue
-            if float(getCurPL(g, other)) < (getCurPL(g, ch) * 0.001) + 1:
+            if float(other.current_power_level()) < (ch.current_power_level() * 0.001) + 1:
                 continue
             if planet_check(g, ch, other):
                 if readIntro(ch, other) == 1:
-                    send_to_char(g, ch, "@D[@Y{:d}@D] @CYou sense @c{}@C with ", count + 1, get_i_name(ch, other))
+                    ch.send("@D[@Y{:d}@D] @CYou sense @c{}@C with ", count + 1, ch.introduced_name(other))
                 else:
-                    send_to_char(g, ch, "@D[@Y{:d}@D] @CYou sense ", count + 1)
+                    ch.send("@D[@Y{:d}@D] @CYou sense ", count + 1)
                 # How strong is the one we sense?
-                line = _power_line(getCurPL(g, other), getCurPL(g, ch))
+                line = _power_line(other.current_power_level(), ch.current_power_level())
                 if line is not None:
-                    send_to_char(g, ch, _POWER_SCAN[line])
+                    ch.send(_POWER_SCAN[line])
                 # What's their alignment?
                 a = other.alignment
                 if a >= 500:
-                    send_to_char(g, ch, "@wYou sense an extremely pure and good ki from them.@n\n")
+                    ch.send("@wYou sense an extremely pure and good ki from them.@n\n")
                 elif a > 200:
-                    send_to_char(g, ch, "@wYou sense a pure and good ki from them.@n\n")
+                    ch.send("@wYou sense a pure and good ki from them.@n\n")
                 elif a > 50:
-                    send_to_char(g, ch, "@wYou sense slightly pure and good ki from them.@n\n")
+                    ch.send("@wYou sense slightly pure and good ki from them.@n\n")
                 elif a > -50:
-                    send_to_char(g, ch, "@wYou sense a slightly mild indefinable ki from them.@n\n")
+                    ch.send("@wYou sense a slightly mild indefinable ki from them.@n\n")
                 elif a > -200:
-                    send_to_char(g, ch, "@wYou sense a slightly sour and evil ki from them.@n\n")
+                    ch.send("@wYou sense a slightly sour and evil ki from them.@n\n")
                 elif a > -500:
-                    send_to_char(g, ch, "@wYou sense a sour and evil ki from them.@n\n")
+                    ch.send("@wYou sense a sour and evil ki from them.@n\n")
                 else:
-                    send_to_char(g, ch, "@wYou sense an extremely evil ki from them.@n\n")
-                send_to_char(g, ch, "@wLastly you sense that they are at... @C{}@n\n", sense_location(g, other))
+                    ch.send("@wYou sense an extremely evil ki from them.@n\n")
+                ch.send("@wLastly you sense that they are at... @C{}@n\n", other.sense_location())
                 count += 1
         if count == 0:
-            send_to_char(g, ch, "You sense that there is no one important around.@n\n")
+            ch.send("You sense that there is no one important around.@n\n")
         return
 
     # The person can't see the victim.
     vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_WORLD)
     if vict is None:
-        send_to_char(g, ch, "No one is around by that name.\r\n")
+        ch.send("No one is around by that name.\r\n")
         return
     # We can't track the victim.
     if has_flag(vict, AffFlag.NOTRACK) or vict.race is Race.ANDROID:
-        send_to_char(g, ch, "You can't sense them.\r\n")
+        ch.send("You can't sense them.\r\n")
         return
 
-    if float(getCurPL(g, vict)) < (getCurPL(g, ch) * 0.001) + 1:
-        if ch.in_room == vict.in_room and not read_sense_memory(g, ch, vict):
-            send_to_char(g, ch, "Their powerlevel is too weak for you to sense properly, but you will recognise their ki signal from now on.\r\n")  # fmt: skip
-            sense_memory_write(g, ch, vict)
+    if float(vict.current_power_level()) < (ch.current_power_level() * 0.001) + 1:
+        if ch.in_room == vict.in_room and not ch.read_sense_memory(vict):
+            ch.send("Their powerlevel is too weak for you to sense properly, but you will recognise their ki signal from now on.\r\n")  # fmt: skip
+            ch.write_sense_memory(vict)
         else:
-            send_to_char(g, ch, "Their powerlevel is too weak for you to sense properly.\r\n")
+            ch.send("Their powerlevel is too weak for you to sense properly.\r\n")
         return
 
-    master = char_get_skills_base(ch, Skill.SENSE) == 100
+    master = ch.skill_base(Skill.SENSE) == 100
     here = ch.in_room
     there = vict.in_room
     elsewhere: str | None = None
@@ -477,32 +465,32 @@ def do_track(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
             if not room_planet_zenith(g, here) and room_planet_zenith(g, there):
                 elsewhere = "@CZenith"
     if elsewhere is not None:
-        send_to_char(g, ch, "@WSense@D: " + elsewhere + "@n\r\n")
+        ch.send("@WSense@D: " + elsewhere + "@n\r\n")
         vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_WORLD)
         if vict is not None:
-            send_to_char(g, ch, "@WSense@D: @Y{}@n\r\n", sense_location(g, vict))
+            ch.send("@WSense@D: @Y{}@n\r\n", vict.sense_location())
         return
 
-    if char_get_skill(ch, Skill.SENSE) < rand_number(g, 1, 101):
+    if ch.skill(Skill.SENSE) < rand_number(g, 1, 101):
         tries = 10
         # Find a random direction. :)
         while True:
             dir_ = rand_number(g, 0, NUM_OF_DIRS - 1)
-            if char_can_go(g, ch, dir_):
+            if ch.can_go(dir_):
                 break
             tries -= 1
             if not tries:
                 break
-        send_to_char(g, ch, "You sense them {} faintly from here, but are unsure....\r\n", dirs[dir_])
-        improve_skill(g, ch, Skill.SENSE, 1)
-        improve_skill(g, ch, Skill.SENSE, 1)
-        improve_skill(g, ch, Skill.SENSE, 1)
+        ch.send("You sense them {} faintly from here, but are unsure....\r\n", dirs[dir_])
+        ch.improve_skill(Skill.SENSE, 1)
+        ch.improve_skill(Skill.SENSE, 1)
+        ch.improve_skill(Skill.SENSE, 1)
         return
 
     # They passed the skill check.
     dir_ = find_first_step(g, ch.in_room, vict.in_room)
     if dir_ == BFS_ERROR:
-        send_to_char(g, ch, "Hmm.. something seems to be wrong.\r\n")
+        ch.send("Hmm.. something seems to be wrong.\r\n")
     elif dir_ == BFS_ALREADY_THERE:
         act(g, "You look at $N@n intently for a moment.", True, ch, None, vict, act_target(act_to.actor))
         act(g, "$n looks at you intently for a moment.", True, ch, None, vict, act_target(act_to.vict))
@@ -510,20 +498,20 @@ def do_track(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         if vict.race is not Race.ANDROID:
             _sense_alignment(g, ch, vict)
             _sense_power(g, ch, vict)
-            if not read_sense_memory(g, ch, vict):
-                send_to_char(g, ch, "You will remember their ki signal from now on.\r\n")
-                sense_memory_write(g, ch, vict)
+            if not ch.read_sense_memory(vict):
+                ch.send("You will remember their ki signal from now on.\r\n")
+                ch.write_sense_memory(vict)
         else:
-            send_to_char(g, ch, "You can't sense their powerlevel as they are a machine.\r\n")
+            ch.send("You can't sense their powerlevel as they are a machine.\r\n")
     elif dir_ == BFS_TO_FAR:
-        send_to_char(g, ch, "You are too far to sense {} accurately from here.\r\n", char_hmhr(vict))
+        ch.send("You are too far to sense {} accurately from here.\r\n", vict.him_her())
     elif dir_ == BFS_NO_PATH:
-        send_to_char(g, ch, "You can't sense {} from here.\r\n", char_hmhr(vict))
+        ch.send("You can't sense {} from here.\r\n", vict.him_her())
     else:  # Success!
-        send_to_char(g, ch, "You sense them {} from here!\r\n", dirs[dir_])
-        if char_get_skills_base(ch, Skill.SENSE) >= 75:
-            send_to_char(g, ch, "@WSense@D: @Y{}@n\r\n", sense_location(g, vict))
+        ch.send("You sense them {} from here!\r\n", dirs[dir_])
+        if ch.skill_base(Skill.SENSE) >= 75:
+            ch.send("@WSense@D: @Y{}@n\r\n", vict.sense_location())
             ch.wait = PULSE_2SEC
-            improve_skill(g, ch, Skill.SENSE, 1)
-            improve_skill(g, ch, Skill.SENSE, 1)
-            improve_skill(g, ch, Skill.SENSE, 1)
+            ch.improve_skill(Skill.SENSE, 1)
+            ch.improve_skill(Skill.SENSE, 1)
+            ch.improve_skill(Skill.SENSE, 1)

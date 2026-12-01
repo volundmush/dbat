@@ -28,7 +28,6 @@ from dbat.consts import (
 )
 from dbat.db.fileop import player_path
 from dbat.entities import Character
-from dbat.entities.character_utils import char_aliases, char_get_name, char_is_npc, send_to_char
 from dbat.io.load_error import load_error
 from dbat.io.paths import why_unreadable
 from dbat.io.reader import fields, text_reader
@@ -92,10 +91,10 @@ def _read_alias(r: _alias_reader) -> alias_data | None:
 
 
 def write_aliases(g: GameWorld, ch: Character) -> None:
-    fn = player_path(ALIAS_FILE, char_get_name(ch))
+    fn = player_path(ALIAS_FILE, ch.display_name())
     if fn is None:
         return
-    aliases = char_aliases(g, ch)
+    aliases = ch.aliases()
     if not aliases:
         if os.path.exists(fn):
             os.remove(fn)
@@ -108,14 +107,14 @@ def write_aliases(g: GameWorld, ch: Character) -> None:
 
 
 def read_aliases(g: GameWorld, ch: Character) -> None:
-    fn = player_path(ALIAS_FILE, char_get_name(ch))
+    fn = player_path(ALIAS_FILE, ch.display_name())
     if fn is None:
         return
     try:
         reader = text_reader.open(fn)
     except load_error:
         if os.path.exists(fn):
-            mud_log("SYSERR: Couldn't open alias file '{}' for {}: {}", fn, char_get_name(ch), why_unreadable(fn))
+            mud_log("SYSERR: Couldn't open alias file '{}' for {}: {}", fn, ch.display_name(), why_unreadable(fn))
         return
     # A malformed record is dropped along with everything after it; the records before it are kept.
     loaded: list[alias_data] = []
@@ -125,7 +124,7 @@ def read_aliases(g: GameWorld, ch: Character) -> None:
         if a is None:
             break
         loaded.append(a)
-    aliases = char_aliases(g, ch)
+    aliases = ch.aliases()
     if aliases is not None:
         aliases[:] = loaded
 
@@ -142,19 +141,19 @@ def find_alias(aliases: list[alias_data], s: str) -> alias_data | None:
 
 
 def do_alias(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    aliases = char_aliases(g, ch) if not char_is_npc(ch) else None
+    aliases = ch.aliases() if not ch.is_npc() else None
     if aliases is None:
         return
 
     arg, repl = take_word(argument)  # the rest of the line, from the space after the alias
 
     if not arg:  # no argument specified -- list currently defined aliases
-        send_to_char(g, ch, "Currently defined aliases:\r\n")
+        ch.send("Currently defined aliases:\r\n")
         if not aliases:
-            send_to_char(g, ch, " None.\r\n")
+            ch.send(" None.\r\n")
         else:
             for each in aliases:
-                send_to_char(g, ch, "{:<15} {}\r\n", each.alias, each.replacement)
+                ch.send("{:<15} {}\r\n", each.alias, each.replacement)
         return
 
     # otherwise, add or remove aliases: is this an alias we've already defined?
@@ -164,16 +163,16 @@ def do_alias(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         aliases[:] = [each for each in aliases if each is not a]
     # if no replacement string is specified, assume we want to delete
     if not repl:
-        send_to_char(g, ch, "Alias deleted.\r\n" if had else "No such alias.\r\n")
+        ch.send("Alias deleted.\r\n" if had else "No such alias.\r\n")
         return
     # otherwise, either add or redefine an alias
     if str_eq_nocase(arg, "alias"):
-        send_to_char(g, ch, "You can't alias 'alias'.\r\n")
+        ch.send("You can't alias 'alias'.\r\n")
         return
     repl = delete_doubledollar(repl)
     complex_ = chr(ALIAS_SEP_CHAR) in repl or chr(ALIAS_VAR_CHAR) in repl
     aliases.insert(0, alias_data(alias=arg, replacement=repl, type=ALIAS_COMPLEX if complex_ else ALIAS_SIMPLE))
-    send_to_char(g, ch, "Alias added.\r\n")
+    ch.send("Alias added.\r\n")
 
 
 # Valid numeric replacements are only $1 .. $9 (makes parsing a little easier, and it's not that much of a limitation

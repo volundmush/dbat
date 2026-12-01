@@ -46,11 +46,10 @@ from dbat.consts import (
 from dbat.db.world.zones import save_zone
 from dbat.dg.dg_scripts import find_trigger
 from dbat.entities import Character, Zone
-from dbat.entities.character_utils import char_get_name, mob_proto_of, send_to_char
+from dbat.entities.character_utils import mob_proto_of
 from dbat.entities.flags import toggle_flag
 from dbat.entities.objects import obj_proto_of
 from dbat.entities.room_utils import room_of
-from dbat.entities.zone_utils import zone_get_cmd
 from dbat.net.output import write_to_output
 from dbat.olc.gengld import find_guild
 from dbat.olc.genolc import add_to_save_list, olc_list_columns
@@ -347,7 +346,7 @@ class zone_editor(olc_session):
         at: room_vnum | None = None
         count = 0
         subcmd = 0
-        while _letter(c := zone_get_cmd(g, zone, subcmd)) != "S":
+        while _letter(c := zone.cmd[subcmd]) != "S":
             at = _command_room(c, at)
             if at == self.room:
                 add_cmd_to_list(edit.cmd, c, count)
@@ -357,11 +356,7 @@ class zone_editor(olc_session):
     def menu(self, g: GameWorld, d: descriptor_data) -> None:
         edit, zone = self.edit, nn(self.zone)
         clear_screen(g, d)
-        send_to_char(g, nn(d.character),
-                     "Room number: [@c{:d}@n]\t\tRoom zone: @c{:d}\r\n@g1@n) Builders       : @y{}\r\n@gA@n) Zone name      : @y{}\r\n@gL@n) Lifespan       : @y{:d} minutes\r\n@gB@n) Bottom of zone : @y{:d}\r\n@gT@n) Top of zone    : @y{:d}\r\n@gR@n) Reset Mode     : @y{}@n\r\n@gF@n) Zone Flags     : @y{}@n\r\n@gM@n) Min Level      : @y{:d}@n\r\n@gX@n) Max Level      : @y{:d}@n\r\n@gZ@n) Wiznet         :\r\n[Command list]\r\n",
-                     self.room, zone.number, edit.builders, edit.name, edit.lifespan, edit.bot, edit.top,
-                     ("Reset when no players are in zone." if edit.reset_mode == 1 else "Normal reset.") if edit.reset_mode else "Never reset",
-                     (edit.zone_flags.label_list() or "None "), edit.min_level, edit.max_level)  # fmt: skip
+        nn(d.character).send("Room number: [@c{:d}@n]\t\tRoom zone: @c{:d}\r\n@g1@n) Builders       : @y{}\r\n@gA@n) Zone name      : @y{}\r\n@gL@n) Lifespan       : @y{:d} minutes\r\n@gB@n) Bottom of zone : @y{:d}\r\n@gT@n) Top of zone    : @y{:d}\r\n@gR@n) Reset Mode     : @y{}@n\r\n@gF@n) Zone Flags     : @y{}@n\r\n@gM@n) Min Level      : @y{:d}@n\r\n@gX@n) Max Level      : @y{:d}@n\r\n@gZ@n) Wiznet         :\r\n[Command list]\r\n", self.room, zone.number, edit.builders, edit.name, edit.lifespan, edit.bot, edit.top, ("Reset when no players are in zone." if edit.reset_mode == 1 else "Normal reset.") if edit.reset_mode else "Never reset", edit.zone_flags.label_list() or "None ", edit.min_level, edit.max_level)  # fmt: skip
         counter = 0
         for c in edit.cmd:
             if _letter(c) == "S":
@@ -617,7 +612,7 @@ class zone_editor(olc_session):
                     else:
                         write_to_output(g, d, "Saving zone info in memory.\r\n")
                     mudlog(g, LOG_CMP, max(ADMLVL_BUILDER, ch.invis_level), True, "OLC: {} edits zone info for room {:d}.",
-                           char_get_name(ch), self.room)  # fmt: skip
+                           ch.display_name(), self.room)  # fmt: skip
                 leave_olc(g, d)
         elif a == _MAIN_MENU:
             self.main_menu_choice(g, d, line)
@@ -746,7 +741,7 @@ def new_zone(g: GameWorld, ch: Character, vzone_num: zone_vnum, bottom: room_vnu
         max(ADMLVL_BUILDER, ch.invis_level),
         True,
         "OLC: {} creates new zone #{:d}",
-        char_get_name(ch),
+        ch.display_name(),
         vzone_num,
     )
     write_to_output(g, d, "Zone created successfully.\r\n")
@@ -763,5 +758,5 @@ def start_zone_editor(g: GameWorld, d: descriptor_data, editor: zone_editor, num
     editor.setup(g)
     editor.menu(g, d)
     begin_editing(g, d, CON_ZEDIT)
-    mudlog(g, LOG_CMP, ADMLVL_IMMORT, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", char_get_name(ch), nn(editor.zone).number,
+    mudlog(g, LOG_CMP, ADMLVL_IMMORT, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
            raw_or_none(ch.olc_zone))  # fmt: skip

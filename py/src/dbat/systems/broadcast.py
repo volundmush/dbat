@@ -7,20 +7,10 @@ from dbat.commands.informative.rp import readIntro
 from dbat.consts import CON_PLAYING, WEAR_EYE, ExtraFlag, PlayerFlag, RoomFlag
 from dbat.entities import Character, Object, Zone
 from dbat.entities.character_utils import (
-    char_get_skill,
-    char_is_awake,
-    char_is_outside,
-    get_i_name,
-    getCurPL,
-    getEffMaxPL,
     planet_check,
-    read_sense_memory,
     room_planet_zenith,
-    send_to_char,
-    sense_location,
 )
 from dbat.entities.flags import has_flag
-from dbat.entities.iterate import each_desc
 from dbat.entities.room_utils import room_get_zone, room_of
 from dbat.net.output import write_to_output
 from dbat.races import Race
@@ -43,13 +33,13 @@ def fly_zone(g: GameWorld, zone: Zone, messg: str, ch: Character) -> None:
     if not messg:
         return
 
-    for i in each_desc(g):
+    for i in g.each_connection():
         tch = i.character
         if (
             not i.connected
             and tch is not None
-            and char_is_awake(tch)
-            and char_is_outside(g, tch)
+            and tch.is_awake()
+            and tch.is_outside()
             and tch.in_room is not None
             and room_get_zone(g, tch.in_room) is zone
             and tch is not ch
@@ -58,12 +48,12 @@ def fly_zone(g: GameWorld, zone: Zone, messg: str, ch: Character) -> None:
                 write_to_output(g, i, str_format("A disguised figure {}", messg))
             else:
                 write_to_output(
-                    g, i, str_format("{}{} {}", "" if readIntro(tch, ch) == 1 else "A ", get_i_name(tch, ch), messg)
+                    g, i, str_format("{}{} {}", "" if readIntro(tch, ch) == 1 else "A ", tch.introduced_name(ch), messg)
                 )
 
 
 def _stronger_or_weaker(g: GameWorld, ch: Character, tch: Character) -> str:
-    pl, theirs = getCurPL(g, ch), getCurPL(g, tch)
+    pl, theirs = ch.current_power_level(), tch.current_power_level()
     if pl > theirs * 10:
         return ", who is @Runbelievably stronger@Y than you"
     if pl > theirs * 5:
@@ -108,16 +98,16 @@ def send_to_sense(g: GameWorld, type_: int, messg: str, ch: Character) -> None:
     if not messg:
         return
 
-    for i in each_desc(g):
+    for i in g.each_connection():
         if i.connected != CON_PLAYING:
             continue
         tch = nn(i.character)
         obj = tch.worn[WEAR_EYE]
         if tch is ch:
             continue
-        if not char_get_skill(tch, Skill.SENSE):
+        if not tch.skill(Skill.SENSE):
             continue
-        if (room_get_zone(g, ch.in_room) is not room_get_zone(g, tch.in_room) and type_ == 0) or not char_is_awake(tch):
+        if (room_get_zone(g, ch.in_room) is not room_get_zone(g, tch.in_room) and type_ == 0) or not tch.is_awake():
             continue
         if has_flag(room_of(g, ch.in_room), RoomFlag.SHIP):
             continue
@@ -127,28 +117,30 @@ def send_to_sense(g: GameWorld, type_: int, messg: str, ch: Character) -> None:
             continue
         if ch.in_room == tch.in_room:
             continue
-        if getCurPL(g, ch) < (getCurPL(g, tch) * 0.001) + 1:
+        if ch.current_power_level() < (tch.current_power_level() * 0.001) + 1:
             continue
         if type_ == 0:
-            if getEffMaxPL(g, ch) > getEffMaxPL(g, tch):
+            if ch.effective_maximum_power_level() > tch.effective_maximum_power_level():
                 write_to_output(g, i, str_format("{} who is stronger than you. They are nearby.\r\n", messg))
-            elif getEffMaxPL(g, ch) >= getEffMaxPL(g, tch) * 0.9:
+            elif ch.effective_maximum_power_level() >= tch.effective_maximum_power_level() * 0.9:
                 write_to_output(g, i, str_format("{} who is near your strength. They are nearby.\r\n", messg))
-            elif getEffMaxPL(g, ch) >= getEffMaxPL(g, tch) * 0.6:
+            elif ch.effective_maximum_power_level() >= tch.effective_maximum_power_level() * 0.6:
                 write_to_output(g, i, str_format("{} who is a good bit weaker than you. They are nearby.\r\n", messg))
-            elif getEffMaxPL(g, ch) >= getEffMaxPL(g, tch) * 0.4:
+            elif ch.effective_maximum_power_level() >= tch.effective_maximum_power_level() * 0.4:
                 write_to_output(g, i, str_format("{} who is a lot weaker than you. They are nearby.\r\n", messg))
             else:
                 continue
             if readIntro(tch, ch) == 1:
-                write_to_output(g, i, str_format("@YYou recognise this signal as @y{}@Y!@n\r\n", get_i_name(tch, ch)))
-            elif read_sense_memory(g, ch, tch):
+                write_to_output(
+                    g, i, str_format("@YYou recognise this signal as @y{}@Y!@n\r\n", tch.introduced_name(ch))
+                )
+            elif ch.read_sense_memory(tch):
                 write_to_output(g, i, "@YYou recognise this signal, but don't seem to know their name.@n\r\n")
         elif planet_check(g, ch, tch):
-            blah = sense_location(g, ch)
+            blah = ch.sense_location()
             power = _stronger_or_weaker(g, ch, tch)
             align = _aura(ch)
-            who = get_i_name(tch, ch) if readIntro(tch, ch) == 1 else "someone"
+            who = tch.introduced_name(ch) if readIntro(tch, ch) == 1 else "someone"
             if "land" in messg:
                 write_to_output(
                     g,
@@ -195,7 +187,7 @@ def _off_planet(g: GameWorld, here: room_vnum | None, there: room_vnum | None) -
 
 def _hidden_power(g: GameWorld, obj: Object, ch: Character) -> bool:
     """Whether ch's power is past what the scouter can read."""
-    pl = getCurPL(g, ch)
+    pl = ch.current_power_level()
     return (
         (has_flag(obj, ExtraFlag.BSCOUTER) and pl >= 150000)
         or (has_flag(obj, ExtraFlag.MSCOUTER) and pl >= 5000000)
@@ -209,14 +201,14 @@ def send_to_scouter(g: GameWorld, messg: str, ch: Character, num: int, type_: in
     if not messg:
         return
 
-    for i in each_desc(g):
+    for i in g.each_connection():
         if i.connected != CON_PLAYING:
             continue
         tch = nn(i.character)
         obj = tch.worn[WEAR_EYE]
         if tch is ch:
             continue
-        if (room_get_zone(g, ch.in_room) is not room_get_zone(g, tch.in_room) and type_ == 0) or not char_is_awake(tch):
+        if (room_get_zone(g, ch.in_room) is not room_get_zone(g, tch.in_room) and type_ == 0) or not tch.is_awake():
             continue
         if has_flag(room_of(g, ch.in_room), RoomFlag.SHIP):
             continue
@@ -241,15 +233,17 @@ def send_to_scouter(g: GameWorld, messg: str, ch: Character, num: int, type_: in
                 write_to_output(g, i, "@D[@GBlip@D]@r Nearby Powerlevel Detected@D:@Y ??????????\r\n")
             else:
                 write_to_output(g, i, str_format("{}\r\n", messg))
-        elif type_ == 1 and char_get_skill(tch, Skill.SENSE) < 20:
+        elif type_ == 1 and tch.skill(Skill.SENSE) < 20:
             if hidden:
                 write_to_output(g, i, str_format("@D[@GBlip@D]@w {}. @RPL@D:@Y ??????????\r\n", messg))
             else:
                 write_to_output(
-                    g, i, str_format("@D[Blip@D]@w {}. @RPL@D:@Y {}@n\r\n\r\n", messg, add_commas(getCurPL(g, ch)))
+                    g,
+                    i,
+                    str_format("@D[Blip@D]@w {}. @RPL@D:@Y {}@n\r\n\r\n", messg, add_commas(ch.current_power_level())),
                 )
-        elif type_ == 2 and char_get_skill(tch, Skill.SENSE) < 20:
-            blah = sense_location(g, ch)
+        elif type_ == 2 and tch.skill(Skill.SENSE) < 20:
+            blah = ch.sense_location()
             if hidden:
                 write_to_output(g, i, str_format("@D[@GBlip@D]@w {} at... @G{}. @RPL@D:@Y ??????????\r\n", messg, blah))
             else:
@@ -257,7 +251,10 @@ def send_to_scouter(g: GameWorld, messg: str, ch: Character, num: int, type_: in
                     g,
                     i,
                     str_format(
-                        "@D[Blip@D]@w {} at... @G{}. @RPL@D:@Y {}@n\r\n\r\n", messg, blah, add_commas(getCurPL(g, ch))
+                        "@D[Blip@D]@w {} at... @G{}. @RPL@D:@Y {}@n\r\n\r\n",
+                        messg,
+                        blah,
+                        add_commas(ch.current_power_level()),
                     ),
                 )
 
@@ -270,7 +267,7 @@ _QUAKE_PLANETS = (
 
 
 def send_to_worlds(g: GameWorld, ch: Character) -> None:
-    pl = getEffMaxPL(g, ch)
+    pl = ch.effective_maximum_power_level()
     if pl > 2000000000:
         message = "@RThe whole planet begins to quake violently as if the world is ending!@n\r\n"
     elif pl > 1000000000:
@@ -284,7 +281,7 @@ def send_to_worlds(g: GameWorld, ch: Character) -> None:
     else:
         return
 
-    for i in each_desc(g):
+    for i in g.each_connection():
         if i.connected != CON_PLAYING:
             continue
         who = nn(i.character)
@@ -294,5 +291,5 @@ def send_to_worlds(g: GameWorld, ch: Character) -> None:
             else:
                 same = has_flag(room_of(g, who.in_room), planet) and has_flag(room_of(g, ch.in_room), planet)
             if same:
-                send_to_char(g, who, message)
+                who.send(message)
                 break

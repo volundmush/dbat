@@ -5,11 +5,23 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from dbat.consts import ROOM_ID_BASE, RoomFlag
+from dbat.consts import (
+    ITEM_CAMPFIRE,
+    ROOM_ID_BASE,
+    SECT_CITY,
+    SECT_IMPORTANT,
+    SECT_INSIDE,
+    SECT_SHOP,
+    SECT_SPACE,
+    SECT_UNDERWATER,
+    SUN_DARK,
+    SUN_SET,
+    RoomFlag,
+)
 from dbat.entities.components import Occupants, RoomInventory
 from dbat.entities.entity import Entity
 from dbat.registry import id_list
-from dbat.vnum import room_vnum, trig_vnum
+from dbat.vnum import obj_vnum, room_vnum, trig_vnum
 
 if TYPE_CHECKING:
     from dbat.entities import Zone
@@ -55,3 +67,43 @@ class Room(Entity):
     def occupants(self) -> Occupants:
         """Who is here."""
         return Occupants(self)
+
+    def cooking_fire(self) -> int:
+        """A campfire here (1), or the grill (2, object 19093): the last of them found, newest first."""
+        found = 0
+        for id_ in self.contents.ids():
+            obj = self.world.objects.find(id_)
+            if obj is None:
+                continue
+            if obj.type_flag == ITEM_CAMPFIRE:
+                found = 1
+            elif obj.item_number == obj_vnum(19093):
+                found = 2
+        return found
+
+    def is_dark(self) -> bool:
+        if self.light:
+            return False
+        if self.cooking_fire():
+            return False
+        flags = self.room_flags
+        if RoomFlag.NOINSTANT in flags:
+            return RoomFlag.DARK in flags
+        if RoomFlag.DARK in flags:
+            return True
+        if RoomFlag.INDOORS in flags:
+            return False
+        if self.sector_type in (SECT_INSIDE, SECT_CITY, SECT_IMPORTANT, SECT_SHOP, SECT_SPACE):
+            return False
+        return self.world.weather_info.sunlight in (SUN_SET, SUN_DARK)
+
+    def is_light(self) -> bool:
+        return not self.is_dark()
+
+    def is_sunken(self) -> bool:
+        """Under water: a mystical cube of it, or the sector."""
+        return self.geffect < 0 or self.sector_type == SECT_UNDERWATER
+
+    def player_count(self) -> int:
+        """How many players are here."""
+        return sum(1 for ch in self.occupants if not ch.is_npc())

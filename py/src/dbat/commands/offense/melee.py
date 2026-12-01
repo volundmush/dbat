@@ -9,11 +9,6 @@ from dbat.consts import (
     AffFlag,
 )
 from dbat.entities import Character
-from dbat.entities.character_utils import (
-    char_get_skills_base,
-    getCurPL,
-    setStatusKnockedOut,
-)
 from dbat.entities.flags import has_flag
 from dbat.net.messages import act_msgs, act_triple
 from dbat.senseis import Sensei
@@ -27,7 +22,7 @@ __all__ = ["do_elbow", "do_kick", "do_knee", "do_punch", "do_roundhouse", "do_up
 
 
 def uppercut_cooldown(s: strike_shot) -> int:
-    return 5 if s.ch.sensei is Sensei.FRIEZA and char_get_skills_base(s.ch, Skill.FIGHTING_ARTS) >= 75 else 7
+    return 5 if s.ch.sensei is Sensei.FRIEZA and s.ch.skill_base(Skill.FIGHTING_ARTS) >= 75 else 7
 
 
 def uppercut_knockout(s: strike_shot, where: int) -> None:
@@ -36,7 +31,7 @@ def uppercut_knockout(s: strike_shot, where: int) -> None:
         return
     if not has_flag(vict, AffFlag.KNOCKED) and (
         rand_number(s.g, 1, 8) >= 7
-        and (getCurPL(s.g, vict) > getCurPL(s.g, s.ch) // 5)
+        and (vict.current_power_level() > s.ch.current_power_level() // 5)
         and not has_flag(vict, AffFlag.SANCTUARY)
     ):
         act_triple(
@@ -46,11 +41,11 @@ def uppercut_knockout(s: strike_shot, where: int) -> None:
             None,
             vict,
         )
-        setStatusKnockedOut(vict)
+        vict.knock_out()
 
 
 def roundhouse_cooldown(s: strike_shot) -> int:
-    return 5 if s.ch.sensei is Sensei.NAIL and char_get_skills_base(s.ch, Skill.FIGHTING_ARTS) >= 75 else 7
+    return 5 if s.ch.sensei is Sensei.NAIL and s.ch.skill_base(Skill.FIGHTING_ARTS) >= 75 else 7
 
 
 def roundhouse_knockdown(s: strike_shot, where: int) -> None:

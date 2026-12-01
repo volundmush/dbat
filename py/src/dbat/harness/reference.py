@@ -39,7 +39,6 @@ from dbat.db.players.aliases import read_aliases, write_aliases
 from dbat.db.players.index import save_player_index
 from dbat.db.players.pfile import load_char, save_char
 from dbat.db.players.script_vars import read_saved_vars, save_char_vars
-from dbat.db.reset import reset_zone
 from dbat.db.world.guilds import save_guilds
 from dbat.db.world.mobiles import save_mobiles
 from dbat.db.world.objects import save_objects
@@ -172,7 +171,7 @@ def reset_every_zone(g: GameWorld, n: int) -> None:
     """tools/statedump.cpp's reset_every_zone(): every zone reset, in order, n times over."""
     for _ in range(n):
         for z in g.zones.all():
-            reset_zone(g, z)
+            z.reset()
 
 
 def _boot_and_save(world: Path, out: Path, mode: str, resets: int) -> list[str]:

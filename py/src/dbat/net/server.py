@@ -34,7 +34,6 @@ from dbat.db.objsave import Crash_save_all
 from dbat.db.text.textfiles import reboot_wizlists
 from dbat.dg.dg_event import event_init
 from dbat.entities.game_world import game_now, game_world_create
-from dbat.entities.iterate import each_desc
 from dbat.entities.room_utils import room_of
 from dbat.entities.world_audit import world_audit
 from dbat.io.files import read_text
@@ -184,7 +183,7 @@ def _game_loop(g: GameWorld) -> None:
         # Poll (without blocking) for new connections, input, output and hangups
         polled.clear()
         polled.add(listener, False)
-        descs = list(each_desc(g))
+        descs = list(g.each_connection())
         for d in descs:
             polled.add(d.sock if isinstance(d.sock, int) else platform.no_handle, True)
         while (waited := polled.wait(0)) != "ready":
@@ -199,14 +198,14 @@ def _game_loop(g: GameWorld) -> None:
             new_descriptor(g)
 
         # Kick out sockets in an error state, and hung-up ones with nothing left to read
-        for d in each_desc(g):
+        for d in g.each_connection():
             r = d.ready
             if isinstance(r, platform.readiness) and (r.failed or (r.hung_up and not r.readable)):
                 d.ready = platform.readiness()
                 close_socket(g, d)
 
         # Process descriptors with input pending
-        for d in each_desc(g):
+        for d in g.each_connection():
             r = d.ready
             if isinstance(r, platform.readiness) and r.readable and process_input(g, d) < 0:
                 close_socket(g, d)
@@ -214,7 +213,7 @@ def _game_loop(g: GameWorld) -> None:
         game_process_commands(g)
 
         # Send queued output out to the operating system (ultimately to user).
-        for d in each_desc(g):
+        for d in g.each_connection():
             r = d.ready
             if d.out.text and isinstance(r, platform.readiness) and r.writable:
                 if process_output(g, d) < 0:

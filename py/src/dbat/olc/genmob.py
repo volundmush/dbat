@@ -10,12 +10,8 @@ from dbat.consts import NO_ARG, SL_GLD, SL_MOB, SL_SHP, SL_ZON
 from dbat.db.world.mobiles import check_mobile_strings
 from dbat.dg.dg_handler import extract_script
 from dbat.entities import Character, MobPrototype, MobTemplate
-from dbat.entities.affect import affect_remove
-from dbat.entities.character_utils import char_get_mob_vnum, mob_proto_of
+from dbat.entities.character_utils import mob_proto_of
 from dbat.entities.characters import char_assign
-from dbat.entities.extract import extract_char
-from dbat.entities.iterate import each_char
-from dbat.entities.zone_utils import zone_get_cmd
 from dbat.olc.genolc import add_to_save_list
 from dbat.olc.genzon import find_zone_by_thing
 from dbat.structs import Char, GameWorld, mob_vnum, zone_vnum
@@ -34,7 +30,7 @@ def add_mobile(g: GameWorld, mob: Character, vnum: mob_vnum) -> mob_vnum:
         copy_mobile(g, proto, mob)
         proto.nr = rnum  # medit's copy option can bring another mob's number
         # Now give all existing mobiles its strings.
-        for live_mob in each_char(g):
+        for live_mob in g.each_character():
             if rnum == live_mob.nr:
                 _update_mobile_strings(live_mob, proto)
         add_to_save_list(g, nn(find_zone_by_thing(g, vnum.value)).number, SL_MOB)
@@ -65,9 +61,9 @@ def copy_mobile(g: GameWorld, to: Character | MobPrototype, frm: Character | Mob
 
 
 def _extract_mobile_all(g: GameWorld, vnum: mob_vnum) -> None:
-    for ch in list(each_char(g)):
-        if char_get_mob_vnum(g, ch) == vnum:
-            extract_char(g, ch)
+    for ch in list(g.each_character()):
+        if ch.mob_vnum() == vnum:
+            ch.extract()
 
 
 def delete_mobile(g: GameWorld, asked: mob_vnum | None) -> mob_vnum | None:
@@ -83,7 +79,7 @@ def delete_mobile(g: GameWorld, asked: mob_vnum | None) -> mob_vnum | None:
     for zone in g.zones.all():
         changed = False
         cmd_no = 0
-        while chr((cmd := zone_get_cmd(g, zone, cmd_no)).command.code) != "S":
+        while chr((cmd := zone.cmd[cmd_no]).command.code) != "S":
             if chr(cmd.command.code) == "M" and mob_vnum(cmd.arg1) == refpt:
                 cmd.command = star
                 cmd.arg1 = NO_ARG
@@ -134,7 +130,7 @@ def free_mobile(g: GameWorld, mob: Character | None) -> bool:
     if mob is None:
         return False
     while mob.affected:
-        affect_remove(g, mob, mob.affected[0])
+        mob.remove_affect(mob.affected[0])
     # free any assigned scripts
     if mob.script is not None:
         extract_script(g, mob)

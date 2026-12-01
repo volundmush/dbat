@@ -43,23 +43,10 @@ from dbat.db.players.pfile import load_char
 from dbat.dg.dg_scripts import trig_get_vnum
 from dbat.entities import Character
 from dbat.entities.character_utils import (
-    char_can_see,
-    char_can_see_obj,
-    char_get_level,
-    char_get_name,
-    char_get_title,
-    char_get_user,
-    char_is_npc,
-    char_pers,
-    char_sensei_name,
-    char_true_race_name,
     room_planet_zenith,
-    send_to_char,
 )
 from dbat.entities.characters import clear_char, desc_is_playing
-from dbat.entities.extract import free_char
 from dbat.entities.flags import has_flag
-from dbat.entities.iterate import each_char, each_desc, each_obj
 from dbat.entities.room_utils import room_get_name, room_get_zone, room_of
 from dbat.io.load_error import load_error
 from dbat.io.reader import fields, scan_range, text_reader
@@ -86,10 +73,10 @@ def do_finger(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
     arg, _ = take_arg(argument)
 
     if not arg:
-        send_to_char(g, ch, "What user are you wanting to look at?\r\n")
+        ch.send("What user are you wanting to look at?\r\n")
         return
     if not readUserIndex(arg):
-        send_to_char(g, ch, "That user does not exist\r\n")
+        ch.send("That user does not exist\r\n")
         return
     fingerUser(g, ch, arg)
 
@@ -155,45 +142,43 @@ def _who_line(g: GameWorld, ch: Character, d: descriptor_data, tch: Character) -
     line_color = "@w"
     usr = str_format(
         "@W(@R{}@W){}",
-        char_get_user(tch),
+        tch.account_name(),
         "" if has_flag(tch, PlayerFlag.BIOGR) else (" @R*@n" if _char_is_spoiled(tch) else ""),
     )
-    send_to_char(
-        g,
-        ch,
+    ch.send(
         "{}               @D<@C{:<12}@D> {}@w{}",
         line_color,
-        char_get_name(tch) if ch.admlevel > 0 or tch.admlevel > 0 else char_get_user(tch),
+        tch.display_name() if ch.admlevel > 0 or tch.admlevel > 0 else tch.account_name(),
         usr if ch.admlevel > 0 else "",
         line_color,
     )
 
     if tch.admlevel:
-        send_to_char(g, ch, " ({})", admin_level_names[tch.admlevel])
+        ch.send(" ({})", admin_level_names[tch.admlevel])
     if d.snooping is not None and d.snooping.character is not ch and ch.admlevel >= 3:
-        send_to_char(g, ch, " (Snoop: {})", char_get_name(nn(d.snooping.character)))
+        ch.send(" (Snoop: {})", nn(d.snooping.character).display_name())
     if tch.invis_level:
-        send_to_char(g, ch, " (i{:d})", tch.invis_level)
+        ch.send(" (i{:d})", tch.invis_level)
     elif has_flag(tch, AffFlag.INVISIBLE):
-        send_to_char(g, ch, " (invis)")
+        ch.send(" (invis)")
 
     if has_flag(tch, PlayerFlag.MAILING):
-        send_to_char(g, ch, " (mailing)")
+        ch.send(" (mailing)")
     elif d.olc is not None:
-        send_to_char(g, ch, " (OLC)")
+        ch.send(" (OLC)")
     elif has_flag(tch, PlayerFlag.WRITING):
-        send_to_char(g, ch, " (writing)")
+        ch.send(" (writing)")
     if d.original is not None:
-        send_to_char(g, ch, " (out of body)")
+        ch.send(" (out of body)")
 
     tag = _EDIT_TAGS.get(d.connected)
     if tag is not None:
-        send_to_char(g, ch, "{}", tag)
+        ch.send("{}", tag)
     for flag, tag, immortals_see_only in _WHO_FLAGS:
         has = has_flag(tch, flag)
         if has and (not immortals_see_only or ch.admlevel >= ADMLVL_IMMORT):
-            send_to_char(g, ch, "{}", tag)
-    send_to_char(g, ch, "@n\r\n")
+            ch.send("{}", tag)
+    ch.send("@n\r\n")
 
 
 @ported("do_who")
@@ -202,21 +187,19 @@ def do_who(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
     tmstr = asctime_text(g.PCOUNTDATE)
 
     def in_view(tch: Character) -> bool:
-        return char_can_see(g, ch, tch) and 0 <= char_get_level(tch) <= g.config_info.play.level_cap
+        return ch.can_see(tch) and 0 <= tch.total_level() <= g.config_info.play.level_cap
 
     def hidden(tch: Character) -> bool:
         return has_flag(tch, PrefFlag.HIDE) and tch is not ch and ch.admlevel < ADMLVL_IMMORT
 
-    send_to_char(
-        g,
-        ch,
-        "\r\n      @r{@b===============  @D[  @DD@wr@ca@Cg@Y(@R*@Y)@Wn@cB@Da@cl@Cl @DA@wd@cv@Ce@Wnt @DT@wr@cu@Ct@Wh@n  @D]  @b===============@r}      @n\r\n",
+    ch.send(
+        "\r\n      @r{@b===============  @D[  @DD@wr@ca@Cg@Y(@R*@Y)@Wn@cB@Da@cl@Cl @DA@wd@cv@Ce@Wnt @DT@wr@cu@Ct@Wh@n  @D]  @b===============@r}      @n\r\n"
     )
 
     # how many each rank has to show, and how many hide from mortals
     hide = 0
     shown_in = [0] * len(_WHO_RANKS)
-    for d in each_desc(g):
+    for d in g.each_connection():
         tch = _player_of(d)
         if tch is None or not in_view(tch):
             continue
@@ -231,32 +214,30 @@ def do_who(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
     for i, rank in enumerate(_WHO_RANKS):
         if not shown_in[i]:
             continue
-        send_to_char(g, ch, "{}", rank[0])
-        for d in each_desc(g):
+        ch.send("{}", rank[0])
+        for d in g.each_connection():
             tch = _player_of(d)
             if tch is None or not _in_rank(tch, rank) or not in_view(tch) or hidden(tch):
                 continue
             num_can_see += 1
             _who_line(g, ch, d, tch)
-        send_to_char(g, ch, "\r\n")
+        ch.send("\r\n")
 
     if not num_can_see:
-        send_to_char(g, ch, "                            Nobody at all!\r\n")
+        ch.send("                            Nobody at all!\r\n")
     elif num_can_see == 1:
-        send_to_char(g, ch, "                         One lonely character displayed.\r\n")
+        ch.send("                         One lonely character displayed.\r\n")
     else:
-        send_to_char(g, ch, "                           @Y{:d}@w characters displayed.\r\n", num_can_see)
+        ch.send("                           @Y{:d}@w characters displayed.\r\n", num_can_see)
         if hide > 0:
-            send_to_char(
-                g, ch, "                           and @Y{:d}@w character{} hidden.\r\n", hide, "s" if hide > 1 else ""
-            )
+            ch.send("                           and @Y{:d}@w character{} hidden.\r\n", hide, "s" if hide > 1 else "")
     if 0 < g.circle_restrict <= 100:
-        send_to_char(g, ch, "                      @rThe mud has been wizlocked to lvl {:d}@n\r\n", g.circle_restrict)
+        ch.send("                      @rThe mud has been wizlocked to lvl {:d}@n\r\n", g.circle_restrict)
     if g.circle_restrict == 101:
-        send_to_char(g, ch, "                      @rThe mud has been wizlocked to IMMs only.@n\r\n")
-    send_to_char(g, ch, "      @r{@b=================================================================@r}@n\r\n")
-    send_to_char(g, ch, "           @cHighest Logon Count Ever@D: @Y{:d}@w, on {}\r\n", g.HIGHPCOUNT, tmstr)
-    send_to_char(g, ch, "                        @cHighest Logon Count Today@D: @Y{:d}@n\r\n", g.PCOUNT)
+        ch.send("                      @rThe mud has been wizlocked to IMMs only.@n\r\n")
+    ch.send("      @r{@b=================================================================@r}@n\r\n")
+    ch.send("           @cHighest Logon Count Ever@D: @Y{:d}@w, on {}\r\n", g.HIGHPCOUNT, tmstr)
+    ch.send("                        @cHighest Logon Count Today@D: @Y{:d}@n\r\n", g.PCOUNT)
 
 
 _USERS_FORMAT = "format: users [-l minlevel[-maxlevel]] [-n name] [-h host] [-o] [-p]\r\n"
@@ -275,7 +256,7 @@ def do_users(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         arg, rest = take_word(rest)
         rest = skip_spaces(rest)
         if arg[:1] != "-":
-            send_to_char(g, ch, "{}", _USERS_FORMAT)
+            ch.send("{}", _USERS_FORMAT)
             return
         match arg[1:2]:  # "" for a bare "-"
             case "o" | "k":
@@ -299,16 +280,14 @@ def do_users(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
                 host_search, rest = take_word(rest)
                 rest = skip_spaces(rest)
             case _:
-                send_to_char(g, ch, "{}", _USERS_FORMAT)
+                ch.send("{}", _USERS_FORMAT)
                 return
-    send_to_char(
-        g,
-        ch,
-        "Num Name                 User-name            State          Idl Login    C\r\n--- -------------------- -------------------- -------------- --- -------- -\r\n",
+    ch.send(
+        "Num Name                 User-name            State          Idl Login    C\r\n--- -------------------- -------------------- -------------- --- -------- -\r\n"
     )
 
     num_can_see = 0
-    for d in each_desc(g):
+    for d in g.each_connection():
         if d.connected != CON_PLAYING and playing:
             continue
         if d.connected == CON_PLAYING and deadweight:
@@ -319,9 +298,9 @@ def do_users(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
                 continue
             if host_search and host_search not in d.host:
                 continue
-            if name_search and not str_eq_nocase(char_get_name(tch), name_search):
+            if name_search and not str_eq_nocase(tch.display_name(), name_search):
                 continue
-            if not char_can_see(g, ch, tch) or char_get_level(tch) < low or char_get_level(tch) > high:
+            if not ch.can_see(tch) or tch.total_level() < low or tch.total_level() > high:
                 continue
             if has_flag(tch, PrefFlag.HIDE) and tch is not ch and ch.admlevel < ADMLVL_IMMORT:
                 continue
@@ -354,76 +333,70 @@ def do_users(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 
         if d.connected != CON_PLAYING:
             line = str_format("@g{}@n", line)
-        if d.connected != CON_PLAYING or char_can_see(g, ch, nn(d.character)):
-            send_to_char(g, ch, line)
+        if d.connected != CON_PLAYING or ch.can_see(nn(d.character)):
+            ch.send(line)
             num_can_see += 1
 
-    send_to_char(g, ch, "\r\n{:d} visible sockets connected.\r\n", num_can_see)
+    ch.send("\r\n{:d} visible sockets connected.\r\n", num_can_see)
 
 
 def _perform_mortal_where(g: GameWorld, ch: Character, arg: str) -> None:
     if not arg:
-        send_to_char(g, ch, "Players in your Zone\r\n--------------------\r\n")
-        for d in each_desc(g):
+        ch.send("Players in your Zone\r\n--------------------\r\n")
+        for d in g.each_connection():
             if d.connected != CON_PLAYING or d.character is ch:
                 continue
             i = d.original if d.original is not None else d.character
-            if i is None or i.in_room is None or not char_can_see(g, ch, i):
+            if i is None or i.in_room is None or not ch.can_see(i):
                 continue
             if room_get_zone(g, ch.in_room) != room_get_zone(g, i.in_room):
                 continue
-            send_to_char(g, ch, "{:<20} - {}\r\n", char_get_name(i), room_get_name(g, i.in_room))
+            ch.send("{:<20} - {}\r\n", i.display_name(), room_get_name(g, i.in_room))
         return
 
     # only the first by that name
     tch = next(
         (
             c
-            for c in each_char(g)
+            for c in g.each_character()
             if c.in_room is not None
             and c is not ch
-            and char_can_see(g, ch, c)
+            and ch.can_see(c)
             and room_get_zone(g, c.in_room) == room_get_zone(g, ch.in_room)
             and isname(arg, c.name)
         ),
         None,
     )
     if tch is None:
-        send_to_char(g, ch, "Nobody around by that name.\r\n")
+        ch.send("Nobody around by that name.\r\n")
         return
-    send_to_char(g, ch, "{:<25} - {}\r\n", char_get_name(tch), room_get_name(g, tch.in_room))
+    ch.send("{:<25} - {}\r\n", tch.display_name(), room_get_name(g, tch.in_room))
 
 
 def _print_object_location(g: GameWorld, num: int, obj: Object, ch: Character, recur: bool) -> None:
     if num > 0:
-        send_to_char(g, ch, "O{:>3d}. {:<25} - ", num, obj.short_description)
+        ch.send("O{:>3d}. {:<25} - ", num, obj.short_description)
     else:
-        send_to_char(g, ch, "{:>33}", " - ")
+        ch.send("{:>33}", " - ")
 
     if obj.script is not None and obj.proto_script:
-        send_to_char(g, ch, "[T{:d}]", obj.proto_script[0])
+        ch.send("[T{:d}]", obj.proto_script[0])
 
     carried_by = obj.carried_by
     worn_by = obj.worn_by
     in_obj = obj.in_obj
     if obj.in_room is not None:
-        send_to_char(g, ch, "[{:>5d}] {}\r\n", raw_or_none(obj.in_room), room_get_name(g, obj.in_room))
+        ch.send("[{:>5d}] {}\r\n", raw_or_none(obj.in_room), room_get_name(g, obj.in_room))
     elif carried_by is not None:
-        send_to_char(
-            g,
-            ch,
-            "carried by {} in room [{:d}]\r\n",
-            char_pers(g, carried_by, ch),
-            raw_or_none(carried_by.in_room),
-        )
+        ch.send("carried by {} in room [{:d}]\r\n", carried_by.name_seen_by(ch), raw_or_none(carried_by.in_room))
     elif worn_by is not None:
-        send_to_char(g, ch, "worn by {} in room [{:d}]\r\n", char_pers(g, worn_by, ch), raw_or_none(worn_by.in_room))
+        ch.send("worn by {} in room [{:d}]\r\n", worn_by.name_seen_by(ch), raw_or_none(worn_by.in_room))
     elif in_obj is not None:
-        send_to_char(g, ch, "inside {}{}\r\n", in_obj.short_description, ", which is" if recur else " ")
+        ch.send("inside {}{}\r\n", in_obj.short_description, ", which is" if recur else " ")
         if recur:
             _print_object_location(g, 0, in_obj, ch, recur)
     else:
-        send_to_char(g, ch, "in an unknown location\r\n")
+        ch.send("in an unknown location\r\n")
 
 
 def _flagged(flag: RoomFlag) -> Callable[[GameWorld, room_vnum | None], bool]:
@@ -457,36 +430,30 @@ def _perform_immort_where(g: GameWorld, ch: Character, arg: str) -> None:
             max(ADMLVL_GRGOD, ch.invis_level),
             True,
             "GODCMD: {} has checked where to check player locations",
-            char_get_name(ch),
+            ch.display_name(),
         )
-        send_to_char(
-            g,
-            ch,
-            "Players                  Vnum    Planet        Location\r\n-------                 ------   ----------    ----------------\r\n",
+        ch.send(
+            "Players                  Vnum    Planet        Location\r\n-------                 ------   ----------    ----------------\r\n"
         )
-        for d in each_desc(g):
+        for d in g.each_connection():
             if not desc_is_playing(d):
                 continue
             i = d.original if d.original is not None else d.character
-            if i is None or not char_can_see(g, ch, i) or i.in_room is None:
+            if i is None or not ch.can_see(i) or i.in_room is None:
                 continue
             if d.original is not None:
                 body = nn(d.character)
-                send_to_char(
-                    g,
-                    ch,
+                ch.send(
                     "{:<20} - [{:>5d}]   {} (in {})\r\n",
-                    char_get_name(i),
+                    i.display_name(),
                     raw_or_none(body.in_room),
                     room_get_name(g, body.in_room),
-                    char_get_name(body),
+                    body.display_name(),
                 )
             else:
-                send_to_char(
-                    g,
-                    ch,
+                ch.send(
                     "{:<20} - [{:>5d}]   {:<14} {}\r\n",
-                    char_get_name(i),
+                    i.display_name(),
                     raw_or_none(i.in_room),
                     _planet_name(g, i.in_room),
                     room_get_name(g, i.in_room),
@@ -499,39 +466,37 @@ def _perform_immort_where(g: GameWorld, ch: Character, arg: str) -> None:
         max(ADMLVL_GRGOD, ch.invis_level),
         True,
         "GODCMD: {} has checked where for the location of {}",
-        char_get_name(ch),
+        ch.display_name(),
         arg,
     )
     num = 0
-    for tch in each_char(g):
-        if not char_can_see(g, ch, tch) or tch.in_room is None or not isname(arg, tch.name):
+    for tch in g.each_character():
+        if not ch.can_see(tch) or tch.in_room is None or not isname(arg, tch.name):
             continue
         num += 1
-        send_to_char(
-            g,
-            ch,
+        ch.send(
             "M{:>3d}. {:<25} - [{:>5d}] {:<25}",
             num,
-            char_get_name(tch),
+            tch.display_name(),
             raw_or_none(tch.in_room),
             room_get_name(g, tch.in_room),
         )
         script = tch.script
-        if char_is_npc(tch) and script is not None:
+        if tch.is_npc() and script is not None:
             trigs = nn(script.trig_list)
             if trigs.next is None:
-                send_to_char(g, ch, "[T{:>5d}] ", trig_get_vnum(g, trigs))
+                ch.send("[T{:>5d}] ", trig_get_vnum(g, trigs))
             else:
-                send_to_char(g, ch, "[TRIGS] ")
-        send_to_char(g, ch, "\r\n")
-    for k in each_obj(g):
-        if char_can_see_obj(g, ch, k) and isname(arg, k.name):
+                ch.send("[TRIGS] ")
+        ch.send("\r\n")
+    for k in g.each_object():
+        if ch.can_see_object(k) and isname(arg, k.name):
             num += 1
             _print_object_location(g, num, k, ch, True)
     if not num:
-        send_to_char(g, ch, "Couldn't find any such thing.\r\n")
+        ch.send("Couldn't find any such thing.\r\n")
     else:
-        send_to_char(g, ch, "\r\nFound {:d} matches.\r\n", num)
+        ch.send("\r\nFound {:d} matches.\r\n", num)
 
 
 @ported("do_where")
@@ -555,14 +520,14 @@ _TOPLIST_SECTIONS = (
 
 @ported("do_toplist")
 def do_toplist(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    if char_is_npc(ch):
+    if ch.is_npc():
         return
 
     path = player_path(INTRO_FILE, "toplist")
     try:
         file = text_reader.open(path if path is not None else "")
     except load_error:
-        send_to_char(g, ch, "The toplist file does not exist.")
+        ch.send("The toplist file does not exist.")
         return
 
     # 25 places, a line each; any the file is short of are empty
@@ -573,11 +538,11 @@ def do_toplist(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
             break
         titles[count] = fields(until_nul(line)).word(titles[count], 49)  # the name, before its number
 
-    send_to_char(g, ch, "@D-=[@BDBAT Top Lists for @REra@C {:d}@D]=-@n\r\n", CURRENT_ERA)
+    ch.send("@D-=[@BDBAT Top Lists for @REra@C {:d}@D]=-@n\r\n", CURRENT_ERA)
     for x in range(len(_TOPLIST_SECTIONS) * 5):
         if x % 5 == 0:
-            send_to_char(g, ch, "{}", _TOPLIST_SECTIONS[x // 5])
-        send_to_char(g, ch, "    @D|@c{:d}@W: @C{:>13}@D|@n\r\n", x % 5 + 1, titles[x])
+            ch.send("{}", _TOPLIST_SECTIONS[x // 5])
+        ch.send("    @D|@c{:d}@W: @C{:>13}@D|@n\r\n", x % 5 + 1, titles[x])
 
 
 _IMMLEVELS = (
@@ -595,31 +560,29 @@ _IMMLEVELS = (
 def do_whois(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     argument = skip_spaces(argument)
     if not argument:
-        send_to_char(g, ch, "Who?\r\n")
+        ch.send("Who?\r\n")
         return
 
     victim = Character(g)
     clear_char(victim)
     victim.player_specials = player_special_data()
     if load_char(g, argument, victim) < 0:
-        send_to_char(g, ch, "There is no such player.\r\n")
-        free_char(g, victim)
+        ch.send("There is no such player.\r\n")
+        victim.free()
         return
-    send_to_char(g, ch, "@D~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~@n\r\n")
+    ch.send("@D~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~@n\r\n")
     if victim.admlevel >= ADMLVL_IMMORT:
-        send_to_char(g, ch, "@cName     @D: @G{}\r\n", char_get_name(victim))
-        send_to_char(g, ch, "@cImm Level@D: @G{}\r\n", _IMMLEVELS[victim.admlevel])
-        send_to_char(g, ch, "@cTitle    @D: @G{}\r\n", char_get_title(victim))
+        ch.send("@cName     @D: @G{}\r\n", victim.display_name())
+        ch.send("@cImm Level@D: @G{}\r\n", _IMMLEVELS[victim.admlevel])
+        ch.send("@cTitle    @D: @G{}\r\n", victim.display_title())
     else:
-        send_to_char(
-            g,
-            ch,
+        ch.send(
             "@cName  @D: @w{}\r\n@cSensei@D: @w{}\r\n@cRace  @D: @w{}\r\n@cTitle @D: @w{}@n\r\n@cClan  @D: @w{}@n\r\n",
-            char_get_name(victim),
-            char_sensei_name(victim),
-            char_true_race_name(victim),
-            char_get_title(victim),
+            victim.display_name(),
+            victim.sensei_name(),
+            victim.true_race_name(),
+            victim.display_title(),
             "None.",
         )
-    send_to_char(g, ch, "@D~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~@n\r\n")
-    free_char(g, victim)
+    ch.send("@D~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~@n\r\n")
+    victim.free()

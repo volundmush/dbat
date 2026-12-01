@@ -25,22 +25,9 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities import Character
-from dbat.entities.character_utils import (
-    assign_affect,
-    char_get_skill,
-    char_is_npc,
-    decCurKI,
-    getCurKI,
-    getMaxKI,
-    getPercentOfMaxKI,
-    improve_skill,
-    incCurHealth,
-    incCurST,
-    send_to_char,
-)
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import each_desc, room_people
+from dbat.entities.iterate import room_people
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import char_to_room
 from dbat.net.messages import act, act_msgs, act_target, act_triple
@@ -112,9 +99,9 @@ def _held_instrument(g: GameWorld, ch: Character) -> obj_vnum | None:
 
 def _out_of_ki(g: GameWorld, ch: Character) -> bool:
     """The song stops when ch's ki runs out"""
-    if getCurKI(g, ch) > 0:
+    if ch.current_ki() > 0:
         return False
-    send_to_char(g, ch, _OUT_OF_KI)
+    ch.send(_OUT_OF_KI)
     act(g, _STOPS, True, ch, None, None, act_target(act_to.room))
     ch.powerattack = 0
     return True
@@ -150,15 +137,15 @@ def _play_safety(g: GameWorld, ch: Character, vict: Character, skill: int) -> No
             vict,
             act_target(act_to.actor),
         )
-    restore = int((10 * skill) + ((getMaxKI(g, ch) * 0.0004) * skill))
-    incCurHealth(g, vict, restore, True)
-    incCurST(g, vict, int(restore * 0.5), True)
+    restore = int((10 * skill) + ((ch.maximum_ki() * 0.0004) * skill))
+    vict.gain_health(restore, True)
+    vict.gain_stamina(int(restore * 0.5), True)
     for checked, mended, healed in _LIMBS:
         if vict.limb_condition[checked] >= 100:
             continue
         vict.limb_condition[mended] = int(vict.limb_condition[mended] + (1 + (skill * 0.1)))
         if vict.limb_condition[mended] > 100:
-            send_to_char(g, vict, healed)
+            vict.send(healed)
             vict.limb_condition[mended] = 100
     if vict is not ch:
         act(
@@ -171,8 +158,8 @@ def _play_safety(g: GameWorld, ch: Character, vict: Character, skill: int) -> No
             act_target(act_to.vict),
         )
     act(g, "@c$n@C continues playing $s ocarina!@n", True, ch, None, vict, act_target(act_to.notvict))
-    improve_skill(g, ch, Skill.MYSTIC_MUSIC, 2)
-    decCurKI(g, ch, int((getMaxKI(g, ch) * 0.0003) + skill), 0)
+    ch.improve_skill(Skill.MYSTIC_MUSIC, 2)
+    ch.lose_ki(int((ch.maximum_ki() * 0.0003) + skill), 0)
 
 
 def _play_shadow_stitch(g: GameWorld, ch: Character, vict: Character, skill: int) -> None:
@@ -188,11 +175,11 @@ def _play_shadow_stitch(g: GameWorld, ch: Character, vict: Character, skill: int
         None,
         vict,
     )
-    decCurKI(g, ch, getPercentOfMaxKI(g, ch, 0.001) + skill, 0)
-    if not char_is_npc(vict):
+    ch.lose_ki(ch.percent_of_maximum_ki(0.001) + skill, 0)
+    if not vict.is_npc():
         vict.wait = PULSE_2SEC
     else:
-        assign_affect(g, vict, AffFlag.SHADOW_STITCH, Skill.MYSTIC_MUSIC, -1, 0, 0, 0, 0, 0, -2)
+        vict.assign_affect(AffFlag.SHADOW_STITCH, Skill.MYSTIC_MUSIC, -1, 0, 0, 0, 0, 0, -2)
 
 
 def _play_shielding(g: GameWorld, ch: Character, vict: Character, skill: int) -> None:
@@ -234,12 +221,12 @@ def _play_shielding(g: GameWorld, ch: Character, vict: Character, skill: int) ->
         vict,
         act_target(act_to.notvict),
     )
-    vict.barrier = int(vict.barrier + (((getMaxKI(g, ch) * 0.005) * (skill * 0.25)) + skill))
-    if vict.barrier >= getMaxKI(g, vict) * 0.75:
-        vict.barrier = int(getMaxKI(g, vict) * 0.75)
+    vict.barrier = int(vict.barrier + (((ch.maximum_ki() * 0.005) * (skill * 0.25)) + skill))
+    if vict.barrier >= vict.maximum_ki() * 0.75:
+        vict.barrier = int(vict.maximum_ki() * 0.75)
     if not has_flag(vict, AffFlag.SANCTUARY):
         set_flag(vict, AffFlag.SANCTUARY, True)
-    decCurKI(g, ch, getPercentOfMaxKI(g, ch, 0.02) + skill, 0)
+    ch.lose_ki(ch.percent_of_maximum_ki(0.02) + skill, 0)
 
 
 def _teleport_listener(g: GameWorld, ch: Character, vict: Character, to: _destination) -> None:
@@ -262,11 +249,11 @@ def _teleport_listener(g: GameWorld, ch: Character, vict: Character, to: _destin
 def _resolve_song(g: GameWorld, ch: Character) -> None:
     """One verse of ch's song, played to everyone in the room"""
     diceroll = axion_dice(g, 0)
-    skill = char_get_skill(ch, Skill.MYSTIC_MUSIC)
+    skill = ch.skill(Skill.MYSTIC_MUSIC)
     song = ch.powerattack
 
     if _held_instrument(g, ch) is None:
-        send_to_char(g, ch, "You do not have an instrument.\r\n")
+        ch.send("You do not have an instrument.\r\n")
         act(g, _STOPS, True, ch, None, None, act_target(act_to.room))
         ch.powerattack = 0
         return
@@ -375,20 +362,20 @@ _TUNES = (
 
 def handle_songs(g: GameWorld) -> None:
     """A verse of every song being played (the heartbeat's)."""
-    for d in each_desc(g):
+    for d in g.each_connection():
         if desc_is_playing(d) and d.character is not None and d.character.powerattack > 0:
             _resolve_song(g, d.character)
 
 
 @ported("do_song")
 def do_song(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    if not char_get_skill(ch, Skill.MYSTIC_MUSIC):
-        send_to_char(g, ch, "You do not know how to play mystical music.\r\n")
+    if not ch.skill(Skill.MYSTIC_MUSIC):
+        ch.send("You do not know how to play mystical music.\r\n")
         return
 
     instrument = _held_instrument(g, ch)
     if instrument is None:
-        send_to_char(g, ch, "You do not have an instrument.\r\n")
+        ch.send("You do not have an instrument.\r\n")
         return
 
     if ch.powerattack:
@@ -397,57 +384,51 @@ def do_song(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
         ch.powerattack = 0
         return
 
-    skill = char_get_skill(ch, Skill.MYSTIC_MUSIC)
+    skill = ch.skill(Skill.MYSTIC_MUSIC)
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
     if not arg:
-        send_to_char(g, ch, "@YSongs Known\n@c-------------------@n\r\n")
-        send_to_char(
-            g,
-            ch,
+        ch.send("@YSongs Known\n@c-------------------@n\r\n")
+        ch.send(
             "@W{}{}{}Song of Safety\r\n",
             "Song of Shielding\n" if skill > 99 else "",
             "Melody of Teleportation\n" if skill > 80 else "",
             "Shadow Stitch Minuet\n" if skill > 50 else "",
         )
-        send_to_char(g, ch, "@wSyntax: song (shielding | safety | teleport | shadow )\r\n")
+        ch.send("@wSyntax: song (shielding | safety | teleport | shadow )\r\n")
         return
 
     t = next((t for t in _TUNES if str_eq_nocase(arg, t.name)), None)
     if t is None:
         return  # quirk: an unknown song says nothing
 
-    cost = int(getMaxKI(g, ch) * 0.01)
+    cost = int(ch.maximum_ki() * 0.01)
     cost *= t.cost
     if instrument == obj_vnum(8802):
         cost = int(cost - cost * 0.5)
 
-    if getCurKI(g, ch) < cost:
-        send_to_char(g, ch, _NO_KI)
+    if ch.current_ki() < cost:
+        ch.send(_NO_KI)
         return
     if skill < t.min_skill:
-        send_to_char(g, ch, _UNSKILLED)
+        ch.send(_UNSKILLED)
         return
     if not t.song:
         if not arg2:
-            send_to_char(
-                g,
-                ch,
-                "Where would you like to teleport to?\nSyntax: song teleport (earth | vegeta | kanassa | arlia | aether | namek | konack| frigid)\r\n",
+            ch.send(
+                "Where would you like to teleport to?\nSyntax: song teleport (earth | vegeta | kanassa | arlia | aether | namek | konack| frigid)\r\n"
             )
             return
         if has_flag(ch, AffFlag.SPIRIT):
-            send_to_char(g, ch, "Not while you're dead!\r\n")
+            ch.send("Not while you're dead!\r\n")
             return
         to = next((d for d in _DESTINATIONS if str_eq_nocase(arg2, d.planet)), None)
         if to is None:
-            send_to_char(
-                g, ch, "Syntax: song teleport (earth | vegeta | namek | aether | konack | kanassa | arlia | frigid)\r\n"
-            )
+            ch.send("Syntax: song teleport (earth | vegeta | namek | aether | konack | kanassa | arlia | frigid)\r\n")
             return
         ch.powerattack = to.song
     act(g, t.to_char, True, ch, None, None, act_target(act_to.actor))
     act(g, t.to_room, True, ch, None, None, act_target(act_to.room))
     if t.song:
         ch.powerattack = t.song
-    decCurKI(g, ch, cost, 0)
+    ch.lose_ki(cost, 0)

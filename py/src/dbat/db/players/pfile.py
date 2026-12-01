@@ -201,30 +201,6 @@ from dbat.entities.accessors import (
 from dbat.entities.affect import (
     affect_checked_specific,
     affect_is_loadable,
-    affect_remove,
-    affect_to_char,
-    affect_total,
-)
-from dbat.entities.character_utils import (
-    char_get_level,
-    char_get_name,
-    char_get_player_flags,
-    char_get_pref,
-    char_get_racial_pref,
-    char_get_skills_base,
-    char_get_skills_mod,
-    char_get_skills_perf,
-    char_get_speaking,
-    char_get_suppressed,
-    char_get_user,
-    char_is_npc,
-    char_reset_aff_abils,
-    char_set_ki,
-    char_set_skills_base,
-    char_set_skills_mod,
-    char_set_skills_perf,
-    char_set_speaking,
-    char_set_suppressed,
 )
 from dbat.entities.flags import has_flag
 from dbat.entities.game_world import game_now
@@ -409,10 +385,10 @@ def read_skills(r: pfile_reader, mods: bool) -> None:
         skill = Skill.by_id(num)
         if skill is not None:
             if mods:
-                char_set_skills_mod(r.ch, skill, num2)
+                r.ch.set_skill_mod(skill, num2)
             else:
-                char_set_skills_base(r.ch, skill, num2)
-            char_set_skills_perf(r.ch, skill, num3)
+                r.ch.set_skill_base(skill, num2)
+            r.ch.set_skill_perfection(skill, num3)
         elif (
             400 <= num < SKILL_TABLE_SIZE
         ):  # (SKILL_FIRST)  # a number a player's skills could hold, but no skill's: dropped
@@ -426,9 +402,9 @@ def write_skills(w: pfile_writer, tag: str, mods: bool) -> None:
         return
     w.out.write(f"{tag}:\n")
     for i in Skill:
-        value = char_get_skills_mod(w.ch, i) if mods else char_get_skills_base(w.ch, i)
+        value = w.ch.skill_mod(i) if mods else w.ch.skill_base(i)
         if value:
-            w.out.write(f"{i.id:d} {value:d} {char_get_skills_perf(w.ch, i):d}\n")
+            w.out.write(f"{i.id:d} {value:d} {w.ch.skill_perfection(i):d}\n")
     w.out.write("0 0\n")
 
 
@@ -458,9 +434,9 @@ def read_affects(r: pfile_reader) -> None:
                 specific=affect_checked_specific(n[3], n[5]),
             )
             if bit is not None and kind is not None and affect_is_loadable(af):
-                affect_to_char(r.g, r.ch, af)
+                r.ch.add_affect(af)
             else:
-                mud_log("SYSERR: {} has an impossible saved affect: {}", char_get_name(r.ch), line)
+                mud_log("SYSERR: {} has an impossible saved affect: {}", r.ch.display_name(), line)
         if num == 0:
             break
 
@@ -580,9 +556,9 @@ class pfile_tag:
 # In the order they are written
 PFILE_TAGS: tuple[pfile_tag, ...] = (
     pfile_tag(
-        "Name", lambda r: char_set_pc_name(r.ch, r.value), lambda w, t: w.text_unless_empty(t, char_get_name(w.ch))
+        "Name", lambda r: char_set_pc_name(r.ch, r.value), lambda w, t: w.text_unless_empty(t, w.ch.display_name())
     ),
-    pfile_tag("User", lambda r: char_set_loguser(r.ch, r.value), lambda w, t: w.text(t, char_get_user(w.ch))),
+    pfile_tag("User", lambda r: char_set_loguser(r.ch, r.value), lambda w, t: w.text(t, w.ch.account_name())),
     pfile_tag("Voic", lambda r: char_set_voice(r.ch, r.value), lambda w, t: w.text_unless_empty(t, w.ch.voice)),
     pfile_tag("RPfe", lambda r: char_set_feature(r.ch, r.value), lambda w, t: w.text_unless_empty(t, w.ch.feature)),
     pfile_tag(
@@ -608,7 +584,7 @@ PFILE_TAGS: tuple[pfile_tag, ...] = (
     pfile_tag(
         "Raci",
         lambda r: char_set_racial_pref(r.g, r.ch, r.as_int()),
-        lambda w, t: w.unless(t, char_get_racial_pref(w.ch), PFDEF_BANK),
+        lambda w, t: w.unless(t, w.ch.racial_preference(), PFDEF_BANK),
     ),
     pfile_tag(
         "AdmL",
@@ -669,14 +645,14 @@ PFILE_TAGS: tuple[pfile_tag, ...] = (
     pfile_tag(
         "Act ",
         lambda r: _read_player_flags(r),
-        lambda w, t: w.flags(t, char_get_player_flags(w.g, w.ch)),
+        lambda w, t: w.flags(t, w.ch.player_flags()),
     ),
     pfile_tag(
         "Aff ",
         lambda r: _read_affects(r),
         lambda w, t: w.flags(t, w.ch.affected_by),
     ),
-    pfile_tag("Pref", lambda r: _read_pref(r), lambda w, t: w.flags(t, char_get_pref(w.g, w.ch))),
+    pfile_tag("Pref", lambda r: _read_pref(r), lambda w, t: w.flags(t, w.ch.preferences())),
     pfile_tag("AdmF", lambda r: _read_admin_flags(r), lambda w, t: w.flags(t, w.ch.admflags)),
     pfile_tag(
         "Wimp",
@@ -846,8 +822,8 @@ PFILE_TAGS: tuple[pfile_tag, ...] = (
     ),
     pfile_tag(
         "Spek",
-        lambda r: char_set_speaking(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, char_get_speaking(w.ch), PFDEF_SPEAKING),
+        lambda r: r.ch.set_speaking(r.as_int()),
+        lambda w, t: w.unless(t, w.ch.speaking(), PFDEF_SPEAKING),
     ),
     pfile_tag(
         "Olc ",
@@ -1008,8 +984,8 @@ PFILE_TAGS: tuple[pfile_tag, ...] = (
     ),
     pfile_tag(
         "Sups",
-        lambda r: char_set_suppressed(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, char_get_suppressed(w.ch), PFDEF_SKIN),
+        lambda r: r.ch.set_suppressed(r.as_int()),
+        lambda w, t: w.unless(t, w.ch.suppressed(), PFDEF_SKIN),
     ),
     pfile_tag("Trp ", lambda r: char_set_trp(r.ch, r.as_int()), lambda w, t: w.unless(t, w.ch.trp, PFDEF_SKIN)),
     pfile_tag("Deac", lambda r: char_set_dcount(r.ch, r.as_int()), lambda w, t: w.unless(t, w.ch.dcount, PFDEF_EYE)),
@@ -1136,9 +1112,9 @@ def load_char(g: GameWorld, name: str, ch: Character) -> int:
     # character initializations, necessary to keep some things straight
     ch.affected.clear()
     for i in Skill:
-        char_set_skills_base(ch, i, 0)
-        char_set_skills_mod(ch, i, 0)
-        char_set_skills_perf(ch, i, 0)
+        ch.set_skill_base(i, 0)
+        ch.set_skill_mod(i, 0)
+        ch.set_skill_perfection(i, 0)
     ch.sex = PFDEF_SEX
     ch.size = PFDEF_SIZE
     ch.sensei = Sensei.ROSHI
@@ -1151,7 +1127,7 @@ def load_char(g: GameWorld, name: str, ch: Character) -> int:
     ch.rp = PFDEF_SKIN
     ch.trp = PFDEF_SKIN
     ch.suppression = PFDEF_SKIN
-    char_set_suppressed(ch, PFDEF_SKIN)
+    ch.set_suppressed(PFDEF_SKIN)
     ch.fury = PFDEF_HAIRL
     ch.level_adj = PFDEF_LEVEL
     ch.hometown = PFDEF_HOMETOWN
@@ -1211,7 +1187,7 @@ def load_char(g: GameWorld, name: str, ch: Character) -> int:
     ch.droom = PFDEF_DROOM
     ch.alignment = PFDEF_ALIGNMENT
     ch.affected_by = AffFlag(0)  # PFDEF_AFFFLAGS is 0
-    for flags in (char_get_player_flags(g, ch), char_get_pref(g, ch), ch.admflags):
+    for flags in (ch.player_flags(), ch.preferences(), ch.admflags):
         for w in range(4):
             flags = flags.with_word(w, 0)
     ch.load_room = PFDEF_LOADROOM
@@ -1249,9 +1225,9 @@ def load_char(g: GameWorld, name: str, ch: Character) -> int:
     ch.real_abils.wis = PFDEF_WIS
     ch.real_abils.con = PFDEF_CON
     ch.real_abils.cha = PFDEF_CHA
-    char_set_ki(ch, PFDEF_KI)
+    ch.set_ki(PFDEF_KI)
     ch.max_ki = PFDEF_MAXKI
-    char_set_speaking(ch, PFDEF_SPEAKING)
+    ch.set_speaking(PFDEF_SPEAKING)
     ch.olc_zone = PFDEF_OLC
     ch.host = ""
     ch.time.maxage = 0
@@ -1270,20 +1246,20 @@ def load_char(g: GameWorld, name: str, ch: Character) -> int:
         return -1
 
     if not ch.time.created:
-        mud_log("No creation timestamp for user {}, using current time", char_get_name(ch))
+        mud_log("No creation timestamp for user {}, using current time", ch.display_name())
         ch.time.created = game_now(g)
     if not ch.time.birth:
-        mud_log("No birthday for user {}, using standard starting age determination", char_get_name(ch))
+        mud_log("No birthday for user {}, using standard starting age determination", ch.display_name())
         ch.time.birth = game_now(g) - birth_age(g, ch)
     if not ch.time.maxage:
-        mud_log("No max age for user {}, using standard max age determination", char_get_name(ch))
+        mud_log("No max age for user {}, using standard max age determination", ch.display_name())
         ch.time.maxage = ch.time.birth + max_age(ch)
 
-    affect_total(g, ch)
+    ch.affect_total()
 
     if ch.admlevel >= ADMLVL_IMMORT:  # initialization for imms
         for i in Skill:  # (the C++ also gave them 100 in the numbers no skill had)
-            char_set_skills_base(ch, i, 100)
+            ch.set_skill_base(i, 100)
         for c in (HUNGER, THIRST, DRUNK):
             char_set_conditions(g, ch, c, -1)
     if ch.race is Race.ANDROID:
@@ -1294,7 +1270,7 @@ def load_char(g: GameWorld, name: str, ch: Character) -> int:
 
 def save_char(g: GameWorld, ch: Character) -> None:
     """Writes the vital data of a player to the player file, and updates their entry in the player index."""
-    if char_is_npc(ch) or ch.pfilepos < 0:
+    if ch.is_npc() or ch.pfilepos < 0:
         return
     # If ch->desc is not null, then we need to update some session data before saving.
     d = ch.desc
@@ -1308,7 +1284,7 @@ def save_char(g: GameWorld, ch: Character) -> None:
             ch.time.played = ch.time.played + (game_now(g) - ch.time.logon)
             ch.time.logon = game_now(g)
 
-    fname = player_path(PLR_FILE, char_get_name(ch))
+    fname = player_path(PLR_FILE, ch.display_name())
     if fname is None:
         return
 
@@ -1339,8 +1315,8 @@ def save_char(g: GameWorld, ch: Character) -> None:
     # remove the affections so that the raw values are stored; otherwise the effects are doubled when the char logs
     # back in
     while ch.affected:
-        affect_remove(g, ch, ch.affected[0])
-    char_reset_aff_abils(ch)
+        ch.remove_affect(ch.affected[0])
+    ch.reset_affected_abilities()
 
     out = text_writer(fname, True)
     write_pfile_tags(g, ch, out, tmp_aff)
@@ -1349,20 +1325,20 @@ def save_char(g: GameWorld, ch: Character) -> None:
     # add spell and eq affections back in now
     for af in tmp_aff:
         if af.type:
-            affect_to_char(g, ch, af)
+            ch.add_affect(af)
     for i in range(NUM_WEARS):
         obj = char_eq[i]
         if obj is not None:
             ch.equipment.equip(obj, i)
 
-    id_ = get_ptable_by_name(g, char_get_name(ch))
+    id_ = get_ptable_by_name(g, ch.display_name())
     if id_ < 0:
         return
     p = g.player_table[id_]
     save_index = False
-    if p.level != char_get_level(ch):
+    if p.level != ch.total_level():
         save_index = True
-        p.level = char_get_level(ch)
+        p.level = ch.total_level()
     if p.admlevel != ch.admlevel:
         save_index = True
         p.admlevel = ch.admlevel

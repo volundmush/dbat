@@ -22,9 +22,6 @@ from dbat.dg.dg_scripts import trig_get_vnum
 from dbat.dg.program import program
 from dbat.entities.character_utils import (
     char_by_id,
-    char_get_level,
-    char_get_mob_vnum,
-    char_is_npc,
 )
 from dbat.entities.objects import obj_get_vnum
 from dbat.flags import FLAG_WORDS, GameFlag
@@ -149,7 +146,7 @@ def rooms(g: GameWorld, out: TextIO) -> None:
         for id_ in r.people.ids():
             c = char_by_id(g, id_)
             if c is not None:
-                here += str_format(" m{:d}", raw_or_none(char_get_mob_vnum(g, c)) if char_is_npc(c) else -1)
+                here += str_format(" m{:d}", raw_or_none(c.mob_vnum()) if c.is_npc() else -1)
         if here:
             out.write(f"  holds{here}\n")
 
@@ -163,7 +160,7 @@ def mobiles(g: GameWorld, out: TextIO) -> None:
                 vnum,
                 int(ix is not None and ix.func is not None),
                 text(m.short_descr),
-                char_get_level(m),
+                m.total_level(),
                 m.race.id,
                 m.sensei.id,
                 m.sex,
