@@ -18,7 +18,6 @@ from dbat.util.stringutils import is_abbrev, parse_int
 from dbat.vnum import raw_or_none, trig_vnum
 lazy from dbat.dg.interpreter import RunState
 lazy from dbat.dg.program import keyword_name
-lazy from dbat.dg.scheduler import event_time
 lazy from dbat.dg.triggers import Trigger, TriggerPrototype, TriggerTemplate
 lazy from dbat.dg.uids import (
     character_by_uid,
@@ -332,7 +331,7 @@ def _script_stat(g: GameWorld, ch: Character, sc: script_data) -> None:
             next_line = run.next_line()
             ch.send(
                 "    Wait: {:d}, Current line: {}\r\n",
-                event_time(g, t.wait_event),
+                g.scheduler.time_left(g, t.wait_event),
                 next_line.text if next_line is not None else "End of Script",
             )
             ch.send("  Variables: {}\r\n", "None" if t.var_list.empty() else "")
@@ -423,7 +422,7 @@ def _run_text(g: GameWorld, t: Trigger) -> str:
 
     out = "running"
     if t.wait_event is not None:
-        left = event_time(g, t.wait_event)
+        left = g.scheduler.time_left(g, t.wait_event)
         out = str_format("waiting, {:d} pulse{} left", left, "" if left == 1 else "s")
     if run.prog is not t.program:
         out += ", on the script as it was before it was last saved"

@@ -9,13 +9,14 @@ here (as for the Character mixins)."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Any, ClassVar, Protocol
 
 lazy from dbat.consts import ADMLVL_BUILDER, LOG_BRF, MOB_TRIGGER, OBJ_TRIGGER, WLD_TRIGGER
 lazy from dbat.util.log import mud_log, mudlog
 lazy from dbat.vnum import raw_or_none
 
 if TYPE_CHECKING:
+    from dbat.dg.fields import FieldReader, FieldTable
     from dbat.dg.scripts import Scripts
     from dbat.dg.triggers import TriggerPrototype
     from dbat.dg.uids import OwnerKind
@@ -37,12 +38,23 @@ class ScriptOwner(Protocol):
     def script_label(self) -> tuple[str, int]: ...
     def run_script_command(self, line: str) -> None: ...
     def find_for_script(self, name: str) -> Character | Object | Room | None: ...
+    def script_field(self, name: str, arg: str, reader: FieldReader) -> str: ...
 
 
 class _HasScripts:
-    """The scripts property every owner kind shares."""
+    """What every owner kind shares: its scripts, and its script fields."""
 
     __slots__ = ()
+
+    SCRIPT_FIELDS: ClassVar[FieldTable[Any]]  # filled by dbat.dg.fields.character, object and room
+
+    def script_field(self, name: str, arg: str, reader: FieldReader) -> str:
+        """%x.name(arg)%: the field name of this character, object or room, given arg ("" for none), as reader's
+        script reads it. A field with an argument may change it (%actor.gold(10)%). Not a field: one of its global
+        variables, or "" (logged)."""
+        from dbat.dg.fields import read_field
+
+        return read_field(self, name, arg, reader)
 
     @property
     def scripts(self: Character | Object | Room) -> Scripts:

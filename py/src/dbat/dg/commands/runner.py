@@ -93,11 +93,10 @@ class Runner[O: Character | Object | Room]:
 
     def set_lastloaded(self, id_: int) -> None:
         """The owner's script global "lastloaded": what it loaded last."""
-        from dbat.dg.variables import add_var
 
         sc = self.owner.script
         if sc is not None:  # It _should_ have, but it might be detached.
-            add_var(sc.global_vars, "lastloaded", str_format("{:c}{:d}", Char(UID_CHAR), id_), 0)
+            sc.global_vars.set("lastloaded", str_format("{:c}{:d}", Char(UID_CHAR), id_), 0)
 
 
 def mob_cmd_allowed(g: GameWorld, ch: Character, check_charm: bool) -> bool:

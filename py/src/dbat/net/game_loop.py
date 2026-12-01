@@ -140,9 +140,7 @@ def game_finish_descriptors(g: GameWorld) -> None:
 
 
 def _event_process(g: GameWorld) -> None:
-    from dbat.dg.scheduler import event_process
-
-    event_process(g)
+    g.scheduler.process(g)
 
 
 def _script_trigger_check(g: GameWorld) -> None:

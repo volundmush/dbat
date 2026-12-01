@@ -24,7 +24,6 @@ lazy from dbat.consts import (
 lazy from dbat.db.reset import DISABLED, attach, log_zone_error, post_reset, pre_reset
 lazy from dbat.dg import events
 lazy from dbat.dg.uids import object_by_uid
-lazy from dbat.dg.variables import add_var
 lazy from dbat.entities import Character, Object
 lazy from dbat.entities.characters import read_mobile
 lazy from dbat.entities.extract import finish_extractions
@@ -299,13 +298,13 @@ class Zone(Entity):
                     if tmob.script is None:
                         zone_error("Attempt to give variable to scriptless mobile")
                     else:
-                        add_var(tmob.script.global_vars, cmd.sarg1, cmd.sarg2, cmd.arg3)
+                        tmob.script.global_vars.set(cmd.sarg1, cmd.sarg2, cmd.arg3)
                     last_cmd = True
                 elif cmd.arg1 == OBJ_TRIGGER and tobj is not None:
                     if tobj.script is None:
                         zone_error("Attempt to give variable to scriptless object")
                     else:
-                        add_var(tobj.script.global_vars, cmd.sarg1, cmd.sarg2, cmd.arg3)
+                        tobj.script.global_vars.set(cmd.sarg1, cmd.sarg2, cmd.arg3)
                     last_cmd = True
                 elif cmd.arg1 == WLD_TRIGGER:
                     room = room_of(g, room_vnum(cmd.arg3))
@@ -315,7 +314,7 @@ class Zone(Entity):
                         if room.script is None:
                             zone_error("Attempt to give variable to scriptless object")
                         else:
-                            add_var(room.script.global_vars, cmd.sarg1, cmd.sarg2, cmd.arg2)
+                            room.script.global_vars.set(cmd.sarg1, cmd.sarg2, cmd.arg2)
                         last_cmd = True
 
             else:

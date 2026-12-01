@@ -8,7 +8,6 @@ from dataclasses import dataclass
 
 from dbat.consts import SCRIPT_VARS_FILE
 from dbat.db.fileop import player_path
-from dbat.dg.scheduler import event_cancel
 from dbat.dg.triggers import Trigger
 from dbat.entities import Character, MobTemplate, Object, ObjectTemplate, Room
 from dbat.structs import GameWorld, script_data
@@ -136,7 +135,7 @@ class Scripts:
 def extract_trigger(g: GameWorld, trig: Trigger) -> None:
     """trig taken out of the game: freed now, or, if a script is running (it may be this trigger), once none is."""
     if trig.wait_event is not None:
-        event_cancel(g, trig.wait_event)
+        g.scheduler.cancel(trig.wait_event)
         trig.wait_event = None
     assert trig.prototype is not None
     trig.prototype.number -= 1

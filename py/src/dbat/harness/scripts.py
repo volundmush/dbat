@@ -50,7 +50,6 @@ from dbat.db.players.script_vars import save_char_vars
 from dbat.dg import dispatch as T
 from dbat.dg import interpreter as dg_run
 from dbat.dg.language import check_hour_triggers, check_random_triggers
-from dbat.dg.scheduler import event_process, queue_empty
 from dbat.entities import Character, Object
 from dbat.entities.characters import read_mobile
 from dbat.entities.objects import read_object
@@ -251,26 +250,22 @@ MAX_WAIT = 2 * SECS_PER_MUD_DAY * PASSES_PER_SEC  # two game days of pulses
 
 
 def _next_due(g: GameWorld) -> int:
-    assert g.event_q is not None
-    due = -1
-    for head in g.event_q.head:
-        if head is not None and (due < 0 or head.key < due):
-            due = head.key
-    return due
+    due = g.scheduler.next_due()
+    return due if due is not None else -1
 
 
 def _run_queue(g: GameWorld, out: list[str]) -> None:
     """Runs the waiting scripts as their waits come due, until none waits or a limit is reached."""
     start = g.pulse
     n = 0
-    while n < MAX_EVENTS and not queue_empty(g):
+    while n < MAX_EVENTS and not g.scheduler.empty():
         due = _next_due(g)
         if due > start + MAX_WAIT:
             break
         g.pulse = max(g.pulse, due)
-        event_process(g)
+        g.scheduler.process(g)
         n += 1
-    if not queue_empty(g):
+    if not g.scheduler.empty():
         out.append(str_format("(still waiting after {:d} events, {:d} pulses)\n", n, g.pulse - start))
 
 

@@ -13,7 +13,7 @@ from dbat.consts import MAX_DG_VAR_LENGTH
 from dbat.util.log import mud_log
 from dbat.util.stringutils import compare_nocase_n
 
-__all__ = ["Variable", "Variables", "add_var", "plain_value", "render", "replacement", "substitute"]
+__all__ = ["Variable", "Variables", "plain_value", "render", "replacement", "substitute"]
 
 
 @dataclass(slots=True, eq=False)
@@ -49,9 +49,17 @@ class Variables:
                 return v
         return None
 
-    def set(self, name: str, value: str, context: int) -> None:
-        """Sets name to value. The newest variable of that name takes it, unless it belongs to another context than
-        context; then a new variable does, as the newest."""
+    def set(self, name: str, value: str, context: int = 0) -> None:
+        """Sets name to value, seen from context (0: from any). The newest variable of that name takes it, unless it
+        belongs to another context; then a new variable does, as the newest. A name with a dot in it is refused (it
+        would read as a field), and a value longer than MAX_DG_VAR_LENGTH is cut there, each logged."""
+        if "." in name:
+            mud_log("add_var() : Attempt to add illegal var: {}", name)
+            return
+        if len(value) > MAX_DG_VAR_LENGTH:
+            mud_log("SYSERR: Script variable {} is longer than {:d} characters; cutting it there.", name,
+                    MAX_DG_VAR_LENGTH)  # fmt: skip
+            value = value[:MAX_DG_VAR_LENGTH]
         v = self.find(name)
         if v is None or (v.context and v.context != context):
             v = Variable(name, "", context)
@@ -90,17 +98,6 @@ if TYPE_CHECKING:
     from dbat.entities import Character, Object, Room
     from dbat.structs import GameWorld, script_data
     from dbat.vnum import room_vnum
-
-
-def add_var(store: Variables, name: str, value: str, id_: int) -> None:
-    """Adds a variable with the name and value to the store (a trigger's, or a script's globals)."""
-    if "." in name:
-        mud_log("add_var() : Attempt to add illegal var: {}", name)
-        return
-    if len(value) > MAX_DG_VAR_LENGTH:
-        mud_log("SYSERR: Script variable {} is longer than {:d} characters; cutting it there.", name, MAX_DG_VAR_LENGTH)
-        value = value[:MAX_DG_VAR_LENGTH]
-    store.set(name, value, id_)
 
 
 # ---- the fields of any variable's text, as in %arg.car%, which work on the text and not on what it names ----------
@@ -310,14 +307,12 @@ def _find_by_name(g: GameWorld, go: owner_ptr, name: str) -> Character | Object 
 def replacement(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger | None, type_: int,
                      var: str, field: str, subfield: str) -> str:  # fmt: skip
     """The value of var.field(subfield); type_ is go's trigger type."""
-    from dbat.dg.fields import FieldQuery, char_field, obj_field, room_field
-    from dbat.entities import Character, Object
+    from dbat.dg.fields import FieldReader
     from dbat.util.stringutils import str_eq_nocase
 
     if not field:
         return plain_value(g, go, sc, trig, type_, var)
 
-    q = FieldQuery(g, go, trig, type_, field, subfield)
     vd = _find_variable(sc, trig, var)
     what: Character | Object | Room | None = None
     if vd is not None:
@@ -340,11 +335,7 @@ def replacement(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigg
             if str_eq_nocase(field, name):
                 return get(vd.value, subfield)
 
-    if isinstance(what, Character):
-        return char_field(q, what)
-    if isinstance(what, Object):
-        return obj_field(q, what)
-    return room_field(q, what)
+    return what.script_field(field, subfield, FieldReader(go, trig, type_))
 
 
 def plain_value(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger | None, type_: int,

@@ -14,8 +14,9 @@ lazy from dbat.io.reader import fields
 lazy from dbat.util.log import mud_log, mudlog
 
 if TYPE_CHECKING:
+    from dbat.dg.scheduler import Event
     from dbat.entities import Character, Object, ObjectTemplate, Room
-    from dbat.structs import GameWorld, event
+    from dbat.structs import GameWorld
 
 __all__ = ["Trigger", "TriggerPrototype", "TriggerTemplate", "owner_type", "read_trigger_line"]
 
@@ -91,7 +92,7 @@ class Trigger(TriggerTemplate):
 
     prototype: TriggerPrototype | None = None  # (trigedit's working copy has none until it is first saved)
     run: object | None = None  # dg::run_state
-    wait_event: event | None = None
+    wait_event: Event | None = None
     purged: bool = False
     var_list: Variables = field(default_factory=lambda: Variables())
     # what followed it when it left its script: a walk of the triggers in progress goes on from there (quirk: as

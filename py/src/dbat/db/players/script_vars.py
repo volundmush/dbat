@@ -8,7 +8,6 @@ import os
 
 from dbat.consts import ADMLVL_GOD, LOG_NRM, SCRIPT_VARS_FILE
 from dbat.db.fileop import player_path
-from dbat.dg.variables import add_var
 from dbat.entities import Character
 from dbat.io.load_error import load_error
 from dbat.io.reader import c_atol, text_reader
@@ -36,7 +35,7 @@ def read_saved_vars(ch: Character) -> None:
     while (line := reader.line()) is not None:
         name, rest = take_word(line)
         context, rest = take_word(rest)
-        add_var(ch.script.global_vars, name, skip_spaces(rest), c_atol(context))
+        ch.script.global_vars.set(name, skip_spaces(rest), c_atol(context))
 
 
 def save_char_vars(g: GameWorld, ch: Character) -> None:

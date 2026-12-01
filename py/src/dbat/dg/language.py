@@ -172,10 +172,9 @@ def _wait_mul(a: int, b: int) -> int:
 
 def schedule_wait(g: GameWorld, go: owner_ptr, trig: Trigger, when: int) -> None:
     """Waits when pulses from now, after which the run carries on where it is."""
-    from dbat.dg.scheduler import event_create
     from dbat.dg.uids import OwnerRef
 
-    trig.wait_event = event_create(g, _trig_wait_event, _wait_event_data(trig.id, OwnerRef.of(go)), None, when)
+    trig.wait_event = g.scheduler.schedule(g, _trig_wait_event, _wait_event_data(trig.id, OwnerRef.of(go)), when)
 
 
 def _process_wait(g: GameWorld, go: owner_ptr, trig: Trigger, cmd: str, at: int) -> bool:
@@ -244,7 +243,6 @@ def _log_arg(g: GameWorld, trig: Trigger, what: str, cmd: str) -> None:
 
 
 def _process_set(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: str) -> None:
-    from dbat.dg.variables import add_var
     from dbat.util.args import skip_spaces, take_arg
 
     _, value = take_arg(cmd)  # "set"
@@ -253,13 +251,12 @@ def _process_set(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: str) 
     if not name:
         _log_arg(g, trig, "set w/o an arg: '{}'", cmd)
         return
-    add_var(trig.var_list, name, value, _context(sc))
+    trig.var_list.set(name, value, _context(sc))
 
 
 def evaluate_command(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd: str) -> None:
     """The eval command: the variable gets what its expression works out to."""
     from dbat.dg.expressions import evaluate_text
-    from dbat.dg.variables import add_var
     from dbat.util.args import skip_spaces, take_arg
 
     _, expr = take_arg(cmd)  # "eval"
@@ -269,7 +266,7 @@ def evaluate_command(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: 
         _log_arg(g, trig, "eval w/o an arg: '{}'", cmd)
         return
     result = evaluate_text(g, expr, go, sc, trig)
-    add_var(trig.var_list, name, result, _context(sc))
+    trig.var_list.set(name, result, _context(sc))
 
 
 def _find_target(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger,
@@ -346,7 +343,6 @@ def _makeuid_var(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trig
     from dbat.consts import ROOM_ID_BASE, UID_CHAR
     from dbat.dg import uids as F
     from dbat.dg.expressions import evaluate_text
-    from dbat.dg.variables import add_var
     from dbat.util.args import skip_spaces, take_word
     from dbat.util.formatting import Char, str_format
     from dbat.util.stringutils import is_abbrev, parse_int
@@ -385,7 +381,7 @@ def _makeuid_var(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trig
             _log_arg(g, trig, "makeuid syntax error: '{}'", cmd)
             return
     if uid:
-        add_var(trig.var_list, varname, uid, _context(sc))
+        trig.var_list.set(varname, uid, _context(sc))
 
 
 def _process_return(g: GameWorld, trig: Trigger, cmd: str) -> int:
@@ -436,7 +432,6 @@ def _find_remote_script(g: GameWorld, trig: Trigger, uid: int) -> tuple[bool, sc
 
 def _process_remote(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: str) -> None:
     """remote <variable_name> <uid>: copies a locally owned variable to the globals of another script."""
-    from dbat.dg.variables import add_var
     from dbat.util.args import take_arg, take_word
     from dbat.util.stringutils import parse_int
 
@@ -466,7 +461,7 @@ def _process_remote(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: st
         context = 0
     if sc_remote is None:
         return  # no script to assign
-    add_var(sc_remote.global_vars, vd.name, vd.value, context)  # which may be sc's own
+    sc_remote.global_vars.set(vd.name, vd.value, context)  # which may be sc's own
 
 
 def _process_rdelete(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: str) -> None:
@@ -496,7 +491,6 @@ def _process_rdelete(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: s
 
 def _process_global(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: str, id_: int) -> None:
     """Makes a local variable into a global variable."""
-    from dbat.dg.variables import add_var
     from dbat.util.args import skip_spaces, take_word
 
     _, var = take_word(cmd)  # "global"
@@ -509,7 +503,7 @@ def _process_global(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: st
         _log_arg(g, trig, "local var '{}' not found in global call", var)
         return
     assert sc is not None
-    add_var(sc.global_vars, vd.name, vd.value, id_)
+    sc.global_vars.set(vd.name, vd.value, id_)
     trig.var_list.erase_variable(vd)
 
 
@@ -530,7 +524,6 @@ def _process_context(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: s
 def _extract_value(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: str) -> None:
     """extract <variable> <n> <text>: the variable gets the text's nth word, or nothing."""
     from dbat.dg.diagnostics import script_log
-    from dbat.dg.variables import add_var
     from dbat.util.args import skip_spaces, take_word
     from dbat.util.stringutils import parse_int
 
@@ -550,14 +543,13 @@ def _extract_value(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: str
     while num > 0:
         word, cmd = take_word(cmd)
         num -= 1
-    add_var(trig.var_list, to, word, _context(sc))
+    trig.var_list.set(to, word, _context(sc))
 
 
 def _dg_letter_value(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: str) -> None:
     """dg_letter <new varname> <letter position> <string to get from> (Jamie Nelson, 4 Dimensions); the index starts
     at 1. Deprecated."""
     from dbat.dg.diagnostics import script_log
-    from dbat.dg.variables import add_var
     from dbat.util.args import skip_spaces, take_word
     from dbat.util.stringutils import parse_int
 
@@ -575,7 +567,7 @@ def _dg_letter_value(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: s
         script_log(g, "Trigger #{:d} : dg_letter number > strlen!", trig.vnum())
         return
     assert sc is not None
-    add_var(trig.var_list, varname, text[num - 1], sc.context)
+    trig.var_list.set(varname, text[num - 1], sc.context)
 
 
 # The DG commands, which a command line runs after substitution, ahead of the owner's own. Each is found by the start

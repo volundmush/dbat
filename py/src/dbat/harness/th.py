@@ -28,7 +28,6 @@ from dbat.db.fileop import player_path
 from dbat.db.objsave import Crash_crashsave
 from dbat.db.players.index import create_entry, save_player_index
 from dbat.db.players.pfile import save_char
-from dbat.dg.scheduler import event_init
 from dbat.entities import Character
 from dbat.entities.characters import clear_char
 from dbat.entities.game_world import game_now, game_world_create
@@ -155,7 +154,7 @@ def _boot_here(when: int, log_mode: str) -> GameWorld:
     g.config_info.CONFFILE = CONFIG_FILE
     load_config(g)
     g.no_rent_check = 1
-    event_init(g)
+    g.scheduler.clear()
     boot_db(g)
     topLoad(g)
     _read_surface_map(g)

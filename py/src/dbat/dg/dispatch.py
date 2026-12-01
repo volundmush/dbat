@@ -29,7 +29,6 @@ from dbat.consts import (
 )
 from dbat.dg.interpreter import RunResult, run, trigger_ready
 from dbat.dg.triggers import Trigger, owner_ptr
-from dbat.dg.variables import add_var
 from dbat.entities import Character, Object, Room
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_of
@@ -180,12 +179,12 @@ def _has_type(owner: owner_ptr, types: int) -> bool:
 
 def add_char_uid_var(trig: Trigger, name: str, c: Character, context: int) -> None:
     """(dg_variables.cpp) Sets trigger variable name to c's UID, so the script can use %name% to refer to it."""
-    add_var(trig.var_list, name, str_format("{:c}{:d}", Char(UID_CHAR), c.id), context)
+    trig.var_list.set(name, str_format("{:c}{:d}", Char(UID_CHAR), c.id), context)
 
 
 def add_obj_uid_var(trig: Trigger, name: str, o: Object, context: int) -> None:
     """(dg_variables.cpp) Sets trigger variable name to o's UID."""
-    add_var(trig.var_list, name, str_format("{:c}{:d}", Char(UID_CHAR), o.id), context)
+    trig.var_list.set(name, str_format("{:c}{:d}", Char(UID_CHAR), o.id), context)
 
 
 def is_valid_target(g: GameWorld, ch: Character, gods: Gods) -> bool:
@@ -212,17 +211,17 @@ def object_by_uid(g: GameWorld, n: int) -> Object | None:
 def _set_direction(t: Trigger, dir_: int, coming_from: bool) -> None:
     """Sets %direction%: dir's name, or the one it comes from, or "none"."""
     if 0 <= dir_ < NUM_OF_DIRS:
-        add_var(t.var_list, "direction", dirs[rev_dir[dir_] if coming_from else dir_], 0)
+        t.var_list.set("direction", dirs[rev_dir[dir_] if coming_from else dir_], 0)
     else:
-        add_var(t.var_list, "direction", "none", 0)
+        t.var_list.set("direction", "none", 0)
 
 
 def _set_spell(g: GameWorld, t: Trigger, spellnum: int) -> None:
     """Sets %spell% and %spellname%."""
     from dbat.systems.spell_parser import skill_name
 
-    add_var(t.var_list, "spell", str_format("{:d}", spellnum), 0)
-    add_var(t.var_list, "spellname", skill_name(spellnum), 0)
+    t.var_list.set("spell", str_format("{:d}", spellnum), 0)
+    t.var_list.set("spellname", skill_name(spellnum), 0)
 
 
 def _has_text(g: GameWorld, t: Trigger, what: str) -> bool:
@@ -244,8 +243,8 @@ def _command_matches(t: Trigger, cmd: str) -> bool:
 def _set_command_vars(t: Trigger, actor: Character, cmd: str, argument: str) -> None:
     """Sets a command trigger's %actor%, %arg% and %cmd%."""
     add_char_uid_var(t, "actor", actor, 0)
-    add_var(t.var_list, "arg", skip_spaces(argument), 0)
-    add_var(t.var_list, "cmd", skip_spaces(cmd), 0)
+    t.var_list.set("arg", skip_spaces(argument), 0)
+    t.var_list.set("cmd", skip_spaces(cmd), 0)
 
 
 def find_nocase(text: str, sub: str) -> int:
@@ -356,7 +355,7 @@ def mob_bribe(g: GameWorld, ch: Character, actor: Character, amount: int) -> Non
         return
 
     def vars_(t: Trigger) -> None:
-        add_var(t.var_list, "amount", str_format("{:d}", amount), 0)
+        t.var_list.set("amount", str_format("{:d}", amount), 0)
         add_char_uid_var(t, "actor", actor, 0)
 
     _fire(g, ch, _bits(MobTrig.BRIBE), lambda t: _ready(g, t) and amount >= t.narg, vars_, _stop_at_first)
@@ -501,7 +500,7 @@ def mob_speech(g: GameWorld, actor: Character, str_: str) -> None:
 
         def vars_(t: Trigger) -> None:
             add_char_uid_var(t, "actor", actor, 0)
-            add_var(t.var_list, "speech", str_, 0)
+            t.var_list.set("speech", str_, 0)
 
         _fire(
             g,
@@ -542,7 +541,7 @@ def mob_act(
         start = len(str_) - len(a)
         if cut != -1 and cut >= start:  # quirk: a line starting "\r\n" keeps all the rest
             a = a[: cut - start]
-        add_var(t.var_list, "arg", a, 0)
+        t.var_list.set("arg", a, 0)
 
     _fire(
         g,
@@ -563,7 +562,7 @@ def mob_fight(g: GameWorld, ch: Character) -> None:
         if actor is not None:
             add_char_uid_var(t, "actor", actor, 0)
         else:
-            add_var(t.var_list, "actor", "nobody", 0)
+            t.var_list.set("actor", "nobody", 0)
 
     _fire(g, ch, _bits(MobTrig.FIGHT), _ready_and_chance(g), vars_, _stop_at_first)
 
@@ -667,7 +666,7 @@ def mob_door(g: GameWorld, actor: Character, subcmd: int, dir_: int) -> bool:
             continue
 
         def vars_(t: Trigger) -> None:
-            add_var(t.var_list, "cmd", cmd_door[subcmd], 0)
+            t.var_list.set("cmd", cmd_door[subcmd], 0)
             _set_direction(t, dir_, False)
             add_char_uid_var(t, "actor", actor, 0)
 
@@ -691,7 +690,7 @@ def _at_its_hour(g: GameWorld) -> Callable[[Trigger], bool]:
 
 
 def _set_time(g: GameWorld) -> Callable[[Trigger], None]:
-    return lambda t: add_var(t.var_list, "time", str_format("{:d}", g.time_info.hours), 0)
+    return lambda t: t.var_list.set("time", str_format("{:d}", g.time_info.hours), 0)
 
 
 def mob_hour(g: GameWorld, ch: Character) -> None:
@@ -905,8 +904,7 @@ def object_leave(g: GameWorld, room: Room | None, actor: Character, dir_: int) -
 def object_consume(g: GameWorld, obj: Object, actor: Character, cmd: consume_cmd) -> bool:
     def vars_(t: Trigger) -> None:
         add_char_uid_var(t, "actor", actor, 0)
-        add_var(
-            t.var_list,
+        t.var_list.set(
             "command",
             {consume_cmd.eat: "eat", consume_cmd.drink: "drink", consume_cmd.quaff: "quaff"}[cmd],
             0,
@@ -972,7 +970,7 @@ def room_speech(g: GameWorld, actor: Character, str_: str) -> None:
 
     def vars_(t: Trigger) -> None:
         add_char_uid_var(t, "actor", actor, 0)
-        add_var(t.var_list, "speech", str_, 0)
+        t.var_list.set("speech", str_, 0)
 
     _fire(
         g,
@@ -1034,7 +1032,7 @@ def room_door(g: GameWorld, actor: Character, subcmd: int, dir_: int) -> bool:
         return True
 
     def vars_(t: Trigger) -> None:
-        add_var(t.var_list, "cmd", cmd_door[subcmd], 0)
+        t.var_list.set("cmd", cmd_door[subcmd], 0)
         _set_direction(t, dir_, False)
         add_char_uid_var(t, "actor", actor, 0)
 

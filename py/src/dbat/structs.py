@@ -27,6 +27,7 @@ from dbat.registry import id_list, id_table, vnum_table
 from dbat.skills import Ability, Skill
 from dbat.util.formatting import Char
 from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, room_vnum, shop_vnum, trig_vnum, zone_vnum
+lazy from dbat.dg.scheduler import Scheduler
 lazy from dbat.dg.triggers import Trigger, TriggerPrototype
 lazy from dbat.entities import Character, Guild, MobPrototype, Object, ObjectPrototype, Room, Shop, Zone
 lazy from dbat.entities.iterate import each_member_of, walk
@@ -58,7 +59,6 @@ __all__ = [
     "descriptor_data",
     "dg_run_ctx",
     "disabled_data",
-    "event",
     "extra_descr_data",
     "feat_info",
     "game_data",
@@ -77,8 +77,6 @@ __all__ = [
     "player_index_element",
     "player_special_data",
     "pobj_order",
-    "q_element",
-    "queue",
     "reset_com",
     "room_direction_data",
     "room_numbers",
@@ -730,34 +728,6 @@ class config_data:
 
 
 @dataclass(slots=True, eq=False)
-class event:
-    """dbat/dg_event.hpp"""
-
-    func: object | None = None
-    event_obj: object | None = None
-    free_obj: object | None = None
-    q_el: q_element | None = None
-
-
-@dataclass(slots=True, eq=False)
-class queue:
-    """dbat/dg_event.hpp"""
-
-    head: list[q_element | None] = field(default_factory=lambda: [None] * 10)
-    tail: list[q_element | None] = field(default_factory=lambda: [None] * 10)
-
-
-@dataclass(slots=True, eq=False)
-class q_element:
-    """dbat/dg_event.hpp"""
-
-    data: object | None = None
-    key: int = 0
-    prev: q_element | None = None
-    next: q_element | None = None
-
-
-@dataclass(slots=True, eq=False)
 class script_owner:
     """dbat/dg/owner.hpp"""
 
@@ -1016,7 +986,7 @@ class GameWorld:
     script_depth: int = 0
     warned_mob_lookup: bool = False
     warned_obj_lookup: bool = False
-    event_q: queue | None = None
+    scheduler: Scheduler = field(default_factory=lambda: Scheduler())  # timed events: the scripts' waits
     player_table: list[player_index_element] = field(default_factory=lambda: [])
     top_of_p_table: int = 0
     top_of_p_file: int = 0

@@ -32,7 +32,6 @@ from dbat.db.etc.time_file import save_mud_time
 from dbat.db.etc.toplist import topLoad
 from dbat.db.objsave import Crash_save_all
 from dbat.db.text.textfiles import reboot_wizlists
-from dbat.dg.scheduler import event_init
 from dbat.entities.game_world import game_now, game_world_create
 from dbat.entities.room_utils import room_of
 from dbat.entities.world_audit import world_audit
@@ -105,7 +104,7 @@ def init_game(g: GameWorld, cmport: int) -> None:
     if not g.fCopyOver:  # After a copyover, the listener came across with the -C option
         mud_log("Opening mother connection.")
         g.listener = platform.listen_on(g.config_info.operation.DFLT_IP, cmport)
-    event_init(g)
+    g.scheduler.clear()
     boot_db(g)
     mud_log("Signal trapping.")
     signal_setup()
