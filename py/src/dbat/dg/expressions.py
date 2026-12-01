@@ -1,33 +1,41 @@
-"""Compiling templates and expressions from a script's text, as libs/dbat/src/dg/expr.cpp.
+"""Expressions and templates (PYTHON_PORT.md §8.9): compiled once from a script's text, as
+libs/dbat/src/dg/expr.cpp, and evaluated, as dg_eval.cpp.
 
-Both are compiled from the text as written, and give what the old engine got by scanning that text each time it
-ran, quirks and all: the compiler makes every choice the old scan made from the text alone, and leaves to the run
-only what depended on the values (see the chain in var_ref).
-"""
+The two parts follow in that order."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from dataclasses import field as dc_field  # var_ref has a field called field
 from enum import Enum
+from typing import TYPE_CHECKING
 
+from dbat.io.reader import c_atoll
 from dbat.util.ctype import is_alpha, is_digit, is_space
+from dbat.util.formatting import str_format
+from dbat.util.stringutils import compare_nocase
 
 __all__ = [
+    "Expression",
+    "Template",
+    "VariableRef",
+    "apply_operator",
+    "case_matches",
     "compile_expression",
     "compile_template",
-    "expression",
+    "evaluate",
+    "evaluate_text",
+    "is_true",
     "matching_quote",
     "max_expression_depth",
-    "text_template",
-    "var_ref",
 ]
+
 
 max_expression_depth = 200  # how deeply an expression's operators and brackets may nest
 
 
 @dataclass(slots=True)
-class link:
+class Link:
     """One link of a chain, %name.a.b%: the subfield text read so far, as written, and the field the following
     lookup reads if this one gives something."""
 
@@ -36,7 +44,7 @@ class link:
 
 
 @dataclass(slots=True)
-class var_ref:
+class VariableRef:
     """A %variable%, with its field and the field's (subfield) if there are any: %name.field(subfield)%.
 
     A chain, %name.a.b.c%, is looked up a link at a time: name.a, and if that gives something, the result is worked
@@ -46,31 +54,31 @@ class var_ref:
 
     name: str = ""
     field: str = ""  # "" for a plain %name%
-    chain: list[link] = dc_field(default_factory=list[link])
-    subfield: text_template = dc_field(default_factory=lambda: text_template())  # every subfield, run together (quirk)
+    chain: list[Link] = dc_field(default_factory=list[Link])
+    subfield: Template = dc_field(default_factory=lambda: Template())  # every subfield, run together (quirk)
 
 
 @dataclass(slots=True)
-class text_template:
+class Template:
     """Text with %variables% in it: each piece is text copied as it is ("%%" already one "%"), or a variable."""
 
-    pieces: list[str | var_ref] = dc_field(default_factory=list[str | var_ref])
+    pieces: list[str | VariableRef] = dc_field(default_factory=list[str | VariableRef])
 
 
-class kind(Enum):
+class ExpressionKind(Enum):
     text = 0
     group = 1
     op = 2
 
 
 @dataclass(slots=True)
-class expression:
+class Expression:
     """lhs op rhs, a bracketed expression, or text."""
 
-    what: kind = kind.text
+    what: ExpressionKind = ExpressionKind.text
     op: str = ""  # for op: one of || && == != <= >= < > /= - + / * !
-    text: text_template = dc_field(default_factory=text_template)  # for text
-    operands: list[expression] = dc_field(default_factory=list["expression"])  # a group's one, or an op's two
+    text: Template = dc_field(default_factory=Template)  # for text
+    operands: list[Expression] = dc_field(default_factory=list["Expression"])  # a group's one, or an op's two
 
 
 class _template_reader:
@@ -85,8 +93,8 @@ class _template_reader:
         self.paren_count = 0  # quirk: not reset between variables, so an unclosed "(" carries into the next
         self.refs = 0
 
-    def read(self) -> text_template:
-        t = text_template()
+    def read(self) -> Template:
+        t = Template()
         s = self.s
         literal: list[str] = []
         p = 0
@@ -112,7 +120,7 @@ class _template_reader:
             t.pieces.append("".join(literal))
 
         # the names and fields could only be read once every cut is known
-        refs = [piece for piece in t.pieces if isinstance(piece, var_ref)]
+        refs = [piece for piece in t.pieces if isinstance(piece, VariableRef)]
         for start, ref, which in self.pending:
             if which is None:
                 refs[ref].field = self.text_from(start)
@@ -126,10 +134,10 @@ class _template_reader:
             end += 1
         return self.s[start:end]
 
-    def read_variable(self, p: int) -> tuple[var_ref, int]:
+    def read_variable(self, p: int) -> tuple[VariableRef, int]:
         """The variable starting at s[p], after its "%", and where it ends: past its closing "%"."""
         s = self.s
-        r = var_ref()
+        r = VariableRef()
         subfield: list[str] = []
         ref = self.refs
         self.refs += 1
@@ -146,7 +154,7 @@ class _template_reader:
             while p < len(s) and (s[p] != "%" or self.paren_count > 0 or dots):
                 if dots > 0:  # the character after a "." starts the next link, and is not looked at (quirk)
                     self.pending.append((p, ref, len(r.chain)))
-                    r.chain.append(link("".join(subfield), ""))
+                    r.chain.append(Link("".join(subfield), ""))
                     dots = 0
                 elif s[p] == "(":
                     self.cut[p] = True
@@ -217,8 +225,8 @@ def _next_token(text: str, p: int) -> int:
     return p + 1
 
 
-def _compile(text: str, depth_left: int) -> expression:
-    e = expression()
+def _compile(text: str, depth_left: int) -> Expression:
+    e = Expression()
     i = 0
     while i < len(text) and is_space(text[i]):
         i += 1
@@ -231,7 +239,7 @@ def _compile(text: str, depth_left: int) -> expression:
         p = 0
         while p < len(text):
             if text.startswith(op, p):
-                e.what = kind.op
+                e.what = ExpressionKind.op
                 e.op = op
                 e.operands.append(_compile(text[:p], depth_left - 1))
                 e.operands.append(_compile(text[p + len(op) :], depth_left - 1))
@@ -240,22 +248,141 @@ def _compile(text: str, depth_left: int) -> expression:
 
     if text.startswith("("):  # anything after the closing bracket is ignored (quirk)
         close = _matching_paren(text, 0)
-        e.what = kind.group
+        e.what = ExpressionKind.group
         # quirk: without a ")" the last character is dropped as though it were one
         e.operands.append(_compile(text[1:close] if close else "", depth_left - 1))
         return e
 
-    e.what = kind.text
+    e.what = ExpressionKind.text
     e.text = compile_template(text)
     return e
 
 
-def compile_template(text: str) -> text_template:
+def compile_template(text: str) -> Template:
     """text, as written, compiled into a template."""
     return _template_reader(text).read()
 
 
-def compile_expression(text: str, max_depth: int) -> expression:
+def compile_expression(text: str, max_depth: int) -> Expression:
     """text, as written, compiled into an expression. Deeper than max_depth, what is left is empty text: running it
     hits the evaluator's own limit, which logs it."""
     return _compile(text, max_depth)
+
+
+if TYPE_CHECKING:
+    from dbat.dg.triggers import owner_ptr
+    from dbat.structs import GameWorld, Trigger, script_data
+
+
+MAX_EVAL_DEPTH = max_expression_depth
+
+
+def _is_num(arg: str) -> bool:
+    """Whether arg is a number: digits, after a sign if it has one. (bugfixed - would have returned true on
+    num="------")"""
+    if arg.startswith(("+", "-")):
+        arg = arg[1:]
+    elif not arg:
+        return False
+    return all(is_digit(c) for c in arg)
+
+
+# Script arithmetic is plain Python's: numbers of any size, floor division (PYTHON_PORT.md §8.4).
+def _div(a: int, b: int) -> int:
+    """A script's a / b: floor division, and 0 for a divisor of 0 (a script can't raise)."""
+    return a // b if b else 0
+
+
+def _operand(text: str) -> str:
+    """An operand: up to a '\\0', where the C string it was ended, without the spaces at either end."""
+    text = text.split("\0", 1)[0]
+    i, j = 0, len(text)
+    while i < j and is_space(text[i]):
+        i += 1
+    while j > i and is_space(text[j - 1]):
+        j -= 1
+    return text[i:j]
+
+
+def _bool(b: bool) -> str:
+    return "1" if b else "0"
+
+
+def apply_operator(op: str, lhs_text: str, rhs_text: str) -> str:
+    """lhs op rhs: a number, or 0 or 1."""
+    from dbat.dg.registry import contains_nocase
+
+    lhs, rhs = _operand(lhs_text), _operand(rhs_text)
+    nums = _is_num(lhs) and _is_num(rhs)
+    if op == "||":
+        return "0" if (not lhs or lhs[0] == "0") and (not rhs or rhs[0] == "0") else "1"
+    if op == "&&":
+        return "0" if not lhs or lhs[0] == "0" or not rhs or rhs[0] == "0" else "1"
+    if op == "==":
+        return _bool(c_atoll(lhs) == c_atoll(rhs)) if nums else _bool(not compare_nocase(lhs, rhs))
+    if op == "!=":
+        # quirk: two texts give the comparison itself, so -1 when lhs sorts first
+        return _bool(c_atoll(lhs) != c_atoll(rhs)) if nums else str_format("{:d}", compare_nocase(lhs, rhs))
+    if op == "<=":
+        return _bool(c_atoll(lhs) <= c_atoll(rhs)) if nums else _bool(compare_nocase(lhs, rhs) <= 0)
+    if op == ">=":
+        return _bool(c_atoll(lhs) >= c_atoll(rhs)) if nums else _bool(compare_nocase(lhs, rhs) >= 0)
+    if op == "<":
+        return _bool(c_atoll(lhs) < c_atoll(rhs)) if nums else _bool(compare_nocase(lhs, rhs) < 0)
+    if op == ">":
+        return _bool(c_atoll(lhs) > c_atoll(rhs)) if nums else _bool(compare_nocase(lhs, rhs) > 0)
+    if op == "/=":
+        return _bool(contains_nocase(lhs, rhs))
+    if op == "*":
+        return str(c_atoll(lhs) * c_atoll(rhs))
+    if op == "/":
+        return str(_div(c_atoll(lhs), c_atoll(rhs)))
+    if op == "+":
+        return str(c_atoll(lhs) + c_atoll(rhs))
+    if op == "-":
+        return str(c_atoll(lhs) - c_atoll(rhs))
+    if op == "!":
+        return _bool(not c_atoll(rhs)) if _is_num(rhs) else _bool(not rhs)
+    return ""
+
+
+def evaluate(g: GameWorld, e: Expression, go: owner_ptr, sc: script_data | None, trig: Trigger | None) -> str:
+    """Works out e: an operator's two sides in order, then the operator."""
+    from dbat.dg.diagnostics import script_log
+    from dbat.dg.language import trig_get_vnum
+    from dbat.dg.variables import render
+
+    # each operator or bracket goes one deeper; real scripts reach about 40, and the stack is finite
+    if g.dg_eval_depth >= MAX_EVAL_DEPTH:
+        script_log(g, "Trigger VNum {:d} has an expression nested too deeply.",
+                   trig_get_vnum(g, trig).value if trig is not None else -1)  # fmt: skip
+        return ""
+    g.dg_eval_depth += 1
+    try:
+        if e.what == ExpressionKind.op:
+            lhs = evaluate(g, e.operands[0], go, sc, trig)
+            rhs = evaluate(g, e.operands[1], go, sc, trig)
+            return apply_operator(e.op, lhs, rhs)
+        if e.what == ExpressionKind.group:
+            return evaluate(g, e.operands[0], go, sc, trig)
+        return render(g, e.text, go, sc, trig)
+    finally:
+        g.dg_eval_depth -= 1
+
+
+def evaluate_text(g: GameWorld, text: str, go: owner_ptr, sc: script_data | None, trig: Trigger | None) -> str:
+    """What text, read as an expression when the script runs, works out to."""
+    return evaluate(g, compile_expression(text, MAX_EVAL_DEPTH), go, sc, trig)
+
+
+def is_true(value: str) -> bool:
+    """Whether a condition's value counts as true: anything but nothing or a leading 0."""
+    i = 0
+    while i < len(value) and is_space(value[i]):
+        i += 1
+    return i < len(value) and value[i] != "0"
+
+
+def case_matches(subject: str, value: str) -> bool:
+    """quirk: the value is compared as written, without substituting its variables."""
+    return is_true(apply_operator("==", subject, value))

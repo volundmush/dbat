@@ -140,15 +140,15 @@ def game_finish_descriptors(g: GameWorld) -> None:
 
 
 def _event_process(g: GameWorld) -> None:
-    from dbat.dg.dg_event import event_process
+    from dbat.dg.scheduler import event_process
 
     event_process(g)
 
 
 def _script_trigger_check(g: GameWorld) -> None:
-    from dbat.dg.dg_scripts import script_trigger_check
+    from dbat.dg.language import check_random_triggers
 
-    script_trigger_check(g)
+    check_random_triggers(g)
 
 
 def _zone_update(g: GameWorld) -> None:
@@ -158,9 +158,9 @@ def _zone_update(g: GameWorld) -> None:
 
 
 def _dg_log_uid_stats(g: GameWorld) -> None:
-    from dbat.dg.dg_lookup import dg_log_uid_stats
+    from dbat.dg.registry import log_id_stats
 
-    dg_log_uid_stats(g)
+    log_id_stats(g)
 
 
 def _record_usage(g: GameWorld) -> None:
@@ -233,12 +233,12 @@ class _beat:
 
 
 def _hourly(g: GameWorld) -> None:
-    from dbat.dg.dg_scripts import check_time_triggers
+    from dbat.dg.language import check_hour_triggers
     from dbat.systems.magic import affect_update
     from dbat.systems.weather import weather_and_time
 
     weather_and_time(g, True)
-    check_time_triggers(g)
+    check_hour_triggers(g)
     affect_update(g)
 
 

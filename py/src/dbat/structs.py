@@ -22,8 +22,8 @@ from dbat.consts import (
     PlayerFlag,
     PrefFlag,
 )
-from dbat.dg.program import program
-from dbat.dg.vars import var_store
+from dbat.dg.program import Program
+from dbat.dg.variables import Variables
 from dbat.registry import id_list, id_table, vnum_table
 from dbat.skills import Ability, Skill
 from dbat.util.formatting import Char
@@ -792,15 +792,17 @@ class Trigger:
     data_type: int = 0
     name: str = ""
     trigger_type: int = 0
-    program: program | None = None
+    program: Program | None = None
     run: object | None = None  # dg::run_state
     refusal_logged: bool = False
     narg: int = 0
     arglist: str = ""
     wait_event: event | None = None
     purged: bool = False
-    var_list: var_store = field(default_factory=lambda: var_store())
-    next: Trigger | None = None
+    var_list: Variables = field(default_factory=lambda: Variables())
+    # what followed it when it left its script: a walk of the triggers in progress goes on from there (quirk: as
+    # the C++'s linked list did, where a removed trigger kept its next pointer, into triggers removed with it)
+    removed_next: Trigger | None = None
     id: int = 0
     extracted: bool = False
     owner_gone: bool = False
@@ -811,8 +813,8 @@ class script_data:
     """dbat/dg_scripts.hpp"""
 
     types: int = 0
-    trig_list: Trigger | None = None
-    global_vars: var_store = field(default_factory=lambda: var_store())
+    triggers: list[Trigger] = field(default_factory=lambda: [])  # first to last, as the C++'s list ran
+    global_vars: Variables = field(default_factory=lambda: Variables())
     purged: bool = False
     context: int = 0
     next: script_data | None = None
@@ -832,7 +834,6 @@ class script_memory:
 
     id: int = 0
     cmd: str = ""
-    next: script_memory | None = None
 
 
 @dataclass(slots=True, eq=False)

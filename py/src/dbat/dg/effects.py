@@ -15,9 +15,9 @@ from dbat.systems.fight import die
 from dbat.util.log import mudlog
 
 if TYPE_CHECKING:
-    from dbat.dg.dg_db_scripts import owner_ptr
+    from dbat.dg.triggers import owner_ptr
 
-__all__ = ["dg_door_apply", "dg_room_of_obj", "do_dg_affect", "do_dg_cast", "script_damage"]
+__all__ = ["affect", "cast", "change_door", "damage", "dg_room_of_obj"]
 
 
 def dg_room_of_obj(g: GameWorld, obj: Object) -> Room | None:
@@ -47,7 +47,7 @@ def _take_quote_piece(rest: str) -> tuple[str | None, str]:
     return rest[start:stop], rest[stop + 1 :]
 
 
-def do_dg_cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd: str) -> None:
+def cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd: str) -> None:
     """Casts a spell; can be called by mobiles, objects and rooms, and no level check is required. A target must
     exist for the spell unless the spell is set to spell_target.ignore; group spells are not permitted. (Code
     borrowed from do_cast().)"""
@@ -58,9 +58,9 @@ def do_dg_cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigge
         MagRoutine,
         SpellTarget,
     )
-    from dbat.dg.dg_find import get_char, get_obj
-    from dbat.dg.dg_scripts import trig_get_vnum
-    from dbat.dg.errors import script_log
+    from dbat.dg.diagnostics import script_log
+    from dbat.dg.language import trig_get_vnum
+    from dbat.dg.uids import find_character_anywhere, find_object_anywhere
     from dbat.entities.characters import read_mobile
     from dbat.systems.spell_parser import call_magic
     from dbat.util.args import take_arg
@@ -106,7 +106,7 @@ def do_dg_cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigge
         target = True
     elif victim:
         if not target and (SpellTarget.CHAR_ROOM in sinfo.targets or SpellTarget.CHAR_WORLD in sinfo.targets):
-            tch = get_char(g, victim)
+            tch = find_character_anywhere(g, victim)
             if tch is not None:
                 target = True
         if not target and (
@@ -115,7 +115,7 @@ def do_dg_cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigge
             or SpellTarget.OBJ_ROOM in sinfo.targets
             or SpellTarget.OBJ_WORLD in sinfo.targets
         ):
-            tobj = get_obj(g, victim)
+            tobj = find_object_anywhere(g, victim)
             if tobj is not None:
                 target = True
         if not target:
@@ -152,13 +152,13 @@ _APPLY_TYPE = 1
 _AFFECT_TYPE = 2
 
 
-def do_dg_affect(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd: str) -> None:
+def affect(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd: str) -> None:
     """Modifies an affection on the target: dg_affect <target> <property> <value> <duration>. An APPLY_x has an
     integer value, an AFF_x a boolean one; either way the duration must be positive."""
     from dbat.consts import NUM_APPLIES, apply_types
-    from dbat.dg.dg_find import get_char
-    from dbat.dg.dg_scripts import trig_get_vnum
-    from dbat.dg.errors import script_log
+    from dbat.dg.diagnostics import script_log
+    from dbat.dg.language import trig_get_vnum
+    from dbat.dg.uids import find_character_anywhere
     from dbat.structs import affected_type
     from dbat.util.args import skip_spaces, take_word
     from dbat.util.stringutils import parse_int, str_eq_nocase
@@ -203,7 +203,7 @@ def do_dg_affect(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trig
         return
 
     # locate the target
-    ch = get_char(g, charname)
+    ch = find_character_anywhere(g, charname)
     if ch is None:
         script_log(g, "Trigger: {}, VNum {:d}. dg_affect: cannot locate target!", trig.name, trig_get_vnum(g, trig))
         return
@@ -252,7 +252,7 @@ def _send_char_pos(g: GameWorld, ch: Character, dam: int) -> None:
             ch.send("@rYou wish that your wounds would stop BLEEDING so much!@n\r\n")
 
 
-def script_damage(g: GameWorld, vict: Character, dam: int) -> None:
+def damage(g: GameWorld, vict: Character, dam: int) -> None:
     from dbat.consts import POS_DEAD, AdminFlag
     from dbat.systems.fight import update_pos
 
@@ -270,7 +270,7 @@ def script_damage(g: GameWorld, vict: Character, dam: int) -> None:
         die(g, vict, None)
 
 
-def dg_door_apply(g: GameWorld, rm: Room, dir_: int, field: int, value: str) -> bool:
+def change_door(g: GameWorld, rm: Room, dir_: int, field: int, value: str) -> bool:
     """Sets field (an index into dg_door_fields) of exit dir_ of room rm to value, creating the exit first if needed;
     "purge" removes the exit. False if field is "room" and value is not a room vnum, so the caller can log it."""
     from dbat.entities.room_utils import room_of

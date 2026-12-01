@@ -15,7 +15,7 @@ from dbat.util.args import skip_spaces, take_word
 from dbat.util.ctype import is_alpha
 from dbat.util.formatting import str_format
 from dbat.util.stringutils import CAP, count_color_chars, parse_int, until_nul
-lazy from dbat.dg.dg_olc import format_script
+lazy from dbat.dg.olc import format_script
 
 __all__ = ["improved_editor_execute", "send_editor_help"]
 

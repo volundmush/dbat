@@ -27,8 +27,8 @@ lazy from dbat.consts import (
 )
 lazy from dbat.db.objsave import Crash_delete_crashfile
 lazy from dbat.db.players.pfile import save_char
-lazy from dbat.dg.dg_handler import extract_script
-lazy from dbat.dg.dg_lookup import char_unregister
+lazy from dbat.dg.registry import unregister_character
+lazy from dbat.dg.scripts import extract_script
 lazy from dbat.entities import Character
 lazy from dbat.entities.character_utils import mob_proto_of
 lazy from dbat.entities.characters import desc_is_playing
@@ -231,7 +231,7 @@ class Lifecycle:
             self.mob_specials.memory.clear()  # clearMemory()
             if self.script is not None:
                 extract_script(g, self)
-            self.memory = None  # extract_script_mem()
+            self.memory = []  # extract_script_mem()
         else:
             save_char(g, self)
             Crash_delete_crashfile(self)
@@ -241,7 +241,7 @@ class Lifecycle:
         if self.is_npc() or self.desc is None:
             self.free()
         else:
-            char_unregister(g, self)
+            unregister_character(g, self)
 
     def free(self: Character) -> None:
         """(characters.cpp) What is left of an extracted character, released."""
@@ -253,7 +253,7 @@ class Lifecycle:
             extract_script(g, self)
         if self.desc is not None:
             self.desc.character = None
-        char_unregister(g, self)  # if it is the one registered under its id
+        unregister_character(g, self)  # if it is the one registered under its id
         g.combat_list.remove(self.id, self)
         self.unlink_from_affect_list()
 

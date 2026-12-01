@@ -5,7 +5,7 @@ player's descriptor) raise until the systems that make them are ported (P5, P6).
 from __future__ import annotations
 
 from dbat.consts import MobFlag, PlayerFlag
-from dbat.dg.dg_handler import free_extracted_triggers
+from dbat.dg.scripts import free_extracted
 from dbat.entities.flags import has_flag, set_flag
 from dbat.structs import GameWorld
 from dbat.util.log import mud_log
@@ -25,7 +25,7 @@ def free_extracted_objects(g: GameWorld, vnum: obj_vnum | None) -> None:
 
 
 def finish_extractions(g: GameWorld) -> None:
-    free_extracted_triggers(g)
+    free_extracted(g)
     _finish_character_extractions(g)
     free_extracted_objects(g, None)
 

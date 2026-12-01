@@ -22,7 +22,7 @@ from __future__ import annotations
 from dbat.consts import NUM_OF_DIRS, SL_WLD, STRING_TERMINATOR, WLD_PREFIX, ExitFlag
 from dbat.db.world.boot import read_records
 from dbat.db.world.load_rules import extra_description_ends_a_line, gravity_by_flags, gravity_by_vnum
-from dbat.dg.dg_db_scripts import dg_attach_proto_trigger
+from dbat.dg.triggers import read_trigger_line
 from dbat.entities import Room, Zone
 from dbat.io.reader import ascii_flags, c_atol, fields, scan_ints, text_reader
 from dbat.io.writer import text_writer
@@ -144,7 +144,7 @@ def _read_room(g: GameWorld, reader: text_reader, vnum: room_vnum) -> None:
                 room.ex_description.insert(0, descr)  # push_front: newest first
             case "S":  # the end of the room, and then its triggers
                 while reader.peek_letter() == "T":
-                    dg_attach_proto_trigger(g, reader.line() or "", room)
+                    read_trigger_line(g, reader.line() or "", room)
                 return
             case _:
                 raise reader.fail(

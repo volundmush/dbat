@@ -137,7 +137,7 @@ from dbat.consts import (
 from dbat.db.boards import board_vnum_of, remove_board_msg
 from dbat.db.etc.auction import auc_save
 from dbat.db.players.index import player_name_or
-from dbat.dg.dg_triggers import (
+from dbat.dg.events import (
     bribe_mtrigger,
     consume_otrigger,
     drop_otrigger,

@@ -1,4 +1,4 @@
-"""dbat.dg.expr and dbat.dg.program against dg.jsonl: each script's lines, errors and tree, serialised as
+"""dbat.dg.expressions and dbat.dg.program against dg.jsonl: each script's lines, errors and tree, serialised as
 golden.cpp serialises them."""
 
 from __future__ import annotations
@@ -7,25 +7,25 @@ from typing import Any
 
 import pytest
 
-from dbat.dg.expr import expression, kind, text_template, var_ref
+from dbat.dg.expressions import Expression, ExpressionKind, Template, VariableRef
 from dbat.dg.program import (
+    BreakNode,
+    CommandNode,
+    IfNode,
+    SwitchNode,
+    WhileNode,
     block,
-    break_node,
-    command_node,
-    if_node,
     keyword_name,
     lex,
-    switch_node,
-    while_node,
 )
 from golden import Case, cases, fixture, text
 
 
-def tpl(t: text_template) -> list[Any]:
+def tpl(t: Template) -> list[Any]:
     return [fixture(p) if isinstance(p, str) else var(p) for p in t.pieces]
 
 
-def var(r: var_ref) -> dict[str, Any]:
+def var(r: VariableRef) -> dict[str, Any]:
     return {
         "v": fixture(r.name),
         "f": fixture(r.field),
@@ -34,10 +34,10 @@ def var(r: var_ref) -> dict[str, Any]:
     }
 
 
-def expr(e: expression) -> dict[str, Any]:
-    if e.what is kind.text:
+def expr(e: Expression) -> dict[str, Any]:
+    if e.what is ExpressionKind.text:
         return {"k": "text", "t": tpl(e.text)}
-    if e.what is kind.group:
+    if e.what is ExpressionKind.group:
         return {"k": "group", "o": [expr(x) for x in e.operands]}
     return {"k": "op", "op": e.op, "o": [expr(x) for x in e.operands]}
 
@@ -46,22 +46,22 @@ def blk(b: block) -> list[Any]:
     out: list[Any] = []
     for n in b:
         match n:
-            case command_node():
+            case CommandNode():
                 out.append({"n": "cmd", "l": n.line, "t": tpl(n.command)})
-            case if_node():
+            case IfNode():
                 branches = [
                     {"l": x.line, "tests": x.tests, "c": expr(x.condition), "b": blk(x.body)} for x in n.branches
                 ]
                 out.append({"n": "if", "br": branches, "end": n.end})
-            case while_node():
+            case WhileNode():
                 out.append({"n": "while", "l": n.line, "c": expr(n.condition), "b": blk(n.body), "done": n.done})
-            case switch_node():
+            case SwitchNode():
                 labels = [[x.line, x.is_default, fixture(x.value), x.at] for x in n.labels]
                 body = blk(n.body)
                 out.append(
                     {"n": "switch", "l": n.line, "c": expr(n.subject), "b": body, "labels": labels, "done": n.done}
                 )
-            case break_node():
+            case BreakNode():
                 out.append({"n": "break", "l": n.line})
     return out
 

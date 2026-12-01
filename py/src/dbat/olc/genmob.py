@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dbat.consts import NO_ARG, SL_GLD, SL_MOB, SL_SHP, SL_ZON
 from dbat.db.world.mobiles import check_mobile_strings
-from dbat.dg.dg_handler import extract_script
+from dbat.dg.scripts import extract_script
 from dbat.entities import Character, MobPrototype, MobTemplate
 from dbat.entities.character_utils import mob_proto_of
 from dbat.entities.characters import char_assign

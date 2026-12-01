@@ -23,7 +23,7 @@ from dbat.consts import (
     dirs,
     item_types,
 )
-from dbat.dg.dg_wizcmd import trig_type_names
+from dbat.dg.wizard import type_names
 from dbat.entities import Character, Zone, room_utils
 from dbat.entities.character_utils import find_zone, mob_proto_of
 from dbat.entities.objects import obj_proto_of
@@ -246,11 +246,11 @@ def _list_triggers(g: GameWorld, ch: Character, range_: _listing) -> None:
         counter += 1
         ch.send("{:>4d}) [@g{:>5d}@n] @[1]{:<45.45} ", counter, index.vnum, trig.name)
         if trig.attach_type == OBJ_TRIGGER:
-            ch.send("obj @y{}@n\r\n", trig_type_names(trig.attach_type, trig.trigger_type))
+            ch.send("obj @y{}@n\r\n", type_names(trig.attach_type, trig.trigger_type))
         elif trig.attach_type == WLD_TRIGGER:
-            ch.send("wld @y{}@n\r\n", trig_type_names(trig.attach_type, trig.trigger_type))
+            ch.send("wld @y{}@n\r\n", type_names(trig.attach_type, trig.trigger_type))
         else:
-            ch.send("mob @y{}@n\r\n", trig_type_names(trig.attach_type, trig.trigger_type))
+            ch.send("mob @y{}@n\r\n", type_names(trig.attach_type, trig.trigger_type))
     # quirk: listing a zone, the range is -1 to -1
     if counter == 0:
         ch.send("No triggers found from {:d} to {:d}.\r\n", range_.asked_min, range_.asked_max)

@@ -53,7 +53,7 @@ from dbat.db.world.load_rules import (
     portal_timer,
     suntzu_weapon_types,
 )
-from dbat.dg.dg_db_scripts import dg_attach_proto_trigger
+from dbat.dg.triggers import read_trigger_line
 from dbat.entities import ObjectTemplate, Zone
 from dbat.entities.affect import affect_checked_specific
 from dbat.entities.objects import clear_object
@@ -210,7 +210,7 @@ def _read_object(g: GameWorld, reader: text_reader, vnum: obj_vnum) -> None:
                 spell.spellname, spell.pages = s
                 slot += 1
             case "T":
-                dg_attach_proto_trigger(g, line, obj)
+                read_trigger_line(g, line, obj)
             case "Z":
                 z = [0]
                 _read_after(reader, vnum, "Z", z, 1, "its size")

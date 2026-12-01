@@ -34,7 +34,7 @@ from dbat.consts import (
     PlayerFlag,
     act_to,
 )
-from dbat.dg.dg_triggers import give_otrigger, receive_mtrigger
+from dbat.dg.events import give_otrigger, receive_mtrigger
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.objects import obj_get_vnum

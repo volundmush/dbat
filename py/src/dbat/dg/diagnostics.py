@@ -16,12 +16,12 @@ from dbat.util.formatting import Formattable, str_format
 from dbat.util.log import mud_log
 
 if TYPE_CHECKING:
-    from dbat.dg.program import line
+    from dbat.dg.program import Line
     from dbat.entities import Character, Object, Room
     from dbat.structs import GameWorld, Trigger
     from dbat.vnum import room_vnum
 
-__all__ = ["dg_context", "dg_ctx_begin", "dg_ctx_set_line", "obj_room", "report_compile_errors", "script_log"]
+__all__ = ["at_line", "begin", "context_text", "obj_room", "report_compile_errors", "script_log"]
 
 
 def obj_room(obj: Object) -> room_vnum | None:
@@ -58,11 +58,11 @@ def _find_actor(g: GameWorld, trig: Trigger) -> None:
     ctx.actor_uid = uid
 
 
-def dg_ctx_begin(g: GameWorld, go: Character | Object | Room, trig: Trigger) -> None:
+def begin(g: GameWorld, go: Character | Object | Room, trig: Trigger) -> None:
     """Starts g.dg_ctx describing trig's run on go."""
     from dbat.consts import ROOM_ID_BASE, WLD_TRIGGER
-    from dbat.dg.dg_db_scripts import owner_type
-    from dbat.dg.dg_scripts import trig_get_vnum
+    from dbat.dg.language import trig_get_vnum
+    from dbat.dg.triggers import owner_type
     from dbat.entities import Character, Object
     from dbat.entities.room_utils import room_of
     from dbat.structs import dg_run_ctx
@@ -100,7 +100,7 @@ def dg_ctx_begin(g: GameWorld, go: Character | Object | Room, trig: Trigger) -> 
         ctx.room_vnum = room.value
 
 
-def dg_ctx_set_line(g: GameWorld, ln: line) -> None:
+def at_line(g: GameWorld, ln: Line) -> None:
     """The line the run is at, for the context."""
     g.dg_ctx.line_number = ln.number
     g.dg_ctx.line = ln.body()
@@ -109,7 +109,7 @@ def dg_ctx_set_line(g: GameWorld, ln: line) -> None:
 _OWNER_TYPES = ("mob", "obj", "room")
 
 
-def dg_context(g: GameWorld) -> str:
+def context_text(g: GameWorld) -> str:
     """ " [trig ... ]" describing the running trigger, or "" when none is."""
     ctx = g.dg_ctx
     if not ctx.active:
@@ -137,7 +137,7 @@ def script_log(g: GameWorld, text: str, *args: Formattable) -> None:
 
     if args:
         text = str_format(text, *args)
-    ctx = dg_context(g)
+    ctx = context_text(g)
     mud_log("SCRIPT ERR: {}{}", text, ctx)
     for _, i in g.descriptors.visit():
         ch = i.character
@@ -154,10 +154,10 @@ def script_log(g: GameWorld, text: str, *args: Formattable) -> None:
 def report_compile_errors(g: GameWorld, trig: Trigger, d: descriptor_data | None = None) -> None:
     """Logs why trig's script doesn't compile, a line per error, and tells d too if there is one (trigedit's
     builder)."""
-    from dbat.dg.program import program
+    from dbat.dg.program import Program
 
     prog = trig.program
-    assert isinstance(prog, program)
+    assert isinstance(prog, Program)
     vnum = trig.index.vnum.value if trig.index is not None else -1
     for e in prog.errors:
         ln = prog.lines[e.line]

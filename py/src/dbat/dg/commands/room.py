@@ -6,17 +6,17 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from dbat.consts import ITEM_CONTAINER, NUM_OF_DIRS, UID_CHAR, RoomFlag, act_to
-from dbat.dg.dg_find import (
+from dbat.dg.diagnostics import script_log
+from dbat.dg.uids import (
     can_wear_on_pos,
-    find_eq_pos_script,
-    get_char,
+    find_character_anywhere,
+    find_object_anywhere,
+    find_room,
     get_char_by_room,
     get_char_in_room,
-    get_obj,
     get_obj_in_room,
-    get_room,
+    wear_position,
 )
-from dbat.dg.errors import script_log
 from dbat.entities import Room
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import room_people
@@ -116,7 +116,7 @@ def do_wecho(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> 
 
 
 def do_wsend(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> None:
-    from dbat.dg.dg_comm import sub_write
+    from dbat.dg.messages import write_with_names
 
     name, msg = take_word(argument)
     if not name:
@@ -129,15 +129,15 @@ def do_wsend(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> 
     ch = get_char_by_room(g, room, name)
     if ch is not None:
         if subcmd == SCMD_WSEND:
-            sub_write(g, msg, ch, act_to.actor)
+            write_with_names(g, msg, ch, act_to.actor)
         elif subcmd == SCMD_WECHOAROUND:
-            sub_write(g, msg, ch, act_to.room)
+            write_with_names(g, msg, ch, act_to.room)
     else:
         _wld_log(g, room, "no target found for wsend")
 
 
 def do_wzoneecho(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> None:
-    from dbat.dg.dg_comm import send_to_zone
+    from dbat.dg.messages import send_to_zone
     from dbat.olc.genzon import find_zone_by_thing
 
     room_num, msg = take_word(argument)
@@ -167,7 +167,7 @@ def do_wrecho(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) ->
 
 def do_wdoor(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.consts import dg_door_fields
-    from dbat.dg.dg_misc import dg_door_apply
+    from dbat.dg.effects import change_door
 
     target, value = take_arg(argument)
     direction, value = take_arg(value)
@@ -176,7 +176,7 @@ def do_wdoor(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> 
     if not target or not direction or not field:
         _wld_log(g, room, "wdoor called with too few args")
         return
-    rm = get_room(g, target)
+    rm = find_room(g, target)
     if rm is None:
         _wld_log(g, room, "wdoor: invalid target")
         return
@@ -189,12 +189,12 @@ def do_wdoor(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> 
     if fd == -1:
         _wld_log(g, room, "wdoor: invalid field")
         return
-    if not dg_door_apply(g, rm, dir_, fd, value):
+    if not change_door(g, rm, dir_, fd, value):
         _wld_log(g, room, "wdoor: invalid door target")
 
 
 def do_wteleport(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> None:
-    from dbat.dg.dg_triggers import dg_gods, enter_wtrigger, valid_dg_target
+    from dbat.dg.events import Gods, enter_wtrigger, is_valid_target
     from dbat.entities.relocate import char_to_room
 
     arg1, rest = take_arg(argument)
@@ -212,7 +212,7 @@ def do_wteleport(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int)
             _wld_log(g, room, "wteleport all target is itself")
             return
         for tch in room_people(g, room):
-            if not valid_dg_target(g, tch, dg_gods.allow):
+            if not is_valid_target(g, tch, Gods.allow):
                 continue
             tch.leave()
             char_to_room(g, tch, target)
@@ -222,7 +222,7 @@ def do_wteleport(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int)
     else:
         ch = get_char_by_room(g, room, arg1)
         if ch is not None:
-            if valid_dg_target(g, ch, dg_gods.allow):
+            if is_valid_target(g, ch, Gods.allow):
                 ch.leave()
                 char_to_room(g, ch, target)
                 to = room_of(g, ch.in_room)
@@ -234,7 +234,7 @@ def do_wteleport(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int)
 
 def do_wforce(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.commands.command_interpreter import command_interpreter
-    from dbat.dg.dg_triggers import dg_gods, valid_dg_target
+    from dbat.dg.events import Gods, is_valid_target
 
     arg1, line = take_arg(argument)  # the command, as it is, spaces and all
     if not arg1 or not line:
@@ -242,12 +242,12 @@ def do_wforce(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) ->
         return
     if str_eq_nocase(arg1, "all"):
         for tch in room_people(g, room):
-            if valid_dg_target(g, tch, dg_gods.refuse):
+            if is_valid_target(g, tch, Gods.refuse):
                 command_interpreter(g, tch, line)
     else:
         ch = get_char_by_room(g, room, arg1)
         if ch is not None:
-            if valid_dg_target(g, ch, dg_gods.refuse):
+            if is_valid_target(g, ch, Gods.refuse):
                 command_interpreter(g, ch, line)
         else:
             _wld_log(g, room, "wforce: no target found")
@@ -266,9 +266,9 @@ def do_wpurge(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) ->
         return
 
     uid = arg[0] == chr(UID_CHAR)
-    ch = get_char(g, arg) if uid else get_char_in_room(g, room, arg)
+    ch = find_character_anywhere(g, arg) if uid else get_char_in_room(g, room, arg)
     if ch is None:
-        obj = get_obj(g, arg) if uid else get_obj_in_room(g, room, arg)
+        obj = find_object_anywhere(g, arg) if uid else get_obj_in_room(g, room, arg)
         if obj is not None:
             obj.extract()
         else:
@@ -282,8 +282,8 @@ def do_wpurge(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) ->
 
 def do_wload(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> None:
     """Loads a mobile or object into the room."""
-    from dbat.dg.dg_triggers import load_mtrigger, load_otrigger
-    from dbat.dg.dg_variables import add_var
+    from dbat.dg.events import load_mtrigger, load_otrigger
+    from dbat.dg.variables import add_var
     from dbat.entities.characters import read_mobile
     from dbat.entities.objects import read_object
     from dbat.entities.relocate import char_to_room, obj_to_room
@@ -331,7 +331,7 @@ def do_wload(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> 
         tch = get_char_in_room(g, room, who)
         if tch is not None:
             if where:
-                pos = find_eq_pos_script(where)
+                pos = wear_position(where)
                 if pos >= 0 and tch.worn[pos] is None and can_wear_on_pos(object_, pos):
                     tch.equipment.equip(object_, pos)
                     load_otrigger(g, object_)
@@ -353,7 +353,7 @@ def do_wload(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> 
 
 
 def do_wdamage(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> None:
-    from dbat.dg.dg_misc import script_damage
+    from dbat.dg.effects import damage
 
     name, rest = take_arg(argument)
     amount, rest = take_arg(rest)
@@ -366,7 +366,7 @@ def do_wdamage(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -
     if ch is None:
         _wld_log(g, room, "wdamage: target not found")
         return
-    script_damage(g, ch, dam)
+    damage(g, ch, dam)
 
 
 def do_wat(g: GameWorld, room: Room, argument: str, cmd: int, subcmd: int) -> None:

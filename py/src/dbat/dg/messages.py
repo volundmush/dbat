@@ -9,7 +9,7 @@ from dbat.consts import act_to
 from dbat.entities import Character, Object, Zone
 from dbat.structs import GameWorld
 
-__all__ = ["send_to_zone", "sub_write"]
+__all__ = ["send_to_zone", "write_with_names"]
 
 
 @dataclass(slots=True)
@@ -67,12 +67,12 @@ def _sub_write_to_char(g: GameWorld, ch: Character, pieces: list[_sub_piece]) ->
     ch.send("{}", text)
 
 
-def sub_write(g: GameWorld, arg: str, ch: Character, targets: act_to) -> None:
+def write_with_names(g: GameWorld, arg: str, ch: Character, targets: act_to) -> None:
     """Sends arg to ch (act_to.actor) and to the others in ch's room (act_to.room), each seeing the characters and
     objects it names as they see them: ~name is the character's name (you), |name its possessive (your), ^name
     his/her/its, &name he/she/it, *name him/her/it, and _name an object's short description. They are found in ch's
     room whether or not ch can see them. A backslash gives the character after it as it is."""
-    from dbat.dg.dg_find import get_char_in_room, get_obj_in_room
+    from dbat.dg.uids import get_char_in_room, get_obj_in_room
     from dbat.entities.iterate import room_people
     from dbat.entities.room_utils import room_of
     from dbat.net.messages import sendok

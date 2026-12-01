@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dbat.consts import ITEM_CONTAINER, VAL_CONTAINER_CAPACITY
-from dbat.dg.dg_lookup import char_register
+from dbat.dg.registry import register_character
 from dbat.entities import Character, Object
 from dbat.entities.game_world import game_world_create
 from dbat.entities.objects import create_obj
@@ -23,7 +23,7 @@ def _char(g: GameWorld, id_: int) -> Character:
     ch = Character(g)
     ch.id = id_
     ch.player_specials = player_special_data()
-    char_register(g, ch)
+    register_character(g, ch)
     return ch
 
 

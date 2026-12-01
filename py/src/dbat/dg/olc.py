@@ -29,11 +29,11 @@ from dbat.consts import (
     WldTrig,
 )
 from dbat.db.world.triggers import save_triggers
-from dbat.dg.dg_db_scripts import trig_data_copy
-from dbat.dg.dg_scripts import find_trigger
-from dbat.dg.dg_wizcmd import trig_type_names
-from dbat.dg.errors import report_compile_errors
+from dbat.dg.diagnostics import report_compile_errors
+from dbat.dg.language import find_trigger
 from dbat.dg.program import lex
+from dbat.dg.triggers import trig_data_copy
+from dbat.dg.wizard import type_names
 from dbat.entities import Zone
 from dbat.name_table import name_table
 from dbat.net.output import write_to_output
@@ -49,7 +49,7 @@ from dbat.util.log import mudlog
 from dbat.util.stringutils import compare_nocase_n, parse_int, search_replace
 from dbat.vnum import raw_or_none
 
-__all__ = ["format_script", "start_trigger_editor", "trigger_editor"]
+__all__ = ["TriggerEditor", "format_script", "start_trigger_editor"]
 
 
 def _limit(n: int, lo: int, hi: int) -> int:
@@ -74,7 +74,7 @@ def _types_for(attach_type: int) -> name_table:
     return MobTrig.labels()
 
 
-class trigger_editor(olc_session):
+class TriggerEditor(olc_session):
     """The trigger editor: a copy of one trigger, with its script as text, compiled and put into the world on saving"""
 
     def __init__(self) -> None:
@@ -116,7 +116,7 @@ class trigger_editor(olc_session):
         clear_screen(g, d)
         write_to_output(g, d, str_format(
             "Trigger Editor [@c{:d}@n]\r\n\r\n@g1@n) Name         : @y{}\r\n@g2@n) Intended for : @y{}\r\n@g3@n) Trigger types: @y{}\r\n@g4@n) Numeric Arg  : @y{:d}\r\n@g5@n) Arguments    : @y{}\r\n@g6@n) Commands:\r\n@c{}\r\n@gW@n) Copy Trigger\r\n@gZ@n) Wiznet\r\n@gQ@n) Quit\r\nEnter Choice :",
-            self.vnum, trig.name, attach, trig_type_names(trig.attach_type, trig.trigger_type), trig.narg, trig.arglist, self.script))  # fmt: skip
+            self.vnum, trig.name, attach, type_names(trig.attach_type, trig.trigger_type), trig.narg, trig.arglist, self.script))  # fmt: skip
         self.asking = _MAIN_MENU
 
     def types_menu(self, g: GameWorld, d: descriptor_data) -> None:
@@ -131,7 +131,7 @@ class trigger_editor(olc_session):
             d,
             str_format(
                 "\r\nCurrent types : @c{}@n\r\nEnter type (0 to quit) : ",
-                trig_type_names(self.trig.attach_type, self.trig.trigger_type),
+                type_names(self.trig.attach_type, self.trig.trigger_type),
             ),
         )
         self.asking = _TYPES
@@ -276,7 +276,7 @@ def _begins(line: str, word: str) -> bool:
     return len(line) >= len(word) and compare_nocase_n(line, word, len(word)) == 0
 
 
-def start_trigger_editor(g: GameWorld, d: descriptor_data, editor: trigger_editor, number: trig_vnum) -> None:
+def start_trigger_editor(g: GameWorld, d: descriptor_data, editor: TriggerEditor, number: trig_vnum) -> None:
     """The end of do_oasis_trigedit(): the trigger (or a new one) copied into the editor, and its menu."""
     ch = nn(d.character)
     editor.vnum = number

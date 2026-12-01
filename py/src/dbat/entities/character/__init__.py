@@ -162,7 +162,7 @@ class Character(
     desc: descriptor_data | None = None
     loguser: str = ""
     script: script_data | None = None
-    memory: script_memory | None = None
+    memory: list[script_memory] = field(default_factory=lambda: [])  # oldest first
     follower_ids: id_list = field(default_factory=lambda: id_list())
     master_uid: int = 0
     master_id: int = 0

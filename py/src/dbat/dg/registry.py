@@ -8,17 +8,17 @@ from dbat.structs import GameWorld
 from dbat.util.log import mud_log
 
 __all__ = [
-    "char_register",
-    "char_unregister",
-    "dg_log_uid_stats",
-    "dg_new_mob_uid",
-    "dg_new_obj_uid",
-    "obj_register",
-    "obj_unregister",
+    "log_id_stats",
+    "new_mob_id",
+    "new_object_id",
+    "register_character",
+    "register_object",
+    "unregister_character",
+    "unregister_object",
 ]
 
 
-def char_register(g: GameWorld, ch: Character) -> None:
+def register_character(g: GameWorld, ch: Character) -> None:
     """Never keep two entities under one id: the newcomer replaces the other, which can no longer be found."""
     id_ = ch.id
     if g.characters.add(id_, ch):
@@ -32,11 +32,11 @@ def char_register(g: GameWorld, ch: Character) -> None:
     g.characters.add(id_, ch)
 
 
-def char_unregister(g: GameWorld, ch: Character) -> None:
+def unregister_character(g: GameWorld, ch: Character) -> None:
     g.characters.remove(ch.id, ch)
 
 
-def obj_register(g: GameWorld, obj: Object) -> None:
+def register_object(g: GameWorld, obj: Object) -> None:
     """Never keep two entities under one id: the newcomer replaces the other, which can no longer be found."""
     id_ = obj.id
     if g.objects.add(id_, obj):
@@ -50,7 +50,7 @@ def obj_register(g: GameWorld, obj: Object) -> None:
     g.objects.add(id_, obj)
 
 
-def obj_unregister(g: GameWorld, obj: Object) -> None:
+def unregister_object(g: GameWorld, obj: Object) -> None:
     g.objects.remove(obj.id, obj)
 
 
@@ -76,23 +76,23 @@ def _next_uid(g: GameWorld, counter: str, base: int, max_: int, what: str) -> in
     return base
 
 
-def dg_new_mob_uid(g: GameWorld) -> int:
+def new_mob_id(g: GameWorld) -> int:
     return _next_uid(g, "max_mob_id", MOB_ID_BASE, MOB_ID_MAX, "mob")
 
 
-def dg_new_obj_uid(g: GameWorld) -> int:
+def new_object_id(g: GameWorld) -> int:
     return _next_uid(g, "max_obj_id", OBJ_ID_BASE, OBJ_ID_MAX, "object")
 
 
-def str_str(cs: str, ct: str) -> bool:
+def contains_nocase(cs: str, ct: str) -> bool:
     """Whether ct is in cs, ignoring case. quirk: after a partial match the search goes on from where it failed, not
     from the next character."""
-    from dbat.dg.dg_triggers import find_nocase
+    from dbat.dg.events import find_nocase
 
     return find_nocase(cs, ct) != -1
 
 
-def dg_log_uid_stats(g: GameWorld) -> None:
+def log_id_stats(g: GameWorld) -> None:
     mud_log("DG UIDs: next mob {:d} ({:.4f}% used), next obj {:d} ({:.4f}% used), lookup entries {:d}", g.max_mob_id,
             100.0 * (g.max_mob_id - MOB_ID_BASE) / (float(MOB_ID_MAX) - MOB_ID_BASE), g.max_obj_id,
             100.0 * (g.max_obj_id - OBJ_ID_BASE) / (float(OBJ_ID_MAX) - OBJ_ID_BASE),

@@ -106,8 +106,8 @@ from dbat.consts import (
 )
 from dbat.db.boards import create_new_board, locate_board, save_board
 from dbat.db.world.objects import save_objects
-from dbat.dg.dg_db_scripts import assign_triggers
-from dbat.dg.dg_handler import copy_proto_script, extract_script
+from dbat.dg.scripts import copy_proto_script, extract_script
+from dbat.dg.triggers import assign_triggers
 from dbat.entities import Object, ObjectPrototype, Zone
 from dbat.entities.affect import affect_checked_specific
 from dbat.entities.flags import set_flag, toggle_flag

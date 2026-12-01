@@ -72,9 +72,9 @@ from dbat.db.players.aliases import delete_aliases, read_aliases
 from dbat.db.players.index import get_ptable_by_name, remove_player
 from dbat.db.players.pfile import load_char, save_char
 from dbat.db.players.script_vars import read_saved_vars
-from dbat.dg.dg_handler import delete_variables
-from dbat.dg.dg_lookup import char_register
-from dbat.dg.dg_triggers import greet_memory_mtrigger, greet_mtrigger
+from dbat.dg.events import greet_memory_mtrigger, greet_mtrigger
+from dbat.dg.registry import register_character
+from dbat.dg.scripts import delete_saved
 from dbat.entities import Character
 from dbat.entities.character_utils import (
     send_to_imm,
@@ -149,7 +149,7 @@ def place_player(g: GameWorld, d: descriptor_data) -> int:
     load_room = start_room(g, ch)
     # registered first, as rooms and inventories list their members by id
     ch.id = ch.idnum
-    char_register(g, ch)
+    register_character(g, ch)
     char_to_room(g, ch, load_room)
     load_result = Crash_load(g, ch)
     assert ch.player_specials is not None
@@ -1053,7 +1053,7 @@ def _state_delcnf2(g: GameWorld, d: descriptor_data, arg: str) -> None:
                 g.player_table[player_i].flags = g.player_table[player_i].flags.with_flag(PindexFlag.SELFDELETE, True)
                 remove_player(g, player_i)
         delete_aliases(ch.display_name())
-        delete_variables(ch.display_name())
+        delete_saved(ch.display_name())
         delete_inv_backup(ch)
         write_to_output(g, d, str_format("Character '{}' deleted!\r\n", ch.display_name()))
         _refund_deleted_character(g, d)

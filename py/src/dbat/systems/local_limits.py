@@ -57,7 +57,7 @@ from dbat.consts import (
 from dbat.db.players.aliases import write_aliases
 from dbat.db.players.pfile import save_char
 from dbat.db.text.textfiles import reboot_wizlists
-from dbat.dg.dg_triggers import timer_otrigger
+from dbat.dg.events import timer_otrigger
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now

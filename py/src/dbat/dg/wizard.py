@@ -16,46 +16,41 @@ from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import is_abbrev, parse_int
 from dbat.vnum import raw_or_none, trig_vnum
-lazy from dbat.dg.dg_event import event_time
-lazy from dbat.dg.dg_find import find_char, find_obj, find_room, get_char, get_obj
-lazy from dbat.dg.dg_scripts import find_trigger, trig_get_vnum
-lazy from dbat.dg.errors import obj_room
+lazy from dbat.dg.diagnostics import obj_room
+lazy from dbat.dg.interpreter import RunState
+lazy from dbat.dg.language import find_trigger, trig_get_vnum
 lazy from dbat.dg.program import keyword_name
-lazy from dbat.dg.run import run_state
+lazy from dbat.dg.scheduler import event_time
+lazy from dbat.dg.uids import (
+    character_by_uid,
+    find_character_anywhere,
+    find_object_anywhere,
+    object_by_uid,
+    room_by_uid,
+)
 lazy from dbat.entities.objects import obj_get_vnum
 
 __all__ = [
     "add_trigger",
     "do_attach",
     "do_detach",
-    "do_sstat_character",
-    "do_sstat_object",
-    "do_sstat_room",
     "do_tcheck",
     "do_tstat",
     "do_vdelete",
-    "find_uid_name",
+    "name_of_uid",
     "remove_trigger",
-    "trig_type_names",
+    "stat_character_scripts",
+    "stat_object_scripts",
+    "stat_room_scripts",
+    "type_names",
 ]
 
 
 def add_trigger(g: GameWorld, sc: script_data, t: Trigger, loc: int) -> None:
     """Adds t to sc's triggers at place loc: 0 is first, and a negative place (or one past the end) is last. Gives t
     an id if it has none, and registers it."""
-    i = sc.trig_list
-    n = loc
-    while i is not None and i.next is not None and n != 0:
-        n -= 1
-        i = i.next
-    if not loc:
-        t.next = sc.trig_list
-        sc.trig_list = t
-    elif i is None:
-        sc.trig_list = t
-    else:
-        t.next = i.next
-        i.next = t
+    count = len(sc.triggers)
+    sc.triggers.insert(0 if not loc else count if loc < 0 else min(loc, count - 1) + 1, t)
     sc.types |= t.trigger_type
     if not t.id:
         g.max_trig_id += 1
@@ -67,9 +62,9 @@ def _attach_new(g: GameWorld, ch: Character, go: Character | Object | Room, tn: 
                 loc: int) -> Trigger | None:  # fmt: skip
     """Attaches a new instance of trigger tn to go's script, at place loc as add_trigger() takes it; None, having told
     ch, if there's no such trigger."""
-    from dbat.dg.dg_db_scripts import read_trigger
-    from dbat.dg.dg_handler import dg_ensure_script
-    from dbat.dg.dg_scripts import find_trigger
+    from dbat.dg.language import find_trigger
+    from dbat.dg.scripts import dg_ensure_script
+    from dbat.dg.triggers import read_trigger
 
     trig = read_trigger(g, find_trigger(g, tn))
     if trig is None:
@@ -84,7 +79,7 @@ def _detach_from(g: GameWorld, ch: Character, go: Character | Object | Room, tri
                  what: str) -> None:  # fmt: skip
     """Removes the trigger named (as remove_trigger() takes it), or "all" of them, from go's script, telling ch; what
     is go as "All triggers removed from ..." names it. No trigger named finds none."""
-    from dbat.dg.dg_handler import extract_script
+    from dbat.dg.scripts import extract_script
     from dbat.util.stringutils import str_eq_nocase
 
     sc = go.script
@@ -94,7 +89,7 @@ def _detach_from(g: GameWorld, ch: Character, go: Character | Object | Room, tri
     elif trigger is not None and remove_trigger(g, sc, trigger):
         ch.send("Trigger removed.\r\n")
         assert sc is not None
-        if sc.trig_list is None:
+        if not sc.triggers:
             extract_script(g, go)
     else:
         ch.send("That trigger was not found.\r\n")
@@ -210,7 +205,7 @@ def do_attach(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 def remove_trigger(g: GameWorld, sc: script_data | None, name: str) -> bool:
     """Removes the trigger name names from sc: "N.name" is the Nth trigger by that name, and a plain name the
     first; a number is the trigger in that place or with that vnum, whichever comes first. False if there's none."""
-    from dbat.dg.dg_handler import extract_trigger
+    from dbat.dg.scripts import extract_trigger
     from dbat.systems.search import isname
     from dbat.util.ctype import is_digit
     from dbat.util.stringutils import parse_int
@@ -229,35 +224,31 @@ def remove_trigger(g: GameWorld, sc: script_data | None, name: str) -> bool:
     else:
         num = parse_int(word)
 
-    j: Trigger | None = None
-    i = sc.trig_list
+    found: Trigger | None = None
     n = 0
-    while i is not None:
+    for i in sc.triggers:
         if by_name:
             if isname(word, i.name):
                 n += 1
                 if n >= num:
+                    found = i
                     break
         else:
             n += 1
             assert i.index is not None
             if n >= num or i.index.vnum == trig_vnum(num):
+                found = i
                 break
-        j = i
-        i = i.next
-    if i is None:
+    if found is None:
         return False
-    if j is not None:
-        j.next = i.next
-    else:
-        sc.trig_list = i.next
-    extract_trigger(g, i)
+    at = sc.triggers.index(found)
+    found.removed_next = sc.triggers[at + 1] if at + 1 < len(sc.triggers) else None
+    del sc.triggers[at]
+    extract_trigger(g, found)
     # update the script type bitvector
     sc.types = 0
-    t = sc.trig_list
-    while t is not None:
+    for t in sc.triggers:
         sc.types |= t.trigger_type
-        t = t.next
     return True
 
 
@@ -361,7 +352,7 @@ def do_detach(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
             _detach_from(g, ch, obj, trigger, obj.short_description or obj.name)
 
 
-def trig_type_names(attach_type: int, word: int) -> str:
+def type_names(attach_type: int, word: int) -> str:
     """(consts/triggers.cpp) The names of the trigger types set in word, by what the trigger attaches to."""
     if attach_type == OBJ_TRIGGER:
         return ObjTrig.from_words([word]).mask_label_list() or "None "
@@ -370,12 +361,12 @@ def trig_type_names(attach_type: int, word: int) -> str:
     return MobTrig.from_words([word]).mask_label_list() or "None "
 
 
-def find_uid_name(g: GameWorld, uid: str) -> str:
+def name_of_uid(g: GameWorld, uid: str) -> str:
     """find the name of what the uid points to"""
-    ch = get_char(g, uid)
+    ch = find_character_anywhere(g, uid)
     if ch is not None:
         return str_format("{}", ch.name)
-    obj = get_obj(g, uid)
+    obj = find_object_anywhere(g, uid)
     if obj is not None:
         return str_format("{}", obj.name)
     return str_format("uid = {}, (not found)", uid[1:])
@@ -388,11 +379,10 @@ def _script_stat(g: GameWorld, ch: Character, sc: script_data) -> None:
 
     for tv in sc.global_vars:
         namebuf = str_format("{}:{:d}", tv.name, tv.context)
-        shown = find_uid_name(g, tv.value) if tv.value[:1] == chr(UID_CHAR) else tv.value
+        shown = name_of_uid(g, tv.value) if tv.value[:1] == chr(UID_CHAR) else tv.value
         ch.send("    {:>15}:  {}\r\n", namebuf if tv.context else tv.name, shown)
 
-    t = sc.trig_list
-    while t is not None:
+    for t in sc.triggers:
         ch.send(
             "\r\n  Trigger: @y{}@n, VNum: [@y{:>5d}@n], RNum: [{:>5d}]\r\n",
             t.name,
@@ -405,12 +395,12 @@ def _script_stat(g: GameWorld, ch: Character, sc: script_data) -> None:
             ch.send("  Trigger Intended Assignment: Rooms\r\n")
         else:
             ch.send("  Trigger Intended Assignment: Mobiles\r\n")
-        buf1 = trig_type_names(t.attach_type, t.trigger_type)
+        buf1 = type_names(t.attach_type, t.trigger_type)
         ch.send("  Trigger Type: {}, Numeric Arg: {:d}, Arg list: {}\r\n", buf1, t.narg, t.arglist or "None")
 
         if t.wait_event is not None:
             run = t.run
-            assert isinstance(run, run_state)
+            assert isinstance(run, RunState)
             next_line = run.next_line()
             ch.send(
                 "    Wait: {:d}, Current line: {}\r\n",
@@ -419,12 +409,11 @@ def _script_stat(g: GameWorld, ch: Character, sc: script_data) -> None:
             )
             ch.send("  Variables: {}\r\n", "None" if t.var_list.empty() else "")
             for tv in t.var_list:
-                shown = find_uid_name(g, tv.value) if tv.value[:1] == chr(UID_CHAR) else tv.value
+                shown = name_of_uid(g, tv.value) if tv.value[:1] == chr(UID_CHAR) else tv.value
                 ch.send("    {:>15}:  {}\r\n", tv.name, shown)
-        t = t.next
 
 
-def do_sstat_room(g: GameWorld, ch: Character, rm: Room) -> None:
+def stat_room_scripts(g: GameWorld, ch: Character, rm: Room) -> None:
     ch.send("Triggers:\r\n")
     if rm.script is None:
         ch.send("  None.\r\n")
@@ -432,7 +421,7 @@ def do_sstat_room(g: GameWorld, ch: Character, rm: Room) -> None:
     _script_stat(g, ch, rm.script)
 
 
-def do_sstat_object(g: GameWorld, ch: Character, j: Object) -> None:
+def stat_object_scripts(g: GameWorld, ch: Character, j: Object) -> None:
     ch.send("Triggers:\r\n")
     if j.script is None:
         ch.send("  None.\r\n")
@@ -440,7 +429,7 @@ def do_sstat_object(g: GameWorld, ch: Character, j: Object) -> None:
     _script_stat(g, ch, j.script)
 
 
-def do_sstat_character(g: GameWorld, ch: Character, k: Character) -> None:
+def stat_character_scripts(g: GameWorld, ch: Character, k: Character) -> None:
     ch.send("Script information:\r\n")
     if k.script is None:
         ch.send("  None.\r\n")
@@ -463,7 +452,7 @@ def _do_stat_trigger(g: GameWorld, ch: Character, trig: Trigger | None) -> None:
         sb += "Trigger Intended Assignment: Rooms\r\n"
     else:
         sb += "Trigger Intended Assignment: Mobiles\r\n"
-    buf = trig_type_names(trig.attach_type, trig.trigger_type)
+    buf = type_names(trig.attach_type, trig.trigger_type)
 
     sb += str_format("Trigger Type: {}, Numeric Arg: {:d}, Arg list: {}\r\n", buf, trig.narg, trig.arglist or "None")
     sb += "Commands:\r\n"
@@ -507,7 +496,7 @@ def _each_script(g: GameWorld) -> Iterator[tuple[Character | Object | Room, scri
 def _run_text(g: GameWorld, t: Trigger) -> str:
     """Where an instance's run is: idle, or what it is doing, the line it carries on at and the blocks it is inside."""
     run = t.run
-    if not isinstance(run, run_state) or not run.running():
+    if not isinstance(run, RunState) or not run.running():
         return "idle\r\n"
 
     out = "running"
@@ -538,13 +527,11 @@ def _instances_text(g: GameWorld, rnum: trig_index_data) -> str:
     found = 0
     out = ""
     for go, sc in _each_script(g):
-        t = sc.trig_list
-        while t is not None:
+        for t in sc.triggers:
             if t.index is rnum:
                 found += 1
                 if found <= most_shown:
                     out += str_format("  #{:d} on {}: {}", t.id, _owner_text(g, go), _run_text(g, t))
-            t = t.next
 
     if not found:
         return "Live instances: none\r\n"
@@ -568,12 +555,12 @@ def do_vdelete(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
         ch.send("vdelete: illegal id specified.\r\n")
         return
 
-    room = find_room(g, uid)
+    room = room_by_uid(g, uid)
     if room is not None:
         sc_remote = room.script
-    elif (mob := find_char(g, uid)) is not None:
+    elif (mob := character_by_uid(g, uid)) is not None:
         sc_remote = mob.script
-    elif (obj := find_obj(g, uid)) is not None:
+    elif (obj := object_by_uid(g, uid)) is not None:
         sc_remote = obj.script
     else:
         ch.send("vdelete: cannot resolve specified id.\r\n")

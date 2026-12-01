@@ -17,8 +17,8 @@ from dbat.consts import (
     SPELLBOOK_SIZE,
 )
 from dbat.db.etc.hcontrol import house_flags_number
-from dbat.dg.dg_scripts import trig_get_vnum
-from dbat.dg.program import program
+from dbat.dg.language import trig_get_vnum
+from dbat.dg.program import Program
 from dbat.entities.objects import obj_get_vnum
 from dbat.flags import FLAG_WORDS, GameFlag
 from dbat.io.files import encode
@@ -246,7 +246,7 @@ def triggers(g: GameWorld, out: TextIO) -> None:
         t = ix.proto
         assert t is not None
         p = t.program
-        assert p is None or isinstance(p, program)
+        assert p is None or isinstance(p, Program)
         out.write(
             str_format(
                 "trig {:d} {} attach {:d} types {:d} narg {:d} arg {} runs {:d} lines {:d}\n",
@@ -402,10 +402,8 @@ def _script_of(g: GameWorld, sc: script_data | None, out: TextIO) -> None:
     if sc is None:
         return
     vnums = ""
-    t = sc.trig_list
-    while t is not None:
+    for t in sc.triggers:
         vnums += str_format(" {:d}", trig_get_vnum(g, t))
-        t = t.next
     out.write(str_format("  script types {:d} purged {:d} triggers{}\n", sc.types, int(sc.purged), vnums))
     for v in sc.global_vars:
         out.write(str_format("  var {} {} context {:d}\n", text(v.name), text(v.value), v.context))

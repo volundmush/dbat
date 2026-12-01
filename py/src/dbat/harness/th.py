@@ -28,7 +28,7 @@ from dbat.db.fileop import player_path
 from dbat.db.objsave import Crash_crashsave
 from dbat.db.players.index import create_entry, save_player_index
 from dbat.db.players.pfile import save_char
-from dbat.dg.dg_event import event_init
+from dbat.dg.scheduler import event_init
 from dbat.entities import Character
 from dbat.entities.characters import clear_char
 from dbat.entities.game_world import game_now, game_world_create

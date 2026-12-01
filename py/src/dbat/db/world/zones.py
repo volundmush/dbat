@@ -15,7 +15,7 @@ commands.
 from __future__ import annotations
 
 from dbat.consts import ADMLVL_BUILDER, CUR_ZONE_VERSION, LOG_BRF, NO_ARG, SL_ZON, ZON_PREFIX
-from dbat.dg.dg_scripts import find_trigger
+from dbat.dg.language import find_trigger
 from dbat.entities import Zone
 from dbat.entities.character_utils import mob_proto_of
 from dbat.io.reader import ascii_flags, fields, scan_ints, text_reader

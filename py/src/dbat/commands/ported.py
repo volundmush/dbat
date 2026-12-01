@@ -14,6 +14,7 @@ from dbat.commands.offense import kiblasts, melee, melee_special, slashes  # noq
 from dbat.commands.offense import special_beams  # noqa: F401  # pyright: ignore[reportUnusedImport]
 
 # isort: on
+import dbat.dg.commands.mob as dg_mobcmd  # noqa: F401  # pyright: ignore[reportUnusedImport] - its commands register themselves
 from dbat.commands.other import abilities, dragonballs, focus, grapple, items, player, scouter, training  # noqa: F401  # pyright: ignore[reportUnusedImport] - they register themselves
 from dbat.commands.other import rp as other_rp  # noqa: F401  # pyright: ignore[reportUnusedImport] - its commands register themselves
 from dbat.commands.wizard import comm, info, players, server, world  # noqa: F401  # pyright: ignore[reportUnusedImport] - they register themselves
@@ -21,8 +22,7 @@ from dbat.db import disabled, house
 from dbat.db.etc import bans
 from dbat.db.players import aliases
 from dbat.db.text import textfiles
-from dbat.dg import dg_mobcmd  # noqa: F401  # pyright: ignore[reportUnusedImport] - its commands register themselves
-from dbat.dg.dg_wizcmd import do_attach, do_detach, do_tcheck, do_tstat, do_vdelete
+from dbat.dg.wizard import do_attach, do_detach, do_tcheck, do_tstat, do_vdelete
 from dbat.olc import genolc, modify, oasis, oasis_copy
 from dbat.systems import (
     graph,

@@ -143,8 +143,8 @@ lazy from dbat.commands.act_movement import carry_drop
 lazy from dbat.commands.command import acmd
 lazy from dbat.commands.informative.look import look_at_room
 lazy from dbat.db.players.pfile import save_char
-lazy from dbat.dg.dg_comm import send_to_zone
-lazy from dbat.dg.dg_triggers import hitprcnt_mtrigger
+lazy from dbat.dg.events import hitprcnt_mtrigger
+lazy from dbat.dg.messages import send_to_zone
 lazy from dbat.entities.objects import obj_get_vnum, read_object
 lazy from dbat.entities.relocate import char_to_room, obj_to_room
 lazy from dbat.net.messages import act, act_target, send_to_all, send_to_room

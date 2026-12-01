@@ -6,18 +6,18 @@ import os
 
 from dbat.consts import SCRIPT_VARS_FILE
 from dbat.db.fileop import player_path
-from dbat.dg.dg_event import event_cancel
+from dbat.dg.scheduler import event_cancel
 from dbat.entities import Character, MobTemplate, Object, ObjectTemplate, Room
 from dbat.structs import GameWorld, Trigger, script_data
 from dbat.util.log import mud_log
 
 __all__ = [
     "copy_proto_script",
-    "delete_variables",
+    "delete_saved",
     "dg_ensure_script",
     "extract_script",
     "extract_trigger",
-    "free_extracted_triggers",
+    "free_extracted",
 ]
 
 
@@ -48,7 +48,7 @@ def extract_trigger(g: GameWorld, trig: Trigger) -> None:
     # free_trigger(): its memory, which Python frees itself
 
 
-def free_extracted_triggers(g: GameWorld) -> None:
+def free_extracted(g: GameWorld) -> None:
     """Frees the triggers extract_trigger() left, once no script can be using them."""
     if g.script_depth > 0:
         return
@@ -61,16 +61,16 @@ def extract_script(g: GameWorld, thing: Character | Object | Room) -> None:
     if sc is None:
         return
     thing.script = None
-    trig = sc.trig_list
-    while trig is not None:
-        next_trig = trig.next
+    triggers = list(sc.triggers)
+    for at, trig in enumerate(triggers):
+        trig.removed_next = triggers[at + 1] if at + 1 < len(triggers) else None
+    for trig in triggers:
         trig.owner_gone = True
         extract_trigger(g, trig)
-        trig = next_trig
-    sc.trig_list = None
+    sc.triggers.clear()
 
 
-def delete_variables(charname: str) -> None:
+def delete_saved(charname: str) -> None:
     """A player's script variables file, removed."""
     path = player_path(SCRIPT_VARS_FILE, charname)
     if path is None:

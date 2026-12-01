@@ -3,16 +3,16 @@
 from __future__ import annotations
 
 from dbat.consts import ADMLVL_BUILDER, LOG_BRF, MOB_TRIGGER, OBJ_TRIGGER, WLD_TRIGGER
-from dbat.dg.dg_handler import dg_ensure_script
-from dbat.dg.dg_scripts import find_trigger
-from dbat.dg.dg_wizcmd import add_trigger
+from dbat.dg.language import find_trigger
+from dbat.dg.scripts import dg_ensure_script
+from dbat.dg.wizard import add_trigger
 from dbat.entities import Character, Object, ObjectTemplate, Room
 from dbat.io.reader import fields
 from dbat.structs import GameWorld, Trigger, trig_index_data
 from dbat.util.log import mud_log, mudlog
 from dbat.vnum import raw_or_none, trig_vnum
 
-__all__ = ["assign_triggers", "dg_attach_proto_trigger", "owner_type", "read_trigger", "trig_data_copy"]
+__all__ = ["assign_triggers", "owner_type", "read_trigger", "read_trigger_line", "trig_data_copy"]
 
 type owner_ptr = Character | Object | Room
 
@@ -52,7 +52,7 @@ def read_trigger(g: GameWorld, nr: trig_index_data | None) -> Trigger | None:
     return trig
 
 
-def dg_attach_proto_trigger(g: GameWorld, line: str, proto: Character | ObjectTemplate | Room) -> None:
+def read_trigger_line(g: GameWorld, line: str, proto: Character | ObjectTemplate | Room) -> None:
     """A prototype's "T <vnum>" line: the trigger added to its proto_script, and a room's attached at once."""
     type_ = owner_type(proto)
     f = fields(line)

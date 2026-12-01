@@ -51,7 +51,7 @@ from dbat.consts import (
     sector_types,
 )
 from dbat.db.world.rooms import save_rooms
-from dbat.dg.dg_db_scripts import assign_triggers
+from dbat.dg.triggers import assign_triggers
 from dbat.entities import Room, Zone
 from dbat.entities.flags import toggle_flag
 from dbat.entities.objects import read_object

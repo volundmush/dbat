@@ -101,7 +101,7 @@ from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import compare_nocase_n, is_abbrev, is_number, parse_int, str_eq_nocase, until_nul
 from dbat.vnum import raw_or_none
-lazy from dbat.dg.dg_olc import start_trigger_editor, trigger_editor
+lazy from dbat.dg.olc import TriggerEditor, start_trigger_editor
 lazy from dbat.olc.aedit import start_social_editor
 lazy from dbat.olc.assedit import start_assembly_editor
 lazy from dbat.olc.gedit import guild_editor, start_guild_editor
@@ -692,12 +692,12 @@ def do_oasis_trigedit(g: GameWorld, ch: Character, argument: str, cmd: int, subc
 
     for dd in g.each_connection():
         session = dd.olc
-        if dd.connected == CON_TRIGEDIT and isinstance(session, trigger_editor) and session.vnum == number:
+        if dd.connected == CON_TRIGEDIT and isinstance(session, TriggerEditor) and session.vnum == number:
             ch.send("That trigger is currently being edited by {}.\r\n", nn(dd.character).display_name())
             return
 
     d = nn(ch.desc)
-    editor = trigger_editor()
+    editor = TriggerEditor()
     open_session(g, d, editor, "do_oasis_trigedit")
     editor.zone = zone_to_edit(g, ch, number.value, False)
     if editor.zone is None:

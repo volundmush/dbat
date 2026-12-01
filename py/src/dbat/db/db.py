@@ -42,7 +42,7 @@ from dbat.db.text.levels import load_levels
 from dbat.db.text.socials import read_socials
 from dbat.db.text.textfiles import load_text_pages
 from dbat.db.world.boot import boot_index
-from dbat.dg.dg_scripts import find_trigger
+from dbat.dg.language import find_trigger
 from dbat.entities import Zone
 from dbat.entities.assemblies import assemblyBootAssemblies
 from dbat.entities.game_world import game_now

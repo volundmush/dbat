@@ -36,7 +36,7 @@ from dbat.consts import (
     aura_types,
 )
 from dbat.db.players.pfile import save_char
-from dbat.dg.dg_comm import send_to_zone
+from dbat.dg.messages import send_to_zone
 from dbat.entities import Character, Object
 from dbat.entities.character_utils import (
     send_to_imm,

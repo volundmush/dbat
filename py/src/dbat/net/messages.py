@@ -137,7 +137,7 @@ def _text_in(slot: object | None) -> str:
 def _perform_act(g: GameWorld, orig: str, ch: Character | None, obj: Object | None, vict_obj: object | None,
                  to: Character) -> None:  # fmt: skip
     """The message as to sees it, with its $ codes worked out, sent to to's connection and to its act triggers."""
-    from dbat.dg.dg_triggers import act_mtrigger
+    from dbat.dg.events import act_mtrigger
     from dbat.util.stringutils import CAP, fname
 
     room = MAX_STRING_LENGTH - 3  # the most of the message kept, before its "\r\n"

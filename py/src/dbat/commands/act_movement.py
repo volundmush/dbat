@@ -76,7 +76,7 @@ from dbat.consts import (
     rev_dir,
 )
 from dbat.db.house import House_can_enter
-from dbat.dg.dg_triggers import (
+from dbat.dg.events import (
     door_mtrigger,
     door_wtrigger,
     enter_wtrigger,

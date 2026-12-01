@@ -52,8 +52,8 @@ from dbat.consts import (
     size_names,
 )
 from dbat.db.world.mobiles import save_mobiles
-from dbat.dg.dg_db_scripts import assign_triggers
-from dbat.dg.dg_handler import copy_proto_script, extract_script
+from dbat.dg.scripts import copy_proto_script, extract_script
+from dbat.dg.triggers import assign_triggers
 from dbat.entities import Character, MobPrototype, Zone
 from dbat.entities.character_utils import (
     find_zone,

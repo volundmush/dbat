@@ -32,7 +32,7 @@ from dbat.consts import (
     act_to,
 )
 from dbat.db.objsave import delete_inv_backup
-from dbat.dg.dg_triggers import enter_wtrigger, load_mtrigger, load_otrigger
+from dbat.dg.events import enter_wtrigger, load_mtrigger, load_otrigger
 from dbat.entities import Character
 from dbat.entities.character_utils import (
     find_zone,

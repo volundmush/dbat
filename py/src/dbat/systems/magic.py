@@ -27,7 +27,7 @@ from dbat.consts import (
     MobFlag,
     act_to,
 )
-from dbat.dg.dg_triggers import load_otrigger
+from dbat.dg.events import load_otrigger
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import room_people

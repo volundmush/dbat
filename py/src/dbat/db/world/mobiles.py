@@ -42,7 +42,7 @@ from dbat.db.world.load_rules import (
     mob_sensei,
     not_dead_yet_cleared,
 )
-from dbat.dg.dg_db_scripts import dg_attach_proto_trigger
+from dbat.dg.triggers import read_trigger_line
 from dbat.entities import Character, MobPrototype, MobTemplate, Zone
 from dbat.entities.affect import affect_checked_specific, affect_is_loadable
 from dbat.entities.character_utils import (
@@ -302,7 +302,7 @@ def _read_mob(g: GameWorld, reader: text_reader, vnum: mob_vnum) -> None:
             raise reader.fail(f"mob #{vnum.value:d}: there is no mob type '{kind}', only S and E")
 
     while reader.peek_letter() == "T":
-        dg_attach_proto_trigger(g, reader.line() or "", mob)
+        read_trigger_line(g, reader.line() or "", mob)
 
     mob.reset_affected_abilities()
     proto.copy_template(mob)

@@ -15,9 +15,9 @@ from dbat.consts import (
     PERFORM_NORMAL_RESET,
     RESET_GAUNTLET,
 )
-from dbat.dg.dg_db_scripts import read_trigger
-from dbat.dg.dg_scripts import find_trigger
-from dbat.dg.dg_wizcmd import add_trigger
+from dbat.dg.language import find_trigger
+from dbat.dg.triggers import read_trigger
+from dbat.dg.wizard import add_trigger
 from dbat.entities import Zone
 from dbat.entities.character_utils import find_zone
 from dbat.entities.characters import read_mobile

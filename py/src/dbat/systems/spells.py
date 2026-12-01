@@ -68,7 +68,7 @@ from dbat.util.stringutils import fname, upper_first
 from dbat.vnum import raw_or_none
 lazy from dbat.commands.act_item import name_from_drinkcon, name_to_drinkcon, weight_change_object
 lazy from dbat.commands.informative.look import look_at_room
-lazy from dbat.dg.dg_triggers import entry_memory_mtrigger, greet_memory_mtrigger, greet_mtrigger
+lazy from dbat.dg.events import entry_memory_mtrigger, greet_memory_mtrigger, greet_mtrigger
 lazy from dbat.entities.objects import read_object
 lazy from dbat.entities.relocate import char_to_room, obj_to_room
 lazy from dbat.entities.room_utils import room_get_name

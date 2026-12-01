@@ -90,7 +90,7 @@ lazy from dbat.commands.misc.techniques import handle_multi_merge
 lazy from dbat.db.etc.time_file import save_mud_time
 lazy from dbat.db.objsave import Crash_delete_crashfile, Crash_rentsave
 lazy from dbat.db.players.pfile import save_char
-lazy from dbat.dg.dg_triggers import death_mtrigger, fight_mtrigger, remove_otrigger
+lazy from dbat.dg.events import death_mtrigger, fight_mtrigger, remove_otrigger
 lazy from dbat.net.messages import act, send_to_all, send_to_room
 lazy from dbat.systems.broadcast import send_to_scouter, send_to_sense, send_to_worlds
 lazy from dbat.systems.combat import handle_spiral, hurt, roll_balance

@@ -11,30 +11,30 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum
 
-from dbat.dg.expr import compile_expression, compile_template, expression, max_expression_depth, text_template
+from dbat.dg.expressions import Expression, Template, compile_expression, compile_template, max_expression_depth
 from dbat.util.args import skip_spaces
 from dbat.util.ctype import is_alpha, is_digit, is_space, lower
 from dbat.util.stringutils import compare_nocase_n
 
 __all__ = [
+    "BreakNode",
+    "CommandNode",
+    "Diagnostic",
+    "IfNode",
+    "Keyword",
+    "Line",
+    "Program",
+    "SwitchNode",
+    "WhileNode",
     "block",
-    "break_node",
-    "command_node",
-    "diagnostic",
-    "if_node",
-    "keyword",
     "keyword_name",
     "lex",
-    "line",
     "parse",
-    "program",
     "readable_wait",
-    "switch_node",
-    "while_node",
 ]
 
 
-class keyword(Enum):
+class Keyword(Enum):
     """What a line is, read by the strict grammar: a keyword is the line's whole first word, in any case, ending at
     a space or "("."""
 
@@ -54,33 +54,33 @@ class keyword(Enum):
 
 
 _KEYWORDS = (
-    ("if", keyword.if_),
-    ("elseif", keyword.elseif_),
-    ("else", keyword.else_),
-    ("end", keyword.end_),
-    ("while", keyword.while_),
-    ("done", keyword.done_),
-    ("switch", keyword.switch_),
-    ("case", keyword.case_),
-    ("default", keyword.default_),
-    ("break", keyword.break_),
+    ("if", Keyword.if_),
+    ("elseif", Keyword.elseif_),
+    ("else", Keyword.else_),
+    ("end", Keyword.end_),
+    ("while", Keyword.while_),
+    ("done", Keyword.done_),
+    ("switch", Keyword.switch_),
+    ("case", Keyword.case_),
+    ("default", Keyword.default_),
+    ("break", Keyword.break_),
 )
 
 
-def keyword_name(kw: keyword) -> str:
+def keyword_name(kw: Keyword) -> str:
     """The keyword's name, as a script writes it."""
     for name, k in _KEYWORDS:
         if k is kw:
             return name
-    return "comment" if kw is keyword.comment else "blank line" if kw is keyword.blank else "command"
+    return "comment" if kw is Keyword.comment else "blank line" if kw is Keyword.blank else "command"
 
 
 @dataclass(slots=True)
-class line:
+class Line:
     number: int = 0  # in the script as written, from 1, blank lines counted
     text: str = ""  # as written, without the line break
     indent: int = 0  # where the statement starts, past the leading spaces
-    kw: keyword = keyword.command
+    kw: Keyword = Keyword.command
     arg: int = 0  # where the keyword's argument starts, past the spaces after it; len(text) if none
 
     def body(self) -> str:
@@ -104,40 +104,40 @@ class line:
 
 
 @dataclass(slots=True)
-class command_node:
+class CommandNode:
     """A line that runs: a DG command or the owner's own, after substitution."""
 
     line: int = 0
-    command: text_template = field(default_factory=text_template)  # the line without its indentation
+    command: Template = field(default_factory=Template)  # the line without its indentation
 
 
 @dataclass(slots=True)
-class branch:
+class Branch:
     line: int = 0
     tests: bool = False  # False for else
-    condition: expression = field(default_factory=expression)
+    condition: Expression = field(default_factory=Expression)
     body: block = field(default_factory=lambda: list[node]())
 
 
 @dataclass(slots=True)
-class if_node:
+class IfNode:
     """if, any elseifs and elses, end. A branch without a condition is an else; the first one ends the choosing, so
     anything after it is never reached, as before."""
 
-    branches: list[branch] = field(default_factory=list[branch])
+    branches: list[Branch] = field(default_factory=list[Branch])
     end: int = 0  # the "end" line
 
 
 @dataclass(slots=True)
-class while_node:
+class WhileNode:
     line: int = 0
-    condition: expression = field(default_factory=expression)
+    condition: Expression = field(default_factory=Expression)
     body: block = field(default_factory=lambda: list[node]())
     done: int = 0  # the "done" line, where the condition is tested again
 
 
 @dataclass(slots=True)
-class label:
+class Label:
     line: int = 0
     is_default: bool = False
     value: str = ""  # a case's, as written: it is never substituted (quirk)
@@ -145,30 +145,30 @@ class label:
 
 
 @dataclass(slots=True)
-class switch_node:
+class SwitchNode:
     """The labels are the case and default lines directly in the body, in order; they are not nodes, so a run falls
     through them."""
 
     line: int = 0
-    subject: expression = field(default_factory=expression)
+    subject: Expression = field(default_factory=Expression)
     body: block = field(default_factory=lambda: list[node]())
-    labels: list[label] = field(default_factory=list[label])
+    labels: list[Label] = field(default_factory=list[Label])
     done: int = 0
 
 
 @dataclass(slots=True)
-class break_node:
+class BreakNode:
     """Leaves the innermost while or switch."""
 
     line: int = 0
 
 
-type node = command_node | if_node | while_node | switch_node | break_node
+type node = CommandNode | IfNode | WhileNode | SwitchNode | BreakNode
 type block = list[node]
 
 
 @dataclass(slots=True)
-class diagnostic:
+class Diagnostic:
     """Why a script does not compile."""
 
     line: int = 0  # in program.lines
@@ -176,10 +176,10 @@ class diagnostic:
 
 
 @dataclass(slots=True)
-class program:
-    lines: list[line] = field(default_factory=list[line])  # never empty
+class Program:
+    lines: list[Line] = field(default_factory=list[Line])  # never empty
     body: block = field(default_factory=lambda: list[node]())  # empty if there are errors
-    errors: list[diagnostic] = field(default_factory=list[diagnostic])  # by line
+    errors: list[Diagnostic] = field(default_factory=list[Diagnostic])  # by line
 
     def runs(self) -> bool:
         return not self.errors
@@ -189,7 +189,7 @@ class program:
         return "".join(f"{ln.text}\r\n" for ln in self.lines)
 
 
-def _classify(ln: line) -> None:
+def _classify(ln: Line) -> None:
     """Sorts a line into its kind, and finds a keyword's argument."""
     s = ln.text
     ln.indent = 0
@@ -197,10 +197,10 @@ def _classify(ln: line) -> None:
         ln.indent += 1
     ln.arg = len(s)
     if ln.indent == len(s):
-        ln.kw = keyword.blank
+        ln.kw = Keyword.blank
         return
     if s[ln.indent] == "*":
-        ln.kw = keyword.comment
+        ln.kw = Keyword.comment
         return
     n = len(s)
     while is_space(s[n - 1]):  # there is something else, so this stops
@@ -208,7 +208,7 @@ def _classify(ln: line) -> None:
     end = ln.indent
     while end < n and (is_alpha(s[end]) or s[end] == "_"):
         end += 1
-    ln.kw = keyword.command
+    ln.kw = Keyword.command
     if end < n and s[end] not in " \t(":
         return  # more of the same word, as in "ending" or "if%x%"
     word = lower(s[ln.indent : end])
@@ -221,10 +221,10 @@ def _classify(ln: line) -> None:
             return
 
 
-def lex(script: str, if_empty: str) -> program:
+def lex(script: str, if_empty: str) -> Program:
     """Reads a script into its lines, split at "\\n" and "\\r", empty ones dropped, as the old loader did; a script
     with no lines at all becomes the one line if_empty. Then parses it."""
-    made = program()
+    made = Program()
     number = 1
     at = 0
     while at < len(script):
@@ -232,14 +232,14 @@ def lex(script: str, if_empty: str) -> program:
         while stop < len(script) and script[stop] not in "\r\n":
             stop += 1
         if stop > at:
-            ln = line(number, script[at:stop])
+            ln = Line(number, script[at:stop])
             _classify(ln)
             made.lines.append(ln)
         if stop < len(script) and script[stop] == "\n":
             number += 1
         at = stop + 1
     if not made.lines:
-        ln = line(1, if_empty)
+        ln = Line(1, if_empty)
         _classify(ln)
         made.lines.append(ln)
     parse(made)
@@ -264,10 +264,10 @@ def readable_wait(arg: str) -> bool:
 
 
 class _parser:
-    def __init__(self, p: program) -> None:
+    def __init__(self, p: Program) -> None:
         self.p = p
         self.at = 0  # the line being read
-        self.open: list[tuple[keyword, int]] = []  # the open blocks, innermost last
+        self.open: list[tuple[Keyword, int]] = []  # the open blocks, innermost last
 
     def run(self) -> None:
         body = self.parse_block(None)
@@ -275,11 +275,11 @@ class _parser:
         if not self.p.errors:
             self.p.body = body
 
-    def here(self) -> line:
+    def here(self) -> Line:
         return self.p.lines[self.at]
 
     def error(self, at: int, message: str) -> None:
-        self.p.errors.append(diagnostic(at, message))
+        self.p.errors.append(Diagnostic(at, message))
 
     def open_note(self) -> str:
         """ " (the open block is the 'while' at line 8)", or "" at the top."""
@@ -289,25 +289,25 @@ class _parser:
         return f" (the open block is the '{keyword_name(kw)}' at line {self.p.lines[at].number:d})"
 
     @staticmethod
-    def condition(ln: line) -> expression:
+    def condition(ln: Line) -> Expression:
         """The expression after an if, elseif, while or switch: read as written, before any substitution."""
         return compile_expression(ln.tail(), max_expression_depth)
 
-    def innermost_is(self, kw: keyword) -> bool:
+    def innermost_is(self, kw: Keyword) -> bool:
         return bool(self.open) and self.open[-1][0] is kw
 
     def in_loop_or_switch(self) -> bool:
-        return any(kw in (keyword.while_, keyword.switch_) for kw, _ in self.open)
+        return any(kw in (Keyword.while_, Keyword.switch_) for kw, _ in self.open)
 
-    def check_argument(self, ln: line) -> None:
+    def check_argument(self, ln: Line) -> None:
         """A keyword either needs something after it, or must stand alone."""
-        if ln.kw in (keyword.if_, keyword.elseif_, keyword.while_, keyword.switch_, keyword.case_):
+        if ln.kw in (Keyword.if_, Keyword.elseif_, Keyword.while_, Keyword.switch_, Keyword.case_):
             if not ln.argument():
                 self.error(self.at, f"'{keyword_name(ln.kw)}' with nothing to test")
-        elif ln.kw in (keyword.else_, keyword.end_, keyword.done_, keyword.break_, keyword.default_) and ln.argument():
+        elif ln.kw in (Keyword.else_, Keyword.end_, Keyword.done_, Keyword.break_, Keyword.default_) and ln.argument():
             self.error(self.at, f"text after '{keyword_name(ln.kw)}': {ln.argument()[:40]}")
 
-    def check_wait(self, ln: line) -> None:
+    def check_wait(self, ln: Line) -> None:
         """A wait whose time is written out must be one the wait command can read."""
         s = ln.body()
         if len(s) < 5 or compare_nocase_n(s, "wait ", 5) or "%" in s:
@@ -315,7 +315,7 @@ class _parser:
         if not readable_wait(skip_spaces(s[5:])):
             self.error(self.at, "'wait' needs a time it can read, such as 'wait 5 s' or 'wait until 14:30'")
 
-    def parse_block(self, switch_of: switch_node | None) -> block:
+    def parse_block(self, switch_of: SwitchNode | None) -> block:
         """The nodes up to the line that closes or continues the innermost open block, or to the end of the script.
         switch_of is the switch whose own body this is, which its case and default lines label."""
         body: block = []
@@ -324,42 +324,42 @@ class _parser:
             ln = self.here()
             self.check_argument(ln)
             kw = ln.kw
-            if kw is keyword.comment:
+            if kw is Keyword.comment:
                 self.at += 1
-            elif kw in (keyword.blank, keyword.command):  # quirk: a blank one runs as an empty command
+            elif kw in (Keyword.blank, Keyword.command):  # quirk: a blank one runs as an empty command
                 self.check_wait(ln)
-                body.append(command_node(self.at, compile_template(ln.body())))
+                body.append(CommandNode(self.at, compile_template(ln.body())))
                 self.at += 1
-            elif kw is keyword.if_:
+            elif kw is Keyword.if_:
                 body.append(self.parse_if())
-            elif kw is keyword.while_:
+            elif kw is Keyword.while_:
                 body.append(self.parse_while())
-            elif kw is keyword.switch_:
+            elif kw is Keyword.switch_:
                 body.append(self.parse_switch())
-            elif kw in (keyword.elseif_, keyword.else_):
-                if self.innermost_is(keyword.if_):
+            elif kw in (Keyword.elseif_, Keyword.else_):
+                if self.innermost_is(Keyword.if_):
                     return body
                 self.error(self.at, f"'{keyword_name(kw)}' with no 'if' open{self.open_note()}")
                 self.at += 1
-            elif kw is keyword.end_:
-                if self.innermost_is(keyword.if_):
+            elif kw is Keyword.end_:
+                if self.innermost_is(Keyword.if_):
                     return body
                 self.error(self.at, "'end' closes nothing" + self.open_note())
                 self.at += 1
-            elif kw is keyword.done_:
-                if self.innermost_is(keyword.while_) or self.innermost_is(keyword.switch_):
+            elif kw is Keyword.done_:
+                if self.innermost_is(Keyword.while_) or self.innermost_is(Keyword.switch_):
                     return body
                 self.error(self.at, "'done' closes nothing" + self.open_note())
                 self.at += 1
-            elif kw in (keyword.case_, keyword.default_):
-                if switch_of is not None and self.innermost_is(keyword.switch_):
-                    switch_of.labels.append(label(self.at, kw is keyword.default_, ln.tail(), len(body)))
+            elif kw in (Keyword.case_, Keyword.default_):
+                if switch_of is not None and self.innermost_is(Keyword.switch_):
+                    switch_of.labels.append(Label(self.at, kw is Keyword.default_, ln.tail(), len(body)))
                 else:
                     self.error(self.at, f"'{keyword_name(kw)}' outside a switch's own lines")
                 self.at += 1
             else:  # break
                 if self.in_loop_or_switch():
-                    body.append(break_node(self.at))
+                    body.append(BreakNode(self.at))
                 else:
                     self.error(self.at, "'break' outside a while or switch")
                 self.at += 1
@@ -372,29 +372,29 @@ class _parser:
         self.error(opened, f"'{keyword_name(self.p.lines[opened].kw)}' never closed")
         return False
 
-    def parse_if(self) -> if_node:
-        n = if_node()
+    def parse_if(self) -> IfNode:
+        n = IfNode()
         opened = self.at
-        self.open.append((keyword.if_, opened))
+        self.open.append((Keyword.if_, opened))
         tests = True
         while True:
-            b = branch(self.at, tests, self.condition(self.here()) if tests else expression())
+            b = Branch(self.at, tests, self.condition(self.here()) if tests else Expression())
             self.at += 1
             b.body = self.parse_block(None)
             n.branches.append(b)
             if not self.closed(opened):
                 break
-            if self.here().kw is keyword.end_:
+            if self.here().kw is Keyword.end_:
                 n.end = self.at
                 self.at += 1
                 break
-            tests = self.here().kw is keyword.elseif_
+            tests = self.here().kw is Keyword.elseif_
         self.open.pop()
         return n
 
-    def parse_while(self) -> while_node:
-        n = while_node(self.at, self.condition(self.here()))
-        self.open.append((keyword.while_, self.at))
+    def parse_while(self) -> WhileNode:
+        n = WhileNode(self.at, self.condition(self.here()))
+        self.open.append((Keyword.while_, self.at))
         self.at += 1
         n.body = self.parse_block(None)
         if self.closed(n.line):
@@ -403,9 +403,9 @@ class _parser:
         self.open.pop()
         return n
 
-    def parse_switch(self) -> switch_node:
-        n = switch_node(self.at, self.condition(self.here()))
-        self.open.append((keyword.switch_, self.at))
+    def parse_switch(self) -> SwitchNode:
+        n = SwitchNode(self.at, self.condition(self.here()))
+        self.open.append((Keyword.switch_, self.at))
         self.at += 1
         n.body = self.parse_block(n)
         if self.closed(n.line):
@@ -415,6 +415,6 @@ class _parser:
         return n
 
 
-def parse(p: program) -> None:
+def parse(p: Program) -> None:
     """Parses p's lines into its body, or its errors."""
     _parser(p).run()

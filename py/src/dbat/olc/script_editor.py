@@ -8,7 +8,7 @@ dg_olc.c's dg_script_menu() and dg_script_edit_parse(), by Chris Jacobson, Mark 
 from __future__ import annotations
 
 from dbat.consts import CONTEXT_SCRIPT_DEL_TRIGGER, CONTEXT_SCRIPT_MAIN_MENU, CONTEXT_SCRIPT_NEW_TRIGGER
-from dbat.dg.dg_scripts import find_trigger
+from dbat.dg.language import find_trigger
 from dbat.net.output import write_to_output
 from dbat.olc.oasis import clear_screen
 from dbat.structs import GameWorld, descriptor_data, trig_vnum

@@ -22,8 +22,8 @@ from dbat.consts import (
     act_to,
     find_dots,
 )
-from dbat.dg.dg_find import can_wear_on_pos, find_eq_pos_script, get_char, get_obj, get_room
-from dbat.dg.errors import script_log
+from dbat.dg.diagnostics import script_log
+from dbat.dg.uids import can_wear_on_pos, find_character_anywhere, find_object_anywhere, find_room, wear_position
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
 from dbat.entities.iterate import room_contents, room_people
@@ -104,7 +104,7 @@ def _first(s: str) -> str:
 def _victim(g: GameWorld, ch: Character, t: search_target, where: FindFlag | None = None) -> Character | None:
     """By UID, or as ch sees them in the room (or where)."""
     if _first(t.name) == _UID:
-        return get_char(g, t.name)
+        return find_character_anywhere(g, t.name)
     if where is None:
         return get_char_room_vis(g, ch, _search(t))
     return get_char_vis(g, ch, _search(t), where)
@@ -116,7 +116,7 @@ def _victim(g: GameWorld, ch: Character, t: search_target, where: FindFlag | Non
 @ported("do_masound")
 def do_masound(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Prints the argument to all the rooms aroud the mobile."""
-    from dbat.dg.dg_comm import sub_write
+    from dbat.dg.messages import write_with_names
 
     if not _mob_cmd_allowed(g, ch, True):
         return
@@ -130,7 +130,7 @@ def do_masound(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
         newexit = r.dir_option[door] if r is not None else None
         if newexit is not None and newexit.to_room is not None and newexit.to_room != was_in_room:
             ch.in_room = newexit.to_room
-            sub_write(g, text, ch, act_to.room)
+            write_with_names(g, text, ch, act_to.room)
     ch.in_room = was_in_room
 
 
@@ -247,7 +247,7 @@ def do_mechoaround(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd:
 @ported("do_msend")
 def do_msend(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Sends the message to only the victim."""
-    from dbat.dg.dg_comm import sub_write
+    from dbat.dg.messages import write_with_names
 
     if not _mob_cmd_allowed(g, ch, True):
         return
@@ -261,25 +261,25 @@ def do_msend(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     if victim is None:
         _mob_log(g, ch, str_format("msend: victim ({}) does not exist", t.name))
         return
-    sub_write(g, p, victim, act_to.actor)
+    write_with_names(g, p, victim, act_to.actor)
 
 
 @ported("do_mecho")
 def do_mecho(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Prints the message to the room at large."""
-    from dbat.dg.dg_comm import sub_write
+    from dbat.dg.messages import write_with_names
 
     if not _mob_cmd_allowed(g, ch, True):
         return
     if not argument:
         _mob_log(g, ch, "mecho called with no arguments")
         return
-    sub_write(g, skip_spaces(argument), ch, act_to.room)
+    write_with_names(g, skip_spaces(argument), ch, act_to.room)
 
 
 @ported("do_mzoneecho")
 def do_mzoneecho(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    from dbat.dg.dg_comm import send_to_zone
+    from dbat.dg.messages import send_to_zone
     from dbat.olc.genzon import find_zone_by_thing
 
     if not _mob_cmd_allowed(g, ch, True):
@@ -299,8 +299,8 @@ def do_mzoneecho(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
 @ported("do_mload")
 def do_mload(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Lets the mobile load an item or mobile. All items are loaded into inventory, unless it is NO-TAKE."""
-    from dbat.dg.dg_triggers import load_mtrigger, load_otrigger
-    from dbat.dg.dg_variables import add_var
+    from dbat.dg.events import load_mtrigger, load_otrigger
+    from dbat.dg.variables import add_var
     from dbat.entities.characters import read_mobile
     from dbat.entities.objects import read_object
     from dbat.entities.relocate import char_to_room, obj_to_room
@@ -352,10 +352,10 @@ def do_mload(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         arg1, trest = take_arg(target)  # recycling ...
         arg2, trest = take_arg(trest)
         t = search_target(arg1)
-        tch = get_char(g, t.name) if _first(t.name) == _UID else get_char_room_vis(g, ch, _search(t))
+        tch = find_character_anywhere(g, t.name) if _first(t.name) == _UID else get_char_room_vis(g, ch, _search(t))
         if tch is not None:
             if arg2:
-                pos = find_eq_pos_script(arg2)
+                pos = wear_position(arg2)
                 if pos >= 0 and tch.worn[pos] is None and can_wear_on_pos(object_, pos):
                     tch.equipment.equip(object_, pos)
                     load_otrigger(g, object_)
@@ -363,7 +363,7 @@ def do_mload(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
             tch.inventory.add(object_)
             load_otrigger(g, object_)
             return
-        cnt = get_obj(g, t.name) if _first(t.name) == _UID else get_obj_vis(g, ch, _search(t))
+        cnt = find_object_anywhere(g, t.name) if _first(t.name) == _UID else get_obj_vis(g, ch, _search(t))
         if cnt is not None and cnt.type_flag == ITEM_CONTAINER:
             cnt.inventory.add(object_)
             load_otrigger(g, object_)
@@ -393,9 +393,9 @@ def do_mpurge(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
         return
 
     t = search_target(arg)
-    victim = get_char(g, t.name) if _first(t.name) == _UID else get_char_room_vis(g, ch, _search(t))
+    victim = find_character_anywhere(g, t.name) if _first(t.name) == _UID else get_char_room_vis(g, ch, _search(t))
     if victim is None:
-        obj = get_obj(g, t.name) if _first(t.name) == _UID else get_obj_vis(g, ch, _search(t))
+        obj = find_object_anywhere(g, t.name) if _first(t.name) == _UID else get_obj_vis(g, ch, _search(t))
         if obj is not None:
             obj.extract()
         else:
@@ -413,7 +413,7 @@ def do_mpurge(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 def do_mgoto(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Lets the mobile goto any location it wishes that is not private."""
     from dbat.commands.wizard.world import find_target_room
-    from dbat.dg.dg_triggers import enter_wtrigger
+    from dbat.dg.events import enter_wtrigger
     from dbat.entities.relocate import char_to_room
     from dbat.systems.fight import stop_fighting
 
@@ -471,7 +471,7 @@ def do_mteleport(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
     """Lets the mobile transfer people. The all argument transfers everyone in the current room to the specified
     location."""
     from dbat.commands.wizard.world import find_target_room
-    from dbat.dg.dg_triggers import dg_gods, enter_wtrigger, valid_dg_target
+    from dbat.dg.events import Gods, enter_wtrigger, is_valid_target
     from dbat.entities.relocate import char_to_room
 
     if not _mob_cmd_allowed(g, ch, True):
@@ -490,7 +490,7 @@ def do_mteleport(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
             _mob_log(g, ch, "mteleport all target is itself")
             return
         for tch in room_people(g, ch.in_room):
-            if valid_dg_target(g, tch, dg_gods.allow):
+            if is_valid_target(g, tch, Gods.allow):
                 tch.leave()
                 char_to_room(g, tch, target)
                 to = room_of(g, ch.in_room)  # quirk: the mob's room, and the mob, not the one teleported
@@ -502,7 +502,7 @@ def do_mteleport(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
         if vict is None:
             _mob_log(g, ch, str_format("mteleport: victim ({}) does not exist", t.name))
             return
-        if valid_dg_target(g, vict, dg_gods.allow):
+        if is_valid_target(g, vict, Gods.allow):
             vict.leave()
             char_to_room(g, vict, target)
             to = room_of(g, vict.in_room)
@@ -512,7 +512,7 @@ def do_mteleport(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
 
 @ported("do_mdamage")
 def do_mdamage(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
-    from dbat.dg.dg_misc import script_damage
+    from dbat.dg.effects import damage
 
     if not _mob_cmd_allowed(g, ch, True):
         return
@@ -528,7 +528,7 @@ def do_mdamage(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     if vict is None:
         _mob_log(g, ch, str_format("mdamage: victim ({}) does not exist", t.name))
         return
-    script_damage(g, vict, dam)
+    damage(g, vict, dam)
 
 
 @ported("do_mforce")
@@ -536,7 +536,7 @@ def do_mforce(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
     """Lets the mobile force someone to do something. Must be mortal level, and the all argument only affects those
     in the room with the mobile."""
     from dbat.commands.command_interpreter import command_interpreter
-    from dbat.dg.dg_triggers import dg_gods, valid_dg_target
+    from dbat.dg.events import Gods, is_valid_target
 
     if not _mob_cmd_allowed(g, ch, True):
         return
@@ -555,13 +555,13 @@ def do_mforce(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
                 and vch.in_room == ch.in_room
                 and vch.total_level() < ch.total_level()
                 and ch.can_see(vch)
-                and valid_dg_target(g, vch, dg_gods.refuse)
+                and is_valid_target(g, vch, Gods.refuse)
             ):
                 command_interpreter(g, vch, rest)
     else:
         t = search_target(arg)
         if _first(t.name) == _UID:
-            victim = get_char(g, t.name)
+            victim = find_character_anywhere(g, t.name)
             if victim is None:
                 _mob_log(g, ch, str_format("mforce: victim ({}) does not exist", t.name))
                 return
@@ -573,7 +573,7 @@ def do_mforce(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
         if victim is ch:
             _mob_log(g, ch, "mforce: forcing self")
             return
-        if valid_dg_target(g, victim, dg_gods.refuse):
+        if is_valid_target(g, victim, Gods.refuse):
             command_interpreter(g, victim, rest)
 
 
@@ -593,13 +593,7 @@ def do_mremember(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
         return
     # create a structure and add it to the list
     mem = script_memory()
-    if ch.memory is None:
-        ch.memory = mem
-    else:
-        tmpmem = ch.memory
-        while tmpmem.next is not None:
-            tmpmem = tmpmem.next
-        tmpmem.next = mem
+    ch.memory.append(mem)
     # fill in the structure
     mem.id = victim.id
     if rest:
@@ -620,19 +614,7 @@ def do_mforget(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
     if victim is None:
         _mob_log(g, ch, str_format("mforget: victim ({}) does not exist", t.name))
         return
-    mem = ch.memory
-    prev: script_memory | None = None
-    while mem is not None:
-        if mem.id == victim.id:
-            if prev is None:
-                ch.memory = mem.next
-                mem = ch.memory
-            else:
-                prev.next = mem.next
-                mem = prev.next
-        else:
-            prev = mem
-            mem = mem.next
+    ch.memory[:] = [m for m in ch.memory if m.id != victim.id]
 
 
 @ported("do_mtransform")
@@ -701,7 +683,7 @@ def do_mtransform(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: 
 @ported("do_mdoor")
 def do_mdoor(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.consts import dg_door_fields, dirs
-    from dbat.dg.dg_misc import dg_door_apply
+    from dbat.dg.effects import change_door
 
     if not _mob_cmd_allowed(g, ch, True):
         return
@@ -712,7 +694,7 @@ def do_mdoor(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     if not target or not direction or not field:
         _mob_log(g, ch, "mdoor called with too few args")
         return
-    rm = get_room(g, target)
+    rm = find_room(g, target)
     if rm is None:
         _mob_log(g, ch, "mdoor: invalid target")
         return
@@ -724,7 +706,7 @@ def do_mdoor(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     if fd == -1:
         _mob_log(g, ch, "odoor: invalid field")
         return
-    if not dg_door_apply(g, rm, dir_, fd, value):
+    if not change_door(g, rm, dir_, fd, value):
         _mob_log(g, ch, "mdoor: invalid door target")
 
 
@@ -739,7 +721,7 @@ def do_mfollow(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
         return
     t = search_target(buf)
     if _first(t.name) == _UID:
-        leader = get_char(g, t.name)
+        leader = find_character_anywhere(g, t.name)
         if leader is None:
             _mob_log(g, ch, str_format("mfollow: victim ({}) does not exist", t.name))
             return

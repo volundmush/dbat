@@ -6,7 +6,7 @@ from __future__ import annotations
 import dataclasses
 
 from dbat.consts import ADMLVL_GOD, LOG_BRF, NUM_OF_DIRS, SL_WLD
-from dbat.dg.dg_handler import extract_script
+from dbat.dg.scripts import extract_script
 from dbat.entities import Room
 from dbat.entities.iterate import room_contents, room_people
 from dbat.entities.relocate import char_to_room, obj_to_room

@@ -26,9 +26,9 @@ from dbat.consts import (
     SIZE_UNDEFINED,
     MobFlag,
 )
-from dbat.dg.dg_db_scripts import assign_triggers
-from dbat.dg.dg_handler import copy_proto_script
-from dbat.dg.dg_lookup import char_register, dg_new_mob_uid
+from dbat.dg.registry import new_mob_id, register_character
+from dbat.dg.scripts import copy_proto_script
+from dbat.dg.triggers import assign_triggers
 from dbat.entities import Character, MobPrototype
 from dbat.entities.character_utils import (
     mob_proto_of,
@@ -304,8 +304,8 @@ def spawn_mobile(proto: MobPrototype) -> Character:
 
     proto.number += 1
 
-    mob.id = dg_new_mob_uid(g)
-    char_register(g, mob)
+    mob.id = new_mob_id(g)
+    register_character(g, mob)
 
     copy_proto_script(proto, mob)
     assign_triggers(g, mob)

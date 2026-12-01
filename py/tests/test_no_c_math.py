@@ -24,7 +24,7 @@ BIT_LAYOUTS = {
     "db/world/shops.py",  # the shop flags, and the keeper's packed field
     "db/world/guilds.py",  # the guild's trade flags
     "db/world/triggers.py",  # the attach type byte and the trigger flags
-    "dg/dg_misc.py",  # an exit's flags
+    "dg/effects.py",  # an exit's flags
 }
 
 

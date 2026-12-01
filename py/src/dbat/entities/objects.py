@@ -21,9 +21,9 @@ from dbat.consts import (
     material_names,
     weapon_type,
 )
-from dbat.dg.dg_db_scripts import assign_triggers
-from dbat.dg.dg_handler import copy_proto_script
-from dbat.dg.dg_lookup import dg_new_obj_uid, obj_register
+from dbat.dg.registry import new_object_id, register_object
+from dbat.dg.scripts import copy_proto_script
+from dbat.dg.triggers import assign_triggers
 from dbat.entities import Character, Object, ObjectPrototype, ObjectTemplate
 from dbat.entities.flags import set_flag
 from dbat.entities.game_world import game_now
@@ -160,8 +160,8 @@ def create_obj(g: GameWorld) -> Object:
     """A new object of no prototype, added to the object list."""
     obj = Object(g)
     clear_object(obj)
-    obj.id = dg_new_obj_uid(g)
-    obj_register(g, obj)
+    obj.id = new_object_id(g)
+    register_object(g, obj)
     obj.generation = game_now(g)
     obj.unique_id = -1
     assign_triggers(g, obj)
@@ -186,8 +186,8 @@ def spawn_object(proto: ObjectPrototype) -> Object:
 
     proto.number += 1
 
-    obj.id = dg_new_obj_uid(g)
-    obj_register(g, obj)
+    obj.id = new_object_id(g)
+    register_object(g, obj)
 
     obj.generation = game_now(g)
     obj.unique_id = -1

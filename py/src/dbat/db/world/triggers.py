@@ -14,8 +14,8 @@ from __future__ import annotations
 
 from dbat.consts import ADMLVL_GOD, LOG_BRF, STRING_TERMINATOR, TRG_PREFIX
 from dbat.db.world.boot import read_records
-from dbat.dg.dg_scripts import find_trigger
-from dbat.dg.errors import report_compile_errors
+from dbat.dg.diagnostics import report_compile_errors
+from dbat.dg.language import find_trigger
 from dbat.dg.program import lex
 from dbat.entities import Zone
 from dbat.io.reader import ascii_flags, fields, text_reader

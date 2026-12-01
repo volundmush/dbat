@@ -7,16 +7,16 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from dbat.consts import ITEM_CONTAINER, NUM_OBJ_VAL_POSITIONS, NUM_OF_DIRS, UID_CHAR, ExtraFlag, RoomFlag, act_to
-from dbat.dg.dg_find import (
+from dbat.dg.diagnostics import obj_room, script_log
+from dbat.dg.uids import (
     can_wear_on_pos,
-    find_eq_pos_script,
+    find_room,
     get_char_by_obj,
     get_char_near_obj,
     get_obj_by_obj,
     get_obj_near_obj,
-    get_room,
+    wear_position,
 )
-from dbat.dg.errors import obj_room, script_log
 from dbat.entities import Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import room_contents, room_people
@@ -89,7 +89,7 @@ def _first(g: GameWorld, room: room_vnum | None):
 
 
 def do_oecho(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> None:
-    from dbat.dg.dg_comm import sub_write
+    from dbat.dg.messages import write_with_names
 
     text = skip_spaces(argument)
     if not text:
@@ -98,15 +98,15 @@ def do_oecho(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) ->
     room = obj_room(obj)
     if room is not None:
         if _people(g, room):
-            sub_write(g, text, _first(g, room), act_to.room)
-            sub_write(g, text, _first(g, room), act_to.actor)
+            write_with_names(g, text, _first(g, room), act_to.room)
+            write_with_names(g, text, _first(g, room), act_to.actor)
     else:
         _obj_log(g, obj, "oecho called by object in NOWHERE")
 
 
 def do_oforce(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.commands.command_interpreter import command_interpreter
-    from dbat.dg.dg_triggers import dg_gods, valid_dg_target
+    from dbat.dg.events import Gods, is_valid_target
 
     arg1, line = take_arg(argument)  # the command, as it is, spaces and all
     if not arg1 or not line:
@@ -118,19 +118,19 @@ def do_oforce(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -
             _obj_log(g, obj, "oforce called by object in NOWHERE")
         else:
             for tch in room_people(g, room):
-                if valid_dg_target(g, tch, dg_gods.refuse):
+                if is_valid_target(g, tch, Gods.refuse):
                     command_interpreter(g, tch, line)
     else:
         ch = get_char_by_obj(g, obj, arg1)
         if ch is not None:
-            if valid_dg_target(g, ch, dg_gods.refuse):
+            if is_valid_target(g, ch, Gods.refuse):
                 command_interpreter(g, ch, line)
         else:
             _obj_log(g, obj, "oforce: no target found")
 
 
 def do_ozoneecho(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> None:
-    from dbat.dg.dg_comm import send_to_zone
+    from dbat.dg.messages import send_to_zone
     from dbat.olc.genzon import find_zone_by_thing
 
     room_number, msg = take_word(argument)
@@ -146,7 +146,7 @@ def do_ozoneecho(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int
 
 
 def do_osend(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> None:
-    from dbat.dg.dg_comm import sub_write
+    from dbat.dg.messages import write_with_names
     from dbat.net.messages import act, act_target
     from dbat.util.stringutils import search_replace
 
@@ -161,7 +161,7 @@ def do_osend(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) ->
     ch = get_char_by_obj(g, obj, name)
     if ch is not None:
         if subcmd == SCMD_OSEND:
-            sub_write(g, msg, ch, act_to.actor)
+            write_with_names(g, msg, ch, act_to.actor)
         elif subcmd == SCMD_OECHOAROUND:
             text = msg
             who = ch.display_name()
@@ -293,7 +293,7 @@ def do_ogoto(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) ->
 
 
 def do_oteleport(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> None:
-    from dbat.dg.dg_triggers import dg_gods, enter_wtrigger, valid_dg_target
+    from dbat.dg.events import Gods, enter_wtrigger, is_valid_target
     from dbat.entities.relocate import char_to_room
 
     arg1, rest = take_arg(argument)
@@ -309,7 +309,7 @@ def do_oteleport(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int
         if target == rm:
             _obj_log(g, obj, "oteleport target is itself")
         for tch in room_people(g, rm):
-            if not valid_dg_target(g, tch, dg_gods.allow):
+            if not is_valid_target(g, tch, Gods.allow):
                 continue
             tch.leave()
             char_to_room(g, tch, target)
@@ -319,7 +319,7 @@ def do_oteleport(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int
     else:
         ch = get_char_by_obj(g, obj, arg1)
         if ch is not None:
-            if valid_dg_target(g, ch, dg_gods.allow):
+            if is_valid_target(g, ch, Gods.allow):
                 ch.leave()
                 char_to_room(g, ch, target)
                 to = room_of(g, ch.in_room)
@@ -330,8 +330,8 @@ def do_oteleport(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int
 
 
 def do_dgoload(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> None:
-    from dbat.dg.dg_triggers import load_mtrigger, load_otrigger
-    from dbat.dg.dg_variables import add_var
+    from dbat.dg.events import load_mtrigger, load_otrigger
+    from dbat.dg.variables import add_var
     from dbat.entities.characters import read_mobile
     from dbat.entities.objects import read_object
     from dbat.entities.relocate import char_to_room, obj_to_room
@@ -382,7 +382,7 @@ def do_dgoload(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) 
         tch = get_char_near_obj(g, obj, who)
         if tch is not None:
             if where:
-                pos = find_eq_pos_script(where)
+                pos = wear_position(where)
                 if pos >= 0 and tch.worn[pos] is None and can_wear_on_pos(object_, pos):
                     tch.equipment.equip(object_, pos)
                     load_otrigger(g, object_)
@@ -404,7 +404,7 @@ def do_dgoload(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) 
 
 
 def do_odamage(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> None:
-    from dbat.dg.dg_misc import script_damage
+    from dbat.dg.effects import damage
 
     name, rest = take_arg(argument)
     amount, rest = take_arg(rest)
@@ -417,11 +417,11 @@ def do_odamage(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) 
     if ch is None:
         _obj_log(g, obj, "odamage: target not found")
         return
-    script_damage(g, ch, dam)
+    damage(g, ch, dam)
 
 
 def do_oasound(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> None:
-    from dbat.dg.dg_comm import sub_write
+    from dbat.dg.messages import write_with_names
 
     text = skip_spaces(argument)
     if not text:
@@ -435,13 +435,13 @@ def do_oasound(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) 
     for door in range(NUM_OF_DIRS):
         exit_ = r.dir_option[door] if r is not None else None
         if exit_ is not None and exit_.to_room is not None and exit_.to_room != room and _people(g, exit_.to_room):
-            sub_write(g, text, _first(g, exit_.to_room), act_to.room)
-            sub_write(g, text, _first(g, exit_.to_room), act_to.actor)
+            write_with_names(g, text, _first(g, exit_.to_room), act_to.room)
+            write_with_names(g, text, _first(g, exit_.to_room), act_to.actor)
 
 
 def do_odoor(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.consts import dg_door_fields, dirs
-    from dbat.dg.dg_misc import dg_door_apply
+    from dbat.dg.effects import change_door
 
     target, value = take_arg(argument)
     direction, value = take_arg(value)
@@ -450,7 +450,7 @@ def do_odoor(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) ->
     if not target or not direction or not field:
         _obj_log(g, obj, "odoor called with too few args")
         return
-    rm = get_room(g, target)
+    rm = find_room(g, target)
     if rm is None:
         _obj_log(g, obj, "odoor: invalid target")
         return
@@ -462,7 +462,7 @@ def do_odoor(g: GameWorld, obj: Object, argument: str, cmd: int, subcmd: int) ->
     if fd == -1:
         _obj_log(g, obj, "odoor: invalid field")
         return
-    if not dg_door_apply(g, rm, dir_, fd, value):
+    if not change_door(g, rm, dir_, fd, value):
         _obj_log(g, obj, "odoor: invalid door target")
 
 

@@ -46,7 +46,7 @@ from dbat.db.world.rooms import save_rooms
 from dbat.db.world.shops import save_shops
 from dbat.db.world.triggers import save_triggers
 from dbat.db.world.zones import save_zone
-from dbat.dg import run as dg_run
+from dbat.dg import interpreter as dg_run
 from dbat.entities import Character
 from dbat.entities.assemblies import assemblySaveAssemblies
 from dbat.entities.characters import clear_char

@@ -174,7 +174,7 @@ def _namespace(fn: Callable[..., Any]) -> dict[str, Any]:
     import dbat.structs as structs
     import dbat.vnum as vnums
     from dbat import consts
-    from dbat.dg import dg_db_scripts
+    from dbat.dg import triggers as dg_db_scripts
 
     ns: dict[str, Any] = {}
     for m in (consts, structs, vnums, typing, types):

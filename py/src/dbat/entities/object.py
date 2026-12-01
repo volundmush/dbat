@@ -33,8 +33,8 @@ lazy from dbat.consts import (
     VAL_WEAPON_DAMSIZE,
     ContainerFlag,
 )
-lazy from dbat.dg.dg_handler import extract_script
-lazy from dbat.dg.dg_lookup import obj_unregister
+lazy from dbat.dg.registry import unregister_object
+lazy from dbat.dg.scripts import extract_script
 lazy from dbat.entities.flags import set_flag
 lazy from dbat.entities.object_utils import WEARABLE
 lazy from dbat.entities.objects import (
@@ -348,7 +348,7 @@ class Object(ObjectTemplate):
     def retire(self) -> None:
         g = self.world
         remove_unique_id(g, self)
-        obj_unregister(g, self)
+        unregister_object(g, self)
 
     def add_unique_id(self) -> None:
         g = self.world
@@ -397,7 +397,7 @@ class Object(ObjectTemplate):
             assert inner is not None
             inner.extract()
 
-        obj_unregister(g, self)
+        unregister_object(g, self)
 
         if self.item_number is not None:
             index = obj_proto_of(g, self.item_number)
@@ -417,7 +417,7 @@ class Object(ObjectTemplate):
         remove_unique_id(g, self)
         if self.script is not None:
             extract_script(g, self)
-        obj_unregister(g, self)
+        unregister_object(g, self)
 
     def exit(self, door: int) -> room_direction_data | None:
         """(object_utils.cpp)"""

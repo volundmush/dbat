@@ -229,7 +229,7 @@ def _say_verb(text: str) -> str:
 def do_say(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     from dbat.commands.informative.help import add_history
     from dbat.commands.other.dragonballs import shenron_hears
-    from dbat.dg.dg_triggers import speech_mtrigger, speech_wtrigger
+    from dbat.dg.events import speech_mtrigger, speech_wtrigger
     from dbat.entities.mob_talk import mob_talk
 
     text = [skip_spaces(argument)]

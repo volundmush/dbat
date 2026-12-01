@@ -20,7 +20,7 @@ from dbat.consts import (
     act_to,
 )
 from dbat.db.disabled import check_disabled
-from dbat.dg.dg_triggers import command_mtrigger, command_otrigger, command_wtrigger
+from dbat.dg.events import command_mtrigger, command_otrigger, command_wtrigger
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag
 from dbat.entities.objects import obj_proto_of

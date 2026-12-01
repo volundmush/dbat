@@ -32,7 +32,7 @@ from dbat.db.etc.time_file import save_mud_time
 from dbat.db.etc.toplist import topLoad
 from dbat.db.objsave import Crash_save_all
 from dbat.db.text.textfiles import reboot_wizlists
-from dbat.dg.dg_event import event_init
+from dbat.dg.scheduler import event_init
 from dbat.entities.game_world import game_now, game_world_create
 from dbat.entities.room_utils import room_of
 from dbat.entities.world_audit import world_audit

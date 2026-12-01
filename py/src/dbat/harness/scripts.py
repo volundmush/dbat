@@ -7,7 +7,7 @@ transcript (PYTHON_PORT.md §9.1, P4):
 SET is fixture, synthetic (the reference in py/tests/reference/scripts) or real (the world DBAT_REAL_DATA names, its
 reference beside it); --record writes what ran as the new reference. A TRANSCRIPT (what `dbat_test_scripts
 --transcript FILE` wrote, with the same options) is only compared with; --stubbed is for one that tools/scripts_ref.sh
-made, with every script run as if it were empty (dbat.dg.run.stubbed). Each case is run in a process of its own
+made, with every script run as if it were empty (dbat.dg.interpreter.stubbed). Each case is run in a process of its own
 (forked after the boot, as the C++ forks), and is the same, different, or pending: it reached something the port
 doesn't have (NotImplementedError). The report gives the counts and each different case's first different line; it
 exits 0 if none is different.
@@ -47,10 +47,10 @@ from dbat.consts import (
 )
 from dbat.db.fileop import player_path
 from dbat.db.players.script_vars import save_char_vars
-from dbat.dg import dg_triggers as T
-from dbat.dg import run as dg_run
-from dbat.dg.dg_event import event_process, queue_empty
-from dbat.dg.dg_scripts import check_time_triggers, script_trigger_check
+from dbat.dg import events as T
+from dbat.dg import interpreter as dg_run
+from dbat.dg.language import check_hour_triggers, check_random_triggers
+from dbat.dg.scheduler import event_process, queue_empty
 from dbat.entities import Character, Object
 from dbat.entities.characters import read_mobile
 from dbat.entities.objects import read_object
@@ -550,11 +550,11 @@ def play(g: GameWorld, t: trigger) -> str:
     # and as the game's own pulse finds random and time triggers
     if (t.types & _bit(MobTrig.RANDOM)) and _owner_here(g, s):
         out.append("-- the random check\n")
-        script_trigger_check(g)
+        check_random_triggers(g)
         _run_queue(g, out)
     if (t.types & _bit(MobTrig.TIME)) and _owner_here(g, s):
         out.append("-- the time check\n")
-        check_time_triggers(g)
+        check_hour_triggers(g)
         _run_queue(g, out)
 
     assert s.actor is not None and s.witness is not None

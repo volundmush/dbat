@@ -22,10 +22,10 @@ lazy from dbat.consts import (
     RoomFlag,
 )
 lazy from dbat.db.reset import DISABLED, attach, log_zone_error, post_reset, pre_reset
-lazy from dbat.dg.dg_find import find_obj
-lazy from dbat.dg.dg_handler import dg_ensure_script
-lazy from dbat.dg.dg_triggers import load_mtrigger, load_otrigger, reset_wtrigger, wear_otrigger
-lazy from dbat.dg.dg_variables import add_var
+lazy from dbat.dg.events import load_mtrigger, load_otrigger, reset_wtrigger, wear_otrigger
+lazy from dbat.dg.scripts import dg_ensure_script
+lazy from dbat.dg.uids import object_by_uid
+lazy from dbat.dg.variables import add_var
 lazy from dbat.entities import Character, Object
 lazy from dbat.entities.characters import read_mobile
 lazy from dbat.entities.extract import finish_extractions
@@ -244,7 +244,7 @@ class Zone(Entity):
                                 mob.equipment.equip(obj, cmd.arg3)
                                 tobj = obj
                             elif (
-                                kept := find_obj(g, obj_id)
+                                kept := object_by_uid(g, obj_id)
                             ) is not None:  # wear_otrigger also says no if it was purged
                                 mob.inventory.add(kept)
                                 tobj = kept

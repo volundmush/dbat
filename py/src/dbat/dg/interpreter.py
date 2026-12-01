@@ -8,24 +8,24 @@ from dataclasses import dataclass, field
 from enum import Enum
 
 from dbat.consts import MAX_SCRIPT_DEPTH, SCRIPT_ERROR_CODE, TRIG_NEW
-from dbat.dg.dg_db_scripts import owner_ptr
-from dbat.dg.dg_scripts import trig_get_vnum
+from dbat.dg.language import trig_get_vnum
 from dbat.dg.program import (
+    BreakNode,
+    CommandNode,
+    IfNode,
+    Line,
+    Program,
+    SwitchNode,
+    WhileNode,
     block,
-    break_node,
-    command_node,
-    if_node,
-    line,
     node,
-    program,
-    switch_node,
-    while_node,
 )
+from dbat.dg.triggers import owner_ptr
 from dbat.entities import Character, Object
 from dbat.structs import GameWorld, Trigger, script_data
 from dbat.util.log import mud_log
 
-__all__ = ["block_role", "frame", "run_result", "run_state", "script_driver", "trigger_ready"]
+__all__ = ["BlockRole", "Frame", "RunResult", "RunState", "run", "trigger_ready"]
 
 # For the references made with the C++'s run_trigger() patched to "return 1" (tools/py_ref.sh, tools/scripts_ref.sh):
 # while set, every trigger runs as if its script were empty, and the engine is passed over. Test tooling only.
@@ -35,7 +35,7 @@ PASSES_BEFORE_A_REST = 40  # loop passes in one go, before the run waits a pulse
 MOST_PASSES = 5000  # loop passes in a whole run, before it is ended
 
 
-class block_role(Enum):
+class BlockRole(Enum):
     """What an open block is."""
 
     script = 0  # the script's own body
@@ -45,20 +45,20 @@ class block_role(Enum):
 
 
 @dataclass(slots=True)
-class frame:
-    role: block_role
+class Frame:
+    role: BlockRole
     body: block
     next: int  # the body's next node to run
     of: node | None  # the if, while or switch; None for the script
 
 
 @dataclass(slots=True)
-class run_state:
+class RunState:
     """Where a trigger instance's run is in its program: the blocks it is inside, innermost last, each with the next
     node to run in it."""
 
-    prog: program | None = None  # what the frames point into, kept whatever happens to the trigger
-    frames: list[frame] = field(default_factory=list[frame])  # none when not running
+    prog: Program | None = None  # what the frames point into, kept whatever happens to the trigger
+    frames: list[Frame] = field(default_factory=list[Frame])  # none when not running
     passes: int = 0  # loop passes since the run started, for the 5,000 limit
 
     def running(self) -> bool:
@@ -68,7 +68,7 @@ class run_state:
         self.frames = []
         self.prog = None
 
-    def next_line(self) -> line | None:
+    def next_line(self) -> Line | None:
         """The line the run carries on from: the next node's, or the line closing a block that has run to its end."""
         assert self.prog is not None or not self.frames
         for f in reversed(self.frames):
@@ -79,40 +79,40 @@ class run_state:
                 return self.prog.lines[_closing_line(f.of)]
         return None
 
-    def opened_at(self, f: frame) -> line | None:
+    def opened_at(self, f: Frame) -> Line | None:
         """The line that opened f's block: the branch's own line, for an if's."""
         if f.of is None:
             return None
         assert self.prog is not None
-        if isinstance(f.of, if_node):
+        if isinstance(f.of, IfNode):
             for b in f.of.branches:
                 if b.body is f.body:
                     return self.prog.lines[b.line]
         return self.prog.lines[_first_line(f.of)]
 
 
-def _run_of(trig: Trigger) -> run_state:
-    if not isinstance(trig.run, run_state):
-        trig.run = run_state()
+def _run_of(trig: Trigger) -> RunState:
+    if not isinstance(trig.run, RunState):
+        trig.run = RunState()
     return trig.run
 
 
 def _first_line(n: node) -> int:
     """The line a node starts at."""
-    return n.branches[0].line if isinstance(n, if_node) else n.line
+    return n.branches[0].line if isinstance(n, IfNode) else n.line
 
 
 def _closing_line(n: node) -> int:
     """The line that closes the block a node opens."""
-    if isinstance(n, if_node):
+    if isinstance(n, IfNode):
         return n.end
-    if isinstance(n, (while_node, switch_node)):
+    if isinstance(n, (WhileNode, SwitchNode)):
         return n.done
     return n.line
 
 
 @dataclass(slots=True)
-class run_result:
+class RunResult:
     value: int = 0
     owner_gone: bool = False
 
@@ -130,7 +130,7 @@ class _runner:
         self.trig = trig
         run = _run_of(trig)
         assert run.prog is not None
-        self.prog: program = run.prog  # held, so that it outlasts the run whatever happens
+        self.prog: Program = run.prog  # held, so that it outlasts the run whatever happens
         self.gone = gone  # [owner_gone], as the C++'s reference
         self.ret_val = 1
         self.passes = 0  # loop passes since this call began, or since a while last found its condition false
@@ -151,39 +151,39 @@ class _runner:
                 return o
         return _outcome.end
 
-    def _line(self, at: int) -> line:
+    def _line(self, at: int) -> Line:
         return self.prog.lines[at]
 
     def _at(self, ln: int) -> None:
-        from dbat.dg.errors import dg_ctx_set_line
+        from dbat.dg.diagnostics import at_line
 
-        dg_ctx_set_line(self.g, self._line(ln))
+        at_line(self.g, self._line(ln))
 
     def _test(self, condition: object) -> bool:
-        from dbat.dg.dg_eval import evaluate, is_true
+        from dbat.dg.expressions import evaluate, is_true
 
         return is_true(evaluate(self.g, condition, self.go, self.sc, self.trig))  # type: ignore[arg-type]
 
-    def _enter(self, role: block_role, body: block, nxt: int, of: node) -> None:
-        _run_of(self.trig).frames.append(frame(role, body, nxt, of))
+    def _enter(self, role: BlockRole, body: block, nxt: int, of: node) -> None:
+        _run_of(self.trig).frames.append(Frame(role, body, nxt, of))
 
     def _close_block(self) -> _outcome | None:
         """The innermost block has run to its end."""
-        from dbat.dg.dg_scripts import schedule_wait
-        from dbat.dg.errors import script_log
+        from dbat.dg.diagnostics import script_log
+        from dbat.dg.language import schedule_wait
 
         run = _run_of(self.trig)
         frames = run.frames
         f = frames[-1]
-        if f.role == block_role.script:
+        if f.role == BlockRole.script:
             return _outcome.end
-        if f.role in (block_role.branch, block_role.cases):
+        if f.role in (BlockRole.branch, BlockRole.cases):
             assert f.of is not None
             self._at(_closing_line(f.of))
             frames.pop()
             return None
         w = f.of
-        assert isinstance(w, while_node)
+        assert isinstance(w, WhileNode)
         depth = len(frames) - 1  # f may move while the condition runs
         self._at(w.done)
         if not self._test(w.condition):
@@ -201,47 +201,47 @@ class _runner:
         return None
 
     def _step(self, n: node) -> _outcome | None:
-        from dbat.dg.dg_eval import case_matches, evaluate
-        from dbat.dg.dg_scripts import command_call, command_result, run_command
-        from dbat.dg.dg_variables import render
+        from dbat.dg.expressions import case_matches, evaluate
+        from dbat.dg.language import CommandCall, CommandResult, run_command
+        from dbat.dg.variables import render
 
-        if isinstance(n, command_node):
+        if isinstance(n, CommandNode):
             self._at(n.line)
             cmd = render(self.g, n.command, self.go, self.sc, self.trig)
-            call = command_call(self.g, self.go, self.sc, self.trig, cmd, n.line, self)
+            call = CommandCall(self.g, self.go, self.sc, self.trig, cmd, n.line, self)
             result = run_command(call)
-            if result == command_result.halt:
+            if result == CommandResult.halt:
                 return _outcome.end
-            if result == command_result.stop:
+            if result == CommandResult.stop:
                 return _outcome.pause
             return None
-        if isinstance(n, break_node):
+        if isinstance(n, BreakNode):
             frames = _run_of(self.trig).frames
             self._at(n.line)
             while True:
                 role = frames.pop().role
-                if role in (block_role.loop, block_role.cases):
+                if role in (BlockRole.loop, BlockRole.cases):
                     return None
-        if isinstance(n, if_node):
+        if isinstance(n, IfNode):
             for b in n.branches:
                 self._at(b.line)
                 if not b.tests or self._test(b.condition):
-                    self._enter(block_role.branch, b.body, 0, n)
+                    self._enter(BlockRole.branch, b.body, 0, n)
                     break
             return None
-        if isinstance(n, while_node):
+        if isinstance(n, WhileNode):
             self._at(n.line)
             if self._test(n.condition):
-                self._enter(block_role.loop, n.body, 0, n)
+                self._enter(BlockRole.loop, n.body, 0, n)
             else:
                 self.passes = 0  # quirk: only here, and not when a loop ends at its done
             return None
-        assert isinstance(n, switch_node)
+        assert isinstance(n, SwitchNode)
         self._at(n.line)
         subject = evaluate(self.g, n.subject, self.go, self.sc, self.trig)
         for lb in n.labels:
             if lb.is_default or case_matches(subject, lb.value):
-                self._enter(block_role.cases, n.body, lb.at, n)
+                self._enter(BlockRole.cases, n.body, lb.at, n)
                 break
         return None
 
@@ -249,8 +249,8 @@ class _runner:
 def _run_trigger(g: GameWorld, go: owner_ptr, trig: Trigger, mode: int, gone: list[bool]) -> int:
     """Runs trig on go: from its first line (TRIG_NEW, as the dispatchers start it) or from where it waited
     (TRIG_RESTART). Gives the script's return value."""
-    from dbat.dg.dg_handler import extract_script
-    from dbat.dg.errors import script_log
+    from dbat.dg.diagnostics import script_log
+    from dbat.dg.scripts import extract_script
     from dbat.vnum import raw_or_none
 
     if stubbed:  # the patched C++ returns at its first instruction
@@ -274,9 +274,9 @@ def _run_trigger(g: GameWorld, go: owner_ptr, trig: Trigger, mode: int, gone: li
     g.script_depth += 1
     run = _run_of(trig)
     if mode == TRIG_NEW:
-        assert isinstance(trig.program, program)
+        assert isinstance(trig.program, Program)
         run.prog = trig.program
-        run.frames = [frame(block_role.script, trig.program.body, 0, None)]
+        run.frames = [Frame(BlockRole.script, trig.program.body, 0, None)]
         run.passes = 0
         assert sc is not None
         sc.context = 0
@@ -291,17 +291,17 @@ def _run_trigger(g: GameWorld, go: owner_ptr, trig: Trigger, mode: int, gone: li
     return r.ret_val
 
 
-def script_driver(g: GameWorld, go: owner_ptr, trig: Trigger, mode: int) -> run_result:
+def run(g: GameWorld, go: owner_ptr, trig: Trigger, mode: int) -> RunResult:
     """Runs trig on go, from the top (TRIG_NEW) or from where it waited (TRIG_RESTART), with g.dg_ctx describing it,
     restoring the caller's context after. The result says whether go was purged meanwhile, as callers can't otherwise
     tell."""
-    from dbat.dg.errors import dg_ctx_begin
+    from dbat.dg.diagnostics import begin
 
     saved = g.dg_ctx
-    result = run_result()
+    result = RunResult()
     if trig.extracted:  # an earlier trigger on the same thing removed this one
         return result
-    dg_ctx_begin(g, go, trig)
+    begin(g, go, trig)
     gone = [False]
     result.value = _run_trigger(g, go, trig, mode, gone)
     result.owner_gone = gone[0]
@@ -314,9 +314,9 @@ def script_driver(g: GameWorld, go: owner_ptr, trig: Trigger, mode: int) -> run_
 def trigger_ready(g: GameWorld, t: Trigger, word: int) -> bool:
     """Whether t has any of the types in word, isn't already running, and compiles (which it logs, once, if it
     doesn't)."""
-    if not (t.trigger_type & word) or (isinstance(t.run, run_state) and t.run.running()):
+    if not (t.trigger_type & word) or (isinstance(t.run, RunState) and t.run.running()):
         return False
-    if isinstance(t.program, program) and t.program.runs():
+    if isinstance(t.program, Program) and t.program.runs():
         return True
     proto = t.index.proto if t.index is not None and t.index.proto is not None else t  # once for all its instances
     if not proto.refusal_logged:

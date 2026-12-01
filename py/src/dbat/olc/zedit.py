@@ -44,7 +44,7 @@ from dbat.consts import (
     dirs,
 )
 from dbat.db.world.zones import save_zone
-from dbat.dg.dg_scripts import find_trigger
+from dbat.dg.language import find_trigger
 from dbat.entities import Character, Zone
 from dbat.entities.character_utils import mob_proto_of
 from dbat.entities.flags import toggle_flag

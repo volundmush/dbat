@@ -40,7 +40,7 @@ from dbat.structs import GameWorld
 from dbat.util.args import take_arg
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
-lazy from dbat.dg.dg_triggers import consume_otrigger
+lazy from dbat.dg.events import consume_otrigger
 lazy from dbat.entities.iterate import room_people
 lazy from dbat.net.messages import act, act_target
 lazy from dbat.systems.search import generic_find
@@ -77,8 +77,8 @@ def call_magic(g: GameWorld, caster: Character, cvict: Character | None, ovict: 
     """The very heart of the entire magic system: all invocations of all types of magic come through here. A magic
     item's number (an int, from its values) may be no spell: past the old table, nothing happens (0); within it, the
     cast triggers still fire, and then nothing (as for 0, legal but silently ignored, to make callers simpler)."""
-    from dbat.dg.dg_find import find_obj
-    from dbat.dg.dg_triggers import cast_mtrigger, cast_otrigger, cast_wtrigger
+    from dbat.dg.events import cast_mtrigger, cast_otrigger, cast_wtrigger
+    from dbat.dg.uids import object_by_uid
     from dbat.net.messages import act, act_target
     from dbat.systems import magic as m
 
@@ -92,7 +92,7 @@ def call_magic(g: GameWorld, caster: Character, cvict: Character | None, ovict: 
     if (
         not cast_wtrigger(g, caster, cvict, ovict, spellnum)
         or caster.is_dead()
-        or (ovict is not None and find_obj(g, ovict_id) is None)
+        or (ovict is not None and object_by_uid(g, ovict_id) is None)
     ):
         return 0
     if not cast_otrigger(g, caster, ovict, spellnum):
@@ -100,7 +100,7 @@ def call_magic(g: GameWorld, caster: Character, cvict: Character | None, ovict: 
     if (
         not cast_mtrigger(g, caster, cvict, spellnum)
         or caster.is_dead()
-        or (ovict is not None and find_obj(g, ovict_id) is None)
+        or (ovict is not None and object_by_uid(g, ovict_id) is None)
     ):
         return 0
 

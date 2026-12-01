@@ -115,9 +115,9 @@ from dbat.db.house import hcontrol_list_houses
 from dbat.db.objsave import Crash_listrent
 from dbat.db.players.index import player_name_or
 from dbat.db.players.pfile import load_char
-from dbat.dg import dg_find
-from dbat.dg.dg_scripts import find_trigger
-from dbat.dg.dg_wizcmd import do_sstat_character, do_sstat_object, do_sstat_room, find_uid_name
+from dbat.dg import uids as dg_find
+from dbat.dg.language import find_trigger
+from dbat.dg.wizard import name_of_uid, stat_character_scripts, stat_object_scripts, stat_room_scripts
 from dbat.entities import Character, MobPrototype, MobTemplate, Object, ObjectTemplate, Room, Zone
 from dbat.entities.assemblies import assemblyListToChar
 from dbat.entities.character_utils import (
@@ -411,7 +411,7 @@ def _do_stat_room(g: GameWorld, ch: Character) -> None:
         ch.send("Exit @c{:<5}@n:  To: [{}], Key: [{:>5d}], Keywrd: {}, Type: {}\r\n  DC Lock: [{:>2d}], DC Hide: [{:>2d}], DC Skill: [{:>4}], DC Move: [{:>2d}]\r\n{}", dirs[i], buf1, raw_or_none(ex.key), ex.keyword or "None", buf2, ex.dclock, ex.dchide, "None" if ex.dcskill is None else ex.dcskill.label, ex.dcmove, ex.general_description or "  No exit description.\r\n")  # fmt: skip
 
     # check the room for a script
-    do_sstat_room(g, ch, rm)
+    stat_room_scripts(g, ch, rm)
 
     _list_zone_commands_room(g, ch, rm.number)
 
@@ -543,7 +543,7 @@ def _do_stat_object(g: GameWorld, ch: Character, j: Object) -> None:
     ch.send("\r\n")
 
     # check the object for a script
-    do_sstat_object(g, ch, j)
+    stat_object_scripts(g, ch, j)
 
 
 def _do_stat_character(g: GameWorld, ch: Character, k: Character) -> None:
@@ -697,19 +697,17 @@ def _do_stat_character(g: GameWorld, ch: Character, k: Character) -> None:
 
     # check mobiles for a script
     if k.is_npc():
-        do_sstat_character(g, ch, k)
-        mem = k.memory
-        if mem is not None:
+        stat_character_scripts(g, ch, k)
+        if k.memory:
             ch.send("Script memory:\r\n  Remember             Command\r\n")
-            while mem is not None:
-                mc = dg_find.find_char(g, mem.id)
+            for mem in k.memory:
+                mc = dg_find.character_by_uid(g, mem.id)
                 if mc is None:
                     ch.send("  ** Corrupted!\r\n")
                 elif mem.cmd:
                     ch.send("  {:<20.20}{}\r\n", mc.display_name(), mem.cmd)
                 else:
                     ch.send("  {:<20.20} <default>\r\n", mc.display_name())
-                mem = mem.next
     else:
         track = 0
 
@@ -744,7 +742,7 @@ def do_varstat(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
         # change
         for tv in sc.global_vars:
             if tv.value[:1] == chr(UID_CHAR):
-                ch.send("    {:>10}:  [UID]: {}\r\n", tv.name, find_uid_name(g, tv.value))
+                ch.send("    {:>10}:  [UID]: {}\r\n", tv.name, name_of_uid(g, tv.value))
             else:
                 ch.send("    {:>10}:  {}\r\n", tv.name, tv.value)
 
