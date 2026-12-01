@@ -8,7 +8,6 @@ from dataclasses import dataclass, field
 from enum import Enum
 
 from dbat.consts import MAX_SCRIPT_DEPTH, SCRIPT_ERROR_CODE, TRIG_NEW
-from dbat.dg.language import trig_get_vnum
 from dbat.dg.program import (
     BreakNode,
     CommandNode,
@@ -20,8 +19,8 @@ from dbat.dg.program import (
     block,
     node,
 )
-from dbat.dg.triggers import owner_ptr
-from dbat.structs import GameWorld, Trigger, script_data
+from dbat.dg.triggers import Trigger, owner_ptr
+from dbat.structs import GameWorld, script_data
 from dbat.util.log import mud_log
 
 __all__ = ["BlockRole", "Frame", "RunResult", "RunState", "run", "trigger_ready"]
@@ -195,7 +194,7 @@ class _runner:
             schedule_wait(self.g, self.go, self.trig, 1)
             return _outcome.pause
         if run.passes >= MOST_PASSES:
-            script_log(self.g, "Trigger VNum {:d} has looped 5,000 times!!!", trig_get_vnum(self.g, self.trig))
+            script_log(self.g, "Trigger VNum {:d} has looped 5,000 times!!!", self.trig.vnum())
             return _outcome.end
         return None
 
@@ -254,7 +253,7 @@ def _run_trigger(g: GameWorld, go: owner_ptr, trig: Trigger, mode: int, gone: li
         return 1
     sc = go.script
     if g.script_depth > MAX_SCRIPT_DEPTH:
-        script_log(g, "Trigger {:d} recursed beyond maximum allowed depth.", trig_get_vnum(g, trig))
+        script_log(g, "Trigger {:d} recursed beyond maximum allowed depth.", trig.vnum())
         label, number = go.script_label()
         script_log(g, "It was attached to {} [{:d}]", label, number)
         # extracting works on rooms, but on mobiles and objects, it will be called again if the caller is
@@ -311,12 +310,12 @@ def trigger_ready(g: GameWorld, t: Trigger, word: int) -> bool:
         return False
     if isinstance(t.program, Program) and t.program.runs():
         return True
-    proto = t.index.proto if t.index is not None and t.index.proto is not None else t  # once for all its instances
+    proto = t.prototype if t.prototype is not None else t  # once for all its instances
     if not proto.refusal_logged:
         proto.refusal_logged = True
         mud_log(
             "SCRIPT ERR: trigger #{:d} '{}' does not run: its script has errors, logged when it was loaded or saved",
-            trig_get_vnum(g, t),
+            t.vnum(),
             t.name,
         )
     return False

@@ -17,9 +17,10 @@ lazy from dbat.vnum import raw_or_none
 
 if TYPE_CHECKING:
     from dbat.dg.scripts import Scripts
+    from dbat.dg.triggers import TriggerPrototype
     from dbat.dg.uids import OwnerKind
     from dbat.entities import Character, Object, ObjectTemplate, Room
-    from dbat.structs import GameWorld, trig_index_data
+    from dbat.structs import GameWorld
     from dbat.vnum import room_vnum, trig_vnum
 
 __all__ = ["CharacterOwner", "ObjectOwner", "RoomOwner", "ScriptOwner"]
@@ -56,7 +57,7 @@ class CharacterOwner(_HasScripts):
 
     __slots__ = ()
 
-    def take_prototype_trigger(self: Character, rnum: trig_index_data) -> None:
+    def take_prototype_trigger(self: Character, trigger: TriggerPrototype) -> None:
         """A "T" line read: nothing more (its triggers come with each copy made of the prototype)."""
 
     def trigger_kind(self: Character) -> int:
@@ -160,7 +161,7 @@ class ObjectOwner(_HasScripts):
 
     __slots__ = ()
 
-    def take_prototype_trigger(self: ObjectTemplate, rnum: trig_index_data) -> None:
+    def take_prototype_trigger(self: ObjectTemplate, trigger: TriggerPrototype) -> None:
         """A "T" line read: nothing more (its triggers come with each copy made of the prototype)."""
 
     def trigger_kind(self: ObjectTemplate) -> int:
@@ -243,13 +244,9 @@ class RoomOwner(_HasScripts):
 
     __slots__ = ()
 
-    def take_prototype_trigger(self: Room, rnum: trig_index_data) -> None:
+    def take_prototype_trigger(self: Room, trigger: TriggerPrototype) -> None:
         """A "T" line read: the trigger attaches now (a room is its own instance)."""
-        from dbat.dg.triggers import read_trigger
-
-        trig = read_trigger(self.world, rnum)
-        assert trig is not None
-        self.scripts.attach(trig)
+        self.scripts.attach(trigger.spawn())
 
     def trigger_kind(self: Room) -> int:
         return WLD_TRIGGER

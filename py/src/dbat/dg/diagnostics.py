@@ -17,8 +17,9 @@ from dbat.util.log import mud_log
 
 if TYPE_CHECKING:
     from dbat.dg.program import Line
+    from dbat.dg.triggers import Trigger, TriggerTemplate
     from dbat.entities import Character, Object, Room
-    from dbat.structs import GameWorld, Trigger
+    from dbat.structs import GameWorld
     from dbat.vnum import room_vnum
 
 __all__ = ["at_line", "begin", "context_text", "obj_room", "report_compile_errors", "script_log"]
@@ -61,7 +62,6 @@ def _find_actor(g: GameWorld, trig: Trigger) -> None:
 def begin(g: GameWorld, go: Character | Object | Room, trig: Trigger) -> None:
     """Starts g.dg_ctx describing trig's run on go."""
     from dbat.consts import WLD_TRIGGER
-    from dbat.dg.language import trig_get_vnum
     from dbat.dg.triggers import owner_type
     from dbat.entities.room_utils import room_of
     from dbat.structs import dg_run_ctx
@@ -69,7 +69,7 @@ def begin(g: GameWorld, go: Character | Object | Room, trig: Trigger) -> None:
     ctx = g.dg_ctx = dg_run_ctx()
     ctx.active = True
     ctx.owner_type = owner_type(go)
-    ctx.trig_vnum = trig_get_vnum(g, trig).value
+    ctx.trig_vnum = trig.vnum().value
     ctx.trig_name = trig.name
     ctx.instance_id = trig.id
     ctx.room_vnum = -1
@@ -137,14 +137,15 @@ def script_log(g: GameWorld, text: str, *args: Formattable) -> None:
         ch.send("@g[ {}{} ]\r\n@n", text, ctx)
 
 
-def report_compile_errors(g: GameWorld, trig: Trigger, d: descriptor_data | None = None) -> None:
+def report_compile_errors(g: GameWorld, trig: TriggerTemplate, d: descriptor_data | None = None) -> None:
     """Logs why trig's script doesn't compile, a line per error, and tells d too if there is one (trigedit's
     builder)."""
     from dbat.dg.program import Program
 
     prog = trig.program
     assert isinstance(prog, Program)
-    vnum = trig.index.vnum.value if trig.index is not None else -1
+    counted = trig.counted_as()
+    vnum = counted.vnum.value if counted is not None else -1
     for e in prog.errors:
         ln = prog.lines[e.line]
         mud_log("SCRIPT ERR: {} [trig #{:d} '{}', line {:d}: {}]", e.message, vnum, trig.name, ln.number, ln.body())

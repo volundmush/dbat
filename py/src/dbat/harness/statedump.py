@@ -17,7 +17,6 @@ from dbat.consts import (
     SPELLBOOK_SIZE,
 )
 from dbat.db.etc.hcontrol import house_flags_number
-from dbat.dg.language import trig_get_vnum
 from dbat.dg.program import Program
 from dbat.entities.objects import obj_get_vnum
 from dbat.flags import FLAG_WORDS, GameFlag
@@ -242,9 +241,8 @@ def objects(g: GameWorld, out: TextIO) -> None:
 
 
 def triggers(g: GameWorld, out: TextIO) -> None:
-    for vnum, ix in g.trig_index.visit():
-        t = ix.proto
-        assert t is not None
+    for vnum, ix in g.trigger_prototypes.visit():
+        t = ix
         p = t.program
         assert p is None or isinstance(p, Program)
         out.write(
@@ -403,7 +401,7 @@ def _script_of(g: GameWorld, sc: script_data | None, out: TextIO) -> None:
         return
     vnums = ""
     for t in sc.triggers:
-        vnums += str_format(" {:d}", trig_get_vnum(g, t))
+        vnums += str_format(" {:d}", t.vnum())
     out.write(str_format("  script types {:d} purged {:d} triggers{}\n", sc.types, int(sc.purged), vnums))
     for v in sc.global_vars:
         out.write(str_format("  var {} {} context {:d}\n", text(v.name), text(v.value), v.context))
@@ -429,7 +427,7 @@ def world(g: GameWorld, out: TextIO) -> None:
     for vnum, oix in g.object_prototypes.visit():
         if oix.number:
             out.write(str_format("count obj {:d} {:d}\n", vnum, oix.number))
-    for vnum, tix in g.trig_index.visit():
+    for vnum, tix in g.trigger_prototypes.visit():
         if tix.number:
             out.write(str_format("count trig {:d} {:d}\n", vnum, tix.number))
 

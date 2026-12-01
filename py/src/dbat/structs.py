@@ -22,19 +22,18 @@ from dbat.consts import (
     PlayerFlag,
     PrefFlag,
 )
-from dbat.dg.program import Program
 from dbat.dg.variables import Variables
 from dbat.registry import id_list, id_table, vnum_table
 from dbat.skills import Ability, Skill
 from dbat.util.formatting import Char
 from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, room_vnum, shop_vnum, trig_vnum, zone_vnum
+lazy from dbat.dg.triggers import Trigger, TriggerPrototype
 lazy from dbat.entities import Character, Guild, MobPrototype, Object, ObjectPrototype, Room, Shop, Zone
 lazy from dbat.entities.iterate import each_member_of, walk
 
 __all__ = [
     "SIZEOF",
     "GameWorld",
-    "Trigger",
     "abil_data",
     "account",
     "act_msgs",
@@ -97,7 +96,6 @@ __all__ = [
     "time_info_data",
     "transform_bonus",
     "transforms_available",
-    "trig_index_data",
     "txt_line",
     "txt_q",
     "wait_event_data",
@@ -784,31 +782,6 @@ class reset_com:
 
 
 @dataclass(slots=True, eq=False)
-class Trigger:
-    """dbat/dg_scripts.hpp"""
-
-    index: trig_index_data | None = None
-    attach_type: int = 0
-    data_type: int = 0
-    name: str = ""
-    trigger_type: int = 0
-    program: Program | None = None
-    run: object | None = None  # dg::run_state
-    refusal_logged: bool = False
-    narg: int = 0
-    arglist: str = ""
-    wait_event: event | None = None
-    purged: bool = False
-    var_list: Variables = field(default_factory=lambda: Variables())
-    # what followed it when it left its script: a walk of the triggers in progress goes on from there (quirk: as
-    # the C++'s linked list did, where a removed trigger kept its next pointer, into triggers removed with it)
-    removed_next: Trigger | None = None
-    id: int = 0
-    extracted: bool = False
-    owner_gone: bool = False
-
-
-@dataclass(slots=True, eq=False)
 class script_data:
     """dbat/dg_scripts.hpp"""
 
@@ -1030,8 +1003,8 @@ class GameWorld:
     cmd_emote: int = 0
     cmd_slap: int = 0
     cmd_puke: int = 0
-    trig_index: vnum_table[trig_vnum, trig_index_data] = field(
-        default_factory=lambda: vnum_table[trig_vnum, trig_index_data](trig_index_data)
+    trigger_prototypes: vnum_table[trig_vnum, TriggerPrototype] = field(
+        default_factory=lambda: vnum_table[trig_vnum, TriggerPrototype](TriggerPrototype)
     )
     triggers: id_table[Trigger] = field(default_factory=lambda: id_table[Trigger]())
     max_trig_id: int = 0
@@ -1248,13 +1221,3 @@ class social_messg:
     others_auto: str | None = None
     char_obj_found: str | None = None
     others_obj_found: str | None = None
-
-
-@dataclass(slots=True, eq=False)
-class trig_index_data:
-    """dbat/index.hpp"""
-
-    vnum: trig_vnum = trig_vnum(0)
-    number: int = 0
-    func: object | None = None
-    proto: Trigger | None = None

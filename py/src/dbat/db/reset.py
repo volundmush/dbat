@@ -15,8 +15,6 @@ from dbat.consts import (
     PERFORM_NORMAL_RESET,
     RESET_GAUNTLET,
 )
-from dbat.dg.language import find_trigger
-from dbat.dg.triggers import read_trigger
 from dbat.entities import Character, Object, Room, Zone
 from dbat.entities.character_utils import find_zone
 from dbat.entities.characters import read_mobile
@@ -92,10 +90,10 @@ DISABLED = Char.of("*")
 
 def attach(g: GameWorld, owner: Character | Object | Room, vnum: int) -> None:
     """A 'T' command's trigger: a new instance of it, last in owner's scripts."""
-    trig = read_trigger(g, find_trigger(g, trig_vnum(vnum)))
-    if trig is None:
+    proto = g.trigger_prototypes.find(trig_vnum(vnum))
+    if proto is None:
         raise AssertionError("a reset's trigger that doesn't exist: the C++ adds a null trigger")
-    owner.scripts.attach(trig)
+    owner.scripts.attach(proto.spawn())
 
 
 def is_empty(g: GameWorld, zone_nr: Zone | None) -> bool:

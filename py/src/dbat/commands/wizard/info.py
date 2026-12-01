@@ -116,7 +116,6 @@ from dbat.db.objsave import Crash_listrent
 from dbat.db.players.index import player_name_or
 from dbat.db.players.pfile import load_char
 from dbat.dg import uids as dg_find
-from dbat.dg.language import find_trigger
 from dbat.dg.wizard import name_of_uid, stat_character_scripts, stat_object_scripts, stat_room_scripts
 from dbat.entities import Character, MobPrototype, MobTemplate, Object, ObjectTemplate, Room, Zone
 from dbat.entities.assemblies import assemblyListToChar
@@ -337,7 +336,7 @@ def _list_zone_commands_room(g: GameWorld, ch: Character, rvnum: room_vnum) -> N
             elif c == "D":
                 ch.send("{}Set door {} as {}.\r\n", then, dirs[z.arg2], ("closed" if z.arg3 == 1 else "locked") if z.arg3 else "open")  # fmt: skip
             elif c == "T":
-                ch.send("{}Attach trigger @c{}@y [@c{:d}@y] to {}\r\n", then, nn(nn(find_trigger(g, trig_vnum(z.arg2))).proto).name, z.arg2, _trigger_target(z.arg1))  # fmt: skip
+                ch.send("{}Attach trigger @c{}@y [@c{:d}@y] to {}\r\n", then, nn(g.trigger_prototypes.find(trig_vnum(z.arg2))).name, z.arg2, _trigger_target(z.arg1))  # fmt: skip
             elif c == "V":
                 ch.send("{}Assign global {}:{:d} to {} = {}\r\n", then, z.sarg1, z.arg2, _trigger_target(z.arg1), z.sarg2)  # fmt: skip
             else:
@@ -936,7 +935,7 @@ def _zone_summary(g: GameWorld, zone: Zone, listall: bool) -> str:
 
         m = count_shops(g, vnum_range(zone.bot, zone.top))
 
-        n = len(g.trig_index.vnums_in(trig_vnum(zone.bot), trig_vnum(zone.top)))
+        n = len(g.trigger_prototypes.vnums_in(trig_vnum(zone.bot), trig_vnum(zone.top)))
 
         o = count_guilds(g, vnum_range(zone.bot, zone.top))
 
@@ -1000,7 +999,7 @@ def _show_stats(g: GameWorld, ch: Character, value: str) -> None:
             if tch.desc is not None:
                 connected += 1
     objects = sum(1 for _ in g.each_object())
-    ch.send("             @D---   @CCore Stats   @D---\r\n  @Y{:>5d}@W players in game  @y{:>5d}@W connected\r\n  @Y{:>5d}@W registered\r\n  @Y{:>5d}@W mobiles          @y{:>5d}@W prototypes\r\n  @Y{:>5d}@W objects          @y{:>5d}@W prototypes\r\n  @Y{:>5d}@W rooms            @y{:>5d}@W zones\r\n  @Y{:>5d}@W triggers\r\n  @Y{:>5d}@W large bufs\r\n  @Y{:>5d}@W buf switches     @y{:>5d}@W overflows\r\n             @D--- @CMiscellaneous  @D---\r\n  @Y{:>5}@W Mob ki attacks this boot\r\n  @Y{:>5}@W Asssassins Generated@n\r\n  @Y{:>5d}@W Wish Selfishness Meter@n\r\n", players, connected, g.top_of_p_table + 1, mobiles, len(g.mob_prototypes), objects, len(g.object_prototypes), len(g.rooms), len(g.zones), len(g.trig_index), g.buf_largecount, g.buf_switches, g.buf_overflows, add_commas(g.mob_specials_used), add_commas(g.number_of_assassins), g.SELFISHMETER)  # fmt: skip
+    ch.send("             @D---   @CCore Stats   @D---\r\n  @Y{:>5d}@W players in game  @y{:>5d}@W connected\r\n  @Y{:>5d}@W registered\r\n  @Y{:>5d}@W mobiles          @y{:>5d}@W prototypes\r\n  @Y{:>5d}@W objects          @y{:>5d}@W prototypes\r\n  @Y{:>5d}@W rooms            @y{:>5d}@W zones\r\n  @Y{:>5d}@W triggers\r\n  @Y{:>5d}@W large bufs\r\n  @Y{:>5d}@W buf switches     @y{:>5d}@W overflows\r\n             @D--- @CMiscellaneous  @D---\r\n  @Y{:>5}@W Mob ki attacks this boot\r\n  @Y{:>5}@W Asssassins Generated@n\r\n  @Y{:>5d}@W Wish Selfishness Meter@n\r\n", players, connected, g.top_of_p_table + 1, mobiles, len(g.mob_prototypes), objects, len(g.object_prototypes), len(g.rooms), len(g.zones), len(g.trigger_prototypes), g.buf_largecount, g.buf_switches, g.buf_overflows, add_commas(g.mob_specials_used), add_commas(g.number_of_assassins), g.SELFISHMETER)  # fmt: skip
 
 
 def _show_errors(g: GameWorld, ch: Character, value: str) -> None:
@@ -1679,7 +1678,7 @@ def _obj_checkload(g: GameWorld, ch: Character, ovnum: obj_vnum) -> None:
 
 def _trg_checkload(g: GameWorld, ch: Character, tvnum: trig_vnum) -> None:
     found = False
-    trnum = find_trigger(g, tvnum)
+    trnum = g.trigger_prototypes.find(tvnum)
     lastroom_v = room_vnum(0)
     lastroom_r = room_vnum(0)
     lastmob_r = mob_vnum(0)
@@ -1689,7 +1688,7 @@ def _trg_checkload(g: GameWorld, ch: Character, tvnum: trig_vnum) -> None:
         ch.send("That trigger does not exist.\r\n")
         return
 
-    proto = nn(trnum.proto)
+    proto = trnum
     ch.send("Checking load info for the {} trigger [{:d}] '{}':\r\n", "mobile" if proto.attach_type == MOB_TRIGGER else ("object" if proto.attach_type == OBJ_TRIGGER else "room"), tvnum.value, proto.name)  # fmt: skip
 
     for zone in g.zones.all():

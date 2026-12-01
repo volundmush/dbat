@@ -141,7 +141,7 @@ def roundtrip(g: GameWorld) -> None:
         save_rooms(g, z)
         save_shops(g, z)
         save_guilds(g, z)
-        if g.trig_index.vnums_in(trig_vnum(z.bot), trig_vnum(z.top)):  # as on disk: no file for a zone without
+        if g.trigger_prototypes.vnums_in(trig_vnum(z.bot), trig_vnum(z.top)):  # as on disk: no file for a zone without
             save_triggers(g, z)
         save_zone(g, z)
     save_config(g, None)

@@ -490,7 +490,6 @@ def _damage_shown(sect: int) -> tuple[str, ...]:
 
 def _room_header(g: GameWorld, ch: Character, target_room: room_vnum | None) -> None:
     from dbat.consts import PrefFlag, RoomFlag, sector_types
-    from dbat.dg.language import trig_get_vnum
     from dbat.entities.room_utils import room_get_name, room_of
     from dbat.name_table import type_name
 
@@ -507,7 +506,7 @@ def _room_header(g: GameWorld, ch: Character, target_room: room_vnum | None) -> 
         if rm.script is not None:
             ch.send("@D[@GTriggers")
             for t in rm.script.triggers:
-                ch.send(" {:d}", trig_get_vnum(g, t))
+                ch.send(" {:d}", t.vnum())
             ch.send("@D] ")
         ch.send("@wFlags: {:<70}@w\r\n", str_format("@D[ @G{}@D] @wSector: @D[ @G{} @D] @wVnum: @D[@G{:>5d}@D]@n",
                                                               flags, sector, raw_or_none(target_room)))  # fmt: skip

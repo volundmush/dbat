@@ -8,7 +8,6 @@ dg_olc.c's dg_script_menu() and dg_script_edit_parse(), by Chris Jacobson, Mark 
 from __future__ import annotations
 
 from dbat.consts import CONTEXT_SCRIPT_DEL_TRIGGER, CONTEXT_SCRIPT_MAIN_MENU, CONTEXT_SCRIPT_NEW_TRIGGER
-from dbat.dg.language import find_trigger
 from dbat.net.output import write_to_output
 from dbat.olc.oasis import clear_screen
 from dbat.structs import GameWorld, descriptor_data, trig_vnum
@@ -61,7 +60,7 @@ class script_editor:
         clear_screen(g, d)
         write_to_output(g, d, "     Script Editor\r\n\r\n     Trigger List:\r\n")
         for i, vnum in enumerate(self.triggers, 1):
-            proto = nn(nn(find_trigger(g, vnum)).proto)
+            proto = nn(g.trigger_prototypes.find(vnum))
             write_to_output(g, d, str_format("     {:>2d}) [@c{:d}@n] @c{}@n", i, vnum, proto.name))
             write_to_output(
                 g, d, "   @g** Mis-matched Trigger Type **@n\r\n" if proto.attach_type != self.attach_type else "\r\n"
@@ -92,7 +91,7 @@ class script_editor:
         if self.asking == _NEW_TRIGGER:
             pos, vnum = _position_and_vnum(line)
             if pos > 0 and vnum != trig_vnum(0):  # anything else aborts a new trigger entry
-                if find_trigger(g, vnum) is None:
+                if g.trigger_prototypes.find(vnum) is None:
                     write_to_output(g, d, "Invalid Trigger VNUM!\r\nPlease enter position, vnum   (ex: 1, 200):")
                     return True
                 # quirk: position 1 is the first, but any other n goes after the nth, or at the end

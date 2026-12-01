@@ -30,9 +30,8 @@ from dbat.consts import (
 )
 from dbat.db.world.triggers import save_triggers
 from dbat.dg.diagnostics import report_compile_errors
-from dbat.dg.language import find_trigger
 from dbat.dg.program import lex
-from dbat.dg.triggers import trig_data_copy
+from dbat.dg.triggers import Trigger, TriggerPrototype
 from dbat.dg.wizard import type_names
 from dbat.entities import Zone
 from dbat.name_table import name_table
@@ -41,7 +40,7 @@ from dbat.olc.genolc import text_or_undefined
 from dbat.olc.modify import smash_tilde, string_edit_begin, text_slot
 from dbat.olc.oasis import clear_screen
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_session
-from dbat.structs import GameWorld, Trigger, descriptor_data, trig_index_data, trig_vnum
+from dbat.structs import GameWorld, descriptor_data, trig_vnum
 from dbat.util.args import skip_spaces
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -102,9 +101,10 @@ class TriggerEditor(olc_session):
         self.script = "%echo% This trigger commandlist is not complete!\r\n"
         self.changed = False
 
-    def edit_copy_of(self, index: trig_index_data) -> None:
-        """quirk: copying another trigger copies its index too, which saving then gives this trigger's prototype"""
-        trig_data_copy(self.trig, nn(index.proto))
+    def edit_copy_of(self, proto: TriggerPrototype) -> None:
+        """quirk: copying another trigger copies which prototype it counts as too, which saving then gives this
+        trigger's prototype (TriggerPrototype.instances_of)"""
+        self.trig.copy_from(proto)
         self.script = nn(self.trig.program).script()  # read again when the trigger is saved
         self.changed = False
 
@@ -226,7 +226,7 @@ class TriggerEditor(olc_session):
                 self.types_menu(g, d)
                 return
         elif a == _COPY:
-            index = find_trigger(g, trig_vnum(parse_int(line)))
+            index = g.trigger_prototypes.find(trig_vnum(parse_int(line)))
             if index is not None:
                 self.edit_copy_of(index)
             else:
@@ -240,14 +240,14 @@ class TriggerEditor(olc_session):
         after being given to a mobile or object makes SYSERRs at the next boot."""
         trig = self.trig
         trig.program = lex(self.script, "* No script")
-        index = find_trigger(g, self.vnum)
+        index = g.trigger_prototypes.find(self.vnum)
         if index is not None:
-            proto = nn(index.proto)
-            trig_data_copy(proto, trig)
+            proto = index
+            proto.copy_from(trig)
             # Every live copy takes the new script for its next run. One that is running or waiting finishes on the
             # script it started, which its run holds, with its variables; tstat shows which those are.
             for _, live in g.triggers.visit():
-                if live.index is index:
+                if live.prototype is index:
                     live.arglist = proto.arglist
                     live.name = proto.name
                     live.program = proto.program
@@ -256,12 +256,11 @@ class TriggerEditor(olc_session):
                     live.narg = proto.narg
                     live.data_type = proto.data_type
         else:
-            added = g.trig_index.emplace(self.vnum)
-            trig.index = added
+            added = g.trigger_prototypes.emplace(self.vnum)
+            trig.prototype = added
             added.vnum = self.vnum
-            added.proto = Trigger()
-            trig_data_copy(added.proto, trig)
-        report_compile_errors(g, nn(nn(find_trigger(g, self.vnum)).proto), d)
+            added.copy_from(trig)
+        report_compile_errors(g, nn(g.trigger_prototypes.find(self.vnum)), d)
         write_to_output(
             g,
             d,
@@ -280,7 +279,7 @@ def start_trigger_editor(g: GameWorld, d: descriptor_data, editor: TriggerEditor
     """The end of do_oasis_trigedit(): the trigger (or a new one) copied into the editor, and its menu."""
     ch = nn(d.character)
     editor.vnum = number
-    index = find_trigger(g, number)
+    index = g.trigger_prototypes.find(number)
     if index is not None:
         editor.edit_copy_of(index)
     else:

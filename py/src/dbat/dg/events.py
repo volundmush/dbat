@@ -27,14 +27,13 @@ from dbat.consts import (
     rev_dir,
 )
 from dbat.dg.interpreter import RunResult, run, trigger_ready
-from dbat.dg.language import trig_get_vnum
-from dbat.dg.triggers import owner_ptr
+from dbat.dg.triggers import Trigger, owner_ptr
 from dbat.dg.variables import add_var
 from dbat.entities import Character, Object, Room
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_of
 from dbat.registry import id_list
-from dbat.structs import GameWorld, Trigger, script_data, script_memory
+from dbat.structs import GameWorld, script_data, script_memory
 from dbat.util.args import skip_spaces
 from dbat.util.ctype import is_punct, is_space, to_lower
 from dbat.util.formatting import Char, str_format
@@ -231,9 +230,7 @@ def _has_text(g: GameWorld, t: Trigger, what: str) -> bool:
         return True
     from dbat.consts import ADMLVL_BUILDER, LOG_NRM
 
-    mudlog(
-        g, LOG_NRM, ADMLVL_BUILDER, True, "SYSERR: {} Trigger #{:d} has no text argument!", what, trig_get_vnum(g, t)
-    )
+    mudlog(g, LOG_NRM, ADMLVL_BUILDER, True, "SYSERR: {} Trigger #{:d} has no text argument!", what, t.vnum())
     return False
 
 

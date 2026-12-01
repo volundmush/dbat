@@ -270,8 +270,8 @@ def compile_expression(text: str, max_depth: int) -> Expression:
 
 
 if TYPE_CHECKING:
-    from dbat.dg.triggers import owner_ptr
-    from dbat.structs import GameWorld, Trigger, script_data
+    from dbat.dg.triggers import Trigger, owner_ptr
+    from dbat.structs import GameWorld, script_data
 
 
 MAX_EVAL_DEPTH = max_expression_depth
@@ -349,13 +349,12 @@ def apply_operator(op: str, lhs_text: str, rhs_text: str) -> str:
 def evaluate(g: GameWorld, e: Expression, go: owner_ptr, sc: script_data | None, trig: Trigger | None) -> str:
     """Works out e: an operator's two sides in order, then the operator."""
     from dbat.dg.diagnostics import script_log
-    from dbat.dg.language import trig_get_vnum
     from dbat.dg.variables import render
 
     # each operator or bracket goes one deeper; real scripts reach about 40, and the stack is finite
     if g.dg_eval_depth >= MAX_EVAL_DEPTH:
         script_log(g, "Trigger VNum {:d} has an expression nested too deeply.",
-                   trig_get_vnum(g, trig).value if trig is not None else -1)  # fmt: skip
+                   trig.vnum().value if trig is not None else -1)  # fmt: skip
         return ""
     g.dg_eval_depth += 1
     try:

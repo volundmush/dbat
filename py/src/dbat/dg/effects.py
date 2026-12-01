@@ -6,11 +6,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from dbat.consts import LOG_BRF, AffFlag
+from dbat.dg.triggers import Trigger
 from dbat.entities import Character, Object, Room
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_get_name
 from dbat.skills import Spell
-from dbat.structs import GameWorld, Trigger, script_data
+from dbat.structs import GameWorld, script_data
 from dbat.systems.fight import die
 from dbat.util.log import mudlog
 
@@ -59,7 +60,6 @@ def cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd
         SpellTarget,
     )
     from dbat.dg.diagnostics import script_log
-    from dbat.dg.language import trig_get_vnum
     from dbat.dg.uids import find_character_anywhere, find_object_anywhere
     from dbat.entities.characters import read_mobile
     from dbat.systems.spell_parser import call_magic
@@ -81,16 +81,16 @@ def cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd
     # get: blank, spell name, target name
     blank, rest = _take_quote_piece(cmd)
     if blank is None:
-        script_log(g, "Trigger: {}, VNum {:d}. dg_cast needs spell name.", trig.name, trig_get_vnum(g, trig))
+        script_log(g, "Trigger: {}, VNum {:d}. dg_cast needs spell name.", trig.name, trig.vnum())
         return
     spell, rest = _take_quote_piece(rest)
     if spell is None:
-        script_log(g, "Trigger: {}, VNum {:d}. dg_cast needs spell name in `'s.", trig.name, trig_get_vnum(g, trig))
+        script_log(g, "Trigger: {}, VNum {:d}. dg_cast needs spell name in `'s.", trig.name, trig.vnum())
         return
 
     sinfo = Spell.find(spell)
     if sinfo is None:
-        script_log(g, "Trigger: {}, VNum {:d}. dg_cast: invalid spell name ({})", trig.name, trig_get_vnum(g, trig),
+        script_log(g, "Trigger: {}, VNum {:d}. dg_cast: invalid spell name ({})", trig.name, trig.vnum(),
                    cmd)  # fmt: skip
         return
 
@@ -115,12 +115,12 @@ def cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd
                 target = True
         if not target:
             script_log(g, "Trigger: {}, VNum {:d}. dg_cast: target not found ({})", trig.name,
-                       trig_get_vnum(g, trig), cmd)  # fmt: skip
+                       trig.vnum(), cmd)  # fmt: skip
             return
 
     if MagRoutine.GROUPS in sinfo.routines:
         script_log(g, "Trigger: {}, VNum {:d}. dg_cast: group spells not permitted ({})", trig.name,
-                   trig_get_vnum(g, trig), cmd)  # fmt: skip
+                   trig.vnum(), cmd)  # fmt: skip
         return
 
     arg = victim if victim is not None else ""
@@ -151,7 +151,6 @@ def affect(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, c
     integer value, an AFF_x a boolean one; either way the duration must be positive."""
     from dbat.consts import NUM_APPLIES, apply_types
     from dbat.dg.diagnostics import script_log
-    from dbat.dg.language import trig_get_vnum
     from dbat.dg.uids import find_character_anywhere
     from dbat.structs import affected_type
     from dbat.util.args import skip_spaces, take_word
@@ -166,13 +165,13 @@ def affect(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, c
     # make sure all parameters are present
     if not charname or not property_ or not value_p or not duration_p:
         script_log(g, "Trigger: {}, VNum {:d}. dg_affect usage: <target> <property> <value> <duration>", trig.name,
-                   trig_get_vnum(g, trig))  # fmt: skip
+                   trig.vnum())  # fmt: skip
         return
 
     value = parse_int(value_p)
     duration = parse_int(duration_p)
     if duration <= 0:
-        script_log(g, "Trigger: {}, VNum {:d}. dg_affect: need positive duration!", trig.name, trig_get_vnum(g, trig))
+        script_log(g, "Trigger: {}, VNum {:d}. dg_affect: need positive duration!", trig.name, trig.vnum())
         script_log(g, "Line was: dg_affect {} {} {} {} ({:d})", charname, property_, value_p, duration_p, duration)
         return
 
@@ -192,14 +191,14 @@ def affect(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, c
                 break
             i += 1
     if not type_:  # property not found
-        script_log(g, "Trigger: {}, VNum {:d}. dg_affect: unknown property '{}'!", trig.name, trig_get_vnum(g, trig),
+        script_log(g, "Trigger: {}, VNum {:d}. dg_affect: unknown property '{}'!", trig.name, trig.vnum(),
                    property_)  # fmt: skip
         return
 
     # locate the target
     ch = find_character_anywhere(g, charname)
     if ch is None:
-        script_log(g, "Trigger: {}, VNum {:d}. dg_affect: cannot locate target!", trig.name, trig_get_vnum(g, trig))
+        script_log(g, "Trigger: {}, VNum {:d}. dg_affect: cannot locate target!", trig.name, trig.vnum())
         return
 
     if str_eq_nocase(value_p, "off"):

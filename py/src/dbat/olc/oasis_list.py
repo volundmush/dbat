@@ -53,7 +53,7 @@ def print_zone(g: GameWorld, ch: Character, vnum: zone_vnum) -> None:
     rooms = sum(1 for _, room in g.rooms.visit() if room.zone is zone)
     mobiles = sum(1 for v in g.mob_prototypes.vnums() if in_zone.holds(v))
     objects = sum(1 for v in g.object_prototypes.vnums() if in_zone.holds(v))
-    triggers = sum(1 for trig in g.trig_index.all() if in_zone.holds(trig.vnum))
+    triggers = sum(1 for trig in g.trigger_prototypes.all() if in_zone.holds(trig.vnum))
 
     ch.send("@gVirtual Number = @c{:d}\r\n@gName of zone   = @c{}\r\n@gBuilders       = @c{}\r\n@gLifespan       = @c{:d}\r\n@gAge            = @c{:d}\r\n@gBottom of Zone = @c{:d}\r\n@gTop of Zone    = @c{:d}\r\n@gReset Mode     = @c{}\r\n@gMin Level      = @c{:d}\r\n@gMax Level      = @c{:d}\r\n@gZone Flags     = @c{}\r\n@gSize\r\n@g   Rooms       = @c{:d}\r\n@g   Objects     = @c{:d}\r\n@g   Mobiles     = @c{:d}\r\n@g   Shops       = @c{:d}\r\n@g   Triggers    = @c{:d}\r\n@g   Guilds      = @c{:d}@n\r\n", raw_or_none(zone.number), zone.name, zone.builders, zone.lifespan, zone.age, zone.bot, zone.top, ("Reset when no players are in zone." if zone.reset_mode == 1 else "Normal reset.") if zone.reset_mode else "Never reset", zone.min_level, zone.max_level, zone.zone_flags.label_list() or "None ", rooms, objects, mobiles, count_shops(g, vnum_range(bottom, top)), triggers, count_guilds(g, vnum_range(bottom, top)))  # fmt: skip
 
@@ -239,10 +239,10 @@ def _list_triggers(g: GameWorld, ch: Character, range_: _listing) -> None:
         "Index VNum    Trigger Name                        Type\r\n----- ------- -------------------------------------------------------\r\n"
     )
     counter = 0
-    for index in g.trig_index.all():
+    for index in g.trigger_prototypes.all():
         if not range_.holds(index.vnum):
             continue
-        trig = nn(index.proto)
+        trig = index
         counter += 1
         ch.send("{:>4d}) [@g{:>5d}@n] @[1]{:<45.45} ", counter, index.vnum, trig.name)
         if trig.attach_type == OBJ_TRIGGER:

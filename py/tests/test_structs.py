@@ -10,13 +10,16 @@ import pytest
 import dbat.entities as entities
 import dbat.structs as structs
 from dbat.consts import ExitFlag
+from dbat.dg.triggers import Trigger, TriggerPrototype, TriggerTemplate
 from dbat.entities.game_world import game_world_create
 from dbat.registry import id_list, id_table, vnum_table
 from dbat.vnum import obj_vnum, room_vnum
 
-ALL = [c for n in structs.__all__ if isinstance(c := getattr(structs, n), type)] + [
-    getattr(entities, n) for n in entities.__all__
-]
+ALL = (
+    [c for n in structs.__all__ if isinstance(c := getattr(structs, n), type)]
+    + [getattr(entities, n) for n in entities.__all__]
+    + [TriggerTemplate, TriggerPrototype, Trigger]
+)
 
 
 def mutable(x: object) -> bool:

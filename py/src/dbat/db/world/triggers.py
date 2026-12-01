@@ -15,14 +15,14 @@ from __future__ import annotations
 from dbat.consts import ADMLVL_GOD, LOG_BRF, STRING_TERMINATOR, TRG_PREFIX
 from dbat.db.world.boot import read_records
 from dbat.dg.diagnostics import report_compile_errors
-from dbat.dg.language import find_trigger
 from dbat.dg.program import lex
+from dbat.dg.triggers import TriggerPrototype
 from dbat.entities import Zone
 from dbat.io.reader import ascii_flags, fields, text_reader
 from dbat.io.writer import text_writer
 from dbat.olc.genolc import flag_letters
 from dbat.olc.genzon import create_world_index
-from dbat.structs import GameWorld, Trigger, trig_index_data
+from dbat.structs import GameWorld
 from dbat.util.cint import int8, uint32
 from dbat.util.log import mud_log, mudlog
 from dbat.vnum import trig_vnum
@@ -49,20 +49,18 @@ def _read_trigger(g: GameWorld, reader: text_reader, vnum: trig_vnum) -> None:
     arglist = reader.tilde_string(what)
     script = reader.tilde_string(what)
 
-    if g.trig_index.find(vnum) is not None:
+    if g.trigger_prototypes.find(vnum) is not None:
         mud_log("SYSERR: trigger #{:d} is defined twice; ignoring the second one.", vnum.value)
         return
 
-    trig = Trigger()
-    index = trig_index_data(vnum=vnum, proto=trig)
-    trig.index = index
+    trig = TriggerPrototype(vnum=vnum)
     trig.name = name
     trig.attach_type = int8(attach_type) & 0xFF  # an int8_t cast, stored in a uint8_t
     trig.trigger_type = uint32(ascii_flags(flags, 0, "asciiflag_conv"))
     trig.narg = narg if f.count == 3 else 0
     trig.arglist = arglist
     trig.program = lex(script, "* Empty script")  # an empty script gets a placeholder
-    g.trig_index.insert(vnum, index)
+    g.trigger_prototypes.insert(vnum, trig)
 
     report_compile_errors(g, trig)
 
@@ -76,10 +74,9 @@ def save_triggers(g: GameWorld, in_zone: Zone) -> bool:
     zone = in_zone.number
     out = text_writer(f"{TRG_PREFIX}{zone.value:d}.trg")
     for i in range(in_zone.bot, in_zone.top + 1):
-        rnum = find_trigger(g, trig_vnum(i))
-        if rnum is None or rnum.proto is None:
+        trig = g.trigger_prototypes.find(trig_vnum(i))
+        if trig is None:
             continue
-        trig = rnum.proto
         out.print("#{:d}\n", i)
         out.write(
             f"{trig.name or 'unknown trigger'}{_TERMINATOR}\n"

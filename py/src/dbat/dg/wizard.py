@@ -9,7 +9,7 @@ from collections.abc import Iterator
 
 from dbat.consts import OBJ_TRIGGER, UID_CHAR, WLD_TRIGGER, MobTrig, ObjTrig, WldTrig
 from dbat.entities import Character, Object, Room
-from dbat.structs import GameWorld, Trigger, script_data, trig_index_data
+from dbat.structs import GameWorld, script_data
 from dbat.util.args import take_arg, take_word
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -17,9 +17,9 @@ from dbat.util.log import mud_log
 from dbat.util.stringutils import is_abbrev, parse_int
 from dbat.vnum import raw_or_none, trig_vnum
 lazy from dbat.dg.interpreter import RunState
-lazy from dbat.dg.language import find_trigger, trig_get_vnum
 lazy from dbat.dg.program import keyword_name
 lazy from dbat.dg.scheduler import event_time
+lazy from dbat.dg.triggers import Trigger, TriggerPrototype, TriggerTemplate
 lazy from dbat.dg.uids import (
     character_by_uid,
     find_character_anywhere,
@@ -46,13 +46,11 @@ def _attach_new(g: GameWorld, ch: Character, go: Character | Object | Room, tn: 
                 loc: int) -> Trigger | None:  # fmt: skip
     """Attaches a new instance of trigger tn to go's script, at place loc as Scripts.attach() takes it; None, having told
     ch, if there's no such trigger."""
-    from dbat.dg.language import find_trigger
-    from dbat.dg.triggers import read_trigger
-
-    trig = read_trigger(g, find_trigger(g, tn))
-    if trig is None:
+    proto = g.trigger_prototypes.find(tn)
+    if proto is None:
         ch.send("That trigger does not exist.\r\n")
         return None
+    trig = proto.spawn()
     go.scripts.attach(trig, loc)
     return trig
 
@@ -316,8 +314,8 @@ def _script_stat(g: GameWorld, ch: Character, sc: script_data) -> None:
         ch.send(
             "\r\n  Trigger: @y{}@n, VNum: [@y{:>5d}@n], RNum: [{:>5d}]\r\n",
             t.name,
-            raw_or_none(trig_get_vnum(g, t)),
-            g.trig_index.place(nn(trig_get_vnum(g, t))),
+            raw_or_none(t.vnum()),
+            g.trigger_prototypes.place(nn(t.vnum())),
         )
         if t.attach_type == OBJ_TRIGGER:
             ch.send("  Trigger Intended Assignment: Objects\r\n")
@@ -367,14 +365,14 @@ def stat_character_scripts(g: GameWorld, ch: Character, k: Character) -> None:
     _script_stat(g, ch, k.script)
 
 
-def _do_stat_trigger(g: GameWorld, ch: Character, trig: Trigger | None) -> None:
+def _do_stat_trigger(g: GameWorld, ch: Character, trig: TriggerTemplate | None) -> None:
     if trig is None:
         mud_log("SYSERR: NULL trigger passed to do_stat_trigger.")
         return
 
-    vnum = nn(trig_get_vnum(g, trig))
+    vnum = nn(trig.counted_as()).vnum
     sb = str_format("Name: '@y{}@n',  VNum: [@g{:>5d}@n], RNum: [{:>5d}]\r\n", trig.name, vnum,
-                    g.trig_index.place(vnum))  # fmt: skip
+                    g.trigger_prototypes.place(vnum))  # fmt: skip
 
     if trig.attach_type == OBJ_TRIGGER:
         sb += "Trigger Intended Assignment: Objects\r\n"
@@ -445,14 +443,14 @@ def _run_text(g: GameWorld, t: Trigger) -> str:
     return out + "\r\n"
 
 
-def _instances_text(g: GameWorld, rnum: trig_index_data) -> str:
+def _instances_text(g: GameWorld, rnum: TriggerPrototype) -> str:
     """The live instances of the trigger with index rnum, up to a screenful."""
     most_shown = 50
     found = 0
     out = ""
     for go, sc in _each_script(g):
         for t in sc.triggers:
-            if t.index is rnum:
+            if t.prototype is rnum:
                 found += 1
                 if found <= most_shown:
                     out += str_format("  #{:d} on {}: {}", t.id, _owner_text(g, go), _run_text(g, t))
@@ -509,11 +507,11 @@ def do_vdelete(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
 def do_tstat(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     s, _ = take_word(argument)
     if s:
-        rnum = find_trigger(g, trig_vnum(parse_int(s)))
+        rnum = g.trigger_prototypes.find(trig_vnum(parse_int(s)))
         if rnum is None:
             ch.send("That vnum does not exist.\r\n")
             return
-        _do_stat_trigger(g, ch, rnum.proto)
+        _do_stat_trigger(g, ch, rnum)
         ch.send(_instances_text(g, rnum))
     else:
         ch.send("Usage: tstat <vnum>\r\n")
@@ -524,11 +522,11 @@ def do_tcheck(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
     arg, _ = take_word(argument)
 
     if arg:
-        rnum = find_trigger(g, trig_vnum(parse_int(arg)))
+        rnum = g.trigger_prototypes.find(trig_vnum(parse_int(arg)))
         if rnum is None:
             ch.send("That vnum does not exist.\r\n")
             return
-        proto = nn(rnum.proto)
+        proto = rnum
         prog = nn(proto.program)
         if prog.runs():
             ch.send("Trigger #{:d} compiles.\r\n", rnum.vnum)
@@ -541,8 +539,8 @@ def do_tcheck(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 
     out = ""
     broken = 0
-    for vnum, rnum in g.trig_index.visit():
-        proto = nn(rnum.proto)
+    for vnum, rnum in g.trigger_prototypes.visit():
+        proto = rnum
         prog = nn(proto.program)
         if prog.runs():
             continue
@@ -555,4 +553,4 @@ def do_tcheck(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
     if not broken:
         ch.send("Every trigger compiles.\r\n")
         return
-    ch.send("{:d} of {:d} triggers do not compile, and never run:\r\n{}Use tcheck <vnum> for all of one's errors.\r\n", broken, g.trig_index.size(), out)  # fmt: skip
+    ch.send("{:d} of {:d} triggers do not compile, and never run:\r\n{}Use tcheck <vnum> for all of one's errors.\r\n", broken, g.trigger_prototypes.size(), out)  # fmt: skip

@@ -9,8 +9,9 @@ from dataclasses import dataclass
 from dbat.consts import SCRIPT_VARS_FILE
 from dbat.db.fileop import player_path
 from dbat.dg.scheduler import event_cancel
+from dbat.dg.triggers import Trigger
 from dbat.entities import Character, MobTemplate, Object, ObjectTemplate, Room
-from dbat.structs import GameWorld, Trigger, script_data
+from dbat.structs import GameWorld, script_data
 from dbat.util.log import mud_log
 from dbat.vnum import trig_vnum
 
@@ -87,8 +88,7 @@ class Scripts:
                         break
             else:
                 n += 1
-                assert i.index is not None
-                if n >= num or i.index.vnum == trig_vnum(num):
+                if n >= num or i.vnum() == trig_vnum(num):
                     found = i
                     break
         if found is None:
@@ -120,21 +120,17 @@ class Scripts:
     def assign_from_prototype(self, proto: MobTemplate | ObjectTemplate | Room | None = None) -> None:
         """A new instance's triggers, from its proto_script (copied from proto's first, if given): each attached, or
         logged if it no longer exists."""
-        from dbat.dg.language import find_trigger
-        from dbat.dg.triggers import read_trigger
 
         owner = self.owner
         if proto is not None:
             owner.proto_script = list(proto.proto_script)
         g = owner.world
         for vnum in owner.proto_script:
-            rnum = find_trigger(g, vnum)
-            if rnum is None:
+            trigger = g.trigger_prototypes.find(vnum)
+            if trigger is None:
                 owner.log_missing_trigger(vnum)
                 continue
-            trig = read_trigger(g, rnum)
-            assert trig is not None
-            self.attach(trig)
+            self.attach(trigger.spawn())
 
 
 def extract_trigger(g: GameWorld, trig: Trigger) -> None:
@@ -142,8 +138,8 @@ def extract_trigger(g: GameWorld, trig: Trigger) -> None:
     if trig.wait_event is not None:
         event_cancel(g, trig.wait_event)
         trig.wait_event = None
-    assert trig.index is not None
-    trig.index.number -= 1
+    assert trig.prototype is not None
+    trig.prototype.number -= 1
     g.triggers.remove(trig.id, trig)
     # A running script may be this trigger, or be about to read it, so it can't go yet.
     if g.script_depth > 0:

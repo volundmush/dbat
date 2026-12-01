@@ -42,7 +42,6 @@ from dbat.db.text.levels import load_levels
 from dbat.db.text.socials import read_socials
 from dbat.db.text.textfiles import load_text_pages
 from dbat.db.world.boot import boot_index
-from dbat.dg.language import find_trigger
 from dbat.entities import Zone
 from dbat.entities.assemblies import assemblyBootAssemblies
 from dbat.entities.game_world import game_now
@@ -324,7 +323,7 @@ def renum_zone_table(g: GameWorld) -> None:
                     a = c.arg1 = room(c.arg1)
                     b = c.arg2 = obj(c.arg2)
                 case "T":  # a trigger: it keeps the vnum, so check that there is one
-                    b = c.arg2 = c.arg2 if find_trigger(g, trig_vnum(c.arg2)) is not None else NO_ARG
+                    b = c.arg2 = c.arg2 if g.trigger_prototypes.find(trig_vnum(c.arg2)) is not None else NO_ARG
                     cc = c.arg3 = room(c.arg3)
                 case "V":  # a trigger variable
                     b = c.arg3 = room(c.arg3)

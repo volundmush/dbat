@@ -15,7 +15,6 @@ commands.
 from __future__ import annotations
 
 from dbat.consts import ADMLVL_BUILDER, CUR_ZONE_VERSION, LOG_BRF, NO_ARG, SL_ZON, ZON_PREFIX
-from dbat.dg.language import find_trigger
 from dbat.entities import Zone
 from dbat.entities.character_utils import mob_proto_of
 from dbat.io.reader import ascii_flags, fields, scan_ints, text_reader
@@ -251,9 +250,9 @@ def save_zone(g: GameWorld, zone: Zone | None) -> bool:
                 arg3 = -1
             case "T":
                 arg1, arg2, arg3, arg4, arg5 = cmd.arg1, cmd.arg2, cmd.arg3, -1, cmd.arg5  # type, vnum, room
-                trig = find_trigger(g, trig_vnum(arg2))
-                assert trig is not None and trig.proto is not None
-                comment = trig.proto.name
+                trig = g.trigger_prototypes.find(trig_vnum(arg2))
+                assert trig is not None
+                comment = trig.name
             case "V":
                 arg1, arg2, arg3, arg4, arg5 = cmd.arg1, cmd.arg2, cmd.arg3, -1, cmd.arg5  # type, context, room
             case "*":  # invalid commands are replaced with "*"

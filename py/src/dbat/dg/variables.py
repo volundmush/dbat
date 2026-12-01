@@ -86,9 +86,9 @@ class Variables:
 
 if TYPE_CHECKING:
     from dbat.dg.expressions import Template, VariableRef
-    from dbat.dg.triggers import owner_ptr
+    from dbat.dg.triggers import Trigger, owner_ptr
     from dbat.entities import Character, Object, Room
-    from dbat.structs import GameWorld, Trigger, script_data
+    from dbat.structs import GameWorld, script_data
     from dbat.vnum import room_vnum
 
 

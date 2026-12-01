@@ -1,7 +1,7 @@
 """The scripts' running parts, as libs/dbat/src/dg/dg_scripts.cpp: the DG commands a script line runs (set, eval,
 wait and the rest), the owner's own commands for every other line, waits, and the pulses' random and time checks.
 
-(The loaders use find_trigger() and trig_get_vnum() from here, so the rest imports what it needs where it is used.)
+(The loaders import this module, so the rest imports what it needs where it is used.)
 """
 
 from __future__ import annotations
@@ -11,8 +11,9 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import TYPE_CHECKING
 
-from dbat.structs import GameWorld, Trigger, trig_index_data
+from dbat.structs import GameWorld
 from dbat.vnum import trig_vnum
+lazy from dbat.dg.triggers import Trigger
 
 if TYPE_CHECKING:
     from dbat.dg.interpreter import _runner  # pyright: ignore[reportPrivateUsage]
@@ -26,21 +27,9 @@ __all__ = [
     "check_hour_triggers",
     "check_random_triggers",
     "evaluate_command",
-    "find_trigger",
     "run_command",
     "schedule_wait",
-    "trig_get_vnum",
 ]
-
-
-def find_trigger(g: GameWorld, vnum: trig_vnum) -> trig_index_data | None:
-    """The trigger index entry for vnum, or None."""
-    return g.trig_index.find(vnum)
-
-
-def trig_get_vnum(g: GameWorld, t: Trigger) -> trig_vnum:
-    assert t.index is not None
-    return t.index.vnum
 
 
 class CommandResult(Enum):
@@ -162,11 +151,11 @@ def _trig_wait_event(g: GameWorld, event_obj: object) -> int:
     trig.wait_event = None
     go = owner.resolve(g)
     if go is None:
-        mud_log("Trigger restarted on unknown entity. Vnum: {:d}", trig_get_vnum(g, trig))
+        mud_log("Trigger restarted on unknown entity. Vnum: {:d}", trig.vnum())
         mud_log("Type: {} trigger", "Mob" if owner.kind == OwnerKind.mob else "Obj" if owner.kind == OwnerKind.obj
                 else "Room")  # fmt: skip
-        assert trig.index is not None
-        mud_log("attached {:d} places", trig.index.number)
+        assert trig.prototype is not None
+        mud_log("attached {:d} places", trig.prototype.number)
         script_log(g, "Trigger restart attempt on unknown entity.")
         return 0
     run(g, go, trig, TRIG_RESTART)
@@ -204,12 +193,12 @@ def _process_wait(g: GameWorld, go: owner_ptr, trig: Trigger, cmd: str, at: int)
     _, cmd = take_word(cmd)  # "wait"
     arg = skip_spaces(cmd)
     if not arg:
-        script_log(g, "Trigger: {}, VNum {:d}. wait w/o an arg: '{}'", trig.name, trig_get_vnum(g, trig), written)
+        script_log(g, "Trigger: {}, VNum {:d}. wait w/o an arg: '{}'", trig.name, trig.vnum(), written)
         return False
     arg = arg.split("\0", 1)[0]  # where the C string it was ended
     if not readable_wait(arg):
         script_log(g, "Trigger: {}, VNum {:d}. wait without a time it can read: '{}'", trig.name,
-                   trig_get_vnum(g, trig), written)  # fmt: skip
+                   trig.vnum(), written)  # fmt: skip
         return False
 
     hour_pulses = SECS_PER_MUD_HOUR * PASSES_PER_SEC
@@ -251,7 +240,7 @@ def _context(sc: script_data | None) -> int:
 def _log_arg(g: GameWorld, trig: Trigger, what: str, cmd: str) -> None:
     from dbat.dg.diagnostics import script_log
 
-    script_log(g, "Trigger: {}, VNum {:d}. " + what, trig.name, trig_get_vnum(g, trig), cmd)
+    script_log(g, "Trigger: {}, VNum {:d}. " + what, trig.name, trig.vnum(), cmd)
 
 
 def _process_set(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: str) -> None:
@@ -301,7 +290,6 @@ def _find_target(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trig
 def _process_attach(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd: str) -> None:
     """A script attaching a trigger to something."""
     from dbat.dg.diagnostics import script_log
-    from dbat.dg.triggers import read_trigger
     from dbat.entities import Character
     from dbat.util.args import skip_spaces, take_arg
     from dbat.util.stringutils import parse_int
@@ -317,15 +305,15 @@ def _process_attach(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: T
         _log_arg(g, trig, "attach invalid id arg: '{}'", cmd)
         return
     # locate and load the trigger specified
-    newtrig = read_trigger(g, find_trigger(g, trig_vnum(parse_int(trignum_s))))
-    if newtrig is None:
+    proto = g.trigger_prototypes.find(trig_vnum(parse_int(trignum_s)))
+    if proto is None:
         _log_arg(g, trig, "attach invalid trigger: '{}'", trignum_s)
         return
     if isinstance(target, Character) and not target.is_npc():
-        script_log(g, "Trigger: {}, VNum {:d}. attach invalid target: '{}'", trig.name, trig_get_vnum(g, trig),
+        script_log(g, "Trigger: {}, VNum {:d}. attach invalid target: '{}'", trig.name, trig.vnum(),
                    target.display_name())  # fmt: skip
         return
-    target.scripts.attach(newtrig)
+    target.scripts.attach(proto.spawn())
 
 
 def _process_detach(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd: str) -> None:
@@ -442,7 +430,7 @@ def _find_remote_script(g: GameWorld, trig: Trigger, uid: int) -> tuple[bool, sc
     obj = object_by_uid(g, uid)
     if obj is not None:
         return True, obj.script, False
-    script_log(g, "Trigger: {}, VNum {:d}. remote: uid '{:d}' invalid", trig.name, trig_get_vnum(g, trig), uid)
+    script_log(g, "Trigger: {}, VNum {:d}. remote: uid '{:d}' invalid", trig.name, trig.vnum(), uid)
     return False, None, False
 
 
@@ -581,10 +569,10 @@ def _dg_letter_value(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: s
     script_log(g, "The use of dg_letter is deprecated")
     script_log(g, "- Use 'set <new variable> %<text/var>.charat(index)%' instead.")
     if num < 1:
-        script_log(g, "Trigger #{:d} : dg_letter number < 1!", trig_get_vnum(g, trig))
+        script_log(g, "Trigger #{:d} : dg_letter number < 1!", trig.vnum())
         return
     if num > len(text):
-        script_log(g, "Trigger #{:d} : dg_letter number > strlen!", trig_get_vnum(g, trig))
+        script_log(g, "Trigger #{:d} : dg_letter number > strlen!", trig.vnum())
         return
     assert sc is not None
     add_var(trig.var_list, varname, text[num - 1], sc.context)

@@ -44,7 +44,6 @@ from dbat.consts import (
     dirs,
 )
 from dbat.db.world.zones import save_zone
-from dbat.dg.language import find_trigger
 from dbat.entities import Character, Zone
 from dbat.entities.character_utils import mob_proto_of
 from dbat.entities.flags import toggle_flag
@@ -159,7 +158,9 @@ _DOOR = _arg_kind(
 _REMOVED_VNUM = _arg_kind(_say("Input object's vnum : "), _obj_exists)
 _TRIGGER_VNUM = _arg_kind(
     _say("Enter the trigger VNum : "),
-    lambda g, n: "" if find_trigger(g, trig_vnum(n)) is not None else "That trigger does not exist, try again : ",
+    lambda g, n: (
+        "" if g.trigger_prototypes.find(trig_vnum(n)) is not None else "That trigger does not exist, try again : "
+    ),
 )
 _CONTEXT = _arg_kind(_say("Global's context (0 for none) : "))
 _WEAR_POSITION = _arg_kind(
@@ -269,7 +270,7 @@ def _describe(g: GameWorld, d: descriptor_data, c: reset_com) -> None:
             "{}Set door {}@y as {}.", then, dirs[c.arg2], ("closed" if c.arg3 == 1 else "locked") if c.arg3 else "open"
         )
     elif k == "T":
-        text = str_format("{}Attach trigger @c{}@y [@c{:d}@y] to {}, % Chance {:d}", then, nn(nn(find_trigger(g, trig_vnum(c.arg2))).proto).name, c.arg2,
+        text = str_format("{}Attach trigger @c{}@y [@c{:d}@y] to {}, % Chance {:d}", then, nn(g.trigger_prototypes.find(trig_vnum(c.arg2))).name, c.arg2,
                           _attached_to(c.arg1), c.arg5)  # fmt: skip
     elif k == "V":
         text = str_format(
@@ -509,7 +510,7 @@ class zone_editor(olc_session):
             what = ("room" if room_of(g, room_vnum(vnum)) is not None
                     else "mob" if mob_proto_of(g, mob_vnum(vnum)) is not None
                     else "object" if obj_proto_of(g, obj_vnum(vnum)) is not None
-                    else "trigger" if find_trigger(g, trig_vnum(vnum)) is not None
+                    else "trigger" if g.trigger_prototypes.find(trig_vnum(vnum)) is not None
                     else "shop" if find_shop(g, shop_vnum(vnum)) is not None
                     else "guild" if find_guild(g, guild_vnum(vnum)) is not None
                     else "")  # fmt: skip

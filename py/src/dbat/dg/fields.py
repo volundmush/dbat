@@ -51,8 +51,7 @@ from dbat.consts import (
     size_names,
 )
 from dbat.dg.diagnostics import obj_room, script_log
-from dbat.dg.language import trig_get_vnum
-from dbat.dg.triggers import owner_ptr
+from dbat.dg.triggers import Trigger, owner_ptr
 from dbat.dg.uids import count_items, get_object_in_equip, uid_text, wear_position
 from dbat.entities import Character, Object, Room
 from dbat.entities.flags import has_flag, set_flag
@@ -61,7 +60,7 @@ from dbat.io.reader import c_atoll
 from dbat.name_table import type_name
 from dbat.net.messages import send_to_room
 from dbat.skills import Skill
-from dbat.structs import GameWorld, Trigger
+from dbat.structs import GameWorld
 from dbat.systems.class_ import level_exp
 from dbat.systems.fight import update_pos
 from dbat.systems.races import get_size
@@ -409,7 +408,7 @@ def char_field(q: FieldQuery, c: Character) -> str:
         if vd is not None:
             return vd.value
     assert q.trig is not None
-    script_log(q.g, "Trigger: {}, VNum {:d}. unknown char field: '{}'", q.trig.name, trig_get_vnum(q.g, q.trig),
+    script_log(q.g, "Trigger: {}, VNum {:d}. unknown char field: '{}'", q.trig.name, q.trig.vnum(),
                q.field)  # fmt: skip
     return ""
 
@@ -578,7 +577,7 @@ def obj_field(q: FieldQuery, o: Object) -> str:
     assert q.trig is not None
     if not str_eq_nocase(q.trig.name, _RENAME_TRIGGER):
         script_log(q.g, "Trigger: {}, VNum {:d}, type: {:d}. unknown object field: '{}'", q.trig.name,
-                   trig_get_vnum(q.g, q.trig), q.type, q.field)  # fmt: skip
+                   q.trig.vnum(), q.type, q.field)  # fmt: skip
     return ""
 
 
@@ -677,7 +676,7 @@ def room_field(q: FieldQuery, r: Room) -> str:
         if r.script is None:
             script_log(q.g, "Trigger: {}, Vnum {:d}, type {:d}. Trying to access Global var list of void. Apparently "
                        "this has not been set up!", q.trig.name if q.trig is not None else "none",
-                       trig_get_vnum(q.g, q.trig).value if q.trig is not None else -1, q.type)  # fmt: skip
+                       q.trig.vnum().value if q.trig is not None else -1, q.type)  # fmt: skip
             return ""
         vd = r.script.global_vars.find(q.field)
         return vd.value if vd is not None else ""
@@ -693,5 +692,5 @@ def room_field(q: FieldQuery, r: Room) -> str:
             return vd.value
     assert q.trig is not None
     script_log(q.g, "Trigger: {}, VNum {:d}, type: {:d}. unknown room field: '{}'", q.trig.name,
-               trig_get_vnum(q.g, q.trig), q.type, q.field)  # fmt: skip
+               q.trig.vnum(), q.type, q.field)  # fmt: skip
     return ""

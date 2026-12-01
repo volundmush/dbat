@@ -40,7 +40,6 @@ from dbat.consts import (
 from dbat.db.fileop import player_path
 from dbat.db.players.accounts import readUserIndex
 from dbat.db.players.pfile import load_char
-from dbat.dg.language import trig_get_vnum
 from dbat.entities import Character
 from dbat.entities.character_utils import (
     room_planet_zenith,
@@ -485,7 +484,7 @@ def _perform_immort_where(g: GameWorld, ch: Character, arg: str) -> None:
         if tch.is_npc() and script is not None:
             first = nn(script.triggers[0] if script.triggers else None)  # (a mob with an empty script: the C++ crashes)
             if len(script.triggers) == 1:
-                ch.send("[T{:>5d}] ", trig_get_vnum(g, first))
+                ch.send("[T{:>5d}] ", first.vnum())
             else:
                 ch.send("[TRIGS] ")
         ch.send("\r\n")
