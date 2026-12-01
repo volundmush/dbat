@@ -34,9 +34,6 @@ from dbat.consts import (
 )
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character, Object
-from dbat.entities.accessors import (
-    char_set_linker,
-)
 from dbat.entities.character_utils import (
     planet_check,
     send_to_imm,
@@ -124,7 +121,7 @@ def _telepathy_link(g: GameWorld, ch: Character, target: str) -> None:
         )
         linked.mindlink = None
         ch.mindlink = None
-        char_set_linker(ch, False)
+        ch.linker = False
         return
     vict = find_char(g, ch, search_target(target), FindFlag.CHAR_WORLD, "Link with the mind of who?\r\n")
     if reject(vict, g, ch):
@@ -178,7 +175,7 @@ def _telepathy_link(g: GameWorld, ch: Character, target: str) -> None:
     vict.send("@wIf this is undesirable, Try: meditate break@n\r\n")
     vict.mindlink = ch
     ch.mindlink = vict
-    char_set_linker(ch, True)
+    ch.linker = True
 
 
 # The word for an alignment: the first whose bound it is above

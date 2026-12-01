@@ -50,25 +50,8 @@ from dbat.db.etc.time_file import save_mud_time
 from dbat.db.etc.toplist import topWrite
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character
-from dbat.entities.accessors import (
-    char_get_linker,
-    char_get_overf,
-    char_get_real_abils_cha,
-    char_get_real_abils_con,
-    char_get_real_abils_dex,
-    char_get_real_abils_intel,
-    char_get_real_abils_str,
-    char_get_real_abils_wis,
-    char_set_linker,
-    char_set_overf,
-    char_set_real_abils_cha,
-    char_set_real_abils_con,
-    char_set_real_abils_dex,
-    char_set_real_abils_intel,
-    char_set_real_abils_str,
-    char_set_real_abils_wis,
-)
 from dbat.entities.characters import desc_is_playing
+from dbat.entities.field_paths import getter, setter
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
 from dbat.entities.objects import obj_get_vnum
@@ -141,27 +124,27 @@ def _set_trainagl(p: player_special_data, v: int) -> None:
 
 
 _STATS = (
-    _trained_stat("str", "strength", "Strength Progress    ", char_get_real_abils_str, char_set_real_abils_str, lambda p: p.trainstr, _set_trainstr, BONUS_BRAWNY, BONUS_WIMP, False,
+    _trained_stat("str", "strength", "Strength Progress    ", getter("real_abils.str"), setter("real_abils.str"), lambda p: p.trainstr, _set_trainstr, BONUS_BRAWNY, BONUS_WIMP, False,
                   (("@WYou throw a flurry of punches into the air at an invisible opponent.@n", "@W$n throws a flurry of punches into the air.@n"),
                    ("@WYou leap into the air and throw a wild kick at an invisible opponent@n", "@W$n leaps into the air and throws a wild kick at nothing.@n"),
                    ("@WYou leap high into the air and unleash a flurry of punches and kicks at an invisible opponent@n", "@W$n leaps high into the air and unleashes a flurry of punches and kicks at nothing.@n"))),
-    _trained_stat("spd", "speed", "Speed Progress       ", char_get_real_abils_cha, char_set_real_abils_cha, lambda p: p.trainspd, _set_trainspd, BONUS_QUICK, BONUS_SLOW, False,
+    _trained_stat("spd", "speed", "Speed Progress       ", getter("real_abils.cha"), setter("real_abils.cha"), lambda p: p.trainspd, _set_trainspd, BONUS_QUICK, BONUS_SLOW, False,
                   (("@WYou dash quickly around the surrounding area as fast as you can!@n", "@W$n dashes quickly around the surrounding area as fast as $e can!@n"),
                    ("@WYou dodge to the side as fast as you can!@n", "@W$n dodges to the side as fast as $e can!@n"),
                    ("@WYou dash backwards as fast as you can!@n", "@W$n dashes backwards as fast as $e can!@n"))),
-    _trained_stat("con", "constitution", "Constitution Progress", char_get_real_abils_con, char_set_real_abils_con, lambda p: p.traincon, _set_traincon, BONUS_STURDY, BONUS_FRAIL, False,
+    _trained_stat("con", "constitution", "Constitution Progress", getter("real_abils.con"), setter("real_abils.con"), lambda p: p.traincon, _set_traincon, BONUS_STURDY, BONUS_FRAIL, False,
                   (("@WYou leap into the air and then slam into the ground with your feet outstretched!@n", "@W$n leaps into the air and then slams into the ground with $s feet outstretched!?@n"),
                    ("@WYou leap into the air and then slam into the ground with your fists!@n", "@W$n leaps into the air and then slams into the ground with $s fists!?@n"),
                    ("@WYou leap into the air and then slam into the ground with your body!@n", "@W$n leaps into the air and then slams into the ground with $s body!?@n"))),
-    _trained_stat("int", "intelligence", "Intelligence Progress", char_get_real_abils_intel, char_set_real_abils_intel, lambda p: p.trainint, _set_trainint, BONUS_SCHOLARLY, BONUS_DULL, True,
+    _trained_stat("int", "intelligence", "Intelligence Progress", getter("real_abils.intel"), setter("real_abils.intel"), lambda p: p.trainint, _set_trainint, BONUS_SCHOLARLY, BONUS_DULL, True,
                   (("@WConcentrating you fly high into the air as fast as you can before settling slowly back to the ground.@n", "@W$n flies high into the air as fast as $e can before settling slowly back to the ground.@n"),
                    ("@WYou focus your ki at your outstretched hand and send a mild shockwave in that direction!@n", "@W$n focuses $s ki at $s outstretched hand and sends a mild shockwave in that direction!@n"),
                    ("@WYou concentrate on your ki and force torrents of it to rush out from your body randomly!@n", "@W$n seems to concentrate before torrents of ki randomly blasts out from $s body!@n"))),
-    _trained_stat("wis", "wisdom", "Wisdom Progress      ", char_get_real_abils_wis, char_set_real_abils_wis, lambda p: p.trainwis, _set_trainwis, BONUS_SAGE, BONUS_FOOLISH, True,
+    _trained_stat("wis", "wisdom", "Wisdom Progress      ", getter("real_abils.wis"), setter("real_abils.wis"), lambda p: p.trainwis, _set_trainwis, BONUS_SAGE, BONUS_FOOLISH, True,
                   (("@WYou close your eyes and wage a mental battle against an imaginary opponent.@n", "@W$n closes $s eyes for a moment and an expression of intensity forms on it.@n"),
                    ("@WYou look around and contemplate battle tactics for an imaginary scenario.@n", "@W$n looks around and appears to be imagining things that aren't there.@n"),
                    ("@WYou invent a battle plan for a battle that doesn't exist!@n", "@W$n seems to have thought of something.@n"))),
-    _trained_stat("agl", "agility", "Agility Progress     ", char_get_real_abils_dex, char_set_real_abils_dex, lambda p: p.trainagl, _set_trainagl, BONUS_AGILE, BONUS_CLUMSY, False,
+    _trained_stat("agl", "agility", "Agility Progress     ", getter("real_abils.dex"), setter("real_abils.dex"), lambda p: p.trainagl, _set_trainagl, BONUS_AGILE, BONUS_CLUMSY, False,
                   (("@WYou do a series of backflips through the air, landing gracefully on one foot a moment later.@n", "@W$n does a series of backflips through the air, landing gracefully on one foot a moment later.@n"),
                    ("@WYou flip forward and launch off your hands into the air. You land gracefully on one foot a moment later.@n", "@W$n flips forward and launches off $s hands into the air. Then $e lands gracefully on one foot a moment later.@n"),
                    ("@WYou flip to the side off one hand and then land on your feet.@n", "@W$n flips to the side off one hand and then lands on $s feet.@n"))),
@@ -698,7 +681,7 @@ def _break_mind_link(g: GameWorld, ch: Character) -> None:
     if linked is None:
         ch.send("You are not mind linked with anyone.\r\n")
         return
-    if char_get_linker(ch):
+    if ch.linker:
         ch.send("This is not how you break YOUR mind link.\r\n")
         return
     if ch.current_ki() < linked.maximum_ki() * 0.05:
@@ -719,7 +702,7 @@ def _break_mind_link(g: GameWorld, ch: Character) -> None:
         if linked.aff_abils.intel < axion_dice(g, -10) and not has_flag(linked, AffFlag.SHOCKED):
             linked.send("Your mind is shocked by the flood of mental energy that pushed it out!@n\r\n")
             set_flag(linked, AffFlag.SHOCKED, False)  # quirk: they aren't, though
-        char_set_linker(linked, False)
+        linked.linker = False
         linked.mindlink = None
         ch.mindlink = None
         return
@@ -1163,7 +1146,7 @@ def _player_tick(g: GameWorld, ch: Character, cash: bool) -> None:
     if vict is not None and vict.in_room != ch.in_room:
         vict.blocked = None
         ch.blocks = None
-    if char_get_overf(ch):
+    if ch.overf:
         mudlog(
             g,
             LOG_NRM,
@@ -1172,7 +1155,7 @@ def _player_tick(g: GameWorld, ch: Character, cash: bool) -> None:
             "OVERFLOW: {} has caused an overflow, check for illegal activity.",
             ch.display_name(),
         )
-        char_set_overf(ch, False)
+        ch.overf = False
     if ch.spam > 0:
         ch.spam = 0
 

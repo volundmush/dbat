@@ -8,7 +8,6 @@ from dbat.consts import (
     VAL_CONTAINER_FLAGS,
     ContainerFlag,
 )
-from dbat.dg.dg_lookup import obj_by_id
 from dbat.entities import Character, Object, ObjectTemplate
 from dbat.entities.components import character_to_room, object_to_room
 from dbat.entities.objects import obj_get_vnum
@@ -55,7 +54,7 @@ def char_to_room(g: GameWorld, ch: Character | None, room: room_vnum | None) -> 
 def object_list_new_owner(g: GameWorld, list_: id_list, ch: Character | None) -> None:
     """Set all carried_by to point to new owner"""
     for id_ in list_.ids():
-        obj = obj_by_id(g, id_)
+        obj = g.objects.find(id_)
         if obj is not None:
             object_list_new_owner(g, obj.contains, ch)
             obj.carried_by = ch

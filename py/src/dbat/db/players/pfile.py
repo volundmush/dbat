@@ -88,120 +88,11 @@ from dbat.db.fileop import player_path
 from dbat.db.players.index import get_ptable_by_name, save_player_index
 from dbat.db.players.script_vars import save_char_vars
 from dbat.entities import Character, Object
-from dbat.entities.accessors import (
-    char_get_conditions,
-    char_set_ability_trains,
-    char_set_absorbs,
-    char_set_accuracy,
-    char_set_accuracy_mod,
-    char_set_admlevel,
-    char_set_alignment,
-    char_set_armor,
-    char_set_aura,
-    char_set_bad_pws,
-    char_set_bank_gold,
-    char_set_baseki,
-    char_set_basepl,
-    char_set_basest,
-    char_set_blesslvl,
-    char_set_boosts,
-    char_set_class_level,
-    char_set_con_cooldown,
-    char_set_con_sdcooldown,
-    char_set_conditions,
-    char_set_dcount,
-    char_set_deathtime,
-    char_set_distfea,
-    char_set_droom,
-    char_set_exp,
-    char_set_eye,
-    char_set_feature,
-    char_set_forgetcount,
-    char_set_forgeting,
-    char_set_freeze_level,
-    char_set_fury,
-    char_set_gauntlet,
-    char_set_genome,
-    char_set_gold,
-    char_set_hairc,
-    char_set_hairl,
-    char_set_hairs,
-    char_set_height,
-    char_set_hometown,
-    char_set_host,
-    char_set_idnum,
-    char_set_ingestLearned,
-    char_set_invis_level,
-    char_set_kaioken,
-    char_set_lastint,
-    char_set_lastpl,
-    char_set_lboard,
-    char_set_level_adj,
-    char_set_lifeperc,
-    char_set_limb_condition,
-    char_set_load_room,
-    char_set_loguser,
-    char_set_majinize,
-    char_set_majinizer,
-    char_set_max_hit,
-    char_set_max_ki,
-    char_set_max_mana,
-    char_set_max_move,
-    char_set_moltexp,
-    char_set_moltlevel,
-    char_set_olc_zone,
-    char_set_pc_name,
-    char_set_poofin,
-    char_set_poofout,
-    char_set_position,
-    char_set_powerattack,
-    char_set_practice_points,
-    char_set_preference,
-    char_set_race_level,
-    char_set_racial_pref,
-    char_set_radar1,
-    char_set_radar2,
-    char_set_radar3,
-    char_set_rbank,
-    char_set_rdisplay,
-    char_set_real_abils_cha,
-    char_set_real_abils_con,
-    char_set_real_abils_dex,
-    char_set_real_abils_intel,
-    char_set_real_abils_str,
-    char_set_real_abils_wis,
-    char_set_relax_count,
-    char_set_rewtime,
-    char_set_rp,
-    char_set_sex,
-    char_set_size,
-    char_set_skill_slots,
-    char_set_skin,
-    char_set_starphase,
-    char_set_suppression,
-    char_set_tail_growth,
-    char_set_time_birth,
-    char_set_time_created,
-    char_set_time_logon,
-    char_set_time_maxage,
-    char_set_time_played,
-    char_set_trainagl,
-    char_set_traincon,
-    char_set_trainint,
-    char_set_trainspd,
-    char_set_trainstr,
-    char_set_trainwis,
-    char_set_transclass,
-    char_set_trp,
-    char_set_upgrade,
-    char_set_voice,
-    char_set_weight,
-    char_set_wimp_level,
-)
 from dbat.entities.affect import (
     affect_checked_specific,
     affect_is_loadable,
 )
+from dbat.entities.field_paths import get_path, set_path
 from dbat.entities.flags import has_flag
 from dbat.entities.game_world import game_now
 from dbat.flags import GameFlag
@@ -342,9 +233,8 @@ def _read_admin_flags(r: pfile_reader) -> None:
 
 def _read_player_flags(r: pfile_reader) -> None:
     """A PC's player flags, from the line (an NPC's are lost, logged, as char_get_player_flags() reads them)."""
-    from dbat.entities.accessors import ps_of
 
-    ps = ps_of(r.g, r.ch, "player_flags")
+    ps = r.ch.player_data("player_flags")
     flags = r.flags(PlayerFlag)
     if ps is not None:
         ps.player_flags = flags
@@ -352,9 +242,8 @@ def _read_player_flags(r: pfile_reader) -> None:
 
 def _read_pref(r: pfile_reader) -> None:
     """A PC's preferences, from the line (an NPC's are lost, logged, as char_get_pref() reads them)."""
-    from dbat.entities.accessors import ps_of
 
-    ps = ps_of(r.g, r.ch, "pref")
+    ps = r.ch.player_data("pref")
     flags = r.flags(PrefFlag)
     if ps is not None:
         ps.pref = flags
@@ -551,97 +440,79 @@ class pfile_tag:
     tag: str
     read: Callable[[pfile_reader], object]
     write: Callable[[pfile_writer, str], object] | None  # None for tags only read, from older files
+    path: str | None = None  # the character's field it holds, for a tag made by int_field() and the rest
+
+
+_ALWAYS = object()  # int_field's default for a tag written whatever its value
+
+
+def int_field(tag: str, path: str, default: object = _ALWAYS,
+              read: Callable[[pfile_reader], object] = pfile_reader.as_int) -> pfile_tag:  # fmt: skip
+    """A tag holding one field of the character, by its path: written unless it's the default (or always)."""
+    if default is _ALWAYS:
+        return pfile_tag(
+            tag, lambda r: set_path(r.ch, path, read(r)), lambda w, t: w.number(t, get_path(w.ch, path)), path
+        )
+    return pfile_tag(
+        tag,
+        lambda r: set_path(r.ch, path, read(r)),
+        lambda w, t: w.unless(t, get_path(w.ch, path), default),  # type: ignore[arg-type]
+        path,
+    )
+
+
+def text_field(tag: str, path: str, *, always: bool = False) -> pfile_tag:
+    """A tag holding one text field of the character: written unless it's empty (or always)."""
+    if always:
+        return pfile_tag(
+            tag, lambda r: set_path(r.ch, path, r.value), lambda w, t: w.text(t, get_path(w.ch, path)), path
+        )
+    return pfile_tag(
+        tag, lambda r: set_path(r.ch, path, r.value), lambda w, t: w.text_unless_empty(t, get_path(w.ch, path)), path
+    )
+
+
+def field_tag(tag: str, path: str, read: Callable[[pfile_reader], object],
+              write: Callable[[pfile_writer, str], object] | None) -> pfile_tag:  # fmt: skip
+    """A tag holding one field of the character, read by read, written by write (None: only read, from older files)."""
+    return pfile_tag(tag, lambda r: set_path(r.ch, path, read(r)), write, path)
 
 
 # In the order they are written
 PFILE_TAGS: tuple[pfile_tag, ...] = (
-    pfile_tag(
-        "Name", lambda r: char_set_pc_name(r.ch, r.value), lambda w, t: w.text_unless_empty(t, w.ch.display_name())
-    ),
-    pfile_tag("User", lambda r: char_set_loguser(r.ch, r.value), lambda w, t: w.text(t, w.ch.account_name())),
-    pfile_tag("Voic", lambda r: char_set_voice(r.ch, r.value), lambda w, t: w.text_unless_empty(t, w.ch.voice)),
-    pfile_tag("RPfe", lambda r: char_set_feature(r.ch, r.value), lambda w, t: w.text_unless_empty(t, w.ch.feature)),
-    pfile_tag(
-        "Trns",
-        lambda r: char_set_ability_trains(r.g, r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.ability_trains, 0),
-    ),
+    field_tag("Name", "name", lambda r: r.value, lambda w, t: w.text_unless_empty(t, w.ch.display_name())),
+    field_tag("User", "loguser", lambda r: r.value, lambda w, t: w.text(t, w.ch.account_name())),
+    text_field("Voic", "voice"),
+    text_field("RPfe", "feature"),
+    int_field("Trns", "ability_trains", 0),
     pfile_tag("Desc", _read_Desc, _write_Desc),
-    pfile_tag(
-        "PfIn",
-        lambda r: char_set_poofin(r.g, r.ch, r.value),
-        lambda w, t: w.text_unless_empty(t, w.ch.poofin),
-    ),
-    pfile_tag(
-        "PfOt",
-        lambda r: char_set_poofout(r.g, r.ch, r.value),
-        lambda w, t: w.text_unless_empty(t, w.ch.poofout),
-    ),
-    pfile_tag("Sex ", lambda r: char_set_sex(r.ch, r.as_int()), lambda w, t: w.unless(t, w.ch.sex, PFDEF_SEX)),
-    pfile_tag("Size", lambda r: char_set_size(r.ch, r.as_int()), lambda w, t: w.unless(t, w.ch.size, PFDEF_SIZE)),
+    text_field("PfIn", "poofin"),
+    text_field("PfOt", "poofout"),
+    int_field("Sex ", "sex", PFDEF_SEX),
+    int_field("Size", "size", PFDEF_SIZE),
     pfile_tag("Clas", lambda r: _read_sensei(r), lambda w, t: w.unless(t, w.ch.sensei.id, PFDEF_CLASS)),
     pfile_tag("Race", lambda r: _read_race(r), lambda w, t: w.unless(t, w.ch.race.id, PFDEF_RACE)),
     pfile_tag(
         "Raci",
-        lambda r: char_set_racial_pref(r.g, r.ch, r.as_int()),
+        lambda r: r.ch.set_racial_preference(r.as_int()),
         lambda w, t: w.unless(t, w.ch.racial_preference(), PFDEF_BANK),
     ),
-    pfile_tag(
-        "AdmL",
-        lambda r: char_set_admlevel(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.admlevel, PFDEF_LEVEL),
-    ),
-    pfile_tag(
-        "Levl",
-        lambda r: char_set_class_level(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.level, PFDEF_LEVEL),
-    ),
-    pfile_tag(
-        "HitD",
-        lambda r: char_set_race_level(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.race_level, PFDEF_LEVEL),
-    ),
-    pfile_tag(
-        "LvlA",
-        lambda r: char_set_level_adj(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.level_adj, PFDEF_LEVEL),
-    ),
-    pfile_tag(
-        "Home",
-        lambda r: char_set_hometown(r.ch, vnum_or_none(room_vnum, r.as_int())),
-        lambda w, t: w.unless(t, w.ch.hometown, PFDEF_HOMETOWN),
-    ),
-    pfile_tag("Id  ", lambda r: char_set_idnum(r.ch, c_atol(r.value)), lambda w, t: w.number(t, w.ch.idnum)),
-    pfile_tag("Brth", lambda r: char_set_time_birth(r.ch, r.as_llong()), lambda w, t: w.number(t, w.ch.time.birth)),
-    pfile_tag(
-        "Crtd",
-        lambda r: char_set_time_created(r.ch, r.as_llong()),
-        lambda w, t: w.number(t, w.ch.time.created),
-    ),
-    pfile_tag("MxAg", lambda r: char_set_time_maxage(r.ch, r.as_llong()), lambda w, t: w.number(t, w.ch.time.maxage)),
-    pfile_tag("Plyd", lambda r: char_set_time_played(r.ch, r.as_llong()), lambda w, t: w.number(t, w.ch.time.played)),
-    pfile_tag("Last", lambda r: char_set_time_logon(r.ch, r.as_llong()), lambda w, t: w.number(t, w.ch.time.logon)),
-    pfile_tag(
-        "Host",
-        lambda r: char_set_host(r.g, r.ch, r.value),
-        lambda w, t: w.text_unless_empty(t, w.ch.host),
-    ),
-    pfile_tag(
-        "Hite",
-        lambda r: char_set_height(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.height, PFDEF_HEIGHT),
-    ),
-    pfile_tag(
-        "Wate",
-        lambda r: char_set_weight(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.weight, PFDEF_HEIGHT),
-    ),
-    pfile_tag(
-        "Alin",
-        lambda r: char_set_alignment(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.alignment, PFDEF_ALIGNMENT),
-    ),
-    pfile_tag("Aura", lambda r: char_set_aura(r.ch, r.as_int()), lambda w, t: w.unless(t, w.ch.aura, PFDEF_SKIN)),
+    int_field("AdmL", "admlevel", PFDEF_LEVEL),
+    int_field("Levl", "level", PFDEF_LEVEL),
+    int_field("HitD", "race_level", PFDEF_LEVEL),
+    int_field("LvlA", "level_adj", PFDEF_LEVEL),
+    int_field("Home", "hometown", PFDEF_HOMETOWN, read=lambda r: vnum_or_none(room_vnum, r.as_int())),
+    int_field("Id  ", "idnum", read=lambda r: c_atol(r.value)),
+    int_field("Brth", "time.birth", read=pfile_reader.as_llong),
+    int_field("Crtd", "time.created", read=pfile_reader.as_llong),
+    int_field("MxAg", "time.maxage", read=pfile_reader.as_llong),
+    int_field("Plyd", "time.played", read=pfile_reader.as_llong),
+    int_field("Last", "time.logon", read=pfile_reader.as_llong),
+    text_field("Host", "host"),
+    int_field("Hite", "height", PFDEF_HEIGHT),
+    int_field("Wate", "weight", PFDEF_HEIGHT),
+    int_field("Alin", "alignment", PFDEF_ALIGNMENT),
+    int_field("Aura", "aura", PFDEF_SKIN),
     pfile_tag(
         "Act ",
         lambda r: _read_player_flags(r),
@@ -654,403 +525,164 @@ PFILE_TAGS: tuple[pfile_tag, ...] = (
     ),
     pfile_tag("Pref", lambda r: _read_pref(r), lambda w, t: w.flags(t, w.ch.preferences())),
     pfile_tag("AdmF", lambda r: _read_admin_flags(r), lambda w, t: w.flags(t, w.ch.admflags)),
-    pfile_tag(
-        "Wimp",
-        lambda r: char_set_wimp_level(r.g, r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.wimp_level, PFDEF_WIMPLEV),
-    ),
-    pfile_tag(
-        "PwrA",
-        lambda r: char_set_powerattack(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.powerattack, PFDEF_POWERATT),
-    ),
-    pfile_tag(
-        "Frez",
-        lambda r: char_set_freeze_level(r.g, r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.freeze_level, PFDEF_FREEZELEV),
-    ),
-    pfile_tag(
-        "Invs",
-        lambda r: char_set_invis_level(r.g, r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.invis_level, PFDEF_INVISLEV),
-    ),
-    pfile_tag(
-        "Room",
-        lambda r: char_set_load_room(r.g, r.ch, vnum_or_none(room_vnum, r.as_int())),
-        lambda w, t: w.unless(t, w.ch.load_room, PFDEF_LOADROOM),
-    ),
-    pfile_tag(
-        "Badp",
-        lambda r: char_set_bad_pws(r.g, r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.bad_pws, PFDEF_BADPWS),
-    ),
+    int_field("Wimp", "wimp_level", PFDEF_WIMPLEV),
+    int_field("PwrA", "powerattack", PFDEF_POWERATT),
+    int_field("Frez", "freeze_level", PFDEF_FREEZELEV),
+    int_field("Invs", "invis_level", PFDEF_INVISLEV),
+    int_field("Room", "load_room", PFDEF_LOADROOM, read=lambda r: vnum_or_none(room_vnum, r.as_int())),
+    int_field("Badp", "bad_pws", PFDEF_BADPWS),
     pfile_tag("Tcos", _read_Tcos, _write_Tcos),
     pfile_tag("SkCl", _read_SkCl, _write_SkCl),
     pfile_tag(
         "Hung",
-        lambda r: char_set_conditions(r.g, r.ch, HUNGER, r.as_int()),
-        lambda w, t: (
-            w.unless(t, char_get_conditions(w.g, w.ch, HUNGER), PFDEF_HUNGER) if w.ch.admlevel < ADMLVL_IMMORT else None
-        ),
+        lambda r: r.ch.set_condition(HUNGER, r.as_int()),
+        lambda w, t: w.unless(t, w.ch.condition(HUNGER), PFDEF_HUNGER) if w.ch.admlevel < ADMLVL_IMMORT else None,
     ),
     pfile_tag(
         "Thir",
-        lambda r: char_set_conditions(r.g, r.ch, THIRST, r.as_int()),
-        lambda w, t: (
-            w.unless(t, char_get_conditions(w.g, w.ch, THIRST), PFDEF_THIRST) if w.ch.admlevel < ADMLVL_IMMORT else None
-        ),
+        lambda r: r.ch.set_condition(THIRST, r.as_int()),
+        lambda w, t: w.unless(t, w.ch.condition(THIRST), PFDEF_THIRST) if w.ch.admlevel < ADMLVL_IMMORT else None,
     ),
     pfile_tag(
         "Drnk",
-        lambda r: char_set_conditions(r.g, r.ch, DRUNK, r.as_int()),
-        lambda w, t: (
-            w.unless(t, char_get_conditions(w.g, w.ch, DRUNK), PFDEF_DRUNK) if w.ch.admlevel < ADMLVL_IMMORT else None
-        ),
+        lambda r: r.ch.set_condition(DRUNK, r.as_int()),
+        lambda w, t: w.unless(t, w.ch.condition(DRUNK), PFDEF_DRUNK) if w.ch.admlevel < ADMLVL_IMMORT else None,
     ),
-    pfile_tag(
-        "Str ",
-        lambda r: char_set_real_abils_str(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.aff_abils.str, PFDEF_STR),
+    field_tag("Str ", "real_abils.str", pfile_reader.as_int, lambda w, t: w.unless(t, w.ch.aff_abils.str, PFDEF_STR)),
+    field_tag(
+        "Int ", "real_abils.intel", pfile_reader.as_int, lambda w, t: w.unless(t, w.ch.aff_abils.intel, PFDEF_INT)
     ),
-    pfile_tag(
-        "Int ",
-        lambda r: char_set_real_abils_intel(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.aff_abils.intel, PFDEF_INT),
-    ),
-    pfile_tag(
-        "Wis ",
-        lambda r: char_set_real_abils_wis(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.aff_abils.wis, PFDEF_WIS),
-    ),
-    pfile_tag(
-        "Dex ",
-        lambda r: char_set_real_abils_dex(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.aff_abils.dex, PFDEF_DEX),
-    ),
-    pfile_tag(
-        "Con ",
-        lambda r: char_set_real_abils_con(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.aff_abils.con, PFDEF_CON),
-    ),
-    pfile_tag(
-        "Cha ",
-        lambda r: char_set_real_abils_cha(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.aff_abils.cha, PFDEF_CHA),
-    ),
-    pfile_tag(
-        "Cool",
-        lambda r: char_set_con_cooldown(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.con_cooldown, PFDEF_BANK),
-    ),
-    pfile_tag(
+    field_tag("Wis ", "real_abils.wis", pfile_reader.as_int, lambda w, t: w.unless(t, w.ch.aff_abils.wis, PFDEF_WIS)),
+    field_tag("Dex ", "real_abils.dex", pfile_reader.as_int, lambda w, t: w.unless(t, w.ch.aff_abils.dex, PFDEF_DEX)),
+    field_tag("Con ", "real_abils.con", pfile_reader.as_int, lambda w, t: w.unless(t, w.ch.aff_abils.con, PFDEF_CON)),
+    field_tag("Cha ", "real_abils.cha", pfile_reader.as_int, lambda w, t: w.unless(t, w.ch.aff_abils.cha, PFDEF_CHA)),
+    int_field("Cool", "con_cooldown", PFDEF_BANK),
+    field_tag(
         "Scoo",
-        lambda r: char_set_con_sdcooldown(r.ch, r.as_int()),
+        "con_sdcooldown",
+        pfile_reader.as_int,
         lambda w, t: w.number(t, w.ch.con_sdcooldown) if w.ch.con_cooldown != PFDEF_BANK else None,
     ),
-    pfile_tag("Ac  ", lambda r: char_set_armor(r.ch, r.as_int()), lambda w, t: w.unless(t, w.ch.armor, PFDEF_AC)),
-    pfile_tag(
-        "Abso",
-        lambda r: char_set_absorbs(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.absorbs, PFDEF_GOLD),
-    ),
-    pfile_tag(
-        "INGl",
-        lambda r: char_set_ingestLearned(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.ingestLearned, PFDEF_GOLD),
-    ),
-    pfile_tag(
-        "Upgr",
-        lambda r: char_set_upgrade(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.upgrade, PFDEF_GOLD),
-    ),
-    pfile_tag(
+    int_field("Ac  ", "armor", PFDEF_AC),
+    int_field("Abso", "absorbs", PFDEF_GOLD),
+    int_field("INGl", "ingestLearned", PFDEF_GOLD),
+    int_field("Upgr", "upgrade", PFDEF_GOLD),
+    field_tag(
         "Forg",
-        lambda r: char_set_forgeting(r.ch, Skill.by_id(r.as_int())),
+        "forgeting",
+        lambda r: Skill.by_id(r.as_int()),
         lambda w, t: w.unless(t, _id_of(w.ch.forgeting), PFDEF_BANK),
     ),
-    pfile_tag(
-        "Forc",
-        lambda r: char_set_forgetcount(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.forgetcount, PFDEF_BANK),
-    ),
-    pfile_tag(
-        "Kaio",
-        lambda r: char_set_kaioken(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.kaioken, PFDEF_GOLD),
-    ),
-    pfile_tag("Gold", lambda r: char_set_gold(r.ch, r.as_int()), lambda w, t: w.unless(t, w.ch.gold, PFDEF_GOLD)),
-    pfile_tag(
-        "Bank",
-        lambda r: char_set_bank_gold(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.bank_gold, PFDEF_BANK),
-    ),
-    pfile_tag("Exp ", lambda r: char_set_exp(r.ch, r.as_llong()), lambda w, t: w.unless(t, w.ch.exp, PFDEF_EXP)),
-    pfile_tag(
-        "Tcla",
-        lambda r: char_set_transclass(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.transclass, PFDEF_EXP),
-    ),
-    pfile_tag(
-        "Mexp",
-        lambda r: char_set_moltexp(r.ch, r.number64()),
-        lambda w, t: w.unless(t, w.ch.moltexp, PFDEF_EXP),
-    ),
-    pfile_tag(
-        "Majm",
-        lambda r: char_set_majinizer(r.ch, r.number64()),
-        lambda w, t: w.unless(t, w.ch.majinizer, PFDEF_EXP),
-    ),
-    pfile_tag(
-        "Mlvl",
-        lambda r: char_set_moltlevel(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.moltlevel, PFDEF_EXP),
-    ),
-    pfile_tag(
-        "Fisd",
-        lambda r: char_set_accuracy_mod(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.accuracy_mod, PFDEF_ACCURACY),
-    ),
-    pfile_tag(
-        "Pole",
-        lambda r: char_set_accuracy(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.accuracy, PFDEF_ACCURACY),
-    ),
-    pfile_tag(
-        "Prff",
-        lambda r: char_set_preference(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.preference, PFDEF_EYE),
-    ),
+    int_field("Forc", "forgetcount", PFDEF_BANK),
+    int_field("Kaio", "kaioken", PFDEF_GOLD),
+    int_field("Gold", "gold", PFDEF_GOLD),
+    int_field("Bank", "bank_gold", PFDEF_BANK),
+    int_field("Exp ", "exp", PFDEF_EXP, read=pfile_reader.as_llong),
+    int_field("Tcla", "transclass", PFDEF_EXP),
+    int_field("Mexp", "moltexp", PFDEF_EXP, read=lambda r: r.number64()),
+    int_field("Majm", "majinizer", PFDEF_EXP, read=lambda r: r.number64()),
+    int_field("Mlvl", "moltlevel", PFDEF_EXP),
+    int_field("Fisd", "accuracy_mod", PFDEF_ACCURACY),
+    int_field("Pole", "accuracy", PFDEF_ACCURACY),
+    int_field("Prff", "preference", PFDEF_EYE),
     pfile_tag(
         "Spek",
         lambda r: r.ch.set_speaking(r.as_int()),
         lambda w, t: w.unless(t, w.ch.speaking(), PFDEF_SPEAKING),
     ),
-    pfile_tag(
+    field_tag(
         "Olc ",
-        lambda r: char_set_olc_zone(r.g, r.ch, vnum_or_none(zone_vnum, r.as_int())),
+        "olc_zone",
+        lambda r: vnum_or_none(zone_vnum, r.as_int()),
         lambda w, t: w.unless(t, raw_or_none(w.ch.olc_zone), raw_or_none(PFDEF_OLC)),
     ),
-    pfile_tag(
-        "Gaun",
-        lambda r: char_set_gauntlet(r.g, r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.gauntlet, PFDEF_GAUNTLET),
-    ),
-    pfile_tag(
-        "Geno",
-        lambda r: char_set_genome(r.ch, 0, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.genome[(0)], PFDEF_EYE),
-    ),
-    pfile_tag(
-        "Gen1",
-        lambda r: char_set_genome(r.ch, 1, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.genome[(1)], PFDEF_EYE),
-    ),
-    pfile_tag(
-        "Posi",
-        lambda r: char_set_position(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.position, POS_STANDING),
-    ),
-    pfile_tag(
-        "LFPC",
-        lambda r: char_set_lifeperc(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.lifeperc, PFDEF_WEIGHT),
-    ),
-    pfile_tag(
-        "Bpl ", lambda r: char_set_basepl(r.ch, r.number64()), lambda w, t: w.unless(t, w.ch.basepl, PFDEF_BASEPL)
-    ),
-    pfile_tag(
-        "Bki ", lambda r: char_set_baseki(r.ch, r.number64()), lambda w, t: w.unless(t, w.ch.baseki, PFDEF_BASEKI)
-    ),
-    pfile_tag(
-        "Bst ", lambda r: char_set_basest(r.ch, r.number64()), lambda w, t: w.unless(t, w.ch.basest, PFDEF_BASEST)
-    ),
-    pfile_tag(
-        "Droo",
-        lambda r: char_set_droom(r.ch, vnum_or_none(room_vnum, r.as_int())),
-        lambda w, t: w.unless(t, w.ch.droom, PFDEF_DROOM),
-    ),
-    pfile_tag("Hrl ", lambda r: char_set_hairl(r.ch, r.as_int()), lambda w, t: w.unless(t, w.ch.hairl, PFDEF_HAIRL)),
-    pfile_tag("Hrs ", lambda r: char_set_hairs(r.ch, r.as_int()), lambda w, t: w.unless(t, w.ch.hairs, PFDEF_HAIRS)),
-    pfile_tag("Hrc ", lambda r: char_set_hairc(r.ch, r.as_int()), lambda w, t: w.unless(t, w.ch.hairc, PFDEF_HAIRC)),
-    pfile_tag("Skn ", lambda r: char_set_skin(r.ch, r.as_int()), lambda w, t: w.unless(t, w.ch.skin, PFDEF_SKIN)),
-    pfile_tag("Eye ", lambda r: char_set_eye(r.ch, r.as_int()), lambda w, t: w.unless(t, w.ch.eye, PFDEF_EYE)),
-    pfile_tag(
-        "Phas",
-        lambda r: char_set_distfea(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.distfea, PFDEF_DISTFEA),
-    ),
-    pfile_tag("Fury", lambda r: char_set_fury(r.ch, r.as_int()), lambda w, t: w.unless(t, w.ch.fury, PFDEF_HAIRL)),
-    pfile_tag(
-        "Rad1",
-        lambda r: char_set_radar1(r.ch, vnum_or_none(room_vnum, r.as_int())),
-        lambda w, t: w.unless(t, w.ch.radar1, PFDEF_RADAR1),
-    ),
-    pfile_tag(
-        "Rad2",
-        lambda r: char_set_radar2(r.ch, vnum_or_none(room_vnum, r.as_int())),
-        lambda w, t: w.unless(t, w.ch.radar2, PFDEF_RADAR2),
-    ),
-    pfile_tag(
-        "Rad3",
-        lambda r: char_set_radar3(r.ch, vnum_or_none(room_vnum, r.as_int())),
-        lambda w, t: w.unless(t, w.ch.radar3, PFDEF_RADAR3),
-    ),
-    pfile_tag(
-        "Lpla",
-        lambda r: char_set_lastpl(r.ch, r.as_llong()),
-        lambda w, t: w.unless(t, w.ch.lastpl, PFDEF_LPLAY),
-    ),
-    pfile_tag(
-        "Lint",
-        lambda r: char_set_lastint(r.ch, r.as_llong()),
-        lambda w, t: w.unless(t, w.ch.lastint, PFDEF_LPLAY),
-    ),
-    pfile_tag(
-        "Deat",
-        lambda r: char_set_deathtime(r.ch, r.as_llong()),
-        lambda w, t: w.unless(t, w.ch.deathtime, PFDEF_LPLAY),
-    ),
-    pfile_tag(
-        "Rtim",
-        lambda r: char_set_rewtime(r.ch, r.as_llong()),
-        lambda w, t: w.unless(t, w.ch.rewtime, PFDEF_LPLAY),
-    ),
-    pfile_tag(
-        "Boos",
-        lambda r: char_set_boosts(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.boosts, PFDEF_DISTFEA),
-    ),
-    pfile_tag(
-        "Maji",
-        lambda r: char_set_majinize(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.majinize, PFDEF_LPLAY),
-    ),
-    pfile_tag(
-        "Blss",
-        lambda r: char_set_blesslvl(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.blesslvl, PFDEF_HEIGHT),
-    ),
-    pfile_tag(
-        "Boam",
-        lambda r: char_set_lboard(r.ch, 0, r.as_llong()),
-        lambda w, t: w.unless(t, w.ch.lboard[(0)], PFDEF_BOARD),
-    ),
-    pfile_tag(
-        "Boai",
-        lambda r: char_set_lboard(r.ch, 1, r.as_llong()),
-        lambda w, t: w.unless(t, w.ch.lboard[(1)], PFDEF_BOARD),
-    ),
-    pfile_tag(
-        "Boac",
-        lambda r: char_set_lboard(r.ch, 2, r.as_llong()),
-        lambda w, t: w.unless(t, w.ch.lboard[(2)], PFDEF_BOARD),
-    ),
-    pfile_tag(
-        "Boad",
-        lambda r: char_set_lboard(r.ch, 3, r.as_llong()),
-        lambda w, t: w.unless(t, w.ch.lboard[(3)], PFDEF_BOARD),
-    ),
-    pfile_tag(
-        "Boab",
-        lambda r: char_set_lboard(r.ch, 4, r.as_llong()),
-        lambda w, t: w.unless(t, w.ch.lboard[(4)], PFDEF_BOARD),
-    ),
-    pfile_tag(
+    int_field("Gaun", "gauntlet", PFDEF_GAUNTLET),
+    int_field("Geno", "genome[0]", PFDEF_EYE),
+    int_field("Gen1", "genome[1]", PFDEF_EYE),
+    int_field("Posi", "position", POS_STANDING),
+    int_field("LFPC", "lifeperc", PFDEF_WEIGHT),
+    int_field("Bpl ", "basepl", PFDEF_BASEPL, read=lambda r: r.number64()),
+    int_field("Bki ", "baseki", PFDEF_BASEKI, read=lambda r: r.number64()),
+    int_field("Bst ", "basest", PFDEF_BASEST, read=lambda r: r.number64()),
+    int_field("Droo", "droom", PFDEF_DROOM, read=lambda r: vnum_or_none(room_vnum, r.as_int())),
+    int_field("Hrl ", "hairl", PFDEF_HAIRL),
+    int_field("Hrs ", "hairs", PFDEF_HAIRS),
+    int_field("Hrc ", "hairc", PFDEF_HAIRC),
+    int_field("Skn ", "skin", PFDEF_SKIN),
+    int_field("Eye ", "eye", PFDEF_EYE),
+    int_field("Phas", "distfea", PFDEF_DISTFEA),
+    int_field("Fury", "fury", PFDEF_HAIRL),
+    int_field("Rad1", "radar1", PFDEF_RADAR1, read=lambda r: vnum_or_none(room_vnum, r.as_int())),
+    int_field("Rad2", "radar2", PFDEF_RADAR2, read=lambda r: vnum_or_none(room_vnum, r.as_int())),
+    int_field("Rad3", "radar3", PFDEF_RADAR3, read=lambda r: vnum_or_none(room_vnum, r.as_int())),
+    int_field("Lpla", "lastpl", PFDEF_LPLAY, read=pfile_reader.as_llong),
+    int_field("Lint", "lastint", PFDEF_LPLAY, read=pfile_reader.as_llong),
+    int_field("Deat", "deathtime", PFDEF_LPLAY, read=pfile_reader.as_llong),
+    int_field("Rtim", "rewtime", PFDEF_LPLAY, read=pfile_reader.as_llong),
+    int_field("Boos", "boosts", PFDEF_DISTFEA),
+    int_field("Maji", "majinize", PFDEF_LPLAY),
+    int_field("Blss", "blesslvl", PFDEF_HEIGHT),
+    int_field("Boam", "lboard[0]", PFDEF_BOARD, read=pfile_reader.as_llong),
+    int_field("Boai", "lboard[1]", PFDEF_BOARD, read=pfile_reader.as_llong),
+    int_field("Boac", "lboard[2]", PFDEF_BOARD, read=pfile_reader.as_llong),
+    int_field("Boad", "lboard[3]", PFDEF_BOARD, read=pfile_reader.as_llong),
+    int_field("Boab", "lboard[4]", PFDEF_BOARD, read=pfile_reader.as_llong),
+    field_tag(
         "Lira",
-        lambda r: char_set_limb_condition(r.ch, 0, r.as_int()),
+        "limb_condition[0]",
+        pfile_reader.as_int,
         lambda w, t: w.unless(t, w.ch.limb_condition[(0)], PFDEF_BOARD),
     ),
-    pfile_tag(
+    field_tag(
         "Lila",
-        lambda r: char_set_limb_condition(r.ch, 1, r.as_int()),
+        "limb_condition[1]",
+        pfile_reader.as_int,
         lambda w, t: w.unless(t, w.ch.limb_condition[(1)], PFDEF_BOARD),
     ),
-    pfile_tag(
+    field_tag(
         "Lirl",
-        lambda r: char_set_limb_condition(r.ch, 2, r.as_int()),
+        "limb_condition[2]",
+        pfile_reader.as_int,
         lambda w, t: w.unless(t, w.ch.limb_condition[(2)], PFDEF_BOARD),
     ),
-    pfile_tag(
+    field_tag(
         "Lill",
-        lambda r: char_set_limb_condition(r.ch, 3, r.as_int()),
+        "limb_condition[3]",
+        pfile_reader.as_int,
         lambda w, t: w.unless(t, w.ch.limb_condition[(3)], PFDEF_BOARD),
     ),
-    pfile_tag("RPP ", lambda r: char_set_rp(r.ch, r.as_int()), lambda w, t: w.unless(t, w.ch.rp, PFDEF_SKIN)),
-    pfile_tag("RBan", lambda r: char_set_rbank(r.ch, r.as_int()), lambda w, t: w.unless(t, w.ch.rbank, PFDEF_SKIN)),
-    pfile_tag(
-        "Supp",
-        lambda r: char_set_suppression(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.suppression, PFDEF_SKIN),
-    ),
+    int_field("RPP ", "rp", PFDEF_SKIN),
+    int_field("RBan", "rbank", PFDEF_SKIN),
+    int_field("Supp", "suppression", PFDEF_SKIN),
     pfile_tag(
         "Sups",
         lambda r: r.ch.set_suppressed(r.as_int()),
         lambda w, t: w.unless(t, w.ch.suppressed(), PFDEF_SKIN),
     ),
-    pfile_tag("Trp ", lambda r: char_set_trp(r.ch, r.as_int()), lambda w, t: w.unless(t, w.ch.trp, PFDEF_SKIN)),
-    pfile_tag("Deac", lambda r: char_set_dcount(r.ch, r.as_int()), lambda w, t: w.unless(t, w.ch.dcount, PFDEF_EYE)),
-    pfile_tag(
-        "Trag",
-        lambda r: char_set_trainagl(r.g, r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.trainagl, PFDEF_EYE),
-    ),
-    pfile_tag(
-        "Trco",
-        lambda r: char_set_traincon(r.g, r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.traincon, PFDEF_EYE),
-    ),
-    pfile_tag(
-        "Trin",
-        lambda r: char_set_trainint(r.g, r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.trainint, PFDEF_EYE),
-    ),
-    pfile_tag(
-        "Trsp",
-        lambda r: char_set_trainspd(r.g, r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.trainspd, PFDEF_EYE),
-    ),
-    pfile_tag(
-        "Trst",
-        lambda r: char_set_trainstr(r.g, r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.trainstr, PFDEF_EYE),
-    ),
-    pfile_tag(
-        "Trwi",
-        lambda r: char_set_trainwis(r.g, r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.trainwis, PFDEF_EYE),
-    ),
-    pfile_tag(
-        "Phse",
-        lambda r: char_set_starphase(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.starphase, PFDEF_EYE),
-    ),
+    int_field("Trp ", "trp", PFDEF_SKIN),
+    int_field("Deac", "dcount", PFDEF_EYE),
+    int_field("Trag", "trainagl", PFDEF_EYE),
+    int_field("Trco", "traincon", PFDEF_EYE),
+    int_field("Trin", "trainint", PFDEF_EYE),
+    int_field("Trsp", "trainspd", PFDEF_EYE),
+    int_field("Trst", "trainstr", PFDEF_EYE),
+    int_field("Trwi", "trainwis", PFDEF_EYE),
+    int_field("Phse", "starphase", PFDEF_EYE),
     pfile_tag("Mimi", lambda r: _read_mimic(r), lambda w, t: _write_mimic(w, t)),
-    pfile_tag(
-        "Slot",
-        lambda r: char_set_skill_slots(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.skill_slots, PFDEF_EYE),
-    ),
-    pfile_tag(
-        "Tgro",
-        lambda r: char_set_tail_growth(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.tail_growth, PFDEF_EYE),
-    ),
-    pfile_tag("rDis", lambda r: char_set_rdisplay(r.ch, r.value), lambda w, t: w.text_unless_empty(t, w.ch.rdisplay)),
-    pfile_tag(
-        "Rela",
-        lambda r: char_set_relax_count(r.ch, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.relax_count, PFDEF_EYE),
-    ),
+    int_field("Slot", "skill_slots", PFDEF_EYE),
+    int_field("Tgro", "tail_growth", PFDEF_EYE),
+    text_field("rDis", "rdisplay"),
+    int_field("Rela", "relax_count", PFDEF_EYE),
     pfile_tag("Skil", lambda r: read_skills(r, False), lambda w, t: write_skills(w, t, False)),
     pfile_tag("Bonu", _read_Bonu, _write_Bonu),
     pfile_tag("SklB", lambda r: read_skills(r, True), lambda w, t: write_skills(w, t, True)),
     pfile_tag("Affs", lambda r: read_affects(r), _write_Affs),
     pfile_tag("Colr", _read_Colr, _write_Colr),
-    pfile_tag("Lern", lambda r: char_set_practice_points(r.g, r.ch, r.as_int()), None),
-    pfile_tag("Hit ", lambda r: char_set_max_hit(r.ch, r.current_and_max()), None),
-    pfile_tag("Mana", lambda r: char_set_max_mana(r.ch, r.current_and_max()), None),
-    pfile_tag("Move", lambda r: char_set_max_move(r.ch, r.current_and_max()), None),
-    pfile_tag("Ki  ", lambda r: char_set_max_ki(r.ch, r.current_and_max()), None),
+    field_tag("Lern", "practice_points", pfile_reader.as_int, None),
+    field_tag("Hit ", "max_hit", lambda r: r.current_and_max(), None),
+    field_tag("Mana", "max_mana", lambda r: r.current_and_max(), None),
+    field_tag("Move", "max_move", lambda r: r.current_and_max(), None),
+    field_tag("Ki  ", "max_ki", lambda r: r.current_and_max(), None),
     pfile_tag("LF  ", lambda r: None, None),
     pfile_tag("Affv", _read_Affv, None),
     pfile_tag("Ecls", _read_Ecls, None),
@@ -1195,9 +827,9 @@ def load_char(g: GameWorld, name: str, ch: Character) -> int:
     ch.freeze_level = PFDEF_FREEZELEV
     ch.wimp_level = PFDEF_WIMPLEV
     ch.powerattack = PFDEF_POWERATT
-    char_set_conditions(g, ch, HUNGER, PFDEF_HUNGER)
-    char_set_conditions(g, ch, THIRST, PFDEF_THIRST)
-    char_set_conditions(g, ch, DRUNK, PFDEF_DRUNK)
+    ch.set_condition(HUNGER, PFDEF_HUNGER)
+    ch.set_condition(THIRST, PFDEF_THIRST)
+    ch.set_condition(DRUNK, PFDEF_DRUNK)
     ch.bad_pws = PFDEF_BADPWS
     for _ in range(NUM_CLASSES):
         ch.practice_points = PFDEF_PRACTICES
@@ -1208,7 +840,7 @@ def load_char(g: GameWorld, name: str, ch: Character) -> int:
     ch.bank_gold = PFDEF_BANK
     ch.absorbs = PFDEF_BANK
     ch.ingestLearned = PFDEF_BANK
-    char_set_racial_pref(g, ch, PFDEF_BANK)
+    ch.set_racial_preference(PFDEF_BANK)
     ch.upgrade = PFDEF_BANK
     ch.forgeting = None  # (PFDEF_BANK, 0: none)
     ch.forgetcount = PFDEF_BANK
@@ -1261,10 +893,10 @@ def load_char(g: GameWorld, name: str, ch: Character) -> int:
         for i in Skill:  # (the C++ also gave them 100 in the numbers no skill had)
             ch.set_skill_base(i, 100)
         for c in (HUNGER, THIRST, DRUNK):
-            char_set_conditions(g, ch, c, -1)
+            ch.set_condition(c, -1)
     if ch.race is Race.ANDROID:
         for c in (HUNGER, THIRST, DRUNK):
-            char_set_conditions(g, ch, c, -1)
+            ch.set_condition(c, -1)
     return id_
 
 

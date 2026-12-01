@@ -51,48 +51,11 @@ from dbat.db.objsave import Crash_rentsave
 from dbat.db.players.accounts import readUserIndex
 from dbat.db.players.pfile import load_char, save_char
 from dbat.entities import Character
-from dbat.entities.accessors import (
-    char_set_ability_trains,
-    char_set_absorbs,
-    char_set_alignment,
-    char_set_armor,
-    char_set_aura,
-    char_set_bank_gold,
-    char_set_baseki,
-    char_set_basepl,
-    char_set_basest,
-    char_set_boosts,
-    char_set_clones,
-    char_set_conditions,
-    char_set_dcount,
-    char_set_droom,
-    char_set_exp,
-    char_set_eye,
-    char_set_feat_points,
-    char_set_feature,
-    char_set_gold,
-    char_set_hairc,
-    char_set_hairl,
-    char_set_hairs,
-    char_set_max_hit,
-    char_set_max_mana,
-    char_set_max_move,
-    char_set_racial_pref,
-    char_set_real_abils_cha,
-    char_set_real_abils_con,
-    char_set_real_abils_dex,
-    char_set_real_abils_intel,
-    char_set_real_abils_str,
-    char_set_real_abils_wis,
-    char_set_skill_slots,
-    char_set_skin,
-    char_set_transclass,
-    char_set_upgrade,
-)
 from dbat.entities.character_utils import (
     send_to_imm,
 )
 from dbat.entities.characters import clear_char, desc_is_playing
+from dbat.entities.field_paths import set_path, setter
 from dbat.entities.flags import has_flag, set_flag, toggle_flag
 from dbat.entities.game_world import game_now
 from dbat.entities.iterate import room_people
@@ -772,13 +735,13 @@ def _condition(condition: int) -> Callable[[_setting], bool]:
 
     def apply(s: _setting) -> bool:
         if str_eq_nocase(s.val, "off"):
-            char_set_conditions(s.g, s.vict, condition, -1)
+            s.vict.set_condition(condition, -1)
             s.ch.send("{}'s {} now off.\r\n", s.vict.display_name(), s.field)
             return True
         if not is_number(s.val):
             return s.says("Must be 'off' or a value from 0 to 48.\r\n", False)
         s.value = parse_int(s.val)
-        char_set_conditions(s.g, s.vict, condition, s.clamp(0, 48))
+        s.vict.set_condition(condition, s.clamp(0, 48))
         s.ch.send("{}'s {} set to {:d}.\r\n", s.vict.display_name(), s.field, s.value)
         return True
 
@@ -1008,24 +971,24 @@ _SET_FIELDS = (
     _set_field("invstart", ADMLVL_GOD, _PC, _BINARY, _act_flag(PlayerFlag.INVSTART)),
     _set_field("title", ADMLVL_GOD, _PC, _MISC, _set_title),
     _set_field("nosummon", ADMLVL_GRGOD, _PC, _BINARY, _set_nosummon),
-    _set_field("maxpl", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(char_set_max_hit, "maxpl")),
-    _set_field("maxki", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(char_set_max_mana, "maxki")),
-    _set_field("maxst", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(char_set_max_move, "maxsta")),
+    _set_field("maxpl", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(setter("max_hit"), "maxpl")),
+    _set_field("maxki", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(setter("max_mana"), "maxki")),
+    _set_field("maxst", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(setter("max_move"), "maxsta")),
     _set_field("pl", ADMLVL_BUILDER, _BOTH, _NUMBER, _does_nothing),  # the legacy hit field it set no longer exists
     _set_field("ki", ADMLVL_BUILDER, _BOTH, _NUMBER, _does_nothing),  # the legacy mana field it set no longer exists
     _set_field("sta", ADMLVL_BUILDER, _BOTH, _NUMBER, _does_nothing),  # the legacy move field it set no longer exists
-    _set_field("align", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(char_set_alignment, "align", -1000, 1000, True)),
-    _set_field("str", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(char_set_real_abils_str, "str", 0, 100, True)),
+    _set_field("align", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(setter("alignment"), "align", -1000, 1000, True)),
+    _set_field("str", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(setter("real_abils.str"), "str", 0, 100, True)),
     _set_field("stradd", ADMLVL_IMPL, _BOTH, _NUMBER, lambda s: s.says("Setting str_add does nothing now.\r\n", True)),
-    _set_field("int", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(char_set_real_abils_intel, "intel", 0, 100, True)),
-    _set_field("wis", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(char_set_real_abils_wis, "wis", 0, 100, True)),
-    _set_field("dex", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(char_set_real_abils_dex, "dex", 0, 100, True)),
-    _set_field("con", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(char_set_real_abils_con, "con", 0, 100, True)),
-    _set_field("cha", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(char_set_real_abils_cha, "speed", 0, 100, True)),
-    _set_field("ac", ADMLVL_IMPL, _BOTH, _NUMBER, _logged_set(char_set_armor, "armor index", -100, 500, True)),
-    _set_field("zenni", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(char_set_gold, "zenni", 0, 100000000)),
-    _set_field("bank", ADMLVL_BUILDER, _PC, _NUMBER, _logged_set(char_set_bank_gold, "bank", 0, 100000000)),
-    _set_field("exp", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(char_set_exp, "exp", 0, 50000000)),
+    _set_field("int", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(setter("real_abils.intel"), "intel", 0, 100, True)),
+    _set_field("wis", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(setter("real_abils.wis"), "wis", 0, 100, True)),
+    _set_field("dex", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(setter("real_abils.dex"), "dex", 0, 100, True)),
+    _set_field("con", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(setter("real_abils.con"), "con", 0, 100, True)),
+    _set_field("cha", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(setter("real_abils.cha"), "speed", 0, 100, True)),
+    _set_field("ac", ADMLVL_IMPL, _BOTH, _NUMBER, _logged_set(setter("armor"), "armor index", -100, 500, True)),
+    _set_field("zenni", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(setter("gold"), "zenni", 0, 100000000)),
+    _set_field("bank", ADMLVL_BUILDER, _PC, _NUMBER, _logged_set(setter("bank_gold"), "bank", 0, 100000000)),
+    _set_field("exp", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(setter("exp"), "exp", 0, 50000000)),
     _set_field("accuracy", ADMLVL_VICE, _BOTH, _NUMBER, _does_nothing),
     _set_field("damage", ADMLVL_VICE, _BOTH, _NUMBER, _does_nothing),  # damage mod no longer exists
     _set_field("invis", ADMLVL_IMPL, _PC, _NUMBER, _set_invis),
@@ -1060,49 +1023,51 @@ _SET_FIELDS = (
     _set_field("olc", ADMLVL_GRGOD, _PC, _MISC, _set_olc),
     _set_field("race", ADMLVL_VICE, _PC, _MISC, _set_race),
     _set_field(
-        "trains", ADMLVL_VICE, _PC, _NUMBER, lambda s: (char_set_ability_trains(s.g, s.vict, s.clamp(0, 500)), True)[1]
+        "trains", ADMLVL_VICE, _PC, _NUMBER, lambda s: (set_path(s.vict, "ability_trains", s.clamp(0, 500)), True)[1]
     ),
     _set_field(
-        "feats", ADMLVL_VICE, _PC, _NUMBER, lambda s: (char_set_feat_points(s.g, s.vict, s.clamp(0, 500)), True)[1]
+        "feats", ADMLVL_VICE, _PC, _NUMBER, lambda s: (set_path(s.vict, "feat_points", s.clamp(0, 500)), True)[1]
     ),
     _set_field("ethic", ADMLVL_GOD, _BOTH, _NUMBER, _affects_again),
     _set_field("unused1", ADMLVL_GRGOD, _BOTH, _NUMBER, _affects_again),
     _set_field("unused2", ADMLVL_GRGOD, _BOTH, _NUMBER, _affects_again),
     _set_field("adminlevel", ADMLVL_GRGOD, _PC, _NUMBER, _set_adminlevel),
-    _set_field("hairl", ADMLVL_VICE, _PC, _NUMBER, _look(char_set_hairl, 6)),
-    _set_field("hairs", ADMLVL_VICE, _PC, _NUMBER, _look(char_set_hairs, 13)),
-    _set_field("hairc", ADMLVL_VICE, _PC, _NUMBER, _look(char_set_hairc, 15)),
-    _set_field("skin", ADMLVL_VICE, _PC, _NUMBER, _look(char_set_skin, 12)),
-    _set_field("eye", ADMLVL_VICE, _PC, _NUMBER, _look(char_set_eye, 13)),
-    _set_field("basepl", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(char_set_basepl, "basepl")),
-    _set_field("baseki", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(char_set_baseki, "baseki")),
-    _set_field("basest", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(char_set_basest, "basest")),
+    _set_field("hairl", ADMLVL_VICE, _PC, _NUMBER, _look(setter("hairl"), 6)),
+    _set_field("hairs", ADMLVL_VICE, _PC, _NUMBER, _look(setter("hairs"), 13)),
+    _set_field("hairc", ADMLVL_VICE, _PC, _NUMBER, _look(setter("hairc"), 15)),
+    _set_field("skin", ADMLVL_VICE, _PC, _NUMBER, _look(setter("skin"), 12)),
+    _set_field("eye", ADMLVL_VICE, _PC, _NUMBER, _look(setter("eye"), 13)),
+    _set_field("basepl", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(setter("basepl"), "basepl")),
+    _set_field("baseki", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(setter("baseki"), "baseki")),
+    _set_field("basest", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(setter("basest"), "basest")),
     _set_field(
-        "droom", ADMLVL_GRGOD, _BOTH, _NUMBER, lambda s: (char_set_droom(s.vict, room_vnum(s.clamp(0, 20000))), True)[1]
+        "droom",
+        ADMLVL_GRGOD,
+        _BOTH,
+        _NUMBER,
+        lambda s: (set_path(s.vict, "droom", room_vnum(s.clamp(0, 20000))), True)[1],
     ),
-    _set_field("absorbs", ADMLVL_GRGOD, _BOTH, _NUMBER, _logged_set(char_set_absorbs, "absorbs", 0, 3)),
+    _set_field("absorbs", ADMLVL_GRGOD, _BOTH, _NUMBER, _logged_set(setter("absorbs"), "absorbs", 0, 3)),
     _set_field(
         "ugp",
         ADMLVL_GRGOD,
         _BOTH,
         _NUMBER,
-        lambda s: (char_set_upgrade(s.vict, s.vict.upgrade + s.clamp(1, 1000)), s.logged("upgrade points"))[1],
+        lambda s: (set_path(s.vict, "upgrade", s.vict.upgrade + s.clamp(1, 1000)), s.logged("upgrade points"))[1],
     ),
-    _set_field("aura", ADMLVL_IMMORT, _BOTH, _NUMBER, _logged_set(char_set_aura, "aura", 0, 8)),
+    _set_field("aura", ADMLVL_IMMORT, _BOTH, _NUMBER, _logged_set(setter("aura"), "aura", 0, 8)),
     _set_field("trp", ADMLVL_GRGOD, _BOTH, _NUMBER, lambda s: s.says("Use the reward command.\r\n", True)),
-    _set_field("boost", ADMLVL_GRGOD, _BOTH, _NUMBER, _quiet_set(char_set_boosts, -1000, 1000)),
+    _set_field("boost", ADMLVL_GRGOD, _BOTH, _NUMBER, _quiet_set(setter("boosts"), -1000, 1000)),
     _set_field("multi", ADMLVL_IMPL, _PC, _BINARY, _act_flag(PlayerFlag.MULTP)),
-    _set_field("deaths", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(char_set_dcount, "death count", -1000, 1000)),
+    _set_field("deaths", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(setter("dcount"), "death count", -1000, 1000)),
     _set_field("user", ADMLVL_IMPL, _PC, _MISC, lambda s: s.says("No.", True)),
     _set_field("phase", ADMLVL_IMMORT, _PC, _NUMBER, _set_phase),
-    _set_field(
-        "racial", ADMLVL_IMMORT, _PC, _NUMBER, lambda s: (char_set_racial_pref(s.g, s.vict, s.clamp(1, 3)), True)[1]
-    ),
-    _set_field("slots", ADMLVL_IMMORT, _PC, _NUMBER, _logged_set(char_set_skill_slots, "skill slots", 1, 1000)),
-    _set_field("feature", ADMLVL_IMMORT, _PC, _BINARY, lambda s: (char_set_feature(s.vict, ""), True)[1]),
-    _set_field("tclass", ADMLVL_VICE, _PC, _NUMBER, _logged_set(char_set_transclass, "transformation class", 1, 3)),
-    _set_field("clones", ADMLVL_IMPL, _PC, _NUMBER, _done_set(char_set_clones, 1, 3)),
-    _set_field("armor", ADMLVL_IMPL, _PC, _NUMBER, _done_set(char_set_armor, 0, 1000000)),
+    _set_field("racial", ADMLVL_IMMORT, _PC, _NUMBER, lambda s: (s.vict.set_racial_preference(s.clamp(1, 3)), True)[1]),
+    _set_field("slots", ADMLVL_IMMORT, _PC, _NUMBER, _logged_set(setter("skill_slots"), "skill slots", 1, 1000)),
+    _set_field("feature", ADMLVL_IMMORT, _PC, _BINARY, lambda s: (set_path(s.vict, "feature", ""), True)[1]),
+    _set_field("tclass", ADMLVL_VICE, _PC, _NUMBER, _logged_set(setter("transclass"), "transformation class", 1, 3)),
+    _set_field("clones", ADMLVL_IMPL, _PC, _NUMBER, _done_set(setter("clones"), 1, 3)),
+    _set_field("armor", ADMLVL_IMPL, _PC, _NUMBER, _done_set(setter("armor"), 0, 1000000)),
 )
 
 # What a field no one has heard of is taken as.

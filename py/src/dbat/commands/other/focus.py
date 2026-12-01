@@ -28,13 +28,7 @@ from dbat.consts import (
 )
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character
-from dbat.entities.accessors import (
-    char_get_aff_abils_con,
-    char_get_aff_abils_dex,
-    char_get_aff_abils_intel,
-    char_get_aff_abils_str,
-    char_get_aff_abils_wis,
-)
+from dbat.entities.field_paths import getter
 from dbat.entities.flags import has_flag, set_flag
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
@@ -307,13 +301,13 @@ _MIGHT = _focus_buff(
     self_limits=(
         _focus_limit(
             BONUS_WIMP,
-            char_get_aff_abils_str,
+            getter("aff_abils.str"),
             10,
             "Your body is not able to withstand increasing its strength beyond 70.\r\n",
         ),
         _focus_limit(
             BONUS_FRAIL,
-            char_get_aff_abils_str,
+            getter("aff_abils.str"),
             2,
             "Your body is not able to withstand increasing its strength beyond 70.\r\n",
         ),  # quirk: strength, not constitution
@@ -321,13 +315,13 @@ _MIGHT = _focus_buff(
     vict_limits=(
         _focus_limit(
             BONUS_WIMP,
-            char_get_aff_abils_str,
+            getter("aff_abils.str"),
             10,
             "Their body is not able to withstand increasing its strength beyond 70.\r\n",
         ),
         _focus_limit(
             BONUS_FRAIL,
-            char_get_aff_abils_con,
+            getter("aff_abils.con"),
             2,
             "Their body is not able to withstand increasing its constitution beyond 70.\r\n",
         ),
@@ -372,7 +366,7 @@ _ENLIGHTEN = _focus_buff(
     self_limits=(
         _focus_limit(
             BONUS_FOOLISH,
-            char_get_aff_abils_wis,
+            getter("aff_abils.wis"),
             10,
             "You're not able to withstand increasing your wisdom beyond 70.\r\n",
         ),
@@ -380,7 +374,7 @@ _ENLIGHTEN = _focus_buff(
     vict_limits=(
         _focus_limit(
             BONUS_FOOLISH,
-            char_get_aff_abils_wis,
+            getter("aff_abils.wis"),
             10,
             "They're not able to withstand increasing their wisdom beyond 70.\r\n",
         ),
@@ -424,7 +418,7 @@ _GENIUS = _focus_buff(
     self_limits=(
         _focus_limit(
             BONUS_DULL,
-            char_get_aff_abils_intel,
+            getter("aff_abils.intel"),
             10,
             "You're not able to withstand increasing your intelligence beyond 70.\r\n",
         ),
@@ -432,7 +426,7 @@ _GENIUS = _focus_buff(
     vict_limits=(
         _focus_limit(
             BONUS_DULL,
-            char_get_aff_abils_intel,
+            getter("aff_abils.intel"),
             10,
             "They're not able to withstand increasing their intelligence beyond 70.\r\n",
         ),
@@ -476,7 +470,7 @@ _FLEX = _focus_buff(
     self_limits=(
         _focus_limit(
             BONUS_CLUMSY,
-            char_get_aff_abils_dex,
+            getter("aff_abils.dex"),
             10,
             "You're not able to withstand increasing your agility beyond 70.\r\n",
         ),
@@ -484,7 +478,7 @@ _FLEX = _focus_buff(
     vict_limits=(
         _focus_limit(
             BONUS_CLUMSY,
-            char_get_aff_abils_dex,
+            getter("aff_abils.dex"),
             3,
             "They're not able to withstand increasing their agility beyond 70.\r\n",
         ),

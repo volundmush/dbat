@@ -1521,6 +1521,116 @@ char_get_skill(ch, Skill.ZANZOKEN); Skill.TOUGH_SKIN.label; Skill.find("zan")
   rest. A test checked every member against the table, number by number,
   before it went, and `find()` against `find_skill_num()`.
 
+### 8.8 Entities: classes, methods, components (`[DECIDED]`, 2026-11-30)
+
+The C structs that have a vnum or an id are Python entities now: `Character`,
+`Object`, `Room`, `Zone`, `Shop`, `Guild` (`dbat/entities/`), each holding its
+world, with the game's logic as their methods and what they hold as
+components. The free functions taking `(g, ch, ...)` and the accessor layer
+are gone.
+
+```python
+from dbat.entities import Character, Object, Room
+
+ch.send("You feel {}.\r\n", mood)          # was send_to_char(g, ch, ...)
+if ch.current_power_level() > foe.effective_maximum_power_level(): ...
+ch.inventory.add(sword); sword.leave(); ch.equipment.equip(hat, WEAR_HEAD)
+for mob in ch.room.occupants: ...
+proto = g.mob_prototypes.find(vnum); mob = proto.spawn()
+```
+
+- **Decided:**
+  - **Names:** `char_data` became `Character`, `obj_data` `Object` (not
+    Python's `object`: legacy names and the C++'s comments call these objects),
+    `trig_data` `Trigger` (renamed only).
+  - **The world:** every entity holds `world` (its first field, no default:
+    `Room(g)`), shared by copies (`assign()`), left alone by `reset()`. An
+    entity's methods don't take `g`; other functions still do.
+  - **Methods:** names spelled out (`getCurPL` became
+    `current_power_level()`, `decCurKI` `lose_ki()`, `char_get_name`
+    `display_name()`), from a table the user reviewed (`tools/e5_renames.py`).
+    Computed values are methods, not properties, so a getter that later takes
+    an argument changes no call, and it's plain they're getters.
+  - **Character's methods** are 13 mixins in `entities/character/` (vitals,
+    carrying, skills, senses, appearance, body, forms, combat, following,
+    places, status, affects, lifecycle). Slots allow one base with fields, so
+    a mixin has `__slots__ = ()` and its methods annotate `self: Character`,
+    which pyright allows only with `reportGeneralTypeIssues` off in those
+    files. What a prototype has too is in `*Template` mixins, on
+    `MobTemplate`.
+  - **Rooms stay referred to by vnum:** Room has its methods (`is_dark()`,
+    `cooking_fire()` ...), and the null-safe helpers by vnum (`room_sect(g, v)`
+    and the rest, `room_utils.py`) stay, calling them, with the old defaults
+    for no room.
+  - **Every setter is a place to hook client updates (GMCP) later:** the
+    setters with logic are methods; a plain field (`ch.gold = v`) gets one by
+    becoming a property, which changes no caller. Inventory, Equipment and
+    `leave()` are where moves and holdings change.
+  - **The DG `}R300` ID format** waits for its own plan: `.uid` (Character,
+    Object, Room) is the one place it changes.
+- **Prototypes:** `ObjectTemplate` (what an object file stores and oedit
+  edits) is the base of `ObjectPrototype` (with the C++'s `obj_index` count
+  and special folded in) and `Object` (what a live one has: location, id,
+  state); mobs likewise (`MobTemplate`, `MobPrototype`, `Character`, players
+  included). `world.object_prototypes`/`mob_prototypes` replace the index and
+  prototype tables; `proto.spawn()` the body of `read_object()`/
+  `read_mobile()`; `obj.prototype`/`ch.prototype` find one back. The C++
+  copied a whole prototype into a new copy, and a prototype's other fields
+  were always a fresh one's: `from_prototype()` is clear, then the template's
+  fields. Copies go by kind (into a prototype the template, from one the
+  template and fresh fields, live to live all). The editors keep a live-type
+  working copy and commit by kind. The mob loader reads into a scratch
+  Character and keeps its template; saving works a mob's points out on a
+  Character made from it.
+- **Components** (`entities/components.py`), views over the entity's own
+  storage, so the files, copies and the statedump see only fields:
+  `ch.inventory`/`obj.inventory`/`room.inventory` (adding and taking out as
+  `obj_to_char()`, `obj_to_obj()`, `obj_to_room()` and their reverses did, by
+  owner), `room.occupants`, `ch.followers`, `ch.equipment` (`[pos]`,
+  `equip()`, `unequip()`), and `leave()`/`.room` on objects and characters.
+  Walking one takes a snapshot when asked for, visiting a member only if it
+  still exists and is still there (iterate.hpp's rule). The `Has*` types and
+  `Placeable` are slot-less Protocols. Storage renamed for them: `equipment`
+  is `worn`, `followers` `follower_ids`.
+- **Accessors:** the simple ones became field reads and writes; the id
+  references properties (`ch.fighting`, `obj.sitting`: by id, through the
+  world); the player-only fields properties keeping the NPC SYSERR line
+  (`ch.gauntlet`); the rest methods. Tables that named one field per entry
+  name its path (`entities/field_paths.py`: `getter()`, `setter()`,
+  `set_path()`; `"real_abils.str"`, `"genome[0]"`), through getattr and
+  setattr so a property's setter runs: the pfile tags (`int_field("Sex ",
+  "sex", PFDEF_SEX)`, `text_field("Voic", "voice")`; a tag whose writer isn't
+  the field's own keeps it, as "Name", which reads the aliases and writes the
+  display name, and the abilities, read into the real ones and written from
+  the affected ones), the wizard `set` command, training, RP. Tables of
+  functions take unbound methods (`Character.gain_base_power_level`).
+- **Duplicates merged:** the 11 d20 prestige-class checks (all `level > 0`)
+  are `has_class_ranks()`, the seven shadow dragons `is_shadow_dragon(n)`;
+  `char_is_affected` was `has_flag`; `obj_container_flags` had two copies (one
+  masked to 32 bits, as `with_word()` already does); `_base_pl` was `basepl`.
+- **The scene files** (shared with the frozen C++) still call the old names:
+  `dbat/harness/legacy_api.py` keeps each as a function, which the scene
+  bindings find. A test checks every scene name resolves, and that no game
+  module imports legacy_api or calls one of its names.
+- **Kept on purpose:** `iterate.py`'s walks over a list held in a variable and
+  rooms by vnum; `obj_to_room()`/`char_to_room()` by vnum; `character_utils`
+  (415 lines: helpers about no one character, the methods' tables);
+  `relocate.py`'s vehicle and weight helpers.
+- **Verified:** every check identical, stage by stage (E1-E6): the quick and
+  slow suites, the statedump, the real data, the live server; no reference
+  re-recorded. Collapsing `obj_from_char()`/`obj_from_room()`/`obj_from_obj()`
+  into `leave()` was checked first by logging, over the whole suite, every
+  call where `leave()` would have gone elsewhere (none).
+- **Speed:** pulses on the real world (10 players, 3,000) a mean of 3.50 ms,
+  against 3.72 ms for the code before E5 and 3.76 ms before the entities, all
+  timed the same day.
+- **Tools:** `tools/entities_codemod.py` (`rename`, `accessors`,
+  `properties`, `components`, `methods`), with `tools/e5_renames.py`,
+  `tools/e5_methods.py` and `tools/e5_wire.py`; `tools/e6_pfile.py` and
+  `tools/e6_accessors.py`. pyright found the rest; what it can't see (a
+  name imported only for the checker but used at run time, a table keyed by
+  exact type such as `flags._FIELDS`) was looked for by hand.
+
 ## 9. Phases
 
 
@@ -3528,4 +3638,7 @@ Traps met while porting the commands (P5):
 | 2026-11-30 | The 16 legacy sensei ids fold into Commoner; the Shadowdancers' throw and double experience dropped (the Shrouded Assassins are unused). Chargen and `mimic` match partial names. |
 | 2026-11-30 | Skills and spells as `enum.Enum` families (§8.7): `Skill` and `Spell`, data on the members, `g.spell_info` gone; readable member names from the labels (`Skill.TOUGH_SKIN`); ids only at the file and script edges. |
 | 2026-11-30 | A pfile skill numbered 400-599 that no skill has is dropped with a SYSERR line (one real file had any). |
+| 2026-11-30 | Entities (§8.8): `Character`, `Object`, `Room`, `Zone`, `Shop`, `Guild`, each holding its world; logic as methods (Character's in 13 mixins), named from a reviewed table; computed values are methods, not properties. |
+| 2026-11-30 | Prototypes are their own classes: `ObjectTemplate`→`ObjectPrototype`/`Object`, `MobTemplate`→`MobPrototype`/`Character`, with `spawn()`; the index tables folded in. |
+| 2026-11-30 | Components as views over the entities' storage: inventories, occupants, followers, equipment, `leave()`; every setter a place to hook client updates later; rooms stay referred to by vnum; the DG ID format waits for its own plan. |
 | 2026-11-30 | `mimic` is a `Race` or None (not the C++'s 0, which was also Human): a non-mimicking hoshijin looks Hoshijin, and Human can be mimicked. |

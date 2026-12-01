@@ -19,9 +19,6 @@ from dbat.consts import (
     song_types,
 )
 from dbat.db.etc.mail_file import has_mail
-from dbat.entities.accessors import (
-    char_get_conditions,
-)
 from dbat.entities.flags import has_flag
 from dbat.races import Race
 from dbat.structs import GameWorld, descriptor_data
@@ -358,8 +355,8 @@ def make_prompt(g: GameWorld, d: descriptor_data) -> str:
             if has_flag(ch, PrefFlag.DISPRAC):
                 prompt += str_format("@D[@mPS@y: @W{}@D]@n", add_commas(ch.practice_points))
             if has_flag(ch, PrefFlag.DISHUTH):
-                hun = char_get_conditions(g, ch, HUNGER)
-                thir = char_get_conditions(g, ch, THIRST)
+                hun = ch.condition(HUNGER)
+                thir = ch.condition(THIRST)
                 prompt += "\n@D[@mHung@y:"
                 if hun >= 48:
                     prompt += " @WFull@D]@n"

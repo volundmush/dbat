@@ -7,8 +7,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 from dbat.consts import AffFlag
-from dbat.entities import Character, MobTemplate, Object, ObjectTemplate, Room
-from dbat.entities.accessors import ps_of
+from dbat.entities import Character, MobTemplate, Object, ObjectTemplate, Room, Zone
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Ability, Skill
@@ -264,7 +263,7 @@ def char_set_blocked(ch: Character, v: Character | None) -> None:
 
 
 def char_set_last_tell(g: GameWorld, ch: Character, v: int) -> None:
-    ps = ps_of(g, ch, "last_tell")
+    ps = ch.player_data("last_tell")
     if ps is not None:
         ps.last_tell = v
 
@@ -497,3 +496,349 @@ def obj_set_posted_to(obj: Object, v: Object | None) -> None:
 
 def char_get_player_specials(ch: Character) -> player_special_data | None:
     return ch.player_specials
+
+
+def char_set_starphase(ch: Character, v: int) -> None:
+    ch.starphase = v
+
+
+def char_set_voice(ch: Character, v: str) -> None:
+    ch.voice = v
+
+
+def char_set_feature(ch: Character, v: str) -> None:
+    ch.feature = v
+
+
+def char_set_admlevel(ch: Character, v: int) -> None:
+    ch.admlevel = v
+
+
+def char_set_class_level(ch: MobTemplate, v: int) -> None:
+    ch.level = v
+
+
+def char_set_hairl(ch: Character, v: int) -> None:
+    ch.hairl = v
+
+
+def char_set_hairc(ch: Character, v: int) -> None:
+    ch.hairc = v
+
+
+def char_set_hairs(ch: Character, v: int) -> None:
+    ch.hairs = v
+
+
+def char_set_skin(ch: Character, v: int) -> None:
+    ch.skin = v
+
+
+def char_set_eye(ch: Character, v: int) -> None:
+    ch.eye = v
+
+
+def char_set_distfea(ch: Character, v: int) -> None:
+    ch.distfea = v
+
+
+def char_set_weight(ch: MobTemplate, v: int) -> None:
+    ch.weight = v
+
+
+def char_set_height(ch: MobTemplate, v: int) -> None:
+    ch.height = v
+
+
+def char_set_sex(ch: MobTemplate, v: int) -> None:
+    ch.sex = v
+
+
+def char_set_rp(ch: Character, v: int) -> None:
+    ch.rp = v
+
+
+def char_set_rbank(ch: Character, v: int) -> None:
+    ch.rbank = v
+
+
+def char_set_suppression(ch: Character, v: int) -> None:
+    ch.suppression = v
+
+
+def char_set_rdisplay(ch: Character, v: str) -> None:
+    ch.rdisplay = v
+
+
+def char_get_aff_abils_str(ch: MobTemplate) -> int:
+    return ch.aff_abils.str
+
+
+def char_set_exp(ch: MobTemplate, v: int) -> None:
+    ch.exp = v
+
+
+def char_set_charge(ch: Character, v: int) -> None:
+    ch.charge = v
+
+
+def char_set_droom(ch: Character, v: room_vnum | None) -> None:
+    ch.droom = v
+
+
+def char_set_lastpl(ch: Character, v: int) -> None:
+    ch.lastpl = v
+
+
+def char_set_dcount(ch: Character, v: int) -> None:
+    ch.dcount = v
+
+
+def char_set_limb_condition(ch: Character, i: int, v: int) -> None:
+    ch.limb_condition[i] = v
+
+
+def char_set_powerattack(ch: Character, v: int) -> None:
+    ch.powerattack = v
+
+
+def char_set_genome(ch: Character, i: int, v: int) -> None:
+    ch.genome[i] = v
+
+
+def char_set_aura(ch: Character, v: int) -> None:
+    ch.aura = v
+
+
+def char_set_radar1(ch: Character, v: room_vnum | None) -> None:
+    ch.radar1 = v
+
+
+def char_set_radar2(ch: Character, v: room_vnum | None) -> None:
+    ch.radar2 = v
+
+
+def char_set_radar3(ch: Character, v: room_vnum | None) -> None:
+    ch.radar3 = v
+
+
+def char_set_skill_slots(ch: Character, v: int) -> None:
+    ch.skill_slots = v
+
+
+def char_set_preference(ch: Character, v: int) -> None:
+    ch.preference = v
+
+
+def char_set_relax_count(ch: Character, v: int) -> None:
+    ch.relax_count = v
+
+
+def char_set_con_cooldown(ch: Character, v: int) -> None:
+    ch.con_cooldown = v
+
+
+def char_set_barrier(ch: Character, v: int) -> None:
+    ch.barrier = v
+
+
+def char_set_gold(ch: MobTemplate, v: int) -> None:
+    ch.gold = v
+
+
+def char_set_kaioken(ch: Character, v: int) -> None:
+    ch.kaioken = v
+
+
+def char_set_boosts(ch: Character, v: int) -> None:
+    ch.boosts = v
+
+
+def char_set_majinize(ch: Character, v: int) -> None:
+    ch.majinize = v
+
+
+def char_set_majinizer(ch: Character, v: int) -> None:
+    ch.majinizer = v
+
+
+def char_set_fury(ch: Character, v: int) -> None:
+    ch.fury = v
+
+
+def char_set_upgrade(ch: Character, v: int) -> None:
+    ch.upgrade = v
+
+
+def char_set_forgeting(ch: Character, v: Skill | None) -> None:
+    ch.forgeting = v
+
+
+def char_set_forgetcount(ch: Character, v: int) -> None:
+    ch.forgetcount = v
+
+
+def char_set_accuracy(ch: Character, v: int) -> None:
+    ch.accuracy = v
+
+
+def char_set_moltexp(ch: Character, v: int) -> None:
+    ch.moltexp = v
+
+
+def char_set_moltlevel(ch: Character, v: int) -> None:
+    ch.moltlevel = v
+
+
+def char_set_con_sdcooldown(ch: Character, v: int) -> None:
+    ch.con_sdcooldown = v
+
+
+def char_set_position(ch: MobTemplate, v: int) -> None:
+    ch.position = v
+
+
+def char_set_idnum(ch: Character, v: int) -> None:
+    ch.idnum = v
+
+
+def char_set_alignment(ch: MobTemplate, v: int) -> None:
+    ch.alignment = v
+
+
+def char_set_linker(ch: Character, v: bool) -> None:
+    ch.linker = bool(v)
+
+
+def char_set_absorbs(ch: Character, v: int) -> None:
+    ch.absorbs = v
+
+
+def char_set_conditions(g: GameWorld, ch: Character, i: int, v: int) -> None:
+    ps = ch.player_data("conditions")
+    if ps is not None:
+        ps.conditions[i] = v
+
+
+def char_set_practice_points(g: GameWorld, ch: Character, v: int) -> None:
+    ps = ch.player_data("practice_points")
+    if ps is not None:
+        ps.practice_points = v
+
+
+def char_set_trainstr(g: GameWorld, ch: Character, v: int) -> None:
+    ps = ch.player_data("trainstr")
+    if ps is not None:
+        ps.trainstr = v
+
+
+def char_set_trainint(g: GameWorld, ch: Character, v: int) -> None:
+    ps = ch.player_data("trainint")
+    if ps is not None:
+        ps.trainint = v
+
+
+def char_set_traincon(g: GameWorld, ch: Character, v: int) -> None:
+    ps = ch.player_data("traincon")
+    if ps is not None:
+        ps.traincon = v
+
+
+def char_set_trainwis(g: GameWorld, ch: Character, v: int) -> None:
+    ps = ch.player_data("trainwis")
+    if ps is not None:
+        ps.trainwis = v
+
+
+def char_set_trainagl(g: GameWorld, ch: Character, v: int) -> None:
+    ps = ch.player_data("trainagl")
+    if ps is not None:
+        ps.trainagl = v
+
+
+def char_set_trainspd(g: GameWorld, ch: Character, v: int) -> None:
+    ps = ch.player_data("trainspd")
+    if ps is not None:
+        ps.trainspd = v
+
+
+def char_set_invis_level(g: GameWorld, ch: Character, v: int) -> None:
+    ps = ch.player_data("invis_level")
+    if ps is not None:
+        ps.invis_level = v
+
+
+def char_set_wimp_level(g: GameWorld, ch: Character, v: int) -> None:
+    ps = ch.player_data("wimp_level")
+    if ps is not None:
+        ps.wimp_level = v
+
+
+def char_set_freeze_level(g: GameWorld, ch: Character, v: int) -> None:
+    ps = ch.player_data("freeze_level")
+    if ps is not None:
+        ps.freeze_level = v
+
+
+def char_set_alias(ch: MobTemplate, v: str) -> None:
+    ch.name = v
+
+
+def char_set_sdesc(ch: MobTemplate, v: str) -> None:
+    ch.short_descr = v
+
+
+def char_set_ldesc(ch: MobTemplate, v: str) -> None:
+    ch.long_descr = v
+
+
+def char_set_baseki(ch: MobTemplate, v: int) -> None:
+    ch.baseki = v
+
+
+def char_set_basepl(ch: MobTemplate, v: int) -> None:
+    ch.basepl = v
+
+
+def char_set_basest(ch: MobTemplate, v: int) -> None:
+    ch.basest = v
+
+
+def char_set_real_abils_cha(ch: MobTemplate, v: int) -> None:
+    ch.real_abils.cha = v
+
+
+def char_set_real_abils_con(ch: MobTemplate, v: int) -> None:
+    ch.real_abils.con = v
+
+
+def char_set_real_abils_dex(ch: MobTemplate, v: int) -> None:
+    ch.real_abils.dex = v
+
+
+def char_set_real_abils_intel(ch: MobTemplate, v: int) -> None:
+    ch.real_abils.intel = v
+
+
+def char_set_real_abils_str(ch: MobTemplate, v: int) -> None:
+    ch.real_abils.str = v
+
+
+def char_set_real_abils_wis(ch: MobTemplate, v: int) -> None:
+    ch.real_abils.wis = v
+
+
+def char_set_size(ch: MobTemplate, v: int) -> None:
+    ch.size = v
+
+
+def obj_set_action_description(obj: ObjectTemplate, v: str) -> None:
+    obj.action_description = v
+
+
+def room_set_description(room: Room, v: str) -> None:
+    room.description = v
+
+
+def room_get_zone(room: Room) -> Zone | None:
+    return room.zone

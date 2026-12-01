@@ -18,7 +18,6 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities import Character, Object
-from dbat.entities.accessors import char_by_id
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_of
 from dbat.net.output import write_to_output
@@ -52,7 +51,7 @@ def send_to_room(g: GameWorld, room: room_vnum | None, text: str) -> None:
     r = room_of(g, room)
     if r is not None:
         for id_ in r.people.ids():
-            i = char_by_id(g, id_)
+            i = g.characters.find(id_)
             if i is not None and i.desc is not None:
                 write_to_output(g, i.desc, text)
     for _, d in g.descriptors.visit():

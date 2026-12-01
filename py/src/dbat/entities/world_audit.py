@@ -8,7 +8,6 @@ from collections.abc import Callable
 
 from dbat.consts import CON_PLAYING, NUM_OF_DIRS, NUM_WEARS, POS_STANDING
 from dbat.entities import Character, Object
-from dbat.entities.accessors import char_by_id, obj_by_id
 from dbat.entities.objects import obj_get_vnum
 from dbat.registry import id_list
 from dbat.structs import GameWorld, descriptor_data
@@ -62,7 +61,7 @@ def _audit_rooms(g: GameWorld, a: _audit) -> None:
         if room.people.has_duplicates():
             a.problem("room {:d}: someone is listed here twice", vnum.value)
         for id_ in room.people.ids():
-            ch = char_by_id(g, id_)
+            ch = g.characters.find(id_)
             if ch is None:
                 missing = True
             elif ch.in_room != vnum:
@@ -75,7 +74,7 @@ def _audit_rooms(g: GameWorld, a: _audit) -> None:
         if room.contents.has_duplicates():
             a.problem("room {:d}: an object is listed here twice", vnum.value)
         for id_ in room.contents.ids():
-            obj = obj_by_id(g, id_)
+            obj = g.objects.find(id_)
             if obj is None:
                 missing = True
             elif obj.in_room != vnum:
@@ -159,7 +158,7 @@ def _audit_character_values(g: GameWorld, a: _audit, ch: Character) -> None:
 
     weight = items = 0
     for id_ in ch.carrying.ids():
-        obj = obj_by_id(g, id_)
+        obj = g.objects.find(id_)
         if obj is not None:
             weight += obj.weight
             items += 1
@@ -186,7 +185,7 @@ def _audit_character(g: GameWorld, a: _audit, ch: Character) -> None:
     if ch.carrying.has_duplicates():
         a.problem("{}: carries an object twice", name)
     for id_ in ch.carrying.ids():
-        obj = obj_by_id(g, id_)
+        obj = g.objects.find(id_)
         if obj is None:
             missing = True
         elif obj.carried_by is not ch:
@@ -215,7 +214,7 @@ def _audit_character(g: GameWorld, a: _audit, ch: Character) -> None:
     if ch.follower_ids.has_duplicates():
         a.problem("{}: lists a follower twice", name)
     for id_ in ch.follower_ids.ids():
-        f = char_by_id(g, id_)
+        f = g.characters.find(id_)
         if f is None:
             a.problem("{}: is followed by someone who isn't in the game", name)
         elif f.master is not ch:
@@ -287,7 +286,7 @@ def _audit_object(g: GameWorld, a: _audit, obj: Object) -> None:
     if obj.contains.has_duplicates():
         a.problem("object {:d}: contains an object twice", vnum)
     for id_ in obj.contains.ids():
-        inner = obj_by_id(g, id_)
+        inner = g.objects.find(id_)
         if inner is None:
             missing = True
         elif inner.in_obj is not obj:

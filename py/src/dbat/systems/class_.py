@@ -28,9 +28,6 @@ from dbat.consts import (
     PrefFlag,
 )
 from dbat.entities import Character, Object
-from dbat.entities.accessors import (
-    char_set_conditions,
-)
 from dbat.entities.character_utils import (
     send_to_imm,
 )
@@ -198,13 +195,13 @@ def do_start(g: GameWorld, ch: Character) -> None:
 
     if ch.race is Race.ANDROID:
         for c, v in ((HUNGER, -1), (THIRST, -1), (DRUNK, -1)):
-            char_set_conditions(g, ch, c, v)
+            ch.set_condition(c, v)
     elif (ch.race is Race.BIO and ch.has_genome(3)) or ch.race is Race.NAMEK:
         for c, v in ((HUNGER, -1), (DRUNK, 0), (THIRST, 48)):
-            char_set_conditions(g, ch, c, v)
+            ch.set_condition(c, v)
     else:
         for c, v in ((THIRST, 48), (HUNGER, 48), (DRUNK, 0)):
-            char_set_conditions(g, ch, c, v)
+            ch.set_condition(c, v)
 
     for f in (PrefFlag.AUTOEXIT, PrefFlag.HINTS, PrefFlag.NOMUSIC, PrefFlag.DISPHP):
         set_flag(ch, f, True)
@@ -484,7 +481,7 @@ def advance_level(g: GameWorld, ch: Character, whichclass: Sensei) -> None:
 
     if ch.admlevel >= ADMLVL_IMMORT:
         for i in range(3):
-            char_set_conditions(g, ch, i, -1)
+            ch.set_condition(i, -1)
         set_flag(ch, PrefFlag.HOLYLIGHT, True)
 
     buf = str_format(

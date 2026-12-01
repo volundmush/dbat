@@ -40,7 +40,6 @@ def obj_room(obj: Object) -> room_vnum | None:
 def _find_actor(g: GameWorld, trig: Trigger) -> None:
     """The name of the trigger's actor, from its variable."""
     from dbat.consts import UID_CHAR
-    from dbat.entities.accessors import char_by_id, obj_by_id
     from dbat.io.reader import c_atol
 
     actor = trig.var_list.find("actor")
@@ -48,11 +47,11 @@ def _find_actor(g: GameWorld, trig: Trigger) -> None:
         return
     uid = c_atol(actor.value[1:])
     ctx = g.dg_ctx
-    ch = char_by_id(g, uid)
+    ch = g.characters.find(uid)
     if ch is not None:
         ctx.actor = ch.display_name()
     else:
-        obj = obj_by_id(g, uid)
+        obj = g.objects.find(uid)
         if obj is None:
             return
         ctx.actor = obj.short_description

@@ -55,23 +55,12 @@ from dbat.db.world.mobiles import save_mobiles
 from dbat.dg.dg_db_scripts import assign_triggers
 from dbat.dg.dg_handler import copy_proto_script, extract_script
 from dbat.entities import Character, MobPrototype, Zone
-from dbat.entities.accessors import (
-    char_set_accuracy_mod,
-    char_set_alias,
-    char_set_armor,
-    char_set_exp,
-    char_set_gold,
-    char_set_ldesc,
-    char_set_mob_specials_damnodice,
-    char_set_mob_specials_damsizedice,
-    char_set_race_level,
-    char_set_sdesc,
-)
 from dbat.entities.character_utils import (
     find_zone,
     mob_proto_of,
 )
 from dbat.entities.characters import clear_char
+from dbat.entities.field_paths import set_path
 from dbat.entities.flags import has_flag, set_flag, toggle_flag
 from dbat.net.output import write_to_output
 from dbat.olc.genmob import add_mobile, copy_mobile, delete_mobile, free_mobile
@@ -114,18 +103,20 @@ class _number_field:
 
 
 _NUMBERS = (
-    _number_field("6", lambda m, n: char_set_race_level(m, _limit(n, 1, 150)), False, CONTEXT_MEDIT_LEVEL),
+    _number_field("6", lambda m, n: set_path(m, "race_level", _limit(n, 1, 150)), False, CONTEXT_MEDIT_LEVEL),
     _number_field("7", lambda m, n: setattr(m, "alignment", _limit(n, -1000, 1000)), False, CONTEXT_MEDIT_ALIGNMENT),
-    _number_field("8", lambda m, n: char_set_accuracy_mod(m, _limit(n, 0, 50)), True, CONTEXT_MEDIT_ACCURACY),
+    _number_field("8", lambda m, n: set_path(m, "accuracy_mod", _limit(n, 0, 50)), True, CONTEXT_MEDIT_ACCURACY),
     _number_field("9", None, True, CONTEXT_MEDIT_DAMAGE),  # damage mod no longer exists
-    _number_field("a", lambda m, n: char_set_mob_specials_damnodice(m, _limit(n, 0, 30)), True, CONTEXT_MEDIT_NDD),
-    _number_field("b", lambda m, n: char_set_mob_specials_damsizedice(m, _limit(n, 0, 127)), True, CONTEXT_MEDIT_SDD),
+    _number_field("a", lambda m, n: set_path(m, "mob_specials.damnodice", _limit(n, 0, 30)), True, CONTEXT_MEDIT_NDD),
+    _number_field(
+        "b", lambda m, n: set_path(m, "mob_specials.damsizedice", _limit(n, 0, 127)), True, CONTEXT_MEDIT_SDD
+    ),
     _number_field("c", None, True, CONTEXT_MEDIT_NUM_HP_DICE),  # hit dice no longer exist
     _number_field("d", None, True, CONTEXT_MEDIT_SIZE_HP_DICE),
     _number_field("e", None, True, CONTEXT_MEDIT_ADD_HP),
-    _number_field("f", lambda m, n: char_set_armor(m, _limit(n, 10, 200000)), True, CONTEXT_MEDIT_AC),
-    _number_field("g", lambda m, n: char_set_exp(m, _limit(n, 0, MAX_MOB_EXP)), True, CONTEXT_MEDIT_EXP),
-    _number_field("h", lambda m, n: char_set_gold(m, _limit(n, 0, MAX_MOB_GOLD)), False, CONTEXT_MEDIT_GOLD),
+    _number_field("f", lambda m, n: set_path(m, "armor", _limit(n, 10, 200000)), True, CONTEXT_MEDIT_AC),
+    _number_field("g", lambda m, n: set_path(m, "exp", _limit(n, 0, MAX_MOB_EXP)), True, CONTEXT_MEDIT_EXP),
+    _number_field("h", lambda m, n: set_path(m, "gold", _limit(n, 0, MAX_MOB_GOLD)), False, CONTEXT_MEDIT_GOLD),
 )
 
 
@@ -139,9 +130,11 @@ class _text_field:
 
 
 _TEXTS = (
-    _text_field("2", lambda m, t: char_set_alias(m, text_or_undefined(t)), CONTEXT_MEDIT_ALIAS),
-    _text_field("3", lambda m, t: char_set_sdesc(m, text_or_undefined(t)), CONTEXT_MEDIT_S_DESC),
-    _text_field("4", lambda m, t: char_set_ldesc(m, "undefined" if not t else t + "\r\n"), CONTEXT_MEDIT_L_DESC),
+    _text_field("2", lambda m, t: set_path(m, "name", text_or_undefined(t)), CONTEXT_MEDIT_ALIAS),
+    _text_field("3", lambda m, t: set_path(m, "short_descr", text_or_undefined(t)), CONTEXT_MEDIT_S_DESC),
+    _text_field(
+        "4", lambda m, t: set_path(m, "long_descr", "undefined" if not t else t + "\r\n"), CONTEXT_MEDIT_L_DESC
+    ),
 )
 
 # What the editor is asking

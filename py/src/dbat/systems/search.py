@@ -11,7 +11,6 @@ from dataclasses import dataclass
 
 from dbat.consts import ITEM_LIGHT, NUM_WEARS, FindFlag, find_dots
 from dbat.entities import Character, Object
-from dbat.entities.accessors import char_by_id, obj_by_id
 from dbat.entities.iterate import room_people
 from dbat.entities.room_utils import room_of
 from dbat.registry import id_list
@@ -67,7 +66,7 @@ def isname(str_: str, namelist: str) -> bool:
 def get_obj_in_list_num(g: GameWorld, num: obj_vnum, list_: id_list) -> Object | None:
     """The first object of the list (newest first) of that vnum."""
     for id_ in list_.ids():
-        i = obj_by_id(g, id_)
+        i = g.objects.find(id_)
         if i is not None and i.item_number == num:
             return i
     return None
@@ -178,7 +177,7 @@ def get_char_room_vis(g: GameWorld, ch: Character, t: search_target) -> Characte
         return t.number == 0
 
     for id_ in _people(g, ch.in_room):
-        i = char_by_id(g, id_)
+        i = g.characters.find(id_)
         if i is None:
             continue
         if not t.number:
@@ -268,7 +267,7 @@ def get_obj_in_list_vis(g: GameWorld, ch: Character, t: search_target, list_: id
     if t.number == 0:
         return None
     for id_ in list_.ids():
-        i = obj_by_id(g, id_)
+        i = g.objects.find(id_)
         if i is None:
             continue
         if not t.number:

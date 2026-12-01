@@ -112,9 +112,6 @@ from dbat.consts import (
     attack_names_comp,
 )
 from dbat.entities import Character, Object
-from dbat.entities.accessors import (
-    char_get_conditions,
-)
 from dbat.entities.character_utils import (
     handle_speed,
     send_to_imm,
@@ -3423,8 +3420,8 @@ def hurt(
             dmg = int(dmg * 0.75)
         if vict.has_affect_setting(AffFlag.WITHER):
             dmg = int(dmg + (dmg * 0.01) * 20)
-        if not vict.is_npc() and char_get_conditions(g, vict, DRUNK) > 4:
-            dmg = int(dmg - (dmg * 0.001) * char_get_conditions(g, vict, DRUNK))
+        if not vict.is_npc() and vict.condition(DRUNK) > 4:
+            dmg = int(dmg - (dmg * 0.001) * vict.condition(DRUNK))
         if has_flag(vict, AffFlag.EARMOR):
             dmg = int(dmg - dmg * 0.1)
         if type_ > 0:

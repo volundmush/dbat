@@ -1,5 +1,5 @@
-"""The object helpers of libs/dbat/src/entities/object_utils.cpp with logic in them (the simple accessors are
-generated: dbat.entities.accessors)."""
+"""What is left of libs/dbat/src/entities/object_utils.cpp once an object's own logic became its methods (Object,
+PYTHON_PORT.md §8.8): money, and the broken-object update."""
 
 # ruff: noqa: E501 - made from the C++ one for one
 

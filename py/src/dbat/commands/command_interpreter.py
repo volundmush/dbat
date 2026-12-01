@@ -22,7 +22,6 @@ from dbat.consts import (
 from dbat.db.disabled import check_disabled
 from dbat.dg.dg_triggers import command_mtrigger, command_otrigger, command_wtrigger
 from dbat.entities import Character, Object
-from dbat.entities.accessors import char_by_id, obj_by_id
 from dbat.entities.flags import has_flag
 from dbat.entities.objects import obj_proto_of
 from dbat.entities.room_utils import room_of
@@ -103,7 +102,7 @@ def special(g: GameWorld, ch: Character, cmd: int, arg: str) -> bool:
             if func is not None and func(g, ch, eq, cmd, arg):  # type: ignore[operator]
                 return True
     for id_ in ch.carrying.ids():
-        i = obj_by_id(g, id_)
+        i = g.objects.find(id_)
         if i is not None:
             func = _obj_spec(g, i)
             if func is not None and func(g, ch, i, cmd, arg):  # type: ignore[operator]
@@ -111,14 +110,14 @@ def special(g: GameWorld, ch: Character, cmd: int, arg: str) -> bool:
     if not in_a_room or room is None:
         return False
     for id_ in room.people.ids():
-        k = char_by_id(g, id_)
+        k = g.characters.find(id_)
         if k is None or has_flag(k, MobFlag.NOTDEADYET):
             continue
         func = k.special_procedure()
         if func is not None and func(g, ch, k, cmd, arg):  # type: ignore[operator]
             return True
     for id_ in room.contents.ids():
-        i = obj_by_id(g, id_)
+        i = g.objects.find(id_)
         if i is not None:
             func = _obj_spec(g, i)
             if func is not None and func(g, ch, i, cmd, arg):  # type: ignore[operator]

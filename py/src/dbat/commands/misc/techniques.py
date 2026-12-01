@@ -41,10 +41,6 @@ from dbat.consts import (
 )
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character
-from dbat.entities.accessors import (
-    char_get_conditions,
-    char_set_conditions,
-)
 from dbat.entities.character_utils import (
     mob_proto_of,
     send_to_imm,
@@ -1697,8 +1693,8 @@ def do_kanso(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     ch.lose_ki(cost, 0)
 
     # The thirst moves from vict to ch
-    char_set_conditions(g, vict, THIRST, max(char_get_conditions(g, vict, THIRST) - dam, 0))
-    char_set_conditions(g, ch, THIRST, min(char_get_conditions(g, ch, THIRST) + dam, 48))
+    vict.set_condition(THIRST, max(vict.condition(THIRST) - dam, 0))
+    ch.set_condition(THIRST, min(ch.condition(THIRST) + dam, 48))
     ch.gain_health(int((ch.effective_maximum_power_level() * 0.01) * dam), True)
     ch.wait = PULSE_2SEC
 

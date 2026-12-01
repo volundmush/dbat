@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from dbat.consts import MOB_ID_BASE, MOB_ID_MAX, OBJ_ID_BASE, OBJ_ID_MAX
 from dbat.entities import Character, Object
-from dbat.entities.accessors import char_by_id, obj_by_id
 from dbat.structs import GameWorld
 from dbat.util.log import mud_log
 
@@ -14,7 +13,6 @@ __all__ = [
     "dg_log_uid_stats",
     "dg_new_mob_uid",
     "dg_new_obj_uid",
-    "obj_by_id",
     "obj_register",
     "obj_unregister",
 ]
@@ -71,7 +69,7 @@ def _next_uid(g: GameWorld, counter: str, base: int, max_: int, what: str) -> in
             setattr(g, counter, base)
         uid = getattr(g, counter)
         setattr(g, counter, uid + 1)
-        if char_by_id(g, uid) is None and obj_by_id(g, uid) is None:
+        if g.characters.find(uid) is None and g.objects.find(uid) is None:
             return uid
 
     mud_log("SYSERR: no free {} UIDs left!", what)

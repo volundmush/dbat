@@ -119,11 +119,6 @@ from dbat.dg import dg_find
 from dbat.dg.dg_scripts import find_trigger
 from dbat.dg.dg_wizcmd import do_sstat_character, do_sstat_object, do_sstat_room, find_uid_name
 from dbat.entities import Character, MobPrototype, MobTemplate, Object, ObjectTemplate, Room, Zone
-from dbat.entities.accessors import (
-    char_by_id,
-    char_get_conditions,
-    obj_by_id,
-)
 from dbat.entities.assemblies import assemblyListToChar
 from dbat.entities.character_utils import (
     find_zone,
@@ -224,13 +219,13 @@ def _yesno(a: int) -> str:
 def _next_char_in_room(g: GameWorld, room: Room, k: Character) -> bool:
     """Whether someone follows k among the people in its room, as char_next_in_room() finds them."""
     nxt = room.people.after(k.id)
-    return nxt != 0 and char_by_id(g, nxt) is not None
+    return nxt != 0 and g.characters.find(nxt) is not None
 
 
 def _next_obj_in(g: GameWorld, lst: id_list, j: Object) -> bool:
     """Whether something follows j in the list it's in, as obj_next_in_list() finds it."""
     nxt = lst.after(j.id)
-    return nxt != 0 and obj_by_id(g, nxt) is not None
+    return nxt != 0 and g.objects.find(nxt) is not None
 
 
 @ported("do_finddoor")
@@ -659,7 +654,7 @@ def _do_stat_character(g: GameWorld, ch: Character, k: Character) -> None:
     ch.send("Carried: weight: {:d}, Total Items (includes bagged items): {:d}, EQ: {:d}\r\n", k.carry_weight, total, i2)
 
     if not k.is_npc():
-        ch.send("Hunger: {:d}, Thirst: {:d}, Drunk: {:d}\r\n", char_get_conditions(g, k, HUNGER), char_get_conditions(g, k, THIRST), char_get_conditions(g, k, DRUNK))  # fmt: skip
+        ch.send("Hunger: {:d}, Thirst: {:d}, Drunk: {:d}\r\n", k.condition(HUNGER), k.condition(THIRST), k.condition(DRUNK))  # fmt: skip
 
     master = k.master
     column = ch.send("Master is: {}, Followers are:", master.display_name() if master is not None else "<none>")

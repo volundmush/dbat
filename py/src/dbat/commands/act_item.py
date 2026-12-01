@@ -149,11 +149,6 @@ from dbat.dg.dg_triggers import (
     wear_otrigger,
 )
 from dbat.entities import Character, Object
-from dbat.entities.accessors import (
-    char_by_id,
-    char_get_conditions,
-    obj_by_id,
-)
 from dbat.entities.assemblies import assemblyCheckComponents, assemblyFindAssembly, assemblyGetType
 from dbat.entities.character_utils import (
     mob_proto_of,
@@ -344,15 +339,15 @@ def find_eq_pos(g: GameWorld, ch: Character, obj: Object, arg: str) -> int:
 
 
 def auction_seller(g: GameWorld) -> Character | None:
-    return char_by_id(g, g.ch_selling_uid)
+    return g.characters.find(g.ch_selling_uid)
 
 
 def auction_buyer(g: GameWorld) -> Character | None:
-    return char_by_id(g, g.ch_buying_uid)
+    return g.characters.find(g.ch_buying_uid)
 
 
 def auction_obj(g: GameWorld) -> Object | None:
-    return obj_by_id(g, g.obj_selling_uid)
+    return g.objects.find(g.obj_selling_uid)
 
 
 def auction_set_seller(g: GameWorld, ch: Character | None) -> None:
@@ -2727,7 +2722,7 @@ def _wellspring(g: GameWorld, ch: Character, always_full: bool) -> None:
 
 
 def _quenched(g: GameWorld, ch: Character) -> None:
-    if char_get_conditions(g, ch, THIRST) >= 48:
+    if ch.condition(THIRST) >= 48:
         ch.send("You don't feel thirsty anymore.\r\n")
 
 
@@ -2784,7 +2779,7 @@ def _drinkable(g: GameWorld, ch: Character, temp: Object, on_ground: bool) -> bo
     if has_flag(temp, ExtraFlag.FORGED):
         ch.send("Seems like it doesn't work, maybe it is fake...\r\n")
         return False
-    if char_get_conditions(g, ch, DRUNK) > 10 and char_get_conditions(g, ch, THIRST) > 0:
+    if ch.condition(DRUNK) > 10 and ch.condition(THIRST) > 0:
         # The pig is drunk
         ch.send("You can't seem to get close enough to your mouth.\r\n")
         act(g, "$n tries to drink but misses $s mouth!", True, ch, None, None, act_target(act_to.room))
@@ -2801,22 +2796,22 @@ def do_drink(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 
     if ch.is_npc():
         return
-    if ch.race is Race.ANDROID or char_get_conditions(g, ch, THIRST) < 0:
+    if ch.race is Race.ANDROID or ch.condition(THIRST) < 0:
         ch.send("You need not drink!\r\n")
         return
     if has_flag(ch, PlayerFlag.HEALT):
         ch.send("You are inside a healing tank!\r\n")
         return
     if (
-        char_get_conditions(g, ch, HUNGER) <= 1
-        and char_get_conditions(g, ch, THIRST) >= 2
+        ch.condition(HUNGER) <= 1
+        and ch.condition(THIRST) >= 2
         and ch.race is not Race.NAMEK
         and ch.genome[(0)] != 3
         and ch.genome[(1)] != 3
     ):
         ch.send("You need to eat first!\r\n")
         return
-    wasthirsty = char_get_conditions(g, ch, THIRST)
+    wasthirsty = ch.condition(THIRST)
     if not arg:
         _drink_around(g, ch, wasthirsty, subcmd)
         return
@@ -2878,7 +2873,7 @@ def do_drink(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     ):
         _wellspring(g, ch, False)
 
-    if char_get_conditions(g, ch, DRUNK) > 10:
+    if ch.condition(DRUNK) > 10:
         ch.send("You feel drunk.\r\n")
     _quenched(g, ch)
 
@@ -2972,7 +2967,7 @@ def do_eat(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
 
     if ch.is_npc():  # Cannot use GET_COND() on mobs.
         return
-    if ch.race is Race.ANDROID or char_get_conditions(g, ch, HUNGER) < 0:
+    if ch.race is Race.ANDROID or ch.condition(HUNGER) < 0:
         ch.send("You need not eat!\r\n")
         return
     if has_flag(ch, PlayerFlag.HEALT):
@@ -2990,7 +2985,7 @@ def do_eat(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
     if food is None:
         ch.send("You don't seem to have {} {}.\r\n", AN(arg), arg)
         return
-    if char_get_conditions(g, ch, THIRST) <= 1 and char_get_conditions(g, ch, HUNGER) >= 2:
+    if ch.condition(THIRST) <= 1 and ch.condition(HUNGER) >= 2:
         ch.send("You need to drink first!\r\n")
         return
     if subcmd == SCMD_TASTE and food.type_flag in (ITEM_DRINKCON, ITEM_FOUNTAIN):
@@ -3014,7 +3009,7 @@ def do_eat(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
         food.extract()
         return
 
-    if char_get_conditions(g, ch, HUNGER) >= 48:
+    if ch.condition(HUNGER) >= 48:
         _full(g, ch)
         return
     if subcmd == SCMD_EAT:
@@ -3029,7 +3024,7 @@ def do_eat(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
             return
 
     # Tasting takes 1 point of the food's nourishment, eating as much as there's room for
-    foob = 48 - char_get_conditions(g, ch, HUNGER)
+    foob = 48 - ch.condition(HUNGER)
     maxfval = max(1, food.value[VAL_FOOD_MAXFOODVAL])
     amount = max(1, min(foob, food.value[VAL_FOOD_FOODVAL] if subcmd == SCMD_EAT else 1))
     percent_eaten = float(amount) / float(maxfval)
@@ -3043,7 +3038,7 @@ def do_eat(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
         ch.send("You feel rejuvinated by it.\r\n")
     if subcmd != SCMD_TASTE:
         _nourished(g, ch, food, percent_eaten)
-    if char_get_conditions(g, ch, HUNGER) >= 48:
+    if ch.condition(HUNGER) >= 48:
         _full(g, ch)
 
     if food.value[VAL_FOOD_POISON] and not has_flag(ch, AdminFlag.NOPOISON):

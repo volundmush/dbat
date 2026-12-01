@@ -109,9 +109,6 @@ from dbat.db.world.objects import save_objects
 from dbat.dg.dg_db_scripts import assign_triggers
 from dbat.dg.dg_handler import copy_proto_script, extract_script
 from dbat.entities import Object, ObjectPrototype, Zone
-from dbat.entities.accessors import (
-    obj_by_id,
-)
 from dbat.entities.affect import affect_checked_specific
 from dbat.entities.flags import set_flag, toggle_flag
 from dbat.entities.objects import clear_object, obj_assign, obj_get_vnum, obj_proto_of
@@ -746,7 +743,7 @@ class object_editor(olc_session):
     def commit(self, g: GameWorld, d: descriptor_data) -> None:
         """iedit's quitting: the object in the game becomes the edited copy, but stays where it is and who uses it"""
         ch = nn(d.character)
-        live = obj_by_id(g, self.individual_id)
+        live = g.objects.find(self.individual_id)
         if live is None:  # it was extracted while being edited
             ch.send("\r\nThat object no longer exists. Changes discarded.\r\n")
             leave_olc(g, d)

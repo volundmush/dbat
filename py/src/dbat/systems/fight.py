@@ -55,10 +55,6 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities import Character, Object
-from dbat.entities.accessors import (
-    char_get_conditions,
-    char_set_conditions,
-)
 from dbat.entities.character_utils import (
     send_to_imm,
 )
@@ -1826,10 +1822,10 @@ def die(g: GameWorld, ch: Character, killer: Character | None) -> None:
         ch.lose_ki_percent(1, 1)
         ch.lose_stamina_percent(1, 1)
         ch.remove_empty_affects_setting(AffFlag.POISON)
-        if char_get_conditions(g, ch, HUNGER) >= 0:
-            char_set_conditions(g, ch, HUNGER, 48)
-        if char_get_conditions(g, ch, THIRST) >= 0:
-            char_set_conditions(g, ch, THIRST, 48)
+        if ch.condition(HUNGER) >= 0:
+            ch.set_condition(HUNGER, 48)
+        if ch.condition(THIRST) >= 0:
+            ch.set_condition(THIRST, 48)
         if ch.fighting is not None:
             stop_fighting(g, ch)
         ch.position = POS_SITTING
@@ -1889,10 +1885,10 @@ def die(g: GameWorld, ch: Character, killer: Character | None) -> None:
         else:
             ch.deathtime = game_now(g) + 7200
             ch.dcount += 1
-        if char_get_conditions(g, ch, HUNGER) >= 0:
-            char_set_conditions(g, ch, HUNGER, 48)
-        if char_get_conditions(g, ch, THIRST) >= 0:
-            char_set_conditions(g, ch, THIRST, 48)
+        if ch.condition(HUNGER) >= 0:
+            ch.set_condition(HUNGER, 48)
+        if ch.condition(THIRST) >= 0:
+            ch.set_condition(THIRST, 48)
 
     raw_kill(g, ch, killer)
 

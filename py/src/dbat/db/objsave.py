@@ -57,7 +57,6 @@ from dbat.consts import (
 from dbat.db.fileop import player_path
 from dbat.db.players.object_records import bag_rows, read_object_records, record_kind, write_object_record
 from dbat.db.players.pfile import save_char
-from dbat.dg.dg_lookup import obj_by_id
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
@@ -306,7 +305,7 @@ def Crash_save(g: GameWorld, obj: Object | None, out: text_writer, location: int
 def Crash_save_list(g: GameWorld, list_: id_list, out: text_writer, location: int) -> None:
     """The objects of list_, oldest first, as the files have always had them."""
     for id_ in list_.ids_oldest_first():
-        Crash_save(g, obj_by_id(g, id_), out, location)
+        Crash_save(g, g.objects.find(id_), out, location)
 
 
 def Crash_restore_weight(g: GameWorld, obj: Object | None) -> None:
@@ -319,7 +318,7 @@ def Crash_restore_weight(g: GameWorld, obj: Object | None) -> None:
 
 def Crash_restore_weight_list(g: GameWorld, list_: id_list) -> None:
     for id_ in list_.ids():
-        Crash_restore_weight(g, obj_by_id(g, id_))
+        Crash_restore_weight(g, g.objects.find(id_))
 
 
 def Crash_crashsave(g: GameWorld, ch: Character) -> None:
@@ -471,7 +470,7 @@ def _Crash_extract_from(g: GameWorld, ids: list[int], unrentable_only: bool) -> 
 
     objs: list[Object | None] = []
     for id_ in ids:
-        obj = obj_by_id(g, id_)
+        obj = g.objects.find(id_)
         if obj is not None:
             _Crash_extract_from(g, obj.contains.ids(), unrentable_only)
         objs.append(obj)

@@ -26,8 +26,8 @@ __all__ = ["function", "game_index", "name_value"]
 
 _index: dict[str, Callable[..., Any]] | None = None
 
-# Where a name is in more than one module, the first of these wins; the generated accessors come last
-_LAST = ("dbat.entities.accessors",)
+# Where a name is in more than one module, the first of these wins; these come last
+_LAST: tuple[str, ...] = ()
 
 
 def game_index() -> dict[str, Callable[..., Any]]:

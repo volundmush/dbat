@@ -156,14 +156,13 @@ def _random_char(g: GameWorld, go: owner_ptr) -> str:
     from dbat.dg.dg_find import uid_text
     from dbat.dg.dg_triggers import dg_gods, valid_dg_target
     from dbat.entities import Character
-    from dbat.entities.accessors import char_by_id
     from dbat.util.rng import rand_number
 
     chosen: Character | None = None
     count = 0
     room = g.rooms.find(r) if (r := _owner_room(g, go)) is not None else None
     for id_ in room.people.ids() if room is not None else []:
-        who = char_by_id(g, id_)
+        who = g.characters.find(id_)
         if who is None:
             continue
         if isinstance(go, Character):
@@ -200,7 +199,6 @@ def _special(name: str, g: GameWorld, go: owner_ptr, field: str, subfield: str) 
     %findobj.<room vnum>(<object vnum/id/name>)%, %random.<char|dir|number>%. None if name isn't one."""
     from dbat.dg.dg_find import item_in_list, trgvar_in_room
     from dbat.dg.errors import script_log
-    from dbat.entities.accessors import char_by_id
     from dbat.util.rng import rand_number
     from dbat.util.stringutils import parse_int, str_eq_nocase
     from dbat.vnum import raw_or_none, room_vnum
@@ -238,7 +236,7 @@ def _special(name: str, g: GameWorld, go: owner_ptr, field: str, subfield: str) 
         mvnum = parse_int(subfield)
         count = 0
         for id_ in room.people.ids():
-            vict = char_by_id(g, id_)
+            vict = g.characters.find(id_)
             if vict is not None and raw_or_none(vict.mob_vnum()) == mvnum:  # quirk: -1 counts players
                 count += 1
         return str(count)

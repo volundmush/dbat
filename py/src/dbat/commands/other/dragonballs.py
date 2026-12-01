@@ -32,26 +32,12 @@ from dbat.consts import (
 from dbat.db.etc.time_file import save_mud_time
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character, Object
-from dbat.entities.accessors import (
-    char_by_id,
-    char_get_real_abils_cha,
-    char_get_real_abils_con,
-    char_get_real_abils_dex,
-    char_get_real_abils_intel,
-    char_get_real_abils_str,
-    char_get_real_abils_wis,
-    char_set_real_abils_cha,
-    char_set_real_abils_con,
-    char_set_real_abils_dex,
-    char_set_real_abils_intel,
-    char_set_real_abils_str,
-    char_set_real_abils_wis,
-)
 from dbat.entities.character_utils import (
     mob_proto_of,
     send_to_imm,
 )
 from dbat.entities.characters import read_mobile
+from dbat.entities.field_paths import getter, setter
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.objects import obj_get_vnum, read_object
 from dbat.entities.relocate import char_to_room
@@ -145,12 +131,12 @@ def wishSYS(g: GameWorld) -> None:
         if count in _SHENRON_SKY:
             send_to_planet(g, 0, RoomFlag.EARTH, _SHENRON_SKY[count])
         if count == 290:
-            dragon = char_by_id(g, g.EDRAGON_uid)
+            dragon = g.characters.find(g.EDRAGON_uid)
             if dragon is not None:
                 dragon.leave()
                 char_to_room(g, dragon, g.DRAGONR)
         elif count == 0:
-            dragon = char_by_id(g, g.EDRAGON_uid)
+            dragon = g.characters.find(g.EDRAGON_uid)
             if dragon is not None:
                 dragon.extract()
             g.SHENRON = False
@@ -181,7 +167,7 @@ def wishSYS(g: GameWorld) -> None:
         save_mud_time(g, g.time_info)
     for field_, vnum in _DRAGONS:
         char_to_room(g, read_mobile(g, vnum), getattr(g, field_))
-    dragon = char_by_id(g, g.EDRAGON_uid)
+    dragon = g.characters.find(g.EDRAGON_uid)
     if dragon is not None:
         dragon.extract()
     g.SHENRON = False
@@ -609,7 +595,9 @@ _WISHES: tuple[tuple[str, Callable[[_wisher], bool]], ...] = (
     (
         "speed",
         _grant_boon(
-            _boon("is now faster", "a speed wish", _raise_by_10(char_get_real_abils_cha, char_set_real_abils_cha), True)
+            _boon(
+                "is now faster", "a speed wish", _raise_by_10(getter("real_abils.cha"), setter("real_abils.cha")), True
+            )
         ),
     ),
     ("tough", _grant_boon(_boon("is now tougher", "a tough wish", _more_armor, False))),
@@ -619,7 +607,7 @@ _WISHES: tuple[tuple[str, Callable[[_wisher], bool]], ...] = (
             _boon(
                 "has more strength",
                 "a strength wish",
-                _raise_by_10(char_get_real_abils_str, char_set_real_abils_str),
+                _raise_by_10(getter("real_abils.str"), setter("real_abils.str")),
                 True,
             )
         ),
@@ -630,7 +618,7 @@ _WISHES: tuple[tuple[str, Callable[[_wisher], bool]], ...] = (
             _boon(
                 "is now smarter",
                 "a intelligence wish",
-                _raise_by_10(char_get_real_abils_intel, char_set_real_abils_intel),
+                _raise_by_10(getter("real_abils.intel"), setter("real_abils.intel")),
                 True,
             )
         ),
@@ -639,7 +627,7 @@ _WISHES: tuple[tuple[str, Callable[[_wisher], bool]], ...] = (
         "wisdom",
         _grant_boon(
             _boon(
-                "is now wiser", "a wisdom wish", _raise_by_10(char_get_real_abils_wis, char_set_real_abils_wis), False
+                "is now wiser", "a wisdom wish", _raise_by_10(getter("real_abils.wis"), setter("real_abils.wis")), False
             )
         ),
     ),  # quirk
@@ -649,7 +637,7 @@ _WISHES: tuple[tuple[str, Callable[[_wisher], bool]], ...] = (
             _boon(
                 "is now more agile",
                 "a agility wish",
-                _raise_by_10(char_get_real_abils_dex, char_set_real_abils_dex),
+                _raise_by_10(getter("real_abils.dex"), setter("real_abils.dex")),
                 True,
             )
         ),
@@ -660,7 +648,7 @@ _WISHES: tuple[tuple[str, Callable[[_wisher], bool]], ...] = (
             _boon(
                 "has more guts",
                 "a constitutionwish",
-                _raise_by_10(char_get_real_abils_con, char_set_real_abils_con),
+                _raise_by_10(getter("real_abils.con"), setter("real_abils.con")),
                 True,
             )
         ),
@@ -694,7 +682,7 @@ def shenron_hears(g: GameWorld, ch: Character, text: str) -> bool:
     (quirk: then nothing else hears it, not even the speech triggers)."""
     if not g.SHENRON or ch.in_room != g.DRAGONR:
         return True
-    dragon = char_by_id(g, g.EDRAGON_uid)
+    dragon = g.characters.find(g.EDRAGON_uid)
     if dragon is None or dragon.in_room != g.DRAGONR or "wish" not in text:
         return True
 

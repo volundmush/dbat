@@ -91,9 +91,6 @@ from dbat.db.objsave import Crash_crashsave, Crash_rentsave
 from dbat.db.players.aliases import write_aliases
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character
-from dbat.entities.accessors import (
-    char_get_linker,
-)
 from dbat.entities.character_utils import (
     send_to_imm,
 )
@@ -199,7 +196,7 @@ def do_quit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
         ch.send(why)
         return
     mind = ch.mindlink
-    if mind is not None and not char_get_linker(ch):
+    if mind is not None and not ch.linker:
         ch.send("@RYou feel like the mind that is linked with yours is preventing you from quiting!@n\r\n")
         if mind.in_room is not None:
             look_at_room(g, mind.in_room, ch, 0)

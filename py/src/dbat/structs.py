@@ -29,7 +29,6 @@ from dbat.skills import Ability, Skill
 from dbat.util.formatting import Char
 from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, room_vnum, shop_vnum, trig_vnum, zone_vnum
 lazy from dbat.entities import Character, Guild, MobPrototype, Object, ObjectPrototype, Room, Shop, Zone
-lazy from dbat.entities.accessors import char_by_id, obj_by_id
 lazy from dbat.entities.iterate import each_member_of, walk
 
 __all__ = [
@@ -1182,11 +1181,13 @@ class GameWorld:
 
     def each_character(self) -> Iterator[Character]:
         """Every character in the game, NPCs and players alike."""
-        return walk([(id_, 0) for id_, _ in self.characters.visit()], lambda id_: char_by_id(self, id_), lambda _: 0)
+        return walk(
+            [(id_, 0) for id_, _ in self.characters.visit()], lambda id_: self.characters.find(id_), lambda _: 0
+        )
 
     def each_object(self) -> Iterator[Object]:
         """Every object in the game, wherever it is."""
-        return walk([(id_, 0) for id_, _ in self.objects.visit()], lambda id_: obj_by_id(self, id_), lambda _: 0)
+        return walk([(id_, 0) for id_, _ in self.objects.visit()], lambda id_: self.objects.find(id_), lambda _: 0)
 
     def each_connection(self) -> Iterator[descriptor_data]:
         """Every connection, playing or not."""

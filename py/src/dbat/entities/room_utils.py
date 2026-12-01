@@ -1,6 +1,5 @@
-"""The room accessors of libs/dbat/src/entities/room_utils.cpp that take a room's vnum (and so can find none), ported
-by hand: the generated ones (dbat.entities.accessors) take the room itself. Where the C++ overloads a name for both,
-this is the vnum one."""
+"""Rooms by vnum (libs/dbat/src/entities/room_utils.cpp): each finds the room, and gives a default where there is none
+(PYTHON_PORT.md §8.8). What a room does itself is Room's methods (entities/room.py), which these call."""
 
 from __future__ import annotations
 

@@ -55,12 +55,6 @@ from dbat.dg.dg_find import find_eq_pos_script, get_object_in_equip, item_in_lis
 from dbat.dg.dg_scripts import trig_get_vnum
 from dbat.dg.errors import obj_room, script_log
 from dbat.entities import Character, Object, Room
-from dbat.entities.accessors import (
-    char_by_id,
-    char_get_conditions,
-    char_set_conditions,
-    obj_by_id,
-)
 from dbat.entities.flags import has_flag, set_flag
 from dbat.flags import GameFlag
 from dbat.io.reader import c_atoll
@@ -120,8 +114,8 @@ def _ability(q: field_query, c: Character, name: str) -> str:
 def _condition(q: field_query, c: Character, which: int) -> str:
     """Hunger, thirst or drunkenness, which the argument sets, between -1 and 24."""
     if q.has_arg():
-        char_set_conditions(q.g, c, which, max(-1, min(parse_int(q.subfield), 24)))
-    return _number(char_get_conditions(q.g, c, which))
+        c.set_condition(which, max(-1, min(parse_int(q.subfield), 24)))
+    return _number(c.condition(which))
 
 
 def _named_flag[E: GameFlag](q: field_query, family: type[E], flagged: Callable[[E], bool]) -> str:
@@ -180,7 +174,7 @@ def _inventory(q: field_query, c: Character) -> str:
     if not q.has_arg():  # the newest thing carried
         return uid_text(c.carrying.newest()) if c.carrying else ""
     for id_ in c.carrying.ids():
-        obj = obj_by_id(q.g, id_)
+        obj = q.g.objects.find(id_)
         if obj is not None and raw_or_none(obj.item_number) == parse_int(q.subfield):  # quirk: -1 matches unique ones
             return uid_text(obj.id)
     return ""
@@ -253,7 +247,7 @@ def _global_char(q: field_query, c: Character) -> str:
 
 def _carrying(q: field_query, c: Character) -> bool:
     ps = c.player_specials
-    return ps is not None and bool(ps.carrying_uid) and char_by_id(q.g, ps.carrying_uid) is not None
+    return ps is not None and bool(ps.carrying_uid) and q.g.characters.find(ps.carrying_uid) is not None
 
 
 def _canbeseen(q: field_query, c: Character) -> str:
@@ -264,7 +258,7 @@ def _canbeseen(q: field_query, c: Character) -> str:
 def _next_in_room(q: field_query, c: Character) -> str:
     room = q.g.rooms.find(c.in_room) if c.in_room is not None else None
     nxt = room.people.after(c.id) if room is not None else 0
-    return _uid_or_none(char_by_id(q.g, nxt) if nxt else None)
+    return _uid_or_none(q.g.characters.find(nxt) if nxt else None)
 
 
 def _pronoun(c: Character, he: str, she: str, it: str) -> str:
@@ -494,7 +488,7 @@ def _next_in_list(q: field_query, o: Object) -> str:
     else:
         lst = None
     nxt = lst.after(o.id) if lst is not None else 0
-    found = obj_by_id(q.g, nxt) if nxt else None
+    found = q.g.objects.find(nxt) if nxt else None
     return uid_text(found.id) if found is not None else ""
 
 
@@ -615,7 +609,7 @@ def _contents_room(q: field_query, r: Room) -> str:
     if not q.has_arg():  # the newest thing there
         return uid_text(r.contents.newest()) if r.contents else ""
     for id_ in r.contents.ids():
-        obj = obj_by_id(q.g, id_)
+        obj = q.g.objects.find(id_)
         if obj is not None and raw_or_none(obj.item_number) == parse_int(q.subfield):  # quirk: -1 matches unique ones
             return uid_text(obj.id)
     return ""

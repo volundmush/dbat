@@ -10,7 +10,6 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 from typing import TYPE_CHECKING
 
-from dbat.entities.accessors import char_by_id, obj_by_id
 from dbat.registry import id_list
 from dbat.structs import id_table
 
@@ -59,20 +58,20 @@ def _chars_in_room_list(g: GameWorld, list_: id_list) -> Iterator[Character]:
     """The characters in list, which must be one room's people."""
     entries: list[tuple[int, room_vnum | None]] = []
     for id_ in list_.ids():
-        ch = char_by_id(g, id_)
+        ch = g.characters.find(id_)
         if ch is not None:
             entries.append((id_, ch.in_room))
-    return walk(entries, lambda id_: char_by_id(g, id_), lambda ch: ch.in_room)
+    return walk(entries, lambda id_: g.characters.find(id_), lambda ch: ch.in_room)
 
 
 def _objs_in_content_list(g: GameWorld, list_: id_list) -> Iterator[Object]:
     """The objects in list: a room's contents, an inventory or a container's."""
     entries: list[tuple[int, obj_place]] = []
     for id_ in list_.ids():
-        o = obj_by_id(g, id_)
+        o = g.objects.find(id_)
         if o is not None:
             entries.append((id_, place_of(o)))
-    return walk(entries, lambda id_: obj_by_id(g, id_), place_of)
+    return walk(entries, lambda id_: g.objects.find(id_), place_of)
 
 
 def room_people(g: GameWorld, room: room_vnum | Room | None) -> Iterator[Character]:
@@ -105,11 +104,11 @@ def char_list(g: GameWorld, list_: id_list) -> Iterator[Character]:
 
 def first_obj(g: GameWorld, list_: id_list) -> Object | None:
     """The newest member of a list, as the head of the old linked lists was, or None if it is empty."""
-    return obj_by_id(g, list_.newest()) if list_ else None
+    return g.objects.find(list_.newest()) if list_ else None
 
 
 def first_char(g: GameWorld, list_: id_list) -> Character | None:
-    return char_by_id(g, list_.newest()) if list_ else None
+    return g.characters.find(list_.newest()) if list_ else None
 
 
 def obj_list_from(g: GameWorld, list_: id_list, start: Object | None) -> Iterator[Object]:
@@ -120,14 +119,14 @@ def obj_list_from(g: GameWorld, list_: id_list, start: Object | None) -> Iterato
         return iter(())
     if not list_.contains(start.id):
         entries.append((start.id, place_of(start)))
-        return walk(entries, lambda id_: obj_by_id(g, id_), place_of)
+        return walk(entries, lambda id_: g.objects.find(id_), place_of)
     on = False
     for id_ in list_.ids():
         on = on or id_ == start.id
-        o = obj_by_id(g, id_) if on else None
+        o = g.objects.find(id_) if on else None
         if o is not None:
             entries.append((id_, place_of(o)))
-    return walk(entries, lambda id_: obj_by_id(g, id_), place_of)
+    return walk(entries, lambda id_: g.objects.find(id_), place_of)
 
 
 def char_list_from(g: GameWorld, list_: id_list, start: Character | None) -> Iterator[Character]:
@@ -138,10 +137,10 @@ def char_list_from(g: GameWorld, list_: id_list, start: Character | None) -> Ite
     on = False
     for id_ in list_.ids():
         on = on or id_ == start.id
-        ch = char_by_id(g, id_) if on else None
+        ch = g.characters.find(id_) if on else None
         if ch is not None:
             entries.append((id_, ch.in_room))
-    return walk(entries, lambda id_: char_by_id(g, id_), lambda ch: ch.in_room)
+    return walk(entries, lambda id_: g.characters.find(id_), lambda ch: ch.in_room)
 
 
 def each_member_of(list_: id_table[Character]) -> Iterator[Character]:

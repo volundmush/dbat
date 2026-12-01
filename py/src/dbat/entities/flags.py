@@ -135,9 +135,8 @@ class _ContainerFlags:
 
 
 def _ps(ch: Character, field: str) -> Any:
-    from dbat.entities.accessors import ps_or_log
 
-    return ps_or_log(ch, field)
+    return ch.player_data(field)
 
 
 _FIELDS: dict[tuple[type, type[GameFlag]], _Field] = {

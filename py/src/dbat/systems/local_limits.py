@@ -59,12 +59,6 @@ from dbat.db.players.pfile import save_char
 from dbat.db.text.textfiles import reboot_wizlists
 from dbat.dg.dg_triggers import timer_otrigger
 from dbat.entities import Character, Object
-from dbat.entities.accessors import (
-    char_get_conditions,
-    char_get_linker,
-    char_set_conditions,
-    obj_by_id,
-)
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
 from dbat.entities.iterate import first_char, room_people
@@ -220,7 +214,7 @@ def gain_exp(g: GameWorld, ch: Character, gain: int) -> None:
             spar = gain - spar
             ch.send("@D[@BBooster EXP@W: @G+{}@D]\r\n", add_commas(spar))
         if ch.total_level() < 100:
-            if ch.mindlink is not None and gain > 0 and not char_get_linker(ch):
+            if ch.mindlink is not None and gain > 0 and not ch.linker:
                 gain, _ = _mind_read(g, ch, gain)
             difff = level_exp(ch, ch.total_level() + 1) * 5
             if (
@@ -241,7 +235,7 @@ def gain_exp(g: GameWorld, ch: Character, gain: int) -> None:
                 diff = int(diff * 1.3)
             if ch.race is Race.ANDROID:
                 diff = int(diff * 1.2)
-            if ch.mindlink is not None and gain > 0 and not char_get_linker(ch):
+            if ch.mindlink is not None and gain > 0 and not ch.linker:
                 gain, read = _mind_read(g, ch, gain)
                 diff = int(diff - read * 0.15)
             if rand_number(g, 1, 5) >= 2:
@@ -272,22 +266,22 @@ def gain_condition(g: GameWorld, ch: Character, condition: int, value: int) -> N
     """A player's hunger, thirst or drunkenness changed by value (held to 0 to 48), and what they feel of it."""
     if ch.is_npc() or ch.race is Race.ANDROID:
         return
-    if char_get_conditions(g, ch, condition) < 0:
+    if ch.condition(condition) < 0:
         return
     if opt_le(ch.in_room, room_vnum(1)):
         return
     if has_flag(ch, PlayerFlag.WRITING):
         return
 
-    intoxicated = char_get_conditions(g, ch, DRUNK) > 0
-    now = char_get_conditions(g, ch, condition)
+    intoxicated = ch.condition(DRUNK) > 0
+    now = ch.condition(condition)
     if now >= 0:
         if value > 0:
-            char_set_conditions(g, ch, condition, 48 if now + value > 48 else now + value)
+            ch.set_condition(condition, 48 if now + value > 48 else now + value)
         else:
-            char_set_conditions(g, ch, condition, 0 if now + value < 0 else now + value)
+            ch.set_condition(condition, 0 if now + value < 0 else now + value)
 
-    now = char_get_conditions(g, ch, condition)
+    now = ch.condition(condition)
     if condition == HUNGER:
         said = next((says for first, says in _HUNGRY.items() if first <= now <= first + 2), None)
         if said is not None:
@@ -296,7 +290,7 @@ def gain_condition(g: GameWorld, ch: Character, condition: int, value: int) -> N
         said = next((says for first, says in _THIRSTY.items() if first <= now <= first + 2), None)
         if said is not None:
             ch.send(said)
-    elif condition == DRUNK and intoxicated and char_get_conditions(g, ch, DRUNK) <= 0:
+    elif condition == DRUNK and intoxicated and ch.condition(DRUNK) <= 0:
         ch.send("You are now sober.\r\n")
 
 
@@ -1016,7 +1010,7 @@ def _update_object(g: GameWorld, obj: Object, use: int) -> None:
 
 def _update_objects(g: GameWorld, contents: id_list, use: int) -> None:
     for id_ in contents.ids():
-        obj = obj_by_id(g, id_)
+        obj = g.objects.find(id_)
         if obj is not None:
             _update_object(g, obj, use)
 

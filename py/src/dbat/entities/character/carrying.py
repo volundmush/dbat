@@ -10,7 +10,6 @@ from typing import TYPE_CHECKING
 
 lazy from dbat.consts import NUM_WEARS, WearFlag
 lazy from dbat.entities import Character, Object
-lazy from dbat.entities.accessors import char_by_id
 lazy from dbat.entities.character_utils import SPEEDNAR_STEPS
 lazy from dbat.entities.flags import has_flag
 
@@ -92,25 +91,21 @@ class Carrying:
     def carried_character(self: Character) -> Character | None:
         g = self.world
         ps = self.player_specials
-        return char_by_id(g, ps.carrying_uid) if ps is not None and ps.carrying_uid else None
+        return g.characters.find(ps.carrying_uid) if ps is not None and ps.carrying_uid else None
 
     def set_carried_character(self: Character, v: Character | None) -> None:
-        g = self.world
-        from dbat.entities.accessors import ps_of
 
-        ps = ps_of(g, self, "carrying")
+        ps = self.player_data("carrying")
         if ps is not None:
             ps.carrying_uid = v.id if v is not None else 0
 
     def carrier(self: Character) -> Character | None:
         g = self.world
         ps = self.player_specials
-        return char_by_id(g, ps.carried_by_uid) if ps is not None and ps.carried_by_uid else None
+        return g.characters.find(ps.carried_by_uid) if ps is not None and ps.carried_by_uid else None
 
     def set_carrier(self: Character, v: Character | None) -> None:
-        g = self.world
-        from dbat.entities.accessors import ps_of
 
-        ps = ps_of(g, self, "carried_by")
+        ps = self.player_data("carried_by")
         if ps is not None:
             ps.carried_by_uid = v.id if v is not None else 0

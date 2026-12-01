@@ -37,7 +37,6 @@ from dbat.structs import abil_data, mob_special_data, time_data
 from dbat.util.asserts import nn
 from dbat.value_semantics import assign, reset
 from dbat.vnum import mob_vnum, room_vnum, trig_vnum, zone_vnum
-lazy from dbat.entities.accessors import ps_or_log
 
 if TYPE_CHECKING:
     from dbat.entities import Object, Room
@@ -401,252 +400,252 @@ class Character(
     @property
     def gauntlet(self) -> int:
         """A player's; for an NPC, logged, and 0."""
-        ps = ps_or_log(self, "gauntlet")
+        ps = self.player_data("gauntlet")
         return ps.gauntlet if ps is not None else 0
 
     @gauntlet.setter
     def gauntlet(self, v: int) -> None:
-        ps = ps_or_log(self, "gauntlet")
+        ps = self.player_data("gauntlet")
         if ps is not None:
             ps.gauntlet = v
 
     @property
     def tlevel(self) -> int:
         """A player's; for an NPC, logged, and 0."""
-        ps = ps_or_log(self, "tlevel")
+        ps = self.player_data("tlevel")
         return ps.tlevel if ps is not None else 0
 
     @tlevel.setter
     def tlevel(self, v: int) -> None:
-        ps = ps_or_log(self, "tlevel")
+        ps = self.player_data("tlevel")
         if ps is not None:
             ps.tlevel = v
 
     @property
     def load_room(self) -> room_vnum | None:
         """A player's; for an NPC, logged, and room_vnum(0)."""
-        ps = ps_or_log(self, "load_room")
+        ps = self.player_data("load_room")
         return ps.load_room if ps is not None else room_vnum(0)
 
     @load_room.setter
     def load_room(self, v: room_vnum | None) -> None:
-        ps = ps_or_log(self, "load_room")
+        ps = self.player_data("load_room")
         if ps is not None:
             ps.load_room = v
 
     @property
     def practice_points(self) -> int:
         """A player's; for an NPC, logged, and 0."""
-        ps = ps_or_log(self, "practice_points")
+        ps = self.player_data("practice_points")
         return ps.practice_points if ps is not None else 0
 
     @practice_points.setter
     def practice_points(self, v: int) -> None:
-        ps = ps_or_log(self, "practice_points")
+        ps = self.player_data("practice_points")
         if ps is not None:
             ps.practice_points = v
 
     @property
     def ability_trains(self) -> int:
         """A player's; for an NPC, logged, and 0."""
-        ps = ps_or_log(self, "ability_trains")
+        ps = self.player_data("ability_trains")
         return ps.ability_trains if ps is not None else 0
 
     @ability_trains.setter
     def ability_trains(self, v: int) -> None:
-        ps = ps_or_log(self, "ability_trains")
+        ps = self.player_data("ability_trains")
         if ps is not None:
             ps.ability_trains = v
 
     @property
     def trainstr(self) -> int:
         """A player's; for an NPC, logged, and 0."""
-        ps = ps_or_log(self, "trainstr")
+        ps = self.player_data("trainstr")
         return ps.trainstr if ps is not None else 0
 
     @trainstr.setter
     def trainstr(self, v: int) -> None:
-        ps = ps_or_log(self, "trainstr")
+        ps = self.player_data("trainstr")
         if ps is not None:
             ps.trainstr = v
 
     @property
     def trainint(self) -> int:
         """A player's; for an NPC, logged, and 0."""
-        ps = ps_or_log(self, "trainint")
+        ps = self.player_data("trainint")
         return ps.trainint if ps is not None else 0
 
     @trainint.setter
     def trainint(self, v: int) -> None:
-        ps = ps_or_log(self, "trainint")
+        ps = self.player_data("trainint")
         if ps is not None:
             ps.trainint = v
 
     @property
     def traincon(self) -> int:
         """A player's; for an NPC, logged, and 0."""
-        ps = ps_or_log(self, "traincon")
+        ps = self.player_data("traincon")
         return ps.traincon if ps is not None else 0
 
     @traincon.setter
     def traincon(self, v: int) -> None:
-        ps = ps_or_log(self, "traincon")
+        ps = self.player_data("traincon")
         if ps is not None:
             ps.traincon = v
 
     @property
     def trainwis(self) -> int:
         """A player's; for an NPC, logged, and 0."""
-        ps = ps_or_log(self, "trainwis")
+        ps = self.player_data("trainwis")
         return ps.trainwis if ps is not None else 0
 
     @trainwis.setter
     def trainwis(self, v: int) -> None:
-        ps = ps_or_log(self, "trainwis")
+        ps = self.player_data("trainwis")
         if ps is not None:
             ps.trainwis = v
 
     @property
     def trainagl(self) -> int:
         """A player's; for an NPC, logged, and 0."""
-        ps = ps_or_log(self, "trainagl")
+        ps = self.player_data("trainagl")
         return ps.trainagl if ps is not None else 0
 
     @trainagl.setter
     def trainagl(self, v: int) -> None:
-        ps = ps_or_log(self, "trainagl")
+        ps = self.player_data("trainagl")
         if ps is not None:
             ps.trainagl = v
 
     @property
     def trainspd(self) -> int:
         """A player's; for an NPC, logged, and 0."""
-        ps = ps_or_log(self, "trainspd")
+        ps = self.player_data("trainspd")
         return ps.trainspd if ps is not None else 0
 
     @trainspd.setter
     def trainspd(self, v: int) -> None:
-        ps = ps_or_log(self, "trainspd")
+        ps = self.player_data("trainspd")
         if ps is not None:
             ps.trainspd = v
 
     @property
     def invis_level(self) -> int:
         """A player's; for an NPC, logged, and 0."""
-        ps = ps_or_log(self, "invis_level")
+        ps = self.player_data("invis_level")
         return ps.invis_level if ps is not None else 0
 
     @invis_level.setter
     def invis_level(self, v: int) -> None:
-        ps = ps_or_log(self, "invis_level")
+        ps = self.player_data("invis_level")
         if ps is not None:
             ps.invis_level = v
 
     @property
     def wimp_level(self) -> int:
         """A player's; for an NPC, logged, and 0."""
-        ps = ps_or_log(self, "wimp_level")
+        ps = self.player_data("wimp_level")
         return ps.wimp_level if ps is not None else 0
 
     @wimp_level.setter
     def wimp_level(self, v: int) -> None:
-        ps = ps_or_log(self, "wimp_level")
+        ps = self.player_data("wimp_level")
         if ps is not None:
             ps.wimp_level = v
 
     @property
     def freeze_level(self) -> int:
         """A player's; for an NPC, logged, and 0."""
-        ps = ps_or_log(self, "freeze_level")
+        ps = self.player_data("freeze_level")
         return ps.freeze_level if ps is not None else 0
 
     @freeze_level.setter
     def freeze_level(self, v: int) -> None:
-        ps = ps_or_log(self, "freeze_level")
+        ps = self.player_data("freeze_level")
         if ps is not None:
             ps.freeze_level = v
 
     @property
     def bad_pws(self) -> int:
         """A player's; for an NPC, logged, and 0."""
-        ps = ps_or_log(self, "bad_pws")
+        ps = self.player_data("bad_pws")
         return ps.bad_pws if ps is not None else 0
 
     @bad_pws.setter
     def bad_pws(self, v: int) -> None:
-        ps = ps_or_log(self, "bad_pws")
+        ps = self.player_data("bad_pws")
         if ps is not None:
             ps.bad_pws = v
 
     @property
     def poofin(self) -> str:
         """A player's; for an NPC, logged, and ""."""
-        ps = ps_or_log(self, "poofin")
+        ps = self.player_data("poofin")
         return ps.poofin if ps is not None else ""
 
     @poofin.setter
     def poofin(self, v: str) -> None:
-        ps = ps_or_log(self, "poofin")
+        ps = self.player_data("poofin")
         if ps is not None:
             ps.poofin = v
 
     @property
     def poofout(self) -> str:
         """A player's; for an NPC, logged, and ""."""
-        ps = ps_or_log(self, "poofout")
+        ps = self.player_data("poofout")
         return ps.poofout if ps is not None else ""
 
     @poofout.setter
     def poofout(self, v: str) -> None:
-        ps = ps_or_log(self, "poofout")
+        ps = self.player_data("poofout")
         if ps is not None:
             ps.poofout = v
 
     @property
     def olc_zone(self) -> zone_vnum | None:
         """A player's; for an NPC, logged, and zone_vnum(0)."""
-        ps = ps_or_log(self, "olc_zone")
+        ps = self.player_data("olc_zone")
         return ps.olc_zone if ps is not None else zone_vnum(0)
 
     @olc_zone.setter
     def olc_zone(self, v: zone_vnum | None) -> None:
-        ps = ps_or_log(self, "olc_zone")
+        ps = self.player_data("olc_zone")
         if ps is not None:
             ps.olc_zone = v
 
     @property
     def last_tell(self) -> int:
         """A player's; for an NPC, logged, and 0."""
-        ps = ps_or_log(self, "last_tell")
+        ps = self.player_data("last_tell")
         return ps.last_tell if ps is not None else 0
 
     @last_tell.setter
     def last_tell(self, v: int) -> None:
-        ps = ps_or_log(self, "last_tell")
+        ps = self.player_data("last_tell")
         if ps is not None:
             ps.last_tell = v
 
     @property
     def host(self) -> str:
         """A player's; for an NPC, logged, and ""."""
-        ps = ps_or_log(self, "host")
+        ps = self.player_data("host")
         return ps.host if ps is not None else ""
 
     @host.setter
     def host(self, v: str) -> None:
-        ps = ps_or_log(self, "host")
+        ps = self.player_data("host")
         if ps is not None:
             ps.host = v
 
     @property
     def feat_points(self) -> int:
         """A player's; for an NPC, logged, and 0."""
-        ps = ps_or_log(self, "feat_points")
+        ps = self.player_data("feat_points")
         return ps.feat_points if ps is not None else 0
 
     @feat_points.setter
     def feat_points(self, v: int) -> None:
-        ps = ps_or_log(self, "feat_points")
+        ps = self.player_data("feat_points")
         if ps is not None:
             ps.feat_points = v
 

@@ -26,9 +26,6 @@ from dbat.consts import (
 )
 from dbat.db.players.accounts import customWrite
 from dbat.entities import Object
-from dbat.entities.accessors import (
-    obj_by_id,
-)
 from dbat.entities.character_utils import send_to_imm
 from dbat.entities.flags import set_flag
 from dbat.entities.objects import read_object
@@ -184,7 +181,7 @@ def _restring_quit(g: GameWorld, d: descriptor_data, line: str) -> None:
     order = d.pobj
     ch = nn(d.character)
     if str_eq_nocase(line, "yes") or str_eq_nocase(line, "y"):
-        obj = obj_by_id(g, order.restrung_id)
+        obj = g.objects.find(order.restrung_id)
         if obj is None:  # it went while being restrung
             write_to_output(g, d, "That item no longer exists. Canceling purchase at no cost.\r\n")
             _finish(d)

@@ -76,10 +76,6 @@ from dbat.dg.dg_handler import delete_variables
 from dbat.dg.dg_lookup import char_register
 from dbat.dg.dg_triggers import greet_memory_mtrigger, greet_mtrigger
 from dbat.entities import Character
-from dbat.entities.accessors import (
-    char_get_conditions,
-    char_set_conditions,
-)
 from dbat.entities.character_utils import (
     send_to_imm,
 )
@@ -205,8 +201,8 @@ def reset_session_state(g: GameWorld, ch: Character) -> None:
     ch.speedboost = int(ch.situational_speed() * 0.5) if has_flag(ch, AffFlag.HAYASA) else 0
     if ch.trp < ch.rp:
         ch.trp = ch.rp
-    if ch.race is Race.NAMEK and char_get_conditions(g, ch, HUNGER) >= 0:
-        char_set_conditions(g, ch, HUNGER, -1)
+    if ch.race is Race.NAMEK and ch.condition(HUNGER) >= 0:
+        ch.set_condition(HUNGER, -1)
     if has_flag(ch, PlayerFlag.HEALT):
         set_flag(ch, PlayerFlag.HEALT, False)
 

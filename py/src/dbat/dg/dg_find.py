@@ -46,7 +46,6 @@ from dbat.consts import (
 from dbat.dg.dg_triggers import dg_gods, valid_dg_target
 from dbat.dg.errors import dg_context, obj_room
 from dbat.entities import Character, Object, Room
-from dbat.entities.accessors import char_by_id, obj_by_id
 from dbat.entities.room_utils import room_of
 from dbat.registry import id_list
 from dbat.structs import GameWorld
@@ -118,9 +117,9 @@ class script_owner:
 
     def resolve(self, g: GameWorld) -> owner_ptr | None:
         if self.kind == owner_kind.mob:
-            return char_by_id(g, self.id)
+            return g.characters.find(self.id)
         if self.kind == owner_kind.obj:
-            return obj_by_id(g, self.id)
+            return g.objects.find(self.id)
         return room_of(g, room_vnum(self.id - ROOM_ID_BASE))
 
 
@@ -154,9 +153,9 @@ def find_char(g: GameWorld, n: int) -> Character | None:
     """The character of UID n. (Players and legacy mobs live below ROOM_ID_BASE; mobs from MOB_ID_BASE.)"""
     if n < 0 or ROOM_ID_BASE <= n < MOB_ID_BASE:
         return None
-    ch = char_by_id(g, n)
+    ch = g.characters.find(n)
     if ch is None:
-        _log_lookup_miss(g, "find_char", n, obj_by_id(g, n) is not None)
+        _log_lookup_miss(g, "find_char", n, g.objects.find(n) is not None)
     return ch
 
 
@@ -164,9 +163,9 @@ def find_obj(g: GameWorld, n: int) -> Object | None:
     """The object of UID n."""
     if n < OBJ_ID_BASE or n > OBJ_ID_MAX:
         return None
-    obj = obj_by_id(g, n)
+    obj = g.objects.find(n)
     if obj is None:
-        _log_lookup_miss(g, "find_obj", n, char_by_id(g, n) is not None)
+        _log_lookup_miss(g, "find_obj", n, g.characters.find(n) is not None)
     return obj
 
 
@@ -193,7 +192,7 @@ def _objs(g: GameWorld, list_: id_list) -> list[Object]:
     """The objects of the list, newest first, as they are now (whatever goes meanwhile is passed over)."""
     out: list[Object] = []
     for id_ in list_.ids():
-        o = obj_by_id(g, id_)
+        o = g.objects.find(id_)
         if o is not None:
             out.append(o)
     return out
@@ -204,7 +203,7 @@ def _people(g: GameWorld, room: Room | None) -> list[Character]:
         return []
     out: list[Character] = []
     for id_ in room.people.ids():
-        c = char_by_id(g, id_)
+        c = g.characters.find(id_)
         if c is not None:
             out.append(c)
     return out

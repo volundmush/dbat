@@ -23,14 +23,13 @@ lazy from dbat.consts import (
     admin_level_names,
 )
 lazy from dbat.entities import Character, MobTemplate
-lazy from dbat.entities.accessors import char_set_conditions, ps_of
 lazy from dbat.entities.character_utils import DEFAULT_ADMIN_FLAGS, mob_proto_of
 lazy from dbat.entities.flags import has_flag, set_flag
 lazy from dbat.senseis import Sensei
-lazy from dbat.structs import alias_data
+lazy from dbat.structs import alias_data, player_special_data
 lazy from dbat.util.formatting import Formattable, str_format
-lazy from dbat.util.log import mudlog
-lazy from dbat.vnum import mob_vnum
+lazy from dbat.util.log import mud_log, mudlog
+lazy from dbat.vnum import mob_vnum, raw_or_none
 
 __all__ = ["Status", "StatusTemplate"]
 
@@ -76,29 +75,25 @@ class Status:
 
     def player_flags(self: Character) -> PlayerFlag:
         """A PC's player flags; an NPC's read as none (and what's written to them is lost, as the C++'s static is)."""
-        g = self.world
-        ps = ps_of(g, self, "player_flags")
+        ps = self.player_data("player_flags")
         return ps.player_flags if ps is not None else PlayerFlag(0)
 
     def set_player_flag(self: Character, flag: PlayerFlag, on: bool) -> None:
         """Sets or clears a PC's player flag; an NPC's is lost (logged), as char_get_player_flags() reads it."""
-        g = self.world
-        ps = ps_of(g, self, "player_flags")
+        ps = self.player_data("player_flags")
         if ps is not None:
             ps.player_flags = ps.player_flags.with_flag(flag, on)
 
     def preferences(self: Character) -> PrefFlag:
         """A PC's preferences; an NPC's read as none (and what's written to them is lost)."""
-        g = self.world
-        ps = ps_of(g, self, "pref")
+        ps = self.player_data("pref")
         return ps.pref if ps is not None else PrefFlag(0)
 
     def racial_preference(self: Character) -> int:
         return self.player_specials.racial_pref if self.player_specials is not None else 0
 
     def aliases(self: Character) -> list[alias_data] | None:
-        g = self.world
-        ps = ps_of(g, self, "aliases")
+        ps = self.player_data("aliases")
         return ps.aliases if ps is not None else None
 
     def special_procedure(self: Character) -> object | None:
@@ -131,7 +126,7 @@ class Status:
                     set_flag(self, f, True)
             if self.admlevel >= ADMLVL_IMMORT:
                 for i in range(3):
-                    char_set_conditions(g, self, i, -1)
+                    self.set_condition(i, -1)
                 set_flag(self, PrefFlag.HOLYLIGHT, True)
             return
         # Demotion
@@ -177,3 +172,26 @@ class StatusTemplate:
 
     def is_awake(self: MobTemplate) -> bool:
         return self.position > POS_SLEEPING
+
+    def player_data(self: Character, field: str) -> player_special_data | None:
+        """A PC's player_specials; for an NPC, logs which field was wanted and gives None (ps_of(); the C++ logs a
+        backtrace too)."""
+        if self.player_specials is not None:
+            return self.player_specials
+        mud_log("SYSERR: player-only field '{}' used on NPC {} (#{:d})", field, self.short_descr, raw_or_none(self.nr))
+        return None
+
+    def condition(self: Character, i: int) -> int:
+        """A player's hunger, thirst or drunkenness (HUNGER ...); an NPC's is 0, logged."""
+        ps = self.player_data("conditions")
+        return ps.conditions[i] if ps is not None else 0
+
+    def set_condition(self: Character, i: int, v: int) -> None:
+        ps = self.player_data("conditions")
+        if ps is not None:
+            ps.conditions[i] = v
+
+    def set_racial_preference(self: Character, v: int) -> None:
+        ps = self.player_data("racial_pref")
+        if ps is not None:
+            ps.racial_pref = v

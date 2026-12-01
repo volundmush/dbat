@@ -28,7 +28,6 @@ from dbat.consts import (
 from dbat.db.etc.hcontrol import House_save_control, read_house_control
 from dbat.db.players.index import get_id_by_name, get_name_by_id
 from dbat.db.players.object_records import bag_rows, read_object_records, record_kind, write_object_record
-from dbat.dg.dg_lookup import obj_by_id
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
@@ -74,10 +73,10 @@ def House_save(g: GameWorld, list_: id_list, out: text_writer, location: int) ->
     # saved whatever it is. That is how the old recursion along the list behaved, and what the house files hold.
     i = 0
     while i < len(ids):
-        obj = obj_by_id(g, ids[i])
+        obj = g.objects.find(ids[i])
         if obj is not None and ExtraFlag.NORENT in obj.extra_flags and i + 1 < len(ids):
             i += 1
-            obj = obj_by_id(g, ids[i])
+            obj = g.objects.find(ids[i])
         elif obj is not None and ExtraFlag.NORENT in obj.extra_flags:
             obj = None
         if obj is not None:
@@ -97,7 +96,7 @@ def House_save(g: GameWorld, list_: id_list, out: text_writer, location: int) ->
 def House_restore_weight(g: GameWorld, list_: id_list) -> None:
     """Restores the weight of containers after House_save() has changed them for saving."""
     for id_ in list_.ids():
-        obj = obj_by_id(g, id_)
+        obj = g.objects.find(id_)
         if obj is not None:
             House_restore_weight(g, obj.contains)
             outer = obj.in_obj

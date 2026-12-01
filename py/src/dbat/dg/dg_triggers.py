@@ -31,7 +31,6 @@ from dbat.dg.dg_scripts import trig_get_vnum
 from dbat.dg.dg_variables import add_var
 from dbat.dg.run import run_result, script_driver, trigger_ready
 from dbat.entities import Character, Object, Room
-from dbat.entities.accessors import char_by_id, obj_by_id
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_of
 from dbat.registry import id_list
@@ -319,7 +318,7 @@ def _each(g: GameWorld, room: Room | None) -> list[int]:
 
 
 def _person(g: GameWorld, id_: int) -> Character | None:
-    return char_by_id(g, id_)
+    return g.characters.find(id_)
 
 
 def _memory_of(ch: Character) -> script_memory | None:
@@ -764,7 +763,7 @@ def _cmd_otrig_list(g: GameWorld, list_: id_list, actor: Character, cmd: str, ar
     """Runs the command triggers on a list of objects, returning True if one of them took the command. (A script can
     purge any object at all: the loop passes over whatever goes.)"""
     for id_ in list_.ids():
-        o = obj_by_id(g, id_)
+        o = g.objects.find(id_)
         if o is None:
             continue
         forged = ExtraFlag.FORGED in o.extra_flags
@@ -906,7 +905,7 @@ def leave_otrigger(g: GameWorld, room: Room | None, actor: Character, dir_: int)
         return False
 
     for id_ in room.contents.ids():
-        obj = obj_by_id(g, id_)
+        obj = g.objects.find(id_)
         if obj is not None:
             _fire(g, obj, _bits(ObjTrig.LEAVE), _ready_and_chance(g), vars_, after)
     return final

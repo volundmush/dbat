@@ -89,12 +89,6 @@ from dbat.dg.dg_triggers import (
     leave_wtrigger,
 )
 from dbat.entities import Character, Object
-from dbat.entities.accessors import (
-    char_get_conditions,
-    zone_get_max_level,
-    zone_get_min_level,
-)
-from dbat.entities.accessors import room_get_zone as room_zone_of
 from dbat.entities.character_utils import (
     roll_pursue,
     room_planet_zenith,
@@ -709,21 +703,12 @@ def do_simple_move(g: GameWorld, ch: Character, dir_: int, need_specials_check: 
         return False
 
     # Zone flag checks
-    zone = nn(room_zone_of(nn(room_of(g, to_room()))))
+    zone = nn(nn(room_of(g, to_room())).zone)
 
-    if (
-        not ch.is_npc()
-        and ch.admlevel < ADMLVL_IMMORT
-        and ch.total_level() < zone_get_min_level(g, zone)
-        and zone_get_min_level(g, zone) > 0
-    ):
+    if not ch.is_npc() and ch.admlevel < ADMLVL_IMMORT and ch.total_level() < zone.min_level and zone.min_level > 0:
         ch.send("Sorry, you are too low a level to enter this zone.\r\n")
         return False
-    if (
-        ch.admlevel < ADMLVL_IMMORT
-        and ch.total_level() > zone_get_max_level(g, zone)
-        and zone_get_max_level(g, zone) > 0
-    ):
+    if ch.admlevel < ADMLVL_IMMORT and ch.total_level() > zone.max_level and zone.max_level > 0:
         ch.send("Sorry, you are too high a level to enter this zone.\r\n")
         return False
     if ch.admlevel < ADMLVL_IMMORT and has_flag(zone, ZoneFlag.CLOSED):
@@ -1083,9 +1068,7 @@ def do_move(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
         ch.send("You have too much ki charged. You can't concentrate on keeping it charged while also traveling.\r\n")
         return
 
-    if char_get_conditions(g, ch, DRUNK) > 4 and (
-        rand_number(g, 1, 9) + char_get_conditions(g, ch, DRUNK)
-    ) >= rand_number(g, 14, 20):
+    if ch.condition(DRUNK) > 4 and (rand_number(g, 1, 9) + ch.condition(DRUNK)) >= rand_number(g, 14, 20):
         ch.send("You wobble around and then fall on your ass.\r\n")
         act(g, "@C$n@W wobbles around before falling on $s ass@n.", True, ch, None, None, act_target(act_to.room))
         ch.position = POS_SITTING

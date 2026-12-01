@@ -20,7 +20,6 @@ lazy from dbat.consts import (
     act_to,
 )
 lazy from dbat.entities import Character, MobTemplate, Object
-lazy from dbat.entities.accessors import char_get_conditions
 lazy from dbat.entities.character_utils import BREAKABLE_UNBREAKABLES, GRAV_NEEDS, GRAV_THRESHOLDS
 lazy from dbat.entities.flags import has_flag, set_flag
 lazy from dbat.entities.room_utils import room_of
@@ -259,8 +258,8 @@ class Combat:
         if self.is_npc():
             return num
 
-        if char_get_conditions(g, self, DRUNK) > 4:
-            num += char_get_conditions(g, self, DRUNK)
+        if self.condition(DRUNK) > 4:
+            num += self.condition(DRUNK)
 
         return num
 

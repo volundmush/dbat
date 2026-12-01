@@ -30,29 +30,10 @@ from dbat.consts import (
 )
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character, Object
-from dbat.entities.accessors import (
-    char_get_aff_abils_cha,
-    char_get_aff_abils_con,
-    char_get_aff_abils_dex,
-    char_get_aff_abils_intel,
-    char_get_aff_abils_str,
-    char_get_aff_abils_wis,
-    char_get_real_abils_cha,
-    char_get_real_abils_con,
-    char_get_real_abils_dex,
-    char_get_real_abils_intel,
-    char_get_real_abils_str,
-    char_get_real_abils_wis,
-    char_set_real_abils_cha,
-    char_set_real_abils_con,
-    char_set_real_abils_dex,
-    char_set_real_abils_intel,
-    char_set_real_abils_str,
-    char_set_real_abils_wis,
-)
 from dbat.entities.character_utils import (
     send_to_imm,
 )
+from dbat.entities.field_paths import getter, setter
 from dbat.entities.flags import has_flag
 from dbat.entities.game_world import game_now
 from dbat.entities.objects import read_object
@@ -228,25 +209,27 @@ class _raised_stat:
 
 _RAISED_STATS = (
     _raised_stat(
-        "str", "strength", BONUS_WIMP, char_get_real_abils_str, char_set_real_abils_str, char_get_aff_abils_str
+        "str", "strength", BONUS_WIMP, getter("real_abils.str"), setter("real_abils.str"), getter("aff_abils.str")
     ),
     _raised_stat(
-        "con", "constitution", BONUS_FRAIL, char_get_real_abils_con, char_set_real_abils_con, char_get_aff_abils_con
+        "con", "constitution", BONUS_FRAIL, getter("real_abils.con"), setter("real_abils.con"), getter("aff_abils.con")
     ),
     _raised_stat(
         "int",
         "intelligence",
         BONUS_DULL,
-        char_get_real_abils_intel,
-        char_set_real_abils_intel,
-        char_get_aff_abils_intel,
+        getter("real_abils.intel"),
+        setter("real_abils.intel"),
+        getter("aff_abils.intel"),
     ),
     _raised_stat(
-        "wis", "wisdom", BONUS_FOOLISH, char_get_real_abils_wis, char_set_real_abils_wis, char_get_aff_abils_wis
+        "wis", "wisdom", BONUS_FOOLISH, getter("real_abils.wis"), setter("real_abils.wis"), getter("aff_abils.wis")
     ),
-    _raised_stat("spd", "speed", BONUS_SLOW, char_get_real_abils_cha, char_set_real_abils_cha, char_get_aff_abils_cha),
     _raised_stat(
-        "agl", "speed", BONUS_CLUMSY, char_get_real_abils_dex, char_set_real_abils_dex, char_get_aff_abils_dex
+        "spd", "speed", BONUS_SLOW, getter("real_abils.cha"), setter("real_abils.cha"), getter("aff_abils.cha")
+    ),
+    _raised_stat(
+        "agl", "speed", BONUS_CLUMSY, getter("real_abils.dex"), setter("real_abils.dex"), getter("aff_abils.dex")
     ),  # quirk: speed
 )
 

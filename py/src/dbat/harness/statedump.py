@@ -17,12 +17,8 @@ from dbat.consts import (
     SPELLBOOK_SIZE,
 )
 from dbat.db.etc.hcontrol import house_flags_number
-from dbat.dg.dg_lookup import obj_by_id
 from dbat.dg.dg_scripts import trig_get_vnum
 from dbat.dg.program import program
-from dbat.entities.character_utils import (
-    char_by_id,
-)
 from dbat.entities.objects import obj_get_vnum
 from dbat.flags import FLAG_WORDS, GameFlag
 from dbat.io.files import encode
@@ -140,11 +136,11 @@ def rooms(g: GameWorld, out: TextIO) -> None:
         scripts(r.proto_script, out)
         here = ""
         for id_ in r.contents.ids():
-            o = obj_by_id(g, id_)
+            o = g.objects.find(id_)
             if o is not None:
                 here += str_format(" o{:d}", raw_or_none(obj_get_vnum(g, o)))
         for id_ in r.people.ids():
-            c = char_by_id(g, id_)
+            c = g.characters.find(id_)
             if c is not None:
                 here += str_format(" m{:d}", raw_or_none(c.mob_vnum()) if c.is_npc() else -1)
         if here:

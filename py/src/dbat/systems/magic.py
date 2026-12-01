@@ -29,10 +29,6 @@ from dbat.consts import (
 )
 from dbat.dg.dg_triggers import load_otrigger
 from dbat.entities import Character, Object
-from dbat.entities.accessors import (
-    char_get_conditions,
-    char_set_conditions,
-)
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import room_people
 from dbat.entities.objects import read_object
@@ -384,8 +380,8 @@ def mag_points(g: GameWorld, level: int, ch: Character | None, victim: Character
         if has_flag(nn(ch), AffFlag.CDEATH):
             nn(ch).send("Your nerves settle slightly\r\n")
     elif spellnum == Spell.SENSU:
-        if char_get_conditions(g, victim, HUNGER) > -1:
-            char_set_conditions(g, victim, HUNGER, 48)
+        if victim.condition(HUNGER) > -1:
+            victim.set_condition(HUNGER, 48)
         victim.restore(True)
     # (the C++'s ART_WHOLENESS_OF_BODY branch: 1001, past the table, never reached)
     del healing

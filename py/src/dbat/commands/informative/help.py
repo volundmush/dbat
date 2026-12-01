@@ -29,9 +29,6 @@ from dbat.consts import (
 )
 from dbat.db.disabled import check_disabled
 from dbat.entities import Character
-from dbat.entities.accessors import (
-    ps_of,
-)
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
 from dbat.name_table import name_table
@@ -368,7 +365,7 @@ def do_history(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
                 ch.send("|")
         return
 
-    ps = ps_of(g, ch, "comm_hist")
+    ps = ch.player_data("comm_hist")
     history = ps.comm_hist[type_] if ps is not None else None
     if not history or not history[0]:
         ch.send("You have no history in that channel.\r\n")

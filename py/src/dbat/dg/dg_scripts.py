@@ -94,7 +94,6 @@ def _check(
     mob's script is asked for them by the room types' names, which are the same bits."""
     from dbat.consts import MobTrig, ObjTrig, WldTrig
     from dbat.db.reset import is_empty
-    from dbat.entities.accessors import char_by_id
     from dbat.entities.room_utils import room_of
 
     mob_bits = MobTrig[kind.upper()].word(0)
@@ -103,7 +102,7 @@ def _check(
     wld_bits = WldTrig[kind.upper()].word(0)
 
     for id_ in [id_ for id_, _ in g.characters.visit()]:  # each_char(): a snapshot by id
-        ch = char_by_id(g, id_)
+        ch = g.characters.find(id_)
         if ch is None or ch.script is None:
             continue
         sc = ch.script

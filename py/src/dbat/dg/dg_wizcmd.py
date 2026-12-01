@@ -102,11 +102,10 @@ def _detach_from(g: GameWorld, ch: Character, go: Character | Object | Room, tri
 
 def _first_mob_numbered(g: GameWorld, ch: Character, num: int) -> Character | None:
     """The first in ch's room whose mob vnum is num (quirk: -1 finds anyone not a mob)."""
-    from dbat.entities.accessors import char_by_id
 
     room = g.rooms.find(ch.in_room) if ch.in_room is not None else None
     for id_ in room.people.ids() if room is not None else []:
-        v = char_by_id(g, id_)
+        v = g.characters.find(id_)
         if v is not None and raw_or_none(v.mob_vnum()) == num:
             return v
     return None

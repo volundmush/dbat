@@ -33,6 +33,7 @@ from dbat.consts import (
     ZoneFlag,
 )
 from dbat.entities import Character, Object, Zone
+from dbat.entities.field_paths import setter
 from dbat.entities.flags import set_flag
 from dbat.entities.room_utils import room_of
 from dbat.races import Race
@@ -180,15 +181,14 @@ def creates(g: GameWorld, att: Character, skill: int, concentration: int = 0, pr
 def trains(g: GameWorld, att: Character, share: float = 0.3) -> None:
     """att trains at level 70 with every stat at 30, carrying 1 in gravity that makes the training about this share of
     their power level."""
-    from dbat.entities import accessors as a
     from dbat.entities.room_utils import room_set_gravity
 
     obj = _obj(g, 70)
     obj.weight = 1
     att.inventory.add(obj)
-    a.char_set_class_level(att, 70)
-    for set_ in (a.char_set_real_abils_str, a.char_set_real_abils_cha, a.char_set_real_abils_con,
-                 a.char_set_real_abils_intel, a.char_set_real_abils_wis, a.char_set_real_abils_dex):  # fmt: skip
+    att.level = 70
+    for set_ in (setter("real_abils.str"), setter("real_abils.cha"), setter("real_abils.con"),
+                 setter("real_abils.intel"), setter("real_abils.wis"), setter("real_abils.dex")):  # fmt: skip
         set_(att, 30)
     room_set_gravity(g, att.in_room, int(att.effective_maximum_power_level() * share))
 

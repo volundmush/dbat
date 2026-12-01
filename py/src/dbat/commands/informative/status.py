@@ -56,9 +56,6 @@ from dbat.consts import (
 )
 from dbat.db.etc.mail_file import has_mail
 from dbat.entities import Character
-from dbat.entities.accessors import (
-    char_get_conditions,
-)
 from dbat.entities.flags import has_flag, set_flag
 from dbat.name_table import name_table
 from dbat.races import Race
@@ -975,7 +972,7 @@ def _condition_status(g: GameWorld, ch: Character) -> None:
     if ch.powerattack > 0:
         ch.send("You are playing @y'@Y{}@y'@n.\r\n", song_types[ch.powerattack])
     _say_flags(g, ch, _READY_LINES)
-    _climb(g, ch, char_get_conditions(g, ch, DRUNK), _DRUNK_RUNGS, "")
+    _climb(g, ch, ch.condition(DRUNK), _DRUNK_RUNGS, "")
     _affects_status(g, ch)
     _say_flags(g, ch, _AFFLICTION_LINES)
 
@@ -1089,8 +1086,8 @@ def do_status(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
     _appendages_status(g, ch)
 
     ch.send("         @D-----------------@YHunger@D/@yThirst@D-----------------@n\r\n")
-    _climb(g, ch, char_get_conditions(g, ch, HUNGER), _HUNGER_RUNGS, "         You need not eat.\r\n")
-    _climb(g, ch, char_get_conditions(g, ch, THIRST), _THIRST_RUNGS, "         You need not drink.\r\n")
+    _climb(g, ch, ch.condition(HUNGER), _HUNGER_RUNGS, "         You need not eat.\r\n")
+    _climb(g, ch, ch.condition(THIRST), _THIRST_RUNGS, "         You need not drink.\r\n")
     _info_status(g, ch)
     _condition_status(g, ch)
     ch.send("@D<@b--------------------------------------------------------------@D>@n\r\n")

@@ -1,5 +1,6 @@
-"""Character accessors with logic in them, as libs/dbat/src/entities/character_utils.cpp: so far what loading and
-saving use. (One-line accessors aren't ported: the field is read or written, PYTHON_PORT.md §9.1.)"""
+"""What is left of libs/dbat/src/entities/character_utils.cpp once the character's own logic became its methods
+(dbat/entities/character/, PYTHON_PORT.md §8.8): helpers that aren't about one character, and the tables the methods
+use."""
 
 # ruff: noqa: E501, SIM102 - made from the C++ one for one
 
@@ -20,9 +21,6 @@ from dbat.consts import (
     alignments,
 )
 from dbat.entities import Character, MobPrototype, Zone
-from dbat.entities.accessors import (
-    char_by_id,
-)
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_of
 from dbat.senseis import Sensei
@@ -55,7 +53,6 @@ __all__ = [
     "SPEEDNAR_STEPS",
     "align_name",
     "c_ratio",
-    "char_by_id",
     "clampHealth",
     "dec_share",
     "find_zone",

@@ -30,7 +30,6 @@ lazy from dbat.db.players.pfile import save_char
 lazy from dbat.dg.dg_handler import extract_script
 lazy from dbat.dg.dg_lookup import char_unregister
 lazy from dbat.entities import Character
-lazy from dbat.entities.accessors import char_set_conditions
 lazy from dbat.entities.character_utils import mob_proto_of
 lazy from dbat.entities.characters import desc_is_playing
 lazy from dbat.entities.flags import has_flag, set_flag
@@ -348,7 +347,7 @@ class Lifecycle:
 
         for i in range(3):
             # admin_set() above may have made it the implementor (pyright keeps the narrowing across that call)
-            char_set_conditions(g, self, i, -1 if self.admlevel == ADMLVL_IMPL else 24)  # pyright: ignore[reportUnnecessaryComparison]
+            self.set_condition(i, -1 if self.admlevel == ADMLVL_IMPL else 24)  # pyright: ignore[reportUnnecessaryComparison]
 
         self.load_room = None
         self.set_speaking(SKILL_LANG_COMMON)
